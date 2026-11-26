@@ -1,4 +1,4 @@
-// Run after `bun run build`: node src/core/scripts/bench-pptx.mjs [fixture ...]
+// Run after `bun run build`: node src/core/scripts/bench-pptx.mjs [--ole | fixture ...]
 // For a CPU profile, add --cpu-prof before the script path. PPTX_BENCH_PHASE can
 // select load or save, PPTX_BENCH_RUNS sets the sample count, and PPTX_BENCH_MODULE
 // selects an alternate built entry point for comparisons.
@@ -15,7 +15,10 @@ const defaultFixtures = [
 	'e2e/chart-gallery.pptx',
 	'corpus/smartart-chart-table-mix.pptx',
 ];
-const fixtures = process.argv.length > 2 ? process.argv.slice(2) : defaultFixtures;
+const args = process.argv.slice(2);
+const ole = args.length === 1 && args[0] === '--ole';
+const oleFixtures = ['e2e/ole-editable.pptx', 'corpus/ole-embedded-media.pptx'];
+const fixtures = ole ? oleFixtures : args.length ? args : defaultFixtures;
 const runs = Number(process.env.PPTX_BENCH_RUNS ?? 5);
 const phase = process.env.PPTX_BENCH_PHASE ?? 'both';
 if (!Number.isSafeInteger(runs) || runs < 1) throw new Error('Expected a positive run count');
@@ -55,24 +58,53 @@ function statistics(samples, key) {
 	return { median: round((low + high) / 2), min: round(values[0]), max: round(values.at(-1)) };
 }
 
+function metafilePreviews(slides) {
+	const hash = createHash('sha256');
+	let count = 0;
+	function visit(elements) {
+		for (const element of elements) {
+			if (element.type === 'group') visit(element.children ?? []);
+			if (element.type !== 'ole' || !/\.(emf|wmf)$/iu.test(element.previewImage ?? '')) continue;
+			const url = element.previewImageData;
+			if (!url?.startsWith('data:image/png;base64,')) continue;
+			hash.update(url).update('\n');
+			count++;
+		}
+	}
+	for (const slide of slides) visit(slide.elements);
+	return { count, sha256: hash.digest('hex') };
+}
+
 for (const fixture of fixtures) {
 	const bytes = new Uint8Array(
 		await readFile(new URL(`../pptx/__tests__/fixtures/${fixture}`, import.meta.url)),
 	).buffer;
 	const loadSamples = [];
+	const firstLoadSample = [];
 	const saveSamples = [];
+	let previews;
 	let savedHash;
 	let savedBytes;
 	let slideCount;
 	for (let i = 0; i <= runs; i++) {
 		const handler = new PptxHandler();
 		try {
+			const samples = i === 0 ? (ole ? firstLoadSample : undefined) : loadSamples;
 			const data =
-				i > 0 && phase !== 'save'
-					? await measure(loadSamples, () => load(handler, bytes))
+				samples && phase !== 'save'
+					? await measure(samples, () => load(handler, bytes))
 					: await load(handler, bytes);
 			slideCount = data.slides.length;
 			if (!slideCount) throw new Error(`No slides loaded from ${fixture}`);
+			if (ole) {
+				const current = metafilePreviews(data.slides);
+				// Node has no canvas, so emf-converter renders no PNG previews there and the
+				// count is 0; in a browser runtime the previews must be identical on every load.
+				if (previews && previews.sha256 !== current.sha256) {
+					throw new Error(`OLE metafile previews varied for ${fixture}`);
+				}
+				previews = current;
+			}
 			if (phase === 'load') continue;
 			const result =
 				i > 0
@@ -93,6 +125,9 @@ for (const fixture of fixtures) {
 			slideCount,
 			savedBytes,
 			savedHash,
+			metafilePreviews: previews,
+			firstLoadMs: firstLoadSample[0]?.wall,
+			firstLoadCpuMs: firstLoadSample[0]?.cpu,
 			loadMs: statistics(loadSamples, 'wall'),
 			loadCpuMs: statistics(loadSamples, 'cpu'),
 			saveMs: statistics(saveSamples, 'wall'),

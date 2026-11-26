@@ -209,7 +209,6 @@
 		"pptx/core/utils/drawing-media-reference.test.ts",
 		"pptx/core/utils/legacy-comment-threading.test.ts",
 		"pptx/core/utils/mc-capabilities.test.ts",
-		"pptx/core/utils/metafile-convert.test.ts",
 		"pptx/core/utils/modern-comment-mentions.test.ts",
 		"pptx/core/utils/modify-verifier-saltless-fixture.test.ts",
 		"pptx/core/utils/paragraph-properties-parser.test.ts",

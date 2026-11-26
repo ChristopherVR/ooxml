@@ -1,7 +1,7 @@
 import { resolveNativeAnimationThemeColors } from '../../services/native-animation-theme-colors';
 import { XmlObject, PptxElement } from '../../types';
 import type { PptxNativeAnimation } from '../../types';
-import { convertMetafileToDataUrl } from '../../utils/metafile-convert';
+import { convertMetafilePreview } from '../../utils/metafile-convert';
 import { forceSvgStretchFill } from '../../utils/svg-stretch-fill';
 import { blobUrlToDataUrl } from './blob-url-to-data-url';
 import type { MediaTimingData } from './PptxHandlerRuntimeImageEffects';
@@ -81,7 +81,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			if (ext === 'emf' || ext === 'wmf') {
 				const binaryBuffer = await imageFile.async('arraybuffer');
 
-				const converted = await convertMetafileToDataUrl(binaryBuffer);
+				const converted = await convertMetafilePreview(binaryBuffer);
 				if (converted) {
 					this.imageDataCache.set(imagePath, converted);
 					return converted;
