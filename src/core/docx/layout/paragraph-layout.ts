@@ -339,6 +339,8 @@ function measureParagraph(
 	// Width of the punctuation hanging past each line's end, which alignment does not count.
 	const hangingPx = new Map<number, number>();
 	const squeezedLines = new Set<number>();
+	// The first fragment after each line's last tab, where justification starts (#442).
+	const afterTabs = new Map<number, number>();
 	const softBreakLines = paragraph.doNotExpandShiftReturn ? new Set<number>() : undefined;
 
 	function flushLine(
@@ -361,6 +363,8 @@ function measureParagraph(
 				kernAfterPx: 0,
 			};
 		const fragments = buildFragments(rendered, paragraph);
+		for (const [index, { token }] of rendered.entries())
+			if (token.kind === 'tab') afterTabs.set(lineIndex, index + 1);
 		const [firstPlaced] = placed;
 		// The first line of a paragraph starts at its first character, even when that is an anchor or
 		// field code that draws nothing in the line (Word reports offset 0 there too).
@@ -747,6 +751,10 @@ function measureParagraph(
 		if (token.kind === 'space') {
 			lineSpacePx += advance;
 			lineSpaceCount++;
+		} else if (token.kind === 'tab') {
+			// Only the spaces after a line's last tab may be squeezed (and stretched), as in Word (#442).
+			lineSpacePx = 0;
+			lineSpaceCount = 0;
 		}
 	}
 	// A cell's terminal paragraph with no content consists solely of its end mark.
@@ -778,6 +786,7 @@ function measureParagraph(
 					columnBreakAfterLine.has(index),
 				boxes[index]?.split || compressed !== line.fragments ? 'left' : effectiveAlign,
 				squeezedLines.has(index),
+				afterTabs.get(index),
 			).map((fragment) => ({ ...fragment, xPx: fragment.xPx + lineStart(index) })),
 		};
 	}

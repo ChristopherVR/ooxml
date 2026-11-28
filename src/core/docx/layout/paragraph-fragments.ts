@@ -59,8 +59,14 @@ export function buildFragments(
 	return fragments;
 }
 
-function justify(fragments: LayoutFragment[], width: number): LayoutFragment[] {
-	const spaceIndices = fragments.map((f, i) => (f.text === ' ' ? i : -1)).filter((i) => i >= 0);
+/**
+ * Stretches (or squeezes) the spaces from fragment `from` on so the line fills `width`. Word
+ * adjusts only the spaces after a line's last tab and leaves the text before it alone (#442).
+ */
+function justify(fragments: LayoutFragment[], width: number, from: number): LayoutFragment[] {
+	const spaceIndices = fragments
+		.map((f, i) => (f.text === ' ' && i >= from ? i : -1))
+		.filter((i) => i >= 0);
 	if (!spaceIndices.length || !fragments.length) return fragments;
 	const natural = fragments.at(-1)!.xPx + fragments.at(-1)!.widthPx;
 	// A line that was fitted by squeezing its spaces has a negative remainder.
@@ -83,11 +89,13 @@ export function alignFragments(
 	skipExpansion: boolean,
 	effectiveAlign: 'left' | 'right' | 'center' | 'justify',
 	squeezed = false,
+	/** The first fragment after the line's last tab: justification adjusts only the spaces from it. */
+	afterTab = 0,
 ): LayoutFragment[] {
 	if (!fragments.length) return fragments;
 	const natural = fragments.at(-1)!.xPx + fragments.at(-1)!.widthPx;
 	if (effectiveAlign === 'justify' && (!skipExpansion || (squeezed && natural > width)))
-		return justify(fragments, width);
+		return justify(fragments, width, afterTab);
 	const offset =
 		effectiveAlign === 'center'
 			? Math.max(0, width - natural) / 2
