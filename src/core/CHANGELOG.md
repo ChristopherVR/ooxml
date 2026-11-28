@@ -3,6 +3,81 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.6.2](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.6.2) - 2026-11-28
+
+### Bug Fixes
+
+- **docx:** Place the line gap above the text in the viewer as word does ([2d6cc15](https://github.com/ChristopherVR/ooxml/commit/2d6cc153a82ddb68787ca2acb8607195e7129695))
+- **docx:** Take the larger descent of a list label and its text ([cc24cb7](https://github.com/ChristopherVR/ooxml/commit/cc24cb7d0180917a028e1f16056021222e69671b))
+- **docx:** Ignore a space-only run when sizing a line ([6b3836c](https://github.com/ChristopherVR/ooxml/commit/6b3836c3ab45df605ddffa45f01cc2d424760678))
+- **docx:** Keep script height and add w14:shadow room in line height ([a482a0d](https://github.com/ChristopherVR/ooxml/commit/a482a0d93907315ff9fda4785b1fc121af02a918))
+- **docx:** Keep words together across a space next to a nbsp ([ab84ac9](https://github.com/ChristopherVR/ooxml/commit/ab84ac9e7a358b7bd1b08c1459955576b0034c59))
+- **docx:** Keep a word with the content control start tag after it ([6956071](https://github.com/ChristopherVR/ooxml/commit/6956071bee6aefb57493e5e0ef7d0cff20ea15d2))
+- **docx:** Measure and draw small caps spaces at the reduced size ([d9cba6c](https://github.com/ChristopherVR/ooxml/commit/d9cba6cc509b3668b551f18c021757bd70ddb9e9))
+- **docx:** Move a text box word that overflows a justified line ([3713afc](https://github.com/ChristopherVR/ooxml/commit/3713afc33958ed91eab9fbcfc58aa27456af36a7))
+- **docx:** Align tables wider than the text area ([600857a](https://github.com/ChristopherVR/ooxml/commit/600857acf2874c4eec9325af2e068c9fd77903b9))
+- **docx:** Add the horizontal border to a minimum row height ([5ee83e0](https://github.com/ChristopherVR/ooxml/commit/5ee83e00c0a9ac207e26029eb3affd70b2493439))
+- **docx:** Reserve horizontal borders in tables without vertical ones ([96fc07d](https://github.com/ChristopherVR/ooxml/commit/96fc07d15d0031f816f36f56035bc43556bd6694))
+- **docx:** Keep the space before of a row moved to a new page ([2f5a114](https://github.com/ChristopherVR/ooxml/commit/2f5a114d7a17145f3a9ecdf802ee0419c8141228))
+- **docx:** Keep the first merged row at its height when the last row breaks ([981955d](https://github.com/ChristopherVR/ooxml/commit/981955dbb66a65f710e07deb209fcb88a14a72d5))
+- **docx:** Centre a vertical merge that starts at the top of a page ([806f73d](https://github.com/ChristopherVR/ooxml/commit/806f73d5c93df1acd3d1089bcfc293169cd476a3))
+- **docx:** Shade the whole merged cell from its restart cell ([6cbb1d8](https://github.com/ChristopherVR/ooxml/commit/6cbb1d863f0aa51bd06c900a77ef6175a98d6da5))
+- **docx:** Join paragraphs whose mark is inserted then deleted ([fa980ee](https://github.com/ChristopherVR/ooxml/commit/fa980ee93873c1e0a1bbd223189cccc2171fc828))
+- **docx:** Wash out any vml picture in the pdf export ([d0000cf](https://github.com/ChristopherVR/ooxml/commit/d0000cfe0d7e11b549634472d7ce781420df4d94))
+- **docx:** Kern pdf text pair by pair, including pairs with the space ([7411daf](https://github.com/ChristopherVR/ooxml/commit/7411daf4ed3e7917c57d49e6024d8bdd315845d0))
+- **docx:** Keep the insertion of a deleted paragraph mark ([3ad0ee0](https://github.com/ChristopherVR/ooxml/commit/3ad0ee0b8417f7805dfcc2ee0d9d415768a2d39e))
+- **docx:** Count space after the last header or footer paragraph ([d5cd5bb](https://github.com/ChristopherVR/ooxml/commit/d5cd5bbf3eedf7680772d2b2f9a065e3b8ef6b85))
+- **docx:** Evaluate PAGE fields inside header and footer text boxes ([b6b5743](https://github.com/ChristopherVR/ooxml/commit/b6b574316bb3ffbb441f1774fcb8447f1113250b))
+- **docx:** Honour wrap distances, effect extent and pct offsets ([03f2685](https://github.com/ChristopherVR/ooxml/commit/03f2685fec7dd172a133dd177b71e857c7d7b15a))
+- **docx:** Split page breaks that share a run with text ([781f456](https://github.com/ChristopherVR/ooxml/commit/781f456096ec6932a6e34db26a1c9b3fb36d670a))
+- **docx:** Count the space after of a keep-with-next paragraph ([c59e8fc](https://github.com/ChristopherVR/ooxml/commit/c59e8fc10d6501d34e589e0cb6fe67cf5e0c17e9))
+- **docx:** Fit paragraph borders above the bottom margin ([beaf02c](https://github.com/ChristopherVR/ooxml/commit/beaf02c41da4639bfd90e461238edfa299af86fa))
+- **docx:** Size compound paragraph borders as word does ([ac3ce3e](https://github.com/ChristopherVR/ooxml/commit/ac3ce3e44206253af31679dbd4010a2aa1de7261))
+- **docx:** Apply themeShade and themeTint to borders ([f9e9080](https://github.com/ChristopherVR/ooxml/commit/f9e90800d04a2baa0d8717a6193717fd79c2603f))
+- **docx:** Place pdf baselines on word's line rows ([5fa354c](https://github.com/ChristopherVR/ooxml/commit/5fa354c607bae070ea8131f596558db781ef524e))
+- **docx:** Apply tab stops defined in paragraph styles ([eb72f98](https://github.com/ChristopherVR/ooxml/commit/eb72f98015d542fa2e22e97f3d6ee7e69b021685))
+- **docx:** End text after a right tab at the margin ([c6495c6](https://github.com/ChristopherVR/ooxml/commit/c6495c6409b90157f404f29c327b488f2cc0e057))
+- **docx:** Draw pdf dot tab leaders at the font advance ([9c93ef1](https://github.com/ChristopherVR/ooxml/commit/9c93ef1fc66e9a5978413e1667850e23b29cc14e))
+- **docx:** Fit text after a right tab from its stop, not a sum ([e928551](https://github.com/ChristopherVR/ooxml/commit/e928551f732a022e4c68ad2cb86106b2dee5bdd2))
+- **docx:** Format list numbers with the paragraph mark ([33ba5ab](https://github.com/ChristopherVR/ooxml/commit/33ba5abbd4c5143365a0eceeb1bd28cd54c23f47))
+- **docx:** Stop the tab after a list number at the hanging indent ([fcf7e97](https://github.com/ChristopherVR/ooxml/commit/fcf7e97e82b4869c43e268a89d3f58aa696d440d))
+- **docx:** Move a left tab to the next line when its text does not fit ([dbce6ab](https://github.com/ChristopherVR/ooxml/commit/dbce6ab30657aaccae6a8b16b209f2286e1f9035))
+- **docx:** Move a table row whose minimum height does not fit ([ff1ed92](https://github.com/ChristopherVR/ooxml/commit/ff1ed92b14474504a26ff3da9d88a391ff0be8fc))
+- **docx:** Keep the reference line of a footnote that does not fit ([59f39d2](https://github.com/ChristopherVR/ooxml/commit/59f39d267e159a13d8a1a723f49fd082c5d13cbd))
+- **docx:** Put the exact line baseline at 80% of the line height ([c77f33d](https://github.com/ChristopherVR/ooxml/commit/c77f33d0a0d251c5321d986016f36b5b70aa722e))
+- **docx:** Group paragraphs that share only a between border ([5a5f45d](https://github.com/ChristopherVR/ooxml/commit/5a5f45dcbcdf7d66bdf9b499e5f8df3f80a8f49c))
+- **docx:** Leave tags after untagged controls out of line breaking ([5f2c41f](https://github.com/ChristopherVR/ooxml/commit/5f2c41f57e39d7acee77b172eb5325c1ed50600a))
+- **docx:** Keep uncounted tags out of the line height ([cf8dc7d](https://github.com/ChristopherVR/ooxml/commit/cf8dc7d4476f8f7a92d14f102311803edb98c49b))
+- **docx:** Draw compound paragraph borders with word's bands ([77ba712](https://github.com/ChristopherVR/ooxml/commit/77ba7124c933d391bf2e506f7ec9a71a9030062d))
+- **docx:** Use fonts embedded in the document for pdf export ([2c6bf65](https://github.com/ChristopherVR/ooxml/commit/2c6bf6523ece7e73cdce16a1800e6a09abfdf1be))
+- **docx:** Embolden bold pdf text in a family without a bold face ([cfb1f01](https://github.com/ChristopherVR/ooxml/commit/cfb1f01acca65a17a0ede43b9c90a9610ad2a5a1))
+- **docx:** Draw the missing-glyph box for a symbol code without a glyph ([8e1d0c3](https://github.com/ChristopherVR/ooxml/commit/8e1d0c3c4d79ce359bfe105eaaae29fcea95d9c9))
+- **docx:** Fit the synthetic bold pen to word's measured width ([0e1d35a](https://github.com/ChristopherVR/ooxml/commit/0e1d35a604e611f96d2d891030c44fb2938c858e))
+- **docx:** Match word's missing-glyph box for symbol fonts ([5abdd14](https://github.com/ChristopherVR/ooxml/commit/5abdd14dd4d4188fccaa2ec9f168c4c83c463951))
+- **docx:** Load fonts embedded in the document in the editor ([f5aebd7](https://github.com/ChristopherVR/ooxml/commit/f5aebd76d22b1ab90bf512dd89791758b7ec380a))
+- **docx:** Squeeze a justified line for the part after a hyphen ([ba4c39e](https://github.com/ChristopherVR/ooxml/commit/ba4c39e9cf624d03b0b4e924b1ac5ed3e6b95f6d))
+- **docx:** Take tag lift off the paragraph's last line ([5ef327c](https://github.com/ChristopherVR/ooxml/commit/5ef327cc6fdfa85fe910b2f4df68b1ffd013838b))
+- **docx:** Give a paragraph ending in a line break an empty last line ([c36e40f](https://github.com/ChristopherVR/ooxml/commit/c36e40f8ac5d27a8caabb5cbb588bcf059cad061))
+- **docx:** Keep space before after a page break that opens a paragraph ([2ef9c37](https://github.com/ChristopherVR/ooxml/commit/2ef9c37ab1ebd97aa2fbae183edf0db5998436dd))
+- **docx:** Draw a bullet whose level text is a soft hyphen ([5acbdd9](https://github.com/ChristopherVR/ooxml/commit/5acbdd9bf026b23186012d46c154cd5c513622fd))
+- **docx:** Draw vml horizontal rules and keep their line height ([8a5e372](https://github.com/ChristopherVR/ooxml/commit/8a5e3726ee4b1e33e695f8161055293a259a4a99))
+- **docx:** Put pdf dot leaders on the page grid in the cells that fit ([b9c658d](https://github.com/ChristopherVR/ooxml/commit/b9c658d89829ce6266fd74e7e7bbcb79c0e98d88))
+- **docx:** Draw a private-use character as its font's glyph 0 ([829d4fa](https://github.com/ChristopherVR/ooxml/commit/829d4faa29ccaf54fe85727a380c1dd0dad71072))
+- **docx:** Start no page for a page break that ends the document ([125f9f6](https://github.com/ChristopherVR/ooxml/commit/125f9f67f727f1c6d11d3031f4c3290b35c6200c))
+- **docx:** Draw automatic text white on dark shading ([9f30d5d](https://github.com/ChristopherVR/ooxml/commit/9f30d5db7fcf2acb64b8fcff5460efdc0e3b3ce4))
+- **docx:** Give the emoji variation selector no width ([375ce09](https://github.com/ChristopherVR/ooxml/commit/375ce0975a0d071a05016fc0ce06cabf64db7b55))
+- **docx:** Draw colour emoji as their COLR layers in the pdf export ([d9690c8](https://github.com/ChristopherVR/ooxml/commit/d9690c82f1fa00f6d8d2c535471bbb372f2e355c))
+
+### Performance
+
+- **docx:** Load the embedded font reader only for documents that embed fonts ([d62da62](https://github.com/ChristopherVR/ooxml/commit/d62da6218bde9f56544a7fc314ba475b0cc81a24))
+- **pdf:** Bring the word pdf export and pdf writer under budget ([ae6938a](https://github.com/ChristopherVR/ooxml/commit/ae6938aeba01d207c0227a34a5606b6afb982b26))
+
+### Testing
+
+- **docx:** Pin mixed-font line height against word ([07298e9](https://github.com/ChristopherVR/ooxml/commit/07298e92c0c989eab72e5d3bc2df9ba672ef844a))
+- **docx:** Drop unused test helpers that fail lint ([52b3ff1](https://github.com/ChristopherVR/ooxml/commit/52b3ff1e85088de3b40cbcf5c4a3ba0564aa49c8))
+
 ## [2.6.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.6.1) - 2026-11-28
 
 ### Bug Fixes

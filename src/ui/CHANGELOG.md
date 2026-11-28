@@ -3,6 +3,19 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.5.3](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.5.3) - 2026-11-28
+
+### Bug Fixes
+
+- **docx:** Place the line gap above the text in the viewer as word does ([2d6cc15](https://github.com/ChristopherVR/ooxml/commit/2d6cc153a82ddb68787ca2acb8607195e7129695))
+- **docx:** Keep the insertion of a deleted paragraph mark ([3ad0ee0](https://github.com/ChristopherVR/ooxml/commit/3ad0ee0b8417f7805dfcc2ee0d9d415768a2d39e))
+- **docx:** Show style tab stops in the editor ([6e18711](https://github.com/ChristopherVR/ooxml/commit/6e18711431e2972740fbbb0e51d9c920e0b8e0ad))
+- **docx:** Format list numbers with the paragraph mark ([33ba5ab](https://github.com/ChristopherVR/ooxml/commit/33ba5abbd4c5143365a0eceeb1bd28cd54c23f47))
+- **docx:** Keep the empty-paragraph size in the editor list marker ([f3c9db3](https://github.com/ChristopherVR/ooxml/commit/f3c9db344c0701640ae50fcb8e4527b701dcb5cc))
+- **docx:** Draw compound paragraph borders with word's bands ([77ba712](https://github.com/ChristopherVR/ooxml/commit/77ba7124c933d391bf2e506f7ec9a71a9030062d))
+- **docx:** Load fonts embedded in the document in the editor ([f5aebd7](https://github.com/ChristopherVR/ooxml/commit/f5aebd76d22b1ab90bf512dd89791758b7ec380a))
+- **docx:** Draw vml horizontal rules and keep their line height ([8a5e372](https://github.com/ChristopherVR/ooxml/commit/8a5e3726ee4b1e33e695f8161055293a259a4a99))
+
 ## [2.5.2](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.5.2) - 2026-11-28
 
 ### Bug Fixes

@@ -6,10 +6,19 @@ released that day; the full history of each package is in its own `CHANGELOG.md`
 
 ## 2026-11-28
 
-_Releases: pptx-react-viewer@5.2.1, pptx-vue-viewer@5.2.1, pptx-angular-viewer@5.2.1, pptx-svelte-viewer@5.2.1, pptx-vanilla-viewer@4.2.1_
+_Releases: pptx-react-viewer@5.2.2, pptx-react-viewer@5.2.1, pptx-vue-viewer@5.2.2, pptx-vue-viewer@5.2.1, pptx-angular-viewer@5.2.2, pptx-angular-viewer@5.2.1, pptx-svelte-viewer@5.2.2, pptx-svelte-viewer@5.2.1, pptx-vanilla-viewer@4.2.2, pptx-vanilla-viewer@4.2.1_
 
 ### Bug Fixes
 
+- **docx:** Place the line gap above the text in the viewer as word does ([2d6cc15](https://github.com/ChristopherVR/ooxml/commit/2d6cc153a82ddb68787ca2acb8607195e7129695))
+- **docx:** Use fonts embedded in the document for pdf export ([2c6bf65](https://github.com/ChristopherVR/ooxml/commit/2c6bf6523ece7e73cdce16a1800e6a09abfdf1be))
+- **docx:** Embolden bold pdf text in a family without a bold face ([cfb1f01](https://github.com/ChristopherVR/ooxml/commit/cfb1f01acca65a17a0ede43b9c90a9610ad2a5a1))
+- **docx:** Draw the missing-glyph box for a symbol code without a glyph ([8e1d0c3](https://github.com/ChristopherVR/ooxml/commit/8e1d0c3c4d79ce359bfe105eaaae29fcea95d9c9))
+- **docx:** Match word's missing-glyph box for symbol fonts ([5abdd14](https://github.com/ChristopherVR/ooxml/commit/5abdd14dd4d4188fccaa2ec9f168c4c83c463951))
+- **docx:** Draw a private-use character as its font's glyph 0 ([829d4fa](https://github.com/ChristopherVR/ooxml/commit/829d4faa29ccaf54fe85727a380c1dd0dad71072))
+- **docx:** Draw automatic text white on dark shading ([9f30d5d](https://github.com/ChristopherVR/ooxml/commit/9f30d5db7fcf2acb64b8fcff5460efdc0e3b3ce4))
+- **docx:** Give the emoji variation selector no width ([375ce09](https://github.com/ChristopherVR/ooxml/commit/375ce0975a0d071a05016fc0ce06cabf64db7b55))
+- **docx:** Draw colour emoji as their COLR layers in the pdf export ([d9690c8](https://github.com/ChristopherVR/ooxml/commit/d9690c82f1fa00f6d8d2c535471bbb372f2e355c))
 - **drawingml:** Escape inkml svg attributes ([6e19859](https://github.com/ChristopherVR/ooxml/commit/6e1985955b4936e9652e2d7a67a4232092576abc))
 - **math:** Escape backslashes in linear normal text ([2814400](https://github.com/ChristopherVR/ooxml/commit/2814400a85edec7e44e218b32b7a5fd891e6e71b))
 - **docx:** Draw symbol characters and symbol fonts in the pdf export ([ad17f8e](https://github.com/ChristopherVR/ooxml/commit/ad17f8edf96b102fe16b4bdaf79222c7174c795a))
