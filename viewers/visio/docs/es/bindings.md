@@ -33,6 +33,7 @@ Todos los adaptadores aceptan las mismas propiedades:
 - `collaboration`: comparte el dibujo abierto en una sala mientras esté definido; `null` lo deja (consulte [colaboración](/es/collaboration))
 - `storage` y `customization`: guardado y apertura gestionados por el anfitrión, y el objeto de personalización compartido (consulte [Personalización](/es/api#customization) y [Almacenamiento gestionado por el anfitrión](/api#host-owned-storage-and-file-commands))
 - `fileProviders`: ubicaciones en la nube para Archivo > Abrir, como OneDrive (consulte [OneDrive](/es/onedrive))
+- `fonts`: archivos de fuentes que proporciona el anfitrión, dibujados, impresos e incrustados en PDF; una matriz nueva con los mismos archivos no se vuelve a reenviar (consulte [API del visor](/es/api#properties-and-events))
 - `events`: mapa de callbacks tipado con nombres de eventos literales
 
 El mapa de eventos contiene actualmente `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change` y `file-command`. Se deriva del contrato canónico. Todos los adaptadores transmiten todos los eventos; ninguno analiza documentos ni mantiene otro renderizador.

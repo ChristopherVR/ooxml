@@ -17,6 +17,7 @@
  *
  * @module render/paragraph-baseline-settle
  */
+import { onFontSetChange } from '../../fonts/font-set-events';
 import {
 	BASELINE_PENDING_VAR,
 	decodePendingBaseline,
@@ -76,7 +77,8 @@ export function armBaselineSettle(): void {
 		return;
 	}
 	armed = true;
-	document.fonts?.addEventListener?.('loadingdone', schedule);
+	// `loadingdone`, and host fonts added or removed (which fire nothing of their own).
+	onFontSetChange(document.fonts, schedule);
 	if (typeof MutationObserver === 'function') {
 		new MutationObserver(schedule).observe(document.documentElement, {
 			childList: true,

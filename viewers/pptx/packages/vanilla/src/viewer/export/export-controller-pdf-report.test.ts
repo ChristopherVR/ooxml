@@ -68,4 +68,17 @@ describe('vanilla vector PDF report wiring', () => {
 		expect(options.vector).toMatchObject({ from: 2, to: 3 });
 		expect(options.vector.slideIndexes).toBeUndefined();
 	});
+
+	it('hands the viewer host fonts to runPdfExport', async () => {
+		const hostFonts = { pdfFonts: vi.fn(async () => []) };
+		const controller = createExportController({
+			store: store(),
+			rasterizeSlide: vi.fn(),
+			mountSlide: vi.fn(),
+			getHostFonts: () => hostFonts,
+		});
+		await controller.exportPdf();
+		const [options] = runPdfExport.mock.calls[0]!;
+		expect(options.hostFonts).toBe(hostFonts);
+	});
 });

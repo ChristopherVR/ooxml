@@ -2,6 +2,7 @@ import type {
 	CompatibilityWarningToast,
 	DeckWebfontProgress,
 	GoogleFontsOption,
+	PptxHostFonts,
 	PptxLoadLimits,
 	ReadOnlyRecommendation,
 	SlideSizeEmu,
@@ -132,6 +133,11 @@ export interface UseLoadContentInput {
 	setFontProgress?: React.Dispatch<React.SetStateAction<DeckWebfontProgress | null>>;
 	/** Host `googleFonts` prop: the load waits for the faces it serves. Read through a ref. */
 	googleFonts?: GoogleFontsOption;
+	/**
+	 * The viewer's host fonts (`useHostFonts`), read when the deck's webfonts are prepared: the
+	 * loaded deck is shown only once they are registered (bounded wait, `prepareDeckWebfonts`).
+	 */
+	hostFonts?: { readonly current: PptxHostFonts | null };
 	setError: React.Dispatch<React.SetStateAction<string | null>>;
 	setIsDirty: React.Dispatch<React.SetStateAction<boolean>>;
 	setIsEncrypted: React.Dispatch<React.SetStateAction<boolean>>;
@@ -214,6 +220,7 @@ export function useLoadContent({
 	setLoading,
 	setFontProgress,
 	googleFonts,
+	hostFonts,
 	setError,
 	setIsDirty,
 	setIsEncrypted,
@@ -229,6 +236,8 @@ export function useLoadContent({
 	limitsRef.current = limits;
 	const googleFontsRef = useRef(googleFonts);
 	googleFontsRef.current = googleFonts;
+	const hostFontsRef = useRef(hostFonts);
+	hostFontsRef.current = hostFonts;
 	// The load-error text for a deck over a load limit is localized.
 	const { t } = useTranslation();
 	const translateRef = useRef(t);
@@ -303,6 +312,8 @@ export function useLoadContent({
 						slides: partitionTemplateElements(deckSlides).slides,
 						embeddedFonts: deckEmbeddedFonts,
 						googleFontsBase: resolveGoogleFontsCss2Base(googleFontsRef.current),
+						// The host `fonts`: awaited (bounded) before the deck is shown.
+						hostFonts: hostFontsRef.current?.current,
 						onProgress: (progress) => {
 							if (!cancelled && token === renderTokenRef.current) {
 								setFontProgress?.(progress);

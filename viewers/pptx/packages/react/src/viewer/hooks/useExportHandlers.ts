@@ -185,6 +185,7 @@ export function useExportHandlers(input: UseExportHandlersInput): ExportHandlers
 					notify: host.input.notifyPdfExport,
 					dismissNotice: host.input.dismissPdfExportNotice,
 					onApproximated: host.input.onPdfExportReport,
+					hostFonts: host.input.hostFonts?.current,
 					scale: imageExportScale,
 					onProgress: (current, total) => {
 						setExportProgress(slideProgressPercent(current, total));

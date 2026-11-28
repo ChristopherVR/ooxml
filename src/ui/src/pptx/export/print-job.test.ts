@@ -251,6 +251,15 @@ describe('print job documents', () => {
 		expect(html).not.toContain('stroke="#000"');
 	});
 
+	it('gives the vector document the fonts it cannot see from the page', () => {
+		const plan = planned(planPrintJob({}, { slides, activeSlideIndex: 0 }));
+		const size = { width: 960, height: 540 };
+		const rule = '@font-face { font-family: "Brand"; src: url("blob:https://app.test/1"); }';
+		expect(buildVectorPrintJobDocument(plan, 'Slides', [SVG], size, rule)).toContain(rule);
+		// By default: the viewers' registered host fonts (none here).
+		expect(buildVectorPrintJobDocument(plan, 'Slides', [SVG], size)).not.toContain('@font-face');
+	});
+
 	it('builds full-page raster slides from the captures', () => {
 		const plan = printJobRasterFallback(
 			planned(planPrintJob({ slideRange: 'current' }, { slides, activeSlideIndex: 1 })),

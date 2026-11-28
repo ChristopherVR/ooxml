@@ -12,6 +12,7 @@ import {
 	COMMON_FONT_SIZES,
 	fontHomeControls,
 	fontPickerHomeControls,
+	mergeHostFontFamilies,
 	stepFontSizePt,
 	textFontFamilyPatch,
 	textFontSizePatch,
@@ -24,6 +25,7 @@ import type { PptxElement, PptxThemeColorRef } from 'pptx-viewer-core';
 
 import { CustomFontsService } from './custom-fonts.service';
 import { EditorStateService } from './editor-state.service';
+import { EmbeddedFontsService } from './embedded-fonts.service';
 import { LoadContentService } from './load-content.service';
 import { RecentColorsService } from './recent-colors.service';
 import { fontHomeAction } from './ribbon-font-home';
@@ -83,6 +85,7 @@ export class RibbonFontControlsComponent {
 
 	private readonly loader = inject(LoadContentService, { optional: true });
 	private readonly customFonts = inject(CustomFontsService, { optional: true });
+	private readonly fontsService = inject(EmbeddedFontsService, { optional: true });
 	private readonly recentColors = inject(RecentColorsService, { optional: true });
 	private readonly tableSelection = inject(TableSelectionService, { optional: true });
 	private readonly language = homeLanguage(this.translation);
@@ -175,7 +178,11 @@ export class RibbonFontControlsComponent {
 					fontSize: this.curFontSize(),
 					themeFonts: this.themeFonts(),
 					embeddedFonts: (this.loader?.embeddedFonts() ?? []).map((font) => font.name),
-					customFonts: this.customFonts?.registeredFamilies() ?? [],
+					// The host's fonts (the `fonts` input) first, then those added in Options.
+					customFonts: mergeHostFontFamilies(
+						this.fontsService?.hostFontFamilies(),
+						this.customFonts?.registeredFamilies(),
+					),
 				},
 				translate,
 			),

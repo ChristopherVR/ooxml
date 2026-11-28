@@ -1,3 +1,4 @@
+import { onFontSetChange } from '../fonts/font-set-events';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
@@ -43,12 +44,9 @@ export function paragraphStylesPlugin(
 					view.state.tr.setMeta('list-marker-fonts', true).setMeta('addToHistory', false),
 				);
 			};
-			document.fonts?.addEventListener('loadingdone', reload);
-			return {
-				destroy() {
-					document.fonts?.removeEventListener('loadingdone', reload);
-				},
-			};
+			// Host fonts (`fonts`) and late webfonts alike.
+			const stop = onFontSetChange(document.fonts, reload);
+			return { destroy: stop };
 		},
 		props: {
 			decorations(state) {

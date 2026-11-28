@@ -4,6 +4,9 @@
  * export, which the binding keeps as `pictures`. Framework-free: the binding supplies its own
  * capture stage, picture export, download and toast stack.
  */
+import type { PdfFontFile } from 'ooxml-core/pdf/write';
+
+import { mergePdfFonts } from '../../fonts/host-fonts';
 import type { PdfExportSettings } from '../render/options/viewer-options-apply';
 import type { CompatibilityWarningToast } from '../render/compatibility-warning-toasts';
 import { PDF_EXPORT_NOTICE_ID, pdfExportNoticeToast } from './pdf-export-notice';
@@ -17,6 +20,11 @@ export interface RunPdfExportOptions {
 	settings: PdfExportSettings;
 	/** Everything the vector export needs; hidden slides follow `settings` unless set here. */
 	vector: VectorPdfExportOptions;
+	/**
+	 * The viewer's host fonts (`createPptxHostFonts`): their files are embedded ahead of
+	 * `vector.fonts` (a host face wins over another file for the same family and style).
+	 */
+	hostFonts?: { pdfFonts(): Promise<PdfFontFile[]> } | null | undefined;
 	/** The binding's picture export (the compatibility option). */
 	pictures: () => Promise<void>;
 	/** Save the finished PDF (a download, or the host's storage). */
@@ -47,9 +55,11 @@ export async function runPdfExport(
 		options.dismissNotice?.(PDF_EXPORT_NOTICE_ID);
 		return undefined;
 	}
+	const hostFiles = options.hostFonts ? await options.hostFonts.pdfFonts() : [];
 	const result = await exportSlidesVectorPdf({
 		includeHiddenSlides: options.settings.includeHiddenSlides,
 		...options.vector,
+		...(hostFiles.length ? { fonts: mergePdfFonts(hostFiles, options.vector.fonts ?? []) } : {}),
 	});
 	await options.save(result.blob);
 	if (result.diagnostics.length) {

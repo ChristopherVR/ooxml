@@ -134,6 +134,59 @@ describe('svelte building blocks', () => {
 		expect(blocks().state.slideCount).toBe(2);
 	}, 40000);
 
+	it('registers the host fonts option live and lists its families in the font pickers', async () => {
+		const added: string[] = [];
+		const removed: string[] = [];
+		const events = new EventTarget();
+		const set = {
+			add: (face: { family: string }) => void added.push(face.family),
+			delete: (face: { family: string }) => void removed.push(face.family),
+			has: () => false,
+			forEach: () => undefined,
+			check: () => false,
+			load: () => Promise.resolve([]),
+			addEventListener: events.addEventListener.bind(events),
+			removeEventListener: events.removeEventListener.bind(events),
+			dispatchEvent: events.dispatchEvent.bind(events),
+		};
+		const ownFonts = Object.getOwnPropertyDescriptor(document, 'fonts');
+		vi.stubGlobal(
+			'FontFace',
+			class {
+				status = 'unloaded';
+				constructor(readonly family: string) {}
+				load = () => Promise.resolve(this);
+			},
+		);
+		Object.defineProperty(document, 'fonts', { configurable: true, value: set });
+		try {
+			const target = document.createElement('div');
+			document.body.append(target);
+			const first = [{ family: 'HostSans', src: 'data:font/ttf;base64,AAEAAA==' }];
+			const { blocks, set: setOptions } = mountBlocks(target, { fonts: first });
+			await vi.waitFor(() => expect(added).toStrictEqual(['HostSans']));
+			await vi.waitFor(() =>
+				expect(blocks().viewerState.editor.pickerFontFamilies).toStrictEqual(['HostSans']),
+			);
+			setOptions({ fonts: [{ family: 'HostSerif', src: 'data:font/ttf;base64,AAEAAA==' }] });
+			await settle();
+			await vi.waitFor(() => expect(added).toStrictEqual(['HostSans', 'HostSerif']));
+			expect(removed).toStrictEqual(['HostSans']);
+			expect(blocks().viewerState.editor.pickerFontFamilies).toStrictEqual(['HostSerif']);
+			for (const cleanup of cleanups.splice(0)) {
+				cleanup();
+			}
+			expect(removed).toStrictEqual(['HostSans', 'HostSerif']);
+		} finally {
+			vi.unstubAllGlobals();
+			if (ownFonts) {
+				Object.defineProperty(document, 'fonts', ownFonts);
+			} else {
+				delete (document as { fonts?: unknown }).fonts;
+			}
+		}
+	});
+
 	it('mounts no ribbon, status bar or dialogs and reports not-ready before a deck loads', async () => {
 		const target = document.createElement('div');
 		document.body.append(target);

@@ -41,3 +41,5 @@ export {
 } from './handle';
 export { createSrcLoader, nameFromUrl, type SrcLoader } from './src-loader';
 export { createPropTracker, type PropTracker } from './tracker';
+// Whether two `fonts` values (every product's host font files) register the same faces.
+export { sameHostFonts } from '../fonts/host-font-keys';

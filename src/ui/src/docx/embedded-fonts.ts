@@ -8,7 +8,8 @@
  *
  * @module docx/embedded-fonts
  */
-import { embeddedFontFiles, type DocumentModel } from 'ooxml-core/docx';
+import { embeddedFontFiles, type DocumentModel, type EmbeddedFontFile } from 'ooxml-core/docx';
+import { createHostFonts, type HostFonts } from '../fonts/host-fonts';
 
 /** The part of a browser `FontFaceSet` the registration uses; injectable for tests. */
 export interface EmbeddedFontSet {
@@ -16,10 +17,14 @@ export interface EmbeddedFontSet {
 	delete(face: FontFace): unknown;
 }
 
-/** One editor's embedded faces. */
+/**
+ * One editor's embedded faces, registered through the same code as the host's `fonts` option
+ * (`fonts/host-fonts.ts`). The load path lays the new document out itself, so the change is not
+ * announced to the font set's listeners (which would lay the outgoing document out again).
+ */
 export class DocxEmbeddedFonts {
-	readonly #faces = new Set<FontFace>();
 	#set: EmbeddedFontSet | undefined;
+	#fonts: HostFonts | undefined;
 	#generation = 0;
 	/** The families the open document embeds, so no webfont is requested for them. */
 	families: readonly string[] = [];
@@ -35,39 +40,31 @@ export class DocxEmbeddedFonts {
 	): Promise<readonly string[]> {
 		this.dispose();
 		const generation = ++this.#generation;
-		const fonts = target ?? (doc?.fonts as EmbeddedFontSet | undefined);
-		if (!fonts || typeof FontFace === 'undefined' || !model.embeddedFonts?.length) return [];
-		this.#set = fonts;
-		const families = new Set<string>();
+		const set = target ?? (doc?.fonts as EmbeddedFontSet | undefined);
+		if (!set || typeof FontFace === 'undefined' || !model.embeddedFonts?.length) return [];
+		if (set !== this.#set) {
+			this.#fonts?.dispose();
+			this.#set = set;
+			this.#fonts = createHostFonts(set as FontFaceSet, { announce: false });
+		}
+		let files: EmbeddedFontFile[] = [];
 		try {
-			for (const file of await embeddedFontFiles(model)) {
-				if (generation !== this.#generation) return [];
-				try {
-					const face = new FontFace(file.family, file.data.slice().buffer, {
-						weight: file.bold ? '700' : '400',
-						style: file.italic ? 'italic' : 'normal',
-					});
-					await face.load();
-					if (generation !== this.#generation) return [];
-					fonts.add(face);
-					this.#faces.add(face);
-					families.add(file.family);
-				} catch {
-					// Not a font the browser accepts (or it forbids embedding): the family falls back.
-				}
-			}
+			files = await embeddedFontFiles(model);
 		} catch {
 			// A package that cannot be read again keeps the fallbacks.
 		}
-		this.families = [...families];
+		if (generation !== this.#generation || !this.#fonts) return [];
+		// A face the browser does not accept (or that forbids embedding) falls back.
+		const { families } = await this.#fonts.set(files);
+		if (generation !== this.#generation) return [];
+		this.families = families;
 		return this.families;
 	}
 
 	/** Removes this editor's embedded faces from the font set. Idempotent. */
 	dispose(): void {
 		this.#generation++;
-		for (const face of this.#faces) this.#set?.delete(face);
-		this.#faces.clear();
+		void this.#fonts?.set(null);
 		this.families = [];
 	}
 }

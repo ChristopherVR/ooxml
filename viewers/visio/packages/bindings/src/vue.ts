@@ -44,6 +44,10 @@ export const VisioViewer = defineVueBinding({
 			type: Object as PropType<ViewerProperties['customization']>,
 			default: undefined,
 		},
+		fonts: {
+			type: Array as unknown as PropType<ViewerProperties['fonts']>,
+			default: undefined,
+		},
 		events: Object as PropType<ViewerCallbacks>,
 	} satisfies Record<keyof ViewerProperties | 'events', unknown>,
 	contract: VIEWER_CONTRACT,
@@ -92,4 +96,7 @@ export type {
 	RibbonAddInCommand,
 	RibbonAddInGroup,
 	RibbonAddInTab,
+	FontUrlSource,
+	HostFont,
+	HostFontsOption,
 } from './common';

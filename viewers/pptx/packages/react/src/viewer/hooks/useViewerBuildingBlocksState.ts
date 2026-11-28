@@ -1,6 +1,7 @@
 import type {
 	ViewerExternalContentBar,
 	GoogleFontsOption,
+	HostFontsOption,
 	ListConversionScope,
 	PptxLoadLimits,
 	ReadOnlyRecommendation,
@@ -60,6 +61,8 @@ export interface UseViewerBuildingBlocksStateInput {
 	initialSlide?: number;
 	/** Host `googleFonts`: the Google Fonts fallback policy; forwarded to `useViewerIntegration`. */
 	googleFonts?: GoogleFontsOption;
+	/** Host `fonts`: font files the viewer registers; forwarded to `useViewerIntegration`. */
+	fonts?: HostFontsOption;
 	/** Host `listConversionScope`: bare-caret Bullets / Numbering reach; forwarded to `useEditorOperations`. */
 	listConversionScope?: ListConversionScope;
 	/** Host `allowExternalContent`: overrides the Trust Center setting for every load when set. */
@@ -102,6 +105,8 @@ export interface ViewerBuildingBlocksState {
 	handleEnterPresenterView: () => void;
 	handleEnterRehearsalMode: () => void;
 	autosaveStatus: AutosaveStatus;
+	/** Families the host `fonts` registered and loaded, for the toolbar's font pickers. */
+	hostFontFamilies: readonly string[];
 	/**
 	 * Grid/snap/guides toggle handlers that also write the change back into
 	 * `state.viewProperties` (see `useViewPreferencesSync`), so a host driving
@@ -262,6 +267,7 @@ export function useViewerBuildingBlocksState(
 		autosaveStatus,
 		loadVersion,
 		handlerRef: integrationHandlerRef,
+		hostFontFamilies,
 	} = useViewerIntegration({
 		state,
 		zoom,
@@ -279,6 +285,7 @@ export function useViewerBuildingBlocksState(
 		// Host `googleFonts` first, else Trust Center > "Download fonts", as in `PowerPointViewer`.
 		googleFonts: resolveEffectiveGoogleFonts(googleFonts, viewerOptions),
 		limits,
+		fonts: input.fonts,
 		// The model keeps the linked addresses; the blocks draw them per `externalContent.allowed`.
 		allowExternalImages: true,
 		setReadOnlyRecommendation: readOnlyRec.setRecommendation,
@@ -346,6 +353,7 @@ export function useViewerBuildingBlocksState(
 		handleEnterPresenterView,
 		handleEnterRehearsalMode,
 		autosaveStatus,
+		hostFontFamilies,
 		viewPreferencesSync,
 	};
 }

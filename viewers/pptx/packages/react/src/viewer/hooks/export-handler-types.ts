@@ -4,6 +4,7 @@ import type {
 	VectorPdfExportResult,
 	DocumentStorage,
 	PdfExportSettings,
+	PptxHostFonts,
 	SlideSizeEmu,
 } from 'ooxml-ui/pptx';
 import type {
@@ -93,6 +94,8 @@ export interface UseExportHandlersInput {
 	dismissPdfExportNotice?: ((id: string) => void) | undefined;
 	/** The host's `onPdfExportReport`: what a vector PDF export approximated. */
 	onPdfExportReport?: ((result: VectorPdfExportResult) => void) | undefined;
+	/** The viewer's host fonts (`useHostFonts`): the vector PDF embeds their files. */
+	hostFonts?: { readonly current: PptxHostFonts | null } | undefined;
 }
 
 export interface ExportHandlersResult {

@@ -107,4 +107,11 @@ describe('vanilla Export > PDF options step', () => {
 		controllerDeps.notify!(toast);
 		expect(notify).toHaveBeenCalledWith(toast);
 	});
+
+	it('forwards the viewer host fonts to the controller', () => {
+		const hostFonts = { pdfFonts: vi.fn(async () => []) };
+		createExportLifecycle(deps({ getHostFonts: () => hostFonts }).deps);
+		const [controllerDeps] = createExportController.mock.calls[0]!;
+		expect(controllerDeps.getHostFonts!()).toBe(hostFonts);
+	});
 });

@@ -14,6 +14,9 @@ export type {
 	RibbonAddInCommand,
 	RibbonAddInGroup,
 	RibbonAddInTab,
+	FontUrlSource,
+	HostFont,
+	HostFontsOption,
 } from './common';
 export { createViewerBuildingBlocks, type VanillaBuildingBlocks } from './vanilla-building-blocks';
 export type {

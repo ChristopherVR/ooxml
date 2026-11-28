@@ -5,6 +5,7 @@ import type {
 	VectorPdfExportResult,
 	DocumentSaveReason,
 	DocumentStorage,
+	PptxHostFonts,
 	RasterizeElementResult,
 	RasterizeElementTilesResult,
 	ViewerOptions,
@@ -82,6 +83,8 @@ export interface UseExportWiringInput {
 	notify?: (toast: CompatibilityWarningToast) => void;
 	/** Dismiss an earlier PDF approximation notice when a later export completes cleanly. */
 	dismissNotice?: (id: string) => void;
+	/** The viewer's host fonts: the vector PDF embeds their files. */
+	hostFonts?: Pick<PptxHostFonts, 'pdfFonts'> | null | undefined;
 	/** Where File > Export > PDF mounts its options dialog (inside the viewer root, for the theme). */
 	dialogContainer?: () => HTMLElement | null | undefined;
 	/** Active-language translator for the options dialog. */
@@ -166,6 +169,7 @@ export function useExportWiring(input: UseExportWiringInput): UseExportWiringRes
 		...(input.onPdfExportReport ? { onReport: input.onPdfExportReport } : {}),
 		...(input.notify ? { notify: input.notify } : {}),
 		...(input.dismissNotice ? { dismissNotice: input.dismissNotice } : {}),
+		...(input.hostFonts ? { hostFonts: input.hostFonts } : {}),
 		...(imageExportScale ? { imageExportScale } : {}),
 	});
 	const mediaExport = useMediaExport({ slideCount, rasterizeSlide });

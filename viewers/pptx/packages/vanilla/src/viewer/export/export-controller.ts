@@ -1,6 +1,7 @@
 import type {
 	CompatibilityWarningToast,
 	PdfExportSettings,
+	PptxHostFonts,
 	VectorPdfExportResult,
 } from 'ooxml-ui/pptx';
 import {
@@ -96,6 +97,8 @@ export interface ExportControllerDeps {
 	notify?: (toast: CompatibilityWarningToast) => void;
 	/** Dismiss an earlier PDF approximation notice when a later export completes cleanly. */
 	dismissNotice?: (id: string) => void;
+	/** The viewer's host fonts (the `fonts` option), embedded in the vector PDF. */
+	getHostFonts?: () => Pick<PptxHostFonts, 'pdfFonts'> | null | undefined;
 }
 
 export interface ExportController {
@@ -280,6 +283,7 @@ export function createExportController(deps: ExportControllerDeps): ExportContro
 						...(signal ? { signal } : {}),
 						...(onProgress ? { onProgress } : {}),
 					},
+					hostFonts: deps.getHostFonts?.(),
 					pictures: () => Promise.resolve(),
 					save: (blob) => downloadBlob(blob, `${capture.baseName}.pdf`),
 					onApproximated: (result) => {

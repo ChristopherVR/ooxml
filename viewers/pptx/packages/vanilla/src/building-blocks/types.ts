@@ -79,8 +79,8 @@ export interface ViewerBuildingBlocks {
 	subscribe(listener: () => void): () => void;
 	/**
 	 * Apply new options to the mounted canvas, keeping the open deck: `content`, `canEdit`,
-	 * callbacks, `locale`, `theme`, `customization`, `googleFonts`, `allowExternalContent` and
-	 * `collaboration` (join, rejoin or leave) at once; `limits` and `initialSlide` on the next load.
+	 * callbacks, `locale`, `theme`, `customization`, `googleFonts`, `fonts`, `allowExternalContent`
+	 * and `collaboration` (join, rejoin or leave) at once; `limits` and `initialSlide` on the next load.
 	 */
 	update(next: ViewerBuildingBlocksOptions): void;
 	/** Mount the slide canvas (the deck loads here). Returns its disposer. */

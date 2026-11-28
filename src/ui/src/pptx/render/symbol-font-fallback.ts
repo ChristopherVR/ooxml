@@ -68,6 +68,11 @@ export const canvasSymbolGlyphProbe: SymbolGlyphProbe = (family, char) => {
 	return painted;
 };
 
+/** Forget the probe answers: the faces of the page changed (host fonts added or removed). */
+export function resetSymbolGlyphProbeCache(): void {
+	probeCache.clear();
+}
+
 /**
  * The bullet as this device can show it: unchanged unless its font is a symbol
  * font the browser cannot paint the marker in, in which case the marker is its

@@ -35,9 +35,9 @@ blocks.mountCanvas(document.querySelector('#canvas')!);
 
 The blocks are view-only until `canEdit: true`, as in every binding, and `mode` reads `preview`
 until then. `update(options)` applies `content`, `canEdit`, `locale`, `theme`, `customization`,
-`googleFonts`, `allowExternalContent`, `collaboration` and every callback to the mounted canvas at
-once, keeping the open deck, and options the viewer reads when it uses them
-(`listConversionScope`, `limits` on the next load) follow too. `fonts`, `registry`,
+`googleFonts`, `fonts`, `allowExternalContent`, `collaboration` and every callback to the mounted
+canvas at once, keeping the open deck, and options the viewer reads when it uses them
+(`listConversionScope`, `limits` on the next load) follow too. `registry`,
 `availableThemes` and `availableLocales` apply the next time the canvas mounts.
 `subscribe(listener)` calls `listener` after every change, and `getState()` returns
 `{ mode, loading, error, slideIndex, slideCount, canUndo, canRedo, dirty, shellState, collaborationState }`

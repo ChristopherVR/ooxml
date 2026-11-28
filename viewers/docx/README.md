@@ -74,7 +74,7 @@ The [support roadmap](docs/parity-roadmap.md), [outstanding work](docs/outstandi
 
 ## Privacy and network use
 
-By default the Word packages open, render, edit and save documents on the device: linked pictures are not fetched, linked data is not refreshed, and nothing collects analytics or telemetry. Missing fonts are downloaded from Google Fonts (or a mirror) only when the host sets the element's `googleFonts` property or the reader turns on font downloads in File > Options > Trust Center, which is off by default; mail merge delivery and collaboration go only where the host's `emailProvider` and `collaboration` send them. See [PRIVACY.md](../../PRIVACY.md#word-excel-and-visio) for every request and what is kept on the device.
+By default the Word packages open, render, edit and save documents on the device: linked pictures are not fetched, linked data is not refreshed, and nothing collects analytics or telemetry. Font files a host passes in the `fonts` option are registered in the page only. Missing fonts are downloaded from Google Fonts (or a mirror) only when the host sets the element's `googleFonts` property or the reader turns on font downloads in File > Options > Trust Center, which is off by default; mail merge delivery and collaboration go only where the host's `emailProvider` and `collaboration` send them. See [PRIVACY.md](../../PRIVACY.md#word-excel-and-visio) for every request and what is kept on the device.
 
 ## Samples
 

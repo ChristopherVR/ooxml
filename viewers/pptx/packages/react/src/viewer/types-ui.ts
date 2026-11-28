@@ -4,6 +4,7 @@ import type {
 	DocumentStorage,
 	ElementRenderErrorHandler,
 	GoogleFontsOption,
+	HostFont,
 	ListConversionScope,
 	PptxLoadLimits,
 	VectorPdfExportResult,
@@ -20,7 +21,6 @@ import type {
 	ViewerAutosaveStatus,
 	ViewerCustomization,
 	ViewerCustomizationApi,
-	ViewerFontSource,
 	ViewportFitOptions,
 } from 'ooxml-ui/pptx';
 import type { PptxAiConfig } from 'ooxml-ui/pptx/ai';
@@ -282,8 +282,14 @@ export interface AnimationPresetOption {
 export interface PowerPointViewerProps extends ViewportFitOptions {
 	/** PowerPoint content as Uint8Array */
 	content: Uint8Array;
-	/** Licensed fonts supplied by the host application. No fonts are bundled. */
-	fonts?: ViewerFontSource[];
+	/**
+	 * Licensed fonts supplied by the host application (no fonts are bundled): font files as
+	 * `{ family, data, bold?, italic? }`, `{ family, src }` URL sources, or ready `FontFace`s.
+	 * They are registered before a loaded deck is shown, offered in the ribbon's font pickers,
+	 * embedded in the vector PDF export, and removed when the list changes or the viewer unmounts.
+	 * A new array of the same entries registers nothing again.
+	 */
+	fonts?: readonly HostFont[];
 	/** Original file path, used for autosave recovery */
 	filePath?: string;
 	/**

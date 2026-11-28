@@ -23,6 +23,7 @@ import type {
 	XlsxEditorElement,
 	XlsxThemeColors,
 	ExcelCustomization,
+	HostFontsOption,
 } from 'xlsx-web-component';
 import { angularOutputs, installHandle } from 'ooxml-ui/bindings';
 import {
@@ -63,6 +64,7 @@ export class SpreadsheetEditorComponent implements AfterViewInit, OnChanges, OnD
 	@Input() imageProvider?: ImageProvider;
 	@Input() fileProviders?: readonly CloudFileProvider[] | null;
 	@Input() googleFonts?: GoogleFontsOption | null;
+	@Input() fonts?: HostFontsOption;
 	@Input() customization?: ExcelCustomization | null;
 	@Output() workbookChange = new EventEmitter<Workbook>();
 	@Output() workbookError = new EventEmitter<Error>();

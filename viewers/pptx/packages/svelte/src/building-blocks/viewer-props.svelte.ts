@@ -33,6 +33,9 @@ export function viewerProps(getOptions: () => ViewerBuildingBlocksOptions): Powe
 		get googleFonts() {
 			return option('googleFonts');
 		},
+		get fonts() {
+			return option('fonts');
+		},
 		get listConversionScope() {
 			return option('listConversionScope');
 		},

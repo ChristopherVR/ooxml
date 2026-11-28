@@ -47,7 +47,7 @@
 				fontSize: table?.fontSize ?? (el ? fontSizeOf(el) : 24),
 				themeFonts,
 				embeddedFonts: editor.embeddedFontFamilies,
-				customFonts: editor.customFontFamilies,
+				customFonts: editor.pickerFontFamilies,
 			},
 			t,
 		),

@@ -26,22 +26,23 @@ await editor.load(bytes, 'Budget.xlsx');
 
 仅属性：
 
-| 属性                 | 类型                               | 说明                                                                                                               |
-| -------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `themeColors`        | `Partial<Record<...>>`             | 以 `--xve-*` 自定义属性应用的令牌覆盖（[主题](/theming)）。                                                        |
-| `validateReplace`    | `boolean`                          | “替换”和“全部替换”会检查数据验证；被拒绝的单元格保持不变（默认 `false`，与 Excel 一致）。                          |
-| `hiddenActions`      | `string[]`                         | 按稳定 ID 隐藏的功能区控件、标题栏项目和右键菜单项。                                                               |
-| `ribbonAddIns`       | `RibbonAddInTab[]`                 | 宿主在内置选项卡之后添加的选项卡（[绑定](/bindings#ribbon-add-in-tabs)）。                                         |
-| `customization`      | `ExcelCustomization \| null`       | 能力（capabilities）、宿主的“文件”选项卡页面和宿主菜单命令（参见[自定义](#customization)）。                       |
-| `workbook`           | `Workbook \| null`                 | 获取已打开的工作簿，或设置一个工作簿以替换它。                                                                     |
-| `dirty`              | `boolean`（只读）                  | 存在未保存的编辑。                                                                                                 |
-| `activeSheet`        | `number`                           | 当前可见工作表的从零开始的索引。                                                                                   |
-| `collaboration`      | `XlsxCollaborationOptions \| null` | 设置期间在房间中共享已打开的工作簿（[协作](/zh/collaboration)）。                                                  |
-| `collaborationState` | `XlsxCollaborationState`（只读）   | 是否正在共享、连接状态以及房间中的人员。                                                                           |
-| `googleFonts`        | `false \| { baseUrl }`             | 对读取器既未安装也未嵌入的字体，回退到网页字体。未设置时，采用读取器“信任中心”的选择（默认关闭）。                 |
-| `surfaceOnly`        | 布尔值                             | 挂载前设置，以省略应用界面；与 `surfaceActions` 配合使用。                                                         |
-| `surfaceActions`     | `SurfaceHostActions`               | 当设置了 `surfaceOnly` 时，代替对话框的宿主回调。没有回调的工作流会在 `getToolbarProps().enabled` 中报告为未启用。 |
-| `loading`            | `boolean`（只读）                  | 工作簿是否正在打开。                                                                                               |
+| 属性                 | 类型                               | 说明                                                                                                                                                                                                                                                    |
+| -------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `themeColors`        | `Partial<Record<...>>`             | 以 `--xve-*` 自定义属性应用的令牌覆盖（[主题](/theming)）。                                                                                                                                                                                             |
+| `validateReplace`    | `boolean`                          | “替换”和“全部替换”会检查数据验证；被拒绝的单元格保持不变（默认 `false`，与 Excel 一致）。                                                                                                                                                               |
+| `hiddenActions`      | `string[]`                         | 按稳定 ID 隐藏的功能区控件、标题栏项目和右键菜单项。                                                                                                                                                                                                    |
+| `ribbonAddIns`       | `RibbonAddInTab[]`                 | 宿主在内置选项卡之后添加的选项卡（[绑定](/bindings#ribbon-add-in-tabs)）。                                                                                                                                                                              |
+| `customization`      | `ExcelCustomization \| null`       | 能力（capabilities）、宿主的“文件”选项卡页面和宿主菜单命令（参见[自定义](#customization)）。                                                                                                                                                            |
+| `workbook`           | `Workbook \| null`                 | 获取已打开的工作簿，或设置一个工作簿以替换它。                                                                                                                                                                                                          |
+| `dirty`              | `boolean`（只读）                  | 存在未保存的编辑。                                                                                                                                                                                                                                      |
+| `activeSheet`        | `number`                           | 当前可见工作表的从零开始的索引。                                                                                                                                                                                                                        |
+| `collaboration`      | `XlsxCollaborationOptions \| null` | 设置期间在房间中共享已打开的工作簿（[协作](/zh/collaboration)）。                                                                                                                                                                                       |
+| `collaborationState` | `XlsxCollaborationState`（只读）   | 是否正在共享、连接状态以及房间中的人员。                                                                                                                                                                                                                |
+| `googleFonts`        | `false \| { baseUrl }`             | 对读取器既未安装也未嵌入的字体，回退到网页字体。未设置时，采用读取器“信任中心”的选择（默认关闭）。                                                                                                                                                      |
+| `fonts`              | `HostFont[] \| null`               | 宿主提供的字体文件：`{ family, data, bold?, italic? }` 字节、`FontFace` 对象或 `{ family, src }` URL。在加载的工作簿首次排版之前注册，并在打印时使用；更改后会替换字体并重新排版文本，移除元素时也会移除这些字体。除宿主指定的 URL 外，不下载任何内容。 |
+| `surfaceOnly`        | 布尔值                             | 挂载前设置，以省略应用界面；与 `surfaceActions` 配合使用。                                                                                                                                                                                              |
+| `surfaceActions`     | `SurfaceHostActions`               | 当设置了 `surfaceOnly` 时，代替对话框的宿主回调。没有回调的工作流会在 `getToolbarProps().enabled` 中报告为未启用。                                                                                                                                      |
+| `loading`            | `boolean`（只读）                  | 工作簿是否正在打开。                                                                                                                                                                                                                                    |
 
 ## 自定义 {#customization}
 

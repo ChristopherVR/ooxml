@@ -34,6 +34,7 @@ import {
 import type { SurfaceHostActions } from './building-blocks-actions';
 import type { GoogleFontsOption } from 'ooxml-core/text';
 import { refreshDocxWebfonts } from './docx-webfonts';
+import type { HostFontsOption } from '../fonts/host-fonts';
 import type { ReadAloudOptions } from './read-aloud-session';
 import type { MailMergeDataSource } from 'ooxml-core/docx/mail-merge';
 import type { MailMergeEmailProvider } from './mailings/email-provider';
@@ -137,6 +138,23 @@ export abstract class DocxEditorApi extends HTMLElementBase {
 	set googleFonts(value: GoogleFontsOption | undefined) {
 		this.core.webfonts.option = value;
 		if (this.core.view) void refreshDocxWebfonts(this.core);
+	}
+	/**
+	 * Font files the host supplies, as `exportDocxPdf` takes them (`{ family, data, bold?, italic? }`
+	 * with TrueType, OpenType or WOFF bytes), ready `FontFace` objects, or `{ family, src }` URLs
+	 * the host serves. They are added to the page's fonts before a document loaded with `load` is
+	 * first laid out, every view measures and draws with them, and the PDF export embeds the
+	 * TrueType ones, so the editor and the export break lines the same way. Changing the list
+	 * removes the faces it no longer names and lays the document out again once the new ones have
+	 * loaded; a new array with the same entries changes nothing. Faces this editor added are
+	 * removed when it leaves the page. Nothing is fetched except a URL the host names.
+	 */
+	get fonts(): HostFontsOption {
+		return this.core.fontsOption;
+	}
+	set fonts(value: HostFontsOption) {
+		this.core.fontsOption = value ?? undefined;
+		void this.core.hostFonts.set(value);
 	}
 	get loading(): boolean {
 		return this.core.loading;

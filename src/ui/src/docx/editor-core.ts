@@ -58,6 +58,7 @@ import { syncSmartArtDesign } from './smartart-design-ribbon';
 import { syncMailingsRibbon } from './mailings-ribbon';
 import { syncReferencesRibbon } from './references-ribbon';
 import { syncTableTab } from './table-tab-context';
+import { createHostFonts, type HostFontsOption } from '../fonts/host-fonts';
 import type { MailingsController } from './mailings/controller';
 import type { MailMergeEmailProvider } from './mailings/email-provider';
 import { drawTab } from './draw-loader';
@@ -221,6 +222,9 @@ export class EditorCore {
 	readonly readAloud = new ReadAloudSession(this);
 	/** The `googleFonts` option and this editor's webfont `<link>`. */
 	readonly webfonts = new DocxWebfonts();
+	/** The host's `fonts` option, and the faces it registered in this editor's document. */
+	fontsOption: HostFontsOption;
+	readonly hostFonts = createHostFonts(() => this.element.ownerDocument.fonts);
 	readonly dirtyState: DirtyState;
 	readonly pageTracker: PageTracker;
 	private wordText = '';

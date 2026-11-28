@@ -44,6 +44,8 @@ export class VisioViewerComponent implements AfterViewInit, OnChanges, OnDestroy
 	@Input() storage?: ViewerProperties['storage'];
 	@Input() fileProviders?: ViewerProperties['fileProviders'];
 	@Input() customization?: ViewerProperties['customization'];
+	/** Host font files: drawn, printed and embedded in PDF (`<visio-viewer>.fonts`). */
+	@Input() fonts?: ViewerProperties['fonts'];
 	@Input() events?: ViewerCallbacks;
 	@Output() documentLoad = new EventEmitter<ViewerEvents['document-load']>();
 	@Output() documentChange = new EventEmitter<ViewerEvents['document-change']>();
@@ -119,6 +121,9 @@ export type {
 	RibbonAddInCommand,
 	RibbonAddInGroup,
 	RibbonAddInTab,
+	FontUrlSource,
+	HostFont,
+	HostFontsOption,
 } from './common';
 
 // A new shared property must also become an actual Angular input on this class.

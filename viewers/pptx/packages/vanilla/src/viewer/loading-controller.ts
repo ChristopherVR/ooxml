@@ -50,6 +50,11 @@ export interface LoadingControllerDeps {
 	 * Read per load; omitted resolves the host `googleFonts` option alone.
 	 */
 	getGoogleFontsBase?: () => string | null;
+	/**
+	 * The viewer's host fonts (the `fonts` option), whose `ready` a load awaits (bounded) before
+	 * the deck is shown. Read per load.
+	 */
+	getHostFonts?: () => { readonly ready: Promise<unknown> } | null | undefined;
 	/** Trust Center > "Open documents in Protected View" (same lazy-read reason). */
 	shouldOpenProtectedView?: () => boolean;
 	/**
@@ -162,6 +167,7 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 					googleFontsBase: deps.getGoogleFontsBase
 						? deps.getGoogleFontsBase()
 						: resolveGoogleFontsCss2Base(options.googleFonts),
+					hostFonts: deps.getHostFonts?.(),
 					onProgress: (progress) => {
 						if (token === loadToken) {
 							store.set({ fontProgress: progress });

@@ -151,6 +151,9 @@ const mounts: Record<string, NativeMount> = {
 					get customization() {
 						return props().customization;
 					},
+					get fonts() {
+						return props().fonts;
+					},
 					get events() {
 						return props().events;
 					},
@@ -534,6 +537,54 @@ describe('native adapters against the real shared custom element', () => {
 			} finally {
 				await mounted.destroy();
 				host.remove();
+			}
+		});
+		it(`${framework}: registers fonts and ignores a re-render with the same files`, async () => {
+			const faces = new Set<{ family: string }>();
+			let built = 0;
+			class Face {
+				status = 'loaded';
+				constructor(readonly family: string) {
+					built++;
+				}
+				load() {
+					return Promise.resolve(this);
+				}
+			}
+			vi.stubGlobal('FontFace', Face);
+			const set = Object.assign(new EventTarget(), {
+				add: (face: Face) => faces.add(face),
+				delete: (face: Face) => faces.delete(face),
+				has: (face: Face) => faces.has(face),
+			});
+			Object.defineProperty(document, 'fonts', { configurable: true, value: set });
+			const host = document.createElement('div');
+			document.body.append(host);
+			const data = new Uint8Array([0, 1, 0, 0]);
+			const mounted = await mountNative(host, {
+				document: demoDocument,
+				fonts: [{ family: 'Acme', data }],
+			});
+			const element = mounted.handle.element;
+			const families = () => [...faces].map((face) => face.family);
+			let destroyed = false;
+			try {
+				expect(element.fonts).toEqual([{ family: 'Acme', data }]);
+				await vi.waitFor(() => expect(families()).toEqual(['Acme']));
+				// A new array of the same file is no change: nothing is built or registered again.
+				await mounted.update({ document: demoDocument, fonts: [{ family: 'Acme', data }] });
+				expect(built).toBe(1);
+				await mounted.update({ document: demoDocument, fonts: [{ family: 'Brand', data }] });
+				expect(element.fonts).toEqual([{ family: 'Brand', data }]);
+				await vi.waitFor(() => expect(families()).toEqual(['Brand']));
+				destroyed = true;
+				await mounted.destroy();
+				expect(faces.size).toBe(0);
+			} finally {
+				if (!destroyed) await mounted.destroy();
+				host.remove();
+				delete (document as { fonts?: unknown }).fonts;
+				vi.unstubAllGlobals();
 			}
 		});
 		it(`${framework}: forwards customization and restores the defaults without it`, async () => {

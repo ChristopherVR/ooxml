@@ -8,6 +8,7 @@ import type {
 	XlsxCollaborationOptions,
 	XlsxThemeColors,
 	ExcelCustomization,
+	HostFontsOption,
 } from 'xlsx-web-component';
 import { defineVueBinding } from 'ooxml-ui/bindings/vue';
 import { EDITOR_CONTRACT, mountEditor, type EditorPropKey } from './index';
@@ -39,6 +40,7 @@ export const SpreadsheetEditor = defineVueBinding({
 		// `false` or `{ baseUrl }`. No runtime type: Vue casts an absent Boolean prop to `false`,
 		// which would turn font downloads off instead of leaving the choice to the reader.
 		googleFonts: null as unknown as PropType<GoogleFontsOption | null>,
+		fonts: Array as PropType<HostFontsOption>,
 		customization: Object as PropType<ExcelCustomization | null>,
 	} satisfies Record<EditorPropKey, unknown>,
 	contract: EDITOR_CONTRACT,

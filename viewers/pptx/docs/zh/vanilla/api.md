@@ -164,10 +164,11 @@ type ViewerMode = 'preview' | 'edit' | 'present' | 'master';
 
 ## 主题与本地化 {#theming--localization}
 
-| 方法        | 签名                                        | 说明                                                                               |
-| ----------- | ------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `setTheme`  | `(theme: ViewerTheme \| undefined) => void` | 应用新的查看器主题，传入 `undefined` 恢复默认值。参见[主题](/zh/vanilla/theming)。 |
-| `setLocale` | `(locale: string) => void`                  | 切换界面语言，重新构建界面标签。                                                   |
+| 方法        | 签名                                                                 | 说明                                                                                                                                   |
+| ----------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `setTheme`  | `(theme: ViewerTheme \| undefined) => void`                          | 应用新的查看器主题，传入 `undefined` 恢复默认值。参见[主题](/zh/vanilla/theming)。                                                     |
+| `setLocale` | `(locale: string) => void`                                           | 切换界面语言，重新构建界面标签。                                                                                                       |
+| `setFonts`  | `(fonts: readonly HostFont[] \| null \| undefined) => Promise<void>` | 替换宿主字体（即 [`fonts`](/zh/vanilla/options) 选项）：注册新字体、移除旧字体并重新测量文本，保留打开的演示文稿。字体加载完成后兑现。 |
 
 ## 界面外壳 {#chrome}
 

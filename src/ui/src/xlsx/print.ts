@@ -1,4 +1,5 @@
 import type { Workbook } from 'ooxml-core/xlsx';
+import type { PdfFontFile } from 'ooxml-core/pdf/write';
 import { buildPrintHtml } from './print-pages';
 export { buildPrintHtml } from './print-pages';
 export { cellCss } from './print-cell';
@@ -12,9 +13,15 @@ const pendingFrames = new WeakMap<Document, () => void>();
 /**
  * Prints through a hidden frame so the editor page itself is never reflowed. The frame is removed
  * on `afterprint` (some browsers return from `print()` before the dialog closes, so removing it
- * then would cancel the job), on the next print, or after a long safety timeout.
+ * then would cancel the job), on the next print, or after a long safety timeout. With
+ * `waitForFonts` (the host's font files written into `html`, `print-fonts.ts`) it prints once the
+ * frame's faces have loaded.
  */
-export function printHtml(doc: Document, html: string): void {
+export function printHtml(
+	doc: Document,
+	html: string,
+	waitForFonts?: (frame: Document) => Promise<void>,
+): void {
 	pendingFrames.get(doc)?.();
 	const frame = doc.createElement('iframe');
 	frame.setAttribute('aria-hidden', 'true');
@@ -45,25 +52,36 @@ export function printHtml(doc: Document, html: string): void {
 	pendingFrames.set(doc, cleanup);
 	target.addEventListener('afterprint', cleanup);
 	safety = setTimeout(cleanup, PRINT_FRAME_TIMEOUT_MS);
-	setTimeout(() => {
-		if (!frame.isConnected) return;
-		try {
-			target.focus();
-			target.print();
-		} catch (error) {
-			// Nothing awaits this timer, so report instead of throwing an uncaught error.
-			cleanup();
-			console.error('xlsx-editor: printing failed', error);
-		}
-	}, 50);
+	const start = () =>
+		setTimeout(() => {
+			if (!frame.isConnected) return;
+			try {
+				target.focus();
+				target.print();
+			} catch (error) {
+				// Nothing awaits this timer, so report instead of throwing an uncaught error.
+				cleanup();
+				console.error('xlsx-editor: printing failed', error);
+			}
+		}, 50);
+	// The host's fonts (`withPrintFonts`) load in the frame before it prints.
+	if (waitForFonts) void waitForFonts(frameDoc).then(start);
+	else start();
 }
 
-/** Prints the active sheet of `workbook`. */
-export function printWorkbook(
+/**
+ * Prints the active sheet of `workbook`, with the host's font files (`fonts`) when given (their
+ * code loads only then).
+ */
+export async function printWorkbook(
 	doc: Document,
 	workbook: Workbook,
 	sheetIndex: number,
 	title: string,
-): void {
-	printHtml(doc, buildPrintHtml(workbook, sheetIndex, title));
+	fonts: readonly PdfFontFile[] = [],
+): Promise<void> {
+	const html = buildPrintHtml(workbook, sheetIndex, title);
+	if (!fonts.length) return printHtml(doc, html);
+	const { printFontsLoaded, withPrintFonts } = await import('./print-fonts');
+	printHtml(doc, withPrintFonts(html, fonts), printFontsLoaded);
 }

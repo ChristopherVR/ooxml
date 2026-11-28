@@ -9,6 +9,7 @@ import type {
 	CompatibilityWarningToast,
 	PdfExportSettings,
 	PdfSlideSelection,
+	RunPdfExportOptions,
 	SlideSizeEmu,
 	VectorPdfExportResult,
 } from 'ooxml-ui/pptx';
@@ -33,6 +34,8 @@ export interface PresentationPdfOptions extends PdfExportOptions {
 	notify?: ((toast: CompatibilityWarningToast) => void) | undefined;
 	/** Dismiss an earlier PDF approximation notice when a later export is clean. */
 	dismissNotice?: ((id: string) => void) | undefined;
+	/** The viewer's host fonts (`createPptxHostFonts`): the vector PDF embeds their files. */
+	hostFonts?: RunPdfExportOptions['hostFonts'];
 }
 
 /** Export the presentation as a PDF download (see the module comment). */
@@ -96,6 +99,7 @@ export async function exportPresentationPdf(
 					{ scale, ...(onProgress ? { onProgress } : {}), ...(signal ? { signal } : {}) },
 				),
 			save: (blob) => downloadBlob(blob, filename),
+			...(options.hostFonts ? { hostFonts: options.hostFonts } : {}),
 			...(options.onApproximated ? { onApproximated: options.onApproximated } : {}),
 			...(options.notify ? { notify: options.notify } : {}),
 			...(options.dismissNotice ? { dismissNotice: options.dismissNotice } : {}),

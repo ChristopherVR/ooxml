@@ -90,3 +90,5 @@ export type {
 export { WORD_CAPABILITY_IDS } from 'ooxml-core/docx/ui';
 export type { WordCapabilities, WordCapabilityId } from 'ooxml-core/docx/ui';
 export type { WordDesignPreferences } from './design-preferences';
+// The host `fonts` option every product takes (font files registered before the first layout).
+export type { FontUrlSource, HostFont, HostFontsOption } from '../fonts/host-font-keys';

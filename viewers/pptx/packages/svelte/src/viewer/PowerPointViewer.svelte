@@ -13,7 +13,6 @@
 	 */
 	import { onDestroy } from 'svelte';
 	import {
-		buildUserFontFaceStyles,
 		attachViewerHyperlinks,
 		attachDrawCanvas,
 		createDrawCanvasPort,
@@ -54,6 +53,7 @@
 	import ViewerStatusBar from './components/ViewerStatusBar.svelte';
 	import { presentationSwipe } from './presentation-swipe';
 	import { createViewerState } from './state/create-viewer-state.svelte';
+	import { useHostFonts } from './state/host-fonts.svelte';
 	import { ThemeLocaleState } from './state/theme-locale.svelte';
 	import { controllerState } from './state/controller-state';
 	import { createRibbonDisplayController, RIBBON_AUTO_COLLAPSE_MEDIA } from 'ooxml-ui/pptx';
@@ -80,17 +80,8 @@
 	const showCompatibilityToasts = $derived(rootOptions.showCompatibilityToasts);
 	const showNotes = $derived(props.showNotes ?? true);
 
-	$effect(() => {
-		const css = buildUserFontFaceStyles(props.fonts ?? []);
-		if (!css || typeof document === 'undefined') {
-			return;
-		}
-		const style = document.createElement('style');
-		style.dataset.pptxUserFonts = 'svelte';
-		style.textContent = css;
-		document.head.appendChild(style);
-		return () => style.remove();
-	});
+	// Host `fonts`: registered before the first load starts, which waits for them (bounded).
+	const hostFonts = useHostFonts(() => props.fonts);
 
 	// Theme + locale selection (File > Options Appearance/Language, Design tab).
 	const themeLocale = new ThemeLocaleState({
@@ -142,6 +133,7 @@
 			getViewportHeight: () => viewportHeight,
 			getMasterScale: () => masterScale,
 			getCustomization: () => customization.resolved,
+			hostFonts,
 		}, cloudDocument, saveProgress),
 	);
 	onDestroy(() => vm.destroy());

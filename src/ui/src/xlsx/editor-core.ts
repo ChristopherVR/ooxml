@@ -53,6 +53,7 @@ import { CalcPreparation } from './calc-preparation';
 import { DEFAULT_OPEN_LIMITS } from './workbook-opener';
 import { savedErrorRules } from './error-rules';
 import { XlsxWebfonts } from './webfonts';
+import { XlsxHostFonts } from './host-fonts';
 import { collaborationFor, type XlsxCollaboration } from './collaboration';
 import type { EditorThemeMode, XlsxTheme } from './theme';
 import type { ExcelCustomization } from 'ooxml-core/xlsx/ui';
@@ -135,6 +136,8 @@ export class EditorCore {
 	readonly calcPreparation: CalcPreparation;
 	/** The `googleFonts` webfont fallback (off unless the host sets it). */
 	readonly webfonts: XlsxWebfonts;
+	/** The host's `fonts`: font files registered before a loaded workbook is first shown. */
+	readonly hostFonts: XlsxHostFonts;
 	private gridController: GridController | undefined;
 	private readonly modelListeners = new Set<(change: unknown) => void>();
 	private stopSession: (() => void) | undefined;
@@ -207,6 +210,7 @@ export class EditorCore {
 			workbook: () => this.workbook,
 			remeasure: () => this.gridController?.remeasure?.(),
 		});
+		this.hostFonts = new XlsxHostFonts({ host, relayout: () => this.webfonts.schedule() });
 	}
 
 	private createContext(): EditorContext {

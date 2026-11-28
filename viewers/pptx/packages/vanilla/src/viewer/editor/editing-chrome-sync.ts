@@ -3,6 +3,7 @@ import {
 	canInteractWithElement,
 	canMergeShapes,
 	galleryDeckView,
+	mergeHostFontFamilies,
 } from 'ooxml-ui/pptx';
 import type { DeckStyleState, PictureRibbonState, RibbonGalleryContext } from 'ooxml-ui/pptx';
 /* oxlint-disable eslint/one-var -- pervasive pre-existing pattern in this file
@@ -179,7 +180,8 @@ export function createEditingChromeSync(deps: EditingChromeSyncDeps): () => void
 				body: state.fontScheme?.minorFont?.latin,
 			},
 			embeddedFontFamilies: state.embeddedFonts.map((font) => font.name),
-			customFontFamilies: state.customFontFamilies,
+			// The host's fonts (the `fonts` option) first, then those added in Options.
+			customFontFamilies: mergeHostFontFamilies(state.hostFontFamilies, state.customFontFamilies),
 			recentColors: currentRecentColors(state),
 			themeColorMap: state.colorScheme ? buildThemeColorMap(state.colorScheme) : undefined,
 			canMergeShapes: editingVisible && canMergeShapes(selectedElements(state)),

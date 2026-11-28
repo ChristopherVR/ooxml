@@ -10,6 +10,7 @@ import type { CollaborationInput } from '../collaboration-options';
 import { resolveCollaborationConfig } from '../collaboration-options';
 import { resolveGoogleFontsCss2Base } from '../google-webfonts';
 import type { GoogleFontsOption } from '../google-webfonts';
+import { sameHostFonts, type HostFontsOption } from '../../../fonts/host-fonts';
 import { hostFontDownloadLock } from '../options/font-download-policy';
 
 /**
@@ -26,6 +27,7 @@ export const BUILDING_BLOCK_LIVE_OPTIONS = [
 	'listConversionScope',
 	'collaboration',
 	'googleFonts',
+	'fonts',
 	'allowExternalContent',
 ] as const;
 
@@ -35,6 +37,7 @@ export type BuildingBlockLiveOption = (typeof BUILDING_BLOCK_LIVE_OPTIONS)[numbe
 export interface BuildingBlockLiveOptionValues {
 	collaboration?: CollaborationInput | null | undefined;
 	googleFonts?: GoogleFontsOption | undefined;
+	fonts?: HostFontsOption;
 	allowExternalContent?: boolean | undefined;
 }
 
@@ -45,6 +48,8 @@ export interface BuildingBlockLiveOptionPort {
 	stopCollaboration(): void;
 	/** Lock Trust Center > "Download fonts" to the host policy and refresh the deck's webfonts. */
 	setGoogleFonts(option: GoogleFontsOption | undefined): void;
+	/** Register the host's fonts in place of the previous ones (`createPptxHostFonts`). */
+	setFonts(fonts: HostFontsOption): void;
 	/** Lock Trust Center > "Allow external content" (unset: the user decides). */
 	setAllowExternalContent(allow: boolean | undefined): void;
 }
@@ -88,6 +93,10 @@ export function applyBuildingBlockLiveOptions(
 	}
 	if (googleFontsOptionChanged(previous.googleFonts, next.googleFonts)) {
 		port.setGoogleFonts(next.googleFonts);
+	}
+	// A new array of the same entries (a re-created options object) is no change.
+	if (!sameHostFonts(previous.fonts, next.fonts)) {
+		port.setFonts(next.fonts);
 	}
 	const collaboration = collaborationOptionChange(previous.collaboration, next.collaboration);
 	if (collaboration?.kind === 'start') {

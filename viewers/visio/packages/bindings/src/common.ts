@@ -1,6 +1,6 @@
 import { mountViewer, type MountedViewer } from 'ooxml-ui/visio';
 import type { ViewerState } from 'ooxml-ui/visio';
-import { deferredHandle, pickProps, type BindingContract } from 'ooxml-ui/bindings';
+import { deferredHandle, pickProps, sameHostFonts, type BindingContract } from 'ooxml-ui/bindings';
 import {
 	eventKeys,
 	propertyKeys,
@@ -106,7 +106,12 @@ export function mountFrameworkViewer(
 			const patch: ViewerOptions = { events: snapshot.events ?? {} };
 			for (const key of propertyKeys) {
 				const touchedByOlderCall = [...activePatches].some((active) => key in active);
-				if (snapshot[key] !== undefined && (snapshot[key] !== previous[key] || touchedByOlderCall))
+				// A new array of the same font files (a re-render) is no change.
+				const changed =
+					key === 'fonts'
+						? !sameHostFonts(snapshot.fonts, previous.fonts)
+						: snapshot[key] !== previous[key];
+				if (snapshot[key] !== undefined && (changed || touchedByOlderCall))
 					Object.assign(patch, { [key]: snapshot[key] });
 			}
 			// A host that stops passing readOnly is no longer restricting: reset it, as false would.
@@ -192,6 +197,7 @@ export { mountViewer };
 export type { MountedViewer, ViewerCallbacks, ViewerOptions, ViewerProperties };
 export { eventKeys, propertyKeys };
 export type { ViewerEvents, VsdxSource } from 'ooxml-ui/visio';
+export type { FontUrlSource, HostFont, HostFontsOption } from 'ooxml-ui/visio';
 export type { VisioShapeSelection } from 'ooxml-ui/visio';
 export { ViewerController, type ViewerState } from 'ooxml-ui/visio';
 export type { SvgExportOptions, SvgExportResult } from 'ooxml-ui/visio';

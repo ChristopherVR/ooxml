@@ -19,6 +19,7 @@ import type { XlsxCollaborationOptions, XlsxCollaborationState } from './collabo
 import { spreadsheetToolbarProps, type SpreadsheetToolbarProps } from './building-blocks';
 import type { SurfaceHostActions } from './surface-actions';
 import type { GoogleFontsOption } from 'ooxml-core/text';
+import type { HostFontsOption } from '../fonts/host-fonts';
 
 /** Server rendering has no HTMLElement; the class still has to be definable there. */
 export const HTMLElementBase = (
@@ -81,6 +82,21 @@ export class XlsxEditorApi extends HTMLElementBase {
 	set googleFonts(value: GoogleFontsOption | null | undefined) {
 		this.core.webfonts.option = value ?? undefined;
 		this.core.webfonts.apply();
+	}
+	/**
+	 * Font files the host supplies, registered on the page before a loaded workbook is first
+	 * measured and drawn, so text in a licensed face the device lacks draws (and prints) in that
+	 * face: `{ family, data, bold?, italic? }` byte entries (the shape `exportDocxPdf` takes),
+	 * ready `FontFace` objects or `{ family, src }` URL sources the host serves. Changing it
+	 * removes the faces no longer listed, adds the new ones and lays text out again; the faces
+	 * leave the page when the editor is removed and return when it is connected again. Nothing is
+	 * fetched except a URL source the host names. A new array with the same entries is no change.
+	 */
+	get fonts(): HostFontsOption {
+		return this.core.hostFonts.option;
+	}
+	set fonts(value: HostFontsOption) {
+		this.core.hostFonts.option = value;
 	}
 	get loading(): boolean {
 		return this.core.loading;

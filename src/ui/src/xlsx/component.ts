@@ -89,6 +89,7 @@ export class XlsxEditorElement extends XlsxEditorApi {
 		this.core.collab.resume();
 		installOfficeUiThemeFor(this);
 		this.core.webfonts.connect();
+		this.core.hostFonts.resume();
 		if (this.surfaceOnly) {
 			this.disposeSurface ??= buildSurface(this.core);
 			this.core.requestRender();
@@ -130,7 +131,9 @@ export class XlsxEditorElement extends XlsxEditorApi {
 		// Still away once this task ends, so not a move between parents: leave the room until it is back.
 		this.leaving ??= setTimeout(() => {
 			this.leaving = undefined;
-			if (!this.isConnected) this.core.collab.park();
+			if (this.isConnected) return;
+			this.core.collab.park();
+			this.core.hostFonts.park();
 		});
 	}
 

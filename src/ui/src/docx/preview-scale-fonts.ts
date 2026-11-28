@@ -1,3 +1,4 @@
+import { onFontSetChange } from '../fonts/font-set-events';
 import type { RunFormatting } from 'ooxml-core/docx';
 import { scaledSegments, scaleMeasurer } from './run-scale';
 
@@ -35,7 +36,7 @@ export function refreshPreviewScaleWithFonts(
 				if (segment) target.style.cssText = segment.css;
 			}
 		};
-		fonts.addEventListener('loadingdone', refresh);
+		onFontSetChange(fonts, refresh);
 		void fonts.ready?.then(refresh);
 	}
 	entries.add({ element: new WeakRef(element), text, formatting, family });

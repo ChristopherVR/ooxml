@@ -14,6 +14,12 @@
  * injected `<style>` plus all live object URLs are torn down on destroy via
  * `DestroyRef.onDestroy` (or an explicit {@link dispose}).
  *
+ * It also owns the viewer's host fonts (the `fonts` input): one shared
+ * `createPptxHostFonts` controller, created with the service, fed by
+ * {@link EmbeddedFontsService.setHostFonts} and disposed with it, which adds the
+ * host's faces to the page's `FontFaceSet` (and removes them again), and which
+ * the loader awaits before showing a deck and the PDF export embeds.
+ *
  * Provide at the component level so its lifetime tracks the host viewer:
  * `@Component({ providers: [EmbeddedFontsService] })`.
  */
@@ -22,13 +28,18 @@ import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import {
 	createEmbeddedFontsSheet,
 	createEmbeddedOutlineFontsSlot,
+	createPptxHostFonts,
 	describeEmbeddedFontRestrictions,
 } from 'ooxml-ui/pptx';
-import type { EmbeddedFontsSheet, FontEmbeddingRestriction } from 'ooxml-ui/pptx';
+import type {
+	EmbeddedFontsSheet,
+	FontEmbeddingRestriction,
+	HostFontsOption,
+	PptxHostFonts,
+} from 'ooxml-ui/pptx';
 import type { PptxEmbeddedFont } from 'pptx-viewer-core';
 
-import { EMBEDDED_FONTS_STYLE_ID, buildUserFontFaceStyles } from './embedded-fonts-helpers';
-import type { ViewerFontSource } from './embedded-fonts-helpers';
+import { EMBEDDED_FONTS_STYLE_ID } from './embedded-fonts-helpers';
 import { glyphOutlineFontCache } from './glyph-outline-cache';
 
 /** True when the runtime exposes the DOM APIs we need to inject a `<style>`. */
@@ -58,6 +69,17 @@ export class EmbeddedFontsService {
 		: null;
 	/** The current deck's fonts in the module-wide glyph-outline cache. */
 	private readonly outlineFonts = createEmbeddedOutlineFontsSlot(glyphOutlineFontCache);
+	/** Families of the host fonts (the `fonts` input) registered and loaded. */
+	readonly hostFontFamilies = signal<readonly string[]>([]);
+	/**
+	 * The viewer's host fonts: pass it to `prepareDeckWebfonts` and `runPdfExport` (`hostFonts`).
+	 * Created with the service and disposed with it.
+	 */
+	readonly hostFonts: PptxHostFonts = createPptxHostFonts({
+		target: () => (typeof document === 'undefined' ? undefined : document.fonts),
+		outlineCache: glyphOutlineFontCache,
+		onChange: (families) => this.hostFontFamilies.set([...families]),
+	});
 
 	constructor() {
 		inject(DestroyRef).onDestroy(() => {
@@ -83,16 +105,23 @@ export class EmbeddedFontsService {
 		this.fontFamilies.set([...this.sheet.fontFamilies]);
 	}
 
-	/** Replace the licensed font sources supplied by the host application. */
-	setHostFonts(fonts: readonly ViewerFontSource[] | null | undefined): void {
-		this.sheet?.setExtraCss(buildUserFontFaceStyles(fonts ?? []));
+	/**
+	 * Replace the licensed fonts supplied by the host application (the `fonts`
+	 * input). An equal list keeps the current registration; the returned promise
+	 * settles once the faces are registered and never rejects.
+	 */
+	setHostFonts(fonts: HostFontsOption): Promise<unknown> {
+		return this.hostFonts.update(fonts);
 	}
 
 	/**
-	 * Remove the injected `<style>` element, revoke all live object URLs, and
-	 * reset the signals. Called automatically on destroy; safe to call manually.
+	 * Remove the injected `<style>` element and the host fonts' faces, revoke
+	 * all live object URLs, and reset the signals. Called automatically on
+	 * destroy; safe to call manually.
 	 */
 	dispose(): void {
+		this.hostFonts.dispose();
+		this.hostFontFamilies.set([]);
 		this.outlineFonts.release();
 		this.sheet?.dispose();
 		this.fontFaceCss.set('');

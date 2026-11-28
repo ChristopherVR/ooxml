@@ -231,10 +231,11 @@ and switches to the master view; `'preview'` leaves presentation/master mode and
 
 ## Theming & localization {#theming--localization}
 
-| Method      | Signature                                   | Description                                                                                        |
-| ----------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `setTheme`  | `(theme: ViewerTheme \| undefined) => void` | Apply a new viewer theme (pass `undefined` to reset to defaults). See [Theming](/vanilla/theming). |
-| `setLocale` | `(locale: string) => void`                  | Switch the UI locale (rebuilds the chrome labels).                                                 |
+| Method      | Signature                                                            | Description                                                                                                                                                                                                  |
+| ----------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `setTheme`  | `(theme: ViewerTheme \| undefined) => void`                          | Apply a new viewer theme (pass `undefined` to reset to defaults). See [Theming](/vanilla/theming).                                                                                                           |
+| `setLocale` | `(locale: string) => void`                                           | Switch the UI locale (rebuilds the chrome labels).                                                                                                                                                           |
+| `setFonts`  | `(fonts: readonly HostFont[] \| null \| undefined) => Promise<void>` | Replace the host fonts (the [`fonts`](/vanilla/options) option): the new faces are registered, the old ones removed and the text measured again, keeping the open deck. Resolves once the faces have loaded. |
 
 ## Chrome
 

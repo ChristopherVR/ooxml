@@ -38,6 +38,8 @@ import { createBackstage, type BackstagePage } from './backstage';
 import type { CreateVsdxOptions } from 'ooxml-core/visio';
 import type { GoogleFontsOption } from 'ooxml-core/text';
 import { ViewerWebfonts } from './viewer-webfonts';
+import { ViewerHostFonts } from './viewer-host-fonts';
+import { onFontSetChange, type HostFontsOption } from '../fonts/host-fonts';
 import { fontDownloadLock } from '../fonts/font-download-policy';
 import type { VisioTemplateId } from 'ooxml-core/visio/ui';
 import { ViewerBackstage } from './viewer-backstage';
@@ -189,9 +191,28 @@ export class VisioViewerElement extends BaseElement {
 		this.#backstage.setFileProviders(this.#fileProviders);
 	}
 	/**
-	 * TrueType fonts File > Export > PDF embeds (as subsets) so text outside the standard fonts'
-	 * character set, or in a particular typeface, stays real text. The host supplies the bytes
-	 * (nothing is bundled); a font whose licence forbids embedding is reported and skipped.
+	 * Font files the host supplies, the `fonts` option every product takes: `{ family, data,
+	 * bold?, italic? }` bytes, `{ family, src }` URLs the host serves, or ready `FontFace`s. They are
+	 * added to this viewer's document before a loaded drawing's text is first measured and painted
+	 * (a drawing given as a `document` model draws at once and redraws when they have loaded), the
+	 * page is laid out again when the option changes, File > Print registers them in its print
+	 * frame, and File > Export > PDF embeds the byte entries (and `data:`/`blob:` URL entries) as
+	 * subsets. The faces are removed when the option changes and while the viewer is disconnected.
+	 * Assigning the same files again (a new array of the same entries) changes nothing. Nothing is
+	 * fetched except a URL the host names, and nothing is stored.
+	 */
+	get fonts(): HostFontsOption {
+		return this.#hostFonts.option;
+	}
+	set fonts(value: HostFontsOption) {
+		this.#hostFonts.option = value;
+	}
+	/**
+	 * @deprecated Use `fonts`, which also draws and prints with the faces. TrueType fonts File >
+	 * Export > PDF embeds (as subsets) so text outside the standard fonts' character set, or in a
+	 * particular typeface, stays real text; `fonts` entries win over these for the same family and
+	 * style. The host supplies the bytes (nothing is bundled); a font whose licence forbids
+	 * embedding is reported and skipped.
 	 */
 	pdfFonts: readonly PdfFontFile[] = [];
 	/**
@@ -279,8 +300,13 @@ export class VisioViewerElement extends BaseElement {
 	/** A drawing shown in place of the real one while a gallery tile is previewed. */
 	#preview: { document: VisioDocument; base: VisioDocument | null } | undefined;
 	#suspended = false;
-	#fontEvents: FontFaceSet | undefined;
+	#stopFontEvents: (() => void) | undefined;
 	#webfonts = new ViewerWebfonts(() => this.ownerDocument);
+	/** The host's `fonts`; a change that has loaded measures and paints text again. */
+	#hostFonts = new ViewerHostFonts(
+		() => this.ownerDocument.fonts,
+		() => this.#fontsChanged(),
+	);
 	#fontsChanged = () => {
 		if (this.#disposed) return;
 		this.#canvas.invalidate();
@@ -498,7 +524,7 @@ export class VisioViewerElement extends BaseElement {
 				const { exportDocumentPdfDetailed } = await import('./viewer-pdf');
 				const result = await exportDocumentPdfDetailed(doc, model, {
 					...pdfOptionsFor(choice ?? { scope: 'all' }, pageIndex),
-					fonts: this.pdfFonts,
+					fonts: await this.#hostFonts.pdfFonts(this.pdfFonts),
 				});
 				return { blob: result.blob, pageIndex, report: result };
 			},
@@ -544,6 +570,7 @@ export class VisioViewerElement extends BaseElement {
 					new CustomEvent('document-error', { detail: error, bubbles: true, composed: true }),
 				),
 			customization: () => this.#custom.resolved,
+			fonts: () => this.#hostFonts.option,
 			regionContext: (region) => ({
 				region,
 				viewer: this,
@@ -558,9 +585,12 @@ export class VisioViewerElement extends BaseElement {
 		// The first show of a loaded drawing waits (bounded) for its webfonts, so text is laid out
 		// once with the real metrics instead of swapping from a stand-in face.
 		this.controller.setBeforeParse((bytes) => this.#webfonts.prefetch(bytes));
-		this.controller.setBeforeShow((document) =>
-			this.#webfonts.base() === null ? undefined : this.#webfonts.load(document),
-		);
+		// The host's own fonts are registered before then as well (bounded the same way).
+		this.controller.setBeforeShow((document) => {
+			const host = this.#hostFonts.beforeShow();
+			const web = this.#webfonts.base() === null ? undefined : this.#webfonts.load(document);
+			return host && web ? Promise.all([host, web]) : (host ?? web);
+		});
 		this.#unsubscribe = this.controller.subscribe((state) => this.#render(state));
 		this.#eventUnsubscribe = this.controller.onEvent((name, detail) => {
 			this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
@@ -926,9 +956,10 @@ export class VisioViewerElement extends BaseElement {
 		this.#share.stop();
 		this.#shareUi.destroy();
 		this.#disposeInputs();
-		this.#fontEvents?.removeEventListener('loadingdone', this.#fontsChanged);
-		this.#fontEvents = undefined;
+		this.#stopFontEvents?.();
+		this.#stopFontEvents = undefined;
 		this.#webfonts.remove();
+		this.#hostFonts.dispose();
 		this.#canvas.dispose();
 		this.#unsubscribe();
 		this.#eventUnsubscribe();
@@ -1018,16 +1049,19 @@ export class VisioViewerElement extends BaseElement {
 		if (!this.hasAttribute('status-bar') && savedTheme) this.statusBar = savedTheme;
 		if (this.#suspended) this.#disposeInputs = this.#wireInputs();
 		this.#suspended = false;
-		this.#fontEvents = this.ownerDocument.fonts;
-		this.#fontEvents?.addEventListener('loadingdone', this.#fontsChanged);
+		this.#stopFontEvents?.();
+		// Faces that finish loading, and host fonts any editor of the page adds or removes.
+		this.#stopFontEvents = onFontSetChange(this.ownerDocument.fonts, this.#fontsChanged);
+		this.#hostFonts.connect();
 		this.#render(this.controller.state);
 	}
 	disconnectedCallback(): void {
 		if (!this.#disposed) {
 			this.#suspended = true;
 			this.#disposeInputs();
-			this.#fontEvents?.removeEventListener('loadingdone', this.#fontsChanged);
-			this.#fontEvents = undefined;
+			this.#stopFontEvents?.();
+			this.#stopFontEvents = undefined;
+			this.#hostFonts.disconnect();
 			this.controller.cancelLoad();
 			this.controller.cancelEdit();
 			this.#canvas.dispose();

@@ -76,7 +76,7 @@ The [capability ledger](docs/parity.md) separates implemented code, tested evide
 
 ## Privacy and network use
 
-Drawings open, render, edit and save on the device; nothing is uploaded, linked pictures and data are never fetched, and nothing collects telemetry. Font downloads (the `googleFonts` element property or the reader's Trust Center toggle) are off by default, bundled decoders and stencil tools load only from the app's own origin, and sharing reaches a server only when the host or reader configures one. [PRIVACY.md](../../PRIVACY.md#word-excel-and-visio) lists every request and what is kept on the device.
+Drawings open, render, edit and save on the device; nothing is uploaded, linked pictures and data are never fetched, and nothing collects telemetry. Font downloads (the `googleFonts` element property or the reader's Trust Center toggle) are off by default, the `fonts` option registers only font files the host supplies (fetching nothing but a URL the host names), bundled decoders and stencil tools load only from the app's own origin, and sharing reaches a server only when the host or reader configures one. [PRIVACY.md](../../PRIVACY.md#word-excel-and-visio) lists every request and what is kept on the device.
 
 ## Samples
 

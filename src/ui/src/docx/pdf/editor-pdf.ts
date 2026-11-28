@@ -1,5 +1,9 @@
-/** `<docx-editor>`'s PDF export: the open document, its pictures and the page's local fonts. */
+/**
+ * `<docx-editor>`'s PDF export: the open document, its pictures, the host's `fonts` (the faces the
+ * editor measured with, so the export breaks lines as the editor does) and the page's local fonts.
+ */
 import { collectLocalFontFiles } from '../../export/pdf-font-faces';
+import { mergePdfFonts } from '../../fonts/host-fonts';
 import { currentModel } from '../current-model';
 import type { EditorCore } from '../editor-core';
 import { decodePictureInBrowser } from './browser-picture-decoder';
@@ -37,9 +41,15 @@ export async function editorPdf(
 	} else range = pages;
 	const media = (partName: string) =>
 		core.loaded?.media?.get(partName) ?? core.inserts.pendingMedia.get(partName)?.bytes;
-	// Fonts the page already holds as data: or blob: URLs; remote fonts are never fetched.
-	const fonts =
-		options.fonts ?? (typeof document === 'undefined' ? [] : await collectLocalFontFiles(document));
+	// The host's `fonts` (an explicit `options.fonts` wins over them), then the fonts the page
+	// already holds as data: or blob: URLs; remote fonts are never fetched.
+	const host = await core.hostFonts.pdfFonts();
+	const fonts = options.fonts
+		? mergePdfFonts(options.fonts, host)
+		: mergePdfFonts(
+				host,
+				typeof document === 'undefined' ? [] : await collectLocalFontFiles(document),
+			);
 	return exportDocxPdf(model, {
 		decodePicture: decodePictureInBrowser,
 		...rest,

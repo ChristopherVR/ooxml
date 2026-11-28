@@ -11,6 +11,7 @@ import type { QuickAccessCommandDeps } from '../state/quick-access-commands';
 import { ExportController } from './export-controller.svelte';
 import type { ExportControllerDeps } from './export-controller.svelte';
 import { ExportUiState } from './export-ui.svelte';
+import { createExportWiring } from './export-wiring.svelte';
 
 /**
  * File > Export > PDF in Svelte: the options step's selection reaches the vector export, the
@@ -65,6 +66,30 @@ describe('svelte PDF export report', () => {
 		const options = await lastRun();
 		expect(options.settings.includeHiddenSlides).toBe(true);
 		expect(options.vector.slideIndexes).toEqual([1]);
+	});
+
+	it('hands the viewer host fonts through the export wiring to the vector export', async () => {
+		const hostFonts = { pdfFonts: vi.fn(async () => []) };
+		const wiring = createExportWiring({
+			getContainer: () => undefined,
+			getSlides: () => [{}, {}] as unknown as PptxSlide[],
+			getCanvasSize: () => ({ width: 960, height: 540 }),
+			getMediaDataUrls: () => new Map(),
+			getCurrent: () => 0,
+			getTranslator: () => ((key: string) => key) as never,
+			getSmartArt3D: () => false,
+			getSurfaceChart3D: () => false,
+			getBarChart3D: () => false,
+			getLineChart3D: () => false,
+			getAreaChart3D: () => false,
+			getPieChart3D: () => false,
+			getImageResolutionScale: () => 1,
+			getHostFonts: () => hostFonts,
+		});
+		await wiring.controller.exportPdf();
+		const options = await lastRun();
+		expect(options.hostFonts).toBe(hostFonts);
+		wiring.destroy();
 	});
 
 	it('asks for the options before the UI export and stops on Cancel', async () => {

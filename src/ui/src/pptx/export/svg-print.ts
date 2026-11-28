@@ -52,6 +52,11 @@ export interface PrintDocumentOptions {
 	 * instead, which may overflow or under-fill the page.
 	 */
 	scaleToFit?: boolean;
+	/**
+	 * `@font-face` rules for the printed document, which cannot see the page's fonts (it is
+	 * another document). Dropped when it contains `<`, so it can never close its `<style>`.
+	 */
+	fontFaceCss?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -232,7 +237,9 @@ export function buildPrintDocument(
 		orientation = 'landscape',
 		colorFilter = '',
 		scaleToFit = true,
+		fontFaceCss = '',
 	} = options;
+	const safeFontFaceCss = fontFaceCss.includes('<') ? '' : fontFaceCss;
 	const safeOrientation = sanitizeOrientation(orientation);
 	const safeColorFilter = sanitizeCssDeclaration(colorFilter);
 	const safeWidth = sanitizePixelDimension(width);
@@ -283,6 +290,7 @@ export function buildPrintDocument(
       page-break-after: auto;
     }
     ${svgSizeStyle}
+    ${safeFontFaceCss}
     @page {
       size: ${safeOrientation};
       margin: 5mm;

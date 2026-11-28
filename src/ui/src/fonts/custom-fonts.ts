@@ -13,6 +13,8 @@
  * @module render/custom-fonts
  */
 
+import { announceFontSetChange, loadFontFace } from './font-set-events';
+
 /* oxlint-disable eslint/one-var -- these top-level const/let declarations are
    unrelated exports and locals, not adjacent initializations of related values;
    merging them would hurt readability far more than it helps. */
@@ -193,14 +195,23 @@ export async function registerCustomFont(
 		return null;
 	}
 
-	const face = new FontFace(descriptor.family, await file.arrayBuffer(), {
+	// The same face loading as the host `fonts` option (`host-fonts.ts`).
+	const face = await loadFontFace(descriptor.family, await file.arrayBuffer(), {
 		weight: descriptor.weight,
 		style: descriptor.style,
 	});
-	await face.load();
+	if (!face) return null;
 	fontSet.add(face);
+	// A face loaded before it is added fires no `loadingdone`; tell the measuring code instead.
+	announceFontSetChange(fontSet);
 
-	return { family: descriptor.family, descriptor, dispose: () => void fontSet.delete(face) };
+	return {
+		family: descriptor.family,
+		descriptor,
+		dispose: () => {
+			if (fontSet.delete(face)) announceFontSetChange(fontSet);
+		},
+	};
 }
 
 /** Session-owned browser fonts. A registration finishing after disposal is removed immediately. */

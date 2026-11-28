@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { mountViewer } from './binding';
+import { FONT_SET_CHANGE_EVENT } from '../fonts/host-fonts';
 import { demoDocument } from 'ooxml-core/visio/ui';
 import { createVsdxFixture } from './__fixtures__/fixture.mjs';
 
@@ -201,16 +202,24 @@ describe('accessible selection and connected font resources', () => {
 			const host = document.createElement('div');
 			document.body.append(host);
 			const viewer = mountViewer(host, { document: demoDocument });
-			const before = viewer.element.shadowRoot?.querySelector('svg.paper');
+			const paper = () => viewer.element.shadowRoot?.querySelector('svg.paper');
+			const before = paper();
 			fonts.dispatchEvent(new Event('loadingdone'));
-			expect(viewer.element.shadowRoot?.querySelector('svg.paper')).not.toBe(before);
-			expect(add).toHaveBeenCalledOnce();
+			expect(paper()).not.toBe(before);
+			// Host fonts another editor of the page added or removed reflow it too.
+			const reflowed = paper();
+			fonts.dispatchEvent(new Event(FONT_SET_CHANGE_EVENT));
+			expect(paper()).not.toBe(reflowed);
+			// One listener per event: the browser's `loadingdone` and the host fonts' change.
+			const calls = (spy: typeof add) => spy.mock.calls.map(([type]) => type).sort();
+			const both = [FONT_SET_CHANGE_EVENT, 'loadingdone'].sort();
+			expect(calls(add)).toEqual(both);
 			viewer.element.remove();
-			expect(remove).toHaveBeenCalledOnce();
+			expect(calls(remove)).toEqual(both);
 			host.append(viewer.element);
-			expect(add).toHaveBeenCalledTimes(2);
+			expect(calls(add)).toEqual([...both, ...both].sort());
 			viewer.destroy();
-			expect(remove).toHaveBeenCalledTimes(2);
+			expect(calls(remove)).toEqual([...both, ...both].sort());
 		} finally {
 			if (previous) Object.defineProperty(document, 'fonts', previous);
 			else Reflect.deleteProperty(document, 'fonts');

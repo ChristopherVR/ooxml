@@ -23,6 +23,7 @@ import { detectFontFormat, getSubstituteFontFamily } from 'ooxml-core/pptx';
 import { isInjectableUrl, resolveEmbeddedFontClearBytes } from './embedded-font-bytes';
 import { selectTrustedEmbeddedFonts } from './embedded-font-trust';
 import { resolveFontItalic, resolveFontWeight } from './font-weight-names';
+import type { FontUrlSource } from '../../fonts/host-fonts';
 
 export { isInjectableUrl, resolveEmbeddedFontClearBytes } from './embedded-font-bytes';
 export { readFontFileStyle, selectTrustedEmbeddedFonts } from './embedded-font-trust';
@@ -78,16 +79,10 @@ export interface ResolvedFontVariant {
 }
 
 /**
- * A font supplied by the host application. The package never ships fonts:
- * applications provide a licensed URL, data URL, or blob URL for their users.
+ * A font file the host serves by URL, the original form of the `fonts` option, which now also
+ * takes font bytes and `FontFace` objects (`HostFont`, `fonts/host-fonts.ts`).
  */
-export interface ViewerFontSource {
-	family: string;
-	src: string;
-	format?: 'truetype' | 'opentype' | 'woff' | 'woff2';
-	weight?: string | number;
-	style?: 'normal' | 'italic';
-}
+export type ViewerFontSource = FontUrlSource;
 
 /**
  * Factory the (impure) object-URL minting is delegated to, so the resolution
@@ -158,7 +153,13 @@ export function buildFontFaceRule(variant: ResolvedFontVariant): string {
 	].join('\n');
 }
 
-/** Build a safe `@font-face` stylesheet for host-provided font sources. */
+/**
+ * Build a safe `@font-face` stylesheet for host-provided font sources.
+ *
+ * @deprecated The bindings no longer inject this stylesheet: the `fonts` option registers
+ * `FontFace` objects through `createPptxHostFonts` (`host-fonts-controller.ts`), which also takes
+ * font bytes. Kept for hosts that build their own `<style>`.
+ */
 export function buildUserFontFaceStyles(fonts: readonly ViewerFontSource[] | undefined): string {
 	const rules: string[] = [];
 	for (const font of fonts ?? []) {

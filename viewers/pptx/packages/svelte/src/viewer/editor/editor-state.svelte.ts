@@ -14,6 +14,7 @@ import {
 	canInteractWithElement,
 	describeFontEmbedding,
 	isElementIdInteractive,
+	mergeHostFontFamilies,
 	pushRecentColor,
 	slideSpaceElement,
 	slideSpaceMembers,
@@ -226,6 +227,15 @@ export class EditorState {
 	 * the font binary is the user's, not ours to store.
 	 */
 	customFontFamilies = $state.raw<readonly string[]>([]);
+	/** The host `fonts` families that loaded; set by the composition root (`useHostFonts`). */
+	getHostFontFamilies: () => readonly string[] = () => [];
+	/**
+	 * What the ribbon font pickers list as custom fonts: the host's families first, then the
+	 * session's own. Settings > Custom fonts lists only {@link customFontFamilies}.
+	 */
+	get pickerFontFamilies(): string[] {
+		return mergeHostFontFamilies(this.getHostFontFamilies(), this.customFontFamilies);
+	}
 	masterViewTarget = $state.raw<MasterViewTarget | null>(null);
 	readonly selection = new EditorSelection();
 	/** The block of table cells marquee'd inside the selected table, if any. */

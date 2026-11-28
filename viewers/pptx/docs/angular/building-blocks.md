@@ -60,7 +60,7 @@ or constructor); it keeps the options in step with the signals the function read
 does the same by hand. The blocks are view-only until `canEdit: true`, as in every binding.
 
 `content`, `canEdit`, every callback, `onRequest`, `fileLimits`, `hiddenActions`,
-`listConversionScope`, `googleFonts`, `allowExternalContent` (both also lock their Trust Center
+`listConversionScope`, `fonts`, `googleFonts`, `allowExternalContent` (both also lock their Trust Center
 settings) and `collaboration` apply at once, without remounting the canvas; `limits` and
 `initialSlide` apply to the next load. Changing `content` to a different file reloads the deck.
 A deck's linked pictures and media stay withheld until the user chooses Enable Content on the

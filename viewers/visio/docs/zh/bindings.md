@@ -32,6 +32,7 @@
 - `collaboration`：设置期间在房间中共享已打开的图纸，设为 `null` 则停止共享（参见[协作](/zh/collaboration)）
 - `storage` 和 `customization`：宿主自有的保存和打开，以及共享的自定义对象（参见[自定义](/zh/api#customization)和[宿主自有存储](/api#host-owned-storage-and-file-commands)）
 - `fileProviders`：“文件 > 打开”中的云端位置，例如 OneDrive（参见 [OneDrive](/zh/onedrive)）
+- `fonts`：宿主提供的字体文件，用于绘制、打印并嵌入 PDF；包含相同文件的新数组不会再次转发（参见[查看器 API](/zh/api#properties-and-events)）
 - `events`：使用字面事件名称的类型化回调映射
 
 事件映射目前包含 `document-load`、`document-change`、`document-error`、`page-change`、`zoom-change`、`shape-select`、`selection-change`、`office-ribbon-add-in`、`collaboration-change` 和 `file-command`。它派生自规范的约定。所有适配器都会传递每个事件；它们都不解析文档，也不拥有其他渲染器。

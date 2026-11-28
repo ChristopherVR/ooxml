@@ -26,7 +26,7 @@ viewer.destroy(); // idempotent; later commands reject
 
 | 接口 | 约定                                                                                                                                                                                   |
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 属性 | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`                          |
+| 属性 | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`, `fonts`                 |
 | 事件 | `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
 
 - `canEdit`（布尔值）是编辑权限。完整查看器默认可编辑，`canEdit: false` 使其只读；[构建模块](/building-blocks)在宿主传入 `true` 之前是只读的。没有包字节的图纸（作为 `document` 传入的模型、旧版 `.vsd`）无论 `canEdit` 取何值都是只读的。
@@ -34,6 +34,7 @@ viewer.destroy(); // idempotent; later commands reject
 - `markClean()`（位于 `viewer.controller` 和构建模块上）声明当前内容已保存。自行保存 `exportVsdx()` 结果的宿主在保存后调用它：`edit.dirty` 变为 `false`，触发一次 `kind` 为 `save` 的 `document-change`，之后的编辑和撤销步骤以该点为基准计算。对无法回存的图纸，它不执行任何操作。
 - 交互式缩放期间（Ctrl+滚轮、双指缩放、缩放滑块、+ 和 - 键），绘图以预览方式缩放；当输入暂停 300 毫秒、手势结束，或指针按下或滚动需要已渲染的页面时，才应用缩放。此时触发 `zoom-change`（新的缩放值），每个手势一次，值为手势结束时的缩放；在此之前，`zoom` 属性和控制器状态仍是手势开始时的缩放，最多比用户看到的滞后 300 毫秒。
 - `collaboration`（`VisioCollaborationOptions | null`）在设置期间于房间中共享已打开的图纸。共享开始或结束，以及状态、同步或参与者发生变化时，`collaboration-change` 会携带一个 `CollaborationState`。在元素上（句柄的 `viewer.element`），`collaborationState` 读取当前状态，`reconnectCollaboration()` 和 `stopCollaboration()` 对其起作用。参见[协作](/zh/collaboration)。
+- `fonts`（`HostFontsOption`）把宿主持有的字体文件交给查看器，用于使用设备上可能没有的授权字体的图纸：TrueType 字节 `{ family, data, bold?, italic? }`、宿主提供的 URL `{ family, src }`（`blob:`、`data:` 或 `http(s):`），或现成的 `FontFace`。它们会在已加载图纸的文本首次测量和绘制之前加入查看器所在的文档（较慢的 URL 最多让图纸等待 3 秒；作为 `document` 传入的模型会立即绘制），选项更改后页面会重新排版。“文件 > 打印”会在其打印框架中注册它们，“文件 > 导出 > PDF”会将字节条目（以及 `data:` 或 `blob:` URL 条目）作为子集嵌入。选项更改时以及查看器断开连接期间，这些字体会被移除；包含相同文件的新数组不会产生任何变化。除宿主指定的 URL 外不会下载任何内容，也不会存储任何内容。
 
 ## 选择形状 {#select-shapes}
 

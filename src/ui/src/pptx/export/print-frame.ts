@@ -8,7 +8,7 @@
  */
 import { currentWebKitEnvironment, isIosWebKit } from '../render/webkit-engine';
 import type { WebKitEnvironment } from '../render/webkit-engine';
-import { openPrintWindow } from './print-window';
+import { openPrintWindow, printWhenFontsReady } from './print-window';
 
 /** How long the hidden print iframe survives if `afterprint` never fires. */
 export const PRINT_FRAME_FALLBACK_TTL_MS = 60_000;
@@ -60,8 +60,10 @@ function printInHiddenFrame(doc: Document, htmlDocument: string): boolean {
 				return;
 			}
 			win.addEventListener('afterprint', () => setTimeout(remove, 500), { once: true });
-			win.focus();
-			win.print();
+			printWhenFontsReady(frame.contentDocument ?? undefined, () => {
+				win.focus();
+				win.print();
+			});
 		},
 		{ once: true },
 	);

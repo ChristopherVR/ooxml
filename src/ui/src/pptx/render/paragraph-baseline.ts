@@ -194,6 +194,12 @@ export const measureFontBoxWithCanvas: FontBoxMeasure = (font) => {
 	return box;
 };
 
+/** Forget the measured boxes (and the canvas): the faces of the page changed. */
+export function resetFontBoxCache(): void {
+	cache.clear();
+	context = undefined;
+}
+
 /** A CSS length in px, from a number or a `"<n>px"` string. */
 function pxOf(value: unknown): number | undefined {
 	if (typeof value === 'number') {

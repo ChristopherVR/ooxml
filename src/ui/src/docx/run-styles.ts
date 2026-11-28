@@ -1,3 +1,4 @@
+import { onFontSetChange } from '../fonts/font-set-events';
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
@@ -149,8 +150,8 @@ export function runStylesPlugin(
 				cache.clear();
 				view.dispatch(view.state.tr.setMeta('addToHistory', false).setMeta(runStylesKey, 'fonts'));
 			};
-			fonts?.addEventListener?.('loadingdone', refresh);
-			return { destroy: () => fonts?.removeEventListener?.('loadingdone', refresh) };
+			// Late webfonts and host fonts (`fonts`, which fire no `loadingdone`) alike.
+			return { destroy: onFontSetChange(fonts, refresh) };
 		},
 		props: {
 			decorations(state) {

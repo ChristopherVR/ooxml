@@ -19,16 +19,20 @@ vi.mock('ooxml-ui/pptx', async (importOriginal) => ({
 	choosePdfExportSelection: shared.choosePdfExportSelection,
 }));
 
+import { EmbeddedFontsService } from './embedded-fonts.service';
 import { ExportService } from './export.service';
 import { LoadContentService } from './load-content.service';
 import { PrintService } from './print.service';
 import type { ExportHost } from './viewer-export-capture';
 import { ViewerExportService } from './viewer-export.service';
 
+const hostFonts = { pdfFonts: vi.fn(async () => []) };
+
 function createService(): ViewerExportService {
 	const injector = Injector.create({
 		providers: [
 			{ provide: ExportService, useValue: {} },
+			{ provide: EmbeddedFontsService, useValue: { hostFonts } },
 			{
 				provide: LoadContentService,
 				useValue: { canvasSize: () => ({ width: 960, height: 540 }) },
@@ -106,5 +110,13 @@ describe('viewerExportService PDF export', () => {
 			vector: Record<string, unknown>;
 		};
 		expect(options.vector.slideIndexes).toBeUndefined();
+	});
+
+	it('hands the host fonts to the vector PDF', async () => {
+		const svc = createService();
+		svc.bind(host());
+		await svc.exportPdf();
+		const options = shared.runPdfExport.mock.calls[0]![0] as unknown as { hostFonts: unknown };
+		expect(options.hostFonts).toBe(hostFonts);
 	});
 });

@@ -35,6 +35,7 @@ All adapters accept the same properties:
 - `collaboration`: shares the open drawing in a room while set, `null` leaves it (see [collaboration](collaboration.md))
 - `storage` and `customization`: host-owned save and open, and the shared customization object (see [Customization](api.md#customization) and [Host-owned storage](api.md#host-owned-storage-and-file-commands))
 - `fileProviders`: cloud places for File > Open, such as OneDrive (see [OneDrive](onedrive.md))
+- `fonts`: font files the host supplies, drawn, printed and embedded in PDF; a new array of the same files is not forwarded again (see [Viewer API](api.md#properties-and-events))
 - `events`: typed callback map using literal event names
 
 The event map currently contains `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change` and `file-command`. It is derived from the canonical contract. All adapters pass every event; none parse documents or own another renderer.

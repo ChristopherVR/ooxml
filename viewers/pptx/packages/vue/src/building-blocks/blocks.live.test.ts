@@ -3,9 +3,10 @@ import { flushPromises, mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { PptxHandler } from 'pptx-viewer-core';
 import { afterEach, expect, test } from 'vitest';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, ref } from 'vue';
 
 import { buildingBlocksContractDeck } from '../../../shared/test-utils/building-blocks-contract.mjs';
+import PowerPointViewer from '../viewer/PowerPointViewer.vue';
 import BuildingBlocksCanvas from './BuildingBlocksCanvas.vue';
 import type { ViewerBuildingBlocks } from './types';
 import { useViewerBuildingBlocks } from './useViewerBuildingBlocks';
@@ -87,4 +88,29 @@ test('a layout the master does not list is refused', async () => {
 	const blocks = await mountCanvas();
 	const result = await blocks.actions.value.layout.apply('ppt/slideLayouts/nope.xml');
 	expect(result.ok).toBe(false);
+});
+
+test('the host fonts option reaches the canvas viewer, live', async () => {
+	const content = await buildingBlocksContractDeck(PptxHandler);
+	const first = [{ family: 'HostSans', src: 'data:font/ttf;base64,AAEAAA==' }];
+	const fonts = ref(first);
+	const Host = defineComponent({
+		setup() {
+			const blocks = useViewerBuildingBlocks(() => ({
+				content,
+				googleFonts: false,
+				autosave: false,
+				fonts: fonts.value,
+			}));
+			return () => h(BuildingBlocksCanvas, { blocks });
+		},
+	});
+	wrapper = mount(Host, { attachTo: document.body });
+	await flushPromises();
+	const viewer = wrapper.findComponent(PowerPointViewer);
+	expect(viewer.props('fonts')).toStrictEqual(first);
+	const next = [{ family: 'HostSerif', src: 'data:font/ttf;base64,AAEAAA==' }];
+	fonts.value = next;
+	await flushPromises();
+	expect(viewer.props('fonts')).toStrictEqual(next);
 });

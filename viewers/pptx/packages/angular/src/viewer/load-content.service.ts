@@ -109,6 +109,14 @@ export class LoadContentService {
 	bindHostGoogleFonts(reader: () => GoogleFontsOption | undefined): void {
 		this.hostGoogleFontsReader = reader;
 	}
+	private hostFontsReader?: () => { readonly ready: Promise<unknown> } | null | undefined;
+	/**
+	 * The viewer's host fonts (`EmbeddedFontsService.hostFonts`), whose `ready` a
+	 * load awaits (bounded) before the deck is shown.
+	 */
+	bindHostFonts(reader: () => { readonly ready: Promise<unknown> } | null | undefined): void {
+		this.hostFontsReader = reader;
+	}
 	/** The host `allowExternalContent` input; when set it overrides the Trust Center option. */
 	bindHostAllowExternalContent(reader: () => boolean | undefined): void {
 		this.hostAllowExternalContentReader.set(reader);
@@ -507,6 +515,7 @@ export class LoadContentService {
 					googleFontsBase: resolveGoogleFontsCss2Base(
 						untracked(() => this.hostGoogleFontsReader?.()),
 					),
+					hostFonts: untracked(() => this.hostFontsReader?.()),
 					onProgress: (progress) => {
 						if (token === this.renderToken) {
 							this.fontProgress.set(progress);

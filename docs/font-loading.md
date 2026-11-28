@@ -33,6 +33,53 @@ Why off by default: unlike PowerPoint, which has always downloaded fonts, these 
 network request at all, and a new request that names fonts to a third party must be chosen by
 the host or the user (`AGENTS.md`). The OOXML Office suite turns it on from Settings > Fonts.
 
+## Host font files: the `fonts` option (every product)
+
+A host that holds licensed font files hands them to the editor once, with the same option in
+every product: `fonts` on `<docx-editor>`, `<xlsx-editor>`, `<visio-viewer>` and every
+PowerPoint binding, and a prop, input or option of each framework binding. Each entry is one of:
+
+- `{ family, data, bold?, italic? }`: the `PdfFontFile` shape `exportDocxPdf` and the PDF
+  exports take (`ooxml-core/pdf/write`), with TrueType, OpenType or WOFF bytes;
+- a ready `FontFace`;
+- `{ family, src, format?, weight?, style? }`: a `blob:`, base64 `data:` or `http(s):` URL the
+  host serves (PowerPoint's original form, `ViewerFontSource`).
+
+One shared helper registers them: `createHostFonts` in `ooxml-ui`'s `fonts/host-fonts.ts`. The
+reader's File > Options > Custom fonts pane (PowerPoint) and Word's embedded document fonts use
+the same face loading. The helper adds the faces to the editor's own document `FontFaceSet`
+(nothing is persisted), registers an entry repeated by value once, removes the faces it added
+when the option changes or the editor leaves the page (a `FontFace` the host had already added
+stays), and settles a promise once every face has loaded or failed; a product waits for it
+before showing a loaded file, at most `HOST_FONTS_WAIT_MS` (3 s, which only a slow URL entry can
+reach). A face built from bytes never makes the set fire `loadingdone`, and a removed face fires
+nothing, so after a change the helper dispatches `FONT_SET_CHANGE_EVENT` on the set, and the
+products measure again on `onFontSetChange`, which hears both that event and `loadingdone`. A new
+array of the same entries is not a change (`sameHostFonts`), so a framework re-render registers
+nothing again.
+Under a Content Security Policy a URL entry's origin must be allowed in `font-src` (and `data:` for
+the print frames that carry the files as `data:` rules); a byte entry or a `FontFace` needs nothing.
+
+What each product does with them:
+
+- **Word**: the faces finish loading while `load()` parses, so the first layout of a loaded
+  document measures with them, and the webfont lookup counts them as installed (no Google Fonts
+  request for a family the host supplied). Print Layout, the run decorations, the style gallery
+  and the scaled previews measure again on a change. `exportPdf()` (File > Export > Create a PDF)
+  embeds the byte entries ahead of the page's other local fonts, so with the same files the
+  editor and `exportDocxPdf` in Node break lines the same way (`e2e/docx/host-fonts.spec.ts`).
+  Printing prints the editor's own document, so it uses them too.
+- **Excel**: `load()` waits for the faces before the grid is first measured and painted; a
+  change clears the text measurement cache and repaints. Print and Print Preview draw in their
+  own frame, so the byte and local URL entries are written into it as `@font-face` rules with
+  `data:` sources and printing waits (at most 3 s) for them; `FontFace` entries do not reach
+  print. Excel has no PDF export.
+- **Visio**: a loaded drawing is shown once the faces are registered; a `document` model draws
+  at once and redraws when they load. File > Export > PDF embeds the byte and local URL entries
+  ahead of the deprecated PDF-only `pdfFonts`, and File > Print registers them in its print
+  frame. The edit worker's `TEXTWIDTH` measurement does not see them.
+- **PowerPoint**: see "Supplied by the host" below.
+
 ## PowerPoint
 
 PowerPoint decks lean on fonts the reader often lacks (Aptos and other Microsoft 365 cloud fonts,
@@ -49,8 +96,20 @@ resolves each family in this order:
    because Chromium answers `true` for unknown families. An installed family is never requested.
 3. **Added by the reader.** File > Options > Custom fonts registers a `.ttf`, `.otf`, `.woff` or
    `.woff2` file for the session (`ooxml-ui/fonts/custom-fonts.ts`). It is not stored.
-4. **Downloaded** (the webfont fallback, below), when allowed.
-5. **Substituted.** The CSS list continues with the metric-compatible clone and the substitutes
+4. **Supplied by the host.** The `fonts` option of every binding and of the building blocks
+   (live), through `createPptxHostFonts` (`render/host-fonts-controller.ts`) over the shared
+   `createHostFonts`. `prepareDeckWebfonts` waits for them (at most 3 s) before it classifies
+   the deck's webfonts, so a loaded deck is first shown with them and a family the host supplies
+   counts as installed and is never requested from Google Fonts. A change drops every font-keyed
+   canvas measurement (`font-measure-reset.ts`) on `FONT_SET_CHANGE_EVENT` and settles the marked
+   runs and paragraphs again; the host families come first in the Home font picker, and their
+   bytes feed the WordArt outline cache. Slide image exports and vector print carry them as
+   `@font-face` rules (`hostFontFaceRules` in `ooxml-ui/fonts/host-font-css.ts`), and the PDF
+   export embeds the byte and local URL entries (`runPdfExport({ hostFonts })`). Vanilla also has
+   `PptxViewer.setFonts`. A change or unmount removes the faces; no binding injects a
+   `<style>` for them any more (`buildUserFontFaceStyles` is deprecated).
+5. **Downloaded** (the webfont fallback, below), when allowed.
+6. **Substituted.** The CSS list continues with the metric-compatible clone and the substitutes
    from `ooxml-core/text`, then a PANOSE-based generic family.
 
 ### Font-picker weights
@@ -155,8 +214,8 @@ Installed and embedded fonts need no wait, and with downloads off there is none.
 
 File > Export > Create PDF writes slide text as real PDF text. It embeds, as subsets, the
 TrueType fonts the page already holds locally (the `@font-face` rules with `data:` or `blob:`
-sources, which is how the deck's embedded fonts are registered) and any a host passes to
-`exportSlidesVectorPdf` (`fonts`), when the font's own licence flags allow embedding. It never downloads a font for the
+sources, which is how the deck's embedded fonts are registered), the viewer's host `fonts` and any
+a host passes to `exportSlidesVectorPdf` (`fonts`), when the font's own licence flags allow embedding. It never downloads a font for the
 PDF. Text in any other font (an installed font, whose file a page cannot read, or a downloaded
 webfont) uses a standard PDF font scaled to the slide's measured widths, and the export reports
 that substitution; text no available font can write (complex scripts) is drawn as a picture with

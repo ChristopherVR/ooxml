@@ -1,6 +1,7 @@
 import { paginateWorksheet } from 'ooxml-core/xlsx';
 import { target, type EditorContext } from 'ooxml-core/xlsx/ui';
 import { buildPrintHtml, printHtml } from '../print';
+import { hostPdfFontsOf } from '../host-fonts';
 import { text } from './fields';
 import { button, showDialog } from './frame';
 
@@ -9,13 +10,26 @@ export function openPrintPreview(ctx: EditorContext): Promise<undefined> {
 	if (!t) return Promise.resolve(undefined);
 	const layout = paginateWorksheet(t.workbook, t.sheet);
 	const fileName = (ctx.host as HTMLElement & { fileName?: string }).fileName ?? t.ws.name;
-	const html = buildPrintHtml(t.workbook, t.sheet, fileName, { locale: ctx.locale() });
+	const plain = buildPrintHtml(t.workbook, t.sheet, fileName, { locale: ctx.locale() });
+	let html = plain;
 	const frame = ctx.host.ownerDocument.createElement('iframe');
 	frame.title = ctx.t('Print Preview');
 	// No scripts run in the preview; same-origin is kept because the dialog reads
 	// `contentDocument` to paginate and zoom the pages.
 	frame.setAttribute('sandbox', 'allow-same-origin');
 	frame.srcdoc = html;
+	// The host's font files (`fonts`) are written into the preview once read, and printed with it;
+	// their code loads only when there are some.
+	let waitForFonts: ((frame: Document) => Promise<void>) | undefined;
+	void hostPdfFontsOf(ctx.host as HTMLElement).then(async (files) => {
+		if (!files.length) return;
+		const fonts = await import('../print-fonts');
+		const withFonts = fonts.withPrintFonts(plain, files);
+		if (withFonts === plain) return;
+		html = withFonts;
+		waitForFonts = fonts.printFontsLoaded;
+		frame.srcdoc = html;
+	});
 	frame.style.cssText =
 		'width:100%;height:60vh;border:1px solid var(--xve-border, var(--office-border, #ccc))';
 	let page = 1;
@@ -76,7 +90,7 @@ export function openPrintPreview(ctx: EditorContext): Promise<undefined> {
 	update();
 	const print = button(ctx, 'Print', true);
 	print.disabled = !layout.pages.length;
-	print.addEventListener('click', () => printHtml(ctx.host.ownerDocument, html));
+	print.addEventListener('click', () => printHtml(ctx.host.ownerDocument, html, waitForFonts));
 	return showDialog(ctx, {
 		name: 'print-preview',
 		heading: 'Print Preview',

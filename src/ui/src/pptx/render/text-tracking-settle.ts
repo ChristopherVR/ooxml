@@ -14,6 +14,7 @@
  *
  * @module render/text-tracking-settle
  */
+import { onFontSetChange } from '../../fonts/font-set-events';
 import { isDeckFontSubstituted } from './text-design-tracking';
 import {
 	resetMetricTrackingCache,
@@ -129,6 +130,7 @@ export function armTrackingSettle(): void {
 			watchFace(face);
 		}
 	});
-	// A backstop for a face this missed (one that started loading before the watch was armed).
-	fonts.addEventListener?.('loadingdone', schedule);
+	// A backstop for a face this missed (one that started loading before the watch was armed), and
+	// for host fonts, which are loaded before they are added and so never fire `loading`.
+	onFontSetChange(fonts, schedule);
 }

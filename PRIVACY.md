@@ -41,6 +41,7 @@ network request must update this file in the same commit.
 | Word, Excel, Visio: Share                          | The server the user or host names; else other tabs of this browser only                                                            | Only when the user or host starts a session                                           | Do not share, Stop sharing, or set `collaboration` to `null`                                                                           |
 | Word: Online Video search                          | The host's `onlineVideoSearch` provider (YouTube's API with the optional adapter); result thumbnails from the addresses it returns | No (host must provide one)                                                            | Leave `onlineVideoSearch` unset                                                                                                        |
 | Host-supplied document URLs                        | The URL the host passes                                                                                                            | Only when the host passes one                                                         | Pass bytes instead                                                                                                                     |
+| Host font files (`fonts`, every product)           | Only the `src` URL of a `{ family, src }` entry the host names                                                                     | Only when the host passes a URL entry                                                 | Pass bytes or a `FontFace` instead                                                                                                     |
 
 Every request also sends what any browser request sends: the reader's IP address, the browser's
 user agent and, for some requests, a `Referer`. That is the main privacy cost of each third-party
@@ -219,7 +220,8 @@ viewer does the same from Google Fonts, so the text keeps its intended look and 
   WordArt in such a font) and the fonts inlined into slide image exports (including the effects
   a vector PDF export draws as pictures). The vector PDF export itself requests nothing: it
   embeds only fonts the page already holds (the deck's embedded fonts, from `data:` or `blob:`
-  URLs) and fonts a host passes to `exportSlidesVectorPdf`.
+  URLs), the files a host passes in the viewer's `fonts` option and fonts a host passes to
+  `exportSlidesVectorPdf`.
 - **Off or redirected:**
   - the host option `googleFonts: false` turns it off; `googleFonts: { baseUrl }` sends the
     same requests to a self-hosted mirror instead;
@@ -323,7 +325,8 @@ state. Omit the collaboration configuration or leave the room to keep future edi
 - external workbook links, Visio data record sets and linked chart data are kept but never
   refreshed; Excel web queries and `WEBSERVICE` are not evaluated (the editor passes no
   `WEBSERVICE` provider, so the formula keeps a value saved with the file or shows `#NAME?`);
-- fonts come from the device and the file only, unless the host sets `googleFonts` (below);
+- fonts come from the device, the file and the font files the host passes in `fonts` (below),
+  unless the host sets `googleFonts` (below);
 - workers and application code are loaded from the page's own origin. Selecting Word's Design
   tab loads the gallery code and built-in presets. Creating a Word document can also load those
   assets if the host has supplied a saved built-in effect preference. Browsing for or saving a `.thmx` file
@@ -388,6 +391,18 @@ declares (theme, styles, font table) and the device lacks, then the font files f
 draws. When downloads are enabled, choosing a new theme or font scheme in Word can cause the same
 requests during editing. The file, its text and the names of fonts outside Google's public
 catalogue are never sent. `false` or an invalid `baseUrl` sends nothing.
+
+**Host font files.** The `fonts` option of `<docx-editor>`, `<xlsx-editor>`, `<visio-viewer>` and
+every PowerPoint binding (unset by default, so it registers nothing) adds the font files the host
+supplies to the editor's page. Byte entries (`{ family, data }`), `data:` and `blob:` URLs and
+`FontFace` objects make no request; a `{ family, src }` entry with an `http(s):` URL is fetched
+by the browser from the server the host names, when the option is set (and again by a print frame
+while it prints). Nothing is sent to anyone else and nothing is kept on the device: the faces leave
+the page when the option changes or the editor is removed. Word's, PowerPoint's and Visio's PDF
+exports embed the byte and local URL entries in the PDF the user saves. Word and PowerPoint wait
+for the host files before they look up webfonts, so a family the host supplies is not requested
+from Google Fonts. A URL that cannot be reached offline leaves its family on the fallback font.
+Pass bytes instead of a URL to avoid the request.
 
 **Word Quick Parts, Signature Line and Online Video.** None of these makes a network request by
 default. Building blocks saved with Insert > Quick Parts go to the open document's own glossary
@@ -544,7 +559,8 @@ Nothing below is sent anywhere by this code. Clearing the site's data removes it
   removes a preset. A host can use `configurePptxDraw` with its own `penPreferences` reader and
   writer to redirect persistence or keep presets in memory. File > Account > Storage & Privacy
   shows and clears the built-in preferences. Fonts the
-  user adds under File > Options > Custom fonts are kept for the session only.
+  user adds under File > Options > Custom fonts, and the files a host passes in `fonts` in any
+  product, are kept for the session only, in the page's font set.
 - **Word, Excel, Visio:** small preferences in localStorage (view options, custom lists, saved
   shapes, Excel's Error Checking rules in `ooxml.xlsx.errorCheckingRules`), including the Trust
   Center font-download choice (`ooxml.docx.allowFontDownloads`, `ooxml.xlsx.allowFontDownloads`,

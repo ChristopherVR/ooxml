@@ -28,6 +28,7 @@ import { packagePassword } from './dialogs/package-password';
 import type { SaveState } from './title-bar';
 import { createWorkbookOpener, type WorkbookOpener } from './workbook-opener';
 import { saveProgressLabel } from '../files/save-progress-label';
+import { hostFontsSettled } from '../fonts/font-set-events';
 
 /** Chrome callbacks the file actions report to (title bar save state, backstage). */
 export interface FileChrome {
@@ -106,9 +107,9 @@ export async function loadInto(
 			}
 		}
 		if (generation !== core.loadGeneration) return;
-		// The webfont fallback (`googleFonts`, off by default) waits here, bounded, so the workbook
-		// is first shown with its faces; `loading` stays true meanwhile.
-		await core.webfonts.prepare(workbook);
+		// The webfont fallback (`googleFonts`, off by default, bounded) and the host's `fonts` wait
+		// here, so the workbook is first measured and shown with its faces; `loading` stays true.
+		await Promise.all([core.webfonts.prepare(workbook), hostFontsSettled(core.hostFonts)]);
 		if (generation !== core.loadGeneration) return;
 		const stoppedOnPage = showWorkbook(
 			core,
@@ -379,6 +380,7 @@ export async function runFileCommand(
 					core.workbook,
 					core.activeSheet,
 					core.fileName,
+					await core.hostFonts.pdfFonts(),
 				);
 		}
 	} catch (cause) {

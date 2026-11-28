@@ -61,4 +61,7 @@ export type {
 	RibbonAddInCommand,
 	RibbonAddInGroup,
 	RibbonAddInTab,
+	FontUrlSource,
+	HostFont,
+	HostFontsOption,
 } from './common';

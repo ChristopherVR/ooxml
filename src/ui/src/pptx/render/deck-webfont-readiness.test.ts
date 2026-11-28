@@ -132,6 +132,38 @@ describe('prepareDeckWebfonts', () => {
 		expect(elements.size).toBe(0);
 	});
 
+	it('waits for the host fonts first, so a family the host supplies is never requested', async () => {
+		const { doc, elements } = fakeDocument();
+		let release: () => void = () => undefined;
+		const ready = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const registered = new Set<string>();
+		let settled = false;
+		const pending = prepareDeckWebfonts({
+			document: doc,
+			linkId: 'fonts',
+			slides: DECK,
+			embeddedFonts: [],
+			googleFontsBase: base,
+			// The host's faces count as installed once registered.
+			isLocallyInstalled: (family) => registered.has(family),
+			hostFonts: { ready },
+		}).then((result) => {
+			settled = true;
+			return result;
+		});
+		await flush();
+		expect(settled).toBe(false);
+		expect(elements.size).toBe(0);
+		registered.add('Playfair Display');
+		registered.add('Raleway');
+		release();
+		const result = await pending;
+		expect(result.families).toEqual([]);
+		expect(result.href).toBeNull();
+	});
+
 	it('injects the link and waits for the stylesheet, then for every face', async () => {
 		const { doc, elements, loads } = fakeDocument();
 		const progress: (DeckWebfontProgress | null)[] = [];

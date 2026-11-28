@@ -37,4 +37,16 @@ describe('exportPresentationPdf', () => {
 		// The live slide is put back after the export.
 		expect(setActive).toHaveBeenLastCalledWith(2);
 	});
+
+	it('hands the host fonts to runPdfExport, so the vector PDF embeds their files', async () => {
+		const hostFonts = { pdfFonts: vi.fn(async () => []) };
+		await exportPresentationPdf({ current: document.createElement('div') }, vi.fn(), 0, 'a.pdf', {
+			settings: { mode: 'vector', includeHiddenSlides: false },
+			slides: [{}],
+			canvasSize: { width: 960, height: 540 },
+			hostFonts,
+		});
+		const options = (shared.runPdfExport.mock.calls[0] as unknown as [{ hostFonts?: unknown }])[0];
+		expect(options.hostFonts).toBe(hostFonts);
+	});
 });

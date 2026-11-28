@@ -199,6 +199,13 @@ export class PresentationLoader {
 	 */
 	getGoogleFonts: () => GoogleFontsOption | undefined = () => undefined;
 
+	/**
+	 * The viewer's host fonts (`state/host-fonts.svelte.ts`): a loaded deck is shown once their
+	 * faces are registered (bounded), so its first paint already uses them. Set by the
+	 * composition root; unset waits for nothing.
+	 */
+	hostFonts: { readonly ready: Promise<unknown> } | null | undefined = undefined;
+
 	/** Parse a `.pptx` buffer into reactive viewer state. */
 	async load(raw: Uint8Array | ArrayBuffer, origin: CollabLoadOrigin = 'user'): Promise<void> {
 		this.loadOrigin = origin;
@@ -249,6 +256,7 @@ export class PresentationLoader {
 					slides: deckSlides,
 					embeddedFonts: deckEmbeddedFonts,
 					googleFontsBase: resolveGoogleFontsCss2Base(this.getGoogleFonts()),
+					hostFonts: this.hostFonts,
 					onProgress: (progress) => {
 						if (token === this.#renderToken) {
 							this.fontProgress = progress;

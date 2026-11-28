@@ -3,6 +3,7 @@ import type {
 	CollaborationShellState,
 	CollaborationState,
 	GoogleFontsOption,
+	HostFont,
 	ListConversionScope,
 	PptxLoadLimits,
 	ToolbarActionId,
@@ -51,6 +52,12 @@ export interface UseViewerBuildingBlocksInput
 	initialSlide?: number;
 	/** As `PowerPointViewer`'s `googleFonts`: the Google Fonts fallback policy (off, or a self-hosted mirror). */
 	googleFonts?: GoogleFontsOption;
+	/**
+	 * As `PowerPointViewer`'s `fonts`: font files the host supplies, registered before a loaded
+	 * deck is shown, offered in `toolbarProps`' font pickers and embedded in the vector PDF. A
+	 * change applies live; the faces are removed on unmount.
+	 */
+	fonts?: readonly HostFont[];
 	/**
 	 * As `PowerPointViewer`'s `listConversionScope`: how far Bullets / Numbering reach from a
 	 * bare caret. `'paragraph'` (default, PowerPoint behaviour) changes only the caret's

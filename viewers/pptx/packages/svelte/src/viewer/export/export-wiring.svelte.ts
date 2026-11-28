@@ -60,6 +60,8 @@ export interface ExportWiringDeps {
 	onPdfExportReport?: ExportControllerDeps['onPdfExportReport'];
 	/** The deck's theme and table styles for the capture stage. */
 	getRenderContext?(): RenderContextSource | undefined;
+	/** The viewer's host fonts: the vector PDF embeds their files. */
+	getHostFonts?: ExportControllerDeps['getHostFonts'];
 }
 
 export interface ExportWiring {
@@ -126,6 +128,7 @@ export function createExportWiring(deps: ExportWiringDeps): ExportWiring {
 		notify: (toast) => deps.notify?.(toast),
 		dismissNotice: (id) => deps.dismissNotice?.(id),
 		onPdfExportReport: (result) => deps.onPdfExportReport?.(result),
+		getHostFonts: () => deps.getHostFonts?.(),
 	});
 
 	return {

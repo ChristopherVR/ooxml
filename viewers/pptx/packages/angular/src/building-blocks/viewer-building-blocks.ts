@@ -16,6 +16,7 @@ import type {
 import { translationsEn } from 'ooxml-ui/pptx/i18n';
 
 import { controllerSignal } from '../viewer/controller-signal';
+import { EmbeddedFontsService } from '../viewer/embedded-fonts.service';
 import { ExternalContentService } from '../viewer/external-content.service';
 import { ListConversionScopeService } from '../viewer/list-conversion-scope.service';
 import { LoadNoticesService } from '../viewer/load-notices.service';
@@ -56,6 +57,7 @@ export class ViewerBuildingBlocks {
 	private readonly notices = inject(LoadNoticesService);
 	private readonly translation = inject(TranslateService, { optional: true });
 	private readonly destroyRef = inject(DestroyRef);
+	private readonly fontsService = inject(EmbeddedFontsService);
 
 	private readonly optionsSignal = signal<ViewerBuildingBlocksOptions>({});
 	private readonly canvas = signal<{
@@ -166,6 +168,7 @@ export class ViewerBuildingBlocks {
 		});
 		shell.loader.bindHostLimits(() => options().limits);
 		shell.loader.bindHostGoogleFonts(() => options().googleFonts);
+		shell.loader.bindHostFonts(() => this.fontsService.hostFonts);
 		shell.loader.bindHostAllowExternalContent(() => options().allowExternalContent);
 		// Both host options also lock their Trust Center settings, live (as the full viewer).
 		const customization = inject(ViewerCustomizationService);
@@ -254,6 +257,9 @@ export class ViewerBuildingBlocks {
 
 	/** Apply new options: every one applies at once except `limits` and `initialSlide` (next load). */
 	update(next: ViewerBuildingBlocksOptions): void {
+		// Host fonts first and synchronously, so the first options reach the controller before
+		// the first load starts (an equal list is ignored).
+		void this.fontsService.setHostFonts(next.fonts);
 		this.optionsSignal.set(next);
 	}
 

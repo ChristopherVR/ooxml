@@ -2,7 +2,6 @@ import {
 	createRemoteValueNotifier,
 	applySlidePasteTemplates,
 	buildDeckSaveOptions,
-	buildUserFontFaceStyles,
 	collectAccessibilityIssues,
 	commitElementUpdateBatch,
 	createBackstagePresentation,
@@ -71,6 +70,8 @@ import type {
 	DocumentStorage,
 	EmbeddedFontsSheet,
 	ExternalContentView,
+	HostFont,
+	PptxHostFonts,
 	ReadOnlySessionActions,
 	SlidePackageClipboard,
 	SlidePasteRequest,
@@ -122,6 +123,7 @@ import type { ExportLifecycle } from './export-lifecycle';
 import { createExportLifecycle } from './export-lifecycle';
 import { externalContentView } from './external-content';
 import { glyphOutlineFontCache } from './glyph-outline-cache';
+import { createViewerHostFonts } from './host-fonts';
 import type { Translator } from './i18n';
 import { createTranslator } from './i18n';
 import type { LoadingController } from './loading-controller';
@@ -266,7 +268,11 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 	 * `render/presenter-show-lifecycle`.
 	 */
 	private readonly presenterShowGuard = createPresenterShowGuard();
-	private userFontsStyle: HTMLStyleElement | null = null;
+	/**
+	 * The host's fonts (the `fonts` option, see `./host-fonts`): registered before the first
+	 * load, awaited by each load, embedded in PDF exports, disposed with the viewer.
+	 */
+	private hostFonts: PptxHostFonts | null = null;
 	/** The deck's embedded fonts as `@font-face` rules (shared with the other bindings). */
 	private embeddedFontsSheet: EmbeddedFontsSheet | null = null;
 	private signatureWarningAcknowledged = false;
@@ -394,6 +400,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 				this.lifecycle?.chrome.ribbon?.showDefaultTab();
 			},
 			getGoogleFontsBase: () => this.googleFontsBase(),
+			getHostFonts: () => this.hostFonts,
 			shouldOpenProtectedView: () => this.optionsController?.isProtectedView() ?? false,
 			setEditableForLoad: (editable) => this.setEditable(editable),
 		});
@@ -513,13 +520,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		);
 
 		ensureViewerStyles(this.doc);
-		const userFontCss = buildUserFontFaceStyles(options.fonts ?? []);
-		if (userFontCss) {
-			this.userFontsStyle = this.doc.createElement('style');
-			this.userFontsStyle.dataset.pptxUserFonts = 'vanilla';
-			this.userFontsStyle.textContent = userFontCss;
-			this.doc.head.appendChild(this.userFontsStyle);
-		}
+		this.hostFonts = createViewerHostFonts(this.doc, this.store, options.fonts);
 		this.lifecycle = mountChrome(buildMountChromeDeps(this));
 		this.lifecycle.chrome.ribbon?.setRibbonAddIns(this.ribbonAddIns);
 		this.lifecycle.chrome.ribbon?.syncRibbonDisplay();
@@ -594,6 +595,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			getPrintHighQuality: () => this.optionsController.getOptions().advanced.printHighQuality,
 			getPdfExportSettings: () => resolvePdfExportSettings(this.optionsController.getOptions()),
 			getFileName: () => this.documentView().fileName,
+			getHostFonts: () => this.hostFonts,
 			onPdfExportReport: (result) => this.options.onPdfExportReport?.(result),
 			notify: (toast) =>
 				this.store.set({
@@ -1455,6 +1457,15 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		} else {
 			writeStoredViewerPrefs({ themeKey: key });
 		}
+	}
+
+	/**
+	 * Replace the host's fonts (the `fonts` option) on the mounted viewer: faces no longer listed
+	 * are removed, new ones registered, and text measured again. An equal list changes nothing.
+	 * Resolves once the faces are registered; never rejects.
+	 */
+	setFonts(fonts: readonly HostFont[] | null | undefined): Promise<void> {
+		return this.hostFonts ? this.hostFonts.update(fonts).then(() => undefined) : Promise.resolve();
 	}
 
 	applyPresentationTheme(presetId: string): void {
@@ -2469,7 +2480,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 		this.editor.destroy();
 		this.annotations.dispose();
 		this.exporter.destroy();
-		this.userFontsStyle?.remove();
+		this.hostFonts?.dispose();
 		this.embeddedFontsSheet?.dispose();
 		this.embeddedFontsSheet = null;
 		this.webfontsToken++;

@@ -1537,7 +1537,7 @@ export class PowerPointViewerComponent
 	/** PowerPoint content as Uint8Array (or ArrayBuffer). */
 	readonly content = input<Uint8Array | ArrayBuffer | null>(null);
 	/** Licensed fonts supplied by the host application. No fonts are bundled. */
-	readonly fontsInput = input<import('ooxml-ui/pptx').ViewerFontSource[]>([], {
+	readonly fontsInput = input<readonly import('ooxml-ui/pptx').HostFont[] | null | undefined>([], {
 		alias: 'fonts',
 	});
 	/** Whether editing actions are enabled (host input; see {@link canEdit}). */
@@ -2860,6 +2860,15 @@ export class PowerPointViewerComponent
 			this.fileIO.clearCloudFile();
 		});
 
+		// The host's licensed fonts: one controller (EmbeddedFontsService.hostFonts) adds their
+		// faces to the page and removes them again; an equal list is ignored. Created before the
+		// load effect below so the first value is applied ahead of the first load, which awaits
+		// the controller's `ready` (bounded) before showing the deck.
+		effect(() => {
+			const fonts = this.fontsInput();
+			untracked(() => void this.fonts.setHostFonts(fonts));
+		});
+
 		// Load whenever the active content (picked override, else input) changes,
 		// and ONLY then (React: `useEffect(..., [content])`). The call itself is
 		// untracked so no signal `load()` reads before its first await (it used
@@ -3076,9 +3085,6 @@ export class PowerPointViewerComponent
 		// Inject the presentation's embedded fonts as managed `@font-face` rules.
 		effect(() => {
 			this.fonts.setFonts(this.loader.embeddedFonts());
-		});
-		effect(() => {
-			this.fonts.setHostFonts(this.fontsInput());
 		});
 		// Fetch Google-hosted webfonts for referenced families that are neither
 		// installed nor embedded (Microsoft 365 "cloud fonts" have no browser
@@ -3390,6 +3396,7 @@ export class PowerPointViewerComponent
 		this.loader.bindHostAllowExternalContent(() => this.allowExternalContent());
 		this.loader.bindHostLimits(() => this.limits());
 		this.loader.bindHostGoogleFonts(() => this.effectiveGoogleFonts());
+		this.loader.bindHostFonts(() => this.fonts.hostFonts);
 		this.loader.bindPendingInlineEdit(() => {
 			if (!this.canEdit()) {
 				return undefined;

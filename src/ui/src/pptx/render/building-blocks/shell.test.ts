@@ -91,6 +91,7 @@ describe('building-block live options', () => {
 		startCollaboration: vi.fn(),
 		stopCollaboration: vi.fn(),
 		setGoogleFonts: vi.fn(),
+		setFonts: vi.fn(),
 		setAllowExternalContent: vi.fn(),
 	});
 	const room = { roomId: 'a', serverUrl: '', userName: 'A' };
@@ -137,5 +138,19 @@ describe('building-block live options', () => {
 		expect(engine.startCollaboration).toHaveBeenCalledWith(room);
 		applyBuildingBlockLiveOptions({ collaboration: room }, {}, engine);
 		expect(engine.stopCollaboration).toHaveBeenCalledTimes(1);
+	});
+
+	it('registers host fonts only when the entries change, not for a re-created array', () => {
+		const engine = port();
+		const data = new Uint8Array([0, 1, 0, 0]);
+		const url = { family: 'Brand', src: 'https://cdn.test/brand.woff2' };
+		applyBuildingBlockLiveOptions({ fonts: [url] }, { fonts: [{ ...url }] }, engine);
+		applyBuildingBlockLiveOptions({}, { fonts: [] }, engine);
+		expect(engine.setFonts).not.toHaveBeenCalled();
+		const next = [{ family: 'Brand', data }];
+		applyBuildingBlockLiveOptions({ fonts: [url] }, { fonts: next }, engine);
+		expect(engine.setFonts).toHaveBeenCalledWith(next);
+		applyBuildingBlockLiveOptions({ fonts: next }, {}, engine);
+		expect(engine.setFonts).toHaveBeenLastCalledWith(undefined);
 	});
 });

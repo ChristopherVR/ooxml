@@ -3,6 +3,7 @@ import type {
 	CollaborationState,
 	ElementRenderErrorHandler,
 	GoogleFontsOption,
+	HostFont,
 	ListConversionScope,
 	PptxLoadLimits,
 	SlidesPaneLayoutGalleryRequest,
@@ -26,6 +27,11 @@ export interface ViewerBuildingBlocksOptions extends UseViewerBuildingBlocksActi
 	/** Bounds on loading a deck (applies to the next load). */
 	limits?: PptxLoadLimits | undefined;
 	googleFonts?: GoogleFontsOption | undefined;
+	/**
+	 * Licensed font files the host supplies (bytes, URL sources or `FontFace`s), registered on the
+	 * page before a deck is shown and embedded in PDF exports. Applies live.
+	 */
+	fonts?: readonly HostFont[] | null | undefined;
 	allowExternalContent?: boolean | undefined;
 	listConversionScope?: ListConversionScope | undefined;
 	/** Toolbar controls to hide (`undo`, `redo`, `insert`, `zoom`, `navigation` apply). */

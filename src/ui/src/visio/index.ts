@@ -54,14 +54,13 @@ export {
 } from './print-snapshot';
 export {
 	eventKeys,
-	propertyKeys,
-	type ViewerProperties,
 	type ViewerEvents,
 	type ViewerCallbacks,
-	type ViewerOptions,
 	type VsdxSource,
 	type VisioShapeSelection,
 } from 'ooxml-core/visio/ui';
+// The core contract plus `fonts`, the host font files (browser objects the core never sees).
+export { propertyKeys, type ViewerProperties, type ViewerOptions } from './viewer-properties';
 export type { VisioDocument, VisioPage, VisioShape, VisioDiagnostic } from 'ooxml-core/visio';
 
 export { createWorkerParser, type CancellableParser } from './worker-parser';
@@ -90,3 +89,5 @@ export {
 	type RibbonAddInGroup,
 	type RibbonAddInTab,
 } from '../ribbon/add-in-tabs';
+// The host `fonts` option every product takes (font files registered before the first layout).
+export type { FontUrlSource, HostFont, HostFontsOption } from '../fonts/host-font-keys';

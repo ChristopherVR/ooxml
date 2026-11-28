@@ -34,6 +34,7 @@ Tous les adaptateurs acceptent les mêmes propriétés :
 - `collaboration` : partage le dessin ouvert dans une salle tant qu'il est défini ; `null` le quitte (voir [collaboration](/fr/collaboration))
 - `storage` et `customization` : enregistrement et ouverture gérés par l'hôte, et l'objet de personnalisation partagé (voir [Personnalisation](/fr/api#customization) et [Stockage géré par l'hôte](/api#host-owned-storage-and-file-commands))
 - `fileProviders` : emplacements cloud pour Fichier > Ouvrir, comme OneDrive (voir [OneDrive](/fr/onedrive))
+- `fonts` : fichiers de polices fournis par l'hôte, dessinés, imprimés et intégrés au PDF ; un nouveau tableau des mêmes fichiers n'est pas retransmis (voir [API de la visionneuse](/fr/api#properties-and-events))
 - `events` : table de rappels typée utilisant des noms d'événements littéraux
 
 La table d'événements contient actuellement `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change` et `file-command`. Elle est dérivée du contrat canonique. Tous les adaptateurs transmettent chaque événement ; aucun n'analyse de document ni ne possède un autre moteur de rendu.

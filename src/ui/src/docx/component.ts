@@ -41,6 +41,7 @@ import { DocxEditorApi } from './element-api';
 import { refreshDocxWebfonts } from './docx-webfonts';
 import { emit, type DocxEditorEventMap } from './events';
 import { drawTab } from './draw-loader';
+import { hostFontsSettled } from '../fonts/host-fonts';
 import {
 	DEFAULT_FILE_NAME,
 	DEFAULT_REVIEW_AUTHOR,
@@ -291,10 +292,15 @@ export class DocxEditorElement extends DocxEditorApi {
 	private stopAddIns: (() => void) | undefined;
 
 	private leaving: ReturnType<typeof setTimeout> | undefined;
+	private releasingFonts: ReturnType<typeof setTimeout> | undefined;
 
 	connectedCallback() {
 		clearTimeout(this.leaving);
 		this.leaving = undefined;
+		clearTimeout(this.releasingFonts);
+		this.releasingFonts = undefined;
+		// Back on a page after leaving it: the host fonts it released are registered again.
+		void this.core.hostFonts.set(this.core.fontsOption);
 		installOfficeUiThemeFor(this);
 		if (!this.core.shell.paper && !this.core.loadGeneration && this.core.wordDesignPreferences) {
 			const seed = wordDesignSeed(this.core.model, this.core.wordDesignPreferences);
@@ -318,6 +324,11 @@ export class DocxEditorElement extends DocxEditorApi {
 		closeWordCount(this);
 		core.shell.contextMenu?.close(false);
 		core.readAloud.stop();
+		// The host fonts leave the page with the editor; a move between parents keeps them.
+		this.releasingFonts ??= setTimeout(() => {
+			this.releasingFonts = undefined;
+			if (!this.isConnected) void core.hostFonts.set(null);
+		});
 		core.shell.surfaceNavigation?.();
 		delete core.shell.surfaceNavigation;
 		core.shell.printStoryEditing?.();
@@ -355,10 +366,18 @@ export class DocxEditorElement extends DocxEditorApi {
 		core.refreshControls();
 		try {
 			const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
-			// The file's fonts start downloading while it parses.
-			if (!isPdfBytes(bytes)) core.webfonts.prefetch(this.ownerDocument, input);
 			// A PDF is converted to an editable document (loaded on demand), as Word opens one.
-			const session = isPdfBytes(bytes) ? await openPdf(bytes) : await loadDocument(input);
+			const parsing = isPdfBytes(bytes) ? openPdf(bytes) : loadDocument(input);
+			// While it parses, the host's `fonts` finish loading, so they are in the page's font set
+			// before anything is measured, and then the file's other fonts start downloading (the
+			// webfont lookup counts the host's as installed).
+			const [session] = await Promise.all([
+				parsing,
+				hostFontsSettled(core.hostFonts).then(() => {
+					if (!isPdfBytes(bytes) && generation === core.loadGeneration)
+						core.webfonts.prefetch(this.ownerDocument, input);
+				}),
+			]);
 			if (generation !== core.loadGeneration) return;
 			// As PowerPoint does: wait (bounded) for missing fonts' webfonts while loading shows, so
 			// the first layout already breaks lines and pages with their metrics.

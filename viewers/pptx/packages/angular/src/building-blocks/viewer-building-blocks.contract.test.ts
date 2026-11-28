@@ -26,6 +26,7 @@ import { runExternalContentContract } from '../../../shared/test-utils/external-
 import type { ExternalContentContractHarness } from '../../../shared/test-utils/external-content-contract.mjs';
 import * as publicApi from '../public-api';
 import { resolveViewerComponentResources } from '../viewer/component-resources.test-support';
+import { EmbeddedFontsService } from '../viewer/embedded-fonts.service';
 import { ExternalContentBarComponent } from '../viewer/external-content-bar.component';
 import { declareSignalFields } from '../viewer/signal-inputs.test-support';
 import { ViewerOptionsService } from '../viewer/viewer-options.service';
@@ -274,6 +275,61 @@ describe('angular building blocks', () => {
 		await settle();
 		expect(locked()).toEqual({ fonts: false, external: false });
 		expect(blocks.state().slideCount).toBe(2);
+	}, 30000);
+
+	it('registers the fonts option before the first load and applies changes live', async () => {
+		class StubFontFace {
+			status = 'unloaded';
+			constructor(readonly family: string) {}
+			load(): Promise<this> {
+				this.status = 'loaded';
+				return Promise.resolve(this);
+			}
+		}
+		const faces = new Set<StubFontFace>();
+		const fontSet = Object.assign(new EventTarget(), {
+			add: (face: StubFontFace) => faces.add(face),
+			delete: (face: StubFontFace) => faces.delete(face),
+			has: (face: StubFontFace) => faces.has(face),
+			forEach: (callback: (face: StubFontFace) => void) => faces.forEach((face) => callback(face)),
+		});
+		const families = () => [...faces].map((face) => face.family);
+		const original = Object.getOwnPropertyDescriptor(document, 'fonts');
+		vi.stubGlobal('FontFace', StubFontFace);
+		Object.defineProperty(document, 'fonts', { configurable: true, value: fontSet });
+		try {
+			const content = await buildingBlocksContractDeck(PptxHandler);
+			const created = create({
+				content,
+				canEdit: true,
+				fonts: [{ family: 'Host One', data: new Uint8Array([0, 1, 0, 0, 1]) }],
+			});
+			const service = created.debugElement.injector.get(EmbeddedFontsService);
+			await vi.waitFor(async () => {
+				await settle();
+				expect(created.componentInstance.blocks.state().slideCount).toBe(2);
+			});
+			// The first options reached the controller ahead of the load, which waited for them.
+			expect(families()).toEqual(['Host One']);
+			created.componentInstance.options.set({
+				content,
+				canEdit: true,
+				fonts: [{ family: 'Host Two', data: new Uint8Array([0, 1, 0, 0, 2]) }],
+			});
+			await settle();
+			await service.hostFonts.ready;
+			expect(families()).toEqual(['Host Two']);
+			expect(service.hostFontFamilies()).toEqual(['Host Two']);
+			created.destroy();
+			expect(families()).toEqual([]);
+		} finally {
+			vi.unstubAllGlobals();
+			if (original) {
+				Object.defineProperty(document, 'fonts', original);
+			} else {
+				delete (document as { fonts?: unknown }).fonts;
+			}
+		}
 	}, 30000);
 
 	it('turns the find and shortcut chords into the host find bar and shortcut help', async () => {

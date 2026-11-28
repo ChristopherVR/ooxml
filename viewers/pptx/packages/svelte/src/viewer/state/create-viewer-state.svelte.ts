@@ -247,6 +247,8 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		initialSlide: options.getInitialSlide() || undefined,
 	});
 	loader.getGoogleFonts = () => editorUi.getGoogleFonts();
+	loader.hostFonts = options.hostFonts?.controller;
+	editor.getHostFontFamilies = () => options.hostFonts?.families ?? [];
 
 	// Each 3D opt-in flag ANDs the host's own prop with Options > Advanced >
 	// "Disable 3D rendering" (see `resolve3DRenderingFlags`), so a viewer user
@@ -348,6 +350,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 		notify: (toast) => editorUi.compatToasts.notify(toast),
 		dismissNotice: (id) => editorUi.compatToasts.dismiss(id),
 		onpdfexportreport: (result) => options.onpdfexportreport?.(result),
+		getHostFonts: () => options.hostFonts?.controller,
 	});
 
 	// File > Open > Recent and the cache sweep list the HOST's store even while a cloud file

@@ -13,6 +13,7 @@ import type {
 	FieldSubstitutionContext,
 	GoogleFontsOption,
 	ListConversionScope,
+	PptxHostFonts,
 	MobileSheetKey,
 	PptxLoadLimits,
 	ResolvedCustomization,
@@ -99,6 +100,12 @@ export interface CreateViewerStateOptions {
 	getInitialSlide: () => number;
 	/** Host `googleFonts` prop: the Google Fonts fallback policy. */
 	getGoogleFonts?: () => GoogleFontsOption | undefined;
+	/**
+	 * Host `fonts` prop, followed by the component that owns the props (`useHostFonts`): the
+	 * load waits for its faces, the vector PDF embeds its files and the ribbon font pickers list
+	 * its families first. Omitted, the viewer registers no host fonts.
+	 */
+	hostFonts?: { readonly controller: PptxHostFonts; readonly families: readonly string[] };
 	/** Host `listConversionScope` prop: how far a bare caret's Bullets / Numbering reach. */
 	getListConversionScope?: () => ListConversionScope | undefined;
 	/** Host `allowExternalContent` prop: overrides the Trust Center setting for every load when set. */

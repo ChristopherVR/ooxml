@@ -17,6 +17,7 @@ import { createSlidesPaneProps } from '../viewer/components/slides-pane-props';
 import { controllerState } from '../viewer/state/controller-state';
 import { createViewerState } from '../viewer/state/create-viewer-state.svelte';
 import { provideElementRenderErrorReporter } from '../viewer/state/element-render-errors';
+import { useHostFonts } from '../viewer/state/host-fonts.svelte';
 import {
 	useCustomizationConstraints,
 	useViewerCustomizationRoot,
@@ -62,6 +63,8 @@ export function createViewerBuildingBlocks(
 		() => getOptions().allowExternalContent,
 		() => getOptions().googleFonts,
 	);
+	// The host `fonts`, registered before the first load and followed live.
+	const hostFonts = useHostFonts(() => getOptions().fonts);
 	const viewerState = createViewerState(
 		toViewerStateOptions(() => props, {
 			t,
@@ -70,6 +73,7 @@ export function createViewerBuildingBlocks(
 			getViewportWidth: () => viewportWidth,
 			getViewportHeight: () => viewportHeight,
 			getMasterScale: () => 1,
+			hostFonts,
 		}),
 	);
 	const { editor } = viewerState;

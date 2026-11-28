@@ -65,6 +65,7 @@ describe('Vue vector PDF report and notice', () => {
 });
 
 describe('Vue File > Export > PDF options step', () => {
+	const hostFonts = { pdfFonts: vi.fn(async () => []) };
 	function wiring() {
 		const container = document.createElement('div');
 		const onPdfExportReport = vi.fn();
@@ -82,6 +83,7 @@ describe('Vue File > Export > PDF options step', () => {
 				onPdfExportReport,
 				notify,
 				dialogContainer: () => container,
+				hostFonts,
 			}),
 		)!;
 		return { ...result, container, onPdfExportReport, notify, stop: () => scope.stop() };
@@ -103,6 +105,8 @@ describe('Vue File > Export > PDF options step', () => {
 		expect(runs[0]!.settings.includeHiddenSlides).toBe(true);
 		expect(onPdfExportReport).toHaveBeenCalledWith(RESULT);
 		expect(notify).toHaveBeenCalledWith(NOTICE);
+		// The host `fonts` controller reaches the shared export, which embeds its files.
+		expect(runs[0]!.hostFonts).toBe(hostFonts);
 		stop();
 	});
 

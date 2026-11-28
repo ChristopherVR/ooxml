@@ -33,6 +33,7 @@
  * (Devanagari), i.e. nothing visible.
  */
 
+import { onFontSetChange } from '../../fonts/font-set-events';
 import { DEFAULT_FONT_FAMILY, DEFAULT_TEXT_FONT_SIZE } from '../constants';
 import {
 	deckFamilyOf,
@@ -72,20 +73,21 @@ let trackingCache = new Map<string, number>();
 let fontsHookInstalled = false;
 
 /**
- * A font that finishes loading after a run was measured invalidates that
- * measurement (it described the fallback face). Drop the caches so the next
- * render recomputes against what is now actually painted.
+ * A font that finishes loading after a run was measured, or a host font added
+ * or removed (`onFontSetChange`), invalidates that measurement (it described
+ * another face). Drop the caches so the next render recomputes against what
+ * is now actually painted.
  */
 function installFontLoadHook(): void {
 	if (fontsHookInstalled || typeof document === 'undefined') {
 		return;
 	}
 	fontsHookInstalled = true;
-	document.fonts?.addEventListener?.('loadingdone', () => {
+	onFontSetChange(document.fonts, () => {
 		trackingCache = new Map();
 	});
 }
-// Ahead of any binding's own `loadingdone` listener, so a re-render on that event measures afresh.
+// Ahead of any binding's own font listener, so a re-render on that event measures afresh.
 installFontLoadHook();
 
 function getMeasureContext(): CanvasRenderingContext2D | null {

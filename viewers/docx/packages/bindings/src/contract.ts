@@ -12,6 +12,7 @@ import {
 	type EditorTheme,
 	type EditorThemeMode,
 	type FileCommandDetail,
+	type HostFontsOption,
 	type PageChangeDetail,
 	type ReadAloudOptions,
 	type RibbonAction,
@@ -27,6 +28,7 @@ type PackageSigner = signature.PackageSigner;
 import type { DocumentModel } from 'docx-core';
 import type { CloudFileProvider, CloudOpenedFile, DocumentStorage } from 'ooxml-core/embedding';
 import {
+	sameHostFonts,
 	contractOptions,
 	deferredHandle as kitDeferredHandle,
 	eventArgs,
@@ -95,6 +97,13 @@ export interface EditorProps {
 	buildingBlocksStore?: WordBuildingBlocksStore | null | undefined;
 	/** The host's signing key for Sign (a certificate and a sign function); `null` or omitted disables signing. */
 	documentSigner?: PackageSigner | null | undefined;
+	/**
+	 * Font files the host supplies (`{ family, data, bold?, italic? }` as `exportDocxPdf` takes them,
+	 * a `FontFace`, or `{ family, src }`): registered before a loaded document is first laid out,
+	 * measured and drawn with, embedded by the PDF export, and laid out again when they change. A
+	 * new array of the same entries is not a change. `null` or omitted registers none.
+	 */
+	fonts?: HostFontsOption | undefined;
 	/**
 	 * Host customisation (`WordCustomization`): `capabilities`, `backstage.extraPages` and
 	 * `contextMenu.extraCommands`. Forwarded when the object changes, so keep it stable (memoise
@@ -175,6 +184,7 @@ export const EDITOR_PROP_KEYS = [
 	'onlineVideoSearch',
 	'buildingBlocksStore',
 	'documentSigner',
+	'fonts',
 	'customization',
 ] as const satisfies readonly (keyof EditorProps)[];
 export type EditorPropKey = (typeof EDITOR_PROP_KEYS)[number];
@@ -275,6 +285,8 @@ export const EDITOR_CONTRACT: BindingContract<
 			fallback: null,
 			apply: (element, value) => (element.documentSigner = value ?? undefined),
 		},
+		// Before the document: faces the host supplies are in the font set when it is laid out.
+		fonts: { forward: 'changed', fallback: null, same: sameHostFonts },
 		collaboration: { forward: 'changed', fallback: null, initial: null },
 		documentModel: { forward: 'manual' },
 	},

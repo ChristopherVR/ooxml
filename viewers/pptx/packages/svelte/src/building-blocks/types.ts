@@ -26,6 +26,7 @@ type ForwardedProps =
 	| 'initialSlide'
 	| 'locale'
 	| 'googleFonts'
+	| 'fonts'
 	| 'listConversionScope'
 	| 'allowExternalContent'
 	| 'limits'

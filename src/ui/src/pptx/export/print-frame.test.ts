@@ -38,6 +38,23 @@ describe('printWhenLoaded', () => {
 		fire('afterprint');
 		expect(win.close).toHaveBeenCalledOnce();
 	});
+	it('waits for the fonts of the document when they are still loading', async () => {
+		vi.useFakeTimers();
+		const { win, fire } = fakeWindow('loading');
+		let loaded: () => void = () => undefined;
+		const ready = new Promise<void>((resolve) => {
+			loaded = resolve;
+		});
+		Object.assign(win.document, { fonts: { status: 'loading', ready } });
+		printWhenLoaded(win as unknown as Window);
+		fire('load');
+		expect(win.print).not.toHaveBeenCalled();
+		loaded();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(win.print).toHaveBeenCalledOnce();
+		vi.runAllTimers();
+		expect(win.print).toHaveBeenCalledOnce();
+	});
 	it('prints a document that already finished loading, and falls back when load never fires', () => {
 		vi.useFakeTimers();
 		const complete = fakeWindow('complete');

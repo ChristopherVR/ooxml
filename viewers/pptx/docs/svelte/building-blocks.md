@@ -51,7 +51,7 @@ editor.
 
 The blocks are view-only until `canEdit: true`, as in every binding, and `blocks.state.mode` reads
 `preview` until then. The options function is read live, so `content`, `canEdit`, `locale`,
-`hiddenActions`, `fileLimits`, `onRequest`, `googleFonts`, `allowExternalContent` (both also
+`hiddenActions`, `fileLimits`, `onRequest`, `fonts`, `googleFonts`, `allowExternalContent` (both also
 lock their Trust Center settings), `collaboration` and every callback apply at once, without
 remounting the canvas; `limits` and `initialSlide` apply from the next load.
 `blocks.state` is

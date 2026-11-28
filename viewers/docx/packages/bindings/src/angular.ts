@@ -20,6 +20,7 @@ import type {
 	EditorTheme,
 	EditorThemeMode,
 	FileCommandDetail,
+	HostFontsOption,
 	PageChangeDetail,
 	RibbonAction,
 	RibbonActionInput,
@@ -68,6 +69,7 @@ export class WordEditorComponent implements AfterViewInit, OnChanges, OnDestroy 
 	@Input() onlineVideoSearch?: OnlineVideoSearchProvider | null;
 	@Input() buildingBlocksStore?: WordBuildingBlocksStore | null;
 	@Input() documentSigner?: PackageSigner | null;
+	@Input() fonts?: HostFontsOption;
 	@Input() customization?: WordCustomization | null;
 	@Output() documentChange = new EventEmitter<DocumentModel>();
 	@Output() documentError = new EventEmitter<Error>();

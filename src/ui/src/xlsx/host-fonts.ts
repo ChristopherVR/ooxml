@@ -1,0 +1,109 @@
+/**
+ * The `fonts` option of `<xlsx-editor>`: font files the host supplies (see `fonts/host-fonts`).
+ * They are added to the element's document `FontFaceSet` as soon as the option is set, `load()`
+ * waits for them before a workbook is first shown, and once a change settles the grid measures
+ * text again and repaints (through the shared coalesced remeasure, never a `loadingdone` event a
+ * face built from bytes may not fire). The faces leave the page when the option changes and when
+ * the element stays disconnected, and come back when it is connected again. Printing gets the
+ * byte entries as `@font-face` rules of the print document (`print.ts`), which has its own set.
+ * The shared registration code loads on first use, so a workbook without host fonts never
+ * downloads it.
+ *
+ * @module xlsx/host-fonts
+ */
+import type { PdfFontFile } from 'ooxml-core/pdf/write';
+import type { HostFonts, HostFontsOption, HostFontsResult } from '../fonts/host-fonts';
+
+const NOTHING: HostFontsResult = { changed: false, families: [], failed: [] };
+
+export interface XlsxHostFontsHost {
+	readonly host: HTMLElement;
+	/** Measures text again and repaints, coalesced (the webfont fallback's `schedule`). */
+	relayout(): void;
+}
+
+/** Each element's host fonts, so a dialog that only holds the element can reach them. */
+const byHost = new WeakMap<HTMLElement, XlsxHostFonts>();
+
+/** The byte files the print and PDF paths of `host` embed (none without host fonts). */
+export function hostPdfFontsOf(host: HTMLElement): Promise<PdfFontFile[]> {
+	return byHost.get(host)?.pdfFonts() ?? Promise.resolve([]);
+}
+
+export class XlsxHostFonts {
+	readonly #owner: XlsxHostFontsHost;
+	#fonts: HostFonts | undefined;
+	#loading: Promise<HostFonts> | undefined;
+	#ready: Promise<HostFontsResult> = Promise.resolve(NOTHING);
+	#option: HostFontsOption = undefined;
+	/** The faces were removed because the element left the page. */
+	#parked = false;
+
+	constructor(owner: XlsxHostFontsHost) {
+		this.#owner = owner;
+		byHost.set(owner.host, this);
+	}
+
+	/** The host's value, as given. */
+	get option(): HostFontsOption {
+		return this.#option;
+	}
+
+	/** Registers `value` (unless the element is away) and lays text out again once it settles. */
+	set option(value: HostFontsOption) {
+		this.#option = value ?? undefined;
+		if (!this.#parked) this.#register(this.#option);
+	}
+
+	/** The latest registration, settled (what `load()` waits for). Never rejects. */
+	get ready(): Promise<HostFontsResult> {
+		return this.#ready;
+	}
+
+	/** Families registered and loaded. */
+	get families(): readonly string[] {
+		return this.#fonts?.families ?? [];
+	}
+
+	/** The entries a PDF or print document can embed (byte entries and local URL entries). */
+	pdfFonts(): Promise<PdfFontFile[]> {
+		return this.#parked || !this.#fonts ? Promise.resolve([]) : this.#fonts.pdfFonts();
+	}
+
+	/** The element left the page for good: remove the faces until it is connected again. */
+	park(): void {
+		if (this.#parked) return;
+		this.#parked = true;
+		if (this.#loading) this.#register(null);
+	}
+
+	/** The element is connected (again): register the option it holds. */
+	resume(): void {
+		if (!this.#parked) return;
+		this.#parked = false;
+		this.#register(this.#option);
+	}
+
+	/** The shared registration, loaded the first time there is something to register. */
+	#load(): Promise<HostFonts> {
+		this.#loading ??= import('../fonts/host-fonts').then(({ createHostFonts }) => {
+			this.#fonts = createHostFonts(() => this.#owner.host.ownerDocument?.fonts);
+			return this.#fonts;
+		});
+		return this.#loading;
+	}
+
+	#register(value: HostFontsOption): void {
+		if (!this.#loading && !value?.length) return;
+		// Calls settle in order once the code has loaded, so the latest value wins.
+		this.#ready = this.#load()
+			.then((fonts) => fonts.set(value))
+			.then(
+				(result) => {
+					if (result.changed) this.#owner.relayout();
+					return result;
+				},
+				() => NOTHING,
+			);
+	}
+}

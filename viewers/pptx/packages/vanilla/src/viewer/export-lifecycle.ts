@@ -1,6 +1,7 @@
 import type {
 	CompatibilityWarningToast,
 	PdfExportSettings,
+	PptxHostFonts,
 	VectorPdfExportResult,
 } from 'ooxml-ui/pptx';
 import { choosePdfExportSelection } from 'ooxml-ui/pptx';
@@ -73,6 +74,8 @@ export interface ExportLifecycleDeps {
 	notify?(toast: CompatibilityWarningToast): void;
 	/** Dismiss an earlier PDF approximation notice when a later export completes cleanly. */
 	dismissNotice?(id: string): void;
+	/** The viewer's host fonts (the `fonts` option), embedded in the vector PDF. */
+	getHostFonts?(): Pick<PptxHostFonts, 'pdfFonts'> | null | undefined;
 }
 
 /** The export slice of the public viewer API (see `PptxViewerInstance`). */
@@ -175,6 +178,7 @@ export function createExportLifecycle(deps: ExportLifecycleDeps): ExportLifecycl
 		onPdfExportReport: (result) => deps.onPdfExportReport?.(result),
 		...(deps.notify ? { notify: (toast: CompatibilityWarningToast) => deps.notify?.(toast) } : {}),
 		...(deps.dismissNotice ? { dismissNotice: (id: string) => deps.dismissNotice?.(id) } : {}),
+		getHostFonts: () => deps.getHostFonts?.(),
 	});
 	// Multi-slide exports (PDF / GIF / video) run through the progress envelope
 	// so a visible modal (bar + status + Cancel) accompanies them, exactly like

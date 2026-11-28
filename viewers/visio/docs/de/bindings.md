@@ -33,6 +33,7 @@ Alle Adapter akzeptieren dieselben Eigenschaften:
 - `collaboration`: teilt die geöffnete Zeichnung, solange der Wert gesetzt ist, in einem Raum; `null` beendet die Freigabe (siehe [Zusammenarbeit](/de/collaboration))
 - `storage` und `customization`: vom Host verwaltetes Speichern und Öffnen sowie das gemeinsame Anpassungsobjekt (siehe [Anpassung](/de/api#customization) und [Vom Host verwalteter Speicher](/api#host-owned-storage-and-file-commands))
 - `fileProviders`: Cloud-Speicherorte für Datei > Öffnen, etwa OneDrive (siehe [OneDrive](/de/onedrive))
+- `fonts`: vom Host bereitgestellte Schriftdateien, gezeichnet, gedruckt und in PDF eingebettet; ein neues Array mit denselben Dateien wird nicht erneut weitergegeben (siehe [Viewer-API](/de/api#properties-and-events))
 - `events`: typisierte Callback-Map mit wörtlichen Ereignisnamen
 
 Die Ereignis-Map enthält derzeit `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change` und `file-command`. Sie wird aus dem kanonischen Vertrag abgeleitet. Alle Adapter leiten jedes Ereignis weiter; keiner parst Dokumente oder besitzt einen eigenen Renderer.

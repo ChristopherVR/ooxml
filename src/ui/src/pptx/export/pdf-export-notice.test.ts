@@ -156,4 +156,24 @@ describe('runPdfExport notice', () => {
 		expect(notify).not.toHaveBeenCalled();
 		expect(dismissNotice).toHaveBeenCalledWith(PDF_EXPORT_NOTICE_ID);
 	});
+
+	it('embeds the host fonts ahead of the fonts the binding passes', async () => {
+		const run = vi.spyOn(pdfVectorExportEntry, 'exportSlidesVectorPdf').mockResolvedValue({
+			blob: new Blob(),
+			bytes: new Uint8Array(),
+			slides: [],
+			diagnostics: [],
+		} as never);
+		const host = { family: 'Brand', data: new Uint8Array([0, 1, 0, 0]) };
+		const page = { family: 'brand', data: new Uint8Array([1]) };
+		const other = { family: 'Other', data: new Uint8Array([2]) };
+		await runPdfExport({
+			settings: { mode: 'vector', includeHiddenSlides: false },
+			vector: { fonts: [page, other] } as never,
+			hostFonts: { pdfFonts: () => Promise.resolve([host]) },
+			pictures: vi.fn(() => Promise.resolve()),
+			save: vi.fn(),
+		});
+		expect(run.mock.calls[0]?.[0].fonts).toStrictEqual([host, other]);
+	});
 });

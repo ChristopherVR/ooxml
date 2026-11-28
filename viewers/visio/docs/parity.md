@@ -384,7 +384,11 @@ only, not by rendering. The de/es/fr/zh-CN strings are unreviewed.
   drawn as its offset copy with its opacity (`ExtGState`), hard-edged; a glow is a half-strength
   halo of the shape stroked as wide as the glow; both report that blur is not applied. Soft edges
   and reflections are still left out and reported.
-- **Embedded fonts.** `visio-viewer.pdfFonts` takes TrueType files from the host. Text in a
+- **Embedded fonts.** The `fonts` option (every binding, and `visio-viewer.fonts`) takes font
+  files from the host; the byte entries (and `data:`/`blob:` URL entries) are embedded here, and
+  the same faces are registered for display before a loaded drawing's text is first laid out and
+  in the File > Print frame, so the screen, the printout and the PDF use one face. The older
+  `visio-viewer.pdfFonts` (deprecated, PDF only) still adds TrueType files after them. Text in a
   matching family (and any text outside WinAnsi that a supplied font covers) is written as a
   subset Type0/CIDFontType2 font with sequential CIDs, `/W` widths from the font and a ToUnicode
   CMap, so it stays selectable. The subsetter (`core/text/truetype`) renumbers glyphs, rewrites

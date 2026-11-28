@@ -7,8 +7,8 @@ import type { PptxViewerOptions } from '../viewer/types';
 /**
  * The viewer behind the building blocks' canvas: the full vanilla engine with its chrome turned
  * off, whose dialogs (hyperlink, equation, find) become host requests instead of opening. It also
- * takes the options the vanilla viewer otherwise reads once (`googleFonts`, `allowExternalContent`,
- * `collaboration`) as live changes, through {@link liveOptionPort}.
+ * takes the options the vanilla viewer otherwise reads once (`googleFonts`, `fonts`,
+ * `allowExternalContent`, `collaboration`) as live changes, through {@link liveOptionPort}.
  */
 export class BuildingBlocksViewer extends PptxViewer {
 	private onHostDialog: ((request: HostDialogRequest) => boolean) | undefined;
@@ -45,6 +45,8 @@ export class BuildingBlocksViewer extends PptxViewer {
 			this.customization.controller.setGoogleFonts(option);
 			this.refreshWebfonts();
 		},
+		// The host fonts' controller registers the new faces and drops the replaced ones.
+		setFonts: (fonts) => void this.setFonts(fonts),
 		setAllowExternalContent: (allow) => {
 			this.customization.controller.setAllowExternalContent(allow);
 			this.setHostAllowExternalContent(allow);

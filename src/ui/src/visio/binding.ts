@@ -1,12 +1,8 @@
 import type { CloudOpenedFile } from 'ooxml-core/embedding';
 import type { VisioEdit, CreateVsdxOptions } from 'ooxml-core/visio';
-import type {
-	ViewerOptions,
-	ViewerCallbacks,
-	VsdxSource,
-	VisioShapeSelection,
-} from 'ooxml-core/visio/ui';
-import { eventKeys, propertyKeys } from 'ooxml-core/visio/ui';
+import type { ViewerCallbacks, VsdxSource, VisioShapeSelection } from 'ooxml-core/visio/ui';
+import { eventKeys } from 'ooxml-core/visio/ui';
+import { propertyKeys, type ViewerOptions } from './viewer-properties';
 import { registerVisioViewer, type VisioViewerElement } from './viewer-element';
 import type { ViewerController } from './controller';
 import type { SvgExportOptions, SvgExportResult } from './export-svg';
@@ -93,6 +89,8 @@ export function mountViewer(container: HTMLElement, initial: ViewerOptions = {})
 				element.fileProviders = options.fileProviders;
 			else if (key === 'customization' && options.customization !== undefined)
 				element.customization = options.customization;
+			// The element ignores the same files again, so a re-render registers nothing twice.
+			else if (key === 'fonts' && options.fonts !== undefined) element.fonts = options.fonts;
 		}
 	}
 	update(initial);

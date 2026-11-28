@@ -4,6 +4,7 @@ import type {
 	FieldSubstitutionContext,
 	MobileSheetKey,
 	PdfExportSettings,
+	PptxHostFonts,
 	VectorPdfExportResult,
 } from 'ooxml-ui/pptx';
 import type { TextSegment } from 'pptx-viewer-core';
@@ -60,6 +61,8 @@ export interface ExportNotesClusterDeps {
 	dismissNotice?(id: string): void;
 	/** The host's `onpdfexportreport`. */
 	onpdfexportreport?(result: VectorPdfExportResult): void;
+	/** The viewer's host fonts: the vector PDF embeds their files. */
+	getHostFonts?(): Pick<PptxHostFonts, 'pdfFonts'> | null | undefined;
 }
 
 export interface ExportNotesCluster {
@@ -107,6 +110,7 @@ export function buildExportNotesCluster(deps: ExportNotesClusterDeps): ExportNot
 		notify: (toast) => deps.notify?.(toast),
 		dismissNotice: (id) => deps.dismissNotice?.(id),
 		onPdfExportReport: (result) => deps.onpdfexportreport?.(result),
+		getHostFonts: () => deps.getHostFonts?.(),
 	});
 	const exportUi = new ExportUiState({
 		controller: exportWiring.controller,

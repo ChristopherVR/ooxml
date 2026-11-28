@@ -1,6 +1,7 @@
 import type {
 	DocumentStorage,
 	GoogleFontsOption,
+	HostFontsOption,
 	PdfExportSettings,
 	PptxLoadLimits,
 	VectorPdfExportResult,
@@ -47,6 +48,7 @@ import { useContentLifecycle } from './useContentLifecycle';
 import type { EditorHistoryResult } from './useEditorHistory';
 import type { EditorOperationsResult } from './useEditorOperations';
 import { useElementUpdateBatch } from './useElementUpdateBatch';
+import { useHostFonts } from './useHostFonts';
 import type { IOHandlersResult } from './useIOHandlers';
 import { useIOHandlers } from './useIOHandlers';
 import { useKeyboardShortcutWiring } from './useKeyboardShortcutWiring';
@@ -106,6 +108,11 @@ export interface UseViewerIntegrationInput {
 	googleFonts?: GoogleFontsOption;
 	/** Host `limits` prop: the load limits; forwarded to `useContentLifecycle`. */
 	limits?: PptxLoadLimits;
+	/**
+	 * Host `fonts` prop: font files registered (`useHostFonts`) before the deck load starts; the
+	 * load waits for them and the vector PDF embeds them.
+	 */
+	fonts?: HostFontsOption;
 	/** Forwarded to `useContentLifecycle` -> `useLoadContent`: see `useReadOnlyRecommendationState`. */
 	setReadOnlyRecommendation: Dispatch<SetStateAction<ReadOnlyRecommendation>>;
 	/** Forwarded to `useContentLifecycle` -> `useLoadContent`: see `useReadOnlyRecommendationState`. */
@@ -202,6 +209,8 @@ export interface ViewerIntegrationResult {
 	viewerApi: PowerPointViewerAPI;
 	/** The loaded core handler, exposed for the AI bridge (`getHandler`). */
 	handlerRef: RefObject<PptxHandler | null>;
+	/** Families the host `fonts` registered and loaded, for the ribbon's font pickers. */
+	hostFontFamilies: readonly string[];
 	/**
 	 * Bumped each time the load pipeline finishes applying parsed content to
 	 * viewer state. Collaboration watches it to re-adopt the shared doc's
@@ -236,6 +245,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		initialSlide,
 		googleFonts,
 		limits,
+		fonts,
 		setReadOnlyRecommendation,
 		setModifyVerifier,
 		setCompatToasts,
@@ -302,6 +312,9 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		gestureRef: state.gestureControllerRef,
 	});
 
+	// ── Host fonts: applied in effects declared before the load effect, so the load sees them ──
+	const hostFonts = useHostFonts(fonts, state.containerRef);
+
 	// ── Content lifecycle (load, font, serialize, autosave) ───────
 	const [isEncryptedDialogOpen, setIsEncryptedDialogOpen] = useState(false);
 	const [loadVersion, setLoadVersion] = useState(0);
@@ -326,6 +339,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		allowExternalImages,
 		initialSlide,
 		googleFonts,
+		hostFonts: hostFonts.hostFontsRef,
 		limits,
 		setReadOnlyRecommendation,
 		setModifyVerifier,
@@ -361,6 +375,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		dismissPdfExportNotice: (id) =>
 			setCompatToasts((prev) => prev.filter((entry) => entry.id !== id)),
 		onPdfExportReport: input.onPdfExportReport,
+		hostFonts: hostFonts.hostFontsRef,
 	});
 
 	// ── Mode switching with annotation awareness ──────────────────
@@ -701,6 +716,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		isEncryptedDialogOpen,
 		setIsEncryptedDialogOpen,
 		handlerRef,
+		hostFontFamilies: hostFonts.families,
 		viewerApi: viewerApiRef.current,
 		loadVersion,
 	};

@@ -119,19 +119,19 @@ import type { PowerPointViewerProps } from 'pptx-vue-viewer';
 
 ## 字体、主题、语言和宿主扩展 {#host-extensions}
 
-| 属性                     | 类型                        | 说明                                                                                                      |
-| ------------------------ | --------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `fonts`                  | `ViewerFontSource[]`        | 由宿主提供的已授权字体来源，不内置任何字体。                                                              |
-| `defaultThemeKey`        | `string`                    | “文件 > 选项 > 主题”的初始主题键。                                                                        |
-| `availableThemes`        | `ThemeCatalogEntry[]`       | “文件 > 选项”中提供的主题选项。                                                                           |
-| `onThemeChange`          | `(key: string) => void`     | 用户选择主题时调用，之后由宿主负责保存该选择。                                                            |
-| `defaultLocale`          | `string`                    | “文件 > 选项 > 语言”的初始语言代码。                                                                      |
-| `availableLocales`       | `LocaleCatalogEntry[]`      | “文件 > 选项 > 语言”中提供的语言选项。                                                                    |
-| `onLocaleChange`         | `(code: string) => void`    | 用户选择语言时调用，之后由宿主负责应用并保存。                                                            |
-| `accountAuth`            | `AccountAuthConfig`         | “文件 > 账户”登录部分的接入点，默认禁用。                                                                 |
-| `onHyperlinkClick`       | `HyperlinkClickHandler`     | 函数属性（不是事件）。在跟随链接前调用，返回 `false` 可取消默认操作。                                     |
-| `ribbonAddIns`           | `readonly RibbonAddInTab[]` | 宿主在“帮助”之后添加的功能区选项卡。每个命令运行其 `run` 回调，并分发冒泡的 `office-ribbon-add-in` 事件。 |
-| `inspectorInitiallyOpen` | `boolean`                   | 检查器的初始可见性；省略时沿用桌面端和移动端的默认行为。                                                  |
+| 属性                     | 类型                        | 说明                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------ | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fonts`                  | `readonly HostFont[]`       | 宿主提供的字体文件，不内置任何字体。每一项可以是 URL 来源 `{ family, src, format?, weight?, style? }`（`blob:`、base64 `data:` 或 `http(s):`）、字体字节 `{ family, data: Uint8Array, bold?, italic? }` 或 `FontFace`。加载的演示文稿显示之前即完成注册，在字体选择器中排在最前，导出 PDF 时嵌入（字节和 `data:`/`blob:` 来源），值更改或查看器卸载时移除。参阅[字体与隐私](../guide/runtime-environments.md#fonts-and-privacy)。 |
+| `defaultThemeKey`        | `string`                    | “文件 > 选项 > 主题”的初始主题键。                                                                                                                                                                                                                                                                                                                                                                                                |
+| `availableThemes`        | `ThemeCatalogEntry[]`       | “文件 > 选项”中提供的主题选项。                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `onThemeChange`          | `(key: string) => void`     | 用户选择主题时调用，之后由宿主负责保存该选择。                                                                                                                                                                                                                                                                                                                                                                                    |
+| `defaultLocale`          | `string`                    | “文件 > 选项 > 语言”的初始语言代码。                                                                                                                                                                                                                                                                                                                                                                                              |
+| `availableLocales`       | `LocaleCatalogEntry[]`      | “文件 > 选项 > 语言”中提供的语言选项。                                                                                                                                                                                                                                                                                                                                                                                            |
+| `onLocaleChange`         | `(code: string) => void`    | 用户选择语言时调用，之后由宿主负责应用并保存。                                                                                                                                                                                                                                                                                                                                                                                    |
+| `accountAuth`            | `AccountAuthConfig`         | “文件 > 账户”登录部分的接入点，默认禁用。                                                                                                                                                                                                                                                                                                                                                                                         |
+| `onHyperlinkClick`       | `HyperlinkClickHandler`     | 函数属性（不是事件）。在跟随链接前调用，返回 `false` 可取消默认操作。                                                                                                                                                                                                                                                                                                                                                             |
+| `ribbonAddIns`           | `readonly RibbonAddInTab[]` | 宿主在“帮助”之后添加的功能区选项卡。每个命令运行其 `run` 回调，并分发冒泡的 `office-ribbon-add-in` 事件。                                                                                                                                                                                                                                                                                                                         |
+| `inspectorInitiallyOpen` | `boolean`                   | 检查器的初始可见性；省略时沿用桌面端和移动端的默认行为。                                                                                                                                                                                                                                                                                                                                                                          |
 
 ## 界面自定义 {#ui-customization}
 
@@ -188,7 +188,7 @@ interface PowerPointViewerProps {
 	onHyperlinkClick?: HyperlinkClickHandler;
 	onThemeChange?: (key: string) => void;
 	onLocaleChange?: (code: string) => void;
-	fonts?: ViewerFontSource[];
+	fonts?: readonly HostFont[];
 	fitPadding?: ViewportFitPadding;
 	maxFitScale?: number | null;
 	defaultThemeKey?: string;

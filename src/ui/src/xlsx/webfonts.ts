@@ -8,8 +8,9 @@
  *
  * A file opened with `load()` waits (bounded, see `prepareWebfonts`) before it is shown, while
  * `loading` is true; a workbook assigned directly is shown at once. Either way, once faces arrive
- * (also later, through `document.fonts` `loadingdone` while connected) the grid measures text
- * again and repaints, keeping the selection, the scroll and an edit in progress.
+ * (also later, through `document.fonts` `loadingdone` or host fonts any editor of the page added
+ * or removed, while connected) the grid measures text again and repaints, keeping the selection,
+ * the scroll and an edit in progress.
  *
  * @module xlsx/webfonts
  */
@@ -24,6 +25,7 @@ import {
 	type WebfontReadiness,
 } from '../fonts/webfonts';
 import { effectiveFontDownloads, fontDownloadLock } from '../fonts/font-download-policy';
+import { onFontSetChange } from '../fonts/font-set-events';
 import { readerAllowsFontDownloads, setReaderAllowsFontDownloads } from './font-downloads';
 
 /** Id of the first editor's managed stylesheet link; later editors add `-2`, `-3`... */
@@ -56,6 +58,7 @@ export class XlsxWebfonts {
 	#prepared = new WeakMap<Workbook, Prepared>();
 	#lastKey: string | undefined;
 	#fonts: FontFaceSet | undefined;
+	#stopFonts: (() => void) | undefined;
 	#queued = false;
 	readonly #onFonts = () => this.schedule();
 
@@ -203,17 +206,21 @@ export class XlsxWebfonts {
 		else setTimeout(run, 0);
 	}
 
-	/** Listens for faces that arrive after the bounded wait (any font the grid draws). */
+	/**
+	 * Listens for faces that arrive after the bounded wait (any font the grid draws) and for host
+	 * fonts added or removed by any editor of the page (`onFontSetChange`).
+	 */
 	connect(): void {
 		const fonts = this.#owner.host.ownerDocument.fonts as FontFaceSet | undefined;
 		if (!fonts || typeof fonts.addEventListener !== 'function' || this.#fonts === fonts) return;
 		this.disconnect();
 		this.#fonts = fonts;
-		fonts.addEventListener('loadingdone', this.#onFonts);
+		this.#stopFonts = onFontSetChange(fonts, this.#onFonts);
 	}
 
 	disconnect(): void {
-		this.#fonts?.removeEventListener('loadingdone', this.#onFonts);
+		this.#stopFonts?.();
+		this.#stopFonts = undefined;
 		this.#fonts = undefined;
 	}
 }

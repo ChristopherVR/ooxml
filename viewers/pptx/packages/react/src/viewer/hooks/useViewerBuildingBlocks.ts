@@ -79,6 +79,7 @@ export function useViewerBuildingBlocks(
 		fileName,
 		initialSlide,
 		googleFonts,
+		fonts,
 		listConversionScope,
 		allowExternalContent,
 		limits,
@@ -179,6 +180,7 @@ export function useViewerBuildingBlocks(
 		handleEnterPresenterView,
 		handleEnterRehearsalMode,
 		autosaveStatus,
+		hostFontFamilies,
 		viewPreferencesSync,
 	} = useViewerBuildingBlocksState({
 		core,
@@ -187,6 +189,7 @@ export function useViewerBuildingBlocks(
 		filePath,
 		initialSlide,
 		googleFonts,
+		fonts,
 		listConversionScope,
 		allowExternalContent,
 		limits,
@@ -271,6 +274,10 @@ export function useViewerBuildingBlocks(
 		onResetSlide: blockActions.resetSlide,
 		loadLayoutPreviews: blockActions.loadLayoutPreviews,
 	});
+	// The font pickers offer the host `fonts` (the Custom fonts pane is the host's own here).
+	if (hostFontFamilies.length) {
+		toolbarProps.customFontFamilies = hostFontFamilies;
+	}
 
 	const canvasProps = buildCanvasProps({
 		mode,

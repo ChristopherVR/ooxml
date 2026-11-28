@@ -36,6 +36,8 @@
  * never references anything cross-origin at all.
  */
 
+import { collectHostFontFaceCss } from './host-font-face-css';
+
 /** The subset of `Document` this module needs, so tests can pass a fake. */
 export interface FontStyleDocumentLike {
 	querySelectorAll(selector: 'style'): ArrayLike<{ textContent: string | null }>;
@@ -43,10 +45,12 @@ export interface FontStyleDocumentLike {
 
 /**
  * Concatenate the CSS text of every `<style>` element in `doc` that declares
- * at least one `@font-face` rule.
+ * at least one `@font-face` rule, then the viewers' host fonts (the `fonts`
+ * option registers `FontFace` objects, not a `<style>`:
+ * `collectHostFontFaceCss`).
  *
  * @returns The combined `@font-face` CSS text, empty when the deck embeds no
- *   fonts and injects no font `<style>` element.
+ *   fonts, injects no font `<style>` element and the host supplies no fonts.
  */
 export function collectFontFaceCss(doc: FontStyleDocumentLike): string {
 	const blocks: string[] = [];
@@ -56,6 +60,10 @@ export function collectFontFaceCss(doc: FontStyleDocumentLike): string {
 		if (text.includes('@font-face')) {
 			blocks.push(text);
 		}
+	}
+	const host = collectHostFontFaceCss();
+	if (host) {
+		blocks.push(host);
 	}
 	return blocks.join('\n\n');
 }

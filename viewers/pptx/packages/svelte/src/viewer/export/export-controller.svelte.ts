@@ -3,6 +3,7 @@ import type {
 	CompatibilityWarningToast,
 	MountedPdfSlide,
 	PdfExportSettings,
+	PptxHostFonts,
 	VectorPdfExportResult,
 	RasterizeElementResult,
 	RasterizeElementTilesResult,
@@ -117,6 +118,8 @@ export interface ExportControllerDeps {
 	dismissNotice?(id: string): void;
 	/** The host's `onpdfexportreport`, told what every vector PDF approximated. */
 	onPdfExportReport?(result: VectorPdfExportResult): void;
+	/** The viewer's host fonts (`useHostFonts`): the vector PDF embeds their files. */
+	getHostFonts?(): Pick<PptxHostFonts, 'pdfFonts'> | null | undefined;
 }
 
 /**
@@ -248,6 +251,7 @@ export class ExportController {
 						...(signal ? { signal } : {}),
 						...(onProgress ? { onProgress } : {}),
 					},
+					hostFonts: this.#deps.getHostFonts?.(),
 					pictures: () => Promise.resolve(),
 					save: (blob) => downloadBlob(blob, `${baseName}.pdf`),
 					onApproximated: (result) => {

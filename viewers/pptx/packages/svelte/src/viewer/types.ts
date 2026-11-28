@@ -10,6 +10,7 @@ import type {
 	CollaborationTransport,
 	DocumentStorage,
 	GoogleFontsOption,
+	HostFont,
 	ConnectionStatus,
 	ListConversionScope,
 	PowerPointViewerAPI,
@@ -21,7 +22,6 @@ import type {
 	ViewerAutosaveStatus,
 	ViewerCustomization,
 	ViewerCustomizationApi,
-	ViewerFontSource,
 	ViewerTheme,
 	VectorPdfExportResult,
 	ViewportFitOptions,
@@ -76,8 +76,14 @@ export interface ViewerLoadDetail {
 export interface PowerPointViewerProps extends ViewportFitOptions {
 	/** PowerPoint content as `Uint8Array` (or `ArrayBuffer`). */
 	source: Uint8Array | ArrayBuffer | null | undefined;
-	/** Licensed font sources supplied by the host application. */
-	fonts?: ViewerFontSource[];
+	/**
+	 * Licensed fonts supplied by the host application: font files (`{ family, data, bold?,
+	 * italic? }`), URL sources (`{ family, src }`) or ready `FontFace`s. They are registered
+	 * before a loaded deck is shown, listed first in the ribbon font pickers, embedded in the
+	 * vector PDF (byte and local URL entries), and removed when the prop changes or the viewer
+	 * is destroyed.
+	 */
+	fonts?: readonly HostFont[];
 	/**
 	 * Theme configuration for customising the viewer's appearance. Accepts
 	 * partial color overrides, a custom border-radius, and arbitrary CSS

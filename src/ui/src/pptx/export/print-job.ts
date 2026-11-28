@@ -30,6 +30,7 @@ import {
 	validatePrintSettings,
 } from './print-document';
 import type { PrintOrientation, PrintSettings, PrintSlideRange, PrintWhat } from './print-document';
+import { collectHostFontFaceCss } from '../render/host-font-face-css';
 import { buildPrintDocument, sanitizePixelDimension } from './svg-print';
 
 /**
@@ -236,13 +237,17 @@ export function buildOutlinePrintJobDocument(
 
 /**
  * The printable document of a `vector` plan, from the SVG of each planned
- * slide in plan order. Frame Slides draws a border inside each slide.
+ * slide in plan order. Frame Slides draws a border inside each slide. The
+ * document is printed in another frame or window, which does not see the
+ * page's fonts, so it carries `fontFaceCss` (default: the viewers' host fonts,
+ * `collectHostFontFaceCss`).
  */
 export function buildVectorPrintJobDocument(
 	plan: PrintJobPlan,
 	title: string,
 	svgs: readonly string[],
 	size: PrintJobSlideSize,
+	fontFaceCss: string = collectHostFontFaceCss(),
 ): string {
 	const pages = plan.settings.frameSlides
 		? svgs.map((svg) => frameSlideSvg(svg, size.width, size.height))
@@ -252,6 +257,7 @@ export function buildVectorPrintJobDocument(
 		orientation: plan.orientation,
 		colorFilter: computeColorFilter(plan.settings.colorMode),
 		scaleToFit: plan.settings.scaleToFit ?? true,
+		fontFaceCss,
 	});
 }
 

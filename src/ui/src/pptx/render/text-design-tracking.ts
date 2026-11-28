@@ -1,5 +1,7 @@
 import { designTextWidthEm, hasDesignAdvances } from 'ooxml-core/text';
 
+import { onFontSetChange } from '../../fonts/font-set-events';
+
 /**
  * Letter-spacing that makes a substituted font take the width of the deck's own font.
  *
@@ -23,16 +25,17 @@ let hookInstalled = false;
 let probeContext: CanvasRenderingContext2D | null | undefined;
 
 /**
- * A face that finishes loading can turn a stand-in into the painted deck font, so the answers are
- * dropped. Installed when the module loads, ahead of any binding's own `loadingdone` listener, so
- * a binding that re-renders on that event never reads an answer about the old face.
+ * A face that finishes loading, or a host font added or removed (`onFontSetChange`), can turn a
+ * stand-in into the painted deck font, so the answers are dropped. Installed when the module
+ * loads, ahead of any binding's own listener, so a binding that re-renders on that event never
+ * reads an answer about the old face.
  */
 function installFontLoadHook(): void {
 	if (hookInstalled || typeof document === 'undefined') {
 		return;
 	}
 	hookInstalled = true;
-	document.fonts?.addEventListener?.('loadingdone', () => paintedCache.clear());
+	onFontSetChange(document.fonts, () => paintedCache.clear());
 }
 installFontLoadHook();
 

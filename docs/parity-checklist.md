@@ -69,6 +69,15 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `DocxWebfonts.refreshIfChanged`, `XlsxWebfonts.refresh`, `ViewerWebfonts.loadIfChanged`;
       evidence: `src/ui/src/docx/docx-webfonts.test.ts`, `src/ui/src/xlsx/webfonts.test.ts`,
       `src/ui/src/visio/viewer-webfonts.test.ts`).
+- [x] **P1** A host could not hand licensed font files to Word, Excel or Visio (only to the PDF
+      exports, and to PowerPoint as URLs), so the editor drew a substitute and broke lines unlike
+      the PDF made from the same files (#446). Every product now takes one `fonts` option
+      (`{ family, data, bold?, italic? }` as `exportDocxPdf` takes it, a `FontFace`, or a URL),
+      registered before the first layout through the shared `createHostFonts`
+      (`src/ui/src/fonts/host-fonts.ts`), laid out again when it changes, and used by the PDF
+      export and print. Evidence: `src/ui/src/fonts/host-fonts.test.ts`, each product's
+      `host-fonts` tests, each viewer's binding tests and `e2e/docx/host-fonts.spec.ts` (the
+      editor's Print Layout lines equal the Node layout's with the same file).
 
 | Capability    | Word         | Excel        | PowerPoint                 | Visio                 |
 | ------------- | ------------ | ------------ | -------------------------- | --------------------- |

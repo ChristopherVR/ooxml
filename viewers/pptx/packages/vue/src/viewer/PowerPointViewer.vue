@@ -44,7 +44,6 @@ import {
 	notifyDrawCanvas,
 	buildDeckSaveOptions,
 	buildFieldSubstitutionContext,
-	buildUserFontFaceStyles,
 	canInteractWithElement,
 	computeGridSpacingPx,
 	createBackstagePresentation,
@@ -63,6 +62,7 @@ import {
 	linkedContentView,
 	resolveAllowExternalContent,
 	resolveEffectiveGoogleFonts,
+	mergeHostFontFamilies,
 	resolveAutosaveIntervalSeconds,
 	saveFailureMessage,
 	SAVE_FAILED_TOAST,
@@ -188,6 +188,7 @@ import { useFontEmbedding } from './composables/useFontEmbedding';
 import { useFormatPainter } from './composables/useFormatPainter';
 import { useGoogleWebfonts } from './composables/useGoogleWebfonts';
 import { useHeaderFooterDialog } from './composables/useHeaderFooterDialog';
+import { useHostFonts } from './composables/useHostFonts';
 import { useHyperlinkDialog } from './composables/useHyperlinkDialog';
 import { useInkDrawing } from './composables/useInkDrawing';
 import { useInlineEditing } from './composables/useInlineEditing';
@@ -379,6 +380,8 @@ const ribbonScope = useRibbonCustomizationStyle(customization.resolved);
 const deckStyleHeldDeck = shallowRef<
 	{ slides: PptxSlide[]; templateElementsBySlideId: Record<string, PptxElement[]> } | undefined
 >(undefined);
+// Host `fonts`: registered before the first load starts, which waits for them (bounded).
+const hostFonts = useHostFonts(() => props.fonts);
 const deck = useLoadContent(() => activeContent.value, {
 	preview: { getRoot: () => viewerRootRef.value, translate: (key, params) => t(key, params ?? {}) },
 	getInitialSlide: () => props.initialSlide,
@@ -432,6 +435,7 @@ const deck = useLoadContent(() => activeContent.value, {
 	// Host load limits: read per load, so changing the prop never reloads the deck.
 	getLimits: () => props.limits,
 	getGoogleFonts: () => effectiveGoogleFonts.value,
+	hostFonts: hostFonts.controller,
 	translate: (key, params) => t(key, params),
 	// File > Fonts. `fontEmbedding` is declared further down (it needs the
 	// loaded deck's embedded fonts), so this getter reads it lazily at save
@@ -595,17 +599,6 @@ useEmbeddedFonts(deck.embeddedFonts);
 // installed nor embedded (Microsoft 365 "cloud fonts" have no browser
 // equivalent); auto-cleaned on unmount.
 useGoogleWebfonts(slides, deck.embeddedFonts, effectiveGoogleFonts);
-watchEffect((onCleanup) => {
-	const css = buildUserFontFaceStyles(props.fonts ?? []);
-	if (!css || typeof document === 'undefined') {
-		return;
-	}
-	const style = document.createElement('style');
-	style.dataset.pptxUserFonts = 'vue';
-	style.textContent = css;
-	document.head.appendChild(style);
-	onCleanup(() => style.remove());
-});
 
 // -- Navigation + zoom -------------------------------------------------
 const { activeSlideIndex, slideCount, activeSlide, goTo, goPrev, goNext } =
@@ -1024,6 +1017,8 @@ const exporter = useExportWiring({
 	onPdfExportReport: (result) => emit('pdf-export-report', result),
 	notify: (toast) => compatToasts.notify(toast),
 	dismissNotice: (id) => compatToasts.dismiss(id),
+	// The vector PDF embeds the host's font files.
+	hostFonts: hostFonts.controller,
 	// File > Export > PDF's options dialog mounts in the viewer root (declared further down).
 	dialogContainer: () => viewerRootRef.value,
 	translate: (key, params) => (params ? t(key, params) : t(key)),
@@ -1436,6 +1431,10 @@ const fontEmbedding = useFontEmbedding({ slides, embeddedFonts: deck.embeddedFon
  * is the user's, not ours to persist.
  */
 const customFontFamilies = ref<string[]>([]);
+// The ribbon font pickers list the host's families first; Settings > Custom fonts keeps only the session's own.
+const pickerFontFamilies = computed(() =>
+	mergeHostFontFamilies(hostFonts.families.value, customFontFamilies.value),
+);
 function handleCustomFontRegistered(family: string): void {
 	if (!customFontFamilies.value.includes(family)) {
 		customFontFamilies.value = [...customFontFamilies.value, family];
@@ -2062,7 +2061,7 @@ const baseRibbonProps = useViewerRibbonProps({
 	showSettings,
 	deck,
 	embeddedFontFamilies: fontEmbedding.embeddedFontNames,
-	customFontFamilies,
+	customFontFamilies: pickerFontFamilies,
 	ui: ribbonUi,
 	selection,
 	history,

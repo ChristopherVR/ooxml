@@ -19,6 +19,7 @@ import type { EditorHistoryResult } from './useEditorHistory';
 import type { ElementOperations } from './useElementOperations';
 import { useFontInjection } from './useFontInjection';
 import { useLoadContent } from './useLoadContent';
+import type { UseLoadContentInput } from './useLoadContent';
 import { useSerialize } from './useSerialize';
 import type { SerializeSlides } from './useSerialize';
 import type { ViewerState } from './useViewerState';
@@ -69,6 +70,8 @@ export interface UseContentLifecycleInput {
 	googleFonts?: GoogleFontsOption;
 	/** Forwarded to {@link useLoadContent}: the host `limits` prop. */
 	limits?: PptxLoadLimits;
+	/** Forwarded to {@link useLoadContent}: the viewer's host fonts (`useHostFonts`). */
+	hostFonts?: UseLoadContentInput['hostFonts'];
 	/** Forwarded to {@link useLoadContent}: see `useReadOnlyRecommendationState`. */
 	setReadOnlyRecommendation: React.Dispatch<React.SetStateAction<ReadOnlyRecommendation>>;
 	/** Forwarded to {@link useLoadContent}: see `useReadOnlyRecommendationState`. */
@@ -122,6 +125,7 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 		allowExternalImages,
 		initialSlide,
 		googleFonts,
+		hostFonts,
 		limits,
 		setReadOnlyRecommendation,
 		setModifyVerifier,
@@ -172,6 +176,7 @@ export function useContentLifecycle(input: UseContentLifecycleInput): ContentLif
 		setLoading: state.setLoading,
 		setFontProgress: state.setFontProgress,
 		googleFonts,
+		hostFonts,
 		setError: state.setError,
 		setIsDirty: state.setIsDirty,
 		setIsEncrypted: setIsEncryptedDialogOpen,

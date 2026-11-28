@@ -16,7 +16,7 @@ import type {
 	ToolbarActionId,
 	ViewerCustomization,
 	ViewerCustomizationApi,
-	ViewerFontSource,
+	HostFont,
 	ViewerMode,
 	ViewerTheme,
 	ViewportFitOptions,
@@ -152,8 +152,13 @@ export interface PptxViewerOptions extends PptxViewerCallbacks, ViewportFitOptio
 	 * `loadFile` / `loadUrl` later.
 	 */
 	source?: PptxViewerSource;
-	/** Licensed font sources supplied by the host application. */
-	fonts?: ViewerFontSource[];
+	/**
+	 * Licensed fonts supplied by the host application: font bytes (`{ family, data, bold?,
+	 * italic? }`), URL sources (`{ family, src }`) or `FontFace`s. Added to the page before a deck
+	 * is shown, offered in the font picker and embedded in PDF exports; change them on a mounted
+	 * viewer with `setFonts`. No fonts are bundled.
+	 */
+	fonts?: readonly HostFont[] | null | undefined;
 	/** Viewer chrome theme (shared `ViewerTheme`: colors, radius, CSS vars). */
 	theme?: ViewerTheme;
 	/** Display name shown in the PowerPoint-style title bar. */
@@ -549,6 +554,11 @@ export interface PptxViewerInstance extends PowerPointViewerAPI, ViewerCustomiza
 	setTheme(theme: ViewerTheme | undefined): void;
 	/** Switch the UI locale (rebuilds the chrome labels). */
 	setLocale(locale: string): void;
+	/**
+	 * Replace the host's fonts (the `fonts` option) at runtime: faces no longer listed are removed
+	 * and new ones registered; the open deck stays. Resolves once they are registered.
+	 */
+	setFonts(fonts: readonly HostFont[] | null | undefined): Promise<void>;
 	/**
 	 * Show or hide the toolbar at runtime (the `showToolbar` option). Rebuilds the
 	 * chrome only: the deck, unsaved edits and the undo history are kept.

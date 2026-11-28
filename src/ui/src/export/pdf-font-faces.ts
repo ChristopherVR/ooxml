@@ -91,7 +91,8 @@ function decodeDataUrl(url: string): Uint8Array | undefined {
 	}
 }
 
-async function readFaceBytes(url: string): Promise<Uint8Array | undefined> {
+/** The bytes of a `data:` or `blob:` font URL (both local to the page), or `undefined`. */
+export async function readLocalFontBytes(url: string): Promise<Uint8Array | undefined> {
 	if (/^data:/i.test(url)) return decodeDataUrl(url);
 	try {
 		// A blob: URL is an object in this page's memory; fetching it never leaves the device.
@@ -117,7 +118,7 @@ export async function collectLocalFontFiles(doc: FontFaceSourceDocument): Promis
 		const key = `${face.family.toLowerCase()}|${face.bold}|${face.italic}`;
 		if (seen.has(key)) continue;
 		seen.add(key);
-		const data = await readFaceBytes(face.url);
+		const data = await readLocalFontBytes(face.url);
 		if (data) files.push({ family: face.family, bold: face.bold, italic: face.italic, data });
 	}
 	return files;

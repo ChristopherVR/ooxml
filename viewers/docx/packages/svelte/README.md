@@ -64,28 +64,29 @@ The package root is the component; the JavaScript helpers (`createDocument`, `lo
 
 Every prop is optional.
 
-| Prop             | What it does                                                                                                  |
-| ---------------- | ------------------------------------------------------------------------------------------------------------- |
-| `documentModel`  | The document to show. A different model object replaces the document.                                         |
-| `readOnly`       | Viewing mode. Default `false`.                                                                                |
-| `fileName`       | Name in the title bar, used by Save and Download. Default `Document1.docx`.                                   |
-| `reviewAuthor`   | Author recorded on tracked changes and comments. Default `Author`.                                            |
-| `locale`         | Interface language (see [Localisation](#localisation)). Default `en`.                                         |
-| `theme`          | `light`, `dark` or `auto` (default).                                                                          |
-| `themeColors`    | Colour and radius overrides, applied as `--dve-*` custom properties.                                          |
-| `showToolbar`    | Show the ribbon. Default `true`.                                                                              |
-| `hiddenActions`  | Ribbon controls to hide, by stable id (`RIBBON_ACTION_IDS`).                                                  |
-| `ribbonAddIns`   | Your own ribbon tabs, after Word's.                                                                           |
-| `customization`  | `capabilities`, `ribbon.hiddenTabs` (the File tab included), extra backstage pages and context menu commands. |
-| `showThumbnails` | Page thumbnail rail (Print Layout). Default `false`.                                                          |
-| `readAloud`      | Read Aloud options, such as `stopOnEdit`.                                                                     |
-| `storage`        | Your storage for File > Save and Open, instead of downloads and file pickers.                                 |
-| `fileProviders`  | Cloud places in File > Open, such as OneDrive with sign-in your application supplies.                         |
-| `collaboration`  | Share the document in a room while set; `null` leaves.                                                        |
+| Prop             | What it does                                                                                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `documentModel`  | The document to show. A different model object replaces the document.                                                                                                                                  |
+| `readOnly`       | Viewing mode. Default `false`.                                                                                                                                                                         |
+| `fileName`       | Name in the title bar, used by Save and Download. Default `Document1.docx`.                                                                                                                            |
+| `reviewAuthor`   | Author recorded on tracked changes and comments. Default `Author`.                                                                                                                                     |
+| `locale`         | Interface language (see [Localisation](#localisation)). Default `en`.                                                                                                                                  |
+| `theme`          | `light`, `dark` or `auto` (default).                                                                                                                                                                   |
+| `themeColors`    | Colour and radius overrides, applied as `--dve-*` custom properties.                                                                                                                                   |
+| `showToolbar`    | Show the ribbon. Default `true`.                                                                                                                                                                       |
+| `hiddenActions`  | Ribbon controls to hide, by stable id (`RIBBON_ACTION_IDS`).                                                                                                                                           |
+| `ribbonAddIns`   | Your own ribbon tabs, after Word's.                                                                                                                                                                    |
+| `customization`  | `capabilities`, `ribbon.hiddenTabs` (the File tab included), extra backstage pages and context menu commands.                                                                                          |
+| `showThumbnails` | Page thumbnail rail (Print Layout). Default `false`.                                                                                                                                                   |
+| `readAloud`      | Read Aloud options, such as `stopOnEdit`.                                                                                                                                                              |
+| `storage`        | Your storage for File > Save and Open, instead of downloads and file pickers.                                                                                                                          |
+| `fileProviders`  | Cloud places in File > Open, such as OneDrive with sign-in your application supplies.                                                                                                                  |
+| `fonts`          | Font files you supply (`{ family, data, bold?, italic? }`, a `FontFace` or `{ family, src }`), registered before the document is laid out, used to measure and draw it and embedded in its PDF export. |
+| `collaboration`  | Share the document in a room while set; `null` leaves.                                                                                                                                                 |
 
 `bind:this` gives the component's exports: `load(bytes)`, `save()`, `download(fileName?)`, `markClean()`, `openCloudFile(file)`, and the live `element` (the `<docx-editor>`) and `dirty`.
 
-`collaboration`, `customization`, `storage` and `fileProviders` are forwarded when the object changes, so keep them in `$state.raw` or a constant. Passing back the model from `ondocumentchange` does not reset the editor; a different model object replaces the document, so never change a model in place.
+`collaboration`, `customization`, `storage` and `fileProviders` are forwarded when the object changes (and `fonts` when its entries change), so keep them in `$state.raw` or a constant. Passing back the model from `ondocumentchange` does not reset the editor; a different model object replaces the document, so never change a model in place.
 
 The [bindings guide](https://christophervr.github.io/ooxml/docx/bindings) has every prop, its default and how it is forwarded.
 
@@ -137,7 +138,7 @@ The full list is in the [support roadmap](https://christophervr.github.io/ooxml/
 
 By default the editor opens, renders, edits and saves documents on the device and sends nothing to a third party: linked pictures are not fetched, linked data is not refreshed, and fonts come from the device and the file. Nothing collects analytics or telemetry. The `googleFonts`, `mailMergeDataSource`, `emailProvider` and `wordDesignPreferences` settings below are properties of the `<docx-editor>` element, which the component's `element` export gives you.
 
-- **Fonts.** Missing fonts are requested from Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`), or a mirror you choose, only when you set the element's `googleFonts` property (for example `{ baseUrl: 'https://fonts.googleapis.com/css2' }`) or the reader turns on "Download fonts that are not installed or embedded (Google Fonts)" in File > Options > Trust Center, which is off by default. A value you set locks that toggle, and `false` sends nothing. Only the names of public catalogue fonts the document uses and the device lacks are sent, never the file, its text or other font names.
+- **Fonts.** Files you pass in `fonts` are registered in the page only; nothing is fetched except a `src` URL you name. Missing fonts are requested from Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`), or a mirror you choose, only when you set the element's `googleFonts` property (for example `{ baseUrl: 'https://fonts.googleapis.com/css2' }`) or the reader turns on "Download fonts that are not installed or embedded (Google Fonts)" in File > Options > Trust Center, which is off by default. A value you set locks that toggle, and `false` sends nothing. Only the names of public catalogue fonts the document uses and the device lacks are sent, never the file, its text or other font names.
 - **Mail merge.** `mailMergeDataSource.read()` is called only after the user chooses **Use host recipients**. An `emailProvider.send()` you supply receives each recipient, subject, body and any attachment only after the user confirms **Send messages**; without one, the user can open plain-text drafts in their own mail app. Set `emailProvider` to `false` to turn off both. See [mail merge](https://github.com/ChristopherVR/ooxml/blob/main/docs/docx-mail-merge.md).
 - **Collaboration.** While `collaboration` is set, the document, its bibliography sources and inserted files (pictures, 3D models, objects) go to the room's peers over the transport your application provides. Set it to `null` to keep edits local.
 - **Same-origin code.** The Design tab, Mailings, equations, Arrange commands and the theme codec load bundled code from your app's own origin when used; those requests carry only the asset URL.

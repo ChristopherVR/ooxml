@@ -22,11 +22,11 @@ import type { PptxViewerOptions, PptxViewerCallbacks } from 'pptx-vanilla-viewer
 
 ## 内容 {#content}
 
-| 选项       | 类型                 | 默认值 | 说明                                                                                                 |
-| ---------- | -------------------- | ------ | ---------------------------------------------------------------------------------------------------- |
-| `source`   | `PptxViewerSource`   | -      | 要打开的演示文稿：原始字节（`ArrayBuffer` / `Uint8Array`）、`Blob` / `File`，或要获取的 URL 字符串。 |
-| `fileName` | `string`             | -      | PowerPoint 风格标题栏中显示的名称。                                                                  |
-| `fonts`    | `ViewerFontSource[]` | -      | 宿主应用提供的已授权字体来源（`{ family, src, format?, weight?, style? }`）。                        |
+| 选项       | 类型                  | 默认值 | 说明                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------- | --------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `source`   | `PptxViewerSource`    | -      | 要打开的演示文稿：原始字节（`ArrayBuffer` / `Uint8Array`）、`Blob` / `File`，或要获取的 URL 字符串。                                                                                                                                                                                                                                                                                                                              |
+| `fileName` | `string`              | -      | PowerPoint 风格标题栏中显示的名称。                                                                                                                                                                                                                                                                                                                                                                                               |
+| `fonts`    | `readonly HostFont[]` | -      | 宿主提供的字体文件，不内置任何字体。每一项可以是 URL 来源 `{ family, src, format?, weight?, style? }`（`blob:`、base64 `data:` 或 `http(s):`）、字体字节 `{ family, data: Uint8Array, bold?, italic? }` 或 `FontFace`。加载的演示文稿显示之前即完成注册，在字体选择器中排在最前，导出 PDF 时嵌入（字节和 `data:`/`blob:` 来源），值更改或查看器卸载时移除。参阅[字体与隐私](../guide/runtime-environments.md#fonts-and-privacy)。 |
 
 ```ts
 type PptxViewerSource = ArrayBuffer | Uint8Array | Blob | string;
@@ -254,7 +254,7 @@ interface PptxViewerCallbacks {
 
 interface PptxViewerOptions extends PptxViewerCallbacks, ViewportFitOptions {
 	source?: PptxViewerSource;
-	fonts?: ViewerFontSource[];
+	fonts?: readonly HostFont[];
 	theme?: ViewerTheme;
 	fileName?: string;
 	locale?: string;

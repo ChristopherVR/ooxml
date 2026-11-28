@@ -26,6 +26,7 @@ describe('complete shared adapter contract', () => {
 			storage: null,
 			fileProviders: [],
 			customization: null,
+			fonts: null,
 			events: { 'zoom-change': vi.fn() },
 		};
 		expect(Object.keys(viewerOptions(props)).sort()).toEqual([...propertyKeys, 'events'].sort());
@@ -116,6 +117,20 @@ it('native prop snapshots do not overwrite loaded documents or user zoom during 
 	viewer.destroy();
 	expect(current().destroy).toHaveBeenCalledOnce();
 	expect(() => viewer.update({})).toThrow('destroyed');
+});
+it('forwards fonts only when the files change, not for a new array of the same files', () => {
+	const data = new Uint8Array([0, 1, 0, 0]);
+	const viewer = mountFrameworkViewer(document.createElement('div'), {
+		fonts: [{ family: 'Acme', data }],
+	});
+	viewer.update({ fonts: [{ family: 'Acme', data }] });
+	expect(current().update).toHaveBeenLastCalledWith({ events: {} });
+	const next = [{ family: 'Acme', data, bold: true }];
+	viewer.update({ fonts: next });
+	expect(current().update).toHaveBeenLastCalledWith({ events: {}, fonts: next });
+	viewer.update({ fonts: null });
+	expect(current().update).toHaveBeenLastCalledWith({ events: {}, fonts: null });
+	viewer.destroy();
 });
 it('a failed older update cannot roll back a newer reentrant native snapshot', () => {
 	const viewer = mountFrameworkViewer(document.createElement('div'), { zoom: 1 });

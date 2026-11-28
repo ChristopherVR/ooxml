@@ -70,6 +70,7 @@ Give the host `display: block` and a height. `load()` takes a `File`, `Blob`, `U
 | `fileProviders` | Cloud places for File > Open, such as OneDrive.                                                    |
 | `collaboration` | Shares the open drawing in a room while set; `null` leaves it.                                     |
 | `ribbonAddIns`  | Tabs your app adds after Help, as an Office add-in does.                                           |
+| `fonts`         | Font files your app supplies: drawn, printed and embedded in PDF (see Privacy below).              |
 | `events`        | The event callback map; the same events are also outputs (see [Events](#events)).                  |
 
 The component instance is the handle; get it with a template variable or `@ViewChild(VisioViewerComponent)`:
@@ -80,7 +81,7 @@ The component instance is the handle; get it with a template variable or `@ViewC
 - `applyEdits(edits)`, `replacePlainText(pageId, shapeId, text)`, `undo()`, `redo()`, `cancelEdit()`: core-validated edits, one undo step each.
 - `selectShapes(shapes)`, `selectAll()`, `clearSelection()`, `copySelection()`, `cutSelection()`, `pasteSelection()`, `duplicateSelection()`: selection and the shape clipboard (clipboard calls need a user gesture).
 - `fit()`, `setLayerVisibility(pageId, layerId, visible)`, `resetLayerVisibility(pageId?)`: view.
-- `controller`, `element`: the state controller and the `<visio-viewer>` element (element-only members such as `googleFonts` and `pdfFonts` live there).
+- `controller`, `element`: the state controller and the `<visio-viewer>` element (element-only members such as `googleFonts` live there; host font files are the `fonts` input above, and the element's `pdfFonts` is a deprecated PDF-only alias of it).
 
 Handle calls reject before the view initialises and after the component is destroyed. Full reference: [viewer API](https://christophervr.github.io/ooxml/visio/api) and [bindings](https://christophervr.github.io/ooxml/visio/bindings).
 
@@ -139,6 +140,7 @@ See the [capability ledger](https://christophervr.github.io/ooxml/visio/parity) 
 Drawings open, render, edit and save on the device; nothing is uploaded and nothing collects analytics or telemetry. Linked pictures are not fetched, and data record sets and linked chart data are never refreshed.
 
 - **Fonts:** off by default. Set the element's `googleFonts` to `{ baseUrl: 'https://fonts.googleapis.com/css2' }` (or your own mirror) to download missing public catalogue fonts, or to `false` to keep them off; left unset, the reader's File > Options > Trust Center toggle "Download fonts that are not installed or embedded" decides. Only family names and font files are requested, never the file or its text.
+- **Host fonts:** the `fonts` input registers font files your app supplies (`{ family, data }` bytes, `{ family, src }` URLs you serve, or `FontFace`s) in the page while the viewer is mounted; it fetches nothing except a URL you name and stores nothing. File > Export > PDF embeds the byte entries.
 - **Bundled code:** the TIFF decoder, equation renderer, embedded chart and metafile readers and stencil tools load from your own origin when a drawing or command needs them, carrying only the asset URL.
 - **Sharing:** nothing leaves the browser unless the host sets `collaboration` with a server, provider or session, or the reader types a server URL in File > Share; without one, File > Share connects windows of the same browser only.
 - **Storage:** OneDrive and other cloud places are used only when your app passes `fileProviders` or `storage`. On the device the viewer keeps preferences in localStorage (`ooxml-visio-options`, saved shapes) and, once the reader turns AutoRecover on, recovery copies in IndexedDB (`ooxml-visio-recovery`) unless `storage` provides its own.

@@ -42,13 +42,13 @@ import {
 	notifyDrawCanvas,
 	confirmExternalHyperlinkDialog,
 	applyPreferenceToOptions,
-	buildUserFontFaceStyles,
 	deleteAutosaveSnapshot,
 	isCleanAfterSave,
 	isDialogAvailable,
 	isEditingAllowed,
 	isFeatureEnabled,
 	isPanelVisible,
+	mergeHostFontFamilies,
 	openPptxFile,
 	playFeedbackSound,
 	RIBBON_SCOPE_ATTR,
@@ -239,7 +239,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 	function PowerPointViewerBody(props, ref) {
 		const {
 			content: incomingContent,
-			fonts = [],
+			fonts,
 			ribbonDisplay,
 			onRibbonDisplayChange,
 			filePath: hostFilePath,
@@ -327,17 +327,8 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 
 		// One id scheme for every painted copy of a slide: see `installSvgIdScope`.
 		useEffect(() => installSvgIdScope(), []);
-		useEffect(() => {
-			const css = buildUserFontFaceStyles(fonts);
-			if (!css) {
-				return;
-			}
-			const style = document.createElement('style');
-			style.dataset.pptxUserFonts = 'true';
-			style.textContent = css;
-			document.head.appendChild(style);
-			return () => style.remove();
-		}, [fonts]);
+		// The host `fonts` are registered by `useViewerIntegration` (`useHostFonts`), ahead of the
+		// deck load it runs, and removed on unmount.
 
 		// ── Theme catalog (File > Options > Appearance) ────────────────
 		// `theme` always wins when the host supplies it directly (fully
@@ -1152,6 +1143,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			isEncryptedDialogOpen,
 			setIsEncryptedDialogOpen,
 			handlerRef,
+			hostFontFamilies,
 			viewerApi,
 			loadVersion,
 		} = useViewerIntegration({
@@ -1200,6 +1192,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 			// managed webfont link follows the option and the next load never sees a stale value.
 			googleFonts: resolveEffectiveGoogleFonts(googleFonts, viewerOptions),
 			limits,
+			fonts,
 			setReadOnlyRecommendation: readOnlyRec.setRecommendation,
 			setModifyVerifier: readOnlyRec.setModifyVerifier,
 			setCompatToasts: compatToastsState.setToasts,
@@ -1246,6 +1239,12 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 		});
 		restoreHistoryThemeRef.current = (recorded) =>
 			void themeHandlers.handleRestoreHistoryTheme(recorded);
+		// The ribbon's font pickers offer the host `fonts` first, then this session's custom fonts;
+		// File > Options > Fonts keeps listing only the latter (what the user added).
+		const pickerFontFamilies = useMemo(
+			() => mergeHostFontFamilies(hostFontFamilies, customFontFamilies),
+			[hostFontFamilies, customFontFamilies],
+		);
 
 		// ── Deck view preferences (grid/snap/guides) load-seed + write-back ──
 		// Seeds `state.snapToGrid`/`snapToShape`/`showGuides` from the deck's own
@@ -1639,7 +1638,7 @@ const PowerPointViewerBody = /* @__PURE__ */ forwardRef<
 											sectionOps={editorOps.sectionOps}
 											onApplyLayout={(path) => void layoutSwitching.applyLayout(path)}
 											loadLayoutPreviews={layoutSwitching.loadLayoutPreviews}
-											customFontFamilies={customFontFamilies}
+											customFontFamilies={pickerFontFamilies}
 											ops={editorOps.ops}
 											onSetMode={handleSetMode}
 											onPresentFromBeginning={presentation.enterPresentModeFromBeginning}

@@ -3,6 +3,7 @@ import type {
 	CloudFileProvider,
 	DocumentStorage,
 	GoogleFontsOption,
+	HostFont,
 	ListConversionScope,
 	PptxLoadLimits,
 	RibbonDisplayMode,
@@ -22,7 +23,6 @@ import type {
 	ViewerAutosaveStatus,
 	ViewerCustomization,
 	ViewerCustomizationApi,
-	ViewerFontSource,
 	ViewportFitOptions,
 	ViewportFitPadding,
 } from 'ooxml-ui/pptx';
@@ -79,8 +79,14 @@ export interface PowerPointViewerProps {
 	maxFitScale?: number | null;
 	/** PowerPoint content as Uint8Array (or ArrayBuffer). */
 	content: Uint8Array | ArrayBuffer;
-	/** Licensed font sources supplied by the host application. */
-	fonts?: ViewerFontSource[];
+	/**
+	 * Licensed fonts supplied by the host application: font files (`{ family, data, bold?,
+	 * italic? }`), URL sources (`{ family, src }`) or ready `FontFace`s. They are registered
+	 * before a loaded deck is shown, listed first in the ribbon font pickers, embedded in the
+	 * vector PDF (byte and local URL entries), and removed when the prop changes or the viewer
+	 * unmounts.
+	 */
+	fonts?: readonly HostFont[];
 	/** Original file path, used for autosave recovery. */
 	filePath?: string;
 	/** Display name of the open document, shown in the title bar. */

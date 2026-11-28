@@ -67,6 +67,7 @@ export interface UseIOHandlersInput {
 	notifyPdfExport?: UseExportHandlersInput['notifyPdfExport'];
 	dismissPdfExportNotice?: UseExportHandlersInput['dismissPdfExportNotice'];
 	onPdfExportReport?: UseExportHandlersInput['onPdfExportReport'];
+	hostFonts?: UseExportHandlersInput['hostFonts'];
 }
 
 // ---------------------------------------------------------------------------
@@ -109,6 +110,7 @@ export function useIOHandlers(input: UseIOHandlersInput): IOHandlersResult {
 		notifyPdfExport,
 		dismissPdfExportNotice,
 		onPdfExportReport,
+		hostFonts,
 	} = input;
 
 	const exportHandlers = useExportHandlers({
@@ -142,6 +144,7 @@ export function useIOHandlers(input: UseIOHandlersInput): IOHandlersResult {
 		notifyPdfExport,
 		dismissPdfExportNotice,
 		onPdfExportReport,
+		hostFonts,
 	});
 
 	const printHandlers = usePrintHandlers({

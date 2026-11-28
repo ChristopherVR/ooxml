@@ -1625,6 +1625,13 @@ export * from './font-embedding';
 // Opt-in custom font registration for File > Options: filename -> family and
 // weight/style axes, plus the FontFace hand-off.
 export * from './custom-fonts';
+// Host-supplied font files (the `fonts` option), shared with Word, Excel and Visio.
+export * from './host-fonts';
+// The PowerPoint side of the `fonts` option: one controller per viewer (load wait, cache reset,
+// WordArt outlines, PDF files) and the `@font-face` rules exports and print carry.
+export * from './host-fonts-controller';
+export * from './host-font-face-css';
+export * from './font-measure-reset';
 // New Slide / Layout gallery thumbnail geometry: fit scale, inner surface
 // size, and placeholder outlines with scale-compensated border widths.
 export * from './layout-preview';

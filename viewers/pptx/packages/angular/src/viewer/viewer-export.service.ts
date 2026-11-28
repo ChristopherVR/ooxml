@@ -33,6 +33,7 @@ import {
 	requireVideoRecordingFormat,
 } from 'ooxml-ui/pptx';
 
+import { EmbeddedFontsService } from './embedded-fonts.service';
 import { slideFileName } from './export-helpers';
 import { html2canvasFallbackFor } from './export-raster-tiles';
 import { ExportService } from './export.service';
@@ -57,6 +58,8 @@ export class ViewerExportService {
 	private readonly print = inject(PrintService);
 	private readonly translate = inject(TranslateService);
 	private readonly linkedContentAllowed = injectLinkedContentAllowed();
+	/** The host fonts (the `fonts` input), embedded in the vector PDF. */
+	private readonly fonts = inject(EmbeddedFontsService, { optional: true });
 
 	/** True while a PNG/PDF export is in progress (disables the buttons). */
 	readonly exporting = signal(false);
@@ -184,6 +187,7 @@ export class ViewerExportService {
 							);
 						},
 					},
+					hostFonts: this.fonts?.hostFonts,
 					pictures: () => Promise.resolve(),
 					save: (blob) => downloadBlob(blob, 'presentation.pdf'),
 					...(host.onPdfExportReport ? { onApproximated: host.onPdfExportReport } : {}),

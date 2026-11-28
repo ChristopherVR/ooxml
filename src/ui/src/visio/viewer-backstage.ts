@@ -27,6 +27,8 @@ import {
 	type PdfRangeChoice,
 	type PdfReportSummary,
 } from './viewer-pdf-options';
+import type { HostFontsOption } from '../fonts/host-fonts';
+import { registerPrintFonts } from './viewer-print-fonts';
 
 /** What the backstage needs from the element; every action delegates to existing APIs. */
 export interface BackstageHost {
@@ -74,6 +76,8 @@ export interface BackstageHost {
 	customization?(): ResolvedVisioCustomization;
 	/** The context of a host File tab page. */
 	regionContext?(region: string): VisioRegionContext;
+	/** The host's `fonts`, registered in the print frame before it prints. */
+	fonts?(): HostFontsOption;
 }
 
 /**
@@ -453,9 +457,22 @@ export class ViewerBackstage {
 		clone.setAttribute('width', '100%');
 		target.body.style.margin = '0';
 		target.body.append(clone);
-		view.addEventListener('afterprint', () => frame.remove(), { once: true });
-		view.focus();
-		view.print();
+		const fonts = registerPrintFonts(target, this.host.fonts?.());
+		view.addEventListener(
+			'afterprint',
+			() => {
+				fonts?.dispose();
+				frame.remove();
+			},
+			{ once: true },
+		);
+		const print = () => {
+			view.focus();
+			view.print();
+		};
+		// The host's faces load into the frame first, so the printout breaks lines as the page does.
+		if (fonts) void fonts.ready.then(print);
+		else print();
 	}
 	#close(): void {
 		if (!this.#state?.document) return;

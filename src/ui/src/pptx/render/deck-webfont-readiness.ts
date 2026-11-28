@@ -16,6 +16,9 @@
  *     weight, style, and the characters they use, so the right
  *     `unicode-range` subset loads) is loaded through `document.fonts`.
  *
+ * Host fonts (the `fonts` option, `hostFonts`) are awaited first, so a family the host supplies
+ * counts as installed and is never requested, and the deck's first paint already uses its faces.
+ *
  * The wait ends when every face has loaded or failed, when the stylesheet
  * fails (offline, blocked), or after `timeoutMs` (150 ms, enough for cached
  * faces); the deck is then shown and a face that arrives later swaps in. The
@@ -44,6 +47,7 @@ import {
 	selectGoogleWebfontCandidates,
 } from './google-webfonts';
 import { syncGoogleWebfontStylesheet } from './google-webfonts-link';
+import { waitForHostFonts } from './host-fonts-controller';
 
 /** How long the wait may last before the deck is shown with stand-in faces. */
 export const DECK_WEBFONT_TIMEOUT_MS = WEBFONT_TIMEOUT_MS;
@@ -94,6 +98,11 @@ export interface PrepareDeckWebfontsOptions {
 	progressDelayMs?: number;
 	followMs?: number;
 	isLocallyInstalled?: (family: string) => boolean;
+	/**
+	 * The viewer's host fonts (`createPptxHostFonts`): awaited, at most `HOST_FONTS_WAIT_MS`,
+	 * before anything else, also when downloads are off.
+	 */
+	hostFonts?: { readonly ready: Promise<unknown> } | null | undefined;
 }
 
 function collectRuns(element: PptxElement, runs: WebfontRun[]): void {
@@ -198,8 +207,10 @@ export async function prepareDeckWebfonts(
 		progressDelayMs = DECK_WEBFONT_PROGRESS_DELAY_MS,
 		followMs = DECK_WEBFONT_FOLLOW_MS,
 		isLocallyInstalled = isFontFamilyInstalledLocally,
+		hostFonts,
 	} = options;
 	settlePrefetchedWebfonts(doc, linkId, googleFontsBase);
+	await waitForHostFonts(hostFonts);
 	if (googleFontsBase === null) {
 		return { href: null, families: [], unavailable: [], timedOut: false };
 	}

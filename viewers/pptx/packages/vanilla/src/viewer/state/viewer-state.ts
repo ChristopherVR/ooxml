@@ -191,6 +191,11 @@ export interface ViewerState {
 	 * binary is the user's, not ours to store.
 	 */
 	customFontFamilies: string[];
+	/**
+	 * Families of the host's fonts (the `fonts` option) registered and loaded; the font picker
+	 * offers them ahead of {@link customFontFamilies}.
+	 */
+	hostFontFamilies: string[];
 	/** Tag collections parsed from `ppt/tags/*.xml` (inspector TAGS card). */
 	tagCollections: PptxTagCollection[];
 	/** Parsed presentation table styles keyed by style id. */
@@ -424,6 +429,7 @@ export function createInitialViewerState(inspectorInitiallyOpen?: boolean): View
 		outlineFontsTick: 0,
 		embedFonts: true,
 		customFontFamilies: [],
+		hostFontFamilies: [],
 		signatures: undefined,
 		isPasswordProtected: false,
 		presentationPassword: null,

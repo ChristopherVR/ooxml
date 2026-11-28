@@ -34,6 +34,8 @@ export interface ViewerDomAccessors {
 	getViewportHeight(): number;
 	getMasterScale(): number;
 	getCustomization?(): ResolvedCustomization;
+	/** The host `fonts` the root follows (`useHostFonts`), handed to the loader, export and pickers. */
+	hostFonts?: CreateViewerStateOptions['hostFonts'];
 }
 
 /**

@@ -69,6 +69,29 @@ export function finishPrintWindow(printWindow: Window, htmlDocument: string): vo
 
 /** How long to wait for the print window's `load` event before printing anyway. */
 export const PRINT_WINDOW_LOAD_FALLBACK_MS = 2000;
+/** How long a loaded print document may wait for its own `@font-face` faces. */
+export const PRINT_FONTS_WAIT_MS = 1500;
+
+/**
+ * Run `print` once `doc`'s fonts have loaded when some are still loading (a document that brings
+ * its own `@font-face` rules, such as the host fonts of a vector print), at most
+ * {@link PRINT_FONTS_WAIT_MS}; at once otherwise.
+ */
+export function printWhenFontsReady(doc: Document | undefined, print: () => void): void {
+	const fonts = doc?.fonts;
+	if (!fonts || fonts.status !== 'loading') {
+		print();
+		return;
+	}
+	let done = false;
+	const run = () => {
+		if (done) return;
+		done = true;
+		print();
+	};
+	fonts.ready.then(run, run);
+	setTimeout(run, PRINT_FONTS_WAIT_MS);
+}
 
 /**
  * Print `printWindow` once its document has loaded (its pictures and fonts are in, which a fixed
@@ -83,8 +106,10 @@ export function printWhenLoaded(printWindow: Window): void {
 		printed = true;
 		printWindow.removeEventListener('load', run);
 		printWindow.addEventListener('afterprint', () => printWindow.close(), { once: true });
-		printWindow.focus();
-		printWindow.print();
+		printWhenFontsReady(printWindow.document, () => {
+			printWindow.focus();
+			printWindow.print();
+		});
 	};
 	if (printWindow.document.readyState === 'complete') {
 		setTimeout(run, 0);

@@ -91,6 +91,16 @@ describe('sanitizePixelDimension', () => {
 });
 
 describe('buildPrintDocument', () => {
+	it('carries the host fonts as @font-face rules, never markup that closes the <style>', () => {
+		const rule = '@font-face { font-family: "Brand"; src: url("data:font/ttf;base64,AAEAAA=="); }';
+		expect(buildPrintDocument(['<svg></svg>'], 800, 600, { fontFaceCss: rule })).toContain(rule);
+		const html = buildPrintDocument(['<svg></svg>'], 800, 600, {
+			fontFaceCss: `${rule} </style>${SCRIPT_PAYLOAD}`,
+		});
+		expect(html).not.toContain(SCRIPT_PAYLOAD);
+		expect(html).not.toContain('font-family: "Brand"');
+	});
+
 	it('coerces a tampered width/height before interpolating them', () => {
 		const tampered = `1px; } </style>${SCRIPT_PAYLOAD}<style>` as unknown as number;
 		const html = buildPrintDocument(['<svg></svg>'], tampered, tampered, { scaleToFit: false });

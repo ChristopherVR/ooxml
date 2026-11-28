@@ -267,6 +267,11 @@ export interface UseLoadContentOptions {
 	 */
 	getGoogleFonts?: () => GoogleFontsOption | undefined;
 	/**
+	 * The viewer's host fonts (`useHostFonts`): a loaded deck is shown once their faces are
+	 * registered (bounded), so its first paint already uses them.
+	 */
+	hostFonts?: { readonly ready: Promise<unknown> } | null | undefined;
+	/**
 	 * Translates the load-error text for a deck over a load limit (the
 	 * viewer's `t`). Omitted, the error keeps the core's English message.
 	 */
@@ -392,6 +397,7 @@ export function useLoadContent(
 					slides: partitionTemplateElements(deckSlides).slides,
 					embeddedFonts: deckEmbeddedFonts,
 					googleFontsBase: resolveGoogleFontsCss2Base(options?.getGoogleFonts?.()),
+					hostFonts: options?.hostFonts,
 					onProgress: (progress) => {
 						if (token === renderToken) {
 							fontProgress.value = progress;

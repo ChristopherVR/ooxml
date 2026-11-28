@@ -1,3 +1,4 @@
+import { onFontSetChange } from '../fonts/font-set-events';
 import type { DocumentModel } from 'ooxml-core/docx';
 import {
 	listRevisions,
@@ -68,8 +69,10 @@ export function createPrintLayoutController(
 	let measurer = createCanvasMeasurer();
 	let session = createLayoutSession(measurer, { incremental: true });
 	let lastModel: DocumentModel | null = null;
-	// Widths measured before a web font loads come from a fallback font; measure again once it has.
+	// Widths measured before a web font loads come from a fallback font; measure again once it has,
+	// and when host fonts (`fonts`) are added or removed, which fire no `loadingdone`.
 	const fonts = typeof document === 'undefined' ? undefined : document.fonts;
+	let stopFontWatch: (() => void) | undefined;
 	const onFontsLoaded = () => {
 		measurer = createCanvasMeasurer();
 		session = createLayoutSession(measurer, { incremental: true });
@@ -279,7 +282,7 @@ export function createPrintLayoutController(
 				session = createLayoutSession(measurer, { incremental: true });
 			}
 			connection = 'connected';
-			fonts?.addEventListener?.('loadingdone', onFontsLoaded);
+			stopFontWatch = onFontSetChange(fonts, onFontsLoaded);
 			window.addEventListener('beforeprint', beforePrint);
 			window.addEventListener('afterprint', afterPrint);
 		},
@@ -289,7 +292,8 @@ export function createPrintLayoutController(
 			if (timer) clearTimeout(timer);
 			timer = undefined;
 			pendingModel = null;
-			fonts?.removeEventListener?.('loadingdone', onFontsLoaded);
+			stopFontWatch?.();
+			stopFontWatch = undefined;
 			window.removeEventListener('beforeprint', beforePrint);
 			window.removeEventListener('afterprint', afterPrint);
 		},

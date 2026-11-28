@@ -36,7 +36,7 @@ forms).
 
 | Surface    | Contract                                                                                                                                                                               |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Properties | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`                          |
+| Properties | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`, `fonts`                 |
 | Events     | `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
 
 - `canEdit` (boolean) is the editing permission. The full viewer is editable by default and
@@ -62,6 +62,16 @@ forms).
   its status, sync or people change. On the element (`viewer.element` of a handle),
   `collaborationState` reads the current state, and `reconnectCollaboration()` and
   `stopCollaboration()` act on it. See [collaboration](collaboration.md).
+- `fonts` (`HostFontsOption`) hands the viewer font files the host holds, for a drawing set in a
+  licensed face the device may not have: `{ family, data, bold?, italic? }` TrueType bytes,
+  `{ family, src }` URLs the host serves (`blob:`, `data:` or `http(s):`), or ready `FontFace`s.
+  They are added to the viewer's document before a loaded drawing's text is first measured and
+  painted (a slow URL holds the drawing back for at most 3 seconds; a drawing given as a `document`
+  model draws at once), and the page is laid out again when the option changes. File > Print
+  registers them in its print frame, and File > Export > PDF embeds the byte entries (and `data:` or
+  `blob:` URL entries) as subsets. The faces are removed when the option changes and while the
+  viewer is disconnected; a new array of the same files changes nothing. Nothing is fetched except
+  a URL the host names, and nothing is stored.
 
 ## Element-only members
 
@@ -70,7 +80,7 @@ These `<visio-viewer>` members are not part of the shared binding contract (see 
 | Member                         | Type                             | Description                                                                                                                                             |
 | ------------------------------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `googleFonts`                  | `GoogleFontsOption \| undefined` | Webfont fallback for drawing fonts that are not installed: `false` (off), `{ baseUrl }` (a CSS2 mirror), or unset for the reader's Trust Center choice. |
-| `pdfFonts`                     | `readonly PdfFontFile[]`         | TrueType files the host supplies, which File > Export > PDF embeds as subsets. Nothing is bundled.                                                      |
+| `pdfFonts`                     | `readonly PdfFontFile[]`         | Deprecated: use `fonts`. TrueType files File > Export > PDF embeds as subsets (a `fonts` entry wins for the same family and style).                     |
 | `createFromTemplate(template)` | `Promise<void>`                  | Creates a drawing from a File > New template (Blank Drawing, flowcharts, org chart).                                                                    |
 | `openBackstage(page?)`         | `void`                           | Opens Visio's File backstage at a page (Info by default).                                                                                               |
 | `closeBackstage()`             | `void`                           | Leaves the File backstage and returns to the drawing.                                                                                                   |

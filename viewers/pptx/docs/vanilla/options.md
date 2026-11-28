@@ -28,11 +28,11 @@ part of `PptxViewerOptions`.
 
 ## Content
 
-| Option     | Type                 | Default | Description                                                                                                    |
-| ---------- | -------------------- | ------- | -------------------------------------------------------------------------------------------------------------- |
-| `source`   | `PptxViewerSource`   | -       | The presentation to open: raw bytes (`ArrayBuffer` / `Uint8Array`), a `Blob`/`File`, or a URL string to fetch. |
-| `fileName` | `string`             | -       | Display name shown in the PowerPoint-style title bar.                                                          |
-| `fonts`    | `ViewerFontSource[]` | -       | Licensed font sources supplied by the host application (`{ family, src, format?, weight?, style? }`).          |
+| Option     | Type                  | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ---------- | --------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `source`   | `PptxViewerSource`    | -       | The presentation to open: raw bytes (`ArrayBuffer` / `Uint8Array`), a `Blob`/`File`, or a URL string to fetch.                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `fileName` | `string`              | -       | Display name shown in the PowerPoint-style title bar.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `fonts`    | `readonly HostFont[]` | -       | Font files supplied by the host; no fonts are bundled. Each entry is a URL source `{ family, src, format?, weight?, style? }` (`blob:`, base64 `data:` or `http(s):`), font bytes `{ family, data: Uint8Array, bold?, italic? }` or a `FontFace`. They are registered before a loaded deck is shown, offered first in the font picker, embedded in PDF exports (bytes and `data:`/`blob:` sources) and removed when the value changes or the viewer unmounts. See [Fonts and privacy](../guide/runtime-environments.md#fonts-and-privacy). |
 
 ```ts
 type PptxViewerSource = ArrayBuffer | Uint8Array | Blob | string;
@@ -289,7 +289,7 @@ interface PptxViewerCallbacks {
 
 interface PptxViewerOptions extends PptxViewerCallbacks, ViewportFitOptions {
 	source?: PptxViewerSource;
-	fonts?: ViewerFontSource[];
+	fonts?: readonly HostFont[];
 	theme?: ViewerTheme;
 	fileName?: string;
 	locale?: string;

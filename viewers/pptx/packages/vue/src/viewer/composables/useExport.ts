@@ -1,6 +1,7 @@
 import type {
 	CompatibilityWarningToast,
 	MountedPdfSlide,
+	PptxHostFonts,
 	PdfExportSettings,
 	RasterizeElementResult,
 	RasterizeElementTilesResult,
@@ -62,6 +63,8 @@ export interface UseExportOptions {
 	notify?: (toast: CompatibilityWarningToast) => void;
 	/** Dismiss an earlier PDF notice when a later export completes cleanly. */
 	dismissNotice?: (id: string) => void;
+	/** The viewer's host fonts (`useHostFonts`): the vector PDF embeds their files. */
+	hostFonts?: Pick<PptxHostFonts, 'pdfFonts'> | null | undefined;
 }
 
 /** Per-slide progress callback: `(currentSlideIndex, totalSlides)`. */
@@ -163,6 +166,7 @@ export function useExport(options: UseExportOptions): UseExportResult {
 						...(signal ? { signal } : {}),
 						...(onProgress ? { onProgress } : {}),
 					},
+					...(options.hostFonts ? { hostFonts: options.hostFonts } : {}),
 					pictures: () => Promise.resolve(),
 					save: (blob) => downloadBlob(blob, `${baseName}.pdf`),
 					...(reporters.length

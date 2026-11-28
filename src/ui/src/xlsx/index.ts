@@ -98,3 +98,5 @@ export type {
 	ExcelRegionContext,
 	ExcelRegionRenderer,
 } from 'ooxml-core/xlsx/ui';
+// The host `fonts` option every product takes (font files registered before the first layout).
+export type { FontUrlSource, HostFont, HostFontsOption } from '../fonts/host-font-keys';
