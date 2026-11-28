@@ -1,4 +1,5 @@
 // A `w:sym` code with no glyph in its font is drawn as the font's missing-glyph box (issue #425).
+import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
@@ -22,6 +23,11 @@ async function content(
 	);
 	const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
 	const { bytes } = await exportDocxPdf(model, { measurer, fonts });
+	return streamsOf(bytes);
+}
+
+/** The PDF's content streams, inflated (pictures and font files left out). */
+function streamsOf(bytes: Uint8Array) {
 	const raw = Buffer.from(bytes).toString('latin1');
 	const streams: string[] = [];
 	for (const match of raw.matchAll(/<<([^]*?)>>\nstream\n/g)) {
@@ -95,8 +101,8 @@ describe('PDF export of a symbol code without a glyph', () => {
 		const font = syntheticTrueType([[0xf041, 1]], 0);
 		const pdf = await content(paragraph('F07F'), [{ family: 'Symbol', data: font }]);
 		expect(pdf).not.toContain('f*');
-		// Glyph 0 (.notdef) is written with the font, where it used to be skipped.
-		expect(pdf).toMatch(/BT \/E0 [\d.]+ Tf[^\n]*\[<0001>/);
+		// Glyph 0 (.notdef) is written with the font as CID 0, the subset's glyph 0, as Word does.
+		expect(pdf).toMatch(/BT \/E0 [\d.]+ Tf[^\n]*\[<0000>/);
 	});
 });
 
@@ -135,5 +141,49 @@ describe('PDF export of text a font has no glyph for (#430)', () => {
 			`<w:p><w:r><w:rPr><w:rFonts w:ascii="Wingdings" w:hAnsi="Wingdings"/><w:sz w:val="32"/></w:rPr><w:t>\u{1F4C2}</w:t></w:r></w:p>`,
 		);
 		expect(box).toContain('f*');
+	});
+
+	const privateUse = String.fromCharCode(0xf028);
+	const arrowhead = String.fromCharCode(0x2b9a);
+
+	it('writes glyph 0 as CID 0 and the glyphs after it with their own CIDs', async () => {
+		// Glyph 0 took CID 1, which the subset gives to the next glyph used: the box was drawn as
+		// "A", "A" as "B", and every advance after it was the next glyph's.
+		const pdf = await content(run('Calibri', `${privateUse}AB`), [font('Calibri')]);
+		const array = /BT \/E0 [\d.]+ Tf[^[]*\[([^\]]*)\] TJ/.exec(pdf)![1]!;
+		expect((array.match(/<[0-9a-f]+>/g) ?? []).join('').replace(/[<>]/g, '')).toBe('000000010002');
+	});
+
+	it("draws U+2B9A in Wingdings with the font's own U+F09A glyph, Word's code for it", async () => {
+		// A symbol font with glyph 1 (600 units of 1000) for U+F09A only.
+		const wingdings = { family: 'Wingdings', data: syntheticTrueType([[0xf09a, 1]], 0) };
+		const pdf = await content(run('Wingdings', arrowhead), [wingdings]);
+		expect(pdf).toMatch(/BT \/E0 [\d.]+ Tf[^\n]*\[<0001>/);
+		expect(pdf).not.toContain('(?');
+	});
+
+	it("measures a character a symbol font has no glyph for as the font's glyph 0", () => {
+		const wingdings = { family: 'Wingdings', data: syntheticTrueType([[0xf041, 1]], 0) };
+		const measurer = createFontFileMeasurer([wingdings]);
+		// Word draws U+1F4C2 in Wingdings as the box: glyph 0, 500 units here.
+		const folder = String.fromCodePoint(0x1f4c2);
+		expect(measurer.widthOf(folder, { family: 'Wingdings', sizePx: 100 })).toBeCloseTo(50, 3);
+	});
+
+	it("draws the reporter's U+2B9A with the Wingdings file's U+F09A glyph", async () => {
+		const file = readFileSync(
+			new URL('./__fixtures__/word-symbols/missing-glyph-in-text.docx', import.meta.url),
+		);
+		const fonts = [
+			font('Times New Roman'),
+			font('Calibri'),
+			{ family: 'Wingdings', data: syntheticTrueType([[0xf09a, 1]], 0) },
+		];
+		const { model } = await loadDocx(new Uint8Array(file));
+		const pdf = streamsOf((await exportDocxPdf(model, { fonts })).bytes);
+		// The synthetic text fonts have no letters, so only the Wingdings run is embedded: its U+2B9A
+		// is the file's U+F09A glyph (CID 1), no longer a "?" in a standard font.
+		expect(pdf).toMatch(/BT \/E0 [\d.]+ Tf[^\n]*\[<0001/);
+		expect(pdf.match(/\(\?/g)).toHaveLength(2);
 	});
 });

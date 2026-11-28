@@ -255,8 +255,11 @@ export async function exportDocxPdf(
 		: supplied;
 	const files = new DocxPdfFontFiles(fonts, options.fontSubstitutions);
 	// The symbol fonts' glyph tables load with the export, not with the docx entry points.
-	const symbols = await import('../../text/symbol-fonts');
-	const { symbolFontGlyph: symbolGlyph } = symbols;
+	const [symbols, { wordSymbolGlyph }] = await Promise.all([
+		import('../../text/symbol-fonts'),
+		import('./word-symbol-code'),
+	]);
+	const symbolGlyph = wordSymbolGlyph(symbols.symbolFontGlyph);
 	const fileMeasurer: FontFileMeasurer | undefined =
 		options.measurer || !files.faces.length
 			? undefined

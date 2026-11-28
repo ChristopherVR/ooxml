@@ -921,7 +921,15 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       the subset embedded with a ToUnicode map), and Symbol without one in the standard PDF Symbol
       font. Wingdings and Webdings pictures without the font file are written as their Unicode
       equivalents, which only show when a supplied font or WinAnsi has them; otherwise they are
-      reported missing (#365).
+      reported missing (#365). A character such a font's file does not map is written as the code
+      Word writes for it (`wordSymbolCode`, measured on about 8,600 code points of U+0100..U+05FF,
+      U+1E00..U+2BFF and the private-use area: a Windows code page byte, else the low byte, so
+      U+2B9A draws Wingdings 0x9A), else as the font's glyph 0 at its advance; glyph 0 is written as
+      CID 0, as Word does (#430). Open: a character with a Unicode picture equivalent (U+2714 in
+      Wingdings) is drawn as that picture where Word draws the box, the viewer leaves such
+      characters to the browser's font fallback, without the font file a text font's glyph 0 is
+      written as `?`, and Word's PDF draws U+F028 in Times New Roman with Calibri's glyph 0 (at
+      Times New Roman's glyph 0 advance) where the export draws Times New Roman's.
 - [x] **P1** Opening a PDF converts it into an editable document, as Word's PDF Reflow does
       (`ooxml-core/docx/pdf-import`, `ooxml-core/pdf`; File > Open accepts `.pdf`, #319): flowing
       paragraphs with rejoined hyphenation, character formatting (font, size, bold, italic,
