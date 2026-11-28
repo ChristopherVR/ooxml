@@ -73,8 +73,6 @@ describe('where the line gap goes (#382)', () => {
 		expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * (face.ascent + leading)) / 2048, 3);
 		// The line height is the browser's, leading included; only the baseline moves.
 		expect(measurer.lineHeightOf(font)).toBeCloseTo((sizePx * face.line) / 2048, 3);
-		// CSS puts half the leading above the text, so Print Layout moves it down the other half.
-		expect(measurer.baselineShiftOf(font)).toBeCloseTo((sizePx * leading) / 2 / 2048, 3);
 	});
 
 	it('leaves a font without leading where it was', () => {
@@ -83,7 +81,6 @@ describe('where the line gap goes (#382)', () => {
 		const font = { family: 'Calibri', sizePx };
 		expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * 1950) / 2048, 3);
 		expect(measurer.lineHeightOf(font)).toBeCloseTo((sizePx * 2500) / 2048, 3);
-		expect(measurer.baselineShiftOf(font)).toBe(0);
 	});
 
 	it('splits the typographic gap of a USE_TYPO_METRICS font above and below the text', () => {
@@ -91,6 +88,5 @@ describe('where the line gap goes (#382)', () => {
 		const measurer = createCanvasMeasurer();
 		const font = { family: 'Gabriola', sizePx };
 		expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * (1400 + 1434 / 2)) / 2048, 3);
-		expect(measurer.baselineShiftOf(font)).toBe(0);
 	});
 });

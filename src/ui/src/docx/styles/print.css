@@ -146,6 +146,21 @@
 	position: absolute;
 	top: 0;
 }
+/*
+ * A text fragment's baseline sits exactly --dve-print-baseline below its box's top (#443). The
+ * empty inline-block's bottom is the line's baseline, and with no line height the text adds
+ * nothing above it, so the browser's whole-pixel rounding of the font's ascent and descent
+ * cannot move the text (print-layout.ts sets the box's height).
+ */
+.dve-print-text {
+	line-height: 0;
+}
+.dve-print-text::before {
+	content: '';
+	display: inline-block;
+	height: var(--dve-print-baseline);
+	vertical-align: baseline;
+}
 .dve-print-content-control-tag {
 	user-select: none;
 }

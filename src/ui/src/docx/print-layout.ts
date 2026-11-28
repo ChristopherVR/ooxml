@@ -5,12 +5,14 @@ import {
 	paragraphBorderBands,
 	paragraphFrameBounds,
 	paragraphShadowRects,
+	fontMetrics,
+	DEFAULT_FONT_FAMILY,
 	DEFAULT_FONT_SIZE_PT,
 	type LayoutBlockBox,
-	type LayoutFontSpec,
 	type LayoutLine,
 	type LayoutParagraphFrame,
 	type LayoutResult,
+	type TextMeasurer,
 } from 'ooxml-core/docx/layout';
 import { renderTable } from './print-table';
 import { PrintPageWindow } from './print-page-window';
@@ -71,7 +73,7 @@ function leaderElement(fragment: LayoutLine['fragments'][number], media: PrintMe
 		el.textContent = character.repeat(Math.ceil(fragment.widthPx / (scale * sizePx * 0.25)) + 1);
 		el.style.direction = 'rtl';
 	} else {
-		el.style.paddingTop = '';
+		el.classList.remove('dve-print-text');
 		el.style.height = '1em';
 		el.style.borderBottom = `${fragment.leader === 'heavy' ? 2 : 1}px solid currentColor`;
 	}
@@ -108,11 +110,17 @@ function styleFragment(
 	// The layout places each fragment's box so its baseline sits on the line's baseline.
 	if (fragment.topPx !== undefined) el.style.top = `${fragment.topPx}px`;
 	if (fragment.boxHeightPx !== undefined) {
-		// CSS splits the box's leading above and below the text; padding moves it down to the
-		// baseline the layout measured (all of a Windows-metrics font's leading above, #382).
-		const shift = fragment.contentControlTag ? 0 : baselineShift(fragment, media);
-		el.style.lineHeight = `${fragment.boxHeightPx - 2 * shift}px`;
-		if (shift > 0) el.style.paddingTop = `${2 * shift}px`;
+		const baseline = fragment.contentControlTag ? undefined : textBaseline(fragment, media);
+		if (baseline === undefined) el.style.lineHeight = `${fragment.boxHeightPx}px`;
+		else {
+			// A strut (print.css) puts the text's baseline exactly this far below the box's top.
+			// Centring it with `line-height` lands up to 1.2 px off: the browser rounds the font's
+			// ascent and descent to whole pixels inside the box, by an amount that changes with
+			// the font and the size (#443).
+			el.classList.add('dve-print-text');
+			el.style.height = `${fragment.boxHeightPx}px`;
+			el.style.setProperty('--dve-print-baseline', `${baseline}px`);
+		}
 	}
 	if (fragment.color) el.style.color = fragment.color;
 	if (fragment.background) el.style.backgroundColor = fragment.background;
@@ -127,18 +135,24 @@ function styleFragment(
 	el.textContent = fragment.text;
 }
 
-/** How far below the CSS-centred baseline the layout puts `fragment`'s, at its drawn size. */
-function baselineShift(fragment: LayoutLine['fragments'][number], media: PrintMedia): number {
-	if (!media.baselineShiftOf || !fragment.fontFamily) return 0;
+/**
+ * How far below the top of its box `fragment`'s baseline is, from the metrics the layout measured
+ * its font with at the drawn size: where the PDF export draws it too (`pdf-text`).
+ */
+function textBaseline(
+	fragment: LayoutLine['fragments'][number],
+	media: PrintMedia,
+): number | undefined {
+	if (!media.measurer || fragment.boxHeightPx === undefined) return undefined;
 	const sizePt = (fragment.fontSizePt ?? DEFAULT_FONT_SIZE_PT) * (fragment.script ? 0.65 : 1);
-	const font: LayoutFontSpec = {
-		family: fragment.fontFamily,
+	const { ascent, descent } = fontMetrics(media.measurer, {
+		family: fragment.fontFamily ?? DEFAULT_FONT_FAMILY,
 		sizePx: (sizePt * 96) / 72,
 		...(fragment.fontFallback ? { fallback: fragment.fontFallback } : {}),
 		...(fragment.bold ? { bold: true } : {}),
 		...(fragment.italic ? { italic: true } : {}),
-	};
-	return media.baselineShiftOf(font);
+	});
+	return (fragment.boxHeightPx - ascent - descent) / 2 + ascent;
 }
 
 function renderLine(
@@ -154,6 +168,7 @@ function renderLine(
 	lineEl.dataset.sourceEnd = String(line.sourceEnd);
 	lineEl.style.top = `${line.yPx}px`;
 	lineEl.style.height = `${line.heightPx}px`;
+	if (line.baselinePx !== undefined) lineEl.dataset.baseline = String(line.baselinePx);
 	const fragments: PrintFragmentHit[] = [];
 	for (const fragment of line.fragments) {
 		if (fragment.object) {
@@ -386,15 +401,15 @@ export interface PrintLayoutOptions {
 	suppressedLineNumberParagraphs?: ReadonlySet<string>;
 	/** The laid-out document, whose styles the paragraphs of shapes' text boxes are drawn with. */
 	model?: DocumentModel;
-	/** The layout measurer's `baselineShiftOf` (`CanvasMeasurer`), so text sits on its baselines. */
-	baselineShiftOf?: (font: LayoutFontSpec) => number;
+	/** The measurer the layout used, so each fragment is drawn on the baseline it measured. */
+	measurer?: TextMeasurer;
 }
 
 /** What pictures and text on a page are drawn with. */
 export interface PrintMedia {
 	pictureUrl: PictureUrl | undefined;
 	model: DocumentModel | undefined;
-	baselineShiftOf?: ((font: LayoutFontSpec) => number) | undefined;
+	measurer?: TextMeasurer | undefined;
 }
 
 /** A picture, chart or shape on a page, a text box's lines drawn as the engine laid them out. */
@@ -416,7 +431,7 @@ export function renderPrintLayout(
 	const media: PrintMedia = {
 		pictureUrl,
 		model: options.model,
-		baselineShiftOf: options.baselineShiftOf,
+		measurer: options.measurer,
 	};
 	const container = document.createElement('div');
 	container.className = 'dve-print-pages';

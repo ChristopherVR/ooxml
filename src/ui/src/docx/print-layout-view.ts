@@ -134,7 +134,7 @@ export function createPrintLayoutController(
 		handle = renderPrintLayout(result, pictureUrl, {
 			virtual: pages.length > 10,
 			model,
-			baselineShiftOf: measurer.baselineShiftOf,
+			measurer,
 			onPageRender: createPageDecorator(model, pages, new Date(), pictureUrl, mode, measurer),
 			lineNumbers: (model.sections ?? []).map((section) => section.lineNumberSettings),
 			pageBorders: (model.sections ?? []).map((section) => section.pageBorders),
@@ -274,8 +274,10 @@ export function createPrintLayoutController(
 		},
 		connect() {
 			if (connection === 'connected') return;
-			if (connection === 'disconnected')
-				session = createLayoutSession(createCanvasMeasurer(), { incremental: true });
+			if (connection === 'disconnected') {
+				measurer = createCanvasMeasurer();
+				session = createLayoutSession(measurer, { incremental: true });
+			}
 			connection = 'connected';
 			fonts?.addEventListener?.('loadingdone', onFontsLoaded);
 			window.addEventListener('beforeprint', beforePrint);

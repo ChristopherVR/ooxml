@@ -7,25 +7,15 @@ import {
 } from 'ooxml-core/docx/layout';
 import { typoLineGapEm } from 'ooxml-core/text';
 
-/** The canvas measurer, plus where Print Layout must move each font's text to match its ascent. */
-export interface CanvasMeasurer extends TextMeasurer {
-	/**
-	 * How far (CSS px) below the baseline the browser draws in a box of the font's line height
-	 * (half the leading above) the measured ascent puts it: half the leading for a font without
-	 * `USE_TYPO_METRICS`, whose leading Word places wholly above the text, else 0.
-	 */
-	baselineShiftOf(font: LayoutFontSpec): number;
-}
-
 /**
  * Browser measurer backed by an offscreen `<canvas>` 2D context. Falls back to
  * the fake measurer's formula if no canvas is available (SSR, jsdom without
  * canvas support), so callers never need to branch on environment.
  */
-export function createCanvasMeasurer(): CanvasMeasurer {
+export function createCanvasMeasurer(): TextMeasurer {
 	let context: CanvasRenderingContext2D | null | undefined;
 	const widthCache = new Map<string, number>();
-	const metricCache = new Map<string, { ascent: number; height: number; shift: number }>();
+	const metricCache = new Map<string, { ascent: number; height: number }>();
 	const fallback = createFakeMeasurer();
 	const ctx = (): CanvasRenderingContext2D | null => {
 		if (context !== undefined) return context;
@@ -75,7 +65,6 @@ export function createCanvasMeasurer(): CanvasMeasurer {
 		const metrics = {
 			ascent: (ascent + above) / referencePx,
 			height: height / referencePx,
-			shift: (above - gap / 2) / referencePx,
 		};
 		if (metricCache.size >= 256) metricCache.delete(metricCache.keys().next().value!);
 		metricCache.set(key, metrics);
@@ -123,10 +112,6 @@ export function createCanvasMeasurer(): CanvasMeasurer {
 			const c = ctx();
 			if (!c) return fallback.lineHeightOf(font);
 			return metricsOf(c, font).height * font.sizePx;
-		},
-		baselineShiftOf(font) {
-			const c = ctx();
-			return c ? metricsOf(c, font).shift * font.sizePx : 0;
 		},
 	};
 }
