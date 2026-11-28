@@ -77,6 +77,22 @@ it('measures 11 pt text at 14.6667 px, not the 14.66 px the browser draws (#445)
 	);
 });
 
+it('measures at the drawn size for spans the browser lays out itself', () => {
+	mockBrowser();
+	const measurer = createCanvasMeasurer({ drawnWidths: true });
+	const sizePx = 44 / 3;
+	const text = 'Lorem ipsum';
+	// The browser's own width at 14.66 px, which DOM text it draws takes, not Word's exact one.
+	expect(measurer.widthOf(text, { family: 'Arial', sizePx })).toBeCloseTo(
+		widthAt(text, drawnSize(sizePx), false),
+		6,
+	);
+	expect(measurer.widthOf(text, { family: 'Arial', sizePx })).not.toBeCloseTo(
+		widthAt(text, sizePx, false),
+		3,
+	);
+});
+
 it('measures a run without w14:ligatures without ligatures, as Word draws it (#444)', () => {
 	mockBrowser();
 	const measurer = createCanvasMeasurer();

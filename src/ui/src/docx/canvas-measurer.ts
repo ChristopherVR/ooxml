@@ -12,12 +12,21 @@ import {
 	type ReferenceTextMeasurer,
 } from '../fonts/reference-measure';
 
+export interface CanvasMeasurerOptions {
+	/**
+	 * Measure widths at the drawn size, as the browser lays DOM text out, instead of Word's exact
+	 * widths. For spans the browser draws itself (the editing view's scaled text), which must
+	 * match its layout even where it hints advances to whole pixels (Linux Chromium).
+	 */
+	drawnWidths?: boolean;
+}
+
 /**
  * Browser measurer backed by an offscreen `<canvas>` 2D context. Falls back to
  * the fake measurer's formula if no canvas is available (SSR, jsdom without
  * canvas support), so callers never need to branch on environment.
  */
-export function createCanvasMeasurer(): TextMeasurer {
+export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextMeasurer {
 	let context: CanvasRenderingContext2D | null | undefined;
 	let reference: ReferenceTextMeasurer | undefined;
 	const widthCache = new Map<string, number>();
@@ -87,16 +96,18 @@ export function createCanvasMeasurer(): TextMeasurer {
 			const key = `${fontString(font)}\u0000${font.kerning ?? 'auto'}\u0000${font.ligatures ?? 'auto'}\u0000${font.smallCaps ?? false}\u0000${text}`;
 			const cached = widthCache.get(key);
 			if (cached !== undefined) return cached;
-			const width =
-				measure(c).widthPerPx(text, (sizePx) => fontString(font, sizePx), {
-					kerning: font.kerning ?? 'auto',
-					// Word joins no ligatures unless a run asks for them (w14:ligatures, #444).
-					ligatures:
-						font.ligatures === undefined || font.ligatures === 'none'
-							? 'none'
-							: ligatureCss(font.ligatures),
-					...(font.smallCaps && { smallCaps: true }),
-				}) * font.sizePx;
+			const shaping = {
+				kerning: font.kerning ?? 'auto',
+				// Word joins no ligatures unless a run asks for them (w14:ligatures, #444).
+				ligatures:
+					font.ligatures === undefined || font.ligatures === 'none'
+						? 'none'
+						: ligatureCss(font.ligatures),
+				...(font.smallCaps && { smallCaps: true }),
+			} as const;
+			const width = options.drawnWidths
+				? measure(c).widthAt(text, fontString(font), shaping)
+				: measure(c).widthPerPx(text, (sizePx) => fontString(font, sizePx), shaping) * font.sizePx;
 			if (widthCache.size >= 20000) widthCache.delete(widthCache.keys().next().value!);
 			widthCache.set(key, width);
 			return width;

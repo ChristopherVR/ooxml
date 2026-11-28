@@ -68,5 +68,6 @@ export function scaledSegments(
 
 /** Each editor owns its cache; replacing it when fonts load avoids measuring fallback faces forever. */
 export function scaleMeasurer() {
-	return createCanvasMeasurer();
+	// The browser draws these spans, so their widths must be its own, not Word's exact ones.
+	return createCanvasMeasurer({ drawnWidths: true });
 }

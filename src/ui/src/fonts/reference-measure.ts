@@ -46,6 +46,11 @@ export interface ReferenceTextMeasurer {
 		fontAt: (sizePx: number) => string,
 		options?: ReferenceMeasureOptions,
 	): number;
+	/**
+	 * The width of `text` in the CSS font `font` as the browser lays it out at that size, for
+	 * DOM text the browser draws itself (on Linux Chromium hints small sizes to whole pixels).
+	 */
+	widthAt(text: string, font: string, options?: ReferenceMeasureOptions): number;
 }
 
 /** Pairs most Latin fonts with ligatures join: one of them shows whether a canvas drops them. */
@@ -115,7 +120,9 @@ export function createReferenceTextMeasurer(
 			return referencePx;
 		},
 		widthPerPx(text, fontAt, options = {}) {
-			const font = fontAt(REFERENCE_FONT_PX);
+			return this.widthAt(text, fontAt(REFERENCE_FONT_PX), options) / this.referencePx;
+		},
+		widthAt(text, font, options = {}) {
 			const kerning = options.kerning ?? 'auto';
 			const none = options.ligatures === 'none';
 			const span =
@@ -124,8 +131,7 @@ export function createReferenceTextMeasurer(
 				(options.smallCaps ||
 					(options.ligatures !== undefined && !none) ||
 					(none && !dropsLigatures(font)));
-			const width = span ? spanWidth(text, font, options) : canvasWidth(text, font, kerning, none);
-			return width / this.referencePx;
+			return span ? spanWidth(text, font, options) : canvasWidth(text, font, kerning, none);
 		},
 	};
 }

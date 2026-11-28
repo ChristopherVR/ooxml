@@ -55,7 +55,7 @@ test('Print Layout draws every line on the baseline the layout gave it (#443)', 
 						runs: [{ text: 'Lorem ipsum dolor sit amet.', fontFamily, fontSize }],
 					})),
 				),
-			};
+			} as unknown as NonNullable<typeof host.documentModel>;
 		},
 		{ fonts: FONTS, sizes: SIZES },
 	);
