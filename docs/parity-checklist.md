@@ -891,8 +891,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       Word's `Range.Information` puts at the nominal advances to its 0.5 pt resolution). Those 1/600
       inch advances are the rounded linear advances at the device ppem with a correction of one row
       toward the layout now and then; no rounding, error threshold or quantization of the nominal
-      positions tried reproduces when the corrections fall, so the export keeps the plain nominal
-      advances (0.072 pt rms on the issue's short lines). Measuring scripts and data are kept
+      positions tried reproduces when the corrections fall (the closest, a correction whenever
+      the advances lag the layout by 1.1 to 1.3 units, restarted every 1,000 units, gives 87% of
+      the advances of one-glyph runs but 0.090 pt rms on `font-sizes.docx`; twip, 1/1200 and 1/600
+      inch layouts with per-word restarts 0.086), so the export keeps the plain nominal advances
+      (0.074 pt rms on the issue's short lines). Measuring scripts and data are kept
       outside the repository (#382).
 - [x] **P1** Save as PDF writes charts and drawing shapes as vector paths with real text (through
       the shared SVG to PDF converter), text boxes with the lines the page engine laid out,
