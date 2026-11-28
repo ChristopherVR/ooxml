@@ -1,5 +1,9 @@
 import type { VisioTextRun } from 'ooxml-core/visio';
 import { visioFontStack } from './font-stack';
+import {
+	createReferenceTextMeasurer,
+	type ReferenceTextMeasurer,
+} from '../fonts/reference-measure';
 import { runDisplaySize, runDisplayText, sameRunExtras } from './text-run-style';
 export interface TextLine {
 	runs: VisioTextRun[];
@@ -151,19 +155,23 @@ export class TextLayoutBudget {
 export const createTextLayoutBudget = (options: Partial<TextLayoutLimits> = {}): TextLayoutBudget =>
 	TextLayoutBudget.create(options);
 
-let canvas: CanvasRenderingContext2D | null | undefined;
+let canvas: ReferenceTextMeasurer | null | undefined;
 export const measureBrowserText: MeasureText = (text, run) => {
-	if (canvas === undefined)
-		canvas =
+	if (canvas === undefined) {
+		const context =
 			typeof CanvasRenderingContext2D === 'undefined'
 				? null
 				: document.createElement('canvas').getContext('2d');
+		canvas = context && createReferenceTextMeasurer(context);
+	}
 	const count = Array.from(text).length;
 	const spacing = (run.letterSpacing ?? 0) * count;
 	const size = runDisplaySize(run);
 	if (!canvas) return Math.max(0, count * size * 0.55 + spacing);
-	canvas.font = `${run.italic ? 'italic ' : ''}${run.textCase === 'small-caps' ? 'small-caps ' : ''}${run.bold ? 'bold ' : ''}${size * 96}px ${visioFontStack(run.fontFamily)}`;
-	return Math.max(0, canvas.measureText(runDisplayText(text, run)).width / 96 + spacing);
+	// Measured at a reference size: the browser rounds 8 pt (10.6667 px) down to 10.66 px.
+	const font = (px: number) =>
+		`${run.italic ? 'italic ' : ''}${run.textCase === 'small-caps' ? 'small-caps ' : ''}${run.bold ? 'bold ' : ''}${px}px ${visioFontStack(run.fontFamily)}`;
+	return Math.max(0, canvas.widthPerPx(runDisplayText(text, run), font) * size + spacing);
 };
 
 /** Rendering-only greedy wrapping. Inject one budget across shapes to bound total UI-thread work. */

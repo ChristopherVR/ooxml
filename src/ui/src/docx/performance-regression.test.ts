@@ -140,15 +140,18 @@ describe('Word performance regression coverage', () => {
 	});
 
 	it('reuses reference font metrics across sizes and includes the natural line gap', () => {
-		// The measurer reads each face once at 2048 px.
+		// The measurer reads each face once at 2048 px, after checking once which size the browser
+		// draws 2048 px at (two measurements).
+		const canvas = { font: '', measureText: (): object => ({}) };
 		const measureText = vi.fn(() => ({
-			width: 20,
+			width: 0.6 * Number(/([\d.]+)px/.exec(canvas.font)?.[1]),
 			fontBoundingBoxAscent: 0.88 * 2048,
 			fontBoundingBoxDescent: 0.22 * 2048,
 		}));
+		canvas.measureText = measureText;
 		const context = vi
 			.spyOn(HTMLCanvasElement.prototype, 'getContext')
-			.mockReturnValue({ measureText } as unknown as CanvasRenderingContext2D);
+			.mockReturnValue(canvas as unknown as CanvasRenderingContext2D);
 		const bounds = vi
 			.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
 			.mockReturnValue(new DOMRect(0, 0, 0, 1.15 * 2048));
@@ -160,9 +163,9 @@ describe('Word performance regression coverage', () => {
 				expect(measurer.ascentOf!(font)).toBeCloseTo(14.88);
 				expect(measurer.lineHeightOf(font)).toBeCloseTo(18.4);
 			}
-			expect(measureText).toHaveBeenCalledTimes(1);
+			expect(measureText).toHaveBeenCalledTimes(3);
 			expect(measurer.lineHeightOf({ ...font, sizePx: 20 })).toBeCloseTo(23);
-			expect(measureText).toHaveBeenCalledTimes(1);
+			expect(measureText).toHaveBeenCalledTimes(3);
 			expect(bounds).toHaveBeenCalledTimes(1);
 		} finally {
 			bounds.mockRestore();

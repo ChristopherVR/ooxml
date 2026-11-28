@@ -1,4 +1,5 @@
 import { setVisioTextMeasurer, type VisioTextMeasurer } from 'ooxml-core/visio';
+import { createReferenceTextMeasurer } from '../fonts/reference-measure';
 
 /** The part of a 2D canvas context that measuring needs; a worker's OffscreenCanvas has it too. */
 export interface MeasureContext {
@@ -7,7 +8,7 @@ export interface MeasureContext {
 	measureText(text: string): { width: number };
 }
 
-/** Large enough that hinting and rounding to device pixels no longer show in the advances. */
+/** The size the availability probe compares families at. */
 const PROBE_PX = 1000;
 const PROBE = 'mmmmmmmmmmlliWW@#0123456789';
 const GENERIC = ['monospace', 'serif'] as const;
@@ -15,7 +16,8 @@ const GENERIC = ['monospace', 'serif'] as const;
 /**
  * Measures text with the browser's fonts for what the core's own tables do not cover (other
  * families, italics, non-ASCII text). Visio's TEXTWIDTH adds up unkerned, unhinted advances, so
- * kerning is turned off and the text is measured at 1000 px and scaled.
+ * kerning is turned off and the text is measured at the shared reference size and scaled
+ * (fonts/reference-measure), where hinting and the browser's size rounding no longer show.
  *
  * A canvas silently draws a missing font with a fallback, which would measure a wrong size: a
  * family counts as installed only when it measures differently from both generic fallbacks, and
@@ -24,8 +26,9 @@ const GENERIC = ['monospace', 'serif'] as const;
  */
 export function createCanvasTextMeasurer(context: MeasureContext): VisioTextMeasurer {
 	const installed = new Map<string, boolean>();
-	const face = (family: string, bold: boolean, italic: boolean, fallback?: string) =>
-		`${italic ? 'italic ' : ''}${bold ? 'bold ' : ''}${PROBE_PX}px ${JSON.stringify(family)}${fallback ? `, ${fallback}` : ''}`;
+	const reference = createReferenceTextMeasurer(context);
+	const face = (family: string, bold: boolean, italic: boolean, fallback?: string, px = PROBE_PX) =>
+		`${italic ? 'italic ' : ''}${bold ? 'bold ' : ''}${px}px ${JSON.stringify(family)}${fallback ? `, ${fallback}` : ''}`;
 	const width = (font: string, text: string) => {
 		context.font = font;
 		if ('fontKerning' in context) context.fontKerning = 'none';
@@ -52,12 +55,13 @@ export function createCanvasTextMeasurer(context: MeasureContext): VisioTextMeas
 		tolerance: 0.01,
 		width(text, style) {
 			if (style.position || style.textCase || !available(style.fontFamily)) return undefined;
-			const measured = width(face(style.fontFamily, style.bold, style.italic), text);
-			if (!Number.isFinite(measured)) return undefined;
-			return (
-				(measured / PROBE_PX) * style.fontSize +
-				(style.letterSpacing ?? 0) * Array.from(text).length
+			const measured = reference.widthPerPx(
+				text,
+				(px) => face(style.fontFamily, style.bold, style.italic, undefined, px),
+				{ kerning: 'none' },
 			);
+			if (!Number.isFinite(measured)) return undefined;
+			return measured * style.fontSize + (style.letterSpacing ?? 0) * Array.from(text).length;
 		},
 	};
 }

@@ -18,11 +18,13 @@ const FACES: Record<string, { ascent: number; descent: number; line: number }> =
 };
 
 const sizeOf = (font: string) => Number(/([\d.]+)px/u.exec(font)?.[1] ?? NaN);
-const faceOf = (font: string) => {
-	const face = Object.entries(FACES).find(([name]) => font.includes(name))?.[1];
-	if (!face) throw new Error(`no face for ${font}`);
-	return face;
-};
+const faceOf = (font: string) => Object.entries(FACES).find(([name]) => font.includes(name))?.[1];
+// Chromium draws a font at its size rounded down to 1/100 px (14.66 px for 11 pt) and joins "tt"
+// into a glyph 73 units narrower than the two letters unless ligatures are turned off.
+const drawnSize = (size: number) => Math.floor(size * 100) / 100;
+const ADVANCE = 1000;
+const widthAt = (text: string, size: number, ligatures: boolean) =>
+	((text.length * ADVANCE - (ligatures ? (text.match(/tt/g)?.length ?? 0) * 73 : 0)) * size) / 2048;
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -31,13 +33,16 @@ function mockBrowser() {
 		const context = {
 			font: '',
 			fontKerning: 'auto',
-			measureText: () => {
+			textRendering: 'auto',
+			measureText: (text: string) => {
 				const size = sizeOf(context.font);
 				const face = faceOf(context.font);
 				return {
-					width: 0,
-					fontBoundingBoxAscent: Math.round((size * face.ascent) / 2048),
-					fontBoundingBoxDescent: Math.round((size * face.descent) / 2048),
+					width: widthAt(text, drawnSize(size), context.textRendering !== 'optimizeSpeed'),
+					...(face && {
+						fontBoundingBoxAscent: Math.round((size * face.ascent) / 2048),
+						fontBoundingBoxDescent: Math.round((size * face.descent) / 2048),
+					}),
 				};
 			},
 		};
@@ -47,9 +52,30 @@ function mockBrowser() {
 		this: HTMLElement,
 	) {
 		const size = sizeOf(this.style.font);
-		return { height: Math.round((size * faceOf(this.style.font).line) / 2048) } as DOMRect;
+		const face = faceOf(this.style.font);
+		const ligatures = !/none|no-common-ligatures/.test(this.style.fontVariantLigatures);
+		return {
+			height: face ? Math.round((size * face.line) / 2048) : 0,
+			width: Math.round(widthAt(this.textContent ?? '', drawnSize(size), ligatures) * 64) / 64,
+		} as DOMRect;
 	});
 }
+
+it('measures 11 pt text at 14.6667 px, not the 14.66 px the browser draws (#445)', () => {
+	mockBrowser();
+	const measurer = createCanvasMeasurer();
+	const sizePx = 44 / 3;
+	const text = 'Lorem ipsum';
+	expect(measurer.widthOf(text, { family: 'Arial', sizePx })).toBeCloseTo(
+		widthAt(text, sizePx, false),
+		6,
+	);
+	// The chosen-ligature span measures at the reference size too.
+	expect(measurer.widthOf(text, { family: 'Arial', sizePx, ligatures: 'standard' })).toBeCloseTo(
+		widthAt(text, sizePx, true),
+		3,
+	);
+});
 
 it('measures line heights without whole-pixel rounding (#383)', () => {
 	mockBrowser();

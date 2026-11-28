@@ -6,6 +6,11 @@ import {
 	type TextMeasurer,
 } from 'ooxml-core/docx/layout';
 import { typoLineGapEm } from 'ooxml-core/text';
+import {
+	createReferenceTextMeasurer,
+	REFERENCE_FONT_PX,
+	type ReferenceTextMeasurer,
+} from '../fonts/reference-measure';
 
 /**
  * Browser measurer backed by an offscreen `<canvas>` 2D context. Falls back to
@@ -14,6 +19,7 @@ import { typoLineGapEm } from 'ooxml-core/text';
  */
 export function createCanvasMeasurer(): TextMeasurer {
 	let context: CanvasRenderingContext2D | null | undefined;
+	let reference: ReferenceTextMeasurer | undefined;
 	const widthCache = new Map<string, number>();
 	const metricCache = new Map<string, { ascent: number; height: number }>();
 	const fallback = createFakeMeasurer();
@@ -27,11 +33,13 @@ export function createCanvasMeasurer(): TextMeasurer {
 		}
 		return context;
 	};
-	// The browser rounds a font's ascender, descender and line box to whole pixels. At 100 px that
+	// Widths and metrics are measured at a reference size and scaled (fonts/reference-measure).
+	// The browser rounds a font's ascender, descender and line box to whole pixels: at 100 px that
 	// cost Century Gothic 0.6% of its line height (1.22 em for Word's 1.2261), enough to fit one
-	// more line on a page than Word (#383). 2048 px is exact for 2048-unit TrueType fonts and
-	// within 1/4096 em for the rest.
-	const referencePx = 2048;
+	// more line on a page than Word (#383). Text measured at its own size comes back narrow: Chromium
+	// measures 11 pt (14.6667 px) at 14.66 px (#445).
+	const measure = (c: CanvasRenderingContext2D) =>
+		(reference ??= createReferenceTextMeasurer(c, document));
 	const fontString = (font: LayoutFontSpec, sizePx = font.sizePx) =>
 		`${font.italic ? 'italic ' : ''}${font.bold ? 'bold ' : ''}${sizePx}px ${cssFontStack(font.family, font.fallback)}`;
 	const metricsOf = (c: CanvasRenderingContext2D, font: LayoutFontSpec) => {
@@ -40,11 +48,13 @@ export function createCanvasMeasurer(): TextMeasurer {
 		// the typographic one for a font with USE_TYPO_METRICS, split above and below the text, and
 		// otherwise the hhea leading the Windows metrics leave out, which Word puts all above the
 		// ascent (#382: Times New Roman and Arial first lines sat up to 1.6 pt high with it split).
-		const key = fontString(font, referencePx);
+		const key = fontString(font, REFERENCE_FONT_PX);
 		const cached = metricCache.get(key);
 		if (cached) return cached;
 		c.font = key;
 		const measured = c.measureText('Mg');
+		// Firefox draws the reference size at 2000 px.
+		const referencePx = measure(c).referencePx;
 		const ascent = measured.fontBoundingBoxAscent ?? referencePx * 0.95;
 		const fontBox = ascent + (measured.fontBoundingBoxDescent ?? referencePx * 0.27);
 		const span = document.createElement('span');
@@ -77,28 +87,12 @@ export function createCanvasMeasurer(): TextMeasurer {
 			const key = `${fontString(font)}\u0000${font.kerning ?? 'auto'}\u0000${font.ligatures ?? 'auto'}\u0000${font.smallCaps ?? false}\u0000${text}`;
 			const cached = widthCache.get(key);
 			if (cached !== undefined) return cached;
-			c.font = fontString(font);
-			c.fontKerning = font.kerning ?? 'auto';
-			let width = c.measureText(text).width;
-			// Canvas has no ligature feature selector. Measure explicit selections with the same
-			// browser shaping used to draw Print Layout, before applying glyph scale and spacing.
-			if ((font.ligatures !== undefined || font.smallCaps) && document.body) {
-				const span = document.createElement('span');
-				span.style.cssText =
-					'position:fixed;left:-100000px;top:0;visibility:hidden;display:inline-block;white-space:pre;padding:0;border:0;margin:0;letter-spacing:0;text-transform:none';
-				span.style.font = fontString(font);
-				span.style.fontKerning = font.kerning ?? 'auto';
-				if (font.ligatures !== undefined)
-					span.style.fontVariantLigatures = ligatureCss(font.ligatures);
-				if (font.smallCaps) span.style.fontVariantCaps = 'small-caps';
-				span.textContent = text;
-				document.body.append(span);
-				try {
-					width = span.getBoundingClientRect().width;
-				} finally {
-					span.remove();
-				}
-			}
+			const width =
+				measure(c).widthPerPx(text, (sizePx) => fontString(font, sizePx), {
+					kerning: font.kerning ?? 'auto',
+					...(font.ligatures !== undefined && { ligatures: ligatureCss(font.ligatures) }),
+					...(font.smallCaps && { smallCaps: true }),
+				}) * font.sizePx;
 			if (widthCache.size >= 20000) widthCache.delete(widthCache.keys().next().value!);
 			widthCache.set(key, width);
 			return width;
