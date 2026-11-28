@@ -205,6 +205,8 @@ export class DocxPdfDrawings {
 		if (rotation === 90) page.concat([0, 1, -1, 0, depth, 0]);
 		if (rotation === 270) page.concat([0, -1, 1, 0, 0, length]);
 		const blocks = withTextColor(layout.blocks, object.chart?.textColor);
+		// Word's leader grid is the page's, also in a text box (issue #441).
+		this.text.originXPx = rotation ? 0 : ox;
 		// WordArt outline, glow, reflection and shadow on the lines, as `paintWordArtEffects` paints them.
 		const style = object.textBox?.wordArt;
 		const reflection = style && wordArtReflectionGeometry(style);
@@ -218,6 +220,7 @@ export class DocxPdfDrawings {
 		const text = outline
 			? new DocxPdfOutlineText(this.text, { color: outline, width: 1 })
 			: this.text;
+		text.originXPx = this.text.originXPx;
 		const painter = { page, text, pictures: this.pictures, ...(hooks ? { hooks } : {}) };
 		const paint = () => {
 			for (const block of blocks) paintBlock(painter, block, 0, 0);
@@ -225,6 +228,7 @@ export class DocxPdfDrawings {
 		if (hooks) hooks.withTransform(mapPoint, () => hooks.textBox(paint));
 		else paint();
 		hooks?.close();
+		this.text.originXPx = 0;
 		page.restore();
 	}
 }

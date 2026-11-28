@@ -54,7 +54,10 @@ describe('exportDocxPdf dot tab leaders (#396)', async () => {
 });
 
 describe("exportDocxPdf dot leaders on Word's page grid (#432)", () => {
-	/** The dot leaders of a fixture: how many dots, and where the first starts (pt). */
+	/**
+	 * The dot leaders of a fixture: how many dots, and where the first starts (pt) on the page (a
+	 * text box's lines are drawn in the box's space, moved by its `cm`).
+	 */
 	async function dotLeaders(name: string) {
 		const docx = readFileSync(new URL(`./__fixtures__/tab-leaders/${name}.docx`, import.meta.url));
 		const { model } = await loadDocx(new Uint8Array(docx));
@@ -62,18 +65,21 @@ describe("exportDocxPdf dot leaders on Word's page grid (#432)", () => {
 			fonts: referenceFonts(),
 			now: new Date('2026-11-28T00:00:00Z'),
 		});
+		const ops = content(bytes);
+		const box = Number(/re\nW n\n1 0 0 1 ([\d.]+) [\d.]+ cm/.exec(ops)?.[1] ?? 0);
 		return [
-			...content(bytes).matchAll(
-				/BT \/\w+ [\d.]+ Tf 1 0 0 -1 ([\d.]+) [\d.]+ Tm[^[]*\[([^\]]*)\] TJ ET/g,
-			),
+			...ops.matchAll(/BT \/\w+ [\d.]+ Tf 1 0 0 -1 ([\d.]+) [\d.]+ Tm[^[]*\[([^\]]*)\] TJ ET/g),
 		]
 			.map(([, x, array]) => ({
-				x: Number(x) * 0.75,
+				x: (Number(x) + box) * 0.75,
 				dots: array!.match(/<[0-9a-f]+>/g)!.flatMap((hex) => hex.slice(1, -1).match(/.{4}/g)!),
 			}))
 			.filter(({ x, dots }) => x < 400 && dots.length > 20 && new Set(dots).size === 1)
-			.map(({ x, dots }) => ({ x, dots: dots.length }));
+			.map(({ x, dots }) => ({ x, dots: dots.length, glyph: dots[0] }));
 	}
+	/** The leaders drawn with the first leader's glyph (runs of one letter are left out). */
+	const periods = (leaders: Awaited<ReturnType<typeof dotLeaders>>) =>
+		leaders.filter(({ glyph }) => glyph === leaders[0]?.glyph);
 	const close = (actual: number[], expected: number[], tolerance = 0.15) =>
 		actual.forEach((value, index) =>
 			expect(Math.abs(value - expected[index]!), `line ${index + 1}`).toBeLessThan(tolerance),
@@ -120,6 +126,27 @@ describe("exportDocxPdf dot leaders on Word's page grid (#432)", () => {
 		close(
 			leaders.map(({ x }) => x),
 			[77.3, 77.3, 77.3, 77.3, 77.3, 77.3, 104.9, 135.26, 162.86, 193.25, 220.85, 251.21],
+		);
+	});
+
+	// Word 16 (Calibri 11 pt, A4, 2.5 cm margins, right tab with a dot leader): in a text box 2.07 pt
+	// right of the margin the dots stay on the page's grid, so the lines have the counts and starts
+	// of the same paragraphs in the body, shifted by the box (issue #441).
+	it("keeps a text box's leaders on the page's grid", async () => {
+		const leaders = periods(await dotLeaders('issue-441-text-box'));
+		expect(leaders.map(({ dots }) => dots)).toEqual([57, 56, 47, 46, 36, 35]);
+		close(
+			leaders.map(({ x }) => x),
+			[113.18, 115.94, 140.78, 143.54, 171.17, 173.93],
+		);
+	});
+
+	it('draws the same paragraphs in the body on the same grid', async () => {
+		const leaders = periods(await dotLeaders('issue-441-body-control'));
+		expect(leaders.map(({ dots }) => dots)).toEqual([58, 57, 48, 47, 37, 36]);
+		close(
+			leaders.map(({ x }) => x),
+			[110.42, 113.18, 138.02, 140.78, 168.41, 171.17],
 		);
 	});
 });

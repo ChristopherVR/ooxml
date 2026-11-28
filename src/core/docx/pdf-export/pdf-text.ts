@@ -92,6 +92,8 @@ export class DocxPdfText {
 	colour: typeof import('./pdf-colour-glyphs') | undefined;
 	/** Off while a watermark is drawn: Word draws those as outlines of the face, never emboldened. */
 	emboldenMissingBold = true;
+	/** The page x of the space text is drawn in (a text box's), where the leader grid is anchored. */
+	originXPx = 0;
 	constructor(
 		readonly fonts: PdfFontSet,
 		readonly measurer: TextMeasurer,
@@ -214,10 +216,12 @@ export class DocxPdfText {
 		// Word spaces the characters on its 1/600 inch grid: a 10 pt Arial period is 2.76 pt.
 		const measured = wordPdfPx(this.measurer.widthOf(character, font));
 		const advance = measured > 0 ? measured : font.sizePx * 0.28;
-		const first = Math.ceil(x / advance - LEADER_START_TOLERANCE);
-		const last = Math.floor((x + fragment.widthPx) / advance + LEADER_END_TOLERANCE);
+		const page = x + this.originXPx;
+		const first = Math.ceil(page / advance - LEADER_START_TOLERANCE);
+		const last = Math.floor((page + fragment.widthPx) / advance + LEADER_END_TOLERANCE);
 		const count = Math.max(0, last - first);
-		return { text: character.repeat(count), widthPx: count * advance, xPx: first * advance };
+		const xPx = first * advance - this.originXPx;
+		return { text: character.repeat(count), widthPx: count * advance, xPx };
 	}
 
 	#rule(
