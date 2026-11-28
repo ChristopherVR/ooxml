@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it, vi } from 'vitest';
 
+import { FONT_SET_CHANGE_EVENT } from '../../fonts/font-set-events';
 import { loadPresentation } from '../dom/load-presentation';
 import { createTranslator } from '../i18n';
 import { createProgressiveSlidePreview } from './progressive-slide-preview';
@@ -65,3 +66,45 @@ it.each([0, 3, 6])(
 		expect(host.childElementCount).toBe(0);
 	},
 );
+
+it('draws the opening view again when the page fonts change, until it is disposed', async () => {
+	const root = document.createElement('div');
+	const host = document.createElement('div');
+	host.dataset.pptxLoadPreviewHost = '';
+	root.append(host);
+	document.body.append(root);
+	// Host fonts settling (or a webfont's `loadingdone`) reach the view through the set's events.
+	const fonts = new EventTarget();
+	const own = Object.getOwnPropertyDescriptor(document, 'fonts');
+	Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
+	const preview = createProgressiveSlidePreview({
+		getRoot: () => root,
+		translate: createTranslator(),
+		isCurrent: () => true,
+	});
+	try {
+		const loaded = await loadPresentation(Uint8Array.from(readFileSync(SAMPLE_DECK)).buffer, {
+			onSlideLoaded: (handler, progress) => preview.show(handler, progress),
+		});
+		loaded.handler.dispose();
+		const stage = () =>
+			host.querySelector('[data-pptx-preview-thumbnail="0"]')?.firstElementChild ?? null;
+		const first = stage();
+		expect(first).not.toBeNull();
+		fonts.dispatchEvent(new Event(FONT_SET_CHANGE_EVENT));
+		await vi.waitFor(() => expect(stage()).not.toBe(first));
+		expect(stage()?.outerHTML).toBe(first?.outerHTML);
+
+		const slot = host.querySelector('[data-pptx-preview-thumbnail="0"]');
+		const second = stage();
+		preview.dispose();
+		fonts.dispatchEvent(new Event('loadingdone'));
+		await new Promise((resolve) => requestAnimationFrame(resolve));
+		expect(slot?.firstElementChild).toBe(second);
+	} finally {
+		preview.dispose();
+		if (own) Object.defineProperty(document, 'fonts', own);
+		else Reflect.deleteProperty(document, 'fonts');
+		root.remove();
+	}
+});

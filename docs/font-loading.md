@@ -127,7 +127,10 @@ resolves each family in this order:
    (live), through `createPptxHostFonts` (`render/host-fonts-controller.ts`) over the shared
    `createHostFonts`. `prepareDeckWebfonts` waits for them (at most 3 s) before it classifies
    the deck's webfonts, so a loaded deck is first shown with them and a family the host supplies
-   counts as installed and is never requested from Google Fonts. A change drops every font-keyed
+   counts as installed and is never requested from Google Fonts. The opening preview of a large
+   deck (its first slide and thumbnails while the rest parses) does not wait, so its first paint
+   stays immediate; it draws what it showed again once the faces settle (`onFontSetChange`, in
+   `loader/progressive-slide-preview-view.ts`). A change drops every font-keyed
    canvas measurement (`font-measure-reset.ts`) on `FONT_SET_CHANGE_EVENT` and settles the marked
    runs and paragraphs again; the host families come first in the Home font picker, and their
    bytes feed the WordArt outline cache. Slide image exports and vector print carry them as

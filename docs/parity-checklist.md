@@ -1450,6 +1450,12 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       nearest the box centre on the base path, not 0.7 scaled copies. The wave and pour presets
       name their first guide `adj1`: it was dropped on load, so Wave 4 and Double Wave ignored
       their amplitude (mean abs diff of the Double Wave and Wave 4 deck 8.27 to 2.81).
+- [x] **P2** The opening preview of a large deck (first slide and thumbnails while it parses) drew
+      once with whatever faces the page had, so host fonts still loading or a late webfont left it
+      measured in a stand-in (#446). It does not wait for them, to keep the first paint immediate,
+      and draws again when the faces settle (`onFontSetChange` in
+      `src/ui/src/pptx/loader/progressive-slide-preview-view.ts`). Evidence: "draws the opening
+      view again when the page fonts change" in `progressive-slide-preview.test.ts`.
 - [ ] **P2** WordArt Transform, remaining gaps measured against PowerPoint 16: the arch frame
       offsets (`ARCH_FRAME_INSET`) fit Arial 32 pt and drift by up to 4 px for other sizes and
       fonts (the drift is not explained by ascent, cap height or text width: Times New Roman
