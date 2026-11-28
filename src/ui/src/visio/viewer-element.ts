@@ -1,6 +1,7 @@
 import type { VisioDocument, VisioEdit } from 'ooxml-core/visio';
 import type { VsdxSource, VisioShapeSelection } from 'ooxml-core/visio/ui';
 import { createWorkerParser } from './worker-parser';
+import { createWorkerEditor } from './worker-editor';
 import { ViewerController, type ViewerState } from './controller';
 import { MAX_INPUT_BYTES } from 'ooxml-core/visio/ui';
 import { selectedShape } from './shape-inspector';
@@ -250,7 +251,12 @@ export class VisioViewerElement extends BaseElement {
 	}
 	static observedAttributes = ['lang', 'locale'];
 	#overflow: { refit(): void } | undefined;
-	readonly controller = new ViewerController(createWorkerParser());
+	// Edits measure text (TEXTWIDTH) with the host's `fonts` too: the request carries them.
+	readonly controller = new ViewerController(
+		createWorkerParser(),
+		undefined,
+		createWorkerEditor(undefined, undefined, () => this.#hostFonts.option),
+	);
 	#root: ShadowRoot;
 	#disposeInputs: () => void;
 	#viewport: HTMLDivElement;

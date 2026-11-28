@@ -3,9 +3,13 @@ export { snapshotEdits } from 'ooxml-core/visio/ui';
 import type { VisioDocument, VisioEdit } from 'ooxml-core/visio';
 import type { EditDiagnostic } from 'ooxml-core/visio/ui';
 import { MAX_INPUT_BYTES } from 'ooxml-core/visio/ui';
+import type { HostFontsOption } from '../fonts/host-font-keys';
+import type { WorkerFonts } from './worker-fonts';
 export interface EditWorkerRequest {
 	bytes: ArrayBuffer;
 	edits: readonly VisioEdit[];
+	/** The host's fonts, so the edit measures text with them (`worker-fonts.ts`). */
+	fonts?: WorkerFonts;
 }
 export interface EditTransactionResult {
 	bytes: Uint8Array;
@@ -16,16 +20,25 @@ export interface EditTransactionResult {
 export type CancellableEditor = ((
 	bytes: Uint8Array,
 	edits: readonly VisioEdit[],
-) => Promise<EditTransactionResult>) & { cancel?: () => void };
+) => Promise<EditTransactionResult>) & {
+	cancel?: () => void;
+	/** A second editor with the same worker and fonts (a live preview's, so it never cancels this). */
+	fork?: () => CancellableEditor;
+};
 export interface EditWorkerLike {
 	onmessage: ((event: MessageEvent) => void) | null;
 	onerror: ((event: ErrorEvent) => void) | null;
 	postMessage(message: EditWorkerRequest, transfer: Transferable[]): void;
 	terminate(): void;
 }
+/**
+ * An editor that runs each edit in a fresh worker. `fonts` gives the host's `fonts` option at the
+ * time of an edit, which the request carries (that code loads only when there are some).
+ */
 export function createWorkerEditor(
 	factory?: () => EditWorkerLike,
 	timeoutMs = 20_000,
+	fonts?: () => HostFontsOption,
 ): CancellableEditor {
 	const create =
 		factory ??
@@ -46,6 +59,13 @@ export function createWorkerEditor(
 			return Promise.reject(error);
 		}
 		const copy = Uint8Array.from(bytes);
+		const host = fonts?.();
+		const prepared = host?.length
+			? import('./worker-fonts').then(
+					(module) => module.workerFonts(host, commands, globalThis.document),
+					() => undefined,
+				)
+			: undefined;
 		return new Promise((resolve, reject) => {
 			let worker: EditWorkerLike;
 			try {
@@ -119,13 +139,24 @@ export function createWorkerEditor(
 					finish(cause instanceof Error ? cause : new Error(String(cause)));
 				}
 			};
-			try {
-				worker.postMessage({ bytes: copy.buffer, edits: commands }, [copy.buffer]);
-			} catch (cause) {
-				finish(cause instanceof Error ? cause : new Error(String(cause)));
-			}
+			const post = (hostFonts?: WorkerFonts) => {
+				if (settled) return;
+				try {
+					const transfer: Transferable[] = [copy.buffer];
+					for (const file of hostFonts?.files ?? [])
+						if ('data' in file) transfer.push(file.data.buffer);
+					const request: EditWorkerRequest = { bytes: copy.buffer, edits: commands };
+					if (hostFonts) request.fonts = hostFonts;
+					worker.postMessage(request, transfer);
+				} catch (cause) {
+					finish(cause instanceof Error ? cause : new Error(String(cause)));
+				}
+			};
+			if (prepared) void prepared.then(post);
+			else post();
 		});
 	};
 	edit.cancel = () => cancel?.();
+	edit.fork = () => createWorkerEditor(factory, timeoutMs, fonts);
 	return edit;
 }

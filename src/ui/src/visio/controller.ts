@@ -742,8 +742,10 @@ export class ViewerController {
 			state.document?.format !== 'vsdx'
 		)
 			return sink(undefined);
+		// Its own worker editor (so a preview never cancels a real edit), with the same host fonts.
 		this.#previewEditor ??=
-			typeof this.editor.cancel === 'function' ? createWorkerEditor() : this.editor;
+			this.editor.fork?.() ??
+			(typeof this.editor.cancel === 'function' ? createWorkerEditor() : this.editor);
 		let document: VisioDocument | undefined;
 		try {
 			const result = await this.#previewEditor(Uint8Array.from(snapshot!.bytes), commands);

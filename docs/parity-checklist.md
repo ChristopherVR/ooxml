@@ -76,10 +76,17 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       registered before the first layout through the shared `createHostFonts`
       (`src/ui/src/fonts/host-fonts.ts`), laid out again when it changes, and used by the PDF
       export and print (a print frame takes `FontFace` entries into its own set,
-      `src/ui/src/fonts/frame-fonts.ts`). Evidence: `src/ui/src/fonts/host-fonts.test.ts`, each
+      `src/ui/src/fonts/frame-fonts.ts`), and by Visio's edit worker for `TEXTWIDTH`
+      (`src/ui/src/visio/worker-fonts.ts`). Evidence: `src/ui/src/fonts/host-fonts.test.ts`, each
       product's `host-fonts` tests, each viewer's binding tests, `e2e/docx/host-fonts.spec.ts` (the
-      editor's Print Layout lines equal the Node layout's with the same file) and
-      `e2e/xlsx/host-fonts-print.spec.ts` (Print Preview and Print draw with a host `FontFace`).
+      editor's Print Layout lines equal the Node layout's with the same file),
+      `e2e/xlsx/host-fonts-print.spec.ts` (Print Preview and Print draw with a host `FontFace`) and
+      `e2e/visio/host-fonts-textwidth.spec.ts` (an edited shape's `TEXTWIDTH` is the width the page
+      measures, from bytes and from a `FontFace`).
+- [ ] **P3** Visio's edit worker measures text in a host `FontFace` family only for printable
+      ASCII, Latin-1, Latin Extended-A, common punctuation and the characters the edit itself
+      carries (the page measures the advances; a `FontFace` cannot be posted to a worker); other
+      text in that family keeps its saved size. Byte and URL entries are measured for any text.
 
 | Capability    | Word         | Excel        | PowerPoint                 | Visio                 |
 | ------------- | ------------ | ------------ | -------------------------- | --------------------- |

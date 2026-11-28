@@ -397,7 +397,7 @@ every PowerPoint binding (unset by default, so it registers nothing) adds the fo
 supplies to the editor's page. Byte entries (`{ family, data }`), `data:` and `blob:` URLs and
 `FontFace` objects make no request; a `{ family, src }` entry with an `http(s):` URL is fetched
 by the browser from the server the host names, when the option is set (and again by a print frame
-while it prints). Nothing is sent to anyone else and nothing is kept on the device: the faces leave
+while it prints, and by Visio's edit worker for each edit, usually from the HTTP cache). Nothing is sent to anyone else and nothing is kept on the device: the faces leave
 the page when the option changes or the editor is removed. Word's, PowerPoint's and Visio's PDF
 exports embed the byte and local URL entries in the PDF the user saves. Every product's webfont
 lookup skips the families the option names from the moment it is set, whether or not their files

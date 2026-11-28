@@ -84,8 +84,16 @@ What each product does with them:
 - **Visio**: a loaded drawing is shown once the faces are registered; a `document` model draws
   at once and redraws when they load. File > Export > PDF embeds the byte and local URL entries
   ahead of the deprecated PDF-only `pdfFonts`, and File > Print adds every entry, `FontFace`s
-  included, to its print frame's set (below). The edit worker's `TEXTWIDTH` measurement does not
-  see them.
+  included, to its print frame's set (below). Edits run in a worker, whose font set sees none of
+  the page's faces, so each edit request carries them (`visio/worker-fonts.ts`): byte and URL
+  entries are registered in the worker's own set, where its canvas measures `TEXTWIDTH` and
+  `TEXTHEIGHT` with them, and since a `FontFace` cannot be posted to a worker, the page measures
+  each character's unkerned advance in it (printable ASCII, Latin-1, Latin Extended-A, common
+  punctuation and the characters the edit carries) and the worker adds them up, as Visio's
+  `TEXTWIDTH` does (`e2e/visio/host-fonts-textwidth.spec.ts`: both give the width the page
+  measures). Text in a `FontFace` family with other characters is not measured, and the shape
+  keeps its saved size; pass bytes to cover every character. A URL entry is fetched again by the
+  worker (usually from the HTTP cache), at most `HOST_FONTS_WAIT_MS` per edit.
 - **PowerPoint**: see "Supplied by the host" below.
 
 A `FontFace` holds no bytes the page can read back, so it cannot be written into a print frame

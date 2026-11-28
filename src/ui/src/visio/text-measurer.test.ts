@@ -61,3 +61,34 @@ describe('canvas text measurer', () => {
 		expect(measurer.width('abcd', style('Known', { textCase: 'small-caps' }))).toBeUndefined();
 	});
 });
+
+describe("the page's advances for a host FontFace (#446)", () => {
+	const advances = [
+		{ family: 'Host Face', bold: false, italic: false, widths: { a: 0.5, b: 0.25 } },
+		{ family: 'Host Face', bold: true, italic: false, widths: { a: 0.75, b: 0.5 } },
+	];
+
+	it('adds them up for the family and style they cover, before asking the canvas', () => {
+		const context = canvas();
+		const measurer = createCanvasTextMeasurer(context, advances);
+		expect(measurer.width('abba', style('host face'))! * 72).toBeCloseTo(1.5 * 12, 6);
+		expect(measurer.width('ab', style('Host Face', { bold: true }))! * 72).toBeCloseTo(
+			1.25 * 12,
+			6,
+		);
+		expect(measurer.width('ab', style('Host Face', { letterSpacing: 1 / 72 }))! * 72).toBeCloseTo(
+			0.75 * 12 + 2,
+			6,
+		);
+		// A character or style they do not cover is the canvas's to measure (here: a missing family).
+		expect(measurer.width('abc', style('Host Face'))).toBeUndefined();
+		expect(measurer.width('ab', style('Host Face', { italic: true }))).toBeUndefined();
+		expect(context.kerning).toEqual(expect.arrayContaining(['none']));
+	});
+
+	it('measures with them where the worker has no canvas', () => {
+		const measurer = createCanvasTextMeasurer(null, advances);
+		expect(measurer.width('ab', style('Host Face'))! * 72).toBeCloseTo(0.75 * 12, 6);
+		expect(measurer.width('ab', style('Known'))).toBeUndefined();
+	});
+});

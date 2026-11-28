@@ -162,3 +162,37 @@ it('bounds and snapshots geometry commands without cloning arbitrary extras', as
 	worker.onmessage?.({ data: response() } as MessageEvent);
 	await pending;
 });
+it("sends the host's byte and URL fonts with each edit, and the fork sends them too (#446)", async () => {
+	const workers = [fake(), fake()];
+	const factory = vi.fn(() => workers.shift()!);
+	const shared = new Uint8Array([9, 0, 1, 0, 0, 7]);
+	const data = shared.subarray(1, 5);
+	let fonts: { family: string; data?: Uint8Array; src?: string }[] = [
+		{ family: 'Acme', data },
+		{ family: 'Hosted', src: 'https://fonts.host.example/hosted.woff2' },
+		{ family: 'Bad"Name', data },
+	];
+	const edit = createWorkerEditor(factory, 20_000, () => fonts as never);
+	const first = workers[0]!;
+	const pending = edit(new Uint8Array([1]), [command]);
+	await vi.waitFor(() => expect(first.postMessage).toHaveBeenCalledOnce());
+	const [sent, transfer] = vi.mocked(first.postMessage).mock.calls[0]!;
+	expect(sent.fonts?.files.map((file) => file.family)).toEqual(['Acme', 'Hosted']);
+	const bytes = (sent.fonts!.files[0] as { data: Uint8Array }).data;
+	// A right-sized copy of the file alone, transferred with the drawing.
+	expect([...bytes]).toEqual([0, 1, 0, 0]);
+	expect(bytes.buffer.byteLength).toBe(4);
+	expect(transfer).toEqual([sent.bytes, bytes.buffer]);
+	expect(sent.fonts?.advances).toEqual([]);
+	first.onmessage?.({ data: response() } as MessageEvent);
+	await pending;
+
+	// The live preview's editor carries the option as it is at its edit.
+	fonts = [];
+	const preview = edit.fork!();
+	const second = workers[0]!;
+	const previewing = preview(new Uint8Array([1]), [command]);
+	expect(vi.mocked(second.postMessage).mock.calls[0]![0].fonts).toBeUndefined();
+	second.onmessage?.({ data: response() } as MessageEvent);
+	await previewing;
+});
