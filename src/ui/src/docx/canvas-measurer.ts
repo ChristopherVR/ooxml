@@ -90,7 +90,11 @@ export function createCanvasMeasurer(): TextMeasurer {
 			const width =
 				measure(c).widthPerPx(text, (sizePx) => fontString(font, sizePx), {
 					kerning: font.kerning ?? 'auto',
-					...(font.ligatures !== undefined && { ligatures: ligatureCss(font.ligatures) }),
+					// Word joins no ligatures unless a run asks for them (w14:ligatures, #444).
+					ligatures:
+						font.ligatures === undefined || font.ligatures === 'none'
+							? 'none'
+							: ligatureCss(font.ligatures),
 					...(font.smallCaps && { smallCaps: true }),
 				}) * font.sizePx;
 			if (widthCache.size >= 20000) widthCache.delete(widthCache.keys().next().value!);

@@ -6,6 +6,12 @@
  * once at {@link REFERENCE_FONT_PX}, divided by the size the browser actually drew it at, and
  * scaled: advances are linear in the size, and at this size no rounding shows.
  *
+ * It also measures without ligatures, which Word applies only when a run asks for them (#444).
+ * A canvas has no ligature selector: `textRendering = 'optimizeSpeed'` turns off the standard,
+ * contextual, discretionary and historical ligatures (what `font-variant-ligatures: none` does)
+ * in Chromium and WebKit, and Firefox ignores it, so a probe per face checks the canvas against a
+ * span before trusting it, and a span measures where it does not hold.
+ *
  * @module fonts/reference-measure
  */
 
@@ -23,7 +29,7 @@ export interface ReferenceMeasureContext {
 export interface ReferenceMeasureOptions {
 	/** `font-kerning`; the browser's default (`auto`) when omitted. */
 	kerning?: 'auto' | 'normal' | 'none';
-	/** A `font-variant-ligatures` value, measured with a span; the browser's default when omitted. */
+	/** A `font-variant-ligatures` value; the browser's default ligatures apply when omitted. */
 	ligatures?: string;
 	smallCaps?: boolean;
 }
@@ -42,18 +48,28 @@ export interface ReferenceTextMeasurer {
 	): number;
 }
 
+/** Pairs most Latin fonts with ligatures join: one of them shows whether a canvas drops them. */
+const LIGATURE_PROBE = 'ffi ffl ff fi fl ft fb fh fj fk tt ti tf st ct Th';
+/** A span's width is in 1/64 px layout units. */
+const SPAN_TOLERANCE_PX = 1 / 32;
+
 /**
  * A measurer over `context`. `doc` supplies the span that measures what a canvas cannot (chosen
- * ligatures, small caps); without it the canvas measures everything.
+ * ligatures, small caps, and every ligature-free width where `optimizeSpeed` does not hold);
+ * without it the canvas measures everything.
  */
 export function createReferenceTextMeasurer(
 	context: ReferenceMeasureContext,
 	doc?: Document,
 ): ReferenceTextMeasurer {
 	let referencePx: number | undefined;
-	const canvasWidth = (text: string, font: string, kerning: string) => {
+	// Whether `optimizeSpeed` drops ligatures in this engine, once a face has shown it either way.
+	let canvasDropsLigatures: boolean | undefined;
+	const faces = new Map<string, boolean>();
+	const canvasWidth = (text: string, font: string, kerning: string, noLigatures: boolean) => {
 		context.font = font;
 		if ('fontKerning' in context) context.fontKerning = kerning;
+		if ('textRendering' in context) context.textRendering = noLigatures ? 'optimizeSpeed' : 'auto';
 		return context.measureText(text).width;
 	};
 	const spanWidth = (text: string, font: string, options: ReferenceMeasureOptions) => {
@@ -72,25 +88,43 @@ export function createReferenceTextMeasurer(
 			span.remove();
 		}
 	};
+	const dropsLigatures = (font: string): boolean => {
+		if (canvasDropsLigatures !== undefined) return canvasDropsLigatures;
+		if (!('textRendering' in context)) return (canvasDropsLigatures = false);
+		const known = faces.get(font);
+		if (known !== undefined) return known;
+		const none = spanWidth(LIGATURE_PROBE, font, { kerning: 'none', ligatures: 'none' });
+		const fast = canvasWidth(LIGATURE_PROBE, font, 'none', true);
+		const holds = Math.abs(fast - none) <= SPAN_TOLERANCE_PX;
+		if (!holds) canvasDropsLigatures = false;
+		// The face joins a probe pair and the canvas undid it: the engine honours optimizeSpeed.
+		else if (Math.abs(canvasWidth(LIGATURE_PROBE, font, 'none', false) - none) > SPAN_TOLERANCE_PX)
+			canvasDropsLigatures = true;
+		if (faces.size >= 256) faces.delete(faces.keys().next().value!);
+		faces.set(font, holds);
+		return holds;
+	};
 	return {
 		get referencePx() {
 			if (referencePx !== undefined) return referencePx;
 			const probe = 'MMMMMMMMMM';
-			const small = canvasWidth(probe, '1000px serif', 'none');
-			const large = canvasWidth(probe, `${REFERENCE_FONT_PX}px serif`, 'none');
+			const small = canvasWidth(probe, '1000px serif', 'none', false);
+			const large = canvasWidth(probe, `${REFERENCE_FONT_PX}px serif`, 'none', false);
 			const drawn = small > 0 && large > 0 ? Math.round((large / small) * 1000) : NaN;
 			referencePx = Number.isFinite(drawn) && drawn < REFERENCE_FONT_PX ? drawn : REFERENCE_FONT_PX;
 			return referencePx;
 		},
 		widthPerPx(text, fontAt, options = {}) {
 			const font = fontAt(REFERENCE_FONT_PX);
+			const kerning = options.kerning ?? 'auto';
+			const none = options.ligatures === 'none';
 			const span =
 				doc?.body !== undefined &&
 				doc.body !== null &&
-				(options.smallCaps || options.ligatures !== undefined);
-			const width = span
-				? spanWidth(text, font, options)
-				: canvasWidth(text, font, options.kerning ?? 'auto');
+				(options.smallCaps ||
+					(options.ligatures !== undefined && !none) ||
+					(none && !dropsLigatures(font)));
+			const width = span ? spanWidth(text, font, options) : canvasWidth(text, font, kerning, none);
 			return width / this.referencePx;
 		},
 	};

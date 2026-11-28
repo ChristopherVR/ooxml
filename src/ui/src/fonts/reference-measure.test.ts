@@ -89,3 +89,32 @@ describe('reference-size measurement (#445)', () => {
 		expect(canvas.measured).not.toContain('attulit');
 	});
 });
+
+describe('measuring without ligatures (#444)', () => {
+	it('uses the canvas where optimizeSpeed drops them (Chromium, WebKit)', () => {
+		mockSpans(chromium);
+		const canvas = context(chromium);
+		const measurer = createReferenceTextMeasurer(canvas, document);
+		expect(measurer.widthPerPx('mattis attulit', arial, { ligatures: 'none' }) * 16).toBeCloseTo(
+			naturalWidth('mattis attulit', 16, false),
+			9,
+		);
+		expect(canvas.measured).toContain('mattis attulit');
+		// The browser default still joins them.
+		expect(measurer.widthPerPx('mattis', arial) * 16).toBeCloseTo(
+			naturalWidth('mattis', 16, true),
+			9,
+		);
+	});
+
+	it('falls back to a span where the canvas ignores optimizeSpeed (Firefox)', () => {
+		mockSpans(firefox);
+		const canvas = context(firefox);
+		const measurer = createReferenceTextMeasurer(canvas, document);
+		expect(measurer.widthPerPx('mattis attulit', arial, { ligatures: 'none' }) * 16).toBeCloseTo(
+			naturalWidth('mattis attulit', 16, false),
+			3,
+		);
+		expect(canvas.measured).not.toContain('mattis attulit');
+	});
+});

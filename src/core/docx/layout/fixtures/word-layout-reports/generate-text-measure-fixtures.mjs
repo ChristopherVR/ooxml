@@ -1,5 +1,5 @@
-// Regenerates the text measurement fixtures of #445 from the paragraphs quoted in the issue
-// (the reporter attached no Word files). Run: node generate-text-measure-fixtures.mjs
+// Regenerates the text measurement fixtures of #444 and #445 from the paragraphs quoted in those
+// issues (the reporter attached no Word files). Run: node generate-text-measure-fixtures.mjs
 import { writeFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 
@@ -44,6 +44,12 @@ async function build(name, body) {
 		await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }),
 	);
 }
+
+// #444: Calibri 12 pt full of "tt", "ff" and "ti", with and without an explicit "none".
+const ligatures = (extra) =>
+	`<w:p><w:pPr><w:ind w:right="1406"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="24"/><w:lang w:val="en-US"/>${extra}</w:rPr><w:t>Lorem ipsum mattis sagittis efficitur attulit officia mattis sagittis efficitur mattis ipsum lorem.</w:t></w:r></w:p>`;
+await build('issue-444-ligatures-default', ligatures(''));
+await build('issue-444-ligatures-none-control', ligatures('<w14:ligatures w14:val="none"/>'));
 
 // #445: seven Arial paragraphs whose right indent steps by one twip across a line-break threshold.
 const sweep = (halfPoints, firstIndent) =>

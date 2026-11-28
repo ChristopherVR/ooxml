@@ -126,8 +126,8 @@ function styleFragment(
 	if (fragment.background) el.style.backgroundColor = fragment.background;
 	if (fragment.mergeField) el.dataset.mergeField = '';
 	if (fragment.smallCaps) el.style.fontVariantCaps = 'small-caps';
-	if (fragment.ligatures !== undefined)
-		el.style.fontVariantLigatures = ligatureCss(fragment.ligatures);
+	// Drawn with the ligatures it was measured with: none unless the run asks (#444).
+	el.style.fontVariantLigatures = ligatureCss(fragment.ligatures ?? 'none');
 	const lines = [fragment.underline && 'underline', fragment.strike && 'line-through'].filter(
 		Boolean,
 	);

@@ -59,8 +59,9 @@ export function runFormattingCss(
 	if (lines.length) css.push(`text-decoration-line:${lines.join(' ')}`);
 	if (formatting.caps) css.push('text-transform:uppercase');
 	else if (direct.caps) css.push('text-transform:none');
-	if (formatting.smallCaps) css.push('font-variant:small-caps');
-	else if (direct.smallCaps) css.push('font-variant:normal');
+	// The longhand: the font-variant shorthand would turn the run's ligatures back on (#444).
+	if (formatting.smallCaps) css.push('font-variant-caps:small-caps');
+	else if (direct.smallCaps) css.push('font-variant-caps:normal');
 	if (formatting.fontSize) css.push(`font-size:${formatting.fontSize * (script ? 0.65 : 1)}pt`);
 	if (formatting.verticalAlign && direct.verticalAlign === undefined)
 		css.push(

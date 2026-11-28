@@ -49,6 +49,8 @@
 		Carlito,
 		Arial,
 		sans-serif;
+	/* Word joins no ligatures unless a run asks for them (w14:ligatures). */
+	font-variant-ligatures: none;
 	zoom: var(--dve-zoom, 1);
 }
 .dve-paper .ProseMirror {
@@ -256,6 +258,7 @@
 		10pt/1.35 Calibri,
 		Arial,
 		sans-serif;
+	font-variant-ligatures: none;
 }
 .dve-header {
 	border-bottom: 1px dashed var(--line);
@@ -285,6 +288,7 @@
 		10pt/1.35 Calibri,
 		Arial,
 		sans-serif;
+	font-variant-ligatures: none;
 }
 .dve-notes-heading {
 	margin: 0 0 6px;

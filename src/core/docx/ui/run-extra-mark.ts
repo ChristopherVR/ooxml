@@ -63,7 +63,7 @@ function extraRunStyle(props: ExtraRunProperties): string {
 	const css: string[] = [];
 	if (props.ligatures) css.push(ligatureStyle(props.ligatures));
 	if (props.caps) css.push('text-transform:uppercase');
-	if (props.smallCaps) css.push('font-variant:small-caps');
+	if (props.smallCaps) css.push('font-variant-caps:small-caps');
 	const decorations: string[] = [];
 	if (props.underlineStyle) decorations.push('underline');
 	if (props.doubleStrike) decorations.push('line-through');

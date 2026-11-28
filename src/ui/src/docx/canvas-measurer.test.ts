@@ -77,6 +77,22 @@ it('measures 11 pt text at 14.6667 px, not the 14.66 px the browser draws (#445)
 	);
 });
 
+it('measures a run without w14:ligatures without ligatures, as Word draws it (#444)', () => {
+	mockBrowser();
+	const measurer = createCanvasMeasurer();
+	const text = 'mattis attulit';
+	const font = { family: 'Calibri', sizePx: 16 };
+	expect(measurer.widthOf(text, font)).toBeCloseTo(widthAt(text, 16, false), 6);
+	expect(measurer.widthOf(text, { ...font, ligatures: 'none' })).toBeCloseTo(
+		widthAt(text, 16, false),
+		6,
+	);
+	expect(measurer.widthOf(text, { ...font, ligatures: 'standard' })).toBeCloseTo(
+		widthAt(text, 16, true),
+		3,
+	);
+});
+
 it('measures line heights without whole-pixel rounding (#383)', () => {
 	mockBrowser();
 	const font = { family: 'Century Gothic', sizePx: 40 / 3 };

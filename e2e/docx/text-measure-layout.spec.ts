@@ -25,6 +25,28 @@ async function firstLineEnds(page: Page, name: string): Promise<string[]> {
 	return texts.filter((text) => text.startsWith('Lorem')).map((text) => text.split(/\s+/).at(-1)!);
 }
 
+test('a run without w14:ligatures is measured without ligatures, like Word (#444)', async ({
+	page,
+}) => {
+	// Word 16 ends line 1 at "efficitur" in both files: its default is no ligatures.
+	expect(await firstLineEnds(page, 'issue-444-ligatures-default')).toEqual(['efficitur']);
+	// Drawn as measured: without the "tti" and "ffi" ligatures.
+	const drawn = await page
+		.locator('docx-editor .dve-print-line span')
+		.filter({ hasText: 'efficitur' })
+		.first()
+		.evaluate((span) => getComputedStyle(span).fontVariantLigatures);
+	expect(drawn).toBe('none');
+	const editor = page.locator('docx-editor');
+	await editor.getByRole('combobox', { name: 'Layout view', exact: true }).selectOption('draft');
+	const editing = await editor.locator('.dve-paper .ProseMirror').evaluate((root) => {
+		const text = document.createTreeWalker(root, NodeFilter.SHOW_TEXT).nextNode();
+		return getComputedStyle(text!.parentElement!).fontVariantLigatures;
+	});
+	expect(editing).toBe('none');
+	expect(await firstLineEnds(page, 'issue-444-ligatures-none-control')).toEqual(['efficitur']);
+});
+
 test('11 pt text is measured at 14.6667 px, not 14.66 px, like Word (#445)', async ({ page }) => {
 	// Right indents 560 to 566 twips: Word keeps "labore" on line 1 at 560 and 561 only.
 	expect(await firstLineEnds(page, 'issue-445-font-size-11pt')).toEqual([
