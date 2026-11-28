@@ -76,11 +76,14 @@ export {
  * fallback gets its outline. Until they are looked up the embedded fonts
  * belong to their deck: the release {@link registerEmbeddedFonts} returns
  * drops the ones never looked up (see `glyph-outline-font-registration.ts`).
- * Bytes a page no longer has (a host font removed from the `fonts` option)
- * leave with {@link GlyphOutlineFontCache.unregisterFontBytes}, parsed or still
- * waiting for the parser; when they were the key's font, lookups miss again,
- * so a repaint traces the glyph the browser now draws (or uses a file
- * registered later), and the listeners are told. Other files for the key stay.
+ * Every {@link GlyphOutlineFontCache.registerFontBytes} of a file is an owner
+ * of it (two viewers on one page may hand over the same host font), and each
+ * {@link GlyphOutlineFontCache.unregisterFontBytes} releases one: a file leaves
+ * only with its last owner, parsed or still waiting for the parser. When it was
+ * the key's font, the key falls back to its newest remaining file, then to the
+ * deck's embedded font for that face (the one parsed before the file came, or
+ * one of a deck still registered, read again), and otherwise lookups miss again, so a repaint traces the glyph
+ * the browser now draws; the listeners are told.
  * {@link GlyphOutlineFontCache.notifyFontsChanged} tells the listeners that the
  * page's faces changed (host fonts added or removed), so glyphs traced from the
  * browser's rendering are drawn again. A drawn glyph thus never keeps the
@@ -90,6 +93,12 @@ export class GlyphOutlineFontCache {
 	private readonly fonts = new Map<string, Font>();
 	// The file each parsed font came from, so `unregisterFontBytes` drops only its own.
 	private readonly sources = new Map<string, Uint8Array>();
+	// The files `registerFontBytes` took per key, oldest first, each with its owner count.
+	private readonly files = new Map<string, Array<{ bytes: Uint8Array; owners: number }>>();
+	// A key's parsed embedded font, which comes back when the key's last file leaves.
+	private readonly embeddedFonts = new Map<string, Font>();
+	// The registered decks' font lists and their owner counts, for that same fallback.
+	private readonly decks = new Map<readonly PptxEmbeddedFont[], number>();
 	private readonly attempted = new Set<string>();
 	/**
 	 * Registered embedded candidates per key, in registration order and grouped
@@ -217,7 +226,21 @@ export class GlyphOutlineFontCache {
 		if (needed) {
 			this.resolveMissedOrLoad();
 		}
-		return release;
+		this.decks.set(fonts, (this.decks.get(fonts) ?? 0) + 1);
+		let released = false;
+		return () => {
+			if (released) {
+				return;
+			}
+			released = true;
+			release();
+			const owners = (this.decks.get(fonts) ?? 1) - 1;
+			if (owners > 0) {
+				this.decks.set(fonts, owners);
+			} else {
+				this.decks.delete(fonts);
+			}
+		};
 	}
 
 	/**
@@ -235,6 +258,16 @@ export class GlyphOutlineFontCache {
 		if (bytes.length < 4) {
 			this.attempted.add(key);
 			return false;
+		}
+		const files = this.files.get(key) ?? [];
+		const index = files.findIndex((file) => sameBytes(file.bytes, bytes));
+		// The same file again is one more owner, and the newest file for the key.
+		const [file = { bytes, owners: 0 }] = index >= 0 ? files.splice(index, 1) : [];
+		file.owners += 1;
+		files.push(file);
+		this.files.set(key, files);
+		if (this.fonts.has(key) && sameBytes(this.sources.get(key), bytes)) {
+			return true;
 		}
 		if (!isOpenTypeFontParserReady()) {
 			this.addPendingBytes(key, bytes);
@@ -258,6 +291,15 @@ export class GlyphOutlineFontCache {
 	/** Forget a file {@link registerFontBytes} took; true when it was the key's font (see the class note). */
 	unregisterFontBytes(family: string, bold: boolean, italic: boolean, bytes: Uint8Array): boolean {
 		const key = cacheKey(family, bold, italic);
+		const files = this.files.get(key) ?? [];
+		const file = files.find((candidate) => sameBytes(candidate.bytes, bytes));
+		if (!file || --file.owners > 0) {
+			return false;
+		}
+		files.splice(files.indexOf(file), 1);
+		if (!files.length) {
+			this.files.delete(key);
+		}
 		const waiting = this.pendingBytes.get(key);
 		const index = waiting?.findIndex((candidate) => sameBytes(candidate, bytes)) ?? -1;
 		if (index >= 0 && waiting!.splice(index, 1) && !waiting!.length) {
@@ -269,7 +311,19 @@ export class GlyphOutlineFontCache {
 		this.fonts.delete(key);
 		this.sources.delete(key);
 		this.attempted.delete(key);
-		this.missed.add(key);
+		for (let i = files.length - 1; i >= 0 && !this.fonts.has(key); i -= 1) {
+			this.parseInto(key, files[i]!.bytes);
+		}
+		const embedded = this.fonts.has(key)
+			? undefined
+			: (this.embeddedFonts.get(key) ?? this.deckFont(key));
+		if (embedded) {
+			this.fonts.set(key, embedded);
+			this.attempted.add(key);
+		}
+		if (!this.fonts.has(key)) {
+			this.missed.add(key);
+		}
 		this.notify();
 		return true;
 	}
@@ -277,6 +331,28 @@ export class GlyphOutlineFontCache {
 	/** Repaint: the page's faces changed, so traced glyphs differ (see the class note). */
 	notifyFontsChanged(): void {
 		this.notify();
+	}
+
+	// The first trusted font a registered deck embeds for `key`, decoded and parsed now.
+	private deckFont(key: string): Font | undefined {
+		for (const list of this.decks.keys()) {
+			for (const font of list) {
+				if (!font.name || cacheKey(font.name, Boolean(font.bold), Boolean(font.italic)) !== key) {
+					continue;
+				}
+				const clear = isEmbeddedTypefaceTrusted(list, font.name)
+					? resolveEmbeddedFontClearBytes(font)
+					: undefined;
+				try {
+					if (clear && clear.length >= 4) {
+						return parseOpenTypeFont(toArrayBuffer(clear));
+					}
+				} catch {
+					// Unparseable: the next deck may hold a usable file.
+				}
+			}
+		}
+		return undefined;
 	}
 
 	/** Parse `bytes` for `key`; on failure the font already set for `key` stays. */
@@ -325,7 +401,6 @@ export class GlyphOutlineFontCache {
 	private resolvePending(key: string): void {
 		const bytes = this.pendingBytes.get(key);
 		this.pendingBytes.delete(key);
-		const embedded = this.pendingEmbedded.take(key);
 		if (bytes) {
 			for (let i = bytes.length - 1; i >= 0; i -= 1) {
 				if (this.parseInto(key, bytes[i]!)) {
@@ -333,7 +408,7 @@ export class GlyphOutlineFontCache {
 				}
 			}
 		}
-		for (const { font, list } of embedded ?? []) {
+		for (const { font, list } of this.pendingEmbedded.take(key) ?? []) {
 			if (!isEmbeddedTypefaceTrusted(list, font.name)) {
 				continue;
 			}
@@ -342,7 +417,10 @@ export class GlyphOutlineFontCache {
 			if (clear && clear.length >= 4) {
 				// Unparseable fonts (corrupt, or an outline format opentype.js does
 				// not support) stay unset so the traced fallback applies.
-				this.parseInto(key, clear);
+				if (this.parseInto(key, clear)) {
+					this.embeddedFonts.set(key, this.fonts.get(key)!);
+					this.sources.delete(key);
+				}
 			}
 			return;
 		}

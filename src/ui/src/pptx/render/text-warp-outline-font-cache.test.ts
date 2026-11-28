@@ -38,6 +38,34 @@ function buildTestFont(): Font {
 	});
 }
 
+/** A font whose 'A' is a rectangle `width` units wide, so two files draw differently. */
+function rectangleFontBytes(width: number): Uint8Array {
+	const path = new Path();
+	path.moveTo(100, 0);
+	path.lineTo(100, 700);
+	path.lineTo(100 + width, 700);
+	path.lineTo(100 + width, 0);
+	path.close();
+	const font = new Font({
+		familyName: 'WarpOutlineTestFont',
+		styleName: 'Regular',
+		unitsPerEm: 1000,
+		ascender: 800,
+		descender: -200,
+		glyphs: [
+			new Glyph({ name: '.notdef', unicode: 0, advanceWidth: 650, path: new Path() }),
+			new Glyph({ name: 'A', unicode: 65, advanceWidth: 650, path }),
+		],
+	});
+	return new Uint8Array(font.toArrayBuffer());
+}
+
+/** The 'A' outline the cache gives WordArt, as JSON (`undefined` without a file or a canvas). */
+function outlineOf(cache: GlyphOutlineFontCache): string | undefined {
+	const lookup = createGlyphOutlineLookup(cache);
+	return JSON.stringify(lookup('A', { fontFamily: 'WarpOutlineTestFont', fontSizePx: 1000 }, 0, 0));
+}
+
 function testFontBytes(): Uint8Array {
 	return new Uint8Array(buildTestFont().toArrayBuffer());
 }
@@ -209,16 +237,67 @@ describe('the GlyphOutlineFontCache class', () => {
 			false,
 		);
 		expect(cache.get('WarpOutlineTestFont', false, false)).toBeDefined();
-		// The same file again is not a change either.
+		// The same file again is not a change either, but it is a second owner.
 		expect(cache.registerFontBytes('WarpOutlineTestFont', false, false, bytes.slice())).toBe(true);
 		await Promise.resolve();
 		expect(listener).not.toHaveBeenCalled();
+		expect(cache.unregisterFontBytes('WarpOutlineTestFont', false, false, bytes.slice())).toBe(
+			false,
+		);
+		expect(cache.get('WarpOutlineTestFont', false, false)).toBeDefined();
 		expect(cache.unregisterFontBytes('WarpOutlineTestFont', false, false, bytes.slice())).toBe(
 			true,
 		);
 		expect(cache.get('WarpOutlineTestFont', false, false)).toBeUndefined();
 		expect(cache.hasAttempted('WarpOutlineTestFont', false, false)).toBe(false);
 		await vi.waitFor(() => expect(listener).toHaveBeenCalledOnce());
+	});
+
+	it('falls back to the newest file left when the drawn one leaves', () => {
+		const cache = new GlyphOutlineFontCache();
+		const older = rectangleFontBytes(200);
+		cache.registerFontBytes('WarpOutlineTestFont', false, false, older);
+		cache.registerFontBytes('WarpOutlineTestFont', false, false, rectangleFontBytes(400));
+		expect(outlineOf(cache)).toContain('"x":500');
+		cache.unregisterFontBytes('WarpOutlineTestFont', false, false, rectangleFontBytes(400));
+		expect(outlineOf(cache)).toContain('"x":300');
+	});
+
+	it("brings the deck's embedded font back when a host file for its face leaves", () => {
+		const cache = new GlyphOutlineFontCache();
+		cache.registerEmbeddedFonts([
+			{ name: 'WarpOutlineTestFont', dataUrl: '', rawFontData: rectangleFontBytes(200) },
+		]);
+		expect(outlineOf(cache)).toContain('"x":300');
+		const host = rectangleFontBytes(400);
+		cache.registerFontBytes('WarpOutlineTestFont', false, false, host);
+		expect(outlineOf(cache)).toContain('"x":500');
+		cache.unregisterFontBytes('WarpOutlineTestFont', false, false, host);
+		expect(outlineOf(cache)).toContain('"x":300');
+	});
+
+	it('brings the embedded font back also when the host file came before the deck', () => {
+		const cache = new GlyphOutlineFontCache();
+		const host = rectangleFontBytes(400);
+		cache.registerFontBytes('WarpOutlineTestFont', false, false, host);
+		const release = cache.registerEmbeddedFonts([
+			{ name: 'WarpOutlineTestFont', dataUrl: '', rawFontData: rectangleFontBytes(200) },
+		]);
+		expect(outlineOf(cache)).toContain('"x":500');
+		cache.unregisterFontBytes('WarpOutlineTestFont', false, false, host);
+		expect(outlineOf(cache)).toContain('"x":300');
+
+		// A closed deck has no font to offer: the face is traced again (no canvas here).
+		const next = rectangleFontBytes(400);
+		cache.registerFontBytes('WarpOutlineTestFont', false, false, next);
+		release();
+		const later = new GlyphOutlineFontCache();
+		later.registerFontBytes('WarpOutlineTestFont', false, false, next);
+		later.registerEmbeddedFonts([
+			{ name: 'WarpOutlineTestFont', dataUrl: '', rawFontData: rectangleFontBytes(200) },
+		])();
+		later.unregisterFontBytes('WarpOutlineTestFont', false, false, next);
+		expect(outlineOf(later)).toBeUndefined();
 	});
 });
 

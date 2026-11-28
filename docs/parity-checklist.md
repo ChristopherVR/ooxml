@@ -1477,9 +1477,12 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** WordArt warps kept a removed host font's outlines until the page reloaded, and a new
       file for a face the outline cache already held did not repaint them (#446). The host fonts
       now swap their files in `GlyphOutlineFontCache` on every change (`unregisterFontBytes`,
-      `notifyFontsChanged`), which every binding repaints from. Evidence: "drops a removed face and
-      picks up a new one, and repaints the glyphs" in
-      `src/ui/src/pptx/render/host-fonts-controller.test.ts`.
+      `notifyFontsChanged`), which every binding repaints from. A file two viewers share leaves
+      with the last owner, and a face's embedded deck font comes back when its last host file
+      leaves. Evidence: "drops a removed face and picks up a new one, and repaints the glyphs" and
+      "keeps a file two viewers share until the last of them lets it go" in
+      `src/ui/src/pptx/render/host-fonts-controller.test.ts`, and the fallback cases in
+      `text-warp-outline-font-cache.test.ts`.
 
 ### Ribbon
 

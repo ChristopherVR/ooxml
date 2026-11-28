@@ -41,7 +41,7 @@ export { HOST_FONTS_WAIT_MS } from '../../fonts/host-fonts';
 /** What {@link createPptxHostFonts} needs from a binding's `GlyphOutlineFontCache`. */
 export interface HostFontOutlineCache {
 	registerFontBytes(family: string, bold: boolean, italic: boolean, bytes: Uint8Array): boolean;
-	/** Drop a file the page no longer has (`GlyphOutlineFontCache.unregisterFontBytes`). */
+	/** Release one registration of a file (`GlyphOutlineFontCache.unregisterFontBytes`). */
 	unregisterFontBytes?(family: string, bold: boolean, italic: boolean, bytes: Uint8Array): boolean;
 	/** Repaint glyphs traced from the browser's rendering (`notifyFontsChanged`). */
 	notifyFontsChanged?(): void;

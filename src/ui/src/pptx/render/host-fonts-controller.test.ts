@@ -212,6 +212,24 @@ describe('createPptxHostFonts and the WordArt outline cache', () => {
 		await vi.waitFor(() => expect(repaint).toHaveBeenCalled());
 		expect(cache.get('Brand', false, false)).toBeUndefined();
 	});
+
+	it('keeps a file two viewers share until the last of them lets it go', async () => {
+		vi.stubGlobal('FontFace', StubFace);
+		const cache = new GlyphOutlineFontCache();
+		const data = rectangleFont(200);
+		const first = createPptxHostFonts({ target: stubSet().set, outlineCache: cache });
+		const second = createPptxHostFonts({ target: stubSet().set, outlineCache: cache });
+		await first.update([{ family: 'Brand', data }]);
+		await second.update([{ family: 'Brand', data: data.slice() }]);
+		await vi.waitFor(() => expect(cache.get('Brand', false, false)).toBeDefined());
+		// Let both outline syncs finish before the first viewer goes.
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		first.dispose();
+		expect(cache.get('Brand', false, false)).toBeDefined();
+		second.dispose();
+		expect(cache.get('Brand', false, false)).toBeUndefined();
+	});
 });
 
 describe('waitForHostFonts', () => {
