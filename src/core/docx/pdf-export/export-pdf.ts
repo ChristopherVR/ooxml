@@ -255,11 +255,11 @@ export async function exportDocxPdf(
 		: supplied;
 	const files = new DocxPdfFontFiles(fonts, options.fontSubstitutions);
 	// The symbol fonts' glyph tables load with the export, not with the docx entry points.
-	const [symbols, { wordSymbolGlyph }] = await Promise.all([
+	const [symbols, extras] = await Promise.all([
 		import('../../text/symbol-fonts'),
-		import('./word-symbol-code'),
+		import('./pdf-text-extras'),
 	]);
-	const symbolGlyph = wordSymbolGlyph(symbols.symbolFontGlyph);
+	const symbolGlyph = extras.wordSymbolGlyph(symbols.symbolFontGlyph);
 	const fileMeasurer: FontFileMeasurer | undefined =
 		options.measurer || !files.faces.length
 			? undefined
@@ -309,9 +309,9 @@ export async function exportDocxPdf(
 		measurer,
 		report,
 		symbols,
-		await import('./pdf-missing-glyph-boxes'),
+		extras,
 	);
-	text.leaders = await import('./pdf-leader');
+	text.leaders = extras;
 	// Colour glyphs (emoji) load only with a supplied font that has colour layers.
 	if (text.fonts.fonts.some((face) => face.font.tables.has('COLR')))
 		text.colour = await import('./pdf-colour-glyphs');
