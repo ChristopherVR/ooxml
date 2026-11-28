@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VisioDocument } from 'ooxml-core/visio';
 import { prepareWebfonts, resetWebfontSessionCache } from '../fonts/webfonts';
 import { ViewerWebfonts } from './viewer-webfonts';
+import { ViewerHostFonts } from './viewer-host-fonts';
 
 const drawing = (fontFamily: string): VisioDocument =>
 	({
@@ -119,5 +120,21 @@ describe('ViewerWebfonts', () => {
 		await fonts.loadIfChanged(edited);
 		expect(prepare).toHaveBeenCalledTimes(2);
 		expect(document.getElementById(fonts.linkId)?.getAttribute('href')).toContain('Roboto');
+	});
+	it('requests no family the host fonts option names, while its file still loads (#446)', async () => {
+		const host = new ViewerHostFonts(
+			() => undefined,
+			() => undefined,
+		);
+		// Set as the drawing starts to load: the lookup must not wait for the face to settle.
+		host.option = [{ family: 'Calibri', src: 'https://fonts.host.example/calibri.woff2' }];
+		try {
+			const fonts = new ViewerWebfonts(() => document, quick);
+			fonts.option = { baseUrl: 'https://fonts.example.test/css2' };
+			expect(await fonts.load(drawing('Calibri'))).toBeUndefined();
+			expect(links()).toHaveLength(0);
+		} finally {
+			host.dispose();
+		}
 	});
 });

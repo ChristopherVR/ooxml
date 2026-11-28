@@ -21,6 +21,7 @@ import {
 	type WebfontRun,
 	type WebfontServeOptions,
 } from 'ooxml-core/text';
+import { isHostFontFamily } from './font-set-events';
 
 /**
  * How long a loaded document may wait for its webfonts before it is shown with stand-in faces:
@@ -110,7 +111,11 @@ export function webfontRunsKey(base: string, runs: readonly WebfontRun[]): strin
 	return `${base}\0${[...seen].sort().join('|')}`;
 }
 
-/** The families to look up: neither embedded nor installed (and not already resolved). */
+/**
+ * The families to look up: neither embedded nor installed (and not already resolved), nor named
+ * by a host's `fonts` option, which counts from the moment it is set, loaded or not
+ * (`font-set-events.ts`).
+ */
 export function selectWebfontCandidates(
 	families: Iterable<string>,
 	embedded: Iterable<string> = [],
@@ -119,7 +124,8 @@ export function selectWebfontCandidates(
 	return selectGoogleWebfontFamilies(
 		families,
 		embedded,
-		(family) => !resolvedFamilies.has(family) && isLocallyInstalled(family),
+		(family) =>
+			isHostFontFamily(family) || (!resolvedFamilies.has(family) && isLocallyInstalled(family)),
 	);
 }
 

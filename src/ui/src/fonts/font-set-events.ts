@@ -1,8 +1,9 @@
 /**
  * The dependency-free part of the host font code (`host-fonts.ts`): loading one face, the signal
- * that the faces of a `FontFaceSet` changed, and the bounded wait for host fonts. The reader's
- * Custom fonts pane (`custom-fonts.ts`) and the code that only listens or waits use this, so they
- * do not carry the host option's code (Excel loads that on first use).
+ * that the faces of a `FontFaceSet` changed, the bounded wait for host fonts, and the families the
+ * host names for the webfont lookup. The reader's Custom fonts pane (`custom-fonts.ts`), the
+ * webfont lookup and the code that only listens or waits use this, so they do not carry the host
+ * option's code (Excel loads that on first use).
  *
  * @module fonts/font-set-events
  */
@@ -76,3 +77,34 @@ export function hostFontsSettled(
 	);
 	return Promise.race([ready, timeout]).finally(() => clearTimeout(timer));
 }
+
+type NamedFonts = readonly ({ readonly family?: unknown } | null | undefined)[];
+
+/** The `fonts` option each owner (one editor's host fonts) named. */
+const named = new Map<object, NamedFonts>();
+/** A family as CSS matches it: without surrounding quotes, case-insensitive. */
+const familyKey = (family: unknown) =>
+	String(family)
+		.trim()
+		.replace(/^["']|["']$/g, '')
+		.toLowerCase();
+
+/**
+ * Record the families the host's `fonts` option names for `owner`, from the moment it is set;
+ * `null` or an empty list forgets them. The webfont lookup of every product skips them
+ * ({@link isHostFontFamily}, `selectWebfontCandidates`), so a family the host supplies is never
+ * requested from Google Fonts: not while its file loads (a canvas cannot tell a face that has not
+ * loaded yet from a missing one), not before Excel has loaded its registration code, and not when
+ * a URL entry outlasts the bounded wait. A family whose entry fails to load stays named: the host
+ * chose to supply it, so it falls back to the substitutes.
+ */
+export function nameHostFonts(owner: object, fonts: NamedFonts | null | undefined): void {
+	if (fonts?.length) named.set(owner, fonts);
+	else named.delete(owner);
+}
+
+/** Whether the `fonts` option of any editor on the page names `family`. */
+export const isHostFontFamily = (family: string): boolean =>
+	[...named.values()].some((fonts) =>
+		fonts.some((font) => !!font && familyKey(font.family) === familyKey(family)),
+	);

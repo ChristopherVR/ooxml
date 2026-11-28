@@ -7,12 +7,14 @@
  * the element stays disconnected, and come back when it is connected again. Printing gets the
  * byte entries as `@font-face` rules of the print document (`print.ts`), which has its own set.
  * The shared registration code loads on first use, so a workbook without host fonts never
- * downloads it.
+ * downloads it; the families are named for the webfont lookup at once
+ * (`fonts/font-set-events`), so none is requested from Google Fonts while that code loads.
  *
  * @module xlsx/host-fonts
  */
 import type { PdfFontFile } from 'ooxml-core/pdf/write';
 import type { HostFonts, HostFontsOption, HostFontsResult } from '../fonts/host-fonts';
+import { nameHostFonts } from '../fonts/font-set-events';
 
 const NOTHING: HostFontsResult = { changed: false, families: [], failed: [] };
 
@@ -94,6 +96,8 @@ export class XlsxHostFonts {
 	}
 
 	#register(value: HostFontsOption): void {
+		// Named at once, so the webfont lookup skips them while the code and the files still load.
+		nameHostFonts(this, value);
 		if (!this.#loading && !value?.length) return;
 		// Calls settle in order once the code has loaded, so the latest value wins.
 		this.#ready = this.#load()

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createWorkbook, putCell, type Workbook } from 'ooxml-core/xlsx';
 import { resetWebfontSessionCache } from '../fonts/webfonts';
 import { XlsxWebfonts } from './webfonts';
+import { XlsxHostFonts } from './host-fonts';
 
 const hosts: HTMLElement[] = [];
 
@@ -116,5 +117,24 @@ describe('XlsxWebfonts', () => {
 		await settle();
 		expect(decodeURIComponent(link()?.getAttribute('href') ?? '')).toContain('family=Roboto');
 		expect(remeasure).toHaveBeenCalledTimes(1);
+	});
+	it('requests no family the host fonts option names, before its file or code has loaded (#446)', async () => {
+		const workbook = createWorkbook();
+		const sheet = workbook.sheets[0]!;
+		workbook.styles.push({ ...workbook.styles[0]!, font: { name: 'Arial' } });
+		putCell(sheet, 0, 0, { value: 'Total', styleId: 1 });
+		const { fonts, link } = setup(workbook);
+		const host = new XlsxHostFonts({ host: document.createElement('div'), relayout: vi.fn() });
+		// A URL entry on a slow server: the lookup runs while it (and the registration code) loads.
+		host.option = [{ family: 'Arial', src: 'https://fonts.host.example/arial.woff2' }];
+		try {
+			fonts.option = { baseUrl: 'https://fonts.example/css2' };
+			await fonts.prepare(workbook);
+			const href = decodeURIComponent(link()?.getAttribute('href') ?? '');
+			expect(href).toContain('family=Carlito:');
+			expect(href).not.toContain('Arimo');
+		} finally {
+			host.option = null;
+		}
 	});
 });

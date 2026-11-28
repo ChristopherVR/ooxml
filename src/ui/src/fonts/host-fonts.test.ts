@@ -1,13 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-	createHostFonts,
+	createHostFonts as createRegistration,
 	FONT_SET_CHANGE_EVENT,
 	isFontSourceUrl,
 	mergePdfFonts,
 	onFontSetChange,
 	sameHostFonts,
 	type HostFont,
+	type HostFonts,
 } from './host-fonts';
+import { isHostFontFamily, nameHostFonts } from './font-set-events';
+import { selectWebfontCandidates } from './webfonts';
 
 /** A stub `FontFace` that loads at once, or fails for sources marked `bad`. */
 class StubFace {
@@ -36,7 +39,18 @@ function stubSet() {
 	return { faces, set: set as unknown as FontFaceSet, spy: set };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+// Every registration is disposed after its test, so no family stays named for the webfont lookup
+// of the next test file in this worker.
+const made: HostFonts[] = [];
+const createHostFonts: typeof createRegistration = (...args) => {
+	const fonts = createRegistration(...args);
+	made.push(fonts);
+	return fonts;
+};
+afterEach(() => {
+	for (const fonts of made.splice(0)) fonts.dispose();
+	vi.unstubAllGlobals();
+});
 
 const bytes = (first = 0) => new Uint8Array([first, 1, 0, 0]);
 
@@ -245,5 +259,50 @@ describe('mergePdfFonts', () => {
 		const page = { family: 'acme', data: bytes(1) };
 		const other = { family: 'Other', data: bytes(2), italic: true };
 		expect(mergePdfFonts([host], [page, other])).toStrictEqual([host, other]);
+	});
+});
+
+describe('host font families and the webfont lookup (#446)', () => {
+	it('names the families from the moment set is called, before any face has loaded', () => {
+		const pending = class extends StubFace {
+			override load(): Promise<this> {
+				return new Promise<this>(() => undefined);
+			}
+		};
+		vi.stubGlobal('FontFace', pending);
+		const { set } = stubSet();
+		const fonts = createHostFonts(set);
+		void fonts.set([{ family: ' Acme Sans ', src: 'https://fonts.host.example/acme.woff2' }]);
+		try {
+			expect(isHostFontFamily('acme sans')).toBe(true);
+			expect(isHostFontFamily('"Acme Sans"')).toBe(true);
+			expect(selectWebfontCandidates(['Acme Sans', 'Lato'], [], () => false)).toEqual(['Lato']);
+			void fonts.set(null);
+			expect(isHostFontFamily('Acme Sans')).toBe(false);
+			void fonts.set([{ family: 'Acme Sans', data: bytes() }]);
+			fonts.dispose();
+			expect(isHostFontFamily('Acme Sans')).toBe(false);
+		} finally {
+			fonts.dispose();
+		}
+	});
+
+	it('leaves the lookup alone for a registration that does not announce', () => {
+		vi.stubGlobal('FontFace', StubFace);
+		const fonts = createHostFonts(stubSet().set, { announce: false });
+		void fonts.set([{ family: 'Acme Sans', data: bytes() }]);
+		expect(isHostFontFamily('Acme Sans')).toBe(false);
+		fonts.dispose();
+	});
+
+	it('unions the families every owner names and forgets an owner on null', () => {
+		const first = {};
+		const second = {};
+		nameHostFonts(first, [{ family: 'One' }, null, { family: '' }]);
+		nameHostFonts(second, [{ family: 'Two' }]);
+		expect([isHostFontFamily('one'), isHostFontFamily('TWO')]).toEqual([true, true]);
+		nameHostFonts(first, null);
+		nameHostFonts(second, []);
+		expect([isHostFontFamily('One'), isHostFontFamily('Two')]).toEqual([false, false]);
 	});
 });

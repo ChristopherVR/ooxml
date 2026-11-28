@@ -23,7 +23,7 @@
  * @module fonts/host-fonts
  */
 import type { PdfFontFile } from 'ooxml-core/pdf/write';
-import { announceFontSetChange } from './font-set-events';
+import { announceFontSetChange, nameHostFonts } from './font-set-events';
 export {
 	isFontFace,
 	isFontSourceUrl,
@@ -134,9 +134,13 @@ const settled = (result: HostFontsResult) => Promise.resolve(result);
 /** Options of {@link createHostFonts}. */
 export interface HostFontsOptions {
 	/**
-	 * Dispatch {@link FONT_SET_CHANGE_EVENT} on the set after a change (default true). A caller
+	 * Whether this is an editor's own registration (default true): it dispatches
+	 * {@link FONT_SET_CHANGE_EVENT} on the set after a change, and names its families for the
+	 * webfont lookup from the moment {@link HostFonts.set} is called (`font-set-events.ts`), so no
+	 * product requests a family the host supplies from Google Fonts while its file loads. A caller
 	 * that registers faces only as part of loading a document, and lays that document out itself
-	 * afterwards, turns it off so the document being replaced is not laid out again for nothing.
+	 * afterwards, turns it off so the document being replaced is not laid out again for nothing,
+	 * as does a copy registered in a print frame or a worker.
 	 */
 	announce?: boolean;
 }
@@ -224,6 +228,8 @@ export function createHostFonts(
 		set(fonts) {
 			if (disposed) return settled({ changed: false, families: [], failed: [] });
 			const mine = ++generation;
+			// Named under the set getter, which is this registration's own (`font-set-events.ts`).
+			if (announces) nameHostFonts(fontSet, fonts);
 			const next = new Map<string, Entry>();
 			for (const font of fonts ?? []) {
 				if (!font) continue;
@@ -285,6 +291,7 @@ export function createHostFonts(
 			if (disposed) return;
 			disposed = true;
 			generation++;
+			if (announces) nameHostFonts(fontSet, null);
 			const owned = [...entries.values()].some((entry) => entry.owned);
 			for (const entry of entries.values()) remove(entry);
 			if (owned && announces) announceFontSetChange(fontSet());

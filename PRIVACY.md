@@ -399,9 +399,10 @@ supplies to the editor's page. Byte entries (`{ family, data }`), `data:` and `b
 by the browser from the server the host names, when the option is set (and again by a print frame
 while it prints). Nothing is sent to anyone else and nothing is kept on the device: the faces leave
 the page when the option changes or the editor is removed. Word's, PowerPoint's and Visio's PDF
-exports embed the byte and local URL entries in the PDF the user saves. Word and PowerPoint wait
-for the host files before they look up webfonts, so a family the host supplies is not requested
-from Google Fonts. A URL that cannot be reached offline leaves its family on the fallback font.
+exports embed the byte and local URL entries in the PDF the user saves. Every product's webfont
+lookup skips the families the option names from the moment it is set, whether or not their files
+have loaded yet (or ever load), so a family the host supplies is not requested from Google Fonts.
+A URL that cannot be reached offline leaves its family on the fallback font.
 Pass bytes instead of a URL to avoid the request.
 
 **Word Quick Parts, Signature Line and Online Video.** None of these makes a network request by

@@ -57,14 +57,19 @@ nothing, so after a change the helper dispatches `FONT_SET_CHANGE_EVENT` on the 
 products measure again on `onFontSetChange`, which hears both that event and `loadingdone`. A new
 array of the same entries is not a change (`sameHostFonts`), so a framework re-render registers
 nothing again.
+The webfont lookup of every product skips the families the option names from the moment it is
+set (`font-set-events.ts`, consulted by `selectWebfontCandidates`), loaded or not: a canvas
+cannot tell a face that is still loading from a missing one, so without this a URL entry that
+outlasts the bounded wait, or Excel's registration code still loading, let the lookup request the
+family from Google Fonts. A family whose entry fails to load stays skipped and falls back to the
+substitutes; the host chose to supply it.
 Under a Content Security Policy a URL entry's origin must be allowed in `font-src` (and `data:` for
 the print frames that carry the files as `data:` rules); a byte entry or a `FontFace` needs nothing.
 
 What each product does with them:
 
 - **Word**: the faces finish loading while `load()` parses, so the first layout of a loaded
-  document measures with them, and the webfont lookup counts them as installed (no Google Fonts
-  request for a family the host supplied). Print Layout, the run decorations, the style gallery
+  document measures with them, and the file's other fonts are looked up after them. Print Layout, the run decorations, the style gallery
   and the scaled previews measure again on a change. `exportPdf()` (File > Export > Create a PDF)
   embeds the byte entries ahead of the page's other local fonts, so with the same files the
   editor and `exportDocxPdf` in Node break lines the same way (`e2e/docx/host-fonts.spec.ts`).
