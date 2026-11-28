@@ -39,4 +39,24 @@ describe('print fonts', () => {
 	it('does not wait in a document without host fonts or a FontFaceSet', async () => {
 		await expect(printFontsLoaded(document)).resolves.toBeUndefined();
 	});
+	it("adds the host's FontFace entries to the print document's own set and waits for them", async () => {
+		const faces = new Set<unknown>();
+		const set = Object.assign(new EventTarget(), {
+			add: (face: unknown) => faces.add(face),
+			delete: (face: unknown) => faces.delete(face),
+			has: (face: unknown) => faces.has(face),
+			[Symbol.iterator]: () => faces.values(),
+		});
+		let loaded = false;
+		const face = {
+			family: 'Host Face',
+			status: 'unloaded',
+			load: () => Promise.resolve().then(() => (loaded = true)),
+		} as unknown as FontFace;
+		const doc = { fonts: set, querySelector: () => null } as unknown as Document;
+		await printFontsLoaded(doc, [face, { family: 'Acme', data: ttf }]);
+		// The byte entry goes in as a data: rule (above); only the FontFace is added to the set.
+		expect([...faces]).toEqual([face]);
+		expect(loaded).toBe(true);
+	});
 });

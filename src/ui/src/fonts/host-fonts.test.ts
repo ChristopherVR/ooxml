@@ -184,6 +184,16 @@ describe('createHostFonts', () => {
 		expect([...files[1]!.data]).toStrictEqual([0, 1, 0, 0]);
 	});
 
+	it("gives a print frame the PDF files and then the host's own FontFace objects", async () => {
+		vi.stubGlobal('FontFace', StubFace);
+		const host = createHostFonts(stubSet().set);
+		const data = bytes();
+		const face = new StubFace('Face', 'local') as unknown as FontFace;
+		await host.set([face, { family: 'Acme', data }]);
+		expect(await host.printFonts()).toStrictEqual([{ family: 'Acme', data }, face]);
+		host.dispose();
+	});
+
 	it('announces a change to everything measuring with the set, and nothing for no change', async () => {
 		vi.stubGlobal('FontFace', StubFace);
 		const target = new EventTarget();

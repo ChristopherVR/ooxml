@@ -1,5 +1,5 @@
 import type { Workbook } from 'ooxml-core/xlsx';
-import type { PdfFontFile } from 'ooxml-core/pdf/write';
+import type { HostFont } from '../fonts/host-font-keys';
 import { buildPrintHtml } from './print-pages';
 export { buildPrintHtml } from './print-pages';
 export { cellCss } from './print-cell';
@@ -78,10 +78,9 @@ export async function printWorkbook(
 	workbook: Workbook,
 	sheetIndex: number,
 	title: string,
-	fonts: readonly PdfFontFile[] = [],
+	fonts: readonly HostFont[] = [],
 ): Promise<void> {
 	const html = buildPrintHtml(workbook, sheetIndex, title);
 	if (!fonts.length) return printHtml(doc, html);
-	const { printFontsLoaded, withPrintFonts } = await import('./print-fonts');
-	printHtml(doc, withPrintFonts(html, fonts), printFontsLoaded);
+	printHtml(doc, ...(await import('./print-fonts')).printWithFonts(html, fonts));
 }

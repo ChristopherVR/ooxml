@@ -28,7 +28,7 @@ import {
 	type PdfReportSummary,
 } from './viewer-pdf-options';
 import type { HostFontsOption } from '../fonts/host-fonts';
-import { registerPrintFonts } from './viewer-print-fonts';
+import { registerFrameFonts } from '../fonts/frame-fonts';
 
 /** What the backstage needs from the element; every action delegates to existing APIs. */
 export interface BackstageHost {
@@ -457,7 +457,7 @@ export class ViewerBackstage {
 		clone.setAttribute('width', '100%');
 		target.body.style.margin = '0';
 		target.body.append(clone);
-		const fonts = registerPrintFonts(target, this.host.fonts?.());
+		const fonts = registerFrameFonts(target, this.host.fonts?.());
 		view.addEventListener(
 			'afterprint',
 			() => {

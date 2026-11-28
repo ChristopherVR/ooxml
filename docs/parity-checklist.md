@@ -75,9 +75,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       (`{ family, data, bold?, italic? }` as `exportDocxPdf` takes it, a `FontFace`, or a URL),
       registered before the first layout through the shared `createHostFonts`
       (`src/ui/src/fonts/host-fonts.ts`), laid out again when it changes, and used by the PDF
-      export and print. Evidence: `src/ui/src/fonts/host-fonts.test.ts`, each product's
-      `host-fonts` tests, each viewer's binding tests and `e2e/docx/host-fonts.spec.ts` (the
-      editor's Print Layout lines equal the Node layout's with the same file).
+      export and print (a print frame takes `FontFace` entries into its own set,
+      `src/ui/src/fonts/frame-fonts.ts`). Evidence: `src/ui/src/fonts/host-fonts.test.ts`, each
+      product's `host-fonts` tests, each viewer's binding tests, `e2e/docx/host-fonts.spec.ts` (the
+      editor's Print Layout lines equal the Node layout's with the same file) and
+      `e2e/xlsx/host-fonts-print.spec.ts` (Print Preview and Print draw with a host `FontFace`).
 
 | Capability    | Word         | Excel        | PowerPoint                 | Visio                 |
 | ------------- | ------------ | ------------ | -------------------------- | --------------------- |

@@ -380,7 +380,7 @@ export async function runFileCommand(
 					core.workbook,
 					core.activeSheet,
 					core.fileName,
-					await core.hostFonts.pdfFonts(),
+					await core.hostFonts.printFonts(),
 				);
 		}
 	} catch (cause) {

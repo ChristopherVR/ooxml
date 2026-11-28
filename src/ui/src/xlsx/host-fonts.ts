@@ -5,15 +5,15 @@
  * text again and repaints (through the shared coalesced remeasure, never a `loadingdone` event a
  * face built from bytes may not fire). The faces leave the page when the option changes and when
  * the element stays disconnected, and come back when it is connected again. Printing gets the
- * byte entries as `@font-face` rules of the print document (`print.ts`), which has its own set.
+ * byte entries as `@font-face` rules of the print document (`print.ts`), which has its own set,
+ * and the `FontFace` entries added to that set (`print-fonts.ts`).
  * The shared registration code loads on first use, so a workbook without host fonts never
  * downloads it; the families are named for the webfont lookup at once
  * (`fonts/font-set-events`), so none is requested from Google Fonts while that code loads.
  *
  * @module xlsx/host-fonts
  */
-import type { PdfFontFile } from 'ooxml-core/pdf/write';
-import type { HostFonts, HostFontsOption, HostFontsResult } from '../fonts/host-fonts';
+import type { HostFont, HostFonts, HostFontsOption, HostFontsResult } from '../fonts/host-fonts';
 import { nameHostFonts } from '../fonts/font-set-events';
 
 const NOTHING: HostFontsResult = { changed: false, families: [], failed: [] };
@@ -27,9 +27,9 @@ export interface XlsxHostFontsHost {
 /** Each element's host fonts, so a dialog that only holds the element can reach them. */
 const byHost = new WeakMap<HTMLElement, XlsxHostFonts>();
 
-/** The byte files the print and PDF paths of `host` embed (none without host fonts). */
-export function hostPdfFontsOf(host: HTMLElement): Promise<PdfFontFile[]> {
-	return byHost.get(host)?.pdfFonts() ?? Promise.resolve([]);
+/** The entries the print paths of `host` use (none without host fonts). */
+export async function hostPrintFontsOf(host: HTMLElement): Promise<HostFont[]> {
+	return (await byHost.get(host)?.printFonts()) ?? [];
 }
 
 export class XlsxHostFonts {
@@ -67,9 +67,12 @@ export class XlsxHostFonts {
 		return this.#fonts?.families ?? [];
 	}
 
-	/** The entries a PDF or print document can embed (byte entries and local URL entries). */
-	pdfFonts(): Promise<PdfFontFile[]> {
-		return this.#parked || !this.#fonts ? Promise.resolve([]) : this.#fonts.pdfFonts();
+	/**
+	 * The entries a print document can use: the byte and local URL entries as files (written as
+	 * `data:` rules), then the `FontFace` entries (added to its set), see `print-fonts.ts`.
+	 */
+	async printFonts(): Promise<HostFont[]> {
+		return this.#parked || !this.#fonts ? [] : this.#fonts.printFonts();
 	}
 
 	/** The element left the page for good: remove the faces until it is connected again. */

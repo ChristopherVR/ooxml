@@ -1,7 +1,7 @@
 import { paginateWorksheet } from 'ooxml-core/xlsx';
 import { target, type EditorContext } from 'ooxml-core/xlsx/ui';
 import { buildPrintHtml, printHtml } from '../print';
-import { hostPdfFontsOf } from '../host-fonts';
+import { hostPrintFontsOf } from '../host-fonts';
 import { text } from './fields';
 import { button, showDialog } from './frame';
 
@@ -18,17 +18,13 @@ export function openPrintPreview(ctx: EditorContext): Promise<undefined> {
 	// `contentDocument` to paginate and zoom the pages.
 	frame.setAttribute('sandbox', 'allow-same-origin');
 	frame.srcdoc = html;
-	// The host's font files (`fonts`) are written into the preview once read, and printed with it;
-	// their code loads only when there are some.
+	// The host's font files (`fonts`) are written into the preview once read, its `FontFace`s added
+	// to the preview's set after each load, and both printed with it; their code loads only when
+	// there are some.
 	let waitForFonts: ((frame: Document) => Promise<void>) | undefined;
-	void hostPdfFontsOf(ctx.host as HTMLElement).then(async (files) => {
-		if (!files.length) return;
-		const fonts = await import('../print-fonts');
-		const withFonts = fonts.withPrintFonts(plain, files);
-		if (withFonts === plain) return;
-		html = withFonts;
-		waitForFonts = fonts.printFontsLoaded;
-		frame.srcdoc = html;
+	void hostPrintFontsOf(ctx.host as HTMLElement).then(async (fonts) => {
+		if (fonts.length)
+			[html, waitForFonts] = (await import('../print-fonts')).previewFonts(frame, plain, fonts);
 	});
 	frame.style.cssText =
 		'width:100%;height:60vh;border:1px solid var(--xve-border, var(--office-border, #ccc))';

@@ -69,21 +69,35 @@ the print frames that carry the files as `data:` rules); a byte entry or a `Font
 What each product does with them:
 
 - **Word**: the faces finish loading while `load()` parses, so the first layout of a loaded
-  document measures with them, and the file's other fonts are looked up after them. Print Layout, the run decorations, the style gallery
-  and the scaled previews measure again on a change. `exportPdf()` (File > Export > Create a PDF)
+  document measures with them, and the file's other fonts are looked up after them. Print
+  Layout, the run decorations, the style gallery and the scaled previews measure again on a
+  change. `exportPdf()` (File > Export > Create a PDF)
   embeds the byte entries ahead of the page's other local fonts, so with the same files the
   editor and `exportDocxPdf` in Node break lines the same way (`e2e/docx/host-fonts.spec.ts`).
   Printing prints the editor's own document, so it uses them too.
 - **Excel**: `load()` waits for the faces before the grid is first measured and painted; a
   change clears the text measurement cache and repaints. Print and Print Preview draw in their
   own frame, so the byte and local URL entries are written into it as `@font-face` rules with
-  `data:` sources and printing waits (at most 3 s) for them; `FontFace` entries do not reach
-  print. Excel has no PDF export.
+  `data:` sources, the `FontFace` entries are added to the frame's own `FontFaceSet` (below),
+  and printing waits (at most 3 s) for them (`e2e/xlsx/host-fonts-print.spec.ts`). Excel has no
+  PDF export.
 - **Visio**: a loaded drawing is shown once the faces are registered; a `document` model draws
   at once and redraws when they load. File > Export > PDF embeds the byte and local URL entries
-  ahead of the deprecated PDF-only `pdfFonts`, and File > Print registers them in its print
-  frame. The edit worker's `TEXTWIDTH` measurement does not see them.
+  ahead of the deprecated PDF-only `pdfFonts`, and File > Print adds every entry, `FontFace`s
+  included, to its print frame's set (below). The edit worker's `TEXTWIDTH` measurement does not
+  see them.
 - **PowerPoint**: see "Supplied by the host" below.
+
+A `FontFace` holds no bytes the page can read back, so it cannot be written into a print frame
+as an `@font-face` rule. A `FontFaceSet` does accept a face made in another document of the page,
+though: Chromium, Firefox and WebKit all take the host's object in a same-origin frame's
+`document.fonts.add()` and lay the frame's text out with it, which is what the frame prints
+(checked in Playwright's builds of the three: text in the frame then measures as it does on the
+page). So the print frames add the host's own objects through one helper, `registerFrameFonts`
+(`ooxml-ui` `fonts/frame-fonts.ts`), and the faces leave with the frame. A browser
+that refused such a face would print that family with its fallback font, as for a URL that cannot
+be reached; the helper reports the entry as failed and never throws, and no warning is shown.
+In Excel, byte entries avoid the question: they go into the frame as `data:` rules.
 
 ## PowerPoint
 

@@ -83,6 +83,11 @@ export interface HostFonts {
 	 * page can read, so they are not included.
 	 */
 	pdfFonts(): Promise<PdfFontFile[]>;
+	/**
+	 * What a print frame can use: the files {@link pdfFonts} gives, then the `FontFace` entries as
+	 * the host's own objects, which a frame adds to its set (`frame-fonts.ts`).
+	 */
+	printFonts(): Promise<HostFont[]>;
 	/** Remove every face this object added. Idempotent; a later {@link set} registers nothing. */
 	dispose(): void;
 }
@@ -286,6 +291,10 @@ export function createHostFonts(
 				});
 			}
 			return files;
+		},
+		async printFonts() {
+			const faces = [...entries.values()].map((entry) => entry.source).filter(isFontFace);
+			return [...(await this.pdfFonts()), ...faces];
 		},
 		dispose() {
 			if (disposed) return;

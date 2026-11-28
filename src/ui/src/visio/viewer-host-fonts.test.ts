@@ -4,7 +4,6 @@ import { demoDocument } from 'ooxml-core/visio/ui';
 import { mountViewer } from './binding';
 import { createVsdxFixture } from './__fixtures__/fixture.mjs';
 import { ViewerHostFonts } from './viewer-host-fonts';
-import { registerPrintFonts } from './viewer-print-fonts';
 
 /** Every stub face waits for this gate, so a test decides when the host's faces have loaded. */
 let gate: Promise<void> = Promise.resolve();
@@ -228,31 +227,5 @@ describe('ViewerHostFonts', () => {
 		} finally {
 			vi.useRealTimers();
 		}
-	});
-});
-
-describe('registerPrintFonts', () => {
-	it('registers nothing without fonts or a font set', () => {
-		const frame = { fonts: new StubSet() } as unknown as Document;
-		expect(registerPrintFonts(frame, [])).toBeUndefined();
-		expect(registerPrintFonts({} as Document, [{ family: 'Acme', data: bytes() }])).toBeUndefined();
-	});
-
-	it('falls back to the byte and URL entries when the frame refuses a FontFace', async () => {
-		const set = new StubSet();
-		set.add.mockImplementation((face: StubFace) => {
-			if (face.source === 'foreign') throw new TypeError('wrong document');
-			set.faces.add(face);
-			return set;
-		});
-		const foreign = new StubFace('Foreign', 'foreign') as unknown as FontFace;
-		const registered = registerPrintFonts({ fonts: set } as unknown as Document, [
-			foreign,
-			{ family: 'Acme', data: bytes() },
-		])!;
-		await registered.ready;
-		expect(set.families).toEqual(['Acme']);
-		registered.dispose();
-		expect(set.faces.size).toBe(0);
 	});
 });
