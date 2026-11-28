@@ -685,6 +685,13 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P2** A table cell whose content is wrapped in tagged cell and row content controls is laid
       out narrower in Print Layout than in Word, so a long word breaks inside the cell and the end
       tags are clipped at the cell edge (`block-content-control-tags.docx` against Word's PDF).
+- [ ] **P3** Word breaks a line without the tags that follow an untagged content control and then
+      draws the overfull line compressed; the layout breaks those lines as Word does, but the
+      compression is a fitted model (`docx/layout/tag-line-compress.ts`: glyphs within 3 pt, line
+      ends within 1.5 pt of Word's). Word's own rule is not found: its 1/600 inch glyph advances
+      lose 1 to 5 units each, more on spaces, by amounts that are not uniform along a line (one
+      unit more on a run of glyphs that starts at no fixed place), and its lines end 0.5 to 1.0 pt
+      past the margin, not at a fixed overshoot (#415).
 - [x] **P2** Hyperlinks to http, https, mailto, tel and ftp targets open on Ctrl+click, as in Word;
       script and disguised schemes are refused (`docx/hyperlink.test.ts`).
 - [x] **P1** AutoCorrect and AutoFormat as you type: smart quotes, automatic bulleted and numbered
