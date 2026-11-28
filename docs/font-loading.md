@@ -348,8 +348,12 @@ When Wingdings or Symbol is unavailable, the PowerPoint renderer translates know
 characters to Unicode and tries the paragraph font, then a bundled Noto Sans
 Symbols 2 subset (U+2000-2BFF). The subset is inline WOFF2 data, enabled without
 font downloads. It makes no outbound request, sends no document or font names,
-and creates no persistent storage. Image/print exports collect the same font
-rule. Host CSP must permit `font-src data:` and the viewer's inline styles; the
+and creates no persistent storage. Slide image exports and pictures-based print, which draw
+from the page, collect the same font rule. Vector print does not carry it: its pages are the
+core `SvgExporter`'s SVG, which names the deck's own families and applies neither the Unicode
+translation nor the fallback family, so the rule (about 100 KB of WOFF2) would draw nothing
+there; symbol-font text in vector print uses the printing device's fonts (an open gap in the
+parity checklist). Host CSP must permit `font-src data:` and the viewer's inline styles; the
 site and desktop policies already do. The font-download setting does not disable
 this local fallback. This is approximate symbol substitution, not exact Wingdings
 outlines; unmapped symbol bullets use a plain bullet.

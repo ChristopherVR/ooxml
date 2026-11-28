@@ -1474,6 +1474,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       from heavier glyph weight in PowerPoint's warped text rather than placement (edges fit a
       linear ink-normalised map within 2.5 px), and Circle Pour reads its text length slightly
       short of the loop.
+- [ ] **P2** Vector print draws symbol-font text (Wingdings bullets, Symbol runs) as the core
+      `SvgExporter` writes it, without the Unicode translation and bundled Noto Sans Symbols 2
+      fallback the screen and the image exports use (`symbol-font-fallback.ts`), so a device
+      without the font prints the literal characters. Carrying the fallback rule alone would not
+      help: no vector page names its family.
 - [x] **P2** WordArt warps kept a removed host font's outlines until the page reloaded, and a new
       file for a face the outline cache already held did not repaint them (#446). The host fonts
       now swap their files in `GlyphOutlineFontCache` on every change (`unregisterFontBytes`,

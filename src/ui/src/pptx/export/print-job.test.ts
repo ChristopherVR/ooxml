@@ -14,6 +14,7 @@ import {
 	printJobRasterFallback,
 } from './print-job';
 import type { PrintJob, PrintJobDeck, PrintJobPlan } from './print-job';
+import { SYMBOL_FALLBACK_FAMILY, withSymbolFallback } from '../../fonts/symbol-fallback';
 import { createEmbeddedFontsSheet } from '../render/embedded-fonts-sheet';
 import { registerHostFontFaceCss } from '../render/host-font-face-css';
 
@@ -260,6 +261,19 @@ describe('print job documents', () => {
 		expect(buildVectorPrintJobDocument(plan, 'Slides', [SVG], size, rule)).toContain(rule);
 		// By default: the viewers' registered host fonts (none here).
 		expect(buildVectorPrintJobDocument(plan, 'Slides', [SVG], size)).not.toContain('@font-face');
+	});
+
+	it('leaves out the symbol fallback rule, which no vector page names', () => {
+		const plan = planned(planPrintJob({}, { slides, activeSlideIndex: 0 }));
+		withSymbolFallback('Arial');
+		try {
+			expect(document.getElementById('ooxml-symbol-fallback')).not.toBeNull();
+			const html = buildVectorPrintJobDocument(plan, 'Slides', [SVG], { width: 960, height: 540 });
+			expect(SVG).not.toContain(SYMBOL_FALLBACK_FAMILY);
+			expect(html).not.toContain(SYMBOL_FALLBACK_FAMILY);
+		} finally {
+			document.getElementById('ooxml-symbol-fallback')?.remove();
+		}
 	});
 
 	it("carries the open deck's embedded fonts, ahead of the host fonts, until the deck closes", () => {
