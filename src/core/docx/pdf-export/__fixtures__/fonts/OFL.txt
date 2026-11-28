@@ -1,6 +1,9 @@
 FixtureMetricSans-Regular.subset.ttf: a subset of Carlito Regular 1.103.
 Copyright (c) 2010-2013 by tyPoland Lukasz Dziedzic (http://www.typoland.com/) with Reserved Font Name "Carlito".
 
+FixtureMetricSans-Bold.subset.ttf: a subset of Carlito Bold 1.104.
+Copyright 2013 The Carlito Project Authors (https://github.com/googlefonts/carlito), with Reserved Font Name "Carlito".
+
 LiberationSans-Regular.subset.ttf, LiberationSans-Bold.subset.ttf, LiberationSerif-Regular.subset.ttf:
 subsets of Liberation Sans and Liberation Serif 2.
 Digitized data copyright (c) 2010 Google Corporation.

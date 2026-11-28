@@ -308,6 +308,7 @@ export async function exportDocxPdf(
 		symbols,
 		await import('./pdf-missing-glyph-boxes'),
 	);
+	text.leaders = await import('./pdf-leader');
 	// Colour glyphs (emoji) load only with a supplied font that has colour layers.
 	if (text.fonts.fonts.some((face) => face.font.tables.has('COLR')))
 		text.colour = await import('./pdf-colour-glyphs');

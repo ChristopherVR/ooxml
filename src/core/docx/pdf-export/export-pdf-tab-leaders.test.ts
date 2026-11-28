@@ -39,10 +39,12 @@ describe('exportDocxPdf dot tab leaders (#396)', async () => {
 		.map(({ x, glyphs }) => ({ x, dots: glyphs.length }));
 
 	it("draws the dots of each leader at Word's advance, as many as fit", () => {
-		// Word 16: 110, 110, 151 and 137 periods of 2.76 pt, from 212.57, 212.57, 99.38, 138.02 pt.
-		expect(leaders.map(({ dots }) => dots)).toEqual([110, 110, 151, 137]);
+		// Word 16's Save as PDF of this file (rebuilt from the issue's text with 1418 twip margins,
+		// so lines 1 and 2 differ from the issue's 110 dots from 212.57 pt): 109, 109, 151 and 137
+		// periods of 2.76 pt, from 215.33, 215.33, 99.38 and 138.02 pt (#440).
+		expect(leaders.map(({ dots }) => dots)).toEqual([109, 109, 151, 137]);
 		const starts = leaders.map(({ x }) => x * 0.75);
-		for (const [index, word] of [212.57, 212.57, 99.38, 138.02].entries())
+		for (const [index, word] of [215.33, 215.33, 99.38, 138.02].entries())
 			expect(Math.abs(starts[index]! - word)).toBeLessThan(0.15);
 	});
 
@@ -58,11 +60,11 @@ describe("exportDocxPdf dot leaders on Word's page grid (#432)", () => {
 	 * The dot leaders of a fixture: how many dots, and where the first starts (pt) on the page (a
 	 * text box's lines are drawn in the box's space, moved by its `cm`).
 	 */
-	async function dotLeaders(name: string) {
+	async function dotLeaders(name: string, fonts = referenceFonts()) {
 		const docx = readFileSync(new URL(`./__fixtures__/tab-leaders/${name}.docx`, import.meta.url));
 		const { model } = await loadDocx(new Uint8Array(docx));
 		const { bytes } = await exportDocxPdf(model, {
-			fonts: referenceFonts(),
+			fonts,
 			now: new Date('2026-11-28T00:00:00Z'),
 		});
 		const ops = content(bytes);
@@ -147,6 +149,87 @@ describe("exportDocxPdf dot leaders on Word's page grid (#432)", () => {
 		close(
 			leaders.map(({ x }) => x),
 			[110.42, 113.18, 138.02, 140.78, 168.41, 171.17],
+		);
+	});
+});
+
+describe("exportDocxPdf dot leader spacing at Word's sizes (#440)", () => {
+	/** The reference fonts with the bold face of the Calibri look-alike, whose period is wider. */
+	const fonts = [
+		...referenceFonts(),
+		{
+			family: 'Carlito',
+			bold: true,
+			data: new Uint8Array(
+				readFileSync(
+					new URL('./__fixtures__/fonts/FixtureMetricSans-Bold.subset.ttf', import.meta.url),
+				),
+			),
+		},
+	];
+	async function dotLeaders(name: string) {
+		const docx = readFileSync(new URL(`./__fixtures__/tab-leaders/${name}.docx`, import.meta.url));
+		const { model } = await loadDocx(new Uint8Array(docx));
+		const { bytes } = await exportDocxPdf(model, { fonts, now: new Date('2026-11-28T00:00:00Z') });
+		return [
+			...content(bytes).matchAll(
+				/BT \/\w+ [\d.]+ Tf 1 0 0 -1 ([\d.]+) [\d.]+ Tm[^[]*\[([^\]]*)\] TJ ET/g,
+			),
+		]
+			.map(([, x, array]) => ({
+				x: Number(x) * 0.75,
+				glyphs: array!.match(/<[0-9a-f]+>/g)!.flatMap((hex) => hex.slice(1, -1).match(/.{4}/g)!),
+			}))
+			.filter(({ glyphs }) => glyphs.length > 20 && new Set(glyphs).size === 1)
+			.map(({ x, glyphs }) => ({ x, dots: glyphs.length }));
+	}
+	const close = (actual: number[], expected: number[]) =>
+		actual.forEach((value, index) =>
+			expect(Math.abs(value - expected[index]!), `line ${index + 1}`).toBeLessThan(0.1),
+		);
+
+	// Word 16 (Calibri Bold 11 pt, right tab with a dot leader at 9072 twips, 1, 5, 10, 15 and 20
+	// `i` before it): periods 3.00 pt apart, the advance at the drawn 11.04 pt (24.57 units of 1/600
+	// inch) rounded up, on the page's grid. At the nominal size it would be 24.48 units, 2.88 pt.
+	it('spaces bold Calibri 11 pt dots 3.00 pt apart', async () => {
+		const leaders = await dotLeaders('issue-440-bold-calibri-11');
+		expect(leaders.map(({ dots }) => dots)).toEqual([130, 126, 121, 117, 112]);
+		close(
+			leaders.map(({ x }) => x),
+			[105.02, 117.02, 132.02, 144.02, 159.02],
+		);
+	});
+
+	it('keeps regular Calibri 11 pt dots 2.76 pt apart', async () => {
+		const leaders = await dotLeaders('issue-440-regular-calibri-11-control');
+		expect(leaders.map(({ dots }) => dots)).toEqual([142, 138, 133, 129, 124]);
+		close(
+			leaders.map(({ x }) => x),
+			[104.9, 115.94, 129.74, 140.78, 154.58],
+		);
+	});
+
+	// One leader after `Lorem` at each size from 8 to 24 pt in half points, regular then bold. Every
+	// start is a whole number of Word's pitch from the page's edge, so the starts pin the pitch
+	// (2.04 to 6.12 pt regular, 2.16 to 6.36 pt bold) as well as the first cell.
+	it("draws Word's dots at every size from 8 to 24 pt", async () => {
+		const leaders = await dotLeaders('issue-440-font-sizes');
+		expect(leaders.map(({ dots }) => dots)).toEqual([
+			202, 190, 178, 168, 159, 150, 144, 137, 130, 124, 118, 110, 106, 101, 97, 93, 90, 87, 84, 81,
+			79, 76, 73, 71, 69, 66, 65, 63, 61, 60, 56, 55, 54, 190, 179, 169, 160, 152, 137, 131, 125,
+			120, 115, 110, 106, 102, 98, 94, 90, 85, 82, 79, 77, 74, 72, 70, 65, 64, 62, 60, 58, 57, 55,
+			54, 52, 50,
+		]);
+		close(
+			leaders.map(({ x }) => x),
+			[
+				91.82, 92.9, 95.78, 96.02, 98.3, 100.34, 99.38, 100.82, 102.02, 106.1, 106.94, 107.9,
+				108.02, 111.62, 111.38, 114.86, 114.26, 117.62, 116.66, 119.9, 118.58, 121.7, 124.82,
+				123.02, 126.02, 129.02, 126.74, 129.62, 132.5, 129.74, 135.26, 132.02, 134.66, 92.9, 93.5,
+				96.02, 95.78, 97.7, 100.82, 102.02, 102.98, 103.7, 104.18, 107.9, 108.02, 107.9, 111.38,
+				110.9, 114.26, 116.66, 115.46, 118.58, 117.02, 120.02, 123.02, 120.98, 126.74, 124.22,
+				126.98, 129.74, 132.5, 129.38, 132.02, 134.66, 137.3, 139.94,
+			],
 		);
 	});
 });

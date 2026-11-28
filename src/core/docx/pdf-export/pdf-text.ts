@@ -51,19 +51,8 @@ const SYNTHETIC_ITALIC_SKEW = 1 / 3;
  * 0.31543, 0.456, 0.68571 and 1.3714 pt), and the glyphs keep the regular face's advances.
  */
 const SYNTHETIC_BOLD_EM = 1 / 35;
-/**
- * Word draws a leader's characters on a grid of its advance anchored at the page's left edge (a
- * character starts at a whole multiple of its advance), in the cells that lie wholly between the
- * text before the tab and the text after it (issues #396 and #432, measured on Calibri 11 pt and
- * Arial 10 pt, with 1417 and 1500 twip margins). A cell may overhang the text after it by
- * this share of an advance, to absorb rounding.
- */
-const LEADER_END_TOLERANCE = 0.01;
-/** A cell may start this share of an advance before the text before it ends (a tab stop's rounding). */
-const LEADER_START_TOLERANCE = 0.05;
 /** Private-use characters: no font a document names covers them unless it is a symbol font. */
 const PRIVATE_USE = /[-]/gu;
-const LEADERS: Record<string, string> = { dot: '.', hyphen: '-', middleDot: '\u00b7' };
 
 /** Sets the fill colour from a CSS colour; returns false for a transparent one. */
 export function fillWith(
@@ -92,8 +81,12 @@ export class DocxPdfText {
 	colour: typeof import('./pdf-colour-glyphs') | undefined;
 	/** Off while a watermark is drawn: Word draws those as outlines of the face, never emboldened. */
 	emboldenMissingBold = true;
+	/** Tab leader placement (`pdf-leader`), loaded with the export. */
+	leaders: typeof import('./pdf-leader') | undefined;
 	/** The page x of the space text is drawn in (a text box's), where the leader grid is anchored. */
 	originXPx = 0;
+	/** The x of the paragraph being drawn, in the space text is drawn in. */
+	paragraphXPx = 0;
 	constructor(
 		readonly fonts: PdfFontSet,
 		readonly measurer: TextMeasurer,
@@ -158,7 +151,7 @@ export class DocxPdfText {
 		}
 		// A leader's characters keep their own advance and end where the leader does, so the dots
 		// of successive lines share one grid, as in Word.
-		const leader = fragment.leader ? this.#leader(fragment, font, x) : undefined;
+		const leader = fragment.leader ? this.leaders?.leaderRun(this, fragment, font, x) : undefined;
 		if (leader) {
 			x = leader.xPx;
 			fragment = { ...fragment, widthPx: leader.widthPx };
@@ -200,28 +193,6 @@ export class DocxPdfText {
 		const shift = baseline - (lineTop + line.baselinePx);
 		const ruled = wordBaselinePx(lineTop, line.heightPx, line.baselinePx);
 		return Math.abs(shift) < 1e-6 ? ruled : wordPdfPx(ruled + shift);
-	}
-
-	/**
-	 * The leader's characters at their own advance, in the cells of the page-wide grid that fit
-	 * between `x` (where the text before the tab ends) and the end of the leader's width.
-	 */
-	#leader(
-		fragment: LayoutFragment,
-		font: LayoutFontSpec,
-		x: number,
-	): { text: string; widthPx: number; xPx: number } | undefined {
-		const character = LEADERS[fragment.leader!];
-		if (!character) return undefined;
-		// Word spaces the characters on its 1/600 inch grid: a 10 pt Arial period is 2.76 pt.
-		const measured = wordPdfPx(this.measurer.widthOf(character, font));
-		const advance = measured > 0 ? measured : font.sizePx * 0.28;
-		const page = x + this.originXPx;
-		const first = Math.ceil(page / advance - LEADER_START_TOLERANCE);
-		const last = Math.floor((page + fragment.widthPx) / advance + LEADER_END_TOLERANCE);
-		const count = Math.max(0, last - first);
-		const xPx = first * advance - this.originXPx;
-		return { text: character.repeat(count), widthPx: count * advance, xPx };
 	}
 
 	#rule(

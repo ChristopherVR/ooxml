@@ -220,7 +220,6 @@ export class DocxPdfDrawings {
 		const text = outline
 			? new DocxPdfOutlineText(this.text, { color: outline, width: 1 })
 			: this.text;
-		text.originXPx = this.text.originXPx;
 		const painter = { page, text, pictures: this.pictures, ...(hooks ? { hooks } : {}) };
 		const paint = () => {
 			for (const block of blocks) paintBlock(painter, block, 0, 0);

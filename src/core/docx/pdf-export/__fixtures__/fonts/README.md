@@ -2,7 +2,7 @@
 
 Latin subsets (U+0020 to U+007E and U+00A0, no hinting, with their `kern` and `GPOS` kerning and
 their vertical metrics) of free fonts, made with fontTools `pyftsubset` from the files installed
-with them. The tests supply them as the families the documents name: `FixtureMetricSans` as
+with them (Carlito Bold from the Google Fonts repository, `ofl/carlito`). The tests supply them as the families the documents name: `FixtureMetricSans` as
 `Carlito` (renamed in its name table, because the Open Font License reserves the name "Carlito" for
 the unmodified font), the others under their own names. No Microsoft font is included.
 

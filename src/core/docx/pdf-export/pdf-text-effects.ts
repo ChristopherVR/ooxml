@@ -181,6 +181,8 @@ export class DocxPdfOutlineText extends DocxPdfText {
 		readonly outline: { color: string; width: number },
 	) {
 		super(base.fonts, base.measurer, base.report);
+		this.leaders = base.leaders;
+		this.originXPx = base.originXPx;
 	}
 	override draw(
 		page: PdfVectorPage,

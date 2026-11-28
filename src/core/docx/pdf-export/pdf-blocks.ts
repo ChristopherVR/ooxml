@@ -136,6 +136,7 @@ export function paintParagraph(
 		paragraphFrame(page, box.frame, x, y + topPx, heightPx);
 	}
 	hooks?.beginParagraph(box, x, y);
+	text.paragraphXPx = x;
 	for (const line of box.lines) {
 		const lineTop = y + line.yPx;
 		line.fragments.forEach((laid, index) => {
