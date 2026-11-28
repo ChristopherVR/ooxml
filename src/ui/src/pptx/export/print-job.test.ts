@@ -2,7 +2,7 @@
 //
 // jsdom gives DOMPurify a window, so the document builders below sanitise for
 // real (outside a DOM they fail closed with an empty body).
-import type { PptxHandoutMaster, PptxSlide } from 'ooxml-core/pptx';
+import type { PptxEmbeddedFont, PptxHandoutMaster, PptxSlide } from 'ooxml-core/pptx';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -14,6 +14,8 @@ import {
 	printJobRasterFallback,
 } from './print-job';
 import type { PrintJob, PrintJobDeck, PrintJobPlan } from './print-job';
+import { createEmbeddedFontsSheet } from '../render/embedded-fonts-sheet';
+import { registerHostFontFaceCss } from '../render/host-font-face-css';
 
 function makeSlide(index: number, overrides: Partial<PptxSlide> = {}): PptxSlide {
 	return {
@@ -258,6 +260,35 @@ describe('print job documents', () => {
 		expect(buildVectorPrintJobDocument(plan, 'Slides', [SVG], size, rule)).toContain(rule);
 		// By default: the viewers' registered host fonts (none here).
 		expect(buildVectorPrintJobDocument(plan, 'Slides', [SVG], size)).not.toContain('@font-face');
+	});
+
+	it("carries the open deck's embedded fonts, ahead of the host fonts, until the deck closes", () => {
+		const plan = planned(planPrintJob({}, { slides, activeSlideIndex: 0 }));
+		const size = { width: 960, height: 540 };
+		const sheet = createEmbeddedFontsSheet(document, 'print-job-test-embedded-fonts');
+		const unregisterHost = registerHostFontFaceCss(() => [
+			'@font-face { font-family: "Brand"; src: url("data:font/ttf;base64,AAEAAA=="); }',
+		]);
+		try {
+			sheet.set([
+				{
+					name: 'Deck Face',
+					dataUrl: 'data:font/ttf;base64,AAEAAAAA',
+					format: 'truetype',
+					bold: false,
+					italic: false,
+				} as PptxEmbeddedFont,
+			]);
+			const html = buildVectorPrintJobDocument(plan, 'Slides', [SVG], size);
+			expect(html).toContain('font-family: "Deck Face"');
+			expect(html).toContain('url("data:font/ttf;base64,AAEAAAAA")');
+			expect(html.indexOf('"Deck Face"')).toBeLessThan(html.indexOf('"Brand"'));
+			sheet.dispose();
+			expect(buildVectorPrintJobDocument(plan, 'Slides', [SVG], size)).not.toContain('Deck Face');
+		} finally {
+			sheet.dispose();
+			unregisterHost();
+		}
 	});
 
 	it('builds full-page raster slides from the captures', () => {

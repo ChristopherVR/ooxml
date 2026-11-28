@@ -8,11 +8,14 @@
  * tail of its CSS stack, so a binding that skipped this step painted a
  * different face than the bindings that register it. The rule text itself
  * comes from {@link buildEmbeddedFontStyles}, shared with the other bindings.
+ * The same rules reach vector print, which prints from another document
+ * (`registerEmbeddedFontFaceCss`, `collectPrintFontFaceCss`).
  */
 
 import type { PptxEmbeddedFont } from 'ooxml-core/pptx';
 
 import { buildEmbeddedFontStyles, type ObjectUrlFactory } from './embedded-fonts';
+import { registerEmbeddedFontFaceCss } from './host-font-face-css';
 
 /** A binding-owned handle on the managed embedded-fonts `<style>` element. */
 export interface EmbeddedFontsSheet {
@@ -57,6 +60,7 @@ export function createEmbeddedFontsSheet(doc: Document, styleId: string): Embedd
 	let embeddedCss = '';
 	let extraCss = '';
 	let families: string[] = [];
+	let unregisterPrint: (() => void) | undefined;
 
 	const revoke = (urls: readonly string[]): void => {
 		if (hasObjectUrlSupport()) {
@@ -108,12 +112,15 @@ export function createEmbeddedFontsSheet(doc: Document, styleId: string): Embedd
 			);
 			liveUrls = objectUrls;
 			embeddedCss = fontFaceCss;
+			unregisterPrint ??= registerEmbeddedFontFaceCss(() => (embeddedCss ? [embeddedCss] : []));
 			families = fontFamilies;
 			paint();
 			revoke(previous);
 		},
 		dispose() {
 			remove();
+			unregisterPrint?.();
+			unregisterPrint = undefined;
 			revoke(liveUrls);
 			liveUrls = [];
 			lastFonts = undefined;

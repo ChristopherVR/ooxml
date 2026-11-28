@@ -1,23 +1,52 @@
 /**
- * The host fonts as `@font-face` rules, for documents that cannot see the page's `FontFaceSet`.
+ * The fonts a viewer has as `@font-face` rules, for documents that cannot see the page's fonts.
  *
  * Host fonts (the `fonts` option) are registered as `FontFace` objects, which only the page
- * itself uses. A slide drawn into an SVG image (the `foreignObject` raster export,
- * `foreign-object-font-embed.ts`) or printed from another document (`svg-print.ts`) carries its
- * fonts as CSS, so each viewer's host fonts register a source of rules here and those paths add
- * {@link collectHostFontFaceCss} to what they embed.
+ * itself uses, and a deck's embedded fonts are `@font-face` rules in the page's own `<style>`
+ * (`embedded-fonts-sheet.ts`). A slide drawn into an SVG image (the `foreignObject` raster
+ * export, `foreign-object-font-embed.ts`) or printed from another document (`svg-print.ts`)
+ * carries its fonts as CSS, so each viewer registers a source of rules here: its host fonts with
+ * {@link registerHostFontFaceCss}, its deck's embedded fonts with
+ * {@link registerEmbeddedFontFaceCss}. The raster export already copies the page's `<style>`
+ * rules and adds {@link collectHostFontFaceCss}; vector print adds both kinds,
+ * {@link collectPrintFontFaceCss}.
  *
  * @module render/host-font-face-css
  */
 
-const sources = new Set<() => readonly string[]>();
+type Source = () => readonly string[];
 
-/** Add a source of rules (one `@font-face` block per entry). Returns its removal. */
-export function registerHostFontFaceCss(source: () => readonly string[]): () => void {
+const host = new Set<Source>();
+const embedded = new Set<Source>();
+
+const register = (sources: Set<Source>, source: Source) => {
 	sources.add(source);
 	return () => {
 		sources.delete(source);
 	};
+};
+
+/** The rules of `sets`, in order, without repeated rules, or `''`. */
+function collect(...sets: Set<Source>[]): string {
+	const rules = new Set<string>();
+	for (const sources of sets) {
+		for (const source of sources) {
+			for (const rule of source()) {
+				if (rule && !rule.includes('<')) rules.add(rule);
+			}
+		}
+	}
+	return [...rules].join('\n\n');
+}
+
+/** Add a source of host font rules (one `@font-face` block per entry). Returns its removal. */
+export function registerHostFontFaceCss(source: Source): () => void {
+	return register(host, source);
+}
+
+/** Add a source of a deck's embedded font rules. Returns its removal. */
+export function registerEmbeddedFontFaceCss(source: Source): () => void {
+	return register(embedded, source);
 }
 
 /**
@@ -25,11 +54,14 @@ export function registerHostFontFaceCss(source: () => readonly string[]): () => 
  * contains `<` is dropped, so the text can never close the `<style>` it is placed in.
  */
 export function collectHostFontFaceCss(): string {
-	const rules = new Set<string>();
-	for (const source of sources) {
-		for (const rule of source()) {
-			if (rule && !rule.includes('<')) rules.add(rule);
-		}
-	}
-	return [...rules].join('\n\n');
+	return collect(host);
+}
+
+/**
+ * The embedded fonts of the open decks, then the host fonts (which win for the same face, as
+ * they do on the page), as {@link collectHostFontFaceCss} gives them: what a printed document
+ * needs to draw the slides in the faces the page shows.
+ */
+export function collectPrintFontFaceCss(): string {
+	return collect(embedded, host);
 }

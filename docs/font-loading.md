@@ -118,6 +118,9 @@ resolves each family in this order:
    `@font-face` rules from `data:`/`blob:` URLs. A family whose embedded files do not match their
    slot (a SemiBold file in the Light slot) is checked against the file's own weight and italic
    flags (`embedded-font-trust.ts`) and, when Google Fonts serves that family, downloaded instead.
+   Slide image exports copy these rules from the page, and vector print, which prints from
+   another document, carries them ahead of the host fonts (`collectPrintFontFaceCss` in
+   `render/host-font-face-css.ts`).
 2. **Installed on the device.** Detected by measuring text on a canvas
    (`isFontFamilyInstalledLocally` in `google-webfonts.ts`); `document.fonts.check` is not used
    because Chromium answers `true` for unknown families. An installed family is never requested.

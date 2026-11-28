@@ -19,7 +19,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { PptxHandler } from 'pptx-viewer-core';
 
-import { loadDeck, ribbon, SAMPLE_DECK } from './support/deck';
+import { fixture, loadDeck, ribbon, SAMPLE_DECK } from './support/deck';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -97,5 +97,23 @@ test.describe('print job', () => {
 			'one vector page per visible slide',
 		).toHaveLength(expected);
 		expect(html, 'no slide printed as a captured image').not.toMatch(/class="slide-img"/u);
+	});
+
+	test("carries the deck's embedded fonts into the vector print document", async ({ page }) => {
+		await page.context().addInitScript(() => {
+			window.print = () => {};
+		});
+		// Embeds Lato in four files that match their slots (see embedded-fonts.spec.ts); the print
+		// document is another document, so the faces must travel with it as @font-face rules.
+		await loadDeck(
+			page,
+			fixture('Slide_Animations_Speaker_comments_8_Slides_2_7_MB_c8f64d1a03.pptx'),
+		);
+
+		const html = await confirmAndReadPrintDocument(page);
+
+		const lato = [...html.matchAll(/@font-face\s*\{[^}]*font-family: "Lato";[^}]*\}/gu)];
+		expect(lato.length, 'one rule per embedded Lato file').toBe(4);
+		for (const [rule] of lato) expect(rule).toMatch(/src: url\("(?:blob|data):/u);
 	});
 });

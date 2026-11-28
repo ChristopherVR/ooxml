@@ -87,6 +87,12 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       ASCII, Latin-1, Latin Extended-A, common punctuation and the characters the edit itself
       carries (the page measures the advances; a `FontFace` cannot be posted to a worker); other
       text in that family keeps its saved size. Byte and URL entries are measured for any text.
+- [x] **P2** PowerPoint's vector print left out the deck's embedded fonts: it prints from another
+      document, which carried only the host fonts, so embedded faces printed in a substitute.
+      Every binding's embedded-fonts sheet now registers its rules for print
+      (`collectPrintFontFaceCss` in `src/ui/src/pptx/render/host-font-face-css.ts`). Evidence:
+      `src/ui/src/pptx/export/print-job.test.ts` and `e2e/pptx/print-job.spec.ts` (four Lato rules
+      in the print document of a deck that embeds them, in all five bindings).
 
 | Capability    | Word         | Excel        | PowerPoint                 | Visio                 |
 | ------------- | ------------ | ------------ | -------------------------- | --------------------- |
