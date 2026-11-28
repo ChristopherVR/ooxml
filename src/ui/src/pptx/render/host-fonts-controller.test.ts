@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Font, Glyph, Path } from 'opentype.js';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { FONT_SET_CHANGE_EVENT } from '../../fonts/host-fonts';
 import { collectFontFaceCss } from './foreign-object-font-embed';
@@ -8,6 +9,8 @@ import {
 	mergeHostFontFamilies,
 	waitForHostFonts,
 } from './host-fonts-controller';
+import { preloadOpenTypeFontParser } from './text-warp-opentype-parser';
+import { createGlyphOutlineLookup, GlyphOutlineFontCache } from './text-warp-outline-font-cache';
 
 /** A stub `FontFace` that loads at once. */
 class StubFace {
@@ -36,6 +39,28 @@ function stubSet() {
 		dispatchEvent: events.dispatchEvent.bind(events),
 	};
 	return { faces, set: set as unknown as FontFaceSet, spy: set };
+}
+
+/** A real font file whose 'A' is a rectangle `width` units wide (so two files draw differently). */
+function rectangleFont(width: number): Uint8Array {
+	const path = new Path();
+	path.moveTo(100, 0);
+	path.lineTo(100, 700);
+	path.lineTo(100 + width, 700);
+	path.lineTo(100 + width, 0);
+	path.close();
+	const font = new Font({
+		familyName: 'Brand',
+		styleName: 'Regular',
+		unitsPerEm: 1000,
+		ascender: 800,
+		descender: -200,
+		glyphs: [
+			new Glyph({ name: '.notdef', unicode: 0, advanceWidth: 650, path: new Path() }),
+			new Glyph({ name: 'A', unicode: 65, advanceWidth: 650, path }),
+		],
+	});
+	return new Uint8Array(font.toArrayBuffer());
 }
 
 /** The first bytes of a TrueType file, enough for `detectFontFormat`. */
@@ -139,6 +164,53 @@ describe('createPptxHostFonts', () => {
 		]);
 		expect(await fonts.pdfFonts()).toStrictEqual([{ family: 'Brand', data, italic: true }]);
 		fonts.dispose();
+	});
+});
+
+describe('createPptxHostFonts and the WordArt outline cache', () => {
+	beforeAll(() => preloadOpenTypeFontParser());
+
+	it('drops a removed face and picks up a new one, and repaints the glyphs', async () => {
+		vi.stubGlobal('FontFace', StubFace);
+		const { set } = stubSet();
+		const cache = new GlyphOutlineFontCache();
+		const repaint = vi.fn();
+		cache.subscribe(repaint);
+		// No canvas here, so a glyph without a font file has no outline at all.
+		const outline = () =>
+			JSON.stringify(
+				createGlyphOutlineLookup(cache)('A', { fontFamily: 'Brand', fontSizePx: 1000 }, 0, 0),
+			);
+		const fonts = createPptxHostFonts({ target: set, outlineCache: cache });
+		const settle = async () => {
+			await fonts.ready;
+			await vi.waitFor(() => expect(repaint).toHaveBeenCalled());
+			repaint.mockClear();
+		};
+
+		await fonts.update([{ family: 'Brand', data: rectangleFont(200) }]);
+		await vi.waitFor(() => expect(cache.get('Brand', false, false)).toBeDefined());
+		const narrow = outline();
+		expect(narrow).toContain('"x":300');
+		repaint.mockClear();
+
+		await fonts.update(null);
+		await settle();
+		expect(cache.get('Brand', false, false)).toBeUndefined();
+		expect(outline()).toBe(undefined);
+
+		await fonts.update([{ family: 'Brand', data: rectangleFont(400) }]);
+		await settle();
+		expect(outline()).toContain('"x":500');
+
+		// Replacing a file with another for the same face repaints with the new outline.
+		await fonts.update([{ family: 'Brand', data: rectangleFont(200) }]);
+		await settle();
+		expect(outline()).toBe(narrow);
+
+		fonts.dispose();
+		await vi.waitFor(() => expect(repaint).toHaveBeenCalled());
+		expect(cache.get('Brand', false, false)).toBeUndefined();
 	});
 });
 

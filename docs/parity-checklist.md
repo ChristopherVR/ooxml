@@ -1468,6 +1468,12 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       from heavier glyph weight in PowerPoint's warped text rather than placement (edges fit a
       linear ink-normalised map within 2.5 px), and Circle Pour reads its text length slightly
       short of the loop.
+- [x] **P2** WordArt warps kept a removed host font's outlines until the page reloaded, and a new
+      file for a face the outline cache already held did not repaint them (#446). The host fonts
+      now swap their files in `GlyphOutlineFontCache` on every change (`unregisterFontBytes`,
+      `notifyFontsChanged`), which every binding repaints from. Evidence: "drops a removed face and
+      picks up a new one, and repaints the glyphs" in
+      `src/ui/src/pptx/render/host-fonts-controller.test.ts`.
 
 ### Ribbon
 

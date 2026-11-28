@@ -13,8 +13,10 @@
  * `loadingdone`: the helper announces the change on the `FontFaceSet`
  * (`FONT_SET_CHANGE_EVENT`), on which every font-keyed measurement cache is dropped
  * (`font-measure-reset.ts`) and the marked runs and paragraphs settle again; then this object
- * drops the caches once more, gives the host files to the binding's WordArt outline cache and
- * calls `onChange` with the families, which the binding offers in its font picker.
+ * drops the caches once more, brings the binding's WordArt outline cache in line with the host
+ * files (a removed file's outlines leave it, a new one replaces what it held for that face, and
+ * glyphs traced from the browser's rendering repaint) and calls `onChange` with the families,
+ * which the binding offers in its font picker.
  *
  * @module render/host-fonts-controller
  */
@@ -39,6 +41,10 @@ export { HOST_FONTS_WAIT_MS } from '../../fonts/host-fonts';
 /** What {@link createPptxHostFonts} needs from a binding's `GlyphOutlineFontCache`. */
 export interface HostFontOutlineCache {
 	registerFontBytes(family: string, bold: boolean, italic: boolean, bytes: Uint8Array): boolean;
+	/** Drop a file the page no longer has (`GlyphOutlineFontCache.unregisterFontBytes`). */
+	unregisterFontBytes?(family: string, bold: boolean, italic: boolean, bytes: Uint8Array): boolean;
+	/** Repaint glyphs traced from the browser's rendering (`notifyFontsChanged`). */
+	notifyFontsChanged?(): void;
 }
 
 export interface PptxHostFontsOptions {
@@ -98,12 +104,25 @@ export function createPptxHostFonts(options: PptxHostFontsOptions = {}): PptxHos
 	let current: readonly HostFont[] | undefined;
 	let disposed = false;
 	let ready: Promise<HostFontsResult> = fonts.ready;
+	/** The files the outline cache holds from this object, and the sync that changes them. */
+	let outlineFiles: PdfFontFile[] = [];
+	let outlineSync: Promise<void> = Promise.resolve();
 
-	const registerOutlines = async () => {
+	/** Take this object's files out of the cache (a file kept by the change is parsed again). */
+	const dropOutlines = (cache: HostFontOutlineCache) => {
+		for (const file of outlineFiles) {
+			cache.unregisterFontBytes?.(file.family, Boolean(file.bold), Boolean(file.italic), file.data);
+		}
+		outlineFiles = [];
+		cache.notifyFontsChanged?.();
+	};
+	const syncOutlines = async () => {
 		const cache = options.outlineCache;
 		if (!cache) return;
-		for (const file of await fonts.pdfFonts()) {
-			if (disposed) return;
+		const next = await fonts.pdfFonts();
+		if (disposed) return;
+		dropOutlines(cache);
+		for (const file of (outlineFiles = next)) {
 			cache.registerFontBytes(file.family, Boolean(file.bold), Boolean(file.italic), file.data);
 		}
 	};
@@ -121,7 +140,7 @@ export function createPptxHostFonts(options: PptxHostFontsOptions = {}): PptxHos
 			ready = fonts.set(next).then((result) => {
 				if (!result.changed || disposed) return result;
 				resetFontMeasurementCaches();
-				void registerOutlines().catch(() => undefined);
+				outlineSync = outlineSync.then(syncOutlines).catch(() => undefined);
 				options.onChange?.(result.families);
 				return result;
 			});
@@ -138,6 +157,7 @@ export function createPptxHostFonts(options: PptxHostFontsOptions = {}): PptxHos
 			if (disposed) return;
 			disposed = true;
 			unregister();
+			if (options.outlineCache) dropOutlines(options.outlineCache);
 			fonts.dispose();
 			current = [];
 		},

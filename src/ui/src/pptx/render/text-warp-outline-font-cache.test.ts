@@ -1,6 +1,6 @@
 import { Font, Glyph, Path } from 'opentype.js';
 import type { PptxEmbeddedFont } from 'ooxml-core/pptx';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { preloadOpenTypeFontParser } from './text-warp-opentype-parser';
 import {
@@ -196,6 +196,29 @@ describe('the GlyphOutlineFontCache class', () => {
 		const ok = cache.registerFontBytes('WarpOutlineTestFont', false, false, testFontBytes());
 		expect(ok).toBeTruthy();
 		expect(cache.get('WarpOutlineTestFont', false, false)).toBeDefined();
+	});
+
+	it('forgets only the file it is asked to, and tells listeners when a drawn font leaves', async () => {
+		const cache = new GlyphOutlineFontCache();
+		const listener = vi.fn();
+		cache.subscribe(listener);
+		const bytes = testFontBytes();
+		cache.registerFontBytes('WarpOutlineTestFont', false, false, bytes);
+		// Another file for the face is not the one registered: nothing changes.
+		expect(cache.unregisterFontBytes('WarpOutlineTestFont', false, false, new Uint8Array(8))).toBe(
+			false,
+		);
+		expect(cache.get('WarpOutlineTestFont', false, false)).toBeDefined();
+		// The same file again is not a change either.
+		expect(cache.registerFontBytes('WarpOutlineTestFont', false, false, bytes.slice())).toBe(true);
+		await Promise.resolve();
+		expect(listener).not.toHaveBeenCalled();
+		expect(cache.unregisterFontBytes('WarpOutlineTestFont', false, false, bytes.slice())).toBe(
+			true,
+		);
+		expect(cache.get('WarpOutlineTestFont', false, false)).toBeUndefined();
+		expect(cache.hasAttempted('WarpOutlineTestFont', false, false)).toBe(false);
+		await vi.waitFor(() => expect(listener).toHaveBeenCalledOnce());
 	});
 });
 

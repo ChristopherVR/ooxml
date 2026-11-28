@@ -27,7 +27,7 @@ description: 了解 pptx-viewer 在浏览器、Node.js 和 Web Worker 中的支�
 
 所有五种绑定的“开始”字体下拉框还会列出 Google Fonts 实际支持的字重，例如 `DM Sans Light`、`DM Sans Medium` 和 `DM Sans SemiBold`。常规字重保留原字体名；选择字重后，保存文件也保留该名称。内置元数据不会为未知、嵌入或自定义字体虚构字重。宿主可从不依赖 DOM 的运行时入口 `ooxml-ui/pptx/render/font-catalog` 导入 `buildFontCatalog`，并设置 `{ includeWeightVariants: true }` 获取相同的 `{ family, weight }` 变体，无需导入编辑器。省略该选项时，目录输出保持不变。参见[字体选择器 API 表](https://github.com/ChristopherVR/ooxml/blob/main/docs/font-loading.md#font-picker-weights)。
 
-持有演示文稿字体授权的宿主可以通过 `fonts` 选项（所有绑定均支持）把字体文件交给查看器：URL 来源（`blob:`、base64 `data:` 或 `http(s):`）、字体字节（`{ family, data: Uint8Array, bold?, italic? }`）或 `FontFace` 对象。它们在加载的演示文稿显示之前注册到页面的字体集中，因此首次排版即使用这些字体；宿主提供的字体族视为已安装，不会为其请求 Google Fonts。它们在“开始”字体选择器中排在最前，屏幕显示、艺术字轮廓、幻灯片图片导出和打印都会使用；导出 PDF 时嵌入字节以及 `data:` 和 `blob:` 来源。更改该选项会注册新字体、移除旧字体并重新测量文本；卸载查看器会移除全部字体。不会存储任何内容，除宿主指定的 `http(s):` 来源外也不会发起任何请求。
+持有演示文稿字体授权的宿主可以通过 `fonts` 选项（所有绑定均支持）把字体文件交给查看器：URL 来源（`blob:`、base64 `data:` 或 `http(s):`）、字体字节（`{ family, data: Uint8Array, bold?, italic? }`）或 `FontFace` 对象。它们在加载的演示文稿显示之前注册到页面的字体集中，因此首次排版即使用这些字体；宿主提供的字体族视为已安装，不会为其请求 Google Fonts。它们在“开始”字体选择器中排在最前，屏幕显示、艺术字轮廓、幻灯片图片导出和打印都会使用；导出 PDF 时嵌入字节以及 `data:` 和 `blob:` 来源。更改该选项会注册新字体、移除旧字体（包括艺术字轮廓中的旧字体）并重新测量文本；卸载查看器会移除全部字体。不会存储任何内容，除宿主指定的 `http(s):` 来源外也不会发起任何请求。
 
 ### 字体与隐私 {#fonts-and-privacy}
 

@@ -133,7 +133,9 @@ resolves each family in this order:
    `loader/progressive-slide-preview-view.ts`). A change drops every font-keyed
    canvas measurement (`font-measure-reset.ts`) on `FONT_SET_CHANGE_EVENT` and settles the marked
    runs and paragraphs again; the host families come first in the Home font picker, and their
-   bytes feed the WordArt outline cache. Slide image exports and vector print carry them as
+   bytes feed the WordArt outline cache, which follows every change: a removed file's outlines
+   leave it, a new file replaces what it held for that face, and the warped glyphs repaint
+   (`unregisterFontBytes` and `notifyFontsChanged` on `GlyphOutlineFontCache`). Slide image exports and vector print carry them as
    `@font-face` rules (`hostFontFaceRules` in `ooxml-ui/fonts/host-font-css.ts`), and the PDF
    export embeds the byte and local URL entries (`runPdfExport({ hostFonts })`). Vanilla also has
    `PptxViewer.setFonts`. A change or unmount removes the faces; no binding injects a

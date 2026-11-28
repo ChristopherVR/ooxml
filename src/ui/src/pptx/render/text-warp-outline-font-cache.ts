@@ -42,6 +42,7 @@ import {
 	EmbeddedFontCandidates,
 	type ReleaseEmbeddedFonts,
 } from './glyph-outline-font-registration';
+import { cacheKey, sameBytes, toArrayBuffer } from './text-warp-outline-font-keys';
 import {
 	isOpenTypeFontParserReady,
 	parseOpenTypeFont,
@@ -53,47 +54,6 @@ export {
 	extractGlyphOutlineCommands,
 	type GlyphOutlineCacheFontSpec,
 } from './text-warp-glyph-outline-lookup';
-
-function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
-	// `opentype.parse` wants a real ArrayBuffer; `bytes` may be a view over a
-	// larger buffer (e.g. `rawFontData` sliced from a ZIP entry), so this
-	// copies only the bytes this font actually owns.
-	const copy = bytes.slice();
-	return copy.buffer as ArrayBuffer;
-}
-
-/**
- * The primary family name out of a CSS `font-family` VALUE, which may be a
- * comma-separated fallback list with quoted entries (e.g.
- * `'"Calibri", "Carlito", sans-serif'`, what `getSubstituteFontFamily` in
- * `ooxml-core/pptx` returns and every binding's segment-font resolver
- * passes through here) - a plain, single family name (what
- * `PptxEmbeddedFont.name` and `collectReferencedFontFamilies` already
- * produce) passes through unchanged.
- */
-function primaryFontFamily(family: string): string {
-	const first = family.split(',')[0] ?? family;
-	return first.trim().replace(/^['"]|['"]$/gu, '');
-}
-
-function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
-	if (a === b) {
-		return true;
-	}
-	if (a.length !== b.length) {
-		return false;
-	}
-	for (let i = 0; i < a.length; i += 1) {
-		if (a[i] !== b[i]) {
-			return false;
-		}
-	}
-	return true;
-}
-
-function cacheKey(family: string, bold: boolean, italic: boolean): string {
-	return `${primaryFontFamily(family).toLowerCase()}|${bold ? 1 : 0}|${italic ? 1 : 0}`;
-}
 
 /**
  * Caches parsed `opentype.js` fonts by `(family, bold, italic)`.
@@ -116,9 +76,20 @@ function cacheKey(family: string, bold: boolean, italic: boolean): string {
  * fallback gets its outline. Until they are looked up the embedded fonts
  * belong to their deck: the release {@link registerEmbeddedFonts} returns
  * drops the ones never looked up (see `glyph-outline-font-registration.ts`).
+ * Bytes a page no longer has (a host font removed from the `fonts` option)
+ * leave with {@link GlyphOutlineFontCache.unregisterFontBytes}, parsed or still
+ * waiting for the parser; when they were the key's font, lookups miss again,
+ * so a repaint traces the glyph the browser now draws (or uses a file
+ * registered later), and the listeners are told. Other files for the key stay.
+ * {@link GlyphOutlineFontCache.notifyFontsChanged} tells the listeners that the
+ * page's faces changed (host fonts added or removed), so glyphs traced from the
+ * browser's rendering are drawn again. A drawn glyph thus never keeps the
+ * outline of a face the page stopped using.
  */
 export class GlyphOutlineFontCache {
 	private readonly fonts = new Map<string, Font>();
+	// The file each parsed font came from, so `unregisterFontBytes` drops only its own.
+	private readonly sources = new Map<string, Uint8Array>();
 	private readonly attempted = new Set<string>();
 	/**
 	 * Registered embedded candidates per key, in registration order and grouped
@@ -284,6 +255,30 @@ export class GlyphOutlineFontCache {
 		return false;
 	}
 
+	/** Forget a file {@link registerFontBytes} took; true when it was the key's font (see the class note). */
+	unregisterFontBytes(family: string, bold: boolean, italic: boolean, bytes: Uint8Array): boolean {
+		const key = cacheKey(family, bold, italic);
+		const waiting = this.pendingBytes.get(key);
+		const index = waiting?.findIndex((candidate) => sameBytes(candidate, bytes)) ?? -1;
+		if (index >= 0 && waiting!.splice(index, 1) && !waiting!.length) {
+			this.pendingBytes.delete(key);
+		}
+		if (!this.fonts.has(key) || !sameBytes(this.sources.get(key), bytes)) {
+			return false;
+		}
+		this.fonts.delete(key);
+		this.sources.delete(key);
+		this.attempted.delete(key);
+		this.missed.add(key);
+		this.notify();
+		return true;
+	}
+
+	/** Repaint: the page's faces changed, so traced glyphs differ (see the class note). */
+	notifyFontsChanged(): void {
+		this.notify();
+	}
+
 	/** Parse `bytes` for `key`; on failure the font already set for `key` stays. */
 	private parseInto(key: string, bytes: Uint8Array): boolean {
 		this.attempted.add(key);
@@ -292,6 +287,7 @@ export class GlyphOutlineFontCache {
 		} catch {
 			return false;
 		}
+		this.sources.set(key, bytes);
 		if (this.missed.delete(key)) {
 			this.notify();
 		}
