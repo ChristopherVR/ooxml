@@ -87,3 +87,20 @@ describe('svgExporter bullet markers', () => {
 		expect(runs[1]).toMatchObject({ text: 'Item', fill: '#336699', size: undefined });
 	});
 });
+
+describe('svgExporter a:buSzPts against PowerPoint 16', () => {
+	// scripts/record-pptx-bullet-size.ps1: a 20 pt a:buSzPts bullet is drawn at 20.04 pt, before
+	// 12 pt and before 32 pt text alike. The model's run sizes are px (96 per inch: 12 pt is 16
+	// and 32 pt is 42.667), so 20 pt is 26.667 px.
+	it.each([
+		['12 pt', 16],
+		['32 pt', 128 / 3],
+	])('draws the 20 pt bullet at 20 pt before %s text', (_label, runPx) => {
+		const text: TextSegment = {
+			text: 'Text',
+			style: { fontFamily: 'Arial', fontSize: runPx, color: '#000000' },
+		};
+		const first = tspans([marker({ char: '•', sizePts: 20 }), text])[0];
+		expect(Number(first?.size) * 0.75).toBeCloseTo(20, 1);
+	});
+});
