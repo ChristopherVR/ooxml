@@ -28,12 +28,14 @@ const worst = (values: number[]) => Math.max(...values.map(Math.abs));
 
 /** The tolerances each document reaches today: baseline rms and worst, pitch share, glyph x. */
 const LIMITS: Record<Name, { y: [number, number]; pitch: number; x: [number, number] }> = {
-	'font-sizes': { y: [0.06, 0.2], pitch: 0.98, x: [0.075, 0.33] },
+	// The worst baselines are the few lines a row off Word's (the pitch share below).
+	'font-sizes': { y: [0.017, 0.15], pitch: 0.98, x: [0.075, 0.33] },
 	// Justified lines, and paragraphs with space after, whose last line Word sometimes puts one row
 	// lower than its rule for the other lines (not understood yet, see docs/parity-checklist.md).
-	'glyph-positions': { y: [0.065, 0.2], pitch: 0.87, x: [0.19, 0.65] },
-	'line-pitch': { y: [0.042, 0.085], pitch: 1, x: [0.08, 0.22] },
-	'line-pitch-letter': { y: [0.053, 0.105], pitch: 1, x: [0.08, 0.17] },
+	'glyph-positions': { y: [0.034, 0.15], pitch: 0.87, x: [0.19, 0.65] },
+	// Every line on Word's row: what is left is the 0.01 pt Word's PDF numbers are written to.
+	'line-pitch': { y: [0.004, 0.006], pitch: 1, x: [0.08, 0.22] },
+	'line-pitch-letter': { y: [0.006, 0.026], pitch: 1, x: [0.08, 0.17] },
 };
 
 /** How many 1/600 inch rows the baseline steps down from the line before, on the same page. */

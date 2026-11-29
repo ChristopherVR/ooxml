@@ -47,7 +47,7 @@ describe("exportDocxPdf on Word's 1/600 inch grid", async () => {
 		expect(sizes.some((size) => Math.abs(size - 11) < 1e-4)).toBe(false);
 	});
 
-	it('rounds the page box and puts baselines on whole 1/600 inch', () => {
+	it("rounds the page box and puts baselines on whole 1/600 inch, written with Word's steps", () => {
 		const boxes = [...raw.matchAll(/\/MediaBox \[[^\]]*\]/g)].map(([box]) => box);
 		expect(boxes.length).toBeGreaterThan(0);
 		// A4 (11906 x 16838 twips), as Word writes it.
@@ -56,7 +56,13 @@ describe("exportDocxPdf on Word's 1/600 inch grid", async () => {
 			(m) => Number(m[1]) * 0.75,
 		);
 		expect(baselines.length).toBeGreaterThan(100);
-		expect(baselines.filter((y) => !onGrid(y))).toEqual([]);
+		// Word writes A4 rows from the 841.92 pt box top (0.02 pt above the 841.9 pt page's rows) and
+		// one 0.025 pt step lower for each 1/4.8 of the box's rows down it (`wordPdfPageBaselinePx`).
+		const row = (y: number) => {
+			const steps = Math.round((Math.floor((y + 0.02) / 0.12 + 1e-6) * 4.8) / 7015);
+			return y + 0.02 - steps * 0.025;
+		};
+		expect(baselines.filter((y) => !onGrid(row(y)))).toEqual([]);
 	});
 
 	it('corrects the glyphs drawn at the rounded size with TJ offsets', () => {

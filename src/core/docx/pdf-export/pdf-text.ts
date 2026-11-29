@@ -37,7 +37,7 @@ import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import { paintContentControlTag } from './pdf-content-control-tag';
 import type { DocxPdfReportBuilder } from './pdf-report';
 import { smallCapsRuns } from '../caps-display';
-import { wordBaselinePx, wordPdfPx } from './pdf-units';
+import { wordPdfPx } from './pdf-units';
 
 export { cssRgba };
 
@@ -81,8 +81,10 @@ export class DocxPdfText {
 	colour: typeof import('./pdf-colour-glyphs') | undefined;
 	/** Off while a watermark is drawn: Word draws those as outlines of the face, never emboldened. */
 	emboldenMissingBold = true;
-	/** Tab leader placement (`pdf-leader`), loaded with the export. */
-	leaders: typeof import('./pdf-leader') | undefined;
+	/** Tab leader placement and Word's baseline grid (`pdf-text-extras`), loaded with the export. */
+	leaders: typeof import('./pdf-text-extras') | undefined;
+	/** The height of the page being drawn, whose rows Word's baselines are counted on. */
+	pageHeightPx = 0;
 	/** The page x of the space text is drawn in (a text box's), where the leader grid is anchored. */
 	originXPx = 0;
 	/** The x of the paragraph being drawn, in the space text is drawn in. */
@@ -184,15 +186,20 @@ export class DocxPdfText {
 
 	/**
 	 * The baseline on Word's grid: Word's line rule (`wordBaselinePx`) for text on a single-spaced
-	 * line's baseline, moved by any raise or lowering, else the baseline rounded to a whole row.
+	 * line's baseline, moved by any raise or lowering and written where Word's PDF puts that row
+	 * (`wordPdfPageBaselinePx`), else the baseline rounded to a whole row.
 	 */
 	#wordBaseline(fragment: LayoutFragment, line: LayoutLine, lineTop: number): number {
 		const baseline = this.baseline(fragment, line, lineTop);
-		if (line.baselinePx === undefined || line.extraBelowPx || fragment.contentControlTag)
+		const grid = this.leaders;
+		if (!grid || line.baselinePx === undefined || line.extraBelowPx || fragment.contentControlTag)
 			return wordPdfPx(baseline);
 		const shift = baseline - (lineTop + line.baselinePx);
-		const ruled = wordBaselinePx(lineTop, line.heightPx, line.baselinePx);
-		return Math.abs(shift) < 1e-6 ? ruled : wordPdfPx(ruled + shift);
+		const ruled = grid.wordBaselinePx(lineTop, line.heightPx, line.baselinePx);
+		return grid.wordPdfPageBaselinePx(
+			Math.abs(shift) < 1e-6 ? ruled : wordPdfPx(ruled + shift),
+			this.pageHeightPx,
+		);
 	}
 
 	#rule(
