@@ -143,6 +143,43 @@ describe("exportDocxPdf dot leaders on Word's page grid (#432)", () => {
 		);
 	});
 
+	// Word 16 (Calibri 11 pt, right tab with a dot leader) in a text box with turned text (`vert`
+	// runs down the page, `vert270` up): the dots sit on the page's grid along the line, 2.76 pt
+	// cells from the page's top, whatever the box's offset (offsets of 0, 1.5 and 3 pt measured).
+	// The boxes here are 1.5 pt off the grid of their own frame (before the fix: 58 dots down).
+	async function turnedLeader(name: string) {
+		const docx = readFileSync(new URL(`./__fixtures__/tab-leaders/${name}.docx`, import.meta.url));
+		const { model } = await loadDocx(new Uint8Array(docx));
+		const ops = content((await exportDocxPdf(model, { fonts: referenceFonts() })).bytes);
+		const top = Number(/re\nW n\n1 0 0 1 [\d.]+ ([\d.]+) cm/.exec(ops)![1]);
+		const length = Number(/0 -1 1 0 0 ([\d.]+) cm/.exec(ops)?.[1] ?? 0);
+		const leader = [
+			...ops.matchAll(/BT \/\w+ [\d.]+ Tf 1 0 0 -1 ([\d.]+) [\d.]+ Tm[^[]*\[([^\]]*)\] TJ ET/g),
+		]
+			.map((match) => ({
+				x: Number(match[1]),
+				glyphs: match[2]!.match(/<[0-9a-f]+>/g)!.flatMap((hex) => hex.slice(1, -1).match(/.{4}/g)!),
+			}))
+			.find(({ glyphs }) => glyphs.length > 20 && new Set(glyphs).size === 1)!;
+		// The first dot's page y (pt): down the line from the frame's top, or up from its end.
+		return {
+			count: leader.glyphs.length,
+			y: (length ? top + length - leader.x : top + leader.x) * 0.75,
+		};
+	}
+
+	it('keeps the leaders of downward text on the page grid from its top', async () => {
+		const { count, y } = await turnedLeader('issue-441-vert-text-box');
+		expect(count).toBe(57);
+		expect(Math.abs(y - 160.1)).toBeLessThan(0.15);
+	});
+
+	it('keeps the leaders of upward text on the page grid from its end', async () => {
+		const { count, y } = await turnedLeader('issue-441-vert270-text-box');
+		expect(count).toBe(57);
+		expect(Math.abs(y - 331.25)).toBeLessThan(0.15);
+	});
+
 	it('draws the same paragraphs in the body on the same grid', async () => {
 		const leaders = periods(await dotLeaders('issue-441-body-control'));
 		expect(leaders.map(({ dots }) => dots)).toEqual([58, 57, 48, 47, 37, 36]);

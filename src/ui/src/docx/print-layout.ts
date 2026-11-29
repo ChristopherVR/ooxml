@@ -474,6 +474,8 @@ export function printPicture(
 	media: PrintMedia,
 	/** Where the picture's left edge is on the page. */
 	originXPx = 0,
+	/** Where the picture's top edge is on the page. */
+	originYPx = 0,
 ): HTMLElement {
 	return pictureElement(object, media.pictureUrl, media.model, (layout, color) =>
 		textBoxLayer(
@@ -481,6 +483,7 @@ export function printPicture(
 			color,
 			(block, widthPx, boxXPx) => renderBlock(block, [], media, widthPx, boxXPx),
 			originXPx,
+			originYPx,
 		),
 	);
 }
@@ -553,7 +556,7 @@ export function renderPrintLayout(
 			}
 			if (page.footnotes?.length) sheet.append(footnoteArea(page, hitboxes, media));
 			for (const float of page.floats ?? []) {
-				const picture = printPicture(float, media, float.xPx);
+				const picture = printPicture(float, media, float.xPx, float.yPx);
 				picture.classList.add('dve-print-float');
 				picture.dataset.blockId = float.blockId;
 				picture.dataset.floatIndex = String(float.index);

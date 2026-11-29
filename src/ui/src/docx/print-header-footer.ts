@@ -117,7 +117,7 @@ export function createPageDecorator(
 			element.append(...renderStoryBlocks(story.blocks, media, story.widthPx, story.x));
 			sheet.append(element);
 			for (const float of story.floats) {
-				const picture = printPicture(float, media, float.xPx);
+				const picture = printPicture(float, media, float.xPx, float.yPx);
 				picture.classList.add('dve-print-float');
 				if (float.behindText) picture.classList.add('dve-print-float-behind');
 				picture.style.left = `${float.xPx}px`;

@@ -42,7 +42,7 @@ const DEFAULT_BOX = TEXT_BOXES['arial']!;
  * (drawn as that font's glyph 0, #430).
  */
 export function missingGlyphOf(
-	family: string,
+	{ family, bold = false, italic = false }: LayoutFontSpec,
 	symbols: DocxPdfSymbolTables,
 	fonts: PdfFontSet,
 	text: string,
@@ -53,7 +53,11 @@ export function missingGlyphOf(
 			? undefined
 			: (name: string, char: string) =>
 					PRIVATE_USE.test(char) ? (TEXT_BOXES[name.toLowerCase()] ?? DEFAULT_BOX) : undefined;
-	return lookup && [...text].some((char) => lookup(family, char)) ? lookup : undefined;
+	return lookup &&
+		[...text].some((char) => lookup(family, char)) &&
+		!fonts.pick(family, bold, italic, text)
+		? lookup
+		: undefined;
 }
 
 /** Draws `text` in pieces: `drawText(piece, left, widthPx, gapPx)` writes one that has a glyph. */

@@ -86,7 +86,7 @@ export class DocxPdfText {
 	/** The height of the page being drawn, whose rows Word's baselines are counted on. */
 	pageHeightPx = 0;
 	/** The page x of the space text is drawn in (a text box's), where the leader grid is anchored. */
-	originXPx = 0;
+	origin: Parameters<typeof import('../layout/leader-origin').leaderOriginPx> | undefined;
 	/** The x of the paragraph being drawn, in the space text is drawn in. */
 	paragraphXPx = 0;
 	constructor(
@@ -299,8 +299,8 @@ export class DocxPdfText {
 				symbolBytes = this.symbols.symbolFontBytes(family, text);
 			text = unicode ?? text;
 		}
-		const missingOf = this.boxes?.missingGlyphOf(family, this.symbols!, this.fonts, text);
-		if (missingOf && !this.fonts.pick(family, bold, italic, text)) {
+		const missingOf = this.boxes?.missingGlyphOf(font, this.symbols!, this.fonts, text);
+		if (missingOf) {
 			this.boxes!.drawWithMissingGlyphs(
 				page,
 				text,

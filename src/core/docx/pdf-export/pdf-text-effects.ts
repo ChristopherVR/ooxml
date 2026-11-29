@@ -182,7 +182,7 @@ export class DocxPdfOutlineText extends DocxPdfText {
 	) {
 		super(base.fonts, base.measurer, base.report);
 		this.leaders = base.leaders;
-		this.originXPx = base.originXPx;
+		this.origin = base.origin;
 	}
 	override draw(
 		page: PdfVectorPage,

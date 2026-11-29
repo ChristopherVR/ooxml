@@ -897,6 +897,13 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P2** Word's justification near a line's fitting threshold is still approximated. Font
       substitutions can also shift line breaks. Literal U+00AD in a text run and the discretionary
       `w:softHyphen` element still share the same representation in Print Layout.
+- [x] **P2** Tab leaders in a text box with turned text (`w:bodyPr/@vert`): the dots sit on the
+      page's grid along the line (cells of the dot advance from the page's top, or from the line's
+      end when the text runs up), not on the box's own grid; measured on Word 16 PDFs of `vert`
+      and `vert270` boxes at three offsets each, the export matches in 7 of 8 boxes (within 0.3 pt, the
+      eighth has one dot less) and Print Layout uses the same rule (`leaderOriginPx`). Open: the PDF export does not turn a text box by the shape's own
+      rotation (`a:xfrm/@rot`), and Word draws text turned at other angles as outlines, so its
+      leaders were not measured (#441).
 - [ ] **P2** Tabs on justified lines: Word 16 matches the layout for a justified line whose last
       tab is a right stop (two stops, 51 lines) and for centre and decimal tabs whose text fits;
       text after a centre or decimal tab that would pass the right margin is moved left to end at
