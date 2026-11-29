@@ -1,4 +1,18 @@
-// Tracked-change author colours, shared by the editor's review marks and the PDF export. DOM-free.
+// Review styling shared by the editor, Print Layout and PDF export. DOM-free.
+import type { Revision } from './model-run';
+
+export function inlineRevisionStyle(
+	revision: Revision | undefined,
+): { color: string; underline: true } | { color: string; strike: true } | undefined {
+	if (!revision) return undefined;
+	const kind = revision.kind;
+	if (kind !== 'insert' && kind !== 'delete' && kind !== 'moveFrom' && kind !== 'moveTo')
+		return undefined;
+	const color = kind === 'moveFrom' || kind === 'moveTo' ? '#2e7d32' : authorColor(revision.author);
+	return kind === 'insert' || kind === 'moveTo'
+		? { color, underline: true }
+		: { color, strike: true };
+}
 
 /** Stable, accessible palette for attributing tracked-change authors by name. */
 const REVIEW_AUTHOR_PALETTE = [

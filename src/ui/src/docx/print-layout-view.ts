@@ -6,7 +6,11 @@ import {
 	reviewFormattingWarnings,
 	type ReviewDisplayMode,
 } from 'ooxml-core/docx';
-import { createLayoutSession, type LayoutResult } from 'ooxml-core/docx/layout';
+import {
+	createLayoutSession,
+	finalReviewStructure,
+	type LayoutResult,
+} from 'ooxml-core/docx/layout';
 import { createCanvasMeasurer } from './canvas-measurer';
 import { renderPrintLayout, type PictureUrl, type PrintLayoutHandle } from './print-layout';
 import { createPageDecorator } from './print-header-footer';
@@ -117,12 +121,14 @@ export function createPrintLayoutController(
 		}
 		lastModel = model;
 		const mode = getReviewMode();
+		const joined = new Set<string>();
+		if (mode === 'final') model = finalReviewStructure(model, (id) => joined.add(id));
 		const projected = reviewDocumentFormatting(model, mode);
 		model = projected.model;
 		result = session.layoutDocumentModel(model, { reviewDisplayMode: mode });
 		projectionWarnings = reviewFormattingWarnings(projected.diagnostics);
 		if (
-			mode !== 'all' &&
+			(mode === 'simple' || mode === 'original') &&
 			listRevisions(model).some(
 				(revision) => revision.runIndex === undefined && revision.kind !== 'paragraphChange',
 			)
@@ -138,6 +144,7 @@ export function createPrintLayoutController(
 			virtual: pages.length > 10,
 			model,
 			measurer,
+			readOnlyParagraphs: joined,
 			onPageRender: createPageDecorator(model, pages, new Date(), pictureUrl, mode, measurer),
 			lineNumbers: (model.sections ?? []).map((section) => section.lineNumberSettings),
 			pageBorders: (model.sections ?? []).map((section) => section.pageBorders),

@@ -1,3 +1,4 @@
+import { usesSyntheticItalic } from './print-font-style';
 import { effectiveTextScalePercent, type DocumentModel, type PageBorders } from 'ooxml-core/docx';
 import {
 	cssFontStack,
@@ -123,15 +124,23 @@ function styleFragment(
 	el.style.left = `${fragment.xPx}px`;
 	el.style.whiteSpace = 'pre';
 	if (fragment.bold) el.style.fontWeight = '700';
-	if (fragment.italic) el.style.fontStyle = 'italic';
+	const syntheticItalic = usesSyntheticItalic(fragment.fontFamily, fragment.bold, fragment.italic);
+	if (fragment.italic && !syntheticItalic) el.style.fontStyle = 'italic';
 	// The same metric-compatible stack the measurer used, so rendered text matches its line breaks.
 	el.style.fontFamily = cssFontStack(fragment.fontFamily, fragment.fontFallback);
 	el.style.fontSize = `${(fragment.fontSizePt ?? DEFAULT_FONT_SIZE_PT) * (fragment.script ? 0.65 : 1)}pt`;
 	const scale = effectiveTextScalePercent(fragment.textScalePercent) / 100;
 	if (!fragment.text) el.style.width = `${fragment.widthPx / scale}px`;
-	if (scale !== 1) {
-		el.style.transform = `scaleX(${scale})`;
-		el.style.transformOrigin = 'left center';
+	if (scale !== 1 || syntheticItalic) {
+		el.style.transform = [
+			scale !== 1 ? `scaleX(${scale})` : '',
+			syntheticItalic ? 'skewX(-18.435deg)' : '',
+		]
+			.filter(Boolean)
+			.join(' ');
+		el.style.transformOrigin = syntheticItalic
+			? 'left var(--dve-print-baseline, center)'
+			: 'left center';
 	}
 	if (fragment.characterSpacingPx !== undefined)
 		el.style.letterSpacing = `${fragment.characterSpacingPx / scale}px`;
@@ -156,14 +165,18 @@ function styleFragment(
 			el.style.setProperty('--dve-print-baseline', `${baseline}px`);
 		}
 	}
-	if (fragment.color) el.style.color = fragment.color;
+	const color = fragment.reviewStyle?.color ?? fragment.color;
+	if (color) el.style.color = color;
 	if (fragment.background) el.style.backgroundColor = fragment.background;
 	if (fragment.mergeField) el.dataset.mergeField = '';
 	// Drawn with the ligatures it was measured with: none unless the run asks (#444).
 	el.style.fontVariantLigatures = ligatureCss(fragment.ligatures ?? 'none');
-	const lines = [fragment.underline && 'underline', fragment.strike && 'line-through'].filter(
-		Boolean,
-	);
+	const lines = [
+		(fragment.underline || (fragment.reviewStyle && 'underline' in fragment.reviewStyle)) &&
+			'underline',
+		(fragment.strike || (fragment.reviewStyle && 'strike' in fragment.reviewStyle)) &&
+			'line-through',
+	].filter(Boolean);
 	if (lines.length) el.style.textDecorationLine = lines.join(' ');
 	if (fragment.smallCaps && fragment.text)
 		appendSmallCaps(
@@ -203,6 +216,13 @@ function renderLine(
 ): HTMLElement {
 	const lineEl = document.createElement('div');
 	lineEl.className = 'dve-print-line';
+	if (line.fragments.some((fragment) => fragment.reviewStyle)) {
+		lineEl.classList.add('dve-print-line-revised');
+		lineEl.style.setProperty(
+			'--dve-change-bar-left',
+			String(Math.max(2, originXPx - 24) - originXPx) + 'px',
+		);
+	}
 	lineEl.dataset.blockId = blockId;
 	lineEl.dataset.sourceStart = String(line.sourceStart);
 	lineEl.dataset.sourceEnd = String(line.sourceEnd);
@@ -341,14 +361,15 @@ function renderBlock(
 		if (box.xPx !== undefined) el.style.left = `${box.xPx}px`;
 		if (box.widthPx !== undefined) el.style.width = `${box.widthPx}px`;
 		if (box.nested) el.dataset.nested = 'true';
-		if (box.readOnly) {
+		const readOnly = box.readOnly || media.readOnlyParagraphs?.has(box.blockId);
+		if (readOnly) {
 			el.dataset.readOnly = 'true';
 			el.title = 'Read-only content';
 		}
 		if (box.frame) el.append(paragraphFrame(box.frame, box.heightPx));
 		const paragraphX = originXPx + (box.xPx ?? 0);
 		for (const line of box.lines)
-			el.append(renderLine(line, box.blockId, hitboxes, media, paragraphX));
+			el.append(renderLine(line, box.blockId, readOnly ? [] : hitboxes, media, paragraphX));
 		return el;
 	}
 	return renderTable(
@@ -459,6 +480,8 @@ export interface PrintLayoutOptions {
 	model?: DocumentModel;
 	/** The measurer the layout used, so each fragment is drawn on the baseline it measured. */
 	measurer?: TextMeasurer;
+	/** Joined paragraphs whose displayed offsets are different from the source document. */
+	readOnlyParagraphs?: ReadonlySet<string>;
 }
 
 /** What pictures and text on a page are drawn with. */
@@ -466,6 +489,7 @@ export interface PrintMedia {
 	pictureUrl: PictureUrl | undefined;
 	model: DocumentModel | undefined;
 	measurer?: TextMeasurer | undefined;
+	readOnlyParagraphs?: ReadonlySet<string> | undefined;
 }
 
 /** A picture, chart or shape on a page, a text box's lines drawn as the engine laid them out. */
@@ -498,6 +522,7 @@ export function renderPrintLayout(
 		pictureUrl,
 		model: options.model,
 		measurer: options.measurer,
+		readOnlyParagraphs: options.readOnlyParagraphs,
 	};
 	const container = document.createElement('div');
 	container.className = 'dve-print-pages';

@@ -27,6 +27,7 @@ export {
 	type TextBoxLayouts,
 } from './text-box-layout';
 export { layoutDocument, layoutDocumentModel, storyTextBoxLayouts } from './layout';
+export { finalReviewStructure } from '../review-final-structure';
 export { reviewSourceLength, type LayoutReviewOptions } from './review-display';
 export { floatPosition, floatOrigin, FLOAT_WRAP_NOTE } from './floats';
 export { positionFloats } from './position-floats';

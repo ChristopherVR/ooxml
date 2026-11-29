@@ -45,6 +45,7 @@ export function buildFragments(
 			...(run?.color ? { color: run.color } : {}),
 			...(run?.background ? { background: run.background } : {}),
 			...(border ? { textBorder: border } : {}),
+			...(run?.reviewStyle ? { reviewStyle: run.reviewStyle } : {}),
 			...(run?.mergeField ? { mergeField: true } : {}),
 			...(run?.underline ? { underline: true } : {}),
 			...(run?.strike ? { strike: true } : {}),

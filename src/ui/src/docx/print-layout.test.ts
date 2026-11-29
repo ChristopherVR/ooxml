@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import printStyles from './styles/print.css?raw';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import JSZip from 'jszip';
@@ -479,6 +480,18 @@ describe('Print Layout small caps (#450)', () => {
 			];
 		const { element } = renderPrintLayout(result);
 		const span = element.querySelector<HTMLElement>('.dve-print-line span')!;
+		const style = document.createElement('style');
+		style.textContent = printStyles;
+		document.head.append(style);
+		document.body.append(element);
+		try {
+			const small = span.querySelector('.dve-small-caps')!;
+			expect(getComputedStyle(span).position).toBe('absolute');
+			expect(getComputedStyle(small).position).not.toBe('absolute');
+		} finally {
+			element.remove();
+			style.remove();
+		}
 		// The source text is kept; the browser's own small caps are not asked for.
 		expect(span.textContent).toBe('Ab cD');
 		expect(span.style.fontVariantCaps).toBe('');

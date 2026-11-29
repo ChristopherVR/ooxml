@@ -63,7 +63,7 @@ function survivingRows(table: Table): { row: TableCell[]; index: number }[] {
 }
 
 /** The final view of a table, or nothing when every row was deleted. */
-function finalTable(table: Table): Table | undefined {
+function finalTable(table: Table, joined?: (id: string) => void): Table | undefined {
 	const kept = survivingRows(table);
 	if (!kept.length) return undefined;
 	return {
@@ -71,8 +71,8 @@ function finalTable(table: Table): Table | undefined {
 		rows: kept.map(({ row }) =>
 			row.map((cell) => ({
 				...cell,
-				paragraphs: joinDeletedMarks(cell.paragraphs) as Paragraph[],
-				...(cell.sourceBlocks ? { sourceBlocks: joinDeletedMarks(cell.sourceBlocks) } : {}),
+				paragraphs: joinDeletedMarks(cell.paragraphs, joined) as Paragraph[],
+				...(cell.sourceBlocks ? { sourceBlocks: joinDeletedMarks(cell.sourceBlocks, joined) } : {}),
 			})),
 		),
 		...(table.rowProperties
@@ -85,21 +85,22 @@ function finalTable(table: Table): Table | undefined {
  * A list with its deleted paragraph marks joined to the next paragraph, as Word's final view
  * shows. The last paragraph of a list keeps its mark: a cell's last mark ends the cell.
  */
-function joinDeletedMarks(blocks: Block[]): Block[] {
+function joinDeletedMarks(blocks: Block[], joined?: (id: string) => void): Block[] {
 	const result: Block[] = [];
 	let carried: Paragraph | undefined;
 	for (const [index, block] of blocks.entries()) {
 		if (block.type === 'table') {
-			const table = finalTable(block);
+			const table = finalTable(block, joined);
 			if (!table) continue;
 			if (carried && !isEmptyParagraph(carried)) result.push(carried);
 			carried = undefined;
 			result.push(table);
 			continue;
 		}
-		const paragraph: Paragraph = carried
+		const merged = carried?.runs.length
 			? { ...block, runs: [...carried.runs, ...block.runs] }
-			: block;
+			: undefined;
+		const paragraph = merged ?? block;
 		carried = undefined;
 		if (markDeleted(paragraph) && index < blocks.length - 1) {
 			carried = {
@@ -108,6 +109,7 @@ function joinDeletedMarks(blocks: Block[]): Block[] {
 			};
 			continue;
 		}
+		if (merged) joined?.(merged.id);
 		result.push(paragraph);
 	}
 	if (carried && !isEmptyParagraph(carried)) result.push(carried);
@@ -118,13 +120,16 @@ function joinDeletedMarks(blocks: Block[]): Block[] {
  * The structure of Word's final view (No Markup): rows deleted with tracking are gone, a
  * paragraph whose mark was deleted joins the next paragraph, and a section whose last block went
  * is merged into the next one (Word removes the break). Returns a copy; `model` is untouched.
- * Source offsets change, so only read-only outputs such as PDF export use it.
+ * Joined paragraphs have projected source offsets. The callback identifies those blocks.
  */
-export function finalReviewStructure(model: DocumentModel): DocumentModel {
+export function finalReviewStructure(
+	model: DocumentModel,
+	joined?: (id: string) => void,
+): DocumentModel {
 	if (!hasFinalStructure(model)) return model;
 	const swap = <T extends { blocks: Block[] }>(story: T): T => ({
 		...story,
-		blocks: joinDeletedMarks(story.blocks),
+		blocks: joinDeletedMarks(story.blocks, joined),
 	});
 	const slots = <T extends object>(value: T): T =>
 		Object.fromEntries(
@@ -132,7 +137,7 @@ export function finalReviewStructure(model: DocumentModel): DocumentModel {
 				([key, content]) => [key, content ? swap(content) : content],
 			),
 		) as T;
-	const blocks = joinDeletedMarks(model.blocks);
+	const blocks = joinDeletedMarks(model.blocks, joined);
 	const alive = new Set(blocks.map((block) => block.id));
 	const last = blocks.at(-1)?.id;
 	const sections = model.sections

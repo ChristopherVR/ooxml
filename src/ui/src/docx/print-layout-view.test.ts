@@ -46,6 +46,57 @@ describe('createPrintLayoutController', () => {
 		controller.disconnect();
 	});
 
+	it('shows revision decorations in All Markup and joins deleted marks in No Markup', () => {
+		const deleted = { kind: 'delete' as const, author: 'Author', id: '1' };
+		const inserted = { kind: 'insert' as const, author: 'Author', id: '2' };
+		const input = model();
+		input.blocks = [
+			{
+				type: 'paragraph',
+				id: 'p1',
+				markRevision: deleted,
+				runs: [{ text: 'Remove', revision: deleted }],
+			},
+			{
+				type: 'paragraph',
+				id: 'p2',
+				markRevision: deleted,
+				runs: [{ text: 'Keep ', revision: inserted }],
+			},
+			{ type: 'paragraph', id: 'p3', runs: [{ text: 'this' }] },
+			{ type: 'paragraph', id: 'p4', runs: [{ text: 'Editable' }] },
+		];
+		let mode: 'all' | 'final' = 'all';
+		const controller = createPrintLayoutController(
+			document.createElement('div'),
+			() => {},
+			undefined,
+			undefined,
+			() => mode,
+		);
+		try {
+			controller.relayoutNow(input);
+			const revised = controller.element.querySelectorAll<HTMLElement>(
+				'.dve-print-line-revised > span',
+			);
+			expect(revised[0]?.style.textDecorationLine).toBe('line-through');
+			expect(revised[1]?.style.textDecorationLine).toBe('underline');
+			expect(revised[0]?.style.color).toBe(revised[1]?.style.color);
+			expect(revised[0]?.style.color).not.toBe('');
+			mode = 'final';
+			controller.relayoutNow(input);
+			expect(
+				[...controller.element.querySelectorAll('.dve-print-line')].map((line) => line.textContent),
+			).toEqual(['Keep this', 'Editable']);
+			const joined = controller.element.querySelector('[data-read-only="true"] span')!;
+			expect(controller.resolveClick(joined, 0)).toBeNull();
+			const unjoined = controller.element.querySelector('[data-block-id="p4"] span')!;
+			expect(controller.resolveClick(unjoined, 0)).toMatchObject({ blockId: 'p4' });
+		} finally {
+			controller.disconnect();
+		}
+	});
+
 	it('debounces scheduleRelayout and produces a paginated render', () => {
 		vi.useFakeTimers();
 		try {

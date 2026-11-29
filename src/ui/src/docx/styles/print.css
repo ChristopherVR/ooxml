@@ -142,7 +142,16 @@
 		sans-serif;
 	cursor: text;
 }
-.dve-print-line span {
+.dve-print-line-revised::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: var(--dve-change-bar-left);
+	border-left: 1px solid currentColor;
+	pointer-events: none;
+}
+.dve-print-line > span {
 	position: absolute;
 	top: 0;
 }

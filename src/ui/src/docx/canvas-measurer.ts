@@ -6,6 +6,7 @@ import {
 	type TextMeasurer,
 } from 'ooxml-core/docx/layout';
 import { smallCapsRuns } from 'ooxml-core/docx/ui';
+import { usesSyntheticItalic } from './print-font-style';
 import { typoLineGapEm } from 'ooxml-core/text';
 import {
 	createReferenceTextMeasurer,
@@ -51,7 +52,7 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 	const measure = (c: CanvasRenderingContext2D) =>
 		(reference ??= createReferenceTextMeasurer(c, document));
 	const fontString = (font: LayoutFontSpec, sizePx = font.sizePx) =>
-		`${font.italic ? 'italic ' : ''}${font.bold ? 'bold ' : ''}${sizePx}px ${cssFontStack(font.family, font.fallback)}`;
+		`${font.italic && (options.drawnWidths || !usesSyntheticItalic(font.family, font.bold, font.italic)) ? 'italic ' : ''}${font.bold ? 'bold ' : ''}${sizePx}px ${cssFontStack(font.family, font.fallback)}`;
 	const metricsOf = (c: CanvasRenderingContext2D, font: LayoutFontSpec) => {
 		// Measure a reference size once per face. Canvas rounds the ascender and descender
 		// separately and doesn't include the font's line gap; the span's line box does. That gap is

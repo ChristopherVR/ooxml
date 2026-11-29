@@ -27,6 +27,7 @@ export interface LayoutFragment {
 	color?: string;
 	background?: string;
 	textBorder?: import('./input').LayoutParagraphBorder;
+	reviewStyle?: NonNullable<import('./input').LayoutRun['reviewStyle']>;
 	mergeField?: true;
 	underline?: boolean;
 	strike?: boolean;

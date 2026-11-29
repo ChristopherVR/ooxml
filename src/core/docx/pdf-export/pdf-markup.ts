@@ -6,28 +6,14 @@
  * Balloons in the markup pane are `pdf-balloon-items.ts`. DOM-free.
  */
 import type { Comment, Paragraph, TextRun } from '../index';
-import { authorColor } from '../review-colors';
+import { inlineRevisionStyle } from '../review-colors';
 import type { LayoutFragment } from '../layout/index';
 import type { PdfNoteAnnotation, PdfVectorPage } from '../../pdf/write/pdf-vector';
 
-const MOVE_COLOR = '#2e7d32';
-
-/** `fragment` styled for its run's tracked change, or as it is when the run has none. */
+/** A fragment styled for the tracked change covering it. */
 export function markupFragment(fragment: LayoutFragment, run: TextRun | undefined): LayoutFragment {
-	const kind = run?.revision?.kind;
-	if (
-		!run?.revision ||
-		(kind !== 'insert' && kind !== 'delete' && kind !== 'moveFrom' && kind !== 'moveTo')
-	)
-		return fragment;
-	const color =
-		kind === 'moveFrom' || kind === 'moveTo' ? MOVE_COLOR : authorColor(run.revision.author);
-	const inserted = kind === 'insert' || kind === 'moveTo';
-	return {
-		...fragment,
-		color,
-		...(inserted ? { underline: true } : { strike: true }),
-	};
+	const style = inlineRevisionStyle(run?.revision);
+	return style ? { ...fragment, ...style } : fragment;
 }
 
 /** Whether a run is part of a tracked insertion, deletion or move (it gets a change bar). */

@@ -76,6 +76,7 @@ import { foldDropCaps } from './adapt-drop-cap';
 import { adaptTextFrame } from './flow-text-frame';
 import { groupParagraphBorders, paragraphBox } from './adapt-paragraph-box';
 import { endnoteParagraphs, noteLabels, paragraphFootnotes } from './adapt-notes';
+import { inlineRevisionStyle } from '../review-colors';
 import { isRunHiddenForReview } from '../review-formatting-display';
 import {
 	visibleReviewModel,
@@ -227,6 +228,7 @@ export function adaptDocumentModel(
 		if (isRunHiddenForReview(run, reviewMode))
 			return { text: run.text, hidden: true, sourceLength: reviewSourceLength(run) };
 		const { formatting, family, color } = effective(run, paragraphStyleId, tableStyleRun);
+		const reviewStyle = reviewMode === 'all' ? inlineRevisionStyle(run.revision) : undefined;
 		const complex = formatting.forceComplexScript;
 		const size = complex
 			? (formatting.fontSizeComplexScript ?? formatting.fontSize)
@@ -388,6 +390,7 @@ export function adaptDocumentModel(
 						textBorder: { ...textBorder, spacePx: ptToPx(formatting.textBorder?.spacePoints ?? 0) },
 					}
 				: {}),
+			...(reviewStyle ? { reviewStyle } : {}),
 			...(run.positionalTab ? { positionalTab: run.positionalTab } : {}),
 			...(formatting.underline ? { underline: true } : {}),
 			...(formatting.strike || formatting.doubleStrike ? { strike: true } : {}),
