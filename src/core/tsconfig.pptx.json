@@ -8,7 +8,8 @@
 			"#embedded-workbook-chart": ["./xlsx/ui/dialogs/embedded-chart-entry.ts"],
 			"#xpath-runtime": ["./xml/xpath-runtime.ts"],
 			"#inkml-runtime": ["./drawingml/inkml/runtime.ts"],
-			"ooxml-core/pptx": ["./pptx/index.ts"]
+			"ooxml-core/pptx": ["./pptx/index.ts"],
+			"ooxml-core/xml": ["./xml/public.ts"]
 		},
 		"exactOptionalPropertyTypes": false,
 		"noUncheckedIndexedAccess": false,
