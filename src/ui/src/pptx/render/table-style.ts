@@ -38,7 +38,7 @@ import { cellPaddingCss } from './table-cell-padding';
 import type { CellBorderPosition } from './table-style-borders';
 import { resolveCellBorderCss, resolveStyleDiagonalBorders } from './table-style-borders';
 import { spanTableBackground } from './table-style-bg-span';
-import { getBuiltinTableStyle } from './table-style-builtins';
+import { getBuiltinTableStyle } from 'ooxml-core/pptx/editor/render/table-style-builtins';
 import { resolveTableStyleCell3D } from './table-style-cell3d';
 import {
 	applyStyleFill,

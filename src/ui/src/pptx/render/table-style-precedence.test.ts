@@ -21,7 +21,10 @@ import { describe, it, expect } from 'vitest';
 
 import { getTableCellBandStyle, resolveTableStyleEntry } from './table-style';
 import { resolveCellBorderCss } from './table-style-borders';
-import { getBuiltinTableStyle, builtinTableStyleMap } from './table-style-builtins';
+import {
+	getBuiltinTableStyle,
+	builtinTableStyleMap,
+} from 'ooxml-core/pptx/editor/render/table-style-builtins';
 
 /** "Dark Style 1 - Accent 1": firstRow = dk1, firstCol = accent1 shade 60%. */
 const DARK_STYLE_1_ACCENT_1 = '{125E5076-3810-47DD-B79F-674D7AD40C01}';

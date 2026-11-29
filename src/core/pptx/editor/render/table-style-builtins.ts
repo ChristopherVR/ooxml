@@ -14,7 +14,7 @@
  *
  * @module table-style-builtins
  */
-import type { ParsedTableStyleEntry, ParsedTableStyleMap } from 'ooxml-core/pptx';
+import type { ParsedTableStyleEntry, ParsedTableStyleMap } from '../../core/types/table';
 
 import { BUILTIN_TABLE_STYLE_JSON } from './table-style-builtins-data';
 

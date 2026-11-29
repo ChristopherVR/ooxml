@@ -11,7 +11,7 @@
  *
  * @module render/ribbon-galleries/table-style-gallery-catalog
  */
-import { builtinTableStyleMap } from '../table-style-builtins';
+import { builtinTableStyleMap } from 'ooxml-core/pptx/editor/render/table-style-builtins';
 
 export type TableStyleSectionId = 'bestMatch' | 'light' | 'medium' | 'dark';
 

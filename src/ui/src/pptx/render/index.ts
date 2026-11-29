@@ -537,7 +537,11 @@ export * from './table-style';
 // PowerPoint's 74 built-in table styles, keyed by GUID. They are absent from a
 // deck's `ppt/tableStyles.xml` by design, so without this catalogue every table
 // using a gallery style resolved to nothing and painted a hardcoded blue.
-export * from './table-style-builtins';
+export {
+	builtinTableStyleMap,
+	getBuiltinTableStyle,
+	getBuiltinTableStyleName,
+} from 'ooxml-core/pptx/editor/render/table-style-builtins';
 // The three-layer `<td>` cascade (inherited base -> table-style band -> explicit
 // cell style -> text-colour floor). It was composed by hand in all five
 // bindings; React had lost the band layer on programmatic tables and Angular the

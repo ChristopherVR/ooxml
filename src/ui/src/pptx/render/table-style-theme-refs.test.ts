@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildRibbonGallery } from './ribbon-galleries/gallery-registry';
 import { getCellDiagonalBorders, getTableCellBandStyle } from './table-style';
-import { getBuiltinTableStyle } from './table-style-builtins';
+import { getBuiltinTableStyle } from 'ooxml-core/pptx/editor/render/table-style-builtins';
 import { applyTableStyleFieldEdit } from './table-style-editor-edit';
 import { resolveTableStyleThemeRefs } from './table-style-theme-refs';
 
