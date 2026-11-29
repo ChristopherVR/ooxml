@@ -184,7 +184,7 @@ export function mergeFields(
 			},
 		},
 	);
-	let merged = html.expand(joinRegionSeams(projected.model, expanded.seams));
+	let merged = html.expand(joinRegionSeams(projected.model, expanded.seams, touched));
 	if (options.removeEmptyParagraphs)
 		merged = mapBlockLists(merged, (blocks, list) => {
 			const kept = blocks.filter(

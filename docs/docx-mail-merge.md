@@ -133,8 +133,9 @@ show in the output.
 - Markers in the rows of one table (in one row, or spanning rows) repeat those rows. Each copy
   is a copy of the source row's XML, so its properties, borders, shading and merges are kept.
 - Markers in the paragraphs of one story (the body, a header, a footer, a note or a text box)
-  repeat the blocks from the paragraph holding `TableStart` to the one holding `TableEnd`,
-  including when both are in the same paragraph.
+  repeat the runs and blocks between the marker fields. Text outside the markers is kept once
+  and its fields use `values`. A region spanning paragraphs joins the end of each record to
+  the start of the next. A region within one paragraph writes one paragraph per record.
 - An empty or missing row list removes the region with its markers. A table that loses every
   row is removed; the rest of a table stays valid.
 

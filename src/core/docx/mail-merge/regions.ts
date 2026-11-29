@@ -9,6 +9,7 @@ import { fieldResultSpans, type FieldResultSpan } from '../field-result-spans';
 import type { Block, DocumentModel, Paragraph, Table, TableCell, TextRun } from '../model';
 import type { MailMergeRecord } from './data-source';
 import { mergeFieldColumn } from './field-values';
+import { paragraphRegionFragments } from './paragraph-regions';
 import { forEachBlockList, mapBlockLists, type MergeStory } from './stories';
 
 export interface MergeRegionInfo {
@@ -33,24 +34,34 @@ export function regionMarker(instruction: string): { start: boolean; name: strin
 interface Marker {
 	start: boolean;
 	name: string;
+	from: number;
+	to: number;
 }
 
 const markersOf = (paragraph: Paragraph): Marker[] =>
-	fieldResultSpans(paragraph.runs, { resultless: true }).flatMap((span) => {
-		const marker = regionMarker(span.instr);
-		return marker ? [marker] : [];
-	});
+	fieldResultSpans(paragraph.runs, { resultless: true })
+		.sort((a, b) => a.from - b.from)
+		.flatMap(({ instr, from, to }) => {
+			const marker = regionMarker(instr);
+			return marker ? [{ ...marker, from, to }] : [];
+		});
 
 /** Pairs markers in order; `at` is the position (row or block index) of each marker. */
 function pairMarkers(markers: { marker: Marker; at: number }[]) {
-	const pairs: { name: string; from: number; to: number }[] = [];
-	let open: { name: string; at: number } | undefined;
+	const pairs: { name: string; from: number; to: number; firstRun: number; lastRun: number }[] = [];
+	let open: { marker: Marker; at: number } | undefined;
 	for (const { marker, at } of markers) {
 		if (marker.start) {
 			// A region inside another is not supported: the inner markers are only removed.
-			if (!open) open = { name: marker.name, at };
-		} else if (open && marker.name === open.name) {
-			pairs.push({ name: open.name, from: open.at, to: at });
+			if (!open) open = { marker, at };
+		} else if (open && marker.name === open.marker.name) {
+			pairs.push({
+				name: marker.name,
+				from: open.at,
+				to: at,
+				firstRun: open.marker.from,
+				lastRun: marker.to,
+			});
 			open = undefined;
 		}
 	}
@@ -134,27 +145,24 @@ export function expandRegions(
 			return repeatRows(block, pairs, list.story);
 		});
 		const pairs = pairMarkers(blockMarkers(next));
-		for (const pair of pairs.reverse()) {
+		if (pairs.length) {
 			changed = true;
-			const source = next.slice(pair.from, pair.to + 1);
-			const records = rowsFor(pair.name);
-			regions.push({
-				name: pair.name,
-				kind: 'paragraphs',
-				story: list.story,
-				rows: records.length,
-			});
-			let previousEnd: Block | undefined;
-			const output = records.flatMap((record, index) => {
-				const copy = index ? copyBlocks(source, list.story === 'textBox') : source;
-				scopeAll(copy, record);
-				const start = copy[0];
-				if (source.length > 1 && start?.type === 'paragraph' && previousEnd?.type === 'paragraph')
-					seams.set(start.id, previousEnd.id);
-				previousEnd = copy.at(-1);
-				return copy;
-			});
-			next = [...next.slice(0, pair.from), ...output, ...next.slice(pair.to + 1)];
+			const used = new Set<string>();
+			const output: Block[] = [];
+			for (const fragment of paragraphRegionFragments(next, pairs, (name) => {
+				const rows = rowsFor(name);
+				regions.push({ name, kind: 'paragraphs', story: list.story, rows: rows.length });
+				return rows;
+			})) {
+				const blocks = copyBlocks(fragment.blocks, list.story === 'textBox', used);
+				if (fragment.record) scopeAll(blocks, fragment.record);
+				const start = blocks[0];
+				const previous = output.at(-1);
+				if (fragment.join && start?.type === 'paragraph' && previous?.type === 'paragraph')
+					seams.set(start.id, previous.id);
+				for (const block of blocks) output.push(block);
+			}
+			next = output;
 		}
 		next = next.filter((block) => block.type !== 'table' || block.rows.length);
 		if (!next.length) {
@@ -164,9 +172,13 @@ export function expandRegions(
 		return changed ? next : blocks;
 	});
 
-	function copyBlocks(source: Block[], textBox: boolean): Block[] {
+	function copyBlocks(source: Block[], textBox: boolean, used: Set<string>): Block[] {
 		const rekey = copyKey();
 		return source.map((block) => {
+			if (!used.has(block.id)) {
+				used.add(block.id);
+				return block;
+			}
 			const [copy] = mapStoryBlocks(
 				[block],
 				(paragraph) => ({ ...paragraph, id: rekey(paragraph.id) }),
@@ -224,6 +236,7 @@ export function expandRegions(
 export function joinRegionSeams(
 	model: DocumentModel,
 	seams: ReadonlyMap<string, string>,
+	touched: Set<string>,
 ): DocumentModel {
 	if (!seams.size) return model;
 	return mapBlockLists(model, (blocks) => {
@@ -239,6 +252,7 @@ export function joinRegionSeams(
 				result.push(block);
 				continue;
 			}
+			if (touched.has(previous.id)) touched.add(block.id);
 			const runs = [...previous.runs, ...block.runs].filter(
 				(run) => run.text || Object.keys(run).some((key) => key !== 'text'),
 			);
