@@ -33,16 +33,58 @@ export function wordBaselinePx(topPx: number, heightPx: number, ascentPx: number
 }
 
 /**
+ * How much shorter than its page box, in 1/600 inch rows, Word's PDF writer takes each axis of the
+ * page when it turns device rows into PDF units: 0.9455 rows (4 HIMETRIC, 0.04 mm), fitted on Word
+ * 16 PDFs made with Microsoft Print to PDF as its printer (A4, A3, A5, B5, US Letter and Legal and
+ * 22 inch pages: 30,825 of 30,840 positions; #382). The amount comes from the printer Word lays the
+ * page out for: another printer moves it (the PDFs attached to #382 need about 1.04 across and
+ * 1.06 down), and a page size the printer does not have moves it by up to 0.2 rows.
+ */
+const SHORT_ROWS = 0.9455;
+
+/**
+ * Where Word's PDF puts device row (or column) `rows` of a page axis `boxPx` long, in CSS pixels
+ * from the box's top (or left) edge. Word writes positions in 1/3000 inch units (0.024 pt, five a
+ * row) and scales the rows so that the axis less `SHORT_ROWS` fills the box: `floor(5 r N /
+ * (N - SHORT_ROWS) + 0.531)` units for `N` box rows. So positions fall one unit lower (or further
+ * right) about every fifth of the page, the "0.025 pt steps" once listed as unexplained (#382).
+ */
+function wordPdfAxisPx(rows: number, boxPx: number): number {
+	const box = row(boxPx * ROWS_PER_PX);
+	return Math.floor((5 * rows * box) / (box - SHORT_ROWS) + 0.531) * 0.032;
+}
+
+/**
  * `baselinePx`, a baseline on the 1/600 inch rows of a page `pageHeightPx` tall (counted from the
  * page's top, which the export draws from its own height: 841.9 pt for A4), moved to where Word's
- * PDF writes that row. Word writes row `r` at the top of the page box (whole rows: 841.92 pt for
- * A4) less `0.12 r` pt and less one more 0.025 pt step for each `(rows - 1) / 4.8` rows down the
- * box, `rows` being the box's height in rows (#382): 0 to 0.1 pt lower than the plain grid down
- * an A4 page, measured on Word 16's PDFs of A4, US Letter and 22 inch pages.
+ * PDF writes that row: from the top of the page box (whole rows: 841.92 pt for A4), through
+ * `wordPdfAxisPx`.
  */
 export function wordPdfPageBaselinePx(baselinePx: number, pageHeightPx: number): number {
 	if (!(pageHeightPx > 0)) return baselinePx;
 	const boxPx = wordPdfPx(pageHeightPx);
-	const steps = Math.round((row(baselinePx * ROWS_PER_PX) * 4.8) / (row(boxPx * ROWS_PER_PX) - 1));
-	return baselinePx + (steps * 0.1) / 3 - (boxPx - pageHeightPx);
+	return wordPdfAxisPx(row(baselinePx * ROWS_PER_PX), boxPx) - (boxPx - pageHeightPx);
+}
+
+let lastLine: object | undefined;
+let lastShiftPx = 0;
+
+/**
+ * `xPx` on `line` moved with the line's start, which Word writes at its whole column's place on
+ * a page `pageWidthPx` wide (`wordPdfAxisPx`): an A4 line at a 1417 twip margin starts at
+ * 70.824 pt, not 70.85. The first fragment drawn sets the line's move; the rest keep their places
+ * relative to it. Tab leaders keep theirs: their dots are on the page's own grid (#432).
+ */
+export function wordPdfLineXPx(
+	line: object,
+	fragment: { leader?: unknown },
+	xPx: number,
+	pageWidthPx: number,
+): number {
+	if (fragment.leader) return xPx;
+	if (line !== lastLine && pageWidthPx > 0) {
+		lastLine = line;
+		lastShiftPx = wordPdfAxisPx(row(xPx * ROWS_PER_PX), wordPdfPx(pageWidthPx)) - xPx;
+	}
+	return line === lastLine ? xPx + lastShiftPx : xPx;
 }

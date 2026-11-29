@@ -961,30 +961,44 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       (`wordBaselinePx`): lines keep the exact nominal pitch, and a line whose height in 1/600 inch
       rows has a fraction under one half hangs its baseline a whole number of rows below its top's
       rounded row, any other line stands it a whole number of rows (its descent rounded) above its
-      rounded bottom, on rows counted from the unrounded page height (841.9 pt). Word then writes
-      row `r` as the box top less `0.12 r` pt less one 0.025 pt step per `(rows - 1) / 4.8` rows of
-      the box (`wordPdfPageBaselinePx`; 0 to 0.1 pt down an A4 page, the same in x and y, which is
-      the "0.025 pt step every 1.5 to 2.5 inches" once listed here). Fitted on 75 Word 16 PDFs of
+      rounded bottom, on rows counted from the unrounded page height (841.9 pt). Word's PDF writer
+      then writes device row (or column) `r` of an axis `N` box rows long in whole 1/3000 inch
+      units (0.024 pt, five a row), `floor(5 r N / (N - d) + 0.531)` of them from the box's top (or
+      left) edge, as if the axis were `d` rows short (`wordPdfPageBaselinePx`, `wordPdfLineXPx`):
+      positions fall one 0.024 pt unit lower or further right about every fifth of the page (0 to
+      0.096 pt), which is the "0.025 pt step every 1.5 to 2.5 inches" once listed here, and an A4
+      line at a 1417 twip margin starts at 70.824 pt (590 columns and one unit). `d` comes from the
+      printer Word lays the page out for (its device grid too: with Adobe PDF, a 1200 dpi printer,
+      Word's PDF rows are 0.06 pt): 0.9455 rows (4 HIMETRIC) with Microsoft Print to PDF, which the
+      export uses, fitted on Word 16 PDFs of A4, A3, A5, B5, US Letter, Legal and 22 inch pages
+      (30,825 of 30,840 positions; 99.88% with exactly 4 HIMETRIC), 0.89 to 0.90 with OneNote's
+      printer (unprintable margins), and about 1.04 across and 1.06 down for the printer the PDFs
+      attached to #382 came from. A page size the printer has no paper for moves `d` by up to 0.2
+      rows: near A4 it is `3.75 + frac(D + 1/4)` HIMETRIC for `D` the box's HIMETRIC beyond
+      the printer's A4 (77 sizes swept by one row in each axis), B5's width (176 mm) is the
+      printer's 4157 columns, not the box's 4158, and landscape A4 and custom sizes are 3.8 to 4.5.
+      Fitted on 75 Word 16 PDFs of
       single-spaced Calibri, Times New Roman and Arial at 8 to 20 pt, the line to line pitch matches
       Word on 99.9% of the lines of 69 held-out ones (6.5 to 30 pt, other top margins; 63% before),
       98.3% and 87.5% on the issue's two documents (60% and 73% before) and 95% on paragraphs with
       space after (73% before). `export-pdf-word-glyphs.test.ts` compares every line's size,
-      baseline, pitch and glyph positions with Word's PDFs of the issue's documents and of
-      `line-pitch.docx` and `line-pitch-letter.docx` (`__fixtures__/word-sizes/word-glyphs.json`):
-      baselines 0.017, 0.033, 0.004 and 0.006 pt rms (0.056, 0.062, 0.040 and 0.050 before the
-      written steps); on 22 inch Word pages, 1,297 of 1,297 lines on Word's row within 0.03 pt
-      (0.0045 pt rms; 967 within 0.06 pt before, 0.035 rms).
-      Open: (1) The steps fall about 1,320 rows apart, not 1,461, on the issue's two A4 documents
-      (1417 twip margins), so some of their lines are one step (0.025 pt) high; the x origin steps
-      the same way (Word starts an A4 line at 70.824 pt, the export at 70.85) but is not applied.
-      (2) The last line of a paragraph with space after: measured on 19 sweeps of two-line
-      paragraphs with the space after stepped by 1 twip (0 to 48, `analysis-382-v2/p1`, `p2`),
-      Word puts it at `round(top) + round(ascent)` rows for lines whose height has a fraction of at
-      least one half (all of 7 fonts and sizes, 0 misses, but Calibri 9 and 10 pt miss 18 and 24 of
-      36), and one row lower than its other lines' rule, `round(top) + round(ascent) + round(height
-      + space) - round(space) - round(height)`, for the others (24 misses of 363); the current rule
-      misses 200 of 730, the fitted pair 66, so it is not shipped. (3) Word's glyph advances. Its PDF
-      writer gets whole 1/600 inch glyph advances and writes each one as `Widths` at the drawn size
+      baseline, pitch and glyph positions with Word's PDFs of the issue's documents (as attached and
+      as Word saves them with Microsoft Print to PDF) and of `line-pitch.docx` and
+      `line-pitch-letter.docx` (`__fixtures__/word-sizes/word-glyphs.json`): baselines 0.0177 and
+      0.0338 pt rms on the attached PDFs (their printer's steps; 0.0167 and 0.0329 with the fitted
+      0.025 pt steps before), 0.0112 and 0.0295 on the Print to PDF ones (382 of 387 and 62 of 66
+      lines exact, the rest a row off), 0.0029 and 0.0028 on the line-pitch files (every line
+      exact; 0.0038 and 0.0056 before), and every line start at Word's x (0.026 pt right before).
+      Open: (1) The last line of a paragraph with space after `S`: measured on 19 sweeps of
+      two-line paragraphs with the space after stepped by 1 twip (0 to 48, `analysis-382-v2/p1`,
+      `p2`), the current rule misses 200 of 730 lines. Branching on the fraction of `H + S` rows
+      (not of `H`) fits far better: under one half the baseline hangs `round(A)` rows below the
+      top's row, else it is `round(top) + round(H + S) - round(D) - round(S)` rows: 27 misses, all
+      fonts and sizes within 2 except Calibri 10 pt (7) and Times New Roman 11 pt (7); taking `S`
+      as Word's single precision points (18 twips, 7.5 rows, rounds to 7) leaves 18, but 42 twips
+      (17.5 rows) then rounds the wrong way. The export does not know `S` on a line yet, so this is
+      not shipped. (2) Word's glyph advances. Its PDF writer gets whole 1/600 inch glyph advances
+      and writes each one as `Widths` at the drawn size
       (or a shared `Tc` when one advance dominates a run) plus a `TJ` of `(int)(x + 0.5)`
       thousandths, with no feedback, and a new `TJ` (exact `Tm`) every 125 glyphs. Measured on 180
       lines of one glyph repeated up to 300 times (`analysis-382-v2/e1`: i, o, m, e, n in Calibri,
@@ -995,11 +1009,17 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       run starts there (Times 9 pt "n" gains 0.5 row per 27 glyphs, 7.5 rows by glyph 300); inside a
       run the advances take one row off or on whenever they get ahead of or behind the nominal
       positions by a threshold that is 1.0 to 1.5 rows depending on the glyph and size (no single
-      threshold or rounding of the target explains it). That model matches 85% of the positions of
+      threshold or rounding of the target explains it). The device-to-PDF scale above does not
+      explain the threshold either: on those 22 inch pages it moves a 1,024 row run by 0.07 rows,
+      and reading the device positions through it changes the misclassified steps from 2,771 to
+      2,767 of 20,940. That model matches 85% of the positions of
       those lines (the nominal advances rounded 48%) and 63% of the device positions of
       `font-sizes.docx` (plain rounding 48%), but its PDF positions are 0.0732 pt rms there against
-      0.0737 for the plain nominal advances the export keeps, so it is not shipped. Measuring
-      scripts and data are kept outside the repository (#382).
+      0.0737 for the plain nominal advances the export keeps, so it is not shipped. With the line
+      starts on Word's x, the glyphs of the attached `font-sizes.docx` PDF are 0.075 pt rms off
+      (0.072 before, when the line starts' 0.026 pt hid part of the export's short advances; 0.166
+      for glyph-positions, 0.184 before). Measuring scripts and data are kept outside the
+      repository (`analysis-382-v3` for the steps, #382).
 - [x] **P1** Save as PDF writes charts and drawing shapes as vector paths with real text (through
       the shared SVG to PDF converter), text boxes with the lines the page engine laid out,
       watermarks (text turned and half transparent, pictures washed out), page borders and line

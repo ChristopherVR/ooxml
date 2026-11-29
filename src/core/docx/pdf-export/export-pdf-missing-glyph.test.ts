@@ -81,7 +81,8 @@ describe('PDF export of a symbol code without a glyph', () => {
 		expect(x2! - x!).toBeCloseTo((32 / 2048) * px, 2);
 		expect(w2).toBeCloseTo(w! - (64 / 2048) * px, 2);
 		expect(h2).toBeCloseTo(h! - (64 / 2048) * px, 2);
-		expect(x! - 96).toBeCloseTo((103 / 2048) * px, 2);
+		// The line starts where Word writes its column at a 1 inch margin: 72.024 pt.
+		expect(x! - 72.024 / 0.75).toBeCloseTo((103 / 2048) * px, 2);
 		expect(y).toBeGreaterThan(0);
 	});
 

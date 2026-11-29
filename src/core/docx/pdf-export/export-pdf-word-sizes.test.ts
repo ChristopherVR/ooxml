@@ -56,13 +56,12 @@ describe("exportDocxPdf on Word's 1/600 inch grid", async () => {
 			(m) => Number(m[1]) * 0.75,
 		);
 		expect(baselines.length).toBeGreaterThan(100);
-		// Word writes A4 rows from the 841.92 pt box top (0.02 pt above the 841.9 pt page's rows) and
-		// one 0.025 pt step lower for each 1/4.8 of the box's rows down it (`wordPdfPageBaselinePx`).
-		const row = (y: number) => {
-			const steps = Math.round((Math.floor((y + 0.02) / 0.12 + 1e-6) * 4.8) / 7015);
-			return y + 0.02 - steps * 0.025;
-		};
-		expect(baselines.filter((y) => !onGrid(row(y)))).toEqual([]);
+		// Word writes A4 rows from the 841.92 pt box top (0.02 pt above the 841.9 pt page's rows) in
+		// whole 1/3000 inch units, five a row with one more about every fifth of the page
+		// (`wordPdfPageBaselinePx`).
+		const units = (y: number) => (y + 0.02) / 0.024;
+		expect(baselines.filter((y) => Math.abs(units(y) - Math.round(units(y))) > 1e-3)).toEqual([]);
+		expect(baselines.filter((y) => Math.round(units(y)) % 5 !== 0).length).toBeGreaterThan(0);
 	});
 
 	it('corrects the glyphs drawn at the rounded size with TJ offsets', () => {
