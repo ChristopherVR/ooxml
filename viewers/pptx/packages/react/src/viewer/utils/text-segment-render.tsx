@@ -11,6 +11,7 @@ import {
 	resolveScriptFontSet,
 	scaleFontSizeForAutoFit,
 	SMALL_CAPS_RUN_ATTRIBUTE,
+	smallCapsTextPieces,
 	splitsUnderlineIntoWords,
 	stripUnderlineDecoration,
 	textRunColor,
@@ -244,19 +245,22 @@ export function renderParagraphRun(
 		// Resolved per run, so a Korean run keeps its Hangul words whole.
 		eastAsian: eastAsianBreaksForRun(ctx.eastAsianBreaks, segmentStyle.language),
 		following: ctx.eastAsianFollowing,
-		// Shared draws a small-caps run's strike on its parts, not on the run (`nestSmallCaps`).
+		// Shared draws a small-caps run's strike once on the run (`strikeLayer`, a background of
+		// `run.style`), or on each part when the font's strikeout metrics are not known.
 		smallCaps:
 			segmentStyle.textCaps === 'small'
 				? {
 						baseline: segmentStyle.baseline,
-						strike: segmentStyle.strikethrough
-							? ({
-									textDecoration: 'line-through',
-									...(segmentStyle.strikeType === 'dblStrike' && !segmentStyle.underline
-										? { textDecorationStyle: 'double' }
-										: {}),
-								} as React.CSSProperties)
-							: undefined,
+						kern: fontKerning === 'normal',
+						strike:
+							segmentStyle.strikethrough && !run.style.backgroundImage
+								? ({
+										textDecoration: 'line-through',
+										...(segmentStyle.strikeType === 'dblStrike' && !segmentStyle.underline
+											? { textDecorationStyle: 'double' }
+											: {}),
+									} as React.CSSProperties)
+								: undefined,
 					}
 				: undefined,
 	};
@@ -268,10 +272,6 @@ export function renderParagraphRun(
 	const spanStyle: React.CSSProperties = { ...(run.style as React.CSSProperties) };
 	spanStyle.color = resolvedSegmentColor;
 	spanStyle.fontSize = metricFont.fontSizePx;
-	if (ctx.textBuildPiece && segmentStyle.textCaps === 'small') {
-		// A letter of a text build is one span: it keeps the `font-variant-caps` fallback.
-		spanStyle.fontVariantCaps = 'small-caps';
-	}
 	spanStyle.fontFamily = baseFontFamily;
 	spanStyle.verticalAlign = baselineShift;
 	spanStyle.fontKerning = fontKerning;
@@ -368,6 +368,21 @@ export function renderParagraphRun(
 		!run.ruby &&
 		!/[\t\n]/.test(textValue) &&
 		!findHighlights?.get(segmentIndex);
+	// A piece of a text build (a letter or word) draws the same parts as its run, keeping the
+	// spacing it was measured with.
+	const content =
+		ctx.textBuildPiece && segmentStyle.textCaps === 'small'
+			? smallCapsTextPieces(textValue, metricFont, 0, segmentStyle.baseline, false).map(
+					(part, i) => (
+						<span
+							key={i}
+							style={{ ...(part.style as React.CSSProperties), letterSpacing: undefined }}
+						>
+							{part.text}
+						</span>
+					),
+				)
+			: renderRubyOrText(run, baseContent);
 	const spanNode = editableCaps ? (
 		<span
 			key={key}
@@ -377,7 +392,7 @@ export function renderParagraphRun(
 		/>
 	) : (
 		<span key={key} data-seg-idx={segmentIndex} style={spanStyle}>
-			{renderRubyOrText(run, baseContent)}
+			{content}
 		</span>
 	);
 

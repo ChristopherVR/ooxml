@@ -330,3 +330,29 @@ export function resetMetricTrackingCache(): void {
 	trackingCache = new Map();
 	measureContext = undefined;
 }
+
+/**
+ * The kerning (px) the font draws the pair `left` + `right` with in `font`: what a browser leaves
+ * out where the two letters are in different elements (a small-caps run's parts).
+ */
+export function resolvePairKerningPx(left: string, right: string, font: RunFontSpec): number {
+	const ctx = getMeasureContext();
+	if (!ctx || !left || !right) {
+		return 0;
+	}
+	ctx.font = toCanvasFont(font);
+	ctx.fontKerning = 'normal';
+	const kerned = ctx.measureText(left + right).width;
+	ctx.fontKerning = 'none';
+	return kerned - ctx.measureText(left + right).width;
+}
+
+/** The ascent (px) of the box `font` draws an element's text in (its font's ascent). */
+export function resolveFontAscentPx(font: RunFontSpec): number {
+	const ctx = getMeasureContext();
+	if (!ctx) {
+		return 0;
+	}
+	ctx.font = toCanvasFont(font);
+	return ctx.measureText('H').fontBoundingBoxAscent ?? 0;
+}

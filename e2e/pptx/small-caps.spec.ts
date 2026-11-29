@@ -176,3 +176,72 @@ test('typing into small caps re-splits the run and keeps the typed text', async 
 	await expect(editor).toBeHidden();
 	await expect(slideElements(page).filter({ hasText: /Small CapsXy/ })).toHaveCount(1);
 });
+
+// PowerPoint draws a struck small-caps run's strike once, at the run's full size and height (its
+// PDF of 40 pt Arial: one 2.04 pt line whose top is 10.32 pt above the baseline, as for plain
+// capitals). A line-through carried into a smaller part is drawn lower by Chromium, so the run
+// draws the line itself (a background at the font's strikeout metrics) and no part declares one.
+test('a small caps strikethrough is one line at the full size', async ({ page }, testInfo) => {
+	const host = await open(
+		page,
+		await writeSmallCapsDeck(testInfo.outputPath('small-caps.pptx')),
+		/Struck Caps/,
+	);
+	const report = await host.evaluate((root) => {
+		const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+		const out: { text: string; struck: boolean; layer: string; layerSize: number }[] = [];
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			const text = node.textContent ?? '';
+			if (!text.trim()) continue;
+			let struck = false;
+			let layer: Element | null = null;
+			for (let el = node.parentElement; el && el !== root; el = el.parentElement) {
+				const style = getComputedStyle(el);
+				struck ||= style.textDecorationLine.includes('line-through');
+				if (!layer && style.backgroundImage.includes('gradient')) layer = el;
+			}
+			out.push({
+				text,
+				struck,
+				layer: layer ? getComputedStyle(layer).backgroundPositionY : '',
+				layerSize: layer ? Number.parseFloat(getComputedStyle(layer).fontSize) : 0,
+			});
+		}
+		return out;
+	});
+	expect(report.map((part) => part.text).join('')).toBe('StruckCaps');
+	const full = report[0]!.layerSize;
+	for (const part of report) {
+		expect(part.struck).toBe(false);
+		expect(part.layer).not.toBe('');
+		// Every letter's line comes from an element at the run's full size, at one height.
+		expect(part.layerSize).toBeCloseTo(full, 1);
+		expect(part.layer).toBe(report[0]!.layer);
+	}
+});
+
+// PowerPoint kerns the pair across a small-caps size change at the size of its first letter (COM
+// BoundWidth, 40 pt Arial, kern="1200": "Av" narrows the A by the A-V pair, 2.97 pt), which a
+// browser does not do across two elements: the part before the boundary carries it.
+test('a small caps pair across a size change is kerned as PowerPoint kerns it', async ({
+	page,
+}, testInfo) => {
+	const host = await open(
+		page,
+		await writeSmallCapsDeck(testInfo.outputPath('small-caps.pptx')),
+		/Av To/,
+	);
+	const margins = await host.evaluate((root) => {
+		const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+		const out: Record<string, number> = {};
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			const text = (node.textContent ?? '').trim();
+			if (text) out[text] = Number.parseFloat(getComputedStyle(node.parentElement!).marginRight);
+		}
+		return out;
+	});
+	// "A" (40 pt) before the small "V" in the kerned run: tightened by the A-V pair.
+	expect(margins.A).toBeLessThan(-1);
+	// "T" before the small "O" in the run with kern="0": not kerned.
+	expect(margins.T ?? 0).toBe(0);
+});

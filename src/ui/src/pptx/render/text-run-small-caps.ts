@@ -29,7 +29,11 @@ import {
 
 import { loadSmallCapsEditor } from './small-caps-editor';
 import type { RunFontSpec } from './text-metric-tracking';
-import { resolveMetricTrackingPx } from './text-metric-tracking';
+import {
+	resolveFontAscentPx,
+	resolveMetricTrackingPx,
+	resolvePairKerningPx,
+} from './text-metric-tracking';
 import type { RunStyle } from './text-run-style';
 import type { ScriptFontPiece } from './text-script-fonts';
 import { trackingPendingStyle } from './text-tracking-settle';
@@ -37,7 +41,12 @@ import { trackingPendingStyle } from './text-tracking-settle';
 export { lineThroughStyle, withoutLineThrough, type SmallCapsTextPiece };
 
 /** PowerPoint's metric tracking, as shape text adds it to each part. */
-const tracker: PartTracker = { tracking: resolveMetricTrackingPx, pending: trackingPendingStyle };
+const tracker: PartTracker = {
+	tracking: resolveMetricTrackingPx,
+	pending: trackingPendingStyle,
+	kerning: resolvePairKerningPx,
+	ascent: resolveFontAscentPx,
+};
 
 /**
  * The small-caps parts of `text` in `font` (core `smallCapsTextPieces`), with the authored spacing
@@ -49,8 +58,10 @@ export function smallCapsTextPieces(
 	authoredPx: number,
 	baseline: number | undefined,
 	track = true,
+	/** The run is kerned: kern the pair across each part boundary as PowerPoint does. */
+	kern = false,
 ): SmallCapsTextPiece[] {
-	return textPieces(text, font, authoredPx, baseline, track ? tracker : undefined);
+	return textPieces(text, font, authoredPx, baseline, track ? tracker : undefined, kern);
 }
 
 /**

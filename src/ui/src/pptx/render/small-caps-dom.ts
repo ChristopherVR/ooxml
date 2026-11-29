@@ -53,7 +53,7 @@ function render(span: HTMLElement): void {
 
 /**
  * Draw an editor run `span` (styled as the run, holding its text) in small caps as view mode
- * nests it, its line-through moved onto the parts (`nestSmallCaps`), and re-split it whenever
+ * nests it (its strike one line over the run, or on each part), and re-split it whenever
  * `surface` (else the span's editable ancestor) is typed into (not mid-composition).
  */
 export function fillSmallCapsRun(
@@ -66,15 +66,20 @@ export function fillSmallCapsRun(
 ): void {
 	span.style.removeProperty('font-variant-caps');
 	span.style.textDecoration = span.style.textDecoration.replace(/\s*line-through/, '');
-	const strike: RunStyle | undefined = segmentStyle?.strikethrough
-		? {
-				textDecoration: 'line-through',
-				// `dblStrike` (no underline sharing the declaration) is a double line.
-				...(segmentStyle.strikeType === 'dblStrike' && !segmentStyle.underline
-					? { textDecorationStyle: 'double' }
-					: {}),
-			}
-		: undefined;
+	const double = segmentStyle?.strikeType === 'dblStrike' && !segmentStyle.underline;
+	// The strike is one line over the run, as in view mode, when the cell or the font's metrics
+	// allow (`strikeLayer`); else each part draws its own.
+	const layer =
+		segmentStyle?.strikethrough && !span.style.backgroundImage
+			? tools.strikeLayer(font, double)
+			: undefined;
+	for (const [key, value] of Object.entries(layer ?? {})) {
+		span.style.setProperty(cssName(key), String(value));
+	}
+	const strike: RunStyle | undefined =
+		segmentStyle?.strikethrough && !span.style.backgroundImage
+			? { textDecoration: 'line-through', ...(double ? { textDecorationStyle: 'double' } : {}) }
+			: undefined;
 	const authoredPx = tools.authoredLetterSpacingPx(segmentStyle);
 	runs.set(span, {
 		parts: (text) =>

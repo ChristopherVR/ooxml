@@ -113,6 +113,23 @@ describe('renderParagraphRun - text capitalization (a:rPr/@cap)', () => {
 		}
 	});
 
+	it('draws a small-caps letter of a text build as the same parts, not font-variant-caps', () => {
+		const element = makeElement();
+		const segment: TextSegment = { text: 'Ab', style: { textCaps: 'small', fontSize: 20 } };
+		const run = buildParagraphs({ ...element, textSegments: [segment] } as PptxElement)[0].runs[0];
+		const html = renderToStaticMarkup(
+			<>
+				{renderParagraphRun({ ...run, text: 'b' }, segment, {
+					element,
+					fallbackColor: '#000000',
+					textBuildPiece: true,
+				})}
+			</>,
+		);
+		expect(html).not.toContain('font-variant-caps');
+		expect(html).toMatch(/<span style="font-size:0\.8em;text-transform:uppercase">b<\/span>/);
+	});
+
 	it('leaves capitalization unset for cap="none"', () => {
 		const style = styleOf({ textCaps: 'none' });
 		expect(style.textTransform).toBeUndefined();

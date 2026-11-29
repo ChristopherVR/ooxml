@@ -4,11 +4,11 @@ import JSZip from 'jszip';
 
 import { fixture } from './deck';
 
-const run = (text: string, sz: number, cap = '') =>
-	`<a:r><a:rPr lang="en-US" sz="${sz}" kern="0"${cap}><a:latin typeface="Arial"/></a:rPr><a:t xml:space="preserve">${text}</a:t></a:r>`;
+const run = (text: string, sz: number, cap = '', kern = '0') =>
+	`<a:r><a:rPr lang="en-US" sz="${sz}" kern="${kern}"${cap}><a:latin typeface="Arial"/></a:rPr><a:t xml:space="preserve">${text}</a:t></a:r>`;
 
-const box = (id: number, y: number, runs: string, pPr = '') =>
-	`<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Text ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="457200" y="${y}"/><a:ext cx="6400800" cy="685800"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p>${pPr}${runs}</a:p></p:txBody></p:sp>`;
+const box = (id: number, y: number, runs: string, pPr = '', x = 457200) =>
+	`<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Text ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="4572000" cy="685800"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p>${pPr}${runs}</a:p></p:txBody></p:sp>`;
 
 /** Black small caps with a red underline (`a:uFill`), for reading the underline's pixels. */
 const underlined = `<a:r><a:rPr lang="en-US" sz="4000" kern="0" cap="small" u="sng"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:uFill><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:uFill><a:latin typeface="Arial"/></a:rPr><a:t>Underlined</a:t></a:r>`;
@@ -41,7 +41,13 @@ export async function writeSmallCapsDeck(path: string): Promise<string> {
 			4114800,
 			run('Tab\tcaps', 4000, ' cap="small"'),
 			'<a:pPr><a:tabLst><a:tab pos="2743200" algn="l"/></a:tabLst></a:pPr>',
-		)}${table}</p:spTree></p:cSld></p:sld>`,
+		)}${table}${box(7, 914400, run('Struck Caps', 4000, ' cap="small" strike="sngStrike"'), '', 7010400)}${box(
+			8,
+			2743200,
+			run('Av ', 4000, ' cap="small"', '1200') + run('To', 4000, ' cap="small"'),
+			'',
+			7010400,
+		)}</p:spTree></p:cSld></p:sld>`,
 	);
 	await writeFile(path, await zip.generateAsync({ type: 'nodebuffer' }));
 	return path;

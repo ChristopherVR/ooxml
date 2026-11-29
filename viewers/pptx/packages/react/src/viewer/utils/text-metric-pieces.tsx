@@ -40,7 +40,11 @@ export interface MetricTextContext {
 	 * Set for a small-caps run (`a:rPr/@cap="small"`, with its `@baseline`): its lowercase pieces
 	 * are nested as capitals at PowerPoint's size (shared `smallCapsTextPieces`).
 	 */
-	smallCaps?: { baseline: number | undefined; strike: React.CSSProperties | undefined };
+	smallCaps?: {
+		baseline: number | undefined;
+		kern: boolean;
+		strike: React.CSSProperties | undefined;
+	};
 }
 
 type Inner = (text: string, key: string) => React.ReactNode;
@@ -104,9 +108,11 @@ export function renderMetricPieces(
 			metric.font,
 			metric.authoredPx,
 			metric.smallCaps.baseline,
+			true,
+			metric.smallCaps.kern,
 		);
-		// The segment span draws the underline once at full size through the smaller pieces;
-		// each piece draws its own strike (shared `nestSmallCaps`).
+		// The segment span draws the underline (and, from shared, the strike) once at full size
+		// through the smaller pieces; without the font's strike metrics each piece draws its own.
 		const strike = metric.smallCaps.strike;
 		return parts.map((part, i) => {
 			const key = `${keyPrefix}-c${i}`;

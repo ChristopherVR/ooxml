@@ -52,6 +52,7 @@ import { tableStyleShadowCss } from './table-style-shadow';
 import { resolveTableStyleThemeRefs } from './table-style-theme-refs';
 import { isKoreanLanguage } from './text-east-asian-breaks';
 import { authoredLetterSpacingPx } from './text-run-spacing';
+import { cellSmallCapsStrike } from './table-cell-caps';
 import { withoutLineThrough } from './text-run-small-caps';
 import { BASELINE_FONT_SCALE } from './text-run-style';
 
@@ -245,8 +246,11 @@ export function cellRunStyle(run: CellTextRun, cellCss?: TableCellCss): TableCel
 	if (run.textCaps === 'all') {
 		css.textTransform = 'uppercase';
 	}
-	// Small caps: the run's text is its nested parts (`cellRunContent`), which draw its strike.
-	return run.textCaps === 'small' ? withoutLineThrough(css) : css;
+	// Small caps: the run's text is its nested parts (`cellRunContent`); the strike is one line
+	// over them, or the parts draw it (`cellSmallCapsStrike`).
+	return run.textCaps === 'small'
+		? { ...withoutLineThrough(css), ...cellSmallCapsStrike(run, cellCss) }
+		: css;
 }
 
 // ---------------------------------------------------------------------------

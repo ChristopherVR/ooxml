@@ -127,6 +127,22 @@ describe('small caps as PowerPoint draws them', () => {
 		]);
 	});
 
+	it('nests a u="words" ruby run in parts like any ruby run', () => {
+		// The renderer underlines `u="words"` like PowerPoint, continuously (`splitsUnderlineIntoWords`),
+		// so the run has no word pieces and nests its text.
+		const [run] = runsOf(
+			{ textCaps: 'small', fontSize: 20, underline: true, underlineStyle: 'words' },
+			'ab cd',
+			{ rubyText: 'x' },
+		);
+		expect(run!.style.fontVariantCaps).toBeUndefined();
+		expect(run!.scriptRuns!.map((part) => [part.text, part.style?.textTransform])).toEqual([
+			['ab', 'uppercase'],
+			[' ', undefined],
+			['cd', 'uppercase'],
+		]);
+	});
+
 	it('nests each tab piece in small caps and lays it out at its drawn width', () => {
 		const stops = [{ position: 200, align: 'r' as const }];
 		const caps = buildTabContext(stops, 96, 20, 'Arial', false, false, {

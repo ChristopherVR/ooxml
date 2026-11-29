@@ -1276,12 +1276,14 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       instead of the browser's `font-variant-caps`: view mode and every binding, runs with ruby or
       tab stops, table cells (which now also draw All caps), the inline text, list and cell
       editors (typing re-splits the run and keeps the caret), vector print and the SVG exporter.
-      The underline is drawn once at the run's size, as PowerPoint's PDF does
-      (`src/core/text/small-caps.ts`, `src/ui/src/pptx/render/text-run-small-caps.ts`,
-      `small-caps-dom.ts`, `e2e/pptx/small-caps.spec.ts`). Open: a strikethrough is drawn per
-      piece at its own size (Chromium places a line-through carried into a smaller span from that
-      span's ascent), kerning pairs across a size change are not applied, and a `u="words"` ruby
-      run keeps the `font-variant-caps` fallback.
+      The underline and strikethrough are drawn once at the run's size, as PowerPoint's PDF does
+      (the strike from the font's `OS/2` strikeout metrics), a pair spanning a capital and a small
+      letter is kerned at the size of its first letter as PowerPoint kerns it, and text builds
+      draw the same parts (`src/core/text/small-caps.ts`,
+      `src/core/pptx/editor/render/small-caps-parts.ts`,
+      `src/ui/src/pptx/render/text-run-small-caps.ts`, `e2e/pptx/small-caps.spec.ts`). Open: a
+      tab piece and a font with no known strikeout metrics (not shipped with Windows or Office)
+      draw the strike per part, at the smaller part's own height.
 - [x] **P2** Tab and Shift+Tab in a text box: Tab at the start of a bulleted or numbered
       paragraph (or across a multi-paragraph bullet selection) demotes its list level (up to 8),
       Shift+Tab promotes it (down to 0), and Tab elsewhere inserts a tab character while Shift+Tab

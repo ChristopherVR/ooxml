@@ -7,7 +7,10 @@
  */
 import type { TextSegment } from 'ooxml-core/pptx';
 
+import { strikeLayer } from 'ooxml-core/pptx/editor/render/small-caps-parts';
+
 import type { RunFontSpec } from './text-metric-tracking';
+import { resolveFontAscentPx } from './text-metric-tracking';
 import { nestSmallCaps } from './text-run-small-caps';
 import { authoredLetterSpacingPx } from './text-run-spacing';
 
@@ -27,7 +30,13 @@ export function loadSmallCapsEditor(): Promise<SmallCapsDom> {
 }
 
 /** What `small-caps-dom` draws with (it imports nothing, so this code stays in the view's chunk). */
-const tools = { nestSmallCaps, authoredLetterSpacingPx, partAttribute: SMALL_CAPS_PART_ATTRIBUTE };
+const tools = {
+	nestSmallCaps,
+	authoredLetterSpacingPx,
+	partAttribute: SMALL_CAPS_PART_ATTRIBUTE,
+	strikeLayer: (font: RunFontSpec, double: boolean) =>
+		strikeLayer(font, resolveFontAscentPx(font), double),
+};
 export type SmallCapsTools = typeof tools;
 
 /**
