@@ -62,4 +62,17 @@ describe('PDF/A archive parts', () => {
 		// Nothing to embed with: the standard fonts stay the fallback.
 		expect(new PdfFontSet([], { embedAll: true }).prefers('Segoe UI')).toBe(false);
 	});
+
+	it('keeps font sets responsive to changes in the supplied faces and substitutions', () => {
+		const data = syntheticTrueType();
+		let fallback = 'First';
+		const fonts = new PdfFontSet([{ family: 'First', data }], { substitute: () => fallback });
+		expect(fonts.pick('Unknown', false, false, 'A')?.family).toBe('First');
+		const extra = PdfEmbeddedFont.create({ family: 'Second', data });
+		if (!extra) throw new Error('Expected a valid test font');
+		fonts.fonts.push(extra);
+		fallback = 'Second';
+		expect(fonts.has('Second')).toBe(true);
+		expect(fonts.pick('Unknown', false, false, 'A')).toBe(extra);
+	});
 });

@@ -22,7 +22,8 @@ import {
 	type OversizedCantSplitRow,
 	type TextMeasurer,
 } from '../layout/index';
-import { PdfFontSet, type PdfFontFile } from '../../pdf/write/pdf-embedded-font';
+import type { PdfFontFile } from '../../pdf/write/pdf-embedded-font';
+import { DocxPdfFontSet } from './pdf-font-set';
 import { buildVectorPdf, PdfVectorPage, type PdfVectorOptions } from '../../pdf/write/pdf-vector';
 import { DocxPdfFontFiles } from './font-files';
 import { createFontFileMeasurer, type FontFileMeasurer } from './font-measurer';
@@ -302,7 +303,7 @@ export async function exportDocxPdf(
 	const marks = pageMarks(projected.model, layout.pages);
 	const graphics = storyGraphics(stories, mode);
 	const text = new DocxPdfText(
-		new PdfFontSet(fonts, {
+		new DocxPdfFontSet(fonts, {
 			embedAll: !!(options.pdfA || options.pdfUa),
 			substitute: (family) =>
 				files.match(family, model.fontFallbacks?.get(family.toLowerCase()))?.family,

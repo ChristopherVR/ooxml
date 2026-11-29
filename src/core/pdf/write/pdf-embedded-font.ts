@@ -215,16 +215,19 @@ export class PdfFontSet {
 	}
 	/** The best font that has every character of `text`, or `undefined`. */
 	pick(family: string, bold: boolean, italic: boolean, text: string): PdfEmbeddedFont | undefined {
-		const names = this.#names(family);
+		return this.rankCandidates(family, bold, italic).find((font) => font.covers(text));
+	}
+
+	protected rankCandidates(family: string, bold: boolean, italic: boolean): PdfEmbeddedFont[] {
+		const names = this.familyNames(family);
 		const score = (font: PdfEmbeddedFont) =>
 			(names.includes(font.family.toLowerCase()) ? 4 : 0) +
 			(font.bold === bold ? 2 : 0) +
 			(font.italic === italic ? 1 : 0);
 		// A symbol font "covers" Latin text with its pictures: it writes only text asked of it.
-		return [...this.fonts]
+		return this.fonts
 			.filter((font) => !font.font.symbolEncoded || names.includes(font.family.toLowerCase()))
-			.sort((a, b) => score(b) - score(a))
-			.find((font) => font.covers(text));
+			.sort((a, b) => score(b) - score(a));
 	}
 	/** Whether text in `family` should be written with a supplied font when one covers it. */
 	prefers(family: string): boolean {
@@ -232,11 +235,11 @@ export class PdfFontSet {
 	}
 	/** Whether a font was asked for by name (so a standard font would be a substitution). */
 	has(family: string): boolean {
-		const names = this.#names(family);
+		const names = this.familyNames(family);
 		return this.fonts.some((font) => names.includes(font.family.toLowerCase()));
 	}
 	/** The lower-case names `family` lists, and the supplied family substituted for it. */
-	#names(family: string): string[] {
+	protected familyNames(family: string): string[] {
 		const names = family.split(',').map((name) =>
 			name
 				.trim()
