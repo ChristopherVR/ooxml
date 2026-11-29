@@ -2,6 +2,7 @@ import { withInlineListDecorationDefaults } from './inline-list-decoration';
 import { bindInlineListParagraph, bindInlineListRun, inlineListSession } from './inline-list-seed';
 import type { InlineListSeed } from './inline-list-types';
 import { applyInlineRunStyle } from './inline-text-seed';
+import { fillEditorSmallCaps } from './small-caps-editor';
 
 const initialized = new WeakSet<HTMLElement>();
 
@@ -32,9 +33,12 @@ export function initializeInlineListDom(root: HTMLElement, seed: InlineListSeed)
 				...source,
 				style: withInlineListDecorationDefaults(source.style, textStyle),
 			};
-			applyInlineRunStyle(span, projected, textStyle);
+			const font = applyInlineRunStyle(span, projected, textStyle);
 			if (run.text === '' || run.isLineBreak) {
 				span.append(root.ownerDocument.createElement('br'));
+			} else if (projected.style?.textCaps === 'small' && !run.text.includes('\n')) {
+				// Small caps: drawn as view mode does and re-split as it is typed into.
+				fillEditorSmallCaps(span, run.text, font, projected.style, root);
 			} else {
 				// A legacy run can carry embedded soft breaks rather than separate segments.
 				for (const [index, line] of run.text.split('\n').entries()) {

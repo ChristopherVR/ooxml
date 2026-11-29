@@ -15,6 +15,7 @@ import type { TextSegment } from 'ooxml-core/pptx';
 import { cellRunsFromSegments } from 'ooxml-core/pptx/editor/render/table-cell-rich-text';
 
 import type { TableCellCss } from './table-style';
+import { fillEditorSmallCaps } from './small-caps-editor';
 import { cellRunStyle } from './table-style';
 
 const LINE_BREAK = 'data-cell-line-break';
@@ -225,7 +226,13 @@ export function renderCellEditorSegments(
 		const span = doc.createElement('span');
 		span.setAttribute('data-seg-idx', String(index));
 		applyCss(span, runCss(segment, cellCss));
-		span.textContent = segment.text;
+		// Small caps: the parts view mode draws, re-split as they are typed into; the text stays
+		// the source text. Cells draw the authored spacing only.
+		if (segment.style?.textCaps === 'small') {
+			fillEditorSmallCaps(span, segment.text, {}, segment.style, root, false);
+		} else {
+			span.textContent = segment.text;
+		}
 		paragraph!.appendChild(span);
 		hasContent = true;
 	});

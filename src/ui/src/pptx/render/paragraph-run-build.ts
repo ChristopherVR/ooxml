@@ -33,8 +33,12 @@ import type { RunEquation, RunHyperlink } from './text-run-meta';
 import { resolveRunEquation, resolveRunHyperlink } from './text-run-meta';
 import type { RunRuby } from './text-run-ruby';
 import { resolveRunRuby } from './text-run-ruby';
-import { splitSmallCapsRun } from './text-run-small-caps';
-import { splitStyledRun, stripUnderlineDecoration } from './text-run-spacing';
+import { nestRunSmallCaps } from './text-run-small-caps';
+import {
+	authoredLetterSpacingPx,
+	splitStyledRun,
+	stripUnderlineDecoration,
+} from './text-run-spacing';
 import type { RunStyle } from './text-run-style';
 import { resolveRunFont, segmentStyleToCss } from './text-run-style';
 import type { ScriptFontFields, ScriptFontPiece } from './text-script-fonts';
@@ -82,8 +86,6 @@ export interface BuiltRun {
 	underlineWordPieces?: ScriptFontPiece[];
 	/** The advance-carrying space after a hanging `、`/`。` (`text-east-asian-breaks`). */
 	hangingSpace?: true;
-	/** A lowercase piece of a small-caps run: the scale of its size (see `ParagraphRun`). */
-	smallCapsScale?: number;
 }
 
 /** Everything the run builder needs besides the paragraph's own segments. */
@@ -288,6 +290,7 @@ export function buildParagraphRuns(input: ParagraphRunBuildInput): BuiltRun[] {
 					);
 				}
 			}
+			nestRunSmallCaps(rubyRun, runFont, seg.style);
 			runs.push(rubyRun);
 			continue;
 		}
@@ -306,6 +309,11 @@ export function buildParagraphRuns(input: ParagraphRunBuildInput): BuiltRun[] {
 		const tabLines = buildTabLinesFor(text, extrasCtx, style, underlineWords);
 		if (tabLines) {
 			const run: BuiltRun = { text, style, tabLines, segmentIndex, charStart: 0 };
+			if (seg.style?.textCaps === 'small') {
+				// Its pieces nest their small caps (`text-tab-run-build`).
+				run.style = { ...style };
+				delete run.style.fontVariantCaps;
+			}
 			if (hyperlink) {
 				run.hyperlink = hyperlink;
 			}
@@ -320,30 +328,26 @@ export function buildParagraphRuns(input: ParagraphRunBuildInput): BuiltRun[] {
 		// sibling RUNS rather than nested spans is what gets this to
 		// Vue/Svelte/Vanilla with no binding change: they already render one span
 		// per run.
-		// Small caps first (`text-run-small-caps`): its pieces differ in size and case.
-		for (const caps of splitSmallCapsRun(text, style, runFont, seg.style)) {
-			let charStart = caps.from;
-			for (const { sourceLength, ...piece } of splitEastAsianRunPieces(
-				splitStyledRun(caps.text, caps.style, caps.font, caps.authoredPx, underlineWords),
-				eastAsianBreaksForRun(eastAsianBreaks, seg.style?.language),
-				caps.font,
-				caps.to === text.length ? followingTexts?.[at] : text.slice(caps.to),
-			)) {
-				const run: BuiltRun = { ...piece, segmentIndex, charStart };
-				if (hyperlink) {
-					run.hyperlink = hyperlink;
-				}
-				if (caps.smallCapsScale !== undefined) {
-					run.smallCapsScale = caps.smallCapsScale;
-				}
-				applyRunReflection(run, reflection);
-				const scriptRuns = buildScriptRunsFor(piece.text, extrasCtx, piece.style);
-				if (scriptRuns) {
-					run.scriptRuns = scriptRuns;
-				}
-				runs.push(run);
-				charStart += sourceLength;
+		let charStart = 0;
+		for (const { sourceLength, ...piece } of splitEastAsianRunPieces(
+			splitStyledRun(text, style, runFont, authoredLetterSpacingPx(seg.style), underlineWords),
+			eastAsianBreaksForRun(eastAsianBreaks, seg.style?.language),
+			runFont,
+			followingTexts?.[at],
+		)) {
+			const run: BuiltRun = { ...piece, segmentIndex, charStart };
+			if (hyperlink) {
+				run.hyperlink = hyperlink;
 			}
+			applyRunReflection(run, reflection);
+			const scriptRuns = buildScriptRunsFor(piece.text, extrasCtx, piece.style);
+			if (scriptRuns) {
+				run.scriptRuns = scriptRuns;
+			}
+			// Small caps: the piece's capitals nested at PowerPoint's sizes (`text-run-small-caps`).
+			nestRunSmallCaps(run, runFont, seg.style);
+			runs.push(run);
+			charStart += sourceLength;
 		}
 	}
 	// Adjacent runs authored with the identical gradient/pattern text fill

@@ -3,7 +3,8 @@
 	 * TextRunContent: a run's text content, honouring shared's per-script font
 	 * split (`run.scriptRuns`), measured tab-stop layout (`run.tabLines`) and
 	 * `u="words"` per-word underline pieces (`run.underlineWordPieces`, a ruby
-	 * run; `piece.words`, a tab piece) when any is present.
+	 * run; `piece.words`, a tab piece) when any is present. A small-caps tab piece (or word)
+	 * nests its `caps` pieces in place of its text.
 	 *
 	 * The descriptors come from `pptx-viewer-shared`'s `buildParagraphs` (the
 	 * per-script split was React-only before this component existed: CJK,
@@ -23,15 +24,19 @@
 	const pieces = $derived(run.scriptRuns ?? run.underlineWordPieces);
 </script>
 
-{#snippet content()}{#if run.tabLines}{#each run.tabLines as line, li (li)}<span
+{#snippet caps(parts: NonNullable<ParagraphRun['scriptRuns']>)}{#each parts as part, ci (ci)}<span
+			style={styleToString(part.style ?? {})}>{part.text}</span
+		>{/each}{/snippet}{#snippet content()}{#if run.tabLines}{#each run.tabLines as line, li (li)}<span
 			style="display: inline-block; white-space: nowrap"
 			>{#each line.pieces as piece, pi (pi)}{#if piece.leaderStyle}<span
 						aria-hidden="true"
 						style={styleToString(piece.leaderStyle)}>{piece.leaderText}</span
 					>{/if}{#if piece.words}{#each piece.words as word, wi (wi)}<span
-							style={styleToString(word.style)}>{word.text}</span
-						>{/each}{:else}<span style={styleToString(piece.style)}>{piece.text}</span
-					>{/if}{/each}</span
+							style={styleToString(word.style)}
+							>{#if word.caps}{@render caps(word.caps)}{:else}{word.text}{/if}</span
+						>{/each}{:else}<span style={styleToString(piece.style)}
+							>{#if piece.caps}{@render caps(piece.caps)}{:else}{piece.text}{/if}</span
+						>{/if}{/each}</span
 		>{#if li < run.tabLines.length - 1}<br />{/if}{/each}{:else if pieces}{#each pieces as piece, i (i)}{#if piece.style}<span
 				style={styleToString(piece.style)}>{piece.text}</span
 			>{:else}{piece.text}{/if}{/each}{:else}{run.text}{/if}{/snippet}{#if run.findMatch}<mark

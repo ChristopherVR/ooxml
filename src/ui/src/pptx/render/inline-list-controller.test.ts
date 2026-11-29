@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import type { BulletInfo, TextPptxElement } from 'ooxml-core/pptx';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { setSelectionBullets } from './bullet-toggle-selection';
 import { getInlineEditorSelectionResult } from './inline-editor-selection';
 import { inlineListBodyText } from './inline-list-body';
 import { attachInlineListController, getActiveInlineListSelection } from './inline-list-controller';
 import { initializeInlineListDom } from './inline-list-dom';
+import { loadSmallCapsEditor } from './small-caps-editor';
 import { inlineListPresentationCss } from './inline-list-presentation';
 import {
 	bindInlineListParagraph,
@@ -54,6 +55,8 @@ function mount(bulletInfo: BulletInfo = { autoNumType: 'romanUcPeriod', autoNumS
 
 const css = () =>
 	document.head.querySelector('style[data-pptx-list-presentation]')?.textContent ?? '';
+// The editors' small caps helper loads on demand; the view starts loading it on first use.
+beforeAll(() => loadSmallCapsEditor());
 afterEach(() => {
 	document.body.replaceChildren();
 	document.head
@@ -183,6 +186,53 @@ describe('native list presentation controller', () => {
 		root.dispatchEvent(new CompositionEvent('compositionstart'));
 		expect(controller.format(initial.snapshot).kind).toBe('unsupported');
 		expect(onFormat).toHaveBeenCalledTimes(3);
+		controller.dispose();
+	});
+
+	it('draws a small-caps run in parts and reads it back as one run after typing', () => {
+		const element: TextPptxElement = {
+			id: 'caps',
+			type: 'text',
+			x: 0,
+			y: 0,
+			width: 200,
+			height: 100,
+			textSegments: [
+				{
+					text: 'Ab',
+					style: { fontSize: 20, textCaps: 'small' },
+					bulletInfo: { char: '•' },
+				},
+			],
+		};
+		const seed = createInlineListSeed(element)!;
+		const root = document.createElement('div');
+		document.body.append(root);
+		initializeInlineListDom(root, seed);
+		const controller = attachInlineListController(root, seed, {});
+		const span = root.querySelector<HTMLElement>('[data-pptx-list-run]')!;
+		expect(span.textContent).toBe('Ab');
+		const small = span.querySelector<HTMLElement>('[data-pptx-caps-part="small"]')!;
+		expect([small.textContent, small.style.fontSize, small.style.textTransform]).toEqual([
+			'b',
+			'0.8em',
+			'uppercase',
+		]);
+		const initial = controller.read();
+		if (initial.kind !== 'supported') {
+			throw new Error(initial.reason);
+		}
+		expect(initial.snapshot.textSegments).toStrictEqual(element.textSegments);
+		(small.firstChild as Text).data = 'bCd';
+		root.dispatchEvent(new Event('input', { bubbles: true }));
+		expect(span.querySelectorAll('[data-pptx-caps-part]')).toHaveLength(4);
+		const typed = controller.read();
+		if (typed.kind !== 'supported') {
+			throw new Error(typed.reason);
+		}
+		expect(typed.snapshot.textSegments!.map((segment) => [segment.text, segment.style])).toEqual([
+			['AbCd', { fontSize: 20, textCaps: 'small' }],
+		]);
 		controller.dispose();
 	});
 

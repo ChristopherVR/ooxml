@@ -8,6 +8,7 @@ import type {
 import {
 	cellParagraphBlocks,
 	cellPatternFillCss,
+	cellRunContent,
 	cellRunStyle,
 	DEFAULT_FONT_FAMILY,
 	getCellDiagonalBorders,
@@ -48,6 +49,8 @@ export interface TableRunView {
 	text: string;
 	/** Inline `style` string for the run `<span>`. */
 	style: string;
+	/** Small caps: the run's text as nested parts (shared `cellRunContent`), in place of `text`. */
+	caps?: { text: string; style: string }[];
 }
 
 /** One paragraph block of a cell whose paragraphs set their own layout. */
@@ -194,7 +197,15 @@ function runView(run: CellTextRun, i: number, cellCss: TableCellCss): TableRunVi
 		isLineBreak: run.isLineBreak === true,
 		text: run.text,
 		style: styleToString({ position: 'relative', ...cellRunStyle(run, cellCss) }),
+		...capsView(run, cellCss),
 	};
+}
+
+function capsView(run: CellTextRun, cellCss: TableCellCss): Pick<TableRunView, 'caps'> {
+	const parts = cellRunContent(run, cellCss);
+	return parts
+		? { caps: parts.map((part) => ({ text: part.text, style: styleToString(part.style ?? {}) })) }
+		: {};
 }
 
 /** Paragraph blocks for a cell whose paragraphs set their own layout; `null` otherwise. */

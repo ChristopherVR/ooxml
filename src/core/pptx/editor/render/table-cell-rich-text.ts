@@ -40,6 +40,7 @@ const RUN_STYLE_KEYS = [
 	'baseline',
 	'characterSpacing',
 	'language',
+	'textCaps',
 ] as const;
 
 /** The run-level formatting of a cell run, as a shape text style. */

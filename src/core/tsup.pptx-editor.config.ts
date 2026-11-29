@@ -66,6 +66,7 @@ export default defineConfig({
 		'pptx/editor/render/section-operations': 'pptx/editor/render/section-operations.ts',
 		'pptx/editor/render/summary-zoom-operations': 'pptx/editor/render/summary-zoom-operations.ts',
 		'pptx/editor/render/slide-background-patch': 'pptx/editor/render/slide-background-patch.ts',
+		'pptx/editor/render/small-caps-parts': 'pptx/editor/render/small-caps-parts.ts',
 		'pptx/editor/render/slide-operations': 'pptx/editor/render/slide-operations.ts',
 		'pptx/editor/render/slide-search': 'pptx/editor/render/slide-search.ts',
 		'pptx/editor/render/slide-size-rescale': 'pptx/editor/render/slide-size-rescale.ts',

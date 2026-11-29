@@ -59,9 +59,14 @@ function appendTabLines(
 				lineHost.appendChild(leader);
 			}
 			// `u="words"`: one sibling span per word/gap in place of the piece span.
+			// A small-caps piece (or word) nests its caps pieces in place of its text.
 			for (const word of piece.words ?? [piece]) {
 				const textSpan = createEl(doc, 'span', undefined, word.style);
-				textSpan.textContent = word.text;
+				if (word.caps) {
+					appendStyledPieces(doc, textSpan, word.caps);
+				} else {
+					textSpan.textContent = word.text;
+				}
 				lineHost.appendChild(textSpan);
 			}
 		}

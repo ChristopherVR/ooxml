@@ -52,6 +52,7 @@ import { tableStyleShadowCss } from './table-style-shadow';
 import { resolveTableStyleThemeRefs } from './table-style-theme-refs';
 import { isKoreanLanguage } from './text-east-asian-breaks';
 import { authoredLetterSpacingPx } from './text-run-spacing';
+import { withoutLineThrough } from './text-run-small-caps';
 import { BASELINE_FONT_SCALE } from './text-run-style';
 
 export { resolveStyleDiagonalBorders } from './table-style-borders';
@@ -116,6 +117,8 @@ export interface CellTextRun {
 	 * `FIXED_SPACING_RUN_LINE_HEIGHT`).
 	 */
 	lineHeight?: number;
+	/** `a:rPr/@cap`: All caps or Small caps (see {@link cellRunContent}). */
+	textCaps?: 'all' | 'small';
 }
 
 /** A CSS `font-weight` value as a number (`bold` is 700, unset is 400). */
@@ -239,7 +242,11 @@ export function cellRunStyle(run: CellTextRun, cellCss?: TableCellCss): TableCel
 	if (isKoreanLanguage(run.language)) {
 		css.wordBreak = 'keep-all';
 	}
-	return css;
+	if (run.textCaps === 'all') {
+		css.textTransform = 'uppercase';
+	}
+	// Small caps: the run's text is its nested parts (`cellRunContent`), which draw its strike.
+	return run.textCaps === 'small' ? withoutLineThrough(css) : css;
 }
 
 // ---------------------------------------------------------------------------

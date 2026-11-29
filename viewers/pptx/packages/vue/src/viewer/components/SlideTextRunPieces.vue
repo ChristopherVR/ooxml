@@ -26,15 +26,23 @@ const props = defineProps<{ run: ParagraphRun }>();
 						piece.leaderText
 					}}</span>
 					<!-- `u="words"`: one sibling span per word/gap in place of the piece span. -->
+					<!-- A small-caps piece (or word) nests its caps pieces in place of its text. -->
 					<template v-if="piece.words">
-						<span
-							v-for="(word, wi) in piece.words"
-							:key="`w-${li}-${pi}-${wi}`"
-							:style="word.style"
-							>{{ word.text }}</span
+						<span v-for="(word, wi) in piece.words" :key="`w-${li}-${pi}-${wi}`" :style="word.style"
+							><template v-if="word.caps"
+								><span v-for="(part, ci) in word.caps" :key="ci" :style="part.style">{{
+									part.text
+								}}</span></template
+							><template v-else>{{ word.text }}</template></span
 						>
 					</template>
-					<span v-else :style="piece.style">{{ piece.text }}</span>
+					<span v-else :style="piece.style"
+						><template v-if="piece.caps"
+							><span v-for="(part, ci) in piece.caps" :key="ci" :style="part.style">{{
+								part.text
+							}}</span></template
+						><template v-else>{{ piece.text }}</template></span
+					>
 				</template>
 			</span>
 			<br v-if="li < props.run.tabLines.length - 1" />

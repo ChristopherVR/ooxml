@@ -67,7 +67,12 @@ export function resolveRunExtrasContext(input: RunExtrasInput): RunExtrasContext
 					baseFontFamily,
 					Boolean(seg.style?.bold),
 					Boolean(seg.style?.italic),
-					{ language: seg.style?.language, rtl },
+					{
+						language: seg.style?.language,
+						rtl,
+						smallCaps:
+							seg.style?.textCaps === 'small' ? { baseline: seg.style.baseline } : undefined,
+					},
 				)
 			: undefined;
 	return { scriptFonts, baseFontFamily, tabContext };

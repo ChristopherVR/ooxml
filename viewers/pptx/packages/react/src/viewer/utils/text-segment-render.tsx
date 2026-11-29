@@ -1,6 +1,7 @@
 import {
 	authoredLetterSpacingPx,
 	eastAsianBreaksForRun,
+	fillEditorSmallCaps,
 	hollowTextFillStyle,
 	nestedTextDecorationStyle,
 	pieceLetterSpacing,
@@ -9,11 +10,12 @@ import {
 	resolveMetricTrackingPx,
 	resolveScriptFontSet,
 	scaleFontSizeForAutoFit,
+	SMALL_CAPS_RUN_ATTRIBUTE,
 	splitsUnderlineIntoWords,
 	stripUnderlineDecoration,
 	textRunColor,
 } from 'ooxml-ui/pptx';
-import type { EastAsianBreakOptions, ParagraphRun, RunStyle } from 'ooxml-ui/pptx';
+import type { EastAsianBreakOptions, ParagraphRun, RunFontSpec, RunStyle } from 'ooxml-ui/pptx';
 import { getSubstituteFontFamily, parsePanoseString } from 'pptx-viewer-core';
 import type { PptxElement, TextSegment, TextStyle } from 'pptx-viewer-core';
 import React from 'react';
@@ -56,6 +58,12 @@ export interface RunRenderContext {
 	 * Asian break at the run boundary follows PowerPoint's rules too.
 	 */
 	eastAsianFollowing?: string;
+	/**
+	 * Rendered as an inline editor's content: a small-caps run's parts are then written by shared
+	 * `fillEditorSmallCaps` into a span React leaves empty, so typing can re-split them without React
+	 * owning the nodes it changes.
+	 */
+	editable?: boolean;
 }
 
 /**
@@ -216,16 +224,12 @@ export function renderParagraphRun(
 	// split and the per-piece tracking come from shared `splitRunForMetrics`; the
 	// value below is the run-level fallback and `metricContext` gives each word
 	// its own, which is what makes a LINE exact rather than just the whole run.
-	// Small caps (`text-run-small-caps`): a text-build piece is one of shared's pieces, drawn at
-	// its scale; a whole segment nests the same pieces inside its span (`renderMetricPieces`).
-	const smallCapsScale = ctx.textBuildPiece ? (run.smallCapsScale ?? 1) : 1;
-	const authoredLetterSpacing = authoredLetterSpacingPx(segmentStyle) * smallCapsScale;
+	const authoredLetterSpacing = authoredLetterSpacingPx(segmentStyle);
 	const metricFont = {
 		fontFamily: baseFontFamily,
-		fontSizePx: baseFontSize * baselineFontScale * smallCapsScale,
+		fontSizePx: baseFontSize * baselineFontScale,
 		bold: Boolean(segmentStyle.bold),
 		italic: Boolean(segmentStyle.italic),
-		caps: ctx.textBuildPiece === true && run.style.textTransform === 'uppercase',
 	};
 	// A run's decoration has to be repeated on every span React nests inside it
 	// (per-word metric pieces, per-script font spans, find-match marks): CSS draws
@@ -240,7 +244,21 @@ export function renderParagraphRun(
 		// Resolved per run, so a Korean run keeps its Hangul words whole.
 		eastAsian: eastAsianBreaksForRun(ctx.eastAsianBreaks, segmentStyle.language),
 		following: ctx.eastAsianFollowing,
-		smallCaps: segmentStyle.textCaps === 'small' ? { baseline: segmentStyle.baseline } : undefined,
+		// Shared draws a small-caps run's strike on its parts, not on the run (`nestSmallCaps`).
+		smallCaps:
+			segmentStyle.textCaps === 'small'
+				? {
+						baseline: segmentStyle.baseline,
+						strike: segmentStyle.strikethrough
+							? ({
+									textDecoration: 'line-through',
+									...(segmentStyle.strikeType === 'dblStrike' && !segmentStyle.underline
+										? { textDecorationStyle: 'double' }
+										: {}),
+								} as React.CSSProperties)
+							: undefined,
+					}
+				: undefined,
 	};
 
 	// Shared owns the run's paint: decorations, caps, highlight, outline stroke,
@@ -250,9 +268,9 @@ export function renderParagraphRun(
 	const spanStyle: React.CSSProperties = { ...(run.style as React.CSSProperties) };
 	spanStyle.color = resolvedSegmentColor;
 	spanStyle.fontSize = metricFont.fontSizePx;
-	if (segmentStyle.textCaps === 'small' && !ctx.textBuildPiece) {
-		// The joined segment takes its first piece's style; its pieces are nested instead.
-		delete spanStyle.textTransform;
+	if (ctx.textBuildPiece && segmentStyle.textCaps === 'small') {
+		// A letter of a text build is one span: it keeps the `font-variant-caps` fallback.
+		spanStyle.fontVariantCaps = 'small-caps';
 	}
 	spanStyle.fontFamily = baseFontFamily;
 	spanStyle.verticalAlign = baselineShift;
@@ -332,14 +350,32 @@ export function renderParagraphRun(
 			baseFontFamily,
 			Boolean(segmentStyle.bold),
 			Boolean(segmentStyle.italic),
-			{ language: segmentStyle.language, rtl: ctx.paragraphRtl === true },
+			{
+				language: segmentStyle.language,
+				rtl: ctx.paragraphRtl === true,
+				smallCaps: metricContext.smallCaps,
+			},
 		),
 		ctx.textBuildPiece ? undefined : metricContext,
 		isUnderlineWords,
 		wordDecoration,
 	);
 
-	const spanNode = (
+	const editableCaps =
+		ctx.editable &&
+		!ctx.textBuildPiece &&
+		segmentStyle.textCaps === 'small' &&
+		!run.ruby &&
+		!/[\t\n]/.test(textValue) &&
+		!findHighlights?.get(segmentIndex);
+	const spanNode = editableCaps ? (
+		<span
+			key={key}
+			data-seg-idx={segmentIndex}
+			style={spanStyle}
+			ref={(span) => fillEditableSmallCaps(span, textValue, metricFont, segmentStyle)}
+		/>
+	) : (
 		<span key={key} data-seg-idx={segmentIndex} style={spanStyle}>
 			{renderRubyOrText(run, baseContent)}
 		</span>
@@ -350,6 +386,22 @@ export function renderParagraphRun(
 	return run.hyperlink && onHyperlinkClick
 		? renderHyperlink(run, reflectedNode, key, ctx)
 		: reflectedNode;
+}
+
+/**
+ * Fill an editor's small-caps run span once with shared's parts and re-split them as they are
+ * typed into (`fillEditorSmallCaps`). React renders the span empty, so it never owns these nodes.
+ */
+function fillEditableSmallCaps(
+	span: HTMLSpanElement | null,
+	text: string,
+	font: RunFontSpec,
+	segmentStyle: TextStyle,
+): void {
+	if (!span || span.hasAttribute(SMALL_CAPS_RUN_ATTRIBUTE)) {
+		return;
+	}
+	fillEditorSmallCaps(span, text, font, segmentStyle);
 }
 
 /**

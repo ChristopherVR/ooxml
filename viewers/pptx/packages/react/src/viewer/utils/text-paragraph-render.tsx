@@ -68,6 +68,8 @@ export function renderTextSegments(
 	placeholderPrompt?: PlaceholderPromptDescriptor | null,
 	/** Seeded only for an uncontrolled list editor, never for view mode. */
 	inlineListSeed?: InlineListSeed,
+	/** Rendered as an inline editor's content (a list seed always is). */
+	editable?: boolean,
 ): React.ReactNode {
 	if (!hasTextProperties(element)) {
 		return emptyFallback || null;
@@ -95,6 +97,7 @@ export function renderTextSegments(
 		findHighlights,
 		onHyperlinkClick,
 		requireCtrlClick,
+		editable: editable === true || inlineListSeed !== undefined,
 	};
 
 	return paragraphs.map((para, paraIndex) =>

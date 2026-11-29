@@ -1,5 +1,6 @@
 import type { EastAsianBreakOptions, RunFontSpec } from 'ooxml-ui/pptx';
 import {
+	SMALL_CAPS_PART_ATTRIBUTE,
 	followingText,
 	pieceLetterSpacing,
 	smallCapsTextPieces,
@@ -39,7 +40,7 @@ export interface MetricTextContext {
 	 * Set for a small-caps run (`a:rPr/@cap="small"`, with its `@baseline`): its lowercase pieces
 	 * are nested as capitals at PowerPoint's size (shared `smallCapsTextPieces`).
 	 */
-	smallCaps?: { baseline: number | undefined };
+	smallCaps?: { baseline: number | undefined; strike: React.CSSProperties | undefined };
 }
 
 type Inner = (text: string, key: string) => React.ReactNode;
@@ -104,20 +105,26 @@ export function renderMetricPieces(
 			metric.authoredPx,
 			metric.smallCaps.baseline,
 		);
+		// The segment span draws the underline once at full size through the smaller pieces;
+		// each piece draws its own strike (shared `nestSmallCaps`).
+		const strike = metric.smallCaps.strike;
 		return parts.map((part, i) => {
 			const key = `${keyPrefix}-c${i}`;
+			const small = part.smallCapsScale !== undefined;
+			const nestedStyle = small ? strike : { ...metric.nestedStyle, ...strike };
 			const partMetric: MetricTextContext = {
 				...metric,
 				font: part.font,
-				authoredPx: part.authoredPx,
+				authoredPx: metric.authoredPx * (part.smallCapsScale ?? 1),
+				nestedStyle,
 				smallCaps: undefined,
 				following: i + 1 < parts.length ? parts[i + 1]!.text : metric.following,
 			};
 			return (
 				<span
 					key={key}
-					data-pptx-small-caps={part.smallCapsScale === undefined ? undefined : ''}
-					style={{ ...metric.nestedStyle, ...(part.style as React.CSSProperties) }}
+					{...{ [SMALL_CAPS_PART_ATTRIBUTE]: small ? 'small' : '' }}
+					style={{ ...nestedStyle, ...(part.style as React.CSSProperties) }}
 				>
 					{renderMetricPieces(part.text, partMetric, key, inner)}
 				</span>

@@ -9,6 +9,7 @@ import type {
 import {
 	cellParagraphBlocks,
 	cellPatternFillCss,
+	cellRunContent,
 	cellRunStyle,
 	DEFAULT_FONT_FAMILY,
 	getCellDiagonalBorders,
@@ -304,7 +305,17 @@ function appendRuns(
 			position: 'relative',
 			...cellRunStyle(run, cellCss),
 		});
-		span.textContent = run.text;
+		// Small caps: shared nested parts in place of the text.
+		const caps = cellRunContent(run, cellCss);
+		if (caps) {
+			for (const part of caps) {
+				const partSpan = createEl(doc, 'span', undefined, part.style ?? {});
+				partSpan.textContent = part.text;
+				span.appendChild(partSpan);
+			}
+		} else {
+			span.textContent = run.text;
+		}
 		parent.appendChild(span);
 	}
 }

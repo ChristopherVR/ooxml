@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import type { TablePptxElement, TextSegment } from 'ooxml-core/pptx';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { resolveTableCellEditEnd, resolveTableCellsPaste } from './table-cell-edit-outcome';
 import type { TableCellEditEnd } from './table-cell-text-editor';
 import { openTableCellTextEditor } from './table-cell-text-editor';
 import { readCellEditorText, setCellEditorSelection } from './table-cell-text-editor-dom';
+import { loadSmallCapsEditor } from './small-caps-editor';
 
 const runs = (): TextSegment[] => [
 	{ text: 'Revenue ', style: {} },
@@ -49,11 +50,44 @@ const table = (): TablePptxElement =>
 		},
 	}) as unknown as TablePptxElement;
 
+// The editors' small caps helper loads on demand; the view starts loading it on first use.
+beforeAll(() => loadSmallCapsEditor());
 afterEach(() => {
 	document.body.replaceChildren();
 });
 
 describe('openTableCellTextEditor', () => {
+	it('draws small caps in parts and re-splits them as they are typed into', () => {
+		const { root } = open([{ text: 'Ab', style: { textCaps: 'small', fontSize: 20 } }]);
+		const run = root.querySelector<HTMLElement>('[data-seg-idx="0"]')!;
+		const parts = () =>
+			[...run.querySelectorAll<HTMLElement>('span')].map((part) => [
+				part.textContent,
+				part.style.fontSize,
+			]);
+		expect(parts()).toStrictEqual([
+			['A', ''],
+			['b', '0.8em'],
+		]);
+		const small = run.querySelectorAll('span')[1]!.firstChild as Text;
+		small.data = 'bCd';
+		document.getSelection()!.collapse(small, 3);
+		root.dispatchEvent(new Event('input', { bubbles: true }));
+		const again = run;
+		expect(again.textContent).toBe('AbCd');
+		expect(
+			[...again.querySelectorAll<HTMLElement>('span')].map((part) => [
+				part.textContent,
+				part.style.fontSize,
+			]),
+		).toStrictEqual([
+			['A', ''],
+			['b', '0.8em'],
+			['C', ''],
+			['d', '0.8em'],
+		]);
+	});
+
 	it('renders paragraphs and runs and reads the same text back', () => {
 		const { root } = open();
 		expect(root.querySelectorAll('[data-cell-paragraph]')).toHaveLength(2);

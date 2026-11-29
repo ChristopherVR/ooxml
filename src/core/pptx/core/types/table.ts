@@ -293,6 +293,8 @@ export interface PptxTableCellTextRun {
 	baseline?: number | undefined;
 	/** Character spacing from `a:rPr/@spc`, in hundredths of a point. */
 	characterSpacing?: number | undefined;
+	/** `a:rPr/@cap`: All caps or Small caps (read for display; the source markup is kept). */
+	textCaps?: 'all' | 'small' | undefined;
 }
 
 /**

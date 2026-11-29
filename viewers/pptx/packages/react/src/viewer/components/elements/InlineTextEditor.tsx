@@ -301,7 +301,20 @@ export function InlineTextEditor({
 			{list.seed
 				? list.children
 				: seed.hasRichSegments
-					? renderTextSegments(element, DEFAULT_TEXT_COLOR)
+					? renderTextSegments(
+							element,
+							DEFAULT_TEXT_COLOR,
+							undefined,
+							undefined,
+							undefined,
+							undefined,
+							undefined,
+							undefined,
+							undefined,
+							undefined,
+							undefined,
+							true,
+						)
 					: seed.initialText}
 		</div>
 	);

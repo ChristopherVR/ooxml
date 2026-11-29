@@ -1273,11 +1273,15 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       plain 0.8 of the run's size and everything else (spaces, digits, punctuation, capitals) at
       full size, with the authored character spacing scaled the same way and no reduction in a
       superscript or subscript run, as PowerPoint 16 does (COM `BoundWidth` and its PDF export),
-      instead of the browser's `font-variant-caps`: view mode and every binding, the plain inline
-      editor, vector print and the SVG exporter (`src/core/text/small-caps.ts`,
-      `src/ui/src/pptx/render/text-run-small-caps.ts`, `e2e/pptx/small-caps.spec.ts`). Open: table
-      cells draw neither All caps nor Small caps, the list editor and runs with ruby or tab stops
-      keep `font-variant-caps`, and an underline steps where a small piece starts.
+      instead of the browser's `font-variant-caps`: view mode and every binding, runs with ruby or
+      tab stops, table cells (which now also draw All caps), the inline text, list and cell
+      editors (typing re-splits the run and keeps the caret), vector print and the SVG exporter.
+      The underline is drawn once at the run's size, as PowerPoint's PDF does
+      (`src/core/text/small-caps.ts`, `src/ui/src/pptx/render/text-run-small-caps.ts`,
+      `small-caps-dom.ts`, `e2e/pptx/small-caps.spec.ts`). Open: a strikethrough is drawn per
+      piece at its own size (Chromium places a line-through carried into a smaller span from that
+      span's ascent), kerning pairs across a size change are not applied, and a `u="words"` ruby
+      run keeps the `font-variant-caps` fallback.
 - [x] **P2** Tab and Shift+Tab in a text box: Tab at the start of a bulleted or numbered
       paragraph (or across a multi-paragraph bullet selection) demotes its list level (up to 8),
       Shift+Tab promotes it (down to 0), and Tab elsewhere inserts a tab character while Shift+Tab

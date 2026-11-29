@@ -17,7 +17,8 @@ import type { TextSegment, TextStyle } from 'ooxml-core/pptx';
 
 import { isBulletMarkerSegment } from './bullet-toggle';
 import { applyUnderlineVariant } from './text-run-decoration';
-import { splitSmallCapsRun } from './text-run-small-caps';
+import { fillEditorSmallCaps } from './small-caps-editor';
+import type { RunFontSpec } from './text-metric-tracking';
 import type { RunStyle } from './text-run-style';
 import { resolveRunFont, segmentStyleToCss } from './text-run-style';
 import { resolveBlockFont } from './text-paragraphs';
@@ -28,13 +29,13 @@ export function applyInlineRunStyle(
 	span: HTMLElement,
 	segment: TextSegment,
 	textStyle: TextStyle | undefined,
-): void {
+): RunFontSpec {
 	const fontScale = resolveAutoFitFontScale(textStyle);
-	const style = segmentStyleToCss(segment, fontScale, {
-		blockFont: resolveBlockFont(textStyle, fontScale),
-	});
+	const blockFont = resolveBlockFont(textStyle, fontScale);
+	const style = segmentStyleToCss(segment, fontScale, { blockFont });
 	applyUnderlineVariant(style, segment);
 	writeStyle(span, style);
+	return resolveRunFont(style, segment.style ?? {}, blockFont);
 }
 
 function writeStyle(span: HTMLElement, style: RunStyle): void {
@@ -46,40 +47,6 @@ function writeStyle(span: HTMLElement, style: RunStyle): void {
 			key.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`),
 			typeof value === 'number' && !UNITLESS.has(key) ? `${value}px` : String(value),
 		);
-	}
-}
-
-/**
- * Write `segment`'s text into its editor `span`. A small-caps run gets the pieces view mode draws
- * (`text-run-small-caps`): each lowercase piece in a child span drawn as capitals at PowerPoint's
- * size, so the text does not change size or reflow on double-click. The text content stays the
- * source text, which is what the editor reads back.
- */
-function appendRunText(span: HTMLElement, segment: TextSegment, textStyle?: TextStyle): void {
-	if (segment.style?.textCaps !== 'small') {
-		span.textContent = segment.text;
-		return;
-	}
-	const fontScale = resolveAutoFitFontScale(textStyle);
-	const blockFont = resolveBlockFont(textStyle, fontScale);
-	const style = segmentStyleToCss(segment, fontScale, { blockFont });
-	span.style.removeProperty('font-variant-caps');
-	const doc = span.ownerDocument;
-	const font = resolveRunFont(style, segment.style, blockFont);
-	for (const piece of splitSmallCapsRun(segment.text, style, font, segment.style)) {
-		if (piece.smallCapsScale === undefined) {
-			span.append(doc.createTextNode(piece.text));
-			continue;
-		}
-		const small = doc.createElement('span');
-		small.dataset.pptxSmallCaps = '';
-		const { fontSize, textTransform, letterSpacing } = piece.style;
-		writeStyle(small, { fontSize: fontSize!, letterSpacing: letterSpacing ?? 'normal' });
-		if (textTransform) {
-			small.style.textTransform = String(textTransform);
-		}
-		small.textContent = piece.text;
-		span.append(small);
 	}
 }
 
@@ -110,7 +77,7 @@ export function seedPlainInlineText(
 	segments.forEach((segment, index) => {
 		const span = doc.createElement('span');
 		span.dataset.segIdx = String(index);
-		applyInlineRunStyle(span, segment, textStyle);
+		const font = applyInlineRunStyle(span, segment, textStyle);
 		if (isBulletMarkerSegment(segment)) {
 			span.dataset.pptxBulletMarker = '';
 			span.contentEditable = 'false';
@@ -127,7 +94,12 @@ export function seedPlainInlineText(
 			span.dataset.pptxEmptyRun = '';
 			span.appendChild(doc.createElement('br'));
 		} else {
-			appendRunText(span, segment, textStyle);
+			// Small caps: drawn as view mode does and re-split as it is typed into.
+			if (segment.style?.textCaps === 'small') {
+				fillEditorSmallCaps(span, segment.text, font, segment.style, surface);
+			} else {
+				span.textContent = segment.text;
+			}
 		}
 		textFlow.appendChild(span);
 	});

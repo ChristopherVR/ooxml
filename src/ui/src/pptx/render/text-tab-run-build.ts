@@ -11,10 +11,14 @@
  * has to be reimplemented per framework.
  */
 
+import { smallCapsTextWidth } from 'ooxml-core/pptx/editor/render/small-caps-parts';
+
 import { splitWordsForUnderline } from './text-decoration';
 import { resolveMetricTrackingPx, resolveTrackedTextWidth } from './text-metric-tracking';
 import { stripUnderlineDecoration } from './text-run-spacing';
+import { lineThroughStyle, nestSmallCaps, withoutLineThrough } from './text-run-small-caps';
 import type { RunStyle } from './text-run-style';
+import type { ScriptFontPiece } from './text-script-fonts';
 import type { TabRenderContext } from './text-tab-layout';
 import { computeTabbedLayout, fillLeaderWithMeasure, measureTextWidth } from './text-tab-layout';
 
@@ -56,7 +60,13 @@ export interface TabbedRunPiece {
 	 * stay the continuous-underline fallback for a binding that does not
 	 * render this field.
 	 */
-	words?: Array<{ text: string; style: RunStyle }>;
+	words?: Array<{ text: string; style: RunStyle; caps?: ScriptFontPiece[] }>;
+	/**
+	 * A small-caps run's piece (`a:rPr/@cap="small"`): its text as nested pieces, the lowercase
+	 * ones as capitals at PowerPoint's size (`nestSmallCaps`). A binding renders these inside the
+	 * piece span (or a `words` entry's span, which carries its own) in place of `text`.
+	 */
+	caps?: ScriptFontPiece[];
 }
 
 /** One `\n`-split line of a run's tabbed text. */
@@ -101,8 +111,14 @@ function buildTabbedLine(
 	underlineWords: boolean,
 ): TabbedRunPiece[] {
 	const segments = line.split('\t');
+	const smallCaps = ctx.smallCaps;
 	const trackedMeasure = (text: string) =>
-		resolveTrackedTextWidth(text, ctx.runFont, measure(text));
+		smallCaps
+			? smallCapsTextWidth(text, ctx.runFont, smallCaps.baseline, measure, resolveTrackedTextWidth)
+			: resolveTrackedTextWidth(text, ctx.runFont, measure(text));
+	const lineThrough = smallCaps ? lineThroughStyle(nestedDecoration) : undefined;
+	const nest = (text: string) =>
+		nestSmallCaps([{ text }], ctx.runFont, 0, smallCaps?.baseline, lineThrough);
 	const rawPieces = computeTabbedLayout(
 		segments,
 		ctx.tabStops,
@@ -127,6 +143,10 @@ function buildTabbedLine(
 			letterSpacing: tracking === 0 ? 'normal' : `${tracking}px`,
 		};
 		const out: TabbedRunPiece = { text: piece.text, style };
+		if (smallCaps) {
+			out.style = withoutLineThrough(style);
+			out.caps = nest(piece.text);
+		}
 		if (piece.leaderWidth > 0) {
 			out.leaderStyle = buildLeaderStyle(piece.leaderWidth);
 			out.leaderText = piece.leaderChar
@@ -138,7 +158,8 @@ function buildTabbedLine(
 			if (words.length > 0) {
 				out.words = words.map((word) => ({
 					text: word.text,
-					style: word.underline ? style : stripUnderlineDecoration(style),
+					style: word.underline ? out.style : stripUnderlineDecoration(out.style),
+					...(smallCaps ? { caps: nest(word.text) } : {}),
 				}));
 			}
 		}

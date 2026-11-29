@@ -52,7 +52,15 @@
 												@if (run.isLineBreak) {
 													<br />
 												} @else {
-													<span [ngStyle]="run.style">{{ run.text }}</span>
+													<span [ngStyle]="run.style">
+														@if (run.caps) {
+															@for (part of run.caps; track $index) {
+																<span [ngStyle]="part.style">{{ part.text }}</span>
+															}
+														} @else {
+															<ng-container>{{ run.text }}</ng-container>
+														}
+													</span>
 												}
 											}
 										</p>

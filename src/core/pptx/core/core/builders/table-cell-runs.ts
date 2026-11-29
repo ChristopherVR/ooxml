@@ -94,6 +94,10 @@ function applyRunProperties(
 	if (Number.isFinite(spacing) && spacing !== 0) {
 		run.characterSpacing = spacing;
 	}
+	const caps = runProperties['@_cap'];
+	if (caps === 'all' || caps === 'small') {
+		run.textCaps = caps;
+	}
 }
 
 /**

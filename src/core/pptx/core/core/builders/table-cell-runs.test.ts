@@ -39,6 +39,21 @@ function parseCell(xml: string): XmlObject {
 }
 
 describe('extractTableCellTextRuns', () => {
+	it('reads All caps and Small caps (a:rPr/@cap)', () => {
+		const cell = parseCell(
+			'<a:tc><a:txBody><a:p>' +
+				'<a:r><a:rPr cap="small"/><a:t>Small</a:t></a:r>' +
+				'<a:r><a:rPr cap="all"/><a:t>all</a:t></a:r>' +
+				'<a:r><a:rPr cap="none"/><a:t>none</a:t></a:r>' +
+				'</a:p></a:txBody></a:tc>',
+		);
+		expect(extractTableCellTextRuns(cell, context)).toStrictEqual([
+			{ text: 'Small', textCaps: 'small' },
+			{ text: 'all', textCaps: 'all' },
+			{ text: 'none' },
+		]);
+	});
+
 	it('reads attributed runs and fields without losing whitespace or inline order', () => {
 		const cell = parseCell(
 			'<a:tc><a:txBody><a:p>' +

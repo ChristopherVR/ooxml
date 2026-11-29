@@ -209,12 +209,12 @@
 											style={paragraph.style}
 										>{#each paragraph.runs as run (run.key)}{#if run.isLineBreak}<br />{:else}<span
 													class="pptx-svelte-table-run"
-													style={run.style}>{run.text}</span>{/if}{/each}</div>{/each}{:else if cell.runs}{#each cell.runs as run (run.key)}{#if run.isParagraphBreak}<div
+													style={run.style}>{#if run.caps}{#each run.caps as part, ci (ci)}<span style={part.style}>{part.text}</span>{/each}{:else}{run.text}{/if}</span>{/if}{/each}</div>{/each}{:else if cell.runs}{#each cell.runs as run (run.key)}{#if run.isParagraphBreak}<div
 											class="pptx-svelte-table-para-break"
 											style="display: block; height: 0"
 										></div>{:else if run.isLineBreak}<br />{:else}<span
 											class="pptx-svelte-table-run"
-											style={run.style}>{run.text}</span>{/if}{/each}{:else}<span
+											style={run.style}>{#if run.caps}{#each run.caps as part, ci (ci)}<span style={part.style}>{part.text}</span>{/each}{:else}{run.text}{/if}</span>{/if}{/each}{:else}<span
 										class="pptx-svelte-table-text"
 										style="position: relative">{cell.text}</span>{/if}</td>
 						{/each}

@@ -1,9 +1,12 @@
 // @vitest-environment happy-dom
 import type { TextSegment, TextStyle } from 'ooxml-core/pptx';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { seedPlainInlineText } from './inline-text-seed';
+import { loadSmallCapsEditor } from './small-caps-editor';
 
+// The editors' small caps helper loads on demand; the view starts loading it on first use.
+beforeAll(() => loadSmallCapsEditor());
 afterEach(() => {
 	document.body.replaceChildren();
 });
@@ -16,17 +19,52 @@ function surface(): HTMLElement {
 
 describe('seedPlainInlineText', () => {
 	it('draws a small-caps run as view mode does, keeping the source text', () => {
-		const segments: TextSegment[] = [{ text: 'Ab cd', style: { textCaps: 'small', fontSize: 20 } }];
+		const segments: TextSegment[] = [
+			{ text: 'Ab cd', style: { textCaps: 'small', fontSize: 20, strikethrough: true } },
+		];
 		const root = seedPlainInlineText(surface(), segments, 'Ab cd');
 		const span = root.querySelector<HTMLElement>('[data-seg-idx="0"]')!;
 		expect(span.textContent).toBe('Ab cd');
 		expect(span.style.getPropertyValue('font-variant-caps')).toBe('');
-		const pieces = [...span.querySelectorAll<HTMLElement>('[data-pptx-small-caps]')];
-		expect(pieces.map((piece) => piece.textContent)).toEqual(['b', 'cd']);
-		for (const piece of pieces) {
-			expect(piece.style.fontSize).toBe('16px');
+		// The strike moves onto the parts; a small part is capitals at 0.8 of the run.
+		expect(span.style.getPropertyValue('text-decoration')).toBe('');
+		const small = [...span.querySelectorAll<HTMLElement>('[data-pptx-caps-part="small"]')];
+		expect(small.map((piece) => piece.textContent)).toEqual(['b', 'cd']);
+		for (const piece of small) {
+			expect(piece.style.fontSize).toBe('0.8em');
 			expect(piece.style.textTransform).toBe('uppercase');
+			expect(piece.style.textDecoration).toBe('line-through');
 		}
+	});
+
+	it('re-splits a small-caps run as it is typed into, keeping the caret', () => {
+		const editor = surface();
+		const root = seedPlainInlineText(
+			editor,
+			[{ text: 'Ab', style: { textCaps: 'small', fontSize: 20 } }],
+			'Ab',
+		);
+		const span = root.querySelector<HTMLElement>('[data-seg-idx="0"]')!;
+		// Type "C" then "d" at the end of the lowercase part "b", as the browser does.
+		const part = span.querySelector('[data-pptx-caps-part="small"]')!.firstChild as Text;
+		part.data = 'bCd';
+		document.getSelection()!.collapse(part, 3);
+		editor.dispatchEvent(new Event('input', { bubbles: true }));
+		expect(span.textContent).toBe('AbCd');
+		const parts = [...span.querySelectorAll('[data-pptx-caps-part]')];
+		expect(
+			parts.map((piece) => [piece.textContent, piece.getAttribute('data-pptx-caps-part')]),
+		).toEqual([
+			['A', ''],
+			['b', 'small'],
+			['C', ''],
+			['d', 'small'],
+		]);
+		const selection = document.getSelection()!;
+		const range = document.createRange();
+		range.selectNodeContents(span);
+		range.setEnd(selection.anchorNode!, selection.anchorOffset);
+		expect(range.toString()).toBe('AbCd');
 	});
 
 	it('gives each run the substituted font chain, never the bare deck name', () => {

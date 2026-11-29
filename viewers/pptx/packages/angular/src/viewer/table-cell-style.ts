@@ -8,6 +8,7 @@ import type {
 } from 'ooxml-ui/pptx';
 import {
 	cellParagraphBlocks,
+	cellRunContent,
 	cellRunStyle as cellRunCss,
 	cellStyleToCss,
 	fontWeightAttribute,
@@ -62,6 +63,8 @@ export interface CellTextRun {
 	text: string;
 	style: StyleMap;
 	isLineBreak?: true;
+	/** Small caps: the run's text as nested parts (shared `cellRunContent`), in place of `text`. */
+	caps?: { text: string; style: StyleMap }[];
 }
 
 /** A single paragraph inside a table cell, made up of one or more `CellTextRun`s. */
@@ -217,9 +220,18 @@ function paragraphRun(
 	}
 	// The cell-level style is the base (alignment-independent font defaults);
 	// the run's own properties win over it.
+	const caps = cellRunContent(run, cellCss);
 	return {
 		text: run.text,
 		style: { ...cellStyle, ...cssObjectToStyleMap(cellRunCss(run, cellCss)) },
+		...(caps
+			? {
+					caps: caps.map((part) => ({
+						text: part.text,
+						style: cssObjectToStyleMap(part.style ?? {}),
+					})),
+				}
+			: {}),
 	};
 }
 

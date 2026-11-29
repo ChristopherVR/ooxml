@@ -104,7 +104,7 @@ describe('renderParagraphRun - text capitalization (a:rPr/@cap)', () => {
 		expect(html).not.toContain('font-variant-caps');
 		expect(html.replace(/<[^>]+>/g, '')).toBe('Hello Wd');
 		const pieces = [
-			...html.matchAll(/<span data-pptx-small-caps="" style="([^"]*)">(.*?)<\/span>/g),
+			...html.matchAll(/<span data-pptx-caps-part="small" style="([^"]*)">(.*?)<\/span>/g),
 		];
 		expect(pieces.map(([, , inner]) => inner!.replace(/<[^>]+>/g, ''))).toEqual(['ello', 'd']);
 		for (const [, style] of pieces) {

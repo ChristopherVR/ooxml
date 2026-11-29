@@ -120,12 +120,29 @@ import { ViewerOptionsService } from './viewer-options.service';
 								<span aria-hidden="true" [ngStyle]="piece.leaderStyle">{{ piece.leaderText }}</span>
 							}
 							<!-- u="words": one sibling span per word/gap in place of the piece span. -->
+							<!-- A small-caps piece (or word) nests its caps pieces in place of its text. -->
 							@if (piece.words) {
 								@for (word of piece.words; track $index) {
-									<span [ngStyle]="word.style">{{ word.text }}</span>
+									<span [ngStyle]="word.style">
+										@if (word.caps) {
+											@for (part of word.caps; track $index) {
+												<span [ngStyle]="part.style">{{ part.text }}</span>
+											}
+										} @else {
+											<ng-container>{{ word.text }}</ng-container>
+										}
+									</span>
 								}
 							} @else {
-								<span [ngStyle]="piece.style">{{ piece.text }}</span>
+								<span [ngStyle]="piece.style">
+									@if (piece.caps) {
+										@for (part of piece.caps; track $index) {
+											<span [ngStyle]="part.style">{{ part.text }}</span>
+										}
+									} @else {
+										<ng-container>{{ piece.text }}</ng-container>
+									}
+								</span>
 							}
 						}
 					</span>

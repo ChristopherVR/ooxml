@@ -1,5 +1,5 @@
 import type { CellTextRun, TableCellCss } from 'ooxml-ui/pptx';
-import { cellParagraphBlocks, cellRunStyle } from 'ooxml-ui/pptx';
+import { cellParagraphBlocks, cellRunContent, cellRunStyle } from 'ooxml-ui/pptx';
 import type { PptxTableCell } from 'pptx-viewer-core';
 import React from 'react';
 
@@ -61,7 +61,12 @@ function renderRun(run: CellTextRun, index: number, cellCss?: TableCellCss): Rea
 			key={`r-${index}`}
 			style={{ position: 'relative', ...(cellRunStyle(run, cellCss) as React.CSSProperties) }}
 		>
-			{run.text}
+			{/* Small caps: shared nested parts in place of the text. */}
+			{cellRunContent(run, cellCss)?.map((part, i) => (
+				<span key={i} style={part.style as React.CSSProperties}>
+					{part.text}
+				</span>
+			)) ?? run.text}
 		</span>
 	);
 }

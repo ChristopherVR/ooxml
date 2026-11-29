@@ -64,6 +64,8 @@ export interface TabRenderContext {
 	decimalSeparator?: string;
 	/** Whether the paragraph is right-to-left (stops measured from the right). */
 	rtl?: boolean;
+	/** The run is small caps (`a:rPr/@cap="small"`, with its `@baseline`): see `text-run-small-caps`. */
+	smallCaps?: { baseline: number | undefined };
 }
 
 /** Direction and locale inputs for {@link computeTabbedLayout}. */
@@ -87,7 +89,11 @@ export function buildTabContext(
 	fontFamily: string,
 	bold: boolean,
 	italic: boolean,
-	options: { language?: string; rtl?: boolean } = {},
+	options: {
+		language?: string | undefined;
+		rtl?: boolean | undefined;
+		smallCaps?: { baseline: number | undefined } | undefined;
+	} = {},
 ): TabRenderContext | undefined {
 	if (!tabStops || tabStops.length === 0) {
 		return undefined;
@@ -100,6 +106,7 @@ export function buildTabContext(
 		runFont: { fontFamily, fontSizePx, bold, italic },
 		decimalSeparator: decimalSeparatorForLanguage(options.language),
 		rtl: options.rtl === true,
+		...(options.smallCaps ? { smallCaps: options.smallCaps } : {}),
 	};
 }
 

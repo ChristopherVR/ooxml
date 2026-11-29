@@ -12,6 +12,7 @@ import {
 	canDrillDown,
 	cellParagraphBlocks,
 	cellPatternFillCss,
+	cellRunContent,
 	cellRunStyle,
 	DEFAULT_FONT_FAMILY,
 	getCellDiagonalBorders,
@@ -642,9 +643,16 @@ onBeforeUnmount(() => {
 										:key="`${cell.key}-para-${pi}-run-${ri}`"
 									>
 										<br v-if="run.isLineBreak" />
-										<span v-else class="pptx-vue-table__run" :style="runStyle(run, cell.style)">{{
-											run.text
-										}}</span>
+										<span v-else class="pptx-vue-table__run" :style="runStyle(run, cell.style)"
+											><template v-if="cellRunContent(run, cell.style)"
+												><span
+													v-for="(part, ci) in cellRunContent(run, cell.style)"
+													:key="ci"
+													:style="part.style"
+													>{{ part.text }}</span
+												></template
+											><template v-else>{{ run.text }}</template></span
+										>
 									</template>
 								</div>
 							</template>
@@ -657,9 +665,16 @@ onBeforeUnmount(() => {
 								<template v-for="(run, ri) in cell.textRuns" :key="`${cell.key}-run-${ri}`">
 									<div v-if="run.isParagraphBreak" class="pptx-vue-table__para-break" />
 									<br v-else-if="run.isLineBreak" />
-									<span v-else class="pptx-vue-table__run" :style="runStyle(run, cell.style)">{{
-										run.text
-									}}</span>
+									<span v-else class="pptx-vue-table__run" :style="runStyle(run, cell.style)"
+										><template v-if="cellRunContent(run, cell.style)"
+											><span
+												v-for="(part, ci) in cellRunContent(run, cell.style)"
+												:key="ci"
+												:style="part.style"
+												>{{ part.text }}</span
+											></template
+										><template v-else>{{ run.text }}</template></span
+									>
 								</template>
 							</template>
 							<!--

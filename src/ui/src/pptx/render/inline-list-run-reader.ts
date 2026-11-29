@@ -2,6 +2,8 @@ import type { TextSegment, TextStyle } from 'ooxml-core/pptx';
 
 import { inlineListStyleDelta } from './inline-list-run-style';
 import { inlineListDescendants } from './inline-list-seed';
+import { SMALL_CAPS_RUN_ATTRIBUTE } from './small-caps-editor';
+import { readEditableText } from './inline-text-extract';
 import type { InlineListSession } from './inline-list-types';
 
 function bodyOnly(segment: TextSegment): TextSegment {
@@ -56,6 +58,7 @@ export function readInlineListRuns(
 		if (node.hasAttribute('data-pptx-bullet-marker') || node.tagName === 'RT') {
 			return;
 		}
+
 		const originalIndex = session.runNodes.get(node);
 		const tokenIndex = session.runTokens.get(node.dataset.pptxListRun ?? '');
 		const index = tokenIndex ?? originalIndex;
@@ -90,6 +93,20 @@ export function readInlineListRuns(
 		}
 		if (source) {
 			unchanged = false;
+		}
+		if (node.hasAttribute(SMALL_CAPS_RUN_ATTRIBUTE)) {
+			// A small-caps run's parts (`small-caps-dom`) are how it is drawn: one run of its text.
+			readEditableText(node)
+				.split('\n')
+				.forEach((text, index) => {
+					if (index > 0) {
+						push({ text: '\n', style: { ...style }, isLineBreak: true }, node);
+					}
+					if (text) {
+						push({ text, style: { ...style } }, node);
+					}
+				});
+			return;
 		}
 		if (
 			node !== block &&
