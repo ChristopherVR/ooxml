@@ -1,6 +1,6 @@
 import { FootnoteFlow } from './footnote-flow';
 import type { ReflowFootnote } from './footnote-columns';
-import type { LayoutFootnoteBox, LayoutPageBox } from './result';
+import type { LayoutPageBox } from './result';
 /** Reuse single-column reservation and splitting through independent body-column page views. */
 export class LegacyFootnoteFlow {
 	private readonly flow: FootnoteFlow;
@@ -74,13 +74,8 @@ export class LegacyFootnoteFlow {
 	get hasContinuation(): boolean {
 		return this.flow.hasContinuation;
 	}
-	hold(
-		blockId: string,
-		notes: LayoutFootnoteBox[],
-		bodyMinimum: number,
-		freshBodyMinimum = bodyMinimum,
-	): void {
-		this.flow.hold(blockId, notes, bodyMinimum, freshBodyMinimum);
+	hold(...args: Parameters<FootnoteFlow['hold']>): void {
+		this.flow.hold(...args);
 	}
 	reserved(page: LayoutPageBox, columnIndex = 0): number {
 		return this.flow.reserved(this.view(page, columnIndex));

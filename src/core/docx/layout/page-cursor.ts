@@ -1,7 +1,7 @@
 import type { LayoutColumns, LayoutPageGeometry, StoryMargins } from './input';
 import { footnoteColumns, type ReflowFootnote } from './footnote-columns';
 import { expectDefined } from '../expect-defined';
-import { FootnoteFlow } from './footnote-flow';
+import { FootnoteFlow, type FootnoteReferenceKind } from './footnote-flow';
 import { LegacyFootnoteFlow } from './legacy-footnote-flow';
 export { FOOTNOTE_SEPARATOR_PX } from './footnote-flow';
 import type { LayoutBlockBox, LayoutColumnBox, LayoutFootnoteBox, LayoutPageBox } from './result';
@@ -222,8 +222,9 @@ export class PageCursor {
 		notes: LayoutFootnoteBox[],
 		bodyMinimum = 0,
 		freshBodyMinimum = bodyMinimum,
+		reference: FootnoteReferenceKind = 'paragraph',
 	): void {
-		this.footnotes.hold(blockId, notes, bodyMinimum, freshBodyMinimum);
+		this.footnotes.hold(blockId, notes, bodyMinimum, freshBodyMinimum, reference);
 	}
 
 	/** Finish long notes even when the section has no more body paragraphs. */

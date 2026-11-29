@@ -152,6 +152,7 @@ export class TableFootnotes {
 			[...refs.values()].map((ref) => ref.note),
 			bodyHeight,
 			this.cursor.usedColumnHeightPx + referenceBottom,
+			'table',
 		);
 	}
 	private holdCandidate(row: RowLayout, completionMinimum = 0): void {

@@ -29,10 +29,18 @@ function minimumBottom(note: LayoutFootnoteBox | undefined): number {
 /** Space for the short rule above a page's footnotes. */
 export const FOOTNOTE_SEPARATOR_PX = 12;
 
+export type FootnoteReferenceKind = 'paragraph' | 'table';
+
 /** Page-wide note reservation and continuation. The source document is never changed. */
 export class FootnoteFlow {
 	private pending:
-		| { blockId: string; notes: LayoutFootnoteBox[]; bodyMinimum: number; freshBodyMinimum: number }
+		| {
+				blockId: string;
+				notes: LayoutFootnoteBox[];
+				bodyMinimum: number;
+				freshBodyMinimum: number;
+				balancedColumns: LayoutColumns | undefined;
+		  }
 		| undefined;
 	private remaining: LayoutFootnoteBox[] = [];
 	private sources = new WeakMap<LayoutPageBox, LayoutFootnoteBox[]>();
@@ -63,8 +71,15 @@ export class FootnoteFlow {
 		notes: LayoutFootnoteBox[],
 		bodyMinimum: number,
 		freshBodyMinimum = bodyMinimum,
+		reference: FootnoteReferenceKind = 'paragraph',
 	): void {
-		this.pending = notes.length ? { blockId, notes, bodyMinimum, freshBodyMinimum } : undefined;
+		// Table rows reserve note space as they choose a fragment. Body paragraphs can keep their
+		// reference with a split note when a single note column has room for its opening lines.
+		const balancedColumns =
+			this.columns && (this.columns.count > 1 || reference === 'table') ? this.columns : undefined;
+		this.pending = notes.length
+			? { blockId, notes, bodyMinimum, freshBodyMinimum, balancedColumns }
+			: undefined;
 	}
 
 	reserved(page: LayoutPageBox, _columnIndex = 0): number {
@@ -76,12 +91,12 @@ export class FootnoteFlow {
 
 	pendingHeight(page: LayoutPageBox, capacity: number, bodyUsed: number, _columnIndex = 0): number {
 		if (!this.pending) return 0;
-		if (this.columns) {
+		if (this.pending.balancedColumns) {
 			const existing = this.sources.get(page) ?? [];
 			const height =
 				minimumFootnoteHeight(
 					[...existing, ...this.pending.notes],
-					footnoteColumns(page, this.columns),
+					footnoteColumns(page, this.pending.balancedColumns),
 					this.reflow,
 				) + this.separatorHeight(page);
 			if (height + this.pending.freshBodyMinimum <= capacity)
@@ -104,7 +119,7 @@ export class FootnoteFlow {
 	/** A later column cannot grow the page-wide note area into body content already placed. */
 	blockedByEarlierColumn(page: LayoutPageBox, capacity: number, bodyBottom: number): boolean {
 		if (!this.pending) return false;
-		if (this.columns)
+		if (this.pending.balancedColumns)
 			return (
 				bodyBottom + this.reserved(page) + this.pendingHeight(page, capacity, bodyBottom) > capacity
 			);

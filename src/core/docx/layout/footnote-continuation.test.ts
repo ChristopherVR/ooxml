@@ -31,6 +31,29 @@ const texts = (result: LayoutResult) =>
 	);
 
 describe('long footnote continuation', () => {
+	it('splits a mode 15 single-column note that would also fit on an empty page', () => {
+		const result = layoutSections(
+			{
+				sections: [
+					{
+						page: { ...page, heightPx: 120 },
+						modernFootnoteSeparator: true,
+						blocks: [paragraph('intro', 2), reference(4)],
+					},
+				],
+			},
+			measurer,
+		);
+		expect(result.pages[0]?.columns[0]?.blocks.map((block) => block.blockId)).toEqual([
+			'intro',
+			'body',
+		]);
+		expect(result.pages.map((sheet) => sheet.footnotes?.[0]?.paragraphs[0]?.lines.length)).toEqual([
+			2, 2,
+		]);
+		expect(texts(result)).toEqual(['note0', 'note1', 'note2', 'note3']);
+	});
+
 	it('keeps the reference with the start of its note and drains remaining lines after the body ends', () => {
 		const result = layoutSections({ sections: [{ page, blocks: [reference(10)] }] }, measurer);
 		expect(result.pages).toHaveLength(3);
