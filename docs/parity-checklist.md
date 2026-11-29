@@ -1269,6 +1269,15 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 
 ### Editing and slide show
 
+- [x] **P2** Small caps (`a:rPr/@cap="small"`) draw each lowercase letter as its capital at a
+      plain 0.8 of the run's size and everything else (spaces, digits, punctuation, capitals) at
+      full size, with the authored character spacing scaled the same way and no reduction in a
+      superscript or subscript run, as PowerPoint 16 does (COM `BoundWidth` and its PDF export),
+      instead of the browser's `font-variant-caps`: view mode and every binding, the plain inline
+      editor, vector print and the SVG exporter (`src/core/text/small-caps.ts`,
+      `src/ui/src/pptx/render/text-run-small-caps.ts`, `e2e/pptx/small-caps.spec.ts`). Open: table
+      cells draw neither All caps nor Small caps, the list editor and runs with ruby or tab stops
+      keep `font-variant-caps`, and an underline steps where a small piece starts.
 - [x] **P2** Tab and Shift+Tab in a text box: Tab at the start of a bulleted or numbered
       paragraph (or across a multi-paragraph bullet selection) demotes its list level (up to 8),
       Shift+Tab promotes it (down to 0), and Tab elsewhere inserts a tab character while Shift+Tab
@@ -1792,6 +1801,11 @@ installed Visio 16 build is used to check that saved files open without repair.
 
 ### Editing and behaviour
 
+- [ ] **P2** Small caps (`Char.Case=3`) are drawn with SVG `font-variant: small-caps`
+      (`src/ui/src/visio/render-text.ts`). Visio 16's own rule is not settled: its PDF, SVG and PNG
+      exports draw such text as plain lowercase, while `TEXTWIDTH` gives 54.5 pt for 20 pt Arial
+      "ab cd" (50.0 pt at PowerPoint's 0.8); measure the drawing before reusing
+      `src/core/text/small-caps.ts`.
 - [ ] **P1** In the `order-to-delivery-flowchart` sample, dragging a step (or a lane, which moves
       its steps) is refused with "A connector glued to this stencil shape cannot follow it yet":
       stencil connectors glued through `_XFTRIGGER(Sheet.N!EventXFMod)` do not yet re-route when

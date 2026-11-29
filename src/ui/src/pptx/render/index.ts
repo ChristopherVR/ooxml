@@ -753,6 +753,7 @@ export * from './text-outline-dash';
 // Per-run letter-spacing + metric-tracking split helpers, split out of
 // `text-run-style`.
 export * from './text-run-spacing';
+export { smallCapsTextPieces, type SmallCapsTextPiece } from './text-run-small-caps';
 // Cross-run gradient/pattern text-fill continuity (adjacent runs sharing the
 // identical fill paint as one image, not one restart per run).
 export * from './text-run-gradient-span';

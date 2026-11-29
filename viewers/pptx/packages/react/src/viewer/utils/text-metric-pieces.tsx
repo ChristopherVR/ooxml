@@ -2,6 +2,7 @@ import type { EastAsianBreakOptions, RunFontSpec } from 'ooxml-ui/pptx';
 import {
 	followingText,
 	pieceLetterSpacing,
+	smallCapsTextPieces,
 	splitEastAsianBreaks,
 	splitRunForMetrics,
 	trackingPendingStyle,
@@ -34,6 +35,11 @@ export interface MetricTextContext {
 	 * one inside it (shared `followingText`). Absent at a paragraph end.
 	 */
 	following?: string;
+	/**
+	 * Set for a small-caps run (`a:rPr/@cap="small"`, with its `@baseline`): its lowercase pieces
+	 * are nested as capitals at PowerPoint's size (shared `smallCapsTextPieces`).
+	 */
+	smallCaps?: { baseline: number | undefined };
 }
 
 type Inner = (text: string, key: string) => React.ReactNode;
@@ -90,6 +96,33 @@ export function renderMetricPieces(
 ): React.ReactNode {
 	if (!metric || !text) {
 		return inner(text, keyPrefix);
+	}
+	if (metric.smallCaps) {
+		const parts = smallCapsTextPieces(
+			text,
+			metric.font,
+			metric.authoredPx,
+			metric.smallCaps.baseline,
+		);
+		return parts.map((part, i) => {
+			const key = `${keyPrefix}-c${i}`;
+			const partMetric: MetricTextContext = {
+				...metric,
+				font: part.font,
+				authoredPx: part.authoredPx,
+				smallCaps: undefined,
+				following: i + 1 < parts.length ? parts[i + 1]!.text : metric.following,
+			};
+			return (
+				<span
+					key={key}
+					data-pptx-small-caps={part.smallCapsScale === undefined ? undefined : ''}
+					style={{ ...metric.nestedStyle, ...(part.style as React.CSSProperties) }}
+				>
+					{renderMetricPieces(part.text, partMetric, key, inner)}
+				</span>
+			);
+		});
 	}
 	const pieces = splitRunForMetrics(text, metric.font);
 	if (pieces.length <= 1) {

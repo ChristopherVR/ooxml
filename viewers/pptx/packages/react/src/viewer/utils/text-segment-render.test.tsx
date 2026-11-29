@@ -4,6 +4,7 @@ import type React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect } from 'vitest';
 
+import { renderTextSegments } from './text-paragraph-render';
 import { renderParagraphRun } from './text-segment-render';
 
 function makeElement(): PptxElement & Partial<{ textStyle: TextStyle }> {
@@ -91,10 +92,25 @@ describe('renderParagraphRun - text capitalization (a:rPr/@cap)', () => {
 		expect(style.fontVariantCaps).toBeUndefined();
 	});
 
-	it('maps cap="small" to font-variant-caps: small-caps', () => {
-		const style = styleOf({ textCaps: 'small' });
-		expect(style.fontVariantCaps).toBe('small-caps');
-		expect(style.textTransform).toBeUndefined();
+	it('draws cap="small" lowercase letters as capitals at 0.8 of the size, as PowerPoint does', () => {
+		const element = {
+			...makeElement(),
+			textSegments: [{ text: 'Hello Wd', style: { textCaps: 'small', fontSize: 20 } }],
+		} as PptxElement;
+		const html = renderToStaticMarkup(<>{renderTextSegments(element, '#000000')}</>);
+		// One span for the segment (the editor maps selections through it), the source text kept,
+		// and no font-variant-caps anywhere.
+		expect(html.match(/data-seg-idx/g)).toHaveLength(1);
+		expect(html).not.toContain('font-variant-caps');
+		expect(html.replace(/<[^>]+>/g, '')).toBe('Hello Wd');
+		const pieces = [
+			...html.matchAll(/<span data-pptx-small-caps="" style="([^"]*)">(.*?)<\/span>/g),
+		];
+		expect(pieces.map(([, , inner]) => inner!.replace(/<[^>]+>/g, ''))).toEqual(['ello', 'd']);
+		for (const [, style] of pieces) {
+			expect(style).toContain('font-size:0.8em');
+			expect(style).toContain('text-transform:uppercase');
+		}
 	});
 
 	it('leaves capitalization unset for cap="none"', () => {

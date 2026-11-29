@@ -15,6 +15,20 @@ function surface(): HTMLElement {
 }
 
 describe('seedPlainInlineText', () => {
+	it('draws a small-caps run as view mode does, keeping the source text', () => {
+		const segments: TextSegment[] = [{ text: 'Ab cd', style: { textCaps: 'small', fontSize: 20 } }];
+		const root = seedPlainInlineText(surface(), segments, 'Ab cd');
+		const span = root.querySelector<HTMLElement>('[data-seg-idx="0"]')!;
+		expect(span.textContent).toBe('Ab cd');
+		expect(span.style.getPropertyValue('font-variant-caps')).toBe('');
+		const pieces = [...span.querySelectorAll<HTMLElement>('[data-pptx-small-caps]')];
+		expect(pieces.map((piece) => piece.textContent)).toEqual(['b', 'cd']);
+		for (const piece of pieces) {
+			expect(piece.style.fontSize).toBe('16px');
+			expect(piece.style.textTransform).toBe('uppercase');
+		}
+	});
+
 	it('gives each run the substituted font chain, never the bare deck name', () => {
 		const segments: TextSegment[] = [
 			{ text: 'The Year Is', style: { fontFamily: 'Playfair Display', fontSize: 62 } },

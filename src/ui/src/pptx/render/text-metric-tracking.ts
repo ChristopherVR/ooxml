@@ -50,6 +50,8 @@ export interface RunFontSpec {
 	fontSizePx?: number;
 	bold?: boolean;
 	italic?: boolean;
+	/** Drawn in capitals (`text-transform: uppercase`): measured as the capitals it paints. */
+	caps?: boolean;
 }
 
 /**
@@ -169,10 +171,11 @@ function advancesOf(ctx: CanvasRenderingContext2D, canvasFont: string, chars: st
  * glyph) instead of visibly stretching the text to chase a difference it cannot
  * legitimately close.
  */
-export function resolveMetricTrackingPx(text: string, font: RunFontSpec): number {
-	if (!text) {
+export function resolveMetricTrackingPx(source: string, font: RunFontSpec): number {
+	if (!source) {
 		return 0;
 	}
+	const text = font.caps ? source.toUpperCase() : source;
 	const canvasFont = toCanvasFont(font);
 	const key = `${canvasFont}\u0000${text}`;
 	const cached = trackingCache.get(key);

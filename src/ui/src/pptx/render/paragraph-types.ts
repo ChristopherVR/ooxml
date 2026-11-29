@@ -94,6 +94,12 @@ export interface ParagraphRun {
 	/** The advance-carrying space after a hanging `、`/`。` (`text-east-asian-breaks`). */
 	hangingSpace?: true;
 	/**
+	 * Set on a lowercase piece of a small-caps run (`a:rPr/@cap="small"`), which `style` already
+	 * draws as capitals at PowerPoint's size: the scale of that size against the run's (0.8, or 1
+	 * in a superscript or subscript run). A binding that re-resolves the run's size itself applies it.
+	 */
+	smallCapsScale?: number;
+	/**
 	 * `a:reflection` mirrored-sibling wrapper style for this run (the text-run
 	 * counterpart of a shape/picture's `ComputedEffectStyle.reflection`), or
 	 * `undefined` for the common no-reflection case. A binding renders a sibling

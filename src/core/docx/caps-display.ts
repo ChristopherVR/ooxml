@@ -36,37 +36,6 @@ export function smallCapsText(text: string, language: string | undefined): strin
 		: text;
 }
 
-/** Word draws small caps at 0.8 of the run's size, rounded to a half point (measured, Word 16). */
-export const SMALL_CAPS_SCALE = 0.8;
-
-/**
- * The size (pt) Word draws the lowercase letters of a small-caps run of `pt` at: 0.8 of it, on a
- * whole half point (Word 16's PDFs for 8 to 72 pt in half-point steps: 11 pt gives 9 pt, not 8.8;
- * 9 pt gives 7 pt, 12 pt gives 9.5 pt; checked in Arial, Times New Roman and Calibri).
- */
-export function smallCapsSizePt(pt: number): number {
-	return Math.round(pt * SMALL_CAPS_SCALE * 2) / 2;
-}
-
-/**
- * Splits `text` for drawing in small caps at `sizePx`: lowercase letters and the spaces among them
- * are capitalised and drawn at {@link smallCapsSizePt} (`small`); capitals and other characters
- * keep the full size. Word draws a space like a lowercase letter, at the reduced size, even
- * between capitals (a space is 2.23 pt in 11 pt Times New Roman bold small caps, 2.75 pt without).
- * `from` and `to` are the piece's offsets in `text`, which its capitals may be longer than.
- */
-export function smallCapsRuns(
-	text: string,
-	sizePx: number,
-): { text: string; sizePx: number; small: boolean; from: number; to: number }[] {
-	return [...text.matchAll(/(?<small>(?:[\p{Ll} ]\p{M}*)+)|[^\p{Ll} ]+/gu)].map((m) => {
-		const small = m.groups!.small !== undefined;
-		return {
-			text: m[0].toUpperCase(),
-			sizePx: small ? (smallCapsSizePt(sizePx * 0.75) * 4) / 3 : sizePx,
-			small,
-			from: m.index,
-			to: m.index + m[0].length,
-		};
-	});
-}
+// Word's small caps (lowercase letters and every space at 0.8 of the size on a half point) are
+// the default rule of the splitter shared with PowerPoint.
+export { SMALL_CAPS_SCALE, smallCapsRuns, smallCapsSizePt } from '../text/small-caps';

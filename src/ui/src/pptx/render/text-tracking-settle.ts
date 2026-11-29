@@ -56,6 +56,7 @@ function paintedFont(element: HTMLElement): RunFontSpec | undefined {
 		fontSizePx,
 		bold: Number.parseInt(style.fontWeight, 10) >= 600,
 		italic: style.fontStyle !== 'normal',
+		caps: style.textTransform === 'uppercase',
 	};
 }
 

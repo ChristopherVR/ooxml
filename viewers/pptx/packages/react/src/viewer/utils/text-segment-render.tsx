@@ -216,12 +216,16 @@ export function renderParagraphRun(
 	// split and the per-piece tracking come from shared `splitRunForMetrics`; the
 	// value below is the run-level fallback and `metricContext` gives each word
 	// its own, which is what makes a LINE exact rather than just the whole run.
-	const authoredLetterSpacing = authoredLetterSpacingPx(segmentStyle);
+	// Small caps (`text-run-small-caps`): a text-build piece is one of shared's pieces, drawn at
+	// its scale; a whole segment nests the same pieces inside its span (`renderMetricPieces`).
+	const smallCapsScale = ctx.textBuildPiece ? (run.smallCapsScale ?? 1) : 1;
+	const authoredLetterSpacing = authoredLetterSpacingPx(segmentStyle) * smallCapsScale;
 	const metricFont = {
 		fontFamily: baseFontFamily,
-		fontSizePx: baseFontSize * baselineFontScale,
+		fontSizePx: baseFontSize * baselineFontScale * smallCapsScale,
 		bold: Boolean(segmentStyle.bold),
 		italic: Boolean(segmentStyle.italic),
+		caps: ctx.textBuildPiece === true && run.style.textTransform === 'uppercase',
 	};
 	// A run's decoration has to be repeated on every span React nests inside it
 	// (per-word metric pieces, per-script font spans, find-match marks): CSS draws
@@ -236,6 +240,7 @@ export function renderParagraphRun(
 		// Resolved per run, so a Korean run keeps its Hangul words whole.
 		eastAsian: eastAsianBreaksForRun(ctx.eastAsianBreaks, segmentStyle.language),
 		following: ctx.eastAsianFollowing,
+		smallCaps: segmentStyle.textCaps === 'small' ? { baseline: segmentStyle.baseline } : undefined,
 	};
 
 	// Shared owns the run's paint: decorations, caps, highlight, outline stroke,
@@ -244,7 +249,11 @@ export function renderParagraphRun(
 	// doc comment are re-resolved on top.
 	const spanStyle: React.CSSProperties = { ...(run.style as React.CSSProperties) };
 	spanStyle.color = resolvedSegmentColor;
-	spanStyle.fontSize = baseFontSize * baselineFontScale;
+	spanStyle.fontSize = metricFont.fontSizePx;
+	if (segmentStyle.textCaps === 'small' && !ctx.textBuildPiece) {
+		// The joined segment takes its first piece's style; its pieces are nested instead.
+		delete spanStyle.textTransform;
+	}
 	spanStyle.fontFamily = baseFontFamily;
 	spanStyle.verticalAlign = baselineShift;
 	spanStyle.fontKerning = fontKerning;

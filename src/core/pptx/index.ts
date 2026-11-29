@@ -25,6 +25,13 @@ export {
 	setPresentationRunText,
 	type PresentationOutlineSlide,
 } from './core/utils/suite-text';
+// Small caps as PowerPoint draws them, shared by the screen renderer and the SVG exporter.
+export {
+	powerPointSmallCapsRuns,
+	powerPointSmallCapsScale,
+	POWERPOINT_SMALL_CAPS_SCALE,
+	type SmallCapsRun,
+} from '../text/small-caps';
 
 // ── PPTX-to-Markdown converter ──
 export {

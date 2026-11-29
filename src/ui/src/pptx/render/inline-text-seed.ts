@@ -17,7 +17,9 @@ import type { TextSegment, TextStyle } from 'ooxml-core/pptx';
 
 import { isBulletMarkerSegment } from './bullet-toggle';
 import { applyUnderlineVariant } from './text-run-decoration';
-import { segmentStyleToCss } from './text-run-style';
+import { splitSmallCapsRun } from './text-run-small-caps';
+import type { RunStyle } from './text-run-style';
+import { resolveRunFont, segmentStyleToCss } from './text-run-style';
 import { resolveBlockFont } from './text-paragraphs';
 import { resolveAutoFitFontScale } from './text-style-helpers';
 
@@ -32,6 +34,10 @@ export function applyInlineRunStyle(
 		blockFont: resolveBlockFont(textStyle, fontScale),
 	});
 	applyUnderlineVariant(style, segment);
+	writeStyle(span, style);
+}
+
+function writeStyle(span: HTMLElement, style: RunStyle): void {
 	for (const [key, value] of Object.entries(style)) {
 		if (value === undefined || value === null || value === '') {
 			continue;
@@ -40,6 +46,40 @@ export function applyInlineRunStyle(
 			key.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`),
 			typeof value === 'number' && !UNITLESS.has(key) ? `${value}px` : String(value),
 		);
+	}
+}
+
+/**
+ * Write `segment`'s text into its editor `span`. A small-caps run gets the pieces view mode draws
+ * (`text-run-small-caps`): each lowercase piece in a child span drawn as capitals at PowerPoint's
+ * size, so the text does not change size or reflow on double-click. The text content stays the
+ * source text, which is what the editor reads back.
+ */
+function appendRunText(span: HTMLElement, segment: TextSegment, textStyle?: TextStyle): void {
+	if (segment.style?.textCaps !== 'small') {
+		span.textContent = segment.text;
+		return;
+	}
+	const fontScale = resolveAutoFitFontScale(textStyle);
+	const blockFont = resolveBlockFont(textStyle, fontScale);
+	const style = segmentStyleToCss(segment, fontScale, { blockFont });
+	span.style.removeProperty('font-variant-caps');
+	const doc = span.ownerDocument;
+	const font = resolveRunFont(style, segment.style, blockFont);
+	for (const piece of splitSmallCapsRun(segment.text, style, font, segment.style)) {
+		if (piece.smallCapsScale === undefined) {
+			span.append(doc.createTextNode(piece.text));
+			continue;
+		}
+		const small = doc.createElement('span');
+		small.dataset.pptxSmallCaps = '';
+		const { fontSize, textTransform, letterSpacing } = piece.style;
+		writeStyle(small, { fontSize: fontSize!, letterSpacing: letterSpacing ?? 'normal' });
+		if (textTransform) {
+			small.style.textTransform = String(textTransform);
+		}
+		small.textContent = piece.text;
+		span.append(small);
 	}
 }
 
@@ -87,7 +127,7 @@ export function seedPlainInlineText(
 			span.dataset.pptxEmptyRun = '';
 			span.appendChild(doc.createElement('br'));
 		} else {
-			span.textContent = segment.text;
+			appendRunText(span, segment, textStyle);
 		}
 		textFlow.appendChild(span);
 	});

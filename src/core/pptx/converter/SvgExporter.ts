@@ -14,6 +14,7 @@ import { wrapSvgImageCrop } from './svg-image-crop';
 import { buildImageEffectsFilter } from './svg-image-effects';
 import { svgBulletSegments } from './svg-bullet-markers';
 import { svgScriptSegments } from './svg-script-fonts';
+import { svgCapsSegments } from './svg-caps-text';
 import { svgSymbolSegments } from './svg-symbol-text';
 import { svgTextLines, type SvgTextMeasurer } from './svg-text-lines';
 import {
@@ -169,16 +170,19 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 	const color = style?.color ?? '#000000';
 	const align = style?.align ?? 'left';
 	const segments = svgTextLines(
-		svgSymbolSegments(
-			svgBulletSegments(
-				svgScriptSegments(
-					el.textSegments?.length ? el.textSegments : [{ text, style: style ?? {} }],
-					style,
-					fontFamily,
+		svgCapsSegments(
+			svgSymbolSegments(
+				svgBulletSegments(
+					svgScriptSegments(
+						el.textSegments?.length ? el.textSegments : [{ text, style: style ?? {} }],
+						style,
+						fontFamily,
+					),
 				),
+				fontFamily,
+				defaults.defaultFontFamily,
 			),
-			fontFamily,
-			defaults.defaultFontFamily,
+			fontSize,
 		),
 		style?.textWrap === 'none' ? Number.POSITIVE_INFINITY : Math.max(1, el.width - 8),
 		fontSize,
