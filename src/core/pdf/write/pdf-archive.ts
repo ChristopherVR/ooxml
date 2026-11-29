@@ -54,12 +54,16 @@ const xml = (text: string) =>
  * (`pdf-report` says so).
  */
 export type PdfALevel = 'A' | 'B' | 'U';
-export const pdfALevel = (pages: readonly { fonts: ReadonlyMap<string, string> }[]): PdfALevel =>
+export type PdfAProfile = { part: 1; level: 'A' | 'B' } | { part: 2 | 3; level: PdfALevel };
+export const pdfALevel = (pages: readonly { fonts: ReadonlyMap<string, string> }[]): 'B' | 'U' =>
 	pages.some((page) => page.fonts.size > 0) ? 'B' : 'U';
 
 export interface XmpArchiveOptions {
 	pdfA?: PdfALevel;
+	pdfAPart?: 1 | 2 | 3;
 	pdfUa?: boolean;
+	/** Validated RDF descriptions to append to the packet. */
+	xmpExtensions?: string;
 }
 
 /** The XMP packet (UTF-8) for a PDF/A-2 and/or PDF/UA-1 file with these properties. */
@@ -91,7 +95,7 @@ export function xmpMetadata(
 	].join(' ');
 	const ids = [
 		opts.pdfA
-			? `<pdfaid:part>2</pdfaid:part><pdfaid:conformance>${opts.pdfA}</pdfaid:conformance>`
+			? `<pdfaid:part>${opts.pdfAPart ?? 2}</pdfaid:part><pdfaid:conformance>${opts.pdfA}</pdfaid:conformance>`
 			: '',
 		opts.pdfUa ? '<pdfuaid:part>1</pdfuaid:part>' : '',
 	]
@@ -106,6 +110,7 @@ ${ids}
 <xmp:CreateDate>${xmpDate(date)}</xmp:CreateDate><xmp:ModifyDate>${xmpDate(date)}</xmp:ModifyDate><xmp:MetadataDate>${xmpDate(date)}</xmp:MetadataDate>
 ${properties}
 </rdf:Description>
+${opts.xmpExtensions ?? ''}
 </rdf:RDF>
 </x:xmpmeta>
 <?xpacket end="w"?>`;

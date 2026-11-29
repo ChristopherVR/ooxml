@@ -5,7 +5,14 @@ import { defineConfig, type Options } from 'tsup';
 
 const coreRoot = dirname(fileURLToPath(import.meta.url));
 /** Shared areas the pptx bundle imports by their published entry (`../../text` in the source). */
-const SHARED_ENTRIES = new Set(['text', 'text/index']);
+const SHARED_ENTRIES = new Set([
+	'text',
+	'text/index',
+	'pdf/write',
+	'pdf/write/index',
+	'pptx/converter',
+	'pptx/converter/index',
+]);
 
 /**
  * A pptx file that imports a shared area's entry (not one of its files) gets it as
@@ -58,6 +65,7 @@ const shared: Options = {
 		'pptx/ui/index': 'pptx/ui/index.ts',
 		'pptx/index': 'pptx/index.ts',
 		'pptx/converter/index': 'pptx/converter/index.ts',
+		'pptx/pdf-export/index': 'pptx/pdf-export/index.ts',
 		'pptx/cli/index': 'pptx/cli/index.ts',
 		'pptx/signature-node/index': 'pptx/signature-node/index.ts',
 		'pptx/node/index': 'pptx/node/index.ts',

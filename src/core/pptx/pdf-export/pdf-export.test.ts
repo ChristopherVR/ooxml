@@ -1,0 +1,89 @@
+import { expect, it } from 'vitest';
+import { openPdf } from '../../pdf';
+import type { PptxData, PptxSlide } from '../core/types';
+import { PptxHandler } from '../index';
+import { readFile } from 'node:fs/promises';
+import { exportPptxPdf } from './index';
+
+function slide(slideNumber: number, label: string): PptxSlide {
+	return {
+		id: `slide-${slideNumber}`,
+		rId: `rId${slideNumber}`,
+		slideNumber,
+		elements: [
+			{
+				type: 'text',
+				id: 'title',
+				placeholderType: 'title',
+				x: 20,
+				y: 20,
+				width: 500,
+				height: 60,
+				text: label,
+				textStyle: { fontFamily: 'Arial', fontSize: 24 },
+			},
+		],
+	};
+}
+
+it('writes deck-sized selectable pages, bookmarks, and internal shape links', async () => {
+	const first = slide(1, 'First slide');
+	first.elements[0]!.actionClick = { targetSlideIndex: 2 };
+	const data: PptxData = {
+		width: 960,
+		height: 540,
+		slides: [first, { ...slide(2, 'Hidden heading'), hidden: true }, slide(3, 'Third slide')],
+	};
+	const { bytes, report } = await exportPptxPdf(data);
+	const pdf = await openPdf(bytes);
+	const page = await pdf.page(0);
+	expect(report.pages).toBe(2);
+	expect(report.omitted).toEqual([]);
+	expect(page).toMatchObject({ width: 720, height: 405 });
+	expect(page.spans.map((span) => span.text).join('')).toBe('First slide');
+	expect(page.spans[0]?.fontSize).toBeCloseTo(24);
+	expect(page.links[0]).toMatchObject({ page: 1 });
+	expect(pdf.outline.map((item) => item.title)).toEqual(['First slide', 'Third slide']);
+	expect(
+		(await exportPptxPdf(data, { includeHidden: true, slides: { from: 1, to: 2 } })).report.pages,
+	).toBe(2);
+});
+
+it('paints charts in a deck loaded from its package', async () => {
+	const deck = new Uint8Array(
+		await readFile(new URL('../__tests__/fixtures/e2e/chart-gallery.pptx', import.meta.url)),
+	);
+	const data = await new PptxHandler().load(deck.buffer);
+	const index = data.slides.findIndex((slide) =>
+		slide.elements.some((element) => element.type === 'chart'),
+	);
+	expect(index).toBeGreaterThanOrEqual(0);
+	const { bytes, report } = await exportPptxPdf(data, { slides: [index] });
+	const page = await (await openPdf(bytes)).page(0);
+	expect(report.omitted).toEqual([]);
+	expect(page.spans.map((span) => span.text)).toContain('Clustered Bar');
+	expect(page.rules.length).toBeGreaterThan(2);
+	expect(page.images).toEqual([]);
+});
+
+it('exports notes and packs slides into handout pages without rasterising them', async () => {
+	const data: PptxData = {
+		width: 960,
+		height: 540,
+		notesWidthEmu: 8 * 914400,
+		notesHeightEmu: 10 * 914400,
+		slides: [
+			{ ...slide(1, 'A slide'), notes: 'Read the notes.' },
+			slide(2, 'Next slide'),
+			slide(3, 'Last slide'),
+		],
+	};
+	const notes = await openPdf((await exportPptxPdf(data, { slides: [0], layout: 'notes' })).bytes);
+	const page = await notes.page(0);
+	expect(page).toMatchObject({ width: 576, height: 720 });
+	expect(page.spans.map((span) => span.text).join(' ')).toContain('Read the notes.');
+	const handout = await openPdf((await exportPptxPdf(data, { layout: { handouts: 2 } })).bytes);
+	expect(handout.pageCount).toBe(2);
+	expect((await handout.page(0)).images).toEqual([]);
+	expect((await handout.page(0)).spans.map((span) => span.text).join(' ')).toContain('Next slide');
+});

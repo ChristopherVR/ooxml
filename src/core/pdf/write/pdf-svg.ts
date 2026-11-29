@@ -89,6 +89,9 @@ class Converter {
 	) {}
 	/** Set while a glow group is drawn: the halo width in the group's units. */
 	#glow: number | undefined;
+	resetLayer(): void {
+		this.#glow = undefined;
+	}
 	#ids = new Map<string, Element>();
 	#byId(id: string | undefined): Element | undefined {
 		if (!id) return undefined;
@@ -403,4 +406,25 @@ export function drawSvgSubtree(
 	const converter = new Converter(svg, page, images, fonts);
 	for (const child of childElements(svg)) converter.walk(child, alpha);
 	return [...converter.degraded];
+}
+
+/** Paints top-level SVG layers independently and keeps the layers the writer supports. */
+export function drawSvgLayers(
+	page: PdfVectorPage,
+	svg: Element,
+	images: ReadonlyMap<string, PdfImageResource>,
+	fonts?: PdfFontSet,
+): { omitted: string[]; notes: string[] } {
+	const converter = new Converter(svg, page, images, fonts);
+	const omitted: string[] = [];
+	for (const child of childElements(svg)) {
+		try {
+			page.paint(() => converter.walk(child, 1));
+		} catch (error) {
+			if (!(error instanceof PdfFallback)) throw error;
+			converter.resetLayer();
+			omitted.push(error.message);
+		}
+	}
+	return { omitted, notes: [...converter.degraded].map((code) => PDF_SVG_NOTES[code]) };
 }

@@ -233,7 +233,7 @@ describe('exportDocxPdf remaining Issue #318 gaps', () => {
 			language: 'en-US',
 		});
 		const pdf = inspect(full.bytes);
-		expect(full.report.pdfA).toEqual({ conformant: true, level: 'A', issues: [] });
+		expect(full.report.pdfA).toEqual({ conformant: true, part: 2, level: 'A', issues: [] });
 		expect(full.report.pdfUa).toEqual({ conformant: true, issues: [] });
 		expect(pdf.raw).toContain('<pdfaid:conformance>A</pdfaid:conformance>');
 		expect(pdf.raw).toContain('<pdfuaid:part>1</pdfuaid:part>');

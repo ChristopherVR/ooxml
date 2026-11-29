@@ -15,21 +15,34 @@ const pdfEntries = {
 // XML parser the writer reads SVG with when there is no DOMParser stays an entry loaded on first use.
 const pdfWriteEntries = {
 	'docx/pdf-export/index': 'docx/pdf-export/index.ts',
+	'xlsx/pdf-export/index': 'xlsx/pdf-export/index.ts',
 	'pdf/write/index': 'pdf/write/index.ts',
 };
 const coreRoot = dirname(fileURLToPath(import.meta.url));
 /** The published areas a relative import in the PDF writer resolves to, by their index file. */
-const SIBLING_ENTRIES = ['docx', 'docx/layout', 'drawingml', 'text', 'opc', 'geometry', 'digest'];
+const SIBLING_ENTRIES = [
+	'docx',
+	'docx/layout',
+	'drawingml',
+	'text',
+	'opc',
+	'geometry',
+	'digest',
+	'xlsx',
+	'chart',
+];
 const siblingEntries: NonNullable<Options['esbuildPlugins']>[number] = {
 	name: 'sibling-entries',
 	setup(build) {
 		build.onResolve({ filter: /^\./ }, (args) => {
 			const target = resolve(args.resolveDir, args.path);
 			const area = relative(coreRoot, target).split(sep).join('/');
-			if (SIBLING_ENTRIES.some((name) => area === `${name}/index`))
-				return { path: `ooxml-core/${area.slice(0, -'/index'.length)}`, external: true };
+			const entry = area.replace(/\/index$/, '');
+			if (SIBLING_ENTRIES.includes(entry)) return { path: `ooxml-core/${entry}`, external: true };
 			// Word's Save as PDF uses the writer entry; the writer's own files stay in it.
 			const importer = relative(coreRoot, args.importer).split(sep).join('/');
+			if (area === 'pdf/write' && !importer.startsWith('pdf/write/'))
+				return { path: 'ooxml-core/pdf/write', external: true };
 			if (
 				area.startsWith('pdf/write/') &&
 				!importer.startsWith('pdf/write/') &&

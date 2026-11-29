@@ -1,0 +1,254 @@
+import {
+	buildVectorPdf,
+	pdfALevel,
+	PdfVectorPage,
+	staticPdfFonts,
+	staticPdfText,
+	type StaticPdfFontOptions,
+} from '../../pdf/write';
+import {
+	cellView,
+	createCalcEngine,
+	createConditionalFormatEvaluator,
+	createGridMetrics,
+	createPrintMergeIndex,
+	formatAddress,
+	paginateWorksheet,
+	printRange,
+	type Workbook,
+} from '..';
+import { fillRect, paintCellSurface, paintCellText } from './paint-cell';
+import { prepareDrawings } from './paint-drawing';
+import { paintPrintHeaders } from './paint-header';
+
+export interface XlsxPdfOptions extends StaticPdfFontOptions {
+	/** Defaults to visible worksheets. Explicit indices are zero-based. */
+	sheets?: 'visible' | 'active' | 'all' | readonly number[];
+	now?: Date;
+	fileName?: string;
+	locale?: string;
+}
+
+export interface XlsxPdfReport {
+	pages: number;
+	sheets: { index: number; name: string; pages: number }[];
+	embeddedFonts: string[];
+	substitutedFonts: string[];
+	omitted: { sheet: number; kind: string; reason: string }[];
+	notes: string[];
+	pdfA?: { part: 2; level: 'B' | 'U'; conformant: boolean };
+}
+
+export function listXlsxPdfSheets(workbook: Workbook) {
+	return workbook.sheets.map((sheet, index) => ({
+		index,
+		name: sheet.name,
+		visible: sheet.state === 'visible',
+	}));
+}
+
+function selectSheets(workbook: Workbook, selection: NonNullable<XlsxPdfOptions['sheets']>) {
+	const sheets = listXlsxPdfSheets(workbook);
+	if (selection === 'visible') return sheets.filter((sheet) => sheet.visible);
+	if (selection === 'all') return sheets;
+	const indices = selection === 'active' ? [workbook.activeSheet] : [...new Set(selection)];
+	return indices.map((index) => {
+		const sheet = sheets[index];
+		if (!sheet) throw new RangeError(`Worksheet index ${index} does not exist.`);
+		return sheet;
+	});
+}
+
+function offsets(indices: readonly number[], size: (index: number) => number, origin: number) {
+	const positions = [origin];
+	for (const index of indices) positions.push(positions.at(-1)! + size(index));
+	return positions;
+}
+
+const POINTS_PER_PIXEL = 72 / 96;
+const HEADING_PIXELS = 24;
+
+/** Uses the workbook's print settings to write selectable text and vector cells without a DOM. */
+export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions = {}) {
+	const selected = selectSheets(workbook, options.sheets ?? 'visible');
+	const fonts = staticPdfFonts(options);
+	const pages: PdfVectorPage[] = [];
+	const sheets: XlsxPdfReport['sheets'] = [];
+	const notes = new Set<string>();
+	const omitted = new Map<string, XlsxPdfReport['omitted'][number]>();
+	const date = options.now ?? new Date();
+	const calc = createCalcEngine(workbook, { now: () => date });
+	const title = options.fileName ?? workbook.properties.title ?? '';
+	for (const { index, name } of selected) {
+		const sheet = workbook.sheets[index]!;
+		const warn = (message: string) => notes.add(`${name}: ${message}`);
+		const omit = (kind: string, reason: string) =>
+			omitted.set(`${index}\u0000${kind}\u0000${reason}`, { sheet: index, kind, reason });
+		const metrics = createGridMetrics(sheet, { zoom: 100 });
+		const drawings = await prepareDrawings(workbook, index, metrics, calc, fonts, omit);
+		// A worksheet with no explicit print area includes drawings beyond its used cells.
+		let printWorkbook = workbook;
+		if (
+			drawings.length &&
+			!sheet.pageSetup?.printArea &&
+			!workbook.definedNames.some(
+				(entry) => entry.localSheet === index && entry.name === '_xlnm.Print_Area',
+			)
+		) {
+			const used = printRange(workbook, index);
+			const start = { row: used?.start.row ?? Infinity, col: used?.start.col ?? Infinity };
+			const end = { row: used?.end.row ?? 0, col: used?.end.col ?? 0 };
+			for (const { box } of drawings) {
+				start.row = Math.min(start.row, metrics.rowAt(Math.max(0, box.y)));
+				start.col = Math.min(start.col, metrics.colAt(Math.max(0, box.x)));
+				end.row = Math.max(end.row, metrics.rowAt(Math.max(0, box.y + box.h - 0.01)));
+				end.col = Math.max(end.col, metrics.colAt(Math.max(0, box.x + box.w - 0.01)));
+			}
+			const projected = { ...sheet, pageSetup: { ...sheet.pageSetup, printArea: { start, end } } };
+			printWorkbook = {
+				...workbook,
+				sheets: workbook.sheets.map((candidate, i) => (i === index ? projected : candidate)),
+			};
+		}
+		const layout = paginateWorksheet(printWorkbook, index);
+		sheets.push({ index, name, pages: layout.pages.length });
+		for (const warning of layout.warnings)
+			if (warning !== 'Preview does not render drawings.') warn(warning);
+		if (!layout.pages.length) {
+			if (sheet.drawings.length)
+				omit('drawing', 'The sheet has drawings but no printable cell range.');
+			continue;
+		}
+		const cf = createConditionalFormatEvaluator(workbook, index, (formula, at) =>
+			calc.evaluate(formula, at),
+		);
+		const headings = sheet.printOptions?.headings ? HEADING_PIXELS : 0;
+		const grid = sheet.printOptions?.gridLines === true;
+		if (sheet.view.rightToLeft)
+			warn('Right-to-left worksheets print in left-to-right column order.');
+		for (const printed of layout.pages) {
+			const { scale, paperWidth, paperHeight } = layout;
+			const page = new PdfVectorPage(paperWidth * POINTS_PER_PIXEL, paperHeight * POINTS_PER_PIXEL);
+			pages.push(page);
+			page.concat([POINTS_PER_PIXEL, 0, 0, -POINTS_PER_PIXEL, 0, page.height]);
+			paintPrintHeaders(
+				page,
+				sheet,
+				layout,
+				printed.number,
+				{
+					date,
+					file: title.split(/[\\/]/).at(-1) ?? '',
+					...(options.locale && { locale: options.locale }),
+					themeColors: workbook.theme.colors,
+				},
+				fonts,
+				warn,
+			);
+			const left = layout.margins.left * 96;
+			const top = layout.margins.top * 96;
+			const dx = sheet.printOptions?.horizontalCentered
+				? Math.max(0, (layout.contentWidth - (printed.width + headings) * scale) / 2)
+				: 0;
+			const dy = sheet.printOptions?.verticalCentered
+				? Math.max(0, (layout.contentHeight - (printed.height + headings) * scale) / 2)
+				: 0;
+			page.save();
+			page.rect(left, top, layout.contentWidth, layout.contentHeight);
+			page.op('W n');
+			page.concat([scale, 0, 0, scale, left + dx, top + dy]);
+			const x = offsets(printed.columns, metrics.colWidth, headings);
+			const y = offsets(printed.rows, metrics.rowHeight, headings);
+			const merges = createPrintMergeIndex(sheet.merges, printed.rows, printed.columns);
+			if (headings) {
+				const style = { family: 'Calibri', size: 11 };
+				fillRect(page, { x: 0, y: 0, w: printed.width + headings, h: headings }, '#eeeeee');
+				fillRect(page, { x: 0, y: headings, w: headings, h: printed.height }, '#eeeeee');
+				page.fillColor(0.25, 0.25, 0.25);
+				printed.columns.forEach((col, c) => {
+					const value = staticPdfText(
+						formatAddress({ row: 0, col }).replace(/\d+$/, ''),
+						style,
+						fonts,
+					);
+					value.paint(page, (x[c]! + x[c + 1]! - value.width) / 2, 16);
+				});
+				printed.rows.forEach((row, r) => {
+					const value = staticPdfText(String(row + 1), style, fonts);
+					value.paint(page, (headings - value.width) / 2, (y[r]! + y[r + 1]!) / 2 + 4);
+				});
+			}
+			for (const [r, row] of printed.rows.entries()) {
+				for (const [c, col] of printed.columns.entries()) {
+					const merge = merges.at(row, col);
+					if (merge && (merge.row !== row || merge.col !== col)) continue;
+					const view = cellView(
+						workbook,
+						index,
+						merge?.range.start.row ?? row,
+						merge?.range.start.col ?? col,
+						cf,
+						{ merged: !!merge },
+					);
+					const box = {
+						x: x[c]!,
+						y: y[r]!,
+						w: x[c + (merge?.colspan ?? 1)]! - x[c]!,
+						h: y[r + (merge?.rowspan ?? 1)]! - y[r]!,
+					};
+					paintCellSurface(page, view, box, grid, warn);
+					paintCellText(page, view, box, fonts, warn);
+					if (view.icon || view.sparkline || view.picture)
+						omit('cell decoration', 'A cell icon, sparkline or in-cell picture was left out.');
+				}
+			}
+			const firstRow = printed.rows.findIndex((row) => row >= printed.range.start.row);
+			const firstCol = printed.columns.findIndex((col) => col >= printed.range.start.col);
+			if (drawings.length && firstRow >= 0 && firstCol >= 0) {
+				const sheetLeft = metrics.colLeft(printed.range.start.col);
+				const sheetTop = metrics.rowTop(printed.range.start.row);
+				const ox = x[firstCol]!;
+				const oy = y[firstRow]!;
+				const right = x.at(-1)!;
+				const bottom = y.at(-1)!;
+				page.save();
+				page.rect(ox, oy, right - ox, bottom - oy);
+				page.op('W n');
+				for (const drawing of drawings) {
+					const drawX = drawing.box.x - sheetLeft + ox;
+					const drawY = drawing.box.y - sheetTop + oy;
+					if (
+						drawX < right &&
+						drawY < bottom &&
+						drawX + drawing.box.w > ox &&
+						drawY + drawing.box.h > oy
+					)
+						drawing.paint(page, drawX, drawY, warn);
+				}
+				page.restore();
+			}
+			page.restore();
+		}
+	}
+	if (!pages.length) throw new RangeError('The selected worksheets have no printable pages.');
+	const level = pdfALevel(pages);
+	const bytes = buildVectorPdf(pages, {
+		...(workbook.properties.title && { title: workbook.properties.title }),
+		...(options.pdfA && { pdfA: true, pdfALevel: level }),
+		date,
+	});
+	const report: XlsxPdfReport = {
+		pages: pages.length,
+		sheets,
+		embeddedFonts: [
+			...new Set(
+				pages.flatMap((page) => [...page.embeddedFonts.values()].map((font) => font.family)),
+			),
+		],
+		substitutedFonts: [...new Set(pages.flatMap((page) => [...page.fonts.values()]))],
+		omitted: [...omitted.values()],
+		notes: [...notes],
+		...(options.pdfA && { pdfA: { part: 2, level, conformant: level === 'U' } }),
+	};
+	return { bytes, report };
+}

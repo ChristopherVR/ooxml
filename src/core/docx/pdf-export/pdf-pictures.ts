@@ -4,12 +4,12 @@
  * decoder the host supplies, or are left out and reported. Charts, drawing shapes and text boxes
  * go to `drawings` (`pdf-drawings.ts`). DOM-free.
  */
-import { decodeInspectedPng, jpegComponents } from '../../drawingml/raster-decode';
-import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
+import { RASTER_IMAGE_LIMITS } from '../../drawingml/index';
 import type { LayoutObject } from '../layout/index';
 import { drawBlurredSilhouette } from '../../pdf/write/pdf-blur-mask';
 import { WASHOUT_LUMINANCE } from '../picture-watermark';
 import { parsePath } from '../../pdf/write/pdf-path';
+import { pdfPictureResource } from '../../pdf/write/pdf-picture-resource';
 import type { PdfImageResource, PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { DocxPdfDrawings } from './pdf-drawings';
 import type { DocxPdfReportBuilder } from './pdf-report';
@@ -33,11 +33,6 @@ export type DocxPdfPictureDecoder = (
 	bytes: Uint8Array,
 	contentType: string,
 ) => Promise<DecodedPicture | undefined> | DecodedPicture | undefined;
-
-// JPEG is passed through without allocating its pixels. Large PNGs have separate limits on
-// inflated bytes and on the number of pixels retained in the PDF.
-const PDF_IMAGE_LIMITS = { ...RASTER_IMAGE_LIMITS, maxPixels: 48_000_000 };
-const LARGE_PNG_OUTPUT_PIXELS = 8_000_000;
 
 /** A picture to draw: what the layout's inline objects and floats have in common. */
 export type DocxPdfPicture = Pick<
@@ -71,8 +66,8 @@ function fromRgba(picture: DecodedPicture): PdfImageResource | undefined {
 		!Number.isSafeInteger(height) ||
 		width <= 0 ||
 		height <= 0 ||
-		width > PDF_IMAGE_LIMITS.maxDimension ||
-		height > PDF_IMAGE_LIMITS.maxDimension ||
+		width > RASTER_IMAGE_LIMITS.maxDimension ||
+		height > RASTER_IMAGE_LIMITS.maxDimension ||
 		width * height > RASTER_IMAGE_LIMITS.maxPixels ||
 		rgba.length !== width * height * 4
 	)
@@ -134,38 +129,11 @@ export class DocxPdfPictures {
 
 	/** Reads picture bytes as an image resource: JPEG as it is, PNG decoded, others by the host. */
 	async decode(bytes: Uint8Array, contentType: string): Promise<PdfImageResource | null> {
-		let size;
-		if (bytes.byteLength <= PDF_IMAGE_LIMITS.maxImageBytes) {
-			try {
-				size = inspectRasterImageStructure(bytes, PDF_IMAGE_LIMITS);
-			} catch {
-				// A host may handle formats or sizes the built-in decoder does not support.
-			}
-		}
-		if (size?.mimeType === 'image/jpeg') {
-			const components = jpegComponents(bytes);
-			if (components === 1 || components === 3)
-				return {
-					width: size.pixelWidth,
-					height: size.pixelHeight,
-					data: bytes,
-					filter: 'DCTDecode',
-					...(components === 1 ? { colorSpace: 'DeviceGray' as const } : {}),
-				};
-		}
-		if (size?.mimeType === 'image/png') {
-			const large = size.pixelWidth * size.pixelHeight > RASTER_IMAGE_LIMITS.maxPixels;
-			const decoded = decodeInspectedPng(bytes, size, large ? LARGE_PNG_OUTPUT_PIXELS : Infinity);
-			if (decoded) {
-				if (large) this.report.note('Large PNG pictures were downsampled for PDF export.');
-				return {
-					width: decoded.width,
-					height: decoded.height,
-					data: decoded.rgb,
-					...(decoded.alpha ? { alpha: { data: decoded.alpha } } : {}),
-				};
-			}
-		}
+		const image = pdfPictureResource(bytes, {
+			allowLarge: true,
+			downsampled: () => this.report.note('Large PNG pictures were downsampled for PDF export.'),
+		});
+		if (image) return image;
 		const decoded = await this.decoder?.(bytes, contentType);
 		return (decoded && fromRgba(decoded)) ?? null;
 	}

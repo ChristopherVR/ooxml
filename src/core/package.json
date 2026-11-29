@@ -61,6 +61,16 @@
 		}
 	},
 	"exports": {
+		"./xlsx/pdf-export": {
+			"types": "./dist/xlsx/pdf-export/index.d.ts",
+			"import": "./dist/xlsx/pdf-export/index.mjs",
+			"require": "./dist/xlsx/pdf-export/index.cjs"
+		},
+		"./pptx/pdf-export": {
+			"types": "./dist/pptx/pdf-export/index.d.ts",
+			"import": "./dist/pptx/pdf-export/index.mjs",
+			"require": "./dist/pptx/pdf-export/index.cjs"
+		},
 		".": {
 			"types": "./dist/index.d.ts",
 			"import": "./dist/index.mjs",

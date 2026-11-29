@@ -61,6 +61,10 @@ export function drawSvgText(
 		if (text.textContent) drawRow(page, text, [text], alpha, fonts, familyOf);
 		return;
 	}
+	if (rows.every((row) => !childElements(row).some((child) => child.localName === 'tspan'))) {
+		drawFlatSpans(page, text, rows, alpha, fonts, familyOf);
+		return;
+	}
 	let count = 0;
 	for (const row of rows) {
 		const spans = childElements(row).filter((child) => child.localName === 'tspan');
@@ -70,6 +74,34 @@ export function drawSvgText(
 	}
 }
 
+function drawFlatSpans(
+	page: PdfVectorPage,
+	text: Element,
+	spans: Element[],
+	alpha: number,
+	fonts: PdfFontSet | undefined,
+	familyOf: SvgFontFamilyMapper,
+): void {
+	if (spans.length > MAX_RUNS) throw new PdfFallback('too much text');
+	let x = number(text.getAttribute('x'), 0);
+	let y = number(text.getAttribute('y'), 0);
+	let line: Element[] = [];
+	const paint = () => drawRow(page, text, line, alpha, fonts, familyOf, { x, y });
+	for (const span of spans) {
+		if (span.hasAttribute('x') || span.hasAttribute('y')) {
+			if (line.length) {
+				paint();
+				for (const run of line) y += number(run.getAttribute('dy'));
+			}
+			line = [];
+			x = number(span.getAttribute('x'), x);
+			y = number(span.getAttribute('y'), y);
+		}
+		line.push(span);
+	}
+	if (line.length) paint();
+}
+
 function drawRow(
 	page: PdfVectorPage,
 	row: Element,
@@ -77,6 +109,7 @@ function drawRow(
 	alpha: number,
 	fonts: PdfFontSet | undefined,
 	familyOf: SvgFontFamilyMapper,
+	origin?: { x: number; y: number },
 ): void {
 	let shift = 0;
 	let total = 0;
@@ -131,10 +164,10 @@ function drawRow(
 	const length = number(row.getAttribute('textLength'), 0);
 	const distribute = length > 0 && chars > 0 ? (length - total) / chars : 0;
 	total += wordSpacing * spaces + distribute * chars;
-	const anchor = row.getAttribute('text-anchor');
-	let x = number(row.getAttribute('x'), 0);
+	const anchor = inherited(row, 'text-anchor');
+	let x = origin?.x ?? number(row.getAttribute('x'), 0);
 	const y =
-		number(row.getAttribute('y'), 0) +
+		(origin?.y ?? number(row.getAttribute('y'), 0)) +
 		baselineShift(inherited(row, 'dominant-baseline')) * runs[0]!.size;
 	if (anchor === 'middle') x -= total / 2;
 	else if (anchor === 'end') x -= total;

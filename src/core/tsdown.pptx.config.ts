@@ -128,6 +128,7 @@ export default defineConfig({
 		'pptx/ui/index': 'pptx/ui/index.ts',
 		'pptx/index': 'pptx/index.ts',
 		'pptx/converter/index': 'pptx/converter/index.ts',
+		'pptx/pdf-export/index': 'pptx/pdf-export/index.ts',
 		'pptx/cli/index': 'pptx/cli/index.ts',
 		'pptx/signature-node/index': 'pptx/signature-node/index.ts',
 		'pptx/node/index': 'pptx/node/index.ts',

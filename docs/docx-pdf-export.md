@@ -41,16 +41,44 @@ Word comparison in `viewers/docx/docs/api.md` (Save as PDF in Node).
 
 The level the file declares follows what it contains (`pdfALevel`):
 
-| Text in the file                      | Declares     | `report.pdfA`                                  |
-| ------------------------------------- | ------------ | ---------------------------------------------- |
-| All in embedded fonts                 | PDF/A-2**u** | `{ conformant: true, level: 'U', issues: [] }` |
-| Some in standard fonts (not embedded) | PDF/A-2b     | `conformant: false`, the families in `issues`  |
+| Text in the file                      | Declares     | `report.pdfA`                                           |
+| ------------------------------------- | ------------ | ------------------------------------------------------- |
+| All in embedded fonts                 | PDF/A-2**u** | `{ conformant: true, part: 2, level: 'U', issues: [] }` |
+| Some in standard fonts (not embedded) | PDF/A-2b     | `conformant: false`, the families in `issues`           |
 
 Level U is level B plus a Unicode mapping for every character; every embedded font carries a
 ToUnicode map, so a file that meets B meets U. Passing `pdfALevel: 'A'` checks the additional
 PDF/A-2a requirements (structure tags, a document language and alternative text on every figure)
 and declares level A only when all of them are met, otherwise falling back to level U or B and
 listing the unmet requirements in `report.pdfA.issues`.
+
+## Select a PDF/A profile
+
+Pass `pdfA: { part: 2, level: 'B' }` for PDF/A-2b. Parts 2 and 3 accept levels A, B and U.
+Part 1 accepts levels A and B and writes embedded font CID sets. If the page uses transparency,
+the exporter preserves it in PDF/A-2 and records the change in `report.pdfA.issues`.
+
+PDF/A-3 accepts associated files. Give each attachment a unique `name`, a `mimeType`, its
+`data` bytes, and a `relationship`. Optional fields include `description` and `modifiedAt`.
+
+```ts
+const { bytes, report } = await exportDocxPdf(model, {
+	fonts,
+	pdfA: { part: 3, level: 'B' },
+	attachments: [
+		{
+			name: 'invoice.xml',
+			mimeType: 'application/xml',
+			data: invoiceXml,
+			relationship: 'Alternative',
+		},
+	],
+});
+```
+
+Use `xmpExtensions` to append RDF descriptions for an XMP profile. Include the extension schema
+declaration that defines any custom properties. The exporter validates the XML and reserves its
+generated metadata namespaces. Use veraPDF to validate the resulting archive.
 
 Passing `pdfUa: true` checks PDF/UA-1 (ISO 14289-1) conformance (structure tags, embedded fonts,
 document title, language and alternative text on every figure). When all requirements are met, it

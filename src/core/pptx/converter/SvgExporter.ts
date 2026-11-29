@@ -48,6 +48,8 @@ export interface SvgExportOptions {
 	defaultFontSize?: number;
 	/** Optional host font metrics. Headless exports fall back to measured font tables. */
 	measureText?: SvgTextMeasurer;
+	/** Convert text box font sizes from points to CSS pixels for a physical-size export. */
+	physicalTextSize?: boolean;
 }
 
 // ────────────────────────────────────────────────────────────────────
@@ -87,6 +89,7 @@ function resolveDefaults(opts?: SvgExportOptions) {
 		defaultFontFamily: opts?.defaultFontFamily ?? 'Arial',
 		defaultFontSize: opts?.defaultFontSize ?? 18,
 		measureText: opts?.measureText,
+		physicalTextSize: opts?.physicalTextSize === true,
 	};
 }
 
@@ -166,15 +169,34 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 
 	const style = el.textStyle;
 	const fontFamily = style?.fontFamily ?? defaults.defaultFontFamily;
-	const fontSize = style?.fontSize ?? defaults.defaultFontSize;
+	const fitScale = style?.autoFitMode === 'normal' ? (style.autoFitFontScale ?? 1) : 1;
+	const fontScale = fitScale * (defaults.physicalTextSize ? 96 / 72 : 1);
+	const fontSize = (style?.fontSize ?? defaults.defaultFontSize) * fontScale;
 	const color = style?.color ?? '#000000';
 	const align = style?.align ?? 'left';
+	const left = defaults.physicalTextSize ? (style?.bodyInsetLeft ?? 4) : 4;
+	const right = defaults.physicalTextSize ? (style?.bodyInsetRight ?? 4) : 4;
+	const top = defaults.physicalTextSize ? (style?.bodyInsetTop ?? 0) : 0;
+	const lineSpacing =
+		style?.autoFitMode === 'normal' ? 1 - (style.autoFitLineSpacingReduction ?? 0) : 1;
+	const renderedSegments = el.textSegments?.length
+		? el.textSegments
+		: [{ text, style: style ?? {} }];
 	const segments = svgTextLines(
 		svgCapsSegments(
 			svgSymbolSegments(
 				svgBulletSegments(
 					svgScriptSegments(
-						el.textSegments?.length ? el.textSegments : [{ text, style: style ?? {} }],
+						fontScale === 1
+							? renderedSegments
+							: renderedSegments.map((segment) =>
+									segment.style.fontSize
+										? {
+												...segment,
+												style: { ...segment.style, fontSize: segment.style.fontSize * fontScale },
+											}
+										: segment,
+								),
 						style,
 						fontFamily,
 					),
@@ -184,7 +206,7 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 			),
 			fontSize,
 		),
-		style?.textWrap === 'none' ? Number.POSITIVE_INFINITY : Math.max(1, el.width - 8),
+		style?.textWrap === 'none' ? Number.POSITIVE_INFINITY : Math.max(1, el.width - left - right),
 		fontSize,
 		fontFamily,
 		defaults.measureText,
@@ -192,13 +214,13 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 
 	// Determine x anchor based on alignment
 	let textAnchor = 'start';
-	let textX = 4; // small padding
+	let textX = left;
 	if (align === 'center') {
 		textAnchor = 'middle';
-		textX = el.width / 2;
+		textX = (el.width + left - right) / 2;
 	} else if (align === 'right') {
 		textAnchor = 'end';
-		textX = el.width - 4;
+		textX = el.width - right;
 	}
 
 	if (segments && segments.length > 0) {
@@ -207,6 +229,7 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 		parts.push(
 			`<text${attrs({
 				x: textX,
+				y: top || undefined,
 				'text-anchor': textAnchor,
 				'font-family': fontFamily,
 				'font-size': fontSize,
@@ -224,7 +247,7 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 
 			if (seg.lineStart) {
 				segAttrs.x = textX;
-				segAttrs.dy = (segStyle.fontSize ?? fontSize) * 1.2;
+				segAttrs.dy = (segStyle.fontSize ?? fontSize) * 1.2 * lineSpacing;
 			}
 
 			if (segStyle.fontFamily && segStyle.fontFamily !== fontFamily) {
@@ -521,6 +544,7 @@ function renderInk(el: PptxElement): string {
 function renderPlaceholder(el: PptxElement): string {
 	return (
 		`<rect${attrs({
+			'data-pptx-placeholder': el.type,
 			width: el.width,
 			height: el.height,
 			fill: '#F5F5F5',

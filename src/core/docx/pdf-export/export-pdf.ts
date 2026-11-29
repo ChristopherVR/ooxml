@@ -51,6 +51,9 @@ import {
 import { DocxPdfText } from './pdf-text';
 import { wordPdfPt } from './pdf-units';
 import { pairKerning } from '../../text/truetype/kerning';
+import type { PdfAProfile } from '../../pdf/write/pdf-archive';
+import type { PdfAttachment } from '../../pdf/write/pdf-attachments';
+import { archiveOptions } from './pdf-archive-options';
 
 export type {
 	DocxPdfFontMeasurement,
@@ -102,13 +105,17 @@ export interface DocxPdfOptions {
 	 * conforms when every font is embedded, and then declares PDF/A-2u; `report.pdfA` says whether
 	 * it does and at which level (see `docs/docx-pdf-export.md`, validated with veraPDF).
 	 */
-	pdfA?: boolean;
+	pdfA?: boolean | PdfAProfile;
 	/**
 	 * Requested PDF/A-2 conformance level when `pdfA` is true: `'U'` (default) or `'A'` (requires
 	 * structure tags, document language and alternative text on every figure). Only declared when
 	 * every requirement is met.
 	 */
 	pdfALevel?: 'A' | 'U';
+	/** Files associated with the PDF document. Requires PDF/A-3. */
+	attachments?: readonly PdfAttachment[];
+	/** Additional RDF descriptions, including extension schema declarations for custom XMP. */
+	xmpExtensions?: string;
 	/**
 	 * Requests PDF/UA-1 (ISO 14289-1) accessibility metadata (`pdfuaid:part` = 1) and checks
 	 * structure tags, embedded fonts, document title, language and figure alternative text.
@@ -385,13 +392,13 @@ export async function exportDocxPdf(
 	const properties = options.documentProperties === false ? undefined : model.properties;
 	const built = report.build(pages.length);
 	const check = {
-		...(options.pdfALevel ? { requestedLevel: options.pdfALevel } : {}),
 		tagged,
 		...(tagged ? { structure: hooks.tagger.root } : {}),
 		...(options.language ? { language: options.language } : {}),
 		...(properties?.title ? { title: properties.title } : {}),
 	};
-	if (options.pdfA) built.pdfA = pdfAConformance(built, pages, check);
+	const archive = archiveOptions(options, pages);
+	if (archive) built.pdfA = pdfAConformance(built, pages, check, archive.profile, archive.issues);
 	if (options.pdfUa) built.pdfUa = pdfUaConformance(built, pages, check);
 	const info: PdfVectorOptions = {
 		...(properties?.title ? { title: properties.title } : {}),
@@ -401,10 +408,13 @@ export async function exportDocxPdf(
 		...(options.language ? { language: options.language } : {}),
 		...(tagged ? { structure: hooks.tagger.root } : {}),
 		...(outline.length ? { outline } : {}),
-		...(options.pdfA
+		...(archive && built.pdfA
 			? {
 					pdfA: true,
-					...(built.pdfA ? { pdfALevel: built.pdfA.level } : {}),
+					pdfAPart: built.pdfA.part,
+					pdfALevel: built.pdfA.level,
+					attachments: archive.attachments,
+					...(archive.xmpExtensions ? { xmpExtensions: archive.xmpExtensions } : {}),
 					...(options.now ? { date: options.now } : {}),
 				}
 			: {}),

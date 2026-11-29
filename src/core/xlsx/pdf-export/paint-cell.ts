@@ -1,0 +1,161 @@
+import {
+	parseColor,
+	staticPdfText,
+	wrapPdfText,
+	type PdfFontSet,
+	type PdfVectorPage,
+} from '../../pdf/write';
+import type { PixelBox } from '../layout/anchors';
+import type { CellView, EdgeView, FontView } from '../layout/types';
+
+export function fillRect(page: PdfVectorPage, box: PixelBox, color: string): void {
+	const ink = parseColor(color);
+	if (!ink || ink.a === 0) return;
+	page.fillColor(ink.r, ink.g, ink.b);
+	page.rect(box.x, box.y, box.w, box.h);
+	page.op('f');
+}
+
+function paintEdge(
+	page: PdfVectorPage,
+	edge: EdgeView,
+	x: number,
+	y: number,
+	toX: number,
+	toY: number,
+): void {
+	const color = parseColor(edge.color);
+	if (!color) return;
+	page.strokeColor(color.r, color.g, color.b);
+	const width = edge.widthPx;
+	const dash =
+		edge.style === 'dotted'
+			? [width, width]
+			: edge.style === 'dashed'
+				? [3 * width, 2 * width]
+				: [];
+	const double = edge.style === 'double';
+	page.lineStyle(double ? width / 3 : width, 0, 0, dash);
+	const offsetX = x === toX && double ? width / 3 : 0;
+	const offsetY = y === toY && double ? width / 3 : 0;
+	for (const side of double ? [-1, 1] : [0]) {
+		page.op(
+			`${x + side * offsetX} ${y + side * offsetY} m ${toX + side * offsetX} ${toY + side * offsetY} l S`,
+		);
+	}
+}
+
+const GRID_LINE: EdgeView = { widthPx: 0.5, style: 'solid', color: '#d9d9d9' };
+
+export function paintCellSurface(
+	page: PdfVectorPage,
+	view: CellView,
+	box: PixelBox,
+	gridLines: boolean,
+	warn: (message: string) => void,
+): void {
+	const { x, y, w, h } = box;
+	if (view.fill) {
+		if ('background' in view.fill) fillRect(page, box, view.fill.background);
+		else if ('pattern' in view.fill) {
+			fillRect(page, box, view.fill.bg);
+			warn('Patterned cell fills use their background colour.');
+		} else warn('Gradient cell fills were left out.');
+	}
+	if (view.dataBar) {
+		const { start = 0, fraction, color } = view.dataBar;
+		fillRect(page, { x: x + w * start, y: y + 2, w: w * fraction, h: Math.max(0, h - 4) }, color);
+	}
+	const edges = view.borders;
+	const edge = (
+		side: 'top' | 'right' | 'bottom' | 'left',
+		a: number,
+		b: number,
+		c: number,
+		d: number,
+	) => {
+		const line = edges[side] ?? (gridLines ? GRID_LINE : undefined);
+		if (line) paintEdge(page, line, a, b, c, d);
+	};
+	edge('top', x, y, x + w, y);
+	edge('right', x + w, y, x + w, y + h);
+	edge('bottom', x, y + h, x + w, y + h);
+	edge('left', x, y, x, y + h);
+	if (edges.diagonalUp) paintEdge(page, edges.diagonalUp, x, y + h, x + w, y);
+	if (edges.diagonalDown) paintEdge(page, edges.diagonalDown, x, y, x + w, y + h);
+}
+
+export function paintCellText(
+	page: PdfVectorPage,
+	view: CellView,
+	box: PixelBox,
+	fonts: PdfFontSet,
+	warn: (message: string) => void,
+): void {
+	if (!view.text) return;
+	const font: FontView = view.font;
+	const { x, y, w, h } = box;
+	const padding = 3;
+	const available = Math.max(0, w - 2 * padding - view.indentPx);
+	const style = { family: font.family, size: font.sizePx, bold: font.bold, italic: font.italic };
+	const measure = (text: string) => staticPdfText(text, style, fonts).width;
+	if (view.shrink && !view.wrap) {
+		const fullWidth = measure(view.text);
+		if (fullWidth > available) style.size = Math.max(1, (style.size * available) / fullWidth);
+	}
+	let source = view.verticalText ? [...view.text].join('\n') : view.text;
+	if (view.isNumber && !view.wrap && !view.rotation && measure(source) > available)
+		source = '#'.repeat(Math.max(1, Math.floor(available / Math.max(1, measure('#')))));
+	const lines = view.wrap ? wrapPdfText(source, available, measure) : source.split(/\r\n|\r|\n/);
+	const lineHeight = style.size * 1.2;
+	const textHeight = lines.length * lineHeight;
+	const top =
+		view.vAlign === 'center'
+			? (h - textHeight) / 2
+			: view.vAlign === 'bottom'
+				? h - textHeight - 1
+				: 1;
+	const ink = parseColor(font.color);
+	page.save();
+	page.rect(x, y, w, h);
+	page.op('W n');
+	if (view.rotation) {
+		const radians = (-view.rotation * Math.PI) / 180;
+		const centerX = x + w / 2;
+		const centerY = y + h / 2;
+		page.concat([1, 0, 0, 1, centerX, centerY]);
+		page.concat([
+			Math.cos(radians),
+			Math.sin(radians),
+			-Math.sin(radians),
+			Math.cos(radians),
+			0,
+			0,
+		]);
+		page.concat([1, 0, 0, 1, -centerX, -centerY]);
+	}
+	page.fillColor(ink?.r ?? 0, ink?.g ?? 0, ink?.b ?? 0);
+	for (let line = 0; line < lines.length; line++) {
+		const text = staticPdfText(lines[line]!, style, fonts);
+		const left =
+			view.hAlign === 'center' || view.hAlign === 'centerContinuous'
+				? (w - text.width) / 2
+				: view.hAlign === 'right'
+					? w - padding - view.indentPx - text.width
+					: padding + view.indentPx;
+		const baseline = y + Math.max(1, top) + style.size * 0.92 + line * lineHeight;
+		if (!view.rotation && baseline > y + h + style.size) break;
+		if (text.missingGlyphs) warn('Some cell characters have no available font.');
+		text.paint(page, x + left, baseline);
+		for (const offset of [
+			...(font.underline ? [style.size * 0.1] : []),
+			...(font.underline === 'double' ? [style.size * 0.22] : []),
+			...(font.strike ? [-style.size * 0.3] : []),
+		]) {
+			page.rect(x + left, baseline + offset, text.width, style.size * 0.06);
+			page.op('f');
+		}
+	}
+	page.restore();
+	if (view.rich) warn('Rich cell text uses the cell font.');
+}

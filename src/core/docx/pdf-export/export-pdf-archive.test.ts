@@ -48,6 +48,75 @@ const paragraph = (text: string, family: string) =>
 	`<w:p><w:r><w:rPr><w:rFonts w:ascii="${family}" w:hAnsi="${family}"/></w:rPr><w:t>${text}</w:t></w:r></w:p>`;
 
 describe('exportDocxPdf PDF/A', () => {
+	it.each([1, 2, 3] as const)('declares PDF/A-%ib when requested', async (part) => {
+		const { model } = await docx(paragraph('Archive', 'Arial'));
+		const { bytes, report } = await exportDocxPdf(model, {
+			measurer,
+			fonts,
+			pdfA: { part, level: 'B' },
+			taggedPdf: false,
+		});
+		const { raw } = inspect(bytes);
+		expect(raw).toContain(`<pdfaid:part>${part}</pdfaid:part>`);
+		expect(raw).toContain('<pdfaid:conformance>B</pdfaid:conformance>');
+		expect(raw.startsWith(part === 1 ? '%PDF-1.4' : '%PDF-1.7')).toBe(true);
+		expect(raw.includes('/CIDSet')).toBe(part === 1);
+		expect(raw).not.toContain('/StructTreeRoot');
+		expect(report.pdfA).toEqual({ conformant: true, part, level: 'B', issues: [] });
+	});
+
+	it('writes a PDF/A-3 associated file and additional RDF descriptions', async () => {
+		const { model } = await docx(paragraph('Archive', 'Arial'));
+		const data = Buffer.from('<invoice/>');
+		const options = {
+			measurer,
+			fonts,
+			now: new Date('2026-01-01T12:00:00Z'),
+			attachments: [
+				{
+					name: 'invoice.xml',
+					mimeType: 'application/xml',
+					data,
+					relationship: 'Alternative' as const,
+				},
+			],
+		};
+		const { bytes, report } = await exportDocxPdf(model, {
+			...options,
+			pdfA: { part: 3, level: 'B' },
+			xmpExtensions:
+				'<rdf:Description rdf:about="" xmlns:fx="urn:example:invoice"><fx:Name>invoice.xml</fx:Name></rdf:Description>',
+		});
+		const { raw } = inspect(bytes);
+		expect(raw).toContain('<fx:Name>invoice.xml</fx:Name>');
+		expect(raw).toMatch(/\/AF \[\d+ 0 R\].*\/EmbeddedFiles/);
+		expect(raw).toMatch(/\/F \(invoice.xml\) \/UF \(invoice.xml\) \/AFRelationship \/Alternative/);
+		const embedded = /\/Type \/EmbeddedFile[^]*?\/Length (\d+) >>\nstream\n/.exec(raw);
+		expect(embedded?.[0]).toContain('/Subtype /application#2fxml');
+		expect(embedded?.[0]).toContain('/ModDate (D:20260101120000Z)');
+		const start = embedded!.index + embedded![0].length;
+		expect(inflateSync(bytes.subarray(start, start + Number(embedded![1])))).toEqual(data);
+		expect(report.pdfA).toEqual({ conformant: true, part: 3, level: 'B', issues: [] });
+
+		const refused = await exportDocxPdf(model, { ...options, pdfA: { part: 2, level: 'B' } });
+		expect(inspect(refused.bytes).raw).not.toContain('/EmbeddedFile');
+		expect(refused.report.pdfA?.issues).toEqual([expect.stringContaining('require PDF/A-3')]);
+	});
+
+	it('reports malformed XMP while preserving the generated profile metadata', async () => {
+		const { model } = await docx(paragraph('Archive', 'Arial'));
+		const { bytes, report } = await exportDocxPdf(model, {
+			measurer,
+			fonts,
+			pdfA: { part: 3, level: 'B' },
+			xmpExtensions:
+				'<rdf:Description xmlns:id="http://www.aiim.org/pdfa/ns/id/"><id:part>9</id:part></rdf:Description>',
+		});
+		expect(inspect(bytes).raw).toContain('<pdfaid:part>3</pdfaid:part>');
+		expect(inspect(bytes).raw).not.toContain('<id:part>9</id:part>');
+		expect(report.pdfA?.issues).toEqual([expect.stringContaining('generated metadata')]);
+	});
+
 	it('embeds text in families with no font file through a supplied font, as a substitution', async () => {
 		const { model } = await docx(paragraph('Segoe text', 'Segoe UI') + paragraph('Own', 'Arial'));
 		const archived = await exportDocxPdf(model, { measurer, fonts, pdfA: true });
@@ -57,7 +126,7 @@ describe('exportDocxPdf PDF/A', () => {
 		expect(archived.report.substitutedFonts).toEqual([
 			{ family: 'Segoe UI', standardFont: 'Arial' },
 		]);
-		expect(archived.report.pdfA).toEqual({ conformant: true, level: 'U', issues: [] });
+		expect(archived.report.pdfA).toEqual({ conformant: true, part: 2, level: 'U', issues: [] });
 		// Without PDF/A a family the substitution table maps to a supplied file (Segoe UI to Arial)
 		// is written with it too, as Word substitutes a missing font; one it does not map keeps a
 		// standard font.
@@ -91,6 +160,7 @@ describe('exportDocxPdf PDF/A', () => {
 		// Greek is in no supplied font: Arial's text falls back to Helvetica; Segoe UI is embedded.
 		expect(report.pdfA).toEqual({
 			conformant: false,
+			part: 2,
 			level: 'B',
 			issues: [expect.stringMatching(/^Text in Arial uses standard PDF fonts/)],
 		});
@@ -105,6 +175,13 @@ describe('exportDocxPdf PDF/A', () => {
 		expect(tagged.content).toMatch(
 			/^[^\n]* cm\n\/Artifact <<\/Type \/Pagination>> BDC\nq\n\/GS\d gs\n[^]*?\] TJ ET[^\n]*\nQ\nEMC\n/,
 		);
+		const archive1 = await exportDocxPdf(model, { measurer, fonts, pdfA: { part: 1, level: 'B' } });
+		expect(archive1.report.pdfA).toEqual({
+			conformant: false,
+			part: 2,
+			level: 'B',
+			issues: [expect.stringContaining('forbids transparency')],
+		});
 		const untagged = inspect(
 			(await exportDocxPdf(model, { measurer, fonts, taggedPdf: false })).bytes,
 		);

@@ -25,4 +25,6 @@ export {
 } from './font-measurer';
 export { DocxPdfFontFiles, type DocxPdfFontMatch, type DocxPdfFontSource } from './font-files';
 export type { PdfFontFile } from '../../pdf/write/pdf-embedded-font';
+export type { PdfAProfile } from '../../pdf/write/pdf-archive';
+export type { PdfAttachment } from '../../pdf/write/pdf-attachments';
 export * from './page-marks';

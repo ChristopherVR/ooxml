@@ -1,4 +1,4 @@
-import { pdfALevel, type PdfALevel } from '../../pdf/write/pdf-archive';
+import { pdfALevel, type PdfALevel, type PdfAProfile } from '../../pdf/write/pdf-archive';
 import type { PdfStructElement } from '../../pdf/write/pdf-vector';
 
 /** What a Word PDF export approximated or left out, as Word's own export would not have. */
@@ -23,7 +23,7 @@ export interface DocxPdfReport {
 	omitted: { kind: DocxPdfOmittedKind; reason: string; pages: number[] }[];
 	/** The layout's own approximations relative to Word, and the painter's. */
 	notes: string[];
-	/** Set when PDF/A was requested: whether the file meets PDF/A-2, at which level, and why not. */
+	/** Set when PDF/A was requested. Reports the declared profile and any export issues. */
 	pdfA?: DocxPdfConformance;
 	/** Set when PDF/UA-1 was requested: whether the file meets PDF/UA-1, and why not. */
 	pdfUa?: DocxPdfUaConformance;
@@ -38,6 +38,7 @@ export interface DocxPdfFontMeasurement {
 
 export interface DocxPdfConformance {
 	conformant: boolean;
+	part: PdfAProfile['part'];
 	/**
 	 * The level the file declares (`pdfaid:conformance`): `A` (PDF/A-2a) when requested and met,
 	 * `U` (PDF/A-2u) when all its text is in embedded fonts with Unicode maps, else `B`.
@@ -66,7 +67,6 @@ export function figuresMissingAltText(root: PdfStructElement | undefined): numbe
 }
 
 export interface PdfConformanceCheck {
-	requestedLevel?: 'A' | 'U';
 	tagged?: boolean;
 	structure?: PdfStructElement;
 	language?: string;
@@ -83,10 +83,13 @@ export function pdfAConformance(
 	report: DocxPdfReport,
 	pages: readonly { fonts: ReadonlyMap<string, string> }[],
 	check: PdfConformanceCheck = {},
+	profile: PdfAProfile = { part: 2, level: 'U' },
+	archiveIssues: readonly string[] = [],
 ): DocxPdfConformance {
-	const issues: string[] = [];
-	const base = pdfALevel(pages);
-	if (base !== 'U') {
+	const issues = [...archiveIssues];
+	const embedded = pdfALevel(pages) === 'U';
+	const base = profile.level === 'B' || profile.part === 1 || !embedded ? 'B' : 'U';
+	if (!embedded) {
 		const families = report.substitutedFonts
 			.filter((font) => STANDARD_FAMILIES.has(font.standardFont))
 			.map((font) => font.family);
@@ -94,23 +97,26 @@ export function pdfAConformance(
 			`Text${families.length ? ` in ${families.join(', ')}` : ''} uses standard PDF fonts, which are not embedded; supply the font files to embed them.`,
 		);
 	}
-	if (check.requestedLevel === 'A') {
+	if (profile.level === 'A') {
+		const label = `PDF/A-${profile.part}a`;
+		const failuresBeforeStructure = issues.length;
 		if (!check.tagged || !check.structure)
-			issues.push('PDF/A-2a requires structure tags (`taggedPdf: true`).');
+			issues.push(`${label} requires structure tags (\`taggedPdf: true\`).`);
 		if (!check.language?.trim())
-			issues.push('PDF/A-2a requires a document language (`language` option).');
+			issues.push(`${label} requires a document language (\`language\` option).`);
 		const missingAlt = figuresMissingAltText(check.structure);
 		if (missingAlt > 0)
 			issues.push(
-				`${missingAlt} figure${missingAlt === 1 ? '' : 's'} lack alternative text, which PDF/A-2a requires.`,
+				`${missingAlt} figure${missingAlt === 1 ? '' : 's'} lack alternative text, which ${label} requires.`,
 			);
 		return {
 			conformant: issues.length === 0,
-			level: issues.length === 0 ? 'A' : base,
+			part: profile.part,
+			level: embedded && issues.length === failuresBeforeStructure ? 'A' : base,
 			issues,
 		};
 	}
-	return { conformant: issues.length === 0, level: base, issues };
+	return { conformant: issues.length === 0, part: profile.part, level: base, issues };
 }
 
 /**

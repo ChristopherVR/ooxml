@@ -1,0 +1,34 @@
+# Export Excel and PowerPoint files to PDF in Node
+
+Use the headless exporters with an open workbook or presentation model. Each returns PDF bytes and an export report.
+
+```ts
+import { readFile, writeFile } from 'node:fs/promises';
+import { PptxHandler } from 'ooxml-core/pptx';
+import { exportPptxPdf } from 'ooxml-core/pptx/pdf-export';
+import { loadWorkbook } from 'ooxml-core/xlsx/load';
+import { exportXlsxPdf } from 'ooxml-core/xlsx/pdf-export';
+
+const workbook = await loadWorkbook(await readFile('report.xlsx'));
+const workbookPdf = await exportXlsxPdf(workbook, { sheets: 'visible', fileName: 'report.xlsx' });
+await writeFile('report.pdf', workbookPdf.bytes);
+
+const slideBytes = new Uint8Array(await readFile('briefing.pptx'));
+const presentation = await new PptxHandler().load(slideBytes.buffer);
+const slidePdf = await exportPptxPdf(presentation, { layout: 'slides' });
+await writeFile('briefing.pdf', slidePdf.bytes);
+```
+
+Pass `fonts` with TrueType bytes and `fontSubstitutions` to control font selection. `pdfA: true` requests PDF/A-2 and the report says whether the exporter embedded every font. Validate archived documents against the profile you need.
+
+## Excel options
+
+`sheets` accepts `'visible'`, `'active'`, `'all'`, or an array of zero-based indices. Call `listXlsxPdfSheets(workbook)` to get the indices, names, and visibility. Empty sheets add zero pages.
+
+The workbook's print settings control paper size, orientation, margins, scale, fit to pages, print area, repeated titles, manual breaks, centring, headings, gridlines, and the page order. Header and footer fields use `fileName`, `locale`, and `now` when supplied. The report lists the page count for every selected sheet, layout approximations, and unsupported drawings. Print pagination shares the workbook preview's rules, including the handling of fit-to-page and manual breaks.
+
+## PowerPoint options
+
+`slides` accepts `'all'`, an inclusive `{ from, to }` range, or an array of zero-based indices. Set `includeHidden: true` to include hidden slides. `layout` accepts `'slides'`, `'notes'`, or `{ handouts: 1 | 2 | 3 | 4 | 6 | 9 }`.
+
+The export uses the static slide renderer. It writes selectable text, pictures, vector drawings, bookmarks and supported shape links. Notes and handouts use fixed page layouts. The report lists omissions and simplified effects. Native print-master layouts, complex picture effects, and some text and drawing details remain in the parity checklist.

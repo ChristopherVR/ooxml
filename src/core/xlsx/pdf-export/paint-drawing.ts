@@ -1,0 +1,116 @@
+import {
+	collectSvgImages,
+	drawSvgLayers,
+	parseSvgMarkup,
+	pdfDataPictureResource,
+	pdfPictureResource,
+	type PdfFontSet,
+	type PdfImageResource,
+	type PdfVectorPage,
+} from '../../pdf/write';
+import {
+	anchorToPixelBox,
+	chartView,
+	createRefEvaluator,
+	renderChartSvg,
+	shapeSvg,
+	type CalcEngine,
+	type GridMetrics,
+	type PixelBox,
+	type Workbook,
+} from '..';
+
+export interface WorksheetDrawing {
+	box: PixelBox;
+	paint: (page: PdfVectorPage, x: number, y: number, warn: (reason: string) => void) => void;
+}
+
+export async function prepareDrawings(
+	workbook: Workbook,
+	sheetIndex: number,
+	metrics: GridMetrics,
+	calc: CalcEngine,
+	fonts: PdfFontSet,
+	omit: (kind: string, reason: string) => void,
+): Promise<WorksheetDrawing[]> {
+	const sheet = workbook.sheets[sheetIndex]!;
+	const refs = createRefEvaluator(workbook, calc, { sheet: sheetIndex });
+	const results: WorksheetDrawing[] = [];
+	for (const drawing of sheet.drawings) {
+		if ('hidden' in drawing && drawing.hidden) continue;
+		const box = anchorToPixelBox(sheet, drawing.anchor, metrics);
+		if (!(box.w > 0 && box.h > 0) || !Number.isFinite(box.x + box.y + box.w + box.h)) continue;
+		if (drawing.kind === 'image') {
+			const bytes = workbook.source?.parts.get(drawing.partName);
+			const image = bytes && pdfPictureResource(bytes);
+			if (!image) {
+				omit('picture', 'A worksheet picture could not be decoded.');
+				continue;
+			}
+			results.push({
+				box,
+				paint(page, x, y, warn) {
+					const crop = drawing.crop;
+					const left = crop?.cropLeft ?? 0;
+					const top = crop?.cropTop ?? 0;
+					const width = box.w / Math.max(0.01, 1 - left - (crop?.cropRight ?? 0));
+					const height = box.h / Math.max(0.01, 1 - top - (crop?.cropBottom ?? 0));
+					if (
+						drawing.effects?.length ||
+						drawing.shadow ||
+						drawing.line ||
+						drawing.rotation ||
+						drawing.flipH ||
+						drawing.flipV
+					)
+						warn('Some worksheet picture effects or transforms were left out.');
+					page.save();
+					page.rect(x, y, box.w, box.h);
+					page.op('W n');
+					page.concat([width, 0, 0, -height, x - left * width, y - top * height + height]);
+					page.drawImage(image);
+					page.restore();
+				},
+			});
+			continue;
+		}
+		const chart =
+			drawing.kind === 'chart'
+				? drawing
+				: drawing.kind === 'unsupported'
+					? drawing.chartEx
+					: undefined;
+		const shape = drawing.kind === 'unsupported' ? drawing.shape : undefined;
+		if (chart || shape) {
+			const view = chart && chartView(workbook, sheetIndex, chart, refs);
+			const markup = view?.supported
+				? renderChartSvg(view, box.w, box.h)
+				: shape && shapeSvg(shape, box.w, box.h, { theme: workbook.theme });
+			const svg = markup && (await parseSvgMarkup(markup));
+			const kind = chart ? 'chart' : 'shape';
+			if (!svg) {
+				omit(kind, 'The worksheet drawing could not be rendered.');
+				continue;
+			}
+			const images = new Map<string, PdfImageResource>();
+			for (const href of collectSvgImages(svg)) {
+				const image = pdfDataPictureResource(href);
+				if (image) images.set(href, image);
+			}
+			results.push({
+				box,
+				paint(page, x, y, warn) {
+					page.save();
+					page.concat([1, 0, 0, 1, x, y]);
+					const result = drawSvgLayers(page, svg, images, fonts);
+					page.restore();
+					for (const reason of result.omitted) omit(kind, reason);
+					for (const note of result.notes) warn(note);
+				},
+			});
+			continue;
+		}
+		omit(drawing.kind, 'The worksheet drawing type is unsupported in PDF export.');
+	}
+	return results;
+}

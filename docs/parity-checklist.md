@@ -232,6 +232,13 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 
 ## Excel
 
+- [x] **P1** Export a workbook to PDF in Node with selectable text, shared print pagination,
+      worksheet selection, repeated titles, headers and footers, and vector charts and shapes
+      (`ooxml-core/xlsx/pdf-export`, #487).
+- [ ] **P2** Headless worksheet PDF output still approximates cell text overflow and rich text,
+      and leaves out header pictures, some cell decorations, and some drawing effects.
+      Excel printer-dependent pagination and right-to-left layout still need parity tests (#487).
+
 ### File format and preservation
 
 - [ ] **P2** Linked pictures (`a:blip r:link` to a web address) are not drawn: Excel downloads
@@ -499,6 +506,15 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       and Macros; Help: Help, Training, Feedback; Backstage: Account, Close.
 
 ## Word
+
+- [x] **P2** Headless PDF/A export accepts an explicit part and level, with PDF/A-3 associated
+      files and XMP extension descriptions (#486).
+- [x] **P1** Word PDF export resolves direct automatic text and list-marker colour, includes
+      large PNG and JPEG pictures within export bounds, and draws supported EMF images (#489, #490, #491).
+- [x] **P2** Compare headless export with Word on a pinned public DOCX sample. The comparison
+      records page count, word sequences per line, and pixel differences (#492).
+- [ ] **P2** Record the public corpus reference PDFs on an isolated Word runner and compare
+      browser viewer output against the same reference set (#492).
 
 ### File format and preservation
 
@@ -1199,6 +1215,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       Share, Close.
 
 ## PowerPoint
+
+- [x] **P1** Export slides, plain speaker notes and grid handouts as PDF in Node with selectable
+      text, slide outlines, and supported shape links (`ooxml-core/pptx/pdf-export`, #488).
+- [ ] **P2** Headless PDF still needs native print-master layouts, exact text and effect
+      fidelity, link ranges within text, and comparison against PowerPoint's PDF output (#488).
 
 ### Cloud storage integration
 

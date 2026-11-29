@@ -24,7 +24,7 @@ describe('PDF/A corpus', () => {
 		for (const { name, result } of corpus) {
 			expect({ name, pdfA: result.report.pdfA }).toEqual({
 				name,
-				pdfA: { conformant: true, level: 'U', issues: [] },
+				pdfA: { conformant: true, part: 2, level: 'U', issues: [] },
 			});
 			expect(result.report.omitted, name).toEqual([]);
 			const raw = Buffer.from(result.bytes).toString('latin1');
@@ -34,6 +34,7 @@ describe('PDF/A corpus', () => {
 		const control = unembedded[0]!.result;
 		expect(control.report.pdfA).toEqual({
 			conformant: false,
+			part: 2,
 			level: 'B',
 			issues: [expect.stringContaining('Calibri')],
 		});

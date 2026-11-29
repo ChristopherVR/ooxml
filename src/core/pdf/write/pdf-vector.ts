@@ -15,6 +15,7 @@ import {
 	PDF_PRODUCER,
 	writeArchiveObjects,
 } from './pdf-archive';
+import { writeAssociatedFiles, type PdfAttachment } from './pdf-attachments';
 import {
 	pdfName,
 	pdfTextString,
@@ -158,6 +159,33 @@ export class PdfVectorPage {
 	}
 	op(operator: string): void {
 		this.#ops.push(operator);
+	}
+	/** Applies a drawing atomically, restoring the page if the painter throws. */
+	paint(draw: () => void): void {
+		const operators = this.#ops.length;
+		const marked = this.#mcid;
+		const annotations = this.annotations.length;
+		const resources = [
+			this.fonts,
+			this.alphas,
+			this.images,
+			this.embeddedFonts,
+			this.shadings,
+		] as const;
+		const sizes = resources.map((resource) => resource.size);
+		try {
+			draw();
+		} catch (error) {
+			this.#ops.length = operators;
+			this.#mcid = marked;
+			this.annotations.length = annotations;
+			resources.forEach((resource, index) => {
+				if (resource.size === sizes[index]) return;
+				let position = 0;
+				for (const name of resource.keys()) if (position++ >= sizes[index]!) resource.delete(name);
+			});
+			throw error;
+		}
 	}
 	/** Marked-content ids handed out so far (the next one's value). */
 	get markedContentCount(): number {
@@ -327,6 +355,9 @@ export interface PdfVectorOptions {
 	pdfA?: boolean;
 	/** Explicit PDF/A-2 conformance level (`A`, `U` or `B`) to declare in XMP. */
 	pdfALevel?: import('./pdf-archive').PdfALevel;
+	pdfAPart?: 1 | 2 | 3;
+	attachments?: readonly PdfAttachment[];
+	xmpExtensions?: string;
 	/** Writes PDF/UA-1 identification (`pdfuaid:part` = 1) in XMP metadata. */
 	pdfUa?: boolean;
 	/** Creation date written with `pdfA` or `pdfUa`; now by default. */
@@ -362,17 +393,19 @@ function shadingDict(shading: PdfShading): string {
 type ObjectWriter = (id: number, body: string) => void;
 type StreamWriter = (id: number, dictionary: string, data: Uint8Array, filtered?: boolean) => void;
 
-/** The five objects of an embedded subset font starting at `id`; returns the next free id. */
+/** Objects of an embedded subset font starting at `id`; returns the next free id. */
 function writeEmbeddedFont(
 	font: PdfCidFont,
 	id: number,
 	object: ObjectWriter,
 	stream: StreamWriter,
+	includeCidSet: boolean,
 ): number {
 	const parts = font.build();
 	const base = `${[...'ABCDEF'].map((_, i) => String.fromCharCode(65 + ((id * 7 + i * 5) % 26))).join('')}+${font.family.replace(/[^A-Za-z0-9]/g, '') || 'Font'}`;
 	const [type0, cid, descriptor, file, unicode] = [id, id + 1, id + 2, id + 3, id + 4];
 	const d = parts.descriptor;
+	const cidSet = includeCidSet ? ` /CIDSet ${id + 5} 0 R` : '';
 	object(
 		type0,
 		`<< /Type /Font /Subtype /Type0 /BaseFont /${base} /Encoding /Identity-H /DescendantFonts [${cid} 0 R] /ToUnicode ${unicode} 0 R >>`,
@@ -383,11 +416,17 @@ function writeEmbeddedFont(
 	);
 	object(
 		descriptor,
-		`<< /Type /FontDescriptor /FontName /${base} /Flags ${d.flags} /FontBBox [${d.bbox.join(' ')}] /ItalicAngle ${num(d.italicAngle)} /Ascent ${d.ascent} /Descent ${d.descent} /CapHeight ${d.capHeight} /StemV ${d.stemV} /FontFile2 ${file} 0 R >>`,
+		`<< /Type /FontDescriptor /FontName /${base} /Flags ${d.flags} /FontBBox [${d.bbox.join(' ')}] /ItalicAngle ${num(d.italicAngle)} /Ascent ${d.ascent} /Descent ${d.descent} /CapHeight ${d.capHeight} /StemV ${d.stemV} /FontFile2 ${file} 0 R${cidSet} >>`,
 	);
 	stream(file, `/Length1 ${parts.fontFile.length}`, parts.fontFile);
 	stream(unicode, '', latin1(parts.toUnicode));
-	return id + 5;
+	if (includeCidSet) {
+		const set = new Uint8Array(Math.ceil(parts.widths.length / 8));
+		for (let cid = 0; cid < parts.widths.length; cid++)
+			set[cid >> 3] = (set[cid >> 3] ?? 0) | (0x80 >> (cid & 7));
+		stream(id + 5, '', set);
+	}
+	return id + (includeCidSet ? 6 : 5);
 }
 
 /** Assemble the PDF bytes for one or more pages. */
@@ -418,7 +457,7 @@ export function buildVectorPdf(
 		emit(packed);
 		emit('\nendstream\nendobj\n');
 	};
-	emit(`%PDF-${options.pdfA ? '1.7' : '1.4'}\n%\xe2\xe3\xcf\xd3\n`);
+	emit(`%PDF-${options.pdfA && options.pdfAPart !== 1 ? '1.7' : '1.4'}\n%\xe2\xe3\xcf\xd3\n`);
 	// 1 catalog, 2 page tree, 3 info; the rest from 4.
 	let next = 4;
 	const fontIds = new Map<string, number>();
@@ -482,7 +521,7 @@ export function buildVectorPdf(
 			if (!id) {
 				id = next;
 				embeddedIds.set(font, id);
-				next = writeEmbeddedFont(font, id, object, stream);
+				next = writeEmbeddedFont(font, id, object, stream, options.pdfAPart === 1);
 			}
 			fontEntries.push(`/${name} ${id} 0 R`);
 		}
@@ -531,9 +570,13 @@ export function buildVectorPdf(
 		const archiveLevel = options.pdfA ? (options.pdfALevel ?? pdfALevel(pages)) : undefined;
 		catalog += writeArchiveObjects(sink, options, date, options.language, {
 			...(archiveLevel ? { pdfA: archiveLevel } : {}),
+			...(options.pdfAPart ? { pdfAPart: options.pdfAPart } : {}),
 			...(options.pdfUa ? { pdfUa: true } : {}),
+			...(options.xmpExtensions ? { xmpExtensions: options.xmpExtensions } : {}),
 		});
 	}
+	if (options.pdfA && options.pdfAPart === 3 && options.attachments)
+		catalog += writeAssociatedFiles(sink, options.attachments, date);
 	const language =
 		options.language && /^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/.test(options.language)
 			? ` /Lang ${pdfLiteral(options.language)}`

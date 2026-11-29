@@ -158,6 +158,7 @@ describe('exportDocxPdf navigation and structure', () => {
 		// Standard fonts are not embedded, so the file says it does not conform.
 		expect(result.report.pdfA).toEqual({
 			conformant: false,
+			part: 2,
 			level: 'B',
 			issues: [expect.stringContaining('Calibri')],
 		});
@@ -169,7 +170,7 @@ describe('exportDocxPdf navigation and structure', () => {
 			pdfA: true,
 			fonts: [{ family: 'Synth', data: syntheticTrueType() }],
 		});
-		expect(conformant.report.pdfA).toEqual({ conformant: true, level: 'U', issues: [] });
+		expect(conformant.report.pdfA).toEqual({ conformant: true, part: 2, level: 'U', issues: [] });
 		expect(Buffer.from(conformant.bytes).toString('latin1')).toContain(
 			'<pdfaid:conformance>U</pdfaid:conformance>',
 		);

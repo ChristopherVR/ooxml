@@ -1,6 +1,7 @@
 // `ooxml-core/pdf/write`: the DOM-free vector PDF writer every product's "Save as PDF" paints into
 // (pages of vector paths and real text, embedded TrueType subsets, structure tags, PDF/A metadata).
 export * from './pdf-archive';
+export * from './pdf-attachments';
 export * from './pdf-blur-mask';
 export * from './pdf-cid-font';
 export * from './pdf-embedded-font';
@@ -21,4 +22,6 @@ export * from './pdf-svg-style';
 export * from './pdf-svg-text';
 export * from './pdf-svg-viewbox';
 export * from './pdf-text-layer-font';
+export * from './pdf-static-text';
+export * from './pdf-picture-resource';
 export * from './pdf-vector';
