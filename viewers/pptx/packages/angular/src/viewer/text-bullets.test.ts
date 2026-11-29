@@ -96,7 +96,7 @@ describe('angular picture bullet projection', () => {
 		} as PptxElementWithText as PptxElement;
 		expect(buildAngularParagraphs(scaled)[0].bulletStyle['fontSize']).toBe('10px');
 
-		// An explicit `a:buSzPts` is absolute and is left where the deck put it.
+		// An explicit `a:buSzPts` is absolute and is left where the deck put it: 12 pt is 16 px.
 		const sized: TextSegment = {
 			text: '• ',
 			style: { fontSize: 20 },
@@ -106,7 +106,7 @@ describe('angular picture bullet projection', () => {
 			...(scaled as unknown as PptxElementWithText),
 			textSegments: [sized, { text: 'Item', style: { fontSize: 20 } }],
 		} as PptxElementWithText as PptxElement;
-		expect(buildAngularParagraphs(sizedElement)[0].bulletStyle['fontSize']).toBe('12px');
+		expect(buildAngularParagraphs(sizedElement)[0].bulletStyle['fontSize']).toBe('16px');
 	});
 
 	it('retains an accessible glyph fallback for unresolved raw picture XML', () => {
