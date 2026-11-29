@@ -229,7 +229,7 @@ describe('PDF export of a private-use character in a text font without its file 
 	const px = 16 / 0.75;
 	const box = (pdf: string) => {
 		const m =
-			/ActualText <FEFF([0-9a-f]{4})>>> BDC\n([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re\n([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re\nf\*\nEMC/.exec(
+			/ActualText <FEFF([0-9a-f]{4})>>> BDC\n([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re\n([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re\nf\*\n(?:BT [^\n]*\n)?EMC/.exec(
 				pdf,
 			)!;
 		return m && { char: m[1], x: +m[2]!, y: +m[3]!, w: +m[4]!, h: +m[5]!, wall: +m[6]! - +m[2]! };
@@ -258,5 +258,50 @@ describe('PDF export of a private-use character in a text font without its file 
 			{ family: 'Times New Roman', data: syntheticTrueType() },
 		]);
 		expect(pdf).not.toContain('f*');
+	});
+
+	// Word 16 draws a question mark inside the box of Calibri, Cambria and Aptos. Without the font,
+	// Helvetica's is drawn to its measured ink (em, from the glyph's origin: left, right, bottom,
+	// top, from the soft mask of Word's PDF of U+E000 at 72 pt), inside the same marked span.
+	const mark = (pdf: string) => {
+		const m =
+			/ActualText <FEFF[0-9a-f]{4}>>> BDC\n[^\n]*re\n[^\n]*re\nf\*\nBT \/F\d+ ([\d.]+) Tf 1 0 0 -1 ([\d.]+) ([\d.]+) Tm 0 Tc 0 Tw ([\d.]+) Tz \(\?\) Tj ET 100 Tz\nEMC/.exec(
+				pdf,
+			);
+		if (!m) return undefined;
+		const [size, x, y, tz] = [+m[1]!, +m[2]!, +m[3]!, +m[4]! / 100];
+		// Helvetica's question mark spans 56..492 across and 0..727 up, per 1000 of its size.
+		return {
+			left: x + 0.056 * size * tz,
+			right: x + 0.492 * size * tz,
+			bottom: y,
+			top: y - 0.727 * size,
+		};
+	};
+	it.each([
+		['Calibri', 0.5067, 0.0217, [0.1383, 0.375, 0.0964, 0.5381]],
+		['Cambria', 0.6583, 0.0933, [0.1967, 0.4517, 0.1047, 0.5581]],
+		['Aptos', 0.4717, 0, [0.095, 0.375, 0.1797, 0.6231]],
+	] as const)(
+		"draws %s's question mark inside its box where Word has it",
+		async (family, adv, boxLeft, ink) => {
+			const pdf = await content(run(family), [], advance(adv));
+			const b = box(pdf)!;
+			const q = mark(pdf)!;
+			const cell = b.x - boxLeft * px;
+			const baseline =
+				b.y + b.h + (({ Aptos: 0.0713 } as Record<string, number>)[family] ?? 0) * px;
+			const em = (v: number) => v / px;
+			expect(em(q.left - cell)).toBeCloseTo(ink[0], 2);
+			expect(em(q.right - cell)).toBeCloseTo(ink[1], 2);
+			expect(em(baseline - q.bottom)).toBeCloseTo(ink[2], 2);
+			expect(em(baseline - q.top)).toBeCloseTo(ink[3], 2);
+			expect(pdf).toContain('(?) Tj');
+		},
+	);
+
+	it('draws no question mark in the box of Arial, Times New Roman or an unmeasured font', async () => {
+		for (const family of ['Arial', 'Times New Roman', 'Some Unknown Face'])
+			expect(mark(await content(run(family), [], advance(0.75)))).toBeUndefined();
 	});
 });

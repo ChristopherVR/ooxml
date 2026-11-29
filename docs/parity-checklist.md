@@ -1040,8 +1040,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       from Word 16's PDFs for Calibri, Cambria, Arial, Times New Roman, Segoe UI, Aptos, Courier
       New, Georgia, Verdana and Tahoma (numbers only; any other font takes Arial's), extractable
       as the character itself through `ActualText`. The true shape is not reproduced (Word draws
-      the font's own box as a soft-mask image, with a question mark inside it in Calibri,
-      Cambria and Aptos). A run that names an ASCII
+      the font's own box as a soft-mask image); inside the box of Calibri, Cambria and Aptos, where
+      Word draws a question mark, the export draws Helvetica's question mark scaled to the ink
+      Word measured (left, right, bottom and top in em, from the components of the soft mask in
+      Word 16's PDF of U+E000 at 72 pt; numbers only), inside the same `ActualText` span. A run that names an ASCII
       font alone (`w:rFonts w:ascii` without `w:hAnsi`) keeps the hAnsi font, literal or theme,
       that its styles and the document defaults give (`fontHAnsiInherited`, measured against
       Word 16). Open: the viewer leaves such characters to the browser's font fallback.

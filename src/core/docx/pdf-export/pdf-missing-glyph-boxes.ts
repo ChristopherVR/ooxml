@@ -18,7 +18,7 @@ const PRIVATE_USE = /^[-]$/u;
  * Glyph 0 of the common text fonts, in em, as numbers only (never outlines): Word 16 draws it as
  * an image of the font's own box, measured from its PDFs of U+E000 and U+F028 at 24 and 72 pt (the
  * advance, the box's left edge, width, bottom and height, and its wall). Calibri, Cambria and
- * Aptos also draw a question mark inside the box, which is not reproduced. Georgia, Verdana and
+ * Aptos also draw a question mark inside the box (`QUESTION_MARKS`). Georgia, Verdana and
  * Tahoma take the advance and box Word wrote for them, which are not their own .notdef.
  */
 const TEXT_BOXES: Readonly<Record<string, SymbolMissingGlyph>> = {
@@ -33,6 +33,20 @@ const TEXT_BOXES: Readonly<Record<string, SymbolMissingGlyph>> = {
 	verdana: { advance: 1, left: 0.125, width: 0.75, height: 0.75, wall: 0.065 },
 	tahoma: { advance: 1, left: 0.105, width: 0.54, height: 0.535, wall: 0.065 },
 };
+/**
+ * The question mark Word draws inside the box of Calibri, Cambria and Aptos: the ink's left, right,
+ * bottom and top in em, from the baseline, measured from the components of the soft mask in
+ * Word 16's PDFs of U+E000 at 72 pt (numbers only; the shape is the font's own, which is not
+ * reproduced). It is drawn here with the standard Helvetica question mark, scaled to that ink.
+ */
+const QUESTION_MARKS: Readonly<Record<string, readonly [number, number, number, number]>> = {
+	calibri: [0.1383, 0.375, 0.0964, 0.5381],
+	cambria: [0.1967, 0.4517, 0.1047, 0.5581],
+	aptos: [0.095, 0.375, 0.1797, 0.6231],
+};
+/** Helvetica's question mark (its AFM `B 56 0 492 727`): the ink's left, right, bottom, top in em. */
+const HELVETICA_QUESTION = [0.056, 0.492, 0, 0.727] as const;
+
 /** The box of a font that has no measurement here: Arial's, the plain box. */
 const DEFAULT_BOX = TEXT_BOXES['arial']!;
 
@@ -97,7 +111,8 @@ export function drawWithMissingGlyphs(
 				// The font's own proportions, stretched with the fragment to the width it was given.
 				const stretch = widthPx / count / (shape.advance * font.sizePx);
 				const em = font.sizePx;
-				const boxLeft = left + at * (widthPx / count) + shape.left * em * stretch;
+				const cell = left + at * (widthPx / count);
+				const boxLeft = cell + shape.left * em * stretch;
 				const boxWidth = shape.width * em * stretch;
 				const height = shape.height * em;
 				const wall = shape.wall * em;
@@ -109,6 +124,16 @@ export function drawWithMissingGlyphs(
 				page.rect(boxLeft, top, boxWidth, height);
 				page.rect(boxLeft + wallX, top + wall, boxWidth - 2 * wallX, height - 2 * wall);
 				page.op('f*');
+				const mark = QUESTION_MARKS[font.family.toLowerCase()];
+				if (mark) {
+					// Helvetica's question mark, stretched (`Tz`) and sized to the ink Word measured.
+					const [markLeft, markRight, markBottom, markTop] = mark;
+					const [hl, hr, , ht] = HELVETICA_QUESTION;
+					const size = ((markTop - markBottom) * em) / ht;
+					const scale = ((markRight - markLeft) * em * stretch) / ((hr - hl) * size);
+					const origin = cell + markLeft * em * stretch - hl * size * scale;
+					page.text('Helvetica', size, origin, y - markBottom * em, '?', { scale: scale * 100 });
+				}
 				page.op('EMC');
 			}
 		} else {
