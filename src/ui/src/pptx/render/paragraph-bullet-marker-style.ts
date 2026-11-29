@@ -10,6 +10,7 @@ import type { TextSegment } from 'ooxml-core/pptx';
 import { getSubstituteFontFamily } from 'ooxml-core/pptx';
 
 import type { ParagraphBulletResult } from './bullet-list';
+import { bulletMarkerFontSize } from './bullet-list';
 import { resolveFontItalic, resolveFontWeight, resolveGoogleFontsFace } from './font-weight-names';
 import type { RunStyle } from './text-run-style';
 
@@ -57,14 +58,8 @@ export function buildBulletMarkerStyle(
 		: 'normal';
 	// The marker shrinks with the body's autofit scale exactly as its runs do (an
 	// explicit `a:buSzPts` is an absolute size and stays put).
-	const runFontSize = firstSeg?.style?.fontSize;
-	if (typeof bullet.sizePts === 'number') {
-		bulletStyle.fontSize = `${bullet.sizePts}px`;
-	} else if (typeof bullet.sizePercent === 'number' && typeof runFontSize === 'number') {
-		bulletStyle.fontSize = `${runFontSize * fontScale * (bullet.sizePercent / 100)}px`;
-	} else if (fontScale !== 1 && typeof runFontSize === 'number') {
-		bulletStyle.fontSize = `${runFontSize * fontScale}px`;
-	}
+	const markerSize = bulletMarkerFontSize(bullet, firstSeg?.style?.fontSize, fontScale);
+	if (markerSize !== undefined) bulletStyle.fontSize = `${markerSize}px`;
 	// PowerPoint draws the marker at `marL + indent` and starts the text at
 	// `marL`, so the marker's box is exactly the hanging distance wide. Reserving
 	// it here is what makes the runs line up on the indent stop instead of butting

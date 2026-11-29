@@ -158,6 +158,17 @@ test.describe('print job', () => {
 		);
 	});
 
+	test('prints a bullet at its own size, colour and typeface', async ({ page }, testInfo) => {
+		const { tspans } = await printSvgTextDeck(page, testInfo.outputPath('svg-text.pptx'));
+
+		const arrow = tspans.find((tspan) => tspan.text.startsWith('\u2192'));
+		const text = tspans.find((tspan) => tspan.text.includes('Bulleted'));
+		expect(arrow?.fill, 'buClr').toBe('#FF0000');
+		expect(arrow?.family, 'buFont').toBe('Arial');
+		expect(arrow?.size, 'buSzPct is half the 32 pt text').toBeCloseTo((32 * (96 / 72)) / 2, 1);
+		expect(text?.fill, 'the text keeps its own colour').toBe('#0000FF');
+	});
+
 	test("carries the deck's embedded fonts into the vector print document", async ({ page }) => {
 		await page.context().addInitScript(() => {
 			window.print = () => {};

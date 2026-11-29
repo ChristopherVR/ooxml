@@ -2,6 +2,7 @@
 export {
 	resolvePictureBullet,
 	resolveParagraphBullet,
+	bulletMarkerFontSize,
 	bulletIndentPx,
 	resolveParagraphIndent,
 } from 'ooxml-core/pptx/editor/render/bullet-list';

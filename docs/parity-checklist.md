@@ -1502,6 +1502,14 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       so the symbol-range characters take the `a:sym` font (and `a:ea` and `a:cs` the East Asian and
       complex-script ones), then the symbol fallback applies to them. Evidence: "a:sym runs" in
       `SvgExporter.symbol.test.ts` and "prints a:sym text in its symbol face" in `print-job.spec.ts`.
+- [x] **P2** The SVG export (and so vector print, Zoom previews and the CLI) drew every bullet
+      at its first run's size, colour and typeface: `a:buSzPct`, `a:buSzPts`, `a:buClr` and `a:buFont`
+      were ignored, and `a:buClrTx` and `a:buFontTx` had nothing to follow. The exporter now gives each
+      marker its own size (`bulletMarkerFontSize`, shared with the screen), colour and typeface, or the
+      first run's when the bullet follows the text. The shared size also fixes `a:buSzPts` on screen:
+      it is points, and was painted as px (a 20 pt bullet drew 25% small). Evidence:
+      "bullet markers" in `SvgExporter.bullets.test.ts`, `bulletMarkerFontSize` in
+      `bullet-list.test.ts`, and "prints a bullet at its own size" in `print-job.spec.ts`.
 - [x] **P2** WordArt warps kept a removed host font's outlines until the page reloaded, and a new
       file for a face the outline cache already held did not repaint them (#446). The host fonts
       now swap their files in `GlyphOutlineFontCache` on every change (`unregisterFontBytes`,

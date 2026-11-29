@@ -1,7 +1,12 @@
 import type { TextSegment } from '../../index';
 import { describe, expect, it } from 'vitest';
 
-import { bulletIndentPx, resolveParagraphBullet, resolveParagraphIndent } from './bullet-list';
+import {
+	bulletIndentPx,
+	bulletMarkerFontSize,
+	resolveParagraphBullet,
+	resolveParagraphIndent,
+} from './bullet-list';
 
 function seg(overrides: Partial<TextSegment> = {}): TextSegment {
 	return { text: 'Hello', style: {}, ...overrides };
@@ -112,5 +117,21 @@ describe('resolveParagraphIndent', () => {
 	it('falls back to per-level indent when no explicit indent present', () => {
 		expect(resolveParagraphIndent(undefined, 2)).toStrictEqual({ marginLeftPx: 36 });
 		expect(resolveParagraphIndent(undefined, 0)).toStrictEqual({});
+	});
+});
+
+describe('bulletMarkerFontSize', () => {
+	it('converts a:buSzPts from points to px', () => {
+		expect(bulletMarkerFontSize({ sizePts: 18 }, 40)).toBe(24);
+	});
+
+	it('takes a:buSzPct of the first run, scaled by the autofit', () => {
+		expect(bulletMarkerFontSize({ sizePercent: 50 }, 40, 0.8)).toBe(16);
+	});
+
+	it('follows the text (or its autofit scale) when the bullet sets no size', () => {
+		expect(bulletMarkerFontSize({}, 40)).toBeUndefined();
+		expect(bulletMarkerFontSize({}, 40, 0.5)).toBe(20);
+		expect(bulletMarkerFontSize({}, undefined, 0.5)).toBeUndefined();
 	});
 });

@@ -19,3 +19,24 @@ describe('buildBulletMarkerStyle typeface', () => {
 		expect(buildBulletMarkerStyle(bullet('Lato'), undefined, 1, undefined).fontFamily).toBe('Lato');
 	});
 });
+
+describe('buildBulletMarkerStyle size', () => {
+	const run = { text: 'Item', style: { fontSize: 24 } };
+	const sized = (fields: { sizePts?: number; sizePercent?: number }) =>
+		buildBulletMarkerStyle({ ...bullet(), ...fields }, run, 1, undefined).fontSize;
+
+	it('draws a:buSzPts in points, 96 px to the inch like the run sizes', () => {
+		expect(sized({ sizePts: 9 })).toBe('12px');
+	});
+
+	it('draws a:buSzPct as a share of the first run', () => {
+		expect(sized({ sizePercent: 50 })).toBe('12px');
+	});
+
+	it('follows an autofit scale unless the size is absolute', () => {
+		const scaled = (fields: { sizePts?: number }) =>
+			buildBulletMarkerStyle({ ...bullet(), ...fields }, run, 0.5, undefined).fontSize;
+		expect(scaled({})).toBe('12px');
+		expect(scaled({ sizePts: 18 })).toBe('24px');
+	});
+});
