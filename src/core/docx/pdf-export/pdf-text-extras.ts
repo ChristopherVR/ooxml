@@ -6,3 +6,4 @@ export * from './pdf-leader';
 export * from './pdf-missing-glyph-boxes';
 export * from './word-symbol-code';
 export * from './pdf-word-baseline';
+export * from './pdf-word-advances';

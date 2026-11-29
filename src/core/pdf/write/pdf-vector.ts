@@ -87,6 +87,11 @@ export interface PdfTextSpacing {
 	 * rounding the error still left, so no horizontal scaling is needed to fit a kerned run.
 	 */
 	kerning?: readonly number[];
+	/**
+	 * Embedded text only: explicit `TJ` offsets in 1/1000 em after each character, replacing
+	 * `drawSize` size corrections, pair kerning and word spacing.
+	 */
+	adjustments?: readonly number[];
 }
 
 /**
@@ -251,22 +256,24 @@ export class PdfVectorPage {
 		const drawSize = spacing.drawSize ?? size;
 		const word = spacing.word ? -(spacing.word * 1000) / drawSize : 0;
 		const chars = [...text];
+		const adjustments = spacing.adjustments;
 		const corrections =
-			drawSize === size
+			adjustments || drawSize === size
 				? undefined
 				: sizeCorrections(
 						chars.map((char) => Math.round(font.width(char) * 1000)),
 						size,
 						drawSize,
 					);
-		const kerning = spacing.kerning ? wholeOffsets(spacing.kerning) : undefined;
+		const kerning = adjustments || !spacing.kerning ? undefined : wholeOffsets(spacing.kerning);
 		const parts: string[] = [];
 		let run = '';
 		chars.forEach((char, index) => {
 			run +=
 				spacing.glyph === undefined ? font.encode(char) : font.encodeGlyph!(spacing.glyph, char);
-			const offset =
-				(corrections?.[index] ?? 0) + (kerning?.[index] ?? 0) + (char === ' ' ? word : 0);
+			const offset = adjustments
+				? (adjustments[index] ?? 0)
+				: (corrections?.[index] ?? 0) + (kerning?.[index] ?? 0) + (char === ' ' ? word : 0);
 			if (!offset) return;
 			parts.push(`<${run}>`, num(offset));
 			run = '';

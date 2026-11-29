@@ -65,6 +65,7 @@ describe('exportDocxPdf with w:kern', () => {
 		const want = expectedX(false);
 		const origin = line.x[0]!;
 		const errors = line.x.map((x, index) => x - origin - (want[index]! - want[0]!));
-		expect(Math.max(...errors.map(Math.abs))).toBeLessThan(0.05);
+		// Unkerned text follows Word's 1/600 inch device-row grid (#382), within ~1 row of nominal.
+		expect(Math.max(...errors.map(Math.abs))).toBeLessThan(0.15);
 	});
 });

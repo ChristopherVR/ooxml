@@ -33,7 +33,7 @@ export type DocxPdfSymbolTables = Pick<
 	'symbolFontBytes' | 'symbolTextToUnicode' | 'symbolMissingGlyph'
 >;
 import { cssRgba } from './pdf-css-color';
-import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
+import type { PdfTextSpacing, PdfVectorPage } from '../../pdf/write/pdf-vector';
 import { paintContentControlTag } from './pdf-content-control-tag';
 import type { DocxPdfReportBuilder } from './pdf-report';
 import { smallCapsRuns } from '../caps-display';
@@ -89,6 +89,7 @@ export class DocxPdfText {
 	origin: Parameters<typeof import('../layout/leader-origin').leaderOriginPx> | undefined;
 	/** The x of the paragraph being drawn, in the space text is drawn in. */
 	paragraphXPx = 0;
+	#line: LayoutLine | undefined;
 	constructor(
 		readonly fonts: PdfFontSet,
 		readonly measurer: TextMeasurer,
@@ -139,6 +140,7 @@ export class DocxPdfText {
 		lineTop: number,
 		gapPx = 0,
 	): void {
+		this.#line = line;
 		const font = this.#font(fragment);
 		// Word puts baselines on whole 1/600 inch steps of the space the text is drawn in.
 		const baseline = this.#wordBaseline(fragment, line, lineTop);
@@ -192,14 +194,14 @@ export class DocxPdfText {
 	 */
 	#wordBaseline(fragment: LayoutFragment, line: LayoutLine, lineTop: number): number {
 		const baseline = this.baseline(fragment, line, lineTop);
-		const grid = this.leaders;
-		if (!grid || line.baselinePx === undefined || line.extraBelowPx || fragment.contentControlTag)
-			return wordPdfPx(baseline);
-		const shift = baseline - (lineTop + line.baselinePx);
-		const ruled = grid.wordBaselinePx(lineTop, line.heightPx, line.baselinePx);
-		return grid.wordPdfPageBaselinePx(
-			Math.abs(shift) < 1e-6 ? ruled : wordPdfPx(ruled + shift),
-			this.pageHeightPx,
+		return (
+			this.leaders?.wordFragmentBaselinePx(
+				baseline,
+				line,
+				lineTop,
+				fragment.contentControlTag,
+				this.pageHeightPx,
+			) ?? wordPdfPx(baseline)
 		);
 	}
 
@@ -339,7 +341,7 @@ export class DocxPdfText {
 				if (pen) page.strokeColor(pen.r, pen.g, pen.b);
 				page.lineStyle(drawPx * SYNTHETIC_BOLD_EM, 0, 0);
 			}
-			const options = {
+			const options: PdfTextSpacing = {
 				...(embolden ? { emboldened: true } : {}),
 				character: spacing,
 				...(kerning?.some(Boolean) ? { kerning } : {}),
@@ -350,7 +352,8 @@ export class DocxPdfText {
 				...(space ? { word: wordSpacing(scale, embedded.width(' ') * sizePx) } : {}),
 			};
 			const shown = space ? `${text} ` : text;
-			// A colour glyph (COLR/CPAL) is drawn as its coloured layers, never as the base outline.
+			x =
+				this.leaders?.applyWordPlacement(this.#line, fragment, x, shown, options, this.fonts) ?? x;
 			// A colour glyph (COLR/CPAL) is drawn as its coloured layers, never as the base outline.
 			if (
 				!this.colour?.drawColourText(page, embedded, sizePx, x, y, shown, options, fragment.color)

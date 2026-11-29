@@ -51,6 +51,7 @@ export function compressTagLine(fragments: LayoutFragment[], widthPx: number): L
 		return {
 			...placed,
 			widthPx: fragment.widthPx - px,
+			...(cut > 0 && { tagCut: { level, tail: cut - level * n } }),
 			...(fragment.text !== ' ' && {
 				characterSpacingPx: (fragment.characterSpacingPx ?? 0) - px / n,
 			}),

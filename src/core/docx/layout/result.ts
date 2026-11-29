@@ -36,6 +36,8 @@ export interface LayoutFragment {
 	boxHeightPx?: number;
 	/** A tab's leader fill (dots, hyphens, a line…) drawn across its width. */
 	leader?: 'dot' | 'hyphen' | 'underscore' | 'heavy' | 'middleDot';
+	/** Whole 1/600 inch rows cut per glyph on an overfull tag line (`tag-line-compress.ts`, #415). */
+	tagCut?: { level: number; tail: number };
 }
 
 /** One visual line of a paragraph, positioned within its block's box. */
@@ -52,6 +54,8 @@ export interface LayoutLine {
 	 * past the bottom margin on the last line of a page or column.
 	 */
 	extraBelowPx?: number;
+	/** Space after the paragraph on its final line, for Word's baseline grid (#382). */
+	spaceAfterPx?: number;
 	/** Character range within the paragraph's concatenated run text, for hit-testing. */
 	sourceStart: number;
 	sourceEnd: number;

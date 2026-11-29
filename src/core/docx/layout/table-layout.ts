@@ -51,6 +51,8 @@ export function stackParagraphs(
 		y += layout.spacingBeforePx;
 		const top = y;
 		const lines = layout.lines.map((line) => ({ ...line }));
+		if (layout.spacingAfterPx > 0 && lines.length)
+			lines[lines.length - 1]!.spaceAfterPx = layout.spacingAfterPx;
 		boxes.push({
 			kind: 'paragraph',
 			blockId: paragraph.id,

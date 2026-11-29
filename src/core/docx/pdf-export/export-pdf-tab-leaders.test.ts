@@ -34,7 +34,10 @@ describe('exportDocxPdf dot tab leaders (#396)', async () => {
 	const leaders = [
 		...ops.matchAll(/BT \/\w+ [\d.]+ Tf 1 0 0 -1 ([\d.]+) [\d.]+ Tm[^[]*\[([^\]]*)\] TJ ET/g),
 	]
-		.map(([, x, array]) => ({ x: Number(x), glyphs: array!.match(/<[0-9a-f]{4}>/g)! }))
+		.map(([, x, array]) => ({
+			x: Number(x),
+			glyphs: array!.match(/<[0-9a-f]+>/g)!.flatMap((hex) => hex.slice(1, -1).match(/.{4}/g)!),
+		}))
 		.filter(({ glyphs }) => glyphs.length > 20 && new Set(glyphs).size === 1)
 		.map(({ x, glyphs }) => ({ x, dots: glyphs.length }));
 

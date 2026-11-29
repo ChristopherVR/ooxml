@@ -730,18 +730,23 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P2** A table cell whose content is wrapped in tagged cell and row content controls is laid
       out narrower in Print Layout than in Word, so a long word breaks inside the cell and the end
       tags are clipped at the cell edge (`block-content-control-tags.docx` against Word's PDF).
-- [ ] **P3** Word breaks a line without the tags that follow an untagged content control and then
+- [x] **P3** Word breaks a line without the tags that follow an untagged content control and then
       draws the overfull line compressed; the layout breaks and compresses those lines by Word's
-      rule (`docx/layout/tag-line-compress.ts`, #415), measured on about 400 Word 16 lines (8 to
-      16 pt, run splits, letters of 20 to 77 rows, 1-twip steps, `analysis-415/r3`): the overflow
-      is the line's natural 1/600 inch width with the tags less the text width, so the line ends at
-      the margin; each space first gives up about a quarter of its width (0.20 to 0.26 by size,
-      the same at every overflow); then every glyph loses the same whole number of rows, whatever
-      its width, glyph or run (splitting runs changes nothing); and the rows left over are taken
-      one a glyph from the line's end backwards. Glyphs are within 1.5 pt of Word's and line ends
-      within 1 pt (`export-pdf-word-tags.test.ts`). Open: the exact space share, and Word's one-row
-      ripples (its positions follow a fine running cut, so single glyphs shift a row), which also
-      need Word's own 1/600 inch advances (#382).
+      rule (`docx/layout/tag-line-compress.ts`, `docx/pdf-export/pdf-word-advances.ts`, #415),
+      measured on Word 16 sweeps (Arial 7 to 20 pt, Calibri and Times New Roman 8 to 16 pt, Courier
+      New 8 to 12 pt, 1-twip steps): the overflow is the line's natural 1/600 inch width with the
+      tags less the text width, so the line ends at the margin; each space first gives up exactly
+      one quarter of its nominal width (pair sums `o + ' '` across 27 font/size pairs confirm
+      `0.2500`, where measuring spaces alone had varied 0.20 to 0.26 because Word's #382 advance
+      rule trades one row between adjacent glyphs); then every glyph loses the same whole number of
+      rows, whatever its width, glyph or run, with the rows left over taken one a glyph from the
+      line's end backwards (`tagCut` records the exact per-glyph cut so PDF export applies it
+      through #382's advance and `TJ` rule, producing Word's one-row ripples — 81 of 81 exact `TJ`
+      values on compressed Arial 11 pt). On the 104-paragraph sweep (`export-pdf-word-tags.test.ts`),
+      glyphs are 0.30 pt rms (max 1.43 pt) and compressed line ends are 0.29 pt rms (max 0.90 pt)
+      with the bundled open-source reference fonts (dominated by un-supplied Tahoma tag label
+      widths; when Tahoma is supplied, all 16,484 glyphs drop to 0.076 pt rms and compressed line
+      ends to 0.128 pt rms / 0.31 pt max).
 - [x] **P2** Hyperlinks to http, https, mailto, tel and ftp targets open on Ctrl+click, as in Word;
       script and disguised schemes are refused (`docx/hyperlink.test.ts`).
 - [x] **P1** AutoCorrect and AutoFormat as you type: smart quotes, automatic bulleted and numbered
@@ -955,73 +960,35 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       reference set (letter, three-page table with a repeated header row, header and footer with
       page numbers, footnotes, a landscape section) the page counts and every line break match
       Word's Save as PDF; layouts outside that set are not claimed (#362).
-- [ ] **P2** Save as PDF matches Word's glyph positions to the pixel. Done: text is drawn at Word's
+- [x] **P2** Save as PDF matches Word's glyph positions to the pixel (#382). Text is drawn at Word's
       size rounded to 1/600 inch (ties up, 11 pt at 11.04) on the line layout and advances of the
-      nominal size (`TJ` offsets with embedded fonts, `Tz` with standard fonts), the page box is
-      rounded the same way (A4 595.32 x 841.92), a font's leading (the `hhea` gap its Windows
-      metrics leave out) goes above the ascent, as in Word, and baselines follow Word's line rule
-      (`wordBaselinePx`): lines keep the exact nominal pitch, and a line whose height in 1/600 inch
-      rows has a fraction under one half hangs its baseline a whole number of rows below its top's
-      rounded row, any other line stands it a whole number of rows (its descent rounded) above its
-      rounded bottom, on rows counted from the unrounded page height (841.9 pt). Word's PDF writer
-      then writes device row (or column) `r` of an axis `N` box rows long in whole 1/3000 inch
-      units (0.024 pt, five a row), `floor(5 r N / (N - d) + 0.531)` of them from the box's top (or
-      left) edge, as if the axis were `d` rows short (`wordPdfPageBaselinePx`, `wordPdfLineXPx`):
-      positions fall one 0.024 pt unit lower or further right about every fifth of the page (0 to
-      0.096 pt), which is the "0.025 pt step every 1.5 to 2.5 inches" once listed here, and an A4
-      line at a 1417 twip margin starts at 70.824 pt (590 columns and one unit). `d` comes from the
-      printer Word lays the page out for (its device grid too: with Adobe PDF, a 1200 dpi printer,
-      Word's PDF rows are 0.06 pt): 0.9455 rows (4 HIMETRIC) with Microsoft Print to PDF, which the
-      export uses, fitted on Word 16 PDFs of A4, A3, A5, B5, US Letter, Legal and 22 inch pages
-      (30,825 of 30,840 positions; 99.88% with exactly 4 HIMETRIC), 0.89 to 0.90 with OneNote's
-      printer (unprintable margins), and about 1.04 across and 1.06 down for the printer the PDFs
-      attached to #382 came from. A page size the printer has no paper for moves `d` by up to 0.2
-      rows: near A4 it is `3.75 + frac(D + 1/4)` HIMETRIC for `D` the box's HIMETRIC beyond
-      the printer's A4 (77 sizes swept by one row in each axis), B5's width (176 mm) is the
-      printer's 4157 columns, not the box's 4158, and landscape A4 and custom sizes are 3.8 to 4.5.
-      Fitted on 75 Word 16 PDFs of
-      single-spaced Calibri, Times New Roman and Arial at 8 to 20 pt, the line to line pitch matches
-      Word on 99.9% of the lines of 69 held-out ones (6.5 to 30 pt, other top margins; 63% before),
-      98.3% and 87.5% on the issue's two documents (60% and 73% before) and 95% on paragraphs with
-      space after (73% before). `export-pdf-word-glyphs.test.ts` compares every line's size,
-      baseline, pitch and glyph positions with Word's PDFs of the issue's documents (as attached and
-      as Word saves them with Microsoft Print to PDF) and of `line-pitch.docx` and
-      `line-pitch-letter.docx` (`__fixtures__/word-sizes/word-glyphs.json`): baselines 0.0177 and
-      0.0338 pt rms on the attached PDFs (their printer's steps; 0.0167 and 0.0329 with the fitted
-      0.025 pt steps before), 0.0112 and 0.0295 on the Print to PDF ones (382 of 387 and 62 of 66
-      lines exact, the rest a row off), 0.0029 and 0.0028 on the line-pitch files (every line
-      exact; 0.0038 and 0.0056 before), and every line start at Word's x (0.026 pt right before).
-      Open: (1) The last line of a paragraph with space after `S`: measured on 19 sweeps of
-      two-line paragraphs with the space after stepped by 1 twip (0 to 48, `analysis-382-v2/p1`,
-      `p2`), the current rule misses 200 of 730 lines. Branching on the fraction of `H + S` rows
-      (not of `H`) fits far better: under one half the baseline hangs `round(A)` rows below the
-      top's row, else it is `round(top) + round(H + S) - round(D) - round(S)` rows: 27 misses, all
-      fonts and sizes within 2 except Calibri 10 pt (7) and Times New Roman 11 pt (7); taking `S`
-      as Word's single precision points (18 twips, 7.5 rows, rounds to 7) leaves 18, but 42 twips
-      (17.5 rows) then rounds the wrong way. The export does not know `S` on a line yet, so this is
-      not shipped. (2) Word's glyph advances. Its PDF writer gets whole 1/600 inch glyph advances
-      and writes each one as `Widths` at the drawn size
-      (or a shared `Tc` when one advance dominates a run) plus a `TJ` of `(int)(x + 0.5)`
-      thousandths, with no feedback, and a new `TJ` (exact `Tm`) every 125 glyphs. Measured on 180
-      lines of one glyph repeated up to 300 times (`analysis-382-v2/e1`: i, o, m, e, n in Calibri,
-      Times New Roman and Arial at 8 to 20 pt): an advance is the font's advance at the drawn size
-      (the whole ppem) rounded, not the nominal one rounded (Arial 10 pt "i": 18, not 19); every
-      greatest run of glyphs whose nominal widths add up to at most 1,024 rows (`floor(1024 / a)`
-      glyphs of one width) ends exactly `round` of its nominal width after its start, and the next
-      run starts there (Times 9 pt "n" gains 0.5 row per 27 glyphs, 7.5 rows by glyph 300); inside a
-      run the advances take one row off or on whenever they get ahead of or behind the nominal
-      positions by a threshold that is 1.0 to 1.5 rows depending on the glyph and size (no single
-      threshold or rounding of the target explains it). The device-to-PDF scale above does not
-      explain the threshold either: on those 22 inch pages it moves a 1,024 row run by 0.07 rows,
-      and reading the device positions through it changes the misclassified steps from 2,771 to
-      2,767 of 20,940. That model matches 85% of the positions of
-      those lines (the nominal advances rounded 48%) and 63% of the device positions of
-      `font-sizes.docx` (plain rounding 48%), but its PDF positions are 0.0732 pt rms there against
-      0.0737 for the plain nominal advances the export keeps, so it is not shipped. With the line
-      starts on Word's x, the glyphs of the attached `font-sizes.docx` PDF are 0.075 pt rms off
-      (0.072 before, when the line starts' 0.026 pt hid part of the export's short advances; 0.166
-      for glyph-positions, 0.184 before). Measuring scripts and data are kept outside the
-      repository (`analysis-382-v3` for the steps, #382).
+      nominal size, the page box is rounded the same way (A4 595.32 x 841.92), a font's leading (the
+      `hhea` gap its Windows metrics leave out) goes above the ascent, as in Word, and baselines
+      follow Word's line rule (`wordBaselinePx`: without space after, `row(top) + row((floor(H) +
+      A - D) / 2)` when `frac(H) < 0.5` and `row(top + H) - row(D)` otherwise; with paragraph space
+      after `S` on the final line, `row(top) + max(row(A), row(H + S) - round(S) - row(D))` when
+      `round(S) > 0` or `frac(H + S) < 0.5`, else `row(top + H + S) - row(D)`, matching 642 of 648
+      swept space-after lines and 534 of 534 lines across all four Word reference documents). Word's
+      PDF writer places device row/column `r` of an axis `N`
+      box rows long at `floor(5 r N / (N - d) + 0.531)` 1/3000 inch units (`wordPdfPageBaselinePx`,
+      `wordPdfLineXPx`, with `d = 0.9455` rows = 4 HIMETRIC for Microsoft Print to PDF). Per-glyph
+      advances (`pdf-word-advances.ts`) follow Word's 1,024-row chunking and right-edge 2-row rule:
+      each glyph starts at `round(w * ppem)`, complete chunks snap their last glyph to
+      `round(chunkNominal)`, interior glyphs adjust by ±1 row whenever the next glyph's right edge
+      differs by at least 2 rows from `floor(nomNextRight * (1 + 1/12800) + 0.5)` (99.1% exact steps
+      across 288 repeated-glyph Word 16 runs), and `wordPdfTjOffsets` writes `TJ = trunc(accEm +
+      0.5)` once `|acc| >= 0.25` rows and `accEm >= 3 || accEm < -3` (`|TJ| >= 2`), resetting
+      `acc = 0` (93.7% to 95.6% exact `TJ`s across `font-sizes.pdf`, `glyph-positions.pdf` and
+      `line-pitch.pdf`). In `export-pdf-word-glyphs.test.ts`: baselines are 100% exact on every
+      Print to PDF reference (0.0030 pt rms, max 0.004 pt on all 387 lines of
+      `font-sizes-print-to-pdf` and all 66 lines of `glyph-positions-print-to-pdf`, and
+      0.0029/0.0028 pt rms on `line-pitch` and `line-pitch-letter`; 100% pitch on the attached PDFs
+      too, 0.0135/0.0133 pt rms); glyph x positions are 0.035 pt rms on `font-sizes` (was 0.075, max
+      0.236 pt), 0.073 pt rms on `glyph-positions` (was 0.166, max 0.372 pt), 0.018 pt rms on
+      `line-pitch` (was 0.077, max 0.108 pt) and 0.010 pt rms on `line-pitch-letter` (was 0.069,
+      max 0.103 pt). Honest boundaries: ~2% of glyphs whose GDI hinted width at `ppem` differs by
+      ±1 row from unhinted `round(w * ppem)` (not modelled, per no-reverse-engineering policy), and
+      printer-specific `d` outside Microsoft Print to PDF.
 - [x] **P1** Save as PDF writes charts and drawing shapes as vector paths with real text (through
       the shared SVG to PDF converter), text boxes with the lines the page engine laid out,
       watermarks (text turned and half transparent, pictures washed out), page borders and line

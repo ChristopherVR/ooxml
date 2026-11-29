@@ -1,0 +1,335 @@
+/**
+ * Word 16's per-glyph 1/600 inch advances and PDF `TJ` writer rule (issues #382 and #415).
+ * Loaded with the PDF export's text extras (`pdf-text-extras`), not with the eager entry. DOM-free.
+ */
+import {
+	DEFAULT_FONT_SIZE_PT,
+	kerningMode,
+	type LayoutFragment,
+	type LayoutLine,
+} from '../layout/index';
+import type { PdfCidFont } from '../../pdf/write/pdf-cid-font';
+import type { PdfFontSet } from '../../pdf/write/pdf-embedded-font';
+import type { PdfTextSpacing } from '../../pdf/write/pdf-vector';
+import { encodeWinAnsi } from '../../pdf/write/pdf-fonts';
+import { isSymbolEncodedFont } from '../../text/index';
+import { wordPdfPx } from './pdf-units';
+
+/** 1/600 inch device rows per CSS pixel. */
+const ROWS_PER_PX = 600 / 96;
+const ROW_PX = 96 / 600;
+const CHUNK_ROWS = 1024;
+/** Constant horizontal slope Word applies to the chunk-local nominal target (fitted on 22" & A4). */
+const CHUNK_SLOPE = 1 / 12800;
+/** Minimum accumulated pen error, in 1/600 inch rows (0.03 pt = 1/2400"), before Word emits `TJ`. */
+const TJ_THRESHOLD_ROWS = 0.25;
+const DEFAULT_FAMILY = 'Calibri';
+
+const row = (value: number) => Math.floor(value + 0.5 + 1e-9);
+const cleanText = (text: string) => text.replace(/[\t\n\r]/g, ' ').replaceAll('\uFE0F', '');
+
+/**
+ * Word 16's integer 1/600 inch glyph advances for a contiguous run of glyphs (issue #382).
+ *
+ * Each glyph starts with `baseRows[i]` (its advance at the drawn ppem rounded to whole rows).
+ * Glyphs are grouped into maximal chunks whose `nominalRows` sum to at most 1,024 rows:
+ * - Inside a chunk (`i < chunkEnd - 1`), Word checks the next glyph's right edge against the
+ *   chunk's nominal right edge (`x + base[i] + base[i+1] - floor((nom + nom[i] + nom[i+1]) *
+ *   (1 + 1/12800) + 0.5)`): if `>= 2` it takes 1 row off `adv[i]`; if `<= -2` it adds 1 row.
+ * - At the end of a complete chunk (`chunkEnd < n`), the last glyph absorbs the remainder so the
+ *   chunk ends at `round(sum(nominalRows))`, and the next chunk restarts from 0.
+ * - The final glyph of a trailing incomplete chunk keeps `baseRows[i]`.
+ */
+export function wordGlyphAdvances(
+	nominalRows: readonly number[],
+	baseRows: readonly number[],
+): number[] {
+	const count = nominalRows.length;
+	const advances = baseRows.slice();
+	let chunkStart = 0;
+	while (chunkStart < count) {
+		let chunkNominal = 0;
+		let chunkEnd = chunkStart;
+		while (chunkEnd < count) {
+			const nextNominal = nominalRows[chunkEnd]!;
+			if (chunkEnd > chunkStart && chunkNominal + nextNominal > CHUNK_ROWS) break;
+			chunkNominal += nextNominal;
+			chunkEnd++;
+		}
+		let x = 0;
+		let nom = 0;
+		for (let i = chunkStart; i < chunkEnd; i++) {
+			const base = baseRows[i]!;
+			if (i < chunkEnd - 1) {
+				const target = Math.floor(
+					(nom + nominalRows[i]! + nominalRows[i + 1]!) * (1 + CHUNK_SLOPE) + 0.5,
+				);
+				const error = x + base + baseRows[i + 1]! - target;
+				advances[i] = error >= 2 ? base - 1 : error <= -2 ? base + 1 : base;
+			} else if (chunkEnd < count) {
+				advances[i] = Math.round(chunkNominal) - x;
+			}
+			x += advances[i]!;
+			nom += nominalRows[i]!;
+		}
+		chunkStart = chunkEnd;
+	}
+	return advances;
+}
+
+/**
+ * Word 16's PDF `TJ` offsets (in whole thousandths of an em) for a run drawn at `drawSizePx`
+ * whose target device advances are `advanceRows` (1/600 inch rows) and whose PDF `/W` advances are
+ * `widthsEm` (1/1000 em). Word accumulates the drift in rows; once `|acc| >= 0.25` rows (0.03 pt)
+ * and `cand = trunc(accEm + 0.5)` has `|cand| >= 2`, it writes `cand` and resets `acc = 0`.
+ */
+export function wordPdfTjOffsets(
+	advanceRows: readonly number[],
+	widthsEm: readonly number[],
+	drawSizePx: number,
+): { offsets: number[]; penDeltaPx: number } {
+	const offsets: number[] = [];
+	let accRows = 0;
+	let penDeltaPx = 0;
+	for (let i = 0; i < advanceRows.length; i++) {
+		const widthPx = (widthsEm[i]! / 1000) * drawSizePx;
+		accRows += widthPx * ROWS_PER_PX - advanceRows[i]!;
+		let tj = 0;
+		if (Math.abs(accRows) >= TJ_THRESHOLD_ROWS) {
+			const accEm = (accRows / ROWS_PER_PX / drawSizePx) * 1000;
+			const candidate = Math.trunc(accEm + 0.5);
+			if ((accEm >= 3 || accEm < -3) && Math.abs(candidate) >= 2) {
+				tj = candidate;
+				accRows = 0;
+			}
+		}
+		offsets.push(tj);
+		penDeltaPx += widthPx - (tj / 1000) * drawSizePx;
+	}
+	return { offsets, penDeltaPx };
+}
+
+/** Planned Word-grid placement for one drawn fragment on a line. */
+export interface WordFragmentPlacement {
+	xPx: number;
+	adjustments: number[];
+	characterSpacingPx: number;
+}
+
+interface PendingWord {
+	key: number;
+	startGlyph: number;
+	glyphCount: number;
+	characterSpacingPx: number;
+}
+
+const fragmentKey = (xPx: number) => Math.round(xPx * 1000);
+
+function baseCharacterSpacing(fragment: LayoutFragment, length: number): number {
+	const spacing = fragment.characterSpacingPx ?? 0;
+	if (!fragment.tagCut || !length) return spacing;
+	const { level, tail } = fragment.tagCut;
+	return spacing + ((level * length + tail) * ROW_PX) / length;
+}
+
+function resolveEligibleFont(
+	fragment: LayoutFragment,
+	text: string,
+	fonts: PdfFontSet,
+): { font: PdfCidFont; sizePx: number } | undefined {
+	if (
+		fragment.contentControlTag ||
+		fragment.object ||
+		fragment.leader ||
+		fragment.smallCaps ||
+		fragment.script ||
+		(fragment.textScalePercent !== undefined && Math.abs(fragment.textScalePercent - 100) > 1e-6)
+	)
+		return undefined;
+	const family = fragment.fontFamily ?? DEFAULT_FAMILY;
+	const bold = !!fragment.bold;
+	const italic = !!fragment.italic;
+	if (isSymbolEncodedFont(family) && !fonts.pick(family, bold, italic, text)) return undefined;
+	const ascii = encodeWinAnsi(text);
+	if (!fonts.prefers(family) && ascii !== undefined) return undefined;
+	const font = fonts.pick(family, bold, italic, text);
+	if (!font) return undefined;
+	if (kerningMode(fragment.kerningThresholdPt, fragment.fontSizePt) === 'normal' && font.kern) {
+		const chars = [...text];
+		for (let i = 0; i < chars.length - 1; i++)
+			if (font.kern(chars[i]!, chars[i + 1]!)) return undefined;
+	}
+	const sizePt = fragment.fontSizePt ?? DEFAULT_FONT_SIZE_PT;
+	const sizePx = (sizePt * 96) / 72;
+	const length = [...text].length;
+	const spacing = fragment.characterSpacingPx ?? 0;
+	const baseSpacing = baseCharacterSpacing(fragment, length);
+	if (Math.abs(baseSpacing) > 1e-6) return undefined;
+	const natural = font.width(text) * sizePx;
+	const target = fragment.widthPx - (fragment.kernAfterPx ?? 0) - spacing * length;
+	if (!(natural > 0) || Math.abs(target / natural - 1) > 1e-3) return undefined;
+	return { font, sizePx };
+}
+
+function planLine(
+	line: LayoutLine,
+	lineOriginXPx: number,
+	fonts: PdfFontSet,
+): Map<number, WordFragmentPlacement> {
+	const placements = new Map<number, WordFragmentPlacement>();
+	const fragments = line.fragments;
+	let runFont: PdfCidFont | undefined;
+	let runSizePx = 0;
+	let runStartXPx = 0;
+	let runEndLayoutXPx = 0;
+	let runNominal: number[] = [];
+	let runBase: number[] = [];
+	let runCut: number[] = [];
+	let runWidthEm: number[] = [];
+	let runWords: PendingWord[] = [];
+
+	const flush = () => {
+		if (!runWords.length) return;
+		const drawPx = wordPdfPx(runSizePx);
+		const advances = wordGlyphAdvances(runNominal, runBase);
+		for (let i = 0; i < advances.length; i++) advances[i] = advances[i]! - runCut[i]!;
+		const { offsets } = wordPdfTjOffsets(advances, runWidthEm, drawPx);
+		let penPx = runStartXPx;
+		let cursor = 0;
+		for (const word of runWords) {
+			while (cursor < word.startGlyph) {
+				penPx += (runWidthEm[cursor]! / 1000) * drawPx - (offsets[cursor]! / 1000) * drawPx;
+				cursor++;
+			}
+			const startX = penPx;
+			const slice = offsets.slice(word.startGlyph, word.startGlyph + word.glyphCount);
+			for (let i = 0; i < word.glyphCount; i++) {
+				const idx = word.startGlyph + i;
+				penPx += (runWidthEm[idx]! / 1000) * drawPx - (offsets[idx]! / 1000) * drawPx;
+			}
+			cursor = word.startGlyph + word.glyphCount;
+			placements.set(word.key, {
+				xPx: startX,
+				adjustments: slice,
+				characterSpacingPx: word.characterSpacingPx,
+			});
+		}
+		runFont = undefined;
+		runNominal = [];
+		runBase = [];
+		runCut = [];
+		runWidthEm = [];
+		runWords = [];
+	};
+
+	for (let index = 0; index < fragments.length; index++) {
+		const fragment = fragments[index]!;
+		const text = cleanText(fragment.text);
+		if (!text.trim()) {
+			flush();
+			continue;
+		}
+		const resolved = resolveEligibleFont(fragment, text, fonts);
+		if (!resolved) {
+			flush();
+			continue;
+		}
+		const { font, sizePx } = resolved;
+		if (
+			runFont !== font ||
+			Math.abs(runSizePx - sizePx) > 1e-6 ||
+			Math.abs(fragment.xPx - runEndLayoutXPx) > 0.05
+		) {
+			flush();
+			runFont = font;
+			runSizePx = sizePx;
+			runStartXPx = lineOriginXPx + fragment.xPx;
+		}
+		const ppem = row(sizePx * ROWS_PER_PX);
+		const chars = [...text];
+		const startGlyph = runNominal.length;
+		const tagCut = fragment.tagCut;
+		for (let ci = 0; ci < chars.length; ci++) {
+			const w = font.width(chars[ci]!);
+			runNominal.push(w * sizePx * ROWS_PER_PX);
+			runBase.push(Math.round(w * ppem));
+			runCut.push(tagCut ? tagCut.level + (ci >= chars.length - tagCut.tail ? 1 : 0) : 0);
+			runWidthEm.push(Math.round(w * 1000));
+		}
+		let glyphCount = chars.length;
+		let endLayoutX = fragment.xPx + fragment.widthPx;
+		const next = fragments[index + 1];
+		const spaced = !!next?.text && !next.object && !next.text.trim() && !/\s$/.test(text);
+		if (spaced && next) {
+			const gap = Math.max(0, next.xPx + next.widthPx - fragment.xPx - fragment.widthPx);
+			if (gap > 0) {
+				const spaceCut = next.tagCut ? next.tagCut.level + next.tagCut.tail : 0;
+				const spaceNominal = (gap + spaceCut * ROW_PX) * ROWS_PER_PX;
+				const spaceWidth = font.width(' ');
+				const naturalSpace = spaceWidth * sizePx * ROWS_PER_PX;
+				runNominal.push(spaceNominal);
+				runBase.push(
+					Math.abs(spaceNominal - naturalSpace) < 1e-3
+						? Math.round(spaceWidth * ppem)
+						: Math.round(spaceNominal),
+				);
+				runCut.push(spaceCut);
+				runWidthEm.push(Math.round(spaceWidth * 1000));
+				glyphCount++;
+				endLayoutX = next.xPx + next.widthPx;
+				index++;
+			}
+		}
+		runWords.push({
+			key: fragmentKey(fragment.xPx),
+			startGlyph,
+			glyphCount,
+			characterSpacingPx: 0,
+		});
+		runEndLayoutXPx = endLayoutX;
+	}
+	flush();
+	return placements;
+}
+
+let cachedLine: LayoutLine | undefined;
+let cachedFonts: PdfFontSet | undefined;
+let cachedPlan: Map<number, WordFragmentPlacement> | undefined;
+
+/**
+ * Returns Word's continuous line-grid `xPx` and per-glyph `TJ` offsets for `fragment` on `line`,
+ * when the fragment uses an embedded font eligible for Word's advance rule (#382, #415).
+ */
+export function wordFragmentPlacement(
+	line: LayoutLine,
+	fragment: LayoutFragment,
+	shiftedXPx: number,
+	fonts: PdfFontSet,
+): WordFragmentPlacement | undefined {
+	if (line !== cachedLine || fonts !== cachedFonts) {
+		cachedLine = line;
+		cachedFonts = fonts;
+		cachedPlan = planLine(line, shiftedXPx - fragment.xPx, fonts);
+	}
+	return cachedPlan?.get(fragmentKey(fragment.xPx));
+}
+
+/** Applies Word's line-grid placement to `options` when eligible and returns the drawing `xPx`. */
+export function applyWordPlacement(
+	line: LayoutLine | undefined,
+	fragment: LayoutFragment,
+	x: number,
+	shown: string,
+	options: PdfTextSpacing,
+	fonts: PdfFontSet,
+): number {
+	if (!line || options.kerning?.some(Boolean) || Math.abs((options.scale ?? 100) - 100) >= 0.1)
+		return x;
+	const placed = wordFragmentPlacement(line, fragment, x, fonts);
+	if (!placed || placed.adjustments.length !== [...shown].length) return x;
+	options.character = placed.characterSpacingPx;
+	options.scale = 100;
+	options.adjustments = placed.adjustments;
+	delete options.word;
+	return placed.xPx;
+}

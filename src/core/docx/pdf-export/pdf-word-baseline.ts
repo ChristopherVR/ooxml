@@ -11,24 +11,40 @@ const row = (value: number) => Math.floor(value + 0.5 + 1e-9);
 
 /**
  * Word's baseline, in CSS pixels, for a single-spaced line whose top is `topPx` from the page's
- * top, `heightPx` tall, with its baseline `ascentPx` below its top. Measured from Word 16's Save
- * as PDF (issue #382): lines keep the exact layout pitch, and the baseline is a whole number of
- * 1/600 inch rows below the line's top rounded to a row when the line's height in rows has a
- * fraction under one half, else a whole number of rows above its rounded bottom. The ascent rows
- * (the larger of `floor(ascent + 0.29)` and the height's whole rows less `floor(descent + 0.45)`)
- * and the descent rows (`descent` rounded) are fitted to Word's PDFs at 6.5 to 30 pt; checked on
- * single-spaced text, other spacing uses the same rule.
+ * top, `heightPx` tall, with its baseline `ascentPx` below its top and `spaceAfterPx` below it on
+ * the paragraph's final line. Measured from Word 16's Save as PDF (issue #382): lines keep the
+ * exact layout pitch; without space after, when the line's height in 1/600 inch rows has a
+ * fraction under one half, the baseline sits `row((floor(H) + A - D) / 2)` rows below `row(top)`
+ * (centring the `A + D` text box inside the `floor(H)`-row line box), else `row(D)` rows above
+ * `row(top + H)`. On a paragraph's last line with space after `S > 0`, when `S` rounds to a
+ * non-zero row count `sRows` (or `H + S` has a fraction under one half), the baseline is
+ * `row(top) + max(row(A), row(H + S) - sRows - row(D))`; only when `sRows === 0` and
+ * `frac(H + S) >= 0.5` does it stand `row(D)` rows above `row(top + H + S)`.
  */
-export function wordBaselinePx(topPx: number, heightPx: number, ascentPx: number): number {
+export function wordBaselinePx(
+	topPx: number,
+	heightPx: number,
+	ascentPx: number,
+	spaceAfterPx = 0,
+): number {
 	const top = topPx * ROWS_PER_PX;
 	const height = heightPx * ROWS_PER_PX;
 	const ascent = ascentPx * ROWS_PER_PX;
 	const descent = height - ascent;
-	const rows =
-		height - Math.floor(height) < 0.5
-			? row(top) +
-				Math.max(Math.floor(ascent + 0.29), Math.floor(height) - Math.floor(descent + 0.45))
-			: row(top + height) - row(descent);
+	const after = spaceAfterPx * ROWS_PER_PX;
+	let rows: number;
+	if (after > 1e-6) {
+		const afterRows = row(after);
+		rows =
+			afterRows === 0 && height + after - Math.floor(height + after) >= 0.5
+				? row(top + height + after) - row(descent)
+				: row(top) + Math.max(row(ascent), row(height + after) - afterRows - row(descent));
+	} else {
+		rows =
+			height - Math.floor(height) < 0.5
+				? row(top) + Math.floor((Math.floor(height) + ascent - descent) / 2 + 0.5 - 1e-9)
+				: row(top + height) - row(descent);
+	}
 	return rows / ROWS_PER_PX;
 }
 
@@ -64,6 +80,28 @@ export function wordPdfPageBaselinePx(baselinePx: number, pageHeightPx: number):
 	if (!(pageHeightPx > 0)) return baselinePx;
 	const boxPx = wordPdfPx(pageHeightPx);
 	return wordPdfAxisPx(row(baselinePx * ROWS_PER_PX), boxPx) - (boxPx - pageHeightPx);
+}
+
+/**
+ * The baseline on Word's page grid for a fragment on `line`: Word's line rule (`wordBaselinePx`)
+ * shifted by any raise or lowering and written through `wordPdfPageBaselinePx`, else rounded to
+ * a whole 1/600 inch row.
+ */
+export function wordFragmentBaselinePx(
+	baselinePx: number,
+	line: { heightPx: number; baselinePx?: number; extraBelowPx?: number; spaceAfterPx?: number },
+	lineTop: number,
+	contentControlTag: unknown,
+	pageHeightPx: number,
+): number {
+	if (line.baselinePx === undefined || line.extraBelowPx || contentControlTag)
+		return wordPdfPx(baselinePx);
+	const shift = baselinePx - (lineTop + line.baselinePx);
+	const ruled = wordBaselinePx(lineTop, line.heightPx, line.baselinePx, line.spaceAfterPx);
+	return wordPdfPageBaselinePx(
+		Math.abs(shift) < 1e-6 ? ruled : wordPdfPx(ruled + shift),
+		pageHeightPx,
+	);
 }
 
 let lastLine: object | undefined;

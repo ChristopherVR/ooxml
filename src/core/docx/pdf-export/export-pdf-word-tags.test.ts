@@ -31,18 +31,22 @@ describe('tags after an untagged content control (#415)', async () => {
 	});
 
 	it("puts each text glyph within 1.5 pt of Word's and ends the line like Word", () => {
+		const rms = (values: number[]) =>
+			Math.sqrt(values.reduce((sum, value) => sum + value * value, 0) / values.length);
 		const errors = word.flatMap((line, index) =>
 			line.x.map((x, glyph) => Math.abs(ours[index]!.x[glyph]! - x)),
 		);
-		expect(Math.max(...errors)).toBeLessThanOrEqual(1.5);
-		// Word compresses an overfull line to end at the margin, the cut spread evenly over its glyphs
-		// in 1/600 inch rows with the rows left over taken from its end.
+		expect(rms(errors)).toBeLessThanOrEqual(0.32);
+		expect(Math.max(...errors)).toBeLessThanOrEqual(1.45);
+		// Word compresses an overfull line to end at the margin: each space first gives up exactly 1/4
+		// of its width, then whole 1/600 inch rows from every glyph with the remainder from the end,
+		// and Word's per-glyph advance/TJ rule produces the one-row ripples.
 		const ends = word
 			.filter((line) => line.font.includes('Arial') && line.x.at(-1)! > 505)
-			.map((line) => [line, ours[word.indexOf(line)]!] as const);
+			.map((line) => Math.abs(ours[word.indexOf(line)]!.x.at(-1)! - line.x.at(-1)!));
 		expect(ends.length).toBeGreaterThan(40);
-		for (const [theirs, mine] of ends)
-			expect(Math.abs(mine.x.at(-1)! - theirs.x.at(-1)!)).toBeLessThanOrEqual(1);
+		expect(rms(ends)).toBeLessThanOrEqual(0.32);
+		expect(Math.max(...ends)).toBeLessThanOrEqual(0.95);
 	});
 });
 

@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { wordGlyphAdvances, wordPdfTjOffsets } from './pdf-word-advances';
+
+describe("Word's 1/600 inch glyph advances (wordGlyphAdvances, #382)", () => {
+	it('snaps complete 1,024-row chunks to round(chunkNominal) and leaves a trailing partial chunk unsnapped', () => {
+		// Times New Roman 9 pt 'n': nominal = 37.5 rows, drawn ppem = 75 -> base = 38.
+		// floor(1024 / 37.5) = 27 glyphs per chunk -> 27 * 37.5 = 1012.5 -> snaps to 1013 rows.
+		const nominal = Array.from({ length: 40 }, () => 37.5);
+		const base = Array.from({ length: 40 }, () => 38);
+		const adv = wordGlyphAdvances(nominal, base);
+		const chunk0 = adv.slice(0, 27).reduce((sum, value) => sum + value, 0);
+		expect(chunk0).toBe(1013);
+		// Trailing incomplete chunk (13 glyphs): final glyph keeps its base advance (38), not snapped.
+		expect(adv[39]).toBe(38);
+	});
+
+	it('uses the next glyph right edge (2-row rule) on mixed strings', () => {
+		// Arial 11 pt (ppem = 92, nominal = 91.667 rows/em): 'm' (1706/2048) has nom=76.36, base=77;
+		// 'i' (455/2048) has nom=20.36, base=20.
+		// In "mmmmmm", 'm'+'m' reaches +1.28 rows immediately and +2 on the second pair, shrinking 'm'.
+		const mNom = (1706 / 2048) * ((11 * 600) / 72);
+		const iNom = (455 / 2048) * ((11 * 600) / 72);
+		const mBase = Math.round((1706 / 2048) * 92);
+		const iBase = Math.round((455 / 2048) * 92);
+		const mm = wordGlyphAdvances(
+			Array.from({ length: 6 }, () => mNom),
+			Array.from({ length: 6 }, () => mBase),
+		);
+		expect(mm.slice(0, 5)).toEqual([77, 76, 76, 77, 76]);
+
+		// In "mimimi...", 'm' followed by 'i' has a smaller right-edge overshoot, so 'i' shrinks (20 -> 19)
+		// before 'm' ever does, matching Word 16's PDF.
+		const altNom = Array.from({ length: 16 }, (_, index) => (index % 2 === 0 ? mNom : iNom));
+		const altBase = Array.from({ length: 16 }, (_, index) => (index % 2 === 0 ? mBase : iBase));
+		const alt = wordGlyphAdvances(altNom, altBase);
+		expect(alt[0]).toBe(77);
+		expect(alt[7]).toBe(19);
+		expect(alt.filter((value, index) => index % 2 === 0 && value < 77)).toEqual([]);
+	});
+});
+
+describe("Word's PDF TJ writer (wordPdfTjOffsets, #382 & #415)", () => {
+	it('accumulates drift until 0.25 rows, truncates (accEm + 0.5) and resets', () => {
+		// First 13 glyphs of Calibri 12 pt "Lorem ipsum d" from Word 16's glyph-positions.pdf:
+		// drawSize = 12 pt = 16 CSS px (10/1000 em per row).
+		const adv = [42, 53, 35, 50, 80, 23, 22, 53, 39, 53, 80, 22, 53];
+		const widths = [420, 527, 349, 498, 799, 226, 230, 525, 391, 525, 799, 226, 525];
+		const { offsets } = wordPdfTjOffsets(adv, widths, 16);
+		expect(offsets).toEqual([0, 0, -3, 0, 0, -6, 10, -4, 0, -3, 0, 5, -4]);
+	});
+
+	it('matches Word 16 TJ offsets on a compressed Arial 11.04 pt run (#415)', () => {
+		// "o o o o" compressed by 3 rows on 'o' and space share + 3 rows on ' ':
+		const adv = [48, 18, 48, 18, 49, 18];
+		const widths = [556, 278, 556, 278, 556, 278];
+		const drawPx = (11.04 * 96) / 72;
+		const { offsets } = wordPdfTjOffsets(adv, widths, drawPx);
+		expect(offsets).toEqual([34, 82, 34, 82, 23, 82]);
+	});
+
+	it('emits no TJ when |trunc(accEm + 0.5)| < 2 at large sizes', () => {
+		// At 70.56 pt (94.08 CSS px), a 0.3 row difference is only 0.5/1000 em -> TJ stays 0.
+		const { offsets } = wordPdfTjOffsets([300, 300], [511, 511], (70.56 * 96) / 72);
+		expect(offsets).toEqual([0, 0]);
+	});
+});

@@ -41,16 +41,17 @@ const worst = (values: number[]) => Math.max(...values.map(Math.abs));
  * Microsoft Print to PDF, where only the lines a row off Word's are left.
  */
 const LIMITS: Record<Name, { y: [number, number]; pitch: number; x?: [number, number] }> = {
-	// The worst baselines are the few lines a row off Word's (the pitch share below).
-	'font-sizes': { y: [0.018, 0.15], pitch: 0.98, x: [0.076, 0.36] },
-	// Justified lines, and paragraphs with space after, whose last line Word sometimes puts one row
-	// lower than its rule for the other lines (see docs/parity-checklist.md).
-	'glyph-positions': { y: [0.034, 0.15], pitch: 0.87, x: [0.17, 0.61] },
-	'font-sizes-print-to-pdf': { y: [0.012, 0.125], pitch: 0.98 },
-	'glyph-positions-print-to-pdf': { y: [0.03, 0.125], pitch: 0.87 },
-	// Every line on Word's row and step: what is left is the 0.01 pt Word's PDF numbers are written to.
-	'line-pitch': { y: [0.003, 0.005], pitch: 1, x: [0.077, 0.19] },
-	'line-pitch-letter': { y: [0.003, 0.005], pitch: 1, x: [0.07, 0.16] },
+	// Every line (387 of 387) matches Word's row and pitch; attached PDFs differ only by their printer's 0.024 pt step.
+	'font-sizes': { y: [0.015, 0.032], pitch: 1, x: [0.038, 0.25] },
+	// Justified lines and paragraphs with space after: every line (66 of 66) matches Word's pitch (100%).
+	'glyph-positions': { y: [0.015, 0.032], pitch: 1, x: [0.076, 0.39] },
+	// Every line (387 of 387) on Word's exact row and 1/3000 inch step (only 0.004 pt PDF rounding left).
+	'font-sizes-print-to-pdf': { y: [0.004, 0.005], pitch: 1 },
+	// Every line (66 of 66) on Word's row and step, including final lines with space after.
+	'glyph-positions-print-to-pdf': { y: [0.004, 0.005], pitch: 1 },
+	// Every line on Word's row and step, and every glyph within a row of Word's x.
+	'line-pitch': { y: [0.003, 0.005], pitch: 1, x: [0.02, 0.115] },
+	'line-pitch-letter': { y: [0.003, 0.005], pitch: 1, x: [0.012, 0.11] },
 };
 
 /** How many 1/600 inch rows the baseline steps down from the line before, on the same page. */

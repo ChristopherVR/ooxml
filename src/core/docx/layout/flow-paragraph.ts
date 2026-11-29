@@ -246,6 +246,7 @@ export function placeParagraph(
 			}));
 		const isFinal = lineCursor + placedCount >= layout.lines.length;
 		const lastLine = segmentLines.at(-1);
+		if (isFinal && spacingAfterPx > 0 && lastLine) lastLine.spaceAfterPx = spacingAfterPx;
 		const isLastSegment = lineCursor + placedCount >= layout.lines.length;
 
 		const segmentHeight =

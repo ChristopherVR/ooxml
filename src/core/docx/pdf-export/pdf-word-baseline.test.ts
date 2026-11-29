@@ -3,9 +3,16 @@ import { wordBaselinePx, wordPdfLineXPx, wordPdfPageBaselinePx } from './pdf-wor
 
 describe("Word's baselines (wordBaselinePx)", () => {
 	const rows = (px: number) => Math.round((px * 600) / 96);
-	// Line top, height and ascent in 1/600 inch rows; the expected rows are those of Word 16 PDFs.
-	const baseline = (top: number, height: number, ascent: number) =>
-		rows(wordBaselinePx((top * 96) / 600, (height * 96) / 600, (ascent * 96) / 600));
+	// Line top, height, ascent and optional space after in 1/600 inch rows; expected rows are Word 16's.
+	const baseline = (top: number, height: number, ascent: number, after = 0) =>
+		rows(
+			wordBaselinePx(
+				(top * 96) / 600,
+				(height * 96) / 600,
+				(ascent * 96) / 600,
+				(after * 96) / 600,
+			),
+		);
 
 	it("hangs a line whose height has a fraction under half a row from its top's row", () => {
 		// Calibri 12 pt at a 1417 twip top margin: 122.07 rows a line, 95.21 rows of ascent.
@@ -21,6 +28,29 @@ describe("Word's baselines (wordBaselinePx)", () => {
 		expect([0, 1, 7, 8].map((line) => baseline(top + line * 111.8978, 111.8978, 87.2803))).toEqual([
 			677, 789, 1461, 1572,
 		]);
+	});
+
+	it('centres the text box inside floor(H) rows when frac(H) < 0.5 (including 36–42.5 pt sizes)', () => {
+		// font-sizes.docx lines 56 (Calibri 36 pt), 198 (Times 42.5 pt) and 322 (Arial 40 pt):
+		// frac(A) > frac(D) with frac(A) + frac(D) >= 1 gives the extra row to ascent.
+		expect(baseline(1658.532, 366.211, 285.645) - 1659).toBe(286);
+		expect(baseline(2554.833, 407.257, 330.648) - 2555).toBe(331);
+		expect(baseline(5137.322, 383.301, 312.663) - 5137).toBe(313);
+	});
+
+	it('places the last line of a paragraph with space after on Word 16 rows', () => {
+		// glyph-positions.docx lines 27, 31, 35, 49 (space after 120–160 twips = 50–66.67 rows):
+		// without space after these stood one row higher than Word 16.
+		expect(baseline(4251.639, 95.825, 77.799, 50)).toBe(4330);
+		expect(baseline(4763.687, 105.408, 85.579, 50)).toBe(4850);
+		expect(baseline(1499.523, 95.825, 78.166, 50)).toBe(1578);
+		// Isolated 1-twip space after (sRows = 0): when frac(H + S) >= 0.5 it still depends on top's
+		// fraction (Times New Roman 11 pt, H = 105.408, S = 0.417 -> frac(H + S) = 0.825).
+		expect(baseline(590.0, 105.408, 85.579, 1 / 2.4)).toBe(676);
+		expect(baseline(591.25, 105.408, 85.579, 1 / 2.4)).toBe(677);
+		// With sRows >= 1 (after >= 2 twips), the offset from row(top) is independent of top's fraction.
+		expect(baseline(590.0, 105.408, 85.579, 2 / 2.4) - 590).toBe(86);
+		expect(baseline(591.25, 105.408, 85.579, 2 / 2.4) - 591).toBe(86);
 	});
 });
 
