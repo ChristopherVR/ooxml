@@ -165,7 +165,8 @@ for (const rtl of [false, true]) {
 			// The family is the fixture's own name, so only the file can measure it.
 			expect(await widthAfterEdit(...args, 'none', edit)).toBeCloseTo(72, 3);
 			const bytes = await widthAfterEdit(...args, 'bytes', edit);
-			expect(bytes).toBeCloseTo(visio + 8, 1);
+			// Within 0.25 pt at 100 pt: Linux Chromium's shaped widths differ from Windows' by ~0.07 pt.
+			expect(Math.abs(bytes - (visio + 8))).toBeLessThan(0.25);
 			// A FontFace: the page measures the run the worker asks for.
 			const face = await widthAfterEdit(...args, 'face', edit);
 			expect(Math.abs(face - bytes)).toBeLessThan(0.25);
