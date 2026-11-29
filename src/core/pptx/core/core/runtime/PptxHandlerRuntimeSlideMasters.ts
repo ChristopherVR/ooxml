@@ -147,9 +147,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	}
 
 	/**
-	 * Parse all slide masters into structured PptxSlideMaster objects.
+	 * Parse all slide masters into structured PptxSlideMaster objects, or with `templateParts`
+	 * only the masters and layouts it names (`selectedTemplateParts`).
 	 */
-	protected async parseSlideMasters(): Promise<PptxSlideMaster[]> {
+	protected async parseSlideMasters(
+		templateParts?: ReadonlySet<string>,
+	): Promise<PptxSlideMaster[]> {
 		const results: PptxSlideMaster[] = [];
 		try {
 			const masterFiles = this.zip.file(/^ppt\/slideMasters\/slideMaster\d+\.xml$/);
@@ -159,6 +162,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 			for (const file of masterFiles) {
 				const path = file.name;
+				if (templateParts && !templateParts.has(path)) {
+					continue;
+				}
 				const xml = (await this.readPartText(path)) ?? '';
 				const data = this.parseTemplateMetadata(path, xml);
 				const sldMaster = data?.['p:sldMaster'] as XmlObject | undefined;
@@ -240,6 +246,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				// Parse layout attributes
 				const layouts: PptxSlideLayout[] = [];
 				for (const lp of layoutPaths) {
+					if (templateParts && !templateParts.has(lp)) {
+						continue;
+					}
 					const layout = await this.parseSlideLayoutAttributes(lp);
 					if (layout) {
 						layouts.push(layout);

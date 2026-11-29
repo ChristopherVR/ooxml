@@ -131,6 +131,7 @@ export class PptxHandler extends PptxHandlerCore {
 	 * the UTF-8 size of `text` (checked before it is parsed), and `maxSlides`
 	 * and `maxShapes` to the document's slides with the same counting rule as
 	 * a `.pptx` package (layout and master elements are not counted).
+	 * `options.slideIndices` does not apply: the document's slides are imported whole.
 	 */
 	public async loadFromJson(text: string, options: PptxHandlerLoadOptions = {}): Promise<PptxData> {
 		const limits = resolvePptxLoadLimits(options);
@@ -163,7 +164,11 @@ export class PptxHandler extends PptxHandlerCore {
 		});
 		// The limits were applied to the imported model above; the generated
 		// blank package is not the host's input, so it loads with the defaults.
-		const base = await super.load(blankBytes, { ...options, limits: undefined });
+		const base = await super.load(blankBytes, {
+			...options,
+			limits: undefined,
+			slideIndices: undefined,
+		});
 		return applyImportedPptxData(base, imported);
 	}
 }

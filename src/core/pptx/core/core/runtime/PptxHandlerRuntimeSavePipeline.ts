@@ -19,6 +19,7 @@ import { withValidCustomShowIds } from './custom-show-save-ids';
 import { readElementSourceRelationships } from './element-part-binding';
 import { shouldKeepSourceCommentAuthors } from './comment-authors-retention';
 import { refreshZoomPreviews } from './refresh-zoom-previews';
+import { selectedSlidesError } from './slide-selection';
 import { applyHeaderFooterToMaster } from './header-footer-parts';
 import { slidesPerPageToPrintOutput } from './pptx-print-properties';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveStructuralIds';
@@ -54,6 +55,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 * one that fails does not hold up the next.
 	 */
 	async save(slides: PptxSlide[], options?: PptxHandlerSaveOptions): Promise<Uint8Array> {
+		// The archive still holds every slide, but the model holds only the selected ones, so the
+		// save would drop the rest.
+		if (this.selectedSlidePositions) throw selectedSlidesError('save');
 		const valid = withValidCustomShowIds(slides, options);
 		// `saveQueue` never rejects (the catch below), so a failed save does not hold up this one.
 		const run = this.saveQueue.then(() => this.saveNow(valid.slides, valid.options));

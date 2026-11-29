@@ -9,6 +9,7 @@ import {
 	type PdfImageResource,
 	type StaticPdfFontOptions,
 } from '../../pdf/write';
+import { assertWholePresentation } from '../core/core/runtime/slide-selection';
 import type { PptxData, PptxElement } from '../core/types';
 import { buildFieldSubstitutionContext } from '../core/utils/field-context';
 import { flattenElementsDeep } from '../core/utils/flatten-elements';
@@ -51,8 +52,13 @@ function usesSharedChartPainter(element: PptxElement): boolean {
 	);
 }
 
-/** Writes selectable text and vector slides, notes or handouts without a browser. */
+/**
+ * Writes selectable text and vector slides, notes or handouts without a browser. Data from a load
+ * with `slideIndices` is rejected: the slide jumps, outline titles and report would number its
+ * slides by their position in `slides`, not in the deck.
+ */
 export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}) {
+	assertWholePresentation(data, 'export');
 	const layout = options.layout ?? 'slides';
 	validatePptxPdfLayout(layout);
 	validatePptxPdfPageSize(data);

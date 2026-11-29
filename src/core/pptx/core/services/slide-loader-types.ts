@@ -84,6 +84,12 @@ export interface PptxSlideLoaderParams {
 		| ((slide: PptxSlide, index: number, total: number) => void | Promise<void>)
 		| undefined;
 
+	/**
+	 * Zero-based `p:sldIdLst` positions to load, in deck order (`PptxHandlerLoadOptions.slideIndices`
+	 * after validation). Every slide when omitted.
+	 */
+	slidePositions?: readonly number[] | undefined;
+
 	/** Parsed root presentation XML object. */
 	presentationData: XmlObject;
 	/** XML parser instance for parsing raw XML strings. */

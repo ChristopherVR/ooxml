@@ -99,6 +99,7 @@ const data = await handler.load(buffer, {
 | `maxUncompressedBytes`     | `500 MiB` | Total uncompressed budget. Exceeding it (or 65,536 entries) rejects with `ZipBombError`.                                                                             |
 | `eagerDecodeImages`        | `false`   | Decode embedded images during load rather than lazily.                                                                                                               |
 | `eagerDecodeEmbeddedFonts` | `false`   | Decode every embedded font variant during load, and omit the ones that fail, rather than on first use (see below).                                                   |
+| `slideIndices`             | -         | Parse only these slides (zero-based, deck order). See [Load selected slides](#load-selected-slides).                                                                 |
 
 ### Load limits {#load-limits}
 
@@ -122,6 +123,18 @@ try {
 ```
 
 A value that is not a positive finite number, or a `maxEntries` above 65,536, throws `RangeError` before any work. When a slide or shape limit stops a load, the handler releases what it had parsed; it can still be disposed or load another deck.
+
+### Load selected slides {#load-selected-slides}
+
+A host that draws one slide, such as a file card thumbnail, can skip the rest of the deck. `slideIndices` names the slides to parse by their zero-based position in the deck; the load then reads `ppt/presentation.xml`, the themes, the slide masters and layouts those slides use and those slides, and nothing else of the kind:
+
+```ts
+const data = await handler.load(buffer, { slideIndices: [0] });
+data.slides; // just slide 1, or [] when the deck has no slides
+data.totalSlideCount; // the deck's slide count
+```
+
+`slides` holds the selected slides in deck order, each once; an index that names no slide is ignored. Each slide keeps its place in the deck: `id`, `slideId`, `slideNumber` (a slide number field on slide 7 still shows 7), section and notes. `slideMasters` and `layoutOptions` list only the masters and layouts those slides use, without what only View > Slide Master needs: each master's and layout's `elements`, `backgroundColor`, `backgroundImage` and `backgroundImageProperties` are left undefined (the slides already carry their inherited shapes and background). `tags` are not read. With `limits`, `maxSlides` and `maxShapes` count only the selected slides, so a selected load of a larger deck succeeds. Such a handler holds part of the deck, so `save()`, `saveEncrypted()` and `exportSlides()` reject, and so does every writer of a whole presentation given its data: the JSON export, the PDF export (`exportPptxPdf`), `PptxMarkdownConverter` and `SvgExporter.exportAll`, which would drop the other slides or number, link and title the selected ones by their position in `slides`. `SvgExporter.exportSlide` still draws one of its slides. Load the deck again without `slideIndices` to edit, save or export it. A `pptx-viewer-json` document is imported whole.
 
 ## Layout template images
 

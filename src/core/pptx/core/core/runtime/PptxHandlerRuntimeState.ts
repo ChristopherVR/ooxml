@@ -250,6 +250,12 @@ export class PptxHandlerRuntime {
 	/** Ordered slide file paths (populated during load for action target resolution). */
 	protected orderedSlidePaths: string[] = [];
 
+	/**
+	 * The `p:sldIdLst` positions the last load parsed when `slideIndices` selected them
+	 * (`selectSlidePositions`); `undefined` after a load of the whole deck.
+	 */
+	protected selectedSlidePositions: readonly number[] | undefined = undefined;
+
 	/** Theme colour scheme map: scheme key (e.g. "dk1", "accent1") -> hex colour value. */
 	protected themeColorMap: Record<string, string> = {};
 
