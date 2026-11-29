@@ -101,3 +101,57 @@ describe('svgExporter symbol-font text', () => {
 		expect(svg).not.toContain(SYMBOL_FALLBACK_FAMILY);
 	});
 });
+
+describe('svgExporter a:sym runs', () => {
+	// The Wingdings check mark as the loader reads `a:sym typeface="Wingdings"` text: a private-use
+	// code, which the screen draws in the run's `a:sym` face and no other.
+	const check = '';
+
+	it('draws the symbol-range characters of a run in its a:sym face and the fallback', () => {
+		const svg = SvgExporter.exportSlide(
+			slideWith([
+				{ text: `Done ${check} now`, style: { fontFamily: 'Georgia', symbolFont: 'Wingdings' } },
+			]),
+			960,
+			540,
+		);
+		expect(tspans(svg)).toEqual([
+			{ text: 'Done ', family: 'Georgia' },
+			{ text: '✔ ', family: `Calibri, ${fallback}` },
+			{ text: 'now', family: 'Georgia' },
+		]);
+	});
+
+	it('uses the text body a:sym face for a run that names none', () => {
+		const slide = slideWith([{ text: `A${check}`, style: {} }]);
+		const [element] = slide.elements;
+		if (element?.type === 'text') {
+			element.textStyle = { fontFamily: 'Calibri', fontSize: 24, symbolFont: 'Wingdings' };
+		}
+		const runs = tspans(SvgExporter.exportSlide(slide, 960, 540));
+		expect(runs.map((run) => run.text)).toEqual(['A', '✔']);
+		expect(runs[1]?.family).toContain(fallback);
+	});
+
+	it('draws a symbol-range character in a Unicode a:sym face as that face', () => {
+		const svg = SvgExporter.exportSlide(
+			slideWith([
+				{ text: 'x → y', style: { fontFamily: 'Georgia', symbolFont: 'Segoe UI Symbol' } },
+			]),
+			960,
+			540,
+		);
+		const runs = tspans(svg);
+		expect(runs.map((run) => run.text)).toEqual(['x ', '→ ', 'y']);
+		expect(runs[1]?.family).toMatch(/^"Segoe UI Symbol"/u);
+	});
+
+	it('leaves a run without an a:sym face in one piece', () => {
+		const svg = SvgExporter.exportSlide(
+			slideWith([{ text: `A${check}B`, style: { fontFamily: 'Georgia' } }]),
+			960,
+			540,
+		);
+		expect(tspans(svg)).toHaveLength(1);
+	});
+});

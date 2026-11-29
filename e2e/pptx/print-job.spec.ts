@@ -20,6 +20,7 @@ import type { Page } from '@playwright/test';
 import { PptxHandler } from 'pptx-viewer-core';
 
 import { fixture, loadDeck, ribbon, SAMPLE_DECK } from './support/deck';
+import { SYM_CHECK, writeSvgTextDeck } from './support/svg-text-deck';
 import { writeSymbolBulletDeck } from './support/symbol-bullet-deck';
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -80,6 +81,25 @@ async function confirmAndReadPrintDocument(page: Page): Promise<string> {
 	return html;
 }
 
+/** Print the SVG text deck and read the first page's tspans (text, size, fill, family). */
+async function printSvgTextDeck(page: Page, path: string) {
+	await page.context().addInitScript(() => {
+		window.print = () => {};
+	});
+	await loadDeck(page, await writeSvgTextDeck(path));
+	const html = await confirmAndReadPrintDocument(page);
+	const first = html.split(/class="print-slide-page"/u)[1] ?? '';
+	const tspans = [...first.matchAll(/<tspan([^>]*)>([^<]*)<\/tspan>/gu)].map(
+		([, attributes = '', text = '']) => ({
+			text,
+			size: Number(/font-size="([^"]*)"/u.exec(attributes)?.[1]),
+			fill: /fill="([^"]*)"/u.exec(attributes)?.[1],
+			family: /font-family="([^"]*)"/u.exec(attributes)?.[1],
+		}),
+	);
+	return { html: first, tspans };
+}
+
 test.describe('print job', () => {
 	test('prints every visible slide as one vector page under the Slides title', async ({ page }) => {
 		// On the context, so the print popup gets it too: a real print there fires `afterprint`,
@@ -126,6 +146,16 @@ test.describe('print job', () => {
 		];
 		expect(rules.length, 'one rule for the bundled symbol face').toBe(1);
 		expect(rules[0]?.[0]).toContain('src: url("data:font/woff2;base64,');
+	});
+
+	test('prints a:sym text in its symbol face', async ({ page }, testInfo) => {
+		const { html, tspans } = await printSvgTextDeck(page, testInfo.outputPath('svg-text.pptx'));
+
+		expect(html, 'the Wingdings private-use code is not printed as text').not.toContain(SYM_CHECK);
+		const check = tspans.find((tspan) => tspan.text.startsWith('\u2714'));
+		expect(check?.family, 'the a:sym character is drawn in the bundled symbol face').toContain(
+			'OOXML Noto Symbols',
+		);
 	});
 
 	test("carries the deck's embedded fonts into the vector print document", async ({ page }) => {

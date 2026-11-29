@@ -12,6 +12,7 @@ import type { PptxElement } from '../core/types/elements';
 import type { PptxSlide, PptxData } from '../core/types/presentation';
 import { wrapSvgImageCrop } from './svg-image-crop';
 import { buildImageEffectsFilter } from './svg-image-effects';
+import { svgScriptSegments } from './svg-script-fonts';
 import { svgSymbolSegments } from './svg-symbol-text';
 import { svgTextLines, type SvgTextMeasurer } from './svg-text-lines';
 import {
@@ -168,7 +169,11 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 	const align = style?.align ?? 'left';
 	const segments = svgTextLines(
 		svgSymbolSegments(
-			el.textSegments?.length ? el.textSegments : [{ text, style: style ?? {} }],
+			svgScriptSegments(
+				el.textSegments?.length ? el.textSegments : [{ text, style: style ?? {} }],
+				style,
+				fontFamily,
+			),
 			fontFamily,
 			defaults.defaultFontFamily,
 		),

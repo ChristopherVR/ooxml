@@ -1497,8 +1497,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       The exporter now writes that text through the screen's own decisions
       (`symbolMarkerFallback`, `symbolTextFallback`, `withSymbolFallbackFamily` in
       `ooxml-core/text`), and the vector print document carries the fallback rule when a page
-      names its family. Text in an `a:sym` face (`symbolFont`) is still drawn in the run's font
-      by the exporter, which splits no run by script.
+      names its family. Text in an `a:sym` face (`symbolFont`) is drawn in that face too: the
+      exporter splits each run by script as the screen does (`segmentByFont` in `ooxml-core/text`),
+      so the symbol-range characters take the `a:sym` font (and `a:ea` and `a:cs` the East Asian and
+      complex-script ones), then the symbol fallback applies to them. Evidence: "a:sym runs" in
+      `SvgExporter.symbol.test.ts` and "prints a:sym text in its symbol face" in `print-job.spec.ts`.
 - [x] **P2** WordArt warps kept a removed host font's outlines until the page reloaded, and a new
       file for a face the outline cache already held did not repaint them (#446). The host fonts
       now swap their files in `GlyphOutlineFontCache` on every change (`unregisterFontBytes`,
