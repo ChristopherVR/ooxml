@@ -113,7 +113,7 @@ function descendantNS(
 }
 function emuToPx(value: string | null): number {
 	const n = value ? Number(value) : NaN;
-	return Number.isFinite(n) ? Math.round(n / EMU_PER_PIXEL) : 0;
+	return Number.isFinite(n) ? n / EMU_PER_PIXEL : 0;
 }
 function resolvePicture(
 	relId: string,

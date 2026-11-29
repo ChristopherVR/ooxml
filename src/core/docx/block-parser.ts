@@ -13,6 +13,7 @@ import { resolveHyperlink, parseSimpleHyperlinkField } from './hyperlink';
 import { paragraphBookmarkNames } from './bookmarks';
 import { readParagraphPermissionMarkers, resolvePermissions } from './permissions';
 import {
+	applyFieldResult,
 	createFieldTracker,
 	runFieldInstruction,
 	storyFieldResults,
@@ -156,13 +157,7 @@ function parseParagraph(node: XmlElement, id: string, fields?: FieldResultMetada
 	const trackField = createFieldTracker();
 	const parseInlineRun = (element: XmlElement, revision?: Revision): TextRun => {
 		const run = parseRun(element, revision);
-		if (!fields) return trackField(element, run);
-		const metadata = fields.get(element);
-		if (metadata) {
-			run.field = { ...metadata.field };
-			if (metadata.fieldFlags) run.fieldFlags = { ...metadata.fieldFlags };
-		}
-		return run;
+		return applyFieldResult(run, fields ? fields.get(element) : trackField(element));
 	};
 	const resolveInlineLink = (hyperlink: XmlElement) => {
 		if (!activeContext) return undefined;

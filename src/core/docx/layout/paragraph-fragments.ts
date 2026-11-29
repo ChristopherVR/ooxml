@@ -9,16 +9,14 @@ export function buildFragments(
 ): LayoutFragment[] {
 	const fragments: LayoutFragment[] = [];
 	let x = 0;
-	for (const {
-		token,
-		widthPx,
-		displayText,
-		leader,
-		xOffsetPx,
-		advancePx,
-		kernAfterPx,
-	} of tokensOnLine) {
+	for (const [
+		index,
+		{ token, widthPx, displayText, leader, xOffsetPx, advancePx, kernAfterPx },
+	] of tokensOnLine.entries()) {
 		const run = paragraph.runs[token.runIndex];
+		const border = run?.textBorder;
+		const inset = border ? border.widthPx + border.spacePx : 0;
+		if (tokensOnLine[index - 1]?.token.runIndex !== token.runIndex) x += inset;
 		const text = visibleHyphenText(
 			displayText ?? (token.kind === 'word' || token.kind === 'space' ? token.text : ''),
 		);
@@ -46,6 +44,7 @@ export function buildFragments(
 			...(run?.script ? { script: run.script } : {}),
 			...(run?.color ? { color: run.color } : {}),
 			...(run?.background ? { background: run.background } : {}),
+			...(border ? { textBorder: border } : {}),
 			...(run?.mergeField ? { mergeField: true } : {}),
 			...(run?.underline ? { underline: true } : {}),
 			...(run?.strike ? { strike: true } : {}),
@@ -54,6 +53,7 @@ export function buildFragments(
 				: {}),
 		});
 		x += advancePx ?? widthPx;
+		if (tokensOnLine[index + 1]?.token.runIndex !== token.runIndex) x += inset;
 	}
 	return fragments;
 }

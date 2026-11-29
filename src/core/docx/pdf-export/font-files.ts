@@ -4,17 +4,19 @@
  * metric-compatible or usual substitute (Carlito for Calibri, Liberation Serif for Times New
  * Roman...), as Word falls back when a font is not installed. DOM-free.
  */
+import type { LayoutFontSpec } from '../layout/measure';
 import type { FontFallback } from '../font-table';
 import type { PdfFontFile } from '../../pdf/write/pdf-embedded-font';
 import {
 	getSubstituteFonts,
+	parsePanoseString,
 	METRIC_FONT_SUBSTITUTES,
 	parseTrueType,
 	type TrueTypeFont,
 } from '../../text/index';
 
 /** Where the file that stands in for a family came from. */
-export type DocxPdfFontSource = 'supplied' | 'mapping' | 'substitute';
+export type DocxPdfFontSource = 'supplied' | 'mapping' | 'altName' | 'substitute';
 
 export interface DocxPdfFontMatch {
 	/** The family of the supplied file that writes and measures the text. */
@@ -61,7 +63,7 @@ export class DocxPdfFontFiles {
 
 	/** Which supplied family writes `family` (the first of a CSS list that resolves), if any. */
 	match(family: string, fallback?: FontFallback): DocxPdfFontMatch | undefined {
-		const cacheKey = `${family}\u0000${fallback?.alternate ?? ''}`;
+		const cacheKey = `${family}\u0000${fallback?.alternate ?? ''}\u0000${fallback?.panose ?? ''}`;
 		if (this.#matches.has(cacheKey)) return this.#matches.get(cacheKey);
 		const found = this.#resolve(family, fallback);
 		this.#matches.set(cacheKey, found);
@@ -80,13 +82,15 @@ export class DocxPdfFontFiles {
 			const file = mapped ? supplied(mapped) : undefined;
 			if (file) return { family: file, source: 'mapping' };
 		}
-		const alternates = fallback?.alternate ? [key(fallback.alternate)] : [];
-		for (const name of [...names, ...alternates]) {
+		const alternate = fallback?.alternate && key(fallback.alternate);
+		const alternateFace = alternate && supplied(alternate);
+		if (alternateFace) return { family: alternateFace, source: 'altName' };
+		for (const name of alternate ? [...names, alternate] : names) {
 			const candidates = [
 				...(Object.hasOwn(METRIC_FONT_SUBSTITUTES, name)
 					? METRIC_FONT_SUBSTITUTES[name]!.fallbacks
 					: []),
-				...getSubstituteFonts(name),
+				...getSubstituteFonts(name, parsePanoseString(fallback?.panose)),
 			];
 			for (const candidate of candidates) {
 				if (GENERIC.has(key(candidate))) continue;
@@ -95,6 +99,36 @@ export class DocxPdfFontFiles {
 			}
 		}
 		return undefined;
+	}
+
+	/** Match the character's presentation before other supplied faces. */
+	glyphFallback(grapheme: string, spec: LayoutFontSpec): string | undefined {
+		const codes = [...grapheme.replace(/[\uFE0E\uFE0F\u200D]/g, '')].map((char) =>
+			char.codePointAt(0)!,
+		);
+		if (
+			!codes.length ||
+			codes.every((code) => code <= 0x20) ||
+			codes.some((code) => code >= 0xe000 && code <= 0xf8ff)
+		)
+			return undefined;
+		const own = this.match(spec.family, spec.fallback);
+		// Leave standard PDF font text in its regular face when the requested family is absent.
+		if (!own && codes.every((code) => code <= 0xff)) return undefined;
+		const named = own && this.face(own.family, !!spec.bold, !!spec.italic);
+		const covers = (face: FontFace | undefined) =>
+			face && codes.every((code) => face.font.glyphFor(code));
+		if (named?.font.symbolEncoded || covers(named)) return undefined;
+		const emoji =
+			!grapheme.includes('\uFE0E') &&
+			(grapheme.includes('\uFE0F') || /\p{Emoji_Presentation}/u.test(grapheme));
+		const preferred = this.face(
+			emoji ? 'Segoe UI Emoji' : 'Segoe UI Symbol',
+			!!spec.bold,
+			!!spec.italic,
+		);
+		if (covers(preferred)) return preferred?.family;
+		return this.faces.find((face) => !face.font.symbolEncoded && covers(face))?.family;
 	}
 
 	/** The supplied face for `family` in the closest style (regular stands in for bold). */

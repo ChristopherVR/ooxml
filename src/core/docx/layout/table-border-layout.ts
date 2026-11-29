@@ -31,6 +31,7 @@ export function layoutBorderedRow(
 	return {
 		...layout,
 		heightPx: layout.heightPx + bottom,
+		...(layout.minimumHeightPx ? { minimumHeightPx: layout.minimumHeightPx + bottom } : {}),
 		borderBottomPx: bottom,
 		cellPadding: row.cells.map((cell) => ({
 			top: (cell.padding?.top ?? 0) + (cell.borders?.top?.widthPx ?? 0),

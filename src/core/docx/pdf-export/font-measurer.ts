@@ -147,7 +147,7 @@ export function createFontFileMeasurer(
 		return missing ? em + estimate.widthOf(missing, spec) / spec.sizePx : em;
 	};
 	const measure = (raw: string, spec: LayoutFontSpec): number => {
-		const text = raw.replaceAll('\uFE0F', '');
+		const text = raw.replace(/[\uFE0E\uFE0F]/g, '');
 		const face = faceOf(spec);
 		if (!face) return estimate.widthOf(text, spec);
 		const kern = spec.kerning === 'normal';
@@ -165,7 +165,7 @@ export function createFontFileMeasurer(
 		files,
 		families,
 		widthOf(text, spec) {
-			const cacheKey = `${spec.family}\u0000${spec.sizePx}\u0000${spec.bold ? 1 : 0}${spec.italic ? 1 : 0}${spec.kerning === 'normal' ? 1 : 0}${spec.smallCaps ? 1 : 0}\u0000${text}`;
+			const cacheKey = `${spec.family}\u0000${spec.fallback?.alternate ?? ''}\u0000${spec.fallback?.panose ?? ''}\u0000${spec.sizePx}\u0000${spec.bold ? 1 : 0}${spec.italic ? 1 : 0}${spec.kerning === 'normal' ? 1 : 0}${spec.smallCaps ? 1 : 0}\u0000${text}`;
 			let width = widths.get(cacheKey);
 			if (width === undefined) {
 				width = measure(text, spec);

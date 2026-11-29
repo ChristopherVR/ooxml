@@ -13,6 +13,7 @@ import { HtmlValues } from './html-values';
 import { projectMerge } from './project';
 import {
 	expandRegions,
+	joinRegionSeams,
 	withoutRegionMarkers,
 	type MergeRegionInfo,
 	type MergeRegionResult,
@@ -183,7 +184,7 @@ export function mergeFields(
 			},
 		},
 	);
-	let merged = html.expand(projected.model);
+	let merged = html.expand(joinRegionSeams(projected.model, expanded.seams));
 	if (options.removeEmptyParagraphs)
 		merged = mapBlockLists(merged, (blocks, list) => {
 			const kept = blocks.filter(

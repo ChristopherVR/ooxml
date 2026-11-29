@@ -10,6 +10,7 @@ import { hasCellFloats, stackFloatingCell, type CellSides } from './cell-floats'
 
 export interface RowLayout {
 	heightPx: number;
+	minimumHeightPx?: number;
 	cells: LayoutParagraphBox[][];
 	geometry: LayoutCellGeometry[];
 	cellTables?: LayoutTableBox[][];
@@ -59,6 +60,7 @@ export function stackParagraphs(
 			yPx: top,
 			heightPx: layout.contentHeightPx,
 			lines,
+			...(layout.spacingBeforePx ? { spaceBeforePx: layout.spacingBeforePx } : {}),
 			...(layout.frame ? { frame: layout.frame } : {}),
 		});
 		y += layout.contentHeightPx + layout.spacingAfterPx;
@@ -152,16 +154,16 @@ export function layoutRow(
 	const topBorder = frameBorders
 		? Math.max(0, ...row.cells.map((cell) => cell.borders?.top?.widthPx ?? 0))
 		: 0;
+	const minimumHeightPx = row.heightRule !== 'exact' && row.heightPx ? row.heightPx + topBorder : 0;
 	const heightPx =
-		row.heightPx === undefined
-			? content
-			: row.heightRule === 'exact'
-				? row.heightPx
-				: Math.max(content, row.heightPx + topBorder);
+		row.heightRule === 'exact' && row.heightPx !== undefined
+			? row.heightPx
+			: Math.max(content, minimumHeightPx);
 	if (frameBorders) for (const cell of geometry) cell.alignmentHeightPx = heightPx;
 	const trailing = laidOut.map((cell) => cell.trailingPx);
 	return {
 		heightPx,
+		...(minimumHeightPx ? { minimumHeightPx } : {}),
 		cells: laidOut.map((cell) => cell.boxes),
 		geometry,
 		...(trailing.some((px) => px > 0) ? { trailingPx: trailing } : {}),

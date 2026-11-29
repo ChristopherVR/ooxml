@@ -170,7 +170,7 @@ describe('text box layout by the page engine', () => {
 		const up = layoutOf(placed.get('Vertical 270'));
 		expect(down.rotation).toBe(90);
 		expect(up.rotation).toBe(270);
-		const length = Math.round(box('Vertical').height * PX_PER_INCH) - 2 * PAD.y;
+		const length = box('Vertical').height * PX_PER_INCH - 2 * PAD.y;
 		expect(down.frame.heightPx).toBeCloseTo(length, 6);
 		for (const line of lines(down)) expect(line.right).toBeLessThanOrEqual(length + 1e-6);
 		// Lines stack across the box's width: three or more lines of a 0.9 inch wide box.
@@ -189,7 +189,7 @@ describe('text box layout by the page engine', () => {
 		expect(placed.get('Autofit')?.heightPx).toBe(fitted.heightPx);
 		expect(placed.get('Autofit')?.chart?.svg).toContain(`height="${+fitted.heightPx.toFixed(2)}"`);
 		const shrink = layoutOf(placed.get('Shrink'));
-		expect(shrink.heightPx).toBe(Math.round(box('Shrink').height * PX_PER_INCH));
+		expect(shrink.heightPx).toBeCloseTo(box('Shrink').height * PX_PER_INCH);
 	});
 
 	it('shrinks a spAutoFit box whose text is shorter than its extent, as Word does', async () => {
@@ -207,7 +207,7 @@ describe('text box layout by the page engine', () => {
 		expect(laid).toHaveLength(1);
 		expect(layout.frame.widthPx).toBeCloseTo(laid[0]!.right, 6);
 		expect(layout.widthPx).toBeCloseTo(laid[0]!.right + 2 * PAD.x, 6);
-		expect(layout.heightPx).toBe(Math.round(box('No wrap').height * PX_PER_INCH));
+		expect(layout.heightPx).toBeCloseTo(box('No wrap').height * PX_PER_INCH);
 	});
 
 	it('draws numCol in one column across the box, as Word draws a text box', async () => {
@@ -367,7 +367,7 @@ describe('the Word-saved text boxes, against Word 16’s PDF of them', () => {
 		// Word: 83.8 pt high, and 200.4 pt wide.
 		expect(pt(layoutOf(placed.get('Autofit')).heightPx)).toBeCloseTo(83.8, 0);
 		expect(pt(layoutOf(placed.get('No wrap')).widthPx)).toBeCloseTo(200.4, 0);
-		expect(layoutOf(placed.get('Shrink')).heightPx).toBe(58);
+		expect(pt(layoutOf(placed.get('Shrink')).heightPx)).toBeCloseTo(43.2);
 	});
 
 	it('saves Word’s file byte for byte', async () => {

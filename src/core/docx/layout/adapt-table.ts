@@ -98,6 +98,10 @@ export function adaptTable(
 	_nested = false,
 ): LayoutTable {
 	const grid = table.grid?.map(twipsToPx);
+	const rowOverrides = table.rows.map((_, index) => table.rowProperties?.[index]?.tableOverrides);
+	const layoutFor = (index: number) => rowOverrides[index]?.layout ?? table.layout;
+	const autofit = table.rows.some((_, index) => layoutFor(index) === 'autofit');
+	const indent = rowOverrides[0]?.indentTwips ?? table.indentTwips;
 	const columnCount =
 		grid?.length ??
 		Math.max(
@@ -126,9 +130,9 @@ export function adaptTable(
 		kind: 'table',
 		id: table.id,
 		...(grid ? { widthPx: grid.reduce((sum, width) => sum + width, 0) } : {}),
-		...(table.indentTwips ? { indentPx: twipsToPx(table.indentTwips) } : {}),
+		...(indent ? { indentPx: twipsToPx(indent) } : {}),
 		...(table.alignment ? { alignment: table.alignment } : {}),
-		...(table.layout === 'autofit'
+		...(autofit
 			? {
 					autofit: {
 						columns: Math.max(
@@ -146,11 +150,16 @@ export function adaptTable(
 		...(table.floating && !_nested ? { floating: floatingFrame(table.floating) } : {}),
 		rows: table.rows.map((row, rowIndex) => ({
 			...rowLayout(table.rowProperties?.[rowIndex]),
+			...(autofit && layoutFor(rowIndex) === 'fixed' ? { fixedGrid: true as const } : {}),
 			cells: row.map((cell, cellIndex): LayoutTableCell => {
 				const start = expectDefined(gridIndexes[rowIndex]?.[cellIndex], 'table cell grid index');
 				const span = cell.gridSpan ?? 1;
+				const overrides = rowOverrides[rowIndex];
+				const tableBorders = overrides?.borders
+					? { ...table, borders: { ...table.borders, ...overrides.borders } }
+					: table;
 				const visuals = resolveCellVisuals(
-					table,
+					tableBorders,
 					cell,
 					{
 						row: rowIndex,
@@ -170,7 +179,7 @@ export function adaptTable(
 				}
 				if (cell.verticalMerge === 'continue') delete borders.top;
 				if (cellAt(rowIndex + 1, start)?.verticalMerge === 'continue') delete borders.bottom;
-				const margins = { ...tableMargins, ...cell.margins };
+				const margins = { ...tableMargins, ...overrides?.cellMargins, ...cell.margins };
 				const padding: LayoutCellPadding = {
 					top: twipsToPx(margins.top),
 					right: twipsToPx(margins.right),

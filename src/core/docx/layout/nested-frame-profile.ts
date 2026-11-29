@@ -87,8 +87,9 @@ export function nestedFrameProfile(
 	for (const [index, row] of table.rows.entries()) {
 		if (
 			(!gridKnown && row.cells.length !== first.cells.length) ||
-			!same(row.cells[0]?.borders?.left, left) ||
-			!same(row.cells.at(-1)?.borders?.right, right)
+			(!merges &&
+				(!same(row.cells[0]?.borders?.left, left) ||
+					!same(row.cells.at(-1)?.borders?.right, right)))
 		)
 			return undefined;
 		for (const [column, cell] of row.cells.entries()) {
@@ -125,9 +126,7 @@ export function nestedFrameProfile(
 				if (
 					!previous ||
 					(!gridKnown && (previous.xPx !== cell.xPx || previous.widthPx !== cell.widthPx)) ||
-					(!topAway &&
-						!mergedAway(table, index - 1, above.cells.indexOf(previous), 'bottom', merges) &&
-						!equal(previous.borders?.bottom, cell.borders?.top))
+					(!merges && !topAway && !equal(previous.borders?.bottom, cell.borders?.top))
 				)
 					return undefined;
 			}

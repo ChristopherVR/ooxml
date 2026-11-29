@@ -68,11 +68,14 @@ export function placeInCell(
 	cell: CellSides & { widthPx: number; heightPx: number },
 	paragraph: Span,
 	lines: ParagraphLayoutResult['lines'],
+	spaceBeforePx = 0,
 ): { xPx: number; yPx: number; originXPx: number; originYPx: number } {
-	const placed = placeInFrames(
-		float,
-		cellFrames(cell, paragraph, anchorPoint(lines, float.sourceOffset)),
-	);
+	const frames = cellFrames(cell, paragraph, anchorPoint(lines, float.sourceOffset));
+	frames.paragraph = {
+		start: paragraph.start - spaceBeforePx,
+		size: paragraph.size + spaceBeforePx,
+	};
+	const placed = placeInFrames(float, frames);
 	const right = cell.widthPx + cell.paddingRightPx - float.widthPx;
 	return {
 		...placed,
@@ -135,6 +138,7 @@ export function stackFloatingCell(
 				frame,
 				{ start: top, size: layout.contentHeightPx },
 				layout.lines,
+				layout.spacingBeforePx,
 			);
 			floats.push({
 				index: float.index ?? position,
@@ -156,6 +160,7 @@ export function stackFloatingCell(
 			yPx: top,
 			heightPx: layout.contentHeightPx,
 			lines: layout.lines.map((line) => ({ ...line })),
+			...(layout.spacingBeforePx ? { spaceBeforePx: layout.spacingBeforePx } : {}),
 			...(paragraphFrame ? { frame: paragraphFrame } : {}),
 			...(floats.length ? { floats } : {}),
 		});

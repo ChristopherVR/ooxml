@@ -147,7 +147,7 @@ export function fillParagraph(paragraph: Paragraph, scope: Scope, env: FillEnvir
 }
 
 /** The value of a block control group: its blocks replaced by the content. */
-function fillGroup(
+export function fillGroup(
 	control: ContentControl,
 	blocks: Block[],
 	depth: number,

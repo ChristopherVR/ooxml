@@ -40,7 +40,7 @@ async function saved(loaded: Awaited<ReturnType<typeof loadDocx>>) {
 const resultRuns = (runs: readonly TextRun[]) =>
 	runs.filter((item) => item.field?.instr.trim() === 'FORMTEXT');
 
-describe('changing the runs of a paragraph whose runs have properties the model does not hold', () => {
+describe('changing the runs of a paragraph with proofing or opaque properties', () => {
 	it('fills a blank text field Word wrote and keeps its result unproofed', async () => {
 		const { loaded, paragraph } = await load(`<w:p>${text('Name: ')}${textField(BLANK)}</w:p>`);
 		// The editor holds the five equal runs as one text, and what is typed takes their place.
@@ -51,7 +51,7 @@ describe('changing the runs of a paragraph whose runs have properties the model 
 		const { xml, reopened } = await saved(loaded);
 		const result = resultRuns(reopened.runs);
 		expect(result.map((item) => item.text)).toEqual(['Ada']);
-		expect(must(result[0]).sourceRunPropertiesXml).toContain('noProof');
+		expect(must(result[0]).noProof).toBe(true);
 		expect(xml).toContain('<w:ffData><w:name w:val="Name"/>');
 		expect(xml).not.toContain('\u2002');
 		// The runs after the result keep their own properties: none moves onto the field's end.
@@ -88,7 +88,7 @@ describe('changing the runs of a paragraph whose runs have properties the model 
 		expect(xml).toContain('<w:t xml:space="preserve"> Date: </w:t></w:r><w:r><w:rPr');
 	});
 
-	it('takes text typed at the end of a run with such properties into a run of its own', async () => {
+	it('keeps the proofing setting on text typed at the end of a field result', async () => {
 		const { loaded, paragraph } = await load(
 			`<w:p>${textField(text('Ada', '<w:noProof/>'))}${text(' after')}</w:p>`,
 		);
@@ -98,14 +98,14 @@ describe('changing the runs of a paragraph whose runs have properties the model 
 		const { xml, reopened } = await saved(loaded);
 		const result = resultRuns(reopened.runs);
 		expect(result.map((item) => item.text).join('')).toBe('Ada Lovelace');
-		for (const item of result) expect(item.sourceRunPropertiesXml).toContain('noProof');
+		for (const item of result) expect(item.noProof).toBe(true);
 		expect(xml).toContain('<w:t xml:space="preserve"> after</w:t></w:r></w:p>');
 		expect(xml.match(/<w:noProof\/>/g)).toHaveLength(result.length);
 	});
 
 	it('refuses to join runs whose properties the model does not hold differ', async () => {
 		const { loaded, paragraph } = await load(
-			`<w:p>${text('Plain ')}${text('one', '<w:noProof/>')}${text(' two', '<w:outline/>')}</w:p>`,
+			`<w:p>${text('Plain ')}${text('one', '<w:emboss/>')}${text(' two', '<w:outline/>')}</w:p>`,
 		);
 		const [plain, one] = paragraph.runs;
 		paragraph.runs = [must(plain), { ...must(one), text: 'one two' }];

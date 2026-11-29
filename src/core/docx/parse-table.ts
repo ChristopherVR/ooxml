@@ -178,6 +178,19 @@ function parsePropertyChange(
 function parseRowProperties(row: XmlElement): TableRowProperties {
 	const trPr = first(row, 'trPr');
 	const result: TableRowProperties = {};
+	const exceptions = first(row, 'tblPrEx');
+	if (exceptions) {
+		const layout = getW(first(exceptions, 'tblLayout'), 'type');
+		const indentTwips = parseSignedTwips(getW(first(exceptions, 'tblInd'), 'w'));
+		const borders = parseTableBorders(first(exceptions, 'tblBorders'));
+		const cellMargins = parseCellMargins(first(exceptions, 'tblCellMar'));
+		result.tableOverrides = {
+			...(layout === 'fixed' || layout === 'autofit' ? { layout } : {}),
+			...(indentTwips !== undefined ? { indentTwips } : {}),
+			...(borders ? { borders } : {}),
+			...(cellMargins ? { cellMargins } : {}),
+		};
+	}
 	const height = first(trPr, 'trHeight');
 	const heightTwips = dxa(getW(height, 'val'));
 	if (heightTwips !== undefined) {

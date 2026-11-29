@@ -235,6 +235,29 @@ describe('mergeFields', () => {
 		expect(text(none.model.blocks)).toEqual(['Head', 'Tail']);
 	});
 
+	it('joins repeated region boundary paragraphs after evaluating each record', async () => {
+		const loaded = await template(
+			paragraph(simple('MERGEFIELD TableStart:Items') + simple('MERGEFIELD start')) +
+				paragraph(simple('MERGEFIELD item')) +
+				paragraph(simple('MERGEFIELD end') + simple('MERGEFIELD TableEnd:Items')),
+		);
+		const merged = await mergeFields(
+			loaded.model,
+			{
+				values: {},
+				regions: {
+					Items: [
+						{ start: 'A', item: '1', end: 'B' },
+						{ start: 'C', item: '2', end: 'D' },
+					],
+				},
+			},
+			{ unlink: true },
+		);
+		const reopened = await loadDocx(await loaded.save(merged.model));
+		expect(text(reopened.model.blocks)).toEqual(['A', '1', 'BC', '2', 'D']);
+	});
+
 	it('removes paragraphs left empty by empty fields on request', async () => {
 		const loaded = await template(
 			paragraph(run('A')) + paragraph(field(' MERGEFIELD Line2 ')) + paragraph(run('B')),

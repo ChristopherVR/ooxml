@@ -51,9 +51,11 @@ function splitCellAtHeight(
 			);
 		}
 		if (afterLines.length) {
+			const { spaceBeforePx, ...content } = box;
 			const shift = expectDefined(afterLines[0], 'first line after split').yPx;
 			after.push({
-				...box,
+				...content,
+				...(!beforeLines.length && spaceBeforePx ? { spaceBeforePx } : {}),
 				yPx: box.yPx + shift,
 				heightPx: afterLines.at(-1)!.yPx + afterLines.at(-1)!.heightPx - shift,
 				lines: afterLines.map((line) => ({ ...line, yPx: line.yPx - shift })),
@@ -62,7 +64,9 @@ function splitCellAtHeight(
 		}
 	}
 	// Nested cells have paragraphs running in parallel, rather than a single sequential story.
-	const afterOrigin = Math.min(...after.map((box) => box.yPx - (box.tableFrameInsets?.top ?? 0)));
+	const afterOrigin = Math.min(
+		...after.map((box) => box.yPx - (box.tableFrameInsets?.top ?? 0) - (box.spaceBeforePx ?? 0)),
+	);
 	for (const box of after) box.yPx -= afterOrigin;
 	return { before, after, beforeHeightPx, ...(after.length ? { afterOrigin } : {}) };
 }
@@ -108,7 +112,10 @@ export function splitRowAtHeight(
 		return split;
 	});
 	const anyAfter = splits.some((split) => split.after.length > 0);
-	const beforeHeightPx = Math.max(0, ...splits.map((split) => split.beforeHeightPx));
+	const beforeHeightPx = Math.max(
+		Math.min(cutHeightPx, row.minimumHeightPx ?? 0),
+		...splits.map((split) => split.beforeHeightPx),
+	);
 	const before: RowLayout = {
 		heightPx: beforeHeightPx,
 		cells: splits.map((split) => split.before),
@@ -136,7 +143,7 @@ export function splitRowAtHeight(
 	const tail = (split: CellSplit, index: number) =>
 		split.after.length ? (row.trailingPx?.[index] ?? 0) : 0;
 	const afterHeightPx = Math.max(
-		0,
+		row.minimumHeightPx ?? 0,
 		...splits.map(
 			(split, index) =>
 				cellContentBottom(split.after, row.cellPadding?.[index]?.bottom ?? 0) + tail(split, index),
@@ -144,6 +151,7 @@ export function splitRowAtHeight(
 	);
 	const after: RowLayout = {
 		heightPx: afterHeightPx,
+		...(row.minimumHeightPx ? { minimumHeightPx: row.minimumHeightPx } : {}),
 		cells: splits.map((split) => split.after),
 		...(row.cellTables
 			? {

@@ -46,12 +46,15 @@ it.each([
 });
 
 it('retains the plain paragraph’s leading wrap band and text geometry', async () => {
-	const { box } = await layout('picture-in-plain-paragraph-control');
+	const { page, box } = await layout('picture-in-plain-paragraph-control');
 	expect(box.frame).toBeUndefined();
-	expect(box.heightPx).toBeCloseTo(238.95, 1);
+	const picture = at(page.floats, 0);
+	const first = at(box.lines, 0);
+	const second = at(box.lines, 1);
 	expect(box.lines).toHaveLength(2);
-	expect(at(box.lines, 0).yPx).toBeCloseTo(186, 1);
-	expect(at(box.lines, 1).yPx).toBeCloseTo(212.5, 1);
+	expect(page.marginTopPx + box.yPx + first.yPx).toBeCloseTo(picture.yPx + picture.heightPx);
+	expect(second.yPx).toBeCloseTo(first.yPx + first.heightPx);
+	expect(box.heightPx).toBeCloseTo(second.yPx + second.heightPx);
 });
 
 it('excludes a cell float from shading and clears the offset on the continuation', () => {

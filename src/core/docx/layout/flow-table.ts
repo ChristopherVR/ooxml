@@ -151,6 +151,9 @@ export function placeTable(
 			fragmentRows.push(toRowBox(layoutRow(header, cursor.columnWidthPx, measurer, note), true));
 	}
 
+	const continuedRow = (row: LayoutTableRow): LayoutTableRow =>
+		row.heightRule === 'exact' ? { ...row, heightPx: 0, heightRule: 'atLeast' } : row;
+
 	const topBorder = (layout: RowLayout) =>
 		Math.max(0, ...layout.geometry.map((cell) => cell.borders?.top?.widthPx ?? 0));
 
@@ -203,7 +206,7 @@ export function placeTable(
 				cursor.advancePastFootnotes(fragmentHeight + (Number.isFinite(minimum) ? minimum : 0));
 				if (width !== cursor.columnWidthPx) {
 					remainingRow = layoutRow(
-						remainingRow === initial ? row : { ...row, heightPx: 0, heightRule: 'atLeast' },
+						remainingRow === initial ? row : continuedRow(row),
 						cursor.columnWidthPx,
 						measurer,
 						note,
@@ -241,14 +244,7 @@ export function placeTable(
 					// cell origin and places following direct text after the longest continuation.
 					remainingRow =
 						after && (selected.paragraphCuts || previousWidth !== cursor.columnWidthPx)
-							? layoutRow(
-									{ ...row, heightPx: 0, heightRule: 'atLeast' },
-									cursor.columnWidthPx,
-									measurer,
-									note,
-									after.cells,
-									row,
-								)
+							? layoutRow(continuedRow(row), cursor.columnWidthPx, measurer, note, after.cells, row)
 							: after;
 					continue;
 				}
@@ -257,7 +253,7 @@ export function placeTable(
 					startNewFragment();
 					if (previousWidth !== cursor.columnWidthPx)
 						remainingRow = layoutRow(
-							remainingRow === initial ? row : { ...row, heightPx: 0, heightRule: 'atLeast' },
+							remainingRow === initial ? row : continuedRow(row),
 							cursor.columnWidthPx,
 							measurer,
 							note,
@@ -360,14 +356,7 @@ export function placeTable(
 					? remainingRow
 					: after &&
 						  (paragraphCuts || previousWidth !== cursor.columnWidthPx || nativeFragments.get(row))
-						? layoutRow(
-								{ ...row, heightPx: 0, heightRule: 'atLeast' },
-								cursor.columnWidthPx,
-								measurer,
-								note,
-								after.cells,
-								row,
-							)
+						? layoutRow(continuedRow(row), cursor.columnWidthPx, measurer, note, after.cells, row)
 						: after;
 		}
 	}

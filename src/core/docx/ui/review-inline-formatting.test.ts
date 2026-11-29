@@ -93,7 +93,7 @@ for (const atom of atoms)
 			expect(actual.italic).toBe(mode === 'reject' ? true : undefined);
 			expect(actual.language).toBe(mode === 'accept' ? 'fr-FR' : 'en-US');
 			expect(actual.fontFamilyComplexScript).toBe(mode === 'accept' ? 'Arial' : undefined);
-			if (mode === 'reject') expect(actual.sourceRunPropertiesXml).toContain('noProof');
+			expect(actual.noProof).toBe(mode === 'reject' ? true : undefined);
 			if (atom.noteReference) expect(node.attrs).toMatchObject({ number: 42, label: 'XLII' });
 			expect(collectRevisionRanges(editor.state.doc)).toMatchObject([
 				{ kind: 'insert', author: 'Ada', id: 'text' },

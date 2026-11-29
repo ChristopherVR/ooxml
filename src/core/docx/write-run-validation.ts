@@ -9,6 +9,7 @@ import { isStVerticalAlignRun } from './generated/wml-simple-types';
 import {
 	parseHalfPoints,
 	parseHexColor,
+	parseOnOff,
 	parseSignedTwips,
 	parseSignedHalfPoints,
 	parseTextScale,
@@ -20,6 +21,7 @@ const modeledRunProperties = new Set([
 	'bCs',
 	'iCs',
 	'szCs',
+	'cs',
 	'strike',
 	'u',
 	'highlight',
@@ -34,13 +36,16 @@ const modeledRunProperties = new Set([
 	'smallCaps',
 	'dstrike',
 	'vanish',
+	'noProof',
 	'spacing',
 	'w',
 	'kern',
 	'position',
 	'shd',
+	'bdr',
 ]);
 const simpleToggleProperties = [
+	'cs',
 	'b',
 	'i',
 	'bCs',
@@ -50,6 +55,7 @@ const simpleToggleProperties = [
 	'smallCaps',
 	'dstrike',
 	'vanish',
+	'noProof',
 ];
 const allowedRunPropertyAttributes: Record<string, string[]> = {
 	rFonts: [
@@ -75,6 +81,7 @@ const allowedRunPropertyAttributes: Record<string, string[]> = {
 	position: ['val'],
 	u: ['val', 'color'],
 	color: ['val', 'themeColor', 'themeTint', 'themeShade'],
+	bdr: ['val', 'sz', 'space', 'color', 'themeColor', 'themeTint', 'themeShade'],
 	shd: ['val', 'fill', 'color', 'themeFill', 'themeFillTint', 'themeFillShade'],
 };
 function hasUnexpectedAttributes(
@@ -144,6 +151,8 @@ export function runPropertiesHaveUnknownContent(properties: XmlElement | undefin
 			: (allowedRunPropertyAttributes[property.localName] ?? []);
 		if (hasUnexpectedAttributes(property, allowed) || elements(property).length > 0) return true;
 		const value = getW(property, 'val');
+		if (property.localName === 'noProof' && value !== undefined && parseOnOff(value) === undefined)
+			return true;
 		if (property.localName === 'w' && parseTextScale(value ?? '100') === undefined) return true;
 		if (property.localName === 'kern' && parseHalfPoints(value) === undefined) return true;
 		if (property.localName === 'position' && parseSignedHalfPoints(value) === undefined)

@@ -94,10 +94,15 @@ export function wordFragmentBaselinePx(
 	contentControlTag: unknown,
 	pageHeightPx: number,
 ): number {
-	if (line.baselinePx === undefined || line.extraBelowPx || contentControlTag)
-		return wordPdfPx(baselinePx);
+	if (line.baselinePx === undefined || contentControlTag) return wordPdfPx(baselinePx);
 	const shift = baselinePx - (lineTop + line.baselinePx);
-	const ruled = wordBaselinePx(lineTop, line.heightPx, line.baselinePx, line.spaceAfterPx);
+	const extra = line.extraBelowPx ?? 0;
+	const ruled = wordBaselinePx(
+		lineTop,
+		line.heightPx - extra,
+		line.baselinePx,
+		(line.spaceAfterPx ?? 0) + extra,
+	);
 	return wordPdfPageBaselinePx(
 		Math.abs(shift) < 1e-6 ? ruled : wordPdfPx(ruled + shift),
 		pageHeightPx,

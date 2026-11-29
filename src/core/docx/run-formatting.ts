@@ -22,6 +22,7 @@ const TOGGLE_KEYS = [
 ] as const satisfies readonly (keyof RunFormatting)[];
 const FONT_SIZE_KEYS = ['fontSize', 'fontSizeComplexScript'] as const;
 const OVERRIDE_KEYS = [
+	'noProof',
 	'language',
 	'underline',
 	'underlineStyle',
@@ -32,6 +33,7 @@ const OVERRIDE_KEYS = [
 	'fontFamilyHAnsi',
 	'fontFamilyEastAsia',
 	'fontFamilyComplexScript',
+	'forceComplexScript',
 	'fontTheme',
 	'color',
 	'colorTheme',
@@ -41,6 +43,7 @@ const OVERRIDE_KEYS = [
 	'textShadow',
 	'kerningHalfPoints',
 	'positionHalfPoints',
+	'textBorder',
 	'shadingFill',
 	'shadingThemeFill',
 ] as const satisfies readonly (keyof RunFormatting)[];

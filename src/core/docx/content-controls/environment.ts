@@ -29,6 +29,8 @@ export interface FillEnvironment {
 	where: { story: MergeStory; slot?: HeaderFooterSlot };
 	/** Every tag met, for the data that names none. */
 	seen: Set<string>;
+	/** Original tags named in options.lock, keyed by the id of each numbered copy. */
+	lockAliases: Map<string, string>;
 	/** Copies of story blocks and table rows, for the writer (`block-copies.ts`). */
 	copies: Map<string, BlockCopy>;
 	/** Control ids in use. */
@@ -57,11 +59,16 @@ export function report(
 }
 
 /** The value for `tag`: the repeated copy's record first (by tag, or what follows `template`). */
-export function lookup(tag: string, scope: Scope, env: FillEnvironment): string | undefined {
+export function lookup(
+	tag: string,
+	scope: Scope,
+	env: FillEnvironment,
+	alias?: string,
+): string | undefined {
 	const record = scope.record;
 	if (record) {
 		if (Object.hasOwn(record, tag)) return String(record[tag] ?? '');
-		const short = shortTag(tag);
+		const short = alias ?? shortTag(tag);
 		if (short !== undefined && Object.hasOwn(record, short)) return String(record[short] ?? '');
 	}
 	return Object.hasOwn(env.data.values, tag) ? String(env.data.values[tag] ?? '') : undefined;

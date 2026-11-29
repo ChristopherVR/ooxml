@@ -90,6 +90,7 @@ export function sameKerningFace(left: LayoutFontSpec, right: LayoutFontSpec): bo
 		Boolean(left.smallCaps) === Boolean(right.smallCaps) &&
 		left.ligatures === right.ligatures &&
 		left.fallback?.alternate === right.fallback?.alternate &&
+		left.fallback?.panose === right.fallback?.panose &&
 		left.fallback?.generic === right.fallback?.generic
 	);
 }
@@ -194,7 +195,7 @@ function glueSpacesNextToNbsp(tokens: BreakToken[]): void {
 	}
 }
 
-/** Keep each tag with its adjacent text or inline object, including intervening spaces. */
+/** Keep tags with adjacent content unless a breakable space follows a start tag. */
 function glueControlTags(tokens: BreakToken[], paragraph: LayoutParagraph): void {
 	const canJoin = (token: BreakToken | undefined) =>
 		token?.kind === 'word' || token?.kind === 'object' || token?.kind === 'tab';
@@ -206,6 +207,8 @@ function glueControlTags(tokens: BreakToken[], paragraph: LayoutParagraph): void
 		const previous = tokens[index - 1];
 		if (edge === 'start' && (previous?.kind === 'word' || previous?.kind === 'object'))
 			token.glue = 'controlTag';
+		if (edge === 'start' && tokens[index + 1]?.kind === 'space' && !tokens[index + 1]?.glue)
+			continue;
 		const step = edge === 'start' ? 1 : -1;
 		let neighbor = index + step;
 		while (tokens[neighbor]?.kind === 'space') neighbor += step;

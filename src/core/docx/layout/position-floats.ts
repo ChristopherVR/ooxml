@@ -113,7 +113,11 @@ export function positionFloats(
 				const floats = floatsById.get(block.blockId);
 				if (!floats || placed.has(block.blockId)) continue;
 				placed.add(block.blockId);
-				const paragraph = { topPx: originYPx + block.yPx, heightPx: block.heightPx };
+				const paragraph = {
+					topPx: originYPx + block.yPx,
+					heightPx: block.heightPx,
+					spaceBeforePx: block.spaceBeforePx ?? 0,
+				};
 				for (const [position, float] of floats.entries()) {
 					const frames = pageFrames(
 						page,

@@ -46,11 +46,13 @@ import {
 import { isLiteralSoftHyphen } from '../literal-soft-hyphens';
 import { allCapsText, smallCapsText } from '../caps-display';
 import { formFieldDisplayText } from '../form-fields';
+import { runsWithGlyphFallback } from './glyph-fallback';
+import { automaticTextColor } from '../../color/contrast';
 import { wordHighlightColors } from '../highlight';
 import { paragraphMarkRun } from '../paragraph-mark';
 import { isEmptyParagraph } from '../paragraph-content';
 import { fontOf } from './paragraph-tokens';
-import { adaptTable } from './adapt-table';
+import { adaptTable, border } from './adapt-table';
 import {
 	adaptBlockContentControlTags,
 	adaptContentControlTags,
@@ -197,9 +199,15 @@ export function adaptDocumentModel(
 		});
 		const role = formatting.fontTheme?.ascii ?? formatting.fontTheme?.hAnsi;
 		// Word draws a symbol (`w:sym`) in its own font, whatever the run's font is.
+		const latin = (role ? themeLatinFont(theme, role) : undefined) ?? formatting.fontFamily;
+		const csRole = formatting.fontTheme?.cs;
 		const family =
 			(symbolOnly(run) && run.symbol?.font) ||
-			((role ? themeLatinFont(theme, role) : undefined) ?? formatting.fontFamily);
+			(formatting.forceComplexScript
+				? (csRole && theme?.fonts[csRole]?.complexScript) ||
+					formatting.fontFamilyComplexScript ||
+					latin
+				: latin);
 		const color =
 			(formatting.colorTheme && theme
 				? resolveThemeColorReference(formatting.colorTheme, theme)
@@ -216,11 +224,21 @@ export function adaptDocumentModel(
 		if (isRunHiddenForReview(run, reviewMode))
 			return { text: run.text, hidden: true, sourceLength: reviewSourceLength(run) };
 		const { formatting, family, color } = effective(run, paragraphStyleId, tableStyleRun);
+		const complex = formatting.forceComplexScript;
+		const size = complex
+			? (formatting.fontSizeComplexScript ?? formatting.fontSize)
+			: formatting.fontSize;
+		const shading =
+			(formatting.shadingThemeFill && theme
+				? resolveThemeColorReference(formatting.shadingThemeFill, theme)
+				: undefined) ?? formatting.shadingFill;
+		const ink = color ?? (shading && automaticTextColor(shading));
+		const textBorder = border(formatting.textBorder, theme, true);
 		const scale = effectiveTextScalePercent(formatting.textScalePercent);
 		const equation = run.equation
 			? equationObject(
 					run.equation.omml,
-					ptToPx(formatting.fontSize ?? DEFAULT_FONT_SIZE_PT),
+					ptToPx(size ?? DEFAULT_FONT_SIZE_PT),
 					Boolean(run.equation.display),
 				)
 			: undefined;
@@ -243,7 +261,7 @@ export function adaptDocumentModel(
 				? wordHighlightColors[highlight]
 				: shaded
 					? FORM_FIELD_SHADING
-					: undefined;
+					: shading;
 		let softHyphen = 0;
 		const text =
 			noteText ??
@@ -342,10 +360,10 @@ export function adaptDocumentModel(
 				: {}),
 			...(object ? { object } : {}),
 			...definedProps({
-				bold: formatting.bold,
-				italic: formatting.italic,
+				bold: complex ? (formatting.boldComplexScript ?? false) : formatting.bold,
+				italic: complex ? (formatting.italicComplexScript ?? false) : formatting.italic,
 				fontFamily: family,
-				fontSizePt: formatting.fontSize,
+				fontSizePt: size,
 				textScalePercent: scale === 100 ? undefined : scale,
 				ligatures: formatting.ligatures,
 				textShadow: formatting.textShadow,
@@ -361,7 +379,12 @@ export function adaptDocumentModel(
 						? undefined
 						: (formatting.positionHalfPoints * 2) / 3,
 			}),
-			...(color && /^#[0-9a-f]{6}$/i.test(color) ? { color } : {}),
+			...(ink && /^#[0-9a-f]{6}$/i.test(ink) ? { color: ink } : {}),
+			...(textBorder
+				? {
+						textBorder: { ...textBorder, spacePx: ptToPx(formatting.textBorder?.spacePoints ?? 0) },
+					}
+				: {}),
 			...(run.positionalTab ? { positionalTab: run.positionalTab } : {}),
 			...(formatting.underline ? { underline: true } : {}),
 			...(formatting.strike || formatting.doubleStrike ? { strike: true } : {}),
@@ -482,7 +505,9 @@ export function adaptDocumentModel(
 			...(compatibility.doNotExpandShiftReturn && resolved.justification !== 'distribute'
 				? { doNotExpandShiftReturn: true }
 				: {}),
-			runs: (marker ? [marker, ...taggedRuns] : taggedRuns).map(withFontFallback),
+			runs: (marker ? [marker, ...taggedRuns] : taggedRuns).flatMap((run) =>
+				runsWithGlyphFallback(withFontFallback(run), options.fontForGrapheme),
+			),
 			...(footnotes.length ? { footnotes } : {}),
 			...box,
 			...(resolved.tabStops?.length || label?.tabStopTwips !== undefined

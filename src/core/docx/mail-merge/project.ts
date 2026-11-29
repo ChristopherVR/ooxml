@@ -20,6 +20,11 @@ interface FieldNode {
 	containsMerge: boolean;
 }
 
+interface EvaluatedField {
+	result: ComputedFieldResult;
+	kept?: TextRun[];
+}
+
 function fieldTree(runs: readonly TextRun[]): FieldNode[] {
 	const roots: FieldNode[] = [];
 	const open: FieldNode[] = [];
@@ -43,7 +48,11 @@ function fieldTree(runs: readonly TextRun[]): FieldNode[] {
 }
 
 function cachedText(runs: readonly TextRun[], span: FieldResultSpan): string {
-	return span.runs.map((index) => runs[index]?.text ?? '').join('');
+	if (span.runs.length) return span.runs.map((index) => runs[index]?.text ?? '').join('');
+	const cache = runs.slice(span.insertAt, span.to);
+	return cache.every((run) => run.fieldCode !== undefined)
+		? cache.map((run) => run.fieldCode).join('')
+		: '';
 }
 
 function projectParagraph(
@@ -71,7 +80,7 @@ function projectParagraph(
 		node: FieldNode,
 		depth: number,
 		nested: boolean,
-	): ComputedFieldResult | undefined => {
+	): EvaluatedField | undefined => {
 		const { span } = node;
 		if (span.locked || span.removed) {
 			const column = span.locked && mergeFieldColumn(span.instr);
@@ -96,7 +105,7 @@ function projectParagraph(
 			}
 			instruction = markSpaces(instruction);
 		}
-		const resolved = new Map<number, string>();
+		const resolved = new Map<number, { text: string; kept?: TextRun[] }>();
 		const result = fields.evaluate({
 			instruction,
 			blockId: paragraph.id,
@@ -110,13 +119,25 @@ function projectParagraph(
 					const child = codeChildren[id];
 					if (!child) return placeholder;
 					const old = resolved.get(id);
-					if (old !== undefined) return old;
-					const value = evaluate(child, depth + 1, true)?.text ?? cachedText(runs, child.span);
-					resolved.set(id, value);
-					return value;
+					if (old) return old.text;
+					const evaluated = evaluate(child, depth + 1, true);
+					const text = evaluated?.result.text ?? cachedText(runs, child.span);
+					resolved.set(id, { text, ...(evaluated?.kept && { kept: evaluated.kept }) });
+					return text;
 				}),
 		});
-		return result ?? (nested && !node.containsMerge ? computed.result(span, paragraph) : undefined);
+		const value =
+			result ?? (nested && !node.containsMerge ? computed.result(span, paragraph) : undefined);
+		if (!value) return undefined;
+		if (!fields.hooks.keepFields || ('unlink' in value && value.unlink)) return { result: value };
+		const kept = keptField(paragraph, span, value, value.charFormat === true, nested);
+		for (let index = codeChildren.length - 1; index >= 0; index--) {
+			const replacement = resolved.get(index)?.kept;
+			if (!replacement) continue;
+			const child = codeChildren[index]!.span;
+			kept.splice(child.from - span.from, child.to - child.from + 1, ...replacement);
+		}
+		return { result: value, kept };
 	};
 	const next: TextRun[] = [];
 	let cursor = 0;
@@ -125,11 +146,11 @@ function projectParagraph(
 		for (const node of nodes) {
 			if (fields.skipped) break;
 			const { span } = node;
-			const result = evaluate(node, 0, false);
-			if (result) {
+			const evaluated = evaluate(node, 0, false);
+			if (evaluated) {
+				const { result, kept } = evaluated;
 				next.push(...runs.slice(cursor, span.from));
-				if (fields.hooks.keepFields && !('unlink' in result && result.unlink))
-					next.push(...keptField(paragraph, span, result, result.charFormat === true));
+				if (kept) next.push(...kept);
 				else if (result.text)
 					next.push(resultRun(paragraph, span, result.text, result.charFormat === true));
 				cursor = span.to + 1;

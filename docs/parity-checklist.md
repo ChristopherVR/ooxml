@@ -963,6 +963,23 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       reference set (letter, three-page table with a repeated header row, header and footer with
       page numbers, footnotes, a landscape section) the page counts and every line break match
       Word's Save as PDF; layouts outside that set are not claimed (#362).
+- [x] **P1** Mail merge saves repeated rows with proofing flags and preserves line breaks inside kept
+      nested fields. Paragraph regions join the end of one record to the start of the next.
+      Repeated block controls without inner controls read their own record values and get unique tags
+      (#451, #452, #453, #455).
+- [x] **P2** Word PDF export uses supplied alternate fonts, chooses emoji or text fallback by
+      presentation, measures the fallback's own glyphs, and embeds TrueType hinting tables.
+      It lays out forced complex-script runs, paints continuous highlight and shading, and reads
+      underline metrics from the font (#454, #457, #458, #459, #460, #461, #467, #468).
+- [x] **P2** Word PDF export keeps fractional floating drawing coordinates and measures paragraph
+      anchors from before their leading space. Table row property exceptions control fixed and
+      AutoFit widths, table borders share column grid lines, and row continuations retain minimum
+      heights and paragraph spacing (#456, #462, #465, #466, #469, #470, #472).
+- [x] **P2** Word PDF export snaps solid border strokes and mixed line-spacing baselines to the
+      device grid, draws and sizes run borders, sizes scripts at the nominal font size, wraps
+      after a space inside a tagged control, and keeps list numbering after deleted tables
+      (#463, #464, #471, #473, #474, #475). Baseline comparisons allow for printer-specific
+      placement on the grid.
 - [x] **P2** Save as PDF matches Word's glyph positions to the pixel (#382). Text is drawn at Word's
       size rounded to 1/600 inch (ties up, 11 pt at 11.04) on the line layout and advances of the
       nominal size, the page box is rounded the same way (A4 595.32 x 841.92), a font's leading (the

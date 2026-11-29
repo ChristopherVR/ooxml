@@ -88,6 +88,8 @@ export interface ExpandedRegions {
 	scope: Map<string, MailMergeRecord>;
 	copies: Map<string, BlockCopy>;
 	regions: MergeRegionResult[];
+	/** Each repeated start paragraph joins the previous record's end paragraph after projection. */
+	seams: ReadonlyMap<string, string>;
 }
 
 function idSuffix(model: DocumentModel): string {
@@ -108,6 +110,7 @@ export function expandRegions(
 	const scope = new Map<string, MailMergeRecord>();
 	const copies = new Map<string, BlockCopy>();
 	const regions: MergeRegionResult[] = [];
+	const seams = new Map<string, string>();
 	const suffix = idSuffix(model);
 	let serial = 0;
 	const copyKey = () => {
@@ -141,9 +144,14 @@ export function expandRegions(
 				story: list.story,
 				rows: records.length,
 			});
+			let previousEnd: Block | undefined;
 			const output = records.flatMap((record, index) => {
 				const copy = index ? copyBlocks(source, list.story === 'textBox') : source;
 				scopeAll(copy, record);
+				const start = copy[0];
+				if (source.length > 1 && start?.type === 'paragraph' && previousEnd?.type === 'paragraph')
+					seams.set(start.id, previousEnd.id);
+				previousEnd = copy.at(-1);
 				return copy;
 			});
 			next = [...next.slice(0, pair.from), ...output, ...next.slice(pair.to + 1)];
@@ -209,7 +217,35 @@ export function expandRegions(
 		return { ...table, rows, ...(hasProperties && { rowProperties: properties }) };
 	}
 
-	return { model: expanded, scope, copies, regions };
+	return { model: expanded, scope, copies, regions, seams };
+}
+
+/** Joins the two partial boundary paragraphs once their fields have read their own records. */
+export function joinRegionSeams(
+	model: DocumentModel,
+	seams: ReadonlyMap<string, string>,
+): DocumentModel {
+	if (!seams.size) return model;
+	return mapBlockLists(model, (blocks) => {
+		if (!blocks.some((block) => seams.has(block.id))) return blocks;
+		const result: Block[] = [];
+		for (const block of blocks) {
+			const previous = result.at(-1);
+			if (
+				block.type !== 'paragraph' ||
+				previous?.type !== 'paragraph' ||
+				previous.id !== seams.get(block.id)
+			) {
+				result.push(block);
+				continue;
+			}
+			const runs = [...previous.runs, ...block.runs].filter(
+				(run) => run.text || Object.keys(run).some((key) => key !== 'text'),
+			);
+			result[result.length - 1] = { ...block, runs: runs.length ? runs : [{ text: '' }] };
+		}
+		return result;
+	});
 }
 
 /** The runs without the fields of `span`s that `remove` picks; the paragraph itself if none. */

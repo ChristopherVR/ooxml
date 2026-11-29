@@ -79,6 +79,10 @@ function syntheticFont(): Uint8Array {
 		table('hmtx', hmtx),
 		table('loca', loca),
 		table('maxp', maxp),
+		table('cvt ', [0, 20]),
+		table('fpgm', [0xb0, 0, 0x2c, 0x2d]),
+		table('prep', [0xb0, 1, 0x21]),
+		table('gasp', [0, 1, 0, 1, 0xff, 0xff, 0, 3]),
 	];
 	const header = [...be32(0x00010000), ...be16(tables.length), ...Array(6).fill(0)];
 	let offset = 12 + tables.length * 16;
@@ -129,6 +133,26 @@ describe('TrueType parsing', () => {
 });
 
 describe('TrueType subsetting', () => {
+	it('preserves the font-wide hinting data and maxp limits', () => {
+		const font = parseTrueType(syntheticFont())!;
+		const { data } = subsetTrueType(font, [1]);
+		const view = new DataView(data.buffer);
+		const output = new Map<string, Uint8Array>();
+		for (let i = 0; i < view.getUint16(4); i++) {
+			const entry = 12 + i * 16;
+			const name = String.fromCharCode(...data.subarray(entry, entry + 4));
+			const offset = view.getUint32(entry + 8);
+			output.set(name, data.subarray(offset, offset + view.getUint32(entry + 12)));
+		}
+		for (const name of ['cvt ', 'fpgm', 'prep', 'gasp', 'maxp']) {
+			const { offset, length } = font.tables.get(name)!;
+			const start = name === 'maxp' ? 6 : 0;
+			expect(output.get(name)?.subarray(start)).toEqual(
+				font.data.subarray(offset + start, offset + length),
+			);
+		}
+	});
+
 	it('renumbers used glyphs from 1 and pulls in composite components', () => {
 		const font = parseTrueType(syntheticFont())!;
 		const subset = subsetTrueType(font, [2]);

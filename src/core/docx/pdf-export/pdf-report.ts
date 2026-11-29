@@ -33,7 +33,7 @@ export interface DocxPdfFontMeasurement {
 	family: string;
 	/** The supplied family whose file measured it, or `null` when it was estimated. */
 	font: string | null;
-	source: 'supplied' | 'mapping' | 'substitute' | 'estimated';
+	source: 'supplied' | 'mapping' | 'altName' | 'substitute' | 'estimated';
 }
 
 export interface DocxPdfConformance {

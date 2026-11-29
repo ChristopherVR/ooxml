@@ -2,6 +2,7 @@ import { children, first, getR, getW, parseXml } from './xml';
 
 export interface FontFallback {
 	alternate?: string;
+	panose?: string;
 	generic?: 'serif' | 'sans-serif' | 'monospace' | 'cursive' | 'fantasy';
 }
 
@@ -22,11 +23,13 @@ export function parseFontTable(source: string): ReadonlyMap<string, FontFallback
 		if (!name) continue;
 		const alternate = getW(first(font, 'altName'), 'val')?.trim();
 		const pitch = getW(first(font, 'pitch'), 'val');
+		const panose = getW(first(font, 'panose1'), 'val');
 		const generic =
 			pitch === 'fixed' ? 'monospace' : families.get(getW(first(font, 'family'), 'val') ?? '');
-		if (alternate || generic)
+		if (alternate || generic || panose)
 			result.set(name.toLowerCase(), {
 				...(alternate ? { alternate } : {}),
+				...(panose ? { panose } : {}),
 				...(generic ? { generic } : {}),
 			});
 	}

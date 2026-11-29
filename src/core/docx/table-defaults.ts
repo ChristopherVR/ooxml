@@ -44,6 +44,20 @@ function setW(element: XmlElement, name: string, value: string): void {
 	element.setAttributeNS(WORD_NS, `w:${name}`, value);
 }
 
+export function writeBorderSide(edge: XmlElement, value: TableBorderSide): void {
+	setW(edge, 'val', value.style ?? 'single');
+	setW(edge, 'sz', String(value.sizeEighthPoints ?? 4));
+	setW(edge, 'space', String(value.spacePoints ?? 0));
+	setW(edge, 'color', value.color ? value.color.replace(/^#/, '').toUpperCase() : 'auto');
+	if (value.themeColor) {
+		setW(edge, 'themeColor', value.themeColor);
+		if (value.themeTint !== undefined)
+			setW(edge, 'themeTint', fractionToThemeByte(value.themeTint));
+		if (value.themeShade !== undefined)
+			setW(edge, 'themeShade', fractionToThemeByte(value.themeShade));
+	}
+}
+
 /** Serializes `borders` as `w:tblBorders` (or `w:tcBorders`) in schema order. */
 export function buildBorders(
 	doc: XmlDocument,
@@ -55,17 +69,7 @@ export function buildBorders(
 		const value = borders[side];
 		if (!value) continue;
 		const edge = makeW(doc, side);
-		setW(edge, 'val', value.style ?? 'single');
-		setW(edge, 'sz', String(value.sizeEighthPoints ?? 4));
-		setW(edge, 'space', '0');
-		setW(edge, 'color', value.color ? value.color.replace(/^#/, '').toUpperCase() : 'auto');
-		if (value.themeColor) {
-			setW(edge, 'themeColor', value.themeColor);
-			if (value.themeTint !== undefined)
-				setW(edge, 'themeTint', fractionToThemeByte(value.themeTint));
-			if (value.themeShade !== undefined)
-				setW(edge, 'themeShade', fractionToThemeByte(value.themeShade));
-		}
+		writeBorderSide(edge, value);
 		element.appendChild(edge);
 	}
 	return element;

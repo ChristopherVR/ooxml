@@ -186,13 +186,21 @@ export function collectParagraphRuns(
 			const revision = revisionFrom(item, kind);
 			const range = kind === 'moveFrom' || kind === 'moveTo' ? moves[kind].at(-1) : undefined;
 			if (range) revision.move = { name: range.name, rangeId: range.id };
-			for (const child of Array.from(item.childNodes).filter(isElement)) {
-				for (const parsed of named(child, 'r')
-					? splitBreakRun(child).map((piece) => parseRun(piece, revision))
-					: (parseOther?.(child) ?? [])) {
+			const descendants = collectParagraphRuns(
+				item,
+				(run, inner) => parseRun(run, inner ?? revision),
+				parseOther,
+				resolveLink,
+				active,
+				moves,
+			);
+			hasMove ||= descendants.hasMove;
+			for (const parsed of descendants.runs) {
+				if (!parsed.revision || parsed.revision.kind === 'formatChange') {
+					if (parsed.revision) parsed.formatRevision = parsed.revision;
 					parsed.revision = revision;
-					push(parsed);
 				}
+				runs.push(parsed);
 			}
 		} else if (trackMoveRange(item, moves)) {
 			continue;

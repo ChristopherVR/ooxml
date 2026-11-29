@@ -43,10 +43,9 @@ describe('nested complex field results', () => {
 		const loaded = await loadParagraph(
 			`${marker('begin')}${code(' IF ')}${inner(text('1'))}${code(' = 1 yes no ')}${marker('separate')}${text('yes')}${marker('end')}`,
 		);
-		expect(resultRuns(loaded.model.blocks[0] as Paragraph)).toEqual([
-			{ text: '1', field: { instr: 'PAGE' } },
-			{ text: 'yes', field: { instr: 'IF  = 1 yes no' } },
-		]);
+		const paragraph = loaded.model.blocks[0] as Paragraph;
+		expect(paragraph.runs).toContainEqual({ text: '', fieldCode: '1' });
+		expect(resultRuns(paragraph)).toEqual([{ text: 'yes', field: { instr: 'IF  = 1 yes no' } }]);
 	});
 
 	it('tags deleted nested cached results without losing their revision', async () => {

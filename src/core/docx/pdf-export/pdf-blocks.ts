@@ -11,6 +11,7 @@ import {
 	paragraphShadowRects,
 	type LayoutBlockBox,
 	type LayoutBorder,
+	type LayoutLine,
 	type LayoutParagraphBox,
 	type LayoutParagraphFrame,
 	type LayoutTableBox,
@@ -19,6 +20,7 @@ import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { DocxPdfHooks } from './pdf-hooks';
 import type { DocxPdfPictures } from './pdf-pictures';
 import { cssRgba, fillWith, type DocxPdfText } from './pdf-text';
+import { wordPdfBorderPx } from './pdf-units';
 
 export interface DocxPdfPainter {
 	page: PdfVectorPage;
@@ -70,6 +72,13 @@ export function drawBorder(
 	page.op('f');
 }
 
+/** Quantize solid paragraph, table, and text borders to Word's PDF device grid. */
+function deviceBorder<T extends LayoutBorder>(border: T): T {
+	return border.style === 'solid'
+		? { ...border, widthPx: wordPdfBorderPx(border.widthPx) }
+		: border;
+}
+
 /** Shading and borders inside a box `frame.widthPx` wide and `height` tall (a CSS border box). */
 export function paragraphFrame(
 	page: PdfVectorPage,
@@ -77,15 +86,20 @@ export function paragraphFrame(
 	x: number,
 	y: number,
 	height: number,
+	quantize = true,
 ) {
 	const left = x + frame.leftPx;
 	if (frame.shading && fillWith(page, frame.shading, 'transparent')) {
 		page.rect(left, y, frame.widthPx, height);
 		page.op('f');
 	}
-	const borders = frame.borders;
-	if (!borders) return;
-	for (const rect of paragraphShadowRects(frame, height))
+	if (!frame.borders) return;
+	const borders: NonNullable<LayoutParagraphFrame['borders']> = {};
+	for (const side of ['top', 'bottom', 'left', 'right'] as const) {
+		const border = frame.borders[side];
+		if (border) borders[side] = !quantize || border.compound ? border : deviceBorder(border);
+	}
+	for (const rect of paragraphShadowRects({ ...frame, borders }, height))
 		drawBorder(
 			page,
 			{ widthPx: rect.heightPx, style: 'solid', color: rect.color },
@@ -120,6 +134,62 @@ export function paragraphFrame(
 	}
 }
 
+function paintRunBorders(page: PdfVectorPage, line: LayoutLine, x: number, y: number): void {
+	for (const [index, first] of line.fragments.entries()) {
+		const border = first.textBorder;
+		if (!border || line.fragments[index - 1]?.runIndex === first.runIndex) continue;
+		let last = first;
+		for (let cursor = index + 1; line.fragments[cursor]?.runIndex === first.runIndex; cursor++)
+			last = line.fragments[cursor]!;
+		const inset = border.widthPx + border.spacePx;
+		const left = x + first.xPx - inset;
+		const top = y + (first.topPx ?? 0) - inset;
+		const width = last.xPx + last.widthPx - first.xPx + 2 * inset;
+		const height = (first.boxHeightPx ?? line.heightPx) + 2 * inset;
+		const edge = deviceBorder(border);
+		const stroke = edge.widthPx;
+		drawBorder(page, edge, left, top, width, true);
+		drawBorder(page, edge, left, top + height - stroke, width, true);
+		drawBorder(page, edge, left, top + stroke, height - 2 * stroke, false);
+		drawBorder(page, edge, left + width - stroke, top + stroke, height - 2 * stroke, false);
+	}
+}
+
+/** Paint contiguous fragments with equal backgrounds as one rectangle. */
+function paintRunBackgrounds(page: PdfVectorPage, line: LayoutLine, x: number, y: number): void {
+	let span: { color: string; left: number; right: number; top: number; height: number } | undefined;
+	const flush = () => {
+		if (!span || !fillWith(page, span.color, 'transparent')) return;
+		page.rect(x + span.left, y + span.top, span.right - span.left, span.height);
+		page.op('f');
+	};
+	for (const fragment of line.fragments) {
+		const color = fragment.background;
+		if (!color || fragment.object || fragment.contentControlTag || fragment.widthPx <= 0) {
+			flush();
+			span = undefined;
+			continue;
+		}
+		const left = fragment.xPx;
+		const right = left + fragment.widthPx;
+		const top = fragment.topPx ?? 0;
+		const height = fragment.boxHeightPx ?? line.heightPx;
+		if (
+			span &&
+			span.color === color &&
+			top === span.top &&
+			height === span.height &&
+			Math.abs(left - span.right) < 1e-6
+		)
+			span.right = right;
+		else {
+			flush();
+			span = { color, left, right, top, height };
+		}
+	}
+	flush();
+}
+
 export function paintParagraph(
 	painter: DocxPdfPainter,
 	box: LayoutParagraphBox,
@@ -139,6 +209,16 @@ export function paintParagraph(
 	text.paragraphXPx = x;
 	for (const line of box.lines) {
 		const lineTop = y + line.yPx;
+		if (
+			line.fragments.some(
+				(fragment) => fragment.background || fragment.textBorder || fragment.underline,
+			)
+		) {
+			hooks?.decoration();
+			paintRunBackgrounds(page, line, x, lineTop);
+			paintRunBorders(page, line, x, lineTop);
+			text.paintUnderlines(page, line, x, lineTop);
+		}
 		line.fragments.forEach((laid, index) => {
 			if (laid.contentControlTag) {
 				hooks?.decoration();
@@ -159,7 +239,19 @@ export function paintParagraph(
 			const gap = spaced
 				? Math.max(0, next.xPx + next.widthPx - fragment.xPx - fragment.widthPx)
 				: 0;
-			text.draw(page, fragment, x + fragment.xPx, line, lineTop, gap);
+			const { background, underline, ...ink } = fragment;
+			text.draw(
+				page,
+				{
+					...ink,
+					...(background && background !== laid.background ? { background } : {}),
+					...(underline && !laid.underline ? { underline } : {}),
+				},
+				x + fragment.xPx,
+				line,
+				lineTop,
+				gap,
+			);
 		});
 	}
 	hooks?.endParagraph();
@@ -228,27 +320,30 @@ export function paintTable(
 			const width = geometry.widthPx;
 			const height = row.heightPx;
 			const borders = geometry.borders;
+			const top = borders?.top && deviceBorder(borders.top);
+			const bottom = borders?.bottom && deviceBorder(borders.bottom);
+			const left = borders?.left && deviceBorder(borders.left);
+			const right = borders?.right && deviceBorder(borders.right);
 			const lastCell = cellIndex === row.cells.length - 1;
-			drawBorder(page, borders?.top, x, rowY, width, true);
-			drawBorder(page, borders?.left, x, rowY, height, false);
+			drawBorder(page, top, x, rowY, width, true);
+			drawBorder(
+				page,
+				left,
+				x + (borderWidth(borders?.left) - borderWidth(left)) / 2,
+				rowY,
+				height,
+				false,
+			);
 			if (lastCell)
 				drawBorder(
 					page,
-					borders?.right,
-					x + width - borderWidth(borders?.right),
+					right,
+					x + width - (borderWidth(borders?.right) + borderWidth(right)) / 2,
 					rowY,
 					height,
 					false,
 				);
-			if (lastRow)
-				drawBorder(
-					page,
-					borders?.bottom,
-					x,
-					rowY + height - borderWidth(borders?.bottom),
-					width,
-					true,
-				);
+			if (lastRow) drawBorder(page, bottom, x, rowY + height - borderWidth(bottom), width, true);
 			const offset = cellVerticalOffset(geometry, row.heightPx);
 			const reserved = geometry.borderInsetsReserved;
 			const contentX = x + (reserved ? 0 : borderWidth(borders?.left)) + geometry.paddingLeftPx;

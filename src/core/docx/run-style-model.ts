@@ -15,6 +15,7 @@ export type RunFormatting = Pick<
 	| 'caps'
 	| 'smallCaps'
 	| 'vanish'
+	| 'noProof'
 	| 'language'
 	| 'highlight'
 	| 'verticalAlign'
@@ -25,6 +26,7 @@ export type RunFormatting = Pick<
 	| 'fontHAnsiTheme'
 	| 'fontFamilyEastAsia'
 	| 'fontFamilyComplexScript'
+	| 'forceComplexScript'
 	| 'fontSizeComplexScript'
 	| 'boldComplexScript'
 	| 'italicComplexScript'
@@ -37,6 +39,7 @@ export type RunFormatting = Pick<
 	| 'textShadow'
 	| 'kerningHalfPoints'
 	| 'positionHalfPoints'
+	| 'textBorder'
 	| 'shadingFill'
 	| 'shadingThemeFill'
 >;

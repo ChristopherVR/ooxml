@@ -9,6 +9,11 @@ export function wordPdfPt(pt: number): number {
 	return (Math.floor((pt * 600) / 72 + 0.5 + 1e-9) * 72) / 600;
 }
 
+/** A border's width, truncated to the PDF grid in CSS pixels. */
+export function wordPdfBorderPx(px: number): number {
+	return Math.floor((px * 600) / 96 + 1e-9) * (96 / 600);
+}
+
 /** A CSS pixel length (96 per inch) rounded to the nearest 1/600 inch, ties up. */
 export function wordPdfPx(px: number): number {
 	return (wordPdfPt((px * 72) / 96) * 96) / 72;

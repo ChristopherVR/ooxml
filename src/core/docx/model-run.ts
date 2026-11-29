@@ -94,6 +94,8 @@ export interface TextRun {
 	fontFamilyComplexScript?: string;
 	/** Complex-script font size in points (`w:szCs`). */
 	fontSizeComplexScript?: number;
+	/** Use complex-script formatting for every character of this run. */
+	forceComplexScript?: boolean;
 	boldComplexScript?: boolean;
 	italicComplexScript?: boolean;
 	/** Direct RGB color, e.g. #28665E. May coexist with `colorTheme` as Word's stored fallback. */
@@ -125,7 +127,10 @@ export interface TextRun {
 	fieldFlags?: { locked?: boolean; dirty?: boolean };
 	/** A complex field's `w:fldChar` marker run (begin, separate or end); `text` is empty. */
 	fieldChar?: 'begin' | 'separate' | 'end';
-	/** A complex field's instruction text run (`w:instrText`), e.g. ` TOC \o "1-3" `; `text` is empty. */
+	/**
+	 * A complex field's instruction text run, e.g. ` TOC \o "1-3" `. Embedded carriage returns
+	 * and line breaks are represented by CR and LF respectively. `text` is empty.
+	 */
 	fieldCode?: string;
 	/** On a legacy form field's begin marker: the field's `w:ffData`. */
 	formField?: FormField;
@@ -158,6 +163,8 @@ export interface TextRun {
 	doubleStrike?: boolean;
 	/** Hidden text (`w:vanish`); the editor renders it dimmed rather than removing it. */
 	vanish?: boolean;
+	/** Excludes the run from spelling and grammar checking (`w:noProof`). */
+	noProof?: boolean;
 	/** Non-single underline style, e.g. `double`/`wave`; `underline` stays the simple on/off toggle. */
 	underlineStyle?: WordUnderlineStyle;
 	underlineColor?: string;
@@ -178,6 +185,8 @@ export interface TextRun {
 	positionHalfPoints?: HalfPoints;
 	/** Direct `w:shd/@w:fill` run shading. */
 	shadingFill?: string;
+	/** Border drawn around this run's text. */
+	textBorder?: import('./table-model').TableBorderSide;
 	/** Direct `w:shd` theme fill; kept alongside `shadingFill` without flattening. */
 	shadingThemeFill?: ThemeColorReference;
 	/** Direct `w:rFonts` theme font references, per script; resolved via the document theme. */

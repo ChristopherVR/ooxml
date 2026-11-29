@@ -90,6 +90,7 @@ export function placeParagraph(
 				{
 					topPx: cursor.page.marginTopPx + cursor.y + spacingBeforePx,
 					heightPx: layout.contentHeightPx,
+					spaceBeforePx: spacingBeforePx,
 				},
 				layout.lines,
 				float,
@@ -259,6 +260,7 @@ export function placeParagraph(
 			yPx: 0,
 			heightPx: segmentHeight,
 			lines: segmentLines,
+			...(leadPx() ? { spaceBeforePx: leadPx() } : {}),
 			...(frame ? { frame } : {}),
 		};
 		const advance = leadPx() + segmentHeight + (isFinal ? spacingAfterPx : 0);

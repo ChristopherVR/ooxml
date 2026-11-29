@@ -164,10 +164,14 @@ describe('compareDocuments', () => {
 
 	it('shows a paragraph whose runs the writer cannot split inserted whole', async () => {
 		const corpus = join(__dirname, '..', '__fixtures__', 'word-corpus');
-		const [original, revised] = await Promise.all([
+		const [original, revisedBytes] = await Promise.all([
 			readFile(join(corpus, '13-equation-shapes.docx')),
 			readFile(join(corpus, '09-fields-toc.docx')),
 		]);
+		const zip = await JSZip.loadAsync(revisedBytes);
+		const xml = await zip.file('word/document.xml')!.async('string');
+		zip.file('word/document.xml', xml.replaceAll('<w:rPr><w:noProof/>', '<w:rPr><w:outline/>'));
+		const revised = await zip.generateAsync({ type: 'uint8array' });
 		const result = await compareDocuments(original, revised, OPTIONS);
 		expect(result.warnings.join(' ')).toContain('shown inserted whole');
 		const warnings: string[] = [];

@@ -104,7 +104,7 @@ export function isParagraphAnchoredV(float: Pick<FloatFrame, 'relativeFromV'>): 
 export function pageFrames(
 	page: LayoutPageBox,
 	column: Pick<LayoutColumnBox, 'xPx' | 'widthPx'>,
-	paragraph: { topPx: number; heightPx: number },
+	paragraph: { topPx: number; heightPx: number; spaceBeforePx?: number },
 	anchor?: { line: Span; characterPx: number },
 ): FloatFrames {
 	const left = page.marginLeftPx;
@@ -121,7 +121,10 @@ export function pageFrames(
 		},
 		topMargin: { start: 0, size: page.marginTopPx },
 		bottomMargin: { start: page.heightPx - page.marginBottomPx, size: page.marginBottomPx },
-		paragraph: { start: paragraph.topPx, size: paragraph.heightPx },
+		paragraph: {
+			start: paragraph.topPx - (paragraph.spaceBeforePx ?? 0),
+			size: paragraph.heightPx + (paragraph.spaceBeforePx ?? 0),
+		},
 		...(anchor
 			? {
 					line: { start: paragraph.topPx + anchor.line.start, size: anchor.line.size },
@@ -194,7 +197,7 @@ export function floatOrigin(
 export function floatExceedsBottomLimit(
 	page: LayoutPageBox,
 	column: Pick<LayoutColumnBox, 'xPx' | 'widthPx'>,
-	paragraph: { topPx: number; heightPx: number },
+	paragraph: { topPx: number; heightPx: number; spaceBeforePx?: number },
 	lines: readonly LayoutLine[],
 	float: LayoutFloat,
 	keepWrappingFloatsAboveBottomMargin = false,

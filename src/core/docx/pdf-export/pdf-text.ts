@@ -182,8 +182,10 @@ export class DocxPdfText {
 			else this.#text(page, text, font, x, baseline, fragment, fragment.leader ? 0 : gapPx);
 		}
 		const thickness = Math.max(0.75, font.sizePx * 0.06);
-		if (fragment.underline && !fragment.leader)
-			this.#rule(page, fragment, x, baseline + font.sizePx * 0.12, thickness);
+		if (fragment.underline && !fragment.leader) {
+			const rule = this.#underline(fragment, font);
+			this.#rule(page, fragment, x, baseline + rule.offset, rule.width);
+		}
 		if (fragment.strike) this.#rule(page, fragment, x, baseline - font.sizePx * 0.28, thickness);
 	}
 
@@ -205,6 +207,49 @@ export class DocxPdfText {
 		);
 	}
 
+	#underline(fragment: LayoutFragment, font: LayoutFontSpec): { offset: number; width: number } {
+		const face = this.fonts.has(font.family)
+			? this.fonts.pick(font.family, !!font.bold, !!font.italic, fragment.text)?.font
+			: undefined;
+		const post = face?.tables.get('post');
+		if (!face || !post || post.length < 12)
+			return { offset: font.sizePx * 0.12, width: Math.max(0.75, font.sizePx * 0.06) };
+		const metrics = new DataView(face.data.buffer, face.data.byteOffset + post.offset, post.length);
+		const scale = wordPdfPx(font.sizePx) / face.unitsPerEm;
+		const width = wordPdfPx(metrics.getInt16(10) * scale);
+		return { offset: wordPdfPx(-metrics.getInt16(8) * scale) + width / 2, width };
+	}
+
+	/** Underlined words and intervening spaces of a run share a continuous stroke. */
+	paintUnderlines(page: PdfVectorPage, line: LayoutLine, x: number, top: number): void {
+		for (const [index, first] of line.fragments.entries()) {
+			if (!first.underline || first.leader || first.object) continue;
+			const previous = line.fragments[index - 1];
+			if (
+				previous?.underline &&
+				!previous.leader &&
+				!previous.object &&
+				previous.runIndex === first.runIndex
+			)
+				continue;
+			let last = first;
+			for (const next of line.fragments.slice(index + 1)) {
+				if (!(next.runIndex === first.runIndex && next.underline && !next.leader && !next.object))
+					break;
+				last = next;
+			}
+			const rule = this.#underline(first, this.#font(first));
+			const baseline = this.#wordBaseline(first, line, top);
+			this.#rule(
+				page,
+				{ ...first, widthPx: last.xPx + last.widthPx - first.xPx },
+				x + first.xPx,
+				baseline + rule.offset,
+				rule.width,
+			);
+		}
+	}
+
 	#rule(
 		page: PdfVectorPage,
 		fragment: LayoutFragment,
@@ -212,7 +257,7 @@ export class DocxPdfText {
 		y: number,
 		thickness: number,
 	): void {
-		if (!fragment.widthPx || !fillWith(page, fragment.color)) return;
+		if (!fragment.widthPx || thickness <= 0 || !fillWith(page, fragment.color)) return;
 		page.rect(x, y - thickness / 2, fragment.widthPx, thickness);
 		page.op('f');
 	}
@@ -270,7 +315,7 @@ export class DocxPdfText {
 		gapPx: number,
 	): void {
 		const { family, sizePx } = font;
-		text = text.replaceAll('\uFE0F', '');
+		text = text.replace(/[\uFE0E\uFE0F]/g, '');
 		if (!text) return;
 		// Word draws the glyphs at the size rounded to 1/600 inch, on the advances of the nominal one.
 		const drawPx = wordPdfPx(sizePx);

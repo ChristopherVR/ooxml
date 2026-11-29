@@ -15,9 +15,11 @@ import {
 	parseSignedHalfPoints,
 	parseTextScale,
 	parseTintShade,
+	parseUnsignedInteger,
 } from './simple-types';
 import { elements, first, getW, type XmlElement } from './xml';
 import { isWordUnderlineStyle } from './underline';
+import { borderSide } from './table-borders';
 import { parseLigatures, WORD_2010_NS } from './ligatures';
 
 /** The run's `w14:shadow` text effect (absent attributes are zero), or undefined without one. */
@@ -81,9 +83,11 @@ export function parseRunProperties(props: XmlElement | undefined): RunFormatting
 		['i', 'italic'],
 		['bCs', 'boldComplexScript'],
 		['iCs', 'italicComplexScript'],
+		['cs', 'forceComplexScript'],
 		['caps', 'caps'],
 		['smallCaps', 'smallCaps'],
 		['vanish', 'vanish'],
+		['noProof', 'noProof'],
 		['strike', 'strike'],
 		['dstrike', 'doubleStrike'],
 	] as const) {
@@ -157,6 +161,13 @@ export function parseRunProperties(props: XmlElement | undefined): RunFormatting
 	if (kerning !== undefined) result.kerningHalfPoints = kerning;
 	const position = parseSignedHalfPoints(getW(first(props, 'position'), 'val'));
 	if (position !== undefined) result.positionHalfPoints = position;
+	const border = first(props, 'bdr');
+	const textBorder = borderSide(border);
+	if (textBorder) {
+		const space = parseUnsignedInteger(getW(border, 'space'));
+		if (space !== undefined) textBorder.spacePoints = space;
+		result.textBorder = textBorder;
+	}
 	const shd = first(props, 'shd');
 	const fill = parseRgbColor(getW(shd, 'fill'));
 	if (fill) result.shadingFill = fill;

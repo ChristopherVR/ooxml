@@ -158,7 +158,7 @@ describe('saving a form field filled in the editor', () => {
 		if (reopened.type !== 'paragraph') throw new Error('Expected a paragraph');
 		const filled = reopened.runs.filter((item) => item.field?.instr.trim() === 'FORMTEXT');
 		expect(filled.map((item) => item.text)).toEqual(['Ada']);
-		expect(filled[0]!.sourceRunPropertiesXml).toContain('noProof');
+		expect(filled[0]!.noProof).toBe(true);
 		expect(reopened.runs.find((item) => item.formField)?.formField?.name).toBe('Name');
 	});
 });

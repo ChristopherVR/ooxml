@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { documentParagraphs } from '../cell-blocks';
 import type { Block, Table } from '../model';
+import { loadDocx } from '../parse';
 import { fillContentControls, readContentControls } from './index';
 import {
 	cell,
@@ -96,6 +97,69 @@ describe('repeating content controls', () => {
 			line_1_name: 'A',
 			line_2_name: 'B',
 		});
+	});
+
+	it('fills and retags a repeated block with no inner controls', async () => {
+		const loaded = await template(
+			sdt(
+				'recipient_template',
+				paragraph(run('Recipient')),
+				'<w:showingPlcHdr/><w:lock w:val="contentLocked"/>',
+			) + paragraph(run('Body')),
+		);
+		const filled = fillContentControls(
+			loaded.model,
+			{
+				values: { recipient_template: 'Default' },
+				repeat: {
+					recipient_template: [
+						{ recipient_template: 'Alice', recipient: 'Ignored' },
+						{ recipient: 'Bob' },
+						{},
+					],
+				},
+			},
+			{ lock: { recipient_template: 'none' } },
+		);
+		const reopened = await saveAndReload(loaded, filled.model);
+		expect(texts(reopened.model.blocks)).toEqual(['Alice', 'Bob', 'Default', 'Body']);
+		expect(readContentControls(reopened.model)).toEqual({
+			recipient_1: 'Alice',
+			recipient_2: 'Bob',
+			recipient_3: 'Default',
+		});
+		expect(reopened.xml).not.toContain('showingPlcHdr');
+		expect(reopened.xml).not.toContain('contentLocked');
+		const refilled = fillContentControls(
+			reopened.model,
+			{ values: {}, repeat: { recipient_template: [{ recipient: 'Cara' }] } },
+			{ template: loaded.model, lock: { recipient_template: 'none' } },
+		);
+		const reloaded = await saveAndReload(await loadDocx(reopened.bytes), refilled.model);
+		expect(readContentControls(reloaded.model)).toEqual({ recipient_1: 'Cara' });
+	});
+
+	it('fills HTML in a repeated block while keeping its enclosing control', async () => {
+		const loaded = await template(
+			sdt('container', sdt('recipient', paragraph(styled('Recipient', '<w:sz w:val="28"/>')))),
+		);
+		const filled = fillContentControls(loaded.model, {
+			values: {},
+			html: ['recipient'],
+			repeat: {
+				recipient: [
+					{ recipient: '<p><b>Alice</b></p><p>Line two</p>' },
+					{ recipient: '<p><i>Bob</i></p>' },
+				],
+			},
+		});
+		const reopened = await saveAndReload(loaded, filled.model);
+		expect(readContentControls(reopened.model, { as: 'html' })).toMatchObject({
+			recipient_1: '<p><b>Alice</b></p><p>Line two</p>',
+			recipient_2: '<p><i>Bob</i></p>',
+		});
+		expect(reopened.xml.match(/<w:tag w:val="container"\/>/g)).toHaveLength(1);
+		expect(documentParagraphs(reopened.model.blocks)[2]?.runs[0]?.fontSize).toBe(14);
 	});
 
 	it('repeats a table row holding a control, with its formatting, and per-item sub-rows', async () => {

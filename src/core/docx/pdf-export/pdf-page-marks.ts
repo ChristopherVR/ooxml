@@ -74,6 +74,7 @@ function paintBorders(
 		0,
 		rect.topPx,
 		rect.heightPx,
+		false,
 	);
 }
 

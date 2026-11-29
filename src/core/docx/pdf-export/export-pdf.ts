@@ -266,6 +266,7 @@ export async function exportDocxPdf(
 			: createFontFileMeasurer(files, { symbolGlyph });
 	const measurer = options.measurer ?? fileMeasurer ?? createFakeMeasurer();
 	const report = new DocxPdfReportBuilder();
+	const glyphFallback = files.faces.length ? files.glyphFallback.bind(files) : undefined;
 	const computed = refreshComputedFields(model);
 	const projected = reviewDocumentFormatting(
 		mode === 'final'
@@ -277,6 +278,7 @@ export async function exportDocxPdf(
 	// Deletions shown in balloons leave the text, as Word's "Show revisions in balloons" does.
 	const layout = layoutDocumentModel(projected.model, measurer, {
 		reviewDisplayMode: mode === 'all' && balloonMode === 'all' ? 'simple' : mode,
+		...(glyphFallback ? { fontForGrapheme: glyphFallback } : {}),
 		...(options.oversizedCantSplitRow
 			? { oversizedCantSplitRow: options.oversizedCantSplitRow }
 			: {}),
@@ -292,7 +294,7 @@ export async function exportDocxPdf(
 		projected.model,
 		layout.pages,
 		measurer,
-		{ reviewDisplayMode: mode },
+		{ reviewDisplayMode: mode, ...(glyphFallback ? { fontForGrapheme: glyphFallback } : {}) },
 		(message) => report.note(message),
 		options.now,
 	);
@@ -302,7 +304,8 @@ export async function exportDocxPdf(
 	const text = new DocxPdfText(
 		new PdfFontSet(fonts, {
 			embedAll: !!(options.pdfA || options.pdfUa),
-			substitute: (family) => files.match(family)?.family,
+			substitute: (family) =>
+				files.match(family, model.fontFallbacks?.get(family.toLowerCase()))?.family,
 			symbolGlyph,
 			pairKerning,
 		}),

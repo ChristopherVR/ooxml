@@ -56,19 +56,26 @@ export function tokenExtent(
 		return { above, below, ascent: above, descent: below };
 	}
 	if (run?.contentControlTag) return tagExtent;
-	const { ascent, descent } = fontMetrics(measurer, fonts[token.runIndex] ?? fontOf({ text: '' }));
+	const font = fonts[token.runIndex] ?? fontOf({ text: '' });
+	const { ascent, descent } = fontMetrics(
+		measurer,
+		forLine && run?.script
+			? { ...font, sizePx: ptToPx(run.fontSizePt ?? DEFAULT_FONT_SIZE_PT) }
+			: font,
+	);
 	const size = ptToPx(run?.fontSizePt ?? DEFAULT_FONT_SIZE_PT);
 	const scriptShift =
 		run?.script === 'super' ? SUPER_RAISE * size : run?.script === 'sub' ? -SUB_DROP * size : 0;
 	const shift = scriptShift + (run?.positionPx ?? 0);
 	if (forLine) {
-		// A default-position script does not change the line's height in Word (#394), and a shadow
-		// takes room above and below the text (#397); neither moves where the text is drawn.
+		// A script measures at its unscaled size for line height. Its rise or drop only moves the glyph.
 		const lineShift = run?.positionPx ?? 0;
 		const room = shadowRoomPx(run?.textShadow);
+		const border = run?.textBorder;
+		const inset = border ? border.widthPx + border.spacePx : 0;
 		return {
-			above: ascent + lineShift + room.above,
-			below: descent - lineShift + room.below,
+			above: ascent + lineShift + room.above + inset,
+			below: descent - lineShift + room.below + inset,
 			ascent,
 			descent,
 		};
@@ -121,7 +128,9 @@ export function lineMetrics(
 		const extent = metrics
 			? { above: metrics.ascent, below: metrics.descent }
 			: tokenExtent(token, paragraph, fonts, measurer, true);
-		const sizePx = fonts[token.runIndex]?.sizePx ?? 0;
+		const sizePx = run?.script
+			? ptToPx(run.fontSizePt ?? DEFAULT_FONT_SIZE_PT)
+			: (fonts[token.runIndex]?.sizePx ?? 0);
 		if (run?.marker) {
 			marker = { ...extent, sizePx };
 			continue;

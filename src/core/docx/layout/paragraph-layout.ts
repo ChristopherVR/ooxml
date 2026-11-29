@@ -630,7 +630,12 @@ function measureParagraph(
 					? justifiedSqueezeAfterDashPx(lineSpacePx, wholeWordPx(tokenIndex, advance))
 					: 0;
 		const uncounted = paragraph.runs[token.runIndex]?.contentControlTagUncounted === true;
-		const countedWidthPx = lineWidthPx - lineUncountedPx;
+		const border = paragraph.runs[token.runIndex]?.textBorder;
+		const borderRoom =
+			border && placed.at(-1)?.token.runIndex !== token.runIndex
+				? 2 * (border.widthPx + border.spacePx)
+				: 0;
+		const countedWidthPx = lineWidthPx - lineUncountedPx + borderRoom;
 		// The tab sized the text after it to end at its stop, so that text fits when the stop does:
 		// summing its widths again would differ from the stop by floating point noise.
 		const fits =
@@ -758,7 +763,7 @@ function measureParagraph(
 			...(markerFactor || spacePx ? { advancePx: advance + spacePx } : {}),
 		});
 		if (fits && squeezePx > 0 && lineWidthPx + advance > limit) squeezedLines.add(lineIndex);
-		lineWidthPx += token.kind === 'tab' ? width : advance + spacePx;
+		lineWidthPx += borderRoom + (token.kind === 'tab' ? width : advance + spacePx);
 		if (uncounted) {
 			lineUncountedPx += advance;
 			compressedLines.add(lines.length);
@@ -841,7 +846,8 @@ function measureParagraph(
 
 	return {
 		lines,
-		spacingBeforePx: hiddenCellMark ? 0 : twipsToPx(paragraph.spacingBeforeTwips ?? NO_TWIPS),
+		spacingBeforePx:
+			hiddenCellMark || startToken ? 0 : twipsToPx(paragraph.spacingBeforeTwips ?? NO_TWIPS),
 		spacingAfterPx: hiddenCellMark ? 0 : twipsToPx(paragraph.spacingAfterTwips ?? NO_TWIPS),
 		contentHeightPx: y + insetBottomPx,
 		insetTopPx,

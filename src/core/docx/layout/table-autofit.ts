@@ -58,7 +58,8 @@ function measureColumns(
 	const columns: AutofitColumn[] = Array.from({ length: count }, () => ({ minPx: 0, maxPx: 0 }));
 	const nested = (inner: Table): ContentRange => tableRange(inner, measurer, note);
 	const spans: { placed: Placed; range: ContentRange }[] = [];
-	for (const row of placedCells(table))
+	for (const [index, row] of placedCells(table).entries()) {
+		if (table.rows[index]?.fixedGrid) continue;
 		for (const placed of row) {
 			if (placed.start >= count) continue;
 			const range = cellRange(placed.cell, measurer, nested);
@@ -75,6 +76,7 @@ function measureColumns(
 			else if (preferredFraction !== undefined)
 				column.preferredFraction = Math.max(column.preferredFraction ?? 0, preferredFraction);
 		}
+	}
 	spans.sort((a, b) => a.placed.span - b.placed.span);
 	for (const { placed, range } of spans) {
 		const covered = columns.slice(placed.start, placed.start + placed.span);
@@ -160,8 +162,12 @@ export function resolveTableAutofit(
 	const placedRows = placedCells(table);
 	const result: LayoutTable = {
 		...table,
-		widthPx: widths.reduce((sum, width) => sum + width, 0),
+		widthPx: Math.max(
+			widths.reduce((sum, width) => sum + width, 0),
+			table.rows.some((row) => row.fixedGrid) ? (table.widthPx ?? 0) : 0,
+		),
 		rows: table.rows.map((row, rowIndex) => {
+			if (row.fixedGrid) return row;
 			const placed = placedRows[rowIndex]!;
 			return {
 				...row,

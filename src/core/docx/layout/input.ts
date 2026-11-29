@@ -62,6 +62,7 @@ export interface LayoutRun {
 	color?: string;
 	/** `#rrggbb` shading behind the run's text, display only (Word's form field shading). */
 	background?: string;
+	textBorder?: LayoutParagraphBorder;
 	mergeField?: true;
 	/** `w:ptab`: the run's tabs go to a fixed point of the line, whatever the tab stops. */
 	positionalTab?: TextRun['positionalTab'];
@@ -322,6 +323,8 @@ export interface LayoutTableCell {
 }
 
 export interface LayoutTableRow {
+	/** A fixed row within an otherwise AutoFit table keeps the original grid. */
+	fixedGrid?: true;
 	cells: LayoutTableCell[];
 	/** Source height provenance, including zero heights not retained by the existing box adapter. */
 	heightSpecified?: boolean;

@@ -5,6 +5,7 @@ import { alternateContentDrawing } from './write-drawing';
 import { isSdt, sdtContent } from './content-control';
 import { isEquationElement } from './equation';
 import { isModeledFormFieldData } from './form-fields';
+import { runFieldInstruction } from './field-runs';
 import { annotationEdge } from './inline-annotations';
 import { isAnnotationWrapper, isPositionMarker, type InlineMarker } from './inline-markers';
 import { runPositionalTab, runSymbol } from './special-characters';
@@ -54,11 +55,7 @@ function runIsSafe(run: XmlElement): boolean {
 			type === 'begin' && data.length === 1 && isElement(ffData!) && isModeledFormFieldData(ffData)
 		);
 	}
-	if (
-		content.length &&
-		content.every((element) => named(element, 'instrText') || named(element, 'delInstrText'))
-	)
-		return true;
+	if (runFieldInstruction(content) !== undefined) return true;
 	// One kind of symbol and one kind of positional tab per run, as the model holds them.
 	if (runSymbol(content) === null || runPositionalTab(content) === null) return false;
 	const kinds = new Set<string>();

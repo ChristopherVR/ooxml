@@ -125,7 +125,7 @@ describe('exportDocxPdf graphics', () => {
 		const { content } = inspect(bytes);
 		expect(content).toMatch(/\/Im\d+ Do/);
 		const shading = /([\d.]+) ([\d.]+) 616\.8 ([\d.]+) re\nf/.exec(content);
-		expect(Number(shading?.[2])).toBeCloseTo(296.47, 1);
+		expect(Number(shading?.[2])).toBeCloseTo(280.13, 1);
 		expect(Number(shading?.[3])).toBeCloseTo(56.95, 1);
 	});
 
@@ -226,8 +226,8 @@ describe('exportDocxPdf graphics', () => {
 		const { model } = await docx(`<w:p>${connector}<w:r><w:t>Below</w:t></w:r></w:p>`);
 		const { bytes, report } = await exportDocxPdf(model, { measurer });
 		const pdf = inspect(bytes);
-		// 3600000 EMU is 378 px; red, 2 px wide, and level (no rise across its length).
-		expect(pdf.content).toMatch(/1 0 0 RG\n2 w[^\n]*\n0 0 m\n378 0 l\nS/);
+		// 3600000 EMU is 377.952756 px; red, 2 px wide, and level (no rise across its length).
+		expect(pdf.content).toMatch(/1 0 0 RG\n2 w[^\n]*\n0 0 m\n377\.952756 0 l\nS/);
 		expect(report.omitted).toEqual([]);
 	});
 

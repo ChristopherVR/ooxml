@@ -183,7 +183,7 @@ for (const name of [
 						paragraphs
 							.flatMap((paragraph) => paragraph.runs)
 							.filter((run) => !run.image)
-							.every((run) => !run.sourceRunPropertiesXml?.includes('noProof')),
+							.every((run) => run.noProof === undefined),
 					).toBe(true);
 				}
 			} finally {

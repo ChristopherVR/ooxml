@@ -90,10 +90,11 @@ function joinDeletedMarks(blocks: Block[]): Block[] {
 	let carried: Paragraph | undefined;
 	for (const [index, block] of blocks.entries()) {
 		if (block.type === 'table') {
+			const table = finalTable(block);
+			if (!table) continue;
 			if (carried && !isEmptyParagraph(carried)) result.push(carried);
 			carried = undefined;
-			const table = finalTable(block);
-			if (table) result.push(table);
+			result.push(table);
 			continue;
 		}
 		const paragraph: Paragraph = carried
@@ -109,6 +110,7 @@ function joinDeletedMarks(blocks: Block[]): Block[] {
 		}
 		result.push(paragraph);
 	}
+	if (carried && !isEmptyParagraph(carried)) result.push(carried);
 	return result;
 }
 

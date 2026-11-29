@@ -55,6 +55,7 @@ export function keptField(
 	span: FieldResultSpan,
 	result: { text: string },
 	charFormat: boolean,
+	insideCode = false,
 ): TextRun[] {
 	const runs = paragraph.runs.slice(span.from, span.to + 1);
 	const at = (index: number | undefined) => (index === undefined ? undefined : index - span.from);
@@ -83,6 +84,22 @@ export function keptField(
 		local.to = shift(local.to);
 	}
 	const text = result.text.replace(/\r\n?/g, '\n');
+	// Word can store a nested field's cache as instruction text in its enclosing field code.
+	// Keep that cache hidden, including when Word wrote a separator with no cached runs yet.
+	if (insideCode && !local.resultless) {
+		const resultRuns = new Set(local.runs);
+		const canWriteCache = plain
+			.slice(local.insertAt, local.to)
+			.every(
+				(run, offset) =>
+					!run.revision && (run.fieldCode !== undefined || resultRuns.has(local.insertAt + offset)),
+			);
+		if (canWriteCache) {
+			const formatted = resultRun(paragraph, span, result.text, charFormat);
+			const cache = text ? [{ ...formatted, text: '', fieldCode: text }] : [];
+			return [...plain.slice(0, local.insertAt), ...cache, ...plain.slice(local.to)];
+		}
+	}
 	const source = formatRun(plain, local, charFormat);
 	return (
 		replaceFieldResult(

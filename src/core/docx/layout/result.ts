@@ -26,6 +26,7 @@ export interface LayoutFragment {
 	object?: import('./input').LayoutObject;
 	color?: string;
 	background?: string;
+	textBorder?: import('./input').LayoutParagraphBorder;
 	mergeField?: true;
 	underline?: boolean;
 	strike?: boolean;
@@ -83,6 +84,8 @@ export interface LayoutParagraphBox {
 	yPx: number;
 	heightPx: number;
 	lines: LayoutLine[];
+	/** Space preceding the first line, outside the paragraph's content box. */
+	spaceBeforePx?: number;
 	/** Local bounds for paragraphs projected from a nested table cell or placed in a text frame. */
 	xPx?: number;
 	widthPx?: number;

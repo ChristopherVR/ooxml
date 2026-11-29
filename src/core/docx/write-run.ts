@@ -11,6 +11,7 @@ import {
 	type XmlElement,
 	WORD_NS,
 } from './xml';
+import { writeBorderSide } from './table-defaults';
 import { setExtendedRunProperties } from './write-run-extra';
 import { fractionToThemeByte } from './theme-color';
 import { createImageRun } from './write-drawing';
@@ -109,6 +110,7 @@ export function setRunProperties(
 				run.smallCaps,
 				run.doubleStrike,
 				run.vanish,
+				run.noProof,
 			].some((value) => value !== undefined) ||
 			run.highlight ||
 			run.verticalAlign ||
@@ -124,6 +126,7 @@ export function setRunProperties(
 			run.fontSizeComplexScript !== undefined ||
 			run.boldComplexScript !== undefined ||
 			run.italicComplexScript !== undefined ||
+			run.forceComplexScript !== undefined ||
 			run.color ||
 			run.colorTheme ||
 			run.style ||
@@ -137,6 +140,7 @@ export function setRunProperties(
 			run.ligatures !== undefined ||
 			run.kerningHalfPoints !== undefined ||
 			run.positionHalfPoints !== undefined ||
+			run.textBorder ||
 			run.shadingFill ||
 			run.shadingThemeFill ||
 			run.fontTheme)
@@ -150,6 +154,7 @@ export function setRunProperties(
 	if (changed('italic')) setToggle(doc, props, 'i', run.italic);
 	if (changed('boldComplexScript')) setToggle(doc, props, 'bCs', run.boldComplexScript);
 	if (changed('italicComplexScript')) setToggle(doc, props, 'iCs', run.italicComplexScript);
+	if (changed('forceComplexScript')) setToggle(doc, props, 'cs', run.forceComplexScript);
 	if (changed('fontSizeComplexScript')) {
 		removeChildren(props, 'szCs');
 		if (run.fontSizeComplexScript !== undefined) {
@@ -163,6 +168,7 @@ export function setRunProperties(
 		// Single and double strikethrough are exclusive in Word's UI.
 		if (run.strike && !run.doubleStrike) removeChildren(props, 'dstrike');
 	}
+	if (changed('noProof')) setToggle(doc, props, 'noProof', run.noProof);
 	if (changed('underline') || changed('underlineStyle') || changed('underlineColor')) {
 		removeChildren(props, 'u');
 		if (run.underline === false) {
@@ -251,6 +257,14 @@ export function setRunProperties(
 					setAttribute(color, 'themeShade', fractionToThemeByte(run.colorTheme.shade));
 			}
 			props.appendChild(color);
+		}
+	}
+	if (changed('textBorder')) {
+		removeChildren(props, 'bdr');
+		if (run.textBorder) {
+			const edge = makeW(doc, 'bdr');
+			writeBorderSide(edge, run.textBorder);
+			props.appendChild(edge);
 		}
 	}
 	setExtendedRunProperties(doc, props, run, base);
@@ -352,9 +366,12 @@ function writeRunContent(doc: XmlDocument, node: XmlElement, run: TextRun): XmlE
 		return node;
 	}
 	if (run.fieldCode !== undefined) {
-		for (const [index, part] of run.fieldCode.split('\r').entries()) {
-			if (index) node.appendChild(makeW(doc, 'cr'));
-			if (index === 0 && !part && run.fieldCode) continue;
+		for (const part of run.fieldCode.split(/([\r\n])/)) {
+			if (part === '\r' || part === '\n') {
+				node.appendChild(makeW(doc, part === '\r' ? 'cr' : 'br'));
+				continue;
+			}
+			if (!part && run.fieldCode) continue;
 			const code = makeW(doc, 'instrText');
 			code.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
 			code.appendChild(doc.createTextNode(part));

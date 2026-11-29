@@ -55,8 +55,11 @@ function setLocks(model: DocumentModel, env: FillEnvironment): DocumentModel {
 	if (!Object.keys(locks).length) return model;
 	const done = new Set<string>();
 	const lockOf = (control: ContentControl): ContentControl => {
-		const tag = control.tag;
-		if (tag === undefined || !Object.hasOwn(locks, tag)) return control;
+		const tag =
+			control.tag !== undefined && Object.hasOwn(locks, control.tag)
+				? control.tag
+				: env.lockAliases.get(control.id);
+		if (tag === undefined) return control;
 		const lock = locks[tag];
 		const { lock: _lock, ...rest } = control;
 		if (!done.has(tag)) {
@@ -92,6 +95,7 @@ export function fillContentControls(
 		results: [],
 		where: { story: 'body' },
 		seen: new Set(),
+		lockAliases: new Map(),
 		copies: new Map(),
 		used: controlIds(source),
 		serial: 0,

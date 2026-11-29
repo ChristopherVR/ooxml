@@ -4,18 +4,22 @@
 import type { TextRun } from './model';
 import { getW, isElement, named, textContent, type XmlElement } from './xml';
 import { parseFieldFlags } from './field-flags';
-import { isCachedPageBreak } from './breaks';
+import { hasSpecialBreak, isCachedPageBreak } from './breaks';
 
 const isInstruction = (element: XmlElement) =>
 	named(element, 'instrText') || named(element, 'delInstrText');
+const isLineBreak = (element: XmlElement) => named(element, 'br') && !hasSpecialBreak(element);
+const isCarriageReturn = (element: XmlElement) =>
+	named(element, 'cr') && !element.attributes.length;
 
-/** Word can pair a carriage return with instruction text in the same run. */
+/** Word can pair carriage returns and text-wrapping breaks with instructions in one run. */
 export function runFieldInstruction(content: readonly XmlElement[]): string | undefined {
 	if (!content.some(isInstruction)) return undefined;
 	let instruction = '';
 	for (const child of content) {
 		if (isInstruction(child)) instruction += textContent(child);
-		else if (named(child, 'cr')) instruction += '\r';
+		else if (isCarriageReturn(child)) instruction += '\r';
+		else if (isLineBreak(child)) instruction += '\n';
 		else if (!named(child, 'rPr') && !isCachedPageBreak(child)) return undefined;
 	}
 	return instruction;
@@ -26,30 +30,54 @@ export function fieldName(instr: string): string {
 	return instr.trim().split(/\s+/)[0]?.toUpperCase() ?? '';
 }
 
+interface FieldResultInfo {
+	field: NonNullable<TextRun['field']>;
+	fieldFlags?: TextRun['fieldFlags'];
+	insideCode: boolean;
+}
+
+export function applyFieldResult(run: TextRun, result: FieldResultInfo | undefined): TextRun {
+	if (!result) return run;
+	// A nested field can cache text in the enclosing instruction. The cache is not body text.
+	if (result.insideCode && run.fieldCode === undefined && !run.fieldChar && !run.image) {
+		run.fieldCode = run.text;
+		run.text = '';
+	} else {
+		run.field = { ...result.field };
+		if (result.fieldFlags) run.fieldFlags = { ...result.fieldFlags };
+	}
+	return run;
+}
+
 /**
  * Follows `w:fldChar` begin/separate/end markers across runs. Runs between `separate` and
  * `end` receive the innermost field's cached-result metadata. Share a tracker within one story.
  */
 export function createFieldTracker() {
-	const stack: { instr: string; inResult: boolean; locked?: boolean }[] = [];
-	return (element: XmlElement, run: TextRun): TextRun => {
+	const stack: { instr: string; inResult: boolean; insideCode: boolean; locked?: boolean }[] = [];
+	return (element: XmlElement): FieldResultInfo | undefined => {
 		const children = Array.from(element.childNodes).filter(isElement);
 		const open = stack.at(-1);
 		if (open && !open.inResult) {
-			const instruction = run.fieldCode ?? runFieldInstruction(children);
+			const instruction = runFieldInstruction(children);
 			if (instruction !== undefined) {
 				open.instr += instruction;
-				return run;
+				return undefined;
 			}
 		}
-		let resultInstr: string | undefined;
-		let resultLocked: boolean | undefined;
+		let result: FieldResultInfo | undefined;
 		for (const child of children) {
 			if (named(child, 'fldChar')) {
 				const type = getW(child, 'fldCharType');
 				if (type === 'begin') {
 					const locked = parseFieldFlags(child)?.locked;
-					stack.push({ instr: '', inResult: false, ...(locked !== undefined && { locked }) });
+					const parent = stack.at(-1);
+					stack.push({
+						instr: '',
+						inResult: false,
+						insideCode: Boolean(parent && (parent.insideCode || !parent.inResult)),
+						...(locked !== undefined && { locked }),
+					});
 				} else if (type === 'separate') {
 					const top = stack.at(-1);
 					if (top) top.inResult = true;
@@ -57,25 +85,30 @@ export function createFieldTracker() {
 			} else {
 				const top = stack.at(-1);
 				if (isInstruction(child) && top && !top.inResult) top.instr += textContent(child);
-				else if ((named(child, 't') || named(child, 'delText')) && top?.inResult) {
-					resultInstr = top.instr.trim();
-					resultLocked = top.locked;
+				else if (
+					top?.inResult &&
+					(named(child, 't') ||
+						named(child, 'delText') ||
+						isLineBreak(child) ||
+						isCarriageReturn(child))
+				) {
+					const instr = top.instr.trim();
+					result = instr
+						? {
+								field: { instr },
+								insideCode: top.insideCode,
+								// The cache mirrors the marker's lock state for recalculation.
+								...(top.locked !== undefined && { fieldFlags: { locked: top.locked } }),
+							}
+						: undefined;
 				}
 			}
 		}
-		if (resultInstr) {
-			run.field = { instr: resultInstr };
-			// The cache mirrors lock state for recalculation; dirty remains on the structural marker.
-			if (resultLocked !== undefined) run.fieldFlags = { locked: resultLocked };
-		}
-		return run;
+		return result;
 	};
 }
 
-export type FieldResultMetadata = WeakMap<
-	XmlElement,
-	{ field: NonNullable<TextRun['field']>; fieldFlags?: TextRun['fieldFlags'] }
->;
+export type FieldResultMetadata = WeakMap<XmlElement, FieldResultInfo>;
 
 /**
  * Scan one story in XML order, including read-only nested table content that the model omits.
@@ -90,12 +123,8 @@ export function storyFieldResults(container: XmlElement): FieldResultMetadata {
 		if (named(element, 'fldSimple') || (element !== container && named(element, 'txbxContent')))
 			return;
 		if (named(element, 'r')) {
-			const run = trackField(element, { text: '' });
-			if (run.field)
-				metadata.set(element, {
-					field: run.field,
-					...(run.fieldFlags && { fieldFlags: run.fieldFlags }),
-				});
+			const result = trackField(element);
+			if (result) metadata.set(element, result);
 			return;
 		}
 		for (const child of Array.from(element.childNodes)) if (isElement(child)) visit(child);

@@ -88,8 +88,11 @@ part of the tag (`qty`); a tag a record lacks falls back to `values`.
 - Word's repeating section (`w15:repeatingSection`, at block or row level) gives one copy of its
   first item (`w15:repeatingSectionItem`) per record, inside the section. Later items (the copies
   of an earlier fill) are replaced.
-- A plain block control, or a row control, named in `repeat` is copied whole per record. Copies
-  keep the control's tag; later copies of an earlier fill that follow it are replaced.
+- A plain block control, or a row control, named in `repeat` is copied whole per record. A block
+  control without inner controls takes its own tag as a record key. For a tag ending in `template`,
+  the record can also use the tag without that final part (`recipient` for `recipient_template`).
+  The `html` list uses the original tag. These copies are numbered (`recipient_1`, `recipient_2`).
+  A block control with inner controls and a row control keep their outer tag.
 - A table row is repeated when a control in one of its cells has the repeat's tag, or a tag
   `<key>_template_...` (with `_`, `.` or `-` between the parts). The rows right after it whose
   tagged controls are all `<key>_template_...` are its sub-rows (a discount, a subtotal): a copy
@@ -136,8 +139,8 @@ Without `template`, copies are retagged and cannot be matched to the records aga
 
 `readContentControls(model, { prefix, as })` returns each tagged control's content by tag: the
 body first, then headers, footers and notes, in reading order; the first control of a tag wins
-(copies of a repeated control share its tag; their inner controls are numbered). A control around
-others reads through to them, table cells included. `as: 'html'` writes paragraphs, headings,
+(copies of a repeated container share its tag; their inner controls are numbered). A control
+around others reads through to them, table cells included. `as: 'html'` writes paragraphs, headings,
 emphasis, colour, links, line breaks, lists and tables, without fonts, so reading and filling
 again keeps the template's typography; an inline control reads as runs without a paragraph. A
 control showing its placeholder reads as empty; check boxes read as `true` or `false`, dates as

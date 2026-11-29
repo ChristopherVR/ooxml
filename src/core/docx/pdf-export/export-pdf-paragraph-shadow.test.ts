@@ -39,7 +39,7 @@ async function rects(shadow: boolean): Promise<number[][]> {
 it('draws the shadow of the right and bottom lines outside the box', async () => {
 	const plain = await rects(false);
 	const shadowed = await rects(true);
-	const line = (1.5 * 96) / 72;
+	const line = 1.92;
 	expect(shadowed).toHaveLength(plain.length + 2);
 	const lines = (all: number[][]) => ({
 		right: all.filter(([, , width, height]) => width === line && height! > 3 * line),
@@ -50,7 +50,7 @@ it('draws the shadow of the right and bottom lines outside the box', async () =>
 	const boxRight = Math.max(...before.right.map(([x]) => x!));
 	const boxBottom = Math.max(...before.bottom.map(([, y]) => y!));
 	// The shadow strips start where the box's right and bottom lines end.
-	expect(after.right.map(([x]) => x!)).toContain(boxRight + line);
+	expect(after.right.some(([x]) => Math.abs(x! - boxRight - line) < 1e-5)).toBe(true);
 	expect(after.bottom.map(([, y]) => y!).some((y) => y > boxBottom)).toBe(true);
 	const shadowRight = after.right.find(([x]) => x! > boxRight)!;
 	const shadowBottom = after.bottom.find(([, y]) => y! > boxBottom)!;

@@ -49,6 +49,7 @@ export function scriptLayoutRuns(
 	theme: ThemeCatalog | undefined,
 ): LayoutRun[] {
 	if (
+		formatting.forceComplexScript ||
 		!run.text ||
 		run.hidden ||
 		run.object ||

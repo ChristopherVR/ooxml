@@ -3,8 +3,7 @@
  * order given (id 0 stays `.notdef`; a 0 in the list adds a copy of it), so a PDF can address
  * them by sequential CIDs; glyphs that composite outlines reference are appended after them
  * with their ids rewritten.
- * Hinting programs (`cvt `, `fpgm`, `prep`) are dropped: PDF viewers rasterise unhinted and the
- * tables are most of a small subset's size. DOM-free.
+ * Glyph instructions retain their font-wide hinting tables. DOM-free.
  */
 import type { TrueTypeFont } from './parse';
 import { pad4, writeSfnt } from './sfnt-write';
@@ -104,6 +103,10 @@ export function subsetTrueType(font: TrueTypeFont, used: readonly number[]): Tru
 		['hmtx', hmtx],
 		['loca', loca],
 		['maxp', maxp],
+		['cvt ', copyTable('cvt ')],
+		['fpgm', copyTable('fpgm')],
+		['prep', copyTable('prep')],
+		['gasp', copyTable('gasp')],
 	] as const)
 		if (bytes) tables.push([name, bytes]);
 

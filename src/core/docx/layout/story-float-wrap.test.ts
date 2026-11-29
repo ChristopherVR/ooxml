@@ -42,7 +42,7 @@ it('clears the header text box on every body line beside it', async () => {
 		);
 		expect(beside.length).toBeGreaterThan(0);
 		const inset = picture.xPx + picture.widthPx + 12 - page.marginLeftPx;
-		expect(inset).toBeCloseTo(142);
+		expect(inset).toBeCloseTo(141.5333);
 		for (const line of beside) {
 			expect(at(line.fragments, 0).xPx).toBeCloseTo(inset);
 			expect(line.fragments.every((fragment) => fragment.xPx >= inset - 0.01)).toBe(true);
@@ -61,8 +61,10 @@ it('keeps the body-anchored control wrapping at the same inset', async () => {
 	const { pages } = layoutDocumentModel(model, measure);
 	expect(pages).toHaveLength(2);
 	const first = at(pages, 0);
-	expect(at(first.floats, 0).wrap).toBe('square');
-	expect(bodyLines(first).some((line) => Math.abs(at(line.fragments, 0).xPx - 142) < 0.01)).toBe(
+	const picture = at(first.floats, 0);
+	expect(picture.wrap).toBe('square');
+	const inset = picture.xPx + picture.widthPx + 12 - first.marginLeftPx;
+	expect(bodyLines(first).some((line) => Math.abs(at(line.fragments, 0).xPx - inset) < 0.01)).toBe(
 		true,
 	);
 });
@@ -107,7 +109,8 @@ it('wraps body lines around the same shape anchored in a footer', async () => {
 	expect(at(at(lines, 0).fragments, 0).xPx).toBe(0);
 	const beside = lines.filter((line) => line.yPx >= picture.yPx);
 	expect(beside.length).toBeGreaterThan(0);
-	expect(beside.every((line) => Math.abs(at(line.fragments, 0).xPx - 142) < 0.01)).toBe(true);
+	const inset = picture.xPx + picture.widthPx + 12 - page.marginLeftPx;
+	expect(beside.every((line) => Math.abs(at(line.fragments, 0).xPx - inset) < 0.01)).toBe(true);
 });
 
 it('keeps wrapping on pages that only exist after reflow', async () => {

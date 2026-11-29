@@ -64,6 +64,11 @@ export interface TableFloatingPosition {
 }
 /** Row-level properties (`w:trPr`): height, keep-together and repeat-as-header. */
 export interface TableRowProperties {
+	/** The row's table property exceptions. */
+	tableOverrides?: Pick<
+		import('./model').Table,
+		'layout' | 'indentTwips' | 'borders' | 'cellMargins'
+	>;
 	/** The `w:sdt` around this row: saving patches what changed, and wraps or unwraps the row. */
 	contentControl?: import('./content-control-model').ContentControl;
 	/** The row-level controls around `contentControl` (a repeating section around its item). */

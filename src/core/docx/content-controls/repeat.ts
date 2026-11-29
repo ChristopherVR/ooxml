@@ -1,15 +1,15 @@
 // Repeating block controls: Word's repeating section (`w15:repeatingSection`) gives one copy of its
 // first item per record, and a plain control named in `repeat` is copied whole. Copies get new
-// block and control ids, and the controls inside each copy are retagged with its number
-// (`item_template_qty` becomes `item_2_qty`), so each stays addressable. The copies of story
+// block and control ids. Each copy's inner controls, or the block control itself if it has none,
+// are numbered (`item_template_qty` becomes `item_2_qty`). The copies of story
 // blocks are recorded for the writer, which then copies the source XML of the block they repeat.
 import { mapStoryBlocks } from '../cell-blocks';
 import type { ContentControl } from '../content-control-model';
 import type { Block } from '../model';
-import { chainOf, groupAt, retag } from './chains';
-import { mapControls } from './controls';
-import { copyKey, freshId, report, type FillEnvironment, type Scope } from './environment';
-import { fillBlocks } from './fill-blocks';
+import { chainOf, groupAt, retag, shortTag } from './chains';
+import { forEachControl, mapControls } from './controls';
+import { copyKey, freshId, lookup, report, type FillEnvironment, type Scope } from './environment';
+import { fillBlocks, fillGroup } from './fill-blocks';
 
 /** Every control of `blocks` but the ones `keep` names under a new id, the same for one control. */
 export function freshControls(
@@ -81,11 +81,17 @@ export function repeatBlocks(
 	cell: boolean,
 ): Block[] {
 	const tag = control.tag!;
+	const parents = new Set(
+		chainOf(blocks[0])
+			.slice(0, depth)
+			.map((item) => item.id),
+	);
+	const isParent = (item: ContentControl) => parents.has(item.id);
 	let unit = blocks;
 	let before: Block[] = [];
 	let after: Block[] = [];
-	let keep = (_item: ContentControl) => false;
-	let keepTag = (item: ContentControl) => item.tag === tag;
+	let keep = isParent;
+	let keepTag = (item: ContentControl) => isParent(item) || item.tag === tag;
 	if (control.kind === 'repeatingSection') {
 		const groups = groupAt(blocks, depth + 1, chainOf);
 		const first = groups.findIndex((group) => group.control?.kind === 'repeatingSectionItem');
@@ -97,7 +103,7 @@ export function repeatBlocks(
 				.slice(first + 1)
 				.filter((group) => group.control?.kind !== 'repeatingSectionItem')
 				.flatMap((group) => group.items);
-			keep = (item) => item.id === control.id;
+			keep = (item) => isParent(item) || item.id === control.id;
 			keepTag = keep;
 		}
 	}
@@ -106,11 +112,24 @@ export function repeatBlocks(
 		env.removed++;
 		return [];
 	}
+	let hasInnerControls = false;
+	forEachControl(unit, (item) => {
+		if (item.id !== control.id && !isParent(item)) hasInnerControls = true;
+	});
+	const fillOwn = control.kind !== 'repeatingSection' && !hasInnerControls;
+	const alias = shortTag(tag) ?? tag.replace(/[_.-]template$/i, '');
+	const lockByOriginalTag = fillOwn && Object.hasOwn(env.options.lock ?? {}, tag);
 	const copies = records.flatMap((record, index) => {
 		const copy = index ? copyBlocks(unit, env, keep, !cell) : unit;
 		const item = index + 1;
-		const filledCopy = fillBlocks(copy, depth + 1, { record, item }, env, cell);
-		return retagControls(filledCopy, item, keepTag);
+		const itemScope = { record, item };
+		const owner = chainOf(copy[0])[depth]!;
+		if (lockByOriginalTag) env.lockAliases.set(owner.id, tag);
+		const value = fillOwn ? lookup(tag, itemScope, env, alias) : undefined;
+		const filledCopy =
+			(value !== undefined && fillGroup(owner, copy, depth, value, itemScope, env, cell)) ||
+			fillBlocks(copy, depth + 1, itemScope, env, cell);
+		return retagControls(filledCopy, item, fillOwn ? isParent : keepTag);
 	});
 	const around = (items: Block[]) =>
 		items.length ? fillBlocks(items, depth + 1, scope, env, cell) : [];
