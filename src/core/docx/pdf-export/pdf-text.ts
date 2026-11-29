@@ -36,7 +36,7 @@ import { cssRgba } from './pdf-css-color';
 import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import { paintContentControlTag } from './pdf-content-control-tag';
 import type { DocxPdfReportBuilder } from './pdf-report';
-import { SMALL_CAPS_SCALE, smallCapsParts } from '../caps-display';
+import { smallCapsRuns } from '../caps-display';
 import { wordBaselinePx, wordPdfPx } from './pdf-units';
 
 export { cssRgba };
@@ -216,8 +216,8 @@ export class DocxPdfText {
 		fragment: LayoutFragment,
 		gapPx: number,
 	): void {
-		const parts = smallCapsParts(text).map(({ text: upper, small }) => {
-			const face = small ? { ...font, sizePx: font.sizePx * SMALL_CAPS_SCALE } : font;
+		const parts = smallCapsRuns(text, font.sizePx).map(({ text: upper, sizePx }) => {
+			const face = { ...font, sizePx };
 			return { text: upper, face, width: this.measurer.widthOf(upper, face) };
 		});
 		const natural = parts.reduce((sum, part) => sum + part.width, 0);

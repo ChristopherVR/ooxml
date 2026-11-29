@@ -80,7 +80,7 @@ describe('reference-size measurement (#445)', () => {
 		);
 	});
 
-	it('measures chosen ligatures and small caps through a span at the reference size', () => {
+	it('measures chosen ligatures through a span at the reference size', () => {
 		mockSpans(chromium);
 		const canvas = context(chromium);
 		const measurer = createReferenceTextMeasurer(canvas, document);

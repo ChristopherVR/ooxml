@@ -1,6 +1,13 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { allCapsText, smallCapsText } from './caps-display';
+import {
+	SMALL_CAPS_SCALE,
+	allCapsText,
+	smallCapsSizePt,
+	smallCapsText,
+	smallCapsRuns,
+} from './caps-display';
+import { wordPdfPt } from './pdf-export/pdf-units';
 import { createFakeMeasurer, layoutDocumentModel } from './layout/index';
 import { loadDocx } from './index';
 
@@ -52,5 +59,53 @@ describe('caps display (issue #367)', () => {
 			'Procedure element',
 			'PROCÉDURE ÉLÉMENT',
 		]);
+	});
+});
+
+describe('small caps pieces (#450)', () => {
+	it('splits lowercase letters and spaces from the rest, with source offsets', () => {
+		expect(
+			smallCapsRuns('Ab cD1 e', 12).map(({ text, small, from, to }) => [text, small, from, to]),
+		).toEqual([
+			['A', false, 0, 1],
+			['B C', true, 1, 4],
+			['D1', false, 4, 6],
+			[' E', true, 6, 8],
+		]);
+	});
+
+	it('gives the pieces as capitals, the lowercase ones at 0.8 of the size on a half point', () => {
+		expect(smallCapsRuns('Ab', 40 / 3).map(({ text, sizePx }) => ({ text, sizePx }))).toEqual([
+			{ text: 'A', sizePx: 40 / 3 },
+			// 10 pt gives 8 pt.
+			{ text: 'B', sizePx: (8 * 4) / 3 },
+		]);
+		expect(smallCapsRuns('ab', (11 * 4) / 3)[0]).toMatchObject({ text: 'AB', sizePx: 12 });
+	});
+});
+
+describe('the size small caps are drawn at (#450)', () => {
+	it("is 0.8 of the run's size on a half point, as Word 16's PDFs draw it", () => {
+		// Word 16 ExportAsFixedFormat of "Alorem" in small caps, Arial, Times New Roman and Calibri
+		// alike: the lowercase letters' font size (pt, on Word's 1/600 inch grid) per run size.
+		const word: [number, number][] = [
+			[8, 6.48],
+			[8.5, 6.96],
+			[9, 6.96],
+			[9.5, 7.56],
+			[10, 8.04],
+			[10.5, 8.52],
+			[11, 9],
+			[11.5, 9],
+			[12, 9.48],
+			[13, 10.56],
+			[14, 11.04],
+			[15, 12],
+			[16, 12.96],
+			[24, 18.96],
+			[36, 29.04],
+			[72, 57.48],
+		];
+		for (const [run, drawn] of word) expect(wordPdfPt(smallCapsSizePt(run))).toBeCloseTo(drawn, 9);
 	});
 });

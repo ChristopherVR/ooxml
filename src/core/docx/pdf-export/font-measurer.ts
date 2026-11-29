@@ -12,7 +12,7 @@ import type { PdfFontFile } from '../../pdf/write/pdf-embedded-font';
 import { designTextWidthEm, officeFontVerticalMetrics } from '../../text/index';
 import type { PdfSymbolGlyph } from '../../pdf/write/pdf-embedded-font';
 import { pairKerning, type PairKerning } from '../../text/truetype/kerning';
-import { SMALL_CAPS_SCALE, smallCapsParts } from '../caps-display';
+import { smallCapsRuns } from '../caps-display';
 import { DocxPdfFontFiles, type DocxPdfFontMatch, type FontFace } from './font-files';
 
 export interface FontFileMeasurer extends TextMeasurer {
@@ -153,10 +153,8 @@ export function createFontFileMeasurer(
 		const kern = spec.kerning === 'normal';
 		if (!spec.smallCaps) return faceWidth(text, face, spec, kern) * spec.sizePx;
 		let width = 0;
-		for (const { text: upper, small } of smallCapsParts(text)) {
-			const size = small ? spec.sizePx * SMALL_CAPS_SCALE : spec.sizePx;
-			width += faceWidth(upper, face, { ...spec, sizePx: size }, kern) * size;
-		}
+		for (const run of smallCapsRuns(text, spec.sizePx))
+			width += faceWidth(run.text, face, { ...spec, sizePx: run.sizePx }, kern) * run.sizePx;
 		return width;
 	};
 	const vertical = (spec: LayoutFontSpec) => {

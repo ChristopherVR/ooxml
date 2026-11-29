@@ -461,6 +461,35 @@ describe('Print Layout dot leaders on Word grid (#449)', () => {
 	});
 });
 
+describe('Print Layout small caps (#450)', () => {
+	it('draws lowercase letters as capitals at 0.8 of the size, on a half point', () => {
+		const result = sampleResult();
+		const paragraph = at(at(at(result.pages, 0).columns, 0).blocks, 0);
+		if (paragraph.kind === 'paragraph')
+			at(paragraph.lines, 0).fragments = [
+				{
+					text: 'Ab cD',
+					xPx: 0,
+					widthPx: 60,
+					runIndex: 0,
+					smallCaps: true,
+					fontFamily: 'Arial',
+					fontSizePt: 11,
+				},
+			];
+		const { element } = renderPrintLayout(result);
+		const span = element.querySelector<HTMLElement>('.dve-print-line span')!;
+		// The source text is kept; the browser's own small caps are not asked for.
+		expect(span.textContent).toBe('Ab cD');
+		expect(span.style.fontVariantCaps).toBe('');
+		const pieces = [...span.querySelectorAll<HTMLElement>('.dve-small-caps')];
+		expect(pieces.map((piece) => piece.textContent)).toEqual(['b c']);
+		// 11 pt gives 9 pt (8.8 pt on a half point), the way Word's PDF draws it.
+		expect(pieces[0]!.style.fontSize).toBe('9pt');
+		expect(pieces[0]!.style.textTransform).toBe('uppercase');
+	});
+});
+
 describe('Print Layout tables', () => {
 	it('draws cells at their grid positions with borders, shading and vertical alignment', () => {
 		const line = {

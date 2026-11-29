@@ -9,24 +9,31 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 /** Measure the displayed glyph boxes, including CSS transforms, rather than the column width. */
 function textOffset(element: HTMLElement, clientX: number): number | undefined {
-	const text = element.firstChild;
-	if (!text || text.nodeType !== Node.TEXT_NODE) return undefined;
+	// A small-caps fragment draws its lowercase letters in child spans: walk every text node.
+	const walker = element.ownerDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+	const texts: Text[] = [];
+	for (let node = walker.nextNode(); node; node = walker.nextNode()) texts.push(node as Text);
+	if (!texts.length) return undefined;
 	const range = element.ownerDocument.createRange();
 	if (typeof range.getBoundingClientRect !== 'function') return undefined;
 	const rtl = getComputedStyle(element).direction === 'rtl';
 	let nearest: { distance: number; offset: number } | undefined;
-	for (const segment of graphemes.segment(text.textContent ?? '')) {
-		range.setStart(text, segment.index);
-		range.setEnd(text, segment.index + segment.segment.length);
-		const rect = range.getBoundingClientRect();
-		if (!rect.width) continue;
-		for (const [x, offset] of [
-			[rtl ? rect.right : rect.left, segment.index],
-			[rtl ? rect.left : rect.right, segment.index + segment.segment.length],
-		] as const) {
-			const distance = Math.abs(clientX - x);
-			if (!nearest || distance < nearest.distance) nearest = { distance, offset };
+	let base = 0;
+	for (const text of texts) {
+		for (const segment of graphemes.segment(text.textContent ?? '')) {
+			range.setStart(text, segment.index);
+			range.setEnd(text, segment.index + segment.segment.length);
+			const rect = range.getBoundingClientRect();
+			if (!rect.width) continue;
+			for (const [x, offset] of [
+				[rtl ? rect.right : rect.left, base + segment.index],
+				[rtl ? rect.left : rect.right, base + segment.index + segment.segment.length],
+			] as const) {
+				const distance = Math.abs(clientX - x);
+				if (!nearest || distance < nearest.distance) nearest = { distance, offset };
+			}
 		}
+		base += text.length;
 	}
 	return nearest?.offset;
 }

@@ -109,5 +109,6 @@ export type {
 	ReferenceTable,
 	SourceField,
 } from '../references';
-/** Word's tab-leader grid, which Print Layout and the PDF export place leaders with (#449). */
+/** Word's tab-leader grid and small-caps rules, which Print Layout draws with (#449, #450). */
 export { leaderCharacter, tabLeaderRun, type TabLeaderRun } from '../layout/tab-leader';
+export { smallCapsRuns, smallCapsSizePt } from '../caps-display';

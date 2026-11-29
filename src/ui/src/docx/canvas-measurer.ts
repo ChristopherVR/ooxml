@@ -5,6 +5,7 @@ import {
 	type LayoutFontSpec,
 	type TextMeasurer,
 } from 'ooxml-core/docx/layout';
+import { smallCapsRuns } from 'ooxml-core/docx/ui';
 import { typoLineGapEm } from 'ooxml-core/text';
 import {
 	createReferenceTextMeasurer,
@@ -89,10 +90,18 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 		metricCache.set(key, metrics);
 		return metrics;
 	};
-	return {
+	const measurer: TextMeasurer = {
 		widthOf(text, font) {
 			const c = ctx();
 			if (!c) return fallback.widthOf(text, font);
+			// Word draws small caps as capitals at 0.8 of the size (#450), not as the browser's
+			// small-cap glyphs or synthesized capitals, so each piece is measured as capitals.
+			if (font.smallCaps)
+				return smallCapsRuns(text, font.sizePx).reduce(
+					(sum, run) =>
+						sum + measurer.widthOf(run.text, { ...font, sizePx: run.sizePx, smallCaps: false }),
+					0,
+				);
 			const key = `${fontString(font)}\u0000${font.kerning ?? 'auto'}\u0000${font.ligatures ?? 'auto'}\u0000${font.smallCaps ?? false}\u0000${text}`;
 			const cached = widthCache.get(key);
 			if (cached !== undefined) return cached;
@@ -103,7 +112,6 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 					font.ligatures === undefined || font.ligatures === 'none'
 						? 'none'
 						: ligatureCss(font.ligatures),
-				...(font.smallCaps && { smallCaps: true }),
 			} as const;
 			const width = options.drawnWidths
 				? measure(c).widthAt(text, fontString(font), shaping)
@@ -123,4 +131,5 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 			return metricsOf(c, font).height * font.sizePx;
 		},
 	};
+	return measurer;
 }

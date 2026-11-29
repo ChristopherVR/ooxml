@@ -16,6 +16,7 @@ import {
 } from 'ooxml-core/docx/layout';
 import { leaderCharacter, tabLeaderRun } from 'ooxml-core/docx/ui';
 import { renderTable } from './print-table';
+import { appendSmallCaps } from './small-caps-dom';
 import { PrintPageWindow } from './print-page-window';
 import {
 	lineNumberLabel,
@@ -158,14 +159,19 @@ function styleFragment(
 	if (fragment.color) el.style.color = fragment.color;
 	if (fragment.background) el.style.backgroundColor = fragment.background;
 	if (fragment.mergeField) el.dataset.mergeField = '';
-	if (fragment.smallCaps) el.style.fontVariantCaps = 'small-caps';
 	// Drawn with the ligatures it was measured with: none unless the run asks (#444).
 	el.style.fontVariantLigatures = ligatureCss(fragment.ligatures ?? 'none');
 	const lines = [fragment.underline && 'underline', fragment.strike && 'line-through'].filter(
 		Boolean,
 	);
 	if (lines.length) el.style.textDecorationLine = lines.join(' ');
-	el.textContent = fragment.text;
+	if (fragment.smallCaps && fragment.text)
+		appendSmallCaps(
+			el,
+			fragment.text,
+			(fragment.fontSizePt ?? DEFAULT_FONT_SIZE_PT) * (fragment.script ? 0.65 : 1),
+		);
+	else el.textContent = fragment.text;
 }
 
 /**

@@ -16,6 +16,7 @@ import { runFormattingCss, themeFontOf } from './run-styles';
 import { scaledSegments, scaleMeasurer } from './run-scale';
 import { refreshPreviewScaleWithFonts } from './preview-scale-fonts';
 import { paragraphStyle } from './schema';
+import { applySmallCaps } from './small-caps-dom';
 
 /** Read-only story previews resolve styles for display without changing the source runs. */
 export function stylePreviewRuns(
@@ -87,6 +88,16 @@ export function stylePreviewRuns(
 					text.replaceWith(fragment);
 				}
 			}
+			if (resolved.smallCaps && !resolved.caps)
+				applySmallCaps(
+					contents,
+					resolved.fontSize === undefined
+						? undefined
+						: resolved.fontSize *
+								(resolved.verticalAlign === 'superscript' || resolved.verticalAlign === 'subscript'
+									? 0.65
+									: 1),
+				);
 			const css = runFormattingCss(resolved, model.theme, run);
 			if (!css && !resolved.vanish && !projectedRun.error) {
 				target.append(contents);

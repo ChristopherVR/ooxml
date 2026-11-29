@@ -31,7 +31,6 @@ export interface ReferenceMeasureOptions {
 	kerning?: 'auto' | 'normal' | 'none';
 	/** A `font-variant-ligatures` value; the browser's default ligatures apply when omitted. */
 	ligatures?: string;
-	smallCaps?: boolean;
 }
 
 export interface ReferenceTextMeasurer {
@@ -60,7 +59,7 @@ const SPAN_TOLERANCE_PX = 1 / 32;
 
 /**
  * A measurer over `context`. `doc` supplies the span that measures what a canvas cannot (chosen
- * ligatures, small caps, and every ligature-free width where `optimizeSpeed` does not hold);
+ * ligatures and every ligature-free width where `optimizeSpeed` does not hold);
  * without it the canvas measures everything.
  */
 export function createReferenceTextMeasurer(
@@ -84,7 +83,6 @@ export function createReferenceTextMeasurer(
 		span.style.font = font;
 		span.style.fontKerning = options.kerning ?? 'auto';
 		if (options.ligatures !== undefined) span.style.fontVariantLigatures = options.ligatures;
-		if (options.smallCaps) span.style.fontVariantCaps = 'small-caps';
 		span.textContent = text;
 		doc!.body.append(span);
 		try {
@@ -128,9 +126,7 @@ export function createReferenceTextMeasurer(
 			const span =
 				doc?.body !== undefined &&
 				doc.body !== null &&
-				(options.smallCaps ||
-					(options.ligatures !== undefined && !none) ||
-					(none && !dropsLigatures(font)));
+				((options.ligatures !== undefined && !none) || (none && !dropsLigatures(font)));
 			return span ? spanWidth(text, font, options) : canvasWidth(text, font, kerning, none);
 		},
 	};

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { smallCapsSizePt } from '../caps-display';
 import { loadDocx } from '../index';
 import { createEstimatedMeasurer, createFontFileMeasurer } from '../pdf-export/font-measurer';
 import { layoutDocumentModel } from './index';
@@ -97,12 +98,16 @@ describe('small caps draw spaces at the reduced size (#392)', () => {
 	]);
 	const spec = { family: 'Times New Roman', sizePx: (11 * 96) / 72 };
 
-	it('measures a space at 0.8 of the size, and capitals at full size', () => {
+	it('measures a space at the small-caps size, and capitals at full size', () => {
 		const plain = files.widthOf(' ', spec);
-		expect(files.widthOf(' ', { ...spec, smallCaps: true })).toBeCloseTo(plain * 0.8, 6);
+		// Word draws 11 pt small caps at 9 pt (0.8 of it on a half point, #450), 2.25 pt of the
+		// 2.75 pt space.
+		const reduced = smallCapsSizePt(11) / 11;
+		expect(reduced).toBeCloseTo(9 / 11, 9);
+		expect(files.widthOf(' ', { ...spec, smallCaps: true })).toBeCloseTo(plain * reduced, 6);
 		expect(files.widthOf('AB', { ...spec, smallCaps: true })).toBe(files.widthOf('AB', spec));
 		expect(files.widthOf('AB AB', { ...spec, smallCaps: true })).toBeCloseTo(
-			files.widthOf('AB', spec) * 2 + plain * 0.8,
+			files.widthOf('AB', spec) * 2 + plain * reduced,
 			6,
 		);
 	});

@@ -109,6 +109,23 @@ it('measures a run without w14:ligatures without ligatures, as Word draws it (#4
 	);
 });
 
+it('measures small caps as capitals, the lowercase ones at 0.8 of the size on a half point (#450)', () => {
+	mockBrowser();
+	const measurer = createCanvasMeasurer();
+	const font = { family: 'Arial', sizePx: 44 / 3 };
+	// "Ab cd": A at 11 pt, "B CD" at 9 pt (not the 8.8 pt of a plain 0.8, nor the browser's own
+	// small caps).
+	const expected = widthAt('A', 44 / 3, false) + widthAt('B CD', 12, false);
+	expect(measurer.widthOf('Ab cd', { ...font, smallCaps: true })).toBeCloseTo(expected, 6);
+	expect(measurer.widthOf('Ab cd', font)).toBeCloseTo(widthAt('Ab cd', 44 / 3, false), 6);
+	// The spans the browser lays out itself (the editing view) are measured the same way.
+	const drawn = createCanvasMeasurer({ drawnWidths: true });
+	expect(drawn.widthOf('Ab cd', { ...font, smallCaps: true })).toBeCloseTo(
+		widthAt('A', drawnSize(44 / 3), false) + widthAt('B CD', 12, false),
+		6,
+	);
+});
+
 it('measures line heights without whole-pixel rounding (#383)', () => {
 	mockBrowser();
 	const font = { family: 'Century Gothic', sizePx: 40 / 3 };

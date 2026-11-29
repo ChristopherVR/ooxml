@@ -11,8 +11,9 @@ import {
 	type TextRun,
 } from 'ooxml-core/docx';
 import { appendInlineNode } from './run-adapter';
-import { ligatureStyle } from 'ooxml-core/docx/ui';
+import { ligatureStyle, smallCapsRuns } from 'ooxml-core/docx/ui';
 import { cssFontStack } from 'ooxml-core/docx/layout';
+import { smallCapsPieceCss } from './small-caps-dom';
 import { segmentByScript } from 'ooxml-core/text';
 import { scaledSegments, scaleMeasurer } from './run-scale';
 import { scaledParagraphBreaks } from './scaled-paragraph-breaks';
@@ -232,6 +233,9 @@ export function runStylesPlugin(
 							return;
 						}
 						for (const { text, startIndex, formatting } of sizedText(child.text ?? '', resolved)) {
+							const script =
+								formatting.verticalAlign === 'superscript' ||
+								formatting.verticalAlign === 'subscript';
 							const style =
 								mode === 'original'
 									? `${runFormattingCss(formatting, model.theme, undefined, model.fontFallbacks)};${reviewRunCss(formatting)}`
@@ -267,6 +271,20 @@ export function runStylesPlugin(
 									}),
 								);
 							}
+							// Lowercase letters of a small-caps run are capitals at 0.8 of its size, as in Word.
+							if (formatting.smallCaps && !formatting.caps)
+								for (const part of smallCapsRuns(text, 0))
+									if (part.small)
+										localDecorations.push(
+											builder.inline(from + part.from, from + part.to, {
+												class: 'dve-small-caps',
+												style: smallCapsPieceCss(
+													formatting.fontSize === undefined
+														? undefined
+														: formatting.fontSize * (script ? 0.65 : 1),
+												),
+											}),
+										);
 						}
 					});
 					if (hasScale) decorations.push(...scaledParagraphBreaks(paragraph, position));
