@@ -1,0 +1,45 @@
+name: Word PDF corpus
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: word-pdf-corpus
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    runs-on: [self-hosted, windows, office]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Compare Word and ooxml PDFs
+        shell: pwsh
+        env:
+          OOXML_DOCX_CORPUS_CACHE: ${{ vars.OOXML_DOCX_CORPUS_CACHE }}
+        run: |
+          if (-not $env:OOXML_DOCX_CORPUS_CACHE) {
+            throw 'Set OOXML_DOCX_CORPUS_CACHE to the local Word PDF corpus cache.'
+          }
+          $cache = $env:OOXML_DOCX_CORPUS_CACHE
+          $options = @('--documents', (Join-Path $cache 'documents'))
+          $fonts = Join-Path $cache 'fonts.json'
+          $baseline = Join-Path $cache 'baseline.json'
+          if (Test-Path -LiteralPath $fonts) { $options += @('--fonts', $fonts) }
+          if (Test-Path -LiteralPath $baseline) { $options += @('--baseline', $baseline) }
+          $output = Join-Path $env:RUNNER_TEMP "word-pdf-corpus-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          python scripts/docx-corpus/compare.py (Join-Path $cache 'references') $output word-pdf-corpus.json @options
+          exit $LASTEXITCODE
+      - name: Upload comparison report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: word-pdf-corpus-report
+          path: word-pdf-corpus.json
+          retention-days: 90
