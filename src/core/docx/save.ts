@@ -69,6 +69,15 @@ function newDocument(): XmlDocument {
 	);
 }
 
+function takeSourceDocument(binding: PackageContext | undefined) {
+	const source = binding?.sourceDocument;
+	if (binding) delete binding.sourceDocument;
+	const loaded = source?.ref.deref();
+	// The loading entry point's serializer remembers the source's XML declaration line ending.
+	if (source && loaded) return { document: loaded, serialize: source.serialize };
+	return { document: binding ? parseXml(binding.sourceXml) : newDocument(), serialize: buildXml };
+}
+
 /**
  * `model` with its header and footer STYLEREF and computed field results (DOCPROPERTY...)
  * brought up to date, or undefined when none changes. Word updates those fields as it draws each
@@ -126,13 +135,13 @@ export async function saveDocx(
 	model = numberMoveNames(
 		numberRevisionIds(numberCommentIds(model), maxWordId(binding?.sourceXml)),
 	);
+	let source = takeSourceDocument(binding);
 	const zip = binding ? await openZip(binding.original, binding.zipLimits) : new JSZip();
 	// The clock and id source every writer of this save reads (`saveEnvironmentOf(zip)`).
 	const minorFont = model.theme?.fonts.minor.latin;
 	const env = { ...saveEnvironment(options), ...(minorFont && { minorFont }) };
 	bindSaveEnvironment(zip, env);
 	const sourceEntries = entryNames(zip);
-	let document = bindSaveEnvironment(binding ? parseXml(binding.sourceXml) : newDocument(), env);
 	const docPrIds = new DocPrIdAllocator();
 	await docPrIds.reserveFromPackage(zip);
 	if (!binding) {
@@ -162,16 +171,18 @@ export async function saveDocx(
 	// The body's computed field results (DOCPROPERTY...) are saved up to date; a body the writer
 	// cannot rebuild with them is written as the model holds it.
 	const preferred = bodyResults(model);
+	let document = bindSaveEnvironment(source.document, env);
 	let written: ReturnType<typeof write> | undefined;
 	if (preferred)
 		try {
 			written = write(document, preferred);
 		} catch {
-			document = bindSaveEnvironment(binding ? parseXml(binding.sourceXml) : newDocument(), env);
+			source = takeSourceDocument(binding);
+			document = bindSaveEnvironment(source.document, env);
 		}
 	const { newRelationships } = written ?? write(document, model);
 	if (model.pageColor !== binding?.base.pageColor) applyPageBackground(document, model.pageColor);
-	zip.file('word/document.xml', buildXml(document));
+	zip.file('word/document.xml', source.serialize(document));
 	await writeNewRelationships(zip, 'word/document.xml', newRelationships, pendingMedia);
 	if (binding) await applyDiagramEdits(zip, model.blocks, binding.base.blocks, pendingMedia);
 	await applyGeneratedDiagramCaches(zip, model.blocks, binding?.base.blocks ?? [], model.theme);

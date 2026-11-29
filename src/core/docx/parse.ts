@@ -10,7 +10,7 @@ import type { Block, DocumentModel, DocxLoadOptions, LoadedDocument } from './mo
 import { parseTwips } from './simple-types';
 import { parseEmbeddedFonts, parseFontTable } from './font-table';
 import { resolvePartPath } from '../opc/index';
-import { children, first, getW, parseXml, type XmlDocument } from './xml';
+import { buildXml, children, first, getW, parseXml, type XmlDocument } from './xml';
 import { remember, saveDocx } from './save';
 import { sourceBookmarkEnds } from './bookmarks';
 import { parseParagraphStyleCatalog } from './paragraph-styles';
@@ -56,6 +56,8 @@ export interface PackageContext {
 	/** The limits the package was opened under, which its saves reopen it with. */
 	zipLimits: ZipLimits;
 	sourceXml: string;
+	/** The first changed save can take the loaded DOM and its serializer. */
+	sourceDocument?: { ref: WeakRef<XmlDocument>; serialize: typeof buildXml };
 	base: DocumentModel;
 }
 
@@ -336,7 +338,13 @@ export async function readPackage(
 		const part = zip.file(partName);
 		if (part) media.set(partName, await part.async('uint8array'));
 	}
-	const context = { original, zipLimits: limits.zip, sourceXml, base: structuredClone(model) };
+	const context: PackageContext = {
+		original,
+		zipLimits: limits.zip,
+		sourceXml,
+		sourceDocument: { ref: new WeakRef(document), serialize: buildXml },
+		base: structuredClone(model),
+	};
 	remember(model, context);
 	return { model, context, media };
 }

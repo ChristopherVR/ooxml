@@ -5,11 +5,13 @@
  * styles; they refer to the theme fonts, which its theme part names.
  */
 import JSZip from 'jszip';
+import { DOMParser } from '@xmldom/xmldom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OFFICE_THEME_FONTS } from '../drawingml/office-theme-fonts';
 import { seededIdSource } from '../opc/reproducible';
 import { DEFAULT_STYLES_XML } from './default-styles';
 import { createDocument, type DocumentModel } from './model';
+import { loadDocx } from './parse';
 import { saveDocx } from './save';
 
 const NOW = new Date('2026-01-15T09:00:00Z');
@@ -30,6 +32,45 @@ afterEach(() => {
 });
 
 describe('reproducible Word saves', () => {
+	it('uses the loaded DOM once across concurrent edits and preserves other markup', async () => {
+		const part = 'word/document.xml';
+		const extension = '<x:keep/>';
+		const declaration = '<?xml version="1.0"?>\r\n';
+		const zip = await JSZip.loadAsync(await save());
+		const xml = await zip.file(part)?.async('string');
+		const source =
+			declaration + xml?.replace('<w:body>', '<w:body xmlns:x="urn:test">' + extension);
+		zip.file(part, source);
+		const original = await zip.generateAsync({ type: 'uint8array' });
+		const parser = vi.spyOn(DOMParser.prototype, 'parseFromString');
+		try {
+			const loaded = await loadDocx(original);
+			const sourceParses = () => parser.mock.calls.filter(([xml]) => xml === source).length;
+			const edit = (text: string) => ({
+				...loaded.model,
+				blocks: [{ type: 'paragraph' as const, id: loaded.model.blocks[0]!.id, runs: [{ text }] }],
+			});
+			const saveEdit = (text: string) => loaded.save(edit(text), undefined, { now: NOW });
+			expect(await loaded.save()).toEqual(original);
+			expect(sourceParses()).toBe(1);
+			const [first, second] = await Promise.all([saveEdit('First'), saveEdit('Second')]);
+			expect(sourceParses()).toBe(2);
+			for (const [bytes, text] of [
+				[first, 'First'],
+				[second, 'Second'],
+			] as const) {
+				const saved = await (await JSZip.loadAsync(bytes)).file(part)?.async('string');
+				expect(saved?.startsWith(declaration)).toBe(true);
+				expect(saved).toContain(extension);
+				expect(saved).toContain(`<w:t>${text}</w:t>`);
+			}
+			expect(await saveEdit('First')).toEqual(first);
+			expect(sourceParses()).toBe(3);
+		} finally {
+			parser.mockRestore();
+		}
+	});
+
 	it('gives identical bytes for the same now and seed at different times', async () => {
 		vi.useFakeTimers({ toFake: ['Date'] });
 		vi.setSystemTime(new Date('2026-05-05T10:00:00Z'));
