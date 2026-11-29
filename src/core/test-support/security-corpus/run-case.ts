@@ -56,7 +56,8 @@ export async function bundleCases(modules: ReadonlyMap<string, string>): Promise
 		sourcemap: false,
 		silent: true,
 		skipNodeModulesBundle: true,
-		noExternal: [/^ooxml-core\//],
+		// DOMPurify belongs to the UI workspace and is unavailable beside the core bundles.
+		noExternal: [/^ooxml-core\//, /^dompurify$/],
 	});
 	const files = new Map([...modules.keys()].map((name) => [name, join(outDir, `${name}.mjs`)]));
 	return { files, dispose: () => rm(outDir, { recursive: true, force: true }) };

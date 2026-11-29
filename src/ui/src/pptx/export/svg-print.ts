@@ -53,8 +53,8 @@ export interface PrintDocumentOptions {
 	 */
 	scaleToFit?: boolean;
 	/**
-	 * `@font-face` rules for the printed document, which cannot see the page's fonts (it is
-	 * another document). Dropped when it contains `<`, so it can never close its `<style>`.
+	 * `@font-face` rules for the printed document, which cannot see the page's fonts.
+	 * The print stylesheet encodes `<` as a CSS escape before embedding these rules.
 	 */
 	fontFaceCss?: string;
 }
@@ -239,7 +239,9 @@ export function buildPrintDocument(
 		scaleToFit = true,
 		fontFaceCss = '',
 	} = options;
-	const safeFontFaceCss = fontFaceCss.includes('<') ? '' : fontFaceCss;
+	// HTML reads <style> as raw text. A CSS escape keeps a literal '<' out of that HTML.
+	const safeFontFaceCss =
+		typeof fontFaceCss === 'string' ? fontFaceCss.replace(/</gu, '\\3c ') : '';
 	const safeOrientation = sanitizeOrientation(orientation);
 	const safeColorFilter = sanitizeCssDeclaration(colorFilter);
 	const safeWidth = sanitizePixelDimension(width);

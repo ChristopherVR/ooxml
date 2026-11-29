@@ -98,7 +98,8 @@ describe('buildPrintDocument', () => {
 			fontFaceCss: `${rule} </style>${SCRIPT_PAYLOAD}`,
 		});
 		expect(html).not.toContain(SCRIPT_PAYLOAD);
-		expect(html).not.toContain('font-family: "Brand"');
+		expect(html).toContain(rule);
+		expect(html.match(/<\/style>/giu)).toHaveLength(1);
 	});
 
 	it('coerces a tampered width/height before interpolating them', () => {
