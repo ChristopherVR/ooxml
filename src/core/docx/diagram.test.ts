@@ -81,9 +81,9 @@ describe('SmartArt in a Word document', () => {
 		expect(inline).toMatchObject({
 			unsupported: 'SmartArt',
 			altText: 'Organisation chart with assistants',
-			widthPx: 867,
-			heightPx: 533,
 		});
+		expect(inline.widthPx).toBeCloseTo(8255000 / 9525);
+		expect(inline.heightPx).toBeCloseTo(5080000 / 9525);
 		expect(inline.anchored).toBeUndefined();
 		expect(floating).toMatchObject({
 			unsupported: 'SmartArt',

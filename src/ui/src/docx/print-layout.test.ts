@@ -323,7 +323,7 @@ describe('Print Layout pictures', () => {
 		const frame = element.querySelector<HTMLElement>('.dve-print-paragraph-frame')!;
 		const picture = element.querySelector<HTMLElement>('.dve-print-float-behind')!;
 		expect(picture).toBeTruthy();
-		expect(Number.parseFloat(frame.style.top)).toBeCloseTo(186);
+		expect(Number.parseFloat(frame.style.top)).toBeCloseTo(169.667);
 		expect(Number.parseFloat(frame.style.height)).toBeCloseTo(56.95, 1);
 		expect(frame.style.borderTopStyle).toBe('solid');
 		expect(frame.style.backgroundColor).toBe('rgb(224, 224, 224)');

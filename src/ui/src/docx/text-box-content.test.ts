@@ -133,7 +133,10 @@ describe('text boxes and lines in headers', () => {
 		const floats = [...sheet.querySelectorAll<HTMLElement>('.dve-print-float')];
 		expect(floats).toHaveLength(2);
 		// The text box sits where its page offsets put it, at its extent.
-		expect(floats[0]?.style).toMatchObject({ left: '34px', top: '230px', width: '213px' });
+		const style = must(floats[0], 'header text box').style;
+		expect(Number.parseFloat(style.left)).toBeCloseTo(323215 / 9525);
+		expect(Number.parseFloat(style.top)).toBeCloseTo(2189480 / 9525);
+		expect(Number.parseFloat(style.width)).toBeCloseTo(2032000 / 9525);
 	});
 
 	it('draws a body text box with its paragraphs on Print Layout pages', async () => {

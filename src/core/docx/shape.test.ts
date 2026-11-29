@@ -35,7 +35,8 @@ describe('shapes authored by Word', () => {
 			text: ['Red box'],
 			textEditable: true,
 		});
-		expect(rect).toMatchObject({ unsupported: 'Shape', anchored: true, widthPx: 187 });
+		expect(rect).toMatchObject({ unsupported: 'Shape', anchored: true });
+		expect(rect.widthPx).toBeCloseTo(1778000 / 9525);
 		expect(rect.placement).toMatchObject({ wrap: 'none', relativeFromV: 'paragraph' });
 		expect(byPreset('rightArrow').placement?.wrap).toBe('square');
 		expect(byPreset('ellipse').shape?.fill).toEqual({ kind: 'none' });

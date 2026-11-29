@@ -78,7 +78,7 @@ describe('SmartArt node view', () => {
 		const view = smartArtNodeView(node, diagram, model.theme);
 		const dom = view.dom as HTMLElement;
 		document.body.append(dom);
-		expect(dom.style.width).toBe(`${node.attrs.widthPx}px`);
+		expect(Number.parseFloat(dom.style.width)).toBeCloseTo(node.attrs.widthPx);
 		expect(dom.getAttribute('aria-roledescription')).toBe('SmartArt diagram');
 		expect(dom.getAttribute('aria-label')).toBe(diagramLabel(node, diagram));
 		expect(dom.tabIndex).toBe(0);
