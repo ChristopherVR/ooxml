@@ -45,23 +45,20 @@ export function placeTab(
 			rightAligned && custom.posPx > rightEdgePx && positionPx < rightEdgePx
 				? rightEdgePx
 				: custom.posPx;
-		const distance = stopPx - positionPx;
-		const shift = rightAligned
-			? followingPx
-			: custom.align === 'center'
-				? followingPx / 2
-				: custom.align === 'decimal'
-					? beforeDecimalPx
-					: 0;
-		const endPx =
-			custom.align === 'center'
-				? stopPx + followingPx / 2
-				: custom.align === 'decimal'
-					? stopPx + followingPx - beforeDecimalPx
-					: stopPx;
+		let shift = rightAligned ? followingPx : 0;
+		let end = stopPx;
+		if (custom.align === 'center') end += shift = followingPx / 2;
+		else if (custom.align === 'decimal') end += followingPx - (shift = beforeDecimalPx);
+		// Centre or decimal text that would end past the line's right limit is moved left to end
+		// at it, as Word does, when it still clears the text before the tab.
+		const lead =
+			shift > 0 && end > rightEdgePx && positionPx + followingPx <= rightEdgePx
+				? end - rightEdgePx
+				: 0;
+		const distance = stopPx - lead - positionPx;
 		return {
 			widthPx: Math.max(0, distance - shift),
-			...(shift > 0 && distance >= shift ? { endPx } : {}),
+			...(shift > 0 && distance >= shift ? { endPx: end - lead } : {}),
 			...(custom.leader && custom.leader !== 'none' ? { leader: custom.leader } : {}),
 		};
 	}

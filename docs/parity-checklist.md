@@ -897,6 +897,12 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P2** Word's justification near a line's fitting threshold is still approximated. Font
       substitutions can also shift line breaks. Literal U+00AD in a text run and the discretionary
       `w:softHyphen` element still share the same representation in Print Layout.
+- [ ] **P2** Tabs on justified lines: Word 16 matches the layout for a justified line whose last
+      tab is a right stop (two stops, 51 lines) and for centre and decimal tabs whose text fits;
+      text after a centre or decimal tab that would pass the right margin is moved left to end at
+      it, spaces unchanged, left-aligned and justified alike (`placeTab`, #442). Open: when the
+      text after such a tab cannot fit even moved, Word fills the line word by word, shifting the
+      text as it grows; the layout collapses the tab and flows the text on instead.
 - [x] **P2** Overlong words in Print Layout break at grapheme boundaries (#316). Nearly fitting
       final lines in justified text boxes have a one-pixel fit tolerance (#314).
 - [x] **P1** Auto-fit tables stay inside the text column when a cell holds an unbreakable token
