@@ -78,6 +78,14 @@ export interface TextRun {
 	fontFamily?: string;
 	/** The `w:rFonts/@w:hAnsi` font when it differs from the ASCII one (`fontFamily`). */
 	fontFamilyHAnsi?: string;
+	/**
+	 * The run named an ASCII font and no hAnsi font (`w:rFonts` with `w:ascii` only), so its hAnsi
+	 * font, literal or theme, is still the one the styles and document defaults give (not the ASCII
+	 * font, as when ascii and hAnsi agree).
+	 */
+	fontHAnsiInherited?: true;
+	/** Resolved formatting only: the hAnsi theme font a run with `fontHAnsiInherited` inherits. */
+	fontHAnsiTheme?: ThemeFontRole;
 	/** Direct East Asian font (`w:rFonts/@w:eastAsia`). */
 	fontFamilyEastAsia?: string;
 	/** Direct complex-script font (`w:rFonts/@w:cs`). */

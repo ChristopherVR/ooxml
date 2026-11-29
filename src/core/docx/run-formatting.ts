@@ -67,12 +67,18 @@ function replaceThemeFallbacks(result: RunFormatting, next: RunFormatting): void
 	// came from the same level, keep the literal as the theme reference's fallback.
 	if (next.color !== undefined && next.colorTheme === undefined) delete result.colorTheme;
 	if (next.colorTheme && next.color === undefined) delete result.color;
-	if (next.fontFamily !== undefined && next.fontFamilyHAnsi === undefined)
-		delete result.fontFamilyHAnsi;
-	if (next.fontFamily !== undefined && !next.fontTheme?.ascii && !next.fontTheme?.hAnsi) {
-		const { ascii: _ascii, hAnsi: _hAnsi, ...scripts } = result.fontTheme ?? {};
-		if (Object.keys(scripts).length) result.fontTheme = scripts;
-		else delete result.fontTheme;
+	// A run that names an ASCII font alone (`fontHAnsiInherited`) keeps the hAnsi font it inherits.
+	if (next.fontFamily !== undefined) {
+		const role = result.fontTheme?.hAnsi ?? result.fontHAnsiTheme;
+		delete result.fontHAnsiTheme;
+		if (next.fontHAnsiInherited) {
+			if (role) result.fontHAnsiTheme = role;
+		} else if (next.fontFamilyHAnsi === undefined) delete result.fontFamilyHAnsi;
+		if (!next.fontTheme?.ascii && !next.fontTheme?.hAnsi) {
+			const { ascii: _ascii, hAnsi: _hAnsi, ...scripts } = result.fontTheme ?? {};
+			if (Object.keys(scripts).length) result.fontTheme = scripts;
+			else delete result.fontTheme;
+		}
 	}
 	if ((next.fontTheme?.ascii || next.fontTheme?.hAnsi) && next.fontFamily === undefined)
 		delete result.fontFamily;

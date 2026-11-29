@@ -15,7 +15,7 @@ export function hAnsiFont(
 	formatting: RunFormatting,
 	theme: ThemeCatalog | undefined,
 ): string {
-	const role = formatting.fontTheme?.hAnsi;
+	const role = formatting.fontTheme?.hAnsi ?? formatting.fontHAnsiTheme;
 	return (role && themeLatinFont(theme, role)) || formatting.fontFamilyHAnsi || latin;
 }
 

@@ -14,6 +14,7 @@ export const extraRunFields = [
 	'sourceRunPropertiesXml',
 	'formatRevision',
 	'fontFamilyHAnsi',
+	'fontHAnsiInherited',
 	'fontFamilyEastAsia',
 	'fontFamilyComplexScript',
 	'fontSizeComplexScript',

@@ -1010,9 +1010,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       New, Georgia, Verdana and Tahoma (numbers only; any other font takes Arial's), extractable
       as the character itself through `ActualText`. The true shape is not reproduced (Word draws
       the font's own box as a soft-mask image, with a question mark inside it in Calibri,
-      Cambria and Aptos). Open: an ascii-only run
-      that inherits a `w:hAnsi` theme font still uses its ascii font, and the viewer leaves such
-      characters to the browser's font fallback.
+      Cambria and Aptos). A run that names an ASCII
+      font alone (`w:rFonts w:ascii` without `w:hAnsi`) keeps the hAnsi font, literal or theme,
+      that its styles and the document defaults give (`fontHAnsiInherited`, measured against
+      Word 16). Open: the viewer leaves such characters to the browser's font fallback.
 - [x] **P1** Opening a PDF converts it into an editable document, as Word's PDF Reflow does
       (`ooxml-core/docx/pdf-import`, `ooxml-core/pdf`; File > Open accepts `.pdf`, #319): flowing
       paragraphs with rejoined hyphenation, character formatting (font, size, bold, italic,

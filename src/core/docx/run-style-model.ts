@@ -21,6 +21,8 @@ export type RunFormatting = Pick<
 	| 'fontSize'
 	| 'fontFamily'
 	| 'fontFamilyHAnsi'
+	| 'fontHAnsiInherited'
+	| 'fontHAnsiTheme'
 	| 'fontFamilyEastAsia'
 	| 'fontFamilyComplexScript'
 	| 'fontSizeComplexScript'

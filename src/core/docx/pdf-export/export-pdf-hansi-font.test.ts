@@ -74,3 +74,27 @@ describe('the w:hAnsi font of a run (#448)', () => {
 		expect(fonts.has('Cambria')).toBe(false);
 	});
 });
+
+describe('a run that names an ASCII font alone (inherited hAnsi font)', () => {
+	// Word 16 draws U+00E9 in the hAnsi font the document defaults give (Arial through
+	// `w:hAnsiTheme="minorHAnsi"`, Georgia as a literal) while the ASCII text keeps the run's font.
+	const fonts = () => [
+		plain('Times New Roman', [[0xe9, 2]]),
+		plain('Arial', [[0xe9, 1]]),
+		plain('Georgia', [[0xe9, 1]]),
+	];
+	const codes = (bytes: Uint8Array, family: string) =>
+		[...(cmaps(bytes).get(family) ?? [])].map(([, code]) => code);
+
+	it('draws the hAnsi range with the theme font the document defaults inherit', async () => {
+		const bytes = await exportFixture('ascii-only-theme.docx', fonts());
+		expect(codes(bytes, 'Arial')).toContain('00e9');
+		expect(codes(bytes, 'TimesNewRoman')).not.toContain('00e9');
+	});
+
+	it('draws the hAnsi range with the literal font the document defaults inherit', async () => {
+		const bytes = await exportFixture('ascii-only-literal.docx', fonts());
+		expect(codes(bytes, 'Georgia')).toContain('00e9');
+		expect(codes(bytes, 'TimesNewRoman')).not.toContain('00e9');
+	});
+});

@@ -1,7 +1,7 @@
 // A run's `w:hAnsi` font is kept apart from its `w:ascii` font when they differ (#448).
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { loadDocx, saveDocx } from './index';
+import { loadDocx, resolveRunFormatting, saveDocx } from './index';
 import { parseRunProperties } from './run-properties';
 import { parseXml, WORD_NS } from './xml';
 import { expectParagraph } from './test-support/access';
@@ -38,5 +38,36 @@ describe('run font slots', () => {
 		expect(xml).toMatch(
 			/w:ascii="Verdana"[^>]*w:hAnsi="Georgia"|w:hAnsi="Georgia"[^>]*w:ascii="Verdana"/,
 		);
+	});
+});
+
+describe('an ASCII font alone leaves the hAnsi font inherited', () => {
+	it('is told apart from a run whose ascii and hAnsi fonts agree', () => {
+		expect(properties('<w:rFonts w:ascii="Arial"/>').fontHAnsiInherited).toBe(true);
+		expect(properties('<w:rFonts w:ascii="Arial" w:hAnsi="Arial"/>').fontHAnsiInherited).toBe(
+			undefined,
+		);
+	});
+
+	it('keeps the inherited hAnsi theme font and replaces only the ascii one', () => {
+		const resolved = resolveRunFormatting(
+			{ text: 'a', fontFamily: 'Times New Roman', fontHAnsiInherited: true },
+			{
+				runCatalog: {
+					docDefaults: { fontTheme: { ascii: 'minor', hAnsi: 'minor' } },
+					styles: [],
+				},
+			} as unknown as Parameters<typeof resolveRunFormatting>[1],
+		);
+		// The ascii theme font is replaced; the hAnsi one is kept apart for the hAnsi range.
+		expect(resolved.fontTheme).toBeUndefined();
+		expect(resolved.fontHAnsiTheme).toBe('minor');
+	});
+
+	it('drops the inherited hAnsi font when the run names both', () => {
+		const resolved = resolveRunFormatting({ text: 'a', fontFamily: 'Times New Roman' }, {
+			runCatalog: { docDefaults: { fontTheme: { ascii: 'minor', hAnsi: 'minor' } }, styles: [] },
+		} as unknown as Parameters<typeof resolveRunFormatting>[1]);
+		expect(resolved.fontTheme).toBeUndefined();
 	});
 });

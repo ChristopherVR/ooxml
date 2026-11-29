@@ -75,9 +75,7 @@ export function parseRunProperties(props: XmlElement | undefined): RunFormatting
 	const ligatures = parseLigatures(props);
 	if (ligatures !== undefined) result.ligatures = ligatures;
 	// Toggles are kept when explicitly off too (`w:val="0"`): that cancels a style's value.
-	const toggle = (local: string): boolean | undefined => {
-		return onOffElement(first(props, local));
-	};
+	const toggle = (local: string) => onOffElement(first(props, local));
 	for (const [local, key] of [
 		['b', 'bold'],
 		['i', 'italic'],
@@ -95,14 +93,7 @@ export function parseRunProperties(props: XmlElement | undefined): RunFormatting
 	const underline = first(props, 'u');
 	// `w:u` carries an underline style (`ST_Underline`) in `w:val`, not an on/off value.
 	const underlineValue = getW(underline, 'val')?.toLowerCase();
-	if (
-		underline &&
-		(underlineValue === 'none' ||
-			underlineValue === '0' ||
-			underlineValue === 'false' ||
-			underlineValue === 'off')
-	)
-		result.underline = false;
+	if (underline && /^(none|0|false|off)$/.test(underlineValue ?? '')) result.underline = false;
 	else if (underline) {
 		result.underline = true;
 		if (underlineValue && isWordUnderlineStyle(underlineValue) && underlineValue !== 'single')
@@ -127,6 +118,8 @@ export function parseRunProperties(props: XmlElement | undefined): RunFormatting
 	if (family) result.fontFamily = family;
 	const hAnsi = getW(fonts, 'hAnsi');
 	if (hAnsi && family && hAnsi !== family) result.fontFamilyHAnsi = hAnsi;
+	// An ASCII font alone leaves the hAnsi font to the styles (attributes override one by one).
+	else if (family && !hAnsi) result.fontHAnsiInherited = true;
 	const eastAsia = getW(fonts, 'eastAsia');
 	if (eastAsia) result.fontFamilyEastAsia = eastAsia;
 	const complexScript = getW(fonts, 'cs');
@@ -139,20 +132,9 @@ export function parseRunProperties(props: XmlElement | undefined): RunFormatting
 		['cstheme', 'cs'],
 	] as const) {
 		const value = getW(fonts, xmlKey);
-		if (
-			value === 'majorHAnsi' ||
-			value === 'majorEastAsia' ||
-			value === 'majorBidi' ||
-			value === 'majorAscii'
-		)
-			fontTheme[script] = 'major';
-		else if (
-			value === 'minorHAnsi' ||
-			value === 'minorEastAsia' ||
-			value === 'minorBidi' ||
-			value === 'minorAscii'
-		)
-			fontTheme[script] = 'minor';
+		// ST_Theme: major or minor followed by Ascii, HAnsi, EastAsia or Bidi.
+		if (value?.startsWith('major')) fontTheme[script] = 'major';
+		else if (value?.startsWith('minor')) fontTheme[script] = 'minor';
 	}
 	if (Object.keys(fontTheme).length) result.fontTheme = fontTheme;
 	const color = first(props, 'color');
