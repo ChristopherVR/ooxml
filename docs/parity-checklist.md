@@ -734,9 +734,15 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       draws the overfull line compressed; the layout breaks those lines as Word does, but the
       compression is a fitted model (`docx/layout/tag-line-compress.ts`: glyphs within 3 pt, line
       ends within 1.5 pt of Word's). Word's own rule is not found: its 1/600 inch glyph advances
-      lose 1 to 5 units each, more on spaces, by amounts that are not uniform along a line (one
-      unit more on a run of glyphs that starts at no fixed place), and its lines end 0.5 to 1.0 pt
-      past the margin, not at a fixed overshoot (#415).
+      lose 1 to 5 units each, more on spaces, by amounts that are not uniform along a line, and its
+      lines end 0.5 to 1.0 pt past the margin, not at a fixed overshoot (#415). Measured on 40
+      Arial 11 pt lines with the right indent stepped by 5 twips (`analysis-415-v2/q1`): the whole
+      line is compressed, not only the text after the tags; its end moves 2 rows with each step, so
+      the cut follows the available width exactly; each run's letters lose a whole number of rows
+      (3 in the runs before the tags, 4 in the filler) and its spaces 9 or 10, on top of the 1/600
+      inch advances Word uses uncompressed (#382); and what is left is taken one row a glyph from
+      the line's end backwards (the run losing one row more grows by one "o " pair per step). The
+      per-run cut is not explained yet.
 - [x] **P2** Hyperlinks to http, https, mailto, tel and ftp targets open on Ctrl+click, as in Word;
       script and disguised schemes are refused (`docx/hyperlink.test.ts`).
 - [x] **P1** AutoCorrect and AutoFormat as you type: smart quotes, automatic bulleted and numbered
