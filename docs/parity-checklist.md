@@ -958,12 +958,15 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       reported missing (#365). A character such a font's file does not map is written as the code
       Word writes for it (`wordSymbolCode`, measured on about 8,600 code points of U+0100..U+05FF,
       U+1E00..U+2BFF and the private-use area: a Windows code page byte, else the low byte, so
-      U+2B9A draws Wingdings 0x9A), else as the font's glyph 0 at its advance; glyph 0 is written as
-      CID 0, as Word does (#430). Open: a character with a Unicode picture equivalent (U+2714 in
-      Wingdings) is drawn as that picture where Word draws the box, the viewer leaves such
-      characters to the browser's font fallback, without the font file a text font's glyph 0 is
-      written as `?`, and Word's PDF draws U+F028 in Times New Roman with Calibri's glyph 0 (at
-      Times New Roman's glyph 0 advance) where the export draws Times New Roman's.
+      U+2B9A draws Wingdings 0x9A), else as the font's glyph 0 at its advance. Each character drawn
+      with glyph 0 has a CID and ToUnicode entry of its own, as in Word's PDF (#447), and a
+      character of the `w:hAnsi` range (U+0080 and above, private use included) uses the run's
+      `w:hAnsi` font, not its `w:ascii` one (#448); a character that has a Unicode equivalent of a
+      symbol picture (U+2713 in Wingdings) takes the code Word writes for it, never the picture
+      (#430). Open: without the font file a text font's glyph 0 is written as `?` (Word draws
+      it as an image of the font's own box, whose shape is not known here), an ascii-only run
+      that inherits a `w:hAnsi` theme font still uses its ascii font, and the viewer leaves such
+      characters to the browser's font fallback.
 - [x] **P1** Opening a PDF converts it into an editable document, as Word's PDF Reflow does
       (`ooxml-core/docx/pdf-import`, `ooxml-core/pdf`; File > Open accepts `.pdf`, #319): flowing
       paragraphs with rejoined hyphenation, character formatting (font, size, bold, italic,

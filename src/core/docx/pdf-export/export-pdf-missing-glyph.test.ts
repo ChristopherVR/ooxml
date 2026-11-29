@@ -11,6 +11,21 @@ import { createFontFileMeasurer } from './font-measurer';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 
+async function rawPdf(
+	body: string,
+	fonts: { family: string; data: Uint8Array }[],
+): Promise<string> {
+	const zip = new JSZip();
+	zip.file(
+		'word/document.xml',
+		`<w:document xmlns:w="${W}"><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr></w:body></w:document>`,
+	);
+	const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+	return Buffer.from(
+		(await exportDocxPdf(model, { measurer: createFakeMeasurer(), fonts })).bytes,
+	).toString('latin1');
+}
+
 async function content(
 	body: string,
 	fonts: { family: string; data: Uint8Array }[] = [],
@@ -186,5 +201,16 @@ describe('PDF export of text a font has no glyph for (#430)', () => {
 		// is the file's U+F09A glyph (CID 1), no longer a "?" in a standard font.
 		expect(pdf).toMatch(/BT \/E0 [\d.]+ Tf[^\n]*\[<0001/);
 		expect(pdf.match(/\(\?/g)).toHaveLength(2);
+	});
+
+	it('draws U+2713 in Wingdings as Word does (code F020), not as the check F0FC', async () => {
+		// Word's PDF draws it with the glyph of code F020, never the picture a Unicode equivalent
+		// names; the synthetic font has glyph 1 (600) for F0FC only, so the blank draws here.
+		const wingdings = { family: 'Wingdings', data: syntheticTrueType([[0xf0fc, 1]], 0) };
+		const pdf = await rawPdf(run('Wingdings', String.fromCharCode(0x2713)), [wingdings]);
+		// The glyph of F020 (a space, 300 here), not the check (600) its Unicode equivalent names.
+		expect(pdf).toContain('/W [0 [500 300]]');
+		const check = await rawPdf(run('Wingdings', String.fromCharCode(0xf0fc)), [wingdings]);
+		expect(check).toContain('/W [0 [500 600]]');
 	});
 });

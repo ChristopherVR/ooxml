@@ -259,7 +259,7 @@ export async function exportDocxPdf(
 		import('../../text/symbol-fonts'),
 		import('./pdf-text-extras'),
 	]);
-	const symbolGlyph = extras.wordSymbolGlyph(symbols.symbolFontGlyph);
+	const symbolGlyph = extras.wordSymbolGlyph((font, _family, code) => font.glyphFor(code));
 	const fileMeasurer: FontFileMeasurer | undefined =
 		options.measurer || !files.faces.length
 			? undefined
