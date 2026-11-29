@@ -903,6 +903,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       it, spaces unchanged, left-aligned and justified alike (`placeTab`, #442). Open: when the
       text after such a tab cannot fit even moved, Word fills the line word by word, shifting the
       text as it grows; the layout collapses the tab and flows the text on instead.
+- [x] **P2** Small caps with horizontal scaling (`w:smallCaps` with `w:w` 50, 100, 150 and 200,
+      Arial 11 pt) lays out and exports as Word 16 does: 1, 2, 3 and 4 lines, last words within
+      0.8 pt, in the layout, the PDF export, Print Layout (one `scaleX` on the run, pieces at the
+      small-caps size) and the editing view's scaled segments (#450).
 - [x] **P2** Overlong words in Print Layout break at grapheme boundaries (#316). Nearly fitting
       final lines in justified text boxes have a one-pixel fit tolerance (#314).
 - [x] **P1** Auto-fit tables stay inside the text column when a cell holds an unbreakable token

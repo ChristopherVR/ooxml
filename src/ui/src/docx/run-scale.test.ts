@@ -52,3 +52,30 @@ describe('continuous text scaling', () => {
 		expect(scaledSegments(text, { textScalePercent: 100 }, undefined, measurer)).toEqual([]);
 	});
 });
+
+describe('continuous text scaling of small caps (#450)', () => {
+	it('reserves the advance of the small-caps width, not the full capitals', () => {
+		// A word is measured with the small-caps flag, as the layout measures it, so the lowercase
+		// letters count at their reduced size.
+		const seen: boolean[] = [];
+		const small = {
+			...measurer,
+			widthOf: (text: string, font: Parameters<typeof measurer.widthOf>[1]) => {
+				seen.push(font.smallCaps === true);
+				return measurer.widthOf(text, font) * (font.smallCaps ? 0.8 : 1);
+			},
+		};
+		const [segment] = scaledSegments(
+			'Word',
+			{ textScalePercent: 150, fontSize: 12, smallCaps: true },
+			'Courier New',
+			small,
+		);
+		expect(seen).toEqual([true]);
+		// 4 characters at 0.5 em of 16 px, 0.8 for small caps: 25.6 px; scaled by 1.5 it is 38.4.
+		const span = document.createElement('span');
+		span.style.cssText = segment!.css;
+		expect(span.style.transform).toBe('scaleX(1.5)');
+		expect(parseFloat(span.style.marginRight)).toBeCloseTo(25.6 * 0.5, 5);
+	});
+});

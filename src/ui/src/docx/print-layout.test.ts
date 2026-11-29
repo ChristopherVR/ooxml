@@ -490,6 +490,36 @@ describe('Print Layout small caps (#450)', () => {
 	});
 });
 
+describe('Print Layout small caps with horizontal scaling (#450)', () => {
+	it('scales the small-caps pieces with their run, which keeps its natural width', () => {
+		const result = sampleResult();
+		const paragraph = at(at(at(result.pages, 0).columns, 0).blocks, 0);
+		if (paragraph.kind === 'paragraph')
+			at(paragraph.lines, 0).fragments = [
+				{
+					text: 'Ab cD',
+					xPx: 0,
+					widthPx: 90,
+					runIndex: 0,
+					smallCaps: true,
+					textScalePercent: 150,
+					fontFamily: 'Arial',
+					fontSizePt: 11,
+				},
+			];
+		const { element } = renderPrintLayout(result);
+		const span = element.querySelector<HTMLElement>('.dve-print-line span')!;
+		// The whole run, pieces included, is scaled once from its left edge.
+		expect(span.style.transform).toBe('scaleX(1.5)');
+		expect(span.style.transformOrigin).toBe('left center');
+		expect(span.textContent).toBe('Ab cD');
+		const pieces = [...span.querySelectorAll<HTMLElement>('.dve-small-caps')];
+		expect(pieces.map((piece) => piece.textContent)).toEqual(['b c']);
+		expect(pieces[0]!.style.fontSize).toBe('9pt');
+		expect(pieces.some((piece) => piece.style.transform !== '')).toBe(false);
+	});
+});
+
 describe('Print Layout tables', () => {
 	it('draws cells at their grid positions with borders, shading and vertical alignment', () => {
 		const line = {
