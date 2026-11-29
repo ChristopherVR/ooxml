@@ -67,6 +67,29 @@ describe('tab stops', () => {
 		expect(at(at(decimal.lines, 0).fragments, 1).xPx).toBe(70);
 	});
 
+	it('fills the line from a centre or decimal tab whose text cannot fit even moved (#442)', () => {
+		// Moved to end at 200, the text would need 30 + 220 px: the tab takes no width.
+		expect(placeTab(30, [{ posPx: 100, align: 'center' }], undefined, 220, 0, 48, 200)).toEqual({
+			widthPx: 0,
+			flush: true,
+		});
+		// The words that fit after it end at the margin, and the next one wraps.
+		const result = layoutParagraph(
+			paragraph('ab\tcd ef gh ij', { tabStops: [{ posPx: 60, align: 'center' }] }),
+			95,
+			measurer,
+			noop,
+		);
+		expect(fragmentsOf(result).map(({ text, xPx }) => [text, xPx])).toEqual([
+			['ab', 0],
+			['', 20],
+			['cd', 45],
+			[' ', 65],
+			['ef', 75],
+		]);
+		expect(at(at(result.lines, 1).fragments, 0)).toMatchObject({ text: 'gh', xPx: 0 });
+	});
+
 	it('sends a positional tab to its point on the line, whatever the tab stops and indents', () => {
 		const right = { alignment: 'right', relativeTo: 'margin' } as const;
 		const runs = (tab: LayoutRun['positionalTab'], after = 'Page') => [

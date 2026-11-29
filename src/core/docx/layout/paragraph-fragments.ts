@@ -91,11 +91,17 @@ export function alignFragments(
 	squeezed = false,
 	/** The first fragment after the line's last tab: justification adjusts only the spaces from it. */
 	afterTab = 0,
+	/** The text after that tab ends at the line's end (its tab could not fit it, #442). */
+	flushTab = false,
 ): LayoutFragment[] {
 	if (!fragments.length) return fragments;
 	const natural = fragments.at(-1)!.xPx + fragments.at(-1)!.widthPx;
 	if (effectiveAlign === 'justify' && (!skipExpansion || (squeezed && natural > width)))
 		return justify(fragments, width, afterTab);
+	if (flushTab)
+		return fragments.map((f, i) =>
+			i < afterTab ? f : { ...f, xPx: f.xPx + Math.max(0, width - natural) },
+		);
 	const offset =
 		effectiveAlign === 'center'
 			? Math.max(0, width - natural) / 2

@@ -341,6 +341,7 @@ function measureParagraph(
 	const squeezedLines = new Set<number>();
 	// The first fragment after each line's last tab, where justification starts (#442).
 	const afterTabs = new Map<number, number>();
+	const flushTabLines = new Set<number>();
 	const softBreakLines = paragraph.doNotExpandShiftReturn ? new Set<number>() : undefined;
 
 	function flushLine(
@@ -589,6 +590,7 @@ function measureParagraph(
 			alignedEndPx = tab.endPx;
 			width = tab.widthPx;
 			leader = tab.leader === 'none' ? undefined : tab.leader;
+			if (tab.flush) flushTabLines.add(lines.length);
 		}
 		const lineIndex = lines.length;
 		const hole = boxFor(lineIndex).hole;
@@ -787,6 +789,7 @@ function measureParagraph(
 				boxes[index]?.split || compressed !== line.fragments ? 'left' : effectiveAlign,
 				squeezedLines.has(index),
 				afterTabs.get(index),
+				flushTabLines.has(index),
 			).map((fragment) => ({ ...fragment, xPx: fragment.xPx + lineStart(index) })),
 		};
 	}

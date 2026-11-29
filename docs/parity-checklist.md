@@ -917,12 +917,15 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       together with a flip, or with vertical text (`w:bodyPr/@vert`), was not measured (the two
       are turned as one rigid motion), and the rectangles of links and tags inside a turned box
       were not checked.
-- [ ] **P2** Tabs on justified lines: Word 16 matches the layout for a justified line whose last
+- [x] **P2** Tabs on justified lines: Word 16 matches the layout for a justified line whose last
       tab is a right stop (two stops, 51 lines) and for centre and decimal tabs whose text fits;
       text after a centre or decimal tab that would pass the right margin is moved left to end at
-      it, spaces unchanged, left-aligned and justified alike (`placeTab`, #442). Open: when the
-      text after such a tab cannot fit even moved, Word fills the line word by word, shifting the
-      text as it grows; the layout collapses the tab and flows the text on instead.
+      it, spaces unchanged, left-aligned and justified alike (`placeTab`, #442). When that text
+      cannot fit even moved, Word fills the line from the tab word by word: the tab takes no width
+      while the words fit, the next word wraps, and the words on the line end at the margin (a
+      justified line stretches only the spaces after the tab); the layout does the same, and four
+      Word sweeps (decimal justified and left, a wider decimal stop, centre; 218 lines) now break
+      as Word does with words within 0.45 pt.
 - [x] **P2** Small caps with horizontal scaling (`w:smallCaps` with `w:w` 50, 100, 150 and 200,
       Arial 11 pt) lays out and exports as Word 16 does: 1, 2, 3 and 4 lines, last words within
       0.8 pt, in the layout, the PDF export, Print Layout (one `scaleX` on the run, pieces at the

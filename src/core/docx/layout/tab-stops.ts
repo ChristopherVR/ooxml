@@ -10,6 +10,8 @@ export interface TabPlacement {
 	 */
 	endPx?: number;
 	leader?: LayoutTabStop['leader'];
+	/** The text after the tab fills the line from it, its end flush with the line's right limit. */
+	flush?: true;
 }
 
 /**
@@ -50,11 +52,11 @@ export function placeTab(
 		if (custom.align === 'center') end += shift = followingPx / 2;
 		else if (custom.align === 'decimal') end += followingPx - (shift = beforeDecimalPx);
 		// Centre or decimal text that would end past the line's right limit is moved left to end
-		// at it, as Word does, when it still clears the text before the tab.
-		const lead =
-			shift > 0 && end > rightEdgePx && positionPx + followingPx <= rightEdgePx
-				? end - rightEdgePx
-				: 0;
+		// at it, as Word does, when it still clears the text before the tab. Text that cannot fit
+		// even moved fills the line from the tab word by word, moving left as it grows (#442).
+		if (shift > 0 && end > rightEdgePx && positionPx + followingPx > rightEdgePx)
+			return { widthPx: 0, flush: true };
+		const lead = shift > 0 && end > rightEdgePx ? end - rightEdgePx : 0;
 		const distance = stopPx - lead - positionPx;
 		return {
 			widthPx: Math.max(0, distance - shift),
