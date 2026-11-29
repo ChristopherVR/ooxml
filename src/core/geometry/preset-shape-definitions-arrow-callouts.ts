@@ -47,21 +47,7 @@
  */
 
 import type { PresetShapeGeometryDefinition } from './preset-shape-definitions-table';
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Build a `gdLst` entry from the canonical `<a:gd name="..." fmla="..." />`
- * tokens. Splits the formula to also expose its argument list so the data
- * stays introspectable for tooling/tests (mirrors the helper in
- * `preset-shape-definitions-table.ts`).
- */
-function gd(name: string, formula: string): { name: string; formula: string; args: string[] } {
-	const parts = formula.trim().split(/\s+/);
-	return { name, formula, args: parts.slice(1) };
-}
+import { gd } from './preset-shape-guide';
 
 // ---------------------------------------------------------------------------
 // Single-direction arrow callouts

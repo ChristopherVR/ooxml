@@ -40,17 +40,11 @@ import type {
 	PresetPathCommand,
 	PresetShapeGeometryDefinition,
 } from './preset-shape-definitions-table';
+import { FULL_RECT, gd } from './preset-shape-guide';
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-function gd(name: string, formula: string): { name: string; formula: string; args: string[] } {
-	const parts = formula.trim().split(/\s+/);
-	return { name, formula, args: parts.slice(1) };
-}
-
-const FULL_RECT = { l: 'l', t: 't', r: 'r', b: 'b' } as const;
 
 /** Rectangular body command list shared by every callout in this batch. */
 function calloutBody(): PresetPathCommand[] {

@@ -68,6 +68,7 @@ import { MISC_PRESET_DEFINITIONS } from './preset-shape-definitions-misc';
 import { RECTS_SNIPS_PRESET_DEFINITIONS } from './preset-shape-definitions-rects-snips';
 import { SCROLLS_ACCENT_CALLOUTS_PRESET_DEFINITIONS } from './preset-shape-definitions-scrolls-accent-callouts';
 import { TABS_DECORATIONS_PRESET_DEFINITIONS } from './preset-shape-definitions-tabs-decorations';
+import { FULL_RECT, gd } from './preset-shape-guide';
 
 /**
  * A single command inside a preset path. Coordinates / radii / angles are
@@ -119,23 +120,6 @@ export interface PresetShapeGeometryDefinition {
 	/** `pathLst` — at least one path. */
 	pathLst: PresetPath[];
 }
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Build a `gdLst` entry from the canonical `<a:gd name="..." fmla="..." />`
- * tokens. Splits the formula to also expose its argument list so the data
- * stays introspectable for tooling/tests.
- */
-function gd(name: string, formula: string): { name: string; formula: string; args: string[] } {
-	const parts = formula.trim().split(/\s+/);
-	return { name, formula, args: parts.slice(1) };
-}
-
-/** Default text rectangle equal to the shape bounds. */
-const FULL_RECT = { l: 'l', t: 't', r: 'r', b: 'b' } as const;
 
 // ---------------------------------------------------------------------------
 // Definitions

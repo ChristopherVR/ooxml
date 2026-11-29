@@ -47,17 +47,7 @@
 import { gear6 } from './preset-shape-definitions-gear6';
 import { gear9 } from './preset-shape-definitions-gear9';
 import type { PresetShapeGeometryDefinition } from './preset-shape-definitions-table';
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function gd(name: string, formula: string): { name: string; formula: string; args: string[] } {
-	const parts = formula.trim().split(/\s+/);
-	return { name, formula, args: parts.slice(1) };
-}
-
-const FULL_RECT = { l: 'l', t: 't', r: 'r', b: 'b' } as const;
+import { FULL_RECT, gd } from './preset-shape-guide';
 
 // ---------------------------------------------------------------------------
 // Tabs (no avLst)

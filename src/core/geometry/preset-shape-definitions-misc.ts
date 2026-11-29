@@ -35,17 +35,11 @@ import type {
 	PresetPathCommand,
 	PresetShapeGeometryDefinition,
 } from './preset-shape-definitions-table';
+import { FULL_RECT, gd } from './preset-shape-guide';
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-function gd(name: string, formula: string): { name: string; formula: string; args: string[] } {
-	const parts = formula.trim().split(/\s+/);
-	return { name, formula, args: parts.slice(1) };
-}
-
-const FULL_RECT = { l: 'l', t: 't', r: 'r', b: 'b' } as const;
 
 /**
  * One detached triangular ray: the two base corners (straddling the ray axis)

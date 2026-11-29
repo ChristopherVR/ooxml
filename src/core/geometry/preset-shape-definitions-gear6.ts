@@ -35,11 +35,7 @@
  */
 
 import type { PresetShapeGeometryDefinition } from './preset-shape-definitions-table';
-
-function gd(name: string, formula: string): { name: string; formula: string; args: string[] } {
-	const parts = formula.trim().split(/\s+/);
-	return { name, formula, args: parts.slice(1) };
-}
+import { gd } from './preset-shape-guide';
 
 export const gear6: PresetShapeGeometryDefinition = {
 	name: 'gear6',
