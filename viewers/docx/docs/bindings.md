@@ -174,14 +174,15 @@ Every framework adapter forwards the same element props and re-emits the same ev
 names below mean one thing in every binding. The event names are the element's (`file-command`);
 each framework spells them in its own idiom.
 
-| Element prop   | React / Solid / Vanilla | Vue prop       | Angular input  | Svelte prop    |
-| -------------- | ----------------------- | -------------- | -------------- | -------------- |
-| `fileName`     | `fileName`              | `fileName`     | `fileName`     | `fileName`     |
-| `reviewAuthor` | `reviewAuthor`          | `reviewAuthor` | `reviewAuthor` | `reviewAuthor` |
-| `themeColors`  | `themeColors`           | `themeColors`  | `themeColors`  | `themeColors`  |
+| Element prop    | React / Solid / Vanilla | Vue prop        | Angular input   | Svelte prop     |
+| --------------- | ----------------------- | --------------- | --------------- | --------------- |
+| `fileName`      | `fileName`              | `fileName`      | `fileName`      | `fileName`      |
+| `reviewAuthor`  | `reviewAuthor`          | `reviewAuthor`  | `reviewAuthor`  | `reviewAuthor`  |
+| `reviewDisplay` | `reviewDisplay`         | `reviewDisplay` | `reviewDisplay` | `reviewDisplay` |
+| `themeColors`   | `themeColors`           | `themeColors`   | `themeColors`   | `themeColors`   |
 
 `fileName`, `reviewAuthor` and `themeColors` are forwarded when the prop is set or changes, so a
-rename made by File > Open is not reverted by a re-render that passes the old name.
+rename made by File > Open is kept when a re-render passes the old name. The `reviewDisplay` prop also forwards on change. Use `final` to open the document in No Markup, including in read-only previews.
 
 | Element event      | React / Solid / Vanilla option | Vue event          | Angular output    | Svelte callback     |
 | ------------------ | ------------------------------ | ------------------ | ----------------- | ------------------- |

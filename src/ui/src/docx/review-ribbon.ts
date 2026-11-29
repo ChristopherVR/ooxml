@@ -1,4 +1,4 @@
-import type { ReviewDisplayMode } from './review-display';
+import { normalizeReviewDisplay } from './editor-attributes';
 import { launcher, menuSelect, tool } from './ribbon-parts';
 
 const big = { large: true } as const;
@@ -24,9 +24,9 @@ export function createReviewControls(): HTMLElement[] {
 			['final', 'No markup'],
 			['original', 'Original'],
 		],
-		(value) => ({ type: 'reviewDisplay', value: value as ReviewDisplayMode }),
+		(value) => ({ type: 'reviewDisplay', value: normalizeReviewDisplay(value) }),
 	);
-	displayMode.querySelector('select')!.value = 'all';
+	displayMode.querySelector('select')?.setAttribute('data-review-display-control', '');
 
 	const tracking = group(
 		'Tracking',

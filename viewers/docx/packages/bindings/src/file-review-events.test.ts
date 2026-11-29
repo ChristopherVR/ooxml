@@ -138,6 +138,17 @@ describe('shared adapter: readOnly follows only its own changes', () => {
 });
 
 describe('shared adapter: fileName, reviewAuthor and themeColors', () => {
+	it('forwards reviewDisplay on mount and when the prop changes', () => {
+		const binding = mountEditor(host(), { reviewDisplay: 'final' });
+		expect(binding.element.reviewDisplay).toBe('final');
+		binding.element.reviewDisplay = 'simple';
+		binding.update({ reviewDisplay: 'final' });
+		expect(binding.element.reviewDisplay).toBe('simple');
+		binding.update({ reviewDisplay: 'original' });
+		expect(binding.element.reviewDisplay).toBe('original');
+		binding.destroy();
+	});
+
 	it('forwards them and keeps a rename made inside the editor on unrelated updates', () => {
 		const binding = mountEditor(host(), {
 			fileName: 'Plan.docx',

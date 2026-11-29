@@ -296,10 +296,7 @@ export function routeRibbonAction(
 		pages.syncControls();
 		focusView(target);
 	} else if (action.type === 'reviewDisplay') {
-		core.reviewDisplayMode = action.value;
-		core.view?.dispatch(core.view.state.tr);
-		core.parts.refreshReviewDisplay();
-		core.pages.relayout();
+		core.setReviewDisplay(action.value);
 	} else if (action.type === 'review') shell.review?.handleReview(action.key);
 	else if (action.type === 'comments') shell.review?.handleComments(action.key);
 	else if (target) {

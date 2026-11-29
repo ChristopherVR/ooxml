@@ -28,6 +28,7 @@ import type {
 	RibbonAddInTab,
 	WordCustomization,
 	ReadAloudOptions,
+	ReviewDisplayMode,
 	OnlineVideoSearchProvider,
 	WordBuildingBlocksStore,
 } from 'docx-web-component';
@@ -54,6 +55,7 @@ export class WordEditorComponent implements AfterViewInit, OnChanges, OnDestroy 
 	@Input() readOnly = false;
 	@Input() fileName?: string;
 	@Input() reviewAuthor?: string;
+	@Input() reviewDisplay?: ReviewDisplayMode;
 	@Input() themeColors?: Partial<EditorTheme>;
 	@Input() locale = 'en';
 	@Input() theme: EditorThemeMode = 'auto';

@@ -13,6 +13,7 @@ describe('attribute reflection', () => {
 			'read-only',
 			'file-name',
 			'review-author',
+			'review-display',
 			'theme',
 			'show-thumbnails',
 			'show-toolbar',
@@ -75,6 +76,21 @@ describe('attribute reflection', () => {
 		expect(editor.getAttribute('theme')).toBe('light');
 		editor.setAttribute('theme', 'bogus');
 		expect(editor.theme).toBe('auto');
+	});
+
+	it('accepts review modes before mount and resets to all markup when the attribute is removed', () => {
+		const editor = make();
+		expect(editor.reviewDisplay).toBe('all');
+		editor.setAttribute('review-display', 'final');
+		expect(editor.reviewDisplay).toBe('final');
+		editor.reviewDisplay = 'original';
+		expect(editor.getAttribute('review-display')).toBe('original');
+		editor.removeAttribute('review-display');
+		expect(editor.hasAttribute('review-display')).toBe(false);
+		expect(editor.reviewDisplay).toBe('all');
+		editor.reviewDisplay = 'simple';
+		editor.setAttribute('review-display', 'invalid');
+		expect(editor.reviewDisplay).toBe('all');
 	});
 
 	it('an unsupported locale attribute falls back through the property normalizer', () => {

@@ -3,6 +3,45 @@ import { readFile } from 'node:fs/promises';
 import { newDocument } from './helpers';
 import type { DocxEditorElement } from '../../viewers/docx/packages/web-component/src';
 
+test('the public review mode applies on load and relayouts a read-only document', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1700, height: 1000 });
+	await page.goto('/?framework=vanilla');
+	await newDocument(page);
+	const editor = page.locator('docx-editor');
+	await editor.getByRole('tab', { name: 'View', exact: true }).click();
+	await editor.getByRole('combobox', { name: 'Layout view', exact: true }).selectOption('print');
+	await editor.evaluate(async (element) => {
+		const host = element as DocxEditorElement;
+		host.documentModel = {
+			...host.documentModel!,
+			blocks: [
+				{
+					type: 'paragraph',
+					id: 'revised',
+					runs: [
+						{ text: 'Deleted ', revision: { kind: 'delete', author: 'Author', id: '1' } },
+						{ text: 'Inserted', revision: { kind: 'insert', author: 'Author', id: '2' } },
+					],
+				},
+			],
+		};
+		const bytes = await host.saveBytes();
+		host.readOnly = true;
+		host.setAttribute('review-display', 'final');
+		await host.load(bytes);
+	});
+	const line = editor.locator('.dve-print-line').first();
+	await expect(line).toHaveText('Inserted');
+	await editor.evaluate((element) => ((element as DocxEditorElement).reviewDisplay = 'original'));
+	await expect(line).toHaveText('Deleted');
+	await expect(editor).toHaveAttribute('review-display', 'original');
+	await editor.evaluate((element) => element.removeAttribute('review-display'));
+	await expect(line).toHaveText('Deleted Inserted');
+	expect(await editor.evaluate((element) => (element as DocxEditorElement).dirty)).toBe(false);
+});
+
 test('Word issues render caps, synthetic italic, and review modes in Print Layout', async ({
 	page,
 }) => {

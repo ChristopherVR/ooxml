@@ -4,7 +4,7 @@ import { installOfficeUiThemeFor } from '../theme';
 import { applyShellLabels } from './shell-labels';
 import { EditorState } from 'prosemirror-state';
 import { refreshWordYjsPresence } from 'ooxml-core/docx/ui';
-import type { DocumentModel } from 'ooxml-core/docx';
+import type { DocumentModel, ReviewDisplayMode } from 'ooxml-core/docx';
 import type { OnlineVideoSearchProvider } from './online-video-search';
 import type { WordBuildingBlocksStore } from './building-blocks-shared';
 import type { signature } from 'ooxml-core/opc';
@@ -150,7 +150,7 @@ export class DocxEditorElement extends DocxEditorApi {
 		this.core.refreshControls();
 	}
 
-	/** Attributes mirrored to the `locale`, `readOnly`, `fileName`, `reviewAuthor` and `theme` properties. */
+	/** Attributes mirrored to the editor's public properties. */
 	static get observedAttributes(): string[] {
 		return [...DOCX_EDITOR_ATTRIBUTES];
 	}
@@ -191,6 +191,14 @@ export class DocxEditorElement extends DocxEditorApi {
 	set reviewAuthor(value: string) {
 		this.core.reviewAuthor = value || DEFAULT_REVIEW_AUTHOR;
 		reflectAttribute(this, 'review-author', this.core.reviewAuthor);
+	}
+
+	/** How tracked changes are displayed. Defaults to All Markup (`all`). */
+	get reviewDisplay(): ReviewDisplayMode {
+		return this.core.reviewDisplayMode;
+	}
+	set reviewDisplay(value: ReviewDisplayMode) {
+		this.core.setReviewDisplay(value);
 	}
 
 	/** File name shown in the title bar and used for downloads from the built-in File commands. */

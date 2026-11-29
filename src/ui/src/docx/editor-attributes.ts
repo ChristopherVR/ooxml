@@ -1,5 +1,6 @@
 import { normalizeEditorLocale } from './localization';
 import { normalizeThemeMode, type EditorThemeMode } from 'ooxml-core/docx/ui';
+import type { ReviewDisplayMode } from 'ooxml-core/docx';
 
 /**
  * Attribute <-> property mapping for `<docx-editor>`. Properties stay the source of truth: an
@@ -12,6 +13,7 @@ export const DOCX_EDITOR_ATTRIBUTES = [
 	'read-only',
 	'file-name',
 	'review-author',
+	'review-display',
 	'theme',
 	'show-thumbnails',
 	'show-toolbar',
@@ -20,6 +22,10 @@ export type DocxEditorAttribute = (typeof DOCX_EDITOR_ATTRIBUTES)[number];
 
 export const DEFAULT_FILE_NAME = 'Document1.docx';
 export const DEFAULT_REVIEW_AUTHOR = 'Author';
+
+export function normalizeReviewDisplay(value: unknown): ReviewDisplayMode {
+	return value === 'simple' || value === 'final' || value === 'original' ? value : 'all';
+}
 
 /**
  * The last-modified stamp a save records: the host's `reviewAuthor` becomes `cp:lastModifiedBy`.
@@ -35,6 +41,7 @@ export interface AttributeProperties {
 	readOnly: boolean;
 	fileName: string;
 	reviewAuthor: string;
+	reviewDisplay: ReviewDisplayMode;
 	theme: EditorThemeMode;
 	showThumbnails: boolean;
 	showToolbar: boolean;
@@ -66,6 +73,9 @@ export function applyAttribute(
 	} else if (name === 'show-toolbar') {
 		const next = value !== 'false';
 		if (next !== target.showToolbar) target.showToolbar = next;
+	} else if (name === 'review-display') {
+		const next = normalizeReviewDisplay(value);
+		if (next !== target.reviewDisplay) target.reviewDisplay = next;
 	} else {
 		const next = value || DEFAULT_REVIEW_AUTHOR;
 		if (next !== target.reviewAuthor) target.reviewAuthor = next;
@@ -92,6 +102,7 @@ export function reflectAttribute(
 	}
 	const current = element.getAttribute(name);
 	if (current === value) return;
+	if (name === 'review-display' && current === null && value === 'all') return;
 	// A differently spelled tag such as "FR" already means this locale; leave the author's markup.
 	if (name === 'locale' && current !== null && normalizeEditorLocale(current) === value) return;
 	element.setAttribute(name, value);

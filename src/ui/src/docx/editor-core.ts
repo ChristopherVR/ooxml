@@ -40,7 +40,7 @@ import { PartsController } from './parts-controller';
 import { PageController } from './page-controller';
 import { InsertController } from './insert-controller';
 import { emit } from './events';
-import { reflectAttribute } from './editor-attributes';
+import { normalizeReviewDisplay, reflectAttribute } from './editor-attributes';
 import { DirtyState } from 'ooxml-core/docx/ui';
 import { PageTracker, syncPageState } from './page-sync';
 import type { PageNavigator } from './page-navigator';
@@ -394,6 +394,17 @@ export class EditorCore {
 		return this.model.page.width - this.model.page.marginLeft - this.model.page.marginRight;
 	}
 
+	setReviewDisplay(value: ReviewDisplayMode): void {
+		const mode = normalizeReviewDisplay(value);
+		const changed = mode !== this.reviewDisplayMode;
+		this.reviewDisplayMode = mode;
+		reflectAttribute(this.element, 'review-display', mode);
+		if (!changed) return;
+		if (this.view) this.view.dispatch(this.view.state.tr.setMeta('addToHistory', false));
+		this.parts.refreshReviewDisplay();
+		this.pages.relayout();
+	}
+
 	/** Review > Restrict Editing > Highlight the regions I can edit. */
 	highlightEditableRegions = true;
 
@@ -525,6 +536,10 @@ export class EditorCore {
 				String(this.shell.headings?.isOpen ?? false),
 			);
 		const { searchPanel, printLayout, review, chrome, toolbar } = this.shell;
+		const reviewDisplay = toolbar?.querySelector<HTMLSelectElement>(
+			'[data-review-display-control]',
+		);
+		if (reviewDisplay) reviewDisplay.value = this.reviewDisplayMode;
 		searchPanel?.refresh();
 		if (this.signatureLocked || this.model.signatures)
 			void import('./signed-document').then((m) => m.syncSignedDocumentBar(this, confirmDialog));

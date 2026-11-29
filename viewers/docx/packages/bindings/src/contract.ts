@@ -15,6 +15,7 @@ import {
 	type HostFontsOption,
 	type PageChangeDetail,
 	type ReadAloudOptions,
+	type ReviewDisplayMode,
 	type RibbonAction,
 	type RibbonActionInput,
 	type RibbonAddInCommandDetail,
@@ -57,6 +58,8 @@ export interface EditorProps {
 	fileName?: string | undefined;
 	/** Author recorded on tracked changes and comments. Default `Author`. Forwarded when it changes. */
 	reviewAuthor?: string | undefined;
+	/** Display mode for tracked changes. Default `all`. Forwarded when it changes. */
+	reviewDisplay?: ReviewDisplayMode | undefined;
 	/** Token overrides applied as `--dve-*` custom properties. Forwarded when its values change. */
 	themeColors?: Partial<EditorTheme> | undefined;
 	/** Left rail of page thumbnails (needs Print Layout). Default false. */
@@ -169,6 +172,7 @@ export const EDITOR_PROP_KEYS = [
 	'readOnly',
 	'fileName',
 	'reviewAuthor',
+	'reviewDisplay',
 	'themeColors',
 	'locale',
 	'theme',
@@ -227,6 +231,7 @@ export const EDITOR_CONTRACT: BindingContract<
 		readOnly: { forward: 'changed', fallback: false },
 		fileName: { forward: 'defined' },
 		reviewAuthor: { forward: 'defined' },
+		reviewDisplay: { forward: 'defined' },
 		themeColors: {
 			forward: 'defined',
 			same: shallowEqual,

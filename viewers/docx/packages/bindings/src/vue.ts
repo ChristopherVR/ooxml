@@ -6,6 +6,7 @@ type PackageSigner = signature.PackageSigner;
 import type {
 	DocxCollaborationOptions,
 	ReadAloudOptions,
+	ReviewDisplayMode,
 	EditorTheme,
 	EditorThemeMode,
 	HostFontsOption,
@@ -28,6 +29,7 @@ export const WordEditor = defineVueBinding({
 		readOnly: Boolean,
 		fileName: String,
 		reviewAuthor: String,
+		reviewDisplay: String as PropType<ReviewDisplayMode>,
 		themeColors: Object as PropType<Partial<EditorTheme>>,
 		locale: String,
 		theme: String as PropType<EditorThemeMode>,
