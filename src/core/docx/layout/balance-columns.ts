@@ -23,9 +23,14 @@ export function balanceColumns<T extends { balanceValid: boolean }>(
 	pageIndex: number,
 	fullHeightPx: number,
 	run: (pages: LayoutPageBox[], heightPx: number) => T,
+	baseTail?: LayoutPageBox,
 ): { pages: LayoutPageBox[]; flow: T } {
+	// Earlier pages in basePages are read-only during a trial; only the continued tail page
+	// (if any) can be appended to, so cloning only that single tail page avoids up to 18
+	// full-document deep clones per balanced multi-column section.
+	const prefix = baseTail ? basePages.slice(0, -1) : basePages;
 	const attempt = (heightPx: number) => {
-		const pages = structuredClone(basePages);
+		const pages = baseTail ? [...prefix, structuredClone(baseTail)] : prefix.slice();
 		const flow = run(pages, heightPx);
 		return { pages, flow };
 	};

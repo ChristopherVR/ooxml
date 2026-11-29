@@ -156,14 +156,17 @@ export function resolveTableAutofit(
 				? { targetPx: autofit.widthFraction * reference }
 				: {}),
 	}).map((twips) => twips * TWIP_PX);
-	const offsets = widths.map((_, index) =>
-		widths.slice(0, index).reduce((sum, width) => sum + width, 0),
-	);
+	const offsets: number[] = new Array(widths.length);
+	let runningOffset = 0;
+	for (let i = 0; i < widths.length; i++) {
+		offsets[i] = runningOffset;
+		runningOffset += widths[i]!;
+	}
 	const placedRows = placedCells(table);
 	const result: LayoutTable = {
 		...table,
 		widthPx: Math.max(
-			widths.reduce((sum, width) => sum + width, 0),
+			runningOffset,
 			table.rows.some((row) => row.fixedGrid) ? (table.widthPx ?? 0) : 0,
 		),
 		rows: table.rows.map((row, rowIndex) => {
@@ -175,10 +178,12 @@ export function resolveTableAutofit(
 					const { start, span } = placed[cellIndex]!;
 					if (start >= widths.length) return cell;
 					const end = Math.min(widths.length, start + span);
+					let spanWidth = 0;
+					for (let k = start; k < end; k++) spanWidth += widths[k]!;
 					return {
 						...cell,
 						xPx: offsets[start]!,
-						widthPx: widths.slice(start, end).reduce((sum, width) => sum + width, 0),
+						widthPx: spanWidth,
 					};
 				}),
 			};

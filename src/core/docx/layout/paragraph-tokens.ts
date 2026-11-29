@@ -103,7 +103,13 @@ export function runTextWidth(
 	measurer: TextMeasurer,
 	font = fontOf(run),
 ): number {
-	const visible = stripEmojiSelectors(visibleHyphenText(text));
+	const visible =
+		text.includes('\u00ad') ||
+		text.includes(NON_BREAKING_HYPHEN) ||
+		text.includes('\ufe0f') ||
+		text.includes('\ufe0e')
+			? stripEmojiSelectors(visibleHyphenText(text))
+			: text;
 	let characters = 0;
 	if (run.characterSpacingPx) {
 		for (const _segment of graphemes.segment(visible)) characters++;
@@ -230,6 +236,12 @@ function applyAutoSpace(paragraph: LayoutParagraph, tokens: BreakToken[]): void 
 		const previous = tokens[index - 1];
 		const token = tokens[index];
 		if (previous?.kind !== 'word' || token?.kind !== 'word') continue;
+		const prevLen = previous.text.length;
+		const nextLen = token.text.length;
+		if (prevLen === 0 || nextLen === 0) continue;
+		// East Asian characters start at U+2E80 (CJK Radicals); skip pure Western boundaries fast.
+		if (previous.text.charCodeAt(prevLen - 1) < 0x2e80 && token.text.charCodeAt(0) < 0x2e80)
+			continue;
 		const run = paragraph.runs[previous.runIndex];
 		if (!run || run.synthetic || paragraph.runs[token.runIndex]?.synthetic) continue;
 		const kind = eastAsianAutoSpace(

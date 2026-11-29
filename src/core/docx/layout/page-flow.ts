@@ -134,7 +134,9 @@ export function layoutSections(
 			next.page.heightPx === section.page.heightPx &&
 			(!section.verticalAlign || section.verticalAlign === 'top') &&
 			section.blocks.every(canBalanceBlock);
-		const basePages = canBalance ? structuredClone(pages) : [];
+		const basePages = canBalance ? pages.slice() : [];
+		const baseTail =
+			canBalance && continueAt !== undefined ? structuredClone(pages.at(-1)) : undefined;
 		let flow = new SectionFlow(
 			section,
 			pages,
@@ -175,6 +177,7 @@ export function layoutSections(
 					balancedNotes.set(trial, trialNotes);
 					return trial;
 				},
+				baseTail,
 			);
 			if (balanced.flow.balanceValid) {
 				pages.splice(0, pages.length, ...balanced.pages);

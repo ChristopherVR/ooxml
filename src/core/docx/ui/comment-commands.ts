@@ -137,17 +137,23 @@ export function commentIdsAtSelection(view: EditorView): string[] {
 	return ids;
 }
 
+const commentAnchorsCache = new WeakMap<object, Array<{ id: string; from: number }>>();
+
 /** Where each comment's anchored text starts, in document order. */
 export function commentAnchors(view: EditorView): Array<{ id: string; from: number }> {
+	const doc = view.state.doc;
+	const cached = commentAnchorsCache.get(doc);
+	if (cached) return cached;
 	const seen = new Set<string>();
 	const anchors: Array<{ id: string; from: number }> = [];
-	view.state.doc.descendants((node, pos) => {
+	doc.descendants((node, pos) => {
 		for (const id of commentIdsFromNode(node))
 			if (!seen.has(id)) {
 				seen.add(id);
 				anchors.push({ id, from: pos });
 			}
 	});
+	commentAnchorsCache.set(doc, anchors);
 	return anchors;
 }
 

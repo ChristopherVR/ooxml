@@ -53,13 +53,16 @@ export function paragraphStylesPlugin(
 				const model = getModel();
 				const mode = getMode();
 				const inputs = [
-					model,
 					model.paragraphStyles,
 					model.tableStyles,
 					model.overrideTableStyleFontSizeAndJustification,
 					model.numberingCatalog,
 					model.theme,
 					model.characterStyles,
+					model.sections,
+					model.latentStyles,
+					model.usesImplicitNormalStyle,
+					model.doNotUseHtmlParagraphAutoSpacing,
 					mode,
 				];
 				const cached = cache.get(state.doc, inputs);

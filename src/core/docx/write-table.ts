@@ -18,6 +18,7 @@ import {
 import { placeTableControl, unwrapDroppedControls } from './write-table-controls';
 import { placeCellParagraphs } from './write-block-placement';
 import { replaceSlots } from './write-slots';
+import { deepEqual } from './deep-equal';
 import { children, first, makeW, type XmlDocument, type XmlElement } from './xml';
 
 type ParagraphWriter = (
@@ -100,7 +101,7 @@ export function writeTable(
 	nested = false,
 	rows?: RowCopies,
 ): XmlElement {
-	if (base && JSON.stringify(table) === JSON.stringify(base)) return node;
+	if (base && deepEqual(table, base)) return node;
 	if (base && hasMergedRows(table, rows))
 		return writeMergedRows(doc, table, node, base, writeParagraph, rows);
 	// Merged tables, tables nested in a cell and edits that merge or split cells restructure
@@ -150,9 +151,10 @@ export function writeTable(
 		model: TableCell;
 	};
 	const sourceById = new Map<string, Source>();
-	base?.rows.forEach((row, ri) =>
+	base?.rows.forEach((row, ri) => {
+		const rowCells = flatCells(expectDefined(oldRows[ri], `table row ${ri}`));
 		row.forEach((cell, ci) => {
-			const oldCell = flatCells(expectDefined(oldRows[ri], `table row ${ri}`))[ci]?.element;
+			const oldCell = rowCells[ci]?.element;
 			if (oldCell)
 				for (const paragraph of cell.paragraphs)
 					sourceById.set(paragraph.id, {
@@ -162,8 +164,8 @@ export function writeTable(
 						paragraphs: cell.paragraphs,
 						model: cell,
 					});
-		}),
-	);
+		});
+	});
 	const usedCells = new Set<XmlElement>();
 	const usedRows = new Set<number>();
 	const columns = new Map<number, number>();
@@ -215,8 +217,14 @@ export function writeTable(
 			patchCellTextDirection(doc, tc, cell.textDirection, source?.model.textDirection);
 			const flatParagraphs = flatCellParagraphs(tc);
 			const oldParagraphs = flatParagraphs.map((entry) => entry.element);
+			const sourceIndexById =
+				source && source.paragraphs.length > 4
+					? new Map(source.paragraphs.map((p, idx) => [p.id, idx]))
+					: undefined;
 			const nextParagraphs = cell.paragraphs.map((paragraph) => {
-				const index = source?.paragraphs.findIndex((p) => p.id === paragraph.id) ?? -1;
+				const index = sourceIndexById
+					? (sourceIndexById.get(paragraph.id) ?? -1)
+					: (source?.paragraphs.findIndex((p) => p.id === paragraph.id) ?? -1);
 				return writeParagraph(
 					doc,
 					paragraph,

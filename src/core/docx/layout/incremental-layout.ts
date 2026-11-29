@@ -4,10 +4,11 @@ import type { PageCursor } from './page-cursor';
 import type { LayoutBlock, LayoutDocumentInput } from './input';
 import type { TextMeasurer } from './measure';
 import type { LayoutBlockBox, LayoutPageBox, LayoutResult } from './result';
+import { deepEqual } from '../deep-equal';
 
 /**
- * How far past a paragraph a page break can depend on it: `keepNext` chains look ahead at most
- * this many blocks (`SectionFlow.requiredKeepHeight`), so pages that end earlier are unaffected.
+ * Maximum backward reach of a `keepNext` chain (`SectionFlow.requiredKeepHeight`),
+ * used as an upper bound when rewinding past preceding `keepNext` blocks.
  */
 const LOOKAHEAD_BLOCKS = 66;
 
@@ -20,7 +21,7 @@ interface BlockState {
 interface Snapshot {
 	/** Everything in the section but its blocks: page geometry and columns. */
 	context: string;
-	signatures: string[];
+	blocks: readonly LayoutBlock[];
 	state: BlockState[];
 	/** Per page: the block its first box belongs to, and whether that box starts the block. */
 	firstBlock: (number | undefined)[];
@@ -42,14 +43,14 @@ export interface IncrementalMemory {
 	stats?: IncrementalStats;
 }
 
-function paragraphBoxes(page: LayoutPageBox): LayoutBlockBox[] {
+function pageFlowBoxes(page: LayoutPageBox): LayoutBlockBox[] {
 	return page.columns[0]?.blocks ?? [];
 }
 
 /**
- * A section of plain paragraphs in one column, with no floats, footnotes or tables. Page breaks
- * there depend only on the fill position, so a pass can resume at a page start and stop where the
- * layout matches the previous one again. Everything else takes the full pass.
+ * A single-column section of paragraphs and non-floating tables, with no floats or footnotes.
+ * Page breaks there depend only on the fill position, so a pass can resume at a page start and
+ * stop where the layout matches the previous one again. Everything else takes the full pass.
  */
 function eligible(input: LayoutDocumentInput): boolean {
 	const [section] = input.sections;
@@ -65,16 +66,36 @@ function eligible(input: LayoutDocumentInput): boolean {
 	)
 		return false;
 	const ids = new Set<string>();
-	return section.blocks.every((block: LayoutBlock) => {
-		if (block.kind !== 'paragraph' || ids.has(block.id)) return false;
+	for (let i = 0; i < section.blocks.length; i++) {
+		const block = section.blocks[i]!;
+		if (ids.has(block.id)) return false;
 		ids.add(block.id);
-		return (
-			!block.floats?.length &&
-			!block.textFrame &&
-			!block.footnotes?.length &&
-			!block.afterTableSectionBreak
-		);
-	});
+		if (block.kind === 'paragraph') {
+			if (
+				block.floats?.length ||
+				block.textFrame ||
+				block.footnotes?.length ||
+				block.afterTableSectionBreak
+			)
+				return false;
+		} else if (block.kind === 'table') {
+			if (block.floating) return false;
+			for (let r = 0; r < block.rows.length; r++) {
+				const row = block.rows[r]!;
+				for (let c = 0; c < row.cells.length; c++) {
+					const cell = row.cells[c]!;
+					if (cell.blocks?.length) return false;
+					for (let p = 0; p < cell.paragraphs.length; p++) {
+						const para = cell.paragraphs[p]!;
+						if (para.floats?.length || para.footnotes?.length) return false;
+					}
+				}
+			}
+		} else {
+			return false;
+		}
+	}
+	return true;
 }
 
 function describePages(
@@ -83,11 +104,23 @@ function describePages(
 ): Pick<Snapshot, 'firstBlock' | 'startsBlock'> {
 	const firstBlock: (number | undefined)[] = [];
 	const startsBlock: boolean[] = [];
+	const seenTables = new Set<string>();
 	for (const page of pages) {
-		const first = paragraphBoxes(page)[0];
+		const boxes = pageFlowBoxes(page);
+		const first = boxes[0];
 		firstBlock.push(first ? indexOf.get(first.blockId) : undefined);
-		const line = first?.kind === 'paragraph' ? first.lines[0] : undefined;
-		startsBlock.push(line !== undefined && line.sourceStart === 0);
+		if (first?.kind === 'paragraph') {
+			const line = first.lines[0];
+			startsBlock.push(line !== undefined && line.sourceStart === 0);
+		} else if (first?.kind === 'table') {
+			startsBlock.push(!seenTables.has(first.blockId));
+		} else {
+			startsBlock.push(false);
+		}
+		for (let i = 0; i < boxes.length; i++) {
+			const box = boxes[i]!;
+			if (box.kind === 'table') seenTables.add(box.blockId);
+		}
 	}
 	return { firstBlock, startsBlock };
 }
@@ -95,12 +128,12 @@ function describePages(
 function snapshot(
 	blocks: readonly LayoutBlock[],
 	context: string,
-	signatures: string[],
 	state: BlockState[],
 	result: LayoutResult,
 ): Snapshot {
-	const indexOf = new Map(blocks.map((block, index) => [block.id, index]));
-	return { context, signatures, state, result, ...describePages(result.pages, indexOf) };
+	const indexOf = new Map<string, number>();
+	for (let i = 0; i < blocks.length; i++) indexOf.set(blocks[i]!.id, i);
+	return { context, blocks, state, result, ...describePages(result.pages, indexOf) };
 }
 
 /** Lays out from scratch, recording where each block ended so a later pass can resume. */
@@ -109,7 +142,6 @@ function fullPass(
 	measurer: TextMeasurer,
 	memory: IncrementalMemory,
 	context: string,
-	signatures: string[],
 ): LayoutResult {
 	const [section] = input.sections;
 	const blocks = section!.blocks;
@@ -136,21 +168,31 @@ function fullPass(
 	).run();
 	const result: LayoutResult = { pages, approximations: [...notes] };
 	// Notes come from blocks a later pass might skip, so only note-free layouts are resumable.
-	memory.last = notes.size ? undefined : snapshot(blocks, context, signatures, state, result);
+	memory.last = notes.size ? undefined : snapshot(blocks, context, state, result);
 	memory.stats = { mode: 'full', placed: blocks.length, fromPage: 0 };
 	return result;
 }
 
 function sameBoxes(a: readonly LayoutBlockBox[], b: readonly LayoutBlockBox[]): boolean {
-	return (
-		a.length <= b.length &&
-		a.every((box, index) => JSON.stringify(box) === JSON.stringify(b[index]))
+	if (a.length > b.length) return false;
+	for (let i = 0; i < a.length; i++) {
+		if (!deepEqual(a[i], b[i])) return false;
+	}
+	return true;
+}
+
+function blockHasKeepNext(block: LayoutBlock | undefined): boolean {
+	if (!block) return false;
+	if (block.kind === 'paragraph') return Boolean(block.keepNext);
+	// A table row may carry keepNext into the following block.
+	return block.rows.some((row) =>
+		row.cells.some((cell) => cell.paragraphs.some((para) => Boolean(para.keepNext))),
 	);
 }
 
 /**
  * Paginates like `layoutDocument`, but reuses the previous pass when the input is a plain
- * single-section document: pagination resumes at a page start before the first changed paragraph
+ * single-section document: pagination resumes at a page start before the first changed block
  * and stops as soon as a page matches the previous layout again, taking the old pages from there.
  * Results are identical to a full pass; anything outside that shape runs the full pass.
  */
@@ -166,18 +208,17 @@ export function layoutDocumentIncremental(
 	}
 	const section = input.sections[0]!;
 	const blocks = section.blocks;
-	const signatures = blocks.map((block) => JSON.stringify(block));
 	const context = JSON.stringify({ ...section, blocks: undefined });
 	const previous = memory.last;
-	if (!previous || previous.context !== context)
-		return fullPass(input, measurer, memory, context, signatures);
+	if (!previous || previous.context !== context) return fullPass(input, measurer, memory, context);
 
-	const oldCount = previous.signatures.length;
+	const oldBlocks = previous.blocks;
+	const oldCount = oldBlocks.length;
 	let prefix = 0;
 	while (
 		prefix < blocks.length &&
 		prefix < oldCount &&
-		signatures[prefix] === previous.signatures[prefix]
+		deepEqual(blocks[prefix], oldBlocks[prefix])
 	)
 		prefix++;
 	if (prefix === blocks.length && prefix === oldCount) {
@@ -188,16 +229,26 @@ export function layoutDocumentIncremental(
 	while (
 		suffix < blocks.length - prefix &&
 		suffix < oldCount - prefix &&
-		signatures[blocks.length - 1 - suffix] === previous.signatures[oldCount - 1 - suffix]
+		deepEqual(blocks[blocks.length - 1 - suffix], oldBlocks[oldCount - 1 - suffix])
 	)
 		suffix++;
 	const delta = oldCount - blocks.length;
+
+	// Rewind only past any contiguous keepNext chain directly preceding `prefix`
+	// (capped by LOOKAHEAD_BLOCKS), plus 1 block for space-before/after or widow/orphan interaction.
+	let earliestAffected = prefix;
+	const minReach = Math.max(0, prefix - LOOKAHEAD_BLOCKS);
+	while (earliestAffected > minReach && blockHasKeepNext(blocks[earliestAffected - 1])) {
+		earliestAffected--;
+	}
+	// Include one preceding block in case contextual spacing or a page break boundary depended on it.
+	if (earliestAffected > 0) earliestAffected--;
 
 	// The last page start that no edit can reach back to, with its first block placed whole.
 	let page = 0;
 	for (let index = previous.firstBlock.length - 1; index > 0; index--) {
 		const first = previous.firstBlock[index];
-		if (first !== undefined && previous.startsBlock[index] && first <= prefix - LOOKAHEAD_BLOCKS) {
+		if (first !== undefined && previous.startsBlock[index] && first <= earliestAffected) {
 			page = index;
 			break;
 		}
@@ -229,14 +280,14 @@ export function layoutDocumentIncremental(
 				const before = previous.state[oldIndex];
 				if (before?.y !== cursor.y) return false;
 				const oldPage = old[before.page];
-				if (!oldPage || !sameBoxes(paragraphBoxes(cursor.page), paragraphBoxes(oldPage)))
+				if (!oldPage || !sameBoxes(pageFlowBoxes(cursor.page), pageFlowBoxes(oldPage)))
 					return false;
 				stop = { oldPage: before.page, at: index };
 				return true;
 			},
 		},
 	).run();
-	if (notes.size) return fullPass(input, measurer, memory, context, signatures);
+	if (notes.size) return fullPass(input, measurer, memory, context);
 
 	if (stop) {
 		// The current page continues exactly as it did before: take it and every later page.
@@ -254,7 +305,7 @@ export function layoutDocumentIncremental(
 		}
 	}
 	const result: LayoutResult = { pages, approximations: [] };
-	memory.last = snapshot(blocks, context, signatures, state, result);
+	memory.last = snapshot(blocks, context, state, result);
 	memory.stats = { mode: 'incremental', placed, fromPage: page };
 	return result;
 }

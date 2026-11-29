@@ -121,23 +121,26 @@ const SETTINGS_ORDER = [
 ];
 
 /** Reads Word's Track Changes toggle (`w:trackRevisions`; `w:trackChanges` is accepted too). */
-export function parseTrackChangesSetting(xml: string): boolean {
-	const root = parseXml(xml).documentElement as XmlElement | null;
+export function parseTrackChangesFromRoot(root: XmlElement | null): boolean {
 	if (!root) return false;
 	return (
 		onOffElement(children(root, 'trackRevisions')[0] ?? children(root, 'trackChanges')[0]) === true
 	);
 }
 
+/** Reads Word's Track Changes toggle (`w:trackRevisions`; `w:trackChanges` is accepted too). */
+export function parseTrackChangesSetting(xml: string): boolean {
+	return parseTrackChangesFromRoot(parseXml(xml).documentElement as XmlElement | null);
+}
+
 /**
  * `w:documentProtection` (what a user may change, and whether it is enforced) and
  * `w:doNotShadeFormData`. Saving writes the protection back when it changed (`applyDocumentProtection`).
  */
-export function parseFormSettings(xml: string): {
+export function parseFormSettingsFromRoot(root: XmlElement | null): {
 	protection?: DocumentProtection;
 	formFieldShading?: false;
 } {
-	const root = parseXml(xml).documentElement as XmlElement | null;
 	if (!root) return {};
 	const protect = children(root, 'documentProtection')[0];
 	const edit = protect && getW(protect, 'edit');
@@ -160,16 +163,35 @@ export function parseFormSettings(xml: string): {
 	};
 }
 
+/**
+ * `w:documentProtection` (what a user may change, and whether it is enforced) and
+ * `w:doNotShadeFormData`. Saving writes the protection back when it changed (`applyDocumentProtection`).
+ */
+export function parseFormSettings(xml: string): {
+	protection?: DocumentProtection;
+	formFieldShading?: false;
+} {
+	return parseFormSettingsFromRoot(parseXml(xml).documentElement as XmlElement | null);
+}
+
+/** Word's negative flags disable individual revision kinds while text tracking stays enabled. */
+export function parseReviewPreferencesFromRoot(root: XmlElement | null): {
+	trackFormatting: boolean;
+	trackMoves: boolean;
+} {
+	if (!root) return { trackFormatting: true, trackMoves: true };
+	return {
+		trackFormatting: onOffElement(children(root, 'doNotTrackFormatting')[0]) !== true,
+		trackMoves: onOffElement(children(root, 'doNotTrackMoves')[0]) !== true,
+	};
+}
+
 /** Word's negative flags disable individual revision kinds while text tracking stays enabled. */
 export function parseReviewPreferences(xml: string): {
 	trackFormatting: boolean;
 	trackMoves: boolean;
 } {
-	const root = parseXml(xml).documentElement;
-	return {
-		trackFormatting: onOffElement(children(root, 'doNotTrackFormatting')[0]) !== true,
-		trackMoves: onOffElement(children(root, 'doNotTrackMoves')[0]) !== true,
-	};
+	return parseReviewPreferencesFromRoot(parseXml(xml).documentElement as XmlElement | null);
 }
 
 /**

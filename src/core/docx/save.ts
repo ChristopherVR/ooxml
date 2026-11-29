@@ -10,6 +10,7 @@ import { dropAddedFolders, entryNames } from '../opc/zip-folders';
 import { stripPackageSignatures } from '../opc/signature/package';
 import type { DocumentModel, PendingMediaPart, SaveOptions } from './model';
 import { blockCopiesOf } from './block-copies';
+import { deepEqual } from './deep-equal';
 import { stampModified } from './save-modified';
 import { applyDataBindings } from './data-binding';
 import { writeGlossaryEntries } from './glossary-document';
@@ -129,8 +130,7 @@ export async function saveDocx(
 	}
 	const binding = contexts.get(model);
 	const copies = blockCopiesOf(model);
-	if (binding && JSON.stringify(model) === JSON.stringify(binding.base))
-		return new Uint8Array(binding.original);
+	if (binding && deepEqual(model, binding.base)) return new Uint8Array(binding.original);
 	assertValidDocumentModel(model);
 	model = numberMoveNames(
 		numberRevisionIds(numberCommentIds(model), maxWordId(binding?.sourceXml)),
@@ -236,7 +236,7 @@ export async function saveDocx(
 		await applySettingsFlag(zip, 'autoHyphenation', Boolean(model.autoHyphenation));
 	if (model.trackChanges !== binding?.base.trackChanges)
 		await applyTrackChangesSetting(zip, model.trackChanges === true);
-	if (JSON.stringify(model.protection) !== JSON.stringify(binding?.base.protection))
+	if (!deepEqual(model.protection, binding?.base.protection))
 		await applyDocumentProtection(zip, model.protection);
 	for (const [key, flag] of [
 		['trackFormatting', 'doNotTrackFormatting'],
@@ -244,7 +244,7 @@ export async function saveDocx(
 	] as const)
 		if ((model[key] !== false) !== (binding?.base[key] !== false))
 			await applySettingsFlag(zip, flag, model[key] === false);
-	if (JSON.stringify(model.comments ?? []) !== JSON.stringify(binding?.base.comments ?? []))
+	if (!deepEqual(model.comments ?? [], binding?.base.comments ?? []))
 		await applyComments(zip, model.comments ?? []);
 	await applyPackageInformation(zip, model.packageInformation, binding?.base.packageInformation);
 	// Bound edits go last, so the package information writer cannot overwrite them; bindings are read

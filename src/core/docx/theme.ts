@@ -64,13 +64,15 @@ export const TOKEN_TO_SLOT: Record<StWmlColorSchemeIndex, ThemeColorSlot> = {
 	followedHyperlink: 'folHlink',
 };
 
-/** Parses `word/settings.xml`'s `w:clrSchemeMapping`, mapping logical bg/tx slots to scheme slots. */
-export function parseColorSchemeMapping(xml: string): ThemeCatalog['colorMapping'] {
-	const document = parseXml(xml);
-	const mapping = Array.from(document.getElementsByTagNameNS(WORD_NS, 'clrSchemeMapping'))[0] as
+/** Parses a pre-parsed `word/settings.xml` root's `w:clrSchemeMapping`. */
+export function parseColorSchemeMappingFromRoot(
+	root: XmlElement | null,
+): ThemeCatalog['colorMapping'] {
+	const result: ThemeCatalog['colorMapping'] = {};
+	if (!root) return result;
+	const mapping = Array.from(root.getElementsByTagNameNS(WORD_NS, 'clrSchemeMapping'))[0] as
 		| XmlElement
 		| undefined;
-	const result: ThemeCatalog['colorMapping'] = {};
 	if (!mapping) return result;
 	for (const key of MAPPING_KEYS) {
 		const value = enumValue(
@@ -81,4 +83,9 @@ export function parseColorSchemeMapping(xml: string): ThemeCatalog['colorMapping
 		if (value) result[key] = TOKEN_TO_SLOT[value];
 	}
 	return result;
+}
+
+/** Parses `word/settings.xml`'s `w:clrSchemeMapping`, mapping logical bg/tx slots to scheme slots. */
+export function parseColorSchemeMapping(xml: string): ThemeCatalog['colorMapping'] {
+	return parseColorSchemeMappingFromRoot(parseXml(xml).documentElement as XmlElement | null);
 }

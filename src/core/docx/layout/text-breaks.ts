@@ -79,7 +79,16 @@ const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme
 
 /** The grapheme clusters of `text`. */
 export function graphemesOf(text: string): string[] {
-	return [...graphemeSegmenter.segment(text)].map((part) => part.segment);
+	const out: string[] = [];
+	for (const part of graphemeSegmenter.segment(text)) out.push(part.segment);
+	return out;
+}
+
+function isPlainAscii(text: string): boolean {
+	for (let i = 0; i < text.length; i++) {
+		if (text.charCodeAt(i) >= 0x80) return false;
+	}
+	return true;
 }
 
 /**
@@ -91,6 +100,59 @@ export function graphemesOf(text: string): string[] {
  */
 export function tokenizeRun(text: string, runIndex: number, kinsoku?: KinsokuSets): BreakToken[] {
 	const tokens: BreakToken[] = [];
+	const len = text.length;
+	if (len === 0) return tokens;
+	// Fast path for plain ASCII: avoids Intl.Segmenter allocations and per-character
+	// East Asian / complex-script break checks. Only ' ', '\t', '\n' and '-' split.
+	if (isPlainAscii(text)) {
+		let wordStart = -1;
+		let glue: TokenGlue | undefined;
+		for (let i = 0; i < len; i++) {
+			const code = text.charCodeAt(i);
+			if (code === 32 || code === 9 || code === 10) {
+				if (wordStart >= 0) {
+					tokens.push({
+						kind: 'word',
+						text: text.slice(wordStart, i),
+						runIndex,
+						sourceStart: wordStart,
+						...(glue ? { glue } : {}),
+					});
+					wordStart = -1;
+					glue = undefined;
+				}
+				if (code === 32) tokens.push({ kind: 'space', text: ' ', runIndex, sourceStart: i });
+				else if (code === 9) tokens.push({ kind: 'tab', runIndex, sourceStart: i });
+				else tokens.push({ kind: 'lineBreak', runIndex, sourceStart: i });
+			} else {
+				if (wordStart >= 0 && text.charCodeAt(i - 1) === 45) {
+					const kept =
+						kinsoku !== undefined && kinsokuForbids('-', text.charAt(i), kinsoku, kinsoku);
+					tokens.push({
+						kind: 'word',
+						text: text.slice(wordStart, i),
+						runIndex,
+						sourceStart: wordStart,
+						...(glue ? { glue } : {}),
+					});
+					wordStart = i;
+					glue = kept ? 'kinsoku' : undefined;
+				} else if (wordStart < 0) {
+					wordStart = i;
+				}
+			}
+		}
+		if (wordStart >= 0) {
+			tokens.push({
+				kind: 'word',
+				text: text.slice(wordStart),
+				runIndex,
+				sourceStart: wordStart,
+				...(glue ? { glue } : {}),
+			});
+		}
+		return tokens;
+	}
 	let word = '';
 	let wordStart = 0;
 	let glue: TokenGlue | undefined;
@@ -108,7 +170,7 @@ export function tokenizeRun(text: string, runIndex: number, kinsoku?: KinsokuSet
 		glue = undefined;
 	};
 	let offset = 0;
-	for (const ch of graphemesOf(text)) {
+	for (const { segment: ch } of graphemeSegmenter.segment(text)) {
 		if (ch === '\n' || ch === '\t' || ch === ' ') {
 			flushWord();
 			previous = '';

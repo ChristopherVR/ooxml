@@ -175,7 +175,70 @@ describe('incremental pagination', () => {
 		expect(session.lastPass()!.mode).toBe('full');
 	});
 
-	it('takes the full pass for documents with tables, columns or footnotes', () => {
+	it('takes the incremental path for documents with ordinary tables and matches full layout', () => {
+		const rand = random(99);
+		const serial = { next: 0 };
+		const before = Array.from({ length: 60 }, () => build(rand, serial));
+		const after = Array.from({ length: 60 }, () => build(rand, serial));
+		const table: LayoutDocumentInput['sections'][number]['blocks'][number] = {
+			kind: 'table',
+			id: 'tbl1',
+			rows: Array.from({ length: 6 }, (_, r) => ({
+				cells: Array.from({ length: 3 }, (_, c) => ({
+					widthPx: 110,
+					paragraphs: [
+						{
+							kind: 'paragraph' as const,
+							id: `t-r${r}-c${c}`,
+							runs: [{ text: `Cell ${r},${c} sample content` }],
+						},
+					],
+				})),
+			})),
+		};
+		const blocks: LayoutDocumentInput['sections'][number]['blocks'] = [...before, table, ...after];
+		const makeDoc = (): LayoutDocumentInput => ({
+			sections: [
+				{
+					page: {
+						widthPx: 400,
+						heightPx: 300,
+						marginTopPx: 20,
+						marginRightPx: 20,
+						marginBottomPx: 20,
+						marginLeftPx: 20,
+					},
+					blocks: structuredClone(blocks),
+				},
+			],
+		});
+		const session = createLayoutSession(createFakeMeasurer(), { incremental: true });
+		expect(session.layoutDocument(makeDoc())).toEqual(
+			layoutDocument(makeDoc(), createFakeMeasurer()),
+		);
+		expect(session.lastPass()!.mode).toBe('full');
+
+		// Edit a paragraph after the table: should reuse pages including the table.
+		const targetAfter = blocks[blocks.length - 10]!;
+		if (targetAfter.kind === 'paragraph') {
+			targetAfter.runs = [{ text: 'Updated paragraph after table' }];
+		}
+		const afterEdit = session.layoutDocument(makeDoc());
+		deepStrictEqual(afterEdit, layoutDocument(makeDoc(), createFakeMeasurer()));
+		expect(session.lastPass()!.mode).toBe('incremental');
+		expect(session.lastPass()!.fromPage).toBeGreaterThan(2);
+
+		// Edit a paragraph before the table: should still match full layout incrementally.
+		const targetBefore = blocks[5]!;
+		if (targetBefore.kind === 'paragraph') {
+			targetBefore.runs = [{ text: 'Updated paragraph before table' }];
+		}
+		const beforeEdit = session.layoutDocument(makeDoc());
+		deepStrictEqual(beforeEdit, layoutDocument(makeDoc(), createFakeMeasurer()));
+		expect(session.lastPass()!.mode).toBe('incremental');
+	});
+
+	it('takes the full pass for documents with columns or footnotes', () => {
 		const session = createLayoutSession(createFakeMeasurer(), { incremental: true });
 		const base = document([build(random(3), { next: 0 })]);
 		const columns: LayoutDocumentInput = {

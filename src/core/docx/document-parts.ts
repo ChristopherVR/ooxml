@@ -46,9 +46,8 @@ interface SettingsInfo extends CompatibilitySettings {
 	footnoteNumFmt?: StNumberFormat;
 	endnoteNumFmt?: StNumberFormat;
 }
-function parseSettings(xml: string | undefined): SettingsInfo {
-	if (!xml) return { evenAndOddHeaders: false, autoHyphenation: false };
-	const root = parseXml(xml).documentElement;
+function parseSettingsFromRoot(root: XmlElement | null | undefined): SettingsInfo {
+	if (!root) return { evenAndOddHeaders: false, autoHyphenation: false };
 	const footnoteNumFmt = enumValue(
 		isStNumberFormat,
 		getW(first(first(root, 'footnotePr'), 'numFmt'), 'val'),
@@ -76,6 +75,11 @@ function parseSettings(xml: string | undefined): SettingsInfo {
 		...(footnoteNumFmt ? { footnoteNumFmt } : {}),
 		...(endnoteNumFmt ? { endnoteNumFmt } : {}),
 	};
+}
+
+function parseSettings(xml: string | undefined): SettingsInfo {
+	if (!xml) return { evenAndOddHeaders: false, autoHyphenation: false };
+	return parseSettingsFromRoot(parseXml(xml).documentElement);
 }
 
 async function resolveSlots(
@@ -126,18 +130,37 @@ export interface DocumentPartsResult extends CompatibilitySettings {
 	warnings: string[];
 }
 
+/** Pre-read package parts passed from `readPackage` to avoid redundant ZIP inflation and XML parsing. */
+export interface PreloadedDocumentParts {
+	relsXml?: string;
+	settingsXml?: string;
+	settingsRoot?: XmlElement | null;
+}
+
 /** Resolves sections (with header/footer content) and footnotes/endnotes for a loaded package. */
 export async function parseDocumentParts(
 	zip: JSZip,
 	body: XmlElement,
 	blocks: Block[],
 	drawings?: DrawingContext,
+	preloaded?: PreloadedDocumentParts,
 ): Promise<DocumentPartsResult> {
 	const warnings: string[] = [];
 	const raw = withParseWarnings(warnings, () => parseRawSections(body, blocks));
-	const relationships = parseRelationships(await readPart(zip, 'word/_rels/document.xml.rels'));
-	const settingsXml = await readPart(zip, 'word/settings.xml');
-	const settings = withParseWarnings(warnings, () => parseSettings(settingsXml));
+	const relsXml =
+		preloaded && 'relsXml' in preloaded
+			? preloaded.relsXml
+			: await readPart(zip, 'word/_rels/document.xml.rels');
+	const relationships = parseRelationships(relsXml);
+	const settingsXml =
+		preloaded && ('settingsRoot' in preloaded || 'settingsXml' in preloaded)
+			? preloaded.settingsXml
+			: await readPart(zip, 'word/settings.xml');
+	const settings = withParseWarnings(warnings, () =>
+		preloaded && 'settingsRoot' in preloaded
+			? parseSettingsFromRoot(preloaded.settingsRoot)
+			: parseSettings(settingsXml),
+	);
 	const cache = new Map<string, Block[]>();
 	const fieldMarkup = { seen: false };
 	const sections: SectionProperties[] = [];

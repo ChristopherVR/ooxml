@@ -99,12 +99,20 @@ export function createFontFileMeasurer(
 		fonts instanceof DocxPdfFontFiles ? fonts : new DocxPdfFontFiles(fonts, options.substitutions);
 	const estimate = options.estimate ?? createEstimatedMeasurer();
 	const families = new Map<string, DocxPdfFontMatch | undefined>();
+	const faceCache = new Map<string, FontFace | undefined>();
+	const verticalCache = new Map<FontFace, { height: number; ascent: number }>();
 	const kerning = new Map<FontFace, PairKerning | undefined>();
 	const widths = new Map<string, number>();
+	const emWidths = new Map<string, number>();
 	const faceOf = (font: LayoutFontSpec): FontFace | undefined => {
+		const faceKey = `${font.family}\u0000${font.fallback ?? ''}\u0000${font.bold ? 1 : 0}${font.italic ? 1 : 0}`;
+		if (faceCache.has(faceKey)) return faceCache.get(faceKey);
 		const match = files.match(font.family, font.fallback);
 		if (!families.has(font.family)) families.set(font.family, match);
-		return match && files.face(match.family, !!font.bold, !!font.italic);
+		const resolved = match && files.face(match.family, !!font.bold, !!font.italic);
+		if (faceCache.size >= 256) faceCache.delete(faceCache.keys().next().value!);
+		faceCache.set(faceKey, resolved);
+		return resolved;
 	};
 	const kernOf = (face: FontFace) => {
 		if (!kerning.has(face)) kerning.set(face, pairKerning(face.font));
@@ -114,52 +122,81 @@ export function createFontFileMeasurer(
 	const faceWidth = (text: string, face: FontFace, spec: LayoutFontSpec, kern: boolean) => {
 		const { font } = face;
 		const pairs = kern ? kernOf(face) : undefined;
+		const symbolGlyph = options.symbolGlyph;
 		let units = 0;
 		let previous = 0;
 		let missing = '';
-		for (const char of text) {
-			const code = char.codePointAt(0)!;
+		for (let i = 0; i < text.length; i++) {
+			let code = text.charCodeAt(i);
+			let step = 1;
+			if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
+				const low = text.charCodeAt(i + 1);
+				if (low >= 0xdc00 && low <= 0xdfff) {
+					code = 0x10000 + ((code - 0xd800) << 10) + (low - 0xdc00);
+					step = 2;
+				}
+			}
 			if (code === 9 || code === 10 || code === 13) {
 				previous = 0;
 				continue;
 			}
 			const at = code === 0xa0 ? 32 : code;
-			const glyph = options.symbolGlyph
-				? options.symbolGlyph(font, face.family, at)
-				: font.glyphFor(at);
+			const glyph = symbolGlyph ? symbolGlyph(font, face.family, at) : font.glyphFor(at);
 			if (!glyph) {
 				// Word draws a private-use code a text font has no glyph for, and any character a
 				// symbol font has none for, as the font's glyph 0 (#430).
 				if ((at >= 0xe000 && at <= 0xf8ff) || font.symbolEncoded) {
 					units += font.advance(0);
 					previous = 0;
+					if (step === 2) i++;
 					continue;
 				}
-				missing += char;
+				missing += step === 2 ? text.slice(i, i + 2) : text[i]!;
 				previous = 0;
+				if (step === 2) i++;
 				continue;
 			}
 			units += font.advance(glyph);
 			if (pairs && previous) units += pairs(previous, glyph);
 			previous = glyph;
+			if (step === 2) i++;
 		}
 		const em = units / font.unitsPerEm;
-		return missing ? em + estimate.widthOf(missing, spec) / spec.sizePx : em;
+		return missing
+			? { em: em + estimate.widthOf(missing, spec) / spec.sizePx, hasMissing: true }
+			: { em, hasMissing: false };
 	};
 	const measure = (raw: string, spec: LayoutFontSpec): number => {
-		const text = raw.replace(/[\uFE0E\uFE0F]/g, '');
+		const text =
+			raw.includes('\uFE0F') || raw.includes('\uFE0E') ? raw.replace(/[\uFE0E\uFE0F]/g, '') : raw;
 		const face = faceOf(spec);
 		if (!face) return estimate.widthOf(text, spec);
 		const kern = spec.kerning === 'normal';
-		if (!spec.smallCaps) return faceWidth(text, face, spec, kern) * spec.sizePx;
+		if (!spec.smallCaps) {
+			const emKey = `${spec.family}\u0000${spec.fallback ?? ''}\u0000${spec.bold ? 1 : 0}${spec.italic ? 1 : 0}${kern ? 1 : 0}\u0000${text}`;
+			const cachedEm = emWidths.get(emKey);
+			if (cachedEm !== undefined) return cachedEm * spec.sizePx;
+			const res = faceWidth(text, face, spec, kern);
+			if (!res.hasMissing) {
+				if (emWidths.size >= 20000) emWidths.delete(emWidths.keys().next().value!);
+				emWidths.set(emKey, res.em);
+			}
+			return res.em * spec.sizePx;
+		}
 		let width = 0;
 		for (const run of smallCapsRuns(text, spec.sizePx))
-			width += faceWidth(run.text, face, { ...spec, sizePx: run.sizePx }, kern) * run.sizePx;
+			width += faceWidth(run.text, face, { ...spec, sizePx: run.sizePx }, kern).em * run.sizePx;
 		return width;
 	};
 	const vertical = (spec: LayoutFontSpec) => {
 		const face = faceOf(spec);
-		return face ? verticalEm(face) : undefined;
+		if (!face) return undefined;
+		let cached = verticalCache.get(face);
+		if (!cached) {
+			cached = verticalEm(face);
+			verticalCache.set(face, cached);
+		}
+		return cached;
 	};
 	return {
 		files,

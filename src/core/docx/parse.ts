@@ -19,12 +19,16 @@ import { parseDocumentParts } from './document-parts';
 import { parseNumberingCatalog } from './numbering-parse';
 import { parseComments } from './comments';
 import { readCommentParts } from './comment-parts';
-import { parseFormSettings, parseReviewPreferences, parseTrackChangesSetting } from './settings';
+import {
+	parseFormSettingsFromRoot,
+	parseReviewPreferencesFromRoot,
+	parseTrackChangesFromRoot,
+} from './settings';
 import { parsePageBackground } from './page-background';
 import { parseRunStyleCatalog } from './character-styles';
 import { readLatentStyles } from './latent-styles';
 import { parseTableStyleCatalog } from './table-styles';
-import { parseTheme, parseColorSchemeMapping } from './theme';
+import { parseTheme, parseColorSchemeMapping, parseColorSchemeMappingFromRoot } from './theme';
 import { readWordThemeMedia } from './theme-media';
 
 const px = (twips: string | undefined, fallback: number): number =>
@@ -102,11 +106,13 @@ export async function readPackage(
 	const relsFile = zip.file('word/_rels/document.xml.rels');
 	const contentTypesFile = zip.file('[Content_Types].xml');
 	const mediaParts = new Set(Object.keys(zip.files).filter((name) => !zip.files[name]!.dir));
+	const [relsXml, contentTypesXml] = await Promise.all([
+		relsFile ? relsFile.async('string') : Promise.resolve(undefined),
+		contentTypesFile ? contentTypesFile.async('string') : Promise.resolve(undefined),
+	]);
 	const drawings: DrawingContext = {
-		rels: parseRelationships(relsFile ? await relsFile.async('string') : undefined),
-		contentTypes: parseContentTypes(
-			contentTypesFile ? await contentTypesFile.async('string') : undefined,
-		),
+		rels: parseRelationships(relsXml),
+		contentTypes: parseContentTypes(contentTypesXml),
 		mediaParts,
 	};
 	const schemaWarnings: string[] = [];
@@ -187,19 +193,27 @@ export async function readPackage(
 	}
 	const themeFile = zip.file(documentPartPath(drawings.rels, 'theme', 'word/theme/theme1.xml'));
 	const settingsXml = await zip.file('word/settings.xml')?.async('string');
+	const settingsRoot = settingsXml ? parseXml(settingsXml).documentElement : null;
 	if (themeFile) {
 		model.theme = await readWordThemeMedia(
 			zip,
 			themeFile.name,
 			parseTheme(await themeFile.async('string')),
 		);
-		const themeSettingsXml = await zip
-			.file(documentPartPath(drawings.rels, 'settings', 'word/settings.xml'))
-			?.async('string');
-		if (themeSettingsXml) {
-			model.theme.colorMapping = withParseWarnings(schemaWarnings, () =>
-				parseColorSchemeMapping(themeSettingsXml),
-			);
+		const themeSettingsPath = documentPartPath(drawings.rels, 'settings', 'word/settings.xml');
+		if (themeSettingsPath === 'word/settings.xml') {
+			if (settingsRoot) {
+				model.theme.colorMapping = withParseWarnings(schemaWarnings, () =>
+					parseColorSchemeMappingFromRoot(settingsRoot),
+				);
+			}
+		} else {
+			const themeSettingsXml = await zip.file(themeSettingsPath)?.async('string');
+			if (themeSettingsXml) {
+				model.theme.colorMapping = withParseWarnings(schemaWarnings, () =>
+					parseColorSchemeMapping(themeSettingsXml),
+				);
+			}
 		}
 		model.warnings.push(
 			'Theme colors and fonts resolve for rendering through a separate layer; direct theme references are preserved and never flattened onto runs. Theme tint and shade quantization is approximate.',
@@ -228,7 +242,11 @@ export async function readPackage(
 		model.warnings.push(
 			'Table grid widths, merges, borders, shading, cell alignment/margins and table style conditional formatting resolve for rendering; row/column fragmentation and full table-style precedence are not modeled.',
 		);
-	const parts = await parseDocumentParts(zip, body, blocks, drawings);
+	const parts = await parseDocumentParts(zip, body, blocks, drawings, {
+		...(relsXml !== undefined ? { relsXml } : {}),
+		...(settingsXml !== undefined ? { settingsXml } : {}),
+		settingsRoot,
+	});
 	model.sections = parts.sections;
 	if (parts.compatibilityMode !== undefined) model.compatibilityMode = parts.compatibilityMode;
 	if (parts.overrideTableStyleFontSizeAndJustification !== undefined)
@@ -285,13 +303,15 @@ export async function readPackage(
 			'Comment ranges are modeled at run granularity (they may span paragraphs); a range edge outside any run, such as around an empty paragraph or a table, moves to the nearest commented text when that paragraph is edited.',
 		);
 	}
-	if (settingsXml) {
-		model.trackChanges = parseTrackChangesSetting(settingsXml);
-		const tabStop = parseTwips(
-			getW(first(parseXml(settingsXml).documentElement, 'defaultTabStop'), 'val'),
-		);
+	if (settingsRoot) {
+		model.trackChanges = parseTrackChangesFromRoot(settingsRoot);
+		const tabStop = parseTwips(getW(first(settingsRoot, 'defaultTabStop'), 'val'));
 		if (tabStop && tabStop > 0) model.defaultTabStopTwips = tabStop;
-		Object.assign(model, parseReviewPreferences(settingsXml), parseFormSettings(settingsXml));
+		Object.assign(
+			model,
+			parseReviewPreferencesFromRoot(settingsRoot),
+			parseFormSettingsFromRoot(settingsRoot),
+		);
 		const warning = model.protection?.enforced && protectionWarning(model.protection.edit);
 		if (warning) model.warnings.push(warning);
 	}
@@ -334,9 +354,16 @@ export async function readPackage(
 	for (const bullet of Object.values(model.numberingCatalog?.pictureBullets ?? {}))
 		imagePartNames.add(bullet.partName);
 	const media = new Map<string, Uint8Array>();
-	for (const partName of imagePartNames) {
-		const part = zip.file(partName);
-		if (part) media.set(partName, await part.async('uint8array'));
+	if (imagePartNames.size > 0) {
+		const entries = await Promise.all(
+			[...imagePartNames].map(async (partName) => {
+				const part = zip.file(partName);
+				return part ? ([partName, await part.async('uint8array')] as const) : undefined;
+			}),
+		);
+		for (const entry of entries) {
+			if (entry) media.set(entry[0], entry[1]);
+		}
 	}
 	const context: PackageContext = {
 		original,

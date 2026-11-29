@@ -159,13 +159,14 @@ export function runStylesPlugin(
 				const model = getModel();
 				const mode = getMode();
 				const inputs = [
-					model,
 					model.characterStyles,
 					model.paragraphStyles,
 					model.theme,
 					model.fontFallbacks,
 					model.tableStyles,
 					model.overrideTableStyleFontSizeAndJustification,
+					model.latentStyles,
+					model.usesImplicitNormalStyle,
 					mode,
 				];
 				const cached = cache.get(state.doc, inputs);

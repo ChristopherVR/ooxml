@@ -32,7 +32,9 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 	let context: CanvasRenderingContext2D | null | undefined;
 	let reference: ReferenceTextMeasurer | undefined;
 	const widthCache = new Map<string, number>();
+	const unitWidthCache = new Map<string, number>();
 	const metricCache = new Map<string, { ascent: number; height: number }>();
+	const stackCache = new Map<string, string>();
 	const fallback = createFakeMeasurer();
 	const ctx = (): CanvasRenderingContext2D | null => {
 		if (context !== undefined) return context;
@@ -51,19 +53,32 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 	// measures 11 pt (14.6667 px) at 14.66 px (#445).
 	const measure = (c: CanvasRenderingContext2D) =>
 		(reference ??= createReferenceTextMeasurer(c, document));
+	const fontStack = (font: LayoutFontSpec) => {
+		const stackKey = font.fallback ? `${font.family}\u0000${font.fallback}` : font.family;
+		let stack = stackCache.get(stackKey);
+		if (stack === undefined) {
+			stack = cssFontStack(font.family, font.fallback);
+			if (stackCache.size >= 256) stackCache.delete(stackCache.keys().next().value!);
+			stackCache.set(stackKey, stack);
+		}
+		return stack;
+	};
 	const fontString = (font: LayoutFontSpec, sizePx = font.sizePx) =>
-		`${font.italic && (options.drawnWidths || !usesSyntheticItalic(font.family, font.bold, font.italic)) ? 'italic ' : ''}${font.bold ? 'bold ' : ''}${sizePx}px ${cssFontStack(font.family, font.fallback)}`;
+		`${font.italic && (options.drawnWidths || !usesSyntheticItalic(font.family, font.bold, font.italic)) ? 'italic ' : ''}${font.bold ? 'bold ' : ''}${sizePx}px ${fontStack(font)}`;
 	const metricsOf = (c: CanvasRenderingContext2D, font: LayoutFontSpec) => {
 		// Measure a reference size once per face. Canvas rounds the ascender and descender
 		// separately and doesn't include the font's line gap; the span's line box does. That gap is
 		// the typographic one for a font with USE_TYPO_METRICS, split above and below the text, and
 		// otherwise the hhea leading the Windows metrics leave out, which Word puts all above the
 		// ascent (#382: Times New Roman and Arial first lines sat up to 1.6 pt high with it split).
-		const key = fontString(font, REFERENCE_FONT_PX);
-		const cached = metricCache.get(key);
+		const faceKey = `${font.family}\u0000${font.fallback ?? ''}\u0000${font.bold ? 1 : 0}${font.italic ? 1 : 0}`;
+		const cached = metricCache.get(faceKey);
 		if (cached) return cached;
+		const key = fontString(font, REFERENCE_FONT_PX);
+		const prevFont = c.font;
 		c.font = key;
 		const measured = c.measureText('Mg');
+		if (prevFont) c.font = prevFont;
 		// Firefox draws the reference size at 2000 px.
 		const referencePx = measure(c).referencePx;
 		const ascent = measured.fontBoundingBoxAscent ?? referencePx * 0.95;
@@ -88,7 +103,7 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 			height: height / referencePx,
 		};
 		if (metricCache.size >= 256) metricCache.delete(metricCache.keys().next().value!);
-		metricCache.set(key, metrics);
+		metricCache.set(faceKey, metrics);
 		return metrics;
 	};
 	const measurer: TextMeasurer = {
@@ -103,20 +118,40 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 						sum + measurer.widthOf(run.text, { ...font, sizePx: run.sizePx, smallCaps: false }),
 					0,
 				);
-			const key = `${fontString(font)}\u0000${font.kerning ?? 'auto'}\u0000${font.ligatures ?? 'auto'}\u0000${font.smallCaps ?? false}\u0000${text}`;
+			const kerning = font.kerning ?? 'auto';
+			const ligatures = font.ligatures ?? 'auto';
+			if (!options.drawnWidths) {
+				// Width per px is independent of sizePx, so caching it reuses measurements across sizes.
+				const unitKey = `${font.family}\u0000${font.fallback ?? ''}\u0000${font.bold ? 1 : 0}${font.italic ? 1 : 0}\u0000${kerning}\u0000${ligatures}\u0000${text}`;
+				let perPx = unitWidthCache.get(unitKey);
+				if (perPx === undefined) {
+					const shaping = {
+						kerning,
+						// Word joins no ligatures unless a run asks for them (w14:ligatures, #444).
+						ligatures:
+							font.ligatures === undefined || font.ligatures === 'none'
+								? 'none'
+								: ligatureCss(font.ligatures),
+					} as const;
+					perPx = measure(c).widthPerPx(text, (sizePx) => fontString(font, sizePx), shaping);
+					if (unitWidthCache.size >= 20000)
+						unitWidthCache.delete(unitWidthCache.keys().next().value!);
+					unitWidthCache.set(unitKey, perPx);
+				}
+				return perPx * font.sizePx;
+			}
+			const key = `${font.family}\u0000${font.fallback ?? ''}\u0000${font.sizePx}\u0000${font.bold ? 1 : 0}${font.italic ? 1 : 0}\u0000${kerning}\u0000${ligatures}\u0000${text}`;
 			const cached = widthCache.get(key);
 			if (cached !== undefined) return cached;
 			const shaping = {
-				kerning: font.kerning ?? 'auto',
+				kerning,
 				// Word joins no ligatures unless a run asks for them (w14:ligatures, #444).
 				ligatures:
 					font.ligatures === undefined || font.ligatures === 'none'
 						? 'none'
 						: ligatureCss(font.ligatures),
 			} as const;
-			const width = options.drawnWidths
-				? measure(c).widthAt(text, fontString(font), shaping)
-				: measure(c).widthPerPx(text, (sizePx) => fontString(font, sizePx), shaping) * font.sizePx;
+			const width = measure(c).widthAt(text, fontString(font), shaping);
 			if (widthCache.size >= 20000) widthCache.delete(widthCache.keys().next().value!);
 			widthCache.set(key, width);
 			return width;

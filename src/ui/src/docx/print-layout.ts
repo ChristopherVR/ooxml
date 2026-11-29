@@ -482,6 +482,8 @@ export interface PrintLayoutOptions {
 	measurer?: TextMeasurer;
 	/** Joined paragraphs whose displayed offsets are different from the source document. */
 	readOnlyParagraphs?: ReadonlySet<string>;
+	/** Skip initial `show(0)` when the caller immediately positions the visible page window. */
+	deferInitialShow?: boolean;
 }
 
 /** What pictures and text on a page are drawn with. */
@@ -600,7 +602,7 @@ export function renderPrintLayout(
 			};
 		});
 	});
-	window.show(0);
+	if (!options.deferInitialShow) window.show(0);
 	return {
 		element: container,
 		pageCount: result.pages.length,

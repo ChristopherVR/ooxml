@@ -16,6 +16,7 @@ import { collectInlineSlots, replaceableInlineChildren } from './inline-slots';
 import type { RelationshipAllocator } from './relationship-allocator';
 import { runsToWriteAnew } from './run-segmentation';
 import { writeParagraphMark } from './write-paragraph-mark';
+import { deepEqual } from './deep-equal';
 
 export { setAttribute } from './write-paragraph-mark';
 
@@ -34,7 +35,7 @@ export function writeParagraphImpl(
 	};
 	const sameRanges =
 		continuationKey(continuation) === continuationKey(spans?.original.get(paragraph.id));
-	if (base && sameRanges && JSON.stringify(paragraph) === JSON.stringify(base)) return node;
+	if (base && sameRanges && deepEqual(paragraph, base)) return node;
 	const layout = collectInlineSlots(node);
 	if (!layout)
 		throw new Error(

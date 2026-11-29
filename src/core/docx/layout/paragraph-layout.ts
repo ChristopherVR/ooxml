@@ -283,6 +283,23 @@ function measureParagraph(
 	 * Pair adjustments belong to the advance of the glyph on their left. A word can
 	 * kern across a paint-only run boundary, including its pair with a neighboring space.
 	 */
+	const pairKernCache = new Map<string, number>();
+	const lastChar = (raw: string): string => {
+		const text = raw.includes('\u00ad') || raw.includes('\u2011') ? visibleHyphenText(raw) : raw;
+		const len = text.length;
+		if (len === 0) return '';
+		const lastCode = text.charCodeAt(len - 1);
+		if (lastCode >= 0xdc00 && lastCode <= 0xdfff && len >= 2) return text.slice(len - 2);
+		return text.charAt(len - 1);
+	};
+	const firstChar = (raw: string): string => {
+		const text = raw.includes('\u00ad') || raw.includes('\u2011') ? visibleHyphenText(raw) : raw;
+		const len = text.length;
+		if (len === 0) return '';
+		const firstCode = text.charCodeAt(0);
+		if (firstCode >= 0xd800 && firstCode <= 0xdbff && len >= 2) return text.slice(0, 2);
+		return text.charAt(0);
+	};
 	const kernAfter = (index: number): number => {
 		const token = tokens[index];
 		const next = tokens[index + 1];
@@ -291,13 +308,13 @@ function measureParagraph(
 			(next?.kind !== 'word' && next?.kind !== 'space')
 		)
 			return 0;
+		const font = fonts[token.runIndex];
+		if (!font || font.kerning !== 'normal') return 0;
 		const joinsRuns = token.runIndex !== next.runIndex;
 		const joinsWord = joinsRuns && next.kind === 'word' && next.glue === 'word';
 		if (token.kind === next.kind && !joinsWord) return 0;
 		const run = paragraph.runs[token.runIndex];
-		const font = fonts[token.runIndex];
-		if (font?.kerning !== 'normal' || !run || run.synthetic || run.marker || run.contentControlTag)
-			return 0;
+		if (!run || run.synthetic || run.marker || run.contentControlTag) return 0;
 		const scale = effectiveTextScalePercent(run.textScalePercent);
 		if (joinsRuns) {
 			const rightRun = paragraph.runs[next.runIndex];
@@ -313,11 +330,24 @@ function measureParagraph(
 			)
 				return 0;
 		}
-		const left = [...visibleHyphenText(token.text)].at(-1);
-		const right = [...visibleHyphenText(next.text)][0];
-		return (pairKerningPx(measurer, font, left ?? '', right ?? '') * scale) / 100;
+		const left = lastChar(token.text);
+		const right = firstChar(next.text);
+		if (!left || !right) return 0;
+		const cacheKey = `${token.runIndex}\0${left}\0${right}`;
+		let pairPx = pairKernCache.get(cacheKey);
+		if (pairPx === undefined) {
+			pairPx = pairKerningPx(measurer, font, left, right);
+			pairKernCache.set(cacheKey, pairPx);
+		}
+		return (pairPx * scale) / 100;
 	};
-	const widths = tokens.map((token, index) => tokenWidth(token) + kernAfter(index));
+	const kerns = new Float64Array(tokens.length);
+	const widths: number[] = new Array(tokens.length);
+	for (let i = 0; i < tokens.length; i++) {
+		const k = kernAfter(i);
+		kerns[i] = k;
+		widths[i] = tokenWidth(tokens[i]!) + k;
+	}
 	const ends = new Set(['tab', 'lineBreak', 'pageBreak', 'columnBreak']);
 	const beforeStart = tokens[startIndex - 1]?.kind;
 	let keepLeadingSpaces =
@@ -475,8 +505,9 @@ function measureParagraph(
 		tokenCursor = wordPosition(index, wordToken, split.resumeOffset);
 		flushLine(false, undefined, split.automatic);
 		resumeWord(index, split.resumeOffset);
-		widths[index] =
-			tokenWidth(expectDefined(tokens[index], 'resumed word token')) + kernAfter(index);
+		const resumedKern = kernAfter(index);
+		kerns[index] = resumedKern;
+		widths[index] = tokenWidth(expectDefined(tokens[index], 'resumed word token')) + resumedKern;
 		return true;
 	}
 
@@ -747,13 +778,15 @@ function measureParagraph(
 					tokenIndex--;
 					continue;
 				}
-				width = advance = tokenWidth(token) + kernAfter(tokenIndex);
+				const updatedKern = kernAfter(tokenIndex);
+				kerns[tokenIndex] = updatedKern;
+				width = advance = tokenWidth(token) + updatedKern;
 				widths[tokenIndex] = width;
 			}
 		}
 		if (token.kind === 'space' && placed.length === 0 && !keepLeadingSpaces) continue;
 		if (!placed.length) firstToken = wordPosition(tokenIndex, token);
-		const kernAfterPx = kernAfter(tokenIndex);
+		const kernAfterPx = kerns[tokenIndex] ?? 0;
 		placed.push({
 			token,
 			widthPx: width,

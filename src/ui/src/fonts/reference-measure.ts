@@ -70,10 +70,25 @@ export function createReferenceTextMeasurer(
 	// Whether `optimizeSpeed` drops ligatures in this engine, once a face has shown it either way.
 	let canvasDropsLigatures: boolean | undefined;
 	const faces = new Map<string, boolean>();
+	const hasFontKerning = 'fontKerning' in context;
+	const hasTextRendering = 'textRendering' in context;
+	let lastFont: string | undefined;
+	let lastKerning: string | undefined;
+	let lastTextRendering: string | undefined;
 	const canvasWidth = (text: string, font: string, kerning: string, noLigatures: boolean) => {
-		context.font = font;
-		if ('fontKerning' in context) context.fontKerning = kerning;
-		if ('textRendering' in context) context.textRendering = noLigatures ? 'optimizeSpeed' : 'auto';
+		if (lastFont !== font) {
+			context.font = font;
+			lastFont = font;
+		}
+		if (hasFontKerning && lastKerning !== kerning) {
+			context.fontKerning = kerning;
+			lastKerning = kerning;
+		}
+		const rendering = noLigatures ? 'optimizeSpeed' : 'auto';
+		if (hasTextRendering && lastTextRendering !== rendering) {
+			context.textRendering = rendering;
+			lastTextRendering = rendering;
+		}
 		return context.measureText(text).width;
 	};
 	const spanWidth = (text: string, font: string, options: ReferenceMeasureOptions) => {

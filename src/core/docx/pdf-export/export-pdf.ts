@@ -299,7 +299,10 @@ export async function exportDocxPdf(
 		(message) => report.note(message),
 		options.now,
 	);
-	const stories = layout.pages.map((_, index) => placeStories(index));
+	const selectedSet = indices.length === layout.pages.length ? undefined : new Set(indices);
+	const stories = layout.pages.map((_, index) =>
+		!selectedSet || selectedSet.has(index) ? placeStories(index) : [],
+	);
 	const marks = pageMarks(projected.model, layout.pages);
 	const graphics = storyGraphics(stories, mode);
 	const text = new DocxPdfText(

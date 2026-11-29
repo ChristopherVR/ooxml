@@ -142,6 +142,7 @@ export function createPrintLayoutController(
 		pinnedPage = undefined;
 		handle = renderPrintLayout(result, pictureUrl, {
 			virtual: pages.length > 10,
+			deferInitialShow: pages.length > 10,
 			model,
 			measurer,
 			readOnlyParagraphs: joined,
