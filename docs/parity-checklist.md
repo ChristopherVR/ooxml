@@ -731,18 +731,17 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       out narrower in Print Layout than in Word, so a long word breaks inside the cell and the end
       tags are clipped at the cell edge (`block-content-control-tags.docx` against Word's PDF).
 - [ ] **P3** Word breaks a line without the tags that follow an untagged content control and then
-      draws the overfull line compressed; the layout breaks those lines as Word does, but the
-      compression is a fitted model (`docx/layout/tag-line-compress.ts`: glyphs within 3 pt, line
-      ends within 1.5 pt of Word's). Word's own rule is not found: its 1/600 inch glyph advances
-      lose 1 to 5 units each, more on spaces, by amounts that are not uniform along a line, and its
-      lines end 0.5 to 1.0 pt past the margin, not at a fixed overshoot (#415). Measured on 40
-      Arial 11 pt lines with the right indent stepped by 5 twips (`analysis-415-v2/q1`): the whole
-      line is compressed, not only the text after the tags; its end moves 2 rows with each step, so
-      the cut follows the available width exactly; each run's letters lose a whole number of rows
-      (3 in the runs before the tags, 4 in the filler) and its spaces 9 or 10, on top of the 1/600
-      inch advances Word uses uncompressed (#382); and what is left is taken one row a glyph from
-      the line's end backwards (the run losing one row more grows by one "o " pair per step). The
-      per-run cut is not explained yet.
+      draws the overfull line compressed; the layout breaks and compresses those lines by Word's
+      rule (`docx/layout/tag-line-compress.ts`, #415), measured on about 400 Word 16 lines (8 to
+      16 pt, run splits, letters of 20 to 77 rows, 1-twip steps, `analysis-415/r3`): the overflow
+      is the line's natural 1/600 inch width with the tags less the text width, so the line ends at
+      the margin; each space first gives up about a quarter of its width (0.20 to 0.26 by size,
+      the same at every overflow); then every glyph loses the same whole number of rows, whatever
+      its width, glyph or run (splitting runs changes nothing); and the rows left over are taken
+      one a glyph from the line's end backwards. Glyphs are within 1.5 pt of Word's and line ends
+      within 1 pt (`export-pdf-word-tags.test.ts`). Open: the exact space share, and Word's one-row
+      ripples (its positions follow a fine running cut, so single glyphs shift a row), which also
+      need Word's own 1/600 inch advances (#382).
 - [x] **P2** Hyperlinks to http, https, mailto, tel and ftp targets open on Ctrl+click, as in Word;
       script and disguised schemes are refused (`docx/hyperlink.test.ts`).
 - [x] **P1** AutoCorrect and AutoFormat as you type: smart quotes, automatic bulleted and numbered

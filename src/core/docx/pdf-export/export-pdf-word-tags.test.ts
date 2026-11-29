@@ -30,18 +30,19 @@ describe('tags after an untagged content control (#415)', async () => {
 		);
 	});
 
-	it("puts each text glyph within 3 pt of Word's and ends the line like Word", () => {
+	it("puts each text glyph within 1.5 pt of Word's and ends the line like Word", () => {
 		const errors = word.flatMap((line, index) =>
 			line.x.map((x, glyph) => Math.abs(ours[index]!.x[glyph]! - x)),
 		);
-		expect(Math.max(...errors)).toBeLessThanOrEqual(3);
-		// Word compresses an overfull line so that it ends 0.7 pt past the margin (x = 525.15).
+		expect(Math.max(...errors)).toBeLessThanOrEqual(1.5);
+		// Word compresses an overfull line to end at the margin, the cut spread evenly over its glyphs
+		// in 1/600 inch rows with the rows left over taken from its end.
 		const ends = word
 			.filter((line) => line.font.includes('Arial') && line.x.at(-1)! > 505)
 			.map((line) => [line, ours[word.indexOf(line)]!] as const);
 		expect(ends.length).toBeGreaterThan(40);
 		for (const [theirs, mine] of ends)
-			expect(Math.abs(mine.x.at(-1)! - theirs.x.at(-1)!)).toBeLessThanOrEqual(1.5);
+			expect(Math.abs(mine.x.at(-1)! - theirs.x.at(-1)!)).toBeLessThanOrEqual(1);
 	});
 });
 
