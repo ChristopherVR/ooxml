@@ -78,9 +78,15 @@ describe('content types', () => {
 		expect(parseContentTypes(undefined).overrides.size).toBe(0);
 	});
 
-	it('matches Override part names ASCII case-insensitively', () => {
+	it('matches Override part names ASCII case-insensitively and tracks map mutations', () => {
 		const types = parseContentTypes(XML);
 		expect(contentTypeForPart(types, 'WORD/Document.XML')).toBe('main+xml');
+		types.overrides.set('/word/styles.xml', 'styles+xml');
+		expect(contentTypeForPart(types, 'WORD/STYLES.XML')).toBe('styles+xml');
+		types.overrides.delete('/word/document.xml');
+		expect(contentTypeForPart(types, 'WORD/Document.XML')).toBe('application/xml');
+		types.overrides.clear();
+		expect(contentTypeForPart(types, 'WORD/STYLES.XML')).toBe('application/xml');
 	});
 
 	it('takes the extension from the last segment only', () => {

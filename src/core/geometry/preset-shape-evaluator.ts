@@ -9,7 +9,8 @@
  * output is byte-compatible with the existing custom-geometry pipeline.
  */
 
-import { evaluateGuides } from './guide-formula-api';
+import { compileGuides, evaluateCompiledGuides } from './guide-formula-api';
+import type { CompiledGuide } from './guide-formula-eval';
 import { evaluateFormula, parseFormula, resolveOperand } from './guide-formula-eval';
 import { ooxmlArcToSvg } from './ooxml-arc';
 import type { PresetShapeGeometryDefinition } from './preset-shape-definitions-table';
@@ -58,51 +59,80 @@ export interface PresetShapeEvaluationResult {
 // Internals
 // ---------------------------------------------------------------------------
 
-/**
- * Resolve a single guide token (numeric literal or guide name) plus
- * arithmetic-style suffixes the spec sometimes emits inline (rare in
- * `pathLst` coordinates but tolerated here for safety).
- */
-function resolveToken(token: string, vars: Map<string, number>): number {
-	const trimmed = token.trim();
-	if (trimmed === '') {
-		return 0;
+const compiledPresetGuides = new WeakMap<PresetShapeGeometryDefinition, readonly CompiledGuide[]>();
+const EMPTY_COMPILED_GUIDES: readonly CompiledGuide[] = [];
+let lowercasePresetMap: Map<string, PresetShapeGeometryDefinition> | undefined;
+
+const MAX_PRESET_EVAL_CACHE = 1024;
+const presetEvalCache = new Map<string, PresetShapeEvaluationResult>();
+
+function presetCacheKey(
+	name: string,
+	w: number,
+	h: number,
+	adjustments?: Record<string, number>,
+): string {
+	if (!adjustments) return `${name}\0${w}\0${h}`;
+	const keys = Object.keys(adjustments);
+	if (keys.length === 0) return `${name}\0${w}\0${h}`;
+	if (keys.length === 1) {
+		const k = keys[0]!;
+		const v = adjustments[k];
+		return v !== undefined && Number.isFinite(v)
+			? `${name}\0${w}\0${h}\0${k}=${v}`
+			: `${name}\0${w}\0${h}`;
 	}
-	// Numeric literal first
-	const num = Number(trimmed);
-	if (Number.isFinite(num)) {
-		return num;
+	keys.sort();
+	let out = `${name}\0${w}\0${h}`;
+	for (let i = 0; i < keys.length; i++) {
+		const k = keys[i]!;
+		const v = adjustments[k];
+		if (v !== undefined && Number.isFinite(v)) out += `\0${k}=${v}`;
 	}
-	return resolveOperand(trimmed, vars);
+	return out;
+}
+
+function cloneEvalResult(cached: PresetShapeEvaluationResult): PresetShapeEvaluationResult {
+	const paths: PresetSubpathResult[] = new Array(cached.paths.length);
+	for (let i = 0; i < cached.paths.length; i++) {
+		const p = cached.paths[i]!;
+		paths[i] = { d: p.d, fill: p.fill, stroke: p.stroke };
+	}
+	return {
+		svgPath: cached.svgPath,
+		textRect: cached.textRect ? { ...cached.textRect } : undefined,
+		paths,
+		fillNone: cached.fillNone,
+	};
+}
+
+function getCompiledPresetGuides(def: PresetShapeGeometryDefinition): readonly CompiledGuide[] {
+	if (!def.gdLst || def.gdLst.length === 0) return EMPTY_COMPILED_GUIDES;
+	let cached = compiledPresetGuides.get(def);
+	if (!cached) {
+		cached = compileGuides(def.gdLst);
+		compiledPresetGuides.set(def, cached);
+	}
+	return cached;
 }
 
 /**
- * Build the initial guide context used to evaluate a preset shape's
- * `gdLst`. Seeds:
- *  - width / height (`w`, `h`)
- *  - standard position guides (`l`, `t`, `r`, `b`, `hc`, `vc`, `wd2`, `hd2`)
- *  - short-side guides (`ss`, `ssd2`, `ssd4`, `ssd6`, `ssd8`, `ssd16`, `ssd32`)
- *    plus the rest of the divisor family handled by `createBuiltinVariables`.
- *  - the preset's `avLst` defaults, then any `adjustments` overrides.
+ * Resolve a single guide token (numeric literal or guide name).
  */
-function buildAdjustmentMap(
-	def: PresetShapeGeometryDefinition,
-	adjustments?: Record<string, number>,
-): Map<string, number> {
-	const adj = new Map<string, number>();
-	if (def.avLst) {
-		for (const [name, value] of Object.entries(def.avLst)) {
-			adj.set(name, value);
-		}
+function resolveToken(token: string, vars: Map<string, number>): number {
+	if (token === '') {
+		return 0;
 	}
-	if (adjustments) {
-		for (const [name, value] of Object.entries(adjustments)) {
-			if (Number.isFinite(value)) {
-				adj.set(name, value);
-			}
-		}
+	const fast = vars.get(token);
+	if (fast !== undefined) {
+		return fast;
 	}
-	return adj;
+	const trimmed =
+		token.charCodeAt(0) <= 32 || token.charCodeAt(token.length - 1) <= 32 ? token.trim() : token;
+	if (trimmed === '') {
+		return 0;
+	}
+	return resolveOperand(trimmed, vars);
 }
 
 // ---------------------------------------------------------------------------
@@ -122,13 +152,14 @@ export function lookupPresetShape(name: string): PresetShapeGeometryDefinition |
 	if (direct) {
 		return direct;
 	}
-	const lower = name.toLowerCase();
-	for (const key of Object.keys(PRESET_SHAPE_GEOMETRY_TABLE)) {
-		if (key.toLowerCase() === lower) {
-			return PRESET_SHAPE_GEOMETRY_TABLE[key];
+	if (!lowercasePresetMap) {
+		lowercasePresetMap = new Map();
+		for (const key of Object.keys(PRESET_SHAPE_GEOMETRY_TABLE)) {
+			const def = PRESET_SHAPE_GEOMETRY_TABLE[key];
+			if (def) lowercasePresetMap.set(key.toLowerCase(), def);
 		}
 	}
-	return undefined;
+	return lowercasePresetMap.get(name.toLowerCase());
 }
 
 /**
@@ -164,9 +195,18 @@ export function evaluatePresetShape(
 	const w = Number.isFinite(width) && width > 0 ? width : 0;
 	const h = Number.isFinite(height) && height > 0 ? height : 0;
 
-	const adj = buildAdjustmentMap(def, adjustments);
-	const guides = (def.gdLst ?? []).map((g) => ({ name: g.name, formula: g.formula }));
-	const vars = evaluateGuides(guides, { w, h }, adj);
+	const cacheKey = presetCacheKey(name, w, h, adjustments);
+	const cached = presetEvalCache.get(cacheKey);
+	if (cached) {
+		return cloneEvalResult(cached);
+	}
+
+	const vars = evaluateCompiledGuides(
+		getCompiledPresetGuides(def),
+		{ w, h },
+		def.avLst,
+		adjustments,
+	);
 
 	const paths: PresetSubpathResult[] = [];
 	for (const path of def.pathLst) {
@@ -300,5 +340,10 @@ export function evaluatePresetShape(
 		};
 	}
 
-	return { svgPath, textRect, paths, fillNone };
+	const result: PresetShapeEvaluationResult = { svgPath, textRect, paths, fillNone };
+	if (presetEvalCache.size >= MAX_PRESET_EVAL_CACHE) {
+		presetEvalCache.clear();
+	}
+	presetEvalCache.set(cacheKey, result);
+	return cloneEvalResult(result);
 }

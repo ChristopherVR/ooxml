@@ -10,13 +10,29 @@
 export const MEDIA_TYPES_ITEM = '[Content_Types].xml';
 
 /** Maps A-Z only. `toLowerCase` also folds non-ASCII letters, which OPC keeps distinct. */
-export const asciiLowerCase = (value: string): string =>
-	value.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+export function asciiLowerCase(value: string): string {
+	let firstUpper = -1;
+	for (let i = 0; i < value.length; i++) {
+		const code = value.charCodeAt(i);
+		if (code >= 65 && code <= 90) {
+			firstUpper = i;
+			break;
+		}
+	}
+	if (firstUpper < 0) return value;
+	let out = value.slice(0, firstUpper);
+	for (let i = firstUpper; i < value.length; i++) {
+		const code = value.charCodeAt(i);
+		out += code >= 65 && code <= 90 ? String.fromCharCode(code + 32) : value.charAt(i);
+	}
+	return out;
+}
 
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 
 /** Un-percent-encodes non-ASCII characters; octets that are not UTF-8 stay encoded. */
 function decodeNonAscii(name: string): string {
+	if (!name.includes('%')) return name;
 	return name.replace(/(?:%[89a-f][0-9a-f])+/gi, (encoded) => {
 		const octets = encoded.slice(1).split('%');
 		try {

@@ -108,6 +108,77 @@ function resolveLimits(limits: ZipLimits): Resolved {
 	};
 }
 
+const utf8IgnoreBom = new TextDecoder('utf-8', { ignoreBOM: true });
+
+function inflateEntryResolved(
+	entry: JSZip.JSZipObject,
+	alreadyRead: number,
+	r: Resolved,
+): Promise<{ bytes: Uint8Array; owned: boolean }> {
+	const declared = declaredEntrySize(entry);
+	const stream = (entry as unknown as InternalStream).internalStream('uint8array');
+	return new Promise((resolve, reject) => {
+		const chunks: Uint8Array[] = [];
+		let size = 0;
+		let stopped = false;
+		const fail = (error: Error): void => {
+			if (stopped) return;
+			stopped = true;
+			chunks.length = 0;
+			stream.pause();
+			reject(error);
+		};
+		stream.on('data', (chunk) => {
+			if (stopped) {
+				stream.pause();
+				return;
+			}
+			size += chunk.byteLength;
+			if (size > declared || size > r.maxEntryBytes) {
+				fail(
+					r.fail(
+						`${r.label} part ${entry.name} inflates past its declared size`,
+						r.maxEntryBytes,
+						size > declared ? 'declaredSize' : 'maxEntryBytes',
+						size,
+					),
+				);
+				return;
+			}
+			if (alreadyRead + size > r.maxTotalBytes) {
+				fail(
+					r.fail(
+						`${r.label} package exceeds the ${mib(r.maxTotalBytes)} MiB uncompressed content limit`,
+						r.maxTotalBytes,
+						'maxTotalBytes',
+						alreadyRead + size,
+					),
+				);
+				return;
+			}
+			chunks.push(chunk);
+		});
+		stream.on('error', (error) => fail(error));
+		stream.on('end', () => {
+			if (stopped) return;
+			stopped = true;
+			if (chunks.length === 1 && chunks[0]) {
+				resolve({ bytes: chunks[0], owned: false });
+				return;
+			}
+			const out = new Uint8Array(size);
+			let offset = 0;
+			for (let i = 0; i < chunks.length; i++) {
+				const chunk = chunks[i]!;
+				out.set(chunk, offset);
+				offset += chunk.byteLength;
+			}
+			resolve({ bytes: out, owned: true });
+		});
+		stream.resume();
+	});
+}
+
 /**
  * Inflates one entry chunk by chunk, counting the bytes actually produced. Header sizes are
  * attacker-controlled, so the read is rejected as soon as the entry inflates past its declared
@@ -118,20 +189,7 @@ export async function inflateEntryGuarded(
 	alreadyRead: number,
 	limits: ZipLimits,
 ): Promise<Uint8Array> {
-	const chunks: Uint8Array[] = [];
-	let size = 0;
-	for await (const chunk of streamEntryGuarded(entry, alreadyRead, limits)) {
-		chunks.push(chunk);
-		size += chunk.byteLength;
-	}
-	if (chunks.length === 1 && chunks[0]) return chunks[0];
-	const out = new Uint8Array(size);
-	let offset = 0;
-	for (const chunk of chunks) {
-		out.set(chunk, offset);
-		offset += chunk.byteLength;
-	}
-	return out;
+	return (await inflateEntryResolved(entry, alreadyRead, resolveLimits(limits))).bytes;
 }
 
 /** Inflated chunks a stream may run ahead of its reader before it is paused. */
@@ -286,7 +344,7 @@ export function guardZip(zip: JSZip, limits: ZipLimits = {}): JSZip {
 		) => Promise<unknown>;
 		(entry as unknown as { async: unknown }).async = async (type: string, onUpdate?: unknown) => {
 			const previous = produced.get(entry.name) ?? 0;
-			const bytes = await inflateEntryGuarded(entry, total - previous, limits);
+			const { bytes, owned } = await inflateEntryResolved(entry, total - previous, r);
 			if (bytes.byteLength > previous) {
 				total += bytes.byteLength - previous;
 				produced.set(entry.name, bytes.byteLength);
@@ -296,9 +354,11 @@ export function guardZip(zip: JSZip, limits: ZipLimits = {}): JSZip {
 					return bytes;
 				case 'string':
 				case 'text':
-					return new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
+					return utf8IgnoreBom.decode(bytes);
 				case 'arraybuffer':
-					return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+					return owned && bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+						? bytes.buffer
+						: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
 				case 'base64':
 					return toBase64(bytes);
 				default:

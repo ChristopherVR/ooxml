@@ -15,8 +15,25 @@ export interface SvgPathToken {
 	values: number[];
 }
 
-const COMMANDS = 'MLHVCSQTAZ';
-const NUMBER_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/u;
+const NUMBER_RE = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/uy;
+const UNICODE_SPACE = /\s/u;
+
+function isCommandCode(code: number): boolean {
+	// Uppercase/lowercase M L H V C S Q T A Z
+	const upper = code >= 97 ? code - 32 : code;
+	return (
+		upper === 77 || // M
+		upper === 76 || // L
+		upper === 72 || // H
+		upper === 86 || // V
+		upper === 67 || // C
+		upper === 83 || // S
+		upper === 81 || // Q
+		upper === 84 || // T
+		upper === 65 || // A
+		upper === 90 // Z
+	);
+}
 
 /**
  * Split `d` into commands. A lenient read (the default) skips what is not a
@@ -27,33 +44,43 @@ export function tokenizeSvgPath(d: string, options?: { strict?: boolean }): SvgP
 	const strict = options?.strict === true;
 	const tokens: SvgPathToken[] = [];
 	let current: SvgPathToken | undefined;
+	let isArc = false;
+	const len = d.length;
 	let i = 0;
-	while (i < d.length) {
-		const ch = d.charAt(i);
-		if (ch === ',' || /\s/u.test(ch)) {
+	while (i < len) {
+		const code = d.charCodeAt(i);
+		// Comma (44) or ASCII whitespace (space 32, tab 9, LF 10, VT 11, FF 12, CR 13)
+		if (code === 44 || code === 32 || (code >= 9 && code <= 13)) {
 			i += 1;
 			continue;
 		}
-		if (COMMANDS.includes(ch.toUpperCase()) && /[a-z]/iu.test(ch)) {
+		if (code > 127 && UNICODE_SPACE.test(d.charAt(i))) {
+			i += 1;
+			continue;
+		}
+		if (((code >= 65 && code <= 90) || (code >= 97 && code <= 122)) && isCommandCode(code)) {
+			const ch = d.charAt(i);
 			current = { type: ch, values: [] };
+			isArc = code === 65 || code === 97;
 			tokens.push(current);
 			i += 1;
 			continue;
 		}
-		const position = current ? current.values.length % 7 : -1;
-		if (current?.type.toUpperCase() === 'A' && (position === 3 || position === 4)) {
-			if (ch === '0' || ch === '1') {
-				current.values.push(Number(ch));
+		if (isArc && current) {
+			const position = current.values.length % 7;
+			if ((position === 3 || position === 4) && (code === 48 || code === 49)) {
+				current.values.push(code - 48);
 				i += 1;
 				continue;
 			}
 		}
-		const match = NUMBER_RE.exec(d.slice(i));
+		NUMBER_RE.lastIndex = i;
+		const match = NUMBER_RE.exec(d);
 		if (!match || !current) {
 			if (strict) {
 				throw new SyntaxError(
 					current
-						? `Unexpected "${ch}" in SVG path at ${i}`
+						? `Unexpected "${d.charAt(i)}" in SVG path at ${i}`
 						: 'SVG path data must start with a command',
 				);
 			}

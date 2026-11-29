@@ -21,6 +21,7 @@ const DECLARATION = / xmlns:([A-Za-z_][\w.-]*)="([^"]*)"/g;
  * binds to another namespace is left alone, so no rebinding inside the fragment changes meaning.
  */
 export function stripDeclarations(xml: string, bindings: NamespaceBindings): string {
+	if (!xml.includes(' xmlns:')) return xml;
 	const conflicting = new Set<string>();
 	for (const [, prefix, uri] of xml.matchAll(DECLARATION))
 		if (prefix !== undefined && bindings.has(prefix) && bindings.get(prefix) !== uri)

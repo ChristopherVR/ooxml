@@ -6,18 +6,26 @@ export { children, elements, first, isElement, NS };
 export type { XmlElement };
 
 /** Reads an attribute by local name regardless of its prefix (`r:dm` and `dm` are the same here). */
+export function readAttributeByLocalName(
+	element: XmlElement | null | undefined,
+	name: string,
+): string | undefined {
+	if (!element) return undefined;
+	const direct = element.getAttribute(name);
+	if (direct !== null) return direct;
+	const attributes = element.attributes;
+	if (!attributes || attributes.length === 0) return undefined;
+	for (let index = 0; index < attributes.length; index++) {
+		const candidate = attributes.item(index);
+		if (candidate && candidate.prefix !== null && candidate.localName === name)
+			return candidate.value;
+	}
+	return undefined;
+}
+
+/** Reads an attribute by local name regardless of its prefix (`r:dm` and `dm` are the same here). */
 export function attributeReader(element: XmlElement | null | undefined): AttributeReader {
-	return (name) => {
-		if (!element) return undefined;
-		const direct = element.getAttribute(name);
-		if (direct !== null) return direct;
-		const attributes = element.attributes;
-		for (let index = 0; index < attributes.length; index++) {
-			const candidate = attributes.item(index);
-			if (candidate && candidate.localName === name) return candidate.value;
-		}
-		return undefined;
-	};
+	return (name) => readAttributeByLocalName(element, name);
 }
 
 /** A trimmed, non-empty attribute value. */
@@ -25,7 +33,7 @@ export function stringAttribute(
 	element: XmlElement | null | undefined,
 	name: string,
 ): string | undefined {
-	const value = attributeReader(element)(name)?.trim();
+	const value = readAttributeByLocalName(element, name)?.trim();
 	return value ? value : undefined;
 }
 
@@ -34,7 +42,9 @@ export function integerAttribute(
 	element: XmlElement | null | undefined,
 	name: string,
 ): number | undefined {
-	const parsed = Number.parseInt(attributeReader(element)(name) ?? '', 10);
+	const raw = readAttributeByLocalName(element, name);
+	if (raw === undefined) return undefined;
+	const parsed = Number.parseInt(raw, 10);
 	return Number.isFinite(parsed) ? parsed : undefined;
 }
 
@@ -43,7 +53,9 @@ export function booleanAttribute(
 	element: XmlElement | null | undefined,
 	name: string,
 ): boolean | undefined {
-	const value = attributeReader(element)(name)?.trim().toLowerCase();
+	const raw = readAttributeByLocalName(element, name);
+	if (raw === undefined) return undefined;
+	const value = raw.trim().toLowerCase();
 	if (value === '1' || value === 'true') return true;
 	if (value === '0' || value === 'false') return false;
 	return undefined;
@@ -53,10 +65,13 @@ export function booleanAttribute(
 export function descendants(root: XmlElement, local: string): XmlElement[] {
 	const result: XmlElement[] = [];
 	const visit = (node: XmlElement) => {
-		for (const child of Array.from(node.childNodes)) {
-			if (!isElement(child)) continue;
-			if (child.localName === local) result.push(child);
-			visit(child);
+		const nodes = node.childNodes;
+		for (let i = 0; i < nodes.length; i++) {
+			const child = nodes[i];
+			if (!child || child.nodeType !== 1) continue;
+			const el = child as XmlElement;
+			if (el.localName === local) result.push(el);
+			visit(el);
 		}
 	};
 	visit(root);

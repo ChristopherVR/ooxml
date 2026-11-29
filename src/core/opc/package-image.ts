@@ -12,6 +12,7 @@ import { relativePartTarget } from './clone-part-graph';
 import { ensureRelationship } from './package';
 import { RELATIONSHIP_TYPES } from './relationship-types';
 import { parseRelationships, relationshipsPartFor, resolvePartPath } from './relationships';
+import { declaredEntrySize } from './zip-limits';
 
 /** Raster and vector picture formats a DrawingML `a:blip` may name, by file extension. */
 export const PACKAGE_IMAGE_CONTENT_TYPES: Readonly<Record<string, string>> = {
@@ -62,8 +63,14 @@ export function decodeImageDataUrl(url: string): PackageImage | undefined {
 	}
 }
 
-const equalBytes = (a: Uint8Array, b: Uint8Array) =>
-	a.length === b.length && a.every((value, index) => value === b[index]);
+function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
+	const len = a.length;
+	if (len !== b.length) return false;
+	for (let i = 0; i < len; i++) {
+		if (a[i] !== b[i]) return false;
+	}
+	return true;
+}
 
 /** Adds `<Default Extension>` for the picture's extension unless one exists (string surgery). */
 async function ensureImageDefault(zip: JSZip, extension: string): Promise<void> {
@@ -102,8 +109,12 @@ export async function embedPackageImage(
 	const rels = parseRelationships(await zip.file(relsPath)?.async('string'));
 	for (const rel of rels.values()) {
 		if (rel.type !== RELATIONSHIP_TYPES.image || rel.mode === 'External') continue;
-		const existing = await zip.file(resolvePartPath(sourcePart, rel.target))?.async('uint8array');
-		if (existing && equalBytes(existing, image.bytes)) return rel.id;
+		const entry = zip.file(resolvePartPath(sourcePart, rel.target));
+		if (!entry) continue;
+		const declared = declaredEntrySize(entry);
+		if (declared > 0 && declared !== image.bytes.length) continue;
+		const existing = await entry.async('uint8array');
+		if (equalBytes(existing, image.bytes)) return rel.id;
 	}
 	const folder = mediaFolder.endsWith('/') ? mediaFolder : `${mediaFolder}/`;
 	const taken = new Set(Object.keys(zip.files).map((name) => name.toLowerCase()));

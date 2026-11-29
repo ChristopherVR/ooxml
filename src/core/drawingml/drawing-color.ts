@@ -128,13 +128,49 @@ function unappliedTransforms(color: DrawingColor, documentOrder = false): string
  * `transformOrder: 'document'` applies repeated transforms in XML order with fractional
  * intermediate channels, matching measured native Excel gradient stops.
  */
+function isSixHex(text: string, start: number): boolean {
+	if (text.length - start !== 6) return false;
+	for (let i = start; i < start + 6; i++) {
+		const c = text.charCodeAt(i);
+		const isDigit = c >= 48 && c <= 57;
+		const isUpper = c >= 65 && c <= 70;
+		const isLower = c >= 97 && c <= 102;
+		if (!isDigit && !isUpper && !isLower) return false;
+	}
+	return true;
+}
+
+function normalizeValidHex(raw: string): string | undefined {
+	const hasHash = raw.charCodeAt(0) === 35;
+	const start = hasHash ? 1 : 0;
+	if (!isSixHex(raw, start)) return undefined;
+	// Fast check if already #RRGGBB uppercase.
+	let hasLower = false;
+	for (let i = start; i < start + 6; i++) {
+		const c = raw.charCodeAt(i);
+		if (c >= 97 && c <= 102) {
+			hasLower = true;
+			break;
+		}
+	}
+	if (hasHash && !hasLower) return raw;
+	const body = hasHash ? raw.slice(1) : raw;
+	return `#${hasLower ? body.toUpperCase() : body}`;
+}
+
 export function resolveDrawingColor(
 	color: DrawingColor,
 	theme?: DrawingColorTheme,
 	options?: { hslRounding?: 'nearest' | 'halfDown'; transformOrder?: 'legacy' | 'document' },
 ): ResolvedDrawingColor | undefined {
 	const base = baseHex(color, theme);
-	const rgb = base ? hexToRgbChannels(base) : null;
+	if (!base) return undefined;
+	if (color.transforms.length === 0) {
+		const hex = normalizeValidHex(base);
+		if (!hex) return undefined;
+		return { hex, alpha: 1, unapplied: [] };
+	}
+	const rgb = hexToRgbChannels(base);
 	if (!rgb) return undefined;
 	if (options?.transformOrder === 'document') {
 		const value = orderedColorTransforms(rgb, color.transforms);

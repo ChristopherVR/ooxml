@@ -10,7 +10,8 @@
  *
  * @module render/preset-text-rect-table
  */
-import { evaluateGuides } from './guide-formula-api';
+import { compileGuides, evaluateCompiledGuides } from './guide-formula-api';
+import type { CompiledGuide } from './guide-formula-eval';
 import { resolveOperand } from './guide-formula-eval';
 import { normalizeStShapeType } from './preset-geometry-names';
 import { ACTION_BUTTON_TEXT_RECTS } from './preset-text-rect-action-buttons';
@@ -72,10 +73,24 @@ export function lookupPresetTextRectOverride(name: string): PresetTextRectDefini
 	return normalized ? PRESET_TEXT_RECT_OVERRIDES[normalized] : undefined;
 }
 
+const compiledTextRectGuides = new WeakMap<PresetTextRectDefinition, readonly CompiledGuide[]>();
+const EMPTY_TEXT_RECT_GUIDES: readonly CompiledGuide[] = [];
+
+function getCompiledTextRectGuides(def: PresetTextRectDefinition): readonly CompiledGuide[] {
+	if (!def.gdLst || def.gdLst.length === 0) return EMPTY_TEXT_RECT_GUIDES;
+	let cached = compiledTextRectGuides.get(def);
+	if (!cached) {
+		cached = compileGuides(def.gdLst);
+		compiledTextRectGuides.set(def, cached);
+	}
+	return cached;
+}
+
 /** Resolve a `rect` edge token: a numeric literal or a guide name. */
 function resolveRectToken(token: string, vars: Map<string, number>): number {
-	const literal = Number(token);
-	return Number.isFinite(literal) ? literal : resolveOperand(token, vars);
+	const fast = vars.get(token);
+	if (fast !== undefined) return fast;
+	return resolveOperand(token, vars);
 }
 
 /**
@@ -98,21 +113,12 @@ export function getPresetTextRect(
 	const w = Number.isFinite(width) && width > 0 ? width : 0;
 	const h = Number.isFinite(height) && height > 0 ? height : 0;
 
-	const adj = new Map<string, number>();
-	if (def.avLst) {
-		for (const [name, value] of Object.entries(def.avLst)) {
-			adj.set(name, value);
-		}
-	}
-	if (adjustments) {
-		for (const [name, value] of Object.entries(adjustments)) {
-			if (Number.isFinite(value)) {
-				adj.set(name, value);
-			}
-		}
-	}
-
-	const vars = evaluateGuides(def.gdLst ?? [], { w, h }, adj);
+	const vars = evaluateCompiledGuides(
+		getCompiledTextRectGuides(def),
+		{ w, h },
+		def.avLst,
+		adjustments,
+	);
 	return {
 		l: resolveRectToken(def.rect.l, vars),
 		t: resolveRectToken(def.rect.t, vars),

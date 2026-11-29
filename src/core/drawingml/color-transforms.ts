@@ -44,18 +44,6 @@ export const APPLIED_COLOR_TRANSFORMS: ReadonlySet<string> = new Set([
 	'blueOff',
 ]);
 
-const HSL_TRANSFORMS = [
-	'hue',
-	'hueMod',
-	'hueOff',
-	'sat',
-	'satMod',
-	'satOff',
-	'lum',
-	'lumMod',
-	'lumOff',
-];
-
 /** IEC 61966-2-1 transfer function, linear to companded, one 8-bit channel. */
 function gammaEncode(channel: number): number {
 	const linear = clampUnitInterval(channel / 255);
@@ -73,18 +61,25 @@ function gammaDecode(channel: number): number {
 const byte = (value: number) => Math.min(255, Math.max(0, Math.round(value)));
 
 /** One RGB channel's absolute, modulation and offset transforms (`red`, `redMod`, `redOff`). */
-function channelTransforms(
+function applyChannelTransforms(
 	channel: number,
-	find: (name: string) => string | undefined,
-	name: 'red' | 'green' | 'blue',
+	absRaw: string | undefined,
+	modRaw: string | undefined,
+	offRaw: string | undefined,
 ): number {
 	let value = channel;
-	const absolute = parseDrawingFraction(find(name));
-	if (absolute !== undefined) value = Math.round(clampUnitInterval(absolute) * 255);
-	const mod = parseDrawingFraction(find(`${name}Mod`));
-	if (mod !== undefined) value = byte(value * mod);
-	const off = parseDrawingFraction(find(`${name}Off`));
-	if (off !== undefined) value = byte(value + 255 * off);
+	if (absRaw !== undefined) {
+		const absolute = parseDrawingFraction(absRaw);
+		if (absolute !== undefined) value = Math.round(clampUnitInterval(absolute) * 255);
+	}
+	if (modRaw !== undefined) {
+		const mod = parseDrawingFraction(modRaw);
+		if (mod !== undefined) value = byte(value * mod);
+	}
+	if (offRaw !== undefined) {
+		const off = parseDrawingFraction(offRaw);
+		if (off !== undefined) value = byte(value + 255 * off);
+	}
 	return value;
 }
 
@@ -99,78 +94,270 @@ export function applyDrawingColorTransformList(
 	options?: { hslRounding?: 'nearest' | 'halfDown' },
 ): { r: number; g: number; b: number; alpha: number } {
 	let { r, g, b } = channels;
-	const find = (name: string) => transforms.find((entry) => entry.name === name)?.value;
-	const has = (name: string) => transforms.some((entry) => entry.name === name);
+	const len = transforms.length;
+	if (len === 0) return { r, g, b, alpha: 1 };
 
-	if (has('gamma')) [r, g, b] = [gammaEncode(r), gammaEncode(g), gammaEncode(b)];
-	if (has('invGamma')) [r, g, b] = [gammaDecode(r), gammaDecode(g), gammaDecode(b)];
-	if (has('comp')) {
+	let hasGamma = false;
+	let hasInvGamma = false;
+	let hasComp = false;
+	let hasInv = false;
+	let hasGray = false;
+	let hasHsl = false;
+	let hasRgb = false;
+	let hasAlpha = false;
+
+	let shadeRaw: string | undefined;
+	let tintRaw: string | undefined;
+	let hueRaw: string | undefined;
+	let hueModRaw: string | undefined;
+	let hueOffRaw: string | undefined;
+	let satRaw: string | undefined;
+	let satModRaw: string | undefined;
+	let satOffRaw: string | undefined;
+	let lumRaw: string | undefined;
+	let lumModRaw: string | undefined;
+	let lumOffRaw: string | undefined;
+	let redRaw: string | undefined;
+	let redModRaw: string | undefined;
+	let redOffRaw: string | undefined;
+	let greenRaw: string | undefined;
+	let greenModRaw: string | undefined;
+	let greenOffRaw: string | undefined;
+	let blueRaw: string | undefined;
+	let blueModRaw: string | undefined;
+	let blueOffRaw: string | undefined;
+	let alphaRaw: string | undefined;
+	let alphaModRaw: string | undefined;
+	let alphaOffRaw: string | undefined;
+
+	for (let i = 0; i < len; i++) {
+		const entry = transforms[i]!;
+		switch (entry.name) {
+			case 'gamma':
+				hasGamma = true;
+				break;
+			case 'invGamma':
+				hasInvGamma = true;
+				break;
+			case 'comp':
+				hasComp = true;
+				break;
+			case 'inv':
+				hasInv = true;
+				break;
+			case 'gray':
+				hasGray = true;
+				break;
+			case 'shade':
+				if (shadeRaw === undefined) shadeRaw = entry.value;
+				break;
+			case 'tint':
+				if (tintRaw === undefined) tintRaw = entry.value;
+				break;
+			case 'hue':
+				hasHsl = true;
+				if (hueRaw === undefined) hueRaw = entry.value;
+				break;
+			case 'hueMod':
+				hasHsl = true;
+				if (hueModRaw === undefined) hueModRaw = entry.value;
+				break;
+			case 'hueOff':
+				hasHsl = true;
+				if (hueOffRaw === undefined) hueOffRaw = entry.value;
+				break;
+			case 'sat':
+				hasHsl = true;
+				if (satRaw === undefined) satRaw = entry.value;
+				break;
+			case 'satMod':
+				hasHsl = true;
+				if (satModRaw === undefined) satModRaw = entry.value;
+				break;
+			case 'satOff':
+				hasHsl = true;
+				if (satOffRaw === undefined) satOffRaw = entry.value;
+				break;
+			case 'lum':
+				hasHsl = true;
+				if (lumRaw === undefined) lumRaw = entry.value;
+				break;
+			case 'lumMod':
+				hasHsl = true;
+				if (lumModRaw === undefined) lumModRaw = entry.value;
+				break;
+			case 'lumOff':
+				hasHsl = true;
+				if (lumOffRaw === undefined) lumOffRaw = entry.value;
+				break;
+			case 'red':
+				hasRgb = true;
+				if (redRaw === undefined) redRaw = entry.value;
+				break;
+			case 'redMod':
+				hasRgb = true;
+				if (redModRaw === undefined) redModRaw = entry.value;
+				break;
+			case 'redOff':
+				hasRgb = true;
+				if (redOffRaw === undefined) redOffRaw = entry.value;
+				break;
+			case 'green':
+				hasRgb = true;
+				if (greenRaw === undefined) greenRaw = entry.value;
+				break;
+			case 'greenMod':
+				hasRgb = true;
+				if (greenModRaw === undefined) greenModRaw = entry.value;
+				break;
+			case 'greenOff':
+				hasRgb = true;
+				if (greenOffRaw === undefined) greenOffRaw = entry.value;
+				break;
+			case 'blue':
+				hasRgb = true;
+				if (blueRaw === undefined) blueRaw = entry.value;
+				break;
+			case 'blueMod':
+				hasRgb = true;
+				if (blueModRaw === undefined) blueModRaw = entry.value;
+				break;
+			case 'blueOff':
+				hasRgb = true;
+				if (blueOffRaw === undefined) blueOffRaw = entry.value;
+				break;
+			case 'alpha':
+				hasAlpha = true;
+				if (alphaRaw === undefined) alphaRaw = entry.value;
+				break;
+			case 'alphaMod':
+				hasAlpha = true;
+				if (alphaModRaw === undefined) alphaModRaw = entry.value;
+				break;
+			case 'alphaOff':
+				hasAlpha = true;
+				if (alphaOffRaw === undefined) alphaOffRaw = entry.value;
+				break;
+		}
+	}
+
+	if (hasGamma) [r, g, b] = [gammaEncode(r), gammaEncode(g), gammaEncode(b)];
+	if (hasInvGamma) [r, g, b] = [gammaDecode(r), gammaDecode(g), gammaDecode(b)];
+	if (hasComp) {
 		const hsl = rgbToHsl(r, g, b);
 		({ r, g, b } = hslToRgb((hsl.h + 180) % 360, hsl.s, hsl.l));
 	}
-	if (has('inv')) [r, g, b] = [255 - r, 255 - g, 255 - b];
-	if (has('gray')) r = g = b = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+	if (hasInv) [r, g, b] = [255 - r, 255 - g, 255 - b];
+	if (hasGray) r = g = b = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
 
-	const shade = parseDrawingPercent(find('shade'));
-	if (shade !== undefined) {
-		r = linearToSrgb255(srgb255ToLinear(r) * shade);
-		g = linearToSrgb255(srgb255ToLinear(g) * shade);
-		b = linearToSrgb255(srgb255ToLinear(b) * shade);
+	if (shadeRaw !== undefined) {
+		const shade = parseDrawingPercent(shadeRaw);
+		if (shade !== undefined) {
+			r = linearToSrgb255(srgb255ToLinear(r) * shade);
+			g = linearToSrgb255(srgb255ToLinear(g) * shade);
+			b = linearToSrgb255(srgb255ToLinear(b) * shade);
+		}
 	}
-	const tint = parseDrawingPercent(find('tint'));
-	if (tint !== undefined) {
-		r = linearToSrgb255(1 - (1 - srgb255ToLinear(r)) * tint);
-		g = linearToSrgb255(1 - (1 - srgb255ToLinear(g)) * tint);
-		b = linearToSrgb255(1 - (1 - srgb255ToLinear(b)) * tint);
+	if (tintRaw !== undefined) {
+		const tint = parseDrawingPercent(tintRaw);
+		if (tint !== undefined) {
+			r = linearToSrgb255(1 - (1 - srgb255ToLinear(r)) * tint);
+			g = linearToSrgb255(1 - (1 - srgb255ToLinear(g)) * tint);
+			b = linearToSrgb255(1 - (1 - srgb255ToLinear(b)) * tint);
+		}
 	}
 
-	if (HSL_TRANSFORMS.some(has)) {
+	if (hasHsl) {
 		const hsl = rgbToHsl(r, g, b);
 		const wrap = (degrees: number) => ((degrees % 360) + 360) % 360;
-		const hueAbs = parseDrawingHueDegrees(find('hue'));
-		if (hueAbs !== undefined) hsl.h = wrap(hueAbs);
-		const hueMod = parseDrawingFraction(find('hueMod'));
-		if (hueMod !== undefined) hsl.h = wrap(hsl.h * hueMod);
-		const hueOff = parseDrawingHueDegrees(find('hueOff'));
-		if (hueOff !== undefined) hsl.h = wrap(hsl.h + hueOff);
-		const satAbs = parseDrawingFraction(find('sat'));
-		if (satAbs !== undefined) hsl.s = clampUnitInterval(satAbs);
-		const satMod = parseDrawingFraction(find('satMod'));
-		if (satMod !== undefined) hsl.s = clampUnitInterval(hsl.s * satMod);
-		const satOff = parseDrawingFraction(find('satOff'));
-		if (satOff !== undefined) hsl.s = clampUnitInterval(hsl.s + satOff);
-		const lumAbs = parseDrawingFraction(find('lum'));
-		if (lumAbs !== undefined) hsl.l = clampUnitInterval(lumAbs);
-		const lumMod = parseDrawingFraction(find('lumMod'));
-		if (lumMod !== undefined) hsl.l = clampUnitInterval(hsl.l * lumMod);
-		const lumOff = parseDrawingFraction(find('lumOff'));
-		if (lumOff !== undefined) hsl.l = clampUnitInterval(hsl.l + lumOff);
+		if (hueRaw !== undefined) {
+			const hueAbs = parseDrawingHueDegrees(hueRaw);
+			if (hueAbs !== undefined) hsl.h = wrap(hueAbs);
+		}
+		if (hueModRaw !== undefined) {
+			const hueMod = parseDrawingFraction(hueModRaw);
+			if (hueMod !== undefined) hsl.h = wrap(hsl.h * hueMod);
+		}
+		if (hueOffRaw !== undefined) {
+			const hueOff = parseDrawingHueDegrees(hueOffRaw);
+			if (hueOff !== undefined) hsl.h = wrap(hsl.h + hueOff);
+		}
+		if (satRaw !== undefined) {
+			const satAbs = parseDrawingFraction(satRaw);
+			if (satAbs !== undefined) hsl.s = clampUnitInterval(satAbs);
+		}
+		if (satModRaw !== undefined) {
+			const satMod = parseDrawingFraction(satModRaw);
+			if (satMod !== undefined) hsl.s = clampUnitInterval(hsl.s * satMod);
+		}
+		if (satOffRaw !== undefined) {
+			const satOff = parseDrawingFraction(satOffRaw);
+			if (satOff !== undefined) hsl.s = clampUnitInterval(hsl.s + satOff);
+		}
+		if (lumRaw !== undefined) {
+			const lumAbs = parseDrawingFraction(lumRaw);
+			if (lumAbs !== undefined) hsl.l = clampUnitInterval(lumAbs);
+		}
+		if (lumModRaw !== undefined) {
+			const lumMod = parseDrawingFraction(lumModRaw);
+			if (lumMod !== undefined) hsl.l = clampUnitInterval(hsl.l * lumMod);
+		}
+		if (lumOffRaw !== undefined) {
+			const lumOff = parseDrawingFraction(lumOffRaw);
+			if (lumOff !== undefined) hsl.l = clampUnitInterval(hsl.l + lumOff);
+		}
 		// Excel chart text rounds half-channel HSL ties downward (native 50% gray is #7F7F7F).
 		const round =
 			options?.hslRounding === 'halfDown' ? (value: number) => Math.ceil(value - 0.5) : Math.round;
 		({ r, g, b } = hslToRgb(hsl.h, hsl.s, hsl.l, round));
 	}
 
-	r = channelTransforms(r, find, 'red');
-	g = channelTransforms(g, find, 'green');
-	b = channelTransforms(b, find, 'blue');
+	if (hasRgb) {
+		r = applyChannelTransforms(r, redRaw, redModRaw, redOffRaw);
+		g = applyChannelTransforms(g, greenRaw, greenModRaw, greenOffRaw);
+		b = applyChannelTransforms(b, blueRaw, blueModRaw, blueOffRaw);
+	}
 
-	return { r, g, b, alpha: drawingColorAlpha(transforms) };
+	let alpha = 1;
+	if (hasAlpha) {
+		if (alphaRaw !== undefined) alpha = parseDrawingPercent(alphaRaw) ?? 1;
+		if (alphaModRaw !== undefined) {
+			const alphaMod = parseDrawingFraction(alphaModRaw);
+			if (alphaMod !== undefined) alpha = clampUnitInterval(alpha * alphaMod);
+		}
+		if (alphaOffRaw !== undefined) {
+			const alphaOff = parseDrawingFraction(alphaOffRaw);
+			if (alphaOff !== undefined) alpha = clampUnitInterval(alpha + alphaOff);
+		}
+	}
+
+	return { r, g, b, alpha };
 }
-
-const ALPHA_TRANSFORMS = ['alpha', 'alphaMod', 'alphaOff'];
 
 /**
  * The opacity (0..1) a transform list gives: `alpha` (default 1), then `alphaMod`, then
  * `alphaOff`, each clamped, the first of each name. This is the alpha the resolver returns.
  */
 export function drawingColorAlpha(transforms: DrawingColor['transforms']): number {
-	const find = (name: string) => transforms.find((entry) => entry.name === name)?.value;
-	let alpha = parseDrawingPercent(find('alpha')) ?? 1;
-	const alphaMod = parseDrawingFraction(find('alphaMod'));
-	if (alphaMod !== undefined) alpha = clampUnitInterval(alpha * alphaMod);
-	const alphaOff = parseDrawingFraction(find('alphaOff'));
-	if (alphaOff !== undefined) alpha = clampUnitInterval(alpha + alphaOff);
+	if (transforms.length === 0) return 1;
+	let alphaRaw: string | undefined;
+	let alphaModRaw: string | undefined;
+	let alphaOffRaw: string | undefined;
+	for (let i = 0; i < transforms.length; i++) {
+		const entry = transforms[i]!;
+		if (entry.name === 'alpha' && alphaRaw === undefined) alphaRaw = entry.value;
+		else if (entry.name === 'alphaMod' && alphaModRaw === undefined) alphaModRaw = entry.value;
+		else if (entry.name === 'alphaOff' && alphaOffRaw === undefined) alphaOffRaw = entry.value;
+	}
+	let alpha = alphaRaw !== undefined ? (parseDrawingPercent(alphaRaw) ?? 1) : 1;
+	if (alphaModRaw !== undefined) {
+		const alphaMod = parseDrawingFraction(alphaModRaw);
+		if (alphaMod !== undefined) alpha = clampUnitInterval(alpha * alphaMod);
+	}
+	if (alphaOffRaw !== undefined) {
+		const alphaOff = parseDrawingFraction(alphaOffRaw);
+		if (alphaOff !== undefined) alpha = clampUnitInterval(alpha + alphaOff);
+	}
 	return alpha;
 }
 
@@ -181,9 +368,29 @@ export function drawingColorAlpha(transforms: DrawingColor['transforms']): numbe
 export function declaredDrawingColorAlpha(
 	transforms: DrawingColor['transforms'],
 ): number | undefined {
-	const declared = ALPHA_TRANSFORMS.some((name) => {
-		const value = transforms.find((entry) => entry.name === name)?.value;
-		return value !== undefined && parseDrawingFraction(value) !== undefined;
-	});
-	return declared ? drawingColorAlpha(transforms) : undefined;
+	if (transforms.length === 0) return undefined;
+	let alphaRaw: string | undefined;
+	let alphaModRaw: string | undefined;
+	let alphaOffRaw: string | undefined;
+	for (let i = 0; i < transforms.length; i++) {
+		const entry = transforms[i]!;
+		if (entry.name === 'alpha' && alphaRaw === undefined) alphaRaw = entry.value;
+		else if (entry.name === 'alphaMod' && alphaModRaw === undefined) alphaModRaw = entry.value;
+		else if (entry.name === 'alphaOff' && alphaOffRaw === undefined) alphaOffRaw = entry.value;
+	}
+	const declared =
+		(alphaRaw !== undefined && parseDrawingFraction(alphaRaw) !== undefined) ||
+		(alphaModRaw !== undefined && parseDrawingFraction(alphaModRaw) !== undefined) ||
+		(alphaOffRaw !== undefined && parseDrawingFraction(alphaOffRaw) !== undefined);
+	if (!declared) return undefined;
+	let alpha = alphaRaw !== undefined ? (parseDrawingPercent(alphaRaw) ?? 1) : 1;
+	if (alphaModRaw !== undefined) {
+		const alphaMod = parseDrawingFraction(alphaModRaw);
+		if (alphaMod !== undefined) alpha = clampUnitInterval(alpha * alphaMod);
+	}
+	if (alphaOffRaw !== undefined) {
+		const alphaOff = parseDrawingFraction(alphaOffRaw);
+		if (alphaOff !== undefined) alpha = clampUnitInterval(alpha + alphaOff);
+	}
+	return alpha;
 }

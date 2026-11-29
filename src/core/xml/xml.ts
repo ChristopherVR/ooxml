@@ -45,17 +45,8 @@ export class XmlLimitError extends Error {
 	}
 }
 
-// Tags (with quoted attribute values) give: group 1 `/` for end tags, group 2 the name, group 3
-// `/` for empty-element tags. Comments, CDATA and processing instructions are skipped whole with
-// `indexOf` (see MARKUP_SKIPS), so their text never counts as markup and no scan is quadratic.
-// Names and values never contain `<` (XML forbids it), so one attempt cannot run past the next
-// `<` and a run of unterminated tags is scanned once, not once per tag.
-const TAG_RE = /<(\/?)([^\s\/><]+)(?:\s+[^\s=\/><]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*\s*(\/?)>/y;
-const MARKUP_SKIPS: readonly (readonly [open: string, close: string])[] = [
-	['<!--', '-->'],
-	['<![CDATA[', ']]>'],
-	['<?', '?>'],
-];
+const isTagSpace = (code: number): boolean =>
+	code === 32 || code === 9 || code === 10 || code === 13;
 
 /**
  * Linear pre-scan of the markup: throws an {@link XmlLimitError} when nesting depth or the
@@ -65,25 +56,122 @@ const MARKUP_SKIPS: readonly (readonly [open: string, close: string])[] = [
 export function checkXmlLimits(xml: string, label: string, limits: XmlParseLimits = {}): void {
 	const maxDepth = limits.maxDepth ?? DEFAULT_XML_LIMITS.maxDepth;
 	const maxNodes = limits.maxNodes ?? DEFAULT_XML_LIMITS.maxNodes;
+	const len = xml.length;
 	let depth = 0;
 	let nodes = 0;
 	let at = xml.indexOf('<');
 	while (at !== -1) {
-		const skip = MARKUP_SKIPS.find(([open]) => xml.startsWith(open, at));
-		if (skip) {
-			const end = xml.indexOf(skip[1], at + skip[0].length);
-			if (end === -1) return; // unterminated: the DOM parser rejects it
-			at = xml.indexOf('<', end + skip[1].length);
-			continue;
-		}
-		TAG_RE.lastIndex = at;
-		const match = TAG_RE.exec(xml);
-		if (!match) {
+		const next = xml.charCodeAt(at + 1);
+		// Comments (<!--), CDATA (<![CDATA[) and processing instructions (<?) are skipped whole.
+		if (next === 33) {
+			if (xml.startsWith('<!--', at)) {
+				const end = xml.indexOf('-->', at + 4);
+				if (end === -1) return;
+				at = xml.indexOf('<', end + 3);
+				continue;
+			}
+			if (xml.startsWith('<![CDATA[', at)) {
+				const end = xml.indexOf(']]>', at + 9);
+				if (end === -1) return;
+				at = xml.indexOf('<', end + 3);
+				continue;
+			}
 			at = xml.indexOf('<', at + 1);
 			continue;
 		}
-		const [, closing, , selfClosing] = match;
-		at = xml.indexOf('<', at + match[0].length);
+		if (next === 63) {
+			const end = xml.indexOf('?>', at + 2);
+			if (end === -1) return;
+			at = xml.indexOf('<', end + 2);
+			continue;
+		}
+		const closing = next === 47;
+		let i = closing ? at + 2 : at + 1;
+		// Tag name: at least one char that is not whitespace, '/', '>' or '<'.
+		const nameStart = i;
+		while (i < len) {
+			const c = xml.charCodeAt(i);
+			if (isTagSpace(c) || c === 47 || c === 62 || c === 60) break;
+			i++;
+		}
+		if (i === nameStart || i >= len) {
+			at = xml.indexOf('<', at + 1);
+			continue;
+		}
+		let valid = true;
+		let selfClosing = false;
+		// Scan attributes (or trailing whitespace) up to '>' or '/>'.
+		// Names and values never contain '<', so an unterminated tag stops at the next '<'.
+		for (;;) {
+			while (i < len && isTagSpace(xml.charCodeAt(i))) i++;
+			if (i >= len) {
+				valid = false;
+				break;
+			}
+			const c = xml.charCodeAt(i);
+			if (c === 62) {
+				i++;
+				break;
+			}
+			if (c === 47) {
+				if (xml.charCodeAt(i + 1) === 62) {
+					selfClosing = true;
+					i += 2;
+					break;
+				}
+				valid = false;
+				break;
+			}
+			if (c === 60 || closing) {
+				valid = false;
+				break;
+			}
+			// Attribute name up to '=' or whitespace
+			const attrStart = i;
+			while (i < len) {
+				const ac = xml.charCodeAt(i);
+				if (isTagSpace(ac) || ac === 61 || ac === 47 || ac === 62 || ac === 60) break;
+				i++;
+			}
+			if (i === attrStart) {
+				valid = false;
+				break;
+			}
+			while (i < len && isTagSpace(xml.charCodeAt(i))) i++;
+			if (xml.charCodeAt(i) !== 61) {
+				valid = false;
+				break;
+			}
+			i++;
+			while (i < len && isTagSpace(xml.charCodeAt(i))) i++;
+			const quote = xml.charCodeAt(i);
+			if (quote !== 34 && quote !== 39) {
+				valid = false;
+				break;
+			}
+			i++;
+			while (i < len) {
+				const vc = xml.charCodeAt(i);
+				if (vc === quote) {
+					i++;
+					break;
+				}
+				if (vc === 60) {
+					valid = false;
+					break;
+				}
+				i++;
+			}
+			if (!valid || i >= len) {
+				valid = false;
+				break;
+			}
+		}
+		if (!valid) {
+			at = xml.indexOf('<', at + 1);
+			continue;
+		}
+		at = xml.indexOf('<', i);
 		if (closing) {
 			depth--;
 			continue;
@@ -108,6 +196,13 @@ export function checkXmlLimits(xml: string, label: string, limits: XmlParseLimit
 // end-of-line handling); a document parsed from such a part is written back with its CRLF.
 const CRLF_DECLARATION = /^<\?xml[^>]*\?>\r\n/;
 const crlfDeclarations = new WeakSet<XmlNode>();
+const NON_LF_LINE_ENDS = /[\r\u0085\u2028\u2029]/;
+const xmlSerializer = new XMLSerializer();
+
+const normalizeLineEndingsFast = (input: string): string =>
+	NON_LF_LINE_ENDS.test(input)
+		? input.replace(/\r[\n\u0085]/g, '\n').replace(/[\r\u0085\u2028\u2029]/g, '\n')
+		: input;
 
 /** `text` without the byte order mark that may open a decoded document; it is not markup. */
 export const withoutByteOrderMark = (text: string): string =>
@@ -128,6 +223,8 @@ export function parseXml(source: string, options: ParseOptions = {}): XmlDocumen
 	let parsed: XmlDocument;
 	try {
 		parsed = new DOMParser({
+			locator: false,
+			normalizeLineEndings: normalizeLineEndingsFast,
 			onError: (level, message) => {
 				if (level === 'warning') options.onWarning?.(message);
 				if (level !== 'warning' || options.warningsAsErrors) parseError = message;
@@ -146,7 +243,7 @@ export function parseXml(source: string, options: ParseOptions = {}): XmlDocumen
 }
 
 export const buildXml = (node: XmlNode): string => {
-	const xml = new XMLSerializer().serializeToString(node as unknown as XmldomNode);
+	const xml = xmlSerializer.serializeToString(node as unknown as XmldomNode);
 	return crlfDeclarations.has(node) ? xml.replace(/^(<\?xml[^>]*\?>)\n/, '$1\r\n') : xml;
 };
 
@@ -179,12 +276,21 @@ export function named(
 }
 
 /** Direct child elements named `local` in `ns`. */
-export const children = (
+export function children(
 	parent: ParentNode,
 	local: string,
 	ns: string,
 	lenient = true,
-): XmlElement[] => elements(parent).filter((element) => named(element, local, ns, lenient));
+): XmlElement[] {
+	const result: XmlElement[] = [];
+	const nodes = parent.childNodes;
+	for (let index = 0; index < nodes.length; index++) {
+		const node = nodes[index];
+		if (node && node.nodeType === 1 && named(node as XmlElement, local, ns, lenient))
+			result.push(node as XmlElement);
+	}
+	return result;
+}
 
 /** The first direct child element named `local` in `ns`. */
 export function first(

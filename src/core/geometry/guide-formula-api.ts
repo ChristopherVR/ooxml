@@ -5,13 +5,63 @@
  * and coordinate resolution.
  */
 
-import type { GeometryGuide, GeometryContext } from './guide-formula-eval';
-import { ANGLE_SCALE, parseFormula, evaluateFormula, resolveOperand } from './guide-formula-eval';
+import type { CompiledGuide, GeometryContext, GeometryGuide } from './guide-formula-eval';
+import {
+	ANGLE_SCALE,
+	compileFormula,
+	evaluateCompiledFormula,
+	evaluateFormula,
+	parseFormula,
+	resolveOperand,
+} from './guide-formula-eval';
 import { at } from './indexed';
 
 // ---------------------------------------------------------------------------
 // Built-in variables
 // ---------------------------------------------------------------------------
+
+const WD_DIVISORS: readonly (readonly [string, number])[] = [
+	['wd2', 2],
+	['wd3', 3],
+	['wd4', 4],
+	['wd5', 5],
+	['wd6', 6],
+	['wd8', 8],
+	['wd10', 10],
+	['wd12', 12],
+	['wd16', 16],
+	['wd32', 32],
+];
+
+const HD_DIVISORS: readonly (readonly [string, number])[] = [
+	['hd2', 2],
+	['hd3', 3],
+	['hd4', 4],
+	['hd5', 5],
+	['hd6', 6],
+	['hd8', 8],
+	['hd10', 10],
+	['hd12', 12],
+	['hd16', 16],
+	['hd32', 32],
+];
+
+const SSD_DIVISORS: readonly (readonly [string, number])[] = [
+	['ssd2', 2],
+	['ssd4', 4],
+	['ssd6', 6],
+	['ssd8', 8],
+	['ssd16', 16],
+	['ssd32', 32],
+];
+
+const CD2 = 180 * ANGLE_SCALE;
+const CD4 = 90 * ANGLE_SCALE;
+const CD8 = 45 * ANGLE_SCALE;
+const THREE_CD4 = 270 * ANGLE_SCALE;
+const THREE_CD8 = 135 * ANGLE_SCALE;
+const FIVE_CD8 = 225 * ANGLE_SCALE;
+const SEVEN_CD8 = 315 * ANGLE_SCALE;
 
 /**
  * Seed the built-in variables for a shape of the given dimensions.
@@ -43,15 +93,15 @@ export function createBuiltinVariables(ctx: GeometryContext): Map<string, number
 	vars.set('vc', h / 2);
 
 	// Width divided by N
-	const widthDivisors = [2, 3, 4, 5, 6, 8, 10, 12, 16, 32] as const;
-	for (const d of widthDivisors) {
-		vars.set(`wd${d}`, w / d);
+	for (let i = 0; i < WD_DIVISORS.length; i++) {
+		const entry = WD_DIVISORS[i]!;
+		vars.set(entry[0], w / entry[1]);
 	}
 
 	// Height divided by N
-	const heightDivisors = [2, 3, 4, 5, 6, 8, 10, 12, 16, 32] as const;
-	for (const d of heightDivisors) {
-		vars.set(`hd${d}`, h / d);
+	for (let i = 0; i < HD_DIVISORS.length; i++) {
+		const entry = HD_DIVISORS[i]!;
+		vars.set(entry[0], h / entry[1]);
 	}
 
 	// Short side / long side
@@ -61,22 +111,58 @@ export function createBuiltinVariables(ctx: GeometryContext): Map<string, number
 	vars.set('ls', ls);
 
 	// Short side divided by N
-	const ssDivisors = [2, 4, 6, 8, 16, 32] as const;
-	for (const d of ssDivisors) {
-		vars.set(`ssd${d}`, ss / d);
+	for (let i = 0; i < SSD_DIVISORS.length; i++) {
+		const entry = SSD_DIVISORS[i]!;
+		vars.set(entry[0], ss / entry[1]);
 	}
 
-	// Angular constants in OOXML units (60,000ths of a degree):
-	// cd2 = 180 degrees (half circle), cd4 = 90 degrees (quarter circle), etc.
-	// Fractional constants: 3cd4 = 270 degrees, 3cd8 = 135 degrees, etc.
-	vars.set('cd2', 180 * ANGLE_SCALE); // 10,800,000 = 180 degrees
-	vars.set('cd4', 90 * ANGLE_SCALE); //  5,400,000 =  90 degrees
-	vars.set('cd8', 45 * ANGLE_SCALE); //  2,700,000 =  45 degrees
-	vars.set('3cd4', 270 * ANGLE_SCALE); // 16,200,000 = 270 degrees
-	vars.set('3cd8', 135 * ANGLE_SCALE); //  8,100,000 = 135 degrees
-	vars.set('5cd8', 225 * ANGLE_SCALE); // 13,500,000 = 225 degrees
-	vars.set('7cd8', 315 * ANGLE_SCALE); // 18,900,000 = 315 degrees
+	// Angular constants in OOXML units (60,000ths of a degree)
+	vars.set('cd2', CD2);
+	vars.set('cd4', CD4);
+	vars.set('cd8', CD8);
+	vars.set('3cd4', THREE_CD4);
+	vars.set('3cd8', THREE_CD8);
+	vars.set('5cd8', FIVE_CD8);
+	vars.set('7cd8', SEVEN_CD8);
 
+	return vars;
+}
+
+/** Compile a list of guide definitions once for repeated evaluation. */
+export function compileGuides(guides: readonly GeometryGuide[]): CompiledGuide[] {
+	const out: CompiledGuide[] = new Array(guides.length);
+	for (let i = 0; i < guides.length; i++) {
+		const g = guides[i]!;
+		out[i] = { name: g.name, formula: compileFormula(g.formula) };
+	}
+	return out;
+}
+
+/** Evaluate pre-compiled guides directly, seeding `defaults` then `overrides` without an extra Map. */
+export function evaluateCompiledGuides(
+	guides: readonly CompiledGuide[],
+	ctx: GeometryContext,
+	defaults?: Readonly<Record<string, number>>,
+	overrides?: Readonly<Record<string, number>>,
+): Map<string, number> {
+	const vars = createBuiltinVariables(ctx);
+	if (defaults) {
+		for (const name in defaults) {
+			const value = defaults[name];
+			if (value !== undefined) vars.set(name, value);
+		}
+	}
+	if (overrides) {
+		for (const name in overrides) {
+			const value = overrides[name];
+			if (value !== undefined && Number.isFinite(value)) vars.set(name, value);
+		}
+	}
+	for (let i = 0; i < guides.length; i++) {
+		const guide = guides[i]!;
+		const value = evaluateCompiledFormula(guide.formula, vars);
+		vars.set(guide.name, Number.isFinite(value) ? value : 0);
+	}
 	return vars;
 }
 

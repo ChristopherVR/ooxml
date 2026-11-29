@@ -11,10 +11,42 @@ export interface ContentTypes {
 const escapeAttr = (value: string) =>
 	value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
+class IndexedOverrideMap extends Map<string, string> {
+	#normalized: Map<string, string> | undefined;
+
+	override set(key: string, value: string): this {
+		this.#normalized = undefined;
+		return super.set(key, value);
+	}
+
+	override delete(key: string): boolean {
+		this.#normalized = undefined;
+		return super.delete(key);
+	}
+
+	override clear(): void {
+		this.#normalized = undefined;
+		super.clear();
+	}
+
+	lookupNormalized(partName: string): string | undefined {
+		let index = this.#normalized;
+		if (!index) {
+			index = new Map<string, string>();
+			for (const [name, contentType] of this) {
+				const k = partNameKey(name);
+				if (!index.has(k)) index.set(k, contentType);
+			}
+			this.#normalized = index;
+		}
+		return index.get(partNameKey(partName));
+	}
+}
+
 /** Parses `[Content_Types].xml`; an absent part gives empty maps. */
 export function parseContentTypes(xml: string | undefined): ContentTypes {
 	const defaults = new Map<string, string>();
-	const overrides = new Map<string, string>();
+	const overrides = new IndexedOverrideMap();
 	if (!xml) return { defaults, overrides };
 	for (const node of elements(parseXml(xml).documentElement)) {
 		const contentType = node.getAttribute('ContentType');
@@ -34,6 +66,9 @@ export function parseContentTypes(xml: string | undefined): ContentTypes {
 function overrideFor(types: ContentTypes, partName: string): string | undefined {
 	const exact = types.overrides.get(partName.startsWith('/') ? partName : `/${partName}`);
 	if (exact) return exact;
+	if (types.overrides instanceof IndexedOverrideMap) {
+		return types.overrides.lookupNormalized(partName);
+	}
 	const key = partNameKey(partName);
 	for (const [name, contentType] of types.overrides) {
 		if (partNameKey(name) === key) return contentType;

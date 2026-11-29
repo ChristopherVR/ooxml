@@ -100,11 +100,153 @@ export function parseFormula(fmla: string): ParsedFormula {
  * @param variables - The current variable context.
  * @returns The resolved numeric value.
  */
+/**
+ * Pre-compiled formula where each operand is already classified as either a numeric
+ * literal or a variable name, avoiding repeated regex splits and `Number()` calls.
+ */
+export interface CompiledFormula {
+	readonly op: string;
+	readonly a0: number | string;
+	readonly a1: number | string;
+	readonly a2: number | string;
+	readonly fallbackNum: number;
+}
+
+export interface CompiledGuide {
+	readonly name: string;
+	readonly formula: CompiledFormula;
+}
+
+const isNumericStart = (code: number): boolean =>
+	(code >= 48 && code <= 57) || code === 45 || code === 43 || code === 46;
+
+function compileOperand(token: string | undefined): number | string {
+	if (!token) return 0;
+	if (isNumericStart(token.charCodeAt(0))) {
+		const num = Number(token);
+		if (Number.isFinite(num)) return num;
+	}
+	return token;
+}
+
+/** Compile a raw formula string once into an allocation-free evaluable form. */
+export function compileFormula(fmla: string): CompiledFormula {
+	const parsed = parseFormula(fmla);
+	const fallbackNum = Number(parsed.op) || 0;
+	return {
+		op: parsed.op,
+		a0: compileOperand(parsed.args[0]),
+		a1: compileOperand(parsed.args[1]),
+		a2: compileOperand(parsed.args[2]),
+		fallbackNum,
+	};
+}
+
+const resolveCompiled = (operand: number | string, vars: Map<string, number>): number =>
+	typeof operand === 'number' ? operand : (vars.get(operand) ?? 0);
+
+/** Evaluate a pre-compiled formula against `vars` with zero allocations. */
+export function evaluateCompiledFormula(
+	compiled: CompiledFormula,
+	vars: Map<string, number>,
+): number {
+	switch (compiled.op) {
+		case 'val':
+			return resolveCompiled(compiled.a0, vars);
+		case 'abs':
+			return Math.abs(resolveCompiled(compiled.a0, vars));
+		case 'sqrt':
+			return Math.sqrt(Math.max(resolveCompiled(compiled.a0, vars), 0));
+		case '+-':
+			return (
+				resolveCompiled(compiled.a0, vars) +
+				resolveCompiled(compiled.a1, vars) -
+				resolveCompiled(compiled.a2, vars)
+			);
+		case '*/': {
+			const z = resolveCompiled(compiled.a2, vars);
+			if (z === 0) return 0;
+			return (resolveCompiled(compiled.a0, vars) * resolveCompiled(compiled.a1, vars)) / z;
+		}
+		case '+/': {
+			const z = resolveCompiled(compiled.a2, vars);
+			if (z === 0) return 0;
+			return (resolveCompiled(compiled.a0, vars) + resolveCompiled(compiled.a1, vars)) / z;
+		}
+		case '?:':
+		case 'if':
+			return resolveCompiled(compiled.a0, vars) > 0
+				? resolveCompiled(compiled.a1, vars)
+				: resolveCompiled(compiled.a2, vars);
+		case 'min':
+			return Math.min(resolveCompiled(compiled.a0, vars), resolveCompiled(compiled.a1, vars));
+		case 'max':
+			return Math.max(resolveCompiled(compiled.a0, vars), resolveCompiled(compiled.a1, vars));
+		case 'mod': {
+			const a = resolveCompiled(compiled.a0, vars);
+			const b = resolveCompiled(compiled.a1, vars);
+			const c = resolveCompiled(compiled.a2, vars);
+			return Math.sqrt(a * a + b * b + c * c);
+		}
+		case 'pin': {
+			const lo = resolveCompiled(compiled.a0, vars);
+			const val = resolveCompiled(compiled.a1, vars);
+			const hi = resolveCompiled(compiled.a2, vars);
+			return Math.max(lo, Math.min(val, hi));
+		}
+		case 'sin': {
+			const sinVal = Math.sin(angleToRadians(resolveCompiled(compiled.a1, vars)));
+			if (!Number.isFinite(sinVal)) return 0;
+			return resolveCompiled(compiled.a0, vars) * sinVal;
+		}
+		case 'cos': {
+			const cosVal = Math.cos(angleToRadians(resolveCompiled(compiled.a1, vars)));
+			if (!Number.isFinite(cosVal)) return 0;
+			return resolveCompiled(compiled.a0, vars) * cosVal;
+		}
+		case 'tan': {
+			const tanVal = Math.tan(angleToRadians(resolveCompiled(compiled.a1, vars)));
+			if (!Number.isFinite(tanVal)) return 0;
+			return resolveCompiled(compiled.a0, vars) * tanVal;
+		}
+		case 'atan': {
+			const radians = Math.atan(resolveCompiled(compiled.a0, vars));
+			return (radians * 180 * ANGLE_SCALE) / Math.PI;
+		}
+		case 'at2':
+		case 'atan2': {
+			const radians = Math.atan2(
+				resolveCompiled(compiled.a1, vars),
+				resolveCompiled(compiled.a0, vars),
+			);
+			return (radians * 180 * ANGLE_SCALE) / Math.PI;
+		}
+		case 'cat2': {
+			const angle = Math.atan2(
+				resolveCompiled(compiled.a2, vars),
+				resolveCompiled(compiled.a1, vars),
+			);
+			return resolveCompiled(compiled.a0, vars) * Math.cos(angle);
+		}
+		case 'sat2': {
+			const angle = Math.atan2(
+				resolveCompiled(compiled.a2, vars),
+				resolveCompiled(compiled.a1, vars),
+			);
+			return resolveCompiled(compiled.a0, vars) * Math.sin(angle);
+		}
+		default:
+			return compiled.fallbackNum;
+	}
+}
+
 export function resolveOperand(token: string, variables: Map<string, number>): number {
-	// Numeric literal
-	const num = Number(token);
-	if (Number.isFinite(num)) {
-		return num;
+	// Numeric literal fast check
+	if (token.length > 0 && isNumericStart(token.charCodeAt(0))) {
+		const num = Number(token);
+		if (Number.isFinite(num)) {
+			return num;
+		}
 	}
 
 	// Variable lookup (case-sensitive per spec)
@@ -113,7 +255,15 @@ export function resolveOperand(token: string, variables: Map<string, number>): n
 		return value;
 	}
 
-	// Unknown variable — treat as 0 (defensive)
+	// Fallback for whitespace-padded numeric literals
+	if (token.length > 0) {
+		const num = Number(token);
+		if (Number.isFinite(num)) {
+			return num;
+		}
+	}
+
+	// Unknown variable - treat as 0 (defensive)
 	return 0;
 }
 

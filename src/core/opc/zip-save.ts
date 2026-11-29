@@ -1,4 +1,14 @@
 import type JSZip from 'jszip';
+import { declaredEntrySize } from './zip-limits';
+
+function equalUint8Arrays(a: Uint8Array, b: Uint8Array): boolean {
+	const len = a.length;
+	if (len !== b.length) return false;
+	for (let i = 0; i < len; i++) {
+		if (a[i] !== b[i]) return false;
+	}
+	return true;
+}
 
 // Container, image and font formats that already compress their payloads. Keep formats such as
 // SVG, TIFF, WAV, TTF and obfuscated OpenType on the usual ZIP compression path.
@@ -42,15 +52,15 @@ export function writeZipText(
 
 /** Keep an opaque source part if the model still has the same bytes. */
 export async function writeZipBytes(zip: JSZip, path: string, bytes: Uint8Array): Promise<void> {
-	const existing = await zip.file(path)?.async('uint8array');
-	// A stored entry can expose a view into the archive. A caller may have edited that
-	// shared buffer in place, so JSZip must recalculate the entry's checksum.
-	if (
-		existing &&
-		existing.buffer !== bytes.buffer &&
-		existing.length === bytes.length &&
-		existing.every((value, i) => value === bytes[i])
-	)
-		return;
+	const entry = zip.file(path);
+	if (entry) {
+		const declared = declaredEntrySize(entry);
+		if (declared === 0 || declared === bytes.length) {
+			const existing = await entry.async('uint8array');
+			// A stored entry can expose a view into the archive. A caller may have edited that
+			// shared buffer in place, so JSZip must recalculate the entry's checksum.
+			if (existing.buffer !== bytes.buffer && equalUint8Arrays(existing, bytes)) return;
+		}
+	}
 	zip.file(path, bytes);
 }

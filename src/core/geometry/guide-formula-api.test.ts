@@ -3,10 +3,13 @@ import { describe, it, expect } from 'vitest';
 import {
 	createBuiltinVariables,
 	evaluateGuides,
+	compileGuides,
+	evaluateCompiledGuides,
 	parseGuideDefinitions,
 	parseAdjustmentValues,
 	resolveCoordinate,
 } from './guide-formula-api';
+import { evaluatePresetShape } from './preset-shape-evaluator';
 import { ANGLE_SCALE } from './guide-formula-eval';
 
 // ---------------------------------------------------------------------------
@@ -306,5 +309,30 @@ describe('evaluateGuides with a spec at2 chain', () => {
 			{ w: 400, h: 200 },
 		);
 		expect(vars.get('viaCat2')).toBeCloseTo(vars.get('viaTrig')!, 6);
+	});
+
+	it('compiled guides match evaluateGuides and preset cache isolates caller mutations', () => {
+		const guides = [
+			{ name: 'g0', formula: '*/ ss adj 100000' },
+			{ name: 'g1', formula: '+- w 0 g0' },
+		];
+		const compiled = compileGuides(guides);
+		const a = evaluateGuides(guides, { w: 300, h: 200 }, new Map([['adj', 25000]]));
+		const b = evaluateCompiledGuides(compiled, { w: 300, h: 200 }, { adj: 25000 });
+		expect(b.get('g0')).toBe(a.get('g0'));
+		expect(b.get('g1')).toBe(a.get('g1'));
+
+		const first = evaluatePresetShape('roundRect', 300, 200);
+		expect(first).toBeDefined();
+		const originalD = first!.paths[0]!.d;
+		first!.paths[0]!.d = 'MUTATED';
+		if (first!.textRect) first!.textRect.l = -999;
+
+		const second = evaluatePresetShape('roundRect', 300, 200);
+		expect(second!.paths[0]!.d).toBe(originalD);
+		expect(second!.textRect?.l).not.toBe(-999);
+
+		const lower = evaluatePresetShape('roundrect', 300, 200);
+		expect(lower!.svgPath).toBe(second!.svgPath);
 	});
 });

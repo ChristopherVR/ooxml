@@ -132,8 +132,10 @@ export function parseDiagramDrawing(source: string | XmlDocument, part?: string)
 	const tree = root.localName === 'spTree' ? root : first(root, 'spTree', NS.dsp);
 	let counter = 0;
 	const visit = (container: XmlElement, group: GroupTransform) => {
-		for (const child of Array.from(container.childNodes)) {
-			if (child.nodeType !== 1) continue;
+		const nodes = container.childNodes;
+		for (let i = 0; i < nodes.length; i++) {
+			const child = nodes[i];
+			if (!child || child.nodeType !== 1) continue;
 			const element = child as XmlElement;
 			if (element.localName === 'sp' || element.localName === 'pic') {
 				const shape = parseShape(element, counter++, group, issues);

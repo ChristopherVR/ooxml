@@ -44,6 +44,13 @@ export function normalizeHexColor(value: string | undefined, fallback: string = 
 	return /^#[0-9A-Fa-f]{6}$/.test(candidate) ? candidate : fallback;
 }
 
+function hexNibble(code: number): number {
+	if (code >= 48 && code <= 57) return code - 48;
+	if (code >= 65 && code <= 70) return code - 55;
+	if (code >= 97 && code <= 102) return code - 87;
+	return -1;
+}
+
 /**
  * Parse a `#RRGGBB` (or `RRGGBB`) hex colour into its individual
  * red, green, and blue channels (0-255 each).
@@ -52,15 +59,19 @@ export function normalizeHexColor(value: string | undefined, fallback: string = 
  * @returns An object with `r`, `g`, `b` channels, or `null` if the string is invalid.
  */
 export function hexToRgbChannels(color: string): { r: number; g: number; b: number } | null {
-	const normalized = color.replace('#', '');
-	// Must be exactly 6 hex digits
-	if (!/^[0-9a-fA-F]{6}$/.test(normalized)) {
-		return null;
-	}
+	const start = color.charCodeAt(0) === 35 ? 1 : 0;
+	if (color.length - start !== 6) return null;
+	const r1 = hexNibble(color.charCodeAt(start));
+	const r2 = hexNibble(color.charCodeAt(start + 1));
+	const g1 = hexNibble(color.charCodeAt(start + 2));
+	const g2 = hexNibble(color.charCodeAt(start + 3));
+	const b1 = hexNibble(color.charCodeAt(start + 4));
+	const b2 = hexNibble(color.charCodeAt(start + 5));
+	if ((r1 | r2 | g1 | g2 | b1 | b2) < 0) return null;
 	return {
-		r: Number.parseInt(normalized.slice(0, 2), 16),
-		g: Number.parseInt(normalized.slice(2, 4), 16),
-		b: Number.parseInt(normalized.slice(4, 6), 16),
+		r: (r1 << 4) | r2,
+		g: (g1 << 4) | g2,
+		b: (b1 << 4) | b2,
 	};
 }
 
@@ -148,7 +159,10 @@ function percentDivisorFor(text: string): 100 | 100000 {
  * @returns Fraction (1 = 100%), or `undefined` if unparseable.
  */
 export function parseOoxmlPercent(value: unknown): number | undefined {
-	const text = String(value ?? '').trim();
+	if (value === undefined || value === null || value === '') return undefined;
+	if (typeof value === 'number') return Number.isFinite(value) ? value / 100000 : undefined;
+	const text = typeof value === 'string' ? value.trim() : String(value).trim();
+	if (!text) return undefined;
 	const divisor = percentDivisorFor(text);
 	const magnitude = Number.parseFloat(divisor === 100 ? text.slice(0, -1) : text);
 	if (!Number.isFinite(magnitude)) {
@@ -201,6 +215,10 @@ export function scrgbLinearToSrgb8(linear: number): number {
 // Hex helper
 // ---------------------------------------------------------------------------
 
+const HEX_BYTES: readonly string[] = Array.from({ length: 256 }, (_, i) =>
+	i.toString(16).padStart(2, '0').toUpperCase(),
+);
+
 /**
  * Convert a numeric colour channel value (0-255) to a two-character
  * uppercase hex string. Values outside [0, 255] are clamped.
@@ -209,10 +227,8 @@ export function scrgbLinearToSrgb8(linear: number): number {
  * @returns Two-character uppercase hex string (e.g. `"0A"`, `"FF"`).
  */
 export function toHex(value: number): string {
-	return Math.min(255, Math.max(0, Math.round(value)))
-		.toString(16)
-		.padStart(2, '0')
-		.toUpperCase();
+	const clamped = Math.min(255, Math.max(0, Math.round(value)));
+	return HEX_BYTES[clamped] ?? '00';
 }
 
 // ---------------------------------------------------------------------------

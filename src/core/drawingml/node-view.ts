@@ -2,7 +2,7 @@
 // shared DOM (`xml` area) and an object tree (the pptx area's fast-xml-parser nodes). Each format
 // supplies a view; the readers (`gradient-read.ts`, `effect-read.ts`, `effect-dag.ts`) never see the node type.
 import { parseDrawingColorIn, parseDrawingColorList } from './drawing-color';
-import { NS, attributeReader, children, elements, first, type XmlElement } from './dom';
+import { NS, children, elements, first, readAttributeByLocalName, type XmlElement } from './dom';
 import type { DrawingColor } from './types';
 
 export interface DrawingNodeView<N> {
@@ -22,7 +22,7 @@ export interface DrawingNodeView<N> {
 
 /** The view over the shared DOM. */
 export const DOM_DRAWING_VIEW: DrawingNodeView<XmlElement> = {
-	attribute: (node, name) => attributeReader(node)(name),
+	attribute: (node, name) => readAttributeByLocalName(node, name),
 	child: (node, name) => first(node, name, NS.a),
 	children: (node, name) => children(node, name, NS.a),
 	elements: (node) => elements(node).map((element) => ({ name: element.localName, node: element })),

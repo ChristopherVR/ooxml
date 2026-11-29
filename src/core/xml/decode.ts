@@ -10,6 +10,18 @@ export function xmlEncodingOf(bytes: Uint8Array): 'utf-8' | 'utf-16le' | 'utf-16
 	return 'utf-8';
 }
 
+const FATAL_DECODERS = {
+	'utf-8': new TextDecoder('utf-8', { fatal: true }),
+	'utf-16le': new TextDecoder('utf-16le', { fatal: true }),
+	'utf-16be': new TextDecoder('utf-16be', { fatal: true }),
+} as const;
+
+const LENIENT_DECODERS = {
+	'utf-8': new TextDecoder('utf-8', { fatal: false }),
+	'utf-16le': new TextDecoder('utf-16le', { fatal: false }),
+	'utf-16be': new TextDecoder('utf-16be', { fatal: false }),
+} as const;
+
 /**
  * {@link xmlEncodingOf} applied: the decoded text, without its byte order mark. Malformed bytes
  * throw unless `fatal` is false, when they read as U+FFFD (as a lenient loader wants).
@@ -18,5 +30,6 @@ export function decodeXmlBytes(
 	bytes: Uint8Array,
 	{ fatal = true }: { fatal?: boolean } = {},
 ): string {
-	return new TextDecoder(xmlEncodingOf(bytes), { fatal }).decode(bytes);
+	const encoding = xmlEncodingOf(bytes);
+	return (fatal ? FATAL_DECODERS : LENIENT_DECODERS)[encoding].decode(bytes);
 }

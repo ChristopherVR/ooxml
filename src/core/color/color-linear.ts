@@ -8,8 +8,17 @@
  */
 import { clampUnitInterval } from './color-primitives';
 
+const SRGB_255_TO_LINEAR = new Float64Array(256);
+for (let i = 0; i < 256; i++) {
+	const c = i / 255;
+	SRGB_255_TO_LINEAR[i] = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
 /** An sRGB channel (0-255) as linear light (0-1). */
 export function srgb255ToLinear(channel: number): number {
+	if ((channel | 0) === channel && channel >= 0 && channel <= 255) {
+		return SRGB_255_TO_LINEAR[channel]!;
+	}
 	const c = clampUnitInterval(channel / 255);
 	return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 }

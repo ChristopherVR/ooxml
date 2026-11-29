@@ -12,14 +12,20 @@ export const GRID_COLOR = '#D9D9D9';
 export const AXIS_COLOR = '#BFBFBF';
 export const FONT_SIZE = 10;
 
+const ESC_NEEDED = /[&<>"']/;
+const ESC_PATTERN = /[&<>"']/g;
+const ESC_MAP: Readonly<Record<string, string>> = {
+	'&': '&amp;',
+	'<': '&lt;',
+	'>': '&gt;',
+	'"': '&quot;',
+	"'": '&#39;',
+};
+
 /** Escapes text for SVG content and attribute values. */
 export function esc(text: string): string {
-	return text
-		.replace(/&/g, '&amp;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;')
-		.replace(/"/g, '&quot;')
-		.replace(/'/g, '&#39;');
+	if (!ESC_NEEDED.test(text)) return text;
+	return text.replace(ESC_PATTERN, (ch) => ESC_MAP[ch] ?? ch);
 }
 
 /** A coordinate with at most two decimals. */
