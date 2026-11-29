@@ -74,7 +74,7 @@ export function compareScalars(
 	const tb = TYPE_RANK(b);
 	if (ta !== tb) return ta < tb ? -1 : 1;
 	if (typeof a === 'number' && typeof b === 'number') return compareNumbers(a, b);
-	if (typeof a === 'string' && typeof b === 'string') return compareText(a, b);
+	if (typeof a === 'string' && typeof b === 'string') return a === b ? 0 : compareText(a, b);
 	return a === b ? 0 : a ? 1 : -1;
 }
 

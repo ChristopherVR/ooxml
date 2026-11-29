@@ -42,7 +42,7 @@ export function replaceConditionalFormat(
 	ctx.run(
 		'Edit rule',
 		'format',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['conditionalFormats'] }],
 		() => {
 			const next = structuredClone(format);
 			next.ranges = next.ranges.map(normalizeRange);
@@ -60,7 +60,7 @@ export function removeConditionalFormat(ctx: EditContext, s: number, index: numb
 	ctx.run(
 		'Delete rule',
 		'format',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['conditionalFormats'] }],
 		() => {
 			sheet.conditionalFormats.splice(index, 1);
 			renumber(rulesByPriority(sheet));
@@ -91,7 +91,7 @@ export function setConditionalRulePriority(
 	ctx.run(
 		'Rule priority',
 		'format',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['conditionalFormats'] }],
 		() => {
 			const live = rulesByPriority(sheet);
 			const target = sheet.conditionalFormats[formatIndex]?.rules[ruleIndex];

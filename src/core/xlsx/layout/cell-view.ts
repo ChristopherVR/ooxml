@@ -1,24 +1,50 @@
-import { rangeContains } from '../address';
+import { type CellRange } from '../address';
 import { getCell } from '../cells';
-import type { Alignment, CellStyle, CellValue, Workbook, Worksheet } from '../model';
+import type {
+	Alignment,
+	Cell,
+	CellStyle,
+	CellValue,
+	Hyperlink,
+	Workbook,
+	Worksheet,
+} from '../model';
 import { isCellError } from '../model';
 import { formatValue } from '../numfmt/index';
 import { linkedDataCard, pictureView } from '../rich-values';
 import { styleAt } from '../styles';
 import { bordersView, cellFont, fillView, fontView, mergeBorder, mergeFont } from './style-view';
+import type { SheetOverlayIndex } from './sheet-overlay-index';
 import type { CellView, ConditionalFormatEvaluator, HAlignView } from './types';
 import { sparklineViewAt } from './sparkline-data';
 import { INDENT_PX_PER_LEVEL } from './units';
 
-/** The style id that applies to a cell: its own, else its row's, else its column's. */
-export function effectiveStyleId(sheet: Worksheet, row: number, col: number): number {
-	const cell = getCell(sheet, row, col);
+const contains = (r: CellRange, row: number, col: number): boolean =>
+	row >= r.start.row && row <= r.end.row && col >= r.start.col && col <= r.end.col;
+
+const styleIdForCell = (
+	sheet: Worksheet,
+	cell: Cell | undefined,
+	row: number,
+	col: number,
+	overlay?: SheetOverlayIndex,
+): number => {
 	if (cell?.styleId !== undefined) return cell.styleId;
 	if (cell) return 0;
 	const rowStyle = sheet.rowInfo.get(row)?.styleId;
 	if (rowStyle !== undefined) return rowStyle;
-	const column = sheet.columns.find((c) => col >= c.min && col <= c.max);
-	return column?.styleId ?? 0;
+	if (overlay) return overlay.columnStyleId(col);
+	const cols = sheet.columns;
+	for (let i = 0; i < cols.length; i++) {
+		const c = cols[i]!;
+		if (col >= c.min && col <= c.max) return c.styleId ?? 0;
+	}
+	return 0;
+};
+
+/** The style id that applies to a cell: its own, else its row's, else its column's. */
+export function effectiveStyleId(sheet: Worksheet, row: number, col: number): number {
+	return styleIdForCell(sheet, getCell(sheet, row, col), row, col);
 }
 
 /** Excel's `General` horizontal alignment: numbers right, booleans and errors centred, text left. */
@@ -45,6 +71,8 @@ export interface CellViewOptions {
 	merged?: boolean;
 	/** Pixels per indent level (default 9, Excel's step with 11pt Calibri). */
 	indentPx?: number;
+	/** Prebuilt overlay index for this sheet (from `CellViewCache`), avoiding linear scans. */
+	overlay?: SheetOverlayIndex;
 }
 
 function displayText(
@@ -80,9 +108,10 @@ export function cellView(
 ): CellView {
 	const sheet = workbook.sheets[sheetIndex];
 	if (!sheet) throw new RangeError(`No sheet at index ${sheetIndex}`);
+	const overlay = options.overlay;
 	const cell = getCell(sheet, row, col);
 	const value: CellValue = cell?.value ?? null;
-	const style = styleAt(workbook, effectiveStyleId(sheet, row, col));
+	const style = styleAt(workbook, styleIdForCell(sheet, cell, row, col, overlay));
 	const conditional = cf?.at(row, col);
 	const dxf = conditional?.style;
 
@@ -97,54 +126,102 @@ export function cellView(
 	const fontViewResolved = fontView(font, workbook.theme);
 	if (shown.color) fontViewResolved.color = shown.color;
 
-	const alignment: Alignment = style.alignment ?? {};
-	const horizontal = alignment.horizontal ?? 'general';
+	const alignment: Alignment | undefined = style.alignment;
+	const horizontal = alignment?.horizontal ?? 'general';
 	const hAlign: HAlignView =
 		horizontal !== 'general'
 			? horizontal
 			: formulaText !== undefined
 				? 'left'
 				: generalAlignment(value);
-	const { rotation, vertical } = rotationDegrees(alignment.textRotation);
-	const wrap = alignment.wrapText === true || hAlign === 'justify' || hAlign === 'distributed';
-	const shrink = alignment.shrinkToFit === true && !wrap;
+	const { rotation, vertical } = rotationDegrees(alignment?.textRotation);
+	const wrap = alignment?.wrapText === true || hAlign === 'justify' || hAlign === 'distributed';
+	const shrink = alignment?.shrinkToFit === true && !wrap;
 	const indentable = hAlign === 'left' || hAlign === 'right' || hAlign === 'distributed';
 
 	let fill = dxf?.fill ? fillView(dxf.fill, workbook.theme, true) : undefined;
 	if (!fill) fill = fillView(style.fill, workbook.theme);
 	if (conditional?.colorScale && !dxf?.fill) fill = { background: conditional.colorScale };
 
+	const canOverflow =
+		(formulaText !== undefined || (typeof value === 'string' && value !== '')) &&
+		!wrap &&
+		!shrink &&
+		rotation === 0 &&
+		!vertical &&
+		hAlign !== 'fill';
+	let isMerged = false;
+	if (canOverflow) {
+		if (options.merged !== undefined) isMerged = options.merged;
+		else if (overlay) isMerged = overlay.isMerged(row, col);
+		else {
+			const merges = sheet.merges;
+			for (let i = 0; i < merges.length; i++) {
+				if (contains(merges[i]!, row, col)) {
+					isMerged = true;
+					break;
+				}
+			}
+		}
+	}
+
+	let hasComment = false;
+	if (overlay) {
+		hasComment = overlay.hasComment(row, col);
+	} else if (sheet.comments.length) {
+		const comments = sheet.comments;
+		for (let i = 0; i < comments.length; i++) {
+			const addr = comments[i]!.address;
+			if (addr.row === row && addr.col === col) {
+				hasComment = true;
+				break;
+			}
+		}
+	}
+
+	let validationList = false;
+	if (overlay) {
+		validationList = overlay.hasListValidation(row, col);
+	} else if (sheet.dataValidations.length) {
+		const dvs = sheet.dataValidations;
+		outer: for (let i = 0; i < dvs.length; i++) {
+			const dv = dvs[i]!;
+			if (dv.type !== 'list' || dv.showDropDown === false) continue;
+			for (let j = 0; j < dv.ranges.length; j++) {
+				if (contains(dv.ranges[j]!, row, col)) {
+					validationList = true;
+					break outer;
+				}
+			}
+		}
+	}
+
+	const b = style.border;
+	const hasBorders = !!dxf?.border || !!(b.left || b.right || b.top || b.bottom || b.diagonal);
 	const isNumber = typeof value === 'number' && formulaText === undefined;
 	const view: CellView = {
 		text: conditional?.hideValue ? '' : shown.text,
 		font: fontViewResolved,
-		borders: bordersView(mergeBorder(style.border, dxf?.border), workbook.theme),
+		borders: hasBorders ? bordersView(mergeBorder(b, dxf?.border), workbook.theme) : {},
 		hAlign,
-		vAlign: alignment.vertical ?? 'bottom',
+		vAlign: alignment?.vertical ?? 'bottom',
 		wrap,
 		shrink,
-		indentPx: indentable ? (alignment.indent ?? 0) * (options.indentPx ?? INDENT_PX_PER_LEVEL) : 0,
+		indentPx: indentable ? (alignment?.indent ?? 0) * (options.indentPx ?? INDENT_PX_PER_LEVEL) : 0,
 		rotation,
 		isNumber,
-		overflow:
-			(formulaText !== undefined || (typeof value === 'string' && value !== '')) &&
-			!wrap &&
-			!shrink &&
-			rotation === 0 &&
-			!vertical &&
-			hAlign !== 'fill' &&
-			!(options.merged ?? sheet.merges.some((m) => rangeContains(m, { row, col }))),
-		hasComment: sheet.comments.some((c) => c.address.row === row && c.address.col === col),
+		overflow: canOverflow && !isMerged,
+		hasComment,
 		hasHyperlink: false,
-		validationList: sheet.dataValidations.some(
-			(dv) =>
-				dv.type === 'list' &&
-				dv.showDropDown !== false &&
-				dv.ranges.some((r) => rangeContains(r, { row, col })),
-		),
+		validationList,
 		isError: isCellError(value) && formulaText === undefined,
 	};
-	if (cell && formulaText === undefined && !conditional?.hideValue) {
+	if (
+		cell &&
+		formulaText === undefined &&
+		!conditional?.hideValue &&
+		(cell.inCellPicture || cell.valueMetadata !== undefined || isCellError(value))
+	) {
 		const picture = pictureView(workbook, cell);
 		const linkedData = linkedDataCard(workbook, cell);
 		if (picture || linkedData) {
@@ -159,10 +236,23 @@ export function cellView(
 	if (fill) view.fill = fill;
 	if (conditional?.dataBar) view.dataBar = conditional.dataBar;
 	if (conditional?.icon) view.icon = conditional.icon;
-	const sparkline = sparklineViewAt(workbook, sheetIndex, row, col);
-	if (sparkline) view.sparkline = sparkline;
+	if (sheet.preserved.has('extLst')) {
+		const sparkline = sparklineViewAt(workbook, sheetIndex, row, col, overlay?.sparklineGroups);
+		if (sparkline) view.sparkline = sparkline;
+	}
 
-	const link = sheet.hyperlinks.find((h) => rangeContains(h.range, { row, col }));
+	let link: Hyperlink | undefined;
+	if (overlay) {
+		link = overlay.hyperlinkAt(row, col);
+	} else if (sheet.hyperlinks.length) {
+		const links = sheet.hyperlinks;
+		for (let i = 0; i < links.length; i++) {
+			if (contains(links[i]!.range, row, col)) {
+				link = links[i];
+				break;
+			}
+		}
+	}
 	if (link) {
 		view.hasHyperlink = true;
 		const title = link.tooltip ?? link.target ?? link.location;

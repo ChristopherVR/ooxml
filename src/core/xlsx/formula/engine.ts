@@ -84,6 +84,7 @@ class Engine extends EngineStructure implements CalcEngine {
 		this.structuralSeeds.clear();
 		this.nodes.clear();
 		this.footprints.clear();
+		this.volatileSet.clear();
 		this.graphChanged();
 		this.built = false;
 	}
@@ -98,6 +99,7 @@ class Engine extends EngineStructure implements CalcEngine {
 	private startPreparation(): GraphPreparation {
 		this.nodes.clear();
 		this.footprints.clear();
+		this.volatileSet.clear();
 		this.footprintIndex = undefined;
 		this.prepared = undefined;
 		return new GraphPreparation(this.workbook, (s, row, col, cell) =>
@@ -189,11 +191,16 @@ class Engine extends EngineStructure implements CalcEngine {
 					!sameRange(existing.arrayRange, cell?.arrayRange) ||
 					!!existing.legacy !== (!!cell?.legacyFormula && !cell.arrayRange));
 			if (existing && changedKind) {
+				if (this.reverseIndex) this.reverseIndex.removeNode(existing);
+				if (this.columnIndex) this.columnIndex.removeNode(existing);
 				this.removeNode(existing, changed);
 				structural = true;
 			}
 			if (formula && (!existing || changedKind)) {
-				seeds.add(this.createNode(change.sheet, row, col, cell as Cell, false));
+				const created = this.createNode(change.sheet, row, col, cell as Cell, false);
+				if (this.reverseIndex) this.reverseIndex.addNode(created);
+				if (this.columnIndex) this.columnIndex.addNode(created);
+				seeds.add(created);
 				structural = true;
 			} else if (existing && formula) seeds.add(existing);
 			written.push(change);
@@ -212,7 +219,7 @@ class Engine extends EngineStructure implements CalcEngine {
 				}
 			}
 		}
-		if (structural) this.graphChanged();
+		if (structural) this.fullOrder = undefined;
 		this.takeStructuralSeeds(seeds);
 		const reverse = this.reverse();
 		// Formulas reading any changed cell: one query per rectangle of them, not per cell.
@@ -294,6 +301,7 @@ class Engine extends EngineStructure implements CalcEngine {
 		this.prepared = undefined;
 		this.nodes.clear();
 		this.footprints.clear();
+		this.volatileSet.clear();
 		this.graphChanged();
 		this.built = false;
 		this.needsFull = true;

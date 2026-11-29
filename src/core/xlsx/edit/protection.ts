@@ -103,7 +103,7 @@ export function setSheetProtection(
 	ctx.run(
 		protection?.sheet ? 'Protect sheet' : 'Unprotect sheet',
 		'sheets',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['protection'] }],
 		() => {
 			if (!protection) {
 				Reflect.deleteProperty(sheet, 'protection');

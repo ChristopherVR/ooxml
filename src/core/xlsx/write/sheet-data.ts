@@ -1,4 +1,4 @@
-import { formatAddress, formatRange } from '../address';
+import { columnLabel, formatRange } from '../address';
 import {
 	isCellError,
 	type Cell,
@@ -41,24 +41,45 @@ export const DYNAMIC_ARRAY_CM = 1;
 const styleAttr = (ctx: CellWriteContext, styleId: number | undefined): number | undefined =>
 	styleId && styleId > 0 && styleId < ctx.styleCount ? styleId : undefined;
 
+const openCellTag = (
+	r: string,
+	s: number | undefined,
+	t: string | undefined,
+	cm: number | undefined,
+	vm: number | undefined,
+): string => {
+	let tag = `<c r="${r}"`;
+	if (s !== undefined) tag += ` s="${s}"`;
+	if (t !== undefined) tag += ` t="${t}"`;
+	if (cm !== undefined) tag += ` cm="${cm}"`;
+	if (vm !== undefined) tag += ` vm="${vm}"`;
+	return tag;
+};
+
 function cellXml(
 	ctx: CellWriteContext,
 	spills: SpillPlan,
 	source: Cell,
 	row: number,
 	col: number,
+	rowNum: number,
+	hasHeaders: boolean,
+	hasFormulas: boolean,
 	dataTable?: DataTable,
 ): string {
-	const forced = ctx.formulas?.get(`${row}:${col}`);
+	const key = hasHeaders || hasFormulas ? `${row}:${col}` : '';
+	const forced = hasFormulas ? ctx.formulas?.get(key) : undefined;
 	const cell: Cell = forced ? { ...source, formula: forced } : source;
-	const r = formatAddress({ row, col });
+	const r = `${columnLabel(col)}${rowNum}`;
 	const s = styleAttr(ctx, cell.styleId);
-	const header = ctx.headerText.get(`${row}:${col}`);
-	if (header !== undefined)
-		return `<c${attrs({ r, s, t: 's' })}><v>${ctx.strings.id(header)}</v></c>`;
+	if (hasHeaders) {
+		const header = ctx.headerText.get(key);
+		if (header !== undefined)
+			return `${openCellTag(r, s, 's', undefined, undefined)}><v>${ctx.strings.id(header)}</v></c>`;
+	}
 	// A spilled value is written only inside the range its anchor records (as Excel does).
 	if (isSpilledCell(source) && !forced && !spills.covered(source, row, col))
-		return `<c${attrs({ r, s })}/>`;
+		return `${openCellTag(r, s, undefined, undefined, undefined)}/>`;
 	let f = '';
 	let cm: number | undefined;
 	if (dataTable)
@@ -75,7 +96,8 @@ function cellXml(
 				? `<f t="array" ref="${formatRange(cell.arrayRange)}">${formula}</f>`
 				: `<f>${formula}</f>`;
 	}
-	const value = isCellError(cell.value) && cell.value.error === '#BUSY!' ? null : cell.value;
+	const rawValue = cell.value;
+	const value = isCellError(rawValue) && rawValue.error === '#BUSY!' ? null : rawValue;
 	let t: string | undefined;
 	let v = '';
 	if (typeof value === 'number') {
@@ -100,7 +122,7 @@ function cellXml(
 		t = 'e';
 		v = storedError(value.error);
 	}
-	if (!f && !v && t !== 'str') return `<c${attrs({ r, s })}/>`;
+	if (!f && !v && t !== 'str') return `${openCellTag(r, s, undefined, undefined, undefined)}/>`;
 	const keeps = ctx.metadata?.keepsSource === true;
 	if (cm === undefined && keeps) cm = cell.cellMetadata;
 	// Rich values are stored on error cells (`#VALUE!`); a typed value no longer refers to one.
@@ -110,7 +132,8 @@ function cellXml(
 		cell.inCellPicture && ctx.richValues
 			? ctx.richValues.add({ kind: 'picture', picture: cell.inCellPicture })
 			: (sourceVm ?? (errorId ? ctx.richValues?.add({ kind: 'error', id: errorId }) : undefined));
-	return `<c${attrs({ r, s, t, cm, vm })}>${f}${t === 'str' || v ? `<v>${v}</v>` : ''}</c>`;
+	const head = openCellTag(r, s, t, cm, vm);
+	return t === 'str' || v ? `${head}>${f}<v>${v}</v></c>` : `${head}>${f}</c>`;
 }
 
 /**
@@ -122,58 +145,130 @@ const storedError = (code: ErrorCode): string =>
 	code === '#SPILL!' || code === '#CALC!' || RICH_ERRORS.has(code) ? '#VALUE!' : code;
 
 function rowAttrs(ctx: CellWriteContext, row: number, info: RowInfo | undefined): string {
-	const s = styleAttr(ctx, info?.styleId);
+	if (!info) return ` r="${row + 1}"`;
+	const s = styleAttr(ctx, info.styleId);
 	return attrs({
 		r: row + 1,
 		s,
 		customFormat: s !== undefined ? true : undefined,
-		ht: info?.height,
-		hidden: info?.hidden || undefined,
-		customHeight: info?.customHeight || undefined,
-		outlineLevel: info?.outlineLevel || undefined,
-		collapsed: info?.collapsed || undefined,
-		thickTop: info?.thickTop || undefined,
-		thickBot: info?.thickBot || undefined,
+		ht: info.height,
+		hidden: info.hidden || undefined,
+		customHeight: info.customHeight || undefined,
+		outlineLevel: info.outlineLevel || undefined,
+		collapsed: info.collapsed || undefined,
+		thickTop: info.thickTop || undefined,
+		thickBot: info.thickBot || undefined,
 	});
 }
 
+/** Whether a numeric map's keys are already strictly ascending (typical for loaded/built sheets). */
+function keysAscending(map: ReadonlyMap<number, unknown>): boolean {
+	let prev = -Infinity;
+	for (const k of map.keys()) {
+		if (k <= prev) return false;
+		prev = k;
+	}
+	return true;
+}
+
+const EMPTY_CELL: Cell = { value: null };
+
 /** `<sheetData>` in row and column order. */
 export function sheetDataXml(ctx: CellWriteContext, sheet: Worksheet): string {
+	const hasHeaders = ctx.headerText.size > 0;
+	const hasFormulas = (ctx.formulas?.size ?? 0) > 0;
 	const headerCols = new Map<number, number[]>();
-	for (const key of [...ctx.headerText.keys(), ...(ctx.formulas?.keys() ?? [])]) {
-		const [row = 0, col = 0] = key.split(':').map(Number);
-		headerCols.set(row, [...(headerCols.get(row) ?? []), col]);
+	if (hasHeaders) {
+		for (const key of ctx.headerText.keys()) {
+			const sep = key.indexOf(':');
+			const row = Number(key.slice(0, sep));
+			const col = Number(key.slice(sep + 1));
+			const list = headerCols.get(row);
+			if (list) list.push(col);
+			else headerCols.set(row, [col]);
+		}
 	}
-	const rows = [
-		...new Set([...sheet.rows.keys(), ...sheet.rowInfo.keys(), ...headerCols.keys()]),
-	].sort((a, b) => a - b);
+	if (hasFormulas && ctx.formulas) {
+		for (const key of ctx.formulas.keys()) {
+			const sep = key.indexOf(':');
+			const row = Number(key.slice(0, sep));
+			const col = Number(key.slice(sep + 1));
+			const list = headerCols.get(row);
+			if (list) list.push(col);
+			else headerCols.set(row, [col]);
+		}
+	}
+	let rows: Iterable<number>;
+	if (sheet.rowInfo.size === 0 && headerCols.size === 0) {
+		rows = keysAscending(sheet.rows)
+			? sheet.rows.keys()
+			: Array.from(sheet.rows.keys()).sort((a, b) => a - b);
+	} else {
+		const rowSet = new Set<number>(sheet.rows.keys());
+		for (const r of sheet.rowInfo.keys()) rowSet.add(r);
+		for (const r of headerCols.keys()) rowSet.add(r);
+		rows = Array.from(rowSet).sort((a, b) => a - b);
+	}
 	const spills = new SpillPlan(sheet);
 	const tables = new Map<string, DataTable>();
 	for (const table of sheet.dataTables ?? [])
 		tables.set(`${table.ref.start.row}:${table.ref.start.col}`, table);
-	let out = '';
+	const hasTables = tables.size > 0;
+	const chunks: string[] = [];
 	for (const row of rows) {
 		const cells = sheet.rows.get(row);
 		const info = sheet.rowInfo.get(row);
-		const cols = [...new Set([...(cells?.keys() ?? []), ...(headerCols.get(row) ?? [])])].sort(
-			(a, b) => a - b,
-		);
-		const body = cols
-			.map((col) =>
-				cellXml(
+		const extra = headerCols.size > 0 ? headerCols.get(row) : undefined;
+		const rowNum = row + 1;
+		let body = '';
+		if (!extra) {
+			if (cells && cells.size > 0) {
+				if (keysAscending(cells)) {
+					for (const [col, cell] of cells) {
+						const dt = hasTables ? tables.get(`${row}:${col}`) : undefined;
+						body += cellXml(ctx, spills, cell, row, col, rowNum, hasHeaders, hasFormulas, dt);
+					}
+				} else {
+					const sortedCols = Array.from(cells.keys()).sort((a, b) => a - b);
+					for (const col of sortedCols) {
+						const dt = hasTables ? tables.get(`${row}:${col}`) : undefined;
+						body += cellXml(
+							ctx,
+							spills,
+							cells.get(col) ?? EMPTY_CELL,
+							row,
+							col,
+							rowNum,
+							hasHeaders,
+							hasFormulas,
+							dt,
+						);
+					}
+				}
+			}
+		} else {
+			const colSet = new Set<number>(cells?.keys());
+			for (const c of extra) colSet.add(c);
+			const sortedCols = Array.from(colSet).sort((a, b) => a - b);
+			for (const col of sortedCols) {
+				const dt = hasTables ? tables.get(`${row}:${col}`) : undefined;
+				body += cellXml(
 					ctx,
 					spills,
-					cells?.get(col) ?? { value: null },
+					cells?.get(col) ?? EMPTY_CELL,
 					row,
 					col,
-					tables.get(`${row}:${col}`),
-				),
-			)
-			.join('');
+					rowNum,
+					hasHeaders,
+					hasFormulas,
+					dt,
+				);
+			}
+		}
 		if (!body && !info) continue;
-		out += body
-			? `<row${rowAttrs(ctx, row, info)}>${body}</row>`
-			: `<row${rowAttrs(ctx, row, info)}/>`;
+		chunks.push(
+			body ? `<row${rowAttrs(ctx, row, info)}>${body}</row>` : `<row${rowAttrs(ctx, row, info)}/>`,
+		);
 	}
-	return out ? `<sheetData>${out}</sheetData>` : '<sheetData/>';
+	return chunks.length ? `<sheetData>${chunks.join('')}</sheetData>` : '<sheetData/>';
 }

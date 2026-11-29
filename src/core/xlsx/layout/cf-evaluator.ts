@@ -1,6 +1,6 @@
-import { cellKey, rangeContains } from '../address';
+import { cellKey } from '../address';
 import { forEachCellInRange, getValue } from '../cells';
-import { translateFormula } from '../formula/index';
+import { compileFormulaTemplate, type FormulaTemplate } from '../formula/transform';
 import { inTimePeriod } from '../time-period';
 import { iconIndex, literal, localTodaySerial, mergeDxf, scaleColor } from './cf-helpers';
 
@@ -62,7 +62,8 @@ export function createConditionalFormatEvaluator(
 ): ConditionalFormatEvaluator {
 	const sheet = workbook.sheets[sheetIndex];
 	if (!sheet) return { at: () => undefined };
-	const translate = options.translate ?? translateFormula;
+	const customTranslate = options.translate;
+	const templates = customTranslate ? undefined : new Map<string, FormulaTemplate>();
 	const entries: Entry[] = [];
 	let order = 0;
 	for (const format of sheet.conditionalFormats)
@@ -80,6 +81,7 @@ export function createConditionalFormatEvaluator(
 	};
 	const thresholdCache = new Map<Entry, number[]>();
 	const barAppearances = new Map<Entry, ReturnType<typeof dataBarAppearance>>();
+	const scaleColorsCache = new Map<Entry, string[]>();
 	let todaySerial: number | undefined;
 	const today = (): number => {
 		if (todaySerial !== undefined) return todaySerial;
@@ -105,7 +107,19 @@ export function createConditionalFormatEvaluator(
 		const dRow = row - anchor.row;
 		const dCol = col - anchor.col;
 		try {
-			const moved = dRow || dCol ? translate(formula, dRow, dCol) : formula;
+			let moved = formula;
+			if (dRow || dCol) {
+				if (customTranslate) {
+					moved = customTranslate(formula, dRow, dCol);
+				} else {
+					let tpl = templates!.get(formula);
+					if (!tpl) {
+						tpl = compileFormulaTemplate(formula);
+						templates!.set(formula, tpl);
+					}
+					moved = tpl.translate(dRow, dCol);
+				}
+			}
 			return evaluate(moved, { sheet: sheetIndex, row, col });
 		} catch {
 			return { error: '#VALUE!' };
@@ -219,11 +233,12 @@ export function createConditionalFormatEvaluator(
 		const { rule } = entry;
 		if (rule.type === 'colorScale') {
 			if (result.colorScale || typeof value !== 'number') return false;
-			const color = scaleColor(
-				value,
-				thresholds(entry, rule.thresholds),
-				rule.colors.map((c) => resolveColor(c, workbook.theme, '#FFFFFF') ?? '#FFFFFF'),
-			);
+			let hexColors = scaleColorsCache.get(entry);
+			if (!hexColors) {
+				hexColors = rule.colors.map((c) => resolveColor(c, workbook.theme, '#FFFFFF') ?? '#FFFFFF');
+				scaleColorsCache.set(entry, hexColors);
+			}
+			const color = scaleColor(value, thresholds(entry, rule.thresholds), hexColors);
 			if (!color) return false;
 			result.colorScale = color;
 			return true;
@@ -280,8 +295,18 @@ export function createConditionalFormatEvaluator(
 			const result: ConditionalFormatResult = {};
 			let value: CellValue | undefined;
 			let any = false;
-			for (const entry of entries) {
-				if (!entry.format.ranges.some((r) => rangeContains(r, { row, col }))) continue;
+			for (let i = 0; i < entries.length; i++) {
+				const entry = entries[i]!;
+				const ranges = entry.format.ranges;
+				let inside = false;
+				for (let j = 0; j < ranges.length; j++) {
+					const r = ranges[j]!;
+					if (row >= r.start.row && row <= r.end.row && col >= r.start.col && col <= r.end.col) {
+						inside = true;
+						break;
+					}
+				}
+				if (!inside) continue;
 				value ??= getValue(sheet, row, col);
 				if (!apply(entry, value, row, col, result)) continue;
 				any = true;

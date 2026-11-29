@@ -4,10 +4,15 @@ import { parseRange } from '../address';
 import { putCell } from '../cells';
 import type { Workbook } from '../model';
 import { createWorkbook } from '../workbook';
+import { setComment } from './annotations';
 import { setCellInput } from './cell-values';
+import { filterColumn, setAutoFilter } from './filter';
+import { setSheetProtection } from './protection';
 import { createEditSession } from './session';
+import { addSheet, moveSheet, setTabColor } from './sheets';
 import { insertRows } from './structure';
 import { testContext } from './test-context';
+import { setFreeze } from './view';
 
 function bigWorkbook(rows: number): Workbook {
 	const wb = createWorkbook({ sheets: ['A', 'B'] });
@@ -69,5 +74,37 @@ describe('undo history size and speed on large sheets', () => {
 		for (let i = 0; i < 10; i++) s.undo();
 		expect(wb.sheets[1]?.rows.get(49_999)?.get(9)?.value).toBe(49_999 * 9);
 		expect(wb.sheets[1]?.rows.get(50_000)).toBeUndefined();
+	});
+
+	it('non-cell edits (freeze, comment, filter, sheet list, protection) record zero cells', () => {
+		const wb = bigWorkbook(5_000);
+		const ctx = testContext(wb);
+
+		setFreeze(ctx, 0, { rows: 1, cols: 1 });
+		setComment(ctx, 0, { row: 0, col: 0 }, 'Note', 'Author');
+		setAutoFilter(ctx, 0, { start: { row: 0, col: 0 }, end: { row: 10, col: 2 } });
+		filterColumn(ctx, 0, 0, ['0']);
+		setTabColor(ctx, 0, { rgb: 'FF0000' });
+		setSheetProtection(ctx, 0, { sheet: true });
+		addSheet(ctx, 'Extra');
+		moveSheet(ctx, 2, 0);
+
+		for (const step of ctx.steps) {
+			expect(recordedCells(step.entries)).toBe(0);
+			// Ensure no snapshot holds a full sheet or workbook clone.
+			for (const entry of step.entries) {
+				expect(entry.before.kind).not.toBe('sheet');
+				expect(entry.before.kind).not.toBe('workbook');
+			}
+		}
+
+		// Undo every step and verify original state is restored.
+		while (ctx.steps.length) ctx.undo();
+		expect(wb.sheets.map((s) => s.name)).toEqual(['A', 'B']);
+		expect(wb.sheets[0]?.view.freeze).toBeUndefined();
+		expect(wb.sheets[0]?.comments).toEqual([]);
+		expect(wb.sheets[0]?.autoFilter).toBeUndefined();
+		expect(wb.sheets[0]?.tabColor).toBeUndefined();
+		expect(wb.sheets[0]?.protection).toBeUndefined();
 	});
 });

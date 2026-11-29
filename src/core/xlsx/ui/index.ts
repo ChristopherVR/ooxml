@@ -1,3 +1,4 @@
+export { findErrorsInRange } from '../audit/error-check';
 export { canGroupDrawings, canUngroupDrawing } from '../edit/group-drawings';
 export { canRotateDrawing, drawingHidden, type DrawingAlignment } from '../edit/arrange-drawings';
 export * from './audit-state';

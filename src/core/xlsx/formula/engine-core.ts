@@ -1,5 +1,5 @@
 // The calc engine's recalculation core: ordering, cycles, spilling and per-formula evaluation.
-import { cellKey, type CellRange } from '../address';
+import { cellKey, type CellRange, rangesIntersect } from '../address';
 import type { Cell } from '../model';
 import type { FormulaAst } from './ast';
 import type { Frame } from './context';
@@ -10,6 +10,7 @@ import { CIRCULAR_REFERENCE_WARNING } from './engine-types';
 import { boundingBox, clean, finalize, rangeHas, sameRange } from './engine-util';
 import { evaluateNode } from './evaluator';
 import type { FormulaNode } from './graph';
+import { ColumnIndex } from './graph-index';
 import { implicitIntersection } from './references';
 import { isSpilledCell, releaseSpilledCell } from './spill';
 import { CalculationStopped, RecalcLimits } from './recalc-limits';
@@ -95,22 +96,54 @@ export abstract class EngineCore extends EngineHost {
 	}
 
 	protected evaluateSet(dirty: Set<FormulaNode>, full: boolean): void {
+		if (!dirty.size) return;
 		this.boundsCache.clear();
 		this.passCache.clear();
-		const columns = this.columns();
-		const footprints = this.footprintsBy();
+		if (!full && dirty.size === 1) {
+			const first = dirty.values().next().value as FormulaNode;
+			const fp = first.spill ?? first.arrayRange;
+			let selfCyclic = false;
+			for (const dep of first.deps) {
+				if (dep.sheet !== first.sheet) continue;
+				if (rangeHas(dep.range, first.row, first.col) || (fp && rangesIntersect(dep.range, fp))) {
+					selfCyclic = true;
+					break;
+				}
+			}
+			this.pending = new Set(dirty);
+			this.dynamicCycleHits = new Set();
+			try {
+				if (selfCyclic) {
+					const iterate = this.workbook.iterate;
+					if (iterate) this.iterateGroup([first], iterate);
+					else this.markCycle(first);
+				} else {
+					this.computeFrom(first);
+				}
+			} finally {
+				this.pending = undefined;
+				this.passCache.clear();
+			}
+			return;
+		}
+		// For small incremental recalculations when the full ColumnIndex is not built, index only
+		// the dirty nodes instead of scanning and sorting every formula in the workbook.
+		const columns =
+			full || this.columnIndex || dirty.size >= 256 ? this.columns() : new ColumnIndex(dirty);
+		const footprints = this.footprints.size ? this.footprintsBy() : undefined;
 		const succCache = new Map<FormulaNode, FormulaNode[]>();
 		const successors = (node: FormulaNode): FormulaNode[] => {
 			let out = succCache.get(node);
 			if (out) return out;
 			const found: FormulaNode[] = [];
-			const anchors = new Set<FormulaNode>();
+			const anchors = footprints ? new Set<FormulaNode>() : undefined;
 			for (const dep of node.deps) {
 				columns.nodesIn(dep, found);
-				footprints.dependents(dep.sheet, dep.range, anchors);
+				if (footprints && anchors) footprints.dependents(dep.sheet, dep.range, anchors);
 			}
 			// A blocked spill does not cover its footprint; only live spills and CSE ranges do.
-			for (const anchor of anchors) if (anchor.spill ?? anchor.arrayRange) found.push(anchor);
+			if (anchors)
+				for (const anchor of anchors) if (anchor.spill ?? anchor.arrayRange) found.push(anchor);
 			out = found.length ? [...new Set(found)].filter((n) => dirty.has(n)) : [];
 			succCache.set(node, out);
 			return out;

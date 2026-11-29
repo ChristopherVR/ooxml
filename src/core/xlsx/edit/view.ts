@@ -12,14 +12,14 @@ export function setFreeze(ctx: EditContext, s: number, freeze: FreezePane | unde
 	ctx.run(
 		next ? 'Freeze panes' : 'Unfreeze panes',
 		'view',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['view'] }],
 		() => {
 			// Freeze Panes and Split exclude each other, as in Excel.
 			if (next) delete sheet.view.split;
 			if (next) sheet.view.freeze = next;
 			else delete sheet.view.freeze;
 		},
-		{ sheet: s, structural: true },
+		{ sheet: s, structural: 'layout' },
 	);
 }
 
@@ -41,7 +41,7 @@ export function setSplit(
 	ctx.run(
 		next ? 'Split window' : 'Remove split',
 		'view',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['view'] }],
 		() => {
 			if (next) {
 				delete sheet.view.freeze;
@@ -49,7 +49,7 @@ export function setSplit(
 				if (topLeft) sheet.view.topLeft = { ...topLeft };
 			} else delete sheet.view.split;
 		},
-		{ sheet: s, structural: true },
+		{ sheet: s, structural: next && topLeft ? true : 'layout' },
 	);
 }
 
@@ -59,7 +59,7 @@ export function setSheetView(ctx: EditContext, s: number, patch: Partial<SheetVi
 	ctx.run(
 		'Sheet view',
 		'view',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['view'] }],
 		() => {
 			const view = { ...sheet.view, ...structuredClone(patch) } as SheetView;
 			for (const key of Object.keys(view) as (keyof SheetView)[])
@@ -67,7 +67,15 @@ export function setSheetView(ctx: EditContext, s: number, patch: Partial<SheetVi
 			if (patch.zoom !== undefined) view.zoom = Math.max(10, Math.min(400, Math.round(patch.zoom)));
 			sheet.view = view;
 		},
-		{ sheet: s, structural: patch.zoom !== undefined || 'freeze' in patch || 'split' in patch },
+		{
+			sheet: s,
+			structural:
+				'topLeft' in patch
+					? true
+					: patch.zoom !== undefined || 'freeze' in patch || 'split' in patch
+						? 'layout'
+						: false,
+		},
 	);
 }
 
@@ -77,7 +85,7 @@ export function setIgnoredErrors(ctx: EditContext, s: number, list: IgnoredError
 	ctx.run(
 		'Ignore error',
 		'view',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['ignoredErrors'] }],
 		() => {
 			if (list.length) sheet.ignoredErrors = structuredClone(list);
 			else delete sheet.ignoredErrors;

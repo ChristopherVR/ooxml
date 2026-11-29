@@ -66,4 +66,24 @@ describe('spill footprint indexing', () => {
 			expect(onOtherSheet.size).toBe(0);
 		}
 	});
+
+	it('removes entries cleanly across cells, chunked, tall and wide buckets', () => {
+		const areas = [
+			range(1, 2, 1, 3), // cells
+			range(0, 0, 100, 2), // chunked
+			range(0, 5, 5000, 6), // tall
+			range(2, 0, 2, 80), // wide
+		];
+		const index = new AreaIndex<number>();
+		areas.forEach((fp, id) => index.add({ sheet: 0, range: fp }, id));
+		// Remove each one and confirm remaining entries still match while removed one is gone.
+		const active = new Set([0, 1, 2, 3]);
+		for (let id = 0; id < areas.length; id++) {
+			index.remove({ sheet: 0, range: areas[id]! }, id);
+			active.delete(id);
+			const found: number[] = [];
+			index.dependents(0, range(0, 0, 5000, 100), found);
+			expect(found.sort()).toEqual([...active].sort());
+		}
+	});
 });

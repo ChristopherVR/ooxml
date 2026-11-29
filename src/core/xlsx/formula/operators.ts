@@ -1,6 +1,16 @@
 // Scalar operators and Excel's array broadcasting.
 import { compareScalars, toNumber, toText } from './coerce';
-import { chargeText, ERR, ErrorSignal, isError, Matrix, type Scalar } from './values';
+import { parseNumberText } from './text-number';
+import {
+	chargeArrayCells,
+	chargeText,
+	checkArraySize,
+	ERR,
+	ErrorSignal,
+	isError,
+	Matrix,
+	type Scalar,
+} from './values';
 
 export type ScalarOp = (a: Scalar, b: Scalar) => Scalar;
 
@@ -12,6 +22,13 @@ const signal = (fn: () => Scalar): Scalar => {
 		throw e;
 	}
 };
+
+function fastToNumber(x: Exclude<Scalar, import('../model').CellError>): number | undefined {
+	if (typeof x === 'number') return x;
+	if (x === null) return 0;
+	if (typeof x === 'boolean') return x ? 1 : 0;
+	return parseNumberText(x);
+}
 
 /** `(-8)^(1/3)` is -2 in Excel: odd roots of negative numbers are allowed (POWER shares it). */
 export function power(base: number, exponent: number): number {
@@ -37,31 +54,34 @@ export function snapToZero(result: number, a: number, b: number): number {
 function arithmetic(op: string, x: Scalar, y: Scalar, snap: boolean): Scalar {
 	if (isError(x)) return x;
 	if (isError(y)) return y;
-	return signal(() => {
-		const a = toNumber(x);
-		const b = toNumber(y);
-		let r: number;
-		switch (op) {
-			case '+':
-				r = a + b;
-				if (snap) r = snapToZero(r, a, b);
-				break;
-			case '-':
-				r = a - b;
-				if (snap) r = snapToZero(r, a, b);
-				break;
-			case '*':
-				r = a * b;
-				break;
-			case '/':
-				if (b === 0) return ERR.DIV0;
-				r = a / b;
-				break;
-			default:
-				r = power(a, b);
-		}
-		return Number.isFinite(r) ? (r === 0 ? 0 : r) : ERR.NUM;
-	});
+	const a = fastToNumber(x);
+	if (a === undefined) return ERR.VALUE;
+	const b = fastToNumber(y);
+	if (b === undefined) return ERR.VALUE;
+	let r: number;
+	switch (op) {
+		case '+':
+			r = a + b;
+			if (snap) r = snapToZero(r, a, b);
+			break;
+		case '-':
+			r = a - b;
+			if (snap) r = snapToZero(r, a, b);
+			break;
+		case '*':
+			r = a * b;
+			break;
+		case '/':
+			if (b === 0) return ERR.DIV0;
+			r = a / b;
+			break;
+		default:
+			return signal(() => {
+				const p = power(a, b);
+				return Number.isFinite(p) ? (p === 0 ? 0 : p) : ERR.NUM;
+			});
+	}
+	return Number.isFinite(r) ? (r === 0 ? 0 : r) : ERR.NUM;
 }
 
 function comparison(op: string, x: Scalar, y: Scalar): Scalar {
@@ -156,6 +176,60 @@ export function broadcastShape(operands: Matrix[], at: (r: number, c: number) =>
 /** Broadcasts a binary scalar function over matrices like Excel's array arithmetic. */
 export function broadcast2(a: Scalar | Matrix, b: Scalar | Matrix, fn: ScalarOp): Scalar | Matrix {
 	if (!(a instanceof Matrix) && !(b instanceof Matrix)) return fn(a, b);
+	if (a instanceof Matrix && !(b instanceof Matrix) && !a.isPadded) {
+		const rows = a.rows;
+		const cols = a.cols;
+		checkArraySize(rows, cols);
+		chargeArrayCells(rows * cols);
+		const src = a.data;
+		const out: Scalar[][] = new Array(rows);
+		for (let r = 0; r < rows; r++) {
+			const sRow = src[r]!;
+			const dRow: Scalar[] = new Array(cols);
+			for (let c = 0; c < cols; c++) dRow[c] = fn(sRow[c] ?? null, b);
+			out[r] = dRow;
+		}
+		return new Matrix(out);
+	}
+	if (!(a instanceof Matrix) && b instanceof Matrix && !b.isPadded) {
+		const rows = b.rows;
+		const cols = b.cols;
+		checkArraySize(rows, cols);
+		chargeArrayCells(rows * cols);
+		const src = b.data;
+		const out: Scalar[][] = new Array(rows);
+		for (let r = 0; r < rows; r++) {
+			const sRow = src[r]!;
+			const dRow: Scalar[] = new Array(cols);
+			for (let c = 0; c < cols; c++) dRow[c] = fn(a, sRow[c] ?? null);
+			out[r] = dRow;
+		}
+		return new Matrix(out);
+	}
+	if (
+		a instanceof Matrix &&
+		b instanceof Matrix &&
+		!a.isPadded &&
+		!b.isPadded &&
+		a.rows === b.rows &&
+		a.cols === b.cols
+	) {
+		const rows = a.rows;
+		const cols = a.cols;
+		checkArraySize(rows, cols);
+		chargeArrayCells(rows * cols);
+		const sa = a.data;
+		const sb = b.data;
+		const out: Scalar[][] = new Array(rows);
+		for (let r = 0; r < rows; r++) {
+			const ra = sa[r]!;
+			const rb = sb[r]!;
+			const dRow: Scalar[] = new Array(cols);
+			for (let c = 0; c < cols; c++) dRow[c] = fn(ra[c] ?? null, rb[c] ?? null);
+			out[r] = dRow;
+		}
+		return new Matrix(out);
+	}
 	const ma = a instanceof Matrix ? a : new Matrix([[a]]);
 	const mb = b instanceof Matrix ? b : new Matrix([[b]]);
 	return broadcastShape([ma, mb], (r, c) => fn(pick(ma, r, c), pick(mb, r, c)));

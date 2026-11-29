@@ -213,11 +213,18 @@ export function areaToMatrix(host: EvalHost, area: Area): Matrix {
 		endCol = Math.max(start.col, Math.min(endCol, bounds.cols - 1));
 	}
 	if ((endRow - start.row + 1) * (endCol - start.col + 1) > MAX_MATRIX_CELLS) fail(ERR.NUM);
-	const block = Matrix.build(endRow - start.row + 1, endCol - start.col + 1, (r, c) =>
-		host.readCell(area.sheet, start.row + r, start.col + c),
-	);
+	const clipped: CellRange =
+		endRow === area.range.end.row && endCol === area.range.end.col
+			? area.range
+			: { start, end: { row: endRow, col: endCol } };
+	const block = host.readBlock
+		? host.readBlock(area.sheet, clipped)
+		: Matrix.build(endRow - start.row + 1, endCol - start.col + 1, (r, c) =>
+				host.readCell(area.sheet, start.row + r, start.col + c),
+			);
 	// Past the array budget (whole sheets) the used part alone stands in, as before.
-	return rows * cols > MAX_ARRAY_CELLS ? block : Matrix.padded(block, rows, cols, null);
+	if (rows * cols > MAX_ARRAY_CELLS || (block.rows === rows && block.cols === cols)) return block;
+	return Matrix.padded(block, rows, cols, null);
 }
 
 /** A dense matrix for any value; unions and lambdas are `#VALUE!`. */

@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { parseFormula } from '../formula/parser';
 import { book, engine, locate } from '../formula/test-helpers';
 import { printFormula } from './ast-text';
-import { adjacentIssue, findErrors, withIgnoredError } from './error-check';
+import {
+	adjacentIssue,
+	DEFAULT_ERROR_RULES,
+	findErrors,
+	findErrorsInRange,
+	withIgnoredError,
+} from './error-check';
 import { FormulaStepper } from './evaluate-steps';
 import { directDependents, directPrecedents, removeArrows, traceNext } from './trace';
 import { describeWatch } from './watch';
@@ -162,6 +168,31 @@ describe('findErrors', () => {
 		const cell = wb.sheets[0]?.rows.get(0)?.get(0);
 		if (cell) cell.styleId = wb.styles.length - 1;
 		expect(findErrors(wb, 0).map((i) => i.rule)).toEqual(['unlocked-formula']);
+	});
+
+	it('findErrorsInRange matches findErrors inside the range including boundary neighbors', () => {
+		const wb = book({
+			A1: 1,
+			A2: 2,
+			A3: 3,
+			A4: 4,
+			B1: '5',
+			B2: '=1/0',
+			C1: '=A1+1',
+			C2: '=A2+1',
+			C3: '=A3*9',
+			C4: '=A4+1',
+		});
+		engine(wb).recalculateAll();
+		const sub = { start: { row: 1, col: 1 }, end: { row: 2, col: 2 } };
+		const expected = findErrors(wb, 0, DEFAULT_ERROR_RULES).filter(
+			(i) =>
+				i.row >= sub.start.row &&
+				i.row <= sub.end.row &&
+				i.col >= sub.start.col &&
+				i.col <= sub.end.col,
+		);
+		expect(findErrorsInRange(wb, 0, sub, DEFAULT_ERROR_RULES)).toEqual(expected);
 	});
 });
 

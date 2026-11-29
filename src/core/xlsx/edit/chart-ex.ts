@@ -201,7 +201,7 @@ export function addChartEx(
 	return ctx.run(
 		'Insert chart',
 		'annotations',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['drawings'] }],
 		() => {
 			sheet.drawings.push(structuredClone(added));
 			return sheet.drawings.length - 1;

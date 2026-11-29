@@ -74,7 +74,7 @@ export function addWordArt(
 	return ctx.run(
 		'Insert WordArt',
 		'annotations',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['drawings'] }],
 		() => {
 			sheet.drawings.push({
 				kind: 'unsupported',
@@ -104,7 +104,7 @@ export function editWordArt(ctx: EditContext, s: number, index: number, value: W
 	ctx.run(
 		'Edit WordArt',
 		'annotations',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['drawings'] }],
 		() => {
 			const wordArt = wordArtShape(next, drawing.anchor);
 			drawing.shape = { ...shape, wordArt: next.style, text: wordArt.text! };
@@ -134,7 +134,7 @@ export function setDrawingAnchor(
 	ctx.run(
 		'Move object',
 		'annotations',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['drawings'] }],
 		() => {
 			drawing.anchor = structuredClone(anchor);
 			if (extent) {
@@ -179,7 +179,7 @@ export function deleteDrawing(ctx: EditContext, s: number, index: number): void 
 	ctx.run(
 		'Delete object',
 		'annotations',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['drawings'] }],
 		() => {
 			sheet.drawings.splice(index, 1);
 		},
@@ -206,7 +206,7 @@ export function setPictureCrop(
 	ctx.run(
 		'Crop picture',
 		'annotations',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['drawings'] }],
 		() => {
 			drawing.crop = Object.fromEntries(
 				sides.flatMap((side) => (crop[side] === undefined ? [] : [[side, crop[side]]])),
@@ -229,7 +229,7 @@ export function editPictureEffects(
 	ctx.run(
 		'Format picture',
 		'annotations',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['drawings'] }],
 		() => {
 			drawing.effects = effects;
 		},

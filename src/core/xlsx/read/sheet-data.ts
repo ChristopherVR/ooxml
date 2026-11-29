@@ -1,6 +1,6 @@
 import { type CellRange, parseAddress, parseRange } from '../address';
 import type { SpilledCell } from '../formula/spill';
-import { translateFormula } from '../formula/transform';
+import { compileFormulaTemplate, type FormulaTemplate } from '../formula/transform';
 import {
 	cellError,
 	isErrorCode,
@@ -38,6 +38,7 @@ interface SharedMaster {
 	row: number;
 	col: number;
 	formula: string;
+	template?: FormulaTemplate;
 }
 
 const styleOf = (ctx: CellContext, element: XmlElement): number => {
@@ -137,7 +138,8 @@ function readFormula(
 			ctx.warn('A shared formula refers to a missing master cell; its formula was dropped.');
 			return;
 		}
-		cell.formula = translateFormula(master.formula, row - master.row, col - master.col);
+		const template = (master.template ??= compileFormulaTemplate(master.formula));
+		cell.formula = template.translate(row - master.row, col - master.col);
 		return;
 	}
 	if (kind === 'dataTable') {

@@ -49,7 +49,7 @@ export function addSheet(ctx: EditContext, name?: string, at?: number): number {
 	return ctx.run(
 		'Insert sheet',
 		'sheets',
-		[{ kind: 'workbook' }],
+		[{ kind: 'sheetList' }],
 		() => {
 			workbook.sheets.splice(index, 0, createWorksheet(sheetName, nextSheetId(workbook)));
 			remapSheets(workbook, (i) => (i >= index ? i + 1 : i));
@@ -147,7 +147,7 @@ export function moveSheet(ctx: EditContext, from: number, to: number): void {
 	ctx.run(
 		'Move sheet',
 		'sheets',
-		[{ kind: 'workbook' }],
+		[{ kind: 'sheetList' }],
 		() => {
 			const order = workbook.sheets.map((_s, i) => i);
 			const [moved] = order.splice(from, 1);
@@ -212,7 +212,7 @@ export function duplicateSheet(ctx: EditContext, index: number): number {
 	return ctx.run(
 		'Duplicate sheet',
 		'sheets',
-		[{ kind: 'workbook' }],
+		[{ kind: 'sheetList' }],
 		() => {
 			const copy = structuredClone(sheet);
 			copy.name = copyName(workbook, sheet.name);
@@ -274,7 +274,7 @@ export function setSheetState(ctx: EditContext, index: number, state: SheetState
 	ctx.run(
 		state === 'visible' ? 'Unhide sheet' : 'Hide sheet',
 		'sheets',
-		[{ kind: 'sheet', sheet: index }, { kind: 'meta' }],
+		[{ kind: 'parts', sheet: index, parts: ['state'] }, { kind: 'meta' }],
 		() => {
 			sheet.state = state;
 			if (state !== 'visible' && workbook.activeSheet === index)
@@ -289,7 +289,7 @@ export function setTabColor(ctx: EditContext, index: number, color?: Color): voi
 	ctx.run(
 		'Tab color',
 		'sheets',
-		[{ kind: 'sheet', sheet: index }],
+		[{ kind: 'parts', sheet: index, parts: ['tabColor'] }],
 		() => {
 			if (color) sheet.tabColor = { ...color };
 			else Reflect.deleteProperty(sheet, 'tabColor');

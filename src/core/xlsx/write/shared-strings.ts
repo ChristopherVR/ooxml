@@ -36,10 +36,25 @@ export function richStringXml(
 export class SharedStringTable {
 	private readonly items: string[] = [];
 	private readonly index = new Map<string, number>();
+	private readonly plainIndex = new Map<string, number>();
 	private references = 0;
 
 	id(text: string, runs?: readonly RichTextRun[], phonetic?: PhoneticText): number {
 		this.references++;
+		if (!runs?.length && !phonetic) {
+			let id = this.plainIndex.get(text);
+			if (id === undefined) {
+				const body = tElement(text);
+				id = this.index.get(body);
+				if (id === undefined) {
+					id = this.items.length;
+					this.items.push(body);
+					this.index.set(body, id);
+				}
+				this.plainIndex.set(text, id);
+			}
+			return id;
+		}
 		const body = richStringXml(text, runs, phonetic);
 		let id = this.index.get(body);
 		if (id === undefined) {

@@ -23,6 +23,7 @@ export interface SplitSheetData {
 const ROOT = /^\uFEFF?(?:\s*<\?[^]*?\?>)?\s*<([A-Za-z_][\w.:-]*)((?:\s[^>]*)?)>/;
 const DECLARATION = /\sxmlns(?::([\w.-]+))?\s*=\s*(["'])(.*?)\2/g;
 const OPEN = /<((?:[A-Za-z_][\w.-]*:)?)sheetData(?=[\s/>])/;
+const OPEN_G = /<((?:[A-Za-z_][\w.-]*:)?)sheetData(?=[\s/>])/g;
 
 /** The namespaces declared on the root element, or undefined when it cannot be read. */
 function rootNamespaces(xml: string): LiteNamespaces | undefined {
@@ -138,7 +139,8 @@ export function splitSheetData(xml: string): SplitSheetData | undefined {
 	if (plain === undefined || !start) return undefined;
 	const { namespaces, tagName, contentStart } = start;
 	const close = plain.indexOf(`</${tagName}`, contentStart);
-	if (close < 0 || OPEN.test(plain.slice(contentStart - 1))) return undefined;
+	OPEN_G.lastIndex = contentStart - 1;
+	if (close < 0 || OPEN_G.test(plain)) return undefined;
 	const data = xml.slice(contentStart, close);
 	return {
 		xml: xml.slice(0, contentStart) + xml.slice(close),

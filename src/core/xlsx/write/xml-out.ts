@@ -18,22 +18,32 @@ export function encodeEscapes(text: string): string {
 }
 
 const INVALID_XML = new RegExp(`[${CONTROL}]`, 'g');
+const NEEDS_TEXT_ESCAPE = new RegExp(`[${CONTROL}&<>]`);
+const NEEDS_ATTR_ESCAPE = new RegExp(`[${CONTROL}&<>"\r\n\t]`);
 
 /** Escapes element text; characters XML cannot carry are dropped. */
 export const escapeText = (text: string): string =>
-	text.replace(INVALID_XML, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+	NEEDS_TEXT_ESCAPE.test(text)
+		? text
+				.replace(INVALID_XML, '')
+				.replace(/&/g, '&amp;')
+				.replace(/</g, '&lt;')
+				.replace(/>/g, '&gt;')
+		: text;
 
 /** Escapes an attribute value (including newlines and tabs, which would be normalised). */
 export const escapeAttr = (text: string): string =>
-	text
-		.replace(INVALID_XML, '')
-		.replace(/&/g, '&amp;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;')
-		.replace(/"/g, '&quot;')
-		.replace(/\r/g, '&#13;')
-		.replace(/\n/g, '&#10;')
-		.replace(/\t/g, '&#9;');
+	NEEDS_ATTR_ESCAPE.test(text)
+		? text
+				.replace(INVALID_XML, '')
+				.replace(/&/g, '&amp;')
+				.replace(/</g, '&lt;')
+				.replace(/>/g, '&gt;')
+				.replace(/"/g, '&quot;')
+				.replace(/\r/g, '&#13;')
+				.replace(/\n/g, '&#10;')
+				.replace(/\t/g, '&#9;')
+		: text;
 
 export type AttrValue = string | number | boolean | undefined;
 

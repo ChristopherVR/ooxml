@@ -9,13 +9,38 @@ import { type CalcHint, type HistoryStep, touchedCells } from './history';
 
 type Position = { sheet: number; row: number; col: number };
 
+/** Sheet parts that no formula reads, so editing them alone never triggers a full recalculation. */
+const NON_CALC_PARTS = new Set<string>([
+	'comments',
+	'ignoredErrors',
+	'conditionalFormats',
+	'dataValidations',
+	'hyperlinks',
+	'drawings',
+	'pageSetup',
+	'printOptions',
+	'preserved',
+	'protection',
+	'tabColor',
+	'state',
+	'sparklines',
+	'background',
+	'rowBreaks',
+	'colBreaks',
+	'customViews',
+	'view',
+]);
+
 /** Whether a step changed anything formulas depend on besides its cells. */
 const isStructural = (step: HistoryStep): boolean =>
 	step.structural === true ||
-	step.entries.some(
-		({ before }) =>
-			before.kind !== 'cells' && !(before.kind === 'rowInfo' && step.structural === 'layout'),
-	);
+	step.entries.some(({ before }) => {
+		if (before.kind === 'cells') return false;
+		if (before.kind === 'rowInfo' && step.structural === 'layout') return false;
+		if (before.kind === 'parts' && before.parts.every((part) => NON_CALC_PARTS.has(part)))
+			return false;
+		return true;
+	});
 
 /** What the engine must follow for a step applied, undone or redone; undefined when it cannot. */
 function hintFor(step: HistoryStep, mode: 'apply' | 'undo' | 'redo'): CalcHint | undefined {

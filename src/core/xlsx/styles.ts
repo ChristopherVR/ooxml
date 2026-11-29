@@ -1,9 +1,242 @@
-import type { Alignment, Border, CellStyle, Fill, Font, Protection, Workbook } from './model';
-import { stableKey } from './stable-key';
+import type {
+	Alignment,
+	Border,
+	BorderEdge,
+	CellStyle,
+	Color,
+	Fill,
+	Font,
+	Protection,
+	Workbook,
+} from './model';
 
-/** A stable key for a style, so equal formats share one `cellXfs` entry. */
+const str = JSON.stringify;
+
+function colorKey(c: Color): string {
+	let out = '{';
+	let sep = '';
+	if (c.auto !== undefined) {
+		out += `${sep}"auto":${c.auto}`;
+		sep = ',';
+	}
+	if (c.indexed !== undefined) {
+		out += `${sep}"indexed":${c.indexed}`;
+		sep = ',';
+	}
+	if (c.rgb !== undefined) {
+		out += `${sep}"rgb":${str(c.rgb)}`;
+		sep = ',';
+	}
+	if (c.theme !== undefined) {
+		out += `${sep}"theme":${c.theme}`;
+		sep = ',';
+	}
+	if (c.tint !== undefined) {
+		out += `${sep}"tint":${c.tint}`;
+	}
+	return `${out}}`;
+}
+
+function fontKey(f: Font): string {
+	let out = '{';
+	let sep = '';
+	if (f.bold !== undefined) {
+		out += `${sep}"bold":${f.bold}`;
+		sep = ',';
+	}
+	if (f.color !== undefined) {
+		out += `${sep}"color":${colorKey(f.color)}`;
+		sep = ',';
+	}
+	if (f.family !== undefined) {
+		out += `${sep}"family":${f.family}`;
+		sep = ',';
+	}
+	if (f.italic !== undefined) {
+		out += `${sep}"italic":${f.italic}`;
+		sep = ',';
+	}
+	if (f.name !== undefined) {
+		out += `${sep}"name":${str(f.name)}`;
+		sep = ',';
+	}
+	if (f.scheme !== undefined) {
+		out += `${sep}"scheme":${str(f.scheme)}`;
+		sep = ',';
+	}
+	if (f.size !== undefined) {
+		out += `${sep}"size":${f.size}`;
+		sep = ',';
+	}
+	if (f.strike !== undefined) {
+		out += `${sep}"strike":${f.strike}`;
+		sep = ',';
+	}
+	if (f.underline !== undefined) {
+		out += `${sep}"underline":${str(f.underline)}`;
+		sep = ',';
+	}
+	if (f.vertAlign !== undefined) {
+		out += `${sep}"vertAlign":${str(f.vertAlign)}`;
+	}
+	return `${out}}`;
+}
+
+function fillKey(f: Fill): string {
+	if (f.type === 'pattern') {
+		let out = '{';
+		let sep = '';
+		if (f.bgColor !== undefined) {
+			out += `${sep}"bgColor":${colorKey(f.bgColor)}`;
+			sep = ',';
+		}
+		if (f.fgColor !== undefined) {
+			out += `${sep}"fgColor":${colorKey(f.fgColor)}`;
+			sep = ',';
+		}
+		out += `${sep}"pattern":${str(f.pattern)},"type":"pattern"}`;
+		return out;
+	}
+	let out = '{';
+	let sep = '';
+	if (f.degree !== undefined) {
+		out += `${sep}"degree":${f.degree}`;
+		sep = ',';
+	}
+	out += `${sep}"gradient":${str(f.gradient)},"stops":[`;
+	for (let i = 0; i < f.stops.length; i++) {
+		const stop = f.stops[i]!;
+		if (i > 0) out += ',';
+		out += `{"color":${colorKey(stop.color)},"position":${stop.position}}`;
+	}
+	return `${out}],"type":"gradient"}`;
+}
+
+function borderEdgeKey(e: BorderEdge): string {
+	return e.color !== undefined
+		? `{"color":${colorKey(e.color)},"style":${str(e.style)}}`
+		: `{"style":${str(e.style)}}`;
+}
+
+function borderKey(b: Border): string {
+	let out = '{';
+	let sep = '';
+	if (b.bottom !== undefined) {
+		out += `${sep}"bottom":${borderEdgeKey(b.bottom)}`;
+		sep = ',';
+	}
+	if (b.diagonal !== undefined) {
+		out += `${sep}"diagonal":${borderEdgeKey(b.diagonal)}`;
+		sep = ',';
+	}
+	if (b.diagonalDown !== undefined) {
+		out += `${sep}"diagonalDown":${b.diagonalDown}`;
+		sep = ',';
+	}
+	if (b.diagonalUp !== undefined) {
+		out += `${sep}"diagonalUp":${b.diagonalUp}`;
+		sep = ',';
+	}
+	if (b.left !== undefined) {
+		out += `${sep}"left":${borderEdgeKey(b.left)}`;
+		sep = ',';
+	}
+	if (b.right !== undefined) {
+		out += `${sep}"right":${borderEdgeKey(b.right)}`;
+		sep = ',';
+	}
+	if (b.top !== undefined) {
+		out += `${sep}"top":${borderEdgeKey(b.top)}`;
+	}
+	return `${out}}`;
+}
+
+function alignmentKey(a: Alignment): string {
+	let out = '{';
+	let sep = '';
+	if (a.horizontal !== undefined) {
+		out += `${sep}"horizontal":${str(a.horizontal)}`;
+		sep = ',';
+	}
+	if (a.indent !== undefined) {
+		out += `${sep}"indent":${a.indent}`;
+		sep = ',';
+	}
+	if (a.readingOrder !== undefined) {
+		out += `${sep}"readingOrder":${a.readingOrder}`;
+		sep = ',';
+	}
+	if (a.shrinkToFit !== undefined) {
+		out += `${sep}"shrinkToFit":${a.shrinkToFit}`;
+		sep = ',';
+	}
+	if (a.textRotation !== undefined) {
+		out += `${sep}"textRotation":${a.textRotation}`;
+		sep = ',';
+	}
+	if (a.vertical !== undefined) {
+		out += `${sep}"vertical":${str(a.vertical)}`;
+		sep = ',';
+	}
+	if (a.wrapText !== undefined) {
+		out += `${sep}"wrapText":${a.wrapText}`;
+	}
+	return `${out}}`;
+}
+
+function protectionKey(p: Protection): string {
+	let out = '{';
+	let sep = '';
+	if (p.hidden !== undefined) {
+		out += `${sep}"hidden":${p.hidden}`;
+		sep = ',';
+	}
+	if (p.locked !== undefined) {
+		out += `${sep}"locked":${p.locked}`;
+	}
+	return `${out}}`;
+}
+
+/** A stable canonical JSON key for a style, so equal formats share one `cellXfs` entry. */
 export function styleKey(style: CellStyle): string {
-	return stableKey(style);
+	let out = '{';
+	let sep = '';
+	if (style.alignment !== undefined) {
+		out += `${sep}"alignment":${alignmentKey(style.alignment)}`;
+		sep = ',';
+	}
+	if (style.border !== undefined) {
+		out += `${sep}"border":${borderKey(style.border)}`;
+		sep = ',';
+	}
+	if (style.cellStyleName !== undefined) {
+		out += `${sep}"cellStyleName":${str(style.cellStyleName)}`;
+		sep = ',';
+	}
+	if (style.fill !== undefined) {
+		out += `${sep}"fill":${fillKey(style.fill)}`;
+		sep = ',';
+	}
+	if (style.font !== undefined) {
+		out += `${sep}"font":${fontKey(style.font)}`;
+		sep = ',';
+	}
+	if (style.numFmt !== undefined) {
+		out += `${sep}"numFmt":${str(style.numFmt)}`;
+		sep = ',';
+	}
+	if (style.pivotButton !== undefined) {
+		out += `${sep}"pivotButton":${style.pivotButton}`;
+		sep = ',';
+	}
+	if (style.protection !== undefined) {
+		out += `${sep}"protection":${protectionKey(style.protection)}`;
+		sep = ',';
+	}
+	if (style.quotePrefix !== undefined) {
+		out += `${sep}"quotePrefix":${style.quotePrefix}`;
+	}
+	return `${out}}`;
 }
 
 /** The style at `styleId`, falling back to the default when the id is out of range. */
@@ -13,31 +246,58 @@ export function styleAt(workbook: Workbook, styleId: number | undefined): CellSt
 	return style;
 }
 
+interface StyleIndex {
+	byKey: Map<string, number>;
+	refs: CellStyle[];
+	indexedCount: number;
+}
+
+const caches = new WeakMap<Workbook, StyleIndex>();
+
+function syncStyleIndex(workbook: Workbook): StyleIndex {
+	let cache = caches.get(workbook);
+	const styles = workbook.styles;
+	if (!cache) {
+		cache = { byKey: new Map(), refs: [], indexedCount: 0 };
+		caches.set(workbook, cache);
+	} else if (styles.length < cache.indexedCount) {
+		cache.byKey.clear();
+		cache.refs.length = 0;
+		cache.indexedCount = 0;
+	}
+	while (cache.indexedCount < styles.length) {
+		const i = cache.indexedCount++;
+		const s = styles[i];
+		if (!s) continue;
+		cache.refs[i] = s;
+		const k = styleKey(s);
+		if (!cache.byKey.has(k)) cache.byKey.set(k, i);
+	}
+	return cache;
+}
+
 /** The id of a style equal to `style`, adding it to the workbook when it is new. */
 export function internStyle(workbook: Workbook, style: CellStyle): number {
 	const key = styleKey(style);
-	const cache = styleCache(workbook);
-	const known = cache.get(key);
-	if (known !== undefined && workbook.styles[known] && styleKey(workbook.styles[known]) === key)
-		return known;
-	const index = workbook.styles.findIndex((candidate) => styleKey(candidate) === key);
-	if (index >= 0) {
-		cache.set(key, index);
-		return index;
+	const cache = syncStyleIndex(workbook);
+	const known = cache.byKey.get(key);
+	if (known !== undefined) {
+		const existing = workbook.styles[known];
+		if (existing && (existing === cache.refs[known] || styleKey(existing) === key)) return known;
+		// Entry was replaced out-of-band; rebuild index once and re-check.
+		cache.byKey.clear();
+		cache.refs.length = 0;
+		cache.indexedCount = 0;
+		syncStyleIndex(workbook);
+		const retry = cache.byKey.get(key);
+		if (retry !== undefined) return retry;
 	}
+	const id = workbook.styles.length;
 	workbook.styles.push(style);
-	cache.set(key, workbook.styles.length - 1);
-	return workbook.styles.length - 1;
-}
-
-const caches = new WeakMap<Workbook, Map<string, number>>();
-function styleCache(workbook: Workbook): Map<string, number> {
-	let cache = caches.get(workbook);
-	if (!cache) {
-		cache = new Map();
-		caches.set(workbook, cache);
-	}
-	return cache;
+	cache.refs[id] = style;
+	cache.byKey.set(key, id);
+	cache.indexedCount = id + 1;
+	return id;
 }
 
 /** A partial change to a cell format, as the ribbon and format dialog produce. */

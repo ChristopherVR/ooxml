@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	compileFormulaTemplate,
 	referencedRanges,
 	renameSheetInFormula,
 	shiftFormula,
@@ -144,5 +145,31 @@ describe('referencedRanges', () => {
 			{ sheet: 'S', range: { start: { row: 0, col: 0 }, end: { row: 1, col: 1 } } },
 		]);
 		expect(referencedRanges('"broken', 'S')).toEqual([]);
+	});
+});
+
+describe('compileFormulaTemplate', () => {
+	it('matches translateFormula across relative, absolute, mixed, prefixed, spill and out-of-bounds shifts', () => {
+		const formulas = [
+			'B2*1.08+C2',
+			'$A$1+A$2+$B1+SUM(A1:C3)',
+			"SUM('My Sheet'!A1:B$5)+A:B+1:3",
+			'A1#*2',
+			'SUM($A$1:$B$2)',
+		];
+		const shifts: [number, number][] = [
+			[0, 0],
+			[1, 0],
+			[0, 2],
+			[5, 3],
+			[-1, -1],
+			[-5, 0],
+		];
+		for (const f of formulas) {
+			const tpl = compileFormulaTemplate(f);
+			for (const [dr, dc] of shifts) {
+				expect(tpl.translate(dr, dc)).toBe(translateFormula(f, dr, dc));
+			}
+		}
 	});
 });

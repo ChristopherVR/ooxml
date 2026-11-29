@@ -16,6 +16,7 @@ import type {
 import { clearFilteredRows } from '../filter-rows';
 import { editColumns } from './columns';
 import type { EditContext } from './context';
+import type { EditScope, SheetPart } from './history';
 import { applyFilter } from './filter';
 
 export type CustomViewProblem = 'name-empty' | 'name-too-long' | 'tables' | 'missing';
@@ -165,7 +166,15 @@ export function addCustomView(ctx: EditContext, draft: CustomViewDraft): string 
 		includePrintSettings: draft.includePrintSettings ?? true,
 		includeHiddenRowCol: draft.includeHiddenRowCol ?? true,
 	};
-	return ctx.run('Add custom view', 'view', [{ kind: 'workbook' }], () => {
+	const scopes: EditScope[] = [
+		{ kind: 'meta' },
+		...workbook.sheets.map((_, sheet): EditScope => ({
+			kind: 'parts',
+			sheet,
+			parts: ['customViews'],
+		})),
+	];
+	return ctx.run('Add custom view', 'view', scopes, () => {
 		const same = customViewsOf(workbook).find((v) => v.name.toLowerCase() === name.toLowerCase());
 		if (same) removeView(workbook, same.guid);
 		const guid = createOfficeGuid();
@@ -204,7 +213,15 @@ function removeView(workbook: Workbook, guid: string): void {
 export function deleteCustomView(ctx: EditContext, guid: string): void {
 	const { workbook } = ctx;
 	if (!customViewsOf(workbook).some((v) => v.guid === guid)) throw new CustomViewError('missing');
-	ctx.run('Delete custom view', 'view', [{ kind: 'workbook' }], () => removeView(workbook, guid));
+	const scopes: EditScope[] = [
+		{ kind: 'meta' },
+		...workbook.sheets.map((_, sheet): EditScope => ({
+			kind: 'parts',
+			sheet,
+			parts: ['customViews'],
+		})),
+	];
+	ctx.run('Delete custom view', 'view', scopes, () => removeView(workbook, guid));
 }
 
 /** Applies a saved view: every sheet that recorded it takes its look back. */
@@ -212,10 +229,17 @@ export function showCustomView(ctx: EditContext, guid: string): void {
 	const { workbook } = ctx;
 	const book = customViewsOf(workbook).find((v) => v.guid === guid);
 	if (!book) throw new CustomViewError('missing');
+	const parts: SheetPart[] = ['view'];
+	if (book.includeHiddenRowCol) parts.push('rowInfo', 'columns', 'autoFilter');
+	if (book.includePrintSettings) parts.push('pageSetup', 'printOptions');
+	const scopes: EditScope[] = [
+		{ kind: 'meta' },
+		...workbook.sheets.map((_, sheet): EditScope => ({ kind: 'parts', sheet, parts })),
+	];
 	ctx.run(
 		'Show custom view',
 		'view',
-		[{ kind: 'workbook' }],
+		scopes,
 		() => {
 			workbook.sheets.forEach((sheet, index) => {
 				const saved = sheet.customViews?.find((v) => v.guid === guid);

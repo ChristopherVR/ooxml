@@ -3,7 +3,7 @@ import { getCell } from '../cells';
 import type { ConditionalFormat, DataValidation, Hyperlink } from '../model';
 import { writeValue } from './cell-values';
 import { type EditContext, sheetAt } from './context';
-import { patchRange } from './format';
+import { formatScopes, patchRange } from './format';
 import { removeValidationArea } from './validation-ranges';
 import { removeConditionalArea } from './clipboard-conditional';
 import { renumber, rulesByPriority } from './conditional-formats';
@@ -25,7 +25,7 @@ export function setComment(
 	ctx.run(
 		text === undefined ? 'Delete comment' : index < 0 ? 'New comment' : 'Edit comment',
 		'annotations',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['comments'] }],
 		() => {
 			if (text === undefined) {
 				sheet.comments.splice(index, 1);
@@ -64,7 +64,7 @@ export function setCommentReply(
 	ctx.run(
 		'Edit comment',
 		'annotations',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['comments'] }],
 		() => {
 			reply.text = text;
 		},
@@ -86,7 +86,7 @@ export function setCommentResolved(
 	ctx.run(
 		'Edit comment',
 		'annotations',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['comments'] }],
 		() => {
 			comment.resolved = resolved;
 		},
@@ -112,7 +112,9 @@ export function setHyperlink(
 	ctx.run(
 		link ? 'Insert link' : 'Remove link',
 		'annotations',
-		[{ kind: 'sheet', sheet: s }],
+		link
+			? [{ kind: 'parts', sheet: s, parts: ['hyperlinks'] }, ...formatScopes(s, [r])]
+			: [{ kind: 'parts', sheet: s, parts: ['hyperlinks'] }],
 		() => {
 			sheet.hyperlinks = sheet.hyperlinks.filter((h) => !rangesIntersect(h.range, r));
 			if (!link) return;
@@ -138,7 +140,7 @@ export function addConditionalFormat(ctx: EditContext, s: number, format: Condit
 	ctx.run(
 		'Conditional formatting',
 		'format',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['conditionalFormats'] }],
 		() => {
 			const count = format.rules.length;
 			for (const cf of sheet.conditionalFormats)
@@ -162,7 +164,7 @@ export function clearConditionalFormats(ctx: EditContext, s: number, range?: Cel
 	ctx.run(
 		'Clear rules',
 		'format',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['conditionalFormats'] }],
 		() => {
 			if (r) removeConditionalArea(sheet, r);
 			else sheet.conditionalFormats = [];
@@ -188,7 +190,7 @@ export function setDataValidation(
 	ctx.run(
 		validation ? 'Data validation' : 'Clear validation',
 		'annotations',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['dataValidations'] }],
 		() => {
 			sheet.dataValidations = removeValidationArea(sheet.dataValidations, r);
 			if (validation)

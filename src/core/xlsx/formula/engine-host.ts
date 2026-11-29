@@ -42,7 +42,7 @@ export abstract class EngineHost implements EvalHost {
 	protected columnIndex: ColumnIndex | undefined;
 	protected reverseIndex: ReverseIndex | undefined;
 	protected footprintIndex: AreaIndex<FormulaNode> | undefined;
-	protected volatileNodes: FormulaNode[] | undefined;
+	protected readonly volatileSet = new Set<FormulaNode>();
 	protected fullOrder: FormulaOrder | undefined;
 	protected readonly passCache = new PassCache({
 		// Iteration keeps changing what a read returns, so nothing is kept while it runs.
@@ -71,7 +71,9 @@ export abstract class EngineHost implements EvalHost {
 
 	readCell(sheet: number, row: number, col: number): Scalar {
 		const cell = this.workbook.sheets[sheet]?.rows.get(row)?.get(col);
-		if (this.pending && cell) this.ensureComputed(sheet, row, col, cell);
+		if (!cell) return null;
+		if (!this.pending || (!cell.formula && !isSpilledCell(cell))) return cell.value;
+		this.ensureComputed(sheet, row, col, cell);
 		if (this.dynamicCycleHit) {
 			this.dynamicCycleHit = false;
 			return 0;
@@ -235,6 +237,7 @@ export abstract class EngineHost implements EvalHost {
 			this.footprintIndex = undefined;
 		} else if (cell.legacyFormula) node.legacy = true;
 		if (node.ast) Object.assign(node, analyze(node.ast, this, sheet, row, col));
+		if (node.volatile) this.volatileSet.add(node);
 		node.keepCached = initial && (!node.ast || node.unsupported) && cell.value !== null;
 		let map = this.nodes.get(sheet);
 		if (!map) this.nodes.set(sheet, (map = new Map()));
@@ -258,12 +261,12 @@ export abstract class EngineHost implements EvalHost {
 			changed.push({ sheet: node.sheet, range: node.spill });
 		}
 		this.nodes.get(node.sheet)?.delete(cellKey(node.row, node.col));
+		this.volatileSet.delete(node);
 		if (this.footprints.delete(node)) this.footprintIndex = undefined;
 	}
 
 	protected graphChanged(): void {
 		this.fullOrder = undefined;
-		this.volatileNodes = undefined;
 		this.columnIndex = undefined;
 		this.reverseIndex = undefined;
 		this.footprintIndex = undefined;
@@ -289,8 +292,8 @@ export abstract class EngineHost implements EvalHost {
 		return out;
 	}
 
-	protected volatiles(): FormulaNode[] {
-		return (this.volatileNodes ??= this.allNodes().filter((node) => node.volatile));
+	protected volatiles(): Iterable<FormulaNode> {
+		return this.volatileSet;
 	}
 
 	protected columns(): ColumnIndex {

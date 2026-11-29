@@ -5,7 +5,6 @@ import {
 	cellKey,
 	cellView,
 	createConditionalFormatEvaluator,
-	effectiveStyleId,
 	getCell,
 	hasSparklineAt,
 	pivotTableAt,
@@ -15,8 +14,12 @@ import {
 	type Workbook,
 	type Worksheet,
 } from '../../index';
+import { SheetOverlayIndex } from '../../layout/sheet-overlay-index';
 import { isBlankView } from './cell-items';
 import { paintPivotStyle } from './pivot-style';
+
+/** Maximum cached cell views before evicting old entries during long scrolling. */
+const MAX_CACHED_VIEWS = 10_000;
 
 export interface ViewSource {
 	workbook(): Workbook | undefined;
@@ -36,6 +39,8 @@ export class CellViewCache {
 	#views = new Map<number, CellView | null>();
 	#cf: ConditionalFormatEvaluator | undefined;
 	#cfReady = false;
+	#overlay: SheetOverlayIndex | undefined;
+	#overlaySheet: Worksheet | undefined;
 	#source: ViewSource;
 
 	constructor(source: ViewSource) {
@@ -46,6 +51,8 @@ export class CellViewCache {
 		this.#views.clear();
 		this.#cf = undefined;
 		this.#cfReady = false;
+		this.#overlay = undefined;
+		this.#overlaySheet = undefined;
 	}
 
 	/** The core view of a cell; null when it paints nothing. */
@@ -57,22 +64,34 @@ export class CellViewCache {
 		const sheet = this.#source.sheet();
 		let result: CellView | null = null;
 		if (workbook && sheet) {
+			const overlay = this.#overlayFor(sheet);
 			const stored = getCell(sheet, row, col);
 			const pivot = pivotTableAt(sheet, { row, col });
 			const plain =
 				!stored &&
 				!pivot &&
-				effectiveStyleId(sheet, row, col) === 0 &&
+				(sheet.rowInfo.get(row)?.styleId ?? overlay.columnStyleId(col)) === 0 &&
 				!cfCovers(sheet, row, col) &&
 				!hasSparklineAt(sheet, row, col);
 			if (!plain) {
-				const view = cellView(workbook, this.#source.sheetIndex(), row, col, this.#evaluator());
+				const view = cellView(workbook, this.#source.sheetIndex(), row, col, this.#evaluator(), {
+					overlay,
+				});
 				if (pivot) paintPivotStyle(view, pivot, row, col, workbook.theme);
 				result = isBlankView(view) ? null : view;
 			}
 		}
+		if (this.#views.size >= MAX_CACHED_VIEWS) this.#views.clear();
 		this.#views.set(key, result);
 		return result;
+	}
+
+	#overlayFor(sheet: Worksheet): SheetOverlayIndex {
+		if (!this.#overlay || this.#overlaySheet !== sheet) {
+			this.#overlay = new SheetOverlayIndex(sheet);
+			this.#overlaySheet = sheet;
+		}
+		return this.#overlay;
 	}
 
 	#evaluator(): ConditionalFormatEvaluator | undefined {

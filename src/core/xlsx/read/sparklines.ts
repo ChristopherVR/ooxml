@@ -102,8 +102,11 @@ const cache = new WeakMap<Worksheet, { source: readonly string[]; groups: Sparkl
  * The sparkline groups of a sheet, read from its preserved extension list and cached until that
  * list changes. Treat the result as read-only: the preserved XML is what a save writes.
  */
+const EMPTY_GROUPS: readonly SparklineGroup[] = [];
+
 export function sheetSparklineGroups(sheet: Worksheet): readonly SparklineGroup[] {
-	const source = sheet.preserved.get('extLst') ?? [];
+	const source = sheet.preserved.get('extLst');
+	if (!source?.length) return EMPTY_GROUPS;
 	const hit = cache.get(sheet);
 	if (hit && hit.source.length === source.length && hit.source.every((xml, i) => xml === source[i]))
 		return hit.groups;

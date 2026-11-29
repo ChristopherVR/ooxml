@@ -58,7 +58,7 @@ export function addChart(ctx: EditContext, s: number, chart: Omit<ChartObject, '
 	return ctx.run(
 		'Insert chart',
 		'annotations',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['drawings'] }],
 		() => {
 			sheet.drawings.push(structuredClone(added));
 			return sheet.drawings.length - 1;
@@ -79,7 +79,7 @@ function replaceChart(
 	ctx.run(
 		label,
 		'annotations',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['drawings'] }],
 		() => {
 			const live = chartAt(ctx, s, index);
 			for (const key of Object.keys(live)) Reflect.deleteProperty(live, key);
@@ -221,7 +221,7 @@ export function addImage(
 	return ctx.run(
 		'Insert picture',
 		'annotations',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['drawings'] }],
 		() => {
 			workbook.source ??= { parts: new Map() };
 			workbook.source.parts.set(partName, bytes.slice());

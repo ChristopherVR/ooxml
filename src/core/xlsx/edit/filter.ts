@@ -81,17 +81,17 @@ export function setAutoFilter(ctx: EditContext, s: number, range: CellRange | un
 	let r = range && normalizeRange(range);
 	if (r && r.start.row === r.end.row && r.start.col === r.end.col)
 		r = currentRegion(sheet, r.start);
+	const old = sheet.autoFilter;
 	ctx.run(
 		r ? 'Filter' : 'Clear filter',
 		'view',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: old ? ['autoFilter', 'rowInfo'] : ['autoFilter'] }],
 		() => {
-			const old = sheet.autoFilter;
 			if (old) applyFilter(ctx, sheet, { range: old.range });
 			if (r) sheet.autoFilter = { range: r };
 			else Reflect.deleteProperty(sheet, 'autoFilter');
 		},
-		{ sheet: s, structural: true },
+		{ sheet: s, structural: old ? true : 'layout' },
 	);
 }
 
@@ -132,7 +132,7 @@ export function setColumnCriteria(
 		ctx.run(
 			criteria ? 'Filter column' : 'Clear column filter',
 			'view',
-			[{ kind: 'sheet', sheet: s }],
+			[{ kind: 'parts', sheet: s, parts: ['tables', 'rowInfo'] }],
 			() => {
 				if (!criteria) {
 					delete tableCol.filter;
@@ -173,7 +173,7 @@ export function setColumnCriteria(
 	ctx.run(
 		criteria ? 'Filter column' : 'Clear column filter',
 		'view',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['autoFilter', 'rowInfo'] }],
 		() => {
 			const old = filter.columns?.find((fc) => fc.offset === offset);
 			const columns = (filter.columns ?? []).filter((fc) => fc.offset !== offset);
@@ -205,7 +205,7 @@ export function reapplyFilter(ctx: EditContext, s: number, at?: CellAddress): vo
 	ctx.run(
 		'Reapply',
 		saved ? 'cells' : 'view',
-		[{ kind: 'sheet', sheet: s }],
+		saved ? [{ kind: 'sheet', sheet: s }] : [{ kind: 'parts', sheet: s, parts: ['rowInfo'] }],
 		() => {
 			if (saved) reapplySavedSort(ctx, s, saved);
 			if (filter) applyFilter(ctx, sheet, filter);

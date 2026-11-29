@@ -20,6 +20,42 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
 	else map.set(key, [value]);
 }
 
+function dropValue<K, V>(map: Map<K, V[]>, key: K, value: V): void {
+	const list = map.get(key);
+	if (!list) return;
+	for (let i = list.length - 1; i >= 0; i--) {
+		if (list[i] === value) {
+			const last = list.pop()!;
+			if (i < list.length) list[i] = last;
+			if (list.length === 0) map.delete(key);
+			return;
+		}
+	}
+}
+
+function sameRange(a: CellRange, b: CellRange): boolean {
+	return (
+		a.start.row === b.start.row &&
+		a.start.col === b.start.col &&
+		a.end.row === b.end.row &&
+		a.end.col === b.end.col
+	);
+}
+
+function dropEntry<K, T>(map: Map<K, Entry<T>[]>, key: K, range: CellRange, node: T): void {
+	const list = map.get(key);
+	if (!list) return;
+	for (let i = list.length - 1; i >= 0; i--) {
+		const entry = list[i]!;
+		if (entry.node === node && sameRange(entry.range, range)) {
+			const last = list.pop()!;
+			if (i < list.length) list[i] = last;
+			if (list.length === 0) map.delete(key);
+			return;
+		}
+	}
+}
+
 function inner<K, V>(map: Map<number, Map<K, V>>, sheet: number): Map<K, V> {
 	let found = map.get(sheet);
 	if (!found) map.set(sheet, (found = new Map()));
@@ -63,6 +99,37 @@ export class AreaIndex<T> {
 			let chunks = cols.get(c);
 			if (!chunks) cols.set(c, (chunks = new Map()));
 			for (let k = first; k <= last; k++) push(chunks, k, entry);
+		}
+	}
+
+	remove(area: Area, node: T): void {
+		const { start, end } = area.range;
+		if (start.row === end.row && end.col - start.col + 1 <= BUCKET_WIDTH) {
+			const cells = this.cells.get(area.sheet);
+			if (!cells) return;
+			for (let col = start.col; col <= end.col; col++)
+				dropValue(cells, cellKey(start.row, col), node);
+			return;
+		}
+		if (end.col - start.col + 1 > BUCKET_WIDTH) {
+			dropEntry(this.wide, area.sheet, area.range, node);
+			return;
+		}
+		const first = start.row >> CHUNK_SHIFT;
+		const last = end.row >> CHUNK_SHIFT;
+		if (last - first + 1 > CHUNKS) {
+			const cols = this.tall.get(area.sheet);
+			if (!cols) return;
+			for (let c = start.col; c <= end.col; c++) dropEntry(cols, c, area.range, node);
+			return;
+		}
+		const cols = this.chunked.get(area.sheet);
+		if (!cols) return;
+		for (let c = start.col; c <= end.col; c++) {
+			const chunks = cols.get(c);
+			if (!chunks) continue;
+			for (let k = first; k <= last; k++) dropEntry(chunks, k, area.range, node);
+			if (chunks.size === 0) cols.delete(c);
 		}
 	}
 

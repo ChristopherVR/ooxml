@@ -3,7 +3,8 @@ import type { CellStyle, DifferentialStyle, Workbook } from '../model';
 import { styleKey } from '../styles';
 import { defaultCellStyle } from '../workbook';
 import { builtinFormatIdOf } from '../read/builtin-formats';
-import { parseStyles } from '../read/styles';
+import { parseIndexedPalette } from '../read/style-parts';
+import { parseDxf } from '../read/styles';
 import { att, numAttr, outerXml, xChildren, xFirst } from '../read/xml-util';
 import { alignmentXml, borderXml, fillXml, fontXml, numFmtXml, protectionXml } from './style-xml';
 import { XML_HEADER, el, inlineFragment } from './xml-out';
@@ -22,19 +23,26 @@ function readSourceStyles(xml: string | undefined): SourceStyles | undefined {
 	if (!xml) return undefined;
 	const root = parseXml(xml, { label: 'XLSX styles' }).documentElement;
 	const numFmts = new Map<string, number>();
+	const numFmtsById = new Map<number, string>();
 	for (const node of xChildren(xFirst(root, 'numFmts') ?? root, 'numFmt')) {
 		const id = numAttr(node, 'numFmtId');
 		const code = att(node, 'formatCode');
-		if (id !== undefined && code !== undefined && !numFmts.has(code)) numFmts.set(code, id);
+		if (id !== undefined && code !== undefined) {
+			if (!numFmts.has(code)) numFmts.set(code, id);
+			numFmtsById.set(id, code);
+		}
 	}
-	const dxfXml = xChildren(xFirst(root, 'dxfs') ?? root, 'dxf').map((node) =>
-		inlineFragment(outerXml(node)),
-	);
+	const palette = parseIndexedPalette(root);
+	const dxfNodes = xChildren(xFirst(root, 'dxfs') ?? root, 'dxf');
+	const dxfXml: string[] = [];
 	const dxfKeys = new Map<string, number>();
-	parseStyles(xml, []).dxfs.forEach((dxf, index) => {
+	for (let index = 0; index < dxfNodes.length; index++) {
+		const node = dxfNodes[index]!;
+		dxfXml.push(inlineFragment(outerXml(node)));
+		const dxf = parseDxf(node, numFmtsById, palette);
 		const key = styleKey(dxf as CellStyle);
 		if (!dxfKeys.has(key)) dxfKeys.set(key, index);
-	});
+	}
 	const result: SourceStyles = { numFmts, dxfXml, dxfKeys };
 	const tableStyles = xFirst(root, 'tableStyles');
 	if (tableStyles) result.tableStyles = inlineFragment(outerXml(tableStyles));

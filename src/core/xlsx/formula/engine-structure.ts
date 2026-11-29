@@ -48,6 +48,8 @@ export abstract class EngineStructure extends EngineCore {
 			if (parsed.code) node.parseError = err(parsed.code);
 			node.deps = [];
 			node.dynamicDeps = [];
+			node.volatile = false;
+			this.volatileSet.delete(node);
 			return;
 		}
 		node.ast = parsed;
@@ -55,7 +57,8 @@ export abstract class EngineStructure extends EngineCore {
 		node.deps = found.deps;
 		node.dynamicDeps = found.dynamicDeps;
 		node.volatile = found.volatile;
-		this.volatileNodes = undefined;
+		if (found.volatile) this.volatileSet.add(node);
+		else this.volatileSet.delete(node);
 		node.unsupported = found.unsupported;
 	}
 
@@ -126,6 +129,7 @@ export abstract class EngineStructure extends EngineCore {
 		this.structuralSeeds.delete(node);
 		this.cycles.delete(node);
 		this.footprints.delete(node);
+		this.volatileSet.delete(node);
 	}
 
 	/** Updates one formula for the edit; false when the graph cannot follow it. */

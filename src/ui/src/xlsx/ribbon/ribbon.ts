@@ -14,7 +14,7 @@ import { onRibbonTabsChange, ribbonTabs, type RibbonTab } from 'ooxml-core/xlsx/
 import { closeRibbonPopover } from './popover';
 import { showTabKeyTips } from './keytips';
 import { isTabHidden, selectTab, setTabHidden, type RibbonElement } from 'ooxml-core/xlsx/ui';
-import { applyRibbonVisibility } from './visibility';
+import { RibbonVisibilityCache } from './visibility';
 import { wireCellStyleGalleries } from './cell-style-gallery';
 
 export interface RibbonHandlers {
@@ -65,6 +65,10 @@ export function createRibbon(ctx: EditorContext, handlers: RibbonHandlers): Ribb
 	root.toggleAttribute('collapsible', true);
 	let scope: RenderScope = { ctx, doc, updates: [], isHidden: handlers.isHidden };
 	const deferred = new Map<HTMLElement, RenderScope>();
+	const panelMap = new Map<string, HTMLElement>();
+	const contextualState = new Map<string, boolean>();
+	const visibility = new RibbonVisibilityCache(root);
+	let lastHiddenTabsKey: string | undefined;
 	let tabs: RibbonTab[] = [];
 	let stopListening: (() => void) | undefined;
 	let stopOverflow = () => {};
@@ -77,7 +81,8 @@ export function createRibbon(ctx: EditorContext, handlers: RibbonHandlers): Ribb
 			node.classList.contains('ribbon-panel'),
 		),
 	];
-	const panelFor = (id: string) => panels().find((panel) => panel.dataset.tab === id);
+	const panelFor = (id: string) =>
+		panelMap.get(id) ?? panels().find((panel) => panel.dataset.tab === id);
 
 	const select = (id: string) => {
 		const panel = panelFor(id);
@@ -105,6 +110,10 @@ export function createRibbon(ctx: EditorContext, handlers: RibbonHandlers): Ribb
 		closeRibbonPopover();
 		scope = { ctx, doc, updates: [], isHidden: handlers.isHidden };
 		deferred.clear();
+		panelMap.clear();
+		contextualState.clear();
+		visibility.invalidate();
+		lastHiddenTabsKey = undefined;
 		tabs = [...ribbonTabs()];
 		// The overflow chevron reads its label from here, so a locale change reaches it on rebuild.
 		root.dataset.editorLocale = normalizeEditorLocale(ctx.locale());
@@ -122,6 +131,7 @@ export function createRibbon(ctx: EditorContext, handlers: RibbonHandlers): Ribb
 			panel.dataset.label = ctx.t(tab.label);
 			if (tab.contextual) panel.dataset.contextual = '';
 			if (!tab.deferControls) renderGroups(panel, tab, scope);
+			panelMap.set(tab.id, panel);
 			root.append(panel);
 		}
 		syncAddIns();
@@ -140,10 +150,24 @@ export function createRibbon(ctx: EditorContext, handlers: RibbonHandlers): Ribb
 		stopOverflow = stopGalleries = () => {};
 	};
 
-	const applyHiddenTabs = () => applyHostRibbonTabs(root, handlers.hiddenTabs?.() ?? new Set());
+	const hiddenTabsKey = (set: ReadonlySet<string>): string => {
+		if (set.size === 0) return '';
+		let key = '';
+		for (const id of set) key += `${id}\0`;
+		return key;
+	};
+
+	const applyHiddenTabs = (force = true) => {
+		const next = handlers.hiddenTabs?.() ?? new Set<string>();
+		const key = hiddenTabsKey(next);
+		if (!force && key === lastHiddenTabsKey) return;
+		lastHiddenTabsKey = key;
+		applyHostRibbonTabs(root, next);
+	};
 
 	const refresh = () => {
 		for (const update of scope.updates) update();
+		let renderedDeferred = false;
 		for (const tab of tabs) {
 			let show = true;
 			try {
@@ -159,21 +183,26 @@ export function createRibbon(ctx: EditorContext, handlers: RibbonHandlers): Ribb
 						tabScope = { ...scope, updates: [] };
 						renderGroups(panel, tab, tabScope);
 						deferred.set(panel, tabScope);
+						renderedDeferred = true;
 					}
 					for (const update of tabScope.updates) update();
 				}
 			}
-			setTabHidden(root, tab.id, 'contextual', !show);
+			if (contextualState.get(tab.id) !== show) {
+				contextualState.set(tab.id, show);
+				setTabHidden(root, tab.id, 'contextual', !show);
+			}
 		}
-		applyHiddenTabs();
-		applyRibbonVisibility(root, handlers.isHidden);
+		if (renderedDeferred) visibility.invalidate();
+		applyHiddenTabs(false);
+		visibility.apply(handlers.isHidden);
 	};
 
 	build();
 	return {
 		element: root,
 		refresh,
-		applyHiddenTabs,
+		applyHiddenTabs: () => applyHiddenTabs(true),
 		rebuild: build,
 		selectTab: select,
 		setAddIns: (next) => {

@@ -34,52 +34,70 @@ const FUTURE_FUNCTIONS = new Set(
 );
 const WORKSHEET_PREFIXED = new Set(['FILTER', 'SORT']);
 
-type TokenVisitor = (token: string, next: string, out: string[]) => boolean;
+const isIdentStart = (c: number): boolean =>
+	(c >= 65 && c <= 90) ||
+	(c >= 97 && c <= 122) ||
+	(c >= 48 && c <= 57) ||
+	c === 95 ||
+	c === 36 ||
+	c === 92 ||
+	c === 46;
+
+const isIdentPart = (c: number): boolean => isIdentStart(c) || c === 63;
+
+type TokenVisitor = (token: string, nextIsOpen: boolean) => string | undefined;
 
 /**
  * Walks a formula outside string literals, quoted sheet names and structured-reference
  * brackets, offering every identifier-like token to `visit`; tokens it declines are copied.
  */
 function rewrite(formula: string, visit: TokenVisitor): string {
-	const out: string[] = [];
+	const len = formula.length;
+	let out = '';
+	let copied = 0;
 	let i = 0;
-	while (i < formula.length) {
-		const ch = formula[i] ?? '';
-		if (ch === '"' || ch === "'") {
+	while (i < len) {
+		const code = formula.charCodeAt(i);
+		if (code === 34 || code === 39) {
 			let j = i + 1;
-			while (j < formula.length) {
-				if (formula[j] === ch) {
-					if (formula[j + 1] === ch) j += 2;
+			while (j < len) {
+				if (formula.charCodeAt(j) === code) {
+					if (j + 1 < len && formula.charCodeAt(j + 1) === code) j += 2;
 					else break;
 				} else j++;
 			}
-			out.push(formula.slice(i, j + 1));
 			i = j + 1;
 			continue;
 		}
-		if (ch === '[') {
+		if (code === 91) {
 			let depth = 0;
 			let j = i;
-			for (; j < formula.length; j++) {
-				if (formula[j] === '[') depth++;
-				else if (formula[j] === ']' && --depth === 0) break;
+			for (; j < len; j++) {
+				const c = formula.charCodeAt(j);
+				if (c === 91) depth++;
+				else if (c === 93 && --depth === 0) break;
 			}
-			out.push(formula.slice(i, j + 1));
 			i = j + 1;
 			continue;
 		}
-		if (/[A-Za-z0-9_$\\.]/.test(ch)) {
-			let j = i;
-			while (j < formula.length && /[A-Za-z0-9_$\\.?]/.test(formula[j] ?? '')) j++;
-			const token = formula.slice(i, j);
-			if (!visit(token, formula.slice(j), out)) out.push(token);
+		if (isIdentStart(code)) {
+			let j = i + 1;
+			while (j < len && isIdentPart(formula.charCodeAt(j))) j++;
+			const nextIsOpen = j < len && formula.charCodeAt(j) === 40;
+			if (nextIsOpen) {
+				const token = formula.slice(i, j);
+				const replacement = visit(token, true);
+				if (replacement !== undefined) {
+					out += formula.slice(copied, i) + replacement;
+					copied = j;
+				}
+			}
 			i = j;
 			continue;
 		}
-		out.push(ch);
 		i++;
 	}
-	return out.join('');
+	return copied === 0 ? formula : out + formula.slice(copied);
 }
 
 /**
@@ -88,15 +106,17 @@ function rewrite(formula: string, visit: TokenVisitor): string {
  */
 export function stripFuturePrefixes(formula: string): string {
 	if (!formula.includes('_xl')) return formula;
-	const plain = rewrite(formula, (token, next, out) => {
-		if (!next.startsWith('(')) return false;
-		const stripped = token.replace(/^(_xlfn\.)?(_xlws\.)?/i, '');
-		if (stripped === token) return false;
-		out.push(stripped);
-		return true;
-	});
+	const plain = formula.includes('(')
+		? rewrite(formula, (token, nextIsOpen) => {
+				if (!nextIsOpen) return undefined;
+				const stripped = token.replace(/^(_xlfn\.)?(_xlws\.)?/i, '');
+				return stripped === token ? undefined : stripped;
+			})
+		: formula;
 	return fromStoredParameters(fromStoredSyntax(plain));
 }
+
+const STORED_SYNTAX_HINT = /[#@]|\.(?:[A-Za-z_\[\\]|[^\x00-\x7F])/;
 
 /**
  * Adds `_xlfn.` prefixes to post-2007 functions and `_xlpm.` to LET and LAMBDA names, as Excel
@@ -104,12 +124,14 @@ export function stripFuturePrefixes(formula: string): string {
  * `SINGLE(x)`.
  */
 export function addFuturePrefixes(formula: string): string {
-	return rewrite(toStoredParameters(toStoredSyntax(formula)), (token, next, out) => {
-		if (!next.startsWith('(')) return false;
+	if (!formula.includes('(') && !STORED_SYNTAX_HINT.test(formula)) return formula;
+	const stored = toStoredParameters(toStoredSyntax(formula));
+	if (!stored.includes('(')) return stored;
+	return rewrite(stored, (token, nextIsOpen) => {
+		if (!nextIsOpen) return undefined;
 		const upper = token.toUpperCase();
-		if (!FUTURE_FUNCTIONS.has(upper)) return false;
-		out.push(WORKSHEET_PREFIXED.has(upper) ? `_xlfn._xlws.${token}` : `_xlfn.${token}`);
-		return true;
+		if (!FUTURE_FUNCTIONS.has(upper)) return undefined;
+		return WORKSHEET_PREFIXED.has(upper) ? `_xlfn._xlws.${token}` : `_xlfn.${token}`;
 	});
 }
 

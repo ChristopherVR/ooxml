@@ -133,16 +133,26 @@ export function sparklineViewAt(
 	sheetIndex: number,
 	row: number,
 	col: number,
+	groupCache?: Map<SparklineGroup, SparklineData[]>,
 ): SparklineView | undefined {
 	const sheet = workbook.sheets[sheetIndex];
-	if (!sheet) return undefined;
+	if (!sheet || !sheet.preserved.has('extLst')) return undefined;
 	const entry = hosts(sheet).get(cellKey(row, col));
 	if (!entry) return undefined;
 	const { group, index } = entry;
 	const needsGroup = group.minAxisType === 'group' || group.maxAxisType === 'group';
-	const data = needsGroup
-		? groupData(workbook, sheet, group)
-		: groupData(workbook, sheet, { ...group, sparklines: [group.sparklines[index]!] });
+	let data: SparklineData[];
+	if (needsGroup) {
+		const cached = groupCache?.get(group);
+		if (cached) {
+			data = cached;
+		} else {
+			data = groupData(workbook, sheet, group);
+			groupCache?.set(group, data);
+		}
+	} else {
+		data = groupData(workbook, sheet, { ...group, sparklines: [group.sparklines[index]!] });
+	}
 	const at = needsGroup ? index : 0;
 	return sparklineView(
 		group,

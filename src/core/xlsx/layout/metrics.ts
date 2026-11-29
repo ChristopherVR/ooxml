@@ -1,6 +1,5 @@
 import { MAX_COL, MAX_ROW } from '../address';
-import { usedRange } from '../cells';
-import type { Worksheet } from '../model';
+import type { ColumnInfo, Worksheet } from '../model';
 import { AxisMetrics } from './axis-metrics';
 import {
 	DEFAULT_MAX_DIGIT_WIDTH,
@@ -53,21 +52,8 @@ export function zoomPercent(zoom: number | undefined): number {
 	return Math.min(400, Math.max(10, percent));
 }
 
-/** Column pixel overrides (custom widths and hidden columns) at 100% zoom. */
-function columnOverrides(sheet: Worksheet, mdw: number, defaultPx: number): Map<number, number> {
-	const out = new Map<number, number>();
-	for (const info of sheet.columns) {
-		const px = info.hidden
-			? 0
-			: info.width !== undefined
-				? columnWidthToPixels(info.width, mdw)
-				: defaultPx;
-		if (px === defaultPx) continue;
-		const last = Math.min(info.max, MAX_COL);
-		for (let c = Math.max(0, info.min); c <= last; c++) out.set(c, px);
-	}
-	return out;
-}
+const columnPx = (info: ColumnInfo, mdw: number, defaultPx: number): number =>
+	info.hidden ? 0 : info.width !== undefined ? columnWidthToPixels(info.width, mdw) : defaultPx;
 
 /** Scales pixel sizes by a zoom (percent) to whole pixels; a visible line stays at least 1 px. */
 function pixelScale(zoom: number): (px: number) => number {
@@ -78,10 +64,49 @@ function pixelScale(zoom: number): (px: number) => number {
 /** The column widths (default, custom and hidden) as an axis, scaled by `scale`. */
 function columnAxis(sheet: Worksheet, mdw: number, scale: (px: number) => number): AxisMetrics {
 	const defaultColPx = defaultColumnPixels(sheet.defaultColWidth, mdw);
-	const colOverrides = [...columnOverrides(sheet, mdw, defaultColPx)].map(
-		([c, px]) => [c, scale(px)] as const,
-	);
-	return new AxisMetrics(scale(defaultColPx), MAX_COL + 1, colOverrides);
+	const cols = [...sheet.columns];
+	// A trailing uniform column range up to MAX_COL (e.g. min=0, max=16383) becomes the axis
+	// default instead of expanding into 16,384 individual override entries.
+	let tailIndex = -1;
+	let tailMin = 0;
+	let tailPx = defaultColPx;
+	for (let i = cols.length - 1; i >= 0; i--) {
+		const info = cols[i]!;
+		if (info.max >= MAX_COL) {
+			const min = Math.max(0, info.min);
+			if (min <= MAX_COL >> 1) {
+				tailIndex = i;
+				tailMin = min;
+				tailPx = columnPx(info, mdw, defaultColPx);
+			}
+			break;
+		}
+	}
+	const axisDefaultPx = tailIndex >= 0 ? tailPx : defaultColPx;
+	const overrides = new Map<number, number>();
+	if (tailIndex >= 0 && defaultColPx !== axisDefaultPx) {
+		for (let c = 0; c < tailMin; c++) overrides.set(c, defaultColPx);
+	}
+	for (let i = 0; i < cols.length; i++) {
+		if (i === tailIndex) continue;
+		const info = cols[i]!;
+		const px = columnPx(info, mdw, defaultColPx);
+		const last = Math.min(info.max, i < tailIndex ? tailMin - 1 : MAX_COL);
+		const first = Math.max(0, info.min);
+		if (first > last) continue;
+		if (px === axisDefaultPx) {
+			for (let c = first; c <= last; c++) overrides.delete(c);
+		} else {
+			for (let c = first; c <= last; c++) overrides.set(c, px);
+		}
+	}
+	const scaledDefault = scale(axisDefaultPx);
+	const colOverrides: [number, number][] = [];
+	for (const [c, px] of overrides) {
+		const scaled = scale(px);
+		if (scaled !== scaledDefault) colOverrides.push([c, scaled]);
+	}
+	return new AxisMetrics(scaledDefault, MAX_COL + 1, colOverrides);
 }
 
 /**
@@ -112,14 +137,20 @@ export function createGridMetrics(sheet: Worksheet, options: GridMetricsOptions 
 	}
 	const rows = new AxisMetrics(scale(defaultRowPx), MAX_ROW + 1, rowOverrides);
 
-	const used = usedRange(sheet);
-	let lastRowUsed = used?.end.row ?? 0;
-	for (const r of sheet.rowInfo.keys()) lastRowUsed = Math.max(lastRowUsed, r);
-	for (const merge of sheet.merges) lastRowUsed = Math.max(lastRowUsed, merge.end.row);
-	let lastColUsed = used?.end.col ?? 0;
-	for (const merge of sheet.merges) lastColUsed = Math.max(lastColUsed, merge.end.col);
+	let lastRowUsed = 0;
+	let lastColUsed = 0;
+	for (const [row, cells] of sheet.rows) {
+		if (cells.size === 0) continue;
+		if (row > lastRowUsed) lastRowUsed = row;
+		for (const col of cells.keys()) if (col > lastColUsed) lastColUsed = col;
+	}
+	for (const r of sheet.rowInfo.keys()) if (r > lastRowUsed) lastRowUsed = r;
+	for (const merge of sheet.merges) {
+		if (merge.end.row > lastRowUsed) lastRowUsed = merge.end.row;
+		if (merge.end.col > lastColUsed) lastColUsed = merge.end.col;
+	}
 	for (const info of sheet.columns)
-		if (info.max < MAX_COL) lastColUsed = Math.max(lastColUsed, info.max);
+		if (info.max < MAX_COL && info.max > lastColUsed) lastColUsed = info.max;
 	const lastRow = Math.min(MAX_ROW, lastRowUsed + (options.extraRows ?? 50));
 	const lastCol = Math.min(MAX_COL, lastColUsed + (options.extraCols ?? 20));
 

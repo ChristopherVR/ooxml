@@ -15,8 +15,14 @@ export interface CellRange {
 	end: CellAddress;
 }
 
+const COLUMN_LABELS: string[] = [];
+
 /** `0` -> `A`, `25` -> `Z`, `26` -> `AA`. */
 export function columnLabel(col: number): string {
+	if (col >= 0 && col <= MAX_COL) {
+		const cached = COLUMN_LABELS[col];
+		if (cached !== undefined) return cached;
+	}
 	let label = '';
 	let n = col + 1;
 	while (n > 0) {
@@ -24,14 +30,23 @@ export function columnLabel(col: number): string {
 		label = String.fromCharCode(65 + rem) + label;
 		n = Math.floor((n - 1) / 26);
 	}
+	if (col >= 0 && col <= MAX_COL) COLUMN_LABELS[col] = label;
 	return label;
 }
 
 /** `A` -> `0`, `AA` -> `26`; case-insensitive. Returns `-1` for anything that is not letters. */
 export function columnIndex(label: string): number {
-	if (!/^[A-Za-z]{1,3}$/.test(label)) return -1;
+	const len = label.length;
+	if (len < 1 || len > 3) return -1;
 	let n = 0;
-	for (const ch of label.toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64);
+	for (let i = 0; i < len; i++) {
+		const code = label.charCodeAt(i);
+		let digit: number;
+		if (code >= 65 && code <= 90) digit = code - 64;
+		else if (code >= 97 && code <= 122) digit = code - 96;
+		else return -1;
+		n = n * 26 + digit;
+	}
 	return n - 1;
 }
 
@@ -41,10 +56,41 @@ export const formatAddress = (address: CellAddress): string =>
 
 /** Parses `A1` or `$A$1`; returns `undefined` for malformed or out-of-grid references. */
 export function parseAddress(ref: string): CellAddress | undefined {
-	const match = /^\$?([A-Za-z]{1,3})\$?(\d{1,7})$/.exec(ref.trim());
-	if (!match) return undefined;
-	const col = columnIndex(match[1] ?? '');
-	const row = Number(match[2]) - 1;
+	let start = 0;
+	let end = ref.length;
+	if (end === 0) return undefined;
+	const first = ref.charCodeAt(0);
+	const last = ref.charCodeAt(end - 1);
+	if (first <= 32 || first >= 127 || last <= 32 || last >= 127) {
+		ref = ref.trim();
+		end = ref.length;
+		if (end === 0) return undefined;
+	}
+	if (ref.charCodeAt(start) === 36) start++; // optional '$'
+	let col = 0;
+	let letters = 0;
+	while (start < end && letters < 3) {
+		const code = ref.charCodeAt(start);
+		if (code >= 65 && code <= 90) col = col * 26 + (code - 64);
+		else if (code >= 97 && code <= 122) col = col * 26 + (code - 96);
+		else break;
+		letters++;
+		start++;
+	}
+	if (letters === 0) return undefined;
+	if (start < end && ref.charCodeAt(start) === 36) start++; // optional '$'
+	const digitStart = start;
+	let row = 0;
+	while (start < end) {
+		const code = ref.charCodeAt(start);
+		if (code < 48 || code > 57) return undefined;
+		row = row * 10 + (code - 48);
+		start++;
+	}
+	const digits = start - digitStart;
+	if (digits === 0 || digits > 7) return undefined;
+	col -= 1;
+	row -= 1;
 	if (col < 0 || col > MAX_COL || row < 0 || row > MAX_ROW) return undefined;
 	return { row, col };
 }

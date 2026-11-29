@@ -1,15 +1,29 @@
-import type { Workbook, Worksheet } from '../model';
-import { cellView } from './cell-view';
+import { isCellError, type CellValue, type Font, type Workbook, type Worksheet } from '../model';
+import { formatValue } from '../numfmt/index';
+import { linkedDataCard, pictureView } from '../rich-values';
+import { styleAt } from '../styles';
+import { generalAlignment } from './cell-view';
+import { cellFont, fontView, mergeFont } from './style-view';
 import type { FontView } from './types';
 import {
 	COLUMN_PADDING_PX,
 	DEFAULT_MAX_DIGIT_WIDTH,
+	INDENT_PX_PER_LEVEL,
 	defaultColumnPixels,
 	pixelsToColumnWidth,
 } from './units';
 
 /** Measures `text` in `font`, in CSS pixels at 100% zoom (injected: canvas, DOM or a font table). */
 export type MeasureText = (text: string, font: FontView) => number;
+
+interface ColStyleInfo {
+	readonly numFmt: string;
+	readonly plainFmt: boolean;
+	readonly horizontal: string;
+	readonly indent: number;
+	readonly baseFont: Font;
+	readonly fontView: FontView;
+}
 
 /**
  * The file width (as `ColumnInfo.width`) that fits every cell in column `col`, like Excel's
@@ -27,27 +41,97 @@ export function autoFitColumnWidth(
 	const sheetIndex = typeof sheet === 'number' ? sheet : workbook.sheets.indexOf(sheet);
 	const ws = workbook.sheets[sheetIndex];
 	if (!ws) return pixelsToColumnWidth(defaultColumnPixels(undefined, mdw), mdw);
+	// Pre-filter merges to only multi-column merges covering `col`.
+	const colMerges = ws.merges.filter(
+		(m) => m.start.col !== m.end.col && col >= m.start.col && col <= m.end.col,
+	);
+	const showFormulas = ws.view.showFormulas === true;
+	const showZeros = ws.view.showZeros;
+	const fmtOpts = { date1904: workbook.date1904 };
+	const defaultFont = workbook.styles[0]?.font ?? {};
+	const styleCache = new Map<number, ColStyleInfo>();
+	const styleInfo = (styleId: number): ColStyleInfo => {
+		let info = styleCache.get(styleId);
+		if (!info) {
+			const style = styleAt(workbook, styleId);
+			const baseFont = cellFont(style.font, defaultFont);
+			const alignment = style.alignment;
+			const numFmt = style.numFmt || 'General';
+			info = {
+				numFmt,
+				plainFmt: numFmt === 'General' || numFmt === '@',
+				horizontal: alignment?.horizontal ?? 'general',
+				indent: alignment?.indent ?? 0,
+				baseFont,
+				fontView: fontView(baseFont, workbook.theme),
+			};
+			styleCache.set(styleId, info);
+		}
+		return info;
+	};
 	let widest = 0;
 	for (const [row, cells] of ws.rows) {
-		if (!cells.has(col)) continue;
-		const merged = ws.merges.some(
-			(m) =>
-				row >= m.start.row &&
-				row <= m.end.row &&
-				col >= m.start.col &&
-				col <= m.end.col &&
-				m.start.col !== m.end.col,
-		);
-		if (merged) continue;
-		const view = cellView(workbook, sheetIndex, row, col);
-		if (!view.text) continue;
-		let width: number;
-		if (view.rich?.length) {
-			width = view.rich.reduce((sum, run) => sum + measure(run.text, run.font), 0);
-		} else {
-			width = Math.max(...view.text.split(/\r?\n/).map((line) => measure(line, view.font)));
+		const cell = cells.get(col);
+		if (!cell) continue;
+		if (colMerges.length) {
+			let merged = false;
+			for (let i = 0; i < colMerges.length; i++) {
+				const m = colMerges[i]!;
+				if (row >= m.start.row && row <= m.end.row) {
+					merged = true;
+					break;
+				}
+			}
+			if (merged) continue;
 		}
-		widest = Math.max(widest, width + view.indentPx);
+		const info = styleInfo(cell.styleId ?? 0);
+		const value: CellValue = cell.value;
+		const formulaText = showFormulas && cell.formula !== undefined ? `=${cell.formula}` : undefined;
+		let text: string;
+		if (formulaText !== undefined) {
+			text = formulaText;
+		} else if (cell.inCellPicture || cell.valueMetadata !== undefined || isCellError(value)) {
+			const picture = pictureView(workbook, cell);
+			const linked = linkedDataCard(workbook, cell);
+			if (picture || linked) text = linked?.text ?? '';
+			else text = isCellError(value) ? value.error : '';
+		} else if (value === null || value === '') {
+			continue;
+		} else if (typeof value === 'number') {
+			if (value === 0 && !showZeros) continue;
+			text = formatValue(value, info.numFmt, fmtOpts).text;
+		} else if (typeof value === 'boolean') {
+			text = value ? 'TRUE' : 'FALSE';
+		} else {
+			text = info.plainFmt ? value : formatValue(value, info.numFmt, fmtOpts).text;
+		}
+		if (!text) continue;
+		let width = 0;
+		if (cell.richText?.length && typeof value === 'string') {
+			for (const run of cell.richText) {
+				const fv = run.font
+					? fontView(mergeFont(info.baseFont, run.font), workbook.theme)
+					: info.fontView;
+				width += measure(run.text, fv);
+			}
+		} else if (text.includes('\n')) {
+			const lines = text.split(/\r?\n/);
+			for (let i = 0; i < lines.length; i++) {
+				const w = measure(lines[i]!, info.fontView);
+				if (w > width) width = w;
+			}
+		} else {
+			width = measure(text, info.fontView);
+		}
+		const hAlign =
+			info.horizontal !== 'general'
+				? info.horizontal
+				: formulaText !== undefined
+					? 'left'
+					: generalAlignment(value);
+		const indentable = hAlign === 'left' || hAlign === 'right' || hAlign === 'distributed';
+		const total = width + (indentable ? info.indent * INDENT_PX_PER_LEVEL : 0);
+		if (total > widest) widest = total;
 	}
 	if (widest <= 0)
 		return ws.defaultColWidth ?? pixelsToColumnWidth(defaultColumnPixels(undefined, mdw), mdw);

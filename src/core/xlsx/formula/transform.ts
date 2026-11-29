@@ -1,14 +1,102 @@
 // Token-level formula rewriting: everything except the touched references keeps the user's text.
-import { type CellRange, MAX_COL, MAX_ROW, normalizeRange } from '../address';
-import type { RefCorner } from './ast';
+import { type CellRange, MAX_COL, MAX_ROW, columnLabel, normalizeRange } from '../address';
+import type { RefCorner, RefSpec } from './ast';
 import { rewriteRef, safeTokens, sameSpec } from './ref-text';
 import { joinTokens } from './tokenizer';
 
 export { formatRefSpec, prefixText, safeTokens } from './ref-text';
 export { renameSheetInFormula, type ShiftSpec, shiftFormula } from './shift-formula';
 
+type TemplateRef = {
+	readonly kind: RefSpec['kind'];
+	readonly start: RefCorner;
+	readonly end: RefCorner;
+	readonly prefix: string;
+	readonly spill: boolean;
+	readonly raw: string;
+};
+
+type TemplatePart = string | TemplateRef;
+
+/** A pre-tokenized formula whose relative references can be shifted without re-tokenizing. */
+export interface FormulaTemplate {
+	translate(dRow: number, dCol: number): string;
+}
+
+const hasRelativePart = (spec: RefSpec): boolean => {
+	if (spec.kind === 'cols') return !spec.start.colAbs || !spec.end.colAbs;
+	if (spec.kind === 'rows') return !spec.start.rowAbs || !spec.end.rowAbs;
+	return !spec.start.rowAbs || !spec.start.colAbs || !spec.end.rowAbs || !spec.end.colAbs;
+};
+
+function formatShiftedRef(part: TemplateRef, dRow: number, dCol: number): string {
+	const { kind, start, end } = part;
+	const sRow = kind === 'cols' || start.rowAbs ? start.row : start.row + dRow;
+	const sCol = kind === 'rows' || start.colAbs ? start.col : start.col + dCol;
+	if (sRow < 0 || sRow > MAX_ROW || sCol < 0 || sCol > MAX_COL) return `${part.prefix}#REF!`;
+	if (kind === 'cell') {
+		if (sRow === start.row && sCol === start.col) return part.raw;
+		return `${part.prefix}${start.colAbs ? '$' : ''}${columnLabel(sCol)}${start.rowAbs ? '$' : ''}${sRow + 1}${part.spill ? '#' : ''}`;
+	}
+	const eRow = kind === 'cols' || end.rowAbs ? end.row : end.row + dRow;
+	const eCol = kind === 'rows' || end.colAbs ? end.col : end.col + dCol;
+	if (eRow < 0 || eRow > MAX_ROW || eCol < 0 || eCol > MAX_COL) return `${part.prefix}#REF!`;
+	if (sRow === start.row && sCol === start.col && eRow === end.row && eCol === end.col)
+		return part.raw;
+	if (kind === 'cols')
+		return `${part.prefix}${start.colAbs ? '$' : ''}${columnLabel(sCol)}:${end.colAbs ? '$' : ''}${columnLabel(eCol)}${part.spill ? '#' : ''}`;
+	if (kind === 'rows')
+		return `${part.prefix}${start.rowAbs ? '$' : ''}${sRow + 1}:${end.rowAbs ? '$' : ''}${eRow + 1}${part.spill ? '#' : ''}`;
+	return `${part.prefix}${start.colAbs ? '$' : ''}${columnLabel(sCol)}${start.rowAbs ? '$' : ''}${sRow + 1}:${end.colAbs ? '$' : ''}${columnLabel(eCol)}${end.rowAbs ? '$' : ''}${eRow + 1}${part.spill ? '#' : ''}`;
+}
+
+/**
+ * Compiles a formula once so repeated translations (shared formulas, conditional-format ranges)
+ * shift integer coordinates directly without re-tokenizing on every cell.
+ */
+export function compileFormulaTemplate(formula: string): FormulaTemplate {
+	const tokens = safeTokens(formula);
+	if (!tokens) return { translate: () => formula };
+	const parts: TemplatePart[] = [];
+	let literal = '';
+	let hasDynamic = false;
+	for (const token of tokens) {
+		if (token.kind === 'ref' && token.ref && hasRelativePart(token.ref)) {
+			if (literal) {
+				parts.push(literal);
+				literal = '';
+			}
+			parts.push({
+				kind: token.ref.kind,
+				start: token.ref.start,
+				end: token.ref.end,
+				prefix: token.prefix?.text ?? '',
+				spill: !!token.spill,
+				raw: token.text,
+			});
+			hasDynamic = true;
+		} else {
+			literal += token.text;
+		}
+	}
+	if (!hasDynamic) return { translate: () => formula };
+	if (literal) parts.push(literal);
+	return {
+		translate(dRow: number, dCol: number): string {
+			if (dRow === 0 && dCol === 0) return formula;
+			let out = '';
+			for (let i = 0; i < parts.length; i++) {
+				const part = parts[i]!;
+				out += typeof part === 'string' ? part : formatShiftedRef(part, dRow, dCol);
+			}
+			return out;
+		},
+	};
+}
+
 /** Moves relative references by (dRow, dCol), as copying or filling a formula does. Off-grid parts become #REF!. */
 export function translateFormula(formula: string, dRow: number, dCol: number): string {
+	if (dRow === 0 && dCol === 0) return formula;
 	const tokens = safeTokens(formula);
 	if (!tokens) return formula;
 	for (const token of tokens) {

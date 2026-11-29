@@ -33,6 +33,7 @@ export type EditScope =
 	| { kind: 'refs' }
 	| ({ kind: 'shift' } & ShiftSpec)
 	| { kind: 'meta' }
+	| { kind: 'sheetList' }
 	| { kind: 'workbook' };
 
 type Snapshot =
@@ -50,6 +51,13 @@ type Snapshot =
 			activeSheet: number;
 	  }
 	| { kind: 'meta'; definedNames: DefinedName[]; activeSheet: number; settings?: BookSettings }
+	| {
+			kind: 'sheetList';
+			sheets: Worksheet[];
+			definedNames: DefinedName[];
+			activeSheet: number;
+			settings?: BookSettings;
+	  }
 	| {
 			kind: 'workbook';
 			sheets: Worksheet[];
@@ -179,6 +187,14 @@ export function captureScope(workbook: Workbook, scope: EditScope, before?: Snap
 			activeSheet: workbook.activeSheet,
 			settings: captureSettings(workbook),
 		};
+	if (scope.kind === 'sheetList')
+		return {
+			kind: 'sheetList',
+			sheets: [...workbook.sheets],
+			definedNames: structuredClone(workbook.definedNames),
+			activeSheet: workbook.activeSheet,
+			settings: captureSettings(workbook),
+		};
 	if (scope.kind === 'workbook')
 		return {
 			kind: 'workbook',
@@ -233,6 +249,14 @@ export function restoreSnapshot(workbook: Workbook, snapshot: Snapshot): void {
 		return;
 	}
 	if (snapshot.kind === 'meta') {
+		workbook.definedNames = structuredClone(snapshot.definedNames);
+		workbook.activeSheet = snapshot.activeSheet;
+		restoreSettings(workbook, snapshot.settings);
+		return;
+	}
+	if (snapshot.kind === 'sheetList') {
+		workbook.sheets.length = 0;
+		workbook.sheets.push(...snapshot.sheets);
 		workbook.definedNames = structuredClone(snapshot.definedNames);
 		workbook.activeSheet = snapshot.activeSheet;
 		restoreSettings(workbook, snapshot.settings);

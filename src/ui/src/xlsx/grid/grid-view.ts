@@ -5,7 +5,6 @@
 import {
 	createWorksheet,
 	createGridMetrics,
-	findErrors,
 	getCell,
 	mergeAt,
 	visibleCells,
@@ -21,7 +20,12 @@ import {
 	type VisibleCells,
 	type Worksheet,
 } from 'ooxml-core/xlsx';
-import { auditState, onAuditChange, type EditorContext } from 'ooxml-core/xlsx/ui';
+import {
+	auditState,
+	findErrorsInRange,
+	onAuditChange,
+	type EditorContext,
+} from 'ooxml-core/xlsx/ui';
 import { buildItems } from 'ooxml-core/xlsx/ui';
 import { fitNumber } from 'ooxml-core/xlsx/ui';
 import { CellLayer } from './cell-layer';
@@ -94,6 +98,28 @@ export class GridView {
 	#splitScroll = new WeakMap<Worksheet, { left: number; top: number }>();
 	#sheetRef: Worksheet | undefined;
 	#errorCells: Set<string> | undefined;
+	#errorKey: string | undefined;
+	#dataVersion = 0;
+	#paintedCells:
+		| {
+				dataVersion: number;
+				sheet: Worksheet | undefined;
+				metrics: GridMetrics;
+				zoom: number;
+				gridlines: boolean;
+				background: string | undefined;
+				mode: string;
+				width: number;
+				height: number;
+				scrollLeft: number;
+				scrollTop: number;
+				mainOx: number;
+				mainOy: number;
+				frozenW: number;
+				frozenH: number;
+				visKey: string;
+		  }
+		| undefined;
 	#offAudit: (() => void) | undefined;
 
 	constructor(ctx: EditorContext, container: HTMLElement) {
@@ -149,6 +175,8 @@ export class GridView {
 		);
 		this.#offAudit = onAuditChange(ctx, () => {
 			this.#errorCells = undefined;
+			this.#errorKey = undefined;
+			this.#dataVersion++;
 			this.schedule();
 		});
 		this.rebuild();
@@ -200,21 +228,38 @@ export class GridView {
 	clearViews(): void {
 		this.#cache.clear();
 		this.#errorCells = undefined;
+		this.#errorKey = undefined;
+		this.#dataVersion++;
 	}
 
-	/** Cells on the active sheet currently flagged by enabled background Error Checking rules. */
-	#backgroundErrors(): Set<string> {
-		if (this.#errorCells) return this.#errorCells;
+	/** Visible cells on the active sheet flagged by enabled background Error Checking rules. */
+	#backgroundErrors(vis: VisibleCells, visKey: string): Set<string> {
+		if (this.#errorCells && this.#errorKey === visKey) return this.#errorCells;
 		const cells = new Set<string>();
 		const wb = this.workbook();
 		if (wb) {
 			const rules = auditState(this.ctx).rules;
 			if (rules.length > 0) {
-				for (const issue of findErrors(wb, this.sheetIndex(), rules))
-					cells.add(`${issue.row}:${issue.col}`);
+				const sheetIndex = this.sheetIndex();
+				const panes: [readonly number[], readonly number[]][] = [
+					[vis.rows, vis.cols],
+					[vis.frozenRows, vis.cols],
+					[vis.rows, vis.frozenCols],
+					[vis.frozenRows, vis.frozenCols],
+				];
+				for (const [rows, cols] of panes) {
+					if (!rows.length || !cols.length) continue;
+					const range: CellRange = {
+						start: { row: rows[0]!, col: cols[0]! },
+						end: { row: rows[rows.length - 1]!, col: cols[cols.length - 1]! },
+					};
+					for (const issue of findErrorsInRange(wb, sheetIndex, range, rules))
+						cells.add(`${issue.row}:${issue.col}`);
+				}
 			}
 		}
 		this.#errorCells = cells;
+		this.#errorKey = visKey;
 		return cells;
 	}
 
@@ -457,38 +502,80 @@ export class GridView {
 		const maxCol =
 			Math.max(vis.cols[vis.cols.length - 1] ?? 0, vis.frozenCols[vis.frozenCols.length - 1] ?? 0) +
 			1;
+		const visKey = `${vis.rows.length}:${vis.rows[0] ?? -1}:${vis.rows[vis.rows.length - 1] ?? -1}|${vis.cols.length}:${vis.cols[0] ?? -1}:${vis.cols[vis.cols.length - 1] ?? -1}|${vis.frozenRows.length}:${vis.frozenRows[0] ?? -1}:${vis.frozenRows[vis.frozenRows.length - 1] ?? -1}|${vis.frozenCols.length}:${vis.frozenCols[0] ?? -1}:${vis.frozenCols[vis.frozenCols.length - 1] ?? -1}`;
+		const prev = this.#paintedCells;
+		const cellsUnchanged =
+			prev !== undefined &&
+			prev.dataVersion === this.#dataVersion &&
+			prev.sheet === sheet &&
+			prev.metrics === this.metrics &&
+			prev.zoom === zoom &&
+			prev.gridlines === gridlines &&
+			prev.background === background &&
+			prev.mode === g.mode &&
+			prev.width === g.width &&
+			prev.height === g.height &&
+			prev.scrollLeft === g.scrollLeft &&
+			prev.scrollTop === g.scrollTop &&
+			prev.mainOx === g.mainOx &&
+			prev.mainOy === g.mainOy &&
+			prev.frozenW === g.frozenW &&
+			prev.frozenH === g.frozenH &&
+			prev.visKey === visKey;
+		if (!cellsUnchanged) {
+			this.#paintedCells = {
+				dataVersion: this.#dataVersion,
+				sheet,
+				metrics: this.metrics,
+				zoom,
+				gridlines,
+				background,
+				mode: g.mode,
+				width: g.width,
+				height: g.height,
+				scrollLeft: g.scrollLeft,
+				scrollTop: g.scrollTop,
+				mainOx: g.mainOx,
+				mainOy: g.mainOy,
+				frozenW: g.frozenW,
+				frozenH: g.frozenH,
+				visKey,
+			};
+		}
 		const activeRange = this.activeRange();
-		const errorCells = sheet ? this.#backgroundErrors() : undefined;
+		const errorCells = !cellsUnchanged && sheet ? this.#backgroundErrors(vis, visKey) : undefined;
 		for (const q of QUADRANTS) {
 			const nodes = this.quads[q];
 			const box = g.box(q);
 			const [rows, cols] = sets[q];
 			nodes.box.hidden = box.w <= 0 || box.h <= 0;
 			if (nodes.box.hidden) continue;
-			place(nodes.box, box.x, box.y, box.w, box.h);
-			const { ox, oy } = g.origin(q);
-			nodes.box.style.backgroundPosition = background ? `${-ox}px ${-oy}px` : '';
-			nodes.plane.style.transform = `translate3d(${-ox}px, ${-oy}px, 0)`;
-			nodes.lines.render(this.metrics, rows, cols, gridlines);
-			if (sheet)
-				nodes.cells.render(
-					buildItems({
-						sheet,
-						metrics: this.metrics,
+			if (!cellsUnchanged) {
+				place(nodes.box, box.x, box.y, box.w, box.h);
+				const { ox, oy } = g.origin(q);
+				nodes.box.style.backgroundPosition = background ? `${-ox}px ${-oy}px` : '';
+				nodes.plane.style.transform = `translate3d(${-ox}px, ${-oy}px, 0)`;
+				nodes.lines.render(this.metrics, rows, cols, gridlines);
+				if (sheet)
+					nodes.cells.render(
+						buildItems({
+							sheet,
+							metrics: this.metrics,
+							zoom,
+							rows,
+							cols,
+							view: (r, c) => this.cellViewAt(r, c),
+							measure: (text, font) => this.measurer.measure(text, font),
+							hasFormula: (r, c) => getCell(sheet, r, c)?.formula !== undefined,
+							hasErrorMark: (r, c) => errorCells?.has(`${r}:${c}`) ?? false,
+							fitNumber: (r, c, width, font) =>
+								fitNumber(this.workbook(), sheet, r, c, width, (text) =>
+									this.measurer.measure(text, font),
+								),
+						}),
 						zoom,
-						rows,
-						cols,
-						view: (r, c) => this.cellViewAt(r, c),
-						measure: (text, font) => this.measurer.measure(text, font),
-						hasFormula: (r, c) => getCell(sheet, r, c)?.formula !== undefined,
-						hasErrorMark: (r, c) => errorCells?.has(`${r}:${c}`) ?? false,
-						fitNumber: (r, c, width, font) =>
-							fitNumber(this.workbook(), sheet, r, c, width, (text) =>
-								this.measurer.measure(text, font),
-							),
-					}),
-					zoom,
-				);
+					);
+			}
 			nodes.overlay.render(this.metrics, {
 				selection: selection.sheet === this.sheetIndex() ? selection : undefined,
 				activeRange,

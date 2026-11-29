@@ -54,7 +54,7 @@ export function insertLocalObject(
 	return ctx.run(
 		kind === 'model3d' ? 'Insert 3D model' : 'Insert Object',
 		'annotations',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['drawings'] }],
 		() => {
 			workbook.source ??= { parts: new Map() };
 			workbook.source.parts.set(partName, bytes);

@@ -135,6 +135,23 @@ describe('createGridMetrics', () => {
 		expect(m.totalWidth()).toBe(15 * 64);
 		expect(m.totalWidth(0)).toBe(64);
 	});
+
+	it('handles trailing MAX_COL column definitions with gaps and later overrides accurately', () => {
+		const sheet = createWorksheet('S', 1);
+		sheet.columns.push(
+			{ min: 0, max: 1, width: 20 },
+			{ min: 4, max: 16_383, width: 12 },
+			{ min: 6, max: 6, width: 30 },
+		);
+		const m = createGridMetrics(sheet);
+		expect(m.colWidth(0)).toBe(m.colWidth(1));
+		expect(m.colWidth(2)).toBe(64); // default gap
+		expect(m.colWidth(3)).toBe(64); // default gap
+		expect(m.colWidth(4)).toBe(m.colWidth(5));
+		expect(m.colWidth(4)).toBe(m.colWidth(16_383));
+		expect(m.colWidth(6)).toBeGreaterThan(m.colWidth(4));
+		expect(m.colWidth(7)).toBe(m.colWidth(4));
+	});
 });
 
 describe('visibleCells', () => {

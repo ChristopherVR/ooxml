@@ -17,7 +17,7 @@ export function setPageSetup(ctx: EditContext, s: number, patch: PageSetupPatch)
 	ctx.run(
 		'Page setup',
 		'view',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['pageSetup'] }],
 		() => {
 			const next = compact({ ...sheet.pageSetup, ...structuredClone(patch) }) as PageSetup;
 			if (Object.keys(next).length) sheet.pageSetup = next;
@@ -33,7 +33,7 @@ export function setPrintOptions(ctx: EditContext, s: number, patch: Partial<Prin
 	ctx.run(
 		'Print options',
 		'view',
-		[{ kind: 'sheet', sheet: s }],
+		[{ kind: 'parts', sheet: s, parts: ['printOptions', 'preserved'] }],
 		() => {
 			const next: PrintOptions = { ...sheet.printOptions, ...patch };
 			for (const key of Object.keys(next) as (keyof PrintOptions)[])
