@@ -87,7 +87,8 @@ export class DocxPdfDrawings {
 	async prepare(object: DocxPdfPicture): Promise<void> {
 		const markup = object.chart?.svg;
 		if (markup && !this.#svgs.has(markup)) this.#svgs.set(markup, await this.#parse(markup));
-		if (markup && object.chart?.shape && object.textBox?.wordArt)
+		// The same chunk also turns a text box by its shape's rotation (`turnTextBox`).
+		if (markup && object.chart?.shape && (object.textBox?.wordArt || object.chart.rotation))
 			this.#wordArt ??= await import('./pdf-word-art');
 		if (object.textBoxLayout)
 			await this.pictures.prepare(blockPictures(object.textBoxLayout.blocks));
@@ -198,6 +199,8 @@ export class DocxPdfDrawings {
 		const hooks = this.hooks;
 		hooks?.close();
 		page.save();
+		// The shape's own rotation turns the box and its text about the shape's centre (#441).
+		const turned = this.#wordArt?.turnTextBox(page, object, x, y, mapPoint);
 		page.rect(ox, oy, frame.widthPx, frame.heightPx);
 		page.op('W n');
 		page.concat([1, 0, 0, 1, ox, oy]);
@@ -224,7 +227,7 @@ export class DocxPdfDrawings {
 		const paint = () => {
 			for (const block of blocks) paintBlock(painter, block, 0, 0);
 		};
-		if (hooks) hooks.withTransform(mapPoint, () => hooks.textBox(paint));
+		if (hooks) hooks.withTransform(turned ?? mapPoint, () => hooks.textBox(paint));
 		else paint();
 		hooks?.close();
 		this.text.origin = undefined;

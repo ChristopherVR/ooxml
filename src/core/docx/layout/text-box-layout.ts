@@ -50,7 +50,7 @@ const DEFAULT_INSETS_EMU = { left: 91440, top: 45720, right: 91440, bottom: 4572
 /** Height of the column that takes every remaining line (the last box of a chain). */
 const UNBOUNDED_PX = 1_000_000;
 export const VERTICAL_TEXT_NOTE =
-	'East Asian and WordArt vertical text in text boxes is drawn turned a quarter clockwise, without upright East Asian characters or stacked letters.';
+	'East Asian and WordArt vertical text in text boxes is drawn turned a quarter clockwise, without upright or stacked characters.';
 
 type Sized = Pick<InlineImage, 'shape' | 'textBoxContent' | 'widthPx' | 'heightPx'>;
 

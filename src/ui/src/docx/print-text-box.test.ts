@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadDocx } from 'ooxml-core/docx';
 import { createFakeMeasurer, layoutDocumentModel } from 'ooxml-core/docx/layout';
@@ -90,5 +92,28 @@ describe('text boxes in Print Layout', () => {
 		);
 		expect(header.querySelector('.dve-print-line')?.textContent).toBe('First Partner');
 		expect(sheets[0]?.querySelector('.dve-text-box-content')).toBeNull();
+	});
+
+	it("turn a box's lines with the shape's own rotation, about the shape's centre", async () => {
+		// Word 16 draws a text box turned by `a:xfrm/@rot` with its text (#441): the 45 degree
+		// fixture of the PDF export, 3200400 x 1200000 EMU with the default insets.
+		const bytes = readFileSync(
+			join(process.cwd(), '../core/docx/pdf-export/__fixtures__/rotated-text-box/rot45A.docx'),
+		);
+		const { model } = await loadDocx(new Uint8Array(bytes));
+		const result = layoutDocumentModel(model, createFakeMeasurer());
+		const handle = renderPrintLayout(result, undefined, { model });
+		const layer = must(
+			handle.element.querySelector<HTMLElement>('.dve-print-text-box'),
+			'text box layer',
+		);
+		const float = must(result.pages[0]?.floats?.[0], 'float');
+		const frame = must(float.textBoxLayout, 'layout').frame;
+		expect(layer.style.transform).toBe('rotate(45deg)');
+		expect(parseFloat(layer.style.transformOrigin)).toBeCloseTo(float.widthPx / 2 - frame.xPx, 1);
+		expect(parseFloat(layer.style.transformOrigin.split(' ')[1] ?? '')).toBeCloseTo(
+			float.heightPx / 2 - frame.yPx,
+			1,
+		);
 	});
 });

@@ -320,3 +320,6 @@ export function paintWordArt(
 	page.restore();
 	return true;
 }
+
+/** Turns a text box by its shape's rotation: in this chunk so the export's entry loads one path. */
+export { turnTextBox } from './pdf-text-box-turn';

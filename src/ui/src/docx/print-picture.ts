@@ -94,7 +94,14 @@ export function pictureElement(
 		contentType: string;
 		widthPx: number;
 		heightPx: number;
-		chart?: { svg?: string; label: string; shape?: true; textColor?: string; ink?: true };
+		chart?: {
+			svg?: string;
+			label: string;
+			shape?: true;
+			textColor?: string;
+			rotation?: number | undefined;
+			ink?: true;
+		};
 		textBox?: TextBoxContent;
 		textBoxLayout?: TextBoxLayout;
 		noteSeparator?: 'separator' | 'continuationSeparator';
@@ -151,6 +158,12 @@ export function pictureElement(
 				element.append(warp);
 			} else if (object.textBoxLayout && textBoxLayer) {
 				const layer = textBoxLayer(object.textBoxLayout, object.chart.textColor);
+				// The shape's own rotation turns the text with the box, about the shape's centre.
+				if (object.chart.rotation) {
+					const { frame } = object.textBoxLayout;
+					layer.style.transformOrigin = `${object.widthPx / 2 - frame.xPx}px ${object.heightPx / 2 - frame.yPx}px`;
+					layer.style.transform = `rotate(${object.chart.rotation}deg)`;
+				}
 				paintWordArtEffects(layer, object.textBox);
 				element.append(layer);
 			} else {

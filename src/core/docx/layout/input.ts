@@ -90,9 +90,17 @@ export interface LayoutObject {
 	 * A chart drawn at this size: the painted SVG markup, or only its frame label.
 	 * `shape` marks a drawing shape painted the same way, whose outline may reach
 	 * past its box and which has no chart background; `textColor` is the colour of its text box
-	 * paragraphs where their runs set none; `ink` marks ink, which the Draw tab's tools work on.
+	 * paragraphs where their runs set none; `rotation` is the shape's own rotation in degrees (clockwise),
+	 * which turns that text with it; `ink` marks ink, which the Draw tab's tools work on.
 	 */
-	chart?: { svg?: string; label: string; shape?: true; textColor?: string; ink?: true };
+	chart?: {
+		svg?: string;
+		label: string;
+		shape?: true;
+		textColor?: string;
+		rotation?: number | undefined;
+		ink?: true;
+	};
 	/** A shape's text box content, drawn over its shape by the views that have no `textBoxLayout`. */
 	textBox?: import('../inline-model').TextBoxContent;
 	/** That content laid out by this engine inside the shape (`text-box-layout.ts`), for Print Layout. */

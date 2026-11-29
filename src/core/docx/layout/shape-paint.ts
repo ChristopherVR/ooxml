@@ -25,8 +25,8 @@ export function shapePaint(
 	if (!image.textBoxContent) return { chart: { svg, label: 'Shape', shape: true } };
 	const textColor = shapeDefaultTextColor(image.shape, theme);
 	return {
-		chart: { svg, label: 'Shape', shape: true, textColor },
+		chart: { svg, label: 'Shape', shape: true, textColor, rotation: image.shape.rotation },
 		textBox: image.textBoxContent,
-		...(layout ? { textBoxLayout: layout, ...size } : {}),
+		...(layout && { textBoxLayout: layout, ...size }),
 	};
 }

@@ -901,9 +901,23 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       page's grid along the line (cells of the dot advance from the page's top, or from the line's
       end when the text runs up), not on the box's own grid; measured on Word 16 PDFs of `vert`
       and `vert270` boxes at three offsets each, the export matches in 7 of 8 boxes (within 0.3 pt, the
-      eighth has one dot less) and Print Layout uses the same rule (`leaderOriginPx`). Open: the PDF export does not turn a text box by the shape's own
-      rotation (`a:xfrm/@rot`), and Word draws text turned at other angles as outlines, so its
-      leaders were not measured (#441).
+      eighth has one dot less) and Print Layout uses the same rule (`leaderOriginPx`). A text box
+      turned by its shape's own rotation (`a:xfrm/@rot`) keeps the leader grid of the unturned box:
+      Word's dots at 90 and 180 degrees sit at the same distance along the line as at 0 (57 dots,
+      40.32 pt from the line's start, within 0.03 pt), so the box and its text turn as one
+      (see the next item, #441).
+- [x] **P2** A text box turned by its shape's own rotation (`a:xfrm/@rot`) turns its text with it in
+      the Word PDF export and in Print Layout: the box and its lines are turned together about the
+      box's centre. Measured on Word 16 PDFs of a 3200400 x 1200000 EMU box with two lines, anchored
+      top-left and bottom-right, at 30, 45, 90, 180 and 270 degrees: the origin of each line's first
+      word is the unturned origin turned about the centre, within 0.6 pt at every angle, and the
+      raster ink of the lines matches Word's within 0.5 pt (Word's PDF writes real text at 90, 180
+      and 270 degrees and glyph outlines at other angles; the export writes real, extractable text
+      at every angle, which looks the same and keeps the text selectable and searchable). Print
+      Layout turns the lines with a CSS rotation about the shape's centre. Open: a rotation
+      together with a flip, or with vertical text (`w:bodyPr/@vert`), was not measured (the two
+      are turned as one rigid motion), and the rectangles of links and tags inside a turned box
+      were not checked.
 - [ ] **P2** Tabs on justified lines: Word 16 matches the layout for a justified line whose last
       tab is a right stop (two stops, 51 lines) and for centre and decimal tabs whose text fits;
       text after a centre or decimal tab that would pass the right margin is moved left to end at
