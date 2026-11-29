@@ -741,7 +741,7 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       rule trades one row between adjacent glyphs); then every glyph loses the same whole number of
       rows, whatever its width, glyph or run, with the rows left over taken one a glyph from the
       line's end backwards (`tagCut` records the exact per-glyph cut so PDF export applies it
-      through #382's advance and `TJ` rule, producing Word's one-row ripples — 81 of 81 exact `TJ`
+      through #382's advance and `TJ` rule, producing Word's one-row ripples: 81 of 81 exact `TJ`
       values on compressed Arial 11 pt). On the 104-paragraph sweep (`export-pdf-word-tags.test.ts`),
       glyphs are 0.30 pt rms (max 1.43 pt) and compressed line ends are 0.29 pt rms (max 0.90 pt)
       with the bundled open-source reference fonts (dominated by un-supplied Tahoma tag label
