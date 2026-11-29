@@ -50,11 +50,22 @@ async function leaders(page: Page, name: string): Promise<Leader[]> {
 test('dot leaders sit on Word grid, not right after the text (#449)', async ({ page }) => {
 	const lines = await leaders(page, 'issue-449-dot-leader');
 	// Word 16's dot counts for the 18 lines: Calibri 11 pt, Arial 10 pt, Times New Roman 12 pt.
-	expect(lines.map(({ dots }) => dots)).toEqual([
-		...[117, 106, 96, 92, 82, 76],
-		...[117, 106, 97, 92, 83, 78],
-		...[105, 94, 85, 80, 71, 65],
-	]);
+	// Linux runners lack Calibri and any face with its metrics (Arial and Times New Roman have the
+	// metric-compatible Liberation faces), so its counts are checked only where it is installed.
+	const calibri = await page.evaluate(() => {
+		const context = document.createElement('canvas').getContext('2d')!;
+		const width = (font: string) => {
+			context.font = font;
+			return context.measureText('mmmmmmmmmmlli').width;
+		};
+		return ['monospace', 'serif'].some(
+			(generic) => width(`72px Calibri, ${generic}`) !== width(`72px ${generic}`),
+		);
+	});
+	const dots = lines.map(({ dots }) => dots);
+	expect(dots).toHaveLength(18);
+	if (calibri) expect(dots.slice(0, 6)).toEqual([117, 106, 96, 92, 82, 76]);
+	expect(dots.slice(6)).toEqual([...[117, 106, 97, 92, 83, 78], ...[105, 94, 85, 80, 71, 65]]);
 	for (const { first, textEnd, advance } of lines) {
 		// The first dot's cell starts on a whole multiple of the advance from the page's edge ...
 		const units = (first * 600) / 96 / ((advance * 600) / 96);
