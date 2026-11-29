@@ -1,5 +1,6 @@
 import type { VisioDocument, VisioPage, VisioShape, VisioText, VisioTextRun } from '../model';
 import type { VisioTextFormatEdit } from '../edit-formatting-commands';
+import { hasLockedLayer, subShapeEntry, uniqueTopShape } from './page-shape-index';
 
 /**
  * A top-level shape drawn here: no master, group, picture or layer. Stencil shapes take their
@@ -10,15 +11,14 @@ export function visioLocalFormattingShape(
 	page: VisioPage,
 	shapeId: string,
 ): VisioShape | undefined {
-	const candidates = page.shapes.filter((shape) => shape.id === shapeId);
-	if (candidates.length !== 1) return undefined;
-	const shape = candidates[0]!;
+	const shape = uniqueTopShape(page, shapeId);
 	if (
+		!shape ||
 		shape.hidden ||
 		shape.masterId ||
 		shape.layerIds?.length ||
 		shape.children.length ||
-		!['shape', 'connector'].includes(shape.kind) ||
+		(shape.kind !== 'shape' && shape.kind !== 'connector') ||
 		shape.image ||
 		shape.foreignVector
 	)
@@ -45,17 +45,14 @@ export function visioStencilInstanceShape(
 	page: VisioPage,
 	shapeId: string,
 ): VisioShape | undefined {
-	const candidates = page.shapes.filter((shape) => shape.id === shapeId);
-	const shape = candidates.length === 1 ? candidates[0]! : undefined;
+	const shape = uniqueTopShape(page, shapeId);
 	if (
 		!shape?.masterId ||
 		shape.hidden ||
 		(shape.kind === 'group' ? !shape.children.length : shape.kind !== 'shape') ||
 		(shape.kind === 'shape' && shape.children.length > 0) ||
 		holdsForeign(shape) ||
-		shape.layerIds?.some(
-			(layer) => page.layers?.find((entry) => entry.id === layer)?.locked !== false,
-		)
+		hasLockedLayer(page, shape)
 	)
 		return undefined;
 	return shape;
@@ -66,19 +63,13 @@ export function visioStencilInstanceShape(
  * to the group.
  */
 export function visioStencilSubShape(page: VisioPage, shapeId: string): VisioShape | undefined {
-	for (const top of page.shapes) {
-		if (top.id === shapeId) return undefined;
-		const pending = [...top.children];
-		for (let count = 0; pending.length && count < 10_000; ++count) {
-			const node = pending.pop()!;
-			if (node.id === shapeId)
-				return visioStencilInstanceShape(page, top.id) && !node.hidden && node.kind !== 'connector'
-					? node
-					: undefined;
-			pending.push(...node.children);
-		}
-	}
-	return undefined;
+	const found = subShapeEntry(page, shapeId);
+	if (!found) return undefined;
+	return visioStencilInstanceShape(page, found.top.id) &&
+		!found.node.hidden &&
+		found.node.kind !== 'connector'
+		? found.node
+		: undefined;
 }
 /** A shape a fill, line or text formatting command may target, sub-selected parts included. */
 export function visioFormatTargetShape(page: VisioPage, shapeId: string): VisioShape | undefined {
@@ -94,17 +85,16 @@ export function visioStencilShape(
 	shapeId: string,
 	allowConnector = false,
 ): VisioShape | undefined {
-	const candidates = page.shapes.filter((shape) => shape.id === shapeId);
-	const shape = candidates.length === 1 ? candidates[0]! : undefined;
+	const shape = uniqueTopShape(page, shapeId);
 	if (
 		!shape?.masterId ||
 		shape.hidden ||
-		!['shape', 'group', ...(allowConnector ? ['connector'] : [])].includes(shape.kind) ||
+		(shape.kind !== 'shape' &&
+			shape.kind !== 'group' &&
+			!(allowConnector && shape.kind === 'connector')) ||
 		shape.image ||
 		shape.foreignVector ||
-		shape.layerIds?.some(
-			(layer) => page.layers?.find((entry) => entry.id === layer)?.locked !== false,
-		)
+		hasLockedLayer(page, shape)
 	)
 		return undefined;
 	return shape;

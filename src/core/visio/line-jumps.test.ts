@@ -181,4 +181,25 @@ describe('line jumps', () => {
 		expect(visioLineJumpPaths(page([h, shape])).size).toBe(0);
 		expect(visioLineJumpPaths(page([h])).size).toBe(0);
 	});
+
+	it('handles mixed horizontal, vertical and slanted crossings with shape policy overrides', () => {
+		const h = line('h', 'M 0 0 L 4 0', 1, 2);
+		const v = line('v', 'M 0 0 L 0 4', 3, 0);
+		const diagA = line('d1', 'M 0 0 L 4 3', 1, 0.5);
+		const diagB = line('d2', 'M 0 3 L 4 0', 1, 0.5);
+		// Code 5 (first routed) jumps the earlier connector across all three buckets.
+		const firstRouted = visioLineJumpPaths(page([h, v, diagA, diagB], { lineJumpCode: 5 }));
+		expect(firstRouted.has(h)).toBe(true);
+		expect(firstRouted.has(v)).toBe(true);
+		expect(firstRouted.has(diagA)).toBe(true);
+		expect(firstRouted.has(diagB)).toBe(false);
+		// Shape-level Always (2) on a vertical line overrides page horizontal-only rule (1).
+		const vAlways = line('va', 'M 0 0 L 0 4', 3, 0, { lineJumpCode: 2 });
+		const override = visioLineJumpPaths(page([h, vAlways], { lineJumpCode: 1 }));
+		expect(override.has(vAlways)).toBe(true);
+		expect(override.has(h)).toBe(false);
+		// Shape-level Neither (4) prevents both connectors from jumping.
+		const vNeither = line('vn', 'M 0 0 L 0 4', 3, 0, { lineJumpCode: 4 });
+		expect(visioLineJumpPaths(page([h, vNeither], { lineJumpCode: 1 })).size).toBe(0);
+	});
 });

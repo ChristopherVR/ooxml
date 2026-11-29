@@ -1,9 +1,7 @@
 import type { VisioPage, VisioShape } from '../model';
+import { connectorsFromShape, uniqueTopShape } from './page-shape-index';
 
-const pageShape = (page: VisioPage, id: string): VisioShape | undefined => {
-	const matches = page.shapes.filter((shape) => shape.id === id);
-	return matches.length === 1 ? matches[0] : undefined;
-};
+const pageShape = (page: VisioPage, id: string): VisioShape | undefined => uniqueTopShape(page, id);
 
 /** Every shape ID inside a shape, itself included. */
 function subtree(shape: VisioShape, ids = new Set<string>()): Set<string> {
@@ -35,8 +33,7 @@ export function visioSelectionShapes(
 	}
 	for (const id of connectors) {
 		const ends = new Set<string>();
-		for (const connection of page.connectors) {
-			if (connection.fromShapeId !== id) continue;
+		for (const connection of connectorsFromShape(page, id)) {
 			if (!covered.has(connection.toShapeId)) return undefined;
 			ends.add(connection.fromCell);
 		}

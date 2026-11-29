@@ -120,6 +120,9 @@ export class ViewerCommands {
 	readonly layoutCommands: ViewerLayoutCommands;
 	#textFeatures: ViewerTextFeatures;
 	readonly #targets: RibbonTargets;
+	#buttons = new Map<string, RibbonCommand>();
+	#checks = new Map<string, RibbonCommand & { checked: boolean }>();
+	#menus = new Map<string, RibbonCommand>();
 	constructor(private readonly host: CommandHost) {
 		this.#clipboard = new ViewerClipboard(host.root, host.controller, host.announce, () =>
 			this.render(host.controller.state),
@@ -703,9 +706,30 @@ export class ViewerCommands {
 		this.#pageDelete.render(state);
 		this.#pageSetup.render(state);
 		const { root, viewport } = this.host;
-		const button = (name: string) => root.querySelector<RibbonCommand>(`[command="${name}"]`)!;
-		const box = (name: string) =>
-			root.querySelector<RibbonCommand & { checked: boolean }>(`[data-check="${name}"]`)!;
+		const button = (name: string) => {
+			let el = this.#buttons.get(name);
+			if (!el || !el.isConnected) {
+				el = root.querySelector<RibbonCommand>(`[command="${name}"]`)!;
+				if (el) this.#buttons.set(name, el);
+			}
+			return el;
+		};
+		const box = (name: string) => {
+			let el = this.#checks.get(name);
+			if (!el || !el.isConnected) {
+				el = root.querySelector<RibbonCommand & { checked: boolean }>(`[data-check="${name}"]`)!;
+				if (el) this.#checks.set(name, el);
+			}
+			return el;
+		};
+		const menu = (name: string) => {
+			let el = this.#menus.get(name);
+			if (!el || !el.isConnected) {
+				el = root.querySelector<RibbonCommand>(`[data-menu="${name}"]`)!;
+				if (el) this.#menus.set(name, el);
+			}
+			return el;
+		};
 		const editing = this.#canEdit(state);
 		if (this.#tool !== 'pointer' && (!state.canEdit || !state.edit.sourceAvailable))
 			this.#tool = 'pointer';
@@ -724,10 +748,10 @@ export class ViewerCommands {
 			!!state.selectedShape &&
 			!!visioRotationShape(page, state.selectedShape.id, false);
 		for (const name of ['flip-horizontal', 'flip-vertical']) button(name).disabled = !flipping;
-		root.querySelector<RibbonCommand>('[data-menu="rotate"]')!.disabled = !rotating;
+		menu('rotate').disabled = !rotating;
 		const distributing = this.#arrangement.render(state);
 		this.layoutCommands.render(state);
-		root.querySelector<RibbonCommand>('[data-menu="position"]')!.disabled =
+		menu('position').disabled =
 			!rotating && !distributing && !this.layoutCommands.layout.available(state);
 		button('select-all').disabled = !page || state.loading;
 		button('clear-selection').disabled = !state.selectedShapes.length;
@@ -771,7 +795,7 @@ export class ViewerCommands {
 		box('ruler').checked = this.#ruler;
 		box('ruler').disabled = !page;
 		for (const name of ['zoom-fit', 'page-width']) button(name).disabled = !page;
-		root.querySelector<RibbonCommand>('[data-menu="zoom"]')!.disabled = !page;
+		menu('zoom').disabled = !page;
 		const fullscreen = button('fullscreen');
 		const host = root.host as HTMLElement;
 		fullscreen.disabled = typeof host.requestFullscreen !== 'function';

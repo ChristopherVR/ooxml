@@ -158,11 +158,19 @@ export function traverse(
 		if (node.kind === 'call') for (const arg of node.args) queue.push([arg, depth + 1]);
 	}
 }
+const analysisCache = new WeakMap<VisioFormulaAst, (VisioFormulaAnalysis | undefined)[]>();
+
 export function analyzeVisioFormula(
 	source: string | VisioFormulaAst,
 	limits: VisioFormulaLimits = {},
 ): VisioFormulaAnalysis {
 	const ast = typeof source === 'string' ? parseVisioFormula(source, limits) : source;
+	const canCache = limits.maxNodes === undefined && limits.maxDepth === undefined;
+	const flags = (limits.literalIndirect ? 1 : 0) | (limits.shapeTextReads ? 2 : 0);
+	if (canCache) {
+		const cached = analysisCache.get(ast)?.[flags];
+		if (cached) return cached;
+	}
 	const references = new Map<string, VisioFormulaReference>(),
 		unsupportedFunctions = new Set<string>(),
 		dynamicCalls = new Set<string>();
@@ -222,7 +230,7 @@ export function analyzeVisioFormula(
 			if (node.name === 'GUARD') guarded = true;
 		}
 	});
-	return {
+	const result: VisioFormulaAnalysis = {
 		references: [...references.values()],
 		unsupportedFunctions: [...unsupportedFunctions],
 		dynamic: unsafe,
@@ -230,4 +238,13 @@ export function analyzeVisioFormula(
 		guarded,
 		dynamicCalls: [...dynamicCalls],
 	};
+	if (canCache) {
+		let slots = analysisCache.get(ast);
+		if (!slots) {
+			slots = [];
+			analysisCache.set(ast, slots);
+		}
+		slots[flags] = result;
+	}
+	return result;
 }

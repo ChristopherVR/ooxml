@@ -18,6 +18,7 @@ export async function openEditablePackage(
 	limits: VisioPackageLimits,
 	check: () => void,
 	stencil = false,
+	preopened?: VisioPackage,
 ): Promise<{
 	pkg: VisioPackage;
 	parts: Map<string, Uint8Array>;
@@ -25,7 +26,7 @@ export async function openEditablePackage(
 	mainType: string;
 }> {
 	// An edit copies the parts it changes, so each part it reads is charged twice.
-	const pkg = await VisioPackage.open(bytes, limits, 2);
+	const pkg = preopened ?? (await VisioPackage.open(bytes, limits, 2));
 	const types = await pkg.readXml('[Content_Types].xml', 'Types');
 	if (types.namespaceURI !== 'http://schemas.openxmlformats.org/package/2006/content-types')
 		fail('INVALID_CONTENT_TYPES', 'Invalid content type namespace.');
@@ -80,7 +81,8 @@ export async function openEditablePackage(
 					);
 		}
 		// Validate size and CRC even for unused opaque parts; never fetch external targets.
-		parts.set(path, new Uint8Array(await pkg.readBytes(path)));
+		// Package-owned buffers are immutable; callers only replace entries via parts.set().
+		parts.set(path, await pkg.readBytes(path));
 	}
 	await visioXml(pkg, documentPart, 'VisioDocument');
 	const pagesPart = await related(pkg, documentPart, 'pages', !stencil);

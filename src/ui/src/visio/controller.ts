@@ -90,6 +90,7 @@ import {
 	type VisioTextReplacePlan,
 } from 'ooxml-core/visio/ui';
 import type { TextEditCommitter, TextEditOutcome } from './text-edit-outcome';
+import { markValidatedDocument } from './render-svg';
 
 export interface ViewerState {
 	/** Host permission, independent of source-format editing support. */
@@ -576,6 +577,7 @@ export class ViewerController {
 			document = await this.parser(Uint8Array.from(owned));
 			if (this.#destroyed || id !== this.#loadId) return;
 			assertViewableDocument(document);
+			markValidatedDocument(document);
 			// Retain original binary source privately, including preview-only VSD.
 			history = new DocumentHistory(
 				owned,
@@ -1403,6 +1405,7 @@ export class ViewerController {
 			} else document = await this.parser(Uint8Array.from(target!.bytes));
 			assertCurrent();
 			assertViewableDocument(document);
+			markValidatedDocument(document);
 			if (document.format !== 'vsdx')
 				throw new Error('A VSDX edit or history operation cannot change the source format.');
 			if (geometry) assertVisioGeometryExpectation(document, geometry);

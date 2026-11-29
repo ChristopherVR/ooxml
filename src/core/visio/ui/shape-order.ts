@@ -1,4 +1,5 @@
 import type { VisioPage, VisioShape } from '../model';
+import { hasLockedLayer, topShapeById } from './page-shape-index';
 
 /**
  * Coarse scene admission for Bring to Front, Send to Back and their one-step forms: a shape
@@ -7,14 +8,9 @@ import type { VisioPage, VisioShape } from '../model';
  * Source display bands and protection are checked by editVsdx.
  */
 export function visioOrderingShape(page: VisioPage, shapeId: string): VisioShape | undefined {
-	const shape = page.shapes.find((candidate) => candidate.id === shapeId);
+	const shape = topShapeById(page, shapeId);
 	if (!shape || shape.hidden) return undefined;
-	if (shape.masterId)
-		return shape.layerIds?.some(
-			(layer) => page.layers?.find((entry) => entry.id === layer)?.locked !== false,
-		)
-			? undefined
-			: shape;
+	if (shape.masterId) return hasLockedLayer(page, shape) ? undefined : shape;
 	return shape.kind === 'shape' &&
 		!shape.children.length &&
 		!shape.image &&

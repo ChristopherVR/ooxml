@@ -3,7 +3,8 @@ import { DEFAULTS, fail, VisioPackageError, type VisioPackageLimits } from './pa
 import { operationStep, withOperationMemory } from './memory-budget';
 import { visioXml, related } from './parts';
 import { openEditablePackage, writeEditedPackage } from './edit-package';
-import { prepareVisioPackageForEdit } from './package-kind';
+import { prepareVisioPackageForEditWithPackage } from './package-kind';
+import type { VisioPackage } from './package';
 import { convertVsdxToTemplate } from './save-template';
 import { serializeEditedXml } from './edit-text';
 import { masterTemplate, replaceScopedPlainText } from './edit-text-scope';
@@ -77,7 +78,7 @@ import { relateCffMasters, stampCffMasters, unstampCffMasters } from './edit-swi
 import { ensureCffMasters } from './cff-author';
 import { editVsdxDataGraphics, isVisioDataGraphicEdit } from './edit-data-graphic';
 import { changesDataGraphicValues, refreshDataGraphics } from './edit-data-graphic-refresh';
-import { stripDataGraphics } from './edit-data-graphic-guard';
+import { bytesMayHaveDataGraphic, stripDataGraphics } from './edit-data-graphic-guard';
 import { setVisioContainerMembers } from './edit-container-members';
 import { reconcileVisioContainers } from './edit-container-fit';
 import { applyShapeDataEdit } from './edit-shape-data';
@@ -210,6 +211,7 @@ async function editVsdxWith(
 		textSizes: [] as TextSizeTarget[],
 		jumpPages: new Set<string>(),
 		jumpSource: undefined as Uint8Array | undefined,
+		noDataGraphics: false,
 	};
 	// Like Visio, saving drops digital signatures (an edit invalidates them) and turns a template
 	// into a drawing; the VBA project of a macro-enabled package is kept and never run.
@@ -219,7 +221,7 @@ async function editVsdxWith(
 		positive(options.maxEdits ?? 1000),
 		positive(options.maxTextCharacters ?? 1_000_000),
 	);
-	const prepared = await prepareVisioPackageForEdit(
+	const prepared = await prepareVisioPackageForEditWithPackage(
 		new Uint8Array(input instanceof Uint8Array ? input : new Uint8Array(input)),
 		options.limits,
 	);
@@ -237,7 +239,13 @@ async function editVsdxWith(
 			: []),
 	];
 	const { saveAsTemplate, ...innerOptions } = options;
-	const final = await editWithDeletionsLast(prepared.bytes, snapshot, innerOptions, clock);
+	const final = await editWithDeletionsLast(
+		prepared.bytes,
+		snapshot,
+		innerOptions,
+		clock,
+		prepared.pkg,
+	);
 	const output = saveAsTemplate
 		? {
 				...final,
@@ -265,9 +273,10 @@ async function editWithDeletionsLast(
 	edits: readonly VisioEdit[],
 	options: EditVsdxOptions,
 	clock: Parameters<typeof editVsdxTransaction>[3] & object,
+	preopened?: VisioPackage,
 ): Promise<EditVsdxResult> {
 	const deferred = edits.filter((edit) => edit.type === 'delete-shape' && edit.deferred);
-	if (!deferred.length) return editVisioPrepared(input, edits, options, clock);
+	if (!deferred.length) return editVisioPrepared(input, edits, options, clock, preopened);
 	const rest = edits.filter((edit) => !deferred.includes(edit));
 	const first = rest.length
 		? await editVsdx(input, rest, options)
@@ -286,6 +295,7 @@ async function editVisioPrepared(
 	edits: readonly VisioEdit[],
 	options: EditVsdxOptions,
 	clock: Parameters<typeof editVsdxTransaction>[3] & object,
+	preopened?: VisioPackage,
 ): Promise<EditVsdxResult> {
 	const limits = { ...DEFAULTS, ...options.limits };
 	// Resizing, deleting or copying a shape with a data graphic: the graphic is off while the edit
@@ -299,6 +309,7 @@ async function editVisioPrepared(
 			limits,
 			positive(options.maxOutputBytes ?? limits.maxInputBytes),
 			Date.now() + limits.maxRuntimeMs,
+			preopened,
 		),
 	);
 	if (guarded) {
@@ -334,7 +345,13 @@ async function editVisioPrepared(
 				),
 			)
 		: undefined;
-	const first = await editVsdxTransaction(cff?.bytes ?? input, edits, options, clock);
+	const first = await editVsdxTransaction(
+		cff?.bytes ?? input,
+		edits,
+		options,
+		clock,
+		cff ? undefined : preopened,
+	);
 	const edited = cff
 		? { ...first, changedParts: [...new Set([...cff.changedParts, ...first.changedParts])] }
 		: first;
@@ -352,7 +369,8 @@ async function editVisioPrepared(
 		}),
 	);
 	// Data graphic callouts follow the Shape Data they show.
-	if (!edits.some((edit) => changesDataGraphicValues(edit.type))) return grown;
+	if (clock.noDataGraphics || !edits.some((edit) => changesDataGraphicValues(edit.type)))
+		return grown;
 	return step(() =>
 		refreshDataGraphics(
 			grown,
@@ -372,8 +390,11 @@ function editVsdxTransaction(
 	edits: readonly VisioEdit[],
 	options: EditVsdxOptions,
 	clock?: Parameters<typeof runTransaction>[3],
+	preopened?: VisioPackage,
 ): Promise<EditVsdxResult> {
-	return operationStep(options.limits, () => runTransaction(input, edits, options, clock));
+	return operationStep(options.limits, () =>
+		runTransaction(input, edits, options, clock, preopened),
+	);
 }
 
 async function runTransaction(
@@ -386,7 +407,9 @@ async function runTransaction(
 		textSizes: [] as TextSizeTarget[],
 		jumpPages: new Set<string>(),
 		jumpSource: undefined as Uint8Array | undefined,
+		noDataGraphics: false,
 	},
+	preopened?: VisioPackage,
 ): Promise<EditVsdxResult> {
 	const limits = { ...DEFAULTS, ...options.limits };
 	for (const value of Object.values(limits)) positive(value);
@@ -409,7 +432,8 @@ async function runTransaction(
 	const commands = allCommands.filter((command) => !isVisioPageEdit(command));
 	const source = input instanceof Uint8Array ? input : new Uint8Array(input);
 	if (source.length > limits.maxInputBytes) fail('LIMIT_INPUT', 'ZIP input exceeds limit.');
-	const original = new Uint8Array(source);
+	// When `preopened` is passed, `editVsdxWith` already isolated `source` into a private copy.
+	const original = preopened ? source : new Uint8Array(source);
 	if (clock.jumpPages.size) clock.jumpSource ??= original;
 	const subprocess = allCommands.find((command) => command.type === 'create-subprocess');
 	if (subprocess) {
@@ -421,7 +445,7 @@ async function runTransaction(
 	if (masterEdit) {
 		if (allCommands.length !== 1)
 			fail('EDIT_MIXED_MASTER_TRANSACTION', 'Edit Master requires its own transaction.');
-		const opened = await openEditablePackage(original, limits, check);
+		const opened = await openEditablePackage(original, limits, check, false, preopened);
 		return editVsdxDocumentMaster(
 			opened.pkg,
 			opened.parts,
@@ -475,7 +499,13 @@ async function runTransaction(
 			changedParts: [...new Set([...graphic.changedParts, ...after.changedParts])],
 		};
 	}
-	const { pkg, parts, pages } = await openEditablePackage(original, limits, check);
+	const { pkg, parts, pages } = await openEditablePackage(
+		original,
+		limits,
+		check,
+		false,
+		preopened,
+	);
 	const builtIn = await changeStencilShapeToBuiltIn(
 		original,
 		pkg,
@@ -648,12 +678,25 @@ async function runTransaction(
 		)
 	) {
 		// All pages are indexed before editing: dependencies are never inferred from only the target shape.
+		// Only clone when CFF unstamping or shape-order package inspection needs the untouched source DOM.
+		const hasAuthoredCff =
+			cffMasters.authoredId('frame') !== undefined ||
+			cffMasters.authoredId('lane') !== undefined ||
+			cffMasters.authoredId('separator') !== undefined ||
+			cffMasters.authoredId('swimlane-list') !== undefined ||
+			cffMasters.authoredId('phase-list') !== undefined;
+		const mustClone =
+			!cffMasters.empty ||
+			hasAuthoredCff ||
+			commands.some((command) => command.type === 'reorder-shape' || isVisioGroupEdit(command));
 		for (const [pageId, path] of pages) {
 			const sourceRoot = await visioXml(pkg, path, 'PageContents');
-			const root = (sourceRoot.ownerDocument!.cloneNode(true) as Document).documentElement;
+			const root = mustClone
+				? (sourceRoot.ownerDocument!.cloneNode(true) as Document).documentElement
+				: sourceRoot;
 			// The edits below work on the shapes of a flowchart this package built as on any plain
 			// shape; they are made instances of the flowchart masters again before the page is saved.
-			unstampCffMasters(root, cffMasters);
+			if (hasAuthoredCff) unstampCffMasters(root, cffMasters);
 			roots.set(pageId, root);
 		}
 		for (const [pageId, root] of roots) {
@@ -1022,6 +1065,17 @@ async function runTransaction(
 		if (totalBytes > limits.maxTotalBytes)
 			fail('LIMIT_TOTAL', 'Edited package total exceeds limit.');
 		parts.set(path, serialized.bytes);
+	}
+	if (edits.some((edit) => changesDataGraphicValues(edit.type))) {
+		let mayHave = false;
+		for (const pagePath of pages.values()) {
+			const pageBytes = parts.get(pagePath);
+			if (pageBytes && bytesMayHaveDataGraphic(pageBytes)) {
+				mayHave = true;
+				break;
+			}
+		}
+		if (!mayHave) clock.noDataGraphics = true;
 	}
 	check();
 	if (!dirty.size && original.length > maxOutput)

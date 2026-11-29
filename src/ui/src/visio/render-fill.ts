@@ -77,6 +77,7 @@ export function fillPaint(
 						stops,
 					},
 					defs,
+					resources,
 					!shapeCoordinates,
 					shapeCoordinates ? undefined : region.angle,
 				),
@@ -86,7 +87,7 @@ export function fillPaint(
 		defs.append(pattern);
 		return `url(#${pattern.id})`;
 	}
-	return gradientPaint(paint, defs);
+	return gradientPaint(paint, defs, resources);
 }
 
 export function linePaint(
@@ -112,9 +113,37 @@ export function linePaint(
 function gradientPaint(
 	paint: VisioLinearGradient | VisioRadialGradient,
 	defs: SVGDefsElement,
+	resources: RenderResources,
 	normalized = false,
 	rotation?: number,
 ): string {
+	const stops = visioRenderedGradientStops(paint);
+	let dedupKey: string | undefined;
+	if (paint.type === 'radial') {
+		if (paint.coordinateSpace !== 'local') {
+			let stopKey = '';
+			for (let i = 0; i < stops.length; i++) {
+				const s = stops[i]!;
+				stopKey += `|${s.offset},${safeColor(s.color)},${s.opacity}`;
+			}
+			dedupKey = `r|${paint.center[0]}|${paint.center[1]}|${paint.radius}${stopKey}`;
+		}
+	} else {
+		normalized ||= paint.boundingBoxAngle !== undefined;
+		rotation ??= paint.boundingBoxAngle;
+		if (normalized) {
+			let stopKey = '';
+			for (let i = 0; i < stops.length; i++) {
+				const s = stops[i]!;
+				stopKey += `|${s.offset},${safeColor(s.color)},${s.opacity}`;
+			}
+			dedupKey = `l|${paint.start[0]}|${paint.start[1]}|${paint.end[0]}|${paint.end[1]}|${rotation ?? ''}${stopKey}`;
+		}
+	}
+	if (dedupKey) {
+		const cached = resources.cachedGradient(dedupKey);
+		if (cached) return cached;
+	}
 	const gradient = svgElement(paint.type === 'radial' ? 'radialGradient' : 'linearGradient');
 	gradient.id = `visio-fill-${++gradientId}`;
 	if (paint.type === 'radial') {
@@ -126,8 +155,6 @@ function gradientPaint(
 		gradient.setAttribute('cy', String(paint.center[1]));
 		gradient.setAttribute('r', String(paint.radius));
 	} else {
-		normalized ||= paint.boundingBoxAngle !== undefined;
-		rotation ??= paint.boundingBoxAngle;
 		gradient.setAttribute('gradientUnits', normalized ? 'objectBoundingBox' : 'userSpaceOnUse');
 		gradient.setAttribute('x1', String(paint.start[0]));
 		gradient.setAttribute('y1', String(paint.start[1]));
@@ -136,7 +163,7 @@ function gradientPaint(
 		if (rotation !== undefined)
 			gradient.setAttribute('gradientTransform', `rotate(${rotation} 0.5 0.5)`);
 	}
-	for (const color of visioRenderedGradientStops(paint)) {
+	for (const color of stops) {
 		const stop = svgElement('stop');
 		stop.setAttribute('offset', String(color.offset));
 		stop.setAttribute('stop-color', safeColor(color.color));
@@ -144,5 +171,7 @@ function gradientPaint(
 		gradient.append(stop);
 	}
 	defs.append(gradient);
-	return `url(#${gradient.id})`;
+	const paintUrl = `url(#${gradient.id})`;
+	if (dedupKey) resources.rememberGradient(dedupKey, paintUrl);
+	return paintUrl;
 }

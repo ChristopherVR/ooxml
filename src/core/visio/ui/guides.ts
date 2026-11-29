@@ -61,21 +61,42 @@ export function visioShapeSnapBox(
 	shape: Pick<VisioShape, 'transform' | 'width' | 'height'>,
 ): SnapBox | undefined {
 	const [a, b, c, d, e, f] = shape.transform;
-	const corners = [
-		[0, 0],
-		[shape.width, 0],
-		[0, shape.height],
-		[shape.width, shape.height],
-	] as const;
-	const xs = corners.map(([x, y]) => a * x + c * y + e);
-	const ys = corners.map(([x, y]) => b * x + d * y + f);
-	const box = {
-		x: Math.min(...xs),
-		y: -Math.max(...ys),
-		width: Math.max(...xs) - Math.min(...xs),
-		height: Math.max(...ys) - Math.min(...ys),
-	};
-	return Object.values(box).every(Number.isFinite) ? box : undefined;
+	const w = shape.width;
+	const h = shape.height;
+	const x0 = e;
+	const x1 = a * w + e;
+	const x2 = c * h + e;
+	const x3 = a * w + c * h + e;
+	const y0 = f;
+	const y1 = b * w + f;
+	const y2 = d * h + f;
+	const y3 = b * w + d * h + f;
+	let minX = x0,
+		maxX = x0;
+	if (x1 < minX) minX = x1;
+	if (x1 > maxX) maxX = x1;
+	if (x2 < minX) minX = x2;
+	if (x2 > maxX) maxX = x2;
+	if (x3 < minX) minX = x3;
+	if (x3 > maxX) maxX = x3;
+	let minY = y0,
+		maxY = y0;
+	if (y1 < minY) minY = y1;
+	if (y1 > maxY) maxY = y1;
+	if (y2 < minY) minY = y2;
+	if (y2 > maxY) maxY = y2;
+	if (y3 < minY) minY = y3;
+	if (y3 > maxY) maxY = y3;
+	const x = minX;
+	const y = -maxY;
+	const width = maxX - minX;
+	const height = maxY - minY;
+	return Number.isFinite(x) &&
+		Number.isFinite(y) &&
+		Number.isFinite(width) &&
+		Number.isFinite(height)
+		? { x, y, width, height }
+		: undefined;
 }
 
 /**

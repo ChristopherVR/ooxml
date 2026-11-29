@@ -1,9 +1,16 @@
 import JSZip from 'jszip';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { createVsdx, editVsdx, parseVsdx } from 'ooxml-core/visio';
+import { defineContextMenu } from '../menu/context-menu';
+import { defineMenuItem } from '../menu/menu-item';
 import { ViewerController } from './controller';
 import { createShapesWindow } from './shapes-window';
 import { wireStencil } from './viewer-stencil';
+
+beforeAll(() => {
+	defineContextMenu();
+	defineMenuItem();
+});
 
 afterEach(() => {
 	document.body.replaceChildren();

@@ -12,6 +12,7 @@ import type { VisioGlueBox } from '../edit-connector-glue';
 import { visioWalkRoute } from '../connector-route-walk';
 import { walkShape } from '../edit-stencil-connector-layout';
 import { connectorCurveSpans } from '../connector-curve-spans';
+import { connectorsFromShape, connectorsToShape, pageShapeIndex } from './page-shape-index';
 
 /** A connector redrawn for a move preview, in page coordinates with y down (SVG page inches). */
 export interface VisioConnectorPreview {
@@ -32,21 +33,65 @@ export function visioConnectorMovePreviews(
 	moved: ReadonlySet<string>,
 	delta: { x: number; y: number },
 ): VisioConnectorPreview[] {
-	const byId = new Map(page.shapes.map((shape) => [shape.id, shape]));
+	if (!page.connectors.length || !moved.size) return [];
+	const index = pageShapeIndex(page);
+	const byId = index.firstTop;
+	// Collect only connectors actually glued to at least one moved shape, in page order.
+	const candidateIds = new Set<string>();
+	for (const movedId of moved) {
+		for (const row of connectorsToShape(page, movedId)) {
+			if (!moved.has(row.fromShapeId)) candidateIds.add(row.fromShapeId);
+		}
+	}
+	if (!candidateIds.size) return [];
 	const box = (shape: VisioShape): VisioGlueBox => {
 		const [a, b, c, d, e, f] = shape.transform;
-		const offset = moved.has(shape.id) ? delta : { x: 0, y: 0 };
+		if (!moved.has(shape.id)) {
+			return { width: shape.width, height: shape.height, transform: shape.transform };
+		}
 		return {
 			width: shape.width,
 			height: shape.height,
-			transform: [a, b, c, d, e + offset.x, f + offset.y],
+			transform: [a, b, c, d, e + delta.x, f + delta.y],
 		};
 	};
+	// Compute candidate obstacles lazily at most once per call.
+	let obstacleEntries: { id: string; box: ReturnType<typeof routeBox> }[] | undefined;
+	const obstaclesExcluding = (glued: ReadonlySet<string>) => {
+		if (!obstacleEntries) {
+			obstacleEntries = [];
+			for (let i = 0; i < page.shapes.length; i++) {
+				const shape = page.shapes[i]!;
+				if (
+					shape.kind !== 'connector' &&
+					shape.placeable === true &&
+					!shape.children.length &&
+					!shape.lineEnds &&
+					shape.width > 0 &&
+					shape.height > 0
+				) {
+					obstacleEntries.push({ id: shape.id, box: routeBox(box(shape)) });
+				}
+			}
+		}
+		const filtered: ReturnType<typeof routeBox>[] = [];
+		for (let i = 0; i < obstacleEntries.length; i++) {
+			const entry = obstacleEntries[i]!;
+			if (!glued.has(entry.id)) filtered.push(entry.box);
+		}
+		return filtered;
+	};
 	const result: VisioConnectorPreview[] = [];
-	for (const connector of page.shapes) {
-		if (connector.kind !== 'connector' || moved.has(connector.id)) continue;
-		const rows = page.connectors.filter((row) => row.fromShapeId === connector.id);
-		if (!rows.some((row) => moved.has(row.toShapeId)) || !connector.lineEnds) continue;
+	const ordered =
+		candidateIds.size === 1
+			? (() => {
+					const only = byId.get(candidateIds.values().next().value!);
+					return only ? [only] : [];
+				})()
+			: page.shapes.filter((shape) => candidateIds.has(shape.id));
+	for (const connector of ordered) {
+		if (connector.kind !== 'connector' || !connector.lineEnds) continue;
+		const rows = connectorsFromShape(page, connector.id);
 		const sites = (cell: 'BeginX' | 'EndX'): ConnectorSite[] | undefined => {
 			const row = rows.find((candidate) => candidate.fromCell === cell);
 			const target = row ? byId.get(row.toShapeId) : undefined;
@@ -56,9 +101,9 @@ export function visioConnectorMovePreviews(
 				const local = cell === 'BeginX' ? connector.lineEnds!.begin : connector.lineEnds!.end;
 				return [{ point: { x: a * local.x + c * local.y + e, y: b * local.x + d * local.y + f } }];
 			}
-			const index = /^Connections\.X([1-9]\d*)$/.exec(row.toCell)?.[1];
-			if (index === undefined) return dynamicSites(box(target));
-			const point = target.connectionPoints?.find((p) => p.index === Number(index) - 1);
+			const idx = /^Connections\.X([1-9]\d*)$/.exec(row.toCell)?.[1];
+			if (idx === undefined) return dynamicSites(box(target));
+			const point = target.connectionPoints?.find((p) => p.index === Number(idx) - 1);
 			return point ? [pointSite(box(target), point.x, point.y)] : undefined;
 		};
 		const begin = sites('BeginX'),
@@ -74,21 +119,7 @@ export function visioConnectorMovePreviews(
 		const route = connector.connectorRoute ?? (stencil ? 'right-angle' : 'straight');
 		const glued = new Set(rows.map((row) => row.toShapeId));
 		// As the core's `connectorObstacles`: the other local placeable shapes of the page.
-		const obstacles =
-			route === 'right-angle'
-				? page.shapes
-						.filter(
-							(shape) =>
-								shape.kind !== 'connector' &&
-								shape.placeable === true &&
-								!shape.children.length &&
-								!shape.lineEnds &&
-								!glued.has(shape.id) &&
-								shape.width > 0 &&
-								shape.height > 0,
-						)
-						.map((shape) => routeBox(box(shape)))
-				: [];
+		const obstacles = route === 'right-angle' ? obstaclesExcluding(glued) : [];
 		try {
 			const chosen = chooseSites(begin, end);
 			// As the core lays a stencil connector out: Visio's side choice, else the router.

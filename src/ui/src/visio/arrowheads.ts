@@ -5,6 +5,7 @@ import {
 	type VisioStyle,
 } from 'ooxml-core/visio';
 import { safeColor, svgElement } from './render-svg';
+import type { RenderResources } from './render-resources';
 let markerId = 0;
 /** Codes drawn by the generic marker when their native glyph cannot be laid out. */
 const GENERIC = new Set([2, 4, 5, 6]);
@@ -14,6 +15,7 @@ export function applyArrowheads(
 	style: VisioStyle,
 	defs: SVGDefsElement,
 	warnings: Set<string>,
+	resources?: RenderResources,
 ): void {
 	const filledStart = visioFilledArrow(
 		style.startArrow,
@@ -26,6 +28,8 @@ export function applyArrowheads(
 			? layoutVisioFilledArrowLine(path.getAttribute('d') ?? '', filledStart, filledEnd)
 			: undefined;
 	if (layout) path.setAttribute('d', layout.path);
+	const color = safeColor(style.lineColor);
+	const opacity = String(style.lineOpacity);
 	for (const side of ['start', 'end'] as const) {
 		const code = side === 'start' ? style.startArrow : style.endArrow;
 		if (!code) continue;
@@ -37,14 +41,20 @@ export function applyArrowheads(
 			warnings.add(`Arrowhead style ${code} is not rendered in this build.`);
 			continue;
 		}
-		const id = `visio-arrow-${++markerId}`;
-		const marker = svgElement('marker');
-		marker.id = id;
 		// Off a straight round-capped line the glyph keeps its shape but the line is not set back.
 		const setback = layout ? (side === 'start' ? layout.startSetback : layout.endSetback) : 0;
 		if (filledArrow && (layout || !GENERIC.has(code))) {
 			if (!layout)
 				warnings.add('Arrowheads on curved or square-capped lines are not set back from the end.');
+			const key = `f|${side}|${setback}|${filledArrow.filled ? 1 : 0}|${filledArrow.path}|${color}|${style.lineWidth}|${opacity}`;
+			const existing = resources?.cachedMarker(key);
+			if (existing) {
+				path.setAttribute(`marker-${side}`, `url(#${existing})`);
+				continue;
+			}
+			const id = `visio-arrow-${++markerId}`;
+			const marker = svgElement('marker');
+			marker.id = id;
 			marker.setAttribute('viewBox', '-1 -1 2 2');
 			marker.setAttribute('refX', String(-setback));
 			marker.setAttribute('refY', '0');
@@ -56,19 +66,20 @@ export function applyArrowheads(
 			const glyph = svgElement('path');
 			glyph.setAttribute('d', filledArrow.path);
 			if (filledArrow.filled) {
-				glyph.setAttribute('fill', safeColor(style.lineColor));
+				glyph.setAttribute('fill', color);
 				glyph.setAttribute('stroke', 'none');
 			} else {
 				// A closed outline (hollow triangle, ring, diamond) drawn with the line's own stroke.
 				glyph.setAttribute('fill', 'none');
-				glyph.setAttribute('stroke', safeColor(style.lineColor));
+				glyph.setAttribute('stroke', color);
 				glyph.setAttribute('stroke-width', String(style.lineWidth));
 				glyph.setAttribute('stroke-linecap', 'round');
 				glyph.setAttribute('stroke-linejoin', 'round');
 			}
-			glyph.setAttribute('opacity', String(style.lineOpacity));
+			glyph.setAttribute('opacity', opacity);
 			marker.append(glyph);
 			defs.append(marker);
+			resources?.rememberMarker(key, id);
 			path.setAttribute(`marker-${side}`, `url(#${id})`);
 			continue;
 		}
@@ -79,8 +90,17 @@ export function applyArrowheads(
 			continue;
 		}
 		if (openPath) {
+			const key = `o|${side}|${openPath}|${color}|${style.lineWidth}|${opacity}`;
+			const existing = resources?.cachedMarker(key);
+			if (existing) {
+				path.setAttribute(`marker-${side}`, `url(#${existing})`);
+				continue;
+			}
 			// These native open styles have no setback and use round caps
 			// independent of the connector's line cap.
+			const id = `visio-arrow-${++markerId}`;
+			const marker = svgElement('marker');
+			marker.id = id;
 			marker.setAttribute('viewBox', '-1 -1 2 2');
 			marker.setAttribute('refX', '0');
 			marker.setAttribute('refY', '0');
@@ -92,23 +112,34 @@ export function applyArrowheads(
 			const tick = svgElement('path');
 			tick.setAttribute('d', openPath);
 			tick.setAttribute('fill', 'none');
-			tick.setAttribute('stroke', safeColor(style.lineColor));
+			tick.setAttribute('stroke', color);
 			tick.setAttribute('stroke-width', String(style.lineWidth));
 			tick.setAttribute('stroke-linecap', 'round');
 			tick.setAttribute('stroke-linejoin', 'round');
-			tick.setAttribute('opacity', String(style.lineOpacity));
+			tick.setAttribute('opacity', opacity);
 			marker.append(tick);
 			defs.append(marker);
+			resources?.rememberMarker(key, id);
 			path.setAttribute(`marker-${side}`, `url(#${id})`);
 			continue;
 		}
+		warnings.add('Common arrowhead shapes are rendered; arrowhead sizing is approximate.');
+		const length = (0.1 + Math.max(0, Math.min(6, size)) * 0.045) * (code < 3 ? 0.85 : 1);
+		const key = `g|${side}|${code}|${length}|${color}|${opacity}`;
+		const existing = resources?.cachedMarker(key);
+		if (existing) {
+			path.setAttribute(`marker-${side}`, `url(#${existing})`);
+			continue;
+		}
+		const id = `visio-arrow-${++markerId}`;
+		const marker = svgElement('marker');
+		marker.id = id;
 		// Include the code-5 outline inside its viewport instead of clipping the base.
 		marker.setAttribute('viewBox', code === 5 ? '-1 -5 11 10' : '0 -4 10 8');
 		marker.setAttribute('refX', '9');
 		marker.setAttribute('refY', '0');
 		marker.setAttribute('orient', 'auto-start-reverse');
 		marker.setAttribute('markerUnits', 'userSpaceOnUse');
-		const length = (0.1 + Math.max(0, Math.min(6, size)) * 0.045) * (code < 3 ? 0.85 : 1);
 		marker.setAttribute('markerWidth', String(length));
 		marker.setAttribute('markerHeight', String(length * 0.8));
 		const glyph = svgElement('path');
@@ -123,14 +154,14 @@ export function applyArrowheads(
 					? 'M 0 -4 L 9 0 L 0 4 Z'
 					: 'M 0 -4 L 9 0 L 0 4',
 		);
-		glyph.setAttribute('fill', filled ? safeColor(style.lineColor) : 'none');
-		glyph.setAttribute('stroke', safeColor(style.lineColor));
+		glyph.setAttribute('fill', filled ? color : 'none');
+		glyph.setAttribute('stroke', color);
 		glyph.setAttribute('stroke-width', '1');
 		if (code === 5) glyph.setAttribute('stroke-linejoin', 'round');
-		glyph.setAttribute('opacity', String(style.lineOpacity));
+		glyph.setAttribute('opacity', opacity);
 		marker.append(glyph);
 		defs.append(marker);
+		resources?.rememberMarker(key, id);
 		path.setAttribute(`marker-${side}`, `url(#${id})`);
-		warnings.add('Common arrowhead shapes are rendered; arrowhead sizing is approximate.');
 	}
 }

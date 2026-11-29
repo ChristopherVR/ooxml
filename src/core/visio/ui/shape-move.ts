@@ -6,6 +6,7 @@ import { visioPageEditToDrawing } from './page-edit';
 import { visioMovableGroup } from './shape-group';
 import { visioWithContainerMembers } from './diagram-parts';
 import { visioSelectionShapes } from './selection-connectors';
+import { connectorsFromShape, hasLockedLayer, uniqueTopShape } from './page-shape-index';
 
 export interface VisioPagePoint {
 	x: number;
@@ -13,15 +14,11 @@ export interface VisioPagePoint {
 }
 /** A local top-level shape on layers that are all unlocked; layers never block a move in core. */
 function layeredShape(page: VisioPage, id: string): VisioShape | undefined {
-	const matches = page.shapes.filter((shape) => shape.id === id);
-	const shape = matches.length === 1 ? matches[0]! : undefined;
+	const shape = uniqueTopShape(page, id);
 	if (!shape?.layerIds?.length) return undefined;
 	const unlayered = { ...page, shapes: [{ ...shape, layerIds: [] }] };
 	const plain = visioStyleFormattingShape(unlayered, id) ?? visioMovableGroup(unlayered, id, true);
-	const locked = shape.layerIds.some(
-		(layer) => page.layers?.find((entry) => entry.id === layer)?.locked !== false,
-	);
-	return plain && !locked ? shape : undefined;
+	return plain && !hasLockedLayer(page, shape) ? shape : undefined;
 }
 /** Source admission remains authoritative for locks, formulas, geometry and dependencies. */
 export function visioMovementShape(page: VisioPage, id: string): VisioShape | undefined {
@@ -42,7 +39,7 @@ export function visioMovementShape(page: VisioPage, id: string): VisioShape | un
 			...shape.transform,
 		].every(Number.isFinite) ||
 		// Glued connectors move with their shapes (core reroutes them); connectors themselves stay put.
-		page.connectors.some((connection) => connection.fromShapeId === id)
+		connectorsFromShape(page, id).length > 0
 	)
 		return undefined;
 	return shape;

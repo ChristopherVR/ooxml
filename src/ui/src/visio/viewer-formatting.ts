@@ -36,11 +36,40 @@ export class ViewerFormatting {
 	#fontColor = '#000000';
 	/** The Theme Colors swatch the split button's colour came from, if any. */
 	#fontColorTheme: VisioThemeColorRef | undefined;
+	#buttons = new Map<string, RibbonCommand>();
+	#menus = new Map<string, RibbonCommand>();
+	#combos = new Map<string, Combo>();
+	#lastFontDoc: ViewerState['document'] | undefined;
+	#lastFamilies: readonly string[] = [];
+	#lastFamiliesKey = '';
+	#lastFontKey: string | undefined;
+	#lastSizeKey: string | undefined;
 	constructor(
 		private readonly root: ShadowRoot,
 		private readonly controller: ViewerController,
 		private readonly edit: (run: () => Promise<void>, success: string) => void,
 	) {}
+	#button(id: string): RibbonCommand | null {
+		const cached = this.#buttons.get(id);
+		if (cached && cached.isConnected) return cached;
+		const found = this.root.querySelector<RibbonCommand>(`[command="${id}"]`);
+		if (found) this.#buttons.set(id, found);
+		return found;
+	}
+	#menu(id: string): RibbonCommand | null {
+		const cached = this.#menus.get(id);
+		if (cached && cached.isConnected) return cached;
+		const found = this.root.querySelector<RibbonCommand>(`[data-menu="${id}"]`);
+		if (found) this.#menus.set(id, found);
+		return found;
+	}
+	#combo(id: string): Combo | null {
+		const cached = this.#combos.get(id);
+		if (cached && cached.isConnected) return cached;
+		const found = this.root.querySelector<Combo>(`[data-combo="${id}"]`);
+		if (found) this.#combos.set(id, found);
+		return found;
+	}
 
 	run(action: VisioFormattingAction): void {
 		const state = this.controller.state;
@@ -175,12 +204,10 @@ export class ViewerFormatting {
 		const currentPage = selections.every((item) => !item.pageId || item.pageId === page?.id);
 		const candidates =
 			page && currentPage ? selections.map((item) => visioFormattingShape(page, item.id)) : [];
-		const styleCandidates =
-			page && currentPage ? selections.map((item) => visioFormatTargetShape(page, item.id)) : [];
 		const shapes = candidates.filter((shape) => !!shape);
-		const styleShapes = styleCandidates.filter((shape) => !!shape);
 		const shape = shapes.length === selections.length ? shapes.at(-1) : undefined;
-		const styleShape = styleShapes.length === selections.length ? styleShapes.at(-1) : undefined;
+		const styleShapes = shapes;
+		const styleShape = shape;
 		const aggregate = visioTextFormattingState(shapes);
 		const baseReason = state.loading
 			? 'Opening diagram.'
@@ -210,7 +237,7 @@ export class ViewerFormatting {
 				: `${label}: source formulas and protection can refuse this edit.`;
 			if (pressed !== undefined) element.setAttribute('pressed', String(pressed));
 		};
-		const button = (id: string) => this.root.querySelector<RibbonCommand>(`[command="${id}"]`);
+		const button = (id: string) => this.#button(id);
 		for (const property of toggles) set(button(property), reason, !!shape && aggregate[property]);
 		for (const value of horizontal)
 			set(button(`align-${value}`), reason, !!shape && aggregate.horizontalAlign === value);
@@ -235,14 +262,14 @@ export class ViewerFormatting {
 		);
 		set(button('font-color'), reason);
 		for (const id of ['text-outline', 'text-effects']) {
-			set(this.root.querySelector<RibbonCommand>(`[data-menu="${id}"]`), reason);
+			set(this.#menu(id), reason);
 		}
 		const caseReason =
 			baseReason ||
 			(!page || !currentPage || selections.some((item) => !visioChangeCaseShape(page, item.id))
 				? 'Change Case requires selected shapes with text.'
 				: '');
-		set(this.root.querySelector<RibbonCommand>('[data-menu="change-case"]'), caseReason);
+		set(this.#menu('change-case'), caseReason);
 		for (const mode of ['sentence', 'lower', 'upper', 'capitalize', 'toggle'])
 			set(button(`case-${mode}`), caseReason);
 		for (const value of vertical)
@@ -258,37 +285,56 @@ export class ViewerFormatting {
 						? 'Font-size steps require uniform run sizes within the supported range of 1 to 1000 pt.'
 						: ''),
 			);
-		const font = this.root.querySelector<Combo>('[data-combo="font"]');
-		const size = this.root.querySelector<Combo>('[data-combo="font-size"]');
-		const families = state.document ? visioFontFamilies(state.document) : [];
+		const font = this.#combo('font');
+		const size = this.#combo('font-size');
+		if (state.document !== this.#lastFontDoc) {
+			this.#lastFontDoc = state.document;
+			this.#lastFamilies = state.document ? visioFontFamilies(state.document) : [];
+			this.#lastFamiliesKey = this.#lastFamilies.join('\0');
+		}
+		const families = this.#lastFamilies;
 		set(font, reason || (!families.length ? 'The drawing has no supported font definitions.' : ''));
 		set(size, reason);
 		if (font) {
-			font.options = families.map((value) => ({ value, label: value }));
 			const current = aggregate.fontFamily ?? '';
-			if (!families.includes(current))
-				font.options.unshift({
-					value: current,
-					label: current || (selections.length ? 'Mixed' : 'Font'),
-					disabled: true,
-				});
-			font.value = aggregate.fontFamily ?? '';
+			const hasCurrent = families.includes(current);
+			const fontKey = `${this.#lastFamiliesKey}\x01${hasCurrent ? '' : `${current}\x01${selections.length ? 1 : 0}`}`;
+			if (fontKey !== this.#lastFontKey) {
+				this.#lastFontKey = fontKey;
+				const nextOptions: Combo['options'] = families.map((value) => ({ value, label: value }));
+				if (!hasCurrent)
+					nextOptions.unshift({
+						value: current,
+						label: current || (selections.length ? 'Mixed' : 'Font'),
+						disabled: true,
+					});
+				font.options = nextOptions;
+			}
+			if (font.value !== current) font.value = current;
 		}
 		if (size) {
 			const current =
 				shape && aggregate.fontSize !== undefined
 					? Number((aggregate.fontSize * 72).toFixed(2))
 					: undefined;
-			size.options = [...new Set([...sizes, ...(current === undefined ? [] : [current])])]
-				.sort((a, b) => a - b)
-				.map((value) => ({ value: String(value), label: `${value} pt` }));
-			if (current === undefined)
-				size.options.unshift({
-					value: '',
-					label: selections.length ? 'Mixed' : 'Size',
-					disabled: true,
-				});
-			size.value = current === undefined ? '' : String(current);
+			const sizeKey = current === undefined ? `u:${selections.length ? 1 : 0}` : `n:${current}`;
+			if (sizeKey !== this.#lastSizeKey) {
+				this.#lastSizeKey = sizeKey;
+				const nextOptions: Combo['options'] = [
+					...new Set([...sizes, ...(current === undefined ? [] : [current])]),
+				]
+					.sort((a, b) => a - b)
+					.map((value) => ({ value: String(value), label: `${value} pt` }));
+				if (current === undefined)
+					nextOptions.unshift({
+						value: '',
+						label: selections.length ? 'Mixed' : 'Size',
+						disabled: true,
+					});
+				size.options = nextOptions;
+			}
+			const nextSizeValue = current === undefined ? '' : String(current);
+			if (size.value !== nextSizeValue) size.value = nextSizeValue;
 		}
 		renderPaintMenus(this.root, styleShape ? styleShapes : [], styleReason, set);
 		renderShapeStyleControls(this.root, styleShape ? styleShapes : [], styleReason, set, page);

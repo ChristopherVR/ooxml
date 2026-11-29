@@ -100,20 +100,30 @@ export async function refreshLineJumpCaches(
 		maxRuntimeMs: Math.max(1, deadline - Date.now()),
 	};
 	const { pkg, parts, pages } = await openEditablePackage(result.bytes, limits, check);
-	const model = await parseVsdx(result.bytes, { limits });
-	const before = source ? await parseVsdx(source, { limits }) : undefined;
+	const targetPages = [...pageIds];
+	const model = await parseVsdx(result.bytes, { limits, pages: targetPages });
+	const before = source ? await parseVsdx(source, { limits, pages: targetPages }) : undefined;
 	const template = masterTemplate(pkg);
 	const changed = new Set(result.changedParts);
 	const kept: string[] = [];
 	// Geometry-row references can depend on row identity; never rewrite them silently.
-	let referenced = false;
-	for (const path of pkg.paths()) {
-		check();
-		if (!/^visio\/.*\.xml$/i.test(path)) continue;
-		const root = await pkg.readXml(path);
-		for (const node of Array.from(root.getElementsByTagName('*')))
-			if (/!\s*(?:Geometry|Geom)\d*\./i.test(attribute(node, 'F') ?? '')) referenced = true;
-	}
+	let referenced: boolean | undefined;
+	const hasGeometryRowRef = async (): Promise<boolean> => {
+		if (referenced !== undefined) return referenced;
+		referenced = false;
+		for (const path of pkg.paths()) {
+			check();
+			if (!/^visio\/.*\.xml$/i.test(path)) continue;
+			const root = await pkg.readXml(path);
+			for (const node of Array.from(root.getElementsByTagName('*')))
+				if (/!\s*(?:Geometry|Geom)\d*\./i.test(attribute(node, 'F') ?? '')) {
+					referenced = true;
+					return true;
+				}
+		}
+		return false;
+	};
+	let anyDirty = false;
 	for (const page of model.pages) {
 		if (!pageIds.has(page.id)) continue;
 		const prior = before?.pages.find((item) => item.id === page.id);
@@ -138,7 +148,7 @@ export async function refreshLineJumpCaches(
 			const section = sections[0];
 			const rows = cacheRows(paths[0]!);
 			if (
-				referenced ||
+				(await hasGeometryRowRef()) ||
 				!section ||
 				sections.length !== 1 ||
 				!rows.length ||
@@ -189,7 +199,20 @@ export async function refreshLineJumpCaches(
 		if (dirty) {
 			parts.set(path, serializeEditedXml(root, limits, check).bytes);
 			changed.add(path);
+			anyDirty = true;
 		}
+	}
+	const diagnostics = kept.length
+		? [
+				...result.diagnostics,
+				{
+					code: 'edit-line-jump-cache-kept',
+					message: `Connector ${kept.join(', ')} retains its saved geometry because formula dependencies prevent refreshing native jump caches.`,
+				},
+			]
+		: result.diagnostics;
+	if (!anyDirty) {
+		return kept.length ? { ...result, diagnostics } : result;
 	}
 	return {
 		bytes: await writeEditedPackage(
@@ -199,16 +222,6 @@ export async function refreshLineJumpCaches(
 			check,
 		),
 		changedParts: [...changed].sort(),
-		diagnostics: [
-			...result.diagnostics,
-			...(kept.length
-				? [
-						{
-							code: 'edit-line-jump-cache-kept',
-							message: `Connector ${kept.join(', ')} retains its saved geometry because formula dependencies prevent refreshing native jump caches.`,
-						},
-					]
-				: []),
-		],
+		diagnostics,
 	};
 }

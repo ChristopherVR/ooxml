@@ -197,24 +197,31 @@ export async function stripVisioSignatures(zip: JSZip): Promise<boolean> {
  * `VisioPackage` reader, so the input limits (size, entry count, compression ratio, deadline)
  * apply before anything is decompressed.
  */
-export async function prepareVisioPackageForEdit(
+const sharedUtf8Decoder = new TextDecoder();
+
+/**
+ * Internal variant of {@link prepareVisioPackageForEdit} that also returns the already-opened
+ * `VisioPackage` (charged with `copies = 2`) when the package needs no preparation, so `editVsdx`
+ * can reuse it instead of opening the ZIP a second time.
+ */
+export async function prepareVisioPackageForEditWithPackage(
 	input: Uint8Array,
 	limits: Partial<VisioPackageLimits> = {},
-): Promise<VisioPackagePreparation> {
+	copies: 1 | 2 = 2,
+): Promise<VisioPackagePreparation & { pkg?: VisioPackage }> {
 	const unchanged = { bytes: input, signatureRemoved: false, templateConverted: false };
 	let pkg: VisioPackage;
 	try {
-		pkg = await VisioPackage.open(input, limits);
+		pkg = await VisioPackage.open(input, limits, copies);
 	} catch (error) {
 		// A limit is final; anything else is reported by the edit's own open, with its own code.
 		if (error instanceof VisioPackageError && error.code.startsWith('LIMIT_')) throw error;
 		return unchanged;
 	}
 	const paths = pkg.paths();
-	const decoder = new TextDecoder();
 	let needsWork = paths.some((name) => isSignaturePart(decodePath(name)));
 	if (!needsWork && paths.includes('[Content_Types].xml')) {
-		const typesText = decoder.decode(await pkg.readBytes('[Content_Types].xml'));
+		const typesText = sharedUtf8Decoder.decode(await pkg.readBytes('[Content_Types].xml'));
 		needsWork =
 			DIGITAL_SIGNATURE_TYPE.test(typesText) ||
 			typesText.includes(TEMPLATE_MAIN) ||
@@ -223,14 +230,14 @@ export async function prepareVisioPackageForEdit(
 	if (!needsWork) {
 		for (const path of paths) {
 			if (!RELS_PATH.test(path)) continue;
-			const relsText = decoder.decode(await pkg.readBytes(path));
+			const relsText = sharedUtf8Decoder.decode(await pkg.readBytes(path));
 			if (DIGITAL_SIGNATURE_TYPE.test(relsText)) {
 				needsWork = true;
 				break;
 			}
 		}
 	}
-	if (!needsWork) return unchanged;
+	if (!needsWork) return { ...unchanged, pkg };
 
 	const zip = new JSZip();
 	for (const path of paths) {
@@ -260,7 +267,16 @@ export async function prepareVisioPackageForEdit(
 		if (error instanceof VisioPackageError && error.code.startsWith('LIMIT_')) throw error;
 		return unchanged;
 	}
-	if (!signatureRemoved && !templateConverted) return unchanged;
+	if (!signatureRemoved && !templateConverted) return { ...unchanged, pkg };
 	const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'STORE' });
+	return { bytes, signatureRemoved, templateConverted };
+}
+
+export async function prepareVisioPackageForEdit(
+	input: Uint8Array,
+	limits: Partial<VisioPackageLimits> = {},
+): Promise<VisioPackagePreparation> {
+	const { bytes, signatureRemoved, templateConverted } =
+		await prepareVisioPackageForEditWithPackage(input, limits, 1);
 	return { bytes, signatureRemoved, templateConverted };
 }

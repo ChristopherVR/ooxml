@@ -101,18 +101,40 @@ export function visioFormulaCachedValue(value: string, unit?: string): VisioForm
 	if (!definition) return formulaFailure('unit', `Unsupported unit ${unit}`);
 	return { value: numeric, unit: definition[0] };
 }
+const MAX_PARSE_CACHE = 4096;
+const parseCache = new Map<string, VisioFormulaAst>();
+const GUID_RE = /\{[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\}/y;
+const NUMBER_RE = /(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/iy;
+const UNIT_SUFFIX_RE = /[A-Za-z]+\b/y;
+const IDENT_RE = /(?:Sheet\.\d+!)?[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_0-9]+)*/iy;
+const MEMBER_RE = /!([A-Za-z_][A-Za-z_0-9.]*)/y;
+const QUALIFIED_FN_RE = /^Sheet\.(\d+)!([A-Za-z_][A-Za-z_0-9]*)$/i;
+const SIMPLE_FN_RE = /^[A-Za-z_][A-Za-z_0-9]*$/;
+const SHEET_REF_RE = /^Sheet\.(\d+)!(.+)$/i;
+
 export function parseVisioFormula(
 	source: string,
 	limits: VisioFormulaLimits = {},
 ): VisioFormulaAst {
 	if (source.length > formulaLimit(limits.maxLength, 8192))
 		return formulaFailure('limit', 'Formula length limit');
+	const canCache = limits.maxNodes === undefined && limits.maxDepth === undefined;
+	if (canCache) {
+		const cached = parseCache.get(source);
+		if (cached) return cached;
+	}
 	const maxNodes = formulaLimit(limits.maxNodes, 1024),
 		maxDepth = formulaLimit(limits.maxDepth, 64);
+	const len = source.length;
 	let offset = 0,
 		count = 0;
 	const whitespace = () => {
-		while (/\s/.test(source[offset] ?? '') && offset < source.length) offset++;
+		while (offset < len) {
+			const c = source.charCodeAt(offset);
+			if (c === 32 || c === 9 || c === 10 || c === 13 || (c >= 0x85 && /\s/.test(source[offset]!)))
+				offset++;
+			else break;
+		}
 	};
 	const node = (ast: VisioFormulaAst): VisioFormulaAst => {
 		if (++count > maxNodes) return formulaFailure('limit', 'Formula AST limit');
@@ -122,58 +144,78 @@ export function parseVisioFormula(
 		if (depth > maxDepth) return formulaFailure('limit', 'Formula depth limit');
 		whitespace();
 		let left: VisioFormulaAst;
-		const char = source[offset];
-		if (char === '+' || char === '-') {
-			offset++;
+		const code = offset < len ? source.charCodeAt(offset) : -1;
+		if (code === 43 || code === 45) {
+			// '+' or '-'
+			const char = source[offset++]!;
 			left = node({ kind: 'unary', operator: char, operand: expression(4, depth + 1) });
-		} else if (char === '(') {
+		} else if (code === 40) {
+			// '('
 			offset++;
 			left = expression(0, depth + 1);
 			whitespace();
-			if (source[offset++] !== ')') return formulaFailure('syntax', 'Expected closing parenthesis');
-		} else if (char === '{') {
-			// A master's identifier, as `USE({GUID})` names a data graphic: text, never a reference.
-			const guid = /^\{[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\}/.exec(
-				source.slice(offset),
-			);
+			if (source.charCodeAt(offset++) !== 41)
+				return formulaFailure('syntax', 'Expected closing parenthesis');
+		} else if (code === 123) {
+			// '{': A master's identifier, as `USE({GUID})` names a data graphic: text, never a reference.
+			GUID_RE.lastIndex = offset;
+			const guid = GUID_RE.exec(source);
 			if (!guid) return formulaFailure('syntax', `Unsupported formula token at ${offset}`);
-			offset += guid[0].length;
+			offset = GUID_RE.lastIndex;
 			left = node({ kind: 'string', value: guid[0] });
-		} else if (char === '"') {
+		} else if (code === 34) {
+			// '"'
 			offset++;
-			let value = '',
-				closed = false;
-			while (offset < source.length) {
-				const item = source[offset++]!;
-				if (item === '"') {
-					if (source[offset] === '"') {
-						value += '"';
-						offset++;
+			const start = offset;
+			let close = source.indexOf('"', offset);
+			if (close < 0) return formulaFailure('syntax', 'Unterminated formula string');
+			let value: string;
+			if (source.charCodeAt(close + 1) !== 34) {
+				value = source.slice(start, close);
+				offset = close + 1;
+			} else {
+				value = '';
+				let chunkStart = start;
+				let closed = false;
+				while (close >= 0) {
+					if (source.charCodeAt(close + 1) === 34) {
+						value += source.slice(chunkStart, close + 1);
+						chunkStart = close + 2;
+						close = source.indexOf('"', chunkStart);
 					} else {
+						value += source.slice(chunkStart, close);
+						offset = close + 1;
 						closed = true;
 						break;
 					}
-				} else value += item;
+				}
+				if (!closed) return formulaFailure('syntax', 'Unterminated formula string');
 			}
-			if (!closed) return formulaFailure('syntax', 'Unterminated formula string');
 			left = node({ kind: 'string', value });
 		} else {
-			const number = /^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/i.exec(source.slice(offset));
+			let number: RegExpExecArray | null = null;
+			if ((code >= 48 && code <= 57) || code === 46) {
+				NUMBER_RE.lastIndex = offset;
+				number = NUMBER_RE.exec(source);
+			}
 			if (number) {
-				offset += number[0].length;
+				offset = NUMBER_RE.lastIndex;
 				whitespace();
-				const suffix = /^[A-Za-z]+\b/.exec(source.slice(offset));
+				const nextCode = offset < len ? source.charCodeAt(offset) : -1;
 				let unit: VisioFormulaUnit = 'scalar',
 					scale = 1;
-				if (suffix) {
-					const definition = Object.hasOwn(units, suffix[0].toUpperCase())
-						? units[suffix[0].toUpperCase()]
-						: undefined;
-					if (!definition) return formulaFailure('unit', `Unsupported unit ${suffix[0]}`);
-					[unit, scale] = definition;
-					offset += suffix[0].length;
-				} else if (source[offset] === '%') {
-					// A percentage literal, as stencil style sheets write transparency: `0%`.
+				if ((nextCode >= 65 && nextCode <= 90) || (nextCode >= 97 && nextCode <= 122)) {
+					UNIT_SUFFIX_RE.lastIndex = offset;
+					const suffix = UNIT_SUFFIX_RE.exec(source);
+					if (suffix) {
+						const upper = suffix[0].toUpperCase();
+						const definition = Object.hasOwn(units, upper) ? units[upper] : undefined;
+						if (!definition) return formulaFailure('unit', `Unsupported unit ${suffix[0]}`);
+						[unit, scale] = definition;
+						offset = UNIT_SUFFIX_RE.lastIndex;
+					}
+				} else if (nextCode === 37) {
+					// '%' percentage literal, as stencil style sheets write transparency: `0%`.
 					scale = 0.01;
 					offset++;
 				}
@@ -181,38 +223,40 @@ export function parseVisioFormula(
 				if (!Number.isFinite(value)) return formulaFailure('value', 'Non-finite literal');
 				left = node({ kind: 'number', value, unit });
 			} else {
-				const identifier = /^(?:Sheet\.\d+!)?[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_0-9]+)*/i.exec(
-					source.slice(offset),
-				);
+				IDENT_RE.lastIndex = offset;
+				const identifier = IDENT_RE.exec(source);
 				if (!identifier) return formulaFailure('syntax', `Unsupported formula token at ${offset}`);
-				offset += identifier[0].length;
+				offset = IDENT_RE.lastIndex;
 				whitespace();
-				if (source[offset] === '(') {
-					const qualified = /^Sheet\.(\d+)!([A-Za-z_][A-Za-z_0-9]*)$/i.exec(identifier[0]);
-					if (!qualified && !/^[A-Za-z_][A-Za-z_0-9]*$/.test(identifier[0]))
+				if (source.charCodeAt(offset) === 40) {
+					// '('
+					const ident = identifier[0];
+					const qualified = ident.includes('!') ? QUALIFIED_FN_RE.exec(ident) : null;
+					if (!qualified && !SIMPLE_FN_RE.test(ident))
 						return formulaFailure('syntax', 'Qualified function names are unsupported');
 					offset++;
 					const args: VisioFormulaAst[] = [];
 					whitespace();
-					if (source[offset] !== ')') {
+					if (source.charCodeAt(offset) !== 41) {
 						for (;;) {
 							whitespace();
 							// An omitted argument (`SETATREF(User.X,,1)`) is an empty text.
+							const next = source.charCodeAt(offset);
 							args.push(
-								/^[,)]/.test(source.slice(offset))
+								next === 44 || next === 41
 									? node({ kind: 'string', value: '' })
 									: expression(0, depth + 1),
 							);
 							whitespace();
-							if (source[offset] !== ',') break;
+							if (source.charCodeAt(offset) !== 44) break;
 							offset++;
 						}
 					}
-					if (source[offset++] !== ')')
+					if (source.charCodeAt(offset++) !== 41)
 						return formulaFailure('syntax', 'Expected function closing parenthesis');
 					left = node({
 						kind: 'call',
-						name: (qualified ? qualified[2]! : identifier[0]).toUpperCase(),
+						name: (qualified ? qualified[2]! : ident).toUpperCase(),
 						args,
 					});
 					// `Sheet.2!SheetRef()` calls a function on another sheet; `CONTAINERSHEETREF(1)!User.X`
@@ -224,55 +268,99 @@ export function parseVisioFormula(
 							args: [node({ kind: 'string', value: qualified[1]! }), left],
 						});
 					whitespace();
-					const member =
-						source[offset] === '!' && /^!([A-Za-z_][A-Za-z_0-9.]*)/.exec(source.slice(offset));
-					if (member) {
-						offset += member[0].length;
-						left = node({
-							kind: 'call',
-							name: '_SHEETCELL',
-							args: [left, node({ kind: 'string', value: member[1]! })],
-						});
+					if (source.charCodeAt(offset) === 33) {
+						MEMBER_RE.lastIndex = offset;
+						const member = MEMBER_RE.exec(source);
+						if (member) {
+							offset = MEMBER_RE.lastIndex;
+							left = node({
+								kind: 'call',
+								name: '_SHEETCELL',
+								args: [left, node({ kind: 'string', value: member[1]! })],
+							});
+						}
 					}
 				} else {
-					const ref = /^Sheet\.(\d+)!(.+)$/i.exec(identifier[0]);
+					const ident = identifier[0];
+					const ref = ident.includes('!') ? SHEET_REF_RE.exec(ident) : null;
 					left = node({
 						kind: 'reference',
-						reference: ref ? { shapeId: ref[1]!, cell: ref[2]! } : { cell: identifier[0] },
+						reference: ref ? { shapeId: ref[1]!, cell: ref[2]! } : { cell: ident },
 					});
 				}
 			}
 		}
 		for (;;) {
 			whitespace();
-			const operator = /^(?:<=|>=|<>|!=|=|<|>|&|\+|-|\*|\/|\^)/.exec(source.slice(offset))?.[0];
-			if (!operator) break;
-			const rank = ['=', '<>', '!=', '<', '>', '<=', '>='].includes(operator)
-				? 1
-				: operator === '&'
-					? 2
-					: ['+', '-'].includes(operator)
-						? 3
-						: ['*', '/'].includes(operator)
-							? 4
-							: 5;
+			if (offset >= len) break;
+			const opCode = source.charCodeAt(offset);
+			let operator: string;
+			let rank: number;
+			let opLen = 1;
+			if (opCode === 43) {
+				operator = '+';
+				rank = 3;
+			} else if (opCode === 45) {
+				operator = '-';
+				rank = 3;
+			} else if (opCode === 42) {
+				operator = '*';
+				rank = 4;
+			} else if (opCode === 47) {
+				operator = '/';
+				rank = 4;
+			} else if (opCode === 61) {
+				operator = '=';
+				rank = 1;
+			} else if (opCode === 60) {
+				const next = source.charCodeAt(offset + 1);
+				if (next === 61) {
+					operator = '<=';
+					opLen = 2;
+				} else if (next === 62) {
+					operator = '<>';
+					opLen = 2;
+				} else operator = '<';
+				rank = 1;
+			} else if (opCode === 62) {
+				if (source.charCodeAt(offset + 1) === 61) {
+					operator = '>=';
+					opLen = 2;
+				} else operator = '>';
+				rank = 1;
+			} else if (opCode === 33) {
+				if (source.charCodeAt(offset + 1) === 61) {
+					operator = '!=';
+					opLen = 2;
+					rank = 1;
+				} else break;
+			} else if (opCode === 38) {
+				operator = '&';
+				rank = 2;
+			} else if (opCode === 94) {
+				operator = '^';
+				rank = 5;
+			} else break;
 			if (rank <= precedence) break;
-			offset += operator.length;
+			offset += opLen;
 			left = node({
 				kind: 'binary',
 				operator,
 				left,
-				right: expression(operator === '^' ? rank - 1 : rank, depth + 1),
+				right: expression(opCode === 94 ? rank - 1 : rank, depth + 1),
 			});
 		}
 		return left;
 	};
 	whitespace();
-	if (source[offset] === '=') offset++;
+	if (source.charCodeAt(offset) === 61) offset++;
 	const ast = expression();
 	whitespace();
-	if (offset !== source.length)
-		return formulaFailure('syntax', `Trailing formula content at ${offset}`);
+	if (offset !== len) return formulaFailure('syntax', `Trailing formula content at ${offset}`);
+	if (canCache) {
+		if (parseCache.size >= MAX_PARSE_CACHE) parseCache.clear();
+		parseCache.set(source, ast);
+	}
 	return ast;
 }
 

@@ -6,12 +6,28 @@ const MAX_EMBEDDED_BYTES = 16 * 1024 * 1024;
 /** One reference per shared core image resource, with explicit per-render disposal. */
 export class RenderResources {
 	#images = new Map<Uint8Array, Map<string, string>>();
+	#markers = new Map<string, string>();
+	#gradients = new Map<string, string>();
 	#disposed = false;
 	#embeddedBytes = 0;
 	#imageId = 0;
 	constructor(private readonly definitions?: SVGDefsElement) {}
 	get portable(): boolean {
 		return !!this.definitions;
+	}
+	/** Deduplicate identical `<marker>` definitions within a single page render pass. */
+	cachedMarker(key: string): string | undefined {
+		return this.#markers.get(key);
+	}
+	rememberMarker(key: string, id: string): void {
+		this.#markers.set(key, id);
+	}
+	/** Deduplicate identical `objectBoundingBox` gradients within a single page render pass. */
+	cachedGradient(key: string): string | undefined {
+		return this.#gradients.get(key);
+	}
+	rememberGradient(key: string, paintUrl: string): void {
+		this.#gradients.set(key, paintUrl);
 	}
 	imageUrl(image: VisioImage): string {
 		if (this.#disposed) throw new Error('Render resources have been disposed.');
@@ -59,6 +75,8 @@ export class RenderResources {
 			for (const types of this.#images.values())
 				for (const url of types.values()) URL.revokeObjectURL(url);
 		this.#images.clear();
+		this.#markers.clear();
+		this.#gradients.clear();
 	}
 }
 

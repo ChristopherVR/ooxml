@@ -38,6 +38,11 @@ export class ViewerPointerGestures {
 	#request = 0;
 	#cancelClick = false;
 	#cancelPan: (() => void) | undefined;
+	#rafId: number | undefined;
+	#pendingMove:
+		| { drag: Gesture; point: VisioPagePoint; shiftKey: boolean; altKey: boolean }
+		| undefined;
+	#lastModifiers = -1;
 	readonly #touch: ViewerTouchGestures;
 	constructor(
 		private readonly viewport: HTMLElement,
@@ -95,6 +100,7 @@ export class ViewerPointerGestures {
 			},
 		});
 		return () => {
+			this.#cancelFrame();
 			this.#cancelPan?.();
 			++this.#request;
 			this.viewport.ownerDocument.removeEventListener('pointerup', stopOutside);
@@ -241,23 +247,57 @@ export class ViewerPointerGestures {
 		}
 		const point = pagePoint(drag.svg, drag.page, event, pointOptions);
 		if (point && this.#current(drag)) {
-			if (drag.preview) drag.preview.update(this.#delta(drag, point, event));
-			const box = drag.marquee && visioMarqueeBox(drag.start, point);
-			if (box)
-				for (const [name, value] of Object.entries(box))
-					drag.marquee!.setAttribute(name, String(value));
+			const modifiers = (event.shiftKey ? 1 : 0) | (event.altKey ? 2 : 0);
+			const view = this.viewport.ownerDocument.defaultView;
+			// Leading-edge + modifier-change updates apply immediately; extra moves within one frame coalesce via rAF.
+			if (
+				this.#rafId === undefined ||
+				modifiers !== this.#lastModifiers ||
+				typeof view?.requestAnimationFrame !== 'function'
+			) {
+				this.#pendingMove = undefined;
+				this.#lastModifiers = modifiers;
+				this.#applyPreview(drag, point, event.shiftKey, event.altKey);
+				if (this.#rafId === undefined && typeof view?.requestAnimationFrame === 'function') {
+					this.#rafId = view.requestAnimationFrame(() => {
+						this.#rafId = undefined;
+						const pending = this.#pendingMove;
+						this.#pendingMove = undefined;
+						if (pending && this.#drag === pending.drag && this.#current(pending.drag)) {
+							this.#applyPreview(pending.drag, pending.point, pending.shiftKey, pending.altKey);
+						}
+					});
+				}
+			} else {
+				this.#pendingMove = { drag, point, shiftKey: event.shiftKey, altKey: event.altKey };
+			}
 		}
 		event.preventDefault();
 		event.stopImmediatePropagation();
 	}
-	#delta(drag: Gesture, point: VisioPagePoint, event: PointerEvent): VisioPagePoint {
-		const delta = visioPageDragDelta(drag.start, point, event.shiftKey);
+	#applyPreview(drag: Gesture, point: VisioPagePoint, shiftKey: boolean, altKey: boolean): void {
+		if (drag.preview) drag.preview.update(this.#delta(drag, point, shiftKey, altKey));
+		const box = drag.marquee && visioMarqueeBox(drag.start, point);
+		if (box)
+			for (const [name, value] of Object.entries(box))
+				drag.marquee!.setAttribute(name, String(value));
+	}
+	#cancelFrame(): void {
+		if (this.#rafId !== undefined) {
+			this.viewport.ownerDocument.defaultView?.cancelAnimationFrame?.(this.#rafId);
+			this.#rafId = undefined;
+		}
+		this.#pendingMove = undefined;
+		this.#lastModifiers = -1;
+	}
+	#delta(drag: Gesture, point: VisioPagePoint, shiftKey: boolean, altKey: boolean): VisioPagePoint {
+		const delta = visioPageDragDelta(drag.start, point, shiftKey);
 		if (!Number.isFinite(delta.x) || !Number.isFinite(delta.y)) return delta;
-		if (event.altKey) {
+		if (altKey) {
 			this.options.clearSnap?.();
 			return delta;
 		}
-		const axis = event.shiftKey ? (delta.y === 0 ? 'x' : 'y') : undefined;
+		const axis = shiftKey ? (delta.y === 0 ? 'x' : 'y') : undefined;
 		const ids = drag.selection.map((shape) => shape.id);
 		const snapped = this.options.snap?.(drag.page, ids, delta, axis) ?? delta;
 		// A host-provided snap callback must not move the constrained axis either.
@@ -272,6 +312,7 @@ export class ViewerPointerGestures {
 	 * position for as long as the edit took.
 	 */
 	#release(): () => void {
+		this.#cancelFrame();
 		const drag = this.#drag;
 		this.#drag = undefined;
 		if (drag?.longPress) this.viewport.ownerDocument.defaultView?.clearTimeout(drag.longPress);
@@ -313,7 +354,7 @@ export class ViewerPointerGestures {
 		const edits = visioMoveCommands(
 			drag.page,
 			drag.selection.map((shape) => shape.id),
-			this.#delta(drag, point, event),
+			this.#delta(drag, point, event.shiftKey, event.altKey),
 		);
 		this.options.clearSnap?.();
 		if (!edits?.length || !this.#current(drag)) {

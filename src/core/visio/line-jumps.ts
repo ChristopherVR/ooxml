@@ -12,9 +12,21 @@ interface Point {
 	y: number;
 }
 interface Segment {
-	a: Point;
-	b: Point;
+	ax: number;
+	ay: number;
+	bx: number;
+	by: number;
+	dx: number;
+	dy: number;
+	length: number;
+	minX: number;
+	maxX: number;
+	minY: number;
+	maxY: number;
+	horiz: boolean;
+	vert: boolean;
 	owner: number;
+	ownCode: number;
 }
 type Polyline = Point[];
 
@@ -82,44 +94,118 @@ function invert(m: VisioMatrix): VisioMatrix | undefined {
 }
 const clean = (value: number) => (Math.abs(value) < 1e-9 ? 0 : Number(value.toFixed(6)));
 const text = (p: Point) => `${clean(p.x)} ${clean(p.y)}`;
-// Native Visio classifies slanted straight segments by their predominant axis.
-const horizontal = (s: Segment) => Math.abs(s.b.x - s.a.x) > Math.abs(s.b.y - s.a.y);
-const vertical = (s: Segment) => Math.abs(s.b.y - s.a.y) > Math.abs(s.b.x - s.a.x);
 
-/** Parameter along `s` where `other` properly crosses it, away from both segments' ends. */
-function crossing(s: Segment, other: Segment, margin: number): number | undefined {
-	const dx = s.b.x - s.a.x,
-		dy = s.b.y - s.a.y,
-		ox = other.b.x - other.a.x,
-		oy = other.b.y - other.a.y;
-	const det = dx * oy - dy * ox;
-	const length = Math.hypot(dx, dy),
-		otherLength = Math.hypot(ox, oy);
+function makeSegment(a: Point, b: Point, owner: number, ownCode: number): Segment {
+	const dx = b.x - a.x;
+	const dy = b.y - a.y;
+	const adx = dx < 0 ? -dx : dx;
+	const ady = dy < 0 ? -dy : dy;
+	return {
+		ax: a.x,
+		ay: a.y,
+		bx: b.x,
+		by: b.y,
+		dx,
+		dy,
+		length: Math.hypot(dx, dy),
+		minX: a.x < b.x ? a.x : b.x,
+		maxX: a.x < b.x ? b.x : a.x,
+		minY: a.y < b.y ? a.y : b.y,
+		maxY: a.y < b.y ? b.y : a.y,
+		// Native Visio classifies slanted straight segments by their predominant axis.
+		horiz: adx > ady,
+		vert: ady > adx,
+		owner,
+		ownCode,
+	};
+}
+
+/** Parameter along `s` where `other` properly crosses it, away from both segments' ends; -1 if none. */
+function crossing(s: Segment, other: Segment, margin: number): number {
+	const det = s.dx * other.dy - s.dy * other.dx;
+	const absDet = det < 0 ? -det : det;
 	// Parallel or nearly parallel lines do not jump each other.
-	if (Math.abs(det) < 1e-9 || Math.abs(det) / (length * otherLength) < 0.2) return undefined;
-	const t = ((other.a.x - s.a.x) * oy - (other.a.y - s.a.y) * ox) / det;
-	const u = ((other.a.x - s.a.x) * dy - (other.a.y - s.a.y) * dx) / det;
+	if (absDet < 1e-9 || absDet / (s.length * other.length) < 0.2) return -1;
+	const rx = other.ax - s.ax;
+	const ry = other.ay - s.ay;
+	const t = (rx * other.dy - ry * other.dx) / det;
+	const u = (rx * s.dy - ry * s.dx) / det;
 	// A line that only touches the other (a T junction or a shared end) does not jump it.
-	if (u * otherLength < 1e-6 || (1 - u) * otherLength < 1e-6) return undefined;
-	if (t * length < margin || (1 - t) * length < margin) return undefined;
+	if (u * other.length < 1e-6 || (1 - u) * other.length < 1e-6) return -1;
+	if (t * s.length < margin || (1 - t) * s.length < margin) return -1;
 	return t;
 }
 
 /** Which of two crossing segments jumps, by the page's LineJumpCode. */
-function jumps(code: number, s: Segment, other: Segment, shapes: readonly VisioShape[]): boolean {
-	const own = shapes[s.owner]?.lineJumpCode ?? 0;
-	const peer = shapes[other.owner]?.lineJumpCode ?? 0;
+function jumps(code: number, s: Segment, other: Segment): boolean {
+	const own = s.ownCode;
+	const peer = other.ownCode;
 	// Measured in native Visio: conflicting Always/Other policies use the page rule.
 	if (own === 4 || peer === 4 || own === 1) return false;
 	if (own !== peer) {
 		if (own === 2 || peer === 3) return true;
 		if (own === 3 || peer === 2) return false;
 	}
-	if (code === 1) return horizontal(s) && !horizontal(other);
-	if (code === 2) return vertical(s) && !vertical(other);
+	if (code === 1) return s.horiz && !other.horiz;
+	if (code === 2) return s.vert && !other.vert;
 	// Routing order is not stored: "last routed" is taken as the later connector in drawing order.
 	if (code === 3 || code === 4) return s.owner > other.owner;
 	return code === 5 && s.owner < other.owner;
+}
+
+function lowerBoundY(arr: readonly Segment[], y: number): number {
+	let lo = 0;
+	let hi = arr.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >>> 1;
+		if (arr[mid]!.ay < y) lo = mid + 1;
+		else hi = mid;
+	}
+	return lo;
+}
+
+function upperBoundY(arr: readonly Segment[], y: number): number {
+	let lo = 0;
+	let hi = arr.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >>> 1;
+		if (arr[mid]!.ay <= y) lo = mid + 1;
+		else hi = mid;
+	}
+	return lo;
+}
+
+function lowerBoundX(arr: readonly Segment[], x: number): number {
+	let lo = 0;
+	let hi = arr.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >>> 1;
+		if (arr[mid]!.ax < x) lo = mid + 1;
+		else hi = mid;
+	}
+	return lo;
+}
+
+function upperBoundX(arr: readonly Segment[], x: number): number {
+	let lo = 0;
+	let hi = arr.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >>> 1;
+		if (arr[mid]!.ax <= x) lo = mid + 1;
+		else hi = mid;
+	}
+	return lo;
+}
+
+function upperBoundMinX(arr: readonly Segment[], x: number): number {
+	let lo = 0;
+	let hi = arr.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >>> 1;
+		if (arr[mid]!.minX <= x) lo = mid + 1;
+		else hi = mid;
+	}
+	return lo;
 }
 
 /** The drawing commands for one jump from `from` to `to` (page space), mapped to local space. */
@@ -162,10 +248,10 @@ function jump(
 	}
 	const start = local(from),
 		top = at(0, half);
-	const radius = Math.hypot(end.x - start.x, end.y - start.y) / 2;
+	const radius = clean(Math.hypot(end.x - start.x, end.y - start.y) / 2);
 	const sweep =
 		(end.x - start.x) * (top.y - start.y) - (end.y - start.y) * (top.x - start.x) > 0 ? 0 : 1;
-	return `A ${clean(radius)} ${clean(radius)} 0 0 ${sweep} ${text(end)}`;
+	return `A ${radius} ${radius} 0 0 ${sweep} ${text(end)}`;
 }
 
 /** Routable connectors jump; a line drawn with the Line tool neither jumps nor is jumped. */
@@ -224,20 +310,60 @@ export function visioLineJumpPaths(
 		if (geometry.path !== path) result.set(shape, [path]);
 	}
 	if (shapes.length < 2 || !enabled) return result;
-	const lines: { shape: VisioShape; owner: number; geometry: number; points: Polyline }[] = [];
+	const lines: {
+		shape: VisioShape;
+		owner: number;
+		geometry: number;
+		first: Point;
+		segStart: number;
+		segEnd: number;
+	}[] = [];
 	const segments: Segment[] = [];
+	const horizSegs: Segment[] = [];
+	const vertSegs: Segment[] = [];
+	const slantedSegs: Segment[] = [];
+	let hasPeerNot2 = false;
+	let hasPeer3 = false;
 	shapes.forEach((shape, owner) => {
+		const ownCode = shape.lineJumpCode ?? 0;
+		if (ownCode !== 2 && ownCode !== 4) hasPeerNot2 = true;
+		if (ownCode === 3) hasPeer3 = true;
 		shape.geometry.forEach((geometry, index) => {
 			if (!geometry.stroke || geometry.fill) return;
 			for (const line of polylines(result.get(shape)?.[index] ?? geometry.path) ?? []) {
 				const points = line.map((point) => apply(shape.transform, point));
-				lines.push({ shape, owner, geometry: index, points });
-				for (let i = 1; i < points.length; ++i)
-					segments.push({ a: points[i - 1]!, b: points[i]!, owner });
+				const segStart = segments.length;
+				for (let i = 1; i < points.length; ++i) {
+					const seg = makeSegment(points[i - 1]!, points[i]!, owner, ownCode);
+					segments.push(seg);
+					if (seg.length > 0) {
+						if (seg.dy === 0) horizSegs.push(seg);
+						else if (seg.dx === 0) vertSegs.push(seg);
+						else slantedSegs.push(seg);
+					}
+				}
+				lines.push({
+					shape,
+					owner,
+					geometry: index,
+					first: points[0]!,
+					segStart,
+					segEnd: segments.length,
+				});
 			}
 		});
 	});
 	if (segments.length > VISIO_LINE_JUMP_LIMITS.segments) return result;
+	horizSegs.sort((a, b) => a.ay - b.ay);
+	vertSegs.sort((a, b) => a.ax - b.ax);
+	slantedSegs.sort((a, b) => a.minX - b.minX);
+	const slantedPrefixMaxX = new Float64Array(slantedSegs.length);
+	let runMaxX = -Infinity;
+	for (let i = 0; i < slantedSegs.length; ++i) {
+		const mx = slantedSegs[i]!.maxX;
+		if (mx > runMaxX) runMaxX = mx;
+		slantedPrefixMaxX[i] = runMaxX;
+	}
 	const bounded = (value: number | undefined, fallback: number, max: number) =>
 		typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= max
 			? value
@@ -251,44 +377,110 @@ export function visioLineJumpPaths(
 		2;
 	const paths = new Map<VisioShape, Map<number, string[]>>();
 	const any = new Set<VisioShape>();
+	const hits: number[] = [];
 	for (const line of lines) {
 		const inverse = invert(line.shape.transform);
 		if (!inverse) continue;
 		const local = (point: Point) => apply(inverse, point);
-		let out = `M ${text(local(line.points[0]!))}`;
-		for (let i = 1; i < line.points.length; ++i) {
-			const s: Segment = { a: line.points[i - 1]!, b: line.points[i]!, owner: line.owner };
-			const length = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y);
-			const half = vertical(s) ? halfY : halfX;
-			if (half <= 0) {
-				out += ` L ${text(local(s.b))}`;
+		const override = line.shape.lineJumpStyle ?? 0;
+		const savedStyle = override >= 1 && override <= 9 ? override : layout.lineJumpStyle;
+		const style = savedStyle >= 1 && savedStyle <= 9 ? savedStyle - 1 : 0;
+		let out = `M ${text(local(line.first))}`;
+		for (let segIndex = line.segStart; segIndex < line.segEnd; ++segIndex) {
+			const s = segments[segIndex]!;
+			const half = s.vert ? halfY : halfX;
+			const mayJump =
+				half > 0 &&
+				s.length > 0 &&
+				s.ownCode !== 1 &&
+				s.ownCode !== 4 &&
+				((s.ownCode === 2 && hasPeerNot2) ||
+					(s.ownCode !== 3 && hasPeer3) ||
+					(code === 1 ? s.horiz : code === 2 ? s.vert : code >= 3 && code <= 5));
+			if (!mayJump) {
+				out += ` L ${text(local({ x: s.bx, y: s.by }))}`;
 				continue;
 			}
-			const hits = segments
-				.filter((other) => other.owner !== s.owner && jumps(code, s, other, shapes))
-				.flatMap((other) => crossing(s, other, half * 1.5) ?? [])
-				.sort((a, b) => a - b);
-			let last = -Infinity;
-			for (const t of hits) {
-				// Crossings closer than one jump share the first jump.
-				if ((t - last) * length < half * 2.5) continue;
-				last = t;
-				const at = (offset: number): Point => ({
-					x: s.a.x + ((s.b.x - s.a.x) * (t * length + offset)) / length,
-					y: s.a.y + ((s.b.y - s.a.y) * (t * length + offset)) / length,
-				});
-				const override = line.shape.lineJumpStyle ?? 0;
-				const savedStyle = override >= 1 && override <= 9 ? override : layout.lineJumpStyle;
-				const style = savedStyle >= 1 && savedStyle <= 9 ? savedStyle - 1 : 0;
-				const direction = horizontal(s)
+			hits.length = 0;
+			const margin = half * 1.5;
+			if (s.dy !== 0 && horizSegs.length) {
+				const lo = lowerBoundY(horizSegs, s.minY);
+				const hi = upperBoundY(horizSegs, s.maxY);
+				for (let j = lo; j < hi; ++j) {
+					const other = horizSegs[j]!;
+					if (
+						other.owner !== s.owner &&
+						other.minX <= s.maxX &&
+						other.maxX >= s.minX &&
+						jumps(code, s, other)
+					) {
+						const t = crossing(s, other, margin);
+						if (t >= 0) hits.push(t);
+					}
+				}
+			}
+			if (s.dx !== 0 && vertSegs.length) {
+				const lo = lowerBoundX(vertSegs, s.minX);
+				const hi = upperBoundX(vertSegs, s.maxX);
+				for (let j = lo; j < hi; ++j) {
+					const other = vertSegs[j]!;
+					if (
+						other.owner !== s.owner &&
+						other.minY <= s.maxY &&
+						other.maxY >= s.minY &&
+						jumps(code, s, other)
+					) {
+						const t = crossing(s, other, margin);
+						if (t >= 0) hits.push(t);
+					}
+				}
+			}
+			if (slantedSegs.length) {
+				const hi = upperBoundMinX(slantedSegs, s.maxX);
+				for (let j = hi - 1; j >= 0; --j) {
+					if (slantedPrefixMaxX[j]! < s.minX) break;
+					const other = slantedSegs[j]!;
+					if (
+						other.owner !== s.owner &&
+						other.maxX >= s.minX &&
+						other.minY <= s.maxY &&
+						other.maxY >= s.minY &&
+						jumps(code, s, other)
+					) {
+						const t = crossing(s, other, margin);
+						if (t >= 0) hits.push(t);
+					}
+				}
+			}
+			if (hits.length > 1) hits.sort((a, b) => a - b);
+			if (hits.length) {
+				const length = s.length;
+				const direction = s.horiz
 					? line.shape.lineJumpDirectionX || layout.lineJumpDirectionX
-					: vertical(s)
+					: s.vert
 						? line.shape.lineJumpDirectionY || layout.lineJumpDirectionY
 						: 0;
-				out += ` L ${text(local(at(-half)))} ${jump(style, at(-half), at(half), local, direction === 2)}`;
-				any.add(line.shape);
+				const reverse = direction === 2;
+				let last = -Infinity;
+				for (let h = 0; h < hits.length; ++h) {
+					const t = hits[h]!;
+					// Crossings closer than one jump share the first jump.
+					if ((t - last) * length < half * 2.5) continue;
+					last = t;
+					const tl = t * length;
+					const from: Point = {
+						x: s.ax + (s.dx * (tl - half)) / length,
+						y: s.ay + (s.dy * (tl - half)) / length,
+					};
+					const to: Point = {
+						x: s.ax + (s.dx * (tl + half)) / length,
+						y: s.ay + (s.dy * (tl + half)) / length,
+					};
+					out += ` L ${text(local(from))} ${jump(style, from, to, local, reverse)}`;
+					any.add(line.shape);
+				}
 			}
-			out += ` L ${text(local(s.b))}`;
+			out += ` L ${text(local({ x: s.bx, y: s.by }))}`;
 		}
 		const byGeometry = paths.get(line.shape) ?? new Map<number, string[]>();
 		byGeometry.set(line.geometry, [...(byGeometry.get(line.geometry) ?? []), out]);

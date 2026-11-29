@@ -74,13 +74,13 @@ function assertOutlineUnreferenced(
 	for (const section of geometrySections(shape))
 		for (const node of section.getElementsByTagNameNS(section.namespaceURI!, 'Cell'))
 			owned.add(node);
-	const prefix = JSON.stringify([pageId, shapeId]).slice(0, -1) + ',';
+	const prefix = `${pageId}\0${shapeId}\0`;
 	for (const cell of indexCells(roots, { check }).values()) {
 		check();
 		if (cell.node && owned.has(cell.node)) continue;
 		for (const dependency of cell.dependencies) {
 			if (!dependency.startsWith(prefix)) continue;
-			const name = (JSON.parse(dependency) as string[])[2]!;
+			const name = dependency.slice(prefix.length);
 			if (/^geometry\d+\./.test(name) || name === 'rounding')
 				fail(
 					'EDIT_UNSUPPORTED_DEPENDENCY',

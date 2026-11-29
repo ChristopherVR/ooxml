@@ -8,13 +8,24 @@ import {
 import { matrix } from './render-svg';
 /** Share existing inert SVG resources; moving a preview never mutates the scene or source. */
 export function createMovementPreview(svg: SVGSVGElement, page: VisioPage, ids: readonly string[]) {
-	const sources = ids.map((id) =>
-		Array.from(svg.querySelectorAll<SVGGElement>('[data-shape-id]')).find(
-			(group) => group.dataset.shapeId === id && (group.dataset.pageId ?? page.id) === page.id,
-		),
-	);
+	// Index rendered shape groups and model shapes once instead of scanning per selected ID.
+	const firstGroupById = new Map<string, SVGGElement>();
+	const groupsById = new Map<string, SVGGElement[]>();
+	for (const group of svg.querySelectorAll<SVGGElement>('[data-shape-id]')) {
+		if ((group.dataset.pageId ?? page.id) !== page.id) continue;
+		const id = group.dataset.shapeId!;
+		if (!firstGroupById.has(id)) firstGroupById.set(id, group);
+		let list = groupsById.get(id);
+		if (!list) {
+			list = [];
+			groupsById.set(id, list);
+		}
+		list.push(group);
+	}
+	const sources = ids.map((id) => firstGroupById.get(id));
 	if (sources.some((source) => !source))
 		throw new Error('The selected shapes are no longer displayed.');
+	const shapeById = new Map(page.shapes.map((shape) => [shape.id, shape]));
 	const entries = sources.map((source, index) => {
 		const original = source!;
 		const clone = original.cloneNode(true) as SVGGElement;
@@ -32,10 +43,10 @@ export function createMovementPreview(svg: SVGSVGElement, page: VisioPage, ids: 
 			original,
 			clone,
 			visibility,
-			shape: page.shapes.find((shape) => shape.id === ids[index])!,
+			shape: shapeById.get(ids[index]!)!,
 		};
 	});
-	const connectors = connectorPreview(svg, page, new Set(ids));
+	const connectors = connectorPreview(svg, page, new Set(ids), groupsById);
 	return {
 		update(delta: VisioPagePoint) {
 			for (const entry of entries) {
@@ -55,16 +66,17 @@ export function createMovementPreview(svg: SVGSVGElement, page: VisioPage, ids: 
 }
 
 /** Glued connectors follow the dragged shapes as dashed previews of their new route. */
-function connectorPreview(svg: SVGSVGElement, page: VisioPage, moved: ReadonlySet<string>) {
+function connectorPreview(
+	svg: SVGSVGElement,
+	page: VisioPage,
+	moved: ReadonlySet<string>,
+	groupsById: ReadonlyMap<string, SVGGElement[]>,
+) {
 	const glued = new Set(
 		page.connectors.filter((row) => moved.has(row.toShapeId)).map((row) => row.fromShapeId),
 	);
 	const hidden = new Map<SVGGElement, string>();
 	const paths = new Map<string, SVGPathElement>();
-	const groups = Array.from(svg.querySelectorAll<SVGGElement>('[data-shape-id]')).filter(
-		(group) =>
-			glued.has(group.dataset.shapeId ?? '') && (group.dataset.pageId ?? page.id) === page.id,
-	);
 	return {
 		update(delta: VisioPagePoint) {
 			if (!glued.size) return;
@@ -77,8 +89,8 @@ function connectorPreview(svg: SVGSVGElement, page: VisioPage, moved: ReadonlySe
 					path.setAttribute('aria-hidden', 'true');
 					svg.append(path);
 					paths.set(preview.connectorId, path);
-					for (const group of groups)
-						if (group.dataset.shapeId === preview.connectorId && !hidden.has(group)) {
+					for (const group of groupsById.get(preview.connectorId) ?? [])
+						if (!hidden.has(group)) {
 							hidden.set(group, group.style.visibility);
 							group.style.visibility = 'hidden';
 						}

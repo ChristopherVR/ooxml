@@ -1,6 +1,6 @@
 import { textSizeFormula } from './edit-text-size-formula';
 import { isLocalForeignFrameShape } from './edit-foreign-frame';
-import { children, attribute } from './sheet';
+import { VISIO_NS, VISIO_LEGACY_NS, children, attribute } from './sheet';
 import { fail } from './package-common';
 import { EDIT_MAX_CELLS } from './memory-budget';
 import { independentTextFieldFormula } from './text-field-independent';
@@ -12,6 +12,29 @@ import {
 } from './cell-formula';
 import { isClassifiedVisioFunction } from './formula-analyze';
 import { isNativeGlueCell } from './edit-connector-glue';
+
+const DEFAULT_SHAPE_CELLS = (
+	[
+		['LocPinX', 'Width', 0.5],
+		['LocPinY', 'Height', 0.5],
+		['TxtWidth', 'Width', 1],
+		['TxtHeight', 'Height', 1],
+		['TxtPinX', 'Width', 0.5],
+		['TxtPinY', 'Height', 0.5],
+		['TxtLocPinX', 'TxtWidth', 0.5],
+		['TxtLocPinY', 'TxtHeight', 0.5],
+	] as const
+).map(([cell, dimension, scale]) => ({
+	cell,
+	cellLower: cell.toLowerCase(),
+	dimLower: dimension.toLowerCase(),
+	formula: parseVisioFormula(`${dimension}*${scale}`),
+}));
+
+const isVisioEl = (node: ChildNode): node is Element =>
+	node.nodeType === 1 &&
+	((node as Element).namespaceURI === VISIO_NS ||
+		(node as Element).namespaceURI === VISIO_LEGACY_NS);
 
 export interface VisioCellKey {
 	pageId: string;
@@ -77,7 +100,12 @@ export interface IndexedCell extends VisioCellKey {
 	unit: VisioFormulaValue['unit'];
 }
 export const key = (cell: VisioCellKey) =>
-	JSON.stringify([cell.pageId, cell.shapeId, cell.cell.toLowerCase()]);
+	`${cell.pageId}\0${cell.shapeId}\0${cell.cell.toLowerCase()}`;
+export function parseKey(id: string): [string, string, string] {
+	const first = id.indexOf('\0');
+	const second = id.indexOf('\0', first + 1);
+	return [id.slice(0, first), id.slice(first + 1, second), id.slice(second + 1)];
+}
 export function bound(value: number | undefined, fallback: number): number {
 	const result = value ?? fallback;
 	if (!Number.isSafeInteger(result) || result < 1)
@@ -265,57 +293,70 @@ export function indexCells(
 				add(item);
 			};
 			const glue = connectors.has(sheet.shapeId);
-			for (const node of children(sheet.node, 'Cell'))
-				addNode(node, attribute(node, 'N') ?? '', false, false, glue);
-			for (const section of children(sheet.node, 'Section')) {
-				// VSDX stores Shape Data as Property; ShapeSheet formulas address it as Prop.
-				const name = shapeDataFormulaSection(attribute(section, 'N') ?? '');
-				const prefix =
-					name === 'Geometry' ? `Geometry${Number(attribute(section, 'IX') ?? '0') + 1}` : name;
-				const deleted = ['1', 'true'].includes(attribute(section, 'Del') ?? '');
-				for (const node of children(section, 'Cell'))
-					addNode(node, `${prefix}.${attribute(node, 'N') ?? ''}`, false, deleted);
-				for (const row of children(section, 'Row')) {
-					const rowName = attribute(row, 'N');
-					const ix = attribute(row, 'IX') ?? '0';
-					for (const node of children(row, 'Cell')) {
-						const n = attribute(node, 'N') ?? '';
-						const rowCell =
-							name === 'Geometry' || ['Controls', 'Scratch', 'Connection'].includes(name)
-								? `${prefix}.${n}${ix}`
-								: n === 'Value' && ['User', 'Prop'].includes(name)
-									? `${prefix}.${rowName ?? ix}`
-									: `${prefix}.${rowName ?? ix}.${n}`;
-						addNode(
-							node,
-							rowCell,
-							(attribute(row, 'T') ?? '').startsWith('Rel'),
-							deleted || ['1', 'true'].includes(attribute(row, 'Del') ?? ''),
-						);
+			for (let cur = sheet.node.firstChild; cur; cur = cur.nextSibling) {
+				if (!isVisioEl(cur)) continue;
+				if (cur.localName === 'Cell') {
+					addNode(cur, attribute(cur, 'N') ?? '', false, false, glue);
+				} else if (cur.localName === 'Section') {
+					// VSDX stores Shape Data as Property; ShapeSheet formulas address it as Prop.
+					const name = shapeDataFormulaSection(attribute(cur, 'N') ?? '');
+					const prefix =
+						name === 'Geometry' ? `Geometry${Number(attribute(cur, 'IX') ?? '0') + 1}` : name;
+					const delAttr = attribute(cur, 'Del');
+					const deleted = delAttr === '1' || delAttr === 'true';
+					const indexedRow =
+						name === 'Geometry' ||
+						name === 'Controls' ||
+						name === 'Scratch' ||
+						name === 'Connection';
+					const namedValueSection = name === 'User' || name === 'Prop';
+					for (let sCur = cur.firstChild; sCur; sCur = sCur.nextSibling) {
+						if (!isVisioEl(sCur)) continue;
+						if (sCur.localName === 'Cell') {
+							addNode(sCur, `${prefix}.${attribute(sCur, 'N') ?? ''}`, false, deleted);
+						} else if (sCur.localName === 'Row') {
+							const rowName = attribute(sCur, 'N');
+							const ix = attribute(sCur, 'IX') ?? '0';
+							const rowDelAttr = attribute(sCur, 'Del');
+							const rowDeleted = deleted || rowDelAttr === '1' || rowDelAttr === 'true';
+							const rowRelative = (attribute(sCur, 'T') ?? '').startsWith('Rel');
+							const rowLabel = rowName ?? ix;
+							for (let rCur = sCur.firstChild; rCur; rCur = rCur.nextSibling) {
+								if (!isVisioEl(rCur) || rCur.localName !== 'Cell') continue;
+								const n = attribute(rCur, 'N') ?? '';
+								const rowCell = indexedRow
+									? `${prefix}.${n}${ix}`
+									: n === 'Value' && namedValueSection
+										? `${prefix}.${rowLabel}`
+										: `${prefix}.${rowLabel}.${n}`;
+								addNode(rCur, rowCell, rowRelative, rowDeleted);
+							}
+						}
 					}
 				}
 			}
-			if (sheet.shapeId)
-				for (const [cell, dimension, scale] of [
-					['LocPinX', 'Width', 0.5],
-					['LocPinY', 'Height', 0.5],
-					['TxtWidth', 'Width', 1],
-					['TxtHeight', 'Height', 1],
-					['TxtPinX', 'Width', 0.5],
-					['TxtPinY', 'Height', 0.5],
-					['TxtLocPinX', 'TxtWidth', 0.5],
-					['TxtLocPinY', 'TxtHeight', 0.5],
-				] as const) {
-					const ref = { pageId, shapeId: sheet.shapeId, cell };
-					if (!cells.has(key(ref)))
-						add({
-							...ref,
+			if (sheet.shapeId) {
+				const shapePrefix = `${pageId}\0${sheet.shapeId}\0`;
+				for (const def of DEFAULT_SHAPE_CELLS) {
+					const id = `${shapePrefix}${def.cellLower}`;
+					if (!cells.has(id)) {
+						cells.set(id, {
+							pageId,
+							shapeId: sheet.shapeId,
+							cell: def.cell,
 							unsafe: sheet.unsafe,
 							unit: 'length',
-							dependencies: [key({ ...ref, cell: dimension })],
-							formula: parseVisioFormula(`${dimension}*${scale}`),
+							dependencies: [`${shapePrefix}${def.dimLower}`],
+							formula: def.formula,
 						});
+						if (cells.size > maxCells)
+							fail(
+								'LIMIT_FORMULA_CELLS',
+								`This drawing is too large to edit: an edit follows at most ${maxCells} ShapeSheet cells.`,
+							);
+					}
 				}
+			}
 		}
 		// Formula-bearing markup outside admitted sheet cells has no proven dependency scope.
 		for (const node of Array.from(root.getElementsByTagName('*'))) {

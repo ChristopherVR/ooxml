@@ -142,4 +142,43 @@ describe('bounded Visio ShapeSheet formulas', () => {
 		const deep = Array(80).fill('1').join('+');
 		expect(() => analyzeVisioFormula(deep)).toThrow(/analysis limit/);
 	});
+	it('isolates cached analysis flags and still enforces custom limits on cached formulas', () => {
+		const indirect = 'INDIRECT("Sheet.5!Width")';
+		const strict = analyzeVisioFormula(indirect);
+		const literal = analyzeVisioFormula(indirect, { literalIndirect: true });
+		expect(strict.dynamic).toBe(true);
+		expect(strict.references).toEqual([]);
+		expect(literal.dynamic).toBe(false);
+		expect(literal.references).toEqual([{ shapeId: '5', cell: 'Width' }]);
+		const shapeText = 'SHAPETEXT(TheText)';
+		expect(analyzeVisioFormula(shapeText).dynamic).toBe(true);
+		expect(analyzeVisioFormula(shapeText, { shapeTextReads: true }).dynamic).toBe(false);
+		// Warm the default cache, then verify tighter explicit limits are still enforced.
+		const expr = 'Width+Height+1+2';
+		const ast = parseVisioFormula(expr);
+		expect(ast.kind).toBe('binary');
+		expect(() => parseVisioFormula(expr, { maxNodes: 3 })).toThrow(/AST limit/);
+		expect(() => parseVisioFormula(expr, { maxLength: 4 })).toThrow(/length limit/);
+		expect(() => analyzeVisioFormula(expr, { maxNodes: 3 })).toThrow(/AST limit/);
+		expect(() => analyzeVisioFormula(ast, { maxNodes: 3 })).toThrow(/analysis limit/);
+		// Verify sticky tokenizer handles omitted args, percentages, GUIDs and two-char operators.
+		expect(parseVisioFormula('SETATREF(User.X,,1)')).toMatchObject({
+			kind: 'call',
+			name: 'SETATREF',
+			args: [
+				{ kind: 'reference', reference: { cell: 'User.X' } },
+				{ kind: 'string', value: '' },
+				{ kind: 'number', value: 1 },
+			],
+		});
+		expect(parseVisioFormula('50%')).toEqual({ kind: 'number', value: 0.5, unit: 'scalar' });
+		expect(parseVisioFormula('USE({12345678-1234-1234-1234-1234567890AB})')).toMatchObject({
+			kind: 'call',
+			name: 'USE',
+			args: [{ kind: 'string', value: '{12345678-1234-1234-1234-1234567890AB}' }],
+		});
+		expect(parseVisioFormula('1<=2')).toMatchObject({ kind: 'binary', operator: '<=' });
+		expect(parseVisioFormula('1<>2')).toMatchObject({ kind: 'binary', operator: '<>' });
+		expect(parseVisioFormula('1!=2')).toMatchObject({ kind: 'binary', operator: '!=' });
+	});
 });

@@ -1,19 +1,30 @@
 import type { VisioForeignVector } from './foreign-vector';
-import { elements } from '../xml/index';
 import type { VisioDiagnostic, VisioEmbeddedObject, VisioImage, VisioOleObject } from './model';
 import { metadata, metadataAttributes } from './metadata';
 
 export const VISIO_NS = 'http://schemas.microsoft.com/office/visio/2012/main';
 export const VISIO_LEGACY_NS = 'http://schemas.microsoft.com/office/visio/2011/1/core';
-export const children = (node: Element | undefined, name: string): Element[] =>
-	node
-		? elements(node).filter(
-				(child) =>
-					child.localName === name &&
-					(child.namespaceURI === VISIO_NS || child.namespaceURI === VISIO_LEGACY_NS),
-			)
-		: [];
-export const child = (node: Element | undefined, name: string) => children(node, name)[0];
+const isVisioElement = (node: ChildNode): node is Element =>
+	node.nodeType === 1 &&
+	((node as Element).namespaceURI === VISIO_NS ||
+		(node as Element).namespaceURI === VISIO_LEGACY_NS);
+export function children(node: Element | undefined, name: string): Element[] {
+	if (!node) return [];
+	const result: Element[] = [];
+	const list = node.childNodes;
+	for (let i = 0; i < list.length; i++) {
+		const cur = list[i]!;
+		if (isVisioElement(cur) && cur.localName === name) result.push(cur);
+	}
+	return result;
+}
+export function child(node: Element | undefined, name: string): Element | undefined {
+	if (!node) return undefined;
+	for (let cur = node.firstChild; cur; cur = cur.nextSibling) {
+		if (isVisioElement(cur) && cur.localName === name) return cur;
+	}
+	return undefined;
+}
 export const attribute = (node: Element | undefined, name: string): string | undefined =>
 	node?.getAttribute(name) ?? undefined;
 export const yes = (value: string | undefined) => value === '1' || value === 'true';
@@ -56,78 +67,124 @@ export interface RawShape extends Sheet {
 	deleted: boolean;
 }
 export type Report = (code: string, message: string, context?: Partial<VisioDiagnostic>) => void;
+function addCell(cells: Cells, cell: Element): void {
+	const value = attribute(cell, 'V');
+	const formula = attribute(cell, 'F');
+	const unit = attribute(cell, 'U');
+	const error = attribute(cell, 'E');
+	if (unit !== undefined) metadata(unit, 128, 'Cell unit');
+	if (error !== undefined) metadata(error, 1024, 'Cell error');
+	const name = metadata(attribute(cell, 'N') ?? '', 256, 'Cell name');
+	if (value !== undefined) {
+		if (name === 'Font' || name === 'BulletFont') metadata(value, 1024, 'Font name');
+		else if (name === 'Name' || name === 'NameUniv' || name === 'BulletStr')
+			metadata(value, 4096, 'Display label');
+		else if (name === 'LayerMember') metadata(value, 8192, 'Cached layer membership');
+	}
+	const entry: Cell = {};
+	if (value !== undefined) entry.value = value;
+	if (formula !== undefined) entry.formula = formula;
+	if (unit !== undefined) entry.unit = unit;
+	if (error !== undefined) entry.error = error;
+	cells.set(name, entry);
+}
 export function readCells(node: Element): Cells {
-	return new Map(
-		children(node, 'Cell').map((cell) => {
-			const value = attribute(cell, 'V');
-			const formula = attribute(cell, 'F');
-			const unit = attribute(cell, 'U');
-			const error = attribute(cell, 'E');
-			if (unit !== undefined) metadata(unit, 128, 'Cell unit');
-			if (error !== undefined) metadata(error, 1024, 'Cell error');
-			const name = metadata(attribute(cell, 'N') ?? '', 256, 'Cell name');
-			if (value !== undefined && ['Font', 'BulletFont'].includes(name))
-				metadata(value, 1024, 'Font name');
-			if (value !== undefined && ['Name', 'NameUniv', 'BulletStr'].includes(name))
-				metadata(value, 4096, 'Display label');
-			if (value !== undefined && name === 'LayerMember')
-				metadata(value, 8192, 'Cached layer membership');
-			return [
-				name,
-				{
-					...(value === undefined ? {} : { value }),
-					...(formula === undefined ? {} : { formula }),
-					...(unit === undefined ? {} : { unit }),
-					...(error === undefined ? {} : { error }),
-				},
-			];
-		}),
-	);
+	const cells: Cells = new Map();
+	for (let cur = node.firstChild; cur; cur = cur.nextSibling) {
+		if (isVisioElement(cur) && cur.localName === 'Cell') addCell(cells, cur);
+	}
+	return cells;
+}
+function readSection(section: Element): [string, Section] {
+	const name = metadata(attribute(section, 'N') ?? '', 256, 'Section name');
+	const index = metadata(attribute(section, 'IX') ?? '0', 256, 'Section index');
+	const sectionCells: Cells = new Map();
+	const rows = new Map<string, Row>();
+	for (let cur = section.firstChild; cur; cur = cur.nextSibling) {
+		if (!isVisioElement(cur)) continue;
+		if (cur.localName === 'Cell') {
+			addCell(sectionCells, cur);
+		} else if (cur.localName === 'Row') {
+			const rowName = attribute(cur, 'N');
+			if (rowName !== undefined) metadata(rowName, 256, 'Row name');
+			const rowIndex = metadata(attribute(cur, 'IX') ?? rowName ?? '0', 256, 'Row index');
+			rows.set(rowIndex, {
+				index: rowIndex,
+				...(rowName === undefined ? {} : { name: rowName }),
+				type: metadata(attribute(cur, 'T') ?? '', 128, 'Geometry row type'),
+				cells: readCells(cur),
+				deleted: yes(attribute(cur, 'Del')),
+			});
+		}
+	}
+	return [
+		`${name}:${index}`,
+		{
+			name,
+			index,
+			cells: sectionCells,
+			rows,
+			deleted: yes(attribute(section, 'Del')),
+		},
+	];
 }
 export function readSheet(node: Element | undefined): Sheet {
 	if (!node) return { cells: new Map(), sections: new Map() };
+	const cells: Cells = new Map();
 	const sections = new Map<string, Section>();
-	for (const section of children(node, 'Section')) {
-		const name = metadata(attribute(section, 'N') ?? '', 256, 'Section name');
-		const index = metadata(attribute(section, 'IX') ?? '0', 256, 'Section index');
-		const rows = new Map<string, Row>();
-		for (const row of children(section, 'Row')) {
-			const name = attribute(row, 'N');
-			if (name !== undefined) metadata(name, 256, 'Row name');
-			const index = metadata(attribute(row, 'IX') ?? attribute(row, 'N') ?? '0', 256, 'Row index');
-			rows.set(index, {
-				index,
-				...(name === undefined ? {} : { name }),
-				type: metadata(attribute(row, 'T') ?? '', 128, 'Geometry row type'),
-				cells: readCells(row),
-				deleted: yes(attribute(row, 'Del')),
-			});
+	for (let cur = node.firstChild; cur; cur = cur.nextSibling) {
+		if (!isVisioElement(cur)) continue;
+		if (cur.localName === 'Cell') {
+			addCell(cells, cur);
+		} else if (cur.localName === 'Section') {
+			const [key, value] = readSection(cur);
+			sections.set(key, value);
 		}
-		sections.set(`${name}:${index}`, {
-			name,
-			index,
-			cells: readCells(section),
-			rows,
-			deleted: yes(attribute(section, 'Del')),
-		});
 	}
-	return { cells: readCells(node), sections };
+	return { cells, sections };
 }
-export function readShapes(node: Element | undefined): RawShape[] {
-	return children(child(node, 'Shapes'), 'Shape').map((shape) => {
-		const text = child(shape, 'Text');
-		const foreignData = child(shape, 'ForeignData');
-		return {
-			...readSheet(shape),
-			id: metadata(attribute(shape, 'ID') ?? '', 256, 'Shape ID'),
-			attributes: metadataAttributes(shape),
+function readShapesFromContainer(container: Element): RawShape[] {
+	const shapes: RawShape[] = [];
+	for (let cur = container.firstChild; cur; cur = cur.nextSibling) {
+		if (!isVisioElement(cur) || cur.localName !== 'Shape') continue;
+		const cells: Cells = new Map();
+		const sections = new Map<string, Section>();
+		let text: Element | undefined;
+		let foreignData: Element | undefined;
+		let childShapesContainer: Element | undefined;
+		for (let sCur = cur.firstChild; sCur; sCur = sCur.nextSibling) {
+			if (!isVisioElement(sCur)) continue;
+			const local = sCur.localName;
+			if (local === 'Cell') {
+				addCell(cells, sCur);
+			} else if (local === 'Section') {
+				const [key, value] = readSection(sCur);
+				sections.set(key, value);
+			} else if (local === 'Text' && text === undefined) {
+				text = sCur;
+			} else if (local === 'ForeignData' && foreignData === undefined) {
+				foreignData = sCur;
+			} else if (local === 'Shapes' && childShapesContainer === undefined) {
+				childShapesContainer = sCur;
+			}
+		}
+		shapes.push({
+			cells,
+			sections,
+			id: metadata(attribute(cur, 'ID') ?? '', 256, 'Shape ID'),
+			attributes: metadataAttributes(cur),
 			...(text ? { text } : {}),
-			children: readShapes(shape),
+			children: childShapesContainer ? readShapesFromContainer(childShapesContainer) : [],
 			foreign: !!foreignData,
 			...(foreignData ? { foreignData } : {}),
-			deleted: yes(attribute(shape, 'Del')),
-		};
-	});
+			deleted: yes(attribute(cur, 'Del')),
+		});
+	}
+	return shapes;
+}
+export function readShapes(node: Element | undefined): RawShape[] {
+	const container = child(node, 'Shapes');
+	return container ? readShapesFromContainer(container) : [];
 }
 export function mergeCells(base: Cells, local: Cells): Cells {
 	const result = new Map(base);

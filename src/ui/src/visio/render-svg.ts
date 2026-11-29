@@ -74,12 +74,37 @@ interface RenderContext {
 	/** Geometry paths with line jumps, for the connectors that cross another one. */
 	jumps: Map<VisioShape, string[]>;
 }
+const validatedDocuments = new WeakSet<VisioDocument>();
+
+/** Record a controller-owned parsed document as already checked by `assertViewableDocument`. */
+export function markValidatedDocument(document: VisioDocument): void {
+	validatedDocuments.add(document);
+}
+
+/** Render a page when the caller (`ViewerCanvas`) may already have validated `model` via `ViewerController`. */
+export function renderValidatedPage(
+	model: VisioDocument,
+	page: VisioPage,
+	options: RenderOptions = {},
+): RenderResult {
+	return renderPageCore(model, page, options, validatedDocuments.has(model));
+}
+
 export function renderPage(
 	model: VisioDocument,
 	page: VisioPage,
 	options: RenderOptions = {},
 ): RenderResult {
-	assertViewableDocument(model);
+	return renderPageCore(model, page, options, false);
+}
+
+function renderPageCore(
+	model: VisioDocument,
+	page: VisioPage,
+	options: RenderOptions,
+	skipValidation: boolean,
+): RenderResult {
+	if (!skipValidation) assertViewableDocument(model);
 	if (!model.pages.includes(page))
 		throw new Error('The selected page does not belong to this document.');
 	const overrides = layerOverrideMaps(
@@ -296,7 +321,7 @@ function drawOwn(
 				path.setAttribute('stroke-dasharray', dash.join(' '));
 			} else warnings.add('An unresolved line pattern is shown as a solid stroke.');
 		}
-		if (stroked) applyArrowheads(path, lineStyle, defs, warnings);
+		if (stroked) applyArrowheads(path, lineStyle, defs, warnings, resources);
 		group.append(path);
 		paths.push(path);
 	}

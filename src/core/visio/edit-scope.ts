@@ -15,6 +15,16 @@ import { applyShapeCreationStyles } from './edit-shape-create';
 
 const admitted = (node: Element) =>
 	node.namespaceURI === VISIO_NS || node.namespaceURI === VISIO_LEGACY_NS;
+const SYNTHETIC_DEFAULTS = new Set([
+	'locpinx',
+	'locpiny',
+	'txtwidth',
+	'txtheight',
+	'txtpinx',
+	'txtpiny',
+	'txtlocpinx',
+	'txtlocpiny',
+]);
 function cells(sheet: Element): Map<string, Element> {
 	const result = new Map<string, Element>();
 	const add = (name: string, node: Element) => {
@@ -23,29 +33,61 @@ function cells(sheet: Element): Map<string, Element> {
 			fail('EDIT_UNSUPPORTED_PACKAGE_DEPENDENCY', 'Ambiguous inherited style cell.');
 		result.set(key, node);
 	};
-	for (const node of children(sheet, 'Cell')) add(attribute(node, 'N') ?? '', node);
-	for (const section of children(sheet, 'Section')) {
-		const name = shapeDataFormulaSection(attribute(section, 'N') ?? '');
-		const prefix =
-			name === 'Geometry' ? `Geometry${Number(attribute(section, 'IX') ?? '0') + 1}` : name;
-		for (const node of children(section, 'Cell'))
-			add(`${prefix}.${attribute(node, 'N') ?? ''}`, node);
-		for (const row of children(section, 'Row'))
-			for (const node of children(row, 'Cell')) {
-				const n = attribute(node, 'N') ?? '',
-					ix = attribute(row, 'IX') ?? '0',
-					rowName = attribute(row, 'N') ?? ix;
-				add(
-					name === 'Geometry'
-						? `${prefix}.${n}${ix}`
-						: n === 'Value' && ['User', 'Prop'].includes(name)
-							? `${prefix}.${rowName}`
-							: `${prefix}.${rowName}.${n}`,
-					node,
-				);
+	for (let cur = sheet.firstChild; cur; cur = cur.nextSibling) {
+		if (cur.nodeType !== 1) continue;
+		const el = cur as Element;
+		if (!admitted(el)) continue;
+		if (el.localName === 'Cell') {
+			add(attribute(el, 'N') ?? '', el);
+		} else if (el.localName === 'Section') {
+			const name = shapeDataFormulaSection(attribute(el, 'N') ?? '');
+			const prefix =
+				name === 'Geometry' ? `Geometry${Number(attribute(el, 'IX') ?? '0') + 1}` : name;
+			const isGeometry = name === 'Geometry';
+			const isNamedValue = name === 'User' || name === 'Prop';
+			for (let sCur = el.firstChild; sCur; sCur = sCur.nextSibling) {
+				if (sCur.nodeType !== 1) continue;
+				const sEl = sCur as Element;
+				if (!admitted(sEl)) continue;
+				if (sEl.localName === 'Cell') {
+					add(`${prefix}.${attribute(sEl, 'N') ?? ''}`, sEl);
+				} else if (sEl.localName === 'Row') {
+					const ix = attribute(sEl, 'IX') ?? '0';
+					const rowName = attribute(sEl, 'N') ?? ix;
+					for (let rCur = sEl.firstChild; rCur; rCur = rCur.nextSibling) {
+						if (rCur.nodeType !== 1) continue;
+						const rEl = rCur as Element;
+						if (!admitted(rEl) || rEl.localName !== 'Cell') continue;
+						const n = attribute(rEl, 'N') ?? '';
+						add(
+							isGeometry
+								? `${prefix}.${n}${ix}`
+								: n === 'Value' && isNamedValue
+									? `${prefix}.${rowName}`
+									: `${prefix}.${rowName}.${n}`,
+							rEl,
+						);
+					}
+				}
 			}
+		}
 	}
 	return result;
+}
+function hasMasterShape(root: Element): boolean {
+	const stack: Element[] = [root];
+	while (stack.length) {
+		const el = stack.pop()!;
+		for (let cur = el.firstChild; cur; cur = cur.nextSibling) {
+			if (cur.nodeType !== 1) continue;
+			const child = cur as Element;
+			const local = child.localName;
+			if (local === 'Cell' || local === 'Row' || local === 'Text') continue;
+			if (local === 'Shape' && admitted(child) && child.hasAttribute('Master')) return true;
+			stack.push(child);
+		}
+	}
+	return false;
 }
 /** Separate master and page ShapeSheet ID namespaces; refuse unsupported affected metadata and inheritance. */
 export async function assertGeometryPackageScope(
@@ -86,15 +128,16 @@ export async function assertGeometryPackageScope(
 		}
 	}
 	const deleting = commands.filter((command) => command.type === 'delete-shape');
-	let query: ReturnType<typeof createVisioDependencyQuery> | undefined;
-	const hasMasterInstances = [...roots.values()].some((root) =>
-		Array.from(root.getElementsByTagName('*')).some(
-			(node) => admitted(node) && node.localName === 'Shape' && node.hasAttribute('Master'),
-		),
+	const changedSet = new Set(
+		changed.map((target) => `${target.pageId}\0${target.shapeId}\0${target.cell.toLowerCase()}`),
 	);
+	const deletingSet = new Set(deleting.map((target) => `${target.pageId}\0${target.shapeId}`));
+	const rootPageIds = [...roots.keys()];
+	let query: ReturnType<typeof createVisioDependencyQuery> | undefined;
+	const hasMasterInstances = [...roots.values()].some(hasMasterShape);
 	const dependencyCache = new Map<string, boolean>();
 	const depends = (pageId: string, shapeId: string, cell: string) => {
-		const key = JSON.stringify([pageId, shapeId, cell.toLowerCase()]);
+		const key = `${pageId}\0${shapeId}\0${cell.toLowerCase()}`;
 		let result = dependencyCache.get(key);
 		if (result === undefined) {
 			query ??= createVisioDependencyQuery(roots, { check, groupResizeShapes });
@@ -104,18 +147,23 @@ export async function assertGeometryPackageScope(
 		return result;
 	};
 	const affected = (shapeId: string, cell: string, pageId?: string) => {
-		const pages = pageId === undefined ? [...roots.keys()] : [pageId];
-		return pages.some(
-			(page) =>
-				changed.some(
-					(target) =>
-						target.pageId === page &&
-						target.shapeId === shapeId &&
-						target.cell.toLowerCase() === cell.toLowerCase(),
-				) ||
-				deleting.some((target) => target.pageId === page && target.shapeId === shapeId) ||
-				depends(page, shapeId, cell),
-		);
+		const cellLower = cell.toLowerCase();
+		if (pageId !== undefined) {
+			return (
+				changedSet.has(`${pageId}\0${shapeId}\0${cellLower}`) ||
+				deletingSet.has(`${pageId}\0${shapeId}`) ||
+				depends(pageId, shapeId, cell)
+			);
+		}
+		for (const page of rootPageIds) {
+			if (
+				changedSet.has(`${page}\0${shapeId}\0${cellLower}`) ||
+				deletingSet.has(`${page}\0${shapeId}`) ||
+				depends(page, shapeId, cell)
+			)
+				return true;
+		}
+		return false;
 	};
 	const inspectFormula = (node: Element, path: string, pageId?: string, localShapeId?: string) => {
 		const source = executableCellFormula(attribute(node, 'F'));
@@ -267,8 +315,77 @@ export async function assertGeometryPackageScope(
 		styleCache.set(cacheKey, result);
 		return result;
 	};
+	interface StyleEntry {
+		name: string;
+		node: Element;
+		synthetic: boolean;
+		analysis: ReturnType<typeof analyzeVisioFormula> | null;
+		error?: string;
+	}
+	const styleEntriesCache = new Map<string, StyleEntry[]>();
+	interface StyleNodeAnalysis {
+		analysis: ReturnType<typeof analyzeVisioFormula> | null;
+		error?: string;
+	}
+	const styleNodeCache = new Map<Element, StyleNodeAnalysis>();
+	const inspectStyleNode = (node: Element): StyleNodeAnalysis => {
+		const cached = styleNodeCache.get(node);
+		if (cached) return cached;
+		const source = executableCellFormula(attribute(node, 'F'));
+		if (!source || inertDoubleClickFormula(attribute(node, 'N') ?? '', source)) {
+			const entry: StyleNodeAnalysis = { analysis: null };
+			styleNodeCache.set(node, entry);
+			return entry;
+		}
+		try {
+			const entry: StyleNodeAnalysis = { analysis: analyzeVisioFormula(source) };
+			styleNodeCache.set(node, entry);
+			return entry;
+		} catch (error) {
+			const entry: StyleNodeAnalysis = {
+				analysis: null,
+				error: error instanceof Error ? error.message : 'unsupported formula',
+			};
+			styleNodeCache.set(node, entry);
+			return entry;
+		}
+	};
+	const relevantInherited = (id: string, category: string): StyleEntry[] => {
+		const cacheKey = `${category}:${id}`;
+		const cached = styleEntriesCache.get(cacheKey);
+		if (cached) return cached;
+		const entries: StyleEntry[] = [];
+		for (const [name, node] of inherited(id, category)) {
+			const synthetic = SYNTHETIC_DEFAULTS.has(name);
+			const inspected = inspectStyleNode(node);
+			if (
+				synthetic ||
+				inspected.error !== undefined ||
+				(inspected.analysis !== null &&
+					(inspected.analysis.dynamic || inspected.analysis.references.length > 0))
+			) {
+				entries.push({
+					name,
+					node,
+					synthetic,
+					analysis: inspected.analysis,
+					...(inspected.error !== undefined ? { error: inspected.error } : {}),
+				});
+			}
+		}
+		styleEntriesCache.set(cacheKey, entries);
+		return entries;
+	};
+	const defaultStyleByCategory = new Map<string, string | undefined>();
+	for (const category of ['FillStyle', 'LineStyle', 'TextStyle']) {
+		defaultStyleByCategory.set(
+			category,
+			attribute(documentSheet, category) ?? (styles.has('0') ? '0' : undefined),
+		);
+	}
 	for (const [pageId, root] of roots) {
 		const shapes = Array.from(root.getElementsByTagNameNS(root.namespaceURI!, 'Shape'));
+		const shapeIds = new Set(shapes.map((shape) => attribute(shape, 'ID')));
 		for (const command of commands)
 			if (
 				(command.type === 'create-rectangle' ||
@@ -277,7 +394,7 @@ export async function assertGeometryPackageScope(
 					command.type === 'create-line' ||
 					command.type === 'create-path') &&
 				command.pageId === pageId &&
-				!shapes.some((shape) => attribute(shape, 'ID') === command.shapeId)
+				!shapeIds.has(command.shapeId)
 			) {
 				// Detached admission context only: planned shapes share their native drawing defaults.
 				const shape = root.ownerDocument!.createElementNS(root.namespaceURI, 'Shape');
@@ -296,6 +413,7 @@ export async function assertGeometryPackageScope(
 					shape.appendChild(node);
 				}
 				shapes.push(shape);
+				shapeIds.add(command.shapeId);
 			}
 		for (const shape of shapes) {
 			check();
@@ -303,26 +421,41 @@ export async function assertGeometryPackageScope(
 			if (!shapeId) continue;
 			// Effective formulas owned solely by a removed instance disappear with that instance.
 			// Other instances and package metadata still undergo reference checks.
-			if (deleting.some((command) => command.pageId === pageId && command.shapeId === shapeId))
-				continue;
+			if (deletingSet.has(`${pageId}\0${shapeId}`)) continue;
 			const local = cells(shape);
 			for (const category of ['FillStyle', 'LineStyle', 'TextStyle']) {
-				const styleId =
-					attribute(shape, category) ??
-					attribute(documentSheet, category) ??
-					(styles.has('0') ? '0' : undefined);
+				const styleId = attribute(shape, category) ?? defaultStyleByCategory.get(category);
 				if (styleId === undefined) continue;
-				for (const [name, node] of inherited(styleId, category)) {
-					const override = local.get(name);
+				const entries = relevantInherited(styleId, category);
+				if (!entries.length) continue;
+				for (const entry of entries) {
+					const override = local.get(entry.name);
 					if (override && attribute(override, 'F') !== 'Inh') continue;
 					// The page graph supplies defaults only for truly absent effective cells.
 					// An inherited cache must not be replaced by a synthetic dimension formula.
-					if (depends(pageId, shapeId, name))
+					if (entry.synthetic && depends(pageId, shapeId, entry.name))
 						fail(
 							'EDIT_UNSUPPORTED_PACKAGE_DEPENDENCY',
 							'Affected inherited style cells cannot use synthetic page defaults.',
 						);
-					inspectFormula(node, `inherited ${category} ${styleId}`, pageId, shapeId);
+					if (entry.error !== undefined)
+						fail(
+							'EDIT_UNSUPPORTED_PACKAGE_DEPENDENCY',
+							`Cannot analyze formula in inherited ${category} ${styleId}: ${entry.error}`,
+						);
+					if (entry.analysis) {
+						if (
+							entry.analysis.dynamic ||
+							entry.analysis.references.some((ref) => {
+								const refShapeId = ref.shapeId ?? shapeId;
+								return refShapeId !== undefined && affected(refShapeId, ref.cell, pageId);
+							})
+						)
+							fail(
+								'EDIT_UNSUPPORTED_PACKAGE_DEPENDENCY',
+								`Formula in inherited ${category} ${styleId}, cell ${attribute(entry.node, 'N') ?? entry.node.localName} has affected or unknown dependencies outside editable page cells.`,
+							);
+					}
 				}
 			}
 		}

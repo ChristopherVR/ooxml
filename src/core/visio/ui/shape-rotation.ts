@@ -1,6 +1,7 @@
 import type { VisioEdit } from '../edit';
 import type { VisioPage, VisioShape } from '../model';
 import { visioStencilInstanceShape } from './formatting';
+import { topShapeById } from './page-shape-index';
 /**
  * The model-level scope of local rotation: a shape or group drawn here. A group may hold 2D
  * stencil shapes; each stays an instance of its master and moves with the group as one member.
@@ -13,7 +14,7 @@ export function visioLocalRotationShape(
 	/** Connectors glued to members of the group follow it (core lays them out again). */
 	followGlue = false,
 ): VisioShape | undefined {
-	const shape = page.shapes.find((shape) => shape.id === shapeId);
+	const shape = topShapeById(page, shapeId);
 	if (!shape || shape.hidden) return undefined;
 	const pending = [shape],
 		ids = new Set<string>();

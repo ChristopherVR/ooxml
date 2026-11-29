@@ -7,6 +7,7 @@ import { VisioPackageError } from './package-common';
 import {
 	indexCells,
 	key,
+	parseKey,
 	bound,
 	type VisioCellKey,
 	type VisioRecalculationOptions,
@@ -52,7 +53,7 @@ export function recalculateVisioCells(
 	const values = new Map<string, VisioFormulaValue>();
 	for (const id of affected) {
 		// The edited text is an input, not a cell with a formula or a cache.
-		if (!cells.has(id) && /,"thetext"]$/.test(id)) continue;
+		if (!cells.has(id) && id.endsWith('\0thetext')) continue;
 		// A cell whose formula cannot run keeps its cache; evaluating it only reports it.
 		if (cells.get(id)?.keepCache && (options.follow ?? true)) {
 			try {
@@ -116,8 +117,8 @@ export function assertVisioShapesUnreferenced(
 		if (removed.get(cell.pageId)?.has(cell.shapeId)) continue;
 		if (
 			cell.dependencies.some((id) => {
-				const parts = JSON.parse(id) as string[];
-				return removed.get(parts[0]!)?.has(parts[1]!) ?? false;
+				const [depPage, depShape] = parseKey(id);
+				return removed.get(depPage)?.has(depShape) ?? false;
 			})
 		) {
 			if (
@@ -179,11 +180,32 @@ export function createVisioDependencyQuery(
 	options: VisioRecalculationOptions = {},
 ): (source: VisioCellKey, targets: readonly VisioCellKey[]) => boolean {
 	const cells = indexCells(roots, { scope: 'affected', ...options });
+	const maxSteps = bound(options.maxSteps, 100_000);
+	let lastTargets: readonly VisioCellKey[] | undefined;
+	let lastWanted: Set<string> | undefined;
 	return (source, targets) => {
-		const wanted = new Set(targets.map(key));
-		const seen = new Set<string>();
-		const pending = [key(source)];
-		const maxSteps = bound(options.maxSteps, 100_000);
+		options.check?.();
+		const startId = key(source);
+		const startItem = cells.get(startId);
+		if (!startItem || startItem.unsafe || startItem.node?.hasAttribute('E')) return false;
+		if (!targets.length) return false;
+		let wanted: Set<string>;
+		if (targets === lastTargets && lastWanted) {
+			wanted = lastWanted;
+		} else {
+			wanted = new Set(targets.map(key));
+			lastTargets = targets;
+			lastWanted = wanted;
+		}
+		if (
+			startItem.formula &&
+			analyzeVisioFormula(startItem.formula, { literalIndirect: true }).unsupportedFunctions.length
+		)
+			return false;
+		if (wanted.has(startId)) return true;
+		if (!startItem.dependencies.length) return false;
+		const seen = new Set<string>([startId]);
+		const pending = [...startItem.dependencies];
 		let found = false;
 		while (pending.length) {
 			options.check?.();

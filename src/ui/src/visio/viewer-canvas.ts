@@ -2,7 +2,7 @@ import type { VisioDocument, VisioPage, VisioShape } from 'ooxml-core/visio';
 import type { ViewerState } from './controller';
 import { compatibilityNotes, compatibilityText } from 'ooxml-core/visio/ui';
 import type { TextSearchResult } from 'ooxml-core/visio/ui';
-import { renderPage } from './render-svg';
+import { renderValidatedPage } from './render-svg';
 import { selectedShape, shapeDetails } from './shape-inspector';
 import { selectionKey } from 'ooxml-core/visio/ui';
 
@@ -22,6 +22,12 @@ export class ViewerCanvas {
 	#warnings: string[] = [];
 	/** The paper and zoom the page was last sized for. */
 	#sized: { svg: SVGSVGElement; zoom: number } | undefined;
+	#svg: SVGSVGElement | null = null;
+	#allShapes: SVGGElement[] = [];
+	#shapesByKey = new Map<string, SVGGElement[]>();
+	#shapesById = new Map<string, SVGGElement>();
+	#markedSelected = new Set<SVGGElement>();
+	#tabStops = new Set<SVGGElement>();
 	#dispose: () => void = () => {};
 	constructor(
 		private readonly viewport: HTMLElement,
@@ -47,6 +53,38 @@ export class ViewerCanvas {
 		this.#revealed = undefined;
 		this.#selection = null;
 		this.#selections = undefined;
+		this.#svg = null;
+		this.#allShapes = [];
+		this.#shapesByKey.clear();
+		this.#shapesById.clear();
+		this.#markedSelected.clear();
+		this.#tabStops.clear();
+	}
+	/** Index rendered shapes once per page redraw so selection updates avoid rescanning the SVG. */
+	#indexRenderedShapes(svg: SVGSVGElement | null, pageId: string): void {
+		this.#svg = svg;
+		this.#allShapes = [];
+		this.#shapesByKey.clear();
+		this.#shapesById.clear();
+		this.#markedSelected.clear();
+		this.#tabStops.clear();
+		if (!svg) return;
+		for (const node of svg.querySelectorAll<SVGGElement>('[data-shape-id]')) {
+			this.#allShapes.push(node);
+			const id = node.dataset.shapeId!;
+			this.#shapesById.set(id, node);
+			const key = selectionKey(
+				{ id, ...(node.dataset.pageId ? { pageId: node.dataset.pageId } : {}) },
+				pageId,
+			);
+			let bucket = this.#shapesByKey.get(key);
+			if (!bucket) {
+				bucket = [];
+				this.#shapesByKey.set(key, bucket);
+			}
+			bucket.push(node);
+			if (node.getAttribute('tabindex') === '0') this.#tabStops.add(node);
+		}
 	}
 	/** The shape holding keyboard focus, so a redraw can hand focus to its replacement. */
 	#focusedShape(): { id: string; pageId: string | undefined } | null {
@@ -60,20 +98,19 @@ export class ViewerCanvas {
 	}
 	/** Focus the redrawn shape, or the canvas when the shape is gone, so the keyboard stays here. */
 	#restoreFocus(focused: { id: string; pageId: string | undefined }): void {
-		const shape = Array.from(this.viewport.querySelectorAll<SVGGElement>('[data-shape-id]')).find(
+		const shape = this.#allShapes.find(
 			(node) => node.dataset.shapeId === focused.id && node.dataset.pageId === focused.pageId,
 		);
-		if (shape) shape.setAttribute('tabindex', '0');
+		if (shape) {
+			shape.setAttribute('tabindex', '0');
+			this.#tabStops.add(shape);
+		}
 		(shape ?? this.viewport).focus({ preventScroll: true });
 	}
 	/** Tell assistive technology what each connector joins, from the page's connections. */
 	#describeConnectors(page: VisioPage): void {
-		const shapes = new Map(
-			Array.from(this.viewport.querySelectorAll<SVGGElement>('[data-shape-id]'), (node) => [
-				node.dataset.shapeId!,
-				node,
-			]),
-		);
+		if (!page.connectors.length) return;
+		const shapes = this.#shapesById;
 		const label = (id: string | undefined) =>
 			id ? shapes.get(id)?.getAttribute('aria-label') : null;
 		const ends = new Map<string, { begin?: string; end?: string }>();
@@ -107,12 +144,13 @@ export class ViewerCanvas {
 			this.#layers = state.layerVisibilityOverrides;
 			this.#warnings = [];
 			if (state.document && page) {
-				const result = renderPage(state.document, page, {
+				const result = renderValidatedPage(state.document, page, {
 					layerVisibilityOverrides: state.layerVisibilityOverrides,
 				});
 				this.#warnings = result.warnings;
 				this.#dispose = result.dispose;
 				this.viewport.replaceChildren(result.svg);
+				this.#indexRenderedShapes(result.svg, page.id);
 				this.#describeConnectors(page);
 			} else {
 				const empty = doc.createElement('div');
@@ -124,6 +162,7 @@ export class ViewerCanvas {
 					'Open a .vsdx or supported .vsd file to start. Files stay in this browser.',
 				);
 				this.viewport.replaceChildren(empty);
+				this.#indexRenderedShapes(null, '');
 			}
 			const notes = compatibilityNotes(state.document?.diagnostics ?? [], this.#warnings);
 			this.notes.replaceChildren(
@@ -135,7 +174,7 @@ export class ViewerCanvas {
 			);
 			this.notesPanel.hidden = !notes.length;
 		}
-		const svg = this.viewport.querySelector<SVGSVGElement>('svg.paper');
+		const svg = this.#svg;
 		// Only a new page or zoom resizes: a custom property write restyles every shape.
 		if (svg && page && (changed || svg !== this.#sized?.svg || state.zoom !== this.#sized.zoom)) {
 			this.#sized = { svg, zoom: state.zoom };
@@ -163,32 +202,66 @@ export class ViewerCanvas {
 			(searchResult && searchResult !== this.#revealed)
 		) {
 			const pageId = state.document?.pages[state.pageIndex]?.id ?? '';
-			const selectedKeys = new Set(state.selectedShapes.map((item) => selectionKey(item, pageId)));
-			for (const shape of this.viewport.querySelectorAll<SVGGElement>('[data-shape-id]')) {
-				const selected = selectedKeys.has(
-					selectionKey(
-						{
-							id: shape.dataset.shapeId!,
-							...(shape.dataset.pageId ? { pageId: shape.dataset.pageId } : {}),
-						},
-						pageId,
-					),
-				);
-				shape.dataset.selected = String(selected);
-				if (
-					selected &&
-					searchResult &&
-					searchResult !== this.#revealed &&
-					shape.dataset.shapeId === searchResult.shapeId &&
-					shape.dataset.pageId === searchResult.pageId
-				) {
-					shape.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-					this.#revealed = searchResult;
-				}
-				if (selection) shape.setAttribute('tabindex', selected ? '0' : '-1');
-				if (shape.getAttribute('role') === 'button')
-					shape.setAttribute('aria-pressed', String(selected));
+			const nextSelected = new Set<SVGGElement>();
+			for (const item of state.selectedShapes) {
+				const bucket = this.#shapesByKey.get(selectionKey(item, pageId));
+				if (bucket) for (const node of bucket) nextSelected.add(node);
 			}
+			if (changed) {
+				if (selection) this.#tabStops.clear();
+				for (const shape of this.#allShapes) {
+					const selected = nextSelected.has(shape);
+					shape.dataset.selected = String(selected);
+					if (
+						selected &&
+						searchResult &&
+						searchResult !== this.#revealed &&
+						shape.dataset.shapeId === searchResult.shapeId &&
+						shape.dataset.pageId === searchResult.pageId
+					) {
+						shape.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+						this.#revealed = searchResult;
+					}
+					if (selection) {
+						shape.setAttribute('tabindex', selected ? '0' : '-1');
+						if (selected) this.#tabStops.add(shape);
+					}
+					if (shape.getAttribute('role') === 'button')
+						shape.setAttribute('aria-pressed', String(selected));
+				}
+			} else {
+				for (const shape of this.#markedSelected) {
+					if (nextSelected.has(shape)) continue;
+					shape.dataset.selected = 'false';
+					if (shape.getAttribute('role') === 'button') shape.setAttribute('aria-pressed', 'false');
+				}
+				if (selection) {
+					for (const shape of this.#tabStops) {
+						if (!nextSelected.has(shape)) shape.setAttribute('tabindex', '-1');
+					}
+					this.#tabStops.clear();
+				}
+				for (const shape of nextSelected) {
+					if (!this.#markedSelected.has(shape)) {
+						shape.dataset.selected = 'true';
+						if (shape.getAttribute('role') === 'button') shape.setAttribute('aria-pressed', 'true');
+					}
+					if (
+						searchResult &&
+						searchResult !== this.#revealed &&
+						shape.dataset.shapeId === searchResult.shapeId &&
+						shape.dataset.pageId === searchResult.pageId
+					) {
+						shape.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+						this.#revealed = searchResult;
+					}
+					if (selection) {
+						shape.setAttribute('tabindex', '0');
+						this.#tabStops.add(shape);
+					}
+				}
+			}
+			this.#markedSelected = nextSelected;
 			const inspected = selectedShape(state.document, selection, state.pageIndex);
 			if (inspected !== this.#inspected) {
 				this.#inspected = inspected;

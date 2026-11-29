@@ -7,7 +7,50 @@ const attribute = new RegExp(
 	`[ \\t\\r\\n]+(${xmlName})[ \\t\\r\\n]*=[ \\t\\r\\n]*(?:"([^"<]*)"|'([^'<]*)')`,
 	'uy',
 );
-const xmlWhitespace = (value: string) => /^[ \t\r\n]*$/.test(value);
+function isXmlSpace(c: number): boolean {
+	return c === 32 || c === 9 || c === 10 || c === 13;
+}
+function isAsciiNameStart(c: number): boolean {
+	return (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 58;
+}
+function isAsciiNameChar(c: number): boolean {
+	return (
+		(c >= 65 && c <= 90) ||
+		(c >= 97 && c <= 122) ||
+		(c >= 48 && c <= 57) ||
+		c === 95 ||
+		c === 58 ||
+		c === 46 ||
+		c === 45
+	);
+}
+function scanTagName(body: string): string | undefined {
+	const len = body.length;
+	if (!len) return undefined;
+	const c0 = body.charCodeAt(0);
+	if (c0 < 128 && isAsciiNameStart(c0)) {
+		let i = 1;
+		while (i < len) {
+			const c = body.charCodeAt(i);
+			if (c < 128) {
+				if (isAsciiNameChar(c)) {
+					i++;
+					continue;
+				}
+				return body.slice(0, i);
+			}
+			return tagName.exec(body)?.[1];
+		}
+		return body;
+	}
+	return tagName.exec(body)?.[1];
+}
+function isXmlWhitespaceFrom(value: string, start: number): boolean {
+	for (let i = start; i < value.length; i++) {
+		if (!isXmlSpace(value.charCodeAt(i))) return false;
+	}
+	return true;
+}
 const reservedNamespaces = new Map([
 	['xml', 'http://www.w3.org/XML/1998/namespace'],
 	['xmlns', 'http://www.w3.org/2000/xmlns/'],
@@ -38,6 +81,11 @@ export function nodeLimitMessage(xml: string, limit: number): string {
  * character of the part (attribute values and text keep slices of it).
  */
 const HEAP = { element: 800, attribute: 240, other: 140, char: 1 } as const;
+const INVALID_ENTITY_RE = /&(?!(?:amp|lt|gt|apos|quot|#\d+|#x[\da-fA-F]+);)/;
+const CHAR_REF_RE = /&#(x[\da-fA-F]+|\d+);/g;
+const DOCTYPE_OR_ENTITY_RE = /<!DOCTYPE|<!ENTITY/i;
+const INVALID_XML_CHARS_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/;
+
 /**
  * Bound DOM construction first and reject the malformed input that tolerant XML parsers repair.
  * With `heap`, the part's estimated heap, `copies` times over, is added to it, or the scan stops
@@ -52,16 +100,15 @@ export function inspectXml(
 	copies = 1,
 ): number {
 	if (xml.length > limits.maxXmlChars) fail('LIMIT_XML', 'XML character limit exceeded');
-	if (
-		/<!DOCTYPE|<!ENTITY/i.test(xml) ||
-		/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/.test(xml)
-	)
+	if (DOCTYPE_OR_ENTITY_RE.test(xml) || INVALID_XML_CHARS_RE.test(xml))
 		fail('INVALID_XML', 'DTD, entities, or invalid XML characters');
-	const stack: { name: string; namespaces: NamespaceScope }[] = [];
+	const stack: { name: string; namespaces: NamespaceScope | undefined }[] = [];
+	const xmlLen = xml.length;
 	let nodes = 0,
 		roots = 0,
-		at = 0;
-	let used = (heap?.used ?? 0) + xml.length * HEAP.char * copies;
+		at = 0,
+		iters = 0;
+	let used = (heap?.used ?? 0) + xmlLen * HEAP.char * copies;
 	if (heap && used > heap.limit) heap.refuse();
 	const node = (cost: number) => {
 		if (++nodes > limits.maxXmlNodes) fail('LIMIT_XML', nodeLimitMessage(xml, limits.maxXmlNodes));
@@ -69,11 +116,11 @@ export function inspectXml(
 	};
 	const text = (value: string) => {
 		if (!value.includes('&')) return;
-		if (/&(?!(?:amp|lt|gt|apos|quot|#\d+|#x[\da-fA-F]+);)/.test(value))
-			fail('INVALID_XML', 'Invalid XML entity reference');
-		for (const match of value.matchAll(/&#(x[\da-fA-F]+|\d+);/g)) {
+		if (INVALID_ENTITY_RE.test(value)) fail('INVALID_XML', 'Invalid XML entity reference');
+		CHAR_REF_RE.lastIndex = 0;
+		for (let match = CHAR_REF_RE.exec(value); match; match = CHAR_REF_RE.exec(value)) {
 			const digits = match[1] ?? '',
-				code = digits.startsWith('x') ? parseInt(digits.slice(1), 16) : Number(digits);
+				code = digits.charCodeAt(0) === 120 ? parseInt(digits.slice(1), 16) : Number(digits);
 			if (
 				!(
 					code === 9 ||
@@ -87,25 +134,27 @@ export function inspectXml(
 				fail('INVALID_XML', 'Invalid XML character reference');
 		}
 	};
-	while (at < xml.length) {
-		check();
-		if (xml[at] !== '<') {
+	while (at < xmlLen) {
+		if ((iters++ & 255) === 0) check();
+		if (xml.charCodeAt(at) !== 60) {
 			const stop = xml.indexOf('<', at),
-				end = stop < 0 ? xml.length : stop,
+				end = stop < 0 ? xmlLen : stop,
 				value = xml.slice(at, end);
-			if ((!stack.length && !xmlWhitespace(value)) || value.includes(']]>'))
+			if ((!stack.length && !isXmlWhitespaceFrom(value, 0)) || value.includes(']]>'))
 				fail('INVALID_XML', 'Text outside XML root or invalid text');
 			text(value);
 			node(HEAP.other);
 			at = end;
 			continue;
 		}
+		const second = xml.charCodeAt(at + 1);
 		const markup =
-			xml.startsWith('<!--', at) || xml.startsWith('<![CDATA[', at) || xml.startsWith('<?', at);
-		node(markup ? HEAP.other : xml[at + 1] === '/' ? 0 : HEAP.element);
+			second === 63 ||
+			(second === 33 && (xml.startsWith('<!--', at) || xml.startsWith('<![CDATA[', at)));
+		node(markup ? HEAP.other : second === 47 ? 0 : HEAP.element);
 		if (markup) {
-			const comment = xml.startsWith('<!--', at),
-				cdata = xml.startsWith('<![CDATA[', at);
+			const comment = second === 33 && xml.startsWith('<!--', at),
+				cdata = second === 33 && !comment;
 			const start = at + (comment ? 4 : cdata ? 9 : 2),
 				token = comment ? '-->' : cdata ? ']]>' : '?>';
 			const end = xml.indexOf(token, start);
@@ -125,50 +174,140 @@ export function inspectXml(
 			continue;
 		}
 		let end = at + 1,
-			quote = '';
-		for (; end < xml.length; end++) {
-			const char = xml[end] ?? '';
+			quote = 0;
+		for (; end < xmlLen; end++) {
+			const c = xml.charCodeAt(end);
 			if (quote) {
-				if (char === quote) quote = '';
-			} else if (char === '"' || char === "'") quote = char;
-			else if (char === '>') break;
+				if (c === quote) quote = 0;
+			} else if (c === 34 || c === 39) quote = c;
+			else if (c === 62) break;
 		}
-		if (end === xml.length) fail('INVALID_XML', 'Unterminated XML tag');
-		let body = xml.slice(at + 1, end);
-		const closing = body.startsWith('/'),
-			empty = body.endsWith('/');
-		if (closing) body = body.slice(1);
-		if (empty) body = body.slice(0, -1);
-		const name = tagName.exec(body)?.[1];
+		if (end === xmlLen) fail('INVALID_XML', 'Unterminated XML tag');
+		let bodyStart = at + 1;
+		let bodyEnd = end;
+		const closing = xml.charCodeAt(bodyStart) === 47;
+		if (closing) bodyStart++;
+		const empty = bodyEnd > bodyStart && xml.charCodeAt(bodyEnd - 1) === 47;
+		if (empty) bodyEnd--;
+		const body = xml.slice(bodyStart, bodyEnd);
+		const name = scanTagName(body);
 		if (!name) fail('INVALID_XML', 'Invalid XML element name');
 		let cursor = name.length;
 		if (closing) {
-			if (empty || !xmlWhitespace(body.slice(cursor)) || stack.pop()?.name !== name)
+			if (empty || !isXmlWhitespaceFrom(body, cursor) || stack.pop()?.name !== name)
 				fail('INVALID_XML', 'Mismatched XML closing tag');
 		} else {
-			const attrs = new Set<string>();
-			const namespaces: NamespaceScope = { bindings: new Map(), parent: stack.at(-1)?.namespaces };
-			while (!xmlWhitespace(body.slice(cursor))) {
-				attribute.lastIndex = cursor;
-				const match = attribute.exec(body);
-				if (!match || attrs.has(match[1] ?? ''))
-					fail('INVALID_XML', 'Malformed or duplicate XML attribute');
-				attrs.add(match[1] ?? '');
-				const value = match[2] ?? match[3] ?? '';
-				text(value);
-				if (match[1]?.startsWith('xmlns:'))
-					namespaces.bindings.set(match[1].slice(6), decodeXmlAttribute(value));
+			const parentNamespaces = stack.length ? stack[stack.length - 1]!.namespaces : undefined;
+			let namespaces = parentNamespaces;
+			let ownBindings: Map<string, string> | undefined;
+			let attr0: string | undefined;
+			let attr1: string | undefined;
+			let attrs: Set<string> | undefined;
+			let hasColon = false;
+			const bodyLen = body.length;
+			while (!isXmlWhitespaceFrom(body, cursor)) {
+				let attrName: string;
+				let value: string;
+				// ASCII fast-path for standard XML attributes; falls back to Unicode regex on non-ASCII names.
+				let p = cursor;
+				let asciiMatched = false;
+				if (p < bodyLen && isXmlSpace(body.charCodeAt(p))) {
+					while (p < bodyLen && isXmlSpace(body.charCodeAt(p))) p++;
+					const nameStart = p;
+					const c0 = p < bodyLen ? body.charCodeAt(p) : 0;
+					if (c0 < 128 && isAsciiNameStart(c0)) {
+						p++;
+						let nonAscii = false;
+						while (p < bodyLen) {
+							const c = body.charCodeAt(p);
+							if (c >= 128) {
+								nonAscii = true;
+								break;
+							}
+							if (isAsciiNameChar(c)) p++;
+							else break;
+						}
+						if (!nonAscii) {
+							const nameEnd = p;
+							while (p < bodyLen && isXmlSpace(body.charCodeAt(p))) p++;
+							if (p < bodyLen && body.charCodeAt(p) === 61) {
+								p++;
+								while (p < bodyLen && isXmlSpace(body.charCodeAt(p))) p++;
+								const q = p < bodyLen ? body.charCodeAt(p) : 0;
+								if (q === 34 || q === 39) {
+									const valStart = ++p;
+									while (p < bodyLen) {
+										const vc = body.charCodeAt(p);
+										if (vc === q) break;
+										if (vc === 60) {
+											p = bodyLen;
+											break;
+										}
+										p++;
+									}
+									if (p < bodyLen) {
+										attrName = body.slice(nameStart, nameEnd);
+										value = body.slice(valStart, p);
+										cursor = p + 1;
+										asciiMatched = true;
+									}
+								}
+							}
+						}
+					}
+				}
+				if (!asciiMatched) {
+					attribute.lastIndex = cursor;
+					const match = attribute.exec(body);
+					if (!match) fail('INVALID_XML', 'Malformed or duplicate XML attribute');
+					attrName = match[1] ?? '';
+					value = match[2] ?? match[3] ?? '';
+					cursor = attribute.lastIndex;
+				}
+				const name = attrName!;
+				const val = value!;
+				if (attrs) {
+					if (attrs.has(name)) fail('INVALID_XML', 'Malformed or duplicate XML attribute');
+					attrs.add(name);
+				} else if (attr0 === undefined) {
+					attr0 = name;
+				} else if (attr1 === undefined) {
+					if (name === attr0) fail('INVALID_XML', 'Malformed or duplicate XML attribute');
+					attr1 = name;
+				} else {
+					if (name === attr0 || name === attr1)
+						fail('INVALID_XML', 'Malformed or duplicate XML attribute');
+					attrs = new Set([attr0, attr1, name]);
+				}
+				text(val);
+				if (name.includes(':')) {
+					hasColon = true;
+					if (name.startsWith('xmlns:')) {
+						if (!ownBindings) {
+							ownBindings = new Map();
+							namespaces = { bindings: ownBindings, parent: parentNamespaces };
+						}
+						ownBindings.set(name.slice(6), decodeXmlAttribute(val));
+					}
+				}
 				node(HEAP.attribute);
-				cursor = attribute.lastIndex;
 			}
-			const expanded = new Set<string>();
-			for (const attr of attrs) {
-				const colon = attr.indexOf(':');
-				const uri = colon < 0 ? '' : lookupNamespace(namespaces, attr.slice(0, colon));
-				if (uri === undefined) fail('INVALID_XML', 'Unbound XML attribute prefix');
-				const key = `${uri}\u0000${attr.slice(colon + 1)}`;
-				if (expanded.has(key)) fail('INVALID_XML', 'Duplicate expanded XML attribute name');
-				expanded.add(key);
+			if (hasColon) {
+				const expanded = new Set<string>();
+				const checkExpanded = (attr: string) => {
+					const colon = attr.indexOf(':');
+					const uri = colon < 0 ? '' : lookupNamespace(namespaces, attr.slice(0, colon));
+					if (uri === undefined) fail('INVALID_XML', 'Unbound XML attribute prefix');
+					const key = `${uri}\u0000${attr.slice(colon + 1)}`;
+					if (expanded.has(key)) fail('INVALID_XML', 'Duplicate expanded XML attribute name');
+					expanded.add(key);
+				};
+				if (attrs) {
+					for (const attr of attrs) checkExpanded(attr);
+				} else {
+					if (attr0 !== undefined) checkExpanded(attr0);
+					if (attr1 !== undefined) checkExpanded(attr1);
+				}
 			}
 			if (!stack.length && ++roots > 1) fail('INVALID_XML', 'Multiple XML roots');
 			if (stack.length + 1 > limits.maxXmlDepth) fail('LIMIT_XML', 'XML depth limit exceeded');
@@ -176,6 +315,7 @@ export function inspectXml(
 		}
 		at = end + 1;
 	}
+	check();
 	if (stack.length || roots !== 1) fail('INVALID_XML', 'Missing or unclosed XML root');
 	if (heap) heap.used = used;
 	return nodes;
@@ -184,7 +324,7 @@ export function inspectXml(
 function inspectDeclaration(value: string, encoding: string): void {
 	const declarations: [string, string][] = [];
 	let cursor = 3;
-	while (!xmlWhitespace(value.slice(cursor))) {
+	while (!isXmlWhitespaceFrom(value, cursor)) {
 		attribute.lastIndex = cursor;
 		const match = attribute.exec(value);
 		if (!match) fail('INVALID_XML', 'Malformed XML declaration');
@@ -222,29 +362,50 @@ export function inspectNamespaces(root: Element, check: () => void): void {
 	const xml = 'http://www.w3.org/XML/1998/namespace';
 	const xmlns = 'http://www.w3.org/2000/xmlns/';
 	const pending: Element[] = [root];
+	let iters = 0;
 	while (pending.length) {
-		check();
+		if ((iters++ & 255) === 0) check();
 		const element = pending.pop();
 		if (!element) break;
 		const attrs = element.attributes;
-		const seen = attrs.length > 1 ? new Set<string>() : undefined;
-		for (let index = 0; index < attrs.length; index++) {
-			const attr = attrs.item(index)!;
-			if (seen) {
-				const key = `${attr.namespaceURI ?? ''}\u0000${attr.localName}`;
-				if (seen.has(key)) fail('INVALID_XML', 'Duplicate expanded XML attribute name');
-				seen.add(key);
+		const len = attrs.length;
+		if (len === 2) {
+			const a0 = attrs.item(0)!;
+			const a1 = attrs.item(1)!;
+			if (a0.localName === a1.localName && (a0.namespaceURI ?? '') === (a1.namespaceURI ?? ''))
+				fail('INVALID_XML', 'Duplicate expanded XML attribute name');
+			for (let index = 0; index < 2; index++) {
+				const attr = index === 0 ? a0 : a1;
+				if (
+					attr.namespaceURI === xmlns &&
+					(attr.name === 'xmlns:xmlns' ||
+						attr.value === xmlns ||
+						(attr.name === 'xmlns:xml' ? attr.value !== xml : attr.value === xml) ||
+						(attr.name !== 'xmlns' && !attr.value))
+				)
+					fail('INVALID_XML', 'Invalid reserved XML namespace binding');
 			}
-			if (
-				attr.namespaceURI === xmlns &&
-				(attr.name === 'xmlns:xmlns' ||
-					attr.value === xmlns ||
-					(attr.name === 'xmlns:xml' ? attr.value !== xml : attr.value === xml) ||
-					(attr.name !== 'xmlns' && !attr.value))
-			)
-				fail('INVALID_XML', 'Invalid reserved XML namespace binding');
+		} else {
+			const seen = len > 2 ? new Set<string>() : undefined;
+			for (let index = 0; index < len; index++) {
+				const attr = attrs.item(index)!;
+				if (seen) {
+					const key = `${attr.namespaceURI ?? ''}\u0000${attr.localName}`;
+					if (seen.has(key)) fail('INVALID_XML', 'Duplicate expanded XML attribute name');
+					seen.add(key);
+				}
+				if (
+					attr.namespaceURI === xmlns &&
+					(attr.name === 'xmlns:xmlns' ||
+						attr.value === xmlns ||
+						(attr.name === 'xmlns:xml' ? attr.value !== xml : attr.value === xml) ||
+						(attr.name !== 'xmlns' && !attr.value))
+				)
+					fail('INVALID_XML', 'Invalid reserved XML namespace binding');
+			}
 		}
 		for (let child = element.firstChild; child; child = child.nextSibling)
 			if (child.nodeType === 1) pending.push(child as Element);
 	}
+	check();
 }

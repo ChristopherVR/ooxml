@@ -21,7 +21,42 @@ import {
 	reportCachedErrors,
 	type RawShape,
 	type Report,
+	type Sheet,
 } from './sheet';
+
+const combinedStyleCache = new WeakMap<ShapeContext, Map<string, Sheet>>();
+function combinedStyleSheet(shape: RawShape, context: ShapeContext): Sheet {
+	const lineId = shape.attributes.get('LineStyle') ?? context.defaultStyles.get('LineStyle');
+	const fillId = shape.attributes.get('FillStyle') ?? context.defaultStyles.get('FillStyle');
+	const textId = shape.attributes.get('TextStyle') ?? context.defaultStyles.get('TextStyle');
+	if (lineId === undefined && fillId === undefined && textId === undefined) return emptySheet();
+	const key = `${lineId ?? ''}\0${fillId ?? ''}\0${textId ?? ''}`;
+	let cache = combinedStyleCache.get(context);
+	const cached = cache?.get(key);
+	if (cached) return cached;
+	let sheet = emptySheet();
+	let cacheable = true;
+	if (lineId !== undefined) {
+		sheet = mergeSheets(sheet, styleSheet(lineId, 'LineStyle', context));
+		if (!context.styleCache.has(`LineStyle:${lineId}`)) cacheable = false;
+	}
+	if (fillId !== undefined) {
+		sheet = mergeSheets(sheet, styleSheet(fillId, 'FillStyle', context));
+		if (!context.styleCache.has(`FillStyle:${fillId}`)) cacheable = false;
+	}
+	if (textId !== undefined) {
+		sheet = mergeSheets(sheet, styleSheet(textId, 'TextStyle', context));
+		if (!context.styleCache.has(`TextStyle:${textId}`)) cacheable = false;
+	}
+	if (cacheable) {
+		if (!cache) {
+			cache = new Map();
+			combinedStyleCache.set(context, cache);
+		}
+		cache.set(key, sheet);
+	}
+	return sheet;
+}
 
 export interface ShapeContext extends StyleContext {
 	metadataBudget: VisioMetadataBudget;
@@ -160,12 +195,7 @@ export function normalizeShapes(
 						);
 				} else report('missing-master', `Master ${masterId} could not be resolved.`);
 			}
-			let sheet = emptySheet();
-			for (const category of ['LineStyle', 'FillStyle', 'TextStyle']) {
-				const id = shape.attributes.get(category) ?? context.defaultStyles.get(category);
-				if (id !== undefined) sheet = mergeSheets(sheet, styleSheet(id, category, context));
-			}
-			sheet = mergeSheets(sheet, shape);
+			let sheet = mergeSheets(combinedStyleSheet(shape, context), shape);
 			reportCachedErrors(sheet, report);
 			sheet = rootThemeSheet(sheet, context.resources, report);
 			const oneD =
@@ -250,13 +280,15 @@ export function normalizeShapes(
 							}
 						: undefined,
 			);
-			if (
-				!geometry.length &&
-				oneD &&
-				![...sheet.sections.values()].some((s) => s.name === 'Geometry')
-			)
+			let hasGeometry = false;
+			for (const s of sheet.sections.values()) {
+				if (s.name === 'Geometry') {
+					hasGeometry = true;
+					break;
+				}
+			}
+			if (!geometry.length && oneD && !hasGeometry)
 				geometry.push({ path: `M 0 0 L ${width} 0`, fill: false, stroke: true });
-			const hasGeometry = [...sheet.sections.values()].some((s) => s.name === 'Geometry');
 			if (
 				!geometry.length &&
 				!hasGeometry &&
