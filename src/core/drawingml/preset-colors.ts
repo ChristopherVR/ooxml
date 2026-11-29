@@ -2,11 +2,8 @@
 // colours a `a:sysClr` names (20.1.10.58, `ST_SystemColorVal`), moved from the pptx area so every
 // format resolves `a:prstClr` and a `a:sysClr` without `lastClr` the same way.
 
-/**
- * Every preset colour by its lower-case name: the long (`darkBlue`) and abbreviated (`dkBlue`)
- * forms and the `Gray`/`Grey` variants. Look a name up lower-cased.
- */
-export const DRAWING_PRESET_COLORS: Record<string, string> = {
+/** The preset colours by their long lower-case name. */
+const LONG_PRESET_COLORS: Record<string, string> = {
 	aliceblue: '#F0F8FF',
 	antiquewhite: '#FAEBD7',
 	aqua: '#00FFFF',
@@ -32,7 +29,6 @@ export const DRAWING_PRESET_COLORS: Record<string, string> = {
 	darkcyan: '#008B8B',
 	darkgoldenrod: '#B8860B',
 	darkgray: '#A9A9A9',
-	darkgrey: '#A9A9A9',
 	darkgreen: '#006400',
 	darkkhaki: '#BDB76B',
 	darkmagenta: '#8B008B',
@@ -44,32 +40,11 @@ export const DRAWING_PRESET_COLORS: Record<string, string> = {
 	darkseagreen: '#8FBC8F',
 	darkslateblue: '#483D8B',
 	darkslategray: '#2F4F4F',
-	darkslategrey: '#2F4F4F',
 	darkturquoise: '#00CED1',
 	darkviolet: '#9400D3',
 	deeppink: '#FF1493',
 	deepskyblue: '#00BFFF',
 	dimgray: '#696969',
-	dimgrey: '#696969',
-	dkblue: '#00008B',
-	dkcyan: '#008B8B',
-	dkgoldenrod: '#B8860B',
-	dkgray: '#A9A9A9',
-	dkgrey: '#A9A9A9',
-	dkgreen: '#006400',
-	dkkhaki: '#BDB76B',
-	dkmagenta: '#8B008B',
-	dkolivegreen: '#556B2F',
-	dkorange: '#FF8C00',
-	dkorchid: '#9932CC',
-	dkred: '#8B0000',
-	dksalmon: '#E9967A',
-	dkseagreen: '#8FBC8F',
-	dkslateblue: '#483D8B',
-	dkslategray: '#2F4F4F',
-	dkslategrey: '#2F4F4F',
-	dkturquoise: '#00CED1',
-	dkviolet: '#9400D3',
 	dodgerblue: '#1E90FF',
 	firebrick: '#B22222',
 	floralwhite: '#FFFAF0',
@@ -80,7 +55,6 @@ export const DRAWING_PRESET_COLORS: Record<string, string> = {
 	gold: '#FFD700',
 	goldenrod: '#DAA520',
 	gray: '#808080',
-	grey: '#808080',
 	green: '#008000',
 	greenyellow: '#ADFF2F',
 	honeydew: '#F0FFF0',
@@ -98,45 +72,19 @@ export const DRAWING_PRESET_COLORS: Record<string, string> = {
 	lightcyan: '#E0FFFF',
 	lightgoldenrodyellow: '#FAFAD2',
 	lightgray: '#D3D3D3',
-	lightgrey: '#D3D3D3',
 	lightgreen: '#90EE90',
 	lightpink: '#FFB6C1',
 	lightsalmon: '#FFA07A',
 	lightseagreen: '#20B2AA',
 	lightskyblue: '#87CEFA',
 	lightslategray: '#778899',
-	lightslategrey: '#778899',
 	lightsteelblue: '#B0C4DE',
 	lightyellow: '#FFFFE0',
 	lime: '#00FF00',
 	limegreen: '#32CD32',
 	linen: '#FAF0E6',
-	ltblue: '#ADD8E6',
-	ltcoral: '#F08080',
-	ltcyan: '#E0FFFF',
-	ltgoldenrodyellow: '#FAFAD2',
-	ltgray: '#D3D3D3',
-	ltgrey: '#D3D3D3',
-	ltgreen: '#90EE90',
-	ltpink: '#FFB6C1',
-	ltsalmon: '#FFA07A',
-	ltseagreen: '#20B2AA',
-	ltskyblue: '#87CEFA',
-	ltslategray: '#778899',
-	ltslategrey: '#778899',
-	ltsteelblue: '#B0C4DE',
-	ltyellow: '#FFFFE0',
 	magenta: '#FF00FF',
 	maroon: '#800000',
-	medaquamarine: '#66CDAA',
-	medblue: '#0000CD',
-	medorchid: '#BA55D3',
-	medpurple: '#9370DB',
-	medseagreen: '#3CB371',
-	medslateblue: '#7B68EE',
-	medspringgreen: '#00FA9A',
-	medturquoise: '#48D1CC',
-	medvioletred: '#C71585',
 	mediumaquamarine: '#66CDAA',
 	mediumblue: '#0000CD',
 	mediumorchid: '#BA55D3',
@@ -182,7 +130,6 @@ export const DRAWING_PRESET_COLORS: Record<string, string> = {
 	skyblue: '#87CEEB',
 	slateblue: '#6A5ACD',
 	slategray: '#708090',
-	slategrey: '#708090',
 	snow: '#FFFAFA',
 	springgreen: '#00FF7F',
 	steelblue: '#4682B4',
@@ -198,6 +145,22 @@ export const DRAWING_PRESET_COLORS: Record<string, string> = {
 	yellow: '#FFFF00',
 	yellowgreen: '#9ACD32',
 };
+
+/**
+ * Every preset colour by its lower-case name: the long (`darkBlue`) and abbreviated (`dkBlue`)
+ * forms and the `Gray`/`Grey` variants. Look a name up lower-cased.
+ */
+export const DRAWING_PRESET_COLORS: Record<string, string> = Object.fromEntries(
+	Object.entries(LONG_PRESET_COLORS).flatMap(([name, hex]) => {
+		const short = name.replace(/^(dark|light|medium)/, (long) =>
+			long === 'dark' ? 'dk' : long === 'light' ? 'lt' : 'med',
+		);
+		// A name repeated by an alias rule maps to the same colour.
+		return [name, short, name.replace('gray', 'grey'), short.replace('gray', 'grey')].map(
+			(key): [string, string] => [key, hex],
+		);
+	}),
+);
 
 /** Default values of the system colours, by their schema name (case as written). */
 export const DRAWING_SYSTEM_COLORS: Record<string, string> = {
