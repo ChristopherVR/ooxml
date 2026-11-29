@@ -3,6 +3,39 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.7.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.7.0) - 2026-11-29
+
+### Features
+
+- **pptx:** Embed the symbol fallback face in saved svg files ([75d10bc](https://github.com/ChristopherVR/ooxml/commit/75d10bc411999aca9e48ece26a5597781317805c))
+
+### Bug Fixes
+
+- **visio:** Measure any text in a host FontFace for TEXTWIDTH ([428fa7c](https://github.com/ChristopherVR/ooxml/commit/428fa7c59d4be457bd16185ecb53b35b38b9d392))
+- **pptx:** Print symbol-font text with the screen's unicode fallback ([a6000f0](https://github.com/ChristopherVR/ooxml/commit/a6000f0bdc8ce7ec68b53390a95e59ecdd2c00fc))
+- **docx:** Place print layout dot leaders on word's page grid ([ccb9335](https://github.com/ChristopherVR/ooxml/commit/ccb93357c4b43855429992741ba5024f997ed2f1))
+- **docx:** Draw and measure small caps as word does ([4929238](https://github.com/ChristopherVR/ooxml/commit/4929238645bc8602526722d394dccf3ab8f19670))
+- **pptx:** Draw svg export bullets at their own size and colour ([064341d](https://github.com/ChristopherVR/ooxml/commit/064341d627115cdafd6758c4d6f819bac83a94a2))
+- **visio:** Measure shaped text and right-to-left paragraphs like visio ([a552139](https://github.com/ChristopherVR/ooxml/commit/a55213950e89b6f07f7cf7e08f4703f577ec6a50))
+- **docx:** Grid the tab leaders of turned text boxes on the page ([892a674](https://github.com/ChristopherVR/ooxml/commit/892a674025731cd07df0cc4177e7f788642672fc))
+- **pptx:** Draw small caps as powerpoint does ([6fb8268](https://github.com/ChristopherVR/ooxml/commit/6fb8268f7daba6a701f3e80ac96e193d2800fe72))
+- **pptx:** Draw small caps in cells, tabs, ruby and editors ([9e49010](https://github.com/ChristopherVR/ooxml/commit/9e4901056ab39d3d9d880744f4d1b00a69e4a018))
+- **pptx:** Strike and kern small caps as powerpoint does ([5879ef9](https://github.com/ChristopherVR/ooxml/commit/5879ef9c7bbc35029fb2afee01e4ca9b3f42eeb4))
+- **docx:** Turn the text of a rotated text box in the pdf export ([99c97d6](https://github.com/ChristopherVR/ooxml/commit/99c97d63fcbc6987de085d2c5cc412f2f42bc10f))
+- **visio:** Draw small caps as visio does, from the style bit ([aa6d46c](https://github.com/ChristopherVR/ooxml/commit/aa6d46c750a52bdec62199a9c3f50d921c85f3d2))
+- **docx:** Resolve Word merge and PDF export regressions ([16adbee](https://github.com/ChristopherVR/ooxml/commit/16adbeef6d0ccb08e88802958e8614c7944d5203))
+- **docx:** Correct print layout fonts and tracked changes ([c435d25](https://github.com/ChristopherVR/ooxml/commit/c435d254cd858ed2a58fc234889405e6c6918b36))
+
+### Refactor
+
+- **pptx:** Move the built-in table styles into the core ([79b60fb](https://github.com/ChristopherVR/ooxml/commit/79b60fb4f8fa59456c3c8f12f81ac93c43d4ddb4))
+
+### Testing
+
+- **pptx:** Pin the a:buSzPts bullet size to powerpoint 16 ([2d9db27](https://github.com/ChristopherVR/ooxml/commit/2d9db2750b456e57cf9d07d2ae1fa3f344d0a04c))
+- **docx:** Pin small caps with horizontal scaling against Word ([f1328f8](https://github.com/ChristopherVR/ooxml/commit/f1328f85b3a67040a0c6159004751386488bb126))
+- **docx:** Verify exact drawing geometry across Word views ([3bf01a9](https://github.com/ChristopherVR/ooxml/commit/3bf01a9ac4b79dd0aa4cbe68fe41522c1df9ee09))
+
 ## [2.6.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.6.0) - 2026-11-29
 
 ### Features

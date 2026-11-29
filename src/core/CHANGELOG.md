@@ -3,6 +3,62 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.7.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.7.0) - 2026-11-29
+
+### Features
+
+- **docx:** Draw a text font's glyph 0 box when its file is not supplied ([b0891f5](https://github.com/ChristopherVR/ooxml/commit/b0891f5d3b638e511e14212b8f1956b30fee106e))
+
+### Bug Fixes
+
+- **docx:** Give each missing-glyph box its own CID and Unicode value ([9b375b4](https://github.com/ChristopherVR/ooxml/commit/9b375b450673e31394835f4d3de9221e4a3b991a))
+- **docx:** Draw the w:hAnsi range with the run's hAnsi font ([4f1be90](https://github.com/ChristopherVR/ooxml/commit/4f1be90e323b2b306fe3600af6c0cd7ff53df1f3))
+- **docx:** Never draw a Unicode picture equivalent in a symbol font ([91fd46d](https://github.com/ChristopherVR/ooxml/commit/91fd46d1eed48a202b255b992d4a5287bfe3b446))
+- **pptx:** Print symbol-font text with the screen's unicode fallback ([a6000f0](https://github.com/ChristopherVR/ooxml/commit/a6000f0bdc8ce7ec68b53390a95e59ecdd2c00fc))
+- **docx:** Place print layout dot leaders on word's page grid ([ccb9335](https://github.com/ChristopherVR/ooxml/commit/ccb93357c4b43855429992741ba5024f997ed2f1))
+- **docx:** Draw and measure small caps as word does ([4929238](https://github.com/ChristopherVR/ooxml/commit/4929238645bc8602526722d394dccf3ab8f19670))
+- **pptx:** Draw a:sym text in its symbol face in the svg export ([399261a](https://github.com/ChristopherVR/ooxml/commit/399261a69c145433e015644e98fdaec2d42a02c7))
+- **pptx:** Draw svg export bullets at their own size and colour ([064341d](https://github.com/ChristopherVR/ooxml/commit/064341d627115cdafd6758c4d6f819bac83a94a2))
+- **visio:** Measure shaped text and right-to-left paragraphs like visio ([a552139](https://github.com/ChristopherVR/ooxml/commit/a55213950e89b6f07f7cf7e08f4703f577ec6a50))
+- **docx:** Write pdf baselines where word's pdf writer puts each row ([fe1adcf](https://github.com/ChristopherVR/ooxml/commit/fe1adcffa4fc9ad47caff14db8e39a8847458e51))
+- **docx:** Keep the hAnsi font a run inherits when it names an ascii font ([f4b38ca](https://github.com/ChristopherVR/ooxml/commit/f4b38cae1d224527c7657d872399e9e09e51cb46))
+- **docx:** Move centre and decimal tab text left when it would pass the margin ([98658e8](https://github.com/ChristopherVR/ooxml/commit/98658e82b2431e0eb86b405e43970d70a47c7850))
+- **docx:** Grid the tab leaders of turned text boxes on the page ([892a674](https://github.com/ChristopherVR/ooxml/commit/892a674025731cd07df0cc4177e7f788642672fc))
+- **pptx:** Draw small caps as powerpoint does ([6fb8268](https://github.com/ChristopherVR/ooxml/commit/6fb8268f7daba6a701f3e80ac96e193d2800fe72))
+- **pptx:** Draw small caps in cells, tabs, ruby and editors ([9e49010](https://github.com/ChristopherVR/ooxml/commit/9e4901056ab39d3d9d880744f4d1b00a69e4a018))
+- **pptx:** Strike and kern small caps as powerpoint does ([5879ef9](https://github.com/ChristopherVR/ooxml/commit/5879ef9c7bbc35029fb2afee01e4ca9b3f42eeb4))
+- **docx:** Turn the text of a rotated text box in the pdf export ([99c97d6](https://github.com/ChristopherVR/ooxml/commit/99c97d63fcbc6987de085d2c5cc412f2f42bc10f))
+- **docx:** Draw a question mark in the glyph 0 box of calibri, cambria and aptos ([edcf0f6](https://github.com/ChristopherVR/ooxml/commit/edcf0f6ac86e2110fe924c3a05a9bcbef29e94da))
+- **visio:** Draw small caps as visio does, from the style bit ([aa6d46c](https://github.com/ChristopherVR/ooxml/commit/aa6d46c750a52bdec62199a9c3f50d921c85f3d2))
+- **docx:** Write pdf positions in word's 1/3000 inch units ([3557463](https://github.com/ChristopherVR/ooxml/commit/3557463fc652b438845a2b9d7672703b95bffc0d))
+- **docx:** Compress overfull tag lines by word's whole-row rule ([7dd46ba](https://github.com/ChristopherVR/ooxml/commit/7dd46ba93619efb7182133d942edf37b0e55aae5))
+- **docx:** Fill the line from a tab whose text cannot fit moved ([718a8ed](https://github.com/ChristopherVR/ooxml/commit/718a8ed6fef8ed32e44cbb9a90b4fec99a98ada1))
+- **pptx:** Break the svg exporter's import cycle through bullet-list ([296ba82](https://github.com/ChristopherVR/ooxml/commit/296ba82a5e7293d0877318811af636e587cd31e6))
+- **docx:** Match word's pdf baseline, per-glyph advance, and tag compression rules ([dd7aa60](https://github.com/ChristopherVR/ooxml/commit/dd7aa60a3b91658eaf55948cd04c5fbee0c989cc))
+- **docx:** Preserve literal hyphens and mixed-run kerning ([c5e9d63](https://github.com/ChristopherVR/ooxml/commit/c5e9d63f54c4dcc7395857a27d4bc0a2089071eb))
+- **docx:** Resolve Word merge and PDF export regressions ([16adbee](https://github.com/ChristopherVR/ooxml/commit/16adbeef6d0ccb08e88802958e8614c7944d5203))
+- **docx:** Count formatted control ends and use precise PDF character spacing ([726b2ec](https://github.com/ChristopherVR/ooxml/commit/726b2ec849862e56eed66e6f777fa0ecbf6db818))
+- **docx:** Correct print layout fonts and tracked changes ([c435d25](https://github.com/ChristopherVR/ooxml/commit/c435d254cd858ed2a58fc234889405e6c6918b36))
+- **docx:** Preserve content outside repeating merge fields ([2f91349](https://github.com/ChristopherVR/ooxml/commit/2f91349dbc6d3eee7bf3a10a841162fde2329774))
+
+### Performance
+
+- **docx:** Keep the pdf export's default glyph lookup in the lazy chunk ([2475004](https://github.com/ChristopherVR/ooxml/commit/2475004c81f8a3b6450ecc5caf246392c5c9a643))
+- **docx:** Read the line-start page width from the pdf page ([3e2e07c](https://github.com/ChristopherVR/ooxml/commit/3e2e07c58c44a1612a6df205ad5e39078302e40f))
+
+### Refactor
+
+- **drawingml:** Derive the preset colour aliases from the long names ([6e8b24e](https://github.com/ChristopherVR/ooxml/commit/6e8b24ee74039820a57aaa697e3ba73dad2d069f))
+- **pptx:** Move the built-in table styles into the core ([79b60fb](https://github.com/ChristopherVR/ooxml/commit/79b60fb4f8fa59456c3c8f12f81ac93c43d4ddb4))
+- **geometry:** Share the preset shape guide helper ([e9728ed](https://github.com/ChristopherVR/ooxml/commit/e9728ed2d395c3e50ce26327fe25697c43d65a62))
+
+### Testing
+
+- **docx:** Drop an unused import from the small caps tests ([536c915](https://github.com/ChristopherVR/ooxml/commit/536c91538249f98083a8ac1f022424642cfc61c5))
+- **pptx:** Pin the a:buSzPts bullet size to powerpoint 16 ([2d9db27](https://github.com/ChristopherVR/ooxml/commit/2d9db2750b456e57cf9d07d2ae1fa3f344d0a04c))
+- **docx:** Pin small caps with horizontal scaling against Word ([f1328f8](https://github.com/ChristopherVR/ooxml/commit/f1328f85b3a67040a0c6159004751386488bb126))
+- **docx:** Verify exact drawing geometry across Word views ([3bf01a9](https://github.com/ChristopherVR/ooxml/commit/3bf01a9ac4b79dd0aa4cbe68fe41522c1df9ee09))
+
 ## [2.6.3](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.6.3) - 2026-11-29
 
 ### Bug Fixes

@@ -3,6 +3,36 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [4.4.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vanilla-viewer@4.4.0) - 2026-11-29
+
+### Features
+
+- **pptx:** Embed the symbol fallback face in saved svg files ([75d10bc](https://github.com/ChristopherVR/ooxml/commit/75d10bc411999aca9e48ece26a5597781317805c))
+- **docx:** Draw a text font's glyph 0 box when its file is not supplied ([b0891f5](https://github.com/ChristopherVR/ooxml/commit/b0891f5d3b638e511e14212b8f1956b30fee106e))
+
+### Bug Fixes
+
+- **docx:** Give each missing-glyph box its own CID and Unicode value ([9b375b4](https://github.com/ChristopherVR/ooxml/commit/9b375b450673e31394835f4d3de9221e4a3b991a))
+- **pptx:** Print symbol-font text with the screen's unicode fallback ([a6000f0](https://github.com/ChristopherVR/ooxml/commit/a6000f0bdc8ce7ec68b53390a95e59ecdd2c00fc))
+- **pptx:** Draw a:sym text in its symbol face in the svg export ([399261a](https://github.com/ChristopherVR/ooxml/commit/399261a69c145433e015644e98fdaec2d42a02c7))
+- **pptx:** Draw svg export bullets at their own size and colour ([064341d](https://github.com/ChristopherVR/ooxml/commit/064341d627115cdafd6758c4d6f819bac83a94a2))
+- **pptx:** Draw small caps as powerpoint does ([6fb8268](https://github.com/ChristopherVR/ooxml/commit/6fb8268f7daba6a701f3e80ac96e193d2800fe72))
+- **pptx:** Draw small caps in cells, tabs, ruby and editors ([9e49010](https://github.com/ChristopherVR/ooxml/commit/9e4901056ab39d3d9d880744f4d1b00a69e4a018))
+- **pptx:** Strike and kern small caps as powerpoint does ([5879ef9](https://github.com/ChristopherVR/ooxml/commit/5879ef9c7bbc35029fb2afee01e4ca9b3f42eeb4))
+- **visio:** Draw small caps as visio does, from the style bit ([aa6d46c](https://github.com/ChristopherVR/ooxml/commit/aa6d46c750a52bdec62199a9c3f50d921c85f3d2))
+- **pptx:** Break the svg exporter's import cycle through bullet-list ([296ba82](https://github.com/ChristopherVR/ooxml/commit/296ba82a5e7293d0877318811af636e587cd31e6))
+- **docx:** Resolve Word merge and PDF export regressions ([16adbee](https://github.com/ChristopherVR/ooxml/commit/16adbeef6d0ccb08e88802958e8614c7944d5203))
+
+### Refactor
+
+- **drawingml:** Derive the preset colour aliases from the long names ([6e8b24e](https://github.com/ChristopherVR/ooxml/commit/6e8b24ee74039820a57aaa697e3ba73dad2d069f))
+- **pptx:** Move the built-in table styles into the core ([79b60fb](https://github.com/ChristopherVR/ooxml/commit/79b60fb4f8fa59456c3c8f12f81ac93c43d4ddb4))
+- **geometry:** Share the preset shape guide helper ([e9728ed](https://github.com/ChristopherVR/ooxml/commit/e9728ed2d395c3e50ce26327fe25697c43d65a62))
+
+### Testing
+
+- **pptx:** Pin the a:buSzPts bullet size to powerpoint 16 ([2d9db27](https://github.com/ChristopherVR/ooxml/commit/2d9db2750b456e57cf9d07d2ae1fa3f344d0a04c))
+
 ## [4.3.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-vanilla-viewer@4.3.0) - 2026-11-29
 
 ### Features
