@@ -11,7 +11,8 @@
  * get the same treatment.
  */
 
-import { isSymbolEncodedFont, symbolCharToUnicode, symbolTextToUnicode } from 'ooxml-core/text';
+import { symbolMarkerFallback, symbolTextFallback } from 'ooxml-core/text';
+import type { SymbolGlyphProbe } from 'ooxml-core/text';
 
 import type { ParagraphBulletResult } from './bullet-list';
 import type { ParagraphRun } from './paragraph-types';
@@ -19,7 +20,7 @@ import type { RunStyle } from './text-run-style';
 import { withSymbolFallback } from '../../fonts/symbol-fallback';
 
 /** Reports whether `family` really paints `char`, rather than a fallback font. */
-export type SymbolGlyphProbe = (family: string, char: string) => boolean;
+export type { SymbolGlyphProbe };
 
 interface WidthContext {
 	font: string;
@@ -84,25 +85,13 @@ export function displayableSymbolBullet(
 	probe: SymbolGlyphProbe = canvasSymbolGlyphProbe,
 	paragraphFamily?: string,
 ): ParagraphBulletResult | undefined {
-	const family = bullet?.fontFamily;
-	if (!bullet || bullet.isNumbered || bullet.picture || !family || !isSymbolEncodedFont(family)) {
-		return bullet;
-	}
-	const marker = bullet.marker;
-	const glyphs = [...marker].filter((char) => char.trim() !== '');
-	if (glyphs.length === 0 || glyphs.every((char) => probe(family, char))) {
-		return bullet;
-	}
-	// A marker outside the legacy byte and private-use ranges already has a
-	// Unicode meaning. Preserve it and let the browser fall through the font stack.
-	if (glyphs.every((char) => !/[\u0000-\u00ff\p{Co}]/u.test(char))) {
-		return { ...bullet, fontFamily: withSymbolFallback(family) };
-	}
-	return {
-		...bullet,
-		marker: symbolTextToUnicode(family, marker) ?? '\u2022',
-		fontFamily: withSymbolFallback(paragraphFamily ?? 'sans-serif'),
-	};
+	if (!bullet || bullet.isNumbered || bullet.picture) return bullet;
+	// The decision the SVG export makes too (`ooxml-core/text`), with this device's probe.
+	const marker = symbolMarkerFallback(bullet.fontFamily, bullet.marker, probe);
+	if (marker === undefined) return bullet;
+	// A marker already in Unicode keeps its font and falls through the stack.
+	const family = marker === bullet.marker ? bullet.fontFamily : paragraphFamily;
+	return { ...bullet, marker, fontFamily: withSymbolFallback(family ?? 'sans-serif') };
 }
 
 function primaryFamily(fontFamily: unknown): string | undefined {
@@ -128,18 +117,9 @@ function displayablePiece<T extends { text: string; style?: RunStyle }>(
 	probe: SymbolGlyphProbe,
 ): T {
 	const family = primaryFamily(piece.style?.fontFamily ?? inherited);
-	if (!family || !isSymbolEncodedFont(family) || !piece.text) return piece;
-	let changed = false;
-	let text = '';
-	for (const char of piece.text) {
-		const mapped =
-			char.trim() === '' || probe(family, char) ? undefined : symbolCharToUnicode(family, char);
-		// Selection and measurement offsets refer to the source UTF-16 run.
-		const replacement = mapped?.length === char.length ? mapped : undefined;
-		changed ||= replacement !== undefined;
-		text += replacement ?? char;
-	}
-	if (!changed) return piece;
+	// Keeps the run's UTF-16 length: selection and measurement offsets refer to the source run.
+	const text = symbolTextFallback(family, piece.text, probe);
+	if (text === undefined) return piece;
 	return {
 		...piece,
 		text,

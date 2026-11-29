@@ -33,7 +33,8 @@ export function svgTextLines(
 		(content, segment) => {
 			const size = segment.style.fontSize ?? fontSize;
 			const family = segment.style.fontFamily ?? fontFamily;
-			const table = FONT_ADVANCE_TABLES[family] ?? DEFAULT_FONT_ADVANCE_TABLE;
+			// A symbol fallback stack (`svg-symbol-text.ts`) is measured in its first family.
+			const table = FONT_ADVANCE_TABLES[family.split(',')[0]!] ?? DEFAULT_FONT_ADVANCE_TABLE;
 			const measured = measure?.(content, {
 				family,
 				size,

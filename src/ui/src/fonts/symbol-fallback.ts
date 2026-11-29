@@ -1,6 +1,8 @@
+import { SYMBOL_FALLBACK_FAMILY, withSymbolFallbackFamily } from 'ooxml-core/text';
+
 import { SYMBOL_FALLBACK_DATA } from './assets/symbol-fallback-data';
 
-export const SYMBOL_FALLBACK_FAMILY = 'OOXML Noto Symbols';
+export { SYMBOL_FALLBACK_FAMILY };
 const STYLE_ID = 'ooxml-symbol-fallback';
 
 /** Self-contained font data: also collected by the slide image/print exporter. */
@@ -21,12 +23,5 @@ export function withSymbolFallback(family: string): string {
 		sheet.textContent = SYMBOL_FALLBACK_CSS;
 		document.head.appendChild(sheet);
 	}
-	if (family.includes(`"${SYMBOL_FALLBACK_FAMILY}"`)) return family;
-	// Put it before CSS generics: those may already resolve to a system fallback
-	// with a tofu box or an unsuitable emoji presentation on iPadOS.
-	const generic = /(?:^|,\s*)(?:serif|sans-serif|monospace|cursive|fantasy|system-ui)\s*(?:,|$)/u;
-	const at = family.search(generic);
-	const fallback = `"${SYMBOL_FALLBACK_FAMILY}"`;
-	if (at < 0) return `${family}, ${fallback}`;
-	return `${family.slice(0, at)}${at ? ', ' : ''}${fallback}, ${family.slice(at).replace(/^,\s*/u, '')}`;
+	return withSymbolFallbackFamily(family);
 }

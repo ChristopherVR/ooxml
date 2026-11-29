@@ -1,5 +1,5 @@
 /**
- * Headless SVG exporter — converts parsed {@link PptxSlide} data to
+ * Headless SVG exporter: converts parsed {@link PptxSlide} data to
  * SVG XML strings without requiring a browser DOM.
  *
  * All output is generated via string concatenation so the exporter
@@ -12,6 +12,7 @@ import type { PptxElement } from '../core/types/elements';
 import type { PptxSlide, PptxData } from '../core/types/presentation';
 import { wrapSvgImageCrop } from './svg-image-crop';
 import { buildImageEffectsFilter } from './svg-image-effects';
+import { svgSymbolSegments } from './svg-symbol-text';
 import { svgTextLines, type SvgTextMeasurer } from './svg-text-lines';
 import {
 	renderChartSvg,
@@ -166,7 +167,11 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 	const color = style?.color ?? '#000000';
 	const align = style?.align ?? 'left';
 	const segments = svgTextLines(
-		el.textSegments?.length ? el.textSegments : [{ text, style: style ?? {} }],
+		svgSymbolSegments(
+			el.textSegments?.length ? el.textSegments : [{ text, style: style ?? {} }],
+			fontFamily,
+			defaults.defaultFontFamily,
+		),
 		style?.textWrap === 'none' ? Number.POSITIVE_INFINITY : Math.max(1, el.width - 8),
 		fontSize,
 		fontFamily,
@@ -319,7 +324,7 @@ function renderImageElement(el: PptxElement, ctx: RenderContext): string {
 
 	const imageData = el.imageData;
 	if (!imageData) {
-		// No image data — render placeholder
+		// No image data: render placeholder
 		return (
 			`<rect${attrs({ width: el.width, height: el.height, fill: '#E0E0E0', stroke: '#999', 'stroke-width': 1 })} />` +
 			`<text${attrs({ x: el.width / 2, y: el.height / 2, 'text-anchor': 'middle', 'font-size': 12, fill: '#666' })}>image</text>`

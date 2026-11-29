@@ -1,4 +1,28 @@
+import { dirname, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { defineConfig, type Options } from 'tsup';
+
+const coreRoot = dirname(fileURLToPath(import.meta.url));
+/** Shared areas the pptx bundle imports by their published entry (`../../text` in the source). */
+const SHARED_ENTRIES = new Set(['text', 'text/index']);
+
+/**
+ * A pptx file that imports a shared area's entry (not one of its files) gets it as
+ * `ooxml-core/<area>`, so a host that also loads that entry (`ooxml-ui` draws text with
+ * `ooxml-core/text`) loads one copy, not a second one inside the pptx bundle.
+ */
+const sharedEntries: NonNullable<Options['esbuildPlugins']>[number] = {
+	name: 'shared-entries',
+	setup(build) {
+		build.onResolve({ filter: /^\./ }, (args) => {
+			const area = relative(coreRoot, resolve(args.resolveDir, args.path)).split(sep).join('/');
+			return SHARED_ENTRIES.has(area)
+				? { path: `ooxml-core/${area.replace(/\/index$/, '')}`, external: true }
+				: undefined;
+		});
+	},
+};
 
 // The pptx area is bundled separately from the tsc build of the other areas: consumers
 // (pptx-viewer-core and the CLI `bin`) need dual ESM/CJS output with the legacy Office codecs
@@ -68,6 +92,7 @@ const shared: Options = {
 	treeshake: true,
 	platform: 'neutral',
 	noExternal: [/^@christophervr\/ole2(?:\/|$)/],
+	esbuildPlugins: [sharedEntries],
 };
 
 // The ESM build splits shared code into chunks: without it every subpath entry (for example

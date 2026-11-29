@@ -1,6 +1,7 @@
 import { FONT_SUBSTITUTION_MAP } from './font-substitution-map';
 import { stripFontStyleSuffix } from './font-style-name';
 import { classifyPanose } from './panose';
+import { SYMBOL_FALLBACK_FAMILY } from './symbol-font-names';
 export { FONT_SUBSTITUTION_MAP } from './font-substitution-map';
 export { stripFontStyleSuffix } from './font-style-name';
 export * from './panose';
@@ -132,4 +133,18 @@ function quoteFontName(name: string): string {
 		return trimmed;
 	}
 	return `"${trimmed.replace(/["\\\r\n\f]/g, '')}"`;
+}
+
+/**
+ * `family` (a CSS family list) with the bundled symbol face (`SYMBOL_FALLBACK_FAMILY`) after the
+ * named faces and before the first generic, which may resolve to a system font with a tofu box
+ * or an emoji presentation. Unchanged when it already names that face.
+ */
+export function withSymbolFallbackFamily(family: string): string {
+	const fallback = `"${SYMBOL_FALLBACK_FAMILY}"`;
+	if (family.includes(fallback)) return family;
+	const parts = family.split(',').map((part) => part.trim());
+	const at = parts.findIndex((part) => CSS_GENERIC_FAMILIES.has(part.toLowerCase()));
+	parts.splice(at < 0 ? parts.length : at, 0, fallback);
+	return parts.join(', ');
 }

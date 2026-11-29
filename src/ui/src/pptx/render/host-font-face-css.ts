@@ -14,6 +14,8 @@
  * @module render/host-font-face-css
  */
 
+import { SYMBOL_FALLBACK_CSS, SYMBOL_FALLBACK_FAMILY } from '../../fonts/symbol-fallback';
+
 type Source = () => readonly string[];
 
 const host = new Set<Source>();
@@ -26,9 +28,9 @@ const register = (sources: Set<Source>, source: Source) => {
 	};
 };
 
-/** The rules of `sets`, in order, without repeated rules, or `''`. */
-function collect(...sets: Set<Source>[]): string {
-	const rules = new Set<string>();
+/** The rules of `sets` after `first`, in order, without repeated rules, or `''`. */
+function collect(first: readonly string[], ...sets: Set<Source>[]): string {
+	const rules = new Set(first);
 	for (const sources of sets) {
 		for (const source of sources) {
 			for (const rule of source()) {
@@ -54,14 +56,17 @@ export function registerEmbeddedFontFaceCss(source: Source): () => void {
  * contains `<` is dropped, so the text can never close the `<style>` it is placed in.
  */
 export function collectHostFontFaceCss(): string {
-	return collect(host);
+	return collect([], host);
 }
 
 /**
  * The embedded fonts of the open decks, then the host fonts (which win for the same face, as
  * they do on the page), as {@link collectHostFontFaceCss} gives them: what a printed document
- * needs to draw the slides in the faces the page shows.
+ * needs to draw the slides in the faces the page shows. When one of `pages` (the printed slide
+ * SVGs) names the bundled symbol face, which the SVG export gives symbol-font text, its rule
+ * (about 100 KB) comes first; a deck without symbol text does not carry it.
  */
-export function collectPrintFontFaceCss(): string {
-	return collect(embedded, host);
+export function collectPrintFontFaceCss(pages: readonly string[] = []): string {
+	const symbols = pages.some((page) => page.includes(SYMBOL_FALLBACK_FAMILY));
+	return collect(symbols ? [SYMBOL_FALLBACK_CSS] : [], embedded, host);
 }

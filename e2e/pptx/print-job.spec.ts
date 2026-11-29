@@ -20,6 +20,7 @@ import type { Page } from '@playwright/test';
 import { PptxHandler } from 'pptx-viewer-core';
 
 import { fixture, loadDeck, ribbon, SAMPLE_DECK } from './support/deck';
+import { writeSymbolBulletDeck } from './support/symbol-bullet-deck';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -97,6 +98,34 @@ test.describe('print job', () => {
 			'one vector page per visible slide',
 		).toHaveLength(expected);
 		expect(html, 'no slide printed as a captured image').not.toMatch(/class="slide-img"/u);
+		expect(html, 'a deck without symbol text carries no symbol face').not.toContain(
+			'OOXML Noto Symbols',
+		);
+	});
+
+	test('prints Wingdings bullets as Unicode symbols in the bundled symbol face', async ({
+		page,
+	}, testInfo) => {
+		await page.context().addInitScript(() => {
+			window.print = () => {};
+		});
+		// A device without Wingdings prints the literal characters (`§` for the square) unless the
+		// vector pages translate them as the screen does and carry the face that draws them.
+		await loadDeck(page, await writeSymbolBulletDeck(testInfo.outputPath('symbols.pptx')));
+
+		const html = await confirmAndReadPrintDocument(page);
+
+		const first = html.split(/class="print-slide-page"/u)[1] ?? '';
+		for (const marker of ['▪', '❑', '❖', '➢', '✔']) expect(first).toContain(marker);
+		expect(first, 'no Wingdings code printed as text').not.toMatch(/[§ü]/u);
+		expect(first, 'the markers name the bundled symbol face').toMatch(
+			/font-family="Georgia, (?:&quot;|")OOXML Noto Symbols(?:&quot;|")"/u,
+		);
+		const rules = [
+			...html.matchAll(/@font-face\s*\{[^}]*font-family: "OOXML Noto Symbols";[^}]*\}/gu),
+		];
+		expect(rules.length, 'one rule for the bundled symbol face').toBe(1);
+		expect(rules[0]?.[0]).toContain('src: url("data:font/woff2;base64,');
 	});
 
 	test("carries the deck's embedded fonts into the vector print document", async ({ page }) => {

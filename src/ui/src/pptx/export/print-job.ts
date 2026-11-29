@@ -240,14 +240,15 @@ export function buildOutlinePrintJobDocument(
  * slide in plan order. Frame Slides draws a border inside each slide. The
  * document is printed in another frame or window, which does not see the
  * page's fonts, so it carries `fontFaceCss` (default: the open decks' embedded
- * fonts and the viewers' host fonts, `collectPrintFontFaceCss`).
+ * fonts, the viewers' host fonts and, when a page names it, the bundled symbol
+ * face, `collectPrintFontFaceCss`).
  */
 export function buildVectorPrintJobDocument(
 	plan: PrintJobPlan,
 	title: string,
 	svgs: readonly string[],
 	size: PrintJobSlideSize,
-	fontFaceCss: string = collectPrintFontFaceCss(),
+	fontFaceCss: string = collectPrintFontFaceCss(svgs),
 ): string {
 	const pages = plan.settings.frameSlides
 		? svgs.map((svg) => frameSlideSvg(svg, size.width, size.height))

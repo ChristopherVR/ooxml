@@ -37,3 +37,9 @@ export function isLikelySymbolFont(family: string | undefined): boolean {
 		normaliseFamily(family),
 	);
 }
+
+/**
+ * The bundled face a renderer names after the Unicode equivalents of symbol-font text where the
+ * font is missing (`symbol-fallback.ts`); `ooxml-ui` ships it as an inline `@font-face` rule.
+ */
+export const SYMBOL_FALLBACK_FAMILY = 'OOXML Noto Symbols';
