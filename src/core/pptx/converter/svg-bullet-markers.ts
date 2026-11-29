@@ -1,5 +1,5 @@
 import type { TextSegment } from '../core/types/text';
-import { bulletMarkerFontSize } from '../editor/render/bullet-list';
+import { bulletMarkerFontSize } from '../editor/render/bullet-marker-size';
 
 /** Whether `segment` is the marker the loader writes in front of a bulleted paragraph. */
 function isMarker(segment: TextSegment): boolean {
