@@ -1,7 +1,8 @@
 /**
  * Subset a TrueType font to a list of glyphs. The listed glyphs become glyph ids 1..n in the
- * order given (id 0 stays `.notdef`), so a PDF can address them by sequential CIDs; glyphs
- * that composite outlines reference are appended after them with their ids rewritten.
+ * order given (id 0 stays `.notdef`; a 0 in the list adds a copy of it), so a PDF can address
+ * them by sequential CIDs; glyphs that composite outlines reference are appended after them
+ * with their ids rewritten.
  * Hinting programs (`cvt `, `fpgm`, `prep`) are dropped: PDF viewers rasterise unhinted and the
  * tables are most of a small subset's size. DOM-free.
  */
@@ -42,7 +43,11 @@ export function subsetTrueType(font: TrueTypeFont, used: readonly number[]): Tru
 		mapped.set(glyph, glyphs.length);
 		glyphs.push(glyph);
 	};
-	for (const glyph of used) add(glyph);
+	// Each 0 in the list is a copy of .notdef of its own (a CID for one missing character).
+	for (const glyph of used) {
+		if (glyph) add(glyph);
+		else glyphs.push(0);
+	}
 	// Close over composite components; the list grows while it is walked.
 	for (let index = 1; index < glyphs.length; index++)
 		for (const part of components(font.outline(glyphs[index]!))) add(part.glyph);

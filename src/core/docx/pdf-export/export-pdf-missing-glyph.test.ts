@@ -101,8 +101,8 @@ describe('PDF export of a symbol code without a glyph', () => {
 		const font = syntheticTrueType([[0xf041, 1]], 0);
 		const pdf = await content(paragraph('F07F'), [{ family: 'Symbol', data: font }]);
 		expect(pdf).not.toContain('f*');
-		// Glyph 0 (.notdef) is written with the font as CID 0, the subset's glyph 0, as Word does.
-		expect(pdf).toMatch(/BT \/E0 [\d.]+ Tf[^\n]*\[<0000>/);
+		// Glyph 0 (.notdef) is written with the font under a CID of its own, which the ToUnicode map gives to the character (#447).
+		expect(pdf).toMatch(/BT \/E0 [\d.]+ Tf[^\n]*\[<0001>/);
 	});
 });
 
@@ -146,12 +146,13 @@ describe('PDF export of text a font has no glyph for (#430)', () => {
 	const privateUse = String.fromCharCode(0xf028);
 	const arrowhead = String.fromCharCode(0x2b9a);
 
-	it('writes glyph 0 as CID 0 and the glyphs after it with their own CIDs', async () => {
+	it('writes glyph 0 under a CID of its own and the glyphs after it under theirs', async () => {
 		// Glyph 0 took CID 1, which the subset gives to the next glyph used: the box was drawn as
-		// "A", "A" as "B", and every advance after it was the next glyph's.
+		// "A", "A" as "B", and every advance after it was the next glyph's. Now the box has CID 1
+		// (a copy of glyph 0 in the subset), so "A" and "B" keep CIDs 2 and 3.
 		const pdf = await content(run('Calibri', `${privateUse}AB`), [font('Calibri')]);
 		const array = /BT \/E0 [\d.]+ Tf[^[]*\[([^\]]*)\] TJ/.exec(pdf)![1]!;
-		expect((array.match(/<[0-9a-f]+>/g) ?? []).join('').replace(/[<>]/g, '')).toBe('000000010002');
+		expect((array.match(/<[0-9a-f]+>/g) ?? []).join('').replace(/[<>]/g, '')).toBe('000100020003');
 	});
 
 	it("draws U+2B9A in Wingdings with the font's own U+F09A glyph, Word's code for it", async () => {

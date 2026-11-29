@@ -126,13 +126,16 @@ export class PdfEmbeddedFont implements PdfCidFont {
 	}
 	/** One glyph as the hex digits of a CID, standing for `char` in the ToUnicode map. */
 	encodeGlyph(glyph: number, char: string): string {
-		// Glyph 0 stays CID 0, the subset's own glyph 0 (Word's PDFs write a missing glyph so).
-		let cid = glyph ? this.#cids.get(glyph) : 0;
+		// Each character drawn with glyph 0 (the missing-glyph box) has a CID of its own, as in Word's
+		// PDFs: the ToUnicode map gives the character, the subset a copy of glyph 0 there.
+		const code = char === ' ' ? 32 : char.codePointAt(0)!;
+		const key = glyph || -code - 1;
+		let cid = this.#cids.get(key);
 		if (cid === undefined) {
 			cid = this.#used.length + 1;
-			this.#cids.set(glyph, cid);
+			this.#cids.set(key, cid);
 			this.#used.push(glyph);
-			this.#codes.push(char === ' ' ? 32 : char.codePointAt(0)!);
+			this.#codes.push(code);
 		}
 		return cid.toString(16).padStart(4, '0');
 	}
