@@ -66,6 +66,26 @@ it('paints charts in a deck loaded from its package', async () => {
 	expect(page.images).toEqual([]);
 });
 
+it('reports a video with no poster while keeping the rest of the slide', async () => {
+	const first = slide(1, 'Text beside the video');
+	first.elements.push({
+		type: 'media',
+		id: 'video',
+		mediaType: 'video',
+		mediaPath: 'media/video.mp4',
+		x: 100,
+		y: 100,
+		width: 50,
+		height: 50,
+	});
+	const { bytes, report } = await exportPptxPdf({ slides: [first], width: 960, height: 540 });
+	expect(report.omitted).toEqual([
+		{ kind: 'media', reason: 'Only a placeholder was available.', slides: [1] },
+	]);
+	const page = await (await openPdf(bytes)).page(0);
+	expect(page.spans.map((span) => span.text).join(' ')).toContain('Text beside the video');
+});
+
 it('exports notes and packs slides into handout pages without rasterising them', async () => {
 	const data: PptxData = {
 		width: 960,

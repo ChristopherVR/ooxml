@@ -50,6 +50,8 @@ export interface SvgExportOptions {
 	measureText?: SvgTextMeasurer;
 	/** Convert text box font sizes from points to CSS pixels for a physical-size export. */
 	physicalTextSize?: boolean;
+	/** Reports any element whose drawing falls back to a placeholder. */
+	onPlaceholder?: (kind: PptxElement['type']) => void;
 }
 
 // ────────────────────────────────────────────────────────────────────
@@ -90,6 +92,7 @@ function resolveDefaults(opts?: SvgExportOptions) {
 		defaultFontSize: opts?.defaultFontSize ?? 18,
 		measureText: opts?.measureText,
 		physicalTextSize: opts?.physicalTextSize === true,
+		onPlaceholder: opts?.onPlaceholder,
 	};
 }
 
@@ -169,7 +172,8 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 
 	const style = el.textStyle;
 	const fontFamily = style?.fontFamily ?? defaults.defaultFontFamily;
-	const fitScale = style?.autoFitMode === 'normal' ? (style.autoFitFontScale ?? 1) : 1;
+	const fitted = defaults.physicalTextSize && style?.autoFitMode === 'normal';
+	const fitScale = fitted ? (style.autoFitFontScale ?? 1) : 1;
 	const fontScale = fitScale * (defaults.physicalTextSize ? 96 / 72 : 1);
 	const fontSize = (style?.fontSize ?? defaults.defaultFontSize) * fontScale;
 	const color = style?.color ?? '#000000';
@@ -177,8 +181,7 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 	const left = defaults.physicalTextSize ? (style?.bodyInsetLeft ?? 4) : 4;
 	const right = defaults.physicalTextSize ? (style?.bodyInsetRight ?? 4) : 4;
 	const top = defaults.physicalTextSize ? (style?.bodyInsetTop ?? 0) : 0;
-	const lineSpacing =
-		style?.autoFitMode === 'normal' ? 1 - (style.autoFitLineSpacingReduction ?? 0) : 1;
+	const lineSpacing = fitted ? 1 - (style.autoFitLineSpacingReduction ?? 0) : 1;
 	const renderedSegments = el.textSegments?.length
 		? el.textSegments
 		: [{ text, style: style ?? {} }];
@@ -544,7 +547,6 @@ function renderInk(el: PptxElement): string {
 function renderPlaceholder(el: PptxElement): string {
 	return (
 		`<rect${attrs({
-			'data-pptx-placeholder': el.type,
 			width: el.width,
 			height: el.height,
 			fill: '#F5F5F5',
@@ -579,7 +581,7 @@ function renderElement(
 
 	const transform = renderTransform(el);
 	const opacity = el.opacity;
-	let inner = '';
+	let inner: string | null = '';
 
 	switch (el.type) {
 		case 'text':
@@ -612,38 +614,42 @@ function renderElement(
 			break;
 
 		case 'chart':
-			inner = renderChartSvg(el) ?? renderPlaceholder(el);
+			inner = renderChartSvg(el);
 			break;
 
 		case 'smartArt':
-			inner = renderSmartArtSvg(el) ?? renderPlaceholder(el);
+			inner = renderSmartArtSvg(el);
 			break;
 
 		case 'ole':
-			inner = renderOlePreviewSvg(el) ?? renderPlaceholder(el);
+			inner = renderOlePreviewSvg(el);
 			break;
 
 		case 'media':
-			inner = renderMediaPreviewSvg(el) ?? renderPlaceholder(el);
+			inner = renderMediaPreviewSvg(el);
 			break;
 
 		case 'model3d':
-			inner = renderModel3DPreviewSvg(el) ?? renderPlaceholder(el);
+			inner = renderModel3DPreviewSvg(el);
 			break;
 
 		case 'contentPart':
-			inner = renderContentPartSvg(el) ?? renderPlaceholder(el);
+			inner = renderContentPartSvg(el);
 			break;
 
 		case 'zoom':
-			inner = renderZoomPreviewSvg(el) ?? renderPlaceholder(el);
+			inner = renderZoomPreviewSvg(el);
 			break;
 
 		case 'unknown':
-			inner = renderPlaceholder(el);
+			inner = null;
 			break;
 	}
 
+	if (inner === null) {
+		defaults.onPlaceholder?.(el.type);
+		inner = renderPlaceholder(el);
+	}
 	if (!inner) {
 		return '';
 	}

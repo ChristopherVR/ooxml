@@ -119,6 +119,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 					}),
 					measureText: (text, style) => staticPdfText(text, style, fonts).width,
 					physicalTextSize: true,
+					onPlaceholder: (kind) => reportOmitted(kind, 'Only a placeholder was available.', index),
 				}),
 			);
 			if (!svg) {
@@ -128,8 +129,6 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 			if (slide.backgroundGradient || slide.backgroundPattern)
 				notes.add('Some slide background fills use the flat fallback from the SVG renderer.');
 			for (const child of descendantElements(svg)) {
-				const placeholder = child.getAttribute('data-pptx-placeholder');
-				if (placeholder) reportOmitted(placeholder, 'Only a placeholder was available.', index);
 				if (child.getAttribute('data-pptx-element') === 'chart')
 					notes.add('Charts use the static renderer’s simplified plot and axes.');
 			}
