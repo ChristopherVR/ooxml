@@ -96,10 +96,18 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `worker-fonts.test.ts`, `worker-editor.test.ts` and `e2e/visio/host-fonts-textwidth.spec.ts`
       (saved Greek and Cyrillic text resized by a font size edit: 72 pt, the saved size, before;
       291.176 pt, the width the page measures, after, the same as with the bytes).
-- [ ] **P3** Visio's `TEXTWIDTH` and `TEXTHEIGHT` add up each code point's own advance, so text
-      whose shaping changes advances (Arabic joining forms, Indic conjuncts) is measured from its
-      isolated forms, and a right-to-left paragraph is not measured (the saved size is kept).
-      Whether Visio 16 shapes such text in `TEXTWIDTH` has not been recorded.
+- [x] **P3** Visio's `TEXTWIDTH` and `TEXTHEIGHT` of Arabic and Indic text added up each code point's
+      isolated advance (up to 2.9 times too wide), and a right-to-left paragraph was not measured
+      at all (the saved size was kept). Recorded with Visio 16 through COM
+      (`scripts/record-visio-text-shaping.ps1`): `TEXTWIDTH` is the shaped width of the whole run
+      plus one space, and a right-to-left paragraph gives the same `TEXTWIDTH` and `TEXTHEIGHT` as a
+      left-to-right one. The measurer now measures a run of shaped letters whole (canvas bytes, and
+      the page's width for a host `FontFace`), and the core measures right-to-left paragraphs.
+      Evidence: "Visio shapes Arabic and Indic text" in `src/ui/src/visio/text-measurer.test.ts`,
+      `worker-fonts.test.ts`, "a right-to-left paragraph" in `src/core/visio/text-extent.test.ts`
+      and `e2e/visio/host-fonts-textwidth.spec.ts` (Visio's 197.804 and 125.704 pt for Arabic in
+      both directions: 263.6 and 72 pt, the isolated sum and the saved size, before). Shaping
+      scripts other than Arabic and Devanagari follow the same engine but were not recorded.
 - [x] **P2** PowerPoint's vector print left out the deck's embedded fonts: it prints from another
       document, which carried only the host fonts, so embedded faces printed in a substitute.
       Every binding's embedded-fonts sheet now registers its rules for print

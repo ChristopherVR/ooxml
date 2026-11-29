@@ -27,6 +27,35 @@ export const measureFont = (
 const advanceKey = (family: string, bold: boolean, italic: boolean) =>
 	`${family.toLowerCase()}|${bold ? 1 : 0}|${italic ? 1 : 0}`;
 
+/**
+ * The scripts whose letters change shape and advance with their neighbours: Arabic, Syriac and
+ * Thaana (joining forms, the lam-alef ligature), the Indic scripts and Thai and Lao (conjuncts,
+ * reordered vowels), Tibetan, Myanmar and Khmer. Visio shapes these (recorded with Visio 16 for
+ * Arabic in four fonts and Devanagari: `TEXTWIDTH` equals the shaped width of the whole run, not
+ * the sum of its code points' own advances), so a run of them is measured whole.
+ */
+const SHAPED = '\u0600-\u07ff\u0900-\u109f\u1780-\u17ff\ufb50-\ufdff\ufe70-\ufeff';
+/** A run of shaped letters, with the spaces and joiners between them. */
+const SHAPED_RUN = new RegExp(`[${SHAPED}](?:[${SHAPED}\u200c\u200d]|[ ]+(?=[${SHAPED}]))*`, 'gu');
+const hasShaped = (text: string) => new RegExp(`[${SHAPED}]`, 'u').test(text);
+
+/** Whether `unit` is one run of shaped letters ({@link measuredUnits} pieces of several code points). */
+export const isShapedRun = (unit: string) =>
+	new RegExp('^(?:' + SHAPED_RUN.source + ')' + String.fromCharCode(36), 'u').test(unit);
+
+/** What is measured separately: each code point, but a run of shaped letters as one piece. */
+function measuredUnits(text: string): string[] {
+	if (!hasShaped(text)) return [...text];
+	const units: string[] = [];
+	let end = 0;
+	for (const run of text.matchAll(SHAPED_RUN)) {
+		units.push(...text.slice(end, run.index), run[0]);
+		end = run.index + run[0].length;
+	}
+	units.push(...text.slice(end));
+	return units;
+}
+
 /** An advance for a character the page has not measured yet, while the worker finds them all. */
 const PROVISIONAL = 0.5;
 
@@ -48,7 +77,8 @@ export interface BrowserTextMeasurer extends VisioTextMeasurer {
  * families, italics, non-ASCII text). Visio's TEXTWIDTH adds up each code point's own advance
  * (recorded with Visio 16 through its COM automation: no kerning, no ligatures, a combining mark
  * adds its own advance, usually none, and a character outside the BMP one advance), so the text is
- * measured one code point at a time, at the shared reference size and scaled
+ * measured one code point at a time, except a run of shaped letters (Arabic, Indic, ...), which
+ * Visio shapes and which is measured whole, at the shared reference size and scaled
  * (fonts/reference-measure), where hinting and the browser's size rounding no longer show.
  *
  * A canvas silently draws a missing font with a fallback, which would measure a wrong size: a
@@ -117,7 +147,7 @@ export function createCanvasTextMeasurer(
 			if (!widths) store.set(key, (widths = new Map()));
 			let sum = 0;
 			let complete = true;
-			for (const char of text) {
+			for (const char of measuredUnits(text)) {
 				let advance = widths.get(char);
 				if (advance === undefined && reference && !hosted) {
 					advance = reference.widthPerPx(

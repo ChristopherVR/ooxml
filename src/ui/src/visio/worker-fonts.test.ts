@@ -71,6 +71,16 @@ describe('topUpAdvances', () => {
 		expect(tables[0]!.widths['\u{1F600}']).toBeCloseTo(0.6, 9);
 	});
 
+	it('measures a run of shaped letters whole, and still no other longer string', () => {
+		const host = face('Host Face');
+		const { doc } = page([host]);
+		const salam = 'سلام سلام';
+		const tables = topUpAdvances([host], [salam, 'ab', `a${salam}`], doc);
+		// The page's canvas draws every character at 0.6 em here, joined or not.
+		expect(Object.keys(tables[0]!.widths)).toEqual([salam]);
+		expect(tables[0]!.widths[salam]).toBeCloseTo(9 * 0.6, 9);
+	});
+
 	it('refuses a request that is not a bounded list', () => {
 		const host = face('Host Face');
 		const { doc } = page([host]);

@@ -24,13 +24,18 @@ const GREEK_FONT = './fixtures/fonts/NotoSerif-GreekCyrillic.subset.ttf';
 const inch = (name: string, value: number, formula = '') =>
 	`<Cell N="${name}" V="${value}" U="IN"${formula ? ` F="${formula}"` : ''}/>`;
 const point = (name: string, points: number) => `<Cell N="${name}" V="${points / 72}" U="PT"/>`;
+/** Noto Naskh Arabic with the Arabic letters (fixtures/README.md). */
+const ARABIC_FONT = './fixtures/fonts/NotoNaskhArabic-Arabic.subset.ttf';
+/** Arabic "salam" (joined letters) and lam-alef twice (the lam-alef ligature). */
+const SALAM = 'سلام';
+const LAM_ALEF = 'لالا';
 
 /** A shape whose width is the width of its text, in the host's family at 12 pt, 4 pt margins. */
-async function textWidthBox(text = 'Process'): Promise<number[]> {
+async function textWidthBox(text = 'Process', { rtl = false } = {}): Promise<number[]> {
 	const zip = await JSZip.loadAsync(await createVsdxFixture('unused'));
 	zip.file(
 		'visio/pages/page1.xml',
-		`<PageContents xmlns="${NS}"><Shapes><Shape ID="1" Type="Shape">${inch('PinX', 4)}${inch('PinY', 7)}${inch('Width', 1, 'GUARD(TEXTWIDTH(TheText))')}${inch('Height', 0.5)}${inch('LocPinX', 0.5, 'Width*0.5')}${inch('LocPinY', 0.25, 'Height*0.5')}${['LeftMargin', 'RightMargin', 'TopMargin', 'BottomMargin'].map((name) => point(name, 4)).join('')}<Section N="Character"><Row IX="0"><Cell N="Font" V="${FAMILY}"/>${point('Size', 12)}<Cell N="Style" V="0"/></Row></Section><Section N="Geometry" IX="0"><Row T="RelMoveTo" IX="1"><Cell N="X" V="0"/><Cell N="Y" V="0"/></Row><Row T="RelLineTo" IX="2"><Cell N="X" V="1"/><Cell N="Y" V="0"/></Row><Row T="RelLineTo" IX="3"><Cell N="X" V="1"/><Cell N="Y" V="1"/></Row><Row T="RelLineTo" IX="4"><Cell N="X" V="0"/><Cell N="Y" V="1"/></Row><Row T="RelLineTo" IX="5"><Cell N="X" V="0"/><Cell N="Y" V="0"/></Row></Section><Text>${text}</Text></Shape></Shapes></PageContents>`,
+		`<PageContents xmlns="${NS}"><Shapes><Shape ID="1" Type="Shape">${inch('PinX', 4)}${inch('PinY', 7)}${inch('Width', 1, 'GUARD(TEXTWIDTH(TheText))')}${inch('Height', 0.5)}${inch('LocPinX', 0.5, 'Width*0.5')}${inch('LocPinY', 0.25, 'Height*0.5')}${['LeftMargin', 'RightMargin', 'TopMargin', 'BottomMargin'].map((name) => point(name, 4)).join('')}<Section N="Character"><Row IX="0"><Cell N="Font" V="${FAMILY}"/>${point('Size', 12)}<Cell N="Style" V="0"/></Row></Section><Section N="Geometry" IX="0"><Row T="RelMoveTo" IX="1"><Cell N="X" V="0"/><Cell N="Y" V="0"/></Row><Row T="RelLineTo" IX="2"><Cell N="X" V="1"/><Cell N="Y" V="0"/></Row><Row T="RelLineTo" IX="3"><Cell N="X" V="1"/><Cell N="Y" V="1"/></Row><Row T="RelLineTo" IX="4"><Cell N="X" V="0"/><Cell N="Y" V="1"/></Row><Row T="RelLineTo" IX="5"><Cell N="X" V="0"/><Cell N="Y" V="0"/></Row></Section>${rtl ? '<Section N="Paragraph"><Row IX="0"><Cell N="Flags" V="1"/></Row></Section>' : ''}<Text>${rtl ? '<pp IX="0"/>' : ''}${text}</Text></Shape></Shapes></PageContents>`,
 	);
 	return [...(await zip.generateAsync({ type: 'uint8array' }))];
 }
@@ -131,3 +136,40 @@ test('TEXTWIDTH measures saved text outside Latin in a host FontFace (#446)', as
 	expect(Math.abs(face - bytes)).toBeLessThan(0.25);
 	expect(errors).toEqual([]);
 });
+
+/**
+ * Visio 16's own `TEXTWIDTH` (scripts/record-visio-text-shaping.ps1), less the 8 pt margins this
+ * drawing adds: Arabic in Noto Naskh Arabic at 100 pt, with zero margins, the same in a left-to-right
+ * and a right-to-left paragraph. It equals the shaped width of the whole run plus one space for
+ * the paragraph mark; the sum of the isolated letters' advances would be 233.5 pt and 166.6 pt
+ * plus that space.
+ */
+const VISIO_ARABIC = [
+	[SALAM, 197.804],
+	[LAM_ALEF, 125.704],
+] as const;
+
+for (const rtl of [false, true]) {
+	test(`TEXTWIDTH shapes Arabic as Visio does, in a ${rtl ? 'right-to-left' : 'left-to-right'} paragraph`, async ({
+		page,
+	}) => {
+		const errors: string[] = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		await openDemo(page);
+		const viewer = page.locator('visio-viewer');
+		const font = [...(await fontFile(ARABIC_FONT))];
+		for (const [text, visio] of VISIO_ARABIC) {
+			const drawing = await textWidthBox(text, { rtl });
+			const edit = { size: 100 };
+			const args = [viewer, drawing, font] as const;
+			// The family is the fixture's own name, so only the file can measure it.
+			expect(await widthAfterEdit(...args, 'none', edit)).toBeCloseTo(72, 3);
+			const bytes = await widthAfterEdit(...args, 'bytes', edit);
+			expect(bytes).toBeCloseTo(visio + 8, 1);
+			// A FontFace: the page measures the run the worker asks for.
+			const face = await widthAfterEdit(...args, 'face', edit);
+			expect(Math.abs(face - bytes)).toBeLessThan(0.25);
+		}
+		expect(errors).toEqual([]);
+	});
+}

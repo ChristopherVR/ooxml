@@ -219,3 +219,69 @@ describe('runMeasured (#446)', () => {
 		expect(runs).toHaveLength(3);
 	});
 });
+
+describe('Visio shapes Arabic and Indic text (#446)', () => {
+	/**
+	 * A canvas where "Known" is 0.6 em a character, but a run of Arabic letters joins: each letter
+	 * after the first is 0.2 em narrower, as in a cursive font. Recorded with Visio 16, TEXTWIDTH
+	 * of such text equals the whole run's shaped width, not the sum of its letters' own advances
+	 * (scripts/record-visio-text-shaping.ps1: Noto Naskh Arabic, Amiri, Tahoma and Nirmala UI).
+	 */
+	function joining(): MeasureContext & { measured: string[] } {
+		const measured: string[] = [];
+		const context = {
+			font: '',
+			fontKerning: 'auto',
+			measured,
+			measureText(text: string) {
+				measured.push(text);
+				const size = Number(/(\d+)px/.exec(context.font)![1]);
+				const known = context.font.includes('px "Known"');
+				const letters = [...text];
+				const arabic = letters.filter((letter) => /[؀-ۿ]/u.test(letter)).length;
+				const joined = arabic > 1 ? (arabic - 1) * 0.2 : 0;
+				return { width: (letters.length * (known ? 0.6 : 0.5) - joined) * size };
+			},
+		};
+		return context;
+	}
+	const salam = 'سلام';
+
+	it('measures a run of Arabic letters whole, and the Latin around it code point by code point', () => {
+		const context = joining();
+		const measurer = createCanvasTextMeasurer(context);
+		expect(measurer.width(salam, style('Known'))! * 72).toBeCloseTo((4 * 0.6 - 3 * 0.2) * 12, 6);
+		// "ab" then a run with its inner space, then "c": the space between two words belongs to
+		// the run, so the joined width is that of the string as it is drawn.
+		const mixed = `ab ${salam} ${salam}c`;
+		const word = 4 * 0.6 - 3 * 0.2;
+		expect(measurer.width(mixed, style('Known'))! * 72).toBeCloseTo(
+			(4 * 0.6 + (9 * 0.6 - 7 * 0.2)) * 12,
+			6,
+		);
+		expect(word).toBeGreaterThan(0);
+		expect(context.measured).toContain(salam);
+		expect(context.measured).toContain(`${salam} ${salam}`);
+	});
+
+	it('leaves Hebrew and Latin to the code point sum', () => {
+		const context = joining();
+		const measurer = createCanvasTextMeasurer(context);
+		measurer.width('שלום Hello', style('Known'));
+		// No run was measured whole: Hebrew does not join, and Latin never does.
+		const whole = context.measured.filter(
+			(text) => [...text].length > 1 && (/[א-ת]/u.test(text) || text.includes('Hello')),
+		);
+		expect(whole).toEqual([]);
+	});
+
+	it('asks the page for the runs of a host FontFace and measures them whole once it has them', () => {
+		const measurer = createCanvasTextMeasurer(joining(), [
+			{ family: 'Host Face', bold: false, italic: false, widths: { a: 0.5 } },
+		]);
+		expect(measurer.width(`a${salam}`, style('Host Face'))).toBeUndefined();
+		expect([...measurer.missing]).toEqual([salam]);
+		measurer.add([{ family: 'Host Face', bold: false, italic: false, widths: { [salam]: 1.5 } }]);
+		expect(measurer.width(`a${salam}`, style('Host Face'))! * 72).toBeCloseTo(2 * 12, 6);
+	});
+});

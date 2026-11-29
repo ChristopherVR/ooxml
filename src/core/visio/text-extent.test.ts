@@ -94,6 +94,31 @@ describe('TEXTWIDTH and TEXTHEIGHT', () => {
 		expect(visioTextExtents(text('Process', {}, [bullet])).height(1)).toBeUndefined();
 	});
 
+	it('measures and wraps a right-to-left paragraph as a left-to-right one (Visio 16)', () => {
+		// scripts/record-visio-text-shaping.ps1: with Para.Flags 1, TEXTWIDTH and TEXTHEIGHT of the
+		// same text, indents and wrap widths are exactly those of the left-to-right paragraph.
+		const paragraph = (direction: 'ltr' | 'rtl'): VisioParagraph => ({
+			start: 0,
+			end: FOX.length,
+			horizontalAlign: 'left',
+			indentLeft: 0.3,
+			indentRight: 0.1,
+			indentFirst: 0,
+			spaceBefore: 0,
+			spaceAfter: 0,
+			lineSpacing: { kind: 'multiple', value: 1.2 },
+			direction,
+		});
+		const ltr = visioTextExtents(text(FOX, {}, [paragraph('ltr')]));
+		const rtl = visioTextExtents(text(FOX, {}, [paragraph('rtl')]));
+		expect(rtl.width()).toBeDefined();
+		expect(rtl.width()).toBe(ltr.width());
+		for (const wrap of [1.5, 2.5, 4]) {
+			expect(rtl.height(wrap)).toBeDefined();
+			expect(rtl.height(wrap)).toBe(ltr.height(wrap));
+		}
+	});
+
 	it('leaves a line that only just fits undecided', () => {
 		const process = visioTextExtents(text('Process and'));
 		const exact = (process.width()! * 72 - 2.713) / 72; // the text without the paragraph mark

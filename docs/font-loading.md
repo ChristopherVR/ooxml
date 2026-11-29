@@ -96,14 +96,22 @@ What each product does with them:
   characters at a time, twice per edit) and runs the edit again with them, so text in any script
   is measured (`e2e/visio/host-fonts-textwidth.spec.ts`: typed Latin text and saved Greek and
   Cyrillic text both give the width the page measures, from bytes and from a `FontFace`). A
-  character the page cannot measure leaves its shape at the saved size. Both paths measure one
+  character the page cannot measure leaves its shape at the saved size. Latin and other unjoined text is measured one
   code point at a time without kerning, which is what Visio 16's `TEXTWIDTH` adds up
   (`scripts/record-visio-text-codepoints.ps1`, through its COM automation, for Noto Serif and
   DejaVu Sans: kerned pairs such as `AV`, the `fi`, `fl` and `ffi` ligatures, Greek, Cyrillic, a
   decomposed `e` plus U+0301 and a character outside the BMP each equal the sum of the font's
-  own advances per code point, within 0.005 pt at 100 pt). Contextual shaping that changes
-  advances (Arabic joining, Indic conjuncts) is therefore not applied, and right-to-left
-  paragraphs are not measured at all. A URL entry is fetched again by the worker (usually from
+  own advances per code point, within 0.005 pt at 100 pt). Text that is shaped is not: Visio
+  measures a run of Arabic, Syriac, Thaana, Indic, Thai, Lao, Tibetan, Myanmar or Khmer letters
+  (with the spaces between them) as one piece, joining forms, the lam-alef ligature and conjuncts
+  included (`scripts/record-visio-text-shaping.ps1`: Arabic in Noto Naskh Arabic, Amiri and
+  Tahoma and Devanagari in Nirmala UI each equal the browser's shaped width of the run plus one
+  space for the paragraph mark, to 0.01 pt at 100 pt, where the sum of the isolated advances is
+  up to 2.9 times too wide; Hebrew, which does not join, equals the sum). The measurer does the
+  same: a run is measured whole by the canvas (bytes), or by the page for a `FontFace` (the worker
+  asks for the run as it asks for a character). A right-to-left paragraph (`Para.Flags` 1) is
+  measured and wrapped like a left-to-right one: Visio returns the same `TEXTWIDTH` and
+  `TEXTHEIGHT` for both, with and without indents. Kerning stays off (the recorded rows match with or without it). A URL entry is fetched again by the worker (usually from
   the HTTP cache), at most `HOST_FONTS_WAIT_MS` per edit.
 - **PowerPoint**: see "Supplied by the host" below.
 

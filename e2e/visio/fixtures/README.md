@@ -23,3 +23,10 @@ U+0020 to U+007E, U+00A0, U+0301, Greek U+0391 to U+03A9 and U+03B1 to U+03C9, a
 U+0410 to U+044F, with `--no-hinting` and the `kern`, `liga`, `ccmp`, `mark` and `mkmk`
 features. `host-fonts-textwidth.spec.ts` supplies it as a host font to measure text outside
 Latin.
+
+`fonts/NotoNaskhArabic-Arabic.subset.ttf` is a subset of Noto Naskh Arabic Regular 2.019 (SIL Open
+Font License 1.1; the Noto Project Authors' copyright is in the file's name table), made with
+fontTools `pyftsubset` from the installed file: U+0020 to U+007E, U+00A0, the Arabic letters U+0621
+to U+064A and the joiners U+200C and U+200D, with `--no-hinting` and every layout feature kept, so
+it joins as the full face does. `host-fonts-textwidth.spec.ts` supplies it as a host font to check
+that Arabic is measured shaped, as Visio 16 does.

@@ -7,9 +7,10 @@
  * - byte and URL entries go as they are, and the worker registers them in its own set
  *   (`createHostFonts` over `self.fonts`), where its OffscreenCanvas measures with them;
  * - a `FontFace` cannot be posted (it is not cloneable) and its bytes cannot be read back, so the
- *   page measures it: each code point's unkerned advance in each style, at the reference size the
- *   worker's measurer uses (`fonts/reference-measure`). The worker adds those advances up, which
- *   is what Visio's TEXTWIDTH does. The request carries printable ASCII, Latin-1, Latin
+ *   page measures it: each code point's unkerned advance in each style, and the width of each run
+ *   of shaped letters (Arabic, Indic, ...), at the reference size the worker's measurer uses
+ *   (`fonts/reference-measure`). The worker adds those advances up, which is what Visio's
+ *   TEXTWIDTH does. The request carries printable ASCII, Latin-1, Latin
  *   Extended-A, common punctuation and every character the edit itself carries; for any other
  *   character the drawing's text needs (saved text, fields, formula results), the worker asks the
  *   page ({@link topUpAdvances}) and runs the edit again (`runMeasured` in `text-measurer.ts`).
@@ -22,7 +23,7 @@ import type { VisioEdit } from 'ooxml-core/visio';
 import type { PdfFontFile } from 'ooxml-core/pdf/write';
 import { isFontFace, keyOf, type FontUrlSource, type HostFont } from '../fonts/host-font-keys';
 import { createReferenceTextMeasurer } from '../fonts/reference-measure';
-import { MAX_TOP_UP, measureFont } from './text-measurer';
+import { isShapedRun, MAX_TOP_UP, measureFont } from './text-measurer';
 
 /** One family and style's advances, per px of font size, by character. */
 export interface FaceAdvances {
@@ -42,6 +43,8 @@ export interface WorkerFonts {
 
 /** At most this many characters are measured per family and style at once. */
 const MAX_CHARACTERS = MAX_TOP_UP;
+/** A run of shaped letters (`measuredUnits`) longer than this is not measured by the page. */
+const MAX_RUN = 256;
 
 const range = (from: number, to: number) =>
 	Array.from({ length: to - from + 1 }, (_, index) => String.fromCodePoint(from + index));
@@ -63,8 +66,9 @@ const familyOf = (face: FontFace) =>
 		.trim();
 
 /**
- * The advances of the loaded `faces` of `doc`'s set for `characters` (one code point each; others
- * are left out), in every style. Empty without a canvas.
+ * The advances of the loaded `faces` of `doc`'s set for `characters` (one code point each, or a
+ * whole run of shaped letters, which Visio measures as one piece), in every style. Empty without
+ * a canvas.
  */
 export function measureFaceAdvances(
 	faces: readonly FontFace[],
@@ -83,7 +87,11 @@ export function measureFaceAdvances(
 	if (!context) return [];
 	const reference = createReferenceTextMeasurer(context);
 	const measured = [...new Set(characters)]
-		.filter((char) => char >= ' ' && [...char].length === 1)
+		.filter(
+			(char) =>
+				char >= ' ' &&
+				([...char].length === 1 || ([...char].length <= MAX_RUN && isShapedRun(char))),
+		)
 		.slice(0, MAX_CHARACTERS);
 	const out: FaceAdvances[] = [];
 	for (const family of families)
