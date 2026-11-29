@@ -192,24 +192,26 @@ export function paginateWorksheet(workbook: Workbook, sheetIndex: number): Print
 			}
 		scale = low;
 	}
+	const manualBreaks = {
+		row: sheetPageBreaks(sheet, 'row').filter((entry) => entry.manual),
+		col: sheetPageBreaks(sheet, 'col').filter((entry) => entry.manual),
+	};
+	// Excel scopes a manual break to the print area when one is set. It divides
+	// this print job whenever it spans the complete orthogonal range.
+	const spansPrintRange = (axis: 'row' | 'col', entry: { min: number; max: number }) => {
+		if (!range) return false;
+		const across = axis === 'row' ? 'col' : 'row';
+		return entry.min <= range.start[across] && entry.max >= range.end[across];
+	};
 	const breaks = (axis: 'row' | 'col') =>
 		new Set(
-			sheetPageBreaks(sheet, axis)
-				.filter(
-					(entry) =>
-						entry.manual &&
-						!fit &&
-						entry.min === 0 &&
-						entry.max === (axis === 'row' ? 16383 : 1048575),
-				)
-				.map((entry) => entry.before),
+			fit
+				? []
+				: manualBreaks[axis]
+						.filter((entry) => spansPrintRange(axis, entry))
+						.map((entry) => entry.before),
 		);
-	if (
-		fit &&
-		[...sheetPageBreaks(sheet, 'row'), ...sheetPageBreaks(sheet, 'col')].some(
-			(entry) => entry.manual,
-		)
-	)
+	if (fit && (manualBreaks.row.length || manualBreaks.col.length))
 		warnings.push('Fit to pages ignores manual page breaks.');
 	const rowChunks = chunks(
 		rows,
@@ -248,11 +250,9 @@ export function paginateWorksheet(workbook: Workbook, sheetIndex: number): Print
 	)
 		warnings.push('Unsupported header/footer codes are preserved but not rendered.');
 	if (
+		range &&
 		(['row', 'col'] as const).some((axis) =>
-			sheetPageBreaks(sheet, axis).some(
-				(entry) =>
-					entry.manual && (entry.min !== 0 || entry.max !== (axis === 'row' ? 16383 : 1048575)),
-			),
+			manualBreaks[axis].some((entry) => !spansPrintRange(axis, entry)),
 		)
 	)
 		warnings.push('Partial page breaks are preserved but not used in preview.');

@@ -56,6 +56,23 @@ it('fits complete rows and columns, ignores manual breaks, and handles hidden di
 	expect(paginateWorksheet(wb, 0).pages).toEqual([]);
 });
 
+it('uses a manual break spanning an explicit print area as Excel writes it', async () => {
+	const { wb, edit } = setup();
+	edit.setPageSetup(0, { printArea: parseRange('A1:B4')! });
+	wb.sheets[0]!.preserved.set('rowBreaks', [
+		'<rowBreaks xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="1" manualBreakCount="1"><brk id="2" max="1" man="1"/></rowBreaks>',
+	]);
+	const read = await loadXlsx(await saveXlsx(wb));
+	const layout = paginateWorksheet(read, 0);
+	expect(layout.pages.map((page) => page.range)).toEqual(['A1:B2', 'A3:B4'].map(parseRange));
+	expect(layout.warnings).toEqual([]);
+
+	createEditSession(read).setPageSetup(0, { printArea: parseRange('A1:C4')! });
+	const wider = paginateWorksheet(read, 0);
+	expect(wider.pages).toHaveLength(1);
+	expect(wider.warnings).toContain('Partial page breaks are preserved but not used in preview.');
+});
+
 it('restores authored and reset breaks with undo and keeps unknown XML and automatic breaks', () => {
 	const { wb, edit } = setup();
 	const sheet = wb.sheets[0]!;
