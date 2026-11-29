@@ -240,3 +240,37 @@ describe('DOCX settings & suppressAutoHyphens end-to-end layout', () => {
 		}
 	});
 });
+
+it('keeps a literal soft hyphen visible and unbreakable in imported text', async () => {
+	const prefix = '0200 alpha beta';
+	const suffix = 'gamma delta epsilon';
+	const body =
+		`<w:p><w:r><w:t>${prefix}${SOFT_HYPHEN}${suffix}</w:t></w:r></w:p>` +
+		`<w:p><w:r><w:t>${prefix}</w:t><w:softHyphen/><w:t>${suffix}</w:t></w:r></w:p>`;
+	const loaded = await loadDocx(await buildDocx(body));
+	const blocks = at(adaptDocumentModel(loaded.model).sections, 0).blocks;
+	const first = at(blocks, 0);
+	const second = at(blocks, 1);
+	if (first.kind !== 'paragraph' || second.kind !== 'paragraph')
+		throw new Error('Expected paragraphs');
+	// Word 16 COM at 118 pt, Courier New 12 pt. Here the same width holds 16 glyphs.
+	expect(allLines(first, 163)).toEqual(['0200 alpha', 'beta-gamma delta', 'epsilon']);
+	expect(allLines(second, 163)).toEqual(['0200 alpha beta-', 'gamma delta', 'epsilon']);
+});
+
+it('round-trips literal and discretionary hyphens in a single edited run', async () => {
+	const loaded = await loadDocx(
+		await buildDocx(
+			`<w:p><w:r><w:t>beta${SOFT_HYPHEN}gamma</w:t><w:softHyphen/><w:t>delta</w:t></w:r></w:p>`,
+		),
+	);
+	const block = at(loaded.model.blocks, 0);
+	if (block.type !== 'paragraph') throw new Error('Expected a paragraph');
+	const run = at(block.runs, 0);
+	expect(run.text).toBe(`beta${SOFT_HYPHEN}gamma${SOFT_HYPHEN}delta`);
+	run.bold = true;
+	const saved = await JSZip.loadAsync(await loaded.save(loaded.model));
+	const xml = await saved.file('word/document.xml')?.async('string');
+	expect(xml).toContain(`<w:t>beta${SOFT_HYPHEN}gamma</w:t><w:softHyphen/><w:t>delta</w:t>`);
+	expect(xml).toContain('<w:b');
+});

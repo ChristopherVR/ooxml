@@ -150,3 +150,49 @@ it('keeps a line at the height of its text when a space in a larger run joins it
 	// A line made only of that space still takes its size.
 	expect(height([sized(' ', 12)])).toBeGreaterThan(height([sized(' ', 11)])!);
 });
+
+it('keeps kerning across a color-only run boundary, as Word does', () => {
+	const kerned: TextMeasurer = {
+		...measurer,
+		widthOf: (text, font) =>
+			text.length * 10 - (font.kerning === 'normal' && text.includes('VA') ? 3 : 0),
+	};
+	const run = { fontFamily: 'Times New Roman', fontSizePt: 12, kerningThresholdPt: 1 };
+	const layouts = [
+		[{ ...run, text: 'VA X' }],
+		[
+			{ ...run, text: 'V' },
+			{ ...run, color: '#ff0000', text: 'A X' },
+		],
+		[
+			{ ...run, text: 'V' },
+			{ ...run, bold: true, text: 'A X' },
+		],
+		[
+			{ ...run, text: 'V' },
+			{ ...run, kerningThresholdPt: 0, text: 'A X' },
+		],
+	].map((runs) =>
+		layoutParagraph(paragraph(runs), 38, kerned, () => {}).lines.map((line) =>
+			line.fragments.map((fragment) => fragment.text).join(''),
+		),
+	);
+	expect(layouts).toEqual([['VA X'], ['VA X'], ['VA', 'X'], ['VA', 'X']]);
+});
+
+it('keeps a kerning pair when a colored word and its following space are in different runs', () => {
+	const kerned: TextMeasurer = {
+		...measurer,
+		widthOf: (text, font) =>
+			text.length * 10 - (font.kerning === 'normal' && text === 'A ' ? 4 : 0),
+	};
+	const run = { fontSizePt: 12, kerningThresholdPt: 1 };
+	const input = paragraph([
+		{ ...run, text: 'A', color: '#ff0000' },
+		{ ...run, text: ' X' },
+	]);
+	const { lines } = layoutParagraph(input, 27, kerned, () => {});
+	expect(lines.map((line) => line.fragments.map((fragment) => fragment.text).join(''))).toEqual([
+		'A X',
+	]);
+});

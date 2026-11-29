@@ -12,6 +12,8 @@ import { placePositionalTab, placeTab } from './tab-stops';
 import {
 	fontOf,
 	pairKerningPx,
+	sameKerningFace,
+	visibleHyphenText,
 	runTextWidth,
 	resolveIndents,
 	tokenizeParagraph,
@@ -24,7 +26,6 @@ import { compressTagLine } from './tag-line-compress';
 import { alignFragments, buildFragments } from './paragraph-fragments';
 import { expectDefined } from '../expect-defined';
 import { effectiveTextScalePercent } from '../simple-types';
-import { stripSoftHyphens } from '../../text/hyphenation';
 import { cachedParagraphLayout } from './paragraph-cache';
 
 // Word 16 mode 15 probes in Courier New, Times New Roman, Arial and Arial Narrow.
@@ -279,31 +280,42 @@ function measureParagraph(
 				: 0;
 	};
 	/**
-	 * Word kerns a pair across a space too (Y and the space, the space and T). The pair counts
-	 * toward the width of the token on its left, as the font's pair adjustment moves the advance of
-	 * the first glyph. Only a word and a space of one run make such a pair.
+	 * Pair adjustments belong to the advance of the glyph on their left. A word can
+	 * kern across a paint-only run boundary, including its pair with a neighboring space.
 	 */
 	const kernAfter = (index: number): number => {
 		const token = tokens[index];
 		const next = tokens[index + 1];
-		if (!token || !next || token.runIndex !== next.runIndex) return 0;
 		if (
-			!(
-				(token.kind === 'word' && next.kind === 'space') ||
-				(token.kind === 'space' && next.kind === 'word')
-			)
+			(token?.kind !== 'word' && token?.kind !== 'space') ||
+			(next?.kind !== 'word' && next?.kind !== 'space')
 		)
 			return 0;
+		const joinsRuns = token.runIndex !== next.runIndex;
+		const joinsWord = joinsRuns && next.kind === 'word' && next.glue === 'word';
+		if (token.kind === next.kind && !joinsWord) return 0;
 		const run = paragraph.runs[token.runIndex];
 		const font = fonts[token.runIndex];
-		if (!run || !font || run.synthetic || run.marker || run.contentControlTag) return 0;
-		const left = [...stripSoftHyphens(token.text)].at(-1);
-		const right = [...stripSoftHyphens(next.text)][0];
-		return (
-			(pairKerningPx(measurer, font, left ?? '', right ?? '') *
-				effectiveTextScalePercent(run.textScalePercent)) /
-			100
-		);
+		if (font?.kerning !== 'normal' || !run || run.synthetic || run.marker || run.contentControlTag)
+			return 0;
+		const scale = effectiveTextScalePercent(run.textScalePercent);
+		if (joinsRuns) {
+			const rightRun = paragraph.runs[next.runIndex];
+			const rightFont = fonts[next.runIndex];
+			if (
+				!rightRun ||
+				rightRun.synthetic ||
+				rightRun.marker ||
+				rightRun.contentControlTag ||
+				!rightFont ||
+				!sameKerningFace(font, rightFont) ||
+				scale !== effectiveTextScalePercent(rightRun.textScalePercent)
+			)
+				return 0;
+		}
+		const left = [...visibleHyphenText(token.text)].at(-1);
+		const right = [...visibleHyphenText(next.text)][0];
+		return (pairKerningPx(measurer, font, left ?? '', right ?? '') * scale) / 100;
 	};
 	const widths = tokens.map((token, index) => tokenWidth(token) + kernAfter(index));
 	const ends = new Set(['tab', 'lineBreak', 'pageBreak', 'columnBreak']);
@@ -736,10 +748,11 @@ function measureParagraph(
 		}
 		if (token.kind === 'space' && placed.length === 0 && !keepLeadingSpaces) continue;
 		if (!placed.length) firstToken = wordPosition(tokenIndex, token);
+		const kernAfterPx = kernAfter(tokenIndex);
 		placed.push({
 			token,
 			widthPx: width,
-			...(kernAfter(tokenIndex) ? { kernAfterPx: kernAfter(tokenIndex) } : {}),
+			...(kernAfterPx ? { kernAfterPx } : {}),
 			...(leader ? { leader } : {}),
 			...(markerFactor ? { xOffsetPx: -width * markerFactor } : {}),
 			...(markerFactor || spacePx ? { advancePx: advance + spacePx } : {}),

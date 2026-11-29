@@ -37,7 +37,13 @@ import { contextualStyleId } from '../contextual-spacing';
 import { effectiveTextScalePercent } from '../simple-types';
 import { kinsokuLanguage } from '../../text/kinsoku';
 import { resolveEastAsiaLanguage } from '../run-language';
-import { symbolOnly, symbolSegments } from '../special-characters';
+import {
+	NON_BREAKING_HYPHEN,
+	SOFT_HYPHEN,
+	symbolOnly,
+	symbolSegments,
+} from '../special-characters';
+import { isLiteralSoftHyphen } from '../literal-soft-hyphens';
 import { allCapsText, smallCapsText } from '../caps-display';
 import { formFieldDisplayText } from '../form-fields';
 import { wordHighlightColors } from '../highlight';
@@ -238,6 +244,7 @@ export function adaptDocumentModel(
 				: shaded
 					? FORM_FIELD_SHADING
 					: undefined;
+		let softHyphen = 0;
 		const text =
 			noteText ??
 			formText ??
@@ -247,7 +254,11 @@ export function adaptDocumentModel(
 					? equation
 						? ''
 						: '[Equation]'
-					: run.text);
+					: run.literalSoftHyphens
+						? run.text.replaceAll(SOFT_HYPHEN, (hyphen) =>
+								isLiteralSoftHyphen(run, softHyphen++) ? NON_BREAKING_HYPHEN : hyphen,
+							)
+						: run.text);
 		const script =
 			formatting.verticalAlign === 'superscript' ||
 			(noteText !== undefined && formatting.verticalAlign === undefined)

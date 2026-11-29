@@ -50,6 +50,8 @@ export interface Revision {
 
 export interface TextRun {
 	text: string;
+	/** Literal U+00AD in text: true for every occurrence, otherwise zero-based U+00AD ordinals. */
+	literalSoftHyphens?: true | readonly number[];
 	/** Run-format history inside an insertion, deletion or move wrapper. */
 	formatRevision?: Revision;
 	/** Complete source properties retained when current formatting contains unsupported OOXML. */

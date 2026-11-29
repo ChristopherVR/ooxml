@@ -898,9 +898,12 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       Multiple spacing below single shrinks the ascent and descent in proportion in Word; Print
       Layout takes it all from above the text. The editing view's CSS line height still splits the
       extra space of multiple spacing above and below the text.
+- [x] **P2** Print Layout distinguishes visible literal U+00AD from discretionary
+      `w:softHyphen` and preserves both encodings when saving edits. Explicit kerning survives a
+      color change within a word or beside a space. Word 16 COM matched all 1,419 line starts in
+      the wrapping probes, including legacy left alignment and modern justification.
 - [ ] **P2** Word's justification near a line's fitting threshold is still approximated. Font
-      substitutions can also shift line breaks. Literal U+00AD in a text run and the discretionary
-      `w:softHyphen` element still share the same representation in Print Layout.
+      substitutions can also shift line breaks.
 - [x] **P2** Tab leaders in a text box with turned text (`w:bodyPr/@vert`): the dots sit on the
       page's grid along the line (cells of the dot advance from the page's top, or from the line's
       end when the text runs up), not on the box's own grid; measured on Word 16 PDFs of `vert`

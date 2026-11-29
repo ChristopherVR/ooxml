@@ -174,6 +174,15 @@ In the 11 pt Arial tagged probe, COM put `Amet` and the wrapped `in` at (45, 63.
 and (45, 157.5). The PDF glyph boxes began at (45, 64.05) and (45, 158.15).
 The bounding-box probe broke at `luctus` at (45, 133.5) in COM and (45, 133.91) in PDF.
 
+The wrap follow-up compared all 1,419 Word COM line starts from 524 generated paragraphs.
+The probes cover legacy left alignment and modern justification, dashes, space runs, field
+results and mixed formatting. Under both modes, Word reserves the width of a hyphen for literal
+U+00AD inside `w:t`. A `w:softHyphen` element draws only at its selected break. Word preserves
+both encodings on save. Times New Roman 12 pt with kerning enabled kept the same break through
+a color-only split at 123 pt, including the pair with the following space. Bold and disabled
+kerning controls wrapped earlier. Tests are in `hyphenation.test.ts`, `advanced-font-layout.test.ts`
+and `ui/run-adapter.test.ts`.
+
 Run the Word export again with `pwsh -File src/core/scripts/docx-layout-reports-word.ps1`.
 
 `generate-line-height-fixtures.py` writes the #391, #393 and #395 documents (`mixed-font-line-height*`, `larger-space-run*`, `symbol-bullet-line-height*`) from the XML those reports quote; the reporter's own files were not available.

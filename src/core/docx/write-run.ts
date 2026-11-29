@@ -20,6 +20,7 @@ import { parseRunPropertiesSnapshot } from './restore-run-format';
 import { parseDirectRunProperties, runPropertyChanged } from './run-properties';
 import { writeFieldFlags } from './field-flags';
 import { writeFormFieldData } from './form-fields';
+import { isLiteralSoftHyphen } from './literal-soft-hyphens';
 import {
 	NON_BREAKING_HYPHEN,
 	SOFT_HYPHEN,
@@ -260,7 +261,7 @@ export function setRunProperties(
 }
 
 /** A run's text as ordinary stretches and the single characters Word stores as elements. */
-function textPieces(run: TextRun): string[] {
+function textPieces(run: TextRun): { text: string; special?: true }[] {
 	const symbol = run.symbol && symbolCharacter(run.symbol.char, run.symbol.font);
 	const special = new Set([
 		'\n',
@@ -269,18 +270,20 @@ function textPieces(run: TextRun): string[] {
 		NON_BREAKING_HYPHEN,
 		...(symbol ? [symbol] : []),
 	]);
-	const pieces: string[] = [];
+	const pieces: { text: string; special?: true }[] = [];
 	let text = '';
+	let softHyphen = 0;
 	for (const character of run.text) {
-		if (!special.has(character)) {
+		const literal = character === SOFT_HYPHEN && isLiteralSoftHyphen(run, softHyphen++);
+		if (literal || !special.has(character)) {
 			text += character;
 			continue;
 		}
-		if (text) pieces.push(text);
-		pieces.push(character);
+		if (text) pieces.push({ text });
+		pieces.push({ text: character, special: true });
 		text = '';
 	}
-	if (text) pieces.push(text);
+	if (text) pieces.push({ text });
 	return pieces;
 }
 
@@ -376,12 +379,13 @@ function writeRunContent(doc: XmlDocument, node: XmlElement, run: TextRun): XmlE
 		node.appendChild(reference);
 		return node;
 	}
-	for (const piece of textPieces(run)) {
-		const special =
-			piece === '\n'
+	for (const { text: piece, special: isSpecial } of textPieces(run)) {
+		const special = isSpecial
+			? piece === '\n'
 				? makeW(doc, 'br')
 				: (specialCharacterElement(doc, run, piece) ??
-					(piece === '\t' ? makeW(doc, 'tab') : undefined));
+					(piece === '\t' ? makeW(doc, 'tab') : undefined))
+			: undefined;
 		if (special) node.appendChild(special);
 		else if (piece) {
 			const text = makeW(doc, 't');

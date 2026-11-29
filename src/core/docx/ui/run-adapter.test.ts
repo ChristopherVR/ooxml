@@ -78,3 +78,17 @@ it('keeps histories and property bases through text and hard-break splits', () =
 	for (const node of runToInlineNodes(run, schema)) appendInlineNode(runs, node);
 	expect(runs).toEqual([run]);
 });
+
+it('preserves literal soft hyphens through a text insertion before a mixed run', () => {
+	const shy = '\u00ad';
+	const run: TextRun = { text: `re${shy}enter${shy}here`, literalSoftHyphens: [1], bold: true };
+	const nodes = runToInlineNodes(run, schema);
+	const content = schema.node('doc', null, [schema.text('Edited ', nodes[0]?.marks), ...nodes]);
+	const result: TextRun[] = [];
+	content.forEach((node) => appendInlineNode(result, node));
+	expect(result).toEqual([
+		{ text: `Edited re${shy}enter`, bold: true },
+		{ text: shy, bold: true, literalSoftHyphens: true },
+		{ text: 'here', bold: true },
+	]);
+});

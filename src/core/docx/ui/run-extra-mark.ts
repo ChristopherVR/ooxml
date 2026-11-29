@@ -37,6 +37,7 @@ export const extraRunFields = [
 	'fontTheme',
 	'symbol',
 	'positionalTab',
+	'literalSoftHyphens',
 ] as const satisfies readonly (keyof TextRun)[];
 
 /**

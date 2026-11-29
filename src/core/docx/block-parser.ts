@@ -23,7 +23,7 @@ import { parseInlineControl, flatBlocks } from './parse-content-control';
 import { parseFieldFlags } from './field-flags';
 import { parseFormField } from './form-fields';
 import { isAnnotationWrapper } from './inline-markers';
-import { runContentText, runPositionalTab, runSymbol } from './special-characters';
+import { runPositionalTab, runSymbol, runTextAndHyphens } from './special-characters';
 import {
 	collectParagraphRuns,
 	type OpenMoves,
@@ -118,11 +118,11 @@ function parseRun(node: XmlElement, revision?: Revision): TextRun {
 			if (type === 'begin' || type === 'separate' || type === 'end') fieldChar = type;
 		}
 	}
-	const text =
+	const payload =
 		breakKind || noteReference || noteMark || fieldChar || fieldCode !== undefined
-			? ''
-			: content.map((child) => runContentText(child) ?? '').join('');
-	const run: TextRun = { text, ...parseDirectRunProperties(props) };
+			? { text: '' }
+			: runTextAndHyphens(content);
+	const run: TextRun = { ...payload, ...parseDirectRunProperties(props) };
 	const symbol = runSymbol(content);
 	if (symbol) run.symbol = symbol;
 	const positionalTab = runPositionalTab(content);

@@ -8,6 +8,8 @@ import { marksForRun } from './run-marks';
 import { inlineRunProperties } from './inline-run-properties';
 import { commentIdsFromNode } from './comment-anchors';
 
+import { SOFT_HYPHEN } from '../special-characters';
+
 /** A note reference's number in document order and its label in the document's number format. */
 export type NoteNumberLookup = (
 	kind: 'footnote' | 'endnote',
@@ -121,6 +123,28 @@ export function runToInlineNodes(
 	if (!run.text) {
 		const point = schema.nodes.commentPoint;
 		return point ? (run.commentIds ?? []).map((id) => point.create({ id })) : [];
+	}
+	// A mark can survive text splits and joins. Keep each literal character in a marked
+	// piece so a mixed run's ordinals never become stale as the user edits the text.
+	if (run.literalSoftHyphens && run.literalSoftHyphens !== true) {
+		const { literalSoftHyphens, ...plain } = run;
+		const nodes: ProseMirrorNode[] = [];
+		const append = (part: TextRun) => nodes.push(...runToInlineNodes(part, schema));
+		const literals = new Set(literalSoftHyphens);
+		let start = 0;
+		let ordinal = 0;
+		for (
+			let at = run.text.indexOf(SOFT_HYPHEN);
+			at !== -1;
+			at = run.text.indexOf(SOFT_HYPHEN, at + 1)
+		) {
+			if (!literals.has(ordinal++)) continue;
+			if (at > start) append({ ...plain, text: run.text.slice(start, at) });
+			append({ ...plain, text: SOFT_HYPHEN, literalSoftHyphens: true });
+			start = at + 1;
+		}
+		if (start < run.text.length) append({ ...plain, text: run.text.slice(start) });
+		return nodes;
 	}
 	const marks = marksForRun(run, schema);
 	const { text: _text, ...format } = run;

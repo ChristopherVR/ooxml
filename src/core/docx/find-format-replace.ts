@@ -15,6 +15,7 @@ import {
 } from './find-format';
 import { replacementParts, type ReplacementPart } from './find-replacement';
 import type { Block, Paragraph, TextRun } from './model';
+import { sliceRunText } from './literal-soft-hyphens';
 
 /** Options for formatted Replace / Replace All over DOCX blocks or a `DocumentModel`. */
 export interface ReplaceFormatOptions extends FindFormatOptions {
@@ -76,6 +77,7 @@ function partToRuns(parts: readonly ReplacementPart[], templateRun: TextRun): Te
 	const baseRun = (): TextRun => {
 		const copy: TextRun = { ...templateRun, text: '' };
 		delete copy.break;
+		delete copy.literalSoftHyphens;
 		return copy;
 	};
 	const pushText = (value: string): void => {
@@ -136,20 +138,18 @@ function splitParagraphRuns(
 		} else if (i > endRunIndex) {
 			after.push(run);
 		} else if (i === startRunIndex && i === endRunIndex) {
-			if (startRunOffset > 0) before.push({ ...run, text: run.text.slice(0, startRunOffset) });
-			const midText = run.text.slice(startRunOffset, endRunOffset);
-			if (midText || run.break === 'page') middle.push({ ...run, text: midText });
-			if (endRunOffset < run.text.length)
-				after.push({ ...run, text: run.text.slice(endRunOffset) });
+			if (startRunOffset > 0) before.push(sliceRunText(run, 0, startRunOffset));
+			const selected = sliceRunText(run, startRunOffset, endRunOffset);
+			if (selected.text || run.break === 'page') middle.push(selected);
+			if (endRunOffset < run.text.length) after.push(sliceRunText(run, endRunOffset));
 		} else if (i === startRunIndex) {
-			if (startRunOffset > 0) before.push({ ...run, text: run.text.slice(0, startRunOffset) });
-			const midText = run.text.slice(startRunOffset);
-			if (midText || run.break === 'page') middle.push({ ...run, text: midText });
+			if (startRunOffset > 0) before.push(sliceRunText(run, 0, startRunOffset));
+			const selected = sliceRunText(run, startRunOffset);
+			if (selected.text || run.break === 'page') middle.push(selected);
 		} else if (i === endRunIndex) {
-			const midText = run.text.slice(0, endRunOffset);
-			if (midText || run.break === 'page') middle.push({ ...run, text: midText });
-			if (endRunOffset < run.text.length)
-				after.push({ ...run, text: run.text.slice(endRunOffset) });
+			const selected = sliceRunText(run, 0, endRunOffset);
+			if (selected.text || run.break === 'page') middle.push(selected);
+			if (endRunOffset < run.text.length) after.push(sliceRunText(run, endRunOffset));
 		} else {
 			middle.push(run);
 		}

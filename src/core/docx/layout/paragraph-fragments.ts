@@ -1,8 +1,7 @@
 import { definedProps } from '../defined-props';
-import { stripSoftHyphens } from '../../text/hyphenation';
+import { visibleHyphenText, type PlacedToken } from './paragraph-tokens';
 import type { LayoutFragment } from './result';
 import type { LayoutParagraph } from './input';
-import type { PlacedToken } from './paragraph-tokens';
 
 export function buildFragments(
 	tokensOnLine: PlacedToken[],
@@ -20,9 +19,9 @@ export function buildFragments(
 		kernAfterPx,
 	} of tokensOnLine) {
 		const run = paragraph.runs[token.runIndex];
-		const text =
-			displayText ??
-			(token.kind === 'word' || token.kind === 'space' ? stripSoftHyphens(token.text) : '');
+		const text = visibleHyphenText(
+			displayText ?? (token.kind === 'word' || token.kind === 'space' ? token.text : ''),
+		);
 		fragments.push({
 			text,
 			xPx: x + (xOffsetPx ?? 0),

@@ -1,4 +1,5 @@
 import { definedProps } from '../defined-props';
+import { NON_BREAKING_HYPHEN } from '../special-characters';
 import { effectiveTextScalePercent } from '../simple-types';
 import type { LayoutFontSpec, TextMeasurer } from './measure';
 import type { LayoutFragment } from './result';
@@ -70,6 +71,29 @@ export function pairKerningPx(
 	);
 }
 
+/** Word paints a nonbreaking hyphen with the same glyph as an ordinary dash. */
+export function visibleHyphenText(text: string): string {
+	const visible = stripSoftHyphens(text);
+	return visible.includes(NON_BREAKING_HYPHEN)
+		? visible.replaceAll(NON_BREAKING_HYPHEN, '-')
+		: visible;
+}
+
+/** Paint-only changes can split a word into runs without changing the face used to kern it. */
+export function sameKerningFace(left: LayoutFontSpec, right: LayoutFontSpec): boolean {
+	return (
+		right.kerning === 'normal' &&
+		left.family === right.family &&
+		left.sizePx === right.sizePx &&
+		Boolean(left.bold) === Boolean(right.bold) &&
+		Boolean(left.italic) === Boolean(right.italic) &&
+		Boolean(left.smallCaps) === Boolean(right.smallCaps) &&
+		left.ligatures === right.ligatures &&
+		left.fallback?.alternate === right.fallback?.alternate &&
+		left.fallback?.generic === right.fallback?.generic
+	);
+}
+
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 /** Word applies additional character spacing after scaling the glyph advances. */
 export function runTextWidth(
@@ -78,7 +102,7 @@ export function runTextWidth(
 	measurer: TextMeasurer,
 	font = fontOf(run),
 ): number {
-	const visible = stripEmojiSelectors(stripSoftHyphens(text));
+	const visible = stripEmojiSelectors(visibleHyphenText(text));
 	let characters = 0;
 	if (run.characterSpacingPx) {
 		for (const _segment of graphemes.segment(visible)) characters++;

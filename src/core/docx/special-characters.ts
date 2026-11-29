@@ -7,6 +7,7 @@ import {
 	isStPTabRelativeTo,
 } from './generated/wml-simple-types';
 import type { TextRun } from './model';
+import { sliceRunText } from './literal-soft-hyphens';
 import { isLikelySymbolFont } from '../text/symbol-font-names';
 import { getW, makeW, named, textContent, type XmlDocument, type XmlElement } from './xml';
 
@@ -41,17 +42,19 @@ export function symbolSegments(run: TextRun): TextRun[] {
 	if (!symbol || symbolOnly(run) || !run.text.includes(symbol)) return [run];
 	const segments: TextRun[] = [];
 	let piece = '';
+	let start = 0;
 	let symbols = false;
 	for (const character of run.text) {
 		const isSymbol = character === symbol;
 		if (piece && isSymbol !== symbols) {
-			segments.push({ ...run, text: piece });
+			segments.push(sliceRunText(run, start, start + piece.length));
+			start += piece.length;
 			piece = '';
 		}
 		piece += character;
 		symbols = isSymbol;
 	}
-	if (piece) segments.push({ ...run, text: piece });
+	if (piece) segments.push(sliceRunText(run, start));
 	return segments;
 }
 
@@ -132,6 +135,27 @@ export function runContentText(child: XmlElement): string | undefined {
 	if (named(child, 'tab')) return '\t';
 	if (named(child, 'br') || named(child, 'cr')) return '\n';
 	return specialCharacterText(child);
+}
+
+/** Read text together with the origin of U+00AD. Word displays literal U+00AD as a hyphen. */
+export function runTextAndHyphens(
+	content: readonly XmlElement[],
+): Pick<TextRun, 'text' | 'literalSoftHyphens'> {
+	let text = '';
+	let count = 0;
+	const literal: number[] = [];
+	for (const child of content) {
+		const part = runContentText(child) ?? '';
+		text += part;
+		for (let at = part.indexOf(SOFT_HYPHEN); at !== -1; at = part.indexOf(SOFT_HYPHEN, at + 1)) {
+			if (named(child, 't') || named(child, 'delText')) literal.push(count);
+			count++;
+		}
+	}
+	return {
+		text,
+		...(literal.length ? { literalSoftHyphens: literal.length === count ? true : literal } : {}),
+	};
 }
 
 function element(doc: XmlDocument, local: string, attributes: Record<string, string | undefined>) {
