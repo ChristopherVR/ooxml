@@ -1510,6 +1510,14 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       it is points, and was painted as px (a 20 pt bullet drew 25% small). Evidence:
       "bullet markers" in `SvgExporter.bullets.test.ts`, `bulletMarkerFontSize` in
       `bullet-list.test.ts`, and "prints a bullet at its own size" in `print-job.spec.ts`.
+- [x] **P2** A slide saved as an SVG file carried no symbol face, so on another machine the Unicode
+      equivalents of Wingdings, Symbol and Webdings text fell to that machine's fonts. The bindings' SVG
+      file functions (`exportSlideToSvgBlob`, `exportAllSlidesToSvgBlobs`, `exportSlideAsSvg`, now in
+      all five bindings) embed the bundled face as an inline `data:` rule (about 100 KB, the whole
+      subset) through the shared `svgFileBlob` of `ooxml-ui/pptx`, only when the slide names the family,
+      with `embedSymbolFallback: false` to leave it out. Evidence: "SVG file symbol face" in each
+      binding's `export-svg-symbol-face.test.ts` and `svg-file.test.ts`. SVG strings (CLI, MCP) do not
+      carry it.
 - [x] **P2** WordArt warps kept a removed host font's outlines until the page reloaded, and a new
       file for a face the outline cache already held did not repaint them (#446). The host fonts
       now swap their files in `GlyphOutlineFontCache` on every change (`unregisterFontBytes`,

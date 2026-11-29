@@ -43,6 +43,7 @@ export * from './html-escape';
 export * from './notes-page-layout';
 export * from './pdf-notes-layout';
 export * from './svg-print';
+export * from './svg-file';
 // CSS/colour preprocessing for html2canvas capture: pure DOM passes (custom-
 // property resolution, oklch/oklab -> sRGB, backdrop-filter / mix-blend-mode /
 // 3D-transform flattening, blob -> data URL). The html2canvas-pro driver itself

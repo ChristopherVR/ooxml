@@ -12,6 +12,8 @@
  * @module export-svg
  */
 
+import { svgFileBlob } from 'ooxml-ui/pptx';
+import type { SvgFileOptions } from 'ooxml-ui/pptx';
 import { SvgExporter } from 'pptx-viewer-core';
 import type { SvgExportOptions, PptxSlide, PptxData } from 'pptx-viewer-core';
 
@@ -23,7 +25,7 @@ import type { ExportProgressCallback } from './export-helpers';
 /* ------------------------------------------------------------------ */
 
 /** Options for SVG export. */
-export interface SvgExportSingleSlideOptions extends SvgExportOptions {
+export interface SvgExportSingleSlideOptions extends SvgExportOptions, SvgFileOptions {
 	/**
 	 * When `true`, inject `@font-face` declarations into the SVG `<defs>`
 	 * block for any fonts referenced by text elements. The caller must
@@ -159,8 +161,7 @@ export function exportSlideToSvgBlob(
 	height: number,
 	options: SvgExportSingleSlideOptions = {},
 ): Blob {
-	const svg = exportSlideToSvg(slide, width, height, options);
-	return new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+	return svgFileBlob(exportSlideToSvg(slide, width, height, options), options);
 }
 
 /**
@@ -245,5 +246,5 @@ export function exportAllSlidesToSvgBlobs(
 	options: SvgExportAllOptions = {},
 ): Blob[] {
 	const svgs = exportAllSlidesToSvg(data, options);
-	return svgs.map((svg) => new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+	return svgs.map((svg) => svgFileBlob(svg, options));
 }

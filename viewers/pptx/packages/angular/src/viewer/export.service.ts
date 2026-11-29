@@ -21,7 +21,7 @@ import {
 	downloadBlob,
 	videoFileName,
 } from 'ooxml-ui/pptx';
-import type { RasterizeElementTilesResult } from 'ooxml-ui/pptx';
+import type { RasterizeElementTilesResult, SvgFileOptions } from 'ooxml-ui/pptx';
 import type { PptxData, PptxSaveFormat, PptxSlide, SvgExportOptions } from 'pptx-viewer-core';
 
 import {
@@ -68,7 +68,7 @@ export class ExportService {
 		slide: PptxSlide,
 		width: number,
 		height: number,
-		options?: SvgExportOptions,
+		options?: SvgExportOptions & SvgFileOptions,
 	): Blob {
 		return exportSlideToSvgBlob(slide, width, height, options);
 	}

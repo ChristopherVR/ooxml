@@ -1,4 +1,5 @@
-import { frameSlideSvg } from 'ooxml-ui/pptx';
+import { frameSlideSvg, svgFileBlob } from 'ooxml-ui/pptx';
+import type { SvgFileOptions } from 'ooxml-ui/pptx';
 import { SvgExporter } from 'pptx-viewer-core';
 import type { PptxData, PptxSlide, SvgExportOptions } from 'pptx-viewer-core';
 
@@ -17,11 +18,9 @@ export function exportSlideToSvgBlob(
 	slide: PptxSlide,
 	width: number,
 	height: number,
-	options?: SvgExportOptions,
+	options?: SvgExportOptions & SvgFileOptions,
 ): Blob {
-	return new Blob([exportSlideToSvg(slide, width, height, options)], {
-		type: 'image/svg+xml;charset=utf-8',
-	});
+	return svgFileBlob(exportSlideToSvg(slide, width, height, options), options);
 }
 
 /** Export all selected slides using the core SVG renderer. */

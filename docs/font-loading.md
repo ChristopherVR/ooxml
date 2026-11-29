@@ -366,8 +366,12 @@ text as the screen draws it without the font: the Unicode equivalents in the par
 followed by the family `"OOXML Noto Symbols"` (`ooxml-core/text`'s `symbolMarkerFallback`,
 `symbolTextFallback` and `withSymbolFallbackFamily`, which the screen uses too). Vector print
 carries the rule (about 100 KB of WOFF2) only when a printed page names that family, so a deck
-without symbol text prints without it. A downloaded SVG does not embed it and falls back to the
-viewing device's fonts for those characters. Host CSP must permit `font-src data:` and the viewer's inline styles; the
+without symbol text prints without it. A slide saved as an SVG file (`exportSlideToSvgBlob`, `exportAllSlidesToSvgBlobs` and
+`exportSlideAsSvg` of the bindings, `svgFileBlob` in `ooxml-ui/pptx`) embeds the same rule as an
+inline `data:` `@font-face` in the file, again only when the slide names the family, so the
+characters look the same on a machine without the font; pass `embedSymbolFallback: false` to leave
+it out and let the viewing device pick the font. SVG strings (`exportSlideToSvg`, the CLI and MCP
+export) never carry it. Host CSP must permit `font-src data:` and the viewer's inline styles; the
 site and desktop policies already do. The font-download setting does not disable
 this local fallback. This is approximate symbol substitution, not exact Wingdings
 outlines; unmapped symbol bullets use a plain bullet.

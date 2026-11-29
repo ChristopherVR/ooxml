@@ -1,8 +1,10 @@
+import { svgFileBlob } from 'ooxml-ui/pptx';
+import type { SvgFileOptions } from 'ooxml-ui/pptx';
 import { SvgExporter } from 'pptx-viewer-core';
 import type { PptxData, PptxSlide, SvgExportOptions } from 'pptx-viewer-core';
 
-export type SvgExportSingleSlideOptions = SvgExportOptions;
-export type SvgExportAllOptions = SvgExportOptions;
+export type SvgExportSingleSlideOptions = SvgExportOptions & SvgFileOptions;
+export type SvgExportAllOptions = SvgExportOptions & SvgFileOptions;
 
 /** Export one parsed slide as self-contained SVG markup. */
 export function exportSlideToSvg(
@@ -21,9 +23,7 @@ export function exportSlideToSvgBlob(
 	height: number,
 	options: SvgExportSingleSlideOptions = {},
 ): Blob {
-	return new Blob([exportSlideToSvg(slide, width, height, options)], {
-		type: 'image/svg+xml;charset=utf-8',
-	});
+	return svgFileBlob(exportSlideToSvg(slide, width, height, options), options);
 }
 
 /** Export the selected presentation slides as SVG strings. */
@@ -36,7 +36,5 @@ export function exportAllSlidesToSvgBlobs(
 	data: PptxData,
 	options: SvgExportAllOptions = {},
 ): Blob[] {
-	return exportAllSlidesToSvg(data, options).map(
-		(svg) => new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }),
-	);
+	return exportAllSlidesToSvg(data, options).map((svg) => svgFileBlob(svg, options));
 }

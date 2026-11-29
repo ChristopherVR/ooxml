@@ -17,7 +17,12 @@ export { createExportProgressModal } from './export-progress-modal';
 export type { ExportProgressUi, ExportProgressUiDeps } from './export-progress-ui';
 export { createExportProgressUi } from './export-progress-ui';
 export type { ExportCaptureDeps } from './export-types';
-export { exportAllSlidesToSvg, exportSlideToSvg } from './export-svg';
+export {
+	exportAllSlidesToSvg,
+	exportAllSlidesToSvgBlobs,
+	exportSlideToSvg,
+	exportSlideToSvgBlob,
+} from './export-svg';
 export type { SvgExportOptions } from './export-svg';
 export type { ExportVideoDeps, ExportVideoOptions } from './export-video';
 export { runVideoExport } from './export-video';
