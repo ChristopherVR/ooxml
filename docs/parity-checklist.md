@@ -1823,11 +1823,18 @@ installed Visio 16 build is used to check that saved files open without repair.
 
 ### Editing and behaviour
 
-- [ ] **P2** Small caps (`Char.Case=3`) are drawn with SVG `font-variant: small-caps`
-      (`src/ui/src/visio/render-text.ts`). Visio 16's own rule is not settled: its PDF, SVG and PNG
-      exports draw such text as plain lowercase, while `TEXTWIDTH` gives 54.5 pt for 20 pt Arial
-      "ab cd" (50.0 pt at PowerPoint's 0.8); measure the drawing before reusing
-      `src/core/text/small-caps.ts`.
+- [x] **P2** Small caps in Visio are `Char.Style` bit 8, not `Char.Case` (which has no small-caps
+      value: Visio 16 draws a Case of 3 as plain text in `TEXTWIDTH` and every export, and a Case
+      under Style 8 changes nothing). A run with that bit draws each lowercase letter as its
+      capital at exactly 0.8 of the run's size, with spaces, digits, punctuation and capitals at
+      full size, as `TEXTWIDTH` of Arial, Times New Roman and Calibri at 5 to 36 pt gives it (`TEXTWIDTH`
+      of 20 pt Arial "ab cd" is 55.57 pt under Style 8 and 54.49 pt plain or with Case 3, the
+      earlier probe's 54.5 pt) and as its PDF export draws the glyphs (capitals at 15.96 pt
+      among capitals at 20.04 pt for 20 pt text). The reader takes the bit as the run's text case,
+      the editor writes it with the other style bits and leaves the Case Normal, and the editing
+      view draws and measures the pieces of `visioSmallCapsRuns` (`src/core/text/small-caps.ts`,
+      next to Word's and PowerPoint's rules; `scripts/record-visio-small-caps.ps1`). A file that
+      carries Case 3, as earlier versions wrote, now shows plain text, as in Visio.
 - [ ] **P1** In the `order-to-delivery-flowchart` sample, dragging a step (or a lane, which moves
       its steps) is refused with "A connector glued to this stencil shape cannot follow it yet":
       stencil connectors glued through `_XFTRIGGER(Sheet.N!EventXFMod)` do not yet re-route when

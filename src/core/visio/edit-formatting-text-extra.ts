@@ -36,7 +36,9 @@ export function characterExtraWrites(
 	add: AddTextWrite,
 ): void {
 	if (edit.fontTransparency !== undefined) add(name('ColorTrans'), edit.fontTransparency / 100);
-	if (edit.textCase !== undefined) add(name('Case'), VISIO_TEXT_CASES.indexOf(edit.textCase));
+	// Small caps is the `Style` bit written with the other bits; `Case` stays Normal under it.
+	if (edit.textCase !== undefined)
+		add(name('Case'), edit.textCase === 'small-caps' ? 0 : VISIO_TEXT_CASES.indexOf(edit.textCase));
 	if (edit.textPosition !== undefined)
 		add(name('Pos'), VISIO_TEXT_POSITIONS.indexOf(edit.textPosition));
 	if (edit.language !== undefined) add(name('LangID'), edit.language);

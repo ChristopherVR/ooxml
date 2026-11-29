@@ -1,4 +1,4 @@
-import type { VisioTextRun } from 'ooxml-core/visio';
+import { visioSmallCapsRuns, type VisioTextRun } from 'ooxml-core/visio';
 
 /** Visio's default superscript/subscript size (Document Properties) and baseline offset. */
 const POSITION_SIZE = 2 / 3;
@@ -25,6 +25,13 @@ export function runDisplayText(text: string, run: Pick<VisioTextRun, 'textCase'>
 		});
 	return text;
 }
+
+/**
+ * A small-caps run as Visio draws it: capitals, the lowercase letters of the text at 0.8 of the
+ * size (`sizePx` is the share of the run's size). Nothing for another run.
+ */
+export const runSmallCaps = (text: string, run: Pick<VisioTextRun, 'textCase'>) =>
+	run.textCase === 'small-caps' ? visioSmallCapsRuns(text, 1) : undefined;
 
 /** Whether two runs draw identically, so wrapping may merge them. */
 export const sameRunExtras = (a: VisioTextRun, b: VisioTextRun): boolean =>

@@ -4,7 +4,7 @@ import {
 	createReferenceTextMeasurer,
 	type ReferenceTextMeasurer,
 } from '../fonts/reference-measure';
-import { runDisplaySize, runDisplayText, sameRunExtras } from './text-run-style';
+import { runDisplaySize, runDisplayText, runSmallCaps, sameRunExtras } from './text-run-style';
 export interface TextLine {
 	runs: VisioTextRun[];
 	width: number;
@@ -167,11 +167,17 @@ export const measureBrowserText: MeasureText = (text, run) => {
 	const count = Array.from(text).length;
 	const spacing = (run.letterSpacing ?? 0) * count;
 	const size = runDisplaySize(run);
-	if (!canvas) return Math.max(0, count * size * 0.55 + spacing);
+	const reference = canvas;
+	if (!reference) return Math.max(0, count * size * 0.55 + spacing);
 	// Measured at a reference size: the browser rounds 8 pt (10.6667 px) down to 10.66 px.
 	const font = (px: number) =>
-		`${run.italic ? 'italic ' : ''}${run.textCase === 'small-caps' ? 'small-caps ' : ''}${run.bold ? 'bold ' : ''}${px}px ${visioFontStack(run.fontFamily)}`;
-	return Math.max(0, canvas.widthPerPx(runDisplayText(text, run), font) * size + spacing);
+		`${run.italic ? 'italic ' : ''}${run.bold ? 'bold ' : ''}${px}px ${visioFontStack(run.fontFamily)}`;
+	const width = (value: string, scale: number) => reference.widthPerPx(value, font) * size * scale;
+	const pieces = runSmallCaps(text, run) ?? [{ text: runDisplayText(text, run), sizePx: 1 }];
+	return Math.max(
+		0,
+		pieces.reduce((sum, piece) => sum + width(piece.text, piece.sizePx), 0) + spacing,
+	);
 };
 
 /** Rendering-only greedy wrapping. Inject one budget across shapes to bound total UI-thread work. */

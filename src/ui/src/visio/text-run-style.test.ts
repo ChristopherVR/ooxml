@@ -38,11 +38,13 @@ it('draws case, letter spacing and super/subscript runs and restores the baselin
 		new Set(),
 	);
 	const spans = [...group.querySelectorAll('tspan tspan')];
-	expect(spans.map((span) => span.textContent)).toEqual(['E=mc', '2', ' WORD', 'x']);
+	expect(spans.map((span) => span.textContent)).toEqual(['E=mc', '2', ' WORD', 'X']);
 	expect(Number(spans[1]!.getAttribute('font-size'))).toBeCloseTo(0.1);
 	expect(Number(spans[1]!.getAttribute('dy'))).toBeCloseTo(-0.05);
 	expect(Number(spans[2]!.getAttribute('dy'))).toBeCloseTo(0.05);
 	expect(spans[2]!.getAttribute('letter-spacing')).toBe('0.02');
-	expect(spans[3]!.getAttribute('font-variant')).toBe('small-caps');
+	// Visio 16 draws small caps as capitals at 0.8 of the size, not as the font's small-cap glyphs.
+	expect(Number(spans[3]!.getAttribute('font-size'))).toBeCloseTo(0.12);
+	expect(spans[3]!.hasAttribute('font-variant')).toBe(false);
 	expect(runDisplayText("it's a test", { textCase: 'initial-caps' })).toBe("It's A Test");
 });

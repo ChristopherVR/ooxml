@@ -118,3 +118,12 @@ export function powerPointSmallCapsRuns(text: string, sizePx: number): SmallCaps
  */
 export const powerPointSmallCapsScale = (baseline: number | undefined): number =>
 	baseline ? 1 : POWERPOINT_SMALL_CAPS_SCALE;
+
+/**
+ * Small caps as Visio 16 draws them (`Char.Style` bit 8; `TEXTWIDTH` of 12, 20 and 36 pt Arial,
+ * Times New Roman and Calibri over six strings, and its PDF export): PowerPoint's rule at the same
+ * plain 0.8, with no rounding. Each lowercase letter is its capital at 0.8 of the run's size;
+ * spaces, digits, punctuation and capitals keep the full size (`Char.Case` is ignored under it).
+ */
+export const visioSmallCapsRuns = (text: string, sizePx: number): SmallCapsRun[] =>
+	smallCapsRuns(text, sizePx, POWERPOINT_SMALL_CAPS, (px) => px * 0.8);

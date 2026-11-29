@@ -102,12 +102,15 @@ export function textFormattingWrites(
 			add(name('ColorTrans'), 0);
 		}
 		if (edit.strikethrough !== undefined) add(name('Strikethru'), edit.strikethrough ? 1 : 0);
-		if ([edit.bold, edit.italic, edit.underline].some((value) => value !== undefined)) {
+		const smallCaps = edit.textCase === undefined ? undefined : edit.textCase === 'small-caps';
+		if ([edit.bold, edit.italic, edit.underline, smallCaps].some((value) => value !== undefined)) {
 			let bits = scalar(name('Style'), 255, 'Character style');
 			for (const [value, bit] of [
 				[edit.bold, 1],
 				[edit.italic, 2],
 				[edit.underline, 4],
+				// Small caps is a style bit in Visio 16; `Case` has no such value.
+				[smallCaps, 8],
 			] as const)
 				if (value !== undefined) bits = value ? bits | bit : bits & ~bit;
 			add(name('Style'), bits);

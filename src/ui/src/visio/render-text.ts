@@ -4,32 +4,37 @@ import { matrix, safeColor, svgElement } from './render-svg';
 import type { TextLayoutBudget } from './text-layout';
 import { layoutParagraphs } from './paragraph-layout';
 import { layoutTabbedLine } from './tab-layout';
-import { runBaselineShift, runDisplaySize, runDisplayText } from './text-run-style';
+import { runBaselineShift, runDisplaySize, runDisplayText, runSmallCaps } from './text-run-style';
 
 /** The run spans of one row of text, with super- and subscript baseline shifts. */
 function appendRuns(row: SVGElement, runs: readonly VisioTextRun[], text: VisioText): void {
 	let shift = 0;
 	for (const run of runs) {
-		const span = svgElement('tspan');
-		span.textContent = runDisplayText(run.text, run);
-		span.setAttribute('font-family', visioFontStack(run.fontFamily));
-		span.setAttribute('font-size', String(runDisplaySize(run)));
-		if (run.textCase === 'small-caps') span.setAttribute('font-variant', 'small-caps');
-		if (run.letterSpacing) span.setAttribute('letter-spacing', String(run.letterSpacing));
-		// Super/subscript: relative dy moves the baseline and the next run moves it back.
-		const target = runBaselineShift(run);
-		if (target !== shift) span.setAttribute('dy', String(target - shift));
-		shift = target;
-		span.setAttribute('fill', safeColor(run.color));
-		span.setAttribute('fill-opacity', String(run.opacity ?? text.opacity ?? 1));
-		if (run.bold) span.setAttribute('font-weight', 'bold');
-		if (run.italic) span.setAttribute('font-style', 'italic');
-		const decorations = [
-			run.underline ? 'underline' : '',
-			run.strikethrough ? 'line-through' : '',
-		].filter(Boolean);
-		if (decorations.length) span.setAttribute('text-decoration', decorations.join(' '));
-		row.append(span);
+		// Small caps: capitals, the lowercase letters of the run at 0.8 of its size (one span each).
+		const pieces = runSmallCaps(run.text, run) ?? [
+			{ text: runDisplayText(run.text, run), sizePx: 1 },
+		];
+		for (const piece of pieces) {
+			const span = svgElement('tspan');
+			span.textContent = piece.text;
+			span.setAttribute('font-family', visioFontStack(run.fontFamily));
+			span.setAttribute('font-size', String(runDisplaySize(run) * piece.sizePx));
+			if (run.letterSpacing) span.setAttribute('letter-spacing', String(run.letterSpacing));
+			// Super/subscript: relative dy moves the baseline and the next run moves it back.
+			const target = runBaselineShift(run);
+			if (target !== shift) span.setAttribute('dy', String(target - shift));
+			shift = target;
+			span.setAttribute('fill', safeColor(run.color));
+			span.setAttribute('fill-opacity', String(run.opacity ?? text.opacity ?? 1));
+			if (run.bold) span.setAttribute('font-weight', 'bold');
+			if (run.italic) span.setAttribute('font-style', 'italic');
+			const decorations = [
+				run.underline ? 'underline' : '',
+				run.strikethrough ? 'line-through' : '',
+			].filter(Boolean);
+			if (decorations.length) span.setAttribute('text-decoration', decorations.join(' '));
+			row.append(span);
+		}
 	}
 }
 
