@@ -87,6 +87,9 @@ function installFontLoadHook(): void {
 	fontsHookInstalled = true;
 	onFontSetChange(document.fonts, () => {
 		trackingCache = new Map();
+		charWidthCache.clear();
+		pairKerningCache.clear();
+		fontAscentCache.clear();
 	});
 }
 // Ahead of any binding's own font listener, so a re-render on that event measures afresh.
@@ -132,13 +135,60 @@ function toCanvasFont(font: RunFontSpec): string {
  * Only their DISTRIBUTION across a ligature or cluster is approximate, and the
  * grid correction stays bounded by half a step per character either way.
  */
-function advancesOf(ctx: CanvasRenderingContext2D, canvasFont: string, chars: string[]): number[] {
+const SIMPLE_ASCII_NO_LIGATURE = /^[\x20-\x7E]+$/;
+const LIGATURE_PAIR = /f[filte]|st|ct/;
+const MAX_CHAR_WIDTH_FONTS = 256;
+const charWidthCache = new Map<string, Map<string, number>>();
+const pairKerningCache = new Map<string, number>();
+const fontAscentCache = new Map<string, number>();
+
+function getCharWidthMap(canvasFont: string): Map<string, number> {
+	let map = charWidthCache.get(canvasFont);
+	if (!map) {
+		if (charWidthCache.size >= MAX_CHAR_WIDTH_FONTS) {
+			charWidthCache.clear();
+		}
+		map = new Map<string, number>();
+		charWidthCache.set(canvasFont, map);
+	}
+	return map;
+}
+
+function advancesOf(
+	ctx: CanvasRenderingContext2D,
+	canvasFont: string,
+	text: string,
+	chars: string[],
+): number[] {
 	ctx.font = canvasFont;
 	// PowerPoint's own advances are UNKERNED unless `a:rPr/@kern` turns kerning
 	// on, and this deck's ground truth confirms it: measured with kerning the
 	// grid model reproduced 66 of 78 COM-measured lines, without it all 78,
 	// exactly. Chrome kerns 12 of those lines by 0.17-1.55 px.
 	ctx.fontKerning = 'none';
+	// Fast path for plain ASCII without common ligature pairs: verify that cached
+	// single-character unkerned advances telescope to the exact unkerned whole-string
+	// width (1 measureText call instead of O(L^2) prefix shaping). Fall back to
+	// prefix differencing whenever shaping/joining makes advances non-additive.
+	if (chars.length > 1 && SIMPLE_ASCII_NO_LIGATURE.test(text) && !LIGATURE_PAIR.test(text)) {
+		const map = getCharWidthMap(canvasFont);
+		const advances: number[] = new Array(chars.length);
+		let sum = 0;
+		for (let i = 0; i < chars.length; i++) {
+			const char = chars[i]!;
+			let width = map.get(char);
+			if (width === undefined) {
+				width = ctx.measureText(char).width;
+				map.set(char, width);
+			}
+			advances[i] = width;
+			sum += width;
+		}
+		const unkernedTotal = ctx.measureText(text).width;
+		if (Math.abs(sum - unkernedTotal) <= 1e-6) {
+			return advances;
+		}
+	}
 	const advances: number[] = [];
 	let previous = 0;
 	let prefix = '';
@@ -190,13 +240,14 @@ export function resolveMetricTrackingPx(source: string, font: RunFontSpec): numb
 	// A deck font the browser cannot paint: take the width the deck font has in PowerPoint.
 	ctx.font = canvasFont;
 	ctx.fontKerning = 'auto';
+	const natural = ctx.measureText(text).width;
 	const substituted = resolveDesignTrackingPx(
 		ctx,
 		text,
 		deckFamilyOf(font.fontFamily),
 		font.fontSizePx && font.fontSizePx > 0 ? font.fontSizePx : DEFAULT_TEXT_FONT_SIZE,
 		font.bold === true,
-		ctx.measureText(text).width,
+		natural,
 	);
 	if (substituted !== undefined) {
 		if (trackingCache.size >= MAX_CACHE_ENTRIES) {
@@ -205,15 +256,12 @@ export function resolveMetricTrackingPx(source: string, font: RunFontSpec): numb
 		trackingCache.set(key, substituted);
 		return substituted;
 	}
-	let powerPoint = 0;
-	for (const advance of advancesOf(ctx, canvasFont, chars)) {
-		powerPoint += Math.round(advance * ADVANCE_STEPS_PER_PX);
-	}
-	// ...against the width the browser will actually PAINT, which is kerned.
-	ctx.fontKerning = 'auto';
-	const natural = ctx.measureText(text).width;
 	if (!(natural > 0)) {
 		return 0;
+	}
+	let powerPoint = 0;
+	for (const advance of advancesOf(ctx, canvasFont, text, chars)) {
+		powerPoint += Math.round(advance * ADVANCE_STEPS_PER_PX);
 	}
 	powerPoint /= ADVANCE_STEPS_PER_PX;
 	const limit = MAX_TRACKING_PX_PER_CHAR;
@@ -328,6 +376,9 @@ export function resolveTrackedTextWidth(
 export function resetMetricTrackingCache(): void {
 	resetDesignTrackingCache();
 	trackingCache = new Map();
+	charWidthCache.clear();
+	pairKerningCache.clear();
+	fontAscentCache.clear();
 	measureContext = undefined;
 }
 
@@ -340,11 +391,23 @@ export function resolvePairKerningPx(left: string, right: string, font: RunFontS
 	if (!ctx || !left || !right) {
 		return 0;
 	}
-	ctx.font = toCanvasFont(font);
+	const canvasFont = toCanvasFont(font);
+	const key = `${canvasFont}\u0000${left}\u0000${right}`;
+	const cached = pairKerningCache.get(key);
+	if (cached !== undefined) {
+		return cached;
+	}
+	ctx.font = canvasFont;
 	ctx.fontKerning = 'normal';
-	const kerned = ctx.measureText(left + right).width;
+	const pair = left + right;
+	const kerned = ctx.measureText(pair).width;
 	ctx.fontKerning = 'none';
-	return kerned - ctx.measureText(left + right).width;
+	const delta = kerned - ctx.measureText(pair).width;
+	if (pairKerningCache.size >= MAX_CACHE_ENTRIES) {
+		pairKerningCache.clear();
+	}
+	pairKerningCache.set(key, delta);
+	return delta;
 }
 
 /** The ascent (px) of the box `font` draws an element's text in (its font's ascent). */
@@ -353,6 +416,16 @@ export function resolveFontAscentPx(font: RunFontSpec): number {
 	if (!ctx) {
 		return 0;
 	}
-	ctx.font = toCanvasFont(font);
-	return ctx.measureText('H').fontBoundingBoxAscent ?? 0;
+	const canvasFont = toCanvasFont(font);
+	const cached = fontAscentCache.get(canvasFont);
+	if (cached !== undefined) {
+		return cached;
+	}
+	ctx.font = canvasFont;
+	const ascent = ctx.measureText('H').fontBoundingBoxAscent ?? 0;
+	if (fontAscentCache.size >= MAX_CHAR_WIDTH_FONTS) {
+		fontAscentCache.clear();
+	}
+	fontAscentCache.set(canvasFont, ascent);
+	return ascent;
 }

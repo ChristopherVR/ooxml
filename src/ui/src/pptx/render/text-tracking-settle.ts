@@ -62,29 +62,43 @@ function paintedFont(element: HTMLElement): RunFontSpec | undefined {
 
 /** Give every marked run under `root` the spacing for the face it now paints. */
 export function settleTracking(root: ParentNode = document): number {
-	let settled = 0;
+	// Phase 1: read computed styles and measure before mutating inline styles (avoids O(N) style recalcs).
+	const clearOnly: HTMLElement[] = [];
+	const updates: Array<{
+		element: HTMLElement;
+		spacing: string | undefined;
+		clearPending: boolean;
+	}> = [];
 	for (const element of root.querySelectorAll<HTMLElement>(`[style*="${TRACKING_PENDING_VAR}"]`)) {
 		const authoredPx = Number.parseFloat(element.style.getPropertyValue(TRACKING_PENDING_VAR));
 		const font = paintedFont(element);
 		const text = element.textContent ?? '';
 		if (!font || !text || !Number.isFinite(authoredPx)) {
-			element.style.removeProperty(TRACKING_PENDING_VAR);
+			clearOnly.push(element);
 			continue;
 		}
 		const spacing = pieceLetterSpacing(authoredPx, resolveMetricTrackingPx(text, font));
-		if (spacing === undefined) {
-			element.style.removeProperty('letter-spacing');
-		} else {
-			element.style.letterSpacing = spacing;
-		}
 		// Kept while the deck font is still substituted: another face may load later (bold after
 		// regular). A run whose deck font is now painted is measured by the rounding model for good.
-		if (!isDeckFontSubstituted(font.fontFamily)) {
-			element.style.removeProperty(TRACKING_PENDING_VAR);
-		}
-		settled += 1;
+		const clearPending = !isDeckFontSubstituted(font.fontFamily);
+		updates.push({ element, spacing, clearPending });
 	}
-	return settled;
+	// Phase 2: apply all style mutations in a single batch.
+	for (let i = 0; i < clearOnly.length; i++) {
+		clearOnly[i]!.style.removeProperty(TRACKING_PENDING_VAR);
+	}
+	for (let i = 0; i < updates.length; i++) {
+		const item = updates[i]!;
+		if (item.spacing === undefined) {
+			item.element.style.removeProperty('letter-spacing');
+		} else {
+			item.element.style.letterSpacing = item.spacing;
+		}
+		if (item.clearPending) {
+			item.element.style.removeProperty(TRACKING_PENDING_VAR);
+		}
+	}
+	return updates.length;
 }
 
 function schedule(): void {

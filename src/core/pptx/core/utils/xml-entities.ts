@@ -56,14 +56,22 @@ export function decodeXmlEntities(value: unknown): unknown {
  * `\r\n` and `\r` to `\n` before parsing), so it is the one character that has
  * to be written as a numeric reference to survive a round trip.
  */
+const NEEDS_TEXT_ENCODE = /[&><'"\r]/;
+const TEXT_ENCODE_RE = /[&><'"\r]/g;
+const TEXT_ENCODE_MAP: Readonly<Record<string, string>> = {
+	'&': '&amp;',
+	'>': '&gt;',
+	'<': '&lt;',
+	"'": '&apos;',
+	'"': '&quot;',
+	'\r': '&#xD;',
+};
+
 export function encodeXmlTextValue(value: string): string {
-	return value
-		.replace(/&/gu, '&amp;')
-		.replace(/>/gu, '&gt;')
-		.replace(/</gu, '&lt;')
-		.replace(/'/gu, '&apos;')
-		.replace(/"/gu, '&quot;')
-		.replace(/\r/gu, '&#xD;');
+	if (!NEEDS_TEXT_ENCODE.test(value)) {
+		return value;
+	}
+	return value.replace(TEXT_ENCODE_RE, (ch) => TEXT_ENCODE_MAP[ch] ?? ch);
 }
 
 /**
@@ -79,14 +87,22 @@ export function encodeXmlTextValue(value: string): string {
  * `descr="…"` silently turns the alt text's line breaks into spaces. Only the
  * `&#xA;` form survives.
  */
+const NEEDS_ATTR_ENCODE = /[&><\r\n\t]/;
+const ATTR_ENCODE_RE = /[&><\r\n\t]/g;
+const ATTR_ENCODE_MAP: Readonly<Record<string, string>> = {
+	'&': '&amp;',
+	'>': '&gt;',
+	'<': '&lt;',
+	'\r': '&#xD;',
+	'\n': '&#xA;',
+	'\t': '&#x9;',
+};
+
 export function encodeXmlAttributeValue(value: string): string {
-	return value
-		.replace(/&/gu, '&amp;')
-		.replace(/>/gu, '&gt;')
-		.replace(/</gu, '&lt;')
-		.replace(/\r/gu, '&#xD;')
-		.replace(/\n/gu, '&#xA;')
-		.replace(/\t/gu, '&#x9;');
+	if (!NEEDS_ATTR_ENCODE.test(value)) {
+		return value;
+	}
+	return value.replace(ATTR_ENCODE_RE, (ch) => ATTR_ENCODE_MAP[ch] ?? ch);
 }
 
 /** Convert a code point to a string, leaving out-of-range values untouched. */

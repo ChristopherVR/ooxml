@@ -592,8 +592,20 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// overwrite the edit inside the part. A copy that still matches what the
 		// part holds (or one a committed edit has superseded) is skipped here,
 		// before anything touches the shared node.
-		if (this.isOwnTemplateElement(el, ctx) && !this.templateElementBaselines.shouldWriteBack(el)) {
+		const ownTemplate = this.isOwnTemplateElement(el, ctx);
+		if (ownTemplate && !this.templateElementBaselines.shouldWriteBack(el)) {
 			return;
+		}
+		if (ownTemplate) {
+			const layoutPath = this.resolveLayoutPathForSlide(ctx.slide.id);
+			if (layoutPath) {
+				if (el.id.startsWith('master-')) {
+					const masterPath = this.resolveMasterPathForLayout(layoutPath);
+					if (masterPath) this.dirtyTemplatePaths.add(masterPath);
+				} else {
+					this.dirtyTemplatePaths.add(layoutPath);
+				}
+			}
 		}
 
 		let shape = el.rawXml as XmlObject | undefined;

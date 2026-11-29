@@ -17,7 +17,7 @@ import type {
 	PptxCustomProperty,
 	PptxSlide,
 } from '../types';
-import { countNotesPages, toAppTitleEntries } from '../utils/app-properties-counts';
+import { listSlideParts, toAppTitleEntries } from '../utils/app-properties-counts';
 import { countPresentationTextStatistics } from '../utils/app-properties-text-stats';
 import {
 	applyAppOverrides,
@@ -130,13 +130,16 @@ export class PptxDocumentPropertiesUpdater {
 			app.hiddenSlides = slides.filter((slide) => slide.hidden).length;
 			// PowerPoint counts notes PAGES, empty or not (see `app-properties-counts.ts`); the
 			// text-based count is only the fallback for a package with no presentation rels.
+			const slideParts = await listSlideParts(this.context.zip, this.context.parser);
 			app.notes =
-				(await countNotesPages(this.context.zip, this.context.parser)) ??
-				slides.filter((slide) => String(slide.notes || '').trim().length > 0).length;
+				slideParts !== undefined
+					? slideParts.filter((entry) => entry.notesPath !== undefined).length
+					: slides.filter((slide) => String(slide.notes || '').trim().length > 0).length;
 			// PowerPoint recomputes the text statistics too, from slide AND notes text.
 			const textStatistics = await countPresentationTextStatistics(
 				this.context.zip,
 				this.context.parser,
+				slideParts,
 			);
 			if (textStatistics) {
 				app.words = textStatistics.words;

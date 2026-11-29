@@ -73,11 +73,12 @@ export interface ElementPartBindingInput {
  * Every element on a slide, group members included, in paint order. Layout and master elements
  * shown on the slide (`layout-` / `master-` ids) are saved into their own part and are skipped.
  */
-function* allElements(elements: readonly PptxElement[]): Generator<PptxElement> {
-	for (const element of elements) {
+function collectElements(elements: readonly PptxElement[], out: PptxElement[]): void {
+	for (let i = 0; i < elements.length; i++) {
+		const element = elements[i]!;
 		if (isTemplateElementId(element.id)) continue;
-		yield element;
-		if (element.type === 'group') yield* allElements(element.children);
+		out.push(element);
+		if (element.type === 'group') collectElements(element.children, out);
 	}
 }
 
@@ -86,18 +87,32 @@ export async function readElementSourceRelationships(
 	zip: JSZip,
 	slides: readonly PptxSlide[],
 ): Promise<ElementSourceRelationships> {
-	const result = new Map<string, SourcePartRelationships>();
-	for (const slide of slides)
-		for (const element of allElements(slide.elements)) {
+	const needed = new Set<string>();
+	const scratch: PptxElement[] = [];
+	for (let s = 0; s < slides.length; s++) {
+		const slide = slides[s]!;
+		scratch.length = 0;
+		collectElements(slide.elements, scratch);
+		for (let i = 0; i < scratch.length; i++) {
+			const element = scratch[i]!;
 			const source = element.relationshipSourcePath;
-			if (source && !result.has(source)) {
-				const entry = zip.file(relationshipsPartFor(source));
-				result.set(source, {
-					entry,
-					relationships: parseRelationships(await entry?.async('string')),
-				});
-			}
+			if (source) needed.add(source);
 		}
+	}
+	const result = new Map<string, SourcePartRelationships>();
+	if (needed.size === 0) return result;
+	const sources = Array.from(needed);
+	const loaded = await Promise.all(
+		sources.map(async (source) => {
+			const entry = zip.file(relationshipsPartFor(source));
+			const relationships = parseRelationships(await entry?.async('string'));
+			return [source, { entry, relationships }] as const;
+		}),
+	);
+	for (let i = 0; i < loaded.length; i++) {
+		const pair = loaded[i]!;
+		result.set(pair[0], pair[1]);
+	}
 	return result;
 }
 
@@ -188,22 +203,32 @@ export async function bindElementParts(input: ElementPartBindingInput): Promise<
 		}
 	};
 
+	const scratch: PptxElement[] = [];
 	for (const slide of input.slides) {
+		scratch.length = 0;
+		collectElements(slide.elements, scratch);
+		let relationships: PartRelationships | undefined;
 		const relsPath = relationshipsPartFor(slide.id);
-		const relsEntry = zip.file(relsPath);
-		const sourcePart = input.sourceRelationships.get(slide.id);
-		// Reconciliation can replace the entry. Keep the source snapshot for moved elements
-		// and use a separate map of current relationships for the receiving slide.
-		const relationships =
-			sourcePart?.entry === relsEntry
-				? new Map(sourcePart.relationships)
-				: parseRelationships(await relsEntry?.async('string'));
+		const ensureSlideRelationships = async (): Promise<PartRelationships> => {
+			if (relationships) return relationships;
+			const relsEntry = zip.file(relsPath);
+			const sourcePart = input.sourceRelationships.get(slide.id);
+			// Reconciliation can replace the entry. Keep the source snapshot for moved elements
+			// and use a separate map of current relationships for the receiving slide.
+			relationships =
+				sourcePart?.entry === relsEntry
+					? new Map(sourcePart.relationships)
+					: parseRelationships(await relsEntry?.async('string'));
+			return relationships;
+		};
 		let changed = false;
-		for (const element of allElements(slide.elements)) {
-			const source = element.relationshipSourcePath ?? slide.id;
-			const declared = source === slide.id ? relationships : await readRelationships(source);
+		for (let i = 0; i < scratch.length; i++) {
+			const element = scratch[i]!;
 			const ids = elementRelationshipIds(element);
 			if (ids.size === 0) continue;
+			const slideRels = await ensureSlideRelationships();
+			const source = element.relationshipSourcePath ?? slide.id;
+			const declared = source === slide.id ? slideRels : await readRelationships(source);
 			const binding: Binding = { renames: new Map(), copies: new Map() };
 			for (const id of ids) {
 				const relationship = declared.get(id);
@@ -221,16 +246,16 @@ export async function bindElementParts(input: ElementPartBindingInput): Promise<
 					owners.set(target, element);
 				}
 				if (!moved) continue;
-				const newId = relationshipTo(relationships, slide.id, relationship, target);
+				const newId = relationshipTo(slideRels, slide.id, relationship, target);
 				if (newId !== id) binding.renames.set(id, newId);
 				changed = true;
 			}
 			if (binding.renames.size > 0 || binding.copies.size > 0) {
-				await retargetElement(zip, element, slide.id, source, binding, relationships);
+				await retargetElement(zip, element, slide.id, source, binding, slideRels);
 				if (binding.copies.size > 0) input.onPartsCopied(binding.copies, binding.renames);
 			}
 			if (element.relationshipSourcePath !== slide.id) element.relationshipSourcePath = slide.id;
 		}
-		if (changed) zip.file(relsPath, buildRelationshipsXml(relationships));
+		if (changed && relationships) zip.file(relsPath, buildRelationshipsXml(relationships));
 	}
 }

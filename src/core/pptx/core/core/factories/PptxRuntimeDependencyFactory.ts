@@ -198,7 +198,10 @@ export class PptxRuntimeDependencyFactory implements IPptxRuntimeDependencyFacto
 			if (typeof xml === 'string' && xml.includes('custGeom')) {
 				annotateCustomGeometryCommandOrder(xml, parsed);
 			}
-			if (typeof xml === 'string' && (xml.includes('dataModel') || xml.includes('txBody'))) {
+			if (
+				typeof xml === 'string' &&
+				(xml.includes('dataModel') || xml.includes('dsp:txBody') || xml.includes('/diagram'))
+			) {
 				annotateSmartArtTextOrder(xml, parsed);
 			}
 			if (typeof xml === 'string' && xml.includes('oMath')) {

@@ -231,7 +231,7 @@ export function copyParsedXmlWithOrder(tree: XmlObject, source: string): XmlObje
 	const copy = structuredClone(tree);
 	// The OMML order markers are own properties and are already present.
 	if (source.includes('custGeom')) annotateCustomGeometryCommandOrder(source, copy);
-	if (source.includes('dataModel') || source.includes('txBody'))
+	if (source.includes('dataModel') || source.includes('dsp:txBody') || source.includes('/diagram'))
 		annotateSmartArtTextOrder(source, copy);
 	if (source.includes('<a:p')) annotateParagraphSiblingOrder(source, copy);
 	return copy;

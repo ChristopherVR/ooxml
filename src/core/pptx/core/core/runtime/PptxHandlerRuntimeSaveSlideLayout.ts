@@ -123,5 +123,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 		xmlObj['p:sldLayout'] = root;
 		this.layoutXmlMap.set(layout.path, xmlObj);
+		this.dirtyTemplatePaths.add(layout.path);
 	}
 }

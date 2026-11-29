@@ -10,7 +10,7 @@
 import type { PptxTableData, PptxThemeColorScheme, PptxThemeFormatScheme } from 'ooxml-core/pptx';
 
 import type { TableCellCss } from '../table-style';
-import { getTableCellBandStyle } from '../table-style';
+import { getTableCellBandStyle, resolveTableStyleContext } from '../table-style';
 import { safeColor, svgTile } from './gallery-preview-svg';
 
 const ROWS = 5;
@@ -114,10 +114,10 @@ export function tableStyleTileSvg(
 			);
 		}
 	};
+	const styleCtx = resolveTableStyleContext(tableData, { colorScheme, formatScheme });
 	for (let r = 0; r < ROWS; r++) {
 		for (let c = 0; c < COLS; c++) {
-			const css =
-				getTableCellBandStyle(tableData, r, c, ROWS, COLS, { colorScheme, formatScheme }) ?? {};
+			const css = getTableCellBandStyle(tableData, r, c, ROWS, COLS, styleCtx) ?? {};
 			const x = inset + c * cw;
 			const y = inset + r * rh;
 			const fill = cellFill(css);

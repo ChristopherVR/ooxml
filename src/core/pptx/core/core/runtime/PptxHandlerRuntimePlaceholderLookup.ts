@@ -35,7 +35,21 @@ const PLACEHOLDER_BUCKETS: ReadonlyArray<{
 	{ bucket: 'p:graphicFrame', nvKey: 'p:nvGraphicFramePr', contextKey: 'graphicFrame' },
 ];
 
+interface CachedPlaceholderEntry<T> {
+	masterXml: XmlObject | undefined;
+	value: T | undefined;
+}
+
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
+	private mergedPlaceholderContextCache = new WeakMap<
+		XmlObject,
+		Map<string, CachedPlaceholderEntry<PlaceholderNodeContext>>
+	>();
+	private mergedPlaceholderNodeCache = new WeakMap<
+		XmlObject,
+		Map<string, CachedPlaceholderEntry<XmlObject>>
+	>();
+
 	protected findPlaceholderInShapeTree(
 		spTree: XmlObject | undefined,
 		expected: PlaceholderInfo | null,
@@ -116,29 +130,55 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		expected: PlaceholderInfo | null,
 		layoutPath?: string,
 	): PlaceholderNodeContext | undefined {
+		const resolvedLayoutPath = layoutPath ?? this.resolveLayoutPathForSlide(slidePath);
+		if (!resolvedLayoutPath) {
+			return undefined;
+		}
+		const layoutXmlObj = this.layoutXmlMap.get(resolvedLayoutPath);
+		const masterPath = this.resolveMasterPathForLayout(resolvedLayoutPath);
+		const masterXmlObj = masterPath ? this.masterXmlMap.get(masterPath) : undefined;
+		const cacheKey = expected ? `${expected.type ?? ''}\0${expected.idx ?? ''}` : '\0';
+		if (layoutXmlObj) {
+			const perLayout = this.mergedPlaceholderContextCache.get(layoutXmlObj);
+			const hit = perLayout?.get(cacheKey);
+			if (hit && hit.masterXml === masterXmlObj) {
+				return hit.value;
+			}
+		}
+
 		const { layout: layoutContext, master: masterContext } = this.findPlaceholderContexts(
 			slidePath,
 			expected,
-			layoutPath,
+			resolvedLayoutPath,
 		);
+		let result: PlaceholderNodeContext | undefined;
 		if (!layoutContext) {
-			return masterContext;
-		}
-		if (!masterContext) {
-			return layoutContext;
+			result = masterContext;
+		} else if (!masterContext) {
+			result = layoutContext;
+		} else {
+			// A layout placeholder can override only its text properties and inherit
+			// its transform and style from the matching master placeholder. Return a
+			// merged node so slide shapes resolve the complete inheritance chain.
+			const merged: PlaceholderNodeContext = {};
+			for (const { contextKey } of PLACEHOLDER_BUCKETS) {
+				const layoutNode = layoutContext[contextKey];
+				const masterNode = masterContext[contextKey];
+				merged[contextKey] =
+					layoutNode || masterNode ? this.mergeXmlObjects(masterNode, layoutNode) : undefined;
+			}
+			result = merged;
 		}
 
-		// A layout placeholder can override only its text properties and inherit
-		// its transform and style from the matching master placeholder. Return a
-		// merged node so slide shapes resolve the complete inheritance chain.
-		const merged: PlaceholderNodeContext = {};
-		for (const { contextKey } of PLACEHOLDER_BUCKETS) {
-			const layoutNode = layoutContext[contextKey];
-			const masterNode = masterContext[contextKey];
-			merged[contextKey] =
-				layoutNode || masterNode ? this.mergeXmlObjects(masterNode, layoutNode) : undefined;
+		if (layoutXmlObj) {
+			let perLayout = this.mergedPlaceholderContextCache.get(layoutXmlObj);
+			if (!perLayout) {
+				perLayout = new Map();
+				this.mergedPlaceholderContextCache.set(layoutXmlObj, perLayout);
+			}
+			perLayout.set(cacheKey, { masterXml: masterXmlObj, value: result });
 		}
-		return merged;
+		return result;
 	}
 
 	/**
@@ -156,15 +196,45 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		expected: PlaceholderInfo | null,
 		layoutPath?: string,
 	): XmlObject | undefined {
-		const { layout, master } = this.findPlaceholderContexts(slidePath, expected, layoutPath);
+		const resolvedLayoutPath = layoutPath ?? this.resolveLayoutPathForSlide(slidePath);
+		if (!resolvedLayoutPath) {
+			return undefined;
+		}
+		const layoutXmlObj = this.layoutXmlMap.get(resolvedLayoutPath);
+		const masterPath = this.resolveMasterPathForLayout(resolvedLayoutPath);
+		const masterXmlObj = masterPath ? this.masterXmlMap.get(masterPath) : undefined;
+		const cacheKey = expected ? `${expected.type ?? ''}\0${expected.idx ?? ''}` : '\0';
+		if (layoutXmlObj) {
+			const perLayout = this.mergedPlaceholderNodeCache.get(layoutXmlObj);
+			const hit = perLayout?.get(cacheKey);
+			if (hit && hit.masterXml === masterXmlObj) {
+				return hit.value;
+			}
+		}
+
+		const { layout, master } = this.findPlaceholderContexts(
+			slidePath,
+			expected,
+			resolvedLayoutPath,
+		);
 		const firstNode = (context: PlaceholderNodeContext | undefined): XmlObject | undefined =>
 			context?.shape ?? context?.picture ?? context?.graphicFrame;
 		const layoutNode = firstNode(layout);
 		const masterNode = firstNode(master);
-		if (!layoutNode || !masterNode) {
-			return layoutNode ?? masterNode;
+		const result =
+			!layoutNode || !masterNode
+				? (layoutNode ?? masterNode)
+				: this.mergeXmlObjects(masterNode, layoutNode);
+
+		if (layoutXmlObj) {
+			let perLayout = this.mergedPlaceholderNodeCache.get(layoutXmlObj);
+			if (!perLayout) {
+				perLayout = new Map();
+				this.mergedPlaceholderNodeCache.set(layoutXmlObj, perLayout);
+			}
+			perLayout.set(cacheKey, { masterXml: masterXmlObj, value: result });
 		}
-		return this.mergeXmlObjects(masterNode, layoutNode);
+		return result;
 	}
 
 	protected mergeXmlObjects(

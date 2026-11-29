@@ -64,33 +64,26 @@ const SHARED_RAW_XML_KEYS: ReadonlySet<string> = new Set([
 	'rawMediaReferenceXml',
 ]);
 
-/**
- * Whether `value` is a plain data object this walk should rebuild. Class
- * instances, `Date`, typed arrays and the like are shared by reference: the
- * PPTX data model holds none of them, and copying one blindly would corrupt it.
- */
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-	if (typeof value !== 'object' || value === null) {
-		return false;
-	}
-	const prototype: unknown = Object.getPrototypeOf(value);
-	return prototype === Object.prototype || prototype === null;
-}
-
 function cloneValue<T>(value: T, seen: WeakMap<object, unknown>): T {
+	if (value === null || typeof value !== 'object') {
+		return value;
+	}
 	if (Array.isArray(value)) {
 		const cached = seen.get(value);
 		if (cached !== undefined) {
 			return cached as T;
 		}
-		const copy: unknown[] = new Array(value.length);
+		const len = value.length;
+		const copy: unknown[] = new Array(len);
 		seen.set(value, copy);
-		for (let index = 0; index < value.length; index++) {
-			copy[index] = cloneValue(value[index], seen);
+		for (let index = 0; index < len; index++) {
+			const item = value[index];
+			copy[index] = item !== null && typeof item === 'object' ? cloneValue(item, seen) : item;
 		}
 		return copy as T;
 	}
-	if (!isPlainRecord(value)) {
+	const prototype: unknown = Object.getPrototypeOf(value);
+	if (prototype !== Object.prototype && prototype !== null) {
 		return value;
 	}
 	const cached = seen.get(value);
@@ -99,9 +92,16 @@ function cloneValue<T>(value: T, seen: WeakMap<object, unknown>): T {
 	}
 	const copy: Record<string, unknown> = {};
 	seen.set(value, copy);
-	for (const key of Object.keys(value)) {
-		const child = value[key];
-		copy[key] = SHARED_RAW_XML_KEYS.has(key) ? child : cloneValue(child, seen);
+	const rec = value as Record<string, unknown>;
+	for (const key in rec) {
+		if (!Object.prototype.hasOwnProperty.call(rec, key)) {
+			continue;
+		}
+		const child = rec[key];
+		copy[key] =
+			child === null || typeof child !== 'object' || SHARED_RAW_XML_KEYS.has(key)
+				? child
+				: cloneValue(child, seen);
 	}
 	return copy as T;
 }

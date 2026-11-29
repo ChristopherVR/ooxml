@@ -192,6 +192,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			);
 			this.masterClrMaps.set(masterPath, { ...clrMap });
 			this.masterStyleOverrides.set(masterPath, { bg, clrMap: { ...clrMap } });
+			this.dirtyTemplatePaths.add(masterPath);
 		}
 		return true;
 	}

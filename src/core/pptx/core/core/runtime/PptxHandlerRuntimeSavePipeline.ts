@@ -164,27 +164,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// here on the copies written this save are what those parts hold.
 		this.templateElementBaselines.commitSave();
 
-		// Update [Content_Types].xml with slide overrides and media Defaults.
-		// This runs AFTER slide processing so that newly-embedded media (e.g. a
-		// user-inserted GIF) is already registered in usedMediaPaths.
-		const contentTypesXml = await this.zip.file('[Content_Types].xml')?.async('string');
-		if (contentTypesXml) {
-			const contentTypesData = this.parser.parse(contentTypesXml) as XmlObject;
-			this.contentTypesBuilder.applySlideAndMediaUpdates({
-				contentTypesData,
-				slidePaths: slides.map((slide) => slide.id),
-				usedMediaPaths: saveSession.getUsedMediaPaths(),
-				usedInkPaths: saveSession.getUsedInkPaths(),
-				slideContentType,
-			});
-			writeZipText(
-				this.zip,
-				'[Content_Types].xml',
-				this.builder.build(contentTypesData),
-				contentTypesXml,
-			);
-		}
-
 		// ── Post-processing ──────────────────────────────────────
 
 		// Clean up removed comment parts
@@ -226,12 +205,17 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			slideRelationshipType.replace(/\/slide$/, '/commentAuthors'),
 		);
 
-		// Update content types for comments
-		const contentTypesXmlAfterComments = await this.zip
-			.file('[Content_Types].xml')
-			?.async('string');
-		if (contentTypesXmlAfterComments) {
-			const contentTypesData = this.parser.parse(contentTypesXmlAfterComments) as XmlObject;
+		// Update [Content_Types].xml once for slides, media, ink and comments.
+		const contentTypesXml = await this.zip.file('[Content_Types].xml')?.async('string');
+		if (contentTypesXml) {
+			const contentTypesData = this.parser.parse(contentTypesXml) as XmlObject;
+			this.contentTypesBuilder.applySlideAndMediaUpdates({
+				contentTypesData,
+				slidePaths,
+				usedMediaPaths: saveSession.getUsedMediaPaths(),
+				usedInkPaths: saveSession.getUsedInkPaths(),
+				slideContentType,
+			});
 			this.contentTypesBuilder.applyCommentUpdates({
 				contentTypesData,
 				activeCommentPaths: saveSession.getActiveCommentPaths(),
@@ -244,7 +228,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				this.zip,
 				'[Content_Types].xml',
 				this.builder.build(contentTypesData),
-				contentTypesXmlAfterComments,
+				contentTypesXml,
 			);
 		}
 		const modernPackage = await persistModernCommentPackage({
@@ -281,11 +265,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			saveConstants,
 		);
 
-		// Persist template/master updates. `withTemplateSpTreeOrder` puts the
-		// shape tree back into document order (= paint order) on a clone; both
-		// the passthrough and the rebuilt-from-elements route reach the ZIP
-		// tag-bucketed otherwise.
+		// Persist template/master updates. Untouched templates keep their original
+		// ZIP bytes verbatim without decompressing or re-serializing on every save.
 		for (const [layoutPath, layoutXmlObj] of this.layoutXmlMap.entries()) {
+			if (!this.dirtyTemplatePaths.has(layoutPath) && this.zip.file(layoutPath)) {
+				continue;
+			}
 			const source = await this.zip.file(layoutPath)?.async('string');
 			const ordered = await this.withTemplateSpTreeOrder(
 				layoutPath,
@@ -296,6 +281,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			writeZipText(this.zip, layoutPath, this.builder.build(ordered), source);
 		}
 		for (const [masterPath, masterXmlObj] of this.masterXmlMap.entries()) {
+			if (!this.dirtyTemplatePaths.has(masterPath) && this.zip.file(masterPath)) {
+				continue;
+			}
 			const source = await this.zip.file(masterPath)?.async('string');
 			const ordered = await this.withTemplateSpTreeOrder(
 				masterPath,
@@ -305,6 +293,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			);
 			writeZipText(this.zip, masterPath, this.builder.build(ordered), source);
 		}
+		this.dirtyTemplatePaths.clear();
 
 		// Theme parts. Re-emit dirty themes from in-memory state; clean themes
 		// remain at their original ZIP entries (passthrough). Phase 4 Stream A
@@ -489,8 +478,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			if (typeof root !== 'object' || root === null) {
 				continue;
 			}
-			applyHeaderFooterToMaster(root as XmlObject, headerFooter);
-			this.masterXmlMap.set(masterPath, masterXmlObj);
+			if (applyHeaderFooterToMaster(root as XmlObject, headerFooter)) {
+				this.masterXmlMap.set(masterPath, masterXmlObj);
+				this.dirtyTemplatePaths.add(masterPath);
+			}
 		}
 	}
 

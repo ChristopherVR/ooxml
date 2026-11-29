@@ -124,6 +124,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		xmlObj['p:sldMaster'] = root;
 		// Re-cache the mutated object so SavePipeline's flush picks it up.
 		this.masterXmlMap.set(master.path, xmlObj);
+		this.dirtyTemplatePaths.add(master.path);
 	}
 }
 

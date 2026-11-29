@@ -323,6 +323,12 @@ export interface TableStyleContext {
 	 * and line styles. Optional: without it those references draw nothing.
 	 */
 	formatScheme?: PptxThemeFormatScheme;
+	/**
+	 * Pre-resolved table style entry for the table currently being painted,
+	 * avoiding repeated theme-ref resolution on every cell (`null` when the
+	 * table has no matching style).
+	 */
+	resolvedStyle?: ParsedTableStyleEntry | null;
 }
 
 /** The table style entry for `tableData`, with its theme references resolved. */
@@ -330,11 +336,34 @@ function styleEntryFor(
 	tableData: PptxTableData,
 	styleCtx: TableStyleContext | undefined,
 ): ParsedTableStyleEntry | undefined {
+	if (styleCtx && styleCtx.resolvedStyle !== undefined) {
+		return styleCtx.resolvedStyle ?? undefined;
+	}
 	return resolveTableStyleThemeRefs(
 		resolveTableStyleEntry(tableData.tableStyleId, styleCtx?.tableStyleMap),
 		styleCtx?.formatScheme,
 		styleCtx?.colorScheme,
 	);
+}
+
+/**
+ * Resolve `tableData`'s table style once for an entire table render pass,
+ * returning a context whose `resolvedStyle` is reused across every cell.
+ */
+export function resolveTableStyleContext(
+	tableData: PptxTableData | undefined,
+	styleCtx: TableStyleContext | undefined,
+): TableStyleContext {
+	const base: TableStyleContext = styleCtx ?? {};
+	if (!tableData || base.resolvedStyle !== undefined) {
+		return base;
+	}
+	const entry = resolveTableStyleThemeRefs(
+		resolveTableStyleEntry(tableData.tableStyleId, base.tableStyleMap),
+		base.formatScheme,
+		base.colorScheme,
+	);
+	return { ...base, resolvedStyle: entry ?? null };
 }
 
 /**

@@ -81,6 +81,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (!data || !masterPartElementsChanged(this, partPath, elements)) {
 			return;
 		}
+		this.dirtyTemplatePaths.add(partPath);
 		try {
 			await this.applyAuxiliaryMasterElementChanges(
 				partPath,

@@ -27,7 +27,7 @@
 import type { XMLParser } from 'fast-xml-parser';
 import type JSZip from 'jszip';
 
-import { listSlideParts } from './app-properties-counts';
+import { listSlideParts, type SlidePartEntry } from './app-properties-counts';
 import { countParagraphWords, LINE_BREAK_CHAR } from './app-properties-word-count';
 
 /** Word and paragraph totals for `docProps/app.xml`. */
@@ -35,6 +35,8 @@ export interface TextStatistics {
 	words: number;
 	paragraphs: number;
 }
+
+const partTextStatsCache = new WeakMap<JSZip.JSZipObject, TextStatistics>();
 
 const FALLBACK_BLOCK = /<mc:Fallback\b[\s\S]*?<\/mc:Fallback>/g;
 const TEXT_BODY_OPEN = /<(p:txBody|a:txBody|dgm:t)\b[^>]*?(\/?)>/g;
@@ -51,6 +53,7 @@ const NAMED_ENTITIES: Readonly<Record<string, string>> = {
 };
 
 function decodeEntities(text: string): string {
+	if (!text.includes('&')) return text;
 	return text.replace(ENTITY, (_match, entity: string) => {
 		if (entity.startsWith('#x')) {
 			return String.fromCodePoint(Number.parseInt(entity.slice(2), 16));
@@ -105,17 +108,18 @@ function paragraphText(paragraphXml: string): string {
 /** Word and paragraph totals of one part's XML (slide, notes page or SmartArt data). */
 export function countPartTextStatistics(xml: string): TextStatistics {
 	const totals: TextStatistics = { words: 0, paragraphs: 0 };
-	const content = xml.replace(FALLBACK_BLOCK, '');
+	const content = xml.includes('mc:Fallback') ? xml.replace(FALLBACK_BLOCK, '') : xml;
 	const bodies = elementBodies(content, TEXT_BODY_OPEN, (match) => `</${match[1]}>`);
-	for (const body of bodies) {
-		const texts = elementBodies(body, PARAGRAPH_OPEN, () => '</a:p>').map(paragraphText);
+	for (let b = 0; b < bodies.length; b++) {
+		const paragraphs = elementBodies(bodies[b]!, PARAGRAPH_OPEN, () => '</a:p>');
 		let lastNonEmpty = -1;
-		texts.forEach((text, index) => {
+		for (let i = 0; i < paragraphs.length; i++) {
+			const text = paragraphText(paragraphs[i]!);
 			if (text.length > 0) {
-				lastNonEmpty = index;
+				lastNonEmpty = i;
+				totals.words += countParagraphWords(text);
 			}
-			totals.words += countParagraphWords(text);
-		});
+		}
 		totals.paragraphs += lastNonEmpty + 1;
 	}
 	return totals;
@@ -128,21 +132,62 @@ export function countPartTextStatistics(xml: string): TextStatistics {
 export async function countPresentationTextStatistics(
 	zip: JSZip,
 	parser: XMLParser,
+	prelistedSlides?: readonly SlidePartEntry[],
 ): Promise<TextStatistics | undefined> {
-	const slides = await listSlideParts(zip, parser);
+	const slides = prelistedSlides ?? (await listSlideParts(zip, parser));
 	if (!slides) {
 		return undefined;
 	}
 	const totals: TextStatistics = { words: 0, paragraphs: 0 };
-	for (const { slidePath, notesPath, diagramDataPaths } of slides) {
-		for (const path of [slidePath, ...(notesPath ? [notesPath] : []), ...diagramDataPaths]) {
-			const file = zip.file(path);
-			if (!file) {
-				continue;
+	const uncached: JSZip.JSZipObject[] = [];
+	for (let s = 0; s < slides.length; s++) {
+		const { slidePath, notesPath, diagramDataPaths } = slides[s]!;
+		const slideFile = zip.file(slidePath);
+		if (slideFile) {
+			const cached = partTextStatsCache.get(slideFile);
+			if (cached) {
+				totals.words += cached.words;
+				totals.paragraphs += cached.paragraphs;
+			} else {
+				uncached.push(slideFile);
 			}
-			const part = countPartTextStatistics(await file.async('string'));
-			totals.words += part.words;
-			totals.paragraphs += part.paragraphs;
+		}
+		if (notesPath) {
+			const notesFile = zip.file(notesPath);
+			if (notesFile) {
+				const cached = partTextStatsCache.get(notesFile);
+				if (cached) {
+					totals.words += cached.words;
+					totals.paragraphs += cached.paragraphs;
+				} else {
+					uncached.push(notesFile);
+				}
+			}
+		}
+		for (let d = 0; d < diagramDataPaths.length; d++) {
+			const diagFile = zip.file(diagramDataPaths[d]!);
+			if (diagFile) {
+				const cached = partTextStatsCache.get(diagFile);
+				if (cached) {
+					totals.words += cached.words;
+					totals.paragraphs += cached.paragraphs;
+				} else {
+					uncached.push(diagFile);
+				}
+			}
+		}
+	}
+	if (uncached.length > 0) {
+		const computed = await Promise.all(
+			uncached.map(async (file) => {
+				const stats = countPartTextStatistics(await file.async('string'));
+				partTextStatsCache.set(file, stats);
+				return stats;
+			}),
+		);
+		for (let i = 0; i < computed.length; i++) {
+			totals.words += computed[i]!.words;
+			totals.paragraphs += computed[i]!.paragraphs;
 		}
 	}
 	return totals;

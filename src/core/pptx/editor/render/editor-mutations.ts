@@ -43,7 +43,7 @@ export function mapSlideElements(
 	mapElements: (elements: PptxElement[]) => PptxElement[],
 ): PptxSlide[] {
 	return slides.map((slide, i) =>
-		i === slideIndex ? { ...cloneSlide(slide), elements: mapElements(slide.elements) } : slide,
+		i === slideIndex ? { ...slide, elements: mapElements(slide.elements) } : slide,
 	);
 }
 

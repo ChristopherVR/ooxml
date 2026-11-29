@@ -30,22 +30,28 @@ const SMART_ART_ID_KEYS = [
 
 const isRelationshipAttribute = (key: string): boolean => key.startsWith('@_r:');
 
+const EMPTY_IDS = new Set<string>();
+
 function visitMarkup(
 	node: unknown,
 	skipKeys: ReadonlySet<string> | undefined,
 	visit: (holder: XmlObject, key: string) => void,
 ): void {
 	if (Array.isArray(node)) {
-		for (const item of node) visitMarkup(item, skipKeys, visit);
+		for (let i = 0; i < node.length; i++) visitMarkup(node[i], skipKeys, visit);
 		return;
 	}
 	if (!node || typeof node !== 'object') return;
 	const record = node as XmlObject;
-	for (const key of Object.keys(record)) {
+	for (const key in record) {
+		if (!Object.prototype.hasOwnProperty.call(record, key)) continue;
 		if (skipKeys?.has(key)) continue;
 		const value = record[key];
-		if (isRelationshipAttribute(key) && typeof value === 'string') visit(record, key);
-		else if (value && typeof value === 'object') visitMarkup(value, undefined, visit);
+		if (key.charCodeAt(0) === 64 && isRelationshipAttribute(key) && typeof value === 'string') {
+			visit(record, key);
+		} else if (value && typeof value === 'object') {
+			visitMarkup(value, undefined, visit);
+		}
 	}
 }
 
@@ -55,7 +61,10 @@ function visitOwnMarkup(
 ): void {
 	const skip = element.type === 'group' ? GROUP_CHILD_KEYS : undefined;
 	const fields = element as unknown as Record<string, unknown>;
-	for (const key of OWN_MARKUP_KEYS) visitMarkup(fields[key], skip, visit);
+	for (let i = 0; i < OWN_MARKUP_KEYS.length; i++) {
+		const raw = fields[OWN_MARKUP_KEYS[i]!];
+		if (raw !== undefined) visitMarkup(raw, skip, visit);
+	}
 }
 
 /** Typed id holders: the object and key of each id copy the model keeps outside markup. */
@@ -71,16 +80,31 @@ function typedIdHolders(element: PptxElement): Array<[Record<string, unknown>, s
 
 /** Every relationship id the element names on its own part. */
 export function elementRelationshipIds(element: PptxElement): Set<string> {
-	const ids = new Set<string>();
+	let ids: Set<string> | undefined;
 	visitOwnMarkup(element, (holder, key) => {
 		const value = holder[key] as string;
-		if (value) ids.add(value);
+		if (value) {
+			ids ??= new Set<string>();
+			ids.add(value);
+		}
 	});
-	for (const [holder, key] of typedIdHolders(element)) {
-		const value = holder[key];
-		if (typeof value === 'string' && value) ids.add(value);
+	if (element.type === 'chart' && element.chartData) {
+		const value = (element.chartData as unknown as Record<string, unknown>)['chartRelationshipId'];
+		if (typeof value === 'string' && value) {
+			ids ??= new Set<string>();
+			ids.add(value);
+		}
+	} else if (element.type === 'smartArt' && element.smartArtData) {
+		const data = element.smartArtData as unknown as Record<string, unknown>;
+		for (let i = 0; i < SMART_ART_ID_KEYS.length; i++) {
+			const value = data[SMART_ART_ID_KEYS[i]!];
+			if (typeof value === 'string' && value) {
+				ids ??= new Set<string>();
+				ids.add(value);
+			}
+		}
 	}
-	return ids;
+	return ids ?? EMPTY_IDS;
 }
 
 /**

@@ -159,7 +159,7 @@ export function extractElementInnerXml(xml: string, wanted: string): string[] {
 		}
 		const innerStart = tag.end;
 		let depth = 1;
-		let inner = xml.slice(innerStart);
+		let inner: string | undefined;
 		let nested = nextTag(xml, innerStart);
 		while (nested) {
 			if (localName(nested.name) === wanted) {
@@ -171,7 +171,7 @@ export function extractElementInnerXml(xml: string, wanted: string): string[] {
 			}
 			nested = nextTag(xml, nested.end);
 		}
-		fragments.push(inner);
+		fragments.push(inner ?? xml.slice(innerStart));
 		cursor = nested ? nested.end : xml.length;
 		tag = nextTag(xml, cursor);
 	}

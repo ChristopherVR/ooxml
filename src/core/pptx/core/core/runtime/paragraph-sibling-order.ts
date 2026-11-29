@@ -170,19 +170,21 @@ export function annotateParagraphSiblingOrder(xml: string, parsed: unknown): voi
 	// Bucket EVERY paragraph's order, not just the interleaved ones: consuming
 	// a bucket in walk order only stays aligned when the grouped paragraphs
 	// that share a signature take their own entry out of it as well.
-	const bySignature = new Map<string, string[][]>();
+	const bySignature = new Map<string, { items: string[][]; cursor: number }>();
 	for (const order of orders) {
 		const signature = tagSequenceSignature(order);
 		const bucket = bySignature.get(signature);
 		if (bucket) {
-			bucket.push(order);
+			bucket.items.push(order);
 		} else {
-			bySignature.set(signature, [order]);
+			bySignature.set(signature, { items: [order], cursor: 0 });
 		}
 	}
 
 	for (const paragraph of collectParsedParagraphs(parsed)) {
-		const order = bySignature.get(parsedParagraphSignature(paragraph))?.shift();
+		const bucket = bySignature.get(parsedParagraphSignature(paragraph));
+		const order =
+			bucket && bucket.cursor < bucket.items.length ? bucket.items[bucket.cursor++] : undefined;
 		if (!order) {
 			continue;
 		}

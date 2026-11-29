@@ -21,6 +21,7 @@ import {
 } from '../../index';
 
 import { applyStyleMap, createEl, createSvgEl } from '../dom';
+import { resolveTableStyleContext } from '../../render/table-style';
 import type { ElementRenderer } from '../types';
 import { enableTableResize } from './table-editable';
 
@@ -50,12 +51,12 @@ export const renderTableElement: ElementRenderer = (element, zIndex, context) =>
 	}
 	const doc = context.document;
 
-	const styleContext: TableStyleContext = {
+	const styleContext: TableStyleContext = resolveTableStyleContext(tableData, {
 		colorScheme: context.colorScheme,
 		tableStyleMap: context.tableStyleMap,
 		fontScheme: context.fontScheme,
 		formatScheme: context.formatScheme,
-	};
+	});
 	const container = createEl(doc, 'div', 'pptxv-element pptxv-table', {
 		// The table style's drop shadow (Themed Style 1/2) sits on the clipping frame.
 		...tableFrameCss(tableData, styleContext),

@@ -47,21 +47,38 @@ export function tableBackgroundSlice(
 
 let armed = false;
 let resizeObserver: ResizeObserver | undefined;
+const observedElements = new WeakSet<Element>();
 let scheduled = false;
 
 /** Re-place every marked cell under `root`; returns how many were placed. */
 export function settleTableBackgrounds(root: ParentNode = document): number {
-	let placed = 0;
+	const pending: Array<{ cell: HTMLElement; size: string; position: string }> = [];
+	const tableDims = new Map<HTMLTableElement, { width: number; height: number }>();
+	// Phase 1: read all layout geometry before mutating any inline styles (avoids O(C) reflows).
 	for (const cell of root.querySelectorAll<HTMLElement>(`[style*="${TABLE_BG_SPAN_VAR}"]`)) {
 		const table = cell.closest('table');
-		if (!table || table.offsetWidth <= 0 || table.offsetHeight <= 0) {
+		if (!table) {
+			continue;
+		}
+		let dims = tableDims.get(table);
+		if (!dims) {
+			dims = { width: table.offsetWidth, height: table.offsetHeight };
+			tableDims.set(table, dims);
+		}
+		if (dims.width <= 0 || dims.height <= 0) {
 			continue;
 		}
 		// A table whose rows grow or shrink later (an edit, a font that loads) is placed again.
 		if (typeof ResizeObserver === 'function') {
 			resizeObserver ??= new ResizeObserver(schedule);
-			resizeObserver.observe(cell);
-			resizeObserver.observe(table);
+			if (!observedElements.has(cell)) {
+				observedElements.add(cell);
+				resizeObserver.observe(cell);
+			}
+			if (!observedElements.has(table)) {
+				observedElements.add(table);
+				resizeObserver.observe(table);
+			}
 		}
 		// Layers above the table gradient (a translucent tint) are recorded by the marker.
 		const layers = Number.parseInt(cell.style.getPropertyValue(TABLE_BG_SPAN_VAR), 10) || 1;
@@ -72,18 +89,22 @@ export function settleTableBackgrounds(root: ParentNode = document): number {
 				width: cell.offsetWidth,
 				height: cell.offsetHeight,
 			},
-			{ width: table.offsetWidth, height: table.offsetHeight },
+			dims,
 			layers,
 		);
-		if (cell.style.backgroundSize !== size) {
-			cell.style.backgroundSize = size;
-		}
-		if (cell.style.backgroundPosition !== position) {
-			cell.style.backgroundPosition = position;
-		}
-		placed += 1;
+		pending.push({ cell, size, position });
 	}
-	return placed;
+	// Phase 2: apply style writes together in one batch.
+	for (let i = 0; i < pending.length; i++) {
+		const item = pending[i]!;
+		if (item.cell.style.backgroundSize !== item.size) {
+			item.cell.style.backgroundSize = item.size;
+		}
+		if (item.cell.style.backgroundPosition !== item.position) {
+			item.cell.style.backgroundPosition = item.position;
+		}
+	}
+	return pending.length;
 }
 
 function schedule(): void {

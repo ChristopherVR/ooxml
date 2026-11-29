@@ -26,7 +26,6 @@ import {
 	deviceStrokeStageStyle,
 	elementHitTargetStyle,
 	getSlideBackgroundStyle,
-	hasLinkedContent,
 	isElementRendered,
 	linkedContentView,
 	isTemplateElementId,
@@ -176,7 +175,7 @@ export function renderSlideStage(options: SlideStageOptions): HTMLElement {
 	const { document: doc, canvasSize, mediaDataUrls, registry, t } = options;
 	const allowed = options.linkedContent === true;
 	const slide = linkedContentView(options.slide, allowed);
-	const model = modelElementLookup(options.slide, allowed);
+	const model = modelElementLookup(options.slide, allowed || slide === options.slide);
 	const scale = options.scale ?? 1;
 	const interactive = options.interactive ?? false;
 
@@ -205,11 +204,22 @@ export function renderSlideStage(options: SlideStageOptions): HTMLElement {
 		stage.setAttribute('aria-label', t('pptx.canvas.slide'));
 	}
 	let renderedNodes: Element[] | undefined = [];
+	const hasZoomElement = (elements: readonly PptxElement[]): boolean => {
+		for (let i = 0; i < elements.length; i++) {
+			const el = elements[i]!;
+			if (el.type === 'zoom') return true;
+			if (el.type === 'group' && hasZoomElement(el.children)) return true;
+		}
+		return false;
+	};
 	const context: ElementRenderContext = {
 		reading: options.reading,
 		document: doc,
 		slide,
-		slides: options.slides && linkedContentView(options.slides, allowed),
+		slides:
+			options.slides && (allowed || hasZoomElement(slide.elements))
+				? linkedContentView(options.slides, allowed)
+				: options.slides,
 		currentSlideIndex: options.currentSlideIndex,
 		onZoomClick: options.onZoomClick,
 		canvasSize,
@@ -388,9 +398,9 @@ type ElementCallback<A extends unknown[]> = (element: PptxElement, ...args: A) =
  */
 function modelElementLookup(
 	slide: PptxSlide,
-	allowed: boolean,
+	unchanged: boolean,
 ): (element: PptxElement) => PptxElement {
-	if (allowed || !hasLinkedContent(slide)) {
+	if (unchanged) {
 		return (element) => element;
 	}
 	const byId = new Map<string, PptxElement>();

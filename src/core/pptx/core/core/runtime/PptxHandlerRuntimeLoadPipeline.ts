@@ -214,11 +214,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					max = id;
 				}
 			}
-			for (const value of Object.values(obj)) {
-				if (value === null || value === undefined) {
-					continue;
-				}
-				if (Array.isArray(value) || typeof value === 'object') {
+			for (const key in obj) {
+				const value = obj[key];
+				if (value !== null && typeof value === 'object') {
 					stack.push(value);
 				}
 			}
@@ -292,6 +290,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.templateElementBaselines.reset();
 		this.layoutXmlMap.clear();
 		this.masterXmlMap.clear();
+		this.dirtyTemplatePaths.clear();
 		this.masterTxStylesCache.clear();
 		this.layoutPlaceholderDefaultsCache.clear();
 		this.masterPlaceholderDefaultsCache.clear();
@@ -404,6 +403,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			path,
 			backgroundColor,
 		);
+		this.dirtyTemplatePaths.add(path);
 	}
 
 	public createXmlBuilder(data: PptxData): PptxXmlBuilder {

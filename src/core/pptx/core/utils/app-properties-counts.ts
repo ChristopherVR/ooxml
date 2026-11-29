@@ -49,6 +49,8 @@ function relationshipsOf(parsed: XmlObject): XmlObject[] {
 	return raw && typeof raw === 'object' ? [raw as XmlObject] : [];
 }
 
+const parsedRelsCache = new WeakMap<JSZip.JSZipObject, XmlObject[]>();
+
 async function readRelationships(
 	zip: JSZip,
 	parser: XMLParser,
@@ -58,7 +60,13 @@ async function readRelationships(
 	if (!file) {
 		return undefined;
 	}
-	return relationshipsOf(parser.parse(await file.async('string')) as XmlObject);
+	const cached = parsedRelsCache.get(file);
+	if (cached) {
+		return cached;
+	}
+	const rels = relationshipsOf(parser.parse(await file.async('string')) as XmlObject);
+	parsedRelsCache.set(file, rels);
+	return rels;
 }
 
 /** Resolve a relationship target relative to the part directory it sits in. */
@@ -98,7 +106,7 @@ export async function listSlideParts(
 	if (!presentationRels) {
 		return undefined;
 	}
-	const entries: SlidePartEntry[] = [];
+	const slideTargets: Array<{ slidePath: string; slideDir: string; relsPath: string }> = [];
 	for (const rel of presentationRels) {
 		const type = String(rel['@_Type'] ?? '');
 		if (!type.endsWith(SLIDE_REL_TYPE_SUFFIX)) {
@@ -108,17 +116,31 @@ export async function listSlideParts(
 		const slash = slidePath.lastIndexOf('/');
 		const slideDir = slidePath.slice(0, slash);
 		const relsPath = `${slideDir}/_rels/${slidePath.slice(slash + 1)}.rels`;
-		const slideRels = (await readRelationships(zip, parser, relsPath)) ?? [];
-		const targetOf = (entry: XmlObject) => resolveTarget(slideDir, String(entry['@_Target'] ?? ''));
-		const typeOf = (entry: XmlObject) => String(entry['@_Type'] ?? '');
-		const notesRel = slideRels.find((r) => typeOf(r).endsWith(NOTES_SLIDE_REL_TYPE_SUFFIX));
-		entries.push({
+		slideTargets.push({ slidePath, slideDir, relsPath });
+	}
+	const slideRelsList = await Promise.all(
+		slideTargets.map((item) => readRelationships(zip, parser, item.relsPath)),
+	);
+	const entries: SlidePartEntry[] = new Array(slideTargets.length);
+	for (let i = 0; i < slideTargets.length; i++) {
+		const { slidePath, slideDir } = slideTargets[i]!;
+		const slideRels = slideRelsList[i] ?? [];
+		let notesPath: string | undefined;
+		const diagramDataPaths: string[] = [];
+		for (let j = 0; j < slideRels.length; j++) {
+			const rel = slideRels[j]!;
+			const relType = String(rel['@_Type'] ?? '');
+			if (notesPath === undefined && relType.endsWith(NOTES_SLIDE_REL_TYPE_SUFFIX)) {
+				notesPath = resolveTarget(slideDir, String(rel['@_Target'] ?? ''));
+			} else if (relType.endsWith(DIAGRAM_DATA_REL_TYPE_SUFFIX)) {
+				diagramDataPaths.push(resolveTarget(slideDir, String(rel['@_Target'] ?? '')));
+			}
+		}
+		entries[i] = {
 			slidePath,
-			...(notesRel ? { notesPath: targetOf(notesRel) } : {}),
-			diagramDataPaths: slideRels
-				.filter((r) => typeOf(r).endsWith(DIAGRAM_DATA_REL_TYPE_SUFFIX))
-				.map(targetOf),
-		});
+			...(notesPath !== undefined ? { notesPath } : {}),
+			diagramDataPaths,
+		};
 	}
 	return entries;
 }

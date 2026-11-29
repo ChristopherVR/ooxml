@@ -210,6 +210,9 @@ export class PptxHandlerRuntime {
 	/** Raw parsed master XML objects keyed by master archive path. */
 	protected masterXmlMap: Map<string, XmlObject> = new Map();
 
+	/** Layout and master archive paths whose cached XML was mutated and needs flushing on save. */
+	protected dirtyTemplatePaths: Set<string> = new Set();
+
 	/** Placeholder defaults from layouts, keyed by layout path -> placeholder key. */
 	protected layoutPlaceholderDefaultsCache: Map<string, Map<string, PlaceholderDefaults>> =
 		new Map();

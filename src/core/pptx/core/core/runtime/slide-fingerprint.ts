@@ -71,7 +71,6 @@ const SAMPLE_BUDGET = 1 << 15;
  * save pipeline must not read it, and something outside the user's control
  * must be changing it.
  */
-const POSITION_ONLY_SLIDE_KEYS: readonly string[] = ['isDirty', 'slideNumber'];
 
 /**
  * Streaming 64-bit string hash (two decorrelated 32-bit lanes, cyrb-style).
@@ -204,13 +203,24 @@ function hashString(hasher: SlideHasher, text: string): void {
 	hasher.update(text, stride);
 }
 
+const CODE_UNDEFINED = 0x75; // 'u'
+const CODE_NULL = 0x6e; // 'n'
+const CODE_BOOL = 0x62; // 'b'
+const CODE_ZERO = 0x30; // '0'
+const CODE_ONE = 0x31; // '1'
+const CODE_FUNC = 0x66; // 'f'
+const CODE_SYMBOL = 0x79; // 'y'
+const CODE_CYCLE = 0x63; // 'c'
+const CODE_COMMA = 0x2c; // ','
+const CODE_RBRACKET = 0x5d; // ']'
+
 function hashValue(hasher: SlideHasher, value: unknown, visits: Map<object, Visit>): void {
 	if (value === undefined) {
-		hasher.updateChar('u');
+		hasher.updateCode(CODE_UNDEFINED);
 		return;
 	}
 	if (value === null) {
-		hasher.updateChar('n');
+		hasher.updateCode(CODE_NULL);
 		return;
 	}
 	switch (typeof value) {
@@ -224,7 +234,8 @@ function hashValue(hasher: SlideHasher, value: unknown, visits: Map<object, Visi
 			hasher.updateCode(NUMBER_WORDS[1]!);
 			return;
 		case 'boolean':
-			hasher.update(value ? 'b1' : 'b0');
+			hasher.updateCode(CODE_BOOL);
+			hasher.updateCode(value ? CODE_ONE : CODE_ZERO);
 			return;
 		case 'bigint':
 			hasher.update(`g${value}`);
@@ -233,10 +244,10 @@ function hashValue(hasher: SlideHasher, value: unknown, visits: Map<object, Visi
 			// A callback on the model is not file content; its identity changes
 			// on every render in every binding, so hashing it would make every
 			// slide look dirty forever.
-			hasher.updateChar('f');
+			hasher.updateCode(CODE_FUNC);
 			return;
 		case 'symbol':
-			hasher.updateChar('y');
+			hasher.updateCode(CODE_SYMBOL);
 			return;
 		default:
 			break;
@@ -245,7 +256,7 @@ function hashValue(hasher: SlideHasher, value: unknown, visits: Map<object, Visi
 	const object = value as object;
 	const visit = visits.get(object);
 	if (visit === ON_PATH) {
-		hasher.updateChar('c');
+		hasher.updateCode(CODE_CYCLE);
 		return;
 	}
 	if (visit !== undefined && visit !== SEEN_ONCE) {
@@ -257,7 +268,7 @@ function hashValue(hasher: SlideHasher, value: unknown, visits: Map<object, Visi
 	const outer2 = hasher.h2;
 	hasher.h1 = SEED1;
 	hasher.h2 = SEED2;
-	hashContent(hasher, object, visits);
+	hashContent(hasher, object, visits, false);
 	const d1 = hasher.final1();
 	const d2 = hasher.final2();
 	hasher.h1 = outer1;
@@ -266,15 +277,20 @@ function hashValue(hasher: SlideHasher, value: unknown, visits: Map<object, Visi
 	visits.set(object, visit === SEEN_ONCE ? { d1, d2 } : SEEN_ONCE);
 }
 
-function hashContent(hasher: SlideHasher, object: object, visits: Map<object, Visit>): void {
+function hashContent(
+	hasher: SlideHasher,
+	object: object,
+	visits: Map<object, Visit>,
+	skipPositionKeys: boolean,
+): void {
 	if (Array.isArray(object)) {
 		hasher.updateCode(TAG_ARRAY);
 		hasher.updateCode(object.length);
-		for (const item of object) {
-			hashValue(hasher, item, visits);
-			hasher.updateChar(',');
+		for (let i = 0; i < object.length; i++) {
+			hashValue(hasher, object[i], visits);
+			hasher.updateCode(CODE_COMMA);
 		}
-		hasher.updateChar(']');
+		hasher.updateCode(CODE_RBRACKET);
 	} else if (ArrayBuffer.isView(object)) {
 		const bytes = new Uint8Array(
 			(object as ArrayBufferView).buffer,
@@ -293,7 +309,11 @@ function hashContent(hasher: SlideHasher, object: object, visits: Map<object, Vi
 		let sum1 = 0;
 		let sum2 = 0;
 		let entries = 0;
-		for (const key of Object.keys(record)) {
+		for (const key in record) {
+			if (!Object.prototype.hasOwnProperty.call(record, key)) continue;
+			if (skipPositionKeys && (key === 'isDirty' || key === 'slideNumber')) {
+				continue;
+			}
 			const entry = record[key];
 			// An absent key and an explicitly-undefined key are the same slide.
 			if (entry === undefined) {
@@ -323,11 +343,18 @@ function hashContent(hasher: SlideHasher, object: object, visits: Map<object, Vi
 export function fingerprintSlide(slide: PptxSlide): string {
 	const hasher = new SlideHasher();
 	try {
-		const content: Record<string, unknown> = { ...slide };
-		for (const key of POSITION_ONLY_SLIDE_KEYS) {
-			delete content[key];
-		}
-		hashValue(hasher, content, new Map<object, Visit>());
+		const visits = new Map<object, Visit>();
+		visits.set(slide, ON_PATH);
+		const outer1 = hasher.h1;
+		const outer2 = hasher.h2;
+		hasher.h1 = SEED1;
+		hasher.h2 = SEED2;
+		hashContent(hasher, slide, visits, true);
+		const d1 = hasher.final1();
+		const d2 = hasher.final2();
+		hasher.h1 = outer1;
+		hasher.h2 = outer2;
+		hasher.mix(d1, d2);
 	} catch {
 		// The walk is recursive, so pathologically deep attacker-supplied XML can
 		// exhaust the stack, and a hostile getter on the model can throw. Either

@@ -66,6 +66,20 @@ const linksByValue = new WeakMap<object, boolean>();
 // Each withheld copy back to the model object it was made from (`restoreLinkedContent`).
 const modelByView = new WeakMap<object, object>();
 
+/**
+ * Verbatim XML passthrough trees kept for lossless save. Surfaces never fetch
+ * web URLs from raw XML subtrees, so walking them on render only burns CPU.
+ */
+const SKIP_SUBTREE_FIELDS: ReadonlySet<string> = new Set([
+	'rawXml',
+	'rawTiming',
+	'inkPartRawXml',
+	'rawMediaReferenceXml',
+	'extLstXml',
+	'paragraphDefaultRunPropertiesXml',
+	'paragraphPropertiesExtLstXml',
+]);
+
 function withhold(value: unknown, seen: Set<object>): unknown {
 	if (!isTraversable(value) || seen.has(value)) {
 		return value;
@@ -78,26 +92,35 @@ function withhold(value: unknown, seen: Set<object>): unknown {
 	let result: unknown = value;
 	if (Array.isArray(value)) {
 		let copy: unknown[] | undefined;
-		value.forEach((item, index) => {
+		for (let index = 0; index < value.length; index++) {
+			const item = value[index];
 			const next = withhold(item, seen);
 			if (next !== item) {
 				copy ??= [...value];
 				copy[index] = next;
 			}
-		});
+		}
 		result = copy ?? value;
 	} else {
 		let copy: Record<string, unknown> | undefined;
-		for (const [key, item] of Object.entries(value)) {
-			if (isFetchedField(key) && isWebAddress(item)) {
-				copy ??= { ...value };
-				delete copy[key];
+		for (const key in value) {
+			if (!Object.prototype.hasOwnProperty.call(value, key) || SKIP_SUBTREE_FIELDS.has(key)) {
 				continue;
 			}
-			const next = withhold(item, seen);
-			if (next !== item) {
-				copy ??= { ...value };
-				copy[key] = next;
+			const item = value[key];
+			if (typeof item === 'string') {
+				if (isFetchedField(key) && isWebAddress(item)) {
+					copy ??= { ...value };
+					delete copy[key];
+				}
+				continue;
+			}
+			if (item !== null && typeof item === 'object') {
+				const next = withhold(item, seen);
+				if (next !== item) {
+					copy ??= { ...value };
+					copy[key] = next;
+				}
 			}
 		}
 		result = copy ?? value;
@@ -121,15 +144,29 @@ function restore(value: unknown, seen: Set<object>): unknown {
 	seen.add(value);
 	let result: unknown = value;
 	if (Array.isArray(value)) {
-		const next = value.map((item) => restore(item, seen));
-		result = next.some((item, index) => item !== value[index]) ? next : value;
-	} else {
-		let copy: Record<string, unknown> | undefined;
-		for (const [key, item] of Object.entries(value)) {
+		let copy: unknown[] | undefined;
+		for (let index = 0; index < value.length; index++) {
+			const item = value[index];
 			const next = restore(item, seen);
 			if (next !== item) {
-				copy ??= { ...value };
-				copy[key] = next;
+				copy ??= [...value];
+				copy[index] = next;
+			}
+		}
+		result = copy ?? value;
+	} else {
+		let copy: Record<string, unknown> | undefined;
+		for (const key in value) {
+			if (!Object.prototype.hasOwnProperty.call(value, key) || SKIP_SUBTREE_FIELDS.has(key)) {
+				continue;
+			}
+			const item = value[key];
+			if (item !== null && typeof item === 'object') {
+				const next = restore(item, seen);
+				if (next !== item) {
+					copy ??= { ...value };
+					copy[key] = next;
+				}
 			}
 		}
 		result = copy ?? value;
@@ -147,11 +184,31 @@ function links(value: unknown, seen: Set<object>): boolean {
 		return memo;
 	}
 	seen.add(value);
-	const found = Array.isArray(value)
-		? value.some((item) => links(item, seen))
-		: Object.entries(value).some(([key, item]) =>
-				isFetchedField(key) && isWebAddress(item) ? true : links(item, seen),
-			);
+	let found = false;
+	if (Array.isArray(value)) {
+		for (let index = 0; index < value.length; index++) {
+			if (links(value[index], seen)) {
+				found = true;
+				break;
+			}
+		}
+	} else {
+		for (const key in value) {
+			if (!Object.prototype.hasOwnProperty.call(value, key) || SKIP_SUBTREE_FIELDS.has(key)) {
+				continue;
+			}
+			const item = value[key];
+			if (typeof item === 'string') {
+				if (isFetchedField(key) && isWebAddress(item)) {
+					found = true;
+					break;
+				}
+			} else if (item !== null && typeof item === 'object' && links(item, seen)) {
+				found = true;
+				break;
+			}
+		}
+	}
 	seen.delete(value);
 	linksByValue.set(value, found);
 	return found;

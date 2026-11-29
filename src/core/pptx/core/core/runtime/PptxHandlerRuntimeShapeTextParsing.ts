@@ -179,26 +179,35 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// Populate every level so newly inserted paragraphs inherit correctly too.
 		if (!textStyle.inheritedParagraphSpacing) {
 			textStyle.inheritedParagraphSpacing = {};
+			const hasXmlInheritance =
+				inheritedLstStyle !== undefined ||
+				ownLstStyle !== undefined ||
+				inheritedParagraph?.['a:pPr'] !== undefined;
+			const phBase = ctx.effectiveLevelStyles?.[-1];
 			for (let spacingLevel = 0; spacingLevel < 9; spacingLevel++) {
-				const key = `a:lvl${spacingLevel + 1}pPr`;
-				const defaults = this.mergeXmlObjects(
-					this.mergeXmlObjects(
-						inheritedLstStyle?.['a:defPPr'] as XmlObject,
-						inheritedLstStyle?.[key] as XmlObject,
-					),
-					this.mergeXmlObjects(
-						ownLstStyle?.['a:defPPr'] as XmlObject,
-						ownLstStyle?.[key] as XmlObject,
-					),
-				);
-				const inherited = this.mergeXmlObjects(
-					defaults,
-					inheritedParagraph?.['a:pPr'] as XmlObject,
-				);
-				const spacing =
-					this.extractParagraphOwnProperties({ 'a:pPr': inherited }, textStyle.fontSize) ?? {};
+				let spacing: Partial<TextStyle>;
+				if (hasXmlInheritance) {
+					const key = `a:lvl${spacingLevel + 1}pPr`;
+					const defaults = this.mergeXmlObjects(
+						this.mergeXmlObjects(
+							inheritedLstStyle?.['a:defPPr'] as XmlObject,
+							inheritedLstStyle?.[key] as XmlObject,
+						),
+						this.mergeXmlObjects(
+							ownLstStyle?.['a:defPPr'] as XmlObject,
+							ownLstStyle?.[key] as XmlObject,
+						),
+					);
+					const inherited = this.mergeXmlObjects(
+						defaults,
+						inheritedParagraph?.['a:pPr'] as XmlObject,
+					);
+					spacing =
+						this.extractParagraphOwnProperties({ 'a:pPr': inherited }, textStyle.fontSize) ?? {};
+				} else {
+					spacing = {};
+				}
 				const phLevel = ctx.effectiveLevelStyles?.[spacingLevel];
-				const phBase = ctx.effectiveLevelStyles?.[-1];
 				if (phLevel) this.applyPlaceholderLevelDefaults(spacing, phLevel);
 				if (phBase) this.applyPlaceholderLevelDefaults(spacing, phBase);
 				textStyle.inheritedParagraphSpacing[spacingLevel] = {

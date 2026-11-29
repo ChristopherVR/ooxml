@@ -34,6 +34,7 @@ const URL_ATTRS = [
 ];
 /** SVG elements that reference a def with `href="#id"`. */
 const HREF_TAGS = ['use', 'textPath', 'linearGradient', 'radialGradient', 'pattern', 'feImage'];
+const HREF_TAGS_SET = new Set(HREF_TAGS);
 const HREF_ATTRS = ['href', 'xlink:href'];
 
 const REF_SELECTOR = [
@@ -109,7 +110,7 @@ function scopeReference(node: Element): void {
 	for (const attr of URL_ATTRS) {
 		scopeUrls(node, attr);
 	}
-	if (HREF_TAGS.includes(node.localName)) {
+	if (HREF_TAGS_SET.has(node.localName)) {
 		for (const attr of HREF_ATTRS) {
 			scopeHref(node, attr);
 		}
@@ -142,11 +143,21 @@ function relevant(record: MutationRecord): boolean {
 	if (record.type === 'childList') {
 		return record.addedNodes.length > 0;
 	}
-	const target = record.target as Element;
-	if (record.attributeName === 'id') {
+	const attrName = record.attributeName;
+	if (!attrName) {
+		return false;
+	}
+	if (attrName === 'id') {
 		return true;
 	}
-	return (target.getAttribute(record.attributeName ?? '') ?? '').includes('#');
+	const value = (record.target as Element).getAttribute(attrName);
+	if (!value) {
+		return false;
+	}
+	if (attrName === 'href' || attrName === 'xlink:href') {
+		return value.startsWith('#');
+	}
+	return value.includes('url(') && value.includes('#');
 }
 
 /**

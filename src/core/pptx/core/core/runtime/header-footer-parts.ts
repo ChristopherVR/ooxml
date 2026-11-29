@@ -175,21 +175,22 @@ export function readHeaderFooterFromMaster(masterRoot: XmlObject | undefined): P
  * formatting for this placeholder and are left untouched: only `a:p` is
  * rewritten, so changing the footer text never restyles the footer.
  */
-function writeLiteralText(sp: XmlObject | undefined, text: string): void {
+function writeLiteralText(sp: XmlObject | undefined, text: string): boolean {
 	const txBody = child(sp, 'p:txBody');
 	if (!txBody) {
-		return;
+		return false;
 	}
 	// Re-writing the same string would still discard the authored run
 	// properties (`dirty`, `lang`, `smtClean`) for no gain, and every save
 	// passes the dialog's state whether or not the user opened it.
 	if (readPlaceholderLiteralText(sp) === text && readPlaceholderFieldType(sp) === undefined) {
-		return;
+		return false;
 	}
 	txBody['a:p'] =
 		text.length > 0
 			? { 'a:r': { 'a:rPr': { '@_lang': 'en-US' }, 'a:t': text } }
 			: { 'a:endParaRPr': { '@_lang': 'en-US' } };
+	return true;
 }
 
 /**
@@ -199,10 +200,10 @@ function writeLiteralText(sp: XmlObject | undefined, text: string): void {
  * PowerPoint keys its field instances off that GUID, and minting a fresh one
  * on every save would churn the part for no reason.
  */
-function writeFieldText(sp: XmlObject | undefined, fieldType: string, cached: string): void {
+function writeFieldText(sp: XmlObject | undefined, fieldType: string, cached: string): boolean {
 	const txBody = child(sp, 'p:txBody');
 	if (!txBody) {
-		return;
+		return false;
 	}
 	const existingId = (() => {
 		for (const paragraph of asArray(txBody['a:p'])) {
@@ -215,6 +216,9 @@ function writeFieldText(sp: XmlObject | undefined, fieldType: string, cached: st
 		}
 		return undefined;
 	})();
+	if (readPlaceholderFieldType(sp) === fieldType && cached === '') {
+		return false;
+	}
 	txBody['a:p'] = {
 		'a:fld': {
 			'@_id': existingId ?? '{5D4A5A73-1C69-4B0B-9C2E-6C1D8D2C4E11}',
@@ -224,6 +228,7 @@ function writeFieldText(sp: XmlObject | undefined, fieldType: string, cached: st
 		},
 		'a:endParaRPr': { '@_lang': 'en-US' },
 	};
+	return true;
 }
 
 /**
@@ -238,15 +243,17 @@ function writeFieldText(sp: XmlObject | undefined, fieldType: string, cached: st
  * rewrite `<p:hf hdr="0"/>` as `<p:hf hdr="0" ftr="1" dt="1" sldNum="1"/>` on
  * an untouched deck: identical in meaning (those ARE the spec defaults) but a
  * gratuitous diff on a part that would otherwise pass through verbatim.
+ *
+ * @returns `true` if the master node was modified.
  */
 export function applyHeaderFooterToMaster(
 	masterRoot: XmlObject,
 	headerFooter: PptxHeaderFooter,
-): void {
+): boolean {
 	const current = readHeaderFooterFromMaster(masterRoot);
 	const changedFlag = (requested: boolean | undefined, effective: boolean | undefined): boolean =>
 		requested !== undefined && requested !== effective;
-	applyHeaderFooterFlagsToNode(masterRoot, {
+	const flagPatch = {
 		...(changedFlag(headerFooter.hasHeader, current.hasHeader)
 			? { hasHeader: headerFooter.hasHeader }
 			: {}),
@@ -259,25 +266,41 @@ export function applyHeaderFooterToMaster(
 		...(changedFlag(headerFooter.hasSlideNumber, current.hasSlideNumber)
 			? { hasSlideNumber: headerFooter.hasSlideNumber }
 			: {}),
-	});
+	};
+	let modified = false;
+	if (Object.keys(flagPatch).length > 0) {
+		applyHeaderFooterFlagsToNode(masterRoot, flagPatch);
+		modified = true;
+	}
 
 	if (headerFooter.headerText !== undefined) {
-		writeLiteralText(findPlaceholderShape(masterRoot, 'hdr'), headerFooter.headerText);
+		if (writeLiteralText(findPlaceholderShape(masterRoot, 'hdr'), headerFooter.headerText)) {
+			modified = true;
+		}
 	}
 	if (headerFooter.footerText !== undefined) {
-		writeLiteralText(findPlaceholderShape(masterRoot, 'ftr'), headerFooter.footerText);
+		if (writeLiteralText(findPlaceholderShape(masterRoot, 'ftr'), headerFooter.footerText)) {
+			modified = true;
+		}
 	}
 
 	const datePlaceholder = findPlaceholderShape(masterRoot, 'dt');
 	if (headerFooter.dateTimeAuto === true) {
-		writeFieldText(
-			datePlaceholder,
-			headerFooter.dateFormat && headerFooter.dateFormat.length > 0
-				? headerFooter.dateFormat
-				: DEFAULT_DATE_FIELD_TYPE,
-			headerFooter.dateTimeText ?? '',
-		);
+		if (
+			writeFieldText(
+				datePlaceholder,
+				headerFooter.dateFormat && headerFooter.dateFormat.length > 0
+					? headerFooter.dateFormat
+					: DEFAULT_DATE_FIELD_TYPE,
+				headerFooter.dateTimeText ?? '',
+			)
+		) {
+			modified = true;
+		}
 	} else if (headerFooter.dateTimeText !== undefined) {
-		writeLiteralText(datePlaceholder, headerFooter.dateTimeText);
+		if (writeLiteralText(datePlaceholder, headerFooter.dateTimeText)) {
+			modified = true;
+		}
 	}
+	return modified;
 }
