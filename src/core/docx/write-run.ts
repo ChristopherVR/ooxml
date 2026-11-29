@@ -246,7 +246,7 @@ export function setRunProperties(
 		removeChildren(props, 'color');
 		// `w:color/@w:val` must be RRGGBB or `auto`; anything else (e.g. a CSS rgb()) is not written.
 		const hex = run.color && /^#?([0-9a-f]{6})$/i.exec(run.color)?.[1];
-		if (hex || run.colorTheme) {
+		if (hex || run.color === 'auto' || run.colorTheme) {
 			const color = makeW(doc, 'color');
 			setAttribute(color, 'val', hex || 'auto');
 			if (run.colorTheme) {

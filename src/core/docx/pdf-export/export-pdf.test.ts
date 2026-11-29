@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { deflateSync, inflateSync } from 'node:zlib';
 import JSZip from 'jszip';
-import { loadDocx } from '../index';
+import { loadDocx, saveDocx } from '../index';
 import { createFakeMeasurer } from '../layout/index';
 import { describe, expect, it } from 'vitest';
 import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
@@ -56,7 +56,49 @@ async function docx(
 const paragraph = (text: string, props = '') =>
 	`<w:p><w:r>${props ? `<w:rPr>${props}</w:rPr>` : ''}<w:t xml:space="preserve">${text}</w:t></w:r></w:p>`;
 
+async function issueDocument(name: string) {
+	return loadDocx(
+		await readFile(new URL(`./__fixtures__/word-issues/${name}.docx`, import.meta.url)),
+	);
+}
+
 describe('exportDocxPdf', () => {
+	it('clears inherited colour for directly automatic text and list marks across save (#489)', async () => {
+		const { model } = await issueDocument('auto-color-over-style');
+		for (const document of [model, (await loadDocx(await saveDocx(model))).model]) {
+			const { bytes } = await exportDocxPdf(document, { measurer });
+			const { content } = inspect(bytes);
+			const colors = [...content.matchAll(/([\d.]+ [\d.]+ [\d.]+) rg\nBT[^\n]*\(Lorem \) Tj/g)];
+			expect(colors.map((match) => match[1])).toEqual([
+				'0.309804 0.505882 0.741176',
+				'0 0 0',
+				'0 0 0',
+				'0 0 0',
+			]);
+			expect(content.match(/0\.309804 0\.505882 0\.741176 rg/g)).toHaveLength(8);
+		}
+	});
+
+	it('paints a PNG above 16 million pixels in its original layout box (#490)', async () => {
+		const { model, media } = await issueDocument('picture-4001x4000');
+		const { bytes, report } = await exportDocxPdf(model, { measurer, ...(media && { media }) });
+		const { raw, content } = inspect(bytes);
+		expect(raw).toContain('/Subtype /Image /Width 2828 /Height 2828');
+		expect(content).toMatch(/240 0 0 -107\.821522 [\d.]+ [\d.]+ cm\n\/Im0 Do/);
+		expect(report.omitted).toEqual([]);
+		expect(report.notes).toContain('Large PNG pictures were downsampled for PDF export.');
+	});
+
+	it('paints the EMF+ dual picture as a vector at its Word extent (#491)', async () => {
+		const { model, media } = await issueDocument('picture-emf');
+		const { bytes, report } = await exportDocxPdf(model, { measurer, ...(media && { media }) });
+		const { raw, content } = inspect(bytes);
+		expect(raw).not.toContain('/Subtype /Image');
+		expect(content).toContain('0.27451 0.509804 0.705882 rg');
+		expect(content).toContain('400 300 l');
+		expect(report.omitted).toEqual([]);
+	});
+
 	it('paints the six block, row and cell tags in the Word tag colours', async () => {
 		const file = join(
 			import.meta.dirname,

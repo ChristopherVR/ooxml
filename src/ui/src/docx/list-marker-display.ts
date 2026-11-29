@@ -44,10 +44,10 @@ export function listMarkerDisplay(
 	const text = displayListLabel(label.text, font.family);
 	const color =
 		own?.color ??
-		format.color ??
 		(format.colorTheme && model.theme
 			? resolveThemeColorReference(format.colorTheme, model.theme)
-			: undefined);
+			: undefined) ??
+		format.color;
 	const safeColor = color && /^#[0-9a-f]{6}$/i.test(color) ? color : 'inherit';
 	const picture = label.picture;
 	const url = picture && pictureUrl?.(picture.partName, picture.contentType);

@@ -73,6 +73,7 @@ export function withTextColor(blocks: readonly LayoutBlockBox[], color: string |
 export class DocxPdfDrawings {
 	/** Parsed SVG by its markup, or why it cannot be written as vectors. */
 	readonly #svgs = new Map<string, PreparedSvg | string>();
+	readonly #metafiles = new Map<string, PreparedSvg>();
 	/** The WordArt painter, loaded by `prepare` for the first shape whose text box has WordArt. */
 	#wordArt: typeof import('./pdf-word-art') | undefined;
 	/** Set by `exportDocxPdf` so text boxes tag lists and make links clickable. */
@@ -92,6 +93,51 @@ export class DocxPdfDrawings {
 			this.#wordArt ??= await import('./pdf-word-art');
 		if (object.textBoxLayout)
 			await this.pictures.prepare(blockPictures(object.textBoxLayout.blocks));
+	}
+
+	/** Prepares a bounded EMF replay using the shared graphics converter. */
+	async prepareMetafile(partName: string, bytes: Uint8Array): Promise<boolean> {
+		if (bytes.byteLength < 88 || bytes.byteLength > 2 * 1024 * 1024) return false;
+		const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+		if (header.getUint32(0, true) !== 1 || header.getUint32(40, true) !== 0x464d4520) return false;
+		if (header.getUint32(52, true) > 12_000) return false;
+		try {
+			const { convertMetafileToSvg } = await import('emf-converter');
+			const markup = await convertMetafileToSvg(bytes, {
+				dpiScale: 1,
+				maxWidth: 2048,
+				maxHeight: 2048,
+				maxCanvasDimension: 2048,
+				maxRecords: 12_000,
+				timeoutMs: 1000,
+				includeSize: true,
+				exactRasterOps: false,
+				idPrefix: 'docx-emf-',
+			});
+			if (!markup || markup.length > 4 * 1024 * 1024) return false;
+			const prepared = await this.#parse(markup);
+			if (typeof prepared === 'string') return false;
+			this.#metafiles.set(partName, prepared);
+			return true;
+		} catch {
+			return false;
+		}
+	}
+
+	hasMetafile(partName: string): boolean {
+		return this.#metafiles.has(partName);
+	}
+
+	drawMetafile(page: PdfVectorPage, partName: string, width: number, height: number): boolean {
+		const prepared = this.#metafiles.get(partName);
+		if (!prepared) return false;
+		const { svg, images } = prepared;
+		page.save();
+		page.concat(viewBoxMatrix(svg, width, height));
+		for (const code of drawSvgSubtree(page, svg, images, this.text.fonts))
+			this.report.note(PDF_SVG_NOTES[code]);
+		page.restore();
+		return true;
 	}
 
 	async #parse(markup: string): Promise<PreparedSvg | string> {

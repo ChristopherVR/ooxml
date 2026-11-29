@@ -215,7 +215,7 @@ export function adaptDocumentModel(
 		const color =
 			(formatting.colorTheme && theme
 				? resolveThemeColorReference(formatting.colorTheme, theme)
-				: undefined) ?? formatting.color;
+				: undefined) ?? (formatting.color === 'auto' ? undefined : formatting.color);
 		return { formatting, family, color };
 	}
 	const noteLabel = noteLabels(visibleModel);

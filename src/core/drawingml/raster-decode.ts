@@ -1,5 +1,5 @@
 import { unzlibSync } from 'fflate';
-import { inspectRasterImage, type RasterImageOptions } from './raster-image';
+import { inspectRasterImage, type RasterImageInfo, type RasterImageOptions } from './raster-image';
 
 /** Decoded 8-bit pixels: RGB samples, plus an alpha plane when a pixel is not opaque. */
 export interface DecodedRaster {
@@ -33,19 +33,20 @@ function paeth(a: number, b: number, c: number): number {
 	return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
 }
 
-/** Reverses the PNG row filters in place, returning the unfiltered rows without filter bytes. */
-function unfilter(data: Uint8Array, stride: number, height: number, bpp: number): Uint8Array {
-	const out = new Uint8Array(stride * height);
+/** Reverses the PNG row filters in place, leaving the filter byte before each row. */
+function unfilter(data: Uint8Array, stride: number, height: number, bpp: number): boolean {
+	const pitch = stride + 1;
 	for (let y = 0; y < height; y++) {
-		const filter = data[y * (stride + 1)]!;
-		const row = data.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
-		const at = y * stride;
+		const filter = data[y * pitch]!;
+		if (filter > 4) return false;
+		if (!filter) continue;
+		const at = y * pitch + 1;
 		for (let x = 0; x < stride; x++) {
-			const left = x >= bpp ? out[at + x - bpp]! : 0;
-			const up = y ? out[at - stride + x]! : 0;
-			const corner = y && x >= bpp ? out[at - stride + x - bpp]! : 0;
-			const value = row[x]!;
-			out[at + x] =
+			const left = x >= bpp ? data[at + x - bpp]! : 0;
+			const up = y ? data[at - pitch + x]! : 0;
+			const corner = y && x >= bpp ? data[at - pitch + x - bpp]! : 0;
+			const value = data[at + x]!;
+			data[at + x] =
 				(filter === 1
 					? value + left
 					: filter === 2
@@ -57,7 +58,7 @@ function unfilter(data: Uint8Array, stride: number, height: number, bpp: number)
 								: value) & 0xff;
 		}
 	}
-	return out;
+	return true;
 }
 
 /**
@@ -75,16 +76,27 @@ export function decodePng(
 	} catch {
 		return undefined;
 	}
+	return decodeInspectedPng(bytes, info);
+}
+
+/** Decode a PNG that has passed structural validation, optionally reducing its output size. */
+export function decodeInspectedPng(
+	bytes: Uint8Array,
+	info: RasterImageInfo,
+	maxOutputPixels = Infinity,
+): DecodedRaster | undefined {
 	if (info.mimeType !== 'image/png') return undefined;
 	const parts = chunks(bytes);
 	const header = parts.find((part) => part.type === 'IHDR')?.data;
 	if (!header || header.length < 13) return undefined;
-	const { pixelWidth: width, pixelHeight: height } = info;
+	const { pixelWidth: sourceWidth, pixelHeight: sourceHeight } = info;
 	const depth = header[8]!;
 	const colorType = header[9]!;
 	const channels = PNG_CHANNELS[colorType];
 	if (!channels || header[12] !== 0 || ![1, 2, 4, 8, 16].includes(depth)) return undefined;
-	const stride = Math.ceil((width * channels * depth) / 8);
+	const stride = Math.ceil((sourceWidth * channels * depth) / 8);
+	const inflatedBytes = (stride + 1) * sourceHeight;
+	if (inflatedBytes > 128 * 1024 * 1024) return undefined;
 	const idat = parts.filter((part) => part.type === 'IDAT');
 	const joined = new Uint8Array(idat.reduce((sum, part) => sum + part.data.length, 0));
 	let offset = 0;
@@ -94,45 +106,53 @@ export function decodePng(
 	}
 	let raw: Uint8Array;
 	try {
-		raw = unzlibSync(joined, { out: new Uint8Array((stride + 1) * height) });
+		raw = unzlibSync(joined, { out: new Uint8Array(inflatedBytes) });
 	} catch {
 		return undefined;
 	}
-	if (raw.length < (stride + 1) * height) return undefined;
-	const rows = unfilter(raw, stride, height, Math.max(1, Math.ceil((channels * depth) / 8)));
+	if (
+		raw.length !== inflatedBytes ||
+		!unfilter(raw, stride, sourceHeight, Math.ceil((channels * depth) / 8))
+	)
+		return undefined;
 	const sample = (y: number, index: number): number => {
-		const at = y * stride;
-		if (depth === 8) return rows[at + index]!;
-		if (depth === 16) return rows[at + index * 2]!;
+		const at = y * (stride + 1) + 1;
+		if (depth === 8) return raw[at + index]!;
+		if (depth === 16) return raw[at + index * 2]!;
 		const bit = index * depth;
-		const value = (rows[at + (bit >> 3)]! >> (8 - depth - (bit & 7))) & ((1 << depth) - 1);
+		const value = (raw[at + (bit >> 3)]! >> (8 - depth - (bit & 7))) & ((1 << depth) - 1);
 		return colorType === 3 ? value : Math.round((value * 255) / ((1 << depth) - 1));
 	};
 	const palette = parts.find((part) => part.type === 'PLTE')?.data;
 	const transparency = parts.find((part) => part.type === 'tRNS')?.data;
+	const scale = Math.min(1, Math.sqrt(maxOutputPixels / (sourceWidth * sourceHeight)));
+	const width = Math.max(1, Math.floor(sourceWidth * scale));
+	const height = Math.max(1, Math.floor(sourceHeight * scale));
 	const rgb = new Uint8Array(width * height * 3);
 	const alpha = new Uint8Array(width * height).fill(255);
 	let translucent = false;
-	for (let y = 0; y < height; y++)
+	for (let y = 0; y < height; y++) {
+		const sy = Math.floor(((y + 0.5) * sourceHeight) / height);
 		for (let x = 0; x < width; x++) {
+			const sx = Math.floor(((x + 0.5) * sourceWidth) / width);
 			const pixel = y * width + x;
 			let r: number;
 			let g: number;
 			let b: number;
 			let a = 255;
 			if (colorType === 3) {
-				const index = sample(y, x);
+				const index = sample(sy, sx);
 				if (!palette || index * 3 + 2 >= palette.length) return undefined;
 				[r, g, b] = [palette[index * 3]!, palette[index * 3 + 1]!, palette[index * 3 + 2]!];
 				if (transparency && index < transparency.length) a = transparency[index]!;
 			} else if (colorType === 0 || colorType === 4) {
-				r = g = b = sample(y, x * channels);
-				if (colorType === 4) a = sample(y, x * channels + 1);
+				r = g = b = sample(sy, sx * channels);
+				if (colorType === 4) a = sample(sy, sx * channels + 1);
 			} else {
-				r = sample(y, x * channels);
-				g = sample(y, x * channels + 1);
-				b = sample(y, x * channels + 2);
-				if (colorType === 6) a = sample(y, x * channels + 3);
+				r = sample(sy, sx * channels);
+				g = sample(sy, sx * channels + 1);
+				b = sample(sy, sx * channels + 2);
+				if (colorType === 6) a = sample(sy, sx * channels + 3);
 			}
 			rgb[pixel * 3] = r;
 			rgb[pixel * 3 + 1] = g;
@@ -140,6 +160,7 @@ export function decodePng(
 			alpha[pixel] = a;
 			if (a !== 255) translucent = true;
 		}
+	}
 	return translucent ? { width, height, rgb, alpha } : { width, height, rgb };
 }
 

@@ -4,7 +4,8 @@
  * decoder the host supplies, or are left out and reported. Charts, drawing shapes and text boxes
  * go to `drawings` (`pdf-drawings.ts`). DOM-free.
  */
-import { decodePng, jpegComponents, inspectRasterImage } from '../../drawingml/index';
+import { decodeInspectedPng, jpegComponents } from '../../drawingml/raster-decode';
+import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
 import type { LayoutObject } from '../layout/index';
 import { drawBlurredSilhouette } from '../../pdf/write/pdf-blur-mask';
 import { WASHOUT_LUMINANCE } from '../picture-watermark';
@@ -33,6 +34,11 @@ export type DocxPdfPictureDecoder = (
 	contentType: string,
 ) => Promise<DecodedPicture | undefined> | DecodedPicture | undefined;
 
+// JPEG is passed through without allocating its pixels. Large PNGs have separate limits on
+// inflated bytes and on the number of pixels retained in the PDF.
+const PDF_IMAGE_LIMITS = { ...RASTER_IMAGE_LIMITS, maxPixels: 48_000_000 };
+const LARGE_PNG_OUTPUT_PIXELS = 8_000_000;
+
 /** A picture to draw: what the layout's inline objects and floats have in common. */
 export type DocxPdfPicture = Pick<
 	LayoutObject,
@@ -60,7 +66,17 @@ function isWashout(fill: DocxPdfPicture['pictureFill']): boolean {
 
 function fromRgba(picture: DecodedPicture): PdfImageResource | undefined {
 	const { width, height, rgba } = picture;
-	if (!(width > 0 && height > 0) || rgba.length < width * height * 4) return undefined;
+	if (
+		!Number.isSafeInteger(width) ||
+		!Number.isSafeInteger(height) ||
+		width <= 0 ||
+		height <= 0 ||
+		width > PDF_IMAGE_LIMITS.maxDimension ||
+		height > PDF_IMAGE_LIMITS.maxDimension ||
+		width * height > RASTER_IMAGE_LIMITS.maxPixels ||
+		rgba.length !== width * height * 4
+	)
+		return undefined;
 	const rgb = new Uint8Array(width * height * 3);
 	const alpha = new Uint8Array(width * height);
 	let translucent = false;
@@ -99,9 +115,14 @@ export class DocxPdfPictures {
 			}
 			if (!picture.partName || this.#resources.has(picture.partName)) continue;
 			const bytes = this.#bytes(picture.partName);
+			const metafile =
+				bytes &&
+				(/^(?:image\/(?:x-)?emf|application\/x-emf)$/i.test(picture.contentType) ||
+					/\.emf$/i.test(picture.partName)) &&
+				(await this.drawings?.prepareMetafile(picture.partName, bytes));
 			this.#resources.set(
 				picture.partName,
-				bytes ? await this.decode(bytes, picture.contentType) : null,
+				bytes && !metafile ? await this.decode(bytes, picture.contentType) : null,
 			);
 		}
 	}
@@ -113,15 +134,16 @@ export class DocxPdfPictures {
 
 	/** Reads picture bytes as an image resource: JPEG as it is, PNG decoded, others by the host. */
 	async decode(bytes: Uint8Array, contentType: string): Promise<PdfImageResource | null> {
-		let kind: string | undefined;
-		try {
-			kind = inspectRasterImage(bytes).mimeType;
-		} catch {
-			kind = undefined;
+		let size;
+		if (bytes.byteLength <= PDF_IMAGE_LIMITS.maxImageBytes) {
+			try {
+				size = inspectRasterImageStructure(bytes, PDF_IMAGE_LIMITS);
+			} catch {
+				// A host may handle formats or sizes the built-in decoder does not support.
+			}
 		}
-		if (kind === 'image/jpeg') {
+		if (size?.mimeType === 'image/jpeg') {
 			const components = jpegComponents(bytes);
-			const size = inspectRasterImage(bytes);
 			if (components === 1 || components === 3)
 				return {
 					width: size.pixelWidth,
@@ -131,15 +153,18 @@ export class DocxPdfPictures {
 					...(components === 1 ? { colorSpace: 'DeviceGray' as const } : {}),
 				};
 		}
-		if (kind === 'image/png') {
-			const decoded = decodePng(bytes);
-			if (decoded)
+		if (size?.mimeType === 'image/png') {
+			const large = size.pixelWidth * size.pixelHeight > RASTER_IMAGE_LIMITS.maxPixels;
+			const decoded = decodeInspectedPng(bytes, size, large ? LARGE_PNG_OUTPUT_PIXELS : Infinity);
+			if (decoded) {
+				if (large) this.report.note('Large PNG pictures were downsampled for PDF export.');
 				return {
 					width: decoded.width,
 					height: decoded.height,
 					data: decoded.rgb,
 					...(decoded.alpha ? { alpha: { data: decoded.alpha } } : {}),
 				};
+			}
 		}
 		const decoded = await this.decoder?.(bytes, contentType);
 		return (decoded && fromRgba(decoded)) ?? null;
@@ -165,7 +190,7 @@ export class DocxPdfPictures {
 			return;
 		}
 		const resource = this.#resources.get(picture.partName);
-		if (!resource) {
+		if (!resource && !this.drawings?.hasMetafile(picture.partName)) {
 			this.report.omitted(
 				'picture',
 				`Picture ${picture.partName} (${picture.contentType}) could not be read.`,
@@ -200,6 +225,13 @@ export class DocxPdfPictures {
 		page.save();
 		page.rect(x, y, width, height);
 		page.op('W n');
+		if (!resource) {
+			page.concat([1, 0, 0, 1, x - left * fullWidth, y - top * fullHeight]);
+			this.drawings?.drawMetafile(page, picture.partName, fullWidth, fullHeight);
+			page.restore();
+			if (isWashout(picture.pictureFill)) paintWashoutLayer(page, x, y, width, height);
+			return;
+		}
 		// The image fills the unit square with y up; the page space is y down.
 		page.concat([
 			fullWidth,

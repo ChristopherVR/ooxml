@@ -69,7 +69,7 @@ export function validateRun(c: Checker, run: TextRun): void {
 		Number.isSafeInteger,
 		'must be a signed whole number of half-points (ST_SignedHpsMeasure)',
 	);
-	c.hex('color', run.color);
+	if (run.color !== 'auto') c.hex('color', run.color);
 	c.hex('shadingFill', run.shadingFill);
 	c.hex('underlineColor', run.underlineColor);
 	validateThemeReference(c, 'colorTheme', run.colorTheme);

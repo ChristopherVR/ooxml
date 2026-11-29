@@ -98,7 +98,7 @@ export interface TextRun {
 	forceComplexScript?: boolean;
 	boldComplexScript?: boolean;
 	italicComplexScript?: boolean;
-	/** Direct RGB color, e.g. #28665E. May coexist with `colorTheme` as Word's stored fallback. */
+	/** Direct RGB color or `auto`. May coexist with `colorTheme` as Word's stored fallback. */
 	color?: string;
 	/**
 	 * A run that is itself a page or column break marker (`w:br` type page/column) instead of

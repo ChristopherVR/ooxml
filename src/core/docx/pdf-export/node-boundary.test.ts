@@ -18,6 +18,7 @@ describe('ooxml-core/docx/pdf-export in Node', () => {
 		expect(files.filter((file) => /^(?:docx\/ui|pptx|xlsx|visio)\//.test(file))).toEqual([]);
 		expect([...new Set(graph.bare.map((entry) => entry.specifier))].sort()).toEqual([
 			'@xmldom/xmldom',
+			'emf-converter',
 			'fflate',
 			'jszip',
 			// The SVG parser for charts and shapes when there is no DOMParser, loaded on first use.

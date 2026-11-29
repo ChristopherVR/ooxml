@@ -142,8 +142,9 @@ export function parseRunProperties(props: XmlElement | undefined): RunFormatting
 	}
 	if (Object.keys(fontTheme).length) result.fontTheme = fontTheme;
 	const color = first(props, 'color');
-	const hex = parseRgbColor(getW(color, 'val'));
-	if (hex) result.color = hex;
+	const value = getW(color, 'val');
+	const ink = value === 'auto' ? value : parseRgbColor(value);
+	if (ink) result.color = ink;
 	const themeColor = enumValue(isStThemeColor, getW(color, 'themeColor'), 'w:themeColor');
 	if (themeColor) {
 		result.colorTheme = { token: themeColor };
