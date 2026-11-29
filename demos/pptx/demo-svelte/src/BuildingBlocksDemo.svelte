@@ -4,6 +4,8 @@
 	import { onMount } from 'svelte';
 
 	import { mountBuildingBlocksPanel } from '../../shared/building-blocks-panel';
+	import { hostFileThumbnailSlide } from '../../shared/host-file-thumbnail';
+	import HostFileThumbnail from './HostFileThumbnail.svelte';
 
 	/**
 	 * `?blocks=1`: a custom shell composed from the Svelte building blocks (toolbar, slides pane,
@@ -11,6 +13,7 @@
 	 * `e2e/pptx/building-blocks.spec.ts` drives it.
 	 */
 	let options = $state.raw<ViewerBuildingBlocksOptions>({ canEdit: false, fileName: 'sample-deck.pptx' });
+	const fileThumbnailSlide = hostFileThumbnailSlide();
 	const blocks = createViewerBuildingBlocks(() => options);
 	let panelHost = $state<HTMLElement>();
 	let panel = $state.raw<{ refresh(): void }>();
@@ -53,6 +56,9 @@
 <BuildingBlocksToolbar {blocks} />
 <div class="body">
 	<div class="rail"><BuildingBlocksSlidesPane {blocks} /></div>
+	{#if options.content && fileThumbnailSlide !== undefined}
+		<HostFileThumbnail content={options.content} slideIndex={fileThumbnailSlide} />
+	{/if}
 	<div class="canvas"><BuildingBlocksCanvas {blocks} /></div>
 </div>
 

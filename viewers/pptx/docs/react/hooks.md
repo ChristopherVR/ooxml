@@ -217,6 +217,39 @@ Without `previewWidth`, the thumbnail is the rail's width and gets the rail's bo
 when it receives a different `slide` object, as every edit made through the viewer produces; a host
 that edits slides itself should replace the slide object rather than mutate it.
 
+To draw a slide straight from a file, such as a file card or a list thumbnail, call `loadSlideThumbnail(bytes, { slideIndex })` (exported from the package root with its `LoadedSlideThumbnail` and `LoadSlideThumbnailOptions` types). It parses only that slide and the layout, master and theme it uses, resolves its pictures and registers the deck's embedded fonts as the viewer does, and resolves to the props above plus `slideCount` and `dispose()`, which releases the parsed file and its fonts. `limits` and `allowExternalImages` are passed to the load; a deck without that slide rejects with a `RangeError`.
+
+```tsx
+import { loadSlideThumbnail, SlideThumbnail } from 'pptx-react-viewer';
+import type { LoadedSlideThumbnail } from 'pptx-react-viewer';
+
+function FileCard({ bytes }: { bytes: Uint8Array }) {
+	const [thumb, setThumb] = useState<LoadedSlideThumbnail | null>(null);
+	useEffect(() => {
+		let current = true;
+		const loading = loadSlideThumbnail(bytes, { slideIndex: 0 });
+		loading.then((loaded) => current && setThumb(loaded)).catch(() => {});
+		return () => {
+			current = false;
+			setThumb(null);
+			loading.then((loaded) => loaded.dispose()).catch(() => {});
+		};
+	}, [bytes]);
+	return thumb ? (
+		<SlideThumbnail
+			slide={thumb.slide}
+			templateElements={thumb.templateElements}
+			canvasSize={thumb.canvasSize}
+			fieldContext={thumb.fieldContext}
+			tableStyleContext={thumb.tableStyleContext}
+			previewWidth={160}
+		/>
+	) : null;
+}
+```
+
+Only the latest file's thumbnail is shown: the card is cleared when `bytes` changes, a load that finishes after a newer one is not shown, and each load is disposed when it is replaced or the card goes away. A file that cannot be read shows no thumbnail.
+
 ### Opening on a slide
 
 `useViewerBuildingBlocks` takes the same `initialSlide` option as `PowerPointViewer`: the

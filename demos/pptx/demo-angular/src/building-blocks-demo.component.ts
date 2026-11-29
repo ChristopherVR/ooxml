@@ -21,6 +21,8 @@ import {
 import type { ViewerBuildingBlocksOptions } from 'pptx-angular-viewer';
 
 import { mountBuildingBlocksPanel } from '../../shared/building-blocks-panel';
+import { hostFileThumbnailSlide } from '../../shared/host-file-thumbnail';
+import { HostFileThumbnailComponent } from './host-file-thumbnail.component';
 
 /**
  * `?blocks=1`: a custom shell composed from the Angular building blocks (toolbar, slides pane,
@@ -37,6 +39,7 @@ import { mountBuildingBlocksPanel } from '../../shared/building-blocks-panel';
 		BuildingBlocksSlidesPaneComponent,
 		BuildingBlocksCanvasComponent,
 		ExternalContentBarComponent,
+		HostFileThumbnailComponent,
 	],
 	template: `
 		<section #panel></section>
@@ -50,12 +53,18 @@ import { mountBuildingBlocksPanel } from '../../shared/building-blocks-panel';
 		<pptx-building-blocks-toolbar [blocks]="blocks" />
 		<div style="display: flex; height: calc(100vh - 160px)">
 			<pptx-slides-pane [blocks]="blocks" style="width: 200px; overflow: auto" />
+			@if (options().content; as content) {
+				@if (fileThumbnailSlide !== undefined) {
+					<app-host-file-thumbnail [content]="content" [slideIndex]="fileThumbnailSlide" />
+				}
+			}
 			<pptx-building-blocks-canvas [blocks]="blocks" style="flex: 1; position: relative" />
 		</div>
 	`,
 })
 export class BuildingBlocksDemoComponent implements AfterViewInit {
-	private readonly options = signal<ViewerBuildingBlocksOptions>({ canEdit: false });
+	protected readonly options = signal<ViewerBuildingBlocksOptions>({ canEdit: false });
+	protected readonly fileThumbnailSlide = hostFileThumbnailSlide();
 	readonly blocks = createViewerBuildingBlocks(() => this.options());
 	private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
 	private host: { refresh(): void } | undefined;

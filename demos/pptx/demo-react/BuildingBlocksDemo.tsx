@@ -11,6 +11,8 @@ import React, { useEffect, useRef, useState } from 'react';
 type CollaborationInput = UseViewerBuildingBlocksInput['collaboration'];
 
 import { mountBuildingBlocksPanel } from '../shared/building-blocks-panel';
+import { hostFileThumbnailSlide } from '../shared/host-file-thumbnail';
+import { HostFileThumbnail } from './HostFileThumbnail';
 
 function Blocks({ content }: { content: Uint8Array }) {
 	const [canEdit, setCanEdit] = useState(false);
@@ -42,6 +44,7 @@ function Blocks({ content }: { content: Uint8Array }) {
 			setCollaboration: (value) => setCollaboration(value as CollaborationInput | undefined),
 		});
 	}, []);
+	const [fileThumbnailSlide] = useState(hostFileThumbnailSlide);
 	// The panel is plain DOM: refresh it after every render of the blocks.
 	useEffect(() => panel.current?.refresh());
 	return (
@@ -57,6 +60,9 @@ function Blocks({ content }: { content: Uint8Array }) {
 			<Toolbar {...blocks.toolbarProps} />
 			<div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
 				<SlidesPane {...blocks.slidesPaneProps} />
+				{fileThumbnailSlide !== undefined && (
+					<HostFileThumbnail content={content} slideIndex={fileThumbnailSlide} />
+				)}
 				<div style={{ flex: 1, minWidth: 0, position: 'relative', display: 'flex' }}>
 					<SlideCanvas {...blocks.canvasProps} />
 				</div>

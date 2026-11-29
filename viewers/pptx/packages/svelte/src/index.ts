@@ -26,6 +26,9 @@ export { SlidesPane } from './viewer/components/typed-exports';
 // One slide drawn as `SlidesPane` draws it, for a host that keeps its own thumbnail strip.
 export { SlideThumbnail } from './viewer/components/typed-exports';
 export type { SlideThumbnailProps } from './viewer/components/slide-thumbnail-props';
+// One call from a file's bytes to a `SlideThumbnail`'s props, parsing only that slide.
+export { loadSlideThumbnail } from 'ooxml-ui/pptx';
+export type { LoadedSlideThumbnail, LoadSlideThumbnailOptions } from 'ooxml-ui/pptx';
 export { createSlidesPaneProps } from './viewer/components/slides-pane-props';
 export type {
 	CreateSlidesPanePropsOptions,

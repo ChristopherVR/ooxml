@@ -2,6 +2,8 @@ import { createViewerBuildingBlocks } from 'pptx-vanilla-viewer';
 import type { ViewerBuildingBlocksOptions } from 'pptx-vanilla-viewer';
 
 import { mountBuildingBlocksPanel } from '../../shared/building-blocks-panel';
+import { hostFileThumbnailSlide } from '../../shared/host-file-thumbnail';
+import { createHostFileThumbnail } from './host-file-thumbnail';
 
 /**
  * `?blocks=1`: a custom shell composed from the vanilla building blocks (toolbar, slides pane,
@@ -51,4 +53,8 @@ export async function mountBuildingBlocksDemo(root: HTMLElement): Promise<void> 
 	blocks.mountToolbar(toolbar);
 	blocks.mountSlidesPane(rail);
 	blocks.mountCanvas(canvas);
+	const fileThumbnailSlide = hostFileThumbnailSlide();
+	if (fileThumbnailSlide !== undefined) {
+		rail.after(createHostFileThumbnail(content, fileThumbnailSlide));
+	}
 }

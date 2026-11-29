@@ -135,6 +135,9 @@ export { createSlidesPane } from './viewer';
 // One slide drawn the way the rail draws it, for a host that keeps its own thumbnail strip.
 export type { SlideThumbnailOptions } from './viewer';
 export { renderSlideThumbnail } from './viewer';
+// One call from a file's bytes to `renderSlideThumbnail`'s options, parsing only that slide.
+export { loadSlideThumbnail } from 'ooxml-ui/pptx';
+export type { LoadedSlideThumbnail, LoadSlideThumbnailOptions } from 'ooxml-ui/pptx';
 
 // ── Linked web content for a host that draws its own stage (PowerPoint's security bar) ─
 // `resolveExternalContentView` says what to draw and whether the bar shows: pass `allowed` as

@@ -742,6 +742,7 @@ export * from './text-field-substitution';
 // deck context at its own slide).
 export * from './field-context';
 export * from './slides-pane-model';
+export * from './load-slide-thumbnail';
 export * from './text-fill';
 export * from './text-effects';
 export * from './text-effects-3d';

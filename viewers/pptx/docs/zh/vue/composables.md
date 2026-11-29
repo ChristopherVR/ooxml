@@ -236,6 +236,47 @@ const sectionOps = useSectionOperations({
 
 缩略图填满其容器的宽度，高度为 `previewWidth` 按演示文稿宽高比计算的值，因此请为容器设置该宽度。它同样需要 `pptx-vue-viewer/styles` 样式表。
 
+要直接从文件绘制一张幻灯片（例如文件卡片或列表缩略图），调用 `loadSlideThumbnail(bytes, { slideIndex })`（与 `LoadedSlideThumbnail`、`LoadSlideThumbnailOptions` 类型一起从包根入口导出）。它只解析该幻灯片及其所用的版式、母版和主题，像查看器一样解析其中的图片并注册演示文稿的嵌入字体，并解析为上述属性，外加 `slideCount` 和 `dispose()`（释放已解析的文件及其字体）。`limits` 和 `allowExternalImages` 会传给加载；演示文稿中没有该幻灯片时以 `RangeError` 拒绝。
+
+```vue
+<script setup lang="ts">
+import { loadSlideThumbnail, SlideThumbnail } from 'pptx-vue-viewer';
+import type { LoadedSlideThumbnail } from 'pptx-vue-viewer';
+import { shallowRef, watchEffect } from 'vue';
+
+const props = defineProps<{ bytes: Uint8Array }>();
+const thumb = shallowRef<LoadedSlideThumbnail>();
+watchEffect((onCleanup) => {
+	let current = true;
+	const loading = loadSlideThumbnail(props.bytes, { slideIndex: 0 });
+	loading.then((loaded) => current && (thumb.value = loaded)).catch(() => {});
+	onCleanup(() => {
+		current = false;
+		thumb.value = undefined;
+		loading.then((loaded) => loaded.dispose()).catch(() => {});
+	});
+});
+</script>
+
+<template>
+	<SlideThumbnail
+		v-if="thumb"
+		:slide="thumb.slide"
+		:template-elements="thumb.templateElements"
+		:canvas-size="thumb.canvasSize"
+		:media-data-urls="thumb.mediaDataUrls"
+		:header-footer="thumb.headerFooter"
+		:custom-properties="thumb.customProperties"
+		:first-slide-number="thumb.firstSlideNumber"
+		:theme="thumb.theme"
+		:table-style-map="thumb.tableStyleMap"
+		:preview-width="160"
+	/>
+</template>
+```
+
+只显示最新文件的缩略图：`bytes` 变化时清空卡片，晚于新加载完成的旧加载不会显示，每次加载在被替换或卡片移除时释放。无法读取的文件不显示缩略图。
+
 ### 链接的图片和媒体 {#linked-pictures-and-media}
 
 只有当 `linkedContent` 属性为 `true` 时，`SlideCanvas`、`SlidesPane` 和 `SlideThumbnail` 才会绘制演示文稿链接到网络的图片和媒体；未设置时不会绘制。若要在自己的外框中沿用 PowerPoint 的安全栏，请以 `getAllowExternalImages: () => true` 加载（演示文稿保留其链接，保存时也会保留），用 `useExternalContentConsent`（从 `/viewer` 导出）保存用户的选择，并把其 `allowed` 传下去。之后“启用内容”只会重新绘制：不会重新加载，撤消历史也会保留。

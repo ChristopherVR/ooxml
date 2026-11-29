@@ -317,6 +317,42 @@ const current = viewer?.getCustomization();
 
 缩略图填满其容器的宽度，高度为 `previewWidth` 按演示文稿宽高比计算的值，因此请为容器设置该宽度。它同样需要 `pptx-svelte-viewer/styles.css`。
 
+要直接从文件绘制一张幻灯片（例如文件卡片或列表缩略图），调用 `loadSlideThumbnail(bytes, { slideIndex })`（与 `LoadedSlideThumbnail`、`LoadSlideThumbnailOptions` 类型一起从包根入口导出）。它只解析该幻灯片及其所用的版式、母版和主题，像查看器一样解析其中的图片并注册演示文稿的嵌入字体，并解析为上述属性，外加 `slideCount` 和 `dispose()`（释放已解析的文件及其字体）。`limits` 和 `allowExternalImages` 会传给加载；演示文稿中没有该幻灯片时以 `RangeError` 拒绝。
+
+```svelte
+<script lang="ts">
+	import { loadSlideThumbnail, SlideThumbnail } from 'pptx-svelte-viewer';
+	import type { LoadedSlideThumbnail } from 'pptx-svelte-viewer';
+
+	const { bytes }: { bytes: Uint8Array } = $props();
+	let thumb = $state.raw<LoadedSlideThumbnail>();
+	$effect(() => {
+		let current = true;
+		const loading = loadSlideThumbnail(bytes, { slideIndex: 0 });
+		loading.then((loaded) => current && (thumb = loaded)).catch(() => {});
+		return () => {
+			current = false;
+			thumb = undefined;
+			loading.then((loaded) => loaded.dispose()).catch(() => {});
+		};
+	});
+</script>
+
+{#if thumb}
+	<SlideThumbnail
+		slide={thumb.slide}
+		templateElements={thumb.templateElements}
+		canvasSize={thumb.canvasSize}
+		mediaDataUrls={thumb.mediaDataUrls}
+		fieldContext={thumb.fieldContext}
+		tableStyleContext={thumb.tableStyleContext}
+		previewWidth={160}
+	/>
+{/if}
+```
+
+只显示最新文件的缩略图：`bytes` 变化时清空卡片，晚于新加载完成的旧加载不会显示，每次加载在被替换或卡片移除时释放。无法读取的文件不显示缩略图。
+
 ### `pptx-svelte-viewer/internals`：幻灯片过渡辅助函数 {#pptx-svelte-viewer-internals-slide-transition-helpers}
 
 所有绑定共用的框架无关逻辑位于 `ooxml-ui/pptx`；私有的 `pptx-viewer-shared` 包只是它的兼容外观。宿主如果搭建了自己的放映界面（自定义舞台，而非完整的 `PowerPointViewer`），仍然需要用到过渡解析器/关键帧和叠加层组件，因此它们改从 `pptx-svelte-viewer/internals` 子路径重新导出：

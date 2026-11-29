@@ -105,6 +105,9 @@ export type { SlidesPanelEditorCommands } from './slides-panel-commands';
 export type { SlidesPaneLayoutGalleryRequest } from 'ooxml-ui/pptx';
 // One slide drawn the way the rail draws it, for a host that keeps its own thumbnail strip.
 export { SlideThumbnailComponent } from './slide-thumbnail.component';
+// One call from a file's bytes to a thumbnail's inputs, parsing only that slide.
+export { loadSlideThumbnail } from 'ooxml-ui/pptx';
+export type { LoadedSlideThumbnail, LoadSlideThumbnailOptions } from 'ooxml-ui/pptx';
 export { EditorToolbarComponent } from './editor-toolbar.component';
 export { StatusBarComponent } from './status-bar.component';
 export { EditorContextMenuComponent } from './editor-context-menu.component';

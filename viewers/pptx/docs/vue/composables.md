@@ -288,6 +288,47 @@ Feed both from the same `useLoadContent` values:
 The thumbnail fills its container's width and is as tall as `previewWidth` at the deck's aspect
 ratio, so give the container that width. It needs the same `pptx-vue-viewer/styles` stylesheet.
 
+To draw a slide straight from a file, such as a file card or a list thumbnail, call `loadSlideThumbnail(bytes, { slideIndex })` (exported from the package root with its `LoadedSlideThumbnail` and `LoadSlideThumbnailOptions` types). It parses only that slide and the layout, master and theme it uses, resolves its pictures and registers the deck's embedded fonts as the viewer does, and resolves to the props above plus `slideCount` and `dispose()`, which releases the parsed file and its fonts. `limits` and `allowExternalImages` are passed to the load; a deck without that slide rejects with a `RangeError`.
+
+```vue
+<script setup lang="ts">
+import { loadSlideThumbnail, SlideThumbnail } from 'pptx-vue-viewer';
+import type { LoadedSlideThumbnail } from 'pptx-vue-viewer';
+import { shallowRef, watchEffect } from 'vue';
+
+const props = defineProps<{ bytes: Uint8Array }>();
+const thumb = shallowRef<LoadedSlideThumbnail>();
+watchEffect((onCleanup) => {
+	let current = true;
+	const loading = loadSlideThumbnail(props.bytes, { slideIndex: 0 });
+	loading.then((loaded) => current && (thumb.value = loaded)).catch(() => {});
+	onCleanup(() => {
+		current = false;
+		thumb.value = undefined;
+		loading.then((loaded) => loaded.dispose()).catch(() => {});
+	});
+});
+</script>
+
+<template>
+	<SlideThumbnail
+		v-if="thumb"
+		:slide="thumb.slide"
+		:template-elements="thumb.templateElements"
+		:canvas-size="thumb.canvasSize"
+		:media-data-urls="thumb.mediaDataUrls"
+		:header-footer="thumb.headerFooter"
+		:custom-properties="thumb.customProperties"
+		:first-slide-number="thumb.firstSlideNumber"
+		:theme="thumb.theme"
+		:table-style-map="thumb.tableStyleMap"
+		:preview-width="160"
+	/>
+</template>
+```
+
+Only the latest file's thumbnail is shown: the card is cleared when `bytes` changes, a load that finishes after a newer one is not shown, and each load is disposed when it is replaced or the card goes away. A file that cannot be read shows no thumbnail.
+
 ### Linked pictures and media
 
 `SlideCanvas`, `SlidesPane` and `SlideThumbnail` draw a deck's linked web pictures and media only

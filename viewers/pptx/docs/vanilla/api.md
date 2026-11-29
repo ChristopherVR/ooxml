@@ -179,6 +179,32 @@ remove it, as `drawStrip` above does; otherwise the old chart stays subscribed u
 sample. The call is idempotent and removes no DOM. The same applies to a stage you draw yourself
 with `renderSlideStage`.
 
+To draw a slide straight from a file, such as a file card or a list thumbnail, call `loadSlideThumbnail(bytes, { slideIndex })` (exported from the package root with its `LoadedSlideThumbnail` and `LoadSlideThumbnailOptions` types). It parses only that slide and the layout, master and theme it uses, resolves its pictures and registers the deck's embedded fonts as the viewer does, and resolves to the options above plus `slideCount` and `dispose()`, which releases the parsed file and its fonts. `limits` and `allowExternalImages` are passed to the load; a deck without that slide rejects with a `RangeError`.
+
+```ts
+import { loadSlideThumbnail, renderSlideThumbnail } from 'pptx-vanilla-viewer';
+
+const thumb = await loadSlideThumbnail(bytes, { slideIndex: 0 });
+card.replaceChildren(
+	renderSlideThumbnail({
+		document,
+		slide: thumb.slide,
+		templateElements: thumb.templateElements,
+		canvasSize: thumb.canvasSize,
+		mediaDataUrls: thumb.mediaDataUrls,
+		headerFooter: thumb.headerFooter,
+		customProperties: thumb.customProperties,
+		firstSlideNumber: thumb.firstSlideNumber,
+		colorScheme: thumb.theme?.colorScheme,
+		fontScheme: thumb.theme?.fontScheme,
+		formatScheme: thumb.theme?.formatScheme,
+		tableStyleMap: thumb.tableStyleMap,
+		previewWidth: 160,
+	}),
+);
+// When the card goes away: disposePptxRenderStage(card) and thumb.dispose().
+```
+
 ## Loading {#loading}
 
 | Method                   | Signature                                                    | Description                                                                                              |
