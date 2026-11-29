@@ -81,7 +81,9 @@ export function wordSymbolCode(code: number): number | undefined {
  * `glyph` (a symbol font file's lookup) that also draws, for a character the file does not map,
  * the glyph of the code Word writes for it (#430).
  */
-export function wordSymbolGlyph(glyph: PdfSymbolGlyph): PdfSymbolGlyph {
+export function wordSymbolGlyph(
+	glyph: PdfSymbolGlyph = (font, _family, code) => font.glyphFor(code),
+): PdfSymbolGlyph {
 	return (font, family, code) => {
 		const own = glyph(font, family, code);
 		const word = own || !font.symbolEncoded ? undefined : wordSymbolCode(code);
