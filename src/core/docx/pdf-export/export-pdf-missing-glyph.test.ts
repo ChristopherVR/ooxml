@@ -214,3 +214,49 @@ describe('PDF export of text a font has no glyph for (#430)', () => {
 		expect(check).toContain('/W [0 [500 600]]');
 	});
 });
+
+describe('PDF export of a private-use character in a text font without its file (#430)', () => {
+	const run = (family: string) =>
+		`<w:p><w:r><w:rPr><w:rFonts w:ascii="${family}" w:hAnsi="${family}"/><w:sz w:val="32"/></w:rPr><w:t>&#xF028;</w:t></w:r></w:p>`;
+	// A measurer that gives the character the advance Word's layout gives glyph 0 of the font.
+	const advance = (em: number): TextMeasurer => {
+		const fake = createFakeMeasurer();
+		return {
+			...fake,
+			widthOf: (text, font) => (text === '' ? font.sizePx * em : fake.widthOf(text, font)),
+		};
+	};
+	const px = 16 / 0.75;
+	const box = (pdf: string) => {
+		const m =
+			/ActualText <FEFF([0-9a-f]{4})>>> BDC\n([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re\n([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re\nf\*\nEMC/.exec(
+				pdf,
+			)!;
+		return m && { char: m[1], x: +m[2]!, y: +m[3]!, w: +m[4]!, h: +m[5]!, wall: +m[6]! - +m[2]! };
+	};
+
+	it("draws Times New Roman's glyph 0 box, not a question mark", async () => {
+		const pdf = await content(run('Times New Roman'), [], advance(0.7783));
+		const b = box(pdf)!;
+		expect(b.char).toBe('f028');
+		expect(b.w).toBeCloseTo(0.4983 * px, 2);
+		expect(b.h).toBeCloseTo(0.625 * px, 2);
+		expect(b.wall).toBeCloseTo(0.015 * px, 2);
+		expect(pdf).not.toContain('(?)');
+	});
+
+	it("draws Calibri's own box and a generic one for a font that is not measured", async () => {
+		const calibri = box(await content(run('Calibri'), [], advance(0.5067)))!;
+		expect(calibri.w).toBeCloseTo(0.4633 * px, 2);
+		expect(calibri.h).toBeCloseTo(0.6315 * px, 2);
+		const other = box(await content(run('Some Unknown Face'), [], advance(0.75)))!;
+		expect(other.w).toBeCloseTo(0.5 * px, 2);
+	});
+
+	it('keeps the character in the font when the font file is supplied (no box)', async () => {
+		const pdf = await content(run('Times New Roman'), [
+			{ family: 'Times New Roman', data: syntheticTrueType() },
+		]);
+		expect(pdf).not.toContain('f*');
+	});
+});

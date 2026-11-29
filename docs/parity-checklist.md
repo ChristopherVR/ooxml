@@ -1004,8 +1004,13 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       character of the `w:hAnsi` range (U+0080 and above, private use included) uses the run's
       `w:hAnsi` font, not its `w:ascii` one (#448); a character that has a Unicode equivalent of a
       symbol picture (U+2713 in Wingdings) takes the code Word writes for it, never the picture
-      (#430). Open: without the font file a text font's glyph 0 is written as `?` (Word draws
-      it as an image of the font's own box, whose shape is not known here), an ascii-only run
+      (#430). Without the font file a private-use character in a text font is drawn as an
+      approximation of that font's glyph 0: a hollow rectangle at the advance and box measured
+      from Word 16's PDFs for Calibri, Cambria, Arial, Times New Roman, Segoe UI, Aptos, Courier
+      New, Georgia, Verdana and Tahoma (numbers only; any other font takes Arial's), extractable
+      as the character itself through `ActualText`. The true shape is not reproduced (Word draws
+      the font's own box as a soft-mask image, with a question mark inside it in Calibri,
+      Cambria and Aptos). Open: an ascii-only run
       that inherits a `w:hAnsi` theme font still uses its ascii font, and the viewer leaves such
       characters to the browser's font fallback.
 - [x] **P1** Opening a PDF converts it into an editable document, as Word's PDF Reflow does

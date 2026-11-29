@@ -6,7 +6,55 @@
  */
 import type { LayoutFontSpec, LayoutFragment, TextMeasurer } from '../layout/index';
 import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
+import type { PdfFontSet } from '../../pdf/write/pdf-embedded-font';
+import type { DocxPdfSymbolTables } from './pdf-text';
+import { isSymbolEncodedFont } from '../../text/index';
 import type { SymbolMissingGlyph } from '../../text/symbol-fonts';
+
+/** The private-use characters (U+E000..U+F8FF), which no text font covers: Word draws glyph 0. */
+const PRIVATE_USE = /^[-]$/u;
+
+/**
+ * Glyph 0 of the common text fonts, in em, as numbers only (never outlines): Word 16 draws it as
+ * an image of the font's own box, measured from its PDFs of U+E000 and U+F028 at 24 and 72 pt (the
+ * advance, the box's left edge, width, bottom and height, and its wall). Calibri, Cambria and
+ * Aptos also draw a question mark inside the box, which is not reproduced. Georgia, Verdana and
+ * Tahoma take the advance and box Word wrote for them, which are not their own .notdef.
+ */
+const TEXT_BOXES: Readonly<Record<string, SymbolMissingGlyph>> = {
+	calibri: { advance: 0.5067, left: 0.0217, width: 0.4633, height: 0.6315, wall: 0.045 },
+	cambria: { advance: 0.6583, left: 0.0933, width: 0.4717, height: 0.6665, wall: 0.0475 },
+	arial: { advance: 0.75, left: 0.125, width: 0.5, height: 0.625, wall: 0.015 },
+	'times new roman': { advance: 0.7783, left: 0.14, width: 0.4983, height: 0.625, wall: 0.015 },
+	'segoe ui': { advance: 0.645, left: 0.105, width: 0.54, height: 0.535, wall: 0.065 },
+	aptos: { advance: 0.4717, left: 0, width: 0.4717, height: 0.6569, wall: 0.034, bottom: 0.0713 },
+	'courier new': { advance: 0.6, left: 0.05, width: 0.5017, height: 0.625, wall: 0.015 },
+	georgia: { advance: 1, left: 0.125, width: 0.75, height: 0.75, wall: 0.065 },
+	verdana: { advance: 1, left: 0.125, width: 0.75, height: 0.75, wall: 0.065 },
+	tahoma: { advance: 1, left: 0.105, width: 0.54, height: 0.535, wall: 0.065 },
+};
+/** The box of a font that has no measurement here: Arial's, the plain box. */
+const DEFAULT_BOX = TEXT_BOXES['arial']!;
+
+/**
+ * The missing-glyph lookup for `family`, or `undefined` when none applies: a symbol font's codes
+ * without a glyph, or, for a text font that has no file in `fonts`, a private-use character
+ * (drawn as that font's glyph 0, #430).
+ */
+export function missingGlyphOf(
+	family: string,
+	symbols: DocxPdfSymbolTables,
+	fonts: PdfFontSet,
+	text: string,
+): ((family: string, char: string) => SymbolMissingGlyph | undefined) | undefined {
+	const lookup = isSymbolEncodedFont(family)
+		? symbols.symbolMissingGlyph
+		: fonts.has(family)
+			? undefined
+			: (name: string, char: string) =>
+					PRIVATE_USE.test(char) ? (TEXT_BOXES[name.toLowerCase()] ?? DEFAULT_BOX) : undefined;
+	return lookup && [...text].some((char) => lookup(family, char)) ? lookup : undefined;
+}
 
 /** Draws `text` in pieces: `drawText(piece, left, widthPx, gapPx)` writes one that has a glyph. */
 export function drawWithMissingGlyphs(
@@ -50,9 +98,14 @@ export function drawWithMissingGlyphs(
 				const height = shape.height * em;
 				const wall = shape.wall * em;
 				const wallX = wall * stretch;
-				page.rect(boxLeft, y - height, boxWidth, height);
-				page.rect(boxLeft + wallX, y - height + wall, boxWidth - 2 * wallX, height - 2 * wall);
+				const top = y - (shape.bottom ?? 0) * em - height;
+				// The character stays extractable as itself, as in Word's PDF (#447).
+				const actual = [...part.text][at]!.codePointAt(0)!.toString(16).padStart(4, '0');
+				page.op(`/Span <</ActualText <FEFF${actual}>>> BDC`);
+				page.rect(boxLeft, top, boxWidth, height);
+				page.rect(boxLeft + wallX, top + wall, boxWidth - 2 * wallX, height - 2 * wall);
 				page.op('f*');
+				page.op('EMC');
 			}
 		} else {
 			drawText(part.text, left, widthPx, index === parts.length - 1 ? gapPx : 0);

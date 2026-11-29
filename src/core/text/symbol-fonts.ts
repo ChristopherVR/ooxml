@@ -270,6 +270,8 @@ export interface SymbolMissingGlyph {
 	width: number;
 	height: number;
 	wall: number;
+	/** The box's lower edge above the baseline, in em (default 0). */
+	bottom?: number;
 }
 
 /**

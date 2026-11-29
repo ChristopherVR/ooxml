@@ -299,12 +299,8 @@ export class DocxPdfText {
 				symbolBytes = this.symbols.symbolFontBytes(family, text);
 			text = unicode ?? text;
 		}
-		if (
-			this.symbols &&
-			isSymbolEncodedFont(family) &&
-			[...text].some((char) => this.symbols!.symbolMissingGlyph(family, char)) &&
-			!this.fonts.pick(family, bold, italic, text)
-		) {
+		const missingOf = this.boxes?.missingGlyphOf(family, this.symbols!, this.fonts, text);
+		if (missingOf && !this.fonts.pick(family, bold, italic, text)) {
 			this.boxes!.drawWithMissingGlyphs(
 				page,
 				text,
@@ -313,7 +309,7 @@ export class DocxPdfText {
 				y,
 				fragment,
 				gapPx,
-				this.symbols.symbolMissingGlyph,
+				missingOf,
 				this.measurer,
 				(piece, left, widthPx, gap) =>
 					this.#text(page, piece, font, left, y, { ...fragment, widthPx }, gap),
