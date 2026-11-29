@@ -339,7 +339,6 @@ export async function exportDocxPdf(
 		const page = layout.pages[index]!;
 		report.page = index + 1;
 		text.pageHeightPx = page.heightPx;
-		text.pageWidthPx = page.widthPx;
 		// Word writes the page box in whole 1/600 inch: A4 is 595.32 x 841.92 pt.
 		const pdf = new PdfVectorPage(
 			wordPdfPt(page.widthPx * PT_PER_PX),
