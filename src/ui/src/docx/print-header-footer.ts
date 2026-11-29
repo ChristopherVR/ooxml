@@ -114,10 +114,10 @@ export function createPageDecorator(
 			element.style.width = `${story.widthPx}px`;
 			element.style.height = `${story.heightPx}px`;
 			element.style[story.kind === 'header' ? 'top' : 'bottom'] = `${story.distancePx}px`;
-			element.append(...renderStoryBlocks(story.blocks, media, story.widthPx));
+			element.append(...renderStoryBlocks(story.blocks, media, story.widthPx, story.x));
 			sheet.append(element);
 			for (const float of story.floats) {
-				const picture = printPicture(float, media);
+				const picture = printPicture(float, media, float.xPx);
 				picture.classList.add('dve-print-float');
 				if (float.behindText) picture.classList.add('dve-print-float-behind');
 				picture.style.left = `${float.xPx}px`;

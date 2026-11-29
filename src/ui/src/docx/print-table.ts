@@ -34,7 +34,9 @@ function geometryOf(row: LayoutTableRowBox, index: number, widthPx: number): Lay
 export function renderTable(
 	box: LayoutTableBox,
 	columnWidthPx: number,
-	renderParagraph: (paragraph: LayoutParagraphBox) => HTMLElement | null,
+	renderParagraph: (paragraph: LayoutParagraphBox, contentXPx: number) => HTMLElement | null,
+	/** Where the left edge of the space the table is placed in is on the page. */
+	originXPx = 0,
 ): HTMLElement {
 	const table = document.createElement('div');
 	table.className = 'dve-print-block dve-print-table';
@@ -70,6 +72,13 @@ export function renderTable(
 			cell.style.borderLeft = cssBorder(borders?.left);
 			if (cellIndex === row.cells.length - 1) cell.style.borderRight = cssBorder(borders?.right);
 			if (lastRow) cell.style.borderBottom = cssBorder(borders?.bottom);
+			// The page position of the cell's text area: where the PDF export puts it too.
+			const contentX =
+				originXPx +
+				(box.xPx ?? 0) +
+				geometry.xPx +
+				(geometry.borderInsetsReserved ? 0 : (borders?.left?.widthPx ?? 0)) +
+				geometry.paddingLeftPx;
 			const content = document.createElement('div');
 			content.className = 'dve-print-cell-content';
 			content.style.zIndex = '2';
@@ -128,7 +137,7 @@ export function renderTable(
 				frameLayers.push(layer);
 			}
 			for (const paragraph of paragraphs) {
-				const element = renderParagraph(paragraph);
+				const element = renderParagraph(paragraph, contentX);
 				if (element) content.append(element);
 			}
 			cell.append(content);

@@ -14,6 +14,7 @@ import {
 	type LayoutResult,
 	type TextMeasurer,
 } from 'ooxml-core/docx/layout';
+import { leaderCharacter, tabLeaderRun } from 'ooxml-core/docx/ui';
 import { renderTable } from './print-table';
 import { PrintPageWindow } from './print-page-window';
 import {
@@ -55,22 +56,54 @@ export interface PrintLayoutHandle {
 	resolveClick(target: Element, clientX: number): { blockId: string; offset: number } | null;
 }
 
-const LEADER_CHARACTERS: Record<string, string> = { dot: '.', hyphen: '-', middleDot: '·' };
-
-/** A tab's leader: repeated characters (dots, hyphens) or a rule (underscore, heavy) across its width. */
-function leaderElement(fragment: LayoutLine['fragments'][number], media: PrintMedia): HTMLElement {
+/**
+ * A tab's leader: repeated characters (dots, hyphens) placed where Word puts them, on its page grid
+ * (`tabLeaderRun`, shared with the PDF export), or a rule (underscore, heavy) across its width.
+ * `originXPx` is where the paragraph's left edge is on the page.
+ */
+function leaderElement(
+	fragment: LayoutLine['fragments'][number],
+	media: PrintMedia,
+	originXPx: number,
+): HTMLElement {
 	const el = document.createElement('span');
 	styleFragment(el, { ...fragment, text: '' }, media);
 	el.classList.add('dve-print-leader');
 	const scale = effectiveTextScalePercent(fragment.textScalePercent) / 100;
 	el.style.width = `${fragment.widthPx / scale}px`;
 	el.style.overflow = 'hidden';
-	el.style.textAlign = 'right';
-	const character = LEADER_CHARACTERS[fragment.leader!];
-	if (character) {
-		// Enough characters to fill the tab; the overflow is clipped on the left.
-		const sizePx = ((fragment.fontSizePt ?? DEFAULT_FONT_SIZE_PT) * 96) / 72;
-		el.textContent = character.repeat(Math.ceil(fragment.widthPx / (scale * sizePx * 0.25)) + 1);
+	if (leaderCharacter(fragment.leader)) {
+		const sizePt = (fragment.fontSizePt ?? DEFAULT_FONT_SIZE_PT) * (fragment.script ? 0.65 : 1);
+		const font = {
+			family: fragment.fontFamily ?? DEFAULT_FONT_FAMILY,
+			sizePx: (sizePt * 96) / 72,
+			...(fragment.fontFallback ? { fallback: fragment.fontFallback } : {}),
+			...(fragment.bold ? { bold: true } : {}),
+			...(fragment.italic ? { italic: true } : {}),
+		};
+		const run =
+			media.measurer &&
+			tabLeaderRun(
+				media.measurer,
+				fragment.leader!,
+				fragment.widthPx,
+				font,
+				originXPx,
+				fragment.xPx,
+			);
+		if (run) {
+			el.style.left = `${run.xPx}px`;
+			el.style.width = `${run.widthPx / scale}px`;
+			el.textContent = run.text;
+			// Each dot sits on its own cell of the grid, so the spacing is the grid's, not the font's.
+			el.style.letterSpacing = `${(run.advancePx - media.measurer!.widthOf(leaderCharacter(fragment.leader)!, font)) / scale}px`;
+			return el;
+		}
+		// No measurer to place them with: enough characters to fill the tab, clipped on the left.
+		el.style.textAlign = 'right';
+		el.textContent = leaderCharacter(fragment.leader)!.repeat(
+			Math.ceil(fragment.widthPx / (scale * font.sizePx * 0.25)) + 1,
+		);
 		el.style.direction = 'rtl';
 	} else {
 		el.classList.remove('dve-print-text');
@@ -160,6 +193,7 @@ function renderLine(
 	blockId: string,
 	hitboxes: LineHitBox[],
 	media: PrintMedia,
+	originXPx: number,
 ): HTMLElement {
 	const lineEl = document.createElement('div');
 	lineEl.className = 'dve-print-line';
@@ -172,7 +206,7 @@ function renderLine(
 	const fragments: PrintFragmentHit[] = [];
 	for (const fragment of line.fragments) {
 		if (fragment.object) {
-			const picture = printPicture(fragment.object, media);
+			const picture = printPicture(fragment.object, media, originXPx + fragment.xPx);
 			if (fragment.color) picture.style.color = fragment.color;
 			picture.style.left = `${fragment.xPx}px`;
 			picture.style.top = `${fragment.topPx ?? 0}px`;
@@ -183,7 +217,7 @@ function renderLine(
 			continue;
 		}
 		if (fragment.leader) {
-			const leader = leaderElement(fragment, media);
+			const leader = leaderElement(fragment, media, originXPx);
 			leader.dataset.sourceStart = String(fragment.sourceStart ?? 0);
 			leader.dataset.sourceEnd = String(fragment.sourceEnd ?? 0);
 			lineEl.append(leader);
@@ -280,8 +314,9 @@ export function renderStoryBlocks(
 	blocks: readonly LayoutBlockBox[],
 	media: PrintMedia,
 	widthPx: number,
+	originXPx = 0,
 ): HTMLElement[] {
-	return blocks.map((box) => renderBlock(box, [], media, widthPx));
+	return blocks.map((box) => renderBlock(box, [], media, widthPx, originXPx));
 }
 
 function renderBlock(
@@ -289,6 +324,8 @@ function renderBlock(
 	hitboxes: LineHitBox[],
 	media: PrintMedia,
 	columnWidthPx: number,
+	/** Where the left edge of the space `box` is placed in is on the page. */
+	originXPx = 0,
 ): HTMLElement {
 	if (box.kind === 'paragraph') {
 		const el = document.createElement('div');
@@ -303,11 +340,16 @@ function renderBlock(
 			el.title = 'Read-only content';
 		}
 		if (box.frame) el.append(paragraphFrame(box.frame, box.heightPx));
-		for (const line of box.lines) el.append(renderLine(line, box.blockId, hitboxes, media));
+		const paragraphX = originXPx + (box.xPx ?? 0);
+		for (const line of box.lines)
+			el.append(renderLine(line, box.blockId, hitboxes, media, paragraphX));
 		return el;
 	}
-	return renderTable(box, columnWidthPx, (paragraph) =>
-		renderBlock(paragraph, hitboxes, media, columnWidthPx),
+	return renderTable(
+		box,
+		columnWidthPx,
+		(paragraph, contentXPx) => renderBlock(paragraph, hitboxes, media, columnWidthPx, contentXPx),
+		originXPx,
 	);
 }
 
@@ -348,7 +390,7 @@ function footnoteArea(
 				height: `${story.heightPx}px`,
 			});
 			for (const paragraph of story.paragraphs)
-				separator.append(renderBlock(paragraph, [], media, width));
+				separator.append(renderBlock(paragraph, [], media, width, x + page.marginLeftPx));
 		} else {
 			separator.className = 'dve-print-footnote-separator';
 			if (continued) separator.classList.add('dve-print-footnote-continuation-separator');
@@ -384,7 +426,15 @@ function footnoteArea(
 			height: `${note.heightPx}px`,
 		});
 		for (const paragraph of note.paragraphs)
-			noteEl.append(renderBlock(paragraph, hitboxes, media, note.widthPx ?? widthPx));
+			noteEl.append(
+				renderBlock(
+					paragraph,
+					hitboxes,
+					media,
+					note.widthPx ?? widthPx,
+					page.marginLeftPx + (note.xPx ?? 0),
+				),
+			);
 		area.append(noteEl);
 	}
 	return area;
@@ -416,9 +466,16 @@ export interface PrintMedia {
 export function printPicture(
 	object: Parameters<typeof pictureElement>[0],
 	media: PrintMedia,
+	/** Where the picture's left edge is on the page. */
+	originXPx = 0,
 ): HTMLElement {
 	return pictureElement(object, media.pictureUrl, media.model, (layout, color) =>
-		textBoxLayer(layout, color, (block, widthPx) => renderBlock(block, [], media, widthPx)),
+		textBoxLayer(
+			layout,
+			color,
+			(block, widthPx, boxXPx) => renderBlock(block, [], media, widthPx, boxXPx),
+			originXPx,
+		),
 	);
 }
 
@@ -483,12 +540,14 @@ export function renderPrintLayout(
 				columnEl.style.width = `${column.widthPx}px`;
 				columnEl.style.height = `${page.heightPx - page.marginTopPx - page.marginBottomPx}px`;
 				for (const block of column.blocks)
-					columnEl.append(renderBlock(block, hitboxes, media, column.widthPx));
+					columnEl.append(
+						renderBlock(block, hitboxes, media, column.widthPx, page.marginLeftPx + column.xPx),
+					);
 				sheet.append(columnEl);
 			}
 			if (page.footnotes?.length) sheet.append(footnoteArea(page, hitboxes, media));
 			for (const float of page.floats ?? []) {
-				const picture = printPicture(float, media);
+				const picture = printPicture(float, media, float.xPx);
 				picture.classList.add('dve-print-float');
 				picture.dataset.blockId = float.blockId;
 				picture.dataset.floatIndex = String(float.index);

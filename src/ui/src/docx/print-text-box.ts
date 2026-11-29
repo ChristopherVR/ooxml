@@ -1,7 +1,7 @@
 import type { LayoutBlockBox, TextBoxLayout } from 'ooxml-core/docx/layout';
 
 /** Draws one laid-out block at a column width, as a Print Layout page draws its body blocks. */
-export type PrintBlock = (block: LayoutBlockBox, widthPx: number) => HTMLElement;
+export type PrintBlock = (block: LayoutBlockBox, widthPx: number, originXPx: number) => HTMLElement;
 
 /**
  * A text box's lines, placed as the page engine laid them out (`TextBoxLayout`): clipped to the
@@ -12,6 +12,8 @@ export function textBoxLayer(
 	layout: TextBoxLayout,
 	color: string | undefined,
 	renderBlock: PrintBlock,
+	/** Where the picture holding the box has its left edge on the page. */
+	originXPx = 0,
 ): HTMLElement {
 	const frame = document.createElement('div');
 	frame.className = 'dve-print-text-box';
@@ -31,7 +33,8 @@ export function textBoxLayer(
 	// Turned about its top-left corner: `vert` puts the first line at the right, `vert270` at the left.
 	if (layout.rotation === 90) text.style.transform = `translate(${depth}px, 0) rotate(90deg)`;
 	if (layout.rotation === 270) text.style.transform = `translate(0, ${length}px) rotate(-90deg)`;
-	for (const block of layout.blocks) text.append(renderBlock(block, length));
+	for (const block of layout.blocks)
+		text.append(renderBlock(block, length, layout.rotation ? 0 : originXPx + layout.frame.xPx));
 	// The box's lines are not the story's: nothing may resolve them as editable blocks.
 	for (const line of text.querySelectorAll<HTMLElement>('[data-block-id]'))
 		delete line.dataset.blockId;

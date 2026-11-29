@@ -109,3 +109,5 @@ export type {
 	ReferenceTable,
 	SourceField,
 } from '../references';
+/** Word's tab-leader grid, which Print Layout and the PDF export place leaders with (#449). */
+export { leaderCharacter, tabLeaderRun, type TabLeaderRun } from '../layout/tab-leader';

@@ -418,6 +418,49 @@ describe('Print Layout tab leaders', () => {
 	});
 });
 
+describe('Print Layout dot leaders on Word grid (#449)', () => {
+	function leaderOf(originXPx: number, textEndPx: number) {
+		const result = sampleResult();
+		const page = at(result.pages, 0);
+		page.marginLeftPx = originXPx;
+		at(page.columns, 0).xPx = 0;
+		const paragraph = at(at(page.columns, 0).blocks, 0);
+		if (paragraph.kind === 'paragraph')
+			at(paragraph.lines, 0).fragments.push({
+				text: '',
+				xPx: textEndPx,
+				widthPx: 200,
+				runIndex: 0,
+				leader: 'dot',
+				fontFamily: 'Calibri',
+				fontSizePt: 11,
+			});
+		const { element } = renderPrintLayout(result, undefined, { measurer: createFakeMeasurer() });
+		return at(element.querySelectorAll<HTMLElement>('.dve-print-leader'), 0);
+	}
+
+	it('starts in the first cell of the grid at or after the end of the text', () => {
+		const leader = leaderOf(94.45, 40.3);
+		const left = parseFloat(leader.style.left);
+		const count = leader.textContent!.length;
+		const advance = parseFloat(leader.style.width) / count;
+		expect(left).toBeGreaterThanOrEqual(40.3);
+		expect(left).toBeLessThan(40.3 + advance + 1e-6);
+		// The cell starts on a whole multiple of the advance from the page's edge.
+		const cell = ((94.45 + left) * 600) / 96 / ((advance * 600) / 96);
+		expect(Math.abs(cell - Math.round(cell))).toBeLessThan(1e-6);
+		expect(left + parseFloat(leader.style.width)).toBeLessThanOrEqual(240.3 + 1e-6);
+		expect(leader.textContent).toBe('.'.repeat(count));
+	});
+
+	it('moves with the paragraph on the page: the grid is the page, not the line', () => {
+		const a = leaderOf(94.45, 40.3);
+		const b = leaderOf(94.45 + 1.1, 40.3);
+		expect(a.textContent!.length).toBeGreaterThan(20);
+		expect(a.style.left).not.toBe(b.style.left);
+	});
+});
+
 describe('Print Layout tables', () => {
 	it('draws cells at their grid positions with borders, shading and vertical alignment', () => {
 		const line = {
