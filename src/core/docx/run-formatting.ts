@@ -29,6 +29,7 @@ const OVERRIDE_KEYS = [
 	'highlight',
 	'verticalAlign',
 	'fontFamily',
+	'fontFamilyHAnsi',
 	'fontFamilyEastAsia',
 	'fontFamilyComplexScript',
 	'fontTheme',
@@ -66,6 +67,8 @@ function replaceThemeFallbacks(result: RunFormatting, next: RunFormatting): void
 	// came from the same level, keep the literal as the theme reference's fallback.
 	if (next.color !== undefined && next.colorTheme === undefined) delete result.colorTheme;
 	if (next.colorTheme && next.color === undefined) delete result.color;
+	if (next.fontFamily !== undefined && next.fontFamilyHAnsi === undefined)
+		delete result.fontFamilyHAnsi;
 	if (next.fontFamily !== undefined && !next.fontTheme?.ascii && !next.fontTheme?.hAnsi) {
 		const { ascii: _ascii, hAnsi: _hAnsi, ...scripts } = result.fontTheme ?? {};
 		if (Object.keys(scripts).length) result.fontTheme = scripts;

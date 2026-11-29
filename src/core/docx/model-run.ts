@@ -76,6 +76,8 @@ export interface TextRun {
 	/** Font size in points (whole or half points, e.g. 10.5); `HalfPoints` is the on-disk `w:sz`. */
 	fontSize?: number;
 	fontFamily?: string;
+	/** The `w:rFonts/@w:hAnsi` font when it differs from the ASCII one (`fontFamily`). */
+	fontFamilyHAnsi?: string;
 	/** Direct East Asian font (`w:rFonts/@w:eastAsia`). */
 	fontFamilyEastAsia?: string;
 	/** Direct complex-script font (`w:rFonts/@w:cs`). */

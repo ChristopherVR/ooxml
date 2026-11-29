@@ -13,6 +13,7 @@ export const extraRunFields = [
 	'restoredRunPropertiesXml',
 	'sourceRunPropertiesXml',
 	'formatRevision',
+	'fontFamilyHAnsi',
 	'fontFamilyEastAsia',
 	'fontFamilyComplexScript',
 	'fontSizeComplexScript',

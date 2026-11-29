@@ -117,6 +117,7 @@ export function setRunProperties(
 			run.rtl !== undefined ||
 			run.fontSize ||
 			run.fontFamily ||
+			run.fontFamilyHAnsi ||
 			run.fontFamilyEastAsia ||
 			run.fontFamilyComplexScript ||
 			run.fontSizeComplexScript !== undefined ||
@@ -206,6 +207,7 @@ export function setRunProperties(
 	}
 	if (
 		changed('fontFamily') ||
+		changed('fontFamilyHAnsi') ||
 		changed('fontTheme') ||
 		changed('fontFamilyEastAsia') ||
 		changed('fontFamilyComplexScript')
@@ -215,7 +217,7 @@ export function setRunProperties(
 			const fonts = makeW(doc, 'rFonts');
 			if (run.fontFamily) {
 				setAttribute(fonts, 'ascii', run.fontFamily);
-				setAttribute(fonts, 'hAnsi', run.fontFamily);
+				setAttribute(fonts, 'hAnsi', run.fontFamilyHAnsi ?? run.fontFamily);
 			}
 			if (run.fontFamilyEastAsia) setAttribute(fonts, 'eastAsia', run.fontFamilyEastAsia);
 			if (run.fontFamilyComplexScript) setAttribute(fonts, 'cs', run.fontFamilyComplexScript);

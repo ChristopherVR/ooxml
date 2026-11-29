@@ -12,7 +12,7 @@
  * @module docx/layout/webfont-runs
  */
 import { themeLatinFont } from '../default-theme';
-import { segmentByFont } from '../../text/script-fonts';
+import { hAnsiFont, segmentByFontSlot } from './script-fonts';
 import type { WebfontRun } from '../../text/webfonts';
 import { documentBlockLists } from '../document-paragraphs';
 import type { Block, DocumentModel, Paragraph, Table } from '../model';
@@ -64,7 +64,11 @@ export function collectDocxWebfontRuns(model: DocumentModel): WebfontRun[] {
 				latin,
 			symbol: latin,
 		};
-		for (const piece of segmentByFont(text, fonts))
+		for (const piece of segmentByFontSlot(text, {
+			...fonts,
+			// A symbol (`w:sym`) is drawn in its own font throughout.
+			hAnsi: family === familyOf(formatting) ? hAnsiFont(latin, formatting, theme) : latin,
+		}))
 			push({ family: piece.fontFamily, bold, italic, text: piece.text });
 	};
 

@@ -20,6 +20,7 @@ export type RunFormatting = Pick<
 	| 'verticalAlign'
 	| 'fontSize'
 	| 'fontFamily'
+	| 'fontFamilyHAnsi'
 	| 'fontFamilyEastAsia'
 	| 'fontFamilyComplexScript'
 	| 'fontSizeComplexScript'

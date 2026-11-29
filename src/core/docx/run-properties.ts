@@ -125,6 +125,8 @@ export function parseRunProperties(props: XmlElement | undefined): RunFormatting
 	const fonts = first(props, 'rFonts');
 	const family = getW(fonts, 'ascii') ?? getW(fonts, 'hAnsi');
 	if (family) result.fontFamily = family;
+	const hAnsi = getW(fonts, 'hAnsi');
+	if (hAnsi && family && hAnsi !== family) result.fontFamilyHAnsi = hAnsi;
 	const eastAsia = getW(fonts, 'eastAsia');
 	if (eastAsia) result.fontFamilyEastAsia = eastAsia;
 	const complexScript = getW(fonts, 'cs');
