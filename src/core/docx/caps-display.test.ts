@@ -1,12 +1,6 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import {
-	SMALL_CAPS_SCALE,
-	allCapsText,
-	smallCapsSizePt,
-	smallCapsText,
-	smallCapsRuns,
-} from './caps-display';
+import { allCapsText, smallCapsSizePt, smallCapsText, smallCapsRuns } from './caps-display';
 import { wordPdfPt } from './pdf-export/pdf-units';
 import { createFakeMeasurer, layoutDocumentModel } from './layout/index';
 import { loadDocx } from './index';
