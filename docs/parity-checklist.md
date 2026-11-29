@@ -83,10 +83,23 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `e2e/xlsx/host-fonts-print.spec.ts` (Print Preview and Print draw with a host `FontFace`) and
       `e2e/visio/host-fonts-textwidth.spec.ts` (an edited shape's `TEXTWIDTH` is the width the page
       measures, from bytes and from a `FontFace`).
-- [ ] **P3** Visio's edit worker measures text in a host `FontFace` family only for printable
+- [x] **P3** Visio's edit worker measured text in a host `FontFace` family only for printable
       ASCII, Latin-1, Latin Extended-A, common punctuation and the characters the edit itself
-      carries (the page measures the advances; a `FontFace` cannot be posted to a worker); other
-      text in that family keeps its saved size. Byte and URL entries are measured for any text.
+      carried (the page measures the advances; a `FontFace` cannot be posted to a worker); other
+      text in that family, such as saved Greek or Cyrillic text, kept its saved size (#446). The
+      worker now notes every character it lacks in a provisional pass, asks the page for those
+      advances and runs the edit again (`runMeasured` in `src/ui/src/visio/text-measurer.ts`,
+      `topUpAdvances` in `worker-fonts.ts`). Both the `FontFace` and the byte path add up one
+      code point at a time without kerning or ligatures, as Visio 16's `TEXTWIDTH` does (recorded
+      through COM for kerned pairs, ligatures, Greek, Cyrillic, combining marks and a character
+      outside the BMP, `docs/font-loading.md`). Evidence: `src/ui/src/visio/text-measurer.test.ts`,
+      `worker-fonts.test.ts`, `worker-editor.test.ts` and `e2e/visio/host-fonts-textwidth.spec.ts`
+      (saved Greek and Cyrillic text resized by a font size edit: 72 pt, the saved size, before;
+      291.176 pt, the width the page measures, after, the same as with the bytes).
+- [ ] **P3** Visio's `TEXTWIDTH` and `TEXTHEIGHT` add up each code point's own advance, so text
+      whose shaping changes advances (Arabic joining forms, Indic conjuncts) is measured from its
+      isolated forms, and a right-to-left paragraph is not measured (the saved size is kept).
+      Whether Visio 16 shapes such text in `TEXTWIDTH` has not been recorded.
 - [x] **P2** PowerPoint's vector print left out the deck's embedded fonts: it prints from another
       document, which carried only the host fonts, so embedded faces printed in a substitute.
       Every binding's embedded-fonts sheet now registers its rules for print

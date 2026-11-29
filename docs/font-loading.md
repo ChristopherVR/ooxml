@@ -87,13 +87,24 @@ What each product does with them:
   included, to its print frame's set (below). Edits run in a worker, whose font set sees none of
   the page's faces, so each edit request carries them (`visio/worker-fonts.ts`): byte and URL
   entries are registered in the worker's own set, where its canvas measures `TEXTWIDTH` and
-  `TEXTHEIGHT` with them, and since a `FontFace` cannot be posted to a worker, the page measures
-  each character's unkerned advance in it (printable ASCII, Latin-1, Latin Extended-A, common
-  punctuation and the characters the edit carries) and the worker adds them up, as Visio's
-  `TEXTWIDTH` does (`e2e/visio/host-fonts-textwidth.spec.ts`: both give the width the page
-  measures). Text in a `FontFace` family with other characters is not measured, and the shape
-  keeps its saved size; pass bytes to cover every character. A URL entry is fetched again by the
-  worker (usually from the HTTP cache), at most `HOST_FONTS_WAIT_MS` per edit.
+  `TEXTHEIGHT` with them. A `FontFace` cannot be posted to a worker and its bytes cannot be read
+  back (the same holds for one the host built from an `ArrayBuffer`), so the page measures each
+  character's advance in it and the worker adds them up. The request carries printable ASCII,
+  Latin-1, Latin Extended-A, common punctuation and the characters the edit carries; when the
+  edit needs others (text saved in the drawing, fields, formula results), the worker finishes a
+  provisional pass that notes every one of them, asks the page for their advances (at most 4096
+  characters at a time, twice per edit) and runs the edit again with them, so text in any script
+  is measured (`e2e/visio/host-fonts-textwidth.spec.ts`: typed Latin text and saved Greek and
+  Cyrillic text both give the width the page measures, from bytes and from a `FontFace`). A
+  character the page cannot measure leaves its shape at the saved size. Both paths measure one
+  code point at a time without kerning, which is what Visio 16's `TEXTWIDTH` adds up
+  (`scripts/record-visio-text-codepoints.ps1`, through its COM automation, for Noto Serif and
+  DejaVu Sans: kerned pairs such as `AV`, the `fi`, `fl` and `ffi` ligatures, Greek, Cyrillic, a
+  decomposed `e` plus U+0301 and a character outside the BMP each equal the sum of the font's
+  own advances per code point, within 0.005 pt at 100 pt). Contextual shaping that changes
+  advances (Arabic joining, Indic conjuncts) is therefore not applied, and right-to-left
+  paragraphs are not measured at all. A URL entry is fetched again by the worker (usually from
+  the HTTP cache), at most `HOST_FONTS_WAIT_MS` per edit.
 - **PowerPoint**: see "Supplied by the host" below.
 
 A `FontFace` holds no bytes the page can read back, so it cannot be written into a print frame

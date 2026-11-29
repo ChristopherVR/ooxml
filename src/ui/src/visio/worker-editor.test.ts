@@ -1,9 +1,17 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { createWorkerEditor, type EditWorkerLike } from './worker-editor';
+import {
+	createWorkerEditor,
+	type EditWorkerAdvances,
+	type EditWorkerLike,
+	type EditWorkerRequest,
+} from './worker-editor';
 import { demoDocument } from 'ooxml-core/visio/ui';
 function fake(): EditWorkerLike {
 	return { onmessage: null, onerror: null, postMessage: vi.fn(), terminate: vi.fn() };
 }
+/** What the editor posted first: the edit request. */
+const request = (worker: EditWorkerLike) =>
+	vi.mocked(worker.postMessage).mock.calls[0]![0] as EditWorkerRequest;
 const command = { type: 'replace-plain-text' as const, pageId: '0', shapeId: '1', text: 'text' };
 const response = () => ({
 	ok: true,
@@ -19,7 +27,7 @@ it('copies borrowed source/commands and cleans up success', async () => {
 		source = new Uint8Array([1]),
 		commands = [{ ...command }];
 	const pending = edit(source, commands);
-	const sent = vi.mocked(worker.postMessage).mock.calls[0]![0];
+	const sent = request(worker);
 	source[0] = 8;
 	commands[0]!.text = 'changed';
 	expect(new Uint8Array(sent.bytes)[0]).toBe(1);
@@ -121,7 +129,7 @@ it('rejects unbounded commands before worker construction and strips unknown pro
 	expect(factory).not.toHaveBeenCalled();
 	const pending = editor(new Uint8Array([1]), [{ ...command, extra: () => {} } as typeof command]);
 	const worker = factory.mock.results[0]!.value;
-	expect(vi.mocked(worker.postMessage).mock.calls[0]![0].edits[0]).not.toHaveProperty('extra');
+	expect(request(worker).edits[0]).not.toHaveProperty('extra');
 	worker.onmessage?.({ data: response() } as MessageEvent);
 	await pending;
 });
@@ -156,7 +164,7 @@ it('bounds and snapshots geometry commands without cloning arbitrary extras', as
 		},
 	]);
 	move.x = 99;
-	const sent = vi.mocked(worker.postMessage).mock.calls[0]![0];
+	const sent = request(worker);
 	expect(sent.edits[0]).toEqual({ type: 'move-shape', pageId: '1', shapeId: '2', x: -2, y: 3 });
 	expect(sent.edits[1]).toMatchObject({ type: 'create-rectangle', text: 'Rectangle' });
 	worker.onmessage?.({ data: response() } as MessageEvent);
@@ -176,7 +184,8 @@ it("sends the host's byte and URL fonts with each edit, and the fork sends them 
 	const first = workers[0]!;
 	const pending = edit(new Uint8Array([1]), [command]);
 	await vi.waitFor(() => expect(first.postMessage).toHaveBeenCalledOnce());
-	const [sent, transfer] = vi.mocked(first.postMessage).mock.calls[0]!;
+	const sent = request(first);
+	const transfer = vi.mocked(first.postMessage).mock.calls[0]![1];
 	expect(sent.fonts?.files.map((file) => file.family)).toEqual(['Acme', 'Hosted']);
 	const bytes = (sent.fonts!.files[0] as { data: Uint8Array }).data;
 	// A right-sized copy of the file alone, transferred with the drawing.
@@ -192,7 +201,47 @@ it("sends the host's byte and URL fonts with each edit, and the fork sends them 
 	const preview = edit.fork!();
 	const second = workers[0]!;
 	const previewing = preview(new Uint8Array([1]), [command]);
-	expect(vi.mocked(second.postMessage).mock.calls[0]![0].fonts).toBeUndefined();
+	expect(request(second).fonts).toBeUndefined();
 	second.onmessage?.({ data: response() } as MessageEvent);
 	await previewing;
+});
+it("measures the characters the worker asks for in the host's FontFace, and answers (#446)", async () => {
+	const face = { family: 'Host Face', status: 'loaded', load: () => Promise.resolve() };
+	const context = {
+		font: '',
+		measureText: (text: string) => ({
+			width: [...text].length * 0.6 * Number(/(\d+)px/.exec(context.font)![1]),
+		}),
+	};
+	vi.stubGlobal('document', {
+		fonts: { has: (value: unknown) => value === face },
+		createElement: () => ({ getContext: () => context }),
+	});
+	try {
+		const worker = fake();
+		const edit = createWorkerEditor(
+			() => worker,
+			20_000,
+			() => [face] as never,
+		);
+		const pending = edit(new Uint8Array([1]), [command]);
+		await vi.waitFor(() => expect(worker.postMessage).toHaveBeenCalledOnce());
+		expect(request(worker).fonts?.advances).toHaveLength(4);
+		// The worker found text the request did not measure.
+		worker.onmessage?.({ data: { needs: ['Ж', '\u{1F600}'] } } as MessageEvent);
+		await vi.waitFor(() => expect(worker.postMessage).toHaveBeenCalledTimes(2));
+		const [answer, transfer] = vi.mocked(worker.postMessage).mock.calls[1]!;
+		expect(transfer).toEqual([]);
+		const tables = (answer as EditWorkerAdvances).advances;
+		expect(tables.map(({ bold, italic }) => [bold, italic])).toHaveLength(4);
+		expect(tables[0]!.widths).toEqual({
+			Ж: expect.closeTo(0.6, 9),
+			'\u{1F600}': expect.closeTo(0.6, 9),
+		});
+		// It is still the same edit, which then completes.
+		worker.onmessage?.({ data: response() } as MessageEvent);
+		await expect(pending).resolves.toMatchObject({ bytes: new Uint8Array([2]) });
+	} finally {
+		vi.unstubAllGlobals();
+	}
 });

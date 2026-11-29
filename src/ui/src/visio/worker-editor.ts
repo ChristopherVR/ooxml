@@ -4,12 +4,16 @@ import type { VisioDocument, VisioEdit } from 'ooxml-core/visio';
 import type { EditDiagnostic } from 'ooxml-core/visio/ui';
 import { MAX_INPUT_BYTES } from 'ooxml-core/visio/ui';
 import type { HostFontsOption } from '../fonts/host-font-keys';
-import type { WorkerFonts } from './worker-fonts';
+import type { FaceAdvances, WorkerFonts } from './worker-fonts';
 export interface EditWorkerRequest {
 	bytes: ArrayBuffer;
 	edits: readonly VisioEdit[];
 	/** The host's fonts, so the edit measures text with them (`worker-fonts.ts`). */
 	fonts?: WorkerFonts;
+}
+/** The page's answer to the worker's `{ needs }`: advances for more characters (`worker-fonts.ts`). */
+export interface EditWorkerAdvances {
+	advances: readonly FaceAdvances[];
 }
 export interface EditTransactionResult {
 	bytes: Uint8Array;
@@ -28,7 +32,7 @@ export type CancellableEditor = ((
 export interface EditWorkerLike {
 	onmessage: ((event: MessageEvent) => void) | null;
 	onerror: ((event: ErrorEvent) => void) | null;
-	postMessage(message: EditWorkerRequest, transfer: Transferable[]): void;
+	postMessage(message: EditWorkerRequest | EditWorkerAdvances, transfer: Transferable[]): void;
 	terminate(): void;
 }
 /**
@@ -100,6 +104,24 @@ export function createWorkerEditor(
 			worker.onmessage = (event) => {
 				try {
 					const value = event.data;
+					if (value && typeof value === 'object' && 'needs' in value && !('ok' in value)) {
+						// Characters in a host FontFace the request did not measure: the page measures them.
+						const advances = host?.length
+							? import('./worker-fonts').then(
+									(module) => module.topUpAdvances(host, value.needs, globalThis.document),
+									() => [],
+								)
+							: Promise.resolve([]);
+						void advances.then((found) => {
+							if (settled) return;
+							try {
+								worker.postMessage({ advances: found }, []);
+							} catch (cause) {
+								finish(cause instanceof Error ? cause : new Error(String(cause)));
+							}
+						});
+						return;
+					}
 					if (
 						value?.ok === true &&
 						value.bytes instanceof Uint8Array &&

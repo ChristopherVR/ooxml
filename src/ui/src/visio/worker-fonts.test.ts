@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { measureFaceAdvances, workerFonts } from './worker-fonts';
+import { measureFaceAdvances, topUpAdvances, workerFonts } from './worker-fonts';
+import { MAX_TOP_UP } from './text-measurer';
 
 /** A page whose canvas draws "Host Face" at 0.6 em per character (0.66 bold), others at 0.5. */
 function page(faces: unknown[]) {
@@ -32,7 +33,7 @@ describe('measureFaceAdvances', () => {
 	it("measures each character of a loaded host FontFace in every style, and the edit's own", () => {
 		const host = face('"Host Face"');
 		const { doc, fonts } = page([host]);
-		const tables = measureFaceAdvances([host], [edit], doc);
+		const tables = workerFonts([host], [edit], doc)!.advances;
 		expect(tables.map(({ family, bold, italic }) => [family, bold, italic])).toEqual([
 			['Host Face', false, false],
 			['Host Face', false, true],
@@ -51,7 +52,31 @@ describe('measureFaceAdvances', () => {
 		const loading = face('Host Face', 'loading');
 		const elsewhere = face('Elsewhere');
 		const { doc } = page([loading]);
-		expect(measureFaceAdvances([loading, elsewhere], [], doc)).toEqual([]);
+		expect(measureFaceAdvances([loading, elsewhere], ['a'], doc)).toEqual([]);
+	});
+});
+
+describe('topUpAdvances', () => {
+	it("measures the characters the worker asks for in the host's FontFace entries only", () => {
+		const host = face('Host Face');
+		const { doc } = page([host]);
+		const tables = topUpAdvances(
+			[{ family: 'Acme', data: new Uint8Array(4) }, host],
+			['Ж', '\u{1F600}', 'ab', '\n', 7],
+			doc,
+		);
+		expect(tables).toHaveLength(4);
+		// One code point each: a pair is one character; longer strings and controls are left out.
+		expect(Object.keys(tables[0]!.widths)).toEqual(['Ж', '\u{1F600}']);
+		expect(tables[0]!.widths['\u{1F600}']).toBeCloseTo(0.6, 9);
+	});
+
+	it('refuses a request that is not a bounded list', () => {
+		const host = face('Host Face');
+		const { doc } = page([host]);
+		expect(topUpAdvances([host], 'Ж', doc)).toEqual([]);
+		expect(topUpAdvances([host], Array(MAX_TOP_UP + 1).fill('Ж'), doc)).toEqual([]);
+		expect(topUpAdvances([host], ['Ж'], undefined)).toEqual([]);
 	});
 });
 

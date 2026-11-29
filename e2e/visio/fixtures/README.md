@@ -14,3 +14,12 @@ this synthetic file as a newer or unrecognized version (HRESULT -2032466854).
 It establishes parser mechanics and independent libvisio callbacks, not a
 native-valid VSD file or native writer acceptance. The fixture is test-only
 and is excluded from published viewer packages.
+
+# Font subset
+
+`fonts/NotoSerif-GreekCyrillic.subset.ttf` is a subset of Noto Serif Regular 2.015 (SIL Open
+Font License 1.1, `fonts/OFL.txt`), made with fontTools `pyftsubset` from the installed file:
+U+0020 to U+007E, U+00A0, U+0301, Greek U+0391 to U+03A9 and U+03B1 to U+03C9, and Cyrillic
+U+0410 to U+044F, with `--no-hinting` and the `kern`, `liga`, `ccmp`, `mark` and `mkmk`
+features. `host-fonts-textwidth.spec.ts` supplies it as a host font to measure text outside
+Latin.

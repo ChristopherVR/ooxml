@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { createWorkerEditor, type EditWorkerLike } from './worker-editor';
+import { createWorkerEditor, type EditWorkerLike, type EditWorkerRequest } from './worker-editor';
 import { demoDocument } from 'ooxml-core/visio/ui';
 const command = { type: 'replace-plain-text' as const, pageId: '1', shapeId: '1', text: 'new' };
 const fake = (): EditWorkerLike => ({
@@ -20,7 +20,8 @@ it('independent review: transfers only its exact owned source copy', async () =>
 	const worker = fake();
 	const source = new Uint8Array([99, 1, 2, 99]);
 	const pending = createWorkerEditor(() => worker)(source.subarray(1, 3), [command]);
-	const [message, transfers] = vi.mocked(worker.postMessage).mock.calls[0]!;
+	const [sent, transfers] = vi.mocked(worker.postMessage).mock.calls[0]!;
+	const message = sent as EditWorkerRequest;
 	expect(new Uint8Array(message.bytes)).toEqual(new Uint8Array([1, 2]));
 	expect(transfers).toEqual([message.bytes]);
 	expect(message.bytes).not.toBe(source.buffer);
@@ -51,7 +52,9 @@ it('independent review: ignores extra command members rather than invoking their
 		},
 	};
 	const pending = createWorkerEditor(() => worker)(new Uint8Array([1]), [malicious]);
-	expect(vi.mocked(worker.postMessage).mock.calls[0]![0].edits).toEqual([command]);
+	expect((vi.mocked(worker.postMessage).mock.calls[0]![0] as EditWorkerRequest).edits).toEqual([
+		command,
+	]);
 	worker.onmessage?.({ data: valid() } as MessageEvent);
 	await pending;
 });
