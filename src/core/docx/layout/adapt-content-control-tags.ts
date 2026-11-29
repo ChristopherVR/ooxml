@@ -29,12 +29,6 @@ export function adaptBlockContentControlTags(
 	];
 }
 
-/** The tagged controls around a run, outermost first. */
-const taggedChain = (run: TextRun): ContentControl[] =>
-	[...(run.outerContentControls ?? []), ...(run.contentControl ? [run.contentControl] : [])].filter(
-		(control) => control.appearance === 'tags',
-	);
-
 /** Every control around a run, outermost first, whatever its appearance. */
 const fullChain = (run: TextRun): ContentControl[] => [
 	...(run.outerContentControls ?? []),
@@ -45,32 +39,32 @@ const fullChain = (run: TextRun): ContentControl[] => [
 export function adaptContentControlTags(
 	runs: readonly TextRun[],
 	adapt: (run: TextRun) => LayoutRun[],
+	endChangesFormatting: (control: ContentControl) => boolean = () => false,
 ): LayoutRun[] {
 	const result: LayoutRun[] = [];
 	const open: { control: ContentControl; visible: boolean; uncounted: boolean }[] = [];
-	// Set when an untagged control ended since the last visible text: the tags that follow take
-	// no width when Word breaks the line.
-	let afterUntagged = false;
 	let previousChain: ContentControl[] = [];
-	const closeFrom = (keep: number) => {
-		while (open.length > keep) {
-			const { control, visible } = open.pop()!;
-			if (visible) result.push(tag(control, 'end', afterUntagged));
+	const closeTo = (chain: readonly ContentControl[]) => {
+		let keep = 0;
+		while (keep < previousChain.length && previousChain[keep]?.id === chain[keep]?.id) keep++;
+		const closed = previousChain.slice(keep);
+		const afterUntagged = closed.some((control) => control.appearance !== 'tags');
+		let changesEnd = false;
+		for (const control of closed.reverse()) {
+			changesEnd ||= afterUntagged && endChangesFormatting(control);
+			if (control.appearance !== 'tags') continue;
+			const entry = open.pop();
+			if (entry?.visible) result.push(tag(control, 'end', afterUntagged && !changesEnd));
 		}
+		previousChain = [...chain];
+		return { keep, afterUntagged };
 	};
 	for (const run of runs) {
-		const full = fullChain(run);
-		afterUntagged = previousChain.some(
-			(control) => control.appearance !== 'tags' && !full.some((other) => other.id === control.id),
-		);
-		previousChain = full;
-		const chain = taggedChain(run);
-		let keep = 0;
-		while (keep < open.length && keep < chain.length && open[keep]!.control.id === chain[keep]!.id)
-			keep++;
-		closeFrom(keep);
+		const chain = fullChain(run);
+		const { keep, afterUntagged } = closeTo(chain);
 		for (const control of chain.slice(keep))
-			open.push({ control, visible: false, uncounted: afterUntagged });
+			if (control.appearance === 'tags')
+				open.push({ control, visible: false, uncounted: afterUntagged });
 		for (const part of adapt(run)) {
 			if (!part.hidden)
 				for (const entry of open)
@@ -81,7 +75,6 @@ export function adaptContentControlTags(
 			result.push(part);
 		}
 	}
-	afterUntagged = previousChain.some((control) => control.appearance !== 'tags');
-	closeFrom(0);
+	closeTo([]);
 	return result;
 }

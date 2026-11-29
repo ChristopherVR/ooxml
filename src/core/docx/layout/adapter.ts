@@ -3,6 +3,7 @@ import { themeLatinFont } from '../default-theme';
 import { scriptLayoutRuns } from './script-fonts';
 import type {
 	Block,
+	ContentControl,
 	DocumentModel,
 	Paragraph,
 	RunFormatting,
@@ -50,6 +51,8 @@ import { runsWithGlyphFallback } from './glyph-fallback';
 import { automaticTextColor } from '../../color/contrast';
 import { wordHighlightColors } from '../highlight';
 import { paragraphMarkRun } from '../paragraph-mark';
+import { parseRunProperties } from '../run-properties';
+import { first, parseXml } from '../xml';
 import { isEmptyParagraph } from '../paragraph-content';
 import { fontOf } from './paragraph-tokens';
 import { adaptTable, border } from './adapt-table';
@@ -442,6 +445,25 @@ export function adaptDocumentModel(
 			...(marker?.color || base.color ? { color: marker?.color ?? base.color! } : {}),
 		};
 	}
+	const endFormatting = new Map<string, RunFormatting>();
+	function changesControlEnd(control: ContentControl, inherited: RunFormatting): boolean {
+		const xml = control.endSourceXml;
+		if (!xml) return false;
+		let formatting = endFormatting.get(xml);
+		if (!formatting) {
+			try {
+				formatting = parseRunProperties(first(parseXml(xml).documentElement, 'rPr'));
+			} catch {
+				formatting = {};
+			}
+			endFormatting.set(xml, formatting);
+		}
+		return (Object.keys(formatting) as (keyof RunFormatting)[]).some((key) => {
+			const value = formatting[key];
+			const prior = inherited[key] ?? (typeof value === 'boolean' ? false : undefined);
+			return JSON.stringify(value) !== JSON.stringify(prior);
+		});
+	}
 	const betweenBorders = new Map<LayoutParagraph, LayoutParagraphBorders['top']>();
 	function withFontFallback(run: LayoutRun): LayoutRun {
 		const fallback = run.fontFamily && model.fontFallbacks?.get(run.fontFamily.toLowerCase());
@@ -471,18 +493,25 @@ export function adaptDocumentModel(
 		const indents = levelWins ? paragraph : resolved;
 		const ownFirstLine = indents.firstLineTwips !== undefined || indents.hangingTwips !== undefined;
 		// A symbol that shares its run with text is drawn in its own font, the text in the run's.
-		const runs = adaptContentControlTags(paragraph.runs, (run) =>
-			symbolSegments(run).flatMap((segment) => {
-				const adapted = adaptRun(segment, paragraph.style, markLabel, tableStyleRun);
-				// Fields, note markers and symbol codes have their own display/source rules.
-				if (segment.field || segment.noteReference || segment.noteMark || symbolOnly(segment))
-					return [adapted];
-				return scriptLayoutRuns(
-					adapted,
-					effective(segment, paragraph.style, tableStyleRun).formatting,
-					theme,
-				);
-			}),
+		const runs = adaptContentControlTags(
+			paragraph.runs,
+			(run) =>
+				symbolSegments(run).flatMap((segment) => {
+					const adapted = adaptRun(segment, paragraph.style, markLabel, tableStyleRun);
+					// Fields, note markers and symbol codes have their own display/source rules.
+					if (segment.field || segment.noteReference || segment.noteMark || symbolOnly(segment))
+						return [adapted];
+					return scriptLayoutRuns(
+						adapted,
+						effective(segment, paragraph.style, tableStyleRun).formatting,
+						theme,
+					);
+				}),
+			(control) =>
+				changesControlEnd(
+					control,
+					effective({ text: '' }, paragraph.style, tableStyleRun).formatting,
+				),
 		);
 		const visible = visibleReviewParagraph(paragraph, reviewMode);
 		const footnotes = paragraphFootnotes(visible, visibleModel, noteLabel, adaptParagraph);

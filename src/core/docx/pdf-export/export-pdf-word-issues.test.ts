@@ -204,6 +204,25 @@ describe('Word PDF export regressions', () => {
 		);
 	});
 
+	it('counts end tags only when a control closing there changes inherited formatting', async () => {
+		for (const [name, expected] of [
+			['tags-end-props', 14.64],
+			['tags-end-props-control', 10.32],
+		] as const) {
+			const lines = await pdfGlyphLines((await exportFixture(name)).bytes);
+			const gaps = lines.flatMap((line, index) => {
+				if (!line.text.startsWith('Nextparagraph')) return [];
+				const preceding = lines
+					.slice(0, index)
+					.reverse()
+					.find(({ text }) => text !== 'Outer' && text !== 'Else' && text !== 'Condition');
+				return preceding ? [preceding.y - line.y] : [];
+			});
+			expect(gaps).toHaveLength(6);
+			for (const gap of gaps) expect(Math.abs(gap - expected)).toBeLessThan(0.25);
+		}
+	});
+
 	it('wraps at a space after an opening tag and retains numbering after deleted structure', async () => {
 		const tags = await pdfGlyphLines((await exportFixture('tag-space-in-control')).bytes);
 		expect(tags.filter(({ text }) => /^R[369]00/.test(text))).toHaveLength(3);

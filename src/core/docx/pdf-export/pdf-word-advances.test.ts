@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { wordGlyphAdvances, wordPdfTjOffsets } from './pdf-word-advances';
+import { wordGlyphAdvances, wordPdfCharacterSpacing, wordPdfTjOffsets } from './pdf-word-advances';
 
 describe("Word's 1/600 inch glyph advances (wordGlyphAdvances, #382)", () => {
 	it('snaps complete 1,024-row chunks to round(chunkNominal) and leaves a trailing partial chunk unsnapped', () => {
@@ -62,5 +62,16 @@ describe("Word's PDF TJ writer (wordPdfTjOffsets, #382 & #415)", () => {
 		// At 70.56 pt (94.08 CSS px), a 0.3 row difference is only 0.5/1000 em -> TJ stays 0.
 		const { offsets } = wordPdfTjOffsets([300, 300], [511, 511], (70.56 * 96) / 72);
 		expect(offsets).toEqual([0, 0]);
+	});
+});
+
+describe('Word PDF uniform character spacing', () => {
+	it('uses a single sub-threshold correction for two glyphs and consistent gaps', () => {
+		const drawPx = 12;
+		expect(wordPdfCharacterSpacing([40, 70], [532, 900], drawPx, 0, 2)).toBeCloseTo(0.016);
+		expect(wordPdfCharacterSpacing([40, 40, 40], [532, 533, 532], drawPx, 0, 3)).toBeCloseTo(0.016);
+	});
+	it('leaves varying device gaps to the TJ adjustments', () => {
+		expect(wordPdfCharacterSpacing([40, 41, 40], [532, 532, 532], 12, 0, 3)).toBeUndefined();
 	});
 });

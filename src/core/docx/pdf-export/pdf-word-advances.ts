@@ -23,6 +23,8 @@ const CHUNK_ROWS = 1024;
 const CHUNK_SLOPE = 1 / 12800;
 /** Minimum accumulated pen error, in 1/600 inch rows (0.03 pt = 1/2400"), before Word emits `TJ`. */
 const TJ_THRESHOLD_ROWS = 0.25;
+/** Device gaps that differ by less than roughly 0.01 pt share one PDF character spacing. */
+const TC_TOLERANCE_ROWS = 0.085;
 const DEFAULT_FAMILY = 'Calibri';
 
 const row = (value: number) => Math.floor(value + 0.5 + 1e-9);
@@ -109,6 +111,24 @@ export function wordPdfTjOffsets(
 	return { offsets, penDeltaPx };
 }
 
+/** One spacing value when all the inter-glyph rounding errors are effectively equal. */
+export function wordPdfCharacterSpacing(
+	advances: readonly number[],
+	widthsEm: readonly number[],
+	drawSizePx: number,
+	start: number,
+	count: number,
+): number | undefined {
+	if (count < 2) return undefined;
+	const rowsPerEm = (drawSizePx * ROWS_PER_PX) / 1000;
+	const correction = advances[start]! - widthsEm[start]! * rowsPerEm;
+	for (let i = start + 1; i < start + count - 1; i++) {
+		const error = advances[i]! - widthsEm[i]! * rowsPerEm;
+		if (Math.abs(error - correction) > TC_TOLERANCE_ROWS) return undefined;
+	}
+	return Number((correction * ROW_PX * 0.75).toPrecision(3)) / 0.75;
+}
+
 /** Planned Word-grid placement for one drawn fragment on a line. */
 export interface WordFragmentPlacement {
 	xPx: number;
@@ -120,7 +140,7 @@ interface PendingWord {
 	key: number;
 	startGlyph: number;
 	glyphCount: number;
-	characterSpacingPx: number;
+	allowUniformSpacing: boolean;
 }
 
 const fragmentKey = (xPx: number) => Math.round(xPx * 1000);
@@ -178,6 +198,10 @@ function planLine(
 ): Map<number, WordFragmentPlacement> {
 	const placements = new Map<number, WordFragmentPlacement>();
 	const fragments = line.fragments;
+	const textPieces = new Map<number, number>();
+	for (const fragment of fragments)
+		if (fragment.text.trim())
+			textPieces.set(fragment.runIndex, (textPieces.get(fragment.runIndex) ?? 0) + 1);
 	let runFont: PdfCidFont | undefined;
 	let runSizePx = 0;
 	let runStartXPx = 0;
@@ -202,7 +226,11 @@ function planLine(
 				cursor++;
 			}
 			const startX = penPx;
+			const spacing = word.allowUniformSpacing
+				? wordPdfCharacterSpacing(advances, runWidthEm, drawPx, word.startGlyph, word.glyphCount)
+				: undefined;
 			const slice = offsets.slice(word.startGlyph, word.startGlyph + word.glyphCount);
+			if (spacing !== undefined) slice.fill(0);
 			for (let i = 0; i < word.glyphCount; i++) {
 				const idx = word.startGlyph + i;
 				penPx += (runWidthEm[idx]! / 1000) * drawPx - (offsets[idx]! / 1000) * drawPx;
@@ -211,7 +239,7 @@ function planLine(
 			placements.set(word.key, {
 				xPx: startX,
 				adjustments: slice,
-				characterSpacingPx: word.characterSpacingPx,
+				characterSpacingPx: spacing ?? 0,
 			});
 		}
 		runFont = undefined;
@@ -284,7 +312,7 @@ function planLine(
 			key: fragmentKey(fragment.xPx),
 			startGlyph,
 			glyphCount,
-			characterSpacingPx: 0,
+			allowUniformSpacing: !tagCut && textPieces.get(fragment.runIndex) === 1,
 		});
 		runEndLayoutXPx = endLayoutX;
 	}

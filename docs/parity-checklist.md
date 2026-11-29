@@ -980,6 +980,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       after a space inside a tagged control, and keeps list numbering after deleted tables
       (#463, #464, #471, #473, #474, #475). Baseline comparisons allow for printer-specific
       placement on the grid.
+- [x] **P2** Word PDF export counts end tags when a closing control has end properties that change
+      inherited formatting. A single text piece with uniform device advance corrections uses PDF
+      character spacing for those corrections (#476, #477).
 - [x] **P2** Save as PDF matches Word's glyph positions to the pixel (#382). Text is drawn at Word's
       size rounded to 1/600 inch (ties up, 11 pt at 11.04) on the line layout and advances of the
       nominal size, the page box is rounded the same way (A4 595.32 x 841.92), a font's leading (the
