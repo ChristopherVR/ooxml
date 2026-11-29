@@ -4,6 +4,14 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-11-29
+
+_Releases: docx-react-viewer@2.2.0, docx-vue-viewer@2.2.0, docx-angular-viewer@2.2.0, docx-svelte-viewer@2.2.0, docx-solid-viewer@2.2.0, docx-vanilla-viewer@2.2.0_
+
+### Features
+
+- **ui:** Take host font files in word, excel, powerpoint and visio ([1f3ded8](https://github.com/ChristopherVR/ooxml/commit/1f3ded8d8b79fa32e306aec477781a0bc99e0253))
+
 ## 2026-11-28
 
 _Releases: docx-core@2.1.0, docx-react-viewer@2.1.1, docx-vue-viewer@2.1.1, docx-angular-viewer@2.1.1, docx-svelte-viewer@2.1.1, docx-solid-viewer@2.1.1, docx-vanilla-viewer@2.1.1_

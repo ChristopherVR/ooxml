@@ -4,6 +4,14 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-11-29
+
+_Releases: pptx-react-viewer@5.3.0, pptx-vue-viewer@5.3.0, pptx-angular-viewer@5.3.0, pptx-svelte-viewer@5.3.0, pptx-vanilla-viewer@4.3.0_
+
+### Features
+
+- **ui:** Take host font files in word, excel, powerpoint and visio ([1f3ded8](https://github.com/ChristopherVR/ooxml/commit/1f3ded8d8b79fa32e306aec477781a0bc99e0253))
+
 ## 2026-11-28
 
 _Releases: pptx-react-viewer@5.2.2, pptx-react-viewer@5.2.1, pptx-vue-viewer@5.2.2, pptx-vue-viewer@5.2.1, pptx-angular-viewer@5.2.2, pptx-angular-viewer@5.2.1, pptx-svelte-viewer@5.2.2, pptx-svelte-viewer@5.2.1, pptx-vanilla-viewer@4.2.2, pptx-vanilla-viewer@4.2.1_

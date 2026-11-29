@@ -4,6 +4,14 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-11-29
+
+_Releases: visio-react-viewer@2.1.0, visio-vue-viewer@2.1.0, visio-angular-viewer@2.1.0, visio-svelte-viewer@2.1.0, visio-solid-viewer@2.1.0, visio-vanilla-viewer@2.1.0_
+
+### Features
+
+- **ui:** Take host font files in word, excel, powerpoint and visio ([1f3ded8](https://github.com/ChristopherVR/ooxml/commit/1f3ded8d8b79fa32e306aec477781a0bc99e0253))
+
 ## 2026-11-28
 
 _Releases: visio-react-viewer@2.0.2, visio-vue-viewer@2.0.2, visio-angular-viewer@2.0.2, visio-svelte-viewer@2.0.2, visio-solid-viewer@2.0.2, visio-vanilla-viewer@2.0.2_

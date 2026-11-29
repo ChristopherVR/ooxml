@@ -4,6 +4,14 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-11-29
+
+_Releases: @christophervr/xlsx-react-viewer@2.2.0, xlsx-vue-viewer@2.2.0, xlsx-angular-viewer@2.2.0, xlsx-svelte-viewer@2.2.0, xlsx-solid-viewer@2.2.0, xlsx-vanilla-viewer@2.2.0_
+
+### Features
+
+- **ui:** Take host font files in word, excel, powerpoint and visio ([1f3ded8](https://github.com/ChristopherVR/ooxml/commit/1f3ded8d8b79fa32e306aec477781a0bc99e0253))
+
 ## 2026-11-28
 
 _Releases: @christophervr/xlsx-react-viewer@2.1.1, xlsx-vue-viewer@2.1.1, xlsx-angular-viewer@2.1.1, xlsx-svelte-viewer@2.1.1, xlsx-solid-viewer@2.1.1, xlsx-vanilla-viewer@2.1.1_

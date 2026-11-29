@@ -3,6 +3,21 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.6.3](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.6.3) - 2026-11-29
+
+### Bug Fixes
+
+- **docx:** Measure text at a reference size and scale it ([c2b262f](https://github.com/ChristopherVR/ooxml/commit/c2b262f6bcf8fe3eb6652436ac365c871599b75d))
+- **docx:** Measure and draw runs without ligatures by default ([61d7fbd](https://github.com/ChristopherVR/ooxml/commit/61d7fbd65c3a3336676d92a763316bb6f61c315f))
+- **docx:** Anchor a text box's pdf leader dots on the page grid ([c05c412](https://github.com/ChristopherVR/ooxml/commit/c05c412c5a10794f5877b736c60ba28d4cea0f28))
+- **docx:** Space pdf leader dots by word's rounded advance at drawn size ([6cf889f](https://github.com/ChristopherVR/ooxml/commit/6cf889f16c00da4c7a179a3bb0301864acd1442e))
+- **docx:** Justify only the spaces after a line's last tab ([5ee3d77](https://github.com/ChristopherVR/ooxml/commit/5ee3d7755c8b170630bf7f26db6e05a0789e3973))
+- **docx:** Draw symbol-font gaps and glyph 0 as word does in the pdf ([bb96270](https://github.com/ChristopherVR/ooxml/commit/bb96270958566a9a3cf34267f1f52aa6343e698c))
+
+### Performance
+
+- **docx:** Load the pdf export's text helpers as one chunk ([5d9825d](https://github.com/ChristopherVR/ooxml/commit/5d9825d1e6a9d9eb5edff983f8fa00a9888e94d2))
+
 ## [2.6.2](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.6.2) - 2026-11-28
 
 ### Bug Fixes

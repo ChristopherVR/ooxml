@@ -3,6 +3,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.1.0](https://github.com/ChristopherVR/ooxml/releases/tag/visio-react-viewer@2.1.0) - 2026-11-29
+
+### Features
+
+- **ui:** Take host font files in word, excel, powerpoint and visio ([1f3ded8](https://github.com/ChristopherVR/ooxml/commit/1f3ded8d8b79fa32e306aec477781a0bc99e0253))
+
 ## [2.0.2](https://github.com/ChristopherVR/ooxml/releases/tag/visio-react-viewer@2.0.2) - 2026-11-28
 
 ### Documentation

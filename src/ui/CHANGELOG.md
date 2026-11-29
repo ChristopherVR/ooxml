@@ -3,6 +3,30 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.6.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.6.0) - 2026-11-29
+
+### Features
+
+- **ui:** Take host font files in word, excel, powerpoint and visio ([1f3ded8](https://github.com/ChristopherVR/ooxml/commit/1f3ded8d8b79fa32e306aec477781a0bc99e0253))
+
+### Bug Fixes
+
+- **docx:** Draw print layout text exactly on the layout's baselines ([fb5f8b0](https://github.com/ChristopherVR/ooxml/commit/fb5f8b0a0d330dd25f39e1aea143452d2bd1e18c))
+- **docx:** Measure text at a reference size and scale it ([c2b262f](https://github.com/ChristopherVR/ooxml/commit/c2b262f6bcf8fe3eb6652436ac365c871599b75d))
+- **docx:** Measure and draw runs without ligatures by default ([61d7fbd](https://github.com/ChristopherVR/ooxml/commit/61d7fbd65c3a3336676d92a763316bb6f61c315f))
+- **docx:** Measure editing-view scaled text at the drawn size ([78e0e8f](https://github.com/ChristopherVR/ooxml/commit/78e0e8fd069847052f37235cc12170df8c890d94))
+- **ui:** Skip host font families in the webfont lookup at once ([0594306](https://github.com/ChristopherVR/ooxml/commit/05943069cfe77d5d3f330748df3b4e2e5cd01a8b))
+- **ui:** Print host FontFace entries in excel and visio ([0abacef](https://github.com/ChristopherVR/ooxml/commit/0abacefc402c67eb371261c11352a56a85c1165a))
+- **visio:** Measure TEXTWIDTH in the edit worker with host fonts ([95a902d](https://github.com/ChristopherVR/ooxml/commit/95a902d140e0872ee3be5e250f95e35d832dd21a))
+- **pptx:** Redraw the opening preview when the page fonts settle ([087f8e3](https://github.com/ChristopherVR/ooxml/commit/087f8e3f81e66ef6fce649272133f5352259618b))
+- **pptx:** Follow host font changes in the wordart outline cache ([5fb5cce](https://github.com/ChristopherVR/ooxml/commit/5fb5cceff4bde811902d63128d536c230578f35b))
+- **pptx:** Carry the deck's embedded fonts into vector print ([5aeb438](https://github.com/ChristopherVR/ooxml/commit/5aeb438b9219c9803a9e8d4c32a0a20486bb8763))
+- **pptx:** Share host outline files between viewers on one page ([e1d22fa](https://github.com/ChristopherVR/ooxml/commit/e1d22faa990c515f70c183361911cc0eb0fe4e41))
+
+### Documentation
+
+- Say vector print leaves out the symbol fallback font ([d902287](https://github.com/ChristopherVR/ooxml/commit/d9022878254920f882061bed3b19eb8c9a461d89))
+
 ## [2.5.3](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.5.3) - 2026-11-28
 
 ### Bug Fixes
