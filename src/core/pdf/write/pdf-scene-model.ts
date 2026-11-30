@@ -67,9 +67,13 @@ export interface TextItem extends ItemBase {
 	color: Rgba;
 	underline?: boolean;
 	strike?: boolean;
-	link?: PdfTextLink;
 	/** Selectable and searchable but not drawn: a picture of it is underneath. */
 	invisible?: boolean;
+}
+
+/** A text hyperlink measured independently of how fragments are painted. */
+export interface LinkItem extends ItemBase, PdfTextLink {
+	kind: 'link';
 }
 
 /** An inline SVG drawn by the shared SVG converter, in its own user units. */
@@ -81,4 +85,4 @@ export interface SvgItem extends ItemBase {
 	images: ReadonlyMap<string, PdfImageResource>;
 }
 
-export type PdfSceneItem = PathItem | ImageItem | TextItem | SvgItem;
+export type PdfSceneItem = PathItem | ImageItem | TextItem | LinkItem | SvgItem;

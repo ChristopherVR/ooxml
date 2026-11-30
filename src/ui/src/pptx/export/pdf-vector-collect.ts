@@ -7,7 +7,7 @@
  * transforms neutralised so text boxes are measured unrotated; each element's matrix is
  * reapplied when painting.
  */
-import type { PdfFontSet } from 'ooxml-core/pdf/write';
+import type { LinkItem, PdfFontSet } from 'ooxml-core/pdf/write';
 import { decodePdfImage, drawableToPdfImage } from '../../export/pdf-image';
 import type { PdfImageResource } from 'ooxml-core/pdf/write';
 import { withAuthoredStrokeWidths } from '../render/device-pixel-stroke';
@@ -48,6 +48,7 @@ import { IDENTITY, multiply } from './pdf-vector-display-list';
 import type { IsolatedRasterMode } from './pdf-vector-raster';
 import { rasterizeIsolatedBatch, type IsolatedRasterBatchOptions } from './pdf-vector-raster-batch';
 import { MAX_TEXT_TOKENS, measureTextNode } from './pdf-vector-text';
+import { joinLinkRects } from './pdf-vector-link-rects';
 import {
 	neutraliseTransforms,
 	type ElementTransforms,
@@ -107,6 +108,7 @@ export async function collectSlide(
 	const pending: Pending[] = [];
 	const rasters: { item: ImageItem; target: Element; mode: IsolatedRasterMode }[] = [];
 	const svgImages: { hrefs: string[]; map: Map<string, PdfImageResource> }[] = [];
+	let previousLink: { item: LinkItem; writingMode: string } | undefined;
 	let tokens = 0;
 	let picture: PdfExportDiagnosticCode | undefined;
 	let pictures = 0;
@@ -175,6 +177,42 @@ export async function collectSlide(
 		const clips = clip
 			? [...ctx.clips, { matrix: clipMatrix, d: clip.d, evenOdd: clip.evenOdd }]
 			: ctx.clips;
+		const link = visible && el.getAttribute('data-pptx-hyperlink');
+		if (link) {
+			const { originX, originY, scale } = measure;
+			for (const { left, top, right, bottom } of el.getClientRects()) {
+				if (right <= left || bottom <= top) continue;
+				const item: LinkItem = {
+					kind: 'link',
+					url: link,
+					matrix,
+					clips,
+					alpha,
+					rect: [
+						(left - originX) / scale,
+						(top - originY) / scale,
+						(right - originX) / scale,
+						(bottom - originY) / scale,
+					],
+				};
+				const writingMode = style.writingMode;
+				const previous = previousLink?.item;
+				if (
+					previous?.url === link &&
+					previousLink?.writingMode === writingMode &&
+					previous.clips === clips &&
+					previous.matrix.every((value, index) => value === matrix[index])
+				) {
+					const joined = joinLinkRects(previous.rect, item.rect, writingMode);
+					if (joined) {
+						previous.rect = joined;
+						continue;
+					}
+				}
+				items.push(item);
+				previousLink = { item, writingMode };
+			}
+		}
 		if (visible && !ctx.invisible) {
 			// The stage's own shadow is editor chrome (the page on the canvas), not slide content.
 			const shadow =
@@ -318,7 +356,9 @@ export async function collectSlide(
 	if (!picture && rasters.length > (options.maxRasters ?? 32)) picture = 'slideTooManyEffects';
 	if (picture) {
 		return {
-			items: items.flatMap((item) => (item.kind === 'text' ? [{ ...item, invisible: true }] : [])),
+			items: items
+				.filter((item) => item.kind === 'text' || item.kind === 'link')
+				.map((item) => (item.kind === 'text' ? { ...item, invisible: true } : item)),
 			diagnostics: [{ code: picture }, { code: SEARCHABLE_NOTE }],
 			pictures: 0,
 			picture,

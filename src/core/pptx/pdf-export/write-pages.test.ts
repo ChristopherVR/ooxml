@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 
 import { openPdf } from '../../pdf';
-import { IDENTITY, type TextItem } from '../../pdf/write';
+import { IDENTITY, type LinkItem, type TextItem } from '../../pdf/write';
 import { writePptxPdfPages } from './write-pages';
 
 const capture = {
@@ -84,21 +84,24 @@ it('discards a slide when export is cancelled while preparing the capture', asyn
 });
 
 it('maps captured text ranges through the scene transform and the exported slide order', async () => {
-	const items: TextItem[] = [
+	const items: LinkItem[] = [
 		'https://example.com/range',
 		'ppaction://hlinksldjump?slideIndex=2',
 		'ppaction://hlinksldjump?slideIndex=1',
 		'javascript:alert(1)',
 		'//other-host.example',
 	].map((url, index) => ({
-		...capture,
+		kind: 'link',
 		matrix: [0, 1, -1, 0, 50 + 20 * index, 10],
-		link: { url, rect: [3, 4, 13, 8] },
+		clips: [],
+		alpha: 1,
+		url,
+		rect: [3, 4, 13, 8],
 	}));
 	const { bytes } = await writePptxPdfPages({
 		data: { width: 320, height: 240, slides: [{}, {}, {}] },
 		indexes: [0, 2],
-		prepareSlide: async (index) => ({ items: index === 0 ? items : [capture] }),
+		prepareSlide: async (index) => ({ items: index === 0 ? [capture, ...items] : [capture] }),
 	});
 	const page = await (await openPdf(bytes)).page(0);
 	expect(page.links).toEqual([
