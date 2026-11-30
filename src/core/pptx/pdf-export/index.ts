@@ -15,12 +15,11 @@ import {
 	type StaticPdfFontOptions,
 } from '../../pdf/write';
 import { SvgExporter } from '../converter';
-import type { PptxData, PptxSlide } from '../core/types';
+import type { PptxData, PptxElement, PptxSlide } from '../core/types';
 import { buildFieldSubstitutionContext, resolveSlideTitle } from '../core/utils/field-context';
 import { flattenElementsDeep } from '../core/utils/flatten-elements';
 import { substituteFieldText } from '../core/utils/text-field-substitution';
 import { presentationPictures, type PptxPdfImageLoader } from './pictures';
-import { withPdfTableStyles } from './table-style';
 import {
 	createSlidePage,
 	PDF_SLIDE_MARGIN,
@@ -86,14 +85,20 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 		throw new RangeError('The presentation has invalid slide dimensions.');
 	const selected = selectedSlides(data, options);
 	if (!selected.length) throw new RangeError('The selection contains no visible slides.');
-	const renderChart = selected.some((index) =>
-		flattenElementsDeep(data.slides[index]!.elements).some(
-			(element) =>
-				!element.hidden && element.type === 'chart' && element.chartData?.chartType === 'bar',
-		),
-	)
-		? (await import('./charts')).renderPdfChart
-		: undefined;
+	const hasElement = (matches: (element: PptxElement) => boolean) =>
+		selected.some((index) =>
+			flattenElementsDeep(data.slides[index]!.elements).some(
+				(element) => !element.hidden && matches(element),
+			),
+		);
+	const [chartPainter, tableStyler] = await Promise.all([
+		hasElement((element) => element.type === 'chart' && element.chartData?.chartType === 'bar')
+			? import('./charts')
+			: undefined,
+		hasElement((element) => element.type === 'table' && !!element.tableData?.tableStyleId)
+			? import('./table-style')
+			: undefined,
+	]);
 	const fonts = staticPdfFonts(options);
 	const pages: PdfVectorPage[] = [];
 	const notes = new Set<string>();
@@ -127,24 +132,27 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 			});
 			destinations.set(index, { page, x: box.x, y: page.height - box.y });
 			const prepared = preparePictures ? await preparePictures(slide) : slide;
+			const styled = tableStyler?.withPdfTableStyles(prepared, data, (message) =>
+				notes.add(message),
+			);
 			const svg = await parseSvgMarkup(
-				SvgExporter.exportSlide(
-					withPdfTableStyles(prepared, data, (message) => notes.add(message)),
-					data.width,
-					data.height,
-					{
-						...(data.theme?.fontScheme?.minorFont?.latin && {
-							defaultFontFamily: data.theme.fontScheme.minorFont.latin,
-						}),
-						measureText: (text, style) => staticPdfText(text, style, fonts).width,
-						physicalTextSize: true,
-						fieldText: (segment) =>
-							substituteFieldText(segment.text, segment.fieldType, fields, segment.style.language),
-						...(renderChart && { chartSvg: (element) => renderChart(element, data.theme) }),
-						onPlaceholder: (kind) =>
-							reportOmitted(kind, 'Only a placeholder was available.', index),
-					},
-				),
+				SvgExporter.exportSlide(styled ?? prepared, data.width, data.height, {
+					...(data.theme?.fontScheme?.minorFont?.latin && {
+						defaultFontFamily: data.theme.fontScheme.minorFont.latin,
+					}),
+					measureText: (text, style) => staticPdfText(text, style, fonts).width,
+					physicalTextSize: true,
+					fieldText: (segment) =>
+						substituteFieldText(segment.text, segment.fieldType, fields, segment.style.language),
+					...(chartPainter && {
+						chartSvg: (element) => {
+							const markup = chartPainter.renderPdfChart(element, data.theme);
+							if (markup) notes.add('Chart layout and formatting can differ from PowerPoint.');
+							return markup;
+						},
+					}),
+					onPlaceholder: (kind) => reportOmitted(kind, 'Only a placeholder was available.', index),
+				}),
 			);
 			if (!svg) {
 				reportOmitted('slide', 'The slide SVG could not be read.', index);

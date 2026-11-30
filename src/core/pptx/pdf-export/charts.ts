@@ -36,11 +36,17 @@ export function renderPdfChart(element: ChartPptxElement, theme: PptxTheme | und
 	const { chartSpace } = parseChartSpace(root);
 	const formatting = readChartFormatting(root);
 	const summary = chartSummaryFromSpace(chartSpace, formatting ? { formatting } : undefined);
+	const minorFamily = theme?.fontScheme?.minorFont?.latin;
 	const palette = chartThemePalette(undefined, {
 		...(theme?.fontScheme?.majorFont?.latin && { major: theme.fontScheme.majorFont.latin }),
-		...(theme?.fontScheme?.minorFont?.latin && { minor: theme.fontScheme.minorFont.latin }),
+		...(minorFamily && { minor: minorFamily }),
 	});
 	const colors = theme?.colorScheme;
 	if (colors) palette.colors = THEME_SLOTS.map((slot) => colors[slot]);
-	return renderChartSvg(chartSummaryView(summary, palette), width, height);
+	return renderChartSvg(
+		chartSummaryView(summary, palette),
+		width,
+		height,
+		minorFamily ? { defaultFontFamily: minorFamily } : undefined,
+	);
 }

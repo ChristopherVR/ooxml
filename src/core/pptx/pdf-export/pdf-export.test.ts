@@ -63,6 +63,7 @@ it('paints selectable categories, ticks, and legend labels on an embedded column
 	const { bytes, report } = await exportPptxPdf(data, { slides: [index] });
 	const page = await (await openPdf(bytes)).page(0);
 	expect(report.omitted).toEqual([]);
+	expect(report.notes).toContain('Chart layout and formatting can differ from PowerPoint.');
 	expect(page.spans.map((span) => span.text)).toEqual(
 		expect.arrayContaining(['Clustered Bar', 'Q1', 'Q2', 'Q3', 'Q4', 'Revenue', 'Cost', '0', '50']),
 	);

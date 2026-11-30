@@ -10,7 +10,7 @@ import type {
 } from '../core/types';
 import { resolveTableCellStyle, type ParsedTableStyle } from '../core/utils/table-style-resolver';
 import { buildThemeColorMap } from '../core/utils/theme-switching';
-import { getBuiltinTableStyle } from '../editor/render/table-style-builtins';
+import { getBuiltinTableStyle } from 'ooxml-core/pptx/editor/render/table-style-builtins';
 
 type TableContext = Pick<PptxData, 'tableStyleMap' | 'themeColorMap' | 'theme'>;
 

@@ -76,6 +76,12 @@ const common = {
 				replacement: fileURLToPath(new URL('./chart/index.ts', import.meta.url)),
 			},
 			{
+				find: /^ooxml-core\/pptx\/editor\/render\/table-style-builtins$/,
+				replacement: fileURLToPath(
+					new URL('./pptx/editor/render/table-style-builtins.ts', import.meta.url),
+				),
+			},
+			{
 				find: /^ooxml-core\/xml$/,
 				replacement: fileURLToPath(new URL('./xml/public.ts', import.meta.url)),
 			},

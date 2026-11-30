@@ -11,21 +11,23 @@ export interface ChartSvgOptions {
 	altText?: string;
 	/** Localized host caption for the approximate-map report code; omitted, metadata alone reports it. */
 	mapApproximationLabel?: string;
+	/** Font inherited by unstyled chart text. */
+	defaultFontFamily?: string;
 	/** Host width in CSS pixels for the painter's exact CSS font. Core never accesses a DOM. */
 	measureText?: (content: string, font: string) => number;
 	/** Natural font ascent/descent in CSS pixels, when the host has vertical metrics. */
 	measureFont?: (font: string) => { ascent: number; descent: number } | undefined;
 }
 
-function cssFont(attrs: TextAttributes): string {
-	return `${attrs.italic ? 'italic' : 'normal'} ${attrs.weight ?? 'normal'} ${attrs.size ?? 10}px ${attrs.family ?? CHART_FONT_FAMILY}`;
+function cssFont(attrs: TextAttributes, options: ChartSvgOptions): string {
+	return `${attrs.italic ? 'italic' : 'normal'} ${attrs.weight ?? 'normal'} ${attrs.size ?? 10}px ${attrs.family ?? options.defaultFontFamily ?? CHART_FONT_FAMILY}`;
 }
 
 export function chartFontMetrics(
 	attrs: TextAttributes,
 	options: ChartSvgOptions,
 ): { ascent: number; descent: number } | undefined {
-	const metrics = options.measureFont?.(cssFont(attrs));
+	const metrics = options.measureFont?.(cssFont(attrs, options));
 	return metrics &&
 		Number.isFinite(metrics.ascent) &&
 		Number.isFinite(metrics.descent) &&
@@ -42,7 +44,7 @@ export function chartTextWidth(
 	attrs: TextAttributes,
 	options: ChartSvgOptions,
 ): number {
-	const width = options.measureText?.(content, cssFont(attrs));
+	const width = options.measureText?.(content, cssFont(attrs, options));
 	return width !== undefined && Number.isFinite(width) && width >= 0
 		? width
 		: textWidth(content, attrs.size);
