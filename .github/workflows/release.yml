@@ -871,6 +871,15 @@ jobs:
           node-version: 24
       - run: node scripts/check-published.mjs --wait-minutes 20
 
+  # GITHUB_TOKEN-created releases do not trigger workflows. Call the corpus directly with the
+  # published commit once per release batch, when an Office corpus runner has been provisioned.
+  word-pdf-corpus:
+    needs: [release, verify-published]
+    if: needs.release.outputs.any_released == 'true' && vars.OOXML_DOCX_CORPUS_CACHE != ''
+    uses: ./.github/workflows/docx-public-corpus.yml
+    with:
+      revision: ${{ needs.release.outputs.release_sha }}
+
   # Signs each published tarball with a keyless sigstore bundle, so the release assets are signed
   # (OpenSSF Scorecard "Signed-Releases"). It runs after the packages are verifiable on the registry
   # and never gates publishing: a failure here leaves the npm release intact and only the signatures

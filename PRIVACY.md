@@ -631,6 +631,13 @@ registry, GitHub, Discord announcements, Google Fonts' metadata feed (to refresh
 catalogue) and a translation API (to draft locale files). None of them run in a reader's
 browser.
 
+The DOCX regression corpus downloads missing public fixtures on an explicit maintainer command.
+It sends public fixture IDs to `docxcorp.us` and pinned LibreOffice revision and fixture paths to
+`raw.githubusercontent.com`. Regenerating the LibreOffice selection requests file listings from
+`api.github.com`. The commands keep fixtures and reference PDFs in a maintainer-selected local cache.
+Release comparisons read the cache and upload JSON statistics to GitHub Actions. Document contents
+and PDFs stay on the runner.
+
 ### Offline PowerPoint symbol fallback
 
 When Wingdings or Symbol is unavailable, the PowerPoint renderer translates known

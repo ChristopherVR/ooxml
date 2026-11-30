@@ -1,0 +1,147 @@
+"""Exercise the comparison gate with small PDFs and the real sample manifest."""
+
+from collections import Counter
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+import fitz
+
+from compare import compare, digest_file, regressions
+from manifest import DEFAULT_MANIFEST, document_url, read_manifest
+
+
+def write_pdf(path, pages):
+    with fitz.open() as doc:
+        for lines in pages:
+            page = doc.new_page(width=160, height=200)
+            for index, text in enumerate(lines, 1):
+                page.insert_text((10, 15 * index), text)
+        doc.save(path)
+
+
+class CorpusTests(unittest.TestCase):
+    def test_pinned_manifest_covers_all_four_sources(self):
+        sample = read_manifest(DEFAULT_MANIFEST)
+        rows = sample["documents"]
+        self.assertEqual(Counter(row.get("source", "superdoc") for row in rows), {
+            "superdoc": 240, "libreoffice-layout": 48, "libreoffice-ooxmlimport": 48,
+            "libreoffice-ooxmlexport": 48,
+        })
+        for row in rows:
+            self.assertRegex(row["sha256"], r"^[a-f0-9]{64}$")
+        self.assertIn(sample["libreOffice"]["revision"], document_url(sample, rows[-1]))
+        with self.assertRaises(ValueError):
+            document_url(sample, rows[-1] | {"path": "../../outside.docx"})
+
+    def test_gate_detects_a_worsening_existing_line_mismatch(self):
+        with TemporaryDirectory() as temp:
+            reference, prior, candidate = (Path(temp) / name for name in ("word.pdf", "prior.pdf", "candidate.pdf"))
+            write_pdf(reference, [["One", "Two", "Three"], ["Four"]])
+            write_pdf(prior, [["One", "Different", "Three"], ["Four"]])
+            write_pdf(candidate, [["One", "Different", "More"], ["Four"], ["Five"]])
+            before = compare(reference, prior) | {"referenceSha256": digest_file(reference)}
+            after = compare(reference, candidate) | {"referenceSha256": digest_file(reference)}
+            self.assertEqual(before["pages"][0]["differentLines"], 1)
+            self.assertEqual(after["pages"][0]["differentLines"], 2)
+            self.assertGreater(after["pages"][0]["pixelDifference"], before["pages"][0]["pixelDifference"])
+            reasons = {change["reason"] for change in regressions({"case": before}, {"case": after}, 0)}
+            self.assertEqual(reasons, {
+                "Page count moved farther from Word.", "More text lines differ from Word.",
+                "Pixel difference increased.",
+            })
+
+    def test_viewer_cli_binds_candidate_and_reference_to_the_docx(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            source_sha = "a" * 64
+            manifest = root / "sample.json"
+            manifest.write_text(json.dumps({"documents": [{"id": source_sha, "sha256": source_sha}]}))
+            references = root / "references"
+            candidates = root / "candidates"
+            references.mkdir()
+            candidates.mkdir()
+            word = references / f"{source_sha}.pdf"
+            candidate = candidates / word.name
+            write_pdf(word, [["One", " "]])
+            write_pdf(candidate, [["One"]])
+            word.with_suffix(".json").write_text(json.dumps({
+                "sourceSha256": source_sha, "pdfSha256": digest_file(word),
+                "wordVersion": "16.0", "wordBuild": "1",
+            }))
+            viewer = candidate.with_suffix(".json")
+            viewer.write_text(json.dumps({"pages": 1, "sourceSha256": source_sha}))
+            report = root / "report.json"
+            cmd = [sys.executable, str(DEFAULT_MANIFEST.with_name("compare.py")), str(references),
+                   str(candidates), str(report), "--manifest", str(manifest),
+                   "--viewer-layout", "--require-reference-metadata"]
+
+            run = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            baseline = report.with_name("baseline.json")
+            baseline.write_bytes(report.read_bytes())
+            data = json.loads(baseline.read_text())
+            self.assertEqual(data["sources"]["superdoc"]["sameViewerPdfPageCount"], 1)
+            self.assertTrue(data["results"][source_sha]["sameLines"])
+            self.assertEqual(data["results"][source_sha]["pages"][0]["pixelDifference"], 0)
+
+            viewer.write_text(json.dumps({"pages": 2, "sourceSha256": source_sha}))
+            run = subprocess.run([*cmd, "--baseline", str(baseline)], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 1, run.stderr)
+            self.assertEqual(len(json.loads(report.read_text())["regressions"]), 2)
+
+            viewer.write_text(json.dumps({"pages": 1, "sourceSha256": "b" * 64}))
+            run = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 1)
+            self.assertIn("invalid source metadata", run.stderr)
+
+            viewer.write_text(json.dumps({"pages": 1, "sourceSha256": source_sha}))
+            word.unlink()
+            write_pdf(word, [["Expired"]])
+            run = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 1)
+            self.assertIn("reference metadata does not match", run.stderr)
+
+            data["results"].clear()
+            baseline.write_text(json.dumps(data))
+            run = subprocess.run([*cmd, "--baseline", str(baseline)], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 2)
+            self.assertIn("exactly the selected corpus documents", run.stderr)
+
+    def test_known_load_error_needs_the_exact_observed_failure(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            source_sha = "a" * 64
+            message = "Known import limitation"
+            manifest = root / "sample.json"
+            manifest.write_text(json.dumps({"documents": [{
+                "id": source_sha, "sha256": source_sha, "expectedLoadError": message,
+            }]}))
+            candidate = root / f"{source_sha}.json"
+            report = root / "report.json"
+            cmd = [sys.executable, str(DEFAULT_MANIFEST.with_name("compare.py")), str(root),
+                   str(root), str(report), "--manifest", str(manifest), "--viewer-layout", "--without-word"]
+
+            candidate.write_text(json.dumps({"sourceSha256": source_sha, "loadError": message}))
+            run = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            data = json.loads(report.read_text())
+            self.assertEqual(data["knownLoadFailures"], 1)
+            self.assertEqual(data["compared"], 0)
+
+            candidate.write_text(json.dumps({"sourceSha256": source_sha, "loadError": "Other error"}))
+            run = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 1)
+            self.assertIn("Unexpected document load error", run.stderr)
+
+            candidate.write_text(json.dumps({"sourceSha256": source_sha, "pages": 1}))
+            run = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 1)
+            self.assertIn("now opens", run.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

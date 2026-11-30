@@ -23,7 +23,10 @@ try {
 	$word.Options.UpdateLinksAtOpen = $false
 	$word.Options.UpdateLinksAtPrint = $false
 	$word.Options.UpdateFieldsAtPrint = $false
-	Write-Host "Word $($word.Version), build $($word.Build)"
+	$wordVersion = [string]$word.Version
+	$wordBuild = [string]$word.Build
+	if (-not $wordVersion -or -not $wordBuild) { throw 'Could not identify the Word version and build.' }
+	Write-Host "Word $wordVersion, build $wordBuild"
 	foreach ($entry in $entries) {
 		$id = [string]$entry.id
 		if ($id -cnotmatch '^[a-f0-9]{64}$' -or $entry.sha256 -cnotmatch '^[a-f0-9]{64}$') {
@@ -36,12 +39,29 @@ try {
 				throw 'The DOCX differs from its pinned content.'
 			}
 			$target = Join-Path $References "$id.pdf"
-			if (Test-Path -LiteralPath $target) { continue }
+			$metadata = Join-Path $References "$id.json"
+			if (Test-Path -LiteralPath $metadata) {
+				$recorded = Get-Content -Raw -LiteralPath $metadata | ConvertFrom-Json
+				if ($recorded.sourceSha256 -cne $entry.sha256 -or
+					$recorded.wordVersion -cne $wordVersion -or $recorded.wordBuild -cne $wordBuild -or
+					$recorded.pdfSha256 -ne (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash) {
+					throw 'The reference cache has different source bytes, PDF bytes, or a different Word build. Use a new reference directory.'
+				}
+				continue
+			}
 			$doc = $word.Documents.Open($source, $false, $true, $false)
 			$doc.Repaginate()
 			$temporary = Join-Path $References "$id.partial.pdf"
 			$doc.ExportAsFixedFormat($temporary, 17)
-			Move-Item -LiteralPath $temporary -Destination $target
+			$facts = [ordered]@{
+				sourceSha256 = $entry.sha256
+				pdfSha256 = (Get-FileHash -LiteralPath $temporary -Algorithm SHA256).Hash.ToLowerInvariant()
+				wordVersion = $wordVersion
+				wordBuild = $wordBuild
+			} | ConvertTo-Json
+			[IO.File]::WriteAllText("$metadata.partial", $facts)
+			Move-Item -LiteralPath $temporary -Destination $target -Force
+			Move-Item -LiteralPath "$metadata.partial" -Destination $metadata
 		} catch {
 			$failed++
 			Write-Warning "${id}: $($_.Exception.Message)"

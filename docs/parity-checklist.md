@@ -520,8 +520,13 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Open the pinned public DOCX sample through the browser viewer, measure Print Layout
       page counts, and compare PDFs downloaded through File > Export with cached Word references
       (#492).
-- [ ] **P2** Record the full public corpus reference set on an isolated Word runner. Run the
-      headless and viewer comparisons against those references before every release (#492).
+- [x] **P2** Pin regression fixtures from all three LibreOffice Writer collections and wire the
+      headless and browser comparisons into the release workflow (#492).
+- [ ] **P2** Record the full public corpus reference set on an isolated Word runner and
+      enable the release workflow with that cache (#492).
+- [ ] **P2** Load Strict WordprocessingML in Word's editor and PDF exporter. The public corpus
+      fixture `tdf116410.docx` uses the Strict namespace and currently fails with
+      `DOCX document.xml has no w:body` (#492).
 
 ### File format and preservation
 

@@ -1,6 +1,7 @@
 """Compare Word reference PDFs with this checkout and optionally gate regressions."""
 
 import argparse
+from itertools import zip_longest
 import hashlib
 import json
 from pathlib import Path
@@ -18,19 +19,21 @@ from manifest import DEFAULT_MANIFEST, docs
 HERE = Path(__file__).resolve().parent
 DPI = 96
 PIXEL_TOLERANCE = 24
+MAX_RASTER_PIXELS = 20_000_000
 
 
 def text_lines(page):
-    return [
+    lines = (
         unicodedata.normalize("NFC", "".join(span["text"] for span in line["spans"])).split()
         for block in page.get_text("dict", sort=True, flags=fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES)["blocks"]
         if block["type"] == 0
         for line in block["lines"]
-    ]
+    )
+    return [words for words in lines if words]
 
 
 def image(page):
-    if page.rect.width * page.rect.height * (DPI / 72) ** 2 > 20_000_000:
+    if page.rect.width * page.rect.height * (DPI / 72) ** 2 > MAX_RASTER_PIXELS:
         raise ValueError("A page exceeds the pixel comparison budget.")
     raster = page.get_pixmap(dpi=DPI, colorspace=fitz.csRGB)
     return Image.frombytes("RGB", (raster.width, raster.height), raster.samples)
@@ -38,6 +41,8 @@ def image(page):
 
 def different_pixels(left, right):
     size = (max(left.width, right.width), max(left.height, right.height))
+    if size[0] * size[1] > MAX_RASTER_PIXELS:
+        raise ValueError("A comparison canvas exceeds the pixel comparison budget.")
     if left.size != right.size:
         expanded = []
         for page in (left, right):
@@ -56,8 +61,8 @@ def different_pixels(left, right):
 
 def compare(reference, candidate):
     with fitz.open(reference) as word, fitz.open(candidate) as ours:
-        if not word.page_count or not ours.page_count:
-            raise ValueError("The reference or candidate has no pages.")
+        if not word.is_pdf or not ours.is_pdf or not word.page_count or not ours.page_count:
+            raise ValueError("The reference and candidate must be PDFs with pages.")
         pages = []
         for word_page, ours_page in zip(word, ours):
             same_size = (
@@ -65,9 +70,12 @@ def compare(reference, candidate):
                 and abs(word_page.rect.height - ours_page.rect.height) <= 0.1
             )
             changed, pixels = different_pixels(image(word_page), image(ours_page))
+            word_lines, output_lines = text_lines(word_page), text_lines(ours_page)
+            different_lines = sum(left != right for left, right in zip_longest(word_lines, output_lines))
             pages.append({
                 "sameSize": same_size,
-                "sameLines": text_lines(word_page) == text_lines(ours_page),
+                "sameLines": different_lines == 0,
+                "differentLines": different_lines,
                 "differentPixels": changed,
                 "pixels": pixels,
                 "pixelDifference": round(changed / pixels, 6),
@@ -95,15 +103,21 @@ def regressions(previous, current, tolerance):
         if new["referenceSha256"] != old["referenceSha256"]:
             changes.append({"id": id_, "reason": "The Word reference changed."})
             continue
+        if "knownLoadError" in old or "knownLoadError" in new:
+            if old.get("knownLoadError") != new.get("knownLoadError"):
+                changes.append({"id": id_, "reason": "The known load error changed."})
+            continue
         if abs(new["wordPages"] - new["outputPages"]) > abs(old["wordPages"] - old["outputPages"]):
             changes.append({"id": id_, "reason": "Page count moved farther from Word."})
         if "viewerPages" in old and abs(new["wordPages"] - new["viewerPages"]) > abs(old["wordPages"] - old["viewerPages"]):
             changes.append({"id": id_, "reason": "The viewer page count moved farther from Word."})
+        if old.get("sameViewerPdfPageCount") and not new["sameViewerPdfPageCount"]:
+            changes.append({"id": id_, "reason": "The viewer and downloaded PDF page counts no longer agree."})
         for number, (before, after) in enumerate(zip(old["pages"], new["pages"]), 1):
             if before["sameSize"] and not after["sameSize"]:
                 changes.append({"id": id_, "page": number, "reason": "Page size differs from Word."})
-            if before["sameLines"] and not after["sameLines"]:
-                changes.append({"id": id_, "page": number, "reason": "Text no longer matches line by line."})
+            if after["differentLines"] > before["differentLines"]:
+                changes.append({"id": id_, "page": number, "reason": "More text lines differ from Word."})
             if after["pixelDifference"] > before["pixelDifference"] + tolerance:
                 changes.append({"id": id_, "page": number, "reason": "Pixel difference increased."})
     return changes
@@ -123,6 +137,57 @@ def font_digest(manifest):
     return hashlib.sha256(json.dumps(faces, sort_keys=True).encode()).hexdigest()
 
 
+def reference_digest(reference, source_digest, require_metadata):
+    digest = digest_file(reference)
+    if require_metadata:
+        facts = json.loads(reference.with_suffix(".json").read_text(encoding="utf-8-sig"))
+        if (facts["sourceSha256"] != source_digest or facts["pdfSha256"] != digest
+                or not facts["wordVersion"] or not facts["wordBuild"]):
+            raise ValueError("The Word reference metadata does not match the pinned DOCX and PDF.")
+    return digest
+
+
+def count_pdf_pages(path):
+    with fitz.open(path) as pdf:
+        if not pdf.is_pdf or not pdf.page_count:
+            raise ValueError("Expected a PDF with at least one page.")
+        return pdf.page_count
+
+
+def render_headless(bun, source, candidate, sha256, fonts, timeout):
+    proc = subprocess.run(
+        [bun, str(HERE / "render.ts"), str(source), str(candidate),
+         sha256, *([str(fonts)] if fonts else [])],
+        timeout=timeout, capture_output=True, encoding="utf-8", errors="replace",
+    )
+    if proc.returncode != 2:
+        proc.check_returncode()
+        return None
+    error = json.loads(proc.stderr)["loadError"]
+    candidate.with_suffix(".json").write_text(
+        json.dumps({"loadError": error, "sourceSha256": sha256}), encoding="utf-8"
+    )
+    return error
+
+
+def summarize(results, without_word, viewer):
+    successes = [entry for entry in results if "outputPages" in entry]
+    summary = {"total": len(results), "compared": len(successes),
+               "outputPages": sum(entry["outputPages"] for entry in successes),
+               "knownLoadFailures": sum("knownLoadError" in entry for entry in results)}
+    if not without_word:
+        summary.update(
+            samePageCount=sum(entry["samePageCount"] for entry in successes),
+            sameLines=sum(entry["sameLines"] for entry in successes),
+            meanPixelDifference=round(sum(entry["pixelDifference"] for entry in successes) / len(successes), 6) if successes else None,
+        )
+        if viewer:
+            summary["sameViewerPageCount"] = sum(entry["sameViewerPageCount"] for entry in successes)
+    if viewer:
+        summary["sameViewerPdfPageCount"] = sum(entry["sameViewerPdfPageCount"] for entry in successes)
+    return summary
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("references", type=Path)
@@ -132,6 +197,8 @@ def main():
     p.add_argument("--documents", type=Path, help="Render candidates from this DOCX cache.")
     p.add_argument("--fonts", type=Path, help="Manifest of TTF files for candidate exports.")
     p.add_argument("--viewer-layout", action="store_true", help="Compare PDFs and Print Layout page counts from the browser pass.")
+    p.add_argument("--without-word", action="store_true", help="Validate the candidate PDF pipeline without Word references.")
+    p.add_argument("--require-reference-metadata", action="store_true", help="Check each reference against its recording metadata.")
     p.add_argument("--baseline", type=Path)
     p.add_argument("--pixel-regression", type=float, default=0.001)
     p.add_argument("--timeout", type=int, default=120)
@@ -141,66 +208,102 @@ def main():
         p.error("Invalid document limit, timeout, or pixel tolerance.")
     if args.viewer_layout and (args.documents or args.fonts):
         p.error("The browser pass supplies the candidate PDFs and uses the fonts installed in the browser environment.")
+    if args.without_word and (args.baseline or args.require_reference_metadata):
+        p.error("Baseline comparisons and reference metadata require Word PDFs.")
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=HERE, text=True).strip()
     fingerprint = hashlib.sha256(args.manifest.read_bytes()).hexdigest()
-    profile = {"dpi": DPI, "pixelTolerance": PIXEL_TOLERANCE, "renderer": fitz.VersionBind, "pillow": pillow_version, "fontsSha256": font_digest(args.fonts)}
-    if args.viewer_layout:
-        profile["candidateSource"] = "viewer"
+    profile = {"version": 2, "dpi": DPI, "pixelTolerance": PIXEL_TOLERANCE, "renderer": fitz.VersionBind, "pillow": pillow_version, "fontsSha256": font_digest(args.fonts),
+               "candidateSource": "viewer" if args.viewer_layout else "headless", "wordReferences": not args.without_word,
+               "verifiedReferenceMetadata": args.require_reference_metadata}
+    entries = docs(args.manifest)[:args.limit]
     prior = json.loads(args.baseline.read_text(encoding="utf-8")) if args.baseline else None
-    if prior and (prior["manifestSha256"] != fingerprint or prior["comparison"] != profile):
-        p.error("The baseline uses a different corpus manifest or comparison profile.")
+    if prior is not None:
+        if prior["manifestSha256"] != fingerprint or prior["comparison"] != profile:
+            p.error("The baseline uses a different corpus manifest or comparison profile.")
+        if prior["results"].keys() != {entry["id"] for entry in entries} or any(
+            "error" in result for result in prior["results"].values()
+        ):
+            p.error("The baseline needs successful results for exactly the selected corpus documents.")
     args.output.mkdir(parents=True, exist_ok=True)
     bun = which("bun")
     if args.documents and not bun:
         p.error("Bun is required to render the candidate PDFs.")
     results = {}
-    for entry in docs(args.manifest)[:args.limit]:
+    for entry in entries:
         id_ = entry["id"]
         reference = args.references / f"{id_}.pdf"
         candidate = args.output / f"{id_}.pdf"
         try:
-            if not reference.is_file():
-                raise FileNotFoundError("The Word reference is missing.")
+            if not args.without_word:
+                reference_sha = reference_digest(reference, entry["sha256"], args.require_reference_metadata)
+            expected_error = entry.get("expectedLoadError")
+            facts = {}
             if args.documents:
-                subprocess.run(
-                    [bun, str(HERE / "render.ts"), str(args.documents / f"{id_}.docx"),
-                     str(candidate), entry["sha256"], *([str(args.fonts)] if args.fonts else [])],
-                    check=True, timeout=args.timeout, capture_output=True,
+                observed_error = render_headless(
+                    bun, args.documents / f"{id_}.docx", candidate, entry["sha256"], args.fonts, args.timeout,
                 )
-            result = compare(reference, candidate) | {"referenceSha256": digest_file(reference)}
+            elif args.viewer_layout or expected_error:
+                facts = json.loads(candidate.with_suffix(".json").read_text(encoding="utf-8"))
+                if facts["sourceSha256"] != entry["sha256"]:
+                    raise ValueError("The candidate has invalid source metadata.")
+                observed_error = facts.get("loadError")
+            else:
+                observed_error = None
+            if observed_error != expected_error:
+                if observed_error is None:
+                    raise ValueError("This document now opens. Remove its expected load error.")
+                raise ValueError(f"Unexpected document load error: {observed_error}")
+            if expected_error:
+                result = {"knownLoadError": expected_error}
+                if not args.without_word:
+                    result.update(referenceSha256=reference_sha, wordPages=count_pdf_pages(reference))
+                results[id_] = result
+                continue
+            if args.without_word:
+                result = {"outputPages": count_pdf_pages(candidate)}
+            else:
+                result = compare(reference, candidate) | {"referenceSha256": reference_sha}
             if args.viewer_layout:
-                pages = json.loads(candidate.with_suffix(".json").read_text(encoding="utf-8"))["pages"]
+                pages = facts["pages"]
                 if type(pages) is not int or pages < 1:
                     raise ValueError("The viewer recorded an invalid Print Layout page count.")
-                result.update(viewerPages=pages, sameViewerPageCount=pages == result["wordPages"])
+                result.update(viewerPages=pages, sameViewerPdfPageCount=pages == result["outputPages"])
+                if not args.without_word:
+                    result["sameViewerPageCount"] = pages == result["wordPages"]
             results[id_] = result
         except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as error:
             results[id_] = {"error": str(error)}
             print(f"{id_}: {error}", file=sys.stderr)
-    successes = [entry for entry in results.values() if "error" not in entry]
+    by_source = {}
+    for entry in entries:
+        result = results[entry["id"]]
+        result["source"] = entry.get("source", "superdoc")
+        result.update({key: entry[key] for key in ("language", "type", "path", "bug") if key in entry})
+        by_source.setdefault(result["source"], []).append(result)
     changes = regressions(prior["results"], results, args.pixel_regression) if prior else []
+    summary = summarize(list(results.values()), args.without_word, args.viewer_layout)
     report = {
         "revision": revision,
         "manifestSha256": fingerprint,
         "comparison": profile,
-        "total": len(results),
-        "compared": len(successes),
-        "samePageCount": sum(entry["samePageCount"] for entry in successes),
-        "sameLines": sum(entry["sameLines"] for entry in successes),
-        "meanPixelDifference": round(sum(entry["pixelDifference"] for entry in successes) / len(successes), 6) if successes else None,
+        "baselineRevision": prior["revision"] if prior else None,
+        **summary,
+        "sources": {source: summarize(rows, args.without_word, args.viewer_layout) for source, rows in by_source.items()},
         "regressions": changes,
         "results": results,
     }
-    if args.viewer_layout:
-        report["sameViewerPageCount"] = sum(entry["sameViewerPageCount"] for entry in successes)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(f'Compared {report["compared"]}/{report["total"]} documents. '
-          f'{report["samePageCount"]} match Word\'s page count. '
-          f'{report["sameLines"]} match line by line. {len(changes)} regressions.')
+    print(f'Validated {report["compared"]} PDF exports and {report["knownLoadFailures"]} known load '
+          f'failures across {report["total"]} documents. Exported pages: {report["outputPages"]}.')
+    if not args.without_word:
+        print(f'{report["samePageCount"]} match Word\'s page count. '
+              f'{report["sameLines"]} match line by line. {len(changes)} regressions.')
     if args.viewer_layout:
-        print(f'{report["sameViewerPageCount"]} match Word\'s page count on screen.')
-    return int(len(successes) != len(results) or bool(changes))
+        print(f'{report["sameViewerPdfPageCount"]} PDFs match the viewer page count.')
+        if not args.without_word:
+            print(f'{report["sameViewerPageCount"]} match Word\'s page count on screen.')
+    return int(summary["compared"] + summary["knownLoadFailures"] != len(results) or bool(changes))
 
 
 if __name__ == "__main__":

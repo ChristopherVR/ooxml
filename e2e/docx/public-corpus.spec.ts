@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
-import { reopenDocument } from './helpers';
+import { expect, test, type Download, type Page } from '@playwright/test';
+import { fileInput, reopenDocument } from './helpers';
 
 const pinnedManifest = new URL('../../scripts/docx-corpus/sample.json', import.meta.url);
 const sha256 = /^[a-f0-9]{64}$/;
@@ -40,7 +40,14 @@ async function corpusOptions() {
 			!sha256.test(entry.sha256)
 		)
 			throw new Error('Each corpus document needs a SHA-256 ID and a pinned download SHA-256.');
-		return { id: entry.id, sha256: entry.sha256 };
+		const label = 'path' in entry && typeof entry.path === 'string' ? entry.path : 'superdoc';
+		const expectedLoadError = 'expectedLoadError' in entry ? entry.expectedLoadError : undefined;
+		if (
+			expectedLoadError !== undefined &&
+			(typeof expectedLoadError !== 'string' || !expectedLoadError.trim())
+		)
+			throw new Error('An expected load error must be a nonempty message.');
+		return { id: entry.id, sha256: entry.sha256, label, expectedLoadError };
 	});
 	if (new Set(documents.map((entry) => entry.id)).size !== documents.length)
 		throw new Error('The corpus has duplicate document IDs.');
@@ -51,13 +58,18 @@ const options = await corpusOptions();
 test.describe.configure({ mode: 'parallel', timeout: 120_000 });
 test.use({ serviceWorkers: 'block' });
 
+type Capture =
+	| { kind: 'exported'; pages: number; download: Download }
+	| { kind: 'rejected'; loadError: string };
+
 async function captureDocument(input: {
 	page: Page;
 	baseURL: string | undefined;
 	name: string;
 	bytes: Buffer;
-}) {
-	const { page, baseURL, name, bytes } = input;
+	expectedLoadError?: string | undefined;
+}): Promise<Capture> {
+	const { page, baseURL, name, bytes, expectedLoadError } = input;
 	if (!baseURL) throw new Error('The corpus needs a running Word demo.');
 	const origin = new URL(baseURL).origin;
 	await page
@@ -69,6 +81,18 @@ async function captureDocument(input: {
 	page.on('pageerror', (error) => errors.push(error.message));
 	await page.clock.setFixedTime(new Date('2026-01-01T00:00:00Z'));
 	await page.goto('/?framework=vanilla');
+	if (expectedLoadError) {
+		await (
+			await fileInput(page)
+		).setInputFiles({
+			name,
+			mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+			buffer: bytes,
+		});
+		await expect(page.getByRole('alert')).toHaveText(expectedLoadError);
+		expect(errors).toEqual([]);
+		return { kind: 'rejected', loadError: expectedLoadError };
+	}
 	await reopenDocument(page, name, bytes);
 	const editor = page.locator('docx-editor');
 	await editor.getByRole('tab', { name: 'View', exact: true }).click();
@@ -89,19 +113,33 @@ async function captureDocument(input: {
 	]);
 	expect(download.suggestedFilename()).toBe(name.replace(/\.docx$/, '.pdf'));
 	expect(errors).toEqual([]);
-	return { pages, download };
+	return { kind: 'exported', pages, download };
 }
 
 if (options) {
 	for (const entry of options.documents) {
-		test(`public corpus ${entry.id}`, async ({ page, baseURL }) => {
+		test(`public corpus ${entry.label} ${entry.id}`, async ({ page, baseURL }) => {
 			const name = `${entry.id}.docx`;
 			const bytes = await readFile(join(options.cache, 'documents', name));
 			expect(createHash('sha256').update(bytes).digest('hex')).toBe(entry.sha256);
-			const { pages, download } = await captureDocument({ page, baseURL, name, bytes });
+			const captured = await captureDocument({
+				page,
+				baseURL,
+				name,
+				bytes,
+				expectedLoadError: entry.expectedLoadError,
+			});
 			await mkdir(options.output, { recursive: true });
-			await download.saveAs(join(options.output, `${entry.id}.pdf`));
-			await writeFile(join(options.output, `${entry.id}.json`), JSON.stringify({ pages }));
+			if (captured.kind === 'exported')
+				await captured.download.saveAs(join(options.output, `${entry.id}.pdf`));
+			const facts =
+				captured.kind === 'exported'
+					? { pages: captured.pages }
+					: { loadError: captured.loadError };
+			await writeFile(
+				join(options.output, `${entry.id}.json`),
+				JSON.stringify({ ...facts, sourceSha256: entry.sha256 }),
+			);
 		});
 	}
 } else {
@@ -110,7 +148,9 @@ if (options) {
 		const bytes = await readFile(
 			new URL(`../../src/core/docx/__fixtures__/word-corpus/${name}`, import.meta.url),
 		);
-		const { pages, download } = await captureDocument({ page, baseURL, name, bytes });
+		const captured = await captureDocument({ page, baseURL, name, bytes });
+		if (captured.kind !== 'exported') throw new Error('The smoke document must export.');
+		const { pages, download } = captured;
 		expect(pages).toBe(1);
 		const pdf = await readFile(await download.path());
 		expect(pdf.toString('ascii', 0, 5)).toBe('%PDF-');

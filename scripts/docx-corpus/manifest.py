@@ -8,9 +8,12 @@ import json
 from pathlib import Path
 import re
 import sys
+from tempfile import NamedTemporaryFile
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zipfile import BadZipFile, ZipFile
 from io import BytesIO
+
+import libreoffice
 
 DATASET = "superdoc-dev/docx-corpus"
 REVISION = "86593bcc2041f2a134258574d7f368bedc694a02"
@@ -23,13 +26,35 @@ ID = re.compile(r"[a-f0-9]{64}")
 
 
 def docs(manifest):
-    rows = json.loads(manifest.read_text(encoding="utf-8"))["documents"]
+    return read_manifest(manifest)["documents"]
+
+
+def read_manifest(manifest):
+    sample = json.loads(manifest.read_text(encoding="utf-8"))
+    rows = sample["documents"]
     ids = [row["id"] for row in rows]
     if not ids or len(set(ids)) != len(ids) or any(not ID.fullmatch(id_) for id_ in ids):
         raise ValueError("The manifest needs distinct SHA-256 document IDs.")
     if any("sha256" in row and not ID.fullmatch(row["sha256"]) for row in rows):
         raise ValueError("The manifest contains an invalid download SHA-256.")
-    return rows
+    for row in rows:
+        if "expectedLoadError" in row and not (
+            isinstance(row["expectedLoadError"], str) and row["expectedLoadError"].strip()
+        ):
+            raise ValueError("An expected load error must be a nonempty message.")
+        if row.get("source", "superdoc") != "superdoc":
+            document_url(sample, row)
+    return sample
+
+
+def document_url(sample, row):
+    if row.get("source", "superdoc") == "superdoc":
+        return f'{HOST}/documents/{row["id"]}.docx'
+    return libreoffice.document_url(sample.get("libreOffice", {}), row)
+
+
+def write_manifest(path, sample):
+    path.write_text(json.dumps(sample, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
 
 
 def rank(value):
@@ -76,8 +101,8 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def download_docx(id_):
-    request = Request(f"{HOST}/documents/{id_}.docx", headers={"User-Agent": "ooxml-docx-corpus"})
+def download_docx(url):
+    request = Request(url, headers={"User-Agent": "ooxml-docx-corpus"})
     with build_opener(NoRedirect()).open(request, timeout=20) as response:
         data = response.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
@@ -88,7 +113,7 @@ def download_docx(id_):
     return data
 
 
-def fetch(directory, row, pin):
+def fetch(directory, row, url, pin):
     id_ = row["id"]
     expected = row.get("sha256")
     if not expected and not pin:
@@ -100,23 +125,30 @@ def fetch(directory, row, pin):
         if expected == actual:
             return actual
         raise ValueError("Cached file has the wrong SHA-256.")
-    data = download_docx(id_)
+    data = download_docx(url)
     actual = hashlib.sha256(data).hexdigest()
     if expected and expected != actual:
         raise ValueError("Download has the wrong SHA-256.")
-    temporary = path.with_suffix(".part")
-    temporary.write_bytes(data)
-    temporary.replace(path)
+    with NamedTemporaryFile(dir=directory, suffix=".part", delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            stream.write(data)
+            stream.close()
+            temporary.replace(path)
+        finally:
+            stream.close()
+            temporary.unlink(missing_ok=True)
     return actual
 
 
 def fetch_sample(manifest, directory, limit, pin=False):
+    sample = read_manifest(manifest)
     directory.mkdir(parents=True, exist_ok=True)
-    rows = docs(manifest)[:limit]
+    rows = sample["documents"][:limit]
 
     def work(row):
         try:
-            row["sha256"] = fetch(directory, row, pin)
+            row["sha256"] = fetch(directory, row, document_url(sample, row), pin)
             return True
         except (OSError, ValueError, BadZipFile) as error:
             print(f'{row["id"]}: {error}', file=sys.stderr)
@@ -125,12 +157,7 @@ def fetch_sample(manifest, directory, limit, pin=False):
     with ThreadPoolExecutor(max_workers=4) as pool:
         passed = sum(pool.map(work, rows))
     if pin:
-        sample = json.loads(manifest.read_text(encoding="utf-8"))
-        pinned = {row["id"]: row["sha256"] for row in rows if "sha256" in row}
-        for row in sample["documents"]:
-            if row["id"] in pinned:
-                row["sha256"] = pinned[row["id"]]
-        manifest.write_text(json.dumps(sample, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        write_manifest(manifest, sample)
     print(f"Verified {passed}/{len(rows)} corpus documents.")
     return int(passed != len(rows))
 
@@ -142,6 +169,9 @@ def main():
     selection.add_argument("parquet", type=Path)
     selection.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     selection.add_argument("--count", type=int, default=240)
+    fixtures = actions.add_parser("add-libreoffice")
+    fixtures.add_argument("--manifest", type=Path, required=True)
+    fixtures.add_argument("--count-per-collection", type=int, default=48)
     download = actions.add_parser("fetch")
     download.add_argument("directory", type=Path)
     download.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
@@ -152,7 +182,15 @@ def main():
         if args.count < 1:
             parser.error("The sample count must be positive.")
         sample = select(args.parquet, args.count)
-        args.manifest.write_text(json.dumps(sample, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        write_manifest(args.manifest, sample)
+        return 0
+    if args.action == "add-libreoffice":
+        sample = read_manifest(args.manifest)
+        if "libreOffice" in sample:
+            parser.error("Start with a SuperDoc-only manifest.")
+        source, rows = libreoffice.select(build_opener(NoRedirect()), args.count_per_collection)
+        superdoc = sample.pop("documents")
+        write_manifest(args.manifest, sample | {"libreOffice": source, "documents": superdoc + rows})
         return 0
     if args.limit is not None and args.limit < 1:
         parser.error("The download limit must be positive.")

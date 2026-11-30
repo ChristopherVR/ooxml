@@ -35,7 +35,11 @@ async function readFonts(file: string): Promise<PdfFontFile[]> {
 	);
 }
 const fonts = fontManifest ? await readFonts(fontManifest) : [];
-const doc = await loadDocx(packageBytes);
+const doc = await loadDocx(packageBytes).catch((error: unknown) => {
+	if (!(error instanceof Error)) throw error;
+	console.error(JSON.stringify({ loadError: error.message }));
+	process.exit(2);
+});
 const { bytes } = await exportDocxPdf(doc.model, {
 	fonts,
 	...(doc.media && { media: doc.media }),
