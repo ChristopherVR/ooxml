@@ -23,7 +23,6 @@ import { readHeaderFooterImages } from './header-footer-images';
 import { parseDataXml } from './limits';
 import type { SourceIndex } from './package';
 import { readSheetData, type CellContext } from './sheet-data';
-import { readSheetDataFast } from './sheet-data-fast';
 import { splitSheetData } from './sheet-data-source';
 import {
 	readAutoFilter,

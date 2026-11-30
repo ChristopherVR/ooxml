@@ -87,3 +87,7 @@ returns `null` (ZIP64, encrypted, unsupported methods).
 
 `bun run typecheck`, `bun run test`, `bun run --cwd src/ui test`, `bun run build`,
 `bun run test:package`, `node scripts/perf-budgets.mjs check`, `bun run verify --browser`.
+
+## Note: unwired code
+
+- `src/core/xlsx/read/sheet-data-fast.ts` (streaming `sheetData` reader) is written but not yet called from `worksheet.ts` and has no tests. Wire it with a `LiteDeclinedError` fallback and add parity tests before relying on it.
