@@ -1,7 +1,7 @@
 import type { Paragraph, TextRun, ThemeCatalog } from '../index';
 import { docxChartPaint } from '../chart-paint';
 import { inkPaint } from './ink-paint';
-import { drawingOuterShadow } from '../shape-svg';
+import { drawingPictureShadow } from '../shape-svg';
 import { shapePaint } from './shape-paint';
 import type { LayoutFloat } from './input';
 import { reviewSourceLength } from './review-display';
@@ -37,7 +37,7 @@ export function paragraphFloats(
 		)
 			continue;
 		const placement = image.placement;
-		const shadow = drawingOuterShadow(image.effects, theme);
+		const shadow = drawingPictureShadow(image, theme);
 		floats.push({
 			index: floats.length,
 			sourceOffset: offset,

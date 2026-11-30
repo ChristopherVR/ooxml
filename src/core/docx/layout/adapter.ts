@@ -31,7 +31,7 @@ import type { TextBoxLayouts } from './text-box-layout';
 import { DEFAULT_FONT_SIZE_PT, NO_TWIPS, ptToPx } from './units';
 import { docxChartPaint } from '../chart-paint';
 import { inkPaint } from './ink-paint';
-import { drawingOuterShadow } from '../shape-svg';
+import { drawingPictureShadow } from '../shape-svg';
 import { pictureBulletSizePt } from '../numbering-picture';
 import { definedProps } from '../defined-props';
 import { contextualStyleId } from '../contextual-spacing';
@@ -325,7 +325,7 @@ export function adaptDocumentModel(
 							...(image.altText ? { altText: image.altText } : {}),
 							...(image.transform ? { transform: image.transform } : {}),
 							...(() => {
-								const shadow = drawingOuterShadow(image.effects, theme);
+								const shadow = drawingPictureShadow(image, theme);
 								return shadow ? { shadow } : {};
 							})(),
 							contentType: image.contentType,

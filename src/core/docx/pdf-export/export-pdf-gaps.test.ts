@@ -135,6 +135,20 @@ describe('exportDocxPdf remaining Issue #318 gaps', () => {
 		expect(report.omitted).toEqual([]);
 		// Soft-masked blurred shadow images are written for both the shape and the picture.
 		expect(pdf.raw.match(/\/SMask \d+ 0 R/g)?.length).toBeGreaterThanOrEqual(2);
+
+		const scaledDrawing = picDrawing.replace(
+			/<a:outerShdw [^]*?<\/a:outerShdw>/,
+			'<a:outerShdw sx="200000" sy="150000" algn="tl"><a:prstClr val="black"/></a:outerShdw>',
+		);
+		const scaled = await makeDocx(
+			`<w:p>${scaledDrawing}</w:p>`,
+			{ 'word/media/img1.png': PNG },
+			`<Relationship Id="rImg" Type="${R}/image" Target="media/img1.png"/>`,
+		);
+		const scaledPdf = inspect(
+			(await exportDocxPdf(scaled.model, { measurer, media: scaled.media! })).bytes,
+		);
+		expect(scaledPdf.content).toMatch(/0 0 0 rg\n[\d.]+ [\d.]+ 192 144 re\nf/);
 	});
 
 	it('paints chart SVG text drop shadows instead of dropping them', async () => {

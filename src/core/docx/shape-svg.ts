@@ -9,12 +9,7 @@ import {
 	parseCustomGeometry,
 	drawingPathData,
 } from '../drawingml/index';
-import type {
-	DrawingColor,
-	DrawingEffectList,
-	DrawingFill,
-	DrawingSvgShadow,
-} from '../drawingml/index';
+import type { DrawingColor, DrawingFill, DrawingSvgShadow } from '../drawingml/index';
 import { evaluatePresetShape, lookupPresetShape } from '../geometry/preset-shape-evaluator';
 import { normalizeHexColor } from '../color/color-primitives';
 import { diagramColorTheme } from './diagram-theme';
@@ -121,15 +116,20 @@ export function wrapShapeText(
 	});
 }
 
-/** Resolves the first outer shadow in a DrawingML effect list to pixel geometry. */
-export function drawingOuterShadow(
-	effects: DrawingEffectList | undefined,
+/** Resolves a picture shadow for Print Layout and PDF export. */
+export function drawingPictureShadow(
+	image: InlineImage,
 	theme?: ThemeCatalog,
 ): DrawingSvgShadow | undefined {
-	const outerShadow = effects?.effects.find((effect) => effect.kind === 'outerShadow');
-	return outerShadow?.kind === 'outerShadow'
-		? resolveDrawingOuterShadow(outerShadow, diagramColorTheme(theme))
-		: undefined;
+	const effect = image.effects?.effects.find((effect) => effect.kind === 'outerShadow');
+	if (!effect) return undefined;
+	// Skewed shadows and the placement of scaled shadows on rotated or flipped pictures are separate effects.
+	const { transform } = image;
+	const rectangle =
+		image.partName && !transform?.rotation && !transform?.flipH && !transform?.flipV
+			? image
+			: undefined;
+	return resolveDrawingOuterShadow(effect, diagramColorTheme(theme), rectangle);
 }
 
 /** Room around a zero-extent shape for its blurred shadow or glow, in pixels. */

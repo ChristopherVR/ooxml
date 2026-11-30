@@ -660,6 +660,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Save as PDF paints the solid page colour behind content in both the headless and
       browser exports. Evidence: `export-pdf-graphics.test.ts` and both solid-background
       documents in the Word PDF corpus.
+- [x] **P2** Print Layout and PDF paint hard-edged scaled outer shadows on ordinary pictures.
+      Both PDF paths match Word's page count, text lines and raster for the opaque-picture case
+      `tdf133473.docx` under the corpus tolerance.
 - [ ] **P2** Non-solid page backgrounds (VML gradient, pattern and picture fills) are preserved
       but not painted (`docx/page-background.ts`).
 

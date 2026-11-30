@@ -165,8 +165,17 @@ export class DocxPdfPictures {
 			);
 			return;
 		}
-		if (picture.shadow) {
-			const color = cssRgba(picture.shadow.color) ?? { r: 0, g: 0, b: 0, a: 1 };
+		const shadow = picture.shadow;
+		const color = shadow && cssRgba(shadow.color);
+		if (shadow?.extent && !shadow.blur && resource && !resource.alpha && color) {
+			page.save();
+			if (shadow.opacity < 1) page.alpha(shadow.opacity);
+			page.fillColor(color.r, color.g, color.b);
+			page.rect(x + shadow.dx, y + shadow.dy, shadow.extent.widthPx, shadow.extent.heightPx);
+			page.op('f');
+			page.restore();
+		} else if (shadow && !shadow.extent) {
+			const fill = color ?? { r: 0, g: 0, b: 0, a: 1 };
 			const segments = parsePath(`M 0 0 L ${width} 0 L ${width} ${height} L 0 ${height} Z`);
 			if (segments)
 				drawBlurredSilhouette(
@@ -175,12 +184,12 @@ export class DocxPdfPictures {
 						{
 							segments,
 							fill: 'nonzero',
-							matrix: [1, 0, 0, 1, x + picture.shadow.dx, y + picture.shadow.dy],
+							matrix: [1, 0, 0, 1, x + shadow.dx, y + shadow.dy],
 						},
 					],
-					picture.shadow.blur / 2,
-					color,
-					picture.shadow.opacity,
+					shadow.blur / 2,
+					fill,
+					shadow.opacity,
 				);
 		}
 		const crop = picture.pictureFill?.crop ?? {};

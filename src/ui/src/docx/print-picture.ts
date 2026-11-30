@@ -175,6 +175,42 @@ export function pictureElement(
 		return element;
 	}
 	const url = object.partName ? pictureUrl?.(object.partName, object.contentType) : undefined;
+	const shadow = object.shadow;
+	if (
+		url &&
+		(url.startsWith('blob:') || url.startsWith('data:')) &&
+		shadow?.extent &&
+		!shadow.blur &&
+		!pictureNeedsSvg(object.pictureFill)
+	) {
+		const element = document.createElement('span');
+		element.className = 'dve-print-picture';
+		Object.assign(element.style, {
+			position: 'absolute',
+			width: `${object.widthPx}px`,
+			height: `${object.heightPx}px`,
+		});
+		const mask = document.createElement('span');
+		mask.setAttribute('aria-hidden', 'true');
+		Object.assign(mask.style, {
+			position: 'absolute',
+			left: `${shadow.dx}px`,
+			top: `${shadow.dy}px`,
+			width: `${shadow.extent.widthPx}px`,
+			height: `${shadow.extent.heightPx}px`,
+			background: shadow.color.startsWith('#') ? shadow.color : `#${shadow.color}`,
+			opacity: String(shadow.opacity),
+			maskImage: `url(${JSON.stringify(url)})`,
+			maskSize: '100% 100%',
+			pointerEvents: 'none',
+		});
+		const picture = document.createElement('img');
+		picture.src = url;
+		picture.alt = object.altText ?? '';
+		Object.assign(picture.style, { position: 'absolute', width: '100%', height: '100%' });
+		element.append(mask, picture);
+		return element;
+	}
 	if (url && object.pictureFill && pictureNeedsSvg(object.pictureFill)) {
 		const element = document.createElement('span');
 		element.className = 'dve-print-picture';
@@ -186,7 +222,7 @@ export function pictureElement(
 			element.setAttribute('aria-label', object.altText);
 		}
 		element.style.transform = pictureTransformCss(object.transform);
-		if (object.shadow) element.style.filter = pictureShadowCss(object.shadow);
+		if (shadow && !shadow.extent) element.style.filter = pictureShadowCss(shadow);
 		element.append(pictureSvg(document, object.pictureFill, url, object.widthPx, object.heightPx));
 		return element;
 	}
@@ -200,7 +236,7 @@ export function pictureElement(
 	element.style.width = `${object.widthPx}px`;
 	element.style.height = `${object.heightPx}px`;
 	element.style.transform = pictureTransformCss(object.transform);
-	if (object.shadow) element.style.filter = pictureShadowCss(object.shadow);
+	if (shadow && !shadow.extent) element.style.filter = pictureShadowCss(shadow);
 	return element;
 }
 import { pictureTransformCss } from './picture-transform';

@@ -69,6 +69,36 @@ describe('pictureElement drawing shapes', () => {
 	});
 });
 
+it('places a scaled shadow behind a picture without changing the picture box', () => {
+	const picture = pictureElement(
+		{
+			partName: 'word/media/image.png',
+			contentType: 'image/png',
+			altText: 'A chart screenshot',
+			widthPx: 100,
+			heightPx: 50,
+			shadow: {
+				color: '000000',
+				opacity: 0.5,
+				blur: 0,
+				dx: -10,
+				dy: 5,
+				extent: { widthPx: 200, heightPx: 75 },
+			},
+		},
+		() => 'blob:attachment',
+	);
+	const silhouette = picture.querySelector<HTMLElement>('[aria-hidden="true"]');
+	expect(silhouette?.style).toMatchObject({
+		left: '-10px',
+		top: '5px',
+		width: '200px',
+		height: '75px',
+	});
+	expect(picture.style).toMatchObject({ width: '100px', height: '50px' });
+	expect(picture.lastElementChild?.getAttribute('alt')).toBe('A chart screenshot');
+});
+
 describe('pictureElement horizontal line', () => {
 	it('draws the rule 2.5 pt above the bottom of its room, in the line colour', () => {
 		const element = pictureElement(
