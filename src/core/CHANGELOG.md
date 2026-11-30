@@ -3,6 +3,31 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.8.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.8.0) - 2026-11-30
+
+### Features
+
+- **pdf:** Add archive profiles and headless office exports ([49aa7ae](https://github.com/ChristopherVR/ooxml/commit/49aa7aef89a4d70ffdc0b62065568aa4099534d9))
+
+### Bug Fixes
+
+- **docx:** Split single-column footnotes in compatibility mode 15 ([7829f7b](https://github.com/ChristopherVR/ooxml/commit/7829f7bf951474f6e0965958f749f4e493ff3b9d))
+- **pdf:** Cache embedded font rankings for each style ([681db3e](https://github.com/ChristopherVR/ooxml/commit/681db3eb85357d1effb0397835caee9fb15c5f1d))
+- **docx:** Reuse the loaded document DOM on the first edit save ([eee6050](https://github.com/ChristopherVR/ooxml/commit/eee605093ee3936d0936d938ed0aeea91d260452))
+- **pptx:** Encode angle brackets in print font styles ([575e2d6](https://github.com/ChristopherVR/ooxml/commit/575e2d6a494e90d2667d071025e3710dc8f1ce60))
+- **docx:** Render automatic colours and missing PDF pictures ([31444f8](https://github.com/ChristopherVR/ooxml/commit/31444f83da6e7b85d5b0189d553a437e1ddba8bd))
+- **pptx:** Preserve standalone svg placeholder markup ([9e22913](https://github.com/ChristopherVR/ooxml/commit/9e22913083e68afb003ced66dcd4ce328361e3d1))
+- **xlsx:** Paginate print area scoped manual breaks ([e48db88](https://github.com/ChristopherVR/ooxml/commit/e48db882eadc4494da2df6923afbc29cf57ba996))
+- **pptx:** Resolve shared xml before building ([0c043c4](https://github.com/ChristopherVR/ooxml/commit/0c043c48b940c7949449267a206d3e9c72f0b41e))
+
+### Performance
+
+- **core:** Optimize XML, OPC, DrawingML, color, geometry, and chart hot paths ([cc24fff](https://github.com/ChristopherVR/ooxml/commit/cc24fff4d242555ea9955281c70ae2fe70f7a9b0))
+- **pptx:** Speed up deck loading, incremental saving, and slide rendering ([9714b80](https://github.com/ChristopherVR/ooxml/commit/9714b807d107945266abf6dd92687d97d2fac101))
+- **xlsx:** Optimize formula recalculation, undo cloning, save/load, layout, and grid rendering ([0e17e2e](https://github.com/ChristopherVR/ooxml/commit/0e17e2e0bf879e210e21225c9767ea21157289ce))
+- **visio:** Speed up line-jump routing, ShapeSheet formulas, VSDX editing/parsing, and SVG rendering ([e2af370](https://github.com/ChristopherVR/ooxml/commit/e2af3702bc9b6c46ed747b90ddd421acbb6c957c))
+- **docx:** Accelerate load/save, text layout, incremental table pagination, and text measurement ([df816d1](https://github.com/ChristopherVR/ooxml/commit/df816d116bc63b992f51bfafc3a4419c36a72e58))
+
 ## [2.7.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.7.0) - 2026-11-29
 
 ### Features

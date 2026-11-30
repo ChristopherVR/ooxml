@@ -3,6 +3,24 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.8.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.8.0) - 2026-11-30
+
+### Features
+
+- **docx:** Expose the tracked changes display mode ([70ffc85](https://github.com/ChristopherVR/ooxml/commit/70ffc85e7f48283fa6d3907a3f2725a7f27c3347))
+
+### Bug Fixes
+
+- **pptx:** Encode angle brackets in print font styles ([575e2d6](https://github.com/ChristopherVR/ooxml/commit/575e2d6a494e90d2667d071025e3710dc8f1ce60))
+- **docx:** Render automatic colours and missing PDF pictures ([31444f8](https://github.com/ChristopherVR/ooxml/commit/31444f83da6e7b85d5b0189d553a437e1ddba8bd))
+
+### Performance
+
+- **pptx:** Speed up deck loading, incremental saving, and slide rendering ([9714b80](https://github.com/ChristopherVR/ooxml/commit/9714b807d107945266abf6dd92687d97d2fac101))
+- **xlsx:** Optimize formula recalculation, undo cloning, save/load, layout, and grid rendering ([0e17e2e](https://github.com/ChristopherVR/ooxml/commit/0e17e2e0bf879e210e21225c9767ea21157289ce))
+- **visio:** Speed up line-jump routing, ShapeSheet formulas, VSDX editing/parsing, and SVG rendering ([e2af370](https://github.com/ChristopherVR/ooxml/commit/e2af3702bc9b6c46ed747b90ddd421acbb6c957c))
+- **docx:** Accelerate load/save, text layout, incremental table pagination, and text measurement ([df816d1](https://github.com/ChristopherVR/ooxml/commit/df816d116bc63b992f51bfafc3a4419c36a72e58))
+
 ## [2.7.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.7.0) - 2026-11-29
 
 ### Features

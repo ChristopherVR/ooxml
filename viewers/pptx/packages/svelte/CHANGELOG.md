@@ -3,6 +3,22 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.5.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-svelte-viewer@5.5.0) - 2026-11-30
+
+### Features
+
+- **pdf:** Add archive profiles and headless office exports ([49aa7ae](https://github.com/ChristopherVR/ooxml/commit/49aa7aef89a4d70ffdc0b62065568aa4099534d9))
+
+### Bug Fixes
+
+- **docx:** Render automatic colours and missing PDF pictures ([31444f8](https://github.com/ChristopherVR/ooxml/commit/31444f83da6e7b85d5b0189d553a437e1ddba8bd))
+- **pptx:** Preserve standalone svg placeholder markup ([9e22913](https://github.com/ChristopherVR/ooxml/commit/9e22913083e68afb003ced66dcd4ce328361e3d1))
+
+### Performance
+
+- **core:** Optimize XML, OPC, DrawingML, color, geometry, and chart hot paths ([cc24fff](https://github.com/ChristopherVR/ooxml/commit/cc24fff4d242555ea9955281c70ae2fe70f7a9b0))
+- **pptx:** Speed up deck loading, incremental saving, and slide rendering ([9714b80](https://github.com/ChristopherVR/ooxml/commit/9714b807d107945266abf6dd92687d97d2fac101))
+
 ## [5.4.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-svelte-viewer@5.4.0) - 2026-11-29
 
 ### Features

@@ -4,6 +4,14 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-11-30
+
+_Releases: docx-react-viewer@2.3.0, docx-vue-viewer@2.3.0, docx-angular-viewer@2.3.0, docx-svelte-viewer@2.3.0, docx-solid-viewer@2.3.0, docx-vanilla-viewer@2.3.0_
+
+### Features
+
+- **docx:** Expose the tracked changes display mode ([70ffc85](https://github.com/ChristopherVR/ooxml/commit/70ffc85e7f48283fa6d3907a3f2725a7f27c3347))
+
 ## 2026-11-29
 
 _Releases: docx-react-viewer@2.2.0, docx-vue-viewer@2.2.0, docx-angular-viewer@2.2.0, docx-svelte-viewer@2.2.0, docx-solid-viewer@2.2.0, docx-vanilla-viewer@2.2.0_

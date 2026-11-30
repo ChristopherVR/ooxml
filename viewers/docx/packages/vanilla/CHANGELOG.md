@@ -3,6 +3,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.3.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-vanilla-viewer@2.3.0) - 2026-11-30
+
+### Features
+
+- **docx:** Expose the tracked changes display mode ([70ffc85](https://github.com/ChristopherVR/ooxml/commit/70ffc85e7f48283fa6d3907a3f2725a7f27c3347))
+
 ## [2.2.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-vanilla-viewer@2.2.0) - 2026-11-29
 
 ### Features
