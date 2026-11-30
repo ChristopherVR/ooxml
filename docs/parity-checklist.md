@@ -510,7 +510,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Headless PDF/A export accepts an explicit part and level, with PDF/A-3 associated
       files and XMP extension descriptions (#486).
 - [x] **P1** Word PDF export resolves direct automatic text and list-marker colour, includes
-      large PNG and JPEG pictures within export bounds, and draws supported EMF images (#489, #490, #491).
+      large PNG and JPEG pictures within export bounds, and draws supported EMF images, including
+      cached previews of linked OLE objects (#489, #490, #491).
 - [x] **P2** Compare headless export with Word on a pinned public DOCX sample. The comparison
       records page count, word sequences per line, and pixel differences (#492).
 - [ ] **P2** Record the public corpus reference PDFs on an isolated Word runner and compare

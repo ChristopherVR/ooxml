@@ -14,3 +14,9 @@ export function imageContentType(partName: string): string {
 	};
 	return (extension && known[extension]) || 'application/octet-stream';
 }
+
+export function isEmfPicture(partName: string, contentType = ''): boolean {
+	return (
+		/^(?:image\/(?:x-)?emf|application\/x-emf)$/i.test(contentType) || /\.emf$/i.test(partName)
+	);
+}

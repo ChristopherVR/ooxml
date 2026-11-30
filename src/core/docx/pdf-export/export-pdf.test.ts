@@ -4,6 +4,7 @@ import { deflateSync, inflateSync } from 'node:zlib';
 import JSZip from 'jszip';
 import { loadDocx, saveDocx } from '../index';
 import { createFakeMeasurer } from '../layout/index';
+import { expectParagraph } from '../test-support/access';
 import { describe, expect, it } from 'vitest';
 import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
 import { exportDocxPdf } from './export-pdf';
@@ -97,6 +98,43 @@ describe('exportDocxPdf', () => {
 		expect(content).toContain('0.27451 0.509804 0.705882 rg');
 		expect(content).toContain('400 300 l');
 		expect(report.omitted).toEqual([]);
+	});
+
+	it('paints the cached EMF preview of a linked OLE object (#491)', async () => {
+		const { media } = await issueDocument('picture-emf');
+		const preview = media?.get('word/media/image1.emf');
+		if (!preview) throw new Error('The reporter fixture has no EMF preview');
+		const linked = await docx(
+			`<w:p>
+				<w:r><w:fldChar w:fldCharType="begin"/></w:r>
+				<w:r><w:instrText> LINK Excel.Sheet.12 "missing.xlsx" "Sheet1!R1C1" </w:instrText></w:r>
+				<w:r><w:fldChar w:fldCharType="separate"/></w:r>
+				<w:r><w:object xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+					<v:shape id="preview" style="width:180pt;height:135pt"><v:imagedata r:id="previewImage"/></v:shape>
+					<o:OLEObject Type="Link" ProgID="Excel.Sheet.12" ShapeID="preview" r:id="linkedWorkbook"/>
+				</w:object></w:r>
+				<w:r><w:fldChar w:fldCharType="end"/></w:r>
+			</w:p>`,
+			{
+				'[Content_Types].xml':
+					'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="emf" ContentType="image/x-emf"/></Types>',
+				'word/media/image1.emf': preview,
+			},
+			`<Relationship Id="previewImage" Type="${R}/image" Target="media/image1.emf"/>
+			 <Relationship Id="linkedWorkbook" Type="${R}/oleObject" TargetMode="External" Target="file:///missing/source.xlsx"/>`,
+		);
+		expectParagraph(linked.model.blocks[0]).runs.push({ text: 'After the linked picture' });
+		const saved = await linked.save();
+		const relationships = (await JSZip.loadAsync(saved)).file('word/_rels/document.xml.rels');
+		expect(await relationships?.async('string')).toContain('file:///missing/source.xlsx');
+		for (const { model, media } of [linked, await loadDocx(saved)]) {
+			const { bytes, report } = await exportDocxPdf(model, { measurer, ...(media && { media }) });
+			const { raw, content } = inspect(bytes);
+			expect(raw).not.toContain('/Subtype /Image');
+			expect(content).toMatch(/240 180 re\nW n/);
+			expect(content).toContain('0.27451 0.509804 0.705882 rg');
+			expect(report.omitted).toEqual([]);
+		}
 	});
 
 	it('paints the six block, row and cell tags in the Word tag colours', async () => {

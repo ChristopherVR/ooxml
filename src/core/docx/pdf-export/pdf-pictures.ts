@@ -5,6 +5,7 @@
  * go to `drawings` (`pdf-drawings.ts`). DOM-free.
  */
 import { RASTER_IMAGE_LIMITS } from '../../drawingml/index';
+import { isEmfPicture } from '../../drawingml/image-content-type';
 import type { LayoutObject } from '../layout/index';
 import { drawBlurredSilhouette } from '../../pdf/write/pdf-blur-mask';
 import { WASHOUT_LUMINANCE } from '../picture-watermark';
@@ -112,8 +113,7 @@ export class DocxPdfPictures {
 			const bytes = this.#bytes(picture.partName);
 			const metafile =
 				bytes &&
-				(/^(?:image\/(?:x-)?emf|application\/x-emf)$/i.test(picture.contentType) ||
-					/\.emf$/i.test(picture.partName)) &&
+				isEmfPicture(picture.partName, picture.contentType) &&
 				(await this.drawings?.prepareMetafile(picture.partName, bytes));
 			this.#resources.set(
 				picture.partName,

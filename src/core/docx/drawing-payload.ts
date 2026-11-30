@@ -1,3 +1,4 @@
+import { imageContentType, isEmfPicture } from '../drawingml/image-content-type';
 import { MODEL3D_REL, MODEL3D_URI } from '../drawingml/model3d';
 import { RELATIONSHIP_TYPES } from '../opc/index';
 import { NS, first as firstChild } from '../xml/index';
@@ -22,11 +23,14 @@ function partFor(
 
 function previewFor(
 	context: DrawingContext,
-	relId?: string,
+	relId: string | undefined,
+	kind: 'model3d' | 'ole',
 ): Pick<InlineImage, 'relId' | 'partName' | 'contentType'> | undefined {
 	const partName = partFor(context, relId, RELATIONSHIP_TYPES.image);
 	if (!partName || !relId) return undefined;
 	const contentType = contentTypeForPart(context.contentTypes, partName)?.toLowerCase();
+	if (kind === 'ole' && isEmfPicture(partName, contentType))
+		return { relId, partName, contentType: contentType ?? imageContentType(partName) };
 	if (!contentType || !/^image\/(png|jpeg|gif|bmp|webp)$/.test(contentType)) return undefined;
 	return { relId, partName, contentType };
 }
@@ -41,7 +45,7 @@ export function model3dDrawing(
 	const partName = partFor(context, relId, MODEL3D_REL);
 	const raster = firstChild(model, 'raster', MODEL3D_URI);
 	const blip = firstChild(raster, 'blip', MODEL3D_URI);
-	const preview = previewFor(context, getR(blip, 'embed'));
+	const preview = previewFor(context, getR(blip, 'embed'), 'model3d');
 	return {
 		...(preview ?? {
 			relId: relId ?? '',
@@ -71,7 +75,7 @@ export function parseOleDrawing(node: XmlElement, context: DrawingContext): Inli
 			? { kind: 'officePackage', partName, progId }
 			: undefined;
 	const imagedata = firstChild(shape, 'imagedata', VML_NS);
-	const preview = previewFor(context, getR(imagedata, 'id'));
+	const preview = previewFor(context, getR(imagedata, 'id'), 'ole');
 	const style = shape?.getAttribute('style') ?? '';
 	const title = shape?.getAttribute('alt') || imagedata?.getAttributeNS(OFFICE_VML_NS, 'title');
 	return {
