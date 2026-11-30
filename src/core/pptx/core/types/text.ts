@@ -144,7 +144,8 @@ export interface TextStyle {
 	 */
 	resolvedBodyProperties?: TextStyle;
 	fontFamily?: string | undefined;
-	fontSize?: number | undefined; // in points
+	/** CSS pixels at 96 DPI. The OOXML reader converts the authored point size. */
+	fontSize?: number | undefined;
 	/** When true, some form of autofit is in effect; see {@link autoFitMode} for which. */
 	autoFit?: boolean;
 	/** Explicit autofit mode from OOXML body properties.

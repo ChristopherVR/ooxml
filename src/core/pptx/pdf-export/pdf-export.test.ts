@@ -43,7 +43,7 @@ it('writes deck-sized selectable pages, bookmarks, and internal shape links', as
 	expect(report.omitted).toEqual([]);
 	expect(page).toMatchObject({ width: 720, height: 405 });
 	expect(page.spans.map((span) => span.text).join('')).toBe('First slide');
-	expect(page.spans[0]?.fontSize).toBeCloseTo(24);
+	expect(page.spans[0]?.fontSize).toBeCloseTo(18);
 	expect(page.links[0]).toMatchObject({ page: 1 });
 	expect(pdf.outline.map((item) => item.title)).toEqual(['First slide', 'Third slide']);
 	expect(

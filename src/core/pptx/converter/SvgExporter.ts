@@ -45,11 +45,11 @@ export interface SvgExportOptions {
 	defaultFontFamily?: string;
 	/** Omit the slide background for a transparent Zoom preview. */
 	transparentBackground?: boolean;
-	/** Default font size in points when the element does not specify one. */
+	/** Default font size in CSS pixels when the element does not specify one. */
 	defaultFontSize?: number;
 	/** Optional host font metrics. Headless exports fall back to measured font tables. */
 	measureText?: SvgTextMeasurer;
-	/** Convert text box font sizes from points to CSS pixels for a physical-size export. */
+	/** Apply text box insets and shrink-to-fit for a physical-size export. */
 	physicalTextSize?: boolean;
 	/** Resolve an authored text field using the context of this slide. */
 	fieldText?: (segment: TextSegment) => string;
@@ -181,8 +181,7 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 	const style = el.textStyle;
 	const fontFamily = style?.fontFamily ?? defaults.defaultFontFamily;
 	const fitted = defaults.physicalTextSize && style?.autoFitMode === 'normal';
-	const fitScale = fitted ? (style.autoFitFontScale ?? 1) : 1;
-	const fontScale = fitScale * (defaults.physicalTextSize ? 96 / 72 : 1);
+	const fontScale = fitted ? (style.autoFitFontScale ?? 1) : 1;
 	const fontSize = (style?.fontSize ?? defaults.defaultFontSize) * fontScale;
 	const color = style?.color ?? '#000000';
 	const align = style?.align ?? 'left';
