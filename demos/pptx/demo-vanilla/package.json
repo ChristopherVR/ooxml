@@ -10,9 +10,9 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
-		"@ai-sdk/openai-compatible": "^3.0.94",
-		"ai": "^7.0.179",
-		"emf-converter": "5.0.1",
+		"@ai-sdk/openai-compatible": "^3.0.96",
+		"ai": "^7.0.183",
+		"emf-converter": "5.0.2",
 		"fast-xml-parser": "^5.12.1",
 		"jszip": "^3.10.2",
 		"ooxml-demo-onedrive": "workspace:*",
@@ -29,7 +29,7 @@
 		"pptx-viewer-shared": "workspace:*",
 		"tailwindcss": "^4.3.5",
 		"typescript": "^7.0.2",
-		"vite": "^8.3.8",
+		"vite": "^8.4.0",
 		"vitest": "^5.1.1",
 		"y-protocols": "^1.0.7"
 	}
