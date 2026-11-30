@@ -9,7 +9,13 @@
  * typically 960 x 540 px in the viewer's coordinate space).
  */
 
-import type { PptxElement, PptxSmartArtNode, PptxTableCell, PptxTableRow } from 'ooxml-core/pptx';
+import type {
+	PptxElement,
+	PptxSmartArtNode,
+	PptxTableCell,
+	PptxTableRow,
+	TextPptxElement,
+} from 'ooxml-core/pptx';
 import { DEFAULT_POWERPOINT_TABLE_STYLE_ID } from 'ooxml-core/pptx';
 
 import { substituteFieldText } from './text-field-substitution';
@@ -109,7 +115,7 @@ export function newFieldElement(
  * @param x - Left position in pixels (default: 100).
  * @param y - Top position in pixels (default: 100).
  */
-export function newTextElement(x: number = DEFAULT_X, y: number = DEFAULT_Y): PptxElement {
+export function newTextElement(x: number = DEFAULT_X, y: number = DEFAULT_Y): TextPptxElement {
 	return {
 		type: 'text',
 		id: '',
@@ -123,7 +129,17 @@ export function newTextElement(x: number = DEFAULT_X, y: number = DEFAULT_Y): Pp
 			color: '#000000',
 			fontSize: 18,
 		},
-	} as PptxElement;
+	};
+}
+
+/** Insert a blank text box and open the inline editor once its ID exists. */
+export function insertTextBoxForEditing(
+	element: TextPptxElement,
+	insert: (element: TextPptxElement) => string | null | undefined,
+	enterInlineEdit?: (id: string) => void,
+): void {
+	const id = insert({ ...element, text: '', textSegments: [] });
+	if (id) enterInlineEdit?.(id);
 }
 
 /**

@@ -24,8 +24,8 @@ afterEach(() => {
 	cleanup = undefined;
 });
 
-function makeEditor(editable = true): EditorState {
-	const editor = new EditorState({ getCurrent: () => 0, getHandler: () => null });
+function makeEditor(editable = true, enterInlineEdit = vi.fn()): EditorState {
+	const editor = new EditorState({ getCurrent: () => 0, getHandler: () => null, enterInlineEdit });
 	editor.editable = editable;
 	editor.setSlides([{ id: 's1', rId: 'rId1', slideNumber: 1, elements: [] }]);
 	return editor;
@@ -88,12 +88,17 @@ describe('insertTab slide templates', () => {
 
 describe('insertTab', () => {
 	it('inserts a text box and a 3x3 table from the shared commands', () => {
-		const editor = makeEditor();
+		const enterInlineEdit = vi.fn();
+		const editor = makeEditor(true, enterInlineEdit);
 		const target = mountTab(editor);
 		control(target, 'insert.text.textBox').click();
+		const textBox = editor.slides[0]?.elements[0];
+		expect(textBox).toMatchObject({ type: 'text', text: '', textSegments: [] });
+		expect(editor.selectedElementId).toBe(textBox?.id);
 		pickItem(target, 'insert.tables.table', 'insertTable');
 		flushSync();
 		expect(editor.slides[0]?.elements.map((el) => el.type)).toStrictEqual(['text', 'table']);
+		expect(enterInlineEdit).toHaveBeenCalledExactlyOnceWith(textBox?.id);
 	});
 
 	it('inserts the staged shape and chart, keeping the picked types', () => {

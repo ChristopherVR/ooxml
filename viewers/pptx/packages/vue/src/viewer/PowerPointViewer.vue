@@ -833,6 +833,7 @@ const drag = useElementDrag({
 const insertion = useElementInsertion({
 	canvasSize,
 	ops,
+	enterInlineEdit: inlineEdit.enterInlineEdit,
 	selectedElementIds,
 	slides,
 	activeSlideIndex,

@@ -41,12 +41,7 @@ import type {
 } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 
-import {
-	newChartElement,
-	newPresetShapeElement,
-	newTableElement,
-	newTextElement,
-} from './editor-insert';
+import { newChartElement, newPresetShapeElement, newTableElement } from './editor-insert';
 import { EditorStateService } from './editor-state.service';
 import { LoadContentService } from './load-content.service';
 import { OutlineAuthoringService } from './outline-authoring.service';
@@ -54,6 +49,7 @@ import { RibbonInsertFieldsComponent } from './ribbon-insert-fields.component';
 import { imageDimensions, pickFile, readAsDataUrl } from './ribbon-insert-file-picker';
 import { visibleFreeformTools } from './ribbon-insert-freeform';
 import { layoutOptionsFrom } from './ribbon-layout-options';
+import { ViewerCanvasEditingService } from './viewer-canvas-editing.service';
 import { injectResolvedCustomization } from './viewer-customization.service';
 import { ViewerDialogsService } from './viewer-dialogs.service';
 
@@ -79,6 +75,7 @@ import { ViewerDialogsService } from './viewer-dialogs.service';
 })
 export class RibbonInsertSectionComponent {
 	private readonly editor = inject(EditorStateService);
+	private readonly canvasEditing = inject(ViewerCanvasEditingService);
 	private readonly translate = inject(TranslateService);
 	private readonly dialogs = inject(ViewerDialogsService);
 	private readonly outline = inject(OutlineAuthoringService, { optional: true });
@@ -159,7 +156,7 @@ export class RibbonInsertSectionComponent {
 		switch (intent.kind) {
 			case 'command': {
 				const commands = {
-					textBox: () => this.editor.addElement(this.slideIndex(), newTextElement()),
+					textBox: () => this.canvasEditing.insertTextBox(),
 					table: () => this.editor.addElement(this.slideIndex(), newTableElement()),
 					image: () => this.insertImage(),
 					media: () => this.insertMedia(),

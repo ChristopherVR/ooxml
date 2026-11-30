@@ -1,4 +1,4 @@
-import { createDefaultChartElement, newTableElement } from 'ooxml-ui/pptx';
+import { createDefaultChartElement, insertTextBoxForEditing, newTableElement } from 'ooxml-ui/pptx';
 import type { BuildingBlockResult, InsertChartKind, InsertChartOptions } from 'ooxml-ui/pptx';
 /**
  * useInsertElements: Handlers for inserting new elements (text, shape,
@@ -8,7 +8,6 @@ import type { BuildingBlockResult, InsertChartKind, InsertChartOptions } from 'o
 import type {
 	PptxElement,
 	PptxSlide,
-	TextPptxElement,
 	ShapePptxElement,
 	InkPptxElement,
 	SmartArtLayout,
@@ -32,6 +31,7 @@ export interface UseInsertElementsInput {
 	selectedElements: PptxElement[];
 	ops: ElementOperations;
 	history: EditorHistoryResult;
+	enterInlineEdit: (id: string) => void;
 }
 
 export interface InsertElementHandlers {
@@ -66,6 +66,7 @@ export function useInsertElements(input: UseInsertElementsInput): InsertElementH
 		selectedElements,
 		ops,
 		history,
+		enterInlineEdit,
 	} = input;
 
 	const addElement = (element: PptxElement) => {
@@ -76,22 +77,27 @@ export function useInsertElements(input: UseInsertElementsInput): InsertElementH
 		);
 		ops.applySelection(element.id, [element.id]);
 		history.markDirty();
+		return element.id;
 	};
 
 	const handleAddTextBox = () => {
 		if (!activeSlide) {
 			return;
 		}
-		addElement({
-			id: generateElementId(),
-			type: 'text',
-			x: 100,
-			y: 100,
-			width: 300,
-			height: 60,
-			text: '',
-			textStyle: { fontSize: DEFAULT_TEXT_FONT_SIZE },
-		} as TextPptxElement);
+		insertTextBoxForEditing(
+			{
+				id: generateElementId(),
+				type: 'text',
+				x: 100,
+				y: 100,
+				width: 300,
+				height: 60,
+				text: '',
+				textStyle: { fontSize: DEFAULT_TEXT_FONT_SIZE },
+			},
+			addElement,
+			enterInlineEdit,
+		);
 	};
 
 	const handleAddShape = (shapeType = newShapeType) => {

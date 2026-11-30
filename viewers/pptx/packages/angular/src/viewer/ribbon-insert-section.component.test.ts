@@ -6,15 +6,30 @@
 import { Injector, runInInjectionContext, signal } from '@angular/core';
 import type { InputSignal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
+import { CollaborationService } from './collaboration.service';
 import { EditorStateService } from './editor-state.service';
 import { LoadContentService } from './load-content.service';
 import { RibbonInsertSectionComponent } from './ribbon-insert-section.component';
+import { ViewerCanvasEditingService } from './viewer-canvas-editing.service';
 import { ViewerDialogsService } from './viewer-dialogs.service';
+import { ViewerFormatPainterService } from './viewer-format-painter.service';
 
 function create(hasSelection = false) {
-	const addElement = vi.fn();
+	const slide: PptxSlide = {
+		id: 's1',
+		rId: 'rId1',
+		layoutPath: 'l2.xml',
+		slideNumber: 1,
+		elements: [],
+	};
+	const addElement = vi.fn((_index: number, element: PptxElement) => {
+		const id = `element-${slide.elements.length}`;
+		slide.elements.push({ ...element, id });
+		return id;
+	});
 	const addSlide = vi.fn();
 	const showHeaderFooter = { set: vi.fn() };
 	const masters = [
@@ -25,27 +40,35 @@ function create(hasSelection = false) {
 			],
 		},
 	];
-	const section = runInInjectionContext(
-		Injector.create({
-			providers: [
-				{
-					provide: EditorStateService,
-					useValue: {
-						addElement,
-						addSlide,
-						hasSelection: () => hasSelection,
-						slides: () => [{ layoutPath: 'l2.xml' }],
-					},
+	const injector = Injector.create({
+		providers: [
+			{
+				provide: EditorStateService,
+				useValue: {
+					addElement,
+					addSlide,
+					hasSelection: () => hasSelection,
+					slides: () => [slide],
 				},
-				{ provide: LoadContentService, useValue: { slideMasters: () => masters } },
-				{ provide: TranslateService, useValue: { instant: (key: string) => key } },
-				{ provide: ViewerDialogsService, useValue: { showHeaderFooter } },
-			],
-		}),
-		() => new RibbonInsertSectionComponent(),
-	);
+			},
+			{ provide: LoadContentService, useValue: { slideMasters: () => masters } },
+			{ provide: TranslateService, useValue: { instant: (key: string) => key } },
+			{ provide: ViewerDialogsService, useValue: { showHeaderFooter } },
+			{ provide: ViewerCanvasEditingService, useFactory: () => new ViewerCanvasEditingService() },
+			{ provide: ViewerFormatPainterService, useValue: {} },
+			{ provide: CollaborationService, useValue: {} },
+		],
+	});
+	const canvasEditing = injector.get(ViewerCanvasEditingService);
+	canvasEditing.bind({
+		canEdit: () => true,
+		activeSlide: () => slide,
+		activeSlideIndex: () => 0,
+		activeTemplateElements: () => [],
+	});
+	const section = runInInjectionContext(injector, () => new RibbonInsertSectionComponent());
 	Object.assign(section, { canEdit: signal(true) as unknown as InputSignal<boolean> });
-	return { section, addElement, addSlide, showHeaderFooter };
+	return { section, addElement, addSlide, showHeaderFooter, canvasEditing, slide };
 }
 const intent = (detail: unknown) => new CustomEvent('insert-request', { detail });
 const request = (section: RibbonInsertSectionComponent, detail: unknown) =>
@@ -53,11 +76,15 @@ const request = (section: RibbonInsertSectionComponent, detail: unknown) =>
 
 describe('ribbonInsertSectionComponent', () => {
 	it('inserts text boxes, tables, the staged shape and the chart through the editor', () => {
-		const { section, addElement } = create();
+		const { section, addElement, canvasEditing, slide } = create();
 		request(section, { kind: 'command', value: 'textBox' });
+		const inserted = slide.elements[0];
+		expect(inserted).toMatchObject({ type: 'text', text: '', textSegments: [] });
+		expect(canvasEditing.editingId()).toBe(inserted?.id);
 		request(section, { kind: 'command', value: 'table' });
 		request(section, { kind: 'shape', value: 'star5' });
 		request(section, { kind: 'chart', value: 'pie' });
+		expect(canvasEditing.editingId()).toBe(inserted?.id);
 		expect(addElement.mock.calls.map(([slide, element]) => [slide, element.type])).toStrictEqual([
 			[0, 'text'],
 			[0, 'table'],

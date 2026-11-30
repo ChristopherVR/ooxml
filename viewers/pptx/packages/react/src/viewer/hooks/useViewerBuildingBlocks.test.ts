@@ -496,6 +496,7 @@ describe('useViewerBuildingBlocks', () => {
 		const added = handle.current?.getElements().at(-1);
 		expect(added?.type).toBe('text');
 		expect(handle.current?.getSelectedElementIds()).toStrictEqual([added?.id]);
+		expect(latest?.canvasProps.inlineEditingElementId).toBe(added?.id);
 		await flushUntil(() => handle.current?.canUndo() === true);
 		expect(handle.current?.canUndo()).toBeTruthy();
 	}, 15_000);

@@ -246,6 +246,10 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 		setHandler: deps.setHandler,
 		getUserName: deps.getUserName,
 		getListConversionScope: deps.getListConversionScope,
+		enterInlineEdit: (id) => {
+			interactions.closeInline(true);
+			interactions.openInlineEdit(id);
+		},
 	});
 	const findReplaceActions = createFindReplaceActions({ store, ops });
 

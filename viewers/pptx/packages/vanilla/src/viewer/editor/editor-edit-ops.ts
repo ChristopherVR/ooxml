@@ -5,6 +5,7 @@ import {
 	cropResetPatch,
 	DEFAULT_INSERT_CHART_KIND,
 	imageResetPatch,
+	insertTextBoxForEditing,
 	isElementIdInteractive,
 	shapeFillChange,
 	strokeColorChange,
@@ -180,6 +181,7 @@ export interface EditActionsDeps {
 	getTranslator(): Translator;
 	store: Store<ViewerState>;
 	ops: EditorOps;
+	enterInlineEdit?: (id: string) => void;
 	/** Live handler getter (deck-level theme apply); null before a load. */
 	getHandler(): PptxHandler | null;
 	/** See `MasterViewCrudActionsDeps.setHandler`. */
@@ -201,7 +203,7 @@ export function createEditActions(deps: EditActionsDeps): EditActions {
 	const deckActions = createDeckActions({ store, ops, getHandler: deps.getHandler });
 
 	/** Append a freshly-built element to the current slide, selected. */
-	const insertElement = (element: PptxElement | null): void => {
+	const insertElement = (element: PptxElement | null): string | undefined => {
 		if (!element) {
 			return;
 		}
@@ -216,6 +218,7 @@ export function createEditActions(deps: EditActionsDeps): EditActions {
 			selectedElementIds: [element.id],
 		});
 		ops.commitChange();
+		return element.id;
 	};
 
 	return {
@@ -324,7 +327,12 @@ export function createEditActions(deps: EditActionsDeps): EditActions {
 			if (!state.slides[state.currentSlide]) {
 				return;
 			}
-			insertElement(buildInsertElement(kind, state.canvasSize, shapeType, tableSize));
+			const element = buildInsertElement(kind, state.canvasSize, shapeType, tableSize);
+			if (element.type === 'text') {
+				insertTextBoxForEditing(element, insertElement, deps.enterInlineEdit);
+			} else {
+				insertElement(element);
+			}
 		},
 		async insertImage() {
 			const state = store.get();

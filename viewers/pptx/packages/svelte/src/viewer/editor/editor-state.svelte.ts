@@ -13,8 +13,10 @@ import type {
 import {
 	canInteractWithElement,
 	describeFontEmbedding,
+	insertTextBoxForEditing,
 	isElementIdInteractive,
 	mergeHostFontFamilies,
+	newTextElement,
 	pushRecentColor,
 	slideSpaceElement,
 	slideSpaceMembers,
@@ -87,6 +89,7 @@ import { TableCellSelection } from './table-cell-selection.svelte';
 export interface EditorStateDeps {
 	getCurrent(): number;
 	getHandler(): PptxHandler | null;
+	enterInlineEdit?: (id: string) => void;
 	/**
 	 * The `p:sldSz` a save should write, resolved from the viewer's EMU slide
 	 * size and its pixel canvas by the shared `resolveSlideSizeSelection`.
@@ -628,6 +631,8 @@ export class EditorState {
 			| ((element: PptxElement, snapshot?: InlineTextEditSnapshot) => Partial<PptxElement>),
 	): void => this.elementOps.patchSelected(patch);
 	insertElement = (element: PptxElement): string | null => this.elementOps.insertElement(element);
+	insertTextBox = (): void =>
+		insertTextBoxForEditing(newTextElement(), this.insertElement, this.#deps.enterInlineEdit);
 	reorderSelected = (direction: ZOrderDirection): void =>
 		this.elementOps.reorderSelected(direction);
 	nudgeSelected = (dx: number, dy: number): void => this.elementOps.nudgeSelected(dx, dy);

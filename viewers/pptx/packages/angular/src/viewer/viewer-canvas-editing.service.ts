@@ -18,6 +18,8 @@ import { inject, Injectable, signal } from '@angular/core';
 import {
 	buildInlineTextCommitPatch,
 	getCellText,
+	insertTextBoxForEditing,
+	newTextElement,
 	overlayInlineTextSnapshot,
 	reportInlineTextDraft,
 	slideSpaceElement,
@@ -196,6 +198,16 @@ export class ViewerCanvasEditingService {
 		}
 		this.inlineSlideId = host.activeSlide()?.id;
 		this.editingId.set(id);
+	}
+
+	insertTextBox(): void {
+		const host = this.requireHost();
+		if (!host.canEdit()) return;
+		insertTextBoxForEditing(
+			newTextElement(),
+			(element) => this.editor.addElement(host.activeSlideIndex(), element),
+			(id) => this.onTextEditStart(id),
+		);
 	}
 
 	/** Apply a Ctrl/Cmd+B/I/U toggle from the inline editor (undoable). */

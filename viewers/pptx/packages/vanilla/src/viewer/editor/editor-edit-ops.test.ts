@@ -40,6 +40,7 @@ function setup(overrides: Partial<ViewerState> = {}) {
 		...overrides,
 	});
 	const ops = createEditorOps({ store, getHandler: () => null, onHistoryChange: vi.fn() });
+	const enterInlineEdit = vi.fn();
 	const actions = createEditActions({
 		doc: document,
 		getTranslator: () => createTranslator(),
@@ -47,8 +48,9 @@ function setup(overrides: Partial<ViewerState> = {}) {
 		ops,
 		getHandler: () => null,
 		setHandler: () => {},
+		enterInlineEdit,
 	});
-	return { store, ops, actions };
+	return { store, ops, actions, enterInlineEdit };
 }
 
 function elementById(
@@ -57,6 +59,16 @@ function elementById(
 ): PptxElement | undefined {
 	return store.get().slides[0].elements.find((e) => e.id === id);
 }
+
+it('opens inline editing on an inserted blank text box only', () => {
+	const { store, actions, enterInlineEdit } = setup();
+	actions.insert('text');
+	const element = store.get().slides[0].elements.at(-1);
+	expect(element).toMatchObject({ type: 'text', text: '', textSegments: [] });
+	expect(store.get().selectedElementId).toBe(element?.id);
+	actions.insert('table');
+	expect(enterInlineEdit).toHaveBeenCalledExactlyOnceWith(element?.id);
+});
 
 describe('createEditActions formatting', () => {
 	it('records one semantic list command and restores markers and body through undo/redo', () => {

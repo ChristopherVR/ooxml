@@ -40,7 +40,6 @@
 		newImageElement,
 		newPresetShapeElement,
 		newTableElement,
-		newTextElement,
 		resolveFieldDisplayText,
 	} from '../../../editor';
 	import type { EditorState } from '../../../editor/editor-state.svelte';
@@ -227,7 +226,7 @@
 		switch (intent.kind) {
 			case 'command':
 				switch (intent.value) {
-					case 'textBox': editor.insertElement(newTextElement()); break;
+					case 'textBox': editor.insertTextBox(); break;
 					case 'table': editor.insertElement(newTableElement()); break;
 					case 'image': imageInput?.click(); break;
 					case 'media': mediaInput?.click(); break;

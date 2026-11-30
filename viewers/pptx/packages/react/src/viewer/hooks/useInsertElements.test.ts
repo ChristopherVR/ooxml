@@ -51,6 +51,7 @@ describe('useInsertElements selection', () => {
 			let slides = [makeSlide('s1'), makeSlide('s2')];
 			const applySelection = vi.fn();
 			const markDirty = vi.fn();
+			const enterInlineEdit = vi.fn();
 			const input: UseInsertElementsInput = {
 				activeSlide: slides[1],
 				activeSlideIndex: 1,
@@ -64,6 +65,7 @@ describe('useInsertElements selection', () => {
 					applySelection,
 				} as UseInsertElementsInput['ops'],
 				history: { markDirty } as UseInsertElementsInput['history'],
+				enterInlineEdit,
 			};
 
 			useInsertElements(input)[handler]();
@@ -73,6 +75,12 @@ describe('useInsertElements selection', () => {
 			const inserted = slides[1].elements[0];
 			expect(applySelection).toHaveBeenCalledExactlyOnceWith(inserted.id, [inserted.id]);
 			expect(markDirty).toHaveBeenCalledOnce();
+			if (handler === 'handleAddTextBox') {
+				expect(inserted).toMatchObject({ text: '', textSegments: [] });
+				expect(enterInlineEdit).toHaveBeenCalledExactlyOnceWith(inserted.id);
+			} else {
+				expect(enterInlineEdit).not.toHaveBeenCalled();
+			}
 		},
 	);
 });

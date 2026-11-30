@@ -26,6 +26,7 @@ import { FreeformToolOverlayComponent } from './freeform-tool-overlay.component'
 import { LoadContentService } from './load-content.service';
 import { OutlineAuthoringService } from './outline-authoring.service';
 import { RibbonInsertSectionComponent } from './ribbon-insert-section.component';
+import { ViewerCanvasEditingService } from './viewer-canvas-editing.service';
 import { ViewerCustomizationService } from './viewer-customization.service';
 import { ViewerDialogsService } from './viewer-dialogs.service';
 import { ViewerInspectorPanelService } from './viewer-inspector-panel.service';
@@ -206,6 +207,7 @@ describe('freeform drawing tools', () => {
 			{ provide: LoadContentService, useValue: { slideMasters: () => [] } },
 			{ provide: TranslateService, useValue: { instant: (key: string) => key } },
 			{ provide: ViewerDialogsService, useValue: {} },
+			{ provide: ViewerCanvasEditingService, useValue: {} },
 		]);
 		const outline = injector.get(OutlineAuthoringService);
 		outline.editPointsElementId.set('r1');

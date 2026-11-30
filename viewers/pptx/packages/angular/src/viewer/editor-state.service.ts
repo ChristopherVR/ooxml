@@ -926,7 +926,7 @@ export class EditorStateService {
 	// ── Element insertion ────────────────────────────────────────────────────
 
 	/** Append a new element to a slide (records history) and select it. */
-	addElement(slideIndex: number, element: PptxElement): void {
+	addElement(slideIndex: number, element: PptxElement): string | undefined {
 		const slides = this.slides();
 		if (!slides[slideIndex]) {
 			return;
@@ -940,6 +940,7 @@ export class EditorStateService {
 		);
 		this.selectedIds.set([withId.id]);
 		this.dirty.set(true);
+		return withId.id;
 	}
 
 	// ── Slide operations ─────────────────────────────────────────────────────

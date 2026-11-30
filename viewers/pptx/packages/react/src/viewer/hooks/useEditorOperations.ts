@@ -271,6 +271,10 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		selectedElements: state.selectedElements,
 		ops,
 		history,
+		enterInlineEdit: (id) => {
+			state.setInlineEditingElementId(id);
+			state.setInlineEditingText('');
+		},
 	});
 	const canvasImagePaste = useCanvasImagePaste({
 		state,

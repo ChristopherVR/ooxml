@@ -161,11 +161,33 @@ describe('public addElement', () => {
 	});
 });
 
+it('starts inline editing on the blank text box inserted by the command only', () => {
+	const addElement = vi.fn<(element: PptxElement) => void>();
+	const enterInlineEdit = vi.fn();
+	const insertion = useElementInsertion({
+		canvasSize: ref({ width: 960, height: 540 }),
+		ops: { addElement } as unknown as EditorOperations,
+		selectedElementIds: ref([]),
+		slides: ref([{ id: 'slide-1', rId: 'rId1', slideNumber: 1, elements: [] }]),
+		activeSlideIndex: ref(0),
+		pushHistory: vi.fn(),
+		handler: shallowRef(null),
+		enterInlineEdit,
+	});
+
+	insertion.addText();
+	const element = addElement.mock.calls[0]?.[0];
+	expect(element).toMatchObject({ type: 'text', text: '', textSegments: [], x: 320, y: 230 });
+	insertion.addTable();
+	expect(enterInlineEdit).toHaveBeenCalledExactlyOnceWith(element?.id);
+});
+
 describe('useElementInsertion fields', () => {
 	it('inserts a centred dynamic field and selects it', () => {
 		const addElement = vi.fn<(element: PptxElement) => void>();
 		const selectedElementIds = ref<string[]>([]);
 		const insertion = useElementInsertion({
+			enterInlineEdit: vi.fn(),
 			canvasSize: ref({ width: 960, height: 540 }),
 			ops: { addElement } as unknown as EditorOperations,
 			selectedElementIds,
@@ -199,6 +221,7 @@ describe('useElementInsertion.addChart', () => {
 		const addElement = vi.fn<(element: PptxElement) => void>();
 		const selectedElementIds = ref<string[]>([]);
 		const insertion = useElementInsertion({
+			enterInlineEdit: vi.fn(),
 			canvasSize: ref({ width: 960, height: 540 }),
 			ops: { addElement } as unknown as EditorOperations,
 			selectedElementIds,
@@ -229,6 +252,7 @@ describe('useElementInsertion.applyLayoutToActiveSlide', () => {
 		]);
 		const pushHistory = vi.fn();
 		const insertion = useElementInsertion({
+			enterInlineEdit: vi.fn(),
 			canvasSize: ref({ width: 960, height: 540 }),
 			ops: { addElement: vi.fn() } as unknown as EditorOperations,
 			selectedElementIds: ref<string[]>([]),
@@ -254,6 +278,7 @@ describe('useElementInsertion.applyLayoutToActiveSlide', () => {
 			{ id: 'slide-2', elements: [] } as PptxSlide,
 		]);
 		const insertion = useElementInsertion({
+			enterInlineEdit: vi.fn(),
 			canvasSize: ref({ width: 960, height: 540 }),
 			ops: { addElement: vi.fn() } as unknown as EditorOperations,
 			selectedElementIds: ref<string[]>([]),
@@ -347,6 +372,7 @@ describe('useElementInsertion: Home > Layout and Undo', () => {
 		const { history, insertion } = scope.run(() => {
 			const editorHistory = useEditorHistory(slides, templateElementsBySlideId);
 			const layoutInsertion = useElementInsertion({
+				enterInlineEdit: vi.fn(),
 				canvasSize: ref({ width: 960, height: 540 }),
 				ops: { addElement: vi.fn() } as unknown as EditorOperations,
 				selectedElementIds: ref<string[]>([]),
@@ -390,6 +416,7 @@ describe('useElementInsertion: Home > Layout and Undo', () => {
 				.mockResolvedValue([{ id: 'layout-art', type: 'shape' } as PptxElement]),
 		};
 		const insertion = useElementInsertion({
+			enterInlineEdit: vi.fn(),
 			canvasSize: ref({ width: 960, height: 540 }),
 			ops: { addElement: vi.fn() } as unknown as EditorOperations,
 			selectedElementIds: ref<string[]>([]),
@@ -426,6 +453,7 @@ describe('useElementInsertion: Home > Layout and Undo', () => {
 			),
 		};
 		const insertion = useElementInsertion({
+			enterInlineEdit: vi.fn(),
 			canvasSize: ref({ width: 960, height: 540 }),
 			ops: { addElement: vi.fn() } as unknown as EditorOperations,
 			selectedElementIds: ref<string[]>([]),
@@ -466,6 +494,7 @@ describe('useElementInsertion.insertSlideFromLayout', () => {
 			getTemplateElementsForSlide: vi.fn().mockResolvedValue(artwork),
 		};
 		const insertion = useElementInsertion({
+			enterInlineEdit: vi.fn(),
 			canvasSize: ref({ width: 960, height: 540 }),
 			ops: { addElement: vi.fn() } as unknown as EditorOperations,
 			selectedElementIds: ref<string[]>([]),

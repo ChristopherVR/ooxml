@@ -127,6 +127,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 
 	const editor = new EditorState({
 		getCurrent: () => viewer.current,
+		enterInlineEdit: (id) => editorUi.controller.enterInlineEdit(id),
 		getAuthorName: () => options.getAuthorName?.(),
 		getListConversionScope: () => options.getListConversionScope?.(),
 		getHandler: () => loader.handler,

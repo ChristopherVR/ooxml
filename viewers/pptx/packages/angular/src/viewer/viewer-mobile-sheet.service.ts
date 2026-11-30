@@ -14,20 +14,18 @@
 
 import { inject, Injectable, signal } from '@angular/core';
 
-import { newTextElement } from './editor-insert';
-import { EditorStateService } from './editor-state.service';
 import { createSwipeDismissDrag } from './swipe-dismiss';
+import { ViewerCanvasEditingService } from './viewer-canvas-editing.service';
 
 /** Live host accessors the mobile-insert action needs. */
 interface MobileSheetHost {
 	readonly canEdit: () => boolean;
 	readonly slideCount: () => number;
-	readonly activeSlideIndex: () => number;
 }
 
 @Injectable()
 export class ViewerMobileSheetService {
-	private readonly editor = inject(EditorStateService);
+	private readonly canvasEditing = inject(ViewerCanvasEditingService);
 
 	/** Open mobile bottom-sheet (slides / menu), or null. */
 	readonly mobileSheet = signal<'slides' | 'menu' | 'insert' | null>(null);
@@ -71,6 +69,6 @@ export class ViewerMobileSheetService {
 		}
 		// Close any open mobile sheet so the new element is visible on the canvas.
 		this.mobileSheet.set(null);
-		this.editor.addElement(host.activeSlideIndex(), newTextElement());
+		this.canvasEditing.insertTextBox();
 	}
 }

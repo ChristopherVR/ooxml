@@ -156,7 +156,7 @@ import { controllerSignal } from './controller-signal';
 import { CustomShowsComponent } from './custom-shows.component';
 import { EditorChromeStyleDirective } from './editor-chrome-style.directive';
 import { EditorContextMenuComponent } from './editor-context-menu.component';
-import { newChartElement, newShapeElement, newTableElement, newTextElement } from './editor-insert';
+import { newChartElement, newShapeElement, newTableElement } from './editor-insert';
 import { EditorStateService } from './editor-state.service';
 import { EditorToolbarComponent } from './editor-toolbar.component';
 import { ElementRenderErrors } from './element-boundary.directive';
@@ -3333,7 +3333,6 @@ export class PowerPointViewerComponent
 		this.mobileSheetSvc.bind({
 			canEdit: () => this.canEdit(),
 			slideCount: () => this.slideCount(),
-			activeSlideIndex: () => this.activeSlideIndex(),
 		});
 
 		// Hand the inspector-panel controller the accessors its content
@@ -4465,7 +4464,7 @@ export class PowerPointViewerComponent
 		const idx = this.activeSlideIndex();
 		switch (action) {
 			case 'textBox':
-				this.editor.addElement(idx, newTextElement());
+				this.canvasEditing.insertTextBox();
 				break;
 			case 'shape':
 				this.editor.addElement(idx, newShapeElement('rect'));

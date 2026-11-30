@@ -41,9 +41,10 @@ import {
 } from '@lucide/angular';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { newShapeElement, newTextElement } from './editor-insert';
+import { newShapeElement } from './editor-insert';
 import { EditorStateService } from './editor-state.service';
 import { canGroupSelectionOnSlide, canUngroupSelectionOnSlide } from './group-lock-guard';
+import { ViewerCanvasEditingService } from './viewer-canvas-editing.service';
 
 @Component({
 	selector: 'pptx-editor-toolbar',
@@ -385,6 +386,7 @@ export class EditorToolbarComponent {
 	readonly slideIndex = input.required<number>();
 
 	protected readonly editor = inject(EditorStateService);
+	private readonly canvasEditing = inject(ViewerCanvasEditingService);
 
 	/** Align needs a selection (a lone element aligns to the slide); distribute needs ≥3. */
 	protected readonly canAlign = computed(() => this.editor.selectedIds().length >= 1);
@@ -398,7 +400,7 @@ export class EditorToolbarComponent {
 	);
 
 	protected onInsertText(): void {
-		this.editor.addElement(this.slideIndex(), newTextElement());
+		this.canvasEditing.insertTextBox();
 	}
 
 	protected onInsertShape(shapeType: 'rect' | 'ellipse' | 'line'): void {

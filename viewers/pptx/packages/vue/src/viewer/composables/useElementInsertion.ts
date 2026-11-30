@@ -1,6 +1,7 @@
 import {
 	classifyMediaType,
 	createDefaultChartElement,
+	insertTextBoxForEditing,
 	newFieldElement,
 	newTableElement,
 	resolveInsertedFieldText,
@@ -25,6 +26,7 @@ export interface UseElementInsertionInput {
 	activeSlideIndex: Ref<number>;
 	pushHistory: () => void;
 	handler: ShallowRef<PptxHandler | null>;
+	enterInlineEdit: (id: string) => void;
 	/**
 	 * The per-slide store of inherited layout / master artwork, refreshed when a
 	 * slide is re-mapped onto a different layout. Optional so callers that never
@@ -79,10 +81,17 @@ export function useElementInsertion(input: UseElementInsertionInput): UseElement
 	}
 
 	function addText(): void {
-		const el = createTextElement('Text');
+		if (!input.slides.value[activeSlideIndex.value]) return;
+		const el = createTextElement('');
 		centreNewElement(el, 320, 80);
-		ops.addElement(el);
-		selectedElementIds.value = [el.id];
+		insertTextBoxForEditing(
+			el,
+			(element) => {
+				ops.addElement(element);
+				return element.id;
+			},
+			input.enterInlineEdit,
+		);
 	}
 	function addShape(preset: ShapePreset): void {
 		const el = createShapeElement(preset);
