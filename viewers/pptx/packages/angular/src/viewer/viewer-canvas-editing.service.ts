@@ -200,14 +200,18 @@ export class ViewerCanvasEditingService {
 		this.editingId.set(id);
 	}
 
-	insertTextBox(): void {
-		const host = this.requireHost();
-		if (!host.canEdit()) return;
-		insertTextBoxForEditing(
-			newTextElement(),
-			(element) => this.editor.addElement(host.activeSlideIndex(), element),
-			(id) => this.onTextEditStart(id),
-		);
+	/** Returns false when a building block has no active canvas for the target slide. */
+	insertTextBox(slideIndex = this.host?.activeSlideIndex()): boolean {
+		const host = this.host;
+		if (!host || slideIndex === undefined || slideIndex !== host.activeSlideIndex()) return false;
+		if (host.canEdit()) {
+			insertTextBoxForEditing(
+				newTextElement(),
+				(element) => this.editor.addElement(slideIndex, element),
+				(id) => this.onTextEditStart(id),
+			);
+		}
+		return true;
 	}
 
 	/** Apply a Ctrl/Cmd+B/I/U toggle from the inline editor (undoable). */

@@ -41,7 +41,7 @@ import {
 } from '@lucide/angular';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { newShapeElement } from './editor-insert';
+import { newShapeElement, newTextElement } from './editor-insert';
 import { EditorStateService } from './editor-state.service';
 import { canGroupSelectionOnSlide, canUngroupSelectionOnSlide } from './group-lock-guard';
 import { ViewerCanvasEditingService } from './viewer-canvas-editing.service';
@@ -386,7 +386,7 @@ export class EditorToolbarComponent {
 	readonly slideIndex = input.required<number>();
 
 	protected readonly editor = inject(EditorStateService);
-	private readonly canvasEditing = inject(ViewerCanvasEditingService);
+	private readonly canvasEditing = inject(ViewerCanvasEditingService, { optional: true });
 
 	/** Align needs a selection (a lone element aligns to the slide); distribute needs ≥3. */
 	protected readonly canAlign = computed(() => this.editor.selectedIds().length >= 1);
@@ -400,7 +400,10 @@ export class EditorToolbarComponent {
 	);
 
 	protected onInsertText(): void {
-		this.canvasEditing.insertTextBox();
+		const slideIndex = this.slideIndex();
+		if (!this.canvasEditing?.insertTextBox(slideIndex)) {
+			this.editor.addElement(slideIndex, newTextElement());
+		}
 	}
 
 	protected onInsertShape(shapeType: 'rect' | 'ellipse' | 'line'): void {

@@ -41,7 +41,12 @@ import type {
 } from 'ooxml-ui/pptx';
 import type { PptxElement } from 'pptx-viewer-core';
 
-import { newChartElement, newPresetShapeElement, newTableElement } from './editor-insert';
+import {
+	newChartElement,
+	newPresetShapeElement,
+	newTableElement,
+	newTextElement,
+} from './editor-insert';
 import { EditorStateService } from './editor-state.service';
 import { LoadContentService } from './load-content.service';
 import { OutlineAuthoringService } from './outline-authoring.service';
@@ -75,7 +80,7 @@ import { ViewerDialogsService } from './viewer-dialogs.service';
 })
 export class RibbonInsertSectionComponent {
 	private readonly editor = inject(EditorStateService);
-	private readonly canvasEditing = inject(ViewerCanvasEditingService);
+	private readonly canvasEditing = inject(ViewerCanvasEditingService, { optional: true });
 	private readonly translate = inject(TranslateService);
 	private readonly dialogs = inject(ViewerDialogsService);
 	private readonly outline = inject(OutlineAuthoringService, { optional: true });
@@ -156,7 +161,12 @@ export class RibbonInsertSectionComponent {
 		switch (intent.kind) {
 			case 'command': {
 				const commands = {
-					textBox: () => this.canvasEditing.insertTextBox(),
+					textBox: () => {
+						const slideIndex = this.slideIndex();
+						if (!this.canvasEditing?.insertTextBox(slideIndex)) {
+							this.editor.addElement(slideIndex, newTextElement());
+						}
+					},
 					table: () => this.editor.addElement(this.slideIndex(), newTableElement()),
 					image: () => this.insertImage(),
 					media: () => this.insertMedia(),

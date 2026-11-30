@@ -132,13 +132,13 @@ export function newTextElement(x: number = DEFAULT_X, y: number = DEFAULT_Y): Te
 	};
 }
 
-/** Insert a blank text box and open the inline editor once its ID exists. */
+/** Insert a text box, opening its blank inline editor when a canvas is attached. */
 export function insertTextBoxForEditing(
 	element: TextPptxElement,
 	insert: (element: TextPptxElement) => string | null | undefined,
 	enterInlineEdit?: (id: string) => void,
 ): void {
-	const id = insert({ ...element, text: '', textSegments: [] });
+	const id = insert(enterInlineEdit ? { ...element, text: '', textSegments: [] } : element);
 	if (id) enterInlineEdit?.(id);
 }
 

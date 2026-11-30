@@ -45,9 +45,13 @@ function makeSlide(id: string, elements: PptxElement[] = []): PptxSlide {
 }
 
 describe('useInsertElements selection', () => {
-	it.each(['handleAddTextBox', 'handleAddShape'] as const)(
-		'%s selects the inserted element in both selection representations',
-		(handler) => {
+	it.each([
+		['handleAddTextBox', true],
+		['handleAddTextBox', false],
+		['handleAddShape', true],
+	] as const)(
+		'%s selects the inserted element with a canvas callback enabled: %s',
+		(handler, withCanvas) => {
 			let slides = [makeSlide('s1'), makeSlide('s2')];
 			const applySelection = vi.fn();
 			const markDirty = vi.fn();
@@ -65,7 +69,7 @@ describe('useInsertElements selection', () => {
 					applySelection,
 				} as UseInsertElementsInput['ops'],
 				history: { markDirty } as UseInsertElementsInput['history'],
-				enterInlineEdit,
+				...(withCanvas && { enterInlineEdit }),
 			};
 
 			useInsertElements(input)[handler]();
@@ -75,11 +79,15 @@ describe('useInsertElements selection', () => {
 			const inserted = slides[1].elements[0];
 			expect(applySelection).toHaveBeenCalledExactlyOnceWith(inserted.id, [inserted.id]);
 			expect(markDirty).toHaveBeenCalledOnce();
-			if (handler === 'handleAddTextBox') {
+			if (handler === 'handleAddTextBox' && withCanvas) {
 				expect(inserted).toMatchObject({ text: '', textSegments: [] });
 				expect(enterInlineEdit).toHaveBeenCalledExactlyOnceWith(inserted.id);
 			} else {
 				expect(enterInlineEdit).not.toHaveBeenCalled();
+				if (handler === 'handleAddTextBox') {
+					expect(inserted).toMatchObject({ text: '' });
+					expect(inserted).not.toHaveProperty('textSegments');
+				}
 			}
 		},
 	);

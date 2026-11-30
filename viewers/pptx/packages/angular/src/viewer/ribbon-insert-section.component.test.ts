@@ -17,7 +17,7 @@ import { ViewerCanvasEditingService } from './viewer-canvas-editing.service';
 import { ViewerDialogsService } from './viewer-dialogs.service';
 import { ViewerFormatPainterService } from './viewer-format-painter.service';
 
-function create(hasSelection = false) {
+function create(hasSelection = false, withCanvas = true) {
 	const slide: PptxSlide = {
 		id: 's1',
 		rId: 'rId1',
@@ -54,13 +54,20 @@ function create(hasSelection = false) {
 			{ provide: LoadContentService, useValue: { slideMasters: () => masters } },
 			{ provide: TranslateService, useValue: { instant: (key: string) => key } },
 			{ provide: ViewerDialogsService, useValue: { showHeaderFooter } },
-			{ provide: ViewerCanvasEditingService, useFactory: () => new ViewerCanvasEditingService() },
+			...(withCanvas
+				? [
+						{
+							provide: ViewerCanvasEditingService,
+							useFactory: () => new ViewerCanvasEditingService(),
+						},
+					]
+				: []),
 			{ provide: ViewerFormatPainterService, useValue: {} },
 			{ provide: CollaborationService, useValue: {} },
 		],
 	});
-	const canvasEditing = injector.get(ViewerCanvasEditingService);
-	canvasEditing.bind({
+	const canvasEditing = injector.get(ViewerCanvasEditingService, null);
+	canvasEditing?.bind({
 		canEdit: () => true,
 		activeSlide: () => slide,
 		activeSlideIndex: () => 0,
@@ -80,17 +87,23 @@ describe('ribbonInsertSectionComponent', () => {
 		request(section, { kind: 'command', value: 'textBox' });
 		const inserted = slide.elements[0];
 		expect(inserted).toMatchObject({ type: 'text', text: '', textSegments: [] });
-		expect(canvasEditing.editingId()).toBe(inserted?.id);
+		expect(canvasEditing?.editingId()).toBe(inserted?.id);
 		request(section, { kind: 'command', value: 'table' });
 		request(section, { kind: 'shape', value: 'star5' });
 		request(section, { kind: 'chart', value: 'pie' });
-		expect(canvasEditing.editingId()).toBe(inserted?.id);
+		expect(canvasEditing?.editingId()).toBe(inserted?.id);
 		expect(addElement.mock.calls.map(([slide, element]) => [slide, element.type])).toStrictEqual([
 			[0, 'text'],
 			[0, 'table'],
 			[0, 'shape'],
 			[0, 'chart'],
 		]);
+	});
+
+	it('still inserts a text box when composed without a canvas service', () => {
+		const { section, slide } = create(false, false);
+		request(section, { kind: 'command', value: 'textBox' });
+		expect(slide.elements).toMatchObject([{ type: 'text', text: 'Text' }]);
 	});
 
 	it('opens the Slide Templates gallery from the New Slide menu and offers it with no layouts', () => {

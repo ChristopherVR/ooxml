@@ -31,7 +31,7 @@ export interface UseInsertElementsInput {
 	selectedElements: PptxElement[];
 	ops: ElementOperations;
 	history: EditorHistoryResult;
-	enterInlineEdit: (id: string) => void;
+	enterInlineEdit?: (id: string) => void;
 }
 
 export interface InsertElementHandlers {
