@@ -8,22 +8,75 @@ import type {
 import { chainResolver, mergeDefined } from './style-inheritance';
 import { DEFAULT_TABLE_LOOK } from './table-defaults';
 
-/** Which conditional regions apply to a cell, in increasing precedence (last wins), per `tblLook`. */
-function applicableRegions(
+/** Bitmask encoding which conditional regions apply to a cell (at most 36 reachable states). */
+export function tableStyleRegionMask(
 	look: TableLook | undefined,
 	rowIndex: number,
 	rowCount: number,
 	colIndex: number,
 	colCount: number,
-): string[] {
+): number {
+	const eff = look ?? DEFAULT_TABLE_LOOK;
+	let mask = 0;
+	if (!eff.noVBand) mask |= colIndex % 2 === 0 ? 1 : 2;
+	if (!eff.noHBand) mask |= rowIndex % 2 === 0 ? 4 : 8;
+	if (eff.lastColumn && colIndex === colCount - 1) mask |= 16;
+	if (eff.firstColumn && colIndex === 0) mask |= 32;
+	if (eff.lastRow && rowIndex === rowCount - 1) mask |= 64;
+	if (eff.firstRow && rowIndex === 0) mask |= 128;
+	return mask;
+}
+
+/** Which conditional regions apply to a cell, in increasing precedence (last wins), per `tblLook`. */
+function regionsFromMask(mask: number): string[] {
 	const regions: string[] = ['wholeTable'];
-	if (!look?.noVBand) regions.push(colIndex % 2 === 0 ? 'band1Vert' : 'band2Vert');
-	if (!look?.noHBand) regions.push(rowIndex % 2 === 0 ? 'band1Horz' : 'band2Horz');
-	if (look?.lastColumn && colIndex === colCount - 1) regions.push('lastCol');
-	if (look?.firstColumn && colIndex === 0) regions.push('firstCol');
-	if (look?.lastRow && rowIndex === rowCount - 1) regions.push('lastRow');
-	if (look?.firstRow && rowIndex === 0) regions.push('firstRow');
+	if (mask & 1) regions.push('band1Vert');
+	else if (mask & 2) regions.push('band2Vert');
+	if (mask & 4) regions.push('band1Horz');
+	else if (mask & 8) regions.push('band2Horz');
+	if (mask & 16) regions.push('lastCol');
+	if (mask & 32) regions.push('firstCol');
+	if (mask & 64) regions.push('lastRow');
+	if (mask & 128) regions.push('firstRow');
 	return regions;
+}
+
+const EMPTY_FORMATTING: Readonly<TableStyleConditionalFormatting> = {};
+
+/**
+ * Resolves the table style's conditional formatting for one cell, returning the cached read-only
+ * object directly (callers must not mutate the returned object).
+ */
+export function resolveTableStyleFormattingCached(
+	tableStyleId: string | undefined,
+	catalog: TableStyleCatalog | undefined,
+	look: TableLook | undefined,
+	rowIndex: number,
+	rowCount: number,
+	colIndex: number,
+	colCount: number,
+	precomputedMask?: number,
+): TableStyleConditionalFormatting {
+	if (!tableStyleId || !catalog) return EMPTY_FORMATTING;
+	const mask =
+		precomputedMask ?? tableStyleRegionMask(look, rowIndex, rowCount, colIndex, colCount);
+	let byRegions = resolvers.get(catalog.styles);
+	if (!byRegions) {
+		byRegions = new Map();
+		resolvers.set(catalog.styles, byRegions);
+	}
+	let resolve = byRegions.get(mask);
+	if (!resolve) {
+		const regions = regionsFromMask(mask);
+		resolve = chainResolver(
+			catalog.styles,
+			(style) => ownFormatting(style, regions),
+			mergeFormatting,
+			{},
+		);
+		byRegions.set(mask, resolve);
+	}
+	return resolve(tableStyleId) ?? EMPTY_FORMATTING;
 }
 
 /**
@@ -40,31 +93,16 @@ export function resolveTableStyleFormatting(
 	colIndex: number,
 	colCount: number,
 ): TableStyleConditionalFormatting {
-	if (!tableStyleId || !catalog) return {};
-	const regions = applicableRegions(
-		look ?? DEFAULT_TABLE_LOOK,
+	const resolved = resolveTableStyleFormattingCached(
+		tableStyleId,
+		catalog,
+		look,
 		rowIndex,
 		rowCount,
 		colIndex,
 		colCount,
 	);
-	let byRegions = resolvers.get(catalog.styles);
-	if (!byRegions) {
-		byRegions = new Map();
-		resolvers.set(catalog.styles, byRegions);
-	}
-	const key = regions.join(',');
-	let resolve = byRegions.get(key);
-	if (!resolve) {
-		resolve = chainResolver(
-			catalog.styles,
-			(style) => ownFormatting(style, regions),
-			mergeFormatting,
-			{},
-		);
-		byRegions.set(key, resolve);
-	}
-	const resolved = resolve(tableStyleId) ?? {};
+	if (resolved === EMPTY_FORMATTING) return {};
 	return {
 		...resolved,
 		...(resolved.borders ? { borders: { ...resolved.borders } } : {}),
@@ -74,8 +112,8 @@ export function resolveTableStyleFormatting(
 }
 
 type Resolver = (id: string | undefined) => TableStyleConditionalFormatting | undefined;
-/** Resolvers per catalog `styles` record, then per set of applicable regions. */
-const resolvers = new WeakMap<object, Map<string, Resolver>>();
+/** Resolvers per catalog `styles` record, then per region bitmask. */
+const resolvers = new WeakMap<object, Map<number, Resolver>>();
 
 /** Adds one level's formatting over `result`: borders and text properties merge, fills replace. */
 function mergeFormatting(

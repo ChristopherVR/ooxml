@@ -8,5 +8,13 @@ export function definedProps<T extends object>(
 	source: T,
 ): { [K in keyof T]?: Exclude<T[K], undefined> };
 export function definedProps(source: object): object {
-	return Object.fromEntries(Object.entries(source).filter(([, value]) => value !== undefined));
+	const result: Record<string, unknown> = {};
+	const record = source as Record<string, unknown>;
+	for (const key in record) {
+		if (Object.prototype.hasOwnProperty.call(record, key)) {
+			const value = record[key];
+			if (value !== undefined) result[key] = value;
+		}
+	}
+	return result;
 }

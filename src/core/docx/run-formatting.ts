@@ -155,6 +155,78 @@ export interface RunFormattingContext {
 	overrideTableStyleFontSizeAndJustification?: boolean | undefined;
 }
 
+const OVERRIDE_KEY_SET: ReadonlySet<string> = new Set(OVERRIDE_KEYS);
+const NO_PARAGRAPH_CATALOG = {};
+
+interface BaseRunState {
+	docDefaults: RunFormatting;
+	overrides: RunFormatting;
+	toggleMask: number;
+	paragraph: ParagraphStyleRun | undefined;
+}
+
+const baseRunCaches = new WeakMap<RunStyleCatalog, WeakMap<object, Map<string, BaseRunState>>>();
+
+function applyOverrides(result: RunFormatting, level: RunFormatting): void {
+	for (const key in level) {
+		if (!OVERRIDE_KEY_SET.has(key)) continue;
+		const value = (level as Record<string, unknown>)[key];
+		if (value !== undefined) (result as Record<string, unknown>)[key] = value;
+	}
+	if (
+		level.color !== undefined ||
+		level.colorTheme !== undefined ||
+		level.fontFamily !== undefined ||
+		level.fontTheme !== undefined
+	) {
+		replaceThemeFallbacks(result, level);
+	}
+}
+
+const EMPTY_BASE: BaseRunState = {
+	docDefaults: {},
+	overrides: {},
+	toggleMask: 0,
+	paragraph: undefined,
+};
+
+function resolveBaseRun(
+	paragraphStyleId: string | undefined,
+	paragraphCatalog: ParagraphStyleCatalog | undefined,
+	runCatalog: RunStyleCatalog | undefined,
+): BaseRunState {
+	if (!runCatalog) return EMPTY_BASE;
+	let byParagraph = baseRunCaches.get(runCatalog);
+	if (!byParagraph) {
+		byParagraph = new WeakMap();
+		baseRunCaches.set(runCatalog, byParagraph);
+	}
+	const paraKey = paragraphCatalog ? paragraphCatalog.styles : NO_PARAGRAPH_CATALOG;
+	let byStyleId = byParagraph.get(paraKey);
+	if (!byStyleId) {
+		byStyleId = new Map();
+		byParagraph.set(paraKey, byStyleId);
+	}
+	const idKey = paragraphStyleId ?? '';
+	const cached = byStyleId.get(idKey);
+	if (cached && cached.docDefaults === runCatalog.docDefaults) return cached;
+
+	const docDefaults = runCatalog.docDefaults;
+	const paragraph = paragraphStyleRun(paragraphStyleId, paragraphCatalog, runCatalog);
+	const paragraphStyle = paragraph?.formatting;
+	const overrides: RunFormatting = {};
+	applyOverrides(overrides, docDefaults);
+	if (paragraphStyle) applyOverrides(overrides, paragraphStyle);
+	let toggleMask = 0;
+	for (let i = 0; i < TOGGLE_KEYS.length; i++) {
+		const key = TOGGLE_KEYS[i]!;
+		if (Boolean(docDefaults[key]) !== Boolean(paragraphStyle?.[key])) toggleMask |= 1 << i;
+	}
+	const state: BaseRunState = { docDefaults, overrides, toggleMask, paragraph };
+	byStyleId.set(idKey, state);
+	return state;
+}
+
 /**
  * Resolves default, style-chain and direct run formatting into one effective
  * layer for display. Direct properties on `run` and the source catalogs are
@@ -164,54 +236,62 @@ export function resolveRunFormatting(
 	run: TextRun,
 	context: RunFormattingContext = {},
 ): RunFormatting {
-	const docDefaults = context.runCatalog?.docDefaults ?? {};
-	const paragraph = paragraphStyleRun(
+	const base = resolveBaseRun(
 		context.paragraphStyleId,
 		context.paragraphCatalog,
 		context.runCatalog,
 	);
-	const paragraphStyle = paragraph?.formatting ?? {};
-	const characterStyle = characterStyleRun(run.style, context.runCatalog);
-	const tableStyle = context.tableStyleRun ?? {};
-	const levels: RunFormatting[] = [docDefaults, paragraphStyle, tableStyle, characterStyle, run];
-	const result: RunFormatting = {};
+	const docDefaults = base.docDefaults;
+	const paragraph = base.paragraph;
+	const paragraphStyle = paragraph?.formatting;
+	const characterStyle =
+		run.style && context.runCatalog ? characterStyleRun(run.style, context.runCatalog) : undefined;
+	const tableStyle = context.tableStyleRun;
+
+	const result: RunFormatting = { ...base.overrides };
 	// Toggle properties (ECMA-376 §17.7.3): each style type (paragraph, table, character) resolves
 	// its value through its own basedOn chain; the types then combine by XOR with the document
 	// default. Direct formatting on the run sets the value outright, including an explicit off.
-	// Each style level already holds its chain's nearest defined value.
-	const chainValue = (level: RunFormatting, key: (typeof TOGGLE_KEYS)[number]) =>
-		Boolean(level[key]);
-	for (const key of TOGGLE_KEYS) {
-		const direct = run[key];
-		const state =
-			direct !== undefined
-				? Boolean(direct)
-				: Boolean(docDefaults[key]) !==
-					(chainValue(paragraphStyle, key) !==
-						(chainValue(tableStyle, key) !== chainValue(characterStyle, key)));
-		if (state) result[key] = true;
-	}
-	for (const level of levels) {
-		for (const key of OVERRIDE_KEYS) {
-			const value = level[key];
-			if (value !== undefined) (result as Record<string, unknown>)[key] = value;
+	const toggleMask = base.toggleMask;
+	if (!tableStyle && !characterStyle) {
+		for (let i = 0; i < TOGGLE_KEYS.length; i++) {
+			const key = TOGGLE_KEYS[i]!;
+			const direct = run[key];
+			const state = direct !== undefined ? Boolean(direct) : (toggleMask & (1 << i)) !== 0;
+			if (state) result[key] = true;
 		}
-		replaceThemeFallbacks(result, level);
+	} else {
+		for (let i = 0; i < TOGGLE_KEYS.length; i++) {
+			const key = TOGGLE_KEYS[i]!;
+			const direct = run[key];
+			const state =
+				direct !== undefined
+					? Boolean(direct)
+					: ((toggleMask & (1 << i)) !== 0) !==
+						(Boolean(tableStyle?.[key]) !== Boolean(characterStyle?.[key]));
+			if (state) result[key] = true;
+		}
 	}
+
+	if (tableStyle) applyOverrides(result, tableStyle);
+	if (characterStyle) applyOverrides(result, characterStyle);
+	applyOverrides(result, run);
+
 	// MS-DOCX 2.3.1 says "specifies a font size" without distinguishing w:sz and w:szCs.
 	// Apply it to each size independently when the winning paragraph declaration comes from the
 	// default style, including when inherited by a child. A declaration in its base or child keeps
 	// normal precedence, even if it has the same value.
-	for (const key of FONT_SIZE_KEYS) {
-		const paragraphSize = paragraphStyle[key];
-		const tableSize = tableStyle[key];
+	for (let i = 0; i < FONT_SIZE_KEYS.length; i++) {
+		const key = FONT_SIZE_KEYS[i]!;
+		const paragraphSize = paragraphStyle?.[key];
+		const tableSize = tableStyle?.[key];
 		const useTableSize =
 			tableSize !== undefined &&
 			!context.overrideTableStyleFontSizeAndJustification &&
 			paragraph?.fontSizeFromDefault[key] &&
 			(paragraphSize === 11 || paragraphSize === 12);
 		const styleSize = useTableSize ? tableSize : (paragraphSize ?? tableSize);
-		const size = run[key] ?? characterStyle[key] ?? styleSize ?? docDefaults[key];
+		const size = run[key] ?? characterStyle?.[key] ?? styleSize ?? docDefaults[key];
 		if (size !== undefined) result[key] = size;
 	}
 	return result;

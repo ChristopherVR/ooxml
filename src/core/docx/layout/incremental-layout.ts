@@ -1,7 +1,11 @@
 import { layoutDocument } from './layout';
 import { SectionFlow } from './section-flow';
+import { positionFloats } from './position-floats';
+import { FLOAT_WRAP_NOTE } from './floats';
+import { firstChangedExclusionPage, sameExclusions, wrapExclusions, type Exclusion } from './wrap';
+import { getStoryMarginsInfo, type SectionStoryMarginInfo } from './story-margins';
 import type { PageCursor } from './page-cursor';
-import type { LayoutBlock, LayoutDocumentInput } from './input';
+import type { LayoutBlock, LayoutDocumentInput, LayoutSection } from './input';
 import type { TextMeasurer } from './measure';
 import type { LayoutBlockBox, LayoutPageBox, LayoutResult } from './result';
 import { deepEqual } from '../deep-equal';
@@ -11,21 +15,34 @@ import { deepEqual } from '../deep-equal';
  * used as an upper bound when rewinding past preceding `keepNext` blocks.
  */
 const LOOKAHEAD_BLOCKS = 66;
+const EMPTY_EXCLUSIONS = new Map<number, Exclusion[]>();
 
 interface BlockState {
-	/** The page the block's last piece sits on, and the fill position after it. */
+	/** The page the block's last piece sits on (section-local pageInSection), and the fill position after it. */
 	page: number;
 	y: number;
 }
 
-interface Snapshot {
-	/** Everything in the section but its blocks: page geometry and columns. */
-	context: string;
-	blocks: readonly LayoutBlock[];
+interface IncrementalSectionData {
 	state: BlockState[];
-	/** Per page: the block its first box belongs to, and whether that box starts the block. */
+	/** Per section-local page: the block its first box belongs to, and whether that box starts the block. */
 	firstBlock: (number | undefined)[];
 	startsBlock: boolean[];
+}
+
+interface SectionSnapshot {
+	context: string;
+	marginInfo: SectionStoryMarginInfo | undefined;
+	eligible: boolean;
+	hasParitySensitiveFloat: boolean;
+	blocks: readonly LayoutBlock[];
+	pages: LayoutPageBox[];
+	approximations: string[];
+	incremental?: IncrementalSectionData;
+}
+
+interface Snapshot {
+	sections: SectionSnapshot[];
 	result: LayoutResult;
 }
 
@@ -47,21 +64,19 @@ function pageFlowBoxes(page: LayoutPageBox): LayoutBlockBox[] {
 	return page.columns[0]?.blocks ?? [];
 }
 
+function sameBlock(a: LayoutBlock | undefined, b: LayoutBlock | undefined): boolean {
+	return a === b || deepEqual(a, b);
+}
+
 /**
- * A single-column section of paragraphs and non-floating tables, with no floats or footnotes.
- * Page breaks there depend only on the fill position, so a pass can resume at a page start and
- * stop where the layout matches the previous one again. Everything else takes the full pass.
+ * Whether a single section can take the block-level incremental path: single column, top-aligned,
+ * unique block IDs, and no floats, text frames, footnotes, or continuous-table break markers.
+ * Compatibility flags (`modernFootnoteSeparator`, `legacyFootnoteColumns`, `footnoteSeparators`)
+ * do not disqualify a section that contains zero footnotes.
  */
-function eligible(input: LayoutDocumentInput): boolean {
-	const [section] = input.sections;
-	if (!section || input.sections.length !== 1 || input.storyMargins || input.storyWrap)
-		return false;
+function eligibleSection(section: LayoutSection): boolean {
 	if (
 		(section.columns?.count ?? 1) > 1 ||
-		section.footnoteColumns ||
-		section.modernFootnoteSeparator ||
-		section.legacyFootnoteColumns ||
-		section.footnoteSeparators ||
 		(section.verticalAlign && section.verticalAlign !== 'top')
 	)
 		return false;
@@ -98,10 +113,70 @@ function eligible(input: LayoutDocumentInput): boolean {
 	return true;
 }
 
+function sectionHasParitySensitiveFloat(section: LayoutSection): boolean {
+	for (let i = 0; i < section.blocks.length; i++) {
+		const block = section.blocks[i]!;
+		if (block.kind === 'paragraph') {
+			if (block.floats) {
+				for (let f = 0; f < block.floats.length; f++) {
+					const align = block.floats[f]!.alignH;
+					if (align === 'inside' || align === 'outside') return true;
+				}
+			}
+			if (block.textFrame) {
+				const align = block.textFrame.alignH;
+				if (align === 'inside' || align === 'outside') return true;
+			}
+		} else if (block.kind === 'table') {
+			if (
+				block.floating &&
+				(block.floating.alignH === 'inside' || block.floating.alignH === 'outside')
+			)
+				return true;
+			for (let r = 0; r < block.rows.length; r++) {
+				const row = block.rows[r]!;
+				for (let c = 0; c < row.cells.length; c++) {
+					const cell = row.cells[c]!;
+					for (let p = 0; p < cell.paragraphs.length; p++) {
+						const floats = cell.paragraphs[p]!.floats;
+						if (!floats) continue;
+						for (let f = 0; f < floats.length; f++) {
+							const align = floats[f]!.alignH;
+							if (align === 'inside' || align === 'outside') return true;
+						}
+					}
+				}
+			}
+		}
+	}
+	return false;
+}
+
+function sectionHasFloatsOrFrames(section: LayoutSection): boolean {
+	for (let i = 0; i < section.blocks.length; i++) {
+		const block = section.blocks[i]!;
+		if (block.kind === 'paragraph') {
+			if (block.floats?.length || block.textFrame) return true;
+		} else if (block.kind === 'table') {
+			if (block.floating) return true;
+			for (let r = 0; r < block.rows.length; r++) {
+				const row = block.rows[r]!;
+				for (let c = 0; c < row.cells.length; c++) {
+					const cell = row.cells[c]!;
+					for (let p = 0; p < cell.paragraphs.length; p++) {
+						if (cell.paragraphs[p]!.floats?.length) return true;
+					}
+				}
+			}
+		}
+	}
+	return false;
+}
+
 function describePages(
 	pages: readonly LayoutPageBox[],
 	indexOf: ReadonlyMap<string, number>,
-): Pick<Snapshot, 'firstBlock' | 'startsBlock'> {
+): Pick<IncrementalSectionData, 'firstBlock' | 'startsBlock'> {
 	const firstBlock: (number | undefined)[] = [];
 	const startsBlock: boolean[] = [];
 	const seenTables = new Set<string>();
@@ -125,52 +200,27 @@ function describePages(
 	return { firstBlock, startsBlock };
 }
 
-function snapshot(
+function buildIncrementalData(
 	blocks: readonly LayoutBlock[],
-	context: string,
 	state: BlockState[],
-	result: LayoutResult,
-): Snapshot {
+	sectionPages: readonly LayoutPageBox[],
+): IncrementalSectionData {
 	const indexOf = new Map<string, number>();
 	for (let i = 0; i < blocks.length; i++) indexOf.set(blocks[i]!.id, i);
-	return { context, blocks, state, result, ...describePages(result.pages, indexOf) };
+	return { state, ...describePages(sectionPages, indexOf) };
 }
 
-/** Lays out from scratch, recording where each block ended so a later pass can resume. */
-function fullPass(
+function sectionContextKey(
+	section: LayoutSection,
 	input: LayoutDocumentInput,
-	measurer: TextMeasurer,
-	memory: IncrementalMemory,
-	context: string,
-): LayoutResult {
-	const [section] = input.sections;
-	const blocks = section!.blocks;
-	const notes = new Set<string>();
-	const pages: LayoutPageBox[] = [];
-	const state: BlockState[] = [];
-	new SectionFlow(
-		section!,
-		pages,
-		measurer,
-		(message) => notes.add(message),
-		0,
-		undefined,
-		undefined,
-		undefined,
-		{
-			startIndex: 0,
-			pageInSection: 0,
-			afterBlock(index, cursor) {
-				state[index] = { page: cursor.page.index, y: cursor.y };
-				return false;
-			},
-		},
-	).run();
-	const result: LayoutResult = { pages, approximations: [...notes] };
-	// Notes come from blocks a later pass might skip, so only note-free layouts are resumable.
-	memory.last = notes.size ? undefined : snapshot(blocks, context, state, result);
-	memory.stats = { mode: 'full', placed: blocks.length, fromPage: 0 };
-	return result;
+	marginInfo: SectionStoryMarginInfo | undefined,
+): string {
+	return JSON.stringify({
+		...section,
+		blocks: undefined,
+		oversizedCantSplitRow: input.oversizedCantSplitRow,
+		storyMarginKey: marginInfo?.key,
+	});
 }
 
 function sameBoxes(a: readonly LayoutBlockBox[], b: readonly LayoutBlockBox[]): boolean {
@@ -184,16 +234,336 @@ function sameBoxes(a: readonly LayoutBlockBox[], b: readonly LayoutBlockBox[]): 
 function blockHasKeepNext(block: LayoutBlock | undefined): boolean {
 	if (!block) return false;
 	if (block.kind === 'paragraph') return Boolean(block.keepNext);
-	// A table row may carry keepNext into the following block.
 	return block.rows.some((row) =>
 		row.cells.some((cell) => cell.paragraphs.some((para) => Boolean(para.keepNext))),
 	);
 }
 
+/** Lays out one eligible section from scratch, recording block end positions. */
+function layoutEligibleSectionFull(
+	section: LayoutSection,
+	sectionIndex: number,
+	pages: LayoutPageBox[],
+	input: LayoutDocumentInput,
+	measurer: TextMeasurer,
+	context: string,
+	marginInfo: SectionStoryMarginInfo | undefined,
+): SectionSnapshot {
+	const startPage = pages.length;
+	const notes = new Set<string>();
+	const state: BlockState[] = [];
+	new SectionFlow(
+		section,
+		pages,
+		measurer,
+		(message) => notes.add(message),
+		sectionIndex,
+		undefined,
+		undefined,
+		undefined,
+		{
+			startIndex: 0,
+			pageInSection: 0,
+			afterBlock(index, cursor) {
+				state[index] = { page: cursor.page.pageInSection, y: cursor.y };
+				return false;
+			},
+		},
+		input.storyMargins,
+		input.oversizedCantSplitRow,
+	).run();
+	const sectionPages = pages.slice(startPage);
+	const approximations = [...notes];
+	return {
+		context,
+		marginInfo,
+		eligible: true,
+		hasParitySensitiveFloat: false,
+		blocks: section.blocks,
+		pages: sectionPages,
+		approximations,
+		...(approximations.length === 0
+			? { incremental: buildIncrementalData(section.blocks, state, sectionPages) }
+			: {}),
+	};
+}
+
 /**
- * Paginates like `layoutDocument`, but reuses the previous pass when the input is a plain
- * single-section document: pagination resumes at a page start before the first changed block
- * and stops as soon as a page matches the previous layout again, taking the old pages from there.
+ * Lays out one ineligible section (with footnotes, floats, columns, or frames) within a
+ * multi-section document separated by `nextPage` breaks. Appends its pages to `pages`.
+ */
+function layoutGeneralSection(
+	section: LayoutSection,
+	sectionIndex: number,
+	pages: LayoutPageBox[],
+	input: LayoutDocumentInput,
+	measurer: TextMeasurer,
+	context: string,
+	marginInfo: SectionStoryMarginInfo | undefined,
+): SectionSnapshot {
+	const startPage = pages.length;
+	const prefixPages = pages.slice();
+	const runOnePass = (exclusions?: ReadonlyMap<number, Exclusion[]>) => {
+		const passPages = prefixPages.slice();
+		const notes = new Set<string>();
+		const flow = new SectionFlow(
+			section,
+			passPages,
+			measurer,
+			(message) => notes.add(message),
+			sectionIndex,
+			exclusions ? (pageIdx) => exclusions.get(pageIdx) : undefined,
+			undefined,
+			undefined,
+			undefined,
+			input.storyMargins,
+			input.oversizedCantSplitRow,
+		);
+		flow.run();
+		const sectionPages = passPages.slice(startPage);
+		return { sectionPages, notes };
+	};
+
+	const hasFloats = sectionHasFloatsOrFrames(section);
+	let { sectionPages, notes } = runOnePass();
+	if (hasFloats) {
+		const singleInput: LayoutDocumentInput = { sections: [section] };
+		const pictures = positionFloats(singleInput, sectionPages);
+		let body = wrapExclusions(sectionPages);
+		let prev = EMPTY_EXCLUSIONS;
+		for (let pass = 0; body.size && pass < 3; pass++) {
+			const changed = firstChangedExclusionPage(prev, body);
+			if (changed === Infinity) break;
+			const nextPass = runOnePass(body);
+			sectionPages = nextPass.sectionPages;
+			notes = nextPass.notes;
+			positionFloats(singleInput, sectionPages);
+			const nextBody = wrapExclusions(sectionPages);
+			if (sameExclusions(nextBody, body)) break;
+			prev = body;
+			body = nextBody;
+		}
+		if (pictures) notes.add(FLOAT_WRAP_NOTE);
+	}
+	for (let i = 0; i < sectionPages.length; i++) pages.push(sectionPages[i]!);
+	return {
+		context,
+		marginInfo,
+		eligible: false,
+		hasParitySensitiveFloat: sectionHasParitySensitiveFloat(section),
+		blocks: section.blocks,
+		pages: sectionPages,
+		approximations: [...notes],
+	};
+}
+
+function canReuseShiftedTail(
+	marginInfo: SectionStoryMarginInfo | undefined,
+	shift: number,
+	oldPageInSection: number,
+	hasParitySensitiveFloat = false,
+): boolean {
+	if (shift === 0) return true;
+	if (hasParitySensitiveFloat && shift % 2 !== 0) return false;
+	if (!marginInfo) return true;
+	if (marginInfo.firstDiffers && oldPageInSection === 0) return false;
+	if (marginInfo.parityDiffers && (shift % 2 !== 0 || marginInfo.usesNumberRestarts)) return false;
+	return true;
+}
+
+/** Incrementally paginates one eligible section against its previous snapshot. */
+function layoutEligibleSectionIncremental(
+	section: LayoutSection,
+	sectionIndex: number,
+	pages: LayoutPageBox[],
+	input: LayoutDocumentInput,
+	measurer: TextMeasurer,
+	context: string,
+	marginInfo: SectionStoryMarginInfo | undefined,
+	previous: SectionSnapshot,
+): {
+	snapshot: SectionSnapshot;
+	placed: number;
+	fromPage: number;
+	mode: 'unchanged' | 'incremental' | 'full';
+} {
+	const startPage = pages.length;
+	const prevInc = previous.incremental;
+	const oldStartPage = previous.pages[0]?.index ?? startPage;
+	const startShift = startPage - oldStartPage;
+	if (!prevInc || previous.context !== context || !canReuseShiftedTail(marginInfo, startShift, 1)) {
+		const snap = layoutEligibleSectionFull(
+			section,
+			sectionIndex,
+			pages,
+			input,
+			measurer,
+			context,
+			marginInfo,
+		);
+		return { snapshot: snap, placed: section.blocks.length, fromPage: startPage, mode: 'full' };
+	}
+
+	const blocks = section.blocks;
+	const oldBlocks = previous.blocks;
+	const oldCount = oldBlocks.length;
+	let prefix = 0;
+	while (
+		prefix < blocks.length &&
+		prefix < oldCount &&
+		sameBlock(blocks[prefix], oldBlocks[prefix])
+	)
+		prefix++;
+	if (prefix === blocks.length && prefix === oldCount) {
+		for (let i = 0; i < previous.pages.length; i++) {
+			const kept = previous.pages[i]!;
+			pages.push(startShift === 0 ? kept : { ...kept, index: kept.index + startShift });
+		}
+		const reusedPages = startShift === 0 ? previous.pages : pages.slice(startPage);
+		return {
+			snapshot: startShift === 0 ? previous : { ...previous, pages: reusedPages },
+			placed: 0,
+			fromPage: pages.length,
+			mode: 'unchanged',
+		};
+	}
+
+	let suffix = 0;
+	while (
+		suffix < blocks.length - prefix &&
+		suffix < oldCount - prefix &&
+		sameBlock(blocks[blocks.length - 1 - suffix], oldBlocks[oldCount - 1 - suffix])
+	)
+		suffix++;
+	const delta = oldCount - blocks.length;
+
+	let earliestAffected = prefix;
+	const minReach = Math.max(0, prefix - LOOKAHEAD_BLOCKS);
+	while (earliestAffected > minReach && blockHasKeepNext(blocks[earliestAffected - 1])) {
+		earliestAffected--;
+	}
+	if (earliestAffected > 0) earliestAffected--;
+
+	let localPage = 0;
+	for (let index = prevInc.firstBlock.length - 1; index > 0; index--) {
+		const first = prevInc.firstBlock[index];
+		if (first !== undefined && prevInc.startsBlock[index] && first <= earliestAffected) {
+			localPage = index;
+			break;
+		}
+	}
+	const start = localPage === 0 ? 0 : prevInc.firstBlock[localPage]!;
+	const old = previous.pages;
+	for (let i = 0; i < localPage; i++) {
+		const kept = old[i]!;
+		pages.push(startShift === 0 ? kept : { ...kept, index: kept.index + startShift });
+	}
+	const state = prevInc.state.slice(0, start);
+	const notes = new Set<string>();
+	let placed = 0;
+	let stop: { oldLocalPage: number; at: number } | undefined;
+	new SectionFlow(
+		section,
+		pages,
+		measurer,
+		(message) => notes.add(message),
+		sectionIndex,
+		undefined,
+		undefined,
+		undefined,
+		{
+			startIndex: start,
+			pageInSection: localPage,
+			afterBlock(index, cursor: PageCursor) {
+				placed++;
+				state[index] = { page: cursor.page.pageInSection, y: cursor.y };
+				const oldIndex = index + delta;
+				if (index < blocks.length - suffix || oldIndex < 0 || oldIndex >= oldCount) return false;
+				const before = prevInc.state[oldIndex];
+				if (before?.y !== cursor.y) return false;
+				const oldPage = old[before.page];
+				if (!oldPage) return false;
+				if (
+					cursor.page.marginTopPx !== oldPage.marginTopPx ||
+					cursor.page.marginBottomPx !== oldPage.marginBottomPx
+				)
+					return false;
+				const pageShift = cursor.page.index - oldPage.index;
+				if (!canReuseShiftedTail(marginInfo, pageShift, oldPage.pageInSection)) return false;
+				if (!sameBoxes(pageFlowBoxes(cursor.page), pageFlowBoxes(oldPage))) return false;
+				stop = { oldLocalPage: before.page, at: index };
+				return true;
+			},
+		},
+		input.storyMargins,
+		input.oversizedCantSplitRow,
+	).run();
+
+	if (notes.size) {
+		pages.length = startPage;
+		const snap = layoutEligibleSectionFull(
+			section,
+			sectionIndex,
+			pages,
+			input,
+			measurer,
+			context,
+			marginInfo,
+		);
+		return { snapshot: snap, placed: section.blocks.length, fromPage: startPage, mode: 'full' };
+	}
+
+	if (stop) {
+		const currentPage = pages.pop()!;
+		const oldFirst = old[stop.oldLocalPage]!;
+		const globalShift = currentPage.index - oldFirst.index;
+		const localShift = currentPage.pageInSection - oldFirst.pageInSection;
+		for (let i = stop.oldLocalPage; i < old.length; i++) {
+			const kept = old[i]!;
+			pages.push(
+				globalShift === 0 && localShift === 0
+					? kept
+					: {
+							...kept,
+							index: kept.index + globalShift,
+							pageInSection: kept.pageInSection + localShift,
+						},
+			);
+		}
+		for (let index = stop.at + 1; index < blocks.length; index++) {
+			const before = prevInc.state[index + delta]!;
+			state[index] = { page: before.page + localShift, y: before.y };
+		}
+	}
+	const sectionPages = pages.slice(startPage);
+	return {
+		snapshot: {
+			context,
+			marginInfo,
+			eligible: true,
+			hasParitySensitiveFloat: false,
+			blocks,
+			pages: sectionPages,
+			approximations: [],
+			incremental: buildIncrementalData(blocks, state, sectionPages),
+		},
+		placed,
+		fromPage: startPage + localPage,
+		mode: 'incremental',
+	};
+}
+
+function sameBlockList(a: readonly LayoutBlock[], b: readonly LayoutBlock[]): boolean {
+	if (a.length !== b.length) return false;
+	for (let i = 0; i < a.length; i++) {
+		if (!sameBlock(a[i], b[i])) return false;
+	}
+	return true;
+}
+
+/**
+ * Paginates like `layoutDocument`, reusing untouched sections wholesale and resuming within
+ * eligible sections at the page start before the first changed block until layout converges.
  * Results are identical to a full pass; anything outside that shape runs the full pass.
  */
 export function layoutDocumentIncremental(
@@ -201,111 +571,164 @@ export function layoutDocumentIncremental(
 	measurer: TextMeasurer,
 	memory: IncrementalMemory,
 ): LayoutResult {
-	if (!eligible(input)) {
+	const sections = input.sections;
+	if (!sections.length || input.storyWrap) {
 		memory.last = undefined;
 		memory.stats = { mode: 'full', placed: 0, fromPage: 0 };
 		return layoutDocument(input, measurer);
 	}
-	const section = input.sections[0]!;
-	const blocks = section.blocks;
-	const context = JSON.stringify({ ...section, blocks: undefined });
+	// Multi-section incremental requires page-breaking sections (no continuous/parity breaks) and
+	// no vertical alignment on ineligible sections (aligned by full layoutDocument).
+	for (let i = 0; i < sections.length; i++) {
+		const section = sections[i]!;
+		if (i > 0 && section.break && section.break !== 'nextPage') {
+			memory.last = undefined;
+			memory.stats = { mode: 'full', placed: 0, fromPage: 0 };
+			return layoutDocument(input, measurer);
+		}
+	}
+
+	const marginInfos: (SectionStoryMarginInfo | undefined)[] = new Array(sections.length);
+	for (let i = 0; i < sections.length; i++) {
+		if (input.storyMargins) {
+			const info = getStoryMarginsInfo(input.storyMargins, i, sections[i]!.page);
+			if (!info) {
+				// Custom storyMargins without metadata: stay conservative and take the full pass.
+				memory.last = undefined;
+				memory.stats = { mode: 'full', placed: 0, fromPage: 0 };
+				return layoutDocument(input, measurer);
+			}
+			marginInfos[i] = info;
+		}
+	}
+
+	const eligibles = sections.map(eligibleSection);
+	if (sections.length === 1 && !eligibles[0]) {
+		memory.last = undefined;
+		memory.stats = { mode: 'full', placed: 0, fromPage: 0 };
+		return layoutDocument(input, measurer);
+	}
+	// For multi-section documents, any ineligible section with verticalAlign !== top or columns > 1
+	// falls back to full layoutDocument to keep balancing and alignment exact.
+	if (
+		sections.length > 1 &&
+		sections.some(
+			(s, idx) =>
+				!eligibles[idx] &&
+				((s.columns?.count ?? 1) > 1 || (s.verticalAlign && s.verticalAlign !== 'top')),
+		)
+	) {
+		memory.last = undefined;
+		memory.stats = { mode: 'full', placed: 0, fromPage: 0 };
+		return layoutDocument(input, measurer);
+	}
+
+	const contexts = sections.map((section, i) => sectionContextKey(section, input, marginInfos[i]));
 	const previous = memory.last;
-	if (!previous || previous.context !== context) return fullPass(input, measurer, memory, context);
+	const canCompare = Boolean(previous && previous.sections.length === sections.length);
 
-	const oldBlocks = previous.blocks;
-	const oldCount = oldBlocks.length;
-	let prefix = 0;
-	while (
-		prefix < blocks.length &&
-		prefix < oldCount &&
-		deepEqual(blocks[prefix], oldBlocks[prefix])
-	)
-		prefix++;
-	if (prefix === blocks.length && prefix === oldCount) {
-		memory.stats = { mode: 'unchanged', placed: 0, fromPage: previous.result.pages.length };
-		return previous.result;
-	}
-	let suffix = 0;
-	while (
-		suffix < blocks.length - prefix &&
-		suffix < oldCount - prefix &&
-		deepEqual(blocks[blocks.length - 1 - suffix], oldBlocks[oldCount - 1 - suffix])
-	)
-		suffix++;
-	const delta = oldCount - blocks.length;
+	const pages: LayoutPageBox[] = [];
+	const nextSnapshots: SectionSnapshot[] = new Array(sections.length);
+	const allNotes = new Set<string>();
+	let totalPlaced = 0;
+	let earliestFromPage = Infinity;
+	let anyReused = false;
+	let anyLaidOut = false;
 
-	// Rewind only past any contiguous keepNext chain directly preceding `prefix`
-	// (capped by LOOKAHEAD_BLOCKS), plus 1 block for space-before/after or widow/orphan interaction.
-	let earliestAffected = prefix;
-	const minReach = Math.max(0, prefix - LOOKAHEAD_BLOCKS);
-	while (earliestAffected > minReach && blockHasKeepNext(blocks[earliestAffected - 1])) {
-		earliestAffected--;
-	}
-	// Include one preceding block in case contextual spacing or a page break boundary depended on it.
-	if (earliestAffected > 0) earliestAffected--;
+	for (let i = 0; i < sections.length; i++) {
+		const section = sections[i]!;
+		const context = contexts[i]!;
+		const marginInfo = marginInfos[i];
+		const prevSnap = canCompare ? previous!.sections[i] : undefined;
 
-	// The last page start that no edit can reach back to, with its first block placed whole.
-	let page = 0;
-	for (let index = previous.firstBlock.length - 1; index > 0; index--) {
-		const first = previous.firstBlock[index];
-		if (first !== undefined && previous.startsBlock[index] && first <= earliestAffected) {
-			page = index;
-			break;
+		if (eligibles[i]) {
+			if (prevSnap && prevSnap.eligible) {
+				const step = layoutEligibleSectionIncremental(
+					section,
+					i,
+					pages,
+					input,
+					measurer,
+					context,
+					marginInfo,
+					prevSnap,
+				);
+				nextSnapshots[i] = step.snapshot;
+				totalPlaced += step.placed;
+				if (step.mode === 'unchanged') {
+					anyReused = true;
+				} else if (step.mode === 'incremental') {
+					anyReused = true;
+					anyLaidOut = true;
+					if (step.fromPage < earliestFromPage) earliestFromPage = step.fromPage;
+				} else {
+					anyLaidOut = true;
+					if (step.fromPage < earliestFromPage) earliestFromPage = step.fromPage;
+				}
+			} else {
+				const startPage = pages.length;
+				nextSnapshots[i] = layoutEligibleSectionFull(
+					section,
+					i,
+					pages,
+					input,
+					measurer,
+					context,
+					marginInfo,
+				);
+				totalPlaced += section.blocks.length;
+				anyLaidOut = true;
+				if (startPage < earliestFromPage) earliestFromPage = startPage;
+			}
+		} else {
+			const startPage = pages.length;
+			const oldStartPage = prevSnap?.pages[0]?.index ?? startPage;
+			const shift = startPage - oldStartPage;
+			if (
+				prevSnap &&
+				prevSnap.context === context &&
+				sameBlockList(section.blocks, prevSnap.blocks) &&
+				canReuseShiftedTail(marginInfo, shift, 1, prevSnap.hasParitySensitiveFloat)
+			) {
+				for (let p = 0; p < prevSnap.pages.length; p++) {
+					const kept = prevSnap.pages[p]!;
+					pages.push(shift === 0 ? kept : { ...kept, index: kept.index + shift });
+				}
+				nextSnapshots[i] = shift === 0 ? prevSnap : { ...prevSnap, pages: pages.slice(startPage) };
+				anyReused = true;
+			} else {
+				nextSnapshots[i] = layoutGeneralSection(
+					section,
+					i,
+					pages,
+					input,
+					measurer,
+					context,
+					marginInfo,
+				);
+				totalPlaced += section.blocks.length;
+				anyLaidOut = true;
+				if (startPage < earliestFromPage) earliestFromPage = startPage;
+			}
 		}
+		for (const message of nextSnapshots[i]!.approximations) allNotes.add(message);
 	}
-	const start = page === 0 ? 0 : previous.firstBlock[page]!;
-	const old = previous.result.pages;
-	const pages = old.slice(0, page);
-	const state = previous.state.slice(0, start);
-	const notes = new Set<string>();
-	let placed = 0;
-	let stop: { oldPage: number; at: number } | undefined;
-	new SectionFlow(
-		section,
-		pages,
-		measurer,
-		(message) => notes.add(message),
-		0,
-		undefined,
-		undefined,
-		undefined,
-		{
-			startIndex: start,
-			pageInSection: page,
-			afterBlock(index, cursor: PageCursor) {
-				placed++;
-				state[index] = { page: cursor.page.index, y: cursor.y };
-				const oldIndex = index + delta;
-				if (index < blocks.length - suffix || oldIndex < 0 || oldIndex >= oldCount) return false;
-				const before = previous.state[oldIndex];
-				if (before?.y !== cursor.y) return false;
-				const oldPage = old[before.page];
-				if (!oldPage || !sameBoxes(pageFlowBoxes(cursor.page), pageFlowBoxes(oldPage)))
-					return false;
-				stop = { oldPage: before.page, at: index };
-				return true;
-			},
-		},
-	).run();
-	if (notes.size) return fullPass(input, measurer, memory, context);
 
-	if (stop) {
-		// The current page continues exactly as it did before: take it and every later page.
-		const shift = pages.length - 1 - stop.oldPage;
-		pages.pop();
-		for (const kept of old.slice(stop.oldPage))
-			pages.push(
-				shift === 0
-					? kept
-					: { ...kept, index: kept.index + shift, pageInSection: kept.pageInSection + shift },
-			);
-		for (let index = stop.at + 1; index < blocks.length; index++) {
-			const before = previous.state[index + delta]!;
-			state[index] = { page: before.page + shift, y: before.y };
-		}
+	const result: LayoutResult = { pages, approximations: [...allNotes] };
+	const mode: IncrementalStats['mode'] = !anyLaidOut
+		? 'unchanged'
+		: anyReused
+			? 'incremental'
+			: 'full';
+	const fromPage =
+		mode === 'unchanged' ? pages.length : earliestFromPage === Infinity ? 0 : earliestFromPage;
+
+	// For a single-section document with notes, do not keep a resumable snapshot (matching prior contract).
+	if (sections.length === 1 && allNotes.size > 0) {
+		memory.last = undefined;
+	} else {
+		memory.last = { sections: nextSnapshots, result };
 	}
-	const result: LayoutResult = { pages, approximations: [] };
-	memory.last = snapshot(blocks, context, state, result);
-	memory.stats = { mode: 'incremental', placed, fromPage: page };
+	memory.stats = { mode, placed: totalPlaced, fromPage };
 	return result;
 }

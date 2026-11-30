@@ -34,6 +34,7 @@ import { inkPaint } from './ink-paint';
 import { drawingPictureShadow } from '../shape-svg';
 import { pictureBulletSizePt } from '../numbering-picture';
 import { definedProps } from '../defined-props';
+import { deepEqual } from '../deep-equal';
 import { contextualStyleId } from '../contextual-spacing';
 import { effectiveTextScalePercent } from '../simple-types';
 import { kinsokuLanguage } from '../../text/kinsoku';
@@ -148,6 +149,105 @@ function sectionBreak(
 	return type;
 }
 
+const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
+
+interface AdaptContextFingerprint {
+	catalog: DocumentModel['paragraphStyles'];
+	runCatalog: DocumentModel['characterStyles'];
+	tableStyles: DocumentModel['tableStyles'];
+	theme: DocumentModel['theme'];
+	fontFallbacks: DocumentModel['fontFallbacks'];
+	compatibilityKey: string;
+	defaultTabStopTwips: DocumentModel['defaultTabStopTwips'];
+	formFieldShading: DocumentModel['formFieldShading'];
+	overrideTableStyleFontSizeAndJustification: DocumentModel['overrideTableStyleFontSizeAndJustification'];
+	autoHyphenation: DocumentModel['autoHyphenation'];
+	hyphenationZoneTwips: DocumentModel['hyphenationZoneTwips'];
+	consecutiveHyphenLimit: DocumentModel['consecutiveHyphenLimit'];
+	doNotHyphenateCaps: DocumentModel['doNotHyphenateCaps'];
+	kinsoku: DocumentModel['kinsoku'];
+	reviewMode: NonNullable<LayoutReviewOptions['reviewDisplayMode']>;
+	fontForGrapheme: LayoutReviewOptions['fontForGrapheme'];
+	hasTextBoxes: boolean;
+}
+
+interface CachedAdaptedBlock {
+	version: number;
+	layout: LayoutBlock;
+	label: ParagraphListLabel | undefined;
+	edges: ReturnType<ReturnType<typeof blockContentControlTags>['get']>;
+	betweenBorder: LayoutParagraphBorders['top'] | undefined;
+	notes: string[];
+}
+
+/** Session-scoped cache preserving `LayoutBlock` identity across edits to untouched `Block`s. */
+export interface AdaptBlockCache {
+	version: number;
+	fingerprint?: AdaptContextFingerprint;
+	blocks: WeakMap<Block, CachedAdaptedBlock>;
+}
+
+export function createAdaptBlockCache(): AdaptBlockCache {
+	return { version: 0, blocks: new WeakMap() };
+}
+
+function sameAdaptFingerprint(a: AdaptContextFingerprint, b: AdaptContextFingerprint): boolean {
+	return (
+		a.catalog === b.catalog &&
+		a.runCatalog === b.runCatalog &&
+		a.tableStyles === b.tableStyles &&
+		a.theme === b.theme &&
+		a.fontFallbacks === b.fontFallbacks &&
+		a.compatibilityKey === b.compatibilityKey &&
+		a.defaultTabStopTwips === b.defaultTabStopTwips &&
+		a.formFieldShading === b.formFieldShading &&
+		a.overrideTableStyleFontSizeAndJustification === b.overrideTableStyleFontSizeAndJustification &&
+		a.autoHyphenation === b.autoHyphenation &&
+		a.hyphenationZoneTwips === b.hyphenationZoneTwips &&
+		a.consecutiveHyphenLimit === b.consecutiveHyphenLimit &&
+		a.doNotHyphenateCaps === b.doNotHyphenateCaps &&
+		a.kinsoku === b.kinsoku &&
+		a.reviewMode === b.reviewMode &&
+		a.fontForGrapheme === b.fontForGrapheme &&
+		a.hasTextBoxes === b.hasTextBoxes
+	);
+}
+
+function paragraphIsCacheable(paragraph: Paragraph, hasTextBoxes: boolean): boolean {
+	const runs = paragraph.runs;
+	for (let i = 0; i < runs.length; i++) {
+		const run = runs[i]!;
+		if (run.noteReference || run.noteMark) return false;
+		if (run.field) {
+			const name = fieldName(run.field.instr);
+			if (name === 'DATE' || name === 'TIME') return false;
+		}
+		if (hasTextBoxes && run.image?.shape) return false;
+	}
+	return true;
+}
+
+function tableIsCacheable(
+	table: Extract<Block, { type: 'table' }>,
+	labels: ReadonlyMap<string, ParagraphListLabel>,
+	blockTags: ReadonlyMap<Block, unknown>,
+	hasTextBoxes: boolean,
+): boolean {
+	for (let r = 0; r < table.rows.length; r++) {
+		const row = table.rows[r]!;
+		for (let c = 0; c < row.length; c++) {
+			const cell = row[c]!;
+			for (let p = 0; p < cell.paragraphs.length; p++) {
+				const para = cell.paragraphs[p]!;
+				if (labels.has(para.id) || blockTags.has(para)) return false;
+				if (!paragraphIsCacheable(para, hasTextBoxes)) return false;
+			}
+			if (cell.nestedTables?.length) return false;
+		}
+	}
+	return true;
+}
+
 /**
  * Converts a `docx-core` `DocumentModel` into this engine's own input contract. With `textBoxes`,
  * the body's text boxes are laid out by the engine too (`text-box-layout.ts`).
@@ -157,6 +257,7 @@ export function adaptDocumentModel(
 	note: (message: string) => void = () => {},
 	options: LayoutReviewOptions = {},
 	textBoxes?: TextBoxLayouts,
+	sessionCache?: AdaptBlockCache,
 ): LayoutDocumentInput {
 	const reviewMode = options.reviewDisplayMode ?? 'all';
 	const visibleModel = visibleReviewModel(model, reviewMode);
@@ -179,12 +280,42 @@ export function adaptDocumentModel(
 	const autoSpaced = (auto: boolean | undefined, twipsValue: Twips | undefined) =>
 		auto && !addParagraphSpacing ? HTML_AUTO_SPACING_TWIPS : twipsValue;
 	const noted = new Set<string>();
+	let blockNotes: string[] | undefined;
 	const reportOnce = (message: string) => {
+		if (blockNotes && !blockNotes.includes(message)) blockNotes.push(message);
 		if (!noted.has(message)) {
 			noted.add(message);
 			note(message);
 		}
 	};
+	const hasTextBoxes = Boolean(textBoxes);
+	let cacheVersion = -1;
+	if (sessionCache) {
+		const fingerprint: AdaptContextFingerprint = {
+			catalog,
+			runCatalog,
+			tableStyles: model.tableStyles,
+			theme: model.theme,
+			fontFallbacks: model.fontFallbacks,
+			compatibilityKey: `${addParagraphSpacing ? 1 : 0}${squeeze ? 1 : 0}${keepSpaceBeforePageBreak ? 1 : 0}${keepWrappingFloatsAboveBottomMargin ? 1 : 0}${compatibility.doNotExpandShiftReturn ? 1 : 0}${honoursLayoutInCell(compatibility) ? 1 : 0}${model.compatibilityMode ?? ''}`,
+			defaultTabStopTwips: model.defaultTabStopTwips,
+			formFieldShading: model.formFieldShading,
+			overrideTableStyleFontSizeAndJustification: model.overrideTableStyleFontSizeAndJustification,
+			autoHyphenation: model.autoHyphenation,
+			hyphenationZoneTwips: model.hyphenationZoneTwips,
+			consecutiveHyphenLimit: model.consecutiveHyphenLimit,
+			doNotHyphenateCaps: model.doNotHyphenateCaps,
+			kinsoku: model.kinsoku,
+			reviewMode,
+			fontForGrapheme: options.fontForGrapheme,
+			hasTextBoxes,
+		};
+		if (!sessionCache.fingerprint || !sameAdaptFingerprint(sessionCache.fingerprint, fingerprint)) {
+			sessionCache.version++;
+			sessionCache.fingerprint = fingerprint;
+		}
+		cacheVersion = sessionCache.version;
+	}
 
 	const now = new Date();
 	const theme = model.theme;
@@ -219,14 +350,17 @@ export function adaptDocumentModel(
 		return { formatting, family, color };
 	}
 	const noteLabel = noteLabels(visibleModel);
-	function adaptRun(
+	function adaptRunWithFormatting(
 		run: TextRun,
 		paragraphStyleId: string | undefined,
 		markLabel?: string,
 		tableStyleRun?: RunFormatting,
-	): LayoutRun {
+	): { adapted: LayoutRun; formatting: RunFormatting | undefined } {
 		if (isRunHiddenForReview(run, reviewMode))
-			return { text: run.text, hidden: true, sourceLength: reviewSourceLength(run) };
+			return {
+				adapted: { text: run.text, hidden: true, sourceLength: reviewSourceLength(run) },
+				formatting: undefined,
+			};
 		const { formatting, family, color } = effective(run, paragraphStyleId, tableStyleRun);
 		const reviewStyle = reviewMode === 'all' ? inlineRevisionStyle(run.revision) : undefined;
 		const complex = formatting.forceComplexScript;
@@ -346,7 +480,7 @@ export function adaptDocumentModel(
 							...inkPaint(image),
 						}
 					: undefined);
-		return {
+		const adapted: LayoutRun = {
 			sourceLength: reviewSourceLength(run),
 			// Hidden text (`w:vanish`) takes no space when printed, as in Word by default.
 			text:
@@ -357,55 +491,59 @@ export function adaptDocumentModel(
 						: formatting.smallCaps
 							? smallCapsText(text, formatting.language)
 							: text,
-			...((name === 'MERGEFIELD' || name === 'ADDRESSBLOCK' || name === 'GREETINGLINE') && {
-				mergeField: true,
-			}),
-			...(run.noteReference?.kind === 'footnote'
-				? { footnoteReferenceId: run.noteReference.id }
-				: {}),
-			...(object ? { object } : {}),
-			...definedProps({
-				bold: complex ? (formatting.boldComplexScript ?? false) : formatting.bold,
-				italic: complex ? (formatting.italicComplexScript ?? false) : formatting.italic,
-				fontFamily: family,
-				fontSizePt: size,
-				textScalePercent: scale === 100 ? undefined : scale,
-				ligatures: formatting.ligatures,
-				textShadow: formatting.textShadow,
-				smallCaps: formatting.caps ? undefined : formatting.smallCaps,
-				background,
-				characterSpacingPx:
-					formatting.characterSpacingTwips === undefined
-						? undefined
-						: formatting.characterSpacingTwips / 15,
-				kerningThresholdPt: (formatting.kerningHalfPoints ?? 0) / 2,
-				positionPx:
-					formatting.positionHalfPoints === undefined
-						? undefined
-						: (formatting.positionHalfPoints * 2) / 3,
-			}),
-			...(ink && /^#[0-9a-f]{6}$/i.test(ink) ? { color: ink } : {}),
-			...(textBorder
-				? {
-						textBorder: { ...textBorder, spacePx: ptToPx(formatting.textBorder?.spacePoints ?? 0) },
-					}
-				: {}),
-			...(reviewStyle ? { reviewStyle } : {}),
-			...(run.positionalTab ? { positionalTab: run.positionalTab } : {}),
-			...(formatting.underline ? { underline: true } : {}),
-			...(formatting.strike || formatting.doubleStrike ? { strike: true } : {}),
-			...(run.break ? { breakAfter: run.break } : {}),
-			...(script ? { script } : {}),
-			...definedProps({
-				kinsokuLanguage: kinsokuLanguage(
-					resolveEastAsiaLanguage(run, {
-						runCatalog,
-						paragraphCatalog: catalog,
-						paragraphStyleId,
-					}),
-				),
-			}),
 		};
+		if (name === 'MERGEFIELD' || name === 'ADDRESSBLOCK' || name === 'GREETINGLINE')
+			adapted.mergeField = true;
+		if (run.noteReference?.kind === 'footnote') adapted.footnoteReferenceId = run.noteReference.id;
+		if (object) adapted.object = object;
+		const bold = complex ? (formatting.boldComplexScript ?? false) : formatting.bold;
+		if (bold !== undefined) adapted.bold = bold;
+		const italic = complex ? (formatting.italicComplexScript ?? false) : formatting.italic;
+		if (italic !== undefined) adapted.italic = italic;
+		if (family !== undefined) adapted.fontFamily = family;
+		if (size !== undefined) adapted.fontSizePt = size;
+		if (scale !== 100) adapted.textScalePercent = scale;
+		if (formatting.ligatures !== undefined) adapted.ligatures = formatting.ligatures;
+		if (formatting.textShadow !== undefined) adapted.textShadow = formatting.textShadow;
+		if (!formatting.caps && formatting.smallCaps !== undefined)
+			adapted.smallCaps = formatting.smallCaps;
+		if (background !== undefined) adapted.background = background;
+		if (formatting.characterSpacingTwips !== undefined)
+			adapted.characterSpacingPx = formatting.characterSpacingTwips / 15;
+		adapted.kerningThresholdPt = (formatting.kerningHalfPoints ?? 0) / 2;
+		if (formatting.positionHalfPoints !== undefined)
+			adapted.positionPx = (formatting.positionHalfPoints * 2) / 3;
+		if (ink && HEX_COLOR_RE.test(ink)) adapted.color = ink;
+		if (textBorder) {
+			adapted.textBorder = {
+				...textBorder,
+				spacePx: ptToPx(formatting.textBorder?.spacePoints ?? 0),
+			};
+		}
+		if (reviewStyle) adapted.reviewStyle = reviewStyle;
+		if (run.positionalTab) adapted.positionalTab = run.positionalTab;
+		if (formatting.underline) adapted.underline = true;
+		if (formatting.strike || formatting.doubleStrike) adapted.strike = true;
+		if (run.break) adapted.breakAfter = run.break;
+		if (script) adapted.script = script;
+		const eastAsiaLang = resolveEastAsiaLanguage(run, {
+			runCatalog,
+			paragraphCatalog: catalog,
+			paragraphStyleId,
+		});
+		if (eastAsiaLang) {
+			const kl = kinsokuLanguage(eastAsiaLang);
+			if (kl !== undefined) adapted.kinsokuLanguage = kl;
+		}
+		return { adapted, formatting };
+	}
+	function adaptRun(
+		run: TextRun,
+		paragraphStyleId: string | undefined,
+		markLabel?: string,
+		tableStyleRun?: RunFormatting,
+	): LayoutRun {
+		return adaptRunWithFormatting(run, paragraphStyleId, markLabel, tableStyleRun).adapted;
 	}
 	const labels = computeListLabels(model);
 	/** The list level's formatting overrides the paragraph's text or mark. */
@@ -500,15 +638,22 @@ export function adaptDocumentModel(
 			paragraph.runs,
 			(run) =>
 				symbolSegments(run).flatMap((segment) => {
-					const adapted = adaptRun(segment, paragraph.style, markLabel, tableStyleRun);
-					// Fields, note markers and symbol codes have their own display/source rules.
-					if (segment.field || segment.noteReference || segment.noteMark || symbolOnly(segment))
-						return [adapted];
-					return scriptLayoutRuns(
-						adapted,
-						effective(segment, paragraph.style, tableStyleRun).formatting,
-						theme,
+					const { adapted, formatting } = adaptRunWithFormatting(
+						segment,
+						paragraph.style,
+						markLabel,
+						tableStyleRun,
 					);
+					// Fields, note markers and symbol codes have their own display/source rules.
+					if (
+						!formatting ||
+						segment.field ||
+						segment.noteReference ||
+						segment.noteMark ||
+						symbolOnly(segment)
+					)
+						return [adapted];
+					return scriptLayoutRuns(adapted, formatting, theme);
 				}),
 			(control) =>
 				changesControlEnd(
@@ -617,6 +762,53 @@ export function adaptDocumentModel(
 		return coloured;
 	}
 	function adaptBlock(block: Block): LayoutBlock {
+		if (sessionCache) {
+			const label = block.type === 'paragraph' ? labels.get(block.id) : undefined;
+			const edges = block.type === 'paragraph' ? blockTags.get(block) : undefined;
+			const cached = sessionCache.blocks.get(block);
+			if (
+				cached &&
+				cached.version === cacheVersion &&
+				(cached.label === label ||
+					(cached.label !== undefined && label !== undefined && deepEqual(cached.label, label))) &&
+				(cached.edges === edges ||
+					(cached.edges !== undefined && edges !== undefined && deepEqual(cached.edges, edges)))
+			) {
+				for (let i = 0; i < cached.notes.length; i++) reportOnce(cached.notes[i]!);
+				if (cached.betweenBorder && cached.layout.kind === 'paragraph') {
+					betweenBorders.set(cached.layout, cached.betweenBorder);
+				}
+				return cached.layout;
+			}
+			const cacheable =
+				block.type === 'paragraph'
+					? paragraphIsCacheable(block, hasTextBoxes)
+					: tableIsCacheable(block, labels, blockTags, hasTextBoxes);
+			if (cacheable) {
+				const prevNotes = blockNotes;
+				const collected: string[] = [];
+				blockNotes = collected;
+				let layout: LayoutBlock;
+				try {
+					layout = adaptBlockUncached(block);
+				} finally {
+					blockNotes = prevNotes;
+				}
+				const betweenBorder = layout.kind === 'paragraph' ? betweenBorders.get(layout) : undefined;
+				sessionCache.blocks.set(block, {
+					version: cacheVersion,
+					layout,
+					label,
+					edges,
+					betweenBorder,
+					notes: collected,
+				});
+				return layout;
+			}
+		}
+		return adaptBlockUncached(block);
+	}
+	function adaptBlockUncached(block: Block): LayoutBlock {
 		if (block.type === 'paragraph') return adaptParagraph(block);
 		reportOnce(TABLE_ROW_NOTE);
 		reportOnce(VERTICAL_MERGE_NOTE);

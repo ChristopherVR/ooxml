@@ -14,7 +14,7 @@ export function foldDropCaps(source: Block[], blocks: LayoutBlock[]): Set<Layout
 		const cap = blocks[index];
 		const next = blocks[index + 1];
 		if (cap?.kind !== 'paragraph' || next?.kind !== 'paragraph') return;
-		next.runs = [...cap.runs, ...next.runs];
+		blocks[index + 1] = { ...next, runs: [...cap.runs, ...next.runs] };
 		folded.add(cap);
 	});
 	return folded;

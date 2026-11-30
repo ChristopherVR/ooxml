@@ -1,10 +1,10 @@
 import type { DocumentModel } from '../index';
-import { adaptDocumentModel } from './adapter';
+import { adaptDocumentModel, type AdaptBlockCache } from './adapter';
 import { withComputedFieldRuns } from './computed-field-runs';
 import { layoutSections } from './page-flow';
 import { FLOAT_WRAP_NOTE } from './floats';
 import { positionFloats } from './position-floats';
-import { sameExclusions, wrapExclusions, type Exclusion } from './wrap';
+import { firstChangedExclusionPage, sameExclusions, wrapExclusions, type Exclusion } from './wrap';
 import type { LayoutDocumentInput, StoryExclusions } from './input';
 import type { LayoutPageBox, LayoutResult } from './result';
 import type { TextMeasurer } from './measure';
@@ -13,11 +13,48 @@ import { reviewDocumentFormatting, reviewFormattingWarnings } from '../review-do
 import { storyTextBoxLayouts } from './story-flow';
 import { createStoryMargins } from './story-margins';
 import { createStoryWrap } from './story-floats';
+import { hasParagraphCache, registerParagraphCache } from './paragraph-cache';
 export { storyTextBoxLayouts } from './story-flow';
+
+const EMPTY_EXCLUSIONS = new Map<number, Exclusion[]>();
+
+function passCachedMeasurer(measurer: TextMeasurer): TextMeasurer {
+	if (hasParagraphCache(measurer)) return measurer;
+	const wrapped: TextMeasurer = {
+		widthOf: (text, font) => measurer.widthOf(text, font),
+		lineHeightOf: (font) => measurer.lineHeightOf(font),
+		...(measurer.ascentOf ? { ascentOf: measurer.ascentOf.bind(measurer) } : {}),
+	};
+	registerParagraphCache(wrapped, { readOnly: true, objectOnly: true });
+	return wrapped;
+}
 
 /** Paginates an engine-native `LayoutDocumentInput` (bypasses the DocumentModel adapter). */
 export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasurer): LayoutResult {
-	let result = layoutSections(input, measurer);
+	const hasFloatsOrFrames =
+		Boolean(input.storyWrap) ||
+		input.sections.some((section) =>
+			section.blocks.some(
+				(block) =>
+					(block.kind === 'table' && Boolean(block.floating)) ||
+					(block.kind === 'paragraph' &&
+						(Boolean(block.textFrame) || Boolean(block.floats?.length))),
+			),
+		);
+	// Share a per-call WeakMap paragraph cache across float-convergence passes so unaffected
+	// paragraphs (and table cells/footnotes) are measured once instead of up to 4 times.
+	const activeMeasurer = hasFloatsOrFrames ? passCachedMeasurer(measurer) : measurer;
+	let sectionEndPages: number[] = [];
+	let sectionNotes: string[][] = [];
+	let result = layoutSections(
+		input,
+		activeMeasurer,
+		undefined,
+		undefined,
+		undefined,
+		hasFloatsOrFrames ? sectionEndPages : undefined,
+		hasFloatsOrFrames ? sectionNotes : undefined,
+	);
 	const pictures = positionFloats(input, result.pages);
 	const tables = input.sections.some((section) =>
 		section.blocks.some((block) => block.kind === 'table' && block.floating),
@@ -31,13 +68,35 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 	let body = wrapExclusions(result.pages);
 	let story = input.storyWrap?.(result.pages);
 	let exclusions = combinedExclusions(result.pages, body, story);
+	let prevExclusions = EMPTY_EXCLUSIONS;
 	for (let pass = 0; exclusions.size && pass < 3; pass++) {
-		result = layoutSections(input, measurer, body, story);
+		const beforePage = firstChangedExclusionPage(prevExclusions, exclusions);
+		const nextEndPages: number[] = [];
+		const nextNotes: string[][] = [];
+		result = layoutSections(
+			input,
+			activeMeasurer,
+			body,
+			story,
+			beforePage > 0
+				? {
+						pages: result.pages,
+						sectionEndPages,
+						sectionNotes,
+						beforePage,
+					}
+				: undefined,
+			nextEndPages,
+			nextNotes,
+		);
+		sectionEndPages = nextEndPages;
+		sectionNotes = nextNotes;
 		positionFloats(input, result.pages);
 		body = wrapExclusions(result.pages);
 		story = input.storyWrap?.(result.pages);
 		const next = combinedExclusions(result.pages, body, story);
 		if (sameExclusions(next, exclusions)) break;
+		prevExclusions = exclusions;
 		exclusions = next;
 	}
 	const notes =
@@ -67,6 +126,7 @@ export function layoutDocumentModel(
 	measurer: TextMeasurer,
 	options: LayoutReviewOptions = {},
 	layout: (input: LayoutDocumentInput, measurer: TextMeasurer) => LayoutResult = layoutDocument,
+	adaptCache?: AdaptBlockCache,
 ): LayoutResult {
 	const projected = reviewDocumentFormatting(model, options.reviewDisplayMode ?? 'all');
 	const approximations = reviewFormattingWarnings(projected.diagnostics);
@@ -80,7 +140,7 @@ export function layoutDocumentModel(
 		note,
 	);
 	const input = withComputedFieldRuns(
-		adaptDocumentModel(projected.model, note, options, textBoxes),
+		adaptDocumentModel(projected.model, note, options, textBoxes, adaptCache),
 		projected.model,
 	);
 	const storyMargins = createStoryMargins(projected.model, measurer, options, note);

@@ -1,4 +1,3 @@
-import { definedProps } from '../defined-props';
 import { NON_BREAKING_HYPHEN } from '../special-characters';
 import { effectiveTextScalePercent } from '../simple-types';
 import type { LayoutFontSpec, TextMeasurer } from './measure';
@@ -21,26 +20,23 @@ import { NO_TWIPS, DEFAULT_FONT_FAMILY, DEFAULT_FONT_SIZE_PT, ptToPx, twipsToPx 
 export const SCRIPT_SCALE = 0.65;
 
 export function fontOf(run: LayoutRun): LayoutFontSpec {
-	return {
+	const spec: LayoutFontSpec = {
 		family: run.fontFamily || DEFAULT_FONT_FAMILY,
 		sizePx: ptToPx(run.fontSizePt ?? DEFAULT_FONT_SIZE_PT) * (run.script ? SCRIPT_SCALE : 1),
-		...definedProps({
-			bold: run.bold,
-			italic: run.italic,
-			ligatures: run.ligatures,
-			smallCaps: run.smallCaps,
-			fallback: run.fontFallback,
-		}),
-		...(run.kerningThresholdPt === undefined
-			? {}
-			: {
-					kerning:
-						run.kerningThresholdPt > 0 &&
-						(run.fontSizePt ?? DEFAULT_FONT_SIZE_PT) >= run.kerningThresholdPt
-							? ('normal' as const)
-							: ('none' as const),
-				}),
 	};
+	if (run.bold !== undefined) spec.bold = run.bold;
+	if (run.italic !== undefined) spec.italic = run.italic;
+	if (run.ligatures !== undefined) spec.ligatures = run.ligatures;
+	if (run.smallCaps !== undefined) spec.smallCaps = run.smallCaps;
+	if (run.fontFallback !== undefined) spec.fallback = run.fontFallback;
+	if (run.kerningThresholdPt !== undefined) {
+		spec.kerning =
+			run.kerningThresholdPt > 0 &&
+			(run.fontSizePt ?? DEFAULT_FONT_SIZE_PT) >= run.kerningThresholdPt
+				? 'normal'
+				: 'none';
+	}
+	return spec;
 }
 
 /** Whether a run kerns: "Kerning for fonts" is on and the text is at least the threshold's size. */
@@ -73,6 +69,7 @@ export function pairKerningPx(
 
 /** Word paints a nonbreaking hyphen with the same glyph as an ordinary dash. */
 export function visibleHyphenText(text: string): string {
+	if (!text.includes('\u00ad') && !text.includes(NON_BREAKING_HYPHEN)) return text;
 	const visible = stripSoftHyphens(text);
 	return visible.includes(NON_BREAKING_HYPHEN)
 		? visible.replaceAll(NON_BREAKING_HYPHEN, '-')

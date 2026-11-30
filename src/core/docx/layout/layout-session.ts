@@ -1,4 +1,5 @@
 import type { DocumentModel } from '../index';
+import { createAdaptBlockCache } from './adapter';
 import { layoutDocument, layoutDocumentModel } from './layout';
 import { layoutDocumentIncremental, type IncrementalMemory } from './incremental-layout';
 import { registerParagraphCache } from './paragraph-cache';
@@ -23,7 +24,8 @@ export function createLayoutSession(measurer: TextMeasurer, options: LayoutSessi
 		lineHeightOf: (font) => measurer.lineHeightOf(font),
 		...(measurer.ascentOf ? { ascentOf: measurer.ascentOf.bind(measurer) } : {}),
 	};
-	registerParagraphCache(sessionMeasurer);
+	registerParagraphCache(sessionMeasurer, { readOnly: Boolean(options.incremental) });
+	const adaptCache = createAdaptBlockCache();
 	// Plain documents are paginated from the first edited page and only until the layout matches
 	// the previous pass again; the output equals a full pass (see `incremental-layout.ts`).
 	const memory: IncrementalMemory = {};
@@ -34,7 +36,7 @@ export function createLayoutSession(measurer: TextMeasurer, options: LayoutSessi
 	return {
 		layoutDocument: (input: LayoutDocumentInput) => paginate(input, sessionMeasurer),
 		layoutDocumentModel: (model: DocumentModel, review: LayoutReviewOptions = {}) =>
-			layoutDocumentModel(model, sessionMeasurer, review, paginate),
+			layoutDocumentModel(model, sessionMeasurer, review, paginate, adaptCache),
 		/** What the last pass did: a full layout, an incremental one, or nothing changed. */
 		lastPass: () => memory.stats,
 	};

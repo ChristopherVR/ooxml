@@ -113,20 +113,22 @@ export function groupParagraphBorders(
 		const sameAsPrevious = keys[index - 1] === keys[index];
 		const sameAsNext = keys[index + 1] === keys[index];
 		if (!sameAsPrevious && !sameAsNext) return;
+		const nextBlock: LayoutParagraph = { ...block };
 		const borders = { ...block.borders };
 		const line = between.get(block);
 		if (sameAsNext) {
 			delete borders.bottom;
-			block.borderJoinNext = true;
+			nextBlock.borderJoinNext = true;
 			// Word leaves the `w:space` of the between line under this paragraph; the line and its
 			// second gap open the next one, so only the first gap counts at a page's end.
-			if (line) block.borderGapBelowPx = line.spacePx;
+			if (line) nextBlock.borderGapBelowPx = line.spacePx;
 		}
 		if (sameAsPrevious) {
 			if (line) borders.top = line;
 			else delete borders.top;
 		}
-		if (Object.keys(borders).length) block.borders = borders;
-		else delete block.borders;
+		if (Object.keys(borders).length) nextBlock.borders = borders;
+		else delete nextBlock.borders;
+		blocks[index] = nextBlock;
 	});
 }

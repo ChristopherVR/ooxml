@@ -86,23 +86,51 @@ export function wrapExclusions(pages: LayoutPageBox[]): Map<number, Exclusion[]>
 	return exclusions;
 }
 
+function sameExclusionList(
+	a: readonly Exclusion[] | undefined,
+	b: readonly Exclusion[] | undefined,
+): boolean {
+	const aLen = a?.length ?? 0;
+	const bLen = b?.length ?? 0;
+	if (aLen !== bLen) return false;
+	for (let i = 0; i < aLen; i++) {
+		const x = a![i]!;
+		const y = b![i]!;
+		if (
+			Math.round(x.xPx) !== Math.round(y.xPx) ||
+			Math.round(x.yPx) !== Math.round(y.yPx) ||
+			Math.round(x.widthPx) !== Math.round(y.widthPx) ||
+			Math.round(x.heightPx) !== Math.round(y.heightPx) ||
+			x.topAndBottom !== y.topAndBottom ||
+			Boolean(x.bothSides) !== Boolean(y.bothSides)
+		)
+			return false;
+	}
+	return true;
+}
+
 /** Whether two exclusion maps place the same areas (to stop re-laying out once floats settle). */
 export function sameExclusions(a: Map<number, Exclusion[]>, b: Map<number, Exclusion[]>): boolean {
-	const key = (map: Map<number, Exclusion[]>) =>
-		JSON.stringify(
-			[...map].map(([page, list]) => [
-				page,
-				list.map((item) => [
-					Math.round(item.xPx),
-					Math.round(item.yPx),
-					Math.round(item.widthPx),
-					Math.round(item.heightPx),
-					item.topAndBottom,
-					item.bothSides,
-				]),
-			]),
-		);
-	return key(a) === key(b);
+	if (a.size !== b.size) return false;
+	for (const [page, list] of a) {
+		if (!sameExclusionList(list, b.get(page))) return false;
+	}
+	return true;
+}
+
+/** Earliest page index whose exclusion list differs between `a` and `b`, or `Infinity` if equal. */
+export function firstChangedExclusionPage(
+	a: Map<number, Exclusion[]>,
+	b: Map<number, Exclusion[]>,
+): number {
+	let earliest = Infinity;
+	for (const [page, list] of a) {
+		if (page < earliest && !sameExclusionList(list, b.get(page))) earliest = page;
+	}
+	for (const [page, list] of b) {
+		if (page < earliest && !sameExclusionList(a.get(page), list)) earliest = page;
+	}
+	return earliest;
 }
 
 /**

@@ -2,8 +2,13 @@
 // Display borders and shading for table cells, shared by the editor and Print Layout.
 import { percentageShadingColor } from './percentage-shading';
 import type { Table } from './model';
-import { resolveTableStyleFormatting } from './resolve-table';
-import type { TableBorderSide, TableBorders, TableStyleCatalog } from './table-model';
+import { resolveTableStyleFormattingCached } from './resolve-table';
+import type {
+	TableBorderSide,
+	TableBorders,
+	TableStyleCatalog,
+	TableStyleConditionalFormatting,
+} from './table-model';
 import { resolveThemeColorReference } from './theme-color';
 import type { ThemeCatalog } from './theme-model';
 
@@ -37,18 +42,21 @@ export function resolveCellVisuals(
 	placement: CellPlacement,
 	styles: TableStyleCatalog | undefined,
 	theme?: ThemeCatalog,
+	preResolvedStyle?: TableStyleConditionalFormatting,
 ): { borders?: Record<Side, TableBorderSide>; shadingFill?: string } {
-	const styled = table.style
-		? resolveTableStyleFormatting(
-				table.style,
-				styles,
-				table.look,
-				placement.row,
-				placement.rowCount,
-				placement.column,
-				placement.columnCount,
-			)
-		: {};
+	const styled =
+		preResolvedStyle ??
+		(table.style
+			? resolveTableStyleFormattingCached(
+					table.style,
+					styles,
+					table.look,
+					placement.row,
+					placement.rowCount,
+					placement.column,
+					placement.columnCount,
+				)
+			: {});
 	const hasBorderInfo = Boolean(styled.borders || table.borders || cell.borders);
 	const fill = cell.shadingFill || cell.shadingThemeFill || cell.percentageShading ? cell : styled;
 	const themedFill =

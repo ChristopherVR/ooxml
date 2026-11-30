@@ -1,7 +1,6 @@
 import { rowSpanOf, tableGrid } from '../table-grid';
 import {
 	resolveCellVisuals,
-	resolveTableStyleFormatting,
 	resolveThemeColorReference,
 	twipsToPixels,
 	type DocumentModel,
@@ -9,6 +8,7 @@ import {
 	type Table,
 	type TableBorderSide,
 } from '../index';
+import { resolveTableStyleFormattingCached, tableStyleRegionMask } from '../resolve-table';
 import { expectDefined } from '../expect-defined';
 import { autofitOverhangsCellMargins, compatibilityProfile } from '../compatibility';
 import { floatingFrame } from './adapt-table-floating';
@@ -34,12 +34,29 @@ export function cssHex(value: string | undefined): string | undefined {
 	return hex && /^[0-9a-f]{6}$/i.test(hex) ? `#${hex}` : undefined;
 }
 
+const NO_THEME = {};
+interface BorderCacheEntry {
+	normal?: LayoutBorder | null;
+	preserve?: LayoutBorder | null;
+}
+const borderCacheByTheme = new WeakMap<object, WeakMap<TableBorderSide, BorderCacheEntry>>();
+
 export function border(
 	side: TableBorderSide | undefined,
 	theme: DocumentModel['theme'],
 	preserveSingleWidth = false,
 ): LayoutBorder | undefined {
 	if (!side?.style || side.style === 'none' || side.style === 'nil') return undefined;
+	const themeKey = theme ?? NO_THEME;
+	let bySide = borderCacheByTheme.get(themeKey);
+	if (!bySide) {
+		bySide = new WeakMap();
+		borderCacheByTheme.set(themeKey, bySide);
+	}
+	let entry = bySide.get(side);
+	const cached = preserveSingleWidth ? entry?.preserve : entry?.normal;
+	if (cached !== undefined) return cached ?? undefined;
+
 	const style: LayoutBorder['style'] = side.style.startsWith('double')
 		? 'double'
 		: /dot/i.test(side.style)
@@ -64,7 +81,14 @@ export function border(
 		style === 'double' ? 3 : preserveSingleWidth && style === 'solid' ? 0 : 1,
 		(((side.sizeEighthPoints ?? 4) / 8) * 96) / 72,
 	);
-	return { widthPx, style, color: themed ?? hex ?? '#000000' };
+	const result: LayoutBorder = { widthPx, style, color: themed ?? hex ?? '#000000' };
+	if (!entry) {
+		entry = {};
+		bySide.set(side, entry);
+	}
+	if (preserveSingleWidth) entry.preserve = result;
+	else entry.normal = result;
+	return result;
 }
 
 /** Row height, keep-together and repeat-as-header flags for pagination. */
@@ -120,8 +144,37 @@ export function adaptTable(
 		});
 	});
 	const merges = tableGrid(table);
+	const hasVerticalMerge = table.rows.some((row) =>
+		row.some((cell) => cell.verticalMerge === 'continue'),
+	);
 	// Default cell margins: the table's own, its style chain, then the default table style.
 	const tableMargins = resolveTableCellMargins(table, model.tableStyles);
+	const defaultPadding: LayoutCellPadding = {
+		top: twipsToPx(tableMargins.top),
+		right: twipsToPx(tableMargins.right),
+		bottom: twipsToPx(tableMargins.bottom),
+		left: twipsToPx(tableMargins.left),
+	};
+	const styleByMask = new Map<number, TableStyleConditionalFormatting>();
+	const tableStyleFor = (rowIndex: number, start: number): TableStyleConditionalFormatting => {
+		if (!table.style || !model.tableStyles) return {};
+		const mask = tableStyleRegionMask(table.look, rowIndex, table.rows.length, start, columnCount);
+		let cached = styleByMask.get(mask);
+		if (!cached) {
+			cached = resolveTableStyleFormattingCached(
+				table.style,
+				model.tableStyles,
+				table.look,
+				rowIndex,
+				table.rows.length,
+				start,
+				columnCount,
+				mask,
+			);
+			styleByMask.set(mask, cached);
+		}
+		return cached;
+	};
 	const cellAt = (rowIndex: number, gridIndex: number) => {
 		const position = gridIndexes[rowIndex]?.indexOf(gridIndex) ?? -1;
 		return position >= 0 ? table.rows[rowIndex]?.[position] : undefined;
@@ -148,95 +201,106 @@ export function adaptTable(
 				}
 			: {}),
 		...(table.floating && !_nested ? { floating: floatingFrame(table.floating) } : {}),
-		rows: table.rows.map((row, rowIndex) => ({
-			...rowLayout(table.rowProperties?.[rowIndex]),
-			...(autofit && layoutFor(rowIndex) === 'fixed' ? { fixedGrid: true as const } : {}),
-			cells: row.map((cell, cellIndex): LayoutTableCell => {
-				const start = expectDefined(gridIndexes[rowIndex]?.[cellIndex], 'table cell grid index');
-				const span = cell.gridSpan ?? 1;
-				const overrides = rowOverrides[rowIndex];
-				const tableBorders = overrides?.borders
-					? { ...table, borders: { ...table.borders, ...overrides.borders } }
-					: table;
-				const visuals = resolveCellVisuals(
-					tableBorders,
-					cell,
-					{
-						row: rowIndex,
-						lastRow: rowIndex,
-						column: start,
-						lastColumn: start + span - 1,
-						rowCount: table.rows.length,
-						columnCount,
-					},
-					model.tableStyles,
-					model.theme,
-				);
-				const borders: LayoutCellBorders = {};
-				for (const side of ['top', 'right', 'bottom', 'left'] as const) {
-					const resolved = border(visuals.borders?.[side], model.theme, true);
-					if (resolved) borders[side] = resolved;
-				}
-				if (cell.verticalMerge === 'continue') delete borders.top;
-				if (cellAt(rowIndex + 1, start)?.verticalMerge === 'continue') delete borders.bottom;
-				const margins = { ...tableMargins, ...overrides?.cellMargins, ...cell.margins };
-				const padding: LayoutCellPadding = {
-					top: twipsToPx(margins.top),
-					right: twipsToPx(margins.right),
-					bottom: twipsToPx(margins.bottom),
-					left: twipsToPx(margins.left),
-				};
-				const width =
-					gridWidth(start, span) ?? (cell.widthTwips ? twipsToPx(cell.widthTwips) : undefined);
-				const xPx = grid ? gridWidth(0, start) : undefined;
-				const fill = cssHex(visuals.shadingFill);
-				const entry = merges?.rows[rowIndex]?.[cellIndex];
-				const rowSpan = merges && entry ? rowSpanOf(merges, entry) : 1;
-				const blocks = cellSourceBlocks(cell);
-				const last = blocks.at(-1);
-				const tableStyle = resolveTableStyleFormatting(
-					table.style,
-					model.tableStyles,
-					table.look,
-					rowIndex,
-					table.rows.length,
-					start,
-					columnCount,
-				);
-				const adaptCellParagraph = (paragraph: Paragraph): LayoutParagraph => {
-					const laidOut = adaptParagraph(paragraph, undefined, tableStyle);
-					const adapted = withAutoTextColor(laidOut, laidOut.shading ?? fill);
-					return cell.hideMark && last?.id === paragraph.id
-						? { ...adapted, hideCellEndMark: true }
-						: adapted;
-				};
-				return {
-					paragraphs: cell.paragraphs.map(adaptCellParagraph),
-					...(cell.gridSpan !== undefined ? { gridSpan: cell.gridSpan } : {}),
-					...(cell.verticalMerge ? { verticalMerge: cell.verticalMerge } : {}),
-					...(rowSpan > 1 ? { rowSpan } : {}),
-					...(cell.sourceBlocks
-						? {
-								blocks: blocks.map((block) =>
-									block.type === 'paragraph'
-										? adaptCellParagraph(block)
-										: adaptTable(block, model, adaptParagraph, true),
-								),
-							}
-						: {}),
-					...(width !== undefined ? { widthPx: width } : {}),
-					...(grid && xPx !== undefined ? { xPx } : {}),
-					...(cell.widthTwips ? { preferredWidthPx: twipsToPx(cell.widthTwips) } : {}),
-					...(cell.widthPercent ? { preferredFraction: cell.widthPercent } : {}),
-					padding,
-					...(Object.keys(borders).length ? { borders } : {}),
-					...(fill ? { shading: fill } : {}),
-					// `both` (vertically justified) has no layout support yet and renders as top, as before.
-					...(cell.verticalAlign
-						? { verticalAlign: cell.verticalAlign === 'both' ? 'top' : cell.verticalAlign }
-						: {}),
-				};
-			}),
-		})),
+		rows: table.rows.map((row, rowIndex) => {
+			const overrides = rowOverrides[rowIndex];
+			const tableBorders = overrides?.borders
+				? { ...table, borders: { ...table.borders, ...overrides.borders } }
+				: table;
+			return {
+				...rowLayout(table.rowProperties?.[rowIndex]),
+				...(autofit && layoutFor(rowIndex) === 'fixed' ? { fixedGrid: true as const } : {}),
+				cells: row.map((cell, cellIndex): LayoutTableCell => {
+					const start = expectDefined(gridIndexes[rowIndex]?.[cellIndex], 'table cell grid index');
+					const span = cell.gridSpan ?? 1;
+					const tableStyle = tableStyleFor(rowIndex, start);
+					const visuals = resolveCellVisuals(
+						tableBorders,
+						cell,
+						{
+							row: rowIndex,
+							lastRow: rowIndex,
+							column: start,
+							lastColumn: start + span - 1,
+							rowCount: table.rows.length,
+							columnCount,
+						},
+						model.tableStyles,
+						model.theme,
+						tableStyle,
+					);
+					let borders: LayoutCellBorders | undefined;
+					if (visuals.borders) {
+						const top =
+							cell.verticalMerge === 'continue'
+								? undefined
+								: border(visuals.borders.top, model.theme, true);
+						const right = border(visuals.borders.right, model.theme, true);
+						const bottom =
+							hasVerticalMerge && cellAt(rowIndex + 1, start)?.verticalMerge === 'continue'
+								? undefined
+								: border(visuals.borders.bottom, model.theme, true);
+						const left = border(visuals.borders.left, model.theme, true);
+						if (top || right || bottom || left) {
+							borders = {};
+							if (top) borders.top = top;
+							if (right) borders.right = right;
+							if (bottom) borders.bottom = bottom;
+							if (left) borders.left = left;
+						}
+					}
+					let padding = defaultPadding;
+					if (overrides?.cellMargins || cell.margins) {
+						const margins = { ...tableMargins, ...overrides?.cellMargins, ...cell.margins };
+						padding = {
+							top: twipsToPx(margins.top),
+							right: twipsToPx(margins.right),
+							bottom: twipsToPx(margins.bottom),
+							left: twipsToPx(margins.left),
+						};
+					}
+					const width =
+						gridWidth(start, span) ?? (cell.widthTwips ? twipsToPx(cell.widthTwips) : undefined);
+					const xPx = grid ? gridWidth(0, start) : undefined;
+					const fill = cssHex(visuals.shadingFill);
+					const entry = merges?.rows[rowIndex]?.[cellIndex];
+					const rowSpan = merges && entry ? rowSpanOf(merges, entry) : 1;
+					const blocks = cellSourceBlocks(cell);
+					const last = blocks.at(-1);
+					const adaptCellParagraph = (paragraph: Paragraph): LayoutParagraph => {
+						const laidOut = adaptParagraph(paragraph, undefined, tableStyle);
+						const adapted = withAutoTextColor(laidOut, laidOut.shading ?? fill);
+						return cell.hideMark && last?.id === paragraph.id
+							? { ...adapted, hideCellEndMark: true }
+							: adapted;
+					};
+					return {
+						paragraphs: cell.paragraphs.map(adaptCellParagraph),
+						...(cell.gridSpan !== undefined ? { gridSpan: cell.gridSpan } : {}),
+						...(cell.verticalMerge ? { verticalMerge: cell.verticalMerge } : {}),
+						...(rowSpan > 1 ? { rowSpan } : {}),
+						...(cell.sourceBlocks
+							? {
+									blocks: blocks.map((block) =>
+										block.type === 'paragraph'
+											? adaptCellParagraph(block)
+											: adaptTable(block, model, adaptParagraph, true),
+									),
+								}
+							: {}),
+						...(width !== undefined ? { widthPx: width } : {}),
+						...(grid && xPx !== undefined ? { xPx } : {}),
+						...(cell.widthTwips ? { preferredWidthPx: twipsToPx(cell.widthTwips) } : {}),
+						...(cell.widthPercent ? { preferredFraction: cell.widthPercent } : {}),
+						padding,
+						...(borders ? { borders } : {}),
+						...(fill ? { shading: fill } : {}),
+						// `both` (vertically justified) has no layout support yet and renders as top, as before.
+						...(cell.verticalAlign
+							? { verticalAlign: cell.verticalAlign === 'both' ? 'top' : cell.verticalAlign }
+							: {}),
+					};
+				}),
+			};
+		}),
 	};
 }

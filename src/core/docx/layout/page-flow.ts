@@ -79,15 +79,29 @@ function alignVertically(
 	}
 }
 
+/** Prefix pages from a prior pass that precede the earliest changed exclusion. */
+export interface SectionPrefixReuse {
+	/** Pages produced by the prior pass. */
+	pages: readonly LayoutPageBox[];
+	/** Exclusive end page index of each section in `pages`. */
+	sectionEndPages: readonly number[];
+	/** Approximations emitted by each section in the prior pass. */
+	sectionNotes: readonly (readonly string[])[];
+	/** Earliest page index whose exclusions changed; sections ending at or before this can be reused. */
+	beforePage: number;
+}
+
 /** Paginates an already-adapted engine input. See `layout.ts` for the DocumentModel-facing entry point. */
 export function layoutSections(
 	input: LayoutDocumentInput,
 	measurer: TextMeasurer,
 	exclusions?: ReadonlyMap<number, Exclusion[]>,
 	storyExclusions?: StoryExclusions,
+	prefixReuse?: SectionPrefixReuse,
+	outSectionEndPages?: number[],
+	outSectionNotes?: string[][],
 ): LayoutResult {
 	const approximations = new Set<string>();
-	const note = (message: string) => approximations.add(message);
 	const pages: LayoutPageBox[] = [];
 	const exclusionsFor = (pagination: LayoutPageBox[]) =>
 		exclusions || storyExclusions
@@ -99,7 +113,39 @@ export function layoutSections(
 				}
 			: undefined;
 	let previousFlow: SectionFlow | undefined;
+	let canReusePrefix = Boolean(prefixReuse && prefixReuse.beforePage > 0);
 	input.sections.forEach((section, index) => {
+		const sectionNoteList: string[] = [];
+		const note = (message: string) => {
+			approximations.add(message);
+			if (outSectionNotes && !sectionNoteList.includes(message)) sectionNoteList.push(message);
+		};
+		const next = input.sections[index + 1];
+		if (canReusePrefix && prefixReuse) {
+			const endPage = prefixReuse.sectionEndPages[index];
+			if (
+				endPage !== undefined &&
+				endPage <= prefixReuse.beforePage &&
+				next?.break !== 'continuous'
+			) {
+				for (let p = pages.length; p < endPage; p++) {
+					const reused = prefixReuse.pages[p]!;
+					// Strip prior floats array copy so positionFloats can recompute cleanly on the pass.
+					if (reused.floats) {
+						const { floats: _floats, ...withoutFloats } = reused;
+						pages.push(withoutFloats);
+					} else {
+						pages.push(reused);
+					}
+				}
+				for (const message of prefixReuse.sectionNotes[index] ?? []) note(message);
+				if (outSectionEndPages) outSectionEndPages[index] = pages.length;
+				if (outSectionNotes) outSectionNotes[index] = sectionNoteList;
+				previousFlow = undefined;
+				return;
+			}
+			canReusePrefix = false;
+		}
 		const previous = input.sections[index - 1];
 		insertParityBlank(pages, section, previous, input.storyMargins);
 		const first = pages.length;
@@ -134,7 +180,6 @@ export function layoutSections(
 				);
 			else continueAt = previousFlow.cursor.finishBand();
 		}
-		const next = input.sections[index + 1];
 		const canBalance =
 			(section.columns?.count ?? 1) > 1 &&
 			next?.break === 'continuous' &&
@@ -198,6 +243,8 @@ export function layoutSections(
 		}
 		previousFlow = flow;
 		alignVertically(pages.slice(first), section, note);
+		if (outSectionEndPages) outSectionEndPages[index] = pages.length;
+		if (outSectionNotes) outSectionNotes[index] = sectionNoteList;
 	});
 	return { pages, approximations: [...approximations] };
 }

@@ -124,15 +124,8 @@ export function layoutParagraph(
 ): ParagraphLayoutResult {
 	if (lineBox)
 		return measureParagraph(paragraph, contentWidthPx, measurer, note, lineBox, startToken);
-	return cachedParagraphLayout(
-		measurer,
-		() => ({
-			index: JSON.stringify([paragraph.id, contentWidthPx, startToken]),
-			signature: JSON.stringify(paragraph),
-		}),
-		note,
-		(report) =>
-			measureParagraph(paragraph, contentWidthPx, measurer, report, undefined, startToken),
+	return cachedParagraphLayout(measurer, paragraph, contentWidthPx, startToken, note, (report) =>
+		measureParagraph(paragraph, contentWidthPx, measurer, report, undefined, startToken),
 	);
 }
 
@@ -819,30 +812,33 @@ function measureParagraph(
 	if (!hiddenCellMark) flushLine(lines.length === 0 || endsWithLineBreak, undefined);
 
 	const lastIndex = lines.length - 1;
-	for (const [index, line] of lines.entries()) {
+	for (let index = 0; index < lines.length; index++) {
+		const line = lines[index]!;
 		const hole = boxes[index]?.hole;
+		const startX = lineStart(index);
 		const width = hole
-			? Math.min(availableWidth(index), hole.startPx - lineStart(index))
+			? Math.min(availableWidth(index), hole.startPx - startX)
 			: availableWidth(index);
 		const compress = compressedLines.has(index);
 		const compressed = compress ? compressTagLine(line.fragments, width) : line.fragments;
-		lines[index] = {
-			...line,
-			fragments: alignFragments(
-				compressed,
-				width + (hangingPx.get(index) ?? 0),
-				// Measured in Word 16: a line ending in a page or column break keeps its natural
-				// width with or without doNotExpandShiftReturn.
-				index === lastIndex ||
-					softBreakLines?.has(index) === true ||
-					pageBreakAfterLine.has(index) ||
-					columnBreakAfterLine.has(index),
-				boxes[index]?.split || compressed !== line.fragments ? 'left' : effectiveAlign,
-				squeezedLines.has(index),
-				afterTabs.get(index),
-				flushTabLines.has(index),
-			).map((fragment) => ({ ...fragment, xPx: fragment.xPx + lineStart(index) })),
-		};
+		const aligned = alignFragments(
+			compressed,
+			width + (hangingPx.get(index) ?? 0),
+			// Measured in Word 16: a line ending in a page or column break keeps its natural
+			// width with or without doNotExpandShiftReturn.
+			index === lastIndex ||
+				softBreakLines?.has(index) === true ||
+				pageBreakAfterLine.has(index) ||
+				columnBreakAfterLine.has(index),
+			boxes[index]?.split || compressed !== line.fragments ? 'left' : effectiveAlign,
+			squeezedLines.has(index),
+			afterTabs.get(index),
+			flushTabLines.has(index),
+		);
+		if (startX !== 0) {
+			for (let f = 0; f < aligned.length; f++) aligned[f]!.xPx += startX;
+		}
+		line.fragments = aligned;
 	}
 
 	// Borders sit outside the text: top and bottom lines (with their gaps) add to the height, and

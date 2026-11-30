@@ -100,6 +100,33 @@ function paragraphWithResults(
 	return changed ? { ...paragraph, runs } : paragraph;
 }
 
+function hasAnyField(blocks: readonly DocumentModel['blocks'][number][]): boolean {
+	for (let i = 0; i < blocks.length; i++) {
+		const b = blocks[i]!;
+		if (b.type === 'paragraph') {
+			const runs = b.runs;
+			for (let r = 0; r < runs.length; r++) {
+				if (runs[r]!.field || runs[r]!.fieldChar) return true;
+			}
+		} else {
+			for (let row = 0; row < b.rows.length; row++) {
+				const cells = b.rows[row]!;
+				for (let c = 0; c < cells.length; c++) {
+					const cell = cells[c]!;
+					for (let p = 0; p < cell.paragraphs.length; p++) {
+						const runs = cell.paragraphs[p]!.runs;
+						for (let r = 0; r < runs.length; r++) {
+							if (runs[r]!.field || runs[r]!.fieldChar) return true;
+						}
+					}
+					if (cell.sourceBlocks && hasAnyField(cell.sourceBlocks)) return true;
+				}
+			}
+		}
+	}
+	return false;
+}
+
 /**
  * `input` with the results of `model`'s computed fields drawn in its paragraphs (in tables too).
  * `model` is the one `input` was adapted from. The input itself when nothing changes.
@@ -108,6 +135,7 @@ export function withComputedFieldRuns(
 	input: LayoutDocumentInput,
 	model: DocumentModel,
 ): LayoutDocumentInput {
+	if (!hasAnyField(model.blocks)) return input;
 	const fields = computedFields(model);
 	const paragraphs = new Map(documentParagraphs(model.blocks).map((item) => [item.id, item]));
 	const block = (item: LayoutBlock): LayoutBlock => {
