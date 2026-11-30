@@ -73,6 +73,21 @@ it('uses a manual break spanning an explicit print area as Excel writes it', asy
 	expect(wider.warnings).toContain('Partial page breaks are preserved but not used in preview.');
 });
 
+it('keeps manual breaks in the automatic dimension of Fit to Pages', () => {
+	const { wb, edit } = setup();
+	edit.setPageSetup(0, { fitToWidth: 1, fitToHeight: 0 });
+	edit.setPageBreak(0, 'row', 5);
+	edit.setPageBreak(0, 'col', 2);
+	expect(paginateWorksheet(wb, 0).pages.map((page) => page.range)).toEqual(
+		['A1:D5', 'A6:D10'].map(parseRange),
+	);
+
+	edit.setPageSetup(0, { fitToWidth: 0, fitToHeight: 1 });
+	expect(paginateWorksheet(wb, 0).pages.map((page) => page.range)).toEqual(
+		['A1:B10', 'C1:D10'].map(parseRange),
+	);
+});
+
 it('restores authored and reset breaks with undo and keeps unknown XML and automatic breaks', () => {
 	const { wb, edit } = setup();
 	const sheet = wb.sheets[0]!;

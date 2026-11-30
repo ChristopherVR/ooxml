@@ -13,8 +13,11 @@ import {
 	createGridMetrics,
 	createPrintMergeIndex,
 	formatAddress,
+	overflowExtent,
 	paginateWorksheet,
 	printRange,
+	type CellView,
+	type PixelBox,
 	type Workbook,
 } from '..';
 import { fillRect, paintCellSurface, paintCellText } from './paint-cell';
@@ -159,6 +162,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 			page.concat([scale, 0, 0, scale, left + dx, top + dy]);
 			const x = offsets(printed.columns, metrics.colWidth, headings);
 			const y = offsets(printed.rows, metrics.rowHeight, headings);
+			const firstCol = printed.columns.findIndex((col) => col >= printed.range.start.col);
 			const merges = createPrintMergeIndex(sheet.merges, printed.rows, printed.columns);
 			if (headings) {
 				const style = { family: 'Calibri', size: 11 };
@@ -179,6 +183,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 				});
 			}
 			for (const [r, row] of printed.rows.entries()) {
+				const textCells: { c: number; col: number; box: PixelBox; view: CellView }[] = [];
 				for (const [c, col] of printed.columns.entries()) {
 					const merge = merges.at(row, col);
 					if (merge && (merge.row !== row || merge.col !== col)) continue;
@@ -197,13 +202,29 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 						h: y[r + (merge?.rowspan ?? 1)]! - y[r]!,
 					};
 					paintCellSurface(page, view, box, grid, warn);
-					paintCellText(page, view, box, fonts, warn);
+					if (view.text) textCells.push({ c, col, view, box });
 					if (view.icon || view.sparkline || view.picture)
 						omit('cell decoration', 'A cell icon, sparkline or in-cell picture was left out.');
 				}
+				for (const { c, col, view, box } of textCells) {
+					const spillBounds = view.overflow
+						? (textWidth: number) => {
+								const extent = overflowExtent(sheet, metrics, row, col, textWidth, view.hAlign);
+								const offset = box.x - metrics.colLeft(col);
+								const inTitles = firstCol >= 0 && c < firstCol;
+								return {
+									left: Math.max(x[inTitles || firstCol < 0 ? 0 : firstCol]!, extent.left + offset),
+									right: Math.min(
+										x[inTitles ? firstCol : printed.columns.length]!,
+										extent.right + offset,
+									),
+								};
+							}
+						: undefined;
+					paintCellText(page, view, box, fonts, warn, spillBounds);
+				}
 			}
 			const firstRow = printed.rows.findIndex((row) => row >= printed.range.start.row);
-			const firstCol = printed.columns.findIndex((col) => col >= printed.range.start.col);
 			if (drawings.length && firstRow >= 0 && firstCol >= 0) {
 				const sheetLeft = metrics.colLeft(printed.range.start.col);
 				const sheetTop = metrics.rowTop(printed.range.start.row);

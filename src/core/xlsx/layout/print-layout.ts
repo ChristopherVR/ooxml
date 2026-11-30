@@ -151,6 +151,8 @@ export function paginateWorksheet(workbook: Workbook, sheetIndex: number): Print
 	const largestWidth = columns.reduce((max, col) => Math.max(max, metrics.colWidth(col)), 0);
 	const largestHeight = rows.reduce((max, row) => Math.max(max, metrics.rowHeight(row)), 0);
 	const fit = setup.fitToWidth !== undefined || setup.fitToHeight !== undefined;
+	const wide = setup.fitToWidth ?? 1;
+	const tall = setup.fitToHeight ?? 1;
 	if (
 		setup.scale !== undefined &&
 		(!Number.isFinite(setup.scale) || setup.scale < 10 || setup.scale > 400)
@@ -158,8 +160,6 @@ export function paginateWorksheet(workbook: Workbook, sheetIndex: number): Print
 		throw new Error('Enter a scale between 10 and 400.');
 	let scale = Math.min(4, Math.max(0.1, (setup.scale ?? 100) / 100));
 	if (fit) {
-		const wide = setup.fitToWidth ?? 1;
-		const tall = setup.fitToHeight ?? 1;
 		if (![wide, tall].every((value) => Number.isInteger(value) && value >= 0 && value <= 32767))
 			throw new Error('Enter a whole number of pages.');
 		const fits = (candidate: number) =>
@@ -203,15 +203,18 @@ export function paginateWorksheet(workbook: Workbook, sheetIndex: number): Print
 		const across = axis === 'row' ? 'col' : 'row';
 		return entry.min <= range.start[across] && entry.max >= range.end[across];
 	};
+	// A page limit replaces manual breaks on that axis. Excel leaves them in
+	// force on the other axis when its page count is set to Automatic (zero).
+	const ignoreBreaks = (axis: 'row' | 'col') => fit && (axis === 'row' ? tall : wide) > 0;
 	const breaks = (axis: 'row' | 'col') =>
 		new Set(
-			fit
+			ignoreBreaks(axis)
 				? []
 				: manualBreaks[axis]
 						.filter((entry) => spansPrintRange(axis, entry))
 						.map((entry) => entry.before),
 		);
-	if (fit && (manualBreaks.row.length || manualBreaks.col.length))
+	if ((['row', 'col'] as const).some((axis) => ignoreBreaks(axis) && manualBreaks[axis].length))
 		warnings.push('Fit to pages ignores manual page breaks.');
 	const rowChunks = chunks(
 		rows,

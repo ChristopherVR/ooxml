@@ -91,6 +91,7 @@ export function paintCellText(
 	box: PixelBox,
 	fonts: PdfFontSet,
 	warn: (message: string) => void,
+	spillBounds?: (textWidth: number) => { left: number; right: number },
 ): void {
 	if (!view.text) return;
 	const font: FontView = view.font;
@@ -116,8 +117,13 @@ export function paintCellText(
 				? h - textHeight - 1
 				: 1;
 	const ink = parseColor(font.color);
+	const spill = spillBounds?.(
+		lines.reduce((widest, line) => Math.max(widest, measure(line)), 0) +
+			2 * padding +
+			view.indentPx,
+	);
 	page.save();
-	page.rect(x, y, w, h);
+	page.rect(spill?.left ?? x, y, spill ? spill.right - spill.left : w, h);
 	page.op('W n');
 	if (view.rotation) {
 		const radians = (-view.rotation * Math.PI) / 180;

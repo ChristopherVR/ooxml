@@ -1,8 +1,13 @@
 import { expect, it } from 'vitest';
 import { openPdf } from '../../pdf';
+import { PdfDocument } from '../../pdf/document';
+import { PdfStream } from '../../pdf/objects';
 import { parseRange } from '../address';
 import { createEditSession } from '../edit/session';
+import { createGridMetrics } from '../layout/metrics';
+import { loadXlsx } from '../read';
 import { createWorkbook } from '../workbook';
+import { saveXlsx } from '../write';
 import { exportXlsxPdf, listXlsxPdfSheets } from './index';
 
 it('uses print area, titles, manual breaks and first-page numbering in the PDF', async () => {
@@ -38,6 +43,51 @@ it('uses print area, titles, manual breaks and first-page numbering in the PDF',
 		expect.arrayContaining(['Regular 6 of 2', 'Title row', 'Second data']),
 	);
 	expect(first.spans.some((span) => span.text.includes('Outside'))).toBe(false);
+});
+
+it('keeps row breaks with fit-to-width and automatic height after a workbook round trip', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	edit.setCellInput(0, 0, 0, 'Column heading');
+	edit.setCellInput(0, 1, 0, 'First data');
+	edit.setCellInput(0, 2, 0, 'Second data');
+	edit.setPageSetup(0, {
+		printArea: parseRange('A1:B3')!,
+		fitToWidth: 1,
+		fitToHeight: 0,
+		header: '&LPage &P of &N',
+	});
+	edit.setPrintTitles(0, { rows: { start: 0, end: 0 } });
+	edit.setPageBreak(0, 'row', 2);
+	const { bytes, report } = await exportXlsxPdf(await loadXlsx(await saveXlsx(workbook)));
+	const pdf = await openPdf(bytes);
+	expect(report.pages).toBe(2);
+	expect((await pdf.page(0)).spans.map(({ text }) => text)).toEqual([
+		'Page 1 of 2',
+		'Column heading',
+		'First data',
+	]);
+	expect((await pdf.page(1)).spans.map(({ text }) => text)).toEqual([
+		'Page 2 of 2',
+		'Column heading',
+		'Second data',
+	]);
+});
+
+it('clips spilled text at the next occupied cell, beyond its own column', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	const sheet = workbook.sheets[0]!;
+	edit.setCellInput(0, 0, 0, 'This text is long enough to cross the next cell and get clipped');
+	edit.setCellInput(0, 0, 2, 'Occupied');
+	const { bytes } = await exportXlsxPdf(workbook);
+	const metrics = createGridMetrics(sheet, { zoom: 100 });
+	const document = await PdfDocument.open(bytes);
+	const stream = await document.resolve(document.pages[0]?.dict.get('Contents'));
+	if (!(stream instanceof PdfStream)) throw new Error('Expected an exported page content stream');
+	const content = new TextDecoder().decode(await document.streamBytes(stream));
+	// The visible clip starts in A1 and spans A1:B1. C1 stops the overflow.
+	expect(content).toContain(`0 0 ${metrics.colLeft(2)} ${metrics.rowHeight(0)} re\nW n`);
 });
 
 it('selects worksheets, and skips empty sheets and hidden worksheets by default', async () => {

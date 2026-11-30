@@ -25,7 +25,7 @@ Pass `fonts` with TrueType bytes and `fontSubstitutions` to control font selecti
 
 `sheets` accepts `'visible'`, `'active'`, `'all'`, or an array of zero-based indices. Call `listXlsxPdfSheets(workbook)` to get the indices, names, and visibility. Empty sheets add zero pages.
 
-The workbook's print settings control paper size, orientation, margins, scale, fit to pages, print area, repeated titles, manual breaks, centring, headings, gridlines, and the page order. Header and footer fields use `fileName`, `locale`, and `now` when supplied. The report lists the page count for every selected sheet, layout approximations, and unsupported drawings. Print pagination shares the workbook preview's rules, including the handling of fit-to-page and manual breaks.
+The workbook's print settings control paper size, orientation, margins, scale, fit to pages, print area, repeated titles, manual breaks, centring, headings, gridlines, and the page order. Header and footer fields use `fileName`, `locale`, and `now` when supplied. The report lists the page count for every selected sheet, layout approximations, and unsupported drawings. Print pagination shares the workbook preview's rules. A fit-to-page limit replaces manual breaks on its axis. An axis set to Automatic keeps its manual breaks.
 
 ## PowerPoint options
 
