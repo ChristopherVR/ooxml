@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { reopenDocument } from './helpers';
 
 const pinnedManifest = new URL('../../scripts/docx-corpus/sample.json', import.meta.url);
@@ -48,47 +48,71 @@ async function corpusOptions() {
 }
 
 const options = await corpusOptions();
-if (options) {
-	test.describe.configure({ mode: 'parallel', timeout: 120_000 });
-	test.use({ serviceWorkers: 'block' });
+test.describe.configure({ mode: 'parallel', timeout: 120_000 });
+test.use({ serviceWorkers: 'block' });
 
+async function captureDocument(input: {
+	page: Page;
+	baseURL: string | undefined;
+	name: string;
+	bytes: Buffer;
+}) {
+	const { page, baseURL, name, bytes } = input;
+	if (!baseURL) throw new Error('The corpus needs a running Word demo.');
+	const origin = new URL(baseURL).origin;
+	await page
+		.context()
+		.route('**/*', (route) =>
+			new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
+		);
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await page.clock.setFixedTime(new Date('2026-01-01T00:00:00Z'));
+	await page.goto('/?framework=vanilla');
+	await reopenDocument(page, name, bytes);
+	const editor = page.locator('docx-editor');
+	await editor.getByRole('tab', { name: 'View', exact: true }).click();
+	await editor.getByRole('button', { name: 'Print Layout', exact: true }).click();
+	const sheets = editor.locator('.dve-canvas > .dve-print-pages .dve-print-page');
+	await expect(sheets.first().locator('.dve-print-column').first()).toBeVisible();
+	const pages = await sheets.count();
+
+	await editor.locator('.dve-ribbon .file').click();
+	await editor.locator('.dve-backstage .item', { hasText: 'Export' }).click();
+	await editor
+		.locator('.dve-backstage-content:not([hidden])')
+		.getByRole('button', { name: 'Create PDF' })
+		.click();
+	const [download] = await Promise.all([
+		page.waitForEvent('download'),
+		editor.locator('.dve-pdf-options-dialog').getByRole('button', { name: 'Export' }).click(),
+	]);
+	expect(download.suggestedFilename()).toBe(name.replace(/\.docx$/, '.pdf'));
+	expect(errors).toEqual([]);
+	return { pages, download };
+}
+
+if (options) {
 	for (const entry of options.documents) {
-		test(`public corpus ${entry.id}`, async ({ page, context, baseURL }) => {
-			if (!baseURL) throw new Error('The corpus needs a running Word demo.');
-			const origin = new URL(baseURL).origin;
-			await context.route('**/*', (route) =>
-				new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
-			);
-			const errors: string[] = [];
-			page.on('pageerror', (error) => errors.push(error.message));
-			await page.clock.setFixedTime(new Date('2026-01-01T00:00:00Z'));
+		test(`public corpus ${entry.id}`, async ({ page, baseURL }) => {
 			const name = `${entry.id}.docx`;
 			const bytes = await readFile(join(options.cache, 'documents', name));
 			expect(createHash('sha256').update(bytes).digest('hex')).toBe(entry.sha256);
-			await page.goto('/?framework=vanilla');
-			await reopenDocument(page, name, bytes);
-			const editor = page.locator('docx-editor');
-			await editor.getByRole('tab', { name: 'View', exact: true }).click();
-			await editor.getByRole('button', { name: 'Print Layout', exact: true }).click();
-			const sheets = editor.locator('.dve-canvas > .dve-print-pages .dve-print-page');
-			await expect(sheets.first().locator('.dve-print-column').first()).toBeVisible();
-			const pages = await sheets.count();
-
-			await editor.locator('.dve-ribbon .file').click();
-			await editor.locator('.dve-backstage .item', { hasText: 'Export' }).click();
-			await editor
-				.locator('.dve-backstage-content:not([hidden])')
-				.getByRole('button', { name: 'Create PDF' })
-				.click();
-			const [download] = await Promise.all([
-				page.waitForEvent('download'),
-				editor.locator('.dve-pdf-options-dialog').getByRole('button', { name: 'Export' }).click(),
-			]);
-			expect(download.suggestedFilename()).toBe(`${entry.id}.pdf`);
-			expect(errors).toEqual([]);
+			const { pages, download } = await captureDocument({ page, baseURL, name, bytes });
 			await mkdir(options.output, { recursive: true });
 			await download.saveAs(join(options.output, `${entry.id}.pdf`));
 			await writeFile(join(options.output, `${entry.id}.json`), JSON.stringify({ pages }));
 		});
 	}
+} else {
+	test('opens a local DOCX, counts its pages, and downloads the PDF', async ({ page, baseURL }) => {
+		const name = '01-headings-styles.docx';
+		const bytes = await readFile(
+			new URL(`../../src/core/docx/__fixtures__/word-corpus/${name}`, import.meta.url),
+		);
+		const { pages, download } = await captureDocument({ page, baseURL, name, bytes });
+		expect(pages).toBe(1);
+		const pdf = await readFile(await download.path());
+		expect(pdf.toString('ascii', 0, 5)).toBe('%PDF-');
+	});
 }

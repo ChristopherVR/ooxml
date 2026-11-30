@@ -44,6 +44,8 @@ python scripts/docx-corpus/compare.py '<cache>/references' '<viewer-output>' '<v
 
 The test verifies each cached DOCX, opens it through the Word demo, and records the number of pages rendered in Print Layout. It downloads the candidate PDF through **File**, **Export**, and **Create PDF**. The browser blocks network requests outside the local demo and uses the installed system fonts. The report compares the downloaded PDFs and tracks whether the on-screen page count matches Word. For a smoke run, set `OOXML_DOCX_CORPUS_LIMIT=3` and pass `--limit 3` to the comparison command.
 
+When `OOXML_DOCX_CORPUS_VIEWER_OUTPUT` is unset, the browser spec runs one committed fixture.
+
 ## Run the checks before a release
 
 Set the `OOXML_DOCX_CORPUS_CACHE` repository variable to the local cache path on a Windows Office runner. Save the previous release's headless and browser reports as `baseline.json` and `viewer-baseline.json` inside the cache. Dispatch **Word PDF corpus** at the release commit. The workflow uploads the two JSON reports. The documents and rendered PDFs stay on the runner.
