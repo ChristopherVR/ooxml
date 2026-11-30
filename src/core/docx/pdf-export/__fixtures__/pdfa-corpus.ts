@@ -206,6 +206,52 @@ export interface CorpusEntry {
 	result: DocxPdfResult;
 }
 
+const INVOICE_XMP = `<rdf:Description rdf:about=""
+ xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/"
+ xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#"
+ xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#">
+ <pdfaExtension:schemas><rdf:Bag><rdf:li rdf:parseType="Resource">
+  <pdfaSchema:schema>Example invoice metadata</pdfaSchema:schema>
+  <pdfaSchema:namespaceURI>urn:example:invoice</pdfaSchema:namespaceURI>
+  <pdfaSchema:prefix>invoice</pdfaSchema:prefix>
+  <pdfaSchema:property><rdf:Seq><rdf:li rdf:parseType="Resource">
+   <pdfaProperty:name>FileName</pdfaProperty:name>
+   <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+   <pdfaProperty:category>external</pdfaProperty:category>
+   <pdfaProperty:description>Name of the associated invoice XML</pdfaProperty:description>
+  </rdf:li></rdf:Seq></pdfaSchema:property>
+ </rdf:li></rdf:Bag></pdfaExtension:schemas>
+</rdf:Description>
+<rdf:Description rdf:about="" xmlns:invoice="urn:example:invoice">
+ <invoice:FileName>invoice.xml</invoice:FileName>
+</rdf:Description>`;
+
+export async function buildBasicPdfAProfiles(fonts: readonly PdfFontFile[]) {
+	const { model } = await textDocument();
+	return Promise.all(
+		([1, 2, 3] as const).map(async (part) => {
+			const result = await exportDocxPdf(model, {
+				pdfA: { part, level: 'B' },
+				fonts,
+				measurer: createFakeMeasurer(),
+				now: new Date('2026-01-02T03:04:05Z'),
+				...(part === 3 && {
+					attachments: [
+						{
+							name: 'invoice.xml',
+							mimeType: 'text/xml',
+							data: new TextEncoder().encode('<invoice/>'),
+							relationship: 'Alternative',
+						},
+					],
+					xmpExtensions: INVOICE_XMP,
+				}),
+			});
+			return { part, name: `profile-${part}b`, result };
+		}),
+	);
+}
+
 /** Exports every corpus document with `pdfA: true` and the given fonts (none: standard fonts). */
 export async function buildPdfACorpus(fonts: readonly PdfFontFile[]): Promise<CorpusEntry[]> {
 	const now = new Date(Date.UTC(2026, 0, 2, 3, 4, 5));

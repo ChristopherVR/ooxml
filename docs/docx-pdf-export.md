@@ -94,7 +94,9 @@ writes the PDF/UA-1 identification schema (`pdfuaid:part` = 1) in XMP and sets
 non-WinAnsi characters, Unicode and XML-special metadata, a PNG with alpha and a JPEG, a table,
 hyperlinks and links to bookmarks, the outline, the structure tree, headers, footers, a footnote,
 tracked changes and comment notes (markup), a chart, shapes and a text box, a translucent text
-watermark and a gradient fill. A control file in standard fonts must fail.
+watermark and a gradient fill. It also explicitly requests and validates PDF/A-1b, PDF/A-2b and
+PDF/A-3b. The PDF/A-3b case includes an associated invoice XML file and a declared XMP extension
+schema. A control file in standard fonts must fail.
 
 The script never downloads veraPDF. To install it (it needs Java 11 or later):
 
@@ -111,10 +113,10 @@ VERAPDF=/path/to/verapdf node scripts/pdfa-validate.mjs
 
 `VERAPDF` names the `verapdf` (or `verapdf.bat`) command or the folder it is installed in. The
 fonts are those given with `--fonts` or `PDFA_FONTS`, else a system sans-serif font when one is
-found, else the corpus's synthetic TrueType font. The script exits with 1 when a corpus file fails
-PDF/A-2b or the control file passes it; the other flavours are informational. Without veraPDF,
-the corpus still runs in the unit tests (`pdfa-corpus.test.ts`) and checks the report and the
-declared level.
+found, else the corpus's synthetic TrueType font. The script exits with 1 if a requested basic
+profile fails, a legacy corpus file fails PDF/A-2b, or the control passes PDF/A-2b. Further checks
+on the legacy corpus are informational. The unit tests (`pdfa-corpus.test.ts`) also check the
+export report and declared level without veraPDF.
 
 ### Results
 

@@ -3,7 +3,8 @@
  * Validates the Word PDF export's PDF/A output with veraPDF, the open-source reference
  * validator (https://verapdf.org). It exports the corpus in
  * `src/core/docx/pdf-export/__fixtures__/pdfa-corpus.ts` with `pdfA: true` (through its Vitest file,
- * so the sources run as the tests run them), then validates every file against each flavour.
+ * so the sources run as the tests run them). It checks the basic profiles against their
+ * requested flavours and runs the legacy corpus against the selected flavours.
  *
  *   VERAPDF=/path/to/verapdf node scripts/pdfa-validate.mjs [options]
  *
@@ -13,9 +14,10 @@
  *                        Without either, a system sans-serif font when one is found, else the
  *                        corpus's synthetic font; `--fonts synthetic` always uses that one.
  *
- * Exits with 1 when a corpus file fails PDF/A-2b (the level the export declares), or when the
- * standard-fonts control file passes it (it must not). Other flavours are informational. It
- * never downloads veraPDF; see docs/docx-pdf-export.md for how to install it.
+ * Exits with 1 when an explicit PDF/A-1b, PDF/A-2b or PDF/A-3b case fails validation, when a
+ * legacy corpus file fails PDF/A-2b, or when the standard-fonts control passes PDF/A-2b.
+ * Other results on the legacy corpus are informational. See docs/docx-pdf-export.md for
+ * installing veraPDF.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, statSync } from 'node:fs';
@@ -25,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REQUIRED = '2b';
+const BASIC_PROFILES = ['1b', '2b', '3b'];
 const CONTROL = /-standard-fonts\.pdf$/;
 
 const SYSTEM_FONTS = [
@@ -168,8 +171,14 @@ function main() {
 	mkdirSync(out, { recursive: true });
 	console.log(`Exporting the corpus to ${out} (fonts: ${fonts.join(', ') || 'synthetic'})`);
 	const exported = exportCorpus(out, fonts);
+	if (!exported) {
+		console.error('The corpus test failed: the export report disagrees (see above).');
+		return 1;
+	}
 	const files = readdirSync(out)
-		.filter((file) => file.endsWith('.pdf'))
+		.filter(
+			(file) => file.endsWith('.pdf') && !BASIC_PROFILES.some((f) => file === `profile-${f}.pdf`),
+		)
 		.sort()
 		.map((file) => join(out, file));
 	if (!files.length) {
@@ -177,6 +186,15 @@ function main() {
 		return 1;
 	}
 	let failures = 0;
+	for (const flavour of BASIC_PROFILES) {
+		const name = `profile-${flavour}.pdf`;
+		const path = join(out, name);
+		const result =
+			existsSync(path) && validate(verapdf, flavour, [path]).find((r) => r.name === name);
+		console.log(`  ${result && result.compliant ? 'PASS' : 'FAIL'}  ${name} (PDF/A-${flavour})`);
+		if (!result || !result.compliant) failures++;
+		for (const rule of result ? result.failed : []) console.log(`        ${rule}`);
+	}
 	for (const flavour of options.flavours) {
 		console.log(`\nveraPDF --flavour ${flavour}`);
 		for (const result of validate(verapdf, flavour, files)) {
@@ -189,10 +207,9 @@ function main() {
 			if (control ? result.compliant : !result.compliant) failures++;
 		}
 	}
-	if (!exported)
-		console.error('\nThe corpus test failed: the export report disagrees (see above).');
-	if (failures) console.error(`\n${failures} file(s) did not meet PDF/A-${REQUIRED} as expected.`);
-	return failures || !exported ? 1 : 0;
+	if (failures)
+		console.error(`\n${failures} file(s) did not produce the expected validation result.`);
+	return failures ? 1 : 0;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))

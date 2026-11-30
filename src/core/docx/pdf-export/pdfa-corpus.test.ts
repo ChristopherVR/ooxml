@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildPdfACorpus, corpusFonts } from './__fixtures__/pdfa-corpus';
+import { buildBasicPdfAProfiles, buildPdfACorpus, corpusFonts } from './__fixtures__/pdfa-corpus';
 
 // `scripts/pdfa-validate.mjs` sets PDFA_CORPUS_DIR (where to write the files) and PDFA_FONTS
 // (font files to embed instead of the synthetic one) and runs veraPDF on the result.
@@ -9,6 +9,20 @@ const folder = process.env.PDFA_CORPUS_DIR;
 const fontFiles = (process.env.PDFA_FONTS ?? '').split(delimiter).filter(Boolean);
 
 describe('PDF/A corpus', () => {
+	it('exports the requested basic conformance profiles', async () => {
+		const profiles = await buildBasicPdfAProfiles(corpusFonts(fontFiles));
+		if (folder) mkdirSync(folder, { recursive: true });
+		for (const { name, part, result } of profiles) {
+			expect(result.report.pdfA, name).toEqual({
+				conformant: true,
+				part,
+				level: 'B',
+				issues: [],
+			});
+			if (folder) writeFileSync(join(folder, `${name}.pdf`), result.bytes);
+		}
+	});
+
 	it('exports every corpus document as a conformant PDF/A file', async () => {
 		const corpus = await buildPdfACorpus(corpusFonts(fontFiles));
 		const unembedded = await buildPdfACorpus([]);
