@@ -40,4 +40,16 @@ it('preserves cached SmartArt arrows, rounded panels, connectors and trapezoids 
 	const stack = await pdf.page(3);
 	expect(stack.paths?.filter((path) => path.fill === '#156082')).toHaveLength(3);
 	expect(stack.spans.map(({ text }) => text)).toEqual(['Vision', 'Strategy', 'Execution']);
+	// Baselines in the native PowerPoint PDF for the same four source slide parts.
+	const nativeLabels = [
+		[process, [188.38, 188.38, 188.38]],
+		[cycle, [135.1, 268.34, 483.94, 483.94]],
+		[hierarchy, [122.98, 301.58, 480.19, 480.19, 301.58]],
+		[stack, [130.78, 297.48, 464.18]],
+	] as const;
+	for (const [page, native] of nativeLabels) {
+		expect(page.spans).toHaveLength(native.length);
+		for (const [index, baseline] of native.entries())
+			expect(Math.abs((page.spans[index]?.y ?? 0) - baseline)).toBeLessThan(0.25);
+	}
 });

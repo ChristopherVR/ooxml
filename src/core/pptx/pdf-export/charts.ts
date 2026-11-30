@@ -19,8 +19,12 @@ import type {
 	PptxChartData,
 	PptxChartLegendTextStyle,
 	PptxTheme,
+	XmlObject,
 } from '../core/types';
+import { applyChartManualLayout } from '../core/utils/chart-layout';
+import { applyChartTitleToXml } from '../core/utils/chart-title-serializer';
 import { buildChartSpaceXml } from '../core/utils/chart-xml-generator';
+import { xmlChild, xmlPath } from '../core/utils/xml-access';
 
 const chartXml = new XMLBuilder({ ignoreAttributes: false, suppressBooleanAttributes: false });
 
@@ -48,15 +52,27 @@ function pdfChartFormatting(
 		if (Object.keys(text).length)
 			entries[part] = { ...(entries[part] ?? { sourceXml: '' }), ...text };
 	};
-	addText(
-		'title',
-		chartTextProperties({
+	// PowerPoint-native PDFs use these defaults for unstyled chart titles.
+	const title: ChartTextProperties = {
+		...(style?.styleId === undefined &&
+			style?.textStyle?.fontSize === undefined && { fontSize: 18, typeface: 'Arial', bold: false }),
+		...chartTextProperties({
 			fontFamily: style?.titleFontFamily,
 			fontSize: style?.titleFontSize,
 			bold: style?.titleFontBold,
 			color: style?.titleFontColor,
 		}),
-	);
+	};
+	const titleEntry = entries['title'];
+	if (titleEntry || Object.keys(title).length) {
+		// Rich titles resolve paragraph/run overrides against these same element defaults.
+		entries['title'] = {
+			...title,
+			...(titleEntry ?? { sourceXml: '' }),
+			textBodyStyle: { ...title, ...titleEntry?.textBodyStyle },
+		};
+	}
+
 	addText('legend', chartTextProperties(style?.legendTextStyle));
 	const cat = axes?.find((axis) => axis.axisType === 'catAx' || axis.axisType === 'dateAx');
 	const val = axes?.find((axis) => axis.axisType === 'valAx');
@@ -83,13 +99,37 @@ function pdfChartFormatting(
 	};
 }
 
+function chartXmlForPdf(data: PptxChartData): XmlObject {
+	const tree = buildChartSpaceXml(data);
+	const chart = xmlPath(tree, 'c:chartSpace', 'c:chart');
+	if (!chart || (!data.titleRuns?.length && data.style?.hasTitle !== false)) return tree;
+
+	// Build the projected title fresh so the save serializer can emit every authored run.
+	delete chart['c:title'];
+	const localName = (name: string) => name.replace(/^.*:/u, '');
+	applyChartTitleToXml(
+		chart,
+		{
+			title: data.title ?? data.titleRuns?.[0]?.text,
+			titleRuns: data.titleRuns,
+			hasTitle: data.style?.hasTitle,
+		},
+		localName,
+	);
+	applyChartManualLayout(xmlChild(chart, 'c:title'), data.layouts?.title, localName);
+	return tree;
+}
+
 /** Uses current slide values and chart formatting without needing the source package. */
 export function renderPdfChart(element: ChartPptxElement, theme: PptxTheme | undefined) {
 	const { chartData, width, height } = element;
 	if (
-		chartData?.chartType !== 'bar' ||
+		!chartData ||
+		(chartData.chartType !== 'bar' && chartData.chartType !== 'pie') ||
 		!chartData.series.some((series) => series.values.some(Number.isFinite)) ||
-		chartData.series.some((series) => series.seriesChartType && series.seriesChartType !== 'bar') ||
+		chartData.series.some(
+			(series) => series.seriesChartType && series.seriesChartType !== chartData.chartType,
+		) ||
 		!(width > 0 && height > 0 && Number.isFinite(width + height))
 	)
 		return undefined;
@@ -97,7 +137,7 @@ export function renderPdfChart(element: ChartPptxElement, theme: PptxTheme | und
 	// Use the existing generator to project the PowerPoint model into the shared chart painter.
 	let root: XmlElement;
 	try {
-		const xml: string = chartXml.build(buildChartSpaceXml(chartData));
+		const xml: string = chartXml.build(chartXmlForPdf(chartData));
 		root = parseXml(xml, { label: 'PowerPoint PDF chart' }).documentElement;
 	} catch {
 		return undefined;

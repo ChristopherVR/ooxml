@@ -64,7 +64,7 @@ export * from './pdf-vector-export-entry';
 export * from './pdf-export-run';
 export * from './pdf-export-diagnostics';
 export * from './pdf-export-notice';
-export { resolvePdfTextFont } from './pdf-text-font';
+export { resolvePdfTextFont } from 'ooxml-core/pdf/write';
 export * from './pdf-notes-builder';
 export * from './pdf-page-size';
 // Pure print helpers: settings validation, slide-range / colour-filter

@@ -1,5 +1,8 @@
 import { drawingShapeFillOpacity, drawingShapeLabelColor } from '../../diagram/drawing-label-color';
+import { drawingShapeTextFrame } from '../../diagram/drawing-text-frame';
+import { at } from '../../geometry/indexed';
 import { evaluatePresetShape } from '../../geometry/preset-shape-evaluator';
+import { officeFontVerticalMetrics } from '../../text/font-metrics/vertical-metrics';
 import { EMU_PER_PIXEL, EMU_PER_POINT } from '../../units/constants';
 import { customGeometryPathsToSvgSubpaths } from '../core/geometry/custom-geometry';
 import type { PptxChartSeries } from '../core/types/chart';
@@ -14,8 +17,12 @@ import type {
 } from '../core/types/elements';
 import type { PptxSmartArtDrawingShape } from '../core/types/smart-art';
 import { relayoutSmartArt } from '../core/utils';
+import {
+	POWERPOINT_SINGLE_LINE_PITCH,
+	powerPointBaseline,
+	powerPointDescent,
+} from '../core/utils/powerpoint-baseline';
 import { renderFunnelChartSvg } from './svg-chart-extended';
-import { at } from '../../geometry/indexed';
 
 function esc(value: string): string {
 	return value
@@ -205,13 +212,37 @@ function renderSmartArtShape(
 			: '';
 	const body = `<g transform="translate(${x} ${y})${flip}">${smartArtGeometry(shape, fill, stroke)}</g>`;
 	const color = shape.fontColor ?? drawingShapeLabelColor(shape, shapes, index, fill);
-	const fontFamily = shape.fontFamily ?? defaultFontFamily;
+	const text = renderSmartArtLabel(shape, shape.fontFamily ?? defaultFontFamily, color);
+	return `<g data-smartart-shape="${esc(shape.id)}"${transform}>${body}${text}</g>`;
+}
+
+function renderSmartArtLabel(
+	shape: PptxSmartArtDrawingShape,
+	fontFamily: string,
+	color: string,
+): string {
+	if (!shape.text) return '';
+	const frame = drawingShapeTextFrame(shape);
+	const fontSize = shape.fontSize ?? 12;
 	const fontWeight = shape.fontWeight === undefined ? '' : ` font-weight="${shape.fontWeight}"`;
 	const fontStyle = shape.fontStyle === 'italic' ? ' font-style="italic"' : '';
-	const text = shape.text
-		? `<text x="${x + width / 2}" y="${y + height / 2}" text-anchor="middle" dominant-baseline="central" font-family="${esc(fontFamily)}" font-size="${shape.fontSize ?? 12}"${fontWeight}${fontStyle} fill="${esc(color)}">${esc(shape.text)}</text>`
-		: '';
-	return `<g data-smartart-shape="${esc(shape.id)}"${transform}>${body}${text}</g>`;
+	const pitch =
+		shape.lineHeight ?? fontSize * POWERPOINT_SINGLE_LINE_PITCH * (shape.lineHeightRatio ?? 1);
+	const font = officeFontVerticalMetrics(fontFamily);
+	const descent = font && powerPointDescent(fontSize, font);
+	const baseline = powerPointBaseline(pitch, fontSize, descent);
+	const lines = shape.text.split('\n');
+	const room = frame.height - pitch * lines.length;
+	const top =
+		frame.y +
+		(shape.textVerticalAnchor === 't' ? 0 : shape.textVerticalAnchor === 'b' ? room : room / 2);
+	const x = frame.x + frame.width / 2;
+	return lines
+		.map(
+			(line, index) =>
+				`<text x="${x}" y="${top + baseline + index * pitch}" text-anchor="middle" font-family="${esc(fontFamily)}" font-size="${fontSize}"${fontWeight}${fontStyle} fill="${esc(color)}">${esc(line)}</text>`,
+		)
+		.join('');
 }
 
 export function renderSmartArtSvg(

@@ -12,6 +12,7 @@
  * `styleShadow`) are reused from `smartart-layout-helpers`.
  */
 
+import { drawingShapeTextFrame } from 'ooxml-core/diagram';
 import { getShapeType, getSubstituteFontFamily } from 'ooxml-core/pptx';
 import type {
 	PptxSmartArtChrome,
@@ -250,26 +251,10 @@ export function projectDrawingShapes(
 					)
 				: undefined;
 		const fontSize = shape.fontSize ?? Math.max(8, Math.min(14, shape.height * 0.2));
-		const hasTextFrame =
-			Number.isFinite(shape.textFrameX) &&
-			Number.isFinite(shape.textFrameY) &&
-			Number.isFinite(shape.textFrameWidth) &&
-			Number.isFinite(shape.textFrameHeight) &&
-			(shape.textFrameWidth ?? 0) > 0 &&
-			(shape.textFrameHeight ?? 0) > 0;
-		const textFrameX = (hasTextFrame ? shape.textFrameX! : shape.x) - minX;
-		const textFrameY = (hasTextFrame ? shape.textFrameY! : shape.y) - minY;
-		const textFrameWidth = hasTextFrame ? shape.textFrameWidth! : shape.width;
-		const textFrameHeight = hasTextFrame ? shape.textFrameHeight! : shape.height;
-		const textInsetLeft = shape.textInsetLeft ?? 0;
-		const textInsetRight = shape.textInsetRight ?? 0;
-		const textInsetTop = shape.textInsetTop ?? 0;
-		const textInsetBottom = shape.textInsetBottom ?? 0;
-		const textContentWidth = Math.max(1, textFrameWidth - textInsetLeft - textInsetRight);
-		const textContentHeight = Math.max(1, textFrameHeight - textInsetTop - textInsetBottom);
-		const textCenterX = textFrameX + textInsetLeft + textContentWidth / 2;
-		const textCenterY = textFrameY + textInsetTop + textContentHeight / 2;
-		const textWrapWidth = hasTextFrame ? textContentWidth : shape.width * TEXT_WIDTH_FRACTION;
+		const frame = drawingShapeTextFrame(shape);
+		const textCenterX = frame.x - minX + frame.width / 2;
+		const textCenterY = frame.y - minY + frame.height / 2;
+		const textWrapWidth = frame.authored ? frame.width : shape.width * TEXT_WIDTH_FRACTION;
 		const authoredLineHeightRatio = shape.lineHeightRatio ?? 1;
 		const lineHeightRatio =
 			drawingTextBaseLineHeightRatio(shape.text) * authoredLineHeightRatio +
@@ -316,8 +301,8 @@ export function projectDrawingShapes(
 				: [],
 			textX: textCenterX,
 			textY: textCenterY,
-			textWidth: textContentWidth,
-			textHeight: textContentHeight,
+			textWidth: frame.width,
+			textHeight: frame.height,
 			fontColor: shape.fontColor ?? drawingShapeLabelColor(shape, shapes, i, fill),
 			fontSize,
 			fontFamily: shape.fontFamily ? getSubstituteFontFamily(shape.fontFamily) : undefined,

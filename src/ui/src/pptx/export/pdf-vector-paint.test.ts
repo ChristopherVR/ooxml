@@ -6,7 +6,7 @@ import { buildVectorPdf } from 'ooxml-core/pdf/write';
 import { syntheticTrueType } from '../../../../core/text/truetype/test-support/synthetic-truetype';
 import type { DisplayItem, TextItem } from './pdf-vector-display-list';
 import { IDENTITY } from './pdf-vector-display-list';
-import { resolvePdfTextFont } from './pdf-text-font';
+import { resolvePdfTextFont } from 'ooxml-core/pdf/write';
 import { paintSlide } from './pdf-vector-paint.test-support';
 import { selectPdfSlides } from './pdf-vector-select';
 import { needsShaping } from './pdf-vector-text';

@@ -1,6 +1,8 @@
+import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
 import { openPdf } from '../../pdf';
 import type { ChartPptxElement, PptxData } from '../core/types';
+import { PptxHandler } from '../index';
 import { exportPptxPdf } from './index';
 
 it('keeps the authored title, legend, and axis label typography in PDF text', async () => {
@@ -53,4 +55,27 @@ it('keeps the authored title, legend, and axis label typography in PDF text', as
 		expect(span, text).toMatchObject({ color: '#595959' });
 		expect(span?.fontSize, text).toBeCloseTo(size);
 	}
+});
+
+it('paints a native pie chart with selectable title runs and legend labels', async () => {
+	const input = await readFile(
+		new URL('../__tests__/fixtures/e2e/chart-title-runs.pptx', import.meta.url),
+	);
+	const data = await new PptxHandler().load(new Uint8Array(input).buffer);
+	const { bytes, report } = await exportPptxPdf(data);
+	const page = await (await openPdf(bytes)).page(0);
+	const text = page.spans.map((span) => span.text);
+	expect(text).toEqual(expect.arrayContaining(['Sales ', 'Overview', 'Q1', 'Q2', 'Q3', 'Q4']));
+	expect(page.images).toEqual([]);
+	expect(report.omitted).toEqual([]);
+	expect(page.spans.find((span) => span.text === 'Sales ')).toMatchObject({
+		color: '#000000',
+		fontSize: 18,
+		font: { bold: true, italic: false },
+	});
+	expect(page.spans.find((span) => span.text === 'Overview')).toMatchObject({
+		color: '#ff0000',
+		fontSize: 18,
+		font: { bold: false, italic: true },
+	});
 });

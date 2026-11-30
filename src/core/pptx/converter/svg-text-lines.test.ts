@@ -1,15 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SvgExporter } from './SvgExporter';
-import { svgTextLines } from './svg-text-lines';
+import { svgTextBaselines, svgTextLines } from './svg-text-lines';
 
 describe('static SVG text wrapping', () => {
 	it('uses host font metrics and falls back when they are unavailable', () => {
 		const measure = vi.fn((text: string) => text.length * 20);
 		const segments = [{ text: 'one two', style: { bold: true, fontFamily: 'Verdana' } }];
-		expect(svgTextLines(segments, 100, 24, 'Arial', measure).map((run) => run.text)).toEqual([
-			'one',
-			'two',
-		]);
+		expect(
+			svgTextLines(segments, 100, 24, 'Arial', measure)
+				.flat()
+				.map((run) => run.text),
+		).toEqual(['one', 'two']);
 		expect(measure).toHaveBeenCalledWith('one', {
 			family: 'Verdana',
 			size: 24,
@@ -27,9 +28,14 @@ describe('static SVG text wrapping', () => {
 			24,
 			'Arial',
 		);
-		expect(runs.filter((run) => run.lineStart).length).toBeGreaterThan(1);
-		expect(runs.map((run) => run.text).join(' ')).toBe('Alpha beta gamma delta');
-		expect(runs.every((run) => run.style.bold)).toBe(true);
+		expect(runs.length).toBeGreaterThan(1);
+		expect(
+			runs
+				.flat()
+				.map((run) => run.text)
+				.join(' '),
+		).toBe('Alpha beta gamma delta');
+		expect(runs.flat().every((run) => run.style.bold)).toBe(true);
 	});
 	it('keeps a word split across formatting runs together and honors explicit breaks', () => {
 		const runs = svgTextLines(
@@ -43,11 +49,10 @@ describe('static SVG text wrapping', () => {
 			24,
 			'Arial',
 		);
-		expect(runs.map((run) => [run.text, run.lineStart])).toEqual([
-			['Hel', true],
-			['lo', false],
-			['World', true],
-			['Again', true],
+		expect(runs.map((line) => line.map((run) => run.text))).toEqual([
+			['Hel', 'lo'],
+			['World'],
+			['Again'],
 		]);
 	});
 	it('exports wrapped and explicitly unwrapped text without losing XML escaping', () => {
@@ -67,5 +72,34 @@ describe('static SVG text wrapping', () => {
 		expect(wrapped).toContain('&amp;');
 		element.textStyle = { fontSize: 24, textWrap: 'none' } as typeof element.textStyle;
 		expect(SvgExporter.exportSlide(slide, 960, 540).match(/<tspan/g)).toHaveLength(1);
+	});
+});
+
+describe('physical SVG text baselines', () => {
+	it('centres the block inside unequal insets and counts empty lines', () => {
+		const lines = svgTextLines([{ text: 'First\n\nLast', style: {} }], 200, 20, 'Arial');
+		expect(
+			svgTextBaselines(lines, {
+				boxHeight: 200,
+				defaultFontSize: 20,
+				spacingScale: 1,
+				bodyStyle: { vAlign: 'middle', bodyInsetTop: 10, bodyInsetBottom: 30, lineSpacing: 1.5 },
+			}),
+		).toEqual([63, 99, 135]);
+	});
+
+	it('uses a paragraph’s exact pitch and lets a later paragraph set its own ratio', () => {
+		const lines = [
+			[{ text: 'Exact', style: { lineSpacingExactPt: 14.5 } }],
+			[{ text: 'Proportional', style: { lineSpacing: 1.5 } }],
+		];
+		expect(
+			svgTextBaselines(lines, {
+				boxHeight: 200,
+				defaultFontSize: 20,
+				spacingScale: 1,
+				bodyStyle: { lineSpacingExactPt: 18 },
+			}),
+		).toEqual([15, 47]);
 	});
 });

@@ -1233,9 +1233,14 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P1** On the native mixed deck, the model exporter uses cached SmartArt path geometry and
       shared label contrast, passes chart title, axis and legend typography to the painter, and
       applies inherited table text size, cell margins and alignment (#488).
-- [ ] **P2** Match PowerPoint's SmartArt label baselines and exact colors, automatic chart layout,
-      remaining table baseline offsets, native print masters, text-range links and effects in PDF
-      output (#488).
+- [x] **P1** The native mixed deck's SmartArt labels use the authored text frames and shared line
+      metrics. Its title slide matches the native line pitch and uses the resolved text-box anchors
+      (#488).
+- [x] **P1** Ordinary 2-D pie charts use the shared vector chart painter and retain supported rich
+      title runs and selectable legend labels (#488).
+- [ ] **P2** Match PowerPoint's exact SmartArt colors and coordinates, automatic chart layout,
+      font-specific text and table baselines, native print masters, text-range links and effects in
+      PDF output (#488).
 
 ### Cloud storage integration
 

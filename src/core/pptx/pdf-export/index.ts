@@ -59,7 +59,11 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 		);
 	const [{ SvgExporter }, chartPainter, tableStyler] = await Promise.all([
 		import('../converter'),
-		hasElement((element) => element.type === 'chart' && element.chartData?.chartType === 'bar')
+		hasElement(
+			(element) =>
+				element.type === 'chart' &&
+				(element.chartData?.chartType === 'bar' || element.chartData?.chartType === 'pie'),
+		)
 			? import('./charts')
 			: undefined,
 		hasElement((element) => element.type === 'table' && !!element.tableData?.tableStyleId)

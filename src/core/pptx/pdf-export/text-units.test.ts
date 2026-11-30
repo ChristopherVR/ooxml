@@ -4,7 +4,7 @@ import { openPdf } from '../../pdf';
 import { PptxHandler } from '../index';
 import { exportPptxPdf } from './index';
 
-it('writes native point sizes for PowerPoint titles and subtitles parsed in CSS pixels', async () => {
+it('writes PowerPoint title sizes, line pitch and vertical anchors from the slide model', async () => {
 	const deck = new Uint8Array(
 		await readFile(
 			new URL('../__tests__/fixtures/corpus/smartart-chart-table-mix.pptx', import.meta.url),
@@ -18,6 +18,12 @@ it('writes native point sizes for PowerPoint titles and subtitles parsed in CSS 
 		['Corpus Deck', 60],
 		['Real PowerPoint COM-authored fixture', 24],
 	]);
+	// PowerPoint's native export of the mixed deck places these baselines at
+	// 191.4 / 256.2 pt (bottom, 90% pitch) and 306.72 pt (top).
+	expect(page.spans[1]!.y - page.spans[0]!.y).toBeCloseTo(64.8, 1);
+	expect(Math.abs(page.spans[0]!.y - 191.4)).toBeLessThan(1);
+	expect(Math.abs(page.spans[1]!.y - 256.2)).toBeLessThan(1);
+	expect(Math.abs(page.spans[2]!.y - 306.72)).toBeLessThan(1);
 });
 
 it('writes inherited table font sizes and positions text inside the cell margins', async () => {

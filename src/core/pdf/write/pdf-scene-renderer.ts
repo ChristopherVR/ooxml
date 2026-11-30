@@ -70,25 +70,25 @@ function paintText(
 	page: PdfVectorPage,
 	item: TextItem,
 	fonts: PaintFonts,
-	diagnostics: PdfSceneDiagnostic[],
+	addDiagnostic: (diagnostic: PdfSceneDiagnostic) => void,
 ): void {
 	const font = resolvePdfTextFont(item.text, item.family, item.bold, item.italic, fonts.set);
 	if (!font) {
 		// No font has these characters. The collector draws such text as a picture with this
 		// invisible layer over it; visible text that still reaches here is not drawn.
-		if (!item.invisible) diagnostics.push({ code: 'unsearchableText' });
+		if (!item.invisible) addDiagnostic({ code: 'unsearchableText' });
 		paintTextLayer(page, item, fonts.textLayer);
 		return;
 	}
 	// An empty family is the default font; the message says so in the viewer's language.
 	const family = primaryFamily(item.family) || '';
 	if (font.kind === 'standard' && !item.invisible)
-		diagnostics.push({
+		addDiagnostic({
 			code: 'fontStandard',
 			params: { family, substitute: font.baseFont.split('-')[0] ?? '' },
 		});
 	else if (font.kind === 'embedded' && !font.named && !item.invisible)
-		diagnostics.push({ code: 'fontSubstituted', params: { family, substitute: font.font.family } });
+		addDiagnostic({ code: 'fontSubstituted', params: { family, substitute: font.font.family } });
 	const natural =
 		(font.kind === 'embedded'
 			? font.font.width(item.text)
@@ -114,7 +114,11 @@ function paintText(
 
 /** Renders ordered slide content in local CSS-pixel coordinates. */
 export function renderPdfSlideScene(page: PdfVectorPage, scene: PdfSlideScene): PdfSceneReport {
-	const diagnostics: PdfSceneDiagnostic[] = [];
+	const diagnostics = new Map<string, PdfSceneDiagnostic>();
+	const addDiagnostic = (diagnostic: PdfSceneDiagnostic) => {
+		const key = JSON.stringify(diagnostic);
+		if (!diagnostics.has(key)) diagnostics.set(key, diagnostic);
+	};
 	const omitted: string[] = [];
 	const notes: string[] = [];
 	const fonts = { set: scene.fonts, textLayer: scene.fonts?.textLayer ?? new PdfTextLayerFont() };
@@ -132,7 +136,7 @@ export function renderPdfSlideScene(page: PdfVectorPage, scene: PdfSlideScene): 
 				paintPdfImage(page, item);
 				break;
 			case 'text':
-				paintText(page, item, fonts, diagnostics);
+				paintText(page, item, fonts, addDiagnostic);
 				break;
 			case 'svg':
 				if (item.omitUnsupportedLayers) {
@@ -143,15 +147,15 @@ export function renderPdfSlideScene(page: PdfVectorPage, scene: PdfSlideScene): 
 					try {
 						page.paint(() => {
 							for (const code of drawSvgSubtree(page, item.svg, item.images, fonts.set, item.alpha))
-								diagnostics.push({ code });
+								addDiagnostic({ code });
 						});
 					} catch {
-						diagnostics.push({ code: 'drawingPartMissing' });
+						addDiagnostic({ code: 'drawingPartMissing' });
 					}
 				}
 				break;
 		}
 		page.restore();
 	}
-	return { diagnostics, omitted, notes };
+	return { diagnostics: [...diagnostics.values()], omitted, notes };
 }

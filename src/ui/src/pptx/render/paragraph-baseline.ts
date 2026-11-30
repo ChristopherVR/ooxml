@@ -33,6 +33,13 @@
  * @module render/paragraph-baseline
  */
 import type { TextStyle } from 'ooxml-core/pptx';
+import {
+	POWERPOINT_BASELINE_SHARE as BASELINE_SHARE,
+	POWERPOINT_SINGLE_LINE_PITCH as SINGLE_PITCH,
+	POWERPOINT_SINGLE_PITCH_EPSILON as SINGLE_EPSILON,
+	powerPointBaseline,
+	powerPointDescent,
+} from 'ooxml-core/pptx';
 import { namedFontVerticalMetrics, officeFontVerticalMetrics } from 'ooxml-core/text';
 
 import { typoLineGapEm } from './font-line-gap';
@@ -40,6 +47,8 @@ import { firstFontFamily, fontState } from './font-settled';
 import type { ParagraphRun, RenderParagraph } from './paragraph-types';
 import { type BodyTop, bodyTopSnapShift } from './text-body-top-snap';
 import { lineHeightToPx, proportionalLineHeight, resolveLineHeight } from './text-line-height';
+
+export { powerPointBaseline, powerPointDescent };
 
 /** A font's ascent and descent in px, as CSS lays a line box out with them. */
 export interface FontBox {
@@ -65,41 +74,10 @@ export interface FontBox {
 /** Ascent and descent of a CSS `font` shorthand, or `undefined` when they cannot be measured. */
 export type FontBoxMeasure = (font: string) => FontBox | undefined;
 
-/** PowerPoint's single line pitch as a multiple of the font size. */
-const SINGLE_PITCH = 1.2;
-/** Where PowerPoint puts the baseline in a line that is not at or under single spacing. */
-const BASELINE_SHARE = 0.75;
-/** A pitch this close to single spacing counts as single. */
-const SINGLE_EPSILON = 0.001;
 /** The font size (px) the ascent and descent proportions are measured at. */
 const REFERENCE_SIZE = 1000;
 /** Moves smaller than this (px) are left alone. */
 const MIN_SHIFT_PX = 0.05;
-
-/** PowerPoint's baseline, in px from the top of a line `pitch` tall of text `size` px. */
-export function powerPointBaseline(pitch: number, size: number, descent: number): number {
-	const share = BASELINE_SHARE * pitch;
-	const single = size * SINGLE_PITCH;
-	if (pitch > single * (1 + SINGLE_EPSILON)) {
-		return share;
-	}
-	// Exactly single spacing keeps the font's own descent below the baseline,
-	// however deep (Segoe Script's 0.375 em would otherwise be lifted to 75%);
-	// the 75% floor only holds the tighter spacings.
-	return pitch >= single * (1 - SINGLE_EPSILON)
-		? pitch - descent
-		: Math.max(share, pitch - descent);
-}
-
-/**
- * The descent (px) PowerPoint keeps below the baseline of a single line of
- * `size` px text: the font's ascent and descent scaled to fill its 1.2 pitch.
- * `box` is the font's ascent and descent at any one size.
- */
-export function powerPointDescent(size: number, box: FontBox): number {
-	const total = box.ascent + box.descent + (box.lineGap ?? 0);
-	return total > 0 ? (SINGLE_PITCH * size * box.descent) / total : box.descent;
-}
 
 /** One inline box CSS puts on a line: its `line-height` in px and its font's box. */
 export interface CssLineBox {

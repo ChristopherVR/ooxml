@@ -3236,3 +3236,13 @@ at `0b05ab4d8d` to `src/core/diagram/drawing-label-color.ts`. The UI re-exports
 the helpers, which now accept the neutral diagram drawing view and reuse the
 shared colour compositing primitive. The static slide exporter uses the same
 label and opacity rules.
+
+## Shared PowerPoint baseline and SmartArt text frame (2026-11-30)
+
+Moved the DOM-free pitch and descent formulas from
+`src/ui/src/pptx/render/paragraph-baseline.ts` in `ChristopherVR/ooxml` at
+`f5983a5e7b` to `src/core/pptx/core/utils/powerpoint-baseline.ts`.
+The model exporter uses the measured three-quarter pitch floor when no Office
+font metrics are known. The text-frame and inset projection moved from
+`src/ui/src/pptx/render/smartart-drawing.ts` at the same commit to
+`src/core/diagram/drawing-text-frame.ts` for use by both renderers.

@@ -7,7 +7,7 @@
 import type { PdfFontSet } from 'ooxml-core/pdf/write';
 import type { PdfExportDiagnosticCode } from './pdf-export-diagnostics';
 import { cssColor } from './pdf-vector-css';
-import { canWritePdfText } from './pdf-text-font';
+import { canWritePdfText } from 'ooxml-core/pdf/write';
 import type { Matrix, PdfClip, TextItem } from './pdf-vector-display-list';
 
 /** Scripts whose glyphs need shaping or bidi reordering a PDF text run cannot express. */

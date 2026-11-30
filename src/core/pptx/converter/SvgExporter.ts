@@ -11,13 +11,14 @@
 import type { ChartPptxElement, PptxElement } from '../core/types/elements';
 import type { PptxSlide, PptxData } from '../core/types/presentation';
 import type { TextSegment } from '../core/types/text';
+import { POWERPOINT_SINGLE_LINE_PITCH } from '../core/utils/powerpoint-baseline';
 import { wrapSvgImageCrop } from './svg-image-crop';
 import { buildImageEffectsFilter } from './svg-image-effects';
 import { svgBulletSegments } from './svg-bullet-markers';
 import { svgScriptSegments } from './svg-script-fonts';
 import { svgCapsSegments } from './svg-caps-text';
 import { svgSymbolSegments } from './svg-symbol-text';
-import { svgTextLines, type SvgTextMeasurer } from './svg-text-lines';
+import { svgTextBaselines, svgTextLines, type SvgTextMeasurer } from './svg-text-lines';
 import {
 	renderChartSvg,
 	renderContentPartSvg,
@@ -187,8 +188,7 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 	const align = style?.align ?? 'left';
 	const left = defaults.physicalTextSize ? (style?.bodyInsetLeft ?? 4) : 4;
 	const right = defaults.physicalTextSize ? (style?.bodyInsetRight ?? 4) : 4;
-	const top = defaults.physicalTextSize ? (style?.bodyInsetTop ?? 0) : 0;
-	const lineSpacing = fitted ? 1 - (style.autoFitLineSpacingReduction ?? 0) : 1;
+	const spacingScale = fitted ? 1 - (style.autoFitLineSpacingReduction ?? 0) : 1;
 	const renderedSegments = el.textSegments?.length
 		? fieldText
 			? el.textSegments.map((segment) =>
@@ -196,7 +196,7 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 				)
 			: el.textSegments
 		: [{ text, style: style ?? {} }];
-	const segments = svgTextLines(
+	const lines = svgTextLines(
 		svgCapsSegments(
 			svgSymbolSegments(
 				svgBulletSegments(
@@ -237,13 +237,20 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 		textX = el.width - right;
 	}
 
-	if (segments && segments.length > 0) {
+	if (lines.some((line) => line.length > 0)) {
+		const baselines = defaults.physicalTextSize
+			? svgTextBaselines(lines, {
+					boxHeight: el.height,
+					defaultFontSize: fontSize,
+					bodyStyle: style,
+					spacingScale,
+				})
+			: undefined;
 		// Render rich text with tspan per segment
 		const parts: string[] = [];
 		parts.push(
 			`<text${attrs({
 				x: textX,
-				y: top || undefined,
 				'text-anchor': textAnchor,
 				'font-family': fontFamily,
 				'font-size': fontSize,
@@ -251,39 +258,38 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 			})}>`,
 		);
 
-		for (const seg of segments) {
-			if (!seg.text) {
-				continue;
-			}
+		for (const [index, line] of lines.entries()) {
+			for (const [runIndex, seg] of line.entries()) {
+				const segStyle = seg.style;
+				const segAttrs: Record<string, string | number | undefined> = {};
 
-			const segStyle = seg.style;
-			const segAttrs: Record<string, string | number | undefined> = {};
+				if (runIndex === 0) {
+					segAttrs.x = textX;
+					if (baselines) segAttrs.y = baselines[index];
+					else segAttrs.dy = (segStyle.fontSize ?? fontSize) * POWERPOINT_SINGLE_LINE_PITCH;
+				}
 
-			if (seg.lineStart) {
-				segAttrs.x = textX;
-				segAttrs.dy = (segStyle.fontSize ?? fontSize) * 1.2 * lineSpacing;
-			}
+				if (segStyle.fontFamily && segStyle.fontFamily !== fontFamily) {
+					segAttrs['font-family'] = segStyle.fontFamily;
+				}
+				if (segStyle.fontSize && segStyle.fontSize !== fontSize) {
+					segAttrs['font-size'] = segStyle.fontSize;
+				}
+				if (segStyle.color && segStyle.color !== color) {
+					segAttrs.fill = segStyle.color;
+				}
+				if (segStyle.bold) {
+					segAttrs['font-weight'] = 'bold';
+				}
+				if (segStyle.italic) {
+					segAttrs['font-style'] = 'italic';
+				}
+				if (segStyle.underline) {
+					segAttrs['text-decoration'] = 'underline';
+				}
 
-			if (segStyle.fontFamily && segStyle.fontFamily !== fontFamily) {
-				segAttrs['font-family'] = segStyle.fontFamily;
+				parts.push(`<tspan${attrs(segAttrs)}>${escXml(seg.text)}</tspan>`);
 			}
-			if (segStyle.fontSize && segStyle.fontSize !== fontSize) {
-				segAttrs['font-size'] = segStyle.fontSize;
-			}
-			if (segStyle.color && segStyle.color !== color) {
-				segAttrs.fill = segStyle.color;
-			}
-			if (segStyle.bold) {
-				segAttrs['font-weight'] = 'bold';
-			}
-			if (segStyle.italic) {
-				segAttrs['font-style'] = 'italic';
-			}
-			if (segStyle.underline) {
-				segAttrs['text-decoration'] = 'underline';
-			}
-
-			parts.push(`<tspan${attrs(segAttrs)}>${escXml(seg.text)}</tspan>`);
 		}
 
 		parts.push(`</text>`);
