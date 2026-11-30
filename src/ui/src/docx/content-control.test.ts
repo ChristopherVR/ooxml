@@ -244,7 +244,7 @@ describe('content controls in the editor', () => {
 			view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, to)));
 			view.dragging = { slice: view.state.selection.content(), move };
 			const target = view.state.doc.child(0).nodeSize - 1;
-			view.posAtCoords = () => ({ pos: target, inside: -1 });
+			view.posAtCoords = () => ({ pos: target, inside: -1, affinity: 0 });
 			const drop = Object.assign(new Event('drop', { bubbles: true, cancelable: true }), {
 				dataTransfer: { files: [], getData: () => '' },
 				clientX: 0,
