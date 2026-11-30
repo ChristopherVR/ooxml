@@ -132,9 +132,12 @@ test('clicking Text Box puts typing in the new empty box immediately', async ({ 
 	await page.keyboard.type('ello');
 	await expect(editor).toHaveText('Hello');
 
-	await page.keyboard.press('Escape');
+	await page
+		.locator('[data-pptx-viewport]')
+		.first()
+		.click({ position: { x: 4, y: 4 } });
 	await expect(editor).toHaveCount(0);
-	await expect(slideElements(page).filter({ hasText: /^Hello$/u })).toHaveCount(1);
+	await expect(slideElements(page).getByText('Hello', { exact: true })).toHaveCount(1);
 });
 
 test('Chart, Action and Field menus insert native elements and dismiss from the keyboard', async ({
