@@ -16,7 +16,14 @@ $null = New-Item -ItemType Directory -Force -Path $References
 $References = (Resolve-Path -LiteralPath $References).Path
 $word = New-Object -ComObject Word.Application
 $failed = 0
+$previous = $null
 try {
+	$previous = @{
+		AutomationSecurity = $word.AutomationSecurity
+		UpdateLinksAtOpen = $word.Options.UpdateLinksAtOpen
+		UpdateLinksAtPrint = $word.Options.UpdateLinksAtPrint
+		UpdateFieldsAtPrint = $word.Options.UpdateFieldsAtPrint
+	}
 	$word.Visible = $false
 	$word.DisplayAlerts = 0
 	$word.AutomationSecurity = 3
@@ -49,8 +56,11 @@ try {
 				}
 				continue
 			}
+			Write-Host "Recording $id"
 			$doc = $word.Documents.Open($source, $false, $true, $false)
-			$doc.Repaginate()
+			# Word blocks explicit repagination for documents locked for editing. PDF export still paginates.
+			$repaginated = $doc.ProtectionType -ne 3 # wdAllowOnlyReading
+			if ($repaginated) { $doc.Repaginate() }
 			$temporary = Join-Path $References "$id.partial.pdf"
 			$doc.ExportAsFixedFormat($temporary, 17)
 			$facts = [ordered]@{
@@ -58,6 +68,8 @@ try {
 				pdfSha256 = (Get-FileHash -LiteralPath $temporary -Algorithm SHA256).Hash.ToLowerInvariant()
 				wordVersion = $wordVersion
 				wordBuild = $wordBuild
+				wordOpenMode = 'read-only'
+				wordRepaginated = $repaginated
 			} | ConvertTo-Json
 			[IO.File]::WriteAllText("$metadata.partial", $facts)
 			Move-Item -LiteralPath $temporary -Destination $target -Force
@@ -73,7 +85,16 @@ try {
 		}
 	}
 } finally {
-	$word.Quit(0)
-	[void][Runtime.InteropServices.Marshal]::ReleaseComObject($word)
+	try {
+		if ($previous) {
+			$word.AutomationSecurity = $previous.AutomationSecurity
+			$word.Options.UpdateLinksAtOpen = $previous.UpdateLinksAtOpen
+			$word.Options.UpdateLinksAtPrint = $previous.UpdateLinksAtPrint
+			$word.Options.UpdateFieldsAtPrint = $previous.UpdateFieldsAtPrint
+		}
+	} finally {
+		$word.Quit(0)
+		[void][Runtime.InteropServices.Marshal]::ReleaseComObject($word)
+	}
 }
 if ($failed) { exit 1 }

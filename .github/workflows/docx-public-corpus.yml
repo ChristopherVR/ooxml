@@ -19,16 +19,33 @@ concurrency:
 jobs:
   compare:
     if: github.ref == 'refs/heads/main'
-    runs-on: [self-hosted, windows, office]
+    runs-on: windows-2025
     timeout-minutes: 120
+    environment: word-corpus-read
     env:
-      OOXML_DOCX_CORPUS_CACHE: ${{ vars.OOXML_DOCX_CORPUS_CACHE }}
+      CACHE_REPOSITORY: ${{ vars.OOXML_DOCX_CORPUS_CACHE_REPOSITORY }}
     steps:
+      - name: Require a private corpus cache
+        shell: pwsh
+        run: |
+          if (-not $env:CACHE_REPOSITORY) {
+            throw 'Set OOXML_DOCX_CORPUS_CACHE_REPOSITORY to the private Word corpus cache repository.'
+          }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.revision || github.sha }}
           persist-credentials: false
+      - name: Read the private native references and accepted baseline
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ env.CACHE_REPOSITORY }}
+          ref: main
+          path: word-corpus-cache
+          ssh-key: ${{ secrets.OOXML_DOCX_CORPUS_READ_KEY }}
+          persist-credentials: false
       - uses: ./.github/actions/setup
+      - name: Install the pinned PDF comparison dependencies
+        run: python -m pip install -r scripts/docx-corpus/requirements.txt
       - name: Test the corpus harness
         run: python -m unittest discover -v -s scripts/docx-corpus
       - name: Compare headless and viewer exports against Word
@@ -36,11 +53,12 @@ jobs:
         env:
           PROMOTE_BASELINE: ${{ inputs.revision != '' }}
         run: |
-          if (-not $env:OOXML_DOCX_CORPUS_CACHE) {
-            throw 'Set OOXML_DOCX_CORPUS_CACHE to the local Word PDF corpus cache.'
+          $cache = Join-Path $env:GITHUB_WORKSPACE 'word-corpus-cache'
+          if (-not (Test-Path -LiteralPath (Join-Path $cache 'release-baseline.json') -PathType Leaf)) {
+            throw 'The private cache is missing the accepted release baseline.'
           }
           $output = Join-Path $env:RUNNER_TEMP "word-corpus-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          scripts/docx-corpus/run-release.ps1 -Cache $env:OOXML_DOCX_CORPUS_CACHE -Output $output -Promote:($env:PROMOTE_BASELINE -eq 'true')
+          scripts/docx-corpus/run-release.ps1 -Cache $cache -Output $output -Promote:($env:PROMOTE_BASELINE -eq 'true')
           exit $LASTEXITCODE
       - name: Upload comparison reports
         if: always()
@@ -51,3 +69,53 @@ jobs:
             ${{ runner.temp }}/word-corpus-${{ github.run_id }}-${{ github.run_attempt }}/headless-report.json
             ${{ runner.temp }}/word-corpus-${{ github.run_id }}-${{ github.run_attempt }}/viewer-report.json
           retention-days: 90
+      - name: Upload the accepted baseline for promotion
+        if: inputs.revision != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: word-pdf-corpus-accepted-baseline
+          path: word-corpus-cache/release-baseline.json
+          if-no-files-found: error
+          retention-days: 1
+
+  promote:
+    needs: compare
+    if: inputs.revision != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: word-corpus-write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: word-pdf-corpus-accepted-baseline
+          path: accepted-baseline
+      - name: Check out only the current baseline with write credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ vars.OOXML_DOCX_CORPUS_CACHE_REPOSITORY }}
+          ref: main
+          path: word-corpus-cache
+          sparse-checkout: release-baseline.json
+          sparse-checkout-cone-mode: false
+          ssh-key: ${{ secrets.OOXML_DOCX_CORPUS_WRITE_KEY }}
+          persist-credentials: true
+      - name: Advance the accepted private baseline
+        env:
+          RELEASE_SHA: ${{ inputs.revision }}
+        run: |
+          current=word-corpus-cache/release-baseline.json
+          next=accepted-baseline/release-baseline.json
+          prior=$(jq -er '.headless.revision' "$current")
+          jq -e --arg release "$RELEASE_SHA" --arg prior "$prior" '
+            [.headless, .viewer] | all(
+              .revision == $release and .baselineRevision == $prior and
+              .compared + .knownLoadFailures == .total and (.regressions | length) == 0
+            )
+          ' "$next" > /dev/null
+          if [ "$prior" = "$RELEASE_SHA" ]; then exit 0; fi
+          cp "$next" "$current"
+          git -C word-corpus-cache config user.name 'github-actions[bot]'
+          git -C word-corpus-cache config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C word-corpus-cache add -- release-baseline.json
+          git -C word-corpus-cache commit -m "Advance Word corpus baseline to $RELEASE_SHA"
+          git -C word-corpus-cache push origin HEAD:main

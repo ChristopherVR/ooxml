@@ -635,8 +635,9 @@ The DOCX regression corpus downloads missing public fixtures on an explicit main
 It sends public fixture IDs to `docxcorp.us` and pinned LibreOffice revision and fixture paths to
 `raw.githubusercontent.com`. Regenerating the LibreOffice selection requests file listings from
 `api.github.com`. The commands keep fixtures and reference PDFs in a maintainer-selected local cache.
-Release comparisons read the cache and upload JSON statistics to GitHub Actions. Document contents
-and PDFs stay on the runner.
+For release comparisons, a maintainer seeds a private GitHub repository with those files and the
+accepted baseline. GitHub-hosted Windows jobs read the private cache. The workflow publishes
+JSON statistics and writes the next accepted baseline to the private repository after a passing run.
 
 ### Offline PowerPoint symbol fallback
 

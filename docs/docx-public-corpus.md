@@ -57,9 +57,11 @@ When `OOXML_DOCX_CORPUS_VIEWER_OUTPUT` is unset, the browser spec runs one commi
 
 ## Run the checks for each release
 
-Provision a dedicated Windows runner with the `office` label and set the `OOXML_DOCX_CORPUS_CACHE` repository variable to its complete local cache. Each successful release batch calls **Word PDF corpus** at the published commit. The check runs both export paths and uploads their JSON reports. The job fails when a document regresses, and the published packages stay available. The first successful release comparison creates `release-baseline.json` in the runner's cache. Subsequent successful comparisons replace both baselines together. Keep that file and the reference cache together across runner restarts.
+Each successful release batch calls **Word PDF corpus** at the published commit on GitHub-hosted Windows. The job reads `documents/`, `references/` and `release-baseline.json` from the private repository named by `OOXML_DOCX_CORPUS_CACHE_REPOSITORY`. The `word-corpus-read` environment holds `OOXML_DOCX_CORPUS_READ_KEY`, a read-only deploy key for that repository.
 
-Dispatch **Word PDF corpus** on `main` to check the cache and the current revision without advancing the baseline. For an intentional manifest, Word reference, fonts, or renderer change, use a fresh baseline bundle after reviewing a full comparison with the new setup. The documents and rendered PDFs stay on the runner.
+The workflow uploads the two JSON reports. A separate job advances both baselines together once both comparisons pass. Its `word-corpus-write` environment holds `OOXML_DOCX_CORPUS_WRITE_KEY`, a write-enabled deploy key for the same private repository. Restrict both environments to the `main` branch. The public workflow artifacts contain only JSON statistics. A failing corpus check leaves the accepted baseline and the published packages available.
+
+Dispatch **Word PDF corpus** on `main` to check the cache and the current revision without advancing the baseline. For an intentional manifest, Word reference, fonts, or renderer change, review a full comparison with the new setup before replacing the accepted baseline in private storage.
 
 Run `python -m unittest discover -v -s scripts/docx-corpus` to check the harness with small generated PDFs.
 
