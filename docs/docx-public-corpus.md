@@ -59,7 +59,7 @@ When `OOXML_DOCX_CORPUS_VIEWER_OUTPUT` is unset, the browser spec runs one commi
 
 Each successful release batch calls **Word PDF corpus** at the published commit on GitHub-hosted Windows. The job reads `documents/`, `references/` and `release-baseline.json` from the private repository named by `OOXML_DOCX_CORPUS_CACHE_REPOSITORY`. The `word-corpus-read` environment holds `OOXML_DOCX_CORPUS_READ_KEY`, a read-only deploy key for that repository.
 
-Measure the release baseline on the same hosted Windows image used for the browser check. The private cache retains the original desktop comparison as `desktop-baseline.json` for reference. The initial desktop and hosted runs used the same Word PDFs.
+Measure the release baseline on the same hosted Windows image used for the browser check. The private cache retains the original desktop comparison as `desktop-baseline.json` for reference. The initial desktop and hosted runs used the same Word PDFs. The release job installs the PDF comparison versions recorded in the accepted baseline. Use the requirements file to evaluate dependency upgrades, then review a complete hosted measurement before adopting those versions for releases.
 
 The workflow uploads the two JSON reports. A separate job advances both baselines together once both comparisons pass. Its `word-corpus-write` environment holds `OOXML_DOCX_CORPUS_WRITE_KEY`, a write-enabled deploy key for the same private repository. Restrict both environments to the `main` branch. The public workflow artifacts contain only JSON statistics. A failing corpus check leaves the accepted baseline and the published packages available.
 
