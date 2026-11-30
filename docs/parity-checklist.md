@@ -235,9 +235,12 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P1** Export a workbook to PDF in Node with selectable text, shared print pagination,
       worksheet selection, repeated titles, headers and footers, and vector charts and shapes
       (`ooxml-core/xlsx/pdf-export`, #487).
-- [ ] **P2** Headless worksheet PDF output still approximates cell text overflow and rich text,
-      and leaves out header pictures, some cell decorations, and some drawing effects.
-      Excel printer-dependent pagination and right-to-left layout still need parity tests (#487).
+- [x] **P1** Headless PDF preserves manual breaks on an automatic-fit axis and lets text flow
+      into empty neighbouring cells. Same-font Excel comparisons matched page breaks and
+      searchable text with print areas, repeated titles, headers and footers (#487).
+- [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
+      pictures, some cell decorations and some drawing effects. Excel printer-dependent
+      pagination and right-to-left layout still need parity tests.
 
 ### File format and preservation
 
@@ -1222,8 +1225,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 
 - [x] **P1** Export slides, plain speaker notes and grid handouts as PDF in Node with selectable
       text, slide outlines, and supported shape links (`ooxml-core/pptx/pdf-export`, #488).
-- [ ] **P2** Headless PDF still needs native print-master layouts, exact text and effect
-      fidelity, link ranges within text, and comparison against PowerPoint's PDF output (#488).
+- [x] **P1** A native mixed-deck comparison confirmed slide size, hidden-slide selection, title
+      sizing, cropped picture placement, themed solid table bands and selectable chart labels (#488).
+- [ ] **P2** Match PowerPoint's SmartArt geometry, fonts and contrast, chart layout and styling,
+      and native print masters, text-range links and effects in headless PDF output (#488).
 
 ### Cloud storage integration
 
