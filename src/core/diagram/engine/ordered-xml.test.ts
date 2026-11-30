@@ -41,6 +41,13 @@ describe('parseOrderedXml', () => {
 		expect(parseOrderedXml('')).toBeUndefined();
 	});
 
+	it('reads Unicode tag and attribute names through the non-ASCII fallback', () => {
+		const doc = parseOrderedXml('<dgm:nóde título="café"><dgm:chíld val="1"/></dgm:nóde>');
+		expect(doc?.name).toBe('nóde');
+		expect(doc?.attrs['título']).toBe('café');
+		expect(doc?.children[0]?.name).toBe('chíld');
+	});
+
 	it('stays linear on adversarial input (no regex backtracking)', () => {
 		// Shapes that made the previous regex scanner backtrack polynomially:
 		// a long run of name characters with no closing ">", and long runs of

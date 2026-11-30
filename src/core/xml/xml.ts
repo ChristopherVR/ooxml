@@ -1,4 +1,10 @@
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
+import {
+	LiteDocument,
+	LiteElement,
+	serializeLiteDocument,
+	serializeLiteElement,
+} from './lite-node';
 import { NS } from './namespaces';
 
 export type XmlDocument = Document;
@@ -11,6 +17,10 @@ export interface XmlParseLimits {
 	maxDepth?: number;
 	/** Maximum number of element start tags in one part; defaults to {@link DEFAULT_XML_LIMITS}. */
 	maxNodes?: number;
+	/** Maximum input size in bytes (when set). */
+	maxInputBytes?: number;
+	/** Maximum total attribute bytes on a single element (when set). */
+	maxAttributeBytes?: number;
 }
 
 export interface ParseOptions {
@@ -25,9 +35,16 @@ export interface ParseOptions {
 }
 
 /** Defaults far above any real OOXML part, low enough to stop stack and memory exhaustion. */
-export const DEFAULT_XML_LIMITS: Readonly<Required<XmlParseLimits>> = {
+export const DEFAULT_XML_LIMITS: Readonly<{
+	maxDepth: number;
+	maxNodes: number;
+	maxInputBytes: number;
+	maxAttributeBytes: number;
+}> = {
 	maxDepth: 512,
 	maxNodes: 5_000_000,
+	maxInputBytes: 256 * 1024 * 1024,
+	maxAttributeBytes: 64 * 1024 * 1024,
 };
 
 /** Thrown when an XML part breaks one of its {@link XmlParseLimits}. */
@@ -56,7 +73,15 @@ const isTagSpace = (code: number): boolean =>
 export function checkXmlLimits(xml: string, label: string, limits: XmlParseLimits = {}): void {
 	const maxDepth = limits.maxDepth ?? DEFAULT_XML_LIMITS.maxDepth;
 	const maxNodes = limits.maxNodes ?? DEFAULT_XML_LIMITS.maxNodes;
+	const maxInputBytes = limits.maxInputBytes;
+	const maxAttributeBytes = limits.maxAttributeBytes;
 	const len = xml.length;
+	if (maxInputBytes !== undefined && len > maxInputBytes)
+		throw new XmlLimitError(
+			`${label} XML exceeds the input size limit of ${maxInputBytes} bytes`,
+			'maxInputBytes',
+			maxInputBytes,
+		);
 	let depth = 0;
 	let nodes = 0;
 	let at = xml.indexOf('<');
@@ -100,6 +125,7 @@ export function checkXmlLimits(xml: string, label: string, limits: XmlParseLimit
 		}
 		let valid = true;
 		let selfClosing = false;
+		let attrBytes = 0;
 		// Scan attributes (or trailing whitespace) up to '>' or '/>'.
 		// Names and values never contain '<', so an unterminated tag stops at the next '<'.
 		for (;;) {
@@ -150,9 +176,19 @@ export function checkXmlLimits(xml: string, label: string, limits: XmlParseLimit
 				break;
 			}
 			i++;
+			const valStart = i;
 			while (i < len) {
 				const vc = xml.charCodeAt(i);
 				if (vc === quote) {
+					if (maxAttributeBytes !== undefined) {
+						attrBytes += i - valStart;
+						if (attrBytes > maxAttributeBytes)
+							throw new XmlLimitError(
+								`${label} XML exceeds the attribute size limit of ${maxAttributeBytes} bytes`,
+								'maxAttributeBytes',
+								maxAttributeBytes,
+							);
+					}
 					i++;
 					break;
 				}
@@ -243,6 +279,8 @@ export function parseXml(source: string, options: ParseOptions = {}): XmlDocumen
 }
 
 export const buildXml = (node: XmlNode): string => {
+	if (node instanceof LiteElement) return serializeLiteElement(node);
+	if (node instanceof LiteDocument) return serializeLiteDocument(node);
 	const xml = xmlSerializer.serializeToString(node as unknown as XmldomNode);
 	return crlfDeclarations.has(node) ? xml.replace(/^(<\?xml[^>]*\?>)\n/, '$1\r\n') : xml;
 };

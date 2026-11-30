@@ -1,5 +1,13 @@
 // Small DOM helpers for the DrawingML (and diagram) parsers, over the shared `xml` area.
-import { NS, children, elements, first, isElement, type XmlElement } from '../xml/index';
+import {
+	LiteElement,
+	NS,
+	children,
+	elements,
+	first,
+	isElement,
+	type XmlElement,
+} from '../xml/index';
 import type { AttributeReader } from './types';
 
 export { children, elements, first, isElement, NS };
@@ -11,6 +19,20 @@ export function readAttributeByLocalName(
 	name: string,
 ): string | undefined {
 	if (!element) return undefined;
+	if (element instanceof LiteElement) {
+		const attrs = element.attrs;
+		for (let i = 0; i < attrs.length; i += 2) {
+			if (attrs[i] === name) return attrs[i + 1];
+		}
+		for (let i = 0; i < attrs.length; i += 2) {
+			const attrName = attrs[i]!;
+			const colon = attrName.indexOf(':');
+			if (colon > 0 && attrName.length - colon - 1 === name.length && attrName.endsWith(name)) {
+				return attrs[i + 1];
+			}
+		}
+		return undefined;
+	}
 	const direct = element.getAttribute(name);
 	if (direct !== null) return direct;
 	const attributes = element.attributes;

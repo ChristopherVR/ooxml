@@ -3,7 +3,7 @@ import { parseDrawingPictureFill } from '../drawingml/picture-fill';
 // application last laid out, as a renderer-neutral model in EMU. Generalises
 // `parseSmartArtDrawingShapes`/`parseDrawingShape` of the pptx runtime without its theme and
 // presentation dependencies (colours stay unresolved; see `resolveDrawingColor`).
-import { parseXml, type XmlDocument } from '../xml/index';
+import { parseReadOnlyXml, type XmlDocument } from '../xml/index';
 import { parseStyleReferences } from './definitions';
 import { parseDrawingFill, parseDrawingLine } from '../drawingml/drawing-fill';
 import { parseDrawingGeometry, parseFrame, parseTransform } from '../drawingml/drawing-geometry';
@@ -125,8 +125,9 @@ function parseShape(
 
 /** Parses a drawing part. Malformed XML throws; unsupported content is reported in `issues`. */
 export function parseDiagramDrawing(source: string | XmlDocument, part?: string): DiagramDrawing {
-	const root = (typeof source === 'string' ? parseXml(source, { label: 'DiagramML' }) : source)
-		.documentElement;
+	const root = (
+		typeof source === 'string' ? parseReadOnlyXml(source, { label: 'DiagramML' }) : source
+	).documentElement;
 	const issues: DiagramIssue[] = [];
 	const shapes: DiagramDrawingShape[] = [];
 	const tree = root.localName === 'spTree' ? root : first(root, 'spTree', NS.dsp);

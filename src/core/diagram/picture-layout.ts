@@ -1,4 +1,13 @@
-import { NS, buildXml, children, first, parseXml, type XmlElement } from '../xml/index';
+import {
+	NS,
+	buildXml,
+	children,
+	first,
+	parseReadOnlyXml,
+	parseXml,
+	type XmlDocument,
+	type XmlElement,
+} from '../xml/index';
 import { parseDrawingPictureFill } from '../drawingml/picture-fill';
 import type { DrawingFill } from '../drawingml/types';
 import type { DiagramDataModel, DiagramDrawing, DiagramIssue } from './types';
@@ -34,7 +43,7 @@ function remapFill(fill: DiagramPictureFill, id: string): DiagramPictureFill {
 /** Retain content identities, never infer picture ownership from text or cached shape order. */
 export function captureDiagramPictures(
 	model: DiagramDataModel,
-	dataXml: string,
+	dataSource: string | XmlDocument,
 	dataParts: Readonly<Record<string, string>>,
 	drawing?: DiagramDrawing,
 ): Pick<DiagramLayoutSource, 'pictures' | 'pictureParts'> {
@@ -61,7 +70,11 @@ export function captureDiagramPictures(
 		if (existing < 0) pictures.push(entry);
 		else pictures[existing] = entry;
 	};
-	const root = parseXml(dataXml).documentElement;
+	const root = (
+		typeof dataSource === 'string'
+			? parseReadOnlyXml(dataSource, { label: 'DiagramML' })
+			: dataSource
+	).documentElement;
 	const saved = root.getElementsByTagNameNS(DIAGRAM_PICTURE_SOURCE_NS, 'picture');
 	for (const element of saved) {
 		const nodeId = element.getAttribute('nodeId');

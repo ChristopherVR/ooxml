@@ -12,7 +12,8 @@ function equalUint8Arrays(a: Uint8Array, b: Uint8Array): boolean {
 
 // Container, image and font formats that already compress their payloads. Keep formats such as
 // SVG, TIFF, WAV, TTF and obfuscated OpenType on the usual ZIP compression path.
-const COMPRESSED_MEDIA = /\.(?:png|jpe?g|gif|webp|mp[34]|m4[av]|aac|ogg|opus|webm|woff2?)$/iu;
+export const COMPRESSED_MEDIA =
+	/\.(?:png|jpe?g|gif|webp|mp[34]|m4[av]|aac|ogg|opus|webm|woff2?)$/iu;
 
 /** Keep loaded DEFLATE streams and use STORE for already compressed media added to a package. */
 export function keepCompressedMedia(zip: JSZip): void {

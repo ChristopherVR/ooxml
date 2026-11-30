@@ -1,118 +1,43 @@
-// A small, fast reader for large, plain XML fragments (a worksheet's `<sheetData>`): it builds
-// lightweight elements that answer the read-only subset of the DOM the readers use
-// (`localName`, `namespaceURI`, `childNodes`, `textContent`, `getAttribute`, `hasAttribute`), so
-// the same reading code runs over them. It decodes text and attributes the way the DOM parser
-// does (line endings, attribute whitespace, the predefined and numeric entity references).
-// Element prefixes resolve through the namespaces in scope where the fragment sits. Comments are
-// skipped and CDATA sections kept as text, as the DOM's `textContent` reads them. Anything it does
-// not handle (namespace declarations inside the fragment, an undeclared prefix, processing
-// instructions, a comment XML forbids, unknown entities, malformed markup) makes it return
-// `undefined` (the streaming form throws a `LiteDeclinedError`), and the caller parses the XML
-// with the full parser instead.
+// A small, fast reader for large, plain XML fragments (such as a worksheet's `<sheetData>`) plus
+// re-exports of the full-document fast parser (`parseLiteDocument`, `parseReadOnlyXml`) and
+// DOM-compatible `LiteElement` / `LiteDocument` primitives.
 import type { XmlElement } from './xml';
+import { LiteDeclinedError, LiteElement } from './lite-node';
+import {
+	decodeXmlEntities,
+	isXmlSpace,
+	matchesCloseTag,
+	normalizeXmlLineEndings,
+} from './lite-doc';
 
-/** A text node is kept as its decoded string; elements are {@link LiteElement}s. */
-export type LiteNode = LiteElement | string;
+export {
+	LiteAttrList,
+	LiteDeclinedError,
+	LiteDocument,
+	LiteElement,
+	XMLNS_NS,
+	XML_NS,
+	serializeLiteDocument,
+	serializeLiteElement,
+	sliceInnerSourceXml,
+	sliceSourceXml,
+	type LiteAttr,
+	type LiteNode,
+} from './lite-node';
+export {
+	parseLiteDocument,
+	parseReadOnlyXml,
+	type LiteDocumentOptions,
+	type ReadOnlyXmlOptions,
+} from './lite-doc';
 
-export class LiteElement {
-	readonly nodeType = 1;
-	readonly childNodes: LiteNode[] = [];
-	/** Attribute names and values, alternating (elements carry few attributes). */
-	readonly attrs: string[] = [];
-
-	constructor(
-		readonly tagName: string,
-		readonly localName: string,
-		readonly namespaceURI: string | null,
-	) {}
-
-	get nodeName(): string {
-		return this.tagName;
-	}
-
-	get textContent(): string {
-		const nodes = this.childNodes;
-		if (nodes.length === 1 && typeof nodes[0] === 'string') return nodes[0];
-		let out = '';
-		for (const node of nodes) out += typeof node === 'string' ? node : node.textContent;
-		return out;
-	}
-
-	getAttribute(name: string): string | null {
-		const attrs = this.attrs;
-		for (let i = 0; i < attrs.length; i += 2) if (attrs[i] === name) return attrs[i + 1] ?? null;
-		return null;
-	}
-
-	hasAttribute(name: string): boolean {
-		return this.getAttribute(name) !== null;
-	}
-
-	/** Only un-namespaced attributes are known by namespace (no declarations are read). */
-	getAttributeNS(ns: string | null, local: string): string | null {
-		return ns ? null : this.getAttribute(local);
-	}
-
-	/** This element typed as a DOM element for readers written against the DOM subset above. */
-	asElement(): XmlElement {
-		return this as unknown as XmlElement;
-	}
-}
-
-const ENTITIES: ReadonlyMap<string, string> = new Map([
-	['amp', '&'],
-	['lt', '<'],
-	['gt', '>'],
-	['quot', '"'],
-	['apos', "'"],
-]);
-const REFERENCE = /&(?:(?:#x([0-9A-Fa-f]+)|#([0-9]+)|([A-Za-z]+));)?/g;
-const LINE_ENDS = /[\r\u0085\u2028\u2029]/;
 const ATTR_SPACE = /[\t\n\r]/;
 const ATTR_SPACE_G = /[\t\n\r]/g;
-
-/** Decodes entity references; undefined when an `&` is not a known, well-formed reference. */
-function decode(text: string): string | undefined {
-	if (!text.includes('&')) return text;
-	let ok = true;
-	const out = text.replace(
-		REFERENCE,
-		(all, hex: string | undefined, dec: string | undefined, name: string | undefined) => {
-			if (name !== undefined) {
-				const value = ENTITIES.get(name);
-				if (value === undefined) ok = false;
-				return value ?? all;
-			}
-			if (hex !== undefined || dec !== undefined) {
-				const code = hex !== undefined ? Number.parseInt(hex, 16) : Number(dec);
-				if (!(code > 0 && code <= 0x10ffff)) {
-					ok = false;
-					return all;
-				}
-				return String.fromCodePoint(code);
-			}
-			ok = false;
-			return all;
-		},
-	);
-	return ok ? out : undefined;
-}
-
-const isSpace = (code: number): boolean => code === 32 || code === 9 || code === 10 || code === 13;
+/** `parseXml` refuses a part holding these anywhere, even quoted in a comment or CDATA. */
+const DECLARATIONS = /<!DOCTYPE|<!ENTITY/i;
 
 /** Namespaces in scope by prefix (`''` is the default namespace). */
 export type LiteNamespaces = Readonly<Record<string, string>>;
-
-/**
- * Thrown while iterating {@link liteChildElements} at markup this reader does not handle, where
- * {@link parseLiteFragment} returns undefined: the caller reads the XML with the full parser.
- */
-export class LiteDeclinedError extends Error {
-	constructor() {
-		super('The XML fragment needs the full parser');
-		this.name = 'LiteDeclinedError';
-	}
-}
 
 /**
  * Parses the content of one element (its children) into the container {@link LiteElement}
@@ -125,9 +50,7 @@ export function parseLiteFragment(
 	namespaces: LiteNamespaces,
 ): LiteElement | undefined {
 	const nsMap = new Map(Object.entries(namespaces));
-	const source = LINE_ENDS.test(xml)
-		? xml.replace(/\r[\n\u0085]/g, '\n').replace(/[\r\u0085\u2028\u2029]/g, '\n')
-		: xml;
+	const source = normalizeXmlLineEndings(xml);
 	const stack: LiteElement[] = [container];
 	let top = container;
 	const n = source.length;
@@ -136,7 +59,7 @@ export function parseLiteFragment(
 		const lt = source.indexOf('<', pos);
 		const end = lt < 0 ? n : lt;
 		if (end > pos) {
-			const text = decode(source.slice(pos, end));
+			const text = decodeXmlEntities(source.slice(pos, end));
 			if (text === undefined) return undefined;
 			top.childNodes.push(text);
 		}
@@ -177,9 +100,7 @@ export function* liteChildElements(
 	namespaces: LiteNamespaces,
 ): Generator<XmlElement, void, undefined> {
 	const nsMap = new Map(Object.entries(namespaces));
-	const source = LINE_ENDS.test(xml)
-		? xml.replace(/\r[\n\u0085]/g, '\n').replace(/[\r\u0085\u2028\u2029]/g, '\n')
-		: xml;
+	const source = normalizeXmlLineEndings(xml);
 	const root = new LiteElement('', '', null);
 	const level = root.childNodes;
 	const stack: LiteElement[] = [root];
@@ -197,7 +118,7 @@ export function* liteChildElements(
 		const lt = source.indexOf('<', pos);
 		const end = lt < 0 ? n : lt;
 		if (end > pos) {
-			const text = decode(source.slice(pos, end));
+			const text = decodeXmlEntities(source.slice(pos, end));
 			if (text === undefined) throw new LiteDeclinedError();
 			top.childNodes.push(text);
 		}
@@ -229,20 +150,6 @@ export function* liteChildElements(
 		if (item && typeof item !== 'string') yield item.asElement();
 	}
 }
-
-function matchesCloseTag(source: string, start: number, gt: number, tagName: string): boolean {
-	let end = gt;
-	while (end > start && isSpace(source.charCodeAt(end - 1))) end--;
-	const len = end - start;
-	if (len !== tagName.length) return false;
-	for (let i = 0; i < len; i++) {
-		if (source.charCodeAt(start + i) !== tagName.charCodeAt(i)) return false;
-	}
-	return true;
-}
-
-/** `parseXml` refuses a part holding these anywhere, even quoted in a comment or CDATA. */
-const DECLARATIONS = /<!DOCTYPE|<!ENTITY/i;
 
 /**
  * Reads the comment or CDATA section at `lt` (a `<!`), adding CDATA text to `parent`, and returns
@@ -282,7 +189,7 @@ function readStartTag(
 	let colon = -1;
 	while (i < n) {
 		const code = source.charCodeAt(i);
-		if (isSpace(code) || code === 62 || code === 47) break;
+		if (isXmlSpace(code) || code === 62 || code === 47) break;
 		if (code === 58) {
 			if (colon >= 0) return -1;
 			colon = i;
@@ -298,10 +205,13 @@ function readStartTag(
 		tagName,
 		colon < 0 ? tagName : source.slice(colon + 1, i),
 		ns || null,
+		prefix || null,
 	);
+	element._ns = namespaces;
+	element.parentNode = parent;
 	const attrs = element.attrs;
 	for (;;) {
-		while (i < n && isSpace(source.charCodeAt(i))) i++;
+		while (i < n && isXmlSpace(source.charCodeAt(i))) i++;
 		if (i >= n) return -1;
 		const code = source.charCodeAt(i);
 		if (code === 62) {
@@ -319,14 +229,14 @@ function readStartTag(
 		let attrColon = -1;
 		while (i < n) {
 			const ac = source.charCodeAt(i);
-			if (ac === 61 || isSpace(ac)) break;
+			if (ac === 61 || isXmlSpace(ac)) break;
 			if (ac === 60 || ac === 62 || ac === 47 || ac === 34 || ac === 39) return -1;
 			if (ac === 58 && attrColon < 0) attrColon = i;
 			i++;
 		}
 		const nameEnd = i;
 		if (nameEnd === nameStart) return -1;
-		while (i < n && isSpace(source.charCodeAt(i))) i++;
+		while (i < n && isXmlSpace(source.charCodeAt(i))) i++;
 		if (source.charCodeAt(i) !== 61) return -1;
 		const name = source.slice(nameStart, nameEnd);
 		if (name.charCodeAt(0) === 120 && name.startsWith('xmlns')) return -1;
@@ -336,7 +246,7 @@ function readStartTag(
 			if (attrPrefix && attrPrefix !== 'xml' && !namespaces.get(attrPrefix)) return -1;
 		}
 		let q = i + 1;
-		while (q < n && isSpace(source.charCodeAt(q))) q++;
+		while (q < n && isXmlSpace(source.charCodeAt(q))) q++;
 		const quoteCode = source.charCodeAt(q);
 		if (quoteCode !== 34 && quoteCode !== 39) return -1;
 		const close = source.indexOf(quoteCode === 34 ? '"' : "'", q + 1);
@@ -347,11 +257,11 @@ function readStartTag(
 			if (attrs[k] === name) return -1;
 		}
 		const normalized = ATTR_SPACE.test(raw) ? raw.replace(ATTR_SPACE_G, ' ') : raw;
-		const value = decode(normalized);
+		const value = decodeXmlEntities(normalized);
 		if (value === undefined) return -1;
 		attrs.push(name, value);
 		i = close + 1;
 		const after = source.charCodeAt(i);
-		if (i < n && !isSpace(after) && after !== 62 && after !== 47) return -1;
+		if (i < n && !isXmlSpace(after) && after !== 62 && after !== 47) return -1;
 	}
 }

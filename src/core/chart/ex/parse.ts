@@ -1,7 +1,7 @@
 // `cx:chartSpace` parser over the shared `xml` DOM: one reader of Office 2016 extended chart parts
 // for every Office format. It never throws on content it does not know; such children are reported
 // as issues (and are not written back by `writeChartExSpace`).
-import { NS, first, parseXml, relAttr, type XmlElement } from '../../xml/index';
+import { NS, first, parseReadOnlyXml, relAttr, type XmlElement } from '../../xml/index';
 import type { ChartExPlotArea, ChartExSpace, ChartExSpaceParseResult } from './model';
 import {
 	assignDefined,
@@ -80,7 +80,9 @@ export function parseChartExSpace(
 ): ChartExSpaceParseResult {
 	const context: ChartParseContext = { issues: [], ...options };
 	const root =
-		typeof source === 'string' ? parseXml(source, { label: 'Chart part' }).documentElement : source;
+		typeof source === 'string'
+			? parseReadOnlyXml(source, { label: 'Chart part', recordSpans: true }).documentElement
+			: source;
 	if (!isChartExRoot(root)) {
 		context.issues.push({
 			code: 'CHART_ROOT_UNEXPECTED',

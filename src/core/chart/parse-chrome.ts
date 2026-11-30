@@ -1,6 +1,6 @@
 // `c:chartSpace` parser: the chrome beside the plot (floor and walls, the data table, a value
 // axis's display units) and the Office 2017 "show #N/A as blank" chart extension.
-import { buildXml, elements, first, parseXml, type XmlElement } from '../xml/index';
+import { buildXml, elements, first, parseReadOnlyXml, type XmlElement } from '../xml/index';
 import type {
 	ChartDataTable,
 	ChartDisplayUnits,
@@ -123,7 +123,7 @@ export function readDisplayNaAsBlank(chartExtLst: string | undefined): boolean |
 	if (!chartExtLst?.includes(DATA_DISPLAY_OPTIONS_URI)) return undefined;
 	let root: XmlElement;
 	try {
-		root = parseXml(chartExtLst, { label: 'Chart extension list' }).documentElement;
+		root = parseReadOnlyXml(chartExtLst, { label: 'Chart extension list' }).documentElement;
 	} catch {
 		return undefined;
 	}

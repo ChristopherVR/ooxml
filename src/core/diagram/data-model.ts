@@ -1,6 +1,6 @@
 // DOM parser for the diagram data model part (`dgm:dataModel`). Generalises
 // `pptx/core/builders/PptxSmartArtParser.ts` and `parseSmartArtConnections` of the pptx runtime.
-import { parseXml, type XmlDocument } from '../xml/index';
+import { parseReadOnlyXml, type XmlDocument } from '../xml/index';
 import { parseConnectionAttributes, parseCustomLayoutAttributes } from './attributes';
 import {
 	NS,
@@ -110,8 +110,9 @@ export function parseDiagramDataModel(
 	source: string | XmlDocument,
 	part?: string,
 ): DiagramDataModel {
-	const root = (typeof source === 'string' ? parseXml(source, { label: 'DiagramML' }) : source)
-		.documentElement;
+	const root = (
+		typeof source === 'string' ? parseReadOnlyXml(source, { label: 'DiagramML' }) : source
+	).documentElement;
 	const issues: DiagramIssue[] = [];
 	const report = (code: string, message: string) =>
 		issues.push({ code, message, ...(part ? { part } : {}) });

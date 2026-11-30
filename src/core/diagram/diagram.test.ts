@@ -15,6 +15,7 @@ import {
 	parseDiagramDrawing,
 	parseDiagramLayoutSummary,
 	parseDiagramQuickStyle,
+	parseLayoutDefinitionXml,
 	parseRelationshipIdAttributes,
 	resolveDiagramDrawingPart,
 	resolveDiagramLayoutCategory,
@@ -408,5 +409,68 @@ describe('loadDiagram', () => {
 		const diagram = await loadSlideDiagram(zip, 'ppt/slides/slide1.xml');
 		expect(diagram.drawing).toBeUndefined();
 		expect(diagram.issues.map((issue) => issue.code)).toContain('DIAGRAM_DRAWING_ABSENT');
+	});
+
+	it('uses preloadedTexts without re-reading those parts from host.readText', async () => {
+		const zip = await deck('corpus', 'smartart-orgchart-assistants.pptx');
+		const slide = 'ppt/slides/slide1.xml';
+		const rels = parseRelationships(await zip.file(relationshipsPartFor(slide))!.async('string'));
+		const slideXml = parseXml(await zip.file(slide)!.async('string'));
+		const relIds = parseRelationshipIdAttributes(
+			attributeReader(
+				slideXml.getElementsByTagNameNS(
+					'http://schemas.openxmlformats.org/drawingml/2006/diagram',
+					'relIds',
+				)[0]!,
+			),
+		);
+		const preloadedTexts = new Map<string, string>();
+		for (const part of [
+			'ppt/diagrams/data1.xml',
+			'ppt/diagrams/layout1.xml',
+			'ppt/diagrams/colors1.xml',
+			'ppt/diagrams/quickStyle1.xml',
+			'ppt/diagrams/drawing1.xml',
+		]) {
+			preloadedTexts.set(part, await zip.file(part)!.async('string'));
+		}
+		const readCalls: string[] = [];
+		const baseHost = zipHost(
+			zip,
+			new Map([[slide, new Map([...rels].map(([id, rel]) => [id, rel.target]))]]),
+		);
+		const loaded = await loadDiagram(
+			slide,
+			relIds,
+			{
+				...baseHost,
+				readText: async (part) => {
+					readCalls.push(part);
+					return baseHost.readText(part);
+				},
+			},
+			{ preloadedTexts },
+		);
+		expect(readCalls).toEqual([]);
+		expect(loaded.issues).toEqual([]);
+		expect(loaded.drawing!.shapes.length).toBe(9);
+		expect(loaded.data!.nodes.length).toBeGreaterThan(0);
+	});
+
+	it('caches parsed layout definitions with a bounded LRU cache', () => {
+		const makeXml = (id: string) =>
+			`<dgm:layoutDef uniqueId="${id}"><dgm:layoutNode name="root"><dgm:alg type="lin"/></dgm:layoutNode></dgm:layoutDef>`;
+		const firstXml = makeXml('lru-first');
+		const firstDef = parseLayoutDefinitionXml(firstXml);
+		expect(firstDef).toBeDefined();
+		expect(parseLayoutDefinitionXml(firstXml)).toBe(firstDef);
+
+		// Evict the oldest entry by pushing >64 unique layouts.
+		for (let i = 0; i < 70; i++) {
+			parseLayoutDefinitionXml(makeXml(`lru-fill-${i}`));
+		}
+		const reparsed = parseLayoutDefinitionXml(firstXml);
+		expect(reparsed).toEqual(firstDef);
+		expect(reparsed).not.toBe(firstDef);
 	});
 });

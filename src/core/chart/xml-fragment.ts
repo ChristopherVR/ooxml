@@ -2,7 +2,14 @@
 // once by the parser and re-emitted by the writer. The serializer repeats the declaration of every
 // prefix a fragment uses; the writer drops those the part root already declares, so a fragment
 // written back under the same root reproduces the source bytes.
-import { NS, buildXml, elements, type XmlElement } from '../xml/index';
+import {
+	LiteElement,
+	NS,
+	buildXml,
+	elements,
+	serializeLiteElement,
+	type XmlElement,
+} from '../xml/index';
 
 /** Prefix -> namespace bindings a fragment is written under. */
 export type NamespaceBindings = ReadonlyMap<string, string>;
@@ -32,5 +39,17 @@ export function stripDeclarations(xml: string, bindings: NamespaceBindings): str
 }
 
 /** The child elements of `element`, serialised, with the chart root's declarations dropped. */
-export const innerXml = (element: XmlElement): string =>
-	stripDeclarations(elements(element).map(buildXml).join(''), CHART_ROOT_BINDINGS);
+export const innerXml = (element: XmlElement): string => {
+	if (element instanceof LiteElement) {
+		const kids = element.childNodes;
+		let out = '';
+		for (let i = 0; i < kids.length; i++) {
+			const child = kids[i];
+			if (child && typeof child !== 'string') {
+				out += serializeLiteElement(child, CHART_ROOT_BINDINGS);
+			}
+		}
+		return out.includes(' xmlns:') ? stripDeclarations(out, CHART_ROOT_BINDINGS) : out;
+	}
+	return stripDeclarations(elements(element).map(buildXml).join(''), CHART_ROOT_BINDINGS);
+};

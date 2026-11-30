@@ -4,7 +4,7 @@
  * label's 3D, and the diagram's spatial camera (`dgm:styleDef/dgm:scene3d`), which Office keeps in
  * the quick-style part and not in its cached shapes. Reads through the shared DrawingML 3D readers.
  */
-import { NS, first, parseXml, type XmlElement } from '../xml/index';
+import { NS, first, parseReadOnlyXml, type XmlDocument, type XmlElement } from '../xml/index';
 import {
 	readScene3DValues,
 	readText3DValues,
@@ -35,7 +35,7 @@ export function readDiagramShape3d(parent: XmlElement | undefined): DiagramShape
 export function parseDiagramShape3dXml(xml: string): DiagramShape3dView | undefined {
 	if (!xml) return undefined;
 	try {
-		return readDiagramShape3d(parseXml(`<x xmlns:a="${NS.a}">${xml}</x>`).documentElement);
+		return readDiagramShape3d(parseReadOnlyXml(`<x xmlns:a="${NS.a}">${xml}</x>`).documentElement);
 	} catch {
 		return undefined;
 	}
@@ -78,10 +78,14 @@ export interface DiagramQuickStyle3d {
 }
 
 /** Read a quick-style part's 3D; a flat style yields no scene and labels without 3D. */
-export function diagramQuickStyle3d(quickStyleXml: string): DiagramQuickStyle3d {
+export function diagramQuickStyle3d(quickStyleSource: string | XmlDocument): DiagramQuickStyle3d {
 	let root: XmlElement;
 	try {
-		root = parseXml(quickStyleXml).documentElement;
+		root = (
+			typeof quickStyleSource === 'string'
+				? parseReadOnlyXml(quickStyleSource, { label: 'DiagramML' })
+				: quickStyleSource
+		).documentElement;
 	} catch {
 		return { labels: [] };
 	}

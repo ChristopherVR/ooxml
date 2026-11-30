@@ -1,5 +1,6 @@
 // Loads every part of one diagram through a host-supplied part reader, reporting what is missing
 // or unreadable instead of throwing, so a host can show an honest fallback.
+import { parseReadOnlyXml, type XmlDocument } from '../xml/index';
 import {
 	parseDiagramColors,
 	parseDiagramLayoutSummary,
@@ -30,6 +31,14 @@ import { diagramQuickStyle3d } from './scene-3d';
 export interface DiagramPackageHost extends DiagramPartHost {
 	/** The text of a part, or `undefined` when the package has no such part. */
 	readText(partPath: string): Promise<string | undefined>;
+	/** Optional already-inflated part texts keyed by package path to avoid re-inflation. */
+	preloadedTexts?: ReadonlyMap<string, string>;
+}
+
+/** Optional overrides for {@link loadDiagram}. */
+export interface LoadDiagramOptions {
+	/** Optional already-inflated part texts keyed by package path to avoid re-inflation. */
+	preloadedTexts?: ReadonlyMap<string, string>;
 }
 
 /** Package paths of the diagram parts that could be resolved. */
@@ -68,6 +77,13 @@ const slot = [
 	['colors', 'colorsRelId'],
 ] as const;
 
+type InitialPartResult<T> = {
+	value?: T;
+	doc?: XmlDocument;
+	xml?: string;
+	issue?: DiagramIssue;
+};
+
 /**
  * Resolves and parses the five parts of a diagram referenced by `relationshipIds` from
  * `hostPart` (a slide, `word/document.xml`, a header...). Missing relationships, missing parts and
@@ -77,6 +93,7 @@ export async function loadDiagram(
 	hostPart: string,
 	relationshipIds: DiagramRelationshipIds,
 	host: DiagramPackageHost,
+	options?: LoadDiagramOptions,
 ): Promise<LoadedDiagram> {
 	const issues: DiagramIssue[] = [];
 	const paths: DiagramPartPaths = {};
@@ -99,43 +116,65 @@ export async function loadDiagram(
 		else paths[name] = host.resolvePath(hostPart, target);
 	}
 
-	const layoutSource: DiagramLayoutSource = {};
-	const read = async <T>(
-		name: keyof DiagramPartPaths,
-		parse: (xml: string, part: string) => T,
-	): Promise<T | undefined> => {
+	const getText = async (part: string): Promise<string | undefined> => {
+		const preloaded = options?.preloadedTexts?.get(part) ?? host.preloadedTexts?.get(part);
+		if (preloaded !== undefined) return preloaded;
+		return host.readText(part);
+	};
+
+	const readInitial = async <T>(
+		name: 'data' | 'layout' | 'colors' | 'quickStyle',
+		parse: (doc: XmlDocument, part: string) => T,
+	): Promise<InitialPartResult<T>> => {
 		const part = paths[name];
-		if (!part) return undefined;
+		if (!part) return {};
 		try {
-			const xml = await host.readText(part);
+			const xml = await getText(part);
 			if (xml === undefined) {
-				issues.push({
-					code: 'DIAGRAM_PART_MISSING',
-					message: `Part ${part} is not in the package.`,
-					part,
-				});
-				return undefined;
+				return {
+					issue: {
+						code: 'DIAGRAM_PART_MISSING',
+						message: `Part ${part} is not in the package.`,
+						part,
+					},
+				};
 			}
-			if (name === 'layout') layoutSource.layoutXml = xml;
-			if (name === 'data') layoutSource.dataXml = xml;
-			if (name === 'colors') layoutSource.colorsXml = xml;
-			if (name === 'quickStyle') layoutSource.quickStyleXml = xml;
-			return parse(xml, part);
+			const doc = parseReadOnlyXml(xml, { label: 'DiagramML' });
+			return { value: parse(doc, part), doc, xml };
 		} catch (error) {
-			issues.push({
-				code: 'DIAGRAM_PART_UNREADABLE',
-				message: `Part ${part} could not be parsed: ${error instanceof Error ? error.message : String(error)}`,
-				part,
-			});
-			return undefined;
+			return {
+				issue: {
+					code: 'DIAGRAM_PART_UNREADABLE',
+					message: `Part ${part} could not be parsed: ${error instanceof Error ? error.message : String(error)}`,
+					part,
+				},
+			};
 		}
 	};
 
-	const data = await read('data', (xml, part) => parseDiagramDataModel(xml, part));
+	// Read and parse the four independent diagram parts in parallel, then commit in deterministic order.
+	const [dataRes, layoutRes, colorsRes, quickStyleRes] = await Promise.all([
+		readInitial('data', (doc, part) => parseDiagramDataModel(doc, part)),
+		readInitial('layout', (doc) => parseDiagramLayoutSummary(doc)),
+		readInitial('colors', (doc) => parseDiagramColors(doc)),
+		readInitial('quickStyle', (doc) => parseDiagramQuickStyle(doc)),
+	]);
+
+	const layoutSource: DiagramLayoutSource = {};
+	if (dataRes.xml !== undefined) layoutSource.dataXml = dataRes.xml;
+	if (layoutRes.xml !== undefined) layoutSource.layoutXml = layoutRes.xml;
+	if (colorsRes.xml !== undefined) layoutSource.colorsXml = colorsRes.xml;
+	if (quickStyleRes.xml !== undefined) layoutSource.quickStyleXml = quickStyleRes.xml;
+
+	if (dataRes.issue) issues.push(dataRes.issue);
+	const data = dataRes.value;
 	if (data) issues.push(...data.issues);
-	const layout = await read('layout', (xml) => parseDiagramLayoutSummary(xml));
-	const colors = await read('colors', (xml) => parseDiagramColors(xml));
-	const quickStyle = await read('quickStyle', (xml) => parseDiagramQuickStyle(xml));
+	if (layoutRes.issue) issues.push(layoutRes.issue);
+	const layout = layoutRes.value;
+	if (colorsRes.issue) issues.push(colorsRes.issue);
+	const colors = colorsRes.value;
+	if (quickStyleRes.issue) issues.push(quickStyleRes.issue);
+	const quickStyle = quickStyleRes.value;
 
 	let drawingResolution: { relId: string; path: string; ownerPart?: string } | undefined;
 	try {
@@ -155,12 +194,27 @@ export async function loadDiagram(
 	let generatedCache = false;
 	if (drawingResolution) {
 		paths.drawing = drawingResolution.path;
-		drawing = await read('drawing', (xml, part) => {
-			generatedCache = Boolean(
-				data?.generatedCacheDigest && data.generatedCacheDigest === generatedDrawingDigest(xml),
-			);
-			return parseDiagramDrawing(xml, part);
-		});
+		try {
+			const xml = await getText(drawingResolution.path);
+			if (xml === undefined) {
+				issues.push({
+					code: 'DIAGRAM_PART_MISSING',
+					message: `Part ${drawingResolution.path} is not in the package.`,
+					part: drawingResolution.path,
+				});
+			} else {
+				generatedCache = Boolean(
+					data?.generatedCacheDigest && data.generatedCacheDigest === generatedDrawingDigest(xml),
+				);
+				drawing = parseDiagramDrawing(xml, drawingResolution.path);
+			}
+		} catch (error) {
+			issues.push({
+				code: 'DIAGRAM_PART_UNREADABLE',
+				message: `Part ${drawingResolution.path} could not be parsed: ${error instanceof Error ? error.message : String(error)}`,
+				part: drawingResolution.path,
+			});
+		}
 		if (drawing) {
 			try {
 				const entries = await host.readRelationshipEntries(
@@ -186,9 +240,12 @@ export async function loadDiagram(
 				});
 			}
 			issues.push(...drawing.issues);
-			const scene = layoutSource.quickStyleXml
-				? diagramQuickStyle3d(layoutSource.quickStyleXml).scene
-				: undefined;
+			// Reuse the already-parsed quickStyle document instead of re-parsing quickStyleXml.
+			const scene = quickStyleRes.doc
+				? diagramQuickStyle3d(quickStyleRes.doc).scene
+				: layoutSource.quickStyleXml
+					? diagramQuickStyle3d(layoutSource.quickStyleXml).scene
+					: undefined;
 			if (scene) drawing.scene3d = scene;
 		}
 	} else if (data)
@@ -198,7 +255,7 @@ export async function loadDiagram(
 				'The package has no cached drawing for this diagram; its layout can only be recomputed from the layout definition.',
 		});
 
-	if (data && layoutSource.dataXml) {
+	if (data && (dataRes.doc || layoutSource.dataXml)) {
 		let pictureParts: Record<string, string> = {};
 		if (paths.data) {
 			const owner = paths.data;
@@ -221,9 +278,10 @@ export async function loadDiagram(
 				});
 			}
 		}
+		// Reuse the already-parsed data document instead of re-parsing dataXml.
 		Object.assign(
 			layoutSource,
-			captureDiagramPictures(data, layoutSource.dataXml, pictureParts, drawing),
+			captureDiagramPictures(data, dataRes.doc ?? layoutSource.dataXml!, pictureParts, drawing),
 		);
 	}
 	return {

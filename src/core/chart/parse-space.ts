@@ -1,6 +1,14 @@
 // `c:chartSpace` parser over the shared `xml` DOM: one reader for every Office format. It never
 // throws on content it does not know; such children are reported as issues and stay in the part.
-import { NS, buildXml, children, first, parseXml, relAttr, type XmlElement } from '../xml/index';
+import {
+	NS,
+	buildXml,
+	children,
+	first,
+	parseReadOnlyXml,
+	relAttr,
+	type XmlElement,
+} from '../xml/index';
 import type { ChartLegend, ChartSpace, ChartSpaceParseResult, ChartView3D } from './model';
 import { parseSurface } from './parse-chrome';
 import { parseChartProtection } from './protection';
@@ -142,7 +150,9 @@ export function parseChartSpace(
 ): ChartSpaceParseResult {
 	const context: ChartParseContext = { issues: [], ...options };
 	const root =
-		typeof source === 'string' ? parseXml(source, { label: 'Chart part' }).documentElement : source;
+		typeof source === 'string'
+			? parseReadOnlyXml(source, { label: 'Chart part', recordSpans: true }).documentElement
+			: source;
 	if (root.localName !== 'chartSpace' || (root.namespaceURI && root.namespaceURI !== NS.c)) {
 		context.issues.push({
 			code: 'CHART_ROOT_UNEXPECTED',

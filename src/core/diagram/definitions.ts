@@ -1,6 +1,6 @@
 // DOM parsers for the three definition parts of a diagram: colours (`dgm:colorsDef`), quick style
 // (`dgm:styleDef`) and layout (`dgm:layoutDef`, header and root algorithm only).
-import { buildXml, parseXml, type XmlDocument } from '../xml/index';
+import { buildXml, parseReadOnlyXml, type XmlDocument } from '../xml/index';
 import { parseDrawingColorIn, parseDrawingColorList } from '../drawingml/drawing-color';
 import {
 	NS,
@@ -24,7 +24,8 @@ import type {
 } from './types';
 
 const rootOf = (source: string | XmlDocument): XmlElement =>
-	(typeof source === 'string' ? parseXml(source, { label: 'DiagramML' }) : source).documentElement;
+	(typeof source === 'string' ? parseReadOnlyXml(source, { label: 'DiagramML' }) : source)
+		.documentElement;
 
 /** `uniqueId`, `dgm:title`, `dgm:desc` and `dgm:catLst` shared by the definition parts. */
 export function parseDefinitionHeader(root: XmlElement): DiagramDefinitionHeader {

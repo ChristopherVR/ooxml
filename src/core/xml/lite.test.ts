@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { LiteDeclinedError, LiteElement, liteChildElements, parseLiteFragment } from './lite';
-import { elements, parseXml, type XmlElement } from './xml';
+import {
+	LiteDeclinedError,
+	LiteDocument,
+	LiteElement,
+	XMLNS_NS,
+	XML_NS,
+	liteChildElements,
+	parseLiteDocument,
+	parseLiteFragment,
+	parseReadOnlyXml,
+	sliceInnerSourceXml,
+	sliceSourceXml,
+} from './lite';
+import { XmlLimitError, buildXml, elements, parseXml, type XmlElement } from './xml';
 
 interface Shape {
 	name: string;
@@ -151,5 +163,182 @@ describe('liteChildElements', () => {
 
 	it.each(DECLINED)('throws a LiteDeclinedError for %s', (_, inner) => {
 		expect(() => [...liteChildElements(inner, { '': X })]).toThrow(LiteDeclinedError);
+	});
+});
+
+describe('parseLiteDocument', () => {
+	it('parses BOM, XML declaration, comments, CDATA, and nested namespace scopes', () => {
+		const xml = [
+			'\uFEFF<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n',
+			'<!-- leading comment -->\r\n',
+			'<c:root xmlns="urn:default" xmlns:c="urn:chart" xmlns:r="urn:rel" r:id="rId1" plain="v1">',
+			'<child xml:space="preserve" attr="x">hello &amp; <![CDATA[<world>]]></child>',
+			'<sub xmlns="urn:inner" xmlns:x="urn:x" x:k="1" k="2"><leaf/><empty xmlns=""/></sub>',
+			'<after/>',
+			'</c:root><!-- trailing -->',
+		].join('');
+
+		const doc = parseLiteDocument(xml, { recordSpans: true });
+		const root = doc.documentElement;
+		expect(root.tagName).toBe('c:root');
+		expect(root.nodeName).toBe('c:root');
+		expect(root.prefix).toBe('c');
+		expect(root.localName).toBe('root');
+		expect(root.namespaceURI).toBe('urn:chart');
+
+		// Default namespace does NOT apply to unprefixed attributes (XML Namespaces 1.0 section 6.2).
+		expect(root.getAttribute('plain')).toBe('v1');
+		expect(root.getAttributeNS(null, 'plain')).toBe('v1');
+		expect(root.getAttributeNS('', 'plain')).toBe('v1');
+		expect(root.getAttributeNS('urn:default', 'plain')).toBeNull();
+		expect(root.getAttributeNS('urn:chart', 'plain')).toBeNull();
+
+		// Prefixed attributes resolve through active namespace scope.
+		expect(root.getAttribute('r:id')).toBe('rId1');
+		expect(root.getAttributeNS('urn:rel', 'id')).toBe('rId1');
+		expect(root.hasAttributeNS('urn:rel', 'id')).toBe(true);
+		expect(root.hasAttributeNS('urn:rel', 'missing')).toBe(false);
+
+		// Root attributes list matches DOM shape (including xmlns declarations).
+		const attrList = Array.from(root.attributes);
+		expect(attrList).toContainEqual({
+			name: 'xmlns',
+			localName: 'xmlns',
+			prefix: null,
+			namespaceURI: XMLNS_NS,
+			value: 'urn:default',
+		});
+		expect(attrList).toContainEqual({
+			name: 'xmlns:c',
+			localName: 'c',
+			prefix: 'xmlns',
+			namespaceURI: XMLNS_NS,
+			value: 'urn:chart',
+		});
+		expect(attrList).toContainEqual({
+			name: 'r:id',
+			localName: 'id',
+			prefix: 'r',
+			namespaceURI: 'urn:rel',
+			value: 'rId1',
+		});
+		// NamedNodeMap-compatible item() and getNamedItem() accessors.
+		expect(root.attributes.item(0)).toEqual(attrList[0]);
+		expect(root.attributes.item(999)).toBeNull();
+		expect(root.attributes.getNamedItem('r:id')?.value).toBe('rId1');
+		expect(root.attributes.getNamedItemNS('urn:rel', 'id')?.value).toBe('rId1');
+
+		// xml:* implicitly binds to XML_NS; child inherits default namespace.
+		const child = root.firstChild as LiteElement;
+		expect(child.localName).toBe('child');
+		expect(child.prefix).toBeNull();
+		expect(child.namespaceURI).toBe('urn:default');
+		expect(child.getAttributeNS(XML_NS, 'space')).toBe('preserve');
+		expect(child.hasAttributeNS(XML_NS, 'space')).toBe(true);
+		expect(child.getAttributeNS('urn:default', 'attr')).toBeNull();
+		expect(child.getAttributeNS(null, 'attr')).toBe('x');
+		expect(child.textContent).toBe('hello & <world>');
+
+		// Nested namespace override and unbinding (`xmlns=""`), then pop on close.
+		const sub = child.nextSibling as LiteElement;
+		expect(sub.namespaceURI).toBe('urn:inner');
+		expect(sub.getAttributeNS('urn:x', 'k')).toBe('1');
+		expect(sub.getAttributeNS(null, 'k')).toBe('2');
+		expect(sub.getAttributeNS('urn:inner', 'k')).toBeNull();
+		const leaf = sub.firstChild as LiteElement;
+		expect(leaf.namespaceURI).toBe('urn:inner');
+		const empty = leaf.nextSibling as LiteElement;
+		expect(empty.namespaceURI).toBeNull();
+
+		const after = sub.nextSibling as LiteElement;
+		expect(after.localName).toBe('after');
+		expect(after.namespaceURI).toBe('urn:default');
+		expect(after.nextSibling).toBeNull();
+
+		// getElementsByTagNameNS on document and element.
+		expect(doc.getElementsByTagNameNS('urn:chart', 'root')).toHaveLength(1);
+		expect(root.getElementsByTagNameNS('urn:chart', 'root')).toHaveLength(0);
+		expect(root.getElementsByTagNameNS('urn:inner', '*').map((e) => e.localName)).toEqual([
+			'sub',
+			'leaf',
+		]);
+		expect(root.getElementsByTagNameNS('*', 'leaf')).toHaveLength(1);
+
+		// Source spans slice accurately.
+		expect(sliceSourceXml(sub.asElement())).toBe(
+			'<sub xmlns="urn:inner" xmlns:x="urn:x" x:k="1" k="2"><leaf/><empty xmlns=""/></sub>',
+		);
+		expect(sliceInnerSourceXml(sub.asElement())).toBe('<leaf/><empty xmlns=""/>');
+		expect(sliceSourceXml(after.asElement())).toBe('<after/>');
+		expect(sliceInnerSourceXml(after.asElement())).toBe('');
+	});
+
+	it('resolves attributes declared before their xmlns binding on the same element', () => {
+		const doc = parseLiteDocument('<p:root a:val="42" xmlns:a="urn:a" xmlns:p="urn:p"/>');
+		const root = doc.documentElement;
+		expect(root.namespaceURI).toBe('urn:p');
+		expect(root.getAttributeNS('urn:a', 'val')).toBe('42');
+	});
+
+	it('serializes LiteElement subtrees via buildXml with inherited namespaces', () => {
+		const xml =
+			'<w:document xmlns:w="urn:w" xmlns:r="urn:r"><w:body><w:p w:rsidR="1" r:id="rId2"><w:t>a &amp; b</w:t></w:p></w:body></w:document>';
+		const doc = parseLiteDocument(xml);
+		const para = doc.getElementsByTagNameNS('urn:w', 'p')[0]!;
+		const serialized = buildXml(para.asElement());
+		const reparsed = parseXml(serialized).documentElement;
+		expect(reparsed.namespaceURI).toBe('urn:w');
+		expect(reparsed.getAttributeNS('urn:w', 'rsidR')).toBe('1');
+		expect(reparsed.getAttributeNS('urn:r', 'id')).toBe('rId2');
+		expect(reparsed.textContent).toBe('a & b');
+	});
+
+	it('strictly rejects DOCTYPE and ENTITY declarations inline', () => {
+		expect(() =>
+			parseLiteDocument('<!DOCTYPE a [<!ENTITY x "y">]><a>&x;</a>', { label: 'Chart' }),
+		).toThrow('Chart XML with DTD or entity declarations is not supported');
+		expect(() => parseLiteDocument('<!-- <!ENTITY x "y"> --><a/>')).toThrow(
+			'OOXML XML with DTD or entity declarations is not supported',
+		);
+		expect(() => parseLiteDocument('<a><![CDATA[<!DOCTYPE x>]]></a>')).toThrow(
+			'OOXML XML with DTD or entity declarations is not supported',
+		);
+	});
+
+	it('enforces maxDepth, maxNodes, maxInputBytes, and maxAttributeBytes inline', () => {
+		const deep = `<r>${'<a>'.repeat(12)}${'</a>'.repeat(12)}</r>`;
+		expect(() => parseLiteDocument(deep, { limits: { maxDepth: 5 } })).toThrow(XmlLimitError);
+		expect(() => parseLiteDocument(deep, { limits: { maxDepth: 5 } })).toThrow(
+			expect.objectContaining({ limit: 'maxDepth', maximum: 5 }),
+		);
+
+		const wide = `<r>${'<a/>'.repeat(10)}</r>`;
+		expect(() => parseLiteDocument(wide, { limits: { maxNodes: 6 } })).toThrow(
+			expect.objectContaining({ limit: 'maxNodes', maximum: 6 }),
+		);
+
+		expect(() => parseLiteDocument('<r>abcdef</r>', { limits: { maxInputBytes: 8 } })).toThrow(
+			expect.objectContaining({ limit: 'maxInputBytes', maximum: 8 }),
+		);
+
+		expect(() =>
+			parseLiteDocument('<r a="123456" b="7890"/>', { limits: { maxAttributeBytes: 8 } }),
+		).toThrow(expect.objectContaining({ limit: 'maxAttributeBytes', maximum: 8 }));
+	});
+
+	it('parseReadOnlyXml uses LiteDocument on normal XML and falls back to parseXml on PIs', () => {
+		const fast = parseReadOnlyXml('<root xmlns="urn:x"><item k="1">ok</item></root>');
+		expect(fast).toBeInstanceOf(LiteDocument);
+		expect(fast.documentElement.localName).toBe('root');
+
+		// Processing instruction inside document declines to full parseXml transparently.
+		const fallback = parseReadOnlyXml('<root><?pi data?><item>ok</item></root>');
+		expect(fallback).not.toBeInstanceOf(LiteDocument);
+		expect(fallback.documentElement.localName).toBe('root');
+		expect(fallback.documentElement.textContent).toBe('ok');
+
+		// Security limits and DTD rejection propagate without fallback swallowing.
+		expect(() => parseReadOnlyXml('<!DOCTYPE x><root/>')).toThrow(/DTD or entity/);
+		expect(() => parseReadOnlyXml('<r><a/><b/><c/></r>', { maxNodes: 2 })).toThrow(XmlLimitError);
 	});
 });

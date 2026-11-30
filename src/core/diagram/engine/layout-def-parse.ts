@@ -228,11 +228,22 @@ function parseStatement(element: OrderedXmlElement, state: ParseState): LdStatem
 	}
 }
 
+const MAX_LAYOUT_DEF_CACHE = 64;
+const MAX_CACHED_XML_LENGTH = 512 * 1024;
+const layoutDefCache = new Map<string, LdDefinition>();
+
 /**
  * Parse layout-definition XML text. Returns `undefined` when the text holds
- * no `layoutDef` with a root `layoutNode`.
+ * no `layoutDef` with a root `layoutNode`. Parsed definitions are immutable
+ * and cached in a bounded LRU map keyed by XML text.
  */
 export function parseLayoutDefinitionXml(xml: string): LdDefinition | undefined {
+	const cached = layoutDefCache.get(xml);
+	if (cached) {
+		layoutDefCache.delete(xml);
+		layoutDefCache.set(xml, cached);
+		return cached;
+	}
 	const document = parseOrderedXml(xml);
 	const layoutDef =
 		document?.name === 'layoutDef' ? document : findOrderedDescendant(document, 'layoutDef');
@@ -241,9 +252,17 @@ export function parseLayoutDefinitionXml(xml: string): LdDefinition | undefined 
 		return undefined;
 	}
 	const state: ParseState = { forEachByName: new Map() };
-	return {
+	const def: LdDefinition = {
 		uniqueId: layoutDef.attrs.uniqueId,
 		root: parseLayoutNode(rootElement, state),
 		forEachByName: state.forEachByName,
 	};
+	if (xml.length <= MAX_CACHED_XML_LENGTH) {
+		if (layoutDefCache.size >= MAX_LAYOUT_DEF_CACHE) {
+			const oldest = layoutDefCache.keys().next().value;
+			if (oldest !== undefined) layoutDefCache.delete(oldest);
+		}
+		layoutDefCache.set(xml, def);
+	}
+	return def;
 }
