@@ -1227,8 +1227,15 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       text, slide outlines, and supported shape links (`ooxml-core/pptx/pdf-export`, #488).
 - [x] **P1** A native mixed-deck comparison confirmed slide size, hidden-slide selection, title
       sizing, cropped picture placement, themed solid table bands and selectable chart labels (#488).
-- [ ] **P2** Match PowerPoint's SmartArt geometry, fonts and contrast, chart layout and styling,
-      and native print masters, text-range links and effects in headless PDF output (#488).
+- [x] **P1** The viewer and Node use the same vector PDF slide renderer, selection, page assembly,
+      bookmarks, shape links and serialization. The scene inputs are the presentation model and
+      mounted slide measurements, respectively (#488).
+- [x] **P1** On the native mixed deck, the model exporter uses cached SmartArt path geometry and
+      shared label contrast, passes chart title, axis and legend typography to the painter, and
+      applies inherited table text size, cell margins and alignment (#488).
+- [ ] **P2** Match PowerPoint's SmartArt label baselines and exact colors, automatic chart layout,
+      remaining table baseline offsets, native print masters, text-range links and effects in PDF
+      output (#488).
 
 ### Cloud storage integration
 

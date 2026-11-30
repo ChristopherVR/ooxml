@@ -1,5 +1,17 @@
 # Provenance
 
+## Shared PowerPoint PDF page assembly
+
+Source repository ChristopherVR/ooxml at commit `0b05ab4d8d`.
+The vector page loop and size conversion from
+`src/ui/src/pptx/export/pdf-vector-export.ts`, `pdf-vector-paint.ts`, and
+`pdf-vector-select.ts` now use `src/core/pptx/pdf-export`. Browser capture
+supplies the slide content and retains its own approximation diagnostics. The
+scene types, PDF text font resolver, and DOM-free slide painter from
+`pdf-vector-display-list.ts`, `pdf-text-font.ts`, and `pdf-vector-paint.ts` moved to
+`src/core/pdf/write/`. The model SVG projection and browser scene inputs now share
+the core renderer and painting primitives.
+
 ## Shared PowerPoint text fields
 
 Source repository: ChristopherVR/ooxml, commit `0c043c48b9`.
@@ -3215,3 +3227,12 @@ The PowerPoint element adapter keeps its existing object-tree representation.
 `picture-style-tile-svg.ts` moves to `src/ui/src/ribbon/` so both editors use
 the same previews. Excel's default style matrix comes from the theme part of
 a fresh workbook saved by Excel through COM.
+
+## Shared SmartArt label colour (2026-11-30)
+
+Moved the DOM-free label and opacity functions from
+`src/ui/src/pptx/render/smartart-drawing-label-color.ts` in `ChristopherVR/ooxml`
+at `0b05ab4d8d` to `src/core/diagram/drawing-label-color.ts`. The UI re-exports
+the helpers, which now accept the neutral diagram drawing view and reuse the
+shared colour compositing primitive. The static slide exporter uses the same
+label and opacity rules.

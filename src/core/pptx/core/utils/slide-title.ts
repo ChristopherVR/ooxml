@@ -58,7 +58,7 @@ function getElementPlainText(element: PptxElement): string {
  * Derive a single slide's title. Returns the title placeholder's text, or an
  * empty string when the slide has no title placeholder with text.
  */
-export function deriveSlideTitle(slide: PptxSlide): string {
+export function deriveSlideTitle(slide: Pick<PptxSlide, 'elements'>): string {
 	const elements = slide.elements ?? [];
 	for (const element of elements) {
 		const phType = getElementPlaceholderType(element);

@@ -474,10 +474,11 @@ function renderTable(el: PptxElement, defaults: ReturnType<typeof resolveDefault
 			const borderColor = cell.style?.borderColor ?? '#CCCCCC';
 			const textColor = cell.style?.color ?? '#000000';
 			// Table-cell sizes are stored in points, while the SVG viewBox uses CSS pixels.
+			const fontSizePoints =
+				cell.style?.fontSize ??
+				(defaults.physicalTextSize ? tableData.defaultCellFontSize : undefined);
 			const fontSize =
-				cell.style?.fontSize !== undefined
-					? cell.style.fontSize * (96 / 72)
-					: defaults.defaultFontSize;
+				fontSizePoints === undefined ? defaults.defaultFontSize : fontSizePoints * (96 / 72);
 			const bold = cell.style?.bold;
 
 			parts.push(
@@ -493,11 +494,34 @@ function renderTable(el: PptxElement, defaults: ReturnType<typeof resolveDefault
 			);
 
 			if (cell.text) {
+				let x = xOffset + 4;
+				let y = yOffset + h / 2;
+				let anchor: string | undefined;
+				let baseline = 'central';
+				if (defaults.physicalTextSize) {
+					// DrawingML's default cell margins are 0.1in horizontally and 0.05in vertically.
+					const left = xOffset + (cell.style?.marginLeft ?? 9.6);
+					const right = xOffset + cellWidth - (cell.style?.marginRight ?? 9.6);
+					const top = yOffset + (cell.style?.marginTop ?? 4.8);
+					const bottom = yOffset + h - (cell.style?.marginBottom ?? 4.8);
+					const align = cell.style?.align;
+					const vAlign = cell.style?.vAlign ?? 'top';
+					x = align === 'right' ? right : align === 'center' ? (left + right) / 2 : left;
+					y = vAlign === 'bottom' ? bottom : vAlign === 'middle' ? (top + bottom) / 2 : top;
+					anchor = align === 'right' ? 'end' : align === 'center' ? 'middle' : undefined;
+					baseline =
+						vAlign === 'bottom'
+							? 'text-after-edge'
+							: vAlign === 'middle'
+								? 'central'
+								: 'text-before-edge';
+				}
 				parts.push(
 					`<text${attrs({
-						x: xOffset + 4,
-						y: yOffset + h / 2,
-						'dominant-baseline': 'central',
+						x,
+						y,
+						'text-anchor': anchor,
+						'dominant-baseline': baseline,
 						'font-family': defaults.defaultFontFamily,
 						'font-size': fontSize,
 						fill: textColor,
@@ -630,7 +654,7 @@ function renderElement(
 			break;
 
 		case 'smartArt':
-			inner = renderSmartArtSvg(el);
+			inner = renderSmartArtSvg(el, defaults.defaultFontFamily);
 			break;
 
 		case 'ole':

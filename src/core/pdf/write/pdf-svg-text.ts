@@ -1,13 +1,14 @@
 import type { PdfVectorPage } from './pdf-vector';
-import type { PdfEmbeddedFont, PdfFontSet } from './pdf-embedded-font';
-import { encodeWinAnsi, pdfBaseFont, pdfTextWidth } from './pdf-fonts';
+import type { PdfFontSet } from './pdf-embedded-font';
+import { pdfTextWidth } from './pdf-fonts';
+import { resolvePdfTextFont, type PdfTextFont } from './pdf-drawing-font';
+import { paintPdfText } from './pdf-drawing';
 import { childElements } from './pdf-svg-dom';
 import { inherited, number, parseColor, PdfFallback } from './pdf-svg-style';
 
 interface Run {
 	text: string;
-	font: string;
-	embedded?: PdfEmbeddedFont;
+	font: PdfTextFont;
 	size: number;
 	color: { r: number; g: number; b: number; a: number };
 	alpha: number;
@@ -127,20 +128,14 @@ function drawRow(
 		const family = familyOf(inherited(span, 'font-family') ?? '');
 		const bold = weight === 'bold' || number(weight) >= 600;
 		const italic = (inherited(span, 'font-style') ?? '') === 'italic';
-		const font = pdfBaseFont(family, bold, italic);
+		const font = resolvePdfTextFont(raw, family, bold, italic, fonts);
+		if (!font) throw new PdfFallback('text outside the WinAnsi character set');
 		const letterSpacing = number(span.getAttribute('letter-spacing'));
 		const decoration = inherited(span, 'text-decoration') ?? '';
-		// A supplied font of the requested family keeps the document's typeface; any supplied
-		// font that covers the characters rescues text outside WinAnsi (and, for PDF/A, any text).
-		const winAnsi = encodeWinAnsi(raw);
-		const named = fonts?.prefers(family) ? fonts.pick(family, bold, italic, raw) : undefined;
-		const embedded =
-			named ?? (winAnsi === undefined ? fonts?.pick(family, bold, italic, raw) : undefined);
-		if (winAnsi === undefined && !embedded)
-			throw new PdfFallback('text outside the WinAnsi character set');
-		const encoded = embedded ? raw : winAnsi!;
+		const encoded = font.kind === 'embedded' ? raw : font.encoded;
 		const width =
-			(embedded ? embedded.width(encoded) : pdfTextWidth(encoded, font)) * size +
+			(font.kind === 'embedded' ? font.font.width(raw) : pdfTextWidth(encoded, font.baseFont)) *
+				size +
 			letterSpacing * [...encoded].length;
 		total += width;
 		chars += [...encoded].length;
@@ -148,7 +143,6 @@ function drawRow(
 		runs.push({
 			text: encoded,
 			font,
-			...(embedded ? { embedded } : {}),
 			size,
 			color,
 			alpha: alpha * color.a * number(inherited(span, 'fill-opacity'), 1),
@@ -173,26 +167,19 @@ function drawRow(
 	else if (anchor === 'end') x -= total;
 	for (const run of runs) {
 		const baseline = y + run.shift;
-		page.save();
-		page.fillColor(run.color.r, run.color.g, run.color.b);
-		if (run.alpha < 1) page.alpha(run.alpha);
-		const spacing = { word: wordSpacing, character: run.letterSpacing + distribute };
-		if (run.embedded) page.embeddedText(run.embedded, run.size, x, baseline, run.text, spacing);
-		else page.text(run.font, run.size, x, baseline, run.text, spacing);
 		const advance =
 			run.width +
 			wordSpacing * (run.text.match(/ /g) ?? []).length +
 			distribute * [...run.text].length;
-		const thickness = run.size * 0.06;
-		const bars = [
-			run.underline && baseline + run.size * 0.12,
-			run.strike && baseline - run.size * 0.3,
-		];
-		for (const top of bars) {
-			if (top === false) continue;
-			page.rect(x, top, advance, thickness);
-			page.op('f');
-		}
+		page.save();
+		paintPdfText(page, {
+			...run,
+			x,
+			baseline,
+			width: advance,
+			decorationThickness: run.size * 0.06,
+			spacing: { word: wordSpacing, character: run.letterSpacing + distribute },
+		});
 		page.restore();
 		x += advance;
 	}

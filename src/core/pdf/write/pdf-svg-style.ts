@@ -1,3 +1,4 @@
+import type { PdfSceneMatrix } from './pdf-scene-model';
 /** Colour, transform and inheritance helpers for the SVG to PDF converter. */
 
 /** Thrown when a page holds something the vector path cannot represent. */
@@ -101,9 +102,9 @@ export function transformCalls(value: string): [name: string, args: string][] {
 }
 
 /** Transform list as 2x3 matrices applied left to right (SVG order). */
-export function parseTransform(value: string | null): number[][] {
+export function parseTransform(value: string | null): PdfSceneMatrix[] {
 	if (!value) return [];
-	const out: number[][] = [];
+	const out: PdfSceneMatrix[] = [];
 	for (const [name, args] of transformCalls(value)) {
 		const v = args
 			.split(/[\s,]+/)
@@ -113,7 +114,7 @@ export function parseTransform(value: string | null): number[][] {
 		switch (name) {
 			case 'matrix':
 				if (v.length !== 6) throw new PdfFallback('transform');
-				out.push(v);
+				out.push([v[0]!, v[1]!, v[2]!, v[3]!, v[4]!, v[5]!]);
 				break;
 			case 'translate':
 				out.push([1, 0, 0, 1, v[0] ?? 0, v[1] ?? 0]);

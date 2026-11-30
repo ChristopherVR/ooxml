@@ -27,6 +27,7 @@ export * from './scene-3d';
 export * from './scene-camera';
 export * from './drawing-bounds';
 export * from './drawing-view';
+export * from './drawing-label-color';
 export * from './drawing-from-views';
 export * from './approximate';
 export * from './layout-preview';

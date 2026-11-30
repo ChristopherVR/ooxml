@@ -11,7 +11,8 @@ import { PdfFontSet } from 'ooxml-core/pdf/write';
 import { buildVectorPdf } from 'ooxml-core/pdf/write';
 import { syntheticTrueType } from '../../../../core/text/truetype/test-support/synthetic-truetype';
 import { IDENTITY, type TextItem } from './pdf-vector-display-list';
-import { canWritePdfText, paintSlide } from './pdf-vector-paint';
+import { canWritePdfText } from './pdf-text-font';
+import { paintSlide } from './pdf-vector-paint.test-support';
 import { measureTextNode } from './pdf-vector-text';
 
 const latin1 = (bytes: Uint8Array) => Buffer.from(bytes).toString('latin1');

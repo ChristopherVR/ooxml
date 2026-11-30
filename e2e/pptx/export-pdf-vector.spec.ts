@@ -105,6 +105,7 @@ interface PdfFacts {
 	images: number;
 	textRuns: number;
 	mediaBox: string | undefined;
+	hasBookmarks: boolean;
 	text: string;
 }
 
@@ -117,6 +118,7 @@ function readPdf(bytes: Uint8Array): PdfFacts {
 		images: pdfImageXObjectCount(bytes),
 		textRuns: (content.match(/\bT[jJ]\b/gu) ?? []).length,
 		mediaBox: /\/MediaBox \[([^\]]*)\]/u.exec(Buffer.from(bytes).toString('latin1'))?.[1],
+		hasBookmarks: /\/Outlines\b/u.test(Buffer.from(bytes).toString('latin1')),
 		text: literal,
 	};
 }
@@ -137,6 +139,7 @@ test.describe('vector PDF export', () => {
 		await loadDeck(page, EXPORT_DECK);
 		const pdf = await exportPdf(page);
 		expect(pdf.isPdf).toBe(true);
+		expect(pdf.hasBookmarks).toBe(true);
 		expect(pdf.pages).toBe(facts.visible);
 		expect(pdf.mediaBox).toBe(`0 0 ${facts.width} ${facts.height}`);
 		expect(pdf.textRuns, 'slide text must be PDF text operators').toBeGreaterThan(facts.visible);

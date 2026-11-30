@@ -6,8 +6,9 @@ import { buildVectorPdf } from 'ooxml-core/pdf/write';
 import { syntheticTrueType } from '../../../../core/text/truetype/test-support/synthetic-truetype';
 import type { DisplayItem, TextItem } from './pdf-vector-display-list';
 import { IDENTITY } from './pdf-vector-display-list';
-import { paintSlide, resolvePdfTextFont } from './pdf-vector-paint';
-import { selectPdfSlides, slidePdfPageSize } from './pdf-vector-select';
+import { resolvePdfTextFont } from './pdf-text-font';
+import { paintSlide } from './pdf-vector-paint.test-support';
+import { selectPdfSlides } from './pdf-vector-select';
 import { needsShaping } from './pdf-vector-text';
 
 describe('text that needs shaping', () => {
@@ -67,12 +68,6 @@ describe('vector PDF slide selection', () => {
 		expect(selectPdfSlides(slides, { from: 2, to: 3, includeHiddenSlides: true })).toEqual([1, 2]);
 		expect(selectPdfSlides(slides, { from: 0, to: 99 })).toEqual([0, 2, 3]);
 		expect(selectPdfSlides(slides, { slideIndexes: [3, 3, 0, 9, -1] })).toEqual([0, 3]);
-	});
-	it('sizes pages from the slide size, not a paper size', () => {
-		expect(
-			slidePdfPageSize({ width: 1280, height: 720 }, { widthEmu: 12192000, heightEmu: 6858000 }),
-		).toEqual({ width: 960, height: 540 });
-		expect(slidePdfPageSize({ width: 960, height: 720 })).toEqual({ width: 720, height: 540 });
 	});
 });
 

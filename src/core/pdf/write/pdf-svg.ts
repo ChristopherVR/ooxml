@@ -7,7 +7,8 @@
  */
 import type { PdfFontSet } from './pdf-embedded-font';
 import { PdfVectorPage, type PdfImageResource } from './pdf-vector';
-import { pathEnds, pathOperators, parsePath, type PathSegment } from './pdf-path';
+import { pathEnds, parsePath, type PathSegment } from './pdf-path';
+import { paintPdfImage, paintPdfPath } from './pdf-drawing';
 import { drawSvgText, type SvgFontFamilyMapper } from './pdf-svg-text';
 import { gradientPaint, isGradient, pathBounds, type GradientPaint } from './pdf-svg-gradient';
 import { PDF_SVG_NOTES, type PdfSvgNoteCode } from './pdf-svg-notes';
@@ -286,54 +287,40 @@ class Converter {
 		const flat = this.#paint(element.getAttribute('stroke')) as Rgba | null;
 		// A glow is a halo: the shape's own colour, stroked wide.
 		const stroke = this.#glow !== undefined ? (fill ?? flat) : flat;
-		const fillAlpha = fill ? alpha * fill.a * number(element.getAttribute('fill-opacity'), 1) : 0;
-		const strokeAlpha = stroke
-			? alpha * stroke.a * number(element.getAttribute('stroke-opacity'), 1)
-			: 0;
+		const fillOpacity = number(element.getAttribute('fill-opacity'), 1);
+		const strokeOpacity = number(element.getAttribute('stroke-opacity'), 1);
 		const width =
 			this.#glow !== undefined
 				? this.#glow + number(element.getAttribute('stroke-width'), 0)
 				: number(element.getAttribute('stroke-width'), 1);
-		const page = this.page;
-		const doFill = !!fill && fillAlpha > 0,
-			doStroke = !!stroke && strokeAlpha > 0 && width > 0;
-		const evenOdd = element.getAttribute('fill-rule') === 'evenodd' ? '*' : '';
-		if (gradient && doFill) {
-			page.save();
-			if (fillAlpha < 1) page.alpha(fillAlpha, 1);
-			for (const operator of pathOperators(segments)) page.op(operator);
-			page.op(`W${evenOdd} n`);
-			for (const matrix of gradient.matrices) page.concat(matrix);
-			page.paintShading(gradient.shading);
-			page.restore();
-		}
-		if (doFill || doStroke) {
-			const flatFill = doFill && !gradient;
-			page.save();
-			if (fillAlpha < 1 || strokeAlpha < 1) page.alpha(flatFill ? fillAlpha : 1, strokeAlpha);
-			if (flatFill) page.fillColor(fill.r, fill.g, fill.b);
-			if (doStroke) {
-				page.strokeColor(stroke.r, stroke.g, stroke.b);
-				const join = this.#glow !== undefined ? 'round' : element.getAttribute('stroke-linejoin');
-				const cap = element.getAttribute('stroke-linecap');
-				const dash = (element.getAttribute('stroke-dasharray') ?? '')
+		const outline = stroke && width > 0 && alpha * stroke.a * strokeOpacity > 0;
+		const join = this.#glow !== undefined ? 'round' : element.getAttribute('stroke-linejoin');
+		const cap = element.getAttribute('stroke-linecap');
+		const dash = outline
+			? (element.getAttribute('stroke-dasharray') ?? '')
 					.split(/[\s,]+/)
 					.map(Number)
-					.filter((v) => Number.isFinite(v) && v >= 0);
-				page.lineStyle(
+					.filter((value) => Number.isFinite(value) && value >= 0)
+			: [];
+		this.page.save();
+		paintPdfPath(this.page, segments, {
+			alpha,
+			evenOdd: element.getAttribute('fill-rule') === 'evenodd',
+			...(gradient
+				? { shading: { ...gradient, opacity: gradient.opacity * fillOpacity } }
+				: fill && { fill: { ...fill, a: fill.a * fillOpacity } }),
+			...(outline && {
+				stroke: {
+					color: { ...stroke, a: stroke.a * strokeOpacity },
 					width,
-					cap === 'round' ? 1 : cap === 'square' ? 2 : 0,
-					join === 'round' ? 1 : join === 'bevel' ? 2 : 0,
-					dash.length && dash.some((v) => v > 0) ? dash : [],
-				);
-			}
-			if (flatFill || doStroke) {
-				for (const operator of pathOperators(segments)) page.op(operator);
-				page.op(flatFill && doStroke ? `B${evenOdd}` : flatFill ? `f${evenOdd}` : 'S');
-			}
-			page.restore();
-		}
-		if (stroke && doStroke) this.#markers(element, segments, alpha);
+					cap: cap === 'round' ? 1 : cap === 'square' ? 2 : 0,
+					join: join === 'round' ? 1 : join === 'bevel' ? 2 : 0,
+					dash: dash.some((value) => value > 0) ? dash : [],
+				},
+			}),
+		});
+		this.page.restore();
+		if (outline) this.#markers(element, segments, alpha);
 	}
 	#markers(element: Element, segments: readonly PathSegment[], alpha: number): void {
 		const ends = pathEnds(segments);
@@ -378,9 +365,7 @@ class Converter {
 		const x = number(element.getAttribute('x')),
 			y = number(element.getAttribute('y'));
 		this.page.save();
-		if (alpha < 1) this.page.alpha(alpha);
-		this.page.concat([w, 0, 0, -h, x, y + h]);
-		this.page.drawImage(resource);
+		paintPdfImage(this.page, { width: w, height: h, x, y, alpha, image: resource });
 		this.page.restore();
 	}
 }
@@ -439,12 +424,13 @@ export function drawSvgLayers(
 	svg: Element,
 	images: ReadonlyMap<string, PdfImageResource>,
 	fonts?: PdfFontSet,
+	alpha = 1,
 ): { omitted: string[]; notes: string[] } {
 	const converter = new Converter(svg, page, images, fonts);
 	const omitted: string[] = [];
 	for (const child of childElements(svg)) {
 		try {
-			page.paint(() => converter.walk(child, 1));
+			page.paint(() => converter.walk(child, alpha));
 		} catch (error) {
 			if (!(error instanceof PdfFallback)) throw error;
 			converter.resetLayer();

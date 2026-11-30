@@ -10,25 +10,25 @@
  */
 import { collectLocalFontFiles } from '../../export/pdf-font-faces';
 import { PdfFontSet, type PdfFontFile } from 'ooxml-core/pdf/write';
-import { buildVectorPdf } from 'ooxml-core/pdf/write';
+import { writePptxPdfPages } from 'ooxml-core/pptx/pdf-export';
+import type { PptxSlide } from 'ooxml-core/pptx';
 import type { SlideSizeEmu } from '../render/slide-size';
 import type { CanvasSize } from '../types';
 import { distinctPdfDiagnostics, type PdfExportDiagnostic } from './pdf-export-diagnostics';
 import { collectSlide } from './pdf-vector-collect';
 import type { DisplayItem } from './pdf-vector-display-list';
 import { IDENTITY } from './pdf-vector-display-list';
-import { paintSlide } from './pdf-vector-paint';
 import { rasterizeIsolated } from './pdf-vector-raster';
 import { externalFontCache } from './pdf-vector-raster-batch';
 import type { PdfSlideSelection } from './pdf-vector-select';
-import { selectPdfSlides, slidePdfPageSize } from './pdf-vector-select';
+import { selectPdfSlides } from './pdf-vector-select';
 import type { RasterStrategyOptions } from './rasterize-element-strategy';
 
 export interface VectorPdfExportOptions extends PdfSlideSelection {
 	/** The document the stages are mounted in (fonts are read from its `@font-face` rules). */
 	document: Document;
-	/** The deck's slides (only `hidden` is read). */
-	slides: readonly { hidden?: boolean }[];
+	/** The deck's slides, with optional metadata for links and bookmarks. */
+	slides: readonly Partial<Pick<PptxSlide, 'hidden' | 'name' | 'elements'>>[];
 	canvasSize: CanvasSize;
 	/** `p:sldSz`, for an exact page size; the canvas size otherwise. */
 	slideSize?: Pick<SlideSizeEmu, 'widthEmu' | 'heightEmu'>;
@@ -80,95 +80,93 @@ export interface VectorPdfExportResult {
 	embeddedFonts: string[];
 }
 
-const abortError = () => new DOMException('Export cancelled', 'AbortError');
-
 /** Export the selected slides as a vector PDF (see the module comment). */
 export async function exportSlidesVectorPdf(
 	options: VectorPdfExportOptions,
 ): Promise<VectorPdfExportResult> {
 	const indexes = selectPdfSlides(options.slides, options);
 	if (!indexes.length) throw new Error('There are no slides to export.');
-	const { width: pageWidth, height: pageHeight } = slidePdfPageSize(
-		options.canvasSize,
-		options.slideSize,
-	);
 	const localFonts = await collectLocalFontFiles(options.document);
 	const fonts = new PdfFontSet([...(options.fonts ?? []), ...localFonts]);
 	const W = options.canvasSize.width,
 		H = options.canvasSize.height;
 	const externalFonts = externalFontCache(options.document);
-	const pages = [];
 	const reports: VectorPdfSlideReport[] = [];
-	for (const [done, index] of indexes.entries()) {
-		if (options.signal?.aborted) throw abortError();
-		options.onProgress?.(done, indexes.length);
-		const mounted = await options.mountSlide(index);
-		if (!mounted) continue;
-		const stage = 'stage' in mounted ? mounted.stage : mounted;
-		const html2canvasFallback =
-			('stage' in mounted ? mounted.html2canvasFallback : undefined) ?? options.html2canvasFallback;
-		const collected = await collectSlide(stage, {
-			canvasWidth: W,
-			canvasHeight: H,
-			fonts,
-			externalFonts,
-			...(options.rasterScale ? { rasterScale: options.rasterScale } : {}),
-			...(html2canvasFallback ? { html2canvasFallback } : {}),
-			...(options.ignoreElement ? { ignoreElement: options.ignoreElement } : {}),
-		});
-		let items: DisplayItem[] = collected.items;
-		let mode: VectorPdfSlideReport['mode'] = 'vector';
-		if (collected.picture) {
-			mode = 'picture';
-			const image = await rasterizeIsolated(
-				stage,
-				stage,
-				'subtree',
-				{ x: 0, y: 0, width: stage.offsetWidth || W, height: stage.offsetHeight || H },
-				stage.offsetWidth || W,
-				stage.offsetHeight || H,
-				{
-					scale: ((options.rasterScale ?? 2) * W) / (stage.offsetWidth || W),
-					...(html2canvasFallback ? { html2canvasFallback } : {}),
-					externalFonts,
-				},
-			);
-			items = image
-				? [
-						{
-							kind: 'image',
-							matrix: IDENTITY,
-							clips: [],
-							alpha: 1,
-							x: 0,
-							y: 0,
-							width: W,
-							height: H,
-							image,
-						},
-						...items,
-					]
-				: items;
-			if (!image) collected.diagnostics.push({ code: 'slideNotCaptured' });
-		}
-		const painted = paintSlide(items, {
-			canvasWidth: W,
-			canvasHeight: H,
-			pageWidth,
-			pageHeight,
-			fonts,
-		});
-		pages.push(painted.page);
-		reports.push({
-			index,
-			mode,
-			pictures: mode === 'vector' ? collected.pictures : 0,
-			diagnostics: distinctPdfDiagnostics([...collected.diagnostics, ...painted.diagnostics]),
-		});
-	}
-	if (!pages.length) throw new Error('There are no slides to export.');
-	options.onProgress?.(indexes.length, indexes.length);
-	const bytes = buildVectorPdf(pages, options.title ? { title: options.title } : {});
+	const slideSize =
+		options.slideSize && options.slideSize.widthEmu > 0 && options.slideSize.heightEmu > 0
+			? options.slideSize
+			: undefined;
+	const { bytes, pages } = await writePptxPdfPages({
+		data: { ...options.canvasSize, ...slideSize, slides: options.slides },
+		indexes,
+		title: options.title,
+		signal: options.signal,
+		onProgress: options.onProgress,
+		async prepareSlide(index) {
+			const mounted = await options.mountSlide(index);
+			if (!mounted) return undefined;
+			const stage = 'stage' in mounted ? mounted.stage : mounted;
+			const html2canvasFallback =
+				('stage' in mounted ? mounted.html2canvasFallback : undefined) ??
+				options.html2canvasFallback;
+			const collected = await collectSlide(stage, {
+				canvasWidth: W,
+				canvasHeight: H,
+				fonts,
+				externalFonts,
+				...(options.rasterScale ? { rasterScale: options.rasterScale } : {}),
+				...(html2canvasFallback ? { html2canvasFallback } : {}),
+				...(options.ignoreElement ? { ignoreElement: options.ignoreElement } : {}),
+			});
+			let items: DisplayItem[] = collected.items;
+			let mode: VectorPdfSlideReport['mode'] = 'vector';
+			if (collected.picture) {
+				mode = 'picture';
+				const image = await rasterizeIsolated(
+					stage,
+					stage,
+					'subtree',
+					{ x: 0, y: 0, width: stage.offsetWidth || W, height: stage.offsetHeight || H },
+					stage.offsetWidth || W,
+					stage.offsetHeight || H,
+					{
+						scale: ((options.rasterScale ?? 2) * W) / (stage.offsetWidth || W),
+						...(html2canvasFallback ? { html2canvasFallback } : {}),
+						externalFonts,
+					},
+				);
+				items = image
+					? [
+							{
+								kind: 'image',
+								matrix: IDENTITY,
+								clips: [],
+								alpha: 1,
+								x: 0,
+								y: 0,
+								width: W,
+								height: H,
+								image,
+							},
+							...items,
+						]
+					: items;
+				if (!image) collected.diagnostics.push({ code: 'slideNotCaptured' });
+			}
+			reports.push({
+				index,
+				mode,
+				pictures: mode === 'vector' ? collected.pictures : 0,
+				diagnostics: collected.diagnostics,
+			});
+			return { items, fonts };
+		},
+		onSlideRendered(index, { diagnostics }) {
+			const report = reports.at(-1);
+			if (report?.index === index)
+				report.diagnostics = distinctPdfDiagnostics([...report.diagnostics, ...diagnostics]);
+		},
+	});
 	const embedded = new Set(
 		pages.flatMap((page) =>
 			[...page.embeddedFonts.values()]

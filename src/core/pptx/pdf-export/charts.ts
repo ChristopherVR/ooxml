@@ -1,5 +1,6 @@
 import { XMLBuilder } from 'fast-xml-parser';
 import {
+	chartDrawingColorFromHex,
 	chartSummaryFromSpace,
 	chartSummaryView,
 	chartThemePalette,
@@ -7,12 +8,80 @@ import {
 	readChartFormatting,
 	renderChartSvg,
 	THEME_SLOTS,
+	type ChartStyleDefinition,
+	type ChartStyleEntry,
+	type ChartStylePart,
+	type ChartTextProperties,
 } from 'ooxml-core/chart';
 import { parseXml, type XmlElement } from 'ooxml-core/xml';
-import type { ChartPptxElement, PptxTheme } from '../core/types';
+import type {
+	ChartPptxElement,
+	PptxChartData,
+	PptxChartLegendTextStyle,
+	PptxTheme,
+} from '../core/types';
 import { buildChartSpaceXml } from '../core/utils/chart-xml-generator';
 
 const chartXml = new XMLBuilder({ ignoreAttributes: false, suppressBooleanAttributes: false });
+
+function chartTextProperties(style: PptxChartLegendTextStyle = {}): ChartTextProperties {
+	const { fontFamily, fontSize, bold, italic, color } = style;
+	const textColor = color && chartDrawingColorFromHex(color);
+	return {
+		...(fontFamily && { typeface: fontFamily }),
+		...(fontSize !== undefined && { fontSize }),
+		...(bold !== undefined && { bold }),
+		...(italic !== undefined && { italic }),
+		...(textColor && { textColor }),
+	};
+}
+
+/** The generated ChartML carries the plot data, while the model retains the authored text style. */
+function pdfChartFormatting(
+	chart: PptxChartData,
+	formatting: ChartStyleDefinition | undefined,
+): ChartStyleDefinition {
+	const { style, axes } = chart;
+	const root: ChartStyleDefinition = formatting ?? { entries: {}, sourceXml: '' };
+	const entries = { ...root.entries };
+	const addText = (part: ChartStylePart, text: ChartTextProperties) => {
+		if (Object.keys(text).length)
+			entries[part] = { ...(entries[part] ?? { sourceXml: '' }), ...text };
+	};
+	addText(
+		'title',
+		chartTextProperties({
+			fontFamily: style?.titleFontFamily,
+			fontSize: style?.titleFontSize,
+			bold: style?.titleFontBold,
+			color: style?.titleFontColor,
+		}),
+	);
+	addText('legend', chartTextProperties(style?.legendTextStyle));
+	const cat = axes?.find((axis) => axis.axisType === 'catAx' || axis.axisType === 'dateAx');
+	const val = axes?.find((axis) => axis.axisType === 'valAx');
+	for (const [part, axis] of [
+		['categoryAxis', cat],
+		['valueAxis', val],
+	] as const) {
+		addText(
+			part,
+			chartTextProperties({
+				fontFamily: axis?.fontFamily,
+				fontSize: axis?.fontSize,
+				bold: axis?.fontBold,
+				color: axis?.fontColor,
+			}),
+		);
+	}
+	const defaults = chartTextProperties(style?.textStyle);
+	const textDefaults: ChartStyleEntry = { sourceXml: '', ...root.textDefaults, ...defaults };
+	return {
+		...root,
+		entries,
+		...(Object.keys(defaults).length && { textDefaults }),
+	};
+}
 
 /** Uses current slide values and chart formatting without needing the source package. */
 export function renderPdfChart(element: ChartPptxElement, theme: PptxTheme | undefined) {
@@ -34,8 +103,8 @@ export function renderPdfChart(element: ChartPptxElement, theme: PptxTheme | und
 		return undefined;
 	}
 	const { chartSpace } = parseChartSpace(root);
-	const formatting = readChartFormatting(root);
-	const summary = chartSummaryFromSpace(chartSpace, formatting ? { formatting } : undefined);
+	const formatting = pdfChartFormatting(chartData, readChartFormatting(root));
+	const summary = chartSummaryFromSpace(chartSpace, { formatting });
 	const minorFamily = theme?.fontScheme?.minorFont?.latin;
 	const palette = chartThemePalette(undefined, {
 		...(theme?.fontScheme?.majorFont?.latin && { major: theme.fontScheme.majorFont.latin }),

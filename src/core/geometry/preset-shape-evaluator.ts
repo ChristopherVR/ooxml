@@ -149,7 +149,7 @@ export function lookupPresetShape(name: string): PresetShapeGeometryDefinition |
 		return undefined;
 	}
 	const direct = PRESET_SHAPE_GEOMETRY_TABLE[name];
-	if (direct) {
+	if (direct && Object.hasOwn(PRESET_SHAPE_GEOMETRY_TABLE, name)) {
 		return direct;
 	}
 	if (!lowercasePresetMap) {

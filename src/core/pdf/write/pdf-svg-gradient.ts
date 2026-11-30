@@ -1,3 +1,4 @@
+import type { PdfSceneMatrix } from './pdf-scene-model';
 /**
  * SVG `linearGradient` and `radialGradient` elements as PDF shadings. A shading is painted with
  * `sh` inside the filled path's clip, so it needs no pattern matrix: the matrices below are
@@ -11,7 +12,7 @@ import { number, parseColor, parseTransform } from './pdf-svg-style';
 export interface GradientPaint {
 	shading: PdfShading;
 	/** Matrices to concatenate, in order, before painting the shading. */
-	matrices: number[][];
+	matrices: PdfSceneMatrix[];
 	/** Mean stop opacity: a shading carries no per-stop alpha. */
 	opacity: number;
 	/** Whether the stop opacities differed (so the caller can say it averaged them). */
@@ -83,7 +84,7 @@ export function gradientPaint(
 		.sort((a, b) => a.offset - b.offset);
 	if (!stops.length) return undefined;
 	if (stops.length === 1) stops.push({ ...stops[0]!, offset: 1 });
-	const matrices: number[][] = [];
+	const matrices: PdfSceneMatrix[] = [];
 	if (units) {
 		if (!bounds || !(bounds[2] > 0) || !(bounds[3] > 0)) return undefined;
 		matrices.push([bounds[2], 0, 0, bounds[3], bounds[0], bounds[1]]);

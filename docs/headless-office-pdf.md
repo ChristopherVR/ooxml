@@ -35,7 +35,9 @@ The workbook's print settings control paper size, orientation, margins, scale, f
 
 `slides` accepts `'all'`, an inclusive `{ from, to }` range, or an array of zero-based indices. Set `includeHidden: true` to include hidden slides. `layout` accepts `'slides'`, `'notes'`, or `{ handouts: 1 | 2 | 3 | 4 | 6 | 9 }`.
 
-The export uses the static slide renderer. It writes selectable text, pictures, vector drawings, bookmarks and supported shape links. Text fields use the exported slide's number and title, with `now` for date and time fields. Notes and handouts use fixed page layouts. The report lists omissions and simplified effects. Native print-master layouts, complex picture effects, and some text and drawing details remain in the parity checklist.
+Node and the viewer share slide selection, the slide renderer, page assembly, bookmarks, shape links and PDF writing. Node provides each scene from the presentation model. The viewer provides measured text, paths, images, and rasterized effects from the mounted slide. The core renderer paints text, geometry, and images for both inputs.
+
+The Node export writes selectable text, pictures, vector drawings, bookmarks and supported shape links. Text fields use the exported slide's number and title, with `now` for date and time fields. Notes and handouts use fixed page layouts. The report lists omissions and simplified effects. Native print-master layouts, complex picture effects, and some text and drawing details remain in the parity checklist.
 
 Ordinary bar and column charts include selectable category labels, value-axis ticks, and legends through the shared chart painter. Chart styling and layout can differ from PowerPoint. Other chart families may use the simplified chart renderer.
 

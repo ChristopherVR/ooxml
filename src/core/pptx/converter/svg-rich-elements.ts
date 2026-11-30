@@ -1,3 +1,7 @@
+import { drawingShapeFillOpacity, drawingShapeLabelColor } from '../../diagram/drawing-label-color';
+import { evaluatePresetShape } from '../../geometry/preset-shape-evaluator';
+import { EMU_PER_PIXEL, EMU_PER_POINT } from '../../units/constants';
+import { customGeometryPathsToSvgSubpaths } from '../core/geometry/custom-geometry';
 import type { PptxChartSeries } from '../core/types/chart';
 import type {
 	ChartPptxElement,
@@ -140,46 +144,94 @@ export function renderChartSvg(element: ChartPptxElement): string | null {
 	return `<g data-pptx-element="chart" data-chart-type="${esc(data.chartType)}"><rect width="${element.width}" height="${element.height}" fill="#FFFFFF" />${title}${marks}</g>`;
 }
 
-function renderSmartArtShape(shape: PptxSmartArtDrawingShape): string {
-	const fillOpacity =
-		shape.fillOpacity !== undefined && shape.fillOpacity < 1
-			? ` fill-opacity="${shape.fillOpacity}"`
-			: '';
-	const fill = esc(shape.fillColor ?? '#4472C4');
-	const stroke = esc(shape.strokeColor ?? '#FFFFFF');
-	const transform = shape.rotation
-		? ` transform="rotate(${shape.rotation} ${shape.x + shape.width / 2} ${shape.y + shape.height / 2})"`
-		: '';
-	let geometry: string;
-	if (shape.shapeType === 'ellipse') {
-		geometry = `<ellipse cx="${shape.x + shape.width / 2}" cy="${shape.y + shape.height / 2}" rx="${shape.width / 2}" ry="${shape.height / 2}" fill="${fill}"${fillOpacity} stroke="${stroke}" />`;
-	} else if (shape.shapeType === 'diamond') {
-		geometry = `<polygon points="${shape.x + shape.width / 2},${shape.y} ${shape.x + shape.width},${shape.y + shape.height / 2} ${shape.x + shape.width / 2},${shape.y + shape.height} ${shape.x},${shape.y + shape.height / 2}" fill="${fill}"${fillOpacity} stroke="${stroke}" />`;
-	} else {
-		geometry = `<rect x="${shape.x}" y="${shape.y}" width="${shape.width}" height="${shape.height}" rx="${shape.shapeType === 'roundRect' ? Math.min(shape.width, shape.height) * 0.12 : 0}" fill="${fill}"${fillOpacity} stroke="${stroke}" stroke-width="${shape.strokeWidth ?? 1}" />`;
+function smartArtGeometry(shape: PptxSmartArtDrawingShape, fill: string, stroke: string): string {
+	const { width, height } = shape;
+	const fillOpacity = drawingShapeFillOpacity(shape);
+	const fillOpacityAttr = fillOpacity === undefined ? '' : ` fill-opacity="${fillOpacity}"`;
+	const strokeWidth =
+		shape.strokeWidth === undefined ? 1 : shape.strokeWidth * (EMU_PER_POINT / EMU_PER_PIXEL);
+	const paint = (color: string, line: string) =>
+		`fill="${esc(color)}"${fillOpacityAttr} stroke="${esc(line)}" stroke-width="${strokeWidth}"`;
+	const customPaths = shape.customGeometryPaths;
+	if (customPaths?.length) {
+		// When a:path omits its dimensions, its coordinates already use the shape's EMU space.
+		const paths = customGeometryPathsToSvgSubpaths(
+			customPaths.map((path) => ({
+				...path,
+				width: path.width || width * EMU_PER_PIXEL,
+				height: path.height || height * EMU_PER_PIXEL,
+			})),
+			width,
+			height,
+		);
+		return paths
+			.map(
+				({ d, fillMode, stroke: hasStroke }) =>
+					`<path d="${esc(d)}" ${paint(fillMode === 'none' ? 'none' : fill, hasStroke === false ? 'none' : stroke)} />`,
+			)
+			.join('');
 	}
-	const text = shape.text
-		? `<text x="${shape.x + shape.width / 2}" y="${shape.y + shape.height / 2}" text-anchor="middle" dominant-baseline="central" font-family="Arial" font-size="${shape.fontSize ?? 12}" fill="${esc(shape.fontColor ?? '#FFFFFF')}">${esc(shape.text)}</text>`
-		: '';
-	return `<g data-smartart-shape="${esc(shape.id)}"${transform}>${geometry}${text}</g>`;
+	const geometry = evaluatePresetShape(
+		shape.shapeType === 'oval' ? 'ellipse' : (shape.shapeType ?? 'rect'),
+		width,
+		height,
+		shape.shapeAdjustments,
+	);
+	if (!geometry?.paths.length)
+		return `<rect width="${width}" height="${height}" ${paint(fill, stroke)} />`;
+	return geometry.paths
+		.map(
+			({ d, fill: mode, stroke: hasStroke }) =>
+				`<path d="${esc(d)}" ${paint(mode === 'none' ? 'none' : fill, hasStroke === false ? 'none' : stroke)} />`,
+		)
+		.join('');
 }
 
-export function renderSmartArtSvg(element: SmartArtPptxElement): string | null {
+function renderSmartArtShape(
+	shape: PptxSmartArtDrawingShape,
+	shapes: readonly PptxSmartArtDrawingShape[],
+	index: number,
+	defaultFontFamily: string,
+): string {
+	const fill = shape.fillNone ? 'none' : (shape.fillColor ?? '#4472C4');
+	const stroke = shape.strokeColor ?? 'none';
+	const { x, y, width, height } = shape;
+	const transform = shape.rotation
+		? ` transform="rotate(${shape.rotation} ${x + width / 2} ${y + height / 2})"`
+		: '';
+	const flip =
+		shape.flipHorizontal || shape.flipVertical
+			? ` translate(${shape.flipHorizontal ? width : 0} ${shape.flipVertical ? height : 0}) scale(${shape.flipHorizontal ? -1 : 1} ${shape.flipVertical ? -1 : 1})`
+			: '';
+	const body = `<g transform="translate(${x} ${y})${flip}">${smartArtGeometry(shape, fill, stroke)}</g>`;
+	const color = shape.fontColor ?? drawingShapeLabelColor(shape, shapes, index, fill);
+	const fontFamily = shape.fontFamily ?? defaultFontFamily;
+	const fontWeight = shape.fontWeight === undefined ? '' : ` font-weight="${shape.fontWeight}"`;
+	const fontStyle = shape.fontStyle === 'italic' ? ' font-style="italic"' : '';
+	const text = shape.text
+		? `<text x="${x + width / 2}" y="${y + height / 2}" text-anchor="middle" dominant-baseline="central" font-family="${esc(fontFamily)}" font-size="${shape.fontSize ?? 12}"${fontWeight}${fontStyle} fill="${esc(color)}">${esc(shape.text)}</text>`
+		: '';
+	return `<g data-smartart-shape="${esc(shape.id)}"${transform}>${body}${text}</g>`;
+}
+
+export function renderSmartArtSvg(
+	element: SmartArtPptxElement,
+	defaultFontFamily: string,
+): string | null {
 	const data = element.smartArtData;
-	if (!data) {
-		return null;
-	}
+	if (!data) return null;
 	const shapes = data.drawingShapes?.length
 		? data.drawingShapes
 		: relayoutSmartArt(data, element.width, element.height);
-	if (shapes.length === 0) {
-		return null;
-	}
+	if (shapes.length === 0) return null;
 	const chrome = data.chrome;
 	const background = chrome?.backgroundColor
 		? `<rect width="${element.width}" height="${element.height}" fill="${esc(chrome.backgroundColor)}" stroke="${esc(chrome.outlineColor ?? 'none')}" stroke-width="${chrome.outlineWidth ?? 0}" />`
 		: '';
-	return `<g data-pptx-element="smartArt">${background}${shapes.map(renderSmartArtShape).join('')}</g>`;
+	const drawing = shapes
+		.map((shape, index) => renderSmartArtShape(shape, shapes, index, defaultFontFamily))
+		.join('');
+	return `<g data-pptx-element="smartArt">${background}${drawing}</g>`;
 }
 
 function previewImage(

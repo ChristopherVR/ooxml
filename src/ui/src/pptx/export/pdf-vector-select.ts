@@ -1,10 +1,9 @@
 /**
- * Which slides a vector PDF holds and how big its pages are, like PowerPoint's Save as PDF:
+ * Which slides a vector PDF holds for the viewer's Save as PDF:
  * hidden slides are left out unless asked for, a range counts every slide (hidden ones
- * included) and each page is the slide's own size, not a paper size. Pure.
+ * included).
  */
-import type { CanvasSize } from '../types';
-import type { SlideSizeEmu } from '../render/slide-size';
+import { selectPptxPdfSlides } from 'ooxml-core/pptx/ui';
 
 /** Which slides to export. */
 export interface PdfSlideSelection {
@@ -27,34 +26,18 @@ export function selectPdfSlides(
 	selection: PdfSlideSelection = {},
 ): number[] {
 	const count = slides.length;
-	let indexes: number[];
-	if (selection.slideIndexes) {
-		indexes = [...new Set(selection.slideIndexes)]
+	const { includeHiddenSlides, slideIndexes } = selection;
+	if (slideIndexes) {
+		const indexes = slideIndexes
 			.filter((index) => Number.isInteger(index) && index >= 0 && index < count)
 			.sort((a, b) => a - b);
-	} else {
-		const from = Math.max(1, Math.floor(selection.from ?? 1));
-		const to = Math.min(count, Math.floor(selection.to ?? count));
-		indexes = [];
-		for (let index = from - 1; index < to; index++) indexes.push(index);
+		return selectPptxPdfSlides(slides, indexes, includeHiddenSlides).slice(0, MAX_PDF_SLIDES);
 	}
-	if (!selection.includeHiddenSlides) indexes = indexes.filter((index) => !slides[index]?.hidden);
-	return indexes.slice(0, MAX_PDF_SLIDES);
-}
-
-/** EMU per PDF point (12700), and CSS px (at 96 per inch) per point. */
-const EMU_PER_POINT = 12700;
-const PX_PER_POINT = 96 / 72;
-
-/** The PDF page size in points: the slide size in EMU when known, else the canvas size. */
-export function slidePdfPageSize(
-	canvasSize: CanvasSize,
-	slideSize?: Pick<SlideSizeEmu, 'widthEmu' | 'heightEmu'>,
-): { width: number; height: number } {
-	if (slideSize && slideSize.widthEmu > 0 && slideSize.heightEmu > 0)
-		return {
-			width: slideSize.widthEmu / EMU_PER_POINT,
-			height: slideSize.heightEmu / EMU_PER_POINT,
-		};
-	return { width: canvasSize.width / PX_PER_POINT, height: canvasSize.height / PX_PER_POINT };
+	const from = Math.max(1, Math.floor(selection.from ?? 1));
+	const to = Math.min(count, Math.floor(selection.to ?? count));
+	if (!(from <= to)) return [];
+	return selectPptxPdfSlides(slides, { from: from - 1, to: to - 1 }, includeHiddenSlides).slice(
+		0,
+		MAX_PDF_SLIDES,
+	);
 }

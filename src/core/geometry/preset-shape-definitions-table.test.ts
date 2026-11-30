@@ -3,6 +3,13 @@ import { describe, expect, it } from 'vitest';
 import type { PresetShapeGeometryDefinition } from './preset-shape-definitions-table';
 import { PRESET_SHAPE_GEOMETRY_TABLE } from './preset-shape-definitions-table';
 
+import { evaluatePresetShape } from './preset-shape-evaluator';
+
+it('treats inherited property names as unknown geometry presets', () => {
+	expect(evaluatePresetShape('constructor', 100, 100)).toBeUndefined();
+	expect(evaluatePresetShape('roundrect', 100, 100)?.paths.length).toBe(1);
+});
+
 const REQUIRED_SHAPES = [
 	'rect',
 	'roundRect',

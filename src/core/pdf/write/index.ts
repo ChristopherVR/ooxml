@@ -25,3 +25,6 @@ export * from './pdf-text-layer-font';
 export * from './pdf-static-text';
 export * from './pdf-picture-resource';
 export * from './pdf-vector';
+export * from './pdf-drawing-font';
+export * from './pdf-scene-model';
+export * from './pdf-scene-renderer';

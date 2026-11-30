@@ -1,6 +1,11 @@
 import type { PptxData } from '../core/types';
 import { PdfVectorPage } from '../../pdf/write';
 
+export type PptxPdfPageSize = Pick<
+	PptxData,
+	'width' | 'height' | 'widthEmu' | 'heightEmu' | 'notesWidthEmu' | 'notesHeightEmu'
+>;
+
 export type PptxPdfLayout = 'slides' | 'notes' | { handouts: 1 | 2 | 3 | 4 | 6 | 9 };
 export interface SlideBox {
 	x: number;
@@ -13,7 +18,7 @@ const POINTS_PER_PIXEL = 72 / 96;
 const EMU_PER_POINT = 12700;
 export const PDF_SLIDE_MARGIN = 36;
 
-export function slidePageSize(data: PptxData): [number, number] {
+export function slidePageSize(data: PptxPdfPageSize): [number, number] {
 	return [
 		data.widthEmu ? data.widthEmu / EMU_PER_POINT : data.width * POINTS_PER_PIXEL,
 		data.heightEmu ? data.heightEmu / EMU_PER_POINT : data.height * POINTS_PER_PIXEL,
@@ -21,7 +26,7 @@ export function slidePageSize(data: PptxData): [number, number] {
 }
 
 /** Boxes are expressed in points with the origin at the top left. */
-export function createSlidePage(data: PptxData, layout: PptxPdfLayout) {
+export function createSlidePage(data: PptxPdfPageSize, layout: PptxPdfLayout) {
 	const [slideWidth, slideHeight] = slidePageSize(data);
 	if (layout === 'slides')
 		return {

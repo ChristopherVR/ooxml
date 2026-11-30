@@ -1,0 +1,43 @@
+import { readFile } from 'node:fs/promises';
+import { expect, it } from 'vitest';
+
+import { openPdf } from '../../pdf';
+import { PptxHandler } from '../index';
+import { exportPptxPdf } from './index';
+
+it('preserves cached SmartArt arrows, rounded panels, connectors and trapezoids in the PDF', async () => {
+	const source = await readFile(
+		new URL('../__tests__/fixtures/corpus/smartart-chart-table-mix.pptx', import.meta.url),
+	);
+	const deck = await new PptxHandler().load(new Uint8Array(source).buffer);
+	const { bytes, report } = await exportPptxPdf(deck, { slides: [1, 2, 3, 4] });
+	const pdf = await openPdf(bytes);
+	expect(report.omitted).toEqual([]);
+
+	const process = await pdf.page(0);
+	const arrows = process.paths?.filter((path) => path.fill === '#aab6c1');
+	expect(arrows).toHaveLength(2);
+	expect(arrows?.map((path) => path.segments.map(({ op }) => op).join(''))).toEqual([
+		'MLLLLLLZ',
+		'MLLLLLLZ',
+	]);
+	const panels = process.paths?.filter((path) => path.fill === '#156082');
+	expect(panels).toHaveLength(3);
+	expect(panels?.map((path) => path.lineWidth)).toEqual([1.5, 1.5, 1.5]);
+	expect(panels?.every((path) => path.segments.some(({ op }) => op === 'C'))).toBe(true);
+
+	const cycle = await pdf.page(1);
+	expect(cycle.paths?.filter((path) => path.fill === '#aab6c1')).toHaveLength(5);
+
+	const hierarchy = await pdf.page(2);
+	const connectors = hierarchy.rules.filter((rule) => rule.kind === 'line' && rule.stroked);
+	expect(connectors).toHaveLength(13);
+	expect(connectors.every(({ filled, lineWidth }) => !filled && lineWidth === 1.5)).toBe(true);
+	expect(hierarchy.spans.map(({ text, color }) => [text, color])).toEqual(
+		['CEO', 'VP Eng', 'VP Sales', 'Team A', 'Team B'].map((label) => [label, '#1a1a1a']),
+	);
+
+	const stack = await pdf.page(3);
+	expect(stack.paths?.filter((path) => path.fill === '#156082')).toHaveLength(3);
+	expect(stack.spans.map(({ text }) => text)).toEqual(['Vision', 'Strategy', 'Execution']);
+});
