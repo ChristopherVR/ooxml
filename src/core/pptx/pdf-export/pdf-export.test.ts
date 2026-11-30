@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
 import { openPdf } from '../../pdf';
+import { PdfDocument } from '../../pdf/document';
+import { PdfStream } from '../../pdf/objects';
 import type { PptxData, PptxSlide } from '../core/types';
 import { PptxHandler } from '../index';
 import { readFile } from 'node:fs/promises';
@@ -99,6 +101,36 @@ it('loads embedded pictures on demand and reuses their original-resolution pixel
 		[200, 120],
 	]);
 	expect(pictures.every((picture) => picture.imageData === undefined)).toBe(true);
+});
+
+it('maps the cropped source into the original picture frame', async () => {
+	const deck = new Uint8Array(
+		await readFile(new URL('../__tests__/fixtures/e2e/roundrect-crop.pptx', import.meta.url)),
+	);
+	const handler = new PptxHandler();
+	const data = await handler.load(deck.buffer);
+	const picture = data.slides[0]!.elements.find((element) => element.type === 'picture');
+	if (!picture) throw new Error('Expected an embedded picture in the fixture');
+	picture.cropLeft = 0.1;
+	picture.cropTop = 0.2;
+	const { bytes, report } = await exportPptxPdf(data, {
+		loadImage: (path) => handler.getMediaArrayBuffer(path),
+	});
+	const page = await (await openPdf(bytes)).page(0, { images: true });
+	expect(report.omitted).toEqual([]);
+	expect(page.images).toHaveLength(1);
+	const image = page.images[0]!;
+	expect(image).toMatchObject({ pixelWidth: 200, pixelHeight: 120 });
+	expect(image.x).toBeCloseTo(-60.1875);
+	expect(image.y).toBeCloseTo(63.75);
+	expect(image.width).toBeCloseTo(999.375);
+	expect(image.height).toBeCloseTo(281.25);
+
+	const document = await PdfDocument.open(bytes);
+	const stream = await document.resolve(document.pages[0]?.dict.get('Contents'));
+	if (!(stream instanceof PdfStream)) throw new Error('Expected the exported page content stream');
+	const content = new TextDecoder().decode(await document.streamBytes(stream));
+	expect(content).toContain('0 0 533 300 re\nW n');
 });
 
 it('reports unsafe or rejected picture paths and keeps the rest of the slide', async () => {

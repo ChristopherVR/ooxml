@@ -14,6 +14,7 @@ import { PDF_SVG_NOTES, type PdfSvgNoteCode } from './pdf-svg-notes';
 import { childElements, descendantElements, elementId } from './pdf-svg-dom';
 import { basicShapePath } from './pdf-svg-shapes';
 import { paintSvgShadow, readShadowFilter } from './pdf-svg-shadow';
+import { viewBoxMatrix } from './pdf-svg-viewbox';
 import {
 	hrefOf,
 	number,
@@ -180,8 +181,10 @@ class Converter {
 		}
 		switch (name) {
 			case 'g':
-			case 'svg':
 				for (const child of childElements(element)) this.walk(child, opacity);
+				break;
+			case 'svg':
+				this.#nestedSvg(element, opacity);
 				break;
 			case 'path':
 				this.#path(element, element.getAttribute('d') ?? '', opacity);
@@ -219,6 +222,28 @@ class Converter {
 		}
 		if (wrap) this.page.restore();
 		if (glow) this.#glow = undefined;
+	}
+	#nestedSvg(element: Element, opacity: number): void {
+		const x = Number(element.getAttribute('x') ?? 0);
+		const y = Number(element.getAttribute('y') ?? 0);
+		const width = Number(element.getAttribute('width') ?? NaN);
+		const height = Number(element.getAttribute('height') ?? NaN);
+		const sized = [x, y, width, height].every(Number.isFinite);
+		if (sized) {
+			if (width <= 0 || height <= 0) return;
+			const matrix = viewBoxMatrix(element, width, height);
+			if (!matrix.every(Number.isFinite)) throw new PdfFallback('SVG viewport transform');
+			this.page.save();
+			if (x || y) this.page.concat([1, 0, 0, 1, x, y]);
+			// Clip the viewport before mapping the cropped source coordinates into it.
+			if (element.getAttribute('overflow') !== 'visible') {
+				this.page.rect(0, 0, width, height);
+				this.page.op('W n');
+			}
+			this.page.concat(matrix);
+		}
+		for (const child of childElements(element)) this.walk(child, opacity);
+		if (sized) this.page.restore();
 	}
 	/** The dilation of a glow's filter, as a stroke width (the radius reaches `size / 2`). */
 	#glowWidth(element: Element): number {
