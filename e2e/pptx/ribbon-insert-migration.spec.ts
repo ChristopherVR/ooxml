@@ -109,6 +109,34 @@ test('Text Box, Shape and Table insert into the deck, undo and survive save and 
 	await expect(slideElements(page)).toHaveCount(before + 3);
 });
 
+test('clicking Text Box puts typing in the new empty box immediately', async ({ page }) => {
+	const insert = await openInsert(page);
+	const before = await slideElements(page).count();
+	await insert.getByRole('button', { name: 'Text Box', exact: true }).click();
+	await page.keyboard.press('H');
+
+	const editor = page.locator('[data-inline-editor]');
+	await expect(slideElements(page)).toHaveCount(before + 1);
+	await expect(editor).toBeFocused();
+	await expect(editor).toHaveText('H');
+	const caret = await editor.evaluate((element) => {
+		const selection = element.ownerDocument.getSelection();
+		const focus = selection?.focusNode;
+		if (!selection?.isCollapsed || !focus || !element.contains(focus)) return null;
+		const preceding = element.ownerDocument.createRange();
+		preceding.selectNodeContents(element);
+		preceding.setEnd(focus, selection.focusOffset);
+		return preceding.toString().length;
+	});
+	expect(caret).toBe(1);
+	await page.keyboard.type('ello');
+	await expect(editor).toHaveText('Hello');
+
+	await page.keyboard.press('Escape');
+	await expect(editor).toHaveCount(0);
+	await expect(slideElements(page).filter({ hasText: /^Hello$/u })).toHaveCount(1);
+});
+
 test('Chart, Action and Field menus insert native elements and dismiss from the keyboard', async ({
 	page,
 }) => {
