@@ -18,6 +18,7 @@
 			"#xpath-runtime": ["./xml/xpath-runtime.ts"],
 			"#inkml-runtime": ["./drawingml/inkml/runtime.ts"],
 			"ooxml-core/pptx": ["./pptx/index.ts"],
+			"ooxml-core/chart": ["./chart/index.ts"],
 			"ooxml-core/math": ["./math/index.ts"],
 			"ooxml-core/docx/mail-merge": ["./docx/mail-merge/index.ts"],
 			"ooxml-core/docx/content-controls": ["./docx/content-controls/index.ts"],

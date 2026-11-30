@@ -17,6 +17,7 @@ import {
 import { SvgExporter } from '../converter';
 import type { PptxData, PptxSlide } from '../core/types';
 import { buildFieldSubstitutionContext, resolveSlideTitle } from '../core/utils/field-context';
+import { flattenElementsDeep } from '../core/utils/flatten-elements';
 import { substituteFieldText } from '../core/utils/text-field-substitution';
 import { presentationPictures, type PptxPdfImageLoader } from './pictures';
 import {
@@ -84,6 +85,14 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 		throw new RangeError('The presentation has invalid slide dimensions.');
 	const selected = selectedSlides(data, options);
 	if (!selected.length) throw new RangeError('The selection contains no visible slides.');
+	const renderChart = selected.some((index) =>
+		flattenElementsDeep(data.slides[index]!.elements).some(
+			(element) =>
+				!element.hidden && element.type === 'chart' && element.chartData?.chartType === 'bar',
+		),
+	)
+		? (await import('./charts')).renderPdfChart
+		: undefined;
 	const fonts = staticPdfFonts(options);
 	const pages: PdfVectorPage[] = [];
 	const notes = new Set<string>();
@@ -129,6 +138,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 						physicalTextSize: true,
 						fieldText: (segment) =>
 							substituteFieldText(segment.text, segment.fieldType, fields, segment.style.language),
+						...(renderChart && { chartSvg: (element) => renderChart(element, data.theme) }),
 						onPlaceholder: (kind) =>
 							reportOmitted(kind, 'Only a placeholder was available.', index),
 					},

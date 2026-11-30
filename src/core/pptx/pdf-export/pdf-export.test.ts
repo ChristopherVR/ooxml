@@ -49,7 +49,7 @@ it('writes deck-sized selectable pages, bookmarks, and internal shape links', as
 	).toBe(2);
 });
 
-it('paints charts in a deck loaded from its package', async () => {
+it('paints selectable categories, ticks, and legend labels on an embedded column chart', async () => {
 	const deck = new Uint8Array(
 		await readFile(new URL('../__tests__/fixtures/e2e/chart-gallery.pptx', import.meta.url)),
 	);
@@ -61,7 +61,9 @@ it('paints charts in a deck loaded from its package', async () => {
 	const { bytes, report } = await exportPptxPdf(data, { slides: [index] });
 	const page = await (await openPdf(bytes)).page(0);
 	expect(report.omitted).toEqual([]);
-	expect(page.spans.map((span) => span.text)).toContain('Clustered Bar');
+	expect(page.spans.map((span) => span.text)).toEqual(
+		expect.arrayContaining(['Clustered Bar', 'Q1', 'Q2', 'Q3', 'Q4', 'Revenue', 'Cost', '0', '50']),
+	);
 	expect(page.rules.length).toBeGreaterThan(2);
 	expect(page.images).toEqual([]);
 });

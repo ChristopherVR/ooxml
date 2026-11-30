@@ -8,7 +8,7 @@
  * @module converter/SvgExporter
  */
 
-import type { PptxElement } from '../core/types/elements';
+import type { ChartPptxElement, PptxElement } from '../core/types/elements';
 import type { PptxSlide, PptxData } from '../core/types/presentation';
 import type { TextSegment } from '../core/types/text';
 import { wrapSvgImageCrop } from './svg-image-crop';
@@ -53,6 +53,8 @@ export interface SvgExportOptions {
 	physicalTextSize?: boolean;
 	/** Resolve an authored text field using the context of this slide. */
 	fieldText?: (segment: TextSegment) => string;
+	/** Supplies the chart's local SVG markup. An omitted result uses the default drawing. */
+	chartSvg?: (element: ChartPptxElement) => string | undefined;
 	/** Reports any element whose drawing falls back to a placeholder. */
 	onPlaceholder?: (kind: PptxElement['type']) => void;
 }
@@ -96,6 +98,7 @@ function resolveDefaults(opts?: SvgExportOptions) {
 		measureText: opts?.measureText,
 		physicalTextSize: opts?.physicalTextSize === true,
 		fieldText: opts?.fieldText,
+		chartSvg: opts?.chartSvg,
 		onPlaceholder: opts?.onPlaceholder,
 	};
 }
@@ -624,7 +627,7 @@ function renderElement(
 			break;
 
 		case 'chart':
-			inner = renderChartSvg(el);
+			inner = defaults.chartSvg?.(el) ?? renderChartSvg(el);
 			break;
 
 		case 'smartArt':

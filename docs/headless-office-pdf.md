@@ -37,4 +37,6 @@ The workbook's print settings control paper size, orientation, margins, scale, f
 
 The export uses the static slide renderer. It writes selectable text, pictures, vector drawings, bookmarks and supported shape links. Text fields use the exported slide's number and title, with `now` for date and time fields. Notes and handouts use fixed page layouts. The report lists omissions and simplified effects. Native print-master layouts, complex picture effects, and some text and drawing details remain in the parity checklist.
 
+Ordinary bar and column charts include selectable category labels, value-axis ticks, and legends through the shared chart painter. Chart styling and layout can differ from PowerPoint. Other chart families may use the simplified chart renderer.
+
 Use `loadImage` for images, media posters and OLE previews when the loaded model contains archive paths. The exporter reads raster parts only for slides it exports and reuses repeated parts. It reads embedded PNG or JPEG data URLs directly from model elements. External image URLs, invalid package paths and unreadable parts are reported as omissions.
