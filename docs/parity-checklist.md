@@ -657,6 +657,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P2** Word theme tint/shade quantization still differs from native cached colours by up
       to one RGB channel level in the 90-colour corpus (`docx/theme-native.test.ts`). HSL luminance
       and tint-over-shade precedence are implemented; exact native rounding remains.
+- [x] **P2** Save as PDF paints the solid page colour behind content in both the headless and
+      browser exports. Evidence: `export-pdf-graphics.test.ts` and both solid-background
+      documents in the Word PDF corpus.
 - [ ] **P2** Non-solid page backgrounds (VML gradient, pattern and picture fills) are preserved
       but not painted (`docx/page-background.ts`).
 

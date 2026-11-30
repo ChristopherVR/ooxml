@@ -115,6 +115,17 @@ const omittedKinds = (report: { omitted: { kind: string }[] }) => report.omitted
 afterEach(() => vi.unstubAllGlobals());
 
 describe('exportDocxPdf graphics', () => {
+	it('paints the page colour across the PDF media box behind the text', async () => {
+		const { model } = await docx(para('Foreground'));
+		const { bytes } = await exportDocxPdf({ ...model, pageColor: 'FFFF00' }, { measurer });
+		const pdf = inspect(bytes);
+		const background = '/Artifact <</Type /Layout>> BDC\nq\n1 1 0 rg\n0 0 612 792 re\nf\nQ\nEMC';
+		const paint = pdf.content.indexOf(background);
+		expect(paint).toBeGreaterThanOrEqual(0);
+		expect(paint).toBeLessThan(pdf.content.indexOf('BT'));
+		expect(pdf.text).toContain('Foreground');
+	});
+
 	it('paints the bordered paragraph below its top-and-bottom picture', async () => {
 		const fixture = join(
 			import.meta.dirname,
