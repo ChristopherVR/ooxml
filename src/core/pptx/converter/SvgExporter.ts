@@ -364,13 +364,14 @@ function renderShapeBody(el: PptxElement): string {
 	}
 }
 
-function renderImageElement(el: PptxElement, ctx: RenderContext): string {
-	if (el.type !== 'image' && el.type !== 'picture') {
-		return '';
-	}
-
+function renderImageElement(
+	el: Extract<PptxElement, { type: 'image' | 'picture' }>,
+	ctx: RenderContext,
+	onPlaceholder: SvgExportOptions['onPlaceholder'],
+): string {
 	const imageData = el.imageData;
 	if (!imageData) {
+		onPlaceholder?.(el.type);
 		// No image data: render placeholder
 		return (
 			`<rect${attrs({ width: el.width, height: el.height, fill: '#E0E0E0', stroke: '#999', 'stroke-width': 1 })} />` +
@@ -607,7 +608,7 @@ function renderElement(
 
 		case 'image':
 		case 'picture':
-			inner = renderImageElement(el, ctx);
+			inner = renderImageElement(el, ctx, defaults.onPlaceholder);
 			break;
 
 		case 'table':

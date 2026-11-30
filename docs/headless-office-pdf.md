@@ -14,8 +14,12 @@ const workbookPdf = await exportXlsxPdf(workbook, { sheets: 'visible', fileName:
 await writeFile('report.pdf', workbookPdf.bytes);
 
 const slideBytes = new Uint8Array(await readFile('briefing.pptx'));
-const presentation = await new PptxHandler().load(slideBytes.buffer);
-const slidePdf = await exportPptxPdf(presentation, { layout: 'slides' });
+const handler = new PptxHandler();
+const presentation = await handler.load(slideBytes.buffer);
+const slidePdf = await exportPptxPdf(presentation, {
+	layout: 'slides',
+	loadImage: (path) => handler.getMediaArrayBuffer(path),
+});
 await writeFile('briefing.pdf', slidePdf.bytes);
 ```
 
@@ -32,3 +36,5 @@ The workbook's print settings control paper size, orientation, margins, scale, f
 `slides` accepts `'all'`, an inclusive `{ from, to }` range, or an array of zero-based indices. Set `includeHidden: true` to include hidden slides. `layout` accepts `'slides'`, `'notes'`, or `{ handouts: 1 | 2 | 3 | 4 | 6 | 9 }`.
 
 The export uses the static slide renderer. It writes selectable text, pictures, vector drawings, bookmarks and supported shape links. Text fields use the exported slide's number and title, with `now` for date and time fields. Notes and handouts use fixed page layouts. The report lists omissions and simplified effects. Native print-master layouts, complex picture effects, and some text and drawing details remain in the parity checklist.
+
+Use `loadImage` for images, media posters and OLE previews when the loaded model contains archive paths. The exporter reads raster parts only for slides it exports and reuses repeated parts. It reads embedded PNG or JPEG data URLs directly from model elements. External image URLs are reported as omissions.

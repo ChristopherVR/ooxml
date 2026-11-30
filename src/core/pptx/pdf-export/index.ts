@@ -18,6 +18,7 @@ import { SvgExporter } from '../converter';
 import type { PptxData, PptxSlide } from '../core/types';
 import { buildFieldSubstitutionContext, resolveSlideTitle } from '../core/utils/field-context';
 import { substituteFieldText } from '../core/utils/text-field-substitution';
+import { presentationPictures, type PptxPdfImageLoader } from './pictures';
 import {
 	createSlidePage,
 	PDF_SLIDE_MARGIN,
@@ -26,12 +27,15 @@ import {
 } from './page-layout';
 
 export type { PptxPdfLayout } from './page-layout';
+export type { PptxPdfImageLoader } from './pictures';
 
 export interface PptxPdfOptions extends StaticPdfFontOptions {
 	/** Slide indices, zero-based. Ranges are inclusive. */
 	slides?: 'all' | { from: number; to: number } | readonly number[];
 	includeHidden?: boolean;
 	layout?: PptxPdfLayout;
+	/** Load an embedded raster part on a selected slide, for example `handler.getMediaArrayBuffer`. */
+	loadImage?: PptxPdfImageLoader;
 	now?: Date;
 }
 
@@ -87,6 +91,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 	const destinations = new Map<number, PdfDestination>();
 	const links: { slide: PptxSlide; page: PdfVectorPage; box: SlideBox }[] = [];
 	const images = new Map<string, PdfImageResource>();
+	const preparePictures = options.loadImage && presentationPictures(options.loadImage, images);
 	const now = options.now ?? new Date();
 	const reportOmitted = (kind: string, reason: string, index: number) => {
 		const key = `${kind}\u0000${reason}`;
@@ -112,16 +117,22 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 			});
 			destinations.set(index, { page, x: box.x, y: page.height - box.y });
 			const svg = await parseSvgMarkup(
-				SvgExporter.exportSlide(slide, data.width, data.height, {
-					...(data.theme?.fontScheme?.minorFont?.latin && {
-						defaultFontFamily: data.theme.fontScheme.minorFont.latin,
-					}),
-					measureText: (text, style) => staticPdfText(text, style, fonts).width,
-					physicalTextSize: true,
-					fieldText: (segment) =>
-						substituteFieldText(segment.text, segment.fieldType, fields, segment.style.language),
-					onPlaceholder: (kind) => reportOmitted(kind, 'Only a placeholder was available.', index),
-				}),
+				SvgExporter.exportSlide(
+					preparePictures ? await preparePictures(slide) : slide,
+					data.width,
+					data.height,
+					{
+						...(data.theme?.fontScheme?.minorFont?.latin && {
+							defaultFontFamily: data.theme.fontScheme.minorFont.latin,
+						}),
+						measureText: (text, style) => staticPdfText(text, style, fonts).width,
+						physicalTextSize: true,
+						fieldText: (segment) =>
+							substituteFieldText(segment.text, segment.fieldType, fields, segment.style.language),
+						onPlaceholder: (kind) =>
+							reportOmitted(kind, 'Only a placeholder was available.', index),
+					},
+				),
 			);
 			if (!svg) {
 				reportOmitted('slide', 'The slide SVG could not be read.', index);

@@ -66,6 +66,39 @@ it('paints charts in a deck loaded from its package', async () => {
 	expect(page.images).toEqual([]);
 });
 
+it('loads embedded pictures on demand and reuses their original-resolution pixels', async () => {
+	const deck = new Uint8Array(
+		await readFile(new URL('../__tests__/fixtures/e2e/merge-crop.pptx', import.meta.url)),
+	);
+	const handler = new PptxHandler();
+	const data = await handler.load(deck.buffer);
+	const slide = data.slides[0]!;
+	const picture = slide.elements.find((element) => element.type === 'picture');
+	if (!picture) throw new Error('Expected an embedded picture in the fixture');
+	const pictures = [picture, { ...picture, id: 'same-picture', x: 0, y: 0 }];
+	slide.elements.push(pictures[1]!);
+	expect(pictures.every((picture) => picture.imageData === undefined)).toBe(true);
+	expect((await exportPptxPdf(data)).report.omitted).toEqual([
+		{ kind: 'picture', reason: 'Only a placeholder was available.', slides: [1] },
+	]);
+
+	const loaded: string[] = [];
+	const { bytes, report } = await exportPptxPdf(data, {
+		loadImage: (path) => {
+			loaded.push(path);
+			return handler.getMediaArrayBuffer(path);
+		},
+	});
+	const page = await (await openPdf(bytes)).page(0, { images: true });
+	expect(loaded).toEqual(['ppt/media/image1.png']);
+	expect(report.omitted).toEqual([]);
+	expect(page.images.map(({ pixelWidth, pixelHeight }) => [pixelWidth, pixelHeight])).toEqual([
+		[200, 120],
+		[200, 120],
+	]);
+	expect(pictures.every((picture) => picture.imageData === undefined)).toBe(true);
+});
+
 it('writes bookmarks from XML placeholders and resolves fields against the exported slide', async () => {
 	const deck = new Uint8Array(
 		await readFile(new URL('../__tests__/fixtures/e2e/header-footer-shows.pptx', import.meta.url)),
