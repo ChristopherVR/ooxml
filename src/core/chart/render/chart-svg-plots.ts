@@ -11,6 +11,7 @@ import { stockBars } from './chart-svg-stock';
 import { waterfallBars } from './chart-svg-waterfall';
 import type { Rect } from './chart-svg-util';
 import type { ChartViewModel } from './chart-view';
+import type { ChartSvgOptions } from './chart-svg-text-metrics';
 
 interface Layer {
 	model: ChartViewModel;
@@ -58,13 +59,18 @@ function clusterLayers(layers: Layer[]): Layer[] {
 }
 
 /** Paints the plot types that share cartesian axes into `area`. */
-export function cartesianSvg(model: ChartViewModel, area: Rect, size?: ChartFrameSize): string {
+export function cartesianSvg(
+	model: ChartViewModel,
+	area: Rect,
+	size?: ChartFrameSize,
+	options?: ChartSvgOptions,
+): string {
 	const out: string[] = [];
 	if (model.type === 'scatter' || model.type === 'bubble') {
 		scatter(model, area, out, size);
 		return out.join('');
 	}
-	const frame = cartesianAxes(model, area, out, size);
+	const frame = cartesianAxes(model, area, out, size, options);
 	if (!frame) return '';
 	out.push(chartDataTableSvg(model, frame.plot));
 	if (model.type === 'boxWhisker') {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildImageEffectsFilter } from './svg-image-effects';
+import { buildImageEffectsFilter, splitImageEffectsOpacity } from './svg-image-effects';
 
 describe('buildImageEffectsFilter', () => {
 	it('returns null for undefined effects', () => {
@@ -125,4 +125,9 @@ describe('buildImageEffectsFilter', () => {
 		expect(f!.defsXml).toContain('<feGaussianBlur');
 		expect(f!.defsXml).toContain('stdDeviation="10"');
 	});
+});
+
+it('retains fixed opacity inside the filter when a following alpha effect changes the result', () => {
+	const effects = { alphaModFix: 50, alphaInv: {} };
+	expect(splitImageEffectsOpacity(effects)).toEqual({ effects });
 });

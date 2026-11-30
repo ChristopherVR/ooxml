@@ -6,7 +6,7 @@ import { cartesianSvg } from './chart-svg-plots';
 import { pieSvg, radarSvg } from './chart-svg-radial';
 import { sunburstSvg, treemapSvg } from './chart-svg-hierarchy';
 import { chartAccessibleName, chartDataDescription } from './chart-accessibility';
-import { esc, n, text, type Rect } from './chart-svg-util';
+import { CHART_INSET_PX, esc, n, text, type Rect } from './chart-svg-util';
 import type { ChartViewModel } from './chart-view';
 import { chartAreaRect, chartTextAttributes, chartGradientPaint } from './chart-svg-appearance';
 import { chartLegendSvg } from './chart-svg-legend';
@@ -47,7 +47,12 @@ export function renderChartSvg(
 	if (readout) out.push(`<desc>${esc(readout)}</desc>`);
 	if (paint.defs) out.push(paint.defs);
 	out.push(chartAreaRect(model, 'chartArea', { x: 0, y: 0, w, h }));
-	let area: Rect = { x: 8, y: 8, w: w - 16, h: h - 16 };
+	let area: Rect = {
+		x: CHART_INSET_PX,
+		y: CHART_INSET_PX,
+		w: w - 2 * CHART_INSET_PX,
+		h: h - 2 * CHART_INSET_PX,
+	};
 	const richTitle = chartRichTitleSvg(model, w, options, h);
 	if (richTitle) {
 		if (model.titleLayout || model.titleOverlay) foregroundTitle = richTitle.markup;
@@ -105,7 +110,7 @@ export function renderChartSvg(
 		else if (model.type === 'radar') out.push(radarSvg(model, area));
 		else if (model.type === 'treemap') out.push(treemapSvg(model, area));
 		else if (model.type === 'sunburst') out.push(sunburstSvg(model, area));
-		else out.push(cartesianSvg(model, area, { width: w, height: h }));
+		else out.push(cartesianSvg(model, area, { width: w, height: h }, options));
 	}
 	if (legend.foreground) out.push(legend.markup);
 	if (foregroundTitle) out.push(foregroundTitle);

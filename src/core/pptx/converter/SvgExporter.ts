@@ -13,7 +13,7 @@ import type { PptxSlide, PptxData } from '../core/types/presentation';
 import type { TextSegment } from '../core/types/text';
 import { POWERPOINT_SINGLE_LINE_PITCH } from '../core/utils/powerpoint-baseline';
 import { wrapSvgImageCrop } from './svg-image-crop';
-import { buildImageEffectsFilter } from './svg-image-effects';
+import { buildImageEffectsFilter, splitImageEffectsOpacity } from './svg-image-effects';
 import { svgBulletSegments } from './svg-bullet-markers';
 import { svgScriptSegments } from './svg-script-fonts';
 import { svgCapsSegments } from './svg-caps-text';
@@ -52,6 +52,8 @@ export interface SvgExportOptions {
 	measureText?: SvgTextMeasurer;
 	/** Apply text box insets and shrink-to-fit for a physical-size export. */
 	physicalTextSize?: boolean;
+	/** Theme colour for linked runs without an authored colour override. */
+	hyperlinkColor?: string | undefined;
 	/** Resolve an authored text field using the context of this slide. */
 	fieldText?: (segment: TextSegment) => string;
 	/** Supplies the chart's local SVG markup. An omitted result uses the default drawing. */
@@ -98,6 +100,7 @@ function resolveDefaults(opts?: SvgExportOptions) {
 		defaultFontSize: opts?.defaultFontSize ?? 18,
 		measureText: opts?.measureText,
 		physicalTextSize: opts?.physicalTextSize === true,
+		hyperlinkColor: opts?.hyperlinkColor,
 		fieldText: opts?.fieldText,
 		chartSvg: opts?.chartSvg,
 		onPlaceholder: opts?.onPlaceholder,
@@ -287,6 +290,22 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 				if (segStyle.underline) {
 					segAttrs['text-decoration'] = 'underline';
 				}
+				if (defaults.physicalTextSize) {
+					const target = segStyle.hyperlinkTargetSlideIndex;
+					segAttrs['data-pdf-text-link'] =
+						target !== undefined
+							? `ppaction://hlinksldjump?slideIndex=${target}`
+							: segStyle.hyperlink;
+					if (
+						segAttrs['data-pdf-text-link'] &&
+						defaults.hyperlinkColor &&
+						!segStyle.authoredRunStyle?.color &&
+						!segStyle.hyperlinkExtensionXml
+					) {
+						segAttrs.fill = defaults.hyperlinkColor;
+						segAttrs['text-decoration'] = 'underline';
+					}
+				}
 
 				parts.push(`<tspan${attrs(segAttrs)}>${escXml(seg.text)}</tspan>`);
 			}
@@ -390,9 +409,8 @@ function renderImageElement(
 	// Translate any blip-side image effects into an SVG <filter> so the
 	// renderer matches what's parsed in PptxImageEffects (alpha primitives,
 	// duotone, hsl/lum, brightness/contrast, blur, etc.).
-	const filter = el.imageEffects
-		? buildImageEffectsFilter(el.imageEffects, registerFilter(ctx, el))
-		: null;
+	const { effects, opacity } = splitImageEffectsOpacity(el.imageEffects);
+	const filter = effects ? buildImageEffectsFilter(effects, registerFilter(ctx, el)) : null;
 	const filterAttr = filter ? ` filter="url(#${filter.filterId})"` : '';
 	if (filter) {
 		ctx.defs.push(filter.defsXml);
@@ -402,6 +420,7 @@ function renderImageElement(
 		width: el.width,
 		height: el.height,
 		preserveAspectRatio: 'none',
+		opacity: opacity !== undefined && opacity < 1 ? opacity : undefined,
 	})} href="${escXml(imageData)}"${filterAttr} />`;
 	return wrapSvgImageCrop(el, image);
 }

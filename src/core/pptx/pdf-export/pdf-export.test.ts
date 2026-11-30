@@ -51,6 +51,34 @@ it('writes deck-sized selectable pages, bookmarks, and internal shape links', as
 	).toBe(2);
 });
 
+it('adds links around only the linked runs in a partially linked text box', async () => {
+	const { handler, createSlide } = await PptxHandler.create();
+	const first = createSlide('Blank').addText(
+		[
+			{ text: 'Unlinked then ' },
+			{ text: 'External link', style: { link: { url: 'https://example.com/range' } } },
+			{ text: ' and ' },
+			{ text: 'Internal link', style: { link: { slideIndex: 1 } } },
+		],
+		{ x: 40, y: 40, width: 600, height: 80 },
+	);
+	const next = createSlide('Blank').addText('Target');
+	const buffer = await handler.save([first.build(), next.build()]);
+	const data = await new PptxHandler().load(new Uint8Array(buffer).buffer);
+	const { bytes } = await exportPptxPdf(data);
+	const page = await (await openPdf(bytes)).page(0);
+	const external = page.spans.find(({ text }) => text === 'External link')!;
+	const internal = page.spans.find(({ text }) => text === 'Internal link')!;
+	expect(page.links).toEqual([
+		expect.objectContaining({ uri: 'https://example.com/range' }),
+		expect.objectContaining({ page: 1 }),
+	]);
+	expect(page.links[0]!.x).toBeCloseTo(external.x, 1);
+	expect(page.links[0]!.width).toBeCloseTo(external.width, 1);
+	expect(page.links[1]!.x).toBeCloseTo(internal.x, 1);
+	expect(page.links[1]!.width).toBeCloseTo(internal.width, 1);
+});
+
 it('paints selectable categories, ticks, and legend labels on an embedded column chart', async () => {
 	const deck = new Uint8Array(
 		await readFile(new URL('../__tests__/fixtures/e2e/chart-gallery.pptx', import.meta.url)),

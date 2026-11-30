@@ -16,6 +16,7 @@ import {
 	writeArchiveObjects,
 } from './pdf-archive';
 import { writeAssociatedFiles, type PdfAttachment } from './pdf-attachments';
+import { transformPdfTextLinks, type PdfTextLink, type PdfTextLinkMark } from './pdf-text-links';
 import {
 	pdfName,
 	pdfTextString,
@@ -135,6 +136,7 @@ const textReset = (spacing: PdfTextSpacing): string =>
 /** One page under construction: append operators, then hand it to `buildVectorPdf`. */
 export class PdfVectorPage {
 	readonly #ops: string[] = [];
+	#textLinks: PdfTextLinkMark[] | undefined;
 	readonly fonts = new Map<string, string>();
 	readonly alphas = new Map<string, { fill: number; stroke: number; blend?: string }>();
 	readonly images = new Map<string, PdfImageResource>();
@@ -160,11 +162,28 @@ export class PdfVectorPage {
 	op(operator: string): void {
 		this.#ops.push(operator);
 	}
+	/** Collect text links in the user space active when drawing starts. */
+	captureTextLinks<T>(draw: () => T): { result: T; links: PdfTextLink[] } {
+		const start = this.#ops.length;
+		const marks: PdfTextLinkMark[] = [];
+		const previous = this.#textLinks;
+		this.#textLinks = marks;
+		try {
+			const result = draw();
+			return { result, links: transformPdfTextLinks(this.#ops, start, marks) };
+		} finally {
+			this.#textLinks = previous;
+		}
+	}
+	recordTextLink(link: PdfTextLink): void {
+		this.#textLinks?.push({ ...link, afterOperator: this.#ops.length });
+	}
 	/** Applies a drawing atomically, restoring the page if the painter throws. */
 	paint(draw: () => void): void {
 		const operators = this.#ops.length;
 		const marked = this.#mcid;
 		const annotations = this.annotations.length;
+		const textLinks = this.#textLinks?.length ?? 0;
 		const resources = [
 			this.fonts,
 			this.alphas,
@@ -179,6 +198,7 @@ export class PdfVectorPage {
 			this.#ops.length = operators;
 			this.#mcid = marked;
 			this.annotations.length = annotations;
+			if (this.#textLinks) this.#textLinks.length = textLinks;
 			resources.forEach((resource, index) => {
 				if (resource.size === sizes[index]) return;
 				let position = 0;

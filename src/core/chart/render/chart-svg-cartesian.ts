@@ -10,6 +10,8 @@ import { fit, n, text, textWidth, type Rect } from './chart-svg-util';
 import { extentOf } from '../extent';
 import { categoryTotals, type ChartViewModel } from './chart-view';
 import { chartAreaRect, chartTextAttributes } from './chart-svg-appearance';
+import { chartTextWidth, fitChartText, type ChartSvgOptions } from './chart-svg-text-metrics';
+import { powerpointPrintColumnPlot } from './chart-svg-powerpoint-print';
 import { pointLabels, type PointMark } from './chart-svg-labels';
 
 export interface Frame {
@@ -30,6 +32,7 @@ export function cartesianAxes(
 	area: Rect,
 	out: string[],
 	size?: ChartFrameSize,
+	options?: ChartSvgOptions,
 ): Frame | undefined {
 	const scale = model.valueAxis;
 	if (!scale) return undefined;
@@ -80,7 +83,26 @@ export function cartesianAxes(
 				w: Math.max(1, area.w - labelW - 4 - secondW),
 				h: Math.max(1, area.h - Math.max(20, categorySize * 1.5)),
 			};
-	const plot = chartPlotRect(model, auto, area, size);
+	const printOptions = options?.powerpointPrint && {
+		...options,
+		...(options.powerpointPrint.measureText && {
+			measureText: options.powerpointPrint.measureText,
+		}),
+	};
+	const printPlot =
+		printOptions &&
+		size &&
+		powerpointPrintColumnPlot(model, {
+			frame: size,
+			top: area.y,
+			valueFontSize: valueSize,
+			categoryFontSize: categorySize,
+			valueLabelWidth: valueLabels
+				? Math.max(0, ...labels.map((label) => chartTextWidth(label, valueAttrs, printOptions)))
+				: undefined,
+			categoryLabels,
+		});
+	const plot = printPlot || chartPlotRect(model, auto, area, size);
 	const value = horizontal
 		? (v: number): number => plot.x + chartAxisRatio(v, scale, model.axes?.value) * plot.w
 		: (v: number): number => plot.y + plot.h - chartAxisRatio(v, scale, model.axes?.value) * plot.h;
@@ -118,7 +140,12 @@ export function cartesianAxes(
 				);
 		} else {
 			if (valueLabels)
-				out.push(text(plot.x - 4, p + valueSize * 0.3, label, { anchor: 'end', ...valueAttrs }));
+				out.push(
+					text(plot.x - (printPlot ? valueSize * 0.92 : 4), p + valueSize * 0.3, label, {
+						anchor: 'end',
+						...valueAttrs,
+					}),
+				);
 		}
 	});
 	const source = model.axes?.value?.source;
@@ -154,10 +181,14 @@ export function cartesianAxes(
 			);
 		else
 			out.push(
-				text(p, plot.y + plot.h + categorySize + 3, fit(c, bandSize * step, categorySize), {
-					anchor: 'middle',
-					...categoryAttrs,
-				}),
+				text(
+					p,
+					plot.y + plot.h + (printPlot ? categorySize * 1.58 : categorySize + 3),
+					printPlot && printOptions
+						? fitChartText(c, bandSize * step, categoryAttrs, printOptions)
+						: fit(c, bandSize * step, categorySize),
+					{ anchor: 'middle', ...categoryAttrs },
+				),
 			);
 	});
 	const frame: Frame = { plot, value, band, bandSize, ...(dates ? { order: dates.order } : {}) };

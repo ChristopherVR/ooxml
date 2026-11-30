@@ -2,6 +2,7 @@ import { fit, textWidth, type text } from './chart-svg-util';
 
 export const CHART_FONT_FAMILY = 'Calibri, Carlito, Arial, sans-serif';
 type TextAttributes = NonNullable<Parameters<typeof text>[3]>;
+type MeasureChartText = (content: string, font: string) => number;
 
 export interface ChartSvgOptions {
 	/**
@@ -13,8 +14,10 @@ export interface ChartSvgOptions {
 	mapApproximationLabel?: string;
 	/** Font inherited by unstyled chart text. */
 	defaultFontFamily?: string;
+	/** Use PowerPoint's print reservations for supported automatic column chart layouts. */
+	powerpointPrint?: { measureText?: MeasureChartText };
 	/** Host width in CSS pixels for the painter's exact CSS font. Core never accesses a DOM. */
-	measureText?: (content: string, font: string) => number;
+	measureText?: MeasureChartText;
 	/** Natural font ascent/descent in CSS pixels, when the host has vertical metrics. */
 	measureFont?: (font: string) => { ascent: number; descent: number } | undefined;
 }

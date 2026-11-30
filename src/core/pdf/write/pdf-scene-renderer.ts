@@ -137,6 +137,7 @@ export function renderPdfSlideScene(page: PdfVectorPage, scene: PdfSlideScene): 
 				break;
 			case 'text':
 				paintText(page, item, fonts, addDiagnostic);
+				if (item.link) page.recordTextLink(item.link);
 				break;
 			case 'svg':
 				if (item.omitUnsupportedLayers) {

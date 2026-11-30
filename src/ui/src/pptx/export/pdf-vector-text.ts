@@ -151,6 +151,9 @@ export function measureTextNode(
 	const ratio = ascentRatio(family, bold, italic, context.fonts);
 	const decoration = style.textDecorationLine || '';
 	const justify = /justify/.test(style.textAlign);
+	const link = node.parentElement
+		?.closest('[data-pptx-hyperlink]')
+		?.getAttribute('data-pptx-hyperlink');
 	const items: TextItem[] = [];
 	const flush = (group: Token[]) => {
 		const first = group[0]!,
@@ -179,6 +182,9 @@ export function measureTextNode(
 			bold,
 			italic,
 			color: color ?? { r: 0, g: 0, b: 0, a: 0 },
+			...(link && {
+				link: { url: link, rect: [first.left, first.top, last.right, first.top + height] },
+			}),
 			...(decoration.includes('underline') ? { underline: true } : {}),
 			...(decoration.includes('line-through') ? { strike: true } : {}),
 			...(context.invisible || picture || !color ? { invisible: true } : {}),

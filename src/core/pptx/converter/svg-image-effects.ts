@@ -21,6 +21,30 @@ import {
 	stepTable10,
 } from './svg-image-effect-values';
 
+function fixedAlpha(amount: number | undefined): number | undefined {
+	return typeof amount === 'number' && Number.isFinite(amount)
+		? clamp(amount / 100, 0, 1)
+		: undefined;
+}
+
+/** Emit a fixed alpha multiplier as ordinary image opacity when the remaining filter can run first. */
+export function splitImageEffectsOpacity(effects: PptxImageEffects | undefined) {
+	const opacity = fixedAlpha(effects?.alphaModFix);
+	if (
+		!effects ||
+		opacity === undefined ||
+		effects.alphaInv ||
+		effects.alphaCeiling ||
+		effects.alphaFloor ||
+		effects.alphaMod ||
+		effects.alphaRepl !== undefined ||
+		effects.alphaBiLevel !== undefined
+	)
+		return { effects };
+	const { alphaModFix: _fixed, ...filterEffects } = effects;
+	return { opacity, effects: filterEffects };
+}
+
 /**
  * Build an SVG `<filter>` element representing the supplied effects.
  *
@@ -217,9 +241,8 @@ export function buildImageEffectsFilter(
 	}
 
 	// --------- Alpha primitives ---------
-	if (typeof effects.alphaModFix === 'number') {
-		// alphaModFix sets a multiplier on alpha (0..100, 100 = identity).
-		const mul = clamp(effects.alphaModFix / 100, 0, 1);
+	const mul = fixedAlpha(effects.alphaModFix);
+	if (mul !== undefined) {
 		next(
 			'pa1',
 			`<feColorMatrix in="__IN__" type="matrix" result="__OUT__" values="` +

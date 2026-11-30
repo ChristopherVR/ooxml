@@ -1,0 +1,50 @@
+import { composeAffine, IDENTITY_AFFINE, type AffineMatrix } from '../../geometry/affine';
+
+export interface PdfTextLink {
+	url: string;
+	rect: readonly [left: number, top: number, right: number, bottom: number];
+}
+
+export interface PdfTextLinkMark extends PdfTextLink {
+	afterOperator: number;
+}
+
+/** Map text rectangles through the same rounded transforms as the PDF content. */
+export function transformPdfTextLinks(
+	ops: readonly string[],
+	start: number,
+	marks: readonly PdfTextLinkMark[],
+): PdfTextLink[] {
+	let matrix = IDENTITY_AFFINE;
+	const stack: AffineMatrix[] = [];
+	let cursor = start;
+	return marks.map(({ url, rect: [left, top, right, bottom], afterOperator }) => {
+		for (; cursor < afterOperator; cursor++) {
+			const op = ops[cursor]!;
+			if (op === 'q') stack.push(matrix);
+			else if (op === 'Q') matrix = stack.pop() ?? IDENTITY_AFFINE;
+			else if (op.endsWith(' cm')) {
+				const [a, b, c, d, e, f] = op.slice(0, -3).split(' ').map(Number);
+				matrix = composeAffine(matrix, [a!, b!, c!, d!, e!, f!]);
+			}
+		}
+		const [a, b, c, d, e, f] = matrix;
+		const x1 = a * left + e;
+		const x2 = a * right + e;
+		const x3 = c * top;
+		const x4 = c * bottom;
+		const y1 = b * left + f;
+		const y2 = b * right + f;
+		const y3 = d * top;
+		const y4 = d * bottom;
+		return {
+			url,
+			rect: [
+				Math.min(x1, x2) + Math.min(x3, x4),
+				Math.min(y1, y2) + Math.min(y3, y4),
+				Math.max(x1, x2) + Math.max(x3, x4),
+				Math.max(y1, y2) + Math.max(y3, y4),
+			],
+		};
+	});
+}

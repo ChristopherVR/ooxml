@@ -9,11 +9,13 @@ import {
 	renderChartSvg,
 	THEME_SLOTS,
 	type ChartStyleDefinition,
+	type ChartSvgOptions,
 	type ChartStyleEntry,
 	type ChartStylePart,
 	type ChartTextProperties,
 } from 'ooxml-core/chart';
 import { parseXml, type XmlElement } from 'ooxml-core/xml';
+import { staticPdfText, type PdfFontSet } from '../../pdf/write';
 import type {
 	ChartPptxElement,
 	PptxChartData,
@@ -120,8 +122,29 @@ function chartXmlForPdf(data: PptxChartData): XmlObject {
 	return tree;
 }
 
+function chartPdfTextWidth(fonts: PdfFontSet): NonNullable<ChartSvgOptions['measureText']> {
+	return (content, font) => {
+		const match = /^(normal|italic) (normal|bold) ([0-9.]+)px (.+)$/u.exec(font);
+		if (!match?.[4]) return NaN;
+		return staticPdfText(
+			content,
+			{
+				family: match[4],
+				size: Number(match[3]),
+				bold: match[2] === 'bold',
+				italic: match[1] === 'italic',
+			},
+			fonts,
+		).width;
+	};
+}
+
 /** Uses current slide values and chart formatting without needing the source package. */
-export function renderPdfChart(element: ChartPptxElement, theme: PptxTheme | undefined) {
+export function renderPdfChart(
+	element: ChartPptxElement,
+	theme: PptxTheme | undefined,
+	fonts?: PdfFontSet,
+) {
 	const { chartData, width, height } = element;
 	if (
 		!chartData ||
@@ -152,10 +175,8 @@ export function renderPdfChart(element: ChartPptxElement, theme: PptxTheme | und
 	});
 	const colors = theme?.colorScheme;
 	if (colors) palette.colors = THEME_SLOTS.map((slot) => colors[slot]);
-	return renderChartSvg(
-		chartSummaryView(summary, palette),
-		width,
-		height,
-		minorFamily ? { defaultFontFamily: minorFamily } : undefined,
-	);
+	return renderChartSvg(chartSummaryView(summary, palette), width, height, {
+		...(minorFamily && { defaultFontFamily: minorFamily }),
+		powerpointPrint: fonts ? { measureText: chartPdfTextWidth(fonts) } : {},
+	});
 }

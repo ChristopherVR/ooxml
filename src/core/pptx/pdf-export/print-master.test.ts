@@ -1,0 +1,97 @@
+import { expect, it } from 'vitest';
+import { openPdf } from '../../pdf';
+import { EMU_PER_POINT } from '../../units/constants';
+import type { PptxData, PptxNotesMaster } from '../core/types';
+import { exportPptxPdf } from './index';
+
+const marker = '#7015c7';
+
+const data: PptxData = {
+	width: 960,
+	height: 540,
+	notesWidthEmu: 540 * EMU_PER_POINT,
+	notesHeightEmu: 720 * EMU_PER_POINT,
+	slides: Array.from({ length: 7 }, (_, index) => ({
+		id: String(index + 1),
+		rId: 'rId' + (index + 1),
+		slideNumber: index + 1,
+		backgroundColor: marker,
+		elements: [],
+		notes: 'Notes caption ' + (index + 1),
+	})),
+};
+
+const notesMaster: PptxNotesMaster = {
+	path: 'ppt/notesMasters/notesMaster1.xml',
+	placeholders: [
+		{ type: 'sldImg', x: 55 / 0.75, y: 100, width: 400 / 0.75, height: 300 },
+		{ type: 'body', x: 88 / 0.75, y: 440, width: 480, height: 208 / 0.75 },
+	],
+	elements: [
+		{
+			type: 'text',
+			id: 'body',
+			placeholderType: 'body',
+			x: 117,
+			y: 440,
+			width: 480,
+			height: 277,
+			textStyle: { bodyInsetLeft: 12, bodyInsetTop: 7 / 0.75 },
+		},
+	],
+};
+
+it('positions a selectable notes page with its authored slide and body placeholders', async () => {
+	const { bytes } = await exportPptxPdf({ ...data, notesMaster }, { slides: [0], layout: 'notes' });
+	const pdf = await openPdf(bytes);
+	expect(pdf.pageCount).toBe(1);
+	const page = await pdf.page(0);
+	expect(page).toMatchObject({ width: 540, height: 720 });
+	const thumbnail = page.rules.find((item) => item.filled && item.color === marker);
+	// The same frame in PowerPoint's PDF measured 54.96, 75.00, 454.96, 300.00 pt.
+	expect(thumbnail?.x0).toBeCloseTo(55, 3);
+	expect(thumbnail?.y0).toBeCloseTo(75, 3);
+	expect(thumbnail?.x1).toBeCloseTo(455, 3);
+	expect(thumbnail?.y1).toBeCloseTo(300, 3);
+	expect(page.spans[0]).toMatchObject({ text: 'Notes caption 1', x: 97, y: 349, fontSize: 12 });
+});
+
+it.each([
+	{ handouts: 1, columns: 1, nextTop: undefined, first: [37.8, 229.32, 502.3, 490.57] },
+	{ handouts: 2, columns: 1, nextTop: 385.92, first: [37.8, 72.72, 502.3, 333.97] },
+	{ handouts: 3, columns: 1, nextTop: 297.6, first: [37.8, 88.92, 259.18, 213.42] },
+	{ handouts: 4, columns: 2, nextTop: 454.2, first: [37.8, 141.12, 259.18, 265.62] },
+	{ handouts: 6, columns: 2, nextTop: 297.6, first: [37.8, 88.92, 259.18, 213.42] },
+	{ handouts: 9, columns: 3, nextTop: 320.52, first: [37.8, 111.72, 178.18, 190.59] },
+] as const)(
+	'uses stored paper size and PowerPoint thumbnail positions for $handouts slides per handout',
+	async ({ handouts, columns, nextTop, first }) => {
+		const { bytes } = await exportPptxPdf(data, { layout: { handouts } });
+		const pdf = await openPdf(bytes);
+		expect(pdf.pageCount).toBe(Math.ceil(data.slides.length / handouts));
+		const page = await pdf.page(0);
+		expect(page).toMatchObject({ width: 540, height: 720 });
+		const thumbnails = page.rules.filter((item) => item.filled && item.color === marker);
+		expect(thumbnails).toHaveLength(Math.min(data.slides.length, handouts));
+		const slot = thumbnails[0];
+		expect(slot).toBeDefined();
+		if (!slot) throw new Error('Expected the first thumbnail');
+		for (const [index, actual] of [slot.x0, slot.y0, slot.x1, slot.y1].entries())
+			expect(Math.abs(actual - first[index]!)).toBeLessThan(0.15);
+		if (nextTop !== undefined)
+			expect(Math.abs((thumbnails[1]?.y0 ?? 0) - nextTop)).toBeLessThan(0.15);
+		if (handouts === 3) {
+			const rules = page.rules.filter((rule) => rule.kind === 'line' && rule.stroked);
+			expect(rules).toHaveLength(21);
+			// PowerPoint's first writing rule starts at [280.85, 106.70] pt.
+			expect(Math.abs((rules[0]?.x0 ?? 0) - 280.85)).toBeLessThan(0.1);
+			expect(Math.abs((rules[0]?.y0 ?? 0) - 106.7)).toBeLessThan(0.1);
+			const last = await pdf.page(2);
+			expect(last.rules.filter((rule) => rule.kind === 'line' && rule.stroked)).toHaveLength(7);
+		}
+		if (columns > 1) {
+			expect(thumbnails[handouts / columns]?.x0).toBeGreaterThan(slot.x0);
+			expect(thumbnails[handouts / columns]?.y0).toBeCloseTo(slot.y0);
+		}
+	},
+);

@@ -11,6 +11,7 @@ export const TEXT_COLOR = '#595959';
 export const GRID_COLOR = '#D9D9D9';
 export const AXIS_COLOR = '#BFBFBF';
 export const FONT_SIZE = 10;
+export const CHART_INSET_PX = 8;
 
 const ESC_NEEDED = /[&<>"']/;
 const ESC_PATTERN = /[&<>"']/g;

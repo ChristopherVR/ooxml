@@ -82,3 +82,28 @@ it('discards a slide when export is cancelled while preparing the capture', asyn
 		}),
 	).rejects.toMatchObject({ name: 'AbortError' });
 });
+
+it('maps captured text ranges through the scene transform and the exported slide order', async () => {
+	const items: TextItem[] = [
+		'https://example.com/range',
+		'ppaction://hlinksldjump?slideIndex=2',
+		'ppaction://hlinksldjump?slideIndex=1',
+		'javascript:alert(1)',
+		'//other-host.example',
+	].map((url, index) => ({
+		...capture,
+		matrix: [0, 1, -1, 0, 50 + 20 * index, 10],
+		link: { url, rect: [3, 4, 13, 8] },
+	}));
+	const { bytes } = await writePptxPdfPages({
+		data: { width: 320, height: 240, slides: [{}, {}, {}] },
+		indexes: [0, 2],
+		prepareSlide: async (index) => ({ items: index === 0 ? items : [capture] }),
+	});
+	const page = await (await openPdf(bytes)).page(0);
+	expect(page.links).toEqual([
+		expect.objectContaining({ uri: 'https://example.com/range' }),
+		expect.objectContaining({ page: 1 }),
+	]);
+	expect(page.links[0]).toMatchObject({ x: 31.5, y: 9.75, width: 3, height: 7.5 });
+});

@@ -17,6 +17,7 @@ interface Run {
 	strike: boolean;
 	letterSpacing: number;
 	width: number;
+	link: string | null;
 }
 
 const MAX_RUNS = 100_000;
@@ -103,6 +104,22 @@ function drawFlatSpans(
 	if (line.length) paint();
 }
 
+function linkVerticalBounds(run: Run): [ascent: number, descent: number] {
+	if (run.font.kind === 'standard') return [0.75 * run.size, 0.2 * run.size];
+	const font = run.font.font.font;
+	let top = 0;
+	let bottom = 0;
+	for (const character of run.text) {
+		const outline = font.outline(font.glyphFor(character.codePointAt(0)!));
+		if (outline.byteLength < 10) continue;
+		const header = new DataView(outline.buffer, outline.byteOffset, 10);
+		top = Math.max(top, header.getInt16(8));
+		bottom = Math.min(bottom, header.getInt16(4));
+	}
+	const scale = run.size / font.unitsPerEm;
+	return [(top || font.capHeight || font.ascent) * scale, -bottom * scale];
+}
+
 function drawRow(
 	page: PdfVectorPage,
 	row: Element,
@@ -151,6 +168,7 @@ function drawRow(
 			strike: decoration.includes('line-through'),
 			letterSpacing,
 			width,
+			link: span.getAttribute('data-pdf-text-link'),
 		});
 	}
 	if (!runs.length) return;
@@ -181,6 +199,13 @@ function drawRow(
 			spacing: { word: wordSpacing, character: run.letterSpacing + distribute },
 		});
 		page.restore();
+		if (run.link && run.alpha > 0 && advance > 0) {
+			const [ascent, descent] = linkVerticalBounds(run);
+			page.recordTextLink({
+				url: run.link,
+				rect: [x, baseline - ascent, x + advance, baseline + descent],
+			});
+		}
 		x += advance;
 	}
 }

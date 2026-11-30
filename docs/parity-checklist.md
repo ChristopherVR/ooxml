@@ -1246,9 +1246,17 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       (#488).
 - [x] **P1** Ordinary 2-D pie charts use the shared vector chart painter and retain supported rich
       title runs and selectable legend labels (#488).
-- [ ] **P2** Match PowerPoint's exact SmartArt colors and coordinates, automatic chart layout,
-      font-specific text and table baselines, native print masters, text-range links and effects in
-      PDF output (#488).
+- [x] **P1** PDF export writes external and explicit slide links on individual text ranges in the
+      viewer and Node. Slide jumps resolve to the exported page order (#488).
+- [x] **P1** Node PDF export uses the notes master slide and body frames, the stored paper size,
+      and portrait handout thumbnail geometry and three-slide writing rules measured from
+      PowerPoint (#488).
+- [x] **P1** Node PDF export fits supported automatic column plots to PowerPoint's print spacing
+      and combines fixed picture opacity with source image alpha (#488).
+- [ ] **P2** Match PowerPoint's exact SmartArt colors and coordinates, other automatic chart
+      layouts, font-specific text and table baselines, and exact text link bounds. Add notes-page
+      overrides, master headers and footers, landscape handout geometry, and remaining
+      picture effects including bi-level conversion (#488).
 
 ### Cloud storage integration
 

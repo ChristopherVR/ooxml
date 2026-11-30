@@ -134,6 +134,35 @@ async function exportPdf(
 }
 
 test.describe('vector PDF export', () => {
+	test('keeps web links and slide jumps on the linked text ranges', async ({ page }) => {
+		const { handler, createSlide } = await PptxHandler.create();
+		const first = createSlide('Blank').addText(
+			[
+				{ text: 'Read ' },
+				{ text: 'the website', style: { link: { url: 'https://example.com/pdf-range' } } },
+				{ text: ' or go to ' },
+				{ text: 'the next slide', style: { link: { slideIndex: 1 } } },
+			],
+			{ x: 40, y: 50, width: 800, height: 100 },
+		);
+		const next = createSlide('Blank').addText('Destination');
+		const path = join(await mkdtemp(join(tmpdir(), 'pdf-text-links-')), 'text-links.pptx');
+		await writeFile(path, new Uint8Array(await handler.save([first.build(), next.build()])));
+		await loadDeck(page, path);
+		await openBackstageExport(page);
+		const download = await downloadViaCard(page, PDF_CARD, 180_000);
+		const pdf = Buffer.from(await downloadBytes(download)).toString('latin1');
+		const links = pdf.match(/\/Subtype \/Link[^\r\n]+/gu) ?? [];
+		expect(links).toHaveLength(2);
+		expect(links[0]).toContain('/S /URI /URI (https://example.com/pdf-range)');
+		expect(links[1]).toMatch(/\/Dest \[\d+ 0 R \/XYZ 0 [\d.]+ null\]/u);
+		const rectangles = links.map((link) =>
+			/\/Rect \[([^\]]+)\]/u.exec(link)?.[1]?.split(' ').map(Number),
+		);
+		expect(rectangles[0]?.[0]).toBeLessThan(rectangles[0]?.[2] ?? 0);
+		expect(rectangles[0]?.[2]).toBeLessThan(rectangles[1]?.[0] ?? 0);
+	});
+
 	test('writes slide-sized pages with real text, one per slide', async ({ page }) => {
 		const facts = await deckFacts(EXPORT_DECK);
 		await loadDeck(page, EXPORT_DECK);

@@ -1,5 +1,6 @@
 import type { Rgba } from './pdf-svg-style';
 import type { PdfImageResource, PdfShading } from './pdf-vector';
+import type { PdfTextLink } from './pdf-text-links';
 
 /** Maps slide-local coordinates to the current PDF drawing space. */
 export type PdfSceneMatrix = readonly [number, number, number, number, number, number];
@@ -66,6 +67,7 @@ export interface TextItem extends ItemBase {
 	color: Rgba;
 	underline?: boolean;
 	strike?: boolean;
+	link?: PdfTextLink;
 	/** Selectable and searchable but not drawn: a picture of it is underneath. */
 	invisible?: boolean;
 }

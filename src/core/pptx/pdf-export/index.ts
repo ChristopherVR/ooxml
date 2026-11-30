@@ -4,10 +4,8 @@ import {
 	IDENTITY,
 	parseSvgMarkup,
 	pdfDataPictureResource,
-	PdfVectorPage,
 	staticPdfFonts,
 	staticPdfText,
-	wrapPdfText,
 	type PdfImageResource,
 	type StaticPdfFontOptions,
 } from '../../pdf/write';
@@ -16,7 +14,7 @@ import { buildFieldSubstitutionContext } from '../core/utils/field-context';
 import { flattenElementsDeep } from '../core/utils/flatten-elements';
 import { substituteFieldText } from '../core/utils/text-field-substitution';
 import { presentationPictures, type PptxPdfImageLoader } from './pictures';
-import { PDF_SLIDE_MARGIN, type PptxPdfLayout } from './page-layout';
+import type { PptxPdfLayout } from './page-layout';
 import { selectPptxPdfSlides, type PptxPdfSelection } from './selection';
 import { validatePptxPdfLayout, validatePptxPdfPageSize, writePptxPdfPages } from './write-pages';
 
@@ -57,7 +55,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				(element) => !element.hidden && matches(element),
 			),
 		);
-	const [{ SvgExporter }, chartPainter, tableStyler] = await Promise.all([
+	const [{ SvgExporter }, chartPainter, tableStyler, notesPainter] = await Promise.all([
 		import('../converter'),
 		hasElement(
 			(element) =>
@@ -69,6 +67,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 		hasElement((element) => element.type === 'table' && !!element.tableData?.tableStyleId)
 			? import('./table-style')
 			: undefined,
+		layout === 'notes' ? import('./notes-pages') : undefined,
 	]);
 	const fonts = staticPdfFonts(options);
 	const notes = new Set<string>();
@@ -108,11 +107,12 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 					}),
 					measureText: (text, style) => staticPdfText(text, style, fonts).width,
 					physicalTextSize: true,
+					hyperlinkColor: data.theme?.colorScheme?.hlink ?? data.themeColorMap?.hlink,
 					fieldText: (segment) =>
 						substituteFieldText(segment.text, segment.fieldType, fields, segment.style.language),
 					...(chartPainter && {
 						chartSvg: (element) => {
-							const markup = chartPainter.renderPdfChart(element, data.theme);
+							const markup = chartPainter.renderPdfChart(element, data.theme, fonts);
 							if (markup) notes.add('Chart layout and formatting can differ from PowerPoint.');
 							return markup;
 						},
@@ -154,34 +154,18 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 			for (const reason of reasons) reportOmitted('drawing', reason, index);
 			for (const note of renderedNotes) notes.add(note);
 		},
-		paintNotes(page, box, index) {
-			const slide = data.slides[index]!;
-			const continuations: PdfVectorPage[] = [];
-			if (!slide.notes) return continuations;
-			const style = { family: 'Calibri', size: 11 };
-			const width = Math.max(1, page.width - 2 * PDF_SLIDE_MARGIN);
-			const lines = wrapPdfText(
-				slide.notes,
-				width,
-				(text) => staticPdfText(text, style, fonts).width,
-			);
-			let sheet = page;
-			let y = box.y + box.height + 24;
-			for (const line of lines) {
-				if (y > sheet.height - PDF_SLIDE_MARGIN) {
-					sheet = new PdfVectorPage(page.width, page.height);
-					sheet.concat([1, 0, 0, -1, 0, sheet.height]);
-					continuations.push(sheet);
-					y = PDF_SLIDE_MARGIN + 11;
-				}
-				const text = staticPdfText(line, style, fonts);
-				text.paint(sheet, PDF_SLIDE_MARGIN, y);
-				if (text.missingGlyphs)
-					reportOmitted('notes', 'Some notes characters have no available font.', index);
-				y += 15;
-			}
-			return continuations;
-		},
+		...(notesPainter && {
+			paintNotes: (page, box, index) =>
+				notesPainter.paintPptxPdfNotes({
+					page,
+					slideBox: box,
+					slide: data.slides[index]!,
+					master: data.notesMaster,
+					fonts,
+					onMissingGlyphs: () =>
+						reportOmitted('notes', 'Some notes characters have no available font.', index),
+				}),
+		}),
 	});
 	const report: PptxPdfReport = {
 		pages: pages.length,
