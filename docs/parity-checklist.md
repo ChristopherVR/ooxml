@@ -514,8 +514,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       cached previews of linked OLE objects (#489, #490, #491).
 - [x] **P2** Compare headless export with Word on a pinned public DOCX sample. The comparison
       records page count, word sequences per line, and pixel differences (#492).
-- [ ] **P2** Record the public corpus reference PDFs on an isolated Word runner and compare
-      browser viewer output against the same reference set (#492).
+- [x] **P2** Open the pinned public DOCX sample through the browser viewer, measure Print Layout
+      page counts, and compare PDFs downloaded through File > Export with cached Word references
+      (#492).
+- [ ] **P2** Record the full public corpus reference set on an isolated Word runner. Run the
+      headless and viewer comparisons against those references before every release (#492).
 
 ### File format and preservation
 

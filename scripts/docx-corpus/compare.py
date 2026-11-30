@@ -97,6 +97,8 @@ def regressions(previous, current, tolerance):
             continue
         if abs(new["wordPages"] - new["outputPages"]) > abs(old["wordPages"] - old["outputPages"]):
             changes.append({"id": id_, "reason": "Page count moved farther from Word."})
+        if "viewerPages" in old and abs(new["wordPages"] - new["viewerPages"]) > abs(old["wordPages"] - old["viewerPages"]):
+            changes.append({"id": id_, "reason": "The viewer page count moved farther from Word."})
         for number, (before, after) in enumerate(zip(old["pages"], new["pages"]), 1):
             if before["sameSize"] and not after["sameSize"]:
                 changes.append({"id": id_, "page": number, "reason": "Page size differs from Word."})
@@ -129,6 +131,7 @@ def main():
     p.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     p.add_argument("--documents", type=Path, help="Render candidates from this DOCX cache.")
     p.add_argument("--fonts", type=Path, help="Manifest of TTF files for candidate exports.")
+    p.add_argument("--viewer-layout", action="store_true", help="Compare PDFs and Print Layout page counts from the browser pass.")
     p.add_argument("--baseline", type=Path)
     p.add_argument("--pixel-regression", type=float, default=0.001)
     p.add_argument("--timeout", type=int, default=120)
@@ -136,9 +139,13 @@ def main():
     args = p.parse_args()
     if args.limit is not None and args.limit < 1 or args.timeout < 1 or not 0 <= args.pixel_regression <= 1:
         p.error("Invalid document limit, timeout, or pixel tolerance.")
+    if args.viewer_layout and (args.documents or args.fonts):
+        p.error("The browser pass supplies the candidate PDFs and uses the fonts installed in the browser environment.")
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=HERE, text=True).strip()
     fingerprint = hashlib.sha256(args.manifest.read_bytes()).hexdigest()
     profile = {"dpi": DPI, "pixelTolerance": PIXEL_TOLERANCE, "renderer": fitz.VersionBind, "pillow": pillow_version, "fontsSha256": font_digest(args.fonts)}
+    if args.viewer_layout:
+        profile["candidateSource"] = "viewer"
     prior = json.loads(args.baseline.read_text(encoding="utf-8")) if args.baseline else None
     if prior and (prior["manifestSha256"] != fingerprint or prior["comparison"] != profile):
         p.error("The baseline uses a different corpus manifest or comparison profile.")
@@ -160,7 +167,13 @@ def main():
                      str(candidate), entry["sha256"], *([str(args.fonts)] if args.fonts else [])],
                     check=True, timeout=args.timeout, capture_output=True,
                 )
-            results[id_] = compare(reference, candidate) | {"referenceSha256": digest_file(reference)}
+            result = compare(reference, candidate) | {"referenceSha256": digest_file(reference)}
+            if args.viewer_layout:
+                pages = json.loads(candidate.with_suffix(".json").read_text(encoding="utf-8"))["pages"]
+                if type(pages) is not int or pages < 1:
+                    raise ValueError("The viewer recorded an invalid Print Layout page count.")
+                result.update(viewerPages=pages, sameViewerPageCount=pages == result["wordPages"])
+            results[id_] = result
         except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as error:
             results[id_] = {"error": str(error)}
             print(f"{id_}: {error}", file=sys.stderr)
@@ -178,11 +191,15 @@ def main():
         "regressions": changes,
         "results": results,
     }
+    if args.viewer_layout:
+        report["sameViewerPageCount"] = sum(entry["sameViewerPageCount"] for entry in successes)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(f'Compared {report["compared"]}/{report["total"]} documents. '
           f'{report["samePageCount"]} match Word\'s page count. '
           f'{report["sameLines"]} match line by line. {len(changes)} regressions.')
+    if args.viewer_layout:
+        print(f'{report["sameViewerPageCount"]} match Word\'s page count on screen.')
     return int(len(successes) != len(results) or bool(changes))
 
 

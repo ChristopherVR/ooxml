@@ -20,6 +20,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - name: Compare Word and ooxml PDFs
+        id: headless
         shell: pwsh
         env:
           OOXML_DOCX_CORPUS_CACHE: ${{ vars.OOXML_DOCX_CORPUS_CACHE }}
@@ -36,10 +37,42 @@ jobs:
           $output = Join-Path $env:RUNNER_TEMP "word-pdf-corpus-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           python scripts/docx-corpus/compare.py (Join-Path $cache 'references') $output word-pdf-corpus.json @options
           exit $LASTEXITCODE
+      - name: Compare exports from the Word viewer
+        if: ${{ !cancelled() && (steps.headless.outcome == 'success' || steps.headless.outcome == 'failure') }}
+        shell: pwsh
+        env:
+          OOXML_DOCX_CORPUS_CACHE: ${{ vars.OOXML_DOCX_CORPUS_CACHE }}
+        run: |
+          if (-not $env:OOXML_DOCX_CORPUS_CACHE) {
+            throw 'Set OOXML_DOCX_CORPUS_CACHE to the local Word PDF corpus cache.'
+          }
+          $env:OOXML_DOCX_CORPUS_VIEWER_OUTPUT = Join-Path $env:RUNNER_TEMP "word-viewer-corpus-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          bun run build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          bun run --cwd src/ui build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Push-Location viewers/docx
+          try {
+            bun x playwright install chromium
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            bun run test:browser public-corpus.spec.ts --workers=2
+            $browserExit = $LASTEXITCODE
+          } finally {
+            Pop-Location
+          }
+          $baseline = Join-Path $env:OOXML_DOCX_CORPUS_CACHE 'viewer-baseline.json'
+          $options = @('--viewer-layout')
+          if (Test-Path -LiteralPath $baseline) { $options += @('--baseline', $baseline) }
+          $references = Join-Path $env:OOXML_DOCX_CORPUS_CACHE 'references'
+          python scripts/docx-corpus/compare.py $references $env:OOXML_DOCX_CORPUS_VIEWER_OUTPUT word-viewer-corpus.json @options
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          exit $browserExit
       - name: Upload comparison report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: word-pdf-corpus-report
-          path: word-pdf-corpus.json
+          path: |
+            word-pdf-corpus.json
+            word-viewer-corpus.json
           retention-days: 90
