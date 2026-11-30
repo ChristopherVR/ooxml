@@ -66,6 +66,30 @@ it('paints charts in a deck loaded from its package', async () => {
 	expect(page.images).toEqual([]);
 });
 
+it('writes bookmarks from XML placeholders and resolves fields against the exported slide', async () => {
+	const deck = new Uint8Array(
+		await readFile(new URL('../__tests__/fixtures/e2e/header-footer-shows.pptx', import.meta.url)),
+	);
+	const data = await new PptxHandler().load(deck.buffer);
+	data.firstSlideNumber = 20;
+	const activeSlide = data.slides[2]!;
+	for (const element of activeSlide.elements) {
+		if (element.type === 'text' && element.placeholderType === 'title') {
+			element.rawXml = {
+				...element.rawXml,
+				'p:nvSpPr': { 'p:nvPr': { 'p:ph': { '@_type': 'title' } } },
+			};
+			delete element.placeholderType;
+		}
+	}
+	const pdf = await openPdf(
+		(await exportPptxPdf(data, { slides: [2], now: new Date(2025, 0, 3) })).bytes,
+	);
+	const text = (await pdf.page(0)).spans.map((span) => span.text);
+	expect(text).toEqual(expect.arrayContaining(['Gamma Slide', 'Fixture Footer', '22', '1/3/2025']));
+	expect(pdf.outline.map(({ title }) => title)).toEqual(['Gamma Slide']);
+});
+
 it('reports a video with no poster while keeping the rest of the slide', async () => {
 	const first = slide(1, 'Text beside the video');
 	first.elements.push({

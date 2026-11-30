@@ -1,5 +1,12 @@
 # Provenance
 
+## Shared PowerPoint text fields
+
+Source repository: ChristopherVR/ooxml, commit `0c043c48b9`.
+PowerPoint field-context and text substitution moved from `src/ui/src/pptx/render/` to
+`src/core/pptx/core/utils/`. The binding exports delegate to the same functions as the PDF
+exporter, which can supply a fixed render date.
+
 ## Shared number format sections
 
 Source repository: ChristopherVR/ooxml, commit `15f649139`.

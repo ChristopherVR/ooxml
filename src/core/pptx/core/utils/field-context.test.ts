@@ -1,4 +1,4 @@
-import type { PptxSlide } from 'ooxml-core/pptx';
+import type { PptxSlide } from '../types';
 import { describe, expect, it } from 'vitest';
 
 import {

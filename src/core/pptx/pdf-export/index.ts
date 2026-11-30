@@ -16,6 +16,8 @@ import {
 } from '../../pdf/write';
 import { SvgExporter } from '../converter';
 import type { PptxData, PptxSlide } from '../core/types';
+import { buildFieldSubstitutionContext, resolveSlideTitle } from '../core/utils/field-context';
+import { substituteFieldText } from '../core/utils/text-field-substitution';
 import {
 	createSlidePage,
 	PDF_SLIDE_MARGIN,
@@ -69,17 +71,6 @@ function selectedSlides(data: PptxData, options: PptxPdfOptions) {
 	);
 }
 
-function title(slide: PptxSlide, index: number): string {
-	for (const element of slide.elements)
-		if (
-			'text' in element &&
-			(element.placeholderType === 'title' || element.placeholderType === 'ctrTitle') &&
-			element.text?.trim()
-		)
-			return element.text.trim();
-	return slide.name?.trim() || `Slide ${index + 1}`;
-}
-
 /** Writes selectable text and vector slides, notes or handouts without a browser. */
 export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}) {
 	const layout = options.layout ?? 'slides';
@@ -96,6 +87,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 	const destinations = new Map<number, PdfDestination>();
 	const links: { slide: PptxSlide; page: PdfVectorPage; box: SlideBox }[] = [];
 	const images = new Map<string, PdfImageResource>();
+	const now = options.now ?? new Date();
 	const reportOmitted = (kind: string, reason: string, index: number) => {
 		const key = `${kind}\u0000${reason}`;
 		const entry = omitted.get(key) ?? { kind, reason, slides: [] };
@@ -111,6 +103,13 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 			const index = selected[start + slot]!;
 			const slide = data.slides[index]!;
 			const box = boxes[slot]!;
+			const fields = buildFieldSubstitutionContext({
+				slide,
+				headerFooter: data.headerFooter,
+				customProperties: data.customProperties,
+				firstSlideNumber: data.firstSlideNumber,
+				now,
+			});
 			destinations.set(index, { page, x: box.x, y: page.height - box.y });
 			const svg = await parseSvgMarkup(
 				SvgExporter.exportSlide(slide, data.width, data.height, {
@@ -119,6 +118,8 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 					}),
 					measureText: (text, style) => staticPdfText(text, style, fonts).width,
 					physicalTextSize: true,
+					fieldText: (segment) =>
+						substituteFieldText(segment.text, segment.fieldType, fields, segment.style.language),
 					onPlaceholder: (kind) => reportOmitted(kind, 'Only a placeholder was available.', index),
 				}),
 			);
@@ -197,7 +198,10 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 		}
 	}
 	const outline = [...destinations].map(([index, dest]) => ({
-		title: title(data.slides[index]!, index),
+		title:
+			resolveSlideTitle(data.slides[index]) ||
+			data.slides[index]?.name?.trim() ||
+			`Slide ${index + 1}`,
 		dest,
 	}));
 	const level = pdfALevel(pages);

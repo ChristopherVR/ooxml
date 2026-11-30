@@ -10,6 +10,7 @@
 
 import type { PptxElement } from '../core/types/elements';
 import type { PptxSlide, PptxData } from '../core/types/presentation';
+import type { TextSegment } from '../core/types/text';
 import { wrapSvgImageCrop } from './svg-image-crop';
 import { buildImageEffectsFilter } from './svg-image-effects';
 import { svgBulletSegments } from './svg-bullet-markers';
@@ -50,6 +51,8 @@ export interface SvgExportOptions {
 	measureText?: SvgTextMeasurer;
 	/** Convert text box font sizes from points to CSS pixels for a physical-size export. */
 	physicalTextSize?: boolean;
+	/** Resolve an authored text field using the context of this slide. */
+	fieldText?: (segment: TextSegment) => string;
 	/** Reports any element whose drawing falls back to a placeholder. */
 	onPlaceholder?: (kind: PptxElement['type']) => void;
 }
@@ -92,6 +95,7 @@ function resolveDefaults(opts?: SvgExportOptions) {
 		defaultFontSize: opts?.defaultFontSize ?? 18,
 		measureText: opts?.measureText,
 		physicalTextSize: opts?.physicalTextSize === true,
+		fieldText: opts?.fieldText,
 		onPlaceholder: opts?.onPlaceholder,
 	};
 }
@@ -165,8 +169,9 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 	if (el.type !== 'text' && el.type !== 'shape' && el.type !== 'connector') {
 		return '';
 	}
-	const text = el.text;
-	if (!text) {
+	const text = el.text ?? '';
+	const fieldText = defaults.fieldText;
+	if (!text && (!fieldText || !el.textSegments?.length)) {
 		return '';
 	}
 
@@ -183,7 +188,11 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 	const top = defaults.physicalTextSize ? (style?.bodyInsetTop ?? 0) : 0;
 	const lineSpacing = fitted ? 1 - (style.autoFitLineSpacingReduction ?? 0) : 1;
 	const renderedSegments = el.textSegments?.length
-		? el.textSegments
+		? fieldText
+			? el.textSegments.map((segment) =>
+					segment.fieldType ? { ...segment, text: fieldText(segment) } : segment,
+				)
+			: el.textSegments
 		: [{ text, style: style ?? {} }];
 	const segments = svgTextLines(
 		svgCapsSegments(
