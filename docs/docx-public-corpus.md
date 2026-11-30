@@ -20,7 +20,7 @@ The Strict OOXML case `tdf116410.docx` currently fails at load. Both paths check
 3. Install `python -m pip install -r scripts/docx-corpus/requirements.txt` in the comparison environment. Keep the browser and installed fonts consistent across runs.
 4. To supply TrueType fonts to the headless exporter, add `<cache>/fonts.json`. Each entry has a `file` path relative to the manifest, a `family`, and optional `bold` and `italic` flags. Use the same font files as Word where their licences permit embedding.
 
-Keep the DOCX cache and reference and candidate PDFs outside version control. SuperDoc's ODC-BY licence covers its metadata. The individual public documents have separate licensing terms. LibreOffice fixture provenance is preserved in the manifest.
+Keep local corpus files outside the public ooxml checkout. Store the release inputs and Word reference PDFs in the approved private cache. Keep candidate PDFs in temporary run output. SuperDoc's ODC-BY licence covers its metadata. The individual public documents have separate licensing terms. LibreOffice fixture provenance is preserved in the manifest.
 
 ## Run the comparison
 
@@ -59,7 +59,7 @@ When `OOXML_DOCX_CORPUS_VIEWER_OUTPUT` is unset, the browser spec runs one commi
 
 Each successful release batch calls **Word PDF corpus** at the published commit on GitHub-hosted Windows. The job reads `documents/`, `references/` and `release-baseline.json` from the private repository named by `OOXML_DOCX_CORPUS_CACHE_REPOSITORY`. The `word-corpus-read` environment holds `OOXML_DOCX_CORPUS_READ_KEY`, a read-only deploy key for that repository.
 
-Measure the release baseline on the same hosted Windows image used for the browser check. The private cache retains the original desktop comparison as `desktop-baseline.json` for reference. Both baselines use the same Word PDFs.
+Measure the release baseline on the same hosted Windows image used for the browser check. The private cache retains the original desktop comparison as `desktop-baseline.json` for reference. The initial desktop and hosted runs used the same Word PDFs.
 
 The workflow uploads the two JSON reports. A separate job advances both baselines together once both comparisons pass. Its `word-corpus-write` environment holds `OOXML_DOCX_CORPUS_WRITE_KEY`, a write-enabled deploy key for the same private repository. Restrict both environments to the `main` branch. The public workflow artifacts contain only JSON statistics. A failing corpus check leaves the accepted baseline and the published packages available.
 
