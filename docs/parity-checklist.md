@@ -1660,6 +1660,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 ### Ribbon
 
 - [x] **P1** Insert WordArt creates editable text with a preset from the WordArt Styles gallery.
+- [x] **P1** Insert > Text Box opens a focused, empty inline editor in all five bindings
+      (`e2e/pptx/ribbon-insert-migration.spec.ts`).
+- [ ] **P1** Desktop PowerPoint also lets users draw the text box on the slide. The viewer places it
+      automatically.
 - [x] **P1** The phone Insert sheet opens WordArt, Icons, Symbol, Slide Zoom, Section Zoom and
       Summary Zoom in all five bindings. Cancel returns to the sheet and a successful insert
       closes it. Shapes preserves the preset picked on the phone.
