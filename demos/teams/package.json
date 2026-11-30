@@ -8,7 +8,7 @@
 		"ooxml-core": "*"
 	},
 	"devDependencies": {
-		"@types/node": "^26.6.6",
+		"@types/node": "^26.6.11",
 		"emf-converter": "5.0.1",
 		"vite": "^8.3.8"
 	}
