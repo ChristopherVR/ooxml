@@ -39,7 +39,21 @@ interface PreparedSvg {
 	images: Map<string, PdfImageResource>;
 }
 
+type DrawingSource = 'svg' | 'emf';
+
 const DATA_URL = /^data:([\w.+-]+\/[\w.+-]+)?((?:;[\w-]+=[^;,]*)*)(;base64)?,(.*)$/s;
+const PNG_IEND = [0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82];
+
+/** GDI+ can pad PNG data in EMF records to four bytes after IEND. */
+function stripEmfPngPadding(bytes: Uint8Array, mime: string): Uint8Array {
+	if (mime !== 'image/png' || bytes.length % 4 !== 0) return bytes;
+	let end = bytes.length;
+	while (end > bytes.length - 3 && bytes[end - 1] === 0) end--;
+	return end < bytes.length &&
+		PNG_IEND.every((byte, index) => bytes[end - PNG_IEND.length + index] === byte)
+		? bytes.subarray(0, end)
+		: bytes;
+}
 
 /** The first family of a CSS font stack, unquoted: the name supplied fonts are matched by. */
 function firstFamily(stack: string): string {
@@ -115,7 +129,7 @@ export class DocxPdfDrawings {
 				idPrefix: 'docx-emf-',
 			});
 			if (!markup || markup.length > 4 * 1024 * 1024) return false;
-			const prepared = await this.#parse(markup);
+			const prepared = await this.#parse(markup, 'emf');
 			if (typeof prepared === 'string') return false;
 			this.#metafiles.set(partName, prepared);
 			return true;
@@ -140,7 +154,7 @@ export class DocxPdfDrawings {
 		return true;
 	}
 
-	async #parse(markup: string): Promise<PreparedSvg | string> {
+	async #parse(markup: string, source: DrawingSource = 'svg'): Promise<PreparedSvg | string> {
 		const svg = await parseSvgMarkup(markup);
 		if (!svg) return 'The drawing could not be read.';
 		for (const node of [svg, ...descendantElements(svg)])
@@ -148,7 +162,7 @@ export class DocxPdfDrawings {
 				node.setAttribute('font-family', firstFamily(node.getAttribute('font-family')!));
 		const images = new Map<string, PdfImageResource>();
 		for (const href of collectSvgImages(svg)) {
-			const image = await this.#dataImage(href);
+			const image = await this.#dataImage(href, source);
 			if (image) images.set(href, image);
 		}
 		try {
@@ -163,14 +177,16 @@ export class DocxPdfDrawings {
 	}
 
 	/** A picture embedded in the SVG as a data URL; nothing else is ever fetched. */
-	async #dataImage(href: string): Promise<PdfImageResource | undefined> {
+	async #dataImage(href: string, source: DrawingSource): Promise<PdfImageResource | undefined> {
 		const match = DATA_URL.exec(href);
 		if (!match?.[3] || typeof atob === 'undefined') return undefined;
 		try {
 			const binary = atob(match[4]!.trim());
 			const bytes = new Uint8Array(binary.length);
 			for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
-			return (await this.pictures.decode(bytes, match[1] ?? '')) ?? undefined;
+			const mime = match[1] ?? '';
+			const picture = source === 'emf' ? stripEmfPngPadding(bytes, mime) : bytes;
+			return (await this.pictures.decode(picture, mime)) ?? undefined;
 		} catch {
 			return undefined;
 		}

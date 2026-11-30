@@ -100,6 +100,21 @@ describe('exportDocxPdf', () => {
 		expect(report.omitted).toEqual([]);
 	});
 
+	it('keeps the vectors, text and embedded bitmap of an EMF+ dual picture (#491)', async () => {
+		const { model } = await issueDocument('picture-emf');
+		const emf = await readFile(
+			new URL('./__fixtures__/word-issues/emf-plus-dual-table.emf', import.meta.url),
+		);
+		const media = new Map([['word/media/image1.emf', emf]]);
+		const { bytes, report } = await exportDocxPdf(model, { measurer, media });
+		const { raw, content, text } = inspect(bytes);
+		expect(text).toContain('Units sold');
+		expect(text).toContain('128');
+		expect(content).toContain('0.27451 0.509804 0.705882 rg');
+		expect(raw).toContain('/Subtype /Image /Width 10 /Height 10');
+		expect(report.omitted).toEqual([]);
+	});
+
 	it('paints the cached EMF preview of a linked OLE object (#491)', async () => {
 		const { media } = await issueDocument('picture-emf');
 		const preview = media?.get('word/media/image1.emf');
