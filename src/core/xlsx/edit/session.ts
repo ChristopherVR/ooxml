@@ -206,7 +206,7 @@ export function createEditSession(
 			current.ranges.push(...(info.ranges ?? []));
 		}
 		// A structural edit the engine can follow needs the graph of the workbook before it.
-		if (outer && info.calc) calculator.beforeStructural();
+		if (outer && info.calc && info.calc.kind !== 'filter') calculator.beforeStructural();
 		open = current;
 		const mark = current.step.entries.length;
 		const befores = scopes.map((scope) => captureScope(workbook, scope));

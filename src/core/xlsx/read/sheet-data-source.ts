@@ -18,6 +18,11 @@ export interface SplitSheetData {
 	 * read whole.
 	 */
 	rows: Iterable<XmlElement>;
+	/**
+	 * Raw inner XML of `<sheetData>` when unprefixed and free of comments/CDATA/declarations,
+	 * eligible for the zero-allocation streaming charCode scanner.
+	 */
+	rawData?: string;
 }
 
 const ROOT = /^\uFEFF?(?:\s*<\?[^]*?\?>)?\s*<([A-Za-z_][\w.:-]*)((?:\s[^>]*)?)>/;

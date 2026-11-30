@@ -25,6 +25,8 @@ export interface FormulaNode {
 	 */
 	dynamicDeps: Area[];
 	volatile: boolean;
+	/** Uses SUBTOTAL or AGGREGATE, which depend on filtered/hidden rows. */
+	filterDependent?: boolean;
 	/** Uses a function this engine does not implement. */
 	unsupported: boolean;
 	/** Keep the value loaded from the file (unsupported or unparsable formulas). */
@@ -56,6 +58,7 @@ interface DepContext {
 	/** Inside a reference argument whose cells are not read as a whole. */
 	dynamic: number;
 	volatile: boolean;
+	filterDependent: boolean;
 	unsupported: boolean;
 	depth: number;
 }
@@ -142,6 +145,7 @@ function visit(node: FormulaAst, c: DepContext): void {
 			const spec = getFunction(node.name);
 			const configured = !spec?.provider || c.host.providers?.[spec.provider] !== undefined;
 			if (spec?.volatile && configured) c.volatile = true;
+			if (node.name === 'SUBTOTAL' || node.name === 'AGGREGATE') c.filterDependent = true;
 			if ((!spec || !configured) && !isLocalOrDefined(node.rawName, c)) c.unsupported = true;
 			const reference = spec !== undefined && REFERENCE_ARGUMENT.has(node.name);
 			node.args.forEach((arg, i) => {
@@ -217,7 +221,13 @@ export function analyze(
 	sheet: number,
 	row: number,
 	col: number,
-): { deps: Area[]; dynamicDeps: Area[]; volatile: boolean; unsupported: boolean } {
+): {
+	deps: Area[];
+	dynamicDeps: Area[];
+	volatile: boolean;
+	filterDependent: boolean;
+	unsupported: boolean;
+} {
 	const c: DepContext = {
 		host,
 		sheet,
@@ -227,6 +237,7 @@ export function analyze(
 		dynamicDeps: [],
 		dynamic: 0,
 		volatile: false,
+		filterDependent: false,
 		unsupported: false,
 		depth: 0,
 	};
@@ -235,6 +246,7 @@ export function analyze(
 		deps: c.deps,
 		dynamicDeps: c.dynamicDeps,
 		volatile: c.volatile,
+		filterDependent: c.filterDependent,
 		unsupported: c.unsupported,
 	};
 }

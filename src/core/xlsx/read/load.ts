@@ -10,7 +10,7 @@ import { readPivotTables } from '../pivot/read';
 import { readSlicers, settleSlicers } from '../slicer/read';
 import { parsePersons } from './comments';
 import { resolveLoadLimits, type XlsxLoadLimits } from './limits';
-import { CONTENT_TYPES, SourceIndex, readZipParts } from './package';
+import { CONTENT_TYPES, SourceIndex, readZipPackage } from './package';
 import { parseDynamicArrayMetadata } from './metadata';
 import { RICH_PARTS } from '../rich-values';
 import { parseSharedStrings } from './shared-strings';
@@ -55,8 +55,8 @@ export async function loadXlsx(
 	options: LoadXlsxOptions = {},
 ): Promise<Workbook> {
 	const limits = resolveLoadLimits(options.limits);
-	const parts = await readZipParts(input, limits);
-	const source = new SourceIndex(parts);
+	const { parts, archive } = await readZipPackage(input, limits);
+	const source = new SourceIndex(parts, archive);
 	const workbookPart = source.workbookPart();
 	if (!workbookPart) throw new Error('XLSX package has no workbook part (xl/workbook.xml)');
 	const workbookXml = source.text(workbookPart) ?? '';
@@ -142,7 +142,7 @@ export async function loadXlsx(
 		activeSheet: Math.min(Math.max(0, book.activeTab), Math.max(0, sheets.length - 1)),
 		date1904: book.date1904,
 		properties,
-		source: { parts },
+		source: archive ? { parts, archive } : { parts },
 		format: MACRO_TYPES.has(contentType) ? 'xlsm' : 'xlsx',
 		warnings,
 	};

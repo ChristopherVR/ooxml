@@ -18,12 +18,29 @@ export function encodeEscapes(text: string): string {
 }
 
 const INVALID_XML = new RegExp(`[${CONTROL}]`, 'g');
-const NEEDS_TEXT_ESCAPE = new RegExp(`[${CONTROL}&<>]`);
-const NEEDS_ATTR_ESCAPE = new RegExp(`[${CONTROL}&<>"\r\n\t]`);
+function needsTextEscape(text: string): boolean {
+	for (let i = 0; i < text.length; i++) {
+		const c = text.charCodeAt(i);
+		if (c === 38 /* & */ || c === 60 /* < */ || c === 62 /* > */) return true;
+		if (c < 32 && c !== 9 && c !== 10 && c !== 13) return true;
+		if (c >= 0xfffe) return true;
+	}
+	return false;
+}
+
+function needsAttrEscape(text: string): boolean {
+	for (let i = 0; i < text.length; i++) {
+		const c = text.charCodeAt(i);
+		if (c < 32 || c === 34 /* " */ || c === 38 /* & */ || c === 60 /* < */ || c === 62 /* > */)
+			return true;
+		if (c >= 0xfffe) return true;
+	}
+	return false;
+}
 
 /** Escapes element text; characters XML cannot carry are dropped. */
 export const escapeText = (text: string): string =>
-	NEEDS_TEXT_ESCAPE.test(text)
+	needsTextEscape(text)
 		? text
 				.replace(INVALID_XML, '')
 				.replace(/&/g, '&amp;')
@@ -33,7 +50,7 @@ export const escapeText = (text: string): string =>
 
 /** Escapes an attribute value (including newlines and tabs, which would be normalised). */
 export const escapeAttr = (text: string): string =>
-	NEEDS_ATTR_ESCAPE.test(text)
+	needsAttrEscape(text)
 		? text
 				.replace(INVALID_XML, '')
 				.replace(/&/g, '&amp;')

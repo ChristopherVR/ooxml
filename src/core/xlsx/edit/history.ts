@@ -119,7 +119,8 @@ export interface HistoryEntry {
  */
 export type CalcHint =
 	| { kind: 'shift'; sheet: number; shift: { axis: 'row' | 'col'; at: number; count: number } }
-	| { kind: 'rename'; from: string; to: string };
+	| { kind: 'rename'; from: string; to: string }
+	| { kind: 'filter'; sheet: number };
 
 /**
  * What a step did to the sheet's structure. `true` changed rows, columns or sheets: views rebuild

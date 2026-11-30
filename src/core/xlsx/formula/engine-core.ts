@@ -126,6 +126,31 @@ export abstract class EngineCore extends EngineHost {
 			}
 			return;
 		}
+		const cachedOrder = this.fullOrder;
+		if (!full && cachedOrder) {
+			const components = this.orderedDirtyComponents(dirty, cachedOrder);
+			if (components) {
+				this.pending = new Set(dirty);
+				this.dynamicCycleHits = new Set();
+				try {
+					for (let i = 0; i < components.length; i++) {
+						const component = components[i]!;
+						const first = component.nodes[0] as FormulaNode;
+						if (component.cyclic) {
+							const iterate = this.workbook.iterate;
+							if (iterate) this.iterateGroup(component.nodes, iterate);
+							else for (const node of component.nodes) this.markCycle(node);
+						} else if (this.pending.has(first)) {
+							this.computeFrom(first);
+						}
+					}
+				} finally {
+					this.pending = undefined;
+					this.passCache.clear();
+				}
+				return;
+			}
+		}
 		// For small incremental recalculations when the full ColumnIndex is not built, index only
 		// the dirty nodes instead of scanning and sorting every formula in the workbook.
 		const columns =
@@ -167,6 +192,52 @@ export abstract class EngineCore extends EngineHost {
 			this.pending = undefined;
 			this.passCache.clear();
 		}
+	}
+
+	/**
+	 * Orders a dirty subset directly from a valid cached `fullOrder`, skipping Tarjan SCC and
+	 * `ColumnIndex` work completely while preserving cyclic component grouping.
+	 */
+	private orderedDirtyComponents(
+		dirty: Set<FormulaNode>,
+		order: {
+			components: { nodes: FormulaNode[]; cyclic: boolean }[];
+			ranks: Map<FormulaNode, number>;
+		},
+	): { nodes: FormulaNode[]; cyclic: boolean }[] | undefined {
+		const { components, ranks } = order;
+		if (dirty.size * 4 >= components.length) {
+			// Verify every dirty node is covered by the cached order, then scan components linearly.
+			for (const node of dirty) {
+				if (!ranks.has(node)) return undefined;
+			}
+			const out: { nodes: FormulaNode[]; cyclic: boolean }[] = [];
+			for (let i = 0; i < components.length; i++) {
+				const comp = components[i]!;
+				if (comp.nodes.length === 1) {
+					if (dirty.has(comp.nodes[0]!)) out.push(comp);
+				} else if (comp.nodes.some((n) => dirty.has(n))) {
+					out.push(comp);
+				}
+			}
+			return out;
+		}
+		const rankList: number[] = [];
+		for (const node of dirty) {
+			const rank = ranks.get(node);
+			if (rank === undefined) return undefined;
+			rankList.push(rank);
+		}
+		rankList.sort((a, b) => a - b);
+		const out: { nodes: FormulaNode[]; cyclic: boolean }[] = [];
+		let prev = -1;
+		for (let i = 0; i < rankList.length; i++) {
+			const rank = rankList[i]!;
+			if (rank === prev) continue;
+			prev = rank;
+			out.push(components[rank]!);
+		}
+		return out;
 	}
 
 	/**

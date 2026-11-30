@@ -4,6 +4,7 @@ import {
 	buildContentTypesXml,
 	buildRelationshipsXml,
 	relationshipsPartFor,
+	writeZipIncrementalSync,
 	type RelationshipInput,
 } from '../../opc/index';
 import { CONTENT_TYPES, type SourceIndex } from '../read/package';
@@ -168,6 +169,59 @@ export class PackageWriter {
 	}
 
 	async build(): Promise<Uint8Array> {
+		if (this.finishers.length > 0) {
+			return this.buildWithJsZip();
+		}
+		return this.buildFast();
+	}
+
+	private buildFast(): Uint8Array {
+		const contentTypes = this.contentTypesXml();
+		const names = [...this.parts.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+		const base = this.source?.archive ?? null;
+		const updates = new Map<string, Uint8Array | string>();
+		let deletes: Set<string> | undefined;
+
+		if (base) {
+			deletes = new Set<string>();
+			for (let i = 0; i < base.order.length; i++) {
+				const name = base.order[i]!;
+				if (name === '[Content_Types].xml') {
+					updates.set(name, contentTypes);
+					continue;
+				}
+				if (!this.parts.has(name)) {
+					deletes.add(name);
+					continue;
+				}
+				const entry = base.entries.get(name);
+				if (entry && !entry.directory && this.verbatim.get(name) === name) {
+					// Untouched carried entry: copy raw compressed bytes and CRC-32 verbatim.
+					continue;
+				}
+				updates.set(name, this.parts.get(name) ?? '');
+			}
+			if (!base.entries.has('[Content_Types].xml')) {
+				updates.set('[Content_Types].xml', contentTypes);
+			}
+			for (let i = 0; i < names.length; i++) {
+				const name = names[i]!;
+				if (!base.entries.has(name)) {
+					updates.set(name, this.parts.get(name) ?? '');
+				}
+			}
+			return writeZipIncrementalSync(base, updates, deletes, { level: 3 });
+		}
+
+		updates.set('[Content_Types].xml', contentTypes);
+		for (let i = 0; i < names.length; i++) {
+			const name = names[i]!;
+			updates.set(name, this.parts.get(name) ?? '');
+		}
+		return writeZipIncrementalSync(null, updates, undefined, { level: 3 });
+	}
+
+	private async buildWithJsZip(): Promise<Uint8Array> {
 		const zip = new JSZip();
 		const date = new Date(Date.UTC(1980, 0, 1));
 		const options = { date, createFolders: false } as const;

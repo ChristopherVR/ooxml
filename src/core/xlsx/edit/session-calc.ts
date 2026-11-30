@@ -11,6 +11,8 @@ type Position = { sheet: number; row: number; col: number };
 
 /** Sheet parts that no formula reads, so editing them alone never triggers a full recalculation. */
 const NON_CALC_PARTS = new Set<string>([
+	'autoFilter',
+	'sortState',
 	'comments',
 	'ignoredErrors',
 	'conditionalFormats',
@@ -46,6 +48,7 @@ const isStructural = (step: HistoryStep): boolean =>
 function hintFor(step: HistoryStep, mode: 'apply' | 'undo' | 'redo'): CalcHint | undefined {
 	const hint = step.calc;
 	if (!hint) return undefined;
+	if (hint.kind === 'filter') return hint;
 	if (hint.kind === 'rename')
 		return mode === 'undo' ? { kind: 'rename', from: hint.to, to: hint.from } : hint;
 	// Undoing a delete brings back references the graph no longer has: that rebuilds.
@@ -84,7 +87,7 @@ export class SessionCalculator {
 		if (calcModeOf(this.workbook) === 'manual') {
 			this.workbook.valuesStale = true;
 			// The graph follows a structural edit only while it matches the workbook.
-			if (hint && !this.staleGraph && !this.dirty.length) {
+			if (hint && hint.kind !== 'filter' && !this.staleGraph && !this.dirty.length) {
 				this.guard(() => this.follow(hint));
 				return;
 			}
@@ -95,8 +98,12 @@ export class SessionCalculator {
 		}
 		if (hint && !this.staleGraph) {
 			this.guard(() => {
-				this.follow(hint);
-				this.calc.recalculateFrom(touchedCells(step));
+				if (hint.kind === 'filter') {
+					this.calc.recalculateFilterDependents(hint.sheet);
+				} else {
+					this.follow(hint);
+					this.calc.recalculateFrom(touchedCells(step));
+				}
 				this.calculated = settingsOf(this.workbook);
 				this.settle();
 			});
@@ -118,7 +125,7 @@ export class SessionCalculator {
 		this.recalc(structural, () => cells);
 	}
 
-	private follow(hint: CalcHint): void {
+	private follow(hint: Exclude<CalcHint, { kind: 'filter' }>): void {
 		if (hint.kind === 'shift') this.calc.shiftCells(hint.sheet, hint.shift);
 		else this.calc.renameSheet(hint.from, hint.to);
 	}

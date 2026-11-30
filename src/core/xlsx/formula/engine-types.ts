@@ -42,6 +42,8 @@ export interface CalcEngine {
 	recalculateAll(): void;
 	/** Recalculates the formulas that depend on the changed cells (and volatile formulas). */
 	recalculateFrom(changes: CellPosition[]): void;
+	/** Recalculates only SUBTOTAL / AGGREGATE formulas affected by row filter/visibility changes. */
+	recalculateFilterDependents(sheet?: number): void;
 	/** Evaluates an ad hoc formula at a position (status bar, conditional formats, validation). */
 	evaluate(formula: string, at: CellPosition): CellValue;
 	/** Forgets the dependency graph (after structural edits); the next recalculation rebuilds it. */

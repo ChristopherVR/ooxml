@@ -5,6 +5,7 @@ import { createConditionalFormatEvaluator } from '../layout/cf-evaluator';
 import type { Cell, SortCondition, SortState, Worksheet } from '../model';
 import { type EditContext, sheetAt } from './context';
 import { isSpilledCell, translateFormula } from './deps';
+import type { EditScope, SheetPart } from './history';
 import { cellRange } from './range-math';
 import { compareProbes, probeCell, type Probe, type SortKey, type SortOptions } from './sort-keys';
 
@@ -239,10 +240,19 @@ export function sortRange(
 	const sheet = sheetAt(ctx.workbook, s);
 	const r = normalizeRange(range);
 	const resolved = resolveSortOptions(ctx, s, keys, options);
+	const parts: SheetPart[] = ['sortState'];
+	if (sheet.autoFilter) parts.push('autoFilter');
+	if (sheet.tables.some((t) => rangesIntersect(t.range, r))) parts.push('tables');
+	if (sheet.comments.length) parts.push('comments');
+	if (sheet.hyperlinks.length) parts.push('hyperlinks');
+	const scopes: EditScope[] = [
+		{ kind: 'cells', sheet: s, ranges: [r] },
+		{ kind: 'parts', sheet: s, parts },
+	];
 	ctx.run(
 		'Sort',
 		'cells',
-		[{ kind: 'sheet', sheet: s }],
+		scopes,
 		() => {
 			sortRows(sheet, r, keys, hasHeader, resolved);
 			recordSortState(sheet, r, sortStateOf(r, keys, hasHeader, options));

@@ -49,6 +49,41 @@ interface CollectOptions {
 }
 
 /**
+ * Visits every numeric value of aggregate-function arguments without allocating an intermediate
+ * array (see {@link collectNumbers} for Excel's coercion rules).
+ */
+export function streamNumbers(
+	ctx: CallContext,
+	args: Value[],
+	visit: (n: number) => void,
+	options: CollectOptions = {},
+): void {
+	const includeAll = options.includeAll === true;
+	const ignoreErrors = options.ignoreErrors === true;
+	for (let i = 0; i < args.length; i++) {
+		ctx.forEach(args[i]!, (value, kind) => {
+			if (typeof value === 'number') {
+				visit(value);
+				return;
+			}
+			if (isError(value)) {
+				if (ignoreErrors) return;
+				throw new ErrorSignal(value);
+			}
+			if (kind === 'direct') {
+				if (value === null) visit(0);
+				else visit(toNumber(value));
+				return;
+			}
+			if (includeAll) {
+				if (typeof value === 'boolean') visit(value ? 1 : 0);
+				else if (typeof value === 'string') visit(0);
+			}
+		});
+	}
+}
+
+/**
  * The numbers of aggregate-function arguments with Excel's rules: direct arguments coerce text
  * and logicals; references and arrays contribute numbers only (unless `includeAll`).
  */
@@ -58,27 +93,7 @@ export function collectNumbers(
 	options: CollectOptions = {},
 ): number[] {
 	const out: number[] = [];
-	for (const arg of args) {
-		ctx.forEach(arg, (value, kind) => {
-			if (typeof value === 'number') {
-				out.push(value);
-				return;
-			}
-			if (isError(value)) {
-				if (options.ignoreErrors) return;
-				throw new ErrorSignal(value);
-			}
-			if (kind === 'direct') {
-				if (value === null) out.push(0);
-				else out.push(toNumber(value));
-				return;
-			}
-			if (options.includeAll) {
-				if (typeof value === 'boolean') out.push(value ? 1 : 0);
-				else if (typeof value === 'string') out.push(0);
-			}
-		});
-	}
+	streamNumbers(ctx, args, (n) => out.push(n), options);
 	return out;
 }
 

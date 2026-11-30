@@ -28,7 +28,7 @@ export interface CellContext {
 }
 
 /** A dynamic-array anchor read from the file, with the spill range Excel recorded. */
-interface DynamicAnchor {
+export interface DynamicAnchor {
 	row: number;
 	col: number;
 	range: CellRange;
@@ -253,7 +253,7 @@ export function sheetDataReader(ctx: CellContext, sheet: Worksheet) {
  * Cells Excel saved inside a dynamic array's spill range hold cached results, not user data:
  * they are marked as spilled so the calc engine can spill over them again.
  */
-function markSpills(sheet: Worksheet, anchors: readonly DynamicAnchor[]): void {
+export function markSpills(sheet: Worksheet, anchors: readonly DynamicAnchor[]): void {
 	for (const anchor of anchors) {
 		const { start, end } = anchor.range;
 		// Visit only populated rows and cells: a ref such as A1:XFD1048576 must not cost a million rows.

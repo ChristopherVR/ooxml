@@ -1,17 +1,26 @@
 import type JSZip from 'jszip';
 import {
 	RELATIONSHIP_TYPES,
+	ZipLimitError,
 	contentTypeForPart,
+	indexZipArchive,
+	inflateZipEntry,
 	parseContentTypes,
 	parseRelationships,
 	relationshipsPartFor,
 	resolvePartPath,
 	type ContentTypes,
 	type Relationship,
+	type ZipArchiveIndex,
 	openZip,
 } from '../../opc/index';
 import { chartPointBudget } from '../../chart/point-limit';
-import { type XlsxLoadLimits, resolveLoadLimits, zipLimitsFor } from './limits';
+import {
+	type XlsxLoadLimits,
+	isWorkbookTooLargeError,
+	resolveLoadLimits,
+	zipLimitsFor,
+} from './limits';
 
 /** Content types of the SpreadsheetML parts the reader and writer know. */
 export const CONTENT_TYPES = {
@@ -49,7 +58,10 @@ export class SourceIndex {
 	/** Pays for the blank slots of every chart view of this package. */
 	readonly chartPoints = chartPointBudget();
 
-	constructor(readonly parts: ReadonlyMap<string, Uint8Array>) {
+	constructor(
+		readonly parts: ReadonlyMap<string, Uint8Array>,
+		readonly archive?: ZipArchiveIndex,
+	) {
 		for (const name of parts.keys()) this.lowerNames.set(name.toLowerCase(), name);
 		this.contentTypes = parseContentTypes(this.text('[Content_Types].xml'));
 	}
@@ -135,6 +147,59 @@ export async function openPackage(
 	});
 }
 
+export interface ZipPackageData {
+	parts: Map<string, Uint8Array>;
+	archive?: ZipArchiveIndex;
+}
+
+/**
+ * Unzips a package into raw parts and (when supported) retains its {@link ZipArchiveIndex} so
+ * `saveXlsx` can pass unchanged carried entries through without re-inflating/re-deflating them.
+ * Falls back cleanly to JSZip for ZIP64, multidisk, or unsupported archives.
+ */
+export async function readZipPackage(
+	input: Uint8Array | ArrayBuffer,
+	limits: XlsxLoadLimits = {},
+): Promise<ZipPackageData> {
+	const resolved = resolveLoadLimits(limits);
+	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+	const zipOpts = {
+		...zipLimitsFor(resolved),
+		createOpenError: (cause: unknown) =>
+			new Error(
+				`Not a valid XLSX package: ${cause instanceof Error ? cause.message : String(cause)}`,
+				{ cause },
+			),
+	};
+	const archive = indexZipArchive(bytes, zipOpts);
+	if (archive) {
+		const parts = new Map<string, Uint8Array>();
+		let alreadyRead = 0;
+		for (let i = 0; i < archive.order.length; i++) {
+			const name = archive.order[i]!;
+			const entry = archive.entries.get(name);
+			if (!entry || entry.directory) continue;
+			let inflated: Uint8Array;
+			try {
+				inflated = inflateZipEntry(entry, { limits: zipOpts, alreadyRead });
+			} catch (error) {
+				if (error instanceof ZipLimitError || isWorkbookTooLargeError(error)) throw error;
+				throw zipOpts.createOpenError(error);
+			}
+			alreadyRead += inflated.byteLength;
+			parts.set(name.replace(/^\//, ''), inflated);
+		}
+		return { parts, archive };
+	}
+	const zip = await openPackage(input, resolved);
+	const parts = new Map<string, Uint8Array>();
+	for (const entry of Object.values(zip.files)) {
+		if (entry.dir) continue;
+		parts.set(entry.name.replace(/^\//, ''), await entry.async('uint8array'));
+	}
+	return { parts };
+}
+
 /**
  * Unzips a package into raw parts, enforcing the size and part-count limits (see
  * {@link XlsxLoadLimits}). Declared sizes give a cheap early reject; the real guard
@@ -144,11 +209,5 @@ export async function readZipParts(
 	input: Uint8Array | ArrayBuffer,
 	limits: XlsxLoadLimits = {},
 ): Promise<Map<string, Uint8Array>> {
-	const zip = await openPackage(input, resolveLoadLimits(limits));
-	const parts = new Map<string, Uint8Array>();
-	for (const entry of Object.values(zip.files)) {
-		if (entry.dir) continue;
-		parts.set(entry.name.replace(/^\//, ''), await entry.async('uint8array'));
-	}
-	return parts;
+	return (await readZipPackage(input, limits)).parts;
 }

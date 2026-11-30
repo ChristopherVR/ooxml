@@ -10,8 +10,8 @@ import {
 	type Scalar,
 	type Value,
 } from '../values';
-import { criteriaLiftWork, criteriaPairs, liftCriteria, matchingValues } from './criteria';
-import { collectNumbers, int, spec, withLiftWork } from './helpers';
+import { aggregateMatchingCells, criteriaLiftWork, criteriaPairs, liftCriteria } from './criteria';
+import { int, spec, streamNumbers, withLiftWork } from './helpers';
 import * as S from './stats-core';
 import type { FunctionSpec } from './types';
 import { isFilteredRow } from '../../filter-rows';
@@ -145,7 +145,16 @@ export const SUM_FUNCTIONS: FunctionSpec[] = [
 		'Adds its arguments.',
 		0,
 		255,
-		(args, ctx) => S.sum(collectNumbers(ctx, args)),
+		(args, ctx) => {
+			let total = 0;
+			let largest = 0;
+			streamNumbers(ctx, args, (v) => {
+				total += v;
+				const abs = Math.abs(v);
+				if (abs > largest) largest = abs;
+			});
+			return total !== 0 && Math.abs(total) <= largest * 1e-15 ? 0 : total;
+		},
 		['any'],
 	),
 	spec(
@@ -157,8 +166,13 @@ export const SUM_FUNCTIONS: FunctionSpec[] = [
 		255,
 		(args, ctx) => {
 			// With no numbers at all PRODUCT is 0, not the empty product 1.
-			const nums = collectNumbers(ctx, args);
-			return nums.length ? nums.reduce((a, b) => a * b, 1) : 0;
+			let prod = 1;
+			let count = 0;
+			streamNumbers(ctx, args, (v) => {
+				prod *= v;
+				count++;
+			});
+			return count ? prod : 0;
 		},
 		['any'],
 	),
@@ -169,7 +183,13 @@ export const SUM_FUNCTIONS: FunctionSpec[] = [
 		'The sum of the squares of the arguments.',
 		1,
 		255,
-		(args, ctx) => collectNumbers(ctx, args).reduce((a, b) => a + b * b, 0),
+		(args, ctx) => {
+			let total = 0;
+			streamNumbers(ctx, args, (v) => {
+				total += v * v;
+			});
+			return total;
+		},
 		['any'],
 	),
 	spec(
@@ -223,7 +243,7 @@ export const SUM_FUNCTIONS: FunctionSpec[] = [
 			3,
 			(args, ctx) => {
 				const pairs = [{ range: args[0] ?? null, criteria: args[1] ?? null }];
-				return S.sum(numbersOf(matchingValues(ctx, pairs, args[2] ?? undefined, false)));
+				return aggregateMatchingCells(ctx, pairs, args[2] ?? undefined, false, 'sum');
 			},
 			['any', 'value', 'any'],
 		),
@@ -237,7 +257,7 @@ export const SUM_FUNCTIONS: FunctionSpec[] = [
 		255,
 		(args, ctx) =>
 			liftCriteria(ctx, criteriaPairs(args, 1), (pairs) =>
-				S.sum(numbersOf(matchingValues(ctx, pairs, args[0] ?? null, true))),
+				aggregateMatchingCells(ctx, pairs, args[0] ?? null, true, 'sum'),
 			),
 		['any'],
 	),

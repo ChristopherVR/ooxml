@@ -1141,6 +1141,8 @@ export interface Workbook {
 /** Raw parts of the loaded package, keyed by part name (no leading slash). */
 export interface SourcePackage {
 	parts: Map<string, Uint8Array>;
+	/** Indexed source ZIP archive for verbatim raw passthrough on save (absent on ZIP64 fallback). */
+	archive?: import('../opc/index').ZipArchiveIndex;
 }
 
 export type {

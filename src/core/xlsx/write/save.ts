@@ -56,7 +56,9 @@ export async function saveXlsx(workbook: Workbook): Promise<Uint8Array> {
 	const xpath = pendingXPath(workbook);
 	if (xpath) await xpath;
 	if (!workbook.sheets.length) throw new Error('A workbook needs at least one sheet');
-	const source = workbook.source ? new SourceIndex(workbook.source.parts) : undefined;
+	const source = workbook.source
+		? new SourceIndex(workbook.source.parts, workbook.source.archive)
+		: undefined;
 	const writer = new PackageWriter(source);
 	if (workbook.sheets.some((sheet) => sheet.drawings.some((drawing) => drawing.kind === 'ink'))) {
 		writer.inkml = await import('#inkml-runtime');

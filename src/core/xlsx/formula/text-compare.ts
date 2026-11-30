@@ -54,9 +54,15 @@ const EXPANSIONS: ReadonlyMap<string, string> = new Map([
 	['ﬆ', 'st'],
 ]);
 
-const PRINTABLE_ASCII = /^[\x20-\x7e]*$/;
 const MARK = /\p{M}/u;
 const SYMBOLIC = /[\p{P}\p{S}\p{Z}\p{C}]/u;
+
+function isAllAscii(text: string): boolean {
+	for (let i = 0; i < text.length; i++) {
+		if (text.charCodeAt(i) >= 0x80) return false;
+	}
+	return true;
+}
 
 /** Folded code units outside ASCII, as met: at most one entry per code unit. */
 const FOLDED = new Map<string, string>();
@@ -80,7 +86,7 @@ export function foldChar(ch: string): string {
 
 /** {@link foldChar} applied to every code unit: what character-by-character matching compares. */
 export function foldText(text: string): string {
-	if (PRINTABLE_ASCII.test(text)) return text.toLowerCase();
+	if (isAllAscii(text)) return text.toLowerCase();
 	let out = '';
 	for (let i = 0; i < text.length; i++) out += foldChar(text[i] as string);
 	return out;
@@ -101,7 +107,7 @@ function linguisticForm(text: string): string {
  * hashing (criteria indexes, UNIQUE).
  */
 export function textKey(text: string): string {
-	return PRINTABLE_ASCII.test(text) ? text.toLowerCase() : linguisticForm(text);
+	return isAllAscii(text) ? text.toLowerCase() : linguisticForm(text);
 }
 
 /** The letter a full-width form or a katakana stands for, which sorts with it. */

@@ -18,6 +18,10 @@ import { attrs, encodeEscapes, escapeText, num } from './xml-out';
 /** Excel's longest cell text. */
 const MAX_CELL_TEXT = 32_767;
 
+/** Precomputed column labels for columns 0..1023 (`A`..`AMJ`) to avoid per-cell division loops. */
+const COL_LABELS: readonly string[] = Array.from({ length: 1024 }, (_, c) => columnLabel(c));
+const colLabel = (col: number): string => (col < 1024 ? COL_LABELS[col]! : columnLabel(col));
+
 export interface CellWriteContext {
 	strings: SharedStringTable;
 	styleCount: number;
@@ -67,10 +71,44 @@ function cellXml(
 	hasFormulas: boolean,
 	dataTable?: DataTable,
 ): string {
+	// Fast path for plain value cells (numbers and plain shared strings) with no formula,
+	// forced header/formula, dataTable, spill marker, or metadata.
+	if (
+		!hasHeaders &&
+		!hasFormulas &&
+		!dataTable &&
+		source.formula === undefined &&
+		!isSpilledCell(source) &&
+		source.cellMetadata === undefined &&
+		source.valueMetadata === undefined &&
+		source.inCellPicture === undefined
+	) {
+		const raw = source.value;
+		const sid = source.styleId;
+		const s = sid && sid > 0 && sid < ctx.styleCount ? sid : undefined;
+		const colStr = colLabel(col);
+		if (typeof raw === 'number' && Number.isFinite(raw)) {
+			const valStr = Object.is(raw, -0) ? '0' : String(raw);
+			return s !== undefined
+				? `<c r="${colStr}${rowNum}" s="${s}"><v>${valStr}</v></c>`
+				: `<c r="${colStr}${rowNum}"><v>${valStr}</v></c>`;
+		}
+		if (
+			typeof raw === 'string' &&
+			raw.length <= MAX_CELL_TEXT &&
+			source.richText === undefined &&
+			source.phonetic === undefined
+		) {
+			const id = ctx.strings.id(raw);
+			return s !== undefined
+				? `<c r="${colStr}${rowNum}" s="${s}" t="s"><v>${id}</v></c>`
+				: `<c r="${colStr}${rowNum}" t="s"><v>${id}</v></c>`;
+		}
+	}
 	const key = hasHeaders || hasFormulas ? `${row}:${col}` : '';
 	const forced = hasFormulas ? ctx.formulas?.get(key) : undefined;
 	const cell: Cell = forced ? { ...source, formula: forced } : source;
-	const r = `${columnLabel(col)}${rowNum}`;
+	const r = `${colLabel(col)}${rowNum}`;
 	const s = styleAttr(ctx, cell.styleId);
 	if (hasHeaders) {
 		const header = ctx.headerText.get(key);

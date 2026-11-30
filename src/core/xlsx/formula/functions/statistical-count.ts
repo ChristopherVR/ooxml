@@ -1,10 +1,9 @@
 // COUNT, COUNTA, COUNTBLANK, COUNTIF and COUNTIFS.
 import { parseNumberText } from '../text-number';
-import { RefValue, type Value } from '../values';
+import { ERR, fail, RefValue, type Value } from '../values';
 import type { CallContext } from '../context';
-import { criteriaLiftWork, criteriaPairs, liftCriteria, matchingCells } from './criteria';
-import { collectNumbers, makeCriteria, scalar, spec } from './helpers';
-import * as S from './stats-core';
+import { aggregateMatchingCells, criteriaLiftWork, criteriaPairs, liftCriteria } from './criteria';
+import { makeCriteria, scalar, spec, streamNumbers } from './helpers';
 import type { FunctionSpec } from './types';
 
 const C = 'Statistical';
@@ -62,8 +61,7 @@ function countBlank(ctx: CallContext, value: Value): number {
 function countIf(ctx: CallContext, range: Value, criteria: Value): number {
 	if (range instanceof RefValue && range.areas.length === 1) {
 		// One area: read through the shared (cached) criteria path, blanks past the used part counted.
-		const found = matchingCells(ctx, [{ range, criteria }], undefined, false);
-		return found.values.length + found.blankTail;
+		return aggregateMatchingCells(ctx, [{ range, criteria }], undefined, false, 'count');
 	}
 	const test = makeCriteria(scalar(criteria));
 	if (!(range instanceof RefValue)) {
@@ -134,10 +132,9 @@ export const COUNT_FUNCTIONS: FunctionSpec[] = [
 		2,
 		254,
 		(args, ctx) =>
-			liftCriteria(ctx, criteriaPairs(args, 0), (pairs) => {
-				const found = matchingCells(ctx, pairs, undefined, true);
-				return found.values.length + found.blankTail;
-			}),
+			liftCriteria(ctx, criteriaPairs(args, 0), (pairs) =>
+				aggregateMatchingCells(ctx, pairs, undefined, true, 'count'),
+			),
 		['any'],
 	),
 	spec(
@@ -147,7 +144,20 @@ export const COUNT_FUNCTIONS: FunctionSpec[] = [
 		'The arithmetic mean.',
 		1,
 		255,
-		(args, ctx) => S.mean(collectNumbers(ctx, args)),
+		(args, ctx) => {
+			let total = 0;
+			let largest = 0;
+			let n = 0;
+			streamNumbers(ctx, args, (v) => {
+				total += v;
+				const abs = Math.abs(v);
+				if (abs > largest) largest = abs;
+				n++;
+			});
+			if (n === 0) fail(ERR.DIV0);
+			const snapped = total !== 0 && Math.abs(total) <= largest * 1e-15 ? 0 : total;
+			return snapped / n;
+		},
 		['any'],
 	),
 ];

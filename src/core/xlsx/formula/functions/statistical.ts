@@ -1,9 +1,10 @@
 import { FORECAST_ETS_FUNCTIONS } from './forecast-ets';
 import { REGRESSION_FUNCTIONS } from './regression';
 import { HYPOTHESIS_TESTS } from './hypothesis-tests';
-import { ERR, fail, type Scalar } from '../values';
-import { criteriaLiftWork, criteriaPairs, liftCriteria, matchingValues } from './criteria';
-import { all, collectNumbers, num, spec, withLiftWork } from './helpers';
+import { ERR, fail, type Value } from '../values';
+import type { CallContext } from '../context';
+import { aggregateMatchingCells, criteriaLiftWork, criteriaPairs, liftCriteria } from './criteria';
+import { collectNumbers, num, spec, streamNumbers, withLiftWork } from './helpers';
 import { STATISTICAL_MORE } from './statistical-more';
 import * as S from './stats-core';
 import type { FunctionSpec } from './types';
@@ -12,10 +13,20 @@ import { COUNT_FUNCTIONS } from './statistical-count';
 
 const C = 'Statistical';
 
-const numbersOf = (values: Scalar[]): number[] =>
-	values.filter((v): v is number => typeof v === 'number');
-
-const extreme = S.extreme;
+function streamExtreme(ctx: CallContext, args: Value[], max: boolean, includeAll: boolean): number {
+	let best = max ? -Infinity : Infinity;
+	let hasNum = false;
+	streamNumbers(
+		ctx,
+		args,
+		(v) => {
+			if (!hasNum || (max ? v > best : v < best)) best = v;
+			hasNum = true;
+		},
+		includeAll ? { includeAll: true } : undefined,
+	);
+	return hasNum ? best : 0;
+}
 
 export const STATISTICAL_FUNCTIONS: FunctionSpec[] = [
 	...REGRESSION_FUNCTIONS,
@@ -31,7 +42,25 @@ export const STATISTICAL_FUNCTIONS: FunctionSpec[] = [
 		'The mean counting text as 0 and logicals.',
 		1,
 		255,
-		(args, ctx) => S.mean(all(ctx, args)),
+		(args, ctx) => {
+			let total = 0;
+			let largest = 0;
+			let n = 0;
+			streamNumbers(
+				ctx,
+				args,
+				(v) => {
+					total += v;
+					const abs = Math.abs(v);
+					if (abs > largest) largest = abs;
+					n++;
+				},
+				{ includeAll: true },
+			);
+			if (n === 0) fail(ERR.DIV0);
+			const snapped = total !== 0 && Math.abs(total) <= largest * 1e-15 ? 0 : total;
+			return snapped / n;
+		},
 		['any'],
 	),
 	withLiftWork(
@@ -44,15 +73,12 @@ export const STATISTICAL_FUNCTIONS: FunctionSpec[] = [
 			2,
 			3,
 			(args, ctx) =>
-				S.mean(
-					numbersOf(
-						matchingValues(
-							ctx,
-							[{ range: args[0] ?? null, criteria: args[1] ?? null }],
-							args[2] ?? undefined,
-							false,
-						),
-					),
+				aggregateMatchingCells(
+					ctx,
+					[{ range: args[0] ?? null, criteria: args[1] ?? null }],
+					args[2] ?? undefined,
+					false,
+					'average',
 				),
 			['any', 'value', 'any'],
 		),
@@ -66,7 +92,7 @@ export const STATISTICAL_FUNCTIONS: FunctionSpec[] = [
 		255,
 		(args, ctx) =>
 			liftCriteria(ctx, criteriaPairs(args, 1), (pairs) =>
-				S.mean(numbersOf(matchingValues(ctx, pairs, args[0] ?? null, true))),
+				aggregateMatchingCells(ctx, pairs, args[0] ?? null, true, 'average'),
 			),
 		['any'],
 	),
@@ -77,7 +103,7 @@ export const STATISTICAL_FUNCTIONS: FunctionSpec[] = [
 		'The largest value.',
 		1,
 		255,
-		(args, ctx) => extreme(collectNumbers(ctx, args), true),
+		(args, ctx) => streamExtreme(ctx, args, true, false),
 		['any'],
 	),
 	spec(
@@ -87,7 +113,7 @@ export const STATISTICAL_FUNCTIONS: FunctionSpec[] = [
 		'The smallest value.',
 		1,
 		255,
-		(args, ctx) => extreme(collectNumbers(ctx, args), false),
+		(args, ctx) => streamExtreme(ctx, args, false, false),
 		['any'],
 	),
 	spec(
@@ -97,7 +123,7 @@ export const STATISTICAL_FUNCTIONS: FunctionSpec[] = [
 		'The largest value counting logicals and text.',
 		1,
 		255,
-		(args, ctx) => extreme(all(ctx, args), true),
+		(args, ctx) => streamExtreme(ctx, args, true, true),
 		['any'],
 	),
 	spec(
@@ -107,7 +133,7 @@ export const STATISTICAL_FUNCTIONS: FunctionSpec[] = [
 		'The smallest value counting logicals and text.',
 		1,
 		255,
-		(args, ctx) => extreme(all(ctx, args), false),
+		(args, ctx) => streamExtreme(ctx, args, false, true),
 		['any'],
 	),
 	spec(
@@ -119,7 +145,7 @@ export const STATISTICAL_FUNCTIONS: FunctionSpec[] = [
 		255,
 		(args, ctx) =>
 			liftCriteria(ctx, criteriaPairs(args, 1), (pairs) =>
-				extreme(numbersOf(matchingValues(ctx, pairs, args[0] ?? null, true)), true),
+				aggregateMatchingCells(ctx, pairs, args[0] ?? null, true, 'max'),
 			),
 		['any'],
 	),
@@ -132,7 +158,7 @@ export const STATISTICAL_FUNCTIONS: FunctionSpec[] = [
 		255,
 		(args, ctx) =>
 			liftCriteria(ctx, criteriaPairs(args, 1), (pairs) =>
-				extreme(numbersOf(matchingValues(ctx, pairs, args[0] ?? null, true)), false),
+				aggregateMatchingCells(ctx, pairs, args[0] ?? null, true, 'min'),
 			),
 		['any'],
 	),

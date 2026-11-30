@@ -43,6 +43,7 @@ export abstract class EngineHost implements EvalHost {
 	protected reverseIndex: ReverseIndex | undefined;
 	protected footprintIndex: AreaIndex<FormulaNode> | undefined;
 	protected readonly volatileSet = new Set<FormulaNode>();
+	protected readonly filterDependentSet = new Set<FormulaNode>();
 	protected fullOrder: FormulaOrder | undefined;
 	protected readonly passCache = new PassCache({
 		// Iteration keeps changing what a read returns, so nothing is kept while it runs.
@@ -157,10 +158,20 @@ export abstract class EngineHost implements EvalHost {
 	): void {
 		const ws = this.workbook.sheets[sheet];
 		if (!ws) return;
+		const pending = this.pending;
 		forEachCellInRange(ws, range, (cell, row, col) => {
-			if (this.pending) this.ensureComputed(sheet, row, col, cell);
-			const value = this.dynamicCycleHit ? 0 : (ws.rows.get(row)?.get(col)?.value ?? null);
-			this.dynamicCycleHit = false;
+			let value: Scalar;
+			if (pending && (cell.formula !== undefined || isSpilledCell(cell))) {
+				this.ensureComputed(sheet, row, col, cell);
+				if (this.dynamicCycleHit) {
+					this.dynamicCycleHit = false;
+					value = 0;
+				} else {
+					value = ws.rows.get(row)?.get(col)?.value ?? null;
+				}
+			} else {
+				value = cell.value;
+			}
 			if (value !== null) visit(value, row, col);
 		});
 	}
@@ -238,6 +249,7 @@ export abstract class EngineHost implements EvalHost {
 		} else if (cell.legacyFormula) node.legacy = true;
 		if (node.ast) Object.assign(node, analyze(node.ast, this, sheet, row, col));
 		if (node.volatile) this.volatileSet.add(node);
+		if (node.filterDependent) this.filterDependentSet.add(node);
 		node.keepCached = initial && (!node.ast || node.unsupported) && cell.value !== null;
 		let map = this.nodes.get(sheet);
 		if (!map) this.nodes.set(sheet, (map = new Map()));
@@ -262,6 +274,7 @@ export abstract class EngineHost implements EvalHost {
 		}
 		this.nodes.get(node.sheet)?.delete(cellKey(node.row, node.col));
 		this.volatileSet.delete(node);
+		this.filterDependentSet.delete(node);
 		if (this.footprints.delete(node)) this.footprintIndex = undefined;
 	}
 

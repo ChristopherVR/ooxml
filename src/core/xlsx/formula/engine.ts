@@ -85,6 +85,7 @@ class Engine extends EngineStructure implements CalcEngine {
 		this.nodes.clear();
 		this.footprints.clear();
 		this.volatileSet.clear();
+		this.filterDependentSet.clear();
 		this.graphChanged();
 		this.built = false;
 	}
@@ -100,6 +101,7 @@ class Engine extends EngineStructure implements CalcEngine {
 		this.nodes.clear();
 		this.footprints.clear();
 		this.volatileSet.clear();
+		this.filterDependentSet.clear();
 		this.footprintIndex = undefined;
 		this.prepared = undefined;
 		return new GraphPreparation(this.workbook, (s, row, col, cell) =>
@@ -229,6 +231,44 @@ class Engine extends EngineStructure implements CalcEngine {
 		this.runWithin(seeds, false);
 	}
 
+	recalculateFilterDependents(sheet?: number): void {
+		this.begin();
+		const seeds = new Set<FormulaNode>();
+		if (this.fresh && !this.needsFull) {
+			this.fresh = false;
+			if (!this.built) this.build();
+			if (!this.trustsStoredValues([], seeds)) {
+				this.recalculateAll();
+				return;
+			}
+		} else if (!this.built || this.needsFull) {
+			this.recalculateAll();
+			return;
+		}
+		this.takeStructuralSeeds(seeds);
+		if (this.filterDependentSet.size) {
+			for (const node of this.filterDependentSet) {
+				if (
+					sheet === undefined ||
+					node.sheet === sheet ||
+					node.deps.some((d) => d.sheet === sheet) ||
+					node.dynamicDeps.some((d) => d.sheet === sheet) ||
+					node.volatile
+				) {
+					seeds.add(node);
+				}
+			}
+		}
+		if (!seeds.size && !this.released.length) return;
+		const changed = this.released;
+		this.released = [];
+		if (changed.length) {
+			const reverse = this.reverse();
+			for (const area of changed) reverse.dependents(area.sheet, area.range, seeds);
+		}
+		if (seeds.size) this.runWithin(seeds, false);
+	}
+
 	private begin(): void {
 		this.stopped = undefined;
 		this.limits.begin();
@@ -249,28 +289,33 @@ class Engine extends EngineStructure implements CalcEngine {
 	}
 
 	/**
-	 * Whether the stored results can stand for a fresh graph: apart from the changed cells, every
-	 * formula has legacy or CSE array semantics (none can spill). Collects the formulas stored
-	 * without a value into `missing`.
+	 * Whether the stored results can stand for a fresh graph. Dynamic-array formulas that already
+	 * have an adopted stored spill and a non-null cached value stand just like legacy formulas;
+	 * dynamic-array anchors without a stored spill (or with null cached value) that are not
+	 * overwritten by `changes` require a full recalculation.
 	 */
 	protected trustsStoredValues(changes: CellPosition[], missing: Set<FormulaNode>): boolean {
 		const prepared = this.prepared;
 		this.prepared = undefined;
-		if (!prepared) return false;
+		if (!prepared || this.workbook.fullCalcOnLoad) return false;
 		const current = (node: FormulaNode): boolean =>
 			this.nodes.get(node.sheet)?.get(cellKey(node.row, node.col)) === node;
-		// Only a formula that can spill needs the changed cells looked up; most workbooks have none,
-		// and a bulk write changes far more cells than there are formulas.
 		const dynamic = prepared.dynamic.filter(current);
 		if (dynamic.length) {
-			const changed = new Map<number, Set<number>>();
-			for (const c of changes) {
-				let keys = changed.get(c.sheet);
-				if (!keys) changed.set(c.sheet, (keys = new Set()));
-				keys.add(cellKey(c.row, c.col));
-			}
-			for (const node of dynamic)
+			let changed: Map<number, Set<number>> | undefined;
+			for (const node of dynamic) {
+				const cell = this.workbook.sheets[node.sheet]?.rows.get(node.row)?.get(node.col);
+				if (node.spill && cell && cell.value !== null) continue;
+				if (!changed) {
+					changed = new Map<number, Set<number>>();
+					for (const c of changes) {
+						let keys = changed.get(c.sheet);
+						if (!keys) changed.set(c.sheet, (keys = new Set()));
+						keys.add(cellKey(c.row, c.col));
+					}
+				}
 				if (!changed.get(node.sheet)?.has(cellKey(node.row, node.col))) return false;
+			}
 		}
 		for (const node of prepared.unvalued) {
 			const cell = this.workbook.sheets[node.sheet]?.rows.get(node.row)?.get(node.col);
@@ -302,6 +347,7 @@ class Engine extends EngineStructure implements CalcEngine {
 		this.nodes.clear();
 		this.footprints.clear();
 		this.volatileSet.clear();
+		this.filterDependentSet.clear();
 		this.graphChanged();
 		this.built = false;
 		this.needsFull = true;

@@ -116,7 +116,27 @@ export function stripFuturePrefixes(formula: string): string {
 	return fromStoredParameters(fromStoredSyntax(plain));
 }
 
-const STORED_SYNTAX_HINT = /[#@]|\.(?:[A-Za-z_\[\\]|[^\x00-\x7F])/;
+function hasStoredSyntaxHint(formula: string): boolean {
+	const len = formula.length;
+	for (let i = 0; i < len; i++) {
+		const c = formula.charCodeAt(i);
+		if (c === 35 /* # */ || c === 64 /* @ */) return true;
+		if (c === 46 /* . */ && i + 1 < len) {
+			const next = formula.charCodeAt(i + 1);
+			if (
+				(next >= 65 && next <= 90) ||
+				(next >= 97 && next <= 122) ||
+				next === 95 ||
+				next === 91 ||
+				next === 92 ||
+				next >= 0x80
+			) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
 
 /**
  * Adds `_xlfn.` prefixes to post-2007 functions and `_xlpm.` to LET and LAMBDA names, as Excel
@@ -124,9 +144,21 @@ const STORED_SYNTAX_HINT = /[#@]|\.(?:[A-Za-z_\[\\]|[^\x00-\x7F])/;
  * `SINGLE(x)`.
  */
 export function addFuturePrefixes(formula: string): string {
-	if (!formula.includes('(') && !STORED_SYNTAX_HINT.test(formula)) return formula;
-	const stored = toStoredParameters(toStoredSyntax(formula));
-	if (!stored.includes('(')) return stored;
+	const hasOpen = formula.includes('(');
+	const hasSyntax = hasStoredSyntaxHint(formula);
+	if (!hasOpen && !hasSyntax) return formula;
+	let stored = hasSyntax ? toStoredSyntax(formula) : formula;
+	if (!hasOpen && !stored.includes('(')) return stored;
+	let needsParams = false;
+	const prefixed = rewrite(stored, (token, nextIsOpen) => {
+		if (!nextIsOpen) return undefined;
+		const upper = token.toUpperCase();
+		if (upper === 'LET' || upper === 'LAMBDA') needsParams = true;
+		if (!FUTURE_FUNCTIONS.has(upper)) return undefined;
+		return WORKSHEET_PREFIXED.has(upper) ? `_xlfn._xlws.${token}` : `_xlfn.${token}`;
+	});
+	if (!needsParams) return prefixed;
+	stored = toStoredParameters(stored);
 	return rewrite(stored, (token, nextIsOpen) => {
 		if (!nextIsOpen) return undefined;
 		const upper = token.toUpperCase();

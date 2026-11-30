@@ -3,6 +3,7 @@ import { displayText } from '../display-text';
 import { getCell } from '../cells';
 import type { AutoFilter, AutoFilterColumn, FilterCriteria, Worksheet } from '../model';
 import { type EditContext, sheetAt } from './context';
+import type { EditScope, SheetPart } from './history';
 import { compileAutoFilter, setRowFiltered, type FilterEvalOptions } from '../filter-rows';
 import { createConditionalFormatEvaluator } from '../layout/cf-evaluator';
 import { applyTableFilter, tableFilterBounds } from '../slicer/table-filter';
@@ -91,7 +92,9 @@ export function setAutoFilter(ctx: EditContext, s: number, range: CellRange | un
 			if (r) sheet.autoFilter = { range: r };
 			else Reflect.deleteProperty(sheet, 'autoFilter');
 		},
-		{ sheet: s, structural: old ? true : 'layout' },
+		old
+			? { sheet: s, structural: 'layout', calc: { kind: 'filter', sheet: s } }
+			: { sheet: s, structural: 'layout' },
 	);
 }
 
@@ -162,7 +165,7 @@ export function setColumnCriteria(
 				}
 				applyTableFilter(ctx.workbook, sheet, table);
 			},
-			{ sheet: s, structural: true },
+			{ sheet: s, structural: 'layout', calc: { kind: 'filter', sheet: s } },
 		);
 		return;
 	}
@@ -189,7 +192,7 @@ export function setColumnCriteria(
 			sheet.autoFilter = next;
 			applyFilter(ctx, sheet, next);
 		},
-		{ sheet: s, structural: true },
+		{ sheet: s, structural: 'layout', calc: { kind: 'filter', sheet: s } },
 	);
 }
 
@@ -210,7 +213,9 @@ export function reapplyFilter(ctx: EditContext, s: number, at?: CellAddress): vo
 			if (saved) reapplySavedSort(ctx, s, saved);
 			if (filter) applyFilter(ctx, sheet, filter);
 		},
-		{ sheet: s, structural: true },
+		saved
+			? { sheet: s, structural: true }
+			: { sheet: s, structural: 'layout', calc: { kind: 'filter', sheet: s } },
 	);
 }
 
@@ -228,10 +233,15 @@ export function sortByColumn(ctx: EditContext, s: number, col: number, descendin
 	const range = target.totals
 		? { start: target.range.start, end: { ...target.range.end, row: target.range.end.row - 1 } }
 		: target.range;
+	const parts: SheetPart[] = [];
+	if (sheet.comments.length) parts.push('comments');
+	if (sheet.hyperlinks.length) parts.push('hyperlinks');
+	const scopes: EditScope[] = [{ kind: 'cells', sheet: s, ranges: [range] }];
+	if (parts.length) scopes.push({ kind: 'parts', sheet: s, parts });
 	ctx.run(
 		descending ? 'Sort Z to A' : 'Sort A to Z',
 		'cells',
-		[{ kind: 'sheet', sheet: s }],
+		scopes,
 		() => sortRows(sheet, range, [{ col, descending }], target.header),
 		{ sheet: s, ranges: [range] },
 	);

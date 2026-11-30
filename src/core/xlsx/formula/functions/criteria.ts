@@ -14,7 +14,17 @@ import {
 	type Scalar,
 	type Value,
 } from '../values';
-import { equalityKey, positionsOf } from './criteria-index';
+import {
+	equalityKey,
+	forEachIntersectTwo,
+	intersectSortedLists,
+	numericBounds,
+	numericIndexOf,
+	parseNumericComparison,
+	positionsOf,
+	targetPrefixOf,
+	type NumericIndex,
+} from './criteria-index';
 import { makeCriteria, scalar } from './helpers';
 import { CELL_TEST_WORK, linearScanWork } from './scan-work';
 
@@ -51,6 +61,8 @@ export interface Matches {
 	/** Matching cells past the sheet's used part: all blank, so they are counted without reading. */
 	blankTail: number;
 }
+
+export type CriteriaAggregate = 'sum' | 'count' | 'average' | 'max' | 'min';
 
 function areaOf(value: RefValue): Area {
 	const area = value.areas[0];
@@ -118,6 +130,377 @@ function shapedMatrices(
 	return { matrices, total, block: rows * cols };
 }
 
+interface Plan {
+	readonly kind: 'empty' | 'eq' | 'numeric' | 'scan';
+	readonly eqLists?: readonly (readonly number[])[];
+	readonly numIndex?: NumericIndex;
+	readonly numLo?: number;
+	readonly numHi?: number;
+	readonly uncoveredIndices: readonly number[];
+	readonly hasAnyIndexed: boolean;
+}
+
+/**
+ * Plans candidate generation across all criteria pairs:
+ * 1. Collects ALL indexed equality posting lists (marking those criteria as already satisfied).
+ * 2. When no equality list is available, collects sorted numeric range bounds (combining bounds
+ *    on the same range block and picking the narrowest slice).
+ * 3. Falls back to full block scan when no index is ready yet.
+ */
+function planCandidates(pairs: readonly CriteriaPair[], matrices: readonly Matrix[]): Plan {
+	const first = matrices[0] as Matrix;
+	const pairCount = pairs.length;
+	const covered = new Uint8Array(pairCount);
+	const eqLists: (readonly number[])[] = [];
+	let hasAnyIndexed = false;
+
+	for (let i = 0; i < pairCount; i++) {
+		const m = matrices[i] as Matrix;
+		if (!(pairs[i]?.range instanceof RefValue) || m.cols !== first.cols) continue;
+		const key = equalityKey(scalar(pairs[i]?.criteria));
+		if (key === undefined) continue;
+		const found = positionsOf(m, key);
+		if (found === undefined) continue;
+		covered[i] = 1;
+		hasAnyIndexed = true;
+		if (found.length === 0) {
+			return { kind: 'empty', uncoveredIndices: [], hasAnyIndexed: true };
+		}
+		eqLists.push(found);
+	}
+
+	if (eqLists.length > 0) {
+		const uncoveredIndices: number[] = [];
+		for (let i = 0; i < pairCount; i++) if (!covered[i]) uncoveredIndices.push(i);
+		return { kind: 'eq', eqLists, uncoveredIndices, hasAnyIndexed };
+	}
+
+	// No equality index ready: check numeric inequality criteria and combine bounds per Matrix.
+	let bestIndex: NumericIndex | undefined;
+	let bestLo = 0;
+	let bestHi = Infinity;
+	let bestCovered: number[] = [];
+	const byMatrix = new Map<
+		Matrix,
+		{ index: NumericIndex; lo: number; hi: number; indices: number[] }
+	>();
+
+	for (let i = 0; i < pairCount; i++) {
+		const m = matrices[i] as Matrix;
+		if (!(pairs[i]?.range instanceof RefValue) || m.cols !== first.cols) continue;
+		const cmp = parseNumericComparison(scalar(pairs[i]?.criteria));
+		if (cmp === undefined) continue;
+		const index = numericIndexOf(m);
+		if (!index) continue;
+		const bounds = numericBounds(index, cmp);
+		let entry = byMatrix.get(m);
+		if (!entry) {
+			entry = { index, lo: bounds.lo, hi: bounds.hi, indices: [i] };
+			byMatrix.set(m, entry);
+		} else {
+			if (bounds.lo > entry.lo) entry.lo = bounds.lo;
+			if (bounds.hi < entry.hi) entry.hi = bounds.hi;
+			entry.indices.push(i);
+		}
+		if (entry.lo >= entry.hi) {
+			return { kind: 'empty', uncoveredIndices: [], hasAnyIndexed: true };
+		}
+	}
+
+	for (const entry of byMatrix.values()) {
+		const width = entry.hi - entry.lo;
+		if (width < bestHi - bestLo) {
+			bestIndex = entry.index;
+			bestLo = entry.lo;
+			bestHi = entry.hi;
+			bestCovered = entry.indices;
+		}
+	}
+
+	if (bestIndex) {
+		for (let k = 0; k < bestCovered.length; k++) covered[bestCovered[k]!] = 1;
+		const uncoveredIndices: number[] = [];
+		for (let i = 0; i < pairCount; i++) if (!covered[i]) uncoveredIndices.push(i);
+		return {
+			kind: 'numeric',
+			numIndex: bestIndex,
+			numLo: bestLo,
+			numHi: bestHi,
+			uncoveredIndices,
+			hasAnyIndexed: true,
+		};
+	}
+
+	const uncoveredIndices: number[] = [];
+	for (let i = 0; i < pairCount; i++) uncoveredIndices.push(i);
+	return { kind: 'scan', uncoveredIndices, hasAnyIndexed: false };
+}
+
+/**
+ * Streams matching target values directly through `visit` without allocating intermediate arrays.
+ * Returns the number of blank-tail cells past the used range when `countBlankTail` is requested.
+ */
+function streamMatching(
+	pairs: readonly CriteriaPair[],
+	matrices: readonly Matrix[],
+	total: number,
+	block: number,
+	countBlankTail: boolean,
+	visit: (value: Scalar) => void,
+): number {
+	const first = matrices[0] as Matrix;
+	const target = matrices[matrices.length - 1] as Matrix;
+	const cols = first.cols;
+	const plan = planCandidates(pairs, matrices);
+
+	if (plan.kind === 'empty') return 0;
+
+	const uncoveredIndices = plan.uncoveredIndices;
+	const uncoveredCount = uncoveredIndices.length;
+	const uncoveredTests: ((v: Scalar) => boolean)[] = [];
+	const uncoveredMatrices: Matrix[] = [];
+	for (let i = 0; i < uncoveredCount; i++) {
+		const idx = uncoveredIndices[i]!;
+		uncoveredTests.push(makeCriteria(scalar(pairs[idx]?.criteria)));
+		uncoveredMatrices.push(matrices[idx] as Matrix);
+	}
+
+	const holdsUncovered = (r: number, c: number): boolean => {
+		for (let i = 0; i < uncoveredCount; i++) {
+			if (!uncoveredTests[i]!(uncoveredMatrices[i]!.get(r, c))) return false;
+		}
+		return true;
+	};
+
+	const emitPos = (pos: number): void => {
+		const r = cols === 1 ? pos : Math.floor(pos / cols);
+		const c = cols === 1 ? 0 : pos - r * cols;
+		if (uncoveredCount === 0 || holdsUncovered(r, c)) visit(target.get(r, c));
+	};
+
+	if (plan.kind === 'eq') {
+		const lists = plan.eqLists!;
+		if (lists.length === 1) {
+			const list = lists[0]!;
+			for (let i = 0; i < list.length; i++) emitPos(list[i]!);
+		} else if (lists.length === 2) {
+			forEachIntersectTwo(lists[0]!, lists[1]!, emitPos);
+		} else {
+			const common = intersectSortedLists(lists);
+			for (let i = 0; i < common.length; i++) emitPos(common[i]!);
+		}
+		// Equality criteria never match blank cells (null).
+		return 0;
+	}
+
+	if (plan.kind === 'numeric') {
+		const positions = plan.numIndex!.positions;
+		const hi = plan.numHi!;
+		for (let i = plan.numLo!; i < hi; i++) emitPos(positions[i]!);
+		// Numeric inequality criteria never match blank cells (null).
+		return 0;
+	}
+
+	for (let r = 0; r < first.rows; r++) {
+		for (let c = 0; c < cols; c++) {
+			if (holdsUncovered(r, c)) visit(target.get(r, c));
+		}
+	}
+
+	if (countBlankTail && total > block) {
+		for (let i = 0; i < uncoveredCount; i++) {
+			if (!uncoveredTests[i]!(null)) return 0;
+		}
+		return total - block;
+	}
+	return 0;
+}
+
+/**
+ * Streaming zero-allocation aggregation for SUMIF(S), COUNTIF(S), AVERAGEIF(S), MAXIFS, MINIFS.
+ * Uses multi-criteria equality intersection, sorted numeric range binary search, and O(log N)
+ * prefix/suffix sums when applicable.
+ */
+export function aggregateMatchingCells(
+	ctx: CallContext,
+	pairs: CriteriaPair[],
+	target: Value | undefined,
+	sameShape: boolean,
+	kind: CriteriaAggregate,
+): number {
+	const ranges = pairs.map((p) => p.range);
+	const { matrices, total, block } = shapedMatrices(
+		ctx,
+		target === undefined ? ranges : [...ranges, target],
+		sameShape,
+	);
+	const first = matrices[0] as Matrix;
+	const targetMatrix = matrices[matrices.length - 1] as Matrix;
+
+	// Fast O(log N) path for fully covered numeric range criteria (e.g. SUMIFS/COUNTIFS/AVERAGEIFS with ">x").
+	if (kind === 'count' || kind === 'sum' || kind === 'average') {
+		const plan = planCandidates(pairs, matrices);
+		if (plan.kind === 'empty') {
+			return kind === 'average' ? fail(ERR.DIV0) : 0;
+		}
+		if (plan.kind === 'numeric' && plan.uncoveredIndices.length === 0) {
+			const index = plan.numIndex!;
+			const lo = plan.numLo!;
+			const hi = plan.numHi!;
+			if (kind === 'count') return hi - lo;
+			if (lo === 0 || hi === index.length) {
+				const ps = targetPrefixOf(index, targetMatrix, first.cols);
+				if (ps) {
+					const sumVal = lo === 0 ? ps.prefixSum[hi]! : ps.suffixSum[lo]!;
+					const maxAbs = lo === 0 ? ps.prefixMaxAbs[hi]! : ps.suffixMaxAbs[lo]!;
+					const cnt = lo === 0 ? ps.prefixCount[hi]! : ps.suffixCount[lo]!;
+					const snapped = sumVal !== 0 && Math.abs(sumVal) <= maxAbs * 1e-15 ? 0 : sumVal;
+					if (kind === 'sum') return snapped;
+					if (cnt === 0) fail(ERR.DIV0);
+					return snapped / cnt;
+				}
+			}
+		}
+		return aggregateWithPlan(pairs, matrices, total, block, plan, kind);
+	}
+
+	const plan = planCandidates(pairs, matrices);
+	if (plan.kind === 'empty') return 0;
+	return aggregateWithPlan(pairs, matrices, total, block, plan, kind);
+}
+
+function aggregateWithPlan(
+	pairs: readonly CriteriaPair[],
+	matrices: readonly Matrix[],
+	total: number,
+	block: number,
+	plan: Plan,
+	kind: CriteriaAggregate,
+): number {
+	const first = matrices[0] as Matrix;
+	const target = matrices[matrices.length - 1] as Matrix;
+	const cols = first.cols;
+
+	const uncoveredIndices = plan.uncoveredIndices;
+	const uncoveredCount = uncoveredIndices.length;
+	const uncoveredTests: ((v: Scalar) => boolean)[] = [];
+	const uncoveredMatrices: Matrix[] = [];
+	for (let i = 0; i < uncoveredCount; i++) {
+		const idx = uncoveredIndices[i]!;
+		uncoveredTests.push(makeCriteria(scalar(pairs[idx]?.criteria)));
+		uncoveredMatrices.push(matrices[idx] as Matrix);
+	}
+
+	const holdsUncovered = (r: number, c: number): boolean => {
+		for (let i = 0; i < uncoveredCount; i++) {
+			if (!uncoveredTests[i]!(uncoveredMatrices[i]!.get(r, c))) return false;
+		}
+		return true;
+	};
+
+	let sum = 0;
+	let largest = 0;
+	let count = 0;
+	let best = kind === 'max' ? -Infinity : Infinity;
+	let hasNum = false;
+
+	const accept =
+		kind === 'count'
+			? (_v: Scalar): void => {
+					count++;
+				}
+			: kind === 'sum'
+				? (v: Scalar): void => {
+						if (typeof v === 'number') {
+							sum += v;
+							const abs = Math.abs(v);
+							if (abs > largest) largest = abs;
+						}
+					}
+				: kind === 'average'
+					? (v: Scalar): void => {
+							if (typeof v === 'number') {
+								sum += v;
+								const abs = Math.abs(v);
+								if (abs > largest) largest = abs;
+								count++;
+							}
+						}
+					: kind === 'max'
+						? (v: Scalar): void => {
+								if (typeof v === 'number') {
+									if (!hasNum || v > best) best = v;
+									hasNum = true;
+								}
+							}
+						: (v: Scalar): void => {
+								if (typeof v === 'number') {
+									if (!hasNum || v < best) best = v;
+									hasNum = true;
+								}
+							};
+
+	const emitPos = (pos: number): void => {
+		const r = cols === 1 ? pos : Math.floor(pos / cols);
+		const c = cols === 1 ? 0 : pos - r * cols;
+		if (uncoveredCount === 0 || holdsUncovered(r, c)) {
+			if (kind === 'count') count++;
+			else accept(target.get(r, c));
+		}
+	};
+
+	if (plan.kind === 'eq') {
+		const lists = plan.eqLists!;
+		if (lists.length === 1) {
+			const list = lists[0]!;
+			if (kind === 'count' && uncoveredCount === 0) {
+				return list.length;
+			}
+			for (let i = 0; i < list.length; i++) emitPos(list[i]!);
+		} else if (lists.length === 2) {
+			forEachIntersectTwo(lists[0]!, lists[1]!, emitPos);
+		} else {
+			const common = intersectSortedLists(lists);
+			if (kind === 'count' && uncoveredCount === 0) {
+				return common.length;
+			}
+			for (let i = 0; i < common.length; i++) emitPos(common[i]!);
+		}
+	} else if (plan.kind === 'numeric') {
+		const positions = plan.numIndex!.positions;
+		const hi = plan.numHi!;
+		for (let i = plan.numLo!; i < hi; i++) emitPos(positions[i]!);
+	} else {
+		for (let r = 0; r < first.rows; r++) {
+			for (let c = 0; c < cols; c++) {
+				if (holdsUncovered(r, c)) {
+					if (kind === 'count') count++;
+					else accept(target.get(r, c));
+				}
+			}
+		}
+		if (kind === 'count' && total > block) {
+			let allMatchNull = true;
+			for (let i = 0; i < uncoveredCount; i++) {
+				if (!uncoveredTests[i]!(null)) {
+					allMatchNull = false;
+					break;
+				}
+			}
+			if (allMatchNull) count += total - block;
+		}
+	}
+
+	if (kind === 'count') return count;
+	if (kind === 'sum') return sum !== 0 && Math.abs(sum) <= largest * 1e-15 ? 0 : sum;
+	if (kind === 'average') {
+		if (count === 0) fail(ERR.DIV0);
+		const snapped = sum !== 0 && Math.abs(sum) <= largest * 1e-15 ? 0 : sum;
+		return snapped / count;
+	}
+	return hasNum ? best : 0;
+}
+
 /**
  * For `(range, criteria)` pairs with single criteria, the values of `target` (or of the first
  * range) at positions where every criterion holds, plus how many matching cells lie past the
@@ -135,44 +518,9 @@ export function matchingCells(
 		target === undefined ? ranges : [...ranges, target],
 		sameShape,
 	);
-	const tests = pairs.map((p) => makeCriteria(scalar(p.criteria)));
-	const values = matrices[matrices.length - 1] as Matrix;
 	const out: Scalar[] = [];
-	const first = matrices[0] as Matrix;
-	const holds = (r: number, c: number): boolean => {
-		for (let i = 0; i < tests.length; i++) {
-			if (!(tests[i] as (v: Scalar) => boolean)((matrices[i] as Matrix).get(r, c))) return false;
-		}
-		return true;
-	};
-	const candidates = indexedCandidates(pairs, matrices);
-	if (candidates) {
-		for (const at of candidates) {
-			const r = Math.floor(at / first.cols);
-			const c = at - r * first.cols;
-			if (holds(r, c)) out.push(values.get(r, c));
-		}
-	} else {
-		for (let r = 0; r < first.rows; r++) {
-			for (let c = 0; c < first.cols; c++) if (holds(r, c)) out.push(values.get(r, c));
-		}
-	}
-	const blankTail = total > block && tests.every((test) => test(null)) ? total - block : 0;
+	const blankTail = streamMatching(pairs, matrices, total, block, true, (v) => out.push(v));
 	return { values: out, blankTail };
-}
-
-/** Positions an equality criterion allows, from an index of a range block read repeatedly. */
-function indexedCandidates(pairs: CriteriaPair[], matrices: Matrix[]): number[] | undefined {
-	const first = matrices[0] as Matrix;
-	for (let i = 0; i < pairs.length; i++) {
-		const m = matrices[i] as Matrix;
-		if (!(pairs[i]?.range instanceof RefValue) || m.cols !== first.cols) continue;
-		const key = equalityKey(scalar(pairs[i]?.criteria));
-		if (key === undefined) continue;
-		const found = positionsOf(m, key);
-		if (found) return found;
-	}
-	return undefined;
 }
 
 /** The matching values (see `matchingCells`); blanks past the used part add nothing to them. */
