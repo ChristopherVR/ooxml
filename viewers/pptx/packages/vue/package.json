@@ -139,10 +139,10 @@
 		"pack": "bun run build && bun pm pack"
 	},
 	"dependencies": {
-		"@lucide/vue": "^1.77.0",
+		"@lucide/vue": "^1.81.0",
 		"clsx": "^2.1.1",
-		"dompurify": "^3.4.18",
-		"html2canvas-pro": "^2.6.4",
+		"dompurify": "^3.5.0",
+		"html2canvas-pro": "^2.6.5",
 		"jspdf": "^4.2.1",
 		"ooxml-core": "workspace:*",
 		"ooxml-ui": "workspace:*",
@@ -150,7 +150,7 @@
 		"tailwind-merge": "^3.7.1"
 	},
 	"devDependencies": {
-		"@ai-sdk/vue": "^4.0.179",
+		"@ai-sdk/vue": "^4.0.183",
 		"@rollup/plugin-terser": "^1.0.2",
 		"@tailwindcss/cli": "^4.3.5",
 		"@types/opentype.js": "^1.3.10",
@@ -166,7 +166,7 @@
 		"terser": "^5.51.4",
 		"three": "^0.187.0",
 		"typescript": "6.0.3",
-		"vite": "^8.3.8",
+		"vite": "^8.4.0",
 		"vite-plugin-dts": "^5.1.2",
 		"vitest": "^5.1.1",
 		"vue-tsc": "^3.3.14",

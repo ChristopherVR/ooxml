@@ -31,7 +31,7 @@
 		"access": "public"
 	},
 	"dependencies": {
-		"emf-converter": "5.0.1",
+		"emf-converter": "5.0.2",
 		"ooxml-core": "*",
 		"ooxml-ui": "*",
 		"visio-core": "^2.0.1"
