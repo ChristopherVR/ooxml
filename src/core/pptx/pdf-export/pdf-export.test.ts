@@ -99,6 +99,47 @@ it('loads embedded pictures on demand and reuses their original-resolution pixel
 	expect(pictures.every((picture) => picture.imageData === undefined)).toBe(true);
 });
 
+it('reports unsafe or rejected picture paths and keeps the rest of the slide', async () => {
+	const first = slide(1, 'Visible slide');
+	const missing = 'ppt/media/missing.png';
+	for (const [i, imagePath] of [
+		'../outside.png',
+		'ppt/./image.png',
+		'ppt\\media/image.png',
+		'ppt/media/\u0001image.png',
+		'ppt/%2e%2e/image.png',
+		'https://example.invalid/image.png',
+		missing,
+		missing,
+	].entries()) {
+		first.elements.push({
+			type: 'picture',
+			id: `picture-${i}`,
+			imagePath,
+			x: 0,
+			y: 100,
+			width: 30,
+			height: 30,
+		});
+	}
+	const requested: string[] = [];
+	const { bytes, report } = await exportPptxPdf(
+		{ width: 960, height: 540, slides: [first] },
+		{
+			loadImage: async (path) => {
+				requested.push(path);
+				throw new Error('Missing part');
+			},
+		},
+	);
+	expect(requested).toEqual([missing]);
+	expect(report.omitted).toEqual([
+		{ kind: 'picture', reason: 'Only a placeholder was available.', slides: [1] },
+	]);
+	const page = await (await openPdf(bytes)).page(0);
+	expect(page.spans.map(({ text }) => text)).toContain('Visible slide');
+});
+
 it('writes bookmarks from XML placeholders and resolves fields against the exported slide', async () => {
 	const deck = new Uint8Array(
 		await readFile(new URL('../__tests__/fixtures/e2e/header-footer-shows.pptx', import.meta.url)),

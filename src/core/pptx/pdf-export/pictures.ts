@@ -1,4 +1,5 @@
 import { pdfPictureResource, type PdfImageResource } from '../../pdf/write';
+import { safeZipPath } from '../../opc/zip-headers';
 import type { PptxElement, PptxSlide } from '../core/types';
 
 /** Reads raster bytes from an archive-relative part path. */
@@ -12,16 +13,24 @@ export function presentationPictures(
 	const paths = new Map<string, string | undefined>();
 	async function source(path: string | undefined, current: string | undefined) {
 		if (current && /^data:image\/(?:png|jpe?g);base64,/i.test(current)) return current;
-		if (!path || /^(?:[a-z][a-z\d+.-]*:|\/|\\)/i.test(path)) return current;
+		if (!path) return current;
 		if (!paths.has(path)) {
-			const bytes = await load(path);
-			const resource = bytes && pdfPictureResource(new Uint8Array(bytes));
-			if (resource) {
-				// The SVG is an intermediate canvas. Supply the real bytes to its PDF painter.
-				const href = `data:image/x-ooxml-pdf-resource,${paths.size}`;
-				images.set(href, resource);
-				paths.set(path, href);
-			} else paths.set(path, undefined);
+			paths.set(path, undefined);
+			try {
+				const part = safeZipPath(path, false, (_code, message) => {
+					throw new Error(message);
+				});
+				const bytes = await load(part);
+				const resource = bytes && pdfPictureResource(new Uint8Array(bytes));
+				if (resource) {
+					// The SVG is an intermediate canvas. Supply the real bytes to its PDF painter.
+					const href = `data:image/x-ooxml-pdf-resource,${paths.size}`;
+					images.set(href, resource);
+					paths.set(path, href);
+				}
+			} catch {
+				// An unreadable or unsafe picture becomes an omission like a missing part.
+			}
 		}
 		return paths.get(path) ?? current;
 	}
