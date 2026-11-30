@@ -40,3 +40,5 @@ The export uses the static slide renderer. It writes selectable text, pictures, 
 Ordinary bar and column charts include selectable category labels, value-axis ticks, and legends through the shared chart painter. Chart styling and layout can differ from PowerPoint. Other chart families may use the simplified chart renderer.
 
 Use `loadImage` for images, media posters and OLE previews when the loaded model contains archive paths. The exporter reads raster parts only for slides it exports and reuses repeated parts. It reads embedded PNG or JPEG data URLs directly from model elements. External image URLs, invalid package paths and unreadable parts are reported as omissions.
+
+PDF tables apply solid fills and text colours from the table style to headers and banded rows. The report notes when column emphasis, total rows or unsupported fills cause a table to use the static renderer's fallback.

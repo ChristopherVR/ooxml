@@ -20,6 +20,7 @@ import { buildFieldSubstitutionContext, resolveSlideTitle } from '../core/utils/
 import { flattenElementsDeep } from '../core/utils/flatten-elements';
 import { substituteFieldText } from '../core/utils/text-field-substitution';
 import { presentationPictures, type PptxPdfImageLoader } from './pictures';
+import { withPdfTableStyles } from './table-style';
 import {
 	createSlidePage,
 	PDF_SLIDE_MARGIN,
@@ -125,9 +126,10 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				now,
 			});
 			destinations.set(index, { page, x: box.x, y: page.height - box.y });
+			const prepared = preparePictures ? await preparePictures(slide) : slide;
 			const svg = await parseSvgMarkup(
 				SvgExporter.exportSlide(
-					preparePictures ? await preparePictures(slide) : slide,
+					withPdfTableStyles(prepared, data, (message) => notes.add(message)),
 					data.width,
 					data.height,
 					{
