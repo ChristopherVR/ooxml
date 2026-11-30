@@ -77,6 +77,45 @@ describe('native Word continuous section references', () => {
 });
 
 describe('continuous section flow', () => {
+	it('balances continuous body bands above the original physical page footnotes', () => {
+		const withNote = (id: string): LayoutParagraph => ({
+			...paragraph(id),
+			footnotes: [{ id, paragraphs: [paragraph(`note-${id}`)] }],
+		});
+		const sheet = { ...page, heightPx: 240 };
+		const result = layoutSections(
+			{
+				sections: [
+					{
+						page: sheet,
+						modernFootnoteSeparator: true,
+						columns: { count: 2, gapPx: 10 },
+						blocks: ['a', 'b', 'c', 'd'].map(withNote),
+					},
+					{
+						page: sheet,
+						modernFootnoteSeparator: true,
+						break: 'continuous',
+						blocks: [withNote('e'), { ...withNote('f'), pageBreakBefore: true }],
+					},
+				],
+			},
+			measurer,
+		);
+		expect(result.pages).toHaveLength(2);
+		const [first, second] = result.pages;
+		expect(first?.columns.map((column) => column.blocks.map((box) => box.blockId))).toEqual([
+			['a', 'b'],
+			['c', 'd'],
+			['e'],
+		]);
+		expect(first?.columns[2]?.startYPx).toBe(40);
+		expect(first?.footnotes?.map(({ id, widthPx }) => [id, widthPx])).toEqual(
+			['a', 'b', 'c', 'd', 'e'].map((id) => [id, 95]),
+		);
+		expect(second?.footnotes?.map(({ id, widthPx }) => [id, widthPx])).toEqual([['f', 200]]);
+	});
+
 	it('keeps a whole paragraph together while balancing columns', () => {
 		const result = layoutSections(
 			{

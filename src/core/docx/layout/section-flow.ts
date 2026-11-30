@@ -2,6 +2,7 @@ import { createReferenceFootnotes, type ReferenceFootnotes } from './reference-f
 import { cellParagraphs } from './table-cell-layout';
 import { NO_TWIPS } from './units';
 import { PageCursor } from './page-cursor';
+import type { FootnotePageArea } from './footnote-flow';
 import { placeParagraph } from './flow-paragraph';
 import { placeTable } from './flow-table';
 import { placeTextFrame, sameTextFrame } from './flow-text-frame';
@@ -55,6 +56,7 @@ export class SectionFlow {
 		private readonly resume?: SectionFlowResume,
 		storyMargins?: StoryMargins,
 		private readonly oversizedCantSplitRow: OversizedCantSplitRow = 'split',
+		footnoteArea?: FootnotePageArea,
 	) {
 		const noteColumns =
 			section.footnoteColumns ??
@@ -202,6 +204,7 @@ export class SectionFlow {
 			section.legacyFootnoteColumns,
 			resume?.pageInSection ?? 0,
 			storyMargins,
+			footnoteArea,
 		);
 		this.referenceFootnotes = createReferenceFootnotes(
 			() => this.cursor.footnoteWidthPx,

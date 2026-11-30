@@ -105,6 +105,14 @@ export function layoutSections(
 		const first = pages.length;
 		const page = pages.at(-1);
 		let continueAt: number | undefined;
+		const footnoteArea =
+			section.break === 'continuous' &&
+			page?.footnotes?.length &&
+			previous?.modernFootnoteSeparator &&
+			section.modernFootnoteSeparator &&
+			page.marginBottomPx === section.page.marginBottomPx
+				? previousFlow?.cursor.continuedFootnotes
+				: undefined;
 		if (
 			section.break === 'continuous' &&
 			previousFlow &&
@@ -113,7 +121,7 @@ export function layoutSections(
 			page.widthPx === section.page.widthPx &&
 			page.heightPx === section.page.heightPx
 		) {
-			if (page.footnotes?.length)
+			if (page.footnotes?.length && !footnoteArea)
 				note('Continuous sections sharing a page with footnotes start a new page.');
 			else if (
 				(previous.verticalAlign && previous.verticalAlign !== 'top') ||
@@ -122,7 +130,7 @@ export function layoutSections(
 				note('Continuous sections with vertical alignment changes start a new page.');
 			else if ((previous.columns?.count ?? 1) > 1 && !previousFlow.balanced)
 				note(
-					'Continuous breaks after multi-column sections requiring unsupported balancing start a new page; balancing those layouts (floats, footnotes or explicit breaks) is not yet modeled.',
+					'Continuous breaks after multi-column sections requiring unsupported balancing start a new page; balancing those layouts (floats, legacy footnotes or explicit breaks) is not yet modeled.',
 				);
 			else continueAt = previousFlow.cursor.finishBand();
 		}
@@ -149,10 +157,11 @@ export function layoutSections(
 			undefined,
 			input.storyMargins,
 			input.oversizedCantSplitRow,
+			continueAt === undefined ? undefined : footnoteArea,
 		);
 		flow.run();
 		const last = pages.at(-1)!;
-		if (canBalance && !last.footnotes?.length) {
+		if (canBalance && (!last.footnotes?.length || section.modernFootnoteSeparator)) {
 			const balancedNotes = new WeakMap<SectionFlow, string[]>();
 			const balanced = balanceColumns(
 				basePages,
@@ -172,6 +181,7 @@ export function layoutSections(
 						undefined,
 						input.storyMargins,
 						input.oversizedCantSplitRow,
+						continueAt === undefined ? undefined : footnoteArea,
 					);
 					trial.run();
 					balancedNotes.set(trial, trialNotes);

@@ -1,7 +1,7 @@
 import type { LayoutColumns, LayoutPageGeometry, StoryMargins } from './input';
 import { footnoteColumns, type ReflowFootnote } from './footnote-columns';
 import { expectDefined } from '../expect-defined';
-import { FootnoteFlow, type FootnoteReferenceKind } from './footnote-flow';
+import { FootnoteFlow, type FootnotePageArea, type FootnoteReferenceKind } from './footnote-flow';
 import { LegacyFootnoteFlow } from './legacy-footnote-flow';
 export { FOOTNOTE_SEPARATOR_PX } from './footnote-flow';
 import type { LayoutBlockBox, LayoutColumnBox, LayoutFootnoteBox, LayoutPageBox } from './result';
@@ -35,15 +35,25 @@ export class PageCursor {
 		private balance?: { pageIndex: number; heightPx: number },
 		report: (message: string) => void = () => {},
 		separator?: (page: LayoutPageBox, continued: boolean) => LayoutPageBox['footnoteSeparator'],
-		private readonly noteColumns?: LayoutColumns,
+		noteColumns?: LayoutColumns,
 		reflow?: ReflowFootnote,
 		private readonly legacyFootnoteColumns = false,
 		pageInSectionStart = 0,
 		private readonly storyMargins?: StoryMargins,
+		footnoteArea?: FootnotePageArea,
 	) {
 		this.footnotes = legacyFootnoteColumns
 			? new LegacyFootnoteFlow(report, separator, reflow)
-			: new FootnoteFlow(report, separator, noteColumns, reflow);
+			: new FootnoteFlow(
+					report,
+					separator,
+					noteColumns,
+					reflow,
+					footnoteArea && {
+						pageIndex: expectDefined(pages.at(-1), 'continued footnote page').index,
+						area: footnoteArea,
+					},
+				);
 		this.sectionIndex = sectionIndex;
 		this.pageInSection = pageInSectionStart;
 		this.pages = pages;
@@ -130,10 +140,19 @@ export class PageCursor {
 	endBalance(): void {
 		this.balance = undefined;
 	}
+	private get noteColumns(): LayoutColumns | undefined {
+		return this.footnotes instanceof FootnoteFlow
+			? this.footnotes.columnsFor(this.page)
+			: undefined;
+	}
+	get continuedFootnotes(): FootnotePageArea | undefined {
+		return this.footnotes instanceof FootnoteFlow
+			? this.footnotes.continuedArea(this.page)
+			: undefined;
+	}
 	get footnoteWidthPx(): number {
-		return this.noteColumns
-			? footnoteColumns(this.page, this.noteColumns)[0]!.widthPx
-			: this.columnWidthPx;
+		const columns = this.noteColumns;
+		return columns ? footnoteColumns(this.page, columns)[0]!.widthPx : this.columnWidthPx;
 	}
 	get y(): number {
 		return this.yPx;
@@ -179,12 +198,14 @@ export class PageCursor {
 		return this.legacyFootnoteColumns ? 1 : (this.noteColumns?.count ?? 1);
 	}
 	remainingHeightPx(): number {
-		return (
-			this.columnHeightPx -
-			(this.yPx - this.columnTopPx) -
+		// Balancing limits the body band. Its notes still reserve the bottom of the physical page.
+		const used = this.usedColumnHeightPx;
+		const available =
+			this.physicalColumnHeightPx -
+			used -
 			this.footnotes.reserved(this.page, this.noteColumnIndex) -
-			this.pendingHeightPx()
-		);
+			this.pendingHeightPx();
+		return Math.min(this.columnHeightPx - used, available);
 	}
 
 	/** Close this section's column band before another section shares its page. */
@@ -207,7 +228,7 @@ export class PageCursor {
 	private pendingHeightPx(): number {
 		return this.footnotes.pendingHeight(
 			this.page,
-			this.columnHeightPx,
+			this.physicalColumnHeightPx,
 			this.usedColumnHeightPx,
 			this.noteColumnIndex,
 		);
@@ -244,7 +265,7 @@ export class PageCursor {
 			(this.columnIndex > 0 &&
 				this.footnotes.blockedByEarlierColumn(
 					this.page,
-					this.columnHeightPx,
+					this.physicalColumnHeightPx,
 					Math.max(
 						0,
 						...this.activeColumns
@@ -302,7 +323,7 @@ export class PageCursor {
 		this.footnotes.commit(
 			box.blockId,
 			this.page,
-			this.columnHeightPx -
+			this.physicalColumnHeightPx -
 				(bodyBottom - this.columnTopPx) -
 				this.footnotes.reserved(this.page, this.noteColumnIndex),
 			this.noteColumnIndex,

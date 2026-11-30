@@ -31,6 +31,13 @@ export const FOOTNOTE_SEPARATOR_PX = 12;
 
 export type FootnoteReferenceKind = 'paragraph' | 'table';
 
+/** The notes and column geometry already established on a continued physical page. */
+export interface FootnotePageArea {
+	columns: LayoutColumns;
+	sources: readonly LayoutFootnoteBox[];
+	reflows: ReadonlyMap<string, ReflowFootnote>;
+}
+
 /** Page-wide note reservation and continuation. The source document is never changed. */
 export class FootnoteFlow {
 	private pending:
@@ -39,7 +46,7 @@ export class FootnoteFlow {
 				notes: LayoutFootnoteBox[];
 				bodyMinimum: number;
 				freshBodyMinimum: number;
-				balancedColumns: LayoutColumns | undefined;
+				reference: FootnoteReferenceKind;
 		  }
 		| undefined;
 	private remaining: LayoutFootnoteBox[] = [];
@@ -53,7 +60,38 @@ export class FootnoteFlow {
 		) => LayoutPageBox['footnoteSeparator'],
 		private readonly columns?: LayoutColumns,
 		private readonly reflow: ReflowFootnote = (note) => note,
+		private readonly continued?: { pageIndex: number; area: FootnotePageArea },
 	) {}
+
+	columnsFor(page: LayoutPageBox): LayoutColumns | undefined {
+		return this.areaOn(page)?.columns ?? this.columns;
+	}
+
+	continuedArea(page: LayoutPageBox): FootnotePageArea | undefined {
+		const columns = this.columnsFor(page);
+		const sources = this.sourcesOn(page);
+		if (!columns || !sources.length) return undefined;
+		return {
+			columns,
+			sources,
+			reflows: new Map(sources.map(({ id }) => [id, this.reflowFor(id)])),
+		};
+	}
+
+	private areaOn(page: LayoutPageBox): FootnotePageArea | undefined {
+		return this.continued?.pageIndex === page.index ? this.continued.area : undefined;
+	}
+
+	private sourcesOn(page: LayoutPageBox): readonly LayoutFootnoteBox[] {
+		return this.sources.get(page) ?? this.areaOn(page)?.sources ?? [];
+	}
+
+	private reflowFor(id: string): ReflowFootnote {
+		return this.continued?.area.reflows.get(id) ?? this.reflow;
+	}
+
+	private readonly reflowNote: ReflowFootnote = (note, width) =>
+		this.reflowFor(note.id)(note, width);
 
 	private separatorHeight(page: LayoutPageBox, notes = this.pending?.notes ?? []): number {
 		return (
@@ -73,12 +111,16 @@ export class FootnoteFlow {
 		freshBodyMinimum = bodyMinimum,
 		reference: FootnoteReferenceKind = 'paragraph',
 	): void {
-		// Table rows reserve note space as they choose a fragment. Body paragraphs can keep their
-		// reference with a split note when a single note column has room for its opening lines.
-		const balancedColumns =
-			this.columns && (this.columns.count > 1 || reference === 'table') ? this.columns : undefined;
 		this.pending = notes.length
-			? { blockId, notes, bodyMinimum, freshBodyMinimum, balancedColumns }
+			? { blockId, notes, bodyMinimum, freshBodyMinimum, reference }
+			: undefined;
+	}
+
+	private balancedColumns(page: LayoutPageBox): LayoutColumns | undefined {
+		const columns = this.columnsFor(page);
+		// A single note column can split a paragraph's note while keeping its opening lines nearby.
+		return columns && (columns.count > 1 || this.pending?.reference === 'table')
+			? columns
 			: undefined;
 	}
 
@@ -91,13 +133,13 @@ export class FootnoteFlow {
 
 	pendingHeight(page: LayoutPageBox, capacity: number, bodyUsed: number, _columnIndex = 0): number {
 		if (!this.pending) return 0;
-		if (this.pending.balancedColumns) {
-			const existing = this.sources.get(page) ?? [];
+		const columns = this.balancedColumns(page);
+		if (columns) {
 			const height =
 				minimumFootnoteHeight(
-					[...existing, ...this.pending.notes],
-					footnoteColumns(page, this.pending.balancedColumns),
-					this.reflow,
+					[...this.sourcesOn(page), ...this.pending.notes],
+					footnoteColumns(page, columns),
+					this.reflowNote,
 				) + this.separatorHeight(page);
 			if (height + this.pending.freshBodyMinimum <= capacity)
 				return Math.max(0, height - this.reserved(page));
@@ -119,7 +161,7 @@ export class FootnoteFlow {
 	/** A later column cannot grow the page-wide note area into body content already placed. */
 	blockedByEarlierColumn(page: LayoutPageBox, capacity: number, bodyBottom: number): boolean {
 		if (!this.pending) return false;
-		if (this.pending.balancedColumns)
+		if (this.balancedColumns(page))
 			return (
 				bodyBottom + this.reserved(page) + this.pendingHeight(page, capacity, bodyBottom) > capacity
 			);
@@ -144,7 +186,9 @@ export class FootnoteFlow {
 
 	resume(page: LayoutPageBox, capacity: number, _columnIndex?: number, width?: number): void {
 		const notes =
-			width === undefined ? this.remaining : this.remaining.map((note) => this.reflow(note, width));
+			width === undefined
+				? this.remaining
+				: this.remaining.map((note) => this.reflowNote(note, width));
 		this.remaining = [];
 		this.append(page, notes, capacity);
 	}
@@ -154,16 +198,17 @@ export class FootnoteFlow {
 			const separator = this.separator?.(page, !!notes[0]?.continued);
 			if (separator) page.footnoteSeparator = separator;
 		}
-		if (this.columns) {
-			const sources = [...(this.sources.get(page) ?? []), ...notes];
+		const columns = this.columnsFor(page);
+		if (columns) {
+			const sources = [...this.sourcesOn(page), ...notes];
 			this.sources.set(page, sources);
-			const geometry = footnoteColumns(page, this.columns);
+			const geometry = footnoteColumns(page, columns);
 			const previousHeight = page.footnoteHeightPx ?? 0;
 			const capacity = Math.max(
 				0,
 				available + previousHeight - (page.footnotes?.length ? 0 : this.separatorHeight(page)),
 			);
-			let packed = balancedFootnotes(sources, geometry, capacity, this.reflow);
+			let packed = balancedFootnotes(sources, geometry, capacity, this.reflowNote);
 			if (!packed.placed.length && sources.length) {
 				this.report(
 					'A footnote line was taller than its available page area and was placed without splitting.',
@@ -171,8 +216,8 @@ export class FootnoteFlow {
 				packed = balancedFootnotes(
 					sources,
 					geometry,
-					firstLineBottom(this.reflow(sources[0]!, geometry[0]!.widthPx)),
-					this.reflow,
+					firstLineBottom(this.reflowNote(sources[0]!, geometry[0]!.widthPx)),
+					this.reflowNote,
 				);
 			}
 			page.footnotes = packed.placed;

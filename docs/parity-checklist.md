@@ -522,8 +522,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       (#492).
 - [x] **P2** Pin regression fixtures from all three LibreOffice Writer collections and wire the
       headless and browser comparisons into the release workflow (#492).
-- [ ] **P2** Record the full public corpus reference set on an isolated Word runner and
-      enable the release workflow with that cache (#492).
+- [x] **P2** Record the 384 Word reference PDFs and seed the private cache used by the
+      GitHub-hosted release comparison workflow (#492).
+- [x] **P2** Keep modern continuous sections with the same bottom margin on the physical
+      page that owns their footnote area. The LibreOffice `tdf139336` corpus case keeps all
+      ten notes and paginates on one page, as Word does (#492).
 - [ ] **P2** Load Strict WordprocessingML in Word's editor and PDF exporter. The public corpus
       fixture `tdf116410.docx` uses the Strict namespace and currently fails with
       `DOCX document.xml has no w:body` (#492).
