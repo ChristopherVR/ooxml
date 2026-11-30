@@ -68,6 +68,7 @@ jobs:
           path: |
             ${{ runner.temp }}/word-corpus-${{ github.run_id }}-${{ github.run_attempt }}/headless-report.json
             ${{ runner.temp }}/word-corpus-${{ github.run_id }}-${{ github.run_attempt }}/viewer-report.json
+          overwrite: true
           retention-days: 90
       - name: Upload the accepted baseline for promotion
         if: inputs.revision != ''
@@ -76,7 +77,8 @@ jobs:
           name: word-pdf-corpus-accepted-baseline
           path: word-corpus-cache/release-baseline.json
           if-no-files-found: error
-          retention-days: 1
+          overwrite: true
+          retention-days: 7
 
   promote:
     needs: compare
@@ -105,14 +107,17 @@ jobs:
         run: |
           current=word-corpus-cache/release-baseline.json
           next=accepted-baseline/release-baseline.json
-          prior=$(jq -er '.headless.revision' "$current")
-          jq -e --arg release "$RELEASE_SHA" --arg prior "$prior" '
+          prior=$(jq -er 'select(.headless.revision == .viewer.revision) | .headless.revision' "$current")
+          jq -e --arg release "$RELEASE_SHA" '
             [.headless, .viewer] | all(
-              .revision == $release and .baselineRevision == $prior and
+              .revision == $release and
               .compared + .knownLoadFailures == .total and (.regressions | length) == 0
             )
           ' "$next" > /dev/null
           if [ "$prior" = "$RELEASE_SHA" ]; then exit 0; fi
+          jq -e --arg prior "$prior" '
+            [.headless, .viewer] | all(.baselineRevision == $prior)
+          ' "$next" > /dev/null
           cp "$next" "$current"
           git -C word-corpus-cache config user.name 'github-actions[bot]'
           git -C word-corpus-cache config user.email '41898282+github-actions[bot]@users.noreply.github.com'
