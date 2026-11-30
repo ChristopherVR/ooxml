@@ -12,8 +12,9 @@ on:
 permissions:
   contents: read
 
+# Only release calls can write the private baseline. Manual checks have their own queue.
 concurrency:
-  group: word-pdf-corpus
+  group: ${{ inputs.revision != '' && 'word-pdf-corpus-release' || 'word-pdf-corpus-manual' }}
   cancel-in-progress: false
 
 jobs:
