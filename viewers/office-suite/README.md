@@ -43,7 +43,7 @@ Profiles are local conveniences, not sign-in. Files stay in the browser's Indexe
 
 ## Privacy and network use
 
-The suite uses the editors, so their privacy notes apply. On top of them: the assistant is offline by default and talks to a provider only when the user or the deployment's [`ai-config.json`](../../docs/suite-ai-config.md) selects one; OneDrive is off unless the host configures it; Settings > Fonts chooses Google Fonts (the default), your own font server, or no downloads; and the installed app checks its own origin for updates. Every request is listed in [PRIVACY.md](../../PRIVACY.md#ooxml-office-suite-appsoffice-suite-the-github-pages-site-and-the-desktop-app).
+The suite uses the editors, so their privacy notes apply. On top of them: the assistant is offline by default and talks to a provider only when the user or the deployment's [`ai-config.json`](../../docs/suite-ai-config.md) selects one; OneDrive is off unless the host configures it; Settings > Fonts chooses Google Fonts (the default), your own font server, or no downloads; and the installed app checks its own origin for updates. Every request is listed in [PRIVACY.md](../../PRIVACY.md#ooxml-office-suite-viewersoffice-suite-the-github-pages-site-and-the-desktop-app).
 
 ## License
 

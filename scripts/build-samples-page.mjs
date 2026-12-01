@@ -13,7 +13,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { SAMPLE_ID } from '../apps/office-suite/src/samples.js';
+import { SAMPLE_ID } from '../viewers/office-suite/src/samples.js';
 import { escapeHtml } from './release-markdown.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');

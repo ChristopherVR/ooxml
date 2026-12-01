@@ -224,7 +224,7 @@ Each reference includes the package/framework table and the native editor method
 ## Test a host integration
 
 Run `bun run --cwd src/core test -- embedding` for provider/session tests and
-`bun run --cwd apps/office-suite test:onedrive` for suite orchestration and configuration.
+`bun run --cwd viewers/office-suite test:onedrive` for suite orchestration and configuration.
 Build the core first so the suite's public package imports resolve.
 The tests exercise a custom non-OneDrive identity/revision, concurrent saves, cancellation,
 unknown merge kinds, format overrides, copy capability and cross-provider isolation.

@@ -31,7 +31,7 @@ an editor's transitive dependencies being accessible to your application.
 | Visio bindings               | `visio-{react,vue,angular,svelte,solid,vanilla}-viewer`                                                                                    | One `<visio-viewer>` storage contract, forwarded by every binding.                                                                                       |
 | OpenTeams bindings           | `openteams-{react,vue,angular,svelte,solid,vanilla}-viewer`                                                                                | Share the authorized OneDrive URL through the host's existing chat/file actions.                                                                         |
 | CLI/MCP/server packages      | `@christophervr/pptx-viewer`, `ooxml-mcp`, `pptx-viewer-mcp`, `docx-viewer-mcp`, `xlsx-viewer-mcp`, `visio-viewer-mcp`, `openteams-server` | Do not acquire Microsoft credentials or enable OneDrive automatically. An authorized host may use the headless adapter and pass bytes to existing tools. |
-| Integrated Office app        | Private `ooxml-office` (`apps/office-suite`)                                                                                               | Configure the host token provider before bootstrap; all four document editors use one connection flow.                                                   |
+| Integrated Office app        | Private `ooxml-office` (`viewers/office-suite`)                                                                                            | Configure the host token provider before bootstrap; all four document editors use one connection flow.                                                   |
 
 The earlier `ooxml-ui/pptx/onedrive` path is a compatibility surface. New hosts should use the
 format-neutral core subpath. There is no shipped simulated service or simulated OneDrive demo.
@@ -302,7 +302,7 @@ Each format function takes `(baseBytes, localBytes, remoteBytes)` and returns ei
 (an `OneDriveMerger`, also the session's `merge`) receives `{ base, local, remote, kind, signal }`
 instead, so wrap the format function as shown above. The storage client keeps
 Office engines out of its own bundle; hosts load the current format's merger as needed.
-See [the suite's format router](../apps/office-suite/src/onedrive-merge.js).
+See [the suite's format router](../viewers/office-suite/src/onedrive-merge.js).
 
 After success, `session.getSnapshot().baseBytes` contains the actual saved document, including
 remote edits. An embedding host must adopt those bytes, rather than leave its older local

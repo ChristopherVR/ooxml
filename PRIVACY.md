@@ -2,7 +2,7 @@
 
 This file lists every way the code in this repository can send data off the reader's device,
 and everything it keeps on the device. It covers the published packages (`ooxml-core`,
-`ooxml-ui` and every package under `viewers/`), the OOXML Office suite (`apps/office-suite`,
+`ooxml-ui` and every package under `viewers/`), the OOXML Office suite (`viewers/office-suite`,
 `site/`), the desktop shell (`desktop/`), the MCP servers (`mcp/`) and the documentation sites.
 
 The libraries are local-first. Opening, rendering, editing and saving a document happens in the
@@ -479,7 +479,7 @@ Hyperlinks and in-product help links open only when the reader follows them.
   suite frames none, so there the tab offers "Open externally", which opens the site in a new
   browser tab.
 
-## OOXML Office suite (`apps/office-suite`, the GitHub Pages site and the desktop app)
+## OOXML Office suite (`viewers/office-suite`, the GitHub Pages site and the desktop app)
 
 The suite uses the editors above, so their sections apply. In addition:
 

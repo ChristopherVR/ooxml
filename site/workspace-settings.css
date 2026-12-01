@@ -1,5 +1,5 @@
 /*
- * Settings (apps/office-suite/src/settings-dialog.js): the panes the suite slots into the shared
+ * Settings (viewers/office-suite/src/settings-dialog.js): the panes the suite slots into the shared
  * office-ui-options-dialog. The rail, headline, section titles and rows are the shared element's
  * own; these rules give the slotted panes the same arrangement, in the suite palette.
  */

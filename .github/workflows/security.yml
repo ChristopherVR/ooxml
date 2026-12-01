@@ -11,14 +11,12 @@ on:
       - '.github/workflows/**'
       - 'src/**'
       - 'mcp/**'
-      - 'apps/**'
       - 'viewers/**'
   push:
     branches: [main]
     paths:
       - 'src/**'
       - 'mcp/**'
-      - 'apps/**'
       - 'viewers/**'
       - '.github/workflows/security.yml'
   schedule:

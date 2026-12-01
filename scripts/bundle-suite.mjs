@@ -19,12 +19,12 @@ export async function bundleSuite(outfile, { logLevel = 'info' } = {}) {
 	const chunks = resolve(output, 'suite-assets');
 	if (dirname(chunks) !== output) throw new Error('Invalid generated asset directory');
 	await rm(chunks, { recursive: true, force: true });
-	const application = createRequire(join(ROOT, 'apps/office-suite/package.json'));
+	const application = createRequire(join(ROOT, 'viewers/office-suite/package.json'));
 	const { build } = await import(pathToFileURL(application.resolve('vite')).href);
 	const result = await build({
 		configFile: false,
 		logLevel,
-		root: join(ROOT, 'apps/office-suite/src'),
+		root: join(ROOT, 'viewers/office-suite/src'),
 		base: './',
 		publicDir: false,
 		worker: {
@@ -61,7 +61,7 @@ export async function bundleSuite(outfile, { logLevel = 'info' } = {}) {
 			target: 'es2022',
 			chunkSizeWarningLimit: 4000,
 			rolldownOptions: {
-				input: join(ROOT, 'apps/office-suite/src/boot.js'),
+				input: join(ROOT, 'viewers/office-suite/src/boot.js'),
 				output: {
 					// The entry also holds code the lazy chunks import, so it is content-hashed like
 					// them; suite.js below only imports it. A versioned suite.js?v= URL in a page then

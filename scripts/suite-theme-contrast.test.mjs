@@ -10,7 +10,7 @@ import {
 	editorColors,
 	officeThemeValues,
 	resolveTheme,
-} from '../apps/office-suite/src/theme-tokens.js';
+} from '../viewers/office-suite/src/theme-tokens.js';
 import {
 	contrastRatio,
 	WCAG_NON_TEXT_CONTRAST,

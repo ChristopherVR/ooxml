@@ -477,7 +477,7 @@ test('a lock change to a package no workspace installs, the root workspace or an
 	);
 	assert.deepEqual(classifyLock(base, resolved), { everything: true });
 	assert.deepEqual(classifyLock(base, lock(ws('', '"a": "^1"'))), { everything: true });
-	assert.deepEqual(classifyLock(base, lock(ws('apps/office-suite', '"a": "^1"'))), {
+	assert.deepEqual(classifyLock(base, lock(ws('mcp', '"a": "^1"'))), {
 		everything: true,
 	});
 	assert.deepEqual(classifyLock(base, '{ not json'), { everything: true });
@@ -911,7 +911,7 @@ test('the accessibility gates run for the suite, the shared UI, the viewers and 
 	const all = ['suite', ...PPTX_BINDINGS.map((binding) => `pptx-${binding}`)];
 	const gates = (files) => plan(files).a11y;
 	for (const file of [
-		'apps/office-suite/src/session.js',
+		'viewers/office-suite/src/session.js',
 		'site/index.html',
 		'src/ui/src/docx/schema.ts',
 		'viewers/docx/packages/react/src/index.ts',
@@ -986,7 +986,7 @@ test('the byte budgets run when shipped code, the suite site or the budgets chan
 		'src/core/xml/parse.ts',
 		'src/ui/src/docx/editor-core.ts',
 		'src/ui/tsup.config.ts',
-		'apps/office-suite/src/main.js',
+		'viewers/office-suite/src/main.js',
 		'viewers/pptx/packages/vanilla/src/viewer/PptxViewer.ts',
 		'site/index.html',
 		'scripts/perf-budgets.json',
@@ -1001,7 +1001,7 @@ test('the byte budgets run when shipped code, the suite site or the budgets chan
 	}
 	for (const file of [
 		'src/core/xml/parse.test.ts',
-		'apps/office-suite/src/settings.test.js',
+		'viewers/office-suite/src/settings.test.js',
 		'scripts/perf-budgets.test.mjs',
 		'site/docs/index.html',
 		'viewers/docx/packages/react/src/index.ts',

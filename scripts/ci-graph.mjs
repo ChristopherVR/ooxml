@@ -15,7 +15,7 @@ import { dirname, posix } from 'node:path';
 /** Files that are modules: what an import can name and what can hold one. */
 export const MODULE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|vue|svelte|css)$/;
 /** Roots whose files take part: the two packages and what the viewers own. */
-const ROOTS = /^(src\/core|src\/ui|viewers|demos|e2e|apps|mcp)\//;
+const ROOTS = /^(src\/core|src\/ui|viewers|demos|e2e|mcp)\//;
 const EXTENSIONS = ['', '.ts', '.tsx', '.mts', '.js', '.mjs', '.jsx', '.vue', '.svelte', '.css'];
 const INDEXES = ['/index.ts', '/index.tsx', '/index.mts', '/index.js', '/index.mjs'];
 /** Shipped code of the core and the UI: files under the packages but outside these have no answer. */

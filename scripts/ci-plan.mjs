@@ -420,7 +420,7 @@ export const A11Y_SHARDS = { withPowerPoint: 2, suiteOnly: 1 };
  * generator or the README changes nothing a browser sees until the files are rebuilt.
  */
 const A11Y_REACH =
-	/^(src\/ui\/|apps\/office-suite\/|site\/|samples\/(manifest\.json$|thumbnails\/|docx\/|xlsx\/|pptx\/|visio\/)|viewers\/|demos\/|e2e\/a11y\/|scripts\/(build-suite|build-samples-page|bundle-suite|build-pwa|preview-site|browser-performance)\.mjs$)/;
+	/^(src\/ui\/|site\/|samples\/(manifest\.json$|thumbnails\/|docx\/|xlsx\/|pptx\/|visio\/)|viewers\/|demos\/|e2e\/a11y\/|scripts\/(build-suite|build-samples-page|bundle-suite|build-pwa|preview-site|browser-performance)\.mjs$)/;
 
 /**
  * The core areas the sample generators (`samples/generators/`) import from source. A change to
@@ -435,7 +435,7 @@ const SAMPLE_GENERATOR_CORE = /^src\/core\/(docx|xlsx|pptx|visio|drawingml|chart
  * screens load in the Playwright the accessibility gates install (`e2e/a11y/package.json`).
  */
 const BUDGET_REACH =
-	/^(src\/(core|ui)\/|apps\/office-suite\/|viewers\/pptx\/packages\/|site\/(?!docs\/)|e2e\/a11y\/package\.json$|scripts\/(perf-budgets\.json|(perf-budgets|perf-budget-pptx|perf-budget-routes|bundle-size|bundle-suite|build-suite|build-pwa|shell-css|preview-site)\.mjs)$)/;
+	/^(src\/(core|ui)\/|viewers\/office-suite\/|viewers\/pptx\/packages\/|site\/(?!docs\/)|e2e\/a11y\/package\.json$|scripts\/(perf-budgets\.json|(perf-budgets|perf-budget-pptx|perf-budget-routes|bundle-size|bundle-suite|build-suite|build-pwa|shell-css|preview-site)\.mjs)$)/;
 
 /** The core's writers: what a save writes, which the export round trip (`export.spec.ts`) reads. */
 const CORE_WRITER = /^src\/core\/.*(writ|serializ|save)/i;

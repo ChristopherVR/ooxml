@@ -8,7 +8,7 @@ import { completeSignInPopup, isSignInPopup } from './auth';
 import { createDemoOneDriveSignIn } from './sign-in';
 
 declare global {
-	// The suite's bootstrap option (apps/office-suite/src/cloud-options.js).
+	// The suite's bootstrap option (viewers/office-suite/src/cloud-options.js).
 	var ooxmlOneDriveOptions: unknown;
 }
 

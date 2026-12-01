@@ -1,5 +1,5 @@
 /* Simple view (Settings > View > Layout, or the button on the document bar): the document under
-   one short command bar, with each app's ribbon held back. apps/office-suite/src/document-bar.js
+   one short command bar, with each app's ribbon held back. viewers/office-suite/src/document-bar.js
    sets body[data-layout] and fills the title and the view controls. */
 .doc-title,
 .doc-view,

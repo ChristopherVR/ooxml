@@ -436,7 +436,7 @@ Word, Excel and Visio use the same client and session; only the editor wiring di
 
 ## Connect the integrated Office app
 
-The Office app (the suite, `apps/office-suite`) reads its OneDrive settings from
+The Office app (the suite, `viewers/office-suite`) reads its OneDrive settings from
 `globalThis.ooxmlOneDriveOptions`, which must be set before the app's own entry script runs. Put a
 module script first in the page's `<head>`, ahead of the app's entry:
 

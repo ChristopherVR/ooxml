@@ -152,9 +152,11 @@ test('on this repository, each viewer reaches its own core area and the shared a
 				reach('src/core/units/index.ts').has(`${viewer}:mcp`),
 			`${viewer} reaches units`,
 		);
-	// The Teams app is Teams' own: no other viewer embeds it.
+	// The Teams app is embedded only by Teams and the integrated Office suite, not other product viewers.
 	assert.deepEqual(
-		[...reach('src/ui/src/teams/app/index.ts')].filter((key) => !key.startsWith('teams')),
+		[...reach('src/ui/src/teams/app/index.ts')].filter(
+			(key) => !key.startsWith('teams') && key !== 'office-suite',
+		),
 		[],
 	);
 });

@@ -25,16 +25,16 @@ test('reports a raw open in shipped source of every root', (t) => {
 	const root = fixture(t, {
 		'src/core/pptx/load.ts': `\n${RAW}`,
 		'src/ui/src/open.ts': RAW,
-		'apps/office-suite/src/open.js': RAW,
+		'viewers/office-suite/src/open.js': RAW,
 		'mcp/src/open.js': RAW,
 		'viewers/docx/packages/react/src/open.tsx': RAW,
 	});
 	assert.deepEqual(findRawZipOpens(root).sort(), [
-		'apps/office-suite/src/open.js:1',
 		'mcp/src/open.js:1',
 		'src/core/pptx/load.ts:2',
 		'src/ui/src/open.ts:1',
 		'viewers/docx/packages/react/src/open.tsx:1',
+		'viewers/office-suite/src/open.js:1',
 	]);
 });
 
@@ -74,17 +74,14 @@ test('reports opens the file layout or spelling would otherwise hide', (t) => {
 		'viewers/docx/packages/react/src/docs/open.ts': RAW,
 		'demos/docx/src/open.ts': RAW,
 		'site/docs/open.js': RAW,
-		'apps/office-suite/src/computed.js': computed,
-		'apps/office-suite/src/instance.js':
+		'viewers/office-suite/src/computed.js': computed,
+		'viewers/office-suite/src/instance.js':
 			"import Zip from 'jszip';\nconst zip = new Zip();\nzip[name](bytes);\n",
-		'apps/office-suite/src/alias.js':
+		'viewers/office-suite/src/alias.js':
 			"const Z = (await import('jszip')).default;\nconst A = Z;\nReflect.get(A, name);\n",
 		'mcp/src/split.js': "const name = 'load' + 'Async';\n",
 	});
 	assert.deepEqual(findRawZipOpens(root).sort(), [
-		'apps/office-suite/src/alias.js:3',
-		'apps/office-suite/src/computed.js:3',
-		'apps/office-suite/src/instance.js:3',
 		'demos/docx/src/open.ts:1',
 		'mcp/src/split.js:1',
 		'site/docs/open.js:1',
@@ -93,6 +90,9 @@ test('reports opens the file layout or spelling would otherwise hide', (t) => {
 		'src/core/xlsx/test/open.ts:1',
 		'src/ui/src/scripts/open.ts:1',
 		'viewers/docx/packages/react/src/docs/open.ts:1',
+		'viewers/office-suite/src/alias.js:3',
+		'viewers/office-suite/src/computed.js:3',
+		'viewers/office-suite/src/instance.js:3',
 	]);
 });
 

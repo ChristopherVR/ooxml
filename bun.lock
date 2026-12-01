@@ -17,20 +17,6 @@
         "yaml": "2.9.1",
       },
     },
-    "apps/office-suite": {
-      "name": "ooxml-office",
-      "version": "0.1.0",
-      "dependencies": {
-        "@tauri-apps/api": "^2.12.5",
-        "ooxml-core": "workspace:*",
-        "ooxml-ui": "workspace:*",
-        "pptx-vanilla-viewer": "workspace:*",
-        "pptx-viewer-locales": "workspace:*",
-      },
-      "devDependencies": {
-        "vite": "^8.4.0",
-      },
-    },
     "demos/docx": {
       "name": "docx-demos",
       "version": "0.0.0",
@@ -781,6 +767,20 @@
         "docx-core": "workspace:*",
         "ooxml-core": "*",
         "ooxml-ui": "*",
+      },
+    },
+    "viewers/office-suite": {
+      "name": "ooxml-office",
+      "version": "0.1.0",
+      "dependencies": {
+        "@tauri-apps/api": "^2.12.5",
+        "ooxml-core": "workspace:*",
+        "ooxml-ui": "workspace:*",
+        "pptx-vanilla-viewer": "workspace:*",
+        "pptx-viewer-locales": "workspace:*",
+      },
+      "devDependencies": {
+        "vite": "^8.4.0",
       },
     },
     "viewers/pptx": {
@@ -3361,7 +3361,7 @@
 
     "ooxml-mcp": ["ooxml-mcp@workspace:mcp"],
 
-    "ooxml-office": ["ooxml-office@workspace:apps/office-suite"],
+    "ooxml-office": ["ooxml-office@workspace:viewers/office-suite"],
 
     "ooxml-ui": ["ooxml-ui@workspace:src/ui"],
 

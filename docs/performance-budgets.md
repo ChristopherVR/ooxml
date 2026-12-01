@@ -43,7 +43,7 @@ fails when:
 ### When CI runs them
 
 The `perf-budgets` job runs whenever the plan's `budgets` flag is set (`scripts/ci-plan.mjs`):
-a change to shipped code in `src/core` or `src/ui`, to `apps/office-suite`, to the PowerPoint
+a change to shipped code in `src/core` or `src/ui`, to `viewers/office-suite`, to the PowerPoint
 viewer packages the suite compiles in, to the suite shell in `site/` (not its docs), or to the
 budget and suite build scripts. Tests and docs do not run it. The nightly full run always does.
 `bun run verify --browser` runs it locally.

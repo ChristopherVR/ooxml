@@ -1,5 +1,5 @@
 /* Phone behaviour of the shell: the actions bar folds into a More menu, the chrome folds away in
-   landscape and touch targets reach 44px. apps/office-suite/src/shell.js sets the data attributes
+   landscape and touch targets reach 44px. viewers/office-suite/src/shell.js sets the data attributes
    and --app-h (the visible viewport height, which tracks the address bar and keyboard). */
 #actions-more,
 #chrome-toggle {

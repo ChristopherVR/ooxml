@@ -218,7 +218,7 @@ each sample. Rerun it when a sample's first slide, page or sheet changes.
 entry and copies the files and thumbnails beside it; the suite build and the Pages build both call
 it. "Open in Word" (or Excel, PowerPoint, Visio) links to the suite with `?sample=<id>`; the suite
 then fetches the manifest and that one file from its own site and adds a copy to the library in
-the browser (`apps/office-suite/src/samples.js`, disclosed in `PRIVACY.md`). The file must have
+the browser (`viewers/office-suite/src/samples.js`, disclosed in `PRIVACY.md`). The file must have
 the size and SHA-256 the manifest records. The samples are never bundled into an editor, and the
 desktop app is built without them (`bun run build:suite:desktop`).
 

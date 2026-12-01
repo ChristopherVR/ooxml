@@ -19,7 +19,7 @@ on:
     paths:
       - 'src/core/**'
       - 'src/ui/**'
-      - 'apps/office-suite/**'
+      - 'viewers/office-suite/**'
       - 'site/**'
       - 'viewers/pptx/packages/vanilla/**'
       - 'scripts/build-suite.mjs'

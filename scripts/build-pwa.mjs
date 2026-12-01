@@ -83,7 +83,7 @@ export async function buildPwa(out) {
 			display: 'standalone',
 			background_color: '#ffffff',
 			theme_color: color,
-			// Opening a OneDrive link in the installed app (apps/office-suite/src/launch-link.js): a
+			// Opening a OneDrive link in the installed app (viewers/office-suite/src/launch-link.js): a
 			// link shared to the app, or a web+ooxml:<link> address (the suite only).
 			share_target: {
 				action: './',
@@ -154,7 +154,7 @@ export async function buildPwa(out) {
 		await writeFile(
 			join(out, file),
 			versioned(text, /((?:src|href)=")((?:\.\.\/\.\.\/)?)([\w-]+\.(?:js|css))(")/g)
-				// The app shows this as its version (apps/office-suite/src/updates.js).
+				// The app shows this as its version (viewers/office-suite/src/updates.js).
 				.replace(
 					'<meta name="ooxml-root"',
 					`<meta name="ooxml-build" content="${stamp}" />

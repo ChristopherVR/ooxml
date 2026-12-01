@@ -13,7 +13,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const SHIPPED_ROOTS = ['src/core', 'src/ui/src', 'apps', 'mcp', 'viewers', 'demos', 'site'];
+const SHIPPED_ROOTS = ['src/core', 'src/ui/src', 'mcp', 'viewers', 'demos', 'site'];
 const GUARD = 'src/core/opc/zip-limits.ts';
 const GENERATED_OR_TEST_DIR =
 	/^(?:node_modules|dist|coverage|__tests__|__fixtures__|test-support|test-utils)$/;

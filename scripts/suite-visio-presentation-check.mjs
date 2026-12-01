@@ -2,7 +2,7 @@
  * Visio Presentation Mode inside the suite: switching to another suite tab while presenting
  * must leave no fullscreen element and nothing painted over the new tab. The Fullscreen API
  * keeps a promoted element above the whole page, so an editor hidden behind a tab switch has to
- * give it up (apps/office-suite/src/main.js, src/ui/src/visio/viewer-presentation.ts).
+ * give it up (viewers/office-suite/src/main.js, src/ui/src/visio/viewer-presentation.ts).
  *
  * Run against a served build: bun run build:suite, bun run preview:suite, then
  * SUITE_URL=http://localhost:8171 node scripts/suite-visio-presentation-check.mjs

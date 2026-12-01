@@ -19,7 +19,7 @@ import {
 	showSampleNotice,
 	takeSampleLink,
 	untouchedCopy,
-} from '../apps/office-suite/src/samples.js';
+} from '../viewers/office-suite/src/samples.js';
 import {
 	PRODUCTS,
 	checkManifest,

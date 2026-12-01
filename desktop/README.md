@@ -2,7 +2,7 @@
 
 **The OOXML Office suite as a desktop app: a private Tauri 2 shell around the same bundle and the same five editors the web build ships.**
 
-This package (`ooxml-desktop`) is private and not published. It adds a few narrowly scoped native commands to the [Office suite](../apps/office-suite/README.md): choosing a folder, reading and searching inside that folder, and revealing a chosen file in Explorer or Finder. There are no disk write or delete commands.
+This package (`ooxml-desktop`) is private and not published. It adds a few narrowly scoped native commands to the [Office suite](../viewers/office-suite/README.md): choosing a folder, reading and searching inside that folder, and revealing a chosen file in Explorer or Finder. There are no disk write or delete commands.
 
 ## Build
 
@@ -22,7 +22,7 @@ Windows produces an NSIS installer; macOS produces an app and a DMG when built o
 
 ## Privacy and network use
 
-The shell has no updater, telemetry or plugins. It reads the files the user opens and lists the file names inside a connected folder so they can be found; nothing is sent. AI and remote Teams connections still need a network and a provider or server you configure. The operating system's WebView (WebView2, WKWebView) may send its vendor's own diagnostics under the system's settings. See [PRIVACY.md](../PRIVACY.md#ooxml-office-suite-appsoffice-suite-the-github-pages-site-and-the-desktop-app).
+The shell has no updater, telemetry or plugins. It reads the files the user opens and lists the file names inside a connected folder so they can be found; nothing is sent. AI and remote Teams connections still need a network and a provider or server you configure. The operating system's WebView (WebView2, WKWebView) may send its vendor's own diagnostics under the system's settings. See [PRIVACY.md](../PRIVACY.md#ooxml-office-suite-viewersoffice-suite-the-github-pages-site-and-the-desktop-app).
 
 ## Status and limits
 

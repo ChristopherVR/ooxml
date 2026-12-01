@@ -37,7 +37,7 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       their own radius and shadow. In Simple view Word, Excel and Visio also pick up the pill
       status groups and 12px menus.
 - [ ] **P2** Japanese and Korean exist only for PowerPoint: the suite's shared language list
-      (`apps/office-suite/src/settings.js`) and `SUPPORTED_OFFICE_LOCALES` do not offer them, and
+      (`viewers/office-suite/src/settings.js`) and `SUPPORTED_OFFICE_LOCALES` do not offer them, and
       Word, Excel, Visio, Teams, the diagram strings, the shared options and ChartEx tables have
       no ja/ko. CJK chrome fonts apply only when the host sets `lang`.
 - [ ] **P2** PowerPoint's Japanese and Korean animation names, newer SmartArt layout names, and

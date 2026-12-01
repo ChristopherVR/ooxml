@@ -18,9 +18,9 @@ and a package that can run in this host are three distinct deliverables.
   [`add-in-tabs.ts`](../src/ui/src/ribbon/add-in-tabs.ts) renders host tabs in Word and Excel.
   PowerPoint uses [`ribbon-add-ins.ts`](../src/ui/src/pptx/render/ribbon-add-ins.ts) and
   [`ribbon-add-in.ts`](../src/ui/src/pptx/web-components/ribbon-add-in.ts).
-- [`apps/office-suite/src/editors.js`](../apps/office-suite/src/editors.js) mounts the editors.
-  [`session.js`](../apps/office-suite/src/session.js) owns document sessions, revisions, save, and
-  preview state. [`ai-operations.js`](../apps/office-suite/src/ai-operations.js) lazy-loads core
+- [`viewers/office-suite/src/editors.js`](../viewers/office-suite/src/editors.js) mounts the editors.
+  [`session.js`](../viewers/office-suite/src/session.js) owns document sessions, revisions, save, and
+  preview state. [`ai-operations.js`](../viewers/office-suite/src/ai-operations.js) lazy-loads core
   automation for the assistant. Compatible third-party task panes require an approved
   publisher origin and explicit host opt-in.
 - [`src/core/automation/index.ts`](../src/core/automation/index.ts) exposes byte-oriented Word
@@ -129,7 +129,7 @@ require Microsoft's CDN library and host protocol have no supported launch path 
    where they expose reusable format operations. Use `createLiveToolHost` as a lifecycle
    reference. Its per-tool save, compare, and reload can discard editor state and costs too much
    for interactive batches. Add a bounded live model adapter per product. Keep frame transport
-   and pane DOM in `src/ui`, and bind sessions and policy in `apps/office-suite`. The frame gets
+   and pane DOM in `src/ui`, and bind sessions and policy in `viewers/office-suite`. The frame gets
    no MCP registry, file paths, document chooser, or raw editor object.
 
 ### Start with published sample workflows

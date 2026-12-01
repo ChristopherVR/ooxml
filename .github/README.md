@@ -87,7 +87,7 @@ Profiles are local conveniences, not sign-in; the only cloud drive is a OneDrive
 </td>
 <td align="center" width="33%">
 <a href="https://christophervr.github.io/ooxml/"><img src="assets/suite-chooser.gif" alt="The start chooser: pointing at Word, Excel, PowerPoint, Visio and Teams, then opening the whole OOXML Office workspace"></a><br>
-<a href="../apps/office-suite#readme"><strong>OOXML Office</strong></a><br>
+<a href="../viewers/office-suite#readme"><strong>OOXML Office</strong></a><br>
 <sub>Every product in one installable app.<br><a href="https://christophervr.github.io/ooxml/">Open</a> &middot; <a href="#ooxml-office-the-whole-suite-in-one-app">About</a></sub>
 </td>
 </tr>
@@ -182,14 +182,14 @@ Supported browsers are the last two major versions of Chrome, Edge, Firefox and 
 
 ## Repository layout
 
-| Folder                                             | What it is                                                                                                                                 |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`src/core`](../src/core#readme)                   | `ooxml-core`, the library, one area per format and shared concern.                                                                         |
-| [`src/ui`](../src/ui#readme)                       | `ooxml-ui`, the web components and product editors.                                                                                        |
-| [`mcp/`](../mcp#readme)                            | `ooxml-mcp`, the combined MCP server.                                                                                                      |
-| [`viewers/`](../viewers)                           | The Word, Excel, PowerPoint, Visio and OpenTeams packages: framework bindings, headless and MCP packages, docs sites and the Teams server. |
-| [`demos/`](../demos) and [`e2e/`](../e2e)          | The framework demo apps and the Playwright browser and accessibility suites.                                                               |
-| [`apps/office-suite`](../apps/office-suite#readme) | OOXML Office, with its shell in [`site/`](../site) and the desktop build in [`desktop/`](../desktop/README.md).                            |
+| Folder                                                   | What it is                                                                                                                                 |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`src/core`](../src/core#readme)                         | `ooxml-core`, the library, one area per format and shared concern.                                                                         |
+| [`src/ui`](../src/ui#readme)                             | `ooxml-ui`, the web components and product editors.                                                                                        |
+| [`mcp/`](../mcp#readme)                                  | `ooxml-mcp`, the combined MCP server.                                                                                                      |
+| [`viewers/`](../viewers)                                 | The Word, Excel, PowerPoint, Visio and OpenTeams packages: framework bindings, headless and MCP packages, docs sites and the Teams server. |
+| [`demos/`](../demos) and [`e2e/`](../e2e)                | The framework demo apps and the Playwright browser and accessibility suites.                                                               |
+| [`viewers/office-suite`](../viewers/office-suite#readme) | OOXML Office, with its shell in [`site/`](../site) and the desktop build in [`desktop/`](../desktop/README.md).                            |
 
 ## Development
 
