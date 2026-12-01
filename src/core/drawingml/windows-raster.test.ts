@@ -397,4 +397,182 @@ describe('legacy raster pictures used in Word documents', () => {
 			);
 		},
 	);
+
+	it('reconstructs an old JPEG TIFF from separate Q/DC/AC tables and strip data without tag 513', async () => {
+		const jpeg = encodeJpeg(
+			{
+				width: 2,
+				height: 2,
+				data: Uint8Array.of(200, 40, 20, 255, 200, 40, 20, 255, 200, 40, 20, 255, 200, 40, 20, 255),
+			},
+			95,
+		).data;
+		// Extract DQT, DHT, and raw SOS entropy data from the standard JPEG
+		const qTables = new Map<number, Uint8Array>();
+		const dcTables = new Map<number, Uint8Array>();
+		const acTables = new Map<number, Uint8Array>();
+		let scanData: Uint8Array = new Uint8Array(0);
+		let pos = 2;
+		while (pos + 4 <= jpeg.length) {
+			const marker = (jpeg[pos]! << 8) | jpeg[pos + 1]!;
+			const len = (jpeg[pos + 2]! << 8) | jpeg[pos + 3]!;
+			if (marker === 0xffdb) {
+				let p = pos + 4;
+				const end = pos + 2 + len;
+				while (p < end) {
+					const id = jpeg[p++]! & 0x0f;
+					qTables.set(id, jpeg.subarray(p, p + 64));
+					p += 64;
+				}
+			} else if (marker === 0xffc4) {
+				let p = pos + 4;
+				const end = pos + 2 + len;
+				while (p < end) {
+					const tcTh = jpeg[p++]!;
+					const cls = tcTh >>> 4;
+					const id = tcTh & 0x0f;
+					let sym = 0;
+					for (let i = 0; i < 16; i++) sym += jpeg[p + i]!;
+					const tbl = jpeg.subarray(p, p + 16 + sym);
+					(cls === 0 ? dcTables : acTables).set(id, tbl);
+					p += 16 + sym;
+				}
+			} else if (marker === 0xffda) {
+				scanData = jpeg.subarray(pos + 2 + len, jpeg.length - 2);
+				break;
+			}
+			pos += 2 + len;
+		}
+		const q0 = qTables.get(0)!;
+		const q1 = qTables.get(1) ?? q0;
+		const dc0 = dcTables.get(0)!;
+		const dc1 = dcTables.get(1) ?? dc0;
+		const ac0 = acTables.get(0)!;
+		const ac1 = acTables.get(1) ?? ac0;
+
+		const payloadParts: Uint8Array[] = [];
+		const alloc = (bytes: Uint8Array) => {
+			const off = dataOffset;
+			payloadParts.push(bytes);
+			dataOffset += bytes.length;
+			return off;
+		};
+		const tagCount = 12;
+		const ifdEnd = 8 + 2 + tagCount * 12 + 4;
+		let dataOffset = ifdEnd;
+		const bitsOff = alloc(new Uint8Array([8, 0, 8, 0, 8, 0]));
+		const q0Off = alloc(q0);
+		const q1Off = alloc(q1);
+		const dc0Off = alloc(dc0);
+		const dc1Off = alloc(dc1);
+		const ac0Off = alloc(ac0);
+		const ac1Off = alloc(ac1);
+		const u32Triple = (a: number, b: number, c: number) => {
+			const buf = new Uint8Array(12);
+			const dv = new DataView(buf.buffer);
+			dv.setUint32(0, a, true);
+			dv.setUint32(4, b, true);
+			dv.setUint32(8, c, true);
+			return buf;
+		};
+		const qListOff = alloc(u32Triple(q0Off, q1Off, q1Off));
+		const dcListOff = alloc(u32Triple(dc0Off, dc1Off, dc1Off));
+		const acListOff = alloc(u32Triple(ac0Off, ac1Off, ac1Off));
+		const subOff = alloc(new Uint8Array([1, 0, 1, 0]));
+		const scanOff = alloc(scanData);
+
+		const tiff = new Uint8Array(dataOffset);
+		const view = new DataView(tiff.buffer);
+		tiff.set([0x49, 0x49, 42, 0, 8]);
+		view.setUint16(8, tagCount, true);
+		const entries = [
+			[256, 4, 1, 2],
+			[257, 4, 1, 2],
+			[258, 3, 3, bitsOff],
+			[259, 3, 1, 6],
+			[262, 3, 1, 6],
+			[273, 4, 1, scanOff],
+			[277, 3, 1, 3],
+			[279, 4, 1, scanData.length],
+			[519, 4, 3, qListOff],
+			[520, 4, 3, dcListOff],
+			[521, 4, 3, acListOff],
+			[530, 3, 2, subOff],
+		] as const;
+		for (const [index, [tag, type, count, value]] of entries.entries()) {
+			const at = 10 + index * 12;
+			view.setUint16(at, tag, true);
+			view.setUint16(at + 2, type, true);
+			view.setUint32(at + 4, count, true);
+			if (type === 3 && count === 1) view.setUint16(at + 8, value, true);
+			else if (type === 3 && count === 2) {
+				view.setUint16(at + 8, 1, true);
+				view.setUint16(at + 10, 1, true);
+			} else view.setUint32(at + 8, value, true);
+		}
+		let cursor = ifdEnd;
+		for (const part of payloadParts) {
+			tiff.set(part, cursor);
+			cursor += part.length;
+		}
+		const decoded = await decodeTiffPicture(inspectTiff(view, RASTER_IMAGE_LIMITS));
+		expect([decoded.width, decoded.height]).toEqual([2, 2]);
+		expect(decoded.rgb[0]!).toBeGreaterThan(180);
+		expect(decoded.rgb[1]!).toBeLessThan(60);
+		expect(decoded.rgb[2]!).toBeLessThan(40);
+	});
+
+	it('decodes CMYK, grayscale+alpha, and rotated TIFFs', async () => {
+		// CMYK 1x1: C=0, M=255, Y=255, K=0 => Red (255, 0, 0)
+		const cmyk = await decodeTiffPicture({
+			pixelWidth: 1,
+			pixelHeight: 1,
+			samples: 4,
+			bits: [8, 8, 8, 8],
+			photometric: 5,
+			palette: [],
+			predictor: 1,
+			alpha: 0,
+			stride: 4,
+			strips: [{ encoded: Uint8Array.of(0, 255, 255, 0), decodedSize: 4 }],
+			compression: 1,
+		});
+		expect(cmyk.rgb).toEqual(Uint8Array.of(255, 0, 0));
+		expect(cmyk.alpha).toBeUndefined();
+
+		// Grayscale + unassociated alpha 1x1: gray=120, alpha=64
+		const grayAlpha = await decodeTiffPicture({
+			pixelWidth: 1,
+			pixelHeight: 1,
+			samples: 2,
+			bits: [8, 8],
+			photometric: 1,
+			palette: [],
+			predictor: 1,
+			alpha: 2,
+			stride: 2,
+			strips: [{ encoded: Uint8Array.of(120, 64), decodedSize: 2 }],
+			compression: 1,
+		});
+		expect(grayAlpha.rgb).toEqual(Uint8Array.of(120, 120, 120));
+		expect(grayAlpha.alpha).toEqual(Uint8Array.of(64));
+
+		// 2x1 RGB with Orientation=6 (90 deg CW) => 1x2 where top=pixel0, bottom=pixel1
+		const rotated = await decodeTiffPicture({
+			pixelWidth: 2,
+			pixelHeight: 1,
+			samples: 3,
+			bits: [8, 8, 8],
+			photometric: 2,
+			palette: [],
+			predictor: 1,
+			alpha: 0,
+			stride: 6,
+			strips: [{ encoded: Uint8Array.of(10, 20, 30, 40, 50, 60), decodedSize: 6 }],
+			orientation: 6,
+			compression: 1,
+		});
+		expect([rotated.width, rotated.height]).toEqual([1, 2]);
+		expect(rotated.rgb).toEqual(Uint8Array.of(10, 20, 30, 40, 50, 60));
+	});
 });
