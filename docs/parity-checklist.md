@@ -292,6 +292,16 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P2** Collaboration does not share filters, panes and views, page setup, protection,
       floating images and drawings or document properties (PivotTables and in-cell pictures are
       shared, see above and Ribbon).
+- [ ] **P2** `dataConsolidate` references (Data > Consolidate sources) are kept as written: a `dataRef`
+      names its source sheet, and a row or column insert or delete on that sheet does not move it.
+      The edit ranges, cell watches, smart tags and ignored errors of a sheet do move
+      (`xlsx/edit/shift-protected-ranges.test.ts`). Not measured against Excel.
+- [ ] **P2** Insert cells and delete cells (a band) leave a range that straddles the band's edge
+      where it is, for every range type including the edit ranges: cells that move through it
+      become part of it (`xlsx/edit/range-math.ts` `shiftRangeInBand`). Not measured against Excel.
+- [ ] **P2** A sort state (`sortState` of the sheet, an auto-filter or a table) is not moved by a row or
+      column insert or delete (`xlsx/edit/shift-sheet.ts`), so Reapply reads the old column
+      (`keysOfSortState` in `xlsx/edit/sort-reapply.ts`).
 
 ### Calculation
 
