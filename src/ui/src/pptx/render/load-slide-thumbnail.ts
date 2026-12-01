@@ -28,6 +28,7 @@ import { resolveImageUrls } from '../loader/resolve-image-urls';
 import { resolveMediaUrls } from '../loader/resolve-media-urls';
 import type { CanvasSize } from '../types';
 import { createEmbeddedFontsSheet } from './embedded-fonts-sheet';
+import { resampleSlidePictures } from './resample-slide-pictures';
 import { buildSlidesPaneFieldContext, buildSlidesPaneTableStyleContext } from './slides-pane-model';
 import { partitionTemplateElements } from './template-editing';
 import type { FieldSubstitutionContext } from './text-field-substitution';
@@ -39,6 +40,16 @@ export interface LoadSlideThumbnailOptions extends Pick<
 > {
 	/** Zero-based position of the slide in the deck. Default 0. */
 	slideIndex?: number;
+	/**
+	 * Resample every picture the thumbnail draws to at most this many pixels per inch of its
+	 * displayed size on the slide, as Compress Pictures measures it (the pixels behind the region
+	 * the crop leaves visible), so a large photo is not decoded at full size for a small card. Pictures
+	 * already within it, tiles, SVG and anything that is not a PNG or JPEG the picture worker can
+	 * open keep their original bytes; nothing is upscaled. Omitted: every picture keeps its
+	 * original bytes. A card `w` CSS px wide on a slide `W` inches wide, at device pixel ratio `d`,
+	 * needs about `w * d / W` (320 px, 13.33 in, DPR 2: 48).
+	 */
+	ppi?: number;
 	/**
 	 * The document the slide's embedded fonts are registered in as `@font-face` rules, as the
 	 * viewer registers them. Default: the global `document`, when there is one.
@@ -76,7 +87,7 @@ export interface LoadedSlideThumbnail {
 	embeddedFonts: PptxEmbeddedFont[];
 	/** The number of slides in the deck. */
 	slideCount: number;
-	/** Release the parsed package, its Blob URLs and the registered fonts. Idempotent. */
+	/** Release the parsed package, its Blob URLs (resampled ones too) and the fonts. Idempotent. */
 	dispose(): void;
 }
 
@@ -87,16 +98,21 @@ let fontSheetCount = 0;
  * slide and the layout, master and theme it is drawn from. Pictures, table and text picture
  * fills and media are resolved as the viewer resolves them, and the deck's embedded fonts are
  * registered in `document`, so the thumbnail looks like the one in the viewer's slides pane.
- * Webfonts the viewer downloads for missing families are not requested.
+ * Webfonts the viewer downloads for missing families are not requested. With `ppi`, its pictures
+ * are resampled first, off the main thread, one at a time across every thumbnail loading at once.
  *
- * Rejects with a `RangeError` when the deck has no slide at `slideIndex`, and with the load's
- * error (`limits`, a corrupt or encrypted file) otherwise; nothing is left to dispose then.
+ * Rejects with a `RangeError` when the deck has no slide at `slideIndex` or `ppi` is not a
+ * positive number, and with the load's error (`limits`, a corrupt or encrypted file) otherwise;
+ * nothing is left to dispose then.
  */
 export async function loadSlideThumbnail(
 	bytes: ArrayBuffer | Uint8Array,
 	options: LoadSlideThumbnailOptions = {},
 ): Promise<LoadedSlideThumbnail> {
-	const { slideIndex = 0, document: doc = globalThis.document } = options;
+	const { slideIndex = 0, ppi, document: doc = globalThis.document } = options;
+	if (ppi !== undefined && !(ppi > 0 && Number.isFinite(ppi))) {
+		throw new RangeError(`ppi must be a positive number, not ${ppi}.`);
+	}
 	const handler = new PptxHandler();
 	const resources = createPresentationLoadResources(handler);
 	const fonts = doc
@@ -128,7 +144,15 @@ export async function loadSlideThumbnail(
 		const withCellImages = await resolveTableCellImageUrls(withImages, getImageData);
 		const resolved = await resolveTextFillBlipUrls(withCellImages, getImageData);
 		const tableStyleMap = await resolveTableStyleImageUrls(data.tableStyleMap, getImageData);
-		const partition = partitionTemplateElements(resolved);
+		const canvasSize = {
+			width: data.width ?? DEFAULT_CANVAS_WIDTH,
+			height: data.height ?? DEFAULT_CANVAS_HEIGHT,
+		};
+		const drawn =
+			ppi === undefined
+				? resolved
+				: [await resampleSlidePictures(resolved[0]!, canvasSize, ppi, resources.blobUrls)];
+		const partition = partitionTemplateElements(drawn);
 		const slide = partition.slides[0]!;
 		const embeddedFonts = data.embeddedFonts ?? [];
 		fonts?.set(embeddedFonts);
@@ -142,10 +166,7 @@ export async function loadSlideThumbnail(
 		return {
 			slide,
 			templateElements: partition.templateElementsBySlideId[slide.id] ?? [],
-			canvasSize: {
-				width: data.width ?? DEFAULT_CANVAS_WIDTH,
-				height: data.height ?? DEFAULT_CANVAS_HEIGHT,
-			},
+			canvasSize,
 			mediaDataUrls,
 			fieldContext: buildSlidesPaneFieldContext({
 				headerFooter,

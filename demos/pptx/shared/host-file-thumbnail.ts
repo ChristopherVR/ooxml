@@ -13,6 +13,15 @@ export function hostFileThumbnailSlide(): number | undefined {
 	return value === null ? undefined : Number(value);
 }
 
+/**
+ * The `loadSlideThumbnail` options of the card for slide `slideIndex`: with
+ * `&fileThumbnailPpi=N`, its pictures are resampled to N pixels per inch.
+ */
+export function hostFileThumbnailOptions(slideIndex: number): { slideIndex: number; ppi?: number } {
+	const ppi = new URLSearchParams(location.search).get('fileThumbnailPpi');
+	return ppi === null ? { slideIndex } : { slideIndex, ppi: Number(ppi) };
+}
+
 /** Accessible name of the file card. */
 export const HOST_FILE_THUMBNAIL_LABEL = 'File thumbnail';
 

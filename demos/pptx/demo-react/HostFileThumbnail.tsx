@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import {
 	HOST_FILE_THUMBNAIL_LABEL,
 	HOST_FILE_THUMBNAIL_STYLE,
+	hostFileThumbnailOptions,
 } from '../shared/host-file-thumbnail';
 
 /** A host's file card: slide `slideIndex` of `content`, drawn without opening the deck. */
@@ -18,7 +19,7 @@ export function HostFileThumbnail({
 	const [thumbnail, setThumbnail] = useState<LoadedSlideThumbnail | null>(null);
 	useEffect(() => {
 		let current = true;
-		const loading = loadSlideThumbnail(content, { slideIndex });
+		const loading = loadSlideThumbnail(content, hostFileThumbnailOptions(slideIndex));
 		loading.then((loaded) => current && setThumbnail(loaded)).catch(() => {});
 		return () => {
 			current = false;

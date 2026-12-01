@@ -7,6 +7,7 @@ import { shallowRef, watchEffect } from 'vue';
 import {
 	HOST_FILE_THUMBNAIL_LABEL,
 	HOST_FILE_THUMBNAIL_STYLE,
+	hostFileThumbnailOptions,
 } from '../../shared/host-file-thumbnail';
 import { cssText } from '../../shared/host-thumbnail-strip';
 
@@ -15,7 +16,7 @@ const thumbnail = shallowRef<LoadedSlideThumbnail | null>(null);
 
 watchEffect((onCleanup) => {
 	let current = true;
-	const loading = loadSlideThumbnail(props.content, { slideIndex: props.slideIndex });
+	const loading = loadSlideThumbnail(props.content, hostFileThumbnailOptions(props.slideIndex));
 	loading.then((loaded) => current && (thumbnail.value = loaded)).catch(() => {});
 	onCleanup(() => {
 		current = false;

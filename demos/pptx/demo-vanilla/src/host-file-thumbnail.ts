@@ -3,6 +3,7 @@ import { loadSlideThumbnail, renderSlideThumbnail } from 'pptx-vanilla-viewer';
 import {
 	HOST_FILE_THUMBNAIL_LABEL,
 	HOST_FILE_THUMBNAIL_STYLE,
+	hostFileThumbnailOptions,
 } from '../../shared/host-file-thumbnail';
 import { cssText } from '../../shared/host-thumbnail-strip';
 
@@ -16,7 +17,7 @@ export function createHostFileThumbnail(content: Uint8Array, slideIndex: number)
 	// The thumbnail's styles are scoped under a `.pptxv` ancestor.
 	figure.className = 'pptxv';
 	figure.style.cssText = cssText(HOST_FILE_THUMBNAIL_STYLE);
-	void loadSlideThumbnail(content, { slideIndex }).then((thumbnail) => {
+	void loadSlideThumbnail(content, hostFileThumbnailOptions(slideIndex)).then((thumbnail) => {
 		figure.dataset.slideCount = String(thumbnail.slideCount);
 		figure.append(
 			renderSlideThumbnail({

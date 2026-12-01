@@ -5,6 +5,7 @@ import type { LoadedSlideThumbnail } from 'pptx-angular-viewer';
 import {
 	HOST_FILE_THUMBNAIL_LABEL,
 	HOST_FILE_THUMBNAIL_STYLE,
+	hostFileThumbnailOptions,
 } from '../../shared/host-file-thumbnail';
 import { cssText } from '../../shared/host-thumbnail-strip';
 
@@ -46,7 +47,10 @@ export class HostFileThumbnailComponent {
 	constructor() {
 		effect((onCleanup) => {
 			let current = true;
-			const loading = loadSlideThumbnail(this.content(), { slideIndex: this.slideIndex() });
+			const loading = loadSlideThumbnail(
+				this.content(),
+				hostFileThumbnailOptions(this.slideIndex()),
+			);
 			loading.then((loaded) => current && this.thumbnail.set(loaded)).catch(() => {});
 			onCleanup(() => {
 				current = false;

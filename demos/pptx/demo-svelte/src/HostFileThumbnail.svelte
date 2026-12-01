@@ -3,7 +3,11 @@
 	import { loadSlideThumbnail, SlideThumbnail } from 'pptx-svelte-viewer';
 	import type { LoadedSlideThumbnail } from 'pptx-svelte-viewer';
 
-	import { HOST_FILE_THUMBNAIL_LABEL, HOST_FILE_THUMBNAIL_STYLE } from '../../shared/host-file-thumbnail';
+	import {
+		HOST_FILE_THUMBNAIL_LABEL,
+		HOST_FILE_THUMBNAIL_STYLE,
+		hostFileThumbnailOptions,
+	} from '../../shared/host-file-thumbnail';
 	import { cssText } from '../../shared/host-thumbnail-strip';
 
 	const { content, slideIndex }: { content: ArrayBuffer | Uint8Array; slideIndex: number } = $props();
@@ -11,7 +15,7 @@
 
 	$effect(() => {
 		let current = true;
-		const loading = loadSlideThumbnail(content, { slideIndex });
+		const loading = loadSlideThumbnail(content, hostFileThumbnailOptions(slideIndex));
 		loading.then((loaded) => current && (thumbnail = loaded)).catch(() => {});
 		return () => {
 			current = false;
