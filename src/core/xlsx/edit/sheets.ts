@@ -1,12 +1,7 @@
 import type { Color, DefinedName, SheetState, Table, Workbook } from '../model';
-import {
-	createWorksheet,
-	nextSheetId,
-	nextSheetName,
-	sheetByName,
-	validateSheetName,
-} from '../workbook';
+import { createWorksheet, nextSheetName, sheetByName, validateSheetName } from '../workbook';
 import { type EditContext, sheetAt } from './context';
+import { newSheetId } from './sheet-ids';
 import { deleteSheetInFormula, renameSheetInFormula, renameTableInFormula } from './deps';
 import { rewriteFormulas, rewriteSheetFormulas } from './shift-formulas';
 import { reservedPivotNames } from './pivots';
@@ -52,7 +47,7 @@ export function addSheet(ctx: EditContext, name?: string, at?: number): number {
 		'sheets',
 		[{ kind: 'sheetList' }],
 		() => {
-			workbook.sheets.splice(index, 0, createWorksheet(sheetName, nextSheetId(workbook)));
+			workbook.sheets.splice(index, 0, createWorksheet(sheetName, newSheetId(workbook)));
 			remapSheets(workbook, (i) => (i >= index ? i + 1 : i));
 			workbook.activeSheet = index;
 			return index;
@@ -218,7 +213,7 @@ export function duplicateSheet(ctx: EditContext, index: number): number {
 		() => {
 			const copy = structuredClone(sheet);
 			copy.name = copyName(workbook, sheet.name);
-			copy.sheetId = nextSheetId(workbook);
+			copy.sheetId = newSheetId(workbook);
 			delete copy.partName;
 			for (const comment of copy.comments) resetCommentIdentities(comment);
 			const pivotNames = reservedPivotNames(workbook);

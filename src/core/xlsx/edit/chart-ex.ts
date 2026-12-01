@@ -13,7 +13,8 @@ import { formatCellAddress } from '../../chart/workbook/cellref';
 import { getCell } from '../cells';
 import type { UnsupportedDrawingObject, Workbook } from '../model';
 import { ensureCell, sheetDrawingAt, type EditContext } from './context';
-import { createWorksheet, nextSheetId, nextSheetName } from '../workbook';
+import { createWorksheet, nextSheetName } from '../workbook';
+import { newSheetId } from './sheet-ids';
 import { syncTableHeader, writeValue } from './cell-values';
 
 function at(
@@ -164,7 +165,7 @@ export function editChartEx(
 				syncTableHeader(ctx, sheet, cell.row, cell.col);
 			}
 			if (layout && newSheetName) {
-				const sheet = createWorksheet(newSheetName, nextSheetId(ctx.workbook));
+				const sheet = createWorksheet(newSheetName, newSheetId(ctx.workbook));
 				ctx.workbook.sheets.push(sheet);
 				layout.rows.forEach((row, r) => row.forEach((value, c) => writeValue(sheet, r, c, value)));
 			}
