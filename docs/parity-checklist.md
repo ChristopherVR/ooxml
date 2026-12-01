@@ -510,6 +510,14 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 
 ## Word
 
+- [x] **P2** `loadDocument` imports RTF and OpenDocument Text (`.odt`, `.ott`, `.fodt`) as
+      editable Word documents. Permitted embedded TrueType/OpenType faces, footnotes and
+      endnotes carry into DOCX (#527).
+- [x] **P2** Import OpenDocument Text comments, nested and merged tables, anchored pictures,
+      list-item restarts and list label indentation (#527).
+- [ ] **P2** Extend import fidelity for complex fields, RTF annotations and nested tables,
+      floating text frames and advanced style and list options.
+
 - [x] **P2** Headless PDF/A export accepts an explicit part and level, with PDF/A-3 associated
       files and XMP extension descriptions (#486).
 - [x] **P1** Word PDF export resolves direct automatic text and list-marker colour, includes

@@ -4,12 +4,14 @@ import type { LoadedDocument } from '../model';
 import type { DocxLoadLimits } from '../package-limits';
 import { loadDocx } from '../parse';
 import { loadLegacyDoc } from './legacy-doc';
+import { sniffFlatOdfText, sniffOdfText } from './odf-mimetype';
+import { rtfStart } from './rtf-header';
 
 /**
  * A detected document format. `'encrypted'` is a .docx saved with a password to open (a compound
  * file holding EncryptionInfo and EncryptedPackage), not a Word 97-2003 .doc.
  */
-export type DocumentFormat = 'docx' | 'doc' | 'encrypted';
+export type DocumentFormat = 'docx' | 'doc' | 'encrypted' | 'rtf' | 'odt' | 'fodt';
 
 const isZip = (bytes: Uint8Array): boolean =>
 	bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
@@ -20,8 +22,12 @@ export function detectDocumentFormat(input: Uint8Array | ArrayBuffer): DocumentF
 		[0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1].every((value, index) => bytes[index] === value)
 	)
 		return isEncryptedOoxmlPackage(bytes) ? 'encrypted' : 'doc';
-	if (isZip(bytes)) return 'docx';
-	throw new Error('Unsupported file. Open a DOCX or Word 97-2003 DOC document.');
+	if (isZip(bytes)) return sniffOdfText(bytes) ? 'odt' : 'docx';
+	if (rtfStart(bytes) !== undefined) return 'rtf';
+	if (sniffFlatOdfText(bytes)) return 'fodt';
+	throw new Error(
+		'Unsupported file. Open a DOCX, Word 97-2003 DOC, RTF, ODT, OTT or FODT document.',
+	);
 }
 
 export interface LoadDocumentOptions {
@@ -45,6 +51,10 @@ export async function loadDocument(
 ): Promise<LoadedDocument> {
 	const format = detectDocumentFormat(input);
 	if (format === 'doc') return loadLegacyDoc(input);
+	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+	if (format === 'rtf') return (await import('./rtf')).loadRtf(bytes, options.limits);
+	if (format === 'odt') return (await import('./odt')).loadOdt(bytes, options.limits);
+	if (format === 'fodt') return (await import('./odt')).loadFlatOdt(bytes, options.limits);
 	const docxOptions = options.limits ? { limits: options.limits } : {};
 	if (format === 'docx') return loadDocx(input, docxOptions);
 	if (options.password === undefined) {

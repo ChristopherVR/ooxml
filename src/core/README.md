@@ -154,6 +154,13 @@ Every area is a subpath, so you load only what you use. The root entry groups th
 
 Legacy `.doc`, `.xls` and `.ppt` and the compound-file container come from the sibling package [`ole2`](https://github.com/ChristopherVR/ole2), inlined into the subpaths that read legacy files (`/docx/load`, `/xlsx/load`, `/pptx`, `/visio`). The main `xlsx` entry never imports it.
 
+`loadDocument` from `/docx/load` also detects RTF and OpenDocument Text (`.odt`,
+`.ott`, and flat `.fodt`) by content. These import to the Word model and save as
+`.docx` through `save()`, `saveDocx()`, or the model writer. The conversion carries
+font formatting and permitted embedded TrueType/OpenType faces into DOCX. It reads
+font bytes in the source document and uses `mtx-decompressor` for EOT payloads.
+External font references are not fetched.
+
 ## Safety and limits
 
 - **Load limits.** `loadDocx` (`DEFAULT_DOCX_LOAD_LIMITS`), `loadXlsx` and `loadWorkbook` (`DEFAULT_XLSX_LOAD_LIMITS`) and `parseVsdx` take `limits` whose defaults refuse a zip bomb before it costs much; a workbook over a limit throws an error that `isWorkbookTooLargeError` recognises. Raise only what your files need.

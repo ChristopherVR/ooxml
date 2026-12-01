@@ -269,15 +269,14 @@ export interface LoadedDocument {
 	/** Original image/media bytes keyed by package part name, kept off the JSON model so diffs stay small.
 	 *  Absent (equivalent to empty) for loaders that never model inline media, such as legacy DOC. */
 	media?: ReadonlyMap<string, Uint8Array>;
-	/** Returns bytes in the original format; unsupported edits reject instead of silently degrading it.
+	/** Returns bytes in the session's save format (DOCX for import-only formats such as RTF and ODT).
 	 *  `pendingMedia` supplies bytes for any `InlineImage.partName` newly referenced by `model` (e.g. inserted pictures). */
 	save(
 		model?: DocumentModel,
 		pendingMedia?: ReadonlyMap<string, PendingMediaPart>,
 		options?: SaveOptions,
 	): Promise<Uint8Array>;
-	/** Present when the document was converted from another format (a Word 97-2003 .doc): saves the
-	 *  full model as a .docx, where `save` keeps the source format and refuses what it cannot write. */
+	/** Explicitly saves the converted model as DOCX. A legacy DOC session also has a binary `save`. */
 	saveDocx?(
 		model?: DocumentModel,
 		pendingMedia?: ReadonlyMap<string, PendingMediaPart>,

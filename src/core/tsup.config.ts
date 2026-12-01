@@ -156,7 +156,7 @@ const shared = {
 	platform: 'neutral',
 	// The legacy .doc and .xls loaders and the package encryption (its CFB container) inline the
 	// shared ole2 codecs (a devDependency), like the pptx bundle.
-	noExternal: [/^@christophervr\/ole2(?:\/|$)/],
+	noExternal: [/^@christophervr\/ole2(?:\/|$)/, 'mtx-decompressor'],
 } satisfies Options;
 
 // The PDF reader and its converters split their ESM build, so the decoders a PDF rarely needs

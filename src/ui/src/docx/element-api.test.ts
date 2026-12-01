@@ -98,6 +98,29 @@ describe('dirty tracking and save API', () => {
 		expect(editor.dirty).toBe(true);
 	});
 
+	it.each([
+		['rtf', String.raw`{\rtf1\ansi Hello {\b Word}\par}`],
+		[
+			'fodt',
+			'<o:document xmlns:o="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:t="urn:oasis:names:tc:opendocument:xmlns:text:1.0" o:mimetype="application/vnd.oasis.opendocument.text"><o:body><o:text><t:p>Hello Word</t:p></o:text></o:body></o:document>',
+		],
+	])('opens %s in the editor and saves it with a DOCX filename', async (extension, source) => {
+		const editor = mount();
+		const picker = must(shell(editor).querySelector<HTMLInputElement>('input.dve-file-input'));
+		expect(picker.accept.split(',')).toEqual(
+			expect.arrayContaining(['.rtf', '.odt', '.ott', '.fodt']),
+		);
+		await editor.load(new TextEncoder().encode(source));
+		editor.fileName = `Example.${extension}`;
+		expect(editor.fileName).toBe('Example.docx');
+		const { model } = await loadDocx(await editor.saveBytes());
+		expect(
+			paragraphAt(model.blocks, 0)
+				.runs.map((run) => run.text)
+				.join(''),
+		).toBe('Hello Word');
+	});
+
 	it('download() saves through the same path, names the file and marks the document clean', async () => {
 		const editor = mount(paragraphs(1));
 		const view = (editor as unknown as { view: import('prosemirror-view').EditorView }).view;

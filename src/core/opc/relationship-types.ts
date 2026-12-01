@@ -8,6 +8,7 @@ export const RELATIONSHIP_TYPES = {
 	settings: `${BASE}/settings`,
 	theme: `${BASE}/theme`,
 	fontTable: `${BASE}/fontTable`,
+	font: `${BASE}/font`,
 	webSettings: `${BASE}/webSettings`,
 	header: `${BASE}/header`,
 	footer: `${BASE}/footer`,

@@ -15,6 +15,9 @@ in `ooxml-core/text` and a generic family, in every place that measures or paint
   Layout runs, headers, footers and the watermark. Before the first layout, `load()` waits
   (bounded) for the faces the document draws; faces that arrive later relay the pages out.
   The document's embedded fonts (`w:embed*`, `word/fonts/*.odttf`) are de-obfuscated from the package and registered as in-memory `FontFace`s while it is open (no request, nothing stored), and count as available.
+  RTF and OpenDocument Text imports (`.odt`, `.ott`, `.fodt`) carry embedded TrueType and OpenType
+  faces that allow editable embedding into the generated DOCX. Embedded EOT payloads use
+  `mtx-decompressor`. The importer does not follow external font references.
 - **Excel** (`<xlsx-editor>`): `workbookFontFamily` (`cssFontFamily`) for cells and rich runs,
   autofit, automatic row heights, shapes and text boxes, Page Layout, print, headers and
   footers. `load()` waits before showing the workbook; faces that arrive later re-measure and

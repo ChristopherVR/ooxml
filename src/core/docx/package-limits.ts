@@ -29,7 +29,7 @@ export const DEFAULT_DOCX_LOAD_LIMITS: Readonly<Required<DocxLoadLimits>> = {
 
 /** Resolved limits: the zip guard's and the main document part's. */
 export interface ResolvedDocxLimits {
-	zip: ZipLimits & { maxInputBytes: number };
+	zip: ZipLimits & Required<Pick<ZipLimits, 'maxInputBytes' | 'maxEntryBytes' | 'maxTotalBytes'>>;
 	maxDocumentPartBytes: number;
 }
 

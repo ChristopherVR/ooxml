@@ -94,9 +94,10 @@ export function withExtension(fileName: string, extension: string): string {
 }
 
 /**
- * The name a document is saved under. The editor writes WordprocessingML only (a Word 97-2003
- * `.doc` or a PDF is converted when it is opened), so a `.doc` or `.pdf` name becomes `.docx`.
+ * The name a document is saved under. The editor converts imported formats to WordprocessingML.
  */
 export function docxFileName(fileName: string): string {
-	return /\.(doc|pdf)$/i.test(fileName) ? withExtension(fileName, 'docx') : fileName;
+	return /\.(doc|rtf|odt|ott|fodt|pdf)$/i.test(fileName)
+		? withExtension(fileName, 'docx')
+		: fileName;
 }

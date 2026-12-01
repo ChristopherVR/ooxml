@@ -86,6 +86,24 @@ function writeNestedTables(
 	const next = tables(cell.sourceBlocks);
 	const before = tables(base?.sourceBlocks);
 	const nodes = children(tc, 'tbl');
+	if (!base && !nodes.length && next.length) {
+		const written = children(tc, 'p');
+		const paragraphs = new Map(
+			cell.paragraphs.map((paragraph, index) => [paragraph.id, written[index]]),
+		);
+		let before: XmlElement | null = null;
+		for (const block of [...cell.sourceBlocks!].reverse()) {
+			if (block.type === 'paragraph') before = paragraphs.get(block.id) ?? before;
+			else {
+				const table = writeTable(doc, block, makeW(doc, 'tbl'), undefined, writeParagraph, true);
+				tc.insertBefore(table, before);
+				before = table;
+			}
+		}
+		if (tc.lastChild && children(tc, 'tbl').at(-1) === tc.lastChild)
+			tc.appendChild(makeW(doc, 'p'));
+		return;
+	}
 	next.forEach((table, index) => {
 		const node = nodes[index];
 		if (node && before[index]) writeTable(doc, table, node, before[index], writeParagraph, true);
@@ -135,10 +153,14 @@ export function writeTable(
 	// three columns). A text edit leaves every cell where it is, so only a structural edit, which
 	// canEditTableStructure limits to plain grids, needs rows of a single width.
 	const reshaped = structural || !base;
+	const gridWidth = (row: TableCell[]) => row.reduce((n, cell) => n + (cell.gridSpan ?? 1), 0);
+	const newGridWidth = !base && table.rows[0] ? gridWidth(table.rows[0]) : 0;
 	if (
 		!width ||
 		table.rows.some(
-			(row) => (reshaped && row.length !== width) || row.some((cell) => !cell.paragraphs.length),
+			(row) =>
+				(reshaped && (base ? row.length !== width : gridWidth(row) !== newGridWidth)) ||
+				row.some((cell) => !cell.paragraphs.length),
 		)
 	)
 		throw new Error('Tables must contain rectangular rows and at least one paragraph per cell.');
