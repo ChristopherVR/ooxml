@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { countPartTextStatistics } from './app-properties-text-stats';
+import { countPartTextStatistics, stripFallbackBlocks } from './app-properties-text-stats';
 
 const run = (text: string): string => `<a:r><a:rPr lang="en-US"/><a:t>${text}</a:t></a:r>`;
 const para = (...content: string[]): string => `<a:p>${content.join('')}</a:p>`;
@@ -91,5 +91,57 @@ describe('countPartTextStatistics', () => {
 			`<dgm:pt><dgm:t><a:bodyPr/><a:lstStyle/>${paragraph}</dgm:t></dgm:pt>`;
 		const xml = `<dgm:dataModel><dgm:ptLst>${point(para(run('one two')))}${point(EMPTY_PARA)}</dgm:ptLst></dgm:dataModel>`;
 		expect(countPartTextStatistics(xml)).toStrictEqual({ words: 2, paragraphs: 1 });
+	});
+});
+
+/** The linear strip against the regular expression it replaces. */
+describe('stripFallbackBlocks', () => {
+	const reference = (xml: string): string =>
+		xml.replace(/<mc:Fallback\b[\s\S]*?<\/mc:Fallback>/g, '');
+	const pieces = [
+		'<mc:Fallback>',
+		'<mc:Fallback/>',
+		'<mc:Fallback a="1">',
+		'<mc:FallbackX>',
+		'<mc:Fallback_x>',
+		'<mc:Fallback.>',
+		'<mc:Fallback',
+		'</mc:Fallback>',
+		'</mc:Fallback >',
+		'<mc:Choice>',
+		'</mc:Choice>',
+		'<a:t>x</a:t>',
+		'text',
+		' ',
+		'<',
+	];
+
+	it('strips exactly what the regular expression strips (seeded random documents)', () => {
+		let state = 7;
+		const next = (): number => {
+			state = (Math.imul(state, 1103515245) + 12345) >>> 0;
+			return state / 4294967296;
+		};
+		for (let n = 0; n < 5000; n++) {
+			let xml = '';
+			const length = Math.floor(next() * 30);
+			for (let i = 0; i < length; i++) {
+				xml += pieces[Math.floor(next() * pieces.length)];
+			}
+			expect(stripFallbackBlocks(xml), xml).toBe(reference(xml));
+		}
+	});
+
+	it('strips only whole mc:Fallback openers (a longer name, underscore included, is kept)', () => {
+		const xml = '<mc:Fallback_x>keep</mc:Fallback><mc:Fallback>drop</mc:Fallback>tail';
+		expect(stripFallbackBlocks(xml)).toBe('<mc:Fallback_x>keep</mc:Fallback>tail');
+		expect(stripFallbackBlocks(xml)).toBe(reference(xml));
+	});
+
+	it('keeps a part of self-closing fallbacks linear and still counts its text', () => {
+		const xml = slide(body(para(run('one two')))) + '<mc:Fallback/>'.repeat(40_000);
+		const started = performance.now();
+		expect(countPartTextStatistics(xml)).toStrictEqual({ words: 2, paragraphs: 1 });
+		expect(performance.now() - started).toBeLessThan(500);
 	});
 });
