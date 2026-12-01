@@ -33,3 +33,29 @@ export function decodeXmlBytes(
 	const encoding = xmlEncodingOf(bytes);
 	return (fatal ? FATAL_DECODERS : LENIENT_DECODERS)[encoding].decode(bytes);
 }
+
+const UTF8_KEEP_BOM = new TextDecoder('utf-8', { ignoreBOM: true });
+
+/** How many leading characters of a UTF-16 part are searched for its XML declaration. */
+const DECLARATION_WINDOW = 1024;
+
+/**
+ * The text of a package XML part, as a loader keeps it and later writes it back as UTF-8. A
+ * UTF-8 part decodes as UTF-8 with its byte order mark kept (malformed bytes read as U+FFFD). A
+ * UTF-16 part ({@link xmlEncodingOf}) decodes as UTF-16, and the encoding its XML declaration
+ * names is rewritten to `UTF-8`: the text is saved as UTF-8, and a declaration that still named
+ * UTF-16 would make the saved part malformed.
+ */
+export function decodeXmlPartText(bytes: Uint8Array): string {
+	const encoding = xmlEncodingOf(bytes);
+	if (encoding === 'utf-8') return UTF8_KEEP_BOM.decode(bytes);
+	const text = LENIENT_DECODERS[encoding].decode(bytes);
+	// Only a declaration at the very start names the encoding, so the rewrite reads a bounded
+	// prefix: a regular expression over a long malformed prolog would be slow.
+	const head = text.slice(0, DECLARATION_WINDOW);
+	const fixed = head.replace(
+		/^(\s*<\?xml\b[^>]*?\bencoding\s*=\s*)(["'])utf-16(?:le|be)?\2/iu,
+		'$1$2UTF-8$2',
+	);
+	return fixed === head ? text : fixed + text.slice(DECLARATION_WINDOW);
+}
