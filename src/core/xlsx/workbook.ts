@@ -5,8 +5,6 @@ import {
 	type ThemeFontPair,
 } from '../drawingml/office-theme-fonts';
 import type { CellStyle, ThemePalette, Workbook, Worksheet } from './model';
-import { SourceIndex } from './read/package';
-import { parseWorkbookPart } from './read/workbook-part';
 
 /** The Office 2013+ default theme ("Office") palette, used when a package has no theme part. */
 export const DEFAULT_THEME: ThemePalette = {
@@ -124,36 +122,6 @@ export function nextSheetName(workbook: Workbook, base = 'Sheet'): string {
 	}
 }
 
-/**
- * The next unused `sheetId`. The ids of the sheets in the source
- * `workbook.xml` count too, so the id of a sheet deleted since load is never given to a new one
- * (the parts the save copies as they are still name the old sheet by it, and would read the new
- * sheet as a rename of it instead of a deleted reference).
- */
+/** The next unused `sheetId`. */
 export const nextSheetId = (workbook: Workbook): number =>
-	Math.max(
-		workbook.sheets.reduce((max, sheet) => Math.max(max, sheet.sheetId), 0),
-		sourceSheetIdCeiling(workbook),
-	) + 1;
-
-const sourceCeilings = new WeakMap<object, number>();
-
-/** The highest `sheetId` in the source package's `workbook.xml` (0 without a source). */
-function sourceSheetIdCeiling(workbook: Workbook): number {
-	const source = workbook.source;
-	if (!source) return 0;
-	const cached = sourceCeilings.get(source);
-	if (cached !== undefined) return cached;
-	let ceiling = 0;
-	try {
-		const index = new SourceIndex(source.parts);
-		const part = index.workbookPart();
-		const xml = part ? index.text(part) : undefined;
-		if (xml)
-			for (const sheet of parseWorkbookPart(xml).sheets) ceiling = Math.max(ceiling, sheet.sheetId);
-	} catch {
-		// An unreadable source workbook part leaves the ceiling at what the sheets themselves hold.
-	}
-	sourceCeilings.set(source, ceiling);
-	return ceiling;
-}
+	workbook.sheets.reduce((max, sheet) => Math.max(max, sheet.sheetId), 0) + 1;
