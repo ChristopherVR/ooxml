@@ -17,7 +17,9 @@ const FALLBACKS: Record<string, string> = {
 };
 
 export function cssFontFamily(name: string): string {
-	const known = FALLBACKS[name.toLowerCase()];
+	// A font named constructor or __proto__ must not read Object.prototype.
+	const key = name.toLowerCase();
+	const known = Object.hasOwn(FALLBACKS, key) ? FALLBACKS[key] : undefined;
 	if (known) return known;
 	const quoted = `"${name.replace(/["\\]/g, '')}"`;
 	return `${quoted}, "Calibri", "Carlito", "Segoe UI", sans-serif`;

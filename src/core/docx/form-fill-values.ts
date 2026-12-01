@@ -124,6 +124,10 @@ function prepare(field: FormFieldInfo, value: FormFieldValue): PreparedValue {
 		return { text: (field.format && formatNumber(amount, field.format)) || String(amount) };
 	}
 	if (/[\r\n]/u.test(text) && !field.multiLine) return { reason: 'the field takes one line' };
-	const textCase = field.source === 'legacy' && field.format ? TEXT_CASES[field.format] : undefined;
+	// The format is file text; only an own entry of TEXT_CASES is a text case.
+	const textCase =
+		field.source === 'legacy' && field.format && Object.hasOwn(TEXT_CASES, field.format)
+			? TEXT_CASES[field.format]
+			: undefined;
 	return { text: textCase ? applyFieldTextCase(text, textCase) : text };
 }

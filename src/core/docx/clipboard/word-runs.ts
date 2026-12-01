@@ -90,7 +90,10 @@ export function wordRunStyle(declarations: ReadonlyMap<string, string>): WordRun
 		if (name === 'color') {
 			const lower = value.toLowerCase();
 			if (lower === 'windowtext' || lower === 'auto') continue;
-			css.set('color', NAMED_COLORS[lower] ?? value);
+			css.set(
+				'color',
+				(Object.hasOwn(NAMED_COLORS, lower) ? NAMED_COLORS[lower] : undefined) ?? value,
+			);
 			continue;
 		}
 		css.set(name, value);

@@ -80,7 +80,8 @@ export function parseVmlColor(color: string | undefined): string | undefined {
 		return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
 	}
 
-	return NAMED_COLORS[trimmed] || undefined;
+	// Own names only: `constructor` is no colour.
+	return (Object.hasOwn(NAMED_COLORS, trimmed) ? NAMED_COLORS[trimmed] : undefined) || undefined;
 }
 
 // ── Opacity parsing ──────────────────────────────────────────────────

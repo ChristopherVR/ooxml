@@ -82,7 +82,9 @@ export function delimiter(node: OmmlNode, style: MathStyle, ctx: LayoutContext):
 	const content = row(parts, style.size * 0.05);
 	const tall = (content.ascent + content.descent) / style.size;
 	const stretch = Math.max(1, tall / 1.0);
-	const open = begin ? glyph(MATCHING_OPEN[begin] ?? begin, style.size, stretch) : emptyBox();
+	// The character is file text; only an own entry of MATCHING_OPEN is a mapping.
+	const matchingOpen = Object.hasOwn(MATCHING_OPEN, begin) ? MATCHING_OPEN[begin] : undefined;
+	const open = begin ? glyph(matchingOpen ?? begin, style.size, stretch) : emptyBox();
 	const close = end ? glyph(end, style.size, stretch) : emptyBox();
 	return row([open, content, close], style.size * 0.04);
 }

@@ -14,6 +14,11 @@ import {
 	DELIM_END_MAP,
 	type ChildrenConverter,
 } from './omml-mathml-helpers';
+
+/** The entry for `key` when it is an own property, so `constructor` is no entry. */
+const ownEntry = (table: Readonly<Record<string, string>>, key: string): string | undefined =>
+	Object.hasOwn(table, key) ? table[key] : undefined;
+
 // ── Element converters ──────────────────────────────────────────────────────
 
 /** m:r : text run: classify as identifier, number, or operator. */
@@ -122,7 +127,8 @@ export function convertNary(node: OmmlNode, cc: ChildrenConverter): string {
 	const subHide = val(child(naryPr, 'm:subHide'));
 	const supHide = val(child(naryPr, 'm:supHide'));
 
-	const operatorChar = chrVal ? NARY_CHAR_MAP[chrVal] || chrVal : '∫';
+	// The character is file text; only an own entry of a map is a mapping.
+	const operatorChar = chrVal ? ownEntry(NARY_CHAR_MAP, chrVal) || chrVal : '∫';
 
 	const sub = cc(child(node, 'm:sub'));
 	const sup = cc(child(node, 'm:sup'));
@@ -168,8 +174,9 @@ export function convertDelimiter(node: OmmlNode, cc: ChildrenConverter): string 
 	const close = endChrVal.length > 0 ? endChrVal : ')';
 	const separator = sepChrVal.length > 0 ? sepChrVal : '';
 
-	const openChar = DELIM_BEGIN_MAP[open] || open;
-	const closeChar = DELIM_END_MAP[close] || close;
+	// Own entries only, as in convertNary.
+	const openChar = ownEntry(DELIM_BEGIN_MAP, open) || open;
+	const closeChar = ownEntry(DELIM_END_MAP, close) || close;
 
 	const elements = ensureArray(node['m:e']);
 	const parts: string[] = [];
@@ -209,7 +216,7 @@ export function convertAccent(node: OmmlNode, cc: ChildrenConverter): string {
 	const chrVal = val(child(accPr, 'm:chr'));
 	const base = cc(child(node, 'm:e'));
 
-	const accentChar = chrVal.length > 0 ? ACCENT_MAP[chrVal] || chrVal : '̂';
+	const accentChar = chrVal.length > 0 ? ownEntry(ACCENT_MAP, chrVal) || chrVal : '̂';
 
 	return `<mover accent="true"><mrow>${base}</mrow><mo>${escapeXml(accentChar)}</mo></mover>`;
 }

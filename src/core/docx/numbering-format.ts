@@ -131,8 +131,11 @@ function paragraphLabel(
 		def.numFmt === 'bullet'
 			? def.lvlText
 			: substituteLvlText(def.lvlText, numId, level, catalog, counters, Boolean(def.isLgl));
+	// The id is file text and the catalog map a plain object: own entries only.
+	const bullets = catalog.pictureBullets;
+	const id = def.pictureBulletId;
 	const picture =
-		def.pictureBulletId !== undefined ? catalog.pictureBullets?.[def.pictureBulletId] : undefined;
+		id !== undefined && bullets && Object.hasOwn(bullets, id) ? bullets[id] : undefined;
 	return {
 		numId,
 		level,
