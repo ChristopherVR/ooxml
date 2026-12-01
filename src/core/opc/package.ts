@@ -25,6 +25,15 @@ function attr(tag: string, name: string): string | undefined {
 }
 
 /**
+ * Every `<Override>` or `<Relationship>` element in a part, whether self-closing or written as an
+ * empty open and close pair (`<Override ...></Override>`, valid XML that some tools write; neither
+ * element has children). Each match starts with the element's start tag, so {@link attr} reads
+ * its attributes, and is the whole element, so removing it leaves no stray close tag.
+ */
+const OVERRIDE_ELEMENT = /<Override\b[^>]*?(?:\/>|>\s*<\/Override>)/g;
+const RELATIONSHIP_ELEMENT = /<Relationship\b[^>]*?(?:\/>|>\s*<\/Relationship>)/g;
+
+/**
  * Adds an `<Override>` for `partName` to `[Content_Types].xml` unless one exists. Plain string
  * surgery, so the rest of the part stays byte-identical.
  */
@@ -35,7 +44,7 @@ export async function ensureContentTypeOverride(
 ): Promise<void> {
 	const xml = (await zip.file(CONTENT_TYPES_PATH)?.async('string')) ?? EMPTY_TYPES;
 	const target = `/${partName}`;
-	for (const tag of xml.match(/<Override\b[^>]*\/>/g) ?? [])
+	for (const tag of xml.match(OVERRIDE_ELEMENT) ?? [])
 		if (attr(tag, 'PartName') === target) return;
 	const insertion = `<Override PartName="${target}" ContentType="${contentType}"/>`;
 	zip.file(CONTENT_TYPES_PATH, xml.replace('</Types>', `${insertion}</Types>`));
@@ -49,7 +58,7 @@ export async function removeContentTypeOverride(zip: JSZip, partName: string): P
 	const xml = await zip.file(CONTENT_TYPES_PATH)?.async('string');
 	if (!xml) return;
 	const target = `/${partName}`;
-	const tag = (xml.match(/<Override\b[^>]*\/>/g) ?? []).find(
+	const tag = (xml.match(OVERRIDE_ELEMENT) ?? []).find(
 		(candidate) => attr(candidate, 'PartName') === target,
 	);
 	if (tag) zip.file(CONTENT_TYPES_PATH, xml.replace(tag, ''));
@@ -67,7 +76,7 @@ export async function ensureRelationship(
 ): Promise<string> {
 	const xml = (await zip.file(relsPath)?.async('string')) ?? EMPTY_RELS;
 	const used = new Set<string>();
-	for (const tag of xml.match(/<Relationship\b[^>]*\/>/g) ?? []) {
+	for (const tag of xml.match(RELATIONSHIP_ELEMENT) ?? []) {
 		const id = attr(tag, 'Id');
 		if (id) used.add(id);
 		if (id && attr(tag, 'Type') === type && attr(tag, 'Target') === target) return id;
