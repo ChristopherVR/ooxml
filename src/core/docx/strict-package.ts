@@ -36,8 +36,6 @@ export async function mapStrictDocxParts(
 	mainPart: string,
 	direction: 'read' | 'write',
 ): Promise<void> {
-	const from =
-		direction === 'read' ? 'http://purl.oclc.org/ooxml/' : 'http://schemas.openxmlformats.org/';
 	const map = direction === 'read' ? normalizeNamespaceUri : toStrictNamespaceUri;
 	for (const file of Object.values(zip.files)) {
 		if (
@@ -48,7 +46,6 @@ export async function mapStrictDocxParts(
 		)
 			continue;
 		const source = await file.async('string');
-		if (!source.includes(from)) continue;
 		const changed = mapMarkup(source, map);
 		if (changed !== source) zip.file(file.name, changed);
 	}

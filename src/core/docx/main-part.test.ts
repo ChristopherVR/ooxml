@@ -1,10 +1,27 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { loadDocx } from './parse';
+import { mapStrictDocxParts } from './strict-package';
 import { expectParagraph } from './test-support/access';
 import { NS } from '../xml/index';
 
 describe('the DOCX main document relationship', () => {
+	it('maps Strict package namespace attributes using their complete URI', async () => {
+		const zip = new JSZip();
+		const part = 'word/metadata.xml';
+		const strict = 'http://purl.oclc.org/ooxml/descriptions/base';
+		const transitional = 'http://descriptions.openxmlformats.org/description/base';
+		const unknown = `https://example.test/${strict}`;
+		const xml = (uri: string) =>
+			`<root xmlns:d="${uri}" xmlns:other="${unknown}"><item href="${strict}">${strict}</item></root>`;
+		zip.file(part, xml(strict));
+
+		await mapStrictDocxParts(zip, 'word/document.xml', 'read');
+		expect(await zip.file(part)?.async('string')).toBe(xml(transitional));
+		await mapStrictDocxParts(zip, 'word/document.xml', 'write');
+		expect(await zip.file(part)?.async('string')).toBe(xml(strict));
+	});
+
 	it('uses the related main part and round-trips edits without renaming its stories or settings', async () => {
 		const zip = new JSZip();
 		zip.file(
