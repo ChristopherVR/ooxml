@@ -22,7 +22,7 @@ import { test } from '@playwright/test';
 import { resetTabSession } from './support/deck';
 
 const sampleDeck = resolve(
-	fileURLToPath(new URL('../../viewers/pptx/.github/assets/sample-deck.pptx', import.meta.url)),
+	fileURLToPath(new URL('../../.github/assets/pptx/sample-deck.pptx', import.meta.url)),
 );
 const videoTmpDir = resolve(
 	fileURLToPath(new URL('../../viewers/pptx/docs/public/_video-tmp/', import.meta.url)),

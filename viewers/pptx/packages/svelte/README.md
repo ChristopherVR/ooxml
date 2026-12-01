@@ -8,7 +8,7 @@
 
 [Live demo](https://christophervr.github.io/ooxml/pptx/demo-svelte/) · [Documentation](https://christophervr.github.io/ooxml/pptx/) · [Svelte guide](https://christophervr.github.io/ooxml/pptx/svelte/) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/pptx/packages/svelte/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
 
-![A PowerPoint deck rendered by the Svelte 5 viewer demo](https://raw.githubusercontent.com/ChristopherVR/ooxml/main/viewers/pptx/.github/assets/packages/svelte-demo.webp)
+![A PowerPoint deck rendered by the Svelte 5 viewer demo](https://raw.githubusercontent.com/ChristopherVR/ooxml/main/.github/assets/pptx/packages/svelte-demo.webp)
 
 ## Install
 

@@ -60,7 +60,7 @@ import {
 import { openOptionsDialog, optionsCategory } from './support/settings-dialog';
 
 const deck = resolve(
-	fileURLToPath(new URL('../../viewers/pptx/.github/assets/sample-deck.pptx', import.meta.url)),
+	fileURLToPath(new URL('../../.github/assets/pptx/sample-deck.pptx', import.meta.url)),
 );
 // A dedicated single-slide chart fixture (already used by
 // `element-accessibility-graphic-frame.spec.ts`), rather than hunting for

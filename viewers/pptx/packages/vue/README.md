@@ -8,7 +8,7 @@
 
 [Live demo](https://christophervr.github.io/ooxml/pptx/demo-vue/) · [Documentation](https://christophervr.github.io/ooxml/pptx/) · [Vue guide](https://christophervr.github.io/ooxml/pptx/vue/) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/pptx/packages/vue/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
 
-![Navigating between slides in the Vue 3 demo](https://raw.githubusercontent.com/ChristopherVR/ooxml/main/viewers/pptx/.github/assets/packages/vue-demo.webp)
+![Navigating between slides in the Vue 3 demo](https://raw.githubusercontent.com/ChristopherVR/ooxml/main/.github/assets/pptx/packages/vue-demo.webp)
 
 ## Install
 

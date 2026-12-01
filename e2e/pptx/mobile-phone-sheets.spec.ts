@@ -14,7 +14,7 @@ import { inspector, resetTabSession } from './support/deck';
 import { openFormatSection } from './support/format-pane';
 
 const deck = resolve(
-	fileURLToPath(new URL('../../viewers/pptx/.github/assets/sample-deck.pptx', import.meta.url)),
+	fileURLToPath(new URL('../../.github/assets/pptx/sample-deck.pptx', import.meta.url)),
 );
 
 test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true });

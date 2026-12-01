@@ -8,7 +8,7 @@
 
 [Live demo](https://christophervr.github.io/ooxml/pptx/demo-angular/) · [Documentation](https://christophervr.github.io/ooxml/pptx/) · [Angular guide](https://christophervr.github.io/ooxml/pptx/angular/) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/pptx/packages/angular/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
 
-![Exploring the Insert and View ribbon tabs in the Angular demo](https://raw.githubusercontent.com/ChristopherVR/ooxml/main/viewers/pptx/.github/assets/packages/angular-demo.webp)
+![Exploring the Insert and View ribbon tabs in the Angular demo](https://raw.githubusercontent.com/ChristopherVR/ooxml/main/.github/assets/pptx/packages/angular-demo.webp)
 
 ## Install
 

@@ -261,7 +261,7 @@ export const SCENES = [
 	},
 	{
 		name: 'powerpoint',
-		out: 'viewers/pptx/.github/assets/editor.gif',
+		out: '.github/assets/pptx/editor.gif',
 		// Dark, graded slides dither heavily: a narrower, slower GIF keeps it near the size budget.
 		width: 800,
 		fps: 8,

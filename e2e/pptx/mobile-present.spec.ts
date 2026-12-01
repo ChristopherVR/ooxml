@@ -9,7 +9,7 @@ import { resetTabSession } from './support/deck';
 test.use({ ...devices['Pixel 7'] });
 
 const deck = resolve(
-	fileURLToPath(new URL('../../viewers/pptx/.github/assets/sample-deck.pptx', import.meta.url)),
+	fileURLToPath(new URL('../../.github/assets/pptx/sample-deck.pptx', import.meta.url)),
 );
 
 test('entering presentation mode with a selection does not leak edit chrome', async ({ page }) => {

@@ -38,7 +38,7 @@ test.use({ ...devices['Pixel 7'] });
 // editor on Vue too.
 
 const deck = resolve(
-	fileURLToPath(new URL('../../viewers/pptx/.github/assets/sample-deck.pptx', import.meta.url)),
+	fileURLToPath(new URL('../../.github/assets/pptx/sample-deck.pptx', import.meta.url)),
 );
 const shotDir = fileURLToPath(
 	new URL('../../viewers/pptx/test-results/mobile-table/', import.meta.url),

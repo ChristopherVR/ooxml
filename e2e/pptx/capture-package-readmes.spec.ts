@@ -9,9 +9,9 @@ import type { Page, TestInfo } from '@playwright/test';
 
 import { resetTabSession } from './support/deck';
 
-const root = resolve(fileURLToPath(new URL('../../viewers/pptx', import.meta.url)));
-const sampleDeck = resolve(root, '.github/assets/sample-deck.pptx');
-const outputDir = resolve(root, '.github/assets/packages');
+const repoRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const sampleDeck = resolve(repoRoot, '.github/assets/pptx/sample-deck.pptx');
+const outputDir = resolve(repoRoot, '.github/assets/pptx/packages');
 
 if (!existsSync(outputDir)) {
 	mkdirSync(outputDir, { recursive: true });

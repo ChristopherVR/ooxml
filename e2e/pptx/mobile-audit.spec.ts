@@ -24,7 +24,7 @@ test.use({ ...devices['Pixel 7'] });
 // Every binding emits the shared mobile chrome contract used by this spec.
 
 const deck = resolve(
-	fileURLToPath(new URL('../../viewers/pptx/.github/assets/sample-deck.pptx', import.meta.url)),
+	fileURLToPath(new URL('../../.github/assets/pptx/sample-deck.pptx', import.meta.url)),
 );
 // Screenshots are debug artifacts; write them under the gitignored test-results dir.
 const shotDir = fileURLToPath(

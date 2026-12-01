@@ -69,7 +69,7 @@ Profiles are local conveniences, not sign-in; the only cloud drive is a OneDrive
 <sub>A grid with a real formula engine, charts, tables, pivots, conditional formats and slicers.<br><a href="https://christophervr.github.io/ooxml/xlsx/demo/">Demo</a> &middot; <a href="https://christophervr.github.io/ooxml/xlsx/">Docs</a></sub>
 </td>
 <td align="center" width="33%">
-<a href="https://christophervr.github.io/ooxml/apps/powerpoint/?sample=product-launch-keynote"><img src="../viewers/pptx/.github/assets/editor.gif" alt="The PowerPoint editor in use: dragging a slide title along the alignment guides, undoing the move and switching slides"></a><br>
+<a href="https://christophervr.github.io/ooxml/apps/powerpoint/?sample=product-launch-keynote"><img src="assets/pptx/editor.gif" alt="The PowerPoint editor in use: dragging a slide title along the alignment guides, undoing the move and switching slides"></a><br>
 <a href="../viewers/pptx#readme"><strong>PowerPoint</strong></a><br>
 <sub>Editing, slide shows, transitions, charts, SmartArt, sharing and an assistant.<br><a href="https://christophervr.github.io/ooxml/pptx/demo/">Demo</a> &middot; <a href="https://christophervr.github.io/ooxml/pptx/">Docs</a></sub>
 </td>

@@ -10,8 +10,8 @@
 import { chromium } from '@playwright/test';
 
 const URL = process.env.DEMO_URL ?? 'http://localhost:4173/';
-const DECK = '.github/assets/sample-deck.pptx';
-const OUT = '.github/assets/editor.png';
+const DECK = '../../.github/assets/pptx/sample-deck.pptx';
+const OUT = '../../.github/assets/pptx/editor.png';
 
 const browser = await chromium.launch({ headless: true });
 try {
