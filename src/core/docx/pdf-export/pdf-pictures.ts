@@ -168,8 +168,6 @@ export class DocxPdfPictures {
 	): Promise<PdfImageResource | null> {
 		const image = pdfPictureResource(bytes, {
 			allowLarge: true,
-			// Keep the host fallback for Adam7 pictures until their Word placement is covered.
-			allowInterlacedPng: false,
 			...(preserveOpaquePng ? { opaquePng: opaquePngStream } : {}),
 			downsampled: () => this.report.note('Large PNG pictures were downsampled for PDF export.'),
 		});
@@ -179,7 +177,7 @@ export class DocxPdfPictures {
 				const { bmpEncodedImage, decodeBmp } = await import('../../drawingml/bmp-inspection');
 				const embedded = bmpEncodedImage(bytes);
 				if (embedded) {
-					const resource = pdfPictureResource(embedded.bytes, { allowInterlacedPng: false });
+					const resource = pdfPictureResource(embedded.bytes);
 					if (resource?.width === embedded.width && resource.height === embedded.height)
 						return resource;
 				}

@@ -33,6 +33,47 @@ export function undoTiffPredictor(
 			);
 }
 
+/** Undo Adobe TIFF Technical Note 3 floating-point horizontal differencing (Predictor = 3). */
+export function undoTiffFloatPredictor(
+	data: Uint8Array,
+	pitch: number,
+	samples: number,
+	littleEndian: boolean,
+): void {
+	const rowTmp = new Uint8Array(pitch);
+	const sampleCount = pitch >>> 2;
+	for (let row = 0; row < data.length; row += pitch) {
+		for (let i = samples; i < pitch; i++) {
+			data[row + i] = (data[row + i]! + data[row + i - samples]!) & 0xff;
+		}
+		rowTmp.set(data.subarray(row, row + pitch));
+		for (let s = 0; s < sampleCount; s++) {
+			const dst = row + s * 4;
+			if (littleEndian) {
+				data[dst] = rowTmp[3 * sampleCount + s]!;
+				data[dst + 1] = rowTmp[2 * sampleCount + s]!;
+				data[dst + 2] = rowTmp[sampleCount + s]!;
+				data[dst + 3] = rowTmp[s]!;
+			} else {
+				data[dst] = rowTmp[s]!;
+				data[dst + 1] = rowTmp[sampleCount + s]!;
+				data[dst + 2] = rowTmp[2 * sampleCount + s]!;
+				data[dst + 3] = rowTmp[3 * sampleCount + s]!;
+			}
+		}
+	}
+}
+
+/** Reverse bit order within every byte (TIFF FillOrder = 2). */
+export function reverseTiffBits(data: Uint8Array): void {
+	for (let i = 0; i < data.length; i++) {
+		let byte = data[i]!;
+		byte = ((byte & 0x55) << 1) | ((byte >>> 1) & 0x55);
+		byte = ((byte & 0x33) << 2) | ((byte >>> 2) & 0x33);
+		data[i] = ((byte << 4) | (byte >>> 4)) & 0xff;
+	}
+}
+
 function inflateStrip(encoded: Uint8Array, size: number): Uint8Array {
 	if (encoded.length >= 6) {
 		const view = new DataView(encoded.buffer, encoded.byteOffset, encoded.byteLength);

@@ -70,7 +70,10 @@ function readBmp(view: DataView, limits: ImageLimits, strict: boolean) {
 		((compression === 1 && depth === 8) || (compression === 2 && depth === 4));
 	if (width <= 0 || view.getUint16(core ? 22 : 26, true) !== 1) throw invalid();
 	checkImageDimensions(width, height, limits);
-	if (![1, 4, 8, 16, 24, 32].includes(depth) || (compression !== 0 && !rle && !bitfields))
+	if (
+		!(strict ? [1, 4, 8, 16, 24, 32] : [1, 2, 4, 8, 16, 24, 32]).includes(depth) ||
+		(compression !== 0 && !rle && !bitfields)
+	)
 		throw new RasterImageError('unsupported-image', 'Unsupported BMP pixel format or compression.');
 	const colors = depth <= 8 ? (core ? 0 : view.getUint32(46, true)) || 2 ** depth : 0;
 	const maskBytes = bitfields && header === 40 ? (compression === 6 ? 16 : 12) : 0;
@@ -86,6 +89,9 @@ function readBmp(view: DataView, limits: ImageLimits, strict: boolean) {
 		throw invalid();
 	if (strict && header === 124 && (view.getUint32(126, true) || view.getUint32(130, true)))
 		throw new RasterImageError('unsupported-image', 'BMP color profiles are unsupported.');
+	const bitfieldAlpha =
+		compression === 6 ||
+		(!strict && compression === 3 && header >= 56 && view.getUint32(66, true) !== 0);
 	return {
 		width,
 		height,
@@ -99,16 +105,16 @@ function readBmp(view: DataView, limits: ImageLimits, strict: boolean) {
 		colors,
 		rle,
 		encodedSize,
-		hasAlpha: compression === 6,
+		hasAlpha: bitfieldAlpha,
 	};
 }
 
-function bmpChannels(view: DataView, depth: number, compression: number) {
+function bmpChannels(view: DataView, depth: number, compression: number, hasAlpha: boolean) {
 	const masks =
 		compression === 3 || compression === 6
 			? [view.getUint32(54, true), view.getUint32(58, true), view.getUint32(62, true)]
 			: [0x7c00, 0x03e0, 0x001f];
-	if (compression === 6) masks.push(view.getUint32(66, true));
+	if (hasAlpha) masks.push(view.getUint32(66, true));
 	let used = 0;
 	return masks.map((mask) => {
 		const shift = 31 - Math.clz32(mask & -mask);
@@ -140,7 +146,7 @@ export function decodeBmp(bytes: Uint8Array, limits: ImageLimits): DecodedRaster
 		}
 		const channels =
 			depth === 16 || compression === 3 || bmp.hasAlpha
-				? bmpChannels(view, depth, compression)
+				? bmpChannels(view, depth, compression, bmp.hasAlpha)
 				: undefined;
 		const rgb = new Uint8Array(width * height * 3);
 		const alpha = bmp.hasAlpha ? new Uint8Array(width * height) : undefined;

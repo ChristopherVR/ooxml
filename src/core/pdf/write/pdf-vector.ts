@@ -47,7 +47,9 @@ export interface PdfImageResource {
 	/** RGB palette bytes (`3 * n`) for `/Indexed /DeviceRGB` images. */
 	palette?: Uint8Array;
 	/** The samples' colour space; RGB unless set (a greyscale JPEG keeps its one channel). */
-	colorSpace?: 'DeviceRGB' | 'DeviceGray';
+	colorSpace?: 'DeviceRGB' | 'DeviceGray' | 'DeviceCMYK';
+	/** Optional PDF `/Decode` array entries (e.g. inverted CMYK `[1 0 1 0 1 0 1 0]`). */
+	decode?: readonly number[];
 	/** Optional 8-bit alpha plane of the same pixel size. */
 	alpha?: { data: Uint8Array; filter?: 'FlateDecode' };
 }
@@ -543,13 +545,14 @@ export function buildVectorPdfChunks(
 			} else {
 				colorSpace = `/${image.colorSpace ?? 'DeviceRGB'}`;
 			}
-			const decode =
+			const decodeParms =
 				image.filter === 'FlateDecode' && image.pngPredictor
 					? ` /DecodeParms << /Predictor 15 /Colors ${image.pngPredictor} /BitsPerComponent ${bpc} /Columns ${image.width} >>`
 					: '';
+			const decodeArray = image.decode ? ` /Decode [${image.decode.join(' ')}]` : '';
 			stream(
 				id,
-				`/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace ${colorSpace} /BitsPerComponent ${bpc}${image.filter ? ` /Filter /${image.filter}` : ''}${decode}${mask}`,
+				`/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace ${colorSpace} /BitsPerComponent ${bpc}${image.filter ? ` /Filter /${image.filter}` : ''}${decodeParms}${decodeArray}${mask}`,
 				image.data,
 				!!image.filter,
 			);

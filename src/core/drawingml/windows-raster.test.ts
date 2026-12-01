@@ -575,4 +575,210 @@ describe('legacy raster pictures used in Word documents', () => {
 		expect([rotated.width, rotated.height]).toEqual([1, 2]);
 		expect(rotated.rgb).toEqual(Uint8Array.of(10, 20, 30, 40, 50, 60));
 	});
+
+	it('decodes non-JPEG YCbCr TIFFs (1x1 and 2x2 subsampled)', async () => {
+		// 2x2 YCbCr with 2x2 subsampling: 4 Y samples + Cb + Cr = 6 bytes
+		// Pure gray Y=128, Cb=128, Cr=128 -> RGB(128, 128, 128)
+		const sub = await decodeTiffPicture({
+			pixelWidth: 2,
+			pixelHeight: 2,
+			samples: 3,
+			bits: [8, 8, 8],
+			photometric: 6,
+			palette: [],
+			predictor: 1,
+			alpha: 0,
+			stride: 6,
+			ycbcrSubsampling: [2, 2],
+			strips: [{ encoded: Uint8Array.of(100, 150, 200, 50, 128, 128), decodedSize: 6 }],
+			compression: 1,
+		});
+		expect(sub.rgb).toEqual(Uint8Array.of(100, 100, 100, 150, 150, 150, 200, 200, 200, 50, 50, 50));
+	});
+
+	it('decodes CIELab (8) and ICCLab (9) TIFFs', async () => {
+		// L*=100 (255), a*=0, b*=0 -> white (255, 255, 255)
+		const cieWhite = await decodeTiffPicture({
+			pixelWidth: 1,
+			pixelHeight: 1,
+			samples: 3,
+			bits: [8, 8, 8],
+			photometric: 8,
+			palette: [],
+			predictor: 1,
+			alpha: 0,
+			stride: 3,
+			strips: [{ encoded: Uint8Array.of(255, 0, 0), decodedSize: 3 }],
+			compression: 1,
+		});
+		expect(cieWhite.rgb[0]!).toBeGreaterThanOrEqual(254);
+		expect(cieWhite.rgb[1]!).toBeGreaterThanOrEqual(254);
+		expect(cieWhite.rgb[2]!).toBeGreaterThanOrEqual(254);
+
+		// ICCLab: L*=0, a*=0 (128), b*=0 (128) -> black (0, 0, 0)
+		const iccBlack = await decodeTiffPicture({
+			pixelWidth: 1,
+			pixelHeight: 1,
+			samples: 3,
+			bits: [8, 8, 8],
+			photometric: 9,
+			palette: [],
+			predictor: 1,
+			alpha: 0,
+			stride: 3,
+			strips: [{ encoded: Uint8Array.of(0, 128, 128), decodedSize: 3 }],
+			compression: 1,
+		});
+		expect(iccBlack.rgb).toEqual(Uint8Array.of(0, 0, 0));
+	});
+
+	it('decodes CMYK+alpha, unspecified extra samples, signed int, and 32-bit float predictor=3 TIFFs', async () => {
+		// CMYK + unassociated alpha (5 samples)
+		const cmykAlpha = await decodeTiffPicture({
+			pixelWidth: 1,
+			pixelHeight: 1,
+			samples: 5,
+			bits: [8, 8, 8, 8, 8],
+			photometric: 5,
+			palette: [],
+			predictor: 1,
+			alpha: 2,
+			stride: 5,
+			strips: [{ encoded: Uint8Array.of(255, 0, 255, 0, 128), decodedSize: 5 }],
+			compression: 1,
+		});
+		expect(cmykAlpha.rgb).toEqual(Uint8Array.of(0, 255, 0));
+		expect(cmykAlpha.alpha).toEqual(Uint8Array.of(128));
+
+		// RGB + unspecified extra channel (ExtraSamples = 0): extra channel ignored
+		const rgbExtra = await decodeTiffPicture({
+			pixelWidth: 1,
+			pixelHeight: 1,
+			samples: 4,
+			bits: [8, 8, 8, 8],
+			photometric: 2,
+			palette: [],
+			predictor: 1,
+			alpha: 0,
+			stride: 4,
+			strips: [{ encoded: Uint8Array.of(10, 20, 30, 99), decodedSize: 4 }],
+			compression: 1,
+		});
+		expect(rgbExtra.rgb).toEqual(Uint8Array.of(10, 20, 30));
+		expect(rgbExtra.alpha).toBeUndefined();
+
+		// Signed 8-bit grayscale: -128 -> 0, 0 -> 128, 127 -> 255
+		const signedGray = await decodeTiffPicture({
+			pixelWidth: 3,
+			pixelHeight: 1,
+			samples: 1,
+			bits: [8],
+			photometric: 1,
+			palette: [],
+			predictor: 1,
+			alpha: 0,
+			sampleFormat: 2,
+			stride: 3,
+			strips: [{ encoded: Uint8Array.of(0x80, 0x00, 0x7f), decodedSize: 3 }],
+			compression: 1,
+		});
+		expect(signedGray.rgb).toEqual(Uint8Array.of(0, 0, 0, 128, 128, 128, 255, 255, 255));
+
+		// 32-bit IEEE float grayscale 2x1 with Predictor = 3 (little-endian)
+		// Values: 0.0 (0x00000000) and 1.0 (0x3f800000)
+		// Big-endian byte planes: [0x00, 0x3f], [0x00, 0x80], [0x00, 0x00], [0x00, 0x00]
+		// Horizontal diff (stride=1): 0x00, 0x3f, (0x00-0x3f)&ff=0xc1, (0x80-0x00)=0x80, (0x00-0x80)&ff=0x80, 0x00, 0x00, 0x00
+		const predBytes = Uint8Array.of(0x00, 0x3f, 0xc1, 0x80, 0x80, 0x00, 0x00, 0x00);
+		const floatImg = await decodeTiffPicture({
+			pixelWidth: 2,
+			pixelHeight: 1,
+			samples: 1,
+			bits: [32],
+			photometric: 1,
+			palette: [],
+			predictor: 3,
+			alpha: 0,
+			sampleFormat: 3,
+			littleEndian: true,
+			stride: 8,
+			strips: [{ encoded: predBytes, decodedSize: 8 }],
+			compression: 1,
+		});
+		expect(floatImg.rgb).toEqual(Uint8Array.of(0, 0, 0, 255, 255, 255));
+	});
+
+	it('reads a BigTIFF (version 43) uncompressed RGB image and FillOrder=2 1-bit grayscale', async () => {
+		// Minimal BigTIFF (little-endian): 16-byte header + 8-byte count + 8*20-byte entries + 8-byte nextIfd = 192
+		const entries: [number, number, bigint, bigint][] = [
+			[256, 4, 1n, 1n], // ImageWidth = 1
+			[257, 4, 1n, 1n], // ImageLength = 1
+			[258, 3, 3n, (8n << 32n) | (8n << 16n) | 8n], // BitsPerSample = [8,8,8] inline (6 <= 8 bytes!)
+			[259, 3, 1n, 1n], // Compression = 1
+			[262, 3, 1n, 2n], // Photometric = RGB
+			[273, 16, 1n, 192n], // StripOffsets (LONG8) = 192
+			[277, 3, 1n, 3n], // SamplesPerPixel = 3
+			[279, 16, 1n, 3n], // StripByteCounts (LONG8) = 3
+		];
+		const buf = new Uint8Array(195);
+		const view = new DataView(buf.buffer);
+		buf.set([0x49, 0x49]);
+		view.setUint16(2, 43, true);
+		view.setUint16(4, 8, true);
+		view.setUint16(6, 0, true);
+		view.setBigUint64(8, 16n, true);
+		view.setBigUint64(16, BigInt(entries.length), true);
+		for (const [i, [tag, type, count, val]] of entries.entries()) {
+			const at = 24 + i * 20;
+			view.setUint16(at, tag, true);
+			view.setUint16(at + 2, type, true);
+			view.setBigUint64(at + 4, count, true);
+			view.setBigUint64(at + 12, val, true);
+		}
+		buf.set([42, 84, 126], 192);
+		const decoded = await decodeTiffPicture(inspectTiff(view, RASTER_IMAGE_LIMITS));
+		expect(decoded).toEqual({ width: 1, height: 1, rgb: Uint8Array.of(42, 84, 126) });
+
+		// FillOrder = 2 on 1-bit grayscale: 0x01 reversed is 0x80 -> first pixel white, second black
+		const fill2 = await decodeTiffPicture({
+			pixelWidth: 2,
+			pixelHeight: 1,
+			samples: 1,
+			bits: [1],
+			photometric: 1,
+			palette: [],
+			predictor: 1,
+			alpha: 0,
+			reverseBits: true,
+			stride: 1,
+			strips: [{ encoded: Uint8Array.of(0x01), decodedSize: 1 }],
+			compression: 1,
+		});
+		expect(fill2.rgb).toEqual(Uint8Array.of(255, 255, 255, 0, 0, 0));
+	});
+
+	it('decodes V4 BI_BITFIELDS BMP with alpha mask and 2bpp indexed BMP', () => {
+		// V4 header (108 bytes), compression = 3 (BI_BITFIELDS), non-zero alpha mask at offset 66
+		const bmp = new Uint8Array(126);
+		const view = new DataView(bmp.buffer);
+		bmp.set([0x42, 0x4d]);
+		view.setUint32(2, bmp.length, true);
+		view.setUint32(10, 122, true);
+		view.setUint32(14, 108, true);
+		view.setInt32(18, 1, true);
+		view.setInt32(22, 1, true);
+		view.setUint16(26, 1, true);
+		view.setUint16(28, 32, true);
+		view.setUint32(30, 3, true);
+		view.setUint32(54, 0x00ff0000, true);
+		view.setUint32(58, 0x0000ff00, true);
+		view.setUint32(62, 0x000000ff, true);
+		view.setUint32(66, 0xff000000, true);
+		view.setUint32(122, 0xc0112233, true);
+		expect(decodeBmp(bmp, RASTER_IMAGE_LIMITS)).toEqual({
+			width: 1,
+			height: 1,
+			rgb: Uint8Array.of(0x11, 0x22, 0x33),
+			alpha: Uint8Array.of(0xc0),
+		});
+	});
 });

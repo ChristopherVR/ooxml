@@ -16,6 +16,35 @@ export interface PdfOptimizeOptions {
 
 const LARGE_PDF_PICTURES = { ...RASTER_IMAGE_LIMITS, maxPixels: 48_000_000 };
 
+function jpegHasAdobeCmykTransform(bytes: Uint8Array): boolean {
+	let at = 2;
+	while (at + 4 <= bytes.length) {
+		if (bytes[at] !== 0xff) return false;
+		while (at < bytes.length && bytes[at] === 0xff) at++;
+		if (at >= bytes.length) return false;
+		const marker = bytes[at++]!;
+		if (marker === 0xda || marker === 0xd9) return false;
+		if (marker >= 0xd0 && marker <= 0xd8) continue;
+		if (at + 2 > bytes.length) return false;
+		const length = (bytes[at]! << 8) | bytes[at + 1]!;
+		if (length < 2 || at + length > bytes.length) return false;
+		if (
+			marker === 0xee &&
+			length >= 14 &&
+			bytes[at + 2] === 0x41 &&
+			bytes[at + 3] === 0x64 &&
+			bytes[at + 4] === 0x6f &&
+			bytes[at + 5] === 0x62 &&
+			bytes[at + 6] === 0x65
+		) {
+			const transform = bytes[at + 13]!;
+			return transform === 0 || transform === 2;
+		}
+		at += length;
+	}
+	return false;
+}
+
 export function pdfPictureResource(
 	bytes: Uint8Array,
 	options: {
@@ -38,13 +67,22 @@ export function pdfPictureResource(
 	}
 	if (info.mimeType === 'image/jpeg') {
 		const components = jpegComponents(bytes);
-		if (components === 1 || components === 3)
+		if (components === 1 || components === 3 || components === 4)
 			return {
 				width: info.pixelWidth,
 				height: info.pixelHeight,
 				data: bytes,
 				filter: 'DCTDecode',
-				...(components === 1 && { colorSpace: 'DeviceGray' }),
+				...(components === 1
+					? { colorSpace: 'DeviceGray' as const }
+					: components === 4
+						? {
+								colorSpace: 'DeviceCMYK' as const,
+								...(jpegHasAdobeCmykTransform(bytes)
+									? { decode: [1, 0, 1, 0, 1, 0, 1, 0] as const }
+									: {}),
+							}
+						: {}),
 			};
 	}
 	if (options.allowInterlacedPng === false && info.mimeType === 'image/png' && bytes[28] === 1)
