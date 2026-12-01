@@ -873,12 +873,15 @@ jobs:
 
   # GITHUB_TOKEN-created releases do not trigger workflows. Call the corpus directly with the
   # published commit once per release batch. Comparison and promotion run after npm verification.
+  # Environment secrets (word-corpus-read / word-corpus-write) are only exposed to a reusable
+  # workflow when the caller passes `secrets: inherit`.
   word-pdf-corpus:
     needs: [release, verify-published]
     if: needs.release.outputs.any_released == 'true'
     uses: ./.github/workflows/docx-public-corpus.yml
     with:
       revision: ${{ needs.release.outputs.release_sha }}
+    secrets: inherit # zizmor: ignore[secrets-inherit] required so word-corpus-read/write environment secrets reach the reusable workflow
 
   # Signs each published tarball with a keyless sigstore bundle, so the release assets are signed
   # (OpenSSF Scorecard "Signed-Releases"). It runs after the packages are verifiable on the registry
