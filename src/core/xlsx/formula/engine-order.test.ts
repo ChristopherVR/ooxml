@@ -3,6 +3,16 @@ import { getCell } from '../cells';
 import { createCalcEngine } from './engine';
 import { book, engine, get, locate, set } from './test-helpers';
 
+it('recalculates volatile formulas and their dependents when filters change', () => {
+	const wb = book({ A1: '=RAND()', B1: '=A1*10' });
+	let calls = 0;
+	const e = createCalcEngine(wb, { random: () => ++calls / 10 });
+	e.recalculateAll();
+	expect(get(wb, 'B1')).toBe(1);
+	e.recalculateFilterDependents(0);
+	expect(get(wb, 'B1')).toBe(2);
+});
+
 describe('full recalculation dependency order reuse', () => {
 	it('evaluates every formula again, including volatile functions and unchanged spill shapes', () => {
 		const wb = book({ A1: 2, D1: '=A1:B1*2', B1: 3, G1: '=E1+RAND()' });

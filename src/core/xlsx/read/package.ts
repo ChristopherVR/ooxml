@@ -11,6 +11,7 @@ import {
 	resolvePartPath,
 	type ContentTypes,
 	type Relationship,
+	type ZipArchiveEntry,
 	type ZipArchiveIndex,
 	openZip,
 } from '../../opc/index';
@@ -174,11 +175,19 @@ export async function readZipPackage(
 	const archive = indexZipArchive(bytes, zipOpts);
 	if (archive) {
 		const parts = new Map<string, Uint8Array>();
+		const entries = new Map<string, ZipArchiveEntry>();
 		let alreadyRead = 0;
 		for (let i = 0; i < archive.order.length; i++) {
 			const name = archive.order[i]!;
 			const entry = archive.entries.get(name);
-			if (!entry || entry.directory) continue;
+			if (!entry) continue;
+			// The saved workbook can outlive the caller's input buffer.
+			entries.set(name, {
+				...entry,
+				nameBytes: new Uint8Array(entry.nameBytes),
+				compressedData: new Uint8Array(entry.compressedData),
+			});
+			if (entry.directory) continue;
 			let inflated: Uint8Array;
 			try {
 				inflated = inflateZipEntry(entry, { limits: zipOpts, alreadyRead });
@@ -189,7 +198,7 @@ export async function readZipPackage(
 			alreadyRead += inflated.byteLength;
 			parts.set(name.replace(/^\//, ''), inflated);
 		}
-		return { parts, archive };
+		return { parts, archive: { ...archive, entries } };
 	}
 	const zip = await openPackage(input, resolved);
 	const parts = new Map<string, Uint8Array>();

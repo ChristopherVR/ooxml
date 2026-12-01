@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { SUPPORTED_OFFICE_LOCALES, signatureStrings } from 'ooxml-core/i18n';
+import { loadEditorStrings, normalizeEditorLocale } from 'ooxml-core/xlsx/ui';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { officeSigned, tampered, unsupportedMethod } from '../notices/__fixtures__/signed-packages';
 import type { OfficeUiSignatureStatus } from '../notices/signature-status';
@@ -14,6 +15,7 @@ async function open(bytes: Uint8Array | undefined, locale = 'en') {
 	const editor = document.createElement('xlsx-editor') as InstanceType<typeof XlsxEditorElement>;
 	editor.setAttribute('locale', locale);
 	document.body.append(editor);
+	await loadEditorStrings(normalizeEditorLocale(locale));
 	if (bytes) await editor.load(bytes, 'Signed.xlsx');
 	else editor.newWorkbook();
 	const find = (id: string) =>

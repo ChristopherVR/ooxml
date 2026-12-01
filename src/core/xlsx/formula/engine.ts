@@ -246,14 +246,14 @@ class Engine extends EngineStructure implements CalcEngine {
 			return;
 		}
 		this.takeStructuralSeeds(seeds);
+		for (const node of this.volatiles()) seeds.add(node);
 		if (this.filterDependentSet.size) {
 			for (const node of this.filterDependentSet) {
 				if (
 					sheet === undefined ||
 					node.sheet === sheet ||
 					node.deps.some((d) => d.sheet === sheet) ||
-					node.dynamicDeps.some((d) => d.sheet === sheet) ||
-					node.volatile
+					node.dynamicDeps.some((d) => d.sheet === sheet)
 				) {
 					seeds.add(node);
 				}

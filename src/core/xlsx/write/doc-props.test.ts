@@ -100,7 +100,9 @@ describe('document properties round trip', () => {
 		createEditSession(wb).setDocumentProperties({
 			custom: [{ name: 'Keep', type: 'i4', value: 1 }],
 		});
-		const loaded = await loadXlsx(await saveXlsx(wb));
+		const bytes = await saveXlsx(wb);
+		const loaded = await loadXlsx(bytes);
+		bytes.fill(0);
 		delete loaded.properties.custom;
 		const first = loaded.sheets[0];
 		if (first) first.name = 'Renamed';

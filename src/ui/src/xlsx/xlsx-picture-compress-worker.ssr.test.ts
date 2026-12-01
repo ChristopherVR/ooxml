@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { once } from 'node:events';
+import { EventEmitter, once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -85,6 +85,7 @@ async function request(bytes: Uint8Array<ArrayBuffer>, outputSize: number) {
 		{ eval: true, workerData: { bundleUrl, outputSize } },
 	);
 	try {
+		if (!(worker instanceof EventEmitter)) throw new Error('Expected a Node worker EventEmitter');
 		const message = once(worker, 'message', { signal: AbortSignal.timeout(5000) });
 		worker.postMessage({
 			bytes,

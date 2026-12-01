@@ -3246,3 +3246,11 @@ The model exporter uses the measured three-quarter pitch floor when no Office
 font metrics are known. The text-frame and inset projection moved from
 `src/ui/src/pptx/render/smartart-drawing.ts` at the same commit to
 `src/core/diagram/drawing-text-frame.ts` for use by both renderers.
+
+## Shared chart gradient helpers (2026-12-01)
+
+Moved `gradient-coincident-stops.ts`, `gradient-definition.ts`,
+`gradient-markup.ts` and `gradient-stop-edit.ts` from `src/core/chart/` in
+`ChristopherVR/ooxml` at `a3fadd4989` to `src/core/drawingml/` in
+`6ba67dea13`. The helpers build SVG gradient definitions and edit the shared
+DrawingML gradient model. The chart entry points re-export them for compatibility.

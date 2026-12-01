@@ -14,14 +14,15 @@ Benchmark scripts are not committed; recreate them from the workloads described 
   fallback to `parseXml`): 17x faster than `@xmldom` on a 764 KB worksheet.
 - **opc**: `zip-archive.ts` (`indexZipArchive`, `inflateZipEntry`, `writeZipIncremental*`): raw
   compressed-entry passthrough, about 3x faster end to end on a 21 MB deck, 9x with a cached index.
-  No format has been switched to it yet (see "Wire up" below).
+  Excel saves use it for unchanged carried ZIP entries (see "Wire up" below for the other formats).
 - **chart / diagram / drawingml**: read-only chart parsing on the lite parser (8-10x),
   layout-definition LRU, parallel and de-duplicated SmartArt part loading (2-3x engine),
   gradient helpers moved into `drawingml` (re-exported from `chart`).
 - **docx**: incremental layout eligibility, `definedProps`, fragment and table style
-  de-duplication, paragraph and session caches (see the commit for the exact set).
+  de-duplication, paragraph and session caches, and reuse of unchanged pages across float
+  convergence passes.
 - **xlsx**: criteria indexes and streaming aggregation, filter/sort without full recalculation,
-  dynamic-array first-edit fix, fast `sheetData` reader, engine order reuse.
+  dynamic-array first-edit fix, engine order reuse.
 
 ## Remaining, by product
 
@@ -31,16 +32,14 @@ Benchmark scripts are not committed; recreate them from the workloads described 
    skip `storyFieldResults` when no `fldChar`; target 3-5x `loadDocx`.
 2. Save: keep the mutated DOM across saves, lazy `docPr` / relationship id scans, diff-aware
    validation, `writeZipIncremental`; target 4-8x on saves 2..N.
-3. Float convergence passes share one paragraph cache and skip unchanged prefix pages (3-4x
-   for documents with floats and for PDF export).
-4. PDF export: regex-free `num()`, reverse font/alpha maps, graphics-state tracking, coalesced
+3. PDF export: regex-free `num()`, reverse font/alpha maps, graphics-state tracking, coalesced
    text runs.
-5. Print layout UI: page diffing instead of container rebuild, cached ribbon action lookups,
+4. Print layout UI: page diffing instead of container rebuild, cached ribbon action lookups,
    batched selection reads/writes.
 
 ### Excel
 
-1. Save: `writeZipIncremental` with the retained source index, skip unchanged sheets.
+1. Save: skip serializing unchanged sheets.
 2. Compiled number-format fast paths and lazy conditional-format statistics.
 3. Grid scroll: transform-only frames when the visible window is unchanged; cheaper cell view keys.
 4. Verify the landed xlsx work against `bench-xlsx` style workloads and add work-count tests.
@@ -79,7 +78,7 @@ Benchmark scripts are not committed; recreate them from the workloads described 
 
 ## Wire up (shared zip archive)
 
-Switch `xlsx/write/package-writer.ts`, `docx/save.ts`, the pptx save pipeline and
+Switch `docx/save.ts`, the pptx save pipeline and
 `visio/edit-package.ts` to `writeZipIncremental`, falling back to JSZip when `indexZipArchive`
 returns `null` (ZIP64, encrypted, unsupported methods).
 
