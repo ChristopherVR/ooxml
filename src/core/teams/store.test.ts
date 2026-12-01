@@ -507,20 +507,18 @@ describe('teams client', () => {
 	it('shares richer presence while older clients still see a legacy value', async () => {
 		const a = make('ada', 'store-presence', { idleMinutes: 0 });
 		const b = make('bob', 'store-presence', { idleMinutes: 0 });
-		await tick(100);
+		const bob = () => a.getState().people.find((person) => !person.self);
+		await expect.poll(bob).toBeDefined();
 		b.setAvailability('dnd', '1h');
 		b.setStatusMessage('In a review', 'today');
-		await tick(100);
-		const bob = a.getState().people.find((p) => !p.self)!;
-		expect(bob).toMatchObject({ availability: 'dnd', statusMessage: 'In a review' });
+		await expect.poll(bob).toMatchObject({ availability: 'dnd', statusMessage: 'In a review' });
 		const wire = a.workspace.session.peers()[0] as unknown as Record<string, unknown>;
 		expect(wire.availability).toBe('busy');
 		expect(wire.status).toBe('dnd');
 		expect(b.getState().presence).toMatchObject({ status: 'dnd', message: 'In a review' });
 		expect(b.getState().presence.statusExpiresAt).toBeGreaterThan(Date.now());
 		b.setAvailability('available');
-		await tick(100);
-		expect(a.getState().people.find((p) => !p.self)?.availability).toBe('available');
+		await expect.poll(() => bob()?.availability).toBe('available');
 	});
 
 	it("syncs a status chosen in one tab to the same person's other tab", async () => {
