@@ -3,8 +3,8 @@
  * total clocks, pause and resume, the recorded time of each slide and the summary that offers
  * to keep them.
  *
- * Every binding used to keep its own copy of this state machine, and they had drifted (see
- * `docs/structure-plan.md` section 5): one floored each slide at one second, one at 250 ms; one
+ * Every binding used to keep its own copy of this state machine, and they had drifted:
+ * one floored each slide at one second, one at 250 ms; one
  * counted paused time into the total, one subtracted a pause twice; one also switched "On mouse
  * click" on when saving. The one behaviour is now:
  *

@@ -15,7 +15,7 @@ tabs the ribbon registers today are `shapeFormat`, `pictureFormat`, `tableDesign
 is a curated subset, the inspector/playback catalogue is broader, and per-node SmartArt formatting
 exists in the model and inspector/text pane. The absent dedicated ribbon tab is a separate gap.
 Shared advanced chart controls and Word/Excel SmartArt galleries are recorded in the
-[delivery ledger](https://github.com/ChristopherVR/ooxml/blob/main/docs/office-shared-parity-delivery.md).
+[delivery ledger](https://github.com/ChristopherVR/ooxml/blob/main/docs/parity-checklist.md).
 Re-check historical findings against the code before acting on them.
 :::
 

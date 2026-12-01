@@ -1,7 +1,7 @@
 # Funciones y limitaciones
 
 ::: info 2026-10-26
-Actualización del 26-10-2026: ya están implementados los controles compartidos de formato de gráficos, la edición ChartEx y los estilos, colores y vistas interpretadas de SmartArt. Los apartados traducidos siguientes conservan algunas limitaciones anteriores. Consulte el alcance y los límites actuales en la [página en inglés](../features.md) y las [pruebas de entrega](https://github.com/ChristopherVR/ooxml/blob/main/docs/office-shared-parity-delivery.md), que distinguen implementación y validación nativa.
+Actualización del 26-10-2026: ya están implementados los controles compartidos de formato de gráficos, la edición ChartEx y los estilos, colores y vistas interpretadas de SmartArt. Los apartados traducidos siguientes conservan algunas limitaciones anteriores. Consulte el alcance y los límites actuales en la [página en inglés](../features.md) y las [pruebas de entrega](https://github.com/ChristopherVR/ooxml/blob/main/docs/parity-checklist.md), que distinguen implementación y validación nativa.
 :::
 
 ChartEx admite en libros locales aceptados la hoja de datos compartida, opciones de familia y controles de ejes y etiquetas de puntos, incluidas ediciones estructurales y ampliación segura del libro. El panel Formato compartido admite rellenos de trama, efectos y formato 3D de texto y formas. Se rechazan datos externos no admitidos y fuentes jerárquicas ambiguas; se ocultan los controles de series y ejes secundarios exclusivos de gráficos clásicos. Doce casos de navegador de Word y Excel en seis enlaces y pruebas seleccionadas en Office 16 ofrecen cobertura limitada, no paridad de diseño nativo.

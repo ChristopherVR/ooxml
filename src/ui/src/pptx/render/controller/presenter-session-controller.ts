@@ -8,7 +8,7 @@
  * publishes it on every change while an audience window is open, an audience adopts each one it
  * receives.
  *
- * One behaviour where the bindings had drifted (see `docs/structure-plan.md` section 5):
+ * One behaviour where the bindings had drifted:
  *
  *  - the popup opens synchronously inside the user gesture, then the deck is stored and the
  *    popup navigated; with no deck to hand over it is navigated anyway (the host may load its

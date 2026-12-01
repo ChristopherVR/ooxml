@@ -104,7 +104,7 @@ export interface DocxPdfOptions extends PdfOptimizeOptions {
 	 * identifier, and writes text in families no supplied font is named for with a supplied font
 	 * that covers it (as a substitution) rather than an unembedded standard font. The file only
 	 * conforms when every font is embedded, and then declares PDF/A-2u; `report.pdfA` says whether
-	 * it does and at which level (see `docs/docx-pdf-export.md`, validated with veraPDF).
+	 * it does and at which level (see `docs/pdf-export.md`, validated with veraPDF).
 	 */
 	pdfA?: boolean | PdfAProfile;
 	/**

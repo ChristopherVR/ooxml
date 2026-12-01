@@ -20,15 +20,13 @@ describes; every unticked line here is a known gap in that scope.
   (`src/ui/src/xlsx/dialogs/help-dialogs.ts`), load warnings (`src/core/docx/parse-warnings.ts`,
   `data.warnings` in PowerPoint) and disabled ribbon commands with a reason.
 
-Product trackers: [Excel](xlsx-parity-status.md), [Word](word-parity-review.md) (with the
-viewer's [roadmap](../viewers/docx/docs/parity-roadmap.md) and
+Product trackers: [Excel](xlsx-parity-status.md), Word ([roadmap](../viewers/docx/docs/parity-roadmap.md) and
 [outstanding work](../viewers/docx/docs/outstanding-work.md)), PowerPoint
 ([limitations](../viewers/pptx/docs/guide/limitations.md),
 [ribbon parity](../viewers/pptx/docs/guide/ribbon-parity.md) and
 [other tabs](../viewers/pptx/docs/guide/ribbon-parity-other-tabs.md),
-[OpenXML conformance](../viewers/pptx/docs/architecture/openxml-conformance.md)), Visio
-([review](visio-parity-review.md), [ledger](../viewers/visio/docs/parity.md)), and the shared
-layer ([delivery](office-shared-parity-delivery.md), [chart gaps](chart-renderer-gap-report.md)).
+[OpenXML conformance](../viewers/pptx/docs/architecture/openxml-conformance.md)), and Visio
+([ledger](../viewers/visio/docs/parity.md)).
 Teams has its own list in [teams-parity.md](teams-parity.md).
 
 ## Shared layer and every product
@@ -228,7 +226,7 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Equation ownership audited: all 11 non-test `latex-*` and `omml-*` modules in
       `src/ui/src/pptx/render` are re-export facades over `ooxml-core/math`; none contains duplicate
       conversion logic. The shared math suite and four facade regression files pass (192 and
-      170 tests). See `docs/office-shared-parity-delivery.md`.
+      170 tests).
 
 ## Excel
 

@@ -111,7 +111,7 @@ pattern fills, effects, text and shape 3D formatting. Unsupported external data 
 hierarchy sources are refused; classic-only series and secondary-axis controls are hidden. Twelve
 Word/Excel browser cases cover six bindings, and native Office 16 checks cover selected ChartData
 and save/reopen paths. These are bounded acceptance checks, not native layout parity; see the
-[delivery ledger](https://github.com/ChristopherVR/ooxml/blob/main/docs/office-shared-parity-delivery.md).
+[delivery ledger](https://github.com/ChristopherVR/ooxml/blob/main/docs/parity-checklist.md).
 
 **Insert > SmartArt** opens the shared layout picker (35 layouts). The SmartArt Design tab and text
 pane support node/text/layout editing, history, Styles and Change Colors. The shared catalogue has

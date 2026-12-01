@@ -8,7 +8,7 @@
  * controller never converts them, only the eraser radius is in the same units
  * ({@link PresentationInkControllerOptions.eraserRadius}).
  *
- * Choices where the bindings had drifted (see `docs/structure-plan.md` section 5):
+ * Choices where the bindings had drifted:
  *
  *  - choosing the armed tool again disarms it ({@link PresentationInkController.toggleTool});
  *    {@link PresentationInkController.setTool} arms without toggling;

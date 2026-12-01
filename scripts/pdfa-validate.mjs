@@ -16,7 +16,7 @@
  *
  * Exits with 1 when an explicit PDF/A-1b, PDF/A-2b or PDF/A-3b case fails validation, when a
  * legacy corpus file fails PDF/A-2b, or when the standard-fonts control passes PDF/A-2b.
- * Other results on the legacy corpus are informational. See docs/docx-pdf-export.md for
+ * Other results on the legacy corpus are informational. See docs/pdf-export.md for
  * installing veraPDF.
  */
 import { spawnSync } from 'node:child_process';

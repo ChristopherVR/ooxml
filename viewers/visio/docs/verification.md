@@ -6,7 +6,7 @@ Entries that cite commits or CI runs of `ChristopherVR/visio-viewer` refer to th
 
 ## Native Visio edit-family checks, 2026-10-29
 
-Product and build: Microsoft Visio, `Application.Version` 16.0, `Application.Build` 20527, driven through `Visio.InvisibleApp` COM on Windows 11 (the earlier statements in this file and in `docs/visio-parity-review.md` that no Visio COM class is registered no longer hold). Nothing in this section establishes Visio parity.
+Product and build: Microsoft Visio, `Application.Version` 16.0, `Application.Build` 20527, driven through `Visio.InvisibleApp` COM on Windows 11 (earlier statements that no Visio COM class is registered no longer hold). Nothing in this section establishes Visio parity.
 
 Method (`scripts/create-visio-edit-family-fixtures.ts`, `scripts/record-visio-edit-families.ps1`): the core `editVsdx` API applies one edit per family to a Visio-authored reference document; Visio opens each result with `AlertResponse = 7` (a repair prompt would throw); every cached numeric cell the core wrote for every shape on every page (PinX, PinY, Width, Height, Angle, LocPinX, LocPinY, LineWeight, FillPattern, LinePattern, FlipX, FlipY, Char.Size) and the fill and line colours are compared with `ResultIU` / `ResultStr`; Visio saves a copy (`SaveAsEx`); each numeric cell's own formula is re-entered to force Visio to evaluate it and the result is compared again; the saved copy is reopened and compared with the first read-back. Tolerance 1e-6. Evidence JSON: `evidence/native-edit-families-flat-2026-10-29.json` and `evidence/native-edit-families-full-2026-10-29.json`.
 

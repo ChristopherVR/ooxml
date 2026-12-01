@@ -14,7 +14,7 @@ import {
 import { parseXml } from '../../../xml/index';
 
 /**
- * Chart renderer gap harness (docs/chart-renderer-gap-report.md). Every chart part of every
+ * Chart renderer gap harness (open gaps tracked in docs/parity-checklist.md). Every chart part of every
  * committed deck runs through core's own pipeline (`parseChartSpace`, summary, `renderChartSvg`).
  * Each feature the PowerPoint renderer draws is then ablated: the feature is stripped from the
  * part text and the SVG is rendered again; when the two SVGs are identical core does not draw it.

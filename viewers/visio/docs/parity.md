@@ -706,8 +706,8 @@ interaction equivalence remain open.
 
 PowerPoint's aspect-ratio constraint helper and its tests now live in shared core
 geometry, with compatible UI re-exports. No new Visio resize capability is claimed
-by that extraction. See `docs/visio-parity-review.md` in the repository root for the
-current editing priorities and reuse inventory.
+by that extraction. See `docs/parity-checklist.md` in the repository root for the
+current open gaps across products.
 
 Verification: 4,209 Visio/core geometry tests passed (200 optional skips), and
 1,359 shared Visio UI/PowerPoint interaction tests passed (eight optional skips).
@@ -1932,7 +1932,7 @@ is recorded in [verification](verification.md); it does not establish full
 Visio behavior or visual parity. (Update 2026-10-30: multi-selection resize, anchored
 resize of flat local groups and move snapping with the Alt bypass have landed; nested,
 rotated and stencil group members, aspect-modifier gestures and resize alignment hints are
-still open. See the editing review in `docs/visio-parity-review.md`.)
+still open. See `docs/parity-checklist.md`.)
 
 ## Blank drawings and pointer gestures, 2026-10-09
 

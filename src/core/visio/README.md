@@ -228,4 +228,4 @@ The Visio viewer's own checks (`viewers/visio`, `bun run check:core` and the res
 ## Further reading
 
 - Viewer docs: [viewer API](../../../viewers/visio/docs/api.md), [architecture](../../../viewers/visio/docs/architecture.md), [collaboration](../../../viewers/visio/docs/collaboration.md), [capability ledger](../../../viewers/visio/docs/parity.md), [verification record](../../../viewers/visio/docs/verification.md).
-- Repository docs: [Visio parity review](../../../docs/visio-parity-review.md), [connector rounding](../../../docs/visio-connector-rounding.md), [metafile conversion](../../../docs/visio-metafile-conversion.md), [legacy VSD](../../../docs/visio-legacy-vsd.md), [collaboration area](../../../docs/collab-area.md), [parity checklist](../../../docs/parity-checklist.md).
+- Repository docs: [connector rounding](../../../docs/visio-connector-rounding.md), [metafile conversion](../../../docs/visio-metafile-conversion.md), [legacy VSD](../../../docs/visio-legacy-vsd.md), [collaboration area](../../../docs/collab-area.md), [parity checklist](../../../docs/parity-checklist.md).
