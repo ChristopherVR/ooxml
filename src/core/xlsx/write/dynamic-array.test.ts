@@ -59,7 +59,8 @@ describe('dynamic arrays on save', () => {
 		s.setCellInput(0, 0, 0, '=SEQUENCE(3)');
 		expect(getCell(wb.sheets[0]!, 0, 0)?.value).toEqual({ error: '#SPILL!' });
 		const sheet = await part(await saveXlsx(wb), 'xl/worksheets/sheet1.xml');
-		expect(sheet).toContain('<c r="A1" t="e" cm="1"><f t="array" ref="A1" aca="false">');
+		// The cell also points at its `_error` rich value (`vm`), which keeps #SPILL! on a reload.
+		expect(sheet).toMatch(/<c r="A1" t="e" cm="1" vm="\d+"><f t="array" ref="A1" aca="false">/);
 	});
 
 	it('drops stale spilled values whose anchor no longer exists', async () => {

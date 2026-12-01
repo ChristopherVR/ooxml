@@ -175,12 +175,11 @@ function cellXml(
 }
 
 /**
- * Error codes the file format stores. Excel writes `#SPILL!` and `#CALC!` as `#VALUE!` plus rich
- * value metadata and refuses a cell holding them as text; the cached value is only a placeholder
- * (the workbook is saved with full recalculation on load).
+ * Error codes the file format stores. Excel writes `#SPILL!`, `#CALC!` and the external image
+ * errors as `#VALUE!` plus an `_error` rich value (see `RICH_ERRORS`) and refuses a cell holding
+ * them as text.
  */
-const storedError = (code: ErrorCode): string =>
-	code === '#SPILL!' || code === '#CALC!' || RICH_ERRORS.has(code) ? '#VALUE!' : code;
+const storedError = (code: ErrorCode): string => (RICH_ERRORS.has(code) ? '#VALUE!' : code);
 
 function rowAttrs(ctx: CellWriteContext, row: number, info: RowInfo | undefined): string {
 	if (!info) return ` r="${row + 1}"`;

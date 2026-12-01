@@ -4,7 +4,12 @@ import { NS } from '../../xml/namespaces';
 import { buildXml, children, first, parseXml, type XmlElement } from '../../xml/xml';
 import type { SourceIndex } from '../read/package';
 import { richPartName } from '../read/rich-values';
-import { LOCAL_IMAGE_KEY, RICH_PARTS, type EmbeddedCellPicture } from '../rich-values';
+import {
+	LOCAL_IMAGE_KEY,
+	RICH_PARTS,
+	SPILL_RICH_ERROR,
+	type EmbeddedCellPicture,
+} from '../rich-values';
 import type { MetadataPlan } from './metadata';
 import { type PackageWriter, RelationshipSet } from './package-writer';
 import { encodeEscapes } from './xml-out';
@@ -97,8 +102,18 @@ export class RichValueWritePlan {
 					['Text', 's'],
 				])
 			: -1;
-		const errorStructure = values.some((value) => value.kind === 'error')
+		const isSpill = (value: NewValue) => value.kind === 'error' && value.id === SPILL_RICH_ERROR;
+		const errorStructure = values.some((value) => value.kind === 'error' && !isSpill(value))
 			? ensureStructure(structures, entries, '_error', [['errorType', 'i']])
+			: -1;
+		// A spill error carries the extra columns and rows of the blocked result ([MS-XLSX]
+		// 2.3.6.1.3); the model does not keep a blocked spill's size, so both are written as 0.
+		const spillStructure = values.some(isSpill)
+			? ensureStructure(structures, entries, '_error', [
+					['colOffset', 'i'],
+					['errorType', 'i'],
+					['rwOffset', 'i'],
+				])
 			: -1;
 		if (entries.length !== oldStructureCount) {
 			structures.setAttribute('count', String(entries.length));
@@ -107,11 +122,19 @@ export class RichValueWritePlan {
 		const dataExt = first(this.data, 'extLst', RICH_PARTS.data.ns) ?? null;
 		for (const value of values) {
 			const record = append(this.data, 'rv', dataExt);
-			record.setAttribute('s', String(value.kind === 'picture' ? imageStructure : errorStructure));
+			const structure =
+				value.kind === 'picture'
+					? imageStructure
+					: isSpill(value)
+						? spillStructure
+						: errorStructure;
+			record.setAttribute('s', String(structure));
 			const fields =
 				value.kind === 'picture'
 					? [String(images.get(value.picture.partName)), '5', encodeEscapes(value.picture.altText)]
-					: [value.id];
+					: isSpill(value)
+						? ['0', value.id, '0']
+						: [value.id];
 			for (const field of fields) append(record, 'v').textContent = field;
 		}
 		this.data.setAttribute('count', String(this.recordOffset + values.length));

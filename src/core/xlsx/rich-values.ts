@@ -40,12 +40,20 @@ export const RICH_PARTS = {
 export const LOCAL_IMAGE_KEY = '_rvRel:LocalImageIdentifier';
 /** The largest in-cell picture a collaboration room carries (`xlsx/collab`): 4 MiB. */
 export const MAX_SHARED_CELL_PICTURE_BYTES = 4 * 1024 * 1024;
-/** [MS-XLSX] rich error codes for external image results. */
+/**
+ * [MS-XLSX] 2.3.6.1.3 rich error types: the errors a cell stores as `#VALUE!` with an `_error`
+ * rich value, because the cell XML has no form for them (`#SPILL!`, `#CALC!`, and the external
+ * image results).
+ */
 export const RICH_ERRORS: ReadonlyMap<ErrorCode, string> = new Map([
+	['#SPILL!', '8'],
 	['#CONNECT!', '9'],
 	['#BLOCKED!', '10'],
+	['#CALC!', '13'],
 	['#BUSY!', '14'],
 ]);
+/** The `errorType` of `#SPILL!`, whose rich value also carries the spill's offsets. */
+export const SPILL_RICH_ERROR = '8';
 
 export interface RichValueField {
 	readonly name: string;
