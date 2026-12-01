@@ -19,7 +19,8 @@ import {
 } from './context';
 import { parseCellInput, type CellPosition } from './deps';
 import type { EditScope, SheetPart } from './history';
-import { cellRange, subtractRange } from './range-math';
+import { cellRange } from './range-math';
+import { removeConditionalArea } from './clipboard-conditional';
 import type { ClearWhat } from './types';
 import { renameTableColumnInFormula } from '../formula/table-refs';
 import { rewriteFormulas } from './shift-formulas';
@@ -296,9 +297,9 @@ export function clearIn(ctx: EditContext, sheet: Worksheet, r: CellRange, what: 
 	}
 	if (what === 'all' || what === 'formats') {
 		sheet.merges = sheet.merges.filter((m) => !rangesIntersect(m, r));
-		sheet.conditionalFormats = sheet.conditionalFormats
-			.map((cf) => ({ ...cf, ranges: cf.ranges.flatMap((cr) => subtractRange(cr, r)) }))
-			.filter((cf) => cf.ranges.length > 0);
+		// A rule is judged per cell by shifting its formula by the cell's offset from the first
+		// range's start, so the ranges are trimmed and the formulas rebased, as the clipboard does.
+		removeConditionalArea(sheet, r);
 	}
 	if (what === 'all' || what === 'comments')
 		sheet.comments = sheet.comments.filter(
