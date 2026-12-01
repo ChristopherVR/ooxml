@@ -82,8 +82,12 @@ function replaceChart(
 		[{ kind: 'parts', sheet: s, parts: ['drawings'] }],
 		() => {
 			const live = chartAt(ctx, s, index);
+			// A duplicated chart is written from the part it was copied from; an
+			// edit of it keeps that link, as an edit of a loaded chart keeps its `partName`.
+			const copiedFrom = live.partName === undefined ? live.copiedFrom : undefined;
 			for (const key of Object.keys(live)) Reflect.deleteProperty(live, key);
 			Object.assign(live, structuredClone(next));
+			if (copiedFrom !== undefined && live.partName === undefined) live.copiedFrom = copiedFrom;
 		},
 		{ sheet: s },
 	);

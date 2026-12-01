@@ -684,6 +684,12 @@ export interface ChartObject extends ChartSummary<ChartSeries> {
 	anchor: DrawingAnchor;
 	/** Package part of the chart (`xl/charts/chart1.xml`), kept so unmodelled detail survives. */
 	partName?: string;
+	/**
+	 * The source part of the chart this one was copied from (Duplicate Sheet). A
+	 * copy has no part of its own to keep; a save starts from this part, as for an edited chart, and
+	 * writes the result under a name of its own, with its own copy of the parts it relates to.
+	 */
+	copiedFrom?: string;
 	name?: string;
 	/**
 	 * The author's alt text for the chart's frame (`xdr:cNvPr/@descr`), as an `ImageObject` keeps

@@ -13,6 +13,7 @@ import { reservedPivotNames } from './pivots';
 import { resetCommentIdentities } from './comment-identities';
 import { pivotChartSource } from '../pivot/chart-binding';
 import { applyPivotChartUpdates, detachPivotCharts } from './pivot-charts';
+import { copySlicerObjects, uniqueCodeName } from './sheet-copy-objects';
 
 function assertUnlocked(workbook: Workbook): void {
 	if (workbook.structureLocked) throw new Error('The workbook structure is protected.');
@@ -212,7 +213,8 @@ export function duplicateSheet(ctx: EditContext, index: number): number {
 	return ctx.run(
 		'Duplicate sheet',
 		'sheets',
-		[{ kind: 'sheetList' }],
+		// The copy's slicers and timelines add workbook-level caches.
+		[{ kind: 'workbook' }],
 		() => {
 			const copy = structuredClone(sheet);
 			copy.name = copyName(workbook, sheet.name);
@@ -220,9 +222,11 @@ export function duplicateSheet(ctx: EditContext, index: number): number {
 			delete copy.partName;
 			for (const comment of copy.comments) resetCommentIdentities(comment);
 			const pivotNames = reservedPivotNames(workbook);
+			const pivotCopies = new Map<string, string>();
 			for (const pivot of copy.pivotTables ?? []) {
 				let suffix = 2;
 				while (pivotNames.has(`${pivot.name}_${suffix}`.toLowerCase())) suffix++;
+				pivotCopies.set(pivot.name, `${pivot.name}_${suffix}`);
 				pivot.name = `${pivot.name}_${suffix}`;
 				pivotNames.add(pivot.name.toLowerCase());
 				delete pivot.partName;
@@ -234,10 +238,12 @@ export function duplicateSheet(ctx: EditContext, index: number): number {
 				Math.max(0, ...workbook.sheets.flatMap((s) => s.tables.map((t) => t.id))) + 1;
 			const used = new Set<string>();
 			const renames: [string, string][] = [];
+			const tableIds = new Map<number, number>();
 			copy.tables = copy.tables.map((t): Table => {
 				const name = uniqueTableName(workbook, t.name, used);
 				used.add(name.toLowerCase());
 				renames.push([t.name, name]);
+				tableIds.set(t.id, nextTableId);
 				const next: Table = { ...t, id: nextTableId++, name, displayName: name };
 				delete next.partName;
 				return next;
@@ -249,9 +255,18 @@ export function duplicateSheet(ctx: EditContext, index: number): number {
 					renameSheetInFormula(formula, sheet.name, copy.name),
 				);
 			rewriteSheetFormulas(copy, rewrite);
-			for (const drawing of copy.drawings) if (drawing.kind === 'chart') delete drawing.partName;
+			for (const drawing of copy.drawings)
+				if (drawing.kind === 'chart') {
+					// The copy is written from the part it was copied from.
+					const from = drawing.partName ?? drawing.copiedFrom;
+					if (from !== undefined) drawing.copiedFrom = from;
+					delete drawing.partName;
+				}
 			const copiedNames = namesForCopy(workbook, index, sheet.name, copy.name);
 			for (const name of copiedNames) name.formula = rewrite(name.formula);
+			// The copy's own slicers and timelines, and a code name of its own.
+			uniqueCodeName(workbook, copy);
+			copySlicerObjects(workbook, sheet, copy, at, { tableIds, pivots: pivotCopies });
 			workbook.sheets.splice(at, 0, copy);
 			remapSheets(workbook, (i) => (i >= at ? i + 1 : i));
 			for (const n of copiedNames) workbook.definedNames.push({ ...n, localSheet: at });

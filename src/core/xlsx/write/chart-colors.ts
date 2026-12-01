@@ -39,14 +39,18 @@ export function writeChartColorStyle(
 	writer: PackageWriter,
 	chartPart: string,
 	chart: ChartObject,
+	// A copied chart reads the source part's relationships and extends the
+	// copy's own set, which already points at the copy's own parts.
+	copy?: { from: string; rels: RelationshipSet },
 ): void {
 	if (chart.colorPalette === undefined) return;
 	const palette = findChartColorPalette(chart.colorPalette);
 	if (!palette) return;
 	const source = writer.source;
-	const existing = [...(source?.rels(chartPart).entries() ?? [])];
+	const from = copy?.from ?? chartPart;
+	const existing = [...(source?.rels(from).entries() ?? [])];
 	const entry = existing.find(([, rel]) => rel.type.endsWith('/chartColorStyle'));
-	const sourcePart = entry && source?.target(chartPart, entry[1]);
+	const sourcePart = entry && source?.target(from, entry[1]);
 	const original = sourcePart && source?.text(sourcePart);
 	if (original && chartColorStyleId(original) === palette.id) return;
 	const part = writer.uniqueName(
@@ -58,8 +62,8 @@ export function writeChartColorStyle(
 		chartColorStyleXml(palette, original || undefined),
 		CHART_COLOR_STYLE_CONTENT_TYPE,
 	);
-	const rels = new RelationshipSet();
-	for (const [id, rel] of existing) rels.keep(id, rel);
+	const rels = copy?.rels ?? new RelationshipSet();
+	if (!copy) for (const [id, rel] of existing) rels.keep(id, rel);
 	const target =
 		chartPart.split('/').slice(0, -1).join('/') === 'xl/charts'
 			? part.slice('xl/charts/'.length)
