@@ -151,6 +151,27 @@ describe('exportDocxPdf graphics', () => {
 		expect(await pictures.decode(gif, 'image/jpeg')).toMatchObject({ width: 1, height: 1 });
 	});
 
+	it('decodes a PNG-compressed BMP and rejects invalid payload bounds', async () => {
+		const bmp = Buffer.alloc(54 + PNG.length);
+		bmp.write('BM');
+		bmp.writeUInt32LE(bmp.length, 2);
+		bmp.writeUInt32LE(54, 10);
+		bmp.writeUInt32LE(40, 14);
+		bmp.writeInt32LE(1, 18);
+		bmp.writeInt32LE(1, 22);
+		bmp.writeUInt16LE(1, 26);
+		bmp.writeUInt32LE(5, 30);
+		bmp.writeUInt32LE(PNG.length, 34);
+		bmp.set(PNG, 54);
+		const pictures = new DocxPdfPictures(undefined, undefined, new DocxPdfReportBuilder());
+		expect(await pictures.decode(bmp, 'image/bmp')).toMatchObject({
+			width: 1,
+			height: 1,
+			data: Uint8Array.of(0, 0, 0),
+		});
+		expect(await pictures.decode(bmp.subarray(0, -1), 'image/bmp')).toBeNull();
+	});
+
 	it('exports the first image of a mislabeled LZW-compressed TIFF', async () => {
 		// Two RGB pages written by Pillow. The first has two distinct pixels.
 		const tiff = Buffer.from(
@@ -187,6 +208,24 @@ describe('exportDocxPdf graphics', () => {
 				(value, i, rgb) => i % 3 === 0 && value === 255 && rgb[i + 1] === 0 && rgb[i + 2] === 0,
 			),
 		).toBe(true);
+	});
+
+	it('paints a WMF flood fill through destination readback', async () => {
+		// Placeable 20x20 WMF with R2_BLACK and a flood fill of the transparent background.
+		const wmf = Buffer.from(
+			'183GmgAAAAAAABQAFABgAAAAAABxVwEACQAAAxcAAAABAAcAAAAAAAQAAAAEAQEABwAAABkEAAAAAAUABQADAAAAAAA=',
+			'base64',
+		);
+		const picture = `<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="width:20pt;height:20pt"><v:imagedata r:id="rId5"/></v:shape></w:pict></w:r></w:p>`;
+		const { model, media } = await docx(para('Body'), { header: picture, png: wmf });
+		vi.stubGlobal('document', undefined);
+		vi.stubGlobal('DOMParser', undefined);
+		const { bytes, report } = await exportDocxPdf(model, { measurer, media: media! });
+		expect(report.omitted).toEqual([]);
+		const pdf = inspect(bytes);
+		expect(pdf.content).toMatch(/\/Im\d+ Do/);
+		expect(pdf.images).toEqual([Buffer.alloc(20 * 20 * 3)]);
+		expect(pdf.raw).not.toContain('/SMask');
 	});
 
 	it('preserves a VML text box group in the source after adjacent text edits', async () => {

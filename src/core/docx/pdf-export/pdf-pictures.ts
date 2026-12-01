@@ -146,9 +146,18 @@ export class DocxPdfPictures {
 		if (image) return image;
 		if (bytes.length <= RASTER_IMAGE_LIMITS.maxImageBytes) {
 			if (bytes[0] === 0x42 && bytes[1] === 0x4d) {
-				const { decodeBmp } = await import('../../drawingml/bmp-inspection');
+				const { bmpEncodedImage, decodeBmp } = await import('../../drawingml/bmp-inspection');
+				const embedded = bmpEncodedImage(bytes);
+				if (embedded) {
+					const resource = pdfPictureResource(embedded.bytes, { allowInterlacedPng: false });
+					if (resource?.width === embedded.width && resource.height === embedded.height)
+						return resource;
+				}
 				const raster = decodeBmp(bytes, RASTER_IMAGE_LIMITS);
-				if (raster) return { width: raster.width, height: raster.height, data: raster.rgb };
+				if (raster) {
+					const { width, height, rgb, alpha } = raster;
+					return { width, height, data: rgb, ...(alpha ? { alpha: { data: alpha } } : {}) };
+				}
 			} else if (bytes[0] === bytes[1] && (bytes[0] === 0x49 || bytes[0] === 0x4d)) {
 				try {
 					const { decodeTiffPicture, hasTiffSignature, inspectTiff } =

@@ -131,7 +131,7 @@ export function decodeCcittBits(
 	data: Uint8Array,
 	options: CcittOptions,
 	maxBytes: number,
-): { bytes: Uint8Array; bits: number } {
+): { bytes: Uint8Array; bits: number; rowsDecoded: number } {
 	const columns = Math.floor(options.columns);
 	if (columns < 1 || columns > 65_536) throw new Error('The CCITT image width is out of range.');
 	const stride = (columns + 7) >> 3;
@@ -140,7 +140,8 @@ export function decodeCcittBits(
 	const out = new Uint8Array(stride * rows).fill(white);
 	const bits = new Bits(data);
 	let reference = [columns, columns];
-	for (let row = 0; row < rows; row++) {
+	let row = 0;
+	for (; row < rows; row++) {
 		if (options.encodedByteAlign && options.k < 0) bits.align();
 		let eols = 0;
 		for (;;) {
@@ -175,7 +176,7 @@ export function decodeCcittBits(
 		reference = [...changes.filter((change) => change < columns), columns, columns];
 		if (options.encodedByteAlign && options.k >= 0) bits.align();
 	}
-	return { bytes: out, bits: bits.at };
+	return { bytes: out, bits: bits.at, rowsDecoded: row };
 }
 
 function fillBlack(out: Uint8Array, start: number, from: number, to: number, set: boolean): void {

@@ -146,13 +146,21 @@ export class DocxPdfDrawings {
 				return undefined;
 		}
 		try {
-			const { convertMetafileToSvg, convertMetafileToImageData } = await import('emf-converter');
-			const markup = await convertMetafileToSvg(bytes, {
-				...METAFILE_OPTIONS,
-				includeSize: true,
-				exactRasterOps: false,
-				idPrefix: 'docx-emf-',
-			});
+			const { convertMetafileToSvg, convertMetafileToImageData, getMetafileInfo } =
+				await import('emf-converter');
+			const info = await getMetafileInfo(bytes, { maxRecords: METAFILE_OPTIONS.maxRecords });
+			const records = info?.recordTypes;
+			// Flood fill reads the pixels already painted by earlier records.
+			const needsReadback =
+				records?.EMR_EXTFLOODFILL || records?.META_FLOODFILL || records?.META_EXTFLOODFILL;
+			const markup =
+				!needsReadback &&
+				(await convertMetafileToSvg(bytes, {
+					...METAFILE_OPTIONS,
+					includeSize: true,
+					exactRasterOps: false,
+					idPrefix: 'docx-emf-',
+				}));
 			if (markup && markup.length <= 4 * 1024 * 1024) {
 				const prepared = await this.#parse(markup, 'emf');
 				if (typeof prepared !== 'string') {

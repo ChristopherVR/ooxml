@@ -1,7 +1,65 @@
+import { unzlibSync } from 'fflate';
+import { adler32 } from '../digest/adler32';
+import { decodeCcittBits, type CcittOptions } from '../pdf/ccitt';
 import { RasterImageError } from './raster-image';
 
 function invalidStrip(): never {
 	throw new RasterImageError('invalid-image', 'Invalid or truncated TIFF strip.');
+}
+
+export interface TiffFaxOptions extends Omit<CcittOptions, 'rows'> {
+	reverseBits: boolean;
+}
+
+function inflateStrip(encoded: Uint8Array, size: number): Uint8Array {
+	if (encoded.length >= 6) {
+		const view = new DataView(encoded.buffer, encoded.byteOffset, encoded.byteLength);
+		try {
+			const decoded = unzlibSync(encoded, { out: new Uint8Array(size + 1) });
+			if (decoded.length === size && adler32(decoded) === view.getUint32(encoded.length - 4))
+				return decoded;
+		} catch {
+			// Report invalid compressed strips consistently with the other codecs.
+		}
+	}
+	throw new RasterImageError('invalid-image', 'Invalid TIFF Deflate strip.');
+}
+
+function faxStrip(encoded: Uint8Array, size: number, fax: TiffFaxOptions): Uint8Array {
+	const data = fax.reverseBits
+		? encoded.map((byte) => {
+				byte = ((byte & 0x55) << 1) | ((byte >>> 1) & 0x55);
+				byte = ((byte & 0x33) << 2) | ((byte >>> 2) & 0x33);
+				return (byte << 4) | (byte >>> 4);
+			})
+		: encoded;
+	const rows = size / Math.ceil(fax.columns / 8);
+	const decoded = decodeCcittBits(data, { ...fax, rows }, size);
+	if (decoded.rowsDecoded !== rows || decoded.bits > data.length * 8)
+		throw new RasterImageError('invalid-image', 'Invalid TIFF fax strip.');
+	return decoded.bytes;
+}
+
+/** Validate a segment and, if an output buffer is provided, write its samples. */
+export function readTiffSegment(
+	encoded: Uint8Array,
+	size: number,
+	compression: number,
+	fax: TiffFaxOptions | undefined,
+	output?: Uint8Array,
+): void {
+	if (compression === 5) return tiffLzw(encoded, size, output);
+	if (compression === 32773) return tiffPackBits(encoded, size, output);
+	if (compression === 8 || compression === 32946) {
+		const decoded = inflateStrip(encoded, size);
+		output?.set(decoded);
+	} else if (fax) {
+		const decoded = faxStrip(encoded, size, fax);
+		output?.set(decoded);
+	} else {
+		if (encoded.length !== size) invalidStrip();
+		output?.set(encoded);
+	}
 }
 
 /** TIFF 6.0 LZW, MSB first with early code-width changes. A validation pass needs only lengths. */
