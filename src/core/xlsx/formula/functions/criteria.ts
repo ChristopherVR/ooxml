@@ -161,7 +161,8 @@ function planCandidates(pairs: readonly CriteriaPair[], matrices: readonly Matri
 		if (key === undefined) continue;
 		const found = positionsOf(m, key);
 		if (found === undefined) continue;
-		covered[i] = 1;
+		// Numeric keys round to Excel precision, but numeric text matches the exact parsed value.
+		if (!key.startsWith('n')) covered[i] = 1;
 		hasAnyIndexed = true;
 		if (found.length === 0) {
 			return { kind: 'empty', uncoveredIndices: [], hasAnyIndexed: true };
@@ -294,9 +295,8 @@ function streamMatching(
 	}
 
 	if (plan.kind === 'numeric') {
-		const positions = plan.numIndex!.positions;
-		const hi = plan.numHi!;
-		for (let i = plan.numLo!; i < hi; i++) emitPos(positions[i]!);
+		const positions = plan.numIndex!.positions.slice(plan.numLo!, plan.numHi!).sort();
+		for (const position of positions) emitPos(position);
 		// Numeric inequality criteria never match blank cells (null).
 		return 0;
 	}
@@ -468,8 +468,13 @@ function aggregateWithPlan(
 		}
 	} else if (plan.kind === 'numeric') {
 		const positions = plan.numIndex!.positions;
+		const lo = plan.numLo!;
 		const hi = plan.numHi!;
-		for (let i = plan.numLo!; i < hi; i++) emitPos(positions[i]!);
+		if (kind === 'sum' || kind === 'average') {
+			for (const position of positions.slice(lo, hi).sort()) emitPos(position);
+		} else {
+			for (let i = lo; i < hi; i++) emitPos(positions[i]!);
+		}
 	} else {
 		for (let r = 0; r < first.rows; r++) {
 			for (let c = 0; c < cols; c++) {

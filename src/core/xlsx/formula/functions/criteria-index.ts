@@ -37,7 +37,7 @@ export interface NumericIndex {
 	readonly positions: Int32Array;
 	readonly length: number;
 	readonly prefixUses: WeakMap<Matrix, number>;
-	readonly prefixes: WeakMap<Matrix, TargetPrefixSums>;
+	readonly prefixes: WeakMap<Matrix, TargetPrefixSums | null>;
 }
 
 const numberKey = (n: number): string => `n${round15(n)}`;
@@ -231,7 +231,7 @@ export function targetPrefixOf(
 	cols: number,
 ): TargetPrefixSums | undefined {
 	let cached = index.prefixes.get(target);
-	if (cached) return cached;
+	if (cached !== undefined) return cached ?? undefined;
 	const count = (index.prefixUses.get(target) ?? 0) + 1;
 	index.prefixUses.set(target, count);
 	if (count < 2 || index.length < 32) return undefined;
@@ -248,14 +248,21 @@ export function targetPrefixOf(
 	let pSum = 0;
 	let pMax = 0;
 	let pCnt = 0;
+	let magnitude = 0;
 	for (let i = 0; i < n; i++) {
 		const pos = positions[i]!;
 		const r = cols === 1 ? pos : Math.floor(pos / cols);
 		const c = cols === 1 ? 0 : pos - r * cols;
 		const v = target.get(r, c);
 		if (typeof v === 'number') {
-			pSum += v;
 			const abs = Math.abs(v);
+			magnitude += abs;
+			// Sorting the addends must not change the result relative to a row-major scan.
+			if (!Number.isSafeInteger(v) || !Number.isSafeInteger(magnitude)) {
+				index.prefixes.set(target, null);
+				return undefined;
+			}
+			pSum += v;
 			if (abs > pMax) pMax = abs;
 			pCnt++;
 		}

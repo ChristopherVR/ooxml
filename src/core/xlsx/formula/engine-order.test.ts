@@ -13,6 +13,22 @@ it('recalculates volatile formulas and their dependents when filters change', ()
 	expect(get(wb, 'B1')).toBe(2);
 });
 
+it('preserves worksheet order when summing indexed criteria with large values', () => {
+	const sum = '=SUMIF(A1:A3,">0",B1:B3)';
+	const wb = book({ A1: 1, A2: 3, A3: 2, B1: 1e16, B2: -1e16, B3: 11, D1: sum, D2: sum });
+	engine(wb).recalculateAll();
+	expect(get(wb, 'D1')).toBe(11);
+	expect(get(wb, 'D2')).toBe(11);
+});
+
+it('checks numeric text exactly even when its index key matches a rounded number', () => {
+	const count = '=COUNTIF(A1:A2,1)';
+	const wb = book({ A1: 1, A2: '="1.000000000000001"', D1: count, D2: count });
+	engine(wb).recalculateAll();
+	expect(get(wb, 'D1')).toBe(1);
+	expect(get(wb, 'D2')).toBe(1);
+});
+
 describe('full recalculation dependency order reuse', () => {
 	it('evaluates every formula again, including volatile functions and unchanged spill shapes', () => {
 		const wb = book({ A1: 2, D1: '=A1:B1*2', B1: 3, G1: '=E1+RAND()' });
