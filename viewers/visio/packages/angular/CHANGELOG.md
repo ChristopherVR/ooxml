@@ -3,6 +3,17 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.1.1](https://github.com/ChristopherVR/ooxml/releases/tag/visio-angular-viewer@2.1.1) - 2026-12-01
+
+### Bug Fixes
+
+- **ui:** Expose load limits in word, excel and visio bindings ([943fdc2](https://github.com/ChristopherVR/ooxml/commit/943fdc2288e6b81dbaab48389fff181ae5b55044))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 20 updates ([dcc51b9](https://github.com/ChristopherVR/ooxml/commit/dcc51b9d240dab88bd7e2ec11d9fc9dd557672eb))
+- **deps:** Merge the production dependency updates ([#497](https://github.com/ChristopherVR/ooxml/issues/497)) ([82c164d](https://github.com/ChristopherVR/ooxml/commit/82c164dabe4100afab89c5ca682fe5fbbd3ad0b1))
+
 ## [2.1.0](https://github.com/ChristopherVR/ooxml/releases/tag/visio-angular-viewer@2.1.0) - 2026-11-29
 
 ### Features

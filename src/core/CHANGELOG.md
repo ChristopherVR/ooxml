@@ -3,6 +3,59 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.8.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.8.1) - 2026-12-01
+
+### Bug Fixes
+
+- **docx:** Paint cached linked EMF previews in PDFs ([31643fb](https://github.com/ChristopherVR/ooxml/commit/31643fbb691756746e144f437292c3b073750e35))
+- **xlsx:** Preserve automatic-axis breaks and PDF cell overflow ([88fc451](https://github.com/ChristopherVR/ooxml/commit/88fc451f2ae5c1501654d8810579ba60c9bc27ad))
+- **pptx:** Resolve PDF text fields and slide bookmarks ([f7127bc](https://github.com/ChristopherVR/ooxml/commit/f7127bcbf67504851d332ff98dea88956289ee94))
+- **docx:** Render aligned PNG bitmaps embedded in EMF ([9bf8770](https://github.com/ChristopherVR/ooxml/commit/9bf8770de32f377ee37d680c89aae9e63980748b))
+- **pptx:** Load archive pictures during PDF export ([41f3b11](https://github.com/ChristopherVR/ooxml/commit/41f3b11f18199d46e1ac8aa5033b3f036a1d13d1))
+- **pptx:** Report invalid picture parts as PDF omissions ([3b3318a](https://github.com/ChristopherVR/ooxml/commit/3b3318a66dd952bd8194bc754883f438418f70e5))
+- **pptx:** Retain chart labels in headless pdf export ([ea8bd27](https://github.com/ChristopherVR/ooxml/commit/ea8bd27b32d99a2c7d09c9f1d6e516275f3cb99f))
+- **pdf:** Preserve cropped SVG picture viewports ([31450f7](https://github.com/ChristopherVR/ooxml/commit/31450f7e74389413b84a78be7d2f1eafe48e5f8a))
+- **pptx:** Preserve native font sizes in PDF exports ([bfd7977](https://github.com/ChristopherVR/ooxml/commit/bfd797761fa6e0dc980bdba4bba9d0378397d8d0))
+- **pptx:** Render solid theme table bands in PDF exports ([4a792fc](https://github.com/ChristopherVR/ooxml/commit/4a792fc0d9d57502fc986122accd87390b1097aa))
+- **pptx:** Load pdf styles only when needed ([0264ec3](https://github.com/ChristopherVR/ooxml/commit/0264ec3d613e306c08aa44a478eaf5b996c68c57))
+- **pptx:** Share the vector PDF slide renderer across browser and Node ([f5983a5](https://github.com/ChristopherVR/ooxml/commit/f5983a5e7bb9c504d959e6ecc0e40f76b438a44b))
+- **pptx:** Improve native PDF text and pie chart fidelity ([21b4e2d](https://github.com/ChristopherVR/ooxml/commit/21b4e2dcdb7b885cc52daf4ca8bf39765babc709))
+- **docx:** Balance continuous sections above shared footnotes ([a00f291](https://github.com/ChristopherVR/ooxml/commit/a00f2918f5d46bd0c38a1f105ce0b4bf82de1738))
+- **pptx:** Improve native PDF print and link fidelity ([11bb80f](https://github.com/ChristopherVR/ooxml/commit/11bb80f0fcdabb9ac2ad07ce083e07fa34f36ffc))
+- **pptx:** Preserve complete browser text link ranges ([fd8f1c7](https://github.com/ChristopherVR/ooxml/commit/fd8f1c77bdfd9c06b0f794d3b8beb6e655f5fcd9))
+- **docx:** Paint page colour in PDF exports ([33fa8d3](https://github.com/ChristopherVR/ooxml/commit/33fa8d3c8b688fdd3c4e5129c73d8e49d1110c8b))
+- **docx:** Render scaled picture shadows ([fe0f91f](https://github.com/ChristopherVR/ooxml/commit/fe0f91f5a631b38430808c77bfc262877c2afbf9))
+- **xlsx:** Drop the unused fast sheet data import and note it in the roadmap ([d62ef97](https://github.com/ChristopherVR/ooxml/commit/d62ef97422084a7ca273d0f5ca17368c1875f27a))
+- **xlsx:** Preserve carried entries and filter recalculation ([cd5f717](https://github.com/ChristopherVR/ooxml/commit/cd5f7177a728b5550e45bb40139d29a87e12dcc1))
+- **xlsx:** Preserve numeric results in criteria indexes ([5cab96c](https://github.com/ChristopherVR/ooxml/commit/5cab96c20cb04b5c4dfe79c9dac98ff42e0eea5d))
+- **xlsx:** Detach stored parts from caller buffers ([4ff8a8e](https://github.com/ChristopherVR/ooxml/commit/4ff8a8ec3b00c15dd06ee8bf0f35c79f20d2e1ed))
+- **docx:** Restore document loading, pagination and pdf fidelity ([aabe1f8](https://github.com/ChristopherVR/ooxml/commit/aabe1f8a81cab80b7189a3100d49fb04750f673e))
+- **docx:** Stay on the working prosemirror view minor ([33c6388](https://github.com/ChristopherVR/ooxml/commit/33c638856e034f7566216f771b4d795e2e21acf7))
+- **docx:** Restore the word pdf corpus baseline ([3aefd8b](https://github.com/ChristopherVR/ooxml/commit/3aefd8b3b6182e0667faa4dbd4e4afefcc68f709))
+
+### Performance
+
+- **core:** Add lite document parser, incremental zip writer and chart/diagram fast paths ([6ba67de](https://github.com/ChristopherVR/ooxml/commit/6ba67dea130c3d644d486bc916c4617dd93c48f5))
+- **docx:** Enable incremental layout on modern documents and cut layout allocations ([162cfb7](https://github.com/ChristopherVR/ooxml/commit/162cfb705c69de49cfbc4ba160ec5ca46ed0f5bd))
+- **xlsx:** Index criteria functions, skip full recalculation for filter and sort, stream sheet data ([1c39cea](https://github.com/ChristopherVR/ooxml/commit/1c39cea48a3f40b130d5440f906d5a9f334ebeef))
+
+### Testing
+
+- **docx:** Validate the basic pdf archive profiles ([131e87f](https://github.com/ChristopherVR/ooxml/commit/131e87fd5ffc1876e65a29f81ce6297fb15ad49c))
+- **teams:** Await the peer presence update ([b0dcc1a](https://github.com/ChristopherVR/ooxml/commit/b0dcc1a76a28d76b33ff5e9f6c8152d454c21c91))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 20 updates ([dcc51b9](https://github.com/ChristopherVR/ooxml/commit/dcc51b9d240dab88bd7e2ec11d9fc9dd557672eb))
+- **deps:** Merge the production dependency updates ([#497](https://github.com/ChristopherVR/ooxml/issues/497)) ([82c164d](https://github.com/ChristopherVR/ooxml/commit/82c164dabe4100afab89c5ca682fe5fbbd3ad0b1))
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group across 1 directory with 9 updates ([586e84c](https://github.com/ChristopherVR/ooxml/commit/586e84c43ec60c5c2bc0c35e516dfd8c464e9062))
+- **deps-dev:** Merge the development dependency updates ([#498](https://github.com/ChristopherVR/ooxml/issues/498)) ([f0b6ac2](https://github.com/ChristopherVR/ooxml/commit/f0b6ac206bf1f4204f6905b50fc1c4fe09a08abf))
+- **deps-dev:** Bump the types group across 1 directory with 2 updates ([88ee234](https://github.com/ChristopherVR/ooxml/commit/88ee2341b052787ce76d6dad83d478c9d32e7f75))
+- **deps-dev:** Merge the type definition updates ([#495](https://github.com/ChristopherVR/ooxml/issues/495)) ([7267463](https://github.com/ChristopherVR/ooxml/commit/72674639d16814fc077118506200e3a28a8ac901))
+
 ## [2.8.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.8.0) - 2026-11-30
 
 ### Features

@@ -4,6 +4,24 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-01
+
+_Releases: visio-react-viewer@2.1.1, visio-vue-viewer@2.1.1, visio-angular-viewer@2.1.1, visio-svelte-viewer@2.1.1, visio-solid-viewer@2.1.1, visio-vanilla-viewer@2.1.1_
+
+### Bug Fixes
+
+- **ui:** Expose load limits in word, excel and visio bindings ([943fdc2](https://github.com/ChristopherVR/ooxml/commit/943fdc2288e6b81dbaab48389fff181ae5b55044))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 20 updates ([dcc51b9](https://github.com/ChristopherVR/ooxml/commit/dcc51b9d240dab88bd7e2ec11d9fc9dd557672eb))
+- **deps:** Merge the production dependency updates ([#497](https://github.com/ChristopherVR/ooxml/issues/497)) ([82c164d](https://github.com/ChristopherVR/ooxml/commit/82c164dabe4100afab89c5ca682fe5fbbd3ad0b1))
+
+### Chores
+
+- **deps-dev:** Bump the types group across 1 directory with 2 updates ([88ee234](https://github.com/ChristopherVR/ooxml/commit/88ee2341b052787ce76d6dad83d478c9d32e7f75))
+- **deps-dev:** Merge the type definition updates ([#495](https://github.com/ChristopherVR/ooxml/issues/495)) ([7267463](https://github.com/ChristopherVR/ooxml/commit/72674639d16814fc077118506200e3a28a8ac901))
+
 ## 2026-11-29
 
 _Releases: visio-react-viewer@2.1.0, visio-vue-viewer@2.1.0, visio-angular-viewer@2.1.0, visio-svelte-viewer@2.1.0, visio-solid-viewer@2.1.0, visio-vanilla-viewer@2.1.0_

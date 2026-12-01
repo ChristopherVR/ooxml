@@ -3,6 +3,38 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.8.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.8.1) - 2026-12-01
+
+### Bug Fixes
+
+- **pptx:** Resolve PDF text fields and slide bookmarks ([f7127bc](https://github.com/ChristopherVR/ooxml/commit/f7127bcbf67504851d332ff98dea88956289ee94))
+- **pptx:** Start editing inserted text boxes ([1a9aea1](https://github.com/ChristopherVR/ooxml/commit/1a9aea101a7313611ac3a5cfdc515610b70d55d4))
+- **pptx:** Preserve standalone text insertion APIs ([8baa4b2](https://github.com/ChristopherVR/ooxml/commit/8baa4b25eb84b147caefd006043e825f0de75bde))
+- **pptx:** Share the vector PDF slide renderer across browser and Node ([f5983a5](https://github.com/ChristopherVR/ooxml/commit/f5983a5e7bb9c504d959e6ecc0e40f76b438a44b))
+- **pptx:** Improve native PDF text and pie chart fidelity ([21b4e2d](https://github.com/ChristopherVR/ooxml/commit/21b4e2dcdb7b885cc52daf4ca8bf39765babc709))
+- **pptx:** Improve native PDF print and link fidelity ([11bb80f](https://github.com/ChristopherVR/ooxml/commit/11bb80f0fcdabb9ac2ad07ce083e07fa34f36ffc))
+- **pptx:** Preserve complete browser text link ranges ([fd8f1c7](https://github.com/ChristopherVR/ooxml/commit/fd8f1c77bdfd9c06b0f794d3b8beb6e655f5fcd9))
+- **docx:** Render scaled picture shadows ([fe0f91f](https://github.com/ChristopherVR/ooxml/commit/fe0f91f5a631b38430808c77bfc262877c2afbf9))
+- **xlsx:** Preserve carried entries and filter recalculation ([cd5f717](https://github.com/ChristopherVR/ooxml/commit/cd5f7177a728b5550e45bb40139d29a87e12dcc1))
+- **ui:** Expose load limits in word, excel and visio bindings ([943fdc2](https://github.com/ChristopherVR/ooxml/commit/943fdc2288e6b81dbaab48389fff181ae5b55044))
+- **docx:** Stay on the working prosemirror view minor ([33c6388](https://github.com/ChristopherVR/ooxml/commit/33c638856e034f7566216f771b4d795e2e21acf7))
+
+### Testing
+
+- **docx:** Give the drop position stub a neutral affinity ([a3fadd4](https://github.com/ChristopherVR/ooxml/commit/a3fadd4989239f0d89c63cb9c81bae7f5b280e2c))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 20 updates ([dcc51b9](https://github.com/ChristopherVR/ooxml/commit/dcc51b9d240dab88bd7e2ec11d9fc9dd557672eb))
+- **deps:** Merge the production dependency updates ([#497](https://github.com/ChristopherVR/ooxml/issues/497)) ([82c164d](https://github.com/ChristopherVR/ooxml/commit/82c164dabe4100afab89c5ca682fe5fbbd3ad0b1))
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group across 1 directory with 9 updates ([586e84c](https://github.com/ChristopherVR/ooxml/commit/586e84c43ec60c5c2bc0c35e516dfd8c464e9062))
+- **deps-dev:** Merge the development dependency updates ([#498](https://github.com/ChristopherVR/ooxml/issues/498)) ([f0b6ac2](https://github.com/ChristopherVR/ooxml/commit/f0b6ac206bf1f4204f6905b50fc1c4fe09a08abf))
+- **deps-dev:** Bump the types group across 1 directory with 2 updates ([88ee234](https://github.com/ChristopherVR/ooxml/commit/88ee2341b052787ce76d6dad83d478c9d32e7f75))
+- **deps-dev:** Merge the type definition updates ([#495](https://github.com/ChristopherVR/ooxml/issues/495)) ([7267463](https://github.com/ChristopherVR/ooxml/commit/72674639d16814fc077118506200e3a28a8ac901))
+
 ## [2.8.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.8.0) - 2026-11-30
 
 ### Features

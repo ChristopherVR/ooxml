@@ -3,6 +3,44 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.5.1](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-react-viewer@5.5.1) - 2026-12-01
+
+### Bug Fixes
+
+- **docx:** Paint cached linked EMF previews in PDFs ([31643fb](https://github.com/ChristopherVR/ooxml/commit/31643fbb691756746e144f437292c3b073750e35))
+- **pptx:** Resolve PDF text fields and slide bookmarks ([f7127bc](https://github.com/ChristopherVR/ooxml/commit/f7127bcbf67504851d332ff98dea88956289ee94))
+- **pptx:** Load archive pictures during PDF export ([41f3b11](https://github.com/ChristopherVR/ooxml/commit/41f3b11f18199d46e1ac8aa5033b3f036a1d13d1))
+- **pptx:** Report invalid picture parts as PDF omissions ([3b3318a](https://github.com/ChristopherVR/ooxml/commit/3b3318a66dd952bd8194bc754883f438418f70e5))
+- **pptx:** Retain chart labels in headless pdf export ([ea8bd27](https://github.com/ChristopherVR/ooxml/commit/ea8bd27b32d99a2c7d09c9f1d6e516275f3cb99f))
+- **pdf:** Preserve cropped SVG picture viewports ([31450f7](https://github.com/ChristopherVR/ooxml/commit/31450f7e74389413b84a78be7d2f1eafe48e5f8a))
+- **pptx:** Preserve native font sizes in PDF exports ([bfd7977](https://github.com/ChristopherVR/ooxml/commit/bfd797761fa6e0dc980bdba4bba9d0378397d8d0))
+- **pptx:** Render solid theme table bands in PDF exports ([4a792fc](https://github.com/ChristopherVR/ooxml/commit/4a792fc0d9d57502fc986122accd87390b1097aa))
+- **pptx:** Load pdf styles only when needed ([0264ec3](https://github.com/ChristopherVR/ooxml/commit/0264ec3d613e306c08aa44a478eaf5b996c68c57))
+- **pptx:** Start editing inserted text boxes ([1a9aea1](https://github.com/ChristopherVR/ooxml/commit/1a9aea101a7313611ac3a5cfdc515610b70d55d4))
+- **pptx:** Preserve standalone text insertion APIs ([8baa4b2](https://github.com/ChristopherVR/ooxml/commit/8baa4b25eb84b147caefd006043e825f0de75bde))
+- **pptx:** Share the vector PDF slide renderer across browser and Node ([f5983a5](https://github.com/ChristopherVR/ooxml/commit/f5983a5e7bb9c504d959e6ecc0e40f76b438a44b))
+- **pptx:** Improve native PDF text and pie chart fidelity ([21b4e2d](https://github.com/ChristopherVR/ooxml/commit/21b4e2dcdb7b885cc52daf4ca8bf39765babc709))
+- **pptx:** Improve native PDF print and link fidelity ([11bb80f](https://github.com/ChristopherVR/ooxml/commit/11bb80f0fcdabb9ac2ad07ce083e07fa34f36ffc))
+- **pptx:** Preserve complete browser text link ranges ([fd8f1c7](https://github.com/ChristopherVR/ooxml/commit/fd8f1c77bdfd9c06b0f794d3b8beb6e655f5fcd9))
+- **docx:** Render scaled picture shadows ([fe0f91f](https://github.com/ChristopherVR/ooxml/commit/fe0f91f5a631b38430808c77bfc262877c2afbf9))
+- **docx:** Restore document loading, pagination and pdf fidelity ([aabe1f8](https://github.com/ChristopherVR/ooxml/commit/aabe1f8a81cab80b7189a3100d49fb04750f673e))
+
+### Performance
+
+- **core:** Add lite document parser, incremental zip writer and chart/diagram fast paths ([6ba67de](https://github.com/ChristopherVR/ooxml/commit/6ba67dea130c3d644d486bc916c4617dd93c48f5))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 20 updates ([dcc51b9](https://github.com/ChristopherVR/ooxml/commit/dcc51b9d240dab88bd7e2ec11d9fc9dd557672eb))
+- **deps:** Merge the production dependency updates ([#497](https://github.com/ChristopherVR/ooxml/issues/497)) ([82c164d](https://github.com/ChristopherVR/ooxml/commit/82c164dabe4100afab89c5ca682fe5fbbd3ad0b1))
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group across 1 directory with 9 updates ([586e84c](https://github.com/ChristopherVR/ooxml/commit/586e84c43ec60c5c2bc0c35e516dfd8c464e9062))
+- **deps-dev:** Merge the development dependency updates ([#498](https://github.com/ChristopherVR/ooxml/issues/498)) ([f0b6ac2](https://github.com/ChristopherVR/ooxml/commit/f0b6ac206bf1f4204f6905b50fc1c4fe09a08abf))
+- **deps-dev:** Bump the types group across 1 directory with 2 updates ([88ee234](https://github.com/ChristopherVR/ooxml/commit/88ee2341b052787ce76d6dad83d478c9d32e7f75))
+- **deps-dev:** Merge the type definition updates ([#495](https://github.com/ChristopherVR/ooxml/issues/495)) ([7267463](https://github.com/ChristopherVR/ooxml/commit/72674639d16814fc077118506200e3a28a8ac901))
+
 ## [5.5.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-react-viewer@5.5.0) - 2026-11-30
 
 ### Features

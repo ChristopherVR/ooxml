@@ -3,6 +3,21 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.3.1](https://github.com/ChristopherVR/ooxml/releases/tag/docx-react-viewer@2.3.1) - 2026-12-01
+
+### Bug Fixes
+
+- **ui:** Expose load limits in word, excel and visio bindings ([943fdc2](https://github.com/ChristopherVR/ooxml/commit/943fdc2288e6b81dbaab48389fff181ae5b55044))
+
+### Testing
+
+- **docx:** Check svelte collaboration wiring by property ([58c8e8a](https://github.com/ChristopherVR/ooxml/commit/58c8e8adc8a8bf765a093d0f8b36ea1844a87159))
+
+### Chores
+
+- **deps-dev:** Bump the types group across 1 directory with 2 updates ([88ee234](https://github.com/ChristopherVR/ooxml/commit/88ee2341b052787ce76d6dad83d478c9d32e7f75))
+- **deps-dev:** Merge the type definition updates ([#495](https://github.com/ChristopherVR/ooxml/issues/495)) ([7267463](https://github.com/ChristopherVR/ooxml/commit/72674639d16814fc077118506200e3a28a8ac901))
+
 ## [2.3.0](https://github.com/ChristopherVR/ooxml/releases/tag/docx-react-viewer@2.3.0) - 2026-11-30
 
 ### Features
