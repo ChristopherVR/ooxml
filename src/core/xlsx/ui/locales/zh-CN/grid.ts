@@ -71,6 +71,8 @@ export const grid: Record<string, string> = {
 	'Selected {range}': '已选择 {range}',
 	'Sheet name': '工作表名称',
 	Sheets: '工作表',
+	'Showing the first {shown} of {total} values. Search to narrow the list.':
+		'显示前 {shown} 个值，共 {total} 个。请使用搜索缩小列表范围。',
 	'Sort A to Z': '升序排序',
 	'Sort Z to A': '降序排序',
 	'Spreadsheet grid': '工作表网格',

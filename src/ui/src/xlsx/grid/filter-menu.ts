@@ -17,6 +17,10 @@ import { h, svgNode } from './dom';
 import { presetItems, presetTitle, sortLabels, type PresetItem } from './filter-presets';
 import type { GridView } from './grid-view';
 
+/**
+ * Values painted in the checklist. Only what is painted is capped: (Select All), a search and OK
+ * work on every value of the column, so the values past the cap are never left ticked unseen.
+ */
 const MAX_LISTED = 2000;
 const MONTHS = [
 	'January',
@@ -285,8 +289,10 @@ function checklistPanel(
 	let blanks = model.blanks?.checked ?? false;
 	let query = '';
 	const selectAll = h(doc, 'input', '', { type: 'checkbox', 'aria-label': ctx.t('(Select All)') });
-	const visible = () =>
-		model.values.filter((v) => !query || v.text.toLowerCase().includes(query)).slice(0, MAX_LISTED);
+	// Every value the query matches (all of them without one), found once per query.
+	let matches = model.values;
+	let lowered: string[] | undefined;
+	const visible = () => matches.slice(0, MAX_LISTED);
 	const showBlanks = () => !!model.blanks && (!query || '(blanks)'.includes(query));
 	const entry = (label: string, on: boolean, toggle: (on: boolean) => void) => {
 		const li = h(doc, 'li');
@@ -303,10 +309,22 @@ function checklistPanel(
 		li.append(row);
 		return li;
 	};
+	// How many matches are ticked: counted again on each render, and kept by a single value's tick,
+	// so ticking one value of a column of a million values does not walk them all.
+	let tickedMatches = 0;
+	const recount = () => {
+		tickedMatches = 0;
+		for (const v of matches) if (checked.has(v.text)) tickedMatches++;
+	};
+	const tick = (v: FilterMenuValue) => (on: boolean) => {
+		if (on === checked.has(v.text)) return;
+		if (on) checked.add(v.text);
+		else checked.delete(v.text);
+		tickedMatches += on ? 1 : -1;
+	};
 	const sync = () => {
-		const shown = visible();
-		const total = shown.length + (showBlanks() ? 1 : 0);
-		const on = shown.filter((v) => checked.has(v.text)).length + (showBlanks() && blanks ? 1 : 0);
+		const total = matches.length + (showBlanks() ? 1 : 0);
+		const on = tickedMatches + (showBlanks() && blanks ? 1 : 0);
 		selectAll.checked = total > 0 && on === total;
 		selectAll.indeterminate = on > 0 && on < total;
 	};
@@ -379,27 +397,27 @@ function checklistPanel(
 	};
 
 	const render = () => {
+		recount();
 		list.replaceChildren();
 		const shown = visible();
 		if (!query && model.kind === 'date' && shown.some((v) => v.date)) {
 			const dated = shown.filter((v) => v.date);
 			const plain = shown.filter((v) => !v.date);
 			renderDateTree(dated);
-			for (const v of plain)
-				list.append(
-					entry(v.text, checked.has(v.text), (on) =>
-						on ? checked.add(v.text) : checked.delete(v.text),
-					),
-				);
+			for (const v of plain) list.append(entry(v.text, checked.has(v.text), tick(v)));
 		} else {
-			for (const v of shown)
-				list.append(
-					entry(v.text, checked.has(v.text), (on) =>
-						on ? checked.add(v.text) : checked.delete(v.text),
-					),
-				);
+			for (const v of shown) list.append(entry(v.text, checked.has(v.text), tick(v)));
 		}
 		if (showBlanks()) list.append(entry(ctx.t('(Blanks)'), blanks, (on) => (blanks = on)));
+		if (matches.length > MAX_LISTED) {
+			const more = h(doc, 'li', 'xg-fm-empty');
+			more.textContent = ctx.t(
+				'Showing the first {shown} of {total} values. Search to narrow the list.',
+				{ shown: String(MAX_LISTED), total: String(matches.length) },
+			);
+			// First, not last: at the end of 2,000 rows nobody would see it.
+			list.prepend(more);
+		}
 		if (!list.childElementCount) {
 			const empty = h(doc, 'li', 'xg-fm-empty');
 			empty.textContent = ctx.t('(No values)');
@@ -408,7 +426,7 @@ function checklistPanel(
 		sync();
 	};
 	selectAll.addEventListener('change', () => {
-		for (const v of visible()) {
+		for (const v of matches) {
 			if (selectAll.checked) checked.add(v.text);
 			else checked.delete(v.text);
 		}
@@ -417,9 +435,13 @@ function checklistPanel(
 	});
 	search.addEventListener('input', () => {
 		query = search.value.trim().toLowerCase();
+		if (query) {
+			const texts = (lowered ??= model.values.map((v) => v.text.toLowerCase()));
+			matches = model.values.filter((_, i) => texts[i]!.includes(query));
+		} else matches = model.values;
 		// Like Excel: a search starts from "only the matches ticked".
 		checked.clear();
-		for (const v of visible()) checked.add(v.text);
+		for (const v of matches) checked.add(v.text);
 		blanks = showBlanks();
 		render();
 	});
