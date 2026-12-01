@@ -44,6 +44,10 @@ export const reviewMarks = {
 	},
 	insertion: {
 		// `move`: JSON `{ name, rangeId? }` when this is one side of a tracked move (moveTo/moveFrom).
+		// Not inclusive: typing at the edge of a revision with track changes off is the typist's own
+		// text, and an inclusive mark carried the revision's id and author onto it, so rejecting the
+		// revision deleted that text too. With track changes on, typed text gets its own mark.
+		inclusive: false,
 		attrs: {
 			author: { default: '' },
 			date: { default: null },
@@ -79,6 +83,10 @@ export const reviewMarks = {
 	},
 	deletion: {
 		// `move`: JSON `{ name, rangeId? }` when this is one side of a tracked move (moveTo/moveFrom).
+		// Not inclusive: typing at the edge of a revision with track changes off is the typist's own
+		// text, and an inclusive mark carried the revision's id and author onto it, so rejecting the
+		// revision deleted that text too. With track changes on, typed text gets its own mark.
+		inclusive: false,
 		attrs: {
 			author: { default: '' },
 			date: { default: null },
