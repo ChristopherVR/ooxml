@@ -184,15 +184,15 @@ export class OdtStructures {
 							if (rowSpan > 1) vertical.set(column, { span, end: rowIndex + rowSpan });
 							else if (!continuation) vertical.delete(column);
 							const sourceBlocks = await this.blocks(elements(el));
-							const paragraphs = sourceBlocks.filter(
-								(block): block is Paragraph => block.type === 'paragraph',
-							);
-							if (!paragraphs.length)
-								paragraphs.push({
+							if (sourceBlocks.at(-1)?.type !== 'paragraph')
+								sourceBlocks.push({
 									type: 'paragraph',
 									id: this.document.id(),
 									runs: [{ text: '' }],
 								});
+							const paragraphs = sourceBlocks.filter(
+								(block): block is Paragraph => block.type === 'paragraph',
+							);
 							cells.push({
 								paragraphs,
 								...(sourceBlocks.length &&

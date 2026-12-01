@@ -100,8 +100,8 @@ function writeNestedTables(
 				before = table;
 			}
 		}
-		if (tc.lastChild && children(tc, 'tbl').at(-1) === tc.lastChild)
-			tc.appendChild(makeW(doc, 'p'));
+		// Word requires a paragraph after a table that ends a cell.
+		if (cell.sourceBlocks!.at(-1)?.type === 'table') tc.appendChild(makeW(doc, 'p'));
 		return;
 	}
 	next.forEach((table, index) => {

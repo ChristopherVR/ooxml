@@ -176,6 +176,17 @@ describe('OpenDocument Text import', () => {
 		});
 	});
 
+	it('writes the trailing cell paragraph required by Word after a nested table', async () => {
+		const bytes = await odt(`<b:table><b:table-row><b:table-cell><t:p>Outer</t:p>
+			<b:table><b:table-row><b:table-cell><t:p>Inner</t:p></b:table-cell></b:table-row></b:table>
+			</b:table-cell></b:table-row></b:table>`);
+		const { model } = await loadDocument(bytes);
+		const table = model.blocks[0];
+		expect(
+			table?.type === 'table' && table.rows[0]?.[0]?.sourceBlocks?.map((block) => block.type),
+		).toEqual(['paragraph', 'table', 'paragraph']);
+	});
+
 	it('preserves note stories, comment anchors, vertical merges and list restarts', async () => {
 		const bytes =
 			await odt(`<t:p><o:annotation o:name="a"><t:p>Review this</t:p></o:annotation>AB<o:annotation-end o:name="a"/>
