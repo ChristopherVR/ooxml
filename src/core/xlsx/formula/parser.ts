@@ -17,12 +17,28 @@ interface Cursor {
 	/** Nesting of sub-expressions and of function calls being parsed. */
 	depth: number;
 	calls: number;
+	/** Postfix `%` and invoke nodes built so far (see {@link MAX_POSTFIX_NODES}). */
+	postfix: number;
 }
 
 /** Excel allows 64 nested function calls; deeper formulas show #VALUE! here. */
 export const MAX_FUNCTION_NESTING = 64;
 /** Nesting of parentheses and prefix operators, bounded so parsing cannot exhaust the stack. */
 const MAX_EXPRESSION_NESTING = 512;
+/**
+ * The most postfix `%` signs and invocations `f()()` one formula may hold. Each one wraps the
+ * node before it, and the loop in `parseOperators` builds a run of them without recursing, so
+ * neither MAX_EXPRESSION_NESTING nor a run's own length bounds the tree's height: a run nested
+ * inside a parenthesised operand of another run stacks on it, and a few thousand signs made a
+ * tree the recursive walkers (dependency analysis, evaluation) overflowed the stack on. The total
+ * bounds every path through the tree. Real formulas hold a handful.
+ *
+ * A defined name's formula is inlined where it is used, so a chain of names stacks the trees of
+ * its formulas, and the dependency walker follows a chain 16 names deep (`visitDefinition`): at 64
+ * the deepest path is about a thousand nodes, well under what the walkers hold. Changing the name
+ * depth of the walkers means checking this again.
+ */
+export const MAX_POSTFIX_NODES = 64;
 
 const BINARY: Partial<Record<string, { prec: number; op: BinaryOperator }>> = {
 	'=': { prec: 1, op: '=' },
@@ -67,7 +83,7 @@ export function parseTokens(all: readonly Token[]): FormulaAst {
 		sawWs = false;
 	}
 	if (tokens.length === 0) throw new FormulaError('Empty formula', 0);
-	const cursor: Cursor = { tokens, wsBefore, pos: 0, depth: 0, calls: 0 };
+	const cursor: Cursor = { tokens, wsBefore, pos: 0, depth: 0, calls: 0, postfix: 0 };
 	const ast = parseExpression(cursor, 0, false);
 	const extra = cursor.tokens[cursor.pos];
 	if (extra) throw new FormulaError(`Unexpected '${extra.text}'`, extra.start);
@@ -83,6 +99,12 @@ function expect(c: Cursor, kind: Token['kind'], what: string): Token {
 	}
 	c.pos++;
 	return token;
+}
+
+function chargePostfix(c: Cursor, token: Token): void {
+	if (++c.postfix > MAX_POSTFIX_NODES) {
+		throw new FormulaError('Formula is nested too deeply', token.start, '#VALUE!');
+	}
 }
 
 function parseExpression(c: Cursor, minPrec: number, inParens: boolean): FormulaAst {
@@ -114,6 +136,7 @@ function parseOperators(c: Cursor, minPrec: number, inParens: boolean): FormulaA
 		if (!token) return left;
 		if (token.kind === 'op' && token.text === '%') {
 			if (PREC_PERCENT < minPrec) return left;
+			chargePostfix(c, token);
 			c.pos++;
 			left = { type: 'percent', operand: left };
 			continue;
@@ -135,6 +158,7 @@ function parseOperators(c: Cursor, minPrec: number, inParens: boolean): FormulaA
 			continue;
 		}
 		if (token.kind === 'open' && (left.type === 'call' || left.type === 'invoke')) {
+			chargePostfix(c, token);
 			c.pos++;
 			left = { type: 'invoke', callee: left, args: parseArguments(c) };
 			continue;
