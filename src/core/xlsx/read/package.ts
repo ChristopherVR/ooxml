@@ -182,15 +182,16 @@ export async function readZipPackage(
 			const entry = archive.entries.get(name);
 			if (!entry) continue;
 			// The saved workbook can outlive the caller's input buffer.
-			entries.set(name, {
+			const ownedEntry = {
 				...entry,
 				nameBytes: new Uint8Array(entry.nameBytes),
 				compressedData: new Uint8Array(entry.compressedData),
-			});
+			};
+			entries.set(name, ownedEntry);
 			if (entry.directory) continue;
 			let inflated: Uint8Array;
 			try {
-				inflated = inflateZipEntry(entry, { limits: zipOpts, alreadyRead });
+				inflated = inflateZipEntry(ownedEntry, { limits: zipOpts, alreadyRead });
 			} catch (error) {
 				if (error instanceof ZipLimitError || isWorkbookTooLargeError(error)) throw error;
 				throw zipOpts.createOpenError(error);

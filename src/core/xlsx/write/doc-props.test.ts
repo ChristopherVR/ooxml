@@ -95,21 +95,28 @@ describe('document properties round trip', () => {
 		expect(back.properties.custom).toBeUndefined();
 	});
 
-	it('carries a source custom.xml the model did not touch and refreshes sheet titles', async () => {
-		const wb = createWorkbook();
-		createEditSession(wb).setDocumentProperties({
-			custom: [{ name: 'Keep', type: 'i4', value: 1 }],
-		});
-		const bytes = await saveXlsx(wb);
-		const loaded = await loadXlsx(bytes);
-		bytes.fill(0);
-		delete loaded.properties.custom;
-		const first = loaded.sheets[0];
-		if (first) first.name = 'Renamed';
-		const saved = await saveXlsx(loaded);
-		expect(await text(saved, 'docProps/custom.xml')).toContain('name="Keep"');
-		const back = await loadXlsx(saved);
-		expect(back.properties.titlesOfParts).toEqual(['Renamed']);
-		expect(back.properties.headingPairs).toEqual([{ name: 'Worksheets', count: 1 }]);
-	});
+	it.each(['STORE', 'DEFLATE'] as const)(
+		'carries untouched %s custom.xml and refreshes sheet titles',
+		async (compression) => {
+			const wb = createWorkbook();
+			createEditSession(wb).setDocumentProperties({
+				custom: [{ name: 'Keep', type: 'i4', value: 1 }],
+			});
+			const zip = await JSZip.loadAsync(await saveXlsx(wb));
+			const bytes = await zip.generateAsync({ type: 'uint8array', compression });
+			const loaded = await loadXlsx(bytes);
+			bytes.fill(0);
+			expect(new TextDecoder().decode(loaded.source?.parts.get('docProps/custom.xml'))).toContain(
+				'name="Keep"',
+			);
+			delete loaded.properties.custom;
+			const first = loaded.sheets[0];
+			if (first) first.name = 'Renamed';
+			const saved = await saveXlsx(loaded);
+			expect(await text(saved, 'docProps/custom.xml')).toContain('name="Keep"');
+			const back = await loadXlsx(saved);
+			expect(back.properties.titlesOfParts).toEqual(['Renamed']);
+			expect(back.properties.headingPairs).toEqual([{ name: 'Worksheets', count: 1 }]);
+		},
+	);
 });
