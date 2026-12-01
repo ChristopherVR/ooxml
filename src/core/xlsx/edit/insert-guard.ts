@@ -35,10 +35,16 @@ export function assertInsertFits(sheet: Worksheet, shift: AxisShift, band?: Band
 			? cellRange(first, band?.lo ?? 0, MAX_ROW, band?.hi ?? MAX_COL)
 			: cellRange(band?.lo ?? 0, first, band?.hi ?? MAX_ROW, MAX_COL);
 	const other = shift.axis === 'row' ? 'col' : 'row';
-	/** A range can be clipped only when the same band rule used by the shift moves it. */
+	/**
+	 * A validation, conditional format, filter or print-area range is lost only when `shiftSpan`
+	 * drops it: it starts in the rows or columns that fall off the grid, and the same band rule
+	 * used by the shift moves it. A range that merely reaches the edge (a whole-column or
+	 * whole-row rule such as B:B) is clamped and kept, and no cell sits there, so it must not
+	 * block the insert.
+	 */
 	const clipped = (range: CellRange): boolean =>
 		(!band || (range.start[other] >= band.lo && range.end[other] <= band.hi)) &&
-		rangesIntersect(range, lost);
+		range.start[shift.axis] >= first;
 	/** Uses the shared, translated insertion error for every kind of boundary content. */
 	const fail = (): never => {
 		throw new Error('Cannot insert cells: non-empty cells would be pushed off the sheet.');
