@@ -80,7 +80,8 @@ function networkDays(
 ): number {
 	const a = Math.floor(start);
 	const b = Math.floor(end);
-	if (!Number.isFinite(a) || !Number.isFinite(b)) return fail(ERR.NUM);
+	// Past Number.MAX_SAFE_INTEGER a day has no next day (d + 1 === d), so no count can step there.
+	if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b)) return fail(ERR.NUM);
 	const lo = Math.min(a, b);
 	const hi = Math.max(a, b);
 	const list = holidayList(holidays, weekend, ctx);
@@ -115,9 +116,15 @@ function workday(
 	const from = Math.floor(start);
 	const n = Math.trunc(days);
 	if (weekend.size >= 7) fail(ERR.VALUE);
-	if (!Number.isFinite(from) || !Number.isFinite(n)) return fail(ERR.NUM);
+	if (!Number.isSafeInteger(from) || !Number.isSafeInteger(n)) return fail(ERR.NUM);
 	if (n === 0) return from;
+	// Day by day, the first step forward from below -1 was already below serial 0.
+	if (n > 0 && from < -1) return fail(ERR.NUM);
 	const list = holidayList(holidays, weekend, ctx);
+	// The result is at most this far away (each holiday passed adds one working day). Past
+	// Number.MAX_SAFE_INTEGER a day has no next day, so a result out there is an error, not a loop.
+	const reach = 7 * Math.ceil((Math.abs(n) + list.length) / (7 - weekend.size)) + 7;
+	if (Math.abs(from) + reach > Number.MAX_SAFE_INTEGER) return fail(ERR.NUM);
 	// Each holiday between the start and the result moves the result one working day further. The
 	// count only grows as the result moves out, so starting from none reaches the real result (the
 	// least fixed point) within one pass per holiday.

@@ -95,6 +95,27 @@ describe('WORKDAY / NETWORKDAYS closed form', () => {
 		expect(calc('WORKDAY(10,-5)')).toBe(refWorkday(10, -5, new Set([0, 6]), new Set()));
 	});
 
+	it('is an error from a start below -1 going forward, as day by day (its first step is below 0)', () => {
+		expect(calc('WORKDAY(-5,10)')).toEqual(E.NUM);
+		expect(calc('WORKDAY(-2,1)')).toEqual(E.NUM);
+		expect(calc('WORKDAY(-1,5)')).toBe(refWorkday(-1, 5, new Set([0, 6]), new Set()));
+		expect(calc('WORKDAY(-5,0)')).toBe(-5);
+	});
+
+	it('is an error where a day past 2^53 has no next day, instead of looping', () => {
+		// Past Number.MAX_SAFE_INTEGER, d + 1 === d: a step loop there never ends.
+		expect(calc('NETWORKDAYS(1,1E16)')).toEqual(E.NUM);
+		expect(calc('NETWORKDAYS(1E16,1)')).toEqual(E.NUM);
+		expect(calc('NETWORKDAYS.INTL(1,1E16,"0000011")')).toEqual(E.NUM);
+		expect(calc('WORKDAY(1E16,1)')).toEqual(E.NUM);
+		expect(calc('WORKDAY(1,1E17)')).toEqual(E.NUM);
+		expect(calc('WORKDAY(1,-1E17)')).toEqual(E.NUM);
+		expect(calc('WORKDAY.INTL(1,1E16,"0000011")')).toEqual(E.NUM);
+		// Just inside the safe range still answers.
+		expect(calc('NETWORKDAYS(1,1E15)')).toBeGreaterThan(0);
+		expect(calc('WORKDAY(1,1E14)')).toBeGreaterThan(1e14);
+	});
+
 	it('answers huge day counts and spans without stepping through them', () => {
 		const started = performance.now();
 		const far = calc('WORKDAY(1,2E8)') as number;
