@@ -25,7 +25,7 @@ import {
 	pdfBaseFont,
 	pdfTextWidth,
 } from '../../pdf/write/pdf-fonts';
-import { isSymbolEncodedFont } from '../../text/index';
+import { isSymbolEncodedFont, visualBidiText } from '../../text/index';
 
 /** The symbol-font conversions the text writer uses, loaded with the PDF export's glyph tables. */
 export type DocxPdfSymbolTables = Pick<
@@ -161,7 +161,13 @@ export class DocxPdfText {
 			x = leader.xPx;
 			fragment = { ...fragment, widthPx: leader.widthPx };
 		}
-		const text = fragment.leader ? (leader?.text ?? '') : fragment.text.replace(/[\t\n\r]/g, ' ');
+		const rawText = fragment.leader
+			? (leader?.text ?? '')
+			: fragment.text.replace(/[\t\n\r]/g, ' ');
+		const text =
+			!fragment.leader && fragment.bidiDirection === 'rtl'
+				? visualBidiText(rawText, 'rtl', fragment.bidiOverride)
+				: rawText;
 		if (fragment.leader === 'underscore' || fragment.leader === 'heavy') {
 			this.#rule(
 				page,

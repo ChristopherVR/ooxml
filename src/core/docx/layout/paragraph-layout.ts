@@ -23,7 +23,7 @@ import {
 } from './paragraph-tokens';
 import { lineMetrics, tokenExtent } from './line-metrics';
 import { compressTagLine } from './tag-line-compress';
-import { alignFragments, buildFragments } from './paragraph-fragments';
+import { alignFragments, buildFragments, reorderBidiFragments } from './paragraph-fragments';
 import { expectDefined } from '../expect-defined';
 import { effectiveTextScalePercent } from '../simple-types';
 import { cachedParagraphLayout } from './paragraph-cache';
@@ -902,8 +902,12 @@ function measureParagraph(
 			: availableWidth(index);
 		const compress = compressedLines.has(index);
 		const compressed = compress ? compressTagLine(line.fragments, width) : line.fragments;
+		const ordered =
+			afterTabs.has(index) || boxes[index]?.split
+				? compressed
+				: reorderBidiFragments(compressed, paragraph);
 		const aligned = alignFragments(
-			compressed,
+			ordered,
 			width + (hangingPx.get(index) ?? 0),
 			// Measured in Word 16: a line ending in a page or column break keeps its natural
 			// width with or without doNotExpandShiftReturn.

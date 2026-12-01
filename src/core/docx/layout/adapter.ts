@@ -535,6 +535,8 @@ export function adaptDocumentModel(
 		if (formatting.strike || formatting.doubleStrike) adapted.strike = true;
 		if (run.break) adapted.breakAfter = run.break;
 		if (script) adapted.script = script;
+		if (run.bidiControls?.length) adapted.bidiControls = run.bidiControls;
+		if (run.rtl) adapted.rtl = true;
 		const eastAsiaLang = resolveEastAsiaLanguage(run, {
 			runCatalog,
 			paragraphCatalog: catalog,

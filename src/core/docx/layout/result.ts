@@ -40,6 +40,10 @@ export interface LayoutFragment {
 	leader?: 'dot' | 'hyphen' | 'underscore' | 'heavy' | 'middleDot';
 	/** Whole 1/600 inch rows cut per glyph on an overfull tag line (`tag-line-compress.ts`, #415). */
 	tagCut?: { level: number; tail: number };
+	/** Resolved UAX #9 visual direction when bidi reordering applies to the line. */
+	bidiDirection?: 'ltr' | 'rtl';
+	/** True when the fragment sits inside an explicit `w:bdo` bidirectional override. */
+	bidiOverride?: true;
 }
 
 /** One visual line of a paragraph, positioned within its block's box. */

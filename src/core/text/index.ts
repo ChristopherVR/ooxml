@@ -22,6 +22,7 @@ export * from './east-asian';
 export * from './kinsoku';
 export * from './hyphenation';
 export * from './complex-breaks';
+export * from './bidi';
 
 export * from './font-substitution';
 export * from './metric-font-family';

@@ -74,6 +74,10 @@ export interface LayoutRun {
 	 * `w:lang/@w:eastAsia`); absent, the run's characters are never kept off a line start or end.
 	 */
 	kinsokuLanguage?: import('../../text/kinsoku').KinsokuLanguage;
+	/** Bidirectional embedding (`w:dir`) and override (`w:bdo`) wrappers around this run, outermost first. */
+	bidiControls?: readonly import('../../text/bidi').BidiControl[];
+	/** Run-level RTL flag (`w:rtl`). */
+	rtl?: boolean;
 }
 
 /** A picture's package part and size in CSS pixels; the engine never loads its bytes. */

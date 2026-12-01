@@ -164,19 +164,27 @@ function parseParagraph(node: XmlElement, id: string, fields?: FieldResultMetada
 		const link = resolveHyperlink(hyperlink, activeContext.rels);
 		return link.href !== undefined || link.anchor !== undefined ? link : undefined;
 	};
+	const attachBidiControl = (element: XmlElement, runs: TextRun[]): TextRun[] => {
+		const isDir = named(element, 'dir');
+		const isBdo = named(element, 'bdo');
+		if (!isDir && !isBdo) return runs;
+		const direction = getW(element, 'val') === 'rtl' ? 'rtl' : 'ltr';
+		const control = { kind: isBdo ? 'bdo' : 'dir', direction } as const;
+		return runs.map((run) => ({
+			...run,
+			bidiControls: run.bidiControls ? [control, ...run.bidiControls] : [control],
+		}));
+	};
 	// A simple field's cached result: runs, equations, and the runs smart tags and custom XML wrap.
 	const parseFieldResult = (child: XmlElement): TextRun[] | undefined => {
 		const equation = parseEquation(child);
 		if (equation) return [equation];
 		if (!isAnnotationWrapper(child)) return undefined;
-		return collectParagraphRuns(
+		return attachBidiControl(
 			child,
-			parseRun,
-			parseFieldResult,
-			undefined,
-			openComments,
-			openMoves,
-		).runs;
+			collectParagraphRuns(child, parseRun, parseFieldResult, undefined, openComments, openMoves)
+				.runs,
+		);
 	};
 	const parseOther = (item: XmlElement): TextRun[] | undefined => {
 		if (named(item, 'sdt'))
@@ -190,16 +198,19 @@ function parseParagraph(node: XmlElement, id: string, fields?: FieldResultMetada
 			);
 		const equation = parseEquation(item);
 		if (equation) return [equation];
-		// Smart tags and inline custom XML only annotate the runs they wrap.
+		// Smart tags and inline custom XML only annotate the runs they wrap; dir/bdo also carry bidi control.
 		if (isAnnotationWrapper(item))
-			return collectParagraphRuns(
+			return attachBidiControl(
 				item,
-				parseInlineRun,
-				parseOther,
-				resolveInlineLink,
-				openComments,
-				openMoves,
-			).runs;
+				collectParagraphRuns(
+					item,
+					parseInlineRun,
+					parseOther,
+					resolveInlineLink,
+					openComments,
+					openMoves,
+				).runs,
+			);
 		if (!named(item, 'fldSimple')) return undefined;
 		const instr = getW(item, 'instr') ?? '';
 		const link = parseSimpleHyperlinkField(instr);

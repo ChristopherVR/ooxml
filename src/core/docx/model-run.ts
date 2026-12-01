@@ -202,4 +202,6 @@ export interface TextRun {
 	outerContentControls?: ContentControl[];
 	/** Hyperlink target for this run, from `w:hyperlink` (or a simple `HYPERLINK` field). */
 	link?: HyperlinkInfo;
+	/** Bidirectional embedding (`w:dir`) and override (`w:bdo`) wrappers around this run, outermost first. */
+	bidiControls?: readonly import('../text/bidi').BidiControl[];
 }
