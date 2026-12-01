@@ -99,6 +99,8 @@ import type { GroupPptxElement, PptxElement } from '../../types';
 import { rewrapGroupOwnBox } from './group-tight-rewrap-own-box';
 import type { GroupChildSpaceOwner, GroupChildSpaceResult } from './group-xfrm-preservation';
 import {
+	ancestorScaleOf,
+	childSpaceOwnerOf,
 	hasCapturedChildSpace,
 	invertChildIntoGroupSpace,
 	isGroupChildUnchanged,
@@ -150,6 +152,10 @@ function computeTightChildBox(
  * (`PptxHandlerRuntimeSaveShapeXml.ts`, `PptxElementTransformUpdater.ts`)
  * use in place of a bare `invertChildIntoGroupSpace` call, so a nested
  * group's own tight-rewrap is never bypassed as an opaque, unchanged box.
+ *
+ * `owner` is the enclosing group's {@link childSpaceOwnerOf}, so the scale of
+ * every group above it is already in its extent; a group
+ * child is then re-wrapped as a child of `owner`.
  */
 export function resolveGroupChildBoxEmu(
 	child: PptxElement,
@@ -157,7 +163,7 @@ export function resolveGroupChildBoxEmu(
 	emuPerPx: number,
 ): GroupChildSpaceResult | undefined {
 	if (child.type === 'group') {
-		const nestedRewrap = resolveGroupTightRewrap(child, emuPerPx);
+		const nestedRewrap = resolveGroupTightRewrap(child, emuPerPx, owner);
 		if (nestedRewrap) {
 			return {
 				xEmu: nestedRewrap.offXEmu,
@@ -178,20 +184,28 @@ export function resolveGroupChildBoxEmu(
  * counts as changed via `isGroupChildUnchanged` (a leaf), or - for a group
  * child - via ITS OWN recursive rewrap being non-`undefined` (its subtree
  * changed, so its box moved from this group's view too, even if untouched).
+ *
+ * `enclosing` is the child space of the group `group` sits
+ * in (that group's {@link childSpaceOwnerOf}); omit it for a top-level group.
+ * It gives the scale the groups above put on everything stored below `group`,
+ * and whether `group`'s own captured `a:off` is still in the frame it is
+ * written into (see {@link rewrapGroupOwnBox}).
  */
 export function resolveGroupTightRewrap(
 	group: GroupPptxElement,
 	emuPerPx: number,
+	enclosing?: GroupChildSpaceOwner,
 ): GroupTightRewrapResult | undefined {
 	if (!hasCapturedChildSpace(group)) {
 		return undefined;
 	}
+	const owner = childSpaceOwnerOf(group, ancestorScaleOf(enclosing));
 	const childResults: GroupChildSpaceResult[] = [];
 	let anyChanged = false;
 	for (const child of group.children) {
 		const nestedRewrap =
-			child.type === 'group' ? resolveGroupTightRewrap(child, emuPerPx) : undefined;
-		if (nestedRewrap !== undefined || !isGroupChildUnchanged(child, group, emuPerPx)) {
+			child.type === 'group' ? resolveGroupTightRewrap(child, emuPerPx, owner) : undefined;
+		if (nestedRewrap !== undefined || !isGroupChildUnchanged(child, owner, emuPerPx)) {
 			anyChanged = true;
 		}
 		const emu = nestedRewrap
@@ -201,7 +215,7 @@ export function resolveGroupTightRewrap(
 					widthEmu: nestedRewrap.extWidthEmu,
 					heightEmu: nestedRewrap.extHeightEmu,
 				}
-			: invertChildIntoGroupSpace(child, group, emuPerPx);
+			: invertChildIntoGroupSpace(child, owner, emuPerPx);
 		if (emu) {
 			childResults.push(emu);
 		}
@@ -210,5 +224,5 @@ export function resolveGroupTightRewrap(
 		return undefined;
 	}
 	const tightBox = computeTightChildBox(childResults);
-	return { ...tightBox, ...rewrapGroupOwnBox(group, tightBox, emuPerPx) };
+	return { ...tightBox, ...rewrapGroupOwnBox(group, tightBox, emuPerPx, enclosing) };
 }

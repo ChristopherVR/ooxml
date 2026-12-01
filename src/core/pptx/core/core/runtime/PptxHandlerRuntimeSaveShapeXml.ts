@@ -9,6 +9,7 @@ import type {
 } from '../../types';
 import { resolveGroupChildBoxEmu, resolveGroupTightRewrap } from './group-tight-rewrap';
 import type { GroupChildSpaceOwner } from './group-xfrm-preservation';
+import { ancestorScaleOf, childSpaceOwnerOf } from './group-xfrm-preservation';
 import type { SaveSlideContext } from './PptxHandlerRuntimeSaveElementEmbedding';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveElements';
 import type { SlideShapeCollectors } from './PptxHandlerRuntimeSaveElementWriter';
@@ -118,6 +119,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 *   a NESTED group being recursed into from below; `undefined` (the
 	 *   default) is correct at depth 0. See `group-xfrm-preservation.ts`'s
 	 *   module doc for why a nested group must not re-derive this itself.
+	 * @param enclosing - The child space of the group this one sits in: the
+	 *   members of a group nested in a scaled group are stored under the
+	 *   product of every scale above them, and a group inside one with
+	 *   no captured child space (made in the editor) has a stale parsed `a:off`.
+	 *   Only a NESTED group is given one, by the enclosing group's save;
+	 *   `undefined` (the default) is correct at depth 0.
 	 */
 	/**
 	 * `PptxHandlerSaveOptions.fixedDate` of the save in progress: set, the save
@@ -147,6 +154,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		group: GroupPptxElement,
 		ctx?: GroupChildSaveContext,
 		ownEmuOverride?: GroupOwnEmuOverride,
+		enclosing?: GroupChildSpaceOwner,
 	): XmlObject | null {
 		// If the group still has rawXml and children haven't changed, reuse it
 		if (group.rawXml && group.children.length === 0) {
@@ -168,13 +176,16 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// `rewrap` overrides this group's own `a:off`/`a:ext`/`a:chOff`/
 		// `a:chExt` below; `undefined` otherwise, preserving them verbatim
 		// exactly as before - see `group-tight-rewrap.ts`.
-		const rewrap = resolveGroupTightRewrap(group, EMU);
+		const rewrap = resolveGroupTightRewrap(group, EMU, enclosing);
 		const xfrm = buildGroupTransformXml(group, EMU, ownEmuOverride, rewrap);
 		// `group` itself already carries the `GroupChildSpaceOwner` shape its
 		// DIRECT children are inverted against (its captured chOff/chExt plus
 		// its OWN immutable widthEmu/heightEmu - see the module doc in
 		// `group-xfrm-preservation.ts` for why that must stay immutable).
-		const childSpace: GroupChildSpaceOwner = group;
+		// For a group inside a scaled group, its own extent times the scale
+		// above it (`childSpaceOwnerOf`), which is the one its members are
+		// stored under. `group` itself when nothing above scales.
+		const childSpace: GroupChildSpaceOwner = childSpaceOwnerOf(group, ancestorScaleOf(enclosing));
 
 		const grpXml: XmlObject = {
 			'p:nvGrpSpPr': buildGroupNonVisualXml(
@@ -239,7 +250,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			const ownEmuOverride = ctx.preserveGroupChildSpace
 				? resolveGroupChildBoxEmu(child, ctx.preserveGroupChildSpace, PptxHandlerRuntime.EMU_PER_PX)
 				: undefined;
-			const xml = this.buildGroupShapeXml(child, ctx, ownEmuOverride);
+			const xml = this.buildGroupShapeXml(child, ctx, ownEmuOverride, ctx.preserveGroupChildSpace);
 			if (!xml) {
 				return null;
 			}
@@ -278,7 +289,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			? resolveGroupChildBoxEmu(child, childSpace, PptxHandlerRuntime.EMU_PER_PX)
 			: undefined;
 		const ownEmuOverride = child.type === 'group' ? emu : undefined;
-		const xml = this.buildGroupChildXml(child, ownEmuOverride);
+		const xml = this.buildGroupChildXml(child, ownEmuOverride, childSpace);
 		if (!xml) {
 			return null;
 		}
@@ -304,9 +315,10 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	private buildGroupChildXml(
 		child: GroupPptxElement['children'][number],
 		ownEmuOverride?: GroupOwnEmuOverride,
+		enclosing?: GroupChildSpaceOwner,
 	): XmlObject | undefined {
 		if (child.type === 'group') {
-			return this.buildGroupShapeXml(child, undefined, ownEmuOverride) ?? undefined;
+			return this.buildGroupShapeXml(child, undefined, ownEmuOverride, enclosing) ?? undefined;
 		}
 		const xml = child.rawXml as XmlObject | undefined;
 		if (xml) {
