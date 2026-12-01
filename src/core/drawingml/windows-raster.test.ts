@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deflateSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
+import { encode as encodeJpeg } from 'jpeg-js';
 import { decodeBmp } from './bmp-inspection';
 import { RASTER_IMAGE_LIMITS } from './raster-image';
 import { decodeTiffPicture, inspectTiff } from './tiff-picture';
@@ -18,6 +19,121 @@ const faxCases = JSON.parse(
 }[];
 
 describe('legacy raster pictures used in Word documents', () => {
+	it('interleaves separate TIFF planes and resets the predictor for each strip', async () => {
+		const tags = [
+			[256, 2, 1],
+			[257, 2, 1],
+			[258, 134, 3],
+			[262, 2, 1],
+			[273, 146, 6],
+			[277, 3, 1],
+			[278, 1, 1],
+			[279, 170, 6],
+			[284, 2, 1],
+			[317, 2, 1],
+		];
+		const tiff = new Uint8Array(206);
+		const view = new DataView(tiff.buffer);
+		tiff.set([0x49, 0x49, 42, 0, 8]);
+		view.setUint16(8, tags.length, true);
+		for (const [index, [tag, value, count]] of tags.entries()) {
+			const at = 10 + index * 12;
+			view.setUint16(at, tag!, true);
+			view.setUint16(at + 2, 4, true);
+			view.setUint32(at + 4, count!, true);
+			view.setUint32(at + 8, value!, true);
+		}
+		for (let i = 0; i < 3; i++) view.setUint32(134 + i * 4, 8, true);
+		for (let i = 0; i < 6; i++) {
+			view.setUint32(146 + i * 4, 194 + i * 2, true);
+			view.setUint32(170 + i * 4, 2, true);
+		}
+		tiff.set([10, 1, 20, 2, 30, 3, 40, 4, 50, 5, 60, 6], 194);
+		expect((await decodeTiffPicture(inspectTiff(view, RASTER_IMAGE_LIMITS))).rgb).toEqual(
+			Uint8Array.of(10, 30, 50, 11, 33, 55, 20, 40, 60, 22, 44, 66),
+		);
+	});
+
+	it.each([true, false])(
+		'undoes the 16-bit TIFF predictor in file byte order (%s)',
+		async (little) => {
+			const tags = [
+				[256, 3],
+				[257, 1],
+				[258, 16],
+				[259, 1],
+				[262, 1],
+				[273, 110],
+				[279, 6],
+				[317, 2],
+			];
+			const tiff = new Uint8Array(116);
+			const view = new DataView(tiff.buffer);
+			tiff.fill(little ? 0x49 : 0x4d, 0, 2);
+			view.setUint16(2, 42, little);
+			view.setUint32(4, 8, little);
+			view.setUint16(8, tags.length, little);
+			for (const [index, [tag, value]] of tags.entries()) {
+				const at = 10 + index * 12;
+				view.setUint16(at, tag!, little);
+				view.setUint16(at + 2, 4, little);
+				view.setUint32(at + 4, 1, little);
+				view.setUint32(at + 8, value!, little);
+			}
+			view.setUint16(110, 0x8080, little);
+			view.setUint16(112, 0x7f7f, little);
+			view.setUint16(114, 1, little);
+			expect((await decodeTiffPicture(inspectTiff(view, RASTER_IMAGE_LIMITS))).rgb).toEqual(
+				Uint8Array.of(128, 128, 128, 255, 255, 255, 0, 0, 0),
+			);
+		},
+	);
+
+	it('reads an old JPEG TIFF that references a complete interchange stream', async () => {
+		const jpeg = encodeJpeg({ width: 1, height: 1, data: Uint8Array.of(0, 0, 0, 255) }).data;
+		const tags = [
+			[256, 1],
+			[257, 1],
+			[258, 122],
+			[259, 6],
+			[262, 6],
+			[277, 3],
+			[513, 128],
+			[514, jpeg.length],
+		];
+		const tiff = new Uint8Array(128 + jpeg.length);
+		const view = new DataView(tiff.buffer);
+		tiff.set([0x49, 0x49, 42, 0, 8]);
+		view.setUint16(8, tags.length, true);
+		for (const [index, [tag, value]] of tags.entries()) {
+			const at = 10 + index * 12;
+			view.setUint16(at, tag!, true);
+			view.setUint16(at + 2, tag === 258 ? 3 : 4, true);
+			view.setUint32(at + 4, tag === 258 ? 3 : 1, true);
+			view.setUint32(at + 8, value!, true);
+		}
+		for (const i of [122, 124, 126]) view.setUint16(i, 8, true);
+		tiff.set(jpeg, 128);
+		expect(await decodeTiffPicture(inspectTiff(view, RASTER_IMAGE_LIMITS))).toEqual({
+			width: 1,
+			height: 1,
+			rgb: Uint8Array.of(0, 0, 0),
+		});
+	});
+
+	it('decodes a TIFF JPEG strip with separate tables and RGB component IDs', async () => {
+		// libtiff/Pillow writes an abbreviated strip and a JPEGTables field for this RGB image.
+		const tiff = Buffer.from(
+			'SUkqADIAAAD/2P/AABEIAAIAAwNSEQBHEQBCEQD/2gAMA1IARwBCAAA/AOPqvXaV/9kLAAABAwABAAAAAwAAAAEBAwABAAAAAgAAAAIBAwADAAAAvAAAAAMBAwABAAAABwAAAAYBAwABAAAAAgAAABEBBAABAAAACAAAABUBAwABAAAAAwAAABYBAwABAAAAAgAAABcBBAABAAAAKgAAABwBAwABAAAAAQAAAFsBBwAhAQAAwgAAAAAAAAAIAAgACAD/2P/bAEMACAYGBwYFCAcHBwkJCAoMFA0MCwsMGRITDxQdGh8eHRocHCAkLicgIiwjHBwoNyksMDE0NDQfJzk9ODI8LjM0Mv/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/Z',
+			'base64',
+		);
+		const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.byteLength);
+		expect(await decodeTiffPicture(inspectTiff(view, RASTER_IMAGE_LIMITS))).toEqual({
+			width: 3,
+			height: 2,
+			rgb: Uint8Array.from(Array.from({ length: 6 }, () => [80, 120, 180]).flat()),
+		});
+	});
 	it.each(faxCases)('decodes TIFF fax $name', async (entry) => {
 		const encoded = Buffer.from(entry.data, 'base64');
 		const expected = Buffer.from(entry.expected, 'base64');

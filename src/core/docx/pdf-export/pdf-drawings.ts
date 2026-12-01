@@ -16,6 +16,7 @@ import {
 	wordArtShadowGeometry,
 } from '../../drawingml/index';
 import { collectSvgImages, drawSvgSubtree } from '../../pdf/write/pdf-svg';
+import type { PdfFontFile } from '../../pdf/write/pdf-embedded-font';
 import { descendantElements, parseSvgMarkup } from '../../pdf/write/pdf-svg-dom';
 import { PDF_SVG_NOTES } from '../../pdf/write/pdf-svg-notes';
 import { PdfFallback } from '../../pdf/write/pdf-svg-style';
@@ -49,7 +50,7 @@ const METAFILE_OPTIONS = {
 	maxHeight: 2048,
 	maxCanvasDimension: 2048,
 	maxRecords: 12_000,
-	timeoutMs: 1000,
+	timeoutMs: 3000,
 };
 
 /** GDI+ can pad PNG data in EMF records to four bytes after IEND. */
@@ -104,6 +105,7 @@ export class DocxPdfDrawings {
 		readonly pictures: DocxPdfPictures,
 		readonly text: DocxPdfText,
 		readonly report: DocxPdfReportBuilder,
+		readonly fontFiles: readonly PdfFontFile[],
 	) {}
 
 	/** Parses the object's SVG and loads its pictures, so painting stays synchronous. */
@@ -150,9 +152,13 @@ export class DocxPdfDrawings {
 				await import('emf-converter');
 			const info = await getMetafileInfo(bytes, { maxRecords: METAFILE_OPTIONS.maxRecords });
 			const records = info?.recordTypes;
-			// Flood fill reads the pixels already painted by earlier records.
+			// These operations read the pixels already painted by earlier records.
 			const needsReadback =
-				records?.EMR_EXTFLOODFILL || records?.META_FLOODFILL || records?.META_EXTFLOODFILL;
+				records?.EMR_EXTFLOODFILL ||
+				records?.META_FLOODFILL ||
+				records?.META_EXTFLOODFILL ||
+				records?.EMR_INVERTRGN ||
+				records?.META_INVERTREGION;
 			const markup =
 				!needsReadback &&
 				(await convertMetafileToSvg(bytes, {
@@ -169,7 +175,10 @@ export class DocxPdfDrawings {
 				}
 			}
 			// The converter can paint things like hatch brushes that the PDF SVG writer cannot.
-			const raster = await convertMetafileToImageData(bytes, METAFILE_OPTIONS);
+			const raster = await convertMetafileToImageData(bytes, {
+				...METAFILE_OPTIONS,
+				...(this.fontFiles.length ? { fonts: this.fontFiles.map(({ data }) => data) } : {}),
+			});
 			if (raster) return { width: raster.width, height: raster.height, rgba: raster.data };
 		} catch {
 			// Leave invalid, unsupported or over-budget input for the host decoder.

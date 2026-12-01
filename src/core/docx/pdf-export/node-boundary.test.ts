@@ -20,11 +20,10 @@ describe('ooxml-core/docx/pdf-export in Node', () => {
 			'@xmldom/xmldom',
 			'emf-converter',
 			'fflate',
+			'jpeg-js',
 			'jszip',
 			// The SVG parser for charts and shapes when there is no DOMParser, loaded on first use.
 			'ooxml-core/xml',
-			// The pixel converter loads only after the TIFF strips pass validation.
-			'utif',
 		]);
 	});
 

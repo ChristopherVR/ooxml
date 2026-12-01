@@ -228,6 +228,23 @@ describe('exportDocxPdf graphics', () => {
 		expect(pdf.raw).not.toContain('/SMask');
 	});
 
+	it('inverts an already painted WMF region in the resulting PDF', async () => {
+		// META_CREATEREGION, META_CREATEBRUSHINDIRECT (#204060), META_FILLREGION and META_INVERTREGION.
+		const wmf = Buffer.from(
+			'183GmgAAAAAAABQAFABgAAAAAABxVwEACQAAAzAAAAAIABQAAAAAABQAAAD/BgAABgAAAAAAAAABAAIAAAAAAAQABAACAAAABAAAAAQAAgAHAAAA/AIAACBAYAAAAAUAAAAoAgAAAQAEAAAAKgEAAAMAAAAAAA==',
+			'base64',
+		);
+		const picture = `<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="width:20pt;height:20pt"><v:imagedata r:id="rId5"/></v:shape></w:pict></w:r></w:p>`;
+		const { model, media } = await docx(para('Body'), { header: picture, png: wmf });
+		vi.stubGlobal('document', undefined);
+		vi.stubGlobal('DOMParser', undefined);
+		const { bytes, report } = await exportDocxPdf(model, { measurer, media: media! });
+		expect(report.omitted).toEqual([]);
+		const pdf = inspect(bytes);
+		expect(pdf.content).toMatch(/\/Im\d+ Do/);
+		expect(pdf.images[0]?.subarray(63, 66)).toEqual(Buffer.of(223, 191, 159));
+	});
+
 	it('preserves a VML text box group in the source after adjacent text edits', async () => {
 		const { model, save } = await docx(
 			`<w:p><w:r><w:pict><v:group xmlns:v="urn:schemas-microsoft-com:vml" style="width:80pt;height:40pt" coordorigin="-100,200" coordsize="800,400"><v:rect style="position:absolute;left:0;top:240;width:600;height:320"><v:textbox><w:txbxContent>${para('Group box')}</w:txbxContent></v:textbox></v:rect></v:group></w:pict></w:r></w:p>`,

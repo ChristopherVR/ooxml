@@ -11,6 +11,28 @@ export interface TiffFaxOptions extends Omit<CcittOptions, 'rows'> {
 	reverseBits: boolean;
 }
 
+export function undoTiffPredictor(
+	data: Uint8Array,
+	pitch: number,
+	samples: number,
+	littleEndian: boolean | undefined,
+): void {
+	if (littleEndian === undefined) {
+		for (let row = 0; row < data.length; row += pitch)
+			for (let i = row + samples; i < row + pitch; i++) data[i] = data[i]! + data[i - samples]!;
+		return;
+	}
+	const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+	const distance = samples * 2;
+	for (let row = 0; row < data.length; row += pitch)
+		for (let i = row + distance; i < row + pitch; i += 2)
+			view.setUint16(
+				i,
+				view.getUint16(i, littleEndian) + view.getUint16(i - distance, littleEndian),
+				littleEndian,
+			);
+}
+
 function inflateStrip(encoded: Uint8Array, size: number): Uint8Array {
 	if (encoded.length >= 6) {
 		const view = new DataView(encoded.buffer, encoded.byteOffset, encoded.byteLength);

@@ -331,7 +331,7 @@ export async function exportDocxPdf(
 	if (text.fonts.fonts.some((face) => face.font.tables.has('COLR')))
 		text.colour = await import('./pdf-colour-glyphs');
 	const pictures = new DocxPdfPictures(options.media, options.decodePicture, report);
-	pictures.drawings = new DocxPdfDrawings(pictures, text, report);
+	pictures.drawings = new DocxPdfDrawings(pictures, text, report, fonts);
 	for (const index of indices) {
 		await pictures.prepare(pagePictures(layout.pages[index]!));
 		for (const story of stories[index] ?? []) await pictures.prepare(blockPictures(story.blocks));
