@@ -63,6 +63,7 @@ export function drawingShapeLabelColor(
 	shapes: readonly DiagramShapeView[],
 	index: number,
 	resolvedFill: string,
+	dark = '#1a1a1a',
 ): string {
 	// A gradient fill is read against its middle stop (what most of the label
 	// sits on), not the shape underneath.
@@ -82,7 +83,7 @@ export function drawingShapeLabelColor(
 		(resolvedFill === 'none' || resolvedFill.startsWith('url(')
 			? underlyingFill(shape, shapes, index)
 			: blendColorOntoWhite(resolvedFill, drawingShapeFillOpacity(shape)));
-	return basis ? contrastTextColor(basis) : '#1a1a1a';
+	return basis ? contrastTextColor(basis, dark) : dark;
 }
 
 /**

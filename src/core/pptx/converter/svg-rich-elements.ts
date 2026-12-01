@@ -211,7 +211,7 @@ function renderSmartArtShape(
 			? ` translate(${shape.flipHorizontal ? width : 0} ${shape.flipVertical ? height : 0}) scale(${shape.flipHorizontal ? -1 : 1} ${shape.flipVertical ? -1 : 1})`
 			: '';
 	const body = `<g transform="translate(${x} ${y})${flip}">${smartArtGeometry(shape, fill, stroke)}</g>`;
-	const color = shape.fontColor ?? drawingShapeLabelColor(shape, shapes, index, fill);
+	const color = shape.fontColor ?? drawingShapeLabelColor(shape, shapes, index, fill, '#000000');
 	const text = renderSmartArtLabel(shape, shape.fontFamily ?? defaultFontFamily, color);
 	return `<g data-smartart-shape="${esc(shape.id)}"${transform}>${body}${text}</g>`;
 }

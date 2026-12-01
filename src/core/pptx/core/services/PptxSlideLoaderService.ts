@@ -439,6 +439,7 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 				rawTiming: rawTiming || undefined,
 				notes: notesResult.notes,
 				notesSegments: notesResult.notesSegments,
+				notesShapes: notesResult.notesShapes,
 				comments,
 				modernCommentPart: params.getModernCommentPart?.(path),
 				rawXml: slideXmlObj,

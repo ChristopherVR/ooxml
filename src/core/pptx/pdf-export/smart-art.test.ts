@@ -34,7 +34,8 @@ it('preserves cached SmartArt arrows, rounded panels, connectors and trapezoids 
 	expect(connectors).toHaveLength(13);
 	expect(connectors.every(({ filled, lineWidth }) => !filled && lineWidth === 1.5)).toBe(true);
 	expect(hierarchy.spans.map(({ text, color }) => [text, color])).toEqual(
-		['CEO', 'VP Eng', 'VP Sales', 'Team A', 'Team B'].map((label) => [label, '#1a1a1a']),
+		// Native PowerPoint writes these implicit dark labels as pure black.
+		['CEO', 'VP Eng', 'VP Sales', 'Team A', 'Team B'].map((label) => [label, '#000000']),
 	);
 
 	const stack = await pdf.page(3);

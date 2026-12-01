@@ -4,7 +4,7 @@ import { chartTextAttributes } from './chart-svg-appearance';
 import { CHART_INSET_PX, type Rect } from './chart-svg-util';
 import type { ChartViewModel } from './chart-view';
 
-interface ColumnPlotMetrics {
+interface PrintPlotMetrics {
 	frame: ChartFrameSize;
 	top: number;
 	valueFontSize: number;
@@ -14,12 +14,12 @@ interface ColumnPlotMetrics {
 }
 
 /** Chart-frame and font-relative reservations observed in PowerPoint 16 PDF exports. */
-export function powerpointPrintColumnPlot(
+export function powerpointPrintPlot(
 	model: ChartViewModel,
-	metrics: ColumnPlotMetrics,
+	metrics: PrintPlotMetrics,
 ): Rect | undefined {
 	if (
-		model.type !== 'column' ||
+		(model.type !== 'column' && model.type !== 'line') ||
 		model.horizontal ||
 		model.dataTable ||
 		model.secondaryAxis ||

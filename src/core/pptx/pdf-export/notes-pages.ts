@@ -7,7 +7,12 @@ import {
 } from '../../pdf/write';
 import type { PptxNotesMaster, PptxSlide } from '../core/types';
 import { POWERPOINT_SINGLE_LINE_PITCH } from '../core/utils/powerpoint-baseline';
-import { PDF_SLIDE_MARGIN, POINTS_PER_PIXEL, notesMasterBox, type SlideBox } from './page-layout';
+import {
+	PDF_SLIDE_MARGIN,
+	POINTS_PER_PIXEL,
+	notesPlaceholderBox,
+	type SlideBox,
+} from './page-layout';
 
 interface PaintNotesOptions {
 	page: PdfVectorPage;
@@ -29,12 +34,17 @@ export function paintPptxPdfNotes({
 }: PaintNotesOptions): PdfVectorPage[] {
 	if (!slide.notes) return [];
 	const continuations: PdfVectorPage[] = [];
-	const frame = notesMasterBox(master, 'body');
+	const frame = notesPlaceholderBox(master, 'body', slide);
 	const body = master?.elements?.find(
+		(element) => element.placeholderType?.toLowerCase() === 'body',
+	);
+	const local = slide.notesShapes?.find(
 		(element) => element.placeholderType?.toLowerCase() === 'body',
 	);
 	const textStyle =
 		body && (body.type === 'text' || body.type === 'shape') ? body.textStyle : undefined;
+	const localStyle =
+		local?.type === 'text' || local?.type === 'shape' ? local.textStyle : undefined;
 	const level = master?.notesStyle?.[0] ?? master?.notesStyle?.[-1];
 	const fontSize = level?.fontSize;
 	const size =
@@ -50,10 +60,11 @@ export function paintPptxPdfNotes({
 		...(level?.italic && { italic: true }),
 	};
 	const color = parseColor(level?.color ?? textStyle?.color);
-	const left = (textStyle?.bodyInsetLeft ?? 0) * POINTS_PER_PIXEL;
-	const right = (textStyle?.bodyInsetRight ?? 0) * POINTS_PER_PIXEL;
-	const top = (textStyle?.bodyInsetTop ?? 0) * POINTS_PER_PIXEL;
-	const bottom = (textStyle?.bodyInsetBottom ?? 0) * POINTS_PER_PIXEL;
+	const left = (localStyle?.bodyInsetLeft ?? textStyle?.bodyInsetLeft ?? 0) * POINTS_PER_PIXEL;
+	const right = (localStyle?.bodyInsetRight ?? textStyle?.bodyInsetRight ?? 0) * POINTS_PER_PIXEL;
+	const top = (localStyle?.bodyInsetTop ?? textStyle?.bodyInsetTop ?? 0) * POINTS_PER_PIXEL;
+	const bottom =
+		(localStyle?.bodyInsetBottom ?? textStyle?.bodyInsetBottom ?? 0) * POINTS_PER_PIXEL;
 	const x = frame ? frame.x + left : PDF_SLIDE_MARGIN;
 	const width = Math.max(1, frame ? frame.width - left - right : page.width - 2 * PDF_SLIDE_MARGIN);
 	const lines = wrapPdfText(slide.notes, width, (text) => staticPdfText(text, style, fonts).width);

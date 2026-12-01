@@ -11,14 +11,14 @@ async function chartGallery() {
 	return new PptxHandler().load(new Uint8Array(bytes).buffer);
 }
 
-it('reserves the native print bands around automatic column charts', async () => {
+it('reserves the native print bands around automatic column and line charts', async () => {
 	const data = await chartGallery();
-	const { bytes } = await exportPptxPdf(data, { slides: [0, 8, 9] });
+	const { bytes } = await exportPptxPdf(data, { slides: [0, 1, 8, 9] });
 	const pdf = await openPdf(bytes);
 
 	// These plot edges were measured in PowerPoint 16's PDF of the chart gallery.
 	// Left bands vary with tick labels, so the width checks allow standard-font substitution.
-	for (const [index, left] of [70.92, 75.99, 83.14].entries()) {
+	for (const [index, left] of [70.92, 70.92, 75.99, 83.14].entries()) {
 		const { rules } = await pdf.page(index);
 		const bottom = rules.find((rule) => rule.kind === 'line' && rule.y0 === rule.y1);
 		expect(bottom).toBeDefined();
@@ -26,6 +26,22 @@ it('reserves the native print bands around automatic column charts', async () =>
 		expect(Math.abs((bottom?.x1 ?? 0) - 664)).toBeLessThan(0.2);
 		expect(Math.abs((bottom?.y0 ?? 0) - 310.87)).toBeLessThan(0.2);
 	}
+	const line = await pdf.page(1);
+	expect(line.spans.map(({ text }) => text)).toEqual(
+		expect.arrayContaining(['Revenue', 'Cost', 'Q1', 'Q2', 'Q3', 'Q4']),
+	);
+});
+
+it('keeps the doughnut legend selectable and draws the slices as vector paths', async () => {
+	const { bytes } = await exportPptxPdf(await chartGallery(), { slides: [4] });
+	const page = await (await openPdf(bytes)).page(0);
+	expect(page.spans.map(({ text }) => text)).toEqual(
+		expect.arrayContaining(['Doughnut', 'Q1', 'Q2', 'Q3', 'Q4']),
+	);
+	const slices = page.paths?.filter(
+		({ fill, segments }) => fill && segments.some(({ op }) => op === 'C'),
+	);
+	expect(slices).toHaveLength(4);
 });
 
 it('retains an authored inner plot box in printed column charts', async () => {

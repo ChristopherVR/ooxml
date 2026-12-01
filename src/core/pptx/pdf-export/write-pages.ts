@@ -18,7 +18,7 @@ import {
 } from './page-layout';
 import { selectPptxPdfSlides } from './selection';
 
-type PdfSlideMetadata = Partial<Pick<PptxSlide, 'elements' | 'hidden' | 'name'>>;
+type PdfSlideMetadata = Partial<Pick<PptxSlide, 'elements' | 'hidden' | 'name' | 'notesShapes'>>;
 
 interface PptxPdfPagesOptions {
 	data: PptxPdfPageSize & { slides: readonly PdfSlideMetadata[] };
@@ -69,7 +69,7 @@ export async function writePptxPdfPages(options: PptxPdfPagesOptions) {
 	>();
 	const slots = typeof layout === 'object' ? layout.handouts : 1;
 	for (let start = 0; start < indexes.length; start += slots) {
-		const { page, boxes } = createSlidePage(data, layout);
+		const { page, boxes } = createSlidePage(data, layout, data.slides[indexes[start]!]);
 		page.concat([1, 0, 0, -1, 0, page.height]);
 		let painted = false;
 		for (const [slot, box] of boxes.entries()) {

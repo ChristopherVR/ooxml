@@ -42,6 +42,13 @@ export interface PptxPdfReport {
 	pdfA?: { part: 2; level: 'B' | 'U'; conformant: boolean };
 }
 
+function usesSharedChartPainter(element: PptxElement): boolean {
+	return (
+		element.type === 'chart' &&
+		['bar', 'line', 'pie', 'doughnut'].includes(element.chartData?.chartType ?? '')
+	);
+}
+
 /** Writes selectable text and vector slides, notes or handouts without a browser. */
 export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}) {
 	const layout = options.layout ?? 'slides';
@@ -57,13 +64,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 		);
 	const [{ SvgExporter }, chartPainter, tableStyler, notesPainter] = await Promise.all([
 		import('../converter'),
-		hasElement(
-			(element) =>
-				element.type === 'chart' &&
-				(element.chartData?.chartType === 'bar' || element.chartData?.chartType === 'pie'),
-		)
-			? import('./charts')
-			: undefined,
+		hasElement(usesSharedChartPainter) ? import('./charts') : undefined,
 		hasElement((element) => element.type === 'table' && !!element.tableData?.tableStyleId)
 			? import('./table-style')
 			: undefined,
@@ -73,7 +74,18 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 	const notes = new Set<string>();
 	const omitted = new Map<string, PptxPdfReport['omitted'][number]>();
 	const images = new Map<string, PdfImageResource>();
-	const preparePictures = options.loadImage && presentationPictures(options.loadImage, images);
+	const preparePictures =
+		(options.loadImage ||
+			hasElement(
+				(element) =>
+					(element.type === 'image' || element.type === 'picture') &&
+					Number.isFinite(element.imageEffects?.biLevel),
+			)) &&
+		presentationPictures(options.loadImage, images, () =>
+			notes.add(
+				'Bi-level picture conversion needs a PNG with no other effects except fixed opacity.',
+			),
+		);
 	const now = options.now ?? new Date();
 	const reportOmitted = (kind: string, reason: string, index: number) => {
 		const key = `${kind}\u0000${reason}`;
@@ -112,6 +124,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 						substituteFieldText(segment.text, segment.fieldType, fields, segment.style.language),
 					...(chartPainter && {
 						chartSvg: (element) => {
+							if (!usesSharedChartPainter(element)) return undefined;
 							const markup = chartPainter.renderPdfChart(element, data.theme, fonts);
 							if (markup) notes.add('Chart layout and formatting can differ from PowerPoint.');
 							return markup;

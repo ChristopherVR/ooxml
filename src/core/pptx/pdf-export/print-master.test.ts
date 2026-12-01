@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest';
 import { openPdf } from '../../pdf';
 import { EMU_PER_POINT } from '../../units/constants';
+import { PresentationBuilder } from '../core/builders/sdk/PresentationBuilder';
 import type { PptxData, PptxNotesMaster } from '../core/types';
+import { PptxHandler } from '../index';
+import JSZip from 'jszip';
 import { exportPptxPdf } from './index';
 
 const marker = '#7015c7';
@@ -95,3 +98,78 @@ it.each([
 		}
 	},
 );
+
+it.each([
+	{ handouts: 1, first: [50.4, 95.88, 669.65, 444.13] },
+	{ handouts: 2, first: [50.4, 186.96, 345.65, 352.96] },
+	{ handouts: 3, first: [50.4, 99.84, 237.65, 205.09] },
+	{ handouts: 4, first: [50.4, 69.48, 345.65, 235.48] },
+	{ handouts: 6, first: [50.4, 99.84, 237.65, 205.09] },
+	{ handouts: 9, first: [50.4, 60.72, 237.65, 165.97] },
+] as const)('matches the native landscape $handouts-up grid', async ({ handouts, first }) => {
+	const { bytes } = await exportPptxPdf(
+		{ ...data, notesWidthEmu: data.notesHeightEmu, notesHeightEmu: data.notesWidthEmu },
+		{ layout: { handouts } },
+	);
+	const pdf = await openPdf(bytes);
+	expect(pdf.pageCount).toBe(Math.ceil(data.slides.length / handouts));
+	const page = await pdf.page(0);
+	expect(page).toMatchObject({ width: 720, height: 540 });
+	const thumbnails = page.rules.filter((rule) => rule.filled && rule.color === marker);
+	expect(thumbnails).toHaveLength(Math.min(handouts, data.slides.length));
+	const slot = thumbnails[0]!;
+	for (const [index, actual] of [slot.x0, slot.y0, slot.x1, slot.y1].entries())
+		expect(Math.abs(actual - first[index]!)).toBeLessThan(0.25);
+	if (handouts > 1) {
+		expect(thumbnails[1]?.x0).toBeGreaterThan(slot.x1);
+		expect(thumbnails[1]?.y0).toBeCloseTo(slot.y0);
+	}
+	if (handouts === 3) {
+		const rules = page.rules.filter((rule) => rule.kind === 'line' && rule.stroked);
+		expect(rules).toHaveLength(21);
+		expect(rules[0]?.x0).toBeCloseTo(slot.x0);
+		expect(Math.abs((rules[0]?.y0 ?? 0) - 349.87)).toBeLessThan(0.25);
+		const last = await pdf.page(2);
+		expect(last.rules.filter((rule) => rule.kind === 'line' && rule.stroked)).toHaveLength(7);
+	}
+});
+
+it('uses notes page placeholder frames from the loaded package ahead of the master frames', async () => {
+	const { handler, data: deck, createSlide } = await PresentationBuilder.create();
+	const slide = createSlide('Blank').build();
+	deck.slides.push(slide);
+	slide.notes = 'Local speaker notes';
+	slide.backgroundColor = marker;
+	const saved = await handler.save(deck.slides);
+	const zip = await JSZip.loadAsync(saved);
+	const path = 'ppt/notesSlides/notesSlide1.xml';
+	const notes = await zip.file(path)!.async('string');
+	const frame = (x: number, y: number, cx: number, cy: number) =>
+		`<p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm></p:spPr>`;
+	const withFrames = notes
+		.replace(/<p:spPr(?:\s*\/>|><\/p:spPr>)/u, frame(1828800, 4572000, 3657600, 1524000))
+		.replace(
+			'</p:spTree>',
+			'<p:sp><p:nvSpPr><p:cNvPr id="42" name="Slide Image"/><p:cNvSpPr/>' +
+				'<p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr>' +
+				frame(914400, 914400, 4572000, 2571750) +
+				'</p:sp></p:spTree>',
+		);
+	zip.file(path, withFrames);
+	const loaded = await new PptxHandler().load(await zip.generateAsync({ type: 'arraybuffer' }));
+	expect(loaded.slides[0]?.notesShapes).toEqual(
+		expect.arrayContaining([
+			expect.objectContaining({ placeholderType: 'sldimg', x: 96, y: 96 }),
+			expect.objectContaining({ placeholderType: 'body', x: 192, y: 480 }),
+		]),
+	);
+	const { bytes } = await exportPptxPdf({ ...loaded, notesMaster }, { layout: 'notes' });
+	const page = await (await openPdf(bytes)).page(0);
+	const thumbnail = page.rules.find((rule) => rule.filled && rule.color === marker);
+	expect(thumbnail?.x0).toBeCloseTo(72);
+	expect(thumbnail?.y0).toBeCloseTo(72);
+	expect(page.spans.find((span) => span.text === slide.notes)).toMatchObject({
+		x: 153,
+		y: 379,
+	});
+});

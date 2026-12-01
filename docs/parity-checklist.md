@@ -1278,10 +1278,16 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       PowerPoint (#488).
 - [x] **P1** Node PDF export fits supported automatic column plots to PowerPoint's print spacing
       and combines fixed picture opacity with source image alpha (#488).
-- [ ] **P2** Match PowerPoint's exact SmartArt colors and coordinates, other automatic chart
-      layouts, font-specific text and table baselines, and exact text link bounds. Add notes-page
-      overrides, master headers and footers, landscape handout geometry, and remaining
-      picture effects including bi-level conversion (#488).
+- [x] **P2** Node PDF export uses per-slide notes placeholder frames, landscape handout grids
+      and writing rules, and bi-level conversion for PNG pictures with optional fixed opacity.
+      The mixed-deck SmartArt hierarchy uses the native black label color (#488).
+- [x] **P2** Ordinary line and doughnut charts use the shared vector painter and retain selectable
+      chart labels. Supported automatic line charts use the native print plot spacing (#488).
+- [ ] **P2** Match PowerPoint's exact SmartArt colors and coordinates across styles, other
+      automatic chart layouts, font-specific text and table baselines, and exact text link
+      bounds. Add rich notes text and other notes-page overrides, print-master headers and
+      footers, and remaining picture effects, including bi-level on JPEGs or with other
+      color effects (#488).
 
 ### Cloud storage integration
 

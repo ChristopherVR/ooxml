@@ -148,7 +148,6 @@ export function renderPdfChart(
 	const { chartData, width, height } = element;
 	if (
 		!chartData ||
-		(chartData.chartType !== 'bar' && chartData.chartType !== 'pie') ||
 		!chartData.series.some((series) => series.values.some(Number.isFinite)) ||
 		chartData.series.some(
 			(series) => series.seriesChartType && series.seriesChartType !== chartData.chartType,

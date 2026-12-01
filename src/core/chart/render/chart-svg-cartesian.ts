@@ -11,7 +11,7 @@ import { extentOf } from '../extent';
 import { categoryTotals, type ChartViewModel } from './chart-view';
 import { chartAreaRect, chartTextAttributes } from './chart-svg-appearance';
 import { chartTextWidth, fitChartText, type ChartSvgOptions } from './chart-svg-text-metrics';
-import { powerpointPrintColumnPlot } from './chart-svg-powerpoint-print';
+import { powerpointPrintPlot } from './chart-svg-powerpoint-print';
 import { pointLabels, type PointMark } from './chart-svg-labels';
 
 export interface Frame {
@@ -92,7 +92,7 @@ export function cartesianAxes(
 	const printPlot =
 		printOptions &&
 		size &&
-		powerpointPrintColumnPlot(model, {
+		powerpointPrintPlot(model, {
 			frame: size,
 			top: area.y,
 			valueFontSize: valueSize,

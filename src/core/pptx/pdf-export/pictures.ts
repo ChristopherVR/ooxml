@@ -1,4 +1,4 @@
-import { pdfPictureResource, type PdfImageResource } from '../../pdf/write';
+import { pdfDataPictureResource, pdfPictureResource, type PdfImageResource } from '../../pdf/write';
 import { safeZipPath } from '../../opc/zip-headers';
 import type { PptxElement, PptxSlide } from '../core/types';
 
@@ -7,13 +7,22 @@ export type PptxPdfImageLoader = (path: string) => Promise<ArrayBuffer | undefin
 
 /** Resolve lazily loaded pictures without editing the source presentation. */
 export function presentationPictures(
-	load: PptxPdfImageLoader,
+	load: PptxPdfImageLoader | undefined,
 	images: Map<string, PdfImageResource>,
+	onUnsupportedBiLevel: () => void,
 ): (slide: PptxSlide) => Promise<PptxSlide> {
 	const paths = new Map<string, string | undefined>();
+	const biLevelPictures = new Map<string, Map<number, string>>();
+	let resourceId = 0;
+	function register(resource: PdfImageResource): string {
+		// The SVG is an intermediate canvas. Supply the real bytes to its PDF painter.
+		const href = `data:image/x-ooxml-pdf-resource,${++resourceId}`;
+		images.set(href, resource);
+		return href;
+	}
 	async function source(path: string | undefined, current: string | undefined) {
 		if (current && /^data:image\/(?:png|jpe?g);base64,/i.test(current)) return current;
-		if (!path) return current;
+		if (!load || !path) return current;
 		if (!paths.has(path)) {
 			paths.set(path, undefined);
 			try {
@@ -22,17 +31,53 @@ export function presentationPictures(
 				});
 				const bytes = await load(part);
 				const resource = bytes && pdfPictureResource(new Uint8Array(bytes));
-				if (resource) {
-					// The SVG is an intermediate canvas. Supply the real bytes to its PDF painter.
-					const href = `data:image/x-ooxml-pdf-resource,${paths.size}`;
-					images.set(href, resource);
-					paths.set(path, href);
-				}
+				if (resource) paths.set(path, register(resource));
 			} catch {
 				// An unreadable or unsafe picture becomes an omission like a missing part.
 			}
 		}
 		return paths.get(path) ?? current;
+	}
+	function biLevelSource(href: string, threshold: number): string | undefined {
+		const variants = biLevelPictures.get(href) ?? new Map<number, string>();
+		const cached = variants.get(threshold);
+		if (cached) return cached;
+		const original = images.get(href) ?? pdfDataPictureResource(href);
+		if (
+			!original ||
+			original.filter ||
+			original.data.length !== original.width * original.height * 3
+		)
+			return undefined;
+		const converted = register(biLevelPicture(original, threshold));
+		variants.set(threshold, converted);
+		biLevelPictures.set(href, variants);
+		return converted;
+	}
+	async function preparePicture(element: Extract<PptxElement, { type: 'image' | 'picture' }>) {
+		const imageData = await source(element.imagePath, element.imageData);
+		const effects = element.imageEffects;
+		if (
+			imageData &&
+			effects &&
+			typeof effects.biLevel === 'number' &&
+			Number.isFinite(effects.biLevel)
+		) {
+			const { biLevel, biLevelRawXml: _source, alphaModFix, ...other } = effects;
+			// Any other effect may change the samples before or after the threshold.
+			const threshold = Math.max(0, Math.min(100, biLevel));
+			const converted =
+				Object.values(other).every((value) => value === undefined) &&
+				biLevelSource(imageData, threshold);
+			if (converted)
+				return {
+					...element,
+					imageData: converted,
+					imageEffects: alphaModFix === undefined ? undefined : { alphaModFix },
+				};
+			onUnsupportedBiLevel();
+		}
+		return { ...element, imageData };
 	}
 	async function prepare(elements: PptxElement[]) {
 		const ready: PptxElement[] = [];
@@ -41,7 +86,7 @@ export function presentationPictures(
 			else if (element.type === 'group')
 				ready.push({ ...element, children: await prepare(element.children) });
 			else if (element.type === 'image' || element.type === 'picture')
-				ready.push({ ...element, imageData: await source(element.imagePath, element.imageData) });
+				ready.push(await preparePicture(element));
 			else if (element.type === 'media')
 				ready.push({
 					...element,
@@ -60,4 +105,20 @@ export function presentationPictures(
 		return ready;
 	}
 	return async (slide) => ({ ...slide, elements: await prepare(slide.elements) });
+}
+
+function biLevelPicture(image: PdfImageResource, threshold: number): PdfImageResource {
+	const data = new Uint8Array(image.width * image.height);
+	const cutoff = (threshold * 255) / 100;
+	for (let pixel = 0, offset = 0; pixel < data.length; pixel++, offset += 3) {
+		// PowerPoint thresholds gamma-encoded luminance: at 25% pure red
+		// is black, while at 65% pure green is still white.
+		const luminance =
+			(2126 * image.data[offset]! +
+				7152 * image.data[offset + 1]! +
+				722 * image.data[offset + 2]!) /
+			10000;
+		data[pixel] = luminance >= cutoff ? 255 : 0;
+	}
+	return { ...image, colorSpace: 'DeviceGray', data };
 }

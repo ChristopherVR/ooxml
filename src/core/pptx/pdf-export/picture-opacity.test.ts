@@ -1,11 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
+import { encodeBase64 } from '../../digest';
+import { decodePng } from '../../drawingml/raster-decode';
 import { encodePng } from '../../drawingml/raster-encode';
 import { openPdf } from '../../pdf';
 import { PdfDocument } from '../../pdf/document';
 import { PdfStream } from '../../pdf/objects';
 import { PDF_SVG_NOTES } from '../../pdf/write';
 import { PptxHandler } from '../index';
+import type { PptxData } from '../core/types';
 import { exportPptxPdf } from './index';
 
 it('keeps fixed picture opacity and source alpha with or without other blip effects', async () => {
@@ -24,7 +27,10 @@ it('keeps fixed picture opacity and source alpha with or without other blip effe
 	const pdf = await openPdf(bytes);
 	expect((await pdf.page(0, { images: true })).images).toHaveLength(2);
 	expect(report.omitted).toEqual([]);
-	expect(report.notes).toEqual([PDF_SVG_NOTES.filterDropped]);
+	expect(report.notes).toEqual([
+		'Bi-level picture conversion needs a PNG with no other effects except fixed opacity.',
+		PDF_SVG_NOTES.filterDropped,
+	]);
 	const raw = new TextDecoder().decode(bytes);
 	expect(raw).toContain('/SMask');
 	expect(raw).toContain('/ca 0.15');
@@ -34,3 +40,46 @@ it('keeps fixed picture opacity and source alpha with or without other blip effe
 	const content = new TextDecoder().decode(await document.streamBytes(stream));
 	expect(content.match(/\/GS0 gs/gu)).toHaveLength(2);
 });
+
+it.each(['archive', 'inline'] as const)(
+	'applies the native bi-level threshold to %s PNG samples and keeps their alpha',
+	async (source) => {
+		const png = new Uint8Array(
+			encodePng(
+				4,
+				1,
+				Uint8Array.of(127, 127, 127, 128, 128, 128, 255, 0, 255, 0, 255, 0),
+				Uint8Array.of(255, 128, 255, 64),
+			),
+		);
+		const image = {
+			type: 'picture',
+			id: 'threshold',
+			x: 10,
+			y: 10,
+			width: 100,
+			height: 25,
+			...(source === 'archive'
+				? { imagePath: 'ppt/media/ramp.png' }
+				: { imageData: `data:image/png;base64,${encodeBase64(png)}` }),
+			imageEffects: { biLevel: 50, alphaModFix: 75 },
+		} as const;
+		const data: PptxData = {
+			width: 960,
+			height: 540,
+			slides: [{ id: '1', rId: 'rId1', slideNumber: 1, elements: [image] }],
+		};
+		const { bytes, report } = await exportPptxPdf(
+			data,
+			source === 'archive' ? { loadImage: async () => png.buffer } : {},
+		);
+		expect(report.omitted).toEqual([]);
+		expect(report.notes).toEqual([]);
+		const page = await (await openPdf(bytes)).page(0, { images: true });
+		const output = decodePng(page.images[0]!.data!);
+		expect(output?.rgb).toEqual(Uint8Array.of(0, 0, 0, 255, 255, 255, 0, 0, 0, 255, 255, 255));
+		expect(output?.alpha).toEqual(Uint8Array.of(255, 128, 255, 64));
+		expect(new TextDecoder().decode(bytes)).toContain('/ca 0.75');
+		expect(image.imageEffects.biLevel).toBe(50);
+	},
+);

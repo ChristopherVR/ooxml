@@ -57,6 +57,8 @@ export interface PptxSlideNotesResult {
 	notes?: string | undefined;
 	/** Rich text segments preserving formatting. */
 	notesSegments?: TextSegment[] | undefined;
+	/** Shapes and local placeholder geometry authored on the notes page. */
+	notesShapes?: PptxElement[] | undefined;
 }
 
 /**

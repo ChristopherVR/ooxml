@@ -93,10 +93,10 @@ export function readableTextColor(
  * brightness threshold. Kept for renderers that match PowerPoint's own choice; interface code
  * uses `readableTextColor`.
  */
-export function contrastTextColor(fill: string): string {
+export function contrastTextColor(fill: string, dark = '#1a1a1a'): string {
 	const [r, g, b] = parseHex(fill);
 	const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-	return lum > 0.6 ? '#1a1a1a' : '#ffffff';
+	return lum > 0.6 ? dark : '#ffffff';
 }
 
 /**
