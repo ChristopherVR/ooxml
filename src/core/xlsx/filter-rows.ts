@@ -36,17 +36,22 @@ export function clearFilteredRows(sheet: Worksheet): void {
 			setRowFiltered(sheet, row, false);
 }
 
-/** Loaded rows have a combined hidden bit; infer the filter cause from supported criteria. */
+/**
+ * Loaded rows have a combined hidden bit; infer the filter cause from supported criteria.
+ * A row's `filteredOut` label is read first: a table filters through its own auto-filter (and a
+ * table slicer through the table), so a sheet whose only filters are table filters has no
+ * `sheet.autoFilter`. An unlabelled row still needs the sheet auto-filter to infer its state.
+ */
 export function isFilteredRow(
 	workbook: Workbook,
 	sheet: Worksheet,
 	row: number,
 	matches?: (row: number) => boolean,
 ): boolean {
-	const filter = sheet.autoFilter;
-	if (!filter) return false;
 	const info = sheet.rowInfo.get(row);
 	if (info?.filteredOut !== undefined) return info.filteredOut;
+	const filter = sheet.autoFilter;
+	if (!filter) return false;
 	return (
 		!!info?.hidden &&
 		row > filter.range.start.row &&
