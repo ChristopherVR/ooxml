@@ -1,8 +1,11 @@
 import {
+	collectSvgImages,
 	parseSvgMarkup,
+	pdfDataPictureResource,
 	renderPdfSlideScene,
 	staticPdfText,
 	type PdfFontSet,
+	type PdfImageResource,
 	type PdfVectorPage,
 } from '../../pdf/write';
 import { SvgExporter } from '../converter/index';
@@ -139,13 +142,20 @@ export async function paintPptxPrintFields({
 		),
 	);
 	if (!svg) return;
+	const images = new Map<string, PdfImageResource>();
+	for (const href of collectSvgImages(svg)) {
+		if (!images.has(href)) {
+			const resource = pdfDataPictureResource(href);
+			if (resource) images.set(href, resource);
+		}
+	}
 	const report = renderPdfSlideScene(page, {
 		fonts,
 		items: [
 			{
 				kind: 'svg',
 				svg,
-				images: new Map(),
+				images,
 				matrix: [POINTS_PER_PIXEL, 0, 0, POINTS_PER_PIXEL, 0, 0],
 				clips: [],
 				alpha: 1,

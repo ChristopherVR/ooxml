@@ -4,7 +4,11 @@ import {
 	pdfPictureResource,
 	type PdfImageResource,
 } from '../../pdf/write';
+import { hslToRgb, rgbToHsl } from '../../color/color-primitives';
+import { decodeBase64 } from '../../digest';
+import { decodeGifFirstFrame } from '../../drawingml/gif-decode';
 import { pictureLuminanceTransfer } from '../../drawingml/picture-effects';
+import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
 import { safeZipPath } from '../../opc/zip-headers';
 import type { PptxElement, PptxImageEffects, PptxSlide } from '../core/types';
 
@@ -18,8 +22,18 @@ export function hasBakeablePictureEffects(effects: PptxImageEffects | undefined)
 		(typeof effects.biLevel === 'number' && Number.isFinite(effects.biLevel)) ||
 		effects.grayscale === true ||
 		effects.lum !== undefined ||
+		(typeof effects.brightness === 'number' &&
+			Number.isFinite(effects.brightness) &&
+			effects.brightness !== 0) ||
+		(typeof effects.contrast === 'number' &&
+			Number.isFinite(effects.contrast) &&
+			effects.contrast !== 0) ||
+		(typeof effects.saturation === 'number' &&
+			Number.isFinite(effects.saturation) &&
+			effects.saturation !== 0) ||
 		effects.duotone !== undefined ||
-		effects.clrChange !== undefined
+		effects.clrChange !== undefined ||
+		effects.colorWash !== undefined
 	);
 }
 
@@ -28,11 +42,16 @@ interface BakedEffectSpec {
 	grayscale?: boolean;
 	brightness: number;
 	contrast: number;
+	saturation?: number;
 	duotone?: readonly [readonly [number, number, number], readonly [number, number, number]];
 	clrChange?: {
 		from: readonly [number, number, number];
 		to?: readonly [number, number, number];
 		transparent: boolean;
+	};
+	colorWash?: {
+		color: readonly [number, number, number];
+		opacity: number;
 	};
 }
 
@@ -51,15 +70,21 @@ function resolveBakedEffectSpec(effects: PptxImageEffects): BakedEffectSpec | un
 		grayscale,
 		grayscaleRawXml: _grayscaleXml,
 		lum,
+		brightness: legacyBright,
+		contrast: legacyContrast,
+		saturation,
 		duotone,
 		clrChange,
+		colorWash,
 		...other
 	} = effects;
 	if (!Object.values(other).every((value) => value === undefined)) return undefined;
-	const brightness = (lum?.bright ?? 0) / 100;
-	const contrast = (lum?.contrast ?? 0) / 100;
+	const brightness = ((lum?.bright ?? 0) + (legacyBright ?? 0)) / 100;
+	const contrast = ((lum?.contrast ?? 0) + (legacyContrast ?? 0)) / 100;
 	if (!Number.isFinite(brightness) || !Number.isFinite(contrast)) return undefined;
 	if (Math.abs(brightness) > 1 || Math.abs(contrast) > 1) return undefined;
+	if (saturation !== undefined && (!Number.isFinite(saturation) || Math.abs(saturation) > 100))
+		return undefined;
 	let parsedDuotone: BakedEffectSpec['duotone'];
 	if (duotone) {
 		const c1 = parseRgb255(duotone.color1);
@@ -79,6 +104,12 @@ function resolveBakedEffectSpec(effects: PptxImageEffects): BakedEffectSpec | un
 			transparent: Boolean(clrChange.clrToTransparent),
 		};
 	}
+	let parsedWash: BakedEffectSpec['colorWash'];
+	if (colorWash) {
+		const c = parseRgb255(colorWash.color);
+		if (!c || !Number.isFinite(colorWash.opacity)) return undefined;
+		parsedWash = { color: c, opacity: Math.max(0, Math.min(1, colorWash.opacity)) };
+	}
 	return {
 		...(typeof biLevel === 'number' && Number.isFinite(biLevel)
 			? { biLevel: Math.max(0, Math.min(100, biLevel)) }
@@ -86,9 +117,75 @@ function resolveBakedEffectSpec(effects: PptxImageEffects): BakedEffectSpec | un
 		...(grayscale ? { grayscale: true } : {}),
 		brightness,
 		contrast,
+		...(saturation !== undefined && saturation !== 0 ? { saturation } : {}),
 		...(parsedDuotone ? { duotone: parsedDuotone } : {}),
 		...(parsedClrChange ? { clrChange: parsedClrChange } : {}),
+		...(parsedWash ? { colorWash: parsedWash } : {}),
 	};
+}
+
+/** Decode PNG, JPEG, BMP, TIFF, or GIF bytes into a PDF image resource headlessly. */
+async function decodePptxPictureBytes(bytes: Uint8Array): Promise<PdfImageResource | undefined> {
+	const direct = pdfPictureResource(bytes);
+	if (direct) return direct;
+	if (bytes.length > RASTER_IMAGE_LIMITS.maxImageBytes) return undefined;
+	if (bytes[0] === 0x42 && bytes[1] === 0x4d) {
+		const { bmpEncodedImage, decodeBmp } = await import('../../drawingml/bmp-inspection');
+		const embedded = bmpEncodedImage(bytes);
+		if (embedded) {
+			const resource = pdfPictureResource(embedded.bytes);
+			if (resource?.width === embedded.width && resource.height === embedded.height)
+				return resource;
+		}
+		const raster = decodeBmp(bytes, RASTER_IMAGE_LIMITS);
+		if (raster) {
+			const { width, height, rgb, alpha } = raster;
+			return { width, height, data: rgb, ...(alpha ? { alpha: { data: alpha } } : {}) };
+		}
+	} else if (bytes[0] === bytes[1] && (bytes[0] === 0x49 || bytes[0] === 0x4d)) {
+		try {
+			const { decodeTiffPicture, hasTiffSignature, inspectTiff } =
+				await import('../../drawingml/tiff-picture');
+			const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+			if (hasTiffSignature(view)) {
+				const { width, height, rgb, alpha } = await decodeTiffPicture(
+					inspectTiff(view, RASTER_IMAGE_LIMITS, { firstImageOnly: true }),
+				);
+				return { width, height, data: rgb, ...(alpha ? { alpha: { data: alpha } } : {}) };
+			}
+		} catch {
+			// Unsupported or invalid TIFF.
+		}
+	} else if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) {
+		try {
+			if (inspectRasterImageStructure(bytes, RASTER_IMAGE_LIMITS).mimeType === 'image/gif') {
+				const gif = decodeGifFirstFrame(bytes);
+				if (gif) {
+					const pixels = gif.width * gif.height;
+					const rgb = new Uint8Array(pixels * 3);
+					const alpha = new Uint8Array(pixels);
+					let hasAlpha = false;
+					for (let i = 0; i < pixels; i++) {
+						rgb[i * 3] = gif.rgba[i * 4]!;
+						rgb[i * 3 + 1] = gif.rgba[i * 4 + 1]!;
+						rgb[i * 3 + 2] = gif.rgba[i * 4 + 2]!;
+						const a = gif.rgba[i * 4 + 3]!;
+						alpha[i] = a;
+						if (a !== 255) hasAlpha = true;
+					}
+					return {
+						width: gif.width,
+						height: gif.height,
+						data: rgb,
+						...(hasAlpha ? { alpha: { data: alpha } } : {}),
+					};
+				}
+			}
+		} catch {
+			// Invalid or oversized GIF.
+		}
+	}
+	return undefined;
 }
 
 /** Resolve lazily loaded pictures without editing the source presentation. */
@@ -108,6 +205,18 @@ export function presentationPictures(
 	}
 	async function source(path: string | undefined, current: string | undefined) {
 		if (current && /^data:image\/(?:png|jpe?g);base64,/i.test(current)) return current;
+		if (current) {
+			const legacyData = /^data:image\/(?:bmp|x-ms-bmp|tiff?|gif);base64,/i.exec(current);
+			if (legacyData && current.length <= 16 * 1024 * 1024) {
+				try {
+					const decoded = decodeBase64(current.slice(legacyData[0].length));
+					const resource = decoded && (await decodePptxPictureBytes(decoded));
+					if (resource) return register(resource);
+				} catch {
+					// Fall through to path loader.
+				}
+			}
+		}
 		if (!load || !path) return current;
 		if (!paths.has(path)) {
 			paths.set(path, undefined);
@@ -116,7 +225,7 @@ export function presentationPictures(
 					throw new Error(message);
 				});
 				const bytes = await load(part);
-				const resource = bytes && pdfPictureResource(new Uint8Array(bytes));
+				const resource = bytes && (await decodePptxPictureBytes(new Uint8Array(bytes)));
 				if (resource) paths.set(path, register(resource));
 			} catch {
 				// An unreadable or unsafe picture becomes an omission like a missing part.
@@ -198,7 +307,9 @@ function applyBakedEffects(image: PdfImageResource, spec: BakedEffectSpec): PdfI
 	const pixels = image.width * image.height;
 	const { slope, intercept } = pictureLuminanceTransfer(spec.brightness, spec.contrast);
 	const transfer = (value: number) => Math.floor(Math.max(0, Math.min(1, value)) * 255);
-	const needRgb = Boolean(spec.duotone || (spec.biLevel === undefined && !spec.grayscale));
+	const needRgb = Boolean(
+		spec.duotone || spec.colorWash || (spec.biLevel === undefined && !spec.grayscale),
+	);
 	const data = new Uint8Array(needRgb ? pixels * 3 : pixels);
 	let alphaBytes: Uint8Array | undefined;
 	if (spec.clrChange?.transparent) {
@@ -214,6 +325,8 @@ function applyBakedEffects(image: PdfImageResource, spec: BakedEffectSpec): PdfI
 	const from = spec.clrChange?.from;
 	const to = spec.clrChange?.to;
 	const duo = spec.duotone;
+	const wash = spec.colorWash;
+	const satFactor = spec.saturation !== undefined ? Math.max(0, 1 + spec.saturation / 100) : 1;
 
 	for (let pixel = 0, src = 0; pixel < pixels; pixel++, src += 3) {
 		let r = image.data[src]!;
@@ -239,31 +352,55 @@ function applyBakedEffects(image: PdfImageResource, spec: BakedEffectSpec): PdfI
 			const tone = luminance >= cutoff ? biHigh : biLow;
 			if (duo) {
 				const t = tone / 255;
-				data[src] = clamp255(duo[0][0] + (duo[1][0] - duo[0][0]) * t);
-				data[src + 1] = clamp255(duo[0][1] + (duo[1][1] - duo[0][1]) * t);
-				data[src + 2] = clamp255(duo[0][2] + (duo[1][2] - duo[0][2]) * t);
+				r = clamp255(duo[0][0] + (duo[1][0] - duo[0][0]) * t);
+				g = clamp255(duo[0][1] + (duo[1][1] - duo[0][1]) * t);
+				b = clamp255(duo[0][2] + (duo[1][2] - duo[0][2]) * t);
+			} else if (wash) {
+				r = tone;
+				g = tone;
+				b = tone;
 			} else {
 				data[pixel] = tone;
+				continue;
 			}
-			continue;
-		}
-		if (spec.brightness !== 0 || spec.contrast !== 0) {
-			r = transfer((r / 255) * slope + intercept);
-			g = transfer((g / 255) * slope + intercept);
-			b = transfer((b / 255) * slope + intercept);
-		}
-		if (duo) {
-			const t = (2126 * r + 7152 * g + 722 * b) / 2_550_000;
-			data[src] = clamp255(duo[0][0] + (duo[1][0] - duo[0][0]) * t);
-			data[src + 1] = clamp255(duo[0][1] + (duo[1][1] - duo[0][1]) * t);
-			data[src + 2] = clamp255(duo[0][2] + (duo[1][2] - duo[0][2]) * t);
-		} else if (spec.grayscale) {
-			data[pixel] = clamp255((2126 * r + 7152 * g + 722 * b) / 10000);
 		} else {
-			data[src] = r;
-			data[src + 1] = g;
-			data[src + 2] = b;
+			if (spec.brightness !== 0 || spec.contrast !== 0) {
+				r = transfer((r / 255) * slope + intercept);
+				g = transfer((g / 255) * slope + intercept);
+				b = transfer((b / 255) * slope + intercept);
+			}
+			if (satFactor !== 1) {
+				const hsl = rgbToHsl(r, g, b);
+				const adjusted = hslToRgb(hsl.h, Math.min(1, hsl.s * satFactor), hsl.l);
+				r = adjusted.r;
+				g = adjusted.g;
+				b = adjusted.b;
+			}
+			if (duo) {
+				const t = (2126 * r + 7152 * g + 722 * b) / 2_550_000;
+				r = clamp255(duo[0][0] + (duo[1][0] - duo[0][0]) * t);
+				g = clamp255(duo[0][1] + (duo[1][1] - duo[0][1]) * t);
+				b = clamp255(duo[0][2] + (duo[1][2] - duo[0][2]) * t);
+			} else if (spec.grayscale) {
+				const gray = clamp255((2126 * r + 7152 * g + 722 * b) / 10000);
+				if (!wash) {
+					data[pixel] = gray;
+					continue;
+				}
+				r = gray;
+				g = gray;
+				b = gray;
+			}
 		}
+		if (wash) {
+			const op = wash.opacity;
+			r = clamp255(r * (1 - op) + wash.color[0] * op);
+			g = clamp255(g * (1 - op) + wash.color[1] * op);
+			b = clamp255(b * (1 - op) + wash.color[2] * op);
+		}
+		data[src] = r;
+		data[src + 1] = g;
+		data[src + 2] = b;
 	}
 	return {
 		...image,

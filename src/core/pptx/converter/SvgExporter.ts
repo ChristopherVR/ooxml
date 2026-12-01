@@ -29,7 +29,10 @@ import {
 	renderSmartArtSvg,
 	renderZoomPreviewSvg,
 } from './svg-rich-elements';
+import { buildChartGradientDef, chartGradientMarkup } from '../../drawingml';
+import { dashPatternUnits } from '../../drawingml/dash-pattern';
 import { at } from '../../geometry/indexed';
+import { evaluatePresetShape } from '../../geometry/preset-shape-evaluator';
 import { EMU_PER_PIXEL } from '../../units/constants';
 import { isXfrmEmuUnchanged } from '../core/utils/xfrm-emu-resolution';
 
@@ -126,6 +129,8 @@ interface RenderContext {
 	slideIndex: number;
 	/** Counter for image-effects filter ids within a slide. */
 	filterCounter: number;
+	/** Counter for gradient def ids within a slide. */
+	gradientCounter: number;
 }
 
 function createRenderContext(slideIndex = 0): RenderContext {
@@ -135,7 +140,73 @@ function createRenderContext(slideIndex = 0): RenderContext {
 		markerIdCounter: 0,
 		slideIndex,
 		filterCounter: 0,
+		gradientCounter: 0,
 	};
+}
+
+function registerGradient(
+	ctx: RenderContext,
+	spec: {
+		type?: 'linear' | 'radial' | undefined;
+		angle?: number | undefined;
+		stops: ReadonlyArray<{ color: string; position: number; opacity?: number | undefined }>;
+	},
+): string | undefined {
+	if (!spec.stops.length) return undefined;
+	const id = `grad_${ctx.slideIndex}_${++ctx.gradientCounter}`;
+	const def = buildChartGradientDef(id, {
+		type: spec.type ?? 'linear',
+		stops: spec.stops.map((s) => ({
+			color: s.color,
+			position: s.position <= 1 ? s.position * 100 : s.position,
+			...(s.opacity !== undefined && { opacity: s.opacity }),
+		})),
+		...(spec.angle !== undefined && { angle: spec.angle }),
+	});
+	const markup = chartGradientMarkup(def);
+	if (!markup) return undefined;
+	ctx.defs.push(markup);
+	return `url(#${id})`;
+}
+
+function parseCssGradientSpec(css: string):
+	| {
+			type: 'linear' | 'radial';
+			angle?: number;
+			stops: Array<{ color: string; position: number }>;
+	  }
+	| undefined {
+	const linear = /^linear-gradient\(\s*(?:(-?\d+(?:\.\d+)?)deg\s*,\s*)?(.+)\)$/i.exec(css.trim());
+	const radial = !linear
+		? /^radial-gradient\(\s*(?:[^,]+,\s*)?(.+)\)$/i.exec(css.trim())
+		: undefined;
+	const body = linear?.[2] ?? radial?.[1];
+	if (!body) return undefined;
+	const parts = body.split(/,(?![^(]*\))/).map((p) => p.trim());
+	const stops: Array<{ color: string; position: number }> = [];
+	for (let i = 0; i < parts.length; i++) {
+		const m = /^(.+?)\s+(-?\d+(?:\.\d+)?)%$/u.exec(parts[i]!);
+		const color = m ? m[1]!.trim() : parts[i]!;
+		const position = m ? Number(m[2]) : (i / Math.max(1, parts.length - 1)) * 100;
+		if (color && Number.isFinite(position)) stops.push({ color, position });
+	}
+	if (stops.length < 2) return undefined;
+	if (linear) {
+		// CSS linear-gradient angle: 0deg = bottom-to-top, 90deg = left-to-right;
+		// OOXML linear gradient angle: 0deg = left-to-right, 90deg = top-to-bottom.
+		const cssDeg = linear[1] !== undefined ? Number(linear[1]) : 180;
+		const ooxmlAngle = (((cssDeg - 90) % 360) + 360) % 360;
+		return { type: 'linear', angle: ooxmlAngle, stops };
+	}
+	return { type: 'radial', stops };
+}
+
+function strokeDashArray(dash: string | undefined, strokeWidth: number): string | undefined {
+	if (!dash || dash === 'solid') return undefined;
+	const units = dashPatternUnits(dash);
+	if (!units?.length) return undefined;
+	const scale = Math.max(1, strokeWidth);
+	return units.map((u) => +(u * scale).toFixed(2)).join(' ');
 }
 
 /**
@@ -356,7 +427,7 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 	return '';
 }
 
-function renderShapeBody(el: PptxElement): string {
+function renderShapeBody(el: PptxElement, ctx: RenderContext): string {
 	if (el.type !== 'shape' && el.type !== 'text') {
 		return '';
 	}
@@ -372,18 +443,35 @@ function renderShapeBody(el: PptxElement): string {
 	let fill = fillColor;
 	if (fillMode === 'none') {
 		fill = 'none';
-	} else if (fillMode === 'gradient' && shapeStyle?.fillGradient) {
-		// Fallback to first gradient stop or the gradient CSS (best effort)
-		fill = shapeStyle.fillGradientStops?.[0]?.color ?? fillColor;
+	} else if (
+		fillMode === 'gradient' &&
+		(shapeStyle?.fillGradientStops?.length || shapeStyle?.fillGradient)
+	) {
+		const gradUrl = shapeStyle.fillGradientStops?.length
+			? registerGradient(ctx, {
+					type: shapeStyle.fillGradientType,
+					angle: shapeStyle.fillGradientAngle,
+					stops: shapeStyle.fillGradientStops,
+				})
+			: shapeStyle.fillGradient
+				? (() => {
+						const parsed = parseCssGradientSpec(shapeStyle.fillGradient);
+						return parsed ? registerGradient(ctx, parsed) : undefined;
+					})()
+				: undefined;
+		fill = gradUrl ?? shapeStyle.fillGradientStops?.[0]?.color ?? fillColor;
 	}
 
 	const fillOpacity = shapeStyle?.fillOpacity;
 	const strokeOpacity = shapeStyle?.strokeOpacity;
+	const dashArray = strokeDashArray(shapeStyle?.strokeDash, strokeWidth);
 
 	const commonAttrs: Record<string, string | number | undefined> = {
 		fill,
 		stroke: strokeColor,
 		'stroke-width': strokeWidth || undefined,
+		'stroke-dasharray': dashArray,
+		'stroke-linejoin': shapeStyle?.lineJoin,
 		'fill-opacity': fillOpacity !== undefined ? fillOpacity : undefined,
 		'stroke-opacity': strokeOpacity !== undefined ? strokeOpacity : undefined,
 	};
@@ -418,14 +506,48 @@ function renderShapeBody(el: PptxElement): string {
 				points: `${el.width / 2},0 ${el.width},${el.height / 2} ${el.width / 2},${el.height} 0,${el.height / 2}`,
 			})} />`;
 
-		default:
-			// Default to rect (covers rect, roundRect, and any other shapes)
+		case 'roundRect': {
+			const adj = 'shapeAdjustments' in el ? el.shapeAdjustments?.adj : undefined;
+			const ratio = adj !== undefined ? Math.max(0, Math.min(0.5, adj / 100_000)) : 0.1;
 			return `<rect${attrs({
 				...commonAttrs,
 				width: el.width,
 				height: el.height,
-				rx: shapeType === 'roundRect' ? Math.min(el.width, el.height) * 0.1 : undefined,
+				rx: Math.min(el.width, el.height) * ratio,
 			})} />`;
+		}
+
+		case undefined:
+		case '':
+		case 'rect':
+			return `<rect${attrs({
+				...commonAttrs,
+				width: el.width,
+				height: el.height,
+			})} />`;
+
+		default: {
+			const adjustments = 'shapeAdjustments' in el ? el.shapeAdjustments : undefined;
+			const evaluated = evaluatePresetShape(shapeType, el.width, el.height, adjustments);
+			if (evaluated?.paths.length) {
+				return evaluated.paths
+					.map(
+						({ d, fill: pathFill, stroke: hasStroke }) =>
+							`<path${attrs({
+								...commonAttrs,
+								fill: pathFill === 'none' ? 'none' : commonAttrs.fill,
+								stroke: hasStroke === false ? 'none' : commonAttrs.stroke,
+								d,
+							})} />`,
+					)
+					.join('');
+			}
+			return `<rect${attrs({
+				...commonAttrs,
+				width: el.width,
+				height: el.height,
+			})} />`;
+		}
 	}
 }
 
@@ -492,6 +614,29 @@ function renderConnector(el: PptxElement, ctx: RenderContext): string {
 		markerEnd = `url(#${id})`;
 	}
 
+	const shapeType = el.shapeType;
+	if (shapeType && shapeType !== 'line' && shapeType !== 'straightConnector1') {
+		const evaluated = evaluatePresetShape(shapeType, el.width, el.height, el.shapeAdjustments);
+		if (evaluated?.paths.length) {
+			return evaluated.paths
+				.map(
+					({ d }) =>
+						`<path${attrs({
+							fill: 'none',
+							stroke: strokeColor,
+							'stroke-width': strokeWidth,
+							'stroke-dasharray': strokeDashArray(shapeStyle?.strokeDash, strokeWidth),
+							'stroke-linejoin': shapeStyle?.lineJoin,
+							'stroke-opacity': shapeStyle?.strokeOpacity,
+							'marker-start': markerStart,
+							'marker-end': markerEnd,
+							d,
+						})} />`,
+				)
+				.join('');
+		}
+	}
+
 	return `<line${attrs({
 		x1: 0,
 		y1: 0,
@@ -499,6 +644,9 @@ function renderConnector(el: PptxElement, ctx: RenderContext): string {
 		y2: el.height,
 		stroke: strokeColor,
 		'stroke-width': strokeWidth,
+		'stroke-dasharray': strokeDashArray(shapeStyle?.strokeDash, strokeWidth),
+		'stroke-linejoin': shapeStyle?.lineJoin,
+		'stroke-opacity': shapeStyle?.strokeOpacity,
 		'marker-start': markerStart,
 		'marker-end': markerEnd,
 	})} />`;
@@ -521,18 +669,30 @@ function renderTable(el: PptxElement, defaults: ReturnType<typeof resolveDefault
 	const parts: string[] = [];
 	let yOffset = 0;
 
-	for (const row of tableData.rows) {
+	for (let ri = 0; ri < tableData.rows.length; ri++) {
+		const row = at(tableData.rows, ri);
 		const h = row.height ?? rowHeight;
 		let xOffset = 0;
 
 		for (let ci = 0; ci < row.cells.length; ci++) {
 			const cell = at(row.cells, ci);
+			const colWidth = (cols[ci] ?? 1 / row.cells.length) * el.width;
 			if (cell.vMerge || cell.hMerge) {
-				xOffset += (cols[ci] ?? 0) * el.width;
+				xOffset += colWidth;
 				continue;
 			}
 
-			const cellWidth = (cols[ci] ?? 1 / row.cells.length) * el.width * (cell.gridSpan ?? 1);
+			const spanCols = Math.max(1, cell.gridSpan ?? 1);
+			const colCount = Math.max(cols.length, row.cells.length);
+			let cellWidth = 0;
+			for (let c = 0; c < spanCols; c++) {
+				cellWidth += (cols[ci + c] ?? cols[ci] ?? 1 / colCount) * el.width;
+			}
+			const spanRows = Math.max(1, cell.rowSpan ?? 1);
+			let cellHeight = 0;
+			for (let r = 0; r < spanRows && ri + r < tableData.rows.length; r++) {
+				cellHeight += tableData.rows[ri + r]?.height ?? rowHeight;
+			}
 			const bgColor = cell.style?.backgroundColor ?? 'none';
 			const borderColor = cell.style?.borderColor ?? '#CCCCCC';
 			const textColor = cell.style?.color ?? '#000000';
@@ -543,18 +703,107 @@ function renderTable(el: PptxElement, defaults: ReturnType<typeof resolveDefault
 			const fontSize =
 				fontSizePoints === undefined ? defaults.defaultFontSize : fontSizePoints * (96 / 72);
 			const bold = cell.style?.bold;
+			const cs = cell.style;
+			const hasPerSideBorders =
+				cs !== undefined &&
+				(cs.borderTopColor !== undefined ||
+					cs.borderBottomColor !== undefined ||
+					cs.borderLeftColor !== undefined ||
+					cs.borderRightColor !== undefined ||
+					cs.borderTopWidth !== undefined ||
+					cs.borderBottomWidth !== undefined ||
+					cs.borderLeftWidth !== undefined ||
+					cs.borderRightWidth !== undefined);
 
-			parts.push(
-				`<rect${attrs({
-					x: xOffset,
-					y: yOffset,
-					width: cellWidth,
-					height: h,
-					fill: bgColor,
-					stroke: borderColor,
-					'stroke-width': 0.5,
-				})} />`,
-			);
+			if (hasPerSideBorders) {
+				if (bgColor !== 'none') {
+					parts.push(
+						`<rect${attrs({
+							x: xOffset,
+							y: yOffset,
+							width: cellWidth,
+							height: cellHeight,
+							fill: bgColor,
+							stroke: 'none',
+						})} />`,
+					);
+				}
+				const sides: Array<{
+					x1: number;
+					y1: number;
+					x2: number;
+					y2: number;
+					color: string | undefined;
+					width: number | undefined;
+					dash: string | undefined;
+				}> = [
+					{
+						x1: xOffset,
+						y1: yOffset,
+						x2: xOffset + cellWidth,
+						y2: yOffset,
+						color: cs.borderTopColor,
+						width: cs.borderTopWidth,
+						dash: cs.borderTopDash,
+					},
+					{
+						x1: xOffset,
+						y1: yOffset + cellHeight,
+						x2: xOffset + cellWidth,
+						y2: yOffset + cellHeight,
+						color: cs.borderBottomColor,
+						width: cs.borderBottomWidth,
+						dash: cs.borderBottomDash,
+					},
+					{
+						x1: xOffset,
+						y1: yOffset,
+						x2: xOffset,
+						y2: yOffset + cellHeight,
+						color: cs.borderLeftColor,
+						width: cs.borderLeftWidth,
+						dash: cs.borderLeftDash,
+					},
+					{
+						x1: xOffset + cellWidth,
+						y1: yOffset,
+						x2: xOffset + cellWidth,
+						y2: yOffset + cellHeight,
+						color: cs.borderRightColor,
+						width: cs.borderRightWidth,
+						dash: cs.borderRightDash,
+					},
+				];
+				for (const side of sides) {
+					const w = side.width ?? (side.color && side.color !== 'none' ? 1 : 0);
+					const c = side.color ?? (w > 0 ? borderColor : 'none');
+					if (w > 0 && c !== 'none' && c !== 'transparent') {
+						parts.push(
+							`<line${attrs({
+								x1: side.x1,
+								y1: side.y1,
+								x2: side.x2,
+								y2: side.y2,
+								stroke: c,
+								'stroke-width': w,
+								'stroke-dasharray': strokeDashArray(side.dash, w),
+							})} />`,
+						);
+					}
+				}
+			} else {
+				parts.push(
+					`<rect${attrs({
+						x: xOffset,
+						y: yOffset,
+						width: cellWidth,
+						height: cellHeight,
+						fill: bgColor,
+						stroke: borderColor,
+						'stroke-width': 0.5,
+					})} />`,
+				);
+			}
 
 			if (defaults.physicalTextSize && (cell.text || cell.textSegments?.length)) {
 				const style: TextStyle = {
@@ -577,7 +826,7 @@ function renderTable(el: PptxElement, defaults: ReturnType<typeof resolveDefault
 						x: 0,
 						y: 0,
 						width: cellWidth,
-						height: h,
+						height: cellHeight,
 						text: cell.text,
 						textStyle: style,
 						textSegments: cell.textSegments?.map((segment) => ({
@@ -592,7 +841,7 @@ function renderTable(el: PptxElement, defaults: ReturnType<typeof resolveDefault
 				parts.push(
 					`<text${attrs({
 						x: xOffset + 4,
-						y: yOffset + h / 2,
+						y: yOffset + cellHeight / 2,
 						'dominant-baseline': 'central',
 						'font-family': defaults.defaultFontFamily,
 						'font-size': fontSize,
@@ -602,7 +851,7 @@ function renderTable(el: PptxElement, defaults: ReturnType<typeof resolveDefault
 				);
 			}
 
-			xOffset += cellWidth;
+			xOffset += colWidth;
 		}
 
 		yOffset += h;
@@ -708,11 +957,11 @@ function renderElement(
 
 	switch (el.type) {
 		case 'text':
-			inner = renderShapeBody(el) + renderText(el, defaults);
+			inner = renderShapeBody(el, ctx) + renderText(el, defaults);
 			break;
 
 		case 'shape':
-			inner = renderShapeBody(el) + renderText(el, defaults);
+			inner = renderShapeBody(el, ctx) + renderText(el, defaults);
 			break;
 
 		case 'connector':
@@ -792,7 +1041,12 @@ function renderElement(
 // Background
 // ────────────────────────────────────────────────────────────────────
 
-function renderBackground(slide: PptxSlide, width: number, height: number): string {
+function renderBackground(
+	slide: PptxSlide,
+	width: number,
+	height: number,
+	ctx: RenderContext,
+): string {
 	if (slide.backgroundImage) {
 		return (
 			`<rect${attrs({ width, height, fill: '#FFFFFF' })} />` +
@@ -802,6 +1056,21 @@ function renderBackground(slide: PptxSlide, width: number, height: number): stri
 				preserveAspectRatio: 'xMidYMid slice',
 			})} href="${escXml(slide.backgroundImage)}" />`
 		);
+	}
+
+	const bgGradFill = slide.backgroundGradientFill;
+	if (bgGradFill?.fillGradientStops?.length) {
+		const url = registerGradient(ctx, {
+			type: bgGradFill.fillGradientType,
+			angle: bgGradFill.fillGradientAngle,
+			stops: bgGradFill.fillGradientStops,
+		});
+		if (url) return `<rect${attrs({ width, height, fill: url })} />`;
+	}
+	if (slide.backgroundGradient) {
+		const parsed = parseCssGradientSpec(slide.backgroundGradient);
+		const url = parsed ? registerGradient(ctx, parsed) : undefined;
+		if (url) return `<rect${attrs({ width, height, fill: url })} />`;
 	}
 
 	const fill = slide.backgroundColor ?? '#FFFFFF';
@@ -847,7 +1116,8 @@ export class SvgExporter {
 		const ctx = createRenderContext(slide.elements.length);
 
 		const bodyParts: string[] = [];
-		if (!options?.transparentBackground) bodyParts.push(renderBackground(slide, width, height));
+		if (!options?.transparentBackground)
+			bodyParts.push(renderBackground(slide, width, height, ctx));
 
 		for (const el of slide.elements) {
 			bodyParts.push(renderElement(el, defaults, ctx));

@@ -9,6 +9,8 @@ import {
 	renderChartSvg,
 	THEME_SLOTS,
 	type ChartStyleDefinition,
+	type ChartSummary,
+	type ChartSummaryType,
 	type ChartSvgOptions,
 	type ChartStyleEntry,
 	type ChartStylePart,
@@ -139,6 +141,43 @@ function chartPdfTextWidth(fonts: PdfFontSet): NonNullable<ChartSvgOptions['meas
 	};
 }
 
+const CHART_EX_MAP: Readonly<Record<string, ChartSummaryType>> = {
+	waterfall: 'waterfall',
+	histogram: 'histogram',
+	treemap: 'treemap',
+	sunburst: 'sunburst',
+	funnel: 'funnel',
+	boxWhisker: 'boxWhisker',
+	map: 'regionMap',
+};
+
+function buildChartExSummary(chartData: PptxChartData, chartType: ChartSummaryType): ChartSummary {
+	const legendPos = chartData.style?.legendPosition;
+	const mappedLegendPos =
+		legendPos === 'r' || legendPos === 'l' || legendPos === 't' || legendPos === 'b'
+			? legendPos
+			: undefined;
+	return {
+		chartType,
+		...(chartData.title && { title: chartData.title }),
+		showLegend: chartData.style?.hasLegend ?? false,
+		...(mappedLegendPos && { legendPosition: mappedLegendPos }),
+		formatting: pdfChartFormatting(chartData, undefined),
+		...((chartType === 'treemap' || chartType === 'sunburst') && {
+			hierarchy: { levels: [chartData.categories] },
+		}),
+		series: chartData.series.map((s) => {
+			const color = s.color ? chartDrawingColorFromHex(s.color) : null;
+			return {
+				name: s.name,
+				categories: chartData.categories,
+				values: s.values,
+				...(color ? { fill: { kind: 'solid' as const, color } } : {}),
+			};
+		}),
+	};
+}
+
 /** Uses current slide values and chart formatting without needing the source package. */
 export function renderPdfChart(
 	element: ChartPptxElement,
@@ -156,6 +195,25 @@ export function renderPdfChart(
 	)
 		return undefined;
 
+	const minorFamily = theme?.fontScheme?.minorFont?.latin;
+	const palette = chartThemePalette(undefined, {
+		...(theme?.fontScheme?.majorFont?.latin && { major: theme.fontScheme.majorFont.latin }),
+		...(minorFamily && { minor: minorFamily }),
+	});
+	const colors = theme?.colorScheme;
+	if (colors) palette.colors = THEME_SLOTS.map((slot) => colors[slot]);
+
+	const chartExType = Object.hasOwn(CHART_EX_MAP, chartData.chartType)
+		? CHART_EX_MAP[chartData.chartType]
+		: undefined;
+	if (chartExType) {
+		const summary = buildChartExSummary(chartData, chartExType);
+		return renderChartSvg(chartSummaryView(summary, palette), width, height, {
+			...(minorFamily && { defaultFontFamily: minorFamily }),
+			powerpointPrint: fonts ? { measureText: chartPdfTextWidth(fonts) } : {},
+		});
+	}
+
 	// Use the existing generator to project the PowerPoint model into the shared chart painter.
 	let root: XmlElement;
 	try {
@@ -167,13 +225,6 @@ export function renderPdfChart(
 	const { chartSpace } = parseChartSpace(root);
 	const formatting = pdfChartFormatting(chartData, readChartFormatting(root));
 	const summary = chartSummaryFromSpace(chartSpace, { formatting });
-	const minorFamily = theme?.fontScheme?.minorFont?.latin;
-	const palette = chartThemePalette(undefined, {
-		...(theme?.fontScheme?.majorFont?.latin && { major: theme.fontScheme.majorFont.latin }),
-		...(minorFamily && { minor: minorFamily }),
-	});
-	const colors = theme?.colorScheme;
-	if (colors) palette.colors = THEME_SLOTS.map((slot) => colors[slot]);
 	return renderChartSvg(chartSummaryView(summary, palette), width, height, {
 		...(minorFamily && { defaultFontFamily: minorFamily }),
 		powerpointPrint: fonts ? { measureText: chartPdfTextWidth(fonts) } : {},

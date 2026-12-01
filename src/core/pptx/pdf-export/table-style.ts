@@ -53,11 +53,19 @@ export function withPdfTableStyles(
 			context.tableStyleMap?.[id] ??
 			context.tableStyleMap?.[normalizeTableStyleGuid(id)] ??
 			getBuiltinTableStyle(id);
-		if (!entry || table.lastRow || table.firstCol || table.lastCol || table.bandedColumns)
-			return unsupported(element);
+		if (!entry) return unsupported(element);
 		const style: ParsedTableStyle = {};
 		const part = (
-			key: 'wholeTbl' | 'band1H' | 'band2H' | 'firstRow',
+			key:
+				| 'wholeTbl'
+				| 'band1H'
+				| 'band2H'
+				| 'band1V'
+				| 'band2V'
+				| 'firstRow'
+				| 'lastRow'
+				| 'firstCol'
+				| 'lastCol',
 			fill: ParsedTableStyleFill | undefined,
 			text: ParsedTableStyleText | undefined,
 		) => {
@@ -80,6 +88,7 @@ export function withPdfTableStyles(
 				...(text && {
 					text: {
 						bold: text.bold,
+						italic: text.italic,
 						color: resolveColor(
 							text.fontColor,
 							text.fontSchemeColor,
@@ -99,13 +108,24 @@ export function withPdfTableStyles(
 			(table.bandedRows &&
 				(!part('band1H', entry.band1HFill, entry.band1HText) ||
 					!part('band2H', entry.band2HFill, entry.band2HText))) ||
-			(table.firstRowHeader && !part('firstRow', entry.firstRowFill, entry.firstRowText))
+			(table.bandedColumns &&
+				(!part('band1V', entry.band1VFill, entry.band1VText) ||
+					!part('band2V', entry.band2VFill, entry.band2VText))) ||
+			(table.firstRowHeader && !part('firstRow', entry.firstRowFill, entry.firstRowText)) ||
+			(table.lastRow && !part('lastRow', entry.lastRowFill, entry.lastRowText)) ||
+			(table.firstCol && !part('firstCol', entry.firstColFill, entry.firstColText)) ||
+			(table.lastCol && !part('lastCol', entry.lastColFill, entry.lastColText))
 		)
 			return unsupported(element);
 		const flags = {
 			firstRow: Boolean(table.firstRowHeader),
+			lastRow: Boolean(table.lastRow),
+			firstCol: Boolean(table.firstCol),
+			lastCol: Boolean(table.lastCol),
 			bandedRows: Boolean(table.bandedRows),
+			bandedColumns: Boolean(table.bandedColumns),
 			bandRowCycle: Math.max(1, table.bandRowCycle ?? 1),
+			bandColCycle: Math.max(1, table.bandColCycle ?? 1),
 		};
 		const rows = table.rows.map((row, ri) => ({
 			...row,

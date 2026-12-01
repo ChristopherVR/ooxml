@@ -65,6 +65,14 @@ function usesSharedChartPainter(element: PptxElement): boolean {
 			'bubble',
 			'radar',
 			'stock',
+			'surface',
+			'waterfall',
+			'histogram',
+			'treemap',
+			'sunburst',
+			'funnel',
+			'boxWhisker',
+			'map',
 		].includes(element.chartData?.chartType ?? '')
 	);
 }
@@ -103,12 +111,18 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				(element) =>
 					(element.type === 'image' || element.type === 'picture') &&
 					Boolean(
-						element.imageEffects &&
-						(Number.isFinite(element.imageEffects.biLevel) ||
-							element.imageEffects.grayscale ||
-							element.imageEffects.lum ||
-							element.imageEffects.duotone ||
-							element.imageEffects.clrChange),
+						(element.imageData &&
+							/^data:image\/(?:bmp|x-ms-bmp|tiff?|gif);base64,/i.test(element.imageData)) ||
+						(element.imageEffects &&
+							(Number.isFinite(element.imageEffects.biLevel) ||
+								element.imageEffects.grayscale ||
+								element.imageEffects.lum ||
+								element.imageEffects.brightness ||
+								element.imageEffects.contrast ||
+								element.imageEffects.saturation ||
+								element.imageEffects.duotone ||
+								element.imageEffects.clrChange ||
+								element.imageEffects.colorWash)),
 					),
 			)
 				? import('./pictures')
@@ -177,7 +191,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				reportOmitted('slide', 'The slide SVG could not be read.', index);
 				return { items: [] };
 			}
-			if (slide.backgroundGradient || slide.backgroundPattern)
+			if (slide.backgroundPattern)
 				notes.add('Some slide background fills use the flat fallback from the SVG renderer.');
 			for (const child of descendantElements(svg)) {
 				if (child.getAttribute('data-pptx-element') === 'chart')

@@ -7,7 +7,7 @@ import {
 import type { PdfSceneReport, PdfSlideScene, PdfVectorPage } from 'ooxml-core/pdf/write';
 import { isOpenableHyperlinkHref } from '../../opc';
 import type { PdfTextLink } from '../../pdf/write/pdf-text-links';
-import type { PptxSlide } from '../core/types';
+import type { PptxElement, PptxSlide } from '../core/types';
 import { deriveSlideTitle } from '../core/utils/slide-title';
 import {
 	createSlidePage,
@@ -104,7 +104,10 @@ export async function writePptxPdfPages(options: PptxPdfPagesOptions) {
 				links,
 			});
 			if (layout === 'notes' && options.paintNotes) {
-				for (const sheet of options.paintNotes(page, box, index)) pages.push(sheet);
+				for (const sheet of options.paintNotes(page, box, index)) {
+					pages.push(sheet);
+					await options.paintPrintFields?.(sheet, index, pages.length);
+				}
 			}
 		}
 	}
@@ -158,28 +161,40 @@ export async function writePptxPdfPages(options: PptxPdfPagesOptions) {
 				...target,
 			});
 		}
-		for (const shape of slide?.elements ?? []) {
-			const action = shape.actionClick;
-			if (shape.hidden || !action) continue;
-			const dest =
-				action.targetSlideIndex === undefined
-					? undefined
-					: rendered.get(action.targetSlideIndex)?.destination;
-			const uri =
-				action.url && /^(?:https?:|mailto:|tel:)/i.test(action.url) ? action.url : undefined;
-			const target = dest ? { dest } : uri ? { uri } : undefined;
-			if (!target) continue;
-			const x = box.x + (shape.x * box.width) / data.width;
-			const y = page.height - box.y - (shape.y * box.height) / data.height;
-			const right = x + (shape.width * box.width) / data.width;
-			const bottom = y - (shape.height * box.height) / data.height;
-			if (!Number.isFinite(x + y + right + bottom) || right <= x || y <= bottom) continue;
-			page.annotate({
-				kind: 'link',
-				rect: [x, bottom, right, y],
-				...target,
-			});
-		}
+		const annotateActions = (elements: readonly PptxElement[], ox: number, oy: number) => {
+			for (const shape of elements) {
+				if (shape.hidden) continue;
+				const sx = ox + shape.x;
+				const sy = oy + shape.y;
+				const action = shape.actionClick;
+				if (action) {
+					const dest =
+						action.targetSlideIndex === undefined
+							? undefined
+							: rendered.get(action.targetSlideIndex)?.destination;
+					const uri =
+						action.url && /^(?:https?:|mailto:|tel:)/i.test(action.url) ? action.url : undefined;
+					const target = dest ? { dest } : uri ? { uri } : undefined;
+					if (target) {
+						const x = box.x + (sx * box.width) / data.width;
+						const y = page.height - box.y - (sy * box.height) / data.height;
+						const right = x + (shape.width * box.width) / data.width;
+						const bottom = y - (shape.height * box.height) / data.height;
+						if (Number.isFinite(x + y + right + bottom) && right > x && y > bottom) {
+							page.annotate({
+								kind: 'link',
+								rect: [x, bottom, right, y],
+								...target,
+							});
+						}
+					}
+				}
+				if (shape.type === 'group' && shape.children.length) {
+					annotateActions(shape.children, sx, sy);
+				}
+			}
+		};
+		annotateActions(slide?.elements ?? [], 0, 0);
 	}
 	const outline = [...rendered].map(([index, { slide, destination }]) => ({
 		title:
