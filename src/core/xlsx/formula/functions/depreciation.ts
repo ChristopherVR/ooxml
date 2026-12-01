@@ -1,10 +1,12 @@
-import { ERR, fail } from '../values';
+import { chargeWork, ERR, fail } from '../values';
 import { bool, collectNumbers, num, numeric, spec } from './helpers';
 import type { FunctionSpec } from './types';
 
 import { cumulative } from './financial-core';
 
 const C = 'Financial';
+/** The work of one VDB period, in the formula work budget's units (about a nanosecond each). */
+const PERIOD_WORK = 10;
 
 /** Depreciation, rate conversion and price-format functions. */
 /**
@@ -21,9 +23,12 @@ function variableDeclining(
 	factor: number,
 	noSwitch: boolean,
 ): number {
+	// Each period up to the end one is taken in turn: charged up front, before any of it runs.
+	chargeWork(Math.ceil(end) * PERIOD_WORK);
 	let book = cost;
 	let total = 0;
-	for (let period = 1; period - 1 < end; period++) {
+	// Once the book value is down to salvage, every later period takes nothing.
+	for (let period = 1; period - 1 < end && book > salvage; period++) {
 		const declining = (book * factor) / life;
 		const straight = (book - salvage) / Math.max(life - (period - 1), 1);
 		const wanted = noSwitch ? declining : Math.max(declining, straight);
