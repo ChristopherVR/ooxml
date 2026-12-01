@@ -59,7 +59,9 @@ const num = (value: string | undefined): number | undefined => {
 
 function readProps(control: FormControlObject, xml: string): void {
 	const props = parseXml(xml, { label: 'XLSX form control' }).documentElement;
-	control.controlType = TYPES[(att(props, 'objectType') ?? '').toLowerCase()] ?? 'other';
+	// Own type names only, so `objectType="constructor"` is an unknown type.
+	const type = (att(props, 'objectType') ?? '').toLowerCase();
+	control.controlType = (Object.hasOwn(TYPES, type) ? TYPES[type] : undefined) ?? 'other';
 	const link = att(props, 'fmlaLink');
 	if (link) control.linkedCell = link;
 	const range = att(props, 'fmlaRange');
@@ -116,7 +118,9 @@ export function vmlCaption(vml: string, shapeId: number): string | undefined {
 					code[1]?.toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : Number(code.slice(1));
 				return Number.isFinite(value) ? String.fromCodePoint(value) : match;
 			}
-			return entities[code.toLowerCase()] ?? match;
+			// Own entity names only, so `&constructor;` stays as written.
+			const key = code.toLowerCase();
+			return (Object.hasOwn(entities, key) ? entities[key] : undefined) ?? match;
 		})
 		.replace(/\s+/g, ' ')
 		.trim();

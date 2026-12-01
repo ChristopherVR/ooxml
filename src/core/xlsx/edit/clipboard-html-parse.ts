@@ -77,8 +77,11 @@ function stylePatchFromCss(css: Map<string, string>, inner: string): StylePatch 
 	const background = css.get('background-color') ?? css.get('background');
 	const fill = background && parseCssColor(background.split(/\s+/)[0] ?? '');
 	if (fill) patch.fill = { type: 'pattern', pattern: 'solid', fgColor: fill };
-	const h = H_ALIGN[css.get('text-align') ?? ''];
-	const v = V_ALIGN[css.get('vertical-align') ?? ''];
+	// Own alignment names only, so `text-align:constructor` is unknown.
+	const hName = css.get('text-align') ?? '';
+	const vName = css.get('vertical-align') ?? '';
+	const h = Object.hasOwn(H_ALIGN, hName) ? H_ALIGN[hName] : undefined;
+	const v = Object.hasOwn(V_ALIGN, vName) ? V_ALIGN[vName] : undefined;
 	if (h || v) patch.alignment = { ...(h ? { horizontal: h } : {}), ...(v ? { vertical: v } : {}) };
 	const numFmt = css.get('mso-number-format');
 	if (numFmt) patch.numFmt = decodeNumberFormat(numFmt);

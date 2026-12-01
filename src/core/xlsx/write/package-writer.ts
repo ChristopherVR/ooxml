@@ -28,6 +28,10 @@ const EXTENSION_TYPES: Record<string, string> = {
 	rels: CONTENT_TYPES.rels,
 };
 
+/** The type of a real extension; a name like `constructor` has none. */
+const extensionType = (ext: string): string | undefined =>
+	Object.hasOwn(EXTENSION_TYPES, ext) ? EXTENSION_TYPES[ext] : undefined;
+
 /** Relationships of one part, with id allocation that never reuses a kept id. */
 export class RelationshipSet {
 	readonly entries = new Map<string, RelationshipInput>();
@@ -153,12 +157,12 @@ export class PackageWriter {
 			const type =
 				this.types.get(name) ??
 				sourceDefaults?.get(ext) ??
-				EXTENSION_TYPES[ext] ??
+				extensionType(ext) ??
 				'application/octet-stream';
 			if (
 				!defaults.has(ext) &&
 				ext !== 'xml' &&
-				(sourceDefaults?.get(ext) === type || EXTENSION_TYPES[ext] === type)
+				(sourceDefaults?.get(ext) === type || extensionType(ext) === type)
 			) {
 				defaults.set(ext, type);
 				continue;

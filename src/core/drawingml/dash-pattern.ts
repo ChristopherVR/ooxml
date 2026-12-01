@@ -87,7 +87,8 @@ export function dashPatternUnits(
 		]);
 		return pattern.some((n) => n > 0) ? pattern : FALLBACK_CUSTOM_PATTERN;
 	}
-	return PRESET_PATTERNS[dashType];
+	// Own presets only: a file's `constructor` is an unknown dash, not an Object member.
+	return Object.hasOwn(PRESET_PATTERNS, dashType) ? PRESET_PATTERNS[dashType] : undefined;
 }
 
 /** Whether an `a:ln` dash token paints a dashed (not solid) line. */
