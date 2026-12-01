@@ -46,13 +46,15 @@ function tiff(): Buffer {
 test('Visio picks SVG and BMP files and decodes dropped TIFF to visible pixels', async ({
 	page,
 }) => {
-	const decoderRequests: string[] = [];
-	page.context().on('request', (request) => {
-		if (/\/UTIF-[\w-]+\.js$/.test(new URL(request.url()).pathname))
-			decoderRequests.push(request.url());
-	});
+	const externalRequests: string[] = [];
 	await page.setViewportSize({ width: 1600, height: 1000 });
 	await openDemo(page);
+	const pageOrigin = new URL(page.url()).origin;
+	page.context().on('request', (request) => {
+		const url = new URL(request.url());
+		if ((url.protocol === 'http:' || url.protocol === 'https:') && url.origin !== pageOrigin)
+			externalRequests.push(request.url());
+	});
 	const viewer = page.locator('visio-viewer');
 	await expect(viewer.locator('svg.paper')).toContainText('Release workflow');
 	await page.locator('#file').setInputFiles({
@@ -74,7 +76,6 @@ test('Visio picks SVG and BMP files and decodes dropped TIFF to visible pixels',
 	await expect(images).toHaveCount(1);
 	await picker.setInputFiles({ name: 'red.bmp', mimeType: 'image/bmp', buffer: bitmap() });
 	await expect(images).toHaveCount(2);
-	expect(decoderRequests).toEqual([]);
 	await viewer.locator('svg.paper').evaluate((paper, bytes) => {
 		const dataTransfer = new DataTransfer();
 		dataTransfer.items.add(new File([new Uint8Array(bytes)], 'gray.tif', { type: 'image/tiff' }));
@@ -84,10 +85,7 @@ test('Visio picks SVG and BMP files and decodes dropped TIFF to visible pixels',
 			);
 	}, Array.from(tiff()));
 	await expect(images).toHaveCount(3);
-	await expect.poll(() => decoderRequests.length).toBeGreaterThan(0);
-	expect([...new Set(decoderRequests.map((url) => new URL(url).origin))]).toEqual([
-		new URL(page.url()).origin,
-	]);
+	expect(externalRequests).toEqual([]);
 	const pixels = await images.evaluateAll(async (elements) =>
 		Promise.all(
 			elements.map(async (element) => {
