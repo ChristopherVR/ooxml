@@ -26,18 +26,48 @@ export interface SplitSheetData {
 }
 
 const ROOT = /^\uFEFF?(?:\s*<\?[^]*?\?>)?\s*<([A-Za-z_][\w.:-]*)((?:\s[^>]*)?)>/;
-const DECLARATION = /\sxmlns(?::([\w.-]+))?\s*=\s*(["'])(.*?)\2/g;
+/**
+ * One attribute of the root start tag whose value the DOM parser reads as written: no character
+ * or entity reference, no `<`, and no tab or line break (attribute value normalization turns those
+ * into spaces).
+ */
+const ROOT_ATTRIBUTE =
+	/\s+([A-Za-z_][\w.-]*(?::[A-Za-z_][\w.-]*)?)\s*=\s*(?:"([^"<&\t\r\n]*)"|'([^'<&\t\r\n]*)')/y;
 const OPEN = /<((?:[A-Za-z_][\w.-]*:)?)sheetData(?=[\s/>])/;
 const OPEN_G = /<((?:[A-Za-z_][\w.-]*:)?)sheetData(?=[\s/>])/g;
 
-/** The namespaces declared on the root element, or undefined when it cannot be read. */
+/**
+ * The namespaces declared on the root element, or undefined when it cannot be read the way the DOM
+ * parser reads it.
+ */
 function rootNamespaces(xml: string): LiteNamespaces | undefined {
 	const root = ROOT.exec(xml.slice(0, 8192));
 	if (!root) return undefined;
 	// No prototype: a prefix is read from the file, and `constructor` must not look declared.
 	const out: Record<string, string> = Object.create(null);
-	for (const match of (root[2] ?? '').matchAll(DECLARATION)) out[match[1] ?? ''] = match[3] ?? '';
-	return out;
+	// Attribute by attribute, so a value that only looks like a declaration (`a=" xmlns='...'"`)
+	// declares nothing, and a value the DOM parser would change (`ma&#105;n`), a duplicate name or
+	// anything else unreadable sends the part to the DOM parser instead of resolving no element.
+	// trimEnd, not a `\s*$` pattern: that retries from every space of a long run.
+	let attributes = (root[2] ?? '').trimEnd();
+	if (attributes.endsWith('/')) attributes = attributes.slice(0, -1).trimEnd();
+	const names = new Set<string>();
+	let at = 0;
+	ROOT_ATTRIBUTE.lastIndex = 0;
+	for (
+		let match = ROOT_ATTRIBUTE.exec(attributes);
+		match;
+		match = ROOT_ATTRIBUTE.exec(attributes)
+	) {
+		const name = match[1] ?? '';
+		if (names.has(name)) return undefined;
+		names.add(name);
+		const value = match[2] ?? match[3] ?? '';
+		if (name === 'xmlns') out[''] = value;
+		else if (name.startsWith('xmlns:')) out[name.slice(6)] = value;
+		at = ROOT_ATTRIBUTE.lastIndex;
+	}
+	return at === attributes.length ? out : undefined;
 }
 
 const SPECIAL = /<[!?]/g;
