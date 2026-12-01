@@ -1,3 +1,4 @@
+import { assertWholePresentation } from '../../core/core/runtime/slide-selection';
 import { ELEMENT_FIELD_KIND, SLIDE_FIELD_KIND } from '../../core/types';
 import type { PptxData, PptxElement, PptxSlide } from '../../core/types';
 import { encodeJsonValue } from './json-binary-codec';
@@ -27,12 +28,14 @@ const ELEMENT_FIELD_NAMES = Object.keys(ELEMENT_FIELD_KIND);
  * live in the model as base64 data URLs and are carried verbatim. Field
  * coverage is driven by the canonical inventories (`SLIDE_FIELD_KIND`,
  * `ELEMENT_FIELD_KIND`, `PRESENTATION_FIELD_KEYS`) so no model field is
- * silently dropped.
+ * silently dropped. Data from a load with `slideIndices` (`totalSlideCount`
+ * set) holds only some of the deck's slides, so it is refused.
  */
 export function buildPptxJsonDocument(
 	data: PptxData,
 	options: PptxJsonSerializeOptions = {},
 ): PptxJsonDocument {
+	assertWholePresentation(data, 'export');
 	const stats: JsonAssetAccumulator = { count: 0, totalBytes: 0 };
 
 	const source = data as unknown as Record<string, unknown>;

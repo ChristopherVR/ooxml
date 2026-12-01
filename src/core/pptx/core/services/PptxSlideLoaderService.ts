@@ -7,6 +7,8 @@
  *
  * @module PptxSlideLoaderService
  */
+import type JSZip from 'jszip';
+
 import { applyBackgroundFillToShapes } from '../core/builders/background-fill-shapes';
 import { readPartText, readPartXml } from '../core/runtime/load-part-reader';
 import { applyHiddenFlagFromRawXml } from '../core/builders/element-hidden-flag';
@@ -53,9 +55,7 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 	 */
 	public async loadSlides(params: PptxSlideLoaderParams): Promise<PptxSlide[]> {
 		const { onSlideLoaded } = params;
-		const presentation = params.presentationData['p:presentation'] as XmlObject | undefined;
-		const sldIdLst = presentation?.['p:sldIdLst'] as XmlObject | undefined;
-		const sldIds = this.toXmlObjectArray(sldIdLst?.['p:sldId']);
+		const sldIds = slideIdEntries(params.presentationData);
 
 		// No slides in this presentation
 		if (sldIds.length === 0) {
@@ -64,7 +64,7 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 		}
 
 		// Load the presentation-level relationship map (rId -> target path)
-		const relsMap = await this.loadPresentationSlideRels(params);
+		const relsMap = await loadPresentationSlideRels(params);
 
 		// Build ordered slide paths by mapping each slide ID's relationship to a file path
 		const orderedSlidePaths: string[] = [];
@@ -81,7 +81,7 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 
 		// Load each slide sequentially (order matters for theme override state)
 		const slides: PptxSlide[] = [];
-		for (let index = 0; index < sldIds.length; index++) {
+		for (const index of params.slidePositions ?? sldIds.keys()) {
 			const slide = await this.loadSingleSlide(params, at(sldIds, index), index, relsMap);
 			if (slide) {
 				slides.push(slide);
@@ -98,40 +98,6 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 			await this.enrichChartData(slides, params);
 		}
 		return slides;
-	}
-
-	/**
-	 * Load the presentation-level relationships XML and build a map
-	 * from relationship IDs to their target file paths.
-	 *
-	 * @param params - Loader params providing the zip archive and parser.
-	 * @returns Map of relationship ID to target path string.
-	 */
-	private async loadPresentationSlideRels(
-		params: PptxSlideLoaderParams,
-	): Promise<Map<string, string>> {
-		const relsData = await readPartXml(
-			params.zip,
-			params.parser,
-			'ppt/_rels/presentation.xml.rels',
-		);
-		if (!relsData) {
-			return new Map<string, string>();
-		}
-		const relationships = (relsData['Relationships'] as XmlObject | undefined)?.['Relationship'];
-		const relNodes = this.toXmlObjectArray(relationships);
-
-		const relsMap = new Map<string, string>();
-		for (const relNode of relNodes) {
-			const id = String(relNode['@_Id'] || '').trim();
-			const target = String(relNode['@_Target'] || '').trim();
-			if (id.length === 0 || target.length === 0) {
-				continue;
-			}
-			relsMap.set(id, target);
-		}
-
-		return relsMap;
 	}
 
 	/**
@@ -153,20 +119,11 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 		slideIndex: number,
 		relsMap: Map<string, string>,
 	): Promise<PptxSlide | undefined> {
-		const rId = String(slideIdNode['@_r:id'] || '').trim();
-		if (!rId) {
+		const part = slidePartOf(params.zip, slideIdNode, relsMap);
+		if (!part) {
 			return undefined;
 		}
-
-		const target = relsMap.get(rId);
-		if (!target) {
-			return undefined;
-		}
-
-		let path = target.startsWith('/') ? target.substring(1) : `ppt/${target}`;
-		if (!params.zip.file(path)) {
-			path = `ppt/${target}`;
-		}
+		const { rId, path } = part;
 
 		const slideXmlStr = await readPartText(params.zip, path);
 		if (!slideXmlStr) {
@@ -180,7 +137,7 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 		const slideId = String(slideIdNode['@_id'] || '').trim();
 		const sectionMeta = slideId ? params.sectionBySlideId.get(slideId) : undefined;
 
-		const slideRelsPath = `${path.replace('slides/', 'slides/_rels/')}.rels`;
+		const slideRelsPath = slidePartRelsPath(path);
 		await params.loadSlideRelationships(path, slideRelsPath);
 		const slideSynchronization = await loadSlideSynchronization({
 			zip: params.zip,
@@ -537,32 +494,103 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 			}
 		}
 	}
+}
 
-	/**
-	 * Normalize a value into an array of XmlObject entries.
-	 * Handles the common OOXML pattern where a single child is an object
-	 * but multiple children are an array.
-	 *
-	 * @param value - Raw XML value (object, array, or undefined).
-	 * @returns Array of XmlObject entries (may be empty).
-	 */
-	private toXmlObjectArray(value: unknown): XmlObject[] {
-		if (Array.isArray(value)) {
-			return value.filter((entry): entry is XmlObject => this.isXmlObject(entry));
+/** What resolving a slide part reads: the archive and its parsed presentation. */
+type SlidePartSource = Pick<PptxSlideLoaderParams, 'presentationData' | 'parser' | 'zip'>;
+
+/** The relationships part the loader reads for the slide part at `path`. */
+export function slidePartRelsPath(path: string): string {
+	return `${path.replace('slides/', 'slides/_rels/')}.rels`;
+}
+
+/** The `p:sldIdLst/p:sldId` entries, in deck order. */
+export function slideIdEntries(presentationData: XmlObject | null | undefined): XmlObject[] {
+	const presentation = presentationData?.['p:presentation'] as XmlObject | undefined;
+	const sldIdLst = presentation?.['p:sldIdLst'] as XmlObject | undefined;
+	return toXmlObjectArray(sldIdLst?.['p:sldId']);
+}
+
+/**
+ * The part paths of the slides at `positions` (zero-based, in `p:sldIdLst`), resolved as the
+ * loader resolves them; an entry without a relationship target is left out.
+ */
+export async function resolveSlidePartPaths(
+	source: SlidePartSource,
+	positions: readonly number[],
+): Promise<string[]> {
+	const sldIds = slideIdEntries(source.presentationData);
+	const relsMap = await loadPresentationSlideRels(source);
+	return positions.flatMap((position) => {
+		const part = slidePartOf(source.zip, at(sldIds, position), relsMap);
+		return part ? [part.path] : [];
+	});
+}
+
+/**
+ * Load the presentation-level relationships XML and build a map
+ * from relationship IDs to their target file paths.
+ */
+async function loadPresentationSlideRels(source: SlidePartSource): Promise<Map<string, string>> {
+	const relsData = await readPartXml(source.zip, source.parser, 'ppt/_rels/presentation.xml.rels');
+	if (!relsData) {
+		return new Map<string, string>();
+	}
+	const relationships = (relsData['Relationships'] as XmlObject | undefined)?.['Relationship'];
+	const relNodes = toXmlObjectArray(relationships);
+
+	const relsMap = new Map<string, string>();
+	for (const relNode of relNodes) {
+		const id = String(relNode['@_Id'] || '').trim();
+		const target = String(relNode['@_Target'] || '').trim();
+		if (id.length === 0 || target.length === 0) {
+			continue;
 		}
-		if (this.isXmlObject(value)) {
-			return [value];
-		}
-		return [];
+		relsMap.set(id, target);
 	}
 
-	/**
-	 * Type guard to check if a value is a non-null, non-array object (XmlObject).
-	 *
-	 * @param value - Value to check.
-	 * @returns `true` if the value is an XmlObject.
-	 */
-	private isXmlObject(value: unknown): value is XmlObject {
-		return typeof value === 'object' && value !== null && !Array.isArray(value);
+	return relsMap;
+}
+
+/** The relationship id and part path of one `p:sldId`, or `undefined` when it has no target. */
+function slidePartOf(
+	zip: JSZip,
+	slideIdNode: XmlObject,
+	relsMap: Map<string, string>,
+): { rId: string; path: string } | undefined {
+	const rId = String(slideIdNode['@_r:id'] || '').trim();
+	if (!rId) {
+		return undefined;
 	}
+
+	const target = relsMap.get(rId);
+	if (!target) {
+		return undefined;
+	}
+
+	let path = target.startsWith('/') ? target.substring(1) : `ppt/${target}`;
+	if (!zip.file(path)) {
+		path = `ppt/${target}`;
+	}
+	return { rId, path };
+}
+
+/**
+ * Normalize a value into an array of XmlObject entries.
+ * Handles the common OOXML pattern where a single child is an object
+ * but multiple children are an array.
+ */
+function toXmlObjectArray(value: unknown): XmlObject[] {
+	if (Array.isArray(value)) {
+		return value.filter((entry): entry is XmlObject => isXmlObject(entry));
+	}
+	if (isXmlObject(value)) {
+		return [value];
+	}
+	return [];
+}
+
+/** Type guard to check if a value is a non-null, non-array object (XmlObject). */
+function isXmlObject(value: unknown): value is XmlObject {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

@@ -11,8 +11,14 @@ import type { PptxData } from '../../core/types';
  * list to be updated whenever `PptxData` gains or loses a field, turning
  * "forgot to serialize a new presentation field" into a compile error
  * instead of silent JSON data loss.
+ *
+ * `totalSlideCount` is left out: it marks a load of selected slides, which
+ * {@link buildPptxJsonDocument} refuses, and a document counts its own slides.
  */
-export const PRESENTATION_FIELD_KEYS: Record<keyof Omit<PptxData, 'slides'>, true> = {
+export const PRESENTATION_FIELD_KEYS: Record<
+	keyof Omit<PptxData, 'slides' | 'totalSlideCount'>,
+	true
+> = {
 	width: true,
 	height: true,
 	widthEmu: true,

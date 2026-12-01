@@ -72,5 +72,9 @@ export function createPictureWorker(signal: AbortSignal) {
 			return { ...result, source };
 		},
 		close,
+		/** Closed by `close()`, or by a timeout, abort or worker error, after which `send` rejects. */
+		get closed() {
+			return closed;
+		},
 	};
 }

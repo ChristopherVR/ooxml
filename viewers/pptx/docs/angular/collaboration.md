@@ -424,6 +424,57 @@ and `connectedCount` as signals, plus `connect()`, `retry()`, `disconnect()`, `b
 the full set of lower-level collaboration building blocks (`LocalPresencePublisher`,
 `createWebsocketBundle`/`createWebrtcBundle`, `WriteBackScheduler`).
 
+To draw a slide straight from a file, such as a file card or a list thumbnail, call `loadSlideThumbnail(bytes, { slideIndex })` (exported from the package root with its `LoadedSlideThumbnail` and `LoadSlideThumbnailOptions` types). It parses only that slide and the layout, master and theme it uses, resolves its pictures and registers the deck's embedded fonts as the viewer does, and resolves to the inputs above plus `slideCount` and `dispose()`, which releases the parsed file and its fonts. `limits` and `allowExternalImages` are passed to the load; a deck without that slide rejects with a `RangeError`.
+
+For many small cards, pass `ppi` to cap picture resolution: each picture is resampled off the main thread, one at a time across all thumbnails loading at once, to at most that many pixels per inch of its displayed size on the slide, measured as Compress Pictures measures it (the pixels behind the visible, uncropped region), so a large photo is not decoded at full size. Pictures already within it, tiles, SVG and anything that is not a PNG or JPEG the browser can decode keep their original bytes, nothing is upscaled, and `dispose()` revokes the resampled copies. A card `w` CSS px wide of a slide `W` inches wide, at device pixel ratio `d`, needs about `w * d / W` ppi: a 320 px card of a 13.33 in slide at DPR 2 needs 48. Without `ppi` the original pictures are drawn.
+
+```ts
+import { Component, effect, input, signal } from '@angular/core';
+import { loadSlideThumbnail, SlideThumbnailComponent } from 'pptx-angular-viewer';
+import type { LoadedSlideThumbnail } from 'pptx-angular-viewer';
+
+@Component({
+	selector: 'app-file-card',
+	standalone: true,
+	imports: [SlideThumbnailComponent],
+	template: `
+		@if (thumb(); as t) {
+			<pptx-slide-thumbnail
+				[slide]="t.slide"
+				[templateElements]="t.templateElements"
+				[canvasSize]="t.canvasSize"
+				[mediaDataUrls]="t.mediaDataUrls"
+				[headerFooter]="t.headerFooter"
+				[customProperties]="t.customProperties"
+				[firstSlideNumber]="t.firstSlideNumber"
+				[theme]="t.theme"
+				[tableStyleMap]="t.tableStyleMap"
+				[previewWidth]="160"
+			/>
+		}
+	`,
+})
+export class FileCardComponent {
+	readonly bytes = input.required<Uint8Array>();
+	readonly thumb = signal<LoadedSlideThumbnail | undefined>(undefined);
+
+	constructor() {
+		effect((onCleanup) => {
+			let current = true;
+			const loading = loadSlideThumbnail(this.bytes(), { slideIndex: 0 });
+			loading.then((loaded) => current && this.thumb.set(loaded)).catch(() => {});
+			onCleanup(() => {
+				current = false;
+				this.thumb.set(undefined);
+				loading.then((loaded) => loaded.dispose()).catch(() => {});
+			});
+		});
+	}
+}
+```
+
+Only the latest file's thumbnail is shown: the card is cleared when `bytes` changes, a load that finishes after a newer one is not shown, and each load is disposed when it is replaced or the card goes away. A file that cannot be read shows no thumbnail.
+
 ## Server side
 
 With the default `websocket` transport you need a running `y-websocket`-compatible relay reachable

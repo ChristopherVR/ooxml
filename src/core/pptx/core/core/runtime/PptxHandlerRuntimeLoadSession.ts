@@ -17,9 +17,15 @@ import {
 } from '../load-limits';
 import type { PptxLoadLimits } from '../load-limits';
 import type { PptxHandlerLoadOptions } from '../types';
+import {
+	resolveSlidePartPaths,
+	slideIdEntries,
+	slidePartRelsPath,
+} from '../../services/PptxSlideLoaderService';
 import { rememberSlideBackgroundOrigin } from './authored-slide-background';
 import { enrichBulletPictureImages } from './bullet-picture-image-enrichment';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeEmbeddedFonts';
+import { selectSlidePositions } from './slide-selection';
 
 /**
  * Per-embedding size cap for eager OLE payload extraction. Embeddings larger
@@ -323,11 +329,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.customXmlParts = parts;
 	}
 
-	protected async loadPresentationState(): Promise<{
+	protected async loadPresentationState(slideIndices?: readonly number[]): Promise<{
 		width: number;
 		height: number;
 		notesWidthEmu: number;
 		notesHeightEmu: number;
+		slideCount: number;
 		sectionBySlideId: Map<string, { sectionId: string; sectionName: string }>;
 		orderedSections: PptxSection[];
 	}> {
@@ -345,14 +352,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// their Transitional equivalents (covering all 50+ call sites).
 		this.detectAndSetStrictConformance(this.presentationData!);
 
-		// `maxSlides`: counted from p:sldIdLst before themes, masters or any slide are parsed.
-		const slideIds = (
-			(this.presentationData?.['p:presentation'] as XmlObject | undefined)?.['p:sldIdLst'] as
-				| XmlObject
-				| undefined
-		)?.['p:sldId'];
+		const slideCount = slideIdEntries(this.presentationData).length;
+		this.selectedSlidePositions = slideIndices && selectSlidePositions(slideIndices, slideCount);
+		// `maxSlides`: counted from p:sldIdLst (the selected slides only, with `slideIndices`)
+		// before themes, masters or any slide are parsed.
 		assertPptxSlideCountWithinLimits(
-			Array.isArray(slideIds) ? slideIds.length : slideIds ? 1 : 0,
+			this.selectedSlidePositions?.length ?? slideCount,
 			this.loadLimits,
 		);
 
@@ -383,9 +388,39 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			height,
 			notesWidthEmu,
 			notesHeightEmu,
+			slideCount,
 			sectionBySlideId,
 			orderedSections,
 		};
+	}
+
+	/**
+	 * The slide layouts and masters the selected slides are drawn from, so a load with
+	 * `slideIndices` parses only those; `undefined` on a load of the whole deck (every part).
+	 */
+	protected async selectedTemplateParts(): Promise<ReadonlySet<string> | undefined> {
+		if (!this.selectedSlidePositions || !this.presentationData) {
+			return undefined;
+		}
+		const parts = new Set<string>();
+		const slidePaths = await resolveSlidePartPaths(
+			{ presentationData: this.presentationData, parser: this.parser, zip: this.zip },
+			this.selectedSlidePositions,
+		);
+		for (const slidePath of slidePaths) {
+			await this.loadSlideRelationships(slidePath, slidePartRelsPath(slidePath));
+			const layoutPath = this.findLayoutPathForSlide(slidePath);
+			if (!layoutPath) {
+				continue;
+			}
+			parts.add(layoutPath);
+			await this.loadPartRelationships(layoutPath);
+			const masterPath = this.findMasterPathForLayoutBase(layoutPath);
+			if (masterPath) {
+				parts.add(masterPath);
+			}
+		}
+		return parts;
 	}
 
 	/**
@@ -501,6 +536,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 
 		return this.slideLoaderService.loadSlides({
 			onSlideLoaded,
+			slidePositions: this.selectedSlidePositions,
 			presentationData: this.presentationData,
 			parser: this.parser,
 			zip: this.zip,

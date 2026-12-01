@@ -99,6 +99,7 @@ const data = await handler.load(buffer, {
 | `maxUncompressedBytes`     | `500 MiB` | 总解压预算，超出该值或 65,536 个条目时抛出 `ZipBombError`。                                                   |
 | `eagerDecodeEmbeddedFonts` | `false`   | 加载时解码所有嵌入字体变体并省略解码失败的变体，而非首次访问时解码。                                          |
 | `eagerDecodeImages`        | `false`   | 加载时立即解码嵌入图片，而非延迟解码。                                                                        |
+| `slideIndices`             | -         | 只解析这些幻灯片（从零开始，按演示文稿顺序），见[加载所选幻灯片](#load-selected-slides)。                     |
 
 ### 加载限制 {#load-limits}
 
@@ -122,6 +123,18 @@ try {
 ```
 
 不是正有限数的值，或大于 65,536 的 `maxEntries`，会在任何工作开始前抛出 `RangeError`。幻灯片或形状限制使加载停止时，处理器会释放已解析的内容，之后仍可释放或加载其他演示文稿。
+
+### 加载所选幻灯片 {#load-selected-slides}
+
+只绘制一张幻灯片的宿主（例如文件卡片缩略图）可以跳过演示文稿的其余部分。`slideIndices` 按从零开始的位置指定要解析的幻灯片；加载时只读取 `ppt/presentation.xml`、主题、这些幻灯片所用的母版和版式以及这些幻灯片本身：
+
+```ts
+const data = await handler.load(buffer, { slideIndices: [0] });
+data.slides; // 只有第 1 张幻灯片；演示文稿没有幻灯片时为 []
+data.totalSlideCount; // 演示文稿的幻灯片总数
+```
+
+`slides` 按演示文稿顺序包含所选幻灯片，每张一次；不对应任何幻灯片的索引会被忽略。每张幻灯片保留其在演示文稿中的位置：`id`、`slideId`、`slideNumber`（第 7 张幻灯片上的幻灯片编号字段仍显示 7）、节和备注。`slideMasters` 和 `layoutOptions` 只列出这些幻灯片所用的母版和版式，且不含只有“视图 > 幻灯片母版”才需要的内容：每个母版和版式的 `elements`、`backgroundColor`、`backgroundImage` 和 `backgroundImageProperties` 均为 undefined（幻灯片本身已带有继承的形状和背景）。不读取 `tags`。使用 `limits` 时，`maxSlides` 和 `maxShapes` 只计入所选幻灯片，因此可以对更大的演示文稿进行选择性加载。这样的处理器只持有部分演示文稿，所以 `save()`、`saveEncrypted()` 和 `exportSlides()` 会拒绝；以其数据写出整个演示文稿的方法也都会拒绝：JSON 导出、PDF 导出（`exportPptxPdf`）、`PptxMarkdownConverter` 和 `SvgExporter.exportAll`，否则会丢失其余幻灯片，或按所选幻灯片在 `slides` 中的位置为其编号、链接和命名。`SvgExporter.exportSlide` 仍可绘制其中一张幻灯片。要编辑、保存或导出，请不带 `slideIndices` 重新加载。`pptx-viewer-json` 文档总是整体导入。
 
 ## 版式模板图片 {#layout-template-images}
 

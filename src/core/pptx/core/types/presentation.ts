@@ -731,6 +731,13 @@ export interface PptxData {
 	 */
 	firstSlideNumber?: number | undefined;
 	/**
+	 * The number of slides in the deck (`p:sldIdLst` entries). Set only by a load with
+	 * `PptxHandlerLoadOptions.slideIndices`, whose `slides` hold just the selected slides, so the
+	 * writers of a whole presentation (JSON, PDF, Markdown, `SvgExporter.exportAll`) reject data
+	 * that has it.
+	 */
+	totalSlideCount?: number | undefined;
+	/**
 	 * Presentation-level default text style (`p:defaultTextStyle`): the
 	 * last-resort paragraph/run-property fallback for every shape (placeholder
 	 * or not) whose local and inherited cascade leaves a field undefined.

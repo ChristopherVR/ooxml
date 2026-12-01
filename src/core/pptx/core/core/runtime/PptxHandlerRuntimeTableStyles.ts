@@ -9,6 +9,7 @@ import type {
 } from '../../types';
 import { xmlChild } from '../../utils/xml-access';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeState';
+import { selectedSlidesError } from './slide-selection';
 import { parseTableStyleBorders } from './table-style-border-parse';
 import {
 	deriveTableStyleAccentKey,
@@ -51,12 +52,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 * Hosts with a rendering backend override this method, and an override
 	 * replaces this body entirely, so they are unaffected by the throw.
 	 *
-	 * @throws {Error} when `options.format` is `png` or `pdf`.
+	 * @throws {Error} when `options.format` is `png` or `pdf`, or when this handler loaded
+	 * selected slides (`slideIndices`), whose positions are not the deck's slide indices.
 	 */
 	async exportSlides(
 		slides: PptxSlide[],
 		options: PptxExportOptions,
 	): Promise<Map<number, Uint8Array>> {
+		if (this.selectedSlidePositions) throw selectedSlidesError('export');
 		const targetIndices = this.resolveExportIndices(slides, options);
 
 		if (options.format !== 'svg') {

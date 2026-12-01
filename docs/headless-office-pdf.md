@@ -33,7 +33,7 @@ The workbook's print settings control paper size, orientation, margins, scale, f
 
 ## PowerPoint options
 
-`slides` accepts `'all'`, an inclusive `{ from, to }` range, or an array of zero-based indices. Set `includeHidden: true` to include hidden slides. `layout` accepts `'slides'`, `'notes'`, or `{ handouts: 1 | 2 | 3 | 4 | 6 | 9 }`.
+`slides` accepts `'all'`, an inclusive `{ from, to }` range, or an array of zero-based indices. Set `includeHidden: true` to include hidden slides. Pass the data of a full load: data from a load with `slideIndices` is rejected, so select slides here instead. `layout` accepts `'slides'`, `'notes'`, or `{ handouts: 1 | 2 | 3 | 4 | 6 | 9 }`.
 
 Node and the viewer share slide selection, the slide renderer, page assembly, bookmarks, link annotations and PDF writing. Node provides each scene from the presentation model. The viewer provides measured text, paths, images, and rasterized effects from the mounted slide. The core renderer paints text, geometry, and images for both inputs. Web, mail and telephone links and explicit jumps to included slides can appear on shapes and text ranges.
 

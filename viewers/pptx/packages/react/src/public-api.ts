@@ -60,6 +60,9 @@ export type { ExternalContentBarProps } from './viewer/components/ExternalConten
 export type { ViewerExternalContentBar } from 'ooxml-ui/pptx';
 export { SlideThumbnail } from './viewer/components/SlideThumbnail';
 export type { SlideThumbnailProps } from './viewer/components/SlideThumbnail';
+// One call from a file's bytes to a `SlideThumbnail`'s props, parsing only that slide.
+export { loadSlideThumbnail } from 'ooxml-ui/pptx';
+export type { LoadedSlideThumbnail, LoadSlideThumbnailOptions } from 'ooxml-ui/pptx';
 export { useViewerBuildingBlocks } from './viewer/hooks/useViewerBuildingBlocks';
 export type {
 	UseViewerBuildingBlocksInput,

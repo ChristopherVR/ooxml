@@ -1456,6 +1456,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       deck is reopened (the canvas does not resolve the slide background onto it); no gradient
       presets, direction gallery or per-stop brightness; the picture fill has no tile offsets,
       scale, alignment or mirror fields.
+- [ ] **P2** A slide background picture's crop (`a:srcRect`) and tile (`a:tile`) are drawn only
+      by React (`SlideBackgroundImageLayer`, with the shared picture fit and tiling styles); Vue,
+      Svelte, Angular and vanilla stretch the whole picture over the slide
+      (`getSlideBackgroundStyle`).
 - [x] **P1** Save as PDF writes vector pages at the slide size: shapes, gradients, pictures, inline
       SVG charts and selectable text with the deck's embedded fonts subset in; hidden slides are
       left out unless Options > Advanced > Save as PDF includes them; effects PDF cannot express

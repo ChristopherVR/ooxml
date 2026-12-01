@@ -1,4 +1,5 @@
 import type { PptxData, PptxHeaderFooter, PptxCoreProperties, PptxAppProperties } from '../core';
+import { assertWholePresentation } from '../core/core/runtime/slide-selection';
 import { ConversionOptions, DocumentConverter } from './base';
 import type { FileSystemAdapter } from './base';
 import { ChartElementProcessor } from './elements/ChartElementProcessor';
@@ -128,6 +129,9 @@ export class PptxMarkdownConverter extends DocumentConverter<PptxData> {
 	 * @returns The complete Markdown string.
 	 */
 	public async convert(source: PptxData): Promise<string> {
+		// The front matter's slide count and `slideRange` count the deck, which a load with
+		// slideIndices holds only part of.
+		assertWholePresentation(source, 'convert');
 		this.totalSlides = source.slides.length;
 		const { start, end } = this.resolveRange(source.slides.length);
 		const selectedSlides = source.slides.slice(start - 1, end);

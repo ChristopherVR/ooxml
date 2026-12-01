@@ -52,6 +52,31 @@ import type { PptxLoadLimits } from './load-limits';
 export interface PptxHandlerLoadOptions {
 	eagerDecodeImages?: boolean | undefined;
 	/**
+	 * Parse only these slides: zero-based positions in `p:sldIdLst` (deck order), as
+	 * `PptxExportOptions.slideIndices` names slides. For a host that draws a few slides, such as a
+	 * file thumbnail, without parsing the rest of the deck. Omitted, every slide is parsed.
+	 *
+	 * `slides` then holds the selected slides in deck order, each once; an index that names no
+	 * slide (negative, fractional or past the last) is ignored, so `[0]` on an empty deck gives
+	 * no slides. Each slide keeps its deck identity: `id`, `slideId`, `slideNumber` (so a slide
+	 * number field on slide 7 still shows 7), section and notes. `totalSlideCount` gives the deck's
+	 * slide count. Only the slide masters and layouts the selected slides use are parsed, so
+	 * `slideMasters` holds just those masters, each with just those `layouts`, and `layoutOptions`
+	 * just those layouts. What only View > Slide Master uses is left out: each master's and
+	 * layout's `elements`, `backgroundColor`, `backgroundImage` and `backgroundImageProperties`
+	 * stay undefined (the slides carry their inherited shapes and background). `tags` are not read
+	 * (finding them reads every relationships part of the package). `onSlideLoaded` reports each
+	 * selected slide with its deck position as `index` and the deck's slide count as `total`.
+	 *
+	 * Such a handler holds part of the deck, so its `save()`, `saveEncrypted()` and `exportSlides()`
+	 * reject, and so do the writers of a whole presentation given its data: the JSON document,
+	 * `exportPptxPdf`, `PptxMarkdownConverter` and `SvgExporter.exportAll` (each would drop the
+	 * other slides or number the selected ones by position). `SvgExporter.exportSlide` draws one
+	 * of its slides. Applies to `.pptx` packages:
+	 * a `pptx-viewer-json` document is imported whole.
+	 */
+	slideIndices?: readonly number[] | undefined;
+	/**
 	 * When `false` (default), embedded font variants are returned without
 	 * decompressing or de-obfuscating their parts: each variant's `dataUrl`,
 	 * `format` and `rawFontData` are decoded on first read or on

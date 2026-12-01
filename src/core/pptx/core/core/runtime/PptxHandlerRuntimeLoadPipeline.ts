@@ -74,15 +74,23 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// Slide masters and their layouts get the same treatment: View >
 		// Slide Master renders `PptxSlideMaster.elements` /
 		// `PptxSlideLayout.elements` directly, and until these were populated
-		// the Slides tab was a bare background in all five bindings.
-		await this.enrichSlideMasterElements(slideMasters);
+		// the Slides tab was a bare background in all five bindings. A load of selected slides
+		// cannot show or save that view, and a master's own shape tree resolves its placeholders
+		// through layouts the selection skips, so it leaves those fields undefined. The deck-wide
+		// data below reads the deck's theme, not the last parsed part's master.
+		if (!this.selectedSlidePositions) {
+			await this.enrichSlideMasterElements(slideMasters);
+		}
+		this.applyMasterThemeState(undefined);
 		const themeVariants = await loadThemeVariants(
 			this.zip,
 			(xml) => this.parser.parse(xml) as XmlObject,
 			this.rawSlideWidthEmu,
 		);
 		this.loadedThemeVariants = themeVariants;
-		const tags = await this.parseTags();
+		// Tags are found by reading every relationships part of the package, which grows with the
+		// deck, and nothing draws them, so a load of selected slides leaves them out.
+		const tags = this.selectedSlidePositions ? [] : await this.parseTags();
 		const customProperties = await this.parseCustomProperties();
 		const coreProperties = await this.parseCoreProperties();
 		const appProperties = await this.parseAppProperties();
@@ -337,6 +345,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	}
 
 	private async loadInitializedSession({
+		slideIndices,
 		onSlidesParsed,
 		onSlideLoaded,
 	}: PptxHandlerLoadOptions): Promise<PptxData> {
@@ -344,8 +353,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		this.detectDigitalSignatureParts();
 		await this.verifySignedPackage();
 		await this.parseCustomXmlParts();
-		const presentationState = await this.loadPresentationState();
-		const slideMasters = await this.parseSlideMasters();
+		const presentationState = await this.loadPresentationState(slideIndices);
+		const slideMasters = await this.parseSlideMasters(await this.selectedTemplateParts());
 		await this.enrichSlideMastersWithTxStyles(slideMasters);
 		const { width, height, sectionBySlideId } = presentationState;
 		const theme = onSlideLoaded ? this.buildThemeObject() : undefined;
@@ -366,10 +375,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const embeddedFontList = parseEmbeddedFontList(this.presentationData);
 		const embeddedFonts = await this.getEmbeddedFonts(embeddedFontList);
 		onSlidesParsed?.({ slides: slidesWithWarnings, embeddedFonts });
-		return this.buildLoadData(presentationState, slidesWithWarnings, slideMasters, {
+		const data = await this.buildLoadData(presentationState, slidesWithWarnings, slideMasters, {
 			list: embeddedFontList,
 			fonts: embeddedFonts,
 		});
+		if (this.selectedSlidePositions) {
+			data.totalSlideCount = presentationState.slideCount;
+		}
+		return data;
 	}
 
 	/**

@@ -73,6 +73,10 @@ export type {
 	PptxAiBridge,
 } from './viewer';
 
+// One call from a file's bytes to a `SlideThumbnail`'s props, parsing only that slide.
+export { loadSlideThumbnail } from 'ooxml-ui/pptx';
+export type { LoadedSlideThumbnail, LoadSlideThumbnailOptions } from 'ooxml-ui/pptx';
+
 // ── Shared API types ──
 export { createImageElementFromFile } from 'ooxml-ui/pptx';
 export type { ListConversionScope } from 'ooxml-ui/pptx';

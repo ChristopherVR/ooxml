@@ -10,6 +10,8 @@ import type { ViewerBuildingBlocksOptions } from 'pptx-vue-viewer';
 import { onMounted, ref, shallowRef, watchEffect } from 'vue';
 
 import { mountBuildingBlocksPanel } from '../../shared/building-blocks-panel';
+import { hostFileThumbnailSlide } from '../../shared/host-file-thumbnail';
+import HostFileThumbnail from './HostFileThumbnail.vue';
 
 import 'pptx-vue-viewer/styles';
 
@@ -23,6 +25,7 @@ const canEdit = ref(false);
 const collaboration = shallowRef<unknown>(undefined);
 const panel = ref<HTMLElement | null>(null);
 const failure = ref('');
+const fileThumbnailSlide = hostFileThumbnailSlide();
 const blocks = useViewerBuildingBlocks(() => ({
 	content: content.value,
 	canEdit: canEdit.value,
@@ -70,6 +73,11 @@ onMounted(async () => {
 		<div style="width: 200px; overflow: auto">
 			<BuildingBlocksSlidesPane :blocks="blocks" />
 		</div>
+		<HostFileThumbnail
+			v-if="content && fileThumbnailSlide !== undefined"
+			:content="content"
+			:slide-index="fileThumbnailSlide"
+		/>
 		<div style="flex: 1; position: relative">
 			<BuildingBlocksCanvas :blocks="blocks" />
 		</div>

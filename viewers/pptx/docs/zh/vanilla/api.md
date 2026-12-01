@@ -115,6 +115,34 @@ function drawStrip(strip: HTMLElement, paneOptions: SlidesPaneOptions): void {
 
 返回的元素持有渲染订阅：其中的图表会在图片取色结果返回时重绘，所用的监听器由整个文档共享。在替换或移除该元素之前，请将它（或它的任一祖先元素）传给 `disposePptxRenderStage`（由包根入口导出），如上面的 `drawStrip` 所示；否则旧图表会一直保持订阅，直到下一次取色。该调用是幂等的，不会移除任何 DOM。你用 `renderSlideStage` 自行绘制的舞台同样如此。
 
+要直接从文件绘制一张幻灯片（例如文件卡片或列表缩略图），调用 `loadSlideThumbnail(bytes, { slideIndex })`（与 `LoadedSlideThumbnail`、`LoadSlideThumbnailOptions` 类型一起从包根入口导出）。它只解析该幻灯片及其所用的版式、母版和主题，像查看器一样解析其中的图片并注册演示文稿的嵌入字体，并解析为上述选项，外加 `slideCount` 和 `dispose()`（释放已解析的文件及其字体）。`limits` 和 `allowExternalImages` 会传给加载；演示文稿中没有该幻灯片时以 `RangeError` 拒绝。
+
+要绘制许多小卡片时，传入 `ppi` 限制图片分辨率：每张图片在主线程之外重新采样，同时加载的所有缩略图的图片逐张处理，使其在幻灯片上显示尺寸的每英寸像素数不超过该值，计算方式与“压缩图片”相同（按可见的、未裁剪区域背后的像素计算），因此大照片不会以完整尺寸解码。已在该值以内的图片、平铺图片、SVG 以及浏览器无法解码的非 PNG 或 JPEG 图片保留原始字节，图片不会被放大，`dispose()` 会撤销重新采样的副本。宽 `W` 英寸的幻灯片在设备像素比 `d` 下绘制为宽 `w` CSS px 的卡片时，大约需要 `w * d / W` ppi：13.33 英寸幻灯片的 320 px 卡片在 DPR 2 下需要 48。不传 `ppi` 时绘制原始图片。
+
+```ts
+import { loadSlideThumbnail, renderSlideThumbnail } from 'pptx-vanilla-viewer';
+
+const thumb = await loadSlideThumbnail(bytes, { slideIndex: 0 });
+card.replaceChildren(
+	renderSlideThumbnail({
+		document,
+		slide: thumb.slide,
+		templateElements: thumb.templateElements,
+		canvasSize: thumb.canvasSize,
+		mediaDataUrls: thumb.mediaDataUrls,
+		headerFooter: thumb.headerFooter,
+		customProperties: thumb.customProperties,
+		firstSlideNumber: thumb.firstSlideNumber,
+		colorScheme: thumb.theme?.colorScheme,
+		fontScheme: thumb.theme?.fontScheme,
+		formatScheme: thumb.theme?.formatScheme,
+		tableStyleMap: thumb.tableStyleMap,
+		previewWidth: 160,
+	}),
+);
+// When the card goes away: disposePptxRenderStage(card) and thumb.dispose().
+```
+
 ## 加载 {#loading}
 
 | 方法                     | 签名                                                         | 说明                                                               |

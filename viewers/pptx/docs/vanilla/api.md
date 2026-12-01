@@ -179,6 +179,34 @@ remove it, as `drawStrip` above does; otherwise the old chart stays subscribed u
 sample. The call is idempotent and removes no DOM. The same applies to a stage you draw yourself
 with `renderSlideStage`.
 
+To draw a slide straight from a file, such as a file card or a list thumbnail, call `loadSlideThumbnail(bytes, { slideIndex })` (exported from the package root with its `LoadedSlideThumbnail` and `LoadSlideThumbnailOptions` types). It parses only that slide and the layout, master and theme it uses, resolves its pictures and registers the deck's embedded fonts as the viewer does, and resolves to the options above plus `slideCount` and `dispose()`, which releases the parsed file and its fonts. `limits` and `allowExternalImages` are passed to the load; a deck without that slide rejects with a `RangeError`.
+
+For many small cards, pass `ppi` to cap picture resolution: each picture is resampled off the main thread, one at a time across all thumbnails loading at once, to at most that many pixels per inch of its displayed size on the slide, measured as Compress Pictures measures it (the pixels behind the visible, uncropped region), so a large photo is not decoded at full size. Pictures already within it, tiles, SVG and anything that is not a PNG or JPEG the browser can decode keep their original bytes, nothing is upscaled, and `dispose()` revokes the resampled copies. A card `w` CSS px wide of a slide `W` inches wide, at device pixel ratio `d`, needs about `w * d / W` ppi: a 320 px card of a 13.33 in slide at DPR 2 needs 48. Without `ppi` the original pictures are drawn.
+
+```ts
+import { loadSlideThumbnail, renderSlideThumbnail } from 'pptx-vanilla-viewer';
+
+const thumb = await loadSlideThumbnail(bytes, { slideIndex: 0 });
+card.replaceChildren(
+	renderSlideThumbnail({
+		document,
+		slide: thumb.slide,
+		templateElements: thumb.templateElements,
+		canvasSize: thumb.canvasSize,
+		mediaDataUrls: thumb.mediaDataUrls,
+		headerFooter: thumb.headerFooter,
+		customProperties: thumb.customProperties,
+		firstSlideNumber: thumb.firstSlideNumber,
+		colorScheme: thumb.theme?.colorScheme,
+		fontScheme: thumb.theme?.fontScheme,
+		formatScheme: thumb.theme?.formatScheme,
+		tableStyleMap: thumb.tableStyleMap,
+		previewWidth: 160,
+	}),
+);
+// When the card goes away: disposePptxRenderStage(card) and thumb.dispose().
+```
+
 ## Loading {#loading}
 
 | Method                   | Signature                                                    | Description                                                                                              |

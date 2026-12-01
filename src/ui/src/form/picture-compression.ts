@@ -32,14 +32,32 @@ export function contextFor(width: number, height: number): OffscreenCanvasRender
 	return context;
 }
 
+/**
+ * The factor, at most 1, that leaves a `pixels`-sized picture with no more than `ppi` pixels per
+ * inch of its displayed size (`width` and `height` in CSS px, 96 per inch): the source pixels
+ * behind the region the crop leaves visible are what is measured, so a cropped picture keeps
+ * more of them. Never upscales.
+ */
+export function pictureResampleScale(
+	pixels: { width: number; height: number },
+	{ width, height, ppi, crop }: Pick<PictureCompression, 'width' | 'height' | 'ppi' | 'crop'>,
+): number {
+	const [left, top, right, bottom] = crop;
+	const visibleX = Math.max(0.01, 1 - left - right);
+	const visibleY = Math.max(0.01, 1 - top - bottom);
+	const xScale = (width * ppi) / (96 * pixels.width * visibleX);
+	const yScale = (height * ppi) / (96 * pixels.height * visibleY);
+	if (!Number.isFinite(xScale) || !Number.isFinite(yScale))
+		throw new Error('Invalid picture frame');
+	return Math.min(1, Math.max(0, xScale, yScale));
+}
+
 /** Crop in source pixels and downsample to the target resolution without upscaling. */
 export async function compressRaster(
 	{ bitmap, source }: OpenPicture,
 	options: PictureCompression,
 ): Promise<{ kind: 'compressed'; image: Blob; deletedCrop: boolean }> {
 	const [left, top, right, bottom] = options.crop;
-	const visibleX = Math.max(0.01, 1 - left - right);
-	const visibleY = Math.max(0.01, 1 - top - bottom);
 	const deletedCrop =
 		options.deleteCrop &&
 		options.crop.every((edge) => edge >= 0) &&
@@ -50,11 +68,7 @@ export async function compressRaster(
 	const y = deletedCrop ? top * bitmap.height : 0;
 	const width = deletedCrop ? (1 - left - right) * bitmap.width : bitmap.width;
 	const height = deletedCrop ? (1 - top - bottom) * bitmap.height : bitmap.height;
-	const xScale = (options.width * options.ppi) / (96 * bitmap.width * visibleX);
-	const yScale = (options.height * options.ppi) / (96 * bitmap.height * visibleY);
-	if (!Number.isFinite(xScale) || !Number.isFinite(yScale))
-		throw new Error('Invalid picture frame');
-	const scale = Math.min(1, Math.max(0, xScale, yScale));
+	const scale = pictureResampleScale(bitmap, options);
 	const outputWidth = Math.max(1, Math.round(width * scale));
 	const outputHeight = Math.max(1, Math.round(height * scale));
 	const context = contextFor(outputWidth, outputHeight);

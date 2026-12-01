@@ -9,6 +9,7 @@
  */
 
 import type { ChartPptxElement, PptxElement } from '../core/types/elements';
+import { assertWholePresentation } from '../core/core/runtime/slide-selection';
 import type { PptxSlide, PptxData } from '../core/types/presentation';
 import type { TextSegment, TextStyle } from '../core/types/text';
 import { POWERPOINT_SINGLE_LINE_PITCH } from '../core/utils/powerpoint-baseline';
@@ -866,11 +867,14 @@ export class SvgExporter {
 	/**
 	 * Export all (or selected) slides to SVG XML strings.
 	 *
-	 * @param data    - The fully parsed PPTX data.
+	 * @param data    - The fully parsed PPTX data. Data from a load with `slideIndices` is
+	 *                  rejected, since `options.slideIndices` names deck positions; draw its
+	 *                  slides with {@link SvgExporter.exportSlide}.
 	 * @param options - Optional export settings.
 	 * @returns An array of SVG strings (one per exported slide).
 	 */
 	static exportAll(data: PptxData, options?: SvgExportOptions): string[] {
+		assertWholePresentation(data, 'export');
 		const results: string[] = [];
 		const includeHidden = options?.includeHidden ?? false;
 

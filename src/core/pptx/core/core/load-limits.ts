@@ -24,14 +24,18 @@ export interface PptxLoadLimits {
 	maxUncompressedBytes?: number;
 	/** Largest number of ZIP entries (default and ceiling 65,536). */
 	maxEntries?: number;
-	/** Largest number of slides listed in `ppt/presentation.xml` (default: no limit). */
+	/**
+	 * Largest number of slides listed in `ppt/presentation.xml` (default: no limit). With
+	 * `slideIndices`, it bounds the slides selected for parsing instead, so a selected load of a
+	 * larger deck succeeds.
+	 */
 	maxSlides?: number;
 	/**
-	 * Largest number of elements authored on the slides, summed over the deck
-	 * (shapes, pictures, connectors, tables, charts, groups and every element
-	 * inside a group, at any depth). Elements inherited from the layout or
-	 * master (ids prefixed `layout-` or `master-`) are not counted, in a
-	 * `.pptx` package or a `pptx-viewer-json` document alike (default: no limit).
+	 * Largest number of elements authored on the slides, summed over the deck, or over the
+	 * selected slides with `slideIndices` (shapes, pictures, connectors, tables, charts, groups
+	 * and every element inside a group, at any depth). Elements inherited from the layout or
+	 * master (ids prefixed `layout-` or `master-`) are not counted, in a `.pptx` package or a
+	 * `pptx-viewer-json` document alike (default: no limit).
 	 */
 	maxShapes?: number;
 }
