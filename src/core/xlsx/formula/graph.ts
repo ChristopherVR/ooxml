@@ -1,5 +1,5 @@
 // Static dependency extraction: which areas each formula reads (graph-index.ts indexes them).
-import type { CellRange } from '../address';
+import { type CellRange, MAX_COL, MAX_ROW } from '../address';
 import type { CellError } from '../model';
 import { FormulaError, type FormulaAst } from './ast';
 import type { EvalHost } from './context';
@@ -82,6 +82,51 @@ const push = (c: DepContext, area: Area): void => {
 	(c.dynamic > 0 ? c.dynamicDeps : c.deps).push(area);
 };
 
+/**
+ * An argument the evaluator reads past its literal range, as the area it reads: SUMIF and
+ * AVERAGEIF resize a short sum_range from its top-left cell to the criteria range's shape
+ * (functions/criteria.ts shapedMatrices), LOOKUP reads result_vector at the position matched in
+ * lookup_vector (functions/lookup.ts lookup). `areas[i]` holds what argument i registered.
+ */
+function resizedArea(name: string, areas: readonly (Area[] | undefined)[]): Area | undefined {
+	const one = (i: number): Area | undefined => (areas[i]?.length === 1 ? areas[i]?.[0] : undefined);
+	const size = (a: Area) => ({
+		rows: a.range.end.row - a.range.start.row + 1,
+		cols: a.range.end.col - a.range.start.col + 1,
+	});
+	const read = (from: Area, rows: number, cols: number): Area | undefined => {
+		const own = size(from);
+		if (rows <= own.rows && cols <= own.cols) return undefined;
+		const { row, col } = from.range.start;
+		return {
+			sheet: from.sheet,
+			range: {
+				start: { row, col },
+				end: {
+					row: Math.min(MAX_ROW, row + Math.max(rows, own.rows) - 1),
+					col: Math.min(MAX_COL, col + Math.max(cols, own.cols) - 1),
+				},
+			},
+		};
+	};
+	if (name === 'SUMIF' || name === 'AVERAGEIF') {
+		const range = one(0);
+		const sum = one(2);
+		if (!range || !sum) return undefined;
+		const { rows, cols } = size(range);
+		return read(sum, rows, cols);
+	}
+	if (name === 'LOOKUP') {
+		const keys = one(1);
+		const result = one(2);
+		if (!keys || !result) return undefined;
+		const k = size(keys);
+		const n = k.cols === 1 ? k.rows : k.cols;
+		return size(result).cols === 1 ? read(result, n, 1) : read(result, 1, n);
+	}
+	return undefined;
+}
+
 /** The bounding box, per sheet, of areas (what `:` between computed references can span). */
 function spans(areas: readonly Area[]): Area[] {
 	const boxes = new Map<number, Area>();
@@ -148,13 +193,22 @@ function visit(node: FormulaAst, c: DepContext): void {
 			if (node.name === 'SUBTOTAL' || node.name === 'AGGREGATE') c.filterDependent = true;
 			if ((!spec || !configured) && !isLocalOrDefined(node.rawName, c)) c.unsupported = true;
 			const reference = spec !== undefined && REFERENCE_ARGUMENT.has(node.name);
+			const areas: (Area[] | undefined)[] = [];
 			node.args.forEach((arg, i) => {
 				if (reference && i === 0) {
 					c.dynamic++;
 					visit(arg, c);
 					c.dynamic--;
+				} else if (c.dynamic === 0 && (arg.type === 'ref' || arg.type === 'structured')) {
+					const start = c.deps.length;
+					visit(arg, c);
+					areas[i] = c.deps.slice(start);
 				} else visit(arg, c);
 			});
+			// Only the matched part of the resized area is read: a dynamic precedent drives
+			// incremental recalculation without adding a static cycle (see FormulaNode.dynamicDeps).
+			const resized = spec ? resizedArea(node.name, areas) : undefined;
+			if (resized) c.dynamicDeps.push(resized);
 			return;
 		}
 		case 'invoke':
