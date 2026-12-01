@@ -37,10 +37,13 @@ const FRAME_SHIM = Symbol.for('ooxml.test.frame-shim');
  * only one a test faked and never advanced. Fake timers still replace this shim while installed
  * (`window` is the global in Vitest's jsdom environment).
  */
-function installFrameShim(): void {
-	const win = window as Window & { [FRAME_SHIM]?: true };
-	if (win[FRAME_SHIM] || !navigator.userAgent.includes('jsdom')) {
-		return;
+function installFrameShim(): (() => void) | undefined {
+	const win = window as Window & { [FRAME_SHIM]?: () => void };
+	if (win[FRAME_SHIM]) {
+		return win[FRAME_SHIM];
+	}
+	if (!navigator.userAgent.includes('jsdom')) {
+		return undefined;
 	}
 	const timers = new Map<number, ReturnType<typeof setTimeout>>();
 	let lastId = 0;
@@ -59,7 +62,14 @@ function installFrameShim(): void {
 		clearTimeout(timers.get(id));
 		timers.delete(id);
 	};
-	win[FRAME_SHIM] = true;
+	const clearPendingFrames = () => {
+		for (const handle of timers.values()) {
+			clearTimeout(handle);
+		}
+		timers.clear();
+	};
+	win[FRAME_SHIM] = clearPendingFrames;
+	return clearPendingFrames;
 }
 
 /** Install the tracking for the current test file; call it from a setup file. */
@@ -67,7 +77,7 @@ export function installDomHygiene(): void {
 	if (typeof document === 'undefined' || typeof window === 'undefined') {
 		return;
 	}
-	installFrameShim();
+	const clearPendingFrames = installFrameShim();
 	// Keyed by listener so a lookup stays cheap however many listeners a file registers.
 	const live = new Map<EventListenerOrEventListenerObject, Entry[]>();
 	const matches = (entry: Entry, target: EventTarget, type: string, capture: boolean) =>
@@ -117,6 +127,7 @@ export function installDomHygiene(): void {
 		});
 	}
 	afterAll(() => {
+		clearPendingFrames?.();
 		for (const undo of restore) {
 			undo();
 		}

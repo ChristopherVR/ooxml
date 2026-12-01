@@ -28,9 +28,15 @@ let armed = false;
 let scheduled = false;
 
 /** Place every marked paragraph under `root` on the baseline of the font it now paints with. */
-export function settleBaselines(root: ParentNode = document): number {
+export function settleBaselines(root?: ParentNode): number {
+	const target = root ?? (typeof document !== 'undefined' ? document : undefined);
+	if (!target) {
+		return 0;
+	}
 	let remaining = 0;
-	for (const element of root.querySelectorAll<HTMLElement>(`[style*="${BASELINE_PENDING_VAR}"]`)) {
+	for (const element of target.querySelectorAll<HTMLElement>(
+		`[style*="${BASELINE_PENDING_VAR}"]`,
+	)) {
 		const input = decodePendingBaseline(element.style.getPropertyValue(BASELINE_PENDING_VAR));
 		const resolved = input ? resolveParagraphBaseline(input) : undefined;
 		if (!resolved) {
@@ -59,6 +65,9 @@ function schedule(): void {
 	scheduled = true;
 	const run = () => {
 		scheduled = false;
+		if (typeof document === 'undefined') {
+			return;
+		}
 		settleBaselines();
 	};
 	if (typeof requestAnimationFrame === 'function') {

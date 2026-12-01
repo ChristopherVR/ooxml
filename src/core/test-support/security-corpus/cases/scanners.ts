@@ -9,6 +9,7 @@ import { compressPackagePictures } from '../../../opc/compress-pictures';
 import { readDeclaredFonts } from '../../../opc/declared-fonts';
 import { PresentationBuilder } from '../../../pptx/core/builders/sdk';
 import { PptxHandler } from '../../../pptx/core/PptxHandler';
+import { SvgExporter } from '../../../pptx/converter/SvgExporter';
 import { visioBackgroundFieldShapes } from '../../../visio/background-fields';
 import { demoDocument } from '../../../visio/ui/demo-document';
 import { createMemoryCubeProvider } from '../../../xlsx/formula/cube-memory';
@@ -187,5 +188,32 @@ export const cases: readonly SecurityCase[] = [
 			return { rewritten: result.report.rewritten.length };
 		},
 		expected: { rewritten: 0 },
+	},
+	{
+		name: 'SVG export parses malformed CSS gradient strings in linear time',
+		limits: { ms: 1_500, heapMb: 128 },
+		run() {
+			const tabs = '\t'.repeat(80_000);
+			const gradients = [
+				`linear-gradient(${tabs}x`,
+				`radial-gradient(${tabs}x`,
+				`linear-gradient(a${tabs}, b${tabs})`,
+			];
+			const svgs = gradients.map((backgroundGradient, index) =>
+				SvgExporter.exportSlide(
+					{
+						id: `s${index}`,
+						rId: `rId${index + 1}`,
+						slideNumber: index + 1,
+						elements: [],
+						backgroundGradient,
+					},
+					960,
+					540,
+				),
+			);
+			return { valid: svgs.every((svg) => svg.startsWith('<svg') && svg.endsWith('</svg>')) };
+		},
+		expected: { valid: true },
 	},
 ];

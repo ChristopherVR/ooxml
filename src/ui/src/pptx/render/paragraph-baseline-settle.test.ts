@@ -153,4 +153,13 @@ describe('settleBaselines', () => {
 		expect(settleBaselines(root)).toBe(0);
 		expect(broken.style.getPropertyValue(BASELINE_PENDING_VAR)).toBe('');
 	});
+
+	it('returns 0 without throwing when document is unavailable after teardown', () => {
+		vi.stubGlobal('document', undefined);
+		try {
+			expect(settleBaselines()).toBe(0);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
 });

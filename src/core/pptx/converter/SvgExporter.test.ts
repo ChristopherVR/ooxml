@@ -830,4 +830,23 @@ describe('svgExporter', () => {
 		expect(svg).toContain('<line');
 		expect(svg).toContain('>Title</tspan>');
 	});
+
+	it('parses CSS linear and radial gradients including rgba stops', () => {
+		const linearSlide = makeSlide({
+			backgroundGradient: 'linear-gradient(90deg, rgba(255, 0, 0, 0.5) 0%, #0000ff 100%)',
+		});
+		const linearSvg = SvgExporter.exportSlide(linearSlide, 960, 540);
+		assertValidSvgStructure(linearSvg);
+		expect(linearSvg).toContain('<linearGradient');
+		expect(linearSvg).toContain('rgba(255, 0, 0, 0.5)');
+		expect(linearSvg).toContain('#0000ff');
+
+		const radialSlide = makeSlide({
+			backgroundGradient: 'radial-gradient(circle, #ff0000 0%, #00ff00 50%, #0000ff 100%)',
+		});
+		const radialSvg = SvgExporter.exportSlide(radialSlide, 960, 540);
+		assertValidSvgStructure(radialSvg);
+		expect(radialSvg).toContain('<radialGradient');
+		expect(radialSvg).toContain('#00ff00');
+	});
 });

@@ -169,6 +169,51 @@ function registerGradient(
 	return `url(#${id})`;
 }
 
+function splitTopLevelCommas(input: string): string[] {
+	const parts: string[] = [];
+	let depth = 0;
+	let start = 0;
+	for (let i = 0; i < input.length; i++) {
+		const ch = input.charCodeAt(i);
+		if (ch === 40 /* ( */) {
+			depth += 1;
+		} else if (ch === 41 /* ) */ && depth > 0) {
+			depth -= 1;
+		} else if (ch === 44 /* , */ && depth === 0) {
+			parts.push(input.slice(start, i).trim());
+			start = i + 1;
+		}
+	}
+	parts.push(input.slice(start).trim());
+	return parts;
+}
+
+function parseGradientStop(
+	part: string,
+	index: number,
+	total: number,
+): { color: string; position: number } | undefined {
+	let color = part;
+	let position = (index / Math.max(1, total - 1)) * 100;
+	if (part.endsWith('%')) {
+		let wsEnd = part.length - 1;
+		while (wsEnd > 0 && !/\s/.test(part[wsEnd - 1]!)) {
+			wsEnd -= 1;
+		}
+		if (wsEnd > 0) {
+			const token = part.slice(wsEnd, -1);
+			if (/^-?\d+(?:\.\d+)?$/.test(token)) {
+				const leading = part.slice(0, wsEnd).trim();
+				if (leading) {
+					color = leading;
+					position = Number(token);
+				}
+			}
+		}
+	}
+	return color && Number.isFinite(position) ? { color, position } : undefined;
+}
+
 function parseCssGradientSpec(css: string):
 	| {
 			type: 'linear' | 'radial';
@@ -176,25 +221,45 @@ function parseCssGradientSpec(css: string):
 			stops: Array<{ color: string; position: number }>;
 	  }
 	| undefined {
-	const linear = /^linear-gradient\(\s*(?:(-?\d+(?:\.\d+)?)deg\s*,\s*)?(.+)\)$/i.exec(css.trim());
-	const radial = !linear
-		? /^radial-gradient\(\s*(?:[^,]+,\s*)?(.+)\)$/i.exec(css.trim())
-		: undefined;
-	const body = linear?.[2] ?? radial?.[1];
-	if (!body) return undefined;
-	const parts = body.split(/,(?![^(]*\))/).map((p) => p.trim());
+	const trimmed = css.trim();
+	if (!trimmed.endsWith(')')) return undefined;
+	const lower = trimmed.toLowerCase();
+	let type: 'linear' | 'radial';
+	let inner: string;
+	if (lower.startsWith('linear-gradient(')) {
+		type = 'linear';
+		inner = trimmed.slice('linear-gradient('.length, -1).trim();
+	} else if (lower.startsWith('radial-gradient(')) {
+		type = 'radial';
+		inner = trimmed.slice('radial-gradient('.length, -1).trim();
+	} else {
+		return undefined;
+	}
+	if (!inner) return undefined;
+
+	const rawParts = splitTopLevelCommas(inner);
+	let cssDeg = 180;
+	let stopParts = rawParts;
+	if (type === 'linear' && rawParts.length > 0 && /^-?\d+(?:\.\d+)?deg$/i.test(rawParts[0]!)) {
+		cssDeg = Number(rawParts[0]!.slice(0, -3));
+		stopParts = rawParts.slice(1);
+	} else if (
+		type === 'radial' &&
+		rawParts.length >= 3 &&
+		/^(?:circle|ellipse|closest-|farthest-|at\b)/i.test(rawParts[0]!)
+	) {
+		stopParts = rawParts.slice(1);
+	}
+
 	const stops: Array<{ color: string; position: number }> = [];
-	for (let i = 0; i < parts.length; i++) {
-		const m = /^(.+?)\s+(-?\d+(?:\.\d+)?)%$/u.exec(parts[i]!);
-		const color = m ? m[1]!.trim() : parts[i]!;
-		const position = m ? Number(m[2]) : (i / Math.max(1, parts.length - 1)) * 100;
-		if (color && Number.isFinite(position)) stops.push({ color, position });
+	for (let i = 0; i < stopParts.length; i++) {
+		const stop = parseGradientStop(stopParts[i]!, i, stopParts.length);
+		if (stop) stops.push(stop);
 	}
 	if (stops.length < 2) return undefined;
-	if (linear) {
+	if (type === 'linear') {
 		// CSS linear-gradient angle: 0deg = bottom-to-top, 90deg = left-to-right;
 		// OOXML linear gradient angle: 0deg = left-to-right, 90deg = top-to-bottom.
-		const cssDeg = linear[1] !== undefined ? Number(linear[1]) : 180;
 		const ooxmlAngle = (((cssDeg - 90) % 360) + 360) % 360;
 		return { type: 'linear', angle: ooxmlAngle, stops };
 	}

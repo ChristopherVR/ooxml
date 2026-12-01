@@ -44,7 +44,7 @@ Open product and shared-layer gaps are tracked in one place: the
 - **Chart and SmartArt remaining families:**
   - Classic/ChartEx remaining gaps (object-tree fallbacks, geographic/Pareto creation, ChartEx
     secondary axes and per-element text styling, native acceptance for pie-of-pie/horizontal-bar/XY
-    combo cases) — tracked in [parity-checklist.md](parity-checklist.md).
+    combo cases), tracked in [parity-checklist.md](parity-checklist.md).
   - SmartArt layout placement fidelity and 3D pixel comparison (the writer admits 52 of 230 measured
     Office diagrams and matches Office within 1% in 27 of them).
 - **Performance:** remaining per-product load, save, PDF export and UI scroll/render optimizations
