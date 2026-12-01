@@ -309,12 +309,6 @@ describe('custom-list sort: cost', () => {
 		const started = performance.now();
 		sortRows(sheetOf(wb), R(`A1:A${rows}`), [{ col: 0, customList: items }], false);
 		const elapsed = performance.now() - started;
-		console.info(
-			'custom-list sort of %d rows by %d items: %d ms',
-			rows,
-			items.length,
-			Math.round(elapsed),
-		);
 		const sorted = column(wb, 0, rows) as string[];
 		const position = new Map(items.map((item, i) => [item, i]));
 		const ranks = sorted.map((v) => position.get(v) ?? Infinity);
