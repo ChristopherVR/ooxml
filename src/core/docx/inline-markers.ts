@@ -13,9 +13,12 @@ const POSITION_MARKERS = ['bookmarkStart', 'bookmarkEnd', 'proofErr', 'permStart
 export const isPositionMarker = (element: XmlElement): boolean =>
 	POSITION_MARKERS.some((name) => named(element, name));
 
-/** Smart tags and inline custom XML only annotate their runs (see inline-annotations.ts). */
+/** Source wrappers carried around their runs when a paragraph is edited. */
 export const isAnnotationWrapper = (element: XmlElement): boolean =>
-	named(element, 'smartTag') || named(element, 'customXml');
+	named(element, 'smartTag') ||
+	named(element, 'customXml') ||
+	named(element, 'dir') ||
+	named(element, 'bdo');
 
 /** A marker, the number of the paragraph's runs before it, and the container it was read in. */
 export interface InlineMarker {

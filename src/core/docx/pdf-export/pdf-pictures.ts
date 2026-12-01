@@ -1,11 +1,14 @@
 /**
  * Pictures for the Word PDF export: JPEG bytes go into the file as they are (no re-encoding,
- * original resolution); PNG is decoded to its samples and alpha. Other formats go through a
- * decoder the host supplies, or are left out and reported. Charts, drawing shapes and text boxes
- * go to `drawings` (`pdf-drawings.ts`). DOM-free.
+ * original resolution). Eligible PNGs keep their compressed scanlines; other PNGs, GIF first
+ * frames and baseline BMP/TIFF pictures decode into pixels. Metafiles and drawing shapes go
+ * through `pdf-drawings.ts`. Remaining pictures use the host decoder or are reported. DOM-free.
  */
 import { RASTER_IMAGE_LIMITS } from '../../drawingml/index';
-import { isEmfPicture } from '../../drawingml/image-content-type';
+import { decodeGifFirstFrame } from '../../drawingml/gif-decode';
+import { inspectRasterImageStructure } from '../../drawingml/raster-image';
+import { decodeBaselineTiff, decodeBmp } from '../../drawingml/windows-raster';
+import { opaquePngStream } from '../../drawingml/png-stream';
 import type { LayoutObject } from '../layout/index';
 import { drawBlurredSilhouette } from '../../pdf/write/pdf-blur-mask';
 import { WASHOUT_LUMINANCE } from '../picture-watermark';
@@ -111,13 +114,12 @@ export class DocxPdfPictures {
 			}
 			if (!picture.partName || this.#resources.has(picture.partName)) continue;
 			const bytes = this.#bytes(picture.partName);
-			const metafile =
-				bytes &&
-				isEmfPicture(picture.partName, picture.contentType) &&
-				(await this.drawings?.prepareMetafile(picture.partName, bytes));
+			const metafile = bytes && (await this.drawings?.prepareMetafile(picture.partName, bytes));
 			this.#resources.set(
 				picture.partName,
-				bytes && !metafile ? await this.decode(bytes, picture.contentType) : null,
+				bytes && !metafile
+					? await this.decode(bytes, picture.contentType, !isWashout(picture.pictureFill))
+					: null,
 			);
 		}
 	}
@@ -127,13 +129,37 @@ export class DocxPdfPictures {
 		return this.#resources.get(partName) ?? undefined;
 	}
 
-	/** Reads picture bytes as an image resource: JPEG as it is, PNG decoded, others by the host. */
-	async decode(bytes: Uint8Array, contentType: string): Promise<PdfImageResource | null> {
+	/** Builds an image resource using the encoded bytes, built-in decoders or the host. */
+	async decode(
+		bytes: Uint8Array,
+		contentType: string,
+		preserveOpaquePng = false,
+	): Promise<PdfImageResource | null> {
 		const image = pdfPictureResource(bytes, {
 			allowLarge: true,
+			...(preserveOpaquePng ? { opaquePng: opaquePngStream } : {}),
 			downsampled: () => this.report.note('Large PNG pictures were downsampled for PDF export.'),
 		});
 		if (image) return image;
+		if (bytes.length <= RASTER_IMAGE_LIMITS.maxImageBytes) {
+			const raster = decodeBmp(bytes) ?? decodeBaselineTiff(bytes);
+			if (raster) return { width: raster.width, height: raster.height, data: raster.rgb };
+		}
+		if (
+			bytes.length <= RASTER_IMAGE_LIMITS.maxImageBytes &&
+			bytes[0] === 0x47 &&
+			bytes[1] === 0x49 &&
+			bytes[2] === 0x46
+		) {
+			try {
+				if (inspectRasterImageStructure(bytes, RASTER_IMAGE_LIMITS).mimeType === 'image/gif') {
+					const gif = decodeGifFirstFrame(bytes);
+					if (gif) return fromRgba(gif) ?? null;
+				}
+			} catch {
+				// Leave unsupported or oversized input for the host's decoder, if it has one.
+			}
+		}
 		const decoded = await this.decoder?.(bytes, contentType);
 		return (decoded && fromRgba(decoded)) ?? null;
 	}
@@ -152,7 +178,7 @@ export class DocxPdfPictures {
 			if (this.drawings) this.drawings.draw(page, picture, x, y);
 			else
 				this.report.omitted(
-					picture.chart.shape ? 'shape' : 'chart',
+					picture.chart.equation ? 'equation' : picture.chart.shape ? 'shape' : 'chart',
 					'Charts and drawing shapes are not exported to PDF without a drawing painter.',
 				);
 			return;

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { layoutSections } from './page-flow';
 import { createFakeMeasurer } from './measure';
-import type { LayoutTableRow } from './input';
+import type { LayoutParagraph, LayoutTableRow } from './input';
 import type { LayoutTableBox } from './result';
 
 const measurer = { widthOf: (text: string) => text.length * 5, lineHeightOf: () => 20 };
 function row(id: string, isHeader: boolean, text = id): LayoutTableRow {
 	return { isHeader, cells: [{ paragraphs: [{ kind: 'paragraph', id, runs: [{ text }] }] }] };
 }
-function paginate(rows: LayoutTableRow[]) {
+function paginate(rows: LayoutTableRow[], before: LayoutParagraph[] = []) {
 	return layoutSections(
 		{
 			sections: [
@@ -21,7 +21,7 @@ function paginate(rows: LayoutTableRow[]) {
 						marginBottomPx: 0,
 						marginLeftPx: 0,
 					},
-					blocks: [{ kind: 'table', id: 'table', rows }],
+					blocks: [...before, { kind: 'table', id: 'table', rows }],
 				},
 			],
 		},
@@ -43,6 +43,74 @@ const repeatedIds = (rows: LayoutTableRow[]) =>
 	);
 
 describe('Word table header pagination', () => {
+	it('starts a floating table on the page a stand-alone break at the bottom opens', () => {
+		const data = {
+			sections: [
+				{
+					page: {
+						widthPx: 200,
+						heightPx: 60,
+						marginTopPx: 0,
+						marginRightPx: 0,
+						marginBottomPx: 0,
+						marginLeftPx: 0,
+					},
+					blocks: [
+						{ kind: 'paragraph', id: 'filler', runs: [{ text: 'a\nb\nc' }] },
+						{ kind: 'paragraph', id: 'break', runs: [{ text: '', breakAfter: 'page' }] },
+						{
+							kind: 'table',
+							id: 'table',
+							floating: {
+								relativeFromH: 'column',
+								relativeFromV: 'paragraph',
+								offsetXPx: 0,
+								offsetYPx: 0,
+								distance: { topPx: 0, rightPx: 0, bottomPx: 0, leftPx: 0 },
+							},
+							rows: ['a', 'b', 'c', 'd'].map((id) => row(id, false)),
+						},
+					],
+				},
+			],
+		} satisfies import('./input').LayoutDocumentInput;
+		const { pages } = layoutSections(data, measurer);
+		expect(pages.map((page) => page.columns[0]?.blocks.map((block) => block.blockId))).toEqual([
+			['filler'],
+			['table'],
+			['table'],
+		]);
+	});
+	it('starts an oversized all-header table on the next page and treats its rows as ordinary rows', () => {
+		const { pages } = paginate(
+			['a', 'b', 'c', 'd'].map((id) => row(id, true)),
+			[{ kind: 'paragraph', id: 'before', runs: [{ text: 'Before' }] }],
+		);
+		expect(pages.map((page) => page.columns[0]?.blocks.map((block) => block.blockId))).toEqual([
+			['before'],
+			['table'],
+			['table'],
+		]);
+		expect(
+			pages
+				.flatMap((page) => page.columns[0]?.blocks ?? [])
+				.flatMap((block) => (block.kind === 'table' ? block.rows.map((row) => row.repeated) : [])),
+		).toEqual([false, false, false, false]);
+	});
+
+	it('moves a table onto a new page when its first cell starts with pageBreakBefore', () => {
+		const first = row('a', false);
+		first.cells[0]!.paragraphs[0]!.pageBreakBefore = true;
+		const { pages } = paginate(
+			[first, row('b', false)],
+			[{ kind: 'paragraph', id: 'before', runs: [{ text: 'Before' }] }],
+		);
+		expect(pages.map((page) => page.columns[0]?.blocks.map((block) => block.blockId))).toEqual([
+			['before'],
+			['table'],
+		]);
+	});
+
 	it('repeats only the initial contiguous header group', () => {
 		expect(
 			repeatedIds([
@@ -115,9 +183,13 @@ describe('table flow progress', () => {
 		);
 		expect(body).toHaveLength(1);
 		expect(body[0]!.lines[0]!.fragments.map((fragment) => fragment.text).join('')).toBe('body');
-		expect(result.approximations).toContain(
-			'A table row cannot fit a line in an empty page/column and was placed without splitting.',
-		);
+		expect(result.pages).toHaveLength(2);
+		const continuation = result.pages[1]?.columns[0]?.blocks[0];
+		expect(continuation).toMatchObject({
+			kind: 'table',
+			heightPx: 20,
+			rows: [{ repeated: false }],
+		});
 	});
 	it('reports and preserves an oversized splittable row when no line fits an empty column', () => {
 		const result = layoutSections(

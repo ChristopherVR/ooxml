@@ -7,7 +7,7 @@
  */
 import type { PdfFontSet } from './pdf-embedded-font';
 import { PdfVectorPage, type PdfImageResource } from './pdf-vector';
-import { pathEnds, parsePath, type PathSegment } from './pdf-path';
+import { pathEnds, pathOperators, parsePath, type PathSegment } from './pdf-path';
 import { paintPdfImage, paintPdfPath } from './pdf-drawing';
 import { drawSvgText, type SvgFontFamilyMapper } from './pdf-svg-text';
 import { gradientPaint, isGradient, pathBounds, type GradientPaint } from './pdf-svg-gradient';
@@ -22,6 +22,7 @@ import {
 	parseColor,
 	parseTransform,
 	PdfFallback,
+	resolveCurrentColor,
 	urlId,
 	type Rgba,
 } from './pdf-svg-style';
@@ -165,10 +166,7 @@ class Converter {
 		if (wrap) {
 			this.page.save();
 			for (const matrix of transforms) this.page.concat(matrix);
-			if (clip) {
-				this.page.rect(clip[0], clip[1], clip[2], clip[3]);
-				this.page.op('W n');
-			}
+			clip?.();
 		}
 		// A blurred shadow group is drawn as its soft silhouette; a drop shadow goes beneath.
 		const painted = soft
@@ -256,35 +254,53 @@ class Converter {
 		);
 		return Math.max(0, radius * 2);
 	}
-	#clip(element: Element): [number, number, number, number] | undefined {
+	#clip(element: Element): (() => void) | undefined {
 		const id = urlId(element.getAttribute('clip-path'));
 		if (!id) return undefined;
 		const target = this.#byId(id);
 		const shapes = target ? childElements(target) : [];
-		const rect = shapes[0];
+		const shape = shapes[0];
 		if (
 			target?.localName !== 'clipPath' ||
+			target.getAttribute('clipPathUnits') === 'objectBoundingBox' ||
+			target.hasAttribute('transform') ||
 			shapes.length !== 1 ||
-			rect?.localName !== 'rect' ||
-			rect.hasAttribute('transform')
+			!shape ||
+			shape.hasAttribute('transform')
 		)
 			throw new PdfFallback('clip path');
-		return [
-			number(rect.getAttribute('x')),
-			number(rect.getAttribute('y')),
-			number(rect.getAttribute('width')),
-			number(rect.getAttribute('height')),
-		];
+		if (shape.localName === 'rect')
+			return () => {
+				this.page.rect(
+					number(shape.getAttribute('x')),
+					number(shape.getAttribute('y')),
+					number(shape.getAttribute('width')),
+					number(shape.getAttribute('height')),
+				);
+				this.page.op('W n');
+			};
+		const path = shape.localName === 'path' && parsePath(shape.getAttribute('d') ?? '');
+		if (!path || !path.length) throw new PdfFallback('clip path');
+		return () => {
+			for (const operator of pathOperators(path)) this.page.op(operator);
+			this.page.op(shape.getAttribute('clip-rule') === 'evenodd' ? 'W* n' : 'W n');
+		};
 	}
 	#path(element: Element, d: string, alpha: number): void {
 		const segments = parsePath(d);
 		if (!segments) throw new PdfFallback('path data');
 		if (!segments.length) return;
 		const bounds = pathBounds(segments);
-		const painted = this.#paint(element.getAttribute('fill') ?? '#000000', bounds, true);
+		const painted = this.#paint(
+			resolveCurrentColor(element, element.getAttribute('fill') ?? '#000000'),
+			bounds,
+			true,
+		);
 		const gradient = painted && 'shading' in painted ? painted : undefined;
 		const fill = gradient ? { r: 0, g: 0, b: 0, a: gradient.opacity } : (painted as Rgba | null);
-		const flat = this.#paint(element.getAttribute('stroke')) as Rgba | null;
+		const flat = this.#paint(
+			resolveCurrentColor(element, element.getAttribute('stroke')),
+		) as Rgba | null;
 		// A glow is a halo: the shape's own colour, stroked wide.
 		const stroke = this.#glow !== undefined ? (fill ?? flat) : flat;
 		const fillOpacity = number(element.getAttribute('fill-opacity'), 1);

@@ -5,6 +5,7 @@ import { SOFT_HYPHEN } from '../../text/hyphenation';
 import { adaptDocumentModel } from './adapter';
 import type { LayoutParagraph, LayoutRun } from './input';
 import { layoutDocumentModel } from './layout';
+import { layoutSections } from './page-flow';
 import type { TextMeasurer } from './measure';
 import { layoutParagraph } from './paragraph-layout';
 import { at } from './test-helpers';
@@ -45,6 +46,43 @@ async function buildDocx(
 }
 
 describe('automatic hyphenation in layoutParagraph', () => {
+	it.each([false, true])(
+		'flows the full word to the next page when track-bottom hyphenation is suppressed (%s)',
+		(suppress) => {
+			const { pages } = layoutSections(
+				{
+					sections: [
+						{
+							page: {
+								widthPx: 100,
+								heightPx: 20,
+								marginTopPx: 0,
+								marginBottomPx: 0,
+								marginLeftPx: 0,
+								marginRightPx: 0,
+							},
+							...(suppress ? { suppressTrackBottomHyphenation: true } : {}),
+							blocks: [
+								paragraph([{ text: 'See formatting' }], {
+									widowControl: false,
+									hyphenation: { zoneTwips: twips(0) },
+								}),
+							],
+						},
+					],
+				},
+				measurer,
+			);
+			expect(
+				pages.flatMap((page) =>
+					page.columns[0]?.blocks.flatMap((block) =>
+						block.kind === 'paragraph' ? block.lines.map((line) => lineText(line.fragments)) : [],
+					),
+				),
+			).toEqual(suppress ? ['See', 'formatting'] : ['See for-', 'matting']);
+		},
+	);
+
 	it('leaves layout unchanged when autoHyphenation is off', () => {
 		const input = paragraph([{ text: 'See formatting' }]);
 		expect(allLines(input, 100)).toEqual(['See', 'formatting']);

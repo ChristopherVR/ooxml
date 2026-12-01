@@ -5,11 +5,13 @@ import { readMailMergeSettings } from './mail-merge/settings';
 import { declaredEntrySize, openZip } from '../opc/zip-limits';
 import { inspectPackageSignatures } from '../opc/signature/package';
 import { resolveDocxLimits } from './package-limits';
+import { PasswordRequiredError } from '../crypto/errors';
+import { twips } from './units';
 import type { ZipLimits } from '../opc/zip-limits';
 import type { Block, DocumentModel, DocxLoadOptions, LoadedDocument } from './model';
-import { parseTwips } from './simple-types';
+import { parseSignedTwips, parseTwips } from './simple-types';
 import { parseEmbeddedFonts, parseFontTable } from './font-table';
-import { resolvePartPath } from '../opc/index';
+import { relationshipsPartFor, resolvePartPath } from '../opc/index';
 import { buildXml, children, first, getW, parseXml, type XmlDocument } from './xml';
 import { remember, saveDocx } from './save';
 import { sourceBookmarkEnds } from './bookmarks';
@@ -28,18 +30,24 @@ import { parsePageBackground } from './page-background';
 import { parseRunStyleCatalog } from './character-styles';
 import { readLatentStyles } from './latent-styles';
 import { parseTableStyleCatalog } from './table-styles';
-import { parseTheme, parseColorSchemeMapping, parseColorSchemeMappingFromRoot } from './theme';
+import { parseTheme, parseColorSchemeMappingFromRoot } from './theme';
 import { readWordThemeMedia } from './theme-media';
+const STRICT_WORD_NS = 'http://purl.oclc.org/ooxml/wordprocessingml/main';
 
-const px = (twips: string | undefined, fallback: number): number =>
-	twips === undefined ? fallback : (Number(twips) * 96) / 1440;
+const px = (value: string | undefined, fallback: number): number => {
+	const measure = parseSignedTwips(value);
+	return measure === undefined ? fallback : measure / 15;
+};
 
 import { type DrawingContext } from './drawing';
 import {
+	bindMainDocumentPart,
 	documentPartPath,
+	documentRelationshipsPart,
+	locateMainDocumentPart,
 	parseContentTypes,
 	parseRelationships,
-	resolveInternalTarget,
+	storyRelationships,
 } from './package-parts';
 import { withParseWarnings } from './parse-diagnostics';
 import {
@@ -57,6 +65,8 @@ import { readPackageProperties } from './package-properties';
 
 export interface PackageContext {
 	original: Uint8Array;
+	mainPart: string;
+	strict?: true;
 	/** The limits the package was opened under, which its saves reopen it with. */
 	zipLimits: ZipLimits;
 	sourceXml: string;
@@ -81,6 +91,16 @@ function protectionWarning(edit: string): string | undefined {
 const sizeText = (bytes: number): string =>
 	bytes % (1024 * 1024) === 0 ? `${bytes / (1024 * 1024)} MiB` : `${bytes} bytes`;
 
+async function readSignatures(zip: Parameters<typeof inspectPackageSignatures>[0]) {
+	if (!(await inspectPackageSignatures(zip)).hasSignatures) return undefined;
+	// The verifier loads only for a signed package.
+	const [{ verifySignedPackage }, { withSignatureLineSignings }] = await Promise.all([
+		import('../opc/signature/verify/inspect'),
+		import('../opc/signature/sign/office-info'),
+	]);
+	return withSignatureLineSignings(zip, await verifySignedPackage(zip));
+}
+
 export async function readPackage(
 	input: Uint8Array | ArrayBuffer,
 	options: DocxLoadOptions = {},
@@ -92,18 +112,37 @@ export async function readPackage(
 	const limits = resolveDocxLimits(options.limits);
 	const original =
 		input instanceof Uint8Array ? new Uint8Array(input) : new Uint8Array(input.slice(0));
-	const zip = await openZip(original, limits.zip);
-	const file = zip.file('word/document.xml');
-	if (!file) throw new Error('DOCX package has no word/document.xml part');
-	const tooLarge = `word/document.xml exceeds the ${sizeText(limits.maxDocumentPartBytes)} limit (limits.maxDocumentPartBytes)`;
+	const zip = await openZip(original, limits.zip).catch(async (error: unknown) => {
+		if (original.byteLength <= limits.zip.maxInputBytes && original[0] === 0xd0) {
+			const { isCompoundFile, isEncryptedOoxmlPackage } = await import('../crypto/detect');
+			if (isEncryptedOoxmlPackage(original)) throw new PasswordRequiredError();
+			if (isCompoundFile(original))
+				throw new Error('This compound file is not an Open XML Word document.');
+		}
+		throw error;
+	});
+	const mainPart = await locateMainDocumentPart(zip);
+	bindMainDocumentPart(zip, mainPart);
+	const file = zip.file(mainPart);
+	if (!file) throw new Error(`DOCX package has no ${mainPart} part`);
+	const tooLarge = `${mainPart} exceeds the ${sizeText(limits.maxDocumentPartBytes)} limit (limits.maxDocumentPartBytes)`;
 	if (declaredEntrySize(file) > limits.maxDocumentPartBytes) throw new Error(tooLarge);
-	const sourceXml = await file.async('string');
+	let sourceXml = await file.async('string');
 	if (sourceXml.length > limits.maxDocumentPartBytes) throw new Error(tooLarge);
-	const document: XmlDocument = parseXml(sourceXml);
+	let document: XmlDocument = parseXml(sourceXml);
+	const strict = document.documentElement?.namespaceURI === STRICT_WORD_NS;
+	// Verify the original OPC bytes before remapping any Strict XML.
+	const signatures = await readSignatures(zip);
+	if (strict) {
+		const { mapStrictDocxParts } = await import('./strict-package');
+		await mapStrictDocxParts(zip, mainPart, 'read');
+		sourceXml = await zip.file(mainPart)!.async('string');
+		document = parseXml(sourceXml);
+	}
 	const scanned = indexWordElements(document);
 	const body = scanned.get('body')?.[0];
 	if (!body) throw new Error('DOCX document.xml has no w:body');
-	const relsFile = zip.file('word/_rels/document.xml.rels');
+	const relsFile = zip.file(documentRelationshipsPart(zip));
 	const contentTypesFile = zip.file('[Content_Types].xml');
 	const mediaParts = new Set(Object.keys(zip.files).filter((name) => !zip.files[name]!.dir));
 	const [relsXml, contentTypesXml] = await Promise.all([
@@ -111,7 +150,7 @@ export async function readPackage(
 		contentTypesFile ? contentTypesFile.async('string') : Promise.resolve(undefined),
 	]);
 	const drawings: DrawingContext = {
-		rels: parseRelationships(relsXml),
+		rels: storyRelationships(relsXml, mainPart),
 		contentTypes: parseContentTypes(contentTypesXml),
 		mediaParts,
 	};
@@ -138,14 +177,7 @@ export async function readPackage(
 		const ends = sourceBookmarkEnds(blocks);
 		if (ends.length) model.sourceBookmarkEnds = ends;
 	}
-	// The verifier loads only for a signed package, so opening an unsigned one never downloads it.
-	if ((await inspectPackageSignatures(zip)).hasSignatures) {
-		const [{ verifySignedPackage }, { withSignatureLineSignings }] = await Promise.all([
-			import('../opc/signature/verify/inspect'),
-			import('../opc/signature/sign/office-info'),
-		]);
-		model.signatures = await withSignatureLineSignings(zip, await verifySignedPackage(zip));
-	}
+	if (signatures) model.signatures = signatures;
 	const stylesFile = zip.file(documentPartPath(drawings.rels, 'styles', 'word/styles.xml'));
 	if (stylesFile) {
 		const stylesRoot = parseXml(await stylesFile.async('string')).documentElement;
@@ -168,21 +200,14 @@ export async function readPackage(
 	} else if (contentTypesFile && zip.file('_rels/.rels')) {
 		model.usesImplicitNormalStyle = true;
 	}
-	const fontTableRel = [...drawings.rels.values()].find(
-		(rel) => rel.mode === 'Internal' && rel.type.endsWith('/fontTable'),
-	);
-	const fontTablePart = fontTableRel
-		? resolveInternalTarget(fontTableRel.target)
-		: 'word/fontTable.xml';
+	const fontTablePart = documentPartPath(drawings.rels, 'fontTable', 'word/fontTable.xml');
 	const fontTable = zip.file(fontTablePart);
 	if (fontTable) {
 		const fontTableXml = await fontTable.async('string');
 		const fallbacks = parseFontTable(fontTableXml);
 		if (fallbacks.size) model.fontFallbacks = fallbacks;
 		if (fontTableXml.includes('fontKey')) {
-			const relsXml = await zip
-				.file(fontTablePart.replace(/([^/]+)$/, '_rels/$1.rels'))
-				?.async('string');
+			const relsXml = await zip.file(relationshipsPartFor(fontTablePart))?.async('string');
 			const fontRels = parseRelationships(relsXml);
 			const embedded = parseEmbeddedFonts(fontTableXml, (id) => {
 				const rel = fontRels.get(id);
@@ -192,7 +217,9 @@ export async function readPackage(
 		}
 	}
 	const themeFile = zip.file(documentPartPath(drawings.rels, 'theme', 'word/theme/theme1.xml'));
-	const settingsXml = await zip.file('word/settings.xml')?.async('string');
+	const settingsXml = await zip
+		.file(documentPartPath(drawings.rels, 'settings', 'word/settings.xml'))
+		?.async('string');
 	const settingsRoot = settingsXml ? parseXml(settingsXml).documentElement : null;
 	if (themeFile) {
 		model.theme = await readWordThemeMedia(
@@ -200,37 +227,29 @@ export async function readPackage(
 			themeFile.name,
 			parseTheme(await themeFile.async('string')),
 		);
-		const themeSettingsPath = documentPartPath(drawings.rels, 'settings', 'word/settings.xml');
-		if (themeSettingsPath === 'word/settings.xml') {
-			if (settingsRoot) {
-				model.theme.colorMapping = withParseWarnings(schemaWarnings, () =>
-					parseColorSchemeMappingFromRoot(settingsRoot),
-				);
-			}
-		} else {
-			const themeSettingsXml = await zip.file(themeSettingsPath)?.async('string');
-			if (themeSettingsXml) {
-				model.theme.colorMapping = withParseWarnings(schemaWarnings, () =>
-					parseColorSchemeMapping(themeSettingsXml),
-				);
-			}
+		if (settingsRoot) {
+			model.theme.colorMapping = withParseWarnings(schemaWarnings, () =>
+				parseColorSchemeMappingFromRoot(settingsRoot),
+			);
 		}
 		model.warnings.push(
 			'Theme colors and fonts resolve for rendering through a separate layer; direct theme references are preserved and never flattened onto runs. Theme tint and shade quantization is approximate.',
 		);
 	}
-	const numberingFile = zip.file('word/numbering.xml');
+	const numberingPart = documentPartPath(drawings.rels, 'numbering', 'word/numbering.xml');
+	const numberingFile = zip.file(numberingPart);
 	if (numberingFile) {
 		const numberingXml = await numberingFile.async('string');
-		const numberingRels = zip.file('word/_rels/numbering.xml.rels');
-		const numberingRelationships = parseRelationships(
+		const numberingRels = zip.file(relationshipsPartFor(numberingPart));
+		const numberingRelationships = storyRelationships(
 			numberingRels ? await numberingRels.async('string') : undefined,
+			numberingPart,
 		);
 		model.numberingCatalog = withParseWarnings(schemaWarnings, () =>
 			parseNumberingCatalog(numberingXml, numberingRelationships),
 		);
 		model.warnings.push(
-			'Numbering is resolved for decimal, Roman numeral, letter, ordinal, cardinal/ordinal text and bullet formats, including multilevel lvlText and legal numbering. Style-linked numbering and other custom formats fall back to Decimal Number and are not rendered as Word would.',
+			'Numbering is resolved for decimal, Roman numeral, letter, ordinal, cardinal/ordinal text, Chinese ideograph and bullet formats, including multilevel lvlText and legal numbering. Style-linked numbering and other custom formats fall back to Decimal Number and are not rendered as Word would.',
 			...model.numberingCatalog.warnings,
 		);
 	} else if (scanned.has('numPr')) {
@@ -254,6 +273,10 @@ export async function readPackage(
 			parts.overrideTableStyleFontSizeAndJustification;
 	if (parts.doNotUseHtmlParagraphAutoSpacing) model.doNotUseHtmlParagraphAutoSpacing = true;
 	if (parts.doNotExpandShiftReturn) model.doNotExpandShiftReturn = true;
+	if (parts.useWord2013TrackBottomHyphenation !== undefined)
+		model.useWord2013TrackBottomHyphenation = parts.useWord2013TrackBottomHyphenation;
+	if (parts.allowHyphenationAtTrackBottom !== undefined)
+		model.allowHyphenationAtTrackBottom = parts.allowHyphenationAtTrackBottom;
 	if (parts.kinsoku) model.kinsoku = parts.kinsoku;
 	if (parts.footnotes) model.footnotes = parts.footnotes;
 	if (parts.footnoteSeparators) model.footnoteSeparators = parts.footnoteSeparators;
@@ -306,7 +329,7 @@ export async function readPackage(
 	if (settingsRoot) {
 		model.trackChanges = parseTrackChangesFromRoot(settingsRoot);
 		const tabStop = parseTwips(getW(first(settingsRoot, 'defaultTabStop'), 'val'));
-		if (tabStop && tabStop > 0) model.defaultTabStopTwips = tabStop;
+		if (tabStop !== undefined) model.defaultTabStopTwips = tabStop >= 65536 ? twips(0) : tabStop;
 		Object.assign(
 			model,
 			parseReviewPreferencesFromRoot(settingsRoot),
@@ -367,6 +390,8 @@ export async function readPackage(
 	}
 	const context: PackageContext = {
 		original,
+		mainPart,
+		...(strict ? { strict: true } : {}),
 		zipLimits: limits.zip,
 		sourceXml,
 		sourceDocument: { ref: new WeakRef(document), serialize: buildXml },

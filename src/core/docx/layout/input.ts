@@ -102,6 +102,7 @@ export interface LayoutObject {
 		textColor?: string;
 		rotation?: number | undefined;
 		ink?: true;
+		equation?: true;
 	};
 	/** A shape's text box content, drawn over its shape by the views that have no `textBoxLayout`. */
 	textBox?: import('../inline-model').TextBoxContent;
@@ -245,6 +246,8 @@ export interface LayoutParagraph {
 	styleId?: string;
 	/** `w:pageBreakBefore`. */
 	pageBreakBefore?: boolean;
+	/** Empty paragraph carrying a page section break immediately after a table. */
+	beforePageSectionBreak?: true;
 	/** `w:keepNext`: keep this paragraph on the same page as the block after it. */
 	keepNext?: boolean;
 	/** `w:keepLines`: never split this paragraph's own lines across pages. */
@@ -415,6 +418,12 @@ export interface LayoutSection {
 	keepSpaceBeforePageBreak?: boolean;
 	/** The last section of the document: a page break ending its last paragraph starts no page (#438). */
 	endsDocument?: true;
+	/** The following section already starts a fresh page. */
+	followedByPageSectionBreak?: true;
+	/** A terminal column break was superseded by the following continuous section boundary. */
+	endsWithIgnoredColumnBreak?: true;
+	/** Do not insert a discretionary hyphen on the last line of a page or column. */
+	suppressTrackBottomHyphenation?: true;
 	/** Mode 15 limits paragraph-relative wrapping floats to the body text area. */
 	keepWrappingFloatsAboveBottomMargin?: true;
 	/** Space after (px) of the previous section's last paragraph, which collapses with this one's first. */

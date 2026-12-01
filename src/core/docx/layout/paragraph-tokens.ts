@@ -279,6 +279,10 @@ export function tokenizeParagraph(paragraph: LayoutParagraph): {
 	const runOffsets: number[] = [];
 	let cursor = 0;
 	let hasTags = false;
+	let pastPageBreak = false;
+	const floatOffsets = paragraph.floats
+		? new Set(paragraph.floats.map((float) => float.sourceOffset))
+		: undefined;
 	paragraph.runs.forEach((run, runIndex) => {
 		const start = tokens.length;
 		runOffsets.push(cursor);
@@ -303,8 +307,12 @@ export function tokenizeParagraph(paragraph: LayoutParagraph): {
 		} else {
 			tokens.push(...tokenizeRun(run.text, runIndex, runKinsoku(paragraph, run)));
 			glueAcrossRuns(paragraph, tokens, start);
+			// An anchor after a page break still needs a line, even if no text follows the break.
+			if (pastPageBreak && tokens.length === start && floatOffsets?.has(cursor))
+				tokens.push({ kind: 'word', text: '', runIndex, sourceStart: 0 });
 		}
 		if (run.breakAfter) appendBreakMarker(tokens, runIndex, run.text.length, run.breakAfter);
+		if (run.breakAfter === 'page') pastPageBreak = true;
 		// A list label maps to the start of the paragraph's text for click-to-cursor.
 		if (run.synthetic) {
 			for (const token of tokens) if (token.runIndex === runIndex) token.sourceStart = 0;

@@ -51,7 +51,11 @@ export function checkImageDimensions(width: number, height: number, limits: Imag
 }
 const ascii = (bytes: Uint8Array, start: number, length: number) =>
 	String.fromCharCode(...bytes.subarray(start, start + length));
-function png(bytes: Uint8Array, limits: ImageLimits): [number, number] {
+function png(
+	bytes: Uint8Array,
+	limits: ImageLimits,
+	allowUnusedMetadataErrors: boolean,
+): [number, number] {
 	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	if (bytes.length < 33 || view.getUint32(8) !== 13 || ascii(bytes, 12, 4) !== 'IHDR')
 		return invalid('PNG is missing a complete IHDR header.');
@@ -76,13 +80,19 @@ function png(bytes: Uint8Array, limits: ImageLimits): [number, number] {
 			type = ascii(bytes, at + 4, 4),
 			end = at + length + 12;
 		if (end > bytes.length) invalid('Truncated PNG chunk payload.');
-		if ((crc32(bytes.subarray(at + 4, end - 4)) ^ 0xffffffff) >>> 0 !== view.getUint32(end - 4))
+		// Consumers that discard ICC profiles can recover the pixel data when only the
+		// profile is damaged. Every chunk used to decode the image still needs a valid CRC.
+		if (
+			!(allowUnusedMetadataErrors && type === 'iCCP') &&
+			(crc32(bytes.subarray(at + 4, end - 4)) ^ 0xffffffff) >>> 0 !== view.getUint32(end - 4)
+		)
 			invalid('PNG chunk checksum mismatch.');
 		if (type === 'acTL') unsupported('Animated PNG is not supported.');
 		if (type === 'IHDR' && at !== 8) invalid('PNG contains multiple image headers.');
 		if (type === 'IDAT' && length) data = true;
 		if (type === 'IEND') {
-			if (length || end !== bytes.length || !data) invalid('PNG has an invalid image terminator.');
+			if (length || (!allowUnusedMetadataErrors && end !== bytes.length) || !data)
+				invalid('PNG has an invalid image terminator.');
 			return [width, height];
 		}
 		at = end;
@@ -232,11 +242,12 @@ export function checkedImageLimits(bytes: Uint8Array, options: RasterImageOption
 export function inspectRasterImageStructure(
 	bytes: Uint8Array,
 	limits: ImageLimits,
+	options?: { allowPngMetadataErrors?: boolean },
 ): RasterImageInfo {
 	let mimeType: RasterImageInfo['mimeType'], size: [number, number];
 	if ([137, 80, 78, 71, 13, 10, 26, 10].every((value, index) => bytes[index] === value)) {
 		mimeType = 'image/png';
-		size = png(bytes, limits);
+		size = png(bytes, limits, options?.allowPngMetadataErrors === true);
 	} else if (['GIF87a', 'GIF89a'].includes(ascii(bytes, 0, 6))) {
 		mimeType = 'image/gif';
 		size = gif(bytes, limits);

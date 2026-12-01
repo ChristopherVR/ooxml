@@ -26,6 +26,7 @@ import {
 } from '../index';
 import { floatsOf } from './adapt-floats';
 import { equationObject } from './equation-object';
+import { resolveStyleListIndents } from '../paragraph-styles';
 import { shapePaint } from './shape-paint';
 import type { TextBoxLayouts } from './text-box-layout';
 import { DEFAULT_FONT_SIZE_PT, NO_TWIPS, ptToPx } from './units';
@@ -276,6 +277,8 @@ export function adaptDocumentModel(
 	const squeeze = squeezesJustifiedSpaces(compatibility);
 	const keepSpaceBeforePageBreak = keepsSpaceBeforePageBreak(compatibility);
 	const keepWrappingFloatsAboveBottomMargin = keepsWrappingFloatsAboveBottomMargin(compatibility);
+	const suppressTrackBottomHyphenation =
+		model.useWord2013TrackBottomHyphenation && !model.allowHyphenationAtTrackBottom;
 	/** HTML auto spacing is 14 pt when the compatibility option is off; otherwise the twips are used. */
 	const autoSpaced = (auto: boolean | undefined, twipsValue: Twips | undefined) =>
 		auto && !addParagraphSpacing ? HTML_AUTO_SPACING_TWIPS : twipsValue;
@@ -379,6 +382,7 @@ export function adaptDocumentModel(
 					run.equation.omml,
 					ptToPx(size ?? DEFAULT_FONT_SIZE_PT),
 					Boolean(run.equation.display),
+					ink,
 				)
 			: undefined;
 		if (run.equation && !equation) reportOnce(EQUATION_NOTE);
@@ -426,6 +430,10 @@ export function adaptDocumentModel(
 		const image = run.image;
 		// A text box is drawn through its frame; one whose geometry cannot be drawn is not.
 		if (image?.unsupported === 'Text box' && !image.shape) reportOnce(TEXT_BOX_NOTE);
+		if (image?.unsupported === 'Legacy VML text box outline')
+			reportOnce('The text of a VML text box is drawn without its unsupported custom outline.');
+		if (image?.unsupported === 'Legacy VML text box group')
+			reportOnce('Grouped VML text boxes use simple text and supported shape geometry.');
 		const rule = image?.horizontalRule;
 		const object =
 			equation ??
@@ -631,7 +639,9 @@ export function adaptDocumentModel(
 		// text of a List Paragraph at the level's indent, not the style's 720 twips): only the
 		// paragraph's own indents beat the level.
 		const levelWins = Boolean(label && paragraph.numbering);
-		const indents = levelWins ? paragraph : resolved;
+		const styleListIndents =
+			label && !levelWins && catalog ? resolveStyleListIndents(paragraph, catalog) : undefined;
+		const indents = levelWins ? paragraph : (styleListIndents ?? resolved);
 		const ownFirstLine = indents.firstLineTwips !== undefined || indents.hangingTwips !== undefined;
 		// A symbol that shares its run with text is drawn in its own font, the text in the run's.
 		const runs = adaptContentControlTags(
@@ -706,9 +716,10 @@ export function adaptDocumentModel(
 				isRunHiddenForReview(run, reviewMode),
 			),
 			...definedProps({
-				defaultTabStopPx: model.defaultTabStopTwips
-					? twipsToPx(model.defaultTabStopTwips)
-					: undefined,
+				defaultTabStopPx:
+					model.defaultTabStopTwips !== undefined
+						? twipsToPx(model.defaultTabStopTwips)
+						: undefined,
 				emptyLineFont: !marker && mark ? fontOf(withFontFallback(mark)) : undefined,
 				align:
 					paragraph.runs.find((run) => run.image?.horizontalRule)?.image?.horizontalRule?.align ??
@@ -720,11 +731,12 @@ export function adaptDocumentModel(
 				lineSpacingTwips: resolved.lineSpacingTwips,
 				lineSpacingRule: resolved.lineSpacingRule,
 				indentLeftTwips:
-					indents.indentLeftTwips ??
-					label?.indentLeftTwips ??
-					(levelWins ? resolved.indentLeftTwips : undefined),
+					indents.indentLeftTwips ?? label?.indentLeftTwips ?? resolved.indentLeftTwips,
 				indentRightTwips: resolved.indentRightTwips,
-				indentStartTwips: resolved.indentStartTwips,
+				indentStartTwips:
+					styleListIndents && label?.indentLeftTwips !== undefined
+						? styleListIndents.indentStartTwips
+						: resolved.indentStartTwips,
 				indentEndTwips: resolved.indentEndTwips,
 				firstLineTwips: ownFirstLine ? indents.firstLineTwips : label?.firstLineTwips,
 				hangingTwips: ownFirstLine ? indents.hangingTwips : label?.hangingTwips,
@@ -871,6 +883,9 @@ export function adaptDocumentModel(
 					...(addParagraphSpacing ? { addParagraphSpacing: true } : {}),
 					...(keepSpaceBeforePageBreak ? { keepSpaceBeforePageBreak: true } : {}),
 					endsDocument: true as const,
+					...(suppressTrackBottomHyphenation
+						? { suppressTrackBottomHyphenation: true as const }
+						: {}),
 					...(keepWrappingFloatsAboveBottomMargin
 						? { keepWrappingFloatsAboveBottomMargin: true }
 						: {}),
@@ -916,6 +931,16 @@ export function adaptDocumentModel(
 				'Footnote columns exceeding the available page width or 45 rendered columns use one column in Print Layout; the saved count is preserved.',
 			);
 		const sectionStart = index === 0 ? undefined : sectionBreak(section.type, reportOnce);
+		const nextSectionStart = nextSection && sectionBreak(nextSection.type, reportOnce);
+		const terminalParagraph = slice.at(markerId ? -2 : -1);
+		let terminalColumnBreak = -1;
+		if (nextSectionStart === 'continuous' && terminalParagraph?.kind === 'paragraph') {
+			for (let runIndex = terminalParagraph.runs.length - 1; runIndex >= 0; runIndex--) {
+				const run = terminalParagraph.runs[runIndex];
+				if (run?.breakAfter === 'column') terminalColumnBreak = runIndex;
+				if (run?.breakAfter || run?.object || run?.text) break;
+			}
+		}
 		return {
 			...(footnoteSeparators ? { footnoteSeparators } : {}),
 			...(modernFootnoteSeparator ? { modernFootnoteSeparator: true } : {}),
@@ -977,6 +1002,9 @@ export function adaptDocumentModel(
 			...(addParagraphSpacing ? { addParagraphSpacing: true } : {}),
 			...(keepSpaceBeforePageBreak ? { keepSpaceBeforePageBreak: true } : {}),
 			...(!nextSection ? { endsDocument: true as const } : {}),
+			...(nextSectionStart === 'nextPage' ? { followedByPageSectionBreak: true as const } : {}),
+			...(terminalColumnBreak !== -1 ? { endsWithIgnoredColumnBreak: true as const } : {}),
+			...(suppressTrackBottomHyphenation ? { suppressTrackBottomHyphenation: true as const } : {}),
 			...(keepWrappingFloatsAboveBottomMargin ? { keepWrappingFloatsAboveBottomMargin: true } : {}),
 			...(sectionStart && { break: sectionStart }),
 			...(section.verticalAlign ? { verticalAlign: section.verticalAlign } : {}),
@@ -984,10 +1012,21 @@ export function adaptDocumentModel(
 			// paragraph after a table has its own line, after balancing the table.
 			blocks: slice.flatMap((block, offset) => {
 				if (folded.has(block)) return [];
+				if (
+					block.kind === 'paragraph' &&
+					block === terminalParagraph &&
+					terminalColumnBreak !== -1
+				) {
+					const runs = [...block.runs];
+					const { breakAfter: _break, ...rest } = runs[terminalColumnBreak]!;
+					runs[terminalColumnBreak] = rest;
+					return [{ ...block, runs }];
+				}
 				if (block.kind !== 'paragraph' || block.id !== markerId) return [block];
 				if (slice[offset - 1]?.kind !== 'table') return [];
-				return nextSection?.type === 'continuous'
-					? [{ ...block, afterTableSectionBreak: true }]
+				if (nextSectionStart === 'continuous') return [{ ...block, afterTableSectionBreak: true }];
+				return nextSectionStart === 'nextPage'
+					? [{ ...block, beforePageSectionBreak: true }]
 					: [block];
 			}),
 		};

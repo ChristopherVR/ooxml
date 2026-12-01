@@ -7,12 +7,17 @@ import {
 	parseCoreProperties,
 	parseCustomProperties,
 	parseRelationships,
-	resolvePartPath,
+	relationshipsPartFor,
 } from '../opc/index';
 import { children as nsChildren } from '../xml/index';
 import { parseXml, WORD_NS, type XmlElement } from './xml';
 import { W15_NS } from './comment-parts';
 import { readBibliographyPart, type BibliographyPart } from './bibliography-part';
+import {
+	documentPartPath,
+	readDocumentRelationships,
+	resolveInternalTarget,
+} from './package-parts';
 
 /** Absent fields are unset; read once on load and compared with the loaded value on save. */
 export interface PackageInformation {
@@ -45,10 +50,7 @@ export interface PackageInformation {
 	removeDateAndTime?: boolean;
 }
 
-export const DOCUMENT_PART = 'word/document.xml';
-export const DOCUMENT_RELS = 'word/_rels/document.xml.rels';
 export const SETTINGS_PART = 'word/settings.xml';
-export const SETTINGS_RELS = 'word/_rels/settings.xml.rels';
 export const CUSTOM_XML_TYPE =
 	'http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml';
 export const PEOPLE_TYPE = 'http://schemas.microsoft.com/office/2011/relationships/people';
@@ -64,15 +66,15 @@ export const settingsChild = (
 	ns: string = WORD_NS,
 ): XmlElement | undefined => nsChildren(root, local, ns)[0];
 
-async function readSettings(zip: JSZip, info: PackageInformation): Promise<void> {
-	const xml = await text(zip, SETTINGS_PART);
+async function readSettings(zip: JSZip, info: PackageInformation, path: string): Promise<void> {
+	const xml = await text(zip, path);
 	if (!xml) return;
 	const root = parseXml(xml).documentElement as XmlElement;
 	if (settingsChild(root, 'removePersonalInformation')) info.removePersonalInformation = true;
 	if (settingsChild(root, 'removeDateAndTime')) info.removeDateAndTime = true;
 	if (settingsChild(root, 'docId', W15_NS)) info.documentId = true;
 	if (!settingsChild(root, 'attachedTemplate')) return;
-	const rels = parseRelationships(await text(zip, SETTINGS_RELS));
+	const rels = parseRelationships(await text(zip, relationshipsPartFor(path)));
 	const template = [...rels.values()].find((rel) => rel.type === ATTACHED_TEMPLATE_TYPE);
 	if (template?.target) info.attachedTemplate = template.target;
 }
@@ -90,17 +92,17 @@ export async function readPackageInformation(zip: JSZip): Promise<PackageInforma
 	}
 	const custom = parseCustomProperties(await text(zip, 'docProps/custom.xml'));
 	if (custom.length) info.customProperties = custom.map((property) => property.name);
-	const rels = [...parseRelationships(await text(zip, DOCUMENT_RELS)).values()];
-	const customXml = rels
+	const rels = await readDocumentRelationships(zip);
+	const customXml = [...rels.values()]
 		.filter((rel) => rel.type === CUSTOM_XML_TYPE && rel.mode === 'Internal')
-		.map((rel) => resolvePartPath(DOCUMENT_PART, rel.target))
+		.map((rel) => resolveInternalTarget(rel.target))
 		.filter((part) => zip.file(part));
 	if (customXml.length) {
 		info.customXmlParts = customXml;
 		const bibliography = await readBibliographyPart(zip, customXml);
 		if (bibliography) info.bibliography = bibliography;
 	}
-	if (zip.file('word/people.xml')) info.people = true;
-	await readSettings(zip, info);
+	if (zip.file(documentPartPath(rels, 'people', 'word/people.xml'))) info.people = true;
+	await readSettings(zip, info, documentPartPath(rels, 'settings', SETTINGS_PART));
 	return Object.keys(info).length ? info : undefined;
 }

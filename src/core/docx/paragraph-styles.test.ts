@@ -24,6 +24,20 @@ async function fixture(styles = stylesXml, documentXml = docXml) {
 }
 
 describe('paragraph style catalog', () => {
+	it('uses the last paragraph style marked as default without changing explicitly styled paragraphs', async () => {
+		const zip = await fixture(
+			stylesXml.replace('w:styleId="Derived"', 'w:styleId="Derived" w:default="1"'),
+		);
+		const { model } = await loadDocx(zip);
+		expect(
+			resolveParagraphFormatting(expectParagraph(at(model.blocks, 1)), model.paragraphStyles),
+		).toMatchObject({ lineSpacingTwips: 360 });
+		const normal = { ...expectParagraph(at(model.blocks, 1)), style: 'Normal' };
+		expect(
+			resolveParagraphFormatting(normal, model.paragraphStyles).lineSpacingTwips,
+		).toBeUndefined();
+	});
+
 	it('applies table paragraph properties after defaults and before paragraph styles and direct properties', () => {
 		const catalog = parseParagraphStyleCatalog(stylesXml);
 		const table = { spacingAfterTwips: twips(0), lineSpacingTwips: twips(240) };

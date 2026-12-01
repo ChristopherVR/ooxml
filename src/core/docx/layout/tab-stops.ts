@@ -65,6 +65,7 @@ export function placeTab(
 		};
 	}
 	if (hangingFirst) return { widthPx: hangingStopPx - positionPx };
+	if (defaultStopPx <= 0) return { widthPx: 0 };
 	const next = (Math.floor(positionPx / defaultStopPx) + 1) * defaultStopPx;
 	return { widthPx: next - positionPx };
 }

@@ -11,12 +11,17 @@ import { parseKinsokuSettings } from './kinsoku-settings';
 import type { KinsokuSettings } from '../text/kinsoku';
 import { isStNumberFormat, type StNumberFormat } from './generated/wml-simple-types';
 import { enumValue, withParseWarnings } from './parse-diagnostics';
-import { parseRelationships, resolvePartPath, type Relationship } from './relationships';
+import { relationshipsPartFor, resolvePartPath, type Relationship } from '../opc/index';
 import { parseRawSections, type RawHeaderFooterRef } from './sections';
 import { parseFootnoteSeparators, parseNotesPart } from './notes';
 import { parseBlocksFromContainer } from './block-parser';
 import type { DrawingContext } from './drawing';
-import { parseRelationships as parsePackageRelationships } from './package-parts';
+import {
+	documentPartPath,
+	documentRelationshipsPart,
+	mainDocumentPart,
+	storyRelationships,
+} from './package-parts';
 
 /** A part's own relationships (word/_rels/<part>.rels) for resolving its pictures and links. */
 async function partContext(
@@ -25,9 +30,10 @@ async function partContext(
 	base: DrawingContext | undefined,
 ): Promise<DrawingContext | undefined> {
 	if (!base) return undefined;
-	const slash = path.lastIndexOf('/');
-	const relsPath = `${path.slice(0, slash)}/_rels/${path.slice(slash + 1)}.rels`;
-	return { ...base, rels: parsePackageRelationships(await readPart(zip, relsPath)) };
+	return {
+		...base,
+		rels: storyRelationships(await readPart(zip, relationshipsPartFor(path)), path),
+	};
 }
 
 const FIELD_MARKUP = /<w:(?:fldSimple|instrText|fldChar)\b/;
@@ -95,8 +101,8 @@ async function resolveSlots(
 	const slots: HeaderFooterSlots = {};
 	for (const ref of refs) {
 		const relationship = relationships.get(ref.rId);
-		if (!relationship) continue;
-		const path = resolvePartPath('word/document.xml', relationship.target);
+		if (!relationship || relationship.mode === 'External') continue;
+		const path = resolvePartPath(mainDocumentPart(zip), relationship.target);
 		let blocks = cache.get(path);
 		if (!blocks) {
 			const xml = await readPart(zip, path);
@@ -150,12 +156,12 @@ export async function parseDocumentParts(
 	const relsXml =
 		preloaded && 'relsXml' in preloaded
 			? preloaded.relsXml
-			: await readPart(zip, 'word/_rels/document.xml.rels');
-	const relationships = parseRelationships(relsXml);
+			: await readPart(zip, documentRelationshipsPart(zip));
+	const relationships = storyRelationships(relsXml, mainDocumentPart(zip));
 	const settingsXml =
 		preloaded && ('settingsRoot' in preloaded || 'settingsXml' in preloaded)
 			? preloaded.settingsXml
-			: await readPart(zip, 'word/settings.xml');
+			: await readPart(zip, documentPartPath(relationships, 'settings', 'word/settings.xml'));
 	const settings = withParseWarnings(warnings, () =>
 		preloaded && 'settingsRoot' in preloaded
 			? parseSettingsFromRoot(preloaded.settingsRoot)
@@ -185,21 +191,23 @@ export async function parseDocumentParts(
 		);
 		sections.push({ ...rest, ...(headers ? { headers } : {}), ...(footers ? { footers } : {}) });
 	}
-	const footnotesXml = await readPart(zip, 'word/footnotes.xml');
-	const endnotesXml = await readPart(zip, 'word/endnotes.xml');
+	const footnotesPath = documentPartPath(relationships, 'footnotes', 'word/footnotes.xml');
+	const endnotesPath = documentPartPath(relationships, 'endnotes', 'word/endnotes.xml');
+	const footnotesXml = await readPart(zip, footnotesPath);
+	const endnotesXml = await readPart(zip, endnotesPath);
 	const notesParser = async (path: string) => {
 		const context = await partContext(zip, path, drawings);
 		return (container: XmlElement, prefix: string) =>
 			withParseWarnings(warnings, () => parseBlocksFromContainer(container, prefix, context));
 	};
 	const footnotes = footnotesXml
-		? parseNotesPart(footnotesXml, 'footnote', await notesParser('word/footnotes.xml'))
+		? parseNotesPart(footnotesXml, 'footnote', await notesParser(footnotesPath))
 		: undefined;
 	const footnoteSeparators = footnotesXml
-		? parseFootnoteSeparators(footnotesXml, await notesParser('word/footnotes.xml'))
+		? parseFootnoteSeparators(footnotesXml, await notesParser(footnotesPath))
 		: undefined;
 	const endnotes = endnotesXml
-		? parseNotesPart(endnotesXml, 'endnote', await notesParser('word/endnotes.xml'))
+		? parseNotesPart(endnotesXml, 'endnote', await notesParser(endnotesPath))
 		: undefined;
 
 	if (sections.some((section) => section.columns.count > 1))
@@ -225,6 +233,12 @@ export async function parseDocumentParts(
 			? { doNotUseHtmlParagraphAutoSpacing: true }
 			: {}),
 		...(settings.doNotExpandShiftReturn ? { doNotExpandShiftReturn: true } : {}),
+		...(settings.useWord2013TrackBottomHyphenation !== undefined
+			? { useWord2013TrackBottomHyphenation: settings.useWord2013TrackBottomHyphenation }
+			: {}),
+		...(settings.allowHyphenationAtTrackBottom !== undefined
+			? { allowHyphenationAtTrackBottom: settings.allowHyphenationAtTrackBottom }
+			: {}),
 		...(settings.kinsoku ? { kinsoku: settings.kinsoku } : {}),
 		...(footnotes ? { footnotes } : {}),
 		...(footnoteSeparators ? { footnoteSeparators } : {}),

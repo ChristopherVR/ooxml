@@ -4,12 +4,12 @@ import {
 	nextRelationshipId,
 	parseRelationships,
 	relationshipsPartFor,
-	resolvePartPath,
 	type Relationship,
 } from '../../opc/index';
 import { NS, elements } from '../../xml/index';
 import { orderChildren } from '../element-order';
-import { DOCUMENT_PART, DOCUMENT_RELS, SETTINGS_PART } from '../package-information';
+import { SETTINGS_PART } from '../package-information';
+import { documentPartPath, relatedDocumentPart } from '../package-parts';
 import { insertSetting, SETTINGS_CONTENT_TYPE } from '../settings';
 import { parseUnsignedInteger } from '../simple-types';
 import {
@@ -83,10 +83,7 @@ export interface MailMergeSettings {
 }
 
 function settingsPath(rels: ReadonlyMap<string, Relationship>): string {
-	const rel = [...rels.values()].find(
-		(item) => item.type === RELATIONSHIP_TYPES.settings && item.mode === 'Internal',
-	);
-	return (rel && resolvePartPath(DOCUMENT_PART, rel.target)) || SETTINGS_PART;
+	return documentPartPath(rels, 'settings', SETTINGS_PART);
 }
 
 const value = (parent: XmlElement, name: string) => getW(first(parent, name), 'val');
@@ -97,7 +94,7 @@ export async function readMailMergeSettings(
 	canonicalSettings: string | undefined,
 ): Promise<MailMergeSettings | undefined> {
 	const path = settingsPath(documentRelationships);
-	const xml = path === SETTINGS_PART ? canonicalSettings : await zip.file(path)?.async('string');
+	const xml = canonicalSettings ?? (await zip.file(path)?.async('string'));
 	const merge = xml && first(parseXml(xml).documentElement, 'mailMerge');
 	if (!merge) return undefined;
 	const settings: MailMergeSettings = {};
@@ -179,7 +176,7 @@ export async function writeMailMergeSettings(
 	base: MailMergeSettings | undefined,
 ): Promise<void> {
 	if (JSON.stringify(next) === JSON.stringify(base)) return;
-	const path = settingsPath(parseRelationships(await zip.file(DOCUMENT_RELS)?.async('string')));
+	const path = await relatedDocumentPart(zip, 'settings', SETTINGS_PART);
 	const file = zip.file(path);
 	if (!file && !next) return;
 	const doc = parseXml((await file?.async('string')) ?? `<w:settings xmlns:w="${WORD_NS}"/>`);

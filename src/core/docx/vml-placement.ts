@@ -37,8 +37,8 @@ const VERTICAL = new Map<string, NonNullable<PicturePlacement['relativeFromV']>>
 	['outer-margin-area', 'outsideMargin'],
 ]);
 
-function lengthPx(value: string | undefined): number {
-	const match = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))(px|pt|in|cm|mm)?$/.exec(value ?? '');
+export function vmlLengthPx(value: string | undefined): number {
+	const match = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))(px|pt|in|cm|mm)?$/.exec(value?.trim() ?? '');
 	const px = Number(match?.[1]) * (PX_PER_UNIT.get(match?.[2] ?? 'px') ?? 1);
 	return Number.isFinite(px) ? px : 0;
 }
@@ -80,10 +80,10 @@ export function vmlFloat(
 			relativeFromV ?? VERTICAL.get(wrapNode?.getAttribute('anchory') ?? '') ?? 'paragraph',
 		...(h === 'left' || h === 'center' || h === 'right' || h === 'inside' || h === 'outside'
 			? { align: h }
-			: { offsetXPx: lengthPx(property('margin-left')) }),
+			: { offsetXPx: vmlLengthPx(property('margin-left')) }),
 		...(v === 'top' || v === 'center' || v === 'bottom' || v === 'inside' || v === 'outside'
 			? { alignV: v }
-			: { offsetYPx: lengthPx(property('margin-top')) }),
+			: { offsetYPx: vmlLengthPx(property('margin-top')) }),
 		...(zIndex < 0 ? { behindText: true } : {}),
 		...(hasZIndex ? { relativeHeight: zIndex < 0 ? zIndex + Z_INDEX_RANGE : zIndex } : {}),
 		wrap:
@@ -100,8 +100,8 @@ export function vmlFloat(
 			: {}),
 	};
 	return {
-		widthPx: Math.max(0, lengthPx(property('width'))),
-		heightPx: Math.max(0, lengthPx(property('height'))),
+		widthPx: Math.max(0, vmlLengthPx(property('width'))),
+		heightPx: Math.max(0, vmlLengthPx(property('height'))),
 		anchored: true,
 		vmlFloat: true,
 		placement,

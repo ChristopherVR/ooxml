@@ -48,10 +48,13 @@ import { applyInkPartEdits } from './ink-save';
 
 import { maxWordId, numberRevisionIds } from './revision-ids';
 import { numberMoveNames } from './move-names';
-import { parseRelationships } from './package-parts';
+import {
+	bindMainDocumentPart,
+	documentRelationshipsPart,
+	mainDocumentPart,
+	parseRelationships,
+} from './package-parts';
 import { sharedWeakMap } from './shared-state';
-
-const RELS_PART = 'word/_rels/document.xml.rels';
 
 // Written by `loadDocx` in whichever entry loaded the package (`ooxml-core/docx/load` too), read
 // by `saveDocx` in the entry that saves it.
@@ -137,6 +140,12 @@ export async function saveDocx(
 	);
 	let source = takeSourceDocument(binding);
 	const zip = binding ? await openZip(binding.original, binding.zipLimits) : new JSZip();
+	if (binding?.mainPart) bindMainDocumentPart(zip, binding.mainPart);
+	const mainPart = mainDocumentPart(zip);
+	const mapStrictDocxParts = binding?.strict
+		? (await import('./strict-package')).mapStrictDocxParts
+		: undefined;
+	await mapStrictDocxParts?.(zip, mainPart, 'read');
 	// The clock and id source every writer of this save reads (`saveEnvironmentOf(zip)`).
 	const minorFont = model.theme?.fonts.minor.latin;
 	const env = { ...saveEnvironment(options), ...(minorFont && { minorFont }) };
@@ -156,7 +165,9 @@ export async function saveDocx(
 	}
 	// Header/footer parts the model added exist (with their relationships) before the body is written.
 	const headerFooterIds = await createHeaderFooterParts(zip, model, binding?.base, docPrIds);
-	const existingRelationships = parseRelationships(await zip.file(RELS_PART)?.async('string'));
+	const existingRelationships = parseRelationships(
+		await zip.file(documentRelationshipsPart(zip))?.async('string'),
+	);
 	const write = (target: XmlDocument, source: DocumentModel) =>
 		applyModel(
 			target,
@@ -182,8 +193,8 @@ export async function saveDocx(
 		}
 	const { newRelationships } = written ?? write(document, model);
 	if (model.pageColor !== binding?.base.pageColor) applyPageBackground(document, model.pageColor);
-	zip.file('word/document.xml', source.serialize(document));
-	await writeNewRelationships(zip, 'word/document.xml', newRelationships, pendingMedia);
+	zip.file(mainPart, source.serialize(document));
+	await writeNewRelationships(zip, mainPart, newRelationships, pendingMedia);
 	if (binding) await applyDiagramEdits(zip, model.blocks, binding.base.blocks, pendingMedia);
 	await applyGeneratedDiagramCaches(zip, model.blocks, binding?.base.blocks ?? [], model.theme);
 	await applyHeaderFooterEdits(
@@ -227,6 +238,14 @@ export async function saveDocx(
 			'overrideTableStyleFontSizeAndJustification',
 			override === undefined ? undefined : String(override),
 		);
+	for (const name of [
+		'useWord2013TrackBottomHyphenation',
+		'allowHyphenationAtTrackBottom',
+	] as const) {
+		const value = model[name];
+		if (value !== binding?.base[name])
+			await applyCompatSetting(zip, name, value === undefined ? undefined : value ? '1' : '0');
+	}
 	if (Boolean(model.evenAndOddHeaders) !== Boolean(binding?.base.evenAndOddHeaders))
 		await applySettingsFlag(zip, 'evenAndOddHeaders', Boolean(model.evenAndOddHeaders));
 	// Word shows a page colour only when settings.xml asks for background shapes.
@@ -250,7 +269,7 @@ export async function saveDocx(
 	// Bound edits go last, so the package information writer cannot overwrite them; bindings are read
 	// from the document as written, so a control inserted in this session counts.
 	await applyDataBindings(zip, model, binding?.base ?? { ...model, blocks: [] }, () =>
-		zip.file('word/document.xml')!.async('string'),
+		zip.file(mainPart)!.async('string'),
 	);
 	await writeGlossaryEntries(zip, model, binding?.base);
 	await writeBibliographyPart(
@@ -270,6 +289,7 @@ export async function saveDocx(
 			env.now,
 		);
 	if (binding) await stripPackageSignatures(zip);
+	await mapStrictDocxParts?.(zip, mainPart, 'write');
 	dropAddedFolders(zip, sourceEntries);
 	keepCompressedMedia(zip);
 	dateZipEntries(zip, env.zipDate);

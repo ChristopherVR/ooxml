@@ -10,9 +10,17 @@ import { documentDrawingBlocks } from './chart';
 import { INK_RELATIONSHIP, inksIn, type DocxInk } from './ink';
 import { forEachParagraph } from './parse-warnings';
 import type { DocumentModel, InlineImage } from './model';
-import { buildRelationshipsXml, parseRelationships } from './package-parts';
-import { relationshipsPartFor } from './part-relationships';
-import { ensureContentTypeOverride, removeContentTypeOverride } from '../opc/index';
+import {
+	buildRelationshipsXml,
+	documentRelationshipsPart,
+	mainDocumentPart,
+	parseRelationships,
+} from './package-parts';
+import {
+	ensureContentTypeOverride,
+	removeContentTypeOverride,
+	resolvePartPath,
+} from '../opc/index';
 
 const INKML_CONTENT_TYPE = 'application/inkml+xml';
 
@@ -41,17 +49,17 @@ function inkImages(blocks: DocumentModel['blocks']): InlineImage[] {
 	return images;
 }
 
-const partOf = (target: string) => `word/${target.replace(/^\/?word\//, '')}`;
+const partOf = (zip: JSZip, target: string) => resolvePartPath(mainDocumentPart(zip), target);
 
 /** The ink parts the saved body's drawings refer to (`w14:contentPart r:id`). */
 async function bodyInkParts(zip: JSZip) {
-	const relsPart = relationshipsPartFor('word/document.xml');
+	const relsPart = documentRelationshipsPart(zip);
 	const rels = parseRelationships(await zip.file(relsPart)?.async('string'));
-	const xml = (await zip.file('word/document.xml')?.async('string')) ?? '';
+	const xml = (await zip.file(mainDocumentPart(zip))?.async('string')) ?? '';
 	const parts = new Set<string>();
 	for (const match of xml.matchAll(/<w14:contentPart\b[^>]*?\br:id="([^"]+)"/gu)) {
 		const rel = rels.get(match[1] ?? '');
-		if (rel?.type === INK_RELATIONSHIP) parts.add(partOf(rel.target));
+		if (rel?.type === INK_RELATIONSHIP) parts.add(partOf(zip, rel.target));
 	}
 	return { parts, rels, relsPart };
 }
@@ -103,7 +111,8 @@ export async function applyInkPartEdits(
 	const removed = [...bodyParts].filter((part) => !body.parts.has(part) && !elsewhere.has(part));
 	if (!removed.length) return;
 	for (const [id, rel] of [...body.rels])
-		if (rel.type === INK_RELATIONSHIP && removed.includes(partOf(rel.target))) body.rels.delete(id);
+		if (rel.type === INK_RELATIONSHIP && removed.includes(partOf(zip, rel.target)))
+			body.rels.delete(id);
 	zip.file(body.relsPart, buildRelationshipsXml(body.rels));
 	for (const part of removed) {
 		zip.remove(part);

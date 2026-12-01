@@ -8,6 +8,7 @@ import { resolveNumberingLevel } from './numbering-parse';
 import { NumberingCounters, substituteLvlText } from './numbering-counters';
 import { ListNumberFields } from './list-number-fields';
 import { resolveStyleNumbering } from './paragraph-styles';
+import { chineseListNumber } from './numbering-chinese';
 import {
 	cardinalWords,
 	letterLabel,
@@ -47,8 +48,7 @@ export function formatListNumber(numFmt: string, value: number): string {
 		case 'bullet':
 			return '';
 		default:
-			// Unsupported/legacy formats (e.g. chicago, chineseCounting) fall back to Decimal Number.
-			return String(value);
+			return chineseListNumber(numFmt, value) ?? String(value);
 	}
 }
 

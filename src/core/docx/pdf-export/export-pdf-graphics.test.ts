@@ -14,14 +14,16 @@ import {
 	type CellFloatCase,
 } from '../__fixtures__/cell-floats/cases';
 import { exportDocxPdf } from './export-pdf';
+import { DocxPdfPictures } from './pdf-pictures';
+import { DocxPdfReportBuilder } from './pdf-report';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const NS = `xmlns:w="${W}" xmlns:r="${R}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"`;
 const FIXTURES = join(import.meta.dirname, '../__fixtures__');
 const measurer = createFakeMeasurer();
-/** A 1 x 1 opaque black PNG. */
-const PNG = (() => {
+/** An opaque black PNG. */
+function blackPng(width = 1, height = 1, badProfile = false): Uint8Array {
 	const table = Array.from({ length: 256 }, (_, n) => {
 		let c = n;
 		for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
@@ -39,14 +41,21 @@ const PNG = (() => {
 		view.setUint32(8 + data.length, (crc ^ 0xffffffff) >>> 0);
 		return out;
 	};
-	const header = new Uint8Array([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]);
+	const header = new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0, 8, 2, 0, 0, 0]);
+	const view = new DataView(header.buffer);
+	view.setUint32(0, width);
+	view.setUint32(4, height);
+	const profile = badProfile ? chunk('iCCP', Uint8Array.of(1, 2, 3)) : undefined;
+	if (profile) profile[profile.length - 1] = profile[profile.length - 1]! ^ 1;
 	return Buffer.concat([
 		Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
 		chunk('IHDR', header),
-		chunk('IDAT', new Uint8Array(deflateSync(new Uint8Array([0, 0, 0, 0])))),
+		...(profile ? [profile] : []),
+		chunk('IDAT', new Uint8Array(deflateSync(new Uint8Array((width * 3 + 1) * height)))),
 		chunk('IEND', new Uint8Array()),
 	]);
-})();
+}
+const PNG = blackPng();
 
 /** The decoded page content of a PDF, its standard-font text and its image objects. */
 function inspect(bytes: Uint8Array) {
@@ -115,6 +124,96 @@ const omittedKinds = (report: { omitted: { kind: string }[] }) => report.omitted
 afterEach(() => vi.unstubAllGlobals());
 
 describe('exportDocxPdf graphics', () => {
+	it('keeps a large opaque PNG stream compressed in PDF and ignores unused PNG metadata', async () => {
+		const picture = `<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="width:160pt;height:160pt"><v:imagedata r:id="rId5"/></v:shape></w:pict></w:r></w:p>`;
+		const png = Buffer.concat([blackPng(160, 160, true), Buffer.of(10)]);
+		const { model, media } = await docx(para('Body'), { header: picture, png });
+		const { bytes, report } = await exportDocxPdf(model, { measurer, media: media! });
+		const pdf = inspect(bytes);
+		expect(report.omitted).toEqual([]);
+		expect(pdf.raw).toContain(
+			'/DecodeParms << /Predictor 15 /Colors 3 /BitsPerComponent 8 /Columns 160 >>',
+		);
+		expect(pdf.images[0]).toEqual(Buffer.alloc(481 * 160));
+	});
+
+	it('uses the first frame of a GIF despite an incorrect declared picture type', async () => {
+		const pictures = new DocxPdfPictures(undefined, undefined, new DocxPdfReportBuilder());
+		const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+		expect(await pictures.decode(gif, 'image/jpeg')).toMatchObject({ width: 1, height: 1 });
+	});
+
+	it('paints the text and outline of a VML-only text box in a body paragraph', async () => {
+		const { model } = await docx(
+			`<w:p><w:r><w:pict><v:oval xmlns:v="urn:schemas-microsoft-com:vml" id="vml-shape" style="position:absolute;width:80pt;height:36pt" fillcolor="#ff0000" strokecolor="#0000ff"><v:textbox><w:txbxContent>${para('Legacy box')}</w:txbxContent></v:textbox></v:oval></w:pict></w:r></w:p>`,
+		);
+		const { bytes, report } = await exportDocxPdf(model, { measurer });
+		const pdf = inspect(bytes);
+		expect(report.omitted).toEqual([]);
+		expect(pdf.text).toContain('Legacy');
+		expect(pdf.content).toContain('1 0 0 rg');
+		expect(pdf.content).toContain('0 0 1 RG');
+	});
+
+	it('retains the text of VML shapes in a group with its own coordinate space', async () => {
+		const { model, save } = await docx(
+			`<w:p><w:r><w:pict><v:group xmlns:v="urn:schemas-microsoft-com:vml" style="width:80pt;height:40pt" coordorigin="-100,200" coordsize="800,400"><v:rect style="position:absolute;left:0;top:240;width:600;height:320"><v:textbox><w:txbxContent>${para('Group box')}</w:txbxContent></v:textbox></v:rect></v:group></w:pict></w:r></w:p>`,
+		);
+		const block = model.blocks[0];
+		if (block?.type !== 'paragraph') throw new Error('Expected text box paragraph');
+		block.runs.push({ text: 'Edited' });
+		const saved = await loadDocx(await save());
+		const { bytes, report } = await exportDocxPdf(saved.model, { measurer });
+		expect(report.omitted).toEqual([]);
+		expect(inspect(bytes).text.split('|')).toEqual(['Group', 'box', 'Edited']);
+	});
+
+	it('paints a native footnote separator as a rule rather than looking for a picture part', async () => {
+		const { model } = await docx(
+			'<w:p><w:r><w:t>Body</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r></w:p>',
+		);
+		const { bytes, report } = await exportDocxPdf(
+			{
+				...model,
+				footnotes: [
+					{ id: '1', blocks: [{ type: 'paragraph', id: 'note', runs: [{ text: 'Note' }] }] },
+				],
+				footnoteSeparators: {
+					separator: {
+						id: '-1',
+						blocks: [
+							{ type: 'paragraph', id: 'rule', runs: [{ text: '', noteSeparator: 'separator' }] },
+						],
+					},
+				},
+			},
+			{ measurer },
+		);
+		expect(report.omitted).toEqual([]);
+		expect(inspect(bytes).content).toMatch(/\b192 1 re\nf/);
+	});
+
+	it('paints Office Math text and fraction strokes as vectors in the run color', async () => {
+		const { model } = await docx(
+			`<w:p><m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:f><m:num><m:r><m:t>n</m:t></m:r></m:num><m:den><m:r><m:t>d</m:t></m:r></m:den></m:f></m:oMath></w:p>`,
+		);
+		const block = model.blocks[0];
+		if (block?.type !== 'paragraph' || !block.runs[0]) throw new Error('Expected an equation run');
+		block.runs[0].color = 'FF0000';
+		const font = readFileSync(
+			join(import.meta.dirname, '__fixtures__/fonts/FixtureMetricSans-Regular.subset.ttf'),
+		);
+		const { bytes, report } = await exportDocxPdf(model, {
+			fonts: [{ family: 'Cambria Math', data: new Uint8Array(font) }],
+		});
+		const pdf = inspect(bytes);
+		expect(report.omitted).toEqual([]);
+		expect(pdf.raw).toContain('/Subtype /Type0');
+		expect(pdf.content).toMatch(/1 0 0 RG/);
+		expect(pdf.content).toContain('[<0001>] TJ');
+		expect(pdf.content).toContain('<0001> <006e>');
+	});
+
 	it('paints the page colour across the PDF media box behind the text', async () => {
 		const { model } = await docx(para('Foreground'));
 		const { bytes } = await exportDocxPdf({ ...model, pageColor: 'FFFF00' }, { measurer });

@@ -40,6 +40,8 @@ export interface PdfImageResource {
 	/** 8-bit RGB samples, a Flate stream of them, or JPEG bytes (`DCTDecode`). */
 	data: Uint8Array;
 	filter?: 'FlateDecode' | 'DCTDecode';
+	/** A copy of the original filtered PNG datastream, with this many 8-bit channels. */
+	pngPredictor?: 1 | 3;
 	/** The samples' colour space; RGB unless set (a greyscale JPEG keeps its one channel). */
 	colorSpace?: 'DeviceRGB' | 'DeviceGray';
 	/** Optional 8-bit alpha plane of the same pixel size. */
@@ -515,9 +517,13 @@ export function buildVectorPdf(
 				mask = ` /SMask ${maskId} 0 R`;
 			}
 			const id = next++;
+			const decode =
+				image.filter === 'FlateDecode' && image.pngPredictor
+					? ` /DecodeParms << /Predictor 15 /Colors ${image.pngPredictor} /BitsPerComponent 8 /Columns ${image.width} >>`
+					: '';
 			stream(
 				id,
-				`/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /${image.colorSpace ?? 'DeviceRGB'} /BitsPerComponent 8${image.filter ? ` /Filter /${image.filter}` : ''}${mask}`,
+				`/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /${image.colorSpace ?? 'DeviceRGB'} /BitsPerComponent 8${image.filter ? ` /Filter /${image.filter}` : ''}${decode}${mask}`,
 				image.data,
 				!!image.filter,
 			);

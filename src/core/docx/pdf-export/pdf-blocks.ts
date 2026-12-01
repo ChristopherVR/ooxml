@@ -220,6 +220,14 @@ export function paintParagraph(
 			text.paintUnderlines(page, line, x, lineTop);
 		}
 		line.fragments.forEach((laid, index) => {
+			if (laid.object?.noteSeparator) {
+				hooks?.decoration();
+				if (fillWith(page, laid.color ?? '#000000')) {
+					page.rect(x + laid.xPx, lineTop + (laid.topPx ?? 0), laid.object.widthPx, 1);
+					page.op('f');
+				}
+				return;
+			}
 			if (laid.contentControlTag) {
 				hooks?.decoration();
 				text.draw(page, laid, x + laid.xPx, line, lineTop);

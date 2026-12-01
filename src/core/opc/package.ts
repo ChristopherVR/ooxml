@@ -1,6 +1,6 @@
 import type JSZip from 'jszip';
 import { RELATIONSHIP_TYPES } from './relationship-types';
-import { nextRelationshipId } from './relationships';
+import { nextRelationshipId, parseRelationships } from './relationships';
 
 const CONTENT_TYPES_PATH = '[Content_Types].xml';
 const XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -87,8 +87,15 @@ export async function ensureRelationship(
 
 /** The package-level relationship to the main document part (`_rels/.rels`), if present. */
 export async function findOfficeDocumentPart(zip: JSZip): Promise<string | undefined> {
-	const xml = await zip.file('_rels/.rels')?.async('string');
-	for (const tag of xml?.match(/<Relationship\b[^>]*\/>/g) ?? [])
-		if (attr(tag, 'Type') === RELATIONSHIP_TYPES.officeDocument) return attr(tag, 'Target');
+	const relationships = parseRelationships(await zip.file('_rels/.rels')?.async('string'));
+	for (const relationship of relationships.values()) {
+		if (
+			relationship.mode === 'Internal' &&
+			(relationship.type === RELATIONSHIP_TYPES.officeDocument ||
+				relationship.type ===
+					'http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument')
+		)
+			return relationship.target;
+	}
 	return undefined;
 }

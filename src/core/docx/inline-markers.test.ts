@@ -48,6 +48,24 @@ const heldBy = (xml: string, tag: string, needles: string[]) =>
 	);
 
 describe('editing paragraphs that hold position markers', () => {
+	it.each(['dir', 'bdo'])(
+		'keeps text inside a %s wrapper when loading and editing',
+		async (tag) => {
+			const { loaded, paragraph } = await load(
+				`<w:p>${run('Before ')}<w:${tag} w:val="rtl">${run('inside')}</w:${tag}>${run(' after')}</w:p>`,
+			);
+			expect(paragraph.runs.map(({ text }) => text)).toEqual(['Before ', 'inside', ' after']);
+			at(paragraph.runs, 1).italic = true;
+			expectInOrder(await savedParagraph(loaded), [
+				'>Before <',
+				`<w:${tag} w:val="rtl">`,
+				'>inside<',
+				`</w:${tag}>`,
+				'> after<',
+			]);
+		},
+	);
+
 	it('keeps spelling and grammar marks where they were', async () => {
 		const { loaded, paragraph } = await load(
 			`<w:p>${run('A ')}<w:proofErr w:type="spellStart"/>${run('speling')}<w:proofErr w:type="spellEnd"/>` +

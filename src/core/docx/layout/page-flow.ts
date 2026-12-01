@@ -174,7 +174,11 @@ export function layoutSections(
 				(section.verticalAlign && section.verticalAlign !== 'top')
 			)
 				note('Continuous sections with vertical alignment changes start a new page.');
-			else if ((previous.columns?.count ?? 1) > 1 && !previousFlow.balanced)
+			else if (
+				(previous.columns?.count ?? 1) > 1 &&
+				!previousFlow.balanced &&
+				!previous.endsWithIgnoredColumnBreak
+			)
 				note(
 					'Continuous breaks after multi-column sections requiring unsupported balancing start a new page; balancing those layouts (floats, legacy footnotes or explicit breaks) is not yet modeled.',
 				);

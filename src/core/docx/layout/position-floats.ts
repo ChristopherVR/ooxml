@@ -6,6 +6,7 @@ import {
 	type LayoutColumnBox,
 	type LayoutFloatBox,
 	type LayoutPageBox,
+	type LayoutParagraphBox,
 	type LayoutTableBox,
 } from './result';
 
@@ -88,7 +89,7 @@ function tableFloats(
 }
 
 /**
- * Positions each paragraph's floating pictures on the page where the paragraph starts, from their
+ * Positions each paragraph's floating pictures on the page that contains their anchor, from their
  * `wp:positionH`/`wp:positionV` reference frame, alignment and offset, and the floating objects
  * of table cells where their cells placed them. Returns whether any were placed.
  */
@@ -100,7 +101,20 @@ export function positionFloats(
 ): boolean {
 	const floatsById = anchorParagraphs(input);
 	if (!floatsById.size) return false;
+	const followingSegment = new Map<LayoutParagraphBox, number>();
+	const lastSegment = new Map<string, LayoutParagraphBox>();
+	for (const page of pages)
+		for (const column of page.columns)
+			for (const block of column.blocks) {
+				if (block.kind !== 'paragraph' || !floatsById.has(block.blockId)) continue;
+				const previous = lastSegment.get(block.blockId);
+				const start = block.lines[0]?.sourceStart;
+				if (previous && start !== undefined && start > (previous.lines[0]?.sourceStart ?? 0))
+					followingSegment.set(previous, start);
+				lastSegment.set(block.blockId, block);
+			}
 	const placed = new Set<string>();
+	const placedFloats = new Set<LayoutFloat>();
 	for (const page of pages) {
 		const boxes: LayoutFloatBox[] = [];
 		const originYPx = storyTopPx ?? page.marginTopPx;
@@ -111,14 +125,20 @@ export function positionFloats(
 					continue;
 				}
 				const floats = floatsById.get(block.blockId);
-				if (!floats || placed.has(block.blockId)) continue;
-				placed.add(block.blockId);
+				if (!floats) continue;
 				const paragraph = {
 					topPx: originYPx + block.yPx,
 					heightPx: block.heightPx,
 					spaceBeforePx: block.spaceBeforePx ?? 0,
 				};
 				for (const [position, float] of floats.entries()) {
+					const next = followingSegment.get(block);
+					if (
+						placedFloats.has(float) ||
+						(next !== undefined && float.sourceOffset !== undefined && float.sourceOffset >= next)
+					)
+						continue;
+					placedFloats.add(float);
 					const frames = pageFrames(
 						page,
 						column,

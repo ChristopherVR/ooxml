@@ -203,6 +203,8 @@ export function floatExceedsBottomLimit(
 	keepWrappingFloatsAboveBottomMargin = false,
 ): boolean {
 	if (!wrapsText(float) || !isParagraphAnchoredV(float)) return false;
+	// A shape autofitted to its text can extend past its anchor page without moving the paragraph.
+	if (float.textBox?.autofit === 'shape') return false;
 	const frames = pageFrames(page, column, paragraph, anchorPoint(lines, float.sourceOffset));
 	const { yPx } = placeInFrames(float, frames);
 	const limit = keepWrappingFloatsAboveBottomMargin

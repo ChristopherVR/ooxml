@@ -12,7 +12,10 @@ import { buildXml, children, getW, makeW, parseXml, type XmlElement, WORD_NS } f
 import { ensureContentTypeOverride, ensureDocumentRelationship } from './zip-parts';
 import { WORD_COMPAT_URI } from './compatibility';
 
+import { relatedDocumentPart } from './package-parts';
+
 const SETTINGS_PATH = 'word/settings.xml';
+const settingsPart = (zip: JSZip) => relatedDocumentPart(zip, 'settings', SETTINGS_PATH);
 export const SETTINGS_CONTENT_TYPE =
 	'application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml';
 const SETTINGS_RELATIONSHIP_TYPE =
@@ -199,7 +202,8 @@ export function parseReviewPreferences(xml: string): {
  * settings part (with its relationship and content type) the first time it's needed.
  */
 export async function applySettingsFlag(zip: JSZip, name: string, enabled: boolean): Promise<void> {
-	const file = zip.file(SETTINGS_PATH);
+	const path = await settingsPart(zip);
+	const file = zip.file(path);
 	if (!file && !enabled) return;
 	const xml =
 		(await file?.async('string')) ??
@@ -208,10 +212,11 @@ export async function applySettingsFlag(zip: JSZip, name: string, enabled: boole
 	const root = doc.documentElement as XmlElement;
 	for (const element of children(root, name)) root.removeChild(element);
 	if (enabled) insertSetting(root, makeW(doc, name));
-	zip.file(SETTINGS_PATH, buildXml(doc));
+	zip.file(path, buildXml(doc));
 	if (!file) {
-		await ensureContentTypeOverride(zip, SETTINGS_PATH, SETTINGS_CONTENT_TYPE);
-		await ensureDocumentRelationship(zip, SETTINGS_RELATIONSHIP_TYPE, 'settings.xml');
+		await ensureContentTypeOverride(zip, path, SETTINGS_CONTENT_TYPE);
+		if (path === SETTINGS_PATH)
+			await ensureDocumentRelationship(zip, SETTINGS_RELATIONSHIP_TYPE, 'settings.xml');
 	}
 }
 
@@ -226,7 +231,8 @@ export function insertSetting(root: XmlElement, setting: XmlElement): void {
 
 /** Word's Review > Track Changes toggle, written as `w:trackRevisions`. */
 export async function applyTrackChangesSetting(zip: JSZip, enabled: boolean): Promise<void> {
-	const file = zip.file(SETTINGS_PATH);
+	const path = await settingsPart(zip);
+	const file = zip.file(path);
 	// Remove the non-standard element earlier versions of this editor wrote.
 	if (file) {
 		const doc = parseXml(await file.async('string'));
@@ -234,7 +240,7 @@ export async function applyTrackChangesSetting(zip: JSZip, enabled: boolean): Pr
 		const legacy = children(root, 'trackChanges');
 		if (legacy.length) {
 			for (const element of legacy) root.removeChild(element);
-			zip.file(SETTINGS_PATH, buildXml(doc));
+			zip.file(path, buildXml(doc));
 		}
 	}
 	await applySettingsFlag(zip, 'trackRevisions', enabled);
@@ -249,10 +255,15 @@ export async function applyCompatibilityMode(zip: JSZip, mode: number | undefine
 
 export async function applyCompatSetting(
 	zip: JSZip,
-	name: 'compatibilityMode' | 'overrideTableStyleFontSizeAndJustification',
+	name:
+		| 'compatibilityMode'
+		| 'overrideTableStyleFontSizeAndJustification'
+		| 'useWord2013TrackBottomHyphenation'
+		| 'allowHyphenationAtTrackBottom',
 	value: string | undefined,
 ): Promise<void> {
-	const file = zip.file(SETTINGS_PATH);
+	const path = await settingsPart(zip);
+	const file = zip.file(path);
 	if (!file && value === undefined) return;
 	const doc = parseXml(
 		(await file?.async('string')) ??
@@ -284,10 +295,11 @@ export async function applyCompatSetting(
 			compat.appendChild(setting);
 		}
 	}
-	zip.file(SETTINGS_PATH, buildXml(doc));
+	zip.file(path, buildXml(doc));
 	if (!file) {
-		await ensureContentTypeOverride(zip, SETTINGS_PATH, SETTINGS_CONTENT_TYPE);
-		await ensureDocumentRelationship(zip, SETTINGS_RELATIONSHIP_TYPE, 'settings.xml');
+		await ensureContentTypeOverride(zip, path, SETTINGS_CONTENT_TYPE);
+		if (path === SETTINGS_PATH)
+			await ensureDocumentRelationship(zip, SETTINGS_RELATIONSHIP_TYPE, 'settings.xml');
 	}
 }
 
@@ -325,7 +337,8 @@ export async function applyDocumentProtection(
 	zip: JSZip,
 	protection: DocumentProtection | undefined,
 ): Promise<void> {
-	const file = zip.file(SETTINGS_PATH);
+	const path = await settingsPart(zip);
+	const file = zip.file(path);
 	if (!file && !protection) return;
 	const doc = parseXml(
 		(await file?.async('string')) ??
@@ -341,10 +354,11 @@ export async function applyDocumentProtection(
 		});
 		root.insertBefore(protectionElement(doc, protection), after ?? null);
 	}
-	zip.file(SETTINGS_PATH, buildXml(doc));
+	zip.file(path, buildXml(doc));
 	if (!file) {
-		await ensureContentTypeOverride(zip, SETTINGS_PATH, SETTINGS_CONTENT_TYPE);
-		await ensureDocumentRelationship(zip, SETTINGS_RELATIONSHIP_TYPE, 'settings.xml');
+		await ensureContentTypeOverride(zip, path, SETTINGS_CONTENT_TYPE);
+		if (path === SETTINGS_PATH)
+			await ensureDocumentRelationship(zip, SETTINGS_RELATIONSHIP_TYPE, 'settings.xml');
 	}
 }
 

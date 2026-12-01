@@ -118,12 +118,17 @@ export function cachedResolver<T extends Inheriting, R extends object>(
 
 const defaults = new WeakMap<object, string | undefined>();
 
-/** The id of the catalog's default style (`w:default="1"`), found once per catalog. */
+/** The last style marked `w:default="1"` in the catalog wins. */
 export function defaultStyleId<T extends { readonly id: string; readonly isDefault?: boolean }>(
 	styles: Readonly<Record<string, T>>,
 ): string | undefined {
 	if (!defaults.has(styles))
-		defaults.set(styles, Object.values(styles).find((style) => style.isDefault)?.id);
+		defaults.set(
+			styles,
+			Object.values(styles)
+				.reverse()
+				.find((style) => style.isDefault)?.id,
+		);
 	return defaults.get(styles);
 }
 

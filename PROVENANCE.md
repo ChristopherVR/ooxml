@@ -3254,3 +3254,12 @@ Moved `gradient-coincident-stops.ts`, `gradient-definition.ts`,
 `ChristopherVR/ooxml` at `a3fadd4989` to `src/core/drawingml/` in
 `6ba67dea13`. The helpers build SVG gradient definitions and edit the shared
 DrawingML gradient model. The chart entry points re-export them for compatibility.
+
+# Shared format helpers
+
+- `src/core/xml/strict-namespace-map.ts`: moved from `src/core/pptx/core/utils/strict-namespace-map.ts`
+  in `ChristopherVR/ooxml` (`571460727a`). The PowerPoint path re-exports the shared namespace map.
+- `src/core/drawingml/gif-decode.ts`: moved from `src/core/pptx/core/utils/gif-decode.ts` in
+  `ChristopherVR/ooxml` (`3933a88e36`) for reuse by PDF export. The PowerPoint path re-exports it.
+- `src/core/digest/adler32.ts`: extracted from `src/core/pptx/core/utils/deflate-encode.ts` in
+  `ChristopherVR/ooxml` (`db4f9c0f7e`); it accumulates sums in batches to verify large PNGs.

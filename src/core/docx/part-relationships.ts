@@ -2,6 +2,7 @@
 // Writes relationships added while applying edits to one package part (the document, a header,
 // a footer or a notes part), plus the bytes and content types of newly inserted media.
 import { bindSaveEnvironment, saveEnvironmentOf } from '../opc/reproducible';
+import { relationshipsPartFor, resolvePartPath } from '../opc/index';
 import type JSZip from 'jszip';
 import type { PendingMediaPart } from './model';
 import {
@@ -25,20 +26,10 @@ const CONTENT_TYPES_PART = '[Content_Types].xml';
 const extensionOf = (partName: string): string => partName.split('.').pop()?.toLowerCase() ?? '';
 
 /** The relationships part for `partName`, e.g. word/_rels/header1.xml.rels. */
-export function relationshipsPartFor(partName: string): string {
-	const slash = partName.lastIndexOf('/');
-	return `${partName.slice(0, slash)}/_rels/${partName.slice(slash + 1)}.rels`;
-}
+export { relationshipsPartFor };
 
 /** The part a relationship of `source` names (relative to its folder, or absolute). */
-export function resolvePartTarget(source: string, target: string): string {
-	if (target.startsWith('/')) return target.slice(1);
-	const parts = source.split('/').slice(0, -1);
-	for (const segment of target.split('/'))
-		if (segment === '..') parts.pop();
-		else if (segment !== '.') parts.push(segment);
-	return parts.join('/');
-}
+export const resolvePartTarget = resolvePartPath;
 
 /** `target` as a relationship target of `source`: relative when it is in the same folder or below. */
 function relativeTarget(source: string, target: string): string {
@@ -102,7 +93,13 @@ export async function writeNewRelationships(
 	for (const relationship of created) {
 		relationships.set(relationship.id, {
 			id: relationship.id,
-			target: chartTargets.get(relationship.id) ?? relationship.target,
+			target:
+				chartTargets.get(relationship.id) ??
+				(relationship.partName &&
+				relationship.mode === 'Internal' &&
+				resolvePartPath(partName, relationship.target) !== relationship.partName
+					? relativeTarget(partName, relationship.partName)
+					: relationship.target),
 			mode: relationship.mode,
 			type: relationship.type,
 		});

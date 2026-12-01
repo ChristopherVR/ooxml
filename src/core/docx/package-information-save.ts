@@ -18,13 +18,12 @@ import { applySettingsFlag } from './settings';
 import { W15_NS } from './comment-parts';
 import {
 	ATTACHED_TEMPLATE_TYPE,
-	DOCUMENT_RELS,
 	PEOPLE_TYPE,
 	SETTINGS_PART,
-	SETTINGS_RELS,
 	settingsChild,
 	type PackageInformation,
 } from './package-information';
+import { documentRelationshipsPart, mainDocumentPart, relatedDocumentPart } from './package-parts';
 
 const CORE = 'docProps/core.xml';
 const APP = 'docProps/app.xml';
@@ -112,8 +111,8 @@ async function removeCustomXml(zip: JSZip, next: PackageInformation, prior: Pack
 			if (rel.mode === 'Internal') await removePart(zip, resolvePartPath(part, rel.target));
 		await removePart(zip, part);
 	}
-	await removeRelationships(zip, DOCUMENT_RELS, (_type, target) =>
-		dropped.includes(resolvePartPath('word/document.xml', target)),
+	await removeRelationships(zip, documentRelationshipsPart(zip), (_type, target) =>
+		dropped.includes(resolvePartPath(mainDocumentPart(zip), target)),
 	);
 }
 
@@ -121,17 +120,22 @@ async function removeCustomXml(zip: JSZip, next: PackageInformation, prior: Pack
 async function patchSettings(zip: JSZip, next: PackageInformation, prior: PackageInformation) {
 	const dropTemplate = Boolean(prior.attachedTemplate && !next.attachedTemplate);
 	const dropDocId = Boolean(prior.documentId && !next.documentId);
-	const xml = await zip.file(SETTINGS_PART)?.async('string');
+	const path = await relatedDocumentPart(zip, 'settings', SETTINGS_PART);
+	const xml = await zip.file(path)?.async('string');
 	if (xml && (dropTemplate || dropDocId)) {
 		const doc = parseXml(xml);
 		const root = doc.documentElement as XmlElement;
 		const remove = (element: XmlElement | undefined) => element && root.removeChild(element);
 		if (dropTemplate) remove(settingsChild(root, 'attachedTemplate'));
 		if (dropDocId) remove(settingsChild(root, 'docId', W15_NS));
-		zip.file(SETTINGS_PART, buildXml(doc));
+		zip.file(path, buildXml(doc));
 	}
 	if (dropTemplate)
-		await removeRelationships(zip, SETTINGS_RELS, (type) => type === ATTACHED_TEMPLATE_TYPE);
+		await removeRelationships(
+			zip,
+			relationshipsPartFor(path),
+			(type) => type === ATTACHED_TEMPLATE_TYPE,
+		);
 	for (const key of ['removePersonalInformation', 'removeDateAndTime'] as const)
 		if (Boolean(next[key]) !== Boolean(prior[key]))
 			await applySettingsFlag(zip, key, Boolean(next[key]));
@@ -150,7 +154,7 @@ export async function applyPackageInformation(
 	await removeCustomXml(zip, after, before);
 	await patchSettings(zip, after, before);
 	if (before.people && !after.people) {
-		await removePart(zip, 'word/people.xml');
-		await removeRelationships(zip, DOCUMENT_RELS, (type) => type === PEOPLE_TYPE);
+		await removePart(zip, await relatedDocumentPart(zip, 'people', 'word/people.xml'));
+		await removeRelationships(zip, documentRelationshipsPart(zip), (type) => type === PEOPLE_TYPE);
 	}
 }

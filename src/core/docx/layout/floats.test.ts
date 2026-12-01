@@ -39,6 +39,30 @@ const anchoredIn = (id: string, float: Partial<LayoutFloat>, lines = 1): LayoutP
 });
 
 describe('pictures in pagination', () => {
+	it('gives a wide inline object its own page beside a page-spanning header graphic', () => {
+		const body: LayoutParagraph = {
+			kind: 'paragraph',
+			id: 'body',
+			runs: [{ text: 'Heading' }, { text: '', object: { ...picture, widthPx: 620, heightPx: 2 } }],
+		};
+		const data: LayoutDocumentInput = {
+			...input([body, { kind: 'paragraph', id: 'after', runs: [{ text: 'After' }] }]),
+			storyWrap: () => () => [
+				{ xPx: 100, yPx: 0, widthPx: 50, heightPx: 1050, topAndBottom: false },
+			],
+		};
+		const { pages } = layoutDocument(data, measurer);
+		expect(pages.map((page) => page.columns[0]?.blocks.map((block) => block.blockId))).toEqual([
+			['body'],
+			['body'],
+			['after'],
+		]);
+		const page = pages[1]?.columns[0]?.blocks[0];
+		expect(page?.kind === 'paragraph' && page.lines[0]?.fragments[0]?.object).toMatchObject({
+			widthPx: 620,
+		});
+	});
+
 	it('gives inline pictures their width on the line and raises the line to their height', () => {
 		const result = layoutDocument(
 			input([
@@ -137,6 +161,29 @@ describe('pictures in pagination', () => {
 		expect(at(result.pages, 1).floats?.[0]).toMatchObject({ blockId: 'late', yPx: 200 });
 	});
 
+	it('opens a page for anchors following a page break even without trailing text', () => {
+		const paragraph: LayoutParagraph = {
+			kind: 'paragraph',
+			id: 'anchors',
+			runs: [
+				{ text: '', sourceLength: 1 },
+				{ text: '', breakAfter: 'page', sourceLength: 1 },
+				{ text: '', sourceLength: 1 },
+				{ text: '', sourceLength: 1 },
+			],
+			floats: [0, 2, 3].map((sourceOffset, index) => ({
+				...picture,
+				index,
+				sourceOffset,
+				relativeFromV: 'page',
+			})),
+		};
+		const data = input([paragraph]);
+		at(data.sections, 0).endsDocument = true;
+		const { pages } = layoutDocument(data, measurer);
+		expect(pages.map((page) => page.floats?.map((float) => float.index))).toEqual([[0], [1, 2]]);
+	});
+
 	it('moves a wrapping float and its anchor when it crosses the bottom margin in mode 15', () => {
 		// 38 lines = 760px; content height is 800px (1000 - 100 - 100).
 		// Text line (20px) fits on page 0 (760 + 20 = 780 <= 800),
@@ -157,6 +204,24 @@ describe('pictures in pagination', () => {
 		const page1Ids = at(result.pages, 1).columns[0]!.blocks.map((b) => b.blockId);
 		expect(page0Ids).toEqual(['f']);
 		expect(page1Ids).toEqual(['chart']);
+	});
+
+	it('keeps an auto-fitted square-wrapped text box with its anchor near the bottom', () => {
+		const filler: LayoutParagraph = {
+			kind: 'paragraph',
+			id: 'filler',
+			runs: [{ text: Array(38).fill('x').join('\n') }],
+		};
+		const box = anchoredIn('textbox', {
+			heightPx: 100,
+			wrap: 'square',
+			textBox: { blocks: [], autofit: 'shape' },
+		});
+		const data = input([filler, box]);
+		at(data.sections, 0).keepWrappingFloatsAboveBottomMargin = true;
+		const { pages } = layoutDocument(data, measurer);
+		expect(pages).toHaveLength(1);
+		expect(pages[0]?.floats?.[0]?.blockId).toBe('textbox');
 	});
 
 	it('keeps a wrapping float that reaches the paper edge in legacy layout', () => {

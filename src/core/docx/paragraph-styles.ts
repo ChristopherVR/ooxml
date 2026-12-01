@@ -26,6 +26,7 @@ import {
 import { mergeTabStops, parseTabStops } from './tab-stops';
 import { parseParagraphBorders, parseShadingFill } from './table-borders';
 import { alignFromJustification, parseJustification } from './paragraph-alignment';
+import { definedProps } from './defined-props';
 import {
 	onOffElement,
 	parseInteger,
@@ -335,4 +336,46 @@ export function resolveStyleNumbering(
 			{},
 		),
 	)(styleId || undefined)?.numbering;
+}
+
+type ListIndents = Pick<
+	ParagraphFormatting,
+	'indentLeftTwips' | 'indentStartTwips' | 'firstLineTwips' | 'hangingTwips'
+>;
+const listIndentResolvers = new WeakMap<object, Resolver<ListIndents>>();
+
+/** Only indents set along the style chain since the last explicit numbering definition. */
+export function resolveStyleListIndents(
+	paragraph: Paragraph,
+	catalog: ParagraphStyleCatalog,
+): ListIndents {
+	const resolved = cachedResolver(listIndentResolvers, catalog.styles, () =>
+		chainResolver<
+			ParagraphStyleDefinition,
+			ListIndents & Pick<ParagraphStyleDefinition, 'numbering'>
+		>(
+			catalog.styles,
+			({ numbering, formatting }) => ({
+				...(numbering ? { numbering } : {}),
+				...listIndents(formatting),
+			}),
+			(base, { numbering, ...indents }) => mergeListIndents(numbering ? {} : base, indents),
+			{},
+		),
+	)(paragraph.style || undefined);
+	return mergeListIndents(resolved ?? {}, listIndents(paragraph));
+}
+
+function listIndents(formatting: ListIndents): ListIndents {
+	const { indentLeftTwips, indentStartTwips, firstLineTwips, hangingTwips } = formatting;
+	return definedProps({ indentLeftTwips, indentStartTwips, firstLineTwips, hangingTwips });
+}
+
+function mergeListIndents(base: ListIndents, overrides: ListIndents): ListIndents {
+	const result = { ...base, ...overrides };
+	if (overrides.firstLineTwips !== undefined && overrides.hangingTwips === undefined)
+		delete result.hangingTwips;
+	if (overrides.hangingTwips !== undefined && overrides.firstLineTwips === undefined)
+		delete result.firstLineTwips;
+	return result;
 }

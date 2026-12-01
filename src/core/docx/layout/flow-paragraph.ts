@@ -19,6 +19,11 @@ export interface ParagraphPlacement {
 	keepSpaceBeforePageBreak?: boolean;
 	/** The last block of the document: a page break after its last line starts no page (#438). */
 	endsDocument?: true;
+	/** A section boundary follows and will advance the page itself. */
+	followedByPageSectionBreak?: true;
+	/** Keep notes that fit at their reference line whole as later body lines are considered. */
+	keepWholeFootnotes?: true;
+	suppressTrackBottomHyphenation?: true;
 	keepWrappingFloatsAboveBottomMargin?: true;
 	/** Spacing-after in px when it differs from the paragraph's own (contextual spacing). */
 	spacingAfterPx?: number;
@@ -29,7 +34,11 @@ export interface ParagraphPlacement {
 	 */
 	requiredTogetherPx: number;
 	/** Lays unconsumed tokens out at the cursor's new column and page position. */
-	reflow?: (startToken: TokenPosition, spacingBeforePx: number) => ParagraphLayoutResult;
+	reflow?: (
+		startToken: TokenPosition,
+		spacingBeforePx: number,
+		suppressHyphenOnLines?: ReadonlySet<number>,
+	) => ParagraphLayoutResult;
 	hasExclusions?: (pageIndex: number) => boolean;
 	/** Notes referenced by these lines, laid out at the cursor's current column width. */
 	footnotes?: (lines: readonly LayoutLine[], includeUnanchored: boolean) => LayoutFootnoteBox[];
@@ -48,6 +57,7 @@ export function placeParagraph(
 	note: (message: string) => void,
 ): void {
 	const { paragraph, requiredTogetherPx, reflow } = placement;
+	const suppressTerminalPage = placement.endsDocument || placement.followedByPageSectionBreak;
 	const spacingAfterPx = placement.spacingAfterPx ?? placement.layout.spacingAfterPx;
 	// Compatibility modes before 15 keep the space before of a `pageBreakBefore` paragraph.
 	const dropsSpaceBefore = () =>
@@ -123,6 +133,7 @@ export function placeParagraph(
 	let lineCursor = 0;
 	let nextToken: TokenPosition = 0;
 	let firstSegment = true;
+	const suppressedHyphenLines = new Set<number>();
 	/** Space above the segment being placed: the paragraph's own for the first, else a carried one. */
 	let carriedPx = 0;
 	const leadPx = () => (firstSegment ? spacingBeforePx : carriedPx);
@@ -137,13 +148,29 @@ export function placeParagraph(
 		(placement.footnotes?.(lines, firstSegment) ?? []).filter((item) => !placedNotes.has(item.id));
 	const hold = (lines: readonly LayoutLine[], bodyMinimum: number): LayoutFootnoteBox[] => {
 		const notes = notesFor(lines);
-		if (placement.footnotes)
+		if (placement.footnotes) {
+			const last = lines.at(-1);
+			const referenceHeights =
+				notes.length && placement.keepWholeFootnotes ? new Map<string, number>() : undefined;
+			if (last && referenceHeights)
+				for (const line of lines)
+					for (const fragment of line.fragments) {
+						const id = paragraph.runs[fragment.runIndex]?.footnoteReferenceId;
+						if (id && !referenceHeights.has(id))
+							referenceHeights.set(
+								id,
+								bodyMinimum - (last.yPx + last.heightPx - line.yPx - line.heightPx),
+							);
+					}
 			cursor.holdFootnotes(
 				paragraph.id,
 				notes,
 				bodyMinimum,
 				Math.max(0, ...lines.map((line) => line.heightPx)),
+				'paragraph',
+				referenceHeights,
 			);
+		}
 		return notes;
 	};
 	const reflowIfNeeded = () => {
@@ -190,6 +217,10 @@ export function placeParagraph(
 		const keepLeadingGap = firstSegment || lineCursor === 0;
 		for (let i = lineCursor; i < layout.lines.length; i++) {
 			const line = expectDefined(layout.lines[i], 'paragraph line index');
+			if (line.needsOwnPage && (i !== lineCursor || !cursor.atColumnTop)) {
+				forced = 'page';
+				break;
+			}
 			const gap = i === lineCursor && !keepLeadingGap ? 0 : (line.gapBeforePx ?? 0);
 			const height = lineHeight(line, i) + gap;
 			hold(layout.lines.slice(lineCursor, i + 1), cumulative + height + leadPx());
@@ -208,7 +239,7 @@ export function placeParagraph(
 				break;
 			cumulative += height;
 			end = i + 1;
-			if (layout.pageBreakAfterLine.has(i)) {
+			if (line.needsOwnPage || layout.pageBreakAfterLine.has(i)) {
 				forced = 'page';
 				break;
 			}
@@ -220,8 +251,38 @@ export function placeParagraph(
 		let placedCount = end - lineCursor;
 		if (!forced && end < layout.lines.length)
 			placedCount = adjustForWidowOrphan(layout.lines.length - lineCursor, placedCount, widow);
+		const lastOnTrack = placedCount - 1;
+		if (
+			placement.suppressTrackBottomHyphenation &&
+			reflow &&
+			!forced &&
+			lineCursor + placedCount < layout.lines.length &&
+			lastOnTrack >= 0 &&
+			layout.lines[lineCursor + lastOnTrack]?.autoHyphenated &&
+			!suppressedHyphenLines.has(lastOnTrack)
+		) {
+			suppressedHyphenLines.add(lastOnTrack);
+			layout = trailingBreakLine(reflow(nextToken, leadPx(), suppressedHyphenLines));
+			lineCursor = 0;
+			continue;
+		}
 		if (placedCount === 0) {
 			if (!cursor.atColumnTop) {
+				if (forced === 'page') {
+					cursor.newPage();
+					continue;
+				}
+				// A stand-alone break that lands past the bottom already starts the new page.
+				if (
+					layout.lines.length === 1 &&
+					layout.pageBreakAfterLine.has(0) &&
+					!paragraph.floats?.length &&
+					!paragraph.footnotes?.length &&
+					layout.lines[0]?.fragments.every((fragment) => !fragment.text && !fragment.object)
+				) {
+					if (!suppressTerminalPage) cursor.newPage();
+					return;
+				}
 				cursor.newColumn();
 				if (firstSegment && dropsSpaceBefore()) spacingBeforePx = 0;
 				continue;
@@ -270,6 +331,7 @@ export function placeParagraph(
 		if (lastPlaced?.nextToken !== undefined)
 			nextToken = tokenPosition(lastPlaced.nextToken, lastPlaced.nextTokenOffset);
 		lineCursor += placedCount;
+		suppressedHyphenLines.clear();
 		// Compatibility modes before 15 (measured in 11, 12 and 14) apply the space before again at the
 		// top of the page that a break opening the paragraph starts, not after other content (#431).
 		const breakOnly = first.fragments.every((fragment) => !fragment.text && !fragment.object);
@@ -280,7 +342,7 @@ export function placeParagraph(
 		firstSegment = false;
 		// Word keeps the paragraph mark on the page of the break: nothing follows it to fill a new page.
 		if (forced === 'page') {
-			if (!(placement.endsDocument && isFinal)) cursor.newPage();
+			if (!(suppressTerminalPage && isFinal)) cursor.newPage();
 		} else if (forced === 'column') cursor.newColumn();
 		else if (lineCursor < layout.lines.length) cursor.newColumn();
 	}

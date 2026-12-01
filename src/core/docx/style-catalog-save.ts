@@ -3,7 +3,7 @@ import { DEFAULT_STYLES_XML, defaultStyleCatalogs } from './default-styles';
 import { orderChildren } from './element-order';
 import { writeLatentStyles } from './latent-styles';
 import type { DocumentModel } from './model';
-import { documentPartPath, parseRelationships } from './package-parts';
+import { documentPartPath, readDocumentRelationships } from './package-parts';
 import {
 	patchStyleParagraph,
 	patchStyleRun,
@@ -204,7 +204,7 @@ export async function applyStyleCatalogs(
 ): Promise<void> {
 	const keys = ['paragraphStyles', 'characterStyles', 'tableStyles', 'latentStyles'] as const;
 	if (!keys.some((key) => JSON.stringify(model[key]) !== JSON.stringify(base?.[key]))) return;
-	const rels = parseRelationships(await zip.file('word/_rels/document.xml.rels')?.async('string'));
+	const rels = await readDocumentRelationships(zip);
 	const relatedPath = documentPartPath(rels, 'styles', '');
 	const path = relatedPath || STYLES_PATH;
 	const file = zip.file(path);

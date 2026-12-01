@@ -109,12 +109,31 @@ export class DocxPdfDrawings {
 			await this.pictures.prepare(blockPictures(object.textBoxLayout.blocks));
 	}
 
-	/** Prepares a bounded EMF replay using the shared graphics converter. */
+	/** Prepares a bounded EMF or WMF replay using the shared graphics converter. */
 	async prepareMetafile(partName: string, bytes: Uint8Array): Promise<boolean> {
-		if (bytes.byteLength < 88 || bytes.byteLength > 2 * 1024 * 1024) return false;
+		if (bytes.byteLength < 18 || bytes.byteLength > 2 * 1024 * 1024) return false;
 		const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-		if (header.getUint32(0, true) !== 1 || header.getUint32(40, true) !== 0x464d4520) return false;
-		if (header.getUint32(52, true) > 12_000) return false;
+		const emf =
+			bytes.byteLength >= 88 &&
+			header.getUint32(0, true) === 1 &&
+			header.getUint32(40, true) === 0x464d4520;
+		if (emf) {
+			if (header.getUint32(52, true) > 12_000) return false;
+		} else {
+			const offset = header.getUint32(0, true) === 0x9ac6cdd7 ? 22 : 0;
+			if (bytes.length < offset + 18) return false;
+			const type = header.getUint16(offset, true);
+			const version = header.getUint16(offset + 4, true);
+			const length = header.getUint32(offset + 6, true) * 2;
+			if (
+				(type !== 1 && type !== 2) ||
+				header.getUint16(offset + 2, true) !== 9 ||
+				(version !== 0x0100 && version !== 0x0300) ||
+				length < 18 ||
+				length > bytes.length - offset
+			)
+				return false;
+		}
 		try {
 			const { convertMetafileToSvg } = await import('emf-converter');
 			const markup = await convertMetafileToSvg(bytes, {
@@ -196,7 +215,7 @@ export class DocxPdfDrawings {
 	draw(page: PdfVectorPage, object: DocxPdfPicture, x: number, y: number): void {
 		const chart = object.chart;
 		if (!chart) return;
-		const kind = chart.shape ? 'shape' : 'chart';
+		const kind = chart.equation ? 'equation' : chart.shape ? 'shape' : 'chart';
 		const prepared = chart.svg ? this.#svgs.get(chart.svg) : undefined;
 		if (!chart.svg)
 			this.report.omitted(kind, `${chart.label} has no drawing to export (only its frame).`);

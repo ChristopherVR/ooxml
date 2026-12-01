@@ -143,12 +143,14 @@ export function lineBoxesFor(
 	topPx: number,
 	columnLeftPx: number,
 	columnWidthPx: number,
+	track?: { topPx: number; bottomPx: number },
 ): LineBoxFn {
 	return (yPx, heightPx) => {
 		const top = topPx + yPx;
 		let leftInsetPx = 0;
 		let rightInsetPx = 0;
 		let gapBeforePx = 0;
+		let pageSpanningWrap = false;
 		const shared: { start: number; end: number }[] = [];
 		for (const exclusion of exclusions) {
 			const overlapsLine =
@@ -156,6 +158,12 @@ export function lineBoxesFor(
 			const start = exclusion.xPx - columnLeftPx;
 			const end = start + exclusion.widthPx;
 			if (!overlapsLine || end <= 0 || start >= columnWidthPx) continue;
+			if (
+				track &&
+				exclusion.yPx <= track.topPx &&
+				exclusion.yPx + exclusion.heightPx >= track.bottomPx
+			)
+				pageSpanningWrap = true;
 			const left = Math.max(0, start);
 			const right = Math.max(0, columnWidthPx - end);
 			if (exclusion.topAndBottom || Math.max(left, right) < MIN_SIDE_WIDTH_PX) {
@@ -182,6 +190,7 @@ export function lineBoxesFor(
 			leftInsetPx,
 			rightInsetPx,
 			gapBeforePx,
+			...(pageSpanningWrap ? { pageSpanningWrap: true } : {}),
 			...(single ? { hole: { startPx: single.start, endPx: single.end } } : {}),
 		};
 	};

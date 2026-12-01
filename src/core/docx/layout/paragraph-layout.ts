@@ -110,6 +110,7 @@ export type LineBoxFn = (
 	leftInsetPx: number;
 	rightInsetPx: number;
 	gapBeforePx: number;
+	pageSpanningWrap?: true;
 	/** A picture the line runs around: text fills the space before it, then the space after it. */
 	hole?: { startPx: number; endPx: number };
 };
@@ -121,9 +122,18 @@ export function layoutParagraph(
 	note: (message: string) => void,
 	lineBox?: LineBoxFn,
 	startToken: TokenPosition = 0,
+	suppressHyphenOnLines?: ReadonlySet<number>,
 ): ParagraphLayoutResult {
-	if (lineBox)
-		return measureParagraph(paragraph, contentWidthPx, measurer, note, lineBox, startToken);
+	if (lineBox || suppressHyphenOnLines)
+		return measureParagraph(
+			paragraph,
+			contentWidthPx,
+			measurer,
+			note,
+			lineBox,
+			startToken,
+			suppressHyphenOnLines,
+		);
 	return cachedParagraphLayout(measurer, paragraph, contentWidthPx, startToken, note, (report) =>
 		measureParagraph(paragraph, contentWidthPx, measurer, report, undefined, startToken),
 	);
@@ -136,6 +146,7 @@ function measureParagraph(
 	note: (message: string) => void,
 	lineBox?: LineBoxFn,
 	startToken: TokenPosition = 0,
+	suppressHyphenOnLines?: ReadonlySet<number>,
 ): ParagraphLayoutResult {
 	const { leftPx, rightPx, firstLineExtraPx: initialIndent } = resolveIndents(paragraph);
 	const firstLineExtraPx = startToken ? 0 : initialIndent;
@@ -204,6 +215,7 @@ function measureParagraph(
 		leftInsetPx: number;
 		rightInsetPx: number;
 		gapBeforePx: number;
+		pageSpanningWrap?: true;
 		split?: boolean;
 		hole?: { startPx: number; endPx: number };
 	}[] = [];
@@ -224,6 +236,7 @@ function measureParagraph(
 				leftInsetPx: box?.leftInsetPx ?? 0,
 				rightInsetPx: box?.rightInsetPx ?? 0,
 				gapBeforePx: gap,
+				...(box?.pageSpanningWrap ? { pageSpanningWrap: true } : {}),
 				...(box?.hole ? { hole: box.hole } : {}),
 			};
 		}
@@ -414,7 +427,20 @@ function measureParagraph(
 		const end = last
 			? globalOffset(last, last.kind === 'word' || last.kind === 'space' ? last.text.length : 1)
 			: start;
-		const gapBeforePx = boxFor(lineIndex).gapBeforePx;
+		const box = boxFor(lineIndex);
+		const gapBeforePx = box.gapBeforePx;
+		let needsOwnPage = false;
+		if (box.pageSpanningWrap) {
+			const objectWidthLimit = box.hole
+				? Math.max(
+						box.hole.startPx - lineStart(lineIndex),
+						contentWidthPx - lineEnd(lineIndex) - box.hole.endPx,
+					)
+				: availableWidth(lineIndex);
+			needsOwnPage = rendered.some(
+				({ token, widthPx }) => token.kind === 'object' && widthPx > objectWidthLimit + 1e-6,
+			);
+		}
 		const { heightPx, baselinePx, extraBelowPx, uncountedPx } = lineMetrics(
 			placed,
 			fonts,
@@ -448,6 +474,8 @@ function measureParagraph(
 			fragments,
 			sourceStart: start,
 			sourceEnd: end,
+			...(endedWithAutoHyphen ? { autoHyphenated: true } : {}),
+			...(needsOwnPage ? { needsOwnPage: true } : {}),
 			...(typeof tokenCursor === 'number'
 				? { nextToken: tokenCursor }
 				: { nextToken: tokenCursor.index, nextTokenOffset: tokenCursor.offset }),
@@ -478,6 +506,7 @@ function measureParagraph(
 		availablePx: number,
 		gapPx: number,
 	): boolean {
+		if (suppressHyphenOnLines?.has(lines.length)) return false;
 		const run = paragraph.runs[wordToken.runIndex];
 		if (wordToken.glue || run?.synthetic || run?.marker) return false;
 		const split = findHyphenSplit(

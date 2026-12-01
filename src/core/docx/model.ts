@@ -205,6 +205,9 @@ export interface DocumentModel {
 	doNotUseHtmlParagraphAutoSpacing?: boolean;
 	/** Preserve natural spacing on justified lines ending in a soft break. Read from settings.xml. */
 	doNotExpandShiftReturn?: boolean;
+	/** `w:compatSetting` track-bottom hyphenation rules. */
+	useWord2013TrackBottomHyphenation?: boolean;
+	allowHyphenationAtTrackBottom?: boolean;
 	/**
 	 * Document-wide kinsoku settings from settings.xml (`w:strictFirstAndLastChars`,
 	 * `w:noLineBreaksBefore`, `w:noLineBreaksAfter`); read only, settings.xml is saved as loaded.

@@ -31,6 +31,10 @@ export function placeTable(
 	resolveFootnotes?: ReferenceFootnotes,
 	oversizedCantSplitRow: OversizedCantSplitRow = 'split',
 ): void {
+	const firstCell = source.rows[0]?.cells[0];
+	const firstBlock = firstCell?.blocks?.[0] ?? firstCell?.paragraphs[0];
+	if (firstBlock?.kind === 'paragraph' && firstBlock.pageBreakBefore && cursor.hasPageContent)
+		cursor.newPage();
 	// AutoFit columns are sized for the text column the table starts in.
 	const table = resolveTableAutofit(source, cursor.columnWidthPx, measurer, note);
 	if (
@@ -41,7 +45,7 @@ export function placeTable(
 	// Word only repeats the contiguous header group starting at the first row.
 	// A tblHeader flag after the first body row is ignored (ECMA-376 17.4.50).
 	const firstBodyRow = table.rows.findIndex((row) => !row.isHeader);
-	const headerRows = table.rows.slice(0, firstBodyRow < 0 ? table.rows.length : firstBodyRow);
+	const headerRows = table.rows.slice(0, Math.max(0, firstBodyRow));
 	// Continuation rows retain their source cells even when their height constraint is reset.
 	const nativeFragments = new Map(table.rows.map((row) => [row, reflowNestedFragments(row)]));
 	const paragraphKeeps = tableParagraphKeeps(table);
@@ -88,6 +92,17 @@ export function placeTable(
 			remaining,
 			nativeFragments.get(sourceRow) ?? false,
 		);
+	const groupHeight = (rows: readonly RowLayout[]) =>
+		rows.reduce(
+			(height, row, index) =>
+				height + row.heightPx - (index + 1 < rows.length ? (row.borderBottomPx ?? 0) : 0),
+			0,
+		);
+	// An all-header table moves as a group before falling back to ordinary row pagination.
+	if (firstBodyRow === -1 && !cursor.atColumnTop) {
+		const group = table.rows.map((row) => layoutRow(row, cursor.columnWidthPx, measurer, note));
+		if (groupHeight(group) > cursor.remainingHeightPx() + 1e-6) cursor.newColumn();
+	}
 	const fragmentBorders = new TableFragmentBorders();
 	let fragmentRows: LayoutTableRowBox[] = [];
 	let fragmentHeight = 0;
@@ -141,14 +156,30 @@ export function placeTable(
 	// Header rows repeat only once the table's own header rows are placed: a header row that moves
 	// to the next page is drawn there once, not also as its own repeat (#324).
 	let headersPlaced = headerRows.length === 0;
+	const repeatedGroupMinimum = new Map<number, number>();
 	function startNewFragment() {
 		flushFragment();
 		cursor.newColumn();
 		if (headersPlaced) addHeaders();
 	}
 	function addHeaders() {
-		for (const header of headerRows)
-			fragmentRows.push(toRowBox(layoutRow(header, cursor.columnWidthPx, measurer, note), true));
+		const firstBody = table.rows[firstBodyRow];
+		if (!headerRows.length || !firstBody) return;
+		const width = cursor.columnWidthPx;
+		const knownMinimum = repeatedGroupMinimum.get(width);
+		if (knownMinimum !== undefined && knownMinimum > cursor.columnHeightPx + 1e-6) return;
+		const headers = headerRows.map((row) => layoutRow(row, width, measurer, note));
+		if (knownMinimum === undefined) {
+			const body = layoutRow(firstBody, width, measurer, note);
+			const minimum =
+				firstBody.cantSplit || firstBody.heightRule === 'exact'
+					? body.heightPx
+					: Math.max(body.minimumHeightPx ?? 0, Math.min(firstRowLine(body), body.heightPx));
+			const reserved = groupHeight(headers) - (headers.at(-1)?.borderBottomPx ?? 0);
+			repeatedGroupMinimum.set(width, reserved + minimum);
+			if (reserved + minimum > cursor.columnHeightPx + 1e-6) return;
+		}
+		for (const header of headers) fragmentRows.push(toRowBox(header, true));
 	}
 
 	const continuedRow = (row: LayoutTableRow): LayoutTableRow =>
@@ -187,20 +218,7 @@ export function placeTable(
 			}
 			const minimum = cantSplit
 				? Math.min(remainingRow.heightPx, cursor.columnHeightPx)
-				: Math.min(
-						...remainingRow.cells.flatMap((cell, index) =>
-							cell.map(
-								(paragraph) =>
-									paragraph.yPx +
-									(paragraph.lines[0]?.yPx ?? 0) +
-									(paragraph.lines[0]?.heightPx ?? 0) +
-									(remainingRow!.borderBottomPx !== undefined
-										? (remainingRow!.cellPadding?.[index]?.bottom ?? 0) +
-											(paragraph.tableFrameInsets?.bottom ?? 0)
-										: 0),
-							),
-						),
-					);
+				: firstRowLine(remainingRow);
 			if (fragmentRows.every((item) => item.repeated)) {
 				const width = cursor.columnWidthPx;
 				cursor.advancePastFootnotes(fragmentHeight + (Number.isFinite(minimum) ? minimum : 0));
@@ -407,6 +425,23 @@ export function placeTable(
 		if (index === headerRows.length - 1) headersPlaced = true;
 	}
 	flushFragment();
+}
+
+function firstRowLine(row: RowLayout): number {
+	let minimum = Infinity;
+	for (const [index, cell] of row.cells.entries())
+		for (const paragraph of cell) {
+			const line = paragraph.lines[0];
+			const bottom =
+				row.borderBottomPx !== undefined
+					? (row.cellPadding?.[index]?.bottom ?? 0) + (paragraph.tableFrameInsets?.bottom ?? 0)
+					: 0;
+			minimum = Math.min(
+				minimum,
+				paragraph.yPx + (line?.yPx ?? 0) + (line?.heightPx ?? 0) + bottom,
+			);
+		}
+	return minimum;
 }
 
 /**

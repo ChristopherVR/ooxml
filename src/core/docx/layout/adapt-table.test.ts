@@ -1,4 +1,4 @@
-import { eighthPoints, twips } from '../index';
+import { eighthPoints, signedTwips, twips } from '../index';
 import { describe, expect, it } from 'vitest';
 import { createDocument, type DocumentModel, type Table } from '../index';
 import { adaptDocumentModel } from './adapter';
@@ -69,6 +69,11 @@ describe('tables in Print Layout', () => {
 		expect(padding()).toEqual({ top: 4, left: 0, right: 20, bottom: 0 });
 		delete selected.margins;
 		expect(padding()).toEqual({ top: 4, left: 10, right: 20, bottom: 0 });
+		selected.margins = { left: signedTwips(-8800) };
+		expect(padding()?.left).toBe(0);
+		delete selected.margins;
+		next.cellMargins.left = signedTwips(-6160);
+		expect(padding()?.left).toBe(0);
 	});
 	it('adapts grid positions, spans, margins, borders, shading and vertical merges', () => {
 		const adapted = at(at(adaptDocumentModel(model(table)).sections, 0).blocks, 0) as LayoutTable;

@@ -4,6 +4,7 @@ import { loadDocx } from './parse';
 import { saveDocx } from './save';
 import type { DocumentModel } from './model';
 import { twips } from './units';
+import { createFakeMeasurer, layoutDocumentModel } from './layout/index';
 
 const page = {
 	width: 816,
@@ -21,6 +22,31 @@ const model = (extra: Partial<DocumentModel> = {}): DocumentModel => ({
 });
 
 describe('settings part of a new document', () => {
+	it.each([0, 65536])('keeps text after tabs with a default stop of %s', async (stop) => {
+		const bytes = await saveDocx(
+			model({
+				defaultTabStopTwips: twips(stop),
+				blocks: [
+					{
+						type: 'paragraph',
+						id: 'p',
+						align: 'center',
+						runs: [{ text: `10${'\t'.repeat(10)}Tabstops` }],
+					},
+				],
+			}),
+		);
+		const { model: reopened } = await loadDocx(bytes);
+		expect(reopened.defaultTabStopTwips).toBe(0);
+		const { pages } = layoutDocumentModel(reopened, createFakeMeasurer());
+		expect(pages).toHaveLength(1);
+		const block = pages[0]?.columns[0]?.blocks[0];
+		expect(block?.kind).toBe('paragraph');
+		if (block?.kind !== 'paragraph') throw new Error('Expected a paragraph');
+		expect(block.lines).toHaveLength(1);
+		expect(block.lines[0]?.fragments.map((fragment) => fragment.text).join('')).toBe('10Tabstops');
+	});
+
 	it('writes a whole settings part with its relationship and content type', async () => {
 		const output = await JSZip.loadAsync(await saveDocx(model()));
 		const settings = await output.file('word/settings.xml')?.async('string');

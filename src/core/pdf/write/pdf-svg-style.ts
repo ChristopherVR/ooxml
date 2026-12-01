@@ -153,6 +153,13 @@ export function inherited(element: Element, name: string): string | null {
 	return null;
 }
 
+/** Resolves the SVG currentColor keyword against the inherited presentation attribute. */
+export function resolveCurrentColor(element: Element, paint: string | null): string | null {
+	if (paint?.trim().toLowerCase() !== 'currentcolor') return paint;
+	const color = inherited(element, 'color');
+	return color && !/^\s*(?:currentcolor|inherit)\s*$/i.test(color) ? color : '#000000';
+}
+
 export const number = (value: string | null, fallback = 0): number => {
 	const parsed = value === null ? NaN : Number.parseFloat(value);
 	return Number.isFinite(parsed) ? parsed : fallback;

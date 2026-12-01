@@ -156,6 +156,7 @@ export function pdfUaConformance(
 export type DocxPdfOmittedKind =
 	| 'picture'
 	| 'chart'
+	| 'equation'
 	| 'shape'
 	| 'textBox'
 	| 'watermark'

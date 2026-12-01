@@ -5,7 +5,12 @@ import type JSZip from 'jszip';
 import type { DocumentModel } from './model';
 import { COMMENT_PARTS } from './comment-parts';
 import { removePart, removeRelationships } from './package-information-save';
-import { DOCUMENT_RELS } from './package-information';
+import {
+	documentRelationshipsPart,
+	mainDocumentPart,
+	readDocumentRelationships,
+	resolveInternalTarget,
+} from './package-parts';
 
 export const ANONYMOUS_AUTHOR = 'Author';
 export const ANONYMOUS_INITIALS = 'A';
@@ -77,20 +82,29 @@ const isStoryPart = (name: string) => /^word\/[^/]+\.xml$/.test(name);
  * identify reviewers (`people.xml`, the comment dates of `commentsExtensible.xml`) are deleted.
  */
 export async function scrubPersonalParts(zip: JSZip, dates: boolean): Promise<void> {
+	const rels = [...(await readDocumentRelationships(zip)).values()].filter(
+		(rel) => rel.mode === 'Internal',
+	);
+	const relatedStories = new Set([mainDocumentPart(zip)]);
+	for (const rel of rels)
+		if (/\/(?:header|footer|footnotes|endnotes|comments)$/.test(rel.type))
+			relatedStories.add(resolveInternalTarget(rel.target));
 	for (const file of Object.values(zip.files)) {
-		if (file.dir || !isStoryPart(file.name)) continue;
+		if (file.dir || (!isStoryPart(file.name) && !relatedStories.has(file.name))) continue;
 		const xml = await file.async('string');
 		if (!/\sw:(author|initials|date)=|dateUtc=/.test(xml)) continue;
 		const next = scrubPersonalXml(xml, dates);
 		if (next !== xml) zip.file(file.name, next);
 	}
 	const extensible = `word/${COMMENT_PARTS.extensible.name}.xml`;
-	for (const [part, type] of [
+	for (const [fallback, type] of [
 		['word/people.xml', 'http://schemas.microsoft.com/office/2011/relationships/people'],
 		[extensible, COMMENT_PARTS.extensible.relationship],
 	] as const) {
+		const related = rels.find((rel) => rel.type === type);
+		const part = related ? resolveInternalTarget(related.target) : fallback;
 		if (!zip.file(part)) continue;
 		await removePart(zip, part);
-		await removeRelationships(zip, DOCUMENT_RELS, (relType) => relType === type);
+		await removeRelationships(zip, documentRelationshipsPart(zip), (relType) => relType === type);
 	}
 }

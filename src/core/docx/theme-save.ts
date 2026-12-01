@@ -7,7 +7,7 @@ import { THEME_COLOR_SLOTS } from '../drawingml/theme-model';
 import { drawingThemeXml } from '../drawingml/write-theme';
 import { themeMatrix } from '../drawingml/theme-matrix';
 import type { DrawingColor } from '../drawingml/types';
-import { documentPartPath, parseRelationships } from './package-parts';
+import { documentPartPath, readDocumentRelationships } from './package-parts';
 import { applyColorSchemeMapping } from './settings';
 import type { ThemeCatalog } from './theme-model';
 import { ensureContentTypeOverride, ensureDocumentRelationship } from './zip-parts';
@@ -163,7 +163,7 @@ export async function applyWordTheme(
 ): Promise<void> {
 	if (JSON.stringify(next) === JSON.stringify(base)) return;
 	if (!next) throw new Error('Removing a Word theme is unsupported.');
-	const rels = parseRelationships(await zip.file('word/_rels/document.xml.rels')?.async('string'));
+	const rels = await readDocumentRelationships(zip);
 	const relatedPath = documentPartPath(rels, 'theme', '');
 	const path = relatedPath || THEME_PATH;
 	const file = zip.file(path);

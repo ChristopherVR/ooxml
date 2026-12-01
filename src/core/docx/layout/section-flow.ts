@@ -305,14 +305,24 @@ export class SectionFlow {
 		index: number,
 		spacingBeforePx: number,
 		start: TokenPosition = 0,
+		suppressHyphenOnLines?: ReadonlySet<number>,
 	): ParagraphLayoutResult {
 		const page = this.cursor.page;
 		const exclusions = this.exclusions?.(page.index);
 		const block = this.blocks[index] as Extract<LayoutBlock, { kind: 'paragraph' }>;
 		const width = this.cursor.columnWidthPx;
-		const plain = start
-			? layoutParagraph(block, width, this.measurer, this.note, undefined, start)
-			: this.paragraphLayout(index);
+		const plain =
+			start || suppressHyphenOnLines
+				? layoutParagraph(
+						block,
+						width,
+						this.measurer,
+						this.note,
+						undefined,
+						start,
+						suppressHyphenOnLines,
+					)
+				: this.paragraphLayout(index);
 		if (!exclusions) return plain;
 		const topPx = page.marginTopPx + this.cursor.y + spacingBeforePx;
 		const bottomPx = topPx + plain.contentHeightPx;
@@ -323,8 +333,12 @@ export class SectionFlow {
 			width,
 			this.measurer,
 			this.note,
-			lineBoxesFor(exclusions, topPx, page.marginLeftPx + this.cursor.column.xPx, width),
+			lineBoxesFor(exclusions, topPx, page.marginLeftPx + this.cursor.column.xPx, width, {
+				topPx: page.marginTopPx,
+				bottomPx: page.heightPx - page.marginBottomPx,
+			}),
 			start,
+			suppressHyphenOnLines,
 		);
 	}
 
@@ -369,6 +383,14 @@ export class SectionFlow {
 				index,
 				this.cursor.atContinuationTop ? 0 : spacingBeforePx,
 			);
+			// The empty paragraph that carries a new-page section boundary does not get a
+			// blank page of its own when the preceding table filled the remaining space.
+			if (
+				block.beforePageSectionBreak &&
+				layout.contentHeightPx + spacingBeforePx > this.cursor.remainingHeightPx() &&
+				!this.cursor.atColumnTop
+			)
+				continue;
 			const footnotes = (lines: readonly LayoutLine[], includeUnanchored: boolean) =>
 				this.referenceFootnotes(block, lines, includeUnanchored);
 			const requiredTogetherPx = block.keepNext
@@ -392,6 +414,9 @@ export class SectionFlow {
 					...(this.section.endsDocument && index === this.blocks.length - 1
 						? { endsDocument: true as const }
 						: {}),
+					...(this.section.followedByPageSectionBreak && index === this.blocks.length - 1
+						? { followedByPageSectionBreak: true as const }
+						: {}),
 					...(this.section.keepWrappingFloatsAboveBottomMargin
 						? { keepWrappingFloatsAboveBottomMargin: true }
 						: {}),
@@ -399,8 +424,12 @@ export class SectionFlow {
 					...(this.section.modernFootnoteSeparator || this.section.legacyFootnoteColumns
 						? { trimLeadingColumnBreak: true }
 						: {}),
+					...(this.section.modernFootnoteSeparator ? { keepWholeFootnotes: true } : {}),
+					...(this.section.suppressTrackBottomHyphenation
+						? { suppressTrackBottomHyphenation: true }
+						: {}),
 					requiredTogetherPx,
-					reflow: (token, before) => this.layoutAtCursor(index, before, token),
+					reflow: (token, before, suppress) => this.layoutAtCursor(index, before, token, suppress),
 					...(this.exclusions
 						? { hasExclusions: (pageIndex) => Boolean(this.exclusions?.(pageIndex)?.length) }
 						: {}),

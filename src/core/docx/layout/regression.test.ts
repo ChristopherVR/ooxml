@@ -136,6 +136,60 @@ describe('sections and the header/footer contract', () => {
 		titlePage: true,
 	});
 
+	it('does not create an empty page between a terminal manual break and a new-page section', () => {
+		const doc = model([
+			paragraph('first', 'first', { runs: [{ text: 'first' }, { text: '', break: 'page' }] }),
+			paragraph('marker', ''),
+			paragraph('last', 'last'),
+		]);
+		doc.sections = [section('marker', 'nextPage'), section('last', 'nextPage')];
+		expect(layoutDocumentModel(doc, measurer).pages.map(blockIds)).toEqual([['first'], ['last']]);
+	});
+
+	it('does not give a full-page table’s section mark an empty page of its own', () => {
+		const doc = model([
+			{
+				type: 'table',
+				id: 'table',
+				rows: [[{ paragraphs: [paragraph('cell', 'Cell')] }]],
+				rowProperties: [{ heightTwips: twips(2400), heightRule: 'exact' }],
+			},
+			paragraph('marker', ''),
+			paragraph('last', 'last'),
+		]);
+		doc.sections = [section('marker', 'nextPage'), section('last', 'nextPage')];
+		expect(layoutDocumentModel(doc, measurer).pages.map(blockIds)).toEqual([['table'], ['last']]);
+	});
+
+	it('allows a continuous section to follow a terminal column break beside a float on the same page', () => {
+		const doc = model([
+			paragraph('first', 'first', {
+				runs: [
+					{ text: 'first' },
+					{
+						text: '',
+						image: {
+							partName: 'word/media/image.png',
+							relId: 'rImg',
+							contentType: 'image/png',
+							widthPx: 40,
+							heightPx: 40,
+							anchored: true,
+						},
+					},
+					{ text: '', break: 'column' },
+				],
+			}),
+			paragraph('marker', ''),
+			paragraph('last', 'last'),
+		]);
+		doc.sections = [
+			{ ...section('marker', 'nextPage'), columns: { count: 2, equalWidth: true } },
+			section('last', 'continuous'),
+		];
+		expect(layoutDocumentModel(doc, measurer).pages.map(blockIds)).toEqual([['first', 'last']]);
+	});
+
 	it('reports section index and page-in-section on every page, for first-page headers', () => {
 		const doc = model([paragraph('a', 'x '.repeat(500)), paragraph('b', 'y ')]);
 		doc.sections = [section('a', 'nextPage'), section('b', 'nextPage')];

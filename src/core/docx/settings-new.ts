@@ -29,7 +29,7 @@ export function newSettingsXml(model: DocumentModel): string {
 		'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
 		`<w:settings xmlns:w="${WORD_NS}">`,
 		'<w:zoom w:percent="100"/>',
-		tabStop && tabStop > 0 ? `<w:defaultTabStop w:val="${Math.round(tabStop)}"/>` : '',
+		tabStop !== undefined ? `<w:defaultTabStop w:val="${Math.round(tabStop)}"/>` : '',
 		'<w:characterSpacingControl w:val="doNotCompress"/>',
 		model.footnotes?.length
 			? '<w:footnotePr><w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr>'

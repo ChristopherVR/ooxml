@@ -65,6 +65,10 @@ export interface LayoutLine {
 	nextToken?: number;
 	/** Offset in the token when the line break falls inside an oversized word. */
 	nextTokenOffset?: number;
+	/** The line ends with a discretionary hyphen inserted while wrapping a word. */
+	autoHyphenated?: true;
+	/** An inline object cannot fit beside a wrap exclusion that spans the page. */
+	needsOwnPage?: true;
 	/** First token on this line, for reflowing a split table-cell paragraph. */
 	firstToken?: number;
 	firstTokenOffset?: number;

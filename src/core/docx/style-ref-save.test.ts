@@ -15,6 +15,8 @@ const HEADER = paragraph(
 	`<w:r><w:t xml:space="preserve">Document </w:t></w:r>${complexField('STYLEREF "Doc Number" \\* MERGEFORMAT', ['DOC', '-1'])}`,
 );
 const FOOTER = paragraph('', undefined, simpleField('STYLEREF Title', 'Plan'));
+const SUBDOCUMENT =
+	'<w:subDoc xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rSub"/>';
 
 async function parts(bytes: Uint8Array): Promise<Map<string, string>> {
 	const zip = await JSZip.loadAsync(bytes);
@@ -162,8 +164,8 @@ describe('saving STYLEREF fields', () => {
 			header: paragraph(
 				'',
 				undefined,
-				// Bidirectional override text: inline markup the writer cannot rebuild.
-				`${complexField('STYLEREF "Doc Number"', ['DOC-1'])}<w:bdo w:val="rtl"><w:r><w:t>x</w:t></w:r></w:bdo>`,
+				// A subdocument reference is opaque to the paragraph writer.
+				`${complexField('STYLEREF "Doc Number"', ['DOC-1'])}${SUBDOCUMENT}`,
 			),
 		});
 		const loaded = await loadDocx(original);
@@ -178,7 +180,7 @@ describe('saving STYLEREF fields', () => {
 			header: paragraph(
 				'',
 				undefined,
-				`${complexField('STYLEREF "Doc Number"', ['DOC-1'])}<w:bdo w:val="rtl"><w:r><w:t>x</w:t></w:r></w:bdo>`,
+				`${complexField('STYLEREF "Doc Number"', ['DOC-1'])}${SUBDOCUMENT}`,
 			),
 			footer: paragraph('', undefined, simpleField('STYLEREF &quot;Doc Number&quot;', 'DOC-1')),
 		});
@@ -195,7 +197,7 @@ describe('saving STYLEREF fields', () => {
 			header: paragraph(
 				'',
 				undefined,
-				`<w:r><w:t>Plan</w:t></w:r><w:bdo w:val="rtl"><w:r><w:t>x</w:t></w:r></w:bdo>${complexField('STYLEREF "Doc Number"', ['DOC-1'])}`,
+				`<w:r><w:t>Plan</w:t></w:r>${SUBDOCUMENT}${complexField('STYLEREF "Doc Number"', ['DOC-1'])}`,
 			),
 		});
 		const loaded = await loadDocx(original);

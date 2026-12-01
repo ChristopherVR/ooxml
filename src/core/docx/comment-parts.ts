@@ -1,5 +1,5 @@
 import type JSZip from 'jszip';
-import { parseRelationships, resolvePartPath } from '../opc/relationships';
+import { readDocumentRelationships, resolveInternalTarget } from './package-parts';
 
 export const W14_NS = 'http://schemas.microsoft.com/office/word/2010/wordml';
 export const W15_NS = 'http://schemas.microsoft.com/office/word/2012/wordml';
@@ -34,9 +34,7 @@ export type CommentParts = Record<CommentPartKind, CommentPart>;
 
 /** Follow source relationships, retaining the conventional-path fallback for minimal packages. */
 export async function readCommentParts(zip: JSZip): Promise<CommentParts> {
-	const relationships = parseRelationships(
-		await zip.file('word/_rels/document.xml.rels')?.async('string'),
-	);
+	const relationships = await readDocumentRelationships(zip);
 	const entries = await Promise.all(
 		Object.entries(COMMENT_PARTS).map(async ([kind, definition]) => {
 			const relationship = [...relationships.values()].find(
@@ -47,7 +45,7 @@ export async function readCommentParts(zip: JSZip): Promise<CommentParts> {
 							rel.type === 'http://purl.oclc.org/ooxml/officeDocument/relationships/comments')),
 			);
 			const path = relationship
-				? resolvePartPath('word/document.xml', relationship.target)
+				? resolveInternalTarget(relationship.target)
 				: `word/${definition.name}.xml`;
 			return [
 				kind,

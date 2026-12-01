@@ -28,6 +28,16 @@ import type {
 
 const twipsToPx = twipsToPixels;
 
+function cellPaddingPx(margins: ReturnType<typeof resolveTableCellMargins>): LayoutCellPadding {
+	// Word treats negative cell margins as zero, including margins inherited from a table.
+	return {
+		top: Math.max(0, twipsToPx(margins.top)),
+		right: Math.max(0, twipsToPx(margins.right)),
+		bottom: Math.max(0, twipsToPx(margins.bottom)),
+		left: Math.max(0, twipsToPx(margins.left)),
+	};
+}
+
 /** `#rrggbb` from a model color, which the parser stores with or without its `#`. */
 export function cssHex(value: string | undefined): string | undefined {
 	const hex = value?.replace(/^#/, '');
@@ -149,12 +159,7 @@ export function adaptTable(
 	);
 	// Default cell margins: the table's own, its style chain, then the default table style.
 	const tableMargins = resolveTableCellMargins(table, model.tableStyles);
-	const defaultPadding: LayoutCellPadding = {
-		top: twipsToPx(tableMargins.top),
-		right: twipsToPx(tableMargins.right),
-		bottom: twipsToPx(tableMargins.bottom),
-		left: twipsToPx(tableMargins.left),
-	};
+	const defaultPadding = cellPaddingPx(tableMargins);
 	const styleByMask = new Map<number, TableStyleConditionalFormatting>();
 	const tableStyleFor = (rowIndex: number, start: number): TableStyleConditionalFormatting => {
 		if (!table.style || !model.tableStyles) return {};
@@ -248,16 +253,10 @@ export function adaptTable(
 							if (left) borders.left = left;
 						}
 					}
-					let padding = defaultPadding;
-					if (overrides?.cellMargins || cell.margins) {
-						const margins = { ...tableMargins, ...overrides?.cellMargins, ...cell.margins };
-						padding = {
-							top: twipsToPx(margins.top),
-							right: twipsToPx(margins.right),
-							bottom: twipsToPx(margins.bottom),
-							left: twipsToPx(margins.left),
-						};
-					}
+					const padding =
+						overrides?.cellMargins || cell.margins
+							? cellPaddingPx({ ...tableMargins, ...overrides?.cellMargins, ...cell.margins })
+							: defaultPadding;
 					const width =
 						gridWidth(start, span) ?? (cell.widthTwips ? twipsToPx(cell.widthTwips) : undefined);
 					const xPx = grid ? gridWidth(0, start) : undefined;

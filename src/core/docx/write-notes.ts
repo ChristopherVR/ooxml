@@ -3,6 +3,7 @@
 // note element at a time. Unedited notes and the separator notes stay byte-identical.
 import type { BlockCopies } from './block-copies';
 import type JSZip from 'jszip';
+import { relatedDocumentPart } from './package-parts';
 import type { DocumentModel, Note, PendingMediaPart } from './model';
 import { allocatorForPart, writeNewRelationships } from './part-relationships';
 import type { DocPrIdAllocator } from './docpr-ids';
@@ -26,13 +27,18 @@ function emptyNotesPart(kind: keyof typeof PARTS): string {
 }
 
 /** Creates the notes part, its relationship and content type the first time a note is added. */
-async function createNotesPart(zip: JSZip, kind: keyof typeof PARTS): Promise<string> {
+async function createNotesPart(
+	zip: JSZip,
+	kind: keyof typeof PARTS,
+	part: string,
+): Promise<string> {
 	await ensureContentTypeOverride(
 		zip,
-		PARTS[kind].part,
+		part,
 		`application/vnd.openxmlformats-officedocument.wordprocessingml.${kind}s+xml`,
 	);
-	await ensureDocumentRelationship(zip, `${RELATIONSHIPS}/${kind}s`, `${kind}s.xml`);
+	if (part === PARTS[kind].part)
+		await ensureDocumentRelationship(zip, `${RELATIONSHIPS}/${kind}s`, `${kind}s.xml`);
 	return emptyNotesPart(kind);
 }
 
@@ -47,7 +53,7 @@ export async function applyNoteEdits(
 	const contentWidthTwips = Math.round(
 		(model.page.width - model.page.marginLeft - model.page.marginRight) * 15,
 	);
-	for (const [kind, { part, key }] of Object.entries(PARTS) as [
+	for (const [kind, { part: fallback, key }] of Object.entries(PARTS) as [
 		keyof typeof PARTS,
 		(typeof PARTS)[keyof typeof PARTS],
 	][]) {
@@ -66,8 +72,11 @@ export async function applyNoteEdits(
 				JSON.stringify(separators[type]!.blocks) !== JSON.stringify(baseSeparators?.[type]?.blocks),
 		);
 		if (!edited.length && !removed.length && !editedSeparators.length) continue;
+		const part = await relatedDocumentPart(zip, `${kind}s`, fallback);
 		const file = zip.file(part);
-		const doc = parseXml(file ? await file.async('string') : await createNotesPart(zip, kind));
+		const doc = parseXml(
+			file ? await file.async('string') : await createNotesPart(zip, kind, part),
+		);
 		const elements = new Map(
 			children(doc.documentElement, kind).map((element) => [getW(element, 'id'), element]),
 		);

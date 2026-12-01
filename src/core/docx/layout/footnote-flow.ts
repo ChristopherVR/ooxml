@@ -47,6 +47,7 @@ export class FootnoteFlow {
 				bodyMinimum: number;
 				freshBodyMinimum: number;
 				reference: FootnoteReferenceKind;
+				referenceHeights: ReadonlyMap<string, number> | undefined;
 		  }
 		| undefined;
 	private remaining: LayoutFootnoteBox[] = [];
@@ -110,9 +111,10 @@ export class FootnoteFlow {
 		bodyMinimum: number,
 		freshBodyMinimum = bodyMinimum,
 		reference: FootnoteReferenceKind = 'paragraph',
+		referenceHeights?: ReadonlyMap<string, number>,
 	): void {
 		this.pending = notes.length
-			? { blockId, notes, bodyMinimum, freshBodyMinimum, reference }
+			? { blockId, notes, bodyMinimum, freshBodyMinimum, reference, referenceHeights }
 			: undefined;
 	}
 
@@ -151,10 +153,21 @@ export class FootnoteFlow {
 		}
 		const total = this.pending.notes.reduce((sum, note) => sum + note.heightPx, 0);
 		const separator = page.footnotes?.length ? 0 : this.separatorHeight(page);
-		const available = capacity - bodyUsed - this.reserved(page) - this.pending.bodyMinimum;
+		const noteCapacity = capacity - bodyUsed - this.reserved(page);
+		const available = noteCapacity - this.pending.bodyMinimum;
 		// A note that fits stays whole with its reference line. One that does not fit is split at a
 		// line boundary: the reference line stays while two note lines fit below it (#423).
 		if (total + separator <= available) return total + separator;
+		const referenceHeights = this.pending.referenceHeights;
+		if (referenceHeights?.size) {
+			const last = this.pending.notes.at(-1)!;
+			// A later reference cannot use space reserved for an earlier note. If that
+			// earlier note must split, the next reference moves with its own note.
+			const earlier = total - last.heightPx + separator;
+			const line = referenceHeights.get(last.id) ?? this.pending.bodyMinimum;
+			const keepWhole = earlier + last.heightPx <= noteCapacity - line + 1e-6;
+			return Math.max(available, earlier + (keepWhole ? last.heightPx : minimumBottom(last)));
+		}
 		return Math.max(minimumBottom(this.pending.notes[0]) + separator, available);
 	}
 

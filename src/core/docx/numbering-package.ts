@@ -16,7 +16,8 @@ import {
 	type XmlElement,
 	WORD_NS,
 } from './xml';
-import { registerNumberingPart } from './numbering-parts';
+import { DEFAULT_NUMBERING_PART, registerNumberingPart } from './numbering-parts';
+import { relatedDocumentPart } from './package-parts';
 import { numberingStartChanges, patchNumberingStarts } from './numbering-start-patch';
 
 const addedAbstractIds = (
@@ -170,7 +171,8 @@ export async function applyNumberingCatalog(
 	const newNumIds = Object.keys(next.nums).filter((id) => !prior?.nums[id]);
 	if (!newAbstractIds.length && !newNumIds.length && !startChanges.length && !addedPictures.length)
 		return;
-	const existingFile = zip.file('word/numbering.xml');
+	const numberingPart = await relatedDocumentPart(zip, 'numbering', DEFAULT_NUMBERING_PART);
+	const existingFile = zip.file(numberingPart);
 	const doc: XmlDocument = existingFile
 		? parseXml(await existingFile.async('string'))
 		: parseXml(`<w:numbering xmlns:w="${WORD_NS}"/>`);
@@ -195,6 +197,6 @@ export async function applyNumberingCatalog(
 		const num = next.nums[id];
 		if (num) root.insertBefore(buildNumElement(doc, num), cleanup);
 	}
-	zip.file('word/numbering.xml', buildXml(doc));
-	if (!existingFile) await registerNumberingPart(zip);
+	zip.file(numberingPart, buildXml(doc));
+	if (!existingFile) await registerNumberingPart(zip, numberingPart);
 }

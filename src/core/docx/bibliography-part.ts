@@ -8,6 +8,7 @@ import {
 	relationshipsPartFor,
 } from '../opc/index';
 import { parseXml, type XmlElement } from './xml';
+import { ensureDocumentRelationship } from './zip-parts';
 
 export const BIBLIOGRAPHY_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/bibliography';
 export const BIBLIOGRAPHY_XML_LIMIT = 2_000_000;
@@ -77,7 +78,7 @@ export async function writeBibliographyPart(
 		`customXml/${props}`,
 		`<?xml version="1.0" encoding="UTF-8"?><ds:datastoreItem xmlns:ds="${CUSTOM_XML}" ds:itemID="${id}"><ds:schemaRefs><ds:schemaRef ds:uri="${BIBLIOGRAPHY_NS}"/></ds:schemaRefs></ds:datastoreItem>`,
 	);
-	await ensureRelationship(zip, 'word/_rels/document.xml.rels', `${REL}/customXml`, `../${item}`);
+	await ensureDocumentRelationship(zip, `${REL}/customXml`, `../${item}`);
 	await ensureRelationship(zip, relationshipsPartFor(item), `${REL}/customXmlProps`, props);
 	await ensureContentTypeOverride(
 		zip,

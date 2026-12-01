@@ -8,6 +8,7 @@
  *
  * @module deflate-encode
  */
+import { adler32 } from '../../../digest/adler32';
 
 const LEN_BASE = [
 	3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131,
@@ -93,16 +94,6 @@ function tableIndex(base: number[], value: number): number {
 		i--;
 	}
 	return i;
-}
-
-function adler32(bytes: Uint8Array): number {
-	let a = 1;
-	let b = 0;
-	for (const byte of bytes) {
-		a = (a + byte) % 65521;
-		b = (b + a) % 65521;
-	}
-	return ((b << 16) | a) >>> 0;
 }
 
 /** Compress `data` into a zlib stream (2-byte header, fixed-Huffman DEFLATE, Adler-32). */

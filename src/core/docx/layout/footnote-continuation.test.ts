@@ -31,6 +31,51 @@ const texts = (result: LayoutResult) =>
 	);
 
 describe('long footnote continuation', () => {
+	it.each([false, true])(
+		'keeps a note that fits at its reference whole (later reference: %s)',
+		(second) => {
+			const body: LayoutParagraph = {
+				kind: 'paragraph',
+				id: 'body',
+				runs: [
+					{ text: 'B1' },
+					{ text: '1', footnoteReferenceId: '1' },
+					{ text: '\nB2\nB3\nB4' },
+					...(second ? [{ text: '2', footnoteReferenceId: '2' }] : []),
+					{ text: '\nB5\nB6' },
+				],
+				footnotes: [
+					{ id: '1', paragraphs: [paragraph('note', 4)] },
+					...(second ? [{ id: '2', paragraphs: [paragraph('other', 2)] }] : []),
+				],
+			};
+			const result = layoutSections(
+				{
+					sections: [
+						{
+							page: { ...page, heightPx: 172 },
+							modernFootnoteSeparator: true,
+							blocks: [body],
+						},
+					],
+				},
+				measurer,
+			);
+			expect(
+				result.pages.map((sheet) =>
+					(sheet.footnotes ?? []).map(({ id, heightPx }) => [id, heightPx]),
+				),
+			).toEqual([[['1', 80]], second ? [['2', 40]] : []]);
+			expect(
+				result.pages.map((sheet) =>
+					sheet.columns[0]?.blocks.map((block) =>
+						block.kind === 'paragraph' ? block.lines.length : 0,
+					),
+				),
+			).toEqual(second ? [[3], [3]] : [[4], [2]]);
+		},
+	);
+
 	it('splits a mode 15 single-column note that would also fit on an empty page', () => {
 		const result = layoutSections(
 			{

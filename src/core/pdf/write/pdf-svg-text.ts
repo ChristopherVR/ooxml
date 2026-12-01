@@ -4,7 +4,7 @@ import { pdfTextWidth } from './pdf-fonts';
 import { resolvePdfTextFont, type PdfTextFont } from './pdf-drawing-font';
 import { paintPdfText } from './pdf-drawing';
 import { childElements } from './pdf-svg-dom';
-import { inherited, number, parseColor, PdfFallback } from './pdf-svg-style';
+import { inherited, number, parseColor, PdfFallback, resolveCurrentColor } from './pdf-svg-style';
 
 interface Run {
 	text: string;
@@ -138,7 +138,7 @@ function drawRow(
 		const raw = span.textContent ?? '';
 		shift += number(span.getAttribute('dy'));
 		if (!raw) continue;
-		const color = parseColor(inherited(span, 'fill') ?? '#000000');
+		const color = parseColor(resolveCurrentColor(span, inherited(span, 'fill') ?? '#000000'));
 		if (!color) continue;
 		const size = number(inherited(span, 'font-size'), 12);
 		const weight = inherited(span, 'font-weight') ?? '';

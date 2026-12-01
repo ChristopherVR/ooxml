@@ -32,7 +32,7 @@
 		"package/ooxml-core/math": 24576,
 		"package/ooxml-core/opc": 67584,
 		"package/ooxml-core/pdf": 36864,
-		"package/ooxml-core/pdf/write": 37888,
+		"package/ooxml-core/pdf/write": 40960,
 		"package/ooxml-core/pptx": 1508352,
 		"package/ooxml-core/pptx/automation": 1668096,
 		"package/ooxml-core/pptx/automation/schemas": 136192,

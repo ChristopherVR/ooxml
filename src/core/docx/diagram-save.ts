@@ -17,12 +17,10 @@ import { removeContentTypeOverride, resolvePartPath } from '../opc/index';
 import type { DocxDiagram } from './diagram';
 import { diagramsIn } from './diagram-document';
 import type { Block, PendingMediaPart } from './model';
-import { parseRelationships } from './package-parts';
+import { mainDocumentPart, parseRelationships } from './package-parts';
 import { NS, buildXml, elements, parseXml } from '../xml/index';
 import { DIAGRAM_RELATIONSHIP_TYPES } from '../diagram/relationships';
 import { relationshipsPartFor } from './part-relationships';
-
-const HOST_PART = 'word/document.xml';
 
 const nodesOf = (diagram: DocxDiagram) =>
 	diagram.nodes.map(({ id, text, parentId, nodeType }) => ({ id, text, parentId, nodeType }));
@@ -49,7 +47,7 @@ async function dropDrawingPart(
 	zip: JSZip,
 	relId: string,
 	partName: string,
-	ownerPart = HOST_PART,
+	ownerPart = mainDocumentPart(zip),
 ): Promise<void> {
 	const relsPath = relationshipsPartFor(ownerPart);
 	const xml = await zip.file(relsPath)?.async('string');

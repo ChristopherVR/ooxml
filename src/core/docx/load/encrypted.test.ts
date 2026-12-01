@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { decryptOoxmlPackage } from '../../crypto/index';
-import { createDocument, saveDocx } from '../index';
+import { createDocument, loadDocx, saveDocx } from '../index';
 import { detectDocumentFormat, loadDocument } from './detect';
 import { IncorrectPasswordError, PasswordRequiredError, encryptOoxmlPackage } from './index';
 import { LegacyDocError, loadLegacyDoc } from './legacy-doc';
@@ -32,6 +32,15 @@ describe('encrypted documents', () => {
 		expect(wrong).toBeInstanceOf(IncorrectPasswordError);
 		expect((wrong as IncorrectPasswordError).code).toBe('incorrect-password');
 	}, 60_000);
+
+	it('distinguishes an encrypted DOCX from an invalid ZIP in the plain DOCX loader', async () => {
+		const bytes = await fixture();
+		await expect(loadDocx(bytes)).rejects.toMatchObject({ code: 'password-required' });
+		await expect(loadDocx(bytes, { limits: { maxInputBytes: 8 } })).rejects.toThrow(
+			/compressed input limit/,
+		);
+		await expect(loadDocx(bytes.subarray(0, 8))).rejects.toThrow(/not an Open XML Word document/);
+	});
 
 	it('opens the Word-encrypted document with its password', async () => {
 		const loaded = await loadDocument(await fixture(), { password: PASSWORD });

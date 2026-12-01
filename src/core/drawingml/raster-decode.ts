@@ -10,8 +10,24 @@ export interface DecodedRaster {
 }
 
 const PNG_CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+// Adam7 passes, as (first column, first row, column step, row step).
+const ADAM7 = [
+	[0, 0, 8, 8],
+	[4, 0, 8, 8],
+	[0, 4, 4, 8],
+	[2, 0, 4, 4],
+	[0, 2, 2, 4],
+	[1, 0, 2, 2],
+	[0, 1, 1, 2],
+] as const;
+const ADAM7_PASS = ADAM7.reduce((mask, [x, y, dx, dy], pass) => {
+	for (let row: number = y; row < 8; row += dy)
+		for (let col: number = x; col < 8; col += dx) mask[row * 8 + col] = pass;
+	return mask;
+}, new Uint8Array(64));
+const PROGRESSIVE = [[0, 0, 1, 1]] as const;
 
-function chunks(bytes: Uint8Array): { type: string; data: Uint8Array }[] {
+export function pngChunks(bytes: Uint8Array): { type: string; data: Uint8Array }[] {
 	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	const out: { type: string; data: Uint8Array }[] = [];
 	for (let at = 8; at + 12 <= bytes.length;) {
@@ -23,6 +39,18 @@ function chunks(bytes: Uint8Array): { type: string; data: Uint8Array }[] {
 		at += 12 + length;
 	}
 	return out;
+}
+
+export function pngImageData(parts: ReturnType<typeof pngChunks>): Uint8Array {
+	const idat = parts.filter((part) => part.type === 'IDAT');
+	if (idat.length === 1) return idat[0]!.data;
+	const joined = new Uint8Array(idat.reduce((sum, part) => sum + part.data.length, 0));
+	let offset = 0;
+	for (const part of idat) {
+		joined.set(part.data, offset);
+		offset += part.data.length;
+	}
+	return joined;
 }
 
 function paeth(a: number, b: number, c: number): number {
@@ -62,9 +90,9 @@ function unfilter(data: Uint8Array, stride: number, height: number, bpp: number)
 }
 
 /**
- * Decodes a non-interlaced PNG (every colour type, 1 to 8 bits per sample, 16-bit reduced to 8)
- * into RGB and alpha planes. Returns `undefined` for an interlaced or malformed image. The size
- * limits of `inspectRasterImage` apply, and the inflated data is bounded by the declared size.
+ * Decodes a PNG (including Adam7, with 16-bit samples reduced to 8) into RGB and alpha planes.
+ * Returns `undefined` for malformed images. The size limits of `inspectRasterImage` apply,
+ * and the inflated data is bounded by the declared size.
  */
 export function decodePng(
 	bytes: Uint8Array,
@@ -86,45 +114,61 @@ export function decodeInspectedPng(
 	maxOutputPixels = Infinity,
 ): DecodedRaster | undefined {
 	if (info.mimeType !== 'image/png') return undefined;
-	const parts = chunks(bytes);
+	const parts = pngChunks(bytes);
 	const header = parts.find((part) => part.type === 'IHDR')?.data;
 	if (!header || header.length < 13) return undefined;
 	const { pixelWidth: sourceWidth, pixelHeight: sourceHeight } = info;
 	const depth = header[8]!;
 	const colorType = header[9]!;
 	const channels = PNG_CHANNELS[colorType];
-	if (!channels || header[12] !== 0 || ![1, 2, 4, 8, 16].includes(depth)) return undefined;
-	const stride = Math.ceil((sourceWidth * channels * depth) / 8);
-	const inflatedBytes = (stride + 1) * sourceHeight;
+	if (!channels || (header[12] !== 0 && header[12] !== 1) || ![1, 2, 4, 8, 16].includes(depth))
+		return undefined;
+	const interlaced = header[12] === 1;
+	let inflatedBytes = 0;
+	const passes = (interlaced ? ADAM7 : PROGRESSIVE).map(([x, y, dx, dy]) => {
+		const columns = Math.ceil((sourceWidth - x) / dx);
+		const height = Math.ceil((sourceHeight - y) / dy);
+		const stride = Math.ceil((Math.max(0, columns) * channels * depth) / 8);
+		const size = stride > 0 && height > 0 ? (stride + 1) * height : 0;
+		const offset = inflatedBytes;
+		inflatedBytes += size;
+		return { x, y, dx, dy, stride, height, size, offset };
+	});
 	if (inflatedBytes > 128 * 1024 * 1024) return undefined;
-	const idat = parts.filter((part) => part.type === 'IDAT');
-	const joined = new Uint8Array(idat.reduce((sum, part) => sum + part.data.length, 0));
-	let offset = 0;
-	for (const part of idat) {
-		joined.set(part.data, offset);
-		offset += part.data.length;
-	}
+	const joined = pngImageData(parts);
 	let raw: Uint8Array;
 	try {
-		raw = unzlibSync(joined, { out: new Uint8Array(inflatedBytes) });
+		raw = unzlibSync(joined, { out: new Uint8Array(inflatedBytes + 1) });
 	} catch {
 		return undefined;
 	}
-	if (
-		raw.length !== inflatedBytes ||
-		!unfilter(raw, stride, sourceHeight, Math.ceil((channels * depth) / 8))
-	)
-		return undefined;
-	const sample = (y: number, index: number): number => {
-		const at = y * (stride + 1) + 1;
+	if (raw.length !== inflatedBytes) return undefined;
+	const bpp = Math.ceil((channels * depth) / 8);
+	for (const { stride, height, size, offset } of passes) {
+		if (size && !unfilter(raw.subarray(offset, offset + size), stride, height, bpp))
+			return undefined;
+	}
+	const sample = (at: number, index: number): number => {
 		if (depth === 8) return raw[at + index]!;
-		if (depth === 16) return raw[at + index * 2]!;
+		if (depth === 16) return (raw[at + index * 2]! << 8) | raw[at + index * 2 + 1]!;
 		const bit = index * depth;
-		const value = (raw[at + (bit >> 3)]! >> (8 - depth - (bit & 7))) & ((1 << depth) - 1);
-		return colorType === 3 ? value : Math.round((value * 255) / ((1 << depth) - 1));
+		return (raw[at + (bit >> 3)]! >> (8 - depth - (bit & 7))) & ((1 << depth) - 1);
 	};
+	const byte = (value: number): number =>
+		depth === 8
+			? value
+			: depth === 16
+				? value >> 8
+				: Math.round((value * 255) / ((1 << depth) - 1));
 	const palette = parts.find((part) => part.type === 'PLTE')?.data;
 	const transparency = parts.find((part) => part.type === 'tRNS')?.data;
+	const key =
+		transparency && (colorType === 0 || colorType === 2) && transparency.length === channels * 2
+			? new DataView(transparency.buffer, transparency.byteOffset, transparency.byteLength)
+			: undefined;
+	const transparentRed = key?.getUint16(0);
+	const transparentGreen = channels === 3 ? key?.getUint16(2) : undefined;
+	const transparentBlue = channels === 3 ? key?.getUint16(4) : undefined;
 	const scale = Math.min(1, Math.sqrt(maxOutputPixels / (sourceWidth * sourceHeight)));
 	const width = Math.max(1, Math.floor(sourceWidth * scale));
 	const height = Math.max(1, Math.floor(sourceHeight * scale));
@@ -135,24 +179,34 @@ export function decodeInspectedPng(
 		const sy = Math.floor(((y + 0.5) * sourceHeight) / height);
 		for (let x = 0; x < width; x++) {
 			const sx = Math.floor(((x + 0.5) * sourceWidth) / width);
+			const pass = passes[interlaced ? ADAM7_PASS[(sy % 8) * 8 + (sx % 8)]! : 0]!;
+			const at = pass.offset + ((sy - pass.y) / pass.dy) * (pass.stride + 1) + 1;
+			const sampleIndex = ((sx - pass.x) / pass.dx) * channels;
 			const pixel = y * width + x;
 			let r: number;
 			let g: number;
 			let b: number;
 			let a = 255;
 			if (colorType === 3) {
-				const index = sample(sy, sx);
+				const index = sample(at, sampleIndex);
 				if (!palette || index * 3 + 2 >= palette.length) return undefined;
 				[r, g, b] = [palette[index * 3]!, palette[index * 3 + 1]!, palette[index * 3 + 2]!];
 				if (transparency && index < transparency.length) a = transparency[index]!;
 			} else if (colorType === 0 || colorType === 4) {
-				r = g = b = sample(sy, sx * channels);
-				if (colorType === 4) a = sample(sy, sx * channels + 1);
+				const gray = sample(at, sampleIndex);
+				r = g = b = byte(gray);
+				if (colorType === 4) a = byte(sample(at, sampleIndex + 1));
+				else if (gray === transparentRed) a = 0;
 			} else {
-				r = sample(sy, sx * channels);
-				g = sample(sy, sx * channels + 1);
-				b = sample(sy, sx * channels + 2);
-				if (colorType === 6) a = sample(sy, sx * channels + 3);
+				const red = sample(at, sampleIndex);
+				const green = sample(at, sampleIndex + 1);
+				const blue = sample(at, sampleIndex + 2);
+				r = byte(red);
+				g = byte(green);
+				b = byte(blue);
+				if (colorType === 6) a = byte(sample(at, sampleIndex + 3));
+				else if (red === transparentRed && green === transparentGreen && blue === transparentBlue)
+					a = 0;
 			}
 			rgb[pixel * 3] = r;
 			rgb[pixel * 3 + 1] = g;

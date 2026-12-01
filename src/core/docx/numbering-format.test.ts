@@ -10,6 +10,8 @@ import {
 import { cardinalWords, letterLabel, ordinalWords, romanNumeral } from './numbering-text';
 import { at, must } from './test-support/access';
 import { twips } from './units';
+import { parseParagraphStyleCatalog } from './paragraph-styles';
+import { adaptDocumentModel } from './layout/adapter';
 
 function page() {
 	return {
@@ -51,6 +53,20 @@ function catalogWith(overrides: Partial<NumberingCatalog> = {}): NumberingCatalo
 }
 
 describe('numbering-text formatters', () => {
+	it.each([
+		['ideographTraditional', 3, '丙'],
+		['ideographZodiacTraditional', 60, '癸亥'],
+		['ideographDigital', 101, '一〇一'],
+		['taiwaneseCounting', 101, '一○一'],
+		['taiwaneseCountingThousand', 101, '一百零一'],
+		['taiwaneseCountingThousand', 20, '二十'],
+		['chineseCountingThousand', 10001, '一万零一'],
+		['ideographLegalTraditional', 11, '壹拾壹'],
+		['chineseLegalSimplified', 204, '贰佰零肆'],
+	] as const)('formats %s at %d as %s', (format, value, label) => {
+		expect(formatListNumber(format, value)).toBe(label);
+	});
+
 	it('renders roman numerals and repeating letters', () => {
 		expect(romanNumeral(1994)).toBe('MCMXCIV');
 		expect(letterLabel(1)).toBe('a');
@@ -76,6 +92,31 @@ describe('numbering-text formatters', () => {
 		expect(formatListNumber('bullet', 1)).toBe('');
 		expect(formatListNumber('chicago', 4)).toBe('4');
 	});
+});
+
+it('uses the numbering level indent before an ancestor indent but honors the numbered style and its descendants', () => {
+	const styles =
+		parseParagraphStyleCatalog(`<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+		<w:style w:type="paragraph" w:styleId="Parent"><w:pPr><w:ind w:left="4800"/></w:pPr></w:style>
+		<w:style w:type="paragraph" w:styleId="Numbered"><w:basedOn w:val="Parent"/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr></w:style>
+		<w:style w:type="paragraph" w:styleId="Child"><w:basedOn w:val="Numbered"/><w:pPr><w:ind w:left="2400"/></w:pPr></w:style>
+	</w:styles>`);
+	const numbering = catalogWith();
+	numbering.abstractNums['0']!.levels[0]!.indentLeftTwips = twips(360);
+	const document: DocumentModel = {
+		page: page(),
+		warnings: [],
+		paragraphStyles: styles,
+		numberingCatalog: numbering,
+		blocks: [
+			{ ...paragraph('a'), style: 'Numbered' },
+			{ ...paragraph('b'), style: 'Child' },
+		],
+	};
+	const blocks = adaptDocumentModel(document).sections[0]?.blocks ?? [];
+	expect(
+		blocks.map((block) => (block.kind === 'paragraph' ? block.indentLeftTwips : undefined)),
+	).toEqual([360, 2400]);
 });
 
 describe('computeListLabels', () => {

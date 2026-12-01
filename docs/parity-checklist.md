@@ -515,6 +515,14 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P1** Word PDF export resolves direct automatic text and list-marker colour, includes
       large PNG and JPEG pictures within export bounds, and draws supported EMF images, including
       cached previews of linked OLE objects (#489, #490, #491).
+- [x] **P1** Word PDF export draws native footnote separator rules, Office Math as selectable
+      text and strokes, Adam7 PNGs, GIF first frames, uncompressed 24/32-bit BMPs, baseline
+      uncompressed TIFFs, and supported WMF and EMF drawings (#516, #522, #523, #524).
+- [ ] **P2** Other BMP and TIFF encodings still need a host decoder. WMF and EMF fidelity
+      depends on supported converter records and PDF vector operations.
+- [x] **P2** Word PDF export reuses compressed scanlines for eligible large opaque 8-bit
+      RGB and grayscale PNGs after validating the stream. Interlaced, transparent and
+      downsampled PNGs still decode to pixels (#515).
 - [x] **P2** Compare headless export with Word on a pinned public DOCX sample. The comparison
       records page count, word sequences per line, and pixel differences (#492).
 - [x] **P2** Open the pinned public DOCX sample through the browser viewer, measure Print Layout
@@ -527,9 +535,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Keep modern continuous sections with the same bottom margin on the physical
       page that owns their footnote area. The LibreOffice `tdf139336` corpus case keeps all
       ten notes and paginates on one page, as Word does (#492).
-- [ ] **P2** Load Strict WordprocessingML in Word's editor and PDF exporter. The public corpus
-      fixture `tdf116410.docx` uses the Strict namespace and currently fails with
-      `DOCX document.xml has no w:body` (#492).
+- [x] **P2** Load Strict WordprocessingML in the shared Word loader used by the editor and PDF
+      exporter. Strict namespace declarations, related SmartArt and universal page measurements
+      load through the existing model; edited saves restore Strict namespace declarations (#517).
+- [ ] **P2** Audit Strict-specific values and native validation of edited Strict packages beyond
+      the namespace round trip and universal measures.
 
 ### File format and preservation
 
@@ -602,8 +612,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P2** A list number takes the paragraph mark's run properties only when its paragraph has
       no visible text; a numbered paragraph with text still formats its number from its first run
       (`docx/layout/adapter.ts`, `src/ui/src/docx/list-marker-display.ts`).
-- [ ] **P1** Canvases (`wpc`), legacy VML text boxes (`v:textbox`)
-      and legacy VML WordArt and gradient or picture fills are kept but not drawn.
+- [x] **P1** Legacy VML text box text and basic rectangle, rounded rectangle and ellipse
+      geometry draw in Print Layout and PDF export. VML groups draw plain text with supported
+      child shapes, and source VML is preserved (#511).
+- [ ] **P1** Canvases (`wpc`), arbitrary VML text-box outlines, legacy VML WordArt and gradient
+      or picture fills are preserved; rendering remains incomplete.
       DrawingML ink (`w14:contentPart`) is drawn and edited on the Draw tab (`docx/ink.test.ts`);
       legacy VML ink (`o:ink`) is drawn read only from its shape path (its ISF strokes are not
       decoded), cannot be edited on the Draw tab, and is saved as read, moved or resized through
@@ -843,6 +856,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       DOCPROPERTY shows the current value where Word keeps the stale result until F9.
 - [ ] **P1** Right-to-left text: paragraph direction is applied but runs are not reordered by
       the bidirectional algorithm, and the Word UI has no right-to-left locale or mirrored chrome.
+      Runs inside `w:dir` and `w:bdo` survive load and save; their embedding and override directions
+      still need to be applied in Print Layout and PDF export.
 - [ ] **P1** Tight and through wrapping use the object's rectangle, not its wrap polygon, and only
       the larger side gets text (`layout/floats.ts`).
 - [ ] **P1** Table AutoFit (`layout/table-autofit.ts`) sizes columns from content, preferred cell

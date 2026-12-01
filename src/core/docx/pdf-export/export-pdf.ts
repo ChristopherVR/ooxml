@@ -27,9 +27,8 @@ import { DocxPdfFontSet } from './pdf-font-set';
 import { buildVectorPdf, PdfVectorPage, type PdfVectorOptions } from '../../pdf/write/pdf-vector';
 import { DocxPdfFontFiles } from './font-files';
 import { createFontFileMeasurer, type FontFileMeasurer } from './font-measurer';
-import { DocxPdfBalloons, type DocxPdfMarkupBalloons } from './pdf-balloon-items';
+import type { DocxPdfMarkupBalloons } from './pdf-balloon-items';
 import { paintBlock, type DocxPdfPainter } from './pdf-blocks';
-import { DocxPdfDrawings } from './pdf-drawings';
 import { paintFootnotes } from './pdf-footnotes';
 import { DocxPdfHooks } from './pdf-hooks';
 import type { DocxPdfBookmarks } from './pdf-navigation';
@@ -264,9 +263,10 @@ export async function exportDocxPdf(
 		: supplied;
 	const files = new DocxPdfFontFiles(fonts, options.fontSubstitutions);
 	// The symbol fonts' glyph tables load with the export, not with the docx entry points.
-	const [symbols, extras] = await Promise.all([
+	const [symbols, extras, { DocxPdfDrawings }] = await Promise.all([
 		import('../../text/symbol-fonts'),
 		import('./pdf-text-extras'),
+		import('./pdf-drawings'),
 	]);
 	const symbolGlyph = extras.wordSymbolGlyph();
 	const fileMeasurer: FontFileMeasurer | undefined =
@@ -341,11 +341,21 @@ export async function exportDocxPdf(
 		? (await import('./pdf-watermark')).paintWatermark
 		: undefined;
 	const tagged = options.taggedPdf !== false;
+	const balloons =
+		mode === 'all' && balloonMode !== 'none'
+			? new (await import('./pdf-balloon-items')).DocxPdfBalloons(
+					projected.model,
+					balloonMode,
+					true,
+					text,
+					report,
+				)
+			: undefined;
 	const hooks = new DocxPdfHooks(projected.model, {
 		tagged,
 		bookmarks: options.bookmarks ?? 'headings',
 		mode,
-		balloons: new DocxPdfBalloons(projected.model, balloonMode, mode === 'all', text, report),
+		...(balloons ? { balloons } : {}),
 	});
 	pictures.drawings.hooks = hooks;
 	const pages: PdfVectorPage[] = [];

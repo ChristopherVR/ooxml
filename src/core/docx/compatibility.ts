@@ -16,6 +16,8 @@ export interface CompatibilitySettings {
 	/** `w:compat/w:doNotUseHTMLParagraphAutoSpacing`. */
 	doNotUseHtmlParagraphAutoSpacing?: boolean;
 	doNotExpandShiftReturn?: boolean;
+	useWord2013TrackBottomHyphenation?: boolean;
+	allowHyphenationAtTrackBottom?: boolean;
 }
 
 /** `modern` is compatibility mode 15 and later; `legacy` is 11 to 14 and an absent mode. */
@@ -41,9 +43,17 @@ export function readCompatibilitySettings(compat: XmlElement | undefined): Compa
 		);
 	const mode = Number(value('compatibilityMode'));
 	const override = parseOnOff(value('overrideTableStyleFontSizeAndJustification'));
+	const trackBottomHyphenation = parseOnOff(value('useWord2013TrackBottomHyphenation'));
+	const allowBottomHyphenation = parseOnOff(value('allowHyphenationAtTrackBottom'));
 	return {
 		...(Number.isInteger(mode) && mode > 0 ? { compatibilityMode: mode } : {}),
 		...(override === undefined ? {} : { overrideTableStyleFontSizeAndJustification: override }),
+		...(trackBottomHyphenation === undefined
+			? {}
+			: { useWord2013TrackBottomHyphenation: trackBottomHyphenation }),
+		...(allowBottomHyphenation === undefined
+			? {}
+			: { allowHyphenationAtTrackBottom: allowBottomHyphenation }),
 		...(onOffElement(first(compat, 'doNotUseHTMLParagraphAutoSpacing')) === true
 			? { doNotUseHtmlParagraphAutoSpacing: true }
 			: {}),

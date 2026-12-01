@@ -23,12 +23,13 @@ function png(
 	colorType: number,
 	rows: number[][],
 	extra: Uint8Array[] = [],
+	interlaced = false,
 ): Uint8Array {
 	const header = new Uint8Array(13);
 	const view = new DataView(header.buffer);
 	view.setUint32(0, width);
 	view.setUint32(4, height);
-	header.set([depth, colorType, 0, 0, 0], 8);
+	header.set([depth, colorType, 0, 0, Number(interlaced)], 8);
 	const parts = [
 		new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
 		chunk('IHDR', header),
@@ -80,10 +81,48 @@ describe('decodePng', () => {
 		expect([...decoded.alpha!]).toEqual([255, 128]);
 	});
 
-	it('refuses interlaced, truncated and non-PNG input', () => {
-		const interlaced = png(1, 1, 8, 2, [[0, 1, 2, 3]]);
-		interlaced[8 + 8 + 12] = 1;
-		expect(decodePng(interlaced)).toBeUndefined();
+	it('compares a 16-bit transparency key before reducing channels to eight bits', () => {
+		const bytes = png(2, 1, 16, 0, [[0, 10, 20, 10, 21]], [chunk('tRNS', Uint8Array.of(10, 20))]);
+		expect(decodePng(bytes)).toEqual({
+			width: 2,
+			height: 1,
+			rgb: Uint8Array.of(10, 10, 10, 10, 10, 10),
+			alpha: Uint8Array.of(0, 255),
+		});
+	});
+
+	it('decodes separate Adam7 passes, including packed palette indices and pass-local filters', () => {
+		const interlaced = png(
+			3,
+			3,
+			2,
+			3,
+			[
+				[0, 0b00000000], // pass 1: (0,0)
+				[0, 0b10000000], // pass 4: (2,0)
+				[0, 0b11100000], // pass 5: (0,2), (2,2)
+				[0, 0b01000000],
+				[2, 0], // pass 6: (1,0), (1,2)
+				[0, 0b01101100], // pass 7: (0,1), (1,1), (2,1)
+			],
+			[
+				chunk('PLTE', new Uint8Array([0, 0, 0, 10, 10, 10, 20, 20, 20, 30, 30, 30])),
+				chunk('tRNS', new Uint8Array([0, 100, 200])),
+			],
+			true,
+		);
+		const decoded = decodePng(interlaced)!;
+		expect(decoded.rgb.filter((_, index) => index % 3 === 0)).toEqual(
+			new Uint8Array([0, 10, 20, 10, 20, 30, 30, 10, 20]),
+		);
+		expect(decoded.alpha).toEqual(new Uint8Array([0, 100, 200, 100, 200, 255, 255, 100, 200]));
+	});
+
+	it('refuses corrupt checksums, truncated and non-PNG input', () => {
+		const invalid = png(1, 1, 8, 2, [[0, 1, 2, 3]]);
+		invalid[28] = 1;
+		expect(decodePng(invalid)).toBeUndefined();
+		expect(decodePng(invalid.subarray(0, 30))).toBeUndefined();
 		expect(decodePng(new Uint8Array([1, 2, 3]))).toBeUndefined();
 	});
 });
