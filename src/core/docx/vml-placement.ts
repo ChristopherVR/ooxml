@@ -37,7 +37,7 @@ const VERTICAL = new Map<string, NonNullable<PicturePlacement['relativeFromV']>>
 	['outer-margin-area', 'outsideMargin'],
 ]);
 
-function vmlLengthPx(value: string | undefined): number {
+export function vmlLengthPx(value: string | undefined): number {
 	const match = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))(px|pt|in|cm|mm)?$/.exec(value?.trim() ?? '');
 	const px = Number(match?.[1]) * (PX_PER_UNIT.get(match?.[2] ?? 'px') ?? 1);
 	return Number.isFinite(px) ? px : 0;
