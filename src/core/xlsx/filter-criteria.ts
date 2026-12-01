@@ -3,6 +3,7 @@
 import { getCell } from './cells';
 import { displayText } from './display-text';
 import { inDateGroup, inDynamicPeriod, todaySerial } from './filter-dynamic';
+import { compileWildcard } from './formula/functions/wildcard';
 import { resolveColor } from './layout/colors';
 import type { ConditionalFormatResult } from './layout/types';
 import type {
@@ -28,23 +29,27 @@ type RowTest = (row: number) => boolean;
 const numeric = (cell: Cell | undefined): number | undefined =>
 	typeof cell?.value === 'number' ? cell.value : undefined;
 
-function wildcardRegex(pattern: string): RegExp | undefined {
-	let out = '';
+/**
+ * The wildcard test of an `equal` or `notEqual` operand, or `undefined` when it has none (`*`,
+ * `?`, or `~` before a character). It matches with `compileWildcard`, the backtracking-free matcher
+ * the worksheet functions use: a regular expression built from repeated `*` backtracked
+ * exponentially on a long cell text, and the loader runs the criteria on a filter's hidden rows.
+ */
+function wildcardTest(pattern: string): ((text: string) => boolean) | undefined {
 	let wild = false;
+	let trailingTilde = false;
 	for (let i = 0; i < pattern.length; i++) {
-		const ch = pattern[i]!;
+		const ch = pattern[i];
 		if (ch === '~' && i + 1 < pattern.length) {
 			wild = true;
-			out += pattern[++i]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-		} else if (ch === '*') {
-			out += '[\\s\\S]*';
-			wild = true;
-		} else if (ch === '?') {
-			out += '[\\s\\S]';
-			wild = true;
-		} else out += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+			i++;
+		} else if (ch === '*' || ch === '?') wild = true;
+		else if (ch === '~') trailingTilde = true;
 	}
-	return wild ? new RegExp(`^${out}$`, 'i') : undefined;
+	if (!wild) return undefined;
+	// A last `~` that escapes nothing is a literal `~` here (the worksheet functions drop it).
+	const matcher = compileWildcard(trailingTilde ? `${pattern}~` : pattern);
+	return (text) => matcher.test(text);
 }
 
 const rank = (v: Cell['value']): number =>
@@ -73,13 +78,13 @@ function conditionTest(
 			cell?.value === null || cell?.value === undefined || cell.value === '';
 		return operator === 'notEqual' ? (cell) => !blank(cell) : blank;
 	}
-	const wild = operator === 'equal' || operator === 'notEqual' ? wildcardRegex(operand) : undefined;
+	const wild = operator === 'equal' || operator === 'notEqual' ? wildcardTest(operand) : undefined;
 	return (cell) => {
 		const empty = cell?.value === null || cell?.value === undefined || cell.value === '';
 		if (empty)
 			return operator === 'notEqual' ? operand !== '' : operator === 'equal' && operand === '';
 		if (wild) {
-			const hit = wild.test(displayText(workbook, cell));
+			const hit = wild(displayText(workbook, cell));
 			return operator === 'equal' ? hit : !hit;
 		}
 		const cmp = compare(cell, displayText(workbook, cell), operand);
