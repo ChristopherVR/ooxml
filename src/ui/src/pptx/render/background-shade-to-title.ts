@@ -107,6 +107,17 @@ function isTitlePlaceholder(element: PptxElement): boolean {
 	return typeof type === 'string' && TITLE_PLACEHOLDER_TYPES.has(type.trim().toLowerCase());
 }
 
+/**
+ * What the anchoring reads: the gradient, the flag and the title placeholder.
+ * A `PptxSlide` satisfies it, and so does a layout preview.
+ */
+export type ShadeToTitleSource = Pick<
+	PptxSlide,
+	'backgroundGradient' | 'backgroundShadeToTitle'
+> & {
+	elements?: readonly PptxElement[];
+};
+
 /** A title placeholder's bounds, in the same slide-relative px space as every `PptxElement`. */
 export interface TitlePlaceholderRect {
 	x: number;
@@ -121,7 +132,7 @@ export interface TitlePlaceholderRect {
  * module docstring's "known residual gap") or that shape has no usable size.
  */
 export function resolveShadeToTitleRect(
-	slide: PptxSlide | undefined,
+	slide: ShadeToTitleSource | undefined,
 ): TitlePlaceholderRect | undefined {
 	const title = (slide?.elements ?? []).find(isTitlePlaceholder);
 	if (!title || !(title.width > 0) || !(title.height > 0)) {
@@ -228,7 +239,7 @@ export function parseGradientCssStops(css: string): RectPathGradientStop[] {
  * `slide.backgroundGradient` unchanged in every one of those cases.
  */
 export function resolveShadeToTitleBackgroundImage(
-	slide: PptxSlide | undefined,
+	slide: ShadeToTitleSource | undefined,
 	slideWidthPx: number | undefined,
 	slideHeightPx: number | undefined,
 ): string | undefined {

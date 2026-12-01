@@ -1,7 +1,17 @@
 import { EMU_PER_PX } from '../../constants';
 import type { PptxLayoutPreview, XmlObject } from '../../types';
+import { partRelsPath } from '../../utils/part-rels-path';
 import { xmlChild, xmlPath } from '../../utils/xml-access';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeLayoutElements';
+
+type LayoutPreviewBackground = Pick<
+	PptxLayoutPreview,
+	| 'backgroundColor'
+	| 'backgroundImage'
+	| 'backgroundImageProperties'
+	| 'backgroundGradient'
+	| 'backgroundPattern'
+>;
 
 /**
  * Layout thumbnail sourcing for the New Slide / Layout galleries.
@@ -48,10 +58,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const masterPath = this.resolveMasterPathForLayout(layoutPath);
 		let parsed;
 		try {
-			parsed = await this.withMasterThemeState(masterPath, async () => ({
-				elements: await this.getLayoutElementsByPath(layoutPath),
-				background: this.resolveLayoutPreviewBackground(layoutXml, masterPath),
-			}));
+			parsed = await this.withMasterThemeState(masterPath, async () => {
+				// Parsing the elements loads the layout's relationships, which the
+				// background image is resolved through.
+				const elements = await this.getLayoutElementsByPath(layoutPath);
+				return {
+					elements,
+					background: await this.resolveLayoutPreviewBackground(layoutPath, layoutXml, masterPath),
+				};
+			});
 		} finally {
 			this.eagerDecodeImages = previousEagerDecode;
 		}
@@ -104,23 +119,50 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	}
 
 	/**
-	 * Resolve the background a layout thumbnail should paint, falling back to
-	 * the layout's master when the layout itself declares none. Runs with the
-	 * master active; the layout's own colour map override applies to an
-	 * inherited background too, as a slide's does.
+	 * Resolve the background a layout thumbnail should paint. A part's own
+	 * `p:bg` replaces the background beneath it, so every field comes from one
+	 * owner: the layout when it declares a background, otherwise its master.
+	 * Runs with the master active; the layout's own colour map override applies
+	 * to an inherited background too, as a slide's does.
 	 */
-	private resolveLayoutPreviewBackground(
+	private async resolveLayoutPreviewBackground(
+		layoutPath: string,
 		layoutXml: XmlObject,
 		masterPath: string | undefined,
-	): Pick<PptxLayoutPreview, 'backgroundColor' | 'backgroundImage'> {
-		const clrMapOverride = this.parseLayoutClrMapOverride(layoutXml);
-		const backgroundColor =
-			this.extractTemplateBackgroundColor(layoutXml, 'p:sldLayout', clrMapOverride) ??
-			this.extractTemplateBackgroundColor(
-				masterPath ? this.masterXmlMap.get(masterPath) : undefined,
-				'p:sldMaster',
-				clrMapOverride,
-			);
-		return backgroundColor ? { backgroundColor } : {};
+	): Promise<LayoutPreviewBackground> {
+		let owner: { path: string; xml: XmlObject; root: 'p:sldLayout' | 'p:sldMaster' } = {
+			path: layoutPath,
+			xml: layoutXml,
+			root: 'p:sldLayout',
+		};
+		const masterXml = masterPath ? this.masterXmlMap.get(masterPath) : undefined;
+		if (!xmlPath(layoutXml, 'p:sldLayout', 'p:cSld', 'p:bg') && masterPath && masterXml) {
+			owner = { path: masterPath, xml: masterXml, root: 'p:sldMaster' };
+			// The layout's relationships are loaded by its element parse; a
+			// master picture resolves through the master's own.
+			await this.loadSlideRelationships(masterPath, partRelsPath(masterPath));
+		}
+
+		const previousOverride = this.currentSlideClrMapOverride;
+		this.currentSlideClrMapOverride = this.parseLayoutClrMapOverride(layoutXml);
+		try {
+			const { path, xml, root } = owner;
+			const backgroundColor = this.extractBackgroundColor(xml, root);
+			const backgroundGradient = this.extractBackgroundGradient(xml, root);
+			const backgroundPattern = this.extractBackgroundPattern(xml, root);
+			const backgroundImage = await this.extractBackgroundImage(xml, path, root);
+			const backgroundImageProperties = backgroundImage
+				? this.extractBackgroundImageProperties(xml, root)
+				: undefined;
+			return {
+				...(backgroundColor && { backgroundColor }),
+				...(backgroundGradient && { backgroundGradient }),
+				...(backgroundPattern && { backgroundPattern }),
+				...(backgroundImage && { backgroundImage }),
+				...(backgroundImageProperties && { backgroundImageProperties }),
+			};
+		} finally {
+			this.currentSlideClrMapOverride = previousOverride;
+		}
 	}
 }

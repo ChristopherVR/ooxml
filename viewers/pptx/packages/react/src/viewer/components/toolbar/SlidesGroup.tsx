@@ -1,5 +1,10 @@
 import { isDialogAvailable, slidesHomeControls } from 'ooxml-ui/pptx';
-import type { HomeLayoutArtwork, RibbonHomeIntent, SlideTemplateId } from 'ooxml-ui/pptx';
+import type {
+	HomeLayoutArtwork,
+	LayoutPreviewBackground,
+	RibbonHomeIntent,
+	SlideTemplateId,
+} from 'ooxml-ui/pptx';
 import type { PptxLayoutOption, PptxLayoutPreview } from 'pptx-viewer-core';
 import React, { useCallback, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -31,7 +36,7 @@ interface ArtworkTile {
 	key: number;
 	preview: PptxLayoutPreview;
 	name: string;
-	backgroundColor: string;
+	background: LayoutPreviewBackground;
 	container: HTMLElement;
 }
 
@@ -113,7 +118,7 @@ export function SlidesGroup(p: SlidesGroupProps): React.ReactElement {
 			key: nextTile++,
 			preview,
 			name: preview.path,
-			backgroundColor: geometry.backgroundColor,
+			background: geometry.slideBackground,
 			container,
 		};
 		setTiles((all) => [...all, tile]);
@@ -131,11 +136,7 @@ export function SlidesGroup(p: SlidesGroupProps): React.ReactElement {
 			/>
 			{tiles.map((tile) =>
 				createPortal(
-					<LayoutArtwork
-						preview={tile.preview}
-						name={tile.name}
-						backgroundColor={tile.backgroundColor}
-					/>,
+					<LayoutArtwork preview={tile.preview} name={tile.name} background={tile.background} />,
 					tile.container,
 					String(tile.key),
 				),

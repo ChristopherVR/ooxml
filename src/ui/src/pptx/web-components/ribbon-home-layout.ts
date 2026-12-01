@@ -66,7 +66,9 @@ export function paintHomeLayouts(
 		surface.style.width = `${geometry.surfaceWidth}px`;
 		surface.style.height = `${geometry.surfaceHeight}px`;
 		surface.style.transform = `scale(${geometry.scale})`;
-		surface.style.backgroundColor = geometry.backgroundColor;
+		for (const [property, value] of Object.entries(geometry.background)) {
+			surface.style.setProperty(property, String(value));
+		}
 		if (preview && artwork) {
 			const dispose = artwork(preview, geometry, surface);
 			if (dispose) {

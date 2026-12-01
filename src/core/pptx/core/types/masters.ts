@@ -12,6 +12,7 @@
 import type { PlaceholderTextLevelStyle } from './element-base';
 import type { PptxElement } from './elements';
 import type { PptxImageProperties } from './image';
+import type { PptxSlideBackgroundPattern } from './presentation';
 
 /**
  * A placeholder slot declared on a master or layout.
@@ -291,12 +292,20 @@ export interface PptxLayoutPreview {
 	width: number;
 	/** Slide height in CSS pixels. */
 	height: number;
-	/** Background resolved from the layout, falling back to its master's. */
+	/**
+	 * Background colour from the layout's own `p:bg`, or from its master's when
+	 * the layout declares none. The other background fields resolve the same way
+	 * and mean what they mean on `PptxSlide`.
+	 */
 	backgroundColor?: string;
-	/** Background image data URL, when the layout or master declares one. */
+	/** Background image data URL, when the resolved background is a picture. */
 	backgroundImage?: string;
 	/** Crop, tiling and image effects authored on the resolved background image. */
 	backgroundImageProperties?: PptxImageProperties;
+	/** CSS gradient, when the resolved background is a gradient. */
+	backgroundGradient?: string;
+	/** Pattern fill, when the resolved background is a pattern. */
+	backgroundPattern?: PptxSlideBackgroundPattern;
 	/** The layout's own artwork (pictures, shapes and static text). */
 	elements: PptxElement[];
 	/** Placeholder slots, drawn as outlined frames in the gallery. */

@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 
 import { buildLayoutPreviewFrames, buildLayoutPreviewGeometry } from './layout-preview';
+import type { LayoutPreviewBackground } from './layout-preview';
+import { getSlideBackgroundStyle } from './slide-background';
 
 describe('buildLayoutPreviewGeometry', () => {
 	it('fits the slide inside the box without cropping', () => {
@@ -44,6 +46,35 @@ describe('buildLayoutPreviewGeometry', () => {
 		expect(
 			buildLayoutPreviewGeometry({ backgroundColor: '#123456' }, 128, 72).backgroundColor,
 		).toBe('#123456');
+	});
+
+	it.each<[string, LayoutPreviewBackground, string]>([
+		[
+			'picture',
+			{ backgroundImage: 'data:image/png;base64,AA==' },
+			'url(data:image/png;base64,AA==)',
+		],
+		[
+			'gradient',
+			{ backgroundGradient: 'linear-gradient(90deg, #ff0000 0%, #0000ff 100%)' },
+			'linear-gradient(90deg, #ff0000 0%, #0000ff 100%)',
+		],
+		[
+			'pattern',
+			{ backgroundPattern: { preset: 'pct20', fgColor: '#112233' } },
+			'url("data:image/svg+xml,',
+		],
+	])('paints a %s background the way a slide stage does', (_kind, background, image) => {
+		const geometry = buildLayoutPreviewGeometry(
+			{ ...background, width: 960, height: 540 },
+			128,
+			72,
+		);
+		const slideBackground = { backgroundColor: '#ffffff', ...background };
+
+		expect(geometry.slideBackground).toMatchObject(slideBackground);
+		expect(geometry.background).toStrictEqual(getSlideBackgroundStyle(slideBackground));
+		expect(String(geometry.background['background-image'])).toContain(image);
 	});
 });
 

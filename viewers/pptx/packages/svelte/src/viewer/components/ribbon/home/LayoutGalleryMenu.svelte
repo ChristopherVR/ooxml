@@ -45,7 +45,7 @@
 				rId: '',
 				slideNumber: 0,
 				elements: (preview?.elements ?? []).slice(0, MAX_PREVIEW_ELEMENTS),
-				backgroundColor: geometry.backgroundColor,
+				...geometry.slideBackground,
 			};
 			return {
 				layout,

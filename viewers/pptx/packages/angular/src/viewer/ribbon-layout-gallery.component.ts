@@ -67,6 +67,7 @@ interface LayoutTile {
 							[style.width.px]="tile.geometry.surfaceWidth"
 							[style.height.px]="tile.geometry.surfaceHeight"
 							[style.transform]="'scale(' + tile.geometry.scale + ')'"
+							[style]="tile.geometry.background"
 						>
 							@for (element of tile.elements; track element.id; let i = $index) {
 								<pptx-element-renderer
