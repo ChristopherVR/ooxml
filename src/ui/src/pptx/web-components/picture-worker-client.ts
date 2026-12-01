@@ -1,14 +1,39 @@
 import { MAX_PICTURE_EDIT_BYTES, readPictureRasterHeader } from 'ooxml-core/pptx';
 import type { PictureWorkerRequest, PictureWorkerResult } from './picture-worker-protocol';
 
+function decodeRasterDataUrl(url: string): Blob | undefined {
+	const match = /^data:(image\/(?:png|jpe?g));base64,/iu.exec(url);
+	if (!match) return undefined;
+	if (url.length > Math.ceil(MAX_PICTURE_EDIT_BYTES / 3) * 4 + 32) {
+		throw new Error('Picture exceeds the byte limit');
+	}
+	const binary = atob(url.slice(match[0].length));
+	if (binary.length > MAX_PICTURE_EDIT_BYTES) {
+		throw new Error('Picture exceeds the byte limit');
+	}
+	const bytes = new Uint8Array(binary.length);
+	for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+	return new Blob([bytes], { type: match[1]!.toLowerCase() });
+}
+
 /** Only local URLs minted for file content are accepted. */
 export async function localPictureBlob(url: string, signal: AbortSignal): Promise<Blob> {
-	const localBlob = url.startsWith('blob:');
-	const localData =
-		url.length <= Math.ceil(MAX_PICTURE_EDIT_BYTES / 3) * 4 + 32 &&
-		/^data:image\/(?:png|jpe?g);base64,/iu.test(url);
-	if (!localBlob && !localData) throw new Error('Picture source is not a local raster');
-	const response = await fetch(url, { signal });
+	signal.throwIfAborted();
+	const fromData = decodeRasterDataUrl(url);
+	if (fromData) return fromData;
+	if (!/^blob:[^\s]+$/u.test(url)) throw new Error('Picture source is not a local raster');
+	let parsed: URL;
+	try {
+		parsed = new URL(url);
+	} catch {
+		throw new Error('Picture source is not a local raster');
+	}
+	if (parsed.protocol !== 'blob:') throw new Error('Picture source is not a local raster');
+	const origin = globalThis.location?.origin;
+	if (origin && origin !== 'null' && parsed.origin !== origin) {
+		throw new Error('Picture source is not a local raster');
+	}
+	const response = await fetch(parsed.href, { signal });
 	if (!response.ok) throw new Error('Picture is unavailable');
 	const blob = await response.blob();
 	if (blob.size > MAX_PICTURE_EDIT_BYTES) throw new Error('Picture exceeds the byte limit');
