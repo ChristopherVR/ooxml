@@ -6,6 +6,8 @@ import { defineConfig, type Options } from 'tsup';
 const coreRoot = dirname(fileURLToPath(import.meta.url));
 /** Shared areas the pptx bundle imports by their published entry (`../../text` in the source). */
 const SHARED_ENTRIES = new Set([
+	'drawingml',
+	'drawingml/index',
 	'text',
 	'text/index',
 	'pdf/write',

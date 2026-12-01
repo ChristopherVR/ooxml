@@ -1,6 +1,6 @@
 import { drawingShapeFillOpacity, drawingShapeLabelColor } from '../../diagram/drawing-label-color';
 import { drawingShapeTextFrame } from '../../diagram/drawing-text-frame';
-import { buildChartGradientDef, chartGradientMarkup } from 'ooxml-core/drawingml';
+import { buildChartGradientDef, chartGradientMarkup } from '../../drawingml';
 import { at } from '../../geometry/indexed';
 import { evaluatePresetShape } from '../../geometry/preset-shape-evaluator';
 import { officeFontVerticalMetrics } from '../../text/font-metrics/vertical-metrics';
