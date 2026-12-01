@@ -110,3 +110,26 @@ it('maps captured text ranges through the scene transform and the exported slide
 	]);
 	expect(page.links[0]).toMatchObject({ x: 31.5, y: 9.75, width: 3, height: 7.5 });
 });
+
+it('keeps the four transformed corners of a diagonal text link', async () => {
+	const link: LinkItem = {
+		kind: 'link',
+		matrix: [1, 1, -1, 1, 100, 40],
+		clips: [],
+		alpha: 1,
+		url: 'https://example.com/diagonal',
+		rect: [0, 0, 20, 10],
+	};
+	const { bytes, pages } = await writePptxPdfPages({
+		data: { width: 320, height: 240, slides: [{}] },
+		indexes: [0],
+		prepareSlide: async () => ({ items: [link] }),
+	});
+	expect(pages[0]?.annotations[0]).toMatchObject({
+		rect: [67.5, 127.5, 90, 150],
+		quadPoints: [75, 150, 90, 135, 67.5, 142.5, 82.5, 127.5],
+	});
+	expect(new TextDecoder().decode(bytes)).toContain(
+		'/QuadPoints [75 150 90 135 67.5 142.5 82.5 127.5]',
+	);
+});

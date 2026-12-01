@@ -59,6 +59,73 @@ it('positions a selectable notes page with its authored slide and body placehold
 	expect(page.spans[0]).toMatchObject({ text: 'Notes caption 1', x: 97, y: 349, fontSize: 12 });
 });
 
+it('prints rich speaker-note runs and ignores stale runs after a plain-text edit', async () => {
+	const slides = data.slides.slice(0, 2).map((slide, index) => ({
+		...slide,
+		notes: index === 0 ? 'Plain Emphasis' : 'Fresh edit',
+		notesSegments: [
+			{ text: 'Plain ', style: {} },
+			{ text: 'Emphasis', style: { bold: true, fontSize: 24, color: marker } },
+		],
+	}));
+	const { bytes } = await exportPptxPdf({ ...data, slides, notesMaster }, { layout: 'notes' });
+	const pdf = await openPdf(bytes);
+	const [first, second] = [await pdf.page(0), await pdf.page(1)];
+	expect(first.spans.find(({ text }) => text === 'Emphasis')).toMatchObject({
+		fontSize: 18,
+		color: marker,
+	});
+	expect(second.spans.map(({ text }) => text)).toEqual(['Fresh edit']);
+});
+
+it('prints handout master fields once per sheet and resolves inherited notes page numbers', async () => {
+	const pageNumber = {
+		type: 'text',
+		id: 'number',
+		placeholderType: 'sldNum',
+		x: 600,
+		y: 900,
+		width: 100,
+		height: 40,
+		text: 'cached',
+		textSegments: [{ text: 'cached', fieldType: 'slidenum', style: { fontSize: 16 } }],
+	} as const;
+	const header = {
+		type: 'text',
+		id: 'header',
+		placeholderType: 'hdr',
+		x: 10,
+		y: 10,
+		width: 250,
+		height: 40,
+		text: 'Printed header',
+	} as const;
+	const footer = { ...header, id: 'footer', placeholderType: 'ftr', text: 'Disabled footer' };
+	const elements = [{ ...pageNumber, textSegments: [...pageNumber.textSegments] }, header, footer];
+	const slides = data.slides.map((slide) => ({
+		...slide,
+		notesShapes: [{ ...elements[0]!, x: 0, y: 0, width: 0, height: 0 }],
+	}));
+	const deck: PptxData = {
+		...data,
+		slides,
+		firstSlideNumber: 10,
+		notesMaster: { ...notesMaster, elements: [...notesMaster.elements!, ...elements] },
+		handoutMaster: {
+			path: 'ppt/handoutMasters/handoutMaster1.xml',
+			elements,
+			headerFooter: { hasFooter: false },
+		},
+	};
+	const handouts = await exportPptxPdf(deck, { slides: [2, 3, 4], layout: { handouts: 2 } });
+	const handoutPdf = await openPdf(handouts.bytes);
+	expect((await handoutPdf.page(0)).spans.map(({ text }) => text)).toEqual(['1', 'Printed header']);
+	expect((await handoutPdf.page(1)).spans.map(({ text }) => text)).toEqual(['2', 'Printed header']);
+	const notes = await exportPptxPdf(deck, { slides: [2], layout: 'notes' });
+	const notesPage = await (await openPdf(notes.bytes)).page(0);
+	expect(notesPage.spans.map(({ text }) => text)).toEqual(['12', 'Notes caption 3']);
+});
+
 it.each([
 	{ handouts: 1, columns: 1, nextTop: undefined, first: [37.8, 229.32, 502.3, 490.57] },
 	{ handouts: 2, columns: 1, nextTop: 385.92, first: [37.8, 72.72, 502.3, 333.97] },

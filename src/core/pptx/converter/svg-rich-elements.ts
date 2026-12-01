@@ -1,8 +1,11 @@
 import { drawingShapeFillOpacity, drawingShapeLabelColor } from '../../diagram/drawing-label-color';
 import { drawingShapeTextFrame } from '../../diagram/drawing-text-frame';
+import { buildChartGradientDef } from '../../drawingml/gradient-definition';
+import { chartGradientMarkup } from '../../drawingml/gradient-markup';
 import { at } from '../../geometry/indexed';
 import { evaluatePresetShape } from '../../geometry/preset-shape-evaluator';
 import { officeFontVerticalMetrics } from '../../text/font-metrics/vertical-metrics';
+import { wrapStyledRuns } from '../../text/wrap-styled-runs';
 import { EMU_PER_PIXEL, EMU_PER_POINT } from '../../units/constants';
 import { customGeometryPathsToSvgSubpaths } from '../core/geometry/custom-geometry';
 import type { PptxChartSeries } from '../core/types/chart';
@@ -23,6 +26,7 @@ import {
 	powerPointDescent,
 } from '../core/utils/powerpoint-baseline';
 import { renderFunnelChartSvg } from './svg-chart-extended';
+import type { SvgTextMeasurer } from './svg-text-lines';
 
 function esc(value: string): string {
 	return value
@@ -199,8 +203,24 @@ function renderSmartArtShape(
 	shapes: readonly PptxSmartArtDrawingShape[],
 	index: number,
 	defaultFontFamily: string,
+	gradientId: string,
+	measureText?: SvgTextMeasurer,
 ): string {
-	const fill = shape.fillNone ? 'none' : (shape.fillColor ?? '#4472C4');
+	const gradient =
+		!shape.fillNone && shape.fillGradientStops?.length
+			? chartGradientMarkup(
+					buildChartGradientDef(gradientId, {
+						type: shape.fillGradientType ?? 'linear',
+						stops: shape.fillGradientStops,
+						...(shape.fillGradientAngle !== undefined && { angle: shape.fillGradientAngle }),
+					}),
+				)
+			: undefined;
+	const fill = shape.fillNone
+		? 'none'
+		: gradient
+			? `url(#${gradientId})`
+			: (shape.fillColor ?? '#4472C4');
 	const stroke = shape.strokeColor ?? 'none';
 	const { x, y, width, height } = shape;
 	const transform = shape.rotation
@@ -212,14 +232,20 @@ function renderSmartArtShape(
 			: '';
 	const body = `<g transform="translate(${x} ${y})${flip}">${smartArtGeometry(shape, fill, stroke)}</g>`;
 	const color = shape.fontColor ?? drawingShapeLabelColor(shape, shapes, index, fill, '#000000');
-	const text = renderSmartArtLabel(shape, shape.fontFamily ?? defaultFontFamily, color);
-	return `<g data-smartart-shape="${esc(shape.id)}"${transform}>${body}${text}</g>`;
+	const text = renderSmartArtLabel(
+		shape,
+		shape.fontFamily ?? defaultFontFamily,
+		color,
+		measureText,
+	);
+	return `<g data-smartart-shape="${esc(shape.id)}"${transform}>${gradient ? `<defs>${gradient}</defs>` : ''}${body}${text}</g>`;
 }
 
 function renderSmartArtLabel(
 	shape: PptxSmartArtDrawingShape,
 	fontFamily: string,
 	color: string,
+	measureText?: SvgTextMeasurer,
 ): string {
 	if (!shape.text) return '';
 	const frame = drawingShapeTextFrame(shape);
@@ -231,7 +257,21 @@ function renderSmartArtLabel(
 	const font = officeFontVerticalMetrics(fontFamily);
 	const descent = font && powerPointDescent(fontSize, font);
 	const baseline = powerPointBaseline(pitch, fontSize, descent);
-	const lines = shape.text.split('\n');
+	const lines =
+		measureText && frame.authored
+			? wrapStyledRuns(
+					[{ text: shape.text }],
+					frame.width,
+					(text) =>
+						measureText(text, {
+							family: fontFamily,
+							size: fontSize,
+							bold: (shape.fontWeight ?? 400) >= 600,
+							italic: shape.fontStyle === 'italic',
+						}),
+					{ breakWords: true },
+				).map((line) => line.map((segment) => segment.text).join(''))
+			: shape.text.split('\n');
 	const room = frame.height - pitch * lines.length;
 	const top =
 		frame.y +
@@ -248,6 +288,8 @@ function renderSmartArtLabel(
 export function renderSmartArtSvg(
 	element: SmartArtPptxElement,
 	defaultFontFamily: string,
+	gradientPrefix: string,
+	measureText?: SvgTextMeasurer,
 ): string | null {
 	const data = element.smartArtData;
 	if (!data) return null;
@@ -260,7 +302,16 @@ export function renderSmartArtSvg(
 		? `<rect width="${element.width}" height="${element.height}" fill="${esc(chrome.backgroundColor)}" stroke="${esc(chrome.outlineColor ?? 'none')}" stroke-width="${chrome.outlineWidth ?? 0}" />`
 		: '';
 	const drawing = shapes
-		.map((shape, index) => renderSmartArtShape(shape, shapes, index, defaultFontFamily))
+		.map((shape, index) =>
+			renderSmartArtShape(
+				shape,
+				shapes,
+				index,
+				defaultFontFamily,
+				`${gradientPrefix}-${index}`,
+				measureText,
+			),
+		)
 		.join('');
 	return `<g data-pptx-element="smartArt">${background}${drawing}</g>`;
 }

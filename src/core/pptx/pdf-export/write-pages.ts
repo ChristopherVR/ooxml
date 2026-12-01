@@ -32,6 +32,7 @@ interface PptxPdfPagesOptions {
 	/** Prepare slide content in slide coordinates. Missing captures can be skipped. */
 	prepareSlide: (index: number) => Promise<PdfSlideScene | undefined>;
 	onSlideRendered?: (index: number, report: PdfSceneReport) => void;
+	paintPrintFields?: (page: PdfVectorPage, index: number, sheetNumber: number) => Promise<void>;
 	paintNotes?: (page: PdfVectorPage, box: SlideBox, index: number) => PdfVectorPage[];
 }
 
@@ -84,6 +85,7 @@ export async function writePptxPdfPages(options: PptxPdfPagesOptions) {
 			if (!painted) {
 				pages.push(page);
 				painted = true;
+				await options.paintPrintFields?.(page, index, pages.length);
 			}
 			page.save();
 			page.rect(box.x, box.y, box.width, box.height);
@@ -118,6 +120,7 @@ export async function writePptxPdfPages(options: PptxPdfPagesOptions) {
 		for (const {
 			url,
 			rect: [x1, y1, x2, y2],
+			quad,
 		} of links) {
 			const slide = /^ppaction:\/\/hlinksldjump\?slideIndex=(\d+)$/i.exec(url)?.[1];
 			const dest = slide === undefined ? undefined : rendered.get(Number(slide))?.destination;
@@ -134,9 +137,24 @@ export async function writePptxPdfPages(options: PptxPdfPagesOptions) {
 			const right = Math.min(box.x + box.width, x2);
 			const bottom = Math.min(box.y + box.height, y2);
 			if (!Number.isFinite(left + top + right + bottom) || right <= left || bottom <= top) continue;
+			// PDF viewers require all quadrilateral vertices to be inside the annotation rectangle.
+			const quadPoints =
+				quad && left === x1 && top === y1 && right === x2 && bottom === y2
+					? ([
+							quad[0],
+							page.height - quad[1],
+							quad[2],
+							page.height - quad[3],
+							quad[4],
+							page.height - quad[5],
+							quad[6],
+							page.height - quad[7],
+						] as const)
+					: undefined;
 			page.annotate({
 				kind: 'link',
 				rect: [left, page.height - bottom, right, page.height - top],
+				...(quadPoints && { quadPoints }),
 				...target,
 			});
 		}

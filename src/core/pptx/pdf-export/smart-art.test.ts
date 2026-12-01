@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 
 import { openPdf } from '../../pdf';
 import { PptxHandler } from '../index';
+import { SvgExporter } from '../converter';
 import { exportPptxPdf } from './index';
 
 it('preserves cached SmartArt arrows, rounded panels, connectors and trapezoids in the PDF', async () => {
@@ -53,4 +54,30 @@ it('preserves cached SmartArt arrows, rounded panels, connectors and trapezoids 
 		for (const [index, baseline] of native.entries())
 			expect(Math.abs((page.spans[index]?.y ?? 0) - baseline)).toBeLessThan(0.25);
 	}
+});
+
+it('shades cached SmartArt gradients as vector fills and uses their stops for label contrast', async () => {
+	const source = await readFile(
+		new URL('../__tests__/fixtures/corpus/smartart-chart-table-mix.pptx', import.meta.url),
+	);
+	const deck = await new PptxHandler().load(new Uint8Array(source).buffer);
+	const art = deck.slides[1]!.elements.find((element) => element.type === 'smartArt');
+	const panel = art?.smartArtData?.drawingShapes?.find((shape) => shape.text === 'Discover');
+	if (!panel) throw new Error('Expected the Discover panel');
+	panel.fontColor = undefined;
+	panel.fillGradientStops = [
+		{ position: 0, color: '#ffeedd' },
+		{ position: 100, color: '#ffffff' },
+	];
+	const { bytes, report } = await exportPptxPdf(deck, { slides: [1] });
+	expect(report.omitted).toEqual([]);
+	expect(new TextDecoder().decode(bytes)).toContain('/ShadingType 2');
+	const spans = (await (await openPdf(bytes)).page(0)).spans;
+	expect(spans.find(({ text }) => text === 'Discover')?.color).toBe('#000000');
+	const svg = SvgExporter.exportSlide(deck.slides[1]!, deck.width, deck.height, {
+		wrapSmartArtLabels: true,
+		measureText: (text) => text.length * 35,
+	});
+	expect(svg).toContain('>Discove</text>');
+	expect(svg).toContain('>r</text>');
 });

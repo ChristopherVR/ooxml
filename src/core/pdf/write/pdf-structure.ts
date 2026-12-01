@@ -22,6 +22,8 @@ export interface PdfLinkAnnotation {
 	kind: 'link';
 	/** `[left, bottom, right, top]` in points, y up. */
 	rect: readonly [number, number, number, number];
+	/** Corners of a transformed link in text order, in PDF page coordinates. */
+	quadPoints?: readonly [number, number, number, number, number, number, number, number];
 	uri?: string;
 	dest?: PdfDestination;
 	/** Alternate description, read by assistive technology. */
@@ -147,7 +149,7 @@ export function writeAnnotation(
 		const contents = annotation.contents ? ` /Contents ${pdfTextString(annotation.contents)}` : '';
 		sink.object(
 			id,
-			`<< /Type /Annot /Subtype /Link /Rect ${rectArray(annotation.rect)} /Border [0 0 0] /F 4 ${action}${contents}${parent} >>`,
+			`<< /Type /Annot /Subtype /Link /Rect ${rectArray(annotation.rect)}${annotation.quadPoints ? ` /QuadPoints ${rectArray(annotation.quadPoints)}` : ''} /Border [0 0 0] /F 4 ${action}${contents}${parent} >>`,
 		);
 		return id;
 	}

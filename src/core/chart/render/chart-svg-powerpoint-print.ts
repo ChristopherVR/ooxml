@@ -11,6 +11,7 @@ interface PrintPlotMetrics {
 	categoryFontSize: number;
 	valueLabelWidth: number | undefined;
 	categoryLabels: boolean;
+	rightCategoryHalfWidth: number;
 }
 
 /** Chart-frame and font-relative reservations observed in PowerPoint 16 PDF exports. */
@@ -19,7 +20,7 @@ export function powerpointPrintPlot(
 	metrics: PrintPlotMetrics,
 ): Rect | undefined {
 	if (
-		(model.type !== 'column' && model.type !== 'line') ||
+		(model.type !== 'column' && model.type !== 'line' && model.type !== 'area') ||
 		model.horizontal ||
 		model.dataTable ||
 		model.secondaryAxis ||
@@ -46,7 +47,7 @@ export function powerpointPrintPlot(
 
 	const x = inset + valueBand;
 	const y = inset + titleBand;
-	const w = metrics.frame.width - x - inset;
+	const w = metrics.frame.width - x - inset - metrics.rightCategoryHalfWidth;
 	const h = metrics.frame.height - y - inset - categoryBand - legendBand;
 	return w > 0 && h > 0 ? { x, y, w, h } : undefined;
 }

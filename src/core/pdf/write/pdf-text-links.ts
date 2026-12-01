@@ -3,6 +3,8 @@ import { composeAffine, IDENTITY_AFFINE, type AffineMatrix } from '../../geometr
 export interface PdfTextLink {
 	url: string;
 	rect: readonly [left: number, top: number, right: number, bottom: number];
+	/** The transformed corners in text order: top left, top right, bottom left, bottom right. */
+	quad?: readonly [number, number, number, number, number, number, number, number];
 }
 
 export interface PdfTextLinkMark extends PdfTextLink {
@@ -37,8 +39,19 @@ export function transformPdfTextLinks(
 		const y2 = b * right + f;
 		const y3 = d * top;
 		const y4 = d * bottom;
+		const quad: NonNullable<PdfTextLink['quad']> = [
+			x1 + x3,
+			y1 + y3,
+			x2 + x3,
+			y2 + y3,
+			x1 + x4,
+			y1 + y4,
+			x2 + x4,
+			y2 + y4,
+		];
 		return {
 			url,
+			...((a * b !== 0 || c * d !== 0) && { quad }),
 			rect: [
 				Math.min(x1, x2) + Math.min(x3, x4),
 				Math.min(y1, y2) + Math.min(y3, y4),

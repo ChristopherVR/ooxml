@@ -63,8 +63,17 @@ export function presentationPictures(
 			typeof effects.biLevel === 'number' &&
 			Number.isFinite(effects.biLevel)
 		) {
-			const { biLevel, biLevelRawXml: _source, alphaModFix, ...other } = effects;
+			const {
+				biLevel,
+				biLevelRawXml: _source,
+				alphaModFix,
+				alphaModFixRawXml: _opacitySource,
+				grayscale: _grayscale,
+				grayscaleRawXml: _grayscaleSource,
+				...other
+			} = effects;
 			// Any other effect may change the samples before or after the threshold.
+			// Grayscale is redundant: bi-level already reduces each sample to luminance.
 			const threshold = Math.max(0, Math.min(100, biLevel));
 			const converted =
 				Object.values(other).every((value) => value === undefined) &&

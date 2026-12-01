@@ -6,7 +6,6 @@ import { encodePng } from '../../drawingml/raster-encode';
 import { openPdf } from '../../pdf';
 import { PdfDocument } from '../../pdf/document';
 import { PdfStream } from '../../pdf/objects';
-import { PDF_SVG_NOTES } from '../../pdf/write';
 import { PptxHandler } from '../index';
 import type { PptxData } from '../core/types';
 import { exportPptxPdf } from './index';
@@ -27,10 +26,7 @@ it('keeps fixed picture opacity and source alpha with or without other blip effe
 	const pdf = await openPdf(bytes);
 	expect((await pdf.page(0, { images: true })).images).toHaveLength(2);
 	expect(report.omitted).toEqual([]);
-	expect(report.notes).toEqual([
-		'Bi-level picture conversion needs a PNG with no other effects except fixed opacity.',
-		PDF_SVG_NOTES.filterDropped,
-	]);
+	expect(report.notes).toEqual([]);
 	const raw = new TextDecoder().decode(bytes);
 	expect(raw).toContain('/SMask');
 	expect(raw).toContain('/ca 0.15');
@@ -62,7 +58,12 @@ it.each(['archive', 'inline'] as const)(
 			...(source === 'archive'
 				? { imagePath: 'ppt/media/ramp.png' }
 				: { imageData: `data:image/png;base64,${encodeBase64(png)}` }),
-			imageEffects: { biLevel: 50, alphaModFix: 75 },
+			imageEffects: {
+				biLevel: 50,
+				alphaModFix: 75,
+				alphaModFixRawXml: { '@_amt': '75000' },
+				...(source === 'archive' && { grayscale: true, grayscaleRawXml: {} }),
+			},
 		} as const;
 		const data: PptxData = {
 			width: 960,

@@ -44,6 +44,26 @@ it('keeps the doughnut legend selectable and draws the slices as vector paths', 
 	expect(slices).toHaveLength(4);
 });
 
+it('prints solid area series from the first category to the last, with selectable labels', async () => {
+	const { bytes, report } = await exportPptxPdf(await chartGallery(), { slides: [2] });
+	expect(report.omitted).toEqual([]);
+	const page = await (await openPdf(bytes)).page(0);
+	expect(page.spans.map(({ text }) => text)).toEqual(
+		expect.arrayContaining(['Revenue', 'Cost', 'Q1', 'Q2', 'Q3', 'Q4']),
+	);
+	const areas = page.paths?.filter(({ fill }) => fill === '#4472c4' || fill === '#ed7d31');
+	expect(areas?.map(({ fill }) => fill)).toEqual(['#4472c4', '#ed7d31']);
+	for (const [index, top] of [111.12, 164.57].entries()) {
+		const area = areas?.[index];
+		expect(area?.segments.at(-1)?.op).toBe('Z');
+		// PowerPoint 16 PDF coordinates. Standard-font substitution affects the side bands.
+		expect(Math.abs((area?.x0 ?? 0) - 70.92)).toBeLessThan(2);
+		expect(Math.abs((area?.x1 ?? 0) - 658.1)).toBeLessThan(2);
+		expect(Math.abs((area?.y0 ?? 0) - top)).toBeLessThan(0.2);
+		expect(Math.abs((area?.y1 ?? 0) - 310.87)).toBeLessThan(0.2);
+	}
+});
+
 it('retains an authored inner plot box in printed column charts', async () => {
 	const data = await chartGallery();
 	const chart = data.slides[0]?.elements.find((element) => element.type === 'chart')?.chartData;

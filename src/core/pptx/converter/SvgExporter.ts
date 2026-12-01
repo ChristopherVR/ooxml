@@ -50,6 +50,8 @@ export interface SvgExportOptions {
 	defaultFontSize?: number;
 	/** Optional host font metrics. Headless exports fall back to measured font tables. */
 	measureText?: SvgTextMeasurer;
+	/** Reflow SmartArt text in its authored frame when the host supplies the presentation fonts. */
+	wrapSmartArtLabels?: boolean;
 	/** Apply text box insets and shrink-to-fit for a physical-size export. */
 	physicalTextSize?: boolean;
 	/** Theme colour for linked runs without an authored colour override. */
@@ -99,6 +101,7 @@ function resolveDefaults(opts?: SvgExportOptions) {
 		defaultFontFamily: opts?.defaultFontFamily ?? 'Arial',
 		defaultFontSize: opts?.defaultFontSize ?? 18,
 		measureText: opts?.measureText,
+		wrapSmartArtLabels: opts?.wrapSmartArtLabels === true,
 		physicalTextSize: opts?.physicalTextSize === true,
 		hyperlinkColor: opts?.hyperlinkColor,
 		fieldText: opts?.fieldText,
@@ -182,7 +185,16 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 		return '';
 	}
 
-	const style = el.textStyle;
+	const style =
+		defaults.physicalTextSize && el.rawXml?.['p:txBody']
+			? {
+					...el.textStyle,
+					bodyInsetLeft: el.textStyle?.bodyInsetLeft ?? 9.6,
+					bodyInsetRight: el.textStyle?.bodyInsetRight ?? 9.6,
+					bodyInsetTop: el.textStyle?.bodyInsetTop ?? 4.8,
+					bodyInsetBottom: el.textStyle?.bodyInsetBottom ?? 4.8,
+				}
+			: el.textStyle;
 	const fontFamily = style?.fontFamily ?? defaults.defaultFontFamily;
 	const fitted = defaults.physicalTextSize && style?.autoFitMode === 'normal';
 	const fontScale = fitted ? (style.autoFitFontScale ?? 1) : 1;
@@ -679,7 +691,12 @@ function renderElement(
 			break;
 
 		case 'smartArt':
-			inner = renderSmartArtSvg(el, defaults.defaultFontFamily);
+			inner = renderSmartArtSvg(
+				el,
+				defaults.defaultFontFamily,
+				`smartart-${registerFilter(ctx, el)}`,
+				defaults.wrapSmartArtLabels ? defaults.measureText : undefined,
+			);
 			break;
 
 		case 'ole':

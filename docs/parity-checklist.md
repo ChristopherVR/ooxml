@@ -825,8 +825,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `doNotHyphenateCaps`, paragraph/style `suppressAutoHyphens` and explicit soft hyphens
       (`\u00AD`) are applied by `src/core/docx/layout` using the offline English/Latin hyphenator
       (`text/hyphenation.ts`, `docx/layout/hyphenate-line.ts`; verified in
-       `text/hyphenation.test.ts`, `docx/hyphenation.test.ts`, `docx/layout/hyphenation.test.ts`).
-       Non-English hyphenation dictionaries remain open.
+      `text/hyphenation.test.ts`, `docx/hyphenation.test.ts`, `docx/layout/hyphenation.test.ts`).
+      Non-English hyphenation dictionaries remain open.
 - [x] **P1** Body paragraph track-bottom hyphenation: `useWord2013TrackBottomHyphenation` moves
       the line (or only the word when explicitly false) to the next page or column.
       `allowHyphenationAtTrackBottom` keeps the hyphenated line in place (#519).
@@ -1287,11 +1287,15 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       The mixed-deck SmartArt hierarchy uses the native black label color (#488).
 - [x] **P2** Ordinary line and doughnut charts use the shared vector painter and retain selectable
       chart labels. Supported automatic line charts use the native print plot spacing (#488).
+- [x] **P2** Ordinary area charts export as filled vector series with selectable labels and use
+      native automatic plot spacing for a bottom legend or no legend (#488).
+- [x] **P2** Headless notes and handouts paint authored print fields and keep commonly used
+      speaker-note run styles. Headless SmartArt draws cached gradients and wraps authored
+      label boxes when fonts are supplied. Rotated text links retain their transformed corners (#488).
 - [ ] **P2** Match PowerPoint's exact SmartArt colors and coordinates across styles, other
       automatic chart layouts, font-specific text and table baselines, and exact text link
-      bounds. Add rich notes text and other notes-page overrides, print-master headers and
-      footers, and remaining picture effects, including bi-level on JPEGs or with other
-      color effects (#488).
+      bounds. Add remaining rich notes features and notes-page overrides, and remaining
+      picture effects, including bi-level on JPEGs or with other color effects (#488).
 
 ### Cloud storage integration
 

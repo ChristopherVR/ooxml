@@ -22,6 +22,7 @@ export interface Frame {
 	/** Category index to the centre of its band along the category axis. */
 	band: (i: number) => number;
 	bandSize: number;
+	powerpointPrint?: boolean;
 	/** Value to pixel along the secondary value axis of a combination chart. */
 	secondary?: (v: number) => number;
 }
@@ -89,6 +90,15 @@ export function cartesianAxes(
 			measureText: options.powerpointPrint.measureText,
 		}),
 	};
+	const crossesOnCategory =
+		!horizontal &&
+		cats > 1 &&
+		model.axes?.category?.source.kind !== 'date' &&
+		(model.type === 'line' || model.type === 'area') &&
+		(model.axes?.value?.source.crossBetween === 'midCat' ||
+			(!!printOptions && model.type === 'area' && !model.axes?.value?.source.crossBetween));
+	const reverseCategories = model.axes?.category?.range.reverseOrder;
+	const rightCategory = model.categories[reverseCategories ? 0 : cats - 1] ?? '';
 	const printPlot =
 		printOptions &&
 		size &&
@@ -101,6 +111,10 @@ export function cartesianAxes(
 				? Math.max(0, ...labels.map((label) => chartTextWidth(label, valueAttrs, printOptions)))
 				: undefined,
 			categoryLabels,
+			rightCategoryHalfWidth:
+				crossesOnCategory && categoryLabels
+					? chartTextWidth(rightCategory, categoryAttrs, printOptions) / 2
+					: 0,
 		});
 	const plot = printPlot || chartPlotRect(model, auto, area, size);
 	const value = horizontal
@@ -108,14 +122,14 @@ export function cartesianAxes(
 		: (v: number): number => plot.y + plot.h - chartAxisRatio(v, scale, model.axes?.value) * plot.h;
 	const dateMarkup: string[] = [];
 	const dates = chartDateAxis(model, plot, dateMarkup);
-	const bandSize = dates?.bandSize ?? (horizontal ? plot.h : plot.w) / cats;
-	const index = (i: number): number =>
-		model.axes?.category?.range.reverseOrder ? cats - 1 - i : i;
+	const bandSize =
+		dates?.bandSize ?? (horizontal ? plot.h : plot.w) / (crossesOnCategory ? cats - 1 : cats);
+	const index = (i: number): number => (reverseCategories ? cats - 1 - i : i);
 	const band =
 		dates?.band ??
 		(horizontal
 			? (i: number): number => plot.y + plot.h - bandSize * (index(i) + 0.5) // first category at the bottom, as Excel
-			: (i: number): number => plot.x + bandSize * (index(i) + 0.5));
+			: (i: number): number => plot.x + bandSize * (index(i) + (crossesOnCategory ? 0 : 0.5)));
 	out.push(chartAreaRect(model, 'plotArea', plot));
 	out.push(axisGridlines(model, model.axes?.value, scale.ticks, value, plot, horizontal));
 	if (model.axes?.category?.source.majorGridlines || model.axes?.category?.source.minorGridlines)
@@ -191,7 +205,14 @@ export function cartesianAxes(
 				),
 			);
 	});
-	const frame: Frame = { plot, value, band, bandSize, ...(dates ? { order: dates.order } : {}) };
+	const frame: Frame = {
+		plot,
+		value,
+		band,
+		bandSize,
+		...(printOptions ? { powerpointPrint: true } : {}),
+		...(dates ? { order: dates.order } : {}),
+	};
 	if (second) {
 		frame.secondary = (v) =>
 			plot.y + plot.h - chartAxisRatio(v, second, model.axes?.secondary) * plot.h;
@@ -278,12 +299,15 @@ export function linesAndAreas(model: ChartViewModel, frame: Frame, out: string[]
 			filter: s.shadowFilter ? ` filter="${s.shadowFilter}"` : '',
 		});
 	});
-	for (const { points, lower, color, filter, series } of area ? [...layers].reverse() : layers) {
+	// PowerPoint's PDF paints ordinary area series opaque in chart order.
+	const paintOrder = area && !frame.powerpointPrint ? [...layers].reverse() : layers;
+	for (const { points, lower, color, filter, series } of paintOrder) {
 		if (area) {
 			const poly = [...points, ...[...lower].reverse()]
 				.map(([x, y]) => `${n(x)},${n(y)}`)
 				.join(' ');
-			out.push(`<polygon points="${poly}" fill="${color}" fill-opacity="0.85"${filter}/>`);
+			const opacity = frame.powerpointPrint ? '' : ' fill-opacity="0.85"';
+			out.push(`<polygon points="${poly}" fill="${color}"${opacity}${filter}/>`);
 			continue;
 		}
 		let segment: { x: number; y: number }[] = [];

@@ -45,7 +45,7 @@ export interface PptxPdfReport {
 function usesSharedChartPainter(element: PptxElement): boolean {
 	return (
 		element.type === 'chart' &&
-		['bar', 'line', 'pie', 'doughnut'].includes(element.chartData?.chartType ?? '')
+		['bar', 'line', 'area', 'pie', 'doughnut'].includes(element.chartData?.chartType ?? '')
 	);
 }
 
@@ -62,14 +62,19 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				(element) => !element.hidden && matches(element),
 			),
 		);
-	const [{ SvgExporter }, chartPainter, tableStyler, notesPainter] = await Promise.all([
-		import('../converter'),
-		hasElement(usesSharedChartPainter) ? import('./charts') : undefined,
-		hasElement((element) => element.type === 'table' && !!element.tableData?.tableStyleId)
-			? import('./table-style')
-			: undefined,
-		layout === 'notes' ? import('./notes-pages') : undefined,
-	]);
+	const [{ SvgExporter }, chartPainter, tableStyler, notesPainter, printFields] = await Promise.all(
+		[
+			import('../converter'),
+			hasElement(usesSharedChartPainter) ? import('./charts') : undefined,
+			hasElement((element) => element.type === 'table' && !!element.tableData?.tableStyleId)
+				? import('./table-style')
+				: undefined,
+			layout === 'notes' ? import('./notes-pages') : undefined,
+			layout !== 'slides' && (layout === 'notes' ? data.notesMaster : data.handoutMaster)
+				? import('./print-fields')
+				: undefined,
+		],
+	);
 	const fonts = staticPdfFonts(options);
 	const notes = new Set<string>();
 	const omitted = new Map<string, PptxPdfReport['omitted'][number]>();
@@ -83,7 +88,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 			)) &&
 		presentationPictures(options.loadImage, images, () =>
 			notes.add(
-				'Bi-level picture conversion needs a PNG with no other effects except fixed opacity.',
+				'Bi-level picture conversion needs a PNG with no other effects except grayscale and fixed opacity.',
 			),
 		);
 	const now = options.now ?? new Date();
@@ -118,6 +123,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 						defaultFontFamily: data.theme.fontScheme.minorFont.latin,
 					}),
 					measureText: (text, style) => staticPdfText(text, style, fonts).width,
+					wrapSmartArtLabels: !!options.fonts?.length,
 					physicalTextSize: true,
 					hyperlinkColor: data.theme?.colorScheme?.hlink ?? data.themeColorMap?.hlink,
 					fieldText: (segment) =>
@@ -167,6 +173,19 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 			for (const reason of reasons) reportOmitted('drawing', reason, index);
 			for (const note of renderedNotes) notes.add(note);
 		},
+		...(printFields && {
+			paintPrintFields: (page, index, sheetNumber) =>
+				printFields.paintPptxPrintFields({
+					page,
+					data,
+					index,
+					sheetNumber,
+					isNotes: layout === 'notes',
+					fonts,
+					now,
+					onOmitted: (reason) => reportOmitted('print field', reason, index),
+				}),
+		}),
 		...(notesPainter && {
 			paintNotes: (page, box, index) =>
 				notesPainter.paintPptxPdfNotes({
