@@ -7,7 +7,14 @@ import { type EditContext, sheetAt } from './context';
 import { isSpilledCell, translateFormula } from './deps';
 import type { EditScope, SheetPart } from './history';
 import { cellRange } from './range-math';
-import { compareProbes, probeCell, type Probe, type SortKey, type SortOptions } from './sort-keys';
+import {
+	compareProbes,
+	listLookup,
+	probeCell,
+	type Probe,
+	type SortKey,
+	type SortOptions,
+} from './sort-keys';
 
 export { compareCellValues, type SortKey, type SortOptions } from './sort-keys';
 
@@ -55,6 +62,11 @@ export function sortRows(
 	const sortKeys = keys.length ? keys : [{ col: otherLo }];
 	const at = (pos: number, other: number): [number, number] =>
 		across ? [other, pos] : [pos, other];
+	// Each level's custom list is looked up once per line, not scanned
+	// on every comparison.
+	const lookups = sortKeys.map((key) =>
+		key.customList ? listLookup(key.customList, !!options.caseSensitive) : undefined,
+	);
 	const units: Unit[] = [];
 	for (let pos = first; pos <= last; pos++) {
 		if (across ? columnHidden(sheet, pos) : sheet.rowInfo.get(pos)?.hidden) continue;
@@ -68,9 +80,9 @@ export function sortRows(
 			for (const [col, cell] of sheet.rows.get(pos) ?? [])
 				if (col >= otherLo && col <= otherHi) cells.set(col, cell);
 		}
-		const probes = sortKeys.map((key) => {
+		const probes = sortKeys.map((key, i) => {
 			const [row, col] = at(pos, key.col);
-			return probeCell(key, cells.get(key.col), row, col, options);
+			return probeCell(key, cells.get(key.col), row, col, options, lookups[i]);
 		});
 		units.push({ pos, cells, probes });
 	}
