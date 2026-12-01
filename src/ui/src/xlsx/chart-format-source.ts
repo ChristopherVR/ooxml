@@ -21,7 +21,10 @@ export const XLSX_CHART_FILL_SLOT = 'fill';
 /** The workbook theme as the pane resolves scheme colours (`accent1`, `tx1`...). */
 export function workbookChartTheme(workbook: Workbook): DrawingColorTheme {
 	const scheme = chartColorScheme(workbook.theme) as unknown as Readonly<Record<string, string>>;
-	return { scheme: (name) => scheme[name] };
+	// A scheme name such as `constructor` is not a member of the theme.
+	return {
+		scheme: (name) => (Object.hasOwn(scheme, name) ? scheme[name] : undefined),
+	};
 }
 
 const FILL_PARTS: readonly string[] = ['chartArea', 'plotArea', 'title', 'legend', 'series'];

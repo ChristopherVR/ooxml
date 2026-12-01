@@ -109,7 +109,8 @@ interface BracketResult {
 
 function parseBracket(content: string): BracketResult {
 	const lower = content.toLowerCase();
-	const named = NAMED_COLORS[lower];
+	// Own names only: `[constructor]` is an unknown bracket, not an Object member.
+	const named = Object.hasOwn(NAMED_COLORS, lower) ? NAMED_COLORS[lower] : undefined;
 	if (named) return { color: named };
 	const indexed = /^color\s*(\d+)$/i.exec(content);
 	if (indexed) {

@@ -126,7 +126,9 @@ export function totalsRowFormulas(
 	if (!table.totalsRow) return out;
 	const row = table.range.end.row;
 	names.forEach((name, index) => {
-		const code = SUBTOTAL_CODES[table.columns[index]?.totalsRowFunction ?? ''];
+		// Own function names only (a table part can say `constructor`).
+		const fn = table.columns[index]?.totalsRowFunction ?? '';
+		const code = Object.hasOwn(SUBTOTAL_CODES, fn) ? SUBTOTAL_CODES[fn] : undefined;
 		if (code === undefined) return;
 		const col = table.range.start.col + index;
 		const escaped = name.replace(/['#[\]]/g, "'$&");

@@ -43,7 +43,9 @@ export function decodeHtmlEntities(text: string): string {
 	return text.replace(/&(#x[0-9a-f]{1,8}|#\d{1,10}|[a-z]{1,10});/gi, (whole, name: string) => {
 		if (name[1] === 'x' || name[1] === 'X') return codePoint(parseInt(name.slice(2), 16));
 		if (name.startsWith('#')) return codePoint(Number(name.slice(1)));
-		return ENTITIES[name.toLowerCase()] ?? whole;
+		// Own entity names only, so `&constructor;` stays as written.
+		const key = name.toLowerCase();
+		return (Object.hasOwn(ENTITIES, key) ? ENTITIES[key] : undefined) ?? whole;
 	});
 }
 
@@ -122,7 +124,8 @@ export function parseCssColorHex(text: string): string | undefined {
 			.join('')
 			.toUpperCase();
 	}
-	return NAMED_COLORS[value];
+	// Own names only, so `color:constructor` is an unknown colour.
+	return Object.hasOwn(NAMED_COLORS, value) ? NAMED_COLORS[value] : undefined;
 }
 
 /** One lexical item of clipboard HTML. */

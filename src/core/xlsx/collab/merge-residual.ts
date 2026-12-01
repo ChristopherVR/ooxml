@@ -141,7 +141,9 @@ export function unsupportedSourceChanges(workbooks: Workbook[]): string[] {
 			const type = source.contentType(path);
 			if (!type || !/(?:sheet\.main|worksheet|styles|sharedStrings)\+xml$/u.test(type)) continue;
 			const root = parseXml(source.text(path)!).documentElement;
-			const owned = allowed[root.localName ?? ''];
+			// Own part kinds only, so a root named `constructor` is an unknown part.
+			const kind = root.localName ?? '';
+			const owned = Object.hasOwn(allowed, kind) ? allowed[kind] : undefined;
 			if (!owned) continue;
 			const fragments = elements(root)
 				.filter((element) => !owned.has(element.localName ?? ''))

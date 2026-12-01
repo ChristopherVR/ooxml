@@ -39,6 +39,12 @@ function splitItems(text: string): string[] {
 const strip = (item: string): string =>
 	item.startsWith('[') && item.endsWith(']') ? item.slice(1, -1) : item;
 
+/** Own special names only, so a column named `constructor` is a column. */
+const specialOf = (item: string): StructuredSpecial | undefined => {
+	const key = strip(item).toLowerCase();
+	return Object.hasOwn(SPECIALS, key) ? SPECIALS[key] : undefined;
+};
+
 /** Parses `Table1[...]` (or a bare `[...]` inside a table) into its parts. */
 export function parseStructured(text: string, tableName: string): StructuredRef {
 	const open = text.indexOf('[');
@@ -62,7 +68,7 @@ export function parseStructured(text: string, tableName: string): StructuredRef 
 			item = item.slice(1).trim();
 			if (item === '') return;
 		}
-		const special = SPECIALS[strip(item).toLowerCase()];
+		const special = specialOf(item);
 		if (special) {
 			out.specials.push(special);
 			return;
@@ -75,7 +81,7 @@ export function parseStructured(text: string, tableName: string): StructuredRef 
 		return out;
 	}
 	for (const item of splitItems(inner)) {
-		if (/^\[.*\]\s*:\s*\[.*\]$/.test(item) && !SPECIALS[strip(item).toLowerCase()]) {
+		if (/^\[.*\]\s*:\s*\[.*\]$/.test(item) && !specialOf(item)) {
 			addColumns(item);
 			continue;
 		}

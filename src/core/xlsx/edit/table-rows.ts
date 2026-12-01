@@ -56,7 +56,9 @@ export function applyTotalsRow(sheet: Worksheet, table: Table): void {
 	}
 	columns.forEach((column, i) => {
 		const col = table.range.start.col + i;
-		const code = SUBTOTAL[column.totalsRowFunction ?? ''];
+		const name = column.totalsRowFunction ?? '';
+		// Own function names only: a file's `constructor` is no built-in total.
+		const code = Object.hasOwn(SUBTOTAL, name) ? SUBTOTAL[name] : undefined;
 		if (code !== undefined) {
 			const cell = ensureCell(sheet, row, col);
 			clearContents(cell);

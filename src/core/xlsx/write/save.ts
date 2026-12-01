@@ -41,6 +41,10 @@ const SHEET_TYPES: Record<string, string> = {
 	'application/vnd.ms-excel.macrosheet+xml': RELATIONSHIP_TYPES.xlMacrosheet,
 };
 
+/** The relationship type of a real special sheet type; `constructor` has none. */
+const sheetTypeRel = (type: string | undefined): string | undefined =>
+	type !== undefined && Object.hasOwn(SHEET_TYPES, type) ? SHEET_TYPES[type] : undefined;
+
 const ROOT_REGENERATED = new Set<string>([
 	RELATIONSHIP_TYPES.officeDocument,
 	RELATIONSHIP_TYPES.coreProperties,
@@ -134,7 +138,7 @@ export async function saveXlsx(workbook: Workbook): Promise<Uint8Array> {
 			(!source ||
 				!source.has(own) ||
 				source.contentType(own) === CONTENT_TYPES.worksheet ||
-				SHEET_TYPES[source.contentType(own) ?? ''])
+				sheetTypeRel(source.contentType(own)))
 		) {
 			claimed.add(own);
 			return own;
@@ -145,7 +149,7 @@ export async function saveXlsx(workbook: Workbook): Promise<Uint8Array> {
 	workbook.sheets.forEach((sheet, index) => {
 		let partName = partNames[index];
 		const sourceType = partName && source?.has(partName) ? source.contentType(partName) : undefined;
-		const special = sourceType ? SHEET_TYPES[sourceType] : undefined;
+		const special = sheetTypeRel(sourceType);
 		if (!partName) {
 			partName = writer.uniqueName(
 				(n) => `xl/worksheets/sheet${n}.xml`,
