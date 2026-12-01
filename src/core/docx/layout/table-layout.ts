@@ -125,13 +125,27 @@ export function layoutRow(
 			{ paddingLeftPx: padding.left, paddingRightPx: padding.right + externalRight },
 		);
 		const heightPx = content.heightPx + padding.bottom;
+		let alignContentHeightPx = heightPx;
+		if (cell.verticalAlign === 'bottom' || cell.verticalAlign === 'center') {
+			const boxById = new Map(content.boxes.map((b) => [b.blockId, b]));
+			for (const paragraph of cell.paragraphs) {
+				const box = boxById.get(paragraph.id);
+				if (!box || !paragraph.floats?.length) continue;
+				for (const float of paragraph.floats) {
+					if (float.wrap && float.wrap !== 'none') continue;
+					if (float.relativeFromV && float.relativeFromV !== 'paragraph') continue;
+					const floatBottom = box.yPx + (float.offsetYPx ?? 0) + float.heightPx + padding.bottom;
+					if (floatBottom > alignContentHeightPx) alignContentHeightPx = floatBottom;
+				}
+			}
+		}
 		geometry.push({
 			xPx: (cell.xPx ?? x) + frameX,
 			widthPx: paintWidth,
 			...(frameBorders ? { borderInsetsReserved: true } : {}),
 			paddingLeftPx: padding.left,
 			paddingRightPx: padding.right + externalRight,
-			contentHeightPx: heightPx,
+			contentHeightPx: alignContentHeightPx,
 			...(cell.borders ? { borders: cell.borders } : {}),
 			...(cell.shading ? { shading: cell.shading } : {}),
 			...(cell.verticalAlign ? { verticalAlign: cell.verticalAlign } : {}),

@@ -304,7 +304,32 @@ function paintCellShading(
 	if (started) hooks?.close();
 }
 
-export function paintTable(
+export function drawTableBorder(
+	page: PdfVectorPage,
+	line: LayoutBorder | undefined,
+	x: number,
+	y: number,
+	length: number,
+	horizontal: boolean,
+): void {
+	if (!line) return;
+	if (!line.compound) {
+		drawBorder(page, line, x, y, length, horizontal);
+		return;
+	}
+	for (const { offsetPx, widthPx } of paragraphBorderBands(line)) {
+		drawBorder(
+			page,
+			{ ...line, style: 'solid', widthPx },
+			horizontal ? x : x + offsetPx,
+			horizontal ? y + offsetPx : y,
+			length,
+			horizontal,
+		);
+	}
+}
+
+function paintTable(
 	painter: DocxPdfPainter,
 	box: LayoutTableBox,
 	originX: number,
@@ -328,13 +353,15 @@ export function paintTable(
 			const width = geometry.widthPx;
 			const height = row.heightPx;
 			const borders = geometry.borders;
-			const top = borders?.top && deviceBorder(borders.top);
-			const bottom = borders?.bottom && deviceBorder(borders.bottom);
-			const left = borders?.left && deviceBorder(borders.left);
-			const right = borders?.right && deviceBorder(borders.right);
+			const resolve = (b: LayoutBorder | undefined) =>
+				b ? (b.compound ? b : deviceBorder(b)) : undefined;
+			const top = resolve(borders?.top);
+			const bottom = resolve(borders?.bottom);
+			const left = resolve(borders?.left);
+			const right = resolve(borders?.right);
 			const lastCell = cellIndex === row.cells.length - 1;
-			drawBorder(page, top, x, rowY, width, true);
-			drawBorder(
+			drawTableBorder(page, top, x, rowY, width, true);
+			drawTableBorder(
 				page,
 				left,
 				x + (borderWidth(borders?.left) - borderWidth(left)) / 2,
@@ -343,7 +370,7 @@ export function paintTable(
 				false,
 			);
 			if (lastCell)
-				drawBorder(
+				drawTableBorder(
 					page,
 					right,
 					x + width - (borderWidth(borders?.right) + borderWidth(right)) / 2,
@@ -351,7 +378,8 @@ export function paintTable(
 					height,
 					false,
 				);
-			if (lastRow) drawBorder(page, bottom, x, rowY + height - borderWidth(bottom), width, true);
+			if (lastRow)
+				drawTableBorder(page, bottom, x, rowY + height - borderWidth(bottom), width, true);
 			const offset = cellVerticalOffset(geometry, row.heightPx);
 			const reserved = geometry.borderInsetsReserved;
 			const contentX = x + (reserved ? 0 : borderWidth(borders?.left)) + geometry.paddingLeftPx;

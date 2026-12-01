@@ -167,8 +167,6 @@ export interface LayoutTabStop {
 /** A paragraph border side: the line and its `w:space` gap to the text. */
 export interface LayoutParagraphBorder extends LayoutBorder {
 	spacePx: number;
-	/** Alternating stroke and gap widths, ordered from the outside of the frame in. */
-	compound?: readonly number[];
 	/** The border casts a shadow (`w:shadow`): drawn to the right and below, as wide as the line. */
 	shadow?: true;
 }
@@ -292,6 +290,8 @@ export interface LayoutBorder {
 	widthPx: number;
 	style: 'solid' | 'double' | 'dotted' | 'dashed';
 	color: string;
+	/** Alternating stroke and gap widths, ordered from the outside of the frame in. */
+	compound?: readonly number[];
 }
 export interface LayoutCellBorders {
 	top?: LayoutBorder;

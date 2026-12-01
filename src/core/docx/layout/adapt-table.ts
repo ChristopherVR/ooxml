@@ -11,6 +11,7 @@ import {
 import { resolveTableStyleFormattingCached, tableStyleRegionMask } from '../resolve-table';
 import { expectDefined } from '../expect-defined';
 import { autofitOverhangsCellMargins, compatibilityProfile } from '../compatibility';
+import { compoundBorder } from './adapt-paragraph-box';
 import { floatingFrame } from './adapt-table-floating';
 import { withAutoTextColor } from './auto-text-color';
 import { resolveTableCellMargins } from '../table-margins';
@@ -86,12 +87,20 @@ export function border(
 				)
 			: undefined;
 	const hex = cssHex(side.color);
-	// `sz` is in eighths of a point; a double line needs room for both strokes.
-	const widthPx = Math.max(
-		style === 'double' ? 3 : preserveSingleWidth && style === 'solid' ? 0 : 1,
-		(((side.sizeEighthPoints ?? 4) / 8) * 96) / 72,
-	);
-	const result: LayoutBorder = { widthPx, style, color: themed ?? hex ?? '#000000' };
+	const compound = compoundBorder(side.style, side.sizeEighthPoints ?? 4);
+	// `sz` is in eighths of a point; a compound border takes the sum of its bands and gaps.
+	const widthPx = compound
+		? compound.reduce((sum, width) => sum + width, 0)
+		: Math.max(
+				style === 'double' ? 3 : preserveSingleWidth && style === 'solid' ? 0 : 1,
+				(((side.sizeEighthPoints ?? 4) / 8) * 96) / 72,
+			);
+	const result: LayoutBorder = {
+		widthPx,
+		style,
+		color: themed ?? hex ?? '#000000',
+		...(compound ? { compound } : {}),
+	};
 	if (!entry) {
 		entry = {};
 		bySide.set(side, entry);

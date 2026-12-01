@@ -26,7 +26,10 @@ const UNIT_PX = (0.12 * 96) / 72;
  * - large gap: a 1.44 pt band, a 0.72 pt thin band, and a gap of `w`.
  * - the thin-thick styles put the `w`-wide (or 1.44 pt) band first, the thick-thin styles last.
  */
-function compoundBorder(style: string | undefined, sizeEighthPoints: number): number[] | undefined {
+export function compoundBorder(
+	style: string | undefined,
+	sizeEighthPoints: number,
+): number[] | undefined {
 	const steps = (count: number) => Math.max(1, Math.floor(count)) * UNIT_PX;
 	const w = steps((sizeEighthPoints * 25) / 24);
 	if (style === 'triple') return [w, w, w, w, w];
@@ -50,7 +53,7 @@ function compoundBorder(style: string | undefined, sizeEighthPoints: number): nu
 }
 
 /** Bands of a compound border, measured from its top (left) edge, in the order Word draws them. */
-export function paragraphBorderBands(line: LayoutParagraphBorder) {
+export function paragraphBorderBands(line: Pick<LayoutParagraphBorder, 'compound'>) {
 	let offsetPx = 0;
 	const bands: { offsetPx: number; widthPx: number }[] = [];
 	line.compound?.forEach((widthPx, index) => {
