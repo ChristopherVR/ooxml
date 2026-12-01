@@ -1,9 +1,12 @@
 import { buildLayoutPreviewGeometry, isCurrentLayout } from 'ooxml-ui/pptx';
+import type { LayoutPreviewBackground } from 'ooxml-ui/pptx';
 import type { PptxLayoutOption, PptxLayoutPreview, PptxSlide } from 'pptx-viewer-core';
 import React from 'react';
 
 import { useTranslation } from '../../i18n/use-translation';
 import { cn } from '../../utils';
+import { getReactSlideBackgroundStyle } from '../../utils/slide-background-style';
+import { SlideBackgroundImageLayer } from '../SlideBackgroundImageLayer';
 import { StaticElementRenderer } from '../StaticElementRenderer';
 import { RibbonMenu } from './RibbonMenu';
 
@@ -101,10 +104,10 @@ function LayoutThumbnail({ preview, name }: LayoutThumbnailProps): React.ReactEl
 					width: geometry.surfaceWidth,
 					height: geometry.surfaceHeight,
 					transform: `scale(${geometry.scale})`,
-					backgroundColor: geometry.backgroundColor,
+					...getReactSlideBackgroundStyle(geometry.slideBackground),
 				}}
 			>
-				<LayoutArtwork preview={preview} name={name} backgroundColor={geometry.backgroundColor} />
+				<LayoutArtwork preview={preview} name={name} background={geometry.slideBackground} />
 				{geometry.frames.map((frame) => (
 					<div
 						key={frame.key}
@@ -132,23 +135,25 @@ function LayoutThumbnail({ preview, name }: LayoutThumbnailProps): React.ReactEl
 export function LayoutArtwork({
 	preview,
 	name,
-	backgroundColor,
+	background,
 }: {
 	preview: PptxLayoutPreview | undefined;
 	name: string;
-	backgroundColor: string;
+	background: LayoutPreviewBackground;
 }): React.ReactElement {
 	// StaticElementRenderer resolves colours and fills against a slide, so the
-	// layout's artwork is handed one standing in for the thumbnail.
+	// layout's artwork is handed one standing in for the thumbnail. It carries
+	// the layout's background, whose picture is drawn as a slide's is.
 	const slide: PptxSlide = {
 		id: `layout-preview-${preview?.path ?? name}`,
 		rId: '',
 		slideNumber: 0,
 		elements: preview?.elements ?? [],
-		backgroundColor,
+		...background,
 	};
 	return (
 		<>
+			<SlideBackgroundImageLayer slide={slide} />
 			{(preview?.elements ?? []).slice(0, MAX_PREVIEW_ELEMENTS).map((element, index) => (
 				<StaticElementRenderer
 					key={element.id}

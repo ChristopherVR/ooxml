@@ -3,23 +3,37 @@
  *
  * A thumbnail draws the layout's real artwork at slide scale inside a small
  * box, which every binding does the same way: size an inner surface to the
- * slide's own pixel dimensions, scale it down with a transform, and outline
- * the placeholder frames on top. Only the last step is subtle, so it lives
- * here rather than five times over.
+ * slide's own pixel dimensions, paint the layout's background on it, scale it
+ * down with a transform, and outline the placeholder frames on top. The
+ * background and the outlines are the subtle steps, so they live here rather
+ * than five times over.
  *
  * The functions are pure and framework-neutral: they return numbers and a
  * descriptor, and the binding maps that onto its own style object.
  *
  * @module render/layout-preview
  */
+import type { PptxSlide } from 'ooxml-core/pptx';
+
+import type { CssStyleMap } from './element-style-transform';
+import { getSlideBackgroundStyle } from './slide-background';
+
+/** A layout's resolved background, in the fields a slide carries it in. */
+export type LayoutPreviewBackground = Pick<
+	PptxSlide,
+	| 'backgroundColor'
+	| 'backgroundImage'
+	| 'backgroundImageProperties'
+	| 'backgroundGradient'
+	| 'backgroundPattern'
+>;
 
 /** A layout as far as a thumbnail is concerned. */
-export interface LayoutPreviewSource {
+export interface LayoutPreviewSource extends LayoutPreviewBackground {
 	/** Slide width in CSS pixels. */
 	width?: number;
 	/** Slide height in CSS pixels. */
 	height?: number;
-	backgroundColor?: string;
 	placeholders?: readonly LayoutPreviewPlaceholder[];
 }
 
@@ -55,6 +69,19 @@ export interface LayoutPreviewGeometry {
 	/** Factor to apply as `transform: scale(...)` on the inner surface. */
 	scale: number;
 	backgroundColor: string;
+	/**
+	 * The layout's background fields, with {@link backgroundColor} filled in.
+	 * Spread onto the stand-in slide a slide stage draws the artwork from, so
+	 * the stage paints the layout's picture, gradient or pattern as it paints
+	 * a slide's.
+	 */
+	slideBackground: LayoutPreviewBackground;
+	/**
+	 * The same background as CSS, for a surface drawn without a slide stage:
+	 * what `getSlideBackgroundStyle` paints a slide with, including the
+	 * `--pptx-slide-bg-*` custom properties a background-filled shape reads.
+	 */
+	background: CssStyleMap;
 	/**
 	 * Border width for placeholder outlines, pre-divided by {@link scale}.
 	 *
@@ -101,6 +128,14 @@ export function buildLayoutPreviewGeometry(
 	const surfaceHeight = positive(layout?.height, FALLBACK_SLIDE_HEIGHT);
 	// Fit rather than fill, so a 4:3 layout is not cropped inside a 16:9 box.
 	const scale = Math.min(boxWidth / surfaceWidth, boxHeight / surfaceHeight);
+	const backgroundColor = layout?.backgroundColor || FALLBACK_BACKGROUND;
+	const slideBackground: LayoutPreviewBackground = {
+		backgroundColor,
+		backgroundImage: layout?.backgroundImage,
+		backgroundImageProperties: layout?.backgroundImageProperties,
+		backgroundGradient: layout?.backgroundGradient,
+		backgroundPattern: layout?.backgroundPattern,
+	};
 
 	return {
 		boxWidth,
@@ -108,7 +143,9 @@ export function buildLayoutPreviewGeometry(
 		surfaceWidth,
 		surfaceHeight,
 		scale,
-		backgroundColor: layout?.backgroundColor || FALLBACK_BACKGROUND,
+		backgroundColor,
+		slideBackground,
+		background: getSlideBackgroundStyle(slideBackground),
 		frameBorderWidth: scale > 0 ? FRAME_BORDER_PX / scale : FRAME_BORDER_PX,
 		frames: buildLayoutPreviewFrames(layout?.placeholders),
 	};

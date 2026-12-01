@@ -114,7 +114,7 @@ export function createHomeTab(doc: Document, t: Translator, deps: HomeTabDeps): 
 					rId: '',
 					slideNumber: 0,
 					elements: preview.elements.slice(0, MAX_PREVIEW_ELEMENTS),
-					backgroundColor: geometry.backgroundColor,
+					...geometry.slideBackground,
 				},
 				canvasSize: { width: geometry.surfaceWidth, height: geometry.surfaceHeight },
 				// Images in a layout preview arrive already decoded as data URLs.

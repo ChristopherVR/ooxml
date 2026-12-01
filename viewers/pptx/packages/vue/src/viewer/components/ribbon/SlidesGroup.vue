@@ -92,7 +92,7 @@ const drawArtwork: HomeLayoutArtwork = (preview, geometry, container) => {
 			rId: '',
 			slideNumber: 0,
 			elements: preview.elements.slice(0, MAX_PREVIEW_ELEMENTS),
-			backgroundColor: geometry.backgroundColor,
+			...geometry.slideBackground,
 		},
 		width: geometry.surfaceWidth,
 		height: geometry.surfaceHeight,

@@ -1,6 +1,5 @@
-import type { SlideBackgroundSize } from 'ooxml-ui/pptx';
+import type { SlideBackgroundSize, SlideBackgroundSource } from 'ooxml-ui/pptx';
 import { getSlideBackgroundStyle } from 'ooxml-ui/pptx';
-import type { PptxSlide } from 'pptx-viewer-core';
 import type { CSSProperties } from 'react';
 
 /**
@@ -11,7 +10,7 @@ import type { CSSProperties } from 'react';
  * plain authored gradient (see `getSlideBackgroundStyle`).
  */
 export function getReactSlideBackgroundStyle(
-	slide: PptxSlide | undefined,
+	slide: SlideBackgroundSource | undefined,
 	slideSize?: SlideBackgroundSize,
 ): CSSProperties {
 	const style = getSlideBackgroundStyle(slide, slideSize);

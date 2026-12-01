@@ -378,6 +378,23 @@ describe('home layout gallery', () => {
 		expect(read()).toStrictEqual([{ id: 'home.slides.newSlide', value: 'b.xml' }]);
 	});
 
+	it('paints the layout background picture on the tile surface', () => {
+		const image = 'data:image/png;base64,AA==';
+		const picture = { ...layouts.previews.get('a.xml')!, backgroundImage: image };
+		const host = mount(
+			'slides',
+			slidesHomeControls({
+				...slides,
+				layouts: { ...layouts, previews: new Map([['a.xml', picture]]) } as never,
+			}),
+		);
+		const slot = control(host, 'home.slides.layout');
+		slot.querySelector('button')!.click();
+		const surface = slot.querySelector<HTMLElement>('[data-layout-path="a.xml"] .surface')!;
+		expect(surface.style.backgroundImage).toContain(image);
+		expect(surface.style.backgroundSize).toBe('100% 100%');
+	});
+
 	it('names the empty gallery from the translator', () => {
 		const host = mount(
 			'slides',
