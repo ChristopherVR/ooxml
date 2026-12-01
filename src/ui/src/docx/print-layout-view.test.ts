@@ -152,4 +152,61 @@ describe('createPrintLayoutController', () => {
 			vi.useRealTimers();
 		}
 	});
+
+	it('shows its pages while printing from the draft view, then hides them again', () => {
+		// Outside Print Layout the controller is hidden and the print stylesheet hides the draft
+		// surface, so Print from the draft view printed blank pages.
+		const controller = createPrintLayoutController(document.createElement('div'), () => {});
+		document.body.append(controller.element);
+		const shownWhilePrinting: boolean[] = [];
+		const print = vi.spyOn(window, 'print').mockImplementation(() => {
+			shownWhilePrinting.push(!controller.element.hidden);
+		});
+		try {
+			expect(controller.element.hidden).toBe(true);
+			controller.print(model(), () => {});
+			expect(print).toHaveBeenCalledTimes(1);
+			expect(shownWhilePrinting).toEqual([true]);
+			expect(controller.element.querySelectorAll('.dve-print-page').length).toBeGreaterThan(0);
+			expect(controller.element.hidden).toBe(true);
+		} finally {
+			print.mockRestore();
+			controller.disconnect();
+			controller.element.remove();
+		}
+	});
+
+	it('hides its pages again when printing from the draft view throws', () => {
+		const controller = createPrintLayoutController(document.createElement('div'), () => {});
+		const shownWhilePrinting: boolean[] = [];
+		const print = vi.spyOn(window, 'print').mockImplementation(() => {
+			shownWhilePrinting.push(!controller.element.hidden);
+			throw new Error('print blocked');
+		});
+		try {
+			expect(() => controller.print(model(), () => {})).toThrow('print blocked');
+			expect(shownWhilePrinting).toEqual([true]);
+			expect(controller.element.hidden).toBe(true);
+		} finally {
+			print.mockRestore();
+			controller.disconnect();
+		}
+	});
+
+	it('keeps its pages shown after printing from Print Layout', () => {
+		const controller = createPrintLayoutController(document.createElement('div'), () => {});
+		const shownWhilePrinting: boolean[] = [];
+		const print = vi.spyOn(window, 'print').mockImplementation(() => {
+			shownWhilePrinting.push(!controller.element.hidden);
+		});
+		try {
+			controller.setActive(true);
+			controller.print(model(), () => {});
+			expect(shownWhilePrinting).toEqual([true]);
+			expect(controller.element.hidden).toBe(false);
+		} finally {
+			print.mockRestore();
+			controller.disconnect();
+		}
+	});
 });
