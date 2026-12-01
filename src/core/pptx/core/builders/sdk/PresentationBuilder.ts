@@ -424,6 +424,11 @@ function corePropsXml(now: string, title?: string, creator?: string): string {
 // Blank package generation
 // ---------------------------------------------------------------------------
 
+function dimensionEmu(value: number | undefined, fallback: number): number {
+	const rounded = typeof value === 'number' ? Math.round(value) : 0;
+	return Number.isSafeInteger(rounded) && rounded > 0 ? rounded : fallback;
+}
+
 /**
  * Build the raw bytes of a minimal valid blank presentation package: theme,
  * slide master, the 11 standard layouts, optional initial blank slides, and
@@ -436,8 +441,8 @@ function corePropsXml(now: string, title?: string, creator?: string): string {
 export async function buildBlankPresentationArchive(
 	options?: PresentationOptions,
 ): Promise<ArrayBuffer> {
-	const width = options?.width ?? DEFAULT_WIDTH;
-	const height = options?.height ?? DEFAULT_HEIGHT;
+	const width = dimensionEmu(options?.width, DEFAULT_WIDTH);
+	const height = dimensionEmu(options?.height, DEFAULT_HEIGHT);
 	const themeName = options?.theme?.name ?? 'Office Theme';
 	const colors = resolveThemeColors(options?.theme?.colors);
 	// The theme part is the only place a new deck names its fonts; masters and
