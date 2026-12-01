@@ -824,8 +824,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `doNotHyphenateCaps`, paragraph/style `suppressAutoHyphens` and explicit soft hyphens
       (`\u00AD`) are applied by `src/core/docx/layout` using the offline English/Latin hyphenator
       (`text/hyphenation.ts`, `docx/layout/hyphenate-line.ts`; verified in
-      `text/hyphenation.test.ts`, `docx/hyphenation.test.ts`, `docx/layout/hyphenation.test.ts`).
-      Non-English hyphenation dictionaries remain open.
+       `text/hyphenation.test.ts`, `docx/hyphenation.test.ts`, `docx/layout/hyphenation.test.ts`).
+       Non-English hyphenation dictionaries remain open.
+- [x] **P1** Body paragraph track-bottom hyphenation: `useWord2013TrackBottomHyphenation` moves
+      the line (or only the word when explicitly false) to the next page or column.
+      `allowHyphenationAtTrackBottom` keeps the hyphenated line in place (#519).
 - [ ] **P1** Compatibility mode: `docx/compatibility.ts` reads `w:compat` into one profile; mode 15
       versus 14 and earlier changes page-break spacing, footnote separators and columns, and the
       width AutoFit tables size against (measured in modes 12, 14 and no mode). Legacy tables are

@@ -34,7 +34,7 @@ const PREFIXES = (
 
 const SUFFIXES = (
 	'ation ition ution cious tious cial tial sion tion ment ness less able ible ical ' +
-	'ship ward wise like some teen ful ity ive ize ise ing ers est ous ary ery ory ish ist ism'
+	'ship ward wise like some teen ful ity ive ize ise ing ers est ent ous ary ery ory ish ist ism'
 ).split(' ');
 
 /** Removes invisible soft hyphens (`\u00AD`) from text for measuring or rendering unbroken runs. */
@@ -110,7 +110,8 @@ function vowelNuclei(word: string): Span[] {
 		i++;
 		while (i < word.length && isVowelAt(word, i)) {
 			const pair = word.slice(i - 1, i + 1);
-			if (!VOWEL_DIGRAPHS.has(pair)) break;
+			// The vowels in -ial and -ially stay together (e.g. celes-tial, iner-tially).
+			if (!VOWEL_DIGRAPHS.has(pair) && !(pair === 'ia' && word[i + 1] === 'l')) break;
 			i++;
 		}
 		nuclei.push({ start, end: i });
@@ -123,6 +124,9 @@ function vowelNuclei(word: string): Span[] {
 				word[last.start - 1] === 'l' && last.start >= 2 && !isVowelAt(word, last.start - 2);
 			if (!syllabicLe) nuclei.pop();
 		}
+		// An inflectional s does not sound a preceding silent e, as in "moves".
+		if (last.start === word.length - 2 && /[^cgjsxz]es$/.test(word) && !/[cs]hes$/.test(word))
+			nuclei.pop();
 	}
 	return nuclei;
 }

@@ -35,6 +35,12 @@ describe('hyphenationPoints', () => {
 		expect(splitWord('(paragraph)')).toBe('(pa-ra-graph)');
 	});
 
+	it('keeps -ial together and recognises silent e before an inflectional s', () => {
+		expect(splitWord('different')).toBe('dif-fer-ent');
+		expect(splitWord('inertially')).toBe('in-er-tially');
+		expect(splitWord('moves')).toBe('moves');
+	});
+
 	it('does not hyphenate short words, digits, URLs, or non-Latin text', () => {
 		expect(hyphenationPoints('cat')).toEqual([]);
 		expect(hyphenationPoints('word')).toEqual([]);

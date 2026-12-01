@@ -420,8 +420,8 @@ export interface LayoutSection {
 	endsDocument?: true;
 	/** A terminal column break was superseded by the following continuous section boundary. */
 	endsWithIgnoredColumnBreak?: true;
-	/** Do not insert a discretionary hyphen on the last line of a page or column. */
-	suppressTrackBottomHyphenation?: true;
+	/** Move the automatically hyphenated word (`true`) or its entire line to the next track. */
+	suppressTrackBottomHyphenation?: true | 'moveLine';
 	/** Mode 15 limits paragraph-relative wrapping floats to the body text area. */
 	keepWrappingFloatsAboveBottomMargin?: true;
 	/** Space after (px) of the previous section's last paragraph, which collapses with this one's first. */

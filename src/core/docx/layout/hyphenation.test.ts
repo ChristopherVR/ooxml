@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { loadDocx, twips } from '../index';
+import { WORD_COMPAT_URI } from '../compatibility';
 import { SOFT_HYPHEN } from '../../text/hyphenation';
 import { adaptDocumentModel } from './adapter';
 import type { LayoutParagraph, LayoutRun } from './input';
@@ -33,12 +34,13 @@ async function buildDocx(
 	bodyXml: string,
 	settingsXml = '',
 	stylesXml?: string,
+	sectionXml = '<w:pgSz w:w="3000" w:h="6000"/><w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0"/>',
 ): Promise<Uint8Array> {
 	const zip = new JSZip();
 	zip.file('[Content_Types].xml', CONTENT_TYPES);
 	zip.file(
 		'word/document.xml',
-		`<w:document ${NS}><w:body>${bodyXml}<w:sectPr><w:pgSz w:w="3000" w:h="6000"/><w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0"/></w:sectPr></w:body></w:document>`,
+		`<w:document ${NS}><w:body>${bodyXml}<w:sectPr>${sectionXml}</w:sectPr></w:body></w:document>`,
 	);
 	if (settingsXml) zip.file('word/settings.xml', `<w:settings ${NS}>${settingsXml}</w:settings>`);
 	if (stylesXml) zip.file('word/styles.xml', `<w:styles ${NS}>${stylesXml}</w:styles>`);
@@ -46,7 +48,7 @@ async function buildDocx(
 }
 
 describe('automatic hyphenation in layoutParagraph', () => {
-	it.each([false, true])(
+	it.each([false, true, 'moveLine' as const])(
 		'flows the full word to the next page when track-bottom hyphenation is suppressed (%s)',
 		(suppress) => {
 			const { pages } = layoutSections(
@@ -107,6 +109,30 @@ describe('automatic hyphenation in layoutParagraph', () => {
 		);
 		expect(resumed.lines.map((line) => lineText(line.fragments))).toEqual(['matting']);
 		expect(at(resumed.lines, 0)).toMatchObject({ sourceStart: 7, sourceEnd: 14 });
+	});
+
+	it.each(['for', 'fo'])('hyphenates a word split after %s in its original runs', (prefix) => {
+		const input = paragraph(
+			[{ text: `See ${prefix}` }, { text: 'formatting'.slice(prefix.length), bold: true }],
+			{ hyphenation: { zoneTwips: twips(0) } },
+		);
+		const result = layoutParagraph(input, 100, measurer, noop);
+		const first = at(result.lines, 0);
+		expect(lineText(first.fragments)).toBe('See for-');
+		expect(first.fragments.at(-1)).toMatchObject({
+			runIndex: prefix === 'for' ? 0 : 1,
+			sourceEnd: 7,
+		});
+		const resumed = layoutParagraph(
+			input,
+			100,
+			measurer,
+			noop,
+			undefined,
+			tokenPosition(first.nextToken!, first.nextTokenOffset),
+		);
+		expect(at(resumed.lines, 0)).toMatchObject({ sourceStart: 7, sourceEnd: 14 });
+		expect(lineText(at(resumed.lines, 0).fragments)).toBe('matting');
 	});
 
 	it('respects hyphenationZone: skips hyphenation when remaining gap is within the zone', () => {
@@ -196,6 +222,14 @@ describe('automatic hyphenation in layoutParagraph', () => {
 			80,
 		);
 		expect(lines).toEqual(['format-', 'ting']);
+		expect(
+			allLines(
+				paragraph([{ text: 'format' }, { text: 'ting', bold: true }], {
+					hyphenation: { zoneTwips: twips(0) },
+				}),
+				80,
+			),
+		).toEqual(lines);
 	});
 });
 
@@ -226,6 +260,55 @@ describe('explicit soft hyphens (U+00AD) in layoutParagraph', () => {
 });
 
 describe('DOCX settings & suppressAutoHyphens end-to-end layout', () => {
+	it.each([1, 2])(
+		'applies track-bottom compatibility settings with %i column(s)',
+		async (count) => {
+			const body =
+				'<w:p><w:pPr><w:widowControl w:val="0"/><w:spacing w:line="300" w:lineRule="exact"/></w:pPr>' +
+				'<w:r><w:t>1234567890 See for</w:t></w:r><w:r><w:t>matting word</w:t></w:r></w:p>';
+			const section =
+				`<w:pgSz w:w="${1500 * count}" w:h="600"/><w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0"/>` +
+				`<w:cols w:num="${count}" w:space="0"/>`;
+			const flag = (name: string, enabled: boolean) =>
+				`<w:compatSetting w:name="${name}" w:uri="${WORD_COMPAT_URI}" w:val="${Number(enabled)}"/>`;
+			const moveLine = (enabled: boolean) => flag('useWord2013TrackBottomHyphenation', enabled);
+			const allow = flag('allowHyphenationAtTrackBottom', true);
+			const movedLine = [['1234567890'], ['See for-', 'matting'], ['word']];
+			const cases = [
+				{ compat: moveLine(true), expected: movedLine },
+				{ compat: '', expected: movedLine },
+				{
+					compat: moveLine(false),
+					expected: [
+						['1234567890', 'See'],
+						['formatting', 'word'],
+					],
+				},
+				{
+					compat: moveLine(true) + allow,
+					expected: [
+						['1234567890', 'See for-'],
+						['matting', 'word'],
+					],
+				},
+			];
+			for (const { compat, expected } of cases) {
+				const settings = `<w:autoHyphenation/><w:hyphenationZone w:val="0"/><w:compat>${compat}</w:compat>`;
+				const { model } = await loadDocx(await buildDocx(body, settings, undefined, section));
+				const { pages } = layoutDocumentModel(model, measurer);
+				const tracks = pages
+					.flatMap(({ columns }) => columns)
+					.map(({ blocks }) =>
+						blocks.flatMap((block) =>
+							block.kind === 'paragraph' ? block.lines.map((line) => lineText(line.fragments)) : [],
+						),
+					)
+					.filter((lines) => lines.length);
+				expect(tracks).toEqual(expected);
+			}
+		},
+	);
+
 	it('reads settings.xml hyphenation options and honours paragraph/style suppressAutoHyphens', async () => {
 		const styles =
 			'<w:style w:type="paragraph" w:styleId="NoHyphen"><w:pPr><w:suppressAutoHyphens/></w:pPr></w:style>';

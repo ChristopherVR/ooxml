@@ -2,7 +2,7 @@ import type { PageCursor } from './page-cursor';
 import { adjustForWidowOrphan, widowControlEnabled } from './keep-rules';
 import { floatExceedsBottomLimit } from './floats';
 import type { ParagraphLayoutResult } from './paragraph-layout';
-import type { LayoutParagraph } from './input';
+import type { LayoutParagraph, LayoutSection } from './input';
 import type { LayoutColumnBox, LayoutFootnoteBox, LayoutLine, LayoutParagraphBox } from './result';
 import { offsetParagraphFrame } from './result';
 import { tokenPosition, type TokenPosition } from './text-breaks';
@@ -23,7 +23,7 @@ export interface ParagraphPlacement {
 	beforeFloatingTable?: true;
 	/** Keep notes that fit at their reference line whole as later body lines are considered. */
 	keepWholeFootnotes?: true;
-	suppressTrackBottomHyphenation?: true;
+	suppressTrackBottomHyphenation?: LayoutSection['suppressTrackBottomHyphenation'];
 	keepWrappingFloatsAboveBottomMargin?: true;
 	/** Spacing-after in px when it differs from the paragraph's own (contextual spacing). */
 	spacingAfterPx?: number;
@@ -177,9 +177,11 @@ export function placeParagraph(
 		if (firstSegment && dropsSpaceBefore()) spacingBeforePx = 0;
 		if (
 			column.widthPx !== cursor.columnWidthPx ||
+			suppressedHyphenLines.size ||
 			placement.hasExclusions?.(pageIndex) ||
 			placement.hasExclusions?.(cursor.page.index)
 		) {
+			suppressedHyphenLines.clear();
 			layout = trailingBreakLine(reflow(nextToken, firstSegment ? spacingBeforePx : 0));
 			lineCursor = 0;
 		}
@@ -248,14 +250,27 @@ export function placeParagraph(
 			}
 		}
 		let placedCount = end - lineCursor;
-		if (!forced && end < layout.lines.length)
-			placedCount = adjustForWidowOrphan(layout.lines.length - lineCursor, placedCount, widow);
+		const splitsParagraph = !forced && end < layout.lines.length;
+		const remainingLines = layout.lines.length - lineCursor;
+		if (splitsParagraph) placedCount = adjustForWidowOrphan(remainingLines, placedCount, widow);
+		// If widow/orphan control cannot fit on an empty track, try moving just the word
+		// instead of placing a hyphenated line through the oversized-line fallback.
+		if (splitsParagraph && placement.suppressTrackBottomHyphenation && cursor.atColumnTop)
+			placedCount ||= end - lineCursor;
+		if (splitsParagraph && placement.suppressTrackBottomHyphenation === 'moveLine') {
+			// Word 2013 moves the whole line, preserving normal hyphenation on the next track.
+			// Leave at least one line on an empty track so a short column can make progress.
+			while (placedCount > 0 && layout.lines[lineCursor + placedCount - 1]?.autoHyphenated) {
+				const shortened = adjustForWidowOrphan(remainingLines, placedCount - 1, widow);
+				if (shortened === 0 && cursor.atColumnTop) break;
+				placedCount = shortened;
+			}
+		}
 		const lastOnTrack = placedCount - 1;
 		if (
 			placement.suppressTrackBottomHyphenation &&
 			reflow &&
-			!forced &&
-			lineCursor + placedCount < layout.lines.length &&
+			splitsParagraph &&
 			lastOnTrack >= 0 &&
 			layout.lines[lineCursor + lastOnTrack]?.autoHyphenated &&
 			!suppressedHyphenLines.has(lastOnTrack)
@@ -292,20 +307,24 @@ export function placeParagraph(
 			);
 			placedCount = Math.max(1, end - lineCursor);
 		}
-		const committedNotes = hold(
-			layout.lines.slice(lineCursor, lineCursor + placedCount),
-			cumulative + leadPx(),
-		);
 		const first = expectDefined(layout.lines[lineCursor], 'first line of paragraph segment');
 		const leadingGapPx = keepLeadingGap ? (first.gapBeforePx ?? 0) : 0;
 		const origin = first.yPx - leadingGapPx - (firstSegment ? layout.insetTopPx : 0);
-		const segmentLines = layout.lines
-			.slice(lineCursor, lineCursor + placedCount)
-			.map((line, index) => ({
-				...line,
-				yPx: line.yPx - origin,
-				heightPx: lineHeight(line, lineCursor + index),
-			}));
+		const placedLines = layout.lines.slice(lineCursor, lineCursor + placedCount);
+		const last = expectDefined(placedLines.at(-1), 'last line of paragraph segment');
+		const committedNotes = hold(
+			placedLines,
+			last.yPx -
+				first.yPx +
+				leadingGapPx +
+				lineHeight(last, lineCursor + placedCount - 1) +
+				leadPx(),
+		);
+		const segmentLines = placedLines.map((line, index) => ({
+			...line,
+			yPx: line.yPx - origin,
+			heightPx: lineHeight(line, lineCursor + index),
+		}));
 		const isFinal = lineCursor + placedCount >= layout.lines.length;
 		const lastLine = segmentLines.at(-1);
 		if (isFinal && spacingAfterPx > 0 && lastLine) lastLine.spaceAfterPx = spacingAfterPx;

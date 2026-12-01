@@ -207,12 +207,14 @@ export function appendBreakMarker(
  * How many of a line's last placed tokens must move to the next line together with
  * `tokens[index]`, which does not fit: the chain of glued tokens ending at it. 0 when the token
  * is not glued, or when the chain reaches back to the line's first token (nothing could stay on
- * the line, so the break falls before `tokens[index]` after all).
+ * the line, so the break falls before `tokens[index]` after all). `includeWholeLine` lets the
+ * hyphenator measure a word that already starts on an otherwise empty line.
  */
 export function gluedCarry(
 	tokens: readonly BreakToken[],
 	index: number,
 	placed: readonly BreakToken[],
+	includeWholeLine = false,
 ): number {
 	let carry = 0;
 	for (let current = index; ; current--) {
@@ -221,6 +223,6 @@ export function gluedCarry(
 		const previous = placed[placed.length - 1 - carry];
 		if (!previous || previous !== tokens[current - 1]) return carry;
 		carry++;
-		if (carry >= placed.length) return 0;
+		if (carry === placed.length) return includeWholeLine ? carry : 0;
 	}
 }

@@ -27,6 +27,7 @@ import { alignFragments, buildFragments } from './paragraph-fragments';
 import { expectDefined } from '../expect-defined';
 import { effectiveTextScalePercent } from '../simple-types';
 import { cachedParagraphLayout } from './paragraph-cache';
+import { SOFT_HYPHEN, stripSoftHyphens } from '../../text/hyphenation';
 
 // Word 16 mode 15 probes in Courier New, Times New Roman, Arial and Arial Narrow.
 // The line can give up a quarter of its spaces, with a smaller budget for a short next word.
@@ -167,6 +168,7 @@ function measureParagraph(
 		};
 	};
 	if (typeof startToken !== 'number') resumeWord(startToken.index, startToken.offset);
+	else if (startToken && tokens[startToken]?.glue === 'word') resumeWord(startToken, 0);
 	const globalOffset = (token: BreakToken, advance = 0) => {
 		const run = expectDefined(paragraph.runs[token.runIndex], 'source run');
 		const length = sourceLengthOf(run);
@@ -502,35 +504,85 @@ function measureParagraph(
 
 	function tryHyphenate(
 		index: number,
-		wordToken: Extract<BreakToken, { kind: 'word' }>,
-		availablePx: number,
-		gapPx: number,
-	): boolean {
-		if (suppressHyphenOnLines?.has(lines.length)) return false;
+		limitPx: number,
+		squeezePx = 0,
+		carry = 0,
+	): number | undefined {
+		const wordIndex = index - carry;
+		const wordToken = tokens[wordIndex];
+		if (wordToken?.kind !== 'word' || wordToken.glue) return undefined;
 		const run = paragraph.runs[wordToken.runIndex];
-		if (wordToken.glue || run?.synthetic || run?.marker) return false;
+		if (run?.synthetic || run?.marker || run?.contentControlTag) return undefined;
+		const pieces = [wordToken];
+		for (let i = wordIndex + 1; i < tokens.length; i++) {
+			const next = tokens[i];
+			if (next?.kind !== 'word' || next.glue !== 'word') break;
+			pieces.push(next);
+		}
+		const beforeWord = placed.length - carry;
+		if (index >= wordIndex + pieces.length) return undefined;
+		const word = pieces.length === 1 ? wordToken.text : pieces.map((piece) => piece.text).join('');
+		const hyphenation = suppressHyphenOnLines?.has(lines.length)
+			? undefined
+			: paragraph.hyphenation;
+		if (!hyphenation && !word.includes(SOFT_HYPHEN)) return undefined;
+		let prefixWidth = lineWidthPx;
+		for (let i = beforeWord; i < placed.length; i++) {
+			const piece = expectDefined(placed[i], 'placed word piece');
+			prefixWidth -= piece.advancePx ?? piece.widthPx;
+		}
+		// Locate a break in the whole word, then render each piece in its own run. A
+		// hyphen at a run boundary takes the preceding piece's formatting.
 		const split = findHyphenSplit(
-			wordToken.text,
-			availablePx,
-			gapPx,
-			paragraph.hyphenation,
+			word,
+			limitPx + squeezePx - prefixWidth,
+			limitPx - lineUsedWidthPx(placed, prefixWidth, beforeWord),
+			hyphenation,
 			consecutiveHyphens,
-			(text) => tokenWidth({ ...wordToken, text }),
+			(offset) => {
+				let width = 0;
+				for (const [pieceIndex, piece] of pieces.entries()) {
+					const endIndex = wordIndex + pieceIndex;
+					if (offset <= piece.text.length) {
+						const prefix = piece.text.slice(0, offset);
+						const displayText = `${stripSoftHyphens(prefix)}-`;
+						const endWidth = tokenWidth({ ...piece, text: displayText });
+						return { endIndex, endWidth, piece, prefix, displayText, widthPx: width + endWidth };
+					}
+					width += expectDefined(widths[endIndex], 'word piece width');
+					offset -= piece.text.length;
+				}
+				return undefined;
+			},
 		);
-		if (!split) return false;
-		if (!placed.length) firstToken = wordPosition(index, wordToken);
+		if (!split) return undefined;
+		const { endIndex, endWidth, piece, prefix, displayText } = split;
+		if (!beforeWord) firstToken = wordPosition(wordIndex, wordToken);
+		placed.length = beforeWord;
+		for (let i = wordIndex; i < endIndex; i++) {
+			const piece = expectDefined(tokens[i], 'word piece');
+			const kernAfterPx = kerns[i] ?? 0;
+			placed.push({
+				token: piece,
+				widthPx: expectDefined(widths[i], 'word piece width'),
+				...(kernAfterPx ? { kernAfterPx } : {}),
+			});
+		}
 		placed.push({
-			token: { ...wordToken, text: split.prefixSource },
-			widthPx: split.widthPx,
-			displayText: split.displayText,
+			token: { ...piece, text: prefix },
+			widthPx: endWidth,
+			displayText,
 		});
-		tokenCursor = wordPosition(index, wordToken, split.resumeOffset);
+		const atBoundary = prefix.length === piece.text.length;
+		const resumeIndex = atBoundary ? endIndex + 1 : endIndex;
+		tokenCursor = atBoundary ? resumeIndex : wordPosition(endIndex, piece, prefix.length);
 		flushLine(false, undefined, split.automatic);
-		resumeWord(index, split.resumeOffset);
-		const resumedKern = kernAfter(index);
-		kerns[index] = resumedKern;
-		widths[index] = tokenWidth(expectDefined(tokens[index], 'resumed word token')) + resumedKern;
-		return true;
+		resumeWord(resumeIndex, atBoundary ? 0 : prefix.length);
+		const resumedKern = kernAfter(resumeIndex);
+		kerns[resumeIndex] = resumedKern;
+		widths[resumeIndex] =
+			tokenWidth(expectDefined(tokens[resumeIndex], 'resumed word token')) + resumedKern;
+		return resumeIndex;
 	}
 
 	function placeWordPrefix(
@@ -732,17 +784,16 @@ function measureParagraph(
 				tokenIndex -= 2;
 				continue;
 			}
+			const carry = jump || !token.glue ? 0 : gluedCarry(tokens, tokenIndex, placedTokens(), true);
 			if (token.kind === 'word' && !jump) {
-				const availableForWord = limit + squeezePx - lineWidthPx;
-				const gap = limit - lineUsedWidthPx(placed, lineWidthPx);
-				if (tryHyphenate(tokenIndex, token, availableForWord, gap)) {
-					tokenIndex--;
+				const resume = tryHyphenate(tokenIndex, limit, squeezePx, carry);
+				if (resume !== undefined) {
+					tokenIndex = resume - 1;
 					continue;
 				}
 			}
 			// Kinsoku and words split across runs: the glued tokens before this one go down with it.
-			const carry = jump ? 0 : gluedCarry(tokens, tokenIndex, placedTokens());
-			if (carry) {
+			if (carry && carry < placed.length) {
 				placed.splice(placed.length - carry);
 				tokenCursor = tokenIndex - carry;
 				flushLine(false, undefined);
@@ -788,8 +839,9 @@ function measureParagraph(
 				width > available &&
 				placed.every(({ token }) => paragraph.runs[token.runIndex]?.synthetic)
 			) {
-				if (!jump && tryHyphenate(tokenIndex, token, available, available)) {
-					tokenIndex--;
+				const resume = jump ? undefined : tryHyphenate(tokenIndex, limit);
+				if (resume !== undefined) {
+					tokenIndex = resume - 1;
 					continue;
 				}
 				const prefix = fittingWordPrefix(token.text, available, (text) =>

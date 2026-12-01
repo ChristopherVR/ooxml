@@ -277,8 +277,13 @@ export function adaptDocumentModel(
 	const squeeze = squeezesJustifiedSpaces(compatibility);
 	const keepSpaceBeforePageBreak = keepsSpaceBeforePageBreak(compatibility);
 	const keepWrappingFloatsAboveBottomMargin = keepsWrappingFloatsAboveBottomMargin(compatibility);
+	// MS-DOCX treats an omitted useWord2013TrackBottomHyphenation as true.
 	const suppressTrackBottomHyphenation =
-		model.useWord2013TrackBottomHyphenation && !model.allowHyphenationAtTrackBottom;
+		!model.autoHyphenation || model.allowHyphenationAtTrackBottom
+			? undefined
+			: model.useWord2013TrackBottomHyphenation === false
+				? true
+				: ('moveLine' as const);
 	/** HTML auto spacing is 14 pt when the compatibility option is off; otherwise the twips are used. */
 	const autoSpaced = (auto: boolean | undefined, twipsValue: Twips | undefined) =>
 		auto && !addParagraphSpacing ? HTML_AUTO_SPACING_TWIPS : twipsValue;
@@ -879,9 +884,7 @@ export function adaptDocumentModel(
 					...(addParagraphSpacing ? { addParagraphSpacing: true } : {}),
 					...(keepSpaceBeforePageBreak ? { keepSpaceBeforePageBreak: true } : {}),
 					endsDocument: true as const,
-					...(suppressTrackBottomHyphenation
-						? { suppressTrackBottomHyphenation: true as const }
-						: {}),
+					...(suppressTrackBottomHyphenation ? { suppressTrackBottomHyphenation } : {}),
 					...(keepWrappingFloatsAboveBottomMargin
 						? { keepWrappingFloatsAboveBottomMargin: true }
 						: {}),
@@ -999,7 +1002,7 @@ export function adaptDocumentModel(
 			...(keepSpaceBeforePageBreak ? { keepSpaceBeforePageBreak: true } : {}),
 			...(!nextSection ? { endsDocument: true as const } : {}),
 			...(terminalColumnBreak !== -1 ? { endsWithIgnoredColumnBreak: true as const } : {}),
-			...(suppressTrackBottomHyphenation ? { suppressTrackBottomHyphenation: true as const } : {}),
+			...(suppressTrackBottomHyphenation ? { suppressTrackBottomHyphenation } : {}),
 			...(keepWrappingFloatsAboveBottomMargin ? { keepWrappingFloatsAboveBottomMargin: true } : {}),
 			...(sectionStart && { break: sectionStart }),
 			...(section.verticalAlign ? { verticalAlign: section.verticalAlign } : {}),

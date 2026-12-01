@@ -427,7 +427,7 @@ export class SectionFlow {
 						: {}),
 					...(this.section.modernFootnoteSeparator ? { keepWholeFootnotes: true } : {}),
 					...(this.section.suppressTrackBottomHyphenation
-						? { suppressTrackBottomHyphenation: true }
+						? { suppressTrackBottomHyphenation: this.section.suppressTrackBottomHyphenation }
 						: {}),
 					requiredTogetherPx,
 					reflow: (token, before, suppress) => this.layoutAtCursor(index, before, token, suppress),
