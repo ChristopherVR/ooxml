@@ -41,8 +41,12 @@ export function sameRuns(left: TextRun[], right: TextRun[]) {
 				'style',
 				'break',
 			];
+			// A page or column break is a run of its own, never merged into the one before it: two
+			// breaks in a row (Insert > Blank page) must compare as two, or an edit that adds the
+			// second looks unchanged and the editor's incremental model keeps only the first.
 			if (
 				previous &&
+				!normalized.break &&
 				!previous.noteReference &&
 				!normalized.noteReference &&
 				!previous.fieldChar &&
