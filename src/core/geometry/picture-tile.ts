@@ -11,7 +11,9 @@ export function pictureTileAlignment(alignment?: string): { x: number; y: number
 		b: [0.5, 1],
 		br: [1, 1],
 	};
-	const [x, y] = values[alignment ?? 'tl'] ?? [0, 0];
+	// The alignment is file text; only an own entry of `values` is one.
+	const key = alignment ?? 'tl';
+	const [x, y] = (Object.hasOwn(values, key) ? values[key] : undefined) ?? [0, 0];
 	return { x, y };
 }
 export function pictureTileGeometry(

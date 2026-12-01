@@ -287,5 +287,9 @@ export function normalizeStShapeType(name: string | undefined): string | undefin
 		return trimmed;
 	}
 	const lower = trimmed.toLowerCase();
-	return CANONICAL_BY_LOWER.get(lower) ?? PRESET_GEOMETRY_ALIASES[lower];
+	// The name is file text; only an own alias entry is an alias.
+	return (
+		CANONICAL_BY_LOWER.get(lower) ??
+		(Object.hasOwn(PRESET_GEOMETRY_ALIASES, lower) ? PRESET_GEOMETRY_ALIASES[lower] : undefined)
+	);
 }

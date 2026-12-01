@@ -24,7 +24,8 @@ export const DEFAULT_WATERMARK_COLOR = '#c0c0c0';
 
 function colorOf(value: string | null): string {
 	const text = (value ?? '').trim().toLowerCase().split(/\s/)[0] ?? '';
-	if (NAMED[text]) return NAMED[text]!;
+	// The colour is file text; only an own entry of NAMED is a colour name.
+	if (Object.hasOwn(NAMED, text)) return NAMED[text]!;
 	const hex = /^#?([0-9a-f]{6})$/.exec(text);
 	return hex ? `#${hex[1]}` : DEFAULT_WATERMARK_COLOR;
 }

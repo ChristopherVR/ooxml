@@ -86,12 +86,17 @@ export function lookupPresetConnectionSites(
 	if (!name) {
 		return undefined;
 	}
-	const direct = PRESET_CONNECTION_SITES[name];
+	// The name is file text; only an own entry of the table is a preset.
+	const direct = Object.hasOwn(PRESET_CONNECTION_SITES, name)
+		? PRESET_CONNECTION_SITES[name]
+		: undefined;
 	if (direct) {
 		return direct;
 	}
 	const normalized = normalizeStShapeType(name);
-	return normalized ? PRESET_CONNECTION_SITES[normalized] : undefined;
+	return normalized && Object.hasOwn(PRESET_CONNECTION_SITES, normalized)
+		? PRESET_CONNECTION_SITES[normalized]
+		: undefined;
 }
 
 /** Resolve a `cxnLst` position token: a numeric literal or a guide name. */

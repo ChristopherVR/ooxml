@@ -28,5 +28,7 @@ export function getPresetShapeClipPath(presetName: string | undefined): string |
 	if (!presetName) {
 		return undefined;
 	}
-	return PRESET_SHAPE_CLIP_PATHS[presetName.toLowerCase()];
+	// The name is file text; only an own entry of the table is a preset.
+	const key = presetName.toLowerCase();
+	return Object.hasOwn(PRESET_SHAPE_CLIP_PATHS, key) ? PRESET_SHAPE_CLIP_PATHS[key] : undefined;
 }

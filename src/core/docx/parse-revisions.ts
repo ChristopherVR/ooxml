@@ -38,7 +38,10 @@ const MOVE_RANGES: Record<string, { kind: keyof OpenMoves; start: boolean }> = {
 
 function trackMoveRange(item: XmlElement, moves: OpenMoves): boolean {
 	if (item.namespaceURI && item.namespaceURI !== WORD_NS) return false;
-	const range = MOVE_RANGES[item.localName ?? ''];
+	// The element name is file text; only an own entry is a move range.
+	const range = Object.hasOwn(MOVE_RANGES, item.localName ?? '')
+		? MOVE_RANGES[item.localName ?? '']
+		: undefined;
 	if (!range) return false;
 	const id = getW(item, 'id') ?? '';
 	const open = moves[range.kind];

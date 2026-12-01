@@ -23,6 +23,10 @@ const COLOR_ELEMENTS: Record<string, DrawingColor['kind']> = {
 	hslClr: 'hsl',
 };
 
+// Element and colour names are file text; only an own entry of a table counts.
+const colorKind = (name: string): DrawingColor['kind'] | undefined =>
+	Object.hasOwn(COLOR_ELEMENTS, name) ? COLOR_ELEMENTS[name] : undefined;
+
 function colorValue(kind: DrawingColor['kind'], element: XmlElement): string {
 	const attribute = (name: string) => element.getAttribute(name) ?? '';
 	if (kind === 'scrgb') return `${attribute('r')},${attribute('g')},${attribute('b')}`;
@@ -34,7 +38,7 @@ function colorValue(kind: DrawingColor['kind'], element: XmlElement): string {
 export function parseDrawingColorIn(container: XmlElement | undefined): DrawingColor | undefined {
 	if (!container) return undefined;
 	for (const element of elements(container)) {
-		const kind = COLOR_ELEMENTS[element.localName];
+		const kind = colorKind(element.localName);
 		if (!kind || (element.namespaceURI && element.namespaceURI !== NS.a)) continue;
 		return parseDrawingColor(element);
 	}
@@ -43,7 +47,7 @@ export function parseDrawingColorIn(container: XmlElement | undefined): DrawingC
 
 /** Reads one colour element (`a:srgbClr`, `a:schemeClr`, ...) and its transform children. */
 export function parseDrawingColor(element: XmlElement): DrawingColor | undefined {
-	const kind = COLOR_ELEMENTS[element.localName];
+	const kind = colorKind(element.localName);
 	if (!kind) return undefined;
 	const color: DrawingColor = {
 		kind,

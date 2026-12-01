@@ -69,7 +69,10 @@ export const DRAWING_EFFECT_COLORED: ReadonlySet<DrawingEffectKind> = new Set<Dr
 
 /** The typed kind of an effect element's local name, if it is a list effect. */
 export function drawingEffectKind(localName: string): DrawingEffectKind | undefined {
-	return DRAWING_EFFECT_KINDS[localName as keyof typeof DRAWING_EFFECT_KINDS];
+	// Own names only: an element named `constructor` is not an effect kind.
+	return Object.hasOwn(DRAWING_EFFECT_KINDS, localName)
+		? DRAWING_EFFECT_KINDS[localName as keyof typeof DRAWING_EFFECT_KINDS]
+		: undefined;
 }
 
 /**

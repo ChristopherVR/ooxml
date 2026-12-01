@@ -31,7 +31,10 @@ const PLAIN_DELIM = /^[()[\]|]$/u;
 export function naryToLatex(emit: LatexEmitter, node: XmlRecord): string {
 	const naryPr = childNode(node, 'm:naryPr');
 	const chr = attrVal(childNode(naryPr, 'm:chr'));
-	let result = chr ? (REVERSE_NARY[chr] ?? escapeMathText(chr)) : '\\int';
+	// The character is file text; only an own entry of REVERSE_NARY is a mapping.
+	let result = chr
+		? ((Object.hasOwn(REVERSE_NARY, chr) ? REVERSE_NARY[chr] : undefined) ?? escapeMathText(chr))
+		: '\\int';
 	if (attrVal(childNode(naryPr, 'm:limLoc')) === 'undOvr') {
 		result += '\\limits';
 	}
@@ -54,7 +57,8 @@ function delimToLatex(chr: string): string {
 	if (PLAIN_DELIM.test(chr)) {
 		return chr;
 	}
-	const cmd = REVERSE_DELIM[chr];
+	// Own entries only, as in naryToLatex.
+	const cmd = Object.hasOwn(REVERSE_DELIM, chr) ? REVERSE_DELIM[chr] : undefined;
 	if (cmd) {
 		return CMD_ENDS_WITH_LETTER.test(cmd) ? `${cmd} ` : cmd;
 	}

@@ -20,5 +20,7 @@ const NAMED_COLORS: Record<string, string> = {
 
 /** CSS colour for a ribbon colour value: a hex string, a highlight name, or `none`. */
 export function swatchColor(value: string): string {
-	return value === 'none' ? 'transparent' : (NAMED_COLORS[value] ?? value);
+	if (value === 'none') return 'transparent';
+	// Own names only: a run colour named `constructor` is painted as written.
+	return (Object.hasOwn(NAMED_COLORS, value) ? NAMED_COLORS[value] : undefined) ?? value;
 }

@@ -65,12 +65,17 @@ export function lookupPresetTextRectOverride(name: string): PresetTextRectDefini
 	if (!name) {
 		return undefined;
 	}
-	const direct = PRESET_TEXT_RECT_OVERRIDES[name];
+	// The name is file text; only an own entry of the table is a preset.
+	const direct = Object.hasOwn(PRESET_TEXT_RECT_OVERRIDES, name)
+		? PRESET_TEXT_RECT_OVERRIDES[name]
+		: undefined;
 	if (direct) {
 		return direct;
 	}
 	const normalized = normalizeStShapeType(name);
-	return normalized ? PRESET_TEXT_RECT_OVERRIDES[normalized] : undefined;
+	return normalized && Object.hasOwn(PRESET_TEXT_RECT_OVERRIDES, normalized)
+		? PRESET_TEXT_RECT_OVERRIDES[normalized]
+		: undefined;
 }
 
 const compiledTextRectGuides = new WeakMap<PresetTextRectDefinition, readonly CompiledGuide[]>();

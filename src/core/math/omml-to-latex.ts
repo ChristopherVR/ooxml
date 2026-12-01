@@ -116,8 +116,9 @@ function funcNameToLatex(fName: XmlRecord): string {
 
 function accentToLatex(node: XmlRecord): string {
 	const raw = attrVal(childNode(childNode(node, 'm:accPr'), 'm:chr')) || '̂';
-	const chr = ACCENT_ALIASES[raw] ?? raw;
-	const cmd = REVERSE_ACCENT[chr];
+	// The character is file text; only own entries of the tables are mappings.
+	const chr = (Object.hasOwn(ACCENT_ALIASES, raw) ? ACCENT_ALIASES[raw] : undefined) ?? raw;
+	const cmd = Object.hasOwn(REVERSE_ACCENT, chr) ? REVERSE_ACCENT[chr] : undefined;
 	const base = arg(node, 'm:e');
 	return cmd ? `${cmd}{${base}}` : `\\overset{${escapeMathText(chr)}}{${base}}`;
 }
