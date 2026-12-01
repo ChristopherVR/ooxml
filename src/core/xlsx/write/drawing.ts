@@ -21,6 +21,7 @@ import { createGridMetrics } from '../layout/metrics';
 import { CONTENT_TYPES } from '../read/package';
 import { chartXml } from './chart';
 import { writeChartColorStyle } from './chart-colors';
+import { writeCopiedChartPart } from './chart-copy';
 import { parseChartSpace } from '../../chart/parse-space';
 import { writeChartSpace } from '../../chart/write-space';
 import { withUnmodelledChartChildren } from '../../chart/keep-unmodelled';
@@ -202,6 +203,17 @@ function writeChart(writer: PackageWriter, chart: ChartObject): string {
 		writeChartColorStyle(writer, chart.partName, chart);
 		storeChartPictures(writer, chart.partName, chart);
 		return chart.partName;
+	}
+	// A chart a sheet copy made starts from the part it was copied from.
+	if (!chart.partName && chart.copiedFrom && source?.has(chart.copiedFrom)) {
+		const text = source.text(chart.copiedFrom) ?? '';
+		return writeCopiedChartPart(
+			writer,
+			chart,
+			chart.copiedFrom,
+			editedChartPart(text, chart),
+			relativeTarget,
+		);
 	}
 	const part = writer.uniqueName(
 		(n) => `xl/charts/chart${n}.xml`,
