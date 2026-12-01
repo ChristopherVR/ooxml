@@ -723,85 +723,114 @@ const portal: ViewerCustomization = {
 | `chartDesign`    | Chart Design    |
 | `chartFormat`    | Chart Format    |
 | `smartArtDesign` | SmartArt Design |
+| `videoFormat`    | Video Format    |
+| `audioFormat`    | Audio Format    |
+| `playback`       | Playback        |
+| `smartArtFormat` | SmartArt Format |
 
 ### Ribbon groups (`ribbon.hiddenGroups`)
 
-| Id                                  | Group                    |
-| ----------------------------------- | ------------------------ |
-| `home.clipboard`                    | Clipboard                |
-| `home.slides`                       | Slides                   |
-| `home.font`                         | Font                     |
-| `home.paragraph`                    | Paragraph                |
-| `home.drawing`                      | Drawing                  |
-| `home.arrange`                      | Arrange                  |
-| `home.editing`                      | Editing                  |
-| `insert.slides`                     | Slides                   |
-| `insert.tables`                     | Tables                   |
-| `insert.images`                     | Images                   |
-| `insert.camera`                     | Camera                   |
-| `insert.illustrations`              | Illustrations            |
-| `insert.forms`                      | Forms                    |
-| `insert.addIns`                     | Add-ins                  |
-| `insert.links`                      | Links                    |
-| `insert.comments`                   | Comments                 |
-| `insert.text`                       | Text                     |
-| `insert.symbols`                    | Symbols                  |
-| `insert.media`                      | Media                    |
-| `draw.tools`                        | Drawing Tools            |
-| `draw.convert`                      | Convert                  |
-| `design.themes`                     | Themes                   |
-| `design.variants`                   | Variants                 |
-| `design.customize`                  | Customize                |
-| `design.designer`                   | Designer                 |
-| `transitions.preview`               | Preview                  |
-| `transitions.transitionToThisSlide` | Transition to This Slide |
-| `transitions.timing`                | Timing                   |
-| `animations.preview`                | Preview                  |
-| `animations.animation`              | Animation                |
-| `animations.motionPath`             | Motion Paths             |
-| `animations.advancedAnimation`      | Advanced Animation       |
-| `animations.timing`                 | Timing                   |
-| `slideShow.startSlideShow`          | Start Slide Show         |
-| `slideShow.present`                 | Present                  |
-| `slideShow.setUp`                   | Set Up                   |
-| `slideShow.captions`                | Captions & Subtitles     |
-| `record.camera`                     | Camera                   |
-| `record.record`                     | Record                   |
-| `record.manage`                     | Manage                   |
-| `record.help`                       | Help                     |
-| `review.proofing`                   | Proofing                 |
-| `review.accessibility`              | Accessibility            |
-| `review.language`                   | Language                 |
-| `review.comments`                   | Comments                 |
-| `review.compare`                    | Compare                  |
-| `review.protect`                    | Protect                  |
-| `review.ink`                        | Ink                      |
-| `view.presentationViews`            | Presentation Views       |
-| `view.masterViews`                  | Master Views             |
-| `view.show`                         | Show                     |
-| `view.zoom`                         | Zoom                     |
-| `view.window`                       | Window                   |
-| `help.help`                         | Help                     |
-| `shapeFormat.shapeStyles`           | Shape Styles             |
-| `shapeFormat.wordArtStyles`         | WordArt Styles           |
-| `pictureFormat.adjust`              | Adjust                   |
-| `pictureFormat.pictureStyles`       | Picture Styles           |
-| `pictureFormat.size`                | Size                     |
-| `tableDesign.tableStyles`           | Table Styles             |
-| `tableLayout.table`                 | Table                    |
-| `tableLayout.rowsColumns`           | Rows & Columns           |
-| `tableLayout.merge`                 | Merge                    |
-| `tableLayout.cellSize`              | Cell Size                |
-| `tableLayout.alignment`             | Alignment                |
-| `tableLayout.tableSize`             | Table Size               |
-| `tableLayout.arrange`               | Arrange                  |
-| `chartDesign.chartLayouts`          | Chart Layouts            |
-| `chartDesign.chartStyles`           | Chart Styles             |
-| `chartFormat.currentSelection`      | Current Selection        |
-| `smartArtDesign.createGraphic`      | Create Graphic           |
-| `smartArtDesign.layouts`            | Layouts                  |
-| `smartArtDesign.smartArtStyles`     | SmartArt Styles          |
-| `smartArtDesign.reset`              | Reset                    |
+| Id                                  | Group                        |
+| ----------------------------------- | ---------------------------- |
+| `home.clipboard`                    | Clipboard                    |
+| `home.slides`                       | Slides                       |
+| `home.font`                         | Font                         |
+| `home.paragraph`                    | Paragraph                    |
+| `home.drawing`                      | Drawing                      |
+| `home.arrange`                      | Arrange (legacy group alias) |
+| `home.editing`                      | Editing                      |
+| `home.addIns`                       | Add-ins                      |
+| `insert.slides`                     | Slides                       |
+| `insert.tables`                     | Tables                       |
+| `insert.images`                     | Images                       |
+| `insert.camera`                     | Camera                       |
+| `insert.illustrations`              | Illustrations                |
+| `insert.forms`                      | Forms                        |
+| `insert.addIns`                     | Add-ins                      |
+| `insert.links`                      | Links                        |
+| `insert.comments`                   | Comments                     |
+| `insert.text`                       | Text                         |
+| `insert.symbols`                    | Symbols                      |
+| `insert.media`                      | Media                        |
+| `draw.tools`                        | Drawing Tools                |
+| `draw.selection`                    | Select                       |
+| `draw.pens`                         | Pen presets                  |
+| `draw.convert`                      | Convert                      |
+| `draw.guides`                       | Guides                       |
+| `draw.replay`                       | Ink Replay                   |
+| `design.themes`                     | Themes                       |
+| `design.variants`                   | Variants                     |
+| `design.customize`                  | Customize                    |
+| `design.designer`                   | Designer                     |
+| `transitions.preview`               | Preview                      |
+| `transitions.transitionToThisSlide` | Transition to This Slide     |
+| `transitions.timing`                | Timing                       |
+| `animations.preview`                | Preview                      |
+| `animations.animation`              | Animation                    |
+| `animations.motionPath`             | Motion Paths                 |
+| `animations.advancedAnimation`      | Advanced Animation           |
+| `animations.timing`                 | Timing                       |
+| `slideShow.startSlideShow`          | Start Slide Show             |
+| `slideShow.present`                 | Present                      |
+| `slideShow.setUp`                   | Set Up                       |
+| `slideShow.captions`                | Captions & Subtitles         |
+| `record.camera`                     | Camera                       |
+| `record.record`                     | Record                       |
+| `record.manage`                     | Manage                       |
+| `record.help`                       | Help                         |
+| `review.proofing`                   | Proofing                     |
+| `review.accessibility`              | Accessibility                |
+| `review.language`                   | Language                     |
+| `review.comments`                   | Comments                     |
+| `review.compare`                    | Compare                      |
+| `review.protect`                    | Protect                      |
+| `review.ink`                        | Ink                          |
+| `view.presentationViews`            | Presentation Views           |
+| `view.masterViews`                  | Master Views                 |
+| `view.show`                         | Show                         |
+| `view.zoom`                         | Zoom                         |
+| `view.window`                       | Window                       |
+| `help.help`                         | Help                         |
+| `shapeFormat.shapeStyles`           | Shape Styles                 |
+| `shapeFormat.wordArtStyles`         | WordArt Styles               |
+| `shapeFormat.arrange`               | Arrange                      |
+| `pictureFormat.adjust`              | Adjust                       |
+| `pictureFormat.pictureStyles`       | Picture Styles               |
+| `pictureFormat.size`                | Size                         |
+| `pictureFormat.accessibility`       | Alt Text                     |
+| `pictureFormat.arrange`             | Arrange                      |
+| `tableDesign.tableStyles`           | Table Styles                 |
+| `tableLayout.table`                 | Table                        |
+| `tableLayout.rowsColumns`           | Rows & Columns               |
+| `tableLayout.merge`                 | Merge                        |
+| `tableLayout.cellSize`              | Cell Size                    |
+| `tableLayout.alignment`             | Alignment                    |
+| `tableLayout.tableSize`             | Table Size                   |
+| `tableLayout.arrange`               | Arrange                      |
+| `chartDesign.chartLayouts`          | Chart Layouts                |
+| `chartDesign.chartStyles`           | Chart Styles                 |
+| `chartFormat.currentSelection`      | Current Selection            |
+| `smartArtDesign.createGraphic`      | Create Graphic               |
+| `smartArtDesign.layouts`            | Layouts                      |
+| `smartArtDesign.smartArtStyles`     | SmartArt Styles              |
+| `smartArtDesign.reset`              | Reset                        |
+| `videoFormat.poster`                | Poster Frame                 |
+| `videoFormat.adjust`                | Adjust                       |
+| `videoFormat.pictureStyles`         | Video Styles                 |
+| `videoFormat.arrange`               | Arrange                      |
+| `videoFormat.size`                  | Size                         |
+| `audioFormat.adjust`                | Adjust                       |
+| `audioFormat.pictureStyles`         | Picture Styles               |
+| `audioFormat.arrange`               | Arrange                      |
+| `audioFormat.size`                  | Size                         |
+| `playback.bookmarks`                | Bookmarks                    |
+| `playback.editing`                  | Editing                      |
+| `playback.options`                  | Playback                     |
+| `smartArtFormat.shapes`             | Shapes                       |
+| `smartArtFormat.shapeStyles`        | Shape Styles                 |
+| `smartArtFormat.wordArtStyles`      | WordArt Styles               |
+| `smartArtFormat.arrange`            | Arrange                      |
+| `smartArtFormat.size`               | Size                         |
 
 ### Ribbon controls (`ribbon.hiddenButtons`)
 
@@ -846,27 +875,40 @@ const portal: ViewerCustomization = {
 | `home.paragraph.alignText`                        | Align Text                                                                    |
 | `home.drawing.shapes`                             | Shapes                                                                        |
 | `home.drawing.arrange`                            | Arrange                                                                       |
-| `home.drawing.quickStyles`                        | Quick Styles (Shape Styles gallery)                                           |
+| `home.drawing.positionSize`                       | Position & Size                                                               |
+| `home.drawing.selectionPane`                      | Selection Pane                                                                |
+| `home.drawing.quickStyles`                        | Quick Styles gallery                                                          |
 | `home.drawing.shapeFill`                          | Shape Fill                                                                    |
 | `home.drawing.shapeOutline`                       | Shape Outline                                                                 |
 | `home.drawing.shapeEffects`                       | Shape Effects gallery                                                         |
+| `home.drawing.rotateRight`                        | Rotate Right 90°                                                              |
+| `home.drawing.rotateLeft`                         | Rotate Left 90°                                                               |
 | `home.arrange.bringForward`                       | Bring Forward                                                                 |
 | `home.arrange.sendBackward`                       | Send Backward                                                                 |
 | `home.arrange.bringToFront`                       | Bring to Front                                                                |
 | `home.arrange.sendToBack`                         | Send to Back                                                                  |
 | `home.arrange.flipHorizontal`                     | Flip Horizontal                                                               |
 | `home.arrange.flipVertical`                       | Flip Vertical                                                                 |
-| `home.arrange.duplicate`                          | Duplicate                                                                     |
-| `home.arrange.delete`                             | Delete                                                                        |
 | `home.arrange.group`                              | Group                                                                         |
 | `home.arrange.ungroup`                            | Ungroup                                                                       |
-| `home.arrange.align`                              | Align                                                                         |
+| `home.arrange.align`                              | Align and Distribute (alias)                                                  |
 | `home.arrange.mergeShapes`                        | Merge Shapes                                                                  |
 | `home.arrange.crop`                               | Crop                                                                          |
 | `home.arrange.outlineWidth`                       | Outline width                                                                 |
+| `home.arrange.duplicate`                          | Duplicate                                                                     |
+| `home.arrange.delete`                             | Delete                                                                        |
+| `home.arrange.align-left`                         | Align Left                                                                    |
+| `home.arrange.align-center`                       | Align Center                                                                  |
+| `home.arrange.align-right`                        | Align Right                                                                   |
+| `home.arrange.align-top`                          | Align Top                                                                     |
+| `home.arrange.align-middle`                       | Align Middle                                                                  |
+| `home.arrange.align-bottom`                       | Align Bottom                                                                  |
+| `home.arrange.distribute-horizontal`              | Distribute Horizontally                                                       |
+| `home.arrange.distribute-vertical`                | Distribute Vertically                                                         |
 | `home.editing.find`                               | Find                                                                          |
 | `home.editing.replace`                            | Replace                                                                       |
 | `home.editing.select`                             | Select                                                                        |
+| `home.addIns.addIns`                              | Add-ins                                                                       |
 | `insert.slides.newSlide`                          | New Slide                                                                     |
 | `insert.slides.reuseSlides`                       | Reuse Slides                                                                  |
 | `insert.tables.table`                             | Table                                                                         |
@@ -905,7 +947,19 @@ const portal: ViewerCustomization = {
 | `draw.tools.eraser`                               | Eraser                                                                        |
 | `draw.tools.penColor`                             | Pen colour                                                                    |
 | `draw.tools.penWidth`                             | Pen width                                                                     |
+| `draw.selection.lasso`                            | Lasso Select                                                                  |
+| `draw.pens.type`                                  | Pen type                                                                      |
+| `draw.pens.add`                                   | Add Pen                                                                       |
+| `draw.pens.presets`                               | Pen presets                                                                   |
+| `draw.pens.remove`                                | Remove preset                                                                 |
 | `draw.convert.inkToShape`                         | Ink to Shape                                                                  |
+| `draw.convert.inkToMath`                          | Ink to Math                                                                   |
+| `draw.guides.ruler`                               | Ruler                                                                         |
+| `draw.guides.angle`                               | Ruler angle                                                                   |
+| `draw.replay.start`                               | Ink Replay                                                                    |
+| `draw.replay.play`                                | Play or pause                                                                 |
+| `draw.replay.seek`                                | Replay position                                                               |
+| `draw.replay.close`                               | Close replay                                                                  |
 | `design.themes.gallery`                           | Themes (inline gallery)                                                       |
 | `design.themes.browseThemes`                      | Themes gallery                                                                |
 | `design.themes.editTheme`                         | Edit theme                                                                    |
@@ -1000,13 +1054,28 @@ const portal: ViewerCustomization = {
 | `shapeFormat.shapeStyles.gallery`                 | Shape Styles gallery                                                          |
 | `shapeFormat.shapeStyles.shapeEffects`            | Shape Effects gallery                                                         |
 | `shapeFormat.wordArtStyles.gallery`               | WordArt Styles gallery                                                        |
+| `shapeFormat.arrange.rotateRight`                 | Rotate Right 90°                                                              |
+| `shapeFormat.arrange.rotateLeft`                  | Rotate Left 90°                                                               |
+| `shapeFormat.arrange.selectionPane`               | Selection Pane                                                                |
 | `pictureFormat.adjust.corrections`                | Corrections gallery                                                           |
 | `pictureFormat.adjust.color`                      | Color gallery                                                                 |
 | `pictureFormat.adjust.artisticEffects`            | Artistic Effects gallery                                                      |
+| `pictureFormat.adjust.removeBackground`           | Remove Background                                                             |
+| `pictureFormat.adjust.compress`                   | Compress Pictures                                                             |
+| `pictureFormat.adjust.changePicture`              | Change Picture                                                                |
+| `pictureFormat.adjust.resetPicture`               | Reset Picture                                                                 |
+| `pictureFormat.adjust.resetSize`                  | Reset Picture & Size                                                          |
 | `pictureFormat.pictureStyles.gallery`             | Picture Styles gallery                                                        |
 | `pictureFormat.pictureStyles.pictureEffects`      | Picture Effects gallery                                                       |
-| `pictureFormat.pictureStyles.graphicsFill`        | 图形填充库                                                                    |
+| `pictureFormat.pictureStyles.graphicsFill`        | Graphics Fill gallery                                                         |
+| `pictureFormat.pictureStyles.border`              | Picture Border                                                                |
+| `pictureFormat.pictureStyles.layout`              | Picture Layout                                                                |
 | `pictureFormat.size.crop`                         | Crop                                                                          |
+| `pictureFormat.size.cropToShape`                  | Crop to Shape                                                                 |
+| `pictureFormat.accessibility.altText`             | Alt Text                                                                      |
+| `pictureFormat.arrange.rotateRight`               | Rotate Right 90°                                                              |
+| `pictureFormat.arrange.rotateLeft`                | Rotate Left 90°                                                               |
+| `pictureFormat.arrange.selectionPane`             | Selection Pane                                                                |
 | `tableDesign.tableStyles.gallery`                 | Table Styles gallery                                                          |
 | `tableLayout.table.select`                        | Select                                                                        |
 | `tableLayout.table.viewGridlines`                 | View Gridlines                                                                |
@@ -1051,6 +1120,64 @@ const portal: ViewerCustomization = {
 | `smartArtDesign.smartArtStyles.gallery`           | SmartArt Styles gallery                                                       |
 | `smartArtDesign.reset.resetGraphic`               | Reset Graphic                                                                 |
 | `smartArtDesign.reset.convert`                    | Convert                                                                       |
+| `videoFormat.poster.current`                      | Current Frame                                                                 |
+| `videoFormat.poster.file`                         | Image from File                                                               |
+| `videoFormat.poster.reset`                        | Reset Poster Frame                                                            |
+| `videoFormat.adjust.corrections`                  | Corrections                                                                   |
+| `videoFormat.adjust.color`                        | Color                                                                         |
+| `videoFormat.pictureStyles.gallery`               | Video Styles                                                                  |
+| `videoFormat.pictureStyles.shape`                 | Video Shape                                                                   |
+| `videoFormat.pictureStyles.border`                | Video Border                                                                  |
+| `videoFormat.pictureStyles.effects`               | Video Effects                                                                 |
+| `videoFormat.arrange.rotateRight`                 | Rotate Right 90°                                                              |
+| `videoFormat.size.width`                          | Width                                                                         |
+| `videoFormat.size.height`                         | Height                                                                        |
+| `videoFormat.size.crop`                           | Crop                                                                          |
+| `audioFormat.adjust.corrections`                  | Corrections                                                                   |
+| `audioFormat.adjust.color`                        | Color                                                                         |
+| `audioFormat.pictureStyles.gallery`               | Picture Styles                                                                |
+| `audioFormat.pictureStyles.shape`                 | Shape                                                                         |
+| `audioFormat.pictureStyles.border`                | Border                                                                        |
+| `audioFormat.pictureStyles.effects`               | Picture Effects                                                               |
+| `audioFormat.arrange.rotateRight`                 | Rotate Right 90°                                                              |
+| `audioFormat.size.width`                          | Width                                                                         |
+| `audioFormat.size.height`                         | Height                                                                        |
+| `playback.bookmarks.add`                          | Add Bookmark                                                                  |
+| `playback.bookmarks.remove`                       | Remove Bookmark                                                               |
+| `playback.editing.trim`                           | Trim                                                                          |
+| `playback.editing.fadeIn`                         | Fade In                                                                       |
+| `playback.editing.fadeOut`                        | Fade Out                                                                      |
+| `playback.options.volume`                         | Volume                                                                        |
+| `playback.options.start`                          | Start                                                                         |
+| `playback.options.fullScreen`                     | Play Full Screen                                                              |
+| `playback.options.hide`                           | Hide While Not Playing                                                        |
+| `playback.options.loop`                           | Loop until Stopped                                                            |
+| `playback.options.rewind`                         | Rewind after Playing                                                          |
+| `playback.options.across`                         | Play Across Slides                                                            |
+| `smartArtFormat.shapes.shape`                     | Change Shape                                                                  |
+| `smartArtFormat.shapes.larger`                    | Larger                                                                        |
+| `smartArtFormat.shapes.smaller`                   | Smaller                                                                       |
+| `smartArtFormat.shapeStyles.gallery`              | Shape Styles                                                                  |
+| `smartArtFormat.shapeStyles.fill`                 | Shape Fill                                                                    |
+| `smartArtFormat.shapeStyles.border`               | Shape Outline                                                                 |
+| `smartArtFormat.wordArtStyles.gallery`            | WordArt Styles                                                                |
+| `smartArtFormat.wordArtStyles.color`              | Text Fill                                                                     |
+| `smartArtFormat.wordArtStyles.bold`               | Bold                                                                          |
+| `smartArtFormat.wordArtStyles.italic`             | Italic                                                                        |
+| `smartArtFormat.arrange.bringForward`             | Bring Forward                                                                 |
+| `smartArtFormat.arrange.sendBackward`             | Send Backward                                                                 |
+| `smartArtFormat.arrange.bringToFront`             | Bring to Front                                                                |
+| `smartArtFormat.arrange.sendToBack`               | Send to Back                                                                  |
+| `smartArtFormat.arrange.flipHorizontal`           | Flip Horizontal                                                               |
+| `smartArtFormat.arrange.flipVertical`             | Flip Vertical                                                                 |
+| `smartArtFormat.arrange.group`                    | Group                                                                         |
+| `smartArtFormat.arrange.ungroup`                  | Ungroup                                                                       |
+| `smartArtFormat.arrange.align`                    | Align                                                                         |
+| `smartArtFormat.arrange.mergeShapes`              | Merge Shapes                                                                  |
+| `smartArtFormat.arrange.crop`                     | Crop                                                                          |
+| `smartArtFormat.arrange.outlineWidth`             | Outline width                                                                 |
+| `smartArtFormat.size.width`                       | Width                                                                         |
+| `smartArtFormat.size.height`                      | Height                                                                        |
 
 ### Toolbar buttons (`ribbon.hiddenButtons`)
 

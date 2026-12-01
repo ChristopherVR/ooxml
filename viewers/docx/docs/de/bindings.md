@@ -137,13 +137,16 @@ const tabs = [
 
 Jeder Framework-Adapter leitet dieselben Elementeigenschaften weiter und sendet dieselben Ereignisse erneut aus. Deshalb bedeuten die folgenden Namen in jedem Binding dasselbe. Die Ereignisnamen sind die des Elements (`file-command`); jedes Framework schreibt sie in seiner eigenen Form.
 
-| Elementeigenschaft | React / Solid / Vanilla | Vue-Eigenschaft | Angular-Input  | Svelte-Eigenschaft |
-| ------------------ | ----------------------- | --------------- | -------------- | ------------------ |
-| `fileName`         | `fileName`              | `fileName`      | `fileName`     | `fileName`         |
-| `reviewAuthor`     | `reviewAuthor`          | `reviewAuthor`  | `reviewAuthor` | `reviewAuthor`     |
-| `themeColors`      | `themeColors`           | `themeColors`   | `themeColors`  | `themeColors`      |
+| Elementeigenschaft | React / Solid / Vanilla | Vue-Eigenschaft | Angular-Input   | Svelte-Eigenschaft |
+| ------------------ | ----------------------- | --------------- | --------------- | ------------------ |
+| `fileName`         | `fileName`              | `fileName`      | `fileName`      | `fileName`         |
+| `reviewAuthor`     | `reviewAuthor`          | `reviewAuthor`  | `reviewAuthor`  | `reviewAuthor`     |
+| `reviewDisplay`    | `reviewDisplay`         | `reviewDisplay` | `reviewDisplay` | `reviewDisplay`    |
+| `themeColors`      | `themeColors`           | `themeColors`   | `themeColors`   | `themeColors`      |
 
 `fileName`, `reviewAuthor` und `themeColors` werden weitergeleitet, sobald die Eigenschaft gesetzt wird oder sich ändert. So wird eine über Datei > Öffnen vorgenommene Umbenennung nicht durch ein erneutes Rendern mit dem alten Namen zurückgesetzt.
+
+Auch Änderungen an `reviewDisplay` werden weitergeleitet. Verwenden Sie `final`, um das Dokument ohne Markup zu öffnen, auch in einer schreibgeschützten Vorschau.
 
 | Elementereignis    | React / Solid / Vanilla-Option | Vue-Ereignis       | Angular-Output    | Svelte-Callback     |
 | ------------------ | ------------------------------ | ------------------ | ----------------- | ------------------- |

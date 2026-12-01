@@ -22,7 +22,7 @@ pptx-viewer ouvre les fichiers PowerPoint directement dans votre navigateur et a
 ## Ouvrir un fichier
 
 1. Faites glisser un fichier `.pptx` sur la zone de dépôt intitulée **« Drop a .pptx file here or click to browse »**, ou cliquez sur la zone pour ouvrir le sélecteur de fichiers de votre système.
-2. Patientez un instant pendant l'analyse du fichier. La première diapositive apparaît sur le canevas, avec les vignettes à gauche.
+2. À l'ouverture d'une présentation contenant plusieurs diapositives, un aperçu en lecture seule apparaît et les vignettes se chargent progressivement. Lorsque la présentation est prête, l'éditeur affiche le volet complet des diapositives à gauche.
 
 Vous pouvez aussi cliquer sur **« or create a New Presentation »** pour partir d'une présentation vierge d'une seule diapositive.
 

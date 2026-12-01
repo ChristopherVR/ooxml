@@ -22,7 +22,7 @@ pptx-viewer öffnet PowerPoint-Dateien direkt in Ihrem Browser und rendert jede 
 ## Eine Datei öffnen
 
 1. Ziehen Sie eine `.pptx`-Datei auf den Ablagebereich mit der Aufschrift **"Drop a .pptx file here or click to browse"**, oder klicken Sie auf den Bereich, um die Dateiauswahl Ihres Systems zu öffnen.
-2. Warten Sie einen Moment, während die Datei analysiert wird. Die erste Folie erscheint auf der Zeichenfläche, links daneben die Miniaturansichten.
+2. Beim Öffnen einer Präsentation mit mehreren Folien erscheint zunächst eine schreibgeschützte Vorschau. Die Miniaturansichten werden nach und nach geladen. Sobald die Präsentation bereit ist, öffnet sich der Editor mit der vollständigen Folienleiste links.
 
 Sie können auch auf **"or create a New Presentation"** klicken, um mit einer leeren Präsentation aus einer Folie zu beginnen.
 

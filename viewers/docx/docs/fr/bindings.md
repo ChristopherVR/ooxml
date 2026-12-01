@@ -137,13 +137,16 @@ const tabs = [
 
 Chaque adaptateur de framework transmet les mêmes propriétés de l'élément et réémet les mêmes événements : les noms ci-dessous ont donc le même sens dans chaque adaptateur. Les noms d'événements sont ceux de l'élément (`file-command`) ; chaque framework les écrit selon sa propre syntaxe.
 
-| Propriété de l'élément | React / Solid / Vanilla | Propriété Vue  | Entrée Angular | Propriété Svelte |
-| ---------------------- | ----------------------- | -------------- | -------------- | ---------------- |
-| `fileName`             | `fileName`              | `fileName`     | `fileName`     | `fileName`       |
-| `reviewAuthor`         | `reviewAuthor`          | `reviewAuthor` | `reviewAuthor` | `reviewAuthor`   |
-| `themeColors`          | `themeColors`           | `themeColors`  | `themeColors`  | `themeColors`    |
+| Propriété de l'élément | React / Solid / Vanilla | Propriété Vue   | Entrée Angular  | Propriété Svelte |
+| ---------------------- | ----------------------- | --------------- | --------------- | ---------------- |
+| `fileName`             | `fileName`              | `fileName`      | `fileName`      | `fileName`       |
+| `reviewAuthor`         | `reviewAuthor`          | `reviewAuthor`  | `reviewAuthor`  | `reviewAuthor`   |
+| `reviewDisplay`        | `reviewDisplay`         | `reviewDisplay` | `reviewDisplay` | `reviewDisplay`  |
+| `themeColors`          | `themeColors`           | `themeColors`   | `themeColors`   | `themeColors`    |
 
 `fileName`, `reviewAuthor` et `themeColors` sont transmis dès que la propriété est définie ou change, de sorte qu'un renommage effectué par Fichier > Ouvrir ne soit pas annulé par un rendu qui transmet l'ancien nom.
+
+Les changements de `reviewDisplay` sont eux aussi transmis. Utilisez `final` pour ouvrir le document sans marques, y compris dans un aperçu en lecture seule.
 
 | Événement de l'élément | Option React / Solid / Vanilla | Événement Vue      | Sortie Angular    | Callback Svelte     |
 | ---------------------- | ------------------------------ | ------------------ | ----------------- | ------------------- |

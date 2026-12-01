@@ -1,5 +1,11 @@
 # Edición de texto
 
+**Insertar > Páginas** ofrece Portada, Página en blanco y Salto de página. El salto de columna
+está en **Disposición > Saltos**. **Insertar > Comentario** abre el mismo editor de comentarios
+anclados que **Revisar > Nuevo comentario**. Abra un encabezado o pie de página para usar
+**Vincular al anterior** en su pestaña contextual. **Insertar > Símbolos** incluye Ecuación y
+Símbolo. Vídeo en línea aparece como no disponible en **Insertar > Multimedia**.
+
 Todos los frameworks montan el mismo editor como componente web. Los comandos, los
 atajos de teclado, la búsqueda, los metadatos de idioma y la conversión de documentos
 tienen una única implementación.
@@ -66,7 +72,7 @@ Las cadenas en alemán, español y chino simplificado no han sido revisadas por 
 nativos. Cambiar el idioma de la interfaz conserva el documento actual, la selección, el
 historial de deshacer y los metadatos de idioma del documento.
 
-## Estilos de párrafo importados
+## Crear y modificar estilos
 
 El selector de estilos de la pestaña Inicio de la cinta enumera los estilos de párrafo
 del DOCX cargado. El editor resuelve la alineación, la dirección, el espaciado y la
@@ -75,9 +81,12 @@ cadena de herencia del estilo seleccionado. El formato directo de párrafo sigue
 prioridad. Elegir un estilo cambia su referencia, sin aplanar las propiedades heredadas
 en cada párrafo.
 
-La parte de estilos original se conserva al guardar el documento cargado. Todavía no se
-admite crear ni editar definiciones de estilo. Los estilos de carácter se pueden aplicar desde
-el selector de estilos de carácter, y el formato de fragmento heredado y los colores del
-tema se resuelven al mostrar el documento. Se rechaza la exportación de un paquete nuevo cuyo
-catálogo de estilos difiere de los valores predeterminados integrados; use Guardar sobre el documento cargado para conservar sus
-definiciones de estilo originales.
+Abra la galería o el panel **Estilos** y elija **Crear un estilo** para partir del formato de la
+selección. Puede crear estilos de párrafo, de carácter, vinculados y de tabla. **Modificar estilo**
+permite cambiar su nombre, el estilo base y el del párrafo siguiente, así como el formato básico
+de fuente y párrafo. Se puede deshacer y rehacer tanto el cambio del estilo como su aplicación.
+
+Al guardar se escriben las definiciones en el DOCX y se conservan los elementos originales que el
+modelo no representa. La creación de estilos está disponible en documentos locales sin protección.
+Un estilo de tabla nuevo se aplica a la tabla seleccionada si su estructura es editable. Su
+formato de párrafo se guarda en el DOCX y puede verse de otra forma en el editor.

@@ -137,13 +137,16 @@ const tabs = [
 
 每个框架适配器都会转发相同的元素属性并重新发出相同的事件，因此下表中的名称在所有绑定中含义一致。事件名称与元素一致（`file-command`），各框架则使用其自身的写法。
 
-| 元素属性       | React / Solid / 原生 JS | Vue 属性       | Angular 输入   | Svelte 属性    |
-| -------------- | ----------------------- | -------------- | -------------- | -------------- |
-| `fileName`     | `fileName`              | `fileName`     | `fileName`     | `fileName`     |
-| `reviewAuthor` | `reviewAuthor`          | `reviewAuthor` | `reviewAuthor` | `reviewAuthor` |
-| `themeColors`  | `themeColors`           | `themeColors`  | `themeColors`  | `themeColors`  |
+| 元素属性        | React / Solid / 原生 JS | Vue 属性        | Angular 输入    | Svelte 属性     |
+| --------------- | ----------------------- | --------------- | --------------- | --------------- |
+| `fileName`      | `fileName`              | `fileName`      | `fileName`      | `fileName`      |
+| `reviewAuthor`  | `reviewAuthor`          | `reviewAuthor`  | `reviewAuthor`  | `reviewAuthor`  |
+| `reviewDisplay` | `reviewDisplay`         | `reviewDisplay` | `reviewDisplay` | `reviewDisplay` |
+| `themeColors`   | `themeColors`           | `themeColors`   | `themeColors`   | `themeColors`   |
 
 设置或更改 `fileName`、`reviewAuthor` 和 `themeColors` 时才会转发它们，因此通过“文件 > 打开”所做的重命名，不会被传入旧名称的重新渲染所还原。
+
+`reviewDisplay` 变更时也会转发。使用 `final` 可在无标记模式下打开文档，包括只读预览。
 
 | 元素事件           | React / Solid / 原生 JS 选项 | Vue 事件           | Angular 输出      | Svelte 回调         |
 | ------------------ | ---------------------------- | ------------------ | ----------------- | ------------------- |

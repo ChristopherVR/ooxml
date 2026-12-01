@@ -22,7 +22,7 @@ pptx-viewer abre archivos de PowerPoint directamente en su navegador y renderiza
 ## Abrir un archivo
 
 1. Arrastre un archivo `.pptx` al área de colocación etiquetada **"Suelte un archivo .pptx aquí o haga clic para examinar"**, o haga clic en el área para abrir el selector de archivos de su sistema.
-2. Espere un momento mientras se analiza el archivo. La primera diapositiva aparece en el lienzo con las miniaturas a la izquierda.
+2. Al abrir una presentación con varias diapositivas, aparece una vista previa de solo lectura y se van cargando sus miniaturas. Cuando la presentación está lista, se abre el editor con el panel completo de diapositivas a la izquierda.
 
 También puede hacer clic en **"o crear una nueva presentación"** para empezar desde una presentación en blanco de una sola diapositiva.
 

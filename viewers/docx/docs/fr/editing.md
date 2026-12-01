@@ -1,5 +1,11 @@
 # Édition du texte
 
+**Insertion > Pages** propose Page de garde, Page vierge et Saut de page. Le saut de colonne se
+trouve dans **Mise en page > Sauts**. **Insertion > Commentaire** ouvre le même éditeur de
+commentaires ancrés que **Révision > Nouveau commentaire**. Ouvrez un en-tête ou pied de page pour
+utiliser **Lier au précédent** dans son onglet contextuel. **Insertion > Symboles** contient Équation
+et Symbole. La commande Vidéo en ligne est signalée comme indisponible dans **Insertion > Média**.
+
 Chaque framework monte le même éditeur en composant web. Les commandes, les raccourcis clavier, la recherche, les métadonnées de langue et la conversion de documents n'ont qu'une seule implémentation.
 
 ## Rechercher et remplacer
@@ -28,8 +34,17 @@ Le [guide de collaboration](/fr/collaboration) décrit le protocole d'édition v
 
 Définissez la propriété `locale` de l'éditeur partagé (ou la prop `locale` de l'adaptateur) sur `en`, `fr`, `de`, `es` ou `zh-CN`. Les variantes régionales et d'écriture se résolvent vers la langue prise en charge la plus proche (`fr-CA`, `de-DE`, `es-MX`, `zh-Hans`, `zh-SG`) ; les locales non prises en charge, dont le chinois traditionnel (`zh-TW`, `zh-Hant`), reviennent à l'anglais. `EDITOR_LOCALES` liste les codes et `normalizeEditorLocale()` y ramène n'importe quelle balise. Chaque locale définit toutes les clés de chaînes (vérifié à la compilation et par des tests). Les chaînes allemandes, espagnoles et en chinois simplifié n'ont pas été relues par des locuteurs natifs. Changer la langue de l'interface préserve le document courant, la sélection, l'historique d'annulation et les métadonnées de langue du document.
 
-## Styles de paragraphe importés
+## Créer et modifier des styles
 
 Le sélecteur de styles de l'onglet Accueil du ruban liste les styles de paragraphe du DOCX chargé. L'éditeur résout l'alignement, la direction, l'espacement et le retrait pris en charge à travers les valeurs par défaut du document et la chaîne d'héritage du style sélectionné. La mise en forme directe du paragraphe reste prioritaire. Choisir un style modifie sa référence, sans aplatir les propriétés héritées dans chaque paragraphe.
 
-La partie de styles d'origine est préservée à l'enregistrement du document chargé. La création ou la modification de définitions de styles n'est pas encore prise en charge. Les styles de caractère peuvent être appliqués depuis le sélecteur de styles de caractère, et la mise en forme héritée du texte ainsi que les couleurs du thème sont résolues à l'affichage du document. L'export d'un nouveau paquet dont le catalogue de styles diffère des valeurs par défaut intégrées est rejeté ; utilisez Enregistrer sur le document chargé pour préserver ses définitions de styles d'origine.
+Ouvrez la galerie ou le volet **Styles**, puis choisissez **Créer un style** pour partir de la mise
+en forme de la sélection. Vous pouvez créer un style de paragraphe, de caractère, lié ou de tableau.
+**Modifier le style** permet de changer son nom, le style de base et celui du paragraphe suivant,
+ainsi que la mise en forme de base du texte. L'annulation et le rétablissement couvrent la définition
+du style et son application à la sélection.
+
+L'enregistrement écrit les définitions dans le DOCX et conserve les éléments d'origine que le
+modèle ne représente pas. La création de styles est disponible dans les documents locaux non
+protégés. Un nouveau style de tableau s'applique au tableau sélectionné si sa structure est
+modifiable. Sa mise en forme de paragraphe est enregistrée, même si l'éditeur peut l'afficher autrement.

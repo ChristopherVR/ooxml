@@ -143,9 +143,12 @@ Cada adaptador de framework reenvía las mismas propiedades del elemento y vuelv
 | ---------------------- | ----------------------- | ---------------- | ---------------- | ------------------- |
 | `fileName`             | `fileName`              | `fileName`       | `fileName`       | `fileName`          |
 | `reviewAuthor`         | `reviewAuthor`          | `reviewAuthor`   | `reviewAuthor`   | `reviewAuthor`      |
+| `reviewDisplay`        | `reviewDisplay`         | `reviewDisplay`  | `reviewDisplay`  | `reviewDisplay`     |
 | `themeColors`          | `themeColors`           | `themeColors`    | `themeColors`    | `themeColors`       |
 
 `fileName`, `reviewAuthor` y `themeColors` se reenvían cuando la propiedad se define o cambia, de modo que un cambio de nombre hecho con Archivo > Abrir no lo revierte un nuevo renderizado que pase el nombre anterior.
+
+También se reenvían los cambios de `reviewDisplay`. Use `final` para abrir el documento sin marcas, incluso en una vista previa de solo lectura.
 
 | Evento del elemento | Opción React / Solid / Vanilla | Evento en Vue      | Output de Angular | Callback de Svelte  |
 | ------------------- | ------------------------------ | ------------------ | ----------------- | ------------------- |

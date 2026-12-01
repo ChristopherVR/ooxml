@@ -1,5 +1,11 @@
 # Text bearbeiten
 
+Unter **Einfügen > Seiten** stehen Deckblatt, Leere Seite und Seitenumbruch bereit. Der
+Spaltenumbruch befindet sich unter **Layout > Umbrüche**. **Einfügen > Kommentar** öffnet
+denselben Kommentar-Editor wie **Überprüfen > Neuer Kommentar**. Bei geöffneter Kopf- oder Fußzeile
+steht **Mit vorheriger verknüpfen** auf der Kontextregisterkarte. **Einfügen > Symbole** enthält
+Formel und Symbol. Onlinevideo unter **Einfügen > Medien** ist nicht verfügbar.
+
 Jedes Framework bindet denselben Web-Component-Editor ein. Befehle, Tastenkürzel, Suche, Sprachmetadaten und Dokumentkonvertierung haben genau eine Implementierung.
 
 ## Suchen und Ersetzen
@@ -28,8 +34,18 @@ Der [Leitfaden zur Zusammenarbeit](/de/collaboration) beschreibt das versioniert
 
 Setzen Sie die Eigenschaft `locale` des gemeinsamen Editors (oder die Prop `locale` des Bindings) auf `en`, `fr`, `de`, `es` oder `zh-CN`. Regionale und Schriftvarianten werden auf die nächste unterstützte Sprache abgebildet (`fr-CA`, `de-DE`, `es-MX`, `zh-Hans`, `zh-SG`); nicht unterstützte Locales, einschließlich Traditionell Chinesisch (`zh-TW`, `zh-Hant`), fallen auf Englisch zurück. `EDITOR_LOCALES` listet die Codes auf und `normalizeEditorLocale()` bildet jedes Tag auf einen davon ab. Jede Locale definiert jeden Zeichenfolgenschlüssel (zur Kompilierzeit und durch Tests geprüft). Die deutschen, spanischen und vereinfacht chinesischen Zeichenfolgen wurden nicht von Muttersprachlern geprüft. Ein Wechsel der Oberflächensprache erhält das aktuelle Dokument, die Auswahl, den Verlauf zum Rückgängigmachen und die Sprachmetadaten des Dokuments.
 
-## Importierte Absatzformatvorlagen
+## Formatvorlagen erstellen und ändern
 
 Der Formatvorlagenkatalog im Register „Start“ listet die Absatzformatvorlagen des geladenen DOCX auf. Der Editor löst unterstützte Ausrichtung, Richtung, Abstände und Einzüge über die Dokumentstandards und die Vererbungskette der gewählten Formatvorlage auf. Direkte Absatzformatierung hat weiterhin Vorrang. Die Wahl einer Formatvorlage ändert deren Referenz, ohne vererbte Eigenschaften in jeden Absatz zu übernehmen.
 
-Der ursprüngliche Formatvorlagenteil bleibt beim Speichern des geladenen Dokuments erhalten. Das Erstellen oder Bearbeiten von Formatvorlagendefinitionen wird noch nicht unterstützt. Zeichenformatvorlagen lassen sich über die Auswahl der Zeichenformatvorlagen anwenden, und vererbte Run-Formatierung sowie Designfarben werden bei der Anzeige des Dokuments aufgelöst. Der Export eines neuen Pakets, dessen Formatvorlagenkatalog von den integrierten Standardwerten abweicht, wird abgelehnt; verwenden Sie „Speichern“ im geladenen Dokument, um dessen ursprüngliche Formatvorlagendefinitionen zu erhalten.
+Öffnen Sie den Katalog oder Bereich **Formatvorlagen** und wählen Sie **Formatvorlage erstellen**.
+Die Formatierung der Auswahl dient als Ausgangspunkt. Sie können Absatz-, Zeichen-, verknüpfte
+und Tabellenformatvorlagen erstellen. Über **Ändern** bearbeiten Sie Namen, Basis- und Folgevorlage
+sowie grundlegende Schrift- und Absatzformatierung. Änderungen an der Vorlage und ihrer Anwendung
+auf die Auswahl lassen sich rückgängig machen und wiederholen.
+
+Beim Speichern werden die Definitionen in die DOCX-Datei geschrieben. Nicht modellierte Elemente
+der ursprünglichen Definitionen bleiben bei bearbeiteten Dokumenten erhalten. Das Erstellen von
+Vorlagen ist in lokalen, ungeschützten Dokumenten verfügbar. Eine neue Tabellenvorlage wird auf die
+ausgewählte Tabelle angewendet, wenn ihre Struktur bearbeitbar ist. Ihre Absatzformatierung wird
+gespeichert und kann im Editor abweichend dargestellt werden.
