@@ -2,6 +2,8 @@
 
 All bindings mount `<xlsx-editor>` through the same `mountEditor` function in `packages/bindings/src/index.ts`, so every framework gets identical semantics.
 
+All bindings, including `mountEditorSurface`, accept `limits?: XlsxLoadLimits`. For example, `limits: { maxInputBytes: 100 * 1024 * 1024 }` raises the XLSX package input limit from 50 MiB to 100 MiB. Omitted fields retain their defaults. Updates apply to subsequent loads, including `bytes`, `src`, `load(bytes)` and File > Open. Set `<xlsx-editor>.limits` when using the element directly.
+
 ## Props
 
 | Prop              | Type                          | Default      | Notes                                                                                                                                               |

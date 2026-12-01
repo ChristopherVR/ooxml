@@ -21,6 +21,7 @@ const App = defineComponent({
 				ref: viewer,
 				document: props.workspace.initialDocument,
 				fileProviders: props.workspace.fileProviders,
+				limits: props.workspace.limits,
 				events: props.workspace.events,
 				'aria-label': 'Visio diagram',
 			});

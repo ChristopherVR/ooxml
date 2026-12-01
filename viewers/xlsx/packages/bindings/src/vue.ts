@@ -1,5 +1,5 @@
 import type { PropType } from 'vue';
-import type { ImageProvider, Workbook } from '@christophervr/xlsx-core';
+import type { ImageProvider, Workbook, XlsxLoadLimits } from '@christophervr/xlsx-core';
 import type { CloudFileProvider, DocumentStorage } from 'ooxml-core/embedding';
 import type { GoogleFontsOption } from 'ooxml-core/text';
 import type {
@@ -41,6 +41,7 @@ export const SpreadsheetEditor = defineVueBinding({
 		// which would turn font downloads off instead of leaving the choice to the reader.
 		googleFonts: null as unknown as PropType<GoogleFontsOption | null>,
 		fonts: Array as PropType<HostFontsOption>,
+		limits: Object as PropType<XlsxLoadLimits>,
 		customization: Object as PropType<ExcelCustomization | null>,
 	} satisfies Record<EditorPropKey, unknown>,
 	contract: EDITOR_CONTRACT,

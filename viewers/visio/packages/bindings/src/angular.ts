@@ -46,6 +46,7 @@ export class VisioViewerComponent implements AfterViewInit, OnChanges, OnDestroy
 	@Input() customization?: ViewerProperties['customization'];
 	/** Host font files: drawn, printed and embedded in PDF (`<visio-viewer>.fonts`). */
 	@Input() fonts?: ViewerProperties['fonts'];
+	@Input() limits?: ViewerProperties['limits'];
 	@Input() events?: ViewerCallbacks;
 	@Output() documentLoad = new EventEmitter<ViewerEvents['document-load']>();
 	@Output() documentChange = new EventEmitter<ViewerEvents['document-change']>();

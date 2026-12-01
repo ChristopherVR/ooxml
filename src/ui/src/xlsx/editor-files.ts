@@ -77,6 +77,7 @@ export async function loadInto(
 	cloud?: CloudOpenedFile,
 ): Promise<void> {
 	const generation = ++core.loadGeneration;
+	const limits = core.limits && { ...core.limits };
 	core.loading = true;
 	core.requestRender();
 	try {
@@ -92,6 +93,7 @@ export async function loadInto(
 			try {
 				({ workbook, calculationStopped } = await openWorkbook(bytes, {
 					deferCalculation,
+					...(limits === undefined ? {} : { limits }),
 					...(fileName ? { fileName } : {}),
 					...(password === undefined ? {} : { password }),
 				}));

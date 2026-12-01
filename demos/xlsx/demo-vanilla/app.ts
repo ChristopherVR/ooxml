@@ -46,6 +46,7 @@ const oneDrive = createDemoOneDriveProvider({
 });
 
 let editor: Promise<EditorHandle> | undefined;
+const maxInputBytes = Number(params.get('maxInputBytes'));
 function setLoading(loading: boolean) {
 	if (loading) document.documentElement.dataset.demoLoading = 'true';
 	else {
@@ -59,6 +60,7 @@ function showEditor(): Promise<EditorHandle> {
 	setLoading(true);
 	editor ??= mountFramework(get('editor'), {
 		locale,
+		...(maxInputBytes > 0 && { limits: { maxInputBytes } }),
 		fileProviders: [oneDrive],
 		onWorkbookError(error) {
 			toast(error.message);

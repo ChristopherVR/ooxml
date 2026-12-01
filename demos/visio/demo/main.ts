@@ -13,6 +13,7 @@ if (!completeDemoSignInPopup()) {
 	const viewer = mountViewer(host, {
 		document: workspace.initialDocument,
 		fileProviders: workspace.fileProviders,
+		limits: workspace.limits,
 		events: workspace.events,
 	});
 	workspace.attach(viewer, () => viewer.destroy());

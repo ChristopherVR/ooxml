@@ -15,6 +15,12 @@ import {
 
 // One editor, six thin bindings: every adapter must mount the same element and its parts.
 for (const framework of FRAMEWORKS) {
+	test(`${framework}: the host's XLSX load limit reaches the loader`, async ({ page }) => {
+		await openLanding(page, framework, 'maxInputBytes=1');
+		await page.locator('#sample').click();
+		await expect(page.locator('#landing-error')).toContainText('compressed input limit');
+	});
+
 	test(`${framework}: mounts <xlsx-editor> and opens the sample`, async ({ page }) => {
 		const errors = pageErrors(page);
 		await openSample(page, framework);

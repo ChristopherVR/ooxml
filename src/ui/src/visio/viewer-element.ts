@@ -1,9 +1,8 @@
-import type { VisioDocument, VisioEdit } from 'ooxml-core/visio';
+import type { VisioDocument, VisioEdit, VisioPackageLimits } from 'ooxml-core/visio';
 import type { VsdxSource, VisioShapeSelection } from 'ooxml-core/visio/ui';
-import { createWorkerParser } from './worker-parser';
+import { assertLoadSize, createWorkerParser } from './worker-parser';
 import { createWorkerEditor } from './worker-editor';
 import { ViewerController, type ViewerState } from './controller';
-import { MAX_INPUT_BYTES } from 'ooxml-core/visio/ui';
 import { selectedShape } from './shape-inspector';
 import { wireViewerInputs } from './viewer-input';
 import { viewerStyles } from './styles';
@@ -693,6 +692,13 @@ export class VisioViewerElement extends BaseElement {
 	get renderWarnings(): readonly string[] {
 		return this.#canvas.warnings;
 	}
+	/** Package limits for subsequent drawing loads. Omitted fields use the core defaults. */
+	get limits(): Partial<VisioPackageLimits> | undefined {
+		return this.controller.limits;
+	}
+	set limits(value: Partial<VisioPackageLimits> | undefined) {
+		this.controller.limits = value && { ...value };
+	}
 	/**
 	 * Open a drawing. `fileName` names bytes or a blob in the title bar, as a File's own name does
 	 * (a host such as the Office suite opens stored bytes); without either the drawing is Drawing1.
@@ -703,9 +709,9 @@ export class VisioViewerElement extends BaseElement {
 		this.#forgetOpenedFile();
 		try {
 			if (source instanceof Blob) {
+				const limits = this.limits;
 				await this.controller.loadSource(() => {
-					if (source.size > MAX_INPUT_BYTES)
-						throw new Error('This viewer accepts files up to 32 MiB.');
+					assertLoadSize(source.size, limits);
 					return source.arrayBuffer();
 				});
 			} else await this.controller.load(source);

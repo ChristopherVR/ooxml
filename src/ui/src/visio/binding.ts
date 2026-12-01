@@ -68,7 +68,9 @@ export function mountViewer(container: HTMLElement, initial: ViewerOptions = {})
 			// A callback may synchronously replace this patch with a newer update.
 			if (destroyed || revision !== updateRevision) break;
 			if (!(key in options)) continue;
-			if (key === 'canEdit' && options.canEdit !== undefined) element.canEdit = options.canEdit;
+			if (key === 'limits') element.limits = options.limits;
+			else if (key === 'canEdit' && options.canEdit !== undefined)
+				element.canEdit = options.canEdit;
 			else if (key === 'readOnly' && options.readOnly !== undefined)
 				element.readOnly = options.readOnly;
 			else if (key === 'locale' && options.locale !== undefined) element.locale = options.locale;

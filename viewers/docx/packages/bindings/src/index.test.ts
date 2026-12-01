@@ -1,16 +1,31 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createDocument } from 'docx-core';
+import { createDocument, saveDocx } from 'docx-core';
 import {
 	EDITOR_EVENT_NAMES,
 	EDITOR_PROP_KEYS,
 	eventOptions,
 	mountEditor,
+	mountEditorSurface,
 	pickEditorProps,
 } from './index';
 import { DOCX_EDITOR_EVENTS } from 'docx-web-component';
 afterEach(() => document.body.replaceChildren());
 describe('shared binding lifecycle', () => {
+	it('applies updated DOCX package limits when loading through a surface', async () => {
+		const host = document.body.appendChild(document.createElement('div'));
+		const bytes = await saveDocx(createDocument());
+		const binding = mountEditorSurface(host, { limits: { maxInputBytes: 1 } });
+		await expect(binding.load(bytes)).rejects.toThrow('compressed input limit');
+		binding.update({ limits: { maxInputBytes: Infinity } });
+		await expect(binding.load(bytes)).rejects.toThrow(/limits\.maxInputBytes/);
+		binding.update({ limits: { maxInputBytes: bytes.byteLength } });
+		await expect(binding.load(bytes)).resolves.toBeUndefined();
+		binding.update({});
+		expect(binding.element.limits).toBeUndefined();
+		binding.destroy();
+	});
+
 	it('forwards theme to the element and defaults back to auto', () => {
 		const host = document.createElement('div');
 		document.body.append(host);

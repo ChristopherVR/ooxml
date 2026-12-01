@@ -111,7 +111,7 @@ export function mountFrameworkViewer(
 					key === 'fonts'
 						? !sameHostFonts(snapshot.fonts, previous.fonts)
 						: snapshot[key] !== previous[key];
-				if (snapshot[key] !== undefined && (changed || touchedByOlderCall))
+				if ((snapshot[key] !== undefined || key === 'limits') && (changed || touchedByOlderCall))
 					Object.assign(patch, { [key]: snapshot[key] });
 			}
 			// A host that stops passing readOnly is no longer restricting: reset it, as false would.

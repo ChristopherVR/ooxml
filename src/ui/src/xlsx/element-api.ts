@@ -20,6 +20,7 @@ import { spreadsheetToolbarProps, type SpreadsheetToolbarProps } from './buildin
 import type { SurfaceHostActions } from './surface-actions';
 import type { GoogleFontsOption } from 'ooxml-core/text';
 import type { HostFontsOption } from '../fonts/host-fonts';
+import type { XlsxLoadLimits } from 'ooxml-core/xlsx';
 
 /** Server rendering has no HTMLElement; the class still has to be definable there. */
 export const HTMLElementBase = (
@@ -27,6 +28,14 @@ export const HTMLElementBase = (
 ) as typeof HTMLElement;
 
 export class XlsxEditorApi extends HTMLElementBase {
+	/** Package limits for subsequent XLSX loads. Omitted fields use the core defaults. */
+	get limits(): XlsxLoadLimits | undefined {
+		return this.core.limits;
+	}
+	set limits(value: XlsxLoadLimits | undefined) {
+		this.core.limits = value;
+	}
+
 	#surfaceOnly = false;
 	/** Choose before connecting. This mode mounts only the grid, without application UI. */
 	get surfaceOnly(): boolean {

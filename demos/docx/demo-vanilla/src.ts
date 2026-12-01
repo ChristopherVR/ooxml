@@ -50,6 +50,7 @@ const oneDrive = createDemoOneDriveProvider({
 });
 
 let editor: EditorHandle | undefined;
+const maxInputBytes = Number(new URLSearchParams(location.search).get('maxInputBytes'));
 function setLoading(loading: boolean) {
 	if (loading) document.documentElement.dataset.demoLoading = 'true';
 	else {
@@ -64,6 +65,7 @@ async function showEditor(): Promise<EditorHandle> {
 	try {
 		editor ??= await mountFramework(get('editor'), {
 			documentModel: createDocument(),
+			...(maxInputBytes > 0 && { limits: { maxInputBytes } }),
 			locale,
 			fileProviders: [oneDrive],
 			onDocumentError(error) {

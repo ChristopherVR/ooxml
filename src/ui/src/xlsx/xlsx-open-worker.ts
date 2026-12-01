@@ -12,11 +12,12 @@ const reply = (message: CalculateResponse, transfer: Transferable[] = []): void 
 
 worker.onmessage = async (event: MessageEvent<CalculateRequest>) => {
 	if (event.origin && event.origin !== self.location.origin) return;
-	const { bytes, fileName, password, timeLimitMs } = event.data;
+	const { bytes, fileName, password, limits, timeLimitMs } = event.data;
 	try {
 		const workbook = await loadWorkbook(bytes, {
 			...(fileName === undefined ? {} : { fileName }),
 			...(password === undefined ? {} : { password }),
+			...(limits === undefined ? {} : { limits }),
 		});
 		reply({ kind: 'read' });
 		const { calculation, cells } = calculateOnOpenCells(workbook, { timeLimitMs });

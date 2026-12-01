@@ -18,6 +18,7 @@ import {
 	type CalculationStop,
 	type OpenCalculationLimits,
 	type Workbook,
+	type XlsxLoadLimits,
 } from 'ooxml-core/xlsx';
 
 /** What the worker is asked to calculate. */
@@ -25,6 +26,7 @@ export interface CalculateRequest {
 	bytes: ArrayBuffer;
 	fileName?: string;
 	password?: string;
+	limits?: XlsxLoadLimits;
 	/** How long the calculation may run before it stops. */
 	timeLimitMs: number;
 }
@@ -42,6 +44,7 @@ export type CalculateResponse =
 export interface OpenOptions {
 	fileName?: string;
 	password?: string;
+	limits?: XlsxLoadLimits;
 	/** The editor will calculate after preparing the workbook, with host providers on the page. */
 	deferCalculation?: boolean;
 }
@@ -104,6 +107,7 @@ type Outcome =
 const loadOptions = (options: OpenOptions) => ({
 	...(options.fileName === undefined ? {} : { fileName: options.fileName }),
 	...(options.password === undefined ? {} : { password: options.password }),
+	...(options.limits === undefined ? {} : { limits: options.limits }),
 });
 
 /** How long a worker that finished a calculation stays for the next one. */

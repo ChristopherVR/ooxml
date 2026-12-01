@@ -19,7 +19,7 @@ export {
 	type DiagramDrawTool,
 	type DiagramObjectTool,
 } from './building-blocks';
-export type { CreateVsdxOptions } from 'ooxml-core/visio';
+export type { CreateVsdxOptions, VisioPackageLimits } from 'ooxml-core/visio';
 export type { ViewerClipboardState, ViewerClipboardToken } from './clipboard-capture';
 export { mountViewer, type MountedViewer } from './binding';
 export type { VisioCollaborationOptions, VisioCollaborationState } from './collaboration-types';
@@ -59,7 +59,7 @@ export {
 	type VsdxSource,
 	type VisioShapeSelection,
 } from 'ooxml-core/visio/ui';
-// The core contract plus `fonts`, the host font files (browser objects the core never sees).
+// The core contract plus the element's load limits and host fonts.
 export { propertyKeys, type ViewerProperties, type ViewerOptions } from './viewer-properties';
 export type { VisioDocument, VisioPage, VisioShape, VisioDiagnostic } from 'ooxml-core/visio';
 

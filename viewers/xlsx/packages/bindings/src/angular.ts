@@ -9,7 +9,7 @@ import {
 	type OnChanges,
 	type OnDestroy,
 } from '@angular/core';
-import type { ImageProvider, Workbook } from '@christophervr/xlsx-core';
+import type { ImageProvider, Workbook, XlsxLoadLimits } from '@christophervr/xlsx-core';
 import type { CloudFileProvider, DocumentStorage } from 'ooxml-core/embedding';
 import type { GoogleFontsOption } from 'ooxml-core/text';
 import type {
@@ -65,6 +65,7 @@ export class SpreadsheetEditorComponent implements AfterViewInit, OnChanges, OnD
 	@Input() fileProviders?: readonly CloudFileProvider[] | null;
 	@Input() googleFonts?: GoogleFontsOption | null;
 	@Input() fonts?: HostFontsOption;
+	@Input() limits?: XlsxLoadLimits;
 	@Input() customization?: ExcelCustomization | null;
 	@Output() workbookChange = new EventEmitter<Workbook>();
 	@Output() workbookError = new EventEmitter<Error>();

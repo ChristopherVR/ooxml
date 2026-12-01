@@ -6,6 +6,20 @@ import { openDemo } from './demo-page';
 /** The label every demo, vanilla included, gives its viewer host. */
 const DEMO_LABEL = 'Visio diagram';
 
+for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid']) {
+	test(`${framework}: the host's Visio load limit reaches the parser worker`, async ({ page }) => {
+		const demo = framework === 'vanilla' ? 'demo' : `demo-${framework}`;
+		await page.goto(`/${demo}/?maxEntries=1`);
+		await expect(page.locator('visio-viewer')).toBeAttached();
+		await page.locator('#file').setInputFiles({
+			name: 'drawing.vsdx',
+			mimeType: 'application/vnd.ms-visio.drawing',
+			buffer: await createVsdxFixture('Limited drawing'),
+		});
+		await expect(page.locator('#error')).toContainText(/entr(?:y|ies)/i);
+	});
+}
+
 // The vanilla binding mounts into the caller's element, which the demo labels itself.
 test('the vanilla demo labels its viewer host', async ({ page }) => {
 	await openDemo(page);

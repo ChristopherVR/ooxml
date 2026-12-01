@@ -35,6 +35,7 @@ import type { SurfaceHostActions } from './building-blocks-actions';
 import type { GoogleFontsOption } from 'ooxml-core/text';
 import { refreshDocxWebfonts } from './docx-webfonts';
 import type { HostFontsOption } from '../fonts/host-fonts';
+import type { DocxLoadLimits } from 'ooxml-core/docx';
 import type { ReadAloudOptions } from './read-aloud-session';
 import type { MailMergeDataSource } from 'ooxml-core/docx/mail-merge';
 import type { MailMergeEmailProvider } from './mailings/email-provider';
@@ -47,6 +48,9 @@ const HTMLElementBase: typeof HTMLElement =
  * the shared `EditorCore`, so the element class stays a thin lifecycle facade.
  */
 export abstract class DocxEditorApi extends HTMLElementBase {
+	/** Package limits for subsequent DOCX loads. Omitted fields use the core defaults. */
+	limits: DocxLoadLimits | undefined = undefined;
+
 	/** Optional recipient provider, called only when selected from Mailings. */
 	get mailMergeDataSource(): MailMergeDataSource | undefined {
 		return this.core.mailMergeDataSource;

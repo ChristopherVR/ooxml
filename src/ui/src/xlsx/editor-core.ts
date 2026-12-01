@@ -18,6 +18,7 @@ import {
 	prepareWorkbookFormulas,
 	type Workbook,
 	type WorkbookChange,
+	type XlsxLoadLimits,
 	type Worksheet,
 	workbookFontFamily,
 } from 'ooxml-core/xlsx';
@@ -136,6 +137,7 @@ export class EditorCore {
 	readonly calcPreparation: CalcPreparation;
 	/** The `googleFonts` webfont fallback (off unless the host sets it). */
 	readonly webfonts: XlsxWebfonts;
+	limits: XlsxLoadLimits | undefined;
 	/** The host's `fonts`: font files registered before a loaded workbook is first shown. */
 	readonly hostFonts: XlsxHostFonts;
 	private gridController: GridController | undefined;

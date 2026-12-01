@@ -26,6 +26,7 @@ import {
 	deserializeVisioClipboard,
 	type VisioDocument,
 	type VisioEdit,
+	type VisioPackageLimits,
 } from 'ooxml-core/visio';
 import {
 	ViewerClipboardCapture,
@@ -64,7 +65,7 @@ import {
 	createTemplateVsdx,
 	type VisioTemplateId,
 } from 'ooxml-core/visio/ui';
-import type { CancellableParser } from './worker-parser';
+import { assertLoadSize, type CancellableParser } from './worker-parser';
 import type { DiagramTool } from './diagram-tool';
 import type { ViewerEvents, VisioShapeSelection } from 'ooxml-core/visio/ui';
 import {
@@ -532,10 +533,12 @@ export class ViewerController {
 			? this.#state.search
 			: Object.freeze({ ...this.#state.search, activeIndex: -1 });
 	}
+	/** Package limits for subsequently opened drawings. */
+	limits: Partial<VisioPackageLimits> | undefined;
+
 	async load(bytes: Uint8Array | ArrayBuffer): Promise<void> {
 		this.#assertAlive();
-		if (bytes.byteLength > MAX_INPUT_BYTES)
-			throw new Error('This viewer accepts files up to 32 MiB.');
+		assertLoadSize(bytes.byteLength, this.limits);
 		const owned =
 			bytes instanceof Uint8Array ? Uint8Array.from(bytes) : new Uint8Array(bytes.slice(0));
 		return this.loadSource(() => owned);
@@ -554,6 +557,7 @@ export class ViewerController {
 	): Promise<void> {
 		this.#assertAlive();
 		const id = ++this.#loadId;
+		const limits = this.limits && { ...this.limits };
 		this.#invalidateEdit();
 		this.parser.cancel?.();
 		this.#change({ loading: true, error: null, edit: this.#sourceEditState() });
@@ -564,8 +568,7 @@ export class ViewerController {
 		try {
 			const bytes = await read();
 			if (this.#destroyed || id !== this.#loadId) return;
-			if (bytes.byteLength > MAX_INPUT_BYTES)
-				throw new Error('This viewer accepts files up to 32 MiB.');
+			assertLoadSize(bytes.byteLength, limits);
 			const owned =
 				bytes instanceof Uint8Array ? Uint8Array.from(bytes) : new Uint8Array(bytes.slice(0));
 			try {
@@ -574,7 +577,8 @@ export class ViewerController {
 			} catch {
 				// A failing hook never blocks the load.
 			}
-			document = await this.parser(Uint8Array.from(owned));
+			const input = Uint8Array.from(owned);
+			document = await (limits ? this.parser(input, { limits }) : this.parser(input));
 			if (this.#destroyed || id !== this.#loadId) return;
 			assertViewableDocument(document);
 			markValidatedDocument(document);

@@ -15,7 +15,7 @@ const workspace = popup ? undefined : createWorkspace();
 	standalone: true,
 	imports: [VisioViewerComponent],
 	template:
-		'<visio-viewer-host [document]="document" [fileProviders]="fileProviders" [events]="events" aria-label="Visio diagram"></visio-viewer-host>',
+		'<visio-viewer-host [document]="document" [fileProviders]="fileProviders" [limits]="limits" [events]="events" aria-label="Visio diagram"></visio-viewer-host>',
 })
 class AppComponent implements AfterViewInit {
 	@ViewChild(VisioViewerComponent) viewer?: VisioViewerComponent;
@@ -23,6 +23,7 @@ class AppComponent implements AfterViewInit {
 	private readonly workspace = workspace!;
 	document = this.workspace.initialDocument;
 	readonly fileProviders = this.workspace.fileProviders;
+	readonly limits = this.workspace.limits;
 	readonly events = this.workspace.events;
 	ngAfterViewInit(): void {
 		if (!this.viewer) return;

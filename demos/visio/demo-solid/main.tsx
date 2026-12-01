@@ -15,6 +15,7 @@ function App(props: { workspace: Workspace }) {
 		<VisioViewer
 			document={workspace.initialDocument}
 			fileProviders={workspace.fileProviders}
+			limits={workspace.limits}
 			events={workspace.events}
 			aria-label="Visio diagram"
 			viewerRef={(handle) => {

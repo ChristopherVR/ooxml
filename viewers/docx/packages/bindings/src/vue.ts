@@ -1,5 +1,5 @@
 import type { PropType } from 'vue';
-import type { DocumentModel } from 'docx-core';
+import type { DocumentModel, DocxLoadLimits } from 'docx-core';
 import type { CloudFileProvider, DocumentStorage } from 'ooxml-core/embedding';
 import type { signature } from 'ooxml-core/opc';
 type PackageSigner = signature.PackageSigner;
@@ -46,6 +46,7 @@ export const WordEditor = defineVueBinding({
 		buildingBlocksStore: Object as PropType<WordBuildingBlocksStore | null>,
 		documentSigner: Object as PropType<PackageSigner | null>,
 		fonts: Array as PropType<HostFontsOption>,
+		limits: Object as PropType<DocxLoadLimits>,
 		customization: Object as PropType<WordCustomization | null>,
 	} satisfies Record<EditorPropKey, unknown>,
 	contract: EDITOR_CONTRACT,

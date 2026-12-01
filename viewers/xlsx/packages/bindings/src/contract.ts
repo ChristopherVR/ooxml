@@ -16,7 +16,7 @@ import type {
 	ExcelCustomization,
 	HostFontsOption,
 } from 'xlsx-web-component';
-import type { ImageProvider, Workbook } from '@christophervr/xlsx-core';
+import type { ImageProvider, Workbook, XlsxLoadLimits } from '@christophervr/xlsx-core';
 import type { CloudFileProvider, CloudOpenedFile, DocumentStorage } from 'ooxml-core/embedding';
 import type { GoogleFontsOption } from 'ooxml-core/text';
 import {
@@ -96,6 +96,8 @@ export interface EditorProps {
 	 * printing. A new array with the same entries is no change, so a re-render never re-registers.
 	 */
 	fonts?: HostFontsOption | undefined;
+	/** Package limits for subsequent XLSX loads. */
+	limits?: XlsxLoadLimits | undefined;
 	/**
 	 * Host customisation (`ExcelCustomization`): `capabilities`, `backstage.extraPages` and
 	 * `contextMenu.extraCommands`. Forwarded when the object changes, so keep it stable (memoise
@@ -165,6 +167,7 @@ export const EDITOR_PROP_KEYS = [
 	'imageProvider',
 	'googleFonts',
 	'fonts',
+	'limits',
 	'customization',
 ] as const satisfies readonly (keyof EditorProps)[];
 export type EditorPropKey = (typeof EDITOR_PROP_KEYS)[number];
@@ -288,6 +291,7 @@ export const EDITOR_CONTRACT: BindingContract<
 		googleFonts: { forward: 'changed', same: sameGoogleFonts },
 		// The shared comparator: a new array of the same files is no change (null, unset and [] alike).
 		fonts: { forward: 'changed', same: sameHostFonts },
+		limits: { forward: 'changed' },
 		themeColors: {
 			forward: 'changed',
 			same: shallowEqual,

@@ -82,9 +82,17 @@ describe('workbook opener', () => {
 	it('leaves a slow calculation to a worker sent a copy of the bytes', async () => {
 		const worker = fake();
 		const bytes = await staleBytes();
-		const opened = createWorkbookOpener(() => worker, limits)(bytes, { fileName: 'a.xlsx' });
+		const loadLimits = { maxInputBytes: bytes.byteLength };
+		const opened = createWorkbookOpener(() => worker, limits)(bytes, {
+			fileName: 'a.xlsx',
+			limits: loadLimits,
+		});
 		const request = await requested(worker);
-		expect(request).toMatchObject({ fileName: 'a.xlsx', timeLimitMs: limits.calculateMs });
+		expect(request).toMatchObject({
+			fileName: 'a.xlsx',
+			timeLimitMs: limits.calculateMs,
+			limits: loadLimits,
+		});
 		expect(new Uint8Array(request.bytes)).toEqual(bytes);
 		expect(request.bytes).not.toBe(bytes.buffer);
 		worker.say({ kind: 'ready' });

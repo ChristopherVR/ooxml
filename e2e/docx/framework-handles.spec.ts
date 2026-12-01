@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { clickInEditor, openSample } from './helpers';
+import { fileURLToPath } from 'node:url';
+import { clickInEditor, fileInput, openSample } from './helpers';
 
 // Every framework adapter exposes the same imperative handle (`EDITOR_HANDLE_KEYS` in the
 // bindings). The demo drives the editor through that handle and leaves it on its host as
@@ -8,6 +9,14 @@ import { clickInEditor, openSample } from './helpers';
 const HANDLE_KEYS = ['element', 'load', 'save', 'download', 'markClean', 'dirty'];
 
 for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid']) {
+	test(`${framework}: the host's DOCX load limit reaches the loader`, async ({ page }) => {
+		await page.goto(`/?framework=${framework}&maxInputBytes=1`);
+		await (
+			await fileInput(page)
+		).setInputFiles(fileURLToPath(new URL('./support/chart.docx', import.meta.url)));
+		await expect(page.locator('#landing-error')).toContainText('compressed input limit');
+	});
+
 	test(`${framework}: the binding handle exposes a live element and dirty state`, async ({
 		page,
 	}) => {

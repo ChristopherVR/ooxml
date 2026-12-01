@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { XLSX_EDITOR_EVENTS, XlsxEditorElement } from 'xlsx-web-component';
+import { createWorkbook, saveXlsx } from '@christophervr/xlsx-core';
 import {
 	EDITOR_EVENT_NAMES,
 	EDITOR_PROP_KEYS,
 	deferredHandle,
 	eventOptions,
 	mountEditor,
+	mountEditorSurface,
 	pickEditorProps,
 } from './index';
 import { emit, fakeWorkbook, stubElementMethods } from './test-support';
@@ -24,6 +26,29 @@ const newHost = () => {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('shared binding lifecycle', () => {
+	it('applies XLSX limits to initial bytes and to later surface loads', async () => {
+		const bytes = await saveXlsx(createWorkbook({ sheets: ['Limited'] }));
+		const onWorkbookError = vi.fn();
+		const binding = mountEditorSurface(newHost(), {
+			bytes,
+			limits: { maxInputBytes: 1 },
+			onWorkbookError,
+		});
+		await vi.waitFor(() =>
+			expect(onWorkbookError).toHaveBeenCalledWith(
+				expect.objectContaining({ code: 'workbook-too-large', limit: 'maxInputBytes' }),
+			),
+		);
+		binding.update({ limits: { maxInputBytes: Infinity } });
+		await expect(binding.load(bytes)).rejects.toThrow(/limits\.maxInputBytes/);
+		binding.update({ limits: { maxInputBytes: bytes.byteLength } });
+		await expect(binding.load(bytes)).resolves.toBeUndefined();
+		expect(binding.element.workbook?.sheets[0]?.name).toBe('Limited');
+		binding.update({});
+		expect(binding.element.limits).toBeUndefined();
+		binding.destroy();
+	});
+
 	it('creates one <xlsx-editor> in the host and calls onReady with it', () => {
 		const host = newHost();
 		const onReady = vi.fn();

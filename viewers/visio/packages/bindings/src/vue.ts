@@ -48,6 +48,7 @@ export const VisioViewer = defineVueBinding({
 			type: Array as unknown as PropType<ViewerProperties['fonts']>,
 			default: undefined,
 		},
+		limits: Object as PropType<ViewerProperties['limits']>,
 		events: Object as PropType<ViewerCallbacks>,
 	} satisfies Record<keyof ViewerProperties | 'events', unknown>,
 	contract: VIEWER_CONTRACT,

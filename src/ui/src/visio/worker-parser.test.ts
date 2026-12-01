@@ -6,6 +6,27 @@ function fake(): WorkerLike {
 }
 afterEach(() => vi.useRealTimers());
 describe('isolated parser lifecycle', () => {
+	it('checks the configured input size before posting package limits to the worker', async () => {
+		const worker = fake();
+		const factory = vi.fn(() => worker);
+		const parser = createWorkerParser(factory);
+		const bytes = new Uint8Array([1, 2]);
+		await expect(parser(bytes, { limits: { maxInputBytes: 1 } })).rejects.toMatchObject({
+			code: 'LIMIT_INPUT',
+		});
+		await expect(parser(bytes, { limits: { maxInputBytes: Infinity } })).rejects.toMatchObject({
+			code: 'INVALID_LIMITS',
+		});
+		expect(factory).not.toHaveBeenCalled();
+		const limits = { maxInputBytes: bytes.byteLength, maxEntries: 10 };
+		const load = parser(bytes, { limits });
+		expect(worker.postMessage).toHaveBeenCalledWith({ bytes: bytes.buffer, limits }, [
+			bytes.buffer,
+		]);
+		worker.onmessage?.({ data: { ok: true, document: demoDocument } } as MessageEvent);
+		await expect(load).resolves.toBe(demoDocument);
+	});
+
 	it('transfers a copy and releases the worker on success', async () => {
 		const worker = fake(),
 			parser = createWorkerParser(() => worker);

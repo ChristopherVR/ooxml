@@ -1,6 +1,30 @@
 import { MAX_INPUT_BYTES } from 'ooxml-core/visio/ui';
-import { loadVisio, type VisioDocument } from 'ooxml-core/visio';
-export type CancellableParser = ((bytes: Uint8Array | ArrayBuffer) => Promise<VisioDocument>) & {
+import {
+	loadVisio,
+	VisioPackageError,
+	type ParseVsdxOptions,
+	type VisioDocument,
+	type VisioPackageLimits,
+} from 'ooxml-core/visio';
+
+/** Check before reading a Blob or copying bytes for the worker. */
+export function assertLoadSize(byteLength: number, limits?: Partial<VisioPackageLimits>): void {
+	const max = limits?.maxInputBytes ?? MAX_INPUT_BYTES;
+	if (!Number.isFinite(max) || max <= 0)
+		throw new VisioPackageError('INVALID_LIMITS', 'Package limits must be finite positive numbers');
+	if (byteLength > max)
+		throw new VisioPackageError(
+			'LIMIT_INPUT',
+			max === MAX_INPUT_BYTES
+				? 'This viewer accepts files up to 32 MiB.'
+				: `Visio input exceeds the configured limit of ${max} bytes.`,
+		);
+}
+
+export type CancellableParser = ((
+	bytes: Uint8Array | ArrayBuffer,
+	options?: Pick<ParseVsdxOptions, 'limits'>,
+) => Promise<VisioDocument>) & {
 	cancel?: () => void;
 	/**
 	 * Reads only the pages `pageIds`: the document lists just those pages and leaves out what is
@@ -11,7 +35,9 @@ export type CancellableParser = ((bytes: Uint8Array | ArrayBuffer) => Promise<Vi
 	dispose?: () => void;
 };
 /** What a parse worker receives: the package, or the package and the pages to read. */
-export type ParseWorkerRequest = ArrayBuffer | { bytes: ArrayBuffer; pages: string[] };
+export type ParseWorkerRequest =
+	| ArrayBuffer
+	| { bytes: ArrayBuffer; pages?: string[]; limits?: Partial<VisioPackageLimits> };
 export interface WorkerLike {
 	onmessage: ((event: MessageEvent) => void) | null;
 	onerror: ((event: ErrorEvent) => void) | null;
@@ -42,14 +68,14 @@ export function createWorkerParser(factory?: WorkerFactory, timeoutMs = 15_000):
 		worker.onerror = null;
 		worker.terminate();
 	};
-	const run = (
+	const run = async (
 		bytes: Uint8Array | ArrayBuffer,
 		pages: readonly string[] | undefined,
+		limits?: Partial<VisioPackageLimits>,
 	): Promise<VisioDocument> => {
 		cancel?.();
 		if (!pages) release();
-		if (bytes.byteLength > MAX_INPUT_BYTES)
-			return Promise.reject(new Error('This viewer accepts files up to 32 MiB.'));
+		assertLoadSize(bytes.byteLength, limits);
 		return new Promise((resolve, reject) => {
 			let worker: WorkerLike;
 			try {
@@ -96,15 +122,21 @@ export function createWorkerParser(factory?: WorkerFactory, timeoutMs = 15_000):
 			try {
 				const copy =
 					bytes instanceof Uint8Array ? Uint8Array.from(bytes) : new Uint8Array(bytes.slice(0));
-				worker.postMessage(pages ? { bytes: copy.buffer, pages: [...pages] } : copy.buffer, [
-					copy.buffer,
-				]);
+				const request =
+					pages || limits
+						? {
+								bytes: copy.buffer,
+								...(pages && { pages: [...pages] }),
+								...(limits && { limits }),
+							}
+						: copy.buffer;
+				worker.postMessage(request, [copy.buffer]);
 			} catch (cause) {
 				finish(cause instanceof Error ? cause : new Error(String(cause)));
 			}
 		});
 	};
-	const parse: CancellableParser = (bytes) => run(bytes, undefined);
+	const parse: CancellableParser = (bytes, options) => run(bytes, undefined, options?.limits);
 	parse.pages = (bytes, pageIds) => run(bytes, pageIds);
 	parse.cancel = () => cancel?.();
 	parse.dispose = () => {

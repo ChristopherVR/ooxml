@@ -26,7 +26,7 @@ import {
 } from 'docx-web-component';
 import type { signature } from 'ooxml-core/opc';
 type PackageSigner = signature.PackageSigner;
-import type { DocumentModel } from 'docx-core';
+import type { DocumentModel, DocxLoadLimits } from 'docx-core';
 import type { CloudFileProvider, CloudOpenedFile, DocumentStorage } from 'ooxml-core/embedding';
 import {
 	sameHostFonts,
@@ -107,6 +107,8 @@ export interface EditorProps {
 	 * new array of the same entries is not a change. `null` or omitted registers none.
 	 */
 	fonts?: HostFontsOption | undefined;
+	/** Package limits for subsequent DOCX loads. */
+	limits?: DocxLoadLimits | undefined;
 	/**
 	 * Host customisation (`WordCustomization`): `capabilities`, `backstage.extraPages` and
 	 * `contextMenu.extraCommands`. Forwarded when the object changes, so keep it stable (memoise
@@ -189,6 +191,7 @@ export const EDITOR_PROP_KEYS = [
 	'buildingBlocksStore',
 	'documentSigner',
 	'fonts',
+	'limits',
 	'customization',
 ] as const satisfies readonly (keyof EditorProps)[];
 export type EditorPropKey = (typeof EDITOR_PROP_KEYS)[number];
@@ -292,6 +295,7 @@ export const EDITOR_CONTRACT: BindingContract<
 		},
 		// Before the document: faces the host supplies are in the font set when it is laid out.
 		fonts: { forward: 'changed', fallback: null, same: sameHostFonts },
+		limits: { forward: 'changed' },
 		collaboration: { forward: 'changed', fallback: null, initial: null },
 		documentModel: { forward: 'manual' },
 	},

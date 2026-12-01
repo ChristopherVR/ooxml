@@ -375,7 +375,10 @@ export class DocxEditorElement extends DocxEditorApi {
 		try {
 			const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
 			// A PDF is converted to an editable document (loaded on demand), as Word opens one.
-			const parsing = isPdfBytes(bytes) ? openPdf(bytes) : loadDocument(input);
+			const { limits } = this;
+			const parsing = isPdfBytes(bytes)
+				? openPdf(bytes)
+				: loadDocument(input, limits === undefined ? {} : { limits });
 			// While it parses, the host's `fonts` finish loading, so they are in the page's font set
 			// before anything is measured, and then the file's other fonts start downloading (the
 			// webfont lookup counts the host's as installed).

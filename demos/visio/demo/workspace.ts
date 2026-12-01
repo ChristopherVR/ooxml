@@ -1,5 +1,5 @@
 import { compatibilityNotes, compatibilityText } from '../../../viewers/visio/src/index';
-import type { ViewerCallbacks } from 'ooxml-ui/visio';
+import type { ViewerCallbacks, ViewerProperties } from 'ooxml-ui/visio';
 import type { MountedViewer } from 'ooxml-ui/visio';
 import type { CloudFileProvider } from 'ooxml-core/embedding';
 import type { VisioDocument } from 'ooxml-core/visio';
@@ -20,6 +20,7 @@ export interface Workspace {
 	readonly events: ViewerCallbacks;
 	/** The File > Open cloud places every demo binding passes as `fileProviders`. */
 	readonly fileProviders: readonly CloudFileProvider[];
+	readonly limits: ViewerProperties['limits'];
 	/** What the binding mounts with; `attach` replaces it with the editable sample package. */
 	readonly initialDocument: VisioDocument;
 	/**
@@ -37,6 +38,8 @@ export interface Workspace {
  */
 export function createWorkspace(doc: Document = document): Workspace {
 	const fileProviders = createDemoFileProviders();
+	const maxEntries = Number(new URL(doc.URL).searchParams.get('maxEntries'));
+	const limits = maxEntries > 0 ? { maxEntries } : undefined;
 	const get = <T extends HTMLElement>(id: string): T => doc.getElementById(id) as T;
 	const fileName = get('file-name'),
 		fileState = get('file-state'),
@@ -269,5 +272,5 @@ export function createWorkspace(doc: Document = document): Workspace {
 		});
 	}
 
-	return { events, fileProviders, initialDocument: demoDocument, attach };
+	return { events, fileProviders, limits, initialDocument: demoDocument, attach };
 }

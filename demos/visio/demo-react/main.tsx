@@ -20,6 +20,7 @@ function App({ workspace }: { workspace: Workspace }) {
 			ref={viewer}
 			document={workspace.initialDocument}
 			fileProviders={workspace.fileProviders}
+			limits={workspace.limits}
 			events={workspace.events}
 			aria-label="Visio diagram"
 		/>

@@ -16,8 +16,8 @@ if (worker)
 					? await loadVisio(request, { metafileConverter: convertVisioMetafile })
 					: await loadVisio(request.bytes, {
 							metafileConverter: convertVisioMetafile,
-							pages: request.pages,
-							documentCache,
+							...(request.pages && { pages: request.pages, documentCache }),
+							...(request.limits && { limits: request.limits }),
 						});
 			worker.postMessage({ ok: true, document });
 		} catch (cause) {

@@ -2,6 +2,8 @@
 
 All bindings mount `<docx-editor>` through the same `mountEditor` function. A property assignment is an external document replacement, not an edit event. `document-change` carries a `DocumentModel` directly; `document-error` carries an `Error`. Both events bubble across the shadow boundary.
 
+All bindings, including `mountEditorSurface`, accept `limits?: DocxLoadLimits`. For example, pass `limits: { maxInputBytes: 100 * 1024 * 1024 }` to allow DOCX packages up to 100 MiB instead of the default 50 MiB. Omitted fields retain their defaults. Updates apply to subsequent loads, including `load(bytes)` and File > Open. Set `<docx-editor>.limits` when using the element directly.
+
 React:
 
 ```tsx

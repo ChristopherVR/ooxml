@@ -27,6 +27,7 @@ describe('complete shared adapter contract', () => {
 			fileProviders: [],
 			customization: null,
 			fonts: null,
+			limits: { maxInputBytes: 64 * 1024 * 1024 },
 			events: { 'zoom-change': vi.fn() },
 		};
 		expect(Object.keys(viewerOptions(props)).sort()).toEqual([...propertyKeys, 'events'].sort());
@@ -99,6 +100,20 @@ describe('complete shared adapter contract', () => {
 });
 
 import { mountFrameworkViewer } from '../src/common';
+it('restores the default package limits when a host removes the prop', () => {
+	const viewer = mountFrameworkViewer(document.createElement('div'), {
+		limits: { maxInputBytes: 1 },
+	});
+	viewer.update({ limits: { maxInputBytes: 1024 } });
+	expect(current().update).toHaveBeenLastCalledWith({
+		events: {},
+		limits: { maxInputBytes: 1024 },
+	});
+	viewer.update({});
+	expect(current().update).toHaveBeenLastCalledWith({ events: {}, limits: undefined });
+	viewer.destroy();
+});
+
 it('native prop snapshots do not overwrite loaded documents or user zoom during unrelated updates', () => {
 	const a = { format: 'vsdx' as const, pages: [], diagnostics: [] };
 	const b = { format: 'vsdx' as const, pages: [], diagnostics: [] };
