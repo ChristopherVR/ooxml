@@ -18,7 +18,19 @@ import { DEFAULT_ZIP_LIMITS } from './zip-limits';
 
 const EMU_PER_INCH = 914_400;
 const MEDIA_PART_RE = /^(word|xl|ppt)\/media\/.+$/i;
-const RELS_PART_RE = /^(word|xl|ppt)\/(?:.+\/)?_rels\/.+\.rels$/i;
+
+function isRelsPart(path: string): boolean {
+	const lower = path.toLowerCase();
+	if (!lower.endsWith('.rels')) return false;
+	const slash = lower.indexOf('/');
+	if (slash < 0) return false;
+	const root = lower.slice(0, slash);
+	if (root !== 'word' && root !== 'xl' && root !== 'ppt') return false;
+	const relsIdx = lower.lastIndexOf('/_rels/');
+	if (relsIdx < slash) return false;
+	const fileName = lower.slice(relsIdx + '/_rels/'.length, -'.rels'.length);
+	return fileName.length > 0 && !fileName.includes('/');
+}
 
 export type PictureCompressionTargetPpi = 330 | 220 | 150 | 96 | number;
 
@@ -95,10 +107,14 @@ function parseSrcRect(block: string): readonly [number, number, number, number] 
 
 function parseExtentInches(block: string): { w: number; h: number } | undefined {
 	// Match wp:extent, xdr:ext, or a:ext cx="..." cy="..."
-	const m = /<(?:wp:extent|xdr:ext|a:ext)\b[^>]*\bcx="(\d+)"[^>]*\bcy="(\d+)"/.exec(block);
+	const m = /<(?:wp:extent|xdr:ext|a:ext)\b([^>]*)>/.exec(block);
 	if (!m) return undefined;
-	const cx = Number(m[1]);
-	const cy = Number(m[2]);
+	const attrs = m[1]!;
+	const cxMatch = /\bcx="(\d+)"/.exec(attrs);
+	const cyMatch = /\bcy="(\d+)"/.exec(attrs);
+	if (!cxMatch || !cyMatch) return undefined;
+	const cx = Number(cxMatch[1]);
+	const cy = Number(cyMatch[1]);
 	if (!(cx > 0 && cy > 0)) return undefined;
 	return { w: cx / EMU_PER_INCH, h: cy / EMU_PER_INCH };
 }
@@ -236,7 +252,7 @@ export async function compressPackagePictures(
 	const usages = new Map<string, MediaUsage>();
 
 	for (const relsPath of archive.order) {
-		if (!RELS_PART_RE.test(relsPath)) continue;
+		if (!isRelsPart(relsPath)) continue;
 		const owner = ownerPartOfRels(relsPath);
 		const xml = decoder.decode(readEntry(relsPath));
 		const parsed = parseRelationships(xml);
@@ -366,9 +382,11 @@ export async function compressPackagePictures(
 				if (!newTarget) continue;
 				const oldFile = oldTarget.slice(oldTarget.lastIndexOf('/') + 1);
 				const newFile = newTarget.slice(newTarget.lastIndexOf('/') + 1);
+				const escapedId = rId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+				const escapedOldFile = oldFile.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 				updatedXml = updatedXml.replace(
 					new RegExp(
-						`(<Relationship\\b[^>]*\\bId="${rId}"[^>]*\\bTarget="[^"]*?)${oldFile.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(")`,
+						`(<Relationship\\b[^>]*\\bId="${escapedId}"[^>]*\\bTarget="[^"]*?)${escapedOldFile}(")`,
 					),
 					`$1${newFile}$2`,
 				);

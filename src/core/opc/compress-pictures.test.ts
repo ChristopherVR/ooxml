@@ -174,4 +174,19 @@ describe('compressPackagePictures (#501)', () => {
 		expect(result.report.rewritten[0]?.newPartName).toBe('ppt/media/image1.jpg');
 		expect(result.report.rewritten[0]?.widthAfter).toBe(300);
 	});
+
+	it('scans part names with many repeated /_rels/ segments in linear time', async () => {
+		const enc = (s: string) => new TextEncoder().encode(s);
+		const repeated = `xl/_rels/${'a/_rels/'.repeat(600)}noext`;
+		const pkg = zipSync({
+			'[Content_Types].xml': enc(
+				`<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>`,
+			),
+			[repeated]: enc('ignored'),
+		});
+		const start = performance.now();
+		const result = await compressPackagePictures(pkg, { targetPpi: 150 });
+		expect(performance.now() - start).toBeLessThan(500);
+		expect(result.report.rewritten).toEqual([]);
+	});
 });

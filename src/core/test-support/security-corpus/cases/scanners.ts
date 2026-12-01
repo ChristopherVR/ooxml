@@ -5,6 +5,7 @@ import { autoCorrectTextInput } from '../../../docx/autocorrect';
 import { docx, p } from '../../../docx/test-support/compare-docs';
 import { loadDocx } from '../../../docx/parse';
 import { parseTransform } from '../../../pdf/write/pdf-svg-style';
+import { compressPackagePictures } from '../../../opc/compress-pictures';
 import { readDeclaredFonts } from '../../../opc/declared-fonts';
 import { PresentationBuilder } from '../../../pptx/core/builders/sdk';
 import { PptxHandler } from '../../../pptx/core/PptxHandler';
@@ -170,5 +171,21 @@ export const cases: readonly SecurityCase[] = [
 			};
 		},
 		expected: { kept: true },
+	},
+	{
+		name: 'package picture compression scans repeated /_rels/ part names in linear time',
+		limits: { ms: 1_500, heapMb: 128 },
+		async run() {
+			const repeated = `xl/_rels/${'a/_rels/'.repeat(800)}noext`;
+			const pkg = zipSync({
+				'[Content_Types].xml': strToU8(
+					'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
+				),
+				[repeated]: strToU8('ignored'),
+			});
+			const result = await compressPackagePictures(pkg, { targetPpi: 150 });
+			return { rewritten: result.report.rewritten.length };
+		},
+		expected: { rewritten: 0 },
 	},
 ];
