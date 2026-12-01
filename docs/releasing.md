@@ -117,7 +117,26 @@ There is no npm token anywhere. The `publish` job requests an OIDC token (`id-to
 
 ## Hand-written notes for a major release
 
-A coordinated major release, such as OOXML 2.0, keeps its notes in `.release-notes/<name>/`: an `overview.md` and one fragment per piece of work, each bullet naming the packages it affects. [`.release-notes/README.md`](../.release-notes/README.md) describes the format. The fragments are the source; a package's published section can be generated from them (below) or written by hand from them ([Hand-written changelog sections](#hand-written-changelog-sections)), which is how 2.0 ships.
+A coordinated major release, such as OOXML 2.0, keeps its notes under `docs/releases/<name>/notes/` alongside the release post `docs/releases/<name>.md` and its `showcase.json` and `assets/`: an `overview.md` (a few paragraphs of plain prose that open the notes of every package) and one `.md` fragment per piece of work (its filename is never shown to readers). The fragments are the source; a package's published section can be generated from them (below) or written by hand from them ([Hand-written changelog sections](#hand-written-changelog-sections)), which is how 2.0 ships.
+
+### Fragment format
+
+A fragment has `## <section>` headings and `- ` bullets, and nothing else. The sections are `Breaking`, `Migration`, `Security`, `Added`, `Changed`, `Fixed`, `Performance` and `Accessibility`, listed in that order. Start every bullet with the packages it affects, then a colon:
+
+```md
+## Breaking
+
+- `ooxml-core/teams`, `openteams-server` and OpenTeams viewers: a new 1:1 chat id is `dm-` and 32 hex digits.
+```
+
+Each name in the lead-in (separated by commas and `and`) is one of:
+
+- an npm name from `scripts/release-plan.mjs` in backticks, such as `` `pptx-viewer-core` ``;
+- a subpath of one in backticks, such as `` `ooxml-core/opc` ``, which counts for its package;
+- a group without backticks: `All packages`, `PowerPoint viewers` (includes `@christophervr/pptx-viewer`), `Word viewers`, `Excel viewers`, `Visio viewers`, `OpenTeams viewers` or `MCP packages`;
+- `Office suite`, for the hosted app and site (not on npm; reaches no package changelog).
+
+Write for package users in plain sentences: no internal work ids, no em dashes, and describe any security defect by its class rather than how to exploit it.
 
 When the planner gives a package a `major` bump and the package's changelog carries no section with these notes yet, `scripts/major-notes.mjs --plan release-plan.json` writes the package's share into the section git-cliff just wrote:
 
@@ -141,7 +160,7 @@ The overview.
 
 The sections follow in a fixed order (Breaking changes, Migration, Security, Added, Changed, Fixed, Performance, Accessibility), each holding only the bullets that name the package, a subpath of it or a group it belongs to. The git-cliff groups move under `### Commits`. `scripts/release-notes.mjs` gives the GitHub release body the same shape, and `scripts/viewer-changelogs.mjs` merges the notes into the viewer's dated section ahead of its commits. The comment marks the section, so a later major release of the same package leaves the notes out and running the step twice changes nothing.
 
-The step fails before anything is tagged when a bullet names no package or an unknown one, or a published package has no bullet. `node scripts/major-notes.mjs --check` and `bun run test:scripts` run the same check on every change to `.release-notes/`. `node scripts/major-notes.mjs --render <key>` prints one package's notes.
+The step fails before anything is tagged when a bullet names no package or an unknown one, or a published package has no bullet. `node scripts/major-notes.mjs --check` and `bun run test:scripts` run the same check on every change to `docs/releases/<name>/notes/`. `node scripts/major-notes.mjs --render <key> [name]` prints one package's notes.
 
 ### Hand-written changelog sections
 

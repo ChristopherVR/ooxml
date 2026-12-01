@@ -8,7 +8,7 @@
  * release-plan.json (core, ui).
  * Prints the release-body markdown to stdout.
  *
- * A major release with hand-written notes in `.release-notes/<name>/` gets the
+ * A major release with hand-written notes in `docs/releases/<name>/notes/` gets the
  * package's share of them above the commit list (see major-notes.mjs), the
  * same block the release workflow writes into its CHANGELOG.md. The commit
  * list comes from git-cliff,

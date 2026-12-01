@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The hand-written notes of a coordinated major release, read from `.release-notes/<name>/`.
+ * The hand-written notes of a coordinated major release, read from `docs/releases/<name>/notes/`.
  *
  * A release name (`2.0`) is not a package version: every package moves to its own next major.
  * The folder holds `overview.md`, a few paragraphs every package's notes start with, and one
@@ -24,7 +24,7 @@
  *   node scripts/major-notes.mjs --plan release-plan.json
  *   node scripts/major-notes.mjs --render <package key> [name]
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,7 +32,8 @@ import { pendingSection } from './crafted-changelogs.mjs';
 import { PACKAGES, presentPackages } from './release-plan.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-export const NOTES_DIR = '.release-notes';
+export const NOTES_DIR = 'docs/releases';
+export const NOTES_SUBDIR = 'notes';
 export const OVERVIEW = 'overview.md';
 
 /** Fragment section names, in the order a package's notes list them, and their headings there. */
@@ -83,7 +84,7 @@ function resolveItem(item, table, named) {
 }
 
 const HELP =
-	'start each bullet with the packages it affects and a colon, such as "- `ooxml-core`, PowerPoint viewers: ..." (see .release-notes/README.md)';
+	'start each bullet with the packages it affects and a colon, such as "- `ooxml-core`, PowerPoint viewers: ..." (see docs/releasing.md)';
 
 /** The entries and problems of one fragment. `file` is the path problems name. */
 export function parseFragment(text, file, table = PACKAGES) {
@@ -143,8 +144,8 @@ function readOptionalText(path) {
 
 /** The notes of release `name`: overview, entries and every problem, coverage included. */
 export function loadNotes(root, name, table = PACKAGES) {
-	const dir = join(root, NOTES_DIR, name);
-	const rel = `${NOTES_DIR}/${name}`;
+	const dir = join(root, NOTES_DIR, name, NOTES_SUBDIR);
+	const rel = `${NOTES_DIR}/${name}/${NOTES_SUBDIR}`;
 	const problems = [];
 	const overviewPath = join(dir, OVERVIEW);
 	const overview = readOptionalText(overviewPath).trim();
@@ -185,7 +186,7 @@ export function noteNames(root) {
 		throw error;
 	}
 	return entries
-		.filter((d) => d.isDirectory())
+		.filter((d) => d.isDirectory() && existsSync(join(dir, d.name, NOTES_SUBDIR)))
 		.map((d) => d.name)
 		.sort(natural);
 }

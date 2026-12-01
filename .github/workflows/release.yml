@@ -213,7 +213,7 @@ jobs:
             fi
           done
 
-      # A major release with hand-written notes in .release-notes/<name>/ gets each package's share
+      # A major release with hand-written notes in docs/releases/<name>/notes/ gets each package's share
       # of them above its git-cliff commit list. The step fails, before anything is tagged, when a
       # note names an unknown package or a published package has none. A hand-written section
       # already carries its notes and is left alone.

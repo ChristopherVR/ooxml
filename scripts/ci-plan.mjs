@@ -672,11 +672,11 @@ export function plan(changed, { full = false, testFiles, reference = false, reac
 	// src/core is the library, one folder per area; src/ui is ooxml-ui, a package of its own.
 	const src = live.filter((file) => file.startsWith('src/core/'));
 	const ui = live.some((file) => file.startsWith('src/ui/'));
-	// `.release-notes/` is checked by major-notes.test.mjs, so a note runs the script tests; so do
-	// the samples and the core areas their generators import, which samples.test.mjs checks.
+	// `docs/releases/<name>/notes/` is checked by major-notes.test.mjs, so a note runs the script
+	// tests; so do the samples and the core areas their generators import, which samples.test.mjs checks.
 	const scripts =
-		files.some((file) => CHANGELOG.test(file)) ||
-		live.some((file) => /^(scripts|\.github|site|samples|\.release-notes)\//.test(file)) ||
+		files.some((file) => CHANGELOG.test(file) || /^docs\/releases\/[^/]+\/notes\//.test(file)) ||
+		live.some((file) => /^(scripts|\.github|site|samples)\//.test(file)) ||
 		live.some((file) => SAMPLE_GENERATOR_CORE.test(file) && !isTestFile(file));
 	const mcp = live.some(
 		(file) => file.startsWith('mcp/') || file.startsWith('src/core/automation/'),

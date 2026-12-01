@@ -147,7 +147,7 @@ test('the release body is the section body, found before or after dating', () =>
 
 test('a pending section needs no major-notes insertion', () => {
 	const root = mkdtempSync(join(tmpdir(), 'crafted-notes-'));
-	mkdirSync(join(root, '.release-notes', '2.0'), { recursive: true });
+	mkdirSync(join(root, 'docs', 'releases', '2.0', 'notes'), { recursive: true });
 	const core = pkg('demo-core', '2.0.0', 'viewers/demo/packages/core');
 	assert.deepEqual(pendingNotes(root, core, crafted('demo-core', '2.0.0')), []);
 	const generated = [

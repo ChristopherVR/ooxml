@@ -98,17 +98,17 @@ test('a bullet with no lead-in, an unknown name or a stray line is a problem wit
 
 test('every published package needs an entry, and Office suite entries reach none', () => {
 	const root = repo({
-		'.release-notes/2.0/overview.md': 'One release.\n',
-		'.release-notes/2.0/A.md':
+		'docs/releases/2.0/notes/overview.md': 'One release.\n',
+		'docs/releases/2.0/notes/A.md':
 			'## Fixed\n\n- `ooxml-core`, PowerPoint viewers: one.\n- Office suite: two.\n',
 	});
 	assert.deepEqual(loadNotes(root, '2.0', TABLE).problems, [
-		'.release-notes/2.0: no entry names `ooxml-ui`; every published package needs one',
-		'.release-notes/2.0: no entry names `openteams-server`; every published package needs one',
+		'docs/releases/2.0/notes: no entry names `ooxml-ui`; every published package needs one',
+		'docs/releases/2.0/notes: no entry names `openteams-server`; every published package needs one',
 	]);
-	const empty = repo({ '.release-notes/2.0/A.md': '## Fixed\n\n- All packages: one.\n' });
+	const empty = repo({ 'docs/releases/2.0/notes/A.md': '## Fixed\n\n- All packages: one.\n' });
 	assert.deepEqual(loadNotes(empty, '2.0', TABLE).problems, [
-		'.release-notes/2.0/overview.md: missing or empty',
+		'docs/releases/2.0/notes/overview.md: missing or empty',
 	]);
 });
 
@@ -206,7 +206,7 @@ test('a release body keeps its heading and puts the notes above the commits', ()
 });
 
 test('only a major release carries the notes, and only until a changelog section has them', () => {
-	const root = repo({ '.release-notes/2.0/overview.md': 'One release.\n' });
+	const root = repo({ 'docs/releases/2.0/notes/overview.md': 'One release.\n' });
 	const pkg = { release: true, bump: 'major', version: '5.0.0' };
 	assert.deepEqual(pendingNotes(root, pkg, CHANGELOG), ['2.0']);
 	assert.deepEqual(pendingNotes(root, { ...pkg, bump: 'minor', version: '5.1.0' }, CHANGELOG), []);
