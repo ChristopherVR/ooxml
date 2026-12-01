@@ -67,7 +67,7 @@ export function cartesianSvg(
 ): string {
 	const out: string[] = [];
 	if (model.type === 'scatter' || model.type === 'bubble') {
-		scatter(model, area, out, size);
+		scatter(model, area, out, size, options);
 		return out.join('');
 	}
 	const frame = cartesianAxes(model, area, out, size, options);

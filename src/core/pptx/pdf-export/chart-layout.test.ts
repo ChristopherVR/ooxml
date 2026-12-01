@@ -13,6 +13,11 @@ async function chartGallery() {
 
 it('reserves the native print bands around automatic column and line charts', async () => {
 	const data = await chartGallery();
+	const trend = data.slides[1]?.elements.find((element) => element.type === 'chart')?.chartData
+		?.series[0]?.trendlines?.[0];
+	if (!trend) throw new Error('Expected the gallery line trendline');
+	trend.displayEq = true;
+	trend.displayRSq = true;
 	const { bytes } = await exportPptxPdf(data, { slides: [0, 1, 8, 9] });
 	const pdf = await openPdf(bytes);
 
@@ -20,7 +25,9 @@ it('reserves the native print bands around automatic column and line charts', as
 	// Left bands vary with tick labels, so the width checks allow standard-font substitution.
 	for (const [index, left] of [70.92, 70.92, 75.99, 83.14].entries()) {
 		const { rules } = await pdf.page(index);
-		const bottom = rules.find((rule) => rule.kind === 'line' && rule.y0 === rule.y1);
+		const bottom = rules.find(
+			(rule) => rule.kind === 'line' && rule.y0 === rule.y1 && rule.x1 - rule.x0 > 100,
+		);
 		expect(bottom).toBeDefined();
 		expect(Math.abs((bottom?.x0 ?? 0) - left)).toBeLessThan(4);
 		expect(Math.abs((bottom?.x1 ?? 0) - 664)).toBeLessThan(0.2);
@@ -28,8 +35,52 @@ it('reserves the native print bands around automatic column and line charts', as
 	}
 	const line = await pdf.page(1);
 	expect(line.spans.map(({ text }) => text)).toEqual(
-		expect.arrayContaining(['Revenue', 'Cost', 'Q1', 'Q2', 'Q3', 'Q4']),
+		expect.arrayContaining([
+			'Revenue',
+			'Cost',
+			'Q1',
+			'Q2',
+			'Q3',
+			'Q4',
+			'Linear (Revenue)',
+			'y = 7.4x + 40.5',
+			'R² = 0.7823',
+		]),
 	);
+});
+
+it('prints a scatter chart on numeric axes using the native print plot bands', async () => {
+	const { bytes } = await exportPptxPdf(await chartGallery(), { slides: [6] });
+	const page = await (await openPdf(bytes)).page(0);
+	expect(page.spans.map(({ text }) => text)).toEqual(
+		expect.arrayContaining(['0.5', '4.5', 'Revenue', 'Cost']),
+	);
+	const bottom = page.rules.find(
+		({ kind, x0, x1, y0, y1 }) => kind === 'line' && y0 === y1 && x1 - x0 > 100,
+	);
+	expect(Math.abs((bottom?.x0 ?? 0) - 70.92)).toBeLessThan(2);
+	expect(Math.abs((bottom?.x1 ?? 0) - 657.67)).toBeLessThan(2);
+	expect(Math.abs((bottom?.y0 ?? 0) - 310.87)).toBeLessThan(0.2);
+});
+
+it.each([
+	['t', 70.92, 664, 334.95],
+	['l', 129.28, 664, 334.95],
+	['r', 70.92, 605.64, 334.95],
+	['tr', 70.92, 605.64, 328.95],
+] as const)('reserves the native plot space for a %s legend', async (position, left, right, y) => {
+	const data = await chartGallery();
+	const chart = data.slides[0]?.elements.find((element) => element.type === 'chart')?.chartData;
+	if (!chart?.style) throw new Error('Expected the gallery column chart');
+	chart.style.legendPosition = position;
+	const { bytes } = await exportPptxPdf(data, { slides: [0] });
+	const page = await (await openPdf(bytes)).page(0);
+	const axis = page.rules.find(
+		({ kind, x0, x1, y0, y1 }) => kind === 'line' && y0 === y1 && x1 - x0 > 100,
+	);
+	expect(Math.abs((axis?.x0 ?? 0) - left)).toBeLessThan(2);
+	expect(Math.abs((axis?.x1 ?? 0) - right)).toBeLessThan(2);
+	expect(Math.abs((axis?.y0 ?? 0) - y)).toBeLessThan(0.2);
 });
 
 it('keeps the doughnut legend selectable and draws the slices as vector paths', async () => {

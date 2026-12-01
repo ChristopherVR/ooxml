@@ -49,9 +49,9 @@ it('writes inherited table font sizes and positions text inside the cell margins
 	const defaultCell = textByCell.get('Metric');
 	const overrideCell = textByCell.get('Target');
 	expect(defaultCell?.x).toBeCloseTo(547.2, 1);
-	expect(defaultCell?.y).toBeCloseTo(78, 1);
-	expect(overrideCell?.x).toBeCloseTo(666.75, 1);
-	expect(overrideCell?.y).toBeCloseTo(76.8, 1);
+	expect(defaultCell?.y).toBeCloseTo(79.8, 1);
+	expect(overrideCell?.x).toBeCloseTo(666.667, 1);
+	expect(overrideCell?.y).toBeCloseTo(78.9, 1);
 	expect(cells.map((text) => textByCell.get(text)?.fontSize)).toEqual([
 		18, 21, 18, 18, 18, 18, 18, 18, 18,
 	]);

@@ -100,6 +100,10 @@ export interface DiagramShapeView {
 	textInsetBottom?: number | undefined;
 	/** DiagramML text vertical anchor (`t`, `ctr`, or `b`). */
 	textVerticalAnchor?: string | undefined;
+	/** Authored paragraph alignment for a cached label (`l`, `ctr`, or `r`). */
+	textAlign?: string | undefined;
+	/** Authored wrapping mode (`none` or `square`). */
+	textWrap?: string | undefined;
 	/** Independent DiagramML text-frame geometry from `dsp:txXfrm`. */
 	textFrameX?: number | undefined;
 	textFrameY?: number | undefined;

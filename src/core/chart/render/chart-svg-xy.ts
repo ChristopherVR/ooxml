@@ -13,12 +13,15 @@ import type { ChartViewModel } from './chart-view';
 import { chartAreaRect, chartStroke, chartTextAttributes } from './chart-svg-appearance';
 import { pointLabels, type PointMark } from './chart-svg-labels';
 import { chartMarkerRadius, chartSeriesMarkerSvg } from './chart-svg-markers';
+import { powerpointPrintPlot } from './chart-svg-powerpoint-print';
+import { chartTextWidth, type ChartSvgOptions } from './chart-svg-text-metrics';
 
 export function scatter(
 	model: ChartViewModel,
 	area: Rect,
 	out: string[],
 	size?: ChartFrameSize,
+	options?: ChartSvgOptions,
 ): void {
 	const ys = model.valueAxis;
 	const xs = model.xAxis;
@@ -41,7 +44,34 @@ export function scatter(
 		w: Math.max(1, area.w - labelW - 8),
 		h: Math.max(1, area.h - Math.max(20, categorySize * 1.5)),
 	};
-	const plot = chartPlotRect(model, auto, area, size);
+	const printMetrics = options?.powerpointPrint;
+	const measure = { ...options, ...printMetrics };
+	const rightTick = model.axes?.category?.range.reverseOrder ? xs.ticks[0] : xs.ticks.at(-1);
+	const printPlot =
+		printMetrics &&
+		size &&
+		powerpointPrintPlot(model, {
+			frame: size,
+			top: area.y,
+			categoryFontSize: categorySize,
+			valueFontSize: valueSize,
+			valueLabelWidth: valueLabels
+				? Math.max(0, ...yLabels.map((label) => chartTextWidth(label, valueAttrs, measure)))
+				: undefined,
+			categoryLabels,
+			legendLabelWidth: Math.max(
+				0,
+				...model.series.map(({ name }) =>
+					chartTextWidth(name, chartTextAttributes(model, 'legend'), measure),
+				),
+			),
+			rightCategoryHalfWidth:
+				categoryLabels && rightTick !== undefined
+					? chartTextWidth(axisTickText(rightTick, model.axes?.category), categoryAttrs, measure) /
+						2
+					: 0,
+		});
+	const plot = printPlot || chartPlotRect(model, auto, area, size);
 	const bubble = model.type === 'bubble' ? model.bubble : undefined;
 	// One size scale for the whole chart, so bubbles stay comparable across series.
 	const biggest = maxBubbleSize(
@@ -81,10 +111,15 @@ export function scatter(
 	ys.ticks.forEach((t, i) => {
 		if (valueLabels)
 			out.push(
-				text(plot.x - 4, py(t) + valueSize * 0.3, yLabels[i] ?? '', {
-					anchor: 'end',
-					...valueAttrs,
-				}),
+				text(
+					plot.x - (printPlot ? valueSize * 0.92 : 4),
+					py(t) + valueSize * 0.3,
+					yLabels[i] ?? '',
+					{
+						anchor: 'end',
+						...valueAttrs,
+					},
+				),
 			);
 	});
 	for (const t of xs.ticks) {
@@ -92,10 +127,15 @@ export function scatter(
 			out.push(line(px(t), plot.y + plot.h, px(t), plot.y + plot.h + 3, xAxis.color, xAxis.width));
 		if (categoryLabels)
 			out.push(
-				text(px(t), plot.y + plot.h + categorySize + 3, axisTickText(t, model.axes?.category), {
-					anchor: 'middle',
-					...categoryAttrs,
-				}),
+				text(
+					px(t),
+					plot.y + plot.h + (printPlot ? categorySize * 1.58 : categorySize + 3),
+					axisTickText(t, model.axes?.category),
+					{
+						anchor: 'middle',
+						...categoryAttrs,
+					},
+				),
 			);
 	}
 	out.push(
@@ -148,5 +188,5 @@ export function scatter(
 			);
 		});
 	pointLabels(model, marks, out);
-	scatterAnalysis(model, px, py, out);
+	scatterAnalysis(model, px, py, out, printMetrics ? plot : undefined);
 }

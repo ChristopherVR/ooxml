@@ -150,16 +150,16 @@ it('maps the cropped source into the original picture frame', async () => {
 	expect(page.images).toHaveLength(1);
 	const image = page.images[0]!;
 	expect(image).toMatchObject({ pixelWidth: 200, pixelHeight: 120 });
-	expect(image.x).toBeCloseTo(-60.1875);
+	expect(image.x).toBeCloseTo(-60);
 	expect(image.y).toBeCloseTo(63.75);
-	expect(image.width).toBeCloseTo(999.375);
+	expect(image.width).toBeCloseTo(1000);
 	expect(image.height).toBeCloseTo(281.25);
 
 	const document = await PdfDocument.open(bytes);
 	const stream = await document.resolve(document.pages[0]?.dict.get('Contents'));
 	if (!(stream instanceof PdfStream)) throw new Error('Expected the exported page content stream');
 	const content = new TextDecoder().decode(await document.streamBytes(stream));
-	expect(content).toContain('0 0 533 300 re\nW n');
+	expect(content).toContain('0 0 533.333333 300 re\nW n');
 });
 
 it('reports unsafe or rejected picture paths and keeps the rest of the slide', async () => {

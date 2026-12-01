@@ -1,4 +1,5 @@
 import { pdfDataPictureResource, pdfPictureResource, type PdfImageResource } from '../../pdf/write';
+import { pictureLuminanceTransfer } from '../../drawingml/picture-effects';
 import { safeZipPath } from '../../opc/zip-headers';
 import type { PptxElement, PptxSlide } from '../core/types';
 
@@ -12,7 +13,7 @@ export function presentationPictures(
 	onUnsupportedBiLevel: () => void,
 ): (slide: PptxSlide) => Promise<PptxSlide> {
 	const paths = new Map<string, string | undefined>();
-	const biLevelPictures = new Map<string, Map<number, string>>();
+	const biLevelPictures = new Map<string, Map<string, string>>();
 	let resourceId = 0;
 	function register(resource: PdfImageResource): string {
 		// The SVG is an intermediate canvas. Supply the real bytes to its PDF painter.
@@ -38,19 +39,29 @@ export function presentationPictures(
 		}
 		return paths.get(path) ?? current;
 	}
-	function biLevelSource(href: string, threshold: number): string | undefined {
-		const variants = biLevelPictures.get(href) ?? new Map<number, string>();
-		const cached = variants.get(threshold);
+	async function biLevelSource(
+		href: string,
+		threshold: number,
+		brightness: number,
+		contrast: number,
+	): Promise<string | undefined> {
+		const variants = biLevelPictures.get(href) ?? new Map<string, string>();
+		const key = `${threshold}:${brightness}:${contrast}`;
+		const cached = variants.get(key);
 		if (cached) return cached;
-		const original = images.get(href) ?? pdfDataPictureResource(href);
+		const resource = images.get(href) ?? pdfDataPictureResource(href);
+		const original =
+			resource?.filter === 'DCTDecode'
+				? await (await import('./jpeg-picture')).decodePdfJpeg(resource)
+				: resource;
 		if (
 			!original ||
 			original.filter ||
 			original.data.length !== original.width * original.height * 3
 		)
 			return undefined;
-		const converted = register(biLevelPicture(original, threshold));
-		variants.set(threshold, converted);
+		const converted = register(biLevelPicture(original, threshold, brightness, contrast));
+		variants.set(key, converted);
 		biLevelPictures.set(href, variants);
 		return converted;
 	}
@@ -70,14 +81,19 @@ export function presentationPictures(
 				alphaModFixRawXml: _opacitySource,
 				grayscale: _grayscale,
 				grayscaleRawXml: _grayscaleSource,
+				lum,
 				...other
 			} = effects;
 			// Any other effect may change the samples before or after the threshold.
 			// Grayscale is redundant: bi-level already reduces each sample to luminance.
 			const threshold = Math.max(0, Math.min(100, biLevel));
+			const brightness = (lum?.bright ?? 0) / 100;
+			const contrast = (lum?.contrast ?? 0) / 100;
 			const converted =
 				Object.values(other).every((value) => value === undefined) &&
-				biLevelSource(imageData, threshold);
+				Math.abs(brightness) <= 1 &&
+				Math.abs(contrast) <= 1 &&
+				(await biLevelSource(imageData, threshold, brightness, contrast));
 			if (converted)
 				return {
 					...element,
@@ -116,9 +132,20 @@ export function presentationPictures(
 	return async (slide) => ({ ...slide, elements: await prepare(slide.elements) });
 }
 
-function biLevelPicture(image: PdfImageResource, threshold: number): PdfImageResource {
+function biLevelPicture(
+	image: PdfImageResource,
+	threshold: number,
+	brightness: number,
+	contrast: number,
+): PdfImageResource {
 	const data = new Uint8Array(image.width * image.height);
 	const cutoff = (threshold * 255) / 100;
+	// PowerPoint changes the brightness of the thresholded pixels regardless
+	// of the order of a:lum and a:biLevel in the image part.
+	const { slope, intercept } = pictureLuminanceTransfer(brightness, contrast);
+	const sample = (value: number) => Math.floor(Math.max(0, Math.min(1, value)) * 255);
+	const low = sample(intercept);
+	const high = sample(slope + intercept);
 	for (let pixel = 0, offset = 0; pixel < data.length; pixel++, offset += 3) {
 		// PowerPoint thresholds gamma-encoded luminance: at 25% pure red
 		// is black, while at 65% pure green is still white.
@@ -127,7 +154,7 @@ function biLevelPicture(image: PdfImageResource, threshold: number): PdfImageRes
 				7152 * image.data[offset + 1]! +
 				722 * image.data[offset + 2]!) /
 			10000;
-		data[pixel] = luminance >= cutoff ? 255 : 0;
+		data[pixel] = luminance >= cutoff ? high : low;
 	}
 	return { ...image, colorSpace: 'DeviceGray', data };
 }

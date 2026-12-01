@@ -6,7 +6,7 @@ import { chartErrorBarAmount } from '../error-bar-amount';
 import { fitChartTrendline } from '../trendline-fit';
 import { barLayout } from './chart-svg-bars';
 import type { Frame } from './chart-svg-cartesian';
-import { esc, n } from './chart-svg-util';
+import { esc, n, text, type Rect } from './chart-svg-util';
 import type { ChartSeriesView, ChartViewModel } from './chart-view';
 import type { ChartErrorBarsView, ChartStrokeView } from './chart-view-analysis';
 
@@ -47,6 +47,7 @@ function trendlines(
 	ys: number[],
 	plane: Plane,
 	out: string[],
+	printPlot?: Rect,
 ): void {
 	for (const trendline of series.trendlines ?? []) {
 		const fit = fitChartTrendline(trendline.fit, xs, ys);
@@ -55,6 +56,22 @@ function trendlines(
 		out.push(
 			`<polyline points="${points}" fill="none" ${strokeAttributes(trendline.stroke)} data-chart-part="trendline" data-chart-series="${si}"/>`,
 		);
+		if (!printPlot || (!trendline.displayEquation && !trendline.displayRSquared)) continue;
+		const last = fit.points.at(-1)!;
+		const [x, y] = plane(last.x, last.y);
+		const end = Math.min(printPlot.x + printPlot.w - 4, x);
+		const top = Math.max(printPlot.y + 12, y - 4);
+		const style = { anchor: 'end' as const, size: 13.33 };
+		if (trendline.displayEquation && fit.equation) out.push(text(end, top, fit.equation, style));
+		if (trendline.displayRSquared)
+			out.push(
+				text(
+					end,
+					top + (trendline.displayEquation ? 16 : 0),
+					`R² = ${Number(fit.rSquared.toFixed(4))}`,
+					style,
+				),
+			);
 	}
 }
 
@@ -106,11 +123,12 @@ function seriesAnalysis(
 	barPlane: Plane,
 	categoryAxis: boolean,
 	out: string[],
+	printPlot?: Rect,
 ): void {
 	const points = plottedPoints(series, xOf);
 	const xs = points.map((p) => p.x);
 	const ys = points.map((p) => p.y);
-	trendlines(series, series.sourceIndex ?? si, xs, ys, plane, out);
+	trendlines(series, series.sourceIndex ?? si, xs, ys, plane, out, printPlot);
 	for (const bars of series.errorBars ?? []) {
 		// A category chart has no x error: its x axis is not a value axis.
 		if (categoryAxis && bars.direction === 'x') continue;
@@ -136,7 +154,16 @@ export function categoryAnalysis(model: ChartViewModel, frame: Frame, out: strin
 			const [px, py] = plane(x, y);
 			return model.horizontal ? [px, py + shift] : [px + shift, py];
 		};
-		seriesAnalysis(series, si, (i) => i + 1, plane, barPlane, true, out);
+		seriesAnalysis(
+			series,
+			si,
+			(i) => i + 1,
+			plane,
+			barPlane,
+			true,
+			out,
+			frame.powerpointPrint ? frame.plot : undefined,
+		);
 	});
 }
 
@@ -146,10 +173,20 @@ export function scatterAnalysis(
 	px: (x: number) => number,
 	py: (y: number) => number,
 	out: string[],
+	printPlot?: Rect,
 ): void {
 	const plane: Plane = (x, y) => [px(x), py(y)];
 	model.series.forEach((series, si) => {
 		if (!series.trendlines && !series.errorBars) return;
-		seriesAnalysis(series, si, (i) => series.xValues?.[i] ?? null, plane, plane, false, out);
+		seriesAnalysis(
+			series,
+			si,
+			(i) => series.xValues?.[i] ?? null,
+			plane,
+			plane,
+			false,
+			out,
+			printPlot,
+		);
 	});
 }

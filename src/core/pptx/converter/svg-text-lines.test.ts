@@ -1,6 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SvgExporter } from './SvgExporter';
-import { svgTextBaselines, svgTextLines } from './svg-text-lines';
+import { fitSvgText, svgTextBaselines, svgTextLines } from './svg-text-lines';
+
+it('only shrinks normal autofit text enough to fit the body when the scale was not saved', () => {
+	const style = { fontSize: 20 };
+	const layout = (scale: number) =>
+		[[{ text: 'First', style }], [{ text: 'Second', style }]].map((line) =>
+			line.map((run) => ({ ...run, style: { fontSize: run.style.fontSize * scale } })),
+		);
+	const geometry = { boxHeight: 30, bodyStyle: undefined, defaultFontSize: 20, spacingScale: 1 };
+	expect(fitSvgText(geometry, layout)).toBeCloseTo(0.625, 2);
+	expect(fitSvgText({ ...geometry, boxHeight: 48 }, layout)).toBe(1);
+});
 
 describe('static SVG text wrapping', () => {
 	it('uses host font metrics and falls back when they are unavailable', () => {

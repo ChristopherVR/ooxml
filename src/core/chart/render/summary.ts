@@ -130,6 +130,8 @@ export interface ChartSummarySeries extends ChartMarkerSummary {
 /** A trendline of a summary series: its fit and its outline (`c:trendline/c:spPr/a:ln`). */
 export interface ChartSummaryTrendline extends ChartTrendlineFitOptions {
 	name?: string;
+	displayEquation?: boolean;
+	displayRSquared?: boolean;
 	line?: DrawingLine;
 }
 

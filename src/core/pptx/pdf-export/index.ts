@@ -13,7 +13,7 @@ import type { PptxData, PptxElement } from '../core/types';
 import { buildFieldSubstitutionContext } from '../core/utils/field-context';
 import { flattenElementsDeep } from '../core/utils/flatten-elements';
 import { substituteFieldText } from '../core/utils/text-field-substitution';
-import { presentationPictures, type PptxPdfImageLoader } from './pictures';
+import type { PptxPdfImageLoader } from './pictures';
 import type { PptxPdfLayout } from './page-layout';
 import { selectPptxPdfSlides, type PptxPdfSelection } from './selection';
 import { validatePptxPdfLayout, validatePptxPdfPageSize, writePptxPdfPages } from './write-pages';
@@ -45,7 +45,9 @@ export interface PptxPdfReport {
 function usesSharedChartPainter(element: PptxElement): boolean {
 	return (
 		element.type === 'chart' &&
-		['bar', 'line', 'area', 'pie', 'doughnut'].includes(element.chartData?.chartType ?? '')
+		['bar', 'line', 'area', 'pie', 'doughnut', 'scatter', 'bubble', 'radar'].includes(
+			element.chartData?.chartType ?? '',
+		)
 	);
 }
 
@@ -62,35 +64,35 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				(element) => !element.hidden && matches(element),
 			),
 		);
-	const [{ SvgExporter }, chartPainter, tableStyler, notesPainter, printFields] = await Promise.all(
-		[
+	const [{ SvgExporter }, chartPainter, tableStyler, notesPainter, printFields, pictures] =
+		await Promise.all([
 			import('../converter'),
 			hasElement(usesSharedChartPainter) ? import('./charts') : undefined,
 			hasElement((element) => element.type === 'table' && !!element.tableData?.tableStyleId)
 				? import('./table-style')
 				: undefined,
 			layout === 'notes' ? import('./notes-pages') : undefined,
-			layout !== 'slides' && (layout === 'notes' ? data.notesMaster : data.handoutMaster)
+			layout === 'notes' || (layout !== 'slides' && data.handoutMaster)
 				? import('./print-fields')
 				: undefined,
-		],
-	);
-	const fonts = staticPdfFonts(options);
-	const notes = new Set<string>();
-	const omitted = new Map<string, PptxPdfReport['omitted'][number]>();
-	const images = new Map<string, PdfImageResource>();
-	const preparePictures =
-		(options.loadImage ||
+			options.loadImage ||
 			hasElement(
 				(element) =>
 					(element.type === 'image' || element.type === 'picture') &&
 					Number.isFinite(element.imageEffects?.biLevel),
-			)) &&
-		presentationPictures(options.loadImage, images, () =>
-			notes.add(
-				'Bi-level picture conversion needs a PNG with no other effects except grayscale and fixed opacity.',
-			),
-		);
+			)
+				? import('./pictures')
+				: undefined,
+		]);
+	const fonts = staticPdfFonts(options);
+	const notes = new Set<string>();
+	const omitted = new Map<string, PptxPdfReport['omitted'][number]>();
+	const images = new Map<string, PdfImageResource>();
+	const preparePictures = pictures?.presentationPictures(options.loadImage, images, () =>
+		notes.add(
+			'Bi-level picture conversion skipped an unreadable image or an unsupported effect combination.',
+		),
+	);
 	const now = options.now ?? new Date();
 	const reportOmitted = (kind: string, reason: string, index: number) => {
 		const key = `${kind}\u0000${reason}`;
@@ -148,6 +150,8 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 			for (const child of descendantElements(svg)) {
 				if (child.getAttribute('data-pptx-element') === 'chart')
 					notes.add('Charts use the static renderer’s simplified plot and axes.');
+				if (child.hasAttribute('data-flat-smartart'))
+					notes.add('3-D SmartArt is drawn flat without its lighting or perspective.');
 			}
 			for (const href of collectSvgImages(svg)) {
 				if (images.has(href)) continue;

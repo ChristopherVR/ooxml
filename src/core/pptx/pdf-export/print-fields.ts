@@ -6,6 +6,7 @@ import {
 	type PdfVectorPage,
 } from '../../pdf/write';
 import { SvgExporter } from '../converter/index';
+import { formatDatePicture } from '../../text';
 import type { PptxData, PptxElement, PptxHeaderFooterFlags } from '../core/types';
 import { buildFieldSubstitutionContext } from '../core/utils/field-context';
 import { substituteFieldText } from '../core/utils/text-field-substitution';
@@ -52,10 +53,17 @@ export async function paintPptxPrintFields({
 	const masterElements = master?.elements ?? [];
 	// Notes pages opt into fields by carrying a corresponding local placeholder.
 	const source = isNotes ? (slide.notesShapes ?? []) : masterElements;
+	const hasNotesBody =
+		isNotes && source.some((shape) => shape.placeholderType?.toLowerCase() === 'body');
 	const elements: PptxElement[] = [];
 	for (const element of source) {
 		const role = element.placeholderType?.toLowerCase();
-		if (!role || !Object.hasOwn(fieldFlag, role) || element.hidden) continue;
+		if (element.hidden) continue;
+		if (!role) {
+			if (hasNotesBody && hasFrame(element)) elements.push(element);
+			continue;
+		}
+		if (!Object.hasOwn(fieldFlag, role)) continue;
 		const flag = fieldFlag[role as keyof typeof fieldFlag];
 		if (master?.headerFooter?.[flag] === false) continue;
 		if (element.type !== 'shape' && element.type !== 'text') continue;
@@ -113,8 +121,20 @@ export async function paintPptxPrintFields({
 			{
 				physicalTextSize: true,
 				measureText: (text, style) => staticPdfText(text, style, fonts).width,
-				fieldText: (segment) =>
-					substituteFieldText(segment.text, segment.fieldType, fields, segment.style.language),
+				fieldText: (segment) => {
+					// This field stores the last display value, rather than a fixed date.
+					// Keep the unambiguous ISO picture PowerPoint recorded on the master.
+					if (segment.fieldType?.toLowerCase() === 'datetimefigureout')
+						return /^\d{4}-\d{2}-\d{2}$/u.test(segment.text)
+							? formatDatePicture(now, 'yyyy-MM-dd')
+							: now.toLocaleDateString(segment.style.language);
+					return substituteFieldText(
+						segment.text,
+						segment.fieldType,
+						fields,
+						segment.style.language,
+					);
+				},
 			},
 		),
 	);

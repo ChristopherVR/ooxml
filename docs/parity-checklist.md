@@ -1304,10 +1304,16 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Headless notes and handouts paint authored print fields and keep commonly used
       speaker-note run styles. Headless SmartArt draws cached gradients and wraps authored
       label boxes when fonts are supplied. Rotated text links retain their transformed corners (#488).
-- [ ] **P2** Match PowerPoint's exact SmartArt colors and coordinates across styles, other
-      automatic chart layouts, font-specific text and table baselines, and exact text link
-      bounds. Add remaining rich notes features and notes-page overrides, and remaining
-      picture effects, including bi-level on JPEGs or with other color effects (#488).
+- [x] **P2** Headless PDF uses exact saved shape frames, uses Office font metrics for supported
+      slide and table text, and trims embedded-font link starts to the glyph ink. It updates
+      cached print dates, paints authored notes-page shapes, and respects local notes anchors.
+      Bi-level PNG and JPEG conversion supports grayscale and luminance adjustment (#488).
+- [x] **P2** Scatter, bubble and radar charts export through the shared painter. Supported automatic
+      plots reserve print space for top, side, and bottom legends. Authored equations and R-squared
+      labels can be selected in the PDF (#488).
+- [ ] **P2** Broad native fidelity: 3D SmartArt lighting and projection, remaining chart families,
+      chart-specific auto ranges and trendline label positioning, complex text and notes layout,
+      exact text link bounds, and more picture effect combinations (#488).
 
 ### Cloud storage integration
 

@@ -20,6 +20,9 @@ export interface ChartStrokeView {
 export interface ChartTrendlineView {
 	fit: ChartTrendlineFitOptions;
 	stroke: ChartStrokeView;
+	name?: string;
+	displayEquation?: boolean;
+	displayRSquared?: boolean;
 }
 
 export interface ChartErrorBarsView {
@@ -55,10 +58,20 @@ export function analysisView(
 	// A series without a plain paint (no fill, a gradient) gives its trendline the text grey.
 	const plain = seriesColor === 'none' || seriesColor.startsWith('url(') ? TEXT_COLOR : seriesColor;
 	const trendlines = (source.trendlines ?? []).flatMap((entry): ChartTrendlineView[] => {
-		const { name: _name, line, ...fit } = entry;
+		const { name, displayEquation, displayRSquared, line, ...fit } = entry;
 		const fallback = { color: plain, width: chartPointsToPixels(1.5), dash: 'sysDot' };
 		const stroke = strokeOf(line, fallback, resolve);
-		return stroke ? [{ fit, stroke }] : [];
+		return stroke
+			? [
+					{
+						fit,
+						stroke,
+						...(name !== undefined && { name }),
+						...(displayEquation && { displayEquation }),
+						...(displayRSquared && { displayRSquared }),
+					},
+				]
+			: [];
 	});
 	const errorBars = (source.errorBars ?? []).flatMap((entry): ChartErrorBarsView[] => {
 		const { direction, barType, noEndCap, line, ...amount } = entry;

@@ -16,6 +16,8 @@ function summaryTrendline(source: ChartTrendline): ChartSummaryTrendline | undef
 	if (source.backward !== undefined) out.backward = source.backward;
 	if (source.intercept !== undefined) out.intercept = source.intercept;
 	if (source.name !== undefined) out.name = source.name;
+	if (source.displayEquation) out.displayEquation = true;
+	if (source.displayRSquared) out.displayRSquared = true;
 	if (source.spPr?.line) out.line = source.spPr.line;
 	return out;
 }

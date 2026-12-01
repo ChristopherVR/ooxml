@@ -1,7 +1,6 @@
 import { drawingShapeFillOpacity, drawingShapeLabelColor } from '../../diagram/drawing-label-color';
 import { drawingShapeTextFrame } from '../../diagram/drawing-text-frame';
-import { buildChartGradientDef } from '../../drawingml/gradient-definition';
-import { chartGradientMarkup } from '../../drawingml/gradient-markup';
+import { buildChartGradientDef, chartGradientMarkup } from 'ooxml-core/drawingml';
 import { at } from '../../geometry/indexed';
 import { evaluatePresetShape } from '../../geometry/preset-shape-evaluator';
 import { officeFontVerticalMetrics } from '../../text/font-metrics/vertical-metrics';
@@ -258,7 +257,7 @@ function renderSmartArtLabel(
 	const descent = font && powerPointDescent(fontSize, font);
 	const baseline = powerPointBaseline(pitch, fontSize, descent);
 	const lines =
-		measureText && frame.authored
+		measureText && frame.authored && shape.textWrap !== 'none'
 			? wrapStyledRuns(
 					[{ text: shape.text }],
 					frame.width,
@@ -276,11 +275,12 @@ function renderSmartArtLabel(
 	const top =
 		frame.y +
 		(shape.textVerticalAnchor === 't' ? 0 : shape.textVerticalAnchor === 'b' ? room : room / 2);
-	const x = frame.x + frame.width / 2;
+	const anchor = shape.textAlign === 'l' ? 'start' : shape.textAlign === 'r' ? 'end' : 'middle';
+	const x = frame.x + (anchor === 'start' ? 0 : anchor === 'end' ? frame.width : frame.width / 2);
 	return lines
 		.map(
 			(line, index) =>
-				`<text x="${x}" y="${top + baseline + index * pitch}" text-anchor="middle" font-family="${esc(fontFamily)}" font-size="${fontSize}"${fontWeight}${fontStyle} fill="${esc(color)}">${esc(line)}</text>`,
+				`<text x="${x}" y="${top + baseline + index * pitch}" text-anchor="${anchor}" font-family="${esc(fontFamily)}" font-size="${fontSize}"${fontWeight}${fontStyle} fill="${esc(color)}">${esc(line)}</text>`,
 		)
 		.join('');
 }
@@ -298,6 +298,9 @@ export function renderSmartArtSvg(
 		: relayoutSmartArt(data, element.width, element.height);
 	if (shapes.length === 0) return null;
 	const chrome = data.chrome;
+	const flatProjection =
+		data.quickStyle?.scene3d ||
+		shapes.some((shape) => shape.scene3d || shape.shape3d || shape.text3d);
 	const background = chrome?.backgroundColor
 		? `<rect width="${element.width}" height="${element.height}" fill="${esc(chrome.backgroundColor)}" stroke="${esc(chrome.outlineColor ?? 'none')}" stroke-width="${chrome.outlineWidth ?? 0}" />`
 		: '';
@@ -313,7 +316,7 @@ export function renderSmartArtSvg(
 			),
 		)
 		.join('');
-	return `<g data-pptx-element="smartArt">${background}${drawing}</g>`;
+	return `<g data-pptx-element="smartArt"${flatProjection ? ' data-flat-smartart="true"' : ''}>${background}${drawing}</g>`;
 }
 
 function previewImage(

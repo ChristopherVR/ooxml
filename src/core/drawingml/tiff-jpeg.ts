@@ -1,4 +1,5 @@
 import type { DecodedRaster } from './raster-decode';
+import { decodeInspectedJpeg } from './jpeg-raster';
 import { inspectRasterImageStructure, RasterImageError, type ImageLimits } from './raster-image';
 import type { TiffPicture } from './tiff-picture';
 
@@ -33,8 +34,6 @@ function withTables(tables: Uint8Array | undefined, segment: Uint8Array): Uint8A
 }
 
 export async function decodeTiffJpeg(picture: TiffPicture, jpeg: TiffJpeg): Promise<DecodedRaster> {
-	const imported = await import('jpeg-js');
-	const decoder = ('default' in imported ? imported.default : imported) as typeof import('jpeg-js');
 	const { pixelWidth: width, pixelHeight: height } = picture;
 	const rgb = new Uint8Array(width * height * 3);
 	for (const [index, { encoded }] of picture.strips.entries()) {
@@ -51,20 +50,11 @@ export async function decodeTiffJpeg(picture: TiffPicture, jpeg: TiffJpeg): Prom
 			info.pixelHeight > jpeg.blockHeight
 		)
 			return invalidJpeg();
-		const pixels = decoder.decode(stream, {
-			useTArray: true,
-			formatAsRGBA: false,
-			colorTransform: picture.photometric === 6,
-			tolerantDecoding: false,
-			maxResolutionInMP: Math.ceil((info.pixelWidth * info.pixelHeight) / 1_000_000),
-			maxMemoryUsageInMB: 256,
-		});
-		if (pixels.width !== info.pixelWidth || pixels.height !== info.pixelHeight)
-			return invalidJpeg();
+		const pixels = await decodeInspectedJpeg(stream, info, picture.photometric === 6);
 		const stride = pixels.width * 3;
 		for (let y = 0; y < rows; y++)
 			rgb.set(
-				pixels.data.subarray(y * stride, y * stride + columns * 3),
+				pixels.rgb.subarray(y * stride, y * stride + columns * 3),
 				((top + y) * width + left) * 3,
 			);
 	}

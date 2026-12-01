@@ -168,6 +168,8 @@ export interface DrawingShapeTextStyle {
 	textInsetRight?: number | undefined;
 	textInsetBottom?: number | undefined;
 	textVerticalAnchor?: string | undefined;
+	textAlign?: string | undefined;
+	textWrap?: string | undefined;
 }
 
 export function drawingTextEmuAttribute(
@@ -200,6 +202,7 @@ export function extractDrawingShapeTextStyle(
 	let lineHeightRatio: number | undefined;
 	let lineSpacingAfter: number | undefined;
 	let lineSpacingAfterRatio: number | undefined;
+	let textAlign: string | undefined;
 	if (!txBody) {
 		return { fontSize, fontColor };
 	}
@@ -211,6 +214,7 @@ export function extractDrawingShapeTextStyle(
 	const paragraphs = deps.getChildren(txBody, 'p');
 	for (const p of paragraphs) {
 		const paragraph = objectParagraphProperties(deps.getChild(p, 'pPr'));
+		textAlign ??= paragraph.align;
 		const line = paragraph.lineSpacing;
 		const after = paragraph.spaceAfter;
 		if (lineHeightRatio === undefined && line?.unit === 'percent' && line.value > 0) {
@@ -269,5 +273,7 @@ export function extractDrawingShapeTextStyle(
 		textInsetRight: inset(body.insetRightEmu),
 		textInsetBottom: inset(body.insetBottomEmu),
 		textVerticalAnchor: body.anchor,
+		...(textAlign && { textAlign }),
+		...(body.wrap && { textWrap: body.wrap }),
 	};
 }

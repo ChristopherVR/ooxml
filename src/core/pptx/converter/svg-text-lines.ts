@@ -2,7 +2,9 @@ import type { TextSegment, TextStyle } from '../core/types/text';
 import {
 	POWERPOINT_SINGLE_LINE_PITCH,
 	powerPointBaseline,
+	powerPointDescent,
 } from '../core/utils/powerpoint-baseline';
+import { officeFontVerticalMetrics } from '../../text/font-metrics/vertical-metrics';
 import {
 	DEFAULT_FONT_ADVANCE_TABLE,
 	FONT_ADVANCE_TABLES,
@@ -50,6 +52,7 @@ export function svgTextLines(
 interface SvgTextGeometry {
 	boxHeight: number;
 	defaultFontSize: number;
+	defaultFontFamily?: string;
 	bodyStyle: TextStyle | undefined;
 	spacingScale: number;
 }
@@ -59,8 +62,48 @@ export function svgTextBaselines(
 	lines: readonly TextSegment[][],
 	geometry: SvgTextGeometry,
 ): number[] {
-	const { bodyStyle, boxHeight, defaultFontSize, spacingScale } = geometry;
-	const pitches = lines.map((line) => {
+	const pitches = lineMetrics(lines, geometry);
+	const { bodyStyle, boxHeight } = geometry;
+	const textHeight = pitches.reduce((sum, { pitch }) => sum + pitch, 0);
+	const top = bodyStyle?.bodyInsetTop ?? 0;
+	const freeHeight = boxHeight - top - (bodyStyle?.bodyInsetBottom ?? 0) - textHeight;
+	let y = top;
+	if (bodyStyle?.vAlign === 'bottom') y += freeHeight;
+	if (bodyStyle?.vAlign === 'middle') y += freeHeight / 2;
+	return pitches.map(({ size, pitch, descent }) => {
+		const baseline = y + powerPointBaseline(pitch, size, descent);
+		y += pitch;
+		return baseline;
+	});
+}
+
+/** Fit a text body whose normal autofit has no saved font scale. */
+export function fitSvgText(
+	geometry: SvgTextGeometry,
+	layout: (scale: number) => TextSegment[][],
+): number {
+	const { boxHeight, bodyStyle, defaultFontSize } = geometry;
+	const room = boxHeight - (bodyStyle?.bodyInsetTop ?? 0) - (bodyStyle?.bodyInsetBottom ?? 0);
+	if (room <= 0) return 1;
+	const fits = (scale: number) =>
+		lineMetrics(layout(scale), {
+			...geometry,
+			defaultFontSize: defaultFontSize * scale,
+		}).reduce((height, { pitch }) => height + pitch, 0) <= room;
+	if (fits(1)) return 1;
+	let minimum = 0.1;
+	let maximum = 1;
+	for (let step = 0; step < 10; step++) {
+		const next = (minimum + maximum) / 2;
+		if (fits(next)) minimum = next;
+		else maximum = next;
+	}
+	return minimum;
+}
+
+function lineMetrics(lines: readonly TextSegment[][], geometry: SvgTextGeometry) {
+	const { bodyStyle, defaultFontFamily, defaultFontSize, spacingScale } = geometry;
+	return lines.map((line) => {
 		const size =
 			line.reduce(
 				(largest, { style }) => Math.max(largest, style.fontSize ?? defaultFontSize),
@@ -75,17 +118,14 @@ export function svgTextBaselines(
 			exactPoints !== undefined && Number.isFinite(exactPoints) && exactPoints > 0
 				? (Math.round(exactPoints) || exactPoints) * (96 / 72)
 				: size * POWERPOINT_SINGLE_LINE_PITCH * (Number.isFinite(ratio) && ratio > 0 ? ratio : 1);
-		return { size, pitch: pitch * spacingScale };
-	});
-	const textHeight = pitches.reduce((sum, { pitch }) => sum + pitch, 0);
-	const top = bodyStyle?.bodyInsetTop ?? 0;
-	const freeHeight = boxHeight - top - (bodyStyle?.bodyInsetBottom ?? 0) - textHeight;
-	let y = top;
-	if (bodyStyle?.vAlign === 'bottom') y += freeHeight;
-	if (bodyStyle?.vAlign === 'middle') y += freeHeight / 2;
-	return pitches.map(({ size, pitch }) => {
-		const baseline = y + powerPointBaseline(pitch, size);
-		y += pitch;
-		return baseline;
+		const family =
+			line.find(({ style }) => (style.fontSize ?? defaultFontSize) === size)?.style.fontFamily ??
+			defaultFontFamily;
+		const metrics = family ? officeFontVerticalMetrics(family) : undefined;
+		return {
+			size,
+			pitch: pitch * spacingScale,
+			descent: metrics ? powerPointDescent(size, metrics) : undefined,
+		};
 	});
 }

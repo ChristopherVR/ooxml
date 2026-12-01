@@ -8,7 +8,10 @@ import {
 	type ChartSvgOptions,
 } from './chart-svg-text-metrics';
 import { extentOf } from '../extent';
-import { resolveManualLayoutRect } from '../manual-layout';
+import { hasManualLayoutFields, resolveManualLayoutRect } from '../manual-layout';
+import { chartPointsToPixels } from './chart-appearance';
+import { strokeAttributes } from './chart-svg-analysis';
+import type { ChartStrokeView } from './chart-view-analysis';
 
 /** Keep the automatic reservation when a legend is moved; overlay releases it. */
 export function chartLegendSvg(
@@ -78,6 +81,68 @@ export function chartLegendSvg(
 interface LegendEntry {
 	label: string;
 	color: string;
+	stroke?: ChartStrokeView;
+}
+
+const TREND_NAMES = {
+	linear: 'Linear',
+	exponential: 'Exponential',
+	logarithmic: 'Logarithmic',
+	power: 'Power',
+	polynomial: 'Polynomial',
+	movingAvg: 'Moving Average',
+} as const;
+
+/** A single-line print legend, measured from the same font as the painted labels. */
+function printHorizontalLegend(
+	model: ChartViewModel,
+	area: Rect,
+	entries: readonly LegendEntry[],
+	out: string[],
+	options: ChartSvgOptions,
+	bounds: { box?: Rect },
+): boolean {
+	const measureText = options.powerpointPrint?.measureText;
+	if (
+		!['b', 't'].includes(model.legendPosition) ||
+		!measureText ||
+		hasManualLayoutFields(model.legendLayout)
+	)
+		return false;
+	const attrs = chartTextAttributes(model, 'legend');
+	const size = attrs.size ?? 10;
+	const key = Math.max(chartPointsToPixels(5.5), size / 2);
+	const labelGap = size * 0.23;
+	const entryGap = size * 0.83;
+	const widths = entries.map(({ label }) =>
+		chartTextWidth(label, attrs, { ...options, measureText }),
+	);
+	const width =
+		widths.reduce((total, labelWidth) => total + key + labelGap + labelWidth, 0) +
+		entryGap * (entries.length - 1);
+	const pad = chartPointsToPixels(2);
+	if (width + pad * 2 > area.w) return false;
+	let x = area.x + (area.w - width) / 2 + pad;
+	// The SVG chart area ends one inset inside the chart frame. Native print
+	// places the legend baseline about 12 pt above the physical frame edge.
+	const baseline =
+		model.legendPosition === 't'
+			? area.y + chartPointsToPixels(13.4)
+			: area.y + area.h - chartPointsToPixels(6);
+	const y = baseline - key - size * 0.04;
+	const box = { x: x - pad, y: y - pad, w: width + pad * 2, h: key + pad * 2 };
+	bounds.box = box;
+	out.push(chartAreaRect(model, 'legend', box));
+	entries.forEach(({ color, label, stroke }, index) => {
+		out.push(
+			stroke
+				? `<line x1="${x}" y1="${y + key / 2}" x2="${x + key}" y2="${y + key / 2}" ${strokeAttributes(stroke)}/>`
+				: rect(x, y, key, key, color),
+		);
+		out.push(text(x + key + labelGap, baseline, label, attrs));
+		x += key + labelGap + widths[index]! + entryGap;
+	});
+	return true;
 }
 
 function legendEntries(model: ChartViewModel): LegendEntry[] {
@@ -120,10 +185,24 @@ function automaticLegend(
 ): Rect {
 	const entries = legendEntries(model);
 	if (!model.showLegend || entries.length === 0) return area;
+	const printEntries = [
+		...entries,
+		...model.series.flatMap((series) =>
+			(series.trendlines ?? []).map(({ name, fit, stroke }) => ({
+				label: name ?? `${TREND_NAMES[fit.kind]} (${series.name})`,
+				color: stroke.color,
+				stroke,
+			})),
+		),
+	];
 	const pos = model.legendPosition;
 	const attrs = chartTextAttributes(model, 'legend')!;
 	const size = attrs.size ?? 10;
 	const rowH = Math.max(16, size * 1.4);
+	if (printHorizontalLegend(model, area, printEntries, out, options, bounds)) {
+		const reserve = rowH + 4;
+		return { ...area, y: area.y + (pos === 't' ? reserve : 0), h: area.h - reserve };
+	}
 	if (pos === 't' || pos === 'b') {
 		const widths = entries.map((e) =>
 			Math.min(chartTextWidth(e.label, attrs, options) + 20, area.w / 2),
@@ -154,6 +233,37 @@ function automaticLegend(
 		area.w * 0.35,
 		extentOf(entries.map((e) => chartTextWidth(e.label, attrs, options))).max + 22,
 	);
+	if (options.powerpointPrint?.measureText && !hasManualLayoutFields(model.legendLayout)) {
+		const metrics = { ...options, measureText: options.powerpointPrint.measureText };
+		const key = Math.max(chartPointsToPixels(5.5), size / 2);
+		const gap = size * 0.23;
+		const step = size * 1.8;
+		const widest = Math.max(...entries.map(({ label }) => chartTextWidth(label, attrs, metrics)));
+		const height = entries.length * step;
+		const x =
+			pos === 'l'
+				? area.x + chartPointsToPixels(5)
+				: area.x + area.w - widest - key - gap - chartPointsToPixels(3);
+		const baseline =
+			pos === 'tr'
+				? area.y + chartPointsToPixels(13.4)
+				: area.y + (area.h - height) / 2 + size * 1.25;
+		const box = { x, y: baseline - size, w: widest + key + gap, h: height };
+		if (box.w < area.w / 2 && height < area.h) {
+			bounds.box = box;
+			out.push(chartAreaRect(model, 'legend', box));
+			entries.forEach(({ label, color }, index) => {
+				const y = baseline + index * step;
+				out.push(rect(x, y - key - size * 0.04, key, key, color));
+				out.push(text(x + key + gap, y, label, attrs));
+			});
+			return {
+				...area,
+				x: area.x + (pos === 'l' ? width + 8 : 0),
+				w: area.w - width - 8,
+			};
+		}
+	}
 	const height = entries.length * rowH;
 	const x = pos === 'l' ? area.x + 4 : area.x + area.w - width;
 	const y0 = pos === 'tr' ? area.y + 4 : area.y + Math.max(0, (area.h - height) / 2);

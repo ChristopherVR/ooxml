@@ -104,20 +104,24 @@ function drawFlatSpans(
 	if (line.length) paint();
 }
 
-function linkVerticalBounds(run: Run): [ascent: number, descent: number] {
-	if (run.font.kind === 'standard') return [0.75 * run.size, 0.2 * run.size];
+function linkInkBounds(run: Run): [ascent: number, descent: number, left: number] {
+	if (run.font.kind === 'standard') return [0.75 * run.size, 0.2 * run.size, 0];
 	const font = run.font.font.font;
 	let top = 0;
 	let bottom = 0;
+	let left = 0;
+	let first = true;
 	for (const character of run.text) {
 		const outline = font.outline(font.glyphFor(character.codePointAt(0)!));
 		if (outline.byteLength < 10) continue;
 		const header = new DataView(outline.buffer, outline.byteOffset, 10);
+		if (first) left = header.getInt16(2);
+		first = false;
 		top = Math.max(top, header.getInt16(8));
 		bottom = Math.min(bottom, header.getInt16(4));
 	}
 	const scale = run.size / font.unitsPerEm;
-	return [(top || font.capHeight || font.ascent) * scale, -bottom * scale];
+	return [(top || font.capHeight || font.ascent) * scale, -bottom * scale, left * scale];
 }
 
 function drawRow(
@@ -200,10 +204,10 @@ function drawRow(
 		});
 		page.restore();
 		if (run.link && run.alpha > 0 && advance > 0) {
-			const [ascent, descent] = linkVerticalBounds(run);
+			const [ascent, descent, left] = linkInkBounds(run);
 			page.recordTextLink({
 				url: run.link,
-				rect: [x, baseline - ascent, x + advance, baseline + descent],
+				rect: [x + Math.min(left, advance / 2), baseline - ascent, x + advance, baseline + descent],
 			});
 		}
 		x += advance;

@@ -101,10 +101,27 @@ it('prints handout master fields once per sheet and resolves inherited notes pag
 		text: 'Printed header',
 	} as const;
 	const footer = { ...header, id: 'footer', placeholderType: 'ftr', text: 'Disabled footer' };
-	const elements = [{ ...pageNumber, textSegments: [...pageNumber.textSegments] }, header, footer];
+	const date = {
+		...header,
+		id: 'date',
+		placeholderType: 'dt',
+		x: 440,
+		text: '2020-01-01',
+		textSegments: [{ text: '2020-01-01', fieldType: 'datetimeFigureOut', style: {} }],
+	};
+	const elements = [
+		{ ...pageNumber, textSegments: [...pageNumber.textSegments] },
+		header,
+		footer,
+		date,
+	];
 	const slides = data.slides.map((slide) => ({
 		...slide,
-		notesShapes: [{ ...elements[0]!, x: 0, y: 0, width: 0, height: 0 }],
+		notesShapes: [
+			{ ...elements[0]!, x: 0, y: 0, width: 0, height: 0 },
+			...notesMaster.elements!,
+			{ ...header, id: 'artwork', placeholderType: undefined, y: 120, text: 'Notes artwork' },
+		],
 	}));
 	const deck: PptxData = {
 		...data,
@@ -117,13 +134,29 @@ it('prints handout master fields once per sheet and resolves inherited notes pag
 			headerFooter: { hasFooter: false },
 		},
 	};
-	const handouts = await exportPptxPdf(deck, { slides: [2, 3, 4], layout: { handouts: 2 } });
+	const handouts = await exportPptxPdf(deck, {
+		slides: [2, 3, 4],
+		layout: { handouts: 2 },
+		now: new Date(2026, 11, 1, 12),
+	});
 	const handoutPdf = await openPdf(handouts.bytes);
-	expect((await handoutPdf.page(0)).spans.map(({ text }) => text)).toEqual(['1', 'Printed header']);
-	expect((await handoutPdf.page(1)).spans.map(({ text }) => text)).toEqual(['2', 'Printed header']);
+	expect((await handoutPdf.page(0)).spans.map(({ text }) => text)).toEqual([
+		'1',
+		'Printed header',
+		'2026-12-01',
+	]);
+	expect((await handoutPdf.page(1)).spans.map(({ text }) => text)).toEqual([
+		'2',
+		'Printed header',
+		'2026-12-01',
+	]);
 	const notes = await exportPptxPdf(deck, { slides: [2], layout: 'notes' });
 	const notesPage = await (await openPdf(notes.bytes)).page(0);
-	expect(notesPage.spans.map(({ text }) => text)).toEqual(['12', 'Notes caption 3']);
+	expect(notesPage.spans.map(({ text }) => text)).toEqual([
+		'12',
+		'Notes artwork',
+		'Notes caption 3',
+	]);
 });
 
 it.each([

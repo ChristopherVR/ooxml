@@ -1,6 +1,7 @@
 import { PdfVectorPage, parseColor, staticPdfText, type PdfFontSet } from '../../pdf/write';
 import type { PptxNotesMaster, PptxSlide } from '../core/types';
 import { svgTextLines } from '../converter/svg-text-lines';
+import { svgBulletSegments } from '../converter/svg-bullet-markers';
 import { POWERPOINT_SINGLE_LINE_PITCH } from '../core/utils/powerpoint-baseline';
 import {
 	PDF_SLIDE_MARGIN,
@@ -83,22 +84,41 @@ export function paintPptxPdfNotes({
 				}))
 			: [{ text: notes, style: { bold: style.bold, italic: style.italic } }];
 	const lines = svgTextLines(
-		segments,
+		svgBulletSegments(segments),
 		width,
 		size,
 		style.family,
 		(text, font) => staticPdfText(text, font, fonts).width,
 	);
+	const layout = lines.map((line) => {
+		const paragraph = line[0]?.style;
+		const lineSize = line.reduce(
+			(largest, run) => Math.max(largest, run.style.fontSize ?? size),
+			size,
+		);
+		const exactPitch = paragraph?.lineSpacingExactPt;
+		const proportion = paragraph?.lineSpacing ?? 1;
+		const pitch =
+			exactPitch && exactPitch > 0
+				? exactPitch
+				: (frame ? lineSize * POWERPOINT_SINGLE_LINE_PITCH : Math.max(15, lineSize)) *
+					(Number.isFinite(proportion) && proportion > 0 ? proportion : 1);
+		return { line, lineSize, pitch };
+	});
 	let y = frame ? frame.y + top : slideBox.y + slideBox.height + 24 - size;
 	let lastBaseline = frame
 		? Math.min(frame.y + frame.height - bottom, page.height)
 		: page.height - PDF_SLIDE_MARGIN;
 	let sheet = page;
-	for (const line of lines) {
-		const lineSize = line.reduce(
-			(largest, run) => Math.max(largest, run.style.fontSize ?? size),
-			size,
+	const anchor = localStyle?.vAlign ?? textStyle?.vAlign;
+	if (frame && (anchor === 'middle' || anchor === 'bottom')) {
+		const room = Math.max(
+			0,
+			lastBaseline - y - layout.reduce((total, line) => total + line.pitch, 0),
 		);
+		y += anchor === 'bottom' ? room : room / 2;
+	}
+	for (const { line, lineSize, pitch } of layout) {
 		if (y + lineSize > lastBaseline) {
 			sheet = new PdfVectorPage(page.width, page.height);
 			sheet.concat([1, 0, 0, -1, 0, sheet.height]);
@@ -130,7 +150,7 @@ export function paintPptxPdfNotes({
 			cursor += run.text.width;
 			if (run.text.missingGlyphs) onMissingGlyphs();
 		}
-		y += frame ? lineSize * POWERPOINT_SINGLE_LINE_PITCH : Math.max(15, lineSize);
+		y += pitch;
 	}
 	return continuations;
 }

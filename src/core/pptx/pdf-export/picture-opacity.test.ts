@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
+import { encode } from 'jpeg-js';
 import { encodeBase64 } from '../../digest';
 import { decodePng } from '../../drawingml/raster-decode';
 import { encodePng } from '../../drawingml/raster-encode';
@@ -35,6 +36,45 @@ it('keeps fixed picture opacity and source alpha with or without other blip effe
 	if (!(stream instanceof PdfStream)) throw new Error('Expected page content');
 	const content = new TextDecoder().decode(await document.streamBytes(stream));
 	expect(content.match(/\/GS0 gs/gu)).toHaveLength(2);
+});
+
+it('decodes JPEGs for bi-level conversion and applies brightness to the two output tones', async () => {
+	const jpeg = encode(
+		{
+			width: 2,
+			height: 1,
+			data: Uint8Array.of(0, 0, 0, 255, 255, 255, 255, 255),
+		},
+		100,
+	).data;
+	const data: PptxData = {
+		width: 200,
+		height: 100,
+		slides: [
+			{
+				id: '1',
+				rId: 'rId1',
+				slideNumber: 1,
+				elements: [
+					{
+						type: 'picture',
+						id: 'jpeg',
+						x: 0,
+						y: 0,
+						width: 200,
+						height: 100,
+						imageData: `data:image/jpeg;base64,${encodeBase64(jpeg)}`,
+						imageEffects: { biLevel: 50, lum: { bright: 25 } },
+					},
+				],
+			},
+		],
+	};
+	const { bytes, report } = await exportPptxPdf(data);
+	expect(report.omitted).toEqual([]);
+	expect(report.notes).toEqual([]);
+	const page = await (await openPdf(bytes)).page(0, { images: true });
+	expect(decodePng(page.images[0]!.data!)?.rgb).toEqual(Uint8Array.of(63, 63, 63, 255, 255, 255));
 });
 
 it.each(['archive', 'inline'] as const)(

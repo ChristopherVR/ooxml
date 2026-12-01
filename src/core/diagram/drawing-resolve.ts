@@ -126,6 +126,8 @@ type TextView = Pick<
 	| 'textInsetRight'
 	| 'textInsetBottom'
 	| 'textVerticalAnchor'
+	| 'textAlign'
+	| 'textWrap'
 >;
 
 /** The text and the style of the first styled run, as the pptx cached-shape reader reports it. */
@@ -135,6 +137,9 @@ function resolveText(
 	emuPerPx: number,
 ): TextView {
 	const view: TextView = { text: body.paragraphs.map(drawingParagraphText).join('\n') };
+	const align = body.paragraphs.find((paragraph) => paragraph.properties?.align)?.properties?.align;
+	if (align) view.textAlign = align;
+	if (body.bodyProperties?.wrap) view.textWrap = body.bodyProperties.wrap;
 	for (const paragraph of body.paragraphs) {
 		const lineSpacing = paragraph.properties?.lineSpacing;
 		if (lineSpacing && lineSpacing.value > 0) {

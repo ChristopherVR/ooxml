@@ -111,6 +111,12 @@ export function cartesianAxes(
 				? Math.max(0, ...labels.map((label) => chartTextWidth(label, valueAttrs, printOptions)))
 				: undefined,
 			categoryLabels,
+			legendLabelWidth: Math.max(
+				0,
+				...model.series.map(({ name }) =>
+					chartTextWidth(name, chartTextAttributes(model, 'legend'), printOptions),
+				),
+			),
 			rightCategoryHalfWidth:
 				crossesOnCategory && categoryLabels
 					? chartTextWidth(rightCategory, categoryAttrs, printOptions) / 2

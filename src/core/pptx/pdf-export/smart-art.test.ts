@@ -81,3 +81,23 @@ it('shades cached SmartArt gradients as vector fills and uses their stops for la
 	expect(svg).toContain('>Discove</text>');
 	expect(svg).toContain('>r</text>');
 });
+
+it('reports 3-D SmartArt styling while keeping its labels selectable', async () => {
+	const source = await readFile(
+		new URL('../__tests__/fixtures/e2e/three-d-parity/three-d-smartart.pptx', import.meta.url),
+	);
+	const deck = await new PptxHandler().load(new Uint8Array(source).buffer);
+	const withDepth = deck.slides.findIndex((slide) =>
+		slide.elements.some(
+			(element) =>
+				element.type === 'smartArt' &&
+				element.smartArtData?.drawingShapes?.some(({ shape3d }) => shape3d),
+		),
+	);
+	expect(withDepth).toBeGreaterThanOrEqual(0);
+	const { bytes, report } = await exportPptxPdf(deck, { slides: [withDepth] });
+	expect(report.notes).toContain('3-D SmartArt is drawn flat without its lighting or perspective.');
+	expect((await (await openPdf(bytes)).page(0)).spans.some(({ text }) => text === 'Alpha')).toBe(
+		true,
+	);
+});

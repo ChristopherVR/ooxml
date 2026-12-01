@@ -10,7 +10,7 @@
 
 import type { ChartPptxElement, PptxElement } from '../core/types/elements';
 import type { PptxSlide, PptxData } from '../core/types/presentation';
-import type { TextSegment } from '../core/types/text';
+import type { TextSegment, TextStyle } from '../core/types/text';
 import { POWERPOINT_SINGLE_LINE_PITCH } from '../core/utils/powerpoint-baseline';
 import { wrapSvgImageCrop } from './svg-image-crop';
 import { buildImageEffectsFilter, splitImageEffectsOpacity } from './svg-image-effects';
@@ -18,7 +18,7 @@ import { svgBulletSegments } from './svg-bullet-markers';
 import { svgScriptSegments } from './svg-script-fonts';
 import { svgCapsSegments } from './svg-caps-text';
 import { svgSymbolSegments } from './svg-symbol-text';
-import { svgTextBaselines, svgTextLines, type SvgTextMeasurer } from './svg-text-lines';
+import { fitSvgText, svgTextBaselines, svgTextLines, type SvgTextMeasurer } from './svg-text-lines';
 import {
 	renderChartSvg,
 	renderContentPartSvg,
@@ -29,6 +29,8 @@ import {
 	renderZoomPreviewSvg,
 } from './svg-rich-elements';
 import { at } from '../../geometry/indexed';
+import { EMU_PER_PIXEL } from '../../units/constants';
+import { isXfrmEmuUnchanged } from '../core/utils/xfrm-emu-resolution';
 
 // ────────────────────────────────────────────────────────────────────
 // Public options
@@ -197,8 +199,7 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 			: el.textStyle;
 	const fontFamily = style?.fontFamily ?? defaults.defaultFontFamily;
 	const fitted = defaults.physicalTextSize && style?.autoFitMode === 'normal';
-	const fontScale = fitted ? (style.autoFitFontScale ?? 1) : 1;
-	const fontSize = (style?.fontSize ?? defaults.defaultFontSize) * fontScale;
+	const baseFontSize = style?.fontSize ?? defaults.defaultFontSize;
 	const color = style?.color ?? '#000000';
 	const align = style?.align ?? 'left';
 	const left = defaults.physicalTextSize ? (style?.bodyInsetLeft ?? 4) : 4;
@@ -211,35 +212,51 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 				)
 			: el.textSegments
 		: [{ text, style: style ?? {} }];
-	const lines = svgTextLines(
-		svgCapsSegments(
-			svgSymbolSegments(
-				svgBulletSegments(
-					svgScriptSegments(
-						fontScale === 1
-							? renderedSegments
-							: renderedSegments.map((segment) =>
-									segment.style.fontSize
-										? {
-												...segment,
-												style: { ...segment.style, fontSize: segment.style.fontSize * fontScale },
-											}
-										: segment,
-								),
-						style,
-						fontFamily,
+	const wrap = (fontScale: number) =>
+		svgTextLines(
+			svgCapsSegments(
+				svgSymbolSegments(
+					svgBulletSegments(
+						svgScriptSegments(
+							fontScale === 1
+								? renderedSegments
+								: renderedSegments.map((segment) =>
+										segment.style.fontSize
+											? {
+													...segment,
+													style: { ...segment.style, fontSize: segment.style.fontSize * fontScale },
+												}
+											: segment,
+									),
+							style,
+							fontFamily,
+						),
 					),
+					fontFamily,
+					defaults.defaultFontFamily,
 				),
-				fontFamily,
-				defaults.defaultFontFamily,
+				baseFontSize * fontScale,
 			),
-			fontSize,
-		),
-		style?.textWrap === 'none' ? Number.POSITIVE_INFINITY : Math.max(1, el.width - left - right),
-		fontSize,
-		fontFamily,
-		defaults.measureText,
-	);
+			style?.textWrap === 'none' ? Number.POSITIVE_INFINITY : Math.max(1, el.width - left - right),
+			baseFontSize * fontScale,
+			fontFamily,
+			defaults.measureText,
+		);
+	const fontScale = fitted
+		? (style.autoFitFontScale ??
+			fitSvgText(
+				{
+					boxHeight: el.height,
+					defaultFontSize: baseFontSize,
+					defaultFontFamily: fontFamily,
+					bodyStyle: style,
+					spacingScale,
+				},
+				wrap,
+			))
+		: 1;
+	const fontSize = baseFontSize * fontScale;
+	const lines = wrap(fontScale);
 
 	// Determine x anchor based on alignment
 	let textAnchor = 'start';
@@ -257,6 +274,7 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 			? svgTextBaselines(lines, {
 					boxHeight: el.height,
 					defaultFontSize: fontSize,
+					defaultFontFamily: fontFamily,
 					bodyStyle: style,
 					spacingScale,
 				})
@@ -274,12 +292,19 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 		);
 
 		for (const [index, line] of lines.entries()) {
+			const paragraph = line[0]?.style;
+			const lineX =
+				defaults.physicalTextSize && align === 'left'
+					? textX +
+						(paragraph?.paragraphMarginLeft ?? 0) +
+						(line[0]?.bulletInfo ? (paragraph?.paragraphIndent ?? 0) : 0)
+					: textX;
 			for (const [runIndex, seg] of line.entries()) {
 				const segStyle = seg.style;
 				const segAttrs: Record<string, string | number | undefined> = {};
 
 				if (runIndex === 0) {
-					segAttrs.x = textX;
+					segAttrs.x = lineX;
 					if (baselines) segAttrs.y = baselines[index];
 					else segAttrs.dy = (segStyle.fontSize ?? fontSize) * POWERPOINT_SINGLE_LINE_PITCH;
 				}
@@ -530,35 +555,44 @@ function renderTable(el: PptxElement, defaults: ReturnType<typeof resolveDefault
 				})} />`,
 			);
 
-			if (cell.text) {
-				let x = xOffset + 4;
-				let y = yOffset + h / 2;
-				let anchor: string | undefined;
-				let baseline = 'central';
-				if (defaults.physicalTextSize) {
-					// DrawingML's default cell margins are 0.1in horizontally and 0.05in vertically.
-					const left = xOffset + (cell.style?.marginLeft ?? 9.6);
-					const right = xOffset + cellWidth - (cell.style?.marginRight ?? 9.6);
-					const top = yOffset + (cell.style?.marginTop ?? 4.8);
-					const bottom = yOffset + h - (cell.style?.marginBottom ?? 4.8);
-					const align = cell.style?.align;
-					const vAlign = cell.style?.vAlign ?? 'top';
-					x = align === 'right' ? right : align === 'center' ? (left + right) / 2 : left;
-					y = vAlign === 'bottom' ? bottom : vAlign === 'middle' ? (top + bottom) / 2 : top;
-					anchor = align === 'right' ? 'end' : align === 'center' ? 'middle' : undefined;
-					baseline =
-						vAlign === 'bottom'
-							? 'text-after-edge'
-							: vAlign === 'middle'
-								? 'central'
-								: 'text-before-edge';
-				}
+			if (defaults.physicalTextSize && (cell.text || cell.textSegments?.length)) {
+				const style: TextStyle = {
+					fontSize,
+					fontFamily: cell.style?.fontFamily ?? defaults.defaultFontFamily,
+					color: textColor,
+					bold,
+					italic: cell.style?.italic,
+					align: cell.style?.align,
+					...(cell.style?.vAlign && { vAlign: cell.style.vAlign }),
+					bodyInsetLeft: cell.style?.marginLeft ?? 9.6,
+					bodyInsetRight: cell.style?.marginRight ?? 9.6,
+					bodyInsetTop: cell.style?.marginTop ?? 4.8,
+					bodyInsetBottom: cell.style?.marginBottom ?? 4.8,
+				};
+				const content = renderText(
+					{
+						type: 'text',
+						id: el.id,
+						x: 0,
+						y: 0,
+						width: cellWidth,
+						height: h,
+						text: cell.text,
+						textStyle: style,
+						textSegments: cell.textSegments?.map((segment) => ({
+							...segment,
+							style: { ...style, ...segment.style },
+						})),
+					},
+					defaults,
+				);
+				parts.push(`<g transform="translate(${xOffset} ${yOffset})">${content}</g>`);
+			} else if (cell.text) {
 				parts.push(
 					`<text${attrs({
-						x,
-						y,
-						'text-anchor': anchor,
-						'dominant-baseline': baseline,
+						x: xOffset + 4,
+						y: yOffset + h / 2,
+						'dominant-baseline': 'central',
 						'font-family': defaults.defaultFontFamily,
 						'font-size': fontSize,
 						fill: textColor,
@@ -652,6 +686,21 @@ function renderElement(
 		return '';
 	}
 
+	if (defaults.physicalTextSize && el.type !== 'group') {
+		const exact = (pixel: number, emu: number | undefined) =>
+			emu !== undefined &&
+			pixel === Math.round(pixel) &&
+			isXfrmEmuUnchanged(pixel, emu, EMU_PER_PIXEL)
+				? emu / EMU_PER_PIXEL
+				: pixel;
+		el = {
+			...el,
+			x: exact(el.x, el.xEmu),
+			y: exact(el.y, el.yEmu),
+			width: exact(el.width, el.widthEmu),
+			height: exact(el.height, el.heightEmu),
+		};
+	}
 	const transform = renderTransform(el);
 	const opacity = el.opacity;
 	let inner: string | null = '';
