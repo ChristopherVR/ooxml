@@ -81,18 +81,28 @@ export interface ResolvedDrawingColor {
 	unapplied: string[];
 }
 
+/**
+ * A colour name comes from the file, so a table is read by its own keys only: `constructor` or
+ * `__proto__` would otherwise answer an `Object.prototype` member. A host resolver is usually a
+ * closure over a plain object (`scheme[name]`) too, and no theme defines such a slot, so the host
+ * is never asked for one.
+ */
+const own = (table: Readonly<Record<string, string>>, name: string): string | undefined =>
+	Object.hasOwn(table, name) ? table[name] : undefined;
+const isObjectMemberName = (name: string): boolean => Object.hasOwn(Object.prototype, name);
+
 function baseHex(color: DrawingColor, theme: DrawingColorTheme | undefined): string | undefined {
 	switch (color.kind) {
 		case 'srgb':
 			return /^[0-9a-f]{6}$/i.test(color.value) ? `#${color.value.toUpperCase()}` : undefined;
 		case 'scheme':
-			return theme?.scheme(color.value);
+			return isObjectMemberName(color.value) ? undefined : theme?.scheme(color.value);
 		case 'system':
 			return color.fallback && /^[0-9a-f]{6}$/i.test(color.fallback)
 				? `#${color.fallback.toUpperCase()}`
-				: DRAWING_SYSTEM_COLORS[color.value];
+				: own(DRAWING_SYSTEM_COLORS, color.value);
 		case 'preset':
-			return DRAWING_PRESET_COLORS[color.value.toLowerCase()];
+			return own(DRAWING_PRESET_COLORS, color.value.toLowerCase());
 		case 'scrgb': {
 			const [r, g, b] = color.value.split(',').map((part) => parseDrawingFraction(part));
 			if (r === undefined || g === undefined || b === undefined) return undefined;

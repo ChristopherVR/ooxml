@@ -38,7 +38,8 @@ const SCHEME_INDEX: Record<string, number> = {
 function legacyColor(color: DrawingColor | undefined): Color | undefined {
 	if (color?.kind === 'srgb') return color.value ? { rgb: color.value.toUpperCase() } : undefined;
 	if (color?.kind === 'scheme') {
-		const index = SCHEME_INDEX[color.value];
+		// The name is the file's, so only the table's own keys count (`constructor` is no colour).
+		const index = Object.hasOwn(SCHEME_INDEX, color.value) ? SCHEME_INDEX[color.value] : undefined;
 		return index === undefined ? undefined : { theme: index };
 	}
 	return undefined;
