@@ -1,4 +1,5 @@
 import { checkImageDimensions, RasterImageError, type ImageLimits } from './raster-image';
+import type { DecodedRaster } from './raster-decode';
 import { encodePng } from './raster-encode';
 import { tiffLzw, tiffPackBits } from './tiff-compression';
 
@@ -17,7 +18,7 @@ export function hasTiffSignature(view: DataView): boolean {
 	return view.byteLength >= 4 && [0x49492a00, 0x4d4d002a].includes(view.getUint32(0));
 }
 
-function readTags(view: DataView): Map<number, number[]> {
+function readTags(view: DataView, firstImageOnly: boolean): Map<number, number[]> {
 	if (view.byteLength < 8) invalid('Truncated TIFF header.');
 	const little = view.getUint16(0) === 0x4949;
 	const word = (at: number) => view.getUint16(at, little);
@@ -27,7 +28,7 @@ function readTags(view: DataView): Map<number, number[]> {
 	const count = word(offset);
 	const end = offset + 2 + count * 12;
 	if (end + 4 > view.byteLength) invalid('Truncated TIFF directory.');
-	if (count > 256 || long(end) !== 0) unsupported();
+	if (count > 256 || (!firstImageOnly && long(end) !== 0)) unsupported();
 	const tags = new Map<number, number[]>();
 	for (let at = offset + 2; at < end; at += 12) {
 		const tag = word(at);
@@ -65,9 +66,13 @@ export interface TiffPicture {
 	compression: number;
 }
 
-/** Validate a single-strip-layout TIFF image and every compressed strip before decoding pixels. */
-export function inspectTiff(view: DataView, limits: ImageLimits): TiffPicture {
-	const tags = readTags(view);
+/** Validate a strip-based TIFF image and every compressed strip before decoding pixels. */
+export function inspectTiff(
+	view: DataView,
+	limits: ImageLimits,
+	{ firstImageOnly = false }: { firstImageOnly?: boolean } = {},
+): TiffPicture {
+	const tags = readTags(view, firstImageOnly);
 	const single = (tag: number, fallback = 0): number => {
 		const entry = tags.get(tag);
 		if (!entry) return fallback;
@@ -143,10 +148,11 @@ export function inspectTiff(view: DataView, limits: ImageLimits): TiffPicture {
 }
 
 /** Reuse PowerPoint's UTIF pixel conversion after decoding only validated strip data. */
-export async function tiffPictureToPng(picture: TiffPicture): Promise<Uint8Array> {
-	const { toRGBA8 } = await import('utif').catch(() => {
+export async function decodeTiffPicture(picture: TiffPicture): Promise<DecodedRaster> {
+	const imported = await import('utif').catch(() => {
 		throw new RasterImageError('unsupported-image', 'The TIFF preview decoder is unavailable.');
 	});
+	const decoder = ('default' in imported ? imported.default : imported) as typeof import('utif');
 	const { pixelWidth: width, pixelHeight: height, stride, samples } = picture;
 	const data = new Uint8Array(stride * height);
 	let at = 0;
@@ -160,7 +166,7 @@ export async function tiffPictureToPng(picture: TiffPicture): Promise<Uint8Array
 	if (picture.predictor === 2)
 		for (let row = 0; row < data.length; row += stride)
 			for (let i = row + samples; i < row + stride; i++) data[i] = data[i]! + data[i - samples]!;
-	const rgba = toRGBA8({
+	const rgba = decoder.toRGBA8({
 		width,
 		height,
 		data,
@@ -177,5 +183,10 @@ export async function tiffPictureToPng(picture: TiffPicture): Promise<Uint8Array
 			rgb[i * 3 + channel] = Math.min(255, Math.round(rgba[i * 4 + channel]! * factor));
 		if (alpha) alpha[i] = a;
 	}
+	return { width, height, rgb, ...(alpha ? { alpha } : {}) };
+}
+
+export async function tiffPictureToPng(picture: TiffPicture): Promise<Uint8Array> {
+	const { width, height, rgb, alpha } = await decodeTiffPicture(picture);
 	return encodePng(width, height, rgb, alpha);
 }

@@ -516,11 +516,12 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       large PNG and JPEG pictures within export bounds, and draws supported EMF images, including
       cached previews of linked OLE objects (#489, #490, #491).
 - [x] **P1** Word PDF export draws native footnote separator rules, Office Math as selectable
-      text and strokes, uncompressed 24/32-bit BMPs, baseline uncompressed TIFFs, and supported
-      WMF and EMF drawings (#516, #522, #523).
-- [ ] **P2** Word PDF export uses the host decoder for Adam7 PNGs, GIF and other BMP and TIFF
-      encodings. WMF and EMF replays with nonrectangular clips are omitted until their vector
-      replay preserves placement and clipping (#523, #524).
+      text and strokes, GIF first frames, uncompressed and RGB bitfield BMPs, supported
+      strip-based TIFFs (including LZW and PackBits), and supported WMF and EMF drawings.
+      Metafiles can fall back to raster when PDF cannot represent their SVG (#516, #522, #523).
+- [ ] **P2** Word PDF export uses the host decoder for Adam7 PNGs and other BMP and TIFF
+      encodings. WMF and EMF fidelity depends on the records supported by the converter
+      (#523, #524).
 - [x] **P2** Word PDF export reuses compressed scanlines for eligible large opaque 8-bit
       RGB and grayscale PNGs after validating the stream. Transparent and downsampled
       non-interlaced PNGs still decode to pixels (#515).

@@ -24,7 +24,7 @@ import { PdfVectorPage, type PdfImageResource } from '../../pdf/write/pdf-vector
 import { paintBlock } from './pdf-blocks';
 import type { DocxPdfHooks } from './pdf-hooks';
 import { blockPictures } from './pdf-objects';
-import type { DocxPdfPicture, DocxPdfPictures } from './pdf-pictures';
+import type { DecodedPicture, DocxPdfPicture, DocxPdfPictures } from './pdf-pictures';
 import type { DocxPdfReportBuilder } from './pdf-report';
 import type { DocxPdfText } from './pdf-text';
 import {
@@ -43,6 +43,14 @@ type DrawingSource = 'svg' | 'emf';
 
 const DATA_URL = /^data:([\w.+-]+\/[\w.+-]+)?((?:;[\w-]+=[^;,]*)*)(;base64)?,(.*)$/s;
 const PNG_IEND = [0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82];
+const METAFILE_OPTIONS = {
+	dpiScale: 1,
+	maxWidth: 2048,
+	maxHeight: 2048,
+	maxCanvasDimension: 2048,
+	maxRecords: 12_000,
+	timeoutMs: 1000,
+};
 
 /** GDI+ can pad PNG data in EMF records to four bytes after IEND. */
 function stripEmfPngPadding(bytes: Uint8Array, mime: string): Uint8Array {
@@ -110,18 +118,21 @@ export class DocxPdfDrawings {
 	}
 
 	/** Prepares a bounded EMF or WMF replay using the shared graphics converter. */
-	async prepareMetafile(partName: string, bytes: Uint8Array): Promise<boolean> {
-		if (bytes.byteLength < 18 || bytes.byteLength > 2 * 1024 * 1024) return false;
+	async prepareMetafile(
+		partName: string,
+		bytes: Uint8Array,
+	): Promise<'vector' | DecodedPicture | undefined> {
+		if (bytes.byteLength < 18 || bytes.byteLength > 2 * 1024 * 1024) return undefined;
 		const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 		const emf =
 			bytes.byteLength >= 88 &&
 			header.getUint32(0, true) === 1 &&
 			header.getUint32(40, true) === 0x464d4520;
 		if (emf) {
-			if (header.getUint32(52, true) > 12_000) return false;
+			if (header.getUint32(52, true) > METAFILE_OPTIONS.maxRecords) return undefined;
 		} else {
 			const offset = header.getUint32(0, true) === 0x9ac6cdd7 ? 22 : 0;
-			if (bytes.length < offset + 18) return false;
+			if (bytes.length < offset + 18) return undefined;
 			const type = header.getUint16(offset, true);
 			const version = header.getUint16(offset + 4, true);
 			const length = header.getUint32(offset + 6, true) * 2;
@@ -132,29 +143,30 @@ export class DocxPdfDrawings {
 				length < 18 ||
 				length > bytes.length - offset
 			)
-				return false;
+				return undefined;
 		}
 		try {
-			const { convertMetafileToSvg } = await import('emf-converter');
+			const { convertMetafileToSvg, convertMetafileToImageData } = await import('emf-converter');
 			const markup = await convertMetafileToSvg(bytes, {
-				dpiScale: 1,
-				maxWidth: 2048,
-				maxHeight: 2048,
-				maxCanvasDimension: 2048,
-				maxRecords: 12_000,
-				timeoutMs: 1000,
+				...METAFILE_OPTIONS,
 				includeSize: true,
 				exactRasterOps: false,
 				idPrefix: 'docx-emf-',
 			});
-			if (!markup || markup.length > 4 * 1024 * 1024) return false;
-			const prepared = await this.#parse(markup, 'emf');
-			if (typeof prepared === 'string') return false;
-			this.#metafiles.set(partName, prepared);
-			return true;
+			if (markup && markup.length <= 4 * 1024 * 1024) {
+				const prepared = await this.#parse(markup, 'emf');
+				if (typeof prepared !== 'string') {
+					this.#metafiles.set(partName, prepared);
+					return 'vector';
+				}
+			}
+			// The converter can paint things like hatch brushes that the PDF SVG writer cannot.
+			const raster = await convertMetafileToImageData(bytes, METAFILE_OPTIONS);
+			if (raster) return { width: raster.width, height: raster.height, rgba: raster.data };
 		} catch {
-			return false;
+			// Leave invalid, unsupported or over-budget input for the host decoder.
 		}
+		return undefined;
 	}
 
 	hasMetafile(partName: string): boolean {

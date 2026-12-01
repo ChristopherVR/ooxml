@@ -145,6 +145,50 @@ describe('exportDocxPdf graphics', () => {
 		expect(decoder).toHaveBeenCalledWith(gif, 'image/gif');
 	});
 
+	it('decodes the first GIF frame by signature when no host decoder is supplied', async () => {
+		const pictures = new DocxPdfPictures(undefined, undefined, new DocxPdfReportBuilder());
+		const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+		expect(await pictures.decode(gif, 'image/jpeg')).toMatchObject({ width: 1, height: 1 });
+	});
+
+	it('exports the first image of a mislabeled LZW-compressed TIFF', async () => {
+		// Two RGB pages written by Pillow. The first has two distinct pixels.
+		const tiff = Buffer.from(
+			'SUkqABIAAACABQPCgZDwjQEACgAAAQMAAQAAAAIAAAABAQMAAQAAAAEAAAACAQMAAwAAAJAAAAADAQMAAQAAAAUAAAAGAQMAAQAAAAIAAAARAQQAAQAAAAgAAAAVAQMAAQAAAAMAAAAWAQMAAQAAAAEAAAAXAQQAAQAAAAkAAAAcAQMAAQAAAAEAAACuAAAACAAIAAgAAAAAAAAAAAAAAElJKgAOAAAAgAAgUBAACgAAAQMAAQAAAAEAAAABAQMAAQAAAAEAAAACAQMAAwAAACwBAAADAQMAAQAAAAUAAAAGAQMAAQAAAAIAAAARAQQAAQAAAKgAAAAVAQMAAQAAAAMAAAAWAQMAAQAAAAEAAAAXAQQAAQAAAAUAAAAcAQMAAQAAAAEAAAAAAAAACAAIAAgAAAAAAAAAAAAAAAAAAAA=',
+			'base64',
+		);
+		const picture = `<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="width:20pt;height:10pt"><v:imagedata r:id="rId5"/></v:shape></w:pict></w:r></w:p>`;
+		const { model, media } = await docx(para('Body'), { header: picture, png: tiff });
+		const { bytes, report } = await exportDocxPdf(model, { measurer, media: media! });
+		expect(report.omitted).toEqual([]);
+		const pdf = inspect(bytes);
+		expect(pdf.content).toMatch(/\/Im\d+ Do/);
+		expect(pdf.images).toEqual([Buffer.of(20, 30, 40, 50, 60, 70)]);
+	});
+
+	it('rasterizes a WMF when its hatch brush needs an unsupported PDF SVG pattern', async () => {
+		// Placeable 20x20 WMF: create and select a red horizontal hatch brush, draw a rectangle.
+		const wmf = Buffer.from(
+			'183GmgAAAAAAABQAFABgAAAAAABxVwEACQAAAx4AAAABAAcAAAAAAAcAAAD8AgIA/wAAAAAABAAAAC0BAAAHAAAAGwQSABIAAgACAAMAAAAAAA==',
+			'base64',
+		);
+		const picture = `<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="width:20pt;height:20pt"><v:imagedata r:id="rId5"/></v:shape></w:pict></w:r></w:p>`;
+		const { model, media } = await docx(para('Body'), { header: picture, png: wmf });
+		// Use the headless renderer. jsdom's canvas and ImageData come from different implementations.
+		vi.stubGlobal('document', undefined);
+		vi.stubGlobal('DOMParser', undefined);
+		const { bytes, report } = await exportDocxPdf(model, { measurer, media: media! });
+		expect(report.omitted).toEqual([]);
+		const pdf = inspect(bytes);
+		expect(pdf.content).toMatch(/\/Im\d+ Do/);
+		expect(pdf.images[0]).toHaveLength(20 * 20 * 3);
+		expect(
+			pdf.images[0]?.some(
+				(value, i, rgb) => i % 3 === 0 && value === 255 && rgb[i + 1] === 0 && rgb[i + 2] === 0,
+			),
+		).toBe(true);
+	});
+
 	it('preserves a VML text box group in the source after adjacent text edits', async () => {
 		const { model, save } = await docx(
 			`<w:p><w:r><w:pict><v:group xmlns:v="urn:schemas-microsoft-com:vml" style="width:80pt;height:40pt" coordorigin="-100,200" coordsize="800,400"><v:rect style="position:absolute;left:0;top:240;width:600;height:320"><v:textbox><w:txbxContent>${para('Group box')}</w:txbxContent></v:textbox></v:rect></v:group></w:pict></w:r></w:p>`,

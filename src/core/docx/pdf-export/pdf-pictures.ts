@@ -1,11 +1,12 @@
 /**
  * Pictures for the Word PDF export: JPEG bytes go into the file as they are (no re-encoding,
- * original resolution). Eligible PNGs keep their compressed scanlines; non-interlaced PNGs
- * and baseline BMP/TIFF pictures decode into pixels. Metafiles and drawing shapes go
+ * original resolution). Eligible PNGs keep their compressed scanlines; other non-interlaced
+ * PNGs, GIF first frames and supported BMP/TIFF pictures decode into pixels. Metafiles and shapes go
  * through `pdf-drawings.ts`. Remaining pictures use the host decoder or are reported. DOM-free.
  */
 import { RASTER_IMAGE_LIMITS } from '../../drawingml/index';
-import { decodeBaselineTiff, decodeBmp } from '../../drawingml/windows-raster';
+import { decodeGifFirstFrame } from '../../drawingml/gif-decode';
+import { inspectRasterImageStructure } from '../../drawingml/raster-image';
 import { opaquePngStream } from '../../drawingml/png-stream';
 import type { LayoutObject } from '../layout/index';
 import { drawBlurredSilhouette } from '../../pdf/write/pdf-blur-mask';
@@ -112,13 +113,15 @@ export class DocxPdfPictures {
 			}
 			if (!picture.partName || this.#resources.has(picture.partName)) continue;
 			const bytes = this.#bytes(picture.partName);
-			const metafile = bytes && (await this.drawings?.prepareMetafile(picture.partName, bytes));
-			this.#resources.set(
-				picture.partName,
-				bytes && !metafile
-					? await this.decode(bytes, picture.contentType, !isWashout(picture.pictureFill))
-					: null,
-			);
+			let resource: PdfImageResource | null = null;
+			if (bytes) {
+				const metafile = await this.drawings?.prepareMetafile(picture.partName, bytes);
+				if (metafile !== 'vector')
+					resource =
+						(metafile && fromRgba(metafile)) ??
+						(await this.decode(bytes, picture.contentType, !isWashout(picture.pictureFill)));
+			}
+			this.#resources.set(picture.partName, resource);
 		}
 	}
 
@@ -142,11 +145,45 @@ export class DocxPdfPictures {
 		});
 		if (image) return image;
 		if (bytes.length <= RASTER_IMAGE_LIMITS.maxImageBytes) {
-			const raster = decodeBmp(bytes) ?? decodeBaselineTiff(bytes);
-			if (raster) return { width: raster.width, height: raster.height, data: raster.rgb };
+			if (bytes[0] === 0x42 && bytes[1] === 0x4d) {
+				const { decodeBmp } = await import('../../drawingml/bmp-inspection');
+				const raster = decodeBmp(bytes, RASTER_IMAGE_LIMITS);
+				if (raster) return { width: raster.width, height: raster.height, data: raster.rgb };
+			} else if (bytes[0] === bytes[1] && (bytes[0] === 0x49 || bytes[0] === 0x4d)) {
+				try {
+					const { decodeTiffPicture, hasTiffSignature, inspectTiff } =
+						await import('../../drawingml/tiff-picture');
+					const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+					if (hasTiffSignature(view)) {
+						const { width, height, rgb, alpha } = await decodeTiffPicture(
+							inspectTiff(view, RASTER_IMAGE_LIMITS, { firstImageOnly: true }),
+						);
+						return { width, height, data: rgb, ...(alpha ? { alpha: { data: alpha } } : {}) };
+					}
+				} catch {
+					// Unsupported TIFF layouts can still use the host decoder.
+				}
+			}
 		}
 		const decoded = await this.decoder?.(bytes, contentType);
-		return (decoded && fromRgba(decoded)) ?? null;
+		const resource = decoded && fromRgba(decoded);
+		if (resource) return resource;
+		if (
+			bytes.length <= RASTER_IMAGE_LIMITS.maxImageBytes &&
+			bytes[0] === 0x47 &&
+			bytes[1] === 0x49 &&
+			bytes[2] === 0x46
+		) {
+			try {
+				if (inspectRasterImageStructure(bytes, RASTER_IMAGE_LIMITS).mimeType === 'image/gif') {
+					const gif = decodeGifFirstFrame(bytes);
+					if (gif) return fromRgba(gif) ?? null;
+				}
+			} catch {
+				// Invalid or oversized GIF.
+			}
+		}
+		return null;
 	}
 
 	/** Draws a picture into the box at (x, y), cropped as the document crops it. */
