@@ -141,8 +141,29 @@
  * @module group-tight-rewrap-own-box
  */
 import { resolveRotatedResizeOffset } from '../../utils/rotated-resize-anchor';
-import { resolveXfrmEmu } from '../../utils/xfrm-emu-resolution';
+import { isXfrmEmuUnchanged } from '../../utils/xfrm-emu-resolution';
 import type { GroupChildSpaceOwner } from './group-xfrm-preservation';
+import { ancestorScaleOf, isOwnPlacementCaptured } from './group-xfrm-preservation';
+
+/**
+ * `resolveXfrmEmu` for a group's own extent when the groups
+ * above it scale it: `px` is the group's current width or height in the
+ * RENDER frame (`ext * ancestor scale`), `storedEmu` its immutable `a:ext`
+ * in its parent's child space. Returns the extent in the parent's child
+ * space: `storedEmu` verbatim while `px` still agrees with it, else the pixel
+ * value taken back out of the ancestor scale. `1` is `resolveXfrmEmu` itself.
+ */
+function resolveOwnExtEmu(
+	px: number,
+	storedEmu: number | undefined,
+	ancestorScale: number,
+	emuPerPx: number,
+): number {
+	if (storedEmu !== undefined && isXfrmEmuUnchanged(px, storedEmu * ancestorScale, emuPerPx)) {
+		return storedEmu;
+	}
+	return Math.round((px * emuPerPx) / (ancestorScale > 0 ? ancestorScale : 1));
+}
 
 /** A group's fully re-wrapped own box: its new `a:chOff`/`a:chExt` and `a:off`/`a:ext`, all in EMU. */
 export interface GroupTightRewrapOwnBox {
@@ -179,6 +200,20 @@ export interface GroupOwnBoxAnchor extends GroupChildSpaceOwner {
  * OLD (unrotated) `off`/`chOff`/scale, then rotated around the OLD center to
  * get the NEW center. At `rotation = 0` this reduces to `newOff = oldOff +
  * (newChOff - oldChOff) * scale`.
+ *
+ * `enclosing` is the child space of the group `owner` sits
+ * in; omit it for a top-level group. Two things follow from it:
+ *
+ *  - The scale the groups above apply to `owner`: a nested group's `.width` /
+ *    `.height` are in the render frame (`a:ext * ancestor scale`) while its
+ *    `widthEmu` / `heightEmu` and the box returned here are in its parent's
+ *    child space.
+ *  - Whether `owner.xEmu` / `yEmu` (its parsed `a:off`) is still the right
+ *    anchor. In a group with no captured child space (made in the editor) the
+ *    group is written into a fresh `chOff 0,0` space relative to that group's
+ *    origin, so the parsed slide-space `a:off` is stale; the current relative
+ *    position is then the anchor, and the self-resize anchor (which compares
+ *    against the parsed `a:off`) is skipped.
  */
 export function rewrapGroupOwnBox(
 	owner: GroupOwnBoxAnchor,
@@ -187,6 +222,7 @@ export function rewrapGroupOwnBox(
 		'chOffXEmu' | 'chOffYEmu' | 'chExtWidthEmu' | 'chExtHeightEmu'
 	>,
 	emuPerPx: number,
+	enclosing?: GroupChildSpaceOwner,
 ): Pick<GroupTightRewrapOwnBox, 'offXEmu' | 'offYEmu' | 'extWidthEmu' | 'extHeightEmu'> {
 	// The group's OWN raw captured EMU for POSITION, NEVER `resolveXfrmEmu`:
 	// a NESTED group's `.x`/`.y` are relative-to-its-immediate-parent
@@ -196,8 +232,12 @@ export function rewrapGroupOwnBox(
 	// top-left either way (COM ground truth: `a:off` unchanged, only `a:ext`
 	// changes), so the raw captured EMU is the right position anchor at any
 	// depth (px conversion is only a fallback for a fabricated group).
-	const oldOffXEmu = owner.xEmu ?? Math.round(owner.x * emuPerPx);
-	const oldOffYEmu = owner.yEmu ?? Math.round(owner.y * emuPerPx);
+	const ancestorScale = ancestorScaleOf(enclosing);
+	const placementCaptured = isOwnPlacementCaptured(enclosing);
+	const capturedXEmu = placementCaptured ? owner.xEmu : undefined;
+	const capturedYEmu = placementCaptured ? owner.yEmu : undefined;
+	const oldOffXEmu = capturedXEmu ?? Math.round(owner.x * emuPerPx);
+	const oldOffYEmu = capturedYEmu ?? Math.round(owner.y * emuPerPx);
 	// UNLIKE position, the group's own EXTENT legitimately changes when the
 	// group itself was resized directly in the SAME save as a child edit
 	// (`combined-order-a.pptx`, COM-measured): the tight re-wrap then uses
@@ -208,8 +248,13 @@ export function rewrapGroupOwnBox(
 	// safe here (unlike for position) because a group's own `.width`/
 	// `.height` are always in the SAME frame as its own `.widthEmu`/
 	// `.heightEmu` - just before vs. after a possible resize.
-	const oldExtWidthEmu = resolveXfrmEmu(owner.width, owner.widthEmu, emuPerPx);
-	const oldExtHeightEmu = resolveXfrmEmu(owner.height, owner.heightEmu, emuPerPx);
+	const oldExtWidthEmu = resolveOwnExtEmu(owner.width, owner.widthEmu, ancestorScale.x, emuPerPx);
+	const oldExtHeightEmu = resolveOwnExtEmu(
+		owner.height,
+		owner.heightEmu,
+		ancestorScale.y,
+		emuPerPx,
+	);
 	const oldChOffXEmu = owner.chOffXEmu ?? 0;
 	const oldChOffYEmu = owner.chOffYEmu ?? 0;
 	const oldChExtWidthEmu = owner.chExtWidthEmu ?? 0;
@@ -227,8 +272,8 @@ export function rewrapGroupOwnBox(
 	// unchanged from the pre-existing (COM-verified) unrotated behaviour.
 	const selfResizeAnchor = resolveRotatedResizeOffset({
 		rotationDeg: owner.rotation,
-		oldOffXEmu: owner.xEmu,
-		oldOffYEmu: owner.yEmu,
+		oldOffXEmu: capturedXEmu,
+		oldOffYEmu: capturedYEmu,
 		oldExtWidthEmu: owner.widthEmu,
 		oldExtHeightEmu: owner.heightEmu,
 		newExtWidthEmu: oldExtWidthEmu,

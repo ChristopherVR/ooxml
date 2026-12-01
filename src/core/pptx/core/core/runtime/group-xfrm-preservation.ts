@@ -79,10 +79,13 @@
  * it (see `PptxHandlerRuntimeGroupParsing.ts`'s "Convert children to
  * group-relative coordinates" step), a different frame than its own
  * immutable `widthEmu`/`heightEmu` (its OWN source `a:ext`) - but that
- * immutable extent is exactly what THIS module needs for computing ITS OWN
+ * immutable extent is what THIS module needs for computing ITS OWN
  * children's scale (see above: always the immutable source, never a
- * resolved "current" one), so no frame conversion is needed there at any
- * depth. The frame mismatch only affects resolving a NESTED group's OWN
+ * resolved "current" one), multiplied by the scale of every group above it
+ * ({@link childSpaceOwnerOf}): the members of a group
+ * inside a scaled group are stored under the product of the scales, and
+ * dividing by the nested group's own scale alone treated them as moved and
+ * wrote them back wrong. The frame mismatch also affects resolving a NESTED group's OWN
  * `a:off`/`a:ext` (its placement WITHIN its immediate parent): the ENCLOSING
  * group's own {@link invertChildIntoGroupSpace} call, treating the nested
  * group as one of its children, already inverts that parent's `chOff`/scale
@@ -150,6 +153,88 @@ export function hasCapturedChildSpace(group: GroupChildSpaceEmu): boolean {
 export interface GroupChildSpaceOwner extends GroupChildSpaceEmu {
 	readonly widthEmu?: number | undefined;
 	readonly heightEmu?: number | undefined;
+}
+
+/**
+ * The scale every ENCLOSING group above a nested group has
+ * already applied to the geometry stored below that nested group.
+ *
+ * `transformGroupChild` / `scaleElementSubtree` (`group-shape-geometry.ts`)
+ * scale a nested group's whole subtree by its parent's `ext / chExt`, and
+ * that group's own children by its own `ext / chExt` on top. So the members
+ * of a group at depth 2 are stored under the PRODUCT of its own scale and
+ * every ancestor's, while its immutable `widthEmu` / `heightEmu` is only its
+ * own `a:ext`. A helper that divides by `widthEmu / chExtWidthEmu` alone sees
+ * the members of a group inside a scaled group as moved and writes them back
+ * through the wrong scale. `1` on both axes (no scaled ancestor) changes
+ * nothing.
+ */
+export interface GroupAncestorScale {
+	readonly x: number;
+	readonly y: number;
+}
+
+/** No enclosing group, or only unscaled ones: every helper keeps its single-scale behaviour. */
+export const NO_ANCESTOR_SCALE: GroupAncestorScale = { x: 1, y: 1 };
+
+/**
+ * The owner a group's DIRECT children are inverted against: the group's
+ * captured child space with its own extent multiplied by the scale its
+ * ancestors already applied, so `ext / chExt` is the scale those children are
+ * really stored under. Returns `group` itself when no ancestor scales.
+ */
+export function childSpaceOwnerOf(
+	group: GroupChildSpaceOwner,
+	ancestorScale: GroupAncestorScale = NO_ANCESTOR_SCALE,
+): GroupChildSpaceOwner {
+	if (ancestorScale.x === 1 && ancestorScale.y === 1) {
+		return group;
+	}
+	return {
+		chOffXEmu: group.chOffXEmu,
+		chOffYEmu: group.chOffYEmu,
+		chExtWidthEmu: group.chExtWidthEmu,
+		chExtHeightEmu: group.chExtHeightEmu,
+		widthEmu: group.widthEmu === undefined ? undefined : group.widthEmu * ancestorScale.x,
+		heightEmu: group.heightEmu === undefined ? undefined : group.heightEmu * ancestorScale.y,
+	};
+}
+
+/**
+ * The scale the groups above a group put on its members, given the child
+ * space of the group it sits in (`undefined` for a top-level group).
+ */
+export function ancestorScaleOf(enclosing?: GroupChildSpaceOwner): GroupAncestorScale {
+	return enclosing ? ancestorScaleBelow(enclosing) : NO_ANCESTOR_SCALE;
+}
+
+/**
+ * Whether a group's captured `a:off` (`xEmu` / `yEmu`) is still in the frame
+ * its enclosing group gives it. A top-level group's is (the slide). A group
+ * inside a group with a captured child space keeps the frame it was parsed
+ * in. A group inside one WITHOUT a captured child space (made in the editor,
+ * or a degenerate parsed one) is written into a fresh `chOff 0,0` space
+ * relative to that group's origin, so its parsed `a:off` is stale and only
+ * its current relative position is valid.
+ */
+export function isOwnPlacementCaptured(enclosing?: GroupChildSpaceOwner): boolean {
+	return enclosing === undefined || hasCapturedChildSpace(enclosing);
+}
+
+/**
+ * The scale a group NESTED INSIDE `owner` has above it, i.e. what `owner`'s
+ * children are stored under (`ext / chExt`, the parse-time `scaleX` / `scaleY`
+ * of `readGroupTransform`). `owner` is a group's {@link childSpaceOwnerOf},
+ * so the scale of its own ancestors is already in it.
+ */
+export function ancestorScaleBelow(owner: GroupChildSpaceOwner): GroupAncestorScale {
+	if (!hasCapturedChildSpace(owner)) {
+		return NO_ANCESTOR_SCALE;
+	}
+	return {
+		x: (owner.widthEmu ?? 0) / owner.chExtWidthEmu!,
+		y: (owner.heightEmu ?? 0) / owner.chExtHeightEmu!,
+	};
 }
 
 /**
