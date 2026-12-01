@@ -19,7 +19,8 @@ export function parseRtf(bytes: Uint8Array): RtfGroup {
 	const source = chunks.join('');
 	const root: RtfGroup = { kind: 'group', items: [] };
 	const stack = [root];
-	const token = /[{}]|\\(?:([a-z]+)(-?\d+)? ?|'([0-9a-fA-F]{2})|([^\r\n]))|[^{}\\\r\n]+|[\r\n]+/gy;
+	const token =
+		/[{}]|\\(?:([a-zA-Z]+)(-?\d+)? ?|'([0-9a-fA-F]{2})|([^\r\n]))|[^{}\\\r\n]+|[\r\n]+/gy;
 	let count = 0;
 	for (let offset = 1; offset < source.length;) {
 		if (++count > 1_000_000) throw new Error('RTF contains too many tokens.');

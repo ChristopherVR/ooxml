@@ -34,6 +34,7 @@ const SKIP = new Set([
 	'themedata',
 	'colorschememapping',
 	'xmlnstbl',
+	'mmathPr',
 ]);
 const CHARACTERS = new Map([
 	['line', '\n'],

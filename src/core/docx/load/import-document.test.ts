@@ -14,6 +14,14 @@ const text = (paragraph: Block | undefined) =>
 	paragraph?.type === 'paragraph' ? paragraph.runs.map((run) => run.text).join('') : undefined;
 
 describe('RTF import', () => {
+	it('does not emit native Word math settings as document text', async () => {
+		const bytes = encoder.encode(
+			String.raw`{\rtf1\ansi{\mmathPr\mmathFont34\mbrkBin0\mdispDef1}Body\par}`,
+		);
+		const { model } = await loadDocument(bytes);
+		expect(model.blocks.map(text)).toEqual(['Body']);
+	});
+
 	it('imports RTF footnotes and endnotes as DOCX note stories', async () => {
 		const rtf = String.raw`{\rtf1\ansi Body{\super\chftn}{\footnote\pard\plain\chftn Footnote text}{\super\chftn}{\footnote\ftnalt\pard\plain\chftn Endnote text}\par}`;
 		const { model } = await loadDocument(encoder.encode(rtf));
