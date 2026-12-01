@@ -46,7 +46,11 @@ export function paintPptxPdfNotes({
 		body && (body.type === 'text' || body.type === 'shape') ? body.textStyle : undefined;
 	const localStyle =
 		local?.type === 'text' || local?.type === 'shape' ? local.textStyle : undefined;
-	const level = master?.notesStyle?.[0] ?? master?.notesStyle?.[-1];
+	const levelStyleFor = (lvl: number | undefined) =>
+		(lvl !== undefined ? master?.notesStyle?.[lvl] : undefined) ??
+		master?.notesStyle?.[0] ??
+		master?.notesStyle?.[-1];
+	const level = levelStyleFor(0);
 	const fontSize = level?.fontSize;
 	const size =
 		fontSize !== undefined && Number.isFinite(fontSize) && fontSize > 0
@@ -70,18 +74,41 @@ export function paintPptxPdfNotes({
 	const width = Math.max(1, frame ? frame.width - left - right : page.width - 2 * PDF_SLIDE_MARGIN);
 	const segments =
 		richNotes === notes.trim() && slide.notesSegments?.length
-			? slide.notesSegments.map((segment) => ({
-					...segment,
-					style: {
-						...segment.style,
-						fontSize:
-							segment.style.fontSize && segment.style.fontSize > 0
-								? segment.style.fontSize * POINTS_PER_PIXEL
-								: size,
-						bold: segment.style.bold ?? style.bold,
-						italic: segment.style.italic ?? style.italic,
-					},
-				}))
+			? slide.notesSegments.map((segment) => {
+					const segLevel = levelStyleFor(segment.paragraphLevel);
+					const segSize =
+						segment.style.fontSize && segment.style.fontSize > 0
+							? segment.style.fontSize * POINTS_PER_PIXEL
+							: segLevel?.fontSize && segLevel.fontSize > 0
+								? segLevel.fontSize * POINTS_PER_PIXEL
+								: size;
+					const segAlign =
+						segment.style.align ??
+						(segLevel?.alignment === 'left' ||
+						segLevel?.alignment === 'center' ||
+						segLevel?.alignment === 'right' ||
+						segLevel?.alignment === 'justify'
+							? segLevel.alignment
+							: undefined);
+					return {
+						...segment,
+						style: {
+							...segment.style,
+							fontFamily:
+								segment.style.fontFamily ??
+								segLevel?.resolvedFontFamily ??
+								segLevel?.fontFamily ??
+								style.family,
+							...(segment.style.color || segLevel?.color
+								? { color: segment.style.color ?? segLevel?.color }
+								: {}),
+							...(segAlign ? { align: segAlign } : {}),
+							fontSize: segSize,
+							bold: segment.style.bold ?? segLevel?.bold ?? style.bold,
+							italic: segment.style.italic ?? segLevel?.italic ?? style.italic,
+						},
+					};
+				})
 			: [{ text: notes, style: { bold: style.bold, italic: style.italic } }];
 	const lines = svgTextLines(
 		svgBulletSegments(segments),
@@ -137,16 +164,43 @@ export function paintPptxPdfNotes({
 				},
 				fonts,
 			),
+			size: run.style.fontSize ?? size,
+			underline: Boolean(run.style.underline),
+			strikethrough: Boolean(run.style.strikethrough),
 			color: parseColor(run.style.color) ?? color,
 		}));
 		const textWidth = runs.reduce((total, run) => total + run.text.width, 0);
-		const align = line[0]?.style.align ?? level?.alignment;
+		const paraStyle = line[0]?.style;
+		const align = paraStyle?.align ?? level?.alignment;
+		const marginLeft =
+			paraStyle?.paragraphMarginLeft !== undefined && Number.isFinite(paraStyle.paragraphMarginLeft)
+				? Math.max(0, paraStyle.paragraphMarginLeft * POINTS_PER_PIXEL)
+				: 0;
+		const availWidth = Math.max(1, width - marginLeft);
 		let cursor =
 			x +
-			(align === 'right' ? width - textWidth : align === 'center' ? (width - textWidth) / 2 : 0);
+			marginLeft +
+			(align === 'right'
+				? availWidth - textWidth
+				: align === 'center'
+					? (availWidth - textWidth) / 2
+					: 0);
+		const baseline = y + lineSize;
 		for (const run of runs) {
-			sheet.fillColor(run.color?.r ?? 0, run.color?.g ?? 0, run.color?.b ?? 0);
-			run.text.paint(sheet, cursor, y + lineSize);
+			const r = run.color?.r ?? 0;
+			const g = run.color?.g ?? 0;
+			const b = run.color?.b ?? 0;
+			sheet.fillColor(r, g, b);
+			run.text.paint(sheet, cursor, baseline);
+			const ruleThickness = Math.max(0.5, run.size * 0.06);
+			if (run.underline && run.text.width > 0) {
+				sheet.rect(cursor, baseline + run.size * 0.12, run.text.width, ruleThickness);
+				sheet.op('f');
+			}
+			if (run.strikethrough && run.text.width > 0) {
+				sheet.rect(cursor, baseline - run.size * 0.3, run.text.width, ruleThickness);
+				sheet.op('f');
+			}
 			cursor += run.text.width;
 			if (run.text.missingGlyphs) onMissingGlyphs();
 		}

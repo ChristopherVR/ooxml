@@ -273,3 +273,46 @@ it('uses notes page placeholder frames from the loaded package ahead of the mast
 		y: 379,
 	});
 });
+
+it('applies per-level notes master styles, paragraph margin, and underline/strikethrough in notes', async () => {
+	const data: PptxData = {
+		width: 960,
+		height: 540,
+		notesMaster: {
+			path: 'ppt/notesMasters/notesMaster1.xml',
+			notesStyle: {
+				0: { fontSize: 16, color: '#112233' },
+				1: { fontSize: 12, color: '#CC3300', italic: true },
+			},
+		},
+		slides: [
+			{
+				id: '1',
+				rId: 'rId1',
+				slideNumber: 1,
+				elements: [],
+				notes: 'Top note\nSub note',
+				notesSegments: [
+					{ text: 'Top note', paragraphLevel: 0, style: { underline: true } },
+					{ text: '\n', style: {} },
+					{
+						text: 'Sub note',
+						paragraphLevel: 1,
+						style: { paragraphMarginLeft: 32, strikethrough: true },
+					},
+				],
+			},
+		],
+	};
+	const { bytes } = await exportPptxPdf(data, { layout: 'notes' });
+	const page = await (await openPdf(bytes)).page(0);
+	const top = page.spans.find((span) => span.text === 'Top note');
+	const sub = page.spans.find((span) => span.text === 'Sub note');
+	expect(top).toBeDefined();
+	expect(sub).toBeDefined();
+	expect(sub!.x).toBeGreaterThan(top!.x);
+	expect(sub!.fontSize).toBeLessThan(top!.fontSize);
+	// Underline and strikethrough rules are drawn as filled horizontal bars
+	const bars = page.rules.filter((rule) => rule.filled && rule.x1 > rule.x0 && rule.y1 > rule.y0);
+	expect(bars.length).toBeGreaterThanOrEqual(2);
+});

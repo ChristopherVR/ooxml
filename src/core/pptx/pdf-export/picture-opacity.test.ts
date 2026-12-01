@@ -124,3 +124,66 @@ it.each(['archive', 'inline'] as const)(
 		expect(image.imageEffects.biLevel).toBe(50);
 	},
 );
+
+it('bakes grayscale, luminance, duotone, and color-change picture effects and reports unsupported combinations', async () => {
+	const png = new Uint8Array(encodePng(2, 1, Uint8Array.of(255, 0, 0, 0, 255, 0)));
+	const dataUrl = `data:image/png;base64,${encodeBase64(png)}`;
+	const slideOf = (imageEffects: Record<string, unknown>): PptxData => ({
+		width: 200,
+		height: 100,
+		slides: [
+			{
+				id: '1',
+				rId: 'rId1',
+				slideNumber: 1,
+				elements: [
+					{
+						type: 'picture',
+						id: 'p1',
+						x: 0,
+						y: 0,
+						width: 200,
+						height: 100,
+						imageData: dataUrl,
+						imageEffects,
+					},
+				],
+			},
+		],
+	});
+
+	// Standalone grayscale
+	const gray = await exportPptxPdf(slideOf({ grayscale: true }));
+	expect(gray.report.notes).toEqual([]);
+	const grayImg = decodePng(
+		(await (await openPdf(gray.bytes)).page(0, { images: true })).images[0]!.data!,
+	);
+	expect(grayImg?.rgb).toEqual(Uint8Array.of(54, 54, 54, 182, 182, 182));
+
+	// Duotone + fixed opacity
+	const duo = await exportPptxPdf(
+		slideOf({ duotone: { color1: '#000000', color2: '#0000FF' }, alphaModFix: 50 }),
+	);
+	expect(duo.report.notes).toEqual([]);
+	const duoImg = decodePng(
+		(await (await openPdf(duo.bytes)).page(0, { images: true })).images[0]!.data!,
+	);
+	expect(duoImg?.rgb[0]).toBe(0);
+	expect(duoImg?.rgb[2]).toBe(54);
+	expect(duoImg?.rgb[5]).toBe(182);
+	expect(new TextDecoder().decode(duo.bytes)).toContain('/ca 0.5');
+
+	// Color change to transparent
+	const clr = await exportPptxPdf(
+		slideOf({ clrChange: { clrFrom: '#FF0000', clrToTransparent: true } }),
+	);
+	expect(clr.report.notes).toEqual([]);
+	const clrImg = decodePng(
+		(await (await openPdf(clr.bytes)).page(0, { images: true })).images[0]!.data!,
+	);
+	expect(clrImg?.alpha).toEqual(Uint8Array.of(0, 255));
+
+	// Unsupported combination (grayscale + blur) still reports a note
+	const unsupported = await exportPptxPdf(slideOf({ grayscale: true, blur: { radius: 4 } }));
+	expect(unsupported.report.notes.length).toBeGreaterThan(0);
+});

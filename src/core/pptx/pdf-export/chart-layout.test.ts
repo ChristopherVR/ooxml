@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
 import { openPdf } from '../../pdf';
 import { PptxHandler } from '../index';
+import type { PptxData } from '../core/types';
 import { exportPptxPdf } from './index';
 
 async function chartGallery() {
@@ -138,4 +139,60 @@ it('retains an authored inner plot box in printed column charts', async () => {
 	expect(bottom?.x0).toBeCloseTo(171);
 	expect(bottom?.x1).toBeCloseTo(486);
 	expect(bottom?.y0).toBeCloseTo(249.75);
+});
+
+it('renders stock and 3D bar charts through the shared vector chart painter with selectable labels', async () => {
+	const data: PptxData = {
+		width: 960,
+		height: 540,
+		slides: [
+			{
+				id: '1',
+				rId: 'rId1',
+				slideNumber: 1,
+				elements: [
+					{
+						type: 'chart',
+						id: 'c1',
+						x: 40,
+						y: 40,
+						width: 400,
+						height: 300,
+						chartData: {
+							chartType: 'bar3D',
+							title: '3D Sales',
+							categories: ['Q1', 'Q2'],
+							series: [{ name: 'North', values: [10, 25] }],
+						},
+					},
+					{
+						type: 'chart',
+						id: 'c2',
+						x: 480,
+						y: 40,
+						width: 400,
+						height: 300,
+						chartData: {
+							chartType: 'stock',
+							title: 'Ticker',
+							categories: ['Mon', 'Tue'],
+							series: [
+								{ name: 'High', values: [120, 130] },
+								{ name: 'Low', values: [100, 110] },
+								{ name: 'Close', values: [115, 125] },
+							],
+						},
+					},
+				],
+			},
+		],
+	};
+	const { bytes, report } = await exportPptxPdf(data);
+	expect(report.omitted).toEqual([]);
+	const page = await (await openPdf(bytes)).page(0);
+	const text = page.spans.map((span) => span.text).join(' ');
+	expect(text).toContain('3D Sales');
+	expect(text).toContain('Ticker');
+	expect(text).toContain('Q1');
+	expect(text).toContain('Mon');
 });

@@ -50,9 +50,22 @@ export interface PptxPdfReport {
 function usesSharedChartPainter(element: PptxElement): boolean {
 	return (
 		element.type === 'chart' &&
-		['bar', 'line', 'area', 'pie', 'doughnut', 'scatter', 'bubble', 'radar'].includes(
-			element.chartData?.chartType ?? '',
-		)
+		[
+			'bar',
+			'bar3D',
+			'line',
+			'line3D',
+			'area',
+			'area3D',
+			'pie',
+			'pie3D',
+			'ofPie',
+			'doughnut',
+			'scatter',
+			'bubble',
+			'radar',
+			'stock',
+		].includes(element.chartData?.chartType ?? '')
 	);
 }
 
@@ -89,7 +102,14 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 			hasElement(
 				(element) =>
 					(element.type === 'image' || element.type === 'picture') &&
-					Number.isFinite(element.imageEffects?.biLevel),
+					Boolean(
+						element.imageEffects &&
+						(Number.isFinite(element.imageEffects.biLevel) ||
+							element.imageEffects.grayscale ||
+							element.imageEffects.lum ||
+							element.imageEffects.duotone ||
+							element.imageEffects.clrChange),
+					),
 			)
 				? import('./pictures')
 				: undefined,
@@ -102,7 +122,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 	let downsampledPictures = 0;
 	const preparePictures = pictures?.presentationPictures(options.loadImage, images, () =>
 		notes.add(
-			'Bi-level picture conversion skipped an unreadable image or an unsupported effect combination.',
+			'Picture effect conversion skipped an unreadable image or an unsupported effect combination.',
 		),
 	);
 	const now = options.now ?? new Date();

@@ -525,13 +525,14 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       cached previews of linked OLE objects (#489, #490, #491).
 - [x] **P1** Word PDF export draws native footnote separator rules, Office Math as selectable
       text and strokes, GIF first frames, uncompressed, bitfield, RLE4/RLE8 and
-      embedded-image BMPs, strip-based and tiled TIFFs (including separate colour planes
-      and LZW, PackBits, Deflate, CCITT fax and JPEG compression), and supported WMF and EMF
-      drawings. Metafiles use raster replay
+      embedded-image BMPs, strip-based and tiled TIFFs (including separate colour planes,
+      CMYK, grayscale with alpha, EXIF/TIFF orientations, and LZW, PackBits, Deflate,
+      CCITT fax, JPEG and old-style OJPEG table-reconstructed compression), and supported
+      WMF and EMF drawings. Metafiles use raster replay
       for flood fills and region inversion and can fall back to raster when PDF cannot
       represent their SVG (#516, #522, #523).
-- [ ] **P2** Word PDF export uses the host decoder for Adam7 PNGs and other BMP and TIFF
-      encodings, including old JPEG TIFF without a complete interchange JPEG stream.
+- [ ] **P2** Word PDF export uses the host decoder for Adam7 PNGs and remaining uncommon
+      BMP and TIFF encodings (such as floating-point or multi-strip non-baseline OJPEG).
       WMF and EMF fidelity depends on the converter's replay support. EMF
       `EMR_SETLAYOUT`, OpenGL and printer-driver escapes remain outside its GDI replay
       coverage (#523, #524).
@@ -1308,12 +1309,16 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       slide and table text, and trims embedded-font link starts to the glyph ink. It updates
       cached print dates, paints authored notes-page shapes, and respects local notes anchors.
       Bi-level PNG and JPEG conversion supports grayscale and luminance adjustment (#488).
-- [x] **P2** Scatter, bubble and radar charts export through the shared painter. Supported automatic
-      plots reserve print space for top, side, and bottom legends. Authored equations and R-squared
-      labels can be selected in the PDF (#488).
+- [x] **P2** Scatter, bubble, radar, stock, of-pie and 3D bar/line/area/pie charts export through
+      the shared painter. Supported automatic plots reserve print space for top, side, and bottom
+      legends. Authored equations and R-squared labels can be selected in the PDF (#488).
+- [x] **P2** Headless PDF picture export bakes grayscale, luminance, bi-level, duotone and
+      color-change (including transparent color) effects with fixed opacity into PNG and JPEG
+      images, and notes pages apply per-level master styles, paragraph left margins, and
+      underline/strikethrough run decorations (#488).
 - [ ] **P2** Broad native fidelity: 3D SmartArt lighting and projection, remaining chart families,
       chart-specific auto ranges and trendline label positioning, complex text and notes layout,
-      exact text link bounds, and more picture effect combinations (#488).
+      exact text link bounds, and remaining picture effects such as blur, HSL and artistic filters (#488).
 
 ### Cloud storage integration
 
