@@ -25,8 +25,9 @@ export interface Band {
 /**
  * Moves everything positioned on a sheet for a row or column insert/delete: cells, merges,
  * conditional-format and validation ranges, hyperlinks, comments, tables, drawing anchors, row and
- * column formats, the auto-filter, the freeze pane, the print area, and the page breaks, sparklines
- * and x14 extensions kept as XML. Formulas are rewritten separately (they live on every sheet).
+ * column formats, the auto-filter, the freeze pane, the print area, the ignored errors, and the page
+ * breaks, sparklines, x14 extensions, edit ranges, cell watches and smart tags kept as XML. Formulas
+ * are rewritten separately (they live on every sheet).
  */
 export function shiftSheetContent(sheet: Worksheet, shift: AxisShift, band?: Band): void {
 	assertInsertFits(sheet, shift, band);
@@ -42,6 +43,17 @@ export function shiftSheetContent(sheet: Worksheet, shift: AxisShift, band?: Ban
 	sheet.dataValidations = sheet.dataValidations
 		.map((dv) => ({ ...dv, ranges: dv.ranges.map(moveRange).filter((r): r is CellRange => !!r) }))
 		.filter((dv) => dv.ranges.length > 0);
+	// The Error Checking rules switched off for ranges move with their cells.
+	if (sheet.ignoredErrors) {
+		const moved = sheet.ignoredErrors
+			.map((rule) => ({
+				...rule,
+				ranges: rule.ranges.map(moveRange).filter((r): r is CellRange => !!r),
+			}))
+			.filter((rule) => rule.ranges.length > 0);
+		if (moved.length) sheet.ignoredErrors = moved;
+		else delete sheet.ignoredErrors;
+	}
 	sheet.hyperlinks = sheet.hyperlinks.flatMap((h) => {
 		const range = moveRange(h.range);
 		return range ? [{ ...h, range }] : [];

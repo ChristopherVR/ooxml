@@ -1,13 +1,13 @@
 // Shifts the references inside worksheet XML the model keeps verbatim (`Worksheet.preserved`):
 // manual page breaks and the Excel 2010 extension list (sparklines, x14 conditional formats and
-// data validations), so inserting or deleting rows and columns keeps them on the cells they
-// belong to.
+// data validations), the edit ranges ("Allow Edit Ranges"), cell watches and smart tags, so inserting
+// or deleting rows and columns keeps them on the cells they belong to.
 import type { CellRange } from '../address';
-import { formatRange } from '../address';
+import { formatRange, parseRange } from '../address';
 import type { Worksheet } from '../model';
 import { parseSqref } from '../read/sheet-props';
 import { buildXml, elements, parseXml, type XmlElement } from '../../xml/index';
-import { type AxisShift, shiftIndex } from './range-math';
+import { type AxisShift, sameRange, shiftIndex } from './range-math';
 
 const XM = 'http://schemas.microsoft.com/office/excel/2006/main';
 
@@ -157,6 +157,69 @@ function shiftSqrefs(
 }
 
 /**
+ * The preserved worksheet elements whose attribute holds cell references, as [kept element, the
+ * element carrying the attribute, the attribute]. `protectedRange@sqref` is
+ * Excel's "Allow Edit Ranges" (a password-free edit range), `cellWatch@r` a Watch Window cell and
+ * `cellSmartTags@r` a cell with smart tags. `dataConsolidate` is not here: see `docs/parity-checklist.md`.
+ */
+const REFERENCE_ATTRIBUTES: readonly (readonly [string, string, string])[] = [
+	['protectedRanges', 'protectedRange', 'sqref'],
+	['cellWatches', 'cellWatch', 'r'],
+	['smartTags', 'cellSmartTags', 'r'],
+];
+
+/** The elements named `local` below `root`, whatever their namespace prefix. */
+function namedBelow(root: XmlElement, local: string): XmlElement[] {
+	const found: XmlElement[] = [];
+	for (const child of elements(root)) {
+		if (child.localName === local) found.push(child);
+		else found.push(...namedBelow(child, local));
+	}
+	return found;
+}
+
+/**
+ * Shifts the references an attribute holds (a space separated list, as `sqref`, or one cell). A
+ * reference the shift leaves where it is keeps its text, so whole-column and whole-row references
+ * are not rewritten, and a token that does not parse is kept as written (the shift cannot tell what
+ * it covers). An element whose references were all deleted is removed, with any container it leaves
+ * empty.
+ */
+function shiftReferenceAttributes(
+	root: XmlElement,
+	local: string,
+	attribute: string,
+	moveRange: (range: CellRange) => CellRange | undefined,
+): Outcome {
+	let changed = false;
+	for (const node of namedBelow(root, local)) {
+		const tokens = (node.getAttribute(attribute) ?? '').split(/\s+/).filter(Boolean);
+		const next: string[] = [];
+		let moved = false;
+		for (const token of tokens) {
+			const range = parseRange(token);
+			if (!range) {
+				next.push(token);
+				continue;
+			}
+			const to = moveRange(range);
+			if (!to) moved = true;
+			else if (sameRange(to, range)) next.push(token);
+			else {
+				next.push(formatRange(to));
+				moved = true;
+			}
+		}
+		if (!moved) continue;
+		changed = true;
+		if (next.length) node.setAttribute(attribute, next.join(' '));
+		else removeUpwards(node, root);
+	}
+	if (!changed) return 'same';
+	return elements(root).length > 0 ? 'changed' : 'drop';
+}
+
+/**
  * Moves the references in a sheet's preserved XML for a row or column insert/delete. With a band
  * (insert/delete cells) page breaks stay put, as in Excel.
  */
@@ -179,6 +242,13 @@ export function shiftPreservedXml(
 		(root) => shiftSqrefs(root, moveRange),
 		(xml) => xml.includes('sqref'),
 	);
+	for (const [key, element, attribute] of REFERENCE_ATTRIBUTES)
+		editEntries(
+			sheet,
+			key,
+			(root) => shiftReferenceAttributes(root, element, attribute, moveRange),
+			(xml) => xml.includes(element),
+		);
 }
 
 /**
