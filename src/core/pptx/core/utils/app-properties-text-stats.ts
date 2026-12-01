@@ -38,7 +38,6 @@ export interface TextStatistics {
 
 const partTextStatsCache = new WeakMap<JSZip.JSZipObject, TextStatistics>();
 
-const FALLBACK_BLOCK = /<mc:Fallback\b[\s\S]*?<\/mc:Fallback>/g;
 const TEXT_BODY_OPEN = /<(p:txBody|a:txBody|dgm:t)\b[^>]*?(\/?)>/g;
 const PARAGRAPH_OPEN = /<a:p(?:\s[^>]*?)?(\/?)>/g;
 const PARAGRAPH_CONTENT =
@@ -105,10 +104,43 @@ function paragraphText(paragraphXml: string): string {
 	return text;
 }
 
+/**
+ * Drops every `<mc:Fallback ...>...</mc:Fallback>` block, as
+ * `xml.replace(/<mc:Fallback\b[\s\S]*?<\/mc:Fallback>/g, '')` did, in linear time. The regex was
+ * O(N * n) on a part with N `<mc:Fallback` openers and no later close (a self-closing
+ * `<mc:Fallback/>` is valid XML): every opener rescanned to the end of the part. An opener with no
+ * later close ends the scan, as the regex then found no further match.
+ */
+export function stripFallbackBlocks(xml: string): string {
+	const open = '<mc:Fallback';
+	const close = '</mc:Fallback>';
+	let out = '';
+	let kept = 0;
+	let from = 0;
+	for (;;) {
+		const start = xml.indexOf(open, from);
+		if (start < 0) {
+			break;
+		}
+		const next = xml[start + open.length];
+		if (next !== undefined && /[A-Za-z0-9_]/u.test(next)) {
+			from = start + open.length;
+			continue;
+		}
+		const end = xml.indexOf(close, start + open.length);
+		if (end < 0) {
+			break;
+		}
+		out += xml.slice(kept, start);
+		kept = from = end + close.length;
+	}
+	return out + xml.slice(kept);
+}
+
 /** Word and paragraph totals of one part's XML (slide, notes page or SmartArt data). */
 export function countPartTextStatistics(xml: string): TextStatistics {
 	const totals: TextStatistics = { words: 0, paragraphs: 0 };
-	const content = xml.includes('mc:Fallback') ? xml.replace(FALLBACK_BLOCK, '') : xml;
+	const content = xml.includes('mc:Fallback') ? stripFallbackBlocks(xml) : xml;
 	const bodies = elementBodies(content, TEXT_BODY_OPEN, (match) => `</${match[1]}>`);
 	for (let b = 0; b < bodies.length; b++) {
 		const paragraphs = elementBodies(bodies[b]!, PARAGRAPH_OPEN, () => '</a:p>');
