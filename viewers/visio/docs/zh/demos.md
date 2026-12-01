@@ -41,4 +41,4 @@ cd viewers/visio
 bun run dev
 ```
 
-演示源代码位于仓库根目录的 `demos/visio/` 中（`demo` 是共享的原生 JavaScript 演示环境，`demo-react`、`demo-vue`、`demo-angular`、`demo-svelte` 和 `demo-solid` 则挂载同一个工作区）。该查看器的脚本和 Vite 配置负责构建并提供这些演示。`bun run docs:build` 会按照仓库的 Pages 构建方式，构建文档和所有演示（仓库根目录的 `node scripts/build-pages.mjs` 会构建每个查看器的站点）。
+演示源代码位于仓库根目录的 `demos/visio/` 中（`demo` 是共享的原生 JavaScript 演示环境，`demo-react`、`demo-vue`、`demo-angular`、`demo-svelte` 和 `demo-solid` 则挂载同一个工作区）。该查看器的脚本和 Vite 配置负责构建并提供这些演示。`bun run docs:build` 会按照仓库的 Pages 构建方式，构建文档和所有演示（仓库根目录的 `node scripts/suite/build-pages.mjs` 会构建每个查看器的站点）。

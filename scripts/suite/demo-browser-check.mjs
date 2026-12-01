@@ -1,9 +1,9 @@
 /** Check the built Pages demos, including each route's framework default. Serve pages-dist first. */
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { createVsdxFixture } from '../e2e/visio/fixture.mjs';
+import { createVsdxFixture } from '../../e2e/visio/fixture.mjs';
 
-const require = createRequire(new URL('../e2e/docx/package.json', import.meta.url));
+const require = createRequire(new URL('../../e2e/docx/package.json', import.meta.url));
 const { chromium, expect } = require('@playwright/test');
 const base = (process.env.DEMO_URL ?? 'http://localhost:8123/ooxml').replace(/\/$/, '');
 const frameworks = ['react', 'vue', 'angular', 'svelte', 'solid', 'vanilla'];

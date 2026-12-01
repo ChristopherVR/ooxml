@@ -12,7 +12,7 @@ import { attribute, children } from './sheet';
 /**
  * Whole-shape commands on stencil (master) instances: what Delete, Duplicate, Paste, ordering,
  * grouping and layers need to know about a shape whose cells mostly live in its master. Recorded
- * with `scripts/record-visio-instance-shape.ps1`.
+ * with `scripts/office/visio/record-visio-instance-shape.ps1`.
  */
 export interface StencilInstance {
 	instance: Element;

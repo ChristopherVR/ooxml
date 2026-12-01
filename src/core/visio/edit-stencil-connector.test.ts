@@ -118,7 +118,7 @@ const edited = async (bytes: Uint8Array, ...edits: VisioEdit[]) =>
 
 describe("Visio's Dynamic connector (a stencil instance)", () => {
 	it('follows a moved shape and is saved cell for cell as Visio saves it', async () => {
-		// Recorded with scripts/record-visio-instance-connector.ps1: the same shapes and moves.
+		// Recorded with scripts/office/visio/record-visio-instance-connector.ps1: the same shapes and moves.
 		const longer = await edited(await source(), move('2', 7, 6));
 		expect(await connector(longer)).toBe(
 			shape(

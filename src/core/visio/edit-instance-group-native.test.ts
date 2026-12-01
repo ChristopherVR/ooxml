@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { editVsdx } from './edit';
 import { parseVsdx } from './parser';
 
-// Optional: `scripts/record-visio-group-instance.ps1 -OutputDirectory <dir>` saves real drops of
+// Optional: `scripts/office/visio/record-visio-group-instance.ps1 -OutputDirectory <dir>` saves real drops of
 // group masters (Can 1, Cube 3, Folder - closed 6, the nested Pyramid 12) before and after Visio
 // resizes, turns and formats them; each edit must write what Visio wrote.
 const native = process.env.VISIO_NATIVE_GROUP_INSTANCE_DIR;

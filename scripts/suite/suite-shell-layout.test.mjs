@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { shellLayout } from '../viewers/office-suite/src/shell-layout.js';
+import { shellLayout } from '../../viewers/office-suite/src/shell-layout.js';
 
 const base = { width: 1366, height: 768, view: 'editor', documents: 1, teamsOpen: false };
 

@@ -2,7 +2,7 @@
 # weight, plus the constant TEXTWIDTH adds to every line. Ground truth for
 # src/core/visio/text-advances.generated.ts.
 #
-#   pwsh -File scripts/record-visio-glyph-advances.ps1 -Out <directory> [-Fonts Calibri,Arial]
+#   pwsh -File scripts/office/visio/record-visio-glyph-advances.ps1 -Out <directory> [-Fonts Calibri,Arial]
 #
 # Method: at 100 pt with zero margins, TEXTWIDTH of a character repeated 10 and 30 times differ by
 # twenty advances; what is left of the shorter run is the per-line constant. Visio runs invisibly

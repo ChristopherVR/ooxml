@@ -7,9 +7,9 @@ import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { PACKAGES, isWorkspaceRange } from './release-plan.mjs';
+import { PACKAGES, isWorkspaceRange } from '../release/release-plan.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const FIELDS = ['dependencies', 'peerDependencies', 'optionalDependencies'];
 
 const [source, target] = process.argv.slice(2);

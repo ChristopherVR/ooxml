@@ -48,7 +48,7 @@ function side(end: VisioWalkEnd, x: number, y: number): VisioRoutePoint {
 
 /**
  * The right-angle path Visio's walking glue draws between two ends when nothing is in the way,
- * from positions recorded in Visio 16 (`scripts/record-visio-instance-connector.ps1`):
+ * from positions recorded in Visio 16 (`scripts/office/visio/record-visio-instance-connector.ps1`):
  *
  * - sides that face each other with the begin shape's middle inside the other's extent connect
  *   straight across, or with one jog close to the begin side when they are not level;

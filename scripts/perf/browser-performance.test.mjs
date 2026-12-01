@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { browserPerformance, pptxBrowserCommand } from './browser-performance.mjs';
-import { plan } from './ci-plan.mjs';
+import { plan } from '../ci/ci-plan.mjs';
 
 test('strict local verification keeps local hardware and worker policy', () => {
 	assert.deepEqual(browserPerformance({ CI: '1', OOXML_LOCAL_VERIFY: '1' }, 'win32', 16), {

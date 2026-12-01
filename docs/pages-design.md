@@ -137,7 +137,7 @@ sidebar links to the English page: generated lists (Excel's function list, Power
 customization reference) and the project trackers that change with every parity commit (parity
 and roadmap pages, verification, outstanding work, research notes, the ribbon parity and UI
 migration logs). On the PowerPoint site, French, Spanish and German cover the guide and the user
-guide (`translationScope` in `scripts/check-docs.config.json`); its binding, core and package
+guide (`translationScope` in `scripts/checks/check-docs.config.json`); its binding, core and package
 reference sections are translated into Chinese only. A translated page keeps the English heading
 ids (`## Titre {#english-slug}`) so links into it work from every language, links to the locale's
 copy of a page when one exists (`/fr/bindings`), and keeps code blocks identical to English,
@@ -216,7 +216,7 @@ composable per site; the hub in `site/docs/docs.css`; the release post in
   article and the outline grow with the window up to 1560 px together (1840 px from 2300 px) and
   stay centred in what the sidebar leaves. Under 1180 px the outline goes; under 820 px the
   sidebar becomes a header whose menu button opens the list.
-- **Samples gallery** (`site/samples/`, built by `scripts/build-samples-page.mjs` from
+- **Samples gallery** (`site/samples/`, built by `scripts/suite/build-samples-page.mjs` from
   `samples/manifest.json`): the hub's page with its sidebar, search and outline, and one section
   per product. A sample is a hub card in a joined grid with a preview above it: the thumbnail
   bleeds to the card's edges at 16:9 behind a hairline, then the product's solid tile, the title,
@@ -234,7 +234,7 @@ composable per site; the hub in `site/docs/docs.css`; the release post in
 ## Release post
 
 One Markdown file per coordinated major, `docs/releases/<name>.md`, is both the post GitHub
-shows and the source of the Pages article. `scripts/build-release-notes.mjs` renders it (no
+shows and the source of the Pages article. `scripts/release/build-release-notes.mjs` renders it (no
 dependencies; `release-markdown.mjs` is the Markdown subset, `release-highlight.mjs` the code
 colouring, `release-media.mjs` the pictures) on `site/releases/template.html`, and
 `build-suite.mjs` and `build-pages.mjs` call it after copying `site/`, so the page is
@@ -322,7 +322,7 @@ motion, which also swaps recordings for their paused videos.
 `data-edition="<edition>"` on `<body>` and loads `site/releases/edition-<edition>.css` (and
 `.js` when there is one) after the shared files, and every rule in that stylesheet is scoped to
 the attribute, so the other posts cannot pick it up. The post's migration guide wears the same
-edition. `scripts/release-edition.mjs` adds the markup an edition lays out, and only for a post
+edition. `scripts/release/release-edition.mjs` adds the markup an edition lays out, and only for a post
 that names one:
 
 - each `sections` entry may name a `product` (`word`, `excel`, `powerpoint`, `visio`,

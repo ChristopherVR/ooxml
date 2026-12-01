@@ -4,12 +4,12 @@
  *
  *   a. dead relative links and image references (and, as warnings, dead #anchors)
  *   b. repository paths written in inline code that do not exist
- *   c. stale terms from scripts/check-docs.config.json
+ *   c. stale terms from scripts/checks/check-docs.config.json
  *   d. VitePress sidebar and nav links that point at no page (errors), and English pages that no
  *      sidebar reaches (warnings)
  *   e. translation lag per viewer docs site (warnings)
  *
- * Usage: node scripts/check-docs.mjs [--out report.md] [--warn-only] [--root dir]
+ * Usage: node scripts/checks/check-docs.mjs [--out report.md] [--warn-only] [--root dir]
  * Exit code 1 when there are errors, unless --warn-only.
  */
 import { execFileSync } from 'node:child_process';
@@ -516,8 +516,10 @@ function main() {
 		const i = args.indexOf(name);
 		return i >= 0 ? args[i + 1] : undefined;
 	};
-	const root = resolve(opt('--root') ?? join(dirname(fileURLToPath(import.meta.url)), '..'));
-	const config = JSON.parse(readFileSync(join(root, 'scripts/check-docs.config.json'), 'utf8'));
+	const root = resolve(opt('--root') ?? join(dirname(fileURLToPath(import.meta.url)), '../..'));
+	const config = JSON.parse(
+		readFileSync(join(root, 'scripts/checks/check-docs.config.json'), 'utf8'),
+	);
 	let files;
 	try {
 		files = execFileSync('git', ['ls-files', '*.md', 'viewers/*/docs/.vitepress/**'], {

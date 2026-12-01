@@ -158,7 +158,7 @@ Each product (Word, Excel, PowerPoint, Visio, Teams) carries a label in its READ
      that is `src/core/scripts/xlsx-excel-acceptance.ps1`.
 
 Until the self-hosted Office runner is registered, a passing local run of the same
-workflow (`node scripts/office-acceptance.mjs <product>`), recorded with its date, Office build and
+workflow (`node scripts/office/office-acceptance.mjs <product>`), recorded with its date, Office build and
 commit in [office-acceptance.md](office-acceptance.md), satisfies point 4.
 
 Stable is not a claim that the product matches Microsoft Office: rendering, layout and feature

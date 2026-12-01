@@ -10,7 +10,7 @@
  *
  *   bun run build:suite                      # once, or after a UI change
  *   bun run readme:gifs                      # every scene (serves suite-dist on port 8123)
- *   node scripts/readme-gifs.mjs word excel  # only these scenes (names in readme-gifs/scenes.mjs)
+ *   node scripts/suite/readme-gifs.mjs word excel  # only these scenes (names in readme-gifs/scenes.mjs)
  *   PORT=8130 bun run readme:gifs            # serve on another port
  *   SUITE_URL=http://localhost:8123 bun run readme:gifs   # use a preview that is already running
  *
@@ -24,10 +24,10 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SCENES } from './readme-gifs/scenes.mjs';
-import { cursorInit } from './readme-gifs/cursor.mjs';
+import { SCENES } from '../readme-gifs/scenes.mjs';
+import { cursorInit } from '../readme-gifs/cursor.mjs';
 
-const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const require = createRequire(join(ROOT, 'e2e/docx/package.json'));
 const { chromium } = require('@playwright/test');
 
@@ -57,7 +57,7 @@ async function startServer() {
 		process.exit(1);
 	}
 	const port = process.env.PORT ?? '8123';
-	const child = spawn(process.execPath, [join(ROOT, 'scripts/preview-site.mjs'), port], {
+	const child = spawn(process.execPath, [join(ROOT, 'scripts/suite/preview-site.mjs'), port], {
 		stdio: 'ignore',
 	});
 	const base = `http://localhost:${port}`;

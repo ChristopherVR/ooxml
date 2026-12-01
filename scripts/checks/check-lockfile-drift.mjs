@@ -16,7 +16,7 @@
  * (an install that did not rewrite it, or a plan that moved in between) would land on `main` and
  * fail the next `bun install --frozen-lockfile`.
  *
- *   node scripts/check-lockfile-drift.mjs [--base <rev>] [--file bun.lock]
+ *   node scripts/checks/check-lockfile-drift.mjs [--base <rev>] [--file bun.lock]
  */
 
 import { execFileSync } from 'node:child_process';

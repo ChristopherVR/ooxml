@@ -1,9 +1,9 @@
 # Native check of deleting a shape that another shape's formulas read. The core freezes the reading
-# cells to their last result (Visio's own behaviour, see scripts/record-visio-delete-error.ps1).
+# cells to their last result (Visio's own behaviour, see scripts/office/visio/record-visio-delete-error.ps1).
 # Opens before.vsdx (follower still formula-driven) and after.vsdx (rectangle deleted by the core) in an
 # owned invisible Visio with AlertResponse = 7, and compares the follower's PinX/PinY with the core caches.
-# First run: bun scripts/create-visio-delete-freeze-fixture.ts <OutputDirectory>
-# Then:      pwsh scripts/record-visio-delete-freeze.ps1 -OutputDirectory <OutputDirectory> [-EvidencePath <json>]
+# First run: bun scripts/office/visio/create-visio-delete-freeze-fixture.ts <OutputDirectory>
+# Then:      pwsh scripts/office/visio/record-visio-delete-freeze.ps1 -OutputDirectory <OutputDirectory> [-EvidencePath <json>]
 param(
     [Parameter(Mandatory=$true)][string]$OutputDirectory,
     [string]$EvidencePath

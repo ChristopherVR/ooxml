@@ -4,11 +4,11 @@ import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { fileCommand, ribbonLayoutInit } from './suite-check-init.mjs';
-const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const require = createRequire(join(root, 'e2e/docx/package.json'));
 const { chromium, expect } = require('@playwright/test');
 const { createDocx, createXlsx, setXlsxCells, inspectDocx, readXlsxRange } =
-	await import('../src/core/dist/automation/index.mjs');
+	await import('../../src/core/dist/automation/index.mjs');
 const JSZip = require('jszip');
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
@@ -254,7 +254,7 @@ try {
 	await page.waitForFunction(() => document.querySelector('#status').textContent === 'Ready');
 	console.log('PowerPoint created and mounted');
 	await page.screenshot({ path: join(process.env.TEMP ?? root, 'ooxml-suite-powerpoint.png') });
-	const { fixture, shape, cell, rectangle } = await import('../src/core/visio/test-fixtures.ts');
+	const { fixture, shape, cell, rectangle } = await import('../../src/core/visio/test-fixtures.ts');
 	const drawing = await fixture({
 		pages: [
 			{

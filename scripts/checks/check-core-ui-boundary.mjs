@@ -1,9 +1,9 @@
-/** Core must never depend on the UI. Usage: node scripts/check-core-ui-boundary.mjs [root] */
+/** Core must never depend on the UI. Usage: node scripts/checks/check-core-ui-boundary.mjs [root] */
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const DEPENDENCY_FIELDS = [
 	'dependencies',
 	'devDependencies',

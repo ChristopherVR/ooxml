@@ -3,7 +3,7 @@
  * link in a commit, PR, changelog, comment or doc"). Run as a `commit-msg` hook, which may rewrite
  * the message file before git records it:
  *
- *   node scripts/scrub-share-links.mjs <message-file>
+ *   node scripts/checks/scrub-share-links.mjs <message-file>
  *
  * A trailer that carries a link (`Claude-Session: https://...`) and a line that is nothing but a
  * link are dropped whole; a link inside prose is cut out of its line. Each removal is reported on
@@ -57,7 +57,7 @@ export function scrubShareLinks(message) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
 	const file = process.argv[2];
 	if (!file) {
-		console.error('usage: node scripts/scrub-share-links.mjs <commit-message-file>');
+		console.error('usage: node scripts/checks/scrub-share-links.mjs <commit-message-file>');
 		process.exit(2);
 	}
 	const { message, removed } = scrubShareLinks(readFileSync(file, 'utf8'));

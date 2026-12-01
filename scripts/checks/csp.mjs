@@ -7,7 +7,7 @@
  * Pages cannot send headers, so the policy is a meta tag that `applyContentSecurityPolicy` writes
  * into each built page, after moving any inline script a page builder emitted into its own file.
  * `checkContentSecurityPolicy` fails the build on a page without it. The desktop app sets the
- * same string in `desktop/src-tauri/tauri.conf.json`; `scripts/csp.test.mjs` keeps the two equal.
+ * same string in `desktop/src-tauri/tauri.conf.json`; `scripts/checks/csp.test.mjs` keeps the two equal.
  *
  * Why each source is here (PRIVACY.md lists the requests):
  * - connect-src stays broad: the assistant, team and collaboration servers are user-configured
@@ -24,7 +24,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { html as htmlSyntax, parse } from 'parse5';
-import { escapeHtml } from './release-markdown.mjs';
+import { escapeHtml } from '../release/release-markdown.mjs';
 
 export const POLICY = {
 	'default-src': ["'self'"],
@@ -238,7 +238,7 @@ export function assertContentSecurityPolicy(dir) {
 	);
 }
 
-// node scripts/csp.mjs <dir>: check a built site (CI runs it over pages-dist).
+// node scripts/checks/csp.mjs <dir>: check a built site (CI runs it over pages-dist).
 if (import.meta.main) {
 	const dir = process.argv[2];
 	if (!dir) {

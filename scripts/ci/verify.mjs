@@ -2,16 +2,16 @@
 /**
  * verify.mjs: run locally what CI would run for the commits not yet on the base branch.
  *
- *   node scripts/verify.mjs [--base origin/main] [--browser] [--full] [--allow-dirty]
+ *   node scripts/ci/verify.mjs [--base origin/main] [--browser] [--full] [--allow-dirty]
  *                           [--jobs N | --serial] [--rebuild]
  *
- * The checks come from the CI planner (scripts/ci-plan.mjs), so a change runs the same lint,
+ * The checks come from the CI planner (scripts/ci/ci-plan.mjs), so a change runs the same lint,
  * typechecks, tests and viewer checks here as in CI. By default the slow groups are skipped:
  * browser suites, package packing and the standalone MCP install (`--browser` adds the browser
  * suites, `--full` adds everything and checks the whole repository, as the nightly run does).
  * Every step runs with CI=1, so Vitest fails on a missing snapshot instead of writing it.
  *
- * Independent steps run in parallel (scripts/verify-runner.mjs): `--jobs N` sets how many, the
+ * Independent steps run in parallel (scripts/ci/verify-runner.mjs): `--jobs N` sets how many, the
  * default is a quarter of the cores. Vitest divides half the cores across those slots, and
  * `--serial` runs them one by one in plan order. Each step's output is buffered and printed whole
  * when it finishes. After a failure nothing new starts, running steps finish, and the failed
@@ -32,7 +32,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PLAYWRIGHT_INSTALL, changedSince, plan } from './ci-plan.mjs';
 import { argumentBatches, FORMATTER_CHECK } from './verify-arguments.mjs';
-import { browserPerformance, pptxBrowserCommand } from './browser-performance.mjs';
+import { browserPerformance, pptxBrowserCommand } from '../perf/browser-performance.mjs';
 import { testWorkers } from './test-workers.mjs';
 import { verificationShell } from './verify-shell.mjs';
 import {
@@ -44,7 +44,7 @@ import {
 	writeStamp,
 } from './verify-runner.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const argv = process.argv.slice(2);
 const flag = (name) => argv.includes(name);
 const value = (name, fallback) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback);
@@ -125,7 +125,7 @@ function buildStep(id, cmd, cwd, dir, { extra = [], needs = [] } = {}) {
 }
 
 add('lint', 'bun run lint');
-add('zip-open', 'node scripts/check-zip-open.mjs');
+add('zip-open', 'node scripts/checks/check-zip-open.mjs');
 
 // Formatting of the changed files, with each viewer's own oxfmt configuration.
 const present = files.filter((file) => FORMATTED.test(file) && existsSync(join(ROOT, file)));
@@ -201,7 +201,7 @@ if (p.pptx.run) {
 		last = [add('pptx:build', 'bun run build:packages', cwd, BUILT)];
 		if (dist)
 			for (const [name, cmd] of [
-				['css', 'node ../../scripts/check-shipped-css.mjs viewers/pptx src/ui'],
+				['css', 'node ../../scripts/checks/check-shipped-css.mjs viewers/pptx src/ui'],
 				['typecheck', 'bun run typecheck'],
 				['viewer-props', 'bun run check:viewer-props'],
 				['tree-shaking', 'bun run check:tree-shaking'],
@@ -236,7 +236,7 @@ if (p.a11y?.run) {
 	);
 	if (browser) {
 		const needs = [
-			add('a11y:suite', 'node scripts/build-suite.mjs', '.', BUILT),
+			add('a11y:suite', 'node scripts/suite/build-suite.mjs', '.', BUILT),
 			add('a11y:install', PLAYWRIGHT_INSTALL, 'e2e/a11y', BUILT),
 		];
 		if (p.a11y.pptx) {
@@ -265,7 +265,7 @@ if (p.budgets && browser) {
 	const install = steps.some((step) => step.id === 'a11y:install')
 		? 'a11y:install'
 		: add('perf-budgets:install', PLAYWRIGHT_INSTALL, 'e2e/a11y', BUILT);
-	add('perf-budgets', 'node scripts/perf-budgets.mjs check', '.', [...BUILT, install]);
+	add('perf-budgets', 'node scripts/perf/perf-budgets.mjs check', '.', [...BUILT, install]);
 }
 
 // ---- Running. -------------------------------------------------------------------------------

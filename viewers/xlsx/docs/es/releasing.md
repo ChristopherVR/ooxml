@@ -4,7 +4,7 @@ Los paquetes de Excel se publican mediante el flujo automatizado único del repo
 
 ## Qué se publica desde aquí {#what-is-published-from-here}
 
-Cada paquete tiene su propia línea de versiones, su etiqueta git `<npm-name>@<version>` y su changelog. Se declaran en `scripts/viewer-packages.mjs` en la raíz del repositorio.
+Cada paquete tiene su propia línea de versiones, su etiqueta git `<npm-name>@<version>` y su changelog. Se declaran en `scripts/release/viewer-packages.mjs` en la raíz del repositorio.
 
 | Paquete                            | Directorio         | Notas                                                                            |
 | ---------------------------------- | ------------------ | -------------------------------------------------------------------------------- |
@@ -29,7 +29,7 @@ bun run check:published   # no tarball imports an internal package or ole2
 bun run pack:smoke        # install the tarballs into a clean consumer and load .xlsx and .xls
 ```
 
-El planificador de publicaciones, las guardas de publicación y el flujo se ejecutan desde la raíz del repositorio (`bun run release:plan`, `node scripts/publish-released.mjs --dry-run`, `.github/workflows/release.yml`). Nunca ejecute `npm publish` ni suba etiquetas de publicación a mano.
+El planificador de publicaciones, las guardas de publicación y el flujo se ejecutan desde la raíz del repositorio (`bun run release:plan`, `node scripts/release/publish-released.mjs --dry-run`, `.github/workflows/release.yml`). Nunca ejecute `npm publish` ni suba etiquetas de publicación a mano.
 
 ## Convenciones de commit {#commit-conventions}
 

@@ -6,7 +6,7 @@ import { visioTextExtents } from './text-extent';
 
 /**
  * Optional: point VISIO_NATIVE_TEXT_EXTENT at the directory written by
- * `scripts/record-visio-text-extent.ps1` to compare every recorded TEXTWIDTH and TEXTHEIGHT
+ * `scripts/office/visio/record-visio-text-extent.ps1` to compare every recorded TEXTWIDTH and TEXTHEIGHT
  * with this layout. The recording stays out of git.
  */
 const directory = process.env.VISIO_NATIVE_TEXT_EXTENT;

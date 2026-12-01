@@ -12,7 +12,7 @@ import {
 	withContentSecurityPolicy,
 } from './csp.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const META = `<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}" />`;
 const page = (head, body = '') =>
 	`<!doctype html><html><head><meta charset="utf-8" />${head}</head><body>${body}</body></html>`;

@@ -485,7 +485,7 @@ The suite uses the editors above, so their sections apply. In addition:
 
 - **One script policy for the whole site:** the GitHub Pages origin is shared with other project
   sites, so every published page (the suite, its 404 page, every viewer's documentation and demos)
-  and the desktop app carry the same Content Security Policy from `scripts/csp.mjs`: script only
+  and the desktop app carry the same Content Security Policy from `scripts/checks/csp.mjs`: script only
   from the site itself, never inline, and frames only from the site and the online-video players
   (`www.youtube.com`, `player.vimeo.com`). The Pages build fails on a page without it.
 - **Fonts:** Settings > Fonts chooses Google Fonts (the default), your own font server, or no
@@ -647,6 +647,6 @@ Symbols 2 subset (U+2000-2BFF). The subset is inline WOFF2 data, enabled without
 font downloads. It makes no outbound request, sends no document or font names,
 and creates no persistent storage. Image/print exports collect the same font
 rule; vector print adds it only when a printed page has symbol-font text. A slide saved as an SVG file embeds it the same way (only when the slide has symbol-font text; `embedSymbolFallback: false` turns it off); it is inline data in the file, never a request. Host CSP must permit `font-src data:` and the viewer's inline styles; the
-published pages' and desktop policy (`scripts/csp.mjs`) already does. The font-download setting does not disable
+published pages' and desktop policy (`scripts/checks/csp.mjs`) already does. The font-download setting does not disable
 this local fallback. This is approximate symbol substitution, not exact Wingdings
 outlines; unmapped symbol bullets use a plain bullet.

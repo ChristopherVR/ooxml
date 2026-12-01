@@ -190,7 +190,7 @@ test('a change to the resolver re-releases every package', () => {
 	// The resolver lives in scripts/, which is outside every packages/* dir, so
 	// the release planner would skip all eight packages and a fix would never
 	// reach npm. GLOBAL_TRIGGERS is what closes that loop.
-	const plan = readFileSync(join(REPO_ROOT, 'scripts/release-plan.mjs'), 'utf8');
+	const plan = readFileSync(join(REPO_ROOT, 'scripts/release/release-plan.mjs'), 'utf8');
 	const declared = plan.match(/const GLOBAL_TRIGGERS = \[([^\]]*)\]/u);
 	assert.ok(declared, 'release-plan.mjs must declare GLOBAL_TRIGGERS');
 	assert.match(declared[1], /'scripts\/publish-manifest\.mjs'/u);

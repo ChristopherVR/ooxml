@@ -15,7 +15,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SOURCE = resolve(ROOT, 'suite-dist');
 const OUT = resolve(ROOT, '.suite-preview-onedrive');
 const port = process.argv[2] ?? '8123';
@@ -52,7 +52,11 @@ await writeFile(
 );
 
 console.log(`Office suite with demo OneDrive sign-in: http://localhost:${port}/`);
-const server = spawn(process.execPath, [resolve(ROOT, 'scripts/preview-site.mjs'), port, OUT], {
-	stdio: 'inherit',
-});
+const server = spawn(
+	process.execPath,
+	[resolve(ROOT, 'scripts/suite/preview-site.mjs'), port, OUT],
+	{
+		stdio: 'inherit',
+	},
+);
 server.on('exit', (code) => process.exit(code ?? 0));

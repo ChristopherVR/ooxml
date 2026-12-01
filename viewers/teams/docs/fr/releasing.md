@@ -6,7 +6,7 @@ version**, incrémentée uniquement lorsqu’il change réellement, et son propr
 `<nom-npm>@<version>` (par exemple `openteams-server@0.4.0`).
 
 Les publications se lancent depuis la **racine du dépôt**, et non depuis ce dossier. Le planificateur
-(`scripts/release-plan.mjs`), la table des paquets de visionneuses (`scripts/viewer-packages.mjs`), le
+(`scripts/release/release-plan.mjs`), la table des paquets de visionneuses (`scripts/release/viewer-packages.mjs`), le
 workflow (`.github/workflows/release.yml`), la publication de confiance et la configuration initiale
 sont décrits dans la page racine [`docs/releasing.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/releasing.md).
 Ce dossier ne contient ni script de publication, ni workflow propre (son `.github/` est inactif), ni
@@ -40,7 +40,7 @@ publié ensemble.
 ## Ce qui décide d’une publication ici {#what-decides-a-release-here}
 
 Le planificateur racine lit `bundled` et `globals` dans l’entrée `teams` de
-`scripts/viewer-packages.mjs` :
+`scripts/release/viewer-packages.mjs` :
 
 - **Fichiers propres.** Tout fichier non-test sous un dossier de paquet publie ce paquet. Les tests,
   `CHANGELOG.md` et les modifications de manifeste qui ne touchent que `version`, `scripts` ou

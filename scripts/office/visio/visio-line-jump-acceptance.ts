@@ -1,16 +1,16 @@
 // Manual native acceptance input generator. Run through the adjacent PowerShell script.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
-import { editVsdx } from '../src/core/visio/edit';
-import { parseVsdx } from '../src/core/visio/parser';
-import type { VisioEdit } from '../src/core/visio/edit-commands';
+import { editVsdx } from '../../../src/core/visio/edit';
+import { parseVsdx } from '../../../src/core/visio/parser';
+import type { VisioEdit } from '../../../src/core/visio/edit-commands';
 
 const directory = process.argv[2];
 if (!directory) throw new Error('An output directory is required.');
 await mkdir(resolve(directory), { recursive: true });
 const bytes = new Uint8Array(
 	await readFile(
-		new URL('../src/core/visio/__fixtures__/native-cached-line-jumps.vsdx', import.meta.url),
+		new URL('../../../src/core/visio/__fixtures__/native-cached-line-jumps.vsdx', import.meta.url),
 	),
 );
 const pageId = (await parseVsdx(bytes)).pages[0]!.id;

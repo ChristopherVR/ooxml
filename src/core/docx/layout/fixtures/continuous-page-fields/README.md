@@ -1,8 +1,8 @@
 # Native continuous-section page fields
 
-Generated with `scripts/record-word-continuous-page-fields.ps1` using desktop
+Generated with `scripts/office/word/record-word-continuous-page-fields.ps1` using desktop
 Word `16.0.20430.20140` (COM reports `16.0.20430`), then measured from Word's
-PDF exports with `scripts/record-word-page-field-text.py` and pypdf 6.10.0.
+PDF exports with `scripts/office/word/record-word-page-field-text.py` and pypdf 6.10.0.
 Installed licenses: Professional 2021/ProPlus 2024. This records desktop Word
 behavior without claiming M365 subscription certification.
 
@@ -21,7 +21,7 @@ decremented for that shared page. Later pages continue the resulting number.
 To regenerate, run the PowerShell script, then:
 
 ```text
-python scripts/record-word-page-field-text.py <output-directory>
+python scripts/office/word/record-word-page-field-text.py <output-directory>
 ```
 
 Retain the DOCX sources and evidence.json. PDFs remain diagnostic outputs,

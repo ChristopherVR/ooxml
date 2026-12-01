@@ -1,7 +1,7 @@
 /**
  * Single source of truth for a package's "what's new in this release" notes.
  *
- * Usage: `node scripts/release-notes.mjs <key>` where <key> is a package key in
+ * Usage: `node scripts/release/release-notes.mjs <key>` where <key> is a package key in
  * release-plan.json (core, react, vue, angular, vanilla, svelte, tools, cli).
  * Prints the release-body markdown to stdout.
  *
@@ -102,7 +102,7 @@ function commitFallback(pkg) {
 function main() {
 	const key = process.argv[2];
 	if (!key) {
-		process.stderr.write('usage: node scripts/release-notes.mjs <key>\n');
+		process.stderr.write('usage: node scripts/release/release-notes.mjs <key>\n');
 		process.exit(2);
 	}
 	const pkg = loadPackage(key);

@@ -1,14 +1,14 @@
 // Applies one edit per supported family to the Visio-authored reference corpus with the core API and
 // writes <case>.vsdx plus cases.json (the cell values our written XML claims) for
-// scripts/record-visio-edit-families.ps1 to compare against a real Visio instance.
-// Run: bun scripts/create-visio-edit-family-fixtures.ts <OutputDirectory>
+// scripts/office/visio/record-visio-edit-families.ps1 to compare against a real Visio instance.
+// Run: bun scripts/office/visio/create-visio-edit-family-fixtures.ts <OutputDirectory>
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import JSZip from 'jszip';
 import { DOMParser } from '@xmldom/xmldom';
-import { editVsdx } from '../src/core/visio/edit';
-import { captureVisioClipboard } from '../src/core/visio/clipboard';
-import type { VisioEdit } from '../src/core/visio/edit-commands';
+import { editVsdx } from '../../../src/core/visio/edit';
+import { captureVisioClipboard } from '../../../src/core/visio/clipboard';
+import type { VisioEdit } from '../../../src/core/visio/edit-commands';
 
 const directory = process.argv[2];
 if (!directory) throw new Error('Provide a directory for owned native test files.');

@@ -1,7 +1,7 @@
 // Declarations (tsc) and the ESM bundle (tsup), built concurrently into dist.
 import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
-import { rewriteEsmDeclarationImports } from '../../../scripts/esm-declarations.mjs';
+import { rewriteEsmDeclarationImports } from '../../../scripts/checks/esm-declarations.mjs';
 
 const run = (cmd, args) =>
 	new Promise((resolve, reject) => {

@@ -1,7 +1,7 @@
 /**
  * AGENTS.md bans the em-dash (U+2014) from source, comments, docs and UI copy. This fails on lines
  * a change adds with one, and annotates each line. Lines already on main are left alone.
- * Usage: node scripts/check-em-dashes.mjs <base commit>
+ * Usage: node scripts/checks/check-em-dashes.mjs <base commit>
  *
  * Exempt, as the rule allows: content that renders or asserts the character on purpose. Write it
  * as an escape (`\u2014`, `&mdash;`), or end the line with `em-dash: intended`; fixtures and

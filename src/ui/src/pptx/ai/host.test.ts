@@ -3,8 +3,8 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import type { BareImport } from '../../../../../scripts/module-graph.mjs';
-import { walkModuleGraph } from '../../../../../scripts/module-graph.mjs';
+import type { BareImport } from '../../../../../scripts/checks/module-graph.mjs';
+import { walkModuleGraph } from '../../../../../scripts/checks/module-graph.mjs';
 import * as barrel from './index';
 import * as host from './host';
 

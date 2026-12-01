@@ -226,8 +226,8 @@ environment failures and CI results instead of silently skipping checks. Browser
 `https://christophervr.github.io/ooxml/visio/` is the public beta docs site and
 `/demo/` is the vanilla playground (also at `/demo-vanilla/`); `/demo-react/`, `/demo-vue/`, `/demo-angular/`,
 `/demo-svelte/` and `/demo-solid/` mount the same workspace (`demos/visio/demo/workspace.ts`) through each
-framework binding (`demos/visio/demo-*`, built by `scripts/build-demos.mjs`). The root `scripts/build-pages.mjs`
-runs this viewer's `scripts/build-pages.mjs` (VitePress docs plus every demo, into `docs/.vitepress/dist/`) and
+framework binding (`demos/visio/demo-*`, built by `scripts/build-demos.mjs`). The root `scripts/suite/build-pages.mjs`
+runs this viewer's `scripts/suite/build-pages.mjs` (VitePress docs plus every demo, into `docs/.vitepress/dist/`) and
 assembles it under `/ooxml/visio/` of the one Pages site. The Office launcher embeds the demo; update its
 registry (`site/apps.js`) when a public demo route changes. Embedded theme follows the shared
 `vitepress-theme-appearance` preference on the GitHub Pages origin.
@@ -235,8 +235,8 @@ registry (`site/apps.js`) when a public demo route changes. Embedded theme follo
 ## Releasing
 
 See `docs/releasing.md` and the root `docs/releasing.md`. The root release flow
-(`scripts/release-plan.mjs`, `.github/workflows/release.yml`, the Visio package table in
-`scripts/viewer-packages.mjs`) versions the packages from conventional commits, writes changelogs
+(`scripts/release/release-plan.mjs`, `.github/workflows/release.yml`, the Visio package table in
+`scripts/release/viewer-packages.mjs`) versions the packages from conventional commits, writes changelogs
 and publishes with npm trusted publishing. Never run `npm publish` or push release tags manually.
 
 ## Branching and git workflow

@@ -5,14 +5,14 @@
  * PowerPoint's own Ribbon Display Options are remembered by the suite.
  *
  * Run against a served build: bun run build:suite, bun run preview:suite, then
- * SUITE_URL=http://localhost:8123 node scripts/suite-simple-view-check.mjs
+ * SUITE_URL=http://localhost:8123 node scripts/suite/suite-simple-view-check.mjs
  */
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
-const require = createRequire(new URL('../e2e/docx/package.json', import.meta.url));
+const require = createRequire(new URL('../../e2e/docx/package.json', import.meta.url));
 const { chromium } = require('@playwright/test');
 const base = process.env.SUITE_URL || 'http://127.0.0.1:8123';
-const deck = new URL('../e2e/pptx/fixtures/slide-jump-links.pptx', import.meta.url);
+const deck = new URL('../../e2e/pptx/fixtures/slide-jump-links.pptx', import.meta.url);
 
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1440, height: 960 } });

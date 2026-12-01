@@ -2,7 +2,7 @@ import path from 'path';
 
 import { defineConfig } from 'vitest/config';
 
-import { testWorkers } from '../../../../scripts/test-workers.mjs';
+import { testWorkers } from '../../../../scripts/ci/test-workers.mjs';
 import { isolationProjects } from '../../scripts/vitest-isolation.mjs';
 
 export default defineConfig({

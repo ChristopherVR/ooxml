@@ -6,20 +6,20 @@ A Stable label for a feature (see [stability](stability.md)) requires a recent p
 
 ## What runs
 
-`scripts/office-acceptance.mjs <product>` runs the scripts of one product, records each script's result and writes `summary.json`. A script passes when `pwsh -File` exits 0 (they throw or `exit 1` on failure).
+`scripts/office/office-acceptance.mjs <product>` runs the scripts of one product, records each script's result and writes `summary.json`. A script passes when `pwsh -File` exits 0 (they throw or `exit 1` on failure).
 
-| Product      | Scripts                                                                                                                                                                                                           | Also needs                                             |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `word`       | `src/core/scripts/docx-word-acceptance.ps1`, `docx-word-chart-acceptance.ps1`, `docx-word-corpus-reopen.ps1`, `shared-picture-native-acceptance.ps1`                                                              | Excel (charts, picture workbook)                       |
-| `excel`      | `src/core/scripts/xlsx-excel-acceptance.ps1`; `scripts/xlsx-pivot-acceptance.ps1`, `xlsx-slicer-acceptance.ps1`, `xlsx-sparkline-acceptance.ps1`, `xlsx-print-acceptance.ps1`, `xlsx-print-format-acceptance.ps1` | print checks: `pdfinfo`, Python with pypdf and PyMuPDF |
-| `powerpoint` | `src/core/scripts/pptx-classic-chart-acceptance.ps1`                                                                                                                                                              | Excel (Edit Data workbook)                             |
-| `visio`      | `scripts/record-visio-new-drawing.ps1`, `record-visio-size-position.ps1` (fixtures from the matching `create-visio-*-fixtures.ts`)                                                                                | Visio                                                  |
+| Product      | Scripts                                                                                                                                                                                                                       | Also needs                                             |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `word`       | `src/core/scripts/docx-word-acceptance.ps1`, `docx-word-chart-acceptance.ps1`, `docx-word-corpus-reopen.ps1`, `shared-picture-native-acceptance.ps1`                                                                          | Excel (charts, picture workbook)                       |
+| `excel`      | `src/core/scripts/xlsx-excel-acceptance.ps1`; `scripts/office/xlsx/xlsx-pivot-acceptance.ps1`, `xlsx-slicer-acceptance.ps1`, `xlsx-sparkline-acceptance.ps1`, `xlsx-print-acceptance.ps1`, `xlsx-print-format-acceptance.ps1` | print checks: `pdfinfo`, Python with pypdf and PyMuPDF |
+| `powerpoint` | `src/core/scripts/pptx-classic-chart-acceptance.ps1`                                                                                                                                                                          | Excel (Edit Data workbook)                             |
+| `visio`      | `scripts/office/visio/record-visio-new-drawing.ps1`, `record-visio-size-position.ps1` (fixtures from the matching `create-visio-*-fixtures.ts`)                                                                               | Visio                                                  |
 
 Not wired:
 
-- The other `scripts/record-visio-*.ps1` and `record-xlsx-*.ps1` scripts record what the real app does, to capture reference values by hand; they have no pass or fail result. The `xlsx-pivot-*-oracle.ps1` scripts likewise only emit oracle data.
+- The other `scripts/office/visio/record-visio-*.ps1` and `record-xlsx-*.ps1` scripts record what the real app does, to capture reference values by hand; they have no pass or fail result. The `xlsx-pivot-*-oracle.ps1` scripts likewise only emit oracle data.
 - `e2e/pptx/native/*.ps1` (chart title and label checks, animation renders, clipboard) need an artifact folder produced by the PowerPoint browser suite or a manual step, with no generator that fits this runner yet.
-- `scripts/check-word-*-exports.ps1` compare exports against a reference folder that must be supplied.
+- `scripts/office/word/check-word-*-exports.ps1` compare exports against a reference folder that must be supplied.
 - `src/core/scripts/docx-word-cell-float-probe.ps1` records where Word draws floating objects in table cells and floating charts (`src/core/docx/__fixtures__/cell-floats/word-positions.json`), like the other Word layout probes; it has no pass or fail result.
 
 A step is skipped, with a notice, when a program it needs (`pdfinfo`, `python`, another Office app) is missing. A whole product is skipped when its COM class is absent (typically Visio). Pass `--require` to make a missing app a failure.
@@ -46,8 +46,8 @@ These are settings and machines only the maintainer can provide; nothing in this
 ## Running locally
 
 ```sh
-node scripts/office-acceptance.mjs excel                 # one product
-node scripts/office-acceptance.mjs all --out ./results   # every product the machine can run
+node scripts/office/office-acceptance.mjs excel                 # one product
+node scripts/office/office-acceptance.mjs all --out ./results   # every product the machine can run
 ```
 
 Each script can also be run alone, for example `pwsh -File src/core/scripts/xlsx-excel-acceptance.ps1`; its header lists its options. The scripts run TypeScript through `bun`, so no build is needed. Close open Word, Excel and PowerPoint windows first.
@@ -64,7 +64,7 @@ A failed run is a failed job. The scheduled run only reads the repository; it ne
 
 ## Recorded runs
 
-Local runs of `node scripts/office-acceptance.mjs <product>` on a Windows workstation with Office 16.0 build 20527 (Word, Excel, PowerPoint and Visio), before the self-hosted runner is registered. The scheduled workflow replaces these once it runs.
+Local runs of `node scripts/office/office-acceptance.mjs <product>` on a Windows workstation with Office 16.0 build 20527 (Word, Excel, PowerPoint and Visio), before the self-hosted runner is registered. The scheduled workflow replaces these once it runs.
 
 | Date       | Product    | Commit      | Status | Passed | Failed | Skipped                                   |
 | ---------- | ---------- | ----------- | ------ | ------ | ------ | ----------------------------------------- |

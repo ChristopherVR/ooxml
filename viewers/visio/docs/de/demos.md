@@ -41,4 +41,4 @@ cd viewers/visio
 bun run dev
 ```
 
-Die Quellen der Demos liegen im Repository-Stamm in `demos/visio/` (`demo` ist der gemeinsame Vanilla-Playground; `demo-react`, `demo-vue`, `demo-angular`, `demo-svelte` und `demo-solid` binden denselben Workspace ein). Die Skripte und die Vite-Konfiguration des Viewers bauen und stellen sie bereit. `bun run docs:build` baut die Dokumentation und alle Demos genau so, wie es der Pages-Build des Repositorys tut (`node scripts/build-pages.mjs` im Stamm baut die Seite jedes Viewers).
+Die Quellen der Demos liegen im Repository-Stamm in `demos/visio/` (`demo` ist der gemeinsame Vanilla-Playground; `demo-react`, `demo-vue`, `demo-angular`, `demo-svelte` und `demo-solid` binden denselben Workspace ein). Die Skripte und die Vite-Konfiguration des Viewers bauen und stellen sie bereit. `bun run docs:build` baut die Dokumentation und alle Demos genau so, wie es der Pages-Build des Repositorys tut (`node scripts/suite/build-pages.mjs` im Stamm baut die Seite jedes Viewers).

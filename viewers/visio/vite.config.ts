@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 
 // The site is VitePress (docs/); Vite builds only the playground at /demo/ and the browser-test API.
-// scripts/build-pages.mjs sets PAGES_OUT so the playground lands inside the documentation output.
+// scripts/suite/build-pages.mjs sets PAGES_OUT so the playground lands inside the documentation output.
 export default defineConfig(({ mode }) => ({
 	base: './',
 	// The playground lives in demos/visio (the demos of every viewer are at the repository root); the

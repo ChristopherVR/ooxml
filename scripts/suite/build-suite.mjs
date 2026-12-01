@@ -3,10 +3,10 @@ import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { bundleSuite } from './bundle-suite.mjs';
 import { buildPwa } from './build-pwa.mjs';
-import { writeReleasePages } from './build-release-notes.mjs';
+import { writeReleasePages } from '../release/build-release-notes.mjs';
 import { writeSamplesPage } from './build-samples-page.mjs';
-import { applyContentSecurityPolicy, assertContentSecurityPolicy } from './csp.mjs';
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+import { applyContentSecurityPolicy, assertContentSecurityPolicy } from '../checks/csp.mjs';
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 /**
  * The suite site (shell, bundle and installable apps) in `out`, `suite-dist` by default.

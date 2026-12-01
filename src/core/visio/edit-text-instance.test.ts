@@ -175,7 +175,7 @@ describe('text ranges of stencil (master) instances', () => {
 	});
 });
 
-// Optional: `scripts/record-visio-instance-text.ps1 -OutputDirectory <dir>` saves real stencil
+// Optional: `scripts/office/visio/record-visio-instance-text.ps1 -OutputDirectory <dir>` saves real stencil
 // drops before and after Visio edits their text; each edit must write what Visio wrote.
 const native = process.env.VISIO_NATIVE_INSTANCE_TEXT_DIR;
 // An XML reader normalises the file's CRLF to a line feed, so compare shapes that way.

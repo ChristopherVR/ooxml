@@ -1,5 +1,5 @@
 /**
- * A release post (scripts/build-release-notes.mjs renders it): the appearance switch (it follows
+ * A release post (scripts/release/build-release-notes.mjs renders it): the appearance switch (it follows
  * the device until the reader picks a mode, which is kept with the suite's), reveals, the table of contents that marks the section in view, the
  * change lists a link opens, and the copy buttons on code samples.
  */

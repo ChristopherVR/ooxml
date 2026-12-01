@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import { balanceFiles, fileDurations } from '../../scripts/browser-shards.mjs';
+import { balanceFiles, fileDurations } from '../../scripts/ci/browser-shards.mjs';
 
 function collectSpecs(dir: string, prefix = ''): string[] {
 	return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

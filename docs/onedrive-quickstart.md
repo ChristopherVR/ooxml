@@ -464,7 +464,7 @@ globalThis.ooxmlOneDriveOptions = {
 ```
 
 Module scripts run in document order, so the options are in place when the app reads them.
-`scripts/preview-suite-onedrive.mjs` does exactly this to serve the app with the demos' sign-in,
+`scripts/suite/preview-suite-onedrive.mjs` does exactly this to serve the app with the demos' sign-in,
 and is a working reference. The app then shows **OneDrive** in its left rail and **Browse
 OneDrive** on the home page:
 
@@ -606,7 +606,7 @@ your own account, personal OneDrive included. That is enough for development tes
 
    ```sh
    bun run build
-   node scripts/onedrive-live-check.mjs --help
+   node scripts/suite/onedrive-live-check.mjs --help
    ```
 
    It reads the token from `OOXML_ONEDRIVE_ACCESS_TOKEN` and the sharing link from
@@ -632,7 +632,7 @@ Before anyone else uses the application, register it as in step 1.
 
 ## Regenerating the screenshots
 
-`scripts/onedrive-doc-shots.mjs` takes these screenshots against a test-only stand-in for Microsoft
+`scripts/suite/onedrive-doc-shots.mjs` takes these screenshots against a test-only stand-in for Microsoft
 Graph (the one the suite's browser check uses), so no Microsoft account is involved. Its header
 comment lists the commands. The React screenshots come from the example above, served by a Vite
 app.

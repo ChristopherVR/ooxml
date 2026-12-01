@@ -19,7 +19,7 @@
 		"build:packages": "node scripts/build-packages.mjs",
 		"docs:dev": "bun run --cwd docs docs:dev",
 		"docs:build": "bun run --cwd docs docs:build",
-		"build:pages": "node scripts/build-pages.mjs",
+		"build:pages": "node scripts/suite/build-pages.mjs",
 		"pack:smoke": "node scripts/pack-smoke.mjs",
 		"check:published": "node scripts/check-published-refs.mjs",
 		"test:scripts": "node --test 'scripts/*.test.mjs'",

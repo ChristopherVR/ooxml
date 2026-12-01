@@ -3,7 +3,7 @@ version: 2
 # Dependabot reads bun.lock and the workspace manifests from the root, so one entry covers the
 # library, ooxml-ui, the MCP server, every viewer, demo and e2e package.
 #
-# Commit subjects must pass scripts/check-conventional-commits.mjs, so the prefixes below carry the
+# Commit subjects must pass scripts/checks/check-conventional-commits.mjs, so the prefixes below carry the
 # scope and `include: scope` is deliberately not set (both together produce doubled subjects like
 # `chore(deps-dev)(deps-dev): ...`). `chore` never raises a version on its own; whether a bump
 # releases a package is decided by the paths it touches (see docs/releasing.md).

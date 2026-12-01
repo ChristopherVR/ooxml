@@ -53,7 +53,7 @@ jobs:
             core.info(`Validating ${subjects.length} subject(s).`);
 
       - name: Validate
-        run: node scripts/check-conventional-commits.mjs subjects.json
+        run: node scripts/checks/check-conventional-commits.mjs subjects.json
 
   # Path-based labels (.github/labeler.yml). Needs write access to the PR, so it is a separate job
   # with its own permissions; it reads only the list of changed files, never the PR's code.

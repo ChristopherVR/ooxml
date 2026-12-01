@@ -25,7 +25,7 @@
  *   1. No section anywhere declares an EMPTY release list (`_Releases: _`).
  *   2. Every dated section in the root changelog declares a release list at all.
  *
- * Usage: node scripts/check-changelog-sections.mjs [file...]
+ * Usage: node scripts/release/check-changelog-sections.mjs [file...]
  *   With no arguments it checks CHANGELOG.md and packages/<pkg>/CHANGELOG.md.
  */
 

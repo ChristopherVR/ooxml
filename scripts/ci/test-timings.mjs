@@ -40,7 +40,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 	const [command, ...rest] = process.argv.slice(2);
 	const suite = rest.pop();
 	if (command !== 'update' || !rest.length || (suite !== 'core' && suite !== 'ui')) {
-		throw new Error('Usage: node scripts/test-timings.mjs update <report.json...> <core|ui>');
+		throw new Error('Usage: node scripts/ci/test-timings.mjs update <report.json...> <core|ui>');
 	}
 	const report = mergeReports(rest.map((file) => JSON.parse(readFileSync(file, 'utf8'))));
 	const timings = vitestTimings(report, suite);

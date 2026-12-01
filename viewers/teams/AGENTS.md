@@ -61,7 +61,7 @@ bun run pack:smoke --workspace-runtime          # the same, with this checkout's
 
 Seven packages are published, each with its own version and tag `<npm-name>@<version>`:
 `openteams-{react,vue,angular,svelte,solid,vanilla}-viewer` and `openteams-server`. Releases are
-run by the repository root's flow (`scripts/release-plan.mjs`, `scripts/viewer-packages.mjs`,
+run by the repository root's flow (`scripts/release/release-plan.mjs`, `scripts/release/viewer-packages.mjs`,
 `.github/workflows/release.yml`; this folder's `.github/` is inert), which plans from Conventional
 Commits, writes the changelogs, tags and publishes through npm trusted publishing. This folder has
 no `release:plan` or `publish:local`. Details: `docs/releasing.md` here and the root

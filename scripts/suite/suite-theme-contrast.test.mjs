@@ -10,16 +10,16 @@ import {
 	editorColors,
 	officeThemeValues,
 	resolveTheme,
-} from '../viewers/office-suite/src/theme-tokens.js';
+} from '../../viewers/office-suite/src/theme-tokens.js';
 import {
 	contrastRatio,
 	WCAG_NON_TEXT_CONTRAST,
 	WCAG_TEXT_CONTRAST,
-} from '../src/core/color/contrast.ts';
+} from '../../src/core/color/contrast.ts';
 
 /** The suite shell palette per mode, read from site/themes.css. */
 function sitePalette(mode) {
-	const css = readFileSync(new URL('../site/themes.css', import.meta.url), 'utf8');
+	const css = readFileSync(new URL('../../site/themes.css', import.meta.url), 'utf8');
 	const block = css.match(
 		mode === 'dark' ? /:root\[data-theme='dark'\] \{([^}]*)\}/ : /:root \{([^}]*)\}/,
 	)[1];
@@ -136,7 +136,7 @@ for (const [accent, mode] of CASES) {
 
 test('suite text takes the accent ink, never the raw accent', () => {
 	// The raw accent is a fill colour; as text it falls under 4.5:1 on dark and selected surfaces.
-	const site = new URL('../site/', import.meta.url);
+	const site = new URL('../../site/', import.meta.url);
 	const offenders = readdirSync(site)
 		.filter((name) => name.endsWith('.css'))
 		.flatMap((name) =>

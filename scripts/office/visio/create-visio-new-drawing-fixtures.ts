@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
-import { createVsdx } from '../src/core/visio/create-document';
-import { editVsdx } from '../src/core/visio/edit';
+import { createVsdx } from '../../../src/core/visio/create-document';
+import { editVsdx } from '../../../src/core/visio/edit';
 
 const directory = process.argv[2];
 if (!directory) throw new Error('Provide an output directory for owned native test files.');

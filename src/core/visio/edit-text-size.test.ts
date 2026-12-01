@@ -18,7 +18,7 @@ const style = (font = 'Arial') =>
 		.join('') +
 	`<Section N="Character"><Row IX="0">${c('Font', font)}${c('Size', pt(12), '', 'PT')}${c('Style', 0)}</Row></Section>`;
 const FOX = 'The quick brown fox jumps over the lazy dog';
-/** `scripts/record-visio-text-extent.ps1`, Arial 12 pt, 4 pt margins, in points. */
+/** `scripts/office/visio/record-visio-text-extent.ps1`, Arial 12 pt, 4 pt margins, in points. */
 const VISIO = { foxWidth: 248.793, foxBoldWidth: 268.039, foxAt1: 80, foxAt1_5: 51.2 };
 
 const replace = (text: string, shapeId = '1'): VisioEdit => ({

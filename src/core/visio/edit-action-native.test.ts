@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { editVsdx } from './edit';
 import { parseVsdx } from './parser';
 
-// Optional: `scripts/record-visio-actions.ps1 -OutputDirectory <dir>` saves the Annotations
+// Optional: `scripts/office/visio/record-visio-actions.ps1 -OutputDirectory <dir>` saves the Annotations
 // "Callout - curved" master before and after Visio runs its "Show Box" action. Running the action
 // here must save the same cells.
 const native = process.env.VISIO_NATIVE_ACTIONS_DIR;

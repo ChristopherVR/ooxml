@@ -65,7 +65,7 @@ export function renderTable(rows) {
 	].join('\n');
 }
 
-export const SPEED_USAGE = `Usage: node scripts/onedrive-speed-check.mjs [options]
+export const SPEED_USAGE = `Usage: node scripts/suite/onedrive-speed-check.mjs [options]
 
 Measures where time goes when a file is downloaded through Microsoft Graph.
 

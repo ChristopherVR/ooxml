@@ -1,5 +1,5 @@
 /**
- * Opening a sample from the gallery (`samples/` on this site, scripts/build-samples-page.mjs):
+ * Opening a sample from the gallery (`samples/` on this site, scripts/suite/build-samples-page.mjs):
  * `?sample=<id>` names an entry of `samples/manifest.json`. Nothing is fetched until the address
  * carries that parameter; then the manifest and that one file are read from this site, and a copy
  * joins the library like any opened file. The id only ever selects a manifest entry, so the

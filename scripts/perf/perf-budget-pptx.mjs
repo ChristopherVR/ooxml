@@ -5,7 +5,7 @@ export const PPTX_SHAPES_PER_SLIDE = 12;
 export const PPTX_OPEN_WORK = 'work/pptx/large deck missed first-slide previews';
 
 export async function makePptxOpeningDeck(slideCount) {
-	const { PptxHandler, ShapeBuilder } = await import('../src/core/dist/pptx/index.mjs');
+	const { PptxHandler, ShapeBuilder } = await import('../../src/core/dist/pptx/index.mjs');
 	const { handler, data } = await PptxHandler.create({ initialSlideCount: slideCount });
 	try {
 		for (const [index, slide] of data.slides.entries()) {
@@ -26,7 +26,7 @@ export async function makePptxOpeningDeck(slideCount) {
 
 export async function measurePptxOpeningWork() {
 	const { getPptxLoadLimitViolation, PptxHandler } =
-		await import('../src/core/dist/pptx/index.mjs');
+		await import('../../src/core/dist/pptx/index.mjs');
 	const bytes = await makePptxOpeningDeck(PPTX_OPEN_LARGE);
 	const handler = new PptxHandler();
 	let firstPreview = false;

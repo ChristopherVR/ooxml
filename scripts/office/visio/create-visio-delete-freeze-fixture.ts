@@ -1,12 +1,12 @@
 // Builds a drawing in which a text box follows a rectangle (PinX/PinY read Sheet.1), deletes the
 // rectangle with the core API and writes after.vsdx plus expected.json (the follower's PinX and PinY
 // caches our XML claims) for scripts/record-visio-delete-freeze.ps1.
-// Run: bun scripts/create-visio-delete-freeze-fixture.ts <OutputDirectory>
+// Run: bun scripts/office/visio/create-visio-delete-freeze-fixture.ts <OutputDirectory>
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { createVsdx } from '../src/core/visio/create-document';
-import { editVsdx } from '../src/core/visio/edit';
-import { parseVsdx } from '../src/core/visio/index';
+import { createVsdx } from '../../../src/core/visio/create-document';
+import { editVsdx } from '../../../src/core/visio/edit';
+import { parseVsdx } from '../../../src/core/visio/index';
 
 const directory = process.argv[2];
 if (!directory) throw new Error('Provide a directory for owned native test files.');

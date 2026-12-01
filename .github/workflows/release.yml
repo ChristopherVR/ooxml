@@ -3,8 +3,8 @@ name: Release
 # Adapted from ChristopherVR/pptx-viewer .github/workflows/release.yml (Apache-2.0). See
 # docs/releasing.md for the whole flow. Every published package of this repository (core at the
 # root, ooxml-ui at src/ui, the MCP server, and the packages of the viewers under viewers/,
-# listed in scripts/viewer-packages.mjs) has its own tag, changelog and npm publish, planned by
-# scripts/release-plan.mjs.
+# listed in scripts/release/viewer-packages.mjs) has its own tag, changelog and npm publish, planned by
+# scripts/release/release-plan.mjs.
 
 on:
   # Hourly. The planner is cumulative (the package is diffed from its own last tag), so everything
@@ -129,15 +129,15 @@ jobs:
       # It is the first of two early-exit gates, so a quiet hour is a cheap no-op.
       - name: Plan release
         id: plan
-        run: node scripts/release-plan.mjs --write
+        run: node scripts/release/release-plan.mjs --write
 
       # A changelog may carry a hand-written section for the release, headed `- Unreleased` (see
-      # scripts/crafted-changelogs.mjs). Fail now, before installing, building or tagging, when one
+      # scripts/release/crafted-changelogs.mjs). Fail now, before installing, building or tagging, when one
       # names another version or tag than the plan, or a viewer's `## Unreleased` section names a
       # release the plan does not make.
       - name: Check the hand-written changelog sections
         if: steps.plan.outputs.any_changed == 'true'
-        run: node scripts/crafted-changelogs.mjs --check release-plan.json
+        run: node scripts/release/crafted-changelogs.mjs --check release-plan.json
 
       # A package published by hand (the manual first publish of ooxml-ui) has no tag yet; the
       # `release` job pushes its baseline tag, so it runs even when nothing else changed.
@@ -165,7 +165,7 @@ jobs:
         if: steps.plan.outputs.any_changed == 'true'
         run: |
           bun install
-          node scripts/check-lockfile-drift.mjs
+          node scripts/checks/check-lockfile-drift.mjs
 
       # All-or-nothing: a build or smoke-test failure fails the run before anything is committed,
       # tagged or published, and the next run retries from the same baseline. Typecheck and the
@@ -173,11 +173,11 @@ jobs:
       - name: Build and smoke-test the package
         if: steps.plan.outputs.any_changed == 'true'
         run: |
-          node scripts/publish-released.mjs --plan release-plan.json --verify
+          node scripts/release/publish-released.mjs --plan release-plan.json --verify
           bun run build
           bun run test:package
-          node scripts/build-released.mjs --smoke
-          node scripts/publish-released.mjs --plan release-plan.json --entry-points
+          node scripts/release/build-released.mjs --smoke
+          node scripts/release/publish-released.mjs --plan release-plan.json --entry-points
 
       # Prepend the new release section to CHANGELOG.md. Prepend (rather than regeneration) means
       # shipped sections are never rewritten, so old tags can be culled by prune-releases without
@@ -193,7 +193,7 @@ jobs:
           set -f
           cliff=node_modules/.bin/git-cliff
           field() { node -p "require('./release-plan.json').packages['$1']$2"; }
-          crafted=" $(node scripts/crafted-changelogs.mjs --pending release-plan.json) "
+          crafted=" $(node scripts/release/crafted-changelogs.mjs --pending release-plan.json) "
           for key in $(node -p "const p=require('./release-plan.json');p.order.filter(k=>p.packages[k].release).join(' ')"); do
             npm=$(field "$key" .npm)
             tag=$(field "$key" .tag)
@@ -219,12 +219,12 @@ jobs:
       # already carries its notes and is left alone.
       - name: Add the release notes to the changelogs
         if: steps.plan.outputs.any_changed == 'true'
-        run: node scripts/major-notes.mjs --plan release-plan.json
+        run: node scripts/release/major-notes.mjs --plan release-plan.json
 
       # Each hand-written section gets today's date (UTC) in place of `Unreleased`.
       - name: Date the hand-written changelog sections
         if: steps.plan.outputs.any_changed == 'true'
-        run: node scripts/crafted-changelogs.mjs --date release-plan.json
+        run: node scripts/release/crafted-changelogs.mjs --date release-plan.json
 
       # Each viewer's root changelog gets one dated section naming the viewer packages released
       # today, built from the package sections git-cliff just wrote (a second run on the same day
@@ -232,7 +232,7 @@ jobs:
       # releases is dated instead, and the releases it names are left out of the built section.
       - name: Update the viewer changelogs
         if: steps.plan.outputs.any_changed == 'true'
-        run: node scripts/viewer-changelogs.mjs --plan release-plan.json
+        run: node scripts/release/viewer-changelogs.mjs --plan release-plan.json
 
       # The GitHub release body of each package, rendered here because it runs git-cliff too. A
       # hand-written section is used as it stands (without its marker comment).
@@ -241,7 +241,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/prepared/notes"
           for key in $(node -p "const p=require('./release-plan.json');p.order.filter(k=>p.packages[k].release).join(' ')"); do
-            node scripts/release-notes.mjs "$key" > "$RUNNER_TEMP/prepared/notes/${key}.md"
+            node scripts/release/release-notes.mjs "$key" > "$RUNNER_TEMP/prepared/notes/${key}.md"
           done
 
       - name: Collect the prepared release
@@ -264,7 +264,7 @@ jobs:
 
   # The only job that writes to the repository: it pushes baseline tags and the release commit,
   # and creates the GitHub releases. It runs no third-party code (no Bun, no install, no build, no
-  # third-party action; `scripts/workflow-lint.mjs` enforces that), so nothing else in the job can
+  # third-party action; `scripts/ci/workflow-lint.mjs` enforces that), so nothing else in the job can
   # reach its token. It plans the release again itself, so the versions and manifests it commits
   # never come from the artifact, and it takes from the artifact only the files its own plan names.
   release:
@@ -309,7 +309,7 @@ jobs:
       # The same commit and registry as `prepare`, so the same plan; the next step checks that.
       - name: Plan release
         id: plan
-        run: node scripts/release-plan.mjs --write
+        run: node scripts/release/release-plan.mjs --write
 
       # A package published by hand (the manual first publish of ooxml-ui) has no tag yet. The
       # planner baselines it at the commit npm recorded (or HEAD); record that as the tag so the
@@ -347,7 +347,7 @@ jobs:
             exit 1
           fi
           cp "$prepared/bun.lock" bun.lock
-          node scripts/check-lockfile-drift.mjs
+          node scripts/checks/check-lockfile-drift.mjs
           for changelog in $(node -p "const p=require('./release-plan.json');p.order.filter(k=>p.packages[k].release).map(k=>p.packages[k].changelog).join(' ')"); do
             cp "$prepared/$changelog" "$changelog"
           done
@@ -452,7 +452,7 @@ jobs:
         if: steps.tagged.outputs.any_released == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/prune-releases.mjs --keep 1
+        run: node scripts/release/prune-releases.mjs --keep 1
 
   # Publish to npm, in two modes:
   #
@@ -558,9 +558,9 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           if [ -n "$INPUT_TAG" ]; then
-            groups=$(node scripts/publish-released.mjs --tag "$INPUT_TAG" --groups)
+            groups=$(node scripts/release/publish-released.mjs --tag "$INPUT_TAG" --groups)
           else
-            groups=$(node scripts/publish-released.mjs --plan release-plan.json --groups)
+            groups=$(node scripts/release/publish-released.mjs --plan release-plan.json --groups)
           fi
           echo "Publish groups: $groups"
           echo "groups=$groups" >> "$GITHUB_OUTPUT"
@@ -699,10 +699,10 @@ jobs:
             exit 0
           fi
           if [ -n "$INPUT_TAG" ]; then
-            node scripts/release-plan.mjs --no-npm >/dev/null
-            node scripts/build-released.mjs --all --group "$GROUP"
+            node scripts/release/release-plan.mjs --no-npm >/dev/null
+            node scripts/release/build-released.mjs --all --group "$GROUP"
           else
-            node scripts/build-released.mjs --group "$GROUP"
+            node scripts/release/build-released.mjs --group "$GROUP"
           fi
 
       # A `workspace:` range on a sibling is rewritten to a caret range inside the packed manifest.
@@ -714,9 +714,9 @@ jobs:
           GROUP: ${{ matrix.group }}
         run: |
           if [ -n "$INPUT_TAG" ]; then
-            node scripts/publish-released.mjs --tag "$INPUT_TAG" --group "$GROUP" --pack "$RUNNER_TEMP/packed"
+            node scripts/release/publish-released.mjs --tag "$INPUT_TAG" --group "$GROUP" --pack "$RUNNER_TEMP/packed"
           else
-            node scripts/publish-released.mjs --plan release-plan.json --group "$GROUP" --pack "$RUNNER_TEMP/packed"
+            node scripts/release/publish-released.mjs --plan release-plan.json --group "$GROUP" --pack "$RUNNER_TEMP/packed"
           fi
 
       # Artifact names cannot contain `/` (a viewer group is `viewers/docx`).
@@ -838,13 +838,13 @@ jobs:
               continue
             fi
             if [ -n "$INPUT_TAG" ]; then
-              if ! node scripts/publish-released.mjs --tag "$INPUT_TAG" --group "$group" --from-dir "$dir"; then
+              if ! node scripts/release/publish-released.mjs --tag "$INPUT_TAG" --group "$group" --from-dir "$dir"; then
                 failed=1
                 if [ "$group" = "core" ]; then break; fi
                 if [ "$group" = "ui" ]; then ui_failed=1; fi
               fi
             else
-              if ! node scripts/publish-released.mjs --plan release-plan.json --group "$group" --from-dir "$dir"; then
+              if ! node scripts/release/publish-released.mjs --plan release-plan.json --group "$group" --from-dir "$dir"; then
                 failed=1
                 if [ "$group" = "core" ]; then break; fi
                 if [ "$group" = "ui" ]; then ui_failed=1; fi
@@ -869,7 +869,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 24
-      - run: node scripts/check-published.mjs --wait-minutes 20
+      - run: node scripts/release/check-published.mjs --wait-minutes 20
 
   # GITHUB_TOKEN-created releases do not trigger workflows. Call the corpus directly with the
   # published commit once per release batch. Comparison and promotion run after npm verification.
@@ -927,9 +927,9 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           if [ -n "$INPUT_TAG" ]; then
-            node scripts/sign-release-assets.mjs --tag "$INPUT_TAG" --dir "$RUNNER_TEMP/release-assets"
+            node scripts/release/sign-release-assets.mjs --tag "$INPUT_TAG" --dir "$RUNNER_TEMP/release-assets"
           else
-            node scripts/sign-release-assets.mjs --plan release-plan.json --dir "$RUNNER_TEMP/release-assets"
+            node scripts/release/sign-release-assets.mjs --plan release-plan.json --dir "$RUNNER_TEMP/release-assets"
           fi
 
       # Uploaded even when one package failed to sign, so the others are still attached.
@@ -988,15 +988,15 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           if [ -n "$INPUT_TAG" ]; then
-            node scripts/attach-release-assets.mjs --tag "$INPUT_TAG" --dir "$RUNNER_TEMP/release-assets"
+            node scripts/release/attach-release-assets.mjs --tag "$INPUT_TAG" --dir "$RUNNER_TEMP/release-assets"
           else
-            node scripts/attach-release-assets.mjs --plan release-plan.json --dir "$RUNNER_TEMP/release-assets"
+            node scripts/release/attach-release-assets.mjs --plan release-plan.json --dir "$RUNNER_TEMP/release-assets"
           fi
 
   # Tells the Discord server what shipped: one message per release run (not one per package), with
   # the notes of the core, ui and mcp packages and whether npm publishing succeeded. Best effort by
   # design: it never gates anything, and it is skipped when DISCORD_WEBHOOK_RELEASES is not set
-  # (forks). Set it with `node scripts/discord-webhook.mjs releases`, see docs/discord.md.
+  # (forks). Set it with `node scripts/release/discord-webhook.mjs releases`, see docs/discord.md.
   announce-discord:
     name: announce on Discord
     needs: [release, publish, verify-published]
@@ -1028,4 +1028,4 @@ jobs:
         run: |
           status=failure
           if [ "$PUBLISH_RESULT" = "success" ]; then status=success; fi
-          node scripts/announce-discord.mjs --plan release-plan.json --status "$status" --run-url "$RUN_URL"
+          node scripts/release/announce-discord.mjs --plan release-plan.json --status "$status" --run-url "$RUN_URL"

@@ -1,7 +1,7 @@
 # Records what Visio 16 does with small caps, for src/core/text/small-caps.ts (`visioSmallCapsRuns`)
 # and the Visio reader and editor.
 #
-#   pwsh -File scripts/record-visio-small-caps.ps1 -Out <absolute directory>
+#   pwsh -File scripts/office/visio/record-visio-small-caps.ps1 -Out <absolute directory>
 #
 # Small caps is `Char.Style` bit 8 (value 8, with 1 bold, 2 italic and 4 underline). `Char.Case` has
 # no small-caps value: 3 is kept in the cell but TEXTWIDTH and the PDF, SVG and PNG exports draw it

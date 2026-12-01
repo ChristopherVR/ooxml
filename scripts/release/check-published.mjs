@@ -7,7 +7,7 @@
  * of every release run (including the hourly no-op ones), waits for the registry to serve versions
  * published a moment ago, and prints the exact dispatch that publishes each missing package.
  *
- *   node scripts/check-published.mjs [--wait-minutes 15]
+ *   node scripts/release/check-published.mjs [--wait-minutes 15]
  */
 
 import { spawnSync } from 'node:child_process';
@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 import { PACKAGES, presentPackages } from './release-plan.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
 /** `{ name, version, dir }` of every non-private package present in this checkout. */
 export function publishablePackages(root = ROOT) {

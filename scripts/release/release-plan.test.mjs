@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { parseLock } from './check-lockfile-drift.mjs';
+import { parseLock } from '../checks/check-lockfile-drift.mjs';
 import {
 	applyPlan,
 	bumpVersion,
@@ -397,7 +397,7 @@ test('a workspace the release does not stamp links its siblings through the work
 	// applyPlan moves the sibling ranges of released packages only. A private workspace with a
 	// caret range on a sibling would, after a major, resolve that sibling from npm instead of
 	// linking it, and the release's lockfile drift check would stop the run.
-	const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+	const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 	const lock = parseLock(readFileSync(join(root, 'bun.lock'), 'utf8'));
 	const stamped = new Set(Object.values(PACKAGES).map((meta) => meta.dir));
 	const names = new Set(Object.values(lock.workspaces).map((w) => w.name));

@@ -4,7 +4,7 @@
  *
  * Builds the VitePress documentation, then each framework demo with its asset base under
  * `/ooxml/pptx/<route>/`, and copies every demo into the docs output at that route. The root
- * `scripts/build-pages.mjs` runs this after `build:packages`, because the demos resolve the
+ * `scripts/suite/build-pages.mjs` runs this after `build:packages`, because the demos resolve the
  * bindings through their `dist`.
  */
 

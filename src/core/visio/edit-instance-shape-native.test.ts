@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { parseXml } from '../xml/index';
 import { editVsdx, type VisioEdit } from './edit';
 
-// Optional: `scripts/record-visio-instance-shape.ps1 -OutputDirectory <dir>` saves a flowchart of
+// Optional: `scripts/office/visio/record-visio-instance-shape.ps1 -OutputDirectory <dir>` saves a flowchart of
 // real stencil drops before and after Visio deletes, duplicates, reorders, layers and replaces
 // one of them; each edit here must leave the page as Visio left it.
 const native = process.env.VISIO_NATIVE_INSTANCE_SHAPE_DIR;

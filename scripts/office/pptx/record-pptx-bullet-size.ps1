@@ -5,7 +5,7 @@
 # text box with two paragraphs (`<a:buSzPts val="2000"/><a:buFont typeface="Arial"/>`,
 # `<a:buChar char="&#8226;"/>`, Arial runs of sz 1200 and 3200).
 #
-#   pwsh -File scripts/record-pptx-bullet-size.ps1 -Deck <deck.pptx> -Pdf <out.pdf>
+#   pwsh -File scripts/office/pptx/record-pptx-bullet-size.ps1 -Deck <deck.pptx> -Pdf <out.pdf>
 param([Parameter(Mandatory = $true)][string]$Deck, [Parameter(Mandatory = $true)][string]$Pdf)
 $ErrorActionPreference = 'Stop'
 $app = New-Object -ComObject PowerPoint.Application

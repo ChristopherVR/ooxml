@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 
 import { defineConfig, devices } from '@playwright/test';
 
-import { browserPerformance } from '../../scripts/browser-performance.mjs';
+import { browserPerformance } from '../../scripts/perf/browser-performance.mjs';
 import { e2eServers, selectedProjects } from './e2e-servers';
 import { shardMatch } from './e2e-shards';
 
@@ -100,8 +100,8 @@ export default defineConfig({
 	// One diagnostic retry records a trace. CI may retry recorded failures after a cooldown.
 	retries: isCI ? 1 : 0,
 	reporter: isCI
-		? [['list'], ['html', { open: 'never' }], ['../../scripts/browser-timing-reporter.mjs']]
-		: [['list'], ['../../scripts/browser-timing-reporter.mjs']],
+		? [['list'], ['html', { open: 'never' }], ['../../scripts/ci/browser-timing-reporter.mjs']]
+		: [['list'], ['../../scripts/ci/browser-timing-reporter.mjs']],
 	use: {
 		// `vite preview` gzips every response on the fly (about 0.2 s for a 10 MB bundle), and each
 		// test's fresh context downloads the whole demo again; on localhost that only burns the

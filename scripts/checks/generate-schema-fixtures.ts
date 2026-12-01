@@ -1,7 +1,7 @@
 // Generates representative .docx, .xlsx, .pptx and .vsdx packages from the core writers into an
 // output directory so CI can validate them with Microsoft's OpenXmlValidator and the Visio
 // structural package validator.
-// Usage: bun scripts/generate-schema-fixtures.ts <output-dir>
+// Usage: bun scripts/checks/generate-schema-fixtures.ts <output-dir>
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import JSZip from 'jszip';
@@ -17,16 +17,16 @@ import {
 	withTocBookmarks,
 	type DocumentModel,
 	type Paragraph,
-} from '../src/core/docx/index';
-import { convertPdf } from '../src/core/docx/pdf-import/import';
-import { eighthPoints, halfPoints, signedTwips, twips } from '../src/core/docx/units';
-import { createPresentationFromOutline } from '../src/core/pptx/core/utils/suite-text';
-import { mergePptxSnapshots } from '../src/core/pptx/merge-snapshots';
-import { createVsdx } from '../src/core/visio/create-document';
-import { editVsdx } from '../src/core/visio/edit';
-import { createWorkbook, createEditSession, saveXlsx } from '../src/core/xlsx/index';
-import { NS } from '../src/core/xml/namespaces';
-import { buildXml, elements, parseXml } from '../src/core/xml/xml';
+} from '../../src/core/docx/index';
+import { convertPdf } from '../../src/core/docx/pdf-import/import';
+import { eighthPoints, halfPoints, signedTwips, twips } from '../../src/core/docx/units';
+import { createPresentationFromOutline } from '../../src/core/pptx/core/utils/suite-text';
+import { mergePptxSnapshots } from '../../src/core/pptx/merge-snapshots';
+import { createVsdx } from '../../src/core/visio/create-document';
+import { editVsdx } from '../../src/core/visio/edit';
+import { createWorkbook, createEditSession, saveXlsx } from '../../src/core/xlsx/index';
+import { NS } from '../../src/core/xml/namespaces';
+import { buildXml, elements, parseXml } from '../../src/core/xml/xml';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -395,7 +395,7 @@ async function buildDocxFixtures(): Promise<Record<string, Uint8Array>> {
 	{
 		const pdf = new Uint8Array(
 			readFileSync(
-				new URL('../src/core/docx/pdf-import/__fixtures__/dessins.pdf', import.meta.url),
+				new URL('../../src/core/docx/pdf-import/__fixtures__/dessins.pdf', import.meta.url),
 			),
 		);
 		const { docx } = await convertPdf(pdf);
@@ -438,7 +438,7 @@ async function buildPptxFixtures(): Promise<Record<string, Uint8Array>> {
 
 	// Also exercise mergePptxSnapshots on a real deck
 	const baseFixture = readFileSync(
-		new URL('../src/core/pptx/__tests__/fixtures/slide-size-centering.pptx', import.meta.url),
+		new URL('../../src/core/pptx/__tests__/fixtures/slide-size-centering.pptx', import.meta.url),
 	);
 	const slidePart = 'ppt/slides/slide1.xml';
 	async function deckWithSpPr(children: string): Promise<Uint8Array> {

@@ -6,7 +6,7 @@ import {
 	makePptxOpeningDeck,
 	PPTX_OPEN_LARGE,
 	PPTX_OPEN_SMALL,
-} from '../../scripts/perf-budget-pptx.mjs';
+} from '../../scripts/perf/perf-budget-pptx.mjs';
 import { thumbnail, viewport } from './support/deck';
 
 const PREVIEW = '[data-pptx-opening-preview]';

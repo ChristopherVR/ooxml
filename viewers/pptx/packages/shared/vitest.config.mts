@@ -1,4 +1,4 @@
-import { testWorkers } from '../../../../scripts/test-workers.mjs';
+import { testWorkers } from '../../../../scripts/ci/test-workers.mjs';
 
 export default {
 	test: {

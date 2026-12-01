@@ -1,7 +1,7 @@
 /**
  * Checks that a package's types resolve the way consumers load it, with Are the Types Wrong
  * (https://arethetypeswrong.github.io) on the packed tarball.
- * Usage: node scripts/check-package-types.mjs <package dir> [--esm-only]
+ * Usage: node scripts/checks/check-package-types.mjs <package dir> [--esm-only]
  *
  * attw's own `--profile` ignores a resolution mode only for some problem kinds, so this runs it
  * once, reads the JSON and filters by resolution mode itself:
@@ -49,7 +49,7 @@ export function describe(problem) {
 function main(argv) {
 	const directory = argv.find((argument) => !argument.startsWith('--'));
 	if (!directory) {
-		console.error('Usage: node scripts/check-package-types.mjs <package dir> [--esm-only]');
+		console.error('Usage: node scripts/checks/check-package-types.mjs <package dir> [--esm-only]');
 		return 2;
 	}
 	// attw's report goes to a file: through a pipe, a report of a few megabytes was cut short when

@@ -73,7 +73,7 @@ Benchmark scripts are not committed; recreate them from the workloads described 
    `drawingml` move: update the four `src/ui/src/form/gradient-*.ts` imports), and the pptx
    SmartArt layouts from the `diagram/builtin` copy.
 3. Visio workers: lazy `emf-converter` in `edit-worker.ts`, one worker script.
-4. Lower the limits in `scripts/perf-budgets.json` with `node scripts/perf-budgets.mjs update`
+4. Lower the limits in `scripts/perf/perf-budgets.json` with `node scripts/perf/perf-budgets.mjs update`
    after each win (the check fails when a limit is more than 10% above the measurement).
 
 ## Wire up (shared zip archive)
@@ -85,7 +85,7 @@ returns `null` (ZIP64, encrypted, unsupported methods).
 ## Verification checklist before release
 
 `bun run typecheck`, `bun run test`, `bun run --cwd src/ui test`, `bun run build`,
-`bun run test:package`, `node scripts/perf-budgets.mjs check`, `bun run verify --browser`.
+`bun run test:package`, `node scripts/perf/perf-budgets.mjs check`, `bun run verify --browser`.
 
 ## Note: unwired code
 

@@ -12,8 +12,8 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import { bundleBrowserApp } from '../../../scripts/browser-bundle-guard.mjs';
-import { walkModuleGraph } from '../../../scripts/module-graph.mjs';
+import { bundleBrowserApp } from '../../../scripts/checks/browser-bundle-guard.mjs';
+import { walkModuleGraph } from '../../../scripts/checks/module-graph.mjs';
 
 const NAME = 'pptx-react-viewer';
 const ENTRY = `${NAME}/no-i18next`;

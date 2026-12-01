@@ -22,13 +22,13 @@ on:
       - 'viewers/office-suite/**'
       - 'site/**'
       - 'viewers/pptx/packages/vanilla/**'
-      - 'scripts/build-suite.mjs'
-      - 'scripts/bundle-suite.mjs'
-      - 'scripts/build-pwa.mjs'
+      - 'scripts/suite/build-suite.mjs'
+      - 'scripts/suite/bundle-suite.mjs'
+      - 'scripts/suite/build-pwa.mjs'
       - 'scripts/pwa/**'
-      - 'scripts/prepare-preview-template.mjs'
-      - 'scripts/preview-site.mjs'
-      - 'scripts/esm-declarations.mjs'
+      - 'scripts/suite/prepare-preview-template.mjs'
+      - 'scripts/suite/preview-site.mjs'
+      - 'scripts/checks/esm-declarations.mjs'
       - 'bun.lock'
       - '.github/workflows/preview-packages.yml'
   workflow_dispatch:
@@ -63,19 +63,19 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /.github/actions/setup/
-            /scripts/prepare-preview-template.mjs
-            /scripts/preview-site.mjs
+            /scripts/suite/prepare-preview-template.mjs
+            /scripts/suite/preview-site.mjs
       - uses: ./.preview-tools/.github/actions/setup
       - run: bun run build
       - run: bun run --cwd src/ui build
       - name: Build the Office suite template
-        run: node scripts/build-suite.mjs
+        run: node scripts/suite/build-suite.mjs
       - name: Record the preview source and configure StackBlitz
         env:
           PREVIEW_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           PREVIEW_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           PREVIEW_PR_URL: ${{ github.event.pull_request.html_url }}
-        run: node .preview-tools/scripts/prepare-preview-template.mjs
+        run: node .preview-tools/scripts/suite/prepare-preview-template.mjs
       # Full URLs also support the built suite package, which is only published to this
       # preview registry. The small playground installs it instead of POSTing its assets.
       # Until the app is installed the upload is refused with "is not installed on or does not have

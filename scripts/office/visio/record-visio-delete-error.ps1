@@ -3,7 +3,7 @@
 #  1. deleting a shape that another shape's formula references (Sheet.2!Width): the formula text and
 #     result Visio leaves behind;
 #  2. a cell whose formula errors (1/0): its ResultIU, ResultStr and whether dependents follow.
-# Run: pwsh scripts/record-visio-delete-error.ps1 [-EvidencePath <json>]
+# Run: pwsh scripts/office/visio/record-visio-delete-error.ps1 [-EvidencePath <json>]
 param([string]$EvidencePath)
 $ErrorActionPreference = 'Stop'
 $application = New-Object -ComObject Visio.InvisibleApp

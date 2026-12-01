@@ -3,7 +3,7 @@ import { delimiter, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildBasicPdfAProfiles, buildPdfACorpus, corpusFonts } from './__fixtures__/pdfa-corpus';
 
-// `scripts/pdfa-validate.mjs` sets PDFA_CORPUS_DIR (where to write the files) and PDFA_FONTS
+// `scripts/checks/pdfa-validate.mjs` sets PDFA_CORPUS_DIR (where to write the files) and PDFA_FONTS
 // (font files to embed instead of the synthetic one) and runs veraPDF on the result.
 const folder = process.env.PDFA_CORPUS_DIR;
 const fontFiles = (process.env.PDFA_FONTS ?? '').split(delimiter).filter(Boolean);

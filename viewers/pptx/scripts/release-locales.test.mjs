@@ -34,7 +34,7 @@ test('a dictionary-only change re-releases every viewer containing it', () => {
 		mkdirSync(join(root, 'scripts'));
 		copyFileSync(
 			fileURLToPath(new URL('./release-plan.mjs', import.meta.url)),
-			join(root, 'scripts/release-plan.mjs'),
+			join(root, 'scripts/release/release-plan.mjs'),
 		);
 		git('add', '.');
 		git('commit', '-qm', 'chore: initial release');
@@ -47,7 +47,7 @@ test('a dictionary-only change re-releases every viewer containing it', () => {
 		);
 		git('add', '.');
 		git('commit', '-qm', 'fix(i18n): correct Chinese confirmation label');
-		execFileSync(process.execPath, ['scripts/release-plan.mjs', '--no-npm'], {
+		execFileSync(process.execPath, ['scripts/release/release-plan.mjs', '--no-npm'], {
 			cwd: root,
 			stdio: 'pipe',
 			env: { ...process.env, GITHUB_OUTPUT: '' },

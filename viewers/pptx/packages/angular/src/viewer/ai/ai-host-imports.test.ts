@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { walkModuleGraph, walkModuleGraphs } from '../../../../../../../scripts/module-graph.mjs';
+import { walkModuleGraph, walkModuleGraphs } from '../../../../../../../scripts/checks/module-graph.mjs';
 
 const forbidden =
 	/^(?:ooxml-ui\/pptx\/ai|ai|@ai-sdk\/.+|zod(?:\/.+)?|ooxml-core\/pptx\/automation(?:\/.+)?)$/;

@@ -1,9 +1,12 @@
 import { writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createVsdx } from '../src/core/visio/create-document';
-import { editVsdx } from '../src/core/visio/edit';
-import { parseVsdx } from '../src/core/visio/parser';
-import { visioDataGraphicEdits, visioDataGraphicParts } from '../src/core/visio/ui/data-graphics';
+import { createVsdx } from '../../../src/core/visio/create-document';
+import { editVsdx } from '../../../src/core/visio/edit';
+import { parseVsdx } from '../../../src/core/visio/parser';
+import {
+	visioDataGraphicEdits,
+	visioDataGraphicParts,
+} from '../../../src/core/visio/ui/data-graphics';
 const directory = process.argv[2];
 if (!directory) throw new Error('Output directory required.');
 await mkdir(directory, { recursive: true });

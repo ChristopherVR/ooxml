@@ -1,6 +1,6 @@
 name: Docs health
 
-# Runs scripts/check-docs.mjs weekly and keeps one issue labelled `docs-health` listing what it
+# Runs scripts/checks/check-docs.mjs weekly and keeps one issue labelled `docs-health` listing what it
 # found: dead relative links, repository paths that no longer exist, stale terms, dead VitePress
 # sidebar links (errors), and orphan pages, dead anchors and translation lag (warnings). External
 # links are checked separately by links.yml. Weekly rather than per PR: it is a drift report, and
@@ -31,7 +31,7 @@ jobs:
         run: |
           mkdir -p docs-health
           status=0
-          node scripts/check-docs.mjs --out docs-health/report.md || status=$?
+          node scripts/checks/check-docs.mjs --out docs-health/report.md || status=$?
           echo "exit_code=$status" >> "$GITHUB_OUTPUT"
           cat docs-health/report.md >> "$GITHUB_STEP_SUMMARY"
 

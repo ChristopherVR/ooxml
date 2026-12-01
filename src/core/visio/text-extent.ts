@@ -169,11 +169,11 @@ export interface VisioTextExtents {
 
 /**
  * What Visio's TEXTWIDTH and TEXTHEIGHT return for a shape's text, in inches, as recorded from
- * Visio 16 (`scripts/record-visio-text-extent.ps1`): lines are 120% of their font size unless the
+ * Visio 16 (`scripts/office/visio/record-visio-text-extent.ps1`): lines are 120% of their font size unless the
  * paragraph says otherwise, both results include the text block margins, and TEXTWIDTH adds the
  * advance of one space (the paragraph mark) to the widest line. A right-to-left paragraph
  * (`Para.Flags` 1) measures and wraps exactly as a left-to-right one with the same text
- * (`scripts/record-visio-text-shaping.ps1`). Either result is `undefined` when the text has
+ * (`scripts/office/visio/record-visio-text-shaping.ps1`). Either result is `undefined` when the text has
  * something this layout does not reproduce (bullets, tabs, unmeasured fonts) or when a line
  * break is too close to call.
  */

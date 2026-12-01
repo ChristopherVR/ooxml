@@ -42,8 +42,8 @@ all of its reports at once, since an update replaces the whole table:
 
 ```bash
 gh run download <run-id> --pattern 'test-timings-*' --dir test-timings
-node scripts/test-timings.mjs update test-timings/*/core-*.json core
-node scripts/test-timings.mjs update test-timings/*/ui-*.json ui
+node scripts/ci/test-timings.mjs update test-timings/*/core-*.json core
+node scripts/ci/test-timings.mjs update test-timings/*/ui-*.json ui
 ```
 
 To measure locally instead, run the full suite with the JSON reporter from the repository root,
@@ -51,9 +51,9 @@ then update its table.
 
 ```bash
 bun run test --reporter=json --outputFile=core-report.json
-node scripts/test-timings.mjs update src/core/core-report.json core
+node scripts/ci/test-timings.mjs update src/core/core-report.json core
 bun run --cwd src/ui test --reporter=json --outputFile=ui-report.json
-node scripts/test-timings.mjs update src/ui/ui-report.json ui
+node scripts/ci/test-timings.mjs update src/ui/ui-report.json ui
 ```
 
 Commit the updated `vitest.timings.json` files. On a `--shard` run, Vitest assigns each selected
@@ -71,7 +71,7 @@ no timing has an estimated duration of five seconds.
 
 ## Commit conventions
 
-Commits **must** follow [Conventional Commits](https://www.conventionalcommits.org). This is load-bearing, not cosmetic: the published package is versioned and released automatically, and **the bump level is derived from your commit type**. A mislabelled commit mis-versions the package, and a non-conforming commit is silently dropped from the changelog. The `Conventional Commits` check on every pull request validates the PR title and every commit subject (`scripts/check-conventional-commits.mjs`).
+Commits **must** follow [Conventional Commits](https://www.conventionalcommits.org). This is load-bearing, not cosmetic: the published package is versioned and released automatically, and **the bump level is derived from your commit type**. A mislabelled commit mis-versions the package, and a non-conforming commit is silently dropped from the changelog. The `Conventional Commits` check on every pull request validates the PR title and every commit subject (`scripts/checks/check-conventional-commits.mjs`).
 
 ```
 <type>(<scope>): <subject>
@@ -98,7 +98,7 @@ The release workflow writes `chore(release): bump versions and update changelogs
 - Besides CI, a pull request gets feedback it does not have to act on to merge:
   - annotations on the diff from oxlint, CodeQL, and (for workflow changes) actionlint and zizmor;
   - a **bundle size** comment when an entry point of `ooxml-core` or `ooxml-ui` changes size
-    (`scripts/bundle-size.mjs`, posted by `.github/workflows/bundle-size-comment.yml`);
+    (`scripts/perf/bundle-size.mjs`, posted by `.github/workflows/bundle-size-comment.yml`);
   - a **pkg.pr.new** comment with install URLs for preview builds of both packages, so a viewer or
     app can try the change before it is released (`.github/workflows/preview-packages.yml`). A
     pull request from a fork gets one only after a maintainer reviews it and adds the
@@ -106,8 +106,8 @@ The release workflow writes `chore(release): bump versions and update changelogs
   - a review from **Codex** (its GitHub app; comment `@codex review` to rerun it): suggestions, not a
     required check.
 - `ci-success` also requires no em-dash in the lines you add
-  (`scripts/check-em-dashes.mjs`), and the packed packages' types must resolve under NodeNext and
-  bundlers (`scripts/check-package-types.mjs`, Are the Types Wrong).
+  (`scripts/checks/check-em-dashes.mjs`), and the packed packages' types must resolve under NodeNext and
+  bundlers (`scripts/checks/check-package-types.mjs`, Are the Types Wrong).
 - Before pushing, `bun run verify` runs locally what CI would run for your commits (the CI planner's
   lint, format, typecheck, affected-test and viewer checks), without the browser suites unless you
   add `--browser`. Use the Bun version CI uses (`bun-version` in `.github/actions/setup/action.yml`).
@@ -130,9 +130,9 @@ By contributing you agree that your contributions are licensed under the [Apache
 
 ## Documentation health
 
-`links.yml` checks external links. `.github/workflows/docs-health.yml` runs `scripts/check-docs.mjs` weekly (no network) and keeps one `docs-health` issue up to date. Run it yourself with `bun run docs:check` (it writes `docs-health.md`; add `--warn-only` to `node scripts/check-docs.mjs` to never fail). It checks every tracked Markdown file except changelogs:
+`links.yml` checks external links. `.github/workflows/docs-health.yml` runs `scripts/checks/check-docs.mjs` weekly (no network) and keeps one `docs-health` issue up to date. Run it yourself with `bun run docs:check` (it writes `docs-health.md`; add `--warn-only` to `node scripts/checks/check-docs.mjs` to never fail). It checks every tracked Markdown file except changelogs:
 
 - **Errors:** relative links and images that do not resolve (VitePress `/guide/foo` links resolve against `viewers/<product>/docs`), repository paths in inline code that do not exist (`src/...`, `docs/...`, `viewers/...` and so on; globs and `<placeholders>` are allowed), stale terms, and VitePress sidebar or nav `link:` values with no page.
 - **Warnings:** `#anchor` fragments with no heading, English docs pages in no sidebar, and translations older than their English page. English pages missing from a locale are listed as counts only and never open the issue; `translationScope` in the config limits which pages a locale is meant to cover.
 
-Stale-term rules, routes generated at build time (framework demos, per-package release pages) and paths to skip live in `scripts/check-docs.config.json`. Prefer fixing the document; add an `allow` entry only when the old term is there on purpose (rename history, provenance), or end a line with `em-dash: intended`.
+Stale-term rules, routes generated at build time (framework demos, per-package release pages) and paths to skip live in `scripts/checks/check-docs.config.json`. Prefer fixing the document; add an `allow` entry only when the old term is there on purpose (rename history, provenance), or end a line with `em-dash: intended`.

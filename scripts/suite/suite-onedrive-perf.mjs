@@ -1,14 +1,14 @@
 /**
  * Time to open a ~5 MB file from OneDrive (Graph test double) in a library that already holds
- * several large documents. Prints one line per open: node scripts/suite-onedrive-perf.mjs
+ * several large documents. Prints one line per open: node scripts/suite/suite-onedrive-perf.mjs
  */
 import { createRequire } from 'node:module';
-import { interceptOneDrive } from './test-support/onedrive-http.mjs';
+import { interceptOneDrive } from '../test-support/onedrive-http.mjs';
 
-const require = createRequire(new URL('../e2e/docx/package.json', import.meta.url));
+const require = createRequire(new URL('../../e2e/docx/package.json', import.meta.url));
 const { chromium, expect } = require('@playwright/test');
 const JSZip = require('jszip');
-const { createDocx } = await import('../src/core/dist/automation/index.mjs');
+const { createDocx } = await import('../../src/core/dist/automation/index.mjs');
 
 const zip = await JSZip.loadAsync(await createDocx(['Large shared document.']));
 const pad = new Uint8Array(5 * 1024 * 1024);

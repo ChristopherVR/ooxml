@@ -6,7 +6,7 @@ en sí pertenece a un proyecto sin relación, por eso cada nombre es más largo)
 de git `<nombre-npm>@<versión>` (por ejemplo `openteams-server@0.4.0`).
 
 Las publicaciones se ejecutan desde la **raíz del repositorio**, no desde esta carpeta. El
-planificador (`scripts/release-plan.mjs`), la tabla de paquetes del visor (`scripts/viewer-packages.mjs`),
+planificador (`scripts/release/release-plan.mjs`), la tabla de paquetes del visor (`scripts/release/viewer-packages.mjs`),
 el flujo de trabajo (`.github/workflows/release.yml`), la publicación de confianza y la configuración
 inicial se describen en la [`docs/releasing.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/releasing.md)
 de la raíz. Esta carpeta no tiene scripts de publicación, ni flujo de trabajo propio (su `.github/`
@@ -41,7 +41,7 @@ integra en un único envío y se publica conjuntamente.
 ## Qué decide una publicación aquí {#what-decides-a-release-here}
 
 El planificador de la raíz lee `bundled` y `globals` de la entrada `teams` de
-`scripts/viewer-packages.mjs`:
+`scripts/release/viewer-packages.mjs`:
 
 - **Archivos propios.** Cualquier archivo que no sea de prueba bajo el directorio de un paquete lo
   publica. Las pruebas, `CHANGELOG.md` y las ediciones del manifiesto que solo tocan `version`,

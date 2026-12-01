@@ -9,7 +9,7 @@ del repositorio. Nunca ejecute `npm publish` ni envíe etiquetas de publicación
 ## Lo que publica este visor {#what-this-viewer-publishes}
 
 Cada paquete tiene su propia línea de versiones y su propia etiqueta de git `<npm-name>@<version>`. La
-correspondencia entre directorio y nombre de npm está en `scripts/viewer-packages.mjs`, en la raíz del repositorio.
+correspondencia entre directorio y nombre de npm está en `scripts/release/viewer-packages.mjs`, en la raíz del repositorio.
 
 | Paquete               | Directorio         | Notas                                                            |
 | --------------------- | ------------------ | ---------------------------------------------------------------- |
@@ -30,7 +30,7 @@ heredados `.doc` de `ole2` van incrustados dentro de `ooxml-core`, de modo que `
 
 ## Qué desencadena una publicación {#what-triggers-a-release}
 
-El planificador raíz (`scripts/release-plan.mjs`, usando la tabla de `scripts/viewer-packages.mjs`) revisa los
+El planificador raíz (`scripts/release/release-plan.mjs`, usando la tabla de `scripts/release/viewer-packages.mjs`) revisa los
 commits convencionales desde la última etiqueta de cada paquete:
 
 - Un cambio que no sea de pruebas dentro de `packages/<name>/` publica ese paquete.

@@ -38,7 +38,7 @@ function number(shape: Element, name: string, fallback?: number): number {
  * A master with several top-level shapes has no shape of its own to instance. Visio drops it as a
  * group that names the master: the group is as large as the shapes together, and each shape
  * becomes a sub-shape whose pin and size follow the group's (`Sheet.N!Width*0.25`). Recorded with
- * `scripts/record-visio-group-instance.ps1` (multiroot.vsdx). Turned or flipped shapes are
+ * `scripts/office/visio/record-visio-group-instance.ps1` (multiroot.vsdx). Turned or flipped shapes are
  * refused: their bounds were not recorded.
  */
 export function masterGroupLayout(roots: readonly Element[]): MasterGroupLayout {

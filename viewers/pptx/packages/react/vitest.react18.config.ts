@@ -24,7 +24,7 @@ import path from 'path';
 
 import { defineConfig } from 'vitest/config';
 
-import { testWorkers } from '../../../../scripts/test-workers.mjs';
+import { testWorkers } from '../../../../scripts/ci/test-workers.mjs';
 import { isolationProjects } from '../../scripts/vitest-isolation.mjs';
 
 /** Resolve React 18 entry points from the react-compat workspace package. */

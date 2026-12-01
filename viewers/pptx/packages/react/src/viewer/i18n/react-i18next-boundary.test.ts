@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { walkModuleGraph } from '../../../../../../../scripts/module-graph.mjs';
+import { walkModuleGraph } from '../../../../../../../scripts/checks/module-graph.mjs';
 
 const SRC = path.resolve(import.meta.dirname, '../..');
 

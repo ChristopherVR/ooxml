@@ -25,10 +25,10 @@ every payload, so commit subjects in the notes can never ping anyone.
    clipboard and handed to `gh`; it is never printed, passed as an argument or written to disk.
 
 ```sh
-node scripts/discord-webhook.mjs prs        # repository webhook for #github-prs
-node scripts/discord-webhook.mjs issues     # repository webhook for #github-issues
-node scripts/discord-webhook.mjs releases   # Actions secret DISCORD_WEBHOOK_RELEASES
-node scripts/discord-webhook.mjs ci         # Actions secret DISCORD_WEBHOOK_CI
+node scripts/release/discord-webhook.mjs prs        # repository webhook for #github-prs
+node scripts/release/discord-webhook.mjs issues     # repository webhook for #github-issues
+node scripts/release/discord-webhook.mjs releases   # Actions secret DISCORD_WEBHOOK_RELEASES
+node scripts/release/discord-webhook.mjs ci         # Actions secret DISCORD_WEBHOOK_CI
 ```
 
 Re-running `prs` or `issues` replaces that webhook instead of adding a second one. To rotate a
@@ -37,7 +37,7 @@ leaked URL, delete the webhook in Discord, create a new one and run the command 
 Preview a release message without sending it, from a checkout with a `release-plan.json`:
 
 ```sh
-node scripts/announce-discord.mjs --plan release-plan.json --dry-run
+node scripts/release/announce-discord.mjs --plan release-plan.json --dry-run
 ```
 
 ## Moderation

@@ -5,12 +5,12 @@
  * give it up (viewers/office-suite/src/main.js, src/ui/src/visio/viewer-presentation.ts).
  *
  * Run against a served build: bun run build:suite, bun run preview:suite, then
- * SUITE_URL=http://localhost:8171 node scripts/suite-visio-presentation-check.mjs
+ * SUITE_URL=http://localhost:8171 node scripts/suite/suite-visio-presentation-check.mjs
  */
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { ribbonLayoutInit } from './suite-check-init.mjs';
-const require = createRequire(new URL('../e2e/docx/package.json', import.meta.url));
+const require = createRequire(new URL('../../e2e/docx/package.json', import.meta.url));
 const { chromium, expect } = require('@playwright/test');
 const base = process.env.SUITE_URL || 'http://127.0.0.1:8171';
 const browser = await chromium.launch();

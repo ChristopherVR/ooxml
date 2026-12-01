@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { expect, test } from '@playwright/test';
-import { heapReport, openAndCloseEditor } from '../../scripts/heap-snapshot.mjs';
+import { heapReport, openAndCloseEditor } from '../../scripts/perf/heap-snapshot.mjs';
 import { openDemo } from './demo-page';
 import { createVsdxFixture } from './fixture.mjs';
 

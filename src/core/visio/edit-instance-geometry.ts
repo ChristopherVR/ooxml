@@ -161,8 +161,8 @@ export function writeInstanceResult(
  * local values on the instance, and every inherited cell whose value follows from them (geometry
  * rows, the text block, connection points and, in an instance of a group master, the sub-shapes'
  * pins, sizes and geometry) gets a refreshed cache marked `F="Inh"`, so the master's formulas
- * stay in effect. Recorded with `scripts/record-visio-instance-geometry.ps1` and
- * `scripts/record-visio-group-instance.ps1`.
+ * stay in effect. Recorded with `scripts/office/visio/record-visio-instance-geometry.ps1` and
+ * `scripts/office/visio/record-visio-group-instance.ps1`.
  */
 export async function applyInstanceGeometryEdit(
 	roots: ReadonlyMap<string, Element>,

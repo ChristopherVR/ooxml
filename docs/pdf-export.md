@@ -97,7 +97,7 @@ writes the PDF/UA-1 identification schema (`pdfuaid:part` = 1) in XMP and sets
 
 #### Validating with veraPDF
 
-`scripts/pdfa-validate.mjs` exports a corpus with `pdfA: true` and validates it with
+`scripts/checks/pdfa-validate.mjs` exports a corpus with `pdfA: true` and validates it with
 [veraPDF](https://verapdf.org), the open-source reference validator. The corpus
 (`src/core/docx/pdf-export/__fixtures__/pdfa-corpus.ts`) covers embedded fonts with accented and
 non-WinAnsi characters, Unicode and XML-special metadata, a PNG with alpha and a JPEG, a table,
@@ -117,7 +117,7 @@ The script never downloads veraPDF. To install it (it needs Java 11 or later):
 3. Run it:
 
 ```sh
-VERAPDF=/path/to/verapdf node scripts/pdfa-validate.mjs
+VERAPDF=/path/to/verapdf node scripts/checks/pdfa-validate.mjs
 # options: --out <dir>  --flavours 2b,2u,2a,ua1  --fonts <a.ttf:b.ttf> | --fonts synthetic
 ```
 

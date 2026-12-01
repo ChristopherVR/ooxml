@@ -15,7 +15,7 @@
  *     `test:package`) script when it defines one. It runs after core is built because a workspace
  *     package resolves core through its `dist`.
  *
- *   node scripts/build-released.mjs [--smoke] [--all] [--plan release-plan.json]
+ *   node scripts/release/build-released.mjs [--smoke] [--all] [--plan release-plan.json]
  *
  * `--group <name>` builds only that publish group (see publish-released.mjs): a viewer folder or a
  * package key. `--all` ignores the `release` flag (build every package present in the plan).
@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { groupOf } from './publish-released.mjs';
 import { viewerOf } from './viewer-packages.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const argv = process.argv.slice(2);
 const smoke = argv.includes('--smoke');
 const group = argv.includes('--group') ? argv[argv.indexOf('--group') + 1] : null;

@@ -46,7 +46,7 @@ test('merging a partial run updates observed tests without discarding earlier ti
 			JSON.stringify({ version: 2, tests: { updated: 99 } }),
 		);
 		const output = join(dir, 'history.json');
-		execFileSync(process.execPath, ['scripts/merge-browser-timings.mjs', input, output]);
+		execFileSync(process.execPath, ['scripts/ci/merge-browser-timings.mjs', input, output]);
 		assert.deepEqual(JSON.parse(readFileSync(output, 'utf8')), {
 			version: 1,
 			tests: { old: 10, updated: 30, added: 40 },

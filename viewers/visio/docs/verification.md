@@ -8,9 +8,9 @@ Entries that cite commits or CI runs of `ChristopherVR/visio-viewer` refer to th
 
 Product and build: Microsoft Visio, `Application.Version` 16.0, `Application.Build` 20527, driven through `Visio.InvisibleApp` COM on Windows 11 (earlier statements that no Visio COM class is registered no longer hold). Nothing in this section establishes Visio parity.
 
-Method (`scripts/create-visio-edit-family-fixtures.ts`, `scripts/record-visio-edit-families.ps1`): the core `editVsdx` API applies one edit per family to a Visio-authored reference document; Visio opens each result with `AlertResponse = 7` (a repair prompt would throw); every cached numeric cell the core wrote for every shape on every page (PinX, PinY, Width, Height, Angle, LocPinX, LocPinY, LineWeight, FillPattern, LinePattern, FlipX, FlipY, Char.Size) and the fill and line colours are compared with `ResultIU` / `ResultStr`; Visio saves a copy (`SaveAsEx`); each numeric cell's own formula is re-entered to force Visio to evaluate it and the result is compared again; the saved copy is reopened and compared with the first read-back. Tolerance 1e-6. Evidence JSON: `evidence/native-edit-families-flat-2026-10-29.json` and `evidence/native-edit-families-full-2026-10-29.json`.
+Method (`scripts/office/visio/create-visio-edit-family-fixtures.ts`, `scripts/office/visio/record-visio-edit-families.ps1`): the core `editVsdx` API applies one edit per family to a Visio-authored reference document; Visio opens each result with `AlertResponse = 7` (a repair prompt would throw); every cached numeric cell the core wrote for every shape on every page (PinX, PinY, Width, Height, Angle, LocPinX, LocPinY, LineWeight, FillPattern, LinePattern, FlipX, FlipY, Char.Size) and the fill and line colours are compared with `ResultIU` / `ResultStr`; Visio saves a copy (`SaveAsEx`); each numeric cell's own formula is re-entered to force Visio to evaluate it and the result is compared again; the saved copy is reopened and compared with the first read-back. Tolerance 1e-6. Evidence JSON: `evidence/native-edit-families-flat-2026-10-29.json` and `evidence/native-edit-families-full-2026-10-29.json`.
 
-Reference documents (`scripts/record-visio-reference-corpus.ps1`, see [reference corpus](#reference-corpus-2026-10-29)): `reference-flat.vsdx` has no stencil masters; `reference-corpus.vsdx` adds master instances, a stencil dynamic connector with glue, a Visio container and a themed page.
+Reference documents (`scripts/office/visio/record-visio-reference-corpus.ps1`, see [reference corpus](#reference-corpus-2026-10-29)): `reference-flat.vsdx` has no stencil masters; `reference-corpus.vsdx` adds master instances, a stencil dynamic connector with glue, a Visio container and a themed page.
 
 | Family                 | Edit                                                                             | `reference-flat.vsdx`                                     | `reference-corpus.vsdx`                                   |
 | ---------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
@@ -52,7 +52,7 @@ What this does not show:
 
 ## Reference corpus, 2026-10-29
 
-`viewers/visio/docs/evidence/reference-corpus/` holds Visio 16.0 build 20527 authored files and `Page.Export` PNGs (about 150 KB in total): `reference-corpus.vsdx` (pages `basic-shapes`, `master-instances`, `connectors` with glued dynamic connectors, `groups`, `containers` with a Visio container, `themed`), `reference-flat.vsdx` (`flat-basic-shapes`, `flat-groups`, `flat-glued-lines`), one PNG per page and `manifest.json` (version, build, every shape's id, name, text and PinX/PinY/Width/Height). The themed page has a theme applied with `Page.SetTheme('Office Theme')`, but its shapes use default styling, so it is a weak theme reference. Regenerate with `pwsh scripts/record-visio-reference-corpus.ps1`; PNGs depend on the installed fonts and renderer, so a regeneration on another machine may differ and should be reviewed, not assumed equal. These are visual references only: the viewer's SVG output has not been compared with them numerically.
+`viewers/visio/docs/evidence/reference-corpus/` holds Visio 16.0 build 20527 authored files and `Page.Export` PNGs (about 150 KB in total): `reference-corpus.vsdx` (pages `basic-shapes`, `master-instances`, `connectors` with glued dynamic connectors, `groups`, `containers` with a Visio container, `themed`), `reference-flat.vsdx` (`flat-basic-shapes`, `flat-groups`, `flat-glued-lines`), one PNG per page and `manifest.json` (version, build, every shape's id, name, text and PinX/PinY/Width/Height). The themed page has a theme applied with `Page.SetTheme('Office Theme')`, but its shapes use default styling, so it is a weak theme reference. Regenerate with `pwsh scripts/office/visio/record-visio-reference-corpus.ps1`; PNGs depend on the installed fonts and renderer, so a regeneration on another machine may differ and should be reviewed, not assumed equal. These are visual references only: the viewer's SVG output has not been compared with them numerically.
 
 ## Rich-text ranges and fixed drawing-page dimensions, 2026-10-09
 
@@ -187,7 +187,7 @@ parsing preserves all ten logical strings. Forty core writer outputs cover
 rectangle, ellipse, fixed-size text-box creation and plain-text replacement.
 Native COM reopen matched `Shape.Text` and `Characters.Text`; reparsing the
 native-resaved packages retained every logical string. Reproduce this bounded
-oracle with `scripts/record-visio-text-paragraphs.ps1` and
+oracle with `scripts/office/visio/record-visio-text-paragraphs.ps1` and
 `plain-text-native.test.ts` using `VISIO_NATIVE_TEXT_PARAGRAPHS_DIR`.
 
 A separate fixed-box API oracle records twelve cases with default text styles
@@ -198,7 +198,7 @@ empty text. Actual `editVsdx` creation matches native scene text, style and
 geometry; every untouched package payload remains byte-exact. Owned COM reopen
 of all 24 core outputs matched `Shape.Text`, font/style IDs, transforms, pins,
 size, angle, local/text dimensions, margins, alignment and line/fill patterns.
-Reproduce with `scripts/record-visio-text-box.ps1`, using `-CustomTextStyle` for
+Reproduce with `scripts/office/visio/record-visio-text-box.ps1`, using `-CustomTextStyle` for
 the second capture and `-CoreOutputPath` for reopen. The optional
 `edit-text-box-native.test.ts` uses `VISIO_NATIVE_TEXT_BOX_DIR` and
 `VISIO_NATIVE_TEXT_BOX_CUSTOM_DIR`. The reference applies native rectangle and
@@ -391,7 +391,7 @@ inherited locks and transform cells retain their previous protection.
 
 Validation passed 126 focused formatting tests and strict core TypeScript. The
 earlier extended and mixed-row native formatting oracles also passed.
-`scripts/record-visio-inherited-formatting.ps1` starts from a native Visio 16
+`scripts/office/visio/record-visio-inherited-formatting.ps1` starts from a native Visio 16
 drawing with an italic/right-aligned text style and mixed font sizes, then creates
 three deliberate XML variants with cached and cacheless local `Inh` cells.
 These variants are native-derived fixtures, not untouched native save output.
@@ -442,7 +442,7 @@ registry packages.
 
 Two owned native Visio 16 captures provide separate source/reopen evidence:
 
-- `scripts/record-visio-rich-formatting.ps1` creates multiple character and
+- `scripts/office/visio/record-visio-rich-formatting.ps1` creates multiple character and
   paragraph rows, including a saved terminal paragraph style. It records native
   whole-shape font, size, color, bold, strikethrough, indent, justification and
   bullets at drawing-to-page scales 1, 0.5 and 2. The optional
@@ -450,7 +450,7 @@ Two owned native Visio 16 captures provide separate source/reopen evidence:
   untouched package payloads. Native reopen checks every visible character's
   style, font and paragraph properties. The earlier extended formatting oracle
   also passes with the new row admission.
-- `scripts/record-visio-duplicate.ps1` records native Selection.Duplicate for
+- `scripts/office/visio/record-visio-duplicate.ps1` records native Selection.Duplicate for
   single, reversed and movement-locked selections at all three scales. The nine
   cases contain rotated rectangles, ellipses, mixed text, custom numeric name
   suffixes, original unique IDs and self/cross-shape User-cell references.
@@ -519,20 +519,20 @@ formatting, multi-selection, arrangement and toolbar browser workflows passed.
 
 Owned native Visio 16 captures provide additional, separate evidence:
 
-- `scripts/record-visio-formatting.ps1` records actual native font tables,
+- `scripts/office/visio/record-visio-formatting.ps1` records actual native font tables,
   inherited empty layer membership, themed default styles, text/paint cells and
   stacking order. Four captures cover front/back/forward/backward with extended
   text controls at drawing-to-page ratios 1, 0.5 and 2. The optional
   `edit-formatting-native-oracle.test.ts` compares parsed output and untouched ZIP
   payloads. Native reopen of each core output confirms the recorded cells, IDs,
   text, fonts and order on all twelve pages.
-- `scripts/record-visio-arrangement.ps1` records six native alignment and two
+- `scripts/office/visio/record-visio-arrangement.ps1` records six native alignment and two
   native distribution operations at the same three scales with rotated rectangles
   of different sizes. `ui/shape-arrange-native.test.ts` and native reopen confirm
   all 24 cases. Native alignment uses float32 local width/height extents; the
   comparison bound is derived from each source extent's float32 rounding and
   transform, plus 1e-11 inches. Production retains full numerical precision.
-- `scripts/record-visio-distribution.ps1` records 34 additional overlapping,
+- `scripts/office/visio/record-visio-distribution.ps1` records 34 additional overlapping,
   enclosing and tied-position cases. Native spacing orders shapes by centers,
   with selection-order ties, including upward-positive vertical coordinates.
   `ui/shape-distribute-native.test.ts` and native reopen confirm these cases
@@ -1119,7 +1119,7 @@ unverified or unsupported.
 
 ## Native line translation oracle, 2026-10-08
 
-`scripts/record-visio-line-movement.ps1` creates four real one-dimensional
+`scripts/office/visio/record-visio-line-movement.ps1` creates four real one-dimensional
 DrawLine shapes: horizontal, 30-degree diagonal, vertical and reversed
 horizontal. It saves original.vsdx, translates each endpoint by (2.25, 1.5)
 internal inches, then saves moved.vsdx and records native formulas and caches.
@@ -1653,7 +1653,7 @@ cached stop colors yield to the single-layer paint context. Character alpha uses
 Visio's observed byte quantization, and shared SVG rendering and immutable export
 snapshots retain that alpha.
 
-`scripts/record-visio-layer-colors.ps1` creates an owned invisible Visio 16 instance
+`scripts/office/visio/record-visio-layer-colors.ps1` creates an owned invisible Visio 16 instance
 and records 21 native pages as VSDX, SVG and PNG. Compact reference measurements
 are committed in `layer-colors-native.json`; native binary files remain local.
 Cases cover no color, multiple/mixed layers, zero/partial/full and fractional
@@ -1681,7 +1681,7 @@ comparisons, not complete image or text-layout parity.
 
 The core now normalizes all built-in bitmap fill patterns 2-24 into bounded
 8-by-8 PNG tiles. The native coverage table comes from
-`scripts/record-visio-fill-patterns.ps1`, with compact pixel evidence in
+`scripts/office/visio/record-visio-fill-patterns.ps1`, with compact pixel evidence in
 `fill-patterns-native.json`. Separate red/blue opaque and mixed-color/translucent
 captures cover 46 Visio 16 pages. The implementation reuses shared color parsing
 and clamping and the existing ole2 PNG encoder. The shared UI reuses its raster
@@ -2039,7 +2039,7 @@ pipeline equivalence remain unverified.
 ## Native gradient raster evidence (2026-10-07)
 
 Native SVG export does not establish native gradient color fidelity. A new
-`scripts/record-visio-gradient-raster.ps1` probe captures both native SVG and PNG,
+`scripts/office/visio/record-visio-gradient-raster.ps1` probe captures both native SVG and PNG,
 the genuine VSDX, application version and seven RGBA samples for each case.
 Its 68 cases cover directions 0-12 on rectangles and direction 13 on rectangles,
 ellipses, triangles and notched polygons, with two or three stops and opaque or

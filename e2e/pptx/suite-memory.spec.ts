@@ -8,7 +8,7 @@
  */
 import { test, expect } from '@playwright/test';
 
-import { heapReport } from '../../scripts/heap-snapshot.mjs';
+import { heapReport } from '../../scripts/perf/heap-snapshot.mjs';
 import { fixture } from './support/deck';
 
 const suite = process.env.PPTX_SUITE_URL;

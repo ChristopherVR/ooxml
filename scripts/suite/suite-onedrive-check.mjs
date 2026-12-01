@@ -3,23 +3,23 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { fileCommand } from './suite-check-init.mjs';
-import { interceptOneDrive } from './test-support/onedrive-http.mjs';
-import { checkConcurrentMerges } from './test-support/onedrive-merge-checks.mjs';
-import { checkCustomStorage } from './test-support/custom-storage-checks.mjs';
+import { interceptOneDrive } from '../test-support/onedrive-http.mjs';
+import { checkConcurrentMerges } from '../test-support/onedrive-merge-checks.mjs';
+import { checkCustomStorage } from '../test-support/custom-storage-checks.mjs';
 import {
 	checkBrowse,
 	checkHostSignIn,
 	checkUnconnected,
-} from './test-support/onedrive-browse-checks.mjs';
+} from '../test-support/onedrive-browse-checks.mjs';
 
-const require = createRequire(new URL('../e2e/docx/package.json', import.meta.url));
+const require = createRequire(new URL('../../e2e/docx/package.json', import.meta.url));
 const { chromium, expect } = require('@playwright/test');
 const { createDocx, createXlsx, inspectDocx, readXlsxRange, setXlsxCells } =
-	await import('../src/core/dist/automation/index.mjs');
-const { createPresentationFromOutline } = await import('../src/core/dist/pptx/index.mjs');
-const { parseVsdx } = await import('../src/core/dist/visio/index.mjs');
+	await import('../../src/core/dist/automation/index.mjs');
+const { createPresentationFromOutline } = await import('../../src/core/dist/pptx/index.mjs');
+const { parseVsdx } = await import('../../src/core/dist/visio/index.mjs');
 const JSZip = require('jszip');
-const { fixture, shape, cell, rectangle } = await import('../src/core/visio/test-fixtures.ts');
+const { fixture, shape, cell, rectangle } = await import('../../src/core/visio/test-fixtures.ts');
 const fixtures = {
 	docx: await createDocx(['Shared Word document.']),
 	xlsx: await createXlsx(['Sheet1']),

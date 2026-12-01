@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Adapted from ChristopherVR/pptx-viewer scripts/prune-releases.mjs (Apache-2.0). Candidate for
+ * Adapted from ChristopherVR/pptx-viewer scripts/release/prune-releases.mjs (Apache-2.0). Candidate for
  * centralisation: only the package tables and URLs differ between the repos.
  *
  * prune-releases.mjs: enforce release retention, per published package.
  *
  * Each package publishes its own GitHub Releases tagged `<npm-name>@<version>`
- * (see scripts/release-plan.mjs and .github/workflows/release.yml). Over time
+ * (see scripts/release/release-plan.mjs and .github/workflows/release.yml). Over time
  * the Releases list grows without bound and becomes hard to scan. This script
  * keeps only the newest N versions (by semver) for each package and deletes
  * the older GitHub Release entries, so the Releases page reads as a "current
@@ -20,12 +20,12 @@
  *   - npm is untouched; old versions stay installable.
  *
  * Usage:
- *   node scripts/prune-releases.mjs                 # prune releases, keep newest 1 each
- *   node scripts/prune-releases.mjs --keep 10       # keep newest 10 each
- *   node scripts/prune-releases.mjs --dry-run       # print what would be deleted
- *   node scripts/prune-releases.mjs --package core  # limit to one package (repeatable)
- *   node scripts/prune-releases.mjs --tags          # ALSO delete the pruned versions' git tags
- *   node scripts/prune-releases.mjs --legacy        # ALSO delete retired global v* releases/tags
+ *   node scripts/release/prune-releases.mjs                 # prune releases, keep newest 1 each
+ *   node scripts/release/prune-releases.mjs --keep 10       # keep newest 10 each
+ *   node scripts/release/prune-releases.mjs --dry-run       # print what would be deleted
+ *   node scripts/release/prune-releases.mjs --package core  # limit to one package (repeatable)
+ *   node scripts/release/prune-releases.mjs --tags          # ALSO delete the pruned versions' git tags
+ *   node scripts/release/prune-releases.mjs --legacy        # ALSO delete retired global v* releases/tags
  *
  * Requires the `gh` CLI authenticated (GH_TOKEN in CI). Tags that do not match
  * `<npm-name>@x.y.z` (or `v*` under --legacy) are never touched.
@@ -35,7 +35,7 @@ import { execFileSync } from 'node:child_process';
 
 import { PACKAGES } from './release-plan.mjs';
 
-/** Published npm names: every package of scripts/release-plan.mjs (core and ui). */
+/** Published npm names: every package of scripts/release/release-plan.mjs (core and ui). */
 const NPM_NAMES = Object.values(PACKAGES).map((meta) => meta.npm);
 
 const DEFAULT_KEEP = 1;

@@ -192,7 +192,7 @@ bun samples/generators/build.ts --check          # compare the committed files w
 bun samples/generators/build.ts --determinism    # generate everything twice and compare
 ```
 
-`scripts/samples.test.mjs` (part of `bun run test:scripts`) typechecks the generators against the
+`scripts/suite/samples.test.mjs` (part of `bun run test:scripts`) typechecks the generators against the
 core sources they import (`samples/tsconfig.json`, also `bun run typecheck:samples`), runs every
 generator twice and compares the bytes, and verifies that `manifest.json` describes exactly the
 committed files. CI runs it for a change under `samples/` and for a change to a core area the
@@ -214,7 +214,7 @@ each sample. Rerun it when a sample's first slide, page or sheet changes.
 
 ## How the gallery uses them
 
-`scripts/build-samples-page.mjs` renders `site/samples/template.html` with one card per manifest
+`scripts/suite/build-samples-page.mjs` renders `site/samples/template.html` with one card per manifest
 entry and copies the files and thumbnails beside it; the suite build and the Pages build both call
 it. "Open in Word" (or Excel, PowerPoint, Visio) links to the suite with `?sample=<id>`; the suite
 then fetches the manifest and that one file from its own site and adds a copy to the library in

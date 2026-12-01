@@ -43,7 +43,7 @@ test('the chooser opens bundled preview apps while the full site opens product s
 	globalThis.localStorage = { getItem: () => null };
 	globalThis.window = { addEventListener() {} };
 	globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
-	const { showChooser } = await import('../viewers/office-suite/src/start.js');
+	const { showChooser } = await import('../../viewers/office-suite/src/start.js');
 	for (const mode of [true, false]) {
 		preview = mode;
 		showChooser();

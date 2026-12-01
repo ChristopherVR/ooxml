@@ -1,7 +1,7 @@
 // Isolate explicit DrawingML paragraph boundaries, then verify them by reopening in Excel.
 import JSZip from 'jszip';
 import { join } from 'node:path';
-import { NS, parseXml, buildXml, first, children } from '../src/core/xml';
+import { NS, parseXml, buildXml, first, children } from '../../../src/core/xml';
 
 const folder = process.argv[2];
 if (!folder) throw new Error('Supply the native title reference folder');

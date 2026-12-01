@@ -2,8 +2,8 @@
 # owned invisible Visio instance. Compares every cached cell value the core wrote (PinX, PinY, Width,
 # Height, Angle, LocPinX, LocPinY, LineWeight) with the ResultIU Visio reports after opening, then
 # saves a copy from Visio, reopens it and checks the values are unchanged.
-# First run: bun scripts/create-visio-edit-family-fixtures.ts <OutputDirectory> [reference-flat.vsdx|reference-corpus.vsdx]
-# Then:      pwsh scripts/record-visio-edit-families.ps1 -OutputDirectory <OutputDirectory> [-EvidencePath <json>] [-Only <case,case>]
+# First run: bun scripts/office/visio/create-visio-edit-family-fixtures.ts <OutputDirectory> [reference-flat.vsdx|reference-corpus.vsdx]
+# Then:      pwsh scripts/office/visio/record-visio-edit-families.ps1 -OutputDirectory <OutputDirectory> [-EvidencePath <json>] [-Only <case,case>]
 param(
     [Parameter(Mandatory=$true)][string]$OutputDirectory,
     [string]$EvidencePath,

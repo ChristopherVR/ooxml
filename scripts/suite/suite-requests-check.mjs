@@ -8,7 +8,7 @@
  */
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
-const require = createRequire(new URL('../e2e/docx/package.json', import.meta.url));
+const require = createRequire(new URL('../../e2e/docx/package.json', import.meta.url));
 const { chromium } = require('@playwright/test');
 const base = (process.env.SUITE_URL ?? 'http://127.0.0.1:8123').replace(/\/$/, '');
 

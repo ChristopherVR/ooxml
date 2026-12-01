@@ -1,10 +1,10 @@
 /**
- * Adapted from ChristopherVR/pptx-viewer scripts/release-notes.mjs (Apache-2.0). Candidate for
+ * Adapted from ChristopherVR/pptx-viewer scripts/release/release-notes.mjs (Apache-2.0). Candidate for
  * centralisation: only the package tables and URLs differ between the repos.
  *
  * Single source of truth for a package's "what's new in this release" notes.
  *
- * Usage: `node scripts/release-notes.mjs <key>` where <key> is a package key in
+ * Usage: `node scripts/release/release-notes.mjs <key>` where <key> is a package key in
  * release-plan.json (core, ui).
  * Prints the release-body markdown to stdout.
  *
@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url';
 import { craftedNotes } from './crafted-changelogs.mjs';
 import { packageBlocks, releaseBody } from './major-notes.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
 function loadPackage(key) {
 	const plan = JSON.parse(readFileSync(join(ROOT, 'release-plan.json'), 'utf8'));
@@ -132,7 +132,7 @@ function committedChangelog(pkg) {
 function main() {
 	const key = process.argv[2];
 	if (!key) {
-		process.stderr.write('usage: node scripts/release-notes.mjs <key>\n');
+		process.stderr.write('usage: node scripts/release/release-notes.mjs <key>\n');
 		process.exit(2);
 	}
 	const pkg = loadPackage(key);

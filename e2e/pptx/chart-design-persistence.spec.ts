@@ -6,7 +6,7 @@
  * Chart Styles galleries recolour the plotted marks. Those edits must reach
  * the saved `.pptx`, so reopening the downloaded file paints the same colour.
  * The OOXML Office suite (which embeds the vanilla binding) runs the same
- * flow in `scripts/suite-pptx-chart-check.mjs`, together with the properties
+ * flow in `scripts/suite/suite-pptx-chart-check.mjs`, together with the properties
  * panel layout checks that need a host without a CSS reset.
  *
  * Run: bunx playwright test chart-design-persistence

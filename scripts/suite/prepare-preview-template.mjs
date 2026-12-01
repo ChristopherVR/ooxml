@@ -14,7 +14,10 @@ export async function preparePreviewTemplate(root, source) {
 	const html = await readFile(join(out, 'index.html'), 'utf8');
 	const commitUrl = `https://github.com/${repository}/commit/${sha}`;
 	await mkdir(join(out, 'scripts'), { recursive: true });
-	await cp(new URL('./preview-site.mjs', import.meta.url), join(out, 'scripts/preview-site.mjs'));
+	await cp(
+		new URL('./preview-site.mjs', import.meta.url),
+		join(out, 'scripts/suite/preview-site.mjs'),
+	);
 	await writeFile(
 		join(out, 'package.json'),
 		JSON.stringify(
@@ -23,7 +26,7 @@ export async function preparePreviewTemplate(root, source) {
 				version: '0.0.0',
 				type: 'module',
 				description: `Office suite from ${repository}@${sha.slice(0, 7)}`,
-				scripts: { start: 'node scripts/preview-site.mjs 5173 .' },
+				scripts: { start: 'node scripts/suite/preview-site.mjs 5173 .' },
 				stackblitz: { startCommand: 'npm start' },
 			},
 			null,
@@ -41,7 +44,7 @@ export async function preparePreviewTemplate(root, source) {
 				private: true,
 				type: 'module',
 				scripts: {
-					start: 'node node_modules/ooxml-office-preview/scripts/preview-site.mjs 5173 .',
+					start: 'node node_modules/ooxml-office-preview/scripts/suite/preview-site.mjs 5173 .',
 				},
 				dependencies: { 'ooxml-office-preview': '*', 'ooxml-core': '*', 'ooxml-ui': '*' },
 				stackblitz: { startCommand: 'npm start' },

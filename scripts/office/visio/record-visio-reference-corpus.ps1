@@ -3,7 +3,7 @@
 #   reference-corpus.vsdx  six pages: basic shapes, master instances, connectors (stencil connector
 #                          glued to shapes), groups, a container, a themed page
 #   reference-flat.vsdx    three pages with no stencil masters: basic shapes, groups, glued lines
-# Run: pwsh scripts/record-visio-reference-corpus.ps1
+# Run: pwsh scripts/office/visio/record-visio-reference-corpus.ps1
 param(
     [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\viewers\visio\docs\evidence\reference-corpus')
 )

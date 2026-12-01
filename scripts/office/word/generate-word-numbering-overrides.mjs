@@ -1,16 +1,18 @@
 // Run with Bun; this shares the exact portable fixture generator exercised by core tests.
 import { readFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { overrideRestartFixture } from '../src/core/docx/test-support/override-restart-fixture.ts';
-import { numberingStartFixture } from '../src/core/docx/test-support/numbering-start-fixture.ts';
-import { authoredNumberingStartFixture } from '../src/core/docx/test-support/authored-numbering-start-fixture.ts';
+import { overrideRestartFixture } from '../../../src/core/docx/test-support/override-restart-fixture.ts';
+import { numberingStartFixture } from '../../../src/core/docx/test-support/numbering-start-fixture.ts';
+import { authoredNumberingStartFixture } from '../../../src/core/docx/test-support/authored-numbering-start-fixture.ts';
 
 const output = process.argv[2];
 const kind = process.argv[3] ?? 'restart';
 if (!['restart', 'start', 'edit'].includes(kind))
 	throw new Error('Fixture kind must be restart, start or edit');
 if (!output)
-	throw new Error('Usage: bun scripts/generate-word-numbering-overrides.mjs <output-directory>');
+	throw new Error(
+		'Usage: bun scripts/office/word/generate-word-numbering-overrides.mjs <output-directory>',
+	);
 const reference = JSON.parse(
 	await readFile(
 		new URL(

@@ -8,7 +8,7 @@ The app header contains a native popover account manager, app launcher, search a
 
 Local profiles are organizational conveniences, not authentication or authorization boundaries. No Microsoft sign-in, organization membership, verified email or SharePoint permissions are implied. The hosted preview's access control is separate from the app's local profiles. Appearance currently remains a browser-wide preference.
 
-`node scripts/suite-profile-check.mjs` checks editing/persistence, photo controls, Teams identity, saved changes across profile switches, separated libraries, favourites, the launcher, mobile search and responsive account menus.
+`node scripts/suite/suite-profile-check.mjs` checks editing/persistence, photo controls, Teams identity, saved changes across profile switches, separated libraries, favourites, the launcher, mobile search and responsive account menus.
 
 ## Implemented workflows
 
@@ -41,8 +41,8 @@ Local profiles are organizational conveniences, not authentication or authorizat
 To test the complete site locally, including links such as `/docx/` and all viewer demos, build core and shared UI first, then run:
 
 ```sh
-node scripts/build-pages.mjs
-node scripts/preview-site.mjs 8123 pages-dist /ooxml/
+node scripts/suite/build-pages.mjs
+node scripts/suite/preview-site.mjs 8123 pages-dist /ooxml/
 ```
 
 Open `http://localhost:8123/ooxml/`. The preview preserves the published asset base and redirects short links such as `/docx/` to `/ooxml/docx/`, so documentation navigation and framework demo assets resolve as they do on GitHub Pages.
@@ -51,9 +51,9 @@ The preview also rewrites this site's absolute GitHub Pages URLs in served text 
 
 With that preview running, `bun run test:demos` checks all 23 built framework demos across Word, Excel, Visio and PowerPoint, plus the ten built Word and Excel native compositions. It opens each demo route without a framework query, exercises edits or slide navigation, switches themes and checks content preservation and browser errors. Set `DEMO_URL` to test another site base. Run each viewer's building-block and theme Playwright specs as well: those check native compositions, permissions, focus, drafts, disposal and theme inheritance in more detail, including Visio's separate native harness.
 
-`bun run test:suite:simple-view` checks the default layout (the bar, the More menu, slide navigation, the ribbon coming back without a reload, the remembered PowerPoint ribbon mode); the other suite checks start in the ribbon layout through `scripts/suite-check-init.mjs`, because they press its controls. Run `bun run test:suite` against the preview URL (default localhost:8128, override with `SUITE_URL`; the preview above listens on 8123, so set `SUITE_URL` to match it). The browser check uses actual editors and round-trips downloaded files. Only the external AI provider is stubbed; it asserts the supplied Word and Excel context, applies a proposal and undoes it. Unit tests cover package preservation, missing embedded targets, atomic storage conflicts, presentation text edits and Teams host events.
+`bun run test:suite:simple-view` checks the default layout (the bar, the More menu, slide navigation, the ribbon coming back without a reload, the remembered PowerPoint ribbon mode); the other suite checks start in the ribbon layout through `scripts/suite/suite-check-init.mjs`, because they press its controls. Run `bun run test:suite` against the preview URL (default localhost:8128, override with `SUITE_URL`; the preview above listens on 8123, so set `SUITE_URL` to match it). The browser check uses actual editors and round-trips downloaded files. Only the external AI provider is stubbed; it asserts the supplied Word and Excel context, applies a proposal and undoes it. Unit tests cover package preservation, missing embedded targets, atomic storage conflicts, presentation text edits and Teams host events.
 
-`bun run test:suite:requests` (default `SUITE_URL` http://127.0.0.1:8123, the preview's port) reads the request list of the start page, the home, each product landing page and New in each app: the page links one stylesheet, the landing pages load neither the Teams core nor the package tooling, and New loads neither the automation bundle nor the SmartArt definitions. The build serves the shell styles in `site/` as one content-hashed `shell-<hash>.css` (`scripts/shell-css.mjs`); `themes.css` also stays on its own for the docs hub and the not-found page.
+`bun run test:suite:requests` (default `SUITE_URL` http://127.0.0.1:8123, the preview's port) reads the request list of the start page, the home, each product landing page and New in each app: the page links one stylesheet, the landing pages load neither the Teams core nor the package tooling, and New loads neither the automation bundle nor the SmartArt definitions. The build serves the shell styles in `site/` as one content-hashed `shell-<hash>.css` (`scripts/suite/shell-css.mjs`); `themes.css` also stays on its own for the docs hub and the not-found page.
 
 ## Boundaries
 
@@ -89,7 +89,7 @@ General Teams attachments use a separate profile-scoped binary store. PDF, image
 
 PowerPoint's plain DOM and body-mounted dialogs inherit one suite palette. Global shell controls explicitly exclude PowerPoint descendants. The Options theme choice inherits the Office theme; appearance is controlled from the suite header. Presentation creation no longer imports the unrelated combined automation entry first, and editor loading starts alongside document creation or on pointer/focus intent. Live document tabs are retained when switching apps.
 
-`node scripts/suite-regression-check.mjs` verifies attachment bytes/names after reload, composer focus and emoji insertion, phone overflow, stable navigation width, light/dark PowerPoint settings, dialog cleanup, properties field bounds, distinct manifests and offline app reopening.
+`node scripts/suite/suite-regression-check.mjs` verifies attachment bytes/names after reload, composer focus and emoji insertion, phone overflow, stable navigation width, light/dark PowerPoint settings, dialog cleanup, properties field bounds, distinct manifests and offline app reopening.
 
 ## Workspace, storage and tab actions
 
@@ -107,4 +107,4 @@ Browsers supporting the File System Access API retain chosen directory handles p
 
 Disk results import an editable workspace copy; saving does not overwrite the source file. File actions expose its location, download, and removal from the workspace. Removal deletes the app copy and cached embedded children transactionally, with immediate Undo. Original files stay on disk. Tabs support middle-click and context actions to close, close others, close to the right and close all documents. Edited tabs save before closing; failures leave the tabs open. The Teams tab can also close while retaining its conversation/draft state.
 
-`scripts/suite-files-check.mjs` checks the distinct menus, connected-folder enumeration, stored folder identity, stale search results, source preservation, remove/undo and tab edits. It uses generated OPFS handles for the folder picker: native OS permission prompts and persisted real-disk handle renewal require platform testing. The test avoids deserializing OPFS fixture handles due to a reproducible Chromium crash unrelated to application code. Rust tests cover authorized-root checks, path traversal rejection and file scanning.
+`scripts/suite/suite-files-check.mjs` checks the distinct menus, connected-folder enumeration, stored folder identity, stale search results, source preservation, remove/undo and tab edits. It uses generated OPFS handles for the folder picker: native OS permission prompts and persisted real-disk handle renewal require platform testing. The test avoids deserializing OPFS fixture handles due to a reproducible Chromium crash unrelated to application code. Rust tests cover authorized-root checks, path traversal rejection and file scanning.

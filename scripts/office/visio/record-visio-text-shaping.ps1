@@ -4,7 +4,7 @@
 # Arabic, Tahoma, David Libre, Nirmala UI). Ground truth for the browser measurer
 # (src/ui/src/visio/text-measurer.ts), which adds up one code point at a time.
 #
-#   pwsh -File scripts/record-visio-text-shaping.ps1 -Out <directory>
+#   pwsh -File scripts/office/visio/record-visio-text-shaping.ps1 -Out <directory>
 #
 # At 100 pt with zero margins, TEXTWIDTH(TheText) less the advance of one space (the paragraph
 # mark) is the text's own width; compare it with the sum of the isolated advances of its code

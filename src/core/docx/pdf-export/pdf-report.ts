@@ -77,7 +77,7 @@ export interface PdfConformanceCheck {
 
 /**
  * PDF/A-2 needs every font embedded: text written in a standard PDF font breaks it. With every
- * font embedded the file meets level U (validated with veraPDF, `scripts/pdfa-validate.mjs`).
+ * font embedded the file meets level U (validated with veraPDF, `scripts/checks/pdfa-validate.mjs`).
  * When `requestedLevel` is `'A'`, level A additionally requires structure tags, a document
  * language and alternative text on every figure.
  */

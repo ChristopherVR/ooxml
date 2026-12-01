@@ -130,10 +130,10 @@ test("a folder guess stays among its owner's files, and MCP servers reach as the
 test('package tests, build scripts and viewer maintenance scripts lead nowhere on their own', () => {
 	const reach = graph({
 		'src/core/a/index.ts': "export const a = 1; // see './a.test'",
-		'src/core/a/a.test.ts': "import '../b/index';",
+		'src/core/a/a.test.ts': "import '../../b/index';",
 		'src/core/b/index.ts': '',
 		'viewers/pptx/scripts/measure.mjs': "import 'ooxml-core/b';",
-		'viewers/docx/packages/core/src/index.ts': "import '../../../../../src/core/a/missing';",
+		'viewers/docx/packages/core/src/index.ts': "import '../../../../../../src/core/a/missing';",
 	});
 	// The folder guess into src/core/a does not walk through the test, and the script is never run.
 	assert.deepEqual(sorted(reach('src/core/b/index.ts')), []);

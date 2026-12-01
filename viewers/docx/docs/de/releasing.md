@@ -4,7 +4,7 @@ Die Word-Viewer-Pakete werden über den eigenen Ablauf des Repositorys `ooxml` v
 
 ## Was dieser Viewer veröffentlicht {#what-this-viewer-publishes}
 
-Jedes Paket hat seine eigene Versionslinie und seinen eigenen Git-Tag `<npm-name>@<version>`. Die Zuordnung von Verzeichnis zu npm-Name steht in `scripts/viewer-packages.mjs` im Root des Repositorys.
+Jedes Paket hat seine eigene Versionslinie und seinen eigenen Git-Tag `<npm-name>@<version>`. Die Zuordnung von Verzeichnis zu npm-Name steht in `scripts/release/viewer-packages.mjs` im Root des Repositorys.
 
 | Paket                 | Verzeichnis        | Hinweise                                                             |
 | --------------------- | ------------------ | -------------------------------------------------------------------- |
@@ -21,7 +21,7 @@ Jedes Paket hat seine eigene Versionslinie und seinen eigenen Git-Tag `<npm-name
 
 ## Was eine Veröffentlichung auslöst {#what-triggers-a-release}
 
-Der Planer des Root-Verzeichnisses (`scripts/release-plan.mjs`, mit der Tabelle aus `scripts/viewer-packages.mjs`) betrachtet die konventionellen Commits seit dem letzten Tag jedes Pakets:
+Der Planer des Root-Verzeichnisses (`scripts/release/release-plan.mjs`, mit der Tabelle aus `scripts/release/viewer-packages.mjs`) betrachtet die konventionellen Commits seit dem letzten Tag jedes Pakets:
 
 - Eine Änderung außerhalb von Tests unter `packages/<name>/` veröffentlicht dieses Paket.
 - Eine Änderung außerhalb von Tests unter `packages/web-component` oder `packages/bindings` veröffentlicht jedes Framework-Paket, weil jedes diesen Code ausliefert. `scripts/build-packages.mjs` und `tsconfig.release.json` veröffentlichen in diesem Viewer alles.

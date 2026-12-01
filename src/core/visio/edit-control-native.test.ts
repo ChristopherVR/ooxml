@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { editVsdx } from './edit';
 import { parseVsdx } from './parser';
 
-// Optional: `scripts/record-visio-controls.ps1 -OutputDirectory <dir>` saves real drops of Basic
+// Optional: `scripts/office/visio/record-visio-controls.ps1 -OutputDirectory <dir>` saves real drops of Basic
 // Shapes masters with a control handle (Can, Parallelogram, Trapezoid, Chevron, Cube, Cone) before
 // and after Visio moves the handle's free axis to 30% of the shape size. Each drag must write what
 // Visio wrote, including the Cone, whose BOUND limit is another geometry cell.

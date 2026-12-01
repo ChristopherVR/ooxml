@@ -1,7 +1,7 @@
 /**
  * The release assets shared by the two steps that put them on a GitHub release: the `sign-release`
- * job packs and signs them (`scripts/sign-release-assets.mjs`, which runs cosign and so holds no
- * write token), and the `attach-release-assets` job uploads them (`scripts/attach-release-assets.mjs`).
+ * job packs and signs them (`scripts/release/sign-release-assets.mjs`, which runs cosign and so holds no
+ * write token), and the `attach-release-assets` job uploads them (`scripts/release/attach-release-assets.mjs`).
  */
 
 import { spawnSync } from 'node:child_process';

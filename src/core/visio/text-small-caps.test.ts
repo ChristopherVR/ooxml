@@ -6,7 +6,7 @@ import { cell, fixture, shape, rectangle, section } from './test-fixtures';
 
 // Visio 16 keeps small caps in `Char.Style` bit 8; `Char.Case` has no small-caps value (a 3 is
 // drawn as plain text by TEXTWIDTH and every export, and a Case under Style 8 changes nothing):
-// `scripts/record-visio-small-caps.ps1`.
+// `scripts/office/visio/record-visio-small-caps.ps1`.
 const command = { type: 'format-text' as const, pageId: '0', shapeId: '1' };
 const source = (cells: string) =>
 	fixture({

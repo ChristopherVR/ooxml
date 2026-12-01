@@ -2,8 +2,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BaseSequencer } from 'vitest/node';
-import { durationSequencer } from '../../scripts/test-sequencer.mjs';
-import { testWorkers } from '../../scripts/test-workers.mjs';
+import { durationSequencer } from '../../scripts/ci/test-sequencer.mjs';
+import { testWorkers } from '../../scripts/ci/test-workers.mjs';
 
 // Development resolves the core package from the repository root source, so UI tests never need
 // a build of the core. Published consumers get the real dependency.

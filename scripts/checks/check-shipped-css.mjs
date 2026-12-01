@@ -7,7 +7,7 @@
  * tools with esbuild). Any warning or error from either fails the check: a malformed stylesheet
  * minifies "successfully" with warnings while the bundler silently drops the broken rules.
  *
- *   node scripts/check-shipped-css.mjs [<dir prefix>...]
+ *   node scripts/checks/check-shipped-css.mjs [<dir prefix>...]
  *
  * A prefix (relative to the repository root, for example `viewers/pptx` or `src/ui`) selects the
  * publishable packages under it; none selects every package. Run it after the packages are built.
@@ -23,9 +23,9 @@ import { fileURLToPath } from 'node:url';
 import { transform as esbuildTransform } from 'esbuild';
 import { transform as lightningTransform } from 'lightningcss';
 
-import { PACKAGES, presentPackages } from './release-plan.mjs';
+import { PACKAGES, presentPackages } from '../release/release-plan.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
 /**
  * Tailwind directives, which Lightning CSS reports as unknown. A stylesheet that uses them (the

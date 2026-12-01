@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
  * Signs every published package's tarball with a keyless sigstore bundle, for its GitHub release
- * (OpenSSF Scorecard "Signed-Releases"). `scripts/attach-release-assets.mjs` uploads them.
+ * (OpenSSF Scorecard "Signed-Releases"). `scripts/release/attach-release-assets.mjs` uploads them.
  *
  * Usage:
- *   node scripts/sign-release-assets.mjs --plan release-plan.json [--dir <assets>]
- *   node scripts/sign-release-assets.mjs --tag <npm-name>@<semver> [--dir <assets>]
+ *   node scripts/release/sign-release-assets.mjs --plan release-plan.json [--dir <assets>]
+ *   node scripts/release/sign-release-assets.mjs --tag <npm-name>@<semver> [--dir <assets>]
  *   --dry-run   print what would be packed and signed
  *
  * The tarball is fetched back from the npm registry (`npm pack <name>@<version>`), so the signed

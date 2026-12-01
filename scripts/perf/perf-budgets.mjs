@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
  * Byte budgets CI enforces: what each published entry point and each suite screen costs to
- * download, gzipped, against the limits in `scripts/perf-budgets.json`.
+ * download, gzipped, against the limits in `scripts/perf/perf-budgets.json`.
  *
- *   node scripts/perf-budgets.mjs check     measure and fail on a budget broken, stale or missing
- *   node scripts/perf-budgets.mjs update    rewrite every limit from a fresh measurement
- *   node scripts/perf-budgets.mjs measure   print the measurement as JSON (--files: and what
+ *   node scripts/perf/perf-budgets.mjs check     measure and fail on a budget broken, stale or missing
+ *   node scripts/perf/perf-budgets.mjs update    rewrite every limit from a fresh measurement
+ *   node scripts/perf/perf-budgets.mjs measure   print the measurement as JSON (--files: and what
  *                                           each screen requested)
  *
  * Needs `src/core/dist` and `src/ui/dist` (`bun run build`, `bun run --cwd src/ui build`) and
@@ -21,8 +21,8 @@ import { measurePackage } from './bundle-size.mjs';
 import { measurePptxOpeningWork, PPTX_OPEN_WORK } from './perf-budget-pptx.mjs';
 import { measureSuiteSite, scriptFiles } from './perf-budget-routes.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-export const BUDGETS_FILE = join(ROOT, 'scripts', 'perf-budgets.json');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+export const BUDGETS_FILE = join(ROOT, 'scripts', 'perf', 'perf-budgets.json');
 /** A limit is the measurement plus this share, rounded up to a whole KiB. */
 export const HEADROOM = 0.03;
 /** A limit this far above what `update` would write hides a regression of that size: it fails. */
@@ -48,7 +48,9 @@ export async function measure({ onRoute } = {}) {
 		for (const [name, entry] of Object.entries(measurePackage(join(ROOT, dir))))
 			sizes[`package/${name}`] = entry.gzip;
 	}
-	const { buildSuite } = await import(pathToFileURL(join(ROOT, 'scripts/build-suite.mjs')).href);
+	const { buildSuite } = await import(
+		pathToFileURL(join(ROOT, 'scripts/suite/build-suite.mjs')).href
+	);
 	const site = mkdtempSync(join(tmpdir(), 'ooxml-perf-budgets-'));
 	try {
 		await buildSuite(site, { logLevel: 'warn' });
@@ -105,7 +107,7 @@ export function writeLimits(sizes, file = BUDGETS_FILE, previous = {}) {
 			]),
 	);
 	const $comment =
-		'Gzipped byte and work limits. Written by `node scripts/perf-budgets.mjs update`; read docs/performance-budgets.md before changing one.';
+		'Gzipped byte and work limits. Written by `node scripts/perf/perf-budgets.mjs update`; read docs/performance-budgets.md before changing one.';
 	writeFileSync(file, `${JSON.stringify({ $comment, budgets }, null, '\t')}\n`);
 }
 
@@ -133,11 +135,11 @@ async function main(command, flags) {
 		}
 		for (const line of found) console.error(process.env.GITHUB_ACTIONS ? `::error::${line}` : line);
 		console.error(
-			'Fix a regression in the code. To change a budget on purpose, run `node scripts/perf-budgets.mjs update` and say why in the commit (docs/performance-budgets.md).',
+			'Fix a regression in the code. To change a budget on purpose, run `node scripts/perf/perf-budgets.mjs update` and say why in the commit (docs/performance-budgets.md).',
 		);
 		return 1;
 	}
-	console.error('Usage: node scripts/perf-budgets.mjs check | update | measure [--files]');
+	console.error('Usage: node scripts/perf/perf-budgets.mjs check | update | measure [--files]');
 	return 2;
 }
 

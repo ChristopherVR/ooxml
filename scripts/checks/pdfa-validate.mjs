@@ -6,7 +6,7 @@
  * so the sources run as the tests run them). It checks the basic profiles against their
  * requested flavours and runs the legacy corpus against the selected flavours.
  *
- *   VERAPDF=/path/to/verapdf node scripts/pdfa-validate.mjs [options]
+ *   VERAPDF=/path/to/verapdf node scripts/checks/pdfa-validate.mjs [options]
  *
  *   --out <dir>          where the PDFs and reports go (a temporary folder by default)
  *   --flavours <list>    veraPDF flavours, comma-separated (default 2b,2u,2a,ua1)
@@ -25,7 +25,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const REQUIRED = '2b';
 const BASIC_PROFILES = ['1b', '2b', '3b'];
 const CONTROL = /-standard-fonts\.pdf$/;
@@ -47,7 +47,7 @@ Windows), or to the folder it is installed in. veraPDF needs Java 11 or later:
        java -jar verapdf-izpack-installer-<version>.jar auto-install.xml
      with an auto-install.xml that selects the "veraPDF CLI" pack (see
      https://docs.verapdf.org/install/#automated-installation), or run the installer's GUI.
-  3. VERAPDF=<install folder>/verapdf node scripts/pdfa-validate.mjs
+  3. VERAPDF=<install folder>/verapdf node scripts/checks/pdfa-validate.mjs
 
 This script never downloads veraPDF itself.`;
 

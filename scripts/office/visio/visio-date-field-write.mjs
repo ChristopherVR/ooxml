@@ -1,6 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseVsdx, editVsdx, VISIO_FIELD_FORMATS as F } from '../src/core/dist/visio/index.mjs';
+import {
+	parseVsdx,
+	editVsdx,
+	VISIO_FIELD_FORMATS as F,
+} from '../../../src/core/dist/visio/index.mjs';
 const [sourcePath, output] = process.argv.slice(2);
 if (!sourcePath || !output) throw new Error('Usage: source.vsdx output-directory');
 const bytes = readFileSync(sourcePath);

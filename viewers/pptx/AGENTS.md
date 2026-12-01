@@ -172,7 +172,7 @@ How they connect:
   core, so an inlined copy would ship the core twice. Angular imports the
   published `pptx-viewer-core` instead. Either way a binding can only use core
   code that has been released. A change to the core's `pptx` area (or a shared
-  area it uses) still releases the bindings (`scripts/viewer-packages.mjs` at
+  area it uses) still releases the bindings (`scripts/release/viewer-packages.mjs` at
   the repository root).
 - Modern OOXML never goes into ole2; binary codecs never go into the core;
   engine logic never goes into this viewer.
@@ -273,7 +273,7 @@ bun run typecheck            # Type-check
 vue -> angular -> vanilla -> svelte**. The engine's own test suite is the core's
 (`bun run test` at the repository root); `packages/core` here only runs
 entry-point contract tests. Releases and the changelog come from the root
-release flow (`scripts/release-plan.mjs`, `scripts/viewer-packages.mjs`); the
+release flow (`scripts/release/release-plan.mjs`, `scripts/release/viewer-packages.mjs`); the
 old `release:plan` script here is unused.
 
 CI (`.github/workflows/ci.yml` at the root) runs this viewer in its own jobs

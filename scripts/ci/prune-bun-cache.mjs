@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Removes from Bun's install cache every package version the lockfile no longer resolves.
 //
-//   node scripts/prune-bun-cache.mjs <cache-dir> <bun.lock>
+//   node scripts/ci/prune-bun-cache.mjs <cache-dir> <bun.lock>
 //
 // CI restores the cache from the newest earlier key when the lockfile's packages change, installs,
 // and saves the result under the new key, so without pruning the cache keeps every version it has

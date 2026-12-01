@@ -1,5 +1,5 @@
 /**
- * Adapted from ChristopherVR/pptx-viewer scripts/check-changelog-sections.mjs (Apache-2.0). Candidate for
+ * Adapted from ChristopherVR/pptx-viewer scripts/release/check-changelog-sections.mjs (Apache-2.0). Candidate for
  * centralisation: only the package tables and URLs differ between the repos.
  *
  * Guard: no changelog section may be a stub.
@@ -32,7 +32,7 @@
  *      section, and its link is the tag of its own version. The release workflow dates only the top
  *      section, so a pending section anywhere else would be published undated.
  *
- * Usage: node scripts/check-changelog-sections.mjs [file...]
+ * Usage: node scripts/release/check-changelog-sections.mjs [file...]
  *   With no arguments it checks every package changelog of the release planner's table, the root
  *   CHANGELOG.md, packages/<pkg>/CHANGELOG.md and each viewer's root changelog.
  */
@@ -44,7 +44,7 @@ import { fileURLToPath } from 'node:url';
 import { pendingKind, RELEASES_URL } from './crafted-changelogs.mjs';
 import { PACKAGES } from './release-plan.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
 /** A dated root section: `## 2026-08-13`. Per-package headings are versioned. */
 const DATED_HEADING_RE = /^##\s+\d{4}-\d{2}-\d{2}\s*$/u;

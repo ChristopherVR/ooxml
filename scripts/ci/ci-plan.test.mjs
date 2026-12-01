@@ -41,7 +41,7 @@ test('UI typechecks reuse core declarations from the build job', () => {
 		assert.equal(result.typecheck.ui, true);
 		assert.equal(result.build, true);
 	}
-	const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+	const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
 	const job = workflow.match(/^  typecheck-ui:\r?\n([\s\S]*?)(?=^  \S)/m)?.[1];
 	assert.ok(job, 'the workflow has a UI typecheck job');
 	assert.match(job, /needs:\s*\[[^\]]*\bbuild\b[^\]]*\]/u);
@@ -53,7 +53,7 @@ test('UI typechecks reuse core declarations from the build job', () => {
 });
 
 test('the viewers and the pptx jobs reuse ooxml-ui from the build job, not after the ui tests', () => {
-	const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+	const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
 	const job = (name) =>
 		workflow.match(new RegExp(`^  ${name}:\\r?\\n([\\s\\S]*?)(?=^  \\S)`, 'm'))?.[1] ?? '';
 	const build = job('build');
@@ -149,7 +149,7 @@ test("a viewer's top-level notes and licence change nothing, its docs and script
 });
 
 test('the shared package table is read by the visio scripts', () => {
-	assert.deepEqual(viewers(plan(['scripts/viewer-packages.mjs'])), ['visio']);
+	assert.deepEqual(viewers(plan(['scripts/release/viewer-packages.mjs'])), ['visio']);
 });
 
 test('every script a viewer verification runs exists in that viewer', () => {
@@ -169,7 +169,7 @@ test('every script a viewer verification runs exists in that viewer', () => {
 });
 
 test('a scripts or workflow-support change runs the script checks only', () => {
-	const result = plan(['scripts/release-plan.mjs']);
+	const result = plan(['scripts/release/release-plan.mjs']);
 	assert.equal(result.scripts, true);
 	assert.equal(result.test.run, false);
 	assert.equal(result.ui, false);
@@ -185,8 +185,8 @@ test('dependency, compiler and CI configuration runs everything', () => {
 		'.github/workflows/ci.yml',
 		'src/core/vitest.config.ts',
 		'src/core/vitest.timings.json',
-		'scripts/test-workers.mjs',
-		'scripts/test-sequencer.mjs',
+		'scripts/ci/test-workers.mjs',
+		'scripts/ci/test-sequencer.mjs',
 	]) {
 		const result = plan([file]);
 		assert.equal(result.full, true, file);
@@ -761,7 +761,7 @@ test('visio shards the main Playwright run and spreads the chained runs over the
 });
 
 test("visio's browser chain matches its test:browser script", () => {
-	const manifest = new URL('../viewers/visio/package.json', import.meta.url);
+	const manifest = new URL('../../viewers/visio/package.json', import.meta.url);
 	const script = JSON.parse(readFileSync(manifest, 'utf8')).scripts['test:browser'];
 	const { sharded, rest } = VIEWERS.visio.browserChain;
 	const chain = [sharded, ...rest].map((command) => command.replace(/^bun x /u, ''));
@@ -778,7 +778,7 @@ test('changed specs narrow a viewer browser run to one unsharded entry', () => {
 });
 
 test('the browser jobs cache Playwright browsers and ci-success waits on the new jobs', () => {
-	const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+	const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
 	const job = (name) =>
 		workflow.match(new RegExp(`^  ${name}:\\r?\\n([\\s\\S]*?)(?=^  \\S)`, 'm'))?.[1] ?? '';
 	for (const name of ['pptx-e2e', 'pptx-e2e-packaged', 'viewer-browser']) {
@@ -805,7 +805,7 @@ test('the browser jobs cache Playwright browsers and ci-success waits on the new
 });
 
 test('browser shards share built demos and an immutable timing baseline', () => {
-	const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+	const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
 	const job = (name) =>
 		workflow.match(new RegExp(`^  ${name}:\\r?\\n([\\s\\S]*?)(?=^  \\S)`, 'm'))?.[1] ?? '';
 	assert.match(job('pptx-build'), /bun e2e-build\.ts/);
@@ -832,7 +832,7 @@ test('local verification preserves the same narrowed browser specs as CI', () =>
 });
 
 test('shared browser runtime changes reach the configs that import them', () => {
-	const shared = plan(['scripts/browser-performance.mjs']);
+	const shared = plan(['scripts/perf/browser-performance.mjs']);
 	assert.deepEqual([...new Set(shared.viewerBrowser.map((item) => item.name))].sort(), [
 		'docx',
 		'visio',
@@ -840,11 +840,11 @@ test('shared browser runtime changes reach the configs that import them', () => 
 	]);
 	assert.deepEqual(shared.pptx.e2e.projects, PPTX_BINDINGS);
 	for (const script of ['browser-shards', 'browser-timing-reporter', 'merge-browser-timings']) {
-		const result = plan([`scripts/${script}.mjs`]);
+		const result = plan([`scripts/ci/${script}.mjs`]);
 		assert.deepEqual(result.pptx.e2e.projects, PPTX_BINDINGS);
 		assert.equal(result.viewerBrowser.length, 0);
 	}
-	assert.equal(plan(['scripts/browser-shards.test.mjs']).pptx.run, false);
+	assert.equal(plan(['scripts/ci/browser-shards.test.mjs']).pptx.run, false);
 });
 
 test('a release note runs the script tests that check it, and nothing else', () => {
@@ -917,7 +917,7 @@ test('the accessibility gates run for the suite, the shared UI, the viewers and 
 		'viewers/docx/packages/react/src/index.ts',
 		'demos/xlsx/src/main.ts',
 		'samples/docx/technical-report.docx',
-		'scripts/build-samples-page.mjs',
+		'scripts/suite/build-samples-page.mjs',
 	]) {
 		assert.equal(gates([file]).run, true, file);
 		assert.deepEqual(gates([file]).projects, suiteOnly, file);
@@ -989,10 +989,10 @@ test('the byte budgets run when shipped code, the suite site or the budgets chan
 		'viewers/office-suite/src/main.js',
 		'viewers/pptx/packages/vanilla/src/viewer/PptxViewer.ts',
 		'site/index.html',
-		'scripts/perf-budgets.json',
-		'scripts/perf-budget-pptx.mjs',
-		'scripts/perf-budget-routes.mjs',
-		'scripts/build-suite.mjs',
+		'scripts/perf/perf-budgets.json',
+		'scripts/perf/perf-budget-pptx.mjs',
+		'scripts/perf/perf-budget-routes.mjs',
+		'scripts/suite/build-suite.mjs',
 	]) {
 		const result = plan([file]);
 		assert.equal(result.budgets, true, file);
@@ -1002,7 +1002,7 @@ test('the byte budgets run when shipped code, the suite site or the budgets chan
 	for (const file of [
 		'src/core/xml/parse.test.ts',
 		'viewers/office-suite/src/settings.test.js',
-		'scripts/perf-budgets.test.mjs',
+		'scripts/perf/perf-budgets.test.mjs',
 		'site/docs/index.html',
 		'viewers/docx/packages/react/src/index.ts',
 		'docs/performance-budgets.md',
@@ -1012,14 +1012,14 @@ test('the byte budgets run when shipped code, the suite site or the budgets chan
 });
 
 test('ci-success waits on the byte budgets, which run on the build job output', () => {
-	const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+	const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
 	const job = workflow.match(/^  perf-budgets:\r?\n([\s\S]*?)(?=^  \S)/m)?.[1] ?? '';
 	assert.match(job, /needs: \[plan, build\]/u);
 	assert.match(job, /plan\.outputs\.plan\)\.budgets/u);
 	assert.match(job, /name: core-dist/u);
 	assert.match(job, /name: ui-dist/u);
 	assert.match(job, /path: ~\/\.cache\/ms-playwright/u);
-	assert.match(job, /node scripts\/perf-budgets\.mjs check/u);
+	assert.match(job, /node scripts\/perf\/perf-budgets\.mjs check/u);
 	const needs = /^  ci-success:[\s\S]*?needs:\s*\[([^\]]*)\]/m.exec(workflow)?.[1] ?? '';
 	assert.match(needs, /\bperf-budgets\b/u);
 });

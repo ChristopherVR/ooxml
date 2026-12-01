@@ -42,7 +42,7 @@ describe('buildBulletMarkerStyle size', () => {
 });
 
 describe('buildBulletMarkerStyle a:buSzPts against PowerPoint 16', () => {
-	// scripts/record-pptx-bullet-size.ps1: 20 pt is drawn at 20.04 pt before 12 pt and 32 pt text.
+	// scripts/office/pptx/record-pptx-bullet-size.ps1: 20 pt is drawn at 20.04 pt before 12 pt and 32 pt text.
 	it.each([16, 128 / 3])('is 26.667 px (20 pt) before text of %d px', (runPx) => {
 		const style = buildBulletMarkerStyle(
 			{ marker: '•', isNumbered: false, sizePts: 20 },

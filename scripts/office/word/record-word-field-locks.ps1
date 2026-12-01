@@ -77,8 +77,8 @@ try {
         wordBuild = [string]$application.Build
         recordedDate = (Get-Date).ToString('yyyy-MM-dd')
         scope = 'installed perpetual Word; not current Microsoft 365 subscription certification'
-        generator = 'bun scripts/generate-word-field-locks.mjs <directory>; fieldLockFixture defines 6 dirty fields including locked SEQ cache 42'
-        recorder = 'scripts/record-word-field-locks.ps1 -FixtureDirectory <directory> -OutputPath <reference>; open dirty fields, seed only Field.Result.Text with original stale caches, then real Field.Update and Fields.Update on separate fresh documents'
+        generator = 'bun scripts/office/word/generate-word-field-locks.mjs <directory>; fieldLockFixture defines 6 dirty fields including locked SEQ cache 42'
+        recorder = 'scripts/office/word/record-word-field-locks.ps1 -FixtureDirectory <directory> -OutputPath <reference>; open dirty fields, seed only Field.Result.Text with original stale caches, then real Field.Update and Fields.Update on separate fresh documents'
         dirtyObservation = 'WordOpenXML omits all source dirty=true flags already after opening, before reseeding or explicit update. Their absence after update cannot establish that explicit update cleared them.'
         cases = $cases
     } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $OutputPath -Encoding utf8

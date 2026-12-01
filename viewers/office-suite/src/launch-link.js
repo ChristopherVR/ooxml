@@ -1,7 +1,7 @@
 /**
  * Opening a cloud file from the address the app was launched with: `?open=<link>` (the parameter
  * the installed app's share target and `web+ooxml:` protocol handler fill in, see
- * scripts/build-pwa.mjs). The host configures it with `launchLinks` on its cloud options:
+ * scripts/suite/build-pwa.mjs). The host configures it with `launchLinks` on its cloud options:
  * `false` turns it off, `{ param, accept }` renames the parameter or decides which links are
  * accepted. The link is never opened silently: the Open dialog is shown with it filled in, so the
  * user confirms (and the sign-in popup has the click it needs).

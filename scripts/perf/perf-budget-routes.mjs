@@ -11,7 +11,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const LANDING = '#create-new svg';
 const create = (kind, ready) => ({
 	path: '/?suite#/',
@@ -54,11 +54,15 @@ export function* scriptFiles(dir, skip = () => false) {
 	}
 }
 
-/** `node scripts/preview-site.mjs` on a free port, serving `site`. */
+/** `node scripts/suite/preview-site.mjs` on a free port, serving `site`. */
 async function serve(site) {
-	const server = spawn(process.execPath, [join(ROOT, 'scripts/preview-site.mjs'), '0', site], {
-		stdio: ['ignore', 'pipe', 'inherit'],
-	});
+	const server = spawn(
+		process.execPath,
+		[join(ROOT, 'scripts/suite/preview-site.mjs'), '0', site],
+		{
+			stdio: ['ignore', 'pipe', 'inherit'],
+		},
+	);
 	const url = await new Promise((done, fail) => {
 		server.once('exit', (code) => fail(new Error(`The preview server exited (${code}).`)));
 		server.stdout.on('data', (data) => {

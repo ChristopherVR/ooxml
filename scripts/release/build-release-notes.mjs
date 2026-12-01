@@ -3,7 +3,7 @@
  * build-release-notes.mjs: render each release post in `docs/releases/<name>.md` into the Pages
  * page `releases/<name>/index.html`, on the template and styles in `site/releases/`.
  *
- *   node scripts/build-release-notes.mjs [out]      (out defaults to suite-dist)
+ *   node scripts/release/build-release-notes.mjs [out]      (out defaults to suite-dist)
  *
  * `build-suite.mjs` and `build-pages.mjs` call `writeReleasePages(out)` after copying `site/`.
  * The post is a GitHub-readable Markdown file; the page reads these parts of it (see the
@@ -61,7 +61,7 @@ import {
 	slugger,
 } from './release-markdown.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const POSTS_DIR = 'docs/releases';
 export const TEMPLATE = 'site/releases/template.html';
 

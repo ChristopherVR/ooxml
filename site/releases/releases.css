@@ -1,4 +1,4 @@
-/* A release post (scripts/build-release-notes.mjs): a launch article in the suite's palette.
+/* A release post (scripts/release/build-release-notes.mjs): a launch article in the suite's palette.
    Tokens come from ../../themes.css; the motion follows docs/pages-design.md. */
 :root {
 	--font-ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, Arial, sans-serif;

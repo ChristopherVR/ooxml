@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeVisioFormula, evaluateVisioFormula, type VisioFormulaValue } from './formula';
 
-// Expected values were recorded from Visio 16 (scripts/record-visio-formula-functions.ps1).
+// Expected values were recorded from Visio 16 (scripts/office/visio/record-visio-formula-functions.ps1).
 const resolve = (reference: { cell: string }): VisioFormulaValue => {
 	if (reference.cell === 'Width') return { value: 3, unit: 'length' };
 	if (reference.cell === 'Name') throw new Error('not numeric');

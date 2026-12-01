@@ -8,7 +8,7 @@ import { parseVsdx } from './parser';
 
 /**
  * Optional: point VISIO_NATIVE_TEXT_EXTENT at the directory written by
- * `scripts/record-visio-text-extent.ps1`. Its flow.vsdx holds a flowchart Process shape that
+ * `scripts/office/visio/record-visio-text-extent.ps1`. Its flow.vsdx holds a flowchart Process shape that
  * Visio grew to fit a long label; shrinking it and typing the label again must give back every
  * cached value Visio wrote. The drawing embeds a Microsoft master and stays out of git.
  */

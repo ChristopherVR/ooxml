@@ -1,5 +1,5 @@
 # Owned native cell-edit oracle for numeric pin, size and angle controls.
-# First run: bun scripts/create-visio-size-position-fixtures.ts <OutputDirectory>
+# First run: bun scripts/office/visio/create-visio-size-position-fixtures.ts <OutputDirectory>
 param([Parameter(Mandatory=$true)][string]$OutputDirectory, [switch]$ReopenCore)
 $ErrorActionPreference = 'Stop'
 $directory = (Resolve-Path -LiteralPath $OutputDirectory).Path

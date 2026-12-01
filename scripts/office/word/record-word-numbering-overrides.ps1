@@ -1,4 +1,4 @@
-# Generate fixtures with bun scripts/generate-word-numbering-overrides.mjs <fixture-directory>.
+# Generate fixtures with bun scripts/office/word/generate-word-numbering-overrides.mjs <fixture-directory>.
 # Record labels with an owned hidden Word application, opening synthetic sources read-only.
 param([Parameter(Mandatory)][string]$FixtureDirectory, [Parameter(Mandatory)][string]$OutputPath, [ValidateSet('restart', 'start', 'edit')][string]$Kind = 'restart')
 $ErrorActionPreference = 'Stop'

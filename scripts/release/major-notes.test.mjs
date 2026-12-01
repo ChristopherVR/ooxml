@@ -16,7 +16,7 @@ import {
 	renderPackageNotes,
 } from './major-notes.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
 /** A planner table with a core, a UI package, two PowerPoint bindings and a server. */
 const TABLE = {

@@ -22,9 +22,9 @@
  * version is neither tagged nor the planned one fails the run, so git-cliff never stacks a second
  * section above it.
  *
- *   node scripts/crafted-changelogs.mjs --check <release-plan.json>    problems, exit 1 on any
- *   node scripts/crafted-changelogs.mjs --pending <release-plan.json>  keys skipping git-cliff
- *   node scripts/crafted-changelogs.mjs --date <release-plan.json>     date the package sections
+ *   node scripts/release/crafted-changelogs.mjs --check <release-plan.json>    problems, exit 1 on any
+ *   node scripts/release/crafted-changelogs.mjs --pending <release-plan.json>  keys skipping git-cliff
+ *   node scripts/release/crafted-changelogs.mjs --date <release-plan.json>     date the package sections
  *
  * The viewer sections are dated by `viewer-changelogs.mjs --plan`. Dependency-free: it runs only
  * `node:` builtins.
@@ -34,7 +34,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
 export const PENDING = 'Unreleased';
 export const RELEASES_URL = 'https://github.com/ChristopherVR/ooxml/releases/tag/';
@@ -270,7 +270,7 @@ function main() {
 	const [mode, planPath] = process.argv.slice(2);
 	if (!['--check', '--pending', '--date'].includes(mode) || !planPath) {
 		console.error(
-			'usage: node scripts/crafted-changelogs.mjs --check | --pending | --date <release-plan.json>',
+			'usage: node scripts/release/crafted-changelogs.mjs --check | --pending | --date <release-plan.json>',
 		);
 		process.exit(2);
 	}

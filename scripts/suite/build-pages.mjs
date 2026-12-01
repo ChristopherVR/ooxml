@@ -4,11 +4,11 @@
  *
  * One site serves https://christophervr.github.io/ooxml/: the Office-suite launcher (`site/`, static)
  * at the root, and each imported viewer's documentation and framework demos under `/<viewer>/`
- * (pptx, docx, xlsx, visio, teams). Every viewer builds itself with its own `scripts/build-pages.mjs`,
+ * (pptx, docx, xlsx, visio, teams). Every viewer builds itself with its own `scripts/suite/build-pages.mjs`,
  * whose VitePress `base` and demo routes already live under `/ooxml/<viewer>/`; this script only
  * runs them and assembles the output.
  *
- *   node scripts/build-pages.mjs [--only docx,teams] [--out pages-dist]
+ *   node scripts/suite/build-pages.mjs [--only docx,teams] [--out pages-dist]
  *
  * Needs `bun install`, the core built (`bun run build`) and `ooxml-ui` built
  * (`bun run --cwd src/ui build`), because the demos resolve both through their `dist`.
@@ -20,11 +20,11 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundleSuite } from './bundle-suite.mjs';
 import { buildPwa } from './build-pwa.mjs';
-import { writeReleasePages } from './build-release-notes.mjs';
+import { writeReleasePages } from '../release/build-release-notes.mjs';
 import { writeSamplesPage } from './build-samples-page.mjs';
-import { applyContentSecurityPolicy, assertContentSecurityPolicy } from './csp.mjs';
+import { applyContentSecurityPolicy, assertContentSecurityPolicy } from '../checks/csp.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const argv = process.argv.slice(2);
 const value = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
 
@@ -71,7 +71,7 @@ await buildPwa(out);
 for (const name of selected) {
 	const dir = join(ROOT, 'viewers', name);
 	for (const script of VIEWERS[name].prepare) run('bun', ['run', script], dir);
-	run(process.execPath, ['scripts/build-pages.mjs'], dir);
+	run(process.execPath, ['scripts/suite/build-pages.mjs'], dir);
 	const built = join(dir, 'docs', '.vitepress', 'dist');
 	const index = join(built, 'index.html');
 	if (!existsSync(index) || statSync(index).size === 0) {
@@ -81,7 +81,7 @@ for (const name of selected) {
 }
 
 // The origin is shared with every other project site on christophervr.github.io, so every page,
-// the viewers' docs and demos included, carries the suite's script policy (scripts/csp.mjs). Pages
+// the viewers' docs and demos included, carries the suite's script policy (scripts/checks/csp.mjs). Pages
 // already carrying it, the suite's among them, are left as they are.
 applyContentSecurityPolicy(out, { base: SITE_BASE });
 assertContentSecurityPolicy(out);

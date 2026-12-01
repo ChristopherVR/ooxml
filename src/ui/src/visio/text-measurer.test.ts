@@ -225,7 +225,7 @@ describe('Visio shapes Arabic and Indic text (#446)', () => {
 	 * A canvas where "Known" is 0.6 em a character, but a run of Arabic letters joins: each letter
 	 * after the first is 0.2 em narrower, as in a cursive font. Recorded with Visio 16, TEXTWIDTH
 	 * of such text equals the whole run's shaped width, not the sum of its letters' own advances
-	 * (scripts/record-visio-text-shaping.ps1: Noto Naskh Arabic, Amiri, Tahoma and Nirmala UI).
+	 * (scripts/office/visio/record-visio-text-shaping.ps1: Noto Naskh Arabic, Amiri, Tahoma and Nirmala UI).
 	 */
 	function joining(): MeasureContext & { measured: string[] } {
 		const measured: string[] = [];

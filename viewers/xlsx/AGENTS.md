@@ -161,7 +161,7 @@ first. The release flow rewrites the ranges to the versions released with them.
 
 `https://christophervr.github.io/ooxml/xlsx/` is the docs site (VitePress in
 `docs/`), deployed by the repository's `.github/workflows/pages.yml` on pushes to `main` that touch
-`viewers/`, `demos/`, `e2e/`, `src/core/`, `src/ui/`, `site/` or the Pages build scripts. `scripts/build-pages.mjs` also
+`viewers/`, `demos/`, `e2e/`, `src/core/`, `src/ui/`, `site/` or the Pages build scripts. `scripts/suite/build-pages.mjs` also
 builds the demo once per framework at `/demo/` (React), `/demo-vue/`,
 `/demo-angular/`, `/demo-vanilla/`, `/demo-svelte/` and `/demo-solid/`. The
 Office-suite launcher at `https://christophervr.github.io/ooxml/` embeds those
@@ -193,7 +193,7 @@ planner runs from the repository root (`bun run release:plan`).
 Releases are automated from conventional commits, through the repository's root flow (`docs/releasing.md` at the root);
 `viewers/xlsx/docs/releasing.md` points to it.
 
-- The root `scripts/release-plan.mjs` (with `scripts/viewer-packages.mjs`) versions each published package from the commits
+- The root `scripts/release/release-plan.mjs` (with `scripts/release/viewer-packages.mjs`) versions each published package from the commits
   since its own `<npm-name>@<version>` tag (for example
   `@christophervr/xlsx-core@0.1.0` or `xlsx-vue-viewer@0.1.0`). A change in
   `web-component` or `bindings` releases all six framework packages; an
@@ -226,7 +226,7 @@ pushing; do not push untested code to `main`.
 ## Commit conventions
 
 Commits **must** follow [Conventional Commits](https://www.conventionalcommits.org);
-`CONTRIBUTING.md` has the full rules and `scripts/check-conventional-commits.mjs`
+`CONTRIBUTING.md` has the full rules and `scripts/checks/check-conventional-commits.mjs`
 enforces them. The format is load-bearing: the type sets the version bump
 (`feat` minor, `!` or `BREAKING CHANGE:` major, anything else patch), and the
 **paths** a commit touches decide which packages release (tests, docs, demos

@@ -1,6 +1,6 @@
 name: CI
 
-# What runs is decided by scripts/ci-plan.mjs from the files the change touched: a docs edit runs
+# What runs is decided by scripts/ci/ci-plan.mjs from the files the change touched: a docs edit runs
 # nothing, a docx change tests the affected files on as many runners as they need and checks only
 # docx-viewer, and a dependency or CI-config change (or the nightly run) runs everything. A push to
 # main plans from the newest ancestor whose CI run succeeded, not from the previous push, so a newer
@@ -43,7 +43,7 @@ permissions:
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.event_name == 'push' && 'push-main' || github.run_id }}
   # PR plans include the whole branch, so a newer update supersedes them. Push plans start at the
-  # newest green commit (scripts/ci-base.mjs), so they include everything an earlier, cancelled push
+  # newest green commit (scripts/ci/ci-base.mjs), so they include everything an earlier, cancelled push
   # would have checked: cancelling one leaves nothing unchecked. A cancelled run is not green, so
   # the next plan reaches back past it, and a failed lookup plans a full run rather than guess. The nightly and manual runs keep a group of their own.
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
@@ -76,7 +76,7 @@ jobs:
           ON_BASE: ${{ inputs.on_base || false }}
           GITHUB_TOKEN: ${{ github.token }}
         # `--green-base` (pushes only) widens BASE to the newest successful ancestor commit.
-        run: node scripts/ci-plan.mjs --event "$EVENT" --base "$BASE" --scope "$SCOPE" --on-base "$ON_BASE" --green-base true
+        run: node scripts/ci/ci-plan.mjs --event "$EVENT" --base "$BASE" --scope "$SCOPE" --on-base "$ON_BASE" --green-base true
 
   lint:
     needs: plan
@@ -108,9 +108,9 @@ jobs:
       - name: No em-dashes in added lines
         env:
           BASE: ${{ fromJSON(needs.plan.outputs.plan).base }}
-        run: node scripts/check-em-dashes.mjs "$BASE"
+        run: node scripts/checks/check-em-dashes.mjs "$BASE"
       - name: Packages open only through the zip guard
-        run: node scripts/check-zip-open.mjs
+        run: node scripts/checks/check-zip-open.mjs
 
   typecheck-strict:
     needs: plan
@@ -183,7 +183,7 @@ jobs:
           elif [ "$mode" = "changed" ] && [ -n "$base" ]; then
             bun run test --changed="$base" $shard --passWithNoTests
           else
-            # A full run records each file's duration; `scripts/test-timings.mjs` refreshes
+            # A full run records each file's duration; `scripts/ci/test-timings.mjs` refreshes
             # src/core/vitest.timings.json from these reports, so shards balance on Linux timings.
             bun run test $shard --reporter=default --reporter=json               --outputFile.json="$GITHUB_WORKSPACE/test-timings/core-$SHARD.json"
           fi
@@ -266,7 +266,7 @@ jobs:
           name: ui-dist
           path: src/ui/dist
       - run: bun run --cwd src/ui test:package
-      - run: node scripts/check-package-types.mjs src/ui --esm-only
+      - run: node scripts/checks/check-package-types.mjs src/ui --esm-only
 
   # The size of every published entry point. On a PR, bundle-size-comment.yml compares it with the
   # newest measurement from main and comments; on main it is that baseline. Informational: it is
@@ -295,7 +295,7 @@ jobs:
         with:
           name: ui-dist
           path: src/ui/dist
-      - run: node scripts/bundle-size.mjs measure src/core src/ui > bundle-size.json
+      - run: node scripts/perf/bundle-size.mjs measure src/core src/ui > bundle-size.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: bundle-size
@@ -303,7 +303,7 @@ jobs:
           retention-days: ${{ github.event_name == 'push' && 90 || 7 }}
 
   # The byte budgets (docs/performance-budgets.md): every published entry point, gzipped, and what
-  # each suite screen downloads in Chromium, against scripts/perf-budgets.json. Unlike bundle-size
+  # each suite screen downloads in Chromium, against scripts/perf/perf-budgets.json. Unlike bundle-size
   # it fails the run.
   perf-budgets:
     needs: [plan, build]
@@ -338,7 +338,7 @@ jobs:
         uses: ./.github/actions/chromium-deps
         with:
           working-directory: e2e/a11y
-      - run: node scripts/perf-budgets.mjs check
+      - run: node scripts/perf/perf-budgets.mjs check
 
   # Release machinery: planner, publish guards, commit and changelog checks, the launcher and CI planner.
   scripts:
@@ -386,7 +386,7 @@ jobs:
   # The viewers that live in this repository (viewers/<name>), each verified the way it was when it
   # was a repository of its own. They resolve ooxml-ui to the workspace copy through its dist, so
   # they run on the core and ui from the build job, without waiting for the ui job's tests.
-  # scripts/ci-plan.mjs picks the viewers a change can affect and the commands for each.
+  # scripts/ci/ci-plan.mjs picks the viewers a change can affect and the commands for each.
   viewers:
     name: viewer (${{ matrix.name }})
     needs: [plan, build]
@@ -497,7 +497,7 @@ jobs:
   # suite and a browser suite worth hours of runner time. So it gets its own jobs, laid out the way
   # pptx-viewer ran them: one build whose output the others download, a unit job per package, the
   # browser suite split by framework and shard, and the packaged-build smoke (see VIEWERS.pptx in
-  # scripts/ci-plan.mjs).
+  # scripts/ci/ci-plan.mjs).
   pptx-build:
     name: pptx build
     needs: [plan, build]
@@ -523,7 +523,7 @@ jobs:
         working-directory: viewers/pptx
         run: bun run build:packages
       - name: Check the published stylesheets minify
-        run: node scripts/check-shipped-css.mjs viewers/pptx src/ui
+        run: node scripts/checks/check-shipped-css.mjs viewers/pptx src/ui
       # The accessibility gates drive all five demos, so they build every one.
       - name: Build browser demos once for every shard
         if: fromJSON(needs.plan.outputs.plan).pptx.e2e.projects[0] != null || fromJSON(needs.plan.outputs.plan).a11y.pptx
@@ -627,7 +627,7 @@ jobs:
           node --test check-baseline.test.mjs
           node check-baseline.mjs --base "$BASE"
       - name: Build the suite
-        run: node scripts/build-suite.mjs
+        run: node scripts/suite/build-suite.mjs
       - name: Cache Playwright browsers
         id: playwright-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -680,8 +680,8 @@ jobs:
           name: core-dist
           path: src/core/dist
       - run: bun run test:package
-      - run: node scripts/check-package-types.mjs src/core
-      - run: node scripts/check-core-ui-boundary.mjs
+      - run: node scripts/checks/check-package-types.mjs src/core
+      - run: node scripts/checks/check-core-ui-boundary.mjs
 
   pptx-checks:
     needs: [plan, pptx-build]
@@ -836,7 +836,7 @@ jobs:
             # SPECS is a space-separated list of spec file names, split on purpose.
             # shellcheck disable=SC2086
             bun run e2e -- $SPECS --project="$PROJECT" --project="$PROJECT-headless" \
-              --workers=2 --pass-with-no-tests --reporter=list,html,github,../../scripts/browser-timing-reporter.mjs \
+              --workers=2 --pass-with-no-tests --reporter=list,html,github,../../scripts/ci/browser-timing-reporter.mjs \
               "${retry_args[@]}" && exit 0
             status=$?
             echo "::warning::attempt $attempt of $PROJECT shard $SHARD/$TOTAL failed (exit $status)"
@@ -956,7 +956,7 @@ jobs:
         with:
           pattern: browser-timing-result-*
           path: .browser-timings/reports
-      - run: node scripts/merge-browser-timings.mjs .browser-timings/reports .browser-timings/history.json
+      - run: node scripts/ci/merge-browser-timings.mjs .browser-timings/reports .browser-timings/history.json
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .browser-timings/history.json

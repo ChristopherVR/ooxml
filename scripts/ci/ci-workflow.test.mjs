@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { verificationShell } from './verify-shell.mjs';
 
-const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
 const browserJob = workflow.match(/^  pptx-e2e:\r?\n([\s\S]*?)(?=^  \S)/m)?.[1];
 
 test('push plans start at the last green commit, so a newer push may cancel an older one', () => {
@@ -111,7 +111,7 @@ test('recorded browser failures run again alone; a crash runs the shard again', 
 /** Runs the setup action's cache-key step on a lockfile and returns the outputs it writes. */
 function cacheKeys(lock) {
 	const action = readFileSync(
-		new URL('../.github/actions/setup/action.yml', import.meta.url),
+		new URL('../../.github/actions/setup/action.yml', import.meta.url),
 		'utf8',
 	);
 	const script = action

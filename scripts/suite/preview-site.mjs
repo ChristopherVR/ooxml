@@ -1,13 +1,13 @@
 /**
  * Serve the suite, or the full Pages build with its published URL prefix:
- * node scripts/preview-site.mjs 8123 pages-dist /ooxml/
+ * node scripts/suite/preview-site.mjs 8123 pages-dist /ooxml/
  */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { dirname, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SITE = resolve(ROOT, process.argv[3] ?? 'suite-dist');
 const port = Number(process.argv[2] ?? 8123);
 const base = '/' + (process.argv[4] ?? '').split('/').filter(Boolean).join('/');

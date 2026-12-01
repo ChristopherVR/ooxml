@@ -16,7 +16,7 @@ test('the fork preview starts and serves its commit-specific suite and binary as
 		join(root, 'suite-dist/docs/index.html'),
 		'<a href="../visio/">Visio</a><a href="../xlsx/getting-started">Excel</a><a href="../?suite">Office</a>',
 	);
-	const site = new URL('../site/', import.meta.url);
+	const site = new URL('../../site/', import.meta.url);
 	await cp(new URL('index.html', site), join(root, 'suite-dist/index.html'));
 	// The shell styles, which the build joins into one sheet.
 	for (const name of await readdir(site))
@@ -33,7 +33,7 @@ test('the fork preview starts and serves its commit-specific suite and binary as
 	await preparePreviewTemplate(root, source);
 	const manifest = JSON.parse(await readFile(join(out, 'package.json'), 'utf8'));
 	assert.equal(manifest.stackblitz.startCommand, 'npm start');
-	assert.equal(manifest.scripts.start, 'node scripts/preview-site.mjs 5173 .');
+	assert.equal(manifest.scripts.start, 'node scripts/suite/preview-site.mjs 5173 .');
 	assert.equal(manifest.dependencies, undefined);
 	const template = join(root, 'preview-template');
 	const playground = JSON.parse(await readFile(join(template, 'package.json'), 'utf8'));
@@ -58,7 +58,7 @@ test('the fork preview starts and serves its commit-specific suite and binary as
 	assert.match(await readFile(join(out, 'README.md'), 'utf8'), /contributor\/ooxml\/commit\/a{40}/);
 	const child = spawn(
 		process.execPath,
-		['node_modules/ooxml-office-preview/scripts/preview-site.mjs', '0', '.'],
+		['node_modules/ooxml-office-preview/scripts/suite/preview-site.mjs', '0', '.'],
 		{
 			cwd: template,
 			stdio: ['ignore', 'pipe', 'pipe'],

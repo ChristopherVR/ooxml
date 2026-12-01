@@ -60,6 +60,6 @@ test('ignores a peer that nothing in the lockfile provides', () => {
 });
 
 test("the repository's bun.lock gives every nested peer a slot, so a cold install cannot abort", () => {
-	const lock = parseLock(readFileSync(new URL('../bun.lock', import.meta.url), 'utf8'));
+	const lock = parseLock(readFileSync(new URL('../../bun.lock', import.meta.url), 'utf8'));
 	assert.deepEqual(emptyPeerSlots(lock), []);
 });

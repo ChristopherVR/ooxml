@@ -41,4 +41,4 @@ cd viewers/visio
 bun run dev
 ```
 
-El código fuente de las demostraciones está en `demos/visio/` en la raíz del repositorio (`demo` es el área de pruebas vanilla compartida; `demo-react`, `demo-vue`, `demo-angular`, `demo-svelte` y `demo-solid` montan el mismo espacio de trabajo). Los scripts del visor y su configuración de Vite las compilan y las sirven. `bun run docs:build` compila la documentación y todas las demostraciones exactamente como lo hace la compilación de Pages del repositorio (`node scripts/build-pages.mjs` en la raíz compila el sitio de cada visor).
+El código fuente de las demostraciones está en `demos/visio/` en la raíz del repositorio (`demo` es el área de pruebas vanilla compartida; `demo-react`, `demo-vue`, `demo-angular`, `demo-svelte` y `demo-solid` montan el mismo espacio de trabajo). Los scripts del visor y su configuración de Vite las compilan y las sirven. `bun run docs:build` compila la documentación y todas las demostraciones exactamente como lo hace la compilación de Pages del repositorio (`node scripts/suite/build-pages.mjs` en la raíz compila el sitio de cada visor).

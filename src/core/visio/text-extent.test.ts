@@ -40,7 +40,7 @@ function text(
 }
 const FOX = 'The quick brown fox jumps over the lazy dog';
 
-/** Every expected number is Visio 16's own (`scripts/record-visio-text-extent.ps1`), in points. */
+/** Every expected number is Visio 16's own (`scripts/office/visio/record-visio-text-extent.ps1`), in points. */
 describe('TEXTWIDTH and TEXTHEIGHT', () => {
 	it.each([
 		['Calibri', 'Process', 12, false, 39.859],
@@ -95,7 +95,7 @@ describe('TEXTWIDTH and TEXTHEIGHT', () => {
 	});
 
 	it('measures and wraps a right-to-left paragraph as a left-to-right one (Visio 16)', () => {
-		// scripts/record-visio-text-shaping.ps1: with Para.Flags 1, TEXTWIDTH and TEXTHEIGHT of the
+		// scripts/office/visio/record-visio-text-shaping.ps1: with Para.Flags 1, TEXTWIDTH and TEXTHEIGHT of the
 		// same text, indents and wrap widths are exactly those of the left-to-right paragraph.
 		const paragraph = (direction: 'ltr' | 'rtl'): VisioParagraph => ({
 			start: 0,

@@ -2,7 +2,7 @@
 import { fileURLToPath } from 'node:url';
 import { relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { walkModuleGraph } from '../../../../scripts/module-graph.mjs';
+import { walkModuleGraph } from '../../../../scripts/checks/module-graph.mjs';
 
 const CORE = fileURLToPath(new URL('../../', import.meta.url));
 

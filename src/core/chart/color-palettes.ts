@@ -19,7 +19,7 @@
  *
  * Also checked against Excel 16.0 build 20430 through COM for all 17 palettes
  * with 1, 2, 4, 7, 10, 19 and 55 series under Office and custom themes
- * (`scripts/record-xlsx-chart-colors.ps1`).
+ * (`scripts/office/xlsx/record-xlsx-chart-colors.ps1`).
  * The Office baseline up to 10 series matches exactly; extended probes expose
  * one-channel-step rounding differences in some colors. This catalog does not
  * establish exact native RGB parity for every theme or series count.

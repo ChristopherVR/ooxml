@@ -4,7 +4,7 @@
 	"type": "module",
 	"scripts": {
 		"docs:dev": "vitepress dev .",
-		"docs:build": "node ../scripts/build-pages.mjs",
+		"docs:build": "node ../scripts/suite/build-pages.mjs",
 		"docs:preview": "vitepress preview ."
 	},
 	"dependencies": {

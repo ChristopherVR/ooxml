@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'vite';
 import { VIEWER_PACKAGES } from './viewer-packages.mjs';
-import { verifyManifest } from '../../../scripts/publish-released.mjs';
+import { verifyManifest } from '../../../scripts/release/publish-released.mjs';
 import { runNpm } from './npm-command.mjs';
 import { createVsdxFixture } from '../../../e2e/visio/fixture.mjs';
 

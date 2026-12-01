@@ -1,5 +1,5 @@
 /**
- * The runner behind scripts/verify.mjs: a small dependency-aware parallel scheduler and the build
+ * The runner behind scripts/ci/verify.mjs: a small dependency-aware parallel scheduler and the build
  * stamps that let verify skip a build whose inputs have not changed.
  *
  * A step is `{ id, cmd, cwd, needs?: string[], label?, skipIf?(): string | false, onSuccess?() }`.

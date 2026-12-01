@@ -19,7 +19,7 @@ import {
 	showSampleNotice,
 	takeSampleLink,
 	untouchedCopy,
-} from '../viewers/office-suite/src/samples.js';
+} from '../../viewers/office-suite/src/samples.js';
 import {
 	PRODUCTS,
 	checkManifest,
@@ -29,7 +29,7 @@ import {
 	writeSamplesPage,
 } from './build-samples-page.mjs';
 
-const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const SAMPLES = join(ROOT, 'samples');
 const EXTENSION = { docx: '.docx', xlsx: '.xlsx', pptx: '.pptx', visio: '.vsdx' };
 /** The size limits the gallery promises: no file a visitor would wait long for. */

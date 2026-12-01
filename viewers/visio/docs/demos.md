@@ -41,4 +41,4 @@ cd viewers/visio
 bun run dev
 ```
 
-The demo sources live in `demos/visio/` at the repository root (`demo` is the shared vanilla playground, `demo-react`, `demo-vue`, `demo-angular`, `demo-svelte` and `demo-solid` mount the same workspace). The viewer's scripts and Vite config build and serve them. `bun run docs:build` builds the documentation and all demos exactly as the repository's Pages build does (`node scripts/build-pages.mjs` at the root builds every viewer's site).
+The demo sources live in `demos/visio/` at the repository root (`demo` is the shared vanilla playground, `demo-react`, `demo-vue`, `demo-angular`, `demo-svelte` and `demo-solid` mount the same workspace). The viewer's scripts and Vite config build and serve them. `bun run docs:build` builds the documentation and all demos exactly as the repository's Pages build does (`node scripts/suite/build-pages.mjs` at the root builds every viewer's site).

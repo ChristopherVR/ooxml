@@ -377,7 +377,7 @@ export function guardZip(zip: JSZip, limits: ZipLimits = {}): JSZip {
 
 /**
  * Opens a zip with the input-size cap, then guards it (see {@link guardZip}). This is the one
- * place a package is opened: `scripts/check-zip-open.mjs` refuses any other `loadAsync`.
+ * place a package is opened: `scripts/checks/check-zip-open.mjs` refuses any other `loadAsync`.
  */
 export async function openZip(
 	input: Uint8Array | ArrayBuffer,

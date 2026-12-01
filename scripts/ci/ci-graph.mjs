@@ -1,5 +1,5 @@
 // The import graph the CI planner reads to decide which viewers a change to the shared core or UI
-// can reach (scripts/ci-plan.mjs). A source file reaches a viewer when a file the viewer owns
+// can reach (scripts/ci/ci-plan.mjs). A source file reaches a viewer when a file the viewer owns
 // (`viewers/<name>/`, `demos/<name>/`, `e2e/<name>/`) imports it, directly or through any chain of
 // imports, package subpaths (`ooxml-core/<area>`, `ooxml-ui/<entry>`) and workspace packages
 // included.

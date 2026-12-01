@@ -6,7 +6,7 @@ wenn sich das Paket tatsächlich ändert, und einen eigenen Git-Tag `<npm-name>@
 `openteams-server@0.4.0`).
 
 Veröffentlichungen laufen aus dem **Repository-Root**, nicht aus diesem Ordner. Der Planer
-(`scripts/release-plan.mjs`), die Tabelle der Viewer-Pakete (`scripts/viewer-packages.mjs`), der Workflow
+(`scripts/release/release-plan.mjs`), die Tabelle der Viewer-Pakete (`scripts/release/viewer-packages.mjs`), der Workflow
 (`.github/workflows/release.yml`), das vertrauenswürdige Veröffentlichen und die einmalige Einrichtung sind in der
 Root-Seite [`docs/releasing.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/releasing.md) beschrieben.
 Dieser Ordner hat keine eigenen Veröffentlichungsskripte, keinen eigenen Workflow (sein `.github/` ist inaktiv) und
@@ -38,7 +38,7 @@ veröffentlicht.
 
 ## Was hier über eine Veröffentlichung entscheidet {#what-decides-a-release-here}
 
-Der Planer im Root liest `bundled` und `globals` aus dem Eintrag `teams` von `scripts/viewer-packages.mjs`:
+Der Planer im Root liest `bundled` und `globals` aus dem Eintrag `teams` von `scripts/release/viewer-packages.mjs`:
 
 - **Eigene Dateien.** Jede Nicht-Test-Datei unter einem Paketverzeichnis veröffentlicht das Paket. Tests, `CHANGELOG.md`
   und Manifest-Änderungen, die nur `version`, `scripts` oder `devDependencies` betreffen, tun dies nie.

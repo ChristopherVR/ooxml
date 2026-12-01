@@ -352,7 +352,7 @@ test('--entry-points checks every built package of a plan before anything is tag
 		spawnSync(
 			process.execPath,
 			// `--dry-run` too: without `--entry-points` the script would go on to publish.
-			['scripts/publish-released.mjs', '--plan', plan, '--entry-points', '--dry-run'],
+			['scripts/release/publish-released.mjs', '--plan', plan, '--entry-points', '--dry-run'],
 			{ encoding: 'utf8' },
 		);
 	write(manifest);
@@ -381,7 +381,7 @@ test('--from-dir without a packed.json index fails before uploading anything', a
 	const { spawnSync } = await import('node:child_process');
 	const result = spawnSync(
 		process.execPath,
-		['scripts/publish-released.mjs', '--tag', `${meta.npm}@${version}`, '--from-dir', temp],
+		['scripts/release/publish-released.mjs', '--tag', `${meta.npm}@${version}`, '--from-dir', temp],
 		{ encoding: 'utf8' },
 	);
 	assert.notEqual(result.status, 0);

@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadDocx } from '../src/core/docx/index';
+import { loadDocx } from '../../../src/core/docx/index';
 const directory = process.argv[2];
 if (!directory) throw new Error('Provide native probe directory');
 const cases = JSON.parse(readFileSync(join(directory, 'native-cases.json'), 'utf8')) as {

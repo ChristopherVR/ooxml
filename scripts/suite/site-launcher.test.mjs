@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APPS, demoUrl, isLive } from '../site/apps.js';
-import { currentTheme, initTheme } from '../site/theme.js';
-import { apps as suiteApps, teamsApp } from '../viewers/office-suite/src/ui.js';
+import { APPS, demoUrl, isLive } from '../../site/apps.js';
+import { currentTheme, initTheme } from '../../site/theme.js';
+import { apps as suiteApps, teamsApp } from '../../viewers/office-suite/src/ui.js';
 
 test('Excel launches the six deployed viewer routes', () => {
 	const excel = APPS.find((app) => app.id === 'excel');

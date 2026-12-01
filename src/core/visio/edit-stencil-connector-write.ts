@@ -94,7 +94,7 @@ const drop = (shape: Element, node: Element) => {
 
 /**
  * Lay Visio's Dynamic connector (a stencil instance) out along `vertices`, the way Visio saves
- * it, recorded with `scripts/record-visio-instance-connector.ps1`:
+ * it, recorded with `scripts/office/visio/record-visio-instance-connector.ps1`:
  *
  * - the ends keep their glue formulas and take the new values;
  * - Width and Height are `GUARD(EndX-BeginX)` and `GUARD(EndY-BeginY)`, or `GUARD(0.25DL)` across

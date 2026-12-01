@@ -4,7 +4,7 @@ import { visioTabStarts } from './tab-stops';
 import { cell, fixture, shape } from './test-fixtures';
 
 /**
- * Positions Visio 16 gave the same text (`scripts/record-visio-tab-stops.ps1`: shapes whose Tabs
+ * Positions Visio 16 gave the same text (`scripts/office/visio/record-visio-tab-stops.ps1`: shapes whose Tabs
  * rows were injected, page exported to SVG, Calibri 12 pt, left margin 0, checked 2026-10-31).
  * The SVG gives each part as a `dx` in em from the end of the previous one; the widths below are
  * the Calibri advances in points, and positions are compared in inches (72 pt).

@@ -89,7 +89,7 @@ test('an update the root or the core installs still runs everything', () => {
 });
 
 test("every workspace of this repository's lock installs something the lock resolves", () => {
-	const real = parseLock(readFileSync(new URL('../bun.lock', import.meta.url), 'utf8'));
+	const real = parseLock(readFileSync(new URL('../../bun.lock', import.meta.url), 'utf8'));
 	const closures = workspaceClosures(real);
 	assert.equal(closures.size, Object.keys(real.workspaces).length);
 	for (const [path, closure] of closures)

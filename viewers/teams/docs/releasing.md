@@ -6,7 +6,7 @@ line**, bumped only when it actually changes, and its own git tag `<npm-name>@<v
 example `openteams-server@0.4.0`).
 
 Releases are run from the **repository root**, not from this folder. The planner
-(`scripts/release-plan.mjs`), the viewer package table (`scripts/viewer-packages.mjs`), the
+(`scripts/release/release-plan.mjs`), the viewer package table (`scripts/release/viewer-packages.mjs`), the
 workflow (`.github/workflows/release.yml`), trusted publishing and the one-time setup are described
 in the root [`docs/releasing.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/releasing.md).
 This folder has no release scripts, no workflow of its own (its `.github/` is inert) and no
@@ -38,7 +38,7 @@ that needs both the core and this viewer lands in one push and is released toget
 ## What decides a release here
 
 The root planner reads `bundled` and `globals` from the `teams` entry of
-`scripts/viewer-packages.mjs`:
+`scripts/release/viewer-packages.mjs`:
 
 - **Own files.** Any non-test file under a package directory releases it. Tests, `CHANGELOG.md`
   and manifest edits that only touch `version`, `scripts` or `devDependencies` never do.

@@ -1575,7 +1575,7 @@ A shared chat now carries only what every participant sees: the message text, th
 
 ### Pages on the suite's origin need its script policy
 
-Every page of the suite, its 404 page and each viewer's docs and demos now carry one Content Security Policy that allows script only from the site itself and never inline. A host that puts its own page on the same origin as the suite gives that page the policy from `scripts/csp.mjs`, or moves it to another origin.
+Every page of the suite, its 404 page and each viewer's docs and demos now carry one Content Security Policy that allows script only from the site itself and never inline. A host that puts its own page on the same origin as the suite gives that page the policy from `scripts/checks/csp.mjs`, or moves it to another origin.
 
 Before:
 
@@ -1588,6 +1588,6 @@ Before:
 After:
 
 ```html
-<meta http-equiv="Content-Security-Policy" content="<the policy from scripts/csp.mjs>" />
+<meta http-equiv="Content-Security-Policy" content="<the policy from scripts/checks/csp.mjs>" />
 <script src="./my-page.js"></script>
 ```

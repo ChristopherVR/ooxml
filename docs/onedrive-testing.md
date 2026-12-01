@@ -66,7 +66,7 @@ belongs in repository documentation or test fixtures.
 
 ### Run the real-service smoke check
 
-`scripts/onedrive-live-check.mjs` uses the same shared core client against an actual authorized
+`scripts/suite/onedrive-live-check.mjs` uses the same shared core client against an actual authorized
 Graph token. It does not implement sign-in or bypass app consent. Obtain a short-lived token
 from an authorized local developer host, or use Graph Explorer as part of a manual API test.
 The token must target Microsoft Graph with the required file scopes; a Microsoft account-settings
@@ -77,11 +77,11 @@ token in chat, put it in source, or paste it as a command argument. For PowerShe
 
 ```powershell
 bun run build
-node scripts/onedrive-live-check.mjs --help
+node scripts/suite/onedrive-live-check.mjs --help
 $env:OOXML_ONEDRIVE_ACCESS_TOKEN = Read-Host 'Graph access token' -MaskInput
 $env:OOXML_ONEDRIVE_SHARE_URL = Read-Host 'OneDrive sharing link' -MaskInput
 try {
-	node scripts/onedrive-live-check.mjs
+	node scripts/suite/onedrive-live-check.mjs
 } finally {
 	Remove-Item Env:\OOXML_ONEDRIVE_ACCESS_TOKEN -ErrorAction SilentlyContinue
 	Remove-Item Env:\OOXML_ONEDRIVE_SHARE_URL -ErrorAction SilentlyContinue
@@ -89,7 +89,7 @@ try {
 ```
 
 The default check resolves, downloads and parses the native document without writing it.
-For a deliberate write test, run `node scripts/onedrive-live-check.mjs --write-copy` while those
+For a deliberate write test, run `node scripts/suite/onedrive-live-check.mjs --write-copy` while those
 environment variables are set. It creates a separate sibling copy, then downloads and validates
 that copy; the original file is not replaced. The copy remains on the service so it can be opened
 in the native Office application and removed when the test is complete. The script does not
@@ -97,7 +97,7 @@ print access tokens, sharing URLs or temporary transfer URLs.
 
 ### Measure download speed
 
-`scripts/onedrive-speed-check.mjs` times the same download in layers: the Graph metadata call, the
+`scripts/suite/onedrive-speed-check.mjs` times the same download in layers: the Graph metadata call, the
 download host (first byte, total, throughput, chunks), `client.open` / `openItem` with
 `onProgress`, `createOneDriveFileProvider(...).open`, optionally Graph `/content` (302 redirect)
 against metadata plus download URL, and `list()`, `recent()` and an optional folder. It prints
@@ -107,11 +107,11 @@ token is static, so "token acquisition" is a function call, not a sign-in.
 
 ```powershell
 bun run build
-node scripts/onedrive-speed-check.mjs --help
+node scripts/suite/onedrive-speed-check.mjs --help
 $env:OOXML_ONEDRIVE_ACCESS_TOKEN = Read-Host 'Graph access token' -MaskInput
 $env:OOXML_ONEDRIVE_PATH = Read-Host 'Path in your drive, e.g. Documents/deck.pptx' -MaskInput
 try {
-	node scripts/onedrive-speed-check.mjs --runs=5
+	node scripts/suite/onedrive-speed-check.mjs --runs=5
 } finally {
 	Remove-Item Env:\OOXML_ONEDRIVE_ACCESS_TOKEN -ErrorAction SilentlyContinue
 	Remove-Item Env:\OOXML_ONEDRIVE_PATH -ErrorAction SilentlyContinue
@@ -136,7 +136,7 @@ every sharing policy or simultaneous Microsoft Office coauthoring.
 
 ## Live save and merge round trip
 
-`scripts/onedrive-live-roundtrip.mjs` exercises the whole save path against your own OneDrive file
+`scripts/suite/onedrive-live-roundtrip.mjs` exercises the whole save path against your own OneDrive file
 (a `.pptx` you can change): it opens the file from its sharing link, edits and saves it through a
 session, downloads it again to verify the edit and the new eTag, then opens two sessions from the
 same version, saves a different edit from each, and checks that the second save meets the eTag
@@ -145,7 +145,7 @@ conflict, merges with `mergePptxSnapshots` and keeps both edits. Every step is t
 ```sh
 bun run build
 # GRAPH_TOKEN=<Graph Explorer token> in an untracked .env file (the root .env is git-ignored)
-OOXML_ONEDRIVE_SHARE_URL='<sharing link>' node scripts/onedrive-live-roundtrip.mjs --env .env
+OOXML_ONEDRIVE_SHARE_URL='<sharing link>' node scripts/suite/onedrive-live-roundtrip.mjs --env .env
 ```
 
 It changes the file and keeps the edits; add `--restore` to upload the original bytes at the end.

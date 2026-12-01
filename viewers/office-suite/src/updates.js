@@ -7,7 +7,7 @@
  */
 import { suiteBase } from './product.js';
 
-/** The build this page was served from (scripts/build-pwa.mjs writes the meta). */
+/** The build this page was served from (scripts/suite/build-pwa.mjs writes the meta). */
 export const buildStamp =
 	document.querySelector('meta[name="ooxml-build"]')?.getAttribute('content') ?? '';
 const supported = 'serviceWorker' in navigator && /^https?:$/.test(location.protocol);

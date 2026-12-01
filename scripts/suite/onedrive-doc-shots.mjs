@@ -2,25 +2,25 @@
  * Screenshots for docs/onedrive-quickstart.md. Microsoft Graph is answered by the test-only HTTP
  * double the suite's browser check uses, so no Microsoft account is involved.
  *
- *   bun run build:suite && node scripts/preview-site.mjs 8151
- *   node scripts/onedrive-doc-shots.mjs suite
+ *   bun run build:suite && node scripts/suite/preview-site.mjs 8151
+ *   node scripts/suite/onedrive-doc-shots.mjs suite
  *
  * The React shots need the guide's example served by a Vite app whose OneDrive client returns
- * 'test-only-token' from getAccessToken: REACT_URL=http://localhost:4190 node scripts/onedrive-doc-shots.mjs react
+ * 'test-only-token' from getAccessToken: REACT_URL=http://localhost:4190 node scripts/suite/onedrive-doc-shots.mjs react
  *
  * The PowerPoint demo's OneDrive place under File > Open, from a running React demo:
- *   DEMO_URL=http://localhost:4173 node scripts/onedrive-doc-shots.mjs demo
+ *   DEMO_URL=http://localhost:4173 node scripts/suite/onedrive-doc-shots.mjs demo
  */
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { interceptOneDrive } from './test-support/onedrive-http.mjs';
+import { interceptOneDrive } from '../test-support/onedrive-http.mjs';
 import { fileCommand } from './suite-check-init.mjs';
 
-const require = createRequire(new URL('../e2e/docx/package.json', import.meta.url));
+const require = createRequire(new URL('../../e2e/docx/package.json', import.meta.url));
 const { chromium, expect } = require('@playwright/test');
-const { createDocx, createXlsx } = await import('../src/core/dist/automation/index.mjs');
+const { createDocx, createXlsx } = await import('../../src/core/dist/automation/index.mjs');
 const { readFile } = await import('node:fs/promises');
-const { createPresentationFromOutline } = await import('../src/core/dist/pptx/index.mjs');
+const { createPresentationFromOutline } = await import('../../src/core/dist/pptx/index.mjs');
 
 const SUITE = process.env.SUITE_URL ?? 'http://127.0.0.1:8151';
 const REACT = process.env.REACT_URL;
@@ -48,7 +48,7 @@ async function fixtures() {
 		xlsx: await createXlsx(['Budget']),
 		vsdx: await readFile(
 			fileURLToPath(
-				new URL('../e2e/visio/fixtures/infinite-line-masters-native.vsdx', import.meta.url),
+				new URL('../../e2e/visio/fixtures/infinite-line-masters-native.vsdx', import.meta.url),
 			),
 		),
 	};
@@ -175,7 +175,7 @@ try {
 		await page
 			.locator('#file-input')
 			.setInputFiles(
-				fileURLToPath(new URL('../e2e/pptx/fixtures/sample-deck.pptx', import.meta.url)),
+				fileURLToPath(new URL('../../e2e/pptx/fixtures/sample-deck.pptx', import.meta.url)),
 			);
 		const toolbar = page.getByRole('toolbar', { name: 'Presentation toolbar' });
 		await toolbar.getByRole('tab', { name: 'File', exact: true }).click();

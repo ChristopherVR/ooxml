@@ -101,13 +101,13 @@ What each product does with them:
   Cyrillic text both give the width the page measures, from bytes and from a `FontFace`). A
   character the page cannot measure leaves its shape at the saved size. Latin and other unjoined text is measured one
   code point at a time without kerning, which is what Visio 16's `TEXTWIDTH` adds up
-  (`scripts/record-visio-text-codepoints.ps1`, through its COM automation, for Noto Serif and
+  (`scripts/office/visio/record-visio-text-codepoints.ps1`, through its COM automation, for Noto Serif and
   DejaVu Sans: kerned pairs such as `AV`, the `fi`, `fl` and `ffi` ligatures, Greek, Cyrillic, a
   decomposed `e` plus U+0301 and a character outside the BMP each equal the sum of the font's
   own advances per code point, within 0.005 pt at 100 pt). Text that is shaped is not: Visio
   measures a run of Arabic, Syriac, Thaana, Indic, Thai, Lao, Tibetan, Myanmar or Khmer letters
   (with the spaces between them) as one piece, joining forms, the lam-alef ligature and conjuncts
-  included (`scripts/record-visio-text-shaping.ps1`: Arabic in Noto Naskh Arabic, Amiri and
+  included (`scripts/office/visio/record-visio-text-shaping.ps1`: Arabic in Noto Naskh Arabic, Amiri and
   Tahoma and Devanagari in Nirmala UI each equal the browser's shaped width of the run plus one
   space for the paragraph mark, to 0.01 pt at 100 pt, where the sum of the isolated advances is
   up to 2.9 times too wide; Hebrew, which does not join, equals the sum). The measurer does the
@@ -343,10 +343,10 @@ Options) chooses for every editor it opens:
 The choice is kept in `localStorage` (`ooxml-suite-fonts`) and applies to documents opened after
 it changes. A custom address that is not an absolute http(s) URL without credentials, query or
 fragment is refused in place, and the previous choice holds until it is valid. Settings >
-Privacy lists what the current choice contacts. The Content Security Policy every published page and the desktop app carry (`scripts/csp.mjs`)
+Privacy lists what the current choice contacts. The Content Security Policy every published page and the desktop app carry (`scripts/checks/csp.mjs`)
 allows `https://fonts.googleapis.com` in `style-src`, and `https://fonts.gstatic.com` and `blob:`
 (fonts embedded in a document) in `font-src`; a deployment that uses its own font server adds it
-to both there, and `scripts/csp.test.mjs` keeps the desktop policy in
+to both there, and `scripts/checks/csp.test.mjs` keeps the desktop policy in
 `desktop/src-tauri/tauri.conf.json` equal to it.
 
 ### Self-hosting a mirror

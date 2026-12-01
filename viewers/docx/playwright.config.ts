@@ -1,6 +1,6 @@
 import { chromium, defineConfig } from '@playwright/test';
-import { resolveChromiumExecutable } from '../../scripts/playwright-chromium.mjs';
-import { browserPerformance } from '../../scripts/browser-performance.mjs';
+import { resolveChromiumExecutable } from '../../scripts/ci/playwright-chromium.mjs';
+import { browserPerformance } from '../../scripts/perf/browser-performance.mjs';
 
 const port = Number(process.env.PLAYWRIGHT_PORT ?? 4180);
 const origin = `http://127.0.0.1:${port}`;

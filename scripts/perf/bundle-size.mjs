@@ -1,8 +1,8 @@
 /**
  * Bundle size of every published entry point, and the PR comment comparing two measurements.
  *
- *   node scripts/bundle-size.mjs measure <package dir>... > sizes.json
- *   node scripts/bundle-size.mjs compare <base.json> <head.json> > comment.md
+ *   node scripts/perf/bundle-size.mjs measure <package dir>... > sizes.json
+ *   node scripts/perf/bundle-size.mjs compare <base.json> <head.json> > comment.md
  *
  * An entry point's size is its ESM file plus every file it imports statically (`import`/`export
  * ... from` of a relative path), each counted once: what a consumer loads for that subpath before
@@ -143,7 +143,7 @@ export function compare(base, head, { baseLabel = 'main' } = {}) {
 	}
 	lines.push(
 		'',
-		'<sub>Each entry point with the files it imports statically, gzipped, before minification. Measured by `scripts/bundle-size.mjs`.</sub>',
+		'<sub>Each entry point with the files it imports statically, gzipped, before minification. Measured by `scripts/perf/bundle-size.mjs`.</sub>',
 	);
 	return { body: `${lines.join('\n')}\n`, changed: changed.length };
 }

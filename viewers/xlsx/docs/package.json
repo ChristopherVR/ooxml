@@ -3,7 +3,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"docs:build": "node ../scripts/build-pages.mjs",
+		"docs:build": "node ../scripts/suite/build-pages.mjs",
 		"docs:dev": "vitepress dev .",
 		"docs:preview": "vitepress preview ."
 	},

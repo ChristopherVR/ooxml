@@ -8,7 +8,7 @@
  * were published from their own repositories, so each still trusts the old repository until it is
  * switched to `ChristopherVR/ooxml`, `release.yml`, environment `npm`.
  *
- *   node scripts/npm-trusted-publishers.mjs
+ *   node scripts/release/npm-trusted-publishers.mjs
  *
  * This only prints; nothing is changed. Review the list, then run the commands yourself, logged in
  * as a maintainer of every package, with npm >= 12 (`npm trust` is not in npm 11) and a token or

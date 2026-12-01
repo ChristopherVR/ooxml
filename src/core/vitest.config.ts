@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BaseSequencer } from 'vitest/node';
-import { durationSequencer } from '../../scripts/test-sequencer.mjs';
-import { testWorkers } from '../../scripts/test-workers.mjs';
+import { durationSequencer } from '../../scripts/ci/test-sequencer.mjs';
+import { testWorkers } from '../../scripts/ci/test-workers.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 

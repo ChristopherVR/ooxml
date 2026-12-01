@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { assertNoNodeOnlyModules } from '../../../scripts/browser-bundle-guard.mjs';
+import { assertNoNodeOnlyModules } from '../../../scripts/checks/browser-bundle-guard.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));

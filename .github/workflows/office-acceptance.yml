@@ -48,7 +48,7 @@ jobs:
         shell: pwsh
         env:
           OFFICE_ACCEPTANCE_PRODUCT: ${{ matrix.product }}
-        run: node scripts/office-acceptance.mjs $env:OFFICE_ACCEPTANCE_PRODUCT --out office-acceptance-results
+        run: node scripts/office/office-acceptance.mjs $env:OFFICE_ACCEPTANCE_PRODUCT --out office-acceptance-results
 
       - name: Upload results
         if: always()

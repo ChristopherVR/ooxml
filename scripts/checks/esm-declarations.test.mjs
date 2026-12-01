@@ -75,7 +75,7 @@ const invalid: Model['name'] = 42;
 const invalidWidths: Widths['em'] = 'wide';
 void [dynamic, esm, cjs, widths, leaf, invalid, invalidWidths];`,
 		);
-		const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+		const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 		execFileSync(
 			process.execPath,
 			[

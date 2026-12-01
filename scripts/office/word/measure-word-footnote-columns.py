@@ -35,7 +35,7 @@ for case in records:
             case['pages'].append({'widthPt': page.rect.width, 'heightPt': page.rect.height,
                                   'columns': sorted(columns, key=lambda column: column['leftPt']),
                                   'separatorCaptions': captions, 'rulesPt': rules, 'bodyLines': body_lines})
-output = {'provenance': 'Owned Word.Application COM 16.0; synthetic documents; native PDF coordinates in points; generator scripts/record-word-footnote-columns.ps1',
+output = {'provenance': 'Owned Word.Application COM 16.0; synthetic documents; native PDF coordinates in points; generator scripts/office/word/record-word-footnote-columns.ps1',
           'cases': records}
 (root / 'measured-cases.json').write_text(json.dumps(output, indent=2) + '\n', encoding='utf-8')
 print(root / 'measured-cases.json')

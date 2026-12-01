@@ -12,8 +12,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { assertNoNodeOnlyModules } from '../../../scripts/browser-bundle-guard.mjs';
-import { walkModuleGraph } from '../../../scripts/module-graph.mjs';
+import { assertNoNodeOnlyModules } from '../../../scripts/checks/browser-bundle-guard.mjs';
+import { walkModuleGraph } from '../../../scripts/checks/module-graph.mjs';
 import { declarationSyntaxErrors } from './declaration-syntax.mjs';
 import { toPublishManifest, readWorkspacePackages } from './publish-manifest.mjs';
 import {

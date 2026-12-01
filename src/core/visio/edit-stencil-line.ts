@@ -38,7 +38,7 @@ import { visioFormulaCachedValue } from './formula';
  * formulas (`recalculateInstanceCaches`) and the result is accepted only if its transform puts
  * the path's two ends back on the connector's ends, so a master laid out any other way is
  * refused instead of being redrawn wrongly. The saved cells are the refreshed `F="Inh"` caches
- * Visio writes (recorded with `scripts/record-visio-stencil-line.ps1`).
+ * Visio writes (recorded with `scripts/office/visio/record-visio-stencil-line.ps1`).
  */
 export const STENCIL_LINE_FORM =
 	"This connector comes from a stencil and its ends do not move its drawing by the master's own formulas, so it cannot be rerouted here; it and the shapes glued to it cannot be moved or resized.";

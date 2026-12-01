@@ -3,7 +3,7 @@
  * /demo/ (vanilla; the route the Office launcher has always embedded), a copy of it at
  * /demo-vanilla/ (the name the other viewers use) and one demo per framework into /demo-<id>/.
  *
- * `node scripts/build-pages.mjs [outDir] [--browser-tests]`: docs/.vitepress/dist by default. The
+ * `node scripts/suite/build-pages.mjs [outDir] [--browser-tests]`: docs/.vitepress/dist by default. The
  * browser-test build serves the site from "/" (DOCS_BASE) and adds the test API entry.
  */
 import { spawnSync } from 'node:child_process';

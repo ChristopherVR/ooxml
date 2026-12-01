@@ -2,17 +2,17 @@
 // Validates ZIP/OPC structure, [Content_Types].xml, relationship integrity, [MS-VSDX] root
 // elements and namespaces, strict XML well-formedness, page/shape ID uniqueness, and clean
 // round-trip parsing.
-// Usage: bun scripts/validate-vsdx.ts <file-or-dir> [...]
+// Usage: bun scripts/checks/validate-vsdx.ts <file-or-dir> [...]
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, posix, resolve } from 'node:path';
-import { parseContentTypes } from '../src/core/opc/content-types';
-import { parseRelationships } from '../src/core/opc/relationships';
-import { VisioPackage } from '../src/core/visio/package';
-import { DEFAULTS } from '../src/core/visio/package-common';
-import { parseVsdx } from '../src/core/visio/parser';
-import { VISIO_NS } from '../src/core/visio/sheet';
-import { inspectXml } from '../src/core/visio/xml-validation';
-import { elements, NS, parseXml } from '../src/core/xml/index';
+import { parseContentTypes } from '../../src/core/opc/content-types';
+import { parseRelationships } from '../../src/core/opc/relationships';
+import { VisioPackage } from '../../src/core/visio/package';
+import { DEFAULTS } from '../../src/core/visio/package-common';
+import { parseVsdx } from '../../src/core/visio/parser';
+import { VISIO_NS } from '../../src/core/visio/sheet';
+import { inspectXml } from '../../src/core/visio/xml-validation';
+import { elements, NS, parseXml } from '../../src/core/xml/index';
 
 const VISIO_REL_DOC = 'http://schemas.microsoft.com/visio/2010/relationships/document';
 const CONTENT_TYPES_NS = 'http://schemas.openxmlformats.org/package/2006/content-types';
@@ -223,7 +223,7 @@ function collectVsdxFiles(inputs: readonly string[]): string[] {
 async function main() {
 	const inputs = process.argv.slice(2);
 	if (!inputs.length) {
-		console.error('Usage: bun scripts/validate-vsdx.ts <file-or-dir> [...]');
+		console.error('Usage: bun scripts/checks/validate-vsdx.ts <file-or-dir> [...]');
 		process.exitCode = 2;
 		return;
 	}

@@ -2,7 +2,7 @@
 // Decides what CI has to run for a change, so a docs edit does not run the unit suite and a
 // one-file change does not start six runners.
 //
-//   node scripts/ci-plan.mjs --base <sha> --event <push|pull_request|schedule|workflow_dispatch>
+//   node scripts/ci/ci-plan.mjs --base <sha> --event <push|pull_request|schedule|workflow_dispatch>
 //     [--scope full|changed]   (manual runs only: plan from --base instead of everything)
 //     [--on-base true]         (with scope changed: run that plan on the base commit itself)
 //
@@ -25,7 +25,7 @@ const ZERO_SHA = /^0+$/;
 
 /** A copy of a viewer's standalone MCP server, installed on its own from the registry as a user would. */
 const STANDALONE_MCP =
-	'tmp=$(mktemp -d) && node ../../scripts/copy-mcp-sources.mjs mcp "$tmp" && (cd "$tmp" && npm install --ignore-scripts --no-package-lock && npm test)';
+	'tmp=$(mktemp -d) && node ../../scripts/checks/copy-mcp-sources.mjs mcp "$tmp" && (cd "$tmp" && npm install --ignore-scripts --no-package-lock && npm test)';
 export const PLAYWRIGHT_INSTALL = 'bun x playwright install --with-deps chromium';
 
 /**
@@ -52,7 +52,7 @@ export const VIEWERS = {
 		ownJobs: true,
 		verify: [
 			'bun run build:packages',
-			'node ../../scripts/check-shipped-css.mjs viewers/pptx src/ui',
+			'node ../../scripts/checks/check-shipped-css.mjs viewers/pptx src/ui',
 			'bun run typecheck',
 			'bun run e2e:contract',
 			'bun run check:viewer-props',
@@ -71,7 +71,7 @@ export const VIEWERS = {
 			browser: ['bun run test:browser'],
 			packages: [
 				'bun run build:packages',
-				'node ../../scripts/check-shipped-css.mjs viewers/docx',
+				'node ../../scripts/checks/check-shipped-css.mjs viewers/docx',
 				'bun run check:published',
 				'bun run pack:smoke --workspace-runtime',
 				'bun run check:shared',
@@ -91,7 +91,7 @@ export const VIEWERS = {
 			browser: ['bun run test:browser'],
 			packages: [
 				'bun run build:packages',
-				'node ../../scripts/check-shipped-css.mjs viewers/xlsx',
+				'node ../../scripts/checks/check-shipped-css.mjs viewers/xlsx',
 				'bun run check:published',
 				'bun run pack:smoke --workspace-runtime',
 				'bun run check:shared',
@@ -120,7 +120,7 @@ export const VIEWERS = {
 				'bun run test:worker',
 				'bun run test:package',
 				'bun run build:packages',
-				'node ../../scripts/check-shipped-css.mjs viewers/visio',
+				'node ../../scripts/checks/check-shipped-css.mjs viewers/visio',
 				'node scripts/test-packages.mjs --workspace-runtime',
 			],
 		},
@@ -149,7 +149,7 @@ export const VIEWERS = {
 			browser: ['bun run test:browser'],
 			packages: [
 				'bun run build:packages',
-				'node ../../scripts/check-shipped-css.mjs viewers/teams',
+				'node ../../scripts/checks/check-shipped-css.mjs viewers/teams',
 				'bun run check:published',
 				'bun run pack:smoke --workspace-runtime',
 			],
@@ -166,7 +166,7 @@ const ALL_VIEWERS = Object.keys(VIEWERS);
 
 /** Files whose change can affect everything: dependencies, compiler and test configuration, CI. */
 const EVERYTHING =
-	/^(package\.json|bun\.lockb?|\.oxfmtrc\.json|\.github\/workflows\/ci\.yml|scripts\/ci-(plan|base|manifests|graph|lockfile)\.(mjs|test\.mjs)|scripts\/test-(workers|sequencer)\.(mjs|d\.mts)|src\/core\/(package\.json|tsconfig[^/]*\.json|vitest\.[^/]+|tsup[^/]*\.ts|tsdown[^/]*\.ts))$/;
+	/^(package\.json|bun\.lockb?|\.oxfmtrc\.json|\.github\/workflows\/ci\.yml|scripts\/ci\/ci-(plan|base|manifests|graph|lockfile)\.(mjs|test\.mjs)|scripts\/ci\/test-(workers|sequencer)\.(mjs|d\.mts)|src\/core\/(package\.json|tsconfig[^/]*\.json|vitest\.[^/]+|tsup[^/]*\.ts|tsdown[^/]*\.ts))$/;
 /** Files that change nothing CI checks. */
 const INERT = /^(docs\/|[^/]+\.md$|LICENSE|NOTICE|\.gitignore|\.gitattributes|\.claude\/|memory\/)/;
 /** Changelogs, which the release flow writes: only the changelog check in the `scripts` job reads them. */
@@ -420,7 +420,7 @@ export const A11Y_SHARDS = { withPowerPoint: 2, suiteOnly: 1 };
  * generator or the README changes nothing a browser sees until the files are rebuilt.
  */
 const A11Y_REACH =
-	/^(src\/ui\/|site\/|samples\/(manifest\.json$|thumbnails\/|docx\/|xlsx\/|pptx\/|visio\/)|viewers\/|demos\/|e2e\/a11y\/|scripts\/(build-suite|build-samples-page|bundle-suite|build-pwa|preview-site|browser-performance)\.mjs$)/;
+	/^(src\/ui\/|site\/|samples\/(manifest\.json$|thumbnails\/|docx\/|xlsx\/|pptx\/|visio\/)|viewers\/|demos\/|e2e\/a11y\/|scripts\/suite\/(build-suite|build-samples-page|bundle-suite|build-pwa|preview-site)\.mjs$|scripts\/perf\/browser-performance\.mjs$)/;
 
 /**
  * The core areas the sample generators (`samples/generators/`) import from source. A change to
@@ -430,12 +430,12 @@ const A11Y_REACH =
 const SAMPLE_GENERATOR_CORE = /^src\/core\/(docx|xlsx|pptx|visio|drawingml|chart|diagram|opc)\//;
 
 /**
- * What the byte budgets measure (scripts/perf-budgets.mjs): the built core and ooxml-ui, and the
+ * What the byte budgets measure (scripts/perf/perf-budgets.mjs): the built core and ooxml-ui, and the
  * suite site, its shell and the bundle with the PowerPoint viewer sources it compiles in. The
  * screens load in the Playwright the accessibility gates install (`e2e/a11y/package.json`).
  */
 const BUDGET_REACH =
-	/^(src\/(core|ui)\/|viewers\/office-suite\/|viewers\/pptx\/packages\/|site\/(?!docs\/)|e2e\/a11y\/package\.json$|scripts\/(perf-budgets\.json|(perf-budgets|perf-budget-pptx|perf-budget-routes|bundle-size|bundle-suite|build-suite|build-pwa|shell-css|preview-site)\.mjs)$)/;
+	/^(src\/(core|ui)\/|viewers\/office-suite\/|viewers\/pptx\/packages\/|site\/(?!docs\/)|e2e\/a11y\/package\.json$|scripts\/perf\/(perf-budgets\.json|(perf-budgets|perf-budget-pptx|perf-budget-routes|bundle-size)\.mjs)$|scripts\/suite\/(bundle-suite|build-suite|build-pwa|shell-css|preview-site)\.mjs$)/;
 
 /** The core's writers: what a save writes, which the export round trip (`export.spec.ts`) reads. */
 const CORE_WRITER = /^src\/core\/.*(writ|serializ|save)/i;
@@ -513,7 +513,7 @@ export function viewerGroups(name, files, { everything, reach }) {
 	if (everything) add(...ALL_GROUPS);
 	for (const file of everything ? [] : files) {
 		// Visio's package build reads the shared release table.
-		if (file === 'scripts/viewer-packages.mjs' && name === 'visio') add('packages');
+		if (file === 'scripts/release/viewer-packages.mjs' && name === 'visio') add('packages');
 		if (file.startsWith('src/core/')) {
 			// The core's own tests change nothing a viewer runs.
 			if (isTestFile(file)) continue;
@@ -658,12 +658,12 @@ export function plan(changed, { full = false, testFiles, reference = false, reac
 	);
 	// These shared runtime scripts are imported by viewer configs. Follow those edges just as
 	// if the importing config changed; script-only checks would never execute their browser path.
-	if (live.some((file) => /^scripts\/browser-performance\.(mjs|d\.mts)$/.test(file)))
+	if (live.some((file) => /^scripts\/perf\/browser-performance\.(mjs|d\.mts)$/.test(file)))
 		for (const viewer of ['docx', 'xlsx', 'visio', 'pptx'])
 			live.push(`viewers/${viewer}/playwright.config.ts`);
 	if (
 		live.some((file) =>
-			/^scripts\/(browser-shards\.(mjs|d\.mts)|browser-timing-reporter\.mjs|merge-browser-timings\.mjs)$/.test(
+			/^scripts\/ci\/(browser-shards\.(mjs|d\.mts)|browser-timing-reporter\.mjs|merge-browser-timings\.mjs)$/.test(
 				file,
 			),
 		)
@@ -721,7 +721,7 @@ export function plan(changed, { full = false, testFiles, reference = false, reac
 		everything ||
 		coreCode ||
 		live.some((file) =>
-			/^scripts\/(?:ooxml-validate\/|generate-schema-fixtures\.ts$|validate-(?:schemas\.mjs|vsdx\.ts)$)/.test(
+			/^scripts\/(?:ooxml-validate\/|checks\/(?:generate-schema-fixtures\.ts$|validate-(?:schemas\.mjs|vsdx\.ts)$))/.test(
 				file,
 			),
 		);

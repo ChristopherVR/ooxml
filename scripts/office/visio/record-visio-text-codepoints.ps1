@@ -3,7 +3,7 @@
 # free fonts installed on the machine (Noto Serif, DejaVu Sans). Ground truth for the browser
 # measurer (src/ui/src/visio/text-measurer.ts), which adds up one code point at a time.
 #
-#   pwsh -File scripts/record-visio-text-codepoints.ps1 -Out <directory>
+#   pwsh -File scripts/office/visio/record-visio-text-codepoints.ps1 -Out <directory>
 #
 # At 100 pt with zero margins, TEXTWIDTH(TheText) less the advance of one space (the paragraph
 # mark) is the text's own width; compare it with the sum of the font's advances per code point

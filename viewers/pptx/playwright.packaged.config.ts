@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-import { browserPerformance } from '../../scripts/browser-performance.mjs';
+import { browserPerformance } from '../../scripts/perf/browser-performance.mjs';
 
 /**
  * Production-build smoke run: the packaged-bundle counterpart of

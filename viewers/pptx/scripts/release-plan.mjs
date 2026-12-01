@@ -19,9 +19,9 @@
  * It is the single source of truth for `.github/workflows/release.yml` (tags +
  * GitHub releases + per-package changelogs) and is fully runnable locally:
  *
- *   node scripts/release-plan.mjs                 # print the plan (dry run)
- *   node scripts/release-plan.mjs --no-npm        # skip npm lookups (offline)
- *   node scripts/release-plan.mjs --write         # apply versions to package.json
+ *   node scripts/release/release-plan.mjs                 # print the plan (dry run)
+ *   node scripts/release/release-plan.mjs --no-npm        # skip npm lookups (offline)
+ *   node scripts/release/release-plan.mjs --write         # apply versions to package.json
  *
  * Dependency model (what forces a dependent to re-release):
  *   - `shared` (private, never published) is inlined/vendored into react, vue

@@ -89,7 +89,7 @@ describe('svgExporter bullet markers', () => {
 });
 
 describe('svgExporter a:buSzPts against PowerPoint 16', () => {
-	// scripts/record-pptx-bullet-size.ps1: a 20 pt a:buSzPts bullet is drawn at 20.04 pt, before
+	// scripts/office/pptx/record-pptx-bullet-size.ps1: a 20 pt a:buSzPts bullet is drawn at 20.04 pt, before
 	// 12 pt and before 32 pt text alike. The model's run sizes are px (96 per inch: 12 pt is 16
 	// and 32 pt is 42.667), so 20 pt is 26.667 px.
 	it.each([

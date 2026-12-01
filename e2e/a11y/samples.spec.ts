@@ -1,5 +1,5 @@
 /**
- * The samples gallery (`samples/`, built by scripts/build-samples-page.mjs): every sample has a
+ * The samples gallery (`samples/`, built by scripts/suite/build-samples-page.mjs): every sample has a
  * card with a preview, the page passes axe, and each sample opens in its editor from the card's
  * link. An editor may show only the load notices `samples-expected.json` allows that sample: each
  * one is caused by a gap on docs/parity-checklist.md, so a new notice fails here instead of going

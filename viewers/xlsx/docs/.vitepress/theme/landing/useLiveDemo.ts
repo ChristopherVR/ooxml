@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useData, withBase } from 'vitepress';
 
 /**
- * One embeddable framework demo, built by scripts/build-pages.mjs and placed
+ * One embeddable framework demo, built by scripts/suite/build-pages.mjs and placed
  * next to the docs on GitHub Pages: `/demo/` (React), `/demo-vue/`, etc.
  */
 export interface DemoFramework {

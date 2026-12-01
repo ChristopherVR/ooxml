@@ -3,7 +3,7 @@
 // The same entry point serves a developer's machine and the self-hosted CI runner
 // (.github/workflows/office-acceptance.yml). See docs/office-acceptance.md.
 //
-//   node scripts/office-acceptance.mjs <word|excel|powerpoint|visio|all> [--out <dir>] [--require]
+//   node scripts/office/office-acceptance.mjs <word|excel|powerpoint|visio|all> [--out <dir>] [--require]
 //
 // Exit code: 0 when every script that ran passed (or the product was skipped because its Office
 // app is not installed), 1 when a script failed, or when --require is set and an app is missing.
@@ -12,7 +12,7 @@ import { appendFileSync, createWriteStream, mkdirSync, writeFileSync } from 'nod
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const core = join(root, 'src/core');
 
 /**
@@ -61,22 +61,30 @@ export const PRODUCTS = {
 				script: join(core, 'scripts/xlsx-excel-acceptance.ps1'),
 				args: ['-OutDir', '{out}'],
 			},
-			{ id: 'xlsx-pivot', script: join(root, 'scripts/xlsx-pivot-acceptance.ps1'), args: [] },
-			{ id: 'xlsx-slicer', script: join(root, 'scripts/xlsx-slicer-acceptance.ps1'), args: [] },
+			{
+				id: 'xlsx-pivot',
+				script: join(root, 'scripts/office/xlsx/xlsx-pivot-acceptance.ps1'),
+				args: [],
+			},
+			{
+				id: 'xlsx-slicer',
+				script: join(root, 'scripts/office/xlsx/xlsx-slicer-acceptance.ps1'),
+				args: [],
+			},
 			{
 				id: 'xlsx-sparkline',
-				script: join(root, 'scripts/xlsx-sparkline-acceptance.ps1'),
+				script: join(root, 'scripts/office/xlsx/xlsx-sparkline-acceptance.ps1'),
 				args: [],
 			},
 			{
 				id: 'xlsx-print',
-				script: join(root, 'scripts/xlsx-print-acceptance.ps1'),
+				script: join(root, 'scripts/office/xlsx/xlsx-print-acceptance.ps1'),
 				args: [],
 				needs: ['pdfinfo', 'python'],
 			},
 			{
 				id: 'xlsx-print-format',
-				script: join(root, 'scripts/xlsx-print-format-acceptance.ps1'),
+				script: join(root, 'scripts/office/xlsx/xlsx-print-format-acceptance.ps1'),
 				args: [],
 				needs: ['python'],
 			},
@@ -97,19 +105,19 @@ export const PRODUCTS = {
 		steps: [
 			{
 				id: 'visio-new-drawing',
-				script: join(root, 'scripts/record-visio-new-drawing.ps1'),
+				script: join(root, 'scripts/office/visio/record-visio-new-drawing.ps1'),
 				prepare: {
 					cwd: root,
-					cmd: ['bun', 'scripts/create-visio-new-drawing-fixtures.ts', '{out}'],
+					cmd: ['bun', 'scripts/office/visio/create-visio-new-drawing-fixtures.ts', '{out}'],
 				},
 				args: ['-OutputDirectory', '{out}'],
 			},
 			{
 				id: 'visio-size-position',
-				script: join(root, 'scripts/record-visio-size-position.ps1'),
+				script: join(root, 'scripts/office/visio/record-visio-size-position.ps1'),
 				prepare: {
 					cwd: root,
-					cmd: ['bun', 'scripts/create-visio-size-position-fixtures.ts', '{out}'],
+					cmd: ['bun', 'scripts/office/visio/create-visio-size-position-fixtures.ts', '{out}'],
 				},
 				args: ['-OutputDirectory', '{out}'],
 			},
@@ -303,7 +311,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 	const names = target === 'all' ? Object.keys(PRODUCTS) : [target];
 	if (!target || names.some((n) => !(n in PRODUCTS))) {
 		console.error(
-			`Usage: node scripts/office-acceptance.mjs <${Object.keys(PRODUCTS).join('|')}|all> [--out <dir>] [--require]`,
+			`Usage: node scripts/office/office-acceptance.mjs <${Object.keys(PRODUCTS).join('|')}|all> [--out <dir>] [--require]`,
 		);
 		process.exit(2);
 	}

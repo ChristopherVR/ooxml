@@ -3,7 +3,7 @@ import { join, relative, sep } from 'node:path';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { walkModuleGraphs } from '../../../../../../../scripts/module-graph.mjs';
+import { walkModuleGraphs } from '../../../../../../../scripts/checks/module-graph.mjs';
 
 /**
  * The full `ooxml-ui/pptx/ai` barrel bundles the chat session, the tool registry, `zod`, the

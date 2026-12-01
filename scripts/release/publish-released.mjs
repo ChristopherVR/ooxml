@@ -67,7 +67,7 @@ import {
 } from './release-plan.mjs';
 import { viewerOf } from './viewer-packages.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const packages = () => presentPackages(ROOT, PACKAGES);
 const FIELDS = ['dependencies', 'peerDependencies', 'optionalDependencies', 'devDependencies'];
 const npm = (args, options = {}) =>

@@ -5,18 +5,18 @@
 // refuses), that its Copy and export commands are gone, that no download starts, and that the
 // commands return once the preview is discarded.
 // Run against a preview of suite-dist:
-//   SUITE_URL=http://localhost:8123 node scripts/suite-review-check.mjs
+//   SUITE_URL=http://localhost:8123 node scripts/suite/suite-review-check.mjs
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { ribbonLayoutInit } from './suite-check-init.mjs';
-const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const require = createRequire(join(root, 'e2e/docx/package.json'));
 const { chromium } = require('@playwright/test');
 const { createDocx, createXlsxFromSheets, editVisio } =
-	await import('../src/core/dist/automation/index.mjs');
-const { createVsdx } = await import('../src/core/dist/visio/index.mjs');
+	await import('../../src/core/dist/automation/index.mjs');
+const { createVsdx } = await import('../../src/core/dist/visio/index.mjs');
 const base = process.env.SUITE_URL ?? 'http://localhost:8123';
 const LEAVING = ['saveAs', 'save-as', 'export', 'print', 'share'];
 const browser = await chromium.launch({ headless: true });

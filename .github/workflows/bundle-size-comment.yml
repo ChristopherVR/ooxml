@@ -5,7 +5,7 @@ name: Bundle size comment
 # The measurement runs in ci.yml under `pull_request`, where a fork's PR gets a read-only token and
 # cannot comment. This workflow runs on `workflow_run` with the base repository's code and a
 # token that can, so it must never check out, build or execute anything from the PR: it reads the
-# `bundle-size` artifact as data only (scripts/bundle-size.mjs sanitizes it), compares it with the
+# `bundle-size` artifact as data only (scripts/perf/bundle-size.mjs sanitizes it), compares it with the
 # newest one from main and finds the PR by the run's head commit, not by anything in the artifact.
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] reads the artifact as data only (see above)
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          sparse-checkout: scripts/bundle-size.mjs
+          sparse-checkout: scripts/perf/bundle-size.mjs
           sparse-checkout-cone-mode: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -98,7 +98,7 @@ jobs:
         if: steps.download.outputs.measured == 'true'
         env:
           LABEL: ${{ steps.download.outputs.label }}
-        run: node scripts/bundle-size.mjs compare base/bundle-size.json head/bundle-size.json "$LABEL" > comment.md
+        run: node scripts/perf/bundle-size.mjs compare base/bundle-size.json head/bundle-size.json "$LABEL" > comment.md
 
       - name: Comment on the pull request
         if: steps.download.outputs.measured == 'true'

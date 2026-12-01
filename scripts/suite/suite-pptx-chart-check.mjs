@@ -4,17 +4,17 @@
  * none), and the edits survive Save, Download and reopening the file.
  *
  * Run against a served build: bun run build:suite, bun run preview:suite, then
- * SUITE_URL=http://localhost:8123 node scripts/suite-pptx-chart-check.mjs
+ * SUITE_URL=http://localhost:8123 node scripts/suite/suite-pptx-chart-check.mjs
  */
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileCommand, ribbonLayoutInit } from './suite-check-init.mjs';
-const require = createRequire(new URL('../e2e/docx/package.json', import.meta.url));
+const require = createRequire(new URL('../../e2e/docx/package.json', import.meta.url));
 const { chromium, expect } = require('@playwright/test');
 const base = process.env.SUITE_URL || 'http://127.0.0.1:8123';
-const deck = new URL('../e2e/pptx/fixtures/chart-gallery.pptx', import.meta.url);
+const deck = new URL('../../e2e/pptx/fixtures/chart-gallery.pptx', import.meta.url);
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1440, height: 960 } });
 await context.addInitScript(ribbonLayoutInit);

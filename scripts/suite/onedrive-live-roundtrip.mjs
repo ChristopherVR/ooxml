@@ -4,7 +4,7 @@
  *
  * Usage:
  *   OOXML_ONEDRIVE_SHARE_URL='<sharing link to your own .pptx>' \
- *     node scripts/onedrive-live-roundtrip.mjs [--env <path to .env with GRAPH_TOKEN=...>]
+ *     node scripts/suite/onedrive-live-roundtrip.mjs [--env <path to .env with GRAPH_TOKEN=...>]
  *       [--link-env <variable name>] [--restore]
  *
  * The token comes from the GRAPH_TOKEN (or OOXML_ONEDRIVE_ACCESS_TOKEN) environment variable, else
@@ -91,8 +91,8 @@ async function main() {
 		if (notes.some((n) => /expired|another resource|authorization code/u.test(n)))
 			throw new Error(`Token unusable: ${notes.join('; ')}`);
 		await checkToken(token);
-		const lib = await import('../src/core/dist/embedding/onedrive/index.mjs');
-		const pptx = await import('../src/core/dist/pptx/index.mjs');
+		const lib = await import('../../src/core/dist/embedding/onedrive/index.mjs');
+		const pptx = await import('../../src/core/dist/pptx/index.mjs');
 		// Every request, by kind only (never its URL): where the time of a save goes.
 		const log = [];
 		const traced = async (input, init) => {

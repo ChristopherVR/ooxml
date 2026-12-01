@@ -65,7 +65,7 @@ test('validateAll reports both errors and warnings', () => {
 });
 
 test('the accepted type list matches cliff.toml commit_parsers', () => {
-	const cliff = readFileSync(new URL('../cliff.toml', import.meta.url), 'utf8');
+	const cliff = readFileSync(new URL('../../cliff.toml', import.meta.url), 'utf8');
 	for (const type of TYPES) {
 		assert.ok(
 			cliff.includes(`^${type}`) || cliff.includes(`|${type})`) || cliff.includes(`(${type}|`),

@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 
 import { configDefaults, defineConfig } from 'vitest/config';
 
-import { testWorkers } from '../../../../scripts/test-workers.mjs';
+import { testWorkers } from '../../../../scripts/ci/test-workers.mjs';
 import { isolationProjects } from '../../scripts/vitest-isolation.mjs';
 import { prelinkLucide } from './scripts/prelink-lucide.mjs';
 

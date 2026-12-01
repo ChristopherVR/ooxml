@@ -3,7 +3,7 @@
  * release-plan.mjs: decide which packages to version and publish, with an INDEPENDENT version
  * line per package.
  *
- * Adapted from ChristopherVR/pptx-viewer `scripts/release-plan.mjs` (Apache-2.0), vendored as is from
+ * Adapted from ChristopherVR/pptx-viewer `scripts/release/release-plan.mjs` (Apache-2.0), vendored as is from
  * ChristopherVR/docx-viewer (single-package form: only the PACKAGES table differs). The planning
  * model is the same; differences: dependencies between packages are read from the manifests
  * instead of a hand-kept `triggers` list, internal dependency ranges are rewritten when a
@@ -18,9 +18,9 @@
  * breaking change (`!` or a BREAKING CHANGE footer) bumps major, `feat` bumps minor, anything
  * else patch. Unchanged packages get no tag, no GitHub release and no npm publish.
  *
- *   node scripts/release-plan.mjs             # print the plan (dry run, writes release-plan.json)
- *   node scripts/release-plan.mjs --no-npm    # skip npm lookups (offline)
- *   node scripts/release-plan.mjs --write     # also stamp versions and internal ranges
+ *   node scripts/release/release-plan.mjs             # print the plan (dry run, writes release-plan.json)
+ *   node scripts/release/release-plan.mjs --no-npm    # skip npm lookups (offline)
+ *   node scripts/release/release-plan.mjs --write     # also stamp versions and internal ranges
  *
  * It is the single source of truth for `.github/workflows/release.yml`; the rich per-package
  * detail is read back from `release-plan.json`. Under GitHub Actions it appends `any_changed` to
@@ -470,7 +470,7 @@ export function applyPlan({ root, packages: all }, plan) {
 
 function main() {
 	const argv = process.argv.slice(2);
-	const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+	const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 	const config = { root, packages: PACKAGES, globalTriggers: GLOBAL_TRIGGERS };
 	const offline = argv.includes('--no-npm');
 	const plan = planRelease({

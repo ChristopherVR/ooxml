@@ -64,7 +64,7 @@ Other straight or near-duplicate connectors remain outside the improvement count
 ## Reproducing the native checks
 
 On Windows with Microsoft Visio installed, run
-`./scripts/verify-visio-rounding.ps1`. It creates its own invisible Visio instance,
+`./scripts/office/visio/verify-visio-rounding.ps1`. It creates its own invisible Visio instance,
 authors nine explicit MoveTo/LineTo shapes, asserts native exported arc radii,
 and saves SVG exports, a VSDX and `evidence.json` to a new temporary directory.
 It does not attach to an existing Visio session. Set `VISIO_NATIVE_ROUNDING_DIR`

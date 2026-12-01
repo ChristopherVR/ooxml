@@ -37,7 +37,7 @@ try {
         scope = 'installed perpetual Word; not current Microsoft 365 subscription certification'
         source = 'https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/c87674b0-833c-4019-a21d-9f99dac53178'
         generator = 'src/core/docx/test-support/hex-numbering-fixture.ts: hexNumberingFixture()'
-        recorder = 'scripts/record-word-hex-numbering.ps1'
+        recorder = 'scripts/office/word/record-word-hex-numbering.ps1'
         fixtureScope = 'synthetic nineteen independent single-level hex lists; raw placeholder, dot suffix and bracket controls; includes zero and 16-bit boundaries; no user documents'
         cases = $cases
     } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $OutputPath -Encoding utf8

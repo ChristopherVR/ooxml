@@ -68,4 +68,4 @@ jobs:
           if [ "$LEGACY" = "true" ]; then
             flags="$flags --legacy"
           fi
-          node scripts/prune-releases.mjs --keep "$keep" $flags
+          node scripts/release/prune-releases.mjs --keep "$keep" $flags

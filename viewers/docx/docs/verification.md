@@ -206,7 +206,7 @@ font fallback that depends on the installed fonts); a Latin run set in MS Gothic
 
 ## Reopen check
 
-`src/core/scripts/docx-word-corpus-reopen.ps1` (a step of `node scripts/office-acceptance.mjs word`)
+`src/core/scripts/docx-word-corpus-reopen.ps1` (a step of `node scripts/office/office-acceptance.mjs word`)
 loads each corpus document with the core, appends a marker word to the first plain paragraph, saves
 with `saveDocx`, reopens the result in Word and fails on a thrown open, a "Repaired" caption, a
 missing marker, or a page count more than one page from Word's original. Last run: all twelve

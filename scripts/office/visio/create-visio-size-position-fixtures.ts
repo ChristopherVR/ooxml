@@ -1,9 +1,9 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
-import { createVsdx } from '../src/core/visio/create-document';
-import { editVsdx } from '../src/core/visio/edit';
-import { openEditablePackage, writeEditedPackage } from '../src/core/visio/edit-package';
-import { DEFAULTS } from '../src/core/visio/package-common';
+import { createVsdx } from '../../../src/core/visio/create-document';
+import { editVsdx } from '../../../src/core/visio/edit';
+import { openEditablePackage, writeEditedPackage } from '../../../src/core/visio/edit-package';
+import { DEFAULTS } from '../../../src/core/visio/package-common';
 
 const directory = process.argv[2];
 if (!directory) throw new Error('Provide a directory for owned native test files.');

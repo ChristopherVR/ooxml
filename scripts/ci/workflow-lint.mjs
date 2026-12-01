@@ -11,7 +11,7 @@
  *    builtins and relative files, and may not name a third-party command.
  * 3. A step that runs third-party code receives no secret other than the job's `GITHUB_TOKEN`.
  *
- *   node scripts/workflow-lint.mjs
+ *   node scripts/ci/workflow-lint.mjs
  */
 
 import { readFileSync, readdirSync } from 'node:fs';
@@ -21,9 +21,9 @@ import { fileURLToPath } from 'node:url';
 
 import { parse } from 'yaml';
 
-import { parseLock } from './check-lockfile-drift.mjs';
+import { parseLock } from '../checks/check-lockfile-drift.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const FIRST_PARTY_OWNERS = new Set(['actions', 'github']);
 const BUILTINS = new Set(builtinModules);
 // Commands that run code installed from a registry, or a registry runner itself.

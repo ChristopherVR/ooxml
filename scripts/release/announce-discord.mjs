@@ -9,7 +9,7 @@
  * publishing succeeded.
  *
  * Usage:
- *   node scripts/announce-discord.mjs --plan release-plan.json --status success|failure \
+ *   node scripts/release/announce-discord.mjs --plan release-plan.json --status success|failure \
  *     [--run-url <url>] [--dry-run]
  *
  * The webhook URL is read from DISCORD_WEBHOOK_URL. When it is unset (a fork, or the secret is not

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Attaches the tarballs and sigstore bundles `scripts/sign-release-assets.mjs` made to their GitHub
+ * Attaches the tarballs and sigstore bundles `scripts/release/sign-release-assets.mjs` made to their GitHub
  * releases. It runs in a job that can write releases, so it runs no third-party code, and it treats
  * the signing job's files as data: a tarball is uploaded only when its sha512 is the integrity the
  * npm registry records for that version.
  *
  * Usage:
- *   node scripts/attach-release-assets.mjs --plan release-plan.json [--dir <assets>]
- *   node scripts/attach-release-assets.mjs --tag <npm-name>@<semver> [--dir <assets>]
+ *   node scripts/release/attach-release-assets.mjs --plan release-plan.json [--dir <assets>]
+ *   node scripts/release/attach-release-assets.mjs --tag <npm-name>@<semver> [--dir <assets>]
  *   --dry-run   print what would be uploaded
  */
 

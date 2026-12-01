@@ -41,4 +41,4 @@ cd viewers/visio
 bun run dev
 ```
 
-Les sources des démos se trouvent dans `demos/visio/` à la racine du dépôt (`demo` est le terrain de jeu vanilla partagé, `demo-react`, `demo-vue`, `demo-angular`, `demo-svelte` et `demo-solid` montent le même espace de travail). Les scripts du visualiseur et sa configuration Vite les compilent et les servent. `bun run docs:build` compile la documentation et toutes les démos exactement comme le fait la construction Pages du dépôt (`node scripts/build-pages.mjs` à la racine construit le site de chaque visualiseur).
+Les sources des démos se trouvent dans `demos/visio/` à la racine du dépôt (`demo` est le terrain de jeu vanilla partagé, `demo-react`, `demo-vue`, `demo-angular`, `demo-svelte` et `demo-solid` montent le même espace de travail). Les scripts du visualiseur et sa configuration Vite les compilent et les servent. `bun run docs:build` compile la documentation et toutes les démos exactement comme le fait la construction Pages du dépôt (`node scripts/suite/build-pages.mjs` à la racine construit le site de chaque visualiseur).

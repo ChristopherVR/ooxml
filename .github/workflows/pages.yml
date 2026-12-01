@@ -11,19 +11,19 @@ on:
       - '.github/assets/**'
       - 'viewers/**'
       - 'demos/**'
-      - 'scripts/build-pwa.mjs'
+      - 'scripts/suite/build-pwa.mjs'
       - 'scripts/pwa/**'
       - 'e2e/**'
       - 'src/ui/**'
       - 'src/core/**'
-      - 'scripts/build-pages.mjs'
-      - 'scripts/build-release-notes.mjs'
-      - 'scripts/release-highlight.mjs'
-      - 'scripts/release-markdown.mjs'
-      - 'scripts/release-media.mjs'
-      - 'scripts/release-showcase.mjs'
-      - 'scripts/release-security-scenes.mjs'
-      - 'scripts/bundle-suite.mjs'
+      - 'scripts/suite/build-pages.mjs'
+      - 'scripts/release/build-release-notes.mjs'
+      - 'scripts/release/release-highlight.mjs'
+      - 'scripts/release/release-markdown.mjs'
+      - 'scripts/release/release-media.mjs'
+      - 'scripts/release/release-showcase.mjs'
+      - 'scripts/release/release-security-scenes.mjs'
+      - 'scripts/suite/bundle-suite.mjs'
       - 'bun.lock'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
@@ -50,7 +50,7 @@ jobs:
           bun run build
           bun run --cwd src/ui build
       - name: Build the site
-        run: node scripts/build-pages.mjs
+        run: node scripts/suite/build-pages.mjs
       - name: Configure Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
       - name: Upload Pages artifact

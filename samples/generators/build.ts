@@ -10,7 +10,7 @@
  * `--check` fails when a committed file, or the manifest, differs from what the generators
  * produce now: run it after changing a generator or a core writer. `--determinism` writes nothing
  * and fails when two runs of a generator disagree byte for byte (before the repack, so the core
- * writers' own output is compared); `scripts/samples.test.mjs` runs it. Thumbnails
+ * writers' own output is compared); `scripts/suite/samples.test.mjs` runs it. Thumbnails
  * are rendered separately (`samples/generators/thumbnails.ps1`), so the manifest only names where
  * each one lives.
  */

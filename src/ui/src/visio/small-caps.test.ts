@@ -9,7 +9,7 @@ import { measureBrowserText } from './text-layout';
 // Visio 16 draws small caps (`Char.Style` bit 8) as capitals, the lowercase letters at 0.8 of the
 // run's size, spaces, digits and punctuation unchanged: TEXTWIDTH of 20 pt Arial "ab cd" is 55.57 pt
 // with the paragraph mark (a 5.56 pt space), and its PDF draws "Hello World ab1" with H, W, the
-// spaces and 1 at 20 pt and ELLO, ORLD and AB at 16 pt (`scripts/record-visio-small-caps.ps1`).
+// spaces and 1 at 20 pt and ELLO, ORLD and AB at 16 pt (`scripts/office/visio/record-visio-small-caps.ps1`).
 vi.mock('../fonts/reference-measure', () => {
 	// Liberation Sans has Arial's advances.
 	const font = parseTrueType(

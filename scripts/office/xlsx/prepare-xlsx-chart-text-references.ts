@@ -1,7 +1,7 @@
 // Test-reference preparation only; product parsing/writing uses the shared core.
 import JSZip from 'jszip';
 import { join, resolve } from 'node:path';
-import { NS, parseXml, buildXml, first } from '../src/core/xml';
+import { NS, parseXml, buildXml, first } from '../../../src/core/xml';
 
 const folder = resolve(process.argv[2] ?? '');
 if (!process.argv[2]) throw new Error('Supply the native chart reference folder');

@@ -18,7 +18,7 @@
  * download task, keep this check green: hoist the package (give the root a version its peers accept)
  * rather than leave the peer's slot empty.
  *
- *   node scripts/check-lockfile-peers.mjs [--file bun.lock]
+ *   node scripts/checks/check-lockfile-peers.mjs [--file bun.lock]
  */
 
 import { readFileSync } from 'node:fs';
@@ -74,7 +74,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
 		);
 	if (found.length > 0) {
 		console.error(
-			'A cold `bun install` aborts on this shape (scripts/check-lockfile-peers.mjs explains why).',
+			'A cold `bun install` aborts on this shape (scripts/checks/check-lockfile-peers.mjs explains why).',
 		);
 		process.exitCode = 1;
 	} else console.log(`${file}: every peer the lockfile nests has a slot.`);

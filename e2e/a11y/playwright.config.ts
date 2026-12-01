@@ -12,7 +12,7 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
-import { browserPerformance } from '../../scripts/browser-performance.mjs';
+import { browserPerformance } from '../../scripts/perf/browser-performance.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const PORT = Number(process.env.A11Y_PORT ?? 4410);
@@ -46,7 +46,7 @@ const servers = [];
 if (runs('suite')) {
 	requireBuilt('suite-dist/index.html', 'run `bun run build:suite` at the repository root');
 	servers.push({
-		command: `node scripts/preview-site.mjs ${PORT}`,
+		command: `node scripts/suite/preview-site.mjs ${PORT}`,
 		cwd: ROOT,
 		url: `http://127.0.0.1:${PORT}/?suite`,
 	});

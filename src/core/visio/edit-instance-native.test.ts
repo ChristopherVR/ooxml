@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { editVsdx } from './edit';
 import { parseVsdx } from './parser';
 
-// Optional: `scripts/record-visio-instance-geometry.ps1 -OutputDirectory <dir>` saves real stencil
+// Optional: `scripts/office/visio/record-visio-instance-geometry.ps1 -OutputDirectory <dir>` saves real stencil
 // drops before and after Visio resizes and formats them; each edit must write what Visio wrote.
 const native = process.env.VISIO_NATIVE_INSTANCE_GEOMETRY_DIR;
 const PAGE = 'visio/pages/page1.xml';

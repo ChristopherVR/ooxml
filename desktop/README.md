@@ -18,7 +18,7 @@ Windows produces an NSIS installer; macOS produces an app and a DMG when built o
 
 - **Folders by consent.** A native folder picker must authorise each root in the running app; arbitrary paths, traversal and resolved links outside it are refused. Authorisation is renewed through the picker after a restart.
 - **The window shows only the bundled app** (`src-tauri/src/navigation.rs`). A web or `mailto:` link opens in the system browser or mail client; navigating the window anywhere else, `file:` and `ftp:` addresses and new in-app windows (`window.open`) are refused.
-- **One Content Security Policy.** The app carries the same policy as the published site (`scripts/csp.mjs`), kept equal to `tauri.conf.json` by `scripts/csp.test.mjs`.
+- **One Content Security Policy.** The app carries the same policy as the published site (`scripts/checks/csp.mjs`), kept equal to `tauri.conf.json` by `scripts/checks/csp.test.mjs`.
 
 ## Privacy and network use
 

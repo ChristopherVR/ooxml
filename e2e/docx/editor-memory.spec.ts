@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { expect, test } from '@playwright/test';
 import { pictureGridPng } from '../../src/core/diagram/test-support/picture-grid';
-import { heapReport, openAndCloseEditor } from '../../scripts/heap-snapshot.mjs';
+import { heapReport, openAndCloseEditor } from '../../scripts/perf/heap-snapshot.mjs';
 import { demoReady, newDocument } from './helpers';
 
 const fixture = (name: string) =>

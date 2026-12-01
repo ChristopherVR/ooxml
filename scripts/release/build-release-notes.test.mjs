@@ -17,7 +17,7 @@ import {
 	slugger,
 } from './release-markdown.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const TEMPLATE_HTML =
 	'<title>{{title}}</title><h1>{{titleHtml}}</h1><p>{{meta}}</p>{{hero}}<ul>{{toc}}</ul><main>{{body}}</main><meta content="{{description}}">';
 

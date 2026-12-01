@@ -1,7 +1,7 @@
 # Records what Visio's TEXTWIDTH and TEXTHEIGHT return for a table of strings, fonts, sizes and
 # wrap widths, as ground truth for the core's text measurer (src/core/visio/text-extent.ts).
 #
-#   pwsh -File scripts/record-visio-text-extent.ps1 -Out <directory>
+#   pwsh -File scripts/office/visio/record-visio-text-extent.ps1 -Out <directory>
 #
 # Visio runs invisibly through COM: no window is shown, no keys are sent and nothing is captured
 # from the screen. The output is JSON (numbers Visio computed) and one Visio drawing, flow.vsdx,

@@ -3,7 +3,7 @@
  *
  * This is not style policing. Each package here is versioned and released
  * independently, and the bump level is derived from the commit type
- * (see cliff.toml -> commit_parsers and scripts/release-plan.mjs), so a
+ * (see cliff.toml -> commit_parsers and scripts/release/release-plan.mjs), so a
  * mislabelled commit mis-versions a published package and a non-conforming one
  * is dropped from the changelog silently.
  *
@@ -19,7 +19,7 @@
  * The accepted type list is kept in sync with cliff.toml by
  * scripts/check-conventional-commits.test.mjs.
  *
- * Usage: node scripts/check-conventional-commits.mjs <subjects.json>
+ * Usage: node scripts/checks/check-conventional-commits.mjs <subjects.json>
  *   where subjects.json is a JSON array of commit subject lines. The PR title
  *   is validated the same way, because a squash merge can use either.
  */
@@ -130,7 +130,7 @@ export function validateAll(subjects) {
 function main() {
 	const [inputPath] = process.argv.slice(2);
 	if (!inputPath) {
-		console.error('usage: node scripts/check-conventional-commits.mjs <subjects.json>');
+		console.error('usage: node scripts/checks/check-conventional-commits.mjs <subjects.json>');
 		process.exit(2);
 	}
 

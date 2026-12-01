@@ -5,10 +5,10 @@
  * Copy the webhook URL in Discord (channel settings, Integrations, Webhooks, Copy Webhook URL),
  * then run one of:
  *
- *   node scripts/discord-webhook.mjs prs        # repository webhook: pull request activity
- *   node scripts/discord-webhook.mjs issues     # repository webhook: issues, comments, discussions
- *   node scripts/discord-webhook.mjs releases   # Actions secret DISCORD_WEBHOOK_RELEASES
- *   node scripts/discord-webhook.mjs ci         # Actions secret DISCORD_WEBHOOK_CI
+ *   node scripts/release/discord-webhook.mjs prs        # repository webhook: pull request activity
+ *   node scripts/release/discord-webhook.mjs issues     # repository webhook: issues, comments, discussions
+ *   node scripts/release/discord-webhook.mjs releases   # Actions secret DISCORD_WEBHOOK_RELEASES
+ *   node scripts/release/discord-webhook.mjs ci         # Actions secret DISCORD_WEBHOOK_CI
  *
  * The URL is read from the clipboard and sent straight to `gh` on stdin: it is never echoed, put
  * in an argument list or written to disk. `prs` and `issues` use GitHub's native Discord endpoint
@@ -71,7 +71,9 @@ function main() {
 	const kind = process.argv[2];
 	const spec = KINDS[kind];
 	if (!spec) {
-		console.error(`usage: node scripts/discord-webhook.mjs <${Object.keys(KINDS).join('|')}>`);
+		console.error(
+			`usage: node scripts/release/discord-webhook.mjs <${Object.keys(KINDS).join('|')}>`,
+		);
 		process.exit(2);
 	}
 	const url = parseWebhook(readClipboard());

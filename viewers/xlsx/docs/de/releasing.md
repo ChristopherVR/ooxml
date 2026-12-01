@@ -4,7 +4,7 @@ Die Excel-Pakete werden nicht über einen eigenen Ablauf veröffentlicht, sonder
 
 ## Was von hier veröffentlicht wird {#what-is-published-from-here}
 
-Jedes Paket hat seine eigene Versionslinie, sein eigenes Git-Tag `<npm-name>@<version>` und sein eigenes Changelog. Sie sind in `scripts/viewer-packages.mjs` im Wurzelverzeichnis des Repositorys deklariert.
+Jedes Paket hat seine eigene Versionslinie, sein eigenes Git-Tag `<npm-name>@<version>` und sein eigenes Changelog. Sie sind in `scripts/release/viewer-packages.mjs` im Wurzelverzeichnis des Repositorys deklariert.
 
 | Paket                              | Verzeichnis        | Hinweise                                                                           |
 | ---------------------------------- | ------------------ | ---------------------------------------------------------------------------------- |
@@ -29,7 +29,7 @@ bun run check:published   # no tarball imports an internal package or ole2
 bun run pack:smoke        # install the tarballs into a clean consumer and load .xlsx and .xls
 ```
 
-Der Release-Planer, die Veröffentlichungsprüfungen und der Workflow laufen aus dem Wurzelverzeichnis des Repositorys (`bun run release:plan`, `node scripts/publish-released.mjs --dry-run`, `.github/workflows/release.yml`). Führen Sie niemals `npm publish` aus und setzen Sie Release-Tags nie von Hand.
+Der Release-Planer, die Veröffentlichungsprüfungen und der Workflow laufen aus dem Wurzelverzeichnis des Repositorys (`bun run release:plan`, `node scripts/release/publish-released.mjs --dry-run`, `.github/workflows/release.yml`). Führen Sie niemals `npm publish` aus und setzen Sie Release-Tags nie von Hand.
 
 ## Commit-Konventionen {#commit-conventions}
 

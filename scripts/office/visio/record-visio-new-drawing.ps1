@@ -1,5 +1,5 @@
 # Reopen only owned factory fixtures; no existing application or clipboard is used.
-# First run: bun scripts/create-visio-new-drawing-fixtures.ts <OutputDirectory>
+# First run: bun scripts/office/visio/create-visio-new-drawing-fixtures.ts <OutputDirectory>
 param([Parameter(Mandatory=$true)][string]$OutputDirectory)
 $ErrorActionPreference = 'Stop'
 $directory = (Resolve-Path -LiteralPath $OutputDirectory).Path

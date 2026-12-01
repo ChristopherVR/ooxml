@@ -47,7 +47,7 @@
 		"pack:cli": "cd packages/cli && bun run pack",
 		"changelog:latest": "bunx git-cliff --config cliff-root.toml --latest --strip header",
 		"changelog:unreleased": "bunx git-cliff --config cliff-root.toml --unreleased",
-		"release:plan": "node scripts/release-plan.mjs",
+		"release:plan": "node scripts/release/release-plan.mjs",
 		"outdated": "bun outdated --filter '*'",
 		"update": "bun update --latest",
 		"collab": "bun ../../demos/pptx/demo-react/collab-server.mjs",

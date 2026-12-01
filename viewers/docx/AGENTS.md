@@ -174,7 +174,7 @@ or UI and this viewer lands in one push (see the root `AGENTS.md`).
 `https://christophervr.github.io/ooxml/docx/` is the docs site (VitePress in
 `docs/`), deployed by the repository's `.github/workflows/pages.yml` on pushes to
 `main` that touch `viewers/`, `demos/`, `e2e/`, `src/ui/` or `src/core/`.
-`scripts/build-pages.mjs` here also builds the demo once per framework at `/demo/`
+`scripts/suite/build-pages.mjs` here also builds the demo once per framework at `/demo/`
 (React), `/demo-vue/`, `/demo-angular/`, `/demo-vanilla/`, `/demo-svelte/` and
 `/demo-solid/`. The Office-suite launcher at `https://christophervr.github.io/ooxml/`
 embeds those URLs, so a renamed demo route must be renamed there too. The demo
@@ -204,7 +204,7 @@ touch it). The docs site builds with `bun install --cwd docs && bun run --cwd do
 ## Releasing
 
 Releases are automated from conventional commits by the repository's shared flow
-(root `scripts/release-plan.mjs`, `scripts/viewer-packages.mjs` and
+(root `scripts/release/release-plan.mjs`, `scripts/release/viewer-packages.mjs` and
 `.github/workflows/release.yml`); `docs/releasing.md` here summarises what this
 viewer publishes and what triggers a release, and the root `docs/releasing.md`
 has the whole flow. Never run `npm publish` or push release tags by hand.
@@ -213,7 +213,7 @@ has the whole flow. Never run `npm publish` or push release tags by hand.
   `<npm-name>@<version>` tag (for example `docx-core@0.3.0`). A change in
   `web-component` or `bindings` releases all six framework packages; a `docx-core`
   release re-releases them too.
-- Dry-run the planner from the repository root: `node scripts/release-plan.mjs --no-npm`.
+- Dry-run the planner from the repository root: `node scripts/release/release-plan.mjs --no-npm`.
 
 ## Branching and git workflow
 
@@ -234,7 +234,7 @@ next scheduled run. Run `bun run verify` from your own worktree before pushing
 ## Commit conventions
 
 Commits **must** follow [Conventional Commits](https://www.conventionalcommits.org);
-the root `CONTRIBUTING.md` has the full rules and `scripts/check-conventional-commits.mjs`
+the root `CONTRIBUTING.md` has the full rules and `scripts/checks/check-conventional-commits.mjs`
 enforces them. The format is load-bearing: the type sets the version bump
 (`feat` minor, `!` or `BREAKING CHANGE:` major, anything else patch), and the
 **paths** a commit touches decide which packages release (tests, docs, demos

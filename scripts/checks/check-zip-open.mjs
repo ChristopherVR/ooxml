@@ -5,14 +5,14 @@
  * to be called `docs` or a file with `fixture` in its name is still read. In a git work tree it also
  * skips what git ignores: the build output a local browser run leaves in a viewer (its site and test
  * bundles carry JSZip itself) is not source.
- * Usage: node scripts/check-zip-open.mjs [root]
+ * Usage: node scripts/checks/check-zip-open.mjs [root]
  */
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SHIPPED_ROOTS = ['src/core', 'src/ui/src', 'mcp', 'viewers', 'demos', 'site'];
 const GUARD = 'src/core/opc/zip-limits.ts';
 const GENERATED_OR_TEST_DIR =

@@ -8,15 +8,15 @@
  * suite's JavaScript budget nothing. `build-suite.mjs` and `build-pages.mjs` call
  * `writeSamplesPage` after copying `site/`.
  *
- *   node scripts/build-samples-page.mjs [out]      # default: suite-dist
+ *   node scripts/suite/build-samples-page.mjs [out]      # default: suite-dist
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { SAMPLE_ID } from '../viewers/office-suite/src/samples.js';
-import { escapeHtml } from './release-markdown.mjs';
+import { SAMPLE_ID } from '../../viewers/office-suite/src/samples.js';
+import { escapeHtml } from '../release/release-markdown.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const TEMPLATE = 'site/samples/template.html';
 /** Thumbnails are rendered at this size (`samples/generators/thumbnails.ps1`). */
 const THUMBNAIL = { width: 800, height: 450 };

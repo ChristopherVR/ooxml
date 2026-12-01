@@ -1,7 +1,7 @@
 /** The generators' regular expression escape (`samples/generators/lib/regexp.ts`). */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { escapeRegExp } from '../samples/generators/lib/regexp.ts';
+import { escapeRegExp } from '../../samples/generators/lib/regexp.ts';
 
 test('escapeRegExp matches every syntax character literally, backslash included', () => {
 	const text = String.raw`[[RAW:1]] a\b ^$.*+?(){}|/ \d`;

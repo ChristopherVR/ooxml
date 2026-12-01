@@ -138,7 +138,7 @@ test('TEXTWIDTH measures saved text outside Latin in a host FontFace (#446)', as
 });
 
 /**
- * Visio 16's own `TEXTWIDTH` (scripts/record-visio-text-shaping.ps1), less the 8 pt margins this
+ * Visio 16's own `TEXTWIDTH` (scripts/office/visio/record-visio-text-shaping.ps1), less the 8 pt margins this
  * drawing adds: Arabic in Noto Naskh Arabic at 100 pt, with zero margins, the same in a left-to-right
  * and a right-to-left paragraph. It equals the shaped width of the whole run plus one space for
  * the paragraph mark; the sum of the isolated letters' advances would be 233.5 pt and 166.6 pt

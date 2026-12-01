@@ -3,7 +3,7 @@ import { checkToken, normalizeToken } from './onedrive-token-check.mjs';
 
 const args = process.argv.slice(2);
 if (args.includes('--help')) {
-	console.log(`Usage: node scripts/onedrive-live-check.mjs [--write-copy]
+	console.log(`Usage: node scripts/suite/onedrive-live-check.mjs [--write-copy]
 
 Set OOXML_ONEDRIVE_ACCESS_TOKEN to a short-lived delegated Microsoft Graph token.
 Set OOXML_ONEDRIVE_SHARE_URL to a sharing link for a disposable Office test file.
@@ -22,7 +22,7 @@ Tokens and sharing URLs are never printed. This command does not implement OAuth
 			throw new Error('Set the two process-local environment variables described by --help.');
 		await checkToken(token);
 		const { createOneDriveClient, OneDriveError } =
-			await import('../src/core/dist/embedding/onedrive/index.mjs');
+			await import('../../src/core/dist/embedding/onedrive/index.mjs');
 		const writeCopy = args.includes('--write-copy');
 		let ownDrive;
 		if (writeCopy) {
@@ -86,13 +86,13 @@ Tokens and sharing URLs are never printed. This command does not implement OAuth
 
 async function validate({ file, bytes }) {
 	if (file.kind === 'docx') {
-		const { inspectDocx } = await import('../src/core/dist/automation/index.mjs');
+		const { inspectDocx } = await import('../../src/core/dist/automation/index.mjs');
 		await inspectDocx(bytes);
 	} else if (file.kind === 'xlsx') {
-		const { inspectXlsx } = await import('../src/core/dist/automation/index.mjs');
+		const { inspectXlsx } = await import('../../src/core/dist/automation/index.mjs');
 		await inspectXlsx(bytes);
 	} else if (file.kind === 'pptx') {
-		const { PptxHandler } = await import('../src/core/dist/pptx/index.mjs');
+		const { PptxHandler } = await import('../../src/core/dist/pptx/index.mjs');
 		const handler = new PptxHandler();
 		try {
 			await handler.load(bytes);
@@ -100,7 +100,7 @@ async function validate({ file, bytes }) {
 			handler.dispose();
 		}
 	} else {
-		const { parseVsdx } = await import('../src/core/dist/visio/index.mjs');
+		const { parseVsdx } = await import('../../src/core/dist/visio/index.mjs');
 		await parseVsdx(bytes);
 	}
 }

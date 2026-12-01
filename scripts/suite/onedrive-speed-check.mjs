@@ -29,7 +29,7 @@ class SafeError extends Error {}
 async function main() {
 	const options = parseArgs(process.argv.slice(2));
 	if (options.help) return console.log(SPEED_USAGE);
-	const lib = await import('../src/core/dist/embedding/onedrive/index.mjs');
+	const lib = await import('../../src/core/dist/embedding/onedrive/index.mjs');
 	let mock;
 	let baseFetch = globalThis.fetch.bind(globalThis);
 	let token;

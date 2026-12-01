@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { heapReport, openAndCloseEditor } from '../../scripts/heap-snapshot.mjs';
+import { heapReport, openAndCloseEditor } from '../../scripts/perf/heap-snapshot.mjs';
 import { excelFixture } from './fixture-files';
 import { newWorkbook } from './helpers';
 

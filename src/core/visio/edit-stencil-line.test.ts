@@ -26,7 +26,7 @@ const BOX =
 
 /**
  * The box form of a line master, as the Connectors stencil's Angled connector is built (recorded
- * with scripts/record-visio-stencil-line.ps1): the box spans the ends, a flip flag turns it.
+ * with scripts/office/visio/record-visio-stencil-line.ps1): the box spans the ends, a flip flag turns it.
  */
 const BOX_LINE = (pinX = 'GUARD((BeginX+EndX)/2)') =>
 	c('PinX', 1.5, pinX) +

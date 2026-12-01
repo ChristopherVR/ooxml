@@ -1,7 +1,7 @@
 /**
  * The start screen on the suite root: open the integrated suite, the documentation, or one
  * product's own site (its docs and framework demos under /ooxml/<product>/, built by
- * scripts/build-pages.mjs). It asks on every visit and every reload; the choice is never stored.
+ * scripts/suite/build-pages.mjs). It asks on every visit and every reload; the choice is never stored.
  * Package previews link to the bundled standalone apps instead of the separate product sites.
  * boot.js shows it before the suite loads, and the app launcher can show it again later.
  *
@@ -24,7 +24,7 @@ const sites = {
 	samples: 'samples',
 };
 /**
- * The desktop app does not bundle the sample files (scripts/build-suite.mjs `--no-samples`), so
+ * The desktop app does not bundle the sample files (scripts/suite/build-suite.mjs `--no-samples`), so
  * it offers no way to the gallery.
  */
 const hasSamples = () => !globalThis.window?.__TAURI_INTERNALS__;

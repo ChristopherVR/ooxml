@@ -1,8 +1,8 @@
 // Test-reference preparation only. Product chart parsing/writing stays in the shared core.
 import JSZip from 'jszip';
 import { resolve, join } from 'node:path';
-import { NS, parseXml, buildXml, elements, first } from '../src/core/xml';
-import { builtInChartStyleXml } from '../src/core/chart/built-in-text-style';
+import { NS, parseXml, buildXml, elements, first } from '../../../src/core/xml';
+import { builtInChartStyleXml } from '../../../src/core/chart/built-in-text-style';
 
 const folder = resolve(process.argv[2] ?? '');
 if (!process.argv[2]) throw new Error('Supply the output folder of record-xlsx-chart-styles.ps1');

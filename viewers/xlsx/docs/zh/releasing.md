@@ -4,7 +4,7 @@ Excel 软件包由仓库中唯一的自动化流程发布，而非由它们各�
 
 ## 从此处发布的内容 {#what-is-published-from-here}
 
-每个软件包都有自己的版本线、Git 标签 `<npm-name>@<version>` 和更新日志。它们在仓库根目录的 `scripts/viewer-packages.mjs` 中声明。
+每个软件包都有自己的版本线、Git 标签 `<npm-name>@<version>` 和更新日志。它们在仓库根目录的 `scripts/release/viewer-packages.mjs` 中声明。
 
 | 软件包                             | 目录               | 说明                                                 |
 | ---------------------------------- | ------------------ | ---------------------------------------------------- |
@@ -29,7 +29,7 @@ bun run check:published   # no tarball imports an internal package or ole2
 bun run pack:smoke        # install the tarballs into a clean consumer and load .xlsx and .xls
 ```
 
-发布计划器、发布保护和工作流都从仓库根目录运行（`bun run release:plan`、`node scripts/publish-released.mjs --dry-run`、`.github/workflows/release.yml`）。切勿手动运行 `npm publish` 或推送发布标签。
+发布计划器、发布保护和工作流都从仓库根目录运行（`bun run release:plan`、`node scripts/release/publish-released.mjs --dry-run`、`.github/workflows/release.yml`）。切勿手动运行 `npm publish` 或推送发布标签。
 
 ## 提交约定 {#commit-conventions}
 

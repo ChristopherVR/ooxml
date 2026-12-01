@@ -152,7 +152,7 @@ default) as numbered cell pairs counted from 0: `Position0` in inches with `Alig
 ENTITY_M.VSSX: 0.25 and 0.75 in, left; Pivot Node in DRILLD_M.VSSX: 1 in, alignment 2), and a page
 shape that Visio 16 re-saved after a stop was injected keeps the same names with `U="IN"`. Our
 reader already read these names, so no code changed; the tests now use the Visio-saved XML
-(`tab-stops.test.ts`). The Visio-saved sample is recorded by `scripts/record-visio-tab-stops.ps1`.
+(`tab-stops.test.ts`). The Visio-saved sample is recorded by `scripts/office/visio/record-visio-tab-stops.ps1`.
 
 Not closed: COM cannot add tab stops. The Tabs section refuses `AddRow` ("Operation not allowed
 for this row type") and cell writes on a text shape are not kept on save or reopen, so no stop
@@ -216,7 +216,7 @@ as Visio writes it, the value is clamped by those limits, and every geometry, co
 text block cache that follows is recalculated through the instance evaluator (stencil instances
 write `F="Inh"` caches, local shapes update their cached values). A formula the evaluator cannot
 recompute, a locked axis or a formula that is not a ratio refuses the drag with the reason and
-writes nothing. Checked against Visio 16 over COM (`scripts/record-visio-controls.ps1`, optional
+writes nothing. Checked against Visio 16 over COM (`scripts/office/visio/record-visio-controls.ps1`, optional
 test `edit-control-native.test.ts`): dragging the free axis of the Basic Shapes Can,
 Parallelogram, Trapezoid, Chevron, Cube and Cone to 30% saves the same cells, units and formulas
 and the same parsed geometry (the Cone's limit is another geometry cell). The Cross and Drop
@@ -227,7 +227,7 @@ The shape context menu lists the Actions rows (checked and disabled kept, SortKe
 reason as the tip of a disabled entry). An action runs when its formula is
 `SETF(GetRef(cell), value)`, alone or added together, on a cell of the shape itself; the value is
 evaluated, written as a plain value, dependents are recalculated and Menu texts that are
-`IF(..., "a", "b")` are refreshed. Checked against Visio 16 (`scripts/record-visio-actions.ps1`,
+`IF(..., "a", "b")` are refreshed. Checked against Visio 16 (`scripts/office/visio/record-visio-actions.ps1`,
 `edit-action-native.test.ts`) for the Annotations Callout `Show Box` action: the saved page matches
 cell for cell (section order aside). Other functions are disabled with their name.
 
@@ -488,7 +488,7 @@ only, not by rendering. The de/es/fr/zh-CN strings are unreviewed.
 - **Masters.** A position is an instance of Visio's Executive Belt, Manager Belt, Position Belt or
   Assistant Belt master and a reporting line an instance of the Organization Chart stencil's Dynamic
   connector. The five masters (with their styles and the photo placeholder) are copied from
-  ORGCH_M.VSTX into `ui/org-chart-stencil-data.ts` (`scripts/gen-visio-org-stencil.mjs`) and added to
+  ORGCH_M.VSTX into `ui/org-chart-stencil-data.ts` (`scripts/office/visio/gen-visio-org-stencil.mjs`) and added to
   the drawing's masters on the first drop, keeping each UniqueID and BaseID, so the document stencil
   lists them as Visio's does. Read through COM: Visio 16 opened the template, a chart with an
   assistant and a subordinate added, one with a position deleted and a twelve person import, listed
@@ -757,7 +757,7 @@ rows now refresh on save as well as display; native reopen/SVG acceptance covers
 disabled jumps, gaps, larger arcs and reversed direction. The y-up ArcTo sweep
 mapping is corrected. Unknown row metadata and geometry formula references keep
 their cache with a diagnostic, and unchanged jump settings do not rewrite it.
-See `scripts/visio-line-jump-acceptance.ps1` and the evidence under
+See `scripts/office/visio/visio-line-jump-acceptance.ps1` and the evidence under
 `src/core/visio/__fixtures__/native-line-jumps.md`.
 
 These changes do not establish native Visio visual parity. The entry below records the earlier
@@ -821,7 +821,7 @@ Still disabled, with one plain sentence each:
 
 Stencil shapes that are groups (Visio's Can, Cube and Pyramid, most network and
 people shapes) are edited like single stencil shapes. What is saved was recorded
-from Visio 16 (`scripts/record-visio-group-instance.ps1`) and matches it cell
+from Visio 16 (`scripts/office/visio/record-visio-group-instance.ps1`) and matches it cell
 for cell for Can, Cube and the nested Pyramid; files saved here reopen in Visio
 with every part still bound to its master.
 
@@ -902,7 +902,7 @@ its new size when the text is saved.
 Visio's own connector is a stencil shape (a master instance). Until now every
 edit of it, or of a shape glued to it, was refused. It is now laid out again
 the way Visio saves it, recorded from Visio 16 with
-`scripts/record-visio-instance-connector.ps1` and compared cell for cell:
+`scripts/office/visio/record-visio-instance-connector.ps1` and compared cell for cell:
 
 - A shape glued to a Dynamic connector can be moved, resized and rotated,
   whether it is drawn or from a stencil; the connector follows. For the
@@ -959,7 +959,7 @@ Still different or refused:
 
 A shape dropped from a stencil (a master instance) now takes the commands that
 act on the shape as a whole, and stays an instance of its master through each.
-What is saved was recorded from Visio 16 (`scripts/record-visio-instance-shape.ps1`
+What is saved was recorded from Visio 16 (`scripts/office/visio/record-visio-instance-shape.ps1`
 in the core); delete, duplicate, bring to front, layer assignment and master
 replacement are compared with those recordings cell for cell, and every file
 written in the checks reopened in Visio 16 with the expected masters, sizes and
@@ -1331,7 +1331,7 @@ documentation and is not yet checked against Visio.
 ## Right-angle connectors route around placeable shapes, 2026-10-10
 
 Right-angle connectors drawn here now avoid other shapes the way Visio's do.
-Recorded from Visio 16 (`scripts/record-visio-connector-route.ps1`):
+Recorded from Visio 16 (`scripts/office/visio/record-visio-connector-route.ps1`):
 
 - Visio routes a dynamic connector around placeable shapes only (`ObjType` 1).
   A shape left at `ObjType` 0 stays in a connector's way, and Visio sets

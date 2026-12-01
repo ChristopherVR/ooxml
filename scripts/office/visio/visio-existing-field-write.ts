@@ -1,10 +1,12 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseVsdx, editVsdx } from '../src/core/visio/index';
-import { visioTextSource } from '../src/core/visio/ui/text-draft';
+import { parseVsdx, editVsdx } from '../../../src/core/visio/index';
+import { visioTextSource } from '../../../src/core/visio/ui/text-draft';
 const [source, output] = process.argv.slice(2);
 if (!source || !output)
-	throw new Error('Usage: bun scripts/visio-existing-field-write.ts source.vsdx output-directory');
+	throw new Error(
+		'Usage: bun scripts/office/visio/visio-existing-field-write.ts source.vsdx output-directory',
+	);
 const bytes = readFileSync(source),
 	page = (await parseVsdx(bytes)).pages[0]!,
 	cases = [];

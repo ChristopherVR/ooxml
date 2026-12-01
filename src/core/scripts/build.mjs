@@ -2,7 +2,7 @@
 // pptx) and the pptx declaration bundle are independent, so they run concurrently; only the
 // declaration merge needs all of them.
 import { rmSync } from 'node:fs';
-import { rewriteEsmDeclarationImports } from '../../../scripts/esm-declarations.mjs';
+import { rewriteEsmDeclarationImports } from '../../../scripts/checks/esm-declarations.mjs';
 import { runBuild as run } from './run-build.mjs';
 
 rmSync('dist', { recursive: true, force: true });

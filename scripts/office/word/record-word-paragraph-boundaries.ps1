@@ -32,7 +32,7 @@ try {
             if ($document) { $document.Close(0); [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($document); $document = $null }
         }
     }
-    @{ wordVersion = [string]$application.Version; wordBuild = [string]$application.Build; recordedDate = (Get-Date).ToString('yyyy-MM-dd'); scope = 'installed perpetual Word Range.Text CR and Range.Delete APIs, not interactive Enter or current Microsoft 365 certification'; generator = 'src/core/docx/test-support/paragraph-boundary-fixture.ts'; recorder = 'scripts/record-word-paragraph-boundaries.ps1'; cases = $cases } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $output 'native-reference.json') -Encoding utf8
+    @{ wordVersion = [string]$application.Version; wordBuild = [string]$application.Build; recordedDate = (Get-Date).ToString('yyyy-MM-dd'); scope = 'installed perpetual Word Range.Text CR and Range.Delete APIs, not interactive Enter or current Microsoft 365 certification'; generator = 'src/core/docx/test-support/paragraph-boundary-fixture.ts'; recorder = 'scripts/office/word/record-word-paragraph-boundaries.ps1'; cases = $cases } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $output 'native-reference.json') -Encoding utf8
 } finally {
     if ($document) { $document.Close(0); [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($document) }
     if ($application) { $application.Quit(0); [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($application) }

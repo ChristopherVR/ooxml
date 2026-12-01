@@ -9,7 +9,7 @@ one-time setup) is described in the repository's
 ## What this viewer publishes
 
 Each package has its own version line and its own `<npm-name>@<version>` git tag. The mapping from
-directory to npm name is `scripts/viewer-packages.mjs` at the repository root.
+directory to npm name is `scripts/release/viewer-packages.mjs` at the repository root.
 
 | Package               | Dir                | Notes                                                       |
 | --------------------- | ------------------ | ----------------------------------------------------------- |
@@ -30,7 +30,7 @@ codecs from `ole2` are inlined inside `ooxml-core`, so `ole2` is not a dependenc
 
 ## What triggers a release
 
-The root planner (`scripts/release-plan.mjs`, using the table in `scripts/viewer-packages.mjs`)
+The root planner (`scripts/release/release-plan.mjs`, using the table in `scripts/release/viewer-packages.mjs`)
 looks at the conventional commits since each package's last tag:
 
 - A non-test change under `packages/<name>/` releases that package.

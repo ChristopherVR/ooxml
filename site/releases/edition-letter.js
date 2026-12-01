@@ -1,5 +1,5 @@
 /**
- * The "letter" edition of a release post (edition-letter.css, scripts/release-edition.mjs): each
+ * The "letter" edition of a release post (edition-letter.css, scripts/release/release-edition.mjs): each
  * recording gets a control that pauses and plays it, and the page moves as it is read. Headings
  * come up word by word, blocks rise, recordings grow into their frames and a chapter's hairline
  * draws across, each once, as it reaches the window.

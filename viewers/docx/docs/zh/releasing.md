@@ -4,7 +4,7 @@ Word 查看器软件包由 `ooxml` 仓库自身的流程发布，与 `ooxml-core
 
 ## 本查看器发布的软件包 {#what-this-viewer-publishes}
 
-每个软件包都有自己的版本线以及自己的 `<npm-name>@<version>` git 标签。目录与 npm 名称之间的对应关系，记录在仓库根目录的 `scripts/viewer-packages.mjs` 中。
+每个软件包都有自己的版本线以及自己的 `<npm-name>@<version>` git 标签。目录与 npm 名称之间的对应关系，记录在仓库根目录的 `scripts/release/viewer-packages.mjs` 中。
 
 | 软件包                | 目录               | 说明                                                      |
 | --------------------- | ------------------ | --------------------------------------------------------- |
@@ -21,7 +21,7 @@ Word 查看器软件包由 `ooxml` 仓库自身的流程发布，与 `ooxml-core
 
 ## 什么会触发发布 {#what-triggers-a-release}
 
-根目录的规划器（`scripts/release-plan.mjs`，使用 `scripts/viewer-packages.mjs` 中的表格）会查看每个软件包自上次标签以来的约定式提交：
+根目录的规划器（`scripts/release/release-plan.mjs`，使用 `scripts/release/viewer-packages.mjs` 中的表格）会查看每个软件包自上次标签以来的约定式提交：
 
 - `packages/<name>/` 下的非测试更改会发布该软件包。
 - `packages/web-component` 或 `packages/bindings` 下的非测试更改会发布每个框架包，因为每个框架包都会包含该代码。`scripts/build-packages.mjs` 和 `tsconfig.release.json` 会发布本查看器中的所有内容。

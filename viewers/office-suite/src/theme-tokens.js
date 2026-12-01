@@ -11,7 +11,7 @@ export const accents = {
 };
 /**
  * The accent as text on the canvas and on selected fills: the same in light mode, lifted in dark
- * mode so it reads at 4.5:1 (scripts/suite-theme-contrast.test.mjs checks every pair).
+ * mode so it reads at 4.5:1 (scripts/suite/suite-theme-contrast.test.mjs checks every pair).
  */
 export const accentInks = {
 	blue: ['#0f6cbd', '#7ab8ff'],

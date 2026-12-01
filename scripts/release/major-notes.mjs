@@ -20,9 +20,9 @@
  * gives the GitHub release body the same shape. A bullet that names no package, an unknown name,
  * or a published package with no bullet fails `--check`, `test:scripts` and the release run.
  *
- *   node scripts/major-notes.mjs --check
- *   node scripts/major-notes.mjs --plan release-plan.json
- *   node scripts/major-notes.mjs --render <package key> [name]
+ *   node scripts/release/major-notes.mjs --check
+ *   node scripts/release/major-notes.mjs --plan release-plan.json
+ *   node scripts/release/major-notes.mjs --render <package key> [name]
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -31,7 +31,7 @@ import { fileURLToPath } from 'node:url';
 import { pendingSection } from './crafted-changelogs.mjs';
 import { PACKAGES, presentPackages } from './release-plan.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 export const NOTES_DIR = 'docs/releases';
 export const NOTES_SUBDIR = 'notes';
 export const OVERVIEW = 'overview.md';
@@ -117,7 +117,7 @@ export function parseFragment(text, file, table = PACKAGES) {
 				const unknown = resolved.filter((r) => r.unknown).map((r) => `\`${r.unknown}\``);
 				if (unknown.length) {
 					return problems.push(
-						`${at}: unknown package ${unknown.join(', ')}; use an npm name from scripts/release-plan.mjs, a subpath of one, or a group (${[...named.keys()].join(', ')})`,
+						`${at}: unknown package ${unknown.join(', ')}; use an npm name from scripts/release/release-plan.mjs, a subpath of one, or a group (${[...named.keys()].join(', ')})`,
 					);
 				}
 				last = { kind, text: line.slice(2), packages: [...new Set(resolved.flat())], at };
@@ -295,7 +295,7 @@ function main() {
 		console.log(renderPackageNotes(requireNotes(ROOT, name), PACKAGES[args[1]].npm));
 	} else {
 		console.error(
-			'usage: node scripts/major-notes.mjs --check | --plan <release-plan.json> | --render <key> [name]',
+			'usage: node scripts/release/major-notes.mjs --check | --plan <release-plan.json> | --render <key> [name]',
 		);
 		process.exit(2);
 	}

@@ -290,7 +290,7 @@ There is no code to change. A host that shows its own controls for these command
 
 ## Package size budgets
 
-The gzipped size budgets in `scripts/perf-budgets.json` moved with the new features. They limit what CI accepts; your bundle's real size depends on what you import. The largest moves since 2.1.2:
+The gzipped size budgets in `scripts/perf/perf-budgets.json` moved with the new features. They limit what CI accepts; your bundle's real size depends on what you import. The largest moves since 2.1.2:
 
 | Entry                                 | 2.1.2 budget | 2.5 budget | Why                                                    |
 | ------------------------------------- | ------------ | ---------- | ------------------------------------------------------ |

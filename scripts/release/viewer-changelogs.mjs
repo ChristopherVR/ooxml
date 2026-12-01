@@ -15,8 +15,8 @@
  * generated section of its day, so a later run that day adds only what it does not cover.
  *
  * Usage:
- *   node scripts/viewer-changelogs.mjs --plan release-plan.json   (release workflow, after git-cliff)
- *   node scripts/viewer-changelogs.mjs --backfill                 (every package day missing a section)
+ *   node scripts/release/viewer-changelogs.mjs --plan release-plan.json   (release workflow, after git-cliff)
+ *   node scripts/release/viewer-changelogs.mjs --backfill                 (every package day missing a section)
  * Both print the files they changed.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -34,7 +34,7 @@ import {
 import { COMMITS_HEADING, KINDS } from './major-notes.mjs';
 import { VIEWER_PACKAGES } from './viewer-packages.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
 /** cliff.toml's group order; a group not listed here sorts after these, by first appearance. */
 const GROUP_ORDER = [
@@ -263,7 +263,7 @@ function main() {
 		datesFor = missingDates;
 	} else {
 		console.error(
-			'Usage: node scripts/viewer-changelogs.mjs --plan <release-plan.json> | --backfill',
+			'Usage: node scripts/release/viewer-changelogs.mjs --plan <release-plan.json> | --backfill',
 		);
 		process.exit(2);
 	}

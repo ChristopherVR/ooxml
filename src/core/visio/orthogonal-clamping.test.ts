@@ -6,7 +6,7 @@ import { parseXml } from '../xml/index';
 import { cell, row, section, xml } from './test-fixtures';
 
 // Independently observed Visio 16 SVG radii in points, divided by 72.
-// Reproduce with scripts/verify-visio-rounding.ps1; no native document is shipped.
+// Reproduce with scripts/office/visio/verify-visio-rounding.ps1; no native document is shipped.
 const cases: { name: string; points: Point[]; radii: number[] }[] = [
 	{
 		name: 'short shared segment',

@@ -4,7 +4,7 @@ Les paquets du visualiseur Word sont publiés par le flux propre au dépôt `oox
 
 ## Ce que ce visualiseur publie {#what-this-viewer-publishes}
 
-Chaque paquet a sa propre ligne de versions et sa propre balise git `<npm-name>@<version>`. La correspondance entre le répertoire et le nom npm se trouve dans `scripts/viewer-packages.mjs` à la racine du dépôt.
+Chaque paquet a sa propre ligne de versions et sa propre balise git `<npm-name>@<version>`. La correspondance entre le répertoire et le nom npm se trouve dans `scripts/release/viewer-packages.mjs` à la racine du dépôt.
 
 | Paquet                | Répertoire         | Remarques                                                               |
 | --------------------- | ------------------ | ----------------------------------------------------------------------- |
@@ -21,7 +21,7 @@ Chaque paquet a sa propre ligne de versions et sa propre balise git `<npm-name>@
 
 ## Ce qui déclenche une publication {#what-triggers-a-release}
 
-Le planificateur racine (`scripts/release-plan.mjs`, avec la table de `scripts/viewer-packages.mjs`) examine les commits conventionnels depuis la dernière balise de chaque paquet :
+Le planificateur racine (`scripts/release/release-plan.mjs`, avec la table de `scripts/release/viewer-packages.mjs`) examine les commits conventionnels depuis la dernière balise de chaque paquet :
 
 - Une modification hors tests sous `packages/<name>/` publie ce paquet.
 - Une modification hors tests sous `packages/web-component` ou `packages/bindings` publie chaque paquet de framework, car chacun embarque ce code. `scripts/build-packages.mjs` et `tsconfig.release.json` publient tout ce visualiseur.

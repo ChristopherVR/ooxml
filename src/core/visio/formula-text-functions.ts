@@ -6,7 +6,7 @@ import { formatNumberPicture, strSameEx } from './formula-extra-functions';
  * ShapeSheet string functions that work on text written in the formula itself. A cell's own text
  * (`TheText`, `Prop.Name`) is not known to the numeric evaluator, so a formula that reads one is
  * still refused. Behaviour at the edges (an out-of-range `MID` start, a missing `FIND`) was
- * recorded from Visio 16 with `scripts/record-visio-formula-functions.ps1`.
+ * recorded from Visio 16 with `scripts/office/visio/record-visio-formula-functions.ps1`.
  * https://learn.microsoft.com/en-us/office/client-developer/visio/mid-function
  */
 

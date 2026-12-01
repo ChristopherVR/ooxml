@@ -4,7 +4,7 @@ The Excel packages are released by the repository's single automated flow, not b
 
 ## What is published from here
 
-Each package has its own version line, git tag `<npm-name>@<version>` and changelog. They are declared in `scripts/viewer-packages.mjs` at the repository root.
+Each package has its own version line, git tag `<npm-name>@<version>` and changelog. They are declared in `scripts/release/viewer-packages.mjs` at the repository root.
 
 | Package                            | Dir                | Notes                                                                      |
 | ---------------------------------- | ------------------ | -------------------------------------------------------------------------- |
@@ -29,7 +29,7 @@ bun run check:published   # no tarball imports an internal package or ole2
 bun run pack:smoke        # install the tarballs into a clean consumer and load .xlsx and .xls
 ```
 
-The release planner, the publish guards and the workflow run from the repository root (`bun run release:plan`, `node scripts/publish-released.mjs --dry-run`, `.github/workflows/release.yml`). Never run `npm publish` or push release tags by hand.
+The release planner, the publish guards and the workflow run from the repository root (`bun run release:plan`, `node scripts/release/publish-released.mjs --dry-run`, `.github/workflows/release.yml`). Never run `npm publish` or push release tags by hand.
 
 ## Commit conventions
 

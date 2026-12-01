@@ -4,7 +4,7 @@ name: Discord alerts
 # without watching the Actions tab. Runs on `workflow_run`, which executes this file from `main`
 # with access to secrets; it never checks out or runs the failing code and builds the message from
 # a fixed template plus values passed through the environment (never interpolated into a script).
-# Skipped when DISCORD_WEBHOOK_CI is not set. Set it with `node scripts/discord-webhook.mjs ci`,
+# Skipped when DISCORD_WEBHOOK_CI is not set. Set it with `node scripts/release/discord-webhook.mjs ci`,
 # see docs/discord.md.
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] posts a fixed message, never runs the triggering code

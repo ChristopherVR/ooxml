@@ -5,7 +5,7 @@ import { visioSmallCapsRuns } from './small-caps';
 
 // Visio 16 (COM, `TEXTWIDTH(TheText)` of a shape with zero margins, less the advance of the
 // paragraph mark, a space): Arial with `Char.Style` bit 8 set, in points. Recorded 2026-11-29 in
-// `scripts/record-visio-small-caps.ps1`.
+// `scripts/office/visio/record-visio-small-caps.ps1`.
 const VISIO_TEXTWIDTH: [text: string, size: number, width: number][] = [
 	['ab cd', 12, 33.34],
 	['Hello World', 12, 77.88],
