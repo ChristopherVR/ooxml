@@ -128,6 +128,18 @@ function shiftTable(
 	const range = moveRange(old);
 	if (!range) return [];
 	const next: Table = { ...table, range, columns: [...table.columns] };
+	// Deleting the totals row's own row (or its cells across the table) turns the totals row off.
+	// Keeping it made the last data row the totals row, and the next save wrote the totals
+	// formulas over that row's values. A custom total lived in the deleted cells, so it goes too.
+	const totalsCells = { start: { row: old.end.row, col: old.start.col }, end: old.end };
+	if (table.totalsRow && shift.axis === 'row' && shift.count < 0 && !moveRange(totalsCells)) {
+		next.totalsRow = false;
+		next.columns = next.columns.map((column) => {
+			if (column.totalsRowFunction !== 'custom') return column;
+			const { totalsRowFunction: _custom, ...rest } = column;
+			return rest;
+		});
+	}
 	const widened = range.end.col - range.start.col !== old.end.col - old.start.col;
 	if (shift.axis === 'col' && widened) {
 		if (shift.count > 0) {
