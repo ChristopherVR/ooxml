@@ -418,8 +418,6 @@ export interface LayoutSection {
 	keepSpaceBeforePageBreak?: boolean;
 	/** The last section of the document: a page break ending its last paragraph starts no page (#438). */
 	endsDocument?: true;
-	/** The following section already starts a fresh page. */
-	followedByPageSectionBreak?: true;
 	/** A terminal column break was superseded by the following continuous section boundary. */
 	endsWithIgnoredColumnBreak?: true;
 	/** Do not insert a discretionary hyphen on the last line of a page or column. */

@@ -21,7 +21,6 @@ import { parseWatermarkShape } from './watermark';
 import { parsePictureWatermarkShape } from './picture-watermark';
 import { parseVmlInk } from './vml-ink';
 import { vmlFloat, vmlPictureShape, VML_NS } from './vml-placement';
-import { parseVmlTextBox } from './vml-text-box';
 import { parseSignatureLineShape } from './signature-line';
 import { parseWebVideo } from './web-video';
 import { isSimpleTextBox, textBoxHasBorder } from './write-text-box';
@@ -456,8 +455,6 @@ function parseVmlPicture(node: XmlElement, context: DrawingContext): InlineImage
 	const signatureLine = parseSignatureLineShape(shape ?? undefined);
 	if (picture)
 		return { ...picture, widthPx, heightPx, ...(signatureLine ? { signatureLine } : {}) };
-	const box = parseVmlTextBox(node, context);
-	if (box) return box;
 	const legacy = parseVmlLegacyInk(shape, widthPx, heightPx);
 	if (legacy) return legacy;
 	return {

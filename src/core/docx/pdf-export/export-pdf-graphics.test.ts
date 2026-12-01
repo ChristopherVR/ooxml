@@ -137,35 +137,26 @@ describe('exportDocxPdf graphics', () => {
 		expect(pdf.images[0]).toEqual(Buffer.alloc(481 * 160));
 	});
 
-	it('uses the first frame of a GIF despite an incorrect declared picture type', async () => {
-		const pictures = new DocxPdfPictures(undefined, undefined, new DocxPdfReportBuilder());
+	it('offers the source GIF bytes to the host picture decoder', async () => {
+		const decoder = vi.fn(async () => ({ width: 1, height: 1, rgba: Uint8Array.of(0, 0, 0, 255) }));
+		const pictures = new DocxPdfPictures(undefined, decoder, new DocxPdfReportBuilder());
 		const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
-		expect(await pictures.decode(gif, 'image/jpeg')).toMatchObject({ width: 1, height: 1 });
+		expect(await pictures.decode(gif, 'image/gif')).toMatchObject({ width: 1, height: 1 });
+		expect(decoder).toHaveBeenCalledWith(gif, 'image/gif');
 	});
 
-	it('paints the text and outline of a VML-only text box in a body paragraph', async () => {
-		const { model } = await docx(
-			`<w:p><w:r><w:pict><v:oval xmlns:v="urn:schemas-microsoft-com:vml" id="vml-shape" style="position:absolute;width:80pt;height:36pt" fillcolor="#ff0000" strokecolor="#0000ff"><v:textbox><w:txbxContent>${para('Legacy box')}</w:txbxContent></v:textbox></v:oval></w:pict></w:r></w:p>`,
-		);
-		const { bytes, report } = await exportDocxPdf(model, { measurer });
-		const pdf = inspect(bytes);
-		expect(report.omitted).toEqual([]);
-		expect(pdf.text).toContain('Legacy');
-		expect(pdf.content).toContain('1 0 0 rg');
-		expect(pdf.content).toContain('0 0 1 RG');
-	});
-
-	it('retains the text of VML shapes in a group with its own coordinate space', async () => {
+	it('preserves a VML text box group in the source after adjacent text edits', async () => {
 		const { model, save } = await docx(
 			`<w:p><w:r><w:pict><v:group xmlns:v="urn:schemas-microsoft-com:vml" style="width:80pt;height:40pt" coordorigin="-100,200" coordsize="800,400"><v:rect style="position:absolute;left:0;top:240;width:600;height:320"><v:textbox><w:txbxContent>${para('Group box')}</w:txbxContent></v:textbox></v:rect></v:group></w:pict></w:r></w:p>`,
 		);
 		const block = model.blocks[0];
 		if (block?.type !== 'paragraph') throw new Error('Expected text box paragraph');
 		block.runs.push({ text: 'Edited' });
-		const saved = await loadDocx(await save());
-		const { bytes, report } = await exportDocxPdf(saved.model, { measurer });
-		expect(report.omitted).toEqual([]);
-		expect(inspect(bytes).text.split('|')).toEqual(['Group', 'box', 'Edited']);
+		const saved = await JSZip.loadAsync(await save());
+		const xml = await saved.file('word/document.xml')!.async('string');
+		expect(xml).toContain('<v:group ');
+		expect(xml).toContain('Group box');
+		expect(xml).toContain('Edited');
 	});
 
 	it('paints a native footnote separator as a rule rather than looking for a picture part', async () => {

@@ -161,7 +161,7 @@ describe('pictures in pagination', () => {
 		expect(at(result.pages, 1).floats?.[0]).toMatchObject({ blockId: 'late', yPx: 200 });
 	});
 
-	it('opens a page for anchors following a page break even without trailing text', () => {
+	it('opens a page for page-relative text boxes after a break even without trailing text', () => {
 		const paragraph: LayoutParagraph = {
 			kind: 'paragraph',
 			id: 'anchors',
@@ -176,12 +176,31 @@ describe('pictures in pagination', () => {
 				index,
 				sourceOffset,
 				relativeFromV: 'page',
+				textBox: { blocks: [] },
 			})),
 		};
 		const data = input([paragraph]);
 		at(data.sections, 0).endsDocument = true;
 		const { pages } = layoutDocument(data, measurer);
 		expect(pages.map((page) => page.floats?.map((float) => float.index))).toEqual([[0], [1, 2]]);
+	});
+
+	it('does not create a trailing page for a picture without text after the break', () => {
+		const data = input([
+			{
+				kind: 'paragraph',
+				id: 'last',
+				runs: [
+					{ text: 'Body', breakAfter: 'page' },
+					{ text: '', sourceLength: 1 },
+				],
+				floats: [{ ...picture, sourceOffset: 5, relativeFromV: 'page' }],
+			},
+		]);
+		at(data.sections, 0).endsDocument = true;
+		const { pages } = layoutDocument(data, measurer);
+		expect(pages).toHaveLength(1);
+		expect(pages[0]?.floats).toHaveLength(1);
 	});
 
 	it('moves a wrapping float and its anchor when it crosses the bottom margin in mode 15', () => {

@@ -1,12 +1,10 @@
 /**
  * Pictures for the Word PDF export: JPEG bytes go into the file as they are (no re-encoding,
- * original resolution). Eligible PNGs keep their compressed scanlines; other PNGs, GIF first
- * frames and baseline BMP/TIFF pictures decode into pixels. Metafiles and drawing shapes go
+ * original resolution). Eligible PNGs keep their compressed scanlines; non-interlaced PNGs
+ * and baseline BMP/TIFF pictures decode into pixels. Metafiles and drawing shapes go
  * through `pdf-drawings.ts`. Remaining pictures use the host decoder or are reported. DOM-free.
  */
 import { RASTER_IMAGE_LIMITS } from '../../drawingml/index';
-import { decodeGifFirstFrame } from '../../drawingml/gif-decode';
-import { inspectRasterImageStructure } from '../../drawingml/raster-image';
 import { decodeBaselineTiff, decodeBmp } from '../../drawingml/windows-raster';
 import { opaquePngStream } from '../../drawingml/png-stream';
 import type { LayoutObject } from '../layout/index';
@@ -137,6 +135,8 @@ export class DocxPdfPictures {
 	): Promise<PdfImageResource | null> {
 		const image = pdfPictureResource(bytes, {
 			allowLarge: true,
+			// Keep the host fallback for Adam7 pictures until their Word placement is covered.
+			allowInterlacedPng: false,
 			...(preserveOpaquePng ? { opaquePng: opaquePngStream } : {}),
 			downsampled: () => this.report.note('Large PNG pictures were downsampled for PDF export.'),
 		});
@@ -144,21 +144,6 @@ export class DocxPdfPictures {
 		if (bytes.length <= RASTER_IMAGE_LIMITS.maxImageBytes) {
 			const raster = decodeBmp(bytes) ?? decodeBaselineTiff(bytes);
 			if (raster) return { width: raster.width, height: raster.height, data: raster.rgb };
-		}
-		if (
-			bytes.length <= RASTER_IMAGE_LIMITS.maxImageBytes &&
-			bytes[0] === 0x47 &&
-			bytes[1] === 0x49 &&
-			bytes[2] === 0x46
-		) {
-			try {
-				if (inspectRasterImageStructure(bytes, RASTER_IMAGE_LIMITS).mimeType === 'image/gif') {
-					const gif = decodeGifFirstFrame(bytes);
-					if (gif) return fromRgba(gif) ?? null;
-				}
-			} catch {
-				// Leave unsupported or oversized input for the host's decoder, if it has one.
-			}
 		}
 		const decoded = await this.decoder?.(bytes, contentType);
 		return (decoded && fromRgba(decoded)) ?? null;

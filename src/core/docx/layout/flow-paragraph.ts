@@ -19,8 +19,8 @@ export interface ParagraphPlacement {
 	keepSpaceBeforePageBreak?: boolean;
 	/** The last block of the document: a page break after its last line starts no page (#438). */
 	endsDocument?: true;
-	/** A section boundary follows and will advance the page itself. */
-	followedByPageSectionBreak?: true;
+	/** A floating table starts immediately after this paragraph. */
+	beforeFloatingTable?: true;
 	/** Keep notes that fit at their reference line whole as later body lines are considered. */
 	keepWholeFootnotes?: true;
 	suppressTrackBottomHyphenation?: true;
@@ -57,7 +57,6 @@ export function placeParagraph(
 	note: (message: string) => void,
 ): void {
 	const { paragraph, requiredTogetherPx, reflow } = placement;
-	const suppressTerminalPage = placement.endsDocument || placement.followedByPageSectionBreak;
 	const spacingAfterPx = placement.spacingAfterPx ?? placement.layout.spacingAfterPx;
 	// Compatibility modes before 15 keep the space before of a `pageBreakBefore` paragraph.
 	const dropsSpaceBefore = () =>
@@ -272,15 +271,16 @@ export function placeParagraph(
 					cursor.newPage();
 					continue;
 				}
-				// A stand-alone break that lands past the bottom already starts the new page.
+				// Avoid a second break on the page that the floating table starts on.
 				if (
+					placement.beforeFloatingTable &&
 					layout.lines.length === 1 &&
 					layout.pageBreakAfterLine.has(0) &&
 					!paragraph.floats?.length &&
 					!paragraph.footnotes?.length &&
 					layout.lines[0]?.fragments.every((fragment) => !fragment.text && !fragment.object)
 				) {
-					if (!suppressTerminalPage) cursor.newPage();
+					cursor.newPage();
 					return;
 				}
 				cursor.newColumn();
@@ -342,7 +342,7 @@ export function placeParagraph(
 		firstSegment = false;
 		// Word keeps the paragraph mark on the page of the break: nothing follows it to fill a new page.
 		if (forced === 'page') {
-			if (!(suppressTerminalPage && isFinal)) cursor.newPage();
+			if (!(placement.endsDocument && isFinal)) cursor.newPage();
 		} else if (forced === 'column') cursor.newColumn();
 		else if (lineCursor < layout.lines.length) cursor.newColumn();
 	}

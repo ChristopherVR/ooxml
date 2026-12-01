@@ -516,13 +516,14 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       large PNG and JPEG pictures within export bounds, and draws supported EMF images, including
       cached previews of linked OLE objects (#489, #490, #491).
 - [x] **P1** Word PDF export draws native footnote separator rules, Office Math as selectable
-      text and strokes, Adam7 PNGs, GIF first frames, uncompressed 24/32-bit BMPs, baseline
-      uncompressed TIFFs, and supported WMF and EMF drawings (#516, #522, #523, #524).
-- [ ] **P2** Other BMP and TIFF encodings still need a host decoder. WMF and EMF fidelity
-      depends on supported converter records and PDF vector operations.
+      text and strokes, uncompressed 24/32-bit BMPs, baseline uncompressed TIFFs, and supported
+      WMF and EMF drawings (#516, #522, #523).
+- [ ] **P2** Word PDF export uses the host decoder for Adam7 PNGs, GIF and other BMP and TIFF
+      encodings. WMF and EMF replays with nonrectangular clips are omitted until their vector
+      replay preserves placement and clipping (#523, #524).
 - [x] **P2** Word PDF export reuses compressed scanlines for eligible large opaque 8-bit
-      RGB and grayscale PNGs after validating the stream. Interlaced, transparent and
-      downsampled PNGs still decode to pixels (#515).
+      RGB and grayscale PNGs after validating the stream. Transparent and downsampled
+      non-interlaced PNGs still decode to pixels (#515).
 - [x] **P2** Compare headless export with Word on a pinned public DOCX sample. The comparison
       records page count, word sequences per line, and pixel differences (#492).
 - [x] **P2** Open the pinned public DOCX sample through the browser viewer, measure Print Layout
@@ -535,6 +536,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Keep modern continuous sections with the same bottom margin on the physical
       page that owns their footnote area. The LibreOffice `tdf139336` corpus case keeps all
       ten notes and paginates on one page, as Word does (#492).
+- [ ] **P2** Pagination can leave an extra page when a manual break is followed by a new-page
+      section boundary. A page-relative text box can open a page after a break even without
+      trailing text; remaining floating anchor cases need more native comparisons (#504, #509).
 - [x] **P2** Load Strict WordprocessingML in the shared Word loader used by the editor and PDF
       exporter. Strict namespace declarations, related SmartArt and universal page measurements
       load through the existing model; edited saves restore Strict namespace declarations (#517).
@@ -612,9 +616,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P2** A list number takes the paragraph mark's run properties only when its paragraph has
       no visible text; a numbered paragraph with text still formats its number from its first run
       (`docx/layout/adapter.ts`, `src/ui/src/docx/list-marker-display.ts`).
-- [x] **P1** Legacy VML text box text and basic rectangle, rounded rectangle and ellipse
-      geometry draw in Print Layout and PDF export. VML groups draw plain text with supported
-      child shapes, and source VML is preserved (#511).
+- [ ] **P1** Legacy VML text boxes and groups are preserved, but their geometry, text and
+      placement are incomplete in Print Layout and PDF export (#511).
 - [ ] **P1** Canvases (`wpc`), arbitrary VML text-box outlines, legacy VML WordArt and gradient
       or picture fills are preserved; rendering remains incomplete.
       DrawingML ink (`w14:contentPart`) is drawn and edited on the Draw tab (`docx/ink.test.ts`);

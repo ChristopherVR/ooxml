@@ -329,6 +329,11 @@ def main():
         print(f'{report["sameViewerPdfPageCount"]} PDFs match the viewer page count.')
         if not args.without_word:
             print(f'{report["sameViewerPageCount"]} match Word\'s page count on screen.')
+    for change in changes:
+        id_ = change["id"]
+        name = results.get(id_, {}).get("path", id_)
+        page = f' (page {change["page"]})' if "page" in change else ""
+        print(f'{profile["candidateSource"]}: {name}{page}: {change["reason"]}', file=sys.stderr)
     return int(summary["compared"] + summary["knownLoadFailures"] != len(results) or bool(changes))
 
 

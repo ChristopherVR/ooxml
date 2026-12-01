@@ -10,6 +10,7 @@ export function pdfPictureResource(
 	bytes: Uint8Array,
 	options: {
 		allowLarge?: boolean;
+		allowInterlacedPng?: boolean;
 		downsampled?: () => void;
 		opaquePng?: typeof opaquePngStream;
 	} = {},
@@ -36,6 +37,8 @@ export function pdfPictureResource(
 				...(components === 1 && { colorSpace: 'DeviceGray' }),
 			};
 	}
+	if (options.allowInterlacedPng === false && info.mimeType === 'image/png' && bytes[28] === 1)
+		return undefined;
 	const large = info.pixelWidth * info.pixelHeight > RASTER_IMAGE_LIMITS.maxPixels;
 	const compressed = !large ? options.opaquePng?.(bytes, info) : undefined;
 	if (compressed)

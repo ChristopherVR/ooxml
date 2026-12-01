@@ -171,10 +171,12 @@ export function placeTable(
 		const headers = headerRows.map((row) => layoutRow(row, width, measurer, note));
 		if (knownMinimum === undefined) {
 			const body = layoutRow(firstBody, width, measurer, note);
-			const minimum =
-				firstBody.cantSplit || firstBody.heightRule === 'exact'
-					? body.heightPx
-					: Math.max(body.minimumHeightPx ?? 0, Math.min(firstRowLine(body), body.heightPx));
+			// A long first body row does not determine repetition for every later row.
+			// Suppress the header group only when it crowds out even the minimum body height.
+			const minimum = Math.max(
+				body.minimumHeightPx ?? 0,
+				Math.min(firstRowLine(body), body.heightPx),
+			);
 			const reserved = groupHeight(headers) - (headers.at(-1)?.borderBottomPx ?? 0);
 			repeatedGroupMinimum.set(width, reserved + minimum);
 			if (reserved + minimum > cursor.columnHeightPx + 1e-6) return;

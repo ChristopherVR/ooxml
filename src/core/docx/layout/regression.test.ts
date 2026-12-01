@@ -136,16 +136,6 @@ describe('sections and the header/footer contract', () => {
 		titlePage: true,
 	});
 
-	it('does not create an empty page between a terminal manual break and a new-page section', () => {
-		const doc = model([
-			paragraph('first', 'first', { runs: [{ text: 'first' }, { text: '', break: 'page' }] }),
-			paragraph('marker', ''),
-			paragraph('last', 'last'),
-		]);
-		doc.sections = [section('marker', 'nextPage'), section('last', 'nextPage')];
-		expect(layoutDocumentModel(doc, measurer).pages.map(blockIds)).toEqual([['first'], ['last']]);
-	});
-
 	it('does not give a full-page table’s section mark an empty page of its own', () => {
 		const doc = model([
 			{

@@ -379,6 +379,7 @@ export class SectionFlow {
 				continue;
 			}
 			const spacingBeforePx = this.spacingBeforeFor(index);
+			const next = this.blocks[index + 1];
 			const layout = this.layoutAtCursor(
 				index,
 				this.cursor.atContinuationTop ? 0 : spacingBeforePx,
@@ -414,8 +415,8 @@ export class SectionFlow {
 					...(this.section.endsDocument && index === this.blocks.length - 1
 						? { endsDocument: true as const }
 						: {}),
-					...(this.section.followedByPageSectionBreak && index === this.blocks.length - 1
-						? { followedByPageSectionBreak: true as const }
+					...(next?.kind === 'table' && next.floating
+						? { beforeFloatingTable: true as const }
 						: {}),
 					...(this.section.keepWrappingFloatsAboveBottomMargin
 						? { keepWrappingFloatsAboveBottomMargin: true }

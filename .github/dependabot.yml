@@ -100,6 +100,9 @@ updates:
       # Solid 2 needs a stable vite-plugin-solid and babel-preset-solid; both are prerelease only.
       - dependency-name: 'solid-js'
         update-types: ['version-update:semver-major']
+      # 1.44.0 breaks native caret movement in the Word editor's shadow root.
+      - dependency-name: 'prosemirror-view'
+        versions: ['1.44.0']
 
   - package-ecosystem: 'github-actions'
     directory: '/'

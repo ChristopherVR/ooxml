@@ -185,8 +185,9 @@ export class DocxPdfDrawings {
 			if (image) images.set(href, image);
 		}
 		try {
-			// A trial run: the converter throws before anything reaches the real page.
-			drawSvgSubtree(new PdfVectorPage(10, 10), svg, images, this.text.fonts);
+			// Metafile path clips can depend on raster operations the vector replay approximates.
+			// Reject those during the trial, before any of the drawing reaches a page.
+			drawSvgSubtree(new PdfVectorPage(10, 10), svg, images, this.text.fonts, 1, source !== 'emf');
 		} catch (error) {
 			if (error instanceof PdfFallback)
 				return `The drawing has content the PDF export cannot write as vectors (${error.message}).`;

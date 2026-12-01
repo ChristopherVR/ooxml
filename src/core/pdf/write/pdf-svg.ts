@@ -89,6 +89,7 @@ class Converter {
 		readonly images: ReadonlyMap<string, PdfImageResource>,
 		readonly fonts?: PdfFontSet,
 		readonly familyOf?: SvgFontFamilyMapper,
+		readonly allowPathClip = true,
 	) {}
 	/** Set while a glow group is drawn: the halo width in the group's units. */
 	#glow: number | undefined;
@@ -279,7 +280,8 @@ class Converter {
 				);
 				this.page.op('W n');
 			};
-		const path = shape.localName === 'path' && parsePath(shape.getAttribute('d') ?? '');
+		const path =
+			this.allowPathClip && shape.localName === 'path' && parsePath(shape.getAttribute('d') ?? '');
 		if (!path || !path.length) throw new PdfFallback('clip path');
 		return () => {
 			for (const operator of pathOperators(path)) this.page.op(operator);
@@ -428,8 +430,9 @@ export function drawSvgSubtree(
 	images: ReadonlyMap<string, PdfImageResource>,
 	fonts?: PdfFontSet,
 	alpha = 1,
+	allowPathClip = true,
 ): PdfSvgNoteCode[] {
-	const converter = new Converter(svg, page, images, fonts);
+	const converter = new Converter(svg, page, images, fonts, undefined, allowPathClip);
 	for (const child of childElements(svg)) converter.walk(child, alpha);
 	return [...converter.degraded];
 }

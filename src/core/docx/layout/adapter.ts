@@ -430,10 +430,6 @@ export function adaptDocumentModel(
 		const image = run.image;
 		// A text box is drawn through its frame; one whose geometry cannot be drawn is not.
 		if (image?.unsupported === 'Text box' && !image.shape) reportOnce(TEXT_BOX_NOTE);
-		if (image?.unsupported === 'Legacy VML text box outline')
-			reportOnce('The text of a VML text box is drawn without its unsupported custom outline.');
-		if (image?.unsupported === 'Legacy VML text box group')
-			reportOnce('Grouped VML text boxes use simple text and supported shape geometry.');
 		const rule = image?.horizontalRule;
 		const object =
 			equation ??
@@ -1002,7 +998,6 @@ export function adaptDocumentModel(
 			...(addParagraphSpacing ? { addParagraphSpacing: true } : {}),
 			...(keepSpaceBeforePageBreak ? { keepSpaceBeforePageBreak: true } : {}),
 			...(!nextSection ? { endsDocument: true as const } : {}),
-			...(nextSectionStart === 'nextPage' ? { followedByPageSectionBreak: true as const } : {}),
 			...(terminalColumnBreak !== -1 ? { endsWithIgnoredColumnBreak: true as const } : {}),
 			...(suppressTrackBottomHyphenation ? { suppressTrackBottomHyphenation: true as const } : {}),
 			...(keepWrappingFloatsAboveBottomMargin ? { keepWrappingFloatsAboveBottomMargin: true } : {}),
