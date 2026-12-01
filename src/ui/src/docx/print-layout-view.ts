@@ -277,9 +277,14 @@ export function createPrintLayoutController(
 			relayout(model);
 			for (const warning of projectionWarnings) note(warning);
 			handle?.renderAll();
+			// Outside Print Layout this container is hidden and the print stylesheet hides the draft
+			// surface, so it is shown for the duration of window.print() and hidden again after.
+			const wasHidden = element.hidden;
+			element.hidden = false;
 			try {
 				printLayoutResult(result, note);
 			} finally {
+				element.hidden = wasHidden;
 				handle?.showPages(currentPage - 1, pins());
 			}
 		},
