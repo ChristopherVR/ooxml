@@ -10,7 +10,7 @@
 	},
 	"dependencies": {
 		"@ai-sdk/openai-compatible": "^3.0.96",
-		"ai": "^7.0.183",
+		"ai": "^7.0.184",
 		"emf-converter": "5.0.2",
 		"fast-xml-parser": "^5.12.1",
 		"jszip": "^3.10.2",
@@ -30,6 +30,6 @@
 		"pptx-viewer-shared": "workspace:*",
 		"typescript": "^7.0.2",
 		"vitest": "^5.1.2",
-		"ws": "^8.23.0"
+		"ws": "^8.23.1"
 	}
 }

@@ -10,9 +10,9 @@
 	},
 	"dependencies": {
 		"@ai-sdk/openai-compatible": "^3.0.96",
-		"@ai-sdk/svelte": "^5.0.183",
-		"@lucide/svelte": "^1.81.0",
-		"ai": "^7.0.183",
+		"@ai-sdk/svelte": "^5.0.184",
+		"@lucide/svelte": "^1.83.0",
+		"ai": "^7.0.184",
 		"emf-converter": "5.0.2",
 		"fast-xml-parser": "^5.12.1",
 		"jszip": "^3.10.2",

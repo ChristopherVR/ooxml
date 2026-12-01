@@ -10,8 +10,8 @@
 	},
 	"dependencies": {
 		"@ai-sdk/openai-compatible": "^3.0.96",
-		"@ai-sdk/vue": "^4.0.183",
-		"ai": "^7.0.183",
+		"@ai-sdk/vue": "^4.0.184",
+		"ai": "^7.0.184",
 		"emf-converter": "5.0.2",
 		"fast-xml-parser": "^5.12.1",
 		"jspdf": "^4.2.1",
