@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { decodeXmlPartText } from '../xml/decode';
 
 /** Default limits for a nested or unspecified package. */
 export const DEFAULT_ZIP_LIMITS = {
@@ -109,6 +110,8 @@ function resolveLimits(limits: ZipLimits): Resolved {
 }
 
 const utf8IgnoreBom = new TextDecoder('utf-8', { ignoreBOM: true });
+/** Parts that hold XML: `.xml` parts and `.rels` relationship parts. */
+const XML_PART_NAME = /\.(?:xml|rels)$/iu;
 
 function inflateEntryResolved(
 	entry: JSZip.JSZipObject,
@@ -354,7 +357,10 @@ export function guardZip(zip: JSZip, limits: ZipLimits = {}): JSZip {
 					return bytes;
 				case 'string':
 				case 'text':
-					return utf8IgnoreBom.decode(bytes);
+					// An XML part may be UTF-16 (ECMA-376 Part 2): decode it as its first bytes say.
+					return XML_PART_NAME.test(entry.name)
+						? decodeXmlPartText(bytes)
+						: utf8IgnoreBom.decode(bytes);
 				case 'arraybuffer':
 					return owned && bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
 						? bytes.buffer
