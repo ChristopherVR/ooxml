@@ -76,8 +76,13 @@ export class PdfEmbeddedFont implements PdfCidFont {
 		if (!font || !mayEmbedFontSubset(embeddingPermission(font.embeddingFlags))) return undefined;
 		return new PdfEmbeddedFont(file, font, symbolGlyph, pairKerning);
 	}
+	#coversCache = new Map<string, boolean>();
+	#widthCache = new Map<string, number>();
 	/** Whether the font has a glyph for every character of `text` (controls excepted). */
 	covers(text: string): boolean {
+		const cached = this.#coversCache.get(text);
+		if (cached !== undefined) return cached;
+		let result = true;
 		for (const char of text) {
 			const code = char.codePointAt(0)!;
 			if (code < 32 || code === 0xa0) continue;
@@ -85,15 +90,20 @@ export class PdfEmbeddedFont implements PdfCidFont {
 				// A symbol font writes a code it has no picture for as its missing-glyph box (glyph 0).
 				if (this.font.symbolEncoded && (code <= 0xff || (code >= 0xf020 && code <= 0xf0ff)))
 					continue;
-				return false;
+				result = false;
+				break;
 			}
 		}
-		return true;
+		if (this.#coversCache.size < 4096) this.#coversCache.set(text, result);
+		return result;
 	}
 	/** Advance width of `text` in em units. */
 	width(text: string): number {
+		const cached = this.#widthCache.get(text);
+		if (cached !== undefined) return cached;
 		let total = 0;
 		for (const char of text) total += this.font.advance(this.#glyph(char)) / this.font.unitsPerEm;
+		if (this.#widthCache.size < 4096) this.#widthCache.set(text, total);
 		return total;
 	}
 	#pairs: PairKerning | undefined | null = null;

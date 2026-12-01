@@ -40,8 +40,12 @@ export interface PdfImageResource {
 	/** 8-bit RGB samples, a Flate stream of them, or JPEG bytes (`DCTDecode`). */
 	data: Uint8Array;
 	filter?: 'FlateDecode' | 'DCTDecode';
-	/** A copy of the original filtered PNG datastream, with this many 8-bit channels. */
+	/** A copy of the original filtered PNG datastream, with this many channels. */
 	pngPredictor?: 1 | 3;
+	/** Bits per component (8 unless 1/2/4/16 from PNG passthrough). */
+	bitsPerComponent?: 1 | 2 | 4 | 8 | 16;
+	/** RGB palette bytes (`3 * n`) for `/Indexed /DeviceRGB` images. */
+	palette?: Uint8Array;
 	/** The samples' colour space; RGB unless set (a greyscale JPEG keeps its one channel). */
 	colorSpace?: 'DeviceRGB' | 'DeviceGray';
 	/** Optional 8-bit alpha plane of the same pixel size. */
@@ -59,8 +63,19 @@ export interface PdfShading {
 
 const num = (value: number): string => {
 	if (!Number.isFinite(value)) return '0';
-	const text = value.toFixed(6);
-	return text.includes('.') ? text.replace(/\.?0+$/, '') || '0' : text;
+	const scaled = Math.round(value * 1_000_000);
+	if (scaled === 0) return '0';
+	const sign = scaled < 0 ? '-' : '';
+	const abs = scaled < 0 ? -scaled : scaled;
+	const whole = Math.floor(abs / 1_000_000);
+	let frac = abs - whole * 1_000_000;
+	if (frac === 0) return `${sign}${whole}`;
+	let digits = 6;
+	while (frac % 10 === 0) {
+		frac /= 10;
+		digits--;
+	}
+	return `${sign}${whole}.${String(frac).padStart(digits, '0')}`;
 };
 
 /** Spacing and text state for one run of text. */
@@ -451,11 +466,11 @@ function writeEmbeddedFont(
 	return id + (includeCidSet ? 6 : 5);
 }
 
-/** Assemble the PDF bytes for one or more pages. */
-export function buildVectorPdf(
+/** Assemble the PDF as chunks without a final full-document copy, for streaming output. */
+export function buildVectorPdfChunks(
 	pages: readonly PdfVectorPage[],
 	options: PdfVectorOptions = {},
-): Uint8Array<ArrayBuffer> {
+): { chunks: Uint8Array[]; byteLength: number } {
 	if (!pages.length) throw new Error('A PDF needs at least one page.');
 	const chunks: Uint8Array[] = [];
 	const offsets: number[] = [];
@@ -517,13 +532,24 @@ export function buildVectorPdf(
 				mask = ` /SMask ${maskId} 0 R`;
 			}
 			const id = next++;
+			const bpc = image.bitsPerComponent ?? 8;
+			let colorSpace: string;
+			if (image.palette) {
+				const hival = Math.floor(image.palette.length / 3) - 1;
+				let hex = '';
+				for (let i = 0; i < image.palette.length; i++)
+					hex += image.palette[i]!.toString(16).padStart(2, '0');
+				colorSpace = `[/Indexed /DeviceRGB ${hival} <${hex}>]`;
+			} else {
+				colorSpace = `/${image.colorSpace ?? 'DeviceRGB'}`;
+			}
 			const decode =
 				image.filter === 'FlateDecode' && image.pngPredictor
-					? ` /DecodeParms << /Predictor 15 /Colors ${image.pngPredictor} /BitsPerComponent 8 /Columns ${image.width} >>`
+					? ` /DecodeParms << /Predictor 15 /Colors ${image.pngPredictor} /BitsPerComponent ${bpc} /Columns ${image.width} >>`
 					: '';
 			stream(
 				id,
-				`/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /${image.colorSpace ?? 'DeviceRGB'} /BitsPerComponent 8${image.filter ? ` /Filter /${image.filter}` : ''}${decode}${mask}`,
+				`/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace ${colorSpace} /BitsPerComponent ${bpc}${image.filter ? ` /Filter /${image.filter}` : ''}${decode}${mask}`,
 				image.data,
 				!!image.filter,
 			);
@@ -634,7 +660,16 @@ export function buildVectorPdf(
 	emit(
 		`${table}trailer\n<< /Size ${next} /Root 1 0 R /Info 3 0 R${id} >>\nstartxref\n${xref}\n%%EOF\n`,
 	);
-	const result = new Uint8Array(new ArrayBuffer(position));
+	return { chunks, byteLength: position };
+}
+
+/** Assemble the PDF bytes for one or more pages. */
+export function buildVectorPdf(
+	pages: readonly PdfVectorPage[],
+	options: PdfVectorOptions = {},
+): Uint8Array<ArrayBuffer> {
+	const { chunks, byteLength } = buildVectorPdfChunks(pages, options);
+	const result = new Uint8Array(new ArrayBuffer(byteLength));
 	let offset = 0;
 	for (const chunk of chunks) {
 		result.set(chunk, offset);
