@@ -61,9 +61,11 @@ describe('<docx-editor> fonts', () => {
 		vi.stubGlobal('FontFace', DeferredFace);
 		faces = installFontSet();
 	});
-	afterEach(() => {
+	afterEach(async () => {
 		DeferredFace.finishAll();
 		document.body.replaceChildren();
+		// Let disconnectedCallback's deferred hostFonts release finish before the next test installs a new FontFaceSet.
+		await flush();
 		delete (document as { fonts?: unknown }).fonts;
 		vi.unstubAllGlobals();
 		vi.restoreAllMocks();

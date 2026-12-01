@@ -67,7 +67,12 @@ function stubFontSet() {
 	return faces;
 }
 
-const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 30));
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+const settle = async () => {
+	await new Promise<void>((resolve) => setTimeout(resolve, 0));
+	await nextFrame();
+	await new Promise<void>((resolve) => setTimeout(resolve, 0));
+};
 const families = (faces: Set<StubFace>) => [...faces].map((face) => face.family);
 const font = (family: string): HostFont => ({ family, data: new Uint8Array([0, 1, 0, 0]) });
 
@@ -80,8 +85,10 @@ beforeEach(() => {
 	gate = Promise.resolve();
 	remeasure.mockClear();
 });
-afterEach(() => {
+afterEach(async () => {
 	document.body.replaceChildren();
+	// Let disconnectedCallback's deferred hostFonts.park() finish before the next test installs a new FontFaceSet.
+	await settle();
 	delete (document as { fonts?: unknown }).fonts;
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
