@@ -31,6 +31,7 @@
 		"package/ooxml-core/i18n": 14336,
 		"package/ooxml-core/math": 24576,
 		"package/ooxml-core/opc": 67584,
+		"package/ooxml-core/opc/compress-pictures": 19456,
 		"package/ooxml-core/pdf": 36864,
 		"package/ooxml-core/pdf/write": 40960,
 		"package/ooxml-core/pptx": 1508352,

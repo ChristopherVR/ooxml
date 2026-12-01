@@ -107,6 +107,7 @@ const shared = {
 		'xml/xpath-runtime': 'xml/xpath-runtime.ts',
 		'drawingml/inkml-runtime': 'drawingml/inkml/runtime.ts',
 		'opc/index': 'opc/index.ts',
+		'opc/compress-pictures': 'opc/compress-pictures.ts',
 		'drawingml/index': 'drawingml/index.ts',
 		'diagram/index': 'diagram/index.ts',
 		'diagram/builtin/index': 'diagram/builtin/index.ts',
@@ -220,7 +221,11 @@ export default defineConfig([
 	// own beside the OPC entry, so reading and verifying packages does not carry it.
 	{
 		...shared,
-		entry: { 'opc/index': opc, 'opc/sign-package': 'opc/signature/sign/sign-package.ts' },
+		entry: {
+			'opc/index': opc,
+			'opc/sign-package': 'opc/signature/sign/sign-package.ts',
+			'opc/compress-pictures': 'opc/compress-pictures.ts',
+		},
 		format: ['esm'],
 		splitting: false,
 		esbuildPlugins: [

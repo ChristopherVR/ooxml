@@ -161,6 +161,11 @@
 			"import": "./dist/opc/index.mjs",
 			"require": "./dist/opc/index.cjs"
 		},
+		"./opc/compress-pictures": {
+			"types": "./dist/opc/compress-pictures.d.ts",
+			"import": "./dist/opc/compress-pictures.mjs",
+			"require": "./dist/opc/compress-pictures.cjs"
+		},
 		"./collab": {
 			"types": "./dist/collab/index.d.ts",
 			"import": "./dist/collab/index.mjs",

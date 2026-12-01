@@ -2,11 +2,13 @@ import {
 	collectSvgImages,
 	descendantElements,
 	IDENTITY,
+	optimizePdfPicture,
 	parseSvgMarkup,
 	pdfDataPictureResource,
 	staticPdfFonts,
 	staticPdfText,
 	type PdfImageResource,
+	type PdfOptimizeOptions,
 	type StaticPdfFontOptions,
 } from '../../pdf/write';
 import type { PptxData, PptxElement } from '../core/types';
@@ -23,7 +25,7 @@ export type { PptxPdfLayout } from './page-layout';
 export type { PptxPdfSelection } from './selection';
 export type { PptxPdfImageLoader } from './pictures';
 
-export interface PptxPdfOptions extends StaticPdfFontOptions {
+export interface PptxPdfOptions extends StaticPdfFontOptions, PdfOptimizeOptions {
 	/** Slide indices, zero-based. Ranges are inclusive. */
 	slides?: PptxPdfSelection;
 	includeHidden?: boolean;
@@ -40,6 +42,8 @@ export interface PptxPdfReport {
 	omitted: { kind: string; reason: string; slides: number[] }[];
 	notes: string[];
 	pdfA?: { part: 2; level: 'B' | 'U'; conformant: boolean };
+	/** Number of pictures downsampled/recompressed when `optimizeFor: 'minimumSize'` was requested. */
+	downsampledPictures?: number;
 }
 
 function usesSharedChartPainter(element: PptxElement): boolean {
@@ -88,6 +92,8 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 	const notes = new Set<string>();
 	const omitted = new Map<string, PptxPdfReport['omitted'][number]>();
 	const images = new Map<string, PdfImageResource>();
+	const optimizedHrefs = new Set<string>();
+	let downsampledPictures = 0;
 	const preparePictures = pictures?.presentationPictures(options.loadImage, images, () =>
 		notes.add(
 			'Bi-level picture conversion skipped an unreadable image or an unsupported effect combination.',
@@ -154,9 +160,36 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 					notes.add('3-D SmartArt is drawn flat without its lighting or perspective.');
 			}
 			for (const href of collectSvgImages(svg)) {
-				if (images.has(href)) continue;
-				const resource = pdfDataPictureResource(href);
-				if (resource) images.set(href, resource);
+				if (!images.has(href)) {
+					const resource = pdfDataPictureResource(href);
+					if (resource) images.set(href, resource);
+				}
+				if (options.optimizeFor === 'minimumSize' && !optimizedHrefs.has(href)) {
+					const resource = images.get(href);
+					if (resource) {
+						optimizedHrefs.add(href);
+						// Find drawn size from SVG <image> elements matching this href, defaulting to slide size.
+						let drawnW = 0;
+						let drawnH = 0;
+						for (const el of descendantElements(svg)) {
+							if (el.localName !== 'image') continue;
+							const elHref = el.getAttribute('href') ?? el.getAttribute('xlink:href');
+							if (elHref !== href) continue;
+							const w = Number(el.getAttribute('width'));
+							const h = Number(el.getAttribute('height'));
+							if (w > drawnW) drawnW = w;
+							if (h > drawnH) drawnH = h;
+						}
+						const optimized = await optimizePdfPicture(
+							resource,
+							drawnW || data.width || 960,
+							drawnH || data.height || 540,
+							options,
+						);
+						images.set(href, optimized.resource);
+						if (optimized.downsampled) downsampledPictures++;
+					}
+				}
 			}
 			return {
 				fonts,
@@ -214,6 +247,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 		omitted: [...omitted.values()],
 		notes: [...notes],
 		...(options.pdfA && { pdfA: { part: 2, level, conformant: level === 'U' } }),
+		...(downsampledPictures > 0 ? { downsampledPictures } : {}),
 	};
 	return { bytes, report };
 }

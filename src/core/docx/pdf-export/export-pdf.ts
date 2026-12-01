@@ -53,6 +53,7 @@ import { wordPdfPt } from './pdf-units';
 import { pairKerning } from '../../text/truetype/kerning';
 import type { PdfAProfile } from '../../pdf/write/pdf-archive';
 import type { PdfAttachment } from '../../pdf/write/pdf-attachments';
+import type { PdfOptimizeOptions } from '../../pdf/write/pdf-picture-resource';
 import { archiveOptions } from './pdf-archive-options';
 
 export type {
@@ -66,7 +67,7 @@ export type { DocxPdfBookmarks } from './pdf-navigation';
 export type { DocxPdfMarkupBalloons } from './pdf-balloon-items';
 export type { DecodedPicture, DocxPdfMedia, DocxPdfPictureDecoder } from './pdf-pictures';
 
-export interface DocxPdfOptions {
+export interface DocxPdfOptions extends PdfOptimizeOptions {
 	/** Pages to write, 1-based and inclusive; all by default. */
 	pages?: 'all' | { from: number; to: number };
 	/**
@@ -330,7 +331,11 @@ export async function exportDocxPdf(
 	// Colour glyphs (emoji) load only with a supplied font that has colour layers.
 	if (text.fonts.fonts.some((face) => face.font.tables.has('COLR')))
 		text.colour = await import('./pdf-colour-glyphs');
-	const pictures = new DocxPdfPictures(options.media, options.decodePicture, report);
+	const pictures = new DocxPdfPictures(options.media, options.decodePicture, report, {
+		...(options.optimizeFor ? { optimizeFor: options.optimizeFor } : {}),
+		...(options.targetPpi !== undefined ? { targetPpi: options.targetPpi } : {}),
+		...(options.jpegQuality !== undefined ? { jpegQuality: options.jpegQuality } : {}),
+	});
 	pictures.drawings = new DocxPdfDrawings(pictures, text, report, fonts);
 	for (const index of indices) {
 		await pictures.prepare(pagePictures(layout.pages[index]!));

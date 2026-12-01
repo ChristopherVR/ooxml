@@ -4,6 +4,7 @@ import {
 	PdfVectorPage,
 	staticPdfFonts,
 	staticPdfText,
+	type PdfOptimizeOptions,
 	type StaticPdfFontOptions,
 } from '../../pdf/write';
 import {
@@ -24,7 +25,7 @@ import { fillRect, paintCellSurface, paintCellText } from './paint-cell';
 import { prepareDrawings } from './paint-drawing';
 import { paintPrintHeaders } from './paint-header';
 
-export interface XlsxPdfOptions extends StaticPdfFontOptions {
+export interface XlsxPdfOptions extends StaticPdfFontOptions, PdfOptimizeOptions {
 	/** Defaults to visible worksheets. Explicit indices are zero-based. */
 	sheets?: 'visible' | 'active' | 'all' | readonly number[];
 	now?: Date;
@@ -40,6 +41,8 @@ export interface XlsxPdfReport {
 	omitted: { sheet: number; kind: string; reason: string }[];
 	notes: string[];
 	pdfA?: { part: 2; level: 'B' | 'U'; conformant: boolean };
+	/** Number of pictures downsampled/recompressed when `optimizeFor: 'minimumSize'` was requested. */
+	downsampledPictures?: number;
 }
 
 export function listXlsxPdfSheets(workbook: Workbook) {
@@ -79,6 +82,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 	const sheets: XlsxPdfReport['sheets'] = [];
 	const notes = new Set<string>();
 	const omitted = new Map<string, XlsxPdfReport['omitted'][number]>();
+	let downsampledPictures = 0;
 	const date = options.now ?? new Date();
 	const calc = createCalcEngine(workbook, { now: () => date });
 	const title = options.fileName ?? workbook.properties.title ?? '';
@@ -88,7 +92,18 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 		const omit = (kind: string, reason: string) =>
 			omitted.set(`${index}\u0000${kind}\u0000${reason}`, { sheet: index, kind, reason });
 		const metrics = createGridMetrics(sheet, { zoom: 100 });
-		const drawings = await prepareDrawings(workbook, index, metrics, calc, fonts, omit);
+		const drawings = await prepareDrawings(
+			workbook,
+			index,
+			metrics,
+			calc,
+			fonts,
+			omit,
+			options,
+			() => {
+				downsampledPictures++;
+			},
+		);
 		// A worksheet with no explicit print area includes drawings beyond its used cells.
 		let printWorkbook = workbook;
 		if (
@@ -270,6 +285,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 		omitted: [...omitted.values()],
 		notes: [...notes],
 		...(options.pdfA && { pdfA: { part: 2, level, conformant: level === 'U' } }),
+		...(downsampledPictures > 0 ? { downsampledPictures } : {}),
 	};
 	return { bytes, report };
 }

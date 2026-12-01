@@ -4,6 +4,16 @@ import type { opaquePngStream } from '../../drawingml/png-stream';
 import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
 import type { PdfImageResource } from './pdf-vector';
 
+/** Word-style "Optimize for" PDF export settings for pictures (#503). */
+export interface PdfOptimizeOptions {
+	/** `'standard'` (default) keeps original resolution; `'minimumSize'` downsamples and recompresses pictures to drawn resolution. */
+	optimizeFor?: 'standard' | 'minimumSize';
+	/** Target resolution in ppi when `optimizeFor` is `'minimumSize'` (default `150`). */
+	targetPpi?: number;
+	/** JPEG quality in `0.1..1` when `optimizeFor` is `'minimumSize'` (default `0.78`). */
+	jpegQuality?: number;
+}
+
 const LARGE_PDF_PICTURES = { ...RASTER_IMAGE_LIMITS, maxPixels: 48_000_000 };
 
 export function pdfPictureResource(
@@ -48,7 +58,12 @@ export function pdfPictureResource(
 			data: compressed.data,
 			filter: 'FlateDecode',
 			pngPredictor: compressed.channels,
-			...(compressed.channels === 1 ? { colorSpace: 'DeviceGray' } : {}),
+			bitsPerComponent: compressed.bitsPerComponent,
+			...(compressed.palette
+				? { palette: compressed.palette }
+				: compressed.channels === 1
+					? { colorSpace: 'DeviceGray' }
+					: {}),
 		};
 	const png = decodeInspectedPng(bytes, info, large ? 8_000_000 : Infinity);
 	if (png) {
@@ -73,4 +88,79 @@ export function pdfDataPictureResource(url: string): PdfImageResource | undefine
 	} catch {
 		return undefined;
 	}
+}
+
+/**
+ * Downsamples and recompresses a PDF image resource for `optimizeFor: 'minimumSize'` (#503).
+ * Never upscales; preserves alpha transparency; valid for PDF/A (JPEG DCTDecode is allowed).
+ */
+export async function optimizePdfPicture(
+	resource: PdfImageResource,
+	drawnWidthPx: number,
+	drawnHeightPx: number,
+	options: PdfOptimizeOptions,
+): Promise<{ resource: PdfImageResource; downsampled: boolean }> {
+	if (options.optimizeFor !== 'minimumSize') return { resource, downsampled: false };
+	const targetPpi = options.targetPpi ?? 150;
+	const jpegQuality = options.jpegQuality ?? 0.78;
+	const maxWidthPx =
+		drawnWidthPx > 0 ? Math.max(1, Math.round((drawnWidthPx / 96) * targetPpi)) : resource.width;
+	const maxHeightPx =
+		drawnHeightPx > 0 ? Math.max(1, Math.round((drawnHeightPx / 96) * targetPpi)) : resource.height;
+	const needsResize = resource.width > maxWidthPx || resource.height > maxHeightPx;
+	if (!needsResize && resource.filter === 'DCTDecode') {
+		return { resource, downsampled: false };
+	}
+
+	let decoded: { width: number; height: number; rgb: Uint8Array; alpha?: Uint8Array } | undefined;
+	if (resource.filter === 'DCTDecode') {
+		try {
+			const { decodeInspectedJpeg } = await import('../../drawingml/jpeg-raster');
+			decoded = await decodeInspectedJpeg(resource.data, {
+				pixelWidth: resource.width,
+				pixelHeight: resource.height,
+			});
+		} catch {
+			return { resource, downsampled: false };
+		}
+	} else if (!resource.filter && resource.data.length === resource.width * resource.height * 3) {
+		decoded = {
+			width: resource.width,
+			height: resource.height,
+			rgb: resource.data,
+			...(resource.alpha && !resource.alpha.filter ? { alpha: resource.alpha.data } : {}),
+		};
+	}
+	if (!decoded) return { resource, downsampled: false };
+
+	const { encodeJpeg, hasTransparency, resampleRaster } =
+		await import('../../drawingml/raster-resample');
+	const { raster } = resampleRaster(decoded, maxWidthPx, maxHeightPx);
+	const resized = raster.width < resource.width || raster.height < resource.height;
+	if (hasTransparency(raster.alpha)) {
+		if (!resized) return { resource, downsampled: false };
+		return {
+			resource: {
+				width: raster.width,
+				height: raster.height,
+				data: raster.rgb,
+				...(raster.alpha ? { alpha: { data: raster.alpha } } : {}),
+			},
+			downsampled: true,
+		};
+	}
+
+	const jpeg = await encodeJpeg(raster.width, raster.height, raster.rgb, jpegQuality);
+	if (!resized && resource.filter === 'DCTDecode' && jpeg.byteLength >= resource.data.byteLength) {
+		return { resource, downsampled: false };
+	}
+	return {
+		resource: {
+			width: raster.width,
+			height: raster.height,
+			data: jpeg,
+			filter: 'DCTDecode',
+		},
+		downsampled: true,
+	};
 }

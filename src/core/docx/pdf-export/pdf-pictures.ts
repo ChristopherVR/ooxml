@@ -12,7 +12,11 @@ import type { LayoutObject } from '../layout/index';
 import { drawBlurredSilhouette } from '../../pdf/write/pdf-blur-mask';
 import { WASHOUT_LUMINANCE } from '../picture-watermark';
 import { parsePath } from '../../pdf/write/pdf-path';
-import { pdfPictureResource } from '../../pdf/write/pdf-picture-resource';
+import {
+	optimizePdfPicture,
+	pdfPictureResource,
+	type PdfOptimizeOptions,
+} from '../../pdf/write/pdf-picture-resource';
 import type { PdfImageResource, PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { DocxPdfDrawings } from './pdf-drawings';
 import type { DocxPdfReportBuilder } from './pdf-report';
@@ -97,6 +101,7 @@ export class DocxPdfPictures {
 		readonly media: DocxPdfMedia | undefined,
 		readonly decoder: DocxPdfPictureDecoder | undefined,
 		readonly report: DocxPdfReportBuilder,
+		readonly optimize: PdfOptimizeOptions = {},
 	) {}
 
 	#bytes(partName: string): Uint8Array | undefined {
@@ -106,7 +111,18 @@ export class DocxPdfPictures {
 
 	/** Loads every picture `pictures` name, so painting stays synchronous. */
 	async prepare(pictures: Iterable<DocxPdfPicture>): Promise<void> {
-		for (const picture of pictures) {
+		const list = Array.isArray(pictures) ? pictures : [...pictures];
+		const maxDrawn = new Map<string, { w: number; h: number }>();
+		if (this.optimize.optimizeFor === 'minimumSize') {
+			for (const picture of list) {
+				if (!picture.partName || picture.chart) continue;
+				const prev = maxDrawn.get(picture.partName);
+				const w = Math.max(prev?.w ?? 0, picture.widthPx);
+				const h = Math.max(prev?.h ?? 0, picture.heightPx);
+				maxDrawn.set(picture.partName, { w, h });
+			}
+		}
+		for (const picture of list) {
 			if (picture.chart) {
 				await this.drawings?.prepare(picture);
 				continue;
@@ -116,10 +132,24 @@ export class DocxPdfPictures {
 			let resource: PdfImageResource | null = null;
 			if (bytes) {
 				const metafile = await this.drawings?.prepareMetafile(picture.partName, bytes);
-				if (metafile !== 'vector')
+				if (metafile !== 'vector') {
+					const preserveOpaquePng =
+						!isWashout(picture.pictureFill) && this.optimize.optimizeFor !== 'minimumSize';
 					resource =
 						(metafile && fromRgba(metafile)) ??
-						(await this.decode(bytes, picture.contentType, !isWashout(picture.pictureFill)));
+						(await this.decode(bytes, picture.contentType, preserveOpaquePng));
+					if (resource && this.optimize.optimizeFor === 'minimumSize') {
+						const drawn = maxDrawn.get(picture.partName);
+						const optimized = await optimizePdfPicture(
+							resource,
+							drawn?.w ?? picture.widthPx,
+							drawn?.h ?? picture.heightPx,
+							this.optimize,
+						);
+						resource = optimized.resource;
+						if (optimized.downsampled) this.report.downsampledPicture();
+					}
+				}
 			}
 			this.#resources.set(picture.partName, resource);
 		}

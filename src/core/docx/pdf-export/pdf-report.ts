@@ -27,6 +27,8 @@ export interface DocxPdfReport {
 	pdfA?: DocxPdfConformance;
 	/** Set when PDF/UA-1 was requested: whether the file meets PDF/UA-1, and why not. */
 	pdfUa?: DocxPdfUaConformance;
+	/** Number of pictures downsampled/recompressed when `optimizeFor: 'minimumSize'` was requested. */
+	downsampledPictures?: number;
 }
 
 export interface DocxPdfFontMeasurement {
@@ -174,11 +176,15 @@ export class DocxPdfReportBuilder {
 	>();
 	readonly #notes = new Set<string>();
 	#measurement: DocxPdfFontMeasurement[] | undefined;
+	#downsampledPictures = 0;
 	/** The page being painted (1-based), for omissions. */
 	page = 1;
 
 	embedded(family: string): void {
 		this.#embedded.add(family);
+	}
+	downsampledPicture(): void {
+		this.#downsampledPictures++;
 	}
 	substituted(family: string, standardFont: string): void {
 		if (!this.#substituted.has(family)) this.#substituted.set(family, standardFont);
@@ -220,6 +226,7 @@ export class DocxPdfReportBuilder {
 				pages: [...on].sort((a, b) => a - b),
 			})),
 			notes: [...this.#notes],
+			...(this.#downsampledPictures > 0 ? { downsampledPictures: this.#downsampledPictures } : {}),
 		};
 	}
 }

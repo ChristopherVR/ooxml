@@ -1,11 +1,13 @@
 import {
 	collectSvgImages,
 	drawSvgLayers,
+	optimizePdfPicture,
 	parseSvgMarkup,
 	pdfDataPictureResource,
 	pdfPictureResource,
 	type PdfFontSet,
 	type PdfImageResource,
+	type PdfOptimizeOptions,
 	type PdfVectorPage,
 } from '../../pdf/write';
 import {
@@ -32,6 +34,8 @@ export async function prepareDrawings(
 	calc: CalcEngine,
 	fonts: PdfFontSet,
 	omit: (kind: string, reason: string) => void,
+	optimize: PdfOptimizeOptions = {},
+	onDownsampled?: () => void,
 ): Promise<WorksheetDrawing[]> {
 	const sheet = workbook.sheets[sheetIndex]!;
 	const refs = createRefEvaluator(workbook, calc, { sheet: sheetIndex });
@@ -42,10 +46,15 @@ export async function prepareDrawings(
 		if (!(box.w > 0 && box.h > 0) || !Number.isFinite(box.x + box.y + box.w + box.h)) continue;
 		if (drawing.kind === 'image') {
 			const bytes = workbook.source?.parts.get(drawing.partName);
-			const image = bytes && pdfPictureResource(bytes);
+			let image = bytes && pdfPictureResource(bytes);
 			if (!image) {
 				omit('picture', 'A worksheet picture could not be decoded.');
 				continue;
+			}
+			if (optimize.optimizeFor === 'minimumSize') {
+				const optimized = await optimizePdfPicture(image, box.w, box.h, optimize);
+				image = optimized.resource;
+				if (optimized.downsampled) onDownsampled?.();
 			}
 			results.push({
 				box,
