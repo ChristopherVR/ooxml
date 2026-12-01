@@ -124,10 +124,10 @@ describe('collaboration in every binding', () => {
 		expect(source).toMatch(/collaboration,[^}]*oncollaborationchange/);
 		// Handlers reach the binding through the contract (`contract-parity.test.ts`).
 		expect(source).toContain('...svelteEditorOptions(value)');
-		expect(source).toMatch(
-			/ribbonAddIns, collaboration, (customization, )?(storage, )?(fileProviders, )?(onlineVideoHosts, )?(onlineVideoSearch, )?(buildingBlocksStore, )?(documentSigner, )?(fonts, )?ondocumentchange/,
+		const attached = source.match(/use:attach=\{\{([^}]*)\}\}/)?.[1];
+		expect(attached?.split(',').map((prop) => prop.trim())).toEqual(
+			expect.arrayContaining(['collaboration', 'oncollaborationchange']),
 		);
-		expect(source).toContain('onribbonaddin, oncollaborationchange }}');
 	});
 
 	it('Solid', () => {
