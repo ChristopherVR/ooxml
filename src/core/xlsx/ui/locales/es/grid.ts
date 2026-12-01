@@ -74,6 +74,8 @@ export const grid: Record<string, string> = {
 	'Selected {range}': 'Seleccionado: {range}',
 	'Sheet name': 'Nombre de la hoja',
 	Sheets: 'Hojas',
+	'Showing the first {shown} of {total} values. Search to narrow the list.':
+		'Se muestran los primeros {shown} de {total} valores. Use la búsqueda para acotar la lista.',
 	'Sort A to Z': 'Ordenar de A a Z',
 	'Sort Z to A': 'Ordenar de Z a A',
 	'Spreadsheet grid': 'Cuadrícula de la hoja de cálculo',

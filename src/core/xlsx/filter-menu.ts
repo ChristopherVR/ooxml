@@ -55,8 +55,11 @@ export interface FilterMenuModel {
 	hasCriteria: boolean;
 }
 
-/** Rows scanned for the checklist (Excel lists every row; the menu stays responsive). */
-const MAX_ROWS = 100_000;
+// The checklist scans the whole filter range, as Excel lists every row: the criteria it builds
+// are an inclusion list (`<filters>` lists the shown values), so a value it did not list would be
+// hidden without the user unticking it. One collator sorts the values: `localeCompare` with an
+// options object builds a collator per comparison, which is far slower on a large column.
+const valueCollator = new Intl.Collator(undefined, { sensitivity: 'base' });
 
 /** Whether a column has any criteria (its drop-down shows the funnel). */
 export const hasFilterCriteria = (column: AutoFilterColumn | undefined): boolean =>
@@ -141,8 +144,7 @@ export function filterMenuModel(
 	const iconMap = new Map<string, FilterMenuIcon>();
 	let blanks: { checked: boolean } | undefined;
 	let noFill = false;
-	const last = Math.min(filter.range.end.row, filter.range.start.row + MAX_ROWS);
-	for (let row = filter.range.start.row + 1; row <= last; row++) {
+	for (let row = filter.range.start.row + 1; row <= filter.range.end.row; row++) {
 		if (!others(row)) continue;
 		const cell = getCell(sheet, row, col);
 		const cf = formatAt?.(row, col);
@@ -185,7 +187,7 @@ export function filterMenuModel(
 				? -1
 				: b.number !== undefined
 					? 1
-					: a.text.localeCompare(b.text, undefined, { sensitivity: 'base' }),
+					: valueCollator.compare(a.text, b.text),
 	);
 	const icons = [...iconMap.values()].sort((a, b) =>
 		a.iconSet === b.iconSet ? a.iconId - b.iconId : a.iconSet.localeCompare(b.iconSet),
