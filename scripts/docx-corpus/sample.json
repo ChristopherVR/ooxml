@@ -2126,7 +2126,6 @@
 			"id": "cfa96f9b60516be337bb7c75bfe5aec1eeb00744b21489007249ba6bbb43c038",
 			"source": "libreoffice-ooxmlexport",
 			"path": "sw/qa/extras/ooxmlexport/data/tdf116410.docx",
-			"expectedLoadError": "DOCX document.xml has no w:body",
 			"bug": 116410,
 			"sha256": "d8c308dbf33d765f66d46fc6617a378187075d2878623fa882a7c467fd4cb3d0"
 		},

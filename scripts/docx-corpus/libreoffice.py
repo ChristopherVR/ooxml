@@ -18,12 +18,6 @@ COLLECTIONS = {
     "ooxmlimport": ("floating-table-section-columns.docx", "tdf87533_bidi.docx", "unbalanced-columns-compat.docx"),
     "ooxmlexport": ("128197_compat14.docx", "EmbeddedExcelChart.docx", "math-matrix.docx", "rtl-gutter.docx", "smartart.docx"),
 }
-EXPECTED_LOAD_ERRORS = {
-    # This fixture uses the ISO Strict WordprocessingML namespace. See docs/parity-checklist.md.
-    f"{ROOT}/ooxmlexport/data/tdf116410.docx": "DOCX document.xml has no w:body",
-}
-
-
 def source_id(path):
     return hashlib.sha256(f"{REPOSITORY}:{path}".encode()).hexdigest()
 
@@ -72,8 +66,6 @@ def select(opener, count):
         for name in [*anchors, *ranked[:count - len(anchors)]]:
             path = f"{parent}/data/{name}"
             row = {"id": source_id(path), "source": f"libreoffice-{collection}", "path": path}
-            if error := EXPECTED_LOAD_ERRORS.get(path):
-                row["expectedLoadError"] = error
             if match := re.match(r"tdf(\d+)", name, re.IGNORECASE):
                 row["bug"] = int(match[1])
             documents.append(row)

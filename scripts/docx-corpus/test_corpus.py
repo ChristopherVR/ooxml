@@ -10,7 +10,10 @@ import unittest
 
 import fitz
 
-from compare import compare, digest_file, regressions
+from compare import (
+    STRICT_CASE_ID, STRICT_LOAD_ERROR, STRICT_OPEN_MANIFEST, STRICT_REJECTED_MANIFEST,
+    baseline_recoveries, compare, digest_file, regressions,
+)
 from manifest import DEFAULT_MANIFEST, document_url, read_manifest
 
 
@@ -53,6 +56,22 @@ class CorpusTests(unittest.TestCase):
                 "Page count moved farther from Word.", "More text lines differ from Word.",
                 "Pixel difference increased.",
             })
+
+    def test_strict_fixture_adopts_its_first_measurements_without_resetting_the_baseline(self):
+        self.assertEqual(digest_file(DEFAULT_MANIFEST), STRICT_OPEN_MANIFEST)
+        self.assertFalse(any("expectedLoadError" in row for row in read_manifest(DEFAULT_MANIFEST)["documents"]))
+        previous = {"manifestSha256": STRICT_REJECTED_MANIFEST}
+        recoveries = baseline_recoveries(previous, STRICT_OPEN_MANIFEST)
+        with self.assertRaisesRegex(ValueError, "different corpus manifest"):
+            baseline_recoveries(previous, "another manifest")
+        self.assertEqual(baseline_recoveries({"manifestSha256": STRICT_OPEN_MANIFEST}, STRICT_OPEN_MANIFEST), {})
+
+        old = {"knownLoadError": STRICT_LOAD_ERROR, "referenceSha256": "reference"}
+        measured = {"outputPages": 1, "wordPages": 1, "referenceSha256": "reference"}
+        self.assertEqual(regressions({STRICT_CASE_ID: old}, {STRICT_CASE_ID: measured}, 0, recoveries), [])
+        for bad in [{"error": "Load failed"}, measured | {"referenceSha256": "changed"}]:
+            self.assertTrue(regressions({STRICT_CASE_ID: old}, {STRICT_CASE_ID: bad}, 0, recoveries))
+        self.assertTrue(regressions({"other": old}, {"other": measured}, 0, recoveries))
 
     def test_viewer_cli_binds_candidate_and_reference_to_the_docx(self):
         with TemporaryDirectory() as temp:

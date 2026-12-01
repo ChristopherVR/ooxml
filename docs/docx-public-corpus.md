@@ -11,7 +11,10 @@ The sample manifest for [issue #492](https://github.com/ChristopherVR/ooxml/issu
 
 The manifest pins each source revision, sampling seed, and DOCX SHA-256. SuperDoc IDs come from the metadata. LibreOffice IDs derive from the upstream path, which is included in comparisons along with any `tdf` bug number in the filename. The [Document Foundation bug tracker](https://bugs.documentfoundation.org/) describes those fixtures.
 
-The Strict OOXML case `tdf116410.docx` currently fails at load. Both paths check the exact diagnostic and report this case separately from PDF comparisons. A different error or a successful load fails the check. Remove the expected error from the selector and manifest when the document opens successfully.
+The Strict OOXML case `tdf116410.docx` now runs through both PDF comparisons. The first run after
+removing its expected load error accepts the previous manifest's baseline for the same pinned
+documents and Word references. This case gains its first layout measurements; every other case
+still compares against its accepted baseline.
 
 ## Prepare the local cache
 

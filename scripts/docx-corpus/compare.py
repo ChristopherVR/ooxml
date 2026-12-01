@@ -21,6 +21,22 @@ DPI = 96
 PIXEL_TOLERANCE = 24
 MAX_RASTER_PIXELS = 20_000_000
 
+# These manifests differ only by removing the expected load error for tdf116410.
+STRICT_REJECTED_MANIFEST = "e4e12d770313bb3df3b5d7c2b4cadfa98af2786bdc4c54a9802ff14e59debb5b"
+STRICT_OPEN_MANIFEST = "1e191380d039b1edf67392eecdf99252a08c9043e1f4dbd084d7bdd6e8ce54bf"
+STRICT_CASE_ID = "cfa96f9b60516be337bb7c75bfe5aec1eeb00744b21489007249ba6bbb43c038"
+STRICT_LOAD_ERROR = "DOCX document.xml has no w:body"
+
+
+def baseline_recoveries(prior, fingerprint):
+    """Admit only the pinned removal of the Strict loader's expected error."""
+    previous = prior["manifestSha256"]
+    if previous == fingerprint:
+        return {}
+    if previous == STRICT_REJECTED_MANIFEST and fingerprint == STRICT_OPEN_MANIFEST:
+        return {STRICT_CASE_ID: STRICT_LOAD_ERROR}
+    raise ValueError("The baseline uses a different corpus manifest.")
+
 
 def text_lines(page):
     lines = (
@@ -91,7 +107,7 @@ def compare(reference, candidate):
         }
 
 
-def regressions(previous, current, tolerance):
+def regressions(previous, current, tolerance, recoveries=None):
     changes = []
     for id_, old in previous.items():
         if "error" in old:
@@ -102,6 +118,11 @@ def regressions(previous, current, tolerance):
             continue
         if new["referenceSha256"] != old["referenceSha256"]:
             changes.append({"id": id_, "reason": "The Word reference changed."})
+            continue
+        if (recoveries and id_ in recoveries and old.get("knownLoadError") == recoveries[id_]
+                and "knownLoadError" not in new and "outputPages" in new):
+            # There are no prior layout measurements for this case. Its verified
+            # candidate becomes the first comparison when the baseline advances.
             continue
         if "knownLoadError" in old or "knownLoadError" in new:
             if old.get("knownLoadError") != new.get("knownLoadError"):
@@ -217,9 +238,14 @@ def main():
                "verifiedReferenceMetadata": args.require_reference_metadata}
     entries = docs(args.manifest)[:args.limit]
     prior = json.loads(args.baseline.read_text(encoding="utf-8")) if args.baseline else None
+    recoveries = {}
     if prior is not None:
-        if prior["manifestSha256"] != fingerprint or prior["comparison"] != profile:
-            p.error("The baseline uses a different corpus manifest or comparison profile.")
+        if prior["comparison"] != profile:
+            p.error("The baseline uses a different comparison profile.")
+        try:
+            recoveries = baseline_recoveries(prior, fingerprint)
+        except ValueError as error:
+            p.error(str(error))
         if prior["results"].keys() != {entry["id"] for entry in entries} or any(
             "error" in result for result in prior["results"].values()
         ):
@@ -280,7 +306,7 @@ def main():
         result["source"] = entry.get("source", "superdoc")
         result.update({key: entry[key] for key in ("language", "type", "path", "bug") if key in entry})
         by_source.setdefault(result["source"], []).append(result)
-    changes = regressions(prior["results"], results, args.pixel_regression) if prior else []
+    changes = regressions(prior["results"], results, args.pixel_regression, recoveries) if prior else []
     summary = summarize(list(results.values()), args.without_word, args.viewer_layout)
     report = {
         "revision": revision,
