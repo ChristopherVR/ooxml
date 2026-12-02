@@ -38,6 +38,7 @@ import {
 	scrollToReveal,
 	type Hit,
 	type Quadrant,
+	type Selection,
 } from 'ooxml-core/xlsx/ui';
 import { GridlineLayer } from './gridlines';
 import { paintChrome, type HeaderPane } from './pane-chrome';
@@ -58,6 +59,14 @@ interface QuadrantNodes {
 }
 
 const EMPTY_SHEET = createWorksheet('Sheet1', 1);
+
+/** Within one set of metrics, hidden rows and columns between these edges are fixed. */
+function sameIndices(previous: readonly number[], next: readonly number[]): boolean {
+	const last = next.length - 1;
+	return (
+		previous.length === next.length && previous[0] === next[0] && previous[last] === next[last]
+	);
+}
 
 export type PaintHook = (view: GridView) => void;
 
@@ -98,26 +107,17 @@ export class GridView {
 	#splitScroll = new WeakMap<Worksheet, { left: number; top: number }>();
 	#sheetRef: Worksheet | undefined;
 	#errorCells: Set<string> | undefined;
-	#errorKey: string | undefined;
+	#errorWindow: VisibleCells | undefined;
 	#dataVersion = 0;
 	#paintedCells:
 		| {
 				dataVersion: number;
 				sheet: Worksheet | undefined;
-				metrics: GridMetrics;
-				zoom: number;
 				gridlines: boolean;
 				background: string | undefined;
-				mode: string;
-				width: number;
-				height: number;
-				scrollLeft: number;
-				scrollTop: number;
-				mainOx: number;
-				mainOy: number;
-				frozenW: number;
-				frozenH: number;
-				visKey: string;
+				geometry: GridGeometry;
+				selection: Selection;
+				overlay: Pick<OverlayState, 'copyRange' | 'references' | 'fillPreview' | 'showHandle'>;
 		  }
 		| undefined;
 	#offAudit: (() => void) | undefined;
@@ -175,7 +175,7 @@ export class GridView {
 		);
 		this.#offAudit = onAuditChange(ctx, () => {
 			this.#errorCells = undefined;
-			this.#errorKey = undefined;
+			this.#errorWindow = undefined;
 			this.#dataVersion++;
 			this.schedule();
 		});
@@ -228,13 +228,13 @@ export class GridView {
 	clearViews(): void {
 		this.#cache.clear();
 		this.#errorCells = undefined;
-		this.#errorKey = undefined;
+		this.#errorWindow = undefined;
 		this.#dataVersion++;
 	}
 
 	/** Visible cells on the active sheet flagged by enabled background Error Checking rules. */
-	#backgroundErrors(vis: VisibleCells, visKey: string): Set<string> {
-		if (this.#errorCells && this.#errorKey === visKey) return this.#errorCells;
+	#backgroundErrors(vis: VisibleCells): Set<string> {
+		if (this.#errorCells && this.#errorWindow === vis) return this.#errorCells;
 		const cells = new Set<string>();
 		const wb = this.workbook();
 		if (wb) {
@@ -259,7 +259,7 @@ export class GridView {
 			}
 		}
 		this.#errorCells = cells;
-		this.#errorKey = visKey;
+		this.#errorWindow = vis;
 		return cells;
 	}
 
@@ -457,8 +457,6 @@ export class GridView {
 		}
 		this.geometry = g;
 		this.#paintedMode = { sheet, kind: g.mode, ox: g.mainOx, oy: g.mainOy };
-		this.view.style.width = `${g.width}px`;
-		this.view.style.height = `${g.height}px`;
 		if (g.scrollTop + g.height > this.metrics.totalHeight(this.extentRow) - 400)
 			this.ensureExtent(this.extentRow + 200, 0);
 		if (g.scrollLeft + g.width > this.metrics.totalWidth(this.extentCol) - 300)
@@ -470,7 +468,7 @@ export class GridView {
 			width: g.cellsW + 40,
 			height: g.cellsH + 30,
 		};
-		const vis = g.split
+		const window = g.split
 			? splitVisible(this.metrics, {
 					...g.split,
 					mainLeft: g.scrollLeft,
@@ -479,82 +477,89 @@ export class GridView {
 					height: viewport.height,
 				})
 			: visibleCells(this.metrics, viewport, freeze);
-		this.visible = vis;
+		const prev = this.#paintedCells;
+		const previousGeometry = prev?.geometry;
+		const newMetrics = previousGeometry?.metrics !== this.metrics || prev?.sheet !== sheet;
+		const sameWindow =
+			!newMetrics &&
+			sameIndices(this.visible.rows, window.rows) &&
+			sameIndices(this.visible.cols, window.cols) &&
+			sameIndices(this.visible.frozenRows, window.frozenRows) &&
+			sameIndices(this.visible.frozenCols, window.frozenCols);
+		if (!sameWindow) this.visible = window;
+		const vis = this.visible;
+		const layoutChanged =
+			!previousGeometry ||
+			previousGeometry.width !== g.width ||
+			previousGeometry.height !== g.height ||
+			previousGeometry.headerW !== g.headerW ||
+			previousGeometry.headerH !== g.headerH ||
+			previousGeometry.frozenW !== g.frozenW ||
+			previousGeometry.frozenH !== g.frozenH ||
+			previousGeometry.fRows !== g.fRows ||
+			previousGeometry.fCols !== g.fCols ||
+			previousGeometry.mode !== g.mode;
+		if (layoutChanged) {
+			this.view.style.width = `${g.width}px`;
+			this.view.style.height = `${g.height}px`;
+		}
 		const zoom = this.metrics.zoom;
 		const selection = this.ctx.selection.get();
-		const editable = !this.ctx.readOnly();
+		const overlay = { ...this.overlay, showHandle: !this.ctx.readOnly() };
 		const gridlines = sheet?.view.showGridLines !== false;
 		const workbook = this.workbook();
 		const image = sheet?.backgroundPicture;
 		const background = workbook && image ? workbookImageUrl(workbook, image) : undefined;
-		this.view.toggleAttribute('data-sheet-background', background !== undefined);
-		if (background) this.view.style.setProperty('--xg-background', `url("${background}")`);
-		else this.view.style.removeProperty('--xg-background');
-		const sets: Record<Quadrant, [readonly number[], readonly number[]]> = {
-			main: [vis.rows, vis.cols],
-			top: [vis.frozenRows, vis.cols],
-			left: [vis.rows, vis.frozenCols],
-			corner: [vis.frozenRows, vis.frozenCols],
-		};
+		const backgroundChanged = prev?.background !== background;
+		if (backgroundChanged) {
+			this.view.toggleAttribute('data-sheet-background', background !== undefined);
+			if (background) this.view.style.setProperty('--xg-background', `url("${background}")`);
+			else this.view.style.removeProperty('--xg-background');
+		}
 		const maxRow =
 			Math.max(vis.rows[vis.rows.length - 1] ?? 0, vis.frozenRows[vis.frozenRows.length - 1] ?? 0) +
 			1;
 		const maxCol =
 			Math.max(vis.cols[vis.cols.length - 1] ?? 0, vis.frozenCols[vis.frozenCols.length - 1] ?? 0) +
 			1;
-		const visKey = `${vis.rows.length}:${vis.rows[0] ?? -1}:${vis.rows[vis.rows.length - 1] ?? -1}|${vis.cols.length}:${vis.cols[0] ?? -1}:${vis.cols[vis.cols.length - 1] ?? -1}|${vis.frozenRows.length}:${vis.frozenRows[0] ?? -1}:${vis.frozenRows[vis.frozenRows.length - 1] ?? -1}|${vis.frozenCols.length}:${vis.frozenCols[0] ?? -1}:${vis.frozenCols[vis.frozenCols.length - 1] ?? -1}`;
-		const prev = this.#paintedCells;
-		const cellsUnchanged =
-			prev !== undefined &&
-			prev.dataVersion === this.#dataVersion &&
-			prev.sheet === sheet &&
-			prev.metrics === this.metrics &&
-			prev.zoom === zoom &&
-			prev.gridlines === gridlines &&
-			prev.background === background &&
-			prev.mode === g.mode &&
-			prev.width === g.width &&
-			prev.height === g.height &&
-			prev.scrollLeft === g.scrollLeft &&
-			prev.scrollTop === g.scrollTop &&
-			prev.mainOx === g.mainOx &&
-			prev.mainOy === g.mainOy &&
-			prev.frozenW === g.frozenW &&
-			prev.frozenH === g.frozenH &&
-			prev.visKey === visKey;
-		if (!cellsUnchanged) {
-			this.#paintedCells = {
-				dataVersion: this.#dataVersion,
-				sheet,
-				metrics: this.metrics,
-				zoom,
-				gridlines,
-				background,
-				mode: g.mode,
-				width: g.width,
-				height: g.height,
-				scrollLeft: g.scrollLeft,
-				scrollTop: g.scrollTop,
-				mainOx: g.mainOx,
-				mainOy: g.mainOy,
-				frozenW: g.frozenW,
-				frozenH: g.frozenH,
-				visKey,
-			};
-		}
-		const activeRange = this.activeRange();
-		const errorCells = !cellsUnchanged && sheet ? this.#backgroundErrors(vis, visKey) : undefined;
+		const dataChanged = prev?.dataVersion !== this.#dataVersion;
+		const repaint = dataChanged || !sameWindow || layoutChanged || prev?.gridlines !== gridlines;
+		const headersChanged = !sameWindow || layoutChanged || prev?.selection !== selection;
+		const overlayChanged =
+			headersChanged ||
+			dataChanged ||
+			prev?.overlay.copyRange !== overlay.copyRange ||
+			prev?.overlay.references !== overlay.references ||
+			prev?.overlay.fillPreview !== overlay.fillPreview ||
+			prev?.overlay.showHandle !== overlay.showHandle;
+		this.#paintedCells = {
+			dataVersion: this.#dataVersion,
+			sheet,
+			gridlines,
+			background,
+			geometry: g,
+			selection,
+			overlay,
+		};
+		const activeRange = overlayChanged ? this.activeRange() : undefined;
+		const errorCells = repaint && sheet ? this.#backgroundErrors(vis) : undefined;
 		for (const q of QUADRANTS) {
 			const nodes = this.quads[q];
-			const box = g.box(q);
-			const [rows, cols] = sets[q];
-			nodes.box.hidden = box.w <= 0 || box.h <= 0;
+			if (layoutChanged) {
+				const box = g.box(q);
+				nodes.box.hidden = box.w <= 0 || box.h <= 0;
+				if (!nodes.box.hidden) place(nodes.box, box.x, box.y, box.w, box.h);
+			}
 			if (nodes.box.hidden) continue;
-			if (!cellsUnchanged) {
-				place(nodes.box, box.x, box.y, box.w, box.h);
-				const { ox, oy } = g.origin(q);
+			const { ox, oy } = g.origin(q);
+			const prior = previousGeometry?.origin(q);
+			if (layoutChanged || backgroundChanged || prior?.ox !== ox || prior.oy !== oy) {
 				nodes.box.style.backgroundPosition = background ? `${-ox}px ${-oy}px` : '';
 				nodes.plane.style.transform = `translate3d(${-ox}px, ${-oy}px, 0)`;
+			}
+			if (repaint) {
+				const rows = q === 'top' || q === 'corner' ? vis.frozenRows : vis.rows;
+				const cols = q === 'left' || q === 'corner' ? vis.frozenCols : vis.cols;
 				nodes.lines.render(this.metrics, rows, cols, gridlines);
 				if (sheet)
 					nodes.cells.render(
@@ -576,16 +581,14 @@ export class GridView {
 						zoom,
 					);
 			}
-			nodes.overlay.render(this.metrics, {
-				selection: selection.sheet === this.sheetIndex() ? selection : undefined,
-				activeRange,
-				copyRange: this.overlay.copyRange,
-				references: this.overlay.references,
-				fillPreview: this.overlay.fillPreview,
-				showHandle: editable,
-				maxRow,
-				maxCol,
-			});
+			if (overlayChanged)
+				nodes.overlay.render(this.metrics, {
+					...overlay,
+					selection: selection.sheet === this.sheetIndex() ? selection : undefined,
+					activeRange,
+					maxRow,
+					maxCol,
+				});
 		}
 		paintChrome(
 			{
@@ -599,6 +602,8 @@ export class GridView {
 			this.metrics,
 			vis,
 			selection,
+			layoutChanged,
+			headersChanged,
 		);
 		for (const hook of this.hooks) hook(this);
 	}

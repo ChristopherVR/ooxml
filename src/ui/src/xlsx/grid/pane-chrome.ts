@@ -40,6 +40,8 @@ export function paintChrome(
 	metrics: GridMetrics,
 	vis: VisibleCells,
 	selection: Selection,
+	layoutChanged: boolean,
+	headersChanged: boolean,
 ): void {
 	const show = g.headerW > 0;
 	const font = Math.max(6, Math.round(11 * (metrics.zoom / 100)));
@@ -55,15 +57,21 @@ export function paintChrome(
 		[rowHeaders.scroll, 0, g.headerH + fh, g.headerW, g.cellsH - fh, vis.rows, g.mainOy, 'row'],
 	];
 	for (const [pane, x, y, w, hgt, indices, offset, axis] of panes) {
-		pane.box.hidden = !show || w <= 0 || hgt <= 0;
+		if (layoutChanged) {
+			pane.box.hidden = !show || w <= 0 || hgt <= 0;
+			if (!pane.box.hidden) {
+				place(pane.box, x, y, w, hgt);
+				if (axis === 'col') pane.layer.element.style.height = `${hgt}px`;
+				else pane.layer.element.style.width = `${w}px`;
+			}
+		}
 		if (pane.box.hidden) continue;
-		place(pane.box, x, y, w, hgt);
 		pane.layer.element.style.transform =
 			axis === 'col' ? `translate3d(${-offset}px,0,0)` : `translate3d(0,${-offset}px,0)`;
-		if (axis === 'col') pane.layer.element.style.height = `${hgt}px`;
-		else pane.layer.element.style.width = `${w}px`;
-		pane.layer.render(metrics, indices, axis === 'col' ? colState : rowState, font);
+		if (headersChanged)
+			pane.layer.render(metrics, indices, axis === 'col' ? colState : rowState, font);
 	}
+	if (!layoutChanged) return;
 	nodes.corner.hidden = !show;
 	if (show) place(nodes.corner, 0, 0, g.headerW, g.headerH);
 	const rowsFixed = g.split ? g.split.y > 0 : g.fRows > 0;

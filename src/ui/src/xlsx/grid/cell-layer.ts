@@ -22,7 +22,8 @@ import { iconSvg } from 'ooxml-core/xlsx/ui';
 import { sparklineSvg } from './sparkline';
 
 interface CellNode extends HTMLDivElement {
-	xgSig?: string | undefined;
+	xgItem?: CellItem | undefined;
+	xgZoom?: number;
 }
 
 const LINKED_DATA_PATHS = {
@@ -55,19 +56,35 @@ function releasePicture(node: HTMLElement): void {
 const viewKey = (view: CellView): string => {
 	let key = viewKeys.get(view);
 	if (key === undefined) {
-		const { picture, linkedData, ...plain } = view;
-		if (picture) {
-			const { bytes, ...layout } = picture;
-			key = JSON.stringify([plain, contentKey(bytes), layout]);
-		} else if (linkedData) key = JSON.stringify([plain, contentKey(linkedData)]);
-		else key = JSON.stringify(view);
+		if (view.picture || view.linkedData) {
+			const { picture, linkedData, ...plain } = view;
+			if (picture) {
+				const { bytes, ...layout } = picture;
+				key = JSON.stringify([plain, contentKey(bytes), layout]);
+			} else if (linkedData) key = JSON.stringify([plain, contentKey(linkedData)]);
+			else key = JSON.stringify(view);
+		} else key = JSON.stringify(view);
 		viewKeys.set(view, key);
 	}
 	return key;
 };
 
-export function itemSignature(item: CellItem, zoom: number): string {
-	return `${item.x},${item.y},${item.w},${item.h},${item.textLeft},${item.textWidth},${item.fontScale},${item.errorMark ? 1 : 0},${zoom}\u0000${item.text}\u0000${viewKey(item.view)}`;
+function samePaint(a: CellItem | undefined, b: CellItem): boolean {
+	return (
+		a !== undefined &&
+		a.x === b.x &&
+		a.y === b.y &&
+		a.w === b.w &&
+		a.h === b.h &&
+		a.textLeft === b.textLeft &&
+		a.textWidth === b.textWidth &&
+		a.fontScale === b.fontScale &&
+		a.errorMark === b.errorMark &&
+		a.overflowing === b.overflowing &&
+		a.merged === b.merged &&
+		a.text === b.text &&
+		(a.view === b.view || viewKey(a.view) === viewKey(b.view))
+	);
 }
 
 export class CellLayer {
@@ -93,23 +110,21 @@ export class CellLayer {
 			let node = this.#nodes.get(item.key);
 			if (!node) {
 				node = this.#pool.pop() ?? (h(this.#doc, 'div', 'xg-c') as CellNode);
-				node.xgSig = undefined;
 				this.#nodes.set(item.key, node);
 				if (node.parentNode !== this.element) this.element.append(node);
 				node.hidden = false;
 			}
-			const sig = itemSignature(item, zoom);
-			if (node.xgSig !== sig) {
+			if (node.xgZoom !== zoom || !samePaint(node.xgItem, item))
 				paintCell(this.#doc, node, item, zoom);
-				node.xgSig = sig;
-			}
+			node.xgItem = item;
+			node.xgZoom = zoom;
 		}
 		for (const [key, node] of this.#nodes) {
 			if (keep.has(key)) continue;
 			this.#nodes.delete(key);
 			releasePicture(node);
 			node.hidden = true;
-			node.xgSig = undefined;
+			node.xgItem = undefined;
 			if (this.#pool.length < 400) this.#pool.push(node);
 			else node.remove();
 		}
