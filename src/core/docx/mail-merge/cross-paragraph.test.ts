@@ -4,7 +4,7 @@ import { documentParagraphs } from '../cell-blocks';
 import type { Block, Paragraph } from '../model';
 import { loadDocx } from '../parse';
 import { WORD_NS } from '../xml';
-import { joinParagraphs, markSpaces, splitParagraphs } from './cross-paragraph';
+import { joinBlocks, markSpaces, splitBlocks } from './cross-paragraph';
 import { finishMailMerge, mailMergeDelimitedText, previewMailMerge } from './index';
 import { code, complex, marker, paragraph, run, simple, template } from './test-fixture';
 
@@ -81,15 +81,15 @@ describe('merge fields across paragraphs', () => {
 	});
 
 	it('joins and splits paragraphs at their marks', () => {
-		const group: Paragraph[] = [
+		const group: [Paragraph, Paragraph] = [
 			{ type: 'paragraph', id: 'a', runs: [{ text: 'one' }], align: 'center' },
 			{ type: 'paragraph', id: 'b', runs: [{ text: 'two' }] },
 		];
-		const joined = joinParagraphs(group);
+		const joined = joinBlocks(group);
 		expect(joined.runs.map((r) => r.text)).toEqual(['one', '', 'two']);
-		expect(splitParagraphs(joined, group)).toEqual(group);
+		expect(splitBlocks(joined, group)).toEqual(group);
 		const collapsed = { ...joined, runs: [{ text: 'onetwo' }] };
-		expect(splitParagraphs(collapsed, group)).toEqual([
+		expect(splitBlocks(collapsed, group)).toEqual([
 			{ type: 'paragraph', id: 'b', runs: [{ text: 'onetwo' }] },
 		]);
 		expect(markSpaces('IFa = "xy"')).toBe('IF a = "xy"');

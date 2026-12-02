@@ -1,5 +1,6 @@
 import { computedFields, type ComputedFieldResult } from '../computed-fields';
 import { fieldResultSpans, type FieldResultSpan } from '../field-result-spans';
+import { isFieldLocked } from '../field-lock';
 import { fieldName } from '../field-runs';
 import { withStoryBlocks } from '../field-stories';
 import type { Block, DocumentModel, Paragraph, TextRun } from '../model';
@@ -61,6 +62,7 @@ function projectParagraph(
 	computed: ReturnType<typeof computedFields>,
 	body: boolean,
 	story: { openFields: number; index: number },
+	tableMarks?: ReadonlySet<string>,
 ): Paragraph {
 	if (fields.skipped) return paragraph;
 	const runs = paragraph.runs;
@@ -90,6 +92,33 @@ function projectParagraph(
 		if (depth > 64) return fields.issue('invalid-instruction', paragraph.id, fieldName(span.instr));
 		const codeEnd = span.insertAt - (span.resultless ? 0 : 1);
 		const codeChildren = node.children.filter((child) => child.span.to < codeEnd);
+		let tablesInCode: string[] | undefined;
+		let hasTables = false;
+		if (tableMarks?.size) {
+			for (let at = span.from + 1; at < span.to; at++) {
+				const run = runs[at]!;
+				const mark = run.fieldCode ?? run.text;
+				if (!tableMarks.has(mark)) continue;
+				hasTables = true;
+				if (
+					at < codeEnd &&
+					!codeChildren.some((child) => child.span.from <= at && child.span.to >= at)
+				)
+					(tablesInCode ??= []).push(mark);
+			}
+		}
+		const nestedMerge = codeChildren.some((child) => child.containsMerge);
+		const name = fieldName(span.instr);
+		if (hasTables && name !== 'IF') {
+			if (nestedMerge || node.containsMerge)
+				fields.issue(
+					'unsupported-field',
+					paragraph.id,
+					name,
+					`a ${name} field spanning a table keeps its saved result`,
+				);
+			return undefined;
+		}
 		const codeNodes = new Map(
 			codeChildren.map((child, index) => [child.span.from, { child, index }]),
 		);
@@ -111,7 +140,8 @@ function projectParagraph(
 			blockId: paragraph.id,
 			cached: cachedText(runs, span),
 			allowRecordRules: body && !nested,
-			nestedMerge: codeChildren.some((child) => child.containsMerge),
+			nestedMerge,
+			...(tablesInCode && { tablesInCode }),
 			position: `${story.index}:${span.from}`,
 			resolve: (arg) =>
 				arg.replace(/\uE000(\d+)\uE001/g, (placeholder: string, index: string) => {
@@ -127,9 +157,13 @@ function projectParagraph(
 				}),
 		});
 		const value =
-			result ?? (nested && !node.containsMerge ? computed.result(span, paragraph) : undefined);
+			result ??
+			(nested && !node.containsMerge && !hasTables ? computed.result(span, paragraph) : undefined);
 		if (!value) return undefined;
-		if (!fields.hooks.keepFields || ('unlink' in value && value.unlink)) return { result: value };
+		// Keep the selected blocks as real document content. Keeping the outer field would also
+		// leave the instruction's tables in the model and duplicate the selected ones.
+		if (hasTables || !fields.hooks.keepFields || ('unlink' in value && value.unlink))
+			return { result: value };
 		const kept = keptField(paragraph, span, value, value.charFormat === true, nested);
 		for (let index = codeChildren.length - 1; index >= 0; index--) {
 			const replacement = resolved.get(index)?.kept;
@@ -164,12 +198,26 @@ function projectParagraph(
 	visit(roots);
 	let rootIndex = 0;
 	for (const [index, run] of runs.entries()) {
+		if (index < first || index >= last) continue;
 		while (roots[rootIndex] && roots[rootIndex]!.span.to < index) rootIndex++;
 		const root = roots[rootIndex];
 		if (run.fieldCode && (!root || index < root.span.from)) {
 			const name = fieldName(run.fieldCode);
 			if (isMergeField(name)) fields.issue('invalid-instruction', paragraph.id, name);
 		}
+	}
+	const unclosed = runs[last];
+	if (unclosed?.fieldChar === 'begin' && !isFieldLocked(unclosed)) {
+		const code = runs.slice(last + 1).find((run) => run.fieldChar || run.fieldCode?.trim());
+		const name = fieldName(code?.fieldCode ?? '');
+		if (name === 'IF')
+			fields.issue(
+				'unsupported-field',
+				paragraph.id,
+				name,
+				'the IF could not be rewritten across its blocks, so it keeps its result',
+			);
+		else if (isMergeField(name)) fields.issue('invalid-instruction', paragraph.id, name);
 	}
 	if (!changed) return paragraph;
 	next.push(...runs.slice(cursor));
@@ -210,8 +258,8 @@ export function projectMerge(
 	};
 	function project(blocks: Block[], body: boolean, boxes = true): Block[] {
 		const story = { openFields: 0, index: storyIndex++ };
-		const paragraph = (value: Paragraph) =>
-			projectParagraph(boxes ? textBoxes(value) : value, fields, computed, body, story);
+		const paragraph = (value: Paragraph, tableMarks?: ReadonlySet<string>) =>
+			projectParagraph(boxes ? textBoxes(value) : value, fields, computed, body, story, tableMarks);
 		const table = blocks[0];
 		if (!body || model.mailMerge?.mainDocumentType !== 'mailingLabels' || table?.type !== 'table')
 			return mapMergeStory(blocks, paragraph);
