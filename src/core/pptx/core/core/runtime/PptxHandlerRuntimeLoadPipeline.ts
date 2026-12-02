@@ -319,6 +319,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// (the entire PPTX file contents live here). The handler is unusable
 		// after dispose(), so dropping the reference is safe.
 		this.zip = null as unknown as JSZip;
+		this.zipSaveSnapshot = undefined;
 	}
 
 	async load(data: ArrayBuffer, options: PptxHandlerLoadOptions = {}): Promise<PptxData> {

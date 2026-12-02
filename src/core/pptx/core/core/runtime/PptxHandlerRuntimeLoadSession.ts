@@ -2,6 +2,7 @@ import { chartPointBudget } from '../../../../chart/point-limit';
 import { isRelationshipsItem, parseRelationshipsPart } from '../../../../opc/relationships';
 import { verifyPackageSignatureSummary } from '../../../../opc/signature/verify/inspect';
 import { openZip } from '../../../../opc/zip-limits';
+import { snapshotZipForIncrementalSave } from '../../../../opc/zip-save';
 
 import { XmlObject } from '../../types';
 import type { PptxElement, PptxSection, PptxCustomXmlPart } from '../../types';
@@ -102,6 +103,13 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				const message = cause instanceof Error ? cause.message : 'Unable to read zip container.';
 				return new Error(`Invalid PPTX package: ${message}`, { cause });
 			},
+		});
+		this.zipSaveSnapshot = snapshotZipForIncrementalSave(this.zip, new Uint8Array(data), {
+			label: 'PPTX',
+			maxInputBytes: Number.POSITIVE_INFINITY,
+			maxEntries: limits.maxEntries,
+			maxEntryBytes: maxBytes,
+			maxTotalBytes: maxBytes,
 		});
 		this.loadLimits = limits;
 		this.loadedShapeCount = 0;

@@ -1,4 +1,10 @@
-import { keepCompressedMedia } from '../opc/zip-save';
+import {
+	generateZipIncremental,
+	keepCompressedMedia,
+	snapshotZipForIncrementalSave,
+	tryIndexZipArchive,
+	type ZipSaveSnapshot,
+} from '../opc/zip-save';
 import { bindSaveEnvironment, dateZipEntries, saveEnvironment } from '../opc/reproducible';
 import { applyStyleCatalogs } from './style-catalog-save';
 import { applyWordTheme } from './theme-save';
@@ -140,6 +146,13 @@ export async function saveDocx(
 	);
 	let source = takeSourceDocument(binding);
 	const zip = binding ? await openZip(binding.original, binding.zipLimits) : new JSZip();
+	let zipSnapshot: ZipSaveSnapshot | null | undefined;
+	if (binding) {
+		if (binding.archiveIndex === undefined) {
+			binding.archiveIndex = tryIndexZipArchive(binding.original, binding.zipLimits);
+		}
+		zipSnapshot = snapshotZipForIncrementalSave(zip, binding.archiveIndex);
+	}
 	if (binding?.mainPart) bindMainDocumentPart(zip, binding.mainPart);
 	const mainPart = mainDocumentPart(zip);
 	const mapStrictDocxParts = binding?.strict
@@ -293,5 +306,5 @@ export async function saveDocx(
 	dropAddedFolders(zip, sourceEntries);
 	keepCompressedMedia(zip);
 	dateZipEntries(zip, env.zipDate);
-	return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+	return generateZipIncremental(zip, zipSnapshot, { date: env.zipDate, level: 3 });
 }

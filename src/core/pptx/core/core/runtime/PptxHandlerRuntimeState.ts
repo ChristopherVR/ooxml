@@ -18,6 +18,7 @@
 
 import { XMLBuilder, XMLParser } from 'fast-xml-parser';
 import JSZip from 'jszip';
+import type { ZipSaveSnapshot } from '../../../../opc/zip-save';
 
 import { PptxElementXmlBuilder } from '../../builders/PptxElementXmlBuilder';
 import type {
@@ -91,6 +92,9 @@ const alternateContentBlocks = new WeakMap<XmlObject, AlternateContentBlock>();
 export class PptxHandlerRuntime {
 	/** The in-memory ZIP archive representing the OPC (.pptx) package. */
 	protected zip!: JSZip;
+
+	/** Snapshot of `zip` at load time for raw-entry passthrough on save (`null` = JSZip fallback). */
+	protected zipSaveSnapshot: ZipSaveSnapshot | null | undefined;
 
 	/** Shares part reads within the load in progress; see {@link LoadPartReader}. */
 	protected loadPartReader: LoadPartReader | undefined;

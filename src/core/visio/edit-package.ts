@@ -1,4 +1,6 @@
 import { OFFICE_ZIP_DATE } from '../opc/reproducible';
+import { writeZipIncrementalSync, type ZipArchiveIndex } from '../opc/zip-archive';
+import { COMPRESSED_MEDIA, tryIndexZipArchive } from '../opc/zip-save';
 import JSZip from 'jszip';
 import { elements } from '../xml/index';
 import { VisioPackage } from './package';
@@ -12,6 +14,22 @@ import {
 import { isSignaturePart } from '../opc/signature/index';
 import { related, indexedPart, visioXml } from './parts';
 import { attribute, children } from './sheet';
+
+interface EditableArchiveBase {
+	readonly base: ZipArchiveIndex;
+	readonly originalParts: ReadonlyMap<string, Uint8Array>;
+}
+
+/**
+ * Maps a `parts` map returned by {@link openEditablePackage} to its indexed source archive so
+ * {@link writeEditedPackage} copies untouched entries verbatim without re-compressing them.
+ * `null` means the source archive could not be indexed (ZIP64 / unsupported method) and must
+ * fall back to JSZip.
+ */
+const editableArchiveBases = new WeakMap<
+	ReadonlyMap<string, Uint8Array>,
+	EditableArchiveBase | null
+>();
 
 export async function openEditablePackage(
 	bytes: Uint8Array,
@@ -84,6 +102,16 @@ export async function openEditablePackage(
 		// Package-owned buffers are immutable; callers only replace entries via parts.set().
 		parts.set(path, await pkg.readBytes(path));
 	}
+	const archiveIndex = tryIndexZipArchive(bytes, {
+		maxInputBytes: limits.maxInputBytes,
+		maxEntries: limits.maxEntries,
+		maxEntryBytes: limits.maxEntryBytes,
+		maxTotalBytes: limits.maxTotalBytes,
+	});
+	editableArchiveBases.set(
+		parts,
+		archiveIndex ? { base: archiveIndex, originalParts: new Map(parts) } : null,
+	);
 	await visioXml(pkg, documentPart, 'VisioDocument');
 	const pagesPart = await related(pkg, documentPart, 'pages', !stencil);
 	const pages = new Map<string, string>();
@@ -111,13 +139,58 @@ export async function openEditablePackage(
 	return { pkg, parts, pages, mainType };
 }
 
-/** Bounded emitted output. ZIP metadata/compressed representation is not preserved. */
+/** Bounded emitted output using incremental raw-entry passthrough when possible. */
 export function writeEditedPackage(
 	parts: ReadonlyMap<string, Uint8Array>,
 	maxBytes: number,
 	deadline: number,
 	check: () => void,
 ): Promise<Uint8Array> {
+	const meta = editableArchiveBases.get(parts);
+	if (meta !== null) {
+		try {
+			check();
+			let bytes: Uint8Array;
+			if (meta) {
+				const deletes = new Set<string>();
+				for (const name of meta.base.order) {
+					if (!parts.has(name)) deletes.add(name);
+				}
+				const updates = new Map<string, Uint8Array>();
+				for (const [path, partBytes] of parts) {
+					check();
+					const baseEntry = meta.base.entries.get(path);
+					const canPassthrough =
+						baseEntry !== undefined &&
+						meta.originalParts.get(path) === partBytes &&
+						(baseEntry.method !== 0 ||
+							baseEntry.uncompressedSize === 0 ||
+							COMPRESSED_MEDIA.test(path));
+					if (!canPassthrough) {
+						updates.set(path, partBytes);
+					}
+				}
+				bytes = writeZipIncrementalSync(meta.base, updates, deletes, {
+					level: 3,
+					date: OFFICE_ZIP_DATE,
+				});
+			} else {
+				for (const _ of parts.keys()) check();
+				bytes = writeZipIncrementalSync(null, parts, undefined, {
+					level: 3,
+					date: OFFICE_ZIP_DATE,
+				});
+			}
+			check();
+			if (bytes.byteLength > maxBytes) {
+				fail('LIMIT_EDIT_OUTPUT', 'Saved package exceeds output limit.');
+			}
+			return Promise.resolve(bytes);
+		} catch (error) {
+			if (!(error instanceof RangeError)) return Promise.reject(error);
+			// Fall back to JSZip for archives exceeding 32-bit ZIP limits (>65,535 entries or >4 GiB).
+		}
+	}
 	const zip = new JSZip();
 	for (const [path, bytes] of parts) {
 		check();
@@ -127,7 +200,8 @@ export function writeEditedPackage(
 	return new Promise((resolve, reject) => {
 		const stream = zip.generateInternalStream({
 			type: 'uint8array',
-			compression: 'STORE',
+			compression: 'DEFLATE',
+			compressionOptions: { level: 3 },
 			streamFiles: true,
 		});
 		let chunks: Uint8Array[] = [];

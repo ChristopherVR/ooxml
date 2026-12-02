@@ -4,8 +4,7 @@ import {
 	officeGradientPresetId,
 	resolveDrawingColor,
 } from 'ooxml-core/diagram';
-import type { DrawingFill } from 'ooxml-core/drawingml';
-import { resolveChartGradient } from 'ooxml-core/chart';
+import { resolveChartGradient, type DrawingFill } from 'ooxml-core/drawingml';
 import {
 	defineGallery,
 	type OfficeUiGallery,

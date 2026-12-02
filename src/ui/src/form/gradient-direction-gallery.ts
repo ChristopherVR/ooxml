@@ -1,4 +1,4 @@
-import { withChartGradientDirection, type ChartGradientFill } from 'ooxml-core/chart';
+import { withChartGradientDirection, type ChartGradientFill } from 'ooxml-core/drawingml';
 import {
 	RECT_GRADIENT_DIRECTIONS,
 	rectGradientDirection,

@@ -1,4 +1,4 @@
-import { sortGradientStops } from 'ooxml-core/chart';
+import { sortGradientStops } from 'ooxml-core/drawingml';
 
 export interface GradientStopTrackOptions {
 	stops: readonly { position: number; color: string }[];

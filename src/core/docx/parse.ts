@@ -7,6 +7,7 @@ import { inspectPackageSignatures } from '../opc/signature/package';
 import { resolveDocxLimits } from './package-limits';
 import { PasswordRequiredError } from '../crypto/errors';
 import { twips } from './units';
+import type { ZipArchiveIndex } from '../opc/zip-archive';
 import type { ZipLimits } from '../opc/zip-limits';
 import type { Block, DocumentModel, DocxLoadOptions, LoadedDocument } from './model';
 import { parseSignedTwips, parseTwips } from './simple-types';
@@ -69,6 +70,8 @@ export interface PackageContext {
 	strict?: true;
 	/** The limits the package was opened under, which its saves reopen it with. */
 	zipLimits: ZipLimits;
+	/** Lazily cached ZIP central-directory index of `original` for incremental saves. */
+	archiveIndex?: ZipArchiveIndex | null;
 	sourceXml: string;
 	/** The first changed save can take the loaded DOM and its serializer. */
 	sourceDocument?: { ref: WeakRef<XmlDocument>; serialize: typeof buildXml };

@@ -1,7 +1,14 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
+import { indexZipArchive } from './zip-archive';
 import { openZip } from './zip-limits';
-import { keepCompressedMedia, writeZipBytes, writeZipText } from './zip-save';
+import {
+	generateZipIncremental,
+	keepCompressedMedia,
+	snapshotZipForIncrementalSave,
+	writeZipBytes,
+	writeZipText,
+} from './zip-save';
 
 /** The first entry's method and compressed payload, as advertised by its local header. */
 function firstPayload(bytes: Uint8Array) {
@@ -70,5 +77,52 @@ describe('save ZIP parts', () => {
 		expect(await zip.file('malformed.xml')?.async('uint8array')).toEqual(
 			new Uint8Array([0xef, 0xbf, 0xbd]),
 		);
+	});
+
+	it('copies untouched entries verbatim and emits updates, additions and deletions incrementally', async () => {
+		const media = new Uint8Array(2048).map((_, index) => (index * 17) & 0xff);
+		const baseZip = new JSZip()
+			.file('keep.xml', '<keep>' + 'a'.repeat(500) + '</keep>')
+			.file('edit.xml', '<old/>')
+			.file('drop.xml', '<drop/>')
+			.file('media/pic.png', media, { compression: 'STORE' });
+		const source = await generate(baseZip, 9);
+		const baseIndex = indexZipArchive(source)!;
+
+		const zip = await openZip(source);
+		const snapshot = snapshotZipForIncrementalSave(zip, source);
+		expect(snapshot).not.toBeNull();
+
+		zip.file('edit.xml', '<new/>');
+		zip.remove('drop.xml');
+		zip.file('added.xml', '<added/>');
+
+		const saved = await generateZipIncremental(zip, snapshot, { level: 3 });
+		const savedIndex = indexZipArchive(saved)!;
+
+		// Untouched entries preserve their exact raw compressed bytes and CRC-32 from source.
+		expect(savedIndex.entries.get('keep.xml')?.compressedData).toEqual(
+			baseIndex.entries.get('keep.xml')?.compressedData,
+		);
+		expect(savedIndex.entries.get('media/pic.png')?.compressedData).toEqual(
+			baseIndex.entries.get('media/pic.png')?.compressedData,
+		);
+		expect(savedIndex.entries.has('drop.xml')).toBe(false);
+
+		const reopened = await JSZip.loadAsync(saved, { checkCRC32: true });
+		expect(await reopened.file('edit.xml')?.async('string')).toBe('<new/>');
+		expect(await reopened.file('added.xml')?.async('string')).toBe('<added/>');
+		expect(reopened.file('drop.xml')).toBeNull();
+	});
+
+	it('falls back to JSZip when snapshot is null and writes new archives when snapshot is undefined', async () => {
+		const zip = new JSZip().file('a.xml', '<a/>');
+		const fallback = await generateZipIncremental(zip, null, { level: 3 });
+		const fresh = await generateZipIncremental(zip, undefined, { level: 3 });
+
+		for (const out of [fallback, fresh]) {
+			const reopened = await JSZip.loadAsync(out, { checkCRC32: true });
+			expect(await reopened.file('a.xml')?.async('string')).toBe('<a/>');
+		}
 	});
 });

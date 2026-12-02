@@ -14,10 +14,13 @@ Benchmark scripts are not committed; recreate them from the workloads described 
   fallback to `parseXml`): 17x faster than `@xmldom` on a 764 KB worksheet.
 - **opc**: `zip-archive.ts` (`indexZipArchive`, `inflateZipEntry`, `writeZipIncremental*`): raw
   compressed-entry passthrough, about 3x faster end to end on a 21 MB deck, 9x with a cached index.
-  Excel saves use it for unchanged carried ZIP entries (see "Wire up" below for the other formats).
+  Wired into Excel (`xlsx/write/package-writer.ts`), Word (`docx/save.ts`), PowerPoint
+  (`PptxHandlerRuntimeSavePipeline.ts`) and Visio (`visio/edit-package.ts`, which also now writes
+  compressed packages instead of `STORE`), with JSZip fallback when `indexZipArchive` returns `null`.
 - **chart / diagram / drawingml**: read-only chart parsing on the lite parser (8-10x),
   layout-definition LRU, parallel and de-duplicated SmartArt part loading (2-3x engine),
-  gradient helpers moved into `drawingml` (re-exported from `chart`).
+  gradient helpers moved into `drawingml` (re-exported from `chart`), and `ooxml-ui/controls`
+  (`src/ui/src/form/gradient-*.ts`) decoupled from `chart`.
 - **docx**: incremental layout eligibility, `definedProps`, fragment and table style
   de-duplication, paragraph and session caches, and reuse of unchanged pages across float
   convergence passes.
@@ -31,7 +34,7 @@ Benchmark scripts are not committed; recreate them from the workloads described 
 1. Load on the lite parser with lazy mutable DOM (`parse.ts`), single-pass property readers,
    skip `storyFieldResults` when no `fldChar`; target 3-5x `loadDocx`.
 2. Save: keep the mutated DOM across saves, lazy `docPr` / relationship id scans, diff-aware
-   validation, `writeZipIncremental`; target 4-8x on saves 2..N.
+   validation (`writeZipIncremental` is landed); target 4-8x on saves 2..N.
 3. PDF export: regex-free `num()`, reverse font/alpha maps, graphics-state tracking, coalesced
    text runs.
 4. Print layout UI: page diffing instead of container rebuild, cached ribbon action lookups,
@@ -51,7 +54,7 @@ Benchmark scripts are not committed; recreate them from the workloads described 
 2. `fast-xml-parser`: set `jPath: false` (about 15% of parse), then a single-pass XmlObject parser.
 3. `fingerprintSlide`: cache digests on first visit and share across slides (3-6x no-op saves).
 4. First save: reuse load-time scans for structural ids, relationships and text statistics.
-5. Replace JSZip with the shared zip archive for open and save.
+5. Replace JSZip with the shared zip archive on the open path (`writeZipIncremental` is landed on save).
 6. UI: drag preview without full stage rebuild, incremental thumbnail rail, caches for custom
    geometry clip paths, skip SmartArt subtrees in `linkedContentView`.
 7. Progressive media resolution in `loadPresentation`; lazy `.ppt`, schema, symbol font, locales.
@@ -61,26 +64,18 @@ Benchmark scripts are not committed; recreate them from the workloads described 
 1. Edit round trip (about 970 ms): warm edit worker, re-parse only changed pages, drop the
    post-save re-open, load only the edited page DOMs.
 2. Single-pass edit serializer; page-scoped, shared `indexCells`.
-3. Write edited packages compressed (currently `STORE`, 27x larger than the input).
-4. Incremental SVG patching in the canvas and a slimmer `renderText`.
-5. Read path on the lite parser; `normalizeShapes` caches; allocation-free routing helpers.
+3. Incremental SVG patching in the canvas and a slimmer `renderText`.
+4. Read path on the lite parser; `normalizeShapes` caches; allocation-free routing helpers.
 
 ### Bundles and workers
 
 1. Stop each `ooxml-core` entry inlining private copies of `chart`, `diagram`, `geometry`,
    `drawingml`, `opc`; merge the pptx editor build into the pptx build.
-2. Decouple `teams` from `xlsx`, `ooxml-ui/controls` from `chart` (now unblocked by the
-   `drawingml` move: update the four `src/ui/src/form/gradient-*.ts` imports), and the pptx
-   SmartArt layouts from the `diagram/builtin` copy.
+2. Decouple `teams` from `xlsx` and the pptx SmartArt layouts from the `diagram/builtin` copy
+   (`ooxml-ui/controls` is decoupled from `chart`).
 3. Visio workers: lazy `emf-converter` in `edit-worker.ts`, one worker script.
 4. Lower the limits in `scripts/perf/perf-budgets.json` with `node scripts/perf/perf-budgets.mjs update`
    after each win (the check fails when a limit is more than 10% above the measurement).
-
-## Wire up (shared zip archive)
-
-Switch `docx/save.ts`, the pptx save pipeline and
-`visio/edit-package.ts` to `writeZipIncremental`, falling back to JSZip when `indexZipArchive`
-returns `null` (ZIP64, encrypted, unsupported methods).
 
 ## Verification checklist before release
 

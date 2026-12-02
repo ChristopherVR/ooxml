@@ -2,7 +2,7 @@ import {
 	buildChartGradientDef,
 	chartGradientMarkup,
 	type ChartGradientFill,
-} from 'ooxml-core/chart';
+} from 'ooxml-core/drawingml';
 
 /** Shared chart paint supplies SVG thumbnails for Office gradient galleries. */
 export function gradientGalleryPreview(id: string, fill: ChartGradientFill): string {

@@ -1,4 +1,8 @@
-import { keepCompressedMedia, writeZipText } from '../../../../opc/zip-save';
+import {
+	generateZipIncremental,
+	keepCompressedMedia,
+	writeZipText,
+} from '../../../../opc/zip-save';
 import { nextRelationshipId } from '../../../../opc/relationships';
 import {
 	bindSaveEnvironment,
@@ -458,10 +462,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// writes), not the time each part was last written.
 		dateZipEntries(this.zip, saveEnvironmentOf(this.zip).zipDate);
 		const output = await archiveWithEditedPictures(this.zip, slides);
-		return await output.generateAsync({
-			type: 'uint8array',
-			compression: 'DEFLATE',
-			compressionOptions: { level: 6 },
+		return await generateZipIncremental(output, this.zipSaveSnapshot, {
+			date: saveEnvironmentOf(this.zip).zipDate,
+			level: 3,
 		});
 	}
 

@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
+import { indexZipArchive } from '../opc/zip-archive';
 import { editVsdx } from './edit';
 import { VisioPackage } from './package';
 import { fixture, shape, ns } from './test-fixtures';
@@ -81,4 +82,29 @@ describe('VSDX edit preservation', () => {
 			);
 		},
 	);
+	it('writes edited XML compressed and copies untouched DEFLATE entries verbatim', async () => {
+		const input = await fixture({
+			pages: [
+				{
+					id: '0',
+					contents: `<Shapes>${shape('1', '<Text>Old</Text>')}</Shapes>`,
+				},
+			],
+			edit(zip) {
+				zip.file('custom/unchanged.xml', `<root>${'x'.repeat(2000)}</root>`);
+			},
+		});
+		const before = indexZipArchive(input)!;
+		const output = await editVsdx(input, [edit]);
+		const after = indexZipArchive(output.bytes)!;
+
+		const editedPage = after.entries.get('visio/pages/page1.xml')!;
+		expect(editedPage.method).toBe(8);
+		expect(editedPage.compressedSize).toBeLessThan(editedPage.uncompressedSize);
+
+		const untouchedBefore = before.entries.get('custom/unchanged.xml')!;
+		const untouchedAfter = after.entries.get('custom/unchanged.xml')!;
+		expect(untouchedAfter.method).toBe(8);
+		expect(untouchedAfter.compressedData).toEqual(untouchedBefore.compressedData);
+	});
 });
