@@ -52,7 +52,7 @@ export function nestedFrameProfile(
 		),
 	);
 	if (sides.every((side) => !side)) return { leftPx: 0, rightPx: 0, bottomPx: 0 };
-	// Top and bottom edges are complete; a table may have no vertical edges (inside, or outer ones).
+	// A table may have no vertical edges. Body rows can have gaps along a horizontal stroke.
 	const solid = (side: LayoutBorder | undefined) => side?.style === 'solid' && side.widthPx > 0;
 	if (
 		!table.rows.every((row) =>
@@ -69,7 +69,9 @@ export function nestedFrameProfile(
 			row.cells.every((cell, column) =>
 				(['top', 'bottom'] as const).every(
 					(side) =>
-						mergedAway(table, rowIndex, column, side, merges) || solid(cell.borders?.[side]),
+						mergedAway(table, rowIndex, column, side, merges) ||
+						(merges && !cell.borders?.[side]) ||
+						solid(cell.borders?.[side]),
 				),
 			),
 		)
@@ -92,6 +94,12 @@ export function nestedFrameProfile(
 					!same(row.cells.at(-1)?.borders?.right, right)))
 		)
 			return undefined;
+		const edge = (side: 'top' | 'bottom') =>
+			row.cells.find(
+				(cell, at) => cell.borders?.[side] && !mergedAway(table, index, at, side, merges),
+			)?.borders?.[side];
+		const top = edge('top');
+		const bottom = edge('bottom');
 		for (const [column, cell] of row.cells.entries()) {
 			const sourceWidth =
 				cell.widthPx ?? (tableWidthPx === undefined ? undefined : tableWidthPx / row.cells.length);
@@ -105,12 +113,9 @@ export function nestedFrameProfile(
 
 			const topAway = mergedAway(table, index, column, 'top', merges);
 			const bottomAway = mergedAway(table, index, column, 'bottom', merges);
-			// Each row's edges are compared with those of its first cell that still has them.
-			const reference = (side: 'top' | 'bottom') =>
-				row.cells.find((_, at) => !mergedAway(table, index, at, side, merges))?.borders?.[side];
 			if (
-				(!topAway && !equal(cell.borders?.top, reference('top'))) ||
-				(!bottomAway && !equal(cell.borders?.bottom, reference('bottom')))
+				(!topAway && cell.borders?.top && !equal(cell.borders.top, top)) ||
+				(!bottomAway && cell.borders?.bottom && !equal(cell.borders.bottom, bottom))
 			)
 				return undefined;
 			if (column && !same(row.cells[column - 1]?.borders?.right, cell.borders?.left))
@@ -135,6 +140,9 @@ export function nestedFrameProfile(
 	return {
 		leftPx: left?.widthPx ?? 0,
 		rightPx: right?.widthPx ?? 0,
-		bottomPx: table.rows.at(-1)!.cells[0]!.borders!.bottom!.widthPx,
+		bottomPx: Math.max(
+			0,
+			...table.rows.at(-1)!.cells.map((cell) => cell.borders?.bottom?.widthPx ?? 0),
+		),
 	};
 }

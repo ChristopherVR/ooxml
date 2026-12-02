@@ -3,6 +3,7 @@ import { gluedCarry, tokenPosition, type BreakToken, type TokenPosition } from '
 import { findHyphenSplit, lineUsedWidthPx } from './hyphenate-line';
 import { fittingWordPrefix } from './word-overflow';
 import { paragraphShadowInsets } from './paragraph-shadow';
+import { PARAGRAPH_BORDER_SIDE_INSET_PX, paragraphBorderIndents } from './adapt-paragraph-box';
 import type { LayoutFragment, LayoutLine, LayoutParagraphFrame } from './result';
 import type { LayoutObject, LayoutParagraph } from './input';
 import { NO_TWIPS, ptToPx, twipsToPx } from './units';
@@ -953,13 +954,15 @@ function measureParagraph(
 		line.yPx = y;
 		y += line.heightPx;
 	}
-	const hanging = borders ? Math.min(0, firstLineExtraPx) : 0;
-	const rtl = paragraph.direction === 'rtl';
+	const frameIndents = borders ? paragraphBorderIndents(paragraph) : { leftPx, rightPx };
+	const sideInset = borders ? PARAGRAPH_BORDER_SIDE_INSET_PX : 0;
+	const frameLeft = frameIndents.leftPx - extent('left') - sideInset;
+	const frameRight = frameIndents.rightPx - extent('right') - sideInset;
 	const frame =
 		borders || paragraph.shading
 			? {
-					leftPx: leftPx - extent('left') + (rtl ? 0 : hanging),
-					widthPx: bodyWidth + extent('left') + extent('right') - hanging,
+					leftPx: frameLeft,
+					widthPx: bodyWidth + (leftPx - frameLeft) + (rightPx - frameRight),
 					...(borders ? { borders } : {}),
 					...(shadow.topPx ? { shadowTopPx: shadow.topPx } : {}),
 					...(shadow.bottomPx ? { shadowBottomPx: shadow.bottomPx } : {}),

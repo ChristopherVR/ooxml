@@ -279,6 +279,14 @@ export function adaptTable(
 					// An exact-height cell starts its first paragraph without automatic space above it.
 					const suppressAutoBefore = layout.heightRule === 'exact' && first?.id === paragraph.id;
 					const laidOut = adaptParagraph(paragraph, undefined, tableStyle, suppressAutoBefore);
+					// Word ignores explicit page-break runs inside cells. Keep their source offsets.
+					if (laidOut.runs.some((run) => run.breakAfter === 'page')) {
+						laidOut.runs = laidOut.runs.map((run) => {
+							if (run.breakAfter !== 'page') return run;
+							const { breakAfter: _ignored, ...text } = run;
+							return text;
+						});
+					}
 					const adapted = withAutoTextColor(laidOut, laidOut.shading ?? fill);
 					return cell.hideMark && last?.id === paragraph.id
 						? { ...adapted, hideCellEndMark: true }

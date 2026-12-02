@@ -14,7 +14,11 @@ export function layoutBorderedRow(
 	physicalFragments?: boolean,
 ): RowLayout {
 	const reserved =
-		profile !== undefined && (profile.leftPx > 0 || profile.rightPx > 0 || profile.bottomPx > 0);
+		profile !== undefined &&
+		(profile.leftPx > 0 ||
+			profile.rightPx > 0 ||
+			profile.bottomPx > 0 ||
+			row.cells.some((cell) => cell.borders?.top || cell.borders?.bottom));
 	const layout = layoutRow(
 		row,
 		width,

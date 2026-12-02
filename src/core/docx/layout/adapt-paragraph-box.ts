@@ -7,6 +7,8 @@ import type {
 	LayoutParagraphBorder,
 	LayoutParagraphBorders,
 } from './input';
+import { resolveIndents } from './paragraph-tokens';
+import { pxToTwips } from './units';
 
 const pointsToPx = (points: number) => (points * 96) / 72;
 
@@ -63,6 +65,18 @@ export function paragraphBorderBands(line: Pick<LayoutParagraphBorder, 'compound
 	return bands;
 }
 
+/** The border includes a first line that hangs outside the body text. */
+export function paragraphBorderIndents(paragraph: LayoutParagraph) {
+	const { leftPx, rightPx, firstLineExtraPx } = resolveIndents(paragraph);
+	const hanging = Math.min(0, firstLineExtraPx);
+	return paragraph.direction === 'rtl'
+		? { leftPx, rightPx: rightPx + hanging }
+		: { leftPx: leftPx + hanging, rightPx };
+}
+
+/** Word draws both ends of a paragraph border about 1.4 pt beyond its text box (#641). */
+export const PARAGRAPH_BORDER_SIDE_INSET_PX = pointsToPx(1.44);
+
 /** Paragraph borders and shading from resolved formatting. */
 export function paragraphBox(
 	formatting: ParagraphFormatting,
@@ -109,15 +123,15 @@ export function groupParagraphBorders(
 	const keys = blocks.map((block) => {
 		if (block.kind !== 'paragraph') return undefined;
 		const line = between.get(block);
-		// Consecutive paragraphs share a border box only when borders and left/right indents match (#584).
-		return block.borders || line
-			? JSON.stringify([
-					block.borders ?? {},
-					line ?? null,
-					block.indentLeftTwips ?? block.indentStartTwips ?? 0,
-					block.indentRightTwips ?? block.indentEndTwips ?? 0,
-				])
-			: undefined;
+		if (!block.borders && !line) return undefined;
+		// Compare the drawn edges, in whole twips, including any hanging first line (#584, #652).
+		const { leftPx, rightPx } = paragraphBorderIndents(block);
+		return JSON.stringify([
+			block.borders ?? {},
+			line ?? null,
+			pxToTwips(leftPx),
+			pxToTwips(rightPx),
+		]);
 	});
 	blocks.forEach((block, index) => {
 		if (block.kind !== 'paragraph' || keys[index] === undefined) return;
