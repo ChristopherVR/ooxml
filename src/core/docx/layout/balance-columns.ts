@@ -4,7 +4,13 @@ import type { LayoutBlock } from './input';
 /** Only layouts whose trial flow can preserve every indivisible unit are balanced. */
 export function canBalanceBlock(block: LayoutBlock): boolean {
 	if (block.kind === 'paragraph')
-		return !block.floats?.length && !block.textFrame && !block.runs.some((run) => run.breakAfter);
+		// A column break can advance within the band. Trials that run out of columns fail the
+		// page-count check, so the break never ends up on an extra page just to balance the band.
+		return (
+			!block.floats?.length &&
+			!block.textFrame &&
+			!block.runs.some((run) => run.breakAfter === 'page')
+		);
 	return (
 		block.rows.length > 0 &&
 		block.rows.every((row) =>
