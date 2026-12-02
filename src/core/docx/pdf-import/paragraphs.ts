@@ -48,6 +48,10 @@ export interface ParagraphBlock {
 	anchoredPictures?: import('./package').PictureBlock[];
 	/** Box border drawn around this paragraph (`w:pBdr`), converted from a surrounding frame (#575). */
 	border?: { color: string; sizePt: number };
+	/** Paragraph background shading (`w:shd`, `#rrggbb`), converted from a backing rectangle (#609). */
+	shading?: string;
+	/** Start this paragraph on a new page (`w:pageBreakBefore`, #608). */
+	pageBreakBefore?: boolean;
 }
 
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
@@ -190,8 +194,7 @@ export function buildParagraphs(
 		const rest = group.length > 1 ? group.slice(1) : group;
 		const restLeft = Math.min(...rest.map((line) => line.left));
 		const indentLeft = align === 'left' || align === 'both' ? Math.max(0, restLeft - area.left) : 0;
-		const firstLine =
-			align === 'left' || align === 'both' ? first.left - area.left - indentLeft : 0;
+		const firstLine = align === 'left' || align === 'both' ? first.left - restLeft : 0;
 		const gaps = group.slice(1).map((line, index) => line.baseline - group[index]!.baseline);
 		const meanGap = gaps.length ? gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length : 0;
 		const size = Math.max(...group.map((line) => line.size));

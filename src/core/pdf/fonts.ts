@@ -1,11 +1,12 @@
 /**
  * PDF fonts as the text reader needs them (ISO 32000-1 section 9.6 to 9.10): how a string splits
  * into character codes, each code's Unicode text and advance width, and what the font is called
- * (family, bold, italic). Font programs themselves are never read.
+ * (family, bold, italic). Embedded font programs are only inspected for their `name` table.
  */
 import { PdfCMap } from './cmap';
 import type { PdfDocument } from './document';
 import { baseEncodingChar, glyphNameToUnicode, type BaseEncoding } from './encodings';
+import { readSfntNames, type SfntNames } from './sfnt-name';
 import { standardWidth } from './standard-metrics';
 import {
 	decodeTextString,
@@ -42,29 +43,60 @@ const KNOWN_FAMILIES: Record<string, string> = {
 	arialmt: 'Arial',
 	arial: 'Arial',
 	timesnewromanpsmt: 'Times New Roman',
+	timesnewromanps: 'Times New Roman',
 	timesnewroman: 'Times New Roman',
 	'times-roman': 'Times New Roman',
 	times: 'Times New Roman',
 	helvetica: 'Arial',
 	couriernewpsmt: 'Courier New',
+	couriernewps: 'Courier New',
 	couriernew: 'Courier New',
 	courier: 'Courier New',
 	symbolmt: 'Symbol',
 	cambriamath: 'Cambria Math',
+	ocraextended: 'OCR A Extended',
+	'ms-gothic': 'MS Gothic',
+	'ms-pgothic': 'MS PGothic',
+	'ms-mincho': 'MS Mincho',
+	'ms-pmincho': 'MS PMincho',
+	'ms-uigothic': 'MS UI Gothic',
 };
+
+const FAMILY_MODIFIER =
+	/^(ExtraLight|UltraLight|SemiLight|Light|Thin|Medium|SemiBold|Semibold|DemiBold|Demibold|Demi|ExtraBold|UltraBold|Black|Heavy|Condensed|Narrow|Extended)(?:Italic|Oblique|MT|PS)*$/i;
+
+const GDI_SUBFAMILY =
+	/^(regular|normal|book|roman|plain|standard|bold|italic|oblique|bold\s*(?:italic|oblique))$/i;
+
+const WEIGHT_IN_FAMILY =
+	/\b(extralight|ultralight|semilight|light|thin|medium|semibold|demibold|demi|extrabold|ultrabold|black|heavy)\b/i;
+
+function splitCamel(raw: string): string {
+	return raw
+		.replace(/([a-z])([A-Z])/g, '$1 $2')
+		.replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+		.replace(/([a-zA-Z])(\d)/g, '$1 $2')
+		.trim();
+}
 
 /** A family name from a PostScript name: `TimesNewRomanPS-BoldItalicMT` gives `Times New Roman`. */
 export function familyName(name: string): string {
-	const base = name.replace(/^[A-Z]{6}\+/, '').split(/[-,]/)[0]!;
-	const known = KNOWN_FAMILIES[base.toLowerCase()];
-	if (known) return known;
-	const cleaned = base.replace(/(PS)?MT$/, '').replace(/PS$/, '');
-	return (
-		cleaned
-			.replace(/([a-z])([A-Z])/g, '$1 $2')
-			.replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
-			.trim() || 'Calibri'
-	);
+	const stripped = name.replace(/^[A-Z]{6}\+/, '');
+	const fullKnown = KNOWN_FAMILIES[stripped.toLowerCase()];
+	if (fullKnown) return fullKnown;
+	const [head = '', ...rest] = stripped.split(/[-,]/);
+	const suffix = rest.join('-');
+	const modifier = FAMILY_MODIFIER.exec(suffix)?.[1];
+	const base = KNOWN_FAMILIES[head.toLowerCase()] ?? splitCamel(head.replace(/PS$/, ''));
+	if (!base) return 'Calibri';
+	return modifier ? `${base} ${splitCamel(modifier)}` : base;
+}
+
+function sanitizeEmbeddedFamily(raw: string | undefined): string | undefined {
+	if (!raw) return undefined;
+	const cleaned = raw.replace(/^[A-Z]{6}\+/, '').trim();
+	if (!cleaned || /^unknown$/i.test(cleaned) || /^T\d+$/.test(cleaned)) return undefined;
+	return cleaned;
 }
 
 export class PdfFont {
@@ -110,16 +142,40 @@ export class PdfFont {
 		const declaredFamily = decodeTextString(
 			await document.resolve(descriptor?.get('FontFamily')),
 		)?.trim();
+		let embeddedNames: SfntNames | undefined;
+		if (descriptor) {
+			const fontFile =
+				(await document.resolve(descriptor.get('FontFile2'))) ??
+				(await document.resolve(descriptor.get('FontFile3')));
+			if (fontFile instanceof PdfStream) {
+				try {
+					embeddedNames = readSfntNames(await document.streamBytes(fontFile));
+				} catch {
+					embeddedNames = undefined;
+				}
+			}
+		}
+		const embeddedFamily = sanitizeEmbeddedFamily(embeddedNames?.family);
+		const family = embeddedFamily || declaredFamily || familyName(name);
 		const lower = name.toLowerCase();
+		const subfamily = embeddedNames?.subfamily;
+		const hasGdiSubfamily = !!subfamily && GDI_SUBFAMILY.test(subfamily);
+		const familyHasWeight = WEIGHT_IN_FAMILY.test(family);
+		const bold = hasGdiSubfamily
+			? /\bbold\b/i.test(subfamily)
+			: familyHasWeight
+				? /(?:^|[-,])bold(?:italic|oblique|mt|ps)?$/i.test(name)
+				: /bold|black|heavy|semibold|demi/.test(lower) ||
+					(isNumber(weight) && weight >= 600) ||
+					(flags & 0x40000) !== 0;
+		const italic = hasGdiSubfamily
+			? /\b(?:italic|oblique)\b/i.test(subfamily)
+			: /italic|oblique/.test(lower) || (isNumber(angle) && angle !== 0) || (flags & 0x40) !== 0;
 		const info: PdfFontInfo = {
 			name,
-			family: declaredFamily || familyName(name),
-			bold:
-				/bold|black|heavy|semibold|demi/.test(lower) ||
-				(isNumber(weight) && weight >= 600) ||
-				(flags & 0x40000) !== 0,
-			italic:
-				/italic|oblique/.test(lower) || (isNumber(angle) && angle !== 0) || (flags & 0x40) !== 0,
+			family,
+			bold,
+			italic,
 			serif: (flags & 2) !== 0 || /times|serif|georgia|garamond|cambria|book/.test(lower),
 			monospace: (flags & 1) !== 0 || /courier|mono|consolas/.test(lower),
 		};

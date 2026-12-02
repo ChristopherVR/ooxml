@@ -286,6 +286,18 @@ export function attachDrawingText(
 				w > pageWidth * 0.55
 			)
 				continue;
+			// A wide solid-filled unstroked rectangle is paragraph shading (`w:shd`), not a text box (#609).
+			if (
+				piece.fill &&
+				!piece.stroke &&
+				!piece.gradient &&
+				!piece.patternFill &&
+				piece.geometry.kind === 'rect' &&
+				!/^#f{6}$/i.test(piece.fill) &&
+				pageWidth > 0 &&
+				w > pageWidth * 0.5
+			)
+				continue;
 			candidates.push(piece);
 		}
 	}

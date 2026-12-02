@@ -40,6 +40,8 @@ export interface PictureBlock {
 	alt?: string;
 	/** Page-anchored placement (`wp:anchor`, relativeFrom="page") instead of inline. */
 	anchor?: { x: number; y: number; behindDoc?: boolean };
+	/** Start this picture on a new page (`w:pageBreakBefore`, #608). */
+	pageBreakBefore?: boolean;
 }
 
 export interface SectionLayout {
@@ -275,6 +277,14 @@ export class Writer {
 					return `<w:pBdr>${side('w:top', 1)}${side('w:left', 4)}${side('w:bottom', 1)}${side('w:right', 4)}</w:pBdr>`;
 				})()
 			: '';
+		const pageBreak = block.pageBreakBefore ? '<w:pageBreakBefore/>' : '';
+		const shd = block.shading
+			? el('w:shd', {
+					'w:val': 'clear',
+					'w:color': 'auto',
+					'w:fill': block.shading.replace('#', '').toUpperCase(),
+				})
+			: '';
 		const marks = bookmarkXml(block.bookmarks, this.#bookmarks);
 		const floats = (block.floats ?? [])
 			.map((float) =>
@@ -291,7 +301,7 @@ export class Writer {
 		const anchoredPics = (block.anchoredPictures ?? [])
 			.map((pic) => this.anchoredPictureRun(pic, part))
 			.join('');
-		return `<w:p><w:pPr>${style}${numbering}${pBdr}${tabs}${spacing}${indent}${jc}${sectPr}</w:pPr>${marks.start}${anchoredPics}${drawings}${floats}${extra.lead ?? ''}${this.runs(block.fragments, part, fields)}${marks.end}</w:p>`;
+		return `<w:p><w:pPr>${style}${pageBreak}${numbering}${pBdr}${shd}${tabs}${spacing}${indent}${jc}${sectPr}</w:pPr>${marks.start}${anchoredPics}${drawings}${floats}${extra.lead ?? ''}${this.runs(block.fragments, part, fields)}${marks.end}</w:p>`;
 	}
 
 	anchoredPictureRun(block: PictureBlock, part: Part): string {
@@ -325,9 +335,10 @@ export class Writer {
 		const cx = Math.max(1, Math.round(block.width * 12700));
 		const cy = Math.max(1, Math.round(block.height * 12700));
 		const docPr = ++this.#drawing;
+		const pageBreak = block.pageBreakBefore ? '<w:pageBreakBefore/>' : '';
 		const jc = block.align === 'left' ? '' : el('w:jc', { 'w:val': block.align });
 		return (
-			`<w:p><w:pPr>${el('w:spacing', { 'w:before': block.spaceBefore ? twips(block.spaceBefore) : undefined, 'w:after': 0 })}${jc}${sectPr}</w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/>` +
+			`<w:p><w:pPr>${pageBreak}${el('w:spacing', { 'w:before': block.spaceBefore ? twips(block.spaceBefore) : undefined, 'w:after': 0 })}${jc}${sectPr}</w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/>` +
 			`<wp:docPr id="${docPr}" name="Picture ${docPr}"${block.alt ? ` descr="${esc(block.alt)}"` : ''}/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>` +
 			`<a:graphic><a:graphicData uri="${PIC_URI}"><pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="Picture ${docPr}"/><pic:cNvPicPr/></pic:nvPicPr>` +
 			`<pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +

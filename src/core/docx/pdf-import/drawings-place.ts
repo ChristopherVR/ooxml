@@ -148,8 +148,28 @@ function boxBorderOf(drawing: VectorDrawing): { color: string; sizePt: number } 
 	return { color, sizePt };
 }
 
-/** Converts page-anchored box frames around a single body paragraph into `w:pBdr` (#575). */
-function applyParagraphBorders(
+/** Recognises a solid-filled, unstroked rectangle backing a paragraph (`w:shd`, #609). */
+function shadingFillOf(drawing: VectorDrawing): string | undefined {
+	if (drawing.pieces.length !== 1 || drawing.width < 20 || drawing.height < 8) return undefined;
+	const piece = drawing.pieces[0]!;
+	if (
+		piece.geometry.kind !== 'rect' ||
+		!piece.fill ||
+		piece.stroke ||
+		piece.gradient ||
+		piece.patternFill ||
+		piece.textLines?.length ||
+		/^#f{6}$/i.test(piece.fill)
+	)
+		return undefined;
+	return piece.fill;
+}
+
+/**
+ * Converts page-anchored box frames around a single body paragraph into `w:pBdr` (#575) and
+ * filled backing rectangles into `w:shd` (#609).
+ */
+function applyParagraphDecorations(
 	pageIndex: number,
 	entry: PreparedPageDrawings,
 	blocks: FlowItem[],
@@ -166,7 +186,8 @@ function applyParagraphBorders(
 	const kept: VectorDrawing[] = [];
 	for (const drawing of entry.drawings) {
 		const border = boxBorderOf(drawing);
-		if (!border) {
+		const shading = border ? undefined : shadingFillOf(drawing);
+		if (!border && !shading) {
 			kept.push(drawing);
 			continue;
 		}
@@ -206,7 +227,8 @@ function applyParagraphBorders(
 			kept.push(drawing);
 			continue;
 		}
-		para.border = border;
+		if (border) para.border = border;
+		if (shading) para.shading = shading;
 		entry.pieces = Math.max(0, entry.pieces - drawing.pieces.length);
 	}
 	entry.drawings = kept;
@@ -236,7 +258,7 @@ export function placeDrawings(
 				);
 				return { ...pageDrawings(page.index, source), leftOut: source.leftOut };
 			})();
-		applyParagraphBorders(page.index, entry, blocks);
+		applyParagraphDecorations(page.index, entry, blocks);
 		attachDrawings(blocks, sections, entry.drawings, bodySize);
 		if (entry.pieces) {
 			const hasShapeText = entry.drawings.some((d) =>

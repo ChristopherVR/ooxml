@@ -41,11 +41,22 @@ export interface ImportPdfOptions {
 export const PDF_IMPORT_NOTICE =
 	'This document was converted from a PDF. It may not look exactly like the original, especially if the PDF had many pictures or tables. Saving writes a Word document; the PDF itself is unchanged.';
 
-const median = (values: number[], fallback: number) => {
-	if (!values.length) return fallback;
-	const sorted = [...values].sort((a, b) => a - b);
-	return sorted[Math.floor(sorted.length / 2)]!;
-};
+function weightedQuantile(
+	entries: readonly [number, number][],
+	quantile: number,
+	fallback: number,
+): number {
+	const valid = entries.filter(([, weight]) => weight > 0).sort((a, b) => a[0] - b[0]);
+	if (!valid.length) return fallback;
+	const total = valid.reduce((sum, [, weight]) => sum + weight, 0);
+	const target = total * quantile;
+	let acc = 0;
+	for (const [value, weight] of valid) {
+		acc += weight;
+		if (acc >= target) return value;
+	}
+	return valid[valid.length - 1]![0];
+}
 
 function weightedMode<T>(entries: [T, number][], fallback: T): T {
 	const weights = new Map<T, number>();
@@ -286,15 +297,21 @@ export async function convertPdf(
 	const storyRights = repeated
 		.flatMap((story) => story.lines.map((line) => line.right))
 		.filter((r) => r <= pageWidth0 - 18);
-	const bodyRight = median(
-		extents.map((boxes) => Math.max(...boxes.map((box) => box.right))),
+	const pageLefts = extents.map((boxes): [number, number] => [
+		Math.min(...boxes.map((box) => box.left)),
+		boxes.length,
+	]);
+	const plausibleLefts = pageLefts.filter(([left]) => left <= pageWidth0 / 3);
+	const bodyRight = weightedQuantile(
+		extents.map((boxes): [number, number] => [
+			Math.max(...boxes.map((box) => box.right)),
+			boxes.length,
+		]),
+		0.75,
 		540,
 	);
 	const area: TextArea = {
-		left: median(
-			extents.map((boxes) => Math.min(...boxes.map((box) => box.left))),
-			72,
-		),
+		left: weightedQuantile(plausibleLefts.length ? plausibleLefts : pageLefts, 0.25, 72),
 		right: Math.max(bodyRight, ...storyRights),
 	};
 	const { blocks, sections } = assemble(pages, area, bodySize, repeated);

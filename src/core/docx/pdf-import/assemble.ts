@@ -72,6 +72,40 @@ function withLayout(section: SectionLayout, layout: ColumnLayout | undefined): S
 	return layout ? { ...rest, columns: layout } : rest;
 }
 
+function pageContentBottom(page: AssemblePage): number {
+	return Math.max(
+		0,
+		...page.lines.map((line) => line.bottom),
+		...(page.tables ?? []).map((table) => table.bottom),
+		...page.pictures.map((pic) => pic.top + pic.height),
+		page.notesBottom ?? 0,
+	);
+}
+
+/**
+ * Whether `prevPage` stopped well above the bottom of the text area while `first` starts near the
+ * top of the next page and would easily have fitted on `prevPage` (#608).
+ */
+function pageEndedEarly(
+	prevPage: AssemblePage,
+	first: FlowItem,
+	section: SectionLayout,
+	bodySize: number,
+): boolean {
+	const prevBottom = pageContentBottom(prevPage);
+	if (prevBottom <= 0) return false;
+	const expectedBottom = prevPage.height - Math.min(section.margins.bottom, section.margins.top);
+	const textHeight = expectedBottom - section.margins.top;
+	if (textHeight <= 0) return false;
+	const remaining = expectedBottom - prevBottom;
+	if (itemTop(first) > section.margins.top + textHeight * 0.25) return false;
+	const needed =
+		first.kind === 'picture'
+			? first.height
+			: Math.min(itemBottom(first) - itemTop(first), 4 * bodySize);
+	return remaining > Math.max(textHeight * 0.18, 6 * bodySize) && remaining > needed + 2 * bodySize;
+}
+
 export function assemble(
 	pages: AssemblePage[],
 	area: TextArea,
@@ -107,11 +141,19 @@ export function assemble(
 			const gap = Math.max(0, itemTop(item) - itemBottom(previous) - 2);
 			item.spaceBefore = gap < 2 ? 0 : gap;
 		});
-		// A paragraph or a table cut by the page break goes on as one.
+		// A paragraph or a table cut by the page break goes on as one, unless the previous page ended early.
 		const last = blocks[blocks.length - 1];
 		const first = items[0];
+		const prevPage = index > 0 ? pages[index - 1] : undefined;
+		const sameSize = !!prevPage && sizeOf(prevPage) === sizeOf(page);
+		const activeSection = sections[sections.length - 1];
+		const endedEarly =
+			sameSize &&
+			!!first &&
+			!!activeSection &&
+			pageEndedEarly(prevPage, first, activeSection, bodySize);
 		const sameLayout = layoutKey(currentLayout) === layoutKey(layouts[0]);
-		if (last && first && sameLayout) {
+		if (last && first && sameLayout && !endedEarly) {
 			let joined = false;
 			if (
 				last.kind === 'paragraph' &&
@@ -131,6 +173,12 @@ export function assemble(
 			if (joined) {
 				items.shift();
 				layouts.shift();
+			}
+		} else if (endedEarly && first) {
+			if (first.kind === 'paragraph' || first.kind === 'picture') first.pageBreakBefore = true;
+			else {
+				const cellPara = first.cells[0]?.blocks[0];
+				if (cellPara) cellPara.pageBreakBefore = true;
 			}
 		}
 		if (index === 0 || sizeOf(pages[index - 1]!) !== sizeOf(page)) {
