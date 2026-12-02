@@ -3,6 +3,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.9.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.9.1) - 2026-12-02
+
+### Bug Fixes
+
+- **docx:** Preserve PDF pagination and embedded pictures ([77bfab0](https://github.com/ChristopherVR/ooxml/commit/77bfab0c7a54f7bf6a43b6607965d27db8ca2097))
+
 ## [2.9.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.9.0) - 2026-12-02
 
 ### Features
