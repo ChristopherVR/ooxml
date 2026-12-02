@@ -236,12 +236,20 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P1** Headless PDF preserves manual breaks on an automatic-fit axis and lets text flow
       into empty neighbouring cells. Same-font Excel comparisons matched page breaks and
       searchable text with print areas, repeated titles, headers and footers (#487).
+- [x] **P2** The [Excel workbook and PDF corpus](xlsx-public-corpus.md) measures round-trip preservation
+      and native PDF output across Excel and Calc fixtures. It caught an unset print scale that
+      blocked export, hidden shapes that extended pagination and blank font-formatted cells that
+      added empty print pages.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
-      pictures, some cell decorations and some drawing effects. Excel printer-dependent
+      pictures, form controls, some cell decorations and some drawing effects. Excel printer-dependent
       pagination and right-to-left layout still need parity tests.
 
 ### File format and preservation
 
+- [ ] **P1** The Calc corpus workbook `universal-content-strict.xlsx` opens in Excel and Calc. The
+      shared XLSX reader rejects its Strict SpreadsheetML markup before loading the worksheets.
+- [ ] **P2** Calc prints four pages from `pivottable_tabular_mode.xlsx` and three after a core
+      load and save. The worksheet and cell comparison reports no differences for this case.
 - [ ] **P2** Linked pictures (`a:blip r:link` to a web address) are not drawn: Excel downloads
       them on open, the Excel packages never do
       ([powerpoint-external-content.md](powerpoint-external-content.md), observed 2026-11-19).

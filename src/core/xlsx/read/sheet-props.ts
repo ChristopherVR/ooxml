@@ -218,9 +218,10 @@ export function readPageSetup(
 		if (orientation && ORIENTATIONS.has(orientation))
 			page.orientation = orientation as 'portrait' | 'landscape';
 		const paper = numAttr(setup, 'paperSize');
-		if (paper !== undefined) page.paperSize = paper;
+		if (paper !== undefined && paper !== 0) page.paperSize = paper;
 		const scale = numAttr(setup, 'scale');
-		if (scale !== undefined) page.scale = scale;
+		// Excel uses the default paper and zoom when these attributes are zero.
+		if (scale !== undefined && scale !== 0) page.scale = scale;
 	}
 	if (fitToPage) {
 		page.fitToWidth = numAttr(setup, 'fitToWidth') ?? 1;

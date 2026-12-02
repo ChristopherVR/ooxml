@@ -1,25 +1,21 @@
 """Compare Word reference PDFs with this checkout and optionally gate regressions."""
 
 import argparse
-from itertools import zip_longest
 import hashlib
 import json
 from pathlib import Path
 from shutil import which
 import subprocess
 import sys
-import unicodedata
 
 import fitz
-from PIL import Image, ImageChops, ImageFilter
 from PIL import __version__ as pillow_version
 
 from manifest import DEFAULT_MANIFEST, docs
 
 HERE = Path(__file__).resolve().parent
-DPI = 96
-PIXEL_TOLERANCE = 24
-MAX_RASTER_PIXELS = 20_000_000
+sys.path.insert(0, str(HERE.parent / "corpus"))
+from pdf_metrics import DPI, PIXEL_TOLERANCE, compare_pdfs
 
 # These manifests differ only by removing the expected load error for tdf116410.
 STRICT_REJECTED_MANIFEST = "e4e12d770313bb3df3b5d7c2b4cadfa98af2786bdc4c54a9802ff14e59debb5b"
@@ -38,73 +34,10 @@ def baseline_recoveries(prior, fingerprint):
     raise ValueError("The baseline uses a different corpus manifest.")
 
 
-def text_lines(page):
-    lines = (
-        unicodedata.normalize("NFC", "".join(span["text"] for span in line["spans"])).split()
-        for block in page.get_text("dict", sort=True, flags=fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES)["blocks"]
-        if block["type"] == 0
-        for line in block["lines"]
-    )
-    return [words for words in lines if words]
-
-
-def image(page):
-    if page.rect.width * page.rect.height * (DPI / 72) ** 2 > MAX_RASTER_PIXELS:
-        raise ValueError("A page exceeds the pixel comparison budget.")
-    raster = page.get_pixmap(dpi=DPI, colorspace=fitz.csRGB)
-    return Image.frombytes("RGB", (raster.width, raster.height), raster.samples)
-
-
-def different_pixels(left, right):
-    size = (max(left.width, right.width), max(left.height, right.height))
-    if size[0] * size[1] > MAX_RASTER_PIXELS:
-        raise ValueError("A comparison canvas exceeds the pixel comparison budget.")
-    if left.size != right.size:
-        expanded = []
-        for page in (left, right):
-            canvas = Image.new("RGB", size, "white")
-            canvas.paste(page, (0, 0))
-            expanded.append(canvas)
-        left, right = expanded
-    mask = Image.new("L", size)
-    for reference, candidate in zip(left.split(), right.split()):
-        for source, target in ((reference, candidate), (candidate, reference)):
-            below = ImageChops.subtract(target.filter(ImageFilter.MinFilter(3)), source)
-            above = ImageChops.subtract(source, target.filter(ImageFilter.MaxFilter(3)))
-            mask = ImageChops.lighter(mask, ImageChops.lighter(below, above))
-    return (size[0] * size[1] - sum(mask.histogram()[: PIXEL_TOLERANCE + 1]), size[0] * size[1])
-
-
 def compare(reference, candidate):
-    with fitz.open(reference) as word, fitz.open(candidate) as ours:
-        if not word.is_pdf or not ours.is_pdf or not word.page_count or not ours.page_count:
-            raise ValueError("The reference and candidate must be PDFs with pages.")
-        pages = []
-        for word_page, ours_page in zip(word, ours):
-            same_size = (
-                abs(word_page.rect.width - ours_page.rect.width) <= 0.1
-                and abs(word_page.rect.height - ours_page.rect.height) <= 0.1
-            )
-            changed, pixels = different_pixels(image(word_page), image(ours_page))
-            word_lines, output_lines = text_lines(word_page), text_lines(ours_page)
-            different_lines = sum(left != right for left, right in zip_longest(word_lines, output_lines))
-            pages.append({
-                "sameSize": same_size,
-                "sameLines": different_lines == 0,
-                "differentLines": different_lines,
-                "differentPixels": changed,
-                "pixels": pixels,
-                "pixelDifference": round(changed / pixels, 6),
-            })
-        same_count = word.page_count == ours.page_count
-        return {
-            "wordPages": word.page_count,
-            "outputPages": ours.page_count,
-            "samePageCount": same_count,
-            "sameLines": same_count and all(page["sameLines"] for page in pages),
-            "pixelDifference": round(sum(page["differentPixels"] for page in pages) / sum(page["pixels"] for page in pages), 6),
-            "pages": pages,
-        }
+    result = compare_pdfs(reference, candidate)
+    result["wordPages"] = result.pop("referencePages")
+    return result
 
 
 def regressions(previous, current, tolerance, recoveries=None):

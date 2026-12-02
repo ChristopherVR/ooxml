@@ -42,6 +42,7 @@ export async function prepareDrawings(
 	const results: WorksheetDrawing[] = [];
 	for (const drawing of sheet.drawings) {
 		if ('hidden' in drawing && drawing.hidden) continue;
+		if (drawing.kind === 'unsupported' && drawing.shape?.hidden) continue;
 		const box = anchorToPixelBox(sheet, drawing.anchor, metrics);
 		if (!(box.w > 0 && box.h > 0) || !Number.isFinite(box.x + box.y + box.w + box.h)) continue;
 		if (drawing.kind === 'image') {

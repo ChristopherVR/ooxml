@@ -1,6 +1,6 @@
 import { normalizeRange, type CellRange } from '../address';
-import { usedRange } from '../cells';
 import type { Workbook } from '../model';
+import { styleAt } from '../styles';
 import { createGridMetrics } from './metrics';
 import { sheetPageBreaks } from './print-breaks';
 import { printRepeat } from './print-repeat';
@@ -44,25 +44,45 @@ export interface PrintLayout {
 	warnings: string[];
 }
 
-/** Single rectangular print area, else the used range expanded to cover anchored merges. */
+/** Single rectangular print area, else the stored range through the last printable cell or merge. */
 export function printRange(workbook: Workbook, sheetIndex: number): CellRange | undefined {
 	const sheet = workbook.sheets[sheetIndex];
 	if (!sheet) return undefined;
 	if (sheet.pageSetup?.printArea) return normalizeRange(sheet.pageSetup.printArea);
-	const used = usedRange(sheet);
-	if (!used) return undefined;
-	const end = { ...used.end };
+	const start = { row: Infinity, col: Infinity };
+	const end = { row: -1, col: -1 };
+	for (const [row, cells] of sheet.rows) {
+		for (const [col, cell] of cells) {
+			start.row = Math.min(row, start.row);
+			start.col = Math.min(col, start.col);
+			if (cell.value === null && cell.formula === undefined) {
+				const { fill, border } = styleAt(workbook, cell.styleId);
+				const hasFill = fill && (fill.type === 'gradient' || fill.pattern !== 'none');
+				const hasBorder =
+					border &&
+					(border.top ||
+						border.left ||
+						border.bottom ||
+						border.right ||
+						(border.diagonal && (border.diagonalUp || border.diagonalDown)));
+				if (!hasFill && !hasBorder) continue;
+			}
+			end.row = Math.max(row, end.row);
+			end.col = Math.max(col, end.col);
+		}
+	}
+	if (end.row < 0) return undefined;
 	for (const merge of sheet.merges)
 		if (
 			merge.start.row <= end.row &&
 			merge.start.col <= end.col &&
-			merge.start.row >= used.start.row &&
-			merge.start.col >= used.start.col
+			merge.start.row >= start.row &&
+			merge.start.col >= start.col
 		) {
 			end.row = Math.max(end.row, merge.end.row);
 			end.col = Math.max(end.col, merge.end.col);
 		}
-	return { start: used.start, end };
+	return { start, end };
 }
 
 function chunks(

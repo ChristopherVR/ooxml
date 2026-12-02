@@ -1,0 +1,83 @@
+"""Compute page, text and tolerant raster differences for the Office PDF corpora."""
+
+from itertools import zip_longest
+import unicodedata
+
+import fitz
+from PIL import Image, ImageChops, ImageFilter
+
+DPI = 96
+PIXEL_TOLERANCE = 24
+MAX_RASTER_PIXELS = 20_000_000
+
+
+def text_lines(page):
+    lines = (
+        unicodedata.normalize("NFC", "".join(span["text"] for span in line["spans"])).split()
+        for block in page.get_text("dict", sort=True, flags=fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES)["blocks"]
+        if block["type"] == 0
+        for line in block["lines"]
+    )
+    return [words for words in lines if words]
+
+
+def image(page):
+    if page.rect.width * page.rect.height * (DPI / 72) ** 2 > MAX_RASTER_PIXELS:
+        raise ValueError("A page exceeds the pixel comparison budget.")
+    raster = page.get_pixmap(dpi=DPI, colorspace=fitz.csRGB)
+    return Image.frombytes("RGB", (raster.width, raster.height), raster.samples)
+
+
+def different_pixels(left, right):
+    size = (max(left.width, right.width), max(left.height, right.height))
+    if size[0] * size[1] > MAX_RASTER_PIXELS:
+        raise ValueError("A comparison canvas exceeds the pixel comparison budget.")
+    if left.size != right.size:
+        expanded = []
+        for page in (left, right):
+            canvas = Image.new("RGB", size, "white")
+            canvas.paste(page, (0, 0))
+            expanded.append(canvas)
+        left, right = expanded
+    mask = Image.new("L", size)
+    for reference, candidate in zip(left.split(), right.split()):
+        for source, target in ((reference, candidate), (candidate, reference)):
+            below = ImageChops.subtract(target.filter(ImageFilter.MinFilter(3)), source)
+            above = ImageChops.subtract(source, target.filter(ImageFilter.MaxFilter(3)))
+            mask = ImageChops.lighter(mask, ImageChops.lighter(below, above))
+    return (size[0] * size[1] - sum(mask.histogram()[: PIXEL_TOLERANCE + 1]), size[0] * size[1])
+
+
+def compare_pdfs(reference, candidate, *, max_pages=None, allow_empty=False):
+    with fitz.open(reference) as reference_pdf, fitz.open(candidate) as candidate_pdf:
+        if (not reference_pdf.is_pdf or not candidate_pdf.is_pdf
+                or (not allow_empty and (not reference_pdf.page_count or not candidate_pdf.page_count))):
+            raise ValueError("The reference and candidate must be PDFs with pages.")
+        if max_pages is not None and max(reference_pdf.page_count, candidate_pdf.page_count) > max_pages:
+            raise ValueError(f"A PDF exceeds the {max_pages}-page comparison budget.")
+        pages = []
+        for reference_page, candidate_page in zip(reference_pdf, candidate_pdf):
+            same_size = (
+                abs(reference_page.rect.width - candidate_page.rect.width) <= 0.1
+                and abs(reference_page.rect.height - candidate_page.rect.height) <= 0.1
+            )
+            changed, pixels = different_pixels(image(reference_page), image(candidate_page))
+            reference_lines, output_lines = text_lines(reference_page), text_lines(candidate_page)
+            different_lines = sum(left != right for left, right in zip_longest(reference_lines, output_lines))
+            pages.append({
+                "sameSize": same_size,
+                "sameLines": different_lines == 0,
+                "differentLines": different_lines,
+                "differentPixels": changed,
+                "pixels": pixels,
+                "pixelDifference": round(changed / pixels, 6),
+            })
+        same_count = reference_pdf.page_count == candidate_pdf.page_count
+        return {
+            "referencePages": reference_pdf.page_count,
+            "outputPages": candidate_pdf.page_count,
+            "samePageCount": same_count,
+            "sameLines": same_count and all(page["sameLines"] for page in pages),
+            "pixelDifference": round(sum(page["differentPixels"] for page in pages) / sum(page["pixels"] for page in pages), 6) if pages else None,
+            "pages": pages,
+        }

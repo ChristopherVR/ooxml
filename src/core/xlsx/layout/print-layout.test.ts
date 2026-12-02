@@ -4,7 +4,7 @@ import { createEditSession } from '../edit/session';
 import { parseRange } from '../address';
 import { loadXlsx } from '../read/index';
 import { saveXlsx } from '../write/index';
-import { paginateWorksheet } from './print-layout';
+import { paginateWorksheet, printRange } from './print-layout';
 import { sheetPageBreaks } from './print-breaks';
 
 const setup = () => {
@@ -13,6 +13,19 @@ const setup = () => {
 	for (let r = 0; r < 10; r++) for (let c = 0; c < 4; c++) edit.setCellInput(0, r, c, `${r}:${c}`);
 	return { wb, edit };
 };
+
+it('extends the implicit print range for painted blanks and formulas', () => {
+	const wb = createWorkbook();
+	const edit = createEditSession(wb);
+	edit.setCellValue(0, 0, 0, 'Anchor');
+	const far = parseRange('AM1')!;
+	edit.applyStyle(0, [far], { font: { bold: true }, numFmt: '0.00' });
+	expect(printRange(wb, 0)).toEqual(parseRange('A1'));
+	edit.applyStyle(0, [far], { border: { left: { style: 'thin' } } });
+	expect(printRange(wb, 0)).toEqual(parseRange('A1:AM1'));
+	edit.setCellInput(0, 0, 40, '=""');
+	expect(printRange(wb, 0)).toEqual(parseRange('A1:AO1'));
+});
 
 it('paginates manual row/column breaks in native down-then-over and over-then-down order', async () => {
 	const { wb, edit } = setup();

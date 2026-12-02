@@ -1,3 +1,4 @@
+import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 import { openPdf } from '../../pdf';
 import { PdfDocument } from '../../pdf/document';
@@ -106,6 +107,48 @@ it('selects worksheets, and skips empty sheets and hidden worksheets by default'
 	expect(all.report.pages).toBe(2);
 	const chosen = await openPdf((await exportXlsxPdf(workbook, { sheets: [hidden] })).bytes);
 	expect((await chosen.page(0)).spans[0]?.text).toBe('Hidden value');
+});
+
+it('uses the default paper and zoom for a source page setup with zero values', async () => {
+	const workbook = createWorkbook({ sheets: ['Report', 'Empty'] });
+	createEditSession(workbook).setCellValue(0, 0, 0, 'Printable report');
+	const zip = await JSZip.loadAsync(await saveXlsx(workbook));
+	const part = 'xl/worksheets/sheet2.xml';
+	const xml = await zip.file(part)!.async('string');
+	zip.file(part, xml.replace('</worksheet>', '<pageSetup paperSize="0" scale="0"/></worksheet>'));
+	const loaded = await loadXlsx(await zip.generateAsync({ type: 'uint8array' }));
+	const { bytes, report } = await exportXlsxPdf(loaded);
+	expect(report.sheets.map((sheet) => sheet.pages)).toEqual([1, 0]);
+	const page = await (await openPdf(bytes)).page(0);
+	expect(page.spans.map(({ text }) => text)).toEqual(['Printable report']);
+	const saved = await JSZip.loadAsync(await saveXlsx(loaded));
+	expect(await saved.file(part)!.async('string')).toMatch(
+		/<pageSetup[^>]+paperSize="0"[^>]+scale="0"/u,
+	);
+});
+
+it('does not print a hidden shape or use its anchor to extend pagination', async () => {
+	const workbook = createWorkbook();
+	createEditSession(workbook).setCellValue(0, 0, 0, 'Visible cell');
+	workbook.sheets[0]!.drawings.push({
+		kind: 'unsupported',
+		description: 'shape',
+		anchor: {
+			from: { row: 0, col: 30, colOffset: 0, rowOffset: 0 },
+			ext: { cx: 952500, cy: 952500 },
+		},
+		shape: {
+			kind: 'shape',
+			name: 'Hidden rectangle',
+			hidden: true,
+			geometry: 'rect',
+			frame: { x: 0, y: 0, width: 952500, height: 952500 },
+		},
+	});
+	const { bytes, report } = await exportXlsxPdf(workbook);
+	expect(report.pages).toBe(1);
+	const page = await (await openPdf(bytes)).page(0);
+	expect(page.spans.map(({ text }) => text)).toEqual(['Visible cell']);
 });
 
 it('uses a drawing as a printable range and keeps a column chart selectable', async () => {

@@ -10,6 +10,9 @@ lossless saving or whole-workbook pixel equivalence.
 
 ## Current assessment
 
+The [Excel workbook and PDF corpus](xlsx-public-corpus.md) measures workbook round trips and
+compares headless PDF output with Microsoft Excel and LibreOffice Calc on 66 pinned fixtures.
+
 We have a working spreadsheet editor, with partial compatibility and native
 evidence for specific workflows. We do not yet have Excel-equivalent behavior
 or UI. A supported feature means its listed scope works; it does not mean all

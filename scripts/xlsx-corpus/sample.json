@@ -1,0 +1,468 @@
+{
+	"version": 1,
+	"libreOfficeRevision": "8d2c7f9d472e7445b58f10df5fb1a365ebbb5573",
+	"workbooks": [
+		{
+			"id": "page-scale",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/page_scale.xlsx",
+			"feature": "print",
+			"sha256": "d56bb58e86002d3498ecb845231c8306b5f282998d6b559d231805f7aadcb770"
+		},
+		{
+			"id": "tdf134459-headerfootercolor",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/tdf134459_HeaderFooterColor.xlsx",
+			"feature": "print",
+			"sha256": "a54981b736aa27d4783a7d4ba33a124bbc23d7a9d0ce355fa3492b1e39b998c2"
+		},
+		{
+			"id": "tdf134817-headerfootertextwith2section",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/tdf134817_HeaderFooterTextWith2Section.xlsx",
+			"feature": "print",
+			"sha256": "a04d3cc09dec97cae32d3b1e90751f1d452914eb0a3d92e11c88f02ad55bae56"
+		},
+		{
+			"id": "miscrowheights",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/miscrowheights.xlsx",
+			"feature": "layout",
+			"sha256": "d9dbd18f3d0b39ec48e538c94b74fddb4dcd98b72747f64586d41a7cf8c390e3"
+		},
+		{
+			"id": "tdf123026-optimalrowheight",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/tdf123026_optimalRowHeight.xlsx",
+			"feature": "layout",
+			"sha256": "183d6154b7b1acce27dbe7b6efa1c822396aa3b1b920dd387d773583ca25f6c0"
+		},
+		{
+			"id": "tdf144642-rowheight-10mm-savedbycalc",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/tdf144642_RowHeight_10mm_SavedByCalc.xlsx",
+			"feature": "layout",
+			"sha256": "4afb117e21fe531e77ccbc5f3a9d7bd9fbdb898f10a60e944050ee764563815e"
+		},
+		{
+			"id": "tdf144642-rowheight-28-35pt-savedbyexcel",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/tdf144642_RowHeight_28.35pt_SavedByExcel.xlsx",
+			"feature": "layout",
+			"sha256": "d7e705d8d0968514461afd1050c739f91db38b3c8968ac0a938d593980dffee7"
+		},
+		{
+			"id": "tdf145129-defaultrowheight-28-35pt-savedbyexcel",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/tdf145129_DefaultRowHeight_28.35pt_SavedByExcel.xlsx",
+			"feature": "layout",
+			"sha256": "31fbca7039d7eff4ab06d77ee81a3fb5fa312f0af6877b678a13ac96cdc1404e"
+		},
+		{
+			"id": "tdf159581-optimalrowheight",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/tdf159581_optimalRowHeight.xlsx",
+			"feature": "layout",
+			"sha256": "e8c0360b15d2477322f2b28ccec1976525a211e132d44f09a856cfae1e7dbe81"
+		},
+		{
+			"id": "hidden-sheets",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/hidden_sheets.xlsx",
+			"feature": "layout",
+			"sha256": "837080e7711525b62104cc8a675d26b5903365ea25c0bb016ce3caa17f13761d"
+		},
+		{
+			"id": "tdf105840-allrowshidden",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/tdf105840_allRowsHidden.xlsx",
+			"feature": "layout",
+			"sha256": "a505455dbb26c09db9e531d8753db06e55a1741247bae6be5a37b4e86582e10d"
+		},
+		{
+			"id": "formats",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/formats.xlsx",
+			"feature": "formatting",
+			"sha256": "7bc3a117aa8f74fa1093376581fec69a0128415f60474455ae27c5ad2440f3f3"
+		},
+		{
+			"id": "colorscale",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/colorscale.xlsx",
+			"feature": "formatting",
+			"sha256": "ce50c450bc80b85be700aa90344d327816eeeab6d9c7635e1b08595530a8924d"
+		},
+		{
+			"id": "condformat-databar",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/condformat_databar.xlsx",
+			"feature": "formatting",
+			"sha256": "1fc73ba3547ddfde691bf7008c23d5c205107b0a44e173ce2e56f2c345ae87ec"
+		},
+		{
+			"id": "conditional-fmt-checkpriority",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/conditional_fmt_checkpriority.xlsx",
+			"feature": "formatting",
+			"sha256": "21e644459edc86e2d6c260d367a2cd42fca89b2f83da7a1b3a92115ff18368d7"
+		},
+		{
+			"id": "cond-format-theme-color2",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/cond_format_theme_color2.xlsx",
+			"feature": "formatting",
+			"sha256": "eb6c9c5fc2a62cb0da4555727eb983d17669bcd8131c81e730bbb10886eb2192"
+		},
+		{
+			"id": "tdf120301-xmlspaceparsing",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/tdf120301_xmlSpaceParsing.xlsx",
+			"feature": "formatting",
+			"sha256": "73709ecaa9270324eaf3f0c4fae8ec5e733ab639daa7b407f08d42538bac60bf"
+		},
+		{
+			"id": "preserve-whitespace",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/preserve-whitespace.xlsx",
+			"feature": "formatting",
+			"sha256": "9728cae72a31de518a0c5acc3317cab6f70ae3bb7d247097d1b686da5e36fe65"
+		},
+		{
+			"id": "preserve-space",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/preserve_space.xlsx",
+			"feature": "formatting",
+			"sha256": "dca72194dda7f51e051c1fd709ff330e172ff141845236694c25c476c23fea6b"
+		},
+		{
+			"id": "escape-unicode",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/escape-unicode.xlsx",
+			"feature": "formatting",
+			"sha256": "4fc5bfed83c80264b6bb06e321e404f86a0b99bd5f1c1fbabe1cef3f44c284e0"
+		},
+		{
+			"id": "tablestyletest",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/TableStyleTest.xlsx",
+			"feature": "structure",
+			"sha256": "48293a9961176b34a6cb0f8a44c4e76dcafccab241b64d12a6446827e5380cee"
+		},
+		{
+			"id": "tablestyleinnerborders",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/tableStyleInnerBorders.xlsx",
+			"feature": "structure",
+			"sha256": "69cc43ed1761bf5e17ca93d5baea2192a75ba8afa7343e538682b6322dca1d46"
+		},
+		{
+			"id": "tdf162963-tablewithtotalsenabled",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/tdf162963_TableWithTotalsEnabled.xlsx",
+			"feature": "structure",
+			"sha256": "9beb883d778cc816bb335482af5bc7ddc1c7d15e6670f249ed267aa4fc3723fc"
+		},
+		{
+			"id": "tablerefsnamed",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/tablerefsnamed.xlsx",
+			"feature": "structure",
+			"sha256": "1a61f21a603403444587f695434cdd52c4777a0b71c827ea5a8db67afe1a3860"
+		},
+		{
+			"id": "tableref-column-linebreak",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/tableref-column-linebreak.xlsx",
+			"feature": "structure",
+			"sha256": "61e6977e9a942ffb38712409907e9c119a76186b37ef33bb86fd1b2cf1f98308"
+		},
+		{
+			"id": "data-validation-test",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/data_validation_test.xlsx",
+			"feature": "structure",
+			"sha256": "a9537c68719201cc64b35a6185bb5cbb602ce9d9e8d9d38a629846a67ac42488"
+		},
+		{
+			"id": "named-ranges-hidden",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/named-ranges-hidden.xlsx",
+			"feature": "structure",
+			"sha256": "b75f70ff0effa118fa3d4648369fb7167b20db35e5599fd52bddb238fefe5190"
+		},
+		{
+			"id": "tdf165180-date1904",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/tdf165180_date1904.xlsx",
+			"feature": "structure",
+			"sha256": "23b1189f96c388559bc837b521902a465a5bec6a0b8833858c25f1e0c65f72b7"
+		},
+		{
+			"id": "universal-content-strict",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/universal-content-strict.xlsx",
+			"feature": "structure",
+			"sha256": "fbd7591328bdb1b4d3341efcc692d42669b2e6f754babdc2b7b654fe050e2fc5"
+		},
+		{
+			"id": "cell-anchored-hidden-shapes",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/cell-anchored-hidden-shapes.xlsx",
+			"feature": "drawings",
+			"sha256": "5e0ac4b29f37cfeb9c8709e23ae0bc9389c964cdcdff35c2f1d918062f5c4606"
+		},
+		{
+			"id": "hiddenshape",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/hiddenShape.xlsx",
+			"feature": "drawings",
+			"sha256": "fec6fd8b086774cbbe77988b5b3ab605372ade820be41b4a152bb94d226f730b"
+		},
+		{
+			"id": "tdf169496-hidden-graphic",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/tdf169496_hidden_graphic.xlsx",
+			"feature": "drawings",
+			"sha256": "0b647da300a085f39914fdfae961463ae9e54ffe772b2e0eb9860a841ab93f72"
+		},
+		{
+			"id": "testdrawcircleinmergecells",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/testDrawCircleInMergeCells.xlsx",
+			"feature": "drawings",
+			"sha256": "3f16a0acbad87e1bdd6ac1bc517029b9378ed4beb936f5654685d2b86a13e121"
+		},
+		{
+			"id": "testshapedisplacementonrotationimport",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/testShapeDisplacementOnRotationImport.xlsx",
+			"feature": "drawings",
+			"sha256": "9b24285bb05e6ea349ec3056eaecc6d2c71ffeb1b7360b3dcf45db9e971c0f0a"
+		},
+		{
+			"id": "testshaperotationimport",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/testShapeRotationImport.xlsx",
+			"feature": "drawings",
+			"sha256": "722c45809c9715e68045189c1608b83f530751c0b965f5ab097ad37e145d63c5"
+		},
+		{
+			"id": "textbox-charkerningspace",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/textbox-CharKerningSpace.xlsx",
+			"feature": "drawings",
+			"sha256": "4eac62e9b3284887d08d197405bf39ae4214a65828bdd08a5ace9cd1cda96fbd"
+		},
+		{
+			"id": "textbox-condensedcharacterspace",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/textbox-CondensedCharacterSpace.xlsx",
+			"feature": "drawings",
+			"sha256": "2780dbdc3fd89d4b872639dcca15877193f3d01c17708633ecdf1d40386d50f8"
+		},
+		{
+			"id": "pivottable-cacheddefinitionanddatainsync",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/PivotTable_CachedDefinitionAndDataInSync.xlsx",
+			"feature": "pivot",
+			"sha256": "b549617019d5d67ad50c25181c0a11c3a179f437e9b75a4756e10ffe86772a7a"
+		},
+		{
+			"id": "pivottable-bool-field-filter",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/pivottable_bool_field_filter.xlsx",
+			"feature": "pivot",
+			"sha256": "b22fec8b74b48ab24ca21cb20e89e8974a68dbbc7210dbcd8963205f9dd23ed3"
+		},
+		{
+			"id": "pivottable-date-field-filter",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/pivottable_date_field_filter.xlsx",
+			"feature": "pivot",
+			"sha256": "da01cf11e3fbd532c9d71a686ced3d8634eff582649aea6b06f079cfcd321996"
+		},
+		{
+			"id": "pivottable-outline-mode",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/pivottable_outline_mode.xlsx",
+			"feature": "pivot",
+			"sha256": "1583f453aa4a70d38b502cb6c49a604cca4494f7da9ad9534544fc1ce54d73e2"
+		},
+		{
+			"id": "pivottable-tabular-mode",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/pivottable_tabular_mode.xlsx",
+			"feature": "pivot",
+			"sha256": "efdcfbc61c76897427a90c3cf7bef983f7d11eba0c8feaeeacb166d34486038b"
+		},
+		{
+			"id": "shared-dategroup",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/pivot-table/shared-dategroup.xlsx",
+			"feature": "pivot",
+			"sha256": "b7b599ec54db3068df556a12eb11b642e7b9961fa3cd188c2dc00bbeaec5ae71"
+		},
+		{
+			"id": "with-strings-integers-and-dates",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/pivot-table/with-strings-integers-and-dates.xlsx",
+			"feature": "pivot",
+			"sha256": "1a3b2554445a60607265db394028554cb5ba1c4268699d3e0400c26548cead47"
+		},
+		{
+			"id": "multi-table",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/data-table/multi-table.xlsx",
+			"feature": "formulas",
+			"sha256": "74ff28776fa200e2ee40a4b84f88398dd2ac0a699bd71d524b967c587d137fa2"
+		},
+		{
+			"id": "one-variable",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/data-table/one-variable.xlsx",
+			"feature": "formulas",
+			"sha256": "97b284e9800fbf8e3a64be33877d98763a857ba1087858bd2d156f2dd89252ae"
+		},
+		{
+			"id": "3d-reference",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/shared-formula/3d-reference.xlsx",
+			"feature": "formulas",
+			"sha256": "5da77691d9c554727e0cc0e47397822ae892d65a85b012c47375860ab5a551f6"
+		},
+		{
+			"id": "basic",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/shared-formula/basic.xlsx",
+			"feature": "formulas",
+			"sha256": "7ec5305479c3ef38868406985f97f9220054ac847892d36f40511f2ceca12105"
+		},
+		{
+			"id": "refupdate",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/shared-formula/refupdate.xlsx",
+			"feature": "formulas",
+			"sha256": "d2fc65e90db1b8cdcdfef2dbef35f0b5ddf81a0b5238189dd995b0944dc01464"
+		},
+		{
+			"id": "text-results",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/shared-formula/text-results.xlsx",
+			"feature": "formulas",
+			"sha256": "59bc94d6166701b7f3f947d9e054805f4b9efb40deab6308b84288627b57708f"
+		},
+		{
+			"id": "tdf169326-ignore-line-breaks-in-referenced-cells",
+			"source": "calc",
+			"path": "sc/qa/unit/data/xlsx/tdf169326_ignore_line_breaks_in_referenced_cells.xlsx",
+			"feature": "formulas",
+			"sha256": "ae80392532c2e2f1c690edd6cb5edc85cafda5d001c928794c547307451049d8"
+		},
+		{
+			"id": "dynamicarrayfixture",
+			"source": "calc",
+			"path": "sc/qa/unit/data/functions/dynamic_array/xlsx/DynamicArrayFixture.xlsx",
+			"feature": "formulas",
+			"sha256": "b10c917495578a5f0238ec4f4c0d8cd457d8afda602cd23edc3642be6b0ee577"
+		},
+		{
+			"id": "page-view",
+			"source": "calc",
+			"path": "sc/qa/unit/tiledrendering/data/page-view.xlsx",
+			"feature": "print",
+			"sha256": "c2103020c80cf108c726327beade5f66951b7ad15eb693bc55795fca9fcf3c8a"
+		},
+		{
+			"id": "numlocale",
+			"source": "calc",
+			"path": "sc/qa/unit/tiledrendering/data/numlocale.xlsx",
+			"feature": "formatting",
+			"sha256": "e9fe7948ef88853d008d2c7a7bb317a2dc3b6896d0c2cef6db7dad9ba4d3ffe5"
+		},
+		{
+			"id": "excel-header-images",
+			"source": "excel",
+			"path": "src/core/xlsx/__fixtures__/excel-header-images.xlsx",
+			"feature": "print",
+			"sha256": "dc47a087929e32ca188a0e113dacfe3f05757a7cc640fb498f31b03d0ebb720b"
+		},
+		{
+			"id": "excel-1904",
+			"source": "excel",
+			"path": "src/core/xlsx/__fixtures__/excel-1904.xlsx",
+			"feature": "structure",
+			"sha256": "1a304a300451ed39caa6552a0020951577ec5aca7aa29f2f73c4aa09b51af43f"
+		},
+		{
+			"id": "excel-features",
+			"source": "excel",
+			"path": "src/core/xlsx/__fixtures__/excel-features.xlsx",
+			"feature": "structure",
+			"sha256": "2ad922a2a0255d6a594c26498c06dc8aec1a492d0b90d5313b5fac2e9aa1cda6"
+		},
+		{
+			"id": "excel-custom-views",
+			"source": "excel",
+			"path": "src/core/xlsx/__fixtures__/excel-custom-views.xlsx",
+			"feature": "structure",
+			"sha256": "1760636cd8622c96864c10cfa9243775ca41c9ec0d3fb232ec0d0ce9b9e8d635"
+		},
+		{
+			"id": "excel-threaded-comments",
+			"source": "excel",
+			"path": "src/core/xlsx/__fixtures__/excel-threaded-comments.xlsx",
+			"feature": "structure",
+			"sha256": "5239d35f0be02d1e14465f7b64d30aab176298ff14c73597acf4eb25af4d722f"
+		},
+		{
+			"id": "excel-chart-families",
+			"source": "excel",
+			"path": "src/core/xlsx/__fixtures__/excel-chart-families.xlsx",
+			"feature": "drawings",
+			"sha256": "e486923569015e3ef13660d5d7b6791c240135e0ebd38ef855473173999ae176"
+		},
+		{
+			"id": "excel-shapes",
+			"source": "excel",
+			"path": "src/core/xlsx/__fixtures__/excel-shapes.xlsx",
+			"feature": "drawings",
+			"sha256": "9df26f35c2e0e580b5e2ef8445f4a701c189c85b6db144b4730155d3e03c6653"
+		},
+		{
+			"id": "excel-smartart",
+			"source": "excel",
+			"path": "src/core/xlsx/__fixtures__/excel-smartart.xlsx",
+			"feature": "drawings",
+			"sha256": "9ed0ab63f8de9a591205b32ddc883b13667ac0f4e995088f766c74a5687175e2"
+		},
+		{
+			"id": "excel-equation-native",
+			"source": "excel",
+			"path": "src/core/xlsx/__fixtures__/excel-equation-native.xlsx",
+			"feature": "drawings",
+			"sha256": "313639cecbddab9e8dbfa91d5f97c6fc4d536e7ed008b4c74b1c7ff580b9d368"
+		},
+		{
+			"id": "excel-sparklines",
+			"source": "excel",
+			"path": "src/core/xlsx/__fixtures__/excel-sparklines.xlsx",
+			"feature": "drawings",
+			"sha256": "8b581ee14978e3bd959f14769207dc7c02ef84e37d8b9e2ef369e332ec1e1cce"
+		},
+		{
+			"id": "excel-pivot-compact-top",
+			"source": "excel",
+			"path": "src/core/xlsx/__fixtures__/excel-pivot-compact-top.xlsx",
+			"feature": "pivot",
+			"sha256": "d5646c8749a1c336fe1abf1af617b1827f77f398fa0e46615cccd56a7b903766"
+		},
+		{
+			"id": "excel-pivot-captions-zh-compact",
+			"source": "excel",
+			"path": "src/core/xlsx/__fixtures__/excel-pivot-captions-zh-compact.xlsx",
+			"feature": "pivot",
+			"sha256": "c722379c94465da24a8be483faa371185528831cb343ccbb95f0bcdf97e2ad82"
+		}
+	]
+}
