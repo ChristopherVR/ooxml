@@ -35,11 +35,26 @@ export function projectFoldedNodeText(
 ): { text: string; segments: TextSegment[] } {
 	const segments = projectSmartArtNodeText(node, fallbackStyle, { bulletEnabled });
 	const texts = [node.text];
+	const authored = node.presLayoutVarsByName?.node?.bulletEnabled;
+	const foldBullets =
+		authored === undefined ? bulletEnabled : authored === '1' || authored === 'true';
+	const depths = new Map([[node.id, 0]]);
 	for (const descendant of folded) {
 		segments.push({ text: '', style: descendantFallbackStyle, isParagraphBreak: true });
-		segments.push(
-			...projectSmartArtNodeText(descendant, descendantFallbackStyle, { bulletEnabled }),
-		);
+		const projected = projectSmartArtNodeText(descendant, descendantFallbackStyle, {
+			bulletEnabled,
+		});
+		const depth = (depths.get(descendant.parentId ?? '') ?? 0) + 1;
+		depths.set(descendant.id, depth);
+		const first = projected[0];
+		if (foldBullets && first && descendant.text.trim() && !first.bulletInfo) {
+			projected[0] = {
+				...first,
+				bulletInfo: { char: '•', ownedByParagraph: true },
+				paragraphLevel: Math.min(depth, 8),
+			};
+		}
+		segments.push(...projected);
 		texts.push(descendant.text);
 	}
 	return { text: texts.join('\n'), segments };

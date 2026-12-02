@@ -3,8 +3,27 @@ import { describe, expect, it } from 'vitest';
 import type { PptxSmartArtNode } from '../types';
 import { projectSmartArtNodeText } from './smartart-node-text-projection';
 import { at } from '../../test-support/access';
+import { projectFoldedNodeText } from './smartart-interpreter-fold-text';
 
 describe('smartArt node text projection', () => {
+	it('bullets descendants folded into a node whose presentation role enables bullets', () => {
+		const root = {
+			id: 'root',
+			text: 'Heading',
+			presLayoutVarsByName: { node: { bulletEnabled: '1' } },
+		};
+		const child = { id: 'child', text: 'First', parentId: 'root' };
+		const nested = { id: 'nested', text: 'Nested', parentId: 'child' };
+		const { segments } = projectFoldedNodeText(root, [child, nested], {}, {}, false);
+		expect(
+			segments
+				.filter(({ bulletInfo }) => bulletInfo)
+				.map(({ text, paragraphLevel }) => [text, paragraphLevel]),
+		).toEqual([
+			['First', 1],
+			['Nested', 2],
+		]);
+	});
 	it('projects paragraphs, formatted items, bullets, alignment, tabs, and fields', () => {
 		const node: PptxSmartArtNode = {
 			id: 'node-1',

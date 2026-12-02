@@ -6,7 +6,7 @@ import { evaluatePresetShape } from '../../geometry/preset-shape-evaluator';
 import { officeFontVerticalMetrics } from '../../text/font-metrics/vertical-metrics';
 import { wrapStyledRuns } from '../../text/wrap-styled-runs';
 import { EMU_PER_PIXEL, EMU_PER_POINT } from '../../units/constants';
-import { customGeometryPathsToSvgSubpaths } from '../core/geometry/custom-geometry';
+import { customGeometryPathsInPixels } from '../core/geometry/custom-geometry';
 import type { PptxChartSeries } from '../core/types/chart';
 import type {
 	ChartPptxElement,
@@ -164,16 +164,7 @@ function smartArtGeometry(shape: PptxSmartArtDrawingShape, fill: string, stroke:
 		`fill="${esc(color)}"${fillOpacityAttr} stroke="${esc(line)}" stroke-width="${strokeWidth}"`;
 	const customPaths = shape.customGeometryPaths;
 	if (customPaths?.length) {
-		// When a:path omits its dimensions, its coordinates already use the shape's EMU space.
-		const paths = customGeometryPathsToSvgSubpaths(
-			customPaths.map((path) => ({
-				...path,
-				width: path.width || width * EMU_PER_PIXEL,
-				height: path.height || height * EMU_PER_PIXEL,
-			})),
-			width,
-			height,
-		);
+		const paths = customGeometryPathsInPixels(customPaths, width, height);
 		return paths
 			.map(
 				({ d, fillMode, stroke: hasStroke }) =>
@@ -248,6 +239,8 @@ function renderSmartArtLabel(
 ): string {
 	if (!shape.text) return '';
 	const frame = drawingShapeTextFrame(shape);
+	const bullets = renderSmartArtBulletLabel(shape, frame, fontFamily, color);
+	if (bullets !== undefined) return bullets;
 	const fontSize = shape.fontSize ?? 12;
 	const fontWeight = shape.fontWeight === undefined ? '' : ` font-weight="${shape.fontWeight}"`;
 	const fontStyle = shape.fontStyle === 'italic' ? ' font-style="italic"' : '';
@@ -282,6 +275,59 @@ function renderSmartArtLabel(
 			(line, index) =>
 				`<text x="${x}" y="${top + baseline + index * pitch}" text-anchor="${anchor}" font-family="${esc(fontFamily)}" font-size="${fontSize}"${fontWeight}${fontStyle} fill="${esc(color)}">${esc(line)}</text>`,
 		)
+		.join('');
+}
+
+function renderSmartArtBulletLabel(
+	shape: PptxSmartArtDrawingShape,
+	frame: ReturnType<typeof drawingShapeTextFrame>,
+	fontFamily: string,
+	color: string,
+): string | undefined {
+	const segments = shape.textSegments;
+	if (!segments?.some((segment) => segment.bulletInfo?.char && !segment.bulletInfo.none))
+		return undefined;
+	const rows = [{ text: '', size: shape.fontSize ?? 12, indent: 0 }];
+	for (const segment of segments) {
+		if (segment.isParagraphBreak || segment.isLineBreak) {
+			rows.push({ text: '', size: shape.fontSize ?? 12, indent: 0 });
+			continue;
+		}
+		const row = rows[rows.length - 1]!;
+		if (!row.text) {
+			row.size = segment.style.fontSize ?? row.size;
+			const bullet = segment.bulletInfo;
+			if (bullet?.char && !bullet.none) {
+				row.indent = (Math.max(0, (segment.paragraphLevel ?? 1) - 1) * row.size) / 2;
+				if (!segment.text.startsWith(bullet.char)) row.text = bullet.char;
+			}
+		}
+		row.text += segment.text;
+	}
+	const totalHeight = rows.reduce((sum, row) => sum + row.size * POWERPOINT_SINGLE_LINE_PITCH, 0);
+	const free = frame.height - totalHeight;
+	let y =
+		frame.y +
+		(shape.textVerticalAnchor === 't' ? 0 : shape.textVerticalAnchor === 'b' ? free : free / 2);
+	const align = shape.textAlign === 'r' ? 'end' : shape.textAlign === 'ctr' ? 'middle' : 'start';
+	const x =
+		frame.x +
+		(align === 'end'
+			? frame.width
+			: align === 'middle'
+				? frame.width / 2
+				: frame.authored
+					? 0
+					: frame.width * 0.04);
+	const metrics = officeFontVerticalMetrics(fontFamily);
+	return rows
+		.map(({ text, size, indent }) => {
+			const pitch = size * POWERPOINT_SINGLE_LINE_PITCH;
+			const baseline =
+				y + powerPointBaseline(pitch, size, metrics && powerPointDescent(size, metrics));
+			y += pitch;
+			return `<text x="${x + indent}" y="${baseline}" text-anchor="${align}" font-family="${esc(fontFamily)}" font-size="${size}" fill="${esc(color)}">${esc(text)}</text>`;
+		})
 		.join('');
 }
 

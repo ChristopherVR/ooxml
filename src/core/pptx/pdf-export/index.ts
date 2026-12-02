@@ -15,6 +15,7 @@ import { assertWholePresentation } from '../core/core/runtime/slide-selection';
 import type { PptxData, PptxElement } from '../core/types';
 import { buildFieldSubstitutionContext } from '../core/utils/field-context';
 import { flattenElementsDeep } from '../core/utils/flatten-elements';
+import { designTextWidthEm } from '../../text/font-metrics/advance-width';
 import { substituteFieldText } from '../core/utils/text-field-substitution';
 import type { PptxPdfImageLoader } from './pictures';
 import type { PptxPdfLayout } from './page-layout';
@@ -182,7 +183,14 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 					...(data.theme?.fontScheme?.minorFont?.latin && {
 						defaultFontFamily: data.theme.fontScheme.minorFont.latin,
 					}),
-					measureText: (text, style) => staticPdfText(text, style, fonts).width,
+					measureText: (text, style) => {
+						const family = style.family.split(',')[0]?.trim() ?? '';
+						const em =
+							!fonts.prefers(style.family) && !style.italic
+								? designTextWidthEm(text, family, style.bold)
+								: undefined;
+						return em === undefined ? staticPdfText(text, style, fonts).width : em * style.size;
+					},
 					wrapSmartArtLabels: !!options.fonts?.length,
 					physicalTextSize: true,
 					hyperlinkColor: data.theme?.colorScheme?.hlink ?? data.themeColorMap?.hlink,

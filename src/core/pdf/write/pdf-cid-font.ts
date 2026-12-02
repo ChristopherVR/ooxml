@@ -46,6 +46,18 @@ const utf16 = (code: number) => {
 
 /** A ToUnicode CMap sending CID `index + 1` to `codes[index]`. */
 export function toUnicodeCMap(codes: readonly number[]): string {
+	return unicodeCMap(
+		codes.map((code, index) => [index + 1, code]),
+		2,
+	);
+}
+
+/** A ToUnicode CMap for a simple font with single-byte character codes. */
+export function simpleFontUnicodeCMap(entries: readonly (readonly [number, number])[]): string {
+	return unicodeCMap(entries, 1);
+}
+
+function unicodeCMap(entries: readonly (readonly [number, number])[], bytes: 1 | 2): string {
 	const lines = [
 		'/CIDInit /ProcSet findresource begin',
 		'12 dict begin',
@@ -54,13 +66,15 @@ export function toUnicodeCMap(codes: readonly number[]): string {
 		'/CMapName /Adobe-Identity-UCS def',
 		'/CMapType 2 def',
 		'1 begincodespacerange',
-		'<0000> <FFFF>',
+		bytes === 1 ? '<00> <FF>' : '<0000> <FFFF>',
 		'endcodespacerange',
 	];
-	for (let start = 0; start < codes.length; start += 100) {
-		const chunk = codes.slice(start, start + 100);
+	for (let start = 0; start < entries.length; start += 100) {
+		const chunk = entries.slice(start, start + 100);
 		lines.push(`${chunk.length} beginbfchar`);
-		chunk.forEach((code, index) => lines.push(`<${hex4(start + index + 1)}> <${utf16(code)}>`));
+		for (const [source, code] of chunk) {
+			lines.push(`<${source.toString(16).padStart(bytes * 2, '0')}> <${utf16(code)}>`);
+		}
 		lines.push('endbfchar');
 	}
 	lines.push('endcmap', 'CMapName currentdict /CMap defineresource pop', 'end', 'end');

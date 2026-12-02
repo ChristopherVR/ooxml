@@ -6,6 +6,7 @@
  */
 import { zlibCompress } from '../../opc/index';
 import { pdfLiteral, usesBuiltInEncoding } from './pdf-fonts';
+import { simpleFontUnicodeCMap } from './pdf-cid-font';
 import type { PdfCidFont } from './pdf-cid-font';
 import {
 	fileIdentifier,
@@ -564,9 +565,24 @@ export function buildVectorPdfChunks(
 			if (!id) {
 				id = next++;
 				fontIds.set(base, id);
+				let toUnicode = '';
+				if (base === 'ZapfDingbats') {
+					const cmap = next++;
+					stream(
+						cmap,
+						'',
+						new TextEncoder().encode(
+							simpleFontUnicodeCMap([
+								[0x20, 0x20],
+								[0x6c, 0x25cf],
+							]),
+						),
+					);
+					toUnicode = ` /ToUnicode ${cmap} 0 R`;
+				}
 				object(
 					id,
-					`<< /Type /Font /Subtype /Type1 /BaseFont /${base}${usesBuiltInEncoding(base) ? '' : ' /Encoding /WinAnsiEncoding'} >>`,
+					`<< /Type /Font /Subtype /Type1 /BaseFont /${base}${usesBuiltInEncoding(base) ? '' : ' /Encoding /WinAnsiEncoding'}${toUnicode} >>`,
 				);
 			}
 			fontEntries.push(`/${name} ${id} 0 R`);

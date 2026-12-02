@@ -10,6 +10,7 @@
 
 import type { ChartPptxElement, PptxElement } from '../core/types/elements';
 import { assertWholePresentation } from '../core/core/runtime/slide-selection';
+import { customGeometryPathsInPixels } from '../core/geometry/custom-geometry';
 import type { PptxSlide, PptxData } from '../core/types/presentation';
 import type { TextSegment, TextStyle } from '../core/types/text';
 import { POWERPOINT_SINGLE_LINE_PITCH } from '../core/utils/powerpoint-baseline';
@@ -34,7 +35,10 @@ import { dashPatternUnits } from '../../drawingml/dash-pattern';
 import { at } from '../../geometry/indexed';
 import { evaluatePresetShape } from '../../geometry/preset-shape-evaluator';
 import { EMU_PER_PIXEL } from '../../units/constants';
+import { isEastAsianChar } from '../../text/east-asian';
 import { isXfrmEmuUnchanged } from '../core/utils/xfrm-emu-resolution';
+import { presetGeometryForCropShape } from '../core/utils/crop-shape-geometry';
+import { xmlHasChild, xmlPath } from '../core/utils/xml-access';
 
 // ────────────────────────────────────────────────────────────────────
 // Public options
@@ -131,6 +135,7 @@ interface RenderContext {
 	filterCounter: number;
 	/** Counter for gradient def ids within a slide. */
 	gradientCounter: number;
+	pictureClipCounter: number;
 }
 
 function createRenderContext(slideIndex = 0): RenderContext {
@@ -141,6 +146,7 @@ function createRenderContext(slideIndex = 0): RenderContext {
 		slideIndex,
 		filterCounter: 0,
 		gradientCounter: 0,
+		pictureClipCounter: 0,
 	};
 }
 
@@ -324,7 +330,7 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 		return '';
 	}
 
-	const style =
+	let style =
 		defaults.physicalTextSize && el.rawXml?.['p:txBody']
 			? {
 					...el.textStyle,
@@ -334,6 +340,24 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 					bodyInsetBottom: el.textStyle?.bodyInsetBottom ?? 4.8,
 				}
 			: el.textStyle;
+	const direction = style?.textDirection;
+	const sideways =
+		direction === 'vertical' ||
+		direction === 'vertical270' ||
+		(direction === 'eaVert' && ![...text].some(isEastAsianChar));
+	const reverse = direction === 'vertical270';
+	const width = sideways ? el.height : el.width;
+	const height = sideways ? el.width : el.height;
+	if (sideways && style) {
+		const { bodyInsetLeft, bodyInsetRight, bodyInsetTop, bodyInsetBottom } = style;
+		style = {
+			...style,
+			bodyInsetLeft: (reverse ? bodyInsetBottom : bodyInsetTop) ?? 0,
+			bodyInsetRight: (reverse ? bodyInsetTop : bodyInsetBottom) ?? 0,
+			bodyInsetTop: (reverse ? bodyInsetLeft : bodyInsetRight) ?? 4,
+			bodyInsetBottom: (reverse ? bodyInsetRight : bodyInsetLeft) ?? 4,
+		};
+	}
 	const fontFamily = style?.fontFamily ?? defaults.defaultFontFamily;
 	const fitted = defaults.physicalTextSize && style?.autoFitMode === 'normal';
 	const baseFontSize = style?.fontSize ?? defaults.defaultFontSize;
@@ -341,7 +365,8 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 	const align = style?.align ?? 'left';
 	const left = defaults.physicalTextSize ? (style?.bodyInsetLeft ?? 4) : 4;
 	const right = defaults.physicalTextSize ? (style?.bodyInsetRight ?? 4) : 4;
-	const spacingScale = fitted ? 1 - (style.autoFitLineSpacingReduction ?? 0) : 1;
+	const lineSpacingReduction = fitted ? style?.autoFitLineSpacingReduction : undefined;
+	const savedNormalFit = xmlHasChild(xmlPath(el.rawXml, 'p:txBody', 'a:bodyPr'), 'a:normAutofit');
 	const renderedSegments = el.textSegments?.length
 		? fieldText
 			? el.textSegments.map((segment) =>
@@ -374,23 +399,25 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 				),
 				baseFontSize * fontScale,
 			),
-			style?.textWrap === 'none' ? Number.POSITIVE_INFINITY : Math.max(1, el.width - left - right),
+			style?.textWrap === 'none' ? Number.POSITIVE_INFINITY : Math.max(1, width - left - right),
 			baseFontSize * fontScale,
 			fontFamily,
 			defaults.measureText,
 		);
 	const fontScale = fitted
-		? (style.autoFitFontScale ??
-			fitSvgText(
-				{
-					boxHeight: el.height,
-					defaultFontSize: baseFontSize,
-					defaultFontFamily: fontFamily,
-					bodyStyle: style,
-					spacingScale,
-				},
-				wrap,
-			))
+		? (style?.autoFitFontScale ??
+			(savedNormalFit
+				? 1
+				: fitSvgText(
+						{
+							boxHeight: height,
+							defaultFontSize: baseFontSize,
+							defaultFontFamily: fontFamily,
+							bodyStyle: style,
+							lineSpacingReduction,
+						},
+						wrap,
+					)))
 		: 1;
 	const fontSize = baseFontSize * fontScale;
 	const lines = wrap(fontScale);
@@ -400,20 +427,20 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 	let textX = left;
 	if (align === 'center') {
 		textAnchor = 'middle';
-		textX = (el.width + left - right) / 2;
+		textX = (width + left - right) / 2;
 	} else if (align === 'right') {
 		textAnchor = 'end';
-		textX = el.width - right;
+		textX = width - right;
 	}
 
 	if (lines.some((line) => line.length > 0)) {
 		const baselines = defaults.physicalTextSize
 			? svgTextBaselines(lines, {
-					boxHeight: el.height,
+					boxHeight: height,
 					defaultFontSize: fontSize,
 					defaultFontFamily: fontFamily,
 					bodyStyle: style,
-					spacingScale,
+					lineSpacingReduction,
 				})
 			: undefined;
 		// Render rich text with tspan per segment
@@ -429,12 +456,21 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 		);
 
 		for (const [index, line] of lines.entries()) {
-			const paragraph = line[0]?.style;
+			const first = line[0];
+			const paragraph = first?.style;
+			const margin =
+				first?.paragraphProperties?.paragraphMarginLeft ?? paragraph?.paragraphMarginLeft ?? 0;
+			const indent = first?.paragraphProperties?.paragraphIndent ?? paragraph?.paragraphIndent ?? 0;
+			const positionedBullet =
+				defaults.physicalTextSize &&
+				align === 'left' &&
+				indent !== 0 &&
+				!!first?.bulletInfo?.char &&
+				!first.bulletInfo.none &&
+				line.length > 1;
 			const lineX =
 				defaults.physicalTextSize && align === 'left'
-					? textX +
-						(paragraph?.paragraphMarginLeft ?? 0) +
-						(line[0]?.bulletInfo ? (paragraph?.paragraphIndent ?? 0) : 0)
+					? textX + (positionedBullet ? Math.max(0, margin + Math.min(0, indent)) : margin)
 					: textX;
 			for (const [runIndex, seg] of line.entries()) {
 				const segStyle = seg.style;
@@ -444,6 +480,9 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 					segAttrs.x = lineX;
 					if (baselines) segAttrs.y = baselines[index];
 					else segAttrs.dy = (segStyle.fontSize ?? fontSize) * POWERPOINT_SINGLE_LINE_PITCH;
+				}
+				if (runIndex === 1 && positionedBullet) {
+					segAttrs.x = textX + (margin > 0 && indent < 0 ? margin : margin + Math.abs(indent));
 				}
 
 				if (segStyle.fontFamily && segStyle.fontFamily !== fontFamily) {
@@ -481,12 +520,18 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 					}
 				}
 
-				parts.push(`<tspan${attrs(segAttrs)}>${escXml(seg.text)}</tspan>`);
+				const runText = positionedBullet && runIndex === 0 ? seg.text.trimEnd() : seg.text;
+				parts.push(`<tspan${attrs(segAttrs)}>${escXml(runText)}</tspan>`);
 			}
 		}
 
 		parts.push(`</text>`);
-		return parts.join('');
+		const markup = parts.join('');
+		if (!sideways) return markup;
+		const transform = reverse
+			? `translate(0 ${el.height}) rotate(-90)`
+			: `translate(${el.width} 0) rotate(90)`;
+		return `<g transform="${transform}">${markup}</g>`;
 	}
 
 	return '';
@@ -541,6 +586,15 @@ function renderShapeBody(el: PptxElement, ctx: RenderContext): string {
 		'stroke-opacity': strokeOpacity !== undefined ? strokeOpacity : undefined,
 	};
 
+	if ('customGeometryPaths' in el && el.customGeometryPaths?.length) {
+		return customGeometryPathsInPixels(el.customGeometryPaths, el.width, el.height)
+			.map(
+				({ d, fillMode: pathFill, stroke: hasStroke }) =>
+					`<path${attrs({ ...commonAttrs, d, fill: pathFill === 'none' ? 'none' : fill, stroke: hasStroke === false ? 'none' : strokeColor })} />`,
+			)
+			.join('');
+	}
+
 	// Check for custom path data
 	const pathData = 'pathData' in el ? (el as { pathData?: string }).pathData : undefined;
 	if (pathData) {
@@ -559,11 +613,17 @@ function renderShapeBody(el: PptxElement, ctx: RenderContext): string {
 			})} />`;
 
 		case 'triangle':
-		case 'isoTriangle':
+		case 'isoTriangle': {
+			const triangle =
+				el.shapeAdjustments?.adj !== undefined
+					? evaluatePresetShape('triangle', el.width, el.height, el.shapeAdjustments)
+					: undefined;
+			if (triangle?.paths[0]) return `<path${attrs({ ...commonAttrs, d: triangle.paths[0].d })} />`;
 			return `<polygon${attrs({
 				...commonAttrs,
 				points: `${el.width / 2},0 ${el.width},${el.height} 0,${el.height}`,
 			})} />`;
+		}
 
 		case 'diamond':
 			return `<polygon${attrs({
@@ -616,6 +676,31 @@ function renderShapeBody(el: PptxElement, ctx: RenderContext): string {
 	}
 }
 
+function pictureClipPath(el: Extract<PptxElement, { type: 'image' | 'picture' }>): string {
+	if (el.customGeometryPaths?.length) {
+		return customGeometryPathsInPixels(el.customGeometryPaths, el.width, el.height)
+			.filter((path) => path.fillMode !== 'none')
+			.map((path) => path.d)
+			.join(' ');
+	}
+	const authored = el.shapeType?.trim();
+	const preset =
+		authored && !/^rect$/i.test(authored) ? authored : presetGeometryForCropShape(el.cropShape);
+	if (!preset) return '';
+	const geometry = evaluatePresetShape(
+		/^oval$/i.test(preset) ? 'ellipse' : preset,
+		el.width,
+		el.height,
+		el.shapeAdjustments,
+	);
+	return (
+		geometry?.paths
+			.filter((path) => path.fill !== 'none')
+			.map((path) => path.d)
+			.join(' ') ?? ''
+	);
+}
+
 function renderImageElement(
 	el: Extract<PptxElement, { type: 'image' | 'picture' }>,
 	ctx: RenderContext,
@@ -647,7 +732,12 @@ function renderImageElement(
 		preserveAspectRatio: 'none',
 		opacity: opacity !== undefined && opacity < 1 ? opacity : undefined,
 	})} href="${escXml(imageData)}"${filterAttr} />`;
-	return wrapSvgImageCrop(el, image);
+	const cropped = wrapSvgImageCrop(el, image);
+	const clip = pictureClipPath(el);
+	if (!clip) return cropped;
+	const id = `picture-clip-${ctx.slideIndex}-${ctx.pictureClipCounter++}`;
+	ctx.defs.push(`<clipPath id="${id}"><path d="${escXml(clip)}" /></clipPath>`);
+	return `<g clip-path="url(#${id})">${cropped}</g>`;
 }
 
 function registerFilter(ctx: RenderContext, el: PptxElement): string {

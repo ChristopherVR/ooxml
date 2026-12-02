@@ -60,6 +60,20 @@ covers save and reopen behavior.
 
 Keep fixtures, reference PDFs, candidate PDFs and accepted baselines outside the checkout.
 
+## Interpret differences between reference apps
+
+The two apps can export different PDFs from the same bytes. On slide 17 of `TextFittingStored.pptx`,
+PowerPoint keeps the authored size and wraps each paragraph. Impress shrinks the text and puts
+each paragraph on one line. Headless export follows the saved DrawingML normal-autofit scale,
+including the implied 100% when the scale is omitted. The Impress comparison still records that
+line difference. [DrawingML normal autofit](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.drawing.normalautofit)
+
+The slide in `chart_pt_color_bg1.pptx` is black in the PowerPoint reference and white in the
+Impress reference. `bullet-indent.pptx` also has three distinct encodings of the same visible
+circle across the references and the candidate. Compare using a fixed `--fonts` profile to
+measure layout with the selected fonts. The standard PDF font fallback can still affect raster
+scores, even where the exporter has recovered text that was previously omitted.
+
 ```powershell
 python -m unittest discover -v -s scripts/pptx-corpus
 ```

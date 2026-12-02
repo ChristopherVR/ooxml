@@ -3,7 +3,7 @@
  * apart from the slide painter so the public helpers do not load the PDF writer.
  */
 import type { PdfEmbeddedFont, PdfFontSet } from './pdf-embedded-font';
-import { encodeWinAnsi, pdfBaseFont } from './pdf-fonts';
+import { encodeWinAnsi, encodeZapfMarker, pdfBaseFont } from './pdf-fonts';
 
 /** How one run of text is written. */
 export type PdfTextFont =
@@ -35,7 +35,11 @@ export function resolvePdfTextFont(
 	if (encoded !== undefined)
 		return { kind: 'standard', baseFont: pdfBaseFont(family, bold, italic), encoded };
 	const fallback = fonts?.pick(family, bold, italic, text);
-	return fallback ? { kind: 'embedded', font: fallback, named: false } : undefined;
+	if (fallback) return { kind: 'embedded', font: fallback, named: false };
+	const marker = encodeZapfMarker(text);
+	return marker === undefined
+		? undefined
+		: { kind: 'standard', baseFont: 'ZapfDingbats', encoded: marker };
 }
 
 /** Whether some font (supplied or standard) can write `text` as visible PDF text. */

@@ -17,6 +17,8 @@ export type SvgTextMeasurer = (
 	font: { family: string; size: number; bold: boolean; italic: boolean },
 ) => number;
 
+type SvgTextSegment = TextSegment & { paragraphIndex?: number };
+
 /** Basic horizontal wrapping for static exports. Unknown fonts use fallback metrics. */
 export function svgTextLines(
 	segments: TextSegment[],
@@ -24,12 +26,22 @@ export function svgTextLines(
 	fontSize: number,
 	fontFamily: string,
 	measure?: SvgTextMeasurer,
-): TextSegment[][] {
+): SvgTextSegment[][] {
+	let paragraphIndex = 0;
+	let paragraphProperties: TextStyle | undefined;
 	return wrapStyledRuns(
-		segments.map((segment) => ({
-			...segment,
-			text: segment.isParagraphBreak ? '\n' : segment.text,
-		})),
+		segments.map((segment) => {
+			if (segment.isParagraphBreak) {
+				paragraphIndex++;
+				paragraphProperties = undefined;
+			} else if (segment.paragraphProperties) paragraphProperties = segment.paragraphProperties;
+			return {
+				...segment,
+				text: segment.isParagraphBreak ? '\n' : segment.text,
+				...(paragraphProperties && { paragraphProperties }),
+				...(paragraphIndex && { paragraphIndex }),
+			};
+		}),
 		width,
 		(content, segment) => {
 			const size = segment.style.fontSize ?? fontSize;
@@ -54,23 +66,24 @@ interface SvgTextGeometry {
 	defaultFontSize: number;
 	defaultFontFamily?: string;
 	bodyStyle: TextStyle | undefined;
-	spacingScale: number;
+	lineSpacingReduction?: number | undefined;
 }
 
 /** Positions the wrapped lines inside the DrawingML text body's vertical insets. */
 export function svgTextBaselines(
-	lines: readonly TextSegment[][],
+	lines: readonly SvgTextSegment[][],
 	geometry: SvgTextGeometry,
 ): number[] {
 	const pitches = lineMetrics(lines, geometry);
 	const { bodyStyle, boxHeight } = geometry;
-	const textHeight = pitches.reduce((sum, { pitch }) => sum + pitch, 0);
+	const textHeight = pitches.reduce((sum, { pitch, before }) => sum + pitch + before, 0);
 	const top = bodyStyle?.bodyInsetTop ?? 0;
 	const freeHeight = boxHeight - top - (bodyStyle?.bodyInsetBottom ?? 0) - textHeight;
 	let y = top;
 	if (bodyStyle?.vAlign === 'bottom') y += freeHeight;
 	if (bodyStyle?.vAlign === 'middle') y += freeHeight / 2;
-	return pitches.map(({ size, pitch, descent }) => {
+	return pitches.map(({ size, pitch, descent, before }) => {
+		y += before;
 		const baseline = y + powerPointBaseline(pitch, size, descent);
 		y += pitch;
 		return baseline;
@@ -80,7 +93,7 @@ export function svgTextBaselines(
 /** Fit a text body whose normal autofit has no saved font scale. */
 export function fitSvgText(
 	geometry: SvgTextGeometry,
-	layout: (scale: number) => TextSegment[][],
+	layout: (scale: number) => SvgTextSegment[][],
 ): number {
 	const { boxHeight, bodyStyle, defaultFontSize } = geometry;
 	const room = boxHeight - (bodyStyle?.bodyInsetTop ?? 0) - (bodyStyle?.bodyInsetBottom ?? 0);
@@ -89,7 +102,7 @@ export function fitSvgText(
 		lineMetrics(layout(scale), {
 			...geometry,
 			defaultFontSize: defaultFontSize * scale,
-		}).reduce((height, { pitch }) => height + pitch, 0) <= room;
+		}).reduce((height, { pitch, before }) => height + pitch + before, 0) <= room;
 	if (fits(1)) return 1;
 	let minimum = 0.1;
 	let maximum = 1;
@@ -101,30 +114,47 @@ export function fitSvgText(
 	return minimum;
 }
 
-function lineMetrics(lines: readonly TextSegment[][], geometry: SvgTextGeometry) {
-	const { bodyStyle, defaultFontFamily, defaultFontSize, spacingScale } = geometry;
+function lineMetrics(lines: readonly SvgTextSegment[][], geometry: SvgTextGeometry) {
+	const { bodyStyle, defaultFontFamily, defaultFontSize, lineSpacingReduction = 0 } = geometry;
+	let paragraphIndex = 0;
 	return lines.map((line) => {
 		const size =
 			line.reduce(
 				(largest, { style }) => Math.max(largest, style.fontSize ?? defaultFontSize),
 				0,
 			) || defaultFontSize;
-		const paragraph = line[0]?.style;
+		const first = line[0];
+		const paragraph = first?.style;
+		const authored = first?.paragraphProperties;
+		const before =
+			first?.paragraphIndex !== undefined && first.paragraphIndex !== paragraphIndex
+				? (first.paragraphProperties?.paragraphSpacingBefore ??
+					paragraph?.paragraphSpacingBefore ??
+					0)
+				: 0;
+		if (first?.paragraphIndex !== undefined) paragraphIndex = first.paragraphIndex;
+		const paragraphRatio = authored?.lineSpacing ?? paragraph?.lineSpacing;
 		const exactPoints =
+			authored?.lineSpacingExactPt ??
 			paragraph?.lineSpacingExactPt ??
-			(paragraph?.lineSpacing === undefined ? bodyStyle?.lineSpacingExactPt : undefined);
-		const ratio = paragraph?.lineSpacing ?? bodyStyle?.lineSpacing ?? 1;
+			(paragraphRatio === undefined ? bodyStyle?.lineSpacingExactPt : undefined);
+		const ratio = paragraphRatio ?? bodyStyle?.lineSpacing ?? 1;
+		const reduced = Math.max(
+			0.001,
+			(Number.isFinite(ratio) && ratio > 0 ? ratio : 1) - lineSpacingReduction,
+		);
 		const pitch =
 			exactPoints !== undefined && Number.isFinite(exactPoints) && exactPoints > 0
 				? (Math.round(exactPoints) || exactPoints) * (96 / 72)
-				: size * POWERPOINT_SINGLE_LINE_PITCH * (Number.isFinite(ratio) && ratio > 0 ? ratio : 1);
+				: size * POWERPOINT_SINGLE_LINE_PITCH * reduced;
 		const family =
 			line.find(({ style }) => (style.fontSize ?? defaultFontSize) === size)?.style.fontFamily ??
 			defaultFontFamily;
 		const metrics = family ? officeFontVerticalMetrics(family) : undefined;
 		return {
 			size,
-			pitch: pitch * spacingScale,
+			before,
+			pitch,
 			descent: metrics ? powerPointDescent(size, metrics) : undefined,
 		};
 	});

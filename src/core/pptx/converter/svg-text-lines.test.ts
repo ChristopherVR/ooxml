@@ -8,7 +8,7 @@ it('only shrinks normal autofit text enough to fit the body when the scale was n
 		[[{ text: 'First', style }], [{ text: 'Second', style }]].map((line) =>
 			line.map((run) => ({ ...run, style: { fontSize: run.style.fontSize * scale } })),
 		);
-	const geometry = { boxHeight: 30, bodyStyle: undefined, defaultFontSize: 20, spacingScale: 1 };
+	const geometry = { boxHeight: 30, bodyStyle: undefined, defaultFontSize: 20 };
 	expect(fitSvgText(geometry, layout)).toBeCloseTo(0.625, 2);
 	expect(fitSvgText({ ...geometry, boxHeight: 48 }, layout)).toBe(1);
 });
@@ -93,7 +93,6 @@ describe('physical SVG text baselines', () => {
 			svgTextBaselines(lines, {
 				boxHeight: 200,
 				defaultFontSize: 20,
-				spacingScale: 1,
 				bodyStyle: { vAlign: 'middle', bodyInsetTop: 10, bodyInsetBottom: 30, lineSpacing: 1.5 },
 			}),
 		).toEqual([63, 99, 135]);
@@ -108,7 +107,6 @@ describe('physical SVG text baselines', () => {
 			svgTextBaselines(lines, {
 				boxHeight: 200,
 				defaultFontSize: 20,
-				spacingScale: 1,
 				bodyStyle: { lineSpacingExactPt: 18 },
 			}),
 		).toEqual([15, 47]);

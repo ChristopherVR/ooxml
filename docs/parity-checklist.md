@@ -1296,6 +1296,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P1** Headless PDF resolves local blob backgrounds, tiles them at their authored scale,
       and applies fixed opacity. The LibreOffice `page_transparent_bitmap.pptx` fixture matches
       PowerPoint's PDF within the corpus raster tolerance.
+- [x] **P1** Headless PDF clips pictures to their authored geometry and scales inherited custom
+      paths to the slide. `crop-to-shape.pptx` matches the raster from both reference apps.
+- [x] **P1** Headless PDF retains selectable Wingdings circle bullets and folded SmartArt bullets,
+      rotates Latin text in vertical text bodies, and honors saved normal autofit and authored
+      paragraph spacing. The public corpus measures remaining differences in glyphs and layout.
 - [x] **P1** A native mixed-deck comparison confirmed slide size, hidden-slide selection, title
       sizing, cropped picture placement, themed solid table bands and selectable chart labels (#488).
 - [x] **P1** The viewer and Node use the same vector PDF slide renderer, selection, page assembly,

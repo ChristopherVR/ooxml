@@ -15,6 +15,7 @@ import type {
 } from '../types';
 import { orderedXmlKey } from './custom-geometry-command-order';
 import { ooxmlArcToSvg } from '../../../geometry/ooxml-arc';
+import { EMU_PER_PIXEL } from '../../../units/constants';
 
 // ---------------------------------------------------------------------------
 // Structured paths -> SVG path data string
@@ -189,6 +190,23 @@ export function customGeometryPathsToSvgSubpaths(
 			stroke: path.stroke,
 		};
 	});
+}
+
+/** Scale custom geometry into the shape's CSS-pixel viewport. Undeclared path units are EMUs. */
+export function customGeometryPathsInPixels(
+	paths: CustomGeometryPath[],
+	width: number,
+	height: number,
+) {
+	return customGeometryPathsToSvgSubpaths(
+		paths.map((path) => ({
+			...path,
+			width: path.width || width * EMU_PER_PIXEL,
+			height: path.height || height * EMU_PER_PIXEL,
+		})),
+		width,
+		height,
+	);
 }
 
 // ---------------------------------------------------------------------------

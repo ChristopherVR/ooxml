@@ -58,6 +58,12 @@ const TIMES = [
  * Helvetica-Bold, Times-Roman; bold Times scaled from roman), an average for other characters.
  */
 export function pdfTextWidth(text: string, baseFont: string): number {
+	if (baseFont === 'ZapfDingbats') {
+		return [...text].reduce(
+			(sum, char) => sum + (char === 'l' ? 0.791 : char === ' ' ? 0.278 : 0.556),
+			0,
+		);
+	}
 	if (baseFont.startsWith('Courier')) return text.length * 0.6;
 	const times = baseFont.startsWith('Times');
 	const bold = /Bold/.test(baseFont);
@@ -68,6 +74,11 @@ export function pdfTextWidth(text: string, baseFont: string): number {
 		total += code >= 32 && code <= 126 ? table[code - 32]! : 556;
 	}
 	return (total / 1000) * (times && bold ? 1.05 : 1);
+}
+
+/** Adobe PDF Reference, appendix D.5: black circle (a71) is octal 154. */
+export function encodeZapfMarker(text: string): string | undefined {
+	return /^ *● *$/u.test(text) ? text.replace('●', 'l') : undefined;
 }
 
 // Windows-1252 code points 0x80..0x9F (0 where undefined).
