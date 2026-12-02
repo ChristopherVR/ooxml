@@ -235,7 +235,7 @@ export function placeParagraph(
 			const overhang = lineHeight(line, i) && !insetBottom ? (line.extraBelowPx ?? 0) : 0;
 			if (
 				cumulative + height + insetTop + insetBottom - overhang > budget + 1e-6 &&
-				(end > lineCursor || !cursor.atColumnTop)
+				(end > lineCursor || !cursor.atColumnTop || cursor.hasPrecedingBand)
 			)
 				break;
 			cumulative += height;
@@ -281,9 +281,10 @@ export function placeParagraph(
 			continue;
 		}
 		if (placedCount === 0) {
-			if (!cursor.atColumnTop) {
-				if (forced === 'page') {
+			if (!cursor.atColumnTop || cursor.hasPrecedingBand) {
+				if (forced === 'page' || (cursor.atColumnTop && cursor.hasPrecedingBand)) {
 					cursor.newPage();
+					if (firstSegment && dropsSpaceBefore()) spacingBeforePx = 0;
 					continue;
 				}
 				// Avoid a second break on the page that the floating table starts on.

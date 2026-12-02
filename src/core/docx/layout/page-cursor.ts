@@ -95,6 +95,19 @@ export class PageCursor {
 	}
 
 	private pushPage() {
+		if (
+			this.columnTopPx > 0 &&
+			this.activeColumns.length > 0 &&
+			this.activeColumns.every((column) => column.blocks.length === 0)
+		) {
+			const tail = this.pages.at(-1);
+			if (tail) {
+				const count = this.activeColumns.length;
+				if (tail.columns.slice(-count).every((col, i) => col === this.activeColumns[i])) {
+					tail.columns.splice(tail.columns.length - count, count);
+				}
+			}
+		}
 		const columnBoxes = this.columnBoxes();
 		this.activeColumns = columnBoxes;
 		this.pages.push({
@@ -175,6 +188,10 @@ export class PageCursor {
 	get atColumnTop(): boolean {
 		return this.yPx === this.columnTopPx;
 	}
+	/** True when this column band starts partway down a page below an earlier continuous section. */
+	get hasPrecedingBand(): boolean {
+		return this.columnTopPx > 0;
+	}
 	get hasPageContent(): boolean {
 		return this.page.columns.some((column) => column.blocks.length > 0);
 	}
@@ -191,7 +208,10 @@ export class PageCursor {
 				: this.geometry.marginBottomPx;
 		const pageHeight = this.page.heightPx - this.page.marginTopPx - bottom;
 		const own = this.columns.widths?.[this.columnIndex]?.heightPx;
-		return Math.max(1, Math.min(pageHeight, own ?? pageHeight) - this.columnTopPx);
+		return Math.max(
+			this.columnTopPx > 0 ? 0 : 1,
+			Math.min(pageHeight, own ?? pageHeight) - this.columnTopPx,
+		);
 	}
 	/** Number of independently balanced note columns, distinct from legacy body-column notes. */
 	get footnoteColumnCount(): number {
