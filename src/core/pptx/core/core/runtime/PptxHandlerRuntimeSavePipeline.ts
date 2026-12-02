@@ -29,6 +29,7 @@ import { slidesPerPageToPrintOutput } from './pptx-print-properties';
 import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRuntimeSaveStructuralIds';
 import { validateElementGeometry, validateSlideGeometry } from './save-geometry-validation';
 import { archiveWithEditedPictures } from './save-picture-media';
+import { SlideFingerprintPass } from './slide-fingerprint';
 
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	/**
@@ -165,9 +166,14 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// Every slide has its part by now (new ones were given theirs above): a slide jump made in
 		// the editor resolves its target slide's part from its index.
 		const slidePaths = slides.map((slide) => slide.id);
+		const fingerprints = new SlideFingerprintPass();
 		for (const slide of slides) {
+			if (this.canSkipSlideSave(slide, fingerprints)) continue;
+			// A write mutates the model and yields. The next slide must inspect current values.
+			fingerprints.clear();
 			await this.processSlideForSave(slide, saveSession, saveConstants, slidePaths);
 		}
+		fingerprints.clear();
 		// The layout/master parts patched above are flushed further down; from
 		// here on the copies written this save are what those parts hold.
 		this.templateElementBaselines.commitSave();

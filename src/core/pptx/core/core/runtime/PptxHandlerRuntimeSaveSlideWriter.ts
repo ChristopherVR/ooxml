@@ -19,6 +19,7 @@ import { PptxHandlerRuntime as PptxHandlerRuntimeBase } from './PptxHandlerRunti
 import type { SlideShapeCollectors, SaveSlideContext } from './PptxHandlerRuntimeSaveElementWriter';
 import { applyShapeIdMapToSlide } from './save-structural-id-gate';
 import { fingerprintSlide, slideMatchesFingerprint } from './slide-fingerprint';
+import type { SlideFingerprintPass } from './slide-fingerprint';
 import { updateSlideLayoutRelationship } from './slide-layout-relationship';
 import { buildOrderedSlideXml, SpTreeChildOrderTracker } from './slide-save-xml-order';
 import { reconcileSlideTiming } from './slide-timing-reconcile';
@@ -101,7 +102,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 *    ZIP itself and only ever added to, so skipping is safe there.
 	 * 4. Otherwise the fingerprint decides: unchanged model, unchanged bytes.
 	 */
-	protected canSkipSlideSave(slide: PptxSlide): boolean {
+	protected canSkipSlideSave(slide: PptxSlide, pass?: SlideFingerprintPass): boolean {
 		if (slide.isDirty === true) {
 			return false;
 		}
@@ -111,7 +112,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if ((slide.comments?.length ?? 0) > 0 || slide.modernCommentPart !== undefined) {
 			return false;
 		}
-		return slide.isDirty === false || slideMatchesFingerprint(this.savedSlideFingerprints, slide);
+		return (
+			slide.isDirty === false || slideMatchesFingerprint(this.savedSlideFingerprints, slide, pass)
+		);
 	}
 
 	/**
@@ -189,11 +192,6 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		constants: PptxSaveConstants,
 		slidePaths: readonly string[] = [],
 	): Promise<void> {
-		// Skip re-serialization of unmodified slides to prevent spurious diffs
-		if (this.canSkipSlideSave(slide)) {
-			return;
-		}
-
 		const xmlObj = this.slideMap.get(slide.id);
 		if (!xmlObj) {
 			return;

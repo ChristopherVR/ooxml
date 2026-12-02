@@ -34,10 +34,9 @@
  * - Cycles terminate.
  * - Time is linear in the distinct objects reachable from the slide. Each object (array, typed
  *   array or record) is hashed from a fresh state and enters its parent as a 64-bit digest, so its
- *   contribution depends on its content alone, never on where else it appears. A subtree the
- *   model shares by reference (one parsed XML node reached from many places) is therefore hashed
- *   at most twice: its digest is kept from its second visit on. Keeping it only then leaves an
- *   ordinary, unshared slide no slower than a single walk.
+ *   contribution depends on its content alone, never on where else it appears. A synchronous
+ *   fingerprint pass can reuse a subtree's digest across slides. A one-off fingerprint keeps
+ *   digests for repeated references only.
  *
  * @module core/core/runtime/slide-fingerprint
  */
@@ -188,6 +187,13 @@ function keyState(hasher: SlideHasher, key: string): void {
 const ON_PATH = 1;
 const SEEN_ONCE = 2;
 type Visit = typeof ON_PATH | typeof SEEN_ONCE | { d1: number; d2: number };
+const CYCLIC_FINGERPRINT = Symbol('cyclic slide fingerprint');
+
+interface FingerprintTraversal {
+	visits: Map<object, Visit>;
+	/** Shared digests may be reused in another slide, so they must be independent of this path. */
+	shared: boolean;
+}
 
 function hashString(hasher: SlideHasher, text: string): void {
 	hasher.updateCode(TAG_STRING);
@@ -214,7 +220,7 @@ const CODE_CYCLE = 0x63; // 'c'
 const CODE_COMMA = 0x2c; // ','
 const CODE_RBRACKET = 0x5d; // ']'
 
-function hashValue(hasher: SlideHasher, value: unknown, visits: Map<object, Visit>): void {
+function hashValue(hasher: SlideHasher, value: unknown, traversal: FingerprintTraversal): void {
 	if (value === undefined) {
 		hasher.updateCode(CODE_UNDEFINED);
 		return;
@@ -254,8 +260,10 @@ function hashValue(hasher: SlideHasher, value: unknown, visits: Map<object, Visi
 	}
 
 	const object = value as object;
+	const { visits, shared } = traversal;
 	const visit = visits.get(object);
 	if (visit === ON_PATH) {
+		if (shared) throw CYCLIC_FINGERPRINT;
 		hasher.updateCode(CODE_CYCLE);
 		return;
 	}
@@ -268,26 +276,26 @@ function hashValue(hasher: SlideHasher, value: unknown, visits: Map<object, Visi
 	const outer2 = hasher.h2;
 	hasher.h1 = SEED1;
 	hasher.h2 = SEED2;
-	hashContent(hasher, object, visits, false);
+	hashContent(hasher, object, traversal, false);
 	const d1 = hasher.final1();
 	const d2 = hasher.final2();
 	hasher.h1 = outer1;
 	hasher.h2 = outer2;
 	hasher.mix(d1, d2);
-	visits.set(object, visit === SEEN_ONCE ? { d1, d2 } : SEEN_ONCE);
+	visits.set(object, shared || visit === SEEN_ONCE ? { d1, d2 } : SEEN_ONCE);
 }
 
 function hashContent(
 	hasher: SlideHasher,
 	object: object,
-	visits: Map<object, Visit>,
+	traversal: FingerprintTraversal,
 	skipPositionKeys: boolean,
 ): void {
 	if (Array.isArray(object)) {
 		hasher.updateCode(TAG_ARRAY);
 		hasher.updateCode(object.length);
 		for (let i = 0; i < object.length; i++) {
-			hashValue(hasher, object[i], visits);
+			hashValue(hasher, object[i], traversal);
 			hasher.updateCode(CODE_COMMA);
 		}
 		hasher.updateCode(CODE_RBRACKET);
@@ -320,7 +328,7 @@ function hashContent(
 				continue;
 			}
 			keyState(hasher, key);
-			hashValue(hasher, entry, visits);
+			hashValue(hasher, entry, traversal);
 			sum1 = (sum1 + hasher.final1()) | 0;
 			sum2 = (sum2 + hasher.final2()) | 0;
 			entries++;
@@ -341,21 +349,25 @@ function hashContent(
  * never heard of, get different fingerprints.
  */
 export function fingerprintSlide(slide: PptxSlide): string {
+	return fingerprintWithTraversal(slide, { visits: new Map(), shared: false });
+}
+
+function fingerprintWithTraversal(slide: PptxSlide, traversal: FingerprintTraversal): string {
 	const hasher = new SlideHasher();
+	const { visits } = traversal;
 	try {
-		const visits = new Map<object, Visit>();
 		visits.set(slide, ON_PATH);
-		const outer1 = hasher.h1;
-		const outer2 = hasher.h2;
-		hasher.h1 = SEED1;
-		hasher.h2 = SEED2;
-		hashContent(hasher, slide, visits, true);
+		hashContent(hasher, slide, traversal, true);
 		const d1 = hasher.final1();
 		const d2 = hasher.final2();
-		hasher.h1 = outer1;
-		hasher.h2 = outer2;
+		hasher.h1 = SEED1;
+		hasher.h2 = SEED2;
 		hasher.mix(d1, d2);
-	} catch {
+		visits.delete(slide);
+	} catch (error) {
+		visits.clear();
+		// A digest containing a cycle marker depends on where the walk started.
+		if (error === CYCLIC_FINGERPRINT) return fingerprintSlide(slide);
 		// The walk is recursive, so pathologically deep attacker-supplied XML can
 		// exhaust the stack, and a hostile getter on the model can throw. Either
 		// way the answer is "cannot prove this slide is unchanged": return a value
@@ -368,13 +380,29 @@ export function fingerprintSlide(slide: PptxSlide): string {
 /** Makes every failed fingerprint distinct, so it can never match a baseline. */
 let UNHASHABLE_COUNTER = 0;
 
+/** Shares subtrees while visiting consecutive slides without yielding or mutating their models. */
+export class SlideFingerprintPass {
+	private readonly traversal: FingerprintTraversal = { visits: new Map(), shared: true };
+
+	hash(slide: PptxSlide): string {
+		// Limit retained digests across a large deck. The current slide still gets one complete walk.
+		if (this.traversal.visits.size >= 1 << 16) this.clear();
+		return fingerprintWithTraversal(slide, this.traversal);
+	}
+
+	clear(): void {
+		this.traversal.visits.clear();
+	}
+}
+
 /** Record `slides` as the state now sitting in the archive. */
 export function recordSlideFingerprints(
 	fingerprints: Map<string, string>,
 	slides: readonly PptxSlide[],
 ): void {
+	const pass = new SlideFingerprintPass();
 	for (const slide of slides) {
-		fingerprints.set(slide.id, fingerprintSlide(slide));
+		fingerprints.set(slide.id, pass.hash(slide));
 	}
 }
 
@@ -388,7 +416,8 @@ export function recordSlideFingerprints(
 export function slideMatchesFingerprint(
 	fingerprints: Map<string, string>,
 	slide: PptxSlide,
+	pass?: SlideFingerprintPass,
 ): boolean {
 	const baseline = fingerprints.get(slide.id);
-	return baseline !== undefined && baseline === fingerprintSlide(slide);
+	return baseline !== undefined && baseline === (pass ? pass.hash(slide) : fingerprintSlide(slide));
 }
