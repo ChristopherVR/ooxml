@@ -22,6 +22,29 @@ function time(fn: () => void): number {
 }
 
 describe('criteria functions over shared ranges', () => {
+	it('reads the inputs a bounded number of times across criteria and aggregate formulas', () => {
+		const rows = 2000;
+		const wb = book({});
+		const ws = sheetOf(wb);
+		let reads = 0;
+		for (let r = 0; r < rows; r++) {
+			putCell(ws, r, 0, {
+				get value() {
+					reads++;
+					return r % 20;
+				},
+			});
+			if (r < 100) {
+				putCell(ws, r, 2, { value: null, formula: `COUNTIF($A$1:$A$${rows},${r % 20})` });
+				putCell(ws, r, 3, { value: null, formula: `SUM($A$1:$A$${rows})+${r}` });
+			}
+		}
+		engine(wb).recalculateAll();
+		expect(reads).toBeGreaterThanOrEqual(rows);
+		expect(reads).toBeLessThan(rows * 10);
+		expect([get(wb, 'C100'), get(wb, 'D100')]).toEqual([100, 19099]);
+	});
+
 	it('evaluates 2000 SUMIF over the same whole columns in under 500ms', () => {
 		const n = 2000;
 		const wb = book({});
