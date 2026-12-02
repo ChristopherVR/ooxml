@@ -1,4 +1,4 @@
-import { PdfFontSet, type PdfFontFile } from './pdf-embedded-font';
+import { PdfFontSet, type PdfEmbeddedFont, type PdfFontFile } from './pdf-embedded-font';
 import { encodeWinAnsi, pdfBaseFont, pdfTextWidth } from './pdf-fonts';
 import type { PdfVectorPage } from './pdf-vector';
 
@@ -28,22 +28,93 @@ export interface StaticPdfTextStyle {
 	italic?: boolean;
 }
 
+interface StaticTextRun {
+	text: string;
+	face: PdfEmbeddedFont | undefined;
+}
+
+function encodedRun(
+	text: string,
+	face: PdfEmbeddedFont | undefined,
+	base: string,
+	size: number,
+	ansi?: string,
+) {
+	const encoded = face
+		? text
+		: (ansi ?? [...text].map((character) => encodeWinAnsi(character) ?? '?').join(''));
+	return {
+		width: (face ? face.width(encoded) : pdfTextWidth(encoded, base)) * size,
+		missingGlyphs: !face && ansi === undefined,
+		paint(page: PdfVectorPage, x: number, y: number) {
+			if (face) page.embeddedText(face, size, x, y, encoded);
+			else page.text(base, size, x, y, encoded);
+		},
+	};
+}
+
+/**
+ * Keep the requested face for the characters it covers. Use the host's fallback only for
+ * characters that need it, so a CJK caption can share a line with the sheet's Latin text.
+ */
+function fallbackRuns(
+	text: string,
+	style: StaticPdfTextStyle,
+	fonts: PdfFontSet,
+	primary: PdfEmbeddedFont | undefined,
+): StaticTextRun[] | undefined {
+	const { family, bold = false, italic = false } = style;
+	const runs: StaticTextRun[] = [];
+	const selected = new Map<string, PdfEmbeddedFont | undefined>();
+	let hasFallback = false;
+	for (const character of text) {
+		const fromPrimary = primary?.covers(character) ? primary : undefined;
+		let face = fromPrimary;
+		if (!face && (primary || encodeWinAnsi(character) === undefined)) {
+			if (!selected.has(character))
+				selected.set(character, fonts.pick(family, bold, italic, character));
+			face = selected.get(character);
+			if (face) hasFallback = true;
+		}
+		const previous = runs.at(-1);
+		if (previous?.face === face && previous) previous.text += character;
+		else runs.push({ text: character, face });
+	}
+	return hasFallback ? runs : undefined;
+}
+
 /** Measures and paints using the same embedded or standard font. */
 export function staticPdfText(text: string, style: StaticPdfTextStyle, fonts: PdfFontSet) {
 	const { family, size, bold = false, italic = false } = style;
 	const winAnsi = encodeWinAnsi(text);
-	const face =
-		fonts.prefers(family) || winAnsi === undefined
-			? fonts.pick(family, bold, italic, text)
+	const prefers = fonts.prefers(family);
+	const primary =
+		prefers && winAnsi === undefined ? fonts.pick(family, bold, italic, '') : undefined;
+	const covered = primary?.covers(text);
+	const runs =
+		winAnsi === undefined && fonts.size && !covered
+			? fallbackRuns(text, style, fonts, primary)
 			: undefined;
 	const base = pdfBaseFont(family, bold, italic);
-	const encoded = winAnsi ?? [...text].map((character) => encodeWinAnsi(character) ?? '?').join('');
+	if (!runs) {
+		const face = covered
+			? primary
+			: prefers || winAnsi === undefined
+				? fonts.pick(family, bold, italic, text)
+				: undefined;
+		return encodedRun(text, face, base, size, winAnsi);
+	}
+	const measured = runs.map(({ text, face }) =>
+		encodedRun(text, face, base, size, face ? undefined : encodeWinAnsi(text)),
+	);
 	return {
-		width: (face ? face.width(text) : pdfTextWidth(encoded, base)) * size,
-		missingGlyphs: !face && winAnsi === undefined,
+		width: measured.reduce((sum, run) => sum + run.width, 0),
+		missingGlyphs: measured.some((run) => run.missingGlyphs),
 		paint(page: PdfVectorPage, x: number, y: number) {
-			if (face) page.embeddedText(face, size, x, y, text);
-			else page.text(base, size, x, y, encoded);
+			for (const run of measured) {
+				run.paint(page, x, y);
+				x += run.width;
+			}
 		},
 	};
 }

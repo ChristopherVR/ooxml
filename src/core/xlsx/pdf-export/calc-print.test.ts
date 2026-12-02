@@ -3,11 +3,14 @@ import { expect, it } from 'vitest';
 import { openPdf } from '../../pdf';
 import { PdfDocument } from '../../pdf/document';
 import { PdfStream } from '../../pdf/objects';
+import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
 import { createEditSession } from '../edit/session';
 import { PRINT_MARGINS } from '../layout/print-layout';
 import { loadXlsx } from '../read';
 import { parseStyles } from '../read/styles';
 import { createWorkbook } from '../workbook';
+import { pivotValueKey } from '../pivot/data';
+import { calcHiddenDates } from './calc-pivot-refresh';
 import { exportXlsxPdf } from './index';
 
 it('continues the Calc page numbers across sheets and honors an explicit restart', async () => {
@@ -214,14 +217,41 @@ it('expands compact cross-tab row labels and retains their cached amounts in the
 		new URL('../__fixtures__/excel-pivot-captions-zh-compact.xlsx', import.meta.url),
 	);
 	const workbook = await loadXlsx(bytes);
-	const calc = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const latin = readFileSync(
+		new URL(
+			'../../docx/pdf-export/__fixtures__/fonts/LiberationSans-Regular.subset.ttf',
+			import.meta.url,
+		),
+	);
+	const calc = await exportXlsxPdf(workbook, {
+		printProfile: 'calc',
+		fonts: [
+			{ family: 'Arial Narrow', data: latin },
+			{
+				family: 'Test CJK',
+				data: syntheticTrueType([
+					[0x6c42, 1],
+					[0x548c, 2],
+					[0x9879, 3],
+				]),
+			},
+		],
+	});
 	expect(calc.report.pages).toBe(2);
 	const page = await (await openPdf(calc.bytes)).page(0);
 	const labels = page.spans.map(({ text }) => text);
+	expect(labels.join('')).toContain('求和项:Amount');
 	expect(labels).toEqual(
 		expect.arrayContaining(['Category', 'Region', 'Year', 'Fruit Result', 'Total Result', '75.75']),
 	);
 	expect(page.rules.some(({ stroked, lineWidth }) => stroked && lineWidth >= 1.9)).toBe(true);
+});
+
+it('hides the latest time when Calc maps a hidden filter member to a shared date label', () => {
+	const dateLabel = (serial: number) => String(Math.floor(serial));
+	const hidden = calcHiddenDates([2.7, 3.5, 2.1, 2.9, 2.2, null], [2, 3], dateLabel);
+	expect(hidden).toEqual(new Set([pivotValueKey(2.9), pivotValueKey(3.5)]));
+	expect(calcHiddenDates([2.1, 2.2, 3.5], [3], dateLabel)).toBeUndefined();
 });
 
 it('keeps fractional authored row heights when Calc saved the workbook', async () => {

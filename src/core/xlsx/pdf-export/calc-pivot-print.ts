@@ -14,6 +14,7 @@ import type { SourceIndex } from '../read/package';
 import { att, boolAttr, decodeEscapes, numAttr, xChildren, xFirst } from '../read/xml-util';
 import { pivotSourceFormats } from './calc-pivot-formats';
 import type { PdfCellView } from './paint-cell';
+import { refreshCalcTabularPivot, type CalcPivotRefresh } from './calc-pivot-refresh';
 import { FRAME, TOTAL, pivotCell, type PivotPrintLayout, type PivotRow } from './calc-pivot-style';
 
 const entries = (root: XmlElement, group: string, item: string): XmlElement[] => {
@@ -49,7 +50,8 @@ function cachedLayout(
 	sheetIndex: number,
 	source: SourceIndex,
 	part: string,
-	pivot?: PivotTable,
+	pivot: PivotTable | undefined,
+	refreshes: CalcPivotRefresh[],
 ): PivotPrintLayout | undefined {
 	const xml = source.text(part);
 	if (!xml) return undefined;
@@ -140,7 +142,7 @@ function cachedLayout(
 			groupStart: (numAttr(item, 'r') ?? 0) === 0,
 		};
 	});
-	return {
+	const layout: PivotPrintLayout = {
 		range,
 		firstDataRow,
 		firstDataCol,
@@ -158,6 +160,15 @@ function cachedLayout(
 		...(inheritedFormats?.length === firstDataCol + 1 ? { inheritedFormats } : {}),
 		...(emptyPageFilter(root, location, pivotFields, cacheFields) ? { emptyPageFilter: true } : {}),
 	};
+	if (cache && !pivot) {
+		try {
+			const refresh = refreshCalcTabularPivot(workbook, sheetIndex, root, cache, layout);
+			if (refresh) refreshes.push(refresh);
+		} catch {
+			// Keep the cached report when the source cannot be refreshed for printing.
+		}
+	}
+	return layout;
 }
 
 function editedLayout(pivot: PivotTable): PivotPrintLayout | undefined {
@@ -196,15 +207,10 @@ function editedLayout(pivot: PivotTable): PivotPrintLayout | undefined {
 }
 
 /** Paint the cached report cells, including reports whose pivot cache cannot be refreshed. */
-export function calcPivotPrint(
-	workbook: Workbook,
-	sheetIndex: number,
-	source?: SourceIndex,
-):
-	| ((row: number, col: number, viewAt: (row: number, col: number) => CellView) => CellView)
-	| undefined {
+export function calcPivotPrint(workbook: Workbook, sheetIndex: number, source?: SourceIndex) {
 	const sheet = workbook.sheets[sheetIndex]!;
 	const layouts: PivotPrintLayout[] = [];
+	const refreshes: CalcPivotRefresh[] = [];
 	const modeled = sheet.pivotTables ?? [];
 	const byPart = new Map(modeled.map((pivot) => [pivot.partName, pivot]));
 	const loaded = new Set<PivotTable>();
@@ -217,7 +223,7 @@ export function calcPivotPrint(
 			if (pivot?.dirty || (!pivot && sheet.preserved.get('source:pivotTables')?.includes(part)))
 				continue;
 			try {
-				const layout = cachedLayout(workbook, sheetIndex, source, part, pivot);
+				const layout = cachedLayout(workbook, sheetIndex, source, part, pivot, refreshes);
 				if (layout) {
 					layouts.push(layout);
 					if (pivot) loaded.add(pivot);
@@ -233,7 +239,7 @@ export function calcPivotPrint(
 		if (layout) layouts.push(layout);
 	}
 	if (!layouts.length) return undefined;
-	return (row, col, viewAt) => {
+	const view = (row: number, col: number, viewAt: (row: number, col: number) => CellView) => {
 		const pivot = layouts.find(({ range }) => rangeContains(range, { row, col }));
 		if (pivot?.singleMeasureHeader)
 			return singleMeasureCell(pivot, workbook, sheet, row, col, viewAt);
@@ -248,6 +254,7 @@ export function calcPivotPrint(
 			return { ...view, text: '(empty)' };
 		return pivot ? pivotCell(pivot, row, col, view) : view;
 	};
+	return { view, refreshes };
 }
 
 function singleMeasureCell(

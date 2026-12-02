@@ -10,7 +10,7 @@ import { isoToSerial } from './dates';
 import { pivotSourceRange } from './source';
 import { splitCalculatedCacheField } from './calculated';
 
-function value(node: XmlElement, date1904 = false): CellValue {
+export function pivotCacheItemValue(node: XmlElement, date1904 = false): CellValue {
 	const v = att(node, 'v') ?? '';
 	if (node.localName === 'd') {
 		const serial = isoToSerial(v, date1904);
@@ -69,12 +69,12 @@ export function readPivotCache(
 	const fields = allFields.slice(0, databaseCount);
 	const shared = fields.map((field) =>
 		elements(first(field, 'sharedItems', NS.x) ?? parseXml('<root/>').documentElement).map((node) =>
-			value(node, workbook.date1904),
+			pivotCacheItemValue(node, workbook.date1904),
 		),
 	);
 	const records = children(recordRoot, 'r', NS.x).map((record) =>
 		elements(record).map((node, field): CellValue => {
-			if (node.localName !== 'x') return value(node, workbook.date1904);
+			if (node.localName !== 'x') return pivotCacheItemValue(node, workbook.date1904);
 			const index = Number(att(node, 'v'));
 			if (!Number.isInteger(index) || index < 0 || index >= (shared[field]?.length ?? 0))
 				throw new Error('Invalid pivot cache index');

@@ -31,6 +31,7 @@ import { pdfGridMetrics } from './print-metrics';
 import { calcTableStyles } from '../layout/table-style';
 import { calcPivotPrint } from './calc-pivot-print';
 import { calcCompactCells, calcCompactReports } from './calc-pivot-compact';
+import { refreshedPivotsOnPage } from './calc-pivot-paint-refresh';
 import { SourceIndex } from '../read/package';
 
 export interface XlsxPdfOptions extends StaticPdfFontOptions, PdfOptimizeOptions {
@@ -212,7 +213,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 			});
 		};
 		const viewAt = (row: number, col: number, merged: boolean) =>
-			merged || !pivotView ? baseViewAt(row, col, merged) : pivotView(row, col, baseViewAt);
+			merged || !pivotView ? baseViewAt(row, col, merged) : pivotView.view(row, col, baseViewAt);
 		const mergedBordersAt = (row: number, col: number) => viewAt(row, col, true).borders;
 		const headings = sheet.printOptions?.headings ? HEADING_PIXELS : 0;
 		const grid = sheet.printOptions?.gridLines === true;
@@ -245,6 +246,18 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 					? (layout.contentWidth - dx) / scale
 					: x.at(-1)!;
 			const merges = createPrintMergeIndex(sheet.merges, printed.rows, printed.columns);
+			const refreshes =
+				pivotView?.refreshes.length && !printBounds.length
+					? refreshedPivotsOnPage(
+							pivotView.refreshes,
+							printed,
+							x,
+							y,
+							metrics,
+							(layout.contentHeight - dy) / scale,
+							!explicitPrintArea,
+						)
+					: undefined;
 			const compactAt = compactReports.length
 				? calcCompactCells(
 						compactReports,
@@ -282,6 +295,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 					spillRight?: number;
 				}[] = [];
 				for (const [c, col] of printed.columns.entries()) {
+					if (refreshes?.covers(row, col)) continue;
 					const merge = merges.at(row, col);
 					if (merge && (merge.row !== row || merge.col !== col)) continue;
 					const view = viewAt(
@@ -341,6 +355,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 					paintCellText(page, view, box, fonts, warn, spillBounds, calcProfile);
 				}
 			}
+			refreshes?.paint(page, fonts, baseViewAt, warn, grid);
 			const firstRow = printed.rows.findIndex((row) => row >= printed.range.start.row);
 			if (drawings.length && firstRow >= 0 && firstCol >= 0) {
 				const sheetLeft = metrics.colLeft(printed.range.start.col);
