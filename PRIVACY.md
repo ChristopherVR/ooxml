@@ -478,6 +478,10 @@ Hyperlinks and in-product help links open only when the reader follows them.
   opens it. A host's Content Security Policy decides which sites may be framed: the OOXML Office
   suite frames none, so there the tab offers "Open externally", which opens the site in a new
   browser tab.
+- **Create workbook:** choosing this command can load the Excel engine from the app's own origin.
+  The request carries only the asset URL and standard browser metadata. The app creates the file
+  locally and uses the configured storage to share it. Leave the command unused to skip the asset
+  request. If the engine is unavailable offline, the command reports the failure before sharing.
 
 ## OOXML Office suite (`viewers/office-suite`, the GitHub Pages site and the desktop app)
 
