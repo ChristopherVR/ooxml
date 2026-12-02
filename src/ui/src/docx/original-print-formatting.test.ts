@@ -30,23 +30,25 @@ describe('Original formatting in Print Layout', () => {
 				undefined,
 				() => mode,
 			);
+			const renderedPages = () => controller.pageElements().map((page) => page.outerHTML);
 			try {
 				controller.scheduleRelayout(before);
 				vi.runAllTimers();
-				const expected = controller.element.innerHTML;
+				const expected = renderedPages();
+				expect(expected.length).toBeGreaterThan(0);
 				controller.scheduleRelayout(current);
 				vi.runAllTimers();
-				const final = controller.element.innerHTML;
-				expect(final).not.toBe(expected);
+				const final = renderedPages();
+				expect(final).not.toEqual(expected);
 				mode = 'original';
 				controller.scheduleRelayout(current);
 				vi.runAllTimers();
-				expect(controller.element.innerHTML).toBe(expected);
+				expect(renderedPages()).toEqual(expected);
 				expect(current).toEqual(source);
 				mode = 'final';
 				controller.scheduleRelayout(current);
 				vi.runAllTimers();
-				expect(controller.element.innerHTML).toBe(final);
+				expect(renderedPages()).toEqual(final);
 			} finally {
 				controller.disconnect();
 				vi.useRealTimers();
