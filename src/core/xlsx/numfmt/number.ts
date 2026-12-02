@@ -25,6 +25,8 @@ export interface NumberPlan {
 	/** Power of ten applied before formatting (`%` adds 2, a scaling comma subtracts 3). */
 	shift: number;
 	exponent?: { plus: boolean; digits: number };
+	/** Decimal places in a plain `0`, `0.00`, or `#,##0.00` pattern. */
+	fixedDecimals?: number;
 }
 
 const isDigit = (t: Token | undefined): t is { t: 'digit'; c: DigitChar } => t?.t === 'digit';
@@ -107,6 +109,16 @@ export function compileNumber(tokens: readonly Token[]): NumberPlan {
 		shift: 2 * percent - 3 * scaleCommas,
 	};
 	if (exponent) plan.exponent = exponent;
+	const decimals = fracDigits.length;
+	if (
+		!exponent &&
+		plan.shift === 0 &&
+		intDigits.join('') === (grouping ? '##0' : '0') &&
+		fracDigits.every((digit) => digit === '0') &&
+		out.length === intDigits.length + (decimals === 0 ? 0 : decimals + 1)
+	) {
+		plan.fixedDecimals = decimals;
+	}
 	return plan;
 }
 
@@ -165,8 +177,31 @@ function scientific(v: Digits, plan: NumberPlan): Mantissa {
 	return { value: m, exp };
 }
 
+/** Writes groups of three from the first separator onward. */
+function groupIntegerDigits(digits: string): string {
+	if (digits.length <= 3) return digits;
+	let start = digits.length % 3 || 3;
+	let text = digits.slice(0, start);
+	for (; start < digits.length; start += 3) text += `,${digits.slice(start, start + 3)}`;
+	return text;
+}
+
 /** Formats `|value|`; `zero` reports whether the displayed number rounded to zero. */
 export function renderNumber(value: number, plan: NumberPlan): { text: string; zero: boolean } {
+	if (plan.fixedDecimals !== undefined) {
+		const places = plan.fixedDecimals;
+		const abs = Math.abs(value);
+		// Integers below this ceiling are already exact at Excel's 15 significant digits.
+		const rounded =
+			Number.isInteger(abs) && abs < 1e15 ? undefined : roundDecimals(toDigits(abs), places);
+		const integer = rounded ? integerPart(rounded) || '0' : String(abs);
+		const fraction = rounded ? fractionPart(rounded, places) : '0'.repeat(places);
+		const whole = plan.grouping ? groupIntegerDigits(integer) : integer;
+		return {
+			text: places ? `${whole}.${fraction}` : whole,
+			zero: rounded ? isZero(rounded) : abs === 0,
+		};
+	}
 	const v = shift(toDigits(value), plan.shift);
 	let rounded: Digits;
 	let exp = 0;

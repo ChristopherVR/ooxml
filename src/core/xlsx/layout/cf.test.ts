@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CellRange } from '../address';
 import { getValue, putCell } from '../cells';
 import type { CellValue, ConditionalRule, DifferentialStyle, Workbook } from '../model';
@@ -266,6 +266,33 @@ describe('conditional format rules', () => {
 		expect(cf.at(1, 0)?.dataBar?.fraction).toBeCloseTo(0.3);
 		expect(cf.at(2, 0)?.dataBar?.fraction).toBe(0.9);
 		expect(cf.at(3, 0)?.dataBar).toMatchObject({ fraction: 0.1, color: '#638EC6', negative: true });
+	});
+
+	it('renders fixed data bars without reading other rows in the format range', () => {
+		const wb = column(
+			[25, 50, 75],
+			[
+				{
+					type: 'dataBar',
+					min: { type: 'num', value: '0' },
+					max: { type: 'formula', value: '100' },
+					color: { rgb: '638EC6' },
+					priority: 1,
+				},
+			],
+			1_048_575,
+		);
+		const rows = wb.sheets[0]!.rows;
+		const keys = vi.spyOn(rows, 'keys');
+		const get = vi.spyOn(rows, 'get');
+		try {
+			expect(evaluator(wb).at(0, 0)?.dataBar?.fraction).toBeCloseTo(0.3);
+			expect(keys).not.toHaveBeenCalled();
+			expect(get.mock.calls).toEqual([[0]]);
+		} finally {
+			keys.mockRestore();
+			get.mockRestore();
+		}
 	});
 
 	it('hides values for showValue=0 bars', () => {

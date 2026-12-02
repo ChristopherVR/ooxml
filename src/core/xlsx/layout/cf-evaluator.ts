@@ -127,7 +127,6 @@ export function createConditionalFormatEvaluator(
 	};
 
 	const thresholdValue = (t: CfvoThreshold, entry: Entry): number => {
-		const s = stats(entry.format);
 		const anchor = entry.format.ranges[0]?.start ?? { row: 0, col: 0 };
 		const n = (): number => {
 			const raw = t.value === undefined ? 0 : run(t.value, entry.format, anchor.row, anchor.col);
@@ -135,16 +134,18 @@ export function createConditionalFormatEvaluator(
 		};
 		switch (t.type) {
 			case 'min':
-				return s.min;
+				return stats(entry.format).min;
 			case 'max':
-				return s.max;
+				return stats(entry.format).max;
 			case 'num':
 			case 'formula':
 				return n();
-			case 'percent':
+			case 'percent': {
+				const s = stats(entry.format);
 				return s.min + ((s.max - s.min) * n()) / 100;
+			}
 			case 'percentile':
-				return percentile(s.sorted, n() / 100);
+				return percentile(stats(entry.format).sorted, n() / 100);
 		}
 	};
 	const thresholds = (entry: Entry, list: CfvoThreshold[]): number[] => {
