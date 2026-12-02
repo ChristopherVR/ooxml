@@ -1,0 +1,643 @@
+{
+	"libreOffice": {
+		"repository": "LibreOffice/core",
+		"revision": "8d2c7f9d472e7445b58f10df5fb1a365ebbb5573",
+		"seed": "ooxml-writer-regressions-1"
+	},
+	"documents": [
+		{
+			"id": "02b51798a01c542af0e9eb5426b1e61445b1e8f462ed417f579fe5125bdaccae",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/inline-textbox-position.docx",
+			"sha256": "ffef711a9531d47da480d48bb107d0d8aebebbc1112c645061bdbaf6317ff839"
+		},
+		{
+			"id": "a763367d189a744a9f6014bea99f16be214b11407726ea7e6d2be51e8e2e6ea0",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/table-style-contextual-spacing-rows-before.docx",
+			"sha256": "686a8dc91f44bd7282b0fc04136c6b90e53bd42715379be9d1bace5dd739cc07"
+		},
+		{
+			"id": "60a5502c4ee01d245c75a0b832df60009df77181e2b697c40f81637f480fcf13",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/tdf134676.docx",
+			"bug": 134676,
+			"sha256": "948cd424ae59cb4e87b2efeb082b014561e6b1ef07525de9e8d955094afad217"
+		},
+		{
+			"id": "72bf36858aa6c052e2b94742c8ae5b0229a7a20c00401a9d615eecfbc9d6816e",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/tdf167202_footnote.docx",
+			"bug": 167202,
+			"sha256": "396f5587c99de02a11bf8756061c981efb7186a4fdb028882cbc306ae6867116"
+		},
+		{
+			"id": "ff0c2abadcc75160c138d87a9ff1b79251b108cf27e03cd0898d7b5a583a2156",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/Cool15691_headerTextWrapsAroundImage.docx",
+			"sha256": "e643d1ee983d40a76397c1413a2c3da8220d6cba2fd1c02ffe2a45b0e44dfdb9"
+		},
+		{
+			"id": "d7e3db9b15b4fa8f865060a71621d87c4e8a55c17c85ba7c9fd3a9a944b6d756",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/tdf153136.docx",
+			"bug": 153136,
+			"sha256": "11ad5a950bc534ccd0a5dfad42956f7383cb96a3b027d9cf5afb5d8960ede2a6"
+		},
+		{
+			"id": "c1b71e552fcac15d7000f97b5c65a9678a53be63fe10eaf75f956b79b90982c4",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/Cool15942_tableSplitRowReformat.docx",
+			"sha256": "133254f02eb8a8a9462b609ab67adcc270d945e6aa1374ad581017389bde3961"
+		},
+		{
+			"id": "c4b061c29b29fe9d5ad3ce82bfc15810b621710396c29cd4c1d8fd9f2a1dc4c3",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/tdf119908_smart_hyphenation.docx",
+			"bug": 119908,
+			"sha256": "a594fa6b751ec5bb3c6998195f340f2d12f1760f90912f1f7c8fc8a2a7055e9d"
+		},
+		{
+			"id": "5c4d2833b557986727ea15272a0dbb363d99ee2629d48de456297c69716135bf",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/writer-image-no-capture.docx",
+			"sha256": "a1b8e9ce8ef4d1b59c30d2df5eda935e99ae1daf04032873158d10379bbd20b8"
+		},
+		{
+			"id": "9dd621995f777ba552be0cdb0e5097c4a17921e367e53442ff534e506c7c22f8",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/tdf164905.docx",
+			"bug": 164905,
+			"sha256": "9c6cc479ac7525b82ad609a6ddb629d74dc42d85a463fe4497f8c21c681adc80"
+		},
+		{
+			"id": "ed9fd57e2090e6888388c4d0bff30ed3fec25a009f59868e30d53de59860c514",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/outside_long_data_label.docx",
+			"sha256": "f391267c751309b6d165a69f4b9cfacbedc877e61c6330bb2be7b2d1ad048915"
+		},
+		{
+			"id": "f37db39e7d733cc7a27ea558fc655dc488a76a5cc47838a9ff798b4027704b9c",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/tdf170477.docx",
+			"bug": 170477,
+			"sha256": "496593e53af2b979bf2869a626af34005e47623231502b97d2f9ed728f438868"
+		},
+		{
+			"id": "6a360cc6c821d37ee8a0a66d20babf81aede30cd9da475d4459c6675b636bb83",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/tdf136613.docx",
+			"bug": 136613,
+			"sha256": "130300dfcaef4ee9737e479065ca5e281b896cee0ebaee2b96a5e82d31fe4e84"
+		},
+		{
+			"id": "978138cc4367c4202b9253050543adc79c542694f9be7303b71f0caefd27bb5e",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/tdf124261.docx",
+			"bug": 124261,
+			"sha256": "ddcb14156e45741843bc4bc71b886485f3f6eb1fbb9a516aba77831baed091ed"
+		},
+		{
+			"id": "6cb01ec655dc9a007f8e5e50bb6ad5d135817c8441c35283aea4daefe050436f",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/tdf117028.docx",
+			"bug": 117028,
+			"sha256": "92110660239e95705e94e42f7bdfd639918008983bb1e7f3e5482c575164ae3d"
+		},
+		{
+			"id": "092fb6c2ac713f8dfcfdc22ef7be8b3631107c33993d53eee6293f8d79a77bcd",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/tdf130031.docx",
+			"bug": 130031,
+			"sha256": "e5a02eb47a3b76ed19c99508f3f19187a00428347ba0d239677f92457547e540"
+		},
+		{
+			"id": "578fd5511bf5feca90f911724f6fbc9576e379b4247528271bee979daa6942bf",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/tdf104797.docx",
+			"bug": 104797,
+			"sha256": "2eb00a7323ad38ca7090fa1f45d6bc46b57d773225b63afa657e9dceb49df2b8"
+		},
+		{
+			"id": "15750c692c6ff1f7d5387ecdfc4fae4df76d9edd146da420f718ba0e71cf45a7",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/tdf69648.docx",
+			"bug": 69648,
+			"sha256": "b8d932d65599c8f4c3c202d0a78e62ad238ae86111b2c7b2afcf3823eb920006"
+		},
+		{
+			"id": "52a4e5fc74478fc38df13c2b3b3866e11bda117fa8cb97e36c113235b2420d9f",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/tdf157628.docx",
+			"bug": 157628,
+			"sha256": "4ef2ff3c10c1d468c560b3e723158e32825c4efde3735abb89f610707b9e3fa2"
+		},
+		{
+			"id": "1deabe327d337c80296627ab6a673b9c97928f9ed66d87a32302d93f60ca3777",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/tdf167526.docx",
+			"bug": 167526,
+			"sha256": "b41a6e917e2bfc95882058a9a9a02fb6e85d6031260e5d7021dc2152954ecddd"
+		},
+		{
+			"id": "4aabcca45906f3986ffefedc67dce945a14145ef8b3c69a4a1ce64c820c4fef1",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/shape-anchored-in-follow.docx",
+			"sha256": "ff3b52d1090fe29378ca41caf9ad7bba372e26da5855d29ce9e70b3fdf482680"
+		},
+		{
+			"id": "b60742ba8a430b2a469aab2f8d47fd0c4845677d164cc6d194a8b98bbf1df8e1",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/tdf152983-1-min.docx",
+			"bug": 152983,
+			"sha256": "27918bf0c3edb5aef5000e3365d8547d10e3eadf66c1d349a85551788ffe2672"
+		},
+		{
+			"id": "3477f0d45379fe5db5f2e5044b5ccb7af1aa50815d9f21cc555188a7aa2dd1dd",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/tdf138465min.docx",
+			"bug": 138465,
+			"sha256": "00895ac5d881901060208f9ceea13b5108157a2ec3d683967d899c87ca2dfe79"
+		},
+		{
+			"id": "5e3b2a723e79ab164285548cfd1418aa6c1e6a4f83df75194c5fadfe7b8d6415",
+			"source": "libreoffice-layout",
+			"path": "sw/qa/extras/layout/data/tdf135035.docx",
+			"bug": 135035,
+			"sha256": "f860132614b4f586b8f8a98680cd7314210189915b95e96d897a0ae53cb16681"
+		},
+		{
+			"id": "37de0e804e2c292127810f1debb422de0cc1744ba5d1e3cc7c352e9984179a2a",
+			"source": "libreoffice-ooxmlimport",
+			"path": "sw/qa/extras/ooxmlimport/data/fdo75722-vml.docx",
+			"sha256": "b1f7ac3bd0b541350c87e074be8f34131d88a46dc9b68177b110b8e0aee0ed68"
+		},
+		{
+			"id": "2bbb74eb25f686b755a483781367786241fb069e8ca188f3f4a2757493e8b14c",
+			"source": "libreoffice-ooxmlimport",
+			"path": "sw/qa/extras/ooxmlimport/data/tdf134572.docx",
+			"bug": 134572,
+			"sha256": "136786e6b05b264b457073a4cd2c2cd2033b59fe7a3a4a280606bdcd61ab7b1c"
+		},
+		{
+			"id": "cf9bc8d777e3e0bf11130758215fc217ea3a8dc946c23a380b5759bcc83280b6",
+			"source": "libreoffice-ooxmlimport",
+			"path": "sw/qa/extras/ooxmlimport/data/tdf75573_lostTable.docx",
+			"bug": 75573,
+			"sha256": "f21fc316c5726fc6e86bb5ab1fefd2e2c31c0dc5ace342bc2d1220980788c0ba"
+		},
+		{
+			"id": "14600265a3130ee282d04e4edb8a4ce17e4a0679876ccc4395f28408b5013dae",
+			"source": "libreoffice-ooxmlimport",
+			"path": "sw/qa/extras/ooxmlimport/data/tdf129237.docx",
+			"bug": 129237,
+			"sha256": "170a2ec0a5960085040f1df9a4a8ca9609360fb74d02660ed9a2482c506fb495"
+		},
+		{
+			"id": "07226dc98409d443da040bad6767fb6c61fbb40cb6d795df1d9b08c81db10d63",
+			"source": "libreoffice-ooxmlimport",
+			"path": "sw/qa/extras/ooxmlimport/data/image-hyperlink.docx",
+			"sha256": "0896e60662872628d39709e83745bb5c7a90524b4c1d533f03096baa43a14923"
+		},
+		{
+			"id": "ed35b44d290ee34e19c3e9457ee99bf07d6782bf3b6b3d6a4cd4c55d8621175a",
+			"source": "libreoffice-ooxmlimport",
+			"path": "sw/qa/extras/ooxmlimport/data/tdf168567.docx",
+			"bug": 168567,
+			"sha256": "0babcae9109338179ef843e2725d907c406bf2bc223c3049d9dc19ec387e0de5"
+		},
+		{
+			"id": "0fb8c47e503b562a02d7e2c40de27e2ace7df76f83f46be7dbc2e98e1ca1bb0d",
+			"source": "libreoffice-ooxmlimport",
+			"path": "sw/qa/extras/ooxmlimport/data/tdf154319-ToC_with_s_and_d.docx",
+			"bug": 154319,
+			"sha256": "3904b4a334fe87c2d583f0c2b8e1a375a3a0ebc98e7d16ecf8801eb379489229"
+		},
+		{
+			"id": "7e9a35ce2338b3100def2d5b17f1f2fad8da8eedbe3a9893c5b83a3497d950d1",
+			"source": "libreoffice-ooxmlimport",
+			"path": "sw/qa/extras/ooxmlimport/data/image-lazy-read.docx",
+			"sha256": "20344bbabee9ed73d7733c4e3121c41ecf66a014b586d9f6889a7aac7c3270ba"
+		},
+		{
+			"id": "8dccc9050890bd21f89149999943bbda0a94855a546d4e10849e6fd3940892fd",
+			"source": "libreoffice-ooxmlimport",
+			"path": "sw/qa/extras/ooxmlimport/data/tdf109524.docx",
+			"bug": 109524,
+			"sha256": "eb2292b51bb5d7476076fbfebf48b0c1544fe50af8aeb26d50938ad5b20ec97a"
+		},
+		{
+			"id": "e5d487abacc434e096b61a106879a21a5627f7284c0c48eb2e6ae4f499cfe077",
+			"source": "libreoffice-ooxmlimport",
+			"path": "sw/qa/extras/ooxmlimport/data/tdf95755.docx",
+			"bug": 95755,
+			"sha256": "896eea1d8f4d6bd1c00e2bfea91adaa42d54d74eb7ee1bd0f80b71f919469faa"
+		},
+		{
+			"id": "b3b6d2013fd45804533e3faa43c000bda975f24b6d9bd5933a609197534e460b",
+			"source": "libreoffice-ooxmlimport",
+			"path": "sw/qa/extras/ooxmlimport/data/tdf115719b.docx",
+			"bug": 115719,
+			"sha256": "a92863e760ddd4ebb6a47e95242beb4bc5e1d86ba5358b4d3ab06a19b38e9d76"
+		},
+		{
+			"id": "e97060382061f7e37df7ec52a6f75c26e226a62a842fe7761f22f2dfca52eef9",
+			"source": "libreoffice-ooxmlimport",
+			"path": "sw/qa/extras/ooxmlimport/data/tdf130804.docx",
+			"bug": 130804,
+			"sha256": "acaa03e625905f2674953107a432861d427aa69096fbf9deccef511d3421098a"
+		},
+		{
+			"id": "1ec01784f43424a882990a00edfc26cd6fd3916ed5d6b2e44e7a7a8078adee8e",
+			"source": "libreoffice-ooxmlimport",
+			"path": "sw/qa/extras/ooxmlimport/data/n820504.docx",
+			"sha256": "e8080d155808c49fc445502f163a9d709cd5147ea5196db7a17aff5cf5874e77"
+		},
+		{
+			"id": "fe19569071c523d39bf7900c2deb86b4692d1bca8b4180c68a0c6b29939ca125",
+			"source": "libreoffice-ooxmlimport",
+			"path": "sw/qa/extras/ooxmlimport/data/fdo43641.docx",
+			"sha256": "39e3d998341c172ecdcb2889cb5660de514437eba91c989724f9bfd29c1b13d1"
+		},
+		{
+			"id": "cf7418a60fcf1fb64f982f36264dd77fb06c04fc767eecb4920720264e8c05d1",
+			"source": "libreoffice-ooxmlimport",
+			"path": "sw/qa/extras/ooxmlimport/data/tdf74367_MarginsZeroed.docx",
+			"bug": 74367,
+			"sha256": "04ec811b4c880ab0ef42ab235c8111c80184874be00320d9e7468f04625783f0"
+		},
+		{
+			"id": "a7648ca8b6d936ca0ece0c5b93ad62551588d4ebd7f7af7a202466aff0a55692",
+			"source": "libreoffice-ooxmlimport",
+			"path": "sw/qa/extras/ooxmlimport/data/tdf170171.docx",
+			"bug": 170171,
+			"sha256": "880ea2bcd0febc85e7706c0cb9d11db06357e96c438ebcc3316bed397d784260"
+		},
+		{
+			"id": "a9c9563284743605512d7f66de570acb698411811fb876de241c8d32f74ff744",
+			"source": "libreoffice-ooxmlimport",
+			"path": "sw/qa/extras/ooxmlimport/data/tdf99135.docx",
+			"bug": 99135,
+			"sha256": "4a593c9014afc62b0bb7d7e48b177c1d59a63445c23c25bcfd16a2f6fcc43259"
+		},
+		{
+			"id": "94b7ee1fedd4a6ba511c08b8994a71583bd10ae75535086441464c7d207d05b7",
+			"source": "libreoffice-ooxmlimport",
+			"path": "sw/qa/extras/ooxmlimport/data/tdf170236.docx",
+			"bug": 170236,
+			"sha256": "d04a7466a1145dd84101532ee98ee90cff04b47e672e7395fdb562056daac6ab"
+		},
+		{
+			"id": "f1db52a91510078e61bea115a6dc027583afa6ccf90b93d6c486a93a1e2936f0",
+			"source": "libreoffice-ooxmlimport",
+			"path": "sw/qa/extras/ooxmlimport/data/tdf104167.docx",
+			"bug": 104167,
+			"sha256": "740686f970654c40bfbb1bef19e8f681e85712369898331db2d5fb246fefc8ab"
+		},
+		{
+			"id": "4268f52e4795131dd2e68ae3b0e7b2b193d7bb835a28116b056bd81159ce954f",
+			"source": "libreoffice-ooxmlimport",
+			"path": "sw/qa/extras/ooxmlimport/data/tdf133647.docx",
+			"bug": 133647,
+			"sha256": "6f037f48e87c18537519eed63053814ea66ef9fe2cd25490964732d12af74dcf"
+		},
+		{
+			"id": "4e2cf701a0c5059c8f0f8fd2c09c64e635ddd129425bfa08fb45fec21f7872af",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/tdf166173_enforcement.docx",
+			"bug": 166173,
+			"sha256": "c0d7f05ece33c3961f78d42c0a1d26e541ffea711a9db3581c6c159457c57688"
+		},
+		{
+			"id": "331f15940688696255b3b98d556877d7fc562febb5bd3a2e8ecdcfc3a27b187b",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/footer-margin-lost.docx",
+			"sha256": "3477d04b1d2cdb18e289abc633eeff74314444e4a8e247b289c3dc76fd81a75b"
+		},
+		{
+			"id": "b18fffb6bac917703f186ba6726a8375cbf4258bdf78dc9fdedf3c78f0b1cfba",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/tdf124398_groupshapeChart.docx",
+			"bug": 124398,
+			"sha256": "c4c60fcb3248472d7b1748959b801319dc717ed6166b031f2a1f00197c516519"
+		},
+		{
+			"id": "ba5bc83eba5e63652fad5316bd2f0b356a4d17f3edd477a1a6be03fa482ea955",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/tdf164500_framePrBeforeTable.docx",
+			"bug": 164500,
+			"sha256": "e069648915babb7620dcf9e575ce6ada962bfb790c452bdd11b1be373ddb155c"
+		},
+		{
+			"id": "18814ae66c70fd4b040ab532e4459862faa2177c10a7afb9c02a9f42377363bd",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/fdo78886.docx",
+			"sha256": "9fbff52cb9949729615608723930c0130344b8adab5d838f7c5683fa7fd4f015"
+		},
+		{
+			"id": "8e0ad0d338d9dd5a88cb98dd2f6bd9e6e0e086f8d4dd5be55a8a0a5be1346b28",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/tdf146346.docx",
+			"bug": 146346,
+			"sha256": "d821d38bb2c286ff7ea8815cdf84a8893dddbcdf9383cdd1774f927e55b193f6"
+		},
+		{
+			"id": "6b20a661dc1da4250a69d4f94cacc6b66ebfa57b463b1807b458f1b469406950",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/tdf138020_all_rows_tblHeader.docx",
+			"bug": 138020,
+			"sha256": "2b87cc976f95a2ece203a128489a9ce5d797afff0501c24ba726f2fd69d63d97"
+		},
+		{
+			"id": "c12db8fcc92a61e59871e7b32e2378a1193afddc0d75bfc37d37af429f3ac9df",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/tdf133605.docx",
+			"bug": 133605,
+			"sha256": "383b904663dd06241ec8e7fc3d59fa59abe70b427713cac084b44ac46a717060"
+		},
+		{
+			"id": "d2eb488d3fa43ff5de1d2eb86534f8d8c98ef5fdfd0dbe58a09025dcaed30ab6",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/tdf66401.docx",
+			"bug": 66401,
+			"sha256": "dcf33bdd4e403b54217e6f5b0af593722b6445b1d1011a6bb9fe82c16a564188"
+		},
+		{
+			"id": "48828cd9975ab1bef311206d4974d0d7613d8b45b50f2fe7e41b6dbb7d03646b",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/fdo70457.docx",
+			"sha256": "e07244237146f025d95b50644c3f8d3413832f0d027f75ccd92a5a3389f361bf"
+		},
+		{
+			"id": "9cbaeee4a84bdc489b75bd052b00f0f812e86c195c9b7e3c2d57a0e5d8ff38d1",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/tdf106690-cell.docx",
+			"bug": 106690,
+			"sha256": "941766653f1fe799897ac703bbb7376cf6fbc1149568009e81628f0f90c58e1d"
+		},
+		{
+			"id": "876abcbeb78a0f254ef9ee71d698c4e09eb0b0af4b423a24f43e273edeb9fd96",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/hyperlink.docx",
+			"sha256": "99309b42a1e5000e9c3aafaba255f3dc587e18ff592e3cf31f6899625e272e73"
+		},
+		{
+			"id": "3b930fc8118ae294793bc60f92e5d6d87c9acd2df6a6a24c791b9fbbb9aa915c",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/tdf129575-directAfter.docx",
+			"bug": 129575,
+			"sha256": "5e80809656b43f2b914b7cd135910bbe5c5f9b9940ac46ab4fe5d65fc5f879c9"
+		},
+		{
+			"id": "fb2e9c68ad7e8d991a2404e743fbca5dff9876c228d5fe7c9c20890b16ad8219",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/behinddoc.docx",
+			"sha256": "55676a546780ea1ac869f650db618b6d34402eea41b33a70952a92ebfc2cb2e5"
+		},
+		{
+			"id": "13cdff219b96c3ea38543299d29b33813c796acbaf862d5840881fc2aa1acb5a",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/rot90-fliph.docx",
+			"sha256": "06fbace96c9c1fb9bd6f3a394bb46c8eebfa7d3eac5a0947079c03ee66582c55"
+		},
+		{
+			"id": "ae3e49a9e65aa0897f5ffacfbbfd0010d415a473d6f3fdc34eeb2ddf8e7ea82b",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/n751117.docx",
+			"sha256": "f7f6caa67e80897520e1c1b0807eb9c89bc8c90485785f4c86af4c12a10a12c1"
+		},
+		{
+			"id": "2f1ec868a5b8b32323b6ddab5b764ef9add051f4aa7ab736d94aeecf84e23a7e",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/tdf167770_marginInsideOutside.docx",
+			"bug": 167770,
+			"sha256": "9e2737a9db7fa8e3f0d6dd106262a6bb9bfbcc2219d341699a582441ca24fa0c"
+		},
+		{
+			"id": "42b49d7df9e27541f2f9d2f904928baae12eb48a008e3a37688d9e6c0fa95634",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/Chart_BorderLine_Style.docx",
+			"sha256": "a4a783e2c23b8da8a54a1a4da8a61da08832c9465e009ba11bf0f6972b3fc044"
+		},
+		{
+			"id": "2075c6cf3e370a6969f7c5217d1d4992b2d2fe70ba9b06f7ad7c2e21c6b2b668",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/fdo66929.docx",
+			"sha256": "29d898314f3718485ed544e16211f9a4e11326dd0124248502d9bc3b1e95ad51"
+		},
+		{
+			"id": "691b0e01161d96eb8ee3634164cedab24f786b974a96548f026342027c4d3e81",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/mathtype.docx",
+			"sha256": "026d773a1ea94258784b3420b9e1cc263f6939baea0dddce801c47e01c3e27dd"
+		},
+		{
+			"id": "891ea4220f5d88333c672c9be70af0b8552de5a95699d0db0b06fdc542ed6b63",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/FDO78292.docx",
+			"sha256": "8994a4ad4cd374222faae70afafcfb4c0ceaa5214d7bbec849d275ec8b5cee0f"
+		},
+		{
+			"id": "490bb5bfefb6e97b488175abe9d7aa8824cecde2d9ac699f4a03ded9a156eaa3",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/tdf107359-char-pitch.docx",
+			"bug": 107359,
+			"sha256": "86a6b77a31005e4bdf86d80ca59b93a369b05084fb9d6e0dea43a9cb3de85aa6"
+		},
+		{
+			"id": "154ceb0bee73cacddcfad72ae996ee9f6e9f6d3b7e263d5222f984a20b735abb",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/tdf137678_testVmlLineShapeMirroredY.docx",
+			"bug": 137678,
+			"sha256": "e8fe377ac95814e784f35c37c29061b3f4df8f8557174b79953b858b39d05460"
+		},
+		{
+			"id": "243ad82f39443419bc77e6ace9b17b70b4773bdf5485c665131c38b742d3f78e",
+			"source": "libreoffice-ooxmlexport",
+			"path": "sw/qa/extras/ooxmlexport/data/fdo74745.docx",
+			"sha256": "00ab9c18007b6abd3222e3763171d41dc40b8906fc9e02e6a9ef037a1f04bfce"
+		},
+		{
+			"id": "8423b4cd26926e352d2013b9b100486c0af5d8e877961eb61e76708b64f31bd9",
+			"source": "libreoffice-uiwriter",
+			"path": "sw/qa/extras/uiwriter/data/tdf119019.docx",
+			"bug": 119019,
+			"sha256": "7a02784a34fff25bda5223853ad8140137e4ce6e41970b562acb09c9c11edd63"
+		},
+		{
+			"id": "3c8882cabfae7e42e39c54b5f3789e642625a485d5c78e5b2b265d9a07a369d1",
+			"source": "libreoffice-uiwriter",
+			"path": "sw/qa/extras/uiwriter/data/MsWordCompTrailingBlanks.docx",
+			"sha256": "4ef5d207257331c8758e546bfb9480d1d166972e9057b639cd0545197610d4f5"
+		},
+		{
+			"id": "c7859a4ea9a79edbb49d3fa07b16ada1b3a40ed535a7d0efe412dc07a139ac90",
+			"source": "libreoffice-uiwriter",
+			"path": "sw/qa/extras/uiwriter/data/fdo112025-insert.docx",
+			"sha256": "ceb26315b89fc5a14da8b39bd64e3b1ea7b87d1764f600c881bb933fe1409cc9"
+		},
+		{
+			"id": "21a41fa197a5b90f337a85df3acd0d449b74bd688ab92b8851c8cebdc222187b",
+			"source": "libreoffice-uiwriter",
+			"path": "sw/qa/extras/uiwriter/data/redline-para-join.docx",
+			"sha256": "59822474d57d0ca7ef229c8e1095dee2c3de59cb34041b36348cbc2a3b6574b3"
+		},
+		{
+			"id": "7211a4e5d48e207e10165f8ec7faa3d8a3d1b6d03073d79632c56a4488588bb7",
+			"source": "libreoffice-uiwriter",
+			"path": "sw/qa/extras/uiwriter/data/tdf159026.docx",
+			"bug": 159026,
+			"sha256": "2fcc317ef2b5b701063078edd3daa947d5a3babd62334561b5627de35665526d"
+		},
+		{
+			"id": "1bcb97d77061a6b53a2ece906fbb40d82eee30fe45f65cdbb6326306a8bf2bbc",
+			"source": "libreoffice-uiwriter",
+			"path": "sw/qa/extras/uiwriter/data/floattable-nosection-7in.docx",
+			"sha256": "22161dc389cce1bd96153d240ae20f33018822b442f0c2db1df9237f4c54a862"
+		},
+		{
+			"id": "1eb305ff7047cc9a71c8439966a85e77f4aba5ac04b1976ba321ea3586cdeda6",
+			"source": "libreoffice-uiwriter",
+			"path": "sw/qa/extras/uiwriter/data/tdf129382.docx",
+			"bug": 129382,
+			"sha256": "521a4e3ea7156fe64d3a8eb43bc18549a98f9b7623147cd1131384e701760a3c"
+		},
+		{
+			"id": "dff350be73218ee986b73b9857d1e2eaf016f8a818030d13700efe8c8f761cd2",
+			"source": "libreoffice-uiwriter",
+			"path": "sw/qa/extras/uiwriter/data/tdf128375.docx",
+			"bug": 128375,
+			"sha256": "2fff5aff3246f61f51d898ec7ce71fc1fb703ee024a40302c572e1514191ad5f"
+		},
+		{
+			"id": "b8cedcb5df3b005d2c593817413464bdfa9c52c1cbc25fa9342b725617e8b71b",
+			"source": "libreoffice-uiwriter",
+			"path": "sw/qa/extras/uiwriter/data/tdf98987.docx",
+			"bug": 98987,
+			"sha256": "11edc21c886c8b1d74b268aa32f33cccee2f5d8f4d840cf58a587f3eded59e50"
+		},
+		{
+			"id": "f3be628a27f95ebe3fd050de01f7f0ae2315d7c7bc278204ef2b9fd2fc969425",
+			"source": "libreoffice-uiwriter",
+			"path": "sw/qa/extras/uiwriter/data/tdf149507.docx",
+			"bug": 149507,
+			"sha256": "c608a288462b67d50338a8cb5a013830c52b716ecea5671ec46987a040762e3c"
+		},
+		{
+			"id": "af395f196f1a0c8631ce5670fce170390ceb034be6ed1e1221867788b715ad72",
+			"source": "libreoffice-uiwriter",
+			"path": "sw/qa/extras/uiwriter/data/tdf143760_ContourToWrapOff.docx",
+			"bug": 143760,
+			"sha256": "375cce88d833490aa93455c938ce5d6779d86c8621ab479f6e57beb7f84bf625"
+		},
+		{
+			"id": "fe24547878aa94af0fa14f66f560fb99c7c29c95d94c6b57722817d49b20d83c",
+			"source": "libreoffice-uiwriter",
+			"path": "sw/qa/extras/uiwriter/data/tdf131963.docx",
+			"bug": 131963,
+			"sha256": "6880a1aa1b619e87ca492d70dd7f9914b808697a1a14a72dadf2baccb7eb74b9"
+		},
+		{
+			"id": "885d91db6d476c80ce5f1b5fd5e16adf8acf3e340c3feef352693342358e9bc9",
+			"source": "libreoffice-uiwriter",
+			"path": "sw/qa/extras/uiwriter/data/floattable-split.docx",
+			"sha256": "e1104febe4508f965356c06ec0be41782697058d7b4afcd48b6238dedeb86028"
+		},
+		{
+			"id": "1610fa86a3cf3fdd850fa17e5c8aa35e305d6c24630e3f2c6d55f964b7236053",
+			"source": "libreoffice-uiwriter",
+			"path": "sw/qa/extras/uiwriter/data/tdf78727.docx",
+			"bug": 78727,
+			"sha256": "983ce30f49bdf3c4fd3d0ba5e19b2981102e7130a170f28f75a8cb0dea6b5f36"
+		},
+		{
+			"id": "86e9b3851b482144e5171aaa885bb2a5b99b1eaedf277e273b792a65405e38e7",
+			"source": "libreoffice-uiwriter",
+			"path": "sw/qa/extras/uiwriter/data/forum-mso-en-13192-min.docx",
+			"sha256": "f9d17e28a18a358cc3e2369befdc2143ca84f74871df10629f0d3bf6ae6d2fe4"
+		},
+		{
+			"id": "050ce0a57f14769bcdfce2c501104bae116412966fe3e9e7821ccb8787aed267",
+			"source": "libreoffice-uiwriter",
+			"path": "sw/qa/extras/uiwriter/data/linked_char_style_heading.docx",
+			"sha256": "373f77d61bc172c05eabf2a71d5da76f39906485422fd40cb5eb22ec228692f8"
+		},
+		{
+			"id": "10cf61bd87f61eeab820e44569cda740bf3a50d6bc38ccd4abca0c92d6a4726e",
+			"source": "libreoffice-ww8export",
+			"path": "sw/qa/extras/ww8export/data/tdf106174_rtlParaAlign.docx",
+			"bug": 106174,
+			"sha256": "6cbda9cdda1c0e4aea9e6bbd826a3ee9f4e70f7bccb6a7b5a124794185586877"
+		},
+		{
+			"id": "7007265a87937227729b352344d3bb31f6809240885c0f60766518debd759405",
+			"source": "libreoffice-ww8export",
+			"path": "sw/qa/extras/ww8export/data/floattable-in-cell.docx",
+			"sha256": "12a7546dbc16f8cb549a96acf9a8b0c1363254c29396b755baaeeb79a1bbfe84"
+		},
+		{
+			"id": "3fa2543ab8d2a06d287b138d6eff0424845e1c449cc926bd5979f887482d1264",
+			"source": "libreoffice-ww8export",
+			"path": "sw/qa/extras/ww8export/data/tdf117503.docx",
+			"bug": 117503,
+			"sha256": "693b17c31dc994979753d5e6b3e4cb6a92eff32e05e7a13544beb59df9b90da2"
+		},
+		{
+			"id": "5578f9af46cf2c958d5ffa8488deb9373a89f394c0a5d820d1dfbc9ae54f14a3",
+			"source": "libreoffice-ww8export",
+			"path": "sw/qa/extras/ww8export/data/empty_group.docx",
+			"sha256": "192035f04b51951a57e7954c9a14005bb1644ee84bccfc44d09810ad70392f7b"
+		},
+		{
+			"id": "ee098d10750ae112a81df24e49e7011e679e5b22a8ced06669e36d6499e3479a",
+			"source": "libreoffice-ww8export",
+			"path": "sw/qa/extras/ww8export/data/tdf121111_fillStyleNone.docx",
+			"bug": 121111,
+			"sha256": "97906e33ecbd9e1572239690b09d2034dc0108eb43f6290f66159be4e97a70a8"
+		},
+		{
+			"id": "47bc44a5736a6aee5b4f395cfb9fff582c51c76a73b321bdd1de9e7ee27374f5",
+			"source": "libreoffice-ww8export",
+			"path": "sw/qa/extras/ww8export/data/tdf134264.docx",
+			"bug": 134264,
+			"sha256": "018cf5521ee64e559a7058f8208e8ffabd60755d08e5acf1a494f25219a423ef"
+		},
+		{
+			"id": "a6012e401a54cde4fb0eda328fab931c6485a5f05f3307b8f6a8823978ae71b1",
+			"source": "libreoffice-ww8export",
+			"path": "sw/qa/extras/ww8export/data/tdf79435_legacyInputFields.docx",
+			"bug": 79435,
+			"sha256": "e8763cd2d5fca44154e5100e29d266359f4fd2a72fbb9c9d40f5839f53aae350"
+		},
+		{
+			"id": "2c23abb81b34d11ebe102a2e09326d195e716606b8128acb9a55cb554c0c9365",
+			"source": "libreoffice-ww8export",
+			"path": "sw/qa/extras/ww8export/data/clearing-break-with-fly.docx",
+			"sha256": "09a33253bfbeba5f6c7d20de14990041785a69a425f086390fe74b8985b58101"
+		},
+		{
+			"id": "4d23ddb8a789d5e179e459478286d9ed3de8b46ffcef995d7230308a99703832",
+			"source": "libreoffice-globalfilter",
+			"path": "sw/qa/extras/globalfilter/data/fieldmark_QUOTE_nest.docx",
+			"sha256": "b4b42c96ace6a5d360d58e386af18228bcefec984fb3bd12179127546add5ece"
+		},
+		{
+			"id": "6a5c9a84e8136b08d0d566e0fba26d1dee52ce7b7338b0277c08122a64abb885",
+			"source": "libreoffice-globalfilter",
+			"path": "sw/qa/extras/globalfilter/data/char_highlight.docx",
+			"sha256": "2b7c00d544dd95dd02cc0425a201b44e9bce9f4ea94936923569e25814b09ca2"
+		},
+		{
+			"id": "c8306c742b64ef5c472ab388d865e4df6eeb7c2e11071d7ef507f5efad6c795d",
+			"source": "libreoffice-globalfilter",
+			"path": "sw/qa/extras/globalfilter/data/char_background_editing.docx",
+			"sha256": "34b903c5d90d891c3cc0c680d3518d23d96dcf5dcb7be698922c72f4e6a326bf"
+		},
+		{
+			"id": "5786ae0c911df082d20fdc7b81ff4a36f5f7d5e698d9546f2c022e20e6176337",
+			"source": "libreoffice-cjk",
+			"path": "sw/qa/extras/cjk/data/UnderlineTrailingSpace.docx",
+			"sha256": "82e8014da409e270c0761018845a00eebe1d0adfaa15da265b82d33a3ac563d4"
+		}
+	]
+}
