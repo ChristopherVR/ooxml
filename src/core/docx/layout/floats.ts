@@ -164,6 +164,26 @@ export function placeInFrames(
 	};
 }
 
+/** Places a float in the paper's coordinate space, including Word's oversize picture placement. */
+export function placeInPageFrames(
+	float: LayoutFloat,
+	frames: FloatFrames,
+): ReturnType<typeof placeInFrames> {
+	const position = placeInFrames(float, frames);
+	if (
+		float.widthPx > frames.page.size &&
+		position.xPx > frames.page.start &&
+		(float.relativeFromH ?? 'column') === 'column' &&
+		float.contentType.startsWith('image/') &&
+		!float.behindText &&
+		wrapsText(float)
+	) {
+		// Word starts an overwide wrapping picture at the paper edge and clips its right side.
+		position.xPx = frames.page.start;
+	}
+	return position;
+}
+
 /**
  * A floating picture's top-left on the page (CSS pixels), from its horizontal and vertical frame,
  * alignment and offset. `paragraph` is the anchor paragraph's page-relative top and height.

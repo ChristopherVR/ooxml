@@ -93,11 +93,11 @@ export function flowStory(
 		}));
 		return wrapExclusions(filtered);
 	};
-	if (positionFloats(computedInput, result.pages)) {
+	if (positionFloats(computedInput, result.pages, 0)) {
 		let exclusions = storyFloatExclusions();
 		for (let pass = 0; exclusions.size && pass < 3; pass++) {
 			result = layoutSections(computedInput, measurer, exclusions);
-			positionFloats(computedInput, result.pages);
+			positionFloats(computedInput, result.pages, 0);
 			const next = storyFloatExclusions();
 			if (sameExclusions(next, exclusions)) break;
 			exclusions = next;

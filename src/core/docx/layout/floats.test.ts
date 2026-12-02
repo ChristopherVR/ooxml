@@ -119,6 +119,25 @@ describe('pictures in pagination', () => {
 		expect(result.approximations).toContain(FLOAT_WRAP_NOTE);
 	});
 
+	it.each<{ placement: Partial<LayoutFloat>; xPx: number }>([
+		{ placement: {}, xPx: 0 },
+		{ placement: { widthPx: 800 }, xPx: 99.5 },
+		{ placement: { relativeFromH: 'page', offsetXPx: 20 }, xPx: 20 },
+		{ placement: { offsetXPx: -110 }, xPx: -10 },
+		{ placement: { wrap: 'none' }, xPx: 99.5 },
+	])('positions a wide picture with placement overrides $placement', ({ placement, xPx }) => {
+		const float: Partial<LayoutFloat> = {
+			widthPx: 860,
+			relativeFromH: 'column',
+			offsetXPx: -0.5,
+			wrap: 'square',
+			wrapText: 'bothSides',
+			...placement,
+		};
+		const { pages } = layoutDocument(input([anchoredIn('wide', float)]), measurer);
+		expect(pages[0]?.floats?.[0]).toMatchObject({ xPx, yPx: 100, widthPx: float.widthPx });
+	});
+
 	it('reports the frame origin and picture index so an offset can be recomputed', () => {
 		const result = layoutDocument(
 			input([

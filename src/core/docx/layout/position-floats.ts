@@ -1,5 +1,5 @@
 import { cellParagraphs } from './table-cell-layout';
-import { anchorPoint, floatBox, pageFrames, placeInFrames } from './floats';
+import { anchorPoint, floatBox, pageFrames, placeInFrames, placeInPageFrames } from './floats';
 import type { LayoutDocumentInput, LayoutFloat, LayoutParagraph } from './input';
 import {
 	cellVerticalOffset,
@@ -115,6 +115,7 @@ export function positionFloats(
 			}
 	const placed = new Set<string>();
 	const placedFloats = new Set<LayoutFloat>();
+	const placeFloat = storyTopPx === undefined ? placeInPageFrames : placeInFrames;
 	for (const page of pages) {
 		const boxes: LayoutFloatBox[] = [];
 		const originYPx = storyTopPx ?? page.marginTopPx;
@@ -146,7 +147,7 @@ export function positionFloats(
 						anchorPoint(block.lines, float.sourceOffset),
 					);
 					boxes.push(
-						floatBox(block.blockId, float, float.index ?? position, placeInFrames(float, frames)),
+						floatBox(block.blockId, float, float.index ?? position, placeFloat(float, frames)),
 					);
 				}
 			}

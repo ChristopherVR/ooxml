@@ -945,8 +945,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** A wrapping picture anchored after a paragraph's final explicit page break
       follows the break onto the next page when the body continues. The Word PDF corpus case
       `tdf153613_anchoredAfterPgBreak3.docx` verifies the picture's page and the following text wrap.
-- [ ] **P2** A column-relative wrapping picture wider than the page can still be inset from
-      the paper edge in PDF export. Word puts it at the left page edge in
+- [x] **P2** A column-relative wrapping picture anchored in a body paragraph and wider than the
+      page starts at the left paper edge when its computed position is inset, as Word's PDF shows in
       `tdf153613_anchoredAfterPgBreak3.docx`.
 - [ ] **P2** Before mode 15 Word keeps a square-wrapped paragraph-relative object that passes the
       paper edge by up to about 24 pt on its page, rewrapping the anchor's text; the engine moves
