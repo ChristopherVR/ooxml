@@ -54,7 +54,8 @@ function pdfChartFormatting(
 	const entries = { ...root.entries };
 	// Automatic chart-area paint in a presentation is transparent.
 	const area = entries.chartArea;
-	if (!area?.fill) entries.chartArea = { sourceXml: '', ...area, fill: { kind: 'none' } };
+	if (!area?.fill)
+		entries.chartArea = { ...area, sourceXml: area?.sourceXml ?? '', fill: { kind: 'none' } };
 	// The classic series and point labels resolve their own direct text properties.
 	delete entries.dataLabel;
 	const addText = (part: ChartStylePart, text: ChartTextProperties) => {
