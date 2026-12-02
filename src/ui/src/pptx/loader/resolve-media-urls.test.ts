@@ -37,6 +37,31 @@ async function blobText(url: string | undefined): Promise<string | undefined> {
 }
 
 describe('resolveMediaUrls', () => {
+	it('reads and registers one playable URL for an embedded part shared by several slides', async () => {
+		const path = 'ppt/media/shared.wav';
+		const handler = archive({ [path]: 'shared payload' });
+		const first = mediaElement({ mediaPath: path, mediaType: 'audio', mediaMimeType: 'audio/wav' });
+		const second = { ...first, id: 'm2' };
+		const blobUrls: string[] = [];
+		try {
+			const urls = await resolveMediaUrls(
+				handler,
+				[
+					slide({ elements: [first] }),
+					slide({ elements: [second], transition: { type: 'fade', soundPath: path } }),
+				],
+				blobUrls,
+			);
+			expect(await blobText(urls.get(path))).toBe('shared payload');
+			expect(blobUrls).toEqual([urls.get(path)]);
+			expect(handler.getMediaArrayBuffer).toHaveBeenCalledExactlyOnceWith(path);
+			expect(first.mediaMissing).not.toBeTruthy();
+			expect(second.mediaMissing).not.toBeTruthy();
+		} finally {
+			for (const url of blobUrls) URL.revokeObjectURL(url);
+		}
+	});
+
 	it('gives embedded transition and click-effect sounds a playable Blob URL', async () => {
 		const handler = archive({ 'ppt/media/audio1.wav': 'whoosh', 'ppt/media/audio2.wav': 'chime' });
 		const blobUrls: string[] = [];
