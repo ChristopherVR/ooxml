@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import JSZip from 'jszip';
-import type { PptxSlide } from 'ooxml-core/pptx';
+import { PptxHandler, type PptxSlide } from 'ooxml-core/pptx';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createTranslator } from '../i18n';
@@ -14,8 +14,8 @@ import { loadPresentation } from './load-presentation';
 
 const FIXTURE = resolve(__dirname, '../../../../../e2e/pptx/fixtures/sample-deck.pptx');
 
-function readFixture(): ArrayBuffer {
-	const bytes = readFileSync(FIXTURE);
+function readFixture(path = FIXTURE): ArrayBuffer {
+	const bytes = readFileSync(path);
 	const buffer = new ArrayBuffer(bytes.byteLength);
 	new Uint8Array(buffer).set(bytes);
 	return buffer;
@@ -40,6 +40,33 @@ describe('loadPresentation (real .pptx happy path)', () => {
 			expect(Array.isArray(parsed.embeddedFonts)).toBeTruthy();
 		} finally {
 			loaded.handler.dispose();
+		}
+	});
+	it('starts inflating embedded media before the package loader returns', async () => {
+		const load = PptxHandler.prototype.load;
+		const readMedia = vi.spyOn(PptxHandler.prototype, 'getMediaArrayBuffer');
+		let readsAtPackageReady = 0;
+		const loadSpy = vi.spyOn(PptxHandler.prototype, 'load').mockImplementation(async function (
+			this: PptxHandler,
+			...args
+		) {
+			const result = await load.apply(this, args);
+			readsAtPackageReady = readMedia.mock.calls.length;
+			return result;
+		});
+		try {
+			const loaded = await loadPresentation(readFixture(resolve(FIXTURE, '../audio-embed.pptx')));
+			try {
+				expect(readsAtPackageReady).toBeGreaterThan(0);
+				expect(readMedia).toHaveBeenCalledTimes(readsAtPackageReady);
+				expect(loaded.mediaDataUrls.size).toBeGreaterThan(0);
+			} finally {
+				for (const url of loaded.blobUrls) URL.revokeObjectURL(url);
+				loaded.handler.dispose();
+			}
+		} finally {
+			loadSpy.mockRestore();
+			readMedia.mockRestore();
 		}
 	});
 	it('parses a real deck and renders its first slide through the registry', async () => {
