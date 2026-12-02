@@ -52,18 +52,20 @@ export function zoomPercent(zoom: number | undefined): number {
 	return Math.min(400, Math.max(10, percent));
 }
 
-const columnPx = (info: ColumnInfo, mdw: number, defaultPx: number): number =>
-	info.hidden ? 0 : info.width !== undefined ? columnWidthToPixels(info.width, mdw) : defaultPx;
-
 /** Scales pixel sizes by a zoom (percent) to whole pixels; a visible line stays at least 1 px. */
 function pixelScale(zoom: number): (px: number) => number {
 	const factor = zoom / 100;
 	return (px) => (px > 0 ? Math.max(1, Math.round(px * factor)) : 0);
 }
 
-/** The column widths (default, custom and hidden) as an axis, scaled by `scale`. */
-function columnAxis(sheet: Worksheet, mdw: number, scale: (px: number) => number): AxisMetrics {
-	const defaultColPx = defaultColumnPixels(sheet.defaultColWidth, mdw);
+/** The column widths (default, custom and hidden) as an axis. */
+function columnAxis(
+	sheet: Worksheet,
+	defaultColPx: number,
+	width: (value: number) => number,
+): AxisMetrics {
+	const columnPx = (info: ColumnInfo) =>
+		info.hidden ? 0 : info.width !== undefined ? width(info.width) : defaultColPx;
 	const cols = [...sheet.columns];
 	// A trailing uniform column range up to MAX_COL (e.g. min=0, max=16383) becomes the axis
 	// default instead of expanding into 16,384 individual override entries.
@@ -77,7 +79,7 @@ function columnAxis(sheet: Worksheet, mdw: number, scale: (px: number) => number
 			if (min <= MAX_COL >> 1) {
 				tailIndex = i;
 				tailMin = min;
-				tailPx = columnPx(info, mdw, defaultColPx);
+				tailPx = columnPx(info);
 			}
 			break;
 		}
@@ -90,7 +92,7 @@ function columnAxis(sheet: Worksheet, mdw: number, scale: (px: number) => number
 	for (let i = 0; i < cols.length; i++) {
 		if (i === tailIndex) continue;
 		const info = cols[i]!;
-		const px = columnPx(info, mdw, defaultColPx);
+		const px = columnPx(info);
 		const last = Math.min(info.max, i < tailIndex ? tailMin - 1 : MAX_COL);
 		const first = Math.max(0, info.min);
 		if (first > last) continue;
@@ -100,13 +102,7 @@ function columnAxis(sheet: Worksheet, mdw: number, scale: (px: number) => number
 			for (let c = first; c <= last; c++) overrides.set(c, px);
 		}
 	}
-	const scaledDefault = scale(axisDefaultPx);
-	const colOverrides: [number, number][] = [];
-	for (const [c, px] of overrides) {
-		const scaled = scale(px);
-		if (scaled !== scaledDefault) colOverrides.push([c, scaled]);
-	}
-	return new AxisMetrics(scaledDefault, MAX_COL + 1, colOverrides);
+	return new AxisMetrics(axisDefaultPx, MAX_COL + 1, [...overrides]);
 }
 
 /**
@@ -118,7 +114,11 @@ export function createColumnWidths(
 	options: Pick<GridMetricsOptions, 'zoom' | 'mdw'> = {},
 ): (c: number) => number {
 	const zoom = zoomPercent(options.zoom ?? sheet.view.zoom);
-	const cols = columnAxis(sheet, options.mdw ?? DEFAULT_MAX_DIGIT_WIDTH, pixelScale(zoom));
+	const mdw = options.mdw ?? DEFAULT_MAX_DIGIT_WIDTH;
+	const scale = pixelScale(zoom);
+	const cols = columnAxis(sheet, scale(defaultColumnPixels(sheet.defaultColWidth, mdw)), (width) =>
+		scale(columnWidthToPixels(width, mdw)),
+	);
 	return (c) => cols.size(c);
 }
 
@@ -127,33 +127,33 @@ export function createGridMetrics(sheet: Worksheet, options: GridMetricsOptions 
 	return gridMetrics(sheet, options);
 }
 
-/** Print dimensions expressed in the same coordinate system as the drawing anchors. */
-export function createPrintGridMetrics(
-	sheet: Worksheet,
-	digits: { screen: number; print: number },
-	defaultRowHeight: number,
-): GridMetrics {
-	return gridMetrics(
-		sheet,
-		{ zoom: 100, mdw: digits.screen },
-		{ columnScale: digits.print / digits.screen, defaultRowHeight },
-	);
+interface PrintGridSizes {
+	defaultColumn: number;
+	defaultRow: number;
+	column: (width: number) => number;
+	row: (height: number) => number;
+}
+
+/** Device-specific grid dimensions in CSS pixels. */
+export function createPrintGridMetrics(sheet: Worksheet, sizes: PrintGridSizes): GridMetrics {
+	return gridMetrics(sheet, { zoom: 100 }, sizes);
 }
 
 function gridMetrics(
 	sheet: Worksheet,
 	options: GridMetricsOptions,
-	print?: { columnScale: number; defaultRowHeight: number },
+	print?: PrintGridSizes,
 ): GridMetrics {
 	const zoom = zoomPercent(options.zoom ?? sheet.view.zoom);
 	const mdw = options.mdw ?? DEFAULT_MAX_DIGIT_WIDTH;
 	const scale = pixelScale(zoom);
-	const cols = columnAxis(sheet, mdw, print ? (px) => px * print.columnScale : scale);
-
-	const rowPx = print
-		? (pt: number) => (pt > 0 ? pt * (96 / 72) : 0)
-		: (pt: number) => scale(pointsToPixels(pt));
-	const defaultRowPx = rowPx(print?.defaultRowHeight ?? sheet.defaultRowHeight);
+	const cols = columnAxis(
+		sheet,
+		print?.defaultColumn ?? scale(defaultColumnPixels(sheet.defaultColWidth, mdw)),
+		print?.column ?? ((width) => scale(columnWidthToPixels(width, mdw))),
+	);
+	const rowPx = print?.row ?? ((pt: number) => scale(pointsToPixels(pt)));
+	const defaultRowPx = print?.defaultRow ?? rowPx(sheet.defaultRowHeight);
 	const rowOverrides: [number, number][] = [];
 	for (const [r, info] of sheet.rowInfo) {
 		if (info.hidden) rowOverrides.push([r, 0]);

@@ -251,6 +251,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Worksheet PDF renders cached SmartArt with selectable labels, interprets rotated shape
       anchors, and paints the border segments stored along merged ranges. Wrapped text can expand
       automatic rows with no saved height during PDF export.
+- [x] **P2** Headless PDF can use Calc-style grid measurements and empty-page handling.
+      The opt-in Calc print profile matches the public corpus page counts, including header-only
+      sheets, hidden drawing extents and fractional row heights saved by Calc.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
       pictures, some cell decorations and some drawing effects. Excel printer-dependent
       pagination across additional printer settings, right-to-left layout, and remaining visual

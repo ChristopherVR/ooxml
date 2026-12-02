@@ -22,9 +22,11 @@ import {
 	renderChartSvg,
 	shapeSvg,
 	type CalcEngine,
+	type DrawingObject,
 	type GridMetrics,
 	type PixelBox,
 	type Workbook,
+	type Worksheet,
 } from '..';
 import { isFormControl } from '../read/form-control';
 import { smartArtSvg } from './paint-smart-art';
@@ -53,6 +55,26 @@ function shapePlacement(anchor: PixelBox, rotation: number | undefined): PixelBo
 	return { x: x + (w - h) / 2, y: y + (h - w) / 2, w: h, h: w };
 }
 
+function drawingIsHidden(drawing: DrawingObject) {
+	return (
+		('hidden' in drawing && drawing.hidden) ||
+		(drawing.kind === 'unsupported' && drawing.shape?.hidden)
+	);
+}
+
+/** Calc counts hidden drawings in the print bounds even though it suppresses the artwork. */
+export function hiddenDrawingBounds(sheet: Worksheet, metrics: GridMetrics): PixelBox[] {
+	const bounds: PixelBox[] = [];
+	for (const drawing of sheet.drawings) {
+		if (!drawingIsHidden(drawing)) continue;
+		const shape = drawing.kind === 'unsupported' ? drawing.shape : undefined;
+		const box = anchorToPixelBox(sheet, drawing.anchor, metrics);
+		if (Number.isFinite(box.x + box.y + box.w + box.h) && box.w > 0 && box.h > 0)
+			bounds.push(rotatedBounds(shapePlacement(box, shape?.rotation), shape?.rotation));
+	}
+	return bounds;
+}
+
 export async function prepareDrawings(
 	workbook: Workbook,
 	sheetIndex: number,
@@ -68,8 +90,7 @@ export async function prepareDrawings(
 	const results: WorksheetDrawing[] = [];
 	const controls = sheet.drawings.filter(isFormControl);
 	for (const drawing of sheet.drawings) {
-		if ('hidden' in drawing && drawing.hidden) continue;
-		if (drawing.kind === 'unsupported' && drawing.shape?.hidden) continue;
+		if (drawingIsHidden(drawing)) continue;
 		if (drawing.kind === 'formControl' && drawing.printObject === false) continue;
 		const shape = drawing.kind === 'unsupported' ? drawing.shape : undefined;
 		const box = shapePlacement(anchorToPixelBox(sheet, drawing.anchor, metrics), shape?.rotation);

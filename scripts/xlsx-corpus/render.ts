@@ -5,9 +5,15 @@ import { compareWorkbooks, formatAddress, loadXlsx, saveXlsx } from '../../src/c
 import { exportXlsxPdf } from '../../src/core/xlsx/pdf-export';
 import { readFonts } from '../corpus/fonts';
 
-const [input, output, expectedDigest, fontManifest] = process.argv.slice(2);
-if (!input || !output || !expectedDigest || !/^[a-f0-9]{64}$/.test(expectedDigest)) {
-	throw new Error('Usage: bun render.ts INPUT.xlsx OUTPUT_DIR SHA256 [FONTS.json]');
+const [input, output, expectedDigest, fontManifest, printProfile = 'excel'] = process.argv.slice(2);
+if (
+	!input ||
+	!output ||
+	!expectedDigest ||
+	!/^[a-f0-9]{64}$/.test(expectedDigest) ||
+	(printProfile !== 'excel' && printProfile !== 'calc')
+) {
+	throw new Error('Usage: bun render.ts INPUT.xlsx OUTPUT_DIR SHA256 [FONTS.json] [excel|calc]');
 }
 
 function digest(bytes: Uint8Array) {
@@ -64,6 +70,7 @@ const roundtrip = await measure('roundtrip', async () => {
 
 const pdf = await measure('pdf', async () => {
 	const result = await exportXlsxPdf(workbook, {
+		printProfile,
 		fonts: fontManifest ? await readFonts(fontManifest) : [],
 		fileName: basename(input),
 		locale: 'en-US',

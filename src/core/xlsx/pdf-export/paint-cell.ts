@@ -7,6 +7,7 @@ import {
 } from '../../pdf/write';
 import type { PixelBox } from '../layout/anchors';
 import type { BordersView, CellView, EdgeView, FontView } from '../layout/types';
+import { CALC_CELL_PADDING } from './calc-print';
 
 export function fillRect(page: PdfVectorPage, box: PixelBox, color: string): void {
 	const ink = parseColor(color);
@@ -102,12 +103,14 @@ export function paintCellText(
 	fonts: PdfFontSet,
 	warn: (message: string) => void,
 	spillBounds?: (textWidth: number) => { left: number; right: number },
+	calcProfile = false,
 ): void {
 	if (!view.text) return;
 	const font: FontView = view.font;
 	const { x, y, w, h } = box;
-	const padding = 3;
-	const available = Math.max(0, w - 2 * padding - view.indentPx);
+	const padding = calcProfile ? CALC_CELL_PADDING : 3;
+	// Wrapped cells reserve the grid's full layout padding even with a smaller print inset.
+	const available = Math.max(0, w - 2 * (view.wrap ? 3 : padding) - view.indentPx);
 	const style = { family: font.family, size: font.sizePx, bold: font.bold, italic: font.italic };
 	const measure = (text: string) => staticPdfText(text, style, fonts).width;
 	if (view.shrink && !view.wrap) {
@@ -118,7 +121,7 @@ export function paintCellText(
 	if (view.isNumber && !view.wrap && !view.rotation && measure(source) > available)
 		source = '#'.repeat(Math.max(1, Math.floor(available / Math.max(1, measure('#')))));
 	const lines = view.wrap ? wrapPdfText(source, available, measure) : source.split(/\r\n|\r|\n/);
-	const lineHeight = style.size * 1.2;
+	const lineHeight = style.size * (calcProfile && view.wrap && lines.length > 1 ? 1 : 1.2);
 	const textHeight = lines.length * lineHeight;
 	const top =
 		view.vAlign === 'center'

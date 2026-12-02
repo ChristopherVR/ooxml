@@ -36,6 +36,8 @@ export interface ShapeNode {
 	hasExplicitEffects?: true;
 	style?: import('../drawingml/shape-style-refs').DrawingShapeStyleRefs;
 	text?: DrawingTextBody;
+	/** Authored `a:bodyPr/@wrap="none"`. */
+	wrapText?: false;
 	/** Independent label frame in the same coordinate space as `frame`. */
 	textFrame?: DrawingFrame;
 	equationParagraphs?: import('./shape-equations').EquationParagraphs;

@@ -16,20 +16,24 @@ export function paintPrintHeaders(
 	context: Omit<HeaderFooterContext, 'page' | 'pages' | 'sheet'>,
 	fonts: PdfFontSet,
 	warn: (message: string) => void,
+	calcProfile = false,
 ): void {
 	const setup = sheet.pageSetup ?? {};
-	const number = (setup.firstPageNumber ?? 1) + physicalPage - 1;
+	const number =
+		(calcProfile ? setup.firstPageNumber || 1 : (setup.firstPageNumber ?? 1)) + physicalPage - 1;
 	const bands = pageHeaderFooter(setup, physicalPage, number);
 	const alignMargins = setup.alignWithMargins === false ? PRINT_MARGINS : layout.margins;
 	const left = alignMargins.left * 96;
 	const right = layout.paperWidth - alignMargins.right * 96;
 	const scale = (96 / 72) * (setup.scaleWithDoc === false ? 1 : layout.scale);
+	const defaultSize = calcProfile ? 10 : 11;
+	const defaultFamily = calcProfile ? 'Arial' : 'Calibri';
 	for (const kind of ['header', 'footer'] as const) {
 		if (!bands[kind]) continue;
 		const { sections } = renderHeaderFooterRuns(bands[kind], {
 			...context,
 			page: number,
-			pages: layout.pages.length,
+			pages: Math.max(1, layout.pages.length),
 			sheet: sheet.name,
 		});
 		for (const alignment of ['left', 'center', 'right'] as const) {
@@ -47,7 +51,7 @@ export function paintPrintHeaders(
 				}
 				const { style } = run;
 				const script = style.superscript || style.subscript;
-				const size = (style.size ?? 11) * scale * (script ? 0.7 : 1);
+				const size = (style.size ?? defaultSize) * scale * (script ? 0.7 : 1);
 				const parts = run.text.split(/\r\n|\r|\n/);
 				for (const [index, value] of parts.entries()) {
 					if (index) lines.push([]);
@@ -55,7 +59,7 @@ export function paintPrintHeaders(
 					const text = staticPdfText(
 						value,
 						{
-							family: style.font ?? 'Calibri',
+							family: style.font ?? defaultFamily,
 							size,
 							bold: !!style.bold,
 							italic: !!style.italic,
@@ -73,7 +77,7 @@ export function paintPrintHeaders(
 				}
 			}
 			const heights = lines.map(
-				(line) => Math.max(11 * scale, ...line.map((run) => run.size)) * 1.2,
+				(line) => Math.max(defaultSize * scale, ...line.map((run) => run.size)) * 1.2,
 			);
 			let top =
 				kind === 'header'

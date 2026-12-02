@@ -35,8 +35,7 @@ def compare_case(args, row, references):
     output = args.output / row["id"]
     output.mkdir()
     command = [args.bun, str(HERE / "render.ts"), str(source.resolve()), str(output.resolve()), row["sha256"]]
-    if args.fonts:
-        command.append(str(args.fonts.resolve()))
+    command.extend([str(args.fonts.resolve()) if args.fonts else "", args.print_profile])
     try:
         proc = subprocess.run(command, cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace", timeout=args.timeout)
         if proc.returncode:
@@ -153,6 +152,8 @@ def main():
     p.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     p.add_argument("--calc", type=Path, help="Recorded Calc references")
     p.add_argument("--excel", type=Path, help="Recorded Excel references")
+    p.add_argument("--print-profile", choices=("excel", "calc"), default="excel",
+                   help="Print rules for the headless exporter")
     p.add_argument("--soffice", help="Also reopen saved XLSX files and compare their PDF output with the original Calc reference")
     p.add_argument("--fonts", type=Path)
     p.add_argument("--baseline", type=Path)
@@ -175,6 +176,8 @@ def main():
         "dpi": DPI, "pixelTolerance": PIXEL_TOLERANCE, "maxPdfPages": MAX_PDF_PAGES,
         "renderer": fitz.VersionBind, "pillow": pillow_version, "fontsSha256": font_fingerprint(args.fonts),
     }
+    if args.print_profile != "excel":
+        profile["printProfile"] = args.print_profile
     baseline = json.loads(args.baseline.read_text(encoding="utf-8")) if args.baseline else None
     args.output.mkdir(parents=True, exist_ok=False)
     with ThreadPoolExecutor(max_workers=args.workers) as workers:

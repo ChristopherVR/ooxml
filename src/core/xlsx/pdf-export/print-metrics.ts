@@ -2,7 +2,12 @@ import { staticPdfText, type PdfFontSet } from '../../pdf/write';
 import { createPrintGridMetrics } from '../layout/metrics';
 import { fitRowHeights } from '../layout/row-autofit';
 import { fontFamilyName } from '../layout/style-view';
-import { DEFAULT_MAX_DIGIT_WIDTH } from '../layout/units';
+import {
+	columnWidthToPixels,
+	defaultColumnPixels,
+	COLUMN_PADDING_PX,
+	DEFAULT_MAX_DIGIT_WIDTH,
+} from '../layout/units';
 import type { Font, Workbook, Worksheet } from '../model';
 
 const DIGITS = '0123456789';
@@ -16,8 +21,7 @@ const STANDARD_DIGIT_ADVANCE = new Map([
 	['arial', 1139 / 2048],
 ]);
 
-function digitWidths(font: Font, family: string, fonts: PdfFontSet) {
-	const size = font.size ?? 11;
+function digitAdvance(font: Font, family: string, fonts: PdfFontSet): number | undefined {
 	const supplied = fonts.fonts.find(
 		(face) =>
 			face.family.trim().toLowerCase() === family &&
@@ -25,12 +29,15 @@ function digitWidths(font: Font, family: string, fonts: PdfFontSet) {
 			face.italic === !!font.italic &&
 			face.covers(DIGITS),
 	);
-	const advance = supplied
+	return supplied
 		? Math.max(...Array.from(DIGITS, (digit) => supplied.width(digit)))
 		: font.bold || font.italic
 			? undefined
 			: STANDARD_DIGIT_ADVANCE.get(family);
-	const points = (advance ?? 0) * size;
+}
+
+function digitWidths(font: Font, family: string, fonts: PdfFontSet) {
+	const points = (digitAdvance(font, family, fonts) ?? 0) * (font.size ?? 11);
 	if (!Number.isFinite(points) || points <= 0)
 		return { screen: DEFAULT_MAX_DIGIT_WIDTH, print: DEFAULT_MAX_DIGIT_WIDTH };
 	return {
@@ -39,11 +46,58 @@ function digitWidths(font: Font, family: string, fonts: PdfFontSet) {
 	};
 }
 
+const CALC_DIGIT_ADVANCE = new Map([
+	['calibri', 5.663 / 11],
+	['arial narrow', 5.146 / 11],
+	['arial', 5.663 / 10],
+]);
+
+function calcGridMetrics(
+	sheet: Worksheet,
+	font: Font,
+	family: string,
+	fonts: PdfFontSet,
+	calcAuthored: boolean,
+) {
+	const face = fonts.has(family)
+		? fonts.pick(family, !!font.bold, !!font.italic, DIGITS)
+		: undefined;
+	const name =
+		face?.family.trim().toLowerCase() ?? (family === 'aptos narrow' ? 'arial narrow' : family);
+	// Calc's import uses character widths measured by its reference device, in twips.
+	const measured = !font.bold && !font.italic ? CALC_DIGIT_ADVANCE.get(name) : undefined;
+	const advance = measured ?? digitAdvance(font, name, fonts) ?? 5.663 / 11;
+	const digit = (advance * (font.size ?? 11) * 96) / 72;
+	const column = (width: number) => Math.max(0, Math.round(width * digit * 15) / 15);
+	const base = sheet.format?.baseColWidth;
+	const defaultColumn =
+		sheet.defaultColWidth && sheet.defaultColWidth > 0
+			? column(sheet.defaultColWidth)
+			: base && base > 0
+				? column(base + COLUMN_PADDING_PX / digit)
+				: column(8.5);
+	// The native Calc references retain twip heights on Calc-authored files. Imported
+	// Excel heights follow Calc's integer screen-pixel compatibility layout.
+	const row = (points: number) => {
+		if (!(points > 0)) return 0;
+		return calcAuthored
+			? Math.round(points * 20) / 15
+			: Math.max(1, Math.floor((points * 96) / 72 + 1e-7));
+	};
+	return createPrintGridMetrics(sheet, {
+		defaultColumn,
+		defaultRow: sheet.format?.zeroHeight ? 0 : row(sheet.defaultRowHeight),
+		column,
+		row,
+	});
+}
+
 export function pdfGridMetrics(
 	workbook: Workbook,
 	sheetIndex: number,
 	sheet: Worksheet,
 	fonts: PdfFontSet,
+	calcProfile = false,
 ) {
 	const font = workbook.styles[0]?.font ?? {};
 	const family = fontFamilyName(font, workbook.theme).trim().toLowerCase();
@@ -62,7 +116,21 @@ export function pdfGridMetrics(
 		else if (family === 'aptos narrow') points = 15.24;
 	}
 	const digits = digitWidths(font, family, fonts);
-	const metrics = createPrintGridMetrics(sheet, digits, points);
+	const columnScale = digits.print / digits.screen;
+	const row = (pt: number) => (pt > 0 ? pt * (96 / 72) : 0);
+	const calcAuthored = /^LibreOffice(?:Dev)?(?:[ /]|$)/iu.test(
+		workbook.properties.application ?? '',
+	);
+	const createMetrics = (model: Worksheet) =>
+		calcProfile
+			? calcGridMetrics(model, font, family, fonts, calcAuthored)
+			: createPrintGridMetrics(model, {
+					column: (width) => columnWidthToPixels(width, digits.screen) * columnScale,
+					defaultColumn: defaultColumnPixels(model.defaultColWidth, digits.screen) * columnScale,
+					row,
+					defaultRow: row(points),
+				});
+	const metrics = createMetrics(sheet);
 	const wrappingStyles = new Set<number>();
 	for (const [i, style] of workbook.styles.entries()) {
 		const a = style.alignment;
@@ -88,12 +156,19 @@ export function pdfGridMetrics(
 		automaticRows,
 		(text, { family, sizePx: size, bold, italic }) =>
 			staticPdfText(text, { family, size, bold, italic }, fonts).width,
-		metrics.colWidth,
+		{
+			columnWidth: metrics.colWidth,
+			...(calcProfile
+				? {
+						wrappedHeight: (sizePt: number, lines: number) => sizePt * (lines + 0.53),
+					}
+				: {}),
+		},
 	);
 	const rowInfo = new Map(sheet.rowInfo);
 	for (const [row, height] of fitted) {
 		if (height > sheet.defaultRowHeight && height > points)
 			rowInfo.set(row, { ...rowInfo.get(row), height });
 	}
-	return createPrintGridMetrics({ ...sheet, rowInfo }, digits, points);
+	return createMetrics({ ...sheet, rowInfo });
 }

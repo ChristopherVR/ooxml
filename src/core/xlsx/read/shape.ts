@@ -55,6 +55,7 @@ export function readShapeNode(element: XmlElement): ShapeNode | undefined {
 		const style = parseDrawingShapeStyle(xdr(element, 'style'));
 		if (style) node.style = style;
 		const body = xdr(element, 'txBody');
+		if (first(body, 'bodyPr', NS.a)?.getAttribute('wrap') === 'none') node.wrapText = false;
 		const text = parseDrawingTextBody(body);
 		const equations = readEquationParagraphs(element, branches?.fallback);
 		if (equations) node.equationParagraphs = equations;

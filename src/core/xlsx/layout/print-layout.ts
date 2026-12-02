@@ -1,5 +1,5 @@
 import { normalizeRange, type CellRange } from '../address';
-import type { Workbook } from '../model';
+import type { Cell, Workbook } from '../model';
 import { styleAt } from '../styles';
 import { createGridMetrics, type GridMetrics } from './metrics';
 import { sheetPageBreaks } from './print-breaks';
@@ -44,6 +44,19 @@ export interface PrintLayout {
 	warnings: string[];
 }
 
+export function hasPrintContent(workbook: Workbook, cell: Cell): boolean {
+	if (cell.value !== null || cell.formula !== undefined) return true;
+	const { fill, border } = styleAt(workbook, cell.styleId);
+	return !!(
+		(fill && (fill.type === 'gradient' || fill.pattern !== 'none')) ||
+		border.top ||
+		border.left ||
+		border.bottom ||
+		border.right ||
+		(border.diagonal && (border.diagonalUp || border.diagonalDown))
+	);
+}
+
 /** The explicit print area, or A1 through the last printable cell or anchored merge. */
 export function printRange(workbook: Workbook, sheetIndex: number): CellRange | undefined {
 	const sheet = workbook.sheets[sheetIndex];
@@ -52,18 +65,7 @@ export function printRange(workbook: Workbook, sheetIndex: number): CellRange | 
 	const end = { row: -1, col: -1 };
 	for (const [row, cells] of sheet.rows) {
 		for (const [col, cell] of cells) {
-			if (cell.value === null && cell.formula === undefined) {
-				const { fill, border } = styleAt(workbook, cell.styleId);
-				const hasFill = fill && (fill.type === 'gradient' || fill.pattern !== 'none');
-				const hasBorder =
-					border &&
-					(border.top ||
-						border.left ||
-						border.bottom ||
-						border.right ||
-						(border.diagonal && (border.diagonalUp || border.diagonalDown)));
-				if (!hasFill && !hasBorder) continue;
-			}
+			if (!hasPrintContent(workbook, cell)) continue;
 			end.row = Math.max(row, end.row);
 			end.col = Math.max(col, end.col);
 		}

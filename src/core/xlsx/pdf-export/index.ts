@@ -18,10 +18,13 @@ import {
 	printRange,
 	type CellView,
 	type PixelBox,
+	type PrintLayout,
 	type Workbook,
+	type Worksheet,
 } from '..';
+import { calcPrintPages } from './calc-print';
 import { fillRect, paintCellBorders, paintCellSurface, paintCellText } from './paint-cell';
-import { prepareDrawings } from './paint-drawing';
+import { hiddenDrawingBounds, prepareDrawings } from './paint-drawing';
 import { paintPrintHeaders } from './paint-header';
 import { paintMergedBorders } from './paint-merged-borders';
 import { pdfGridMetrics } from './print-metrics';
@@ -29,6 +32,8 @@ import { pdfGridMetrics } from './print-metrics';
 export interface XlsxPdfOptions extends StaticPdfFontOptions, PdfOptimizeOptions {
 	/** Defaults to visible worksheets. Explicit indices are zero-based. */
 	sheets?: 'visible' | 'active' | 'all' | readonly number[];
+	/** Use Calc's print geometry and empty-page behavior. Defaults to Excel. */
+	printProfile?: 'excel' | 'calc';
 	now?: Date;
 	fileName?: string;
 	locale?: string;
@@ -78,7 +83,15 @@ const HEADING_PIXELS = 24;
 /** Uses the workbook's print settings to write selectable text and vector cells without a DOM. */
 export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions = {}) {
 	const selected = selectSheets(workbook, options.sheets ?? 'visible');
-	const fonts = staticPdfFonts(options);
+	const calcProfile = options.printProfile === 'calc';
+	const fonts = staticPdfFonts(
+		calcProfile
+			? {
+					...options,
+					fontSubstitutions: { 'Aptos Narrow': 'Arial Narrow', ...options.fontSubstitutions },
+				}
+			: options,
+	);
 	const pages: PdfVectorPage[] = [];
 	const sheets: XlsxPdfReport['sheets'] = [];
 	const notes = new Set<string>();
@@ -87,12 +100,38 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 	const date = options.now ?? new Date();
 	const calc = createCalcEngine(workbook, { now: () => date });
 	const title = options.fileName ?? workbook.properties.title ?? '';
+	const warnFor = (name: string) => (message: string) => notes.add(`${name}: ${message}`);
+	const newPage = (sheet: Worksheet, layout: PrintLayout, number: number) => {
+		const page = new PdfVectorPage(
+			layout.paperWidth * POINTS_PER_PIXEL,
+			layout.paperHeight * POINTS_PER_PIXEL,
+		);
+		pages.push(page);
+		page.concat([POINTS_PER_PIXEL, 0, 0, -POINTS_PER_PIXEL, 0, page.height]);
+		paintPrintHeaders(
+			page,
+			sheet,
+			layout,
+			number,
+			{
+				date,
+				file: title.split(/[\\/]/).at(-1) ?? '',
+				...(options.locale && { locale: options.locale }),
+				themeColors: workbook.theme.colors,
+			},
+			fonts,
+			warnFor(sheet.name),
+			calcProfile,
+		);
+		return page;
+	};
+	let firstCalcLayout: PrintLayout | undefined;
 	for (const { index, name } of selected) {
 		const sheet = workbook.sheets[index]!;
-		const warn = (message: string) => notes.add(`${name}: ${message}`);
+		const warn = warnFor(name);
 		const omit = (kind: string, reason: string) =>
 			omitted.set(`${index}\u0000${kind}\u0000${reason}`, { sheet: index, kind, reason });
-		const metrics = pdfGridMetrics(workbook, index, sheet, fonts);
+		const metrics = pdfGridMetrics(workbook, index, sheet, fonts, calcProfile);
 		const drawings = await prepareDrawings(
 			workbook,
 			index,
@@ -105,10 +144,14 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 				downsampledPictures++;
 			},
 		);
+		const printBounds = [
+			...drawings.map(({ bounds }) => bounds),
+			...(calcProfile ? hiddenDrawingBounds(sheet, metrics) : []),
+		];
 		// A worksheet with no explicit print area includes drawings beyond its used cells.
 		let printWorkbook = workbook;
 		if (
-			drawings.length &&
+			printBounds.length &&
 			!sheet.pageSetup?.printArea &&
 			!workbook.definedNames.some(
 				(entry) => entry.localSheet === index && entry.name === '_xlnm.Print_Area',
@@ -116,7 +159,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 		) {
 			const used = printRange(workbook, index);
 			const end = { row: used?.end.row ?? 0, col: used?.end.col ?? 0 };
-			for (const { bounds } of drawings) {
+			for (const bounds of printBounds) {
 				end.row = Math.max(end.row, metrics.rowAt(Math.max(0, bounds.y + bounds.h - 0.01)));
 				end.col = Math.max(end.col, metrics.colAt(Math.max(0, bounds.x + bounds.w - 0.01)));
 			}
@@ -130,6 +173,10 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 			};
 		}
 		const layout = paginateWorksheet(printWorkbook, index, metrics);
+		if (calcProfile) {
+			layout.pages = calcPrintPages(workbook, sheet, metrics, layout.pages, printBounds);
+			firstCalcLayout ??= layout;
+		}
 		sheets.push({ index, name, pages: layout.pages.length });
 		for (const warning of layout.warnings)
 			if (warning !== 'Preview does not render drawings.') warn(warning);
@@ -148,24 +195,8 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 		if (sheet.view.rightToLeft)
 			warn('Right-to-left worksheets print in left-to-right column order.');
 		for (const printed of layout.pages) {
-			const { scale, paperWidth, paperHeight } = layout;
-			const page = new PdfVectorPage(paperWidth * POINTS_PER_PIXEL, paperHeight * POINTS_PER_PIXEL);
-			pages.push(page);
-			page.concat([POINTS_PER_PIXEL, 0, 0, -POINTS_PER_PIXEL, 0, page.height]);
-			paintPrintHeaders(
-				page,
-				sheet,
-				layout,
-				printed.number,
-				{
-					date,
-					file: title.split(/[\\/]/).at(-1) ?? '',
-					...(options.locale && { locale: options.locale }),
-					themeColors: workbook.theme.colors,
-				},
-				fonts,
-				warn,
-			);
+			const { scale } = layout;
+			const page = newPage(sheet, layout, printed.number);
 			const left = layout.margins.left * 96;
 			const top = layout.margins.top * 96;
 			const dx = sheet.printOptions?.horizontalCentered
@@ -250,7 +281,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 								};
 							}
 						: undefined;
-					paintCellText(page, view, box, fonts, warn, spillBounds);
+					paintCellText(page, view, box, fonts, warn, spillBounds, calcProfile);
 				}
 			}
 			const firstRow = printed.rows.findIndex((row) => row >= printed.range.start.row);
@@ -276,7 +307,13 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 			page.restore();
 		}
 	}
-	if (!pages.length) throw new RangeError('The selected worksheets have no printable pages.');
+	if (!pages.length) {
+		const first = sheets[0];
+		if (!first || !firstCalcLayout)
+			throw new RangeError('The selected worksheets have no printable pages.');
+		newPage(workbook.sheets[first.index]!, firstCalcLayout, 1);
+		first.pages = 1;
+	}
 	const level = pdfALevel(pages);
 	const bytes = buildVectorPdf(pages, {
 		...(workbook.properties.title && { title: workbook.properties.title }),

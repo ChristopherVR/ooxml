@@ -141,7 +141,10 @@ export function fitRowHeights(
 	sheetIndex: number,
 	rows: Iterable<number>,
 	measure: MeasureText,
-	columnWidth?: (col: number) => number,
+	print?: {
+		columnWidth: (col: number) => number;
+		wrappedHeight?: (sizePt: number, lines: number) => number;
+	},
 ): Map<number, number> {
 	const heights = new Map<number, number>();
 	const sheet = workbook.sheets[sheetIndex];
@@ -188,7 +191,7 @@ export function fitRowHeights(
 		return info;
 	};
 	// Only wrapped text needs the column widths, so they are read on first use.
-	let colWidth = columnWidth;
+	let colWidth = print?.columnWidth;
 	for (const row of filled) {
 		merges.moveTo(row);
 		let tallest = 0;
@@ -250,7 +253,9 @@ export function fitRowHeights(
 					lines = wrappedLineCount(text, width, (t) => measure(t, fv));
 				}
 				const height =
-					lines * (sizePt === info.sizePt ? info.lineHeight : lineHeightPoints(sizePt));
+					lines > 1 && print?.wrappedHeight
+						? print.wrappedHeight(sizePt, lines)
+						: lines * (sizePt === info.sizePt ? info.lineHeight : lineHeightPoints(sizePt));
 				if (height > tallest) tallest = height;
 			}
 		}

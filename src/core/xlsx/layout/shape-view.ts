@@ -126,7 +126,12 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 			resolveThemeTypeface(info.typeface, ctx.theme) ??
 				(node.style?.font?.idx === 'major' ? ctx.theme?.majorFont : ctx.theme?.minorFont),
 		);
-		for (const text of wrapShapeLine(info.text, innerW, fontPx))
+		const authoredLines = info.text.split(/\r\n|\r|\n/u);
+		const wrapped =
+			node.wrapText === false
+				? authoredLines
+				: authoredLines.flatMap((line) => wrapShapeLine(line, innerW, fontPx));
+		for (const text of wrapped)
 			lines.push({
 				text,
 				fontPx,

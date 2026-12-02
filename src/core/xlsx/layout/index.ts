@@ -156,7 +156,14 @@ export {
 	lineHeightPoints,
 	wrappedLineCount,
 } from './row-autofit';
-export * from './print-layout';
+export {
+	PRINT_MARGINS,
+	PRINT_PAPER_INCHES,
+	paginateWorksheet,
+	printRange,
+	type PrintLayout,
+	type PrintPage,
+} from './print-layout';
 export * from './print-breaks';
 export * from './print-titles';
 export * from './header-footer';
