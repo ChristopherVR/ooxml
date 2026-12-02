@@ -260,6 +260,8 @@ export interface LayoutParagraph {
 	widowControl?: boolean;
 	/** Floating pictures anchored in this paragraph. */
 	floats?: LayoutFloat[];
+	/** Page flow can open a continuation for a wrapping picture after this paragraph's last break. */
+	allowWrappingPictureContinuation?: true;
 	/** Custom tab stops (`w:tabs`). */
 	tabStops?: LayoutTabStop[];
 	defaultTabStopPx?: number;

@@ -203,6 +203,38 @@ describe('pictures in pagination', () => {
 		expect(pages[0]?.floats).toHaveLength(1);
 	});
 
+	it('places a paragraph-relative picture on the page after its break and wraps the next paragraph', () => {
+		const data = input([
+			{ kind: 'paragraph', id: 'before', runs: [{ text: Array(35).fill('Before').join('\n') }] },
+			{
+				kind: 'paragraph',
+				id: 'anchor',
+				runs: [
+					{ text: '', breakAfter: 'page', sourceLength: 1 },
+					{ text: '', sourceLength: 1 },
+				],
+				floats: [
+					{
+						...picture,
+						sourceOffset: 1,
+						widthPx: 600,
+						heightPx: 250,
+						wrap: 'square',
+						offsetYPx: -20,
+					},
+				],
+			},
+			{ kind: 'paragraph', id: 'after', runs: [{ text: 'After' }] },
+		]);
+		const { pages } = layoutDocument(data, measurer);
+		expect(pages).toHaveLength(2);
+		expect(pages[0]?.floats).toBeUndefined();
+		const float = pages[1]?.floats?.[0];
+		expect(float).toMatchObject({ blockId: 'anchor', yPx: 80 });
+		const following = pages[1]?.columns[0]?.blocks.find((block) => block.blockId === 'after');
+		expect(following?.yPx).toBeGreaterThanOrEqual(230);
+	});
+
 	it('moves a wrapping float and its anchor when it crosses the bottom margin in mode 15', () => {
 		// 38 lines = 760px; content height is 800px (1000 - 100 - 100).
 		// Text line (20px) fits on page 0 (760 + 20 = 780 <= 800),

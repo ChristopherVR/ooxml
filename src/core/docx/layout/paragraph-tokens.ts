@@ -15,6 +15,7 @@ import {
 } from './text-breaks';
 import type { LayoutParagraph, LayoutRun } from './input';
 import { NO_TWIPS, DEFAULT_FONT_FAMILY, DEFAULT_FONT_SIZE_PT, ptToPx, twipsToPx } from './units';
+import { wrapsText } from './wrap';
 
 /** Word draws superscript and subscript text at about two thirds of the run's size. */
 export const SCRIPT_SCALE = 0.65;
@@ -280,13 +281,31 @@ export function tokenizeParagraph(paragraph: LayoutParagraph): {
 	let cursor = 0;
 	let hasTags = false;
 	let pastPageBreak = false;
-	const floatOffsets = paragraph.floats
-		? new Set(
-				paragraph.floats
-					.filter((float) => float.relativeFromV === 'page' && float.textBox)
-					.map((float) => float.sourceOffset),
+	const lastFlowRun = paragraph.allowWrappingPictureContinuation
+		? paragraph.runs.reduce(
+				(last, run, index) =>
+					!run.hidden && (run.text || run.object || run.breakAfter) ? index : last,
+				-1,
 			)
-		: undefined;
+		: -1;
+	const wrappingContinuation =
+		lastFlowRun >= 0 && paragraph.runs[lastFlowRun]?.breakAfter === 'page';
+	const pageTextBoxOffsets =
+		paragraph.floats &&
+		new Set(
+			paragraph.floats
+				.filter((float) => float.relativeFromV === 'page' && float.textBox)
+				.map((float) => float.sourceOffset),
+		);
+	const wrappingOffsets =
+		wrappingContinuation &&
+		new Set(
+			paragraph.floats
+				?.filter(
+					(float) => float.contentType.startsWith('image/') && !float.textBox && wrapsText(float),
+				)
+				.map((float) => float.sourceOffset),
+		);
 	paragraph.runs.forEach((run, runIndex) => {
 		const start = tokens.length;
 		runOffsets.push(cursor);
@@ -311,8 +330,13 @@ export function tokenizeParagraph(paragraph: LayoutParagraph): {
 		} else {
 			tokens.push(...tokenizeRun(run.text, runIndex, runKinsoku(paragraph, run)));
 			glueAcrossRuns(paragraph, tokens, start);
-			// A page-relative text box needs a line on the new page, even without trailing text.
-			if (pastPageBreak && tokens.length === start && floatOffsets?.has(cursor))
+			// Word reserves a continuation line for a wrapping picture left after the last break.
+			if (
+				pastPageBreak &&
+				tokens.length === start &&
+				(pageTextBoxOffsets?.has(cursor) ||
+					(runIndex > lastFlowRun && wrappingOffsets && wrappingOffsets.has(cursor)))
+			)
 				tokens.push({ kind: 'word', text: '', runIndex, sourceStart: 0 });
 		}
 		if (run.breakAfter) appendBreakMarker(tokens, runIndex, run.text.length, run.breakAfter);

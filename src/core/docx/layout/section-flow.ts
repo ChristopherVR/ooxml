@@ -127,7 +127,14 @@ export class SectionFlow {
 			reflowCache.set(key, result);
 			return result;
 		};
-		this.blocks = section.blocks;
+		this.blocks = section.blocks.map((block, index) =>
+			block.kind === 'paragraph' &&
+			block.floats?.length &&
+			(!section.endsDocument || index < section.blocks.length - 1) &&
+			block.runs.some((run) => run.breakAfter === 'page')
+				? { ...block, allowWrappingPictureContinuation: true }
+				: block,
+		);
 		this.measurer = measurer;
 		this.note = note;
 		const separatorCache = new Map<string, NonNullable<LayoutPageBox['footnoteSeparator']>>();

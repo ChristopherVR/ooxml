@@ -100,21 +100,35 @@ export function placeParagraph(
 	let column: LayoutColumnBox = cursor.column;
 	let pageIndex = cursor.page.index;
 	if (paragraph.pageBreakBefore && cursor.hasPageContent) cursor.newPage();
+	const lastPageBreak = paragraph.allowWrappingPictureContinuation
+		? [...layout.pageBreakAfterLine].at(-1)
+		: undefined;
+	const continuation = lastPageBreak === undefined ? [] : layout.lines.slice(lastPageBreak + 1);
+	// A drawing-only continuation is already opening its own page.
+	const continuationStart = continuation.every(({ fragments }) =>
+		fragments.every(({ text, object }) => !text && !object),
+	)
+		? continuation[0]?.sourceStart
+		: undefined;
 	if (
 		cursor.hasPageContent &&
-		paragraph.floats?.some((float) =>
-			floatExceedsBottomLimit(
-				cursor.page,
-				cursor.column,
-				{
-					topPx: cursor.page.marginTopPx + cursor.y + spacingBeforePx,
-					heightPx: layout.contentHeightPx,
-					spaceBeforePx: spacingBeforePx,
-				},
-				layout.lines,
-				float,
-				placement.keepWrappingFloatsAboveBottomMargin,
-			),
+		paragraph.floats?.some(
+			(float) =>
+				(continuationStart === undefined ||
+					float.sourceOffset === undefined ||
+					float.sourceOffset < continuationStart) &&
+				floatExceedsBottomLimit(
+					cursor.page,
+					cursor.column,
+					{
+						topPx: cursor.page.marginTopPx + cursor.y + spacingBeforePx,
+						heightPx: layout.contentHeightPx,
+						spaceBeforePx: spacingBeforePx,
+					},
+					layout.lines,
+					float,
+					placement.keepWrappingFloatsAboveBottomMargin,
+				),
 		)
 	) {
 		cursor.newPage();

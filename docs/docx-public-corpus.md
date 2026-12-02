@@ -11,6 +11,8 @@ The sample manifest for [issue #492](https://github.com/ChristopherVR/ooxml/issu
 
 The manifest pins each source revision, sampling seed, and DOCX SHA-256. SuperDoc IDs come from the metadata. LibreOffice IDs derive from the upstream path, which is included in comparisons along with any `tdf` bug number in the filename. The [Document Foundation bug tracker](https://bugs.documentfoundation.org/) describes those fixtures.
 
+Microsoft Word is the reference for DOCX layout and PDF export for every fixture in this corpus. LibreOffice Writer exports provide a compatibility comparison where available.
+
 The Strict OOXML case `tdf116410.docx` now runs through both PDF comparisons. The first run after
 removing its expected load error accepts the previous manifest's baseline for the same pinned
 documents and Word references. This case gains its first layout measurements; every other case
