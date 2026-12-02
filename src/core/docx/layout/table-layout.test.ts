@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { twips } from '../../units';
 import { layoutRow, splitRowAtHeight } from './table-layout';
 import type { LayoutParagraph, LayoutTableRow } from './input';
 import type { TextMeasurer } from './measure';
+import { cellVerticalOffset } from './result';
 import { at } from './test-helpers';
 
 const measurer: TextMeasurer = {
@@ -60,6 +62,64 @@ describe('layoutRow', () => {
 		expect(at(at(row.cells, 0), 0).lines).toHaveLength(3);
 		expect(at(at(row.cells, 1), 0).lines).toHaveLength(2);
 	});
+
+	it.each([
+		[30, 5],
+		[90, 15],
+	])('adds the largest bottom padding to an exact %d px row', (heightPx, offsetPx) => {
+		const row = layoutRow(
+			{
+				heightPx,
+				heightRule: 'exact',
+				cells: [
+					{
+						paragraphs: [cellParagraph('a', 'One')],
+						padding: { top: 0, right: 0, bottom: 40, left: 0 },
+						verticalAlign: 'center',
+					},
+					{
+						paragraphs: [cellParagraph('b', 'Two')],
+						padding: { top: 0, right: 0, bottom: 50, left: 0 },
+					},
+				],
+			},
+			200,
+			measurer,
+			noop,
+		);
+		expect(row.heightPx).toBe(heightPx + 50);
+		expect(cellVerticalOffset(at(row.geometry, 0), row.heightPx)).toBe(offsetPx);
+	});
+
+	it.each([
+		[false, 35],
+		[true, 45],
+	])(
+		'spaces paragraphs after a cell drawing with additive spacing %s',
+		(addParagraphSpacing, y) => {
+			const row = layoutRow(
+				{
+					cells: [
+						{
+							...(addParagraphSpacing ? { addParagraphSpacing: true } : {}),
+							paragraphs: [
+								{
+									...cellParagraph('a', 'One'),
+									spacingAfterTwips: twips(225),
+									floats: [{ partName: '', contentType: 'image/png', widthPx: 20, heightPx: 20 }],
+								},
+								{ ...cellParagraph('b', 'Two'), spacingBeforeTwips: twips(150) },
+							],
+						},
+					],
+				},
+				200,
+				measurer,
+				noop,
+			);
+			expect(at(at(row.cells, 0), 1).yPx).toBe(y);
+		},
+	);
 
 	it('splits the table width evenly across cells without explicit widths', () => {
 		const row = layoutRow(

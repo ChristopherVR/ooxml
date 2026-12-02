@@ -15,6 +15,7 @@ import type { TextMeasurer } from './measure';
 import { layoutParagraph, type ParagraphLayoutResult } from './paragraph-layout';
 import type { LayoutCellFloat, LayoutParagraphBox } from './result';
 import { offsetParagraphFrame } from './result';
+import { cellSpacingBefore } from './table-content';
 import { floatExclusion, lineBoxesFor, wrapsText, type Exclusion } from './wrap';
 
 /** The cell margins beside a cell's text area, for the frames that reach past it. */
@@ -101,14 +102,22 @@ export function stackFloatingCell(
 	topPx: number,
 	startTokens: ReadonlyMap<string, import('./text-breaks').TokenPosition> | undefined,
 	cell: CellSides,
+	addParagraphSpacing: boolean,
 ): { heightPx: number; boxes: LayoutParagraphBox[] } {
 	const start = (paragraph: LayoutParagraph) => startTokens?.get(paragraph.id) ?? 0;
 	const plain = paragraphs.map((paragraph) =>
 		layoutParagraph(paragraph, widthPx, measurer, note, undefined, start(paragraph)),
 	);
+	const spacesBefore = plain.map((layout, index) =>
+		cellSpacingBefore(
+			layout.spacingBeforePx,
+			plain[index - 1]?.spacingAfterPx ?? 0,
+			addParagraphSpacing,
+		),
+	);
 	const heightPx = plain.reduce(
-		(height, layout) =>
-			height + layout.spacingBeforePx + layout.contentHeightPx + layout.spacingAfterPx,
+		(height, layout, index) =>
+			height + spacesBefore[index]! + layout.contentHeightPx + layout.spacingAfterPx,
 		0,
 	);
 	const frame = { ...cell, widthPx, heightPx, topPx };
@@ -118,7 +127,8 @@ export function stackFloatingCell(
 	let bottom = 0;
 	paragraphs.forEach((paragraph, index) => {
 		let layout = plain[index]!;
-		y += layout.spacingBeforePx;
+		const spaceBeforePx = spacesBefore[index]!;
+		y += spaceBeforePx;
 		const top = y;
 		const wrapped = () =>
 			layoutParagraph(
@@ -140,7 +150,7 @@ export function stackFloatingCell(
 				frame,
 				{ start: top, size: layout.contentHeightPx },
 				layout.lines,
-				layout.spacingBeforePx,
+				spaceBeforePx,
 			);
 			floats.push({
 				index: float.index ?? position,
@@ -156,13 +166,16 @@ export function stackFloatingCell(
 		}
 		if (wraps && overlaps(exclusions, top, layout.contentHeightPx)) layout = wrapped();
 		const paragraphFrame = offsetParagraphFrame(layout.frame, layout.lines[0]?.gapBeforePx);
+		const lines = layout.lines.map((line) => ({ ...line }));
+		const last = lines.at(-1);
+		if (last && layout.spacingAfterPx > 0) last.spaceAfterPx = layout.spacingAfterPx;
 		boxes.push({
 			kind: 'paragraph',
 			blockId: paragraph.id,
 			yPx: top,
 			heightPx: layout.contentHeightPx,
-			lines: layout.lines.map((line) => ({ ...line })),
-			...(layout.spacingBeforePx ? { spaceBeforePx: layout.spacingBeforePx } : {}),
+			lines,
+			...(spaceBeforePx ? { spaceBeforePx } : {}),
 			...(paragraphFrame ? { frame: paragraphFrame } : {}),
 			...(floats.length ? { floats } : {}),
 		});

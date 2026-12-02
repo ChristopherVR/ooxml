@@ -116,6 +116,29 @@ describe('resolveTableAutofit', () => {
 		expect(Math.abs(resolved.rows[0]!.cells[0]!.widthPx! - 10 * char)).toBeLessThan(0.14);
 	});
 
+	it('uses explicit spans to size columns that are only present in merged cells', () => {
+		const cell = (id: string, widthTwips: number, gridSpan = 1) => ({
+			paragraphs: [paragraph(id, 'text')],
+			padding,
+			preferredWidthPx: widthTwips / 15,
+			gridSpan,
+		});
+		const source: LayoutTable = {
+			kind: 'table',
+			id: 't',
+			autofit: { columns: 4, widthPx: 9644 / 15 },
+			rows: [
+				{ cells: [cell('a', 4106, 2), cell('b', 4966)] },
+				{ cells: [cell('c', 2127), cell('d', 7512, 3)] },
+			],
+		};
+		const resolved = resolveTableAutofit(source, 600, courier);
+		expect(resolved.widthPx).toBeCloseTo(9644 / 15, 5);
+		expect(resolved.rows[0]!.cells[0]!.widthPx).toBeCloseTo(4108 / 15, 5);
+		expect(resolved.rows[1]!.cells[0]!.widthPx).toBeCloseTo(2128 / 15, 5);
+		expect(resolved.rows[1]!.cells[1]!.widthPx).toBeCloseTo(7516 / 15, 5);
+	});
+
 	it('widens an auto-fit column to its longest unbreakable word, even past the text column (#591)', () => {
 		const char = ((11 * 96) / 72) * (1229 / 2048);
 		const longWord = 'https://example.com/a/very/long/unbroken/address';

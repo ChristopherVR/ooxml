@@ -24,6 +24,12 @@ interface Placed {
 	span: number;
 }
 
+interface PreferredSpan {
+	start: number;
+	end: number;
+	widthPx: number;
+}
+
 function placedCells(table: Table): Placed[][] {
 	return table.rows.map((row) => {
 		let start = 0;
@@ -48,6 +54,36 @@ function spread(
 		apply(column, sum > 0 ? (total * weight(column)) / sum : total / columns.length);
 }
 
+/** Resolve consistent absolute constraints for a table whose rows omit different grid columns. */
+function inferPreferredColumns(columns: AutofitColumn[], spans: PreferredSpan[]): boolean {
+	const preferred = columns.map((column) => column.preferredPx);
+	const coveredWidth = ({ start, end }: PreferredSpan) =>
+		preferred.slice(start, end).reduce<number>((sum, width) => sum + (width ?? 0), 0);
+	for (const span of spans) {
+		const unknown = [];
+		for (let index = span.start; index < span.end; index++)
+			if (preferred[index] === undefined) unknown.push(index);
+		const [index] = unknown;
+		const width = span.widthPx - coveredWidth(span);
+		if (
+			unknown.length === 1 &&
+			index !== undefined &&
+			columns[index]?.preferredFraction === undefined &&
+			width >= TWIP_PX
+		)
+			preferred[index] = width;
+	}
+	if (
+		!preferred.every((width) => width !== undefined) ||
+		spans.some((span) => Math.abs(span.widthPx - coveredWidth(span)) >= TWIP_PX / 2)
+	)
+		return false;
+	columns.forEach((column, index) => {
+		column.preferredPx = preferred[index]!;
+	});
+	return true;
+}
+
 /** Column minimum, maximum and preferred widths from the cells. */
 function measureColumns(
 	table: Table,
@@ -58,7 +94,8 @@ function measureColumns(
 	const columns: AutofitColumn[] = Array.from({ length: count }, () => ({ minPx: 0, maxPx: 0 }));
 	const nested = (inner: Table): ContentRange => tableRange(inner, measurer, note);
 	const spans: { placed: Placed; range: ContentRange }[] = [];
-	for (const [index, row] of placedCells(table).entries()) {
+	const rows = placedCells(table);
+	for (const [index, row] of rows.entries()) {
 		if (table.rows[index]?.fixedGrid) continue;
 		for (const placed of row) {
 			if (placed.start >= count) continue;
@@ -78,10 +115,26 @@ function measureColumns(
 		}
 	}
 	spans.sort((a, b) => a.placed.span - b.placed.span);
+	const rowEnds = rows.map((row) => {
+		const cell = row.at(-1);
+		return cell ? cell.start + cell.span : 0;
+	});
+	const usedPreferredSpans =
+		table.autofit?.widthPx !== undefined &&
+		rowEnds.includes(count) &&
+		rowEnds.some((end) => end > 0 && end < count) &&
+		inferPreferredColumns(
+			columns,
+			spans.flatMap(({ placed: { start, span, cell } }) =>
+				cell.preferredWidthPx !== undefined && start + span <= count
+					? [{ start, end: start + span, widthPx: cell.preferredWidthPx }]
+					: [],
+			),
+		);
 	for (const { placed, range } of spans) {
 		const covered = columns.slice(placed.start, placed.start + placed.span);
 		const preferred = placed.cell.preferredWidthPx;
-		if (preferred !== undefined) note(AUTOFIT_SPAN_PREFERRED_NOTE);
+		if (preferred !== undefined && !usedPreferredSpans) note(AUTOFIT_SPAN_PREFERRED_NOTE);
 		const maxPx = Math.max(range.maxPx, preferred ?? 0);
 		if (range.minPx > covered.reduce((sum, column) => sum + column.minPx, 0))
 			spread(

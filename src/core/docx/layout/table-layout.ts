@@ -1,5 +1,5 @@
 import { reflowNestedFragments } from './nested-fragment-edges';
-import { cellContentBottom } from './table-content';
+import { cellContentBottom, cellSpacingBefore } from './table-content';
 import type { TextMeasurer } from './measure';
 import { layoutParagraph } from './paragraph-layout';
 import { tokenPosition, type TokenPosition } from './text-breaks';
@@ -38,7 +38,16 @@ export function stackParagraphs(
 	addParagraphSpacing = false,
 ): { heightPx: number; boxes: LayoutParagraphBox[] } {
 	if (cell && hasCellFloats(paragraphs))
-		return stackFloatingCell(paragraphs, widthPx, measurer, note, topPx, startTokens, cell);
+		return stackFloatingCell(
+			paragraphs,
+			widthPx,
+			measurer,
+			note,
+			topPx,
+			startTokens,
+			cell,
+			addParagraphSpacing,
+		);
 	let y = topPx;
 	let previousAfterPx = 0;
 	const boxes: LayoutParagraphBox[] = [];
@@ -53,10 +62,11 @@ export function stackParagraphs(
 			startTokens?.get(paragraph.id) ?? 0,
 		);
 		// Word collapses adjacent after/before spacing inside cells too unless doNotUseHTMLParagraphAutoSpacing (#604).
-		const spacingBeforePx =
-			i > 0 && !addParagraphSpacing
-				? Math.max(0, layout.spacingBeforePx - previousAfterPx)
-				: layout.spacingBeforePx;
+		const spacingBeforePx = cellSpacingBefore(
+			layout.spacingBeforePx,
+			previousAfterPx,
+			addParagraphSpacing,
+		);
 		y += spacingBeforePx;
 		const top = y;
 		const lines = layout.lines.map((line) => ({ ...line }));
@@ -93,6 +103,7 @@ export function layoutRow(
 	physicalFragments = reflowNestedFragments(row),
 ): RowLayout {
 	const count = row.cells.length || 1;
+	const exactHeightPx = row.heightRule === 'exact' ? row.heightPx : undefined;
 	let x = 0;
 	const geometry: LayoutCellGeometry[] = [];
 	const laidOut = row.cells.map((cell) => {
@@ -135,7 +146,8 @@ export function layoutRow(
 		);
 		const heightPx = content.heightPx + padding.bottom;
 		let alignContentHeightPx = heightPx;
-		if (cell.verticalAlign === 'bottom' || cell.verticalAlign === 'center') {
+		const alignVertically = cell.verticalAlign === 'bottom' || cell.verticalAlign === 'center';
+		if (alignVertically) {
 			const boxById = new Map(content.boxes.map((b) => [b.blockId, b]));
 			for (const paragraph of cell.paragraphs) {
 				const box = boxById.get(paragraph.id);
@@ -155,6 +167,14 @@ export function layoutRow(
 			paddingLeftPx: padding.left,
 			paddingRightPx: padding.right + externalRight,
 			contentHeightPx: alignContentHeightPx,
+			...(exactHeightPx !== undefined && (alignVertically || frameBorders)
+				? {
+						// Word aligns within the authored height and releases the bottom padding when
+						// it would otherwise keep the content from fitting inside that height.
+						alignmentHeightPx:
+							exactHeightPx + (alignContentHeightPx > exactHeightPx ? margins.bottom : 0),
+					}
+				: {}),
 			...(cell.borders ? { borders: cell.borders } : {}),
 			...(cell.shading ? { shading: cell.shading } : {}),
 			...(cell.verticalAlign ? { verticalAlign: cell.verticalAlign } : {}),
@@ -164,7 +184,13 @@ export function layoutRow(
 		const trailingPx = content.tables?.length
 			? 0
 			: Math.max(0, content.heightPx - cellContentBottom(content.boxes));
-		return { heightPx, boxes: content.boxes, tables: content.tables ?? [], trailingPx };
+		return {
+			heightPx,
+			boxes: content.boxes,
+			tables: content.tables ?? [],
+			trailingPx,
+			bottomPaddingPx: margins.bottom,
+		};
 	});
 	// The text of a vertically merged cell is sized with the rows it spans, not with its first row.
 	const content = Math.max(
@@ -178,11 +204,13 @@ export function layoutRow(
 		? Math.max(0, ...row.cells.map((cell) => cell.borders?.top?.widthPx ?? 0))
 		: 0;
 	const minimumHeightPx = row.heightRule !== 'exact' && row.heightPx ? row.heightPx + topBorder : 0;
+	// MS-OI29500 §2.1.180: Word adds the largest bottom cell padding to an exact height.
 	const heightPx =
-		row.heightRule === 'exact' && row.heightPx !== undefined
-			? row.heightPx
-			: Math.max(content, minimumHeightPx);
-	if (frameBorders) for (const cell of geometry) cell.alignmentHeightPx = heightPx;
+		exactHeightPx === undefined
+			? Math.max(content, minimumHeightPx)
+			: exactHeightPx + Math.max(0, ...laidOut.map((cell) => cell.bottomPaddingPx));
+	if (frameBorders && exactHeightPx === undefined)
+		for (const cell of geometry) cell.alignmentHeightPx = heightPx;
 	const trailing = laidOut.map((cell) => cell.trailingPx);
 	return {
 		heightPx,

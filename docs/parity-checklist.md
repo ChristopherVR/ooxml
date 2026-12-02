@@ -934,8 +934,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P1** Table AutoFit (`layout/table-autofit.ts`) sizes columns from content, preferred cell
       and table widths and merged cells, matching Word 16's saved grids in
       `__fixtures__/table-autofit`; default cell margins resolve through the table, its style chain
-      and the default table style. `gridBefore`/`gridAfter`, `noWrap`, cell spacing, negative
-      indents and preferred widths on merged cells are not measured.
+      and the default table style. Remaining gaps include `gridBefore`/`gridAfter`, `noWrap`,
+      cell spacing, negative indents and conflicting preferred widths on merged cells.
+- [x] **P2** In AutoFit tables with an absolute preferred width and rows that omit trailing
+      columns, consistent merged-cell widths can determine otherwise unsized grid columns.
 - [ ] **P1** Merged cells are read-only on Print Layout pages.
 - [x] **P1** Floating objects anchored in table cells are laid out in their cells on Print Layout
       pages as Word 16 does: from compatibility mode 15 always (`layoutInCell` is ignored), before
@@ -949,6 +951,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Cell-relative drawings measure vertical offsets from the padded top. Word allows
       unwrapped drawings to extend above it, as in `tdf160077_layoutInCellB.docx`, and keeps
       drawings that wrap text at or below it.
+- [x] **P2** Adjacent paragraph spacing still collapses in cells with floating drawings. Exact-height
+      rows include the largest bottom cell padding. Both rules restore PDF text order in
+      `tdf160077_layoutInCellB.docx`.
+- [ ] **P2** An exact-height row can centre its text higher in Word when the text and bottom
+      padding fit the authored height but the combined top and bottom padding do not.
 - [ ] **P2** Floating drawings with `wp14:sizeRelH` or `wp14:sizeRelV` still use their stored
       extent in layout. Word changes the size and position of the group in `groupshape-relsize.docx`.
 - [x] **P1** Linked text boxes (`wps:txbx/@id` and `wps:linkedTxbx`) flow on Print Layout pages:
