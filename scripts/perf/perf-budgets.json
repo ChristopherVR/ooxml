@@ -20,7 +20,7 @@
 		"package/ooxml-core/docx/layout": 232448,
 		"package/ooxml-core/docx/load": 540672,
 		"package/ooxml-core/docx/mail-merge": 57344,
-		"package/ooxml-core/docx/pdf-convert": 80896,
+		"package/ooxml-core/docx/pdf-convert": 84992,
 		"package/ooxml-core/docx/pdf-export": 48128,
 		"package/ooxml-core/docx/pdf-import": 537600,
 		"package/ooxml-core/docx/ui": 349184,
