@@ -47,6 +47,7 @@ export interface PrintLayoutHandle {
 	element: HTMLElement;
 	pageCount: number;
 	update(result: LayoutResult, options: PrintLayoutOptions): void;
+	dispose(): void;
 	showPages(center: number, pinned?: number | readonly (number | undefined)[]): void;
 	renderAll(): void;
 	pageSnapshot(index: number): HTMLElement | undefined;
@@ -649,6 +650,10 @@ export function renderPrintLayout(
 			return previousPages.length;
 		},
 		update,
+		dispose() {
+			window.resize(0, false);
+			container.remove();
+		},
 		showPages: (center, pinned) => window.show(center, pinned),
 		renderAll: () => window.all(),
 		pageSnapshot: (index) => window.snapshot(index),

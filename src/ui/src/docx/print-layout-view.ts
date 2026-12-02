@@ -35,7 +35,9 @@ export interface PrintLayoutController {
 	setActive(active: boolean): void;
 	resolveClick(target: Element, clientX: number): { blockId: string; offset: number } | null;
 	scheduleRelayout(model: DocumentModel): void;
-	/** Lays out now, dropping a pending debounced layout (a document swap must not show stale pages). */
+	/** Clears the previous document and any pending layouts before a document swap. */
+	reset(): void;
+	/** Lays out now, dropping a pending debounced layout. */
 	relayoutNow(model: DocumentModel): void;
 	/** Measures again from scratch, as when a web font arrives (also after its stylesheet left). */
 	remeasure(): void;
@@ -247,6 +249,25 @@ export function createPrintLayoutController(
 			}
 		},
 		remeasure: onFontsLoaded,
+		reset() {
+			if (timer) clearTimeout(timer);
+			timer = undefined;
+			pendingModel = null;
+			lastModel = null;
+			heldModel = null;
+			held = false;
+			editorPage = undefined;
+			pinnedPage = undefined;
+			result = null;
+			pageSheets = [];
+			pageForBlock = undefined;
+			currentPage = 1;
+			projectionWarnings = [];
+			plainPageContext = undefined;
+			session = createLayoutSession(measurer, { incremental: true });
+			handle?.dispose();
+			handle = null;
+		},
 		relayoutNow(model) {
 			if (timer) clearTimeout(timer);
 			timer = undefined;
