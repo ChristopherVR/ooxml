@@ -101,6 +101,11 @@ export function keepsSpaceBeforePageBreak(profile: CompatibilityProfile): boolea
 	return profile.mode !== 15;
 }
 
+/** Modes below 15 move a keepNext paragraph whole when its follower has to move (#637). */
+export function keepsKeepNextParagraphsWhole(profile: CompatibilityProfile): boolean {
+	return profile.mode !== undefined && profile.generation === 'legacy';
+}
+
 /**
  * Native mode 15 footnote layout: the separator repeats the normal story on continued pages and
  * `w:footnotePr/w:numCols` gives the notes their own columns. Only mode 15 has been measured.

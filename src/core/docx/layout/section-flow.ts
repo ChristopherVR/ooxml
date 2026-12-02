@@ -283,7 +283,7 @@ export class SectionFlow {
 		block: Extract<LayoutBlock, { kind: 'paragraph' }>,
 		layout: ParagraphLayoutResult,
 	): boolean {
-		if (block.keepLines) return false;
+		if (block.keepLines || (block.keepNext && this.section.keepNextParagraphsWhole)) return false;
 		const widow = widowControlEnabled(block.widowControl);
 		return layout.lines.length >= (widow ? 4 : 2);
 	}
@@ -313,11 +313,15 @@ export class SectionFlow {
 			// its lines are kept together (#390).
 			const spacingAfterPx = this.spacingAfterSuppressed(i) ? 0 : layout.spacingAfterPx;
 			if (!block.keepNext) {
+				// Keep enough of the follower for widow/orphan control to leave it on this track.
+				const leadingLines = widowControlEnabled(block.widowControl) ? 2 : 1;
 				total +=
 					before +
 					(block.keepLines
 						? layout.contentHeightPx + layout.spacingAfterPx
-						: layout.insetTopPx + (layout.lines[0]?.heightPx ?? 0));
+						: this.canSplitParagraph(block, layout)
+							? this.leadingLinesHeight(layout, leadingLines)
+							: layout.contentHeightPx);
 				break;
 			}
 			// Without keepLines, a splittable multi-line keepNext paragraph breaks the unbroken

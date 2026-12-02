@@ -70,6 +70,7 @@ import {
 	compatibilityProfile,
 	honoursLayoutInCell,
 	keepsSpaceBeforePageBreak,
+	keepsKeepNextParagraphsWhole,
 	keepsWrappingFloatsAboveBottomMargin,
 	usesModernFootnoteLayout,
 	squeezesJustifiedSpaces,
@@ -370,6 +371,7 @@ export function adaptDocumentModel(
 	const addParagraphSpacing = addsParagraphSpacing(compatibility);
 	const squeeze = squeezesJustifiedSpaces(compatibility);
 	const keepSpaceBeforePageBreak = keepsSpaceBeforePageBreak(compatibility);
+	const keepNextParagraphsWhole = keepsKeepNextParagraphsWhole(compatibility);
 	const keepWrappingFloatsAboveBottomMargin = keepsWrappingFloatsAboveBottomMargin(compatibility);
 	// MS-DOCX treats an omitted useWord2013TrackBottomHyphenation as true.
 	const suppressTrackBottomHyphenation =
@@ -1004,6 +1006,7 @@ export function adaptDocumentModel(
 					...(footnoteSeparators ? { footnoteSeparators } : {}),
 					...(addParagraphSpacing ? { addParagraphSpacing: true } : {}),
 					...(keepSpaceBeforePageBreak ? { keepSpaceBeforePageBreak: true } : {}),
+					...(keepNextParagraphsWhole ? { keepNextParagraphsWhole: true as const } : {}),
 					endsDocument: true as const,
 					...(suppressTrackBottomHyphenation ? { suppressTrackBottomHyphenation } : {}),
 					...(keepWrappingFloatsAboveBottomMargin
@@ -1121,6 +1124,7 @@ export function adaptDocumentModel(
 				: {}),
 			...(addParagraphSpacing ? { addParagraphSpacing: true } : {}),
 			...(keepSpaceBeforePageBreak ? { keepSpaceBeforePageBreak: true } : {}),
+			...(keepNextParagraphsWhole ? { keepNextParagraphsWhole: true as const } : {}),
 			...(!nextSection ? { endsDocument: true as const } : {}),
 			...(terminalColumnBreak !== -1 ? { endsWithIgnoredColumnBreak: true as const } : {}),
 			...(suppressTrackBottomHyphenation ? { suppressTrackBottomHyphenation } : {}),

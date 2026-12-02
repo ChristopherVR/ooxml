@@ -426,6 +426,8 @@ export interface LayoutSection {
 	addParagraphSpacing?: boolean;
 	/** Compatibility mode before 15: `pageBreakBefore` keeps the space before at the page top. */
 	keepSpaceBeforePageBreak?: boolean;
+	/** Move a whole keepNext paragraph with its follower instead of moving its last lines. */
+	keepNextParagraphsWhole?: true;
 	/** The last section of the document: a page break ending its last paragraph starts no page (#438). */
 	endsDocument?: true;
 	/** A terminal column break was superseded by the following continuous section boundary. */
