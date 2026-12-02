@@ -177,17 +177,66 @@ it('uses a rotated shape’s printed bounds to decide whether it needs another p
 		kind: 'unsupported',
 		description: 'shape',
 		anchor: {
-			from: { row: 20, col: 0, colOffset: 0, rowOffset: 0 },
-			ext: { cx: 6096000, cy: 285750 },
+			from: { row: 2, col: 7, colOffset: 0, rowOffset: 0 },
+			ext: { cx: 285750, cy: 4953000 },
 		},
 		shape: {
 			kind: 'shape',
 			geometry: 'rect',
 			rotation: 90,
-			frame: { x: 0, y: 0, width: 6096000, height: 285750 },
+			frame: { x: 0, y: 0, width: 4953000, height: 285750 },
 		},
 	});
 	expect((await exportXlsxPdf(workbook)).report.pages).toBe(1);
+});
+
+it('prints the authored SmartArt and keeps its node labels selectable', async () => {
+	const bytes = readFileSync(new URL('../__fixtures__/excel-smartart.xlsx', import.meta.url));
+	const result = await exportXlsxPdf(await loadXlsx(bytes));
+	expect(result.report.pages).toBe(1);
+	expect(result.report.omitted).toEqual([]);
+	const pdf = await openPdf(result.bytes);
+	expect((await pdf.page(0)).spans.map(({ text }) => text)).toEqual([
+		'SmartArt below',
+		'Plan',
+		'Build',
+		'Ship',
+	]);
+});
+
+it('prints each authored border segment along the perimeter of a merged cell', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	const merge = parseRange('A1:B2')!;
+	edit.setCellValue(0, 0, 0, 'Merged');
+	edit.setBorders(0, parseRange('B1')!, 'right', { style: 'thin', color: { rgb: 'FF0000' } });
+	edit.setBorders(0, parseRange('B2')!, 'right', { style: 'thin', color: { rgb: '0000FF' } });
+	workbook.sheets[0]!.merges.push(merge);
+	const { bytes } = await exportXlsxPdf(workbook);
+	const document = await PdfDocument.open(bytes);
+	const stream = await document.resolve(document.pages[0]?.dict.get('Contents'));
+	if (!(stream instanceof PdfStream)) throw new Error('Expected an exported page content stream');
+	const content = new TextDecoder().decode(await document.streamBytes(stream));
+	const red = /1 0 0 RG\n[^\n]+\n([0-9.]+) 0 m \1 ([0-9.]+) l S/u.exec(content);
+	const blue = /0 0 1 RG\n[^\n]+\n([0-9.]+) ([0-9.]+) m \1 ([0-9.]+) l S/u.exec(content);
+	expect(red?.slice(1)).toEqual(blue?.slice(1, 3));
+	expect(Number(blue?.[3])).toBeGreaterThan(Number(red?.[2]));
+});
+
+it('fits wrapped text in an automatic row without resizing an authored row', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	const text = 'One\nTwo\nThree\nFour\nFive';
+	edit.setCellValue(0, 0, 0, text);
+	edit.setCellValue(0, 1, 0, 'Fixed\nWidth\nOwned\nHeight\nClipped');
+	edit.applyStyle(0, [parseRange('A1:A2')!], { alignment: { wrapText: true } });
+	edit.setRowHeight(0, [1], 15);
+	workbook.sheets[0]!.rowInfo.delete(0);
+	const { bytes } = await exportXlsxPdf(workbook);
+	const pdf = await openPdf(bytes);
+	const spans = (await pdf.page(0)).spans.map(({ text }) => text);
+	expect(spans.slice(0, 5)).toEqual(text.split('\n'));
+	expect(spans).not.toContain('Clipped');
 });
 
 it('uses a drawing as a printable range and keeps a column chart selectable', async () => {

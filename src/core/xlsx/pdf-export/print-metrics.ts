@@ -1,5 +1,6 @@
-import type { PdfFontSet } from '../../pdf/write';
+import { staticPdfText, type PdfFontSet } from '../../pdf/write';
 import { createPrintGridMetrics } from '../layout/metrics';
+import { fitRowHeights } from '../layout/row-autofit';
 import { fontFamilyName } from '../layout/style-view';
 import { DEFAULT_MAX_DIGIT_WIDTH } from '../layout/units';
 import type { Font, Workbook, Worksheet } from '../model';
@@ -38,7 +39,12 @@ function digitWidths(font: Font, family: string, fonts: PdfFontSet) {
 	};
 }
 
-export function pdfGridMetrics(workbook: Workbook, sheet: Worksheet, fonts: PdfFontSet) {
+export function pdfGridMetrics(
+	workbook: Workbook,
+	sheetIndex: number,
+	sheet: Worksheet,
+	fonts: PdfFontSet,
+) {
 	const font = workbook.styles[0]?.font ?? {};
 	const family = fontFamilyName(font, workbook.theme).trim().toLowerCase();
 	let points = sheet.defaultRowHeight;
@@ -55,5 +61,39 @@ export function pdfGridMetrics(workbook: Workbook, sheet: Worksheet, fonts: PdfF
 		if (family === 'calibri') points = 14.52;
 		else if (family === 'aptos narrow') points = 15.24;
 	}
-	return createPrintGridMetrics(sheet, digitWidths(font, family, fonts), points);
+	const digits = digitWidths(font, family, fonts);
+	const metrics = createPrintGridMetrics(sheet, digits, points);
+	const wrappingStyles = new Set<number>();
+	for (const [i, style] of workbook.styles.entries()) {
+		const a = style.alignment;
+		if (a?.wrapText || a?.horizontal === 'justify' || a?.horizontal === 'distributed')
+			wrappingStyles.add(i);
+	}
+	if (!wrappingStyles.size || sheet.format?.customHeight) return metrics;
+	const automaticRows: number[] = [];
+	for (const [row, cells] of sheet.rows) {
+		const info = sheet.rowInfo.get(row);
+		if (info?.height !== undefined || info?.hidden || info?.customHeight) continue;
+		for (const cell of cells.values()) {
+			if (cell.value !== null && wrappingStyles.has(cell.styleId ?? 0)) {
+				automaticRows.push(row);
+				break;
+			}
+		}
+	}
+	if (!automaticRows.length) return metrics;
+	const fitted = fitRowHeights(
+		workbook,
+		sheetIndex,
+		automaticRows,
+		(text, { family, sizePx: size, bold, italic }) =>
+			staticPdfText(text, { family, size, bold, italic }, fonts).width,
+		metrics.colWidth,
+	);
+	const rowInfo = new Map(sheet.rowInfo);
+	for (const [row, height] of fitted) {
+		if (height > sheet.defaultRowHeight && height > points)
+			rowInfo.set(row, { ...rowInfo.get(row), height });
+	}
+	return createPrintGridMetrics({ ...sheet, rowInfo }, digits, points);
 }

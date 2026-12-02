@@ -253,14 +253,23 @@ function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 			return `<path d="${escapeXml(path.d)}" transform="translate(${round(box.x)} ${round(box.y)})" fill="${escapeXml(fill)}" stroke="${escapeXml(line)}" stroke-width="${round(stroke.width)}" stroke-linejoin="miter"${stroke.dash ? ` stroke-dasharray="${escapeXml(stroke.dash)}"` : ''}${head ? ` marker-start="url(#${escapeXml(head)})"` : ''}${tail ? ` marker-end="url(#${escapeXml(tail)})"` : ''}/>`;
 		})
 		.join('');
-	const rect: Box = textRect
-		? {
-				x: box.x + textRect.l,
-				y: box.y + textRect.t,
-				w: textRect.r - textRect.l,
-				h: textRect.b - textRect.t,
-			}
-		: box;
+	const labelFrame = node.textFrame;
+	const rect: Box =
+		labelFrame && node.frame.width > 0 && node.frame.height > 0
+			? {
+					x: box.x + ((labelFrame.x - node.frame.x) * box.w) / node.frame.width,
+					y: box.y + ((labelFrame.y - node.frame.y) * box.h) / node.frame.height,
+					w: (labelFrame.width * box.w) / node.frame.width,
+					h: (labelFrame.height * box.h) / node.frame.height,
+				}
+			: textRect
+				? {
+						x: box.x + textRect.l,
+						y: box.y + textRect.t,
+						w: textRect.r - textRect.l,
+						h: textRect.b - textRect.t,
+					}
+				: box;
 	const outer = shapeShadow(node, ctx.theme);
 	const scheme = outer && drawingSchemeColors(ctx.theme);
 	const shadow = outer && resolveDrawingOuterShadow(outer, { scheme: (name) => scheme?.[name] });

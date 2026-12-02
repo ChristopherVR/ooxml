@@ -248,6 +248,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       Print Object setting is off stays off the page.
 - [x] **P2** PDF pagination uses print-specific font metrics and the printed bounds of rotated
       shapes. Page counts match all 63 native Excel references in the public corpus.
+- [x] **P2** Worksheet PDF renders cached SmartArt with selectable labels, interprets rotated shape
+      anchors, and paints the border segments stored along merged ranges. Wrapped text can expand
+      automatic rows with no saved height during PDF export.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
       pictures, some cell decorations and some drawing effects. Excel printer-dependent
       pagination across additional printer settings, right-to-left layout, and remaining visual

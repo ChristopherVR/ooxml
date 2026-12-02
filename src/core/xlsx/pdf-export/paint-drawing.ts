@@ -16,6 +16,7 @@ import {
 	chartView,
 	controlListItems,
 	controlStateIn,
+	createGridMetrics,
 	createRefEvaluator,
 	formControlSvg,
 	renderChartSvg,
@@ -26,6 +27,7 @@ import {
 	type Workbook,
 } from '..';
 import { isFormControl } from '../read/form-control';
+import { smartArtSvg } from './paint-smart-art';
 
 export interface WorksheetDrawing {
 	/** Placement of the drawn graphic before its own transform. */
@@ -40,6 +42,15 @@ function rotatedBounds(box: PixelBox, rotation: number | undefined): PixelBox {
 	const w = Math.abs(cos) * box.w + Math.abs(sin) * box.h;
 	const h = Math.abs(sin) * box.w + Math.abs(cos) * box.h;
 	return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
+}
+
+function shapePlacement(anchor: PixelBox, rotation: number | undefined): PixelBox {
+	if (!rotation) return anchor;
+	const angle = ((rotation % 180) + 180) % 180;
+	if (angle < 45 || angle >= 135) return anchor;
+	// Excel writes anchor extents in quarter-turned axes in this angle range.
+	const { x, y, w, h } = anchor;
+	return { x: x + (w - h) / 2, y: y + (h - w) / 2, w: h, h: w };
 }
 
 export async function prepareDrawings(
@@ -60,7 +71,8 @@ export async function prepareDrawings(
 		if ('hidden' in drawing && drawing.hidden) continue;
 		if (drawing.kind === 'unsupported' && drawing.shape?.hidden) continue;
 		if (drawing.kind === 'formControl' && drawing.printObject === false) continue;
-		const box = anchorToPixelBox(sheet, drawing.anchor, metrics);
+		const shape = drawing.kind === 'unsupported' ? drawing.shape : undefined;
+		const box = shapePlacement(anchorToPixelBox(sheet, drawing.anchor, metrics), shape?.rotation);
 		if (!(box.w > 0 && box.h > 0) || !Number.isFinite(box.x + box.y + box.w + box.h)) continue;
 		if (drawing.kind === 'image') {
 			const bytes = workbook.source?.parts.get(drawing.partName);
@@ -108,20 +120,27 @@ export async function prepareDrawings(
 				: drawing.kind === 'unsupported'
 					? drawing.chartEx
 					: undefined;
-		const shape = drawing.kind === 'unsupported' ? drawing.shape : undefined;
-		if (chart || shape || drawing.kind === 'formControl') {
+		if (chart || shape || drawing.kind === 'smartArt' || drawing.kind === 'formControl') {
 			const view = chart && chartView(workbook, sheetIndex, chart, refs);
 			let markup: string | undefined;
+			let drawingNotes: string[] = [];
 			if (view?.supported) markup = renderChartSvg(view, box.w, box.h);
 			else if (shape) markup = shapeSvg(shape, box.w, box.h, { theme: workbook.theme });
-			else if (drawing.kind === 'formControl') {
+			else if (drawing.kind === 'smartArt') {
+				const anchor = anchorToPixelBox(
+					sheet,
+					drawing.anchor,
+					createGridMetrics(sheet, { zoom: 100 }),
+				);
+				({ markup, notes: drawingNotes } = smartArtSvg(drawing, box, anchor, workbook.theme));
+			} else if (drawing.kind === 'formControl') {
 				const { state } = controlStateIn(workbook, sheetIndex, controls, drawing);
 				markup = formControlSvg(drawing, state, box.w, box.h, {
 					items: controlListItems(workbook, sheetIndex, drawing),
 				});
 			}
 			const svg = markup && (await parseSvgMarkup(markup));
-			const kind = chart ? 'chart' : drawing.kind === 'formControl' ? 'formControl' : 'shape';
+			const kind = chart ? 'chart' : shape ? 'shape' : drawing.kind;
 			if (!svg) {
 				omit(kind, 'The worksheet drawing could not be rendered.');
 				continue;
@@ -140,6 +159,7 @@ export async function prepareDrawings(
 					const result = drawSvgLayers(page, svg, images, fonts);
 					page.restore();
 					for (const reason of result.omitted) omit(kind, reason);
+					for (const note of drawingNotes) warn(note);
 					for (const note of result.notes) warn(note);
 				},
 			});

@@ -36,6 +36,8 @@ export interface ShapeNode {
 	hasExplicitEffects?: true;
 	style?: import('../drawingml/shape-style-refs').DrawingShapeStyleRefs;
 	text?: DrawingTextBody;
+	/** Independent label frame in the same coordinate space as `frame`. */
+	textFrame?: DrawingFrame;
 	equationParagraphs?: import('./shape-equations').EquationParagraphs;
 	wordArt?: import('../drawingml/word-art').WordArtStyle;
 	/** A group's children and the child coordinate space they are drawn in. */

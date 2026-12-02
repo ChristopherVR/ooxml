@@ -20,9 +20,10 @@ import {
 	type PixelBox,
 	type Workbook,
 } from '..';
-import { fillRect, paintCellSurface, paintCellText } from './paint-cell';
+import { fillRect, paintCellBorders, paintCellSurface, paintCellText } from './paint-cell';
 import { prepareDrawings } from './paint-drawing';
 import { paintPrintHeaders } from './paint-header';
+import { paintMergedBorders } from './paint-merged-borders';
 import { pdfGridMetrics } from './print-metrics';
 
 export interface XlsxPdfOptions extends StaticPdfFontOptions, PdfOptimizeOptions {
@@ -91,7 +92,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 		const warn = (message: string) => notes.add(`${name}: ${message}`);
 		const omit = (kind: string, reason: string) =>
 			omitted.set(`${index}\u0000${kind}\u0000${reason}`, { sheet: index, kind, reason });
-		const metrics = pdfGridMetrics(workbook, sheet, fonts);
+		const metrics = pdfGridMetrics(workbook, index, sheet, fonts);
 		const drawings = await prepareDrawings(
 			workbook,
 			index,
@@ -140,6 +141,8 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 		const cf = createConditionalFormatEvaluator(workbook, index, (formula, at) =>
 			calc.evaluate(formula, at),
 		);
+		const mergedBordersAt = (row: number, col: number) =>
+			cellView(workbook, index, row, col, cf, { merged: true }).borders;
 		const headings = sheet.printOptions?.headings ? HEADING_PIXELS : 0;
 		const grid = sheet.printOptions?.gridLines === true;
 		if (sheet.view.rightToLeft)
@@ -216,7 +219,18 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 						w: x[c + (merge?.colspan ?? 1)]! - x[c]!,
 						h: y[r + (merge?.rowspan ?? 1)]! - y[r]!,
 					};
-					paintCellSurface(page, view, box, grid, warn);
+					paintCellSurface(page, view, box, warn);
+					if (merge) {
+						paintMergedBorders(
+							page,
+							merge,
+							view.borders,
+							{ indices: printed.rows, positions: y, start: r },
+							{ indices: printed.columns, positions: x, start: c },
+							grid,
+							mergedBordersAt,
+						);
+					} else paintCellBorders(page, view.borders, box, grid);
 					if (view.text) textCells.push({ c, col, view, box });
 					if (view.icon || view.sparkline || view.picture)
 						omit('cell decoration', 'A cell icon, sparkline or in-cell picture was left out.');

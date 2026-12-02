@@ -141,6 +141,7 @@ export function fitRowHeights(
 	sheetIndex: number,
 	rows: Iterable<number>,
 	measure: MeasureText,
+	columnWidth?: (col: number) => number,
 ): Map<number, number> {
 	const heights = new Map<number, number>();
 	const sheet = workbook.sheets[sheetIndex];
@@ -187,7 +188,7 @@ export function fitRowHeights(
 		return info;
 	};
 	// Only wrapped text needs the column widths, so they are read on first use.
-	let colWidth: ((c: number) => number) | undefined;
+	let colWidth = columnWidth;
 	for (const row of filled) {
 		merges.moveTo(row);
 		let tallest = 0;

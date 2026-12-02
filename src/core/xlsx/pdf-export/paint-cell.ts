@@ -6,7 +6,7 @@ import {
 	type PdfVectorPage,
 } from '../../pdf/write';
 import type { PixelBox } from '../layout/anchors';
-import type { CellView, EdgeView, FontView } from '../layout/types';
+import type { BordersView, CellView, EdgeView, FontView } from '../layout/types';
 
 export function fillRect(page: PdfVectorPage, box: PixelBox, color: string): void {
 	const ink = parseColor(color);
@@ -47,11 +47,35 @@ function paintEdge(
 
 const GRID_LINE: EdgeView = { widthPx: 0.5, style: 'solid', color: '#d9d9d9' };
 
+export function paintCellEdge(
+	page: PdfVectorPage,
+	edge: EdgeView | undefined,
+	gridLines: boolean,
+	x: number,
+	y: number,
+	toX: number,
+	toY: number,
+): void {
+	const line = edge ?? (gridLines ? GRID_LINE : undefined);
+	if (line) paintEdge(page, line, x, y, toX, toY);
+}
+
+export function paintCellBorders(
+	page: PdfVectorPage,
+	edges: BordersView,
+	{ x, y, w, h }: PixelBox,
+	gridLines: boolean,
+): void {
+	paintCellEdge(page, edges.top, gridLines, x, y, x + w, y);
+	paintCellEdge(page, edges.right, gridLines, x + w, y, x + w, y + h);
+	paintCellEdge(page, edges.bottom, gridLines, x, y + h, x + w, y + h);
+	paintCellEdge(page, edges.left, gridLines, x, y, x, y + h);
+}
+
 export function paintCellSurface(
 	page: PdfVectorPage,
 	view: CellView,
 	box: PixelBox,
-	gridLines: boolean,
 	warn: (message: string) => void,
 ): void {
 	const { x, y, w, h } = box;
@@ -67,20 +91,6 @@ export function paintCellSurface(
 		fillRect(page, { x: x + w * start, y: y + 2, w: w * fraction, h: Math.max(0, h - 4) }, color);
 	}
 	const edges = view.borders;
-	const edge = (
-		side: 'top' | 'right' | 'bottom' | 'left',
-		a: number,
-		b: number,
-		c: number,
-		d: number,
-	) => {
-		const line = edges[side] ?? (gridLines ? GRID_LINE : undefined);
-		if (line) paintEdge(page, line, a, b, c, d);
-	};
-	edge('top', x, y, x + w, y);
-	edge('right', x + w, y, x + w, y + h);
-	edge('bottom', x, y + h, x + w, y + h);
-	edge('left', x, y, x, y + h);
 	if (edges.diagonalUp) paintEdge(page, edges.diagonalUp, x, y + h, x + w, y);
 	if (edges.diagonalDown) paintEdge(page, edges.diagonalDown, x, y, x + w, y + h);
 }
