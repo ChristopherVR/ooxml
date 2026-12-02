@@ -97,6 +97,11 @@ Additional round-trip and rendering tests cover the work removed from common edi
   editable tree, source ID scans, and successful checks of unchanged body blocks. Tests check
   parser and validation calls and compare warm save bytes with a fresh save.
   `src/core/docx/save-reproducible.test.ts` and `src/core/docx/load-work.test.ts`.
+- Word Print Layout keeps page shells across edits and reuses the contents of unchanged plain
+  pages. Loading a document drops the previous layout. Tests check shell reuse during edits,
+  reflow after font loading, and saved notes and tables after reopening.
+  `src/ui/src/docx/print-layout-view.test.ts`, `e2e/docx/editor-lifecycle.spec.ts`, and
+  `e2e/docx/table-keep-lines.spec.ts`.
 - The vector PDF writer reuses font and opacity resource IDs, shares text objects across
   adjoining runs, and formats coordinates without regular expressions. Tests check each run's
   position, paint color, and font after export.
@@ -115,6 +120,11 @@ Additional round-trip and rendering tests cover the work removed from common edi
   visible SVG when an edit changes a different page. A text-sizing test checks reads of an
   unrelated page during a real package rewrite.
   `src/core/visio/edit-text-size.test.ts` and `src/ui/src/visio/viewer-canvas.test.ts`.
+
+The PowerPoint browser build shares chunks with its editor entry points, and the SmartArt layout
+entry uses the shared built-in catalogue. Teams loads the Excel package when it needs to open a
+workbook. Visio's parse worker loads the edit engine on demand. The package and suite route budgets
+above cover these entry points.
 
 ## Timings
 
