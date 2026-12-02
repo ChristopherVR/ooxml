@@ -1,13 +1,11 @@
-import { XMLSerializer } from '@xmldom/xmldom';
 import type { TextRun } from './model';
-import { parseXml, type XmlDocument, type XmlElement } from './xml';
+import { buildXml, parseXml, type XmlDocument, type XmlElement } from './xml';
 
 const MATH_NAMESPACES = new Set([
 	'http://schemas.openxmlformats.org/officeDocument/2006/math',
 	'http://purl.oclc.org/ooxml/officeDocument/math',
 ]);
 const MATH_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/math';
-type SerializableNode = Parameters<InstanceType<typeof XMLSerializer>['serializeToString']>[0];
 
 export function isEquationElement(element: XmlElement): boolean {
 	return (
@@ -22,7 +20,7 @@ export function parseEquation(element: XmlElement): TextRun | undefined {
 	return {
 		text: '',
 		equation: {
-			omml: new XMLSerializer().serializeToString(element as unknown as SerializableNode),
+			omml: buildXml(element),
 			display: element.localName === 'oMathPara',
 		},
 	};

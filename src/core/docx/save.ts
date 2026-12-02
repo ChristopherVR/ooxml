@@ -24,7 +24,7 @@ import { writeBibliographyPart } from './bibliography-part';
 import { buildXml, parseXml, type XmlDocument } from './xml';
 import type { PackageContext } from './parse';
 import { applyModel } from './write';
-import { DocPrIdAllocator } from './docpr-ids';
+import { DocPrIdAllocator, readPackageDocPrIds } from './docpr-ids';
 import { assertValidDocumentModel } from './validate-model';
 import { applyCoreProperties } from './core-properties';
 import { applyPackageInformation } from './package-information-save';
@@ -165,7 +165,15 @@ export async function saveDocx(
 	bindSaveEnvironment(zip, env);
 	const sourceEntries = entryNames(zip);
 	const docPrIds = new DocPrIdAllocator();
-	await docPrIds.reserveFromPackage(zip);
+	if (binding) {
+		const ids = (binding.sourceDrawingIds ??= readPackageDocPrIds(zip));
+		try {
+			for (const id of await ids) docPrIds.reserve(id);
+		} catch (cause) {
+			if (binding.sourceDrawingIds === ids) delete binding.sourceDrawingIds;
+			throw cause;
+		}
+	}
 	if (!binding) {
 		zip.file(
 			'[Content_Types].xml',

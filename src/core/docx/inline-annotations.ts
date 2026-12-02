@@ -2,6 +2,7 @@
 // wrap; the run model keeps their text. When an edited paragraph is rebuilt, each wrapper is put
 // back around the same text if that text did not change, with its own properties. The markup
 // around text that changed is dropped, and a load warning says so.
+import { LiteElement } from '../xml/lite';
 import { isSdt } from './content-control';
 import { positionText } from './inline-marker-positions';
 import { isPositionMarker } from './inline-markers';
@@ -17,7 +18,9 @@ export interface AnnotationEdge {
 
 /** A zero-width stand-in for one end of `wrapper` while the paragraph is rebuilt. */
 export const annotationEdge = (wrapper: XmlElement): XmlElement =>
-	wrapper.ownerDocument!.createElementNS(WORD_NS, 'w:annotationEdge');
+	wrapper instanceof LiteElement
+		? new LiteElement('w:annotationEdge', 'annotationEdge', WORD_NS, 'w').asElement()
+		: wrapper.ownerDocument!.createElementNS(WORD_NS, 'w:annotationEdge');
 
 /** Markers and stand-ins, which a stand-in can be moved across without changing any text. */
 const zeroWidth = (node: XmlNode): boolean =>

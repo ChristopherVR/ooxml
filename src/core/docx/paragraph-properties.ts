@@ -1,6 +1,6 @@
 import { parsePercentageShading } from './percentage-shading';
 import type { Paragraph } from './model';
-import { first, getW, type XmlElement } from './xml';
+import { first, firstWordChildren, getW, type XmlElement } from './xml';
 import { parseTabStops } from './tab-stops';
 import { parseJustification } from './paragraph-alignment';
 import {
@@ -32,30 +32,33 @@ export type DirectParagraphProperties = Omit<
 >;
 const signedTwipValue = parseSignedTwips;
 const twipValue = parseTwips;
+const PARAGRAPH_TOGGLES = [...PAGINATION_KEYS, ...EAST_ASIAN_TYPOGRAPHY_KEYS] as const;
 
 /** Canonical direct properties shared by all stories and formatting restoration. */
 export function parseDirectParagraphProperties(
 	props: XmlElement | undefined,
 ): DirectParagraphProperties {
 	const paragraph: DirectParagraphProperties = {};
-	const bidi = onOffElement(first(props, 'bidi'));
+	if (!props) return paragraph;
+	const properties = firstWordChildren(props);
+	const bidi = onOffElement(properties.get('bidi'));
 	if (bidi !== undefined) paragraph.direction = bidi ? 'rtl' : 'ltr';
 	const { align, justification } = parseJustification(props);
 	if (align) paragraph.align = align;
 	if (justification) paragraph.justification = justification;
-	const style = getW(first(props, 'pStyle'), 'val');
+	const style = getW(properties.get('pStyle'), 'val');
 	if (style) paragraph.style = style;
-	const pageBreakBefore = onOffElement(first(props, 'pageBreakBefore'));
+	const pageBreakBefore = onOffElement(properties.get('pageBreakBefore'));
 	if (pageBreakBefore !== undefined) paragraph.pageBreakBefore = pageBreakBefore;
-	for (const key of [...PAGINATION_KEYS, ...EAST_ASIAN_TYPOGRAPHY_KEYS]) {
-		const value = onOffElement(first(props, key));
+	for (const key of PARAGRAPH_TOGGLES) {
+		const value = onOffElement(properties.get(key));
 		if (value !== undefined) paragraph[key] = value;
 	}
-	const suppressAutoHyphens = onOffElement(first(props, 'suppressAutoHyphens'));
+	const suppressAutoHyphens = onOffElement(properties.get('suppressAutoHyphens'));
 	if (suppressAutoHyphens !== undefined) paragraph.suppressAutoHyphens = suppressAutoHyphens;
-	const outline = parseOutlineLevel(first(props, 'outlineLvl'));
+	const outline = parseOutlineLevel(properties.get('outlineLvl'));
 	if (outline !== undefined) paragraph.outlineLevel = outline;
-	const frame = first(props, 'framePr');
+	const frame = properties.get('framePr');
 	const dropCap = getW(frame, 'dropCap');
 	if (dropCap === 'drop' || dropCap === 'margin') {
 		const lines = Number(getW(frame, 'lines') ?? 3);
@@ -70,16 +73,16 @@ export function parseDirectParagraphProperties(
 		const parsedFrame = parseFrameProperties(frame);
 		if (parsedFrame) paragraph.frame = parsedFrame;
 	}
-	const borders = parseParagraphBorders(first(props, 'pBdr'));
+	const borders = parseParagraphBorders(properties.get('pBdr'));
 	if (borders) paragraph.borders = borders;
-	const shadingElement = first(props, 'shd');
+	const shadingElement = properties.get('shd');
 	const shading = parseShadingFill(shadingElement);
 	const pattern = parsePercentageShading(shadingElement);
 	if (pattern) paragraph.percentageShading = pattern;
 	if (shading) paragraph.shadingFill = shading;
-	const tabStops = parseTabStops(first(props, 'tabs'));
+	const tabStops = parseTabStops(properties.get('tabs'));
 	if (tabStops.length) paragraph.tabStops = tabStops;
-	const spacing = first(props, 'spacing');
+	const spacing = properties.get('spacing');
 	const before = twipValue(getW(spacing, 'before'));
 	const after = twipValue(getW(spacing, 'after'));
 	const line = signedTwipValue(getW(spacing, 'line'));
@@ -95,7 +98,7 @@ export function parseDirectParagraphProperties(
 	const rule = getW(spacing, 'lineRule');
 	if (rule === 'auto' || rule === 'exact' || rule === 'atLeast') paragraph.lineSpacingRule = rule;
 	else if (line !== undefined) paragraph.lineSpacingRule = 'auto';
-	const indent = first(props, 'ind');
+	const indent = properties.get('ind');
 	const indentLeft = signedTwipValue(getW(indent, 'left'));
 	const indentRight = signedTwipValue(getW(indent, 'right'));
 	const indentStart = signedTwipValue(getW(indent, 'start'));
@@ -108,7 +111,7 @@ export function parseDirectParagraphProperties(
 	if (indentEnd !== undefined) paragraph.indentEndTwips = indentEnd;
 	if (firstLine !== undefined) paragraph.firstLineTwips = firstLine;
 	if (hanging !== undefined) paragraph.hangingTwips = hanging;
-	const numPr = first(props, 'numPr');
+	const numPr = properties.get('numPr');
 	const numId = parseInteger(getW(first(numPr, 'numId'), 'val'));
 	if (numPr && numId !== undefined && numId >= 0)
 		paragraph.numbering = {

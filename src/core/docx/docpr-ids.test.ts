@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { createDocument, loadDocx, saveDocx, type DocumentModel, type Paragraph } from './index';
-import { DocPrIdAllocator } from './docpr-ids';
+import { DocPrIdAllocator, readPackageDocPrIds } from './docpr-ids';
 
 const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 const picture = (name: string) => ({
@@ -23,9 +23,12 @@ const part = async (bytes: Uint8Array, name: string) =>
 	(await JSZip.loadAsync(bytes)).file(name)!.async('string');
 
 describe('package-level docPr ids', () => {
-	it('allocates past ids reserved from any source', () => {
+	it('allocates past ids reserved from any source', async () => {
+		const zip = new JSZip();
+		zip.file('word/document.xml', '<wp:docPr id="4" name="a"/>');
+		zip.file('word/header1.xml', '<wp:docPr descr="x" id="9"/>');
 		const allocator = new DocPrIdAllocator();
-		allocator.reserveFromXml('<wp:docPr id="4" name="a"/><wp:docPr descr="x" id="9"/>');
+		for (const id of await readPackageDocPrIds(zip)) allocator.reserve(id);
 		expect(allocator.next()).toBe('10');
 		expect(allocator.next()).toBe('11');
 	});

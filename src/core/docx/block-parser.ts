@@ -290,11 +290,14 @@ function parseTable(node: XmlElement, id: string, fields?: FieldResultMetadata):
  * Parses every `w:p`/`w:tbl` direct child of a container (the document body, a header/footer
  * part's root, or a footnote/endnote element) into blocks, reusing one paragraph/table parser
  * everywhere. `idPrefix` namespaces ids so header/footer/note blocks never collide with the body.
+ * A caller that already scanned the story can pass `false` for `hasComplexFields` to skip its
+ * field-result scan.
  */
 export function parseBlocksFromContainer(
 	container: XmlElement,
 	idPrefix = '',
 	context?: DrawingContext,
+	hasComplexFields = true,
 ): Block[] {
 	const previous = activeContext;
 	const previousComments = openComments;
@@ -303,7 +306,8 @@ export function parseBlocksFromContainer(
 	openComments = [];
 	openMoves = { moveFrom: [], moveTo: [] };
 	try {
-		return parseContainer(container, idPrefix);
+		const fields = hasComplexFields ? storyFieldResults(container) : undefined;
+		return parseContainer(container, idPrefix, fields);
 	} finally {
 		activeContext = previous;
 		openComments = previousComments;
@@ -311,9 +315,12 @@ export function parseBlocksFromContainer(
 	}
 }
 
-function parseContainer(container: XmlElement, idPrefix: string): Block[] {
+function parseContainer(
+	container: XmlElement,
+	idPrefix: string,
+	fields: FieldResultMetadata | undefined,
+): Block[] {
 	const blocks: Block[] = [];
-	const fields = storyFieldResults(container);
 	let index = 0;
 	for (const { element: node, control, outer } of flatBlocks(container)) {
 		const block = named(node, 'p')

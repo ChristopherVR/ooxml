@@ -35,18 +35,6 @@ export class DocPrIdAllocator {
 		}
 	}
 
-	/** Reserves every `docPr` id found in serialized XML. */
-	reserveFromXml(xml: string): void {
-		for (const match of xml.matchAll(DOC_PR_ID)) this.reserve(Number(match[1]));
-		for (const match of xml.matchAll(OLE_SHAPE_ID)) this.reserve(Number(match[1]) - 1024);
-	}
-
-	/** Reserves the ids of every XML part in a package (document, headers, footers, notes...). */
-	async reserveFromPackage(zip: JSZip): Promise<void> {
-		for (const file of zip.file(/^word\/[^/]+\.xml$/))
-			this.reserveFromXml(await file.async('string'));
-	}
-
 	next(preferred?: string): string {
 		const id = preferred && /^\d+$/.test(preferred) ? Number(preferred) : NaN;
 		if (Number.isInteger(id) && id <= 0xffffffff && !this.used.has(id)) {
@@ -57,4 +45,15 @@ export class DocPrIdAllocator {
 		this.reserve(next);
 		return String(next);
 	}
+}
+
+/** The source identifiers from every story part in the package. */
+export async function readPackageDocPrIds(zip: JSZip): Promise<ReadonlySet<number>> {
+	const ids = new Set<number>();
+	for (const file of zip.file(/^word\/[^/]+\.xml$/)) {
+		const xml = await file.async('string');
+		for (const match of xml.matchAll(DOC_PR_ID)) ids.add(Number(match[1]));
+		for (const match of xml.matchAll(OLE_SHAPE_ID)) ids.add(Number(match[1]) - 1024);
+	}
+	return ids;
 }
