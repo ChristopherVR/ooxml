@@ -27,6 +27,19 @@ it('extends the implicit print range for painted blanks and formulas', () => {
 	expect(printRange(wb, 0)).toEqual(parseRange('A1:AO1'));
 });
 
+it('keeps the leading pages before a distant cell in an implicit print area', () => {
+	const wb = createWorkbook();
+	const edit = createEditSession(wb);
+	edit.setCellValue(0, 0, 25, 'Z1');
+	expect(printRange(wb, 0)).toEqual(parseRange('A1:Z1'));
+	const pages = paginateWorksheet(wb, 0).pages;
+	expect(pages).toHaveLength(3);
+	expect(pages.at(-1)?.columns).toContain(25);
+
+	edit.setPageSetup(0, { printArea: parseRange('Z1')! });
+	expect(paginateWorksheet(wb, 0).pages).toHaveLength(1);
+});
+
 it('paginates manual row/column breaks in native down-then-over and over-then-down order', async () => {
 	const { wb, edit } = setup();
 	edit.setPageBreak(0, 'row', 5);

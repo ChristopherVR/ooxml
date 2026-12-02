@@ -71,6 +71,8 @@ export interface FormControlObject {
 	/** Part name of the `formControlPr`, when the sheet references one. */
 	partName?: string;
 	caption?: string;
+	/** Whether Excel's Print Object setting excludes the control from printed pages. */
+	printObject?: false;
 	/** `fmlaLink`, as written (`$C$1`, `Sheet1!$C$1`). */
 	linkedCell?: string;
 	/** `fmlaRange`: the list of a drop-down or list box. */

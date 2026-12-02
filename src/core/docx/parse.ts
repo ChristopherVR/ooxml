@@ -137,8 +137,8 @@ export async function readPackage(
 	// Verify the original OPC bytes before remapping any Strict XML.
 	const signatures = await readSignatures(zip);
 	if (strict) {
-		const { mapStrictDocxParts } = await import('./strict-package');
-		await mapStrictDocxParts(zip, mainPart, 'read');
+		const { mapStrictPackageParts } = await import('../opc/strict-markup');
+		await mapStrictPackageParts(zip, mainPart, 'read');
 		sourceXml = await zip.file(mainPart)!.async('string');
 		document = parseXml(sourceXml);
 	}

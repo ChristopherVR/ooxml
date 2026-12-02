@@ -1,6 +1,7 @@
 import { pendingXPath } from '#xpath-runtime';
 import { RELATIONSHIP_TYPES } from '../../opc/index';
 import { DIGITAL_SIGNATURE_ORIGIN_REL_TYPE, isSignaturePart } from '../../opc/signature/index';
+import { mapStrictPackageParts } from '../../opc/strict-markup';
 import type { Workbook } from '../model';
 import { inkPartOwners } from './ink';
 import { parsePersons } from '../read/comments';
@@ -70,6 +71,7 @@ export async function saveXlsx(workbook: Workbook): Promise<Uint8Array> {
 	}
 	const sourceBook = source?.workbookPart();
 	const bookPart = sourceBook ?? 'xl/workbook.xml';
+	const strict = source?.strict ?? false;
 	const reserved = new Set(source?.parts.keys() ?? []);
 	const sourcePart = (type: string) =>
 		source && sourceBook ? source.targetOfType(sourceBook, type) : undefined;
@@ -204,7 +206,14 @@ export async function saveXlsx(workbook: Workbook): Promise<Uint8Array> {
 	writer.add(
 		bookPart,
 		ctx.slicers.patchWorkbook(
-			workbookXml(workbook, sheetRefs, Math.max(0, activeTab), sourceXml, ctx.pivots.cachesXml),
+			workbookXml(
+				workbook,
+				sheetRefs,
+				Math.max(0, activeTab),
+				sourceXml,
+				ctx.pivots.cachesXml,
+				strict,
+			),
 			rels,
 		),
 		keptVba ? CONTENT_TYPES.workbookMacro : CONTENT_TYPES.workbook,
@@ -233,5 +242,6 @@ export async function saveXlsx(workbook: Workbook): Promise<Uint8Array> {
 	writer.rels('', root);
 	// Carried parts (pivot caches, chartsheet charts) follow sheet renames and deletions.
 	patchCarriedParts(writer, workbookRefEdits(workbook, source));
+	if (strict) writer.finish((zip) => mapStrictPackageParts(zip, bookPart, 'write'));
 	return writer.build();
 }

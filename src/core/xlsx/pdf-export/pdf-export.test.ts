@@ -171,3 +171,35 @@ it('uses a drawing as a printable range and keeps a column chart selectable', as
 	expect(page.spans.map((span) => span.text).join(' ')).toContain('Quarterly sales');
 	expect(page.images).toEqual([]);
 });
+
+it('prints a worksheet with only form controls and respects Print Object', async () => {
+	const workbook = createWorkbook();
+	const anchor = {
+		from: { row: 1, col: 0, colOffset: 0, rowOffset: 0 },
+		ext: { cx: 1524000, cy: 285750 },
+	};
+	workbook.sheets[0]!.drawings.push(
+		{
+			kind: 'formControl',
+			controlType: 'checkbox',
+			shapeId: 1,
+			anchor,
+			caption: 'Include tax',
+			sourceXml: '',
+		},
+		{
+			kind: 'formControl',
+			controlType: 'button',
+			shapeId: 2,
+			anchor: { ...anchor, from: { ...anchor.from, col: 30 } },
+			caption: 'Screen only',
+			printObject: false,
+			sourceXml: '',
+		},
+	);
+	const { bytes, report } = await exportXlsxPdf(workbook);
+	expect(report.pages).toBe(1);
+	expect(report.omitted).toEqual([]);
+	const page = await (await openPdf(bytes)).page(0);
+	expect(page.spans.map(({ text }) => text)).toEqual(['Include tax']);
+});

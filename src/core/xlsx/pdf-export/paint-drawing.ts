@@ -13,7 +13,10 @@ import {
 import {
 	anchorToPixelBox,
 	chartView,
+	controlListItems,
+	controlStateIn,
 	createRefEvaluator,
+	formControlSvg,
 	renderChartSvg,
 	shapeSvg,
 	type CalcEngine,
@@ -21,6 +24,7 @@ import {
 	type PixelBox,
 	type Workbook,
 } from '..';
+import { isFormControl } from '../read/form-control';
 
 export interface WorksheetDrawing {
 	box: PixelBox;
@@ -40,9 +44,11 @@ export async function prepareDrawings(
 	const sheet = workbook.sheets[sheetIndex]!;
 	const refs = createRefEvaluator(workbook, calc, { sheet: sheetIndex });
 	const results: WorksheetDrawing[] = [];
+	const controls = sheet.drawings.filter(isFormControl);
 	for (const drawing of sheet.drawings) {
 		if ('hidden' in drawing && drawing.hidden) continue;
 		if (drawing.kind === 'unsupported' && drawing.shape?.hidden) continue;
+		if (drawing.kind === 'formControl' && drawing.printObject === false) continue;
 		const box = anchorToPixelBox(sheet, drawing.anchor, metrics);
 		if (!(box.w > 0 && box.h > 0) || !Number.isFinite(box.x + box.y + box.w + box.h)) continue;
 		if (drawing.kind === 'image') {
@@ -91,13 +97,19 @@ export async function prepareDrawings(
 					? drawing.chartEx
 					: undefined;
 		const shape = drawing.kind === 'unsupported' ? drawing.shape : undefined;
-		if (chart || shape) {
+		if (chart || shape || drawing.kind === 'formControl') {
 			const view = chart && chartView(workbook, sheetIndex, chart, refs);
-			const markup = view?.supported
-				? renderChartSvg(view, box.w, box.h)
-				: shape && shapeSvg(shape, box.w, box.h, { theme: workbook.theme });
+			let markup: string | undefined;
+			if (view?.supported) markup = renderChartSvg(view, box.w, box.h);
+			else if (shape) markup = shapeSvg(shape, box.w, box.h, { theme: workbook.theme });
+			else if (drawing.kind === 'formControl') {
+				const { state } = controlStateIn(workbook, sheetIndex, controls, drawing);
+				markup = formControlSvg(drawing, state, box.w, box.h, {
+					items: controlListItems(workbook, sheetIndex, drawing),
+				});
+			}
 			const svg = markup && (await parseSvgMarkup(markup));
-			const kind = chart ? 'chart' : 'shape';
+			const kind = chart ? 'chart' : drawing.kind === 'formControl' ? 'formControl' : 'shape';
 			if (!svg) {
 				omit(kind, 'The worksheet drawing could not be rendered.');
 				continue;

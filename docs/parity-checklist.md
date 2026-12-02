@@ -240,16 +240,23 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       and native PDF output across Excel and Calc fixtures. It caught an unset print scale that
       blocked export, hidden shapes that extended pagination and blank font-formatted cells that
       added empty print pages.
+- [x] **P2** Implicit print areas start at A1. Excel prints two pages for content at A60 and three
+      for content at Z1, including the leading blank pages. An explicit print area starts at
+      the selected range.
+- [x] **P2** PDF export paints supported worksheet form controls using their linked values.
+      The corpus checkbox and option button print with selectable captions. A control whose
+      Print Object setting is off stays off the page.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
-      pictures, form controls, some cell decorations and some drawing effects. Excel printer-dependent
+      pictures, some cell decorations and some drawing effects. Excel printer-dependent
       pagination and right-to-left layout still need parity tests.
 
 ### File format and preservation
 
-- [ ] **P1** The Calc corpus workbook `universal-content-strict.xlsx` opens in Excel and Calc. The
-      shared XLSX reader rejects its Strict SpreadsheetML markup before loading the worksheets.
-- [ ] **P2** Calc prints four pages from `pivottable_tabular_mode.xlsx` and three after a core
-      load and save. The worksheet and cell comparison reports no differences for this case.
+- [x] **P1** The shared XLSX reader and streaming row reader handle Strict SpreadsheetML namespaces.
+      Saves retain the Strict namespaces and use the legacy VML relationship Excel expects.
+      Excel and Calc reopen the saved `universal-content-strict.xlsx` corpus workbook.
+- [x] **P2** Explicitly formatted blank cells survive a save when their format maps to the default
+      style. Calc retains the four-page print layout of `pivottable_tabular_mode.xlsx`.
 - [ ] **P2** Linked pictures (`a:blip r:link` to a web address) are not drawn: Excel downloads
       them on open, the Excel packages never do
       ([powerpoint-external-content.md](powerpoint-external-content.md), observed 2026-11-19).

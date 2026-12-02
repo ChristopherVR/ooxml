@@ -53,7 +53,60 @@ async function streamed(bytes: Uint8Array) {
 	return values;
 }
 
+it.each(['', ' xmlns:aux="urn:example"'])(
+	'preserves explicitly formatted blank cells on save with row attributes %j',
+	async (extra) => {
+		const bytes = await file(SHEET, (xml) =>
+			xml.replace(
+				'</sheetData>',
+				`<row r="2"${extra}><c r="F2" s="0"/><c r="G2"/></row></sheetData>`,
+			),
+		);
+		const workbook = await loadXlsx(bytes);
+		expect(workbook.sheets[0]!.rows.get(1)?.get(5)).toEqual({ value: null, styleId: 0 });
+		expect(workbook.sheets[0]!.rows.get(1)?.has(6)).toBe(false);
+		expect(await streamed(bytes)).toEqual(['kept']);
+		const saved = unzipSync(await saveXlsx(workbook));
+		expect(strFromU8(saved[SHEET]!)).toContain('<c r="F2" s="0"/>');
+	},
+);
+
 describe('root namespaces are read as the DOM parser reads them', () => {
+	it('reads and edits Strict workbooks without converting their package namespaces', async () => {
+		const strict = 'http://purl.oclc.org/ooxml/spreadsheetml/main';
+		const rels = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+		const strictRels = 'http://purl.oclc.org/ooxml/officeDocument/relationships';
+		const parts = { ...(await saved()) };
+		for (const [name, bytes] of Object.entries(parts)) {
+			parts[name] = strToU8(strFromU8(bytes).replaceAll(NS, strict).replaceAll(rels, strictRels));
+		}
+		parts[SST] = strToU8(strFromU8(parts[SST]!).replace('>kept<', `>${NS}<`));
+		const bytes = zipSync(parts);
+		const workbook = await loadXlsx(bytes);
+		expect(workbook.sheets[0]!.rows.get(0)?.get(0)?.value).toBe(NS);
+		expect(await streamed(bytes)).toEqual([NS]);
+
+		putCell(workbook.sheets[0]!, 0, 1, { value: 6, formula: '2*3' });
+		workbook.sheets[0]!.comments.push({
+			address: { row: 0, col: 0 },
+			author: 'Author',
+			text: 'Note retained',
+		});
+		const edited = await saveXlsx(workbook);
+		const output = unzipSync(edited);
+		expect(strFromU8(output['xl/workbook.xml']!)).toContain(`xmlns="${strict}"`);
+		expect(strFromU8(output['xl/workbook.xml']!)).toContain('conformance="strict"');
+		expect(strFromU8(output['_rels/.rels']!)).toContain(`Type="${strictRels}/officeDocument"`);
+		expect(strFromU8(output[SHEET]!)).toContain(`xmlns="${strict}"`);
+		expect(strFromU8(output['xl/worksheets/_rels/sheet1.xml.rels']!)).toContain(
+			`Type="${rels}/vmlDrawing"`,
+		);
+		const reopened = await loadXlsx(edited);
+		expect(reopened.sheets[0]!.comments[0]?.text).toBe('Note retained');
+		expect(reopened.sheets[0]!.rows.get(0)?.get(0)?.value).toBe(NS);
+		expect(reopened.sheets[0]!.rows.get(0)?.get(1)).toMatchObject({ value: 6, formula: '2*3' });
+	});
+
 	it.each([
 		['a character reference in the default namespace', `xmlns="${ESCAPED}"`],
 		['a value that looks like a declaration', `xmlns="${NS}" a=" xmlns='urn:x'"`],

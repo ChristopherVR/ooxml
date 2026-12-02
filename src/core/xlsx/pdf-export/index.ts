@@ -114,15 +114,15 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 			)
 		) {
 			const used = printRange(workbook, index);
-			const start = { row: used?.start.row ?? Infinity, col: used?.start.col ?? Infinity };
 			const end = { row: used?.end.row ?? 0, col: used?.end.col ?? 0 };
 			for (const { box } of drawings) {
-				start.row = Math.min(start.row, metrics.rowAt(Math.max(0, box.y)));
-				start.col = Math.min(start.col, metrics.colAt(Math.max(0, box.x)));
 				end.row = Math.max(end.row, metrics.rowAt(Math.max(0, box.y + box.h - 0.01)));
 				end.col = Math.max(end.col, metrics.colAt(Math.max(0, box.x + box.w - 0.01)));
 			}
-			const projected = { ...sheet, pageSetup: { ...sheet.pageSetup, printArea: { start, end } } };
+			const projected = {
+				...sheet,
+				pageSetup: { ...sheet.pageSetup, printArea: { start: { row: 0, col: 0 }, end } },
+			};
 			printWorkbook = {
 				...workbook,
 				sheets: workbook.sheets.map((candidate, i) => (i === index ? projected : candidate)),

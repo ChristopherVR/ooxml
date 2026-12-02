@@ -84,7 +84,8 @@ export function workbookXml(
 	sheets: readonly SheetRef[],
 	activeTab: number,
 	sourceXml: string | undefined,
-	pivotCachesXml?: string,
+	pivotCachesXml: string | undefined,
+	strict: boolean,
 ): string {
 	const kept = new Map<string, XmlElement>();
 	if (sourceXml) {
@@ -101,7 +102,8 @@ export function workbookXml(
 				kept.has(name) ? inlineFragment(selfContainedXml(kept.get(name) as XmlElement)) : '',
 			)
 			.join('');
-	let out = `${XML_HEADER}<workbook xmlns="${NS.x}" xmlns:r="${NS.r}">`;
+	const conformance = strict ? ' conformance="strict"' : '';
+	let out = `${XML_HEADER}<workbook xmlns="${NS.x}" xmlns:r="${NS.r}"${conformance}>`;
 	out +=
 		raw(KEPT_BEFORE_SHEETS) ||
 		'<fileVersion appName="xl" lastEdited="7" lowestEdited="7" rupBuild="27328"/>';

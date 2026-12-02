@@ -17,7 +17,7 @@ export interface PageBreakPage {
 }
 
 export interface PageBreakPreview {
-	/** The print area, or the used range when none is set. */
+	/** The print area, or A1 through the printable content when none is set. */
 	area: CellRange | undefined;
 	pages: PageBreakPage[];
 	lines: PageBreakLine[];

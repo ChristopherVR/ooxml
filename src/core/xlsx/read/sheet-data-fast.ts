@@ -453,7 +453,7 @@ export function readSheetDataFast(xmlSlice: string, ctx: CellContext, sheet: Wor
 
 			colIndex = hasRef ? cellCol : colIndex + 1;
 			const row = hasRef ? cellRow : rowIndex;
-			const styleId = cellStyleIdx >= 0 ? (xfMap[cellStyleIdx] ?? 0) : 0;
+			const styleId = cellStyleIdx >= 0 ? xfMap[cellStyleIdx] : undefined;
 
 			// Child slots of <c>
 			let hasV = false;
@@ -776,7 +776,10 @@ export function readSheetDataFast(xmlSlice: string, ctx: CellContext, sheet: Wor
 				delete cell.legacyFormula;
 				delete cell.dynamicArray;
 			}
-			if (cell.value === null && !cell.formula && !cell.styleId) continue;
+			if (cell.value === null && !cell.formula) {
+				if (styleId === undefined) continue;
+				cell.styleId = styleId;
+			}
 
 			if (row !== rowIndex) {
 				let other = sheet.rows.get(row);

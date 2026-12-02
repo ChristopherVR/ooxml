@@ -7,6 +7,7 @@
 // or anything else the light reader declines is parsed whole, as before, so the result is the same
 // either way. The strings of the shared strings part are read the same way (`rootChildren`).
 import { liteChildElements, type LiteNamespaces, type XmlElement } from '../../xml/index';
+import { normalizeNamespaceUri } from '../../xml/strict-namespace-map';
 
 export interface SplitSheetData {
 	/** The part with `<sheetData>` emptied, for the DOM parser. */
@@ -40,7 +41,10 @@ const OPEN_G = /<((?:[A-Za-z_][\w.-]*:)?)sheetData(?=[\s/>])/g;
  * The namespaces declared on the root element, or undefined when it cannot be read the way the DOM
  * parser reads it.
  */
-function rootNamespaces(xml: string): LiteNamespaces | undefined {
+function rootNamespaces(
+	xml: string,
+	namespaceUri: (uri: string) => string = (uri) => uri,
+): LiteNamespaces | undefined {
 	const root = ROOT.exec(xml.slice(0, 8192));
 	if (!root) return undefined;
 	// No prototype: a prefix is read from the file, and `constructor` must not look declared.
@@ -63,8 +67,8 @@ function rootNamespaces(xml: string): LiteNamespaces | undefined {
 		if (names.has(name)) return undefined;
 		names.add(name);
 		const value = match[2] ?? match[3] ?? '';
-		if (name === 'xmlns') out[''] = value;
-		else if (name.startsWith('xmlns:')) out[name.slice(6)] = value;
+		if (name === 'xmlns') out[''] = namespaceUri(value);
+		else if (name.startsWith('xmlns:')) out[name.slice(6)] = namespaceUri(value);
 		at = ROOT_ATTRIBUTE.lastIndex;
 	}
 	return at === attributes.length ? out : undefined;
@@ -139,8 +143,11 @@ export interface SheetDataStart {
 }
 
 /** The `<sheetData>` start tag in `plain` (comments blanked), or undefined when it cannot be read. */
-function findSheetData(plain: string): SheetDataStart | undefined {
-	const namespaces = rootNamespaces(plain);
+function findSheetData(
+	plain: string,
+	namespaceUri?: (uri: string) => string,
+): SheetDataStart | undefined {
+	const namespaces = rootNamespaces(plain, namespaceUri);
 	const open = OPEN.exec(plain);
 	if (!namespaces || !open) return undefined;
 	const prefix = (open[1] ?? '').slice(0, -1);
@@ -163,7 +170,7 @@ export function sheetDataStart(head: string): SheetDataStart | false | undefined
 	if (plain === undefined) return undefined;
 	const open = OPEN.exec(plain);
 	if (!open || plain.indexOf('>', open.index) < 0) return undefined;
-	return findSheetData(plain) ?? false;
+	return findSheetData(plain, normalizeNamespaceUri) ?? false;
 }
 
 /** Splits the cell data from a worksheet part, or undefined when the whole part must be parsed. */

@@ -155,10 +155,10 @@ export async function saveDocx(
 	}
 	if (binding?.mainPart) bindMainDocumentPart(zip, binding.mainPart);
 	const mainPart = mainDocumentPart(zip);
-	const mapStrictDocxParts = binding?.strict
-		? (await import('./strict-package')).mapStrictDocxParts
+	const mapStrictPackageParts = binding?.strict
+		? (await import('../opc/strict-markup')).mapStrictPackageParts
 		: undefined;
-	await mapStrictDocxParts?.(zip, mainPart, 'read');
+	await mapStrictPackageParts?.(zip, mainPart, 'read');
 	// The clock and id source every writer of this save reads (`saveEnvironmentOf(zip)`).
 	const minorFont = model.theme?.fonts.minor.latin;
 	const env = { ...saveEnvironment(options), ...(minorFont && { minorFont }) };
@@ -302,7 +302,7 @@ export async function saveDocx(
 			env.now,
 		);
 	if (binding) await stripPackageSignatures(zip);
-	await mapStrictDocxParts?.(zip, mainPart, 'write');
+	await mapStrictPackageParts?.(zip, mainPart, 'write');
 	dropAddedFolders(zip, sourceEntries);
 	keepCompressedMedia(zip);
 	dateZipEntries(zip, env.zipDate);

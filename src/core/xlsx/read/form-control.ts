@@ -6,7 +6,7 @@ import { NS, elements, first, parseXml, relAttr, type XmlElement } from '../../x
 import type { DrawingAnchor, DrawingObject, FormControlObject, Worksheet } from '../model';
 import type { FormControlType } from '../model-shapes';
 import type { SourceIndex } from './package';
-import { att, selfContainedXml } from './xml-util';
+import { att, boolAttr, selfContainedXml, xFirst } from './xml-util';
 
 const TYPES: Record<string, FormControlType> = {
 	checkbox: 'checkbox',
@@ -97,12 +97,20 @@ const entities: Record<string, string> = {
 	nbsp: ' ',
 };
 
-/** The caption of the VML shape `_x0000_s<id>`: the text of its `v:textbox`. */
-export function vmlCaption(vml: string, shapeId: number): string | undefined {
+function vmlShape(vml: string, shapeId: number): string | undefined {
 	const start = vml.indexOf(`id="_x0000_s${shapeId}"`);
 	if (start < 0) return undefined;
 	const end = vml.indexOf('</v:shape>', start);
-	const shape = vml.slice(start, end < 0 ? undefined : end);
+	return vml.slice(start, end < 0 ? undefined : end);
+}
+
+/** The caption of the VML shape `_x0000_s<id>`: the text of its `v:textbox`. */
+export function vmlCaption(vml: string, shapeId: number): string | undefined {
+	const shape = vmlShape(vml, shapeId);
+	return shape === undefined ? undefined : captionInShape(shape);
+}
+
+function captionInShape(shape: string): string | undefined {
 	const box = /<v:textbox[^>]*>([\s\S]*?)<\/v:textbox>/.exec(shape)?.[1];
 	if (!box) return undefined;
 	let stripped = box.replace(/<br\s*\/?>/gi, '\n');
@@ -144,11 +152,13 @@ export function attachFormControls(
 	if (!controls.length) return;
 	const rels = source.rels(sheetPart);
 	const parts = new Map<number, string>();
+	const keepOffPaper = new Set<number>();
 	for (const control of Array.from(root.getElementsByTagNameNS(NS.x, 'control'))) {
 		const shapeId = Number(att(control, 'shapeId'));
 		const rel = rels.get(relAttr(control, 'id') ?? '');
 		const target = rel ? source.target(sheetPart, rel) : undefined;
 		if (target) parts.set(shapeId, target);
+		if (boolAttr(xFirst(control, 'controlPr'), 'print') === false) keepOffPaper.add(shapeId);
 	}
 	const vmlRel = legacyDrawing ? rels.get(relAttr(legacyDrawing, 'id') ?? '') : undefined;
 	const vmlPart = vmlRel ? source.target(sheetPart, vmlRel) : undefined;
@@ -164,8 +174,14 @@ export function attachFormControls(
 				control.controlType = 'other';
 			}
 		}
-		const caption = vml ? vmlCaption(vml, control.shapeId) : undefined;
+		const shape = vml ? vmlShape(vml, control.shapeId) : undefined;
+		const caption = shape === undefined ? undefined : captionInShape(shape);
 		if (caption) control.caption = caption;
+		if (
+			keepOffPaper.has(control.shapeId) ||
+			(shape && /<x:PrintObject\b[^>]*>\s*(?:false|0)\s*<\/x:PrintObject\s*>/i.test(shape))
+		)
+			control.printObject = false;
 	}
 }
 

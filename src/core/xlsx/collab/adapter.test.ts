@@ -3,12 +3,13 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { formatAddress, formatRange } from '../address';
-import { forEachCell } from '../cells';
+import { forEachCell, getCell, putCell } from '../cells';
 import { isSpilledCell } from '../formula/spill';
 import type { Workbook } from '../model';
 import { loadXlsx } from '../read/index';
 import { styleAt, styleKey } from '../styles';
 import { createWorkbook } from '../workbook';
+import { saveXlsx } from '../write/index';
 import { readSharedWorkbook, writeSharedWorkbook, xlsxDocumentAdapter } from './adapter';
 import { sharedWorkbook } from './schema';
 
@@ -57,6 +58,18 @@ function modelled(workbook: Workbook) {
 }
 
 describe('xlsxDocumentAdapter', () => {
+	it('preserves an explicitly formatted blank in the default style through a peer save', async () => {
+		const workbook = createWorkbook();
+		putCell(workbook.sheets[0]!, 1, 5, { value: null, styleId: 0 });
+		const doc = new Y.Doc();
+		writeSharedWorkbook(doc, workbook);
+		const peer = new Y.Doc();
+		Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc));
+		const reopened = await loadXlsx(await saveXlsx(readSharedWorkbook(peer)));
+		expect(getCell(reopened.sheets[0]!, 1, 5)).toEqual({ value: null, styleId: 0 });
+		expect(getCell(reopened.sheets[0]!, 1, 6)).toBeUndefined();
+	});
+
 	it.each(FIXTURES)('round-trips the modelled subset of %s', async (file) => {
 		const workbook = await loadXlsx(new Uint8Array(readFileSync(path.join(DIR, file))));
 		const doc = new Y.Doc();

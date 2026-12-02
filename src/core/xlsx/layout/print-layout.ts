@@ -44,17 +44,14 @@ export interface PrintLayout {
 	warnings: string[];
 }
 
-/** Single rectangular print area, else the stored range through the last printable cell or merge. */
+/** The explicit print area, or A1 through the last printable cell or anchored merge. */
 export function printRange(workbook: Workbook, sheetIndex: number): CellRange | undefined {
 	const sheet = workbook.sheets[sheetIndex];
 	if (!sheet) return undefined;
 	if (sheet.pageSetup?.printArea) return normalizeRange(sheet.pageSetup.printArea);
-	const start = { row: Infinity, col: Infinity };
 	const end = { row: -1, col: -1 };
 	for (const [row, cells] of sheet.rows) {
 		for (const [col, cell] of cells) {
-			start.row = Math.min(row, start.row);
-			start.col = Math.min(col, start.col);
 			if (cell.value === null && cell.formula === undefined) {
 				const { fill, border } = styleAt(workbook, cell.styleId);
 				const hasFill = fill && (fill.type === 'gradient' || fill.pattern !== 'none');
@@ -73,16 +70,11 @@ export function printRange(workbook: Workbook, sheetIndex: number): CellRange | 
 	}
 	if (end.row < 0) return undefined;
 	for (const merge of sheet.merges)
-		if (
-			merge.start.row <= end.row &&
-			merge.start.col <= end.col &&
-			merge.start.row >= start.row &&
-			merge.start.col >= start.col
-		) {
+		if (merge.start.row <= end.row && merge.start.col <= end.col) {
 			end.row = Math.max(end.row, merge.end.row);
 			end.col = Math.max(end.col, merge.end.col);
 		}
-	return { start, end };
+	return { start: { row: 0, col: 0 }, end };
 }
 
 function chunks(

@@ -109,7 +109,8 @@ function cellXml(
 	const forced = hasFormulas ? ctx.formulas?.get(key) : undefined;
 	const cell: Cell = forced ? { ...source, formula: forced } : source;
 	const r = `${colLabel(col)}${rowNum}`;
-	const s = styleAttr(ctx, cell.styleId);
+	// Explicitly formatted blanks still contribute to the saved used range, even at style zero.
+	const s = cell.value === null && cell.styleId === 0 ? 0 : styleAttr(ctx, cell.styleId);
 	if (hasHeaders) {
 		const header = ctx.headerText.get(key);
 		if (header !== undefined)

@@ -16,6 +16,8 @@ import {
 	openZip,
 } from '../../opc/index';
 import { chartPointBudget } from '../../chart/point-limit';
+import { normalizeStrictMarkup } from '../../opc/strict-markup';
+import { parseXml } from '../../xml/index';
 import {
 	type XlsxLoadLimits,
 	isWorkbookTooLargeError,
@@ -48,6 +50,8 @@ export const CONTENT_TYPES = {
 	printerSettings: 'application/vnd.openxmlformats-officedocument.spreadsheetml.printerSettings',
 	sheetMetadata: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml',
 } as const;
+
+const STRICT_SPREADSHEET_NS = 'http://purl.oclc.org/ooxml/spreadsheetml/main';
 
 /** The loaded package with cached relationship and content-type lookups. */
 export class SourceIndex {
@@ -82,14 +86,31 @@ export class SourceIndex {
 		return this.parts.get(this.actual(partName));
 	}
 
-	/** A part decoded as UTF-8 text (BOM stripped), or `undefined` when absent. */
+	private decode(partName: string): string | undefined {
+		const bytes = this.bytes(partName);
+		if (!bytes) return undefined;
+		const text = this.decoder.decode(bytes);
+		return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+	}
+
+	/** The Strict conformance of the main part, before its reader-facing namespace mapping. */
+	get strict(): boolean {
+		const part = this.workbookPart();
+		const xml = part && this.decode(part);
+		return (
+			!!xml?.includes(STRICT_SPREADSHEET_NS) &&
+			parseXml(xml, { label: 'XLSX workbook' }).documentElement.namespaceURI ===
+				STRICT_SPREADSHEET_NS
+		);
+	}
+
+	/** The reader's XML view. Original package bytes remain available for signatures and saves. */
 	text(partName: string): string | undefined {
 		const cached = this.textCache.get(partName);
 		if (cached !== undefined) return cached;
-		const bytes = this.bytes(partName);
-		if (!bytes) return undefined;
-		let text = this.decoder.decode(bytes);
-		if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+		const source = this.decode(partName);
+		if (source === undefined) return undefined;
+		const text = /^customXml\//i.test(partName) ? source : normalizeStrictMarkup(source);
 		this.textCache.set(partName, text);
 		return text;
 	}

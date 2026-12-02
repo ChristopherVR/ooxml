@@ -12,6 +12,7 @@ import {
 	type Relationship,
 } from '../../opc/index';
 import type { Cell, CellValue } from '../model';
+import { normalizeStrictMarkup } from '../../opc/strict-markup';
 import { type NumberFormatView, numberFormatView } from '../numfmt/view';
 import { resolveLoadLimits, type XlsxLoadLimits } from './limits';
 import { parseDynamicArrayMetadata } from './metadata';
@@ -184,6 +185,6 @@ class PartReader {
 		if (!entry) return undefined;
 		const bytes = await entry.async('uint8array');
 		this.read += bytes.byteLength;
-		return this.decoder.decode(bytes);
+		return normalizeStrictMarkup(this.decoder.decode(bytes));
 	}
 }

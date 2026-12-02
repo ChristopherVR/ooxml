@@ -41,9 +41,9 @@ interface SharedMaster {
 	template?: FormulaTemplate;
 }
 
-const styleOf = (ctx: CellContext, element: XmlElement): number => {
+const styleOf = (ctx: CellContext, element: XmlElement): number | undefined => {
 	const s = numAttr(element, 's');
-	return s === undefined ? 0 : (ctx.xfMap[s] ?? 0);
+	return s === undefined ? undefined : ctx.xfMap[s];
 };
 
 function readValue(ctx: CellContext, c: XmlElement, cell: Cell): void {
@@ -232,7 +232,10 @@ export function sheetDataReader(ctx: CellContext, sheet: Worksheet) {
 				delete cell.legacyFormula;
 				delete cell.dynamicArray;
 			}
-			if (cell.value === null && !cell.formula && !cell.styleId) continue;
+			if (cell.value === null && !cell.formula) {
+				if (styleId === undefined) continue;
+				cell.styleId = styleId;
+			}
 			if (row !== rowIndex) {
 				let other = sheet.rows.get(row);
 				if (!other) sheet.rows.set(row, (other = new Map()));

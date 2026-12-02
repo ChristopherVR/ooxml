@@ -80,6 +80,26 @@ describe('worksheet shapes and form controls', () => {
 		expect(drawing.match(/compatExt/g)?.length).toBe(9);
 	});
 
+	it('keeps the checkbox Print Object setting on save', async () => {
+		const zip = await JSZip.loadAsync(fixture());
+		const vml = zip.file(/\.vml$/u)[0]!;
+		const source = await vml.async('string');
+		expect(source).toContain('<x:ClientData ObjectType="Checkbox">');
+		zip.file(
+			vml.name,
+			source.replace(
+				'<x:ClientData ObjectType="Checkbox">',
+				'<x:ClientData ObjectType="Checkbox"><x:PrintObject>False</x:PrintObject>',
+			),
+		);
+		const workbook = await loadXlsx(await zip.generateAsync({ type: 'uint8array' }));
+		const reopened = await loadXlsx(await saveXlsx(workbook));
+		const checkbox = reopened.sheets[0]!.drawings.find(
+			(drawing) => drawing.kind === 'formControl' && drawing.controlType === 'checkbox',
+		);
+		expect(checkbox).toMatchObject({ caption: 'Enable', printObject: false });
+	});
+
 	it('keeps the controls and their VML when the drawing is regenerated', async () => {
 		const wb = await loadXlsx(fixture());
 		const box = wb.sheets[0]!.drawings.find(

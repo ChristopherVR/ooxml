@@ -6,6 +6,7 @@
 // rows go on from where they had got to.
 import type JSZip from 'jszip';
 import { streamEntryGuarded } from '../../opc/index';
+import { normalizeStrictMarkup } from '../../opc/strict-markup';
 import { LiteDeclinedError, elements, liteChildElements, type XmlElement } from '../../xml/index';
 import type { Cell } from '../model';
 import { createWorksheet } from '../workbook';
@@ -54,7 +55,9 @@ export async function* sheetRows(
 	} catch (error) {
 		if (!(error instanceof LiteDeclinedError)) throw error;
 	}
-	const xml = new TextDecoder('utf-8').decode(await entry.async('uint8array'));
+	const xml = normalizeStrictMarkup(
+		new TextDecoder('utf-8').decode(await entry.async('uint8array')),
+	);
 	const split = splitSheetData(xml);
 	if (split)
 		try {

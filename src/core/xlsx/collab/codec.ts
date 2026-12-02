@@ -60,8 +60,13 @@ const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isF
 /** A cell's shared entry; undefined when it holds nothing worth sharing (spill results). */
 export function encodeCell(cell: Cell, keyOf: KeyOf, refOf?: RefOf): CellEntry | undefined {
 	const entry: CellEntry = {};
-	const s = cell.styleId ? keyOf(cell.styleId) : undefined;
-	if (isSpilledCell(cell)) return s ? { s } : undefined;
+	if (isSpilledCell(cell)) {
+		const key = cell.styleId ? keyOf(cell.styleId) : undefined;
+		return key ? { s: key } : undefined;
+	}
+	const formattedBlank =
+		cell.styleId !== undefined && cell.value === null && cell.formula === undefined;
+	const s = cell.styleId || formattedBlank ? keyOf(cell.styleId) : undefined;
 	const value = cell.value;
 	if (isCellError(value)) {
 		entry.v = value.error;
@@ -84,7 +89,8 @@ export function encodeCell(cell: Cell, keyOf: KeyOf, refOf?: RefOf): CellEntry |
 	if (cell.legacyFormula) entry.l = 1;
 	const picture = cell.formula === undefined ? refOf?.(cell) : undefined;
 	if (picture) entry.p = picture;
-	return Object.keys(entry).length ? entry : undefined;
+	// The empty entry keeps an explicitly formatted blank in the room's default style.
+	return formattedBlank || Object.keys(entry).length ? entry : undefined;
 }
 
 function decodeRuns(raw: unknown): RichTextRun[] | undefined {
@@ -124,6 +130,8 @@ export function decodeCell(raw: unknown, idOf: IdOf, pictureOf?: PictureOf): Cel
 	if (raw.s !== undefined && typeof raw.s !== 'string') return undefined;
 	const styleId = idOf(raw.s as string | undefined);
 	if (styleId) cell.styleId = styleId;
+	else if (cell.value === null && cell.formula === undefined && Object.keys(raw).length === 0)
+		cell.styleId = 0;
 	if (typeof raw.a === 'string') {
 		const range = parseRange(raw.a);
 		if (range) cell.arrayRange = range;

@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { loadDocx } from './parse';
-import { mapStrictDocxParts } from './strict-package';
+import { mapStrictPackageParts } from '../opc/strict-markup';
 import { expectParagraph } from './test-support/access';
 import { NS } from '../xml/index';
 
@@ -16,9 +16,9 @@ describe('the DOCX main document relationship', () => {
 			`<root xmlns:d="${uri}" xmlns:other="${unknown}"><item href="${strict}">${strict}</item></root>`;
 		zip.file(part, xml(strict));
 
-		await mapStrictDocxParts(zip, 'word/document.xml', 'read');
+		await mapStrictPackageParts(zip, 'word/document.xml', 'read');
 		expect(await zip.file(part)?.async('string')).toBe(xml(transitional));
-		await mapStrictDocxParts(zip, 'word/document.xml', 'write');
+		await mapStrictPackageParts(zip, 'word/document.xml', 'write');
 		expect(await zip.file(part)?.async('string')).toBe(xml(strict));
 	});
 
