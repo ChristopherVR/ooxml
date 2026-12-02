@@ -256,4 +256,80 @@ describe('real Word 16 reproducer fixtures (#578-#605)', () => {
 		};
 		expect(lineBX(r605)).toBeCloseTo(lineBX(c605), 3);
 	});
+
+	it('#592: widens auto-fit w:noWrap cells to stay on one line unlike control', async () => {
+		const rBug = layoutDocumentModel(await load('issue-592-nowrap-auto-width.docx'), measurer);
+		const rCtrl = layoutDocumentModel(
+			await load('issue-592-wrap-auto-width-control.docx'),
+			measurer,
+		);
+		const tBug = rBug.pages[0]!.columns[0]!.blocks.find((b) => b.kind === 'table')!;
+		const tCtrl = rCtrl.pages[0]!.columns[0]!.blocks.find((b) => b.kind === 'table')!;
+		expect(tBug.rows[0]!.cells[0]![0]!.lines).toHaveLength(1);
+		expect(tCtrl.rows[0]!.cells[0]![0]!.lines.length).toBeGreaterThan(1);
+		expect(tBug.widthPx!).toBeGreaterThan(tCtrl.widthPx!);
+	});
+
+	it('#596: moves negative-tblpY floating tables to the next page when they do not fit', async () => {
+		const r1 = layoutDocumentModel(
+			await load('issue-596-floating-table-negative-offset-at-page-bottom.docx'),
+			measurer,
+		);
+		expect(
+			r1.pages.map((p) => p.columns[0]!.blocks.filter((b) => b.kind === 'table').length),
+		).toEqual([0, 1]);
+		const r2 = layoutDocumentModel(
+			await load('issue-596-floating-table-negative-offset-taller-than-space-left.docx'),
+			measurer,
+		);
+		expect(
+			r2.pages.map((p) => p.columns[0]!.blocks.filter((b) => b.kind === 'table').length),
+		).toEqual([0, 1, 1]);
+	});
+
+	it('#597, #598, #599: resolves cell border conflicts, band1Horz tcBorders, and header-adjusted banding', async () => {
+		const t597 = adaptDocumentModel(
+			await load('issue-597-cell-border-conflict.docx'),
+		).sections[0]!.blocks.filter((b): b is LayoutTable => b.kind === 'table');
+		expect(t597[0]!.rows[1]!.cells[0]!.borders?.top?.widthPx).toBeGreaterThan(0);
+		expect(t597[1]!.rows[1]!.cells[0]!.borders?.top?.widthPx).toBeCloseTo(2, 2);
+		expect(t597[2]!.rows[0]!.cells[1]!.borders?.left?.widthPx).toBeGreaterThan(0);
+
+		const t598 = adaptDocumentModel(
+			await load('issue-598-band-borders.docx'),
+		).sections[0]!.blocks.find((b): b is LayoutTable => b.kind === 'table')!;
+		for (const row of t598.rows) {
+			expect(row.cells[0]!.borders?.top).toBeDefined();
+			expect(row.cells[0]!.borders?.bottom).toBeDefined();
+		}
+
+		const t599 = adaptDocumentModel(
+			await load('issue-599-banding-with-header-row.docx'),
+		).sections[0]!.blocks.find((b): b is LayoutTable => b.kind === 'table')!;
+		expect(t599.rows.map((r) => r.cells[0]!.shading ?? null)).toEqual([
+			'#5D394B',
+			'#EDEDED',
+			null,
+			'#EDEDED',
+			null,
+			'#EDEDED',
+		]);
+	});
+
+	it('#606 & #607: advances defaultTabStop 709 past stop 11 and preserves multiple w:sym fonts in one run', async () => {
+		const r606 = layoutDocumentModel(await load('issue-606-default-tab-stop-709.docx'), measurer);
+		const xs = r606.pages[0]!.columns[0]!.blocks.filter((b) => b.kind === 'paragraph')
+			.map((b) => b.lines[0]?.fragments.find((f) => f.text.includes('X'))?.xPx)
+			.filter((x): x is number => x !== undefined);
+		// Stops 10, 11, 12, 13 must strictly increase (not stall at stop 11).
+		expect(xs.some((x) => x > 560)).toBe(true);
+		expect(xs.some((x) => x > 610)).toBe(true);
+
+		const adapted607 = adaptDocumentModel(await load('issue-607-sym-several-in-one-run.docx'));
+		const first = adapted607.sections[0]!.blocks[0] as LayoutParagraph;
+		const symFonts = first.runs
+			.filter((r) => (r.text.codePointAt(0) ?? 0) >= 0xf000)
+			.map((r) => r.fontFamily);
+		expect(symFonts).toEqual(['Wingdings', 'Wingdings', 'Wingdings', 'Symbol']);
+	});
 });

@@ -64,4 +64,21 @@ describe('PDF import real Word-exported PDF fixtures (#570, #608-#611)', () => {
 		expect(bug).not.toContain('w:hanging=');
 		expect(bug).toContain('w:left="7372"');
 	});
+
+	it('#568-#577: converts header/background pictures, highlights, paragraph borders, and numbered clauses', async () => {
+		const { documentXml: xml568 } = await convertFixture('issue-568-header-picture.pdf');
+		expect(xml568).toContain('wp:anchor');
+
+		const { documentXml: xml569 } = await convertFixture('issue-569-background-picture.pdf');
+		expect(xml569).toContain('behindDoc="1"');
+
+		const { documentXml: xml574 } = await convertFixture('issue-574-highlight.pdf');
+		expect(xml574).toMatch(/w:highlight|w:shd/);
+
+		const { documentXml: xml575 } = await convertFixture('issue-575-paragraph-border.pdf');
+		expect(xml575).toContain('w:pBdr');
+
+		const { documentXml: xml576 } = await convertFixture('issue-576-numbered-clauses.pdf');
+		expect(xml576).toContain('w:numPr');
+	});
 });
