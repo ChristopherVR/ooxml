@@ -1,5 +1,6 @@
 import { rotateDelta } from '../../geometry/element-transform';
 import { calcChartPlaceholder } from '../../chart/render/chart-svg-calc-print';
+import { primaryFamily } from '../../pdf/write/pdf-drawing-font';
 import {
 	collectSvgImages,
 	drawSvgLayers,
@@ -190,7 +191,16 @@ export async function prepareDrawings(
 				paint(page, x, y, warn) {
 					page.save();
 					page.concat([1, 0, 0, 1, x, y]);
-					const result = drawSvgLayers(page, svg, images, fonts);
+					const result = drawSvgLayers(
+						page,
+						svg,
+						images,
+						fonts,
+						1,
+						calcPrint && chart
+							? (family) => (fonts.prefers(primaryFamily(family)) ? primaryFamily(family) : family)
+							: undefined,
+					);
 					page.restore();
 					for (const reason of result.omitted) omit(kind, reason);
 					for (const note of drawingNotes) warn(note);

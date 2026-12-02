@@ -17,6 +17,7 @@ import { TOTAL, type PivotPrintLayout } from './calc-pivot-style';
 export interface CalcPivotRefresh {
 	saved: PivotPrintLayout;
 	grid: PivotGrid;
+	sourceSheet: number;
 }
 
 const entries = (root: XmlElement, group: string, item: string): XmlElement[] => {
@@ -172,5 +173,5 @@ export function refreshCalcTabularPivot(
 				if (getCell(sheet, row, col)?.value != null || getCell(sheet, row, col)?.formula)
 					return undefined;
 	}
-	return { saved, grid };
+	return { saved, grid, sourceSheet: inputIndex };
 }

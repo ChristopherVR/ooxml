@@ -1,7 +1,7 @@
 import { staticPdfText, type PdfFontSet } from '../../pdf/write';
 import { createPrintGridMetrics } from '../layout/metrics';
-import { fitRowHeights } from '../layout/row-autofit';
-import { fontFamilyName } from '../layout/style-view';
+import { fitRowHeights, lineHeightPoints } from '../layout/row-autofit';
+import { cellFont, fontFamilyName } from '../layout/style-view';
 import {
 	columnWidthToPixels,
 	defaultColumnPixels,
@@ -9,6 +9,7 @@ import {
 	DEFAULT_MAX_DIGIT_WIDTH,
 } from '../layout/units';
 import type { Font, Workbook, Worksheet } from '../model';
+import { styleAt } from '../styles';
 
 const DIGITS = '0123456789';
 const SCREEN_DPI = 96;
@@ -58,6 +59,7 @@ function calcGridMetrics(
 	family: string,
 	fonts: PdfFontSet,
 	calcAuthored: boolean,
+	referenceWidths: boolean,
 ) {
 	const face = fonts.has(family)
 		? fonts.pick(family, !!font.bold, !!font.italic, DIGITS)
@@ -68,6 +70,12 @@ function calcGridMetrics(
 	const measured = !font.bold && !font.italic ? CALC_DIGIT_ADVANCE.get(name) : undefined;
 	const advance = measured ?? digitAdvance(font, name, fonts) ?? 5.663 / 11;
 	const digit = (advance * (font.size ?? 11) * 96) / 72;
+	const suppliedAdvance = name === 'calibri' ? digitAdvance(font, name, fonts) : undefined;
+	// The reference device reports the digit advance in whole twips for authored widths.
+	const explicitDigit =
+		referenceWidths && !calcAuthored && suppliedAdvance !== undefined
+			? Math.floor(suppliedAdvance * (font.size ?? 11) * 20 + 1e-7) / 15
+			: digit;
 	const column = (width: number) => Math.max(0, Math.round(width * digit * 15) / 15);
 	const base = sheet.format?.baseColWidth;
 	const defaultColumn =
@@ -87,7 +95,7 @@ function calcGridMetrics(
 	return createPrintGridMetrics(sheet, {
 		defaultColumn,
 		defaultRow: sheet.format?.zeroHeight ? 0 : row(sheet.defaultRowHeight),
-		column,
+		column: (width) => Math.max(0, Math.round(width * explicitDigit * 15) / 15),
 		row,
 	});
 }
@@ -98,6 +106,7 @@ export function pdfGridMetrics(
 	sheet: Worksheet,
 	fonts: PdfFontSet,
 	calcProfile = false,
+	referenceWidths = false,
 ) {
 	const font = workbook.styles[0]?.font ?? {};
 	const family = fontFamilyName(font, workbook.theme).trim().toLowerCase();
@@ -123,7 +132,7 @@ export function pdfGridMetrics(
 	);
 	const createMetrics = (model: Worksheet) =>
 		calcProfile
-			? calcGridMetrics(model, font, family, fonts, calcAuthored)
+			? calcGridMetrics(model, font, family, fonts, calcAuthored, referenceWidths)
 			: createPrintGridMetrics(model, {
 					column: (width) => columnWidthToPixels(width, digits.screen) * columnScale,
 					defaultColumn: defaultColumnPixels(model.defaultColWidth, digits.screen) * columnScale,
@@ -139,8 +148,39 @@ export function pdfGridMetrics(
 	}
 	if ((!wrappingStyles.size && !calcProfile) || sheet.format?.customHeight) return metrics;
 	const automaticRows: number[] = [];
+	let rowInfo: Worksheet['rowInfo'] | undefined;
 	for (const [row, cells] of sheet.rows) {
 		const info = sheet.rowInfo.get(row);
+		if (
+			calcProfile &&
+			referenceWidths &&
+			!calcAuthored &&
+			info?.height !== undefined &&
+			info.height > sheet.defaultRowHeight &&
+			!info.customHeight &&
+			!info.hidden &&
+			![...cells.values()].some((cell) => wrappingStyles.has(cell.styleId ?? 0))
+		) {
+			// A saved Excel autofit height is a hint. Calc uses its own font line box for it.
+			let height = sheet.defaultRowHeight;
+			let largestFont = 0;
+			for (const cell of cells.values()) {
+				if (cell.value === null || cell.value === '') continue;
+				const own = cellFont(styleAt(workbook, cell.styleId ?? info.styleId).font, font);
+				largestFont = Math.max(largestFont, own.size ?? 11);
+				const name = fontFamilyName(own, workbook.theme);
+				const face = fonts.has(name) ? fonts.pick(name, !!own.bold, !!own.italic, '') : undefined;
+				if (!face) {
+					height = info.height;
+					break;
+				}
+				const { ascent, descent, lineGap, unitsPerEm } = face.font;
+				const points = ((ascent - descent + lineGap) * (own.size ?? 11)) / unitsPerEm;
+				height = Math.max(height, Math.ceil(points / 0.75) * 0.75);
+			}
+			if (largestFont && lineHeightPoints(largestFont) === info.height && height !== info.height)
+				(rowInfo ??= new Map(sheet.rowInfo)).set(row, { ...info, height });
+		}
 		if (info?.height !== undefined || info?.hidden || info?.customHeight) continue;
 		for (const cell of cells.values()) {
 			const literalBreak =
@@ -154,7 +194,7 @@ export function pdfGridMetrics(
 			}
 		}
 	}
-	if (!automaticRows.length) return metrics;
+	if (!automaticRows.length) return rowInfo ? createMetrics({ ...sheet, rowInfo }) : metrics;
 	const fitted = fitRowHeights(
 		workbook,
 		sheetIndex,
@@ -171,7 +211,7 @@ export function pdfGridMetrics(
 				: {}),
 		},
 	);
-	const rowInfo = new Map(sheet.rowInfo);
+	rowInfo ??= new Map(sheet.rowInfo);
 	for (const [row, height] of fitted) {
 		if (height > sheet.defaultRowHeight && height > points)
 			rowInfo.set(row, { ...rowInfo.get(row), height });

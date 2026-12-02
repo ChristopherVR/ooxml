@@ -62,21 +62,26 @@ export function renderChartSvg(
 			area = { ...area, y: area.y + richTitle.height, h: area.h - richTitle.height };
 	} else if (model.title) {
 		const attrs = chartTextAttributes(model, 'title', 14)!;
+		const calcInset =
+			options.calcPrint && (model.type !== 'column' || model.extraGroups?.length) ? 8 : 0;
+		if (options.calcPrint && (calcChartPlaceholder(model.type) || model.type === 'histogram'))
+			attrs.weight = 'bold';
 		const size = attrs.size ?? 14;
 		const label = fitChartText(model.title, w - 16, attrs, options);
 		const titleWidth = Math.min(w - 16, chartTextWidth(label, attrs, options) + 8);
 		const font = chartFontMetrics(attrs, options);
-		const titleHeight = Math.max(24, font ? font.ascent + font.descent + 4 : size * 1.4 + 4);
+		const titleHeight =
+			calcInset + Math.max(24, font ? font.ascent + font.descent + 4 : size * 1.4 + 4);
 		out.push(
 			chartAreaRect(model, 'title', {
 				x: (w - titleWidth) / 2,
-				y: 4,
+				y: 4 + calcInset,
 				w: Math.max(0, titleWidth),
 				h: font ? font.ascent + font.descent + 4 : size * 1.4 + 4,
 			}),
 		);
 		out.push(
-			text(w / 2, 8 + size, label, {
+			text(w / 2, 8 + size + calcInset, label, {
 				anchor: 'middle',
 				fill: '#404040',
 				...attrs,

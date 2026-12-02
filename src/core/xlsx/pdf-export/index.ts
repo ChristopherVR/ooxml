@@ -91,6 +91,17 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 	const calcProfile = options.printProfile === 'calc';
 	const calcSource =
 		calcProfile && workbook.source ? new SourceIndex(workbook.source.parts) : undefined;
+	const calcPivots = calcProfile
+		? workbook.sheets.map((_, index) => calcPivotPrint(workbook, index, calcSource))
+		: [];
+	// The refreshed report and separately selected source sheets use the same reference device.
+	const refreshedPivotSheets = new Set<number>();
+	for (const [index, pivot] of calcPivots.entries()) {
+		for (const refresh of pivot?.refreshes ?? []) {
+			refreshedPivotSheets.add(index);
+			refreshedPivotSheets.add(refresh.sourceSheet);
+		}
+	}
 	const fonts = staticPdfFonts(
 		calcProfile
 			? {
@@ -140,7 +151,14 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 		const warn = warnFor(name);
 		const omit = (kind: string, reason: string) =>
 			omitted.set(`${index}\u0000${kind}\u0000${reason}`, { sheet: index, kind, reason });
-		const metrics = pdfGridMetrics(workbook, index, sheet, fonts, calcProfile);
+		const metrics = pdfGridMetrics(
+			workbook,
+			index,
+			sheet,
+			fonts,
+			calcProfile,
+			refreshedPivotSheets.has(index),
+		);
 		const drawings = await prepareDrawings(
 			workbook,
 			index,
@@ -202,7 +220,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 			calc.evaluate(formula, at),
 		);
 		const tableStyleAt = calcProfile ? calcTableStyles(workbook, sheet) : undefined;
-		const pivotView = calcProfile ? calcPivotPrint(workbook, index, calcSource) : undefined;
+		const pivotView = calcPivots[index];
 		const compactReports = calcProfile ? calcCompactReports(sheet) : [];
 		const baseViewAt = (row: number, col: number, merged = false) => {
 			const tableStyle = tableStyleAt?.(row, col);

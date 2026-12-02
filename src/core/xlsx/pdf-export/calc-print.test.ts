@@ -3,8 +3,10 @@ import { expect, it } from 'vitest';
 import { openPdf } from '../../pdf';
 import { PdfDocument } from '../../pdf/document';
 import { PdfStream } from '../../pdf/objects';
+import { staticPdfFonts } from '../../pdf/write';
 import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
 import { createEditSession } from '../edit/session';
+import { putCell } from '../cells';
 import { PRINT_MARGINS } from '../layout/print-layout';
 import { loadXlsx } from '../read';
 import { parseStyles } from '../read/styles';
@@ -12,6 +14,7 @@ import { createWorkbook } from '../workbook';
 import { pivotValueKey } from '../pivot/data';
 import { calcHiddenDates } from './calc-pivot-refresh';
 import { exportXlsxPdf } from './index';
+import { pdfGridMetrics } from './print-metrics';
 
 it('continues the Calc page numbers across sheets and honors an explicit restart', async () => {
 	const workbook = createWorkbook({ sheets: ['First', 'Restarts', 'Continues'] });
@@ -181,6 +184,7 @@ it('matches the three Calc pages for the Excel chart families fixture', async ()
 		Math.min(...paths.map(({ fillAlpha }) => fillAlpha ?? 1));
 	expect(minOpacity(calcBubbles)).toBeGreaterThan(minOpacity(excelBubbles));
 	const calcPdf = await openPdf(calc.bytes);
+	expect((await calcPdf.page(0)).spans.map(({ text }) => text)).toContain('-60');
 	const laterText = await Promise.all(
 		[1, 2].map(async (i) => (await calcPdf.page(i)).spans.map(({ text }) => text).join('\n')),
 	);
@@ -192,6 +196,24 @@ it('matches the three Calc pages for the Excel chart families fixture', async ()
 	expect(excel.report.omitted.some(({ reason }) => reason.includes('Calc print profile'))).toBe(
 		false,
 	);
+});
+
+it('measures authored widths and saved automatic heights for a refreshed Calc report', () => {
+	const workbook = createWorkbook();
+	const sheet = workbook.sheets[0]!;
+	const normal = workbook.styles[0]!;
+	normal.font = { ...normal.font, name: 'Calibri', size: 11 };
+	workbook.styles.push({ ...normal, font: { ...normal.font, size: 14 } });
+	putCell(sheet, 0, 0, { value: 'A heading', styleId: 1 });
+	sheet.columns.push({ min: 0, max: 0, width: 10 });
+	sheet.rowInfo.set(0, { height: 18.75 });
+	sheet.rowInfo.set(1, { height: 18.75, customHeight: true });
+	const digits = Array.from({ length: 10 }, (_, digit) => [48 + digit, 1] as const);
+	const fonts = staticPdfFonts({ fonts: [{ family: 'Calibri', data: syntheticTrueType(digits) }] });
+	const metrics = pdfGridMetrics(workbook, 0, sheet, fonts, true, true);
+	expect(metrics.colWidth(0)).toBe(88);
+	expect(metrics.rowHeight(0)).toBe(20);
+	expect(metrics.rowHeight(1)).toBe(25);
 });
 
 it('prints Calc pivot totals and borders using the cached report cells', async () => {

@@ -268,6 +268,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Calc PDF export refreshes the tabular date-filter report whose timestamps share
       displayed date labels. The corpus matches the refreshed 13-record total and the Chinese
       cross-tab measure caption with an embeddable CJK font supplied by the host.
+- [x] **P2** The tabular pivot's source sheet uses Calc's reference-device column widths and
+      automatic row heights. Calc chart PDFs apply the theme font substitution, and the
+      waterfall fallback uses the source values for its visible axes.
 - [ ] **P2** Calc PDF parity still needs additional pivot refresh and cross-tab layouts and
       remaining chart plot and text differences.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header

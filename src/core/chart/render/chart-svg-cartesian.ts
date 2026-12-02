@@ -58,6 +58,16 @@ export function cartesianAxes(
 		model.appearance?.categoryAxis?.labelsVisible !== false;
 	const labelW = valueLabels ? Math.max(...labels.map((l) => textWidth(l, valueSize)), 8) + 6 : 4;
 	const horizontal = model.horizontal;
+	const calcBottom = options?.calcPrint
+		? model.type === 'waterfall'
+			? -10
+			: model.type === 'histogram'
+				? 2
+				: model.type === 'stock' || model.extraGroups?.length
+					? 8
+					: 0
+		: 0;
+	const calcTop = options?.calcPrint && model.type === 'histogram' ? 6 : 0;
 	const cats = Math.max(1, model.categories.length);
 	const catW = Math.min(
 		area.w * 0.3,
@@ -80,9 +90,9 @@ export function cartesianAxes(
 			}
 		: {
 				x: area.x + labelW,
-				y: area.y + 4,
+				y: area.y + 4 + calcTop,
 				w: Math.max(1, area.w - labelW - 4 - secondW),
-				h: Math.max(1, area.h - Math.max(20, categorySize * 1.5)),
+				h: Math.max(1, area.h - Math.max(20, categorySize * 1.5) - calcBottom - calcTop),
 			};
 	const printOptions = options?.powerpointPrint && {
 		...options,
@@ -94,9 +104,10 @@ export function cartesianAxes(
 		!horizontal &&
 		cats > 1 &&
 		model.axes?.category?.source.kind !== 'date' &&
-		(model.type === 'line' || model.type === 'area') &&
-		(model.axes?.value?.source.crossBetween === 'midCat' ||
-			(!!printOptions && model.type === 'area' && !model.axes?.value?.source.crossBetween));
+		((options?.calcPrint && model.type === 'waterfall') ||
+			((model.type === 'line' || model.type === 'area') &&
+				(model.axes?.value?.source.crossBetween === 'midCat' ||
+					(!!printOptions && model.type === 'area' && !model.axes?.value?.source.crossBetween))));
 	const reverseCategories = model.axes?.category?.range.reverseOrder;
 	const rightCategory = model.categories[reverseCategories ? 0 : cats - 1] ?? '';
 	const printPlot =
@@ -203,7 +214,8 @@ export function cartesianAxes(
 			out.push(
 				text(
 					p,
-					plot.y + plot.h + (printPlot ? categorySize * 1.58 : categorySize + 3),
+					(options?.calcPrint && model.type === 'waterfall' ? zero : plot.y + plot.h) +
+						(printPlot ? categorySize * 1.58 : categorySize + 3),
 					printPlot && printOptions
 						? fitChartText(c, bandSize * step, categoryAttrs, printOptions)
 						: fit(c, bandSize * step, categorySize),

@@ -444,8 +444,9 @@ export function drawSvgLayers(
 	images: ReadonlyMap<string, PdfImageResource>,
 	fonts?: PdfFontSet,
 	alpha = 1,
+	familyOf?: SvgFontFamilyMapper,
 ): { omitted: string[]; notes: string[] } {
-	const converter = new Converter(svg, page, images, fonts);
+	const converter = new Converter(svg, page, images, fonts, familyOf);
 	const omitted: string[] = [];
 	for (const child of childElements(svg)) {
 		try {

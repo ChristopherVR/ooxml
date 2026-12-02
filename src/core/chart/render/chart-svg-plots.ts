@@ -9,6 +9,7 @@ import { cartesianAxes, linesAndAreas, plotted, type Frame } from './chart-svg-c
 import { scatter } from './chart-svg-xy';
 import { stockBars } from './chart-svg-stock';
 import { waterfallBars } from './chart-svg-waterfall';
+import { calcWaterfallAxes } from './chart-svg-calc-print';
 import type { Rect } from './chart-svg-util';
 import type { ChartViewModel } from './chart-view';
 import type { ChartSvgOptions } from './chart-svg-text-metrics';
@@ -70,7 +71,9 @@ export function cartesianSvg(
 		scatter(model, area, out, size, options);
 		return out.join('');
 	}
-	const frame = cartesianAxes(model, area, out, size, options);
+	const plotModel =
+		options?.calcPrint && model.type === 'waterfall' ? calcWaterfallAxes(model) : model;
+	const frame = cartesianAxes(plotModel, area, out, size, options);
 	if (!frame) return '';
 	out.push(chartDataTableSvg(model, frame.plot));
 	if (model.type === 'boxWhisker') {
