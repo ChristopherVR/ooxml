@@ -36,11 +36,10 @@ const unit = (x: number, y: number): VisioRoutePoint => {
 };
 /** The axis direction a route leaves an end: its side normal, or towards the other end. */
 function axisDirection(end: VisioRouteEnd, other: VisioRoutePoint): VisioRoutePoint {
-	const raw = end.normal ?? { x: other.x - end.point.x, y: other.y - end.point.y };
-	if (Math.abs(raw.x) <= EPSILON && Math.abs(raw.y) <= EPSILON) return { x: 1, y: 0 };
-	return Math.abs(raw.x) >= Math.abs(raw.y)
-		? { x: Math.sign(raw.x), y: 0 }
-		: { x: 0, y: Math.sign(raw.y) };
+	const x = end.normal?.x ?? other.x - end.point.x;
+	const y = end.normal?.y ?? other.y - end.point.y;
+	if (Math.abs(x) <= EPSILON && Math.abs(y) <= EPSILON) return { x: 1, y: 0 };
+	return Math.abs(x) >= Math.abs(y) ? { x: Math.sign(x), y: 0 } : { x: 0, y: Math.sign(y) };
 }
 
 /** Drop repeated points and merge collinear runs that keep their direction. */
@@ -60,6 +59,14 @@ export function simplifyVisioRoute(points: readonly VisioRoutePoint[]): VisioRou
 	return result;
 }
 
+/** Cosine between the segment and the direction the connector should follow. */
+function alignment(p: VisioRoutePoint, q: VisioRoutePoint, axisX: number, axisY: number): number {
+	const dx = q.x - p.x;
+	const dy = q.y - p.y;
+	const length = Math.hypot(dx, dy);
+	return length > EPSILON ? (dx / length) * axisX + (dy / length) * axisY : axisX;
+}
+
 function score(
 	path: readonly VisioRoutePoint[],
 	begin: VisioRouteEnd,
@@ -74,21 +81,17 @@ function score(
 		const p = path[i - 1]!,
 			q = path[i]!;
 		total += Math.abs(q.x - p.x) + Math.abs(q.y - p.y);
-		for (const [box, skip] of [
-			[begin.box, i === 1],
-			[end.box, i === path.length - 1],
-		] as const)
-			if (box && !skip && segmentCrossesBox(p, q, box)) total += 1000;
+		if (begin.box && i !== 1 && segmentCrossesBox(p, q, begin.box)) total += 1000;
+		if (end.box && i !== path.length - 1 && segmentCrossesBox(p, q, end.box)) total += 1000;
 		if (i >= 2) {
 			const o = path[i - 2]!;
 			// A route that doubles back on itself hides a segment under another.
 			if ((p.x - o.x) * (q.x - p.x) + (p.y - o.y) * (q.y - p.y) < -EPSILON) total += 100;
 		}
 	}
-	const first = unit(path[1]!.x - path[0]!.x, path[1]!.y - path[0]!.y);
-	const last = unit(path.at(-1)!.x - path.at(-2)!.x, path.at(-1)!.y - path.at(-2)!.y);
-	if (begin.normal && first.x * leave.x + first.y * leave.y < 1 - 1e-6) total += 50;
-	if (end.normal && last.x * -arrive.x + last.y * -arrive.y < 1 - 1e-6) total += 50;
+	if (begin.normal && alignment(path[0]!, path[1]!, leave.x, leave.y) < 1 - 1e-6) total += 50;
+	if (end.normal && alignment(path.at(-2)!, path.at(-1)!, -arrive.x, -arrive.y) < 1 - 1e-6)
+		total += 50;
 	return total + (path.length - 2) * 0.01;
 }
 
@@ -119,51 +122,43 @@ export function visioOrthogonalRoute(
 	};
 	const b = stub(begin, leave),
 		e = stub(end, arrive);
-	const boxes = [begin.box, end.box].filter((box): box is VisioRouteBox => !!box);
 	const others = relevantObstacles(b, e, obstacles);
 	const xs = [(b.x + e.x) / 2],
 		ys = [(b.y + e.y) / 2];
-	if (boxes.length) {
+	if (begin.box || end.box) {
 		xs.push(
-			Math.min(...boxes.map((box) => box.minX), b.x, e.x) - VISIO_ROUTE_STUB,
-			Math.max(...boxes.map((box) => box.maxX), b.x, e.x) + VISIO_ROUTE_STUB,
+			Math.min(begin.box?.minX ?? Infinity, end.box?.minX ?? Infinity, b.x, e.x) - VISIO_ROUTE_STUB,
+			Math.max(begin.box?.maxX ?? -Infinity, end.box?.maxX ?? -Infinity, b.x, e.x) +
+				VISIO_ROUTE_STUB,
 		);
 		ys.push(
-			Math.min(...boxes.map((box) => box.minY), b.y, e.y) - VISIO_ROUTE_STUB,
-			Math.max(...boxes.map((box) => box.maxY), b.y, e.y) + VISIO_ROUTE_STUB,
+			Math.min(begin.box?.minY ?? Infinity, end.box?.minY ?? Infinity, b.y, e.y) - VISIO_ROUTE_STUB,
+			Math.max(begin.box?.maxY ?? -Infinity, end.box?.maxY ?? -Infinity, b.y, e.y) +
+				VISIO_ROUTE_STUB,
 		);
 	}
-	// Centred turns come first so they win ties against turns at a stub's end.
-	const middles: VisioRoutePoint[][] = [
-		...xs.map((x) => [
-			{ x, y: b.y },
-			{ x, y: e.y },
-		]),
-		...ys.map((y) => [
-			{ x: b.x, y },
-			{ x: e.x, y },
-		]),
-		[{ x: e.x, y: b.y }],
-		[{ x: b.x, y: e.y }],
-		// Detours that leave along the stub, cross over, and come back along the other stub.
-		...xs.flatMap((x) =>
-			ys.map((y) => [
-				{ x: b.x, y },
-				{ x, y },
-				{ x, y: e.y },
-			]),
-		),
-	];
-	let best: { path: VisioRoutePoint[]; score: number } | undefined;
-	for (const middle of middles) {
+	let best: VisioRoutePoint[] | undefined;
+	let bestScore = Infinity;
+	const consider = (...middle: VisioRoutePoint[]) => {
 		const path = simplifyVisioRoute([begin.point, b, ...middle, e, end.point]);
-		if (path.length < 2) continue;
+		if (path.length < 2) return;
 		const value = score(path, begin, end, leave, arrive, others);
-		if (!best || value < best.score - 1e-9) best = { path, score: value };
-	}
-	const chosen = best?.path ?? [begin.point, end.point];
+		if (!best || value < bestScore - 1e-9) {
+			best = path;
+			bestScore = value;
+		}
+	};
+	// Centred turns come first so they win ties against turns at a stub's end.
+	for (const x of xs) consider({ x, y: b.y }, { x, y: e.y });
+	for (const y of ys) consider({ x: b.x, y }, { x: e.x, y });
+	consider({ x: e.x, y: b.y });
+	consider({ x: b.x, y: e.y });
+	// Detours that leave along the stub, cross over, and come back along the other stub.
+	for (const x of xs) for (const y of ys) consider({ x: b.x, y }, { x, y }, { x, y: e.y });
+	const chosen = best ?? [begin.point, end.point];
 	const crossed = routeCrossings(chosen, others);
 	if (!crossed) return chosen;
+	const boxes = [begin.box, end.box].filter((box): box is VisioRouteBox => !!box);
 	const around = routeAroundBoxes(b, e, [...relevantObstacles(b, e, boxes), ...others]);
 	if (!around) return chosen;
 	const detour = simplifyVisioRoute([begin.point, ...around, end.point]);
