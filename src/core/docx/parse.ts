@@ -286,6 +286,8 @@ export async function readPackage(
 	if (parts.allowHyphenationAtTrackBottom !== undefined)
 		model.allowHyphenationAtTrackBottom = parts.allowHyphenationAtTrackBottom;
 	if (parts.kinsoku) model.kinsoku = parts.kinsoku;
+	if (parts.mathDisplayAlignment !== undefined)
+		model.mathDisplayAlignment = parts.mathDisplayAlignment;
 	if (parts.footnotes) model.footnotes = parts.footnotes;
 	if (parts.footnoteSeparators) model.footnoteSeparators = parts.footnoteSeparators;
 	if (parts.endnotes) model.endnotes = parts.endnotes;

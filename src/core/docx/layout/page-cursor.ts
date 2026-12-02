@@ -64,6 +64,20 @@ export class PageCursor {
 			1,
 			(contentWidth - columns.gapPx * (columns.count - 1)) / columns.count,
 		);
+		const tail = pages.at(-1);
+		// A terminal page break can leave an empty continuation page. Word starts the next
+		// continuous section at its top and uses that section's first-page stories.
+		if (
+			continueAt === 0 &&
+			tail &&
+			tail.pageInSection > 0 &&
+			!tail.floats?.length &&
+			!tail.footnotes?.length &&
+			tail.columns.every((column) => !column.blocks.length)
+		) {
+			pages.pop();
+			continueAt = undefined;
+		}
 		if (continueAt === undefined) this.pushPage();
 		else {
 			this.columnTopPx = continueAt;

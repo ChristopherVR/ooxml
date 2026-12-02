@@ -27,6 +27,7 @@ import {
 } from '../index';
 import { floatsOf } from './adapt-floats';
 import { equationObject } from './equation-object';
+import { standaloneMathAlignment } from '../equation';
 import { resolveStyleListIndents } from '../paragraph-styles';
 import { shapePaint } from './shape-paint';
 import type { TextBoxLayouts } from './text-box-layout';
@@ -225,14 +226,6 @@ function joinHiddenMarkParagraphs(
 		}
 	}
 	return dropped;
-}
-
-/** A paragraph holding only a display equation (`m:oMathPara`) is centred, as in Word. */
-function isDisplayEquationParagraph(paragraph: Paragraph): boolean {
-	return (
-		paragraph.runs.some((run) => run.equation?.display) &&
-		paragraph.runs.every((run) => run.equation?.display || (!run.text && !run.image))
-	);
 }
 
 function sectionBreak(
@@ -626,6 +619,7 @@ export function adaptDocumentModel(
 		if (scale !== 100) adapted.textScalePercent = scale;
 		if (formatting.ligatures !== undefined) adapted.ligatures = formatting.ligatures;
 		if (formatting.textShadow !== undefined) adapted.textShadow = formatting.textShadow;
+		if (formatting.caps) adapted.capsLanguage = formatting.language ?? '';
 		if (!formatting.caps && formatting.smallCaps !== undefined)
 			adapted.smallCaps = formatting.smallCaps;
 		if (background !== undefined) adapted.background = background;
@@ -764,14 +758,18 @@ export function adaptDocumentModel(
 			label && !levelWins && catalog ? resolveStyleListIndents(paragraph, catalog) : undefined;
 		const indents = levelWins ? paragraph : (styleListIndents ?? resolved);
 		const ownFirstLine = indents.firstLineTwips !== undefined || indents.hangingTwips !== undefined;
+		const mathAlignment = standaloneMathAlignment(paragraph.runs, model.mathDisplayAlignment);
 		// A symbol that shares its run with text is drawn in its own font, the text in the run's.
 		const runs = adaptContentControlTags(
 			paragraph.runs,
 			(run) => {
 				const dropHyperlinkStyle = tocHyperlinkRuns.has(run);
 				return symbolSegments(run).flatMap((segment) => {
+					const math = segment.equation;
 					const { adapted, formatting } = adaptRunWithFormatting(
-						segment,
+						math && mathAlignment && !math.display
+							? { ...segment, equation: { ...math, display: true } }
+							: segment,
 						paragraph.style,
 						markLabel,
 						tableStyleRun,
@@ -847,8 +845,8 @@ export function adaptDocumentModel(
 				emptyLineFont: mark ? fontOf(withFontFallback(mark)) : undefined,
 				align:
 					paragraph.runs.find((run) => run.image?.horizontalRule)?.image?.horizontalRule?.align ??
-					resolved.align ??
-					(isDisplayEquationParagraph(paragraph) ? 'center' : undefined),
+					mathAlignment ??
+					resolved.align,
 				direction: resolved.direction,
 				spacingBeforeTwips:
 					suppressAutoBefore && resolved.spacingBeforeAuto && !addParagraphSpacing

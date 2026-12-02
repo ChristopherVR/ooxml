@@ -287,15 +287,18 @@ export function linesAndAreas(model: ChartViewModel, frame: Frame, out: string[]
 			const below = stacked ? (acc[i] ?? 0) : 0;
 			const top = below + (v ?? 0);
 			if (stacked) acc[i] = top;
-			points.push([frame.band(i), frame.value(top)]);
+			const x = frame.band(i);
+			const topY = frame.value(top);
+			const bottomY = frame.value(below);
+			points.push([x, topY]);
 			marks.push({
 				series: s,
 				index: i,
-				x: frame.band(i),
-				y: frame.value(top),
+				x,
+				y: area ? (topY + bottomY) / 2 : topY,
 				radius: area ? 0 : chartMarkerRadius(s, i, 2.5),
 			});
-			lower.push([frame.band(i), frame.value(below)]);
+			lower.push([x, bottomY]);
 		});
 		layers.push({
 			series: s,
@@ -312,8 +315,7 @@ export function linesAndAreas(model: ChartViewModel, frame: Frame, out: string[]
 			const poly = [...points, ...[...lower].reverse()]
 				.map(([x, y]) => `${n(x)},${n(y)}`)
 				.join(' ');
-			const opacity = frame.powerpointPrint ? '' : ' fill-opacity="0.85"';
-			out.push(`<polygon points="${poly}" fill="${color}"${opacity}${filter}/>`);
+			out.push(`<polygon points="${poly}" fill="${color}"${filter}/>`);
 			continue;
 		}
 		let segment: { x: number; y: number }[] = [];

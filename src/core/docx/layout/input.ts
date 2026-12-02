@@ -26,6 +26,8 @@ export interface LayoutRun {
 	textScalePercent?: number;
 	ligatures?: import('../ligatures').Ligatures;
 	smallCaps?: boolean;
+	/** Effective language when the run uses All caps, including for generated field text. */
+	capsLanguage?: string;
 	characterSpacingPx?: number;
 	snapToGrid?: false;
 	kerningThresholdPt?: number;

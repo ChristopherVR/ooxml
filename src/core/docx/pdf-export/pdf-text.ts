@@ -158,6 +158,12 @@ export class DocxPdfText {
 		// of successive lines share one grid, as in Word.
 		const leader = fragment.leader ? this.leaders?.leaderRun(this, fragment, font, x) : undefined;
 		if (leader) {
+			if (fragment.leader === 'dot' && leader.text && leader.xPx - x > 0.01) {
+				// Word writes a space at the tab's start, before the first whole dot cell.
+				fillWith(page, fragment.color);
+				const space = { ...fragment, widthPx: this.measurer.widthOf(' ', font) };
+				this.#text(page, ' ', font, x, baseline, space, 0);
+			}
 			x = leader.xPx;
 			fragment = { ...fragment, widthPx: leader.widthPx };
 		}
@@ -193,6 +199,27 @@ export class DocxPdfText {
 			this.#rule(page, fragment, x, baseline + rule.offset, rule.width);
 		}
 		if (fragment.strike) this.#rule(page, fragment, x, baseline - font.sizePx * 0.28, thickness);
+	}
+
+	/** Writes authored whitespace or a tab's blank advance as selectable spaces. */
+	drawSpace(
+		page: PdfVectorPage,
+		fragment: LayoutFragment,
+		x: number,
+		line: LayoutLine,
+		lineTop: number,
+	): void {
+		if (fragment.widthPx <= 0) return;
+		this.#line = line;
+		const baseline = this.#wordBaseline(fragment, line, lineTop);
+		x = this.leaders?.wordPdfLineXPx(line, fragment, x, (page.width * 4) / 3) ?? x;
+		const font = this.#font(fragment);
+		// Word writes one space at the left of a blank tab and moves to the stop separately.
+		// Filling the entire advance would join independent columns when the PDF is read.
+		if (fragment.tab)
+			fragment = { ...fragment, text: ' ', widthPx: this.measurer.widthOf(' ', font) };
+		fillWith(page, fragment.color);
+		this.#text(page, fragment.text, font, x, baseline, fragment, 0);
 	}
 
 	/**

@@ -152,6 +152,21 @@ describe('data labels in the summary and view', () => {
 });
 
 describe('data labels in the SVG', () => {
+	it('centres area labels inside the filled region', () => {
+		const svg = render(
+			chart(
+				`<c:areaChart>${series(0, 'S', [32, 23, 17], dLbls(flags(['showVal'])))}<c:axId val="1"/><c:axId val="2"/></c:areaChart>`,
+			),
+		);
+		const polygon = /<polygon points="([^"]+)" fill="#4472C4"[^>]*>/u.exec(svg);
+		expect(polygon?.[0]).toBeDefined();
+		const vertices = polygon?.[1]?.split(' ').map((point) => Number(point.split(',')[1])) ?? [];
+		const top = vertices[0]!;
+		const bottom = vertices.at(-1)!;
+		expect(textY(svg, '32')).toBeCloseTo((top + bottom) / 2 + 3.5, 1);
+		expect(polygon?.[0]).not.toContain('fill-opacity');
+	});
+
 	it('draws no label without c:dLbls, and the values with them', () => {
 		const plain = render(column(series(0, 'S', [10, 20, 30])));
 		const labelled = render(column(series(0, 'S', [10, 20, 30], dLbls(flags(['showVal'])))));

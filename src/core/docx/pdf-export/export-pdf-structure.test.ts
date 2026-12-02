@@ -5,6 +5,7 @@ import { loadDocx } from '../index';
 import { createFakeMeasurer } from '../layout/index';
 import { describe, expect, it } from 'vitest';
 import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
+import { openPdf } from '../../pdf/index';
 import { exportDocxPdf } from './export-pdf';
 import { fieldLinkTarget } from './pdf-navigation';
 
@@ -58,6 +59,25 @@ const linked = () =>
 	);
 
 describe('exportDocxPdf navigation and structure', () => {
+	it('prints bold errors for unresolved bookmark fields and retains locked results', async () => {
+		const simple = (instruction: string, cache: string, locked = false) =>
+			`<w:p><w:fldSimple w:instr="${instruction}"${locked ? ' w:fldLock="true"' : ''}>${run(cache)}</w:fldSimple></w:p>`;
+		const { model } = await docx(
+			simple('PAGEREF Missing', '9') +
+				simple('PAGEREF Missing', '9', true) +
+				simple('REF Missing', 'Cache') +
+				simple('NOTEREF Missing', '9') +
+				heading(1, 'Target', 'Target') +
+				simple('PAGEREF target', '1'),
+		);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const page = await (await openPdf(bytes)).page(0);
+		expect(page.spans.map((span) => span.text.trim()).join(' ')).toBe(
+			'Error! Bookmark not defined. 9 Error! Reference source not found. Error! Bookmark not defined. Target 1',
+		);
+		expect(page.spans.find((span) => span.text.startsWith('Error!'))?.font.bold).toBe(true);
+	});
+
 	it('turns hyperlinks and cross-references into link annotations', async () => {
 		const { model } = await linked();
 		const { bytes } = await exportDocxPdf(model, { measurer });

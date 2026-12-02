@@ -55,19 +55,11 @@ function patched(run: LayoutRun, patch: Patch, first: boolean): LayoutRun {
 	const text = first && result ? result.text : '';
 	// A run drawn in capitals (`w:caps`) shows its result in capitals too, in French (France)
 	// without the accents of the letters the formatting capitalised.
-	const capsLanguage =
-		run.text === patch.source
-			? undefined
-			: run.text === patch.source.toUpperCase()
-				? ''
-				: run.text === allCapsText(patch.source, 'fr-FR')
-					? 'fr-FR'
-					: undefined;
 	return {
 		...run,
 		text:
-			capsLanguage !== undefined
-				? allCapsText(text, capsLanguage)
+			run.capsLanguage !== undefined
+				? allCapsText(text, run.capsLanguage)
 				: // A French (France) small caps run lost its accents the same way.
 					run.smallCaps && run.text !== patch.source
 					? smallCapsText(text, 'fr-FR')
@@ -75,6 +67,7 @@ function patched(run: LayoutRun, patch: Patch, first: boolean): LayoutRun {
 		sourceLength,
 		...(first && result?.fontFamily ? { fontFamily: result.fontFamily } : {}),
 		...(first && result?.fontSizePt ? { fontSizePt: result.fontSizePt } : {}),
+		...(first && result?.bold ? { bold: true } : {}),
 	};
 }
 
@@ -134,9 +127,10 @@ function hasAnyField(blocks: readonly DocumentModel['blocks'][number][]): boolea
 export function withComputedFieldRuns(
 	input: LayoutDocumentInput,
 	model: DocumentModel,
+	bookmarkBlocks?: readonly DocumentModel['blocks'][number][],
 ): LayoutDocumentInput {
 	if (!hasAnyField(model.blocks)) return input;
-	const fields = computedFields(model);
+	const fields = computedFields(model, bookmarkBlocks ? { bookmarkBlocks } : {});
 	const paragraphs = new Map(documentParagraphs(model.blocks).map((item) => [item.id, item]));
 	const block = (item: LayoutBlock): LayoutBlock => {
 		if (item.kind === 'paragraph')

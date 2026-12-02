@@ -7,7 +7,7 @@ import { NO_TWIPS } from './units';
 function turnsInFragment(cell: LayoutTableCell, row: LayoutTableRow): boolean {
 	return Boolean(
 		cell.textRotation &&
-		((row.heightRule === 'exact' && row.heightPx) || (cell.rowSpan ?? 1) > 1) &&
+		((row.heightPx && (row.heightRule === 'exact' || row.cantSplit)) || (cell.rowSpan ?? 1) > 1) &&
 		cell.paragraphs.length &&
 		!cell.blocks?.some((block) => block.kind === 'table') &&
 		!cell.paragraphs.some((paragraph) => paragraph.floats?.length || paragraph.footnotes?.length),

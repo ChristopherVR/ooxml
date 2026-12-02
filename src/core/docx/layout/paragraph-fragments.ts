@@ -71,6 +71,7 @@ export function buildFragments(
 					runIndex,
 				};
 		if (entry.kernAfterPx) fragment.kernAfterPx = entry.kernAfterPx;
+		if (token.kind === 'tab') fragment.tab = true;
 		if (entry.leader) fragment.leader = entry.leader;
 		if (token.kind === 'object' && run?.object) {
 			fragment.object = run.object.rule ? { ...run.object, widthPx: entry.widthPx } : run.object;

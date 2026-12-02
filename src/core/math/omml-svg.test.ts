@@ -76,6 +76,22 @@ describe('equation drawing', () => {
 		expect(drawEquation('<m:oMath xmlns:m="x"/>', 16)).toBeUndefined();
 		expect(drawEquation('not xml', 16)).toBeUndefined();
 	});
+
+	it('adds a thin space after math punctuation, including across formatting runs', () => {
+		const run = (text: string, normal = false) =>
+			`<m:r>${normal ? '<m:rPr><m:nor/></m:rPr>' : ''}<m:t xml:space="preserve">${text}</m:t></m:r>`;
+		const width = (...runs: string[]) =>
+			drawEquation(
+				`<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">${runs.join('')}</m:oMath>`,
+				12,
+			)!.widthPx;
+		expect(width(run('0;2')) - width(run('0;2', true))).toBeCloseTo(2);
+		expect(width(run('0;'), run('2', true))).toBe(width(run('0;2')));
+		expect(width(run('0:2')) - width(run('0:2', true))).toBeCloseTo(2);
+		expect(width(run('0,2'))).toBe(width(run('0,2', true)));
+		expect(width(run('0: 2'))).toBe(width(run('0: 2', true)));
+		expect(width(run('0;'))).toBe(width(run('0;', true)));
+	});
 });
 
 describe('minus signs', () => {

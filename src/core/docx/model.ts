@@ -218,6 +218,8 @@ export interface DocumentModel {
 	 * `w:noLineBreaksBefore`, `w:noLineBreaksAfter`); read only, settings.xml is saved as loaded.
 	 */
 	kinsoku?: import('../text/kinsoku').KinsokuSettings;
+	/** Standalone equation alignment from math settings. False uses paragraph formatting. */
+	mathDisplayAlignment?: import('./equation').MathDisplayAlignment | false;
 	/** Custom separator stories, including explicitly empty separators. */
 	footnoteSeparators?: { separator?: Note; continuationSeparator?: Note };
 	endnotes?: Note[];

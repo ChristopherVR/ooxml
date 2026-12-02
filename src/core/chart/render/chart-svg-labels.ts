@@ -120,7 +120,7 @@ export function barLabels(model: ChartViewModel, marks: readonly BarMark[], out:
 	}
 }
 
-/** A plotted point: a line or scatter vertex, a bubble (with its radius), an area crest. */
+/** A plotted point: a line or scatter vertex, a bubble (with its radius), an area segment centre. */
 export interface PointMark {
 	series: ChartSeriesView;
 	index: number;

@@ -145,6 +145,7 @@ export function layoutDocumentModel(
 	const input = withComputedFieldRuns(
 		adaptDocumentModel(projected.model, note, options, textBoxes, adaptCache),
 		projected.model,
+		projected.model.blocks,
 	);
 	const storyMargins = createStoryMargins(projected.model, measurer, options, note);
 	if (storyMargins) input.storyMargins = storyMargins;

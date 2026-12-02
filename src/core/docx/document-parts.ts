@@ -5,6 +5,7 @@ import type JSZip from 'jszip';
 import type { Block, HeaderFooterSlots, Note, SectionProperties } from './model';
 import type { Twips } from './units';
 import { first, getW, parseXml, type XmlElement } from './xml';
+import { readMathDisplayAlignment, type MathDisplayAlignment } from './equation';
 import { readCompatibilitySettings, type CompatibilitySettings } from './compatibility';
 import { onOffElement, parseTwips, parseUnsignedInteger } from './simple-types';
 import { parseKinsokuSettings } from './kinsoku-settings';
@@ -49,6 +50,7 @@ interface SettingsInfo extends CompatibilitySettings {
 	consecutiveHyphenLimit?: number;
 	doNotHyphenateCaps?: boolean;
 	kinsoku?: KinsokuSettings;
+	mathDisplayAlignment?: MathDisplayAlignment | false;
 	footnoteNumFmt?: StNumberFormat;
 	endnoteNumFmt?: StNumberFormat;
 }
@@ -65,6 +67,7 @@ function parseSettingsFromRoot(root: XmlElement | null | undefined): SettingsInf
 		'w:endnotePr/w:numFmt',
 	);
 	const kinsoku = parseKinsokuSettings(root);
+	const mathDisplayAlignment = readMathDisplayAlignment(root);
 	const hyphenationZoneTwips = parseTwips(getW(first(root, 'hyphenationZone'), 'val'));
 	const consecutiveHyphenLimit = parseUnsignedInteger(
 		getW(first(root, 'consecutiveHyphenLimit'), 'val'),
@@ -73,6 +76,7 @@ function parseSettingsFromRoot(root: XmlElement | null | undefined): SettingsInf
 	return {
 		...readCompatibilitySettings(first(root, 'compat')),
 		...(kinsoku ? { kinsoku } : {}),
+		...(mathDisplayAlignment === undefined ? {} : { mathDisplayAlignment }),
 		evenAndOddHeaders: onOffElement(first(root, 'evenAndOddHeaders')) === true,
 		autoHyphenation: onOffElement(first(root, 'autoHyphenation')) === true,
 		...(hyphenationZoneTwips !== undefined ? { hyphenationZoneTwips } : {}),
@@ -121,6 +125,7 @@ async function resolveSlots(
 }
 
 export interface DocumentPartsResult extends CompatibilitySettings {
+	mathDisplayAlignment?: MathDisplayAlignment | false;
 	sections: SectionProperties[];
 	footnotes?: Note[];
 	footnoteSeparators?: import('./model').DocumentModel['footnoteSeparators'];
@@ -242,6 +247,9 @@ export async function parseDocumentParts(
 			? { allowHyphenationAtTrackBottom: settings.allowHyphenationAtTrackBottom }
 			: {}),
 		...(settings.kinsoku ? { kinsoku: settings.kinsoku } : {}),
+		...(settings.mathDisplayAlignment === undefined
+			? {}
+			: { mathDisplayAlignment: settings.mathDisplayAlignment }),
 		...(footnotes ? { footnotes } : {}),
 		...(footnoteSeparators ? { footnoteSeparators } : {}),
 		...(endnotes ? { endnotes } : {}),

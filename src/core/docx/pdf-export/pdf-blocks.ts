@@ -239,6 +239,15 @@ export function paintParagraph(
 				pictures.draw(page, fragment.object, x + fragment.xPx, lineTop + (fragment.topPx ?? 0));
 				return;
 			}
+			// A tab without a leader still separates its neighbours in selectable text.
+			// The first space is emitted with the previous word; keep later authored spaces too.
+			if (
+				(fragment.tab && !fragment.leader) ||
+				(fragment.text === ' ' && line.fragments[index - 1]?.text === ' ')
+			) {
+				text.drawSpace(page, fragment, x + fragment.xPx, line, lineTop);
+				return;
+			}
 			if (!fragment.text && !fragment.leader && !fragment.background) return;
 			// A space fragment after a word is written with the word as its trailing space, stretched to
 			// the space's laid-out width (justified lines widen it); its own fragment then draws only

@@ -558,9 +558,35 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       GitHub-hosted release comparison workflow (#492).
 - [x] **P2** Add 96 distinct LibreOffice Writer fixtures and record PDFs with LibreOffice itself
       for an independent comparison against the same ooxml exports.
+- [x] **P2** Preserve consecutive authored spaces in selectable PDF text. Word text lines
+      now match in `tdf136613`, `tdf129237` and `MsWordCompTrailingBlanks`.
+- [x] **P2** Keep blank tab stops as selectable separators without filling their advance
+      with spaces. A native Word probe matches extracted text across ten tab-stop positions.
+- [x] **P2** Preserve the selectable space before a dotted tab leader when the first whole
+      dot cell starts to the right of the preceding text. The text lines in
+      `tdf154319-ToC_with_s_and_d` match Word.
+- [x] **P2** Keep an exact-height row intact when only its text would fit before a page break.
+      In `tdf129575-directAfter`, row 15 starts on the third page as it does in Word.
+- [x] **P2** Give an empty continuation page to the continuous section whose contents start
+      at its top so the page gets the correct first-page header and footer. The native PDF for
+      `tdf131963` matches line by line.
+- [x] **P2** Use the document's display defaults and any local math justification for a
+      standalone equation. Word probes cover inherited centre and right alignment, explicit
+      left and right alignment, and an inline equation next to text.
+- [x] **P2** Match Word's spacing after standalone equation punctuation, including across math
+      runs. The native Word PDF for `tdf170171` matches line by line.
+- [ ] **P2** Honour per-run fonts within standalone equations (`tdf170171`).
+- [x] **P2** Centre flat area-chart labels between the top and bottom of their filled segment
+      and use the authored fill opacity. The native PDF comparison for `tdf130031`
+      shows its value labels inside the filled area.
+- [ ] **P2** Honour Windows short-date formats for applicable source-linked chart date axes
+      and keep the final date label within the chart frame (`tdf130031`).
 - [x] **P2** Capture native Word PDFs for the 96 expanded fixtures. Word 16.0.20625 used
       Open and Repair for one fixture and Microsoft Print to PDF for another. The reference cache
       records these modes separately from the 94 standard exports.
+- [ ] **P2** The native Word and LibreOffice PDFs differ on missing bookmark fields in
+      `tdf164905`, equation punctuation in `tdf170171`, and tab-separated text in
+      `tdf106690-cell`. The export follows the observed Word behavior for those cases.
 - [x] **P2** Draw charts inside Word drawing groups in the editor, Print Layout and PDF export.
       The chart in `tdf124398_groupshapeChart` is visible and its original part survives a text edit.
 - [x] **P2** Keep authored X coordinates when scatter caches contain blanks, and draw scatter
@@ -575,8 +601,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Keep a rotated, vertically merged table cell in its printed page fragment. `tdf127118`
       now exports on two pages, as in Word and LibreOffice.
 - [ ] **P2** Explicit chart axis title positioning and text rotation need further native checks.
-- [ ] **P2** Turned table cells in floating or nested tables and unmerged rows without a fixed
-      height still need layout support.
+- [x] **P2** Turn text in non-splitting table rows with a minimum height. The bottom-to-top
+      label in `tdf124261` now stays on one line, as in Word.
+- [ ] **P2** Turned table cells in nested tables and rows that can split still need layout
+      support. Floating-table cases need more native checks.
 - [x] **P2** Reserve the physical footer for continuous section columns. With Carlito supplied,
       `shape-anchored-in-follow.docx` exports three pages and keeps the VML rectangle on page two.
 - [x] **P2** Balance double-spaced continuous columns, suppress first-paragraph automatic space
@@ -672,6 +700,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       result (`layout/page-fields.ts`), except that a MERGEFIELD in a header or footer of a
       document without mail merge settings shows «Name» in Print Layout and PDF, as Word 16 does
       (#368); Update Fields skips the `\n \r \w \p` switches.
+- [x] **P2** Show Word's bold error text in Print Layout and PDF when a body REF, PAGEREF
+      or NOTEREF field names a missing bookmark. Locked fields retain their saved results.
+      The native Word PDF for `hyperlink.docx` matches line by line.
 - [ ] **P2** A HYPERLINK written as a complex field (`w:fldChar` and `w:instrText`, as Word writes
       table of contents entries and cross-reference links) is kept on save but is not followed as
       a link, and its result edits as plain text (`docx/parse-warnings.ts`; the sample

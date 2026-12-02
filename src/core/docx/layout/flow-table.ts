@@ -253,6 +253,7 @@ export function placeTable(
 		oversizedFloatingKeep: boolean,
 	) {
 		const canSplitOversized = oversizedCantSplitRow !== 'clip' && !isHeader;
+		const minimumTopBorder = activeBorders && row.heightRule !== 'exact' ? topBorder(initial) : 0;
 		let firstFragment = true;
 		const putRow = (layout: RowLayout) => {
 			fragmentRows.push(toRowBox(layout, false, firstFragment ? row : undefined));
@@ -390,15 +391,12 @@ export function placeTable(
 				remainingRow = null;
 				continue;
 			}
-			// Word does not split a row whose minimum height, with its horizontal borders, does not fit
-			// in the space left: the whole row moves to the next page (#424).
+			// Word moves a row whole if its minimum or exact height does not fit in the space left.
 			if (
 				remainingRow === initial &&
 				row.heightPx &&
-				row.heightRule !== 'exact' &&
-				!(cursor.atColumnTop && fragmentRows.every((item) => item.repeated)) &&
-				row.heightPx + (activeBorders ? topBorder(initial) : 0) + (initial.borderBottomPx ?? 0) >
-					remaining + 1e-6
+				!fresh &&
+				row.heightPx + minimumTopBorder + (initial.borderBottomPx ?? 0) > remaining + 1e-6
 			) {
 				startNewFragment();
 				remainingRow = layoutRow(row, cursor.columnWidthPx, measurer, note);

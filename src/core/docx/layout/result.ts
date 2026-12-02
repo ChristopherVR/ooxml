@@ -36,6 +36,8 @@ export interface LayoutFragment {
 	topPx?: number;
 	/** Height of the fragment's font box (ascent + descent), used as its CSS line height. */
 	boxHeightPx?: number;
+	/** This fragment advances to a tab stop. */
+	tab?: true;
 	/** A tab's leader fill (dots, hyphens, a line…) drawn across its width. */
 	leader?: 'dot' | 'hyphen' | 'underscore' | 'heavy' | 'middleDot';
 	/** Whole 1/600 inch rows cut per glyph on an overfull tag line (`tag-line-compress.ts`, #415). */

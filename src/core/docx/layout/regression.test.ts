@@ -126,6 +126,22 @@ describe('tables splitting across pages', () => {
 		expect(texts).toHaveLength(40);
 	});
 
+	it('moves a fixed-height row intact when its text fits but its box does not', () => {
+		const fixed = table(5);
+		fixed.rowProperties = Array.from({ length: fixed.rows.length }, () => ({
+			heightTwips: twips(600),
+			heightRule: 'exact',
+		}));
+		const result = layoutDocumentModel(model([fixed], 150), measurer);
+		const rowsPerPage = result.pages.map((page) =>
+			page.columns.flatMap((column) =>
+				column.blocks.flatMap((block) => (block.kind === 'table' ? block.rows : [])),
+			),
+		);
+		expect(rowsPerPage.map((rows) => rows.length)).toEqual([2, 2, 1]);
+		expect(rowsPerPage.flat().map((row) => row.heightPx)).toEqual([40, 40, 40, 40, 40]);
+	});
+
 	it('keeps every placed table inside the printable height of its page', () => {
 		const result = layoutDocumentModel(model([table(40)], 200), measurer);
 		for (const page of result.pages)
@@ -228,6 +244,22 @@ describe('sections and the header/footer contract', () => {
 		const pages = layoutDocumentModel(doc, measurer).pages;
 		expect(pages).toHaveLength(2);
 		expect(blockIds(at(pages, 1))).toEqual(['boundary', 'last']);
+	});
+
+	it('gives an empty continuation page to its first section with body content', () => {
+		const doc = model([
+			paragraph('first', 'First'),
+			paragraph('break', '', { runs: [{ text: '', break: 'page' }] }),
+			paragraph('boundary', ''),
+			paragraph('last', 'Last'),
+		]);
+		doc.compatibilityMode = 14;
+		doc.sections = [section('boundary', 'nextPage'), section('last', 'continuous')];
+		const { pages } = layoutDocumentModel(doc, measurer);
+		expect(pages.map((page) => [page.sectionIndex, page.pageInSection, blockIds(page)])).toEqual([
+			[0, 0, ['first', 'break']],
+			[1, 0, ['last']],
+		]);
 	});
 
 	it('allows a continuous section to follow a terminal column break beside a float on the same page', () => {
