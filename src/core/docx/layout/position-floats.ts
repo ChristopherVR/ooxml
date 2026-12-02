@@ -1,5 +1,6 @@
 import { cellParagraphs } from './table-cell-layout';
-import { anchorPoint, floatBox, pageFrames, placeInFrames } from './floats';
+import { anchorPoint, floatBox, isParagraphAnchoredV, pageFrames, placeInFrames } from './floats';
+import { wrapsText } from './wrap';
 import type { LayoutDocumentInput, LayoutFloat, LayoutParagraph } from './input';
 import {
 	cellVerticalOffset,
@@ -145,9 +146,20 @@ export function positionFloats(
 						paragraph,
 						anchorPoint(block.lines, float.sourceOffset),
 					);
-					boxes.push(
-						floatBox(block.blockId, float, float.index ?? position, placeInFrames(float, frames)),
-					);
+					const placedAt = placeInFrames(float, frames);
+					// An autofitted box kept with its anchor can move up to the paper edge
+					// when it would otherwise cut off its last lines.
+					if (
+						storyTopPx === undefined &&
+						float.textBoxLayout &&
+						float.textBox?.autofit === 'shape' &&
+						!float.textBox.link &&
+						wrapsText(float) &&
+						isParagraphAnchoredV(float) &&
+						float.heightPx <= page.heightPx - page.marginTopPx
+					)
+						placedAt.yPx = Math.min(placedAt.yPx, page.heightPx - float.heightPx);
+					boxes.push(floatBox(block.blockId, float, float.index ?? position, placedAt));
 				}
 			}
 		if (boxes.length)

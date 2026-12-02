@@ -24,7 +24,6 @@ import { viewBoxMatrix } from '../../pdf/write/pdf-svg-viewbox';
 import { PdfVectorPage, type PdfImageResource } from '../../pdf/write/pdf-vector';
 import { paintBlock } from './pdf-blocks';
 import type { DocxPdfHooks } from './pdf-hooks';
-import { blockPictures } from './pdf-objects';
 import type { DecodedPicture, DocxPdfPicture, DocxPdfPictures } from './pdf-pictures';
 import type { DocxPdfReportBuilder } from './pdf-report';
 import type { DocxPdfText } from './pdf-text';
@@ -118,16 +117,13 @@ export class DocxPdfDrawings {
 			object.groupTextBoxes?.some((child) => child.textBox.wordArt || child.rotation)
 		)
 			this.#wordArt ??= await import('./pdf-word-art');
-		if (object.textBoxLayout)
-			await this.pictures.prepare(blockPictures(object.textBoxLayout.blocks));
-		for (const child of object.groupTextBoxes ?? [])
-			await this.pictures.prepare(blockPictures(child.layout.blocks));
 	}
 
 	/** Prepares a bounded EMF or WMF replay using the shared graphics converter. */
 	async prepareMetafile(
 		partName: string,
 		bytes: Uint8Array,
+		drawn: { width: number; height: number },
 	): Promise<'vector' | DecodedPicture | undefined> {
 		if (bytes.byteLength < 18 || bytes.byteLength > 2 * 1024 * 1024) return undefined;
 		const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -180,8 +176,12 @@ export class DocxPdfDrawings {
 				}
 			}
 			// The converter can paint things like hatch brushes that the PDF SVG writer cannot.
+			// Device-coordinate bounds can be much larger than the printed picture. Replaying at
+			// the picture's display size bounds per-record raster work and still preserves vectors above.
 			const raster = await convertMetafileToImageData(bytes, {
 				...METAFILE_OPTIONS,
+				maxWidth: Math.min(METAFILE_OPTIONS.maxWidth, Math.max(1, Math.ceil(drawn.width))),
+				maxHeight: Math.min(METAFILE_OPTIONS.maxHeight, Math.max(1, Math.ceil(drawn.height))),
 				...(this.fontFiles.length ? { fonts: this.fontFiles.map(({ data }) => data) } : {}),
 			});
 			if (raster) return { width: raster.width, height: raster.height, rgba: raster.data };

@@ -1,0 +1,140 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { decodePng } from '../../drawingml/raster-decode';
+import { openPdf, type PdfPageContent } from '../../pdf/index';
+import { loadDocx } from '../index';
+import { pageLines } from '../pdf-import/lines';
+import { referenceFonts } from './__fixtures__/word-reference/reference';
+import { exportDocxPdf } from './index';
+
+const fonts = referenceFonts();
+const fixture = (name: string) =>
+	loadDocx(readFileSync(new URL(`./__fixtures__/libreoffice/${name}.docx`, import.meta.url)));
+
+async function exportFixture(name: string) {
+	const { model, media } = await fixture(name);
+	const { bytes, report } = await exportDocxPdf(model, { ...(media ? { media } : {}), fonts });
+	return { pdf: await openPdf(bytes), report, media };
+}
+
+const linesOf = (page: PdfPageContent) => pageLines(page.index, page.spans).lines;
+const compact = (text: string) => text.replace(/\s+/gu, '');
+
+describe('Word PDF export with LibreOffice regression fixtures', () => {
+	it.each(['tdf115719', 'tdf115719b', 'tdf123243'])(
+		'keeps both text boxes visible on the expected page in %s (#521, #621)',
+		async (name) => {
+			const { pdf } = await exportFixture(name);
+			const count = name === 'tdf123243' ? 1 : 2;
+			expect(pdf.pageCount).toBe(count);
+			const first = await pdf.page(0);
+			expect(linesOf(first).map(({ text }) => compact(text))).toContain('Firstpara.');
+			if (count === 2)
+				expect(first.spans.map(({ text }) => text).join('')).not.toContain('TextBox');
+			const page = await pdf.page(count - 1);
+			const lines = linesOf(page);
+			const text = compact(lines.map((line) => line.text).join(' '));
+			for (const side of ['Left', 'Right']) {
+				expect(text).toContain(`${side}TextBox,start.`);
+				expect(text).toContain(`${side}TextBox,end.`);
+			}
+			expect(Math.max(...lines.map(({ bottom }) => bottom))).toBeLessThanOrEqual(page.height);
+		},
+	);
+
+	it('keeps all rows of the table in a wrapping text box within the body area (#622)', async () => {
+		const { pdf } = await exportFixture('tdf137655');
+		expect(pdf.pageCount).toBe(2);
+		const continuation = await pdf.page(1);
+		const header = linesOf(continuation).findIndex(({ text }) => text === 'aaaaaaa');
+		expect(header).toBeGreaterThanOrEqual(0);
+		const rows = linesOf(continuation).slice(header + 1, header + 20);
+		expect(rows.map(({ text }) => compact(text))).toEqual(
+			Array.from({ length: 19 }, (_, index) => String(index + 1)),
+		);
+		// The A4 body ends at 785.2 pt. The footer page number is below this boundary.
+		expect(rows.at(-1)?.bottom).toBeLessThan(785.2);
+	});
+
+	it('starts the floated table on the deleted anchor page (#623)', async () => {
+		const { pdf } = await exportFixture('floattable-deleted-anchor');
+		expect(pdf.pageCount).toBe(3);
+		const first = await pdf.page(0);
+		const last = await pdf.page(2);
+		expect(linesOf(first).map(({ text }) => text)).toContain('Talking Points');
+		expect(compact(last.spans.map(({ text }) => text).join(' '))).toContain(
+			'Lynccontactlistforquickcalling.',
+		);
+	});
+
+	it('keeps long floating table content flowing through all six pages (#623)', async () => {
+		const { pdf } = await exportFixture('floattable-avoid-manip-ofst');
+		expect(pdf.pageCount).toBe(6);
+		const pages = await Promise.all(Array.from({ length: pdf.pageCount }, (_, i) => pdf.page(i)));
+		const body = pages.map((page) => linesOf(page).filter(({ text }) => text.trim()));
+		for (const lines of body) {
+			expect(lines.length).toBeGreaterThan(15);
+			expect(lines.at(-1)?.baseline).toBeLessThan(720);
+		}
+		const text = compact(body.flatMap((lines) => lines.map((line) => line.text)).join(' '));
+		for (let number = 1; number <= 6; number++) expect(text).toContain(`Page${number}:`);
+		expect(text).toContain('Xxxxxxxx/Xxxxxxxx´Xxxxxxxx,Xxx-XxxxXxxxxxxxxxxxxxXxxxxxxx.');
+	});
+
+	it('starts a split floating table on the same page as its keep-with-next paragraph (#624)', async () => {
+		const { pdf } = await exportFixture('tdf170620');
+		expect(pdf.pageCount).toBe(2);
+		const first = linesOf(await pdf.page(0));
+		const second = linesOf(await pdf.page(1));
+		expect(first.map(({ text }) => compact(text))).toContain('Keep-with-nextparagraph');
+		expect(first.map(({ text }) => text)).toContain('Inner table A1');
+		const rowNumbers = [...first, ...second].flatMap(
+			({ text }) => /^Inner table A(\d+)$/u.exec(text)?.[1] ?? [],
+		);
+		expect(rowNumbers).toEqual(Array.from({ length: 56 }, (_, index) => String(index + 1)));
+		expect(second.at(-1)?.text).toBe('Inner table A56');
+	});
+
+	it.each([
+		['testWPGtextboxes', ['image1.png'], ['39×29']],
+		['WPGbodyPr', ['image1.png'], ['865×613']],
+		['fdo76591', ['image1.emf', 'image2.emf', 'image3.png'], []],
+		['tdf48658_transparentOLEheader', ['image1.jpeg'], []],
+	] as const)('loads and draws pictures in %s (#625)', async (name, files, dimensions) => {
+		const { pdf, report, media } = await exportFixture(name);
+		expect([...(media?.keys() ?? [])].sort()).toEqual(files.map((file) => `word/media/${file}`));
+		expect(report.omitted).toEqual([]);
+		const { images } = await pdf.page(0, { images: true });
+		expect(images).toHaveLength(files.length);
+		expect(images.every((image) => image.data?.length && image.width > 0 && image.height > 0)).toBe(
+			true,
+		);
+		for (const extent of dimensions)
+			expect(images.map(({ pixelWidth, pixelHeight }) => `${pixelWidth}×${pixelHeight}`)).toContain(
+				extent,
+			);
+		if (name === 'tdf48658_transparentOLEheader')
+			expect(images[0]).toMatchObject({ format: 'jpeg', y: expect.any(Number) });
+	});
+
+	it('paints the OLE preview with a raster sized for its print box (#626)', async () => {
+		const { pdf, report } = await exportFixture('tdf95777');
+		expect(report.omitted).toEqual([]);
+		const { images } = await pdf.page(0, { images: true });
+		expect(images).toHaveLength(1);
+		const image = images[0];
+		expect(image).toMatchObject({
+			width: 358.5,
+			height: 269.25,
+			pixelWidth: 478,
+			pixelHeight: 359,
+		});
+		const raster = image?.data && decodePng(image.data);
+		expect(
+			raster?.rgb.some(
+				(value, index) => value < 100 && (raster.alpha?.[Math.floor(index / 3)] ?? 255) > 0,
+			),
+		).toBe(true);
+	});
+});

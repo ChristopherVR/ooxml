@@ -241,6 +241,7 @@ export function placeTable(
 		isHeader: boolean,
 		keepNext: TableKeepNext | undefined,
 		followingHeight: () => number,
+		oversizedFloatingKeep: boolean,
 	) {
 		const canSplitOversized = oversizedCantSplitRow !== 'clip' && !isHeader;
 		let remainingRow: RowLayout | null = initial;
@@ -339,7 +340,7 @@ export function placeTable(
 			const nextHeight = keepNext?.trailsRow && !cantSplit ? followingHeight() : 0;
 			let cut = Math.min(remaining, remainingRow.heightPx);
 			if (keepNext && !cantSplit && remainingRow.heightPx + nextHeight > remaining + 1e-6) {
-				cut = keepNext.cut(remainingRow, remaining, nextHeight, fresh);
+				cut = keepNext.cut(remainingRow, remaining, nextHeight, fresh || oversizedFloatingKeep);
 			}
 			if (remainingRow.heightPx <= remaining && cut >= remainingRow.heightPx) {
 				fragmentRows.push(toRowBox(remainingRow, false));
@@ -460,14 +461,10 @@ export function placeTable(
 			const next = table.rows[index + 1];
 			if (!next) return followingKeepHeight?.() ?? 0;
 			const nextLayout = layoutRow(next, cursor.columnWidthPx, measurer, () => {});
-			const first = firstRowLine(nextLayout);
-			const height =
-				next.cantSplit || !Number.isFinite(first)
-					? nextLayout.heightPx
-					: Math.max(first, nextLayout.minimumHeightPx ?? 0);
-			return Math.max(0, height - (layout.borderBottomPx ?? 0));
+			return Math.max(0, rowStartHeight(next, nextLayout) - (layout.borderBottomPx ?? 0));
 		};
 		if (!hasKeepNext) overflowingKeepColumn = undefined;
+		let oversizedFloatingKeep = Boolean(table.floating && overflowingKeepColumn === cursor.column);
 		if (hasKeepNext && overflowingKeepColumn !== cursor.column) {
 			let chainHeight = layout.heightPx;
 			let lastBorderBottom = layout.borderBottomPx ?? 0;
@@ -478,13 +475,20 @@ export function placeTable(
 					!(table.rows[j]?.cantSplit && rowKeeps[j]?.trailsRow)
 				)
 					break;
-				if (j + 1 < table.rows.length) {
-					const nextLayout = layoutRow(
-						table.rows[j + 1]!,
-						cursor.columnWidthPx,
-						measurer,
-						() => {},
-					);
+				const next = table.rows[j + 1];
+				if (next) {
+					const nextLayout = layoutRow(next, cursor.columnWidthPx, measurer, () => {});
+					// In a paginated floating table, the chain only needs to reach the start of
+					// the first following row that can split and has no keep chain of its own.
+					if (
+						table.floating &&
+						!next.cantSplit &&
+						!headerRows.includes(next) &&
+						!rowKeeps[j + 1]?.wholeRow
+					) {
+						chainHeight += Math.max(0, rowStartHeight(next, nextLayout) - lastBorderBottom);
+						break;
+					}
 					chainHeight += nextLayout.heightPx - lastBorderBottom;
 					lastBorderBottom = nextLayout.borderBottomPx ?? 0;
 				} else {
@@ -494,7 +498,12 @@ export function placeTable(
 			const remaining = cursor.remainingHeightPx() - fragmentHeight;
 			const canMove = !cursor.atColumnTop || fragmentRows.some((item) => !item.repeated);
 			if (chainHeight > remaining + 1e-6) {
-				if (canMove) {
+				// A floating table already falling back to paginated flow can start a splittable
+				// keep chain here when the whole chain cannot fit in a fresh column.
+				oversizedFloatingKeep = Boolean(
+					table.floating && !cantSplit && chainHeight > cursor.columnHeightPx + 1e-6,
+				);
+				if (canMove && !oversizedFloatingKeep) {
 					const previousWidth = cursor.columnWidthPx;
 					startNewFragment();
 					if (cursor.columnWidthPx !== previousWidth)
@@ -528,10 +537,17 @@ export function placeTable(
 			note(
 				'Independent inner-cell continuation around nested note references remains approximate when an enclosing bordered row splits.',
 			);
-		placeRow(row, layout, cantSplit, isHeader, keepNext, followingHeight);
+		placeRow(row, layout, cantSplit, isHeader, keepNext, followingHeight, oversizedFloatingKeep);
 		if (index === headerRows.length - 1) headersPlaced = true;
 	}
 	flushFragment();
+}
+
+function rowStartHeight(source: LayoutTableRow, row: RowLayout): number {
+	const first = firstRowLine(row);
+	return source.cantSplit || !Number.isFinite(first)
+		? row.heightPx
+		: Math.max(first, row.minimumHeightPx ?? 0);
 }
 
 function firstRowLine(row: RowLayout): number {

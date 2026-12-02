@@ -859,8 +859,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P1** Floating tables (`w:tblpPr`) are positioned by their anchors, offsets and alignment and
       text wraps on both sides (`layout/flow-floating-table.ts`, checked against Word 16 in
       `__fixtures__/floating-table`). They stay on the page where they occur; tables that do not
-      fit, hold footnotes or merge cells vertically fall back to the flow; narrow gaps stay empty;
-      floating tables in cells, on multi-column pages and in modes before 15 are unmeasured.
+      fit, hold footnotes or merge cells vertically fall back to the flow. Tests cover the first
+      fragment and continuation of oversized tables after a deleted anchor or a keep-with-next
+      paragraph (#623, #624). Exact wrap and anchor positions for split floating tables, narrow
+      wrap gaps, and floating tables in cells or on multi-column pages remain open.
 - [x] **P1** Text frames (`w:framePr`) other than drop caps are parsed with style inheritance and
       laid out at their anchored box positions (`hAnchor`/`vAnchor`, `x`/`y`, `xAlign`/`yAlign`,
       `w`/`h`/`hRule`), grouping consecutive matching paragraphs into one frame and registering
@@ -1102,7 +1104,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       the shared SVG to PDF converter), text boxes with the lines the page engine laid out,
       watermarks (text turned and half transparent, pictures washed out), page borders and line
       numbers where Word's PDF puts them, and floating objects in headers, footers and table cells
-      (#318).
+      (#318). Pictures in DrawingML and VML text boxes load from their story's package parts,
+      including grouped and header text boxes (#625). EMF previews can rasterize at their drawn
+      size when vector export cannot represent their clips (#626).
+- [ ] **P2** Tables in autofitted wrapping text boxes move with the anchor when they fit on a
+      fresh page (#622). Tables in a text box taller than a full page still have no continuation.
 - [x] **P1** Save as PDF writes charts and shapes without a DOM (their SVG is read with the DOM-free
       XML parser when there is no `DOMParser`), draws shadow blur as a soft-masked raster under the
       vector shapes, draws WordArt warps from bent glyph outlines of the embedded fonts (with
