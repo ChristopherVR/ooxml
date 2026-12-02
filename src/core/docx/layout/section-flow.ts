@@ -4,16 +4,16 @@ import { NO_TWIPS } from './units';
 import { PageCursor } from './page-cursor';
 import type { FootnotePageArea } from './footnote-flow';
 import { placeParagraph } from './flow-paragraph';
-import { placeTable } from './flow-table';
+import { placeTable, tableKeepStartHeight } from './flow-table';
 import { placeTextFrame, sameTextFrame } from './flow-text-frame';
-import { resolveTableAutofit } from './table-autofit';
 import { layoutParagraph, type ParagraphLayoutResult } from './paragraph-layout';
-import { layoutRow, stackParagraphs } from './table-layout';
+import { stackParagraphs } from './table-layout';
 import { suppressesSpacing, widowControlEnabled } from './keep-rules';
 import type { TextMeasurer } from './measure';
 import type {
 	LayoutBlock,
 	LayoutSection,
+	LayoutTable,
 	LayoutNote,
 	OversizedCantSplitRow,
 	StoryMargins,
@@ -43,7 +43,7 @@ export class SectionFlow {
 	private readonly note: (message: string) => void;
 	private readonly paragraphCache = new Map<string, ParagraphLayoutResult>();
 	private readonly referenceFootnotes: ReferenceFootnotes;
-	private readonly firstRowHeightCache = new Map<string, number>();
+	private readonly tableStartHeightCache = new Map<string, number>();
 	private overflowingKeepChainColumn: LayoutColumnBox | undefined;
 
 	constructor(
@@ -231,20 +231,12 @@ export class SectionFlow {
 		return cached;
 	}
 
-	private firstRowHeight(index: number): number {
+	private tableStartHeight(index: number, table: LayoutTable): number {
 		const key = `${index}:${this.cursor.columnWidthPx}`;
-		let cached = this.firstRowHeightCache.get(key);
+		let cached = this.tableStartHeightCache.get(key);
 		if (cached === undefined) {
-			const table = resolveTableAutofit(
-				this.blocks[index] as Extract<LayoutBlock, { kind: 'table' }>,
-				this.cursor.columnWidthPx,
-				this.measurer,
-			);
-			const [firstRow] = table.rows;
-			cached = firstRow
-				? layoutRow(firstRow, this.cursor.columnWidthPx, this.measurer, this.note).heightPx
-				: 0;
-			this.firstRowHeightCache.set(key, cached);
+			cached = tableKeepStartHeight(table, this.cursor.columnWidthPx, this.measurer, this.note);
+			this.tableStartHeightCache.set(key, cached);
 		}
 		return cached;
 	}
@@ -304,7 +296,7 @@ export class SectionFlow {
 			const block = expectDefined(this.blocks[i], 'keep-chain block index');
 			// Floating tables and text frames take no room from the flow.
 			if (block.kind === 'table') {
-				total += block.floating ? 0 : this.firstRowHeight(i);
+				total += block.floating ? 0 : this.tableStartHeight(i, block);
 				break;
 			}
 			if (block.textFrame) break;
@@ -395,8 +387,12 @@ export class SectionFlow {
 		for (let index = this.resume?.startIndex ?? 0; index < this.blocks.length; index++) {
 			const block = expectDefined(this.blocks[index], 'flow block index');
 			if (block.kind === 'table') {
-				this.overflowingKeepChainColumn = undefined;
-				placeTable(
+				// Word's legacy mode releases row links when the preceding keep chain is oversized.
+				const releaseRowLinks =
+					!block.floating &&
+					this.section.keepNextParagraphsWhole === true &&
+					this.overflowingKeepChainColumn === this.cursor.column;
+				const continuesOversizedChain = placeTable(
 					this.cursor,
 					block,
 					this.measurer,
@@ -409,10 +405,18 @@ export class SectionFlow {
 						? this.referenceFootnotes
 						: undefined,
 					this.oversizedCantSplitRow,
-					() => (index + 1 < this.blocks.length ? this.requiredKeepHeight(index + 1) : 0),
+					{
+						followingHeight: () => this.requiredKeepHeight(index + 1),
+						releaseRowLinks,
+					},
 					this.pinnedFloatingTables,
 					this.exclusions,
 				);
+				const next = this.blocks[index + 1];
+				this.overflowingKeepChainColumn =
+					continuesOversizedChain && next?.kind === 'paragraph' && next.keepNext
+						? this.cursor.column
+						: undefined;
 				if (this.balance?.pageIndex === this.cursor.page.index && !this.cursor.columnContentFits)
 					this.balanceValid = false;
 				if (this.resume?.afterBlock(index, this.cursor)) return;

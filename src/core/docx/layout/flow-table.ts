@@ -1,7 +1,13 @@
 import { reflowNestedFragments } from './nested-fragment-edges';
 import { tableParagraphKeeps } from './table-paragraph-keeps';
 import { widowControlCut } from './table-widow-cuts';
-import { tableKeepNext, type TableKeepNext } from './table-keep-next';
+import {
+	firstRowLine,
+	keptRowsHeight,
+	rowStartHeight,
+	tableKeepNext,
+	type TableKeepNext,
+} from './table-keep-next';
 import { independentNoteStories, measuredNoteReferences } from './table-note-stories';
 import { layoutBorderedRow, TableFragmentBorders } from './table-border-layout';
 import { nestedFrameProfile } from './nested-frame-profile';
@@ -17,12 +23,34 @@ import type { TextMeasurer } from './measure';
 import type { LayoutTable, LayoutTableRow, OversizedCantSplitRow } from './input';
 import type { LayoutTableBox, LayoutTableRowBox } from './result';
 
+/** The first row and any rows that must follow it without a page break. */
+export function tableKeepStartHeight(
+	source: LayoutTable,
+	columnWidth: number,
+	measurer: TextMeasurer,
+	note: (message: string) => void,
+): number {
+	const table = resolveTableAutofit(source, columnWidth, measurer, note);
+	const [firstRow] = table.rows;
+	if (!firstRow) return 0;
+	const width = table.widthPx ?? columnWidth;
+	const profile = nestedFrameProfile(table, width, true);
+	const measureRow = (row: LayoutTableRow) =>
+		layoutBorderedRow(row, width, measurer, note, profile);
+	const first = measureRow(firstRow);
+	const keep = tableKeepNext(firstRow);
+	if (!keep?.wholeRow && !(firstRow.cantSplit && keep?.trailsRow)) return first.heightPx;
+	const rowKeeps = table.rows.map((row) => tableKeepNext(row));
+	return keptRowsHeight({ table, start: 0, first, rowKeeps, measureRow });
+}
+
 /**
  * Places a table row by row, splitting a row across a page/column boundary
  * unless it is `cantSplit`, and repeating `tblHeader` rows at the top of
  * every page/column fragment the table continues onto. Each fragment the
  * table touches becomes its own `LayoutTableBox` sharing the table's
  * `blockId`, since a single result box can only live in one column.
+ * Returns whether an oversized keep chain should flow directly after the last row.
  */
 export function placeTable(
 	cursor: PageCursor,
@@ -31,10 +59,10 @@ export function placeTable(
 	note: (message: string) => void,
 	resolveFootnotes?: ReferenceFootnotes,
 	oversizedCantSplitRow: OversizedCantSplitRow = 'split',
-	followingKeepHeight?: () => number,
+	keeps?: { followingHeight: () => number; releaseRowLinks?: boolean },
 	pinnedFloatingTables?: Map<string, { pageIndex: number; yPx: number }>,
 	exclusions?: (pageIndex: number) => readonly import('./wrap').Exclusion[] | undefined,
-): void {
+): boolean {
 	const firstCell = source.rows[0]?.cells[0];
 	const firstBlock = firstCell?.blocks?.[0] ?? firstCell?.paragraphs[0];
 	if (firstBlock?.kind === 'paragraph' && firstBlock.pageBreakBefore && cursor.hasPageContent)
@@ -51,7 +79,7 @@ export function placeTable(
 			pinnedFloatingTables,
 		)
 	)
-		return;
+		return false;
 	// Word only repeats the contiguous header group starting at the first row.
 	// A tblHeader flag after the first body row is ignored (ECMA-376 17.4.50).
 	const firstBodyRow = table.rows.findIndex((row) => !row.isHeader);
@@ -441,7 +469,20 @@ export function placeTable(
 
 	const merged = new MergedRowPlan(table.rows);
 	let overflowingKeepColumn: import('./result').LayoutColumnBox | undefined;
-	const rowKeeps = table.rows.map(tableKeepNext);
+	const rowKeeps = table.rows.map((row) => tableKeepNext(row, !keeps?.releaseRowLinks));
+	const followingHeights = new Map<number, number>();
+	const followingHeightAtWidth = () => {
+		const width = cursor.columnWidthPx;
+		const cached = followingHeights.get(width);
+		if (cached !== undefined) return cached;
+		const height = keeps?.followingHeight() ?? 0;
+		followingHeights.set(width, height);
+		return height;
+	};
+	const followingOverflows = () =>
+		!table.floating && followingHeightAtWidth() > cursor.physicalColumnHeightPx + 1e-6;
+	// An oversized paragraph chain continues after the table. It cannot pull just the last row.
+	const followingKeepHeight = () => (followingOverflows() ? 0 : followingHeightAtWidth());
 	for (const [index, source] of table.rows.entries()) {
 		merged.plan(
 			index,
@@ -459,42 +500,22 @@ export function placeTable(
 		const hasKeepNext = keepNext?.wholeRow || (cantSplit && keepNext?.trailsRow);
 		const followingHeight = () => {
 			const next = table.rows[index + 1];
-			if (!next) return followingKeepHeight?.() ?? 0;
+			if (!next) return followingKeepHeight();
 			const nextLayout = layoutRow(next, cursor.columnWidthPx, measurer, () => {});
 			return Math.max(0, rowStartHeight(next, nextLayout) - (layout.borderBottomPx ?? 0));
 		};
 		if (!hasKeepNext) overflowingKeepColumn = undefined;
 		let oversizedFloatingKeep = Boolean(table.floating && overflowingKeepColumn === cursor.column);
 		if (hasKeepNext && overflowingKeepColumn !== cursor.column) {
-			let chainHeight = layout.heightPx;
-			let lastBorderBottom = layout.borderBottomPx ?? 0;
-			for (let j = index; j < table.rows.length; j++) {
-				if (
-					j > index &&
-					!rowKeeps[j]?.wholeRow &&
-					!(table.rows[j]?.cantSplit && rowKeeps[j]?.trailsRow)
-				)
-					break;
-				const next = table.rows[j + 1];
-				if (next) {
-					const nextLayout = layoutRow(next, cursor.columnWidthPx, measurer, () => {});
-					// In a paginated floating table, the chain only needs to reach the start of
-					// the first following row that can split and has no keep chain of its own.
-					if (
-						table.floating &&
-						!next.cantSplit &&
-						!headerRows.includes(next) &&
-						!rowKeeps[j + 1]?.wholeRow
-					) {
-						chainHeight += Math.max(0, rowStartHeight(next, nextLayout) - lastBorderBottom);
-						break;
-					}
-					chainHeight += nextLayout.heightPx - lastBorderBottom;
-					lastBorderBottom = nextLayout.borderBottomPx ?? 0;
-				} else {
-					chainHeight += followingKeepHeight?.() ?? 0;
-				}
-			}
+			const chainHeight = keptRowsHeight({
+				table,
+				start: index,
+				first: layout,
+				rowKeeps,
+				measureRow: (next) => layoutRow(next, cursor.columnWidthPx, measurer, () => {}),
+				headerCount: headerRows.length,
+				followingHeight: followingKeepHeight,
+			});
 			const remaining = cursor.remainingHeightPx() - fragmentHeight;
 			const canMove = !cursor.atColumnTop || fragmentRows.some((item) => !item.repeated);
 			if (chainHeight > remaining + 1e-6) {
@@ -541,30 +562,7 @@ export function placeTable(
 		if (index === headerRows.length - 1) headersPlaced = true;
 	}
 	flushFragment();
-}
-
-function rowStartHeight(source: LayoutTableRow, row: RowLayout): number {
-	const first = firstRowLine(row);
-	return source.cantSplit || !Number.isFinite(first)
-		? row.heightPx
-		: Math.max(first, row.minimumHeightPx ?? 0);
-}
-
-function firstRowLine(row: RowLayout): number {
-	let minimum = Infinity;
-	for (const [index, cell] of row.cells.entries())
-		for (const paragraph of cell) {
-			const line = paragraph.lines[0];
-			const bottom =
-				row.borderBottomPx !== undefined
-					? (row.cellPadding?.[index]?.bottom ?? 0) + (paragraph.tableFrameInsets?.bottom ?? 0)
-					: 0;
-			minimum = Math.min(
-				minimum,
-				paragraph.yPx + (line?.yPx ?? 0) + (line?.heightPx ?? 0) + bottom,
-			);
-		}
-	return minimum;
+	return Boolean(rowKeeps.at(-1)?.trailsRow && followingOverflows());
 }
 
 /**
