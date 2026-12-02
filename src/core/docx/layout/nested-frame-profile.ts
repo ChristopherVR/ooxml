@@ -65,15 +65,9 @@ export function nestedFrameProfile(
 	)
 		return undefined;
 	if (
-		!table.rows.every((row, rowIndex) =>
-			row.cells.every((cell, column) =>
-				(['top', 'bottom'] as const).every(
-					(side) =>
-						mergedAway(table, rowIndex, column, side, merges) ||
-						(merges && !cell.borders?.[side]) ||
-						solid(cell.borders?.[side]),
-				),
-			),
+		!merges &&
+		!table.rows.every((row) =>
+			row.cells.every((cell) => solid(cell.borders?.top) && solid(cell.borders?.bottom)),
 		)
 	)
 		return undefined;
@@ -94,12 +88,7 @@ export function nestedFrameProfile(
 					!same(row.cells.at(-1)?.borders?.right, right)))
 		)
 			return undefined;
-		const edge = (side: 'top' | 'bottom') =>
-			row.cells.find(
-				(cell, at) => cell.borders?.[side] && !mergedAway(table, index, at, side, merges),
-			)?.borders?.[side];
-		const top = edge('top');
-		const bottom = edge('bottom');
+		const horizontal = row.cells[0]?.borders;
 		for (const [column, cell] of row.cells.entries()) {
 			const sourceWidth =
 				cell.widthPx ?? (tableWidthPx === undefined ? undefined : tableWidthPx / row.cells.length);
@@ -111,11 +100,10 @@ export function nestedFrameProfile(
 						(column === row.cells.length - 1 ? (cell.borders?.right?.widthPx ?? 0) : 0);
 			if (paintWidth !== undefined && paintWidth <= 0) return undefined;
 
-			const topAway = mergedAway(table, index, column, 'top', merges);
-			const bottomAway = mergedAway(table, index, column, 'bottom', merges);
 			if (
-				(!topAway && cell.borders?.top && !equal(cell.borders.top, top)) ||
-				(!bottomAway && cell.borders?.bottom && !equal(cell.borders.bottom, bottom))
+				!merges &&
+				(!equal(cell.borders?.top, horizontal?.top) ||
+					!equal(cell.borders?.bottom, horizontal?.bottom))
 			)
 				return undefined;
 			if (column && !same(row.cells[column - 1]?.borders?.right, cell.borders?.left))
@@ -131,7 +119,7 @@ export function nestedFrameProfile(
 				if (
 					!previous ||
 					(!gridKnown && (previous.xPx !== cell.xPx || previous.widthPx !== cell.widthPx)) ||
-					(!merges && !topAway && !equal(previous.borders?.bottom, cell.borders?.top))
+					(!merges && !equal(previous.borders?.bottom, cell.borders?.top))
 				)
 					return undefined;
 			}

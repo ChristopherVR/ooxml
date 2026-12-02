@@ -66,10 +66,16 @@ it('ignores a page break within a table cell, keeping an ordinary line break (#6
 	expect(result.pages).toHaveLength(1);
 });
 
-it.each([0, 2])(
-	'reserves horizontal borders for minimum-height rows with unbordered column %i (#644)',
-	(unbordered) => {
+it.each([
+	{ unbordered: 0, style: 'single', size: 8, color: '000000', rowBorderPt: 1 },
+	{ unbordered: 2, style: 'single', size: 8, color: 'FF0000', rowBorderPt: 1 },
+	{ unbordered: 2, style: 'single', size: 16, color: '000000', rowBorderPt: 2 },
+	{ unbordered: 2, style: 'double', size: 8, color: '000000', rowBorderPt: 2.88 },
+] as const)(
+	'reserves $rowBorderPt pt for $style borders with unbordered column $unbordered (#644)',
+	({ unbordered, style, size, color, rowBorderPt }) => {
 		const edge: TableBorderSide = { style: 'single', sizeEighthPoints: eighthPoints(8) };
+		const wide: TableBorderSide = { style, sizeEighthPoints: eighthPoints(size), color };
 		const table: Table = {
 			type: 'table',
 			id: 'table',
@@ -77,12 +83,20 @@ it.each([0, 2])(
 			layout: 'fixed',
 			rowProperties: Array.from({ length: 4 }, () => ({ heightTwips: twips(1000) })),
 			rows: Array.from({ length: 4 }, (_, row) =>
-				Array.from({ length: 3 }, (_, col) => ({
-					paragraphs: [paragraph(`cell-${row}-${col}`, 'Text')],
-					...(col !== unbordered && {
-						borders: { ...(row === 0 ? { top: edge } : {}), bottom: edge, left: edge, right: edge },
-					}),
-				})),
+				Array.from({ length: 3 }, (_, col) => {
+					const horizontal = col === 1 ? wide : edge;
+					return {
+						paragraphs: [paragraph(`cell-${row}-${col}`, 'Text')],
+						...(col !== unbordered && {
+							borders: {
+								...(row === 0 ? { top: horizontal } : {}),
+								bottom: horizontal,
+								left: edge,
+								right: edge,
+							},
+						}),
+					};
+				}),
 			),
 		};
 		const result = layoutDocumentModel(
@@ -92,8 +106,12 @@ it.each([0, 2])(
 		const first = result.pages[0]?.columns[0]?.blocks[0];
 		if (first?.kind !== 'table') throw new Error('Expected a table');
 		expect(first.rows).toHaveLength(4);
-		first.rows.forEach((row, index) => expect(row.yPx * 0.75).toBeCloseTo(index * 51, 5));
-		expect(first.heightPx * 0.75).toBeCloseTo(205, 5);
+		first.rows.forEach((row, index) => {
+			expect(row.yPx * 0.75).toBeCloseTo(index * (50 + rowBorderPt), 5);
+			const cellStarts = row.cells.map((cell) => cell[0]?.yPx);
+			expect(new Set(cellStarts).size).toBe(1);
+		});
+		expect(first.heightPx * 0.75).toBeCloseTo(200 + 5 * rowBorderPt, 5);
 	},
 );
 

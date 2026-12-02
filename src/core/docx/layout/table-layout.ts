@@ -93,6 +93,13 @@ export function layoutRow(
 	physicalFragments = reflowNestedFragments(row),
 ): RowLayout {
 	const count = row.cells.length || 1;
+	// A minimum measures the space between the row's strokes. The widest top edge also
+	// sets a common inset for text in every cell, even where the border is absent (#644).
+	const rowMinHeight = row.heightRule !== 'exact' ? (row.heightPx ?? 0) : 0;
+	const topBorder =
+		frameBorders && rowMinHeight
+			? Math.max(0, ...row.cells.map((cell) => cell.borders?.top?.widthPx ?? 0))
+			: 0;
 	let x = 0;
 	const geometry: LayoutCellGeometry[] = [];
 	const laidOut = row.cells.map((cell) => {
@@ -112,7 +119,7 @@ export function layoutRow(
 		const rightBorder = frameBorders ? (cell.borders?.right?.widthPx ?? 0) : 0;
 		const padding = frameBorders
 			? {
-					top: margins.top + (cell.borders?.top?.widthPx ?? 0),
+					top: margins.top + (rowMinHeight ? topBorder : (cell.borders?.top?.widthPx ?? 0)),
 					bottom: margins.bottom,
 					left: leftBorder / 2 + Math.max(margins.left, leftBorder / 2),
 					right: Math.max(margins.right, rightBorder / 2) - rightBorder / 2,
@@ -173,11 +180,7 @@ export function layoutRow(
 			(row.cells[index]?.rowSpan ?? 1) > 1 && !row.mergedTextInRow ? 0 : cell.heightPx,
 		),
 	);
-	// Word's minimum height is the space between the horizontal borders: the top border adds to it.
-	const topBorder = frameBorders
-		? Math.max(0, ...row.cells.map((cell) => cell.borders?.top?.widthPx ?? 0))
-		: 0;
-	const minimumHeightPx = row.heightRule !== 'exact' && row.heightPx ? row.heightPx + topBorder : 0;
+	const minimumHeightPx = rowMinHeight + topBorder;
 	const heightPx =
 		row.heightRule === 'exact' && row.heightPx !== undefined
 			? row.heightPx
@@ -194,7 +197,9 @@ export function layoutRow(
 			? { cellTables: laidOut.map((cell) => cell.tables) }
 			: {}),
 		cellPadding: row.cells.map((cell) => ({
-			top: cell.padding?.top ?? 0,
+			top:
+				(cell.padding?.top ?? 0) +
+				(frameBorders ? (rowMinHeight ? topBorder : (cell.borders?.top?.widthPx ?? 0)) : 0),
 			bottom: cell.padding?.bottom ?? 0,
 		})),
 	};
