@@ -58,3 +58,5 @@ desktop/src-tauri/gen/
 scripts/ooxml-validate/bin/
 scripts/ooxml-validate/obj/
 test-timings/
+__pycache__/
+*.py[cod]
