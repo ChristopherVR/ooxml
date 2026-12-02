@@ -222,6 +222,8 @@ viewer does the same from Google Fonts, so the text keeps its intended look and 
   embeds only fonts the page already holds (the deck's embedded fonts, from `data:` or `blob:`
   URLs), the files a host passes in the viewer's `fonts` option and fonts a host passes to
   `exportSlidesVectorPdf`.
+- Headless PowerPoint PDF export reads slide background pictures from the process's local `blob:`
+  URLs when the deck holds them in that form. The bytes stay within the export process.
 - **Off or redirected:**
   - the host option `googleFonts: false` turns it off; `googleFonts: { baseUrl }` sends the
     same requests to a self-hosted mirror instead;

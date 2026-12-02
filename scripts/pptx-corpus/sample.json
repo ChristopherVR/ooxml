@@ -1,0 +1,94 @@
+{
+	"format": "pptx",
+	"libreOffice": {
+		"repository": "LibreOffice/core",
+		"revision": "8d2c7f9d472e7445b58f10df5fb1a365ebbb5573"
+	},
+	"documents": [
+		{
+			"id": "60dc7c5601a26a209d54a892e185151c5e480241356e6f94d5903fd4480a4815",
+			"source": "libreoffice-pptx",
+			"path": "sd/qa/unit/data/pptx/bullet-indent.pptx",
+			"feature": "Bullet indentation",
+			"sha256": "2994a749b65c1cf11f2be25e0d96bf6f3480eb9d531c47874163aad191fc877e"
+		},
+		{
+			"id": "4c0f3371e0136cd9c674ca93a90b233acd26c0dec9a459dc6db717e42b17b241",
+			"source": "libreoffice-pptx",
+			"path": "sd/qa/unit/data/pptx/shape-text-rotate.pptx",
+			"feature": "Rotated shape text",
+			"sha256": "3f0d3bc2739f1c0ee5af95ac503dcfe38b6069ef064b327427aa28e420756c5c"
+		},
+		{
+			"id": "7c7f38db72c7557fb254206bf94fb702bfbd312d08c5ea6ae003b3859dd85453",
+			"source": "libreoffice-pptx",
+			"path": "sd/qa/unit/data/pptx/group-rot.pptx",
+			"feature": "Group transforms",
+			"sha256": "dfda3cecf7a04edbf695ed4e23707087db1aa08c8b1b68d3ab9f572210bc744e"
+		},
+		{
+			"id": "f52936cdea3ee3b792fb52f6dc31a3529c8c5afe73d431cc30e2110814a23581",
+			"source": "libreoffice-pptx",
+			"path": "sd/qa/unit/data/pptx/crop-to-shape.pptx",
+			"feature": "Picture cropping to a shape",
+			"sha256": "6d2392f37b8e0616625b59e6aceb43acffe77fbd936d593df9c1d1dc44a95c1c"
+		},
+		{
+			"id": "885008abc59eb092fae44e300c39994662f0a8bf2462616962d34d0c852a525d",
+			"source": "libreoffice-pptx",
+			"path": "sd/qa/unit/data/pptx/page_transparent_bitmap.pptx",
+			"feature": "Transparent slide bitmap",
+			"sha256": "148a92e7fee60b46acde5dc1ce3e9ab3e2733a735a15c119c13c29a237b6f23e"
+		},
+		{
+			"id": "558f6114cb5f7caf7058e36d4e750ec5b2fb2ffc3364231f4947b2b160fbf312",
+			"source": "libreoffice-pptx",
+			"path": "sd/qa/unit/data/pptx/predefined-table-style.pptx",
+			"feature": "Built-in table style",
+			"powerpointOpenError": "0x80CB8002",
+			"sha256": "f3711fb2c44295c7d93ae92e5a5458af14a49e049ace24cc6fc64a3e3c0018bc"
+		},
+		{
+			"id": "227b6fc0da7e9bed17d76f7d8ea6d2e9117d143b11c313f964aeb89af15b5def",
+			"source": "libreoffice-pptx",
+			"path": "sd/qa/unit/data/pptx/tableBorderLineStyle.pptx",
+			"feature": "Table border styling",
+			"sha256": "137e3b9c380f965bb2650d6760f7c4d7c32f2b64ec3bc64c8150e9281363386f"
+		},
+		{
+			"id": "4cf75a12b1c53e96dca9bb73c96ebeee49f44ba211bd2060d81e6ab49e051a76",
+			"source": "libreoffice-pptx",
+			"path": "sd/qa/unit/data/pptx/chart_pt_color_bg1.pptx",
+			"feature": "Chart point and background colors",
+			"sha256": "11b8fbd9710c79a9e0d7bc466f27a071dc7a8f0de3078eaf79e7967af46d5c1e"
+		},
+		{
+			"id": "ff0ca26f90685022474f3d2ee4a13f8e54807543bdcd1ecda06ec32bc6a8b27f",
+			"source": "libreoffice-pptx",
+			"path": "sd/qa/unit/data/pptx/smartart-bullet-list.pptx",
+			"feature": "SmartArt list",
+			"sha256": "482c2b4b1a146220e76b14bd31b1c9e6168c91194f7f3088df444ac2060a3e3e"
+		},
+		{
+			"id": "ddc0c8f61eeb61366262435cb2eeb33fa73c508be8ae7e79e562fee51ee551be",
+			"source": "libreoffice-pptx",
+			"path": "sd/qa/unit/data/pptx/ooxtheme.pptx",
+			"feature": "Theme colors and fonts",
+			"sha256": "c1694ff0017be3ec44322e1cfb0b04724dfec8028147c55685e8c8ae99977d50"
+		},
+		{
+			"id": "883d9a2c34b576f2ff1c751f1fcc168d7acc5f92925cc0aabbfb35b4ccdf592a",
+			"source": "libreoffice-pptx",
+			"path": "sd/qa/unit/data/pptx/TextFittingStored.pptx",
+			"feature": "Stored text fitting",
+			"sha256": "bbce59ea6185617f2f8a82b7eced5c0f3e1ccb7533f8bcdc62674cfde93be798"
+		},
+		{
+			"id": "8a769bfaa3cc6d40d0f46bdc9d636e36b78f7b2851f114c6ca561eff9e4eb536",
+			"source": "libreoffice-pptx",
+			"path": "sd/qa/unit/data/pptx/tdf169825_vertical_layouts.pptx",
+			"feature": "Vertical slide layouts",
+			"sha256": "24778b205c66b89df0404f2587064e188017588710cac78f022418ef5969ba1a"
+		}
+	]
+}

@@ -11,6 +11,51 @@ import { PptxHandler } from '../index';
 import type { PptxData } from '../core/types';
 import { exportPptxPdf } from './index';
 
+it.each([false, true])(
+	'exports a local blob background with fixed opacity (tiled=%s)',
+	async (tiled) => {
+		const png = new Uint8Array(encodePng(2, 1, Uint8Array.of(255, 0, 0, 0, 0, 255)));
+		const backgroundImage = URL.createObjectURL(new Blob([png], { type: 'image/png' }));
+		try {
+			const { bytes, report } = await exportPptxPdf({
+				width: 200,
+				height: 100,
+				slides: [
+					{
+						id: '1',
+						rId: 'rId1',
+						slideNumber: 1,
+						elements: [],
+						backgroundImage,
+						backgroundImageProperties: {
+							imageEffects: { alphaModFix: 51 },
+							...(tiled && { tileScaleX: 50, tileScaleY: 50 }),
+						},
+					},
+				],
+			});
+			expect(report.omitted).toEqual([]);
+			const page = await (await openPdf(bytes)).page(0, { images: true });
+			expect(page.images.map(({ x, y }) => [x, y])).toEqual(
+				tiled
+					? [
+							[0, 0],
+							[75, 0],
+							[0, 37.5],
+							[75, 37.5],
+						]
+					: [[0, 0]],
+			);
+			expect(decodePng(page.images[0]?.data ?? new Uint8Array())?.rgb).toEqual(
+				Uint8Array.of(255, 0, 0, 0, 0, 255),
+			);
+			expect(new TextDecoder().decode(bytes)).toContain('/ca 0.51');
+		} finally {
+			URL.revokeObjectURL(backgroundImage);
+		}
+	},
+);
+
 it('keeps fixed picture opacity and source alpha with or without other blip effects', async () => {
 	const deck = new Uint8Array(
 		await readFile(new URL('../__tests__/fixtures/e2e/image-alpha-effects.pptx', import.meta.url)),

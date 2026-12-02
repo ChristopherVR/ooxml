@@ -1,4 +1,4 @@
-"""Select a reproducible sample of the public DOCX corpus and verify fetched files."""
+"""Select the public Word corpus and verify pinned Office fixture downloads."""
 
 import argparse
 from collections import defaultdict
@@ -23,6 +23,7 @@ HOST = "https://docxcorp.us"
 MAX_BYTES = 32 * 1024 * 1024
 DEFAULT_MANIFEST = Path(__file__).with_name("sample.json")
 ID = re.compile(r"[a-f0-9]{64}")
+MAIN_PARTS = {"docx": "word/document.xml", "pptx": "ppt/presentation.xml"}
 
 
 def docs(manifest):
@@ -31,6 +32,9 @@ def docs(manifest):
 
 def read_manifest(manifest):
     sample = json.loads(manifest.read_text(encoding="utf-8"))
+    extension = sample.get("format", "docx")
+    if extension not in MAIN_PARTS:
+        raise ValueError("Unsupported corpus format.")
     rows = sample["documents"]
     ids = [row["id"] for row in rows]
     if not ids or len(set(ids)) != len(ids) or any(not ID.fullmatch(id_) for id_ in ids):
@@ -48,8 +52,13 @@ def read_manifest(manifest):
 
 
 def document_url(sample, row):
+    extension = sample.get("format", "docx")
     if row.get("source", "superdoc") == "superdoc":
+        if extension != "docx":
+            raise ValueError("SuperDoc fixtures require a DOCX manifest.")
         return f'{HOST}/documents/{row["id"]}.docx'
+    if Path(row.get("path", "")).suffix.lower() != f".{extension}":
+        raise ValueError("LibreOffice fixture extension does not match the manifest format.")
     return libreoffice.document_url(sample.get("libreOffice", {}), row)
 
 
@@ -101,31 +110,31 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def download_docx(url):
-    request = Request(url, headers={"User-Agent": "ooxml-docx-corpus"})
+def download_package(url, extension):
+    request = Request(url, headers={"User-Agent": "ooxml-office-corpus"})
     with build_opener(NoRedirect()).open(request, timeout=20) as response:
         data = response.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise ValueError("Download exceeded 32 MiB.")
-    with ZipFile(BytesIO(data)) as docx:
-        if "[Content_Types].xml" not in docx.namelist() or "word/document.xml" not in docx.namelist():
-            raise ValueError("The download is missing the Word package parts.")
+    with ZipFile(BytesIO(data)) as package:
+        if not {"[Content_Types].xml", MAIN_PARTS[extension]} <= set(package.namelist()):
+            raise ValueError(f"The download is missing the {extension.upper()} package parts.")
     return data
 
 
-def fetch(directory, row, url, pin):
+def fetch(directory, row, url, pin, extension):
     id_ = row["id"]
     expected = row.get("sha256")
     if not expected and not pin:
         raise ValueError("This document has no pinned download SHA-256.")
-    path = directory / f"{id_}.docx"
+    path = directory / f"{id_}.{extension}"
     if path.exists():
         with path.open("rb") as data:
             actual = hashlib.file_digest(data, "sha256").hexdigest()
         if expected == actual:
             return actual
         raise ValueError("Cached file has the wrong SHA-256.")
-    data = download_docx(url)
+    data = download_package(url, extension)
     actual = hashlib.sha256(data).hexdigest()
     if expected and expected != actual:
         raise ValueError("Download has the wrong SHA-256.")
@@ -143,15 +152,16 @@ def fetch(directory, row, url, pin):
 
 def fetch_sample(manifest, directory, limit, pin=False):
     sample = read_manifest(manifest)
+    extension = sample.get("format", "docx")
     directory.mkdir(parents=True, exist_ok=True)
     rows = sample["documents"][:limit]
 
     def work(row):
         try:
-            row["sha256"] = fetch(directory, row, document_url(sample, row), pin)
+            row["sha256"] = fetch(directory, row, document_url(sample, row), pin, extension)
             return True
         except (OSError, ValueError, BadZipFile) as error:
-            print(f'{row["id"]}: {error}', file=sys.stderr)
+            print(f'{row.get("path", row["id"])}: {error}', file=sys.stderr)
             return False
 
     with ThreadPoolExecutor(max_workers=4) as pool:

@@ -18,8 +18,9 @@
 export async function blobUrlToDataUrl(blobUrl: string, fallbackMimeType: string): Promise<string> {
 	try {
 		const response = await fetch(blobUrl);
+		// Read the MIME type before consuming the blob body in Bun.
+		const mimeType = response.headers.get('content-type') || fallbackMimeType;
 		const bytes = new Uint8Array(await response.arrayBuffer());
-		const mimeType = response.headers.get('Content-Type') || fallbackMimeType;
 		let binary = '';
 		for (let i = 0; i < bytes.length; i++) {
 			binary += String.fromCharCode(bytes[i]!);

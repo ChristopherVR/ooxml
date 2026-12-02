@@ -107,6 +107,14 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				? import('./print-fields')
 				: undefined,
 			options.loadImage ||
+			selected.some((index) => {
+				const slide = data.slides[index]!;
+				return (
+					slide.backgroundImage?.startsWith('blob:') ||
+					slide.backgroundImageProperties?.tileScaleX !== undefined ||
+					slide.backgroundImageProperties?.tileScaleY !== undefined
+				);
+			}) ||
 			hasElement(
 				(element) =>
 					(element.type === 'image' || element.type === 'picture') &&
@@ -162,11 +170,15 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				now,
 			});
 			const prepared = preparePictures ? await preparePictures(slide) : slide;
+			const tiles = pictures?.backgroundTiles(prepared, data.width, data.height, images, () =>
+				notes.add('A slide background was stretched because its tile placement is out of range.'),
+			);
 			const styled = tableStyler?.withPdfTableStyles(prepared, data, (message) =>
 				notes.add(message),
 			);
 			const svg = await parseSvgMarkup(
 				SvgExporter.exportSlide(styled ?? prepared, data.width, data.height, {
+					...(tiles?.length && { transparentBackground: true }),
 					...(data.theme?.fontScheme?.minorFont?.latin && {
 						defaultFontFamily: data.theme.fontScheme.minorFont.latin,
 					}),
@@ -234,6 +246,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 			return {
 				fonts,
 				items: [
+					...(tiles ?? []),
 					{
 						kind: 'svg',
 						svg,

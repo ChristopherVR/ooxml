@@ -1,4 +1,4 @@
-"""Select feature fixtures from the three LibreOffice Writer test collections."""
+"""Locate pinned LibreOffice QA fixtures and sample the Writer collections."""
 
 import hashlib
 import json
@@ -11,6 +11,7 @@ REPOSITORY = "LibreOffice/core"
 REVISION = "8d2c7f9d472e7445b58f10df5fb1a365ebbb5573"
 SEED = "ooxml-word-pdf-libreoffice-1"
 ROOT = "sw/qa/extras"
+IMPRESS_DIRECTORY = "sd/qa/unit/data/pptx"
 RAW = f"https://raw.githubusercontent.com/{REPOSITORY}"
 API = f"https://api.github.com/repos/{REPOSITORY}"
 COLLECTIONS = {
@@ -28,11 +29,15 @@ def document_url(source, row):
     file = PurePosixPath(path)
     parts = file.parts
     collection = row["source"].removeprefix("libreoffice-")
+    extension = file.suffix.lower().removeprefix(".")
+    directory = IMPRESS_DIRECTORY if extension == "pptx" else None
+    if extension == "docx" and collection in COLLECTIONS:
+        directory = f"{ROOT}/{collection}/data"
     if (
         source.get("repository") != REPOSITORY or not re.fullmatch(r"[a-f0-9]{40}", revision)
-        or row["source"] != f"libreoffice-{collection}" or collection not in COLLECTIONS
-        or len(parts) != 6 or parts[:5] != ("sw", "qa", "extras", collection, "data")
-        or file.as_posix() != path or file.suffix.lower() != ".docx" or "\\" in path
+        or not directory or file.parent.as_posix() != directory
+        or row["source"] != f"libreoffice-{(collection if extension == 'docx' else extension)}"
+        or file.as_posix() != path or "\\" in path or ".." in parts
         or row["id"] != source_id(path)
     ):
         raise ValueError("Invalid pinned LibreOffice fixture provenance.")

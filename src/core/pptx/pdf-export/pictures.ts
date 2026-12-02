@@ -10,7 +10,10 @@ import { decodeGifFirstFrame } from '../../drawingml/gif-decode';
 import { pictureLuminanceTransfer } from '../../drawingml/picture-effects';
 import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
 import { safeZipPath } from '../../opc/zip-headers';
+import { blobUrlToDataUrl } from '../core/core/runtime/blob-url-to-data-url';
 import type { PptxElement, PptxImageEffects, PptxSlide } from '../core/types';
+
+export { backgroundTiles } from './background-tiles';
 
 /** Reads raster bytes from an archive-relative part path. */
 export type PptxPdfImageLoader = (path: string) => Promise<ArrayBuffer | undefined>;
@@ -195,6 +198,7 @@ export function presentationPictures(
 	onUnsupportedEffect: () => void,
 ): (slide: PptxSlide) => Promise<PptxSlide> {
 	const paths = new Map<string, string | undefined>();
+	const backgrounds = new Map<string, string>();
 	const effectPictures = new Map<string, Map<string, string>>();
 	let resourceId = 0;
 	function register(resource: PdfImageResource): string {
@@ -296,7 +300,21 @@ export function presentationPictures(
 		}
 		return ready;
 	}
-	return async (slide) => ({ ...slide, elements: await prepare(slide.elements) });
+	return async (slide) => {
+		let backgroundImage = slide.backgroundImage;
+		if (backgroundImage?.startsWith('blob:')) {
+			const cached = backgrounds.get(backgroundImage);
+			if (cached) backgroundImage = cached;
+			else {
+				const data = await blobUrlToDataUrl(backgroundImage, 'application/octet-stream');
+				const resource = pdfDataPictureResource(data);
+				const href = resource ? register(resource) : backgroundImage;
+				backgrounds.set(backgroundImage, href);
+				backgroundImage = href;
+			}
+		}
+		return { ...slide, backgroundImage, elements: await prepare(slide.elements) };
+	};
 }
 
 function clamp255(value: number): number {

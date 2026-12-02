@@ -1118,6 +1118,7 @@ function renderBackground(
 			`<image${attrs({
 				width,
 				height,
+				opacity: splitImageEffectsOpacity(slide.backgroundImageProperties?.imageEffects).opacity,
 				preserveAspectRatio: 'xMidYMid slice',
 			})} href="${escXml(slide.backgroundImage)}" />`
 		);

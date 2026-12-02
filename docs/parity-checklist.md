@@ -1291,6 +1291,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 
 - [x] **P1** Export slides, plain speaker notes and grid handouts as PDF in Node with selectable
       text, slide outlines, and supported shape links (`ooxml-core/pptx/pdf-export`, #488).
+- [ ] **P1** Close headless slide PDF layout and text differences measured by the public
+      [PowerPoint PDF corpus](pptx-public-corpus.md) against PowerPoint and LibreOffice Impress.
+- [x] **P1** Headless PDF resolves local blob backgrounds, tiles them at their authored scale,
+      and applies fixed opacity. The LibreOffice `page_transparent_bitmap.pptx` fixture matches
+      PowerPoint's PDF within the corpus raster tolerance.
 - [x] **P1** A native mixed-deck comparison confirmed slide size, hidden-slide selection, title
       sizing, cropped picture placement, themed solid table bands and selectable chart labels (#488).
 - [x] **P1** The viewer and Node use the same vector PDF slide renderer, selection, page assembly,
