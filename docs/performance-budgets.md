@@ -97,8 +97,9 @@ Additional round-trip and rendering tests cover the work removed from common edi
   editable tree, source ID scans, and successful checks of unchanged body blocks. Tests check
   parser and validation calls and compare warm save bytes with a fresh save.
   `src/core/docx/save-reproducible.test.ts` and `src/core/docx/load-work.test.ts`.
-- The vector PDF writer reuses font and opacity resource IDs and shares text objects across
-  adjoining runs. Tests check each run's position, paint color, and font after export.
+- The vector PDF writer reuses font and opacity resource IDs, shares text objects across
+  adjoining runs, and formats coordinates without regular expressions. Tests check each run's
+  position, paint color, and font after export.
   `src/core/pdf/write/pdf-vector-size.test.ts` and `src/core/docx/pdf-export/export-pdf.test.ts`.
 - Excel reads common scalar rows directly and uses the existing XML reader for other rows. It
   streams criteria and aggregate work, skips range statistics for fixed conditional-format
