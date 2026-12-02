@@ -236,6 +236,11 @@
 			"import": "./dist/visio/index.mjs",
 			"require": "./dist/visio/index.cjs"
 		},
+		"./visio/load": {
+			"types": "./dist/visio/load/index.d.ts",
+			"import": "./dist/visio/load/index.mjs",
+			"require": "./dist/visio/load/index.cjs"
+		},
 		"./xlsx": {
 			"types": "./dist/xlsx/index.d.ts",
 			"import": "./dist/xlsx/index.mjs",

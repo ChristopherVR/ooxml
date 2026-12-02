@@ -1,4 +1,5 @@
-import { loadVisio, type VisioDocumentCache } from 'ooxml-core/visio';
+import type { VisioDocumentCache } from 'ooxml-core/visio';
+import { loadVisio } from 'ooxml-core/visio/load';
 import { convertVisioMetafile } from './worker-metafile';
 import type { ParseWorkerRequest } from './worker-parser';
 import type { EditWorkerAdvances, EditWorkerRequest } from './worker-editor';

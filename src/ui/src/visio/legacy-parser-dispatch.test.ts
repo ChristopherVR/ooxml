@@ -13,6 +13,7 @@ vi.mock('ooxml-core/visio', async (importOriginal) => ({
 	...(await importOriginal<object>()),
 	loadVisio,
 }));
+vi.mock('ooxml-core/visio/load', () => ({ loadVisio }));
 vi.mock('emf-converter', () => ({ convertMetafileToSvgTree }));
 afterEach(() => {
 	vi.unstubAllGlobals();

@@ -78,6 +78,7 @@ const xlsxEntries = {
 };
 const visioEntries = {
 	'visio/index': 'visio/index.ts',
+	'visio/load/index': 'visio/load/index.ts',
 	'visio/ui/index': 'visio/ui/index.ts',
 };
 const xlsxLocaleEntries = Object.fromEntries(
@@ -185,6 +186,7 @@ const {
 	'xlsx/load/index': xlsxLoad,
 	'xlsx/collab/index': xlsxCollab,
 	'visio/index': _visio,
+	'visio/load/index': _visioLoad,
 	'visio/ui/index': _visioUi,
 	'docx/index': docx,
 	'docx/embedded': docxEmbedded,

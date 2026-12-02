@@ -1,7 +1,7 @@
-import { parseLegacyVsd } from './legacy';
-import { parseVsdx, type ParseVsdxOptions } from './parser';
-import { VisioPackageError } from './package';
-import type { VisioDocument } from './model';
+import { parseLegacyVsd } from '../legacy';
+import { parseVsdx, type ParseVsdxOptions } from '../parser';
+import { VisioPackageError } from '../package';
+import type { VisioDocument } from '../model';
 
 /** Dispatch on container bytes, keeping the VSDX parser and its options intact. */
 export async function loadVisio(
