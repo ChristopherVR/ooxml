@@ -155,12 +155,11 @@ function textBoxParagraphs(graphicData: XmlElement | undefined): string[] | unde
  * A shape's `wps:txbx` content as real paragraphs and tables, whatever its preset or `txBox` flag,
  * with the anchor and insets of its `wps:bodyPr`.
  */
-function textBoxContent(
-	graphicData: XmlElement | undefined,
+function textBoxContentForShape(
+	wsp: XmlElement | undefined,
 	context: DrawingContext,
 	idPrefix: string,
 ): TextBoxContent | undefined {
-	const wsp = shapeElement(graphicData);
 	const box = firstNS(wsp, WPS_NS, 'txbx');
 	const linked = firstNS(wsp, WPS_NS, 'linkedTxbx');
 	const content = firstNS(box, W_NS, 'txbxContent');
@@ -186,6 +185,13 @@ function textBoxContent(
 		}),
 		...(link ? { link } : {}),
 	};
+}
+function textBoxContent(
+	graphicData: XmlElement | undefined,
+	context: DrawingContext,
+	idPrefix: string,
+): TextBoxContent | undefined {
+	return textBoxContentForShape(shapeElement(graphicData), context, idPrefix);
 }
 /** A linked text box chain's id and a box's place in it, when both are whole numbers. */
 function chainLink(id: string | null, seq: string | null): TextBoxContent['link'] {
@@ -280,7 +286,13 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 	const shape = isShapeGraphic
 		? parseShape(graphicData)
 		: isGroupGraphic
-			? parseGroupShape(graphicData)
+			? parseGroupShape(graphicData, (wsp, childId) =>
+					textBoxContentForShape(
+						wsp,
+						context,
+						`txbx${docPr?.getAttribute('id') ?? ''}-${childId}-`,
+					),
+				)
 			: undefined;
 	// A text box (`txBox="1"`) is drawn through its frame like any shape and edited as a text box.
 	const textBox =

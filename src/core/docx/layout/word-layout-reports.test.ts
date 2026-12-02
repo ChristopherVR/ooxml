@@ -31,7 +31,8 @@ async function layout(name: string, textMeasurer = measurer) {
 
 it('paints legacy group geometry in physical coordinates while keeping the outline and label size (#329)', async () => {
 	const { page } = await layout('k4-groupe-formes');
-	const svg = at(page.floats, 0).chart?.svg;
+	const group = at(page.floats, 0);
+	const svg = group.chart?.svg;
 	expect(svg).toBeDefined();
 	const root = parseXml(svg ?? '').documentElement;
 	const paths = Array.from(root.getElementsByTagName('path'));
@@ -39,8 +40,12 @@ it('paints legacy group geometry in physical coordinates while keeping the outli
 		0.33, 0.33, 0.33,
 	]);
 	expect(at(paths, 1).getAttribute('d')).toMatch(/^M 0 0 L 21[0-9]/);
-	expect(root.textContent).toBe('ORDONNANCE');
-	expect(root.getElementsByTagName('text')[0]?.getAttribute('font-size')).toBe('16');
+	// Grouped child text boxes are now laid out through the page engine (#565) rather than SVG <text>.
+	const childBox = at(group.groupTextBoxes, 0);
+	const lines = childBox.layout.blocks.flatMap((b) => (b.kind === 'paragraph' ? b.lines : []));
+	const fragments = lines.flatMap((line) => line.fragments);
+	expect(fragments.map((f) => f.text).join('')).toBe('ORDONNANCE');
+	expect(at(fragments, 0).fontSizePt).toBe(12);
 });
 
 it.each(['l01-times-12pt', 'l02-arial-12pt'])(

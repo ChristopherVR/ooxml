@@ -313,6 +313,7 @@ export interface LayoutFloatBox {
 	/** The shape's text box content, drawn over its shape. */
 	textBox?: import('../inline-model').TextBoxContent;
 	textBoxLayout?: import('./text-box-layout').TextBoxLayout;
+	groupTextBoxes?: import('./shape-paint').GroupTextBoxPaint[];
 	behindText: boolean;
 	/** `wp:wrapSquare`, `wrapTopAndBottom`… (`none` floats over or behind the text). */
 	wrap?: string;

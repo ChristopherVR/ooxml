@@ -265,6 +265,7 @@ export function floatBox(
 		...(float.chart ? { chart: float.chart } : {}),
 		...(float.textBox ? { textBox: float.textBox } : {}),
 		...(float.textBoxLayout ? { textBoxLayout: float.textBoxLayout } : {}),
+		...(float.groupTextBoxes ? { groupTextBoxes: float.groupTextBoxes } : {}),
 		behindText: Boolean(float.behindText),
 		...(float.wrap ? { wrap: float.wrap } : {}),
 		...(float.wrapText ? { wrapText: float.wrapText } : {}),

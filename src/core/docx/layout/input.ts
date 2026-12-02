@@ -112,6 +112,8 @@ export interface LayoutObject {
 	textBox?: import('../inline-model').TextBoxContent;
 	/** That content laid out by this engine inside the shape (`text-box-layout.ts`), for Print Layout. */
 	textBoxLayout?: import('./text-box-layout').TextBoxLayout;
+	/** Child text boxes of a `wpg:wgp` group, laid out inside their respective child shapes. */
+	groupTextBoxes?: import('./shape-paint').GroupTextBoxPaint[];
 	/** Native note separator rule, drawn without loading a media part. */
 	noteSeparator?: 'separator' | 'continuationSeparator';
 	/**

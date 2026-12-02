@@ -113,10 +113,15 @@ export class DocxPdfDrawings {
 		const markup = object.chart?.svg;
 		if (markup && !this.#svgs.has(markup)) this.#svgs.set(markup, await this.#parse(markup));
 		// The same chunk also turns a text box by its shape's rotation (`turnTextBox`).
-		if (markup && object.chart?.shape && (object.textBox?.wordArt || object.chart.rotation))
+		if (
+			(markup && object.chart?.shape && (object.textBox?.wordArt || object.chart.rotation)) ||
+			object.groupTextBoxes?.some((child) => child.textBox.wordArt || child.rotation)
+		)
 			this.#wordArt ??= await import('./pdf-word-art');
 		if (object.textBoxLayout)
 			await this.pictures.prepare(blockPictures(object.textBoxLayout.blocks));
+		for (const child of object.groupTextBoxes ?? [])
+			await this.pictures.prepare(blockPictures(child.layout.blocks));
 	}
 
 	/** Prepares a bounded EMF or WMF replay using the shared graphics converter. */
@@ -269,6 +274,51 @@ export class DocxPdfDrawings {
 		else if (object.textBoxLayout) this.#paintTextBox(page, object, x, y);
 		else if (object.textBox)
 			this.report.omitted('textBox', 'A text box the page engine did not lay out was left out.');
+		if (object.groupTextBoxes?.length) {
+			const groupRot = chart.rotation;
+			if (groupRot) {
+				const cx = x + object.widthPx / 2;
+				const cy = y + object.heightPx / 2;
+				const rad = (groupRot * Math.PI) / 180;
+				const cos = Math.cos(rad);
+				const sin = Math.sin(rad);
+				page.save();
+				page.concat([1, 0, 0, 1, cx, cy]);
+				page.concat([cos, sin, -sin, cos, 0, 0]);
+				page.concat([1, 0, 0, 1, -cx, -cy]);
+			}
+			for (const child of object.groupTextBoxes) {
+				const childObj: DocxPdfPicture = {
+					partName: '',
+					contentType: '',
+					widthPx: child.widthPx,
+					heightPx: child.heightPx,
+					chart: {
+						label: 'Shape',
+						shape: true,
+						textColor: child.textColor,
+						...(child.rotation ? { rotation: child.rotation } : {}),
+					},
+					textBox: child.textBox,
+					textBoxLayout: child.layout,
+				};
+				if (wordArt?.isDrawnAsWordArt(child.textBox)) {
+					wordArt.paintWordArt(
+						page,
+						this.text,
+						this.report,
+						child.textBox,
+						x + child.xPx,
+						y + child.yPx,
+						child.widthPx,
+						child.heightPx,
+					);
+				} else {
+					this.#paintTextBox(page, childObj, x + child.xPx, y + child.yPx);
+				}
+			}
+			if (groupRot) page.restore();
+		}
 	}
 
 	#paintSvg(

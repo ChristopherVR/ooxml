@@ -1,6 +1,7 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Reads a WordprocessingML group shape (`wpg:wgp`) into a composite `ShapeSpec` so the editor,
 // Print Layout and PDF export render grouped drawings as vector graphics instead of placeholders.
+import type { TextBoxContent } from './inline-model';
 import type { GroupShapeChild, ShapeSpec } from './shape-model';
 import { A_NS, parseShapeElement, WPS_NS } from './shape-parse';
 import { EMU_PER_PIXEL } from './units';
@@ -42,7 +43,17 @@ function childBox(spPr: XmlElement | undefined): {
 	};
 }
 
-function parseGroupNode(wgp: XmlElement, depth = 0): ShapeSpec | undefined {
+export type ParseGroupChildTextBox = (
+	wsp: XmlElement,
+	childId: string,
+) => TextBoxContent | undefined;
+
+function parseGroupNode(
+	wgp: XmlElement,
+	parseTextBox?: ParseGroupChildTextBox,
+	depth = 0,
+	idPrefix = '',
+): ShapeSpec | undefined {
 	if (depth >= 32) return undefined;
 	const grpSpPr = childNS(wgp, WPG_NS, 'grpSpPr');
 	const xfrm = childNS(grpSpPr, A_NS, 'xfrm');
@@ -64,7 +75,8 @@ function parseGroupNode(wgp: XmlElement, depth = 0): ShapeSpec | undefined {
 			const id = metadata?.getAttribute('id');
 			const name = metadata?.getAttribute('name');
 			const identity = id && name ? { id, name } : undefined;
-			groupCanUngroup &&= Boolean(parsed.editable && !parsed.text?.some(Boolean));
+			const richText = parseTextBox?.(node, `${idPrefix}${groupChildren.length}`);
+			groupCanUngroup &&= Boolean(parsed.editable && !parsed.text?.some(Boolean) && !richText);
 			const runs = parsed.text?.some(Boolean)
 				? Array.from(node.getElementsByTagNameNS(WORD_NS, 'r'))
 				: [];
@@ -74,13 +86,23 @@ function parseGroupNode(wgp: XmlElement, depth = 0): ShapeSpec | undefined {
 			const [size] = sizes;
 			const shape = sizes.size === 1 && size ? { ...parsed, groupTextSizePt: size / 2 } : parsed;
 			const box = childBox(childNS(node, WPS_NS, 'spPr'));
-			groupChildren.push({ ...box, shape, ...(identity ? { identity } : {}) });
+			groupChildren.push({
+				...box,
+				shape,
+				...(identity ? { identity } : {}),
+				...(richText ? { textBoxContent: richText } : {}),
+			});
 		} else if (
 			node.namespaceURI === WPG_NS &&
 			(node.localName === 'grpSp' || node.localName === 'wgp')
 		) {
 			groupCanUngroup = false;
-			const nested = parseGroupNode(node, depth + 1);
+			const nested = parseGroupNode(
+				node,
+				parseTextBox,
+				depth + 1,
+				`${idPrefix}${groupChildren.length}-`,
+			);
 			if (!nested) continue;
 			const box = childBox(childNS(node, WPG_NS, 'grpSpPr'));
 			groupChildren.push({ ...box, shape: nested });
@@ -122,7 +144,10 @@ function parseGroupNode(wgp: XmlElement, depth = 0): ShapeSpec | undefined {
 }
 
 /** Parses a `wpg:wgp` group inside `a:graphicData`, or undefined when it holds no drawable shapes. */
-export function parseGroupShape(graphicData: XmlElement | undefined): ShapeSpec | undefined {
+export function parseGroupShape(
+	graphicData: XmlElement | undefined,
+	parseTextBox?: ParseGroupChildTextBox,
+): ShapeSpec | undefined {
 	const wgp = graphicData?.getElementsByTagNameNS(WPG_NS, 'wgp')[0] as XmlElement | undefined;
-	return wgp ? parseGroupNode(wgp) : undefined;
+	return wgp ? parseGroupNode(wgp, parseTextBox) : undefined;
 }

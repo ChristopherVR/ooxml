@@ -3,6 +3,7 @@
 // geometry, fill and outline are the format-neutral DrawingML types, so the same readers and
 // writers serve every format.
 import type { DrawingColor, DrawingEffectList, DrawingFill, DrawingLine } from '../drawingml/index';
+import type { TextBoxContent } from './inline-model';
 
 /** One child shape inside a WordprocessingML group (`wpg:wgp`), in group-child pixel space. */
 export interface GroupShapeChild {
@@ -12,6 +13,8 @@ export interface GroupShapeChild {
 	heightPx: number;
 	shape: ShapeSpec;
 	identity?: { id: string; name: string };
+	/** Rich text box paragraphs (`wps:txbx`) and `wps:bodyPr` of this child shape. */
+	textBoxContent?: TextBoxContent;
 }
 
 export interface ShapeSpec {

@@ -104,6 +104,16 @@ export function pictureElement(
 		};
 		textBox?: TextBoxContent;
 		textBoxLayout?: TextBoxLayout;
+		groupTextBoxes?: {
+			xPx: number;
+			yPx: number;
+			widthPx: number;
+			heightPx: number;
+			textBox: TextBoxContent;
+			layout: TextBoxLayout;
+			textColor: string;
+			rotation?: number;
+		}[];
 		noteSeparator?: 'separator' | 'continuationSeparator';
 		rule?: { heightPx: number; color: string; fraction: number; shaded: boolean };
 	},
@@ -170,6 +180,19 @@ export function pictureElement(
 				element.append(
 					textBoxContentElement(object.textBox, model, object.chart.textColor, pictureUrl),
 				);
+			}
+		}
+		if (object.chart.svg && object.chart.shape && object.groupTextBoxes?.length && textBoxLayer) {
+			for (const child of object.groupTextBoxes) {
+				const layer = textBoxLayer(child.layout, child.textColor);
+				layer.style.left = `${child.xPx + child.layout.frame.xPx}px`;
+				layer.style.top = `${child.yPx + child.layout.frame.yPx}px`;
+				if (child.rotation) {
+					const { frame } = child.layout;
+					layer.style.transformOrigin = `${child.widthPx / 2 - frame.xPx}px ${child.heightPx / 2 - frame.yPx}px`;
+					layer.style.transform = `rotate(${child.rotation}deg)`;
+				}
+				element.append(layer);
 			}
 		}
 		return element;

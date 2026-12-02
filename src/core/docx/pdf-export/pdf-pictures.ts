@@ -53,6 +53,7 @@ export type DocxPdfPicture = Pick<
 	| 'chart'
 	| 'textBox'
 	| 'textBoxLayout'
+	| 'groupTextBoxes'
 	| 'rule'
 >;
 

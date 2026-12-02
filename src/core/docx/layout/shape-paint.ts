@@ -1,8 +1,80 @@
-import type { InlineImage } from '../inline-model';
+import type { InlineImage, TextBoxContent } from '../inline-model';
+import type { ShapeSpec } from '../shape-model';
 import { drawingShapeSvg, shapeDefaultTextColor } from '../shape-svg';
 import type { ThemeCatalog } from '../theme-model';
 import type { LayoutObject } from './input';
-import type { TextBoxLayouts } from './text-box-layout';
+import type { TextBoxLayout, TextBoxLayouts } from './text-box-layout';
+
+/** One child text box inside a `wpg:wgp` group, positioned in the group's output pixel space. */
+export interface GroupTextBoxPaint {
+	xPx: number;
+	yPx: number;
+	widthPx: number;
+	heightPx: number;
+	textBox: TextBoxContent;
+	layout: TextBoxLayout;
+	textColor: string;
+	rotation?: number;
+}
+
+function collectGroupTextBoxes(
+	spec: ShapeSpec,
+	widthPx: number,
+	heightPx: number,
+	originX: number,
+	originY: number,
+	theme: ThemeCatalog | undefined,
+	textBoxes: TextBoxLayouts,
+	out: GroupTextBoxPaint[],
+): void {
+	if (!spec.groupChildren?.length) return;
+	const extent = spec.groupExtent ?? { xPx: 0, yPx: 0, widthPx, heightPx };
+	const sx = extent.widthPx > 0 ? widthPx / extent.widthPx : 1;
+	const sy = extent.heightPx > 0 ? heightPx / extent.heightPx : 1;
+	for (const child of spec.groupChildren) {
+		const childX = originX + (child.xPx - extent.xPx) * sx;
+		const childY = originY + (child.yPx - extent.yPx) * sy;
+		const childW = Math.max(0.01, child.widthPx * sx);
+		const childH = Math.max(0.01, child.heightPx * sy);
+		if (child.shape.groupChildren?.length) {
+			collectGroupTextBoxes(child.shape, childW, childH, childX, childY, theme, textBoxes, out);
+			continue;
+		}
+		if (!child.textBoxContent) continue;
+		const layout = textBoxes.layout({
+			shape: child.shape,
+			textBoxContent: child.textBoxContent,
+			widthPx: childW,
+			heightPx: childH,
+		});
+		if (!layout) continue;
+		out.push({
+			xPx: childX,
+			yPx: childY,
+			widthPx: childW,
+			heightPx: childH,
+			textBox: child.textBoxContent,
+			layout,
+			textColor: shapeDefaultTextColor(child.shape, theme),
+			...(child.shape.rotation ? { rotation: child.shape.rotation } : {}),
+		});
+	}
+}
+
+function stripLaidOutGroupText(spec: ShapeSpec): ShapeSpec {
+	if (!spec.groupChildren?.length) return spec;
+	return {
+		...spec,
+		groupChildren: spec.groupChildren.map((child) => {
+			if (child.shape.groupChildren?.length) {
+				return { ...child, shape: stripLaidOutGroupText(child.shape) };
+			}
+			if (!child.textBoxContent) return child;
+			const { text: _text, ...geometry } = child.shape;
+			return { ...child, shape: geometry };
+		}),
+	};
+}
 
 /**
  * A drawing shape as the views paint it: its geometry as SVG (drawn like a chart) and, for a text
@@ -16,17 +88,47 @@ export function shapePaint(
 	theme?: ThemeCatalog,
 	textBoxes?: TextBoxLayouts,
 	idPrefix?: string,
-): Pick<LayoutObject, 'chart' | 'textBox' | 'textBoxLayout'> &
+): Pick<LayoutObject, 'chart' | 'textBox' | 'textBoxLayout' | 'groupTextBoxes'> &
 	Partial<Pick<LayoutObject, 'widthPx' | 'heightPx'>> {
 	const layout = image.shape && image.textBoxContent ? textBoxes?.layout(image) : undefined;
 	const size = layout ? { widthPx: layout.widthPx, heightPx: layout.heightPx } : {};
-	const svg = drawingShapeSvg({ ...image, ...size }, theme, idPrefix);
+	const groupTextBoxes: GroupTextBoxPaint[] = [];
+	if (image.shape?.groupChildren?.length && textBoxes) {
+		collectGroupTextBoxes(
+			image.shape,
+			image.widthPx,
+			image.heightPx,
+			0,
+			0,
+			theme,
+			textBoxes,
+			groupTextBoxes,
+		);
+	}
+	const shapeForSvg =
+		groupTextBoxes.length && image.shape ? stripLaidOutGroupText(image.shape) : image.shape;
+	const svg = drawingShapeSvg(
+		{ ...image, ...(shapeForSvg ? { shape: shapeForSvg } : {}), ...size },
+		theme,
+		idPrefix,
+	);
 	if (!svg || !image.shape) return {};
-	if (!image.textBoxContent) return { chart: { svg, label: 'Shape', shape: true } };
+	if (!image.textBoxContent) {
+		return {
+			chart: {
+				svg,
+				label: 'Shape',
+				shape: true,
+				...(image.shape.rotation ? { rotation: image.shape.rotation } : {}),
+			},
+			...(groupTextBoxes.length ? { groupTextBoxes } : {}),
+		};
+	}
 	const textColor = shapeDefaultTextColor(image.shape, theme);
 	return {
 		chart: { svg, label: 'Shape', shape: true, textColor, rotation: image.shape.rotation },
 		textBox: image.textBoxContent,
 		...(layout && { textBoxLayout: layout, ...size }),
+		...(groupTextBoxes.length ? { groupTextBoxes } : {}),
 	};
 }
