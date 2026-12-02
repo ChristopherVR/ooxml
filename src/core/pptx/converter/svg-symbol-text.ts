@@ -6,6 +6,7 @@ import {
 	symbolMarkerFallback,
 	symbolTextFallback,
 	withSymbolFallbackFamily,
+	type SymbolGlyphProbe,
 } from '../../text';
 
 /** Whether `segment` is the marker segment the loader writes for a character bullet. */
@@ -28,12 +29,14 @@ function paragraphFamily(segments: readonly TextSegment[], index: number): strin
  * screen draws it on a device without the font, through the same `ooxml-core/text` decisions:
  * the Unicode equivalents in a family that names the bundled symbol face. An exported page is
  * printed or opened on devices this code cannot probe, so it assumes the font is missing, as it
- * is everywhere but Windows and macOS. `bodyFamily` is what a segment naming no font inherits.
+ * is everywhere but Windows and macOS. A host that embeds fonts can check the bullet glyph's
+ * availability. `bodyFamily` is what a segment naming no font inherits.
  */
 export function svgSymbolSegments(
 	segments: readonly TextSegment[],
 	bodyFamily: string,
 	defaultFamily: string,
+	hasSymbolGlyph?: SymbolGlyphProbe,
 ): TextSegment[] {
 	const fallback = isSymbolEncodedFont(bodyFamily) ? defaultFamily : bodyFamily;
 	return segments.map((segment, index) => {
@@ -44,7 +47,7 @@ export function svgSymbolSegments(
 		});
 		if (isBulletMarker(segment)) {
 			const family = segment.bulletInfo?.fontFamily;
-			const marker = symbolMarkerFallback(family, segment.text);
+			const marker = symbolMarkerFallback(family, segment.text, hasSymbolGlyph);
 			if (marker === undefined) return segment;
 			// A marker already in Unicode keeps its own font, as on screen.
 			const own = marker === segment.text ? family : undefined;

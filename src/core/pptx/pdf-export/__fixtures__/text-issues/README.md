@@ -1,0 +1,12 @@
+# PowerPoint PDF text fixtures
+
+The original decks and their native PDF exports come from
+[#658](https://github.com/ChristopherVR/ooxml/issues/658),
+[#667](https://github.com/ChristopherVR/ooxml/issues/667),
+[#668](https://github.com/ChristopherVR/ooxml/issues/668),
+[#670](https://github.com/ChristopherVR/ooxml/issues/670),
+[#671](https://github.com/ChristopherVR/ooxml/issues/671), and
+[#674](https://github.com/ChristopherVR/ooxml/issues/674). The regression
+checks use the decks here and positions read from the reference PDFs.
+They use standard PDF fonts for the text and synthetic symbol-encoded fonts
+for the Wingdings glyph selection checks.

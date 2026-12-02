@@ -10,6 +10,7 @@
 
 import type { ChartPptxElement, PptxElement } from '../core/types/elements';
 import { assertWholePresentation } from '../core/core/runtime/slide-selection';
+import { DEFAULT_TEXT_FONT_SIZE } from '../core/constants';
 import type { PptxSlide, PptxData } from '../core/types/presentation';
 import type { TextSegment, TextStyle } from '../core/types/text';
 import { POWERPOINT_SINGLE_LINE_PITCH } from '../core/utils/powerpoint-baseline';
@@ -19,7 +20,14 @@ import { svgBulletSegments } from './svg-bullet-markers';
 import { svgScriptSegments } from './svg-script-fonts';
 import { svgCapsSegments } from './svg-caps-text';
 import { svgSymbolSegments } from './svg-symbol-text';
-import { fitSvgText, svgTextBaselines, svgTextLines, type SvgTextMeasurer } from './svg-text-lines';
+import {
+	fitSvgText,
+	svgCharacterSpacing,
+	svgTextBaselines,
+	svgTextLines,
+	type SvgTextMeasurer,
+} from './svg-text-lines';
+import { layoutSvgParagraphs } from './svg-text-paragraphs';
 import {
 	renderChartSvg,
 	renderContentPartSvg,
@@ -61,6 +69,8 @@ export interface SvgExportOptions {
 	defaultFontSize?: number;
 	/** Optional host font metrics. Headless exports fall back to measured font tables. */
 	measureText?: SvgTextMeasurer;
+	/** Whether the output can draw a bullet with the requested native symbol font. */
+	hasSymbolGlyph?: (family: string, character: string) => boolean;
 	/** Reflow SmartArt text in its authored frame when the host supplies the presentation fonts. */
 	wrapSmartArtLabels?: boolean;
 	/** Apply text box insets and shrink-to-fit for a physical-size export. */
@@ -110,8 +120,10 @@ function attrs(map: Record<string, string | number | undefined>): string {
 function resolveDefaults(opts?: SvgExportOptions) {
 	return {
 		defaultFontFamily: opts?.defaultFontFamily ?? 'Arial',
-		defaultFontSize: opts?.defaultFontSize ?? 18,
+		defaultFontSize:
+			opts?.defaultFontSize ?? (opts?.physicalTextSize ? DEFAULT_TEXT_FONT_SIZE : 18),
 		measureText: opts?.measureText,
+		hasSymbolGlyph: opts?.hasSymbolGlyph,
 		wrapSmartArtLabels: opts?.wrapSmartArtLabels === true,
 		physicalTextSize: opts?.physicalTextSize === true,
 		hyperlinkColor: opts?.hyperlinkColor,
@@ -370,37 +382,50 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 					segment.fieldType ? { ...segment, text: fieldText(segment) } : segment,
 				)
 			: el.textSegments
-		: [{ text, style: style ?? {} }];
-	const wrap = (fontScale: number) =>
-		svgTextLines(
-			svgCapsSegments(
-				svgSymbolSegments(
-					svgBulletSegments(
-						svgScriptSegments(
-							fontScale === 1
-								? renderedSegments
-								: renderedSegments.map((segment) =>
-										segment.style.fontSize
-											? {
-													...segment,
-													style: { ...segment.style, fontSize: segment.style.fontSize * fontScale },
-												}
-											: segment,
-									),
-							style,
-							fontFamily,
-						),
+		: text
+				.split(/\r\n|[\r\n]/u)
+				.flatMap((value, index) => [
+					...(index ? [{ text: '\n', style: style ?? {} }] : []),
+					{ text: value, style: style ?? {} },
+				]);
+	const prepare = (segments: TextSegment[], fontScale: number) =>
+		svgCapsSegments(
+			svgSymbolSegments(
+				svgBulletSegments(
+					svgScriptSegments(
+						fontScale === 1
+							? segments
+							: segments.map((segment) =>
+									segment.style.fontSize
+										? {
+												...segment,
+												style: { ...segment.style, fontSize: segment.style.fontSize * fontScale },
+											}
+										: segment,
+								),
+						style,
+						fontFamily,
 					),
-					fontFamily,
-					defaults.defaultFontFamily,
 				),
-				baseFontSize * fontScale,
+				fontFamily,
+				defaults.defaultFontFamily,
+				defaults.hasSymbolGlyph,
 			),
-			style?.textWrap === 'none' ? Number.POSITIVE_INFINITY : Math.max(1, el.width - left - right),
 			baseFontSize * fontScale,
-			fontFamily,
-			defaults.measureText,
 		);
+	const physicalLines = (fontScale: number) =>
+		layoutSvgParagraphs({
+			segments: renderedSegments,
+			prepare: (segments) => prepare(segments, fontScale),
+			body: style,
+			indents: el.paragraphIndents,
+			left,
+			right: el.width - right,
+			fontFamily,
+			fontSize: baseFontSize * fontScale,
+			fontScale,
+			measure: defaults.measureText,
+		});
 	const fontScale = fitted
 		? (style.autoFitFontScale ??
 			fitSvgText(
@@ -411,11 +436,10 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 					bodyStyle: style,
 					spacingScale,
 				},
-				wrap,
+				physicalLines,
 			))
 		: 1;
 	const fontSize = baseFontSize * fontScale;
-	const lines = wrap(fontScale);
 
 	// Determine x anchor based on alignment
 	let textAnchor = 'start';
@@ -428,90 +452,96 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 		textX = el.width - right;
 	}
 
-	if (lines.some((line) => line.length > 0)) {
-		const baselines = defaults.physicalTextSize
-			? svgTextBaselines(lines, {
-					boxHeight: el.height,
-					defaultFontSize: fontSize,
-					defaultFontFamily: fontFamily,
-					bodyStyle: style,
-					spacingScale,
-				})
-			: undefined;
-		// Render rich text with tspan per segment
-		const parts: string[] = [];
-		parts.push(
-			`<text${attrs({
-				x: textX,
-				'text-anchor': textAnchor,
-				'font-family': fontFamily,
-				'font-size': fontSize,
-				fill: color,
-			})}>`,
-		);
+	const openText = (x: number, anchor: string, y?: number) =>
+		`<text${attrs({
+			x,
+			y,
+			'text-anchor': anchor,
+			'font-family': fontFamily,
+			'font-size': fontSize,
+			fill: color,
+		})}>`;
+	const span = (seg: TextSegment, lineStart = false) => {
+		const segStyle = seg.style;
+		const segAttrs: Record<string, string | number | undefined> = {};
+		if (lineStart) {
+			segAttrs.x = textX;
+			segAttrs.dy = (segStyle.fontSize ?? fontSize) * POWERPOINT_SINGLE_LINE_PITCH;
+		}
+		segAttrs['letter-spacing'] = svgCharacterSpacing(segStyle) || undefined;
 
-		for (const [index, line] of lines.entries()) {
-			const paragraph = line[0]?.style;
-			const lineX =
-				defaults.physicalTextSize && align === 'left'
-					? textX +
-						(paragraph?.paragraphMarginLeft ?? 0) +
-						(line[0]?.bulletInfo ? (paragraph?.paragraphIndent ?? 0) : 0)
-					: textX;
-			for (const [runIndex, seg] of line.entries()) {
-				const segStyle = seg.style;
-				const segAttrs: Record<string, string | number | undefined> = {};
-
-				if (runIndex === 0) {
-					segAttrs.x = lineX;
-					if (baselines) segAttrs.y = baselines[index];
-					else segAttrs.dy = (segStyle.fontSize ?? fontSize) * POWERPOINT_SINGLE_LINE_PITCH;
-				}
-
-				if (segStyle.fontFamily && segStyle.fontFamily !== fontFamily) {
-					segAttrs['font-family'] = segStyle.fontFamily;
-				}
-				if (segStyle.fontSize && segStyle.fontSize !== fontSize) {
-					segAttrs['font-size'] = segStyle.fontSize;
-				}
-				if (segStyle.color && segStyle.color !== color) {
-					segAttrs.fill = segStyle.color;
-				}
-				if (segStyle.bold) {
-					segAttrs['font-weight'] = 'bold';
-				}
-				if (segStyle.italic) {
-					segAttrs['font-style'] = 'italic';
-				}
-				if (segStyle.underline) {
-					segAttrs['text-decoration'] = 'underline';
-				}
-				if (defaults.physicalTextSize) {
-					const target = segStyle.hyperlinkTargetSlideIndex;
-					segAttrs['data-pdf-text-link'] =
-						target !== undefined
-							? `ppaction://hlinksldjump?slideIndex=${target}`
-							: segStyle.hyperlink;
-					if (
-						segAttrs['data-pdf-text-link'] &&
-						defaults.hyperlinkColor &&
-						!segStyle.authoredRunStyle?.color &&
-						!segStyle.hyperlinkExtensionXml
-					) {
-						segAttrs.fill = defaults.hyperlinkColor;
-						segAttrs['text-decoration'] = 'underline';
-					}
-				}
-
-				parts.push(`<tspan${attrs(segAttrs)}>${escXml(seg.text)}</tspan>`);
+		if (segStyle.fontFamily && segStyle.fontFamily !== fontFamily) {
+			segAttrs['font-family'] = segStyle.fontFamily;
+		}
+		if (segStyle.fontSize && segStyle.fontSize !== fontSize) {
+			segAttrs['font-size'] = segStyle.fontSize;
+		}
+		if (segStyle.color && segStyle.color !== color) {
+			segAttrs.fill = segStyle.color;
+		}
+		if (segStyle.bold) {
+			segAttrs['font-weight'] = 'bold';
+		}
+		if (segStyle.italic) {
+			segAttrs['font-style'] = 'italic';
+		}
+		if (segStyle.underline) {
+			segAttrs['text-decoration'] = 'underline';
+		}
+		if (defaults.physicalTextSize) {
+			const target = segStyle.hyperlinkTargetSlideIndex;
+			segAttrs['data-pdf-text-link'] =
+				target !== undefined ? `ppaction://hlinksldjump?slideIndex=${target}` : segStyle.hyperlink;
+			if (
+				segAttrs['data-pdf-text-link'] &&
+				defaults.hyperlinkColor &&
+				!segStyle.authoredRunStyle?.color &&
+				!segStyle.hyperlinkExtensionXml
+			) {
+				segAttrs.fill = defaults.hyperlinkColor;
+				segAttrs['text-decoration'] = 'underline';
 			}
 		}
 
-		parts.push(`</text>`);
-		return parts.join('');
+		return `<tspan${attrs(segAttrs)}>${escXml(seg.text)}</tspan>`;
+	};
+	if (defaults.physicalTextSize) {
+		const lines = physicalLines(fontScale);
+		const baselines = svgTextBaselines(lines, {
+			boxHeight: el.height,
+			defaultFontSize: fontSize,
+			defaultFontFamily: fontFamily,
+			bodyStyle: style,
+			spacingScale,
+		});
+		return lines
+			.map(({ runs, x, anchor, bullet }, index) => {
+				const baseline = baselines[index];
+				const marker = bullet
+					? openText(bullet.x, 'start', baseline) + span(bullet.run) + '</text>'
+					: '';
+				return runs.length
+					? marker +
+							openText(x, anchor, baseline) +
+							runs.map((run) => span(run)).join('') +
+							'</text>'
+					: marker;
+			})
+			.join('');
 	}
-
-	return '';
+	const lines = svgTextLines(
+		prepare(renderedSegments, fontScale),
+		style?.textWrap === 'none' ? Number.POSITIVE_INFINITY : Math.max(1, el.width - left - right),
+		fontSize,
+		fontFamily,
+		defaults.measureText,
+	);
+	if (lines.every((line) => !line.length)) return '';
+	return (
+		openText(textX, textAnchor) +
+		lines.flatMap((line) => line.map((run, index) => span(run, index === 0))).join('') +
+		'</text>'
+	);
 }
 
 function renderShapeShadow(

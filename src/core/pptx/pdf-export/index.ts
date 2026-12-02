@@ -172,6 +172,14 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 						defaultFontFamily: data.theme.fontScheme.minorFont.latin,
 					}),
 					measureText: (text, style) => staticPdfText(text, style, fonts).width,
+					hasSymbolGlyph(family, character) {
+						const code = character.codePointAt(0);
+						if (code === undefined || !fonts.has(family)) return false;
+						const face = fonts.pick(family, false, false, character);
+						return (
+							face?.family.toLowerCase() === family.toLowerCase() && Boolean(face.glyphOf(code))
+						);
+					},
 					wrapSmartArtLabels: !!options.fonts?.length,
 					physicalTextSize: true,
 					hyperlinkColor: data.theme?.colorScheme?.hlink ?? data.themeColorMap?.hlink,
