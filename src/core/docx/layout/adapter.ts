@@ -107,6 +107,7 @@ const DROP_CAP_NOTE =
 	'Drop caps are laid out as an enlarged first letter (a raised cap), not as a dropped cap.';
 const TEXT_BOX_NOTE =
 	'Text boxes whose shape cannot be drawn are shown on the editing surface but not in Print Layout.';
+const VML_SHAPE_NOTE = 'A floating VML shape with unsupported geometry was left out.';
 const EQUATION_NOTE =
 	'Equations that cannot be drawn show a marker in Print Layout instead of the typeset equation.';
 const NEXT_COLUMN_NOTE = 'A "next column" section break is laid out as a continuous section break.';
@@ -545,6 +546,7 @@ export function adaptDocumentModel(
 		const image = run.image;
 		// A text box is drawn through its frame; one whose geometry cannot be drawn is not.
 		if (image?.unsupported === 'Text box' && !image.shape) reportOnce(TEXT_BOX_NOTE);
+		if (image?.vmlFloat && image.unsupported === 'Legacy VML drawing') reportOnce(VML_SHAPE_NOTE);
 		const rule = image?.horizontalRule;
 		const object =
 			equation ??

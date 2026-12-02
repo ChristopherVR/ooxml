@@ -1,4 +1,4 @@
-import { first, makeNS } from '../xml/index';
+import { elements, first, makeNS } from '../xml/index';
 import { parseCssDeclarations } from '../text/html-tokens';
 import type { InlineImage, PicturePlacement } from './inline-model';
 import { isVmlPictureWashout, WASHOUT_LUMINANCE } from './picture-watermark';
@@ -46,6 +46,9 @@ export function vmlLengthPx(value: string | undefined): number {
 // VML uses the sign for the text layer. Shift the negative range without reversing its order.
 const Z_INDEX_RANGE = 2 ** 31;
 
+export const isVmlShape = (element: XmlElement): boolean =>
+	element.namespaceURI === VML_NS && /^(?:rect|roundrect|oval|shape)$/.test(element.localName);
+
 /** The source shape used for both loading and patching a VML picture. */
 export function vmlPictureShape(pict: XmlElement): XmlElement | undefined {
 	return first(pict, 'shape', VML_NS) ?? pict.getElementsByTagNameNS(VML_NS, 'shape')[0];
@@ -54,7 +57,7 @@ export function vmlPictureShape(pict: XmlElement): XmlElement | undefined {
 /** The model fields of a resolved absolute VML picture. */
 export function vmlFloat(
 	shape: XmlElement,
-	data: XmlElement,
+	data?: XmlElement,
 ):
 	| Pick<
 			InlineImage,
@@ -105,7 +108,7 @@ export function vmlFloat(
 		anchored: true,
 		vmlFloat: true,
 		placement,
-		...(isVmlPictureWashout(data)
+		...(data && isVmlPictureWashout(data)
 			? {
 					// Match the watermark painter's linear washout (`WASHOUT_SLOPE`, `WASHOUT_INTERCEPT`).
 					pictureFill: {
@@ -144,7 +147,7 @@ const points = (px: number): string => `${(px * 0.75).toFixed(6).replace(/\.?0+$
 
 /** Writes the geometry, placement, wrapping and stacking edits of an existing VML float. */
 export function patchVmlFloat(pict: XmlElement, image: InlineImage, base: InlineImage): void {
-	const shape = vmlPictureShape(pict);
+	const shape = elements(pict).find(isVmlShape) ?? vmlPictureShape(pict);
 	const previous = base.placement;
 	const next = image.placement;
 	if (!shape || !previous) return;

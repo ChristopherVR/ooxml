@@ -653,6 +653,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       (`docx/layout/adapter.ts`, `src/ui/src/docx/list-marker-display.ts`).
 - [ ] **P1** Legacy VML text boxes and groups are preserved, but their geometry, text and
       placement are incomplete in Print Layout and PDF export (#511).
+- [x] **P1** Absolutely positioned VML rectangles and literal freeforms float in Print Layout and
+      PDF export. Text stays in the paragraph when the shape has no wrapping (#657).
+- [ ] **P2** Absolute VML freeforms with guide formulas or arcs keep their placement and source.
+      Print Layout and PDF export omit their geometry.
 - [ ] **P1** Canvases (`wpc`), arbitrary VML text-box outlines, legacy VML WordArt and gradient
       or picture fills are preserved; rendering remains incomplete.
       DrawingML ink (`w14:contentPart`) is drawn and edited on the Draw tab (`docx/ink.test.ts`);
