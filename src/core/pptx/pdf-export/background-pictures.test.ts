@@ -47,3 +47,33 @@ it('paints a local picture background without a media loader (#643)', async () =
 		URL.revokeObjectURL(backgroundImage);
 	}
 });
+
+it.each([
+	['layout-background-image', false],
+	['layout-background-image', true],
+	['slide-background-image', false],
+	['slide-background-image', true],
+	['picture-control', true],
+] as const)(
+	'fills the page in the original %s deck with media loader=%s (#643)',
+	async (name, loadMedia) => {
+		const source = new Uint8Array(
+			await readFile(new URL(`./__fixtures__/issue-643/${name}.pptx`, import.meta.url)),
+		);
+		const handler = new PptxHandler();
+		try {
+			const data = await handler.load(source.buffer);
+			const { bytes, report } = await exportPptxPdf(data, {
+				...(loadMedia && { loadImage: (path) => handler.getMediaArrayBuffer(path) }),
+			});
+			expect(report.omitted).toEqual([]);
+			const pdf = await openPdf(bytes);
+			expect(pdf.pageCount).toBe(1);
+			const page = await pdf.page(0, { images: true });
+			expect(page.images).toHaveLength(1);
+			expect(page.images[0]).toMatchObject({ x: 0, y: 0, width: 960, height: 540 });
+		} finally {
+			handler.dispose();
+		}
+	},
+);
