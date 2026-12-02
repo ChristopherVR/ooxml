@@ -3,6 +3,66 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.6.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-angular-viewer@5.6.0) - 2026-12-02
+
+### Features
+
+- **docx:** Import rtf and opendocument text files ([b0f77b0](https://github.com/ChristopherVR/ooxml/commit/b0f77b07843bd26b1b72757e29b7c1dd801ecc81))
+- **docx:** Apply w:dir and w:bdo bidi ordering in layout and PDF ([a96a7ef](https://github.com/ChristopherVR/ooxml/commit/a96a7efaef1c9a47af544263a49929990990d40d))
+- **opc:** Add headless Compress Pictures and PDF Minimum Size export ([5f332fb](https://github.com/ChristopherVR/ooxml/commit/5f332fba2c1cf7fa9c69e77fb02de9b277bc6816))
+- **pptx:** Fast file thumbnails from selected slides with a ppi cap ([#537](https://github.com/ChristopherVR/ooxml/issues/537)) ([ebfffd2](https://github.com/ChristopherVR/ooxml/commit/ebfffd2f9cb5e627ffd344de21faf12aba7aa217))
+- **pptx:** Bake picture color effects, expand vector charts and enrich notes PDF export ([ed6ae86](https://github.com/ChristopherVR/ooxml/commit/ed6ae861d3a4fae7fdf36934f9fb392e5f6e5006))
+- **pptx:** Expand headless PDF shapes, gradients, tables, ChartEx and pictures ([#488](https://github.com/ChristopherVR/ooxml/issues/488)) ([25c6fc3](https://github.com/ChristopherVR/ooxml/commit/25c6fc33bd51094f434a9c2da652f6c599aa8acf))
+
+### Bug Fixes
+
+- **pptx:** Validate dimensions before writing XML attributes ([b1291a8](https://github.com/ChristopherVR/ooxml/commit/b1291a88433deef44a933e5c94530070b5cd0791))
+- **docx:** Render legacy pictures in headless pdf export ([cd5a796](https://github.com/ChristopherVR/ooxml/commit/cd5a796f1eae660e6857c099ec52e6c594d5fde7))
+- **pptx:** Improve native PDF export fidelity ([9cc4026](https://github.com/ChristopherVR/ooxml/commit/9cc40268675d7da991af441342c322b7a35a1ab0))
+- **docx:** Move hyphenated lines off the track bottom ([3828363](https://github.com/ChristopherVR/ooxml/commit/382836367e102561f177ca9d6417ee67c9eab219))
+- **docx:** Render more legacy image encodings and flood fills ([529ac41](https://github.com/ChristopherVR/ooxml/commit/529ac41d1e382feecda256a3e17fd9b27b2531b1))
+- **pptx:** Refine PDF charts, notes, and drawing fidelity ([b62f3dc](https://github.com/ChristopherVR/ooxml/commit/b62f3dc9c57b325a8a4d35a131323228c7a60edd))
+- **docx:** Render jpeg tiffs and metafile region inversion ([eb3493b](https://github.com/ChristopherVR/ooxml/commit/eb3493b29bb4e93440dbe1fd2dd42dc90e286d86))
+- **pptx:** Improve chart, text, and print PDF fidelity ([400fb12](https://github.com/ChristopherVR/ooxml/commit/400fb121e1ded6d0946f8a1c6110231874161234))
+- **pptx:** Resolve drawing helpers before building ([1cbb09c](https://github.com/ChristopherVR/ooxml/commit/1cbb09ce0ebdb298d6c4346213a724be27994914))
+- **pptx:** Paint layout backgrounds in the layout gallery ([#534](https://github.com/ChristopherVR/ooxml/issues/534)) ([a89a3a1](https://github.com/ChristopherVR/ooxml/commit/a89a3a1ce0ac132472e5af8f9b729c4897debf1c))
+- **opc:** Replace polynomial rels path regex in picture compression ([78b8c85](https://github.com/ChristopherVR/ooxml/commit/78b8c85a0d37d1c4e91bbace92c3352a096526cb))
+- **drawingml:** Support OJPEG table reconstruction, CMYK, gray+alpha and orientation in TIFF ([cba8a88](https://github.com/ChristopherVR/ooxml/commit/cba8a8872d38ad55b7e455c3fcee6da56b7e4098))
+- **opc:** Read relationships and overrides written with close tags ([#541](https://github.com/ChristopherVR/ooxml/issues/541)) ([5c21ad8](https://github.com/ChristopherVR/ooxml/commit/5c21ad88ea559aba6766cb343d24b1f3b39b1ce5))
+- **pptx:** Keep a nested group intact when a scaled group is saved ([#543](https://github.com/ChristopherVR/ooxml/issues/543)) ([009eeac](https://github.com/ChristopherVR/ooxml/commit/009eeac24737673431d7d0d42b9eb74149aab1ec))
+- **opc:** Read utf-16 xml parts as utf-16 ([#544](https://github.com/ChristopherVR/ooxml/issues/544)) ([32eb3a7](https://github.com/ChristopherVR/ooxml/commit/32eb3a779b953e67e1a077cdea31c1ff3842baf8))
+- **drawingml:** Read colour names from a file by own keys only ([#548](https://github.com/ChristopherVR/ooxml/issues/548)) ([41e2b72](https://github.com/ChristopherVR/ooxml/commit/41e2b72e17ba84f45b3e3c75d283a4acfb55bca1))
+- **pptx:** Strip mc:Fallback blocks in linear time on save ([#554](https://github.com/ChristopherVR/ooxml/issues/554)) ([ec7b59b](https://github.com/ChristopherVR/ooxml/commit/ec7b59b5ad9f0737b9c9c226e2c5df41ea967822))
+- **xlsx:** Read file-supplied names from own properties only ([#562](https://github.com/ChristopherVR/ooxml/issues/562)) ([8a2dec9](https://github.com/ChristopherVR/ooxml/commit/8a2dec9ef366aece84612d4b7141d2e5b4a70de5))
+- **docx:** Expand headless PDF TIFF, BMP, CMYK JPEG and Adam7 PNG support ([#523](https://github.com/ChristopherVR/ooxml/issues/523)) ([342a1e2](https://github.com/ChristopherVR/ooxml/commit/342a1e253fba3c3ffd2693571a641e00e3fc4fdc))
+- **docx:** Read file-supplied names from own properties only ([#563](https://github.com/ChristopherVR/ooxml/issues/563)) ([6dc62d7](https://github.com/ChristopherVR/ooxml/commit/6dc62d7657e7c87b5c2c05f54dd146ded082fc9d))
+- Resolve gradient ReDoS, cookie advisory, and CI failures ([b9e8836](https://github.com/ChristopherVR/ooxml/commit/b9e883638f7a5a3e6b6d40596faa79eb31bf9edc))
+
+### Performance
+
+- **pdf:** Add palette/16-bit PNG passthrough, native zlib, chunked output, and hot-spot caching ([ec3c437](https://github.com/ChristopherVR/ooxml/commit/ec3c437228cff335c932635c6b55e1b5a201f6f1))
+- **opc,ui:** Wire incremental ZIP saves for Word, PowerPoint and Visio and decouple UI gradient imports ([96c6768](https://github.com/ChristopherVR/ooxml/commit/96c67685dd2561a255baa68797e5a535979eb904))
+
+### Documentation
+
+- Remove obsolete audits and unify guides ([7108708](https://github.com/ChristopherVR/ooxml/commit/7108708fe52d7315a30f72d5c6ea4703becdf389))
+
+### Styling
+
+- Format opc package and docx compound bands fixture ([5afab77](https://github.com/ChristopherVR/ooxml/commit/5afab776cf8604469a6d71273b42f2ccb1c0147d))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 12 updates ([65fb26d](https://github.com/ChristopherVR/ooxml/commit/65fb26db5a45a0adb1ebbafe4b1c301b014ac308))
+- **deps:** Merge the production dependency updates ([#532](https://github.com/ChristopherVR/ooxml/issues/532)) ([70baded](https://github.com/ChristopherVR/ooxml/commit/70badeda72462d78cea78d17a3b69b5eaf74b45d))
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group with 4 updates ([0a9b1f4](https://github.com/ChristopherVR/ooxml/commit/0a9b1f46c18ec87a94c8d99fb9fc37ebfd6670a8))
+- **deps-dev:** Merge the development dependency updates ([#533](https://github.com/ChristopherVR/ooxml/issues/533)) ([f1dedb5](https://github.com/ChristopherVR/ooxml/commit/f1dedb51e2bc739cc2bdfd6a150268e74eac088b))
+- Remove inert pptx dot-directories and move assets to root .github ([f71ee1e](https://github.com/ChristopherVR/ooxml/commit/f71ee1e5d0d4f43171b96c98577e05e6a9ab81d8))
+- **scripts:** Group flat scripts into subdirectories and remove redundant mobile check ([75d7aea](https://github.com/ChristopherVR/ooxml/commit/75d7aea4c42b344e30b825e1678c7c37ec97e02a))
+
 ## [5.5.1](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-angular-viewer@5.5.1) - 2026-12-01
 
 ### Bug Fixes

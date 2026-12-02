@@ -3,6 +3,13 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.0.2](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-server@2.0.2) - 2026-12-02
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 12 updates ([65fb26d](https://github.com/ChristopherVR/ooxml/commit/65fb26db5a45a0adb1ebbafe4b1c301b014ac308))
+- **deps:** Merge the production dependency updates ([#532](https://github.com/ChristopherVR/ooxml/issues/532)) ([70baded](https://github.com/ChristopherVR/ooxml/commit/70badeda72462d78cea78d17a3b69b5eaf74b45d))
+
 ## [2.0.1](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-server@2.0.1) - 2026-11-27
 
 ### Bug Fixes

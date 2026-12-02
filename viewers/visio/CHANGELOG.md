@@ -4,6 +4,14 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-02
+
+_Releases: visio-viewer-mcp@2.0.2, visio-core@2.0.2, visio-react-viewer@2.1.2, visio-vue-viewer@2.1.2, visio-angular-viewer@2.1.2, visio-svelte-viewer@2.1.2, visio-solid-viewer@2.1.2, visio-vanilla-viewer@2.1.2_
+
+### Chores
+
+- **scripts:** Group flat scripts into subdirectories and remove redundant mobile check ([75d7aea](https://github.com/ChristopherVR/ooxml/commit/75d7aea4c42b344e30b825e1678c7c37ec97e02a))
+
 ## 2026-12-01
 
 _Releases: visio-react-viewer@2.1.1, visio-vue-viewer@2.1.1, visio-angular-viewer@2.1.1, visio-svelte-viewer@2.1.1, visio-solid-viewer@2.1.1, visio-vanilla-viewer@2.1.1_
