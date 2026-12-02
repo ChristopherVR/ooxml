@@ -33,6 +33,11 @@ import { buildChartGradientDef, chartGradientMarkup } from '../../drawingml';
 import { dashPatternUnits } from '../../drawingml/dash-pattern';
 import { at } from '../../geometry/indexed';
 import { evaluatePresetShape } from '../../geometry/preset-shape-evaluator';
+import { customGeometryPathsToSvgSubpaths } from '../core/geometry/custom-geometry';
+import { getRoundRectRadiusPx, getShapeType } from '../core/geometry/shape-geometry';
+import { getPatternTile } from '../../drawingml/preset-pattern-tile';
+import { svgDropShadowElement } from '../../drawingml/drawing-shadow';
+import type { PptxElementWithShapeStyle } from '../core/types/elements';
 import { EMU_PER_PIXEL } from '../../units/constants';
 import { isXfrmEmuUnchanged } from '../core/utils/xfrm-emu-resolution';
 
@@ -131,6 +136,7 @@ interface RenderContext {
 	filterCounter: number;
 	/** Counter for gradient def ids within a slide. */
 	gradientCounter: number;
+	patternCounter: number;
 }
 
 function createRenderContext(slideIndex = 0): RenderContext {
@@ -141,6 +147,7 @@ function createRenderContext(slideIndex = 0): RenderContext {
 		slideIndex,
 		filterCounter: 0,
 		gradientCounter: 0,
+		patternCounter: 0,
 	};
 }
 
@@ -166,6 +173,21 @@ function registerGradient(
 	const markup = chartGradientMarkup(def);
 	if (!markup) return undefined;
 	ctx.defs.push(markup);
+	return `url(#${id})`;
+}
+
+function registerPattern(
+	ctx: RenderContext,
+	preset: string,
+	foreground = '#000000',
+	background = '#FFFFFF',
+): string | undefined {
+	const tile = getPatternTile(preset, foreground, background);
+	if (!tile) return undefined;
+	const id = `patt_${ctx.slideIndex}_${++ctx.patternCounter}`;
+	ctx.defs.push(
+		`<pattern id="${id}" width="${tile.w}" height="${tile.h}" patternUnits="userSpaceOnUse" data-office-pattern="">${tile.inner}</pattern>`,
+	);
 	return `url(#${id})`;
 }
 
@@ -492,6 +514,47 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 	return '';
 }
 
+function renderShapeShadow(
+	body: string,
+	el: PptxElementWithShapeStyle,
+	ctx: RenderContext,
+): string {
+	const style = el.shapeStyle;
+	if (!style?.shadowColor || !body || style.shadowOpacity === 0) return body;
+	if (
+		(style.shadowScaleX ?? 100000) !== 100000 ||
+		(style.shadowScaleY ?? 100000) !== 100000 ||
+		style.shadowSkewX ||
+		style.shadowSkewY
+	) {
+		return `<g data-unpainted-shadow="">${body}</g>`;
+	}
+	let dx = style.shadowOffsetX ?? 0;
+	let dy = style.shadowOffsetY ?? 0;
+	if (style.shadowRotateWithShape === false) {
+		const angle = ((el.rotation ?? 0) * Math.PI) / 180;
+		const x = Math.cos(angle) * dx + Math.sin(angle) * dy;
+		const y = -Math.sin(angle) * dx + Math.cos(angle) * dy;
+		dx = el.flipHorizontal ? -x : x;
+		dy = el.flipVertical ? -y : y;
+	}
+	const id = registerFilter(ctx, el);
+	const shadow = svgDropShadowElement(
+		{
+			color: style.shadowColor,
+			opacity: style.shadowOpacity ?? 1,
+			blur: style.shadowBlur ?? 0,
+			dx,
+			dy,
+		},
+		{ number: String, color: (value) => escXml(value) },
+	);
+	ctx.defs.push(
+		`<filter id="${id}" x="-100%" y="-100%" width="300%" height="300%">${shadow}</filter>`,
+	);
+	return `<g filter="url(#${id})">${body}</g>`;
+}
+
 function renderShapeBody(el: PptxElement, ctx: RenderContext): string {
 	if (el.type !== 'shape' && el.type !== 'text') {
 		return '';
@@ -508,6 +571,14 @@ function renderShapeBody(el: PptxElement, ctx: RenderContext): string {
 	let fill = fillColor;
 	if (fillMode === 'none') {
 		fill = 'none';
+	} else if (fillMode === 'pattern' && shapeStyle?.fillPatternPreset) {
+		fill =
+			registerPattern(
+				ctx,
+				shapeStyle.fillPatternPreset,
+				shapeStyle.fillColor,
+				shapeStyle.fillPatternBackgroundColor,
+			) ?? fillColor;
 	} else if (
 		fillMode === 'gradient' &&
 		(shapeStyle?.fillGradientStops?.length || shapeStyle?.fillGradient)
@@ -541,10 +612,31 @@ function renderShapeBody(el: PptxElement, ctx: RenderContext): string {
 		'stroke-opacity': strokeOpacity !== undefined ? strokeOpacity : undefined,
 	};
 
-	// Check for custom path data
-	const pathData = 'pathData' in el ? (el as { pathData?: string }).pathData : undefined;
-	if (pathData) {
-		return `<path${attrs({ ...commonAttrs, d: pathData })} />`;
+	if (el.type === 'shape' && el.customGeometryPaths?.length) {
+		return customGeometryPathsToSvgSubpaths(el.customGeometryPaths, el.width, el.height)
+			.map(
+				({ d, fillMode, stroke }) =>
+					`<path${attrs({
+						...commonAttrs,
+						fill: fillMode === 'none' ? 'none' : fill,
+						stroke: stroke === false ? 'none' : strokeColor,
+						'fill-rule': 'evenodd',
+						d,
+					})} />`,
+			)
+			.join('');
+	}
+	if (el.type === 'shape' && el.pathData) {
+		return `<path${attrs({ ...commonAttrs, d: el.pathData, 'fill-rule': 'evenodd' })} />`;
+	}
+
+	if (getShapeType(shapeType) === 'roundRect') {
+		return `<rect${attrs({
+			...commonAttrs,
+			width: el.width,
+			height: el.height,
+			rx: getRoundRectRadiusPx(el),
+		})} />`;
 	}
 
 	switch (shapeType) {
@@ -570,17 +662,6 @@ function renderShapeBody(el: PptxElement, ctx: RenderContext): string {
 				...commonAttrs,
 				points: `${el.width / 2},0 ${el.width},${el.height / 2} ${el.width / 2},${el.height} 0,${el.height / 2}`,
 			})} />`;
-
-		case 'roundRect': {
-			const adj = 'shapeAdjustments' in el ? el.shapeAdjustments?.adj : undefined;
-			const ratio = adj !== undefined ? Math.max(0, Math.min(0.5, adj / 100_000)) : 0.1;
-			return `<rect${attrs({
-				...commonAttrs,
-				width: el.width,
-				height: el.height,
-				rx: Math.min(el.width, el.height) * ratio,
-			})} />`;
-		}
 
 		case undefined:
 		case '':
@@ -1022,11 +1103,8 @@ function renderElement(
 
 	switch (el.type) {
 		case 'text':
-			inner = renderShapeBody(el, ctx) + renderText(el, defaults);
-			break;
-
 		case 'shape':
-			inner = renderShapeBody(el, ctx) + renderText(el, defaults);
+			inner = renderShapeShadow(renderShapeBody(el, ctx), el, ctx) + renderText(el, defaults);
 			break;
 
 		case 'connector':
@@ -1121,6 +1199,12 @@ function renderBackground(
 				preserveAspectRatio: 'xMidYMid slice',
 			})} href="${escXml(slide.backgroundImage)}" />`
 		);
+	}
+
+	if (slide.backgroundPattern) {
+		const { preset, fgColor, bgColor } = slide.backgroundPattern;
+		const fill = registerPattern(ctx, preset, fgColor, bgColor);
+		if (fill) return `<rect${attrs({ width, height, fill })} />`;
 	}
 
 	const bgGradFill = slide.backgroundGradientFill;

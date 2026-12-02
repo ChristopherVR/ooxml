@@ -4,6 +4,7 @@
  * JPEG picture, so one document can mix vector and raster pages. DOM-free; callers own the Blob.
  * Raster-only documents can use `pdf-pages.ts`.
  */
+import type { AffineMatrix } from '../../geometry/affine';
 import { zlibCompress } from '../../opc/index';
 import { pdfLiteral, usesBuiltInEncoding } from './pdf-fonts';
 import type { PdfCidFont } from './pdf-cid-font';
@@ -16,7 +17,12 @@ import {
 	writeArchiveObjects,
 } from './pdf-archive';
 import { writeAssociatedFiles, type PdfAttachment } from './pdf-attachments';
-import { transformPdfTextLinks, type PdfTextLink, type PdfTextLinkMark } from './pdf-text-links';
+import {
+	pdfOperatorTransforms,
+	transformPdfTextLinks,
+	type PdfTextLink,
+	type PdfTextLinkMark,
+} from './pdf-text-links';
 import {
 	pdfName,
 	pdfTextString,
@@ -171,6 +177,26 @@ function resourceName<T>(
 	return name;
 }
 
+type PdfAlphaState = { fill: number; stroke: number; blend?: string };
+
+interface PdfTilingPattern {
+	tile: PdfVectorPage;
+	matrix: AffineMatrix;
+}
+
+function pdfShadings(shadings: ReadonlyMap<string, PdfShading>): string {
+	return [...shadings].map(([name, shading]) => `/${name} ${shadingDict(shading)}`).join(' ');
+}
+
+function pdfAlphaStates(states: ReadonlyMap<string, PdfAlphaState>): string {
+	return [...states]
+		.map(
+			([name, state]) =>
+				`/${name} << /ca ${num(state.fill)} /CA ${num(state.stroke)}${state.blend ? ` /BM /${state.blend}` : ''} >>`,
+		)
+		.join(' ');
+}
+
 /** One page under construction: append operators, then hand it to `buildVectorPdf`. */
 export class PdfVectorPage {
 	readonly #ops: string[] = [];
@@ -181,10 +207,11 @@ export class PdfVectorPage {
 	#canExtendText = false;
 	#textLinks: PdfTextLinkMark[] | undefined;
 	readonly fonts = new Map<string, string>();
-	readonly alphas = new Map<string, { fill: number; stroke: number; blend?: string }>();
+	readonly alphas = new Map<string, PdfAlphaState>();
 	readonly images = new Map<string, PdfImageResource>();
 	readonly embeddedFonts = new Map<string, PdfCidFont>();
 	readonly shadings = new Map<string, PdfShading>();
+	readonly patterns = new Map<string, PdfTilingPattern>();
 	/** Links and notes placed on the page. */
 	readonly annotations: PdfAnnotation[] = [];
 	#mcid = 0;
@@ -253,6 +280,7 @@ export class PdfVectorPage {
 			this.images,
 			this.embeddedFonts,
 			this.shadings,
+			this.patterns,
 		] as const;
 		const sizes = resources.map((resource) => resource.size);
 		this.#canExtendText = false;
@@ -410,6 +438,13 @@ export class PdfVectorPage {
 		const name = `Sh${this.shadings.size}`;
 		this.shadings.set(name, shading);
 		this.op(`/${name} sh`);
+	}
+	/** Set a repeating vector tile as the fill paint in the current user space. */
+	fillPattern(tile: PdfVectorPage): void {
+		const name = `P${this.patterns.size}`;
+		const matrix = pdfOperatorTransforms(this.#ops)(this.#ops.length);
+		this.patterns.set(name, { tile, matrix });
+		this.op(`/Pattern cs /${name} scn`);
 	}
 	image(resource: PdfImageResource): string {
 		let name = [...this.images].find(([, existing]) => existing === resource)?.[0];
@@ -633,13 +668,20 @@ export function buildVectorPdfChunks(
 			}
 			fontEntries.push(`/${name} ${id} 0 R`);
 		}
-		const shadings = [...page.shadings].map(
-			([name, shading]) => `/${name} ${shadingDict(shading)}`,
-		);
-		const states = [...page.alphas].map(
-			([name, v]) =>
-				`/${name} << /ca ${num(v.fill)} /CA ${num(v.stroke)}${v.blend ? ` /BM /${v.blend}` : ''} >>`,
-		);
+		const shadings = pdfShadings(page.shadings);
+		const states = pdfAlphaStates(page.alphas);
+		const patterns = [...page.patterns].map(([name, { matrix, tile }]) => {
+			const id = next++;
+			const w = num(tile.width);
+			const h = num(tile.height);
+			stream(
+				id,
+				`/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 ${w} ${h}] /XStep ${w} /YStep ${h} /Matrix [${matrix.map(num).join(' ')}] /Resources << /ExtGState << ${pdfAlphaStates(tile.alphas)} >> /Shading << ${pdfShadings(tile.shadings)} >> >>`,
+				latin1(tile.content),
+			);
+			return `/${name} ${id} 0 R`;
+		});
+		const patternResources = patterns.length ? ` /Pattern << ${patterns.join(' ')} >>` : '';
 		const content = latin1(page.content);
 		const contentId = next++;
 		stream(contentId, '', content);
@@ -664,7 +706,7 @@ export function buildVectorPdfChunks(
 		kids.push(pageId);
 		object(
 			pageId,
-			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(page.width)} ${num(page.height)}] /Contents ${contentId} 0 R /Resources << /ProcSet [/PDF /Text /ImageC] /Font << ${fontEntries.join(' ')} >> /XObject << ${xobjects.join(' ')} >> /ExtGState << ${states.join(' ')} >> /Shading << ${shadings.join(' ')} >> >>${extra} >>`,
+			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(page.width)} ${num(page.height)}] /Contents ${contentId} 0 R /Resources << /ProcSet [/PDF /Text /ImageC] /Font << ${fontEntries.join(' ')} >> /XObject << ${xobjects.join(' ')} >> /ExtGState << ${states} >> /Shading << ${shadings} >>${patternResources} >>${extra} >>`,
 		);
 	});
 	let catalog = '';

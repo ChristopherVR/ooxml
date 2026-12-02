@@ -11,17 +11,13 @@ export interface PdfTextLinkMark extends PdfTextLink {
 	afterOperator: number;
 }
 
-/** Map text rectangles through the same rounded transforms as the PDF content. */
-export function transformPdfTextLinks(
-	ops: readonly string[],
-	start: number,
-	marks: readonly PdfTextLinkMark[],
-): PdfTextLink[] {
+/** Reads the transforms that affect operators appended to a vector content stream. */
+export function pdfOperatorTransforms(ops: readonly string[], start = 0) {
 	let matrix = IDENTITY_AFFINE;
 	const stack: AffineMatrix[] = [];
 	let cursor = start;
-	return marks.map(({ url, rect: [left, top, right, bottom], afterOperator }) => {
-		for (; cursor < afterOperator; cursor++) {
+	return (end: number) => {
+		for (; cursor < end; cursor++) {
 			const op = ops[cursor]!;
 			if (op === 'q') stack.push(matrix);
 			else if (op === 'Q') matrix = stack.pop() ?? IDENTITY_AFFINE;
@@ -30,7 +26,19 @@ export function transformPdfTextLinks(
 				matrix = composeAffine(matrix, [a!, b!, c!, d!, e!, f!]);
 			}
 		}
-		const [a, b, c, d, e, f] = matrix;
+		return matrix;
+	};
+}
+
+/** Map text rectangles through the same rounded transforms as the PDF content. */
+export function transformPdfTextLinks(
+	ops: readonly string[],
+	start: number,
+	marks: readonly PdfTextLinkMark[],
+): PdfTextLink[] {
+	const transform = pdfOperatorTransforms(ops, start);
+	return marks.map(({ url, rect: [left, top, right, bottom], afterOperator }) => {
+		const [a, b, c, d, e, f] = transform(afterOperator);
 		const x1 = a * left + e;
 		const x2 = a * right + e;
 		const x3 = c * top;

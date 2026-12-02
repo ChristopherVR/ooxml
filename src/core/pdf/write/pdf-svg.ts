@@ -90,6 +90,7 @@ class Converter {
 		readonly fonts?: PdfFontSet,
 		readonly familyOf?: SvgFontFamilyMapper,
 		readonly allowPathClip = true,
+		readonly allowPatterns = true,
 	) {}
 	/** Set while a glow group is drawn: the halo width in the group's units. */
 	#glow: number | undefined;
@@ -103,6 +104,24 @@ class Converter {
 			for (const node of descendantElements(this.root))
 				if (node.hasAttribute('id')) this.#ids.set(elementId(node), node);
 		return this.#ids.get(id);
+	}
+	/** Office preset tiles contain only solid-coloured SVG geometry. */
+	#pattern(value: string | null): PdfVectorPage | undefined {
+		if (!this.allowPatterns) return undefined;
+		const pattern = this.#byId(urlId(value));
+		if (pattern?.localName !== 'pattern' || !pattern.hasAttribute('data-office-pattern'))
+			return undefined;
+		const width = number(pattern.getAttribute('width'));
+		const height = number(pattern.getAttribute('height'));
+		if (!(width > 0 && height > 0)) return undefined;
+		const tile = new PdfVectorPage(width, height);
+		const converter = new Converter(pattern, tile, new Map(), undefined, undefined, true, false);
+		for (const child of childElements(pattern)) {
+			if (!['defs', 'rect', 'circle', 'line', 'polygon', 'path'].includes(child.localName))
+				throw new PdfFallback('unsupported Office pattern tile');
+			converter.walk(child, 1);
+		}
+		return tile;
 	}
 	/** A flat colour, or (for fills with `bounds`) a gradient shading. */
 	#paint(
@@ -189,21 +208,10 @@ class Converter {
 			case 'path':
 				this.#path(element, element.getAttribute('d') ?? '', opacity);
 				break;
-			case 'rect': {
-				const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((a) =>
-					number(element.getAttribute(a)),
-				) as [number, number, number, number];
-				if (w > 0 && h > 0)
-					this.#path(
-						element,
-						`M ${x} ${y} L ${x + w} ${y} L ${x + w} ${y + h} L ${x} ${y + h} Z`,
-						opacity,
-					);
-				break;
-			}
 			case 'text':
 				drawSvgText(this.page, element, opacity, this.fonts, this.familyOf);
 				break;
+			case 'rect':
 			case 'circle':
 			case 'ellipse':
 			case 'line':
@@ -293,11 +301,9 @@ class Converter {
 		if (!segments) throw new PdfFallback('path data');
 		if (!segments.length) return;
 		const bounds = pathBounds(segments);
-		const painted = this.#paint(
-			resolveCurrentColor(element, element.getAttribute('fill') ?? '#000000'),
-			bounds,
-			true,
-		);
+		const fillValue = resolveCurrentColor(element, element.getAttribute('fill') ?? '#000000');
+		const pattern = this.#pattern(fillValue);
+		const painted = pattern ? null : this.#paint(fillValue, bounds, true);
 		const gradient = painted && 'shading' in painted ? painted : undefined;
 		const fill = gradient ? { r: 0, g: 0, b: 0, a: gradient.opacity } : (painted as Rgba | null);
 		const flat = this.#paint(
@@ -320,10 +326,19 @@ class Converter {
 					.map(Number)
 					.filter((value) => Number.isFinite(value) && value >= 0)
 			: [];
+		const evenOdd = element.getAttribute('fill-rule') === 'evenodd';
+		if (pattern && alpha * fillOpacity > 0) {
+			this.page.save();
+			if (alpha * fillOpacity < 1) this.page.alpha(alpha * fillOpacity);
+			this.page.fillPattern(pattern);
+			for (const operator of pathOperators(segments)) this.page.op(operator);
+			this.page.op(evenOdd ? 'f*' : 'f');
+			this.page.restore();
+		}
 		this.page.save();
 		paintPdfPath(this.page, segments, {
 			alpha,
-			evenOdd: element.getAttribute('fill-rule') === 'evenodd',
+			evenOdd,
 			...(gradient
 				? { shading: { ...gradient, opacity: gradient.opacity * fillOpacity } }
 				: fill && { fill: { ...fill, a: fill.a * fillOpacity } }),

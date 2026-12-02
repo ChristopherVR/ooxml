@@ -735,9 +735,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       allow-list, fields kept or unlinked; results take Word's MERGEFORMAT, CHARFORMAT and
       default formatting, and Word 16 opens the output without repair (#361). Open: nested
       regions, image fields, HTML `rowspan` and pictures, and kept fields surviving Word's F9
-      (no data source is attached). Also open: legacy VML-only text boxes, fields that cross a
-      table, recipient lists beyond the in-memory caps (the records are still held in memory
-      once read), and locale-specific number and date results checked against Word.
+      (no data source is attached). IF branches containing complete tables merge as document
+      blocks (#675). Open: legacy VML-only text boxes, fields whose markers begin outside a table
+      and end inside it, recipient lists beyond the in-memory caps, and locale-specific number and
+      date results checked against Word.
 - [x] **P1** Find & Replace supports wildcards, whole words, prefix and suffix, ignore options,
       Special codes (`src/core/docx/find-pattern.ts`, `src/ui/src/docx/search-panel.ts`), and
       formatting search & replacement (`FindFormatCriteria`, `ReplaceFormatPatch` for font,
@@ -1782,6 +1783,12 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       "keeps a file two viewers share until the last of them lets it go" in
       `src/ui/src/pptx/render/host-fonts-controller.test.ts`, and the fallback cases in
       `text-warp-outline-font-cache.test.ts`.
+
+- [x] **P2** PowerPoint PDF export scales custom geometry paths into their shape bounds and draws
+      rounded rectangles with their authored adjustment (#666, #673). Slide backgrounds and shape
+      fills use repeating DrawingML pattern tiles, and outer shadows with offset and blur draw
+      behind the shape (#669, #672). Scaled or skewed outer shadows are reported as omitted.
+      Evidence: `pptx/pdf-export/shape-issue-fixtures.test.ts` and the PowerPoint PDFs on the issues.
 
 ### Ribbon
 

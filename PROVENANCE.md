@@ -3263,3 +3263,11 @@ DrawingML gradient model. The chart entry points re-export them for compatibilit
   `ChristopherVR/ooxml` (`3933a88e36`) for reuse by PDF export. The PowerPoint path re-exports it.
 - `src/core/digest/adler32.ts`: extracted from `src/core/pptx/core/utils/deflate-encode.ts` in
   `ChristopherVR/ooxml` (`db4f9c0f7e`); it accumulates sums in batches to verify large PNGs.
+
+## Shared DrawingML pattern tiles (2026-12-03)
+
+Moved the preset tile generator from `src/ui/src/pptx/render/fill-style.ts` in
+`ChristopherVR/ooxml` at `416cf282a6` to `src/core/drawingml/preset-pattern-tile.ts`
+for PowerPoint SVG and PDF export. The viewer keeps its existing exports. The
+wide and dark downward stripes use the tile dimensions and coverage measured
+from the PowerPoint reference for #672.

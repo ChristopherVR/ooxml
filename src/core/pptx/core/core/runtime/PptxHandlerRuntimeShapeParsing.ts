@@ -106,8 +106,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			if (custGeom) {
 				const customPath = this.parseCustomGeometry(
 					custGeom as XmlObject | undefined,
-					width,
-					height,
+					widthEmu,
+					heightEmu,
 				);
 				if (customPath) {
 					shapeType = 'custom';
@@ -116,8 +116,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 					pathHeight = customPath.pathHeight;
 					customGeometryPaths = this.buildStructuredCustomGeometryPaths(
 						custGeom as XmlObject,
-						customPath.pathWidth,
-						customPath.pathHeight,
+						widthEmu,
+						heightEmu,
 					);
 					customGeometryRawData = this.extractCustomGeometryRawData(custGeom as XmlObject);
 					const typedHandles = this.extractCustomGeometryAdjustHandles(custGeom as XmlObject);

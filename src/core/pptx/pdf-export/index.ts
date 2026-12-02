@@ -192,9 +192,9 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				reportOmitted('slide', 'The slide SVG could not be read.', index);
 				return { items: [] };
 			}
-			if (slide.backgroundPattern)
-				notes.add('Some slide background fills use the flat fallback from the SVG renderer.');
 			for (const child of descendantElements(svg)) {
+				if (child.hasAttribute('data-unpainted-shadow'))
+					reportOmitted('shadow', 'Scaled or skewed outer shadows are unavailable.', index);
 				if (child.getAttribute('data-pptx-element') === 'chart')
 					notes.add('Charts use the static renderer’s simplified plot and axes.');
 				if (child.hasAttribute('data-flat-smartart'))
