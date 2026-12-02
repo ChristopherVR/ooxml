@@ -237,7 +237,12 @@ export function setRunProperties(
 			for (const script of ['ascii', 'hAnsi', 'eastAsia', 'cs'] as const) {
 				const role = run.fontTheme?.[script];
 				const [attribute, suffix] = themeAttribute[script];
-				if (role) setAttribute(fonts, attribute, `${role}${suffix}`);
+				if (role)
+					setAttribute(
+						fonts,
+						attribute,
+						role === 'major' || role === 'minor' ? `${role}${suffix}` : role,
+					);
 			}
 			props.appendChild(fonts);
 		}

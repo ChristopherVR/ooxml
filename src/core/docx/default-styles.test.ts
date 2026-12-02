@@ -14,7 +14,7 @@ describe('new document styles', () => {
 		});
 		// Word 2013+ names no face here: body text is the theme's minor font.
 		expect(model.characterStyles?.docDefaults).toMatchObject({
-			fontTheme: { ascii: 'minor', hAnsi: 'minor', eastAsia: 'minor', cs: 'minor' },
+			fontTheme: { ascii: 'minor', hAnsi: 'minor', eastAsia: 'minorHAnsi', cs: 'minor' },
 			fontSize: 11,
 		});
 		expect(model.characterStyles?.docDefaults?.fontFamily).toBeUndefined();

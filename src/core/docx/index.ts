@@ -29,6 +29,7 @@ export { resolveTableCellMargins } from './table-margins';
 export { resolveTableStyleFormatting } from './resolve-table';
 export { resolveRunFormatting, type RunFormattingContext } from './run-formatting';
 export { parseTheme, parseColorSchemeMapping } from './theme';
+export { themeRunFont } from './default-theme';
 export {
 	resolveThemeColorToken,
 	resolveThemeColorReference,

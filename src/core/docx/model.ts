@@ -63,6 +63,7 @@ export type {
 	ThemeColorReference,
 	ThemeFontScript,
 	ThemeFontRole,
+	ThemeFontReference,
 	WordUnderlineStyle,
 } from './theme-model';
 export type { RunFormatting, CharacterStyleDefinition, RunStyleCatalog } from './run-style-model';
@@ -205,6 +206,8 @@ export interface DocumentModel {
 	doNotUseHtmlParagraphAutoSpacing?: boolean;
 	/** Preserve natural spacing on justified lines ending in a soft break. Read from settings.xml. */
 	doNotExpandShiftReturn?: boolean;
+	/** Prevents floating table continuations. Read from settings.xml. */
+	doNotBreakWrappedTables?: boolean;
 	/** `w:compatSetting` track-bottom hyphenation rules. */
 	useWord2013TrackBottomHyphenation?: boolean;
 	allowHyphenationAtTrackBottom?: boolean;

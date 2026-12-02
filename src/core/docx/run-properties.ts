@@ -3,6 +3,7 @@ import type { RunFormatting } from './run-style-model';
 import type { TextRun } from './model';
 import {
 	isStHighlightColor,
+	isStTheme,
 	isStThemeColor,
 	isStVerticalAlignRun,
 } from './generated/wml-simple-types';
@@ -21,6 +22,7 @@ import { elements, firstWordChildren, getW, type XmlElement } from './xml';
 import { isWordUnderlineStyle } from './underline';
 import { borderSide } from './table-borders';
 import { parseLigatures, WORD_2010_NS } from './ligatures';
+import { themeFontTarget } from './theme-model';
 
 /** The run's `w14:shadow` text effect (absent attributes are zero), or undefined without one. */
 function parseTextShadow(props: XmlElement): TextRun['textShadow'] {
@@ -147,9 +149,10 @@ function parseIndexedRunProperties(
 		['cstheme', 'cs'],
 	] as const) {
 		const value = getW(fonts, xmlKey);
-		// ST_Theme: major or minor followed by Ascii, HAnsi, EastAsia or Bidi.
-		if (value?.startsWith('major')) fontTheme[script] = 'major';
-		else if (value?.startsWith('minor')) fontTheme[script] = 'minor';
+		if (!isStTheme(value)) continue;
+		const role = value.startsWith('major') ? 'major' : 'minor';
+		fontTheme[script] =
+			themeFontTarget(value, script) === themeFontTarget(role, script) ? role : value;
 	}
 	if (Object.keys(fontTheme).length) result.fontTheme = fontTheme;
 	const color = properties.get('color');

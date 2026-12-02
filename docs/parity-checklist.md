@@ -587,9 +587,15 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P2** Pagination can leave an extra page when a manual break is followed by a new-page
       section boundary. A page-relative text box can open a page after a break even without
       trailing text; remaining floating anchor cases need more native comparisons (#504, #509).
-- [ ] **P1** Side-by-side floating tables with vertical merges lose their floating placement
-      in the fallback flow. The release-corpus case beginning `33a4668e7168` exports on 26 pages
-      with Times New Roman and Calibri supplied, compared with 13 pages in Word.
+- [x] **P1** Keep side-by-side floating tables on shared continuation pages, preserve locally
+      valid vertical merges, and resolve cross-script theme font references. The release-corpus
+      case beginning `33a4668e7168` now matches Word's 13 pages with its reference fonts supplied.
+- [x] **P2** A negative-offset floating table follows its text anchor when a preceding table
+      wraps that anchor down the page. The release-corpus case beginning `25ec01633db3` matches
+      Word's five-page pagination.
+- [ ] **P1** Exact text wrapping, borders and cell placement still differ across the 13-page
+      floating-table case. Unmerged floating continuations and continuations with repeated
+      headers, note references, or row groups too tall for a page still use the in-flow fallback.
 - [x] **P2** Load Strict WordprocessingML in the shared Word loader used by the editor and PDF
       exporter. Strict namespace declarations, related SmartArt and universal page measurements
       load through the existing model; edited saves restore Strict namespace declarations (#517).

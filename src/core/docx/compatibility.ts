@@ -16,6 +16,7 @@ export interface CompatibilitySettings {
 	/** `w:compat/w:doNotUseHTMLParagraphAutoSpacing`. */
 	doNotUseHtmlParagraphAutoSpacing?: boolean;
 	doNotExpandShiftReturn?: boolean;
+	doNotBreakWrappedTables?: boolean;
 	useWord2013TrackBottomHyphenation?: boolean;
 	allowHyphenationAtTrackBottom?: boolean;
 }
@@ -59,6 +60,9 @@ export function readCompatibilitySettings(compat: XmlElement | undefined): Compa
 			: {}),
 		...(onOffElement(first(compat, 'doNotExpandShiftReturn')) === true
 			? { doNotExpandShiftReturn: true }
+			: {}),
+		...(onOffElement(first(compat, 'doNotBreakWrappedTables')) === true
+			? { doNotBreakWrappedTables: true }
 			: {}),
 	};
 }

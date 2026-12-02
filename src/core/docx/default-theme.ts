@@ -4,6 +4,7 @@
 import { OFFICE_COLORS } from '../drawingml/office-theme-colors';
 import { themeFontPair, type ThemeFontPair } from '../drawingml/office-theme-fonts';
 import type { ThemeCatalog, ThemeColorSlot, ThemeFontRole } from './theme-model';
+import { themeFontTarget, type ThemeFontReference, type ThemeFontScript } from './theme-model';
 
 const SLOTS = [
 	'lt1',
@@ -39,4 +40,19 @@ export function themeLatinFont(
 	role: ThemeFontRole,
 ): string | undefined {
 	return theme ? theme.fonts[role]?.latin : themeFontPair()[role];
+}
+
+/** Resolves the theme face named by the run's theme token and the document's theme language. */
+export function themeRunFont(
+	theme: ThemeCatalog | undefined,
+	reference: ThemeFontReference | undefined,
+	slot: ThemeFontScript,
+): string | undefined {
+	if (!reference) return undefined;
+	const role = reference.startsWith('major') ? 'major' : 'minor';
+	const target = themeFontTarget(reference, slot);
+	if (target === 'latin') return themeLatinFont(theme, role);
+	const fonts = theme?.fonts[role];
+	const script = theme?.fontScripts?.[target];
+	return fonts?.[target] || (script ? fonts?.scripts?.[script] : undefined);
 }

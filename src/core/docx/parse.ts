@@ -31,7 +31,7 @@ import { parsePageBackground } from './page-background';
 import { parseRunStyleCatalog } from './character-styles';
 import { readLatentStyles } from './latent-styles';
 import { parseTableStyleCatalog } from './table-styles';
-import { parseTheme, parseColorSchemeMappingFromRoot } from './theme';
+import { parseTheme, parseColorSchemeMappingFromRoot, parseThemeFontScripts } from './theme';
 import { readWordThemeMedia } from './theme-media';
 const STRICT_WORD_NS = 'http://purl.oclc.org/ooxml/wordprocessingml/main';
 
@@ -235,6 +235,8 @@ export async function readPackage(
 			model.theme.colorMapping = withParseWarnings(schemaWarnings, () =>
 				parseColorSchemeMappingFromRoot(settingsRoot),
 			);
+			const fontScripts = parseThemeFontScripts(settingsRoot);
+			if (fontScripts) model.theme.fontScripts = fontScripts;
 		}
 		model.warnings.push(
 			'Theme colors and fonts resolve for rendering through a separate layer; direct theme references are preserved and never flattened onto runs. Theme tint and shade quantization is approximate.',
@@ -277,6 +279,7 @@ export async function readPackage(
 			parts.overrideTableStyleFontSizeAndJustification;
 	if (parts.doNotUseHtmlParagraphAutoSpacing) model.doNotUseHtmlParagraphAutoSpacing = true;
 	if (parts.doNotExpandShiftReturn) model.doNotExpandShiftReturn = true;
+	if (parts.doNotBreakWrappedTables) model.doNotBreakWrappedTables = true;
 	if (parts.useWord2013TrackBottomHyphenation !== undefined)
 		model.useWord2013TrackBottomHyphenation = parts.useWord2013TrackBottomHyphenation;
 	if (parts.allowHyphenationAtTrackBottom !== undefined)

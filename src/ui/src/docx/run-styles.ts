@@ -6,6 +6,7 @@ import {
 	resolveRunFormatting,
 	resolveThemeColorReference,
 	reviewRunFormatting,
+	themeRunFont,
 	type DocumentModel,
 	type RunFormatting,
 	type TextRun,
@@ -31,7 +32,7 @@ export function themeFontOf(
 	theme: Theme | undefined,
 ): string | undefined {
 	const role = formatting.fontTheme?.ascii ?? formatting.fontTheme?.hAnsi;
-	return role && theme ? theme.fonts[role]?.latin : undefined;
+	return theme ? themeRunFont(theme, role, 'ascii') : undefined;
 }
 
 const safeColor = (value: string | undefined) =>

@@ -89,3 +89,23 @@ export function parseColorSchemeMappingFromRoot(
 export function parseColorSchemeMapping(xml: string): ThemeCatalog['colorMapping'] {
 	return parseColorSchemeMappingFromRoot(parseXml(xml).documentElement as XmlElement | null);
 }
+
+/** DrawingML supplemental fonts are keyed by script, rather than by a language tag. */
+export function parseThemeFontScripts(root: XmlElement): ThemeCatalog['fontScripts'] {
+	const lang = root.getElementsByTagNameNS(WORD_NS, 'themeFontLang')[0] as XmlElement | undefined;
+	if (!lang) return undefined;
+	const scriptOf = (name: 'eastAsia' | 'bidi') => {
+		const value = getW(lang, name);
+		if (!value) return undefined;
+		try {
+			return new Intl.Locale(value).maximize().script;
+		} catch {
+			return undefined;
+		}
+	};
+	const eastAsia = scriptOf('eastAsia');
+	const complexScript = scriptOf('bidi');
+	return eastAsia || complexScript
+		? { ...(eastAsia && { eastAsia }), ...(complexScript && { complexScript }) }
+		: undefined;
+}

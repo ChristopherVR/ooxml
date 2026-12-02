@@ -15,24 +15,33 @@ const p = (text: string) =>
 const tc = (body: string, props = '') => `<w:tc><w:tcPr>${props}</w:tcPr>${body}</w:tc>`;
 const tr = (cells: string, trPr = '') => `<w:tr><w:trPr>${trPr}</w:trPr>${cells}</w:tr>`;
 
-async function tables(mergedLines: number): Promise<LayoutTableBox[]> {
+async function tableDocument(
+	mergedLines: number,
+	properties: string[],
+	section: string,
+	shortLastRow = false,
+) {
 	const merged = Array.from({ length: mergedLines }, (_, i) => p(`m${i}`)).join('');
 	const body = [
 		tr(tc(merged, '<w:vMerge w:val="restart"/>') + tc(p('a'))),
 		tr(tc('<w:p/>', '<w:vMerge/>') + tc(p('b'))),
-		tr(tc(p('c')) + tc(p('d'))),
+		tr(tc(p('c')) + (shortLastRow ? '' : tc(p('d')))),
 	].join('');
 	const zip = new JSZip();
 	zip.file(
 		'word/document.xml',
-		`<w:document xmlns:w="${ns}"><w:body><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid>${body}</w:tbl><w:sectPr/></w:body></w:document>`,
+		`<w:document xmlns:w="${ns}"><w:body>${properties.map((props) => `<w:tbl><w:tblPr>${props}</w:tblPr><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid>${body}</w:tbl>`).join('')}<w:sectPr>${section}</w:sectPr></w:body></w:document>`,
 	);
 	const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
-	return layoutDocumentModel(model, measurer).pages.flatMap((page) =>
+	return layoutDocumentModel(model, measurer).pages.map((page) =>
 		page.columns.flatMap((column) =>
 			column.blocks.filter((block): block is LayoutTableBox => block.kind === 'table'),
 		),
 	);
+}
+
+async function tables(mergedLines: number, properties = ['']): Promise<LayoutTableBox[]> {
+	return (await tableDocument(mergedLines, properties, '')).flat();
 }
 
 describe('rows spanned by a vertical merge', () => {
@@ -46,6 +55,64 @@ describe('rows spanned by a vertical merge', () => {
 		// Five lines (100 px) over two rows of one line each: the first keeps its own height.
 		expect(table!.rows.map((row) => row.heightPx)).toEqual([20, 80, 20]);
 		expect(table!.heightPx).toBe(120);
+	});
+
+	it('keeps a locally valid vertical merge when another row is shorter than the grid', async () => {
+		const [page] = await tableDocument(5, [''], '', true);
+		const table = page?.[0];
+		expect(table?.rows.map((row) => row.heightPx)).toEqual([20, 80, 20]);
+		expect(table?.rows[0]?.geometry?.[0]?.mergeRows).toBe(2);
+	});
+
+	it('keeps a whole table with a vertical merge at its floating anchor', async () => {
+		const [table] = await tables(5, [
+			'<w:tblpPr w:horzAnchor="text" w:vertAnchor="text" w:tblpX="1200" w:tblpY="900"/>',
+		]);
+		expect(table).toMatchObject({ xPx: 80, yPx: 60, heightPx: 120, floating: {} });
+		expect(table?.rows.map((row) => row.heightPx)).toEqual([20, 80, 20]);
+		expect(table?.rows[0]?.geometry?.[0]?.mergeRows).toBe(2);
+	});
+
+	it('keeps disjoint floats alongside one another and moves a float that would overlap', async () => {
+		const anchor = (x: number) =>
+			`<w:tblpPr w:horzAnchor="text" w:vertAnchor="text" w:tblpX="${x}"/>`;
+		const floats = await tables(5, [
+			anchor(0) + '<w:tblOverlap w:val="never"/>',
+			anchor(5000),
+			anchor(0),
+		]);
+		expect(floats.map(({ xPx, yPx }) => [Math.round(xPx ?? 0), yPx])).toEqual([
+			[0, 0],
+			[333, 0],
+			[0, 120],
+		]);
+	});
+
+	it('shares a continuation page between side-by-side floating tables with merges', async () => {
+		const anchor = (x: number) =>
+			`<w:tblpPr w:horzAnchor="text" w:vertAnchor="text" w:tblpX="${x}"/><w:tblOverlap w:val="never"/>`;
+		const pages = await tableDocument(
+			2,
+			[anchor(0), anchor(5000)],
+			'<w:pgSz w:w="12000" w:h="675"/><w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0"/>',
+		);
+		expect(
+			pages.map((blocks) =>
+				blocks.map(({ xPx, yPx, rows, floating }) => ({
+					x: Math.round(xPx ?? 0),
+					y: yPx,
+					rows: rows.length,
+					floating: Boolean(floating),
+				})),
+			),
+		).toEqual([
+			[{ x: 0, y: 0, rows: 2, floating: true }],
+			[
+				{ x: 0, y: 0, rows: 1, floating: true },
+				{ x: 333, y: 0, rows: 2, floating: true },
+			],
+			[{ x: 333, y: 0, rows: 1, floating: true }],
+		]);
 	});
 
 	it('keeps a merge that cannot fit the page in its first row, split across pages', async () => {

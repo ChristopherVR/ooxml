@@ -9,7 +9,7 @@ import { cellParagraphs } from './table-cell-layout';
 import { TableFootnotes } from './table-footnotes';
 import type { ReferenceFootnotes } from './reference-footnotes';
 import type { PageCursor } from './page-cursor';
-import { MergedRowPlan } from './table-merged-rows';
+import { alignMergedCells, MergedRowPlan } from './table-merged-rows';
 import { deferRotatedCellText, layOutRotatedCellText } from './table-rotated-text';
 import { splitRowAtHeight, type RowLayout } from './table-layout';
 import { resolveTableAutofit } from './table-autofit';
@@ -459,8 +459,8 @@ export function placeTable(
 	for (const [index, source] of table.rows.entries()) {
 		merged.plan(
 			index,
-			(candidate) =>
-				layoutRow(candidate, cursor.columnWidthPx, measurer, () => {}, undefined, source),
+			(candidate, owner) =>
+				layoutRow(candidate, cursor.columnWidthPx, measurer, () => {}, undefined, owner),
 			cursor.remainingHeightPx() - fragmentHeight,
 		);
 		const row = merged.effective(source);
@@ -579,40 +579,4 @@ function firstRowLine(row: RowLayout): number {
 			);
 		}
 	return minimum;
-}
-
-/**
- * A vertically merged cell aligns its content across every row it covers, not in its first row.
- * The first row's geometry gets the merged height when the whole merge sits in this fragment (a
- * merge broken by a page or column boundary keeps aligning within its first row).
- */
-function alignMergedCells(rows: LayoutTableRowBox[]): void {
-	rows.forEach((row, index) => {
-		for (const geometry of row.geometry ?? []) {
-			const count = geometry.mergeRows ?? 1;
-			if (count < 2) continue;
-			const covered = rows.slice(index, index + count);
-			if (covered.length < count || covered.some((item) => item.repeated !== row.repeated))
-				continue;
-			shadeMergedContinuations(geometry, covered);
-			if (!geometry.verticalAlign || geometry.verticalAlign === 'top') continue;
-			const last = covered[count - 1]!;
-			geometry.alignmentHeightPx = last.yPx + last.heightPx - row.yPx;
-		}
-	});
-}
-
-/** The shading of a merge's restart cell covers the whole merged cell, not its first row only. */
-function shadeMergedContinuations(
-	start: NonNullable<LayoutTableRowBox['geometry']>[number],
-	covered: LayoutTableRowBox[],
-): void {
-	if (!start.shading) return;
-	for (const row of covered.slice(1)) {
-		const part = row.geometry?.find(
-			(item) =>
-				Math.abs(item.xPx - start.xPx) < 0.5 && Math.abs(item.widthPx - start.widthPx) < 0.5,
-		);
-		if (part && !part.shading) part.shading = start.shading;
-	}
 }

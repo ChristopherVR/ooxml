@@ -77,7 +77,7 @@ describe('floating table placement', () => {
 		expect(result.approximations).toContain(FLOATING_TABLE_IN_FLOW_NOTE);
 	});
 
-	it('keeps tables with footnote references or vertical merges in the flow', () => {
+	it('keeps floating tables with footnote references in the flow', () => {
 		const note = { id: 'n1', paragraphs: [paragraph('n1p', 'note')] };
 		const withNote: LayoutTable = {
 			...floatingTable(1),
@@ -88,11 +88,24 @@ describe('floating table placement', () => {
 		const noted = layoutDocument(input([withNote, paragraph('after')]), measurer);
 		expect(tables(noted)[0]?.floating).toBeUndefined();
 		expect(noted.pages[0]!.footnotes?.length).toBe(1);
-		const merged = layoutDocument(
-			input([floatingTable(2, {}, { verticalMerge: 'restart' }), paragraph('after')]),
+	});
+
+	it('keeps a negative-offset table with the anchor that wraps below an earlier table', () => {
+		const result = layoutDocument(
+			input([
+				floatingTable(34, { id: 'prior', widthPx: 600 }, { widthPx: 600 }),
+				paragraph('anchor'),
+				floatingTable(10, { id: 'next', floating: { ...frame, offsetYPx: -10 } }),
+			]),
 			measurer,
 		);
-		expect(tables(merged)[0]?.floating).toBeUndefined();
+		expect(
+			result.pages.map((sheet) =>
+				sheet.columns.flatMap((column) =>
+					column.blocks.filter((block) => block.kind === 'table').map((block) => block.blockId),
+				),
+			),
+		).toEqual([['prior'], ['next']]);
 	});
 
 	it('does not count a low page-anchored table as body content for footnotes', () => {

@@ -23,6 +23,7 @@ export function floatingFrame(position: TableFloatingPosition): LayoutTableFloat
 				: 'margin';
 	const alignV = position.yAlign === 'inline' ? undefined : position.yAlign;
 	return {
+		...(position.allowOverlap === false ? { allowOverlap: false } : {}),
 		relativeFromH,
 		...(position.xAlign ? { alignH: position.xAlign } : {}),
 		offsetXPx: px(position.xTwips),

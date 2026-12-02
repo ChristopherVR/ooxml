@@ -542,6 +542,7 @@
 	"suppressesContextualSpacing",
 	"tableOfFiguresInstruction",
 	"themeCatalogColorScheme",
+	"themeRunFont",
 	"tocBookmarks",
 	"tocCaptionLabel",
 	"tocEntries",

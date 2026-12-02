@@ -47,6 +47,8 @@ export interface TableCellMargins {
 }
 /** `w:tblPr/w:tblpPr`: a floating table's position and the distance kept from wrapped text. */
 export interface TableFloatingPosition {
+	/** `w:tblOverlap w:val="never"`: another floating table must not overlap this one. */
+	allowOverlap?: false;
 	/** `w:horzAnchor`: `text` is the text column. */
 	horizontalAnchor?: 'margin' | 'page' | 'text';
 	/** `w:vertAnchor`: `text` is the paragraph that follows the table. */

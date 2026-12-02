@@ -10,7 +10,7 @@ import type { FormField } from './form-field-model';
 import type { HyperlinkInfo, InlineImage } from './inline-model';
 import type {
 	ThemeColorReference,
-	ThemeFontRole,
+	ThemeFontReference,
 	ThemeFontScript,
 	WordUnderlineStyle,
 } from './theme-model';
@@ -87,7 +87,7 @@ export interface TextRun {
 	 */
 	fontHAnsiInherited?: true;
 	/** Resolved formatting only: the hAnsi theme font a run with `fontHAnsiInherited` inherits. */
-	fontHAnsiTheme?: ThemeFontRole;
+	fontHAnsiTheme?: ThemeFontReference;
 	/** Direct East Asian font (`w:rFonts/@w:eastAsia`). */
 	fontFamilyEastAsia?: string;
 	/** Direct complex-script font (`w:rFonts/@w:cs`). */
@@ -197,7 +197,7 @@ export interface TextRun {
 	/** Direct `w:shd` theme fill; kept alongside `shadingFill` without flattening. */
 	shadingThemeFill?: ThemeColorReference;
 	/** Direct `w:rFonts` theme font references, per script; resolved via the document theme. */
-	fontTheme?: Partial<Record<ThemeFontScript, ThemeFontRole>>;
+	fontTheme?: Partial<Record<ThemeFontScript, ThemeFontReference>>;
 	/** Present when this run is an inline picture instead of text; `text` is empty. */
 	image?: InlineImage;
 	/** The inline content control (`w:sdt`) this run sits in; every run of one control shares its `id`. */

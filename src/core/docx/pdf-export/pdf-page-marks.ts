@@ -4,7 +4,13 @@
  * section's border box, the numbers as real text right-aligned at the numbering distance left of
  * each counted line, on its baseline, in the Line Number style's font. DOM-free.
  */
-import { resolveRunFormatting, type DocumentModel, type PageBorders, type TextRun } from '../index';
+import {
+	resolveRunFormatting,
+	themeRunFont,
+	type DocumentModel,
+	type PageBorders,
+	type TextRun,
+} from '../index';
 import {
 	DEFAULT_FONT_SIZE_PT,
 	layoutBorder,
@@ -85,7 +91,9 @@ function lineNumberFont(model: DocumentModel) {
 	});
 	const role = formatting.fontTheme?.ascii ?? formatting.fontTheme?.hAnsi;
 	const family =
-		formatting.fontFamily ?? (role ? model.theme?.fonts[role]?.latin : undefined) ?? 'Calibri';
+		formatting.fontFamily ??
+		(model.theme ? themeRunFont(model.theme, role, 'ascii') : undefined) ??
+		'Calibri';
 	return {
 		fontFamily: family,
 		fontSizePt: formatting.fontSize ?? DEFAULT_FONT_SIZE_PT,

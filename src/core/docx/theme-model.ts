@@ -1,6 +1,6 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import type { ThemeColorSlot } from '../drawingml/theme-model';
-import type { StThemeColor } from './generated/wml-simple-types';
+import type { StTheme, StThemeColor } from './generated/wml-simple-types';
 import type { ThemeFormatScheme } from '../drawingml/format-scheme';
 /** Theme color scheme slots (`a:clrScheme` children): the neutral DrawingML slots. */
 export type { ThemeColorSlot };
@@ -21,6 +21,8 @@ export interface ThemeCatalog {
 	colors: Partial<Record<ThemeColorSlot, string>>;
 	colorMapping: Partial<Record<'bg1' | 'tx1' | 'bg2' | 'tx2', ThemeColorSlot>>;
 	fonts: { major: ThemeFontSet; minor: ThemeFontSet };
+	/** Supplemental script keys selected by `w:themeFontLang`. */
+	fontScripts?: Partial<Record<'eastAsia' | 'complexScript', string>>;
 }
 /** A direct theme color reference kept alongside (not instead of) any resolved RGB fallback. */
 export interface ThemeColorReference {
@@ -31,6 +33,20 @@ export interface ThemeColorReference {
 }
 export type ThemeFontScript = 'ascii' | 'hAnsi' | 'eastAsia' | 'cs';
 export type ThemeFontRole = 'major' | 'minor';
+/** Short roles keep the slot's ordinary script; full tokens can name another script. */
+export type ThemeFontReference = ThemeFontRole | StTheme;
+
+export function themeFontTarget(
+	reference: ThemeFontReference,
+	slot: ThemeFontScript,
+): 'latin' | 'eastAsia' | 'complexScript' {
+	if (reference === 'major' || reference === 'minor') {
+		return slot === 'cs' ? 'complexScript' : slot === 'eastAsia' ? 'eastAsia' : 'latin';
+	}
+	if (reference.endsWith('Bidi')) return 'complexScript';
+	if (reference.endsWith('EastAsia')) return 'eastAsia';
+	return 'latin';
+}
 /** Word `ST_Underline` styles beyond the plain single-line toggle. */
 export type WordUnderlineStyle =
 	| 'single'

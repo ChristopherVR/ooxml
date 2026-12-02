@@ -385,6 +385,8 @@ export interface LayoutTable {
 
 /** A floating table's frame, in the terms floating pictures use (floats.ts). */
 export interface LayoutTableFloating {
+	allowOverlap?: false;
+	keepWhole?: true;
 	relativeFromH: 'page' | 'margin' | 'column';
 	alignH?: 'left' | 'center' | 'right' | 'inside' | 'outside';
 	offsetXPx: number;

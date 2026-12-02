@@ -243,7 +243,10 @@ export function parseTable(
 	if (percent !== undefined) table.widthPercent = percent;
 	table.layout = getW(first(tblPr, 'tblLayout'), 'type') === 'fixed' ? 'fixed' : 'autofit';
 	const floating = parseTableFloating(first(tblPr, 'tblpPr'));
-	if (floating) table.floating = floating;
+	if (floating) {
+		if (getW(first(tblPr, 'tblOverlap'), 'val') === 'never') floating.allowOverlap = false;
+		table.floating = floating;
+	}
 	const justification = enumValue(isStJcTable, getW(first(tblPr, 'jc'), 'val'), 'w:tblPr/w:jc');
 	if (justification) {
 		table.justification = justification;

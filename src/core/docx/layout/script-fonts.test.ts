@@ -4,8 +4,28 @@ import { adaptDocumentModel } from './adapter';
 import type { DocumentModel } from '../model';
 import type { LayoutParagraph } from './input';
 import { layoutDocumentModel } from './layout';
+import { createDocument } from '../index';
+import { parseRunProperties } from '../run-properties';
+import { parseXml, WORD_NS } from '../xml';
 
 describe('Word script font layout', () => {
+	it('uses a Bidi theme face named by the ASCII and high-ANSI slots', () => {
+		const model = createDocument();
+		const properties = parseXml(
+			`<w:rPr xmlns:w="${WORD_NS}"><w:rFonts w:asciiTheme="majorBidi" w:hAnsiTheme="majorBidi"/></w:rPr>`,
+		).documentElement!;
+		model.theme = {
+			colors: {},
+			colorMapping: {},
+			fonts: { major: { latin: 'Latin face', scripts: { Arab: 'Arabic theme face' } }, minor: {} },
+			fontScripts: { complexScript: 'Arab' },
+		};
+		model.blocks = [
+			{ type: 'paragraph', id: 'p', runs: [{ ...parseRunProperties(properties), text: 'Testé' }] },
+		];
+		const paragraph = adaptDocumentModel(model).sections[0]?.blocks[0] as LayoutParagraph;
+		expect(paragraph.runs.map(({ fontFamily }) => fontFamily)).toEqual(['Arabic theme face']);
+	});
 	it('preserves source lengths, formatting and the final hard break', () => {
 		const pieces = scriptLayoutRuns(
 			{ text: 'A中عB', sourceLength: 4, bold: true, breakAfter: 'page' },

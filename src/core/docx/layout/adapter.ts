@@ -1,6 +1,6 @@
 import { withAutoTextColor } from './auto-text-color';
 import { applyDocumentGrid } from './document-grid';
-import { themeLatinFont } from '../default-theme';
+import { themeRunFont } from '../default-theme';
 import { scriptLayoutRuns } from './script-fonts';
 import type {
 	Block,
@@ -401,7 +401,7 @@ export function adaptDocumentModel(
 			tableStyles: model.tableStyles,
 			theme: model.theme,
 			fontFallbacks: model.fontFallbacks,
-			compatibilityKey: `${addParagraphSpacing ? 1 : 0}${squeeze ? 1 : 0}${keepSpaceBeforePageBreak ? 1 : 0}${keepWrappingFloatsAboveBottomMargin ? 1 : 0}${compatibility.doNotExpandShiftReturn ? 1 : 0}${honoursLayoutInCell(compatibility) ? 1 : 0}${model.compatibilityMode ?? ''}`,
+			compatibilityKey: `${addParagraphSpacing ? 1 : 0}${squeeze ? 1 : 0}${keepSpaceBeforePageBreak ? 1 : 0}${keepWrappingFloatsAboveBottomMargin ? 1 : 0}${compatibility.doNotExpandShiftReturn ? 1 : 0}${honoursLayoutInCell(compatibility) ? 1 : 0}${model.doNotBreakWrappedTables ? 1 : 0}${model.compatibilityMode ?? ''}`,
 			defaultTabStopTwips: model.defaultTabStopTwips,
 			formFieldShading: model.formFieldShading,
 			overrideTableStyleFontSizeAndJustification: model.overrideTableStyleFontSizeAndJustification,
@@ -442,14 +442,14 @@ export function adaptDocumentModel(
 			...(tableStyleRun && { tableStyleRun }),
 			overrideTableStyleFontSizeAndJustification: model.overrideTableStyleFontSizeAndJustification,
 		});
-		const role = formatting.fontTheme?.ascii ?? formatting.fontTheme?.hAnsi;
 		// Word draws a symbol (`w:sym`) in its own font, whatever the run's font is.
-		const latin = (role ? themeLatinFont(theme, role) : undefined) ?? formatting.fontFamily;
-		const csRole = formatting.fontTheme?.cs;
+		const latin =
+			themeRunFont(theme, formatting.fontTheme?.ascii ?? formatting.fontTheme?.hAnsi, 'ascii') ??
+			formatting.fontFamily;
 		const family =
 			(symbolOnly(run) && run.symbol?.font) ||
 			(formatting.forceComplexScript
-				? (csRole && theme?.fonts[csRole]?.complexScript) ||
+				? themeRunFont(theme, formatting.fontTheme?.cs, 'cs') ||
 					formatting.fontFamilyComplexScript ||
 					latin
 				: latin);
