@@ -69,6 +69,7 @@ export function flowStory(
 	};
 	const computedInput = withComputedFieldRuns(input, doc);
 	let result = layoutSections(computedInput, measurer);
+	const flowedWraps = new WeakSet<LayoutFloatBox>();
 	// Wrap header/footer text around paragraph/line-anchored floating pictures (not page-anchored body wraps) (#589).
 	const storyFloatExclusions = () => {
 		const paragraphFloatKeys = new Set(
@@ -91,13 +92,13 @@ export function flowStory(
 				paragraphFloatKeys.has(`${float.blockId}:${float.index}`),
 			),
 		}));
-		return wrapExclusions(filtered);
+		return wrapExclusions(filtered, flowedWraps);
 	};
-	if (positionFloats(computedInput, result.pages)) {
+	if (positionFloats(computedInput, result.pages, undefined, flowedWraps)) {
 		let exclusions = storyFloatExclusions();
 		for (let pass = 0; exclusions.size && pass < 3; pass++) {
 			result = layoutSections(computedInput, measurer, exclusions);
-			positionFloats(computedInput, result.pages);
+			positionFloats(computedInput, result.pages, undefined, flowedWraps);
 			const next = storyFloatExclusions();
 			if (sameExclusions(next, exclusions)) break;
 			exclusions = next;

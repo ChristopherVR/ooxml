@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { twips } from '../index';
 import { layoutDocument } from './layout';
 import { FLOAT_WRAP_NOTE } from './floats';
 import type { LayoutDocumentInput, LayoutFloat, LayoutParagraph } from './input';
 import type { TextMeasurer } from './measure';
 import { at } from './test-helpers';
+import { pxToTwips } from './units';
 
 const measurer: TextMeasurer = { widthOf: (text) => text.length * 10, lineHeightOf: () => 20 };
 const picture = {
@@ -445,4 +447,58 @@ describe('text wrapping around floats', () => {
 		expect(second.yPx).toBe(70);
 		expect(at(result.pages, 0).floats?.[0]).toMatchObject({ yPx: 100 });
 	});
+
+	it.each([
+		[0, 0, 0],
+		[16, 0, 16],
+		[16, 12, 4],
+	])(
+		'applies space before (%d px) after its own picture, collapsing %d px (#642)',
+		(before, after, effective) => {
+			const anchor = anchoredIn('anchor', { wrap: 'topAndBottom', relativeFromV: 'paragraph' });
+			anchor.spacingBeforeTwips = twips(pxToTwips(before));
+			const blocks: LayoutParagraph[] = after
+				? [
+						{
+							kind: 'paragraph',
+							id: 'above',
+							spacingAfterTwips: twips(pxToTwips(after)),
+							runs: [{ text: 'Above' }],
+						},
+						anchor,
+					]
+				: [anchor];
+			const page = at(layoutDocument(input(blocks), measurer).pages, 0);
+			const box = at(page.columns, 0).blocks.at(-1);
+			const float = at(page.floats, 0);
+			expect(float.yPx).toBe(page.marginTopPx + (after ? 20 + after : 0));
+			if (box?.kind !== 'paragraph') throw new Error('Expected the anchor paragraph');
+			expect(page.marginTopPx + box.yPx + at(box.lines, 0).yPx).toBe(
+				float.yPx + float.heightPx + effective,
+			);
+		},
+	);
+
+	it.each([2, 3, 4, 12])(
+		'wraps every anchor around its own picture in a chain of %d (#646)',
+		(count) => {
+			const blocks = Array.from({ length: count }, (_, i): LayoutParagraph[] => [
+				anchoredIn(`anchor-${i}`, { wrap: 'topAndBottom', relativeFromV: 'paragraph' }),
+				{ kind: 'paragraph', id: `plain-${i}`, runs: [{ text: 'Plain line' }] },
+			]).flat();
+			const { pages } = layoutDocument(input(blocks), measurer);
+			expect(pages.flatMap((page) => page.floats ?? [])).toHaveLength(count);
+			for (const page of pages) {
+				const placed = at(page.columns, 0).blocks;
+				for (const float of page.floats ?? []) {
+					const box = placed.find((block) => block.blockId === float.blockId);
+					if (box?.kind !== 'paragraph') throw new Error('Expected the anchor paragraph');
+					expect(float.yPx).toBe(page.marginTopPx + box.yPx);
+					expect(page.marginTopPx + box.yPx + at(box.lines, 0).yPx).toBe(
+						float.yPx + float.heightPx,
+					);
+				}
+			}
+		},
+	);
 });

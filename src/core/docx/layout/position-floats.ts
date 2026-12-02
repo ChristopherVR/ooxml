@@ -1,5 +1,12 @@
 import { cellParagraphs } from './table-cell-layout';
-import { anchorPoint, floatBox, isParagraphAnchoredV, pageFrames, placeInFrames } from './floats';
+import {
+	anchorPoint,
+	floatBox,
+	isParagraphAnchoredV,
+	pageFrames,
+	paragraphStartWraps,
+	placeInFrames,
+} from './floats';
 import { wrapsText } from './wrap';
 import type { LayoutDocumentInput, LayoutFloat, LayoutParagraph } from './input';
 import {
@@ -12,15 +19,22 @@ import {
 } from './result';
 
 /** Every paragraph with floating objects, in the body and in table cells (nested ones too). */
-function anchorParagraphs(input: LayoutDocumentInput): Map<string, LayoutFloat[]> {
+function anchorParagraphs(
+	input: LayoutDocumentInput,
+	flowWraps?: WeakSet<LayoutFloat>,
+): Map<string, LayoutFloat[]> {
 	const floatsById = new Map<string, LayoutFloat[]>();
 	const add = (paragraph: LayoutParagraph) => {
 		if (paragraph.floats?.length) floatsById.set(paragraph.id, paragraph.floats);
 	};
 	for (const section of input.sections)
 		for (const block of section.blocks)
-			if (block.kind === 'paragraph') add(block);
-			else
+			if (block.kind === 'paragraph') {
+				add(block);
+				if (flowWraps)
+					for (const float of paragraphStartWraps(block, section.columns) ?? [])
+						flowWraps.add(float);
+			} else
 				for (const row of block.rows)
 					for (const cell of row.cells) cellParagraphs(cell).forEach(add);
 	return floatsById;
@@ -99,8 +113,11 @@ export function positionFloats(
 	pages: LayoutPageBox[],
 	/** A header or footer starts at its own page distance. */
 	storyTopPx?: number,
+	/** Pictures already accounted for by their paragraph's flow. */
+	flowedWraps?: WeakSet<LayoutFloatBox>,
 ): boolean {
-	const floatsById = anchorParagraphs(input);
+	const flowWraps = flowedWraps && new WeakSet<LayoutFloat>();
+	const floatsById = anchorParagraphs(input, flowWraps);
 	if (!floatsById.size) return false;
 	const followingSegment = new Map<LayoutParagraphBox, number>();
 	const lastSegment = new Map<string, LayoutParagraphBox>();
@@ -159,7 +176,9 @@ export function positionFloats(
 						float.heightPx <= page.heightPx - page.marginTopPx
 					)
 						placedAt.yPx = Math.min(placedAt.yPx, page.heightPx - float.heightPx);
-					boxes.push(floatBox(block.blockId, float, float.index ?? position, placedAt));
+					const box = floatBox(block.blockId, float, float.index ?? position, placedAt);
+					if (flowWraps?.has(float)) flowedWraps?.add(box);
+					boxes.push(box);
 				}
 			}
 		if (boxes.length)

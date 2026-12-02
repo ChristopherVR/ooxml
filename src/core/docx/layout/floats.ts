@@ -1,4 +1,4 @@
-import type { LayoutFloat } from './input';
+import type { LayoutColumns, LayoutFloat, LayoutParagraph } from './input';
 import type { LayoutColumnBox, LayoutFloatBox, LayoutLine, LayoutPageBox } from './result';
 import { floatExclusion, wrapsText } from './wrap';
 
@@ -95,6 +95,25 @@ function verticalSpan(float: FloatFrame, frames: FloatFrames): Span {
 export function isParagraphAnchoredV(float: Pick<FloatFrame, 'relativeFromV'>): boolean {
 	const rel = float.relativeFromV;
 	return rel === undefined || rel === 'paragraph' || rel === 'line';
+}
+
+/** A top-and-bottom object starting with its paragraph can reserve room as the paragraph flows. */
+export function paragraphStartWraps(
+	paragraph: LayoutParagraph,
+	columns: LayoutColumns | undefined,
+): LayoutFloat[] | undefined {
+	// An object reaching another column, or an out-of-flow frame, still needs page-wide wrapping.
+	if (!paragraph.floats?.length || paragraph.textFrame || (columns?.count ?? 1) > 1) return;
+	const floats = paragraph.floats.filter(
+		(float) =>
+			float.wrap === 'topAndBottom' &&
+			(float.sourceOffset ?? 0) === 0 &&
+			(!float.relativeFromV || float.relativeFromV === 'paragraph') &&
+			(float.alignV === 'top' || (!float.alignV && !float.offsetYPx && !float.offsetYPercent)) &&
+			float.relativeFromH !== 'character' &&
+			!float.textBox,
+	);
+	return floats.length ? floats : undefined;
 }
 
 /**

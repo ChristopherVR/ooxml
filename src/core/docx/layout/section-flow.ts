@@ -19,7 +19,8 @@ import type {
 	StoryMargins,
 } from './input';
 import type { LayoutColumnBox, LayoutFootnoteBox, LayoutLine, LayoutPageBox } from './result';
-import { lineBoxesFor, type Exclusion } from './wrap';
+import { floatExclusion, lineBoxesFor, type Exclusion } from './wrap';
+import { pageFrames, paragraphStartWraps, placeInFrames } from './floats';
 import { expectDefined } from '../expect-defined';
 import { tokenPosition, type TokenPosition } from './text-breaks';
 
@@ -346,7 +347,7 @@ export class SectionFlow {
 		suppressHyphenOnLines?: ReadonlySet<number>,
 	): ParagraphLayoutResult {
 		const page = this.cursor.page;
-		const exclusions = this.exclusions?.(page.index);
+		let exclusions = this.exclusions?.(page.index);
 		const block = this.blocks[index] as Extract<LayoutBlock, { kind: 'paragraph' }>;
 		const width = this.cursor.columnWidthPx;
 		const plain =
@@ -361,8 +362,18 @@ export class SectionFlow {
 						suppressHyphenOnLines,
 					)
 				: this.paragraphLayout(index);
-		if (!exclusions) return plain;
 		const topPx = page.marginTopPx + this.cursor.y + spacingBeforePx;
+		const ownWraps = start ? undefined : paragraphStartWraps(block, this.section.columns);
+		if (ownWraps) {
+			// Compute from this pass's cursor, not from the preceding pass's anchored positions (#646).
+			// For wrapping, start at the spaced text top so the space before falls below the float (#642).
+			const frames = pageFrames(page, this.cursor.column, { topPx, heightPx: 0 });
+			const own = ownWraps.map((float) =>
+				floatExclusion({ ...float, ...placeInFrames(float, frames) }),
+			);
+			exclusions = exclusions ? [...exclusions, ...own] : own;
+		}
+		if (!exclusions) return plain;
 		const bottomPx = topPx + plain.contentHeightPx;
 		if (!exclusions.some((item) => item.yPx < bottomPx && item.yPx + item.heightPx > topPx))
 			return plain;
@@ -467,6 +478,7 @@ export class SectionFlow {
 						? spacingBeforePx + layout.contentHeightPx + layout.spacingAfterPx
 						: 0;
 			const moveOversizedKeepChain = keepNextChainPx > 0 && !leadingPageBreak;
+			const wrapsAtAnchor = Boolean(paragraphStartWraps(block, this.section.columns));
 			if (
 				requiredTogetherPx > this.cursor.columnHeightPx &&
 				requiredTogetherPx <= this.cursor.physicalColumnHeightPx
@@ -502,8 +514,11 @@ export class SectionFlow {
 					...(moveOversizedKeepChain ? { moveOversizedKeepChain: true } : {}),
 					...(keepNextAfterPx > 0 ? { keepNextAfterPx } : {}),
 					reflow: (token, before, suppress) => this.layoutAtCursor(index, before, token, suppress),
-					...(this.exclusions
-						? { hasExclusions: (pageIndex) => Boolean(this.exclusions?.(pageIndex)?.length) }
+					...(wrapsAtAnchor || this.exclusions
+						? {
+								hasExclusions: (pageIndex) =>
+									wrapsAtAnchor || Boolean(this.exclusions?.(pageIndex)?.length),
+							}
 						: {}),
 				},
 				this.note,

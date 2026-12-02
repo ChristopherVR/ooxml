@@ -54,10 +54,16 @@ export function floatExclusions(floats: readonly LayoutFloatBox[]): Exclusion[] 
  * Areas that wrapped floating pictures and floating tables take from the text, per page index.
  * An object laid out in a table cell wraps only that cell's text (`cell-floats.ts`).
  */
-export function wrapExclusions(pages: LayoutPageBox[]): Map<number, Exclusion[]> {
+export function wrapExclusions(
+	pages: LayoutPageBox[],
+	flowedWraps?: WeakSet<LayoutFloatBox>,
+): Map<number, Exclusion[]> {
 	const exclusions = new Map<number, Exclusion[]>();
 	for (const page of pages) {
-		const list = floatExclusions(page.floats ?? []);
+		const floats = page.floats ?? [];
+		const list = floatExclusions(
+			flowedWraps ? floats.filter((float) => !flowedWraps.has(float)) : floats,
+		);
 		// Floating tables (`w:tblpPr`) and text frames (`w:framePr`): text wraps around their boxes.
 		for (const column of page.columns)
 			for (const block of column.blocks) {
