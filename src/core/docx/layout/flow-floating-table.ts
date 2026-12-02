@@ -94,6 +94,7 @@ export function placeFloatingTable(
 		frame.relativeFromV === 'paragraph' && (frame.offsetYPx ?? 0) < 0;
 	const pinned = isNegativeParagraphAnchor ? pinnedY?.get(table.id) : undefined;
 	let topPx = pinned && pinned.pageIndex === cursor.page.index ? pinned.yPx : position.yPx;
+	let movedForFit = false;
 	// With negative w:tblpY, a floating table that does not fit in the remaining space moves
 	// whole to the next page instead of splitting on the current page (#596).
 	if (
@@ -103,11 +104,15 @@ export function placeFloatingTable(
 	) {
 		cursor.newPage();
 		position = computePosition();
-		topPx = Math.max(cursor.page.marginTopPx, position.yPx);
+		const minimumTop = isNegativeParagraphAnchor ? 0 : cursor.page.marginTopPx;
+		topPx = Math.max(minimumTop, position.yPx);
+		movedForFit = true;
 	}
 	const page = cursor.page;
 	const column = cursor.column;
 	if (topPx < 0 || topPx + heightPx > page.heightPx - page.marginBottomPx) {
+		// Paginated rows start at the same offset and can use the space above the margin on this page.
+		if (movedForFit && isNegativeParagraphAnchor) cursor.beginAboveMargin(topPx - page.marginTopPx);
 		note(FLOATING_TABLE_IN_FLOW_NOTE);
 		return false;
 	}

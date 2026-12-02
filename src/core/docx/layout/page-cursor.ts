@@ -174,6 +174,10 @@ export class PageCursor {
 	advanceTo(yPx: number): void {
 		if (yPx > this.yPx) this.yPx = yPx;
 	}
+	/** Starts a relocated floating table above the body margin of a fresh page. */
+	beginAboveMargin(offsetPx: number): void {
+		if (this.atColumnTop) this.yPx = Math.min(this.yPx, offsetPx);
+	}
 	get usedColumnHeightPx(): number {
 		return this.yPx - this.columnTopPx;
 	}
@@ -190,7 +194,7 @@ export class PageCursor {
 		);
 	}
 	get atColumnTop(): boolean {
-		return this.yPx === this.columnTopPx;
+		return this.yPx <= this.columnTopPx;
 	}
 	/** True when this column band starts partway down a page below an earlier continuous section. */
 	get hasPrecedingBand(): boolean {
