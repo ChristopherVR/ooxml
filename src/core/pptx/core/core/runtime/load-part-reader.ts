@@ -31,6 +31,8 @@ import { decodeXmlBytes } from '../../../../xml/index';
 import type { XmlObject } from '../../types';
 import { readOriginalChartPart } from '../../utils/chart-part-repair';
 import { projectChartCompatibilityTree } from '../../utils/chart-compat-tree';
+import { rememberAppRelationships } from '../../utils/app-properties-counts';
+import { rememberPartTextStatistics } from '../../utils/app-properties-text-stats';
 import {
 	prescanStructuralPart,
 	structuralPartRootTag,
@@ -101,15 +103,21 @@ function parseChartXml(parser: PartParser, text: string): ChartPartXml | undefin
 
 const openReaders = new WeakMap<object, LoadPartReader>();
 
+const appRelsPart =
+	/^(?:ppt\/_rels\/presentation\.xml\.rels|ppt\/slides\/_rels\/[^/]+\.xml\.rels)$/u;
+const diagramDataPart = /^ppt\/diagrams\/data[^/]*\.xml$/u;
+
 /** Owns package reads for one load, never for editing or save. */
 export class LoadPartReader {
 	private readonly parts = new Map<string, PartEntry>();
 	private readonly derived = new Map<string, Promise<unknown>>();
 	private closed = false;
 	private strictRelationships = false;
+	private readonly appProperties: boolean;
 
 	constructor(readonly zip: TextPartStore) {
 		openReaders.set(zip, this);
+		this.appProperties = zip.file('docProps/app.xml') !== null;
 	}
 
 	private entry(path: string): PartEntry | undefined {
@@ -125,10 +133,18 @@ export class LoadPartReader {
 			return previous;
 		}
 		let text = textOf(file);
-		if (structuralPartRootTag(path) !== undefined && !verifiedStructuralEntries.has(file)) {
+		const structural = structuralPartRootTag(path);
+		const verify = structural !== undefined && !verifiedStructuralEntries.has(file);
+		const countText =
+			this.appProperties &&
+			(structural === 'p:sld' || structural === 'p:notes' || diagramDataPart.test(path));
+		if (verify || countText) {
 			text = text.then((xml) => {
-				const scan = prescanStructuralPart(xml);
-				if (!scan.suspectIds && !scan.placeholderCasing) verifiedStructuralEntries.add(file);
+				if (verify) {
+					const scan = prescanStructuralPart(xml);
+					if (!scan.suspectIds && !scan.placeholderCasing) verifiedStructuralEntries.add(file);
+				}
+				if (countText) rememberPartTextStatistics(file, xml);
 				return xml;
 			});
 		}
@@ -209,9 +225,14 @@ export class LoadPartReader {
 		// before Strict detection is not reused after that wrapper is installed.
 		let parsed = entry.relationships.get(parser);
 		if (!parsed) {
-			const pending = entry.text.then((text) =>
-				parseText(parser, this.strictRelationships ? canonicalRelationshipsXml(text) : text),
-			);
+			const pending = entry.text.then((text) => {
+				const strict = this.strictRelationships;
+				const tree = parseText(parser, strict ? canonicalRelationshipsXml(text) : text);
+				if (tree && !strict && this.appProperties && appRelsPart.test(path)) {
+					rememberAppRelationships(entry.file, parser, tree);
+				}
+				return tree;
+			});
 			entry.relationships.set(parser, pending);
 			pending.catch(() => {
 				if (entry.relationships.get(parser) === pending) {

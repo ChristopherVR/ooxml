@@ -58,6 +58,7 @@ class UncachedRuntime extends PptxHandlerRuntime {
 class ObservedRuntime extends PptxHandlerRuntime {
 	inflations = new Map<string, number>();
 	structuralInflations = new Map<string, number>();
+	propertyInflations = new Map<string, number>();
 	failBuild = false;
 	get reader() {
 		return this.loadPartReader;
@@ -73,6 +74,13 @@ class ObservedRuntime extends PptxHandlerRuntime {
 				}) as typeof file.async);
 			}
 		}
+		const updater = this.documentPropertiesUpdater;
+		const update = updater.updateOnSave.bind(updater);
+		vi.spyOn(updater, 'updateOnSave').mockImplementation(async (...args) => {
+			const previous = new Map(this.inflations);
+			await update(...args);
+			this.recordInflations(previous, this.propertyInflations);
+		});
 		return super.beginPartReads();
 	}
 	protected override async buildLoadData(...args: Parameters<PptxHandlerRuntime['buildLoadData']>) {
@@ -86,10 +94,13 @@ class ObservedRuntime extends PptxHandlerRuntime {
 	) {
 		const previous = new Map(this.inflations);
 		await super.repairStructuralIdsBeforeExport(...args);
-		this.structuralInflations.clear();
+		this.recordInflations(previous, this.structuralInflations);
+	}
+	private recordInflations(previous: Map<string, number>, target: Map<string, number>): void {
+		target.clear();
 		for (const [name, count] of this.inflations) {
 			const added = count - (previous.get(name) ?? 0);
-			if (added > 0) this.structuralInflations.set(name, added);
+			if (added > 0) target.set(name, added);
 		}
 	}
 	repeated(): string[] {
@@ -135,7 +146,7 @@ describe('runtime part reads during load', () => {
 		runtime.dispose();
 	});
 
-	it('reuses the structural scan of a clean slide on first save', async () => {
+	it('reuses the structural scan and text counts of a clean slide on first save', async () => {
 		const path = 'ppt/slides/slide1.xml';
 		const bytes = deck('sample-deck.pptx');
 		const source = await JSZip.loadAsync(bytes);
@@ -148,6 +159,11 @@ describe('runtime part reads during load', () => {
 				await source.file(path)!.async('string'),
 			);
 			expect(runtime.structuralInflations.has(path)).toBe(false);
+			expect(runtime.propertyInflations.has(path)).toBe(false);
+			expect(runtime.propertyInflations.has(relsPath)).toBe(false);
+			expect(await saved.file('docProps/app.xml')!.async('string')).toMatch(
+				/<Words>[1-9]\d*<\/Words>/u,
+			);
 		} finally {
 			runtime.dispose();
 		}
