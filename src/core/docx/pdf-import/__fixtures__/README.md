@@ -23,3 +23,9 @@ Run `export-word.ps1` with PowerShell 7; `pwsh -Command "./export-word.ps1 -Name
 `src/core/pdf/reader.test.ts`, `../import.test.ts`, `../structure.test.ts`, `../notes.test.ts` and `../notes-continued.test.ts` read them; `e2e/docx/pdf-open.spec.ts` opens `rapport.pdf` in the editor.
 
 The `issue-612-*` and `issue-614-*` through `issue-620-*` PDFs are the minimal Word 16 exports attached to the corresponding GitHub issues. They cover margins, numbered clauses, columns, header fields, embedded font metrics, and paragraph decoration.
+
+The Word 16 exports attached to [#627](https://github.com/ChristopherVR/ooxml/issues/627),
+[#628](https://github.com/ChristopherVR/ooxml/issues/628),
+[#629](https://github.com/ChristopherVR/ooxml/issues/629) and
+[#649](https://github.com/ChristopherVR/ooxml/issues/649) cover white paragraph fills, table
+cell padding, unequal columns, and a logo next to a sender block.

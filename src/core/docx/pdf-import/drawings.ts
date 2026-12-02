@@ -7,6 +7,7 @@
  */
 import type {
 	PdfGradientFill,
+	PdfPageImage,
 	PdfPagePath,
 	PdfPageRule,
 	PdfPathSegment,
@@ -63,6 +64,42 @@ export const MAX_SEGMENTS = 20_000;
 /** Pieces closer than this (points) belong to one drawing. */
 const GAP = 3;
 
+const plainWhiteRect = (rule: PdfPageRule) =>
+	rule.kind === 'rect' &&
+	rule.filled &&
+	!rule.stroked &&
+	!rule.pattern &&
+	!rule.gradient &&
+	!rule.patternFill &&
+	!rule.clipped &&
+	(rule.alpha ?? 1) === 1 &&
+	/^#f{6}$/i.test(rule.color);
+
+/** White paragraph shading on empty paper paints nothing. Keep it over other artwork. */
+function redundantWhiteRects(
+	rules: readonly PdfPageRule[],
+	paths: readonly PdfPagePath[],
+	images: readonly PdfPageImage[],
+): Set<PdfPageRule> {
+	const white = rules.filter(plainWhiteRect);
+	if (!white.length) return new Set();
+	const artwork = [
+		...rules.filter((rule) => !plainWhiteRect(rule)),
+		...paths,
+		...images.map(({ x, y, width, height }) => ({ x0: x, y0: y, x1: x + width, y1: y + height })),
+	];
+	// Retain the rectangles when checking every overlap would take too much work.
+	if (white.length * artwork.length > MAX_PIECES * 64) return new Set();
+	return new Set(
+		white.filter(
+			(rect) =>
+				!artwork.some(
+					({ x0, y0, x1, y1 }) => x0 < rect.x1 && x1 > rect.x0 && y0 < rect.y1 && y1 > rect.y0,
+				),
+		),
+	);
+}
+
 /**
  * The rules of a page that are drawings: not used by a table that was rebuilt (`tables`), not an
  * underline or strike-through (`marks`), and visible. `rest` holds the rules no ruled grid used.
@@ -73,9 +110,10 @@ export function drawingSource(
 	rest: readonly PdfPageRule[],
 	marks: ReadonlySet<PdfPageRule>,
 	tables: readonly { top: number; bottom: number; left: number; columns: number[] }[],
-	page: { width: number; height: number },
+	page: { width: number; height: number; images: readonly PdfPageImage[] },
 ): DrawingSource {
 	const free = new Set(rest);
+	const redundant = redundantWhiteRects(rules, paths, page.images);
 	const boxes = tables.map((table) => ({
 		x0: table.left - 2,
 		x1: table.left + table.columns.reduce((sum, width) => sum + width, 0) + 2,
@@ -88,7 +126,7 @@ export function drawingSource(
 		);
 	const out: DrawingSource = { rules: [], paths: [], leftOut: 0 };
 	for (const rule of rules) {
-		if (marks.has(rule) || (!free.has(rule) && inTable(rule))) continue;
+		if (redundant.has(rule) || marks.has(rule) || (!free.has(rule) && inTable(rule))) continue;
 		const w = rule.x1 - rule.x0;
 		const h = rule.y1 - rule.y0;
 		// A filled line paints nothing; a page-sized white fill is the paper.

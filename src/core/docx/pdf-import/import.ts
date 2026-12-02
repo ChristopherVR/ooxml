@@ -17,6 +17,7 @@ import { applyLeaders, leaderTabs, plainTabStops } from './leaders';
 import { noteParagraphs, type NoteContent } from './note-marks';
 import { writePackage, type PictureBlock, type StoryContent } from './package';
 import { buildParagraphs, rankHeadings, type ParagraphBlock, type TextArea } from './paragraphs';
+import { anchorPagePictures } from './pictures';
 import type { PdfImportReport, PdfOcrProvider } from './report';
 import { rotatedText, type FloatingText } from './rotated';
 import { extractStories } from './stories';
@@ -226,38 +227,7 @@ export async function convertPdf(
 	}
 	if (!pages.length) throw new RangeError('The page range selects no page of the PDF.');
 	const repeated = options.headersFooters === false ? [] : extractStories(pages);
-	// Pull page-sized background pictures (#569) and top-margin header pictures (#568) out of the
-	// inline flow so they stay at their PDF coordinates without scaling or pushing body text down.
-	const pageAnchoredPictures = new Map<number, PictureBlock[]>();
-	for (const page of pages) {
-		if (page.scanned || (!page.lines.length && !page.tables.length)) continue;
-		const bodyTop = Math.min(
-			...page.lines.map((line) => line.top),
-			...page.tables.map((table) => table.top),
-		);
-		const kept: (PictureBlock & { x: number })[] = [];
-		const anchored: PictureBlock[] = [];
-		for (const pic of page.pictures) {
-			const isBackground = pic.width * pic.height > page.width * page.height * 0.5;
-			const inTopMargin =
-				!isBackground &&
-				pic.top < page.height * 0.15 &&
-				pic.top + pic.height <= bodyTop + 2 &&
-				pic.top < bodyTop - 4;
-			if (isBackground || inTopMargin) {
-				anchored.push({
-					...pic,
-					anchor: { x: pic.x, y: pic.top, behindDoc: isBackground },
-				});
-			} else {
-				kept.push(pic);
-			}
-		}
-		if (anchored.length) {
-			page.pictures = kept;
-			pageAnchoredPictures.set(page.index, anchored);
-		}
-	}
+	const pageAnchoredPictures = anchorPagePictures(pages);
 	// Table text counts for the body size, the fonts and the text area like any other text.
 	const tableLines = (page: PageWork) =>
 		page.tables.flatMap((table) =>

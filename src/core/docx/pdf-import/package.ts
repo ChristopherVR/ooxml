@@ -307,7 +307,8 @@ export class Writer {
 		const anchoredPics = (block.anchoredPictures ?? [])
 			.map((pic) => this.anchoredPictureRun(pic, part))
 			.join('');
-		return `<w:p><w:pPr>${style}${pageBreak}${numbering}${pBdr}${shd}${tabs}${spacing}${indent}${jc}${markProperties}${sectPr}</w:pPr>${marks.start}${anchoredPics}${drawings}${floats}${extra.lead ?? ''}${this.runs(block.fragments, part, fields)}${marks.end}</w:p>`;
+		const columnBreak = block.columnBreakBefore ? '<w:r><w:br w:type="column"/></w:r>' : '';
+		return `<w:p><w:pPr>${style}${pageBreak}${numbering}${pBdr}${shd}${tabs}${spacing}${indent}${jc}${markProperties}${sectPr}</w:pPr>${columnBreak}${marks.start}${anchoredPics}${drawings}${floats}${extra.lead ?? ''}${this.runs(block.fragments, part, fields)}${marks.end}</w:p>`;
 	}
 
 	anchoredPictureRun(block: PictureBlock, part: Part): string {

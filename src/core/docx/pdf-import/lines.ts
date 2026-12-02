@@ -14,6 +14,8 @@ export interface Fragment {
 	font: PdfFontInfo;
 	color: string;
 	script?: 'super' | 'sub';
+	/** Painted size and baseline before a combined line's superscript/subscript inference. */
+	scriptSource?: { size: number; baseline: number };
 	underline?: boolean;
 	strike?: boolean;
 	/** Background highlight/shading colour (`#rrggbb`) from a filled rect behind this run (#574). */
@@ -52,6 +54,8 @@ export interface Line {
 	text: string;
 	bold: boolean;
 	paragraphFrame?: ParagraphFrame;
+	/** A separate right-aligned sender line next to a header picture. */
+	senderLine?: true;
 }
 
 /** A span's trailing spaces are narrower than an average glyph. */
@@ -106,12 +110,18 @@ function finish(page: number, baseline: number, spans: PdfTextSpan[]): Line {
 		if (span.role !== undefined) fragment.role = span.role;
 		if (span.element !== undefined) fragment.element = span.element;
 		fragments.push(fragment);
-		if (raised || lowered) fragment.script = raised ? 'super' : 'sub';
+		if (raised || lowered) {
+			fragment.script = raised ? 'super' : 'sub';
+			fragment.scriptSource = { size: span.fontSize, baseline: span.y };
+		}
 		previous = span;
 	}
 	const size = dominantSize(fragments);
 	for (const fragment of fragments) {
-		if (fragment.script && fragment.size > size * 0.85) delete fragment.script;
+		if (fragment.script && fragment.size > size * 0.85) {
+			delete fragment.script;
+			delete fragment.scriptSource;
+		}
 		// Word draws a super- or subscript smaller itself: the run keeps the line's size.
 		else if (fragment.script) fragment.size = size;
 	}

@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import { loadDocx } from '../parse';
 import { computeListLabels } from '../numbering-format';
 import { convertPdf } from './index';
+import { simplePdf } from '../../pdf/test-support/build';
 
 async function convert(name: string) {
 	const source = await readFile(new URL(`./__fixtures__/issue-${name}.pdf`, import.meta.url));
@@ -40,8 +41,9 @@ it.each([
 
 it('rebuilds the numbered columns in reading order and joins the clause across them (#615)', async () => {
 	const control = await convert('615-clauses-one-column');
-	const { model, paragraphs } = await convert('615-clauses-two-columns');
+	const { document, model, paragraphs } = await convert('615-clauses-two-columns');
 	expect(model.sections?.map((section) => section.columns.count)).toEqual([1, 2, 1]);
+	expect(document).not.toContain('<w:br w:type="column"/>');
 	const labels = computeListLabels(model);
 	expect([...labels.values()].map(({ text }) => text)).toEqual(
 		[...computeListLabels(control.model).values()].map(({ text }) => text),
@@ -116,4 +118,84 @@ it('keeps bold on the clause label when it becomes editable numbering (#620)', a
 		.match(/<w:p>[\s\S]*?<\/w:p>/g)
 		?.find((paragraph) => paragraph.includes('Conduct of the review'));
 	expect(headingParagraph).toMatch(/<w:numPr>.*?<w:rPr><w:b\/>.*?<\/w:rPr><\/w:pPr>/);
+});
+
+it('keeps white-shaded text in the body like the unshaded control (#627)', async () => {
+	const control = await convert('627-no-shading');
+	const shaded = await convert('627-white-shading');
+	expect(shaded.paragraphs.map(({ align }) => align)).toEqual(
+		control.paragraphs.map(({ align }) => align),
+	);
+	expect(shaded.paragraphs).toHaveLength(10);
+	expect(shaded.paragraphs[0]?.text).toBe('IMPORTANT NOTICE');
+	expect(
+		shaded.paragraphs.flatMap(({ text }) =>
+			[...text.matchAll(/\(item (\d+)\)/g)].map((match) => Number(match[1])),
+		),
+	).toEqual(Array.from({ length: 63 }, (_, index) => 122 + index));
+	expect(shaded.document).not.toMatch(/wps:txbx|wp:anchor/);
+});
+
+it('keeps a white fill where it covers another drawing (#627)', async () => {
+	const source = simplePdf('0 0 1 rg 72 620 120 60 re f 1 g 100 640 30 20 re f');
+	const { docx } = await convertPdf(source);
+	const zip = await JSZip.loadAsync(docx);
+	const document = await zip.file('word/document.xml')!.async('string');
+	expect(document).toContain('<a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill>');
+});
+
+it('measures ruled cell padding from the aligned edge of the contents (#628)', async () => {
+	const { model } = await convert('628-table-amounts');
+	const table = model.blocks.find((block) => block.type === 'table');
+	expect(table?.cellMargins?.left).toBeLessThanOrEqual(108);
+	expect(table?.cellMargins?.right).toBeLessThanOrEqual(108);
+	expect(table?.rows).toHaveLength(4);
+	expect(
+		table?.rows
+			.flat()
+			.flatMap((cell) => cell.paragraphs)
+			.map((paragraph) => paragraph.runs.map((run) => run.text).join('')),
+	).toContain('-165.00 EUR');
+});
+
+it('starts the wider column independently and makes room for the narrow column text (#629)', async () => {
+	const { document, model, paragraphs } = await convert('629-side-column');
+	const columns = model.sections?.[0]?.columns;
+	expect(columns).toMatchObject({ count: 2, equalWidth: false });
+	expect(columns?.widths?.[0]?.widthTwips).toBeGreaterThanOrEqual(79.7 * 20);
+	expect(document.match(/<w:br w:type="column"\/>/g)).toHaveLength(1);
+	const date = document
+		.match(/<w:p>[\s\S]*?<\/w:p>/g)
+		?.find((paragraph) => paragraph.includes('Exampletown, 3 March 2025'));
+	expect(date).toMatch(/<w:br w:type="column"\/>[\s\S]*?Exampletown, 3 March 2025/);
+	const longest = paragraphs.find(({ text }) => text === 'Diploma in records management');
+	expect(longest?.runs[0]?.fontSize).toBe(6);
+	expect(longest?.runs[0]?.verticalAlign).toBeUndefined();
+});
+
+it('keeps the header logo beside five separate right-aligned lines (#649)', async () => {
+	const { document, model, paragraphs } = await convert('649-header-table-logo-address');
+	const first = model.blocks[0];
+	const image =
+		first?.type === 'paragraph' ? first.runs.find((run) => run.image)?.image : undefined;
+	expect(image?.anchored).toBe(true);
+	expect(image?.widthPx).toBeCloseTo((113.35 * 96) / 72, 1);
+	const anchor = document.match(/<wp:anchor[\s\S]*?<\/wp:anchor>/)?.[0];
+	for (const [axis, points] of [
+		['H', 71.35],
+		['V', 35.4],
+	] as const) {
+		const offset = anchor?.match(
+			new RegExp(`<wp:position${axis} relativeFrom="page"><wp:posOffset>(\\d+)<`),
+		)?.[1];
+		expect(Number(offset) / 12700).toBeCloseTo(points, 1);
+	}
+	expect(paragraphs.slice(0, 5).map(({ text, align }) => [text, align])).toEqual([
+		['Jane Doe', 'right'],
+		['Adviser', 'right'],
+		['Senior partner, public affairs', 'right'],
+		['1 Example Street - Exampletown', 'right'],
+		['Phone 00 00 00 00 00', 'right'],
+	]);
+	expect(paragraphs[5]?.text).toBe('Recipient block');
 });

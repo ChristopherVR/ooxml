@@ -59,6 +59,8 @@ export interface ParagraphBlock {
 	shading?: string;
 	/** Start this paragraph on a new page (`w:pageBreakBefore`, #608). */
 	pageBreakBefore?: boolean;
+	/** Start this paragraph in the next column. */
+	columnBreakBefore?: boolean;
 }
 
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
@@ -181,6 +183,8 @@ export function buildParagraphs(
 		const brk =
 			spacing > Math.max(expected * 1.3 + 1, single * 1.35) ||
 			spacing < 0 ||
+			line.senderLine ||
+			previous.senderLine ||
 			previous.paragraphFrame !== line.paragraphFrame ||
 			sizeChange ||
 			weightChange ||
@@ -202,7 +206,9 @@ export function buildParagraphs(
 		const first = group[0]!;
 		const frame = first.paragraphFrame;
 		const textArea = frame ?? area;
-		const align = alignment(group, textArea, frame ? undefined : options.pageWidth);
+		const align = first.senderLine
+			? 'right'
+			: alignment(group, textArea, frame ? undefined : options.pageWidth);
 		const rest = group.length > 1 ? group.slice(1) : group;
 		const restLeft = Math.min(...rest.map((line) => line.left));
 		const indentLeft =
@@ -235,6 +241,9 @@ export function buildParagraphs(
 			lineSpacing,
 			...(exact ? { exactLineSpacing: meanGap } : {}),
 			...(frame ? { border: frame.border, indentRight: area.right - frame.right } : {}),
+			...(first.senderLine
+				? { indentRight: Math.max(0, area.right + RIGHT_MARGIN_CUSHION - first.right) }
+				: {}),
 			...(frame?.shading ? { shading: frame.shading } : {}),
 			size,
 		};
@@ -277,6 +286,8 @@ export function continuesOnNextPage(last: ParagraphBlock, next: ParagraphBlock):
 		!next.border &&
 		!last.heading &&
 		!next.heading &&
+		!end.senderLine &&
+		!start.senderLine &&
 		last.align === next.align &&
 		Math.abs(end.size - start.size) < 0.5 &&
 		end.bold === start.bold &&

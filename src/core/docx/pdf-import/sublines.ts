@@ -57,6 +57,33 @@ export function inkIntervals(line: Line, join: number): [number, number][] {
 	return out;
 }
 
+/** Baselines from neighbouring columns can make an entire smaller line look like script. */
+function restorePaintedMetrics(line: Line): void {
+	const words = line.fragments.filter((fragment) => !blank(fragment));
+	const first = words[0];
+	const source = first?.scriptSource;
+	if (
+		!source ||
+		words.some(
+			(fragment) =>
+				!fragment.scriptSource ||
+				fragment.script !== first.script ||
+				Math.abs(fragment.scriptSource.size - source.size) > 0.5 ||
+				Math.abs(fragment.scriptSource.baseline - source.baseline) > 1,
+		)
+	)
+		return;
+	for (const fragment of words) {
+		fragment.size = fragment.scriptSource?.size ?? source.size;
+		delete fragment.script;
+		delete fragment.scriptSource;
+	}
+	line.size = source.size;
+	line.baseline = source.baseline;
+	line.top = source.baseline - source.size * 0.8;
+	line.bottom = source.baseline + source.size * 0.25;
+}
+
 /** Splits a line at the `cuts` (x positions, ascending): one piece (maybe undefined) per band. */
 export function splitLine(line: Line, cuts: number[], preserveTabs = false): (Line | undefined)[] {
 	const groups: Fragment[][] = Array.from({ length: cuts.length + 1 }, () => []);
@@ -69,5 +96,8 @@ export function splitLine(line: Line, cuts: number[], preserveTabs = false): (Li
 		}
 		groups[band]!.push(fragment);
 	}
-	return groups.map((fragments) => subLine(line, fragments, preserveTabs));
+	const pieces = groups.map((fragments) => subLine(line, fragments, preserveTabs));
+	if (pieces.filter(Boolean).length > 1)
+		for (const piece of pieces) if (piece) restorePaintedMetrics(piece);
+	return pieces;
 }
