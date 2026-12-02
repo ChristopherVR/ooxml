@@ -286,7 +286,7 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 	const shape = isShapeGraphic
 		? parseShape(graphicData)
 		: isGroupGraphic
-			? parseGroupShape(graphicData, (wsp, childId) =>
+			? parseGroupShape(graphicData, context.rels, (wsp, childId) =>
 					textBoxContentForShape(
 						wsp,
 						context,

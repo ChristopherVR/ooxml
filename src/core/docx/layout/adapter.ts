@@ -1139,7 +1139,7 @@ export function adaptDocumentModel(
 			...(section.verticalAlign ? { verticalAlign: section.verticalAlign } : {}),
 			// Empty text break markers share the preceding line. The mandatory
 			// paragraph after a table has its own line, after balancing the table.
-			blocks: slice.flatMap((sourceBlock, offset) => {
+			blocks: slice.flatMap<LayoutBlock>((sourceBlock, offset) => {
 				if (folded.has(sourceBlock)) return [];
 				const block = applyDocumentGrid(sourceBlock, section.documentGrid);
 				if (
@@ -1152,7 +1152,17 @@ export function adaptDocumentModel(
 					runs[terminalColumnBreak] = rest;
 					return [{ ...block, runs }];
 				}
-				if (block.kind !== 'paragraph' || block.id !== markerId) return [block];
+				if (block.kind !== 'paragraph') return [block];
+				if (block.id !== markerId) {
+					const legacy = compatibility.generation === 'legacy';
+					if (!nextSectionStart || block.id !== section.endsAtBlockId) return [block];
+					if (legacy && model.splitPageBreakAndParagraphMark)
+						return [{ ...block, terminalSectionPageBreak: 'splitMark' }];
+					// Legacy Word also consumes a trailing page break at a continuous boundary.
+					return nextSectionStart !== 'continuous' || legacy
+						? [{ ...block, terminalSectionPageBreak: 'absorb' }]
+						: [block];
+				}
 				if (slice[offset - 1]?.kind !== 'table') return [];
 				if (nextSectionStart === 'continuous') return [{ ...block, afterTableSectionBreak: true }];
 				return nextSectionStart === 'nextPage'

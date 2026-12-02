@@ -7,6 +7,8 @@ import {
 	renderChartSpaceSvg,
 	renderChartSummarySvg,
 } from '../chart/index';
+import { parseXml, type XmlElement } from '../xml/index';
+import { appendSvg } from '../drawingml/svg-elements';
 import type { ThemeColorScheme } from '../drawingml/theme-model';
 import type { DocxChart } from './chart';
 import type { ThemeCatalog } from './theme-model';
@@ -71,6 +73,39 @@ export function docxChartPaint(
 	} catch {
 		return { label: kind.type ? `Chart (${kind.type})` : 'Chart' };
 	}
+}
+
+/** Places one of the chart painter's SVGs inside a shape group. */
+export function appendGroupedChart(
+	parent: XmlElement,
+	chart: DocxChart,
+	width: number,
+	height: number,
+	theme: ThemeCatalog | undefined,
+	altText: string | undefined,
+	idPrefix: string,
+): void {
+	const { svg, label } = docxChartPaint(chart, width, height, theme, altText);
+	if (!svg) {
+		appendSvg(parent, 'rect', { width, height, fill: 'none', stroke: '#767676' });
+		appendSvg(parent, 'text', { x: 8, y: 18, 'font-size': 12 }).textContent = label;
+		return;
+	}
+	const root = parseXml(svg).documentElement;
+	if (!root) return;
+	root.setAttribute('width', String(width));
+	root.setAttribute('height', String(height));
+	// SVG URL references share an id space even when charts use separate nested viewports.
+	for (const element of Array.from(root.getElementsByTagName('*'))) {
+		for (const attr of Array.from(element.attributes)) {
+			const value =
+				attr.name === 'id'
+					? `${idPrefix}-${attr.value}`
+					: attr.value.replace(/url\(#([^)]*)\)/g, (_, id: string) => `url(#${idPrefix}-${id})`);
+			if (value !== attr.value) attr.value = value;
+		}
+	}
+	parent.appendChild(parent.ownerDocument.importNode(root, true));
 }
 
 /** The paint with the accessible name the author's alt text, or the chart's title, gives it. */

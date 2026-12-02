@@ -206,6 +206,8 @@ export interface DocumentModel {
 	doNotUseHtmlParagraphAutoSpacing?: boolean;
 	/** Preserve natural spacing on justified lines ending in a soft break. Read from settings.xml. */
 	doNotExpandShiftReturn?: boolean;
+	/** `w:compat/w:splitPgBreakAndParaMark`. */
+	splitPageBreakAndParagraphMark?: boolean;
 	/** Prevents floating table continuations. Read from settings.xml. */
 	doNotBreakWrappedTables?: boolean;
 	/** `w:compatSetting` track-bottom hyphenation rules. */

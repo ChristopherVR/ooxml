@@ -261,6 +261,8 @@ export interface LayoutParagraph {
 	pageBreakBefore?: boolean;
 	/** Empty paragraph carrying a page section break immediately after a table. */
 	beforePageSectionBreak?: true;
+	/** A manual page break at this section boundary either ends here or carries the mark over. */
+	terminalSectionPageBreak?: 'absorb' | 'splitMark';
 	/** `w:keepNext`: keep this paragraph on the same page as the block after it. */
 	keepNext?: boolean;
 	/** `w:keepLines`: never split this paragraph's own lines across pages. */

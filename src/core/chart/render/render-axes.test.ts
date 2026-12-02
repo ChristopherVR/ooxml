@@ -76,6 +76,46 @@ describe('shared native chart axes', () => {
 		// 1 is at the center; 10 is halfway to the outer point at 100.
 		expect(distance(coords[1]!) / distance(coords[2]!)).toBeCloseTo(0.5, 3);
 	});
+	it('keeps cached scatter X values and logarithmic ticks when the cache has blanks', () => {
+		const source = `<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart">
+			<c:chart><c:plotArea><c:scatterChart><c:scatterStyle val="lineMarker"/><c:ser>
+				<c:idx val="0"/><c:order val="0"/>
+				<c:xVal><c:numLit><c:ptCount val="4"/>
+					<c:pt idx="0"><c:v>10000</c:v></c:pt><c:pt idx="2"><c:v>10000000</c:v></c:pt>
+				</c:numLit></c:xVal>
+				<c:yVal><c:numLit><c:ptCount val="4"/>
+					<c:pt idx="0"><c:v>2</c:v></c:pt><c:pt idx="2"><c:v>4</c:v></c:pt>
+				</c:numLit></c:yVal>
+			</c:ser><c:axId val="10"/><c:axId val="20"/></c:scatterChart>
+			<c:valAx><c:axId val="10"/><c:scaling><c:logBase val="10"/><c:min val="10000"/></c:scaling>
+				<c:axPos val="b"/><c:crossAx val="20"/></c:valAx>
+			<c:valAx><c:axId val="20"/><c:scaling/><c:axPos val="l"/><c:crossAx val="10"/></c:valAx>
+			</c:plotArea></c:chart></c:chartSpace>`;
+		const model = view(source);
+		expect(model.series[0]?.xValues).toEqual([10_000, null, 10_000_000, null]);
+		expect(model.xAxis?.ticks).toEqual([10_000, 100_000, 1_000_000, 10_000_000]);
+	});
+	it('draws scatter groups sharing the same axes with their own line styles', () => {
+		const scatter = (style: string, name: string, seriesId: number, x: number, axisIds: string) =>
+			`<c:scatterChart><c:scatterStyle val="${style}"/><c:ser><c:idx val="${seriesId}"/><c:order val="${seriesId}"/>
+				<c:tx><c:v>${name}</c:v></c:tx>
+				<c:xVal><c:numLit><c:ptCount val="1"/><c:pt idx="0"><c:v>${x}</c:v></c:pt></c:numLit></c:xVal>
+				<c:yVal><c:numLit><c:ptCount val="1"/><c:pt idx="0"><c:v>5</c:v></c:pt></c:numLit></c:yVal>
+			</c:ser>${axisIds}</c:scatterChart>`;
+		const primary = '<c:axId val="10"/><c:axId val="20"/>';
+		const source = `<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart">
+			<c:chart><c:plotArea>
+			${scatter('smoothMarker', 'Curve', 0, 1, primary)}
+			${scatter('marker', 'Reference', 1, 20, primary)}
+			${scatter('lineMarker', 'Other axes', 2, 40, '<c:axId val="30"/><c:axId val="40"/>')}
+			</c:plotArea><c:legend/></c:chart></c:chartSpace>`;
+		const model = view(source);
+		expect(model.series.map(({ name, showLine, xValues }) => [name, showLine, xValues])).toEqual([
+			['Curve', true, [1]],
+			['Reference', false, [20]],
+		]);
+		expect(render(source)).toContain('>Reference</text>');
+	});
 	it('maps logarithmic powers evenly and reverses the value axis', () => {
 		const model = view(
 			xml(

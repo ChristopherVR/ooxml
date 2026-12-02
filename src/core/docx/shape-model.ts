@@ -3,19 +3,26 @@
 // geometry, fill and outline are the format-neutral DrawingML types, so the same readers and
 // writers serve every format.
 import type { DrawingColor, DrawingEffectList, DrawingFill, DrawingLine } from '../drawingml/index';
+import type { CHART_GRAPHIC_URI, CHARTEX_GRAPHIC_URI, DocxChart } from './chart';
 import type { TextBoxContent } from './inline-model';
 
-/** One child shape inside a WordprocessingML group (`wpg:wgp`), in group-child pixel space. */
-export interface GroupShapeChild {
+/** One child of a WordprocessingML group (`wpg:wgp`), in group-child pixel space. */
+export type GroupShapeChild = {
 	xPx: number;
 	yPx: number;
 	widthPx: number;
 	heightPx: number;
-	shape: ShapeSpec;
 	identity?: { id: string; name: string };
-	/** Rich text box paragraphs (`wps:txbx`) and `wps:bodyPr` of this child shape. */
-	textBoxContent?: TextBoxContent;
-}
+} & (
+	| { shape: ShapeSpec; textBoxContent?: TextBoxContent; chart?: never }
+	| {
+			chart: DocxChart;
+			graphicUri: typeof CHART_GRAPHIC_URI | typeof CHARTEX_GRAPHIC_URI;
+			altText?: string;
+			shape?: never;
+			textBoxContent?: never;
+	  }
+);
 
 export interface ShapeSpec {
 	/** `a:prstGeom/@prst`, e.g. `rect`, `roundRect`, `rightArrow`, `line`. */

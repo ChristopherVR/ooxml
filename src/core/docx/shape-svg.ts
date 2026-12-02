@@ -12,6 +12,7 @@ import {
 import type { DrawingColor, DrawingFill, DrawingSvgShadow } from '../drawingml/index';
 import { evaluatePresetShape, lookupPresetShape } from '../geometry/preset-shape-evaluator';
 import { normalizeHexColor } from '../color/color-primitives';
+import { appendGroupedChart } from './chart-paint';
 import { diagramColorTheme } from './diagram-theme';
 import {
 	DEFAULT_SHAPE_FILL,
@@ -189,15 +190,20 @@ function appendShapeContent(
 			const childGroup = appendSvg(group, 'g', {
 				transform: `translate(${round((child.xPx - extent.xPx) * sx)} ${round((child.yPx - extent.yPx) * sy)})`,
 			});
-			appendShapeContent(
-				childGroup,
-				child.shape,
-				Math.max(0.01, child.widthPx * sx),
-				Math.max(0.01, child.heightPx * sy),
-				theme,
-				defs,
-				`${idPrefix}-${index}`,
-			);
+			const width = Math.max(0.01, child.widthPx * sx);
+			const height = Math.max(0.01, child.heightPx * sy);
+			const childPrefix = `${idPrefix}-${index}`;
+			if (child.chart)
+				appendGroupedChart(
+					childGroup,
+					child.chart,
+					width,
+					height,
+					theme,
+					child.altText,
+					childPrefix,
+				);
+			else appendShapeContent(childGroup, child.shape, width, height, theme, defs, childPrefix);
 		});
 		return true;
 	}

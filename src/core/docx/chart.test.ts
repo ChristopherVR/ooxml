@@ -3,6 +3,9 @@ import path from 'node:path';
 import JSZip from 'jszip';
 import { Schema } from 'prosemirror-model';
 import { describe, expect, it } from 'vitest';
+import { openPdf } from '../pdf/index';
+import { adaptDocumentModel } from './layout/adapter';
+import { exportDocxPdf } from './pdf-export';
 import { chartsIn, loadDocx, type DocxChart } from './index';
 import type { TextRun } from './model';
 import { at, expectParagraph } from './test-support/access';
@@ -26,7 +29,7 @@ const chartDrawing = (relId: string, wrapper: 'inline' | 'anchor' = 'inline') =>
  * A Word package around a real chart part: the Excel-authored `xl/charts/chart1.xml` of
  * `xlsx/__fixtures__/excel-features.xlsx`, stored as Word stores charts, with an embedded workbook.
  */
-async function chartDocument(): Promise<Uint8Array> {
+async function chartDocument(drawing = chartDrawing('rId5')): Promise<Uint8Array> {
 	const source = await JSZip.loadAsync(
 		readFileSync(path.join(import.meta.dirname, '../xlsx/__fixtures__/excel-features.xlsx')),
 	);
@@ -37,7 +40,7 @@ async function chartDocument(): Promise<Uint8Array> {
 	const zip = new JSZip();
 	zip.file(
 		'word/document.xml',
-		`<w:document xmlns:w="${W}" xmlns:wp="${WP}" xmlns:a="${A}" xmlns:r="${R}"><w:body><w:p><w:r><w:t>Intro</w:t></w:r></w:p><w:p><w:r>${chartDrawing('rId5')}</w:r></w:p><w:sectPr/></w:body></w:document>`,
+		`<w:document xmlns:w="${W}" xmlns:wp="${WP}" xmlns:a="${A}" xmlns:r="${R}"><w:body><w:p><w:r><w:t>Intro</w:t></w:r></w:p><w:p><w:r>${drawing}</w:r></w:p><w:sectPr/></w:body></w:document>`,
 	);
 	zip.file(
 		'word/_rels/document.xml.rels',
@@ -62,6 +65,37 @@ async function texts(bytes: Uint8Array, names: string[]): Promise<string[]> {
 }
 
 describe('charts in a Word document', () => {
+	it('draws a chart in a Word group in Print Layout and PDF, and keeps its source on edit', async () => {
+		const wpg = 'http://schemas.microsoft.com/office/word/2010/wordprocessingGroup';
+		const groupedChart = `<w:drawing><wp:inline><wp:extent cx="5486400" cy="3200400"/>
+			<wp:docPr id="1" name="Group 1"/><a:graphic><a:graphicData uri="${wpg}">
+			<wpg:wgp xmlns:wpg="${wpg}"><wpg:cNvGrpSpPr/><wpg:grpSpPr><a:xfrm>
+				<a:chOff x="0" y="0"/><a:chExt cx="5486400" cy="3200400"/>
+			</a:xfrm></wpg:grpSpPr><wpg:graphicFrame>
+				<wpg:cNvPr id="2" name="Chart 2"/><wpg:cNvFrPr/>
+				<wpg:xfrm><a:off x="190500" y="190500"/><a:ext cx="5105400" cy="2819400"/></wpg:xfrm>
+				<a:graphic><a:graphicData uri="${C}"><c:chart xmlns:c="${C}" r:id="rId5"/></a:graphicData></a:graphic>
+			</wpg:graphicFrame></wpg:wgp></a:graphicData></a:graphic></wp:inline></w:drawing>`;
+		const original = await chartDocument(groupedChart);
+		const loaded = await loadDocx(original);
+		const print = JSON.stringify(adaptDocumentModel(loaded.model));
+		expect(print).toContain('translate(20 20)');
+		expect(print).toContain('Sales by region');
+		const exported = await exportDocxPdf(loaded.model);
+		const page = await (await openPdf(exported.bytes)).page(0);
+		expect(page.spans.map((span) => span.text)).toContain('Sales by region');
+
+		const edited = structuredClone(loaded.model);
+		const paragraph = expectParagraph(edited.blocks[1]);
+		paragraph.runs.unshift({ text: 'A chart follows' });
+		const saved = await loaded.save(edited);
+		expect(await texts(saved, CHART_PARTS)).toEqual(await texts(original, CHART_PARTS));
+		const [xml] = await texts(saved, ['word/document.xml']);
+		expect(xml).toContain('A chart follows');
+		expect(xml).toContain('<wpg:graphicFrame>');
+		expect(chartsIn((await loadDocx(saved)).model.blocks)[0]?.title).toBe('Sales by region');
+	});
+
 	it('loads the chart part into the drawing model', async () => {
 		const loaded = await loadDocx(await chartDocument());
 		const image = at(expectParagraph(loaded.model.blocks[1]).runs, 0).image;

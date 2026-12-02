@@ -36,7 +36,7 @@ function collectGroupTextBoxes(
 		const childY = originY + (child.yPx - extent.yPx) * sy;
 		const childW = Math.max(0.01, child.widthPx * sx);
 		const childH = Math.max(0.01, child.heightPx * sy);
-		if (child.shape.groupChildren?.length) {
+		if (child.shape?.groupChildren?.length) {
 			collectGroupTextBoxes(child.shape, childW, childH, childX, childY, theme, textBoxes, out);
 			continue;
 		}
@@ -66,7 +66,7 @@ function stripLaidOutGroupText(spec: ShapeSpec): ShapeSpec {
 	return {
 		...spec,
 		groupChildren: spec.groupChildren.map((child) => {
-			if (child.shape.groupChildren?.length) {
+			if (child.shape?.groupChildren?.length) {
 				return { ...child, shape: stripLaidOutGroupText(child.shape) };
 			}
 			if (!child.textBoxContent) return child;

@@ -1,6 +1,8 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Reads a WordprocessingML group shape (`wpg:wgp`) into a composite `ShapeSpec` so the editor,
 // Print Layout and PDF export render grouped drawings as vector graphics instead of placeholders.
+import { CHART_GRAPHIC_URI, CHARTEX_GRAPHIC_URI, parseChartGraphic } from './chart';
+import type { Relationship } from './package-parts';
 import type { TextBoxContent } from './inline-model';
 import type { GroupShapeChild, ShapeSpec } from './shape-model';
 import { A_NS, parseShapeElement, WPS_NS } from './shape-parse';
@@ -26,13 +28,12 @@ const emuPx = (value: string | null) => {
 	return Number.isFinite(parsed) ? parsed / EMU_PER_PIXEL : 0;
 };
 
-function childBox(spPr: XmlElement | undefined): {
+function childBox(xfrm: XmlElement | undefined): {
 	xPx: number;
 	yPx: number;
 	widthPx: number;
 	heightPx: number;
 } {
-	const xfrm = childNS(spPr, A_NS, 'xfrm');
 	const off = childNS(xfrm, A_NS, 'off');
 	const ext = childNS(xfrm, A_NS, 'ext');
 	return {
@@ -50,6 +51,7 @@ export type ParseGroupChildTextBox = (
 
 function parseGroupNode(
 	wgp: XmlElement,
+	rels: ReadonlyMap<string, Relationship>,
 	parseTextBox?: ParseGroupChildTextBox,
 	depth = 0,
 	idPrefix = '',
@@ -85,12 +87,25 @@ function parseGroupNode(
 			);
 			const [size] = sizes;
 			const shape = sizes.size === 1 && size ? { ...parsed, groupTextSizePt: size / 2 } : parsed;
-			const box = childBox(childNS(node, WPS_NS, 'spPr'));
+			const box = childBox(childNS(childNS(node, WPS_NS, 'spPr'), A_NS, 'xfrm'));
 			groupChildren.push({
 				...box,
 				shape,
 				...(identity ? { identity } : {}),
 				...(richText ? { textBoxContent: richText } : {}),
+			});
+		} else if (node.namespaceURI === WPG_NS && node.localName === 'graphicFrame') {
+			groupCanUngroup = false;
+			const graphic = childNS(childNS(node, A_NS, 'graphic'), A_NS, 'graphicData');
+			const uri = graphic?.getAttribute('uri');
+			if (!graphic || (uri !== CHART_GRAPHIC_URI && uri !== CHARTEX_GRAPHIC_URI)) continue;
+			const properties = childNS(node, WPG_NS, 'cNvPr');
+			const altText = properties?.getAttribute('descr');
+			groupChildren.push({
+				...childBox(childNS(node, WPG_NS, 'xfrm')),
+				chart: parseChartGraphic(graphic, properties, rels, false),
+				graphicUri: uri,
+				...(altText ? { altText } : {}),
 			});
 		} else if (
 			node.namespaceURI === WPG_NS &&
@@ -99,12 +114,13 @@ function parseGroupNode(
 			groupCanUngroup = false;
 			const nested = parseGroupNode(
 				node,
+				rels,
 				parseTextBox,
 				depth + 1,
 				`${idPrefix}${groupChildren.length}-`,
 			);
 			if (!nested) continue;
-			const box = childBox(childNS(node, WPG_NS, 'grpSpPr'));
+			const box = childBox(childNS(childNS(node, WPG_NS, 'grpSpPr'), A_NS, 'xfrm'));
 			groupChildren.push({ ...box, shape: nested });
 		} else if (
 			node.namespaceURI !== WPG_NS ||
@@ -146,8 +162,9 @@ function parseGroupNode(
 /** Parses a `wpg:wgp` group inside `a:graphicData`, or undefined when it holds no drawable shapes. */
 export function parseGroupShape(
 	graphicData: XmlElement | undefined,
+	rels: ReadonlyMap<string, Relationship>,
 	parseTextBox?: ParseGroupChildTextBox,
 ): ShapeSpec | undefined {
 	const wgp = graphicData?.getElementsByTagNameNS(WPG_NS, 'wgp')[0] as XmlElement | undefined;
-	return wgp ? parseGroupNode(wgp, parseTextBox) : undefined;
+	return wgp ? parseGroupNode(wgp, rels, parseTextBox) : undefined;
 }

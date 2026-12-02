@@ -558,6 +558,16 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       GitHub-hosted release comparison workflow (#492).
 - [x] **P2** Add 96 distinct LibreOffice Writer fixtures and record PDFs with LibreOffice itself
       for an independent comparison against the same ooxml exports.
+- [x] **P2** Capture native Word PDFs for the 96 expanded fixtures. Word 16.0.20625 used
+      Open and Repair for one fixture and Microsoft Print to PDF for another. The reference cache
+      records these modes separately from the 94 standard exports.
+- [x] **P2** Draw charts inside Word drawing groups in the editor, Print Layout and PDF export.
+      The chart in `tdf124398_groupshapeChart` is visible and its original part survives a text edit.
+- [x] **P2** Keep authored X coordinates when scatter caches contain blanks, and draw scatter
+      groups that share an axis pair with each group's line and marker styles.
+      `tdf124398_groupshapeChart` shows both series and Word's four logarithmic X-axis ticks.
+- [ ] **P2** Match the vertical axis ticks and caption in `tdf124398_groupshapeChart` and support
+      editing and ungrouping chart members from the Word UI.
 - [x] **P2** Keep the first paragraph visible in fixed-height table rows with automatic top
       paragraph spacing, as measured against Word and LibreOffice (`tdf117982`).
 - [x] **P2** Draw authored cartesian chart axis titles in Word Print Layout and PDF export,
@@ -584,9 +594,14 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Keep modern continuous sections with the same bottom margin on the physical
       page that owns their footnote area. The LibreOffice `tdf139336` corpus case keeps all
       ten notes and paginates on one page, as Word does (#492).
-- [ ] **P2** Pagination can leave an extra page when a manual break is followed by a new-page
-      section boundary. A page-relative text box can open a page after a break even without
-      trailing text; remaining floating anchor cases need more native comparisons (#504, #509).
+- [x] **P2** Absorb a final manual page break carried by the section-ending paragraph when
+      the boundary starts a page, or when the boundary is continuous in legacy compatibility
+      mode. Preserve the separate paragraph mark when `w:splitPgBreakAndParaMark` is enabled
+      in legacy mode. Word 16 probes cover modes 11, 12, 14 and 15.
+      `tdf131963` now exports on Word's ten pages. LibreOffice Writer exports eleven.
+- [ ] **P2** A page-relative text box can open a page after a break even without trailing text.
+      Remaining floating anchor cases and page breaks in separate paragraphs before section
+      boundaries need more native comparisons (#504, #509).
 - [x] **P1** Keep side-by-side floating tables on shared continuation pages, preserve locally
       valid vertical merges, and resolve cross-script theme font references. The release-corpus
       case beginning `33a4668e7168` now matches Word's 13 pages with its reference fonts supplied.
