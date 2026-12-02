@@ -54,6 +54,9 @@ export interface StructuralPartScan {
 	placeholderCasing: boolean;
 }
 
+/** A ZIP write replaces the entry object, so the result never outlives the bytes it verified. */
+export const verifiedStructuralEntries = new WeakSet<object>();
+
 /**
  * Cheap string pre-scan of a serialized part. Parts that pass both checks are
  * never parsed, so the common case costs one regex pass and no bytes change.

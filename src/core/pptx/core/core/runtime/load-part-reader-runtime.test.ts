@@ -57,6 +57,7 @@ class UncachedRuntime extends PptxHandlerRuntime {
 /** Counts every inflation of every package entry during a load. */
 class ObservedRuntime extends PptxHandlerRuntime {
 	inflations = new Map<string, number>();
+	structuralInflations = new Map<string, number>();
 	failBuild = false;
 	get reader() {
 		return this.loadPartReader;
@@ -79,6 +80,17 @@ class ObservedRuntime extends PptxHandlerRuntime {
 			throw new Error('build failure');
 		}
 		return super.buildLoadData(...args);
+	}
+	protected override async repairStructuralIdsBeforeExport(
+		...args: Parameters<PptxHandlerRuntime['repairStructuralIdsBeforeExport']>
+	) {
+		const previous = new Map(this.inflations);
+		await super.repairStructuralIdsBeforeExport(...args);
+		this.structuralInflations.clear();
+		for (const [name, count] of this.inflations) {
+			const added = count - (previous.get(name) ?? 0);
+			if (added > 0) this.structuralInflations.set(name, added);
+		}
 	}
 	repeated(): string[] {
 		return [...this.inflations].filter(([, count]) => count > 1).map(([name]) => name);
@@ -121,6 +133,24 @@ describe('runtime part reads during load', () => {
 		expect(JSON.stringify(second)).toBe(JSON.stringify(first));
 		expect(runtime.repeated()).toEqual([]);
 		runtime.dispose();
+	});
+
+	it('reuses the structural scan of a clean slide on first save', async () => {
+		const path = 'ppt/slides/slide1.xml';
+		const bytes = deck('sample-deck.pptx');
+		const source = await JSZip.loadAsync(bytes);
+		const runtime = new ObservedRuntime();
+		try {
+			const { slides } = await runtime.load(bytes);
+			expect(runtime.inflations.get(path)).toBe(1);
+			const saved = await JSZip.loadAsync(await runtime.save(slides));
+			expect(await saved.file(path)!.async('string')).toBe(
+				await source.file(path)!.async('string'),
+			);
+			expect(runtime.structuralInflations.has(path)).toBe(false);
+		} finally {
+			runtime.dispose();
+		}
 	});
 
 	it('releases the cache after a late load failure and can load again', async () => {

@@ -9,6 +9,7 @@ import {
 	prescanStructuralPart,
 	spTreeOfPartRoot,
 	structuralPartRootTag,
+	verifiedStructuralEntries,
 } from './save-structural-id-gate';
 import type { StructuralPartRootTag } from './save-structural-id-gate';
 import { fingerprintSlide } from './slide-fingerprint';
@@ -29,8 +30,6 @@ const shapeIdValidator = new PptxShapeIdValidator();
  * decision helpers.
  */
 export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
-	private verifiedStructuralEntries = new WeakSet<object>();
-
 	protected async repairStructuralIdsBeforeExport(slides: PptxSlide[]): Promise<void> {
 		for (const path of Object.keys(this.zip.files)) {
 			const rootTag = structuralPartRootTag(path);
@@ -38,19 +37,19 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 				continue;
 			}
 			const entry = this.zip.file(path);
-			if (!entry || this.verifiedStructuralEntries.has(entry)) {
+			if (!entry || verifiedStructuralEntries.has(entry)) {
 				continue;
 			}
 			const xml = await entry.async('string');
 			const scan = prescanStructuralPart(xml);
 			if (!scan.suspectIds && !scan.placeholderCasing) {
-				this.verifiedStructuralEntries.add(entry);
+				verifiedStructuralEntries.add(entry);
 				continue;
 			}
 			await this.repairStructuralPart(path, rootTag, xml, scan.suspectIds, slides);
 			const updated = this.zip.file(path);
 			if (updated) {
-				this.verifiedStructuralEntries.add(updated);
+				verifiedStructuralEntries.add(updated);
 			}
 		}
 	}

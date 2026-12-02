@@ -31,6 +31,11 @@ import { decodeXmlBytes } from '../../../../xml/index';
 import type { XmlObject } from '../../types';
 import { readOriginalChartPart } from '../../utils/chart-part-repair';
 import { projectChartCompatibilityTree } from '../../utils/chart-compat-tree';
+import {
+	prescanStructuralPart,
+	structuralPartRootTag,
+	verifiedStructuralEntries,
+} from './save-structural-id-gate';
 
 interface TextPartFile {
 	async(kind: 'string'): Promise<string>;
@@ -119,7 +124,15 @@ export class LoadPartReader {
 		if (previous?.file === file) {
 			return previous;
 		}
-		const entry: PartEntry = { file, text: textOf(file), relationships: new Map() };
+		let text = textOf(file);
+		if (structuralPartRootTag(path) !== undefined && !verifiedStructuralEntries.has(file)) {
+			text = text.then((xml) => {
+				const scan = prescanStructuralPart(xml);
+				if (!scan.suspectIds && !scan.placeholderCasing) verifiedStructuralEntries.add(file);
+				return xml;
+			});
+		}
+		const entry: PartEntry = { file, text, relationships: new Map() };
 		this.parts.set(path, entry);
 		// A failed read must not poison a retry or delete a newer entry.
 		entry.text.catch(() => {
