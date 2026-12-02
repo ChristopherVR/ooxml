@@ -113,6 +113,9 @@ export class VisioPackage {
 		this.memory.used -= this.xmlHeap * this.copies;
 		this.xmlHeap = 0;
 	}
+	get xmlNodeCount(): number {
+		return this.totalXmlNodes;
+	}
 
 	/**
 	 * Starts noting every part this package is asked about (read, listed in a relationship, or

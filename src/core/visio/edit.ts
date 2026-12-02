@@ -2,7 +2,8 @@ import type { ReproducibleSaveOptions } from '../opc/reproducible';
 import { DEFAULTS, fail, VisioPackageError, type VisioPackageLimits } from './package-common';
 import { operationStep, withOperationMemory } from './memory-budget';
 import { visioXml, related } from './parts';
-import { openEditablePackage, writeEditedPackage } from './edit-package';
+import { openEditablePackage, verifyPageRewrite, writeEditedPackage } from './edit-package';
+import { DEFAULT_XML_LIMITS } from '../xml/index';
 import { prepareVisioPackageForEditWithPackage } from './package-kind';
 import type { VisioPackage } from './package';
 import { convertVsdxToTemplate } from './save-template';
@@ -506,6 +507,7 @@ async function runTransaction(
 		false,
 		preopened,
 	);
+	const metadataXmlNodes = pkg.xmlNodeCount;
 	const builtIn = await changeStencilShapeToBuiltIn(
 		original,
 		pkg,
@@ -1048,8 +1050,9 @@ async function runTransaction(
 		for (const shapeId of takeDeferredTextSizes(root)) clock.textSizes.push({ pageId, shapeId });
 	let totalBytes = [...parts.values()].reduce((sum, bytes) => sum + bytes.length, 0);
 	let nodes = 0;
+	const pagePaths = new Set(pages.values());
 	for (const [path, root] of [...dirty]) {
-		if (![...pages.values()].includes(path)) continue;
+		if (!pagePaths.has(path)) continue;
 		const used = stampCffMasters(root, cffMasters);
 		const related = used.size
 			? await relateCffMasters(pkg, parts, path, used, cffMasters)
@@ -1082,16 +1085,24 @@ async function runTransaction(
 		fail('LIMIT_EDIT_OUTPUT', 'Saved package exceeds output limit.');
 	const bytes = dirty.size ? await writeEditedPackage(parts, maxOutput, deadline, check) : original;
 	if (dirty.size) {
-		// Re-admit the saved package and count metadata plus changed page XML together.
-		// A fresh reader gets only the remaining transaction time, never a new budget.
 		check();
-		const verified = await openEditablePackage(
-			bytes,
-			{ ...limits, maxInputBytes: maxOutput, maxRuntimeMs: Math.max(1, deadline - Date.now()) },
-			check,
-		);
-		for (const path of dirty.keys())
-			if (!path.endsWith('.rels')) await visioXml(verified.pkg, path, 'PageContents');
+		if (
+			limits.maxXmlDepth <= DEFAULT_XML_LIMITS.maxDepth &&
+			limits.maxXmlNodes <= DEFAULT_XML_LIMITS.maxNodes &&
+			verifyPageRewrite(bytes, parts, pagePaths, dirty, limits, check)
+		) {
+			if (metadataXmlNodes + nodes > limits.maxTotalXmlNodes)
+				fail('LIMIT_XML_TOTAL', 'Edited XML node total exceeds limit.');
+		} else {
+			// Re-admit structural edits within the remaining transaction time.
+			const verified = await openEditablePackage(
+				bytes,
+				{ ...limits, maxInputBytes: maxOutput, maxRuntimeMs: Math.max(1, deadline - Date.now()) },
+				check,
+			);
+			for (const path of dirty.keys())
+				if (!path.endsWith('.rels')) await visioXml(verified.pkg, path, 'PageContents');
+		}
 		check();
 	}
 	return {

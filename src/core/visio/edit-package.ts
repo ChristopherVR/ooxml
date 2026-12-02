@@ -1,6 +1,7 @@
 import { OFFICE_ZIP_DATE } from '../opc/reproducible';
 import { writeZipIncrementalSync, type ZipArchiveIndex } from '../opc/zip-archive';
 import { COMPRESSED_MEDIA, tryIndexZipArchive } from '../opc/zip-save';
+import { inspectZipHeaders } from '../opc/zip-headers';
 import JSZip from 'jszip';
 import { elements } from '../xml/index';
 import { VisioPackage } from './package';
@@ -30,6 +31,30 @@ const editableArchiveBases = new WeakMap<
 	ReadonlyMap<string, Uint8Array>,
 	EditableArchiveBase | null
 >();
+
+/**
+ * Recheck the emitted headers for a rewrite of known page XML. The input's metadata and other
+ * payloads already passed admission, and the page writer inspected each replacement's XML.
+ * A structural edit or an unsupported source archive still needs the full post-save check.
+ */
+export function verifyPageRewrite(
+	bytes: Uint8Array,
+	parts: ReadonlyMap<string, Uint8Array>,
+	pages: ReadonlySet<string>,
+	dirty: ReadonlyMap<string, Element>,
+	limits: VisioPackageLimits,
+	check: () => void,
+): boolean {
+	const original = editableArchiveBases.get(parts)?.originalParts;
+	if (!original || original.size !== parts.size) return false;
+	for (const path of dirty.keys()) if (!pages.has(path)) return false;
+	for (const [path, data] of parts) {
+		check();
+		if (!original.has(path) || (!dirty.has(path) && original.get(path) !== data)) return false;
+	}
+	inspectZipHeaders(bytes, limits, fail, check);
+	return true;
+}
 
 export async function openEditablePackage(
 	bytes: Uint8Array,

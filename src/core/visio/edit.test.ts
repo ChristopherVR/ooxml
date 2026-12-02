@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { editVsdx } from './edit';
+import { VisioPackage } from './package';
 import { parseVsdx } from './parser';
 import { fixture, shape, cell } from './test-fixtures';
 const command = (text = 'New & <text> 😀') => ({
@@ -27,6 +28,26 @@ describe('experimental VSDX text editing', () => {
 		const after = await parseVsdx(result.bytes);
 		expect(after.pages[0]?.shapes[0]?.text.plainText).toBe(command().text);
 		expect(after.pages[0]?.shapes[0]?.width).toBe(before.pages[0]?.shapes[0]?.width);
+	});
+	it('verifies a page-only rewrite without opening its ZIP a second time', async () => {
+		const original = await input();
+		const open = vi.spyOn(VisioPackage, 'open');
+		let result;
+		try {
+			result = await editVsdx(original, [command()]);
+			expect(open).toHaveBeenCalledTimes(1);
+		} finally {
+			open.mockRestore();
+		}
+		const after = await parseVsdx(result.bytes);
+		expect(after.pages[0]?.shapes[0]?.text.plainText).toBe(command().text);
+	});
+	it('still checks the resulting ZIP compression ratio for a page-only rewrite', async () => {
+		await expect(
+			editVsdx(await input(), [command('x'.repeat(40_000))], {
+				limits: { maxCompressionRatio: 32 },
+			}),
+		).rejects.toMatchObject({ code: 'LIMIT_RATIO' });
 	});
 	it('preserves the whole archive for no commands and equal text', async () => {
 		const original = await input();
