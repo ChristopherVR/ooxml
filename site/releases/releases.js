@@ -215,3 +215,25 @@ for (const figure of document.querySelectorAll('figure.code, .install-command'))
 		}, 1600);
 	});
 }
+
+// Package area filter on the combined changelog hub (releases/index.html).
+const filterButtons = [...document.querySelectorAll('[data-changelog-filter]')];
+if (filterButtons.length) {
+	const days = [...document.querySelectorAll('[data-changelog-day]')];
+	for (const button of filterButtons) {
+		button.addEventListener('click', () => {
+			const area = button.dataset.changelogFilter;
+			for (const b of filterButtons) b.setAttribute('aria-pressed', String(b === button));
+			for (const day of days) {
+				let visible = 0;
+				for (const block of day.querySelectorAll('details.changes')) {
+					const show = area === 'all' || block.dataset.area === area;
+					block.hidden = !show;
+					if (show) visible++;
+				}
+				day.hidden =
+					visible === 0 && (area !== 'all' || !day.querySelector('.changelog-post-link'));
+			}
+		});
+	}
+}

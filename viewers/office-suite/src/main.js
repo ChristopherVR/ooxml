@@ -51,6 +51,7 @@ const sessions = new SuiteSessions(store, $('editors'), renderTabs, async (comma
 		else if (command === 'openMergedDocument' || command === 'openEmbeddedDocument') {
 			const doc = await store.create(detail.fileName, detail.bytes);
 			await open(doc.id, undefined, { focus: true });
+			void refresh();
 		} else await create((await store.get(id)).kind);
 	} catch (error) {
 		notify(error);
@@ -71,6 +72,10 @@ const cloud = mountOneDrive({
 });
 sessions.remote = cloud;
 function chooseOpen() {
+	if (!cloud.configured()) {
+		$('file-input').click();
+		return;
+	}
 	const content = document.createElement('div');
 	content.className = 'cloud-recovery-actions';
 	for (const [label, action] of [
@@ -127,10 +132,11 @@ function chooseBlank() {
 }
 let applyShell = () => {};
 let renderDocumentBar = () => {};
+let lastTabsHtml = '';
 function renderTabs() {
-	document.body.dataset.view = view;
+	if (document.body.dataset.view !== view) document.body.dataset.view = view;
 	$('tabs').hidden = !teamsTabOpen && !chatTabOpen && !sessions.sessions.size;
-	$('tabs').innerHTML =
+	const tabsHtml =
 		(chatTabOpen
 			? `<button role="tab" id="tab-chat" aria-selected="${view === 'chat'}" data-chat>${icon('spark')}Chat</button>`
 			: '') +
@@ -144,11 +150,15 @@ function renderTabs() {
 					`<span class="file-tab" draggable="true" data-tab="${s.doc.id}" title="Drag to reorder, or onto a chat to attach it"><button role="tab" id="tab-${s.doc.id}" aria-selected="${s.doc.id === active && view === 'editor'}" data-open="${s.doc.id}">${badge(s.doc.kind)}<span class="tab-name">${escape(s.doc.name)}</span>${sessions.isDirty(s.doc.id) ? ' •' : ''}</button><button data-close="${s.doc.id}" aria-label="Close ${escape(s.doc.name)}">×</button></span>`,
 			)
 			.join('');
-	// The tabs sit beside their close buttons, which a tablist may not contain, so the list owns them.
-	$('tabs-list').setAttribute(
-		'aria-owns',
-		[...$('tabs').querySelectorAll('[role=tab]')].map((tab) => tab.id).join(' '),
-	);
+	if (tabsHtml !== lastTabsHtml) {
+		lastTabsHtml = tabsHtml;
+		$('tabs').innerHTML = tabsHtml;
+		// The tabs sit beside their close buttons, which a tablist may not contain, so the list owns them.
+		$('tabs-list').setAttribute(
+			'aria-owns',
+			[...$('tabs').querySelectorAll('[role=tab]')].map((tab) => tab.id).join(' '),
+		);
+	}
 	const activeSession = sessions.sessions.get(active);
 	const activeDoc = activeSession?.doc;
 	$('save').disabled = !activeSession || activeSession.cloudReadOnly;
@@ -180,17 +190,17 @@ function renderTabs() {
 				: product
 					? `OOXML ${apps.find((a) => a.id === product)?.name ?? 'Teams'}`
 					: 'OOXML Office';
-	for (const button of $('rail').querySelectorAll('button'))
-		button.setAttribute(
-			'aria-current',
-			String(
-				(button.dataset.view === view && (view !== 'home' || !filter)) ||
-					(view === 'home' &&
-						!!filter &&
-						(button.dataset.app === filter || button.dataset.library === filter)) ||
-					(view === 'editor' && button.dataset.app === sessions.sessions.get(active)?.doc.kind),
-			),
+	for (const button of $('rail').querySelectorAll('button')) {
+		const current = String(
+			(button.dataset.view === view && (view !== 'home' || !filter)) ||
+				(view === 'home' &&
+					!!filter &&
+					(button.dataset.app === filter || button.dataset.library === filter)) ||
+				(view === 'editor' && button.dataset.app === sessions.sessions.get(active)?.doc.kind),
 		);
+		if (button.getAttribute('aria-current') !== current)
+			button.setAttribute('aria-current', current);
+	}
 	renderDocumentBar();
 	applyShell();
 }
@@ -203,14 +213,18 @@ function renderTabs() {
  */
 async function open(id, origin, { focus = false } = {}) {
 	if (origin) origins.set(id, origin);
-	const doc = await store.get(id);
+	const existing = sessions.sessions.get(id);
 	active = id;
 	view = 'editor';
 	renderTabs();
-	notify(`Opening ${doc.name}...`);
-	await sessions.open(doc);
-	renderTabs();
-	await refresh();
+	const doc = existing?.doc ?? (await store.get(id));
+	if (!existing) {
+		notify(`Opening ${doc.name}...`);
+		await sessions.open(doc);
+		renderTabs();
+	} else {
+		await existing.ready;
+	}
 	notify(
 		doc.cloud
 			? doc.cloud.pending
@@ -267,18 +281,22 @@ function goHome() {
 	renderFiles();
 	history.replaceState(null, '', '#/');
 }
+let assistantLoading;
 async function showAssistant(show = true) {
 	if (!assistant) {
-		const { mountAssistant } = await import('./assistant.js');
-		assistant = mountAssistant({
-			deps: aiDeps,
-			getActive: () => (view === 'editor' ? active : null),
-			openChat: (id) =>
-				task(async () => {
-					await showAssistant(false);
-					await showChat(id ?? undefined);
-				}),
+		assistantLoading ??= import('./assistant.js').then(({ mountAssistant }) => {
+			assistant = mountAssistant({
+				deps: aiDeps,
+				getActive: () => (view === 'editor' ? active : null),
+				openChat: (id) =>
+					task(async () => {
+						await showAssistant(false);
+						await showChat(id ?? undefined);
+					}),
+			});
+			return assistant;
 		});
+		await assistantLoading;
 	}
 	$('ai-close').onclick = () => task(() => showAssistant(false));
 	$('assistant').hidden = !show;
@@ -304,6 +322,7 @@ async function create(kind) {
 	const name = `${blankNames[kind]} ${files.filter((d) => d.kind === kind).length + 1}.${kind}`;
 	const doc = await store.create(name, await blankDocument(kind));
 	await open(doc.id, undefined, { focus: true });
+	void refresh();
 }
 /**
  * Opens the sample the address names (`?sample=<id>`, from the gallery at samples/): an earlier
@@ -320,12 +339,14 @@ async function openSample() {
 		if (!link.id) throw new Error('That sample is not available.');
 		notify('Opening the sample...');
 		const sample = await samples.findSample(link.id, { base: suiteBase });
+		const existing = await samples.untouchedCopy(files, sample);
 		const doc =
-			(await samples.untouchedCopy(files, sample)) ??
+			existing ??
 			(await store.create(sample.name, await samples.downloadSample(sample), {
 				sourceUrl: sample.url,
 			}));
 		await open(doc.id, undefined, { focus: true });
+		if (!existing) void refresh();
 		// The Word samples are designed pages (a cover, columns, text boxes): show them as pages.
 		if (doc.kind === 'docx')
 			sessions.sessions
@@ -352,6 +373,7 @@ async function importFiles(items) {
 		const doc = await store.create(file.name, new Uint8Array(await file.arrayBuffer()));
 		await open(doc.id, undefined, { focus: true });
 	}
+	if (items.length) void refresh();
 }
 async function embeddings() {
 	const doc = await sessions.save(active);
@@ -428,7 +450,7 @@ async function share(id = active) {
 }
 
 $('rail').innerHTML =
-	`<span class="nav-caption">Workspace</span><button class="ai-only" data-chat data-view="chat">${icon('spark')}<span>Chat</span></button><button data-home data-view="home" aria-current="true">${icon('home')}<span>Home</span></button><button data-cloud data-view="cloud">${icon('folder')}<span>${escape(cloud.label)}</span></button><button data-library="files">${icon('folder')}<span>My files</span></button><button data-library="favourites">${icon('star')}<span>Favourites</span></button><span class="nav-caption">Apps</span><button data-teams data-view="teams">${badge('teams')}<span>Teams</span>${tag(teamsApp.tag)}</button>` +
+	`<span class="nav-caption">Workspace</span><button class="ai-only" data-chat data-view="chat">${icon('spark')}<span>Chat</span></button><button data-home data-view="home" aria-current="true">${icon('home')}<span>Home</span></button><button data-cloud data-view="cloud"${cloud.configured() ? '' : ' hidden'}>${icon('folder')}<span>${escape(cloud.label)}</span></button><button data-library="files">${icon('folder')}<span>My files</span></button><button data-library="favourites">${icon('star')}<span>Favourites</span></button><span class="nav-caption">Apps</span><button data-teams data-view="teams">${badge('teams')}<span>Teams</span>${tag(teamsApp.tag)}</button>` +
 	apps
 		.map(
 			(a) =>
@@ -551,7 +573,10 @@ $('rename').onclick = () =>
 		choose('Rename file', content);
 	});
 $('dialog-close').onclick = () => $('dialog').close();
-$('assistant-toggle').onclick = () => task(() => showAssistant($('assistant').hidden));
+$('assistant-toggle').onclick = (event) => {
+	event.stopPropagation();
+	task(() => showAssistant($('assistant').hidden));
+};
 $('ask-ai').onclick = () => task(() => showAssistant(true));
 $('home-ask').onsubmit = (event) => {
 	event.preventDefault();
@@ -649,8 +674,7 @@ window.addEventListener('hashchange', () =>
 		else if (location.hash === '#/teams' || (product === 'teams' && !location.hash))
 			await showTeams();
 		else if (joinRoute()) await showChat(undefined, joinRoute());
-		else if (assistantEnabled() && (chatRoute() || (!product && !location.hash)))
-			await showChat(chatRoute()?.[1]);
+		else if (assistantEnabled() && chatRoute()) await showChat(chatRoute()?.[1]);
 		else goHome();
 	}),
 );
@@ -674,36 +698,55 @@ $('tabs').addEventListener('keydown', (event) => {
 task(async () => {
 	// Earlier versions could keep AI keys in local storage, which every page of a shared origin reads.
 	forgetRememberedKeys();
+	const hasSample = new URLSearchParams(location.search).has('sample');
+	const id = localDocumentId(location.href);
+	const attachmentId = localAttachmentId(location.href);
+	const wantsTeams = location.hash === '#/teams' || (product === 'teams' && !location.hash);
+	const joinId = joinRoute();
+	const chatMatch = chatRoute();
 	try {
-		await refresh();
+		// Load library and AI policy in parallel before the first paint so the header controls and
+		// initial route are settled without flashing Home or shifting the toolbar.
+		await Promise.all([refresh(), loadPolicy()]);
+		document.body.dataset.ai = assistantEnabled() ? 'on' : 'off';
+		if (hasSample || id) {
+			view = 'editor';
+			renderTabs();
+		} else if (wantsTeams) {
+			teamsTabOpen = true;
+			view = 'teams';
+			renderTabs();
+		} else if (assistantEnabled() && (joinId || chatMatch)) {
+			chatTabOpen = true;
+			view = 'chat';
+			renderTabs();
+		}
 	} finally {
 		delete document.documentElement.dataset.boot;
-		// The home rises into place once; after that, switching back to it is instant (styles.css).
-		document.body.classList.add('entering');
-		setTimeout(() => document.body.classList.remove('entering'), 1200);
+		if (view === 'home') {
+			// The home rises into place once; after that, switching back to it is instant (styles.css).
+			document.body.classList.add('entering');
+			setTimeout(() => document.body.classList.remove('entering'), 1200);
+		}
 	}
-	// The assistant is off unless the deployment configures it (ai/policy.js).
-	await loadPolicy();
-	document.body.dataset.ai = assistantEnabled() ? 'on' : 'off';
-	const id = localDocumentId(location.href);
 	// A sample link from the gallery wins over the route: it is what the visitor asked for. One
 	// that cannot be opened falls through to the route, as if the link had not named a sample.
-	if (new URLSearchParams(location.search).has('sample') && (await openSample())) return;
+	if (hasSample && (await openSample())) return;
 	if (id) await open(id);
-	else if (localAttachmentId(location.href)) await showAttachment(localAttachmentId(location.href));
-	else if (location.hash === '#/teams' || (product === 'teams' && !location.hash))
-		await showTeams();
-	else if (joinRoute()) await showChat(undefined, joinRoute());
-	// With the assistant on, the suite opens on chat; a product's own app opens on its files.
-	else if (assistantEnabled() && (chatRoute() || (!product && !location.hash)))
-		await showChat(chatRoute()?.[1]);
-	else if (chatRoute()) goHome();
+	else if (attachmentId) await showAttachment(attachmentId);
+	else if (wantsTeams) await showTeams();
+	else if (joinId) await showChat(undefined, joinId);
+	else if (assistantEnabled() && chatMatch) await showChat(chatMatch[1]);
+	else if (chatMatch) goHome();
 });
 
 for (const eventName of ['pointerover', 'focusin'])
 	document.addEventListener(eventName, (event) => {
-		const target = event.target.closest('[data-create], [data-app]');
-		if (target) void preloadEditor(target.dataset.create ?? target.dataset.app)?.catch(() => {});
+		const target = event.target.closest('[data-create], [data-app], [data-kind]');
+		if (target)
+			void preloadEditor(target.dataset.create ?? target.dataset.app ?? target.dataset.kind)?.catch(
+				() => {},
+			);
 	});
 
 mountProduct();

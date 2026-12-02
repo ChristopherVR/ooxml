@@ -213,9 +213,7 @@ try {
 	await visitor.goto(base + '/');
 	await visitor.locator('#start-screen [data-start=office]').click();
 	await expect(visitor.locator('#start-screen')).not.toBeVisible();
-	// The suite opens on chat; its rail leads to the file home.
-	await expect(visitor.locator('#chat-input')).toBeVisible();
-	await visitor.locator('#rail [data-home]').click();
+	// The suite opens on its file home.
 	await visitor.locator('[data-create=docx]').click();
 	await expect(visitor.locator('docx-editor')).toBeVisible();
 	await visitor.reload();

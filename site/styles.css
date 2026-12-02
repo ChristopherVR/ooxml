@@ -22,7 +22,6 @@
 	font-size: 13px;
 	line-height: 1.5;
 	font-synthesis: none;
-	text-rendering: optimizeLegibility;
 	-webkit-font-smoothing: antialiased;
 	color: var(--text);
 	background: var(--canvas);
@@ -113,13 +112,13 @@ body {
 }
 
 /* Controls */
-button:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)),
-input:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)),
-textarea:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)) {
+button:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)),
+input:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)),
+textarea:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 	font: inherit;
 	letter-spacing: inherit;
 }
-button:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)) {
+button:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 	cursor: pointer;
 	border: 1px solid transparent;
 	border-radius: var(--radius);
@@ -136,51 +135,39 @@ button:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)) {
 		color var(--fast) var(--ease),
 		transform var(--fast) var(--ease);
 }
-button:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)):hover {
+button:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)):hover {
 	background: var(--hover);
 }
 @media (prefers-reduced-motion: no-preference) {
-	button:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)):active {
+	button:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)):active {
 		transform: scale(0.985);
 		transition-duration: var(--press);
 	}
 }
-@media (prefers-reduced-motion: no-preference) {
-	button:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)):active {
-		transform: scale(0.985);
-		transition-duration: var(--press);
-	}
-}
-@media (prefers-reduced-motion: no-preference) {
-	button:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)):active {
-		transform: scale(0.985);
-		transition-duration: var(--press);
-	}
-}
-button:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)):focus-visible,
+button:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)):focus-visible,
 a:focus-visible,
 summary:focus-visible {
 	outline: 2px solid var(--blue);
 	outline-offset: 1px;
 }
-button:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)):disabled {
+button:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)):disabled {
 	opacity: 0.45;
 	cursor: default;
 }
-input:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)),
-textarea:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)) {
+input:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)),
+textarea:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 	border: 1px solid var(--line-strong);
 	border-radius: var(--radius);
 	padding: 8px 10px;
 	background: var(--surface);
 	color: var(--text);
 }
-input:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *))::placeholder,
-textarea:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *))::placeholder {
+input:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *))::placeholder,
+textarea:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *))::placeholder {
 	color: var(--faint);
 }
-input:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)):focus,
-textarea:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)):focus {
+input:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)):focus,
+textarea:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)):focus {
 	outline: 2px solid var(--blue);
 	outline-offset: -1px;
 	border-color: var(--blue);
@@ -258,31 +245,31 @@ textarea:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)):focus {
 }
 
 /* Type */
-h1:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)),
-h2:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)),
-h3:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)) {
+h1:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)),
+h2:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)),
+h3:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 	font-family: var(--font-display);
 	font-weight: 600;
 	letter-spacing: -0.01em;
 	color: var(--ink-strong);
 	margin: 0;
 }
-h1:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)) {
+h1:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 	font-size: 30px;
 	line-height: 1.1;
 	letter-spacing: -0.02em;
 }
-h2:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)) {
+h2:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 	font-size: 17px;
 	line-height: 1.25;
 	margin-bottom: 12px;
 }
-h3:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)) {
+h3:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 	font-size: 15px;
 	line-height: 1.3;
 	margin-bottom: 6px;
 }
-p:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)) {
+p:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 	line-height: 1.55;
 	max-width: 62ch;
 }
@@ -904,6 +891,14 @@ body[data-layout='office'] #actions-more {
 	min-height: 0;
 	background: var(--surface);
 	color: var(--text);
+	contain: layout style;
+}
+.document-loading {
+	display: grid;
+	place-items: center;
+	height: 100%;
+	color: var(--muted);
+	font-size: 13px;
 }
 /* The browser's own Print never prints the assistant's suggestions before they are applied. */
 @media print {

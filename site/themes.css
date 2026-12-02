@@ -52,12 +52,12 @@
 }
 
 /* Appearance settings */
-fieldset:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)) {
+fieldset:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 	border: 0;
 	margin: 0 0 18px;
 	padding: 0;
 }
-legend:where(:not(.pptxv *, [class*='pptxv-'], [class*='pptxv-'] *)) {
+legend:where(:not(.document-host *, [class^='pptxv-'], [class^='pptxv-'] *)) {
 	font-weight: 600;
 	margin: 0 0 12px;
 	padding: 0;

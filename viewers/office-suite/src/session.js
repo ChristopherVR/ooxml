@@ -25,6 +25,11 @@ export class SuiteSessions {
 		node.className = 'document-host';
 		node.setAttribute('aria-label', doc.name);
 		Object.assign(node, displayLanguage());
+		const loader = document.createElement('div');
+		loader.className = 'document-loading';
+		loader.setAttribute('role', 'status');
+		loader.textContent = `Opening ${doc.name}…`;
+		node.append(loader);
 		this.host.append(node);
 		const session = { doc, node, version: 0, saved: 0, loading: true, pending: Promise.resolve() };
 		this.sessions.set(doc.id, session);
@@ -33,8 +38,9 @@ export class SuiteSessions {
 			doc,
 			() => {
 				if (!session.loading) {
+					const wasClean = session.version === session.saved;
 					session.version++;
-					this.update();
+					if (wasClean) this.update();
 				}
 			},
 			(command, detail) => this.command(command, doc.id, detail),
@@ -44,6 +50,7 @@ export class SuiteSessions {
 			},
 		)
 			.then(async (editor) => {
+				loader.remove();
 				session.editor = editor;
 				session.cloudReadOnly = await this.readOnly(doc);
 				editor.setCloudReadOnly?.(session.cloudReadOnly);

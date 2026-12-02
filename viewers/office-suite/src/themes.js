@@ -76,6 +76,8 @@ export function mountThemes() {
 	requestAnimationFrame(() => {
 		if (!settings().reduceMotion) document.documentElement.classList.add('theme-anim');
 	});
-	$('theme-picker').onclick = () =>
+	$('theme-picker').onclick = (event) => {
+		event.stopPropagation();
 		void import('./settings-dialog.js').then(({ openSettings }) => openSettings()).catch(notify);
+	};
 }

@@ -144,7 +144,7 @@ export async function checkHostSignIn({ browser, base, fixtures }) {
 	}
 }
 
-/** Without any host options the view keeps the honest "not connected" message. */
+/** Without any host options the OneDrive entry points stay hidden. */
 export async function checkUnconnected({ browser, base }) {
 	const context = await browser.newContext({ serviceWorkers: 'block' });
 	await context.addInitScript(() => {
@@ -153,11 +153,9 @@ export async function checkUnconnected({ browser, base }) {
 	const page = await context.newPage();
 	try {
 		await page.goto(`${base}/#/`);
-		await page.locator('#rail [data-cloud]').click();
-		await expect(page.locator('#onedrive-open-form')).toContainText(
-			'Microsoft sign-in has not been connected by your host',
-		);
-		console.log('Unconnected host: honest message, no browser');
+		await expect(page.locator('#rail [data-cloud]')).toBeHidden();
+		await expect(page.locator('#open-onedrive')).toBeHidden();
+		console.log('Unconnected host: OneDrive controls hidden');
 	} finally {
 		await context.close();
 	}

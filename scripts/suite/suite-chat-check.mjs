@@ -52,6 +52,8 @@ try {
 	const page = await context.newPage();
 	watch(page);
 	await page.goto(base);
+	await page.locator('[data-create="docx"]').waitFor();
+	await page.locator('#rail [data-chat]').click();
 	await page.locator('#chat-input').waitFor();
 
 	// Upload from the Attach menu: an Office file joins the library, a text file becomes a note.

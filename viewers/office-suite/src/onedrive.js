@@ -198,6 +198,7 @@ export function mountOneDrive({ store, sessions, open, refresh, showView, isActi
 		await browser.show();
 	};
 	cloud.hasBrowser = Boolean(browser);
+	$('open-onedrive').hidden = !cloud.configured();
 	$('open-onedrive').textContent = message(browser ? 'Browse OneDrive' : 'Open from OneDrive');
 	$('open-onedrive').onclick = () => void task(cloud.showFiles);
 	openLaunchLink(options, cloud, message);

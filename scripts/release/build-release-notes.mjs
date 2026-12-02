@@ -51,6 +51,7 @@ import {
 import { LANGUAGE_NAMES, highlight } from './release-highlight.mjs';
 import { mediaResolver } from './release-media.mjs';
 import { renderReleaseIndex, renderShowcase } from './release-showcase.mjs';
+import { writeCombinedChangelogPage } from './build-changelog-page.mjs';
 import {
 	escapeHtml,
 	parseBlocks,
@@ -488,6 +489,7 @@ export function writeReleasePages(out, { root = ROOT } = {}) {
 	// The template is source, not a page (build-pages.mjs copies the whole of site/).
 	rmSync(join(out, 'releases', basename(TEMPLATE)), { force: true });
 	const names = [];
+	const posts = [];
 	for (const file of existsSync(dir) ? readdirSync(dir) : []) {
 		if (extname(file) !== '.md') continue;
 		const name = basename(file, '.md');
@@ -510,6 +512,14 @@ export function writeReleasePages(out, { root = ROOT } = {}) {
 			});
 		};
 		const post = `${POSTS_DIR}/${file}`;
+		const postSource = readFileSync(join(root, post), 'utf8');
+		const headingMatch = /^#\s+(.+)$/m.exec(postSource);
+		const dateMatch = /\*\*Published:\*\*\s*([^|\n]+)/.exec(postSource);
+		posts.push({
+			name,
+			title: headingMatch ? plainText(headingMatch[1].trim()) : `OOXML ${name}`,
+			date: dateMatch ? plainText(dateMatch[1].trim()) : '',
+		});
 		writeFileSync(
 			join(target, 'index.html'),
 			render(post, hasGuide ? { source: guide, href: 'migration.html' } : undefined, showcase),
@@ -522,6 +532,8 @@ export function writeReleasePages(out, { root = ROOT } = {}) {
 		}
 		names.push(name);
 	}
+	posts.sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }));
+	writeCombinedChangelogPage(out, { root, template, tile, posts });
 	return names;
 }
 

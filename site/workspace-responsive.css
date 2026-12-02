@@ -80,9 +80,6 @@
 		font-size: 8.5px;
 		text-align: center;
 	}
-	.app-rail [data-sites] {
-		display: none;
-	}
 	.app-rail button[aria-current='true']:before {
 		top: 10px;
 		bottom: 10px;

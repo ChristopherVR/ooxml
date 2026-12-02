@@ -78,21 +78,29 @@ export function mountDocumentBar({ sessions, active }) {
 	};
 
 	let shownTitle = '';
+	let shownSimple;
+	let shownFocused;
 	function render() {
 		const simple = settings().layout === 'simple';
-		document.body.dataset.layout = simple ? 'simple' : 'office';
-		applyWorkspaceLook(document.documentElement, settings().layout);
-		$('layout-toggle').innerHTML = simple
-			? `${icon('ribbon')}<span>Show ribbon</span>`
-			: `${icon('page')}<span>Simple view</span>`;
-		$('layout-toggle').title = simple
-			? "Show each app's ribbon"
-			: 'Hide the ribbon and keep a short command bar';
+		if (simple !== shownSimple) {
+			shownSimple = simple;
+			document.body.dataset.layout = simple ? 'simple' : 'office';
+			applyWorkspaceLook(document.documentElement, settings().layout);
+			$('layout-toggle').innerHTML = simple
+				? `${icon('ribbon')}<span>Show ribbon</span>`
+				: `${icon('page')}<span>Simple view</span>`;
+			$('layout-toggle').title = simple
+				? "Show each app's ribbon"
+				: 'Hide the ribbon and keep a short command bar';
+		}
 		const focused = document.body.dataset.focus === 'true';
-		focus.innerHTML = icon(focused ? 'collapse' : 'expand');
-		focus.setAttribute('aria-pressed', String(focused));
-		focus.setAttribute('aria-label', 'Focus on the document');
-		focus.title = focused ? 'Show the workspace again' : 'Focus on the document';
+		if (focused !== shownFocused) {
+			shownFocused = focused;
+			focus.innerHTML = icon(focused ? 'collapse' : 'expand');
+			focus.setAttribute('aria-pressed', String(focused));
+			focus.setAttribute('aria-label', 'Focus on the document');
+			focus.title = focused ? 'Show the workspace again' : 'Focus on the document';
+		}
 		const session = sessions.sessions.get(active());
 		if (!simple || !session) return;
 		const [stem, extension] = splitFileName(session.doc.name);

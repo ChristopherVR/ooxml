@@ -16,11 +16,18 @@ export function mountShell(state) {
 	const toggle = $('chrome-toggle');
 	toggle.innerHTML = icon('chevron');
 	$('actions-more').innerHTML = icon('more');
+	let lastHeight = -1;
 	const measure = () => {
 		const viewport = window.visualViewport;
 		const height = Math.round(viewport?.height ?? window.innerHeight);
-		document.documentElement.style.setProperty('--app-h', `${height}px`);
+		if (height !== lastHeight) {
+			lastHeight = height;
+			document.documentElement.style.setProperty('--app-h', `${height}px`);
+		}
 		return { width: Math.round(viewport?.width ?? window.innerWidth), height };
+	};
+	const setData = (node, key, value) => {
+		if (node.dataset[key] !== value) node.dataset[key] = value;
 	};
 	const apply = () => {
 		const layout = shellLayout({
@@ -31,17 +38,22 @@ export function mountShell(state) {
 		});
 		if (!layout.drawer) drawerOpen = false;
 		// The grid button opens the app launcher popover, or the rail drawer when the rail is one.
-		if (layout.drawer) launcher.removeAttribute('popovertarget');
-		else if (launcherTarget) launcher.setAttribute('popovertarget', launcherTarget);
+		if (layout.drawer) {
+			if (launcher.hasAttribute('popovertarget')) launcher.removeAttribute('popovertarget');
+		} else if (launcherTarget && launcher.getAttribute('popovertarget') !== launcherTarget) {
+			launcher.setAttribute('popovertarget', launcherTarget);
+		}
 		const body = document.body;
-		body.dataset.narrow = String(layout.narrow);
-		body.dataset.drawer = String(layout.drawer);
-		body.dataset.drawerOpen = String(drawerOpen);
+		setData(body, 'narrow', String(layout.narrow));
+		setData(body, 'drawer', String(layout.drawer));
+		setData(body, 'drawerOpen', String(drawerOpen));
 		if (layout.drawer) launcher.setAttribute('aria-expanded', String(drawerOpen));
-		body.dataset.hideTabs = String(layout.hideTabs);
-		body.dataset.collapsible = String(layout.collapsible);
-		body.dataset.chrome = layout.collapsed ? 'collapsed' : 'full';
-		toggle.setAttribute('aria-expanded', String(!layout.collapsed));
+		setData(body, 'hideTabs', String(layout.hideTabs));
+		setData(body, 'collapsible', String(layout.collapsible));
+		setData(body, 'chrome', layout.collapsed ? 'collapsed' : 'full');
+		const toggleExpanded = String(!layout.collapsed);
+		if (toggle.getAttribute('aria-expanded') !== toggleExpanded)
+			toggle.setAttribute('aria-expanded', toggleExpanded);
 	};
 	const setDrawer = (open, restoreFocus) => {
 		drawerOpen = open;

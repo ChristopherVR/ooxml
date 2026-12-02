@@ -21,10 +21,8 @@ page.on('console', (message) => {
 });
 const base = process.env.SUITE_URL ?? 'http://localhost:8128';
 try {
-	// The suite opens on chat; the file home is one route away.
+	// The suite opens on its file home; Chat is one rail click or route away.
 	await page.goto(base);
-	await page.locator('#chat-input').waitFor();
-	await page.goto(`${base}/#/`);
 	await page.locator('[data-create="docx"]').waitFor();
 	await page.screenshot({ path: join(process.env.TEMP ?? root, 'ooxml-suite-home.png') });
 	console.log('Home loaded');
