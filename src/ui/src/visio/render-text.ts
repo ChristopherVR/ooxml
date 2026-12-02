@@ -28,11 +28,15 @@ function appendRuns(row: SVGElement, runs: readonly VisioTextRun[], text: VisioT
 			span.setAttribute('fill-opacity', String(run.opacity ?? text.opacity ?? 1));
 			if (run.bold) span.setAttribute('font-weight', 'bold');
 			if (run.italic) span.setAttribute('font-style', 'italic');
-			const decorations = [
-				run.underline ? 'underline' : '',
-				run.strikethrough ? 'line-through' : '',
-			].filter(Boolean);
-			if (decorations.length) span.setAttribute('text-decoration', decorations.join(' '));
+			if (run.underline || run.strikethrough)
+				span.setAttribute(
+					'text-decoration',
+					run.underline
+						? run.strikethrough
+							? 'underline line-through'
+							: 'underline'
+						: 'line-through',
+				);
 			row.append(span);
 		}
 	}
@@ -104,44 +108,47 @@ export function renderText(
 			rectangle.setAttribute('fill-opacity', String(text.backgroundOpacity ?? 1));
 			backgrounds.append(rectangle);
 		}
-		const row = svgElement('tspan');
-		row.setAttribute('x', String(line.x));
-		row.setAttribute('y', String(y + line.y));
-		row.setAttribute('direction', line.direction);
-		row.setAttribute('unicode-bidi', 'plaintext');
-		const right = line.align === 'right';
-		row.setAttribute(
-			'text-anchor',
-			line.align === 'center' ? 'middle' : right === (line.direction === 'rtl') ? 'start' : 'end',
-		);
-		if (line.align === 'justify' && !line.last) {
-			const spaces = line.runs.reduce(
-				(count, run) => count + (run.text.match(/\s/gu)?.length ?? 0),
-				0,
-			);
-			if (spaces)
-				row.setAttribute(
-					'word-spacing',
-					String(Math.max(0, (line.availableWidth - line.width) / spaces)),
-				);
-		}
-		if (line.align === 'distributed') {
-			row.setAttribute('textLength', String(line.availableWidth));
-			row.setAttribute('lengthAdjust', 'spacing');
-		}
 		const tabbed = layoutTabbedLine(line);
-		if (tabbed) row.remove();
-		else appendRuns(row, line.runs, text);
-		for (const part of tabbed ?? []) {
-			const segment = svgElement('tspan');
-			segment.setAttribute('x', String(part.x));
-			segment.setAttribute('y', String(y + line.y));
-			segment.setAttribute('direction', 'ltr');
-			segment.setAttribute('text-anchor', 'start');
-			appendRuns(segment, part.runs, text);
-			node.append(segment);
+		const lineY = String(y + line.y);
+		if (tabbed) {
+			for (const part of tabbed) {
+				const segment = svgElement('tspan');
+				segment.setAttribute('x', String(part.x));
+				segment.setAttribute('y', lineY);
+				segment.setAttribute('direction', 'ltr');
+				segment.setAttribute('text-anchor', 'start');
+				appendRuns(segment, part.runs, text);
+				node.append(segment);
+			}
+		} else {
+			const row = svgElement('tspan');
+			row.setAttribute('x', String(line.x));
+			row.setAttribute('y', lineY);
+			row.setAttribute('direction', line.direction);
+			row.setAttribute('unicode-bidi', 'plaintext');
+			const right = line.align === 'right';
+			row.setAttribute(
+				'text-anchor',
+				line.align === 'center' ? 'middle' : right === (line.direction === 'rtl') ? 'start' : 'end',
+			);
+			if (line.align === 'justify' && !line.last) {
+				const spaces = line.runs.reduce(
+					(count, run) => count + (run.text.match(/\s/gu)?.length ?? 0),
+					0,
+				);
+				if (spaces)
+					row.setAttribute(
+						'word-spacing',
+						String(Math.max(0, (line.availableWidth - line.width) / spaces)),
+					);
+			}
+			if (line.align === 'distributed') {
+				row.setAttribute('textLength', String(line.availableWidth));
+				row.setAttribute('lengthAdjust', 'spacing');
+			}
+			appendRuns(row, line.runs, text);
+			node.append(row);
 		}
-		if (!tabbed) node.append(row);
 		if (line.bullet) {
 			const bullet = svgElement('text');
 			bullet.textContent = line.bullet.text;

@@ -8,8 +8,8 @@ import { selectionKey } from 'ooxml-core/visio/ui';
 
 /**
  * The drawing window: renders the current page, owns its resources, lists compatibility notes
- * and marks the selection (revealing search hits). Page re-renders happen only when the
- * document, page or layer overrides change.
+ * and marks the selection (revealing search hits). An unrelated page update can retain the
+ * current page SVG and its resources.
  */
 export class ViewerCanvas {
 	#document: VisioDocument | null | undefined = null;
@@ -49,6 +49,7 @@ export class ViewerCanvas {
 	/** Release page resources and forget selection and search memory. */
 	dispose(): void {
 		this.#dispose();
+		this.invalidate();
 		this.#dispose = () => {};
 		this.#revealed = undefined;
 		this.#selection = null;
@@ -131,15 +132,19 @@ export class ViewerCanvas {
 	render(state: ViewerState): boolean {
 		const page = state.document?.pages[state.pageIndex];
 		const doc = this.viewport.ownerDocument;
+		const documentChanged = this.#document !== state.document;
+		// A background layer may have changed independently, or need a new foreground page
+		// number in its fields. Reuse the SVG of an unchanged page that draws by itself.
+		const samePaper = page && !page.backgroundPageId && this.#document?.pages[this.#page] === page;
 		const changed =
-			this.#document !== state.document ||
+			(documentChanged && !samePaper) ||
 			this.#page !== state.pageIndex ||
 			this.#layers !== state.layerVisibilityOverrides;
 		const focused = changed ? this.#focusedShape() : null;
+		this.#document = state.document;
 		if (changed) {
 			this.#dispose();
 			this.#dispose = () => {};
-			this.#document = state.document;
 			this.#page = state.pageIndex;
 			this.#layers = state.layerVisibilityOverrides;
 			this.#warnings = [];
@@ -164,6 +169,8 @@ export class ViewerCanvas {
 				this.viewport.replaceChildren(empty);
 				this.#indexRenderedShapes(null, '');
 			}
+		}
+		if (changed || documentChanged) {
 			const notes = compatibilityNotes(state.document?.diagnostics ?? [], this.#warnings);
 			this.notes.replaceChildren(
 				...notes.map((note) => {
