@@ -194,7 +194,8 @@ export function createPrintLayoutController(
 		if (handle) handle.update(result, options);
 		else {
 			handle = renderPrintLayout(result, pictureUrl, options);
-			element.append(handle.element);
+			// Selection and drawing overlays stay mounted when a document is replaced.
+			element.prepend(handle.element);
 		}
 		if (model.pageColor)
 			handle.element.style.setProperty('--dve-page-color', `#${model.pageColor}`);

@@ -46,6 +46,21 @@ describe('createPrintLayoutController', () => {
 		controller.disconnect();
 	});
 
+	it('mounts a reopened document before the existing selection layer', () => {
+		const controller = createPrintLayoutController(document.createElement('div'), () => {});
+		controller.relayoutNow(model());
+		const oldPage = controller.pageElements()[0]!;
+		const overlay = document.createElement('div');
+		controller.element.append(overlay);
+
+		controller.reset();
+		controller.relayoutNow(model());
+
+		expect(controller.element.firstElementChild).toBe(controller.pageElements()[0]?.parentElement);
+		expect(controller.element.lastElementChild).toBe(overlay);
+		expect(controller.element.contains(oldPage)).toBe(false);
+	});
+
 	it('keeps existing page shells while rendering changed pages and removing surplus pages', () => {
 		const controller = createPrintLayoutController(document.createElement('div'), () => {});
 		const original = model();
