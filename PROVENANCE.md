@@ -3271,3 +3271,11 @@ Moved the preset tile generator from `src/ui/src/pptx/render/fill-style.ts` in
 for PowerPoint SVG and PDF export. The viewer keeps its existing exports. The
 wide and dark downward stripes use the tile dimensions and coverage measured
 from the PowerPoint reference for #672.
+
+## Shared PowerPoint paragraph spacing (2026-12-03)
+
+Moved paragraph spacing precedence from `src/ui/src/pptx/render/paragraph-spacing.ts`
+in `ChristopherVR/ooxml` at `416cf282a6` into
+`src/core/pptx/core/utils/paragraph-spacing.ts`. The viewer and PDF exporter
+use the same cascade for paragraph values, authored element edits, and outline
+defaults (#668, #671).

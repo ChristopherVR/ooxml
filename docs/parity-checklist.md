@@ -1789,6 +1789,16 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       fills use repeating DrawingML pattern tiles, and outer shadows with offset and blur draw
       behind the shape (#669, #672). Scaled or skewed outer shadows are reported as omitted.
       Evidence: `pptx/pdf-export/shape-issue-fixtures.test.ts` and the PowerPoint PDFs on the issues.
+- [x] **P2** PowerPoint PDF text export uses run tracking, an 18 pt last-resort size, authored line
+      and paragraph spacing, and hanging indents (#658, #667, #668, #670, #671). It draws the original
+      symbol bullet glyph when the specified font is supplied (#674). Evidence:
+      `pptx/pdf-export/text-issues.test.ts` and the PowerPoint PDFs on the issues.
+
+- [x] **P2** PowerPoint PDF chart export preserves automatic chart-area transparency, axis number
+      formats, supported bar/line/area combination groups and secondary axes, data-label formats
+      and styles, doughnut hole sizes, authored line widths, and scatter coordinates and marker-only
+      mode (#659–#665). Evidence: `pptx/pdf-export/chart-issue-attachments.test.ts` and the
+      PowerPoint PDFs on the issues.
 
 ### Ribbon
 

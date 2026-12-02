@@ -8,7 +8,11 @@
  * @module converter/SvgExporter
  */
 
-import type { ChartPptxElement, PptxElement } from '../core/types/elements';
+import type {
+	ChartPptxElement,
+	PptxElement,
+	PptxElementWithShapeStyle,
+} from '../core/types/elements';
 import { assertWholePresentation } from '../core/core/runtime/slide-selection';
 import { DEFAULT_TEXT_FONT_SIZE } from '../core/constants';
 import type { PptxSlide, PptxData } from '../core/types/presentation';
@@ -45,7 +49,6 @@ import { customGeometryPathsToSvgSubpaths } from '../core/geometry/custom-geomet
 import { getRoundRectRadiusPx, getShapeType } from '../core/geometry/shape-geometry';
 import { getPatternTile } from '../../drawingml/preset-pattern-tile';
 import { svgDropShadowElement } from '../../drawingml/drawing-shadow';
-import type { PptxElementWithShapeStyle } from '../core/types/elements';
 import { EMU_PER_PIXEL } from '../../units/constants';
 import { isXfrmEmuUnchanged } from '../core/utils/xfrm-emu-resolution';
 
