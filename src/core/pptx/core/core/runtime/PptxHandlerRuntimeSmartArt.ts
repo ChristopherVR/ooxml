@@ -191,10 +191,23 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// ── Parse quick style from ppt/diagrams/quickStyles*.xml ─────────
 		const styleRelationshipId = parsedRelationshipIds?.styleRelId ?? '';
 		const quickStyle = await this.parseSmartArtQuickStyle(slidePath, styleRelationshipId);
-		// A resolved drawing and its data must contain a blipFill to contribute a picture. When
-		// the drawing could not be resolved here, let DiagramML try its own relationship reader.
+		// The two readers agree when the drawing comes from the slide and the data names at most
+		// one drawing extension. Let DiagramML resolve the drawing itself in other packages.
+		const drawingTarget =
+			drawingRelationshipId && this.slideRelsMap.get(slidePath)?.get(drawingRelationshipId);
+		const extension = diagramDataPart.text.indexOf('dataModelExt');
+		const sameDrawing =
+			drawingTarget &&
+			this.resolveImagePath(slidePath, drawingTarget) === drawingResolution?.path &&
+			(extension === -1 ||
+				(drawingExtensionRelId === drawingRelationshipId &&
+					extension === diagramDataPart.text.lastIndexOf('dataModelExt')));
+		// The data and drawing must contain a blipFill to contribute a picture.
 		const neutral =
-			!drawingText || drawingText.includes('blipFill') || diagramDataPart.text.includes('blipFill')
+			!sameDrawing ||
+			!drawingText ||
+			drawingText.includes('blipFill') ||
+			diagramDataPart.text.includes('blipFill')
 				? await loadDiagram(slidePath, parsedRelationshipIds ?? {}, {
 						hostRelationships: (path) => this.slideRelsMap.get(path),
 						resolvePath: (base, target) => this.resolveImagePath(base, target),

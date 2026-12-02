@@ -122,7 +122,7 @@ export function createPrintLayoutController(
 	let plainPageContext:
 		| {
 				sections: DocumentModel['sections'];
-				evenAndOddHeaders: DocumentModel['evenAndOddHeaders'];
+				storySettings: readonly (boolean | number | undefined)[];
 				measurer: typeof measurer;
 				mode: ReviewDisplayMode;
 		  }
@@ -160,14 +160,22 @@ export function createPrintLayoutController(
 				(section) =>
 					section.headers || section.footers || section.pageBorders || section.lineNumberSettings,
 			);
+		const section = model.sections?.[0];
+		const storySettings = [
+			model.evenAndOddHeaders,
+			section?.titlePage,
+			section?.pageNumbering?.start,
+			section?.headerDistanceTwips,
+			section?.footerDistanceTwips,
+		];
 		const reusePlainPages =
 			simpleDecorations &&
 			plainPageContext?.measurer === measurer &&
 			plainPageContext.mode === mode &&
 			plainPageContext.sections === model.sections &&
-			plainPageContext.evenAndOddHeaders === model.evenAndOddHeaders;
+			storySettings.every((value, index) => value === plainPageContext?.storySettings[index]);
 		plainPageContext = simpleDecorations
-			? { sections: model.sections, evenAndOddHeaders: model.evenAndOddHeaders, measurer, mode }
+			? { sections: model.sections, storySettings, measurer, mode }
 			: undefined;
 		const options: PrintLayoutOptions = {
 			virtual: pages.length > 10,
