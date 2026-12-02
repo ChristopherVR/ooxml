@@ -567,10 +567,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Keep modern continuous sections with the same bottom margin on the physical
       page that owns their footnote area. The LibreOffice `tdf139336` corpus case keeps all
       ten notes and paginates on one page, as Word does (#492).
-- [ ] **P2** Word PDF export can leave extra space after a balanced continuous section. In
-      `no-column-break.docx`, the next paragraph starts at 235.7 pt from the page top.
-      Word 16 starts it at 228.5 pt. Both exports fit on one page.
-      ([#650 control fixture](https://github.com/ChristopherVR/ooxml/issues/650)).
+- [x] **P2** End balanced continuous text columns at their average filled height when the text
+      fits above it. The next paragraph starts at 228.5 pt in the Word 16 no-break control and
+      235.7 pt with the explicit column break. Both files export on one page
+      ([#650 fixtures](https://github.com/ChristopherVR/ooxml/issues/650)).
 - [ ] **P2** Pagination can leave an extra page when a manual break is followed by a new-page
       section boundary. A page-relative text box can open a page after a break even without
       trailing text; remaining floating anchor cases need more native comparisons (#504, #509).

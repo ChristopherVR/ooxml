@@ -6,6 +6,7 @@ import { LegacyFootnoteFlow } from './legacy-footnote-flow';
 export { FOOTNOTE_SEPARATOR_PX } from './footnote-flow';
 import type { LayoutBlockBox, LayoutColumnBox, LayoutFootnoteBox, LayoutPageBox } from './result';
 import { inFlow } from './result';
+import { balancedParagraphBottom, type ColumnBalance } from './balance-columns';
 
 /**
  * Mutable fill-position bookkeeping for one section: which page/column is
@@ -32,7 +33,7 @@ export class PageCursor {
 		columns: LayoutColumns,
 		sectionIndex = 0,
 		continueAt?: number,
-		private balance?: { pageIndex: number; heightPx: number },
+		private balance?: ColumnBalance,
 		report: (message: string) => void = () => {},
 		separator?: (page: LayoutPageBox, continued: boolean) => LayoutPageBox['footnoteSeparator'],
 		noteColumns?: LayoutColumns,
@@ -238,12 +239,17 @@ export class PageCursor {
 
 	/** Close this section's column band before another section shares its page. */
 	finishBand(): number {
-		const bottom = Math.max(
-			this.yPx,
-			...this.activeColumns.flatMap((column) =>
-				column.blocks.filter(inFlow).map((block) => block.yPx + block.heightPx),
-			),
-		);
+		const balancedBottom = this.balance?.paragraphSpacing
+			? balancedParagraphBottom(this.activeColumns)
+			: undefined;
+		const bottom =
+			balancedBottom ??
+			Math.max(
+				this.yPx,
+				...this.activeColumns.flatMap((column) =>
+					column.blocks.filter(inFlow).map((block) => block.yPx + block.heightPx),
+				),
+			);
 		for (const column of this.activeColumns) {
 			column.sectionIndex = this.sectionIndex;
 			column.startYPx ??= this.columnTopPx;

@@ -2,6 +2,7 @@ import { createReferenceFootnotes, type ReferenceFootnotes } from './reference-f
 import { cellParagraphs } from './table-cell-layout';
 import { NO_TWIPS } from './units';
 import { PageCursor } from './page-cursor';
+import { endingParagraphSpacing, type ColumnBalance } from './balance-columns';
 import type { FootnotePageArea } from './footnote-flow';
 import { placeParagraph } from './flow-paragraph';
 import { placeTable, tableKeepStartHeight } from './flow-table';
@@ -54,7 +55,7 @@ export class SectionFlow {
 		sectionIndex = 0,
 		private readonly exclusions?: (pageIndex: number) => readonly Exclusion[] | undefined,
 		continueAt?: number,
-		private readonly balance?: { pageIndex: number; heightPx: number },
+		private readonly balance?: ColumnBalance,
 		private readonly resume?: SectionFlowResume,
 		storyMargins?: StoryMargins,
 		private readonly oversizedCantSplitRow: OversizedCantSplitRow = 'split',
@@ -537,11 +538,14 @@ export class SectionFlow {
 							: undefined;
 				}
 			}
-			if (
-				this.balance?.pageIndex === this.cursor.page.index &&
-				this.cursor.usedColumnHeightPx > this.cursor.columnHeightPx
-			)
-				this.balanceValid = false;
+			if (this.balance?.pageIndex === this.cursor.page.index) {
+				// A balanced column can end with paragraph spacing outside its trial capacity.
+				const trailing = this.balance.paragraphSpacing
+					? endingParagraphSpacing(this.cursor.column.blocks.at(-1))
+					: 0;
+				if (this.cursor.usedColumnHeightPx - trailing > this.cursor.columnHeightPx + 1e-6)
+					this.balanceValid = false;
+			}
 			if (this.resume?.afterBlock(index, this.cursor)) return;
 		}
 		this.cursor.finishFootnotes();

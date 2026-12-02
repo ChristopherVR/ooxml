@@ -1,5 +1,29 @@
-import type { LayoutPageBox } from './result';
+import type { LayoutBlockBox, LayoutColumnBox, LayoutPageBox } from './result';
 import type { LayoutBlock } from './input';
+
+export interface ColumnBalance {
+	pageIndex: number;
+	heightPx: number;
+	paragraphSpacing?: true;
+}
+
+export function endingParagraphSpacing(block: LayoutBlockBox | undefined): number {
+	return block?.kind === 'paragraph' ? (block.lines.at(-1)?.spaceAfterPx ?? 0) : 0;
+}
+
+/** Word ends a balanced text band at its average filled height when every line fits above it. */
+export function balancedParagraphBottom(columns: readonly LayoutColumnBox[]): number | undefined {
+	const ends = columns.flatMap((column) => {
+		const last = column.blocks.at(-1);
+		if (!last) return [];
+		const contentBottom = last.yPx + last.heightPx;
+		return [{ contentBottom, fullBottom: contentBottom + endingParagraphSpacing(last) }];
+	});
+	if (ends.length < 2) return undefined;
+	const average = ends.reduce((sum, end) => sum + end.fullBottom, 0) / ends.length;
+	const contentBottom = Math.max(...ends.map((end) => end.contentBottom));
+	return average > contentBottom + 1e-6 ? average : Math.max(...ends.map((end) => end.fullBottom));
+}
 
 /** Only layouts whose trial flow can preserve every indivisible unit are balanced. */
 export function canBalanceBlock(block: LayoutBlock): boolean {
