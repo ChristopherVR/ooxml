@@ -326,7 +326,7 @@ export interface LayoutTableCell {
 	/** AutoFit input: the preferred width (`w:tcW`) in pixels, or as a fraction of the table width. */
 	preferredWidthPx?: number;
 	preferredFraction?: number;
-	/** AutoFit input: `w:noWrap` on a cell without a fixed preferred width (#592). */
+	/** AutoFit input: `w:noWrap` protects a fixed preferred width or unwrapped content. */
 	noWrap?: true;
 	/** `w:doNotUseHTMLParagraphAutoSpacing`: add paragraph after+before spacing inside the cell (#604). */
 	addParagraphSpacing?: true;

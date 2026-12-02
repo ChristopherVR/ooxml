@@ -93,8 +93,15 @@ describe('table margins, auto-fit, noWrap, borders, banding, and cell spacing (#
 			100,
 			measurer,
 		);
+		const fixedWrap = resolveTableAutofit(
+			adaptDocumentModel(minimalModel([makeTable(false, twips(600))])).sections[0]!
+				.blocks[0] as LayoutTable,
+			100,
+			measurer,
+		);
 		expect(autoNoWrap.widthPx!).toBeGreaterThan(autoWrap.widthPx!);
-		expect(fixedNoWrap.rows[0]!.cells[0]!.noWrap).toBeUndefined();
+		// Both fixed cells may wrap after LOREM, which already exceeds their preferred width.
+		expect(fixedNoWrap.widthPx).toBe(fixedWrap.widthPx);
 	});
 
 	it('#597: resolves conflicting shared cell borders by keeping the stronger border', () => {

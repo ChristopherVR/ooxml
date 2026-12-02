@@ -906,8 +906,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P1** Table AutoFit (`layout/table-autofit.ts`) sizes columns from content, preferred cell
       and table widths and merged cells, matching Word 16's saved grids in
       `__fixtures__/table-autofit`; default cell margins resolve through the table, its style chain
-      and the default table style. `gridBefore`/`gridAfter`, `noWrap`, cell spacing, negative
-      indents and preferred widths on merged cells are not measured.
+      and the default table style. AutoFit preserves fixed `noWrap` cell widths when a table
+      grows past its preferred width (#654). Layout is approximate when a fixed `noWrap` cell is
+      wider than the available text area. `gridBefore`/`gridAfter`, cell spacing, negative indents
+      and preferred widths on merged cells are not measured.
 - [ ] **P1** Merged cells are read-only on Print Layout pages.
 - [x] **P1** Floating objects anchored in table cells are laid out in their cells on Print Layout
       pages as Word 16 does: from compatibility mode 15 always (`layoutInCell` is ignored), before

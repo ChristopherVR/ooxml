@@ -102,10 +102,15 @@ export function cellRange(
 	const content = blocksRange(cell.blocks ?? cell.paragraphs, measurer, nestedTable);
 	const margins = (cell.padding?.left ?? 0) + (cell.padding?.right ?? 0);
 	const maxPx = content.maxPx > 0 ? content.maxPx : EMPTY_CONTENT_PX;
-	const minPx = cell.noWrap
-		? maxPx
-		: content.minPx > 0
-			? content.minPx
-			: Math.min(maxPx, EMPTY_CONTENT_PX);
-	return { minPx: ceilTwips(minPx + margins), maxPx: ceilTwips(Math.max(minPx, maxPx) + margins) };
+	// Without a fixed preference, noWrap measures the cell as one unbroken line (#592).
+	// With a fixed preference, the cell may wrap within it, but AutoFit protects that width (#654).
+	const fixedNoWrap = cell.noWrap ? cell.preferredWidthPx : undefined;
+	const contentMinPx =
+		cell.noWrap && fixedNoWrap === undefined
+			? maxPx
+			: content.minPx > 0
+				? content.minPx
+				: Math.min(maxPx, EMPTY_CONTENT_PX);
+	const minPx = Math.max(ceilTwips(contentMinPx + margins), fixedNoWrap ?? 0);
+	return { minPx, maxPx: Math.max(minPx, ceilTwips(maxPx + margins)) };
 }

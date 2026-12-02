@@ -23,3 +23,8 @@ interval of 709 twips moves the first entry to Word's second default stop at
 141.74 pt. With the default interval and a 260-twip hanging indent, Word starts at
 142.82 pt. `export-pdf-word-line-issues.test.ts` checks both attachments and both
 variants using the measured Wingdings glyph advance.
+
+`nowrap-fixed-width-cell-shrunk.docx` and `wrap-fixed-width-cell-control.docx`
+come from [#654](https://github.com/ChristopherVR/ooxml/issues/654). The Word 16
+reference keeps the second column at 100 pt with `w:noWrap` and shrinks it to
+88.8 pt in the control. `autofit-nowrap-width.test.ts` checks both exports.

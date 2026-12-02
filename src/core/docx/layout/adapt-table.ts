@@ -310,7 +310,7 @@ export function adaptTable(
 					...(grid && xPx !== undefined ? { xPx } : {}),
 					...(cell.widthTwips ? { preferredWidthPx: twipsToPx(cell.widthTwips) } : {}),
 					...(cell.widthPercent ? { preferredFraction: cell.widthPercent } : {}),
-					...(cell.noWrap && !cell.widthTwips ? { noWrap: true as const } : {}),
+					...(cell.noWrap ? { noWrap: true as const } : {}),
 					...(addSpacing ? { addParagraphSpacing: true as const } : {}),
 					padding,
 					...(borders ? { borders } : {}),
