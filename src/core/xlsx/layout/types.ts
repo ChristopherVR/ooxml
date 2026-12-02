@@ -89,6 +89,8 @@ export interface CellView {
 	/** Stacked vertical text (`textRotation` 255). */
 	verticalText?: boolean;
 	isNumber: boolean;
+	/** Unformatted General value for print layout that uses measured text widths. */
+	generalValue?: number;
 	/** Text may spill into empty neighbours (see `overflowExtent`). */
 	overflow: boolean;
 	dataBar?: DataBarView;

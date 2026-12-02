@@ -28,6 +28,7 @@ import { hiddenDrawingBounds, prepareDrawings } from './paint-drawing';
 import { paintPrintHeaders } from './paint-header';
 import { paintMergedBorders } from './paint-merged-borders';
 import { pdfGridMetrics } from './print-metrics';
+import { calcTableStyles } from '../layout/table-style';
 
 export interface XlsxPdfOptions extends StaticPdfFontOptions, PdfOptimizeOptions {
 	/** Defaults to visible worksheets. Explicit indices are zero-based. */
@@ -101,7 +102,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 	const calc = createCalcEngine(workbook, { now: () => date });
 	const title = options.fileName ?? workbook.properties.title ?? '';
 	const warnFor = (name: string) => (message: string) => notes.add(`${name}: ${message}`);
-	const newPage = (sheet: Worksheet, layout: PrintLayout, number: number) => {
+	const newPage = (sheet: Worksheet, layout: PrintLayout, number: number, firstNumber?: number) => {
 		const page = new PdfVectorPage(
 			layout.paperWidth * POINTS_PER_PIXEL,
 			layout.paperHeight * POINTS_PER_PIXEL,
@@ -122,10 +123,12 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 			fonts,
 			warnFor(sheet.name),
 			calcProfile,
+			firstNumber,
 		);
 		return page;
 	};
 	let firstCalcLayout: PrintLayout | undefined;
+	let nextCalcPage = 1;
 	for (const { index, name } of selected) {
 		const sheet = workbook.sheets[index]!;
 		const warn = warnFor(name);
@@ -148,15 +151,14 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 			...drawings.map(({ bounds }) => bounds),
 			...(calcProfile ? hiddenDrawingBounds(sheet, metrics) : []),
 		];
+		const explicitPrintArea =
+			sheet.pageSetup?.printArea ||
+			workbook.definedNames.some(
+				(entry) => entry.localSheet === index && entry.name === '_xlnm.Print_Area',
+			);
 		// A worksheet with no explicit print area includes drawings beyond its used cells.
 		let printWorkbook = workbook;
-		if (
-			printBounds.length &&
-			!sheet.pageSetup?.printArea &&
-			!workbook.definedNames.some(
-				(entry) => entry.localSheet === index && entry.name === '_xlnm.Print_Area',
-			)
-		) {
+		if (printBounds.length && !explicitPrintArea) {
 			const used = printRange(workbook, index);
 			const end = { row: used?.end.row ?? 0, col: used?.end.col ?? 0 };
 			for (const bounds of printBounds) {
@@ -173,9 +175,13 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 			};
 		}
 		const layout = paginateWorksheet(printWorkbook, index, metrics);
+		const calcFirstNumber = calcProfile
+			? sheet.pageSetup?.firstPageNumber || nextCalcPage
+			: undefined;
 		if (calcProfile) {
 			layout.pages = calcPrintPages(workbook, sheet, metrics, layout.pages, printBounds);
 			firstCalcLayout ??= layout;
+			if (layout.pages.length) nextCalcPage = (calcFirstNumber ?? 1) + layout.pages.length;
 		}
 		sheets.push({ index, name, pages: layout.pages.length });
 		for (const warning of layout.warnings)
@@ -188,15 +194,25 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 		const cf = createConditionalFormatEvaluator(workbook, index, (formula, at) =>
 			calc.evaluate(formula, at),
 		);
-		const mergedBordersAt = (row: number, col: number) =>
-			cellView(workbook, index, row, col, cf, { merged: true }).borders;
+		const tableStyleAt = calcProfile ? calcTableStyles(workbook, sheet) : undefined;
+		const viewAt = (row: number, col: number, merged: boolean) => {
+			const tableStyle = tableStyleAt?.(row, col);
+			return cellView(workbook, index, row, col, cf, {
+				merged,
+				calcPrint: calcProfile,
+				...(tableStyle ? { tableStyle } : {}),
+			});
+		};
+		const mergedBordersAt = (row: number, col: number) => viewAt(row, col, true).borders;
 		const headings = sheet.printOptions?.headings ? HEADING_PIXELS : 0;
 		const grid = sheet.printOptions?.gridLines === true;
 		if (sheet.view.rightToLeft)
 			warn('Right-to-left worksheets print in left-to-right column order.');
+		const finalCol =
+			calcProfile && !explicitPrintArea ? printRange(printWorkbook, index)?.end.col : undefined;
 		for (const printed of layout.pages) {
 			const { scale } = layout;
-			const page = newPage(sheet, layout, printed.number);
+			const page = newPage(sheet, layout, printed.number, calcFirstNumber);
 			const left = layout.margins.left * 96;
 			const top = layout.margins.top * 96;
 			const dx = sheet.printOptions?.horizontalCentered
@@ -212,6 +228,12 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 			const x = offsets(printed.columns, metrics.colWidth, headings);
 			const y = offsets(printed.rows, metrics.rowHeight, headings);
 			const firstCol = printed.columns.findIndex((col) => col >= printed.range.start.col);
+			// Calc paints text past the used grid on the final horizontal slice of an implicit area.
+			const spillRight =
+				finalCol !== undefined &&
+				metrics.colLeft(printed.range.end.col + 1) >= metrics.colLeft(finalCol + 1)
+					? (layout.contentWidth - dx) / scale
+					: x.at(-1)!;
 			const merges = createPrintMergeIndex(sheet.merges, printed.rows, printed.columns);
 			if (headings) {
 				const style = { family: 'Calibri', size: 11 };
@@ -236,13 +258,10 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 				for (const [c, col] of printed.columns.entries()) {
 					const merge = merges.at(row, col);
 					if (merge && (merge.row !== row || merge.col !== col)) continue;
-					const view = cellView(
-						workbook,
-						index,
+					const view = viewAt(
 						merge?.range.start.row ?? row,
 						merge?.range.start.col ?? col,
-						cf,
-						{ merged: !!merge },
+						!!merge,
 					);
 					const box = {
 						x: x[c]!,
@@ -274,10 +293,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 								const inTitles = firstCol >= 0 && c < firstCol;
 								return {
 									left: Math.max(x[inTitles || firstCol < 0 ? 0 : firstCol]!, extent.left + offset),
-									right: Math.min(
-										x[inTitles ? firstCol : printed.columns.length]!,
-										extent.right + offset,
-									),
+									right: Math.min(inTitles ? x[firstCol]! : spillRight, extent.right + offset),
 								};
 							}
 						: undefined;

@@ -606,6 +606,15 @@ export interface Table {
 	sortState?: import('./model-sort').SortState;
 }
 
+/** Read projection of an authored table style. The writer retains the original style XML. */
+export interface TableStyleElement {
+	region: string;
+	size: number;
+	style: DifferentialStyle;
+	insideHorizontal?: BorderEdge;
+	insideVertical?: BorderEdge;
+}
+
 /** Where a drawing object sits on the grid (two-cell anchor, offsets in EMU). */
 export interface DrawingAnchor {
 	from: CellAddress & { colOffset: number; rowOffset: number };
@@ -1081,6 +1090,7 @@ export interface Workbook {
 	sheets: Worksheet[];
 	/** Resolved cell formats; index 0 is the default. */
 	styles: CellStyle[];
+	customTableStyles?: ReadonlyMap<string, readonly TableStyleElement[]>;
 	/** Named cell styles (`Normal`, `Good`, `Heading 1`, ...) available for the styles gallery. */
 	namedStyles: { name: string; style: CellStyle; builtinId?: number }[];
 	definedNames: DefinedName[];

@@ -1,11 +1,12 @@
 import { parseXml, type XmlElement } from '../../xml/index';
-import type { CellStyle, DifferentialStyle, Workbook } from '../model';
+import type { CellStyle, DifferentialStyle, TableStyleElement, Workbook } from '../model';
 import { styleKey } from '../styles';
 import { defaultCellStyle } from '../workbook';
 import { builtinFormat } from './builtin-formats';
 import {
 	parseAlignment,
 	parseBorder,
+	parseEdge,
 	parseFill,
 	parseFont,
 	parseIndexedPalette,
@@ -20,6 +21,7 @@ export interface ParsedStyles {
 	namedStyles: Workbook['namedStyles'];
 	/** Differential formats by `dxfId`. */
 	dxfs: DifferentialStyle[];
+	customTableStyles?: Workbook['customTableStyles'];
 	/** The legacy palette override, if the part has one. */
 	palette?: string[];
 }
@@ -136,10 +138,33 @@ export function parseStyles(xml: string | undefined, warnings: string[]): Parsed
 		styles.push(fallback);
 		xfMap.push(0);
 	}
-	const dxfs = xChildren(xFirst(root, 'dxfs') ?? root, 'dxf').map((node) =>
-		parseDxf(node, numFmts, palette),
-	);
+	const dxfNodes = xChildren(xFirst(root, 'dxfs') ?? root, 'dxf');
+	const dxfs = dxfNodes.map((node) => parseDxf(node, numFmts, palette));
 	const result: ParsedStyles = { styles, xfMap, namedStyles, dxfs };
 	if (palette) result.palette = palette;
+	const tableStyles = new Map<string, TableStyleElement[]>();
+	for (const tableStyle of xChildren(xFirst(root, 'tableStyles') ?? root, 'tableStyle')) {
+		const name = att(tableStyle, 'name');
+		if (!name || boolAttr(tableStyle, 'table') === false) continue;
+		const entries: TableStyleElement[] = [];
+		for (const element of xChildren(tableStyle, 'tableStyleElement')) {
+			const index = numAttr(element, 'dxfId') ?? -1;
+			const style = dxfs[index];
+			const region = att(element, 'type');
+			if (!style || !region) continue;
+			const border = xFirst(dxfNodes[index], 'border');
+			const insideHorizontal = parseEdge(xFirst(border, 'horizontal'), palette);
+			const insideVertical = parseEdge(xFirst(border, 'vertical'), palette);
+			entries.push({
+				region,
+				size: Math.max(1, Math.floor(numAttr(element, 'size') ?? 1)),
+				style,
+				...(insideHorizontal ? { insideHorizontal } : {}),
+				...(insideVertical ? { insideVertical } : {}),
+			});
+		}
+		if (entries.length) tableStyles.set(name.toLowerCase(), entries);
+	}
+	if (tableStyles.size) result.customTableStyles = tableStyles;
 	return result;
 }

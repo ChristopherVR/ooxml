@@ -254,6 +254,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Headless PDF can use Calc-style grid measurements and empty-page handling.
       The opt-in Calc print profile matches the public corpus page counts, including header-only
       sheets, hidden drawing extents and fractional row heights saved by Calc.
+- [x] **P2** The Calc PDF profile fits General-format numbers to the column, preserves literal
+      cell line breaks, paints overflow beyond the implicit used range on the final horizontal
+      page, and continues footer page numbers across worksheets. It also paints authored table
+      fills and borders and the Light 1 and Medium 2 table styles measured by the corpus.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
       pictures, some cell decorations and some drawing effects. Excel printer-dependent
       pagination across additional printer settings, right-to-left layout, and remaining visual

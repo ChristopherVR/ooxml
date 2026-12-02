@@ -136,6 +136,7 @@ export async function loadXlsx(
 	const workbook: Workbook = {
 		sheets,
 		styles: styles.styles,
+		...(styles.customTableStyles ? { customTableStyles: styles.customTableStyles } : {}),
 		namedStyles: styles.namedStyles,
 		definedNames: book.definedNames,
 		theme: parseTheme(themePart ? source.text(themePart) : undefined),

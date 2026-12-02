@@ -17,10 +17,13 @@ export function paintPrintHeaders(
 	fonts: PdfFontSet,
 	warn: (message: string) => void,
 	calcProfile = false,
+	firstNumber?: number,
 ): void {
 	const setup = sheet.pageSetup ?? {};
 	const number =
-		(calcProfile ? setup.firstPageNumber || 1 : (setup.firstPageNumber ?? 1)) + physicalPage - 1;
+		(firstNumber ?? (calcProfile ? setup.firstPageNumber || 1 : (setup.firstPageNumber ?? 1))) +
+		physicalPage -
+		1;
 	const bands = pageHeaderFooter(setup, physicalPage, number);
 	const alignMargins = setup.alignWithMargins === false ? PRINT_MARGINS : layout.margins;
 	const left = alignMargins.left * 96;

@@ -7,6 +7,7 @@ import {
 } from '../../pdf/write';
 import type { PixelBox } from '../layout/anchors';
 import type { BordersView, CellView, EdgeView, FontView } from '../layout/types';
+import { formatGeneral } from '../numfmt/general';
 import { CALC_CELL_PADDING } from './calc-print';
 
 export function fillRect(page: PdfVectorPage, box: PixelBox, color: string): void {
@@ -118,10 +119,24 @@ export function paintCellText(
 		if (fullWidth > available) style.size = Math.max(1, (style.size * available) / fullWidth);
 	}
 	let source = view.verticalText ? [...view.text].join('\n') : view.text;
+	if (
+		view.generalValue !== undefined &&
+		!view.wrap &&
+		!view.rotation &&
+		measure(source) > available
+	) {
+		for (let width = 11; width >= 1; width--) {
+			const formatted = formatGeneral(view.generalValue, width);
+			if (measure(formatted) <= available) {
+				source = formatted;
+				break;
+			}
+		}
+	}
 	if (view.isNumber && !view.wrap && !view.rotation && measure(source) > available)
 		source = '#'.repeat(Math.max(1, Math.floor(available / Math.max(1, measure('#')))));
 	const lines = view.wrap ? wrapPdfText(source, available, measure) : source.split(/\r\n|\r|\n/);
-	const lineHeight = style.size * (calcProfile && view.wrap && lines.length > 1 ? 1 : 1.2);
+	const lineHeight = style.size * (calcProfile && !view.verticalText && lines.length > 1 ? 1 : 1.2);
 	const textHeight = lines.length * lineHeight;
 	const top =
 		view.vAlign === 'center'

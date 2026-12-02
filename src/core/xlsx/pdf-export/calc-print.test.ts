@@ -1,11 +1,86 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { openPdf } from '../../pdf';
+import { PdfDocument } from '../../pdf/document';
+import { PdfStream } from '../../pdf/objects';
 import { createEditSession } from '../edit/session';
 import { PRINT_MARGINS } from '../layout/print-layout';
 import { loadXlsx } from '../read';
+import { parseStyles } from '../read/styles';
 import { createWorkbook } from '../workbook';
 import { exportXlsxPdf } from './index';
+
+it('continues the Calc page numbers across sheets and honors an explicit restart', async () => {
+	const workbook = createWorkbook({ sheets: ['First', 'Restarts', 'Continues'] });
+	const edit = createEditSession(workbook);
+	for (const index of [0, 1, 2]) {
+		edit.setCellValue(index, 0, 0, `Contents ${index}`);
+		edit.setPageSetup(index, {
+			footer: '&CPage &P',
+			...(index === 1 ? { firstPageNumber: 5 } : {}),
+		});
+	}
+	const { bytes, report } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const pdf = await openPdf(bytes);
+	expect(report.pages).toBe(3);
+	for (const [index, number] of [1, 5, 6].entries())
+		expect((await pdf.page(index)).spans.map(({ text }) => text)).toContain(`Page ${number}`);
+});
+
+it('fits General values and keeps authored line breaks without adding a page', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	edit.setCellValue(0, 0, 0, 1161014163);
+	edit.setCellValue(0, 0, 1, 'One\nTwo\nThree\nFour');
+	workbook.sheets[0]!.rowInfo.delete(0);
+	const { bytes, report } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const pdf = await openPdf(bytes);
+	const text = (await pdf.page(0)).spans.map((span) => span.text);
+	expect(report.pages).toBe(1);
+	expect(text).toEqual(expect.arrayContaining(['1.2E+09', 'One', 'Two', 'Three', 'Four']));
+});
+
+it('prints the band and inside grid from an authored table style', async () => {
+	const workbook = createWorkbook();
+	const styles = parseStyles(
+		`<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+		<dxfs count="2">
+			<dxf><border><vertical style="thin"><color rgb="FF0000FF"/></vertical></border></dxf>
+			<dxf><fill><patternFill patternType="solid"><fgColor rgb="FFFF0000"/></patternFill></fill></dxf>
+		</dxfs>
+		<tableStyles count="1"><tableStyle name="Proof" table="1" count="2">
+			<tableStyleElement type="wholeTable" dxfId="0"/>
+			<tableStyleElement type="firstRowStripe" dxfId="1"/>
+		</tableStyle></tableStyles>
+	</styleSheet>`,
+		[],
+	);
+	if (!styles.customTableStyles) throw new Error('Expected a parsed table style');
+	workbook.customTableStyles = styles.customTableStyles;
+	const sheet = workbook.sheets[0]!;
+	sheet.tables.push({
+		id: 1,
+		name: 'Table1',
+		displayName: 'Table1',
+		headerRow: true,
+		totalsRow: false,
+		columns: [{ name: 'Name' }, { name: 'Count' }],
+		range: { start: { row: 0, col: 0 }, end: { row: 1, col: 1 } },
+		styleName: 'Proof',
+		showRowStripes: true,
+	});
+	createEditSession(workbook).setRangeValues(0, { row: 0, col: 0 }, [
+		['Name', 'Count'],
+		['A', 2],
+	]);
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const document = await PdfDocument.open(bytes);
+	const stream = await document.resolve(document.pages[0]?.dict.get('Contents'));
+	if (!(stream instanceof PdfStream)) throw new Error('Expected an exported page content stream');
+	const content = new TextDecoder().decode(await document.streamBytes(stream));
+	expect(content).toContain('1 0 0 rg');
+	expect(content).toContain('0 0 1 RG');
+});
 
 it('uses Calc column dimensions when deciding where to break the page', async () => {
 	const workbook = createWorkbook();

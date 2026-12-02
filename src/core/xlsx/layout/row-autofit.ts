@@ -144,6 +144,7 @@ export function fitRowHeights(
 	print?: {
 		columnWidth: (col: number) => number;
 		wrappedHeight?: (sizePt: number, lines: number) => number;
+		literalLineBreaks?: boolean;
 	},
 ): Map<number, number> {
 	const heights = new Map<number, number>();
@@ -203,8 +204,12 @@ export function fitRowHeights(
 				const info = styleInfo(cell.styleId ?? 0);
 				const hasFormulaText = showFormulas && cell.formula !== undefined;
 				const value = cell.value;
+				const literalLines =
+					print?.literalLineBreaks && cell.formula === undefined && typeof value === 'string'
+						? value.split(/\r\n|\r|\n/u).length
+						: 1;
 				// Fast path: non-wrapped, non-richText cell without rich values.
-				if (!info.wrap && !cell.richText?.length) {
+				if (!info.wrap && !cell.richText?.length && literalLines === 1) {
 					if (!hasFormulaText) {
 						if (cell.inCellPicture || cell.valueMetadata !== undefined || isCellError(value)) {
 							const picture = pictureView(workbook, cell);
@@ -237,7 +242,7 @@ export function fitRowHeights(
 						if (pt > sizePt) sizePt = pt;
 					}
 				}
-				let lines = 1;
+				let lines = literalLines;
 				if (info.wrap) {
 					colWidth ??= createColumnWidths(sheet, { zoom: 100 });
 					const hAlign =

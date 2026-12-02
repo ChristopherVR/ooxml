@@ -5,6 +5,7 @@ import type {
 	Cell,
 	CellStyle,
 	CellValue,
+	DifferentialStyle,
 	Hyperlink,
 	Workbook,
 	Worksheet,
@@ -73,6 +74,10 @@ export interface CellViewOptions {
 	indentPx?: number;
 	/** Prebuilt overlay index for this sheet (from `CellViewCache`), avoiding linear scans. */
 	overlay?: SheetOverlayIndex;
+	/** Calc print text conventions and the unformatted value for width-dependent General. */
+	calcPrint?: boolean;
+	/** Table formatting under direct cell fills, borders and conditional formatting. */
+	tableStyle?: DifferentialStyle;
 }
 
 function displayText(
@@ -114,15 +119,21 @@ export function cellView(
 	const style = styleAt(workbook, styleIdForCell(sheet, cell, row, col, overlay));
 	const conditional = cf?.at(row, col);
 	const dxf = conditional?.style;
+	const baseFont = workbook.styles[0]?.font ?? {};
+	const tableStyle = options.tableStyle;
+	const fontWithTable =
+		style.font === baseFont ? mergeFont(style.font, tableStyle?.font) : style.font;
 
-	const font = mergeFont(cellFont(style.font, workbook.styles[0]?.font ?? {}), dxf?.font);
+	const font = mergeFont(cellFont(fontWithTable, baseFont), dxf?.font);
 	// Show Formulas mode (Ctrl+`): formula cells show their text, left aligned, unformatted.
 	const formulaText =
 		sheet.view.showFormulas && cell?.formula !== undefined ? `=${cell.formula}` : undefined;
+	const numFmt =
+		dxf?.numFmt ?? (style.numFmt === 'General' ? tableStyle?.numFmt : undefined) ?? style.numFmt;
 	const shown =
 		formulaText !== undefined
 			? { text: formulaText }
-			: displayText(value, style, dxf?.numFmt ?? style.numFmt, workbook, sheet);
+			: displayText(value, style, numFmt, workbook, sheet);
 	const fontViewResolved = fontView(font, workbook.theme);
 	if (shown.color) fontViewResolved.color = shown.color;
 
@@ -136,11 +147,22 @@ export function cellView(
 				: generalAlignment(value);
 	const { rotation, vertical } = rotationDegrees(alignment?.textRotation);
 	const wrap = alignment?.wrapText === true || hAlign === 'justify' || hAlign === 'distributed';
+	// Calc displays string results from formulas as single-line text unless Wrap is on.
+	if (
+		options.calcPrint &&
+		formulaText === undefined &&
+		cell?.formula !== undefined &&
+		typeof value === 'string' &&
+		!wrap &&
+		!vertical
+	)
+		shown.text = shown.text.replace(/[\r\n]+/gu, '');
 	const shrink = alignment?.shrinkToFit === true && !wrap;
 	const indentable = hAlign === 'left' || hAlign === 'right' || hAlign === 'distributed';
 
 	let fill = dxf?.fill ? fillView(dxf.fill, workbook.theme, true) : undefined;
 	if (!fill) fill = fillView(style.fill, workbook.theme);
+	if (!fill && tableStyle?.fill) fill = fillView(tableStyle.fill, workbook.theme, true);
 	if (conditional?.colorScale && !dxf?.fill) fill = { background: conditional.colorScale };
 
 	const canOverflow =
@@ -196,7 +218,7 @@ export function cellView(
 		}
 	}
 
-	const b = style.border;
+	const b = tableStyle?.border ? mergeBorder(tableStyle.border, style.border) : style.border;
 	const hasBorders = !!dxf?.border || !!(b.left || b.right || b.top || b.bottom || b.diagonal);
 	const isNumber = typeof value === 'number' && formulaText === undefined;
 	const view: CellView = {
@@ -210,6 +232,12 @@ export function cellView(
 		indentPx: indentable ? (alignment?.indent ?? 0) * (options.indentPx ?? INDENT_PX_PER_LEVEL) : 0,
 		rotation,
 		isNumber,
+		...(options.calcPrint &&
+		typeof value === 'number' &&
+		isNumber &&
+		(!numFmt || numFmt.toLowerCase() === 'general')
+			? { generalValue: value }
+			: {}),
 		overflow: canOverflow && !isMerged,
 		hasComment,
 		hasHyperlink: false,

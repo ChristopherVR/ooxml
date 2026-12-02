@@ -133,7 +133,7 @@ export function parseFill(
 	return fill;
 }
 
-function parseEdge(
+export function parseEdge(
 	element: XmlElement | undefined,
 	palette: readonly string[] | undefined,
 ): BorderEdge | undefined {

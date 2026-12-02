@@ -137,13 +137,18 @@ export function pdfGridMetrics(
 		if (a?.wrapText || a?.horizontal === 'justify' || a?.horizontal === 'distributed')
 			wrappingStyles.add(i);
 	}
-	if (!wrappingStyles.size || sheet.format?.customHeight) return metrics;
+	if ((!wrappingStyles.size && !calcProfile) || sheet.format?.customHeight) return metrics;
 	const automaticRows: number[] = [];
 	for (const [row, cells] of sheet.rows) {
 		const info = sheet.rowInfo.get(row);
 		if (info?.height !== undefined || info?.hidden || info?.customHeight) continue;
 		for (const cell of cells.values()) {
-			if (cell.value !== null && wrappingStyles.has(cell.styleId ?? 0)) {
+			const literalBreak =
+				calcProfile &&
+				cell.formula === undefined &&
+				typeof cell.value === 'string' &&
+				/[\r\n]/u.test(cell.value);
+			if (literalBreak || (cell.value !== null && wrappingStyles.has(cell.styleId ?? 0))) {
 				automaticRows.push(row);
 				break;
 			}
@@ -161,6 +166,7 @@ export function pdfGridMetrics(
 			...(calcProfile
 				? {
 						wrappedHeight: (sizePt: number, lines: number) => sizePt * (lines + 0.53),
+						literalLineBreaks: true,
 					}
 				: {}),
 		},
