@@ -38,9 +38,18 @@ export function parseWatermarkShape(shape: XmlElement | undefined): InlineImage 
 	const style = shape.getAttribute('style') ?? '';
 	const fill = Array.from(shape.getElementsByTagNameNS(VML_NS, 'fill'))[0];
 	const opacity = fill?.getAttribute('opacity');
-	const family = /font-family:\s*(?:&quot;|"|')?([^;"'&]+)/i.exec(
-		path.getAttribute('style') ?? '',
-	)?.[1];
+	const textStyle = path.getAttribute('style') ?? '';
+	const family = /font-family:\s*(?:&quot;|"|')?([^;"'&]+)/i.exec(textStyle)?.[1];
+	const weight = /(?:^|;)\s*font-weight:\s*(bold|bolder|[6-9]00)\s*(?:;|$)/i.test(textStyle);
+	const size = Number(/(?:^|;)\s*font-size:\s*([\d.]+)pt/i.exec(textStyle)?.[1]);
+	const type = shape.getAttribute('type');
+	const basePath =
+		type?.startsWith('#') &&
+		Array.from(shape.parentElement?.getElementsByTagNameNS(VML_NS, 'shapetype') ?? [])
+			.find((candidate) => candidate.getAttribute('id') === type.slice(1))
+			?.getElementsByTagNameNS(VML_NS, 'textpath')[0];
+	const fit = path.getAttribute('fitshape') ?? (basePath || undefined)?.getAttribute('fitshape');
+	const fitShape = fit == null ? undefined : /^(?:t|true|1)$/i.test(fit);
 	const width = /width:\s*([\d.]+)pt/i.exec(style);
 	const height = /height:\s*([\d.]+)pt/i.exec(style);
 	const rotation = /rotation:\s*(-?[\d.]+)/i.exec(style);
@@ -52,6 +61,9 @@ export function parseWatermarkShape(shape: XmlElement | undefined): InlineImage 
 		semitransparent: opacity !== null && opacity !== '' && opacity !== '1',
 		layout: rotation && Math.abs(Number(rotation[1]) % 360) > 1 ? 'diagonal' : 'horizontal',
 		...(family ? { fontFamily: family.trim() } : {}),
+		...(weight ? { bold: true } : {}),
+		...(Number.isFinite(size) && size > 0 ? { fontSizePt: size } : {}),
+		...(fitShape !== undefined ? { fitShape } : {}),
 		...(widthPt && widthPt > 0 ? { widthPt } : {}),
 		...(heightPt && heightPt > 0 ? { heightPt } : {}),
 	};
@@ -121,7 +133,7 @@ export function buildWatermarkRun(
 	path.setAttributeNS(OFFICE_NS, 'o:connectangles', '270,180,90,0');
 	const typePath = v('textpath');
 	typePath.setAttribute('on', 't');
-	typePath.setAttribute('fitshape', 't');
+	typePath.setAttribute('fitshape', spec.fitShape === false ? 'f' : 't');
 	const handles = v('handles');
 	const handle = v('h');
 	handle.setAttribute('position', '#0,bottomRight');
@@ -147,7 +159,10 @@ export function buildWatermarkRun(
 	const fill = v('fill');
 	fill.setAttribute('opacity', spec.semitransparent ? '.5' : '1');
 	const text = v('textpath');
-	text.setAttribute('style', `font-family:"${spec.fontFamily ?? 'Calibri'}";font-size:1pt`);
+	text.setAttribute(
+		'style',
+		`font-family:"${spec.fontFamily ?? 'Calibri'}";font-size:${spec.fontSizePt ?? 1}pt${spec.bold ? ';font-weight:bold' : ''}`,
+	);
 	text.setAttribute('string', spec.text);
 	const wrap = makeNS(doc, WORD10_NS, 'w10:wrap');
 	wrap.setAttribute('anchorx', 'margin');

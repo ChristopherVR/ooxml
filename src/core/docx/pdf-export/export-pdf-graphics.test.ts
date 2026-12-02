@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateSync, inflateSync } from 'node:zlib';
 import JSZip from 'jszip';
+import { openPdf } from '../../pdf';
 import { loadDocx } from '../index';
 import { createFakeMeasurer } from '../layout/index';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -380,6 +381,24 @@ describe('exportDocxPdf graphics', () => {
 		expect(pdf.raw).toMatch(/\/GS\d << \/ca 0\.5 \/CA 0\.5 >>/);
 		expect(omittedKinds(report)).not.toContain('watermark');
 	});
+
+	it.each([
+		{ style: '', fit: 't', font: 'Helvetica', sizePt: 100, baselinePt: 423 },
+		{ style: ';font-weight:bold', fit: 't', font: 'Helvetica-Bold', sizePt: 100, baselinePt: 423 },
+		{ style: '', fit: 'f', font: 'Helvetica', sizePt: 1, baselinePt: 346.77 },
+	])(
+		'draws a $font watermark with fitshape=$fit (#647)',
+		async ({ style, fit, font, sizePt, baselinePt }) => {
+			const watermark = `<w:r><w:pict xmlns:v="urn:schemas-microsoft-com:vml"><v:shapetype id="_x0000_t136"><v:textpath fitshape="${fit}"/></v:shapetype><v:shape id="PowerPlusWaterMarkObject1" type="#_x0000_t136" style="width:400pt;height:100pt" fillcolor="silver"><v:fill opacity="1"/><v:textpath style="font-family:Arial;font-size:1pt${style}" string="draft"/></v:shape></w:pict></w:r>`;
+			const { model } = await docx(para('Body'), { header: `<w:p>${watermark}</w:p>` });
+			const { bytes } = await exportDocxPdf(model, { measurer });
+			const page = await (await openPdf(bytes)).page(0);
+			const drawn = page.spans.find((span) => span.text === 'draft');
+			expect(drawn?.font.name).toBe(font);
+			expect(drawn?.fontSize).toBeCloseTo(sizePt, 1);
+			expect(drawn?.y).toBeCloseTo(baselinePt, 0);
+		},
+	);
 
 	it('draws a washed-out picture watermark centred on the margins', async () => {
 		const picture = `<w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" id="WordPictureWatermark7" o:spid="_x0000_s2050" type="#_x0000_t75" style="position:absolute;margin-left:0;margin-top:0;width:468pt;height:234pt;z-index:-251657216;mso-position-horizontal:center;mso-position-horizontal-relative:margin;mso-position-vertical:center;mso-position-vertical-relative:margin" o:allowincell="f"><v:imagedata r:id="rId5" o:title="logo" gain="19661f" blacklevel="22938f"/></v:shape></w:pict></w:r>`;
