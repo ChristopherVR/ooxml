@@ -508,6 +508,7 @@ async function runTransaction(
 		preopened,
 	);
 	const metadataXmlNodes = pkg.xmlNodeCount;
+	const pagePaths = new Set(pages.values());
 	const builtIn = await changeStencilShapeToBuiltIn(
 		original,
 		pkg,
@@ -708,8 +709,7 @@ async function runTransaction(
 					.map((command) => command.shapeId),
 			);
 			// A text box is never a container, so container lookups elsewhere do not matter.
-			if (ids.size)
-				await assertDuplicateScope(pkg, new Set(pages.values()), root, ids, check, false);
+			if (ids.size) await assertDuplicateScope(pkg, pagePaths, root, ids, check, false);
 		}
 		// Glue and routing read stencil shapes through their masters, resolved before the edits run.
 		await registerStencilShapes(roots, masterTemplate(pkg), check);
@@ -788,13 +788,7 @@ async function runTransaction(
 				(command) => !instanceCommands.has(command) && !connectorCommands.has(command),
 			);
 			if (local.length)
-				masterMovePins = await assertGeometryPackageScope(
-					pkg,
-					new Set(pages.values()),
-					local,
-					check,
-					roots,
-				);
+				masterMovePins = await assertGeometryPackageScope(pkg, pagePaths, local, check, roots);
 		};
 		try {
 			await scope();
@@ -859,31 +853,27 @@ async function runTransaction(
 				await (command.type === 'replace-plain-text'
 					? replaceScopedPlainText(
 							pkg,
-							new Set(pages.values()),
+							pagePaths,
 							roots,
 							document!,
 							command,
 							check,
 							formulaDiagnostics,
 						)
-					: replaceScopedTextRanges(pkg, new Set(pages.values()), roots, document!, command, check))
+					: replaceScopedTextRanges(pkg, pagePaths, roots, document!, command, check))
 			) {
 				dirty.set(path, root);
 				textChanged = true;
 				await noteTextSize(command, root);
 			}
 		} else if (command.type === 'insert-text-field' || command.type === 'update-text-field') {
-			if (
-				await insertVisioTextField(pkg, new Set(pages.values()), roots, document!, command, check)
-			) {
+			if (await insertVisioTextField(pkg, pagePaths, roots, document!, command, check)) {
 				dirty.set(path, root);
 				textChanged = true;
 				await noteTextSize(command, root);
 			}
 		} else if (isVisioFormatEdit(command)) {
-			if (
-				await applyFormattingEdit(pkg, new Set(pages.values()), roots, document!, command, check)
-			) {
+			if (await applyFormattingEdit(pkg, pagePaths, roots, document!, command, check)) {
 				dirty.set(path, root);
 				formatChanged = true;
 				if (command.type === 'format-text') await noteTextSize(command, root);
@@ -891,7 +881,7 @@ async function runTransaction(
 		} else if (isVisioMetadataEdit(command)) {
 			if (
 				command.type === 'set-shape-alt-text'
-					? await applyShapeAltText(pkg, new Set(pages.values()), roots, command, check)
+					? await applyShapeAltText(pkg, pagePaths, roots, command, check)
 					: applyMetadataEdit(roots, command, check)
 			) {
 				dirty.set(path, root);
@@ -975,7 +965,7 @@ async function runTransaction(
 		} else if (command.type === 'paste-shapes') {
 			for (const pageId of await pasteVisioShapes(
 				pkg,
-				new Set(pages.values()),
+				pagePaths,
 				roots,
 				document!,
 				command,
@@ -987,7 +977,7 @@ async function runTransaction(
 		} else if (command.type === 'duplicate-shapes') {
 			for (const pageId of await duplicateVisioShapes(
 				pkg,
-				new Set(pages.values()),
+				pagePaths,
 				roots,
 				document!,
 				command,
@@ -1015,7 +1005,7 @@ async function runTransaction(
 			if (command.type === 'resize-shape' && command.anchor) {
 				const target = topShape(root, command.shapeId);
 				if (attribute(target, 'Type') === 'Group' && !target?.hasAttribute('Master'))
-					await assertGeometryPackageScope(pkg, new Set(pages.values()), [command], check, roots);
+					await assertGeometryPackageScope(pkg, pagePaths, [command], check, roots);
 			}
 			const mayBlock =
 				command.type === 'move-shape' ||
@@ -1050,7 +1040,6 @@ async function runTransaction(
 		for (const shapeId of takeDeferredTextSizes(root)) clock.textSizes.push({ pageId, shapeId });
 	let totalBytes = [...parts.values()].reduce((sum, bytes) => sum + bytes.length, 0);
 	let nodes = 0;
-	const pagePaths = new Set(pages.values());
 	for (const [path, root] of [...dirty]) {
 		if (!pagePaths.has(path)) continue;
 		const used = stampCffMasters(root, cffMasters);

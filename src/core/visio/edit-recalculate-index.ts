@@ -129,7 +129,10 @@ export const isBooleanLiteral = (ref: { shapeId?: string; cell: string }): boole
 
 export function indexCells(
 	roots: ReadonlyMap<string, Element>,
-	options: VisioRecalculationOptions,
+	options: VisioRecalculationOptions & {
+		/** A formatting preflight only needs formula refusals from its target page. */
+		formulaPageId?: string;
+	},
 ) {
 	const cells = new Map<string, IndexedCell>();
 	const maxCells = bound(options.maxCells, EDIT_MAX_CELLS);
@@ -147,6 +150,7 @@ export function indexCells(
 		if (root.hasAttribute('F'))
 			fail('EDIT_UNKNOWN_DEPENDENCY', 'Page root formula has unknown dependency scope.');
 		const indexedNodes = new Set<Element>();
+		const inspectFormulas = options.formulaPageId === undefined || options.formulaPageId === pageId;
 		const connected = new Set<string>(),
 			connectors = new Set<string>();
 		for (const container of children(root, 'Connects'))
@@ -221,6 +225,7 @@ export function indexCells(
 				const source = attribute(node, 'F');
 				// Native dynamic glue is re-evaluated by Visio; the editor reads and writes its caches.
 				if (
+					inspectFormulas &&
 					executableCellFormula(source) &&
 					!independentTextFieldFormula(node, source!) &&
 					!inertDoubleClickFormula(cell, source!) &&
