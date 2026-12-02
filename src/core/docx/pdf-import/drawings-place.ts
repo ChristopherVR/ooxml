@@ -15,6 +15,8 @@ import { attachDrawings } from './floats';
 import type { FlowItem } from './flow';
 import type { Line } from './lines';
 import type { SectionLayout } from './package';
+import type { ParagraphBlock } from './paragraphs';
+import type { TableBlock } from './tables';
 
 const shapes = (count: number) => `${count} shape${count === 1 ? '' : 's'}`;
 
@@ -43,10 +45,171 @@ export function prepareDrawings(
 			page.width,
 		);
 		const { drawings, pieces, overLimit } = pageDrawings(page.index, source);
-		page.lines = attachDrawingText(drawings, page.lines, page.width * page.height);
+		page.lines = attachDrawingText(drawings, page.lines, page.width * page.height, page.width);
 		prepared.set(page.index, { drawings, pieces, leftOut: source.leftOut, overLimit });
 	}
 	return prepared;
+}
+
+const BORDER_BAND = 5;
+
+/**
+ * Recognises a hollow 4-sided rectangular frame (whether drawn as 1 stroked rect, 4 lines/thin
+ * rects, or mitered perimeter polygons like Word's `w:pBdr` export).
+ */
+function boxBorderOf(drawing: VectorDrawing): { color: string; sizePt: number } | undefined {
+	if (drawing.width < 20 || drawing.height < 8 || !drawing.pieces.length) return undefined;
+	const x0 = drawing.x;
+	const y0 = drawing.y;
+	const x1 = drawing.x + drawing.width;
+	const y1 = drawing.y + drawing.height;
+	let top = false;
+	let bottom = false;
+	let left = false;
+	let right = false;
+	let color: string | undefined;
+	const thicknesses: number[] = [];
+
+	const onPerimeter = (px: number, py: number) =>
+		Math.abs(px - x0) <= BORDER_BAND ||
+		Math.abs(px - x1) <= BORDER_BAND ||
+		Math.abs(py - y0) <= BORDER_BAND ||
+		Math.abs(py - y1) <= BORDER_BAND;
+
+	for (const piece of drawing.pieces) {
+		if (piece.textLines?.length || piece.gradient || piece.patternFill) return undefined;
+		const pw = piece.x1 - piece.x0;
+		const ph = piece.y1 - piece.y0;
+		const pieceColor = piece.stroke ?? piece.fill;
+		if (!pieceColor) return undefined;
+		color ??= pieceColor;
+
+		if (!piece.fill && piece.stroke && piece.geometry.kind === 'rect') {
+			if (
+				Math.abs(piece.x0 - x0) <= BORDER_BAND &&
+				Math.abs(piece.x1 - x1) <= BORDER_BAND &&
+				Math.abs(piece.y0 - y0) <= BORDER_BAND &&
+				Math.abs(piece.y1 - y1) <= BORDER_BAND
+			) {
+				top = bottom = left = right = true;
+				if (piece.lineWidth > 0) thicknesses.push(piece.lineWidth);
+				continue;
+			}
+		}
+		const isHoriz = ph <= BORDER_BAND;
+		const isVert = pw <= BORDER_BAND;
+		if (isHoriz && Math.abs(piece.y0 - y0) <= BORDER_BAND) {
+			top = true;
+			thicknesses.push(piece.stroke ? piece.lineWidth || ph : ph);
+			continue;
+		}
+		if (isHoriz && Math.abs(piece.y1 - y1) <= BORDER_BAND) {
+			bottom = true;
+			thicknesses.push(piece.stroke ? piece.lineWidth || ph : ph);
+			continue;
+		}
+		if (isVert && Math.abs(piece.x0 - x0) <= BORDER_BAND) {
+			left = true;
+			thicknesses.push(piece.stroke ? piece.lineWidth || pw : pw);
+			continue;
+		}
+		if (isVert && Math.abs(piece.x1 - x1) <= BORDER_BAND) {
+			right = true;
+			thicknesses.push(piece.stroke ? piece.lineWidth || pw : pw);
+			continue;
+		}
+		// Perimeter-only custom path (e.g. a hollow frame polygon from Word's `w:pBdr`).
+		if (piece.geometry.kind === 'path' && piece.geometry.segments.length >= 4) {
+			let allOnEdge = true;
+			for (const seg of piece.geometry.segments) {
+				if (seg.op === 'Z') continue;
+				if (seg.op === 'C') {
+					allOnEdge = false;
+					break;
+				}
+				if (!onPerimeter(seg.x, seg.y)) {
+					allOnEdge = false;
+					break;
+				}
+			}
+			if (!allOnEdge) return undefined;
+			if (Math.abs(piece.y0 - y0) <= BORDER_BAND) top = true;
+			if (Math.abs(piece.y1 - y1) <= BORDER_BAND) bottom = true;
+			if (Math.abs(piece.x0 - x0) <= BORDER_BAND) left = true;
+			if (Math.abs(piece.x1 - x1) <= BORDER_BAND) right = true;
+			if (piece.lineWidth > 0) thicknesses.push(piece.lineWidth);
+			continue;
+		}
+		return undefined;
+	}
+	if (!(top && bottom && left && right) || !color) return undefined;
+	const raw = thicknesses.length ? Math.min(...thicknesses.filter((t) => t > 0)) : 1;
+	const sizePt = Number.isFinite(raw) ? Math.min(6, Math.max(0.25, raw)) : 1;
+	return { color, sizePt };
+}
+
+/** Converts page-anchored box frames around a single body paragraph into `w:pBdr` (#575). */
+function applyParagraphBorders(
+	pageIndex: number,
+	entry: PreparedPageDrawings,
+	blocks: FlowItem[],
+): void {
+	if (!entry.drawings.length) return;
+	const pageParagraphs = blocks.filter(
+		(block): block is ParagraphBlock =>
+			block.kind === 'paragraph' && block.page === pageIndex && block.lines.length > 0,
+	);
+	if (!pageParagraphs.length) return;
+	const pageTables = blocks.filter(
+		(block): block is TableBlock => block.kind === 'table' && block.page === pageIndex,
+	);
+	const kept: VectorDrawing[] = [];
+	for (const drawing of entry.drawings) {
+		const border = boxBorderOf(drawing);
+		if (!border) {
+			kept.push(drawing);
+			continue;
+		}
+		const dTop = drawing.y;
+		const dBottom = drawing.y + drawing.height;
+		const dLeft = drawing.x;
+		const dRight = drawing.x + drawing.width;
+		const hitsTable = pageTables.some(
+			(table) => table.bottom >= dTop - 2 && table.top <= dBottom + 2,
+		);
+		if (hitsTable) {
+			kept.push(drawing);
+			continue;
+		}
+		const overlapping = pageParagraphs.filter((para) => {
+			const pTop = Math.min(...para.lines.map((l) => l.top));
+			const pBottom = Math.max(...para.lines.map((l) => l.bottom));
+			return pBottom >= dTop - 2 && pTop <= dBottom + 2;
+		});
+		if (overlapping.length !== 1) {
+			kept.push(drawing);
+			continue;
+		}
+		const para = overlapping[0]!;
+		const pTop = Math.min(...para.lines.map((l) => l.top));
+		const pBottom = Math.max(...para.lines.map((l) => l.bottom));
+		const pLeft = Math.min(...para.lines.map((l) => l.left));
+		const pRight = Math.max(...para.lines.map((l) => l.right));
+		const encloses =
+			pTop >= dTop - 3 &&
+			pBottom <= dBottom + 3 &&
+			pLeft >= dLeft - 6 &&
+			pRight <= dRight + 6 &&
+			dTop >= pTop - 16 &&
+			dBottom <= pBottom + 16;
+		if (!encloses) {
+			kept.push(drawing);
+			continue;
+		}
+		para.border = border;
+		entry.pieces = Math.max(0, entry.pieces - drawing.pieces.length);
+	}
+	entry.drawings = kept;
 }
 
 export function placeDrawings(
@@ -73,6 +236,7 @@ export function placeDrawings(
 				);
 				return { ...pageDrawings(page.index, source), leftOut: source.leftOut };
 			})();
+		applyParagraphBorders(page.index, entry, blocks);
 		attachDrawings(blocks, sections, entry.drawings, bodySize);
 		if (entry.pieces) {
 			const hasShapeText = entry.drawings.some((d) =>

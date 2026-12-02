@@ -16,6 +16,8 @@ export interface Fragment {
 	script?: 'super' | 'sub';
 	underline?: boolean;
 	strike?: boolean;
+	/** Background highlight/shading colour (`#rrggbb`) from a filled rect behind this run (#574). */
+	shading?: string;
 	link?: string;
 	/** An internal link's destination, until it is resolved to a bookmark (`anchor`). */
 	target?: { page: number; y?: number };
@@ -98,10 +100,21 @@ function finish(page: number, baseline: number, spans: PdfTextSpan[]): Line {
 		else if (fragment.script) fragment.size = size;
 	}
 	const left = fragments[0]?.x ?? 0;
-	// The right edge is where the ink ends: trailing spaces (which producers draw) do not count.
+	// The right edge is where the ink ends: trailing spaces (which producers draw) do not count,
+	// but a space is narrower than an average glyph so do not subtract a proportional fraction.
 	const last = [...fragments].reverse().find((fragment) => fragment.text.trim());
-	const kept = last ? last.text.trimEnd().length / Math.max(1, last.text.length) : 1;
-	const right = last ? last.x + last.width * kept : left;
+	let right = left;
+	if (last) {
+		const trailing = last.text.length - last.text.trimEnd().length;
+		const trimWidth =
+			trailing > 0
+				? Math.min(
+						last.width * (trailing / Math.max(1, last.text.length)),
+						trailing * 0.28 * last.size,
+					)
+				: 0;
+		right = last.x + Math.max(0, last.width - trimWidth);
+	}
 	const text = fragments.map((fragment) => fragment.text).join('');
 	return {
 		page,
@@ -179,6 +192,113 @@ export function applyRules(lines: Line[], rules: readonly PdfPageRule[]): Set<Pd
 				else continue;
 				used.add(rule);
 			}
+		}
+	}
+	return used;
+}
+
+/**
+ * Turns filled, unstroked single-line rectangles behind text into run highlight/shading (#574) so
+ * the highlight flows with the text instead of staying behind as a page-anchored shape.
+ */
+export function applyHighlights(lines: Line[], rules: readonly PdfPageRule[]): Set<PdfPageRule> {
+	const used = new Set<PdfPageRule>();
+	for (const rule of rules) {
+		if (
+			rule.kind !== 'rect' ||
+			!rule.filled ||
+			rule.stroked ||
+			rule.gradient ||
+			rule.patternFill ||
+			rule.pattern ||
+			rule.clipped ||
+			/^#f{6}$/i.test(rule.color)
+		)
+			continue;
+		const h = rule.y1 - rule.y0;
+		const w = rule.x1 - rule.x0;
+		if (w < 2 || h < 4) continue;
+		const matchingLines = lines.filter(
+			(line) =>
+				line.text.trim().length > 0 &&
+				line.baseline >= rule.y0 - 1 &&
+				line.baseline - line.size * 0.65 <= rule.y1 + 1 &&
+				rule.x1 > line.left + 1 &&
+				rule.x0 < line.right - 1,
+		);
+		if (matchingLines.length !== 1) continue;
+		const line = matchingLines[0]!;
+		if (h < 0.65 * line.size || h > 2.0 * line.size) continue;
+		const hasUnshadedOnLine = rule.x0 > line.left + 3 || rule.x1 < line.right - 3;
+		const tightlyWrapsLine = rule.x0 >= line.left - 4 && rule.x1 <= line.right + 4;
+		if (!hasUnshadedOnLine && !tightlyWrapsLine) continue;
+
+		const nextFragments: Fragment[] = [];
+		let applied = false;
+		for (const fragment of line.fragments) {
+			const f0 = fragment.x;
+			const f1 = fragment.x + fragment.width;
+			const overlap = Math.min(rule.x1, f1) - Math.max(rule.x0, f0);
+			if (overlap <= 0.3 * line.size || !fragment.text.trim() || fragment.width <= 0) {
+				nextFragments.push(fragment);
+				continue;
+			}
+			const fullCover = overlap >= 0.7 * fragment.width && rule.x0 <= f0 + 2 && rule.x1 >= f1 - 2;
+			if (fullCover || fragment.text.length <= 1) {
+				fragment.shading = rule.color;
+				nextFragments.push(fragment);
+				applied = true;
+				continue;
+			}
+			// Split a partially covered fragment proportionally (snapping to spaces when close).
+			const len = fragment.text.length;
+			const snap = (raw: number, preferRight: boolean) => {
+				const clamped = Math.max(0, Math.min(len, Math.round(raw)));
+				if (clamped > 0 && clamped < len) {
+					if (fragment.text[clamped - 1] === ' ') return clamped;
+					if (fragment.text[clamped] === ' ') return preferRight ? clamped + 1 : clamped;
+					if (clamped > 1 && fragment.text[clamped - 2] === ' ') return clamped - 1;
+					if (clamped + 1 < len && fragment.text[clamped + 1] === ' ')
+						return preferRight ? clamped + 2 : clamped + 1;
+				}
+				return clamped;
+			};
+			const startIdx =
+				rule.x0 <= f0 + 1.5 ? 0 : snap(((rule.x0 - f0) / fragment.width) * len, true);
+			const endIdx =
+				rule.x1 >= f1 - 1.5 ? len : snap(((rule.x1 - f0) / fragment.width) * len, false);
+			if (endIdx <= startIdx) {
+				nextFragments.push(fragment);
+				continue;
+			}
+			const charW = fragment.width / len;
+			if (startIdx > 0) {
+				nextFragments.push({
+					...fragment,
+					text: fragment.text.slice(0, startIdx),
+					width: startIdx * charW,
+				});
+			}
+			nextFragments.push({
+				...fragment,
+				text: fragment.text.slice(startIdx, endIdx),
+				x: f0 + startIdx * charW,
+				width: (endIdx - startIdx) * charW,
+				shading: rule.color,
+			});
+			if (endIdx < len) {
+				nextFragments.push({
+					...fragment,
+					text: fragment.text.slice(endIdx),
+					x: f0 + endIdx * charW,
+					width: (len - endIdx) * charW,
+				});
+			}
+			applied = true;
+		}
+		if (applied) {
+			line.fragments = nextFragments;
+			used.add(rule);
 		}
 	}
 	return used;

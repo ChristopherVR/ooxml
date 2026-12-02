@@ -44,6 +44,10 @@ export interface ParagraphBlock {
 	floats?: FloatingText[];
 	/** Vector drawings anchored to the paragraph. */
 	drawings?: import('./drawings').VectorDrawing[];
+	/** Pictures anchored to the page (background images, single-page header logos). */
+	anchoredPictures?: import('./package').PictureBlock[];
+	/** Box border drawn around this paragraph (`w:pBdr`), converted from a surrounding frame (#575). */
+	border?: { color: string; sizePt: number };
 }
 
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
@@ -63,7 +67,7 @@ function singleSpacing(line: Line): number {
 	const family = (
 		line.fragments.find((fragment) => fragment.text.trim())?.font.family ?? ''
 	).toLowerCase();
-	if (/calibri|cambria|candara|consolas|corbel|constantia/.test(family)) return 1.22;
+	if (/calibri|cambria|candara|consolas|corbel|constantia/.test(family)) return 1.2236;
 	if (/arial|helvetica|times|liberation|courier/.test(family)) return 1.15;
 	return 1.17;
 }
@@ -87,16 +91,29 @@ function joinLines(lines: Line[]): Fragment[] {
 	return out;
 }
 
-function alignment(lines: Line[], area: TextArea): Alignment {
+function alignment(lines: Line[], area: TextArea, pageWidth?: number): Alignment {
 	const width = area.right - area.left;
 	const tolerance = Math.max(3, lines[0]!.size * 0.4);
 	const centered = lines.every((line) => {
 		const before = line.left - area.left;
 		const after = area.right - line.right;
-		return before > 2 * line.size && Math.abs(before - after) < tolerance * 1.5;
+		if (before > 2 * line.size && Math.abs(before - after) < tolerance * 1.5) return true;
+		if (
+			pageWidth !== undefined &&
+			before > 2 * line.size &&
+			Math.abs((line.left + line.right) / 2 - pageWidth / 2) < tolerance * 1.5
+		)
+			return true;
+		return false;
 	});
 	if (centered) return 'center';
-	const flushRight = lines.every((line) => Math.abs(area.right - line.right) < tolerance);
+	const rightEdge =
+		pageWidth !== undefined ? Math.max(area.right, pageWidth - area.left) : area.right;
+	const flushRight = lines.every(
+		(line) =>
+			Math.abs(area.right - line.right) < tolerance ||
+			(pageWidth !== undefined && Math.abs(rightEdge - line.right) < tolerance),
+	);
 	const leftEdges = new Set(lines.map((line) => Math.round(line.left)));
 	if (
 		flushRight &&
@@ -119,7 +136,7 @@ export function buildParagraphs(
 	lines: Line[],
 	area: TextArea,
 	bodySize: number,
-	options: { wrapped?: boolean } = {},
+	options: { wrapped?: boolean; pageWidth?: number } = {},
 ): ParagraphBlock[] {
 	const groups: Line[][] = [];
 	let current: Line[] = [];
@@ -169,7 +186,7 @@ export function buildParagraphs(
 	let previousSpacing = 0;
 	for (const group of groups) {
 		const first = group[0]!;
-		const align = alignment(group, area);
+		const align = alignment(group, area, options.pageWidth);
 		const rest = group.length > 1 ? group.slice(1) : group;
 		const restLeft = Math.min(...rest.map((line) => line.left));
 		const indentLeft = align === 'left' || align === 'both' ? Math.max(0, restLeft - area.left) : 0;
@@ -178,9 +195,10 @@ export function buildParagraphs(
 		const gaps = group.slice(1).map((line, index) => line.baseline - group[index]!.baseline);
 		const meanGap = gaps.length ? gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length : 0;
 		const size = Math.max(...group.map((line) => line.size));
-		const lineSpacing = gaps.length
+		const rawSpacing = gaps.length
 			? Math.min(3, Math.max(1, meanGap / (size * singleSpacing(first))))
 			: 1;
+		const lineSpacing = Math.abs(rawSpacing - 1) < 0.015 ? 1 : Math.round(rawSpacing * 240) / 240;
 		const normal = previousSpacing || first.size * singleSpacing(first);
 		const spaceBefore =
 			previousBottom === undefined ? 0 : Math.max(0, first.baseline - previousBottom - normal);
@@ -193,7 +211,7 @@ export function buildParagraphs(
 			indentLeft: Math.abs(indentLeft) < 2 ? 0 : indentLeft,
 			firstLine: Math.abs(firstLine) < 2 ? 0 : firstLine,
 			spaceBefore: spaceBefore < 2 ? 0 : spaceBefore,
-			lineSpacing: Math.round(lineSpacing * 20) / 20,
+			lineSpacing,
 			size,
 		};
 		// Larger or bold short lines are headings; italic display text (a pull quote) is not.

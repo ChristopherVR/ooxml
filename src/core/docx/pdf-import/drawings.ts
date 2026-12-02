@@ -265,6 +265,7 @@ export function attachDrawingText(
 	drawings: readonly VectorDrawing[],
 	lines: readonly Line[],
 	pageArea: number,
+	pageWidth = 0,
 ): Line[] {
 	const candidates: DrawingPiece[] = [];
 	for (const drawing of drawings) {
@@ -274,6 +275,17 @@ export function attachDrawingText(
 			const h = piece.y1 - piece.y0;
 			if (w < 16 || h < 12 || w * h > pageArea * 0.5) continue;
 			if (!piece.fill && !piece.gradient && !piece.patternFill && !piece.stroke) continue;
+			// A wide unfilled stroked rectangle is a paragraph box border (`w:pBdr`), not a text box.
+			if (
+				!piece.fill &&
+				!piece.gradient &&
+				!piece.patternFill &&
+				piece.stroke &&
+				piece.geometry.kind === 'rect' &&
+				pageWidth > 0 &&
+				w > pageWidth * 0.55
+			)
+				continue;
 			candidates.push(piece);
 		}
 	}

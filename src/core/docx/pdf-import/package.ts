@@ -38,6 +38,8 @@ export interface PictureBlock {
 	spaceBefore?: number;
 	/** Alternate text (a tagged figure's). */
 	alt?: string;
+	/** Page-anchored placement (`wp:anchor`, relativeFrom="page") instead of inline. */
+	anchor?: { x: number; y: number; behindDoc?: boolean };
 }
 
 export interface SectionLayout {
@@ -58,6 +60,8 @@ export interface SectionLayout {
 export interface StoryContent {
 	kind: 'header' | 'footer';
 	blocks: ParagraphBlock[];
+	/** Page-anchored pictures belonging to this header or footer (logos, letterheads). */
+	pictures?: PictureBlock[];
 	/** The page the story was taken from (1-based) and the page count, for the page fields. */
 	pageNumber: number;
 	pageCount: number;
@@ -112,6 +116,23 @@ export class Part {
 	}
 }
 
+const HIGHLIGHT_NAMES: Record<string, string> = {
+	FFFF00: 'yellow',
+	'00FF00': 'green',
+	'00FFFF': 'cyan',
+	FF00FF: 'magenta',
+	'0000FF': 'blue',
+	FF0000: 'red',
+	'000080': 'darkBlue',
+	'008080': 'darkCyan',
+	'008000': 'darkGreen',
+	'800080': 'darkMagenta',
+	'800000': 'darkRed',
+	'808000': 'darkYellow',
+	'808080': 'darkGray',
+	C0C0C0: 'lightGray',
+};
+
 export class Writer {
 	readonly media: { name: string; data: Uint8Array }[] = [];
 	#drawing = 0;
@@ -121,6 +142,8 @@ export class Writer {
 	runProperties(fragment: Fragment): string {
 		const family = fragment.font.family;
 		const color = fragment.color.replace('#', '').toUpperCase();
+		const shdHex = fragment.shading?.replace('#', '').toUpperCase();
+		const highlightName = shdHex ? HIGHLIGHT_NAMES[shdHex] : undefined;
 		return el(
 			'w:rPr',
 			{},
@@ -135,7 +158,11 @@ export class Writer {
 					? el('w:sz', { 'w:val': halfPoints(fragment.size) }) +
 						el('w:szCs', { 'w:val': halfPoints(fragment.size) })
 					: '') +
+				(highlightName ? el('w:highlight', { 'w:val': highlightName }) : '') +
 				(fragment.underline ? el('w:u', { 'w:val': 'single' }) : '') +
+				(shdHex && !highlightName
+					? el('w:shd', { 'w:val': 'clear', 'w:color': 'auto', 'w:fill': shdHex })
+					: '') +
 				(fragment.script
 					? el('w:vertAlign', {
 							'w:val': fragment.script === 'super' ? 'superscript' : 'subscript',
@@ -226,10 +253,27 @@ export class Writer {
 		const styleId = extra.style ?? (block.heading ? `Heading${block.heading}` : undefined);
 		const style = styleId ? el('w:pStyle', { 'w:val': styleId }) : '';
 		const tabs = block.tabs?.length
-			? `<w:tabs>${block.tabs.map((tab) => el('w:tab', { 'w:val': 'right', 'w:leader': tab.leader, 'w:pos': twips(tab.position) })).join('')}</w:tabs>`
+			? `<w:tabs>${block.tabs
+					.map((tab) =>
+						el('w:tab', {
+							'w:val': tab.align ?? 'right',
+							'w:leader': tab.leader,
+							'w:pos': twips(tab.position),
+						}),
+					)
+					.join('')}</w:tabs>`
 			: '';
 		const numbering = block.list
 			? `<w:numPr>${el('w:ilvl', { 'w:val': block.list.level })}${el('w:numId', { 'w:val': block.list.numId })}</w:numPr>`
+			: '';
+		const pBdr = block.border
+			? (() => {
+					const sz = Math.max(2, Math.round(block.border.sizePt * 8));
+					const color = block.border.color.replace('#', '').toUpperCase();
+					const side = (tag: string, space: number) =>
+						el(tag, { 'w:val': 'single', 'w:sz': sz, 'w:space': space, 'w:color': color });
+					return `<w:pBdr>${side('w:top', 1)}${side('w:left', 4)}${side('w:bottom', 1)}${side('w:right', 4)}</w:pBdr>`;
+				})()
 			: '';
 		const marks = bookmarkXml(block.bookmarks, this.#bookmarks);
 		const floats = (block.floats ?? [])
@@ -244,7 +288,33 @@ export class Writer {
 		const drawings = (block.drawings ?? [])
 			.map((drawing) => drawingXml(drawing, () => ++this.#drawing))
 			.join('');
-		return `<w:p><w:pPr>${style}${numbering}${tabs}${spacing}${indent}${jc}${sectPr}</w:pPr>${marks.start}${drawings}${floats}${extra.lead ?? ''}${this.runs(block.fragments, part, fields)}${marks.end}</w:p>`;
+		const anchoredPics = (block.anchoredPictures ?? [])
+			.map((pic) => this.anchoredPictureRun(pic, part))
+			.join('');
+		return `<w:p><w:pPr>${style}${numbering}${pBdr}${tabs}${spacing}${indent}${jc}${sectPr}</w:pPr>${marks.start}${anchoredPics}${drawings}${floats}${extra.lead ?? ''}${this.runs(block.fragments, part, fields)}${marks.end}</w:p>`;
+	}
+
+	anchoredPictureRun(block: PictureBlock, part: Part): string {
+		const index = this.media.length + 1;
+		const name = `media/pdf-image${index}.${block.format === 'png' ? 'png' : 'jpeg'}`;
+		this.media.push({ name, data: block.data });
+		const id = part.image(name);
+		const cx = Math.max(1, Math.round(block.width * 12700));
+		const cy = Math.max(1, Math.round(block.height * 12700));
+		const x = Math.round((block.anchor?.x ?? 0) * 12700);
+		const y = Math.round((block.anchor?.y ?? 0) * 12700);
+		const behind = block.anchor?.behindDoc ? '1' : '0';
+		const docPr = ++this.#drawing;
+		return (
+			`<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="${docPr}" behindDoc="${behind}" locked="0" layoutInCell="1" allowOverlap="1">` +
+			`<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>${x}</wp:posOffset></wp:positionH>` +
+			`<wp:positionV relativeFrom="page"><wp:posOffset>${y}</wp:posOffset></wp:positionV>` +
+			`<wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/>` +
+			`<wp:docPr id="${docPr}" name="Picture ${docPr}"${block.alt ? ` descr="${esc(block.alt)}"` : ''}/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>` +
+			`<a:graphic><a:graphicData uri="${PIC_URI}"><pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="Picture ${docPr}"/><pic:cNvPicPr/></pic:nvPicPr>` +
+			`<pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
+			`<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>`
+		);
 	}
 
 	picture(block: PictureBlock, part: Part, sectPr = ''): string {
@@ -322,8 +392,24 @@ export async function writePackage(input: PackageInput): Promise<Uint8Array> {
 		const part = new Part();
 		const fields = new Map<string, string>([[String(story.pageNumber), 'PAGE']]);
 		if (story.pageCount !== story.pageNumber) fields.set(String(story.pageCount), 'NUMPAGES');
-		const body =
-			story.blocks.map((block) => writer.paragraph(block, part, fields)).join('') || '<w:p/>';
+		const picRuns = (story.pictures ?? [])
+			.map((pic) => writer.anchoredPictureRun(pic, part))
+			.join('');
+		const body = story.blocks.length
+			? story.blocks
+					.map((block, index) =>
+						writer.paragraph(
+							block,
+							part,
+							fields,
+							'',
+							index === 0 && picRuns ? { lead: picRuns } : {},
+						),
+					)
+					.join('')
+			: picRuns
+				? `<w:p>${picRuns}</w:p>`
+				: '<w:p/>';
 		const tag = story.kind === 'header' ? 'w:hdr' : 'w:ftr';
 		const name = `${story.kind}1.xml`;
 		zip.file(`word/${name}`, `${XML_DECLARATION}<${tag} ${ROOT_NAMESPACES}>${body}</${tag}>`);

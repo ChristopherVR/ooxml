@@ -32,24 +32,31 @@ function sectionFor(
 	const clamp = (value: number, max: number) => Math.min(max, Math.max(18, value));
 	const header = repeated.find((story) => story.kind === 'header');
 	const footer = repeated.find((story) => story.kind === 'footer');
+	const top = clamp(
+		boxes.length ? Math.min(...boxes.map((box) => box.top)) - 2 : 72,
+		page.height / 3,
+	);
+	const measuredBottom = clamp(
+		boxes.length
+			? page.height -
+					Math.max(
+						...boxes.map((box) => box.bottom),
+						...pages.map((item) => item.notesBottom ?? 0),
+					) -
+					2
+			: 72,
+		page.height / 3,
+	);
+	// On a single-page PDF the text stops wherever the document ends, not at the bottom margin.
+	const bottom = pages.length === 1 ? Math.min(top, measuredBottom) : measuredBottom;
 	return {
 		width: page.width,
 		height: page.height,
 		margins: {
-			top: clamp(boxes.length ? Math.min(...boxes.map((box) => box.top)) - 2 : 72, page.height / 3),
-			bottom: clamp(
-				boxes.length
-					? page.height -
-							Math.max(
-								...boxes.map((box) => box.bottom),
-								...pages.map((item) => item.notesBottom ?? 0),
-							) -
-							2
-					: 72,
-				page.height / 3,
-			),
+			top,
+			bottom,
 			left: clamp(area.left, page.width / 3),
-			right: clamp(page.width - area.right, page.width / 3),
+			right: clamp(page.width - area.right - 0.5, page.width / 3),
 		},
 		header: header ? Math.max(12, header.distance) : 36,
 		footer: footer ? Math.max(12, footer.distance) : 36,

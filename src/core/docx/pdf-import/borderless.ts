@@ -185,7 +185,7 @@ const filledCells = (row: Entry[], count: number) =>
 		.length;
 
 const MARKER_ONLY =
-	/^(?:\(?(?:\d{1,3}|[a-zA-Z]|[ivxlcdmIVXLCDM]{1,6})[.)]|[\u2022\u25cf\u25aa\u25a0\u00b7\u2219\u2013\u2014\-o*\uf000-\uf0ff])$/;
+	/^(?:\d{1,3}(?:\.\d{1,3}){1,3}[.)]?|\(?(?:\d{1,3}|[a-zA-Z]|[ivxlcdmIVXLCDM]{1,6})[.)]|[\u2022\u25cf\u25aa\u25a0\u00b7\u2219\u2013\u2014\-o*\uf000-\uf0ff])$/;
 
 /** Whether the rows make a table rather than lists or paragraphs with tabs. */
 function plausible(rows: Entry[][], count: number): boolean {

@@ -6,14 +6,14 @@ import {
 	type PdfTextSpan,
 } from '../../pdf/index';
 import { applyInternalLinks, applyOutline, resolveAnchors } from './anchors';
-import { applyLinks, applyRules, pageLines, type Line } from './lines';
+import { applyHighlights, applyLinks, applyRules, pageLines, type Line } from './lines';
 import { assemble } from './assemble';
 import { drawingSource, type DrawingSource } from './drawings';
 import { placeDrawings, prepareDrawings } from './drawings-place';
 import { attachFloats } from './floats';
 import { extractEndnotes } from './endnotes';
 import { extractFootnotes } from './footnotes';
-import { applyLeaders, leaderTabs } from './leaders';
+import { applyLeaders, leaderTabs, plainTabStops } from './leaders';
 import { noteParagraphs, type NoteContent } from './note-marks';
 import { writePackage, type PictureBlock, type StoryContent } from './package';
 import { buildParagraphs, rankHeadings, type ParagraphBlock, type TextArea } from './paragraphs';
@@ -149,6 +149,7 @@ async function readPage(
 	// Table rules are not underlines: only the rules no table uses mark text.
 	const { grids, rest } = findGrids(content.rules);
 	const marks = applyRules(all, rest);
+	for (const rule of applyHighlights(all, rest)) marks.add(rule);
 	applyLinks(all, content.links);
 	applyInternalLinks(all, content.links);
 	applyLeaders(all);
@@ -214,6 +215,38 @@ export async function convertPdf(
 	}
 	if (!pages.length) throw new RangeError('The page range selects no page of the PDF.');
 	const repeated = options.headersFooters === false ? [] : extractStories(pages);
+	// Pull page-sized background pictures (#569) and top-margin header pictures (#568) out of the
+	// inline flow so they stay at their PDF coordinates without scaling or pushing body text down.
+	const pageAnchoredPictures = new Map<number, PictureBlock[]>();
+	for (const page of pages) {
+		if (page.scanned || (!page.lines.length && !page.tables.length)) continue;
+		const bodyTop = Math.min(
+			...page.lines.map((line) => line.top),
+			...page.tables.map((table) => table.top),
+		);
+		const kept: (PictureBlock & { x: number })[] = [];
+		const anchored: PictureBlock[] = [];
+		for (const pic of page.pictures) {
+			const isBackground = pic.width * pic.height > page.width * page.height * 0.5;
+			const inTopMargin =
+				!isBackground &&
+				pic.top < page.height * 0.15 &&
+				pic.top + pic.height <= bodyTop + 2 &&
+				pic.top < bodyTop - 4;
+			if (isBackground || inTopMargin) {
+				anchored.push({
+					...pic,
+					anchor: { x: pic.x, y: pic.top, behindDoc: isBackground },
+				});
+			} else {
+				kept.push(pic);
+			}
+		}
+		if (anchored.length) {
+			page.pictures = kept;
+			pageAnchoredPictures.set(page.index, anchored);
+		}
+	}
 	// Table text counts for the body size, the fonts and the text area like any other text.
 	const tableLines = (page: PageWork) =>
 		page.tables.flatMap((table) =>
@@ -249,15 +282,20 @@ export async function convertPdf(
 		[...footnotes, ...(endnotes?.notes ?? [])],
 		bodySize,
 	);
+	const pageWidth0 = pages[0]!.width;
+	const storyRights = repeated
+		.flatMap((story) => story.lines.map((line) => line.right))
+		.filter((r) => r <= pageWidth0 - 18);
+	const bodyRight = median(
+		extents.map((boxes) => Math.max(...boxes.map((box) => box.right))),
+		540,
+	);
 	const area: TextArea = {
 		left: median(
 			extents.map((boxes) => Math.min(...boxes.map((box) => box.left))),
 			72,
 		),
-		right: median(
-			extents.map((boxes) => Math.max(...boxes.map((box) => box.right))),
-			540,
-		),
+		right: Math.max(bodyRight, ...storyRights),
 	};
 	const { blocks, sections } = assemble(pages, area, bodySize, repeated);
 	// Paragraphs in table cells count too, for links, bookmarks, headings and leaders.
@@ -272,6 +310,7 @@ export async function convertPdf(
 	const numbering = assignLists(blocks);
 	applyOutline(paragraphBlocks, reader.outline);
 	leaderTabs(paragraphBlocks, area);
+	plainTabStops(paragraphBlocks, area);
 	const unresolved = resolveAnchors(paragraphBlocks);
 	attachFloats(
 		blocks,
@@ -287,6 +326,22 @@ export async function convertPdf(
 		bodySize,
 		preparedDrawings,
 	);
+	if (pageAnchoredPictures.size) {
+		for (const [pageIndex, pics] of pageAnchoredPictures) {
+			const host = blocks.find(
+				(block): block is ParagraphBlock => block.kind === 'paragraph' && block.page === pageIndex,
+			);
+			if (host) {
+				(host.anchoredPictures ??= []).push(...pics);
+			} else {
+				// No body paragraph on this page (e.g. table-only page): anchor to first paragraph overall.
+				const fallback = blocks.find(
+					(block): block is ParagraphBlock => block.kind === 'paragraph',
+				);
+				if (fallback) (fallback.anchoredPictures ??= []).push(...pics);
+			}
+		}
+	}
 	const toBlocks = (list: NoteContent[]) =>
 		list.map((note) => ({
 			id: note.id,
@@ -295,15 +350,27 @@ export async function convertPdf(
 		}));
 	const noteBlocks = toBlocks(footnotes);
 	const endnoteBlocks = toBlocks(endnotes?.notes ?? []);
-	const stories: StoryContent[] = repeated.map((story) => ({
-		kind: story.kind,
-		blocks: buildParagraphs(story.lines, area, bodySize).map(({ heading: _heading, ...block }) => ({
+	const firstSection = sections[0];
+	const storyArea: TextArea = firstSection
+		? { left: firstSection.margins.left, right: firstSection.width - firstSection.margins.right }
+		: area;
+	const stories: StoryContent[] = repeated.map((story) => {
+		const storyBlocks = buildParagraphs(story.lines, storyArea, bodySize, {
+			pageWidth: firstSection?.width ?? pageWidth0,
+		}).map(({ heading: _heading, ...block }) => ({
 			...block,
 			spaceBefore: 0,
-		})),
-		pageNumber: (story.lines[0]?.page ?? 0) + 1,
-		pageCount: reader.pageCount,
-	}));
+		}));
+		leaderTabs(storyBlocks, storyArea);
+		plainTabStops(storyBlocks, storyArea);
+		return {
+			kind: story.kind,
+			blocks: storyBlocks,
+			...(story.pictures?.length ? { pictures: story.pictures } : {}),
+			pageNumber: (story.lines[0]?.page ?? 0) + 1,
+			pageCount: reader.pageCount,
+		};
+	});
 	const info = reader.info;
 	const packageBytes = await writePackage({
 		blocks,

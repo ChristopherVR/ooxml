@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import { buildPdf, stream } from '../../pdf/test-support/build';
+import { importPdf } from './index';
+
+/** Builds a PDF with 1 or 2 A4 pages, each drawing an image XObject at (x, yFromTop, w, h) and body text. */
+function pdfWithImage(
+	pages: { imgX: number; imgY: number; imgW: number; imgH: number; text: string; textY: number }[],
+): Uint8Array {
+	const W = 595;
+	const H = 842;
+	// 2x2 solid blue RGB image (12 bytes)
+	const rgb = new Uint8Array([0, 80, 160, 0, 80, 160, 0, 80, 160, 0, 80, 160]);
+	const objects: (string | Uint8Array)[] = [
+		'<< /Type /Catalog /Pages 2 0 R >>',
+		'', // placeholder for /Pages (2 0 R)
+		'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', // 3 0 R
+		stream(
+			'/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8',
+			rgb,
+		), // 4 0 R
+	];
+	const kids: string[] = [];
+	for (const p of pages) {
+		const pageObj = objects.length + 1;
+		const contentObj = pageObj + 1;
+		kids.push(`${pageObj} 0 R`);
+		// PDF y-axis is bottom-up: image bottom is H - (imgY + imgH), baseline is H - textY.
+		const imgBottom = H - (p.imgY + p.imgH);
+		const ops = [
+			`q ${p.imgW} 0 0 ${p.imgH} ${p.imgX} ${imgBottom} cm /Im1 Do Q`,
+			`BT /F1 11 Tf 71 ${H - p.textY} Td (${p.text}) Tj ET`,
+		].join('\n');
+		objects.push(
+			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 4 0 R >> >> /Contents ${contentObj} 0 R >>`,
+		);
+		objects.push(stream('', ops));
+	}
+	objects[1] = `<< /Type /Pages /Count ${kids.length} /Kids [${kids.join(' ')}] >>`;
+	return buildPdf(objects);
+}
+
+describe('PDF import picture placement (#568, #569)', () => {
+	it('anchors a single-page header-band picture at its PDF coordinates without pushing text down (#568)', async () => {
+		const pdf = pdfWithImage([
+			{ imgX: 71, imgY: 35, imgW: 113, imgH: 45, text: 'Body starts at 89 pt', textY: 100 },
+		]);
+		const { model } = await importPdf(pdf);
+		// Body should have 1 paragraph (the text), NOT an inline picture paragraph before it.
+		expect(model.blocks).toHaveLength(1);
+		const first = model.blocks[0]!;
+		expect(first.type).toBe('paragraph');
+		if (first.type === 'paragraph') {
+			const imgRun = first.runs.find((r) => r.image);
+			expect(imgRun?.image?.anchored).toBe(true);
+			expect(imgRun?.image?.placement?.behindText).toBeFalsy();
+			expect(imgRun?.image?.widthPx).toBeCloseTo((113 * 96) / 72, 0);
+			expect(imgRun?.image?.heightPx).toBeCloseTo((45 * 96) / 72, 0);
+			expect(first.runs.map((r) => r.text).join('')).toContain('Body starts at 89 pt');
+		}
+	});
+
+	it('moves a repeated header picture on a two-page PDF into the header once (#568)', async () => {
+		const pdf = pdfWithImage([
+			{ imgX: 71, imgY: 35, imgW: 113, imgH: 45, text: 'Page one body text.', textY: 100 },
+			{ imgX: 71, imgY: 35, imgW: 113, imgH: 45, text: 'Page two body text.', textY: 100 },
+		]);
+		const { model, document } = await importPdf(pdf);
+		// Header exists and holds the logo once; body has NO pictures at all.
+		const header = model.sections?.[0]?.headers?.default;
+		expect(header).toBeDefined();
+		const headerPics = header!.blocks
+			.flatMap((b) => (b.type === 'paragraph' ? b.runs : []))
+			.filter((r) => r.image);
+		expect(headerPics).toHaveLength(1);
+		expect(headerPics[0]!.image?.anchored).toBe(true);
+		const bodyPics = model.blocks
+			.flatMap((b) => (b.type === 'paragraph' ? b.runs : []))
+			.filter((r) => r.image);
+		expect(bodyPics).toHaveLength(0);
+		expect(document.media?.size).toBe(1);
+	});
+
+	it('keeps a page-sized picture behind the text as a full-size behindDoc anchor (#569)', async () => {
+		const pdf = pdfWithImage([
+			{ imgX: 0, imgY: 0, imgW: 595, imgH: 842, text: 'Letter text over letterhead.', textY: 120 },
+		]);
+		const { model } = await importPdf(pdf);
+		expect(model.blocks).toHaveLength(1);
+		const first = model.blocks[0]!;
+		expect(first.type).toBe('paragraph');
+		if (first.type === 'paragraph') {
+			const img = first.runs.find((r) => r.image)?.image;
+			expect(img?.anchored).toBe(true);
+			expect(img?.placement?.behindText).toBe(true);
+			// Full page width (595 pt = 793.3 px), NOT scaled down to text width.
+			expect(img?.widthPx).toBeCloseTo((595 * 96) / 72, 0);
+			expect(img?.heightPx).toBeCloseTo((842 * 96) / 72, 0);
+		}
+	});
+
+	it('puts a repeated page-sized background letterhead into the header with behindDoc (#569)', async () => {
+		const pdf = pdfWithImage([
+			{ imgX: 0, imgY: 0, imgW: 595, imgH: 842, text: 'Page 1 letter text.', textY: 120 },
+			{ imgX: 0, imgY: 0, imgW: 595, imgH: 842, text: 'Page 2 letter text.', textY: 120 },
+		]);
+		const { model, document } = await importPdf(pdf);
+		const header = model.sections?.[0]?.headers?.default;
+		expect(header).toBeDefined();
+		const headerPic = header!.blocks
+			.flatMap((b) => (b.type === 'paragraph' ? b.runs : []))
+			.find((r) => r.image)?.image;
+		expect(headerPic?.anchored).toBe(true);
+		expect(headerPic?.placement?.behindText).toBe(true);
+		expect(headerPic?.widthPx).toBeCloseTo((595 * 96) / 72, 0);
+		expect(document.media?.size).toBe(1);
+	});
+});

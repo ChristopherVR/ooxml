@@ -11,7 +11,8 @@ const DOTS = /^[\s.\u2026\u00b7_]*$/;
 export interface LeaderTab {
 	/** Points from the text area's left edge. */
 	position: number;
-	leader: 'dot' | 'underscore';
+	align?: 'left' | 'right';
+	leader?: 'dot' | 'underscore';
 }
 
 export function applyLeaders(lines: Line[]): void {
@@ -55,6 +56,59 @@ export function leaderTabs(blocks: ParagraphBlock[], area: TextArea): void {
 		const ends = block.fragments.flatMap((fragment) => fragment.leader ?? []);
 		if (!ends.length) continue;
 		const right = Math.max(...ends.map((item) => item.right));
-		block.tabs = [{ position: Math.min(right, area.right) - area.left, leader: ends[0]!.kind }];
+		block.tabs = [
+			{ position: Math.min(right, area.right) - area.left, align: 'right', leader: ends[0]!.kind },
+		];
+	}
+}
+
+/**
+ * Tab stops for plain `<w:tab/>` gaps (without dot leaders) so text after a tab lands where the
+ * PDF placed it rather than on the reader's default stops (#573).
+ */
+export function plainTabStops(blocks: ParagraphBlock[], area: TextArea): void {
+	const width = area.right - area.left;
+	for (const block of blocks) {
+		if (block.tabs?.length) continue;
+		if (!block.fragments.some((fragment) => !fragment.leader && fragment.text.includes('\t')))
+			continue;
+		const stops: LeaderTab[] = [];
+		for (const line of block.lines) {
+			const frags = line.fragments;
+			for (let i = 0; i < frags.length - 1; i++) {
+				const frag = frags[i]!;
+				if (frag.leader || !frag.text.endsWith('\t')) continue;
+				const next = frags[i + 1]!;
+				// Collect the segment up to the next tab or end of line.
+				let endIdx = i + 1;
+				while (endIdx < frags.length - 1 && !frags[endIdx]!.text.endsWith('\t')) endIdx++;
+				const last = frags[endIdx]!;
+				const isLastSegment = endIdx === frags.length - 1;
+				const segStart = next.x;
+				const trailing = last.text.length - last.text.trimEnd().length;
+				const trimWidth =
+					trailing > 0
+						? Math.min(
+								last.width * (trailing / Math.max(1, last.text.length)),
+								trailing * 0.28 * last.size,
+							)
+						: 0;
+				const segEnd = last.x + Math.max(0, last.width - trimWidth);
+				const tolerance = Math.max(4, line.size * 0.4);
+				const rightAligned =
+					isLastSegment &&
+					Math.abs(area.right - segEnd) < tolerance &&
+					segStart - area.left > width * 0.45;
+				const position = Math.max(0, (rightAligned ? segEnd : segStart) - area.left);
+				if (position < 2) continue;
+				if (!stops.some((stop) => Math.abs(stop.position - position) < 2)) {
+					stops.push({ position, align: rightAligned ? 'right' : 'left' });
+				}
+			}
+		}
+		if (stops.length) {
+			stops.sort((a, b) => a.position - b.position);
+			block.tabs = stops;
+		}
 	}
 }
