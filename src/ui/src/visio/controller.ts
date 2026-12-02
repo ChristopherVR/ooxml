@@ -631,6 +631,7 @@ export class ViewerController {
 		if (this.#destroyed) return;
 		this.#destroyed = true;
 		this.#clipboard.destroy();
+		this.cancelPreview();
 		this.#invalidateEdit();
 		this.#history = null;
 		this.#selectionHistory = new WeakMap();

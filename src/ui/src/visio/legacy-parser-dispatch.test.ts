@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { VisioDocument } from 'ooxml-core/visio';
+import { createVsdx, parseVsdx, type VisioDocument } from 'ooxml-core/visio';
 import { ViewerController } from './controller';
 import { createWorkerParser } from './worker-parser';
+import type { EditWorkerRequest } from './worker-editor';
 import { demoDocument } from 'ooxml-core/visio/ui';
 
 const { loadVisio, convertMetafileToSvgTree } = vi.hoisted(() => ({
@@ -52,7 +53,7 @@ describe('unified legacy parser dispatch', () => {
 
 	it('dispatches both worker formats through loadVisio with the metafile converter and reports failures', async () => {
 		const worker: {
-			onmessage: ((event: MessageEvent<ArrayBuffer>) => Promise<void>) | null;
+			onmessage: ((event: MessageEvent<ArrayBuffer | EditWorkerRequest>) => Promise<void>) | null;
 			postMessage: ReturnType<typeof vi.fn>;
 			importScripts: () => void;
 		} = { onmessage: null, postMessage: vi.fn(), importScripts: () => {} };
@@ -83,5 +84,38 @@ describe('unified legacy parser dispatch', () => {
 		});
 		expect(loadVisio).toHaveBeenCalledTimes(3);
 		expect(worker.postMessage).toHaveBeenCalledTimes(3);
+
+		const created = await createVsdx();
+		await worker.onmessage!(
+			new MessageEvent<EditWorkerRequest>('message', {
+				data: {
+					kind: 'edit',
+					bytes: Uint8Array.from(created).buffer,
+					edits: [
+						{
+							type: 'create-rectangle',
+							pageId: '0',
+							shapeId: '1',
+							x: 2,
+							y: 3,
+							width: 1,
+							height: 1,
+						},
+					],
+				},
+			}),
+		);
+		const edited = worker.postMessage.mock.lastCall?.[0];
+		expect(edited).toMatchObject({ ok: true, keepAlive: true });
+		expect(edited.document).toEqual(await parseVsdx(edited.bytes));
+		expect(edited.document.pages[0].shapes.map(({ id }: { id: string }) => id)).toEqual(['1']);
+		await worker.onmessage!(
+			new MessageEvent<EditWorkerRequest>('message', {
+				data: { kind: 'edit', bytes: Uint8Array.from(edited.bytes).buffer, edits: [] },
+			}),
+		);
+		const noOp = worker.postMessage.mock.lastCall?.[0];
+		expect(noOp).toMatchObject({ ok: true, keepAlive: true, changedParts: [] });
+		expect(noOp.document).toBe(edited.document);
 	});
 });

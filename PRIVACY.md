@@ -344,6 +344,10 @@ state. Omit the collaboration configuration or leave the room to keep future edi
   formatting rule. These requests send the asset URL and standard browser metadata. Drawings and
   workbooks without those features skip the requests. If the assets are unavailable offline, the
   drawing reports an unsupported preview or the formula returns an error. File contents stay local.
+- The first Visio edit in a worker loads its editing module from the application's own origin.
+  Rendering an admitted metafile after the edit can load the bundled decoder described above.
+  Both requests carry only application asset URLs and standard browser metadata. A read-only
+  viewer skips the editing module. Editing requires the local application assets to be available.
 - Selecting a local stencil file or running a Visio stencil authoring command loads its bundled
   translations, editing code and worker from the application's own origin as needed. Those
   requests carry only the application asset URLs. The Shapes pane menus are in the app bundle.
