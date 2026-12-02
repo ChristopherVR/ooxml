@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import JSZip from 'jszip';
-import { describe, expect, it } from 'vitest';
-import { putCell } from '../cells';
+import { describe, expect, it, vi } from 'vitest';
+import { getCell, putCell } from '../cells';
 import type { Workbook } from '../model';
 import { internStyle } from '../styles';
 import { createWorkbook, defaultCellStyle } from '../workbook';
@@ -85,6 +85,40 @@ export function duplicateLikeEdit(
 }
 
 describe('saveXlsx round trips', () => {
+	it('reuses unchanged scalar cell XML and observes in-place edits to cells and styles', async () => {
+		const workbook = createWorkbook({ sheets: ['Data', 'Summary'] });
+		const sheet = workbook.sheets[0]!;
+		const details = workbook.sheets[1]!;
+		for (let row = 0; row < 80; row++)
+			for (let col = 0; col < 30; col++) putCell(sheet, row, col, { value: row + col });
+		const styleId = internStyle(workbook, { ...defaultCellStyle(), numFmt: '0.00' });
+		const a1 = getCell(sheet, 0, 0)!;
+		a1.styleId = styleId;
+		const initial = await parts(await saveXlsx(workbook));
+		putCell(details, 0, 0, { value: 'Changed' });
+		const cellKeys = vi.spyOn(sheet.rows.get(0)!, 'keys');
+		try {
+			const next = await parts(await saveXlsx(workbook));
+			expect(next.get('xl/worksheets/sheet1.xml')).toEqual(initial.get('xl/worksheets/sheet1.xml'));
+			expect(text(next, 'xl/sharedStrings.xml')).toContain('Changed');
+			const reusedPasses = cellKeys.mock.calls.length;
+			cellKeys.mockClear();
+			a1.value = -3;
+			const changed = await loadXlsx(await saveXlsx(workbook));
+			expect(getCell(changed.sheets[0]!, 0, 0)?.value).toBe(-3);
+			expect(cellKeys).toHaveBeenCalledTimes(reusedPasses + 1);
+		} finally {
+			cellKeys.mockRestore();
+		}
+		workbook.styles.pop();
+		const withoutStyle = await parts(await saveXlsx(workbook));
+		expect(text(withoutStyle, 'xl/worksheets/sheet1.xml')).toContain('<c r="A1"><v>-3</v></c>');
+		a1.value = 'New shared string';
+		const textEdition = await loadXlsx(await saveXlsx(workbook));
+		expect(getCell(textEdition.sheets[0]!, 0, 0)?.value).toBe('New shared string');
+		expect(getCell(textEdition.sheets[1]!, 0, 0)?.value).toBe('Changed');
+	});
+
 	it.each(FIXTURES)('load -> save -> load keeps the model of %s', async (name) => {
 		const first = await loadXlsx(fixture(name));
 		const second = await loadXlsx(await saveXlsx(first));
