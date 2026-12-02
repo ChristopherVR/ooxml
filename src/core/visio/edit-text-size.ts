@@ -108,19 +108,23 @@ export async function refreshTextSizes<T extends Result>(
 		const { pkg, parts, pages } = await openEditablePackage(result.bytes, limits, check);
 		const template = masterTemplate(pkg);
 		const roots = new Map<string, Element>();
-		for (const [pageId, path] of pages) {
-			const source = await visioXml(pkg, path, 'PageContents');
-			roots.set(pageId, (source.ownerDocument!.cloneNode(true) as Document).documentElement);
-		}
+		const readRoot = async (pageId: string, path: string): Promise<Element> => {
+			const cached = roots.get(pageId);
+			if (cached) return cached;
+			const root = await visioXml(pkg, path, 'PageContents');
+			roots.set(pageId, root);
+			return root;
+		};
+		const targetPages = [...new Set(targets.map(({ pageId }) => pageId))];
 		const dirty = new Set<string>();
 		let model: VisioDocument | undefined;
 		for (const target of targets) {
 			check();
-			const root = roots.get(target.pageId);
-			if (!root) continue;
+			const path = pages.get(target.pageId);
+			if (!path) continue;
+			const root = await readRoot(target.pageId, path);
 			// One target is all or nothing: it works on a copy of its page.
 			const copy = (root.ownerDocument!.cloneNode(true) as Document).documentElement;
-			const trial = new Map(roots).set(target.pageId, copy);
 			try {
 				const found = textTarget(copy, target.shapeId, check);
 				const master =
@@ -132,7 +136,7 @@ export async function refreshTextSizes<T extends Result>(
 					found.node,
 					master ?? copy.ownerDocument!.createElementNS(copy.namespaceURI, 'Shape'),
 				);
-				model ??= await parseVsdx(result.bytes, { limits });
+				model ??= await parseVsdx(result.bytes, { limits, pages: targetPages });
 				const shape = findShape(
 					model.pages.find((page) => page.id === target.pageId)?.shapes ?? [],
 					target.shapeId,
@@ -172,10 +176,20 @@ export async function refreshTextSizes<T extends Result>(
 					} else writeInstanceCell(sheet, write.cell, format(write.value), { formula: 'Inh' });
 				}
 				const touched = new Set([target.pageId]);
-				if (writes.some((write) => write.cell.names.some((name) => OUTLINE.test(name))))
-					for (const connector of glueParticipants(copy, target.shapeId).connectors)
+				const connectors = writes.some((write) =>
+					write.cell.names.some((name) => OUTLINE.test(name)),
+				)
+					? glueParticipants(copy, target.shapeId).connectors
+					: [];
+				if (connectors.length) {
+					// Rerouting includes a document-wide formula proof. Plain text resizing needs only
+					// the pages with measured text; open the other DOMs when that proof is required.
+					for (const [pageId, pagePath] of pages) await readRoot(pageId, pagePath);
+					const trial = new Map(roots).set(target.pageId, copy);
+					for (const connector of connectors)
 						for (const page of rerouteConnector(trial, target.pageId, connector, check))
 							touched.add(page);
+				}
 				roots.set(target.pageId, copy);
 				for (const page of touched) dirty.add(page);
 				++resized;
