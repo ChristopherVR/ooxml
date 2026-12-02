@@ -56,7 +56,8 @@ function sectionFor(
 			top,
 			bottom,
 			left: clamp(area.left, page.width / 3),
-			right: clamp(page.width - area.right - 0.5, page.width / 3),
+			// Give 1 pt of right-margin cushion so sub-point metric differences never wrap the widest line (#570).
+			right: clamp(page.width - area.right - 1.0, page.width / 3),
 		},
 		header: header ? Math.max(12, header.distance) : 36,
 		footer: footer ? Math.max(12, footer.distance) : 36,
