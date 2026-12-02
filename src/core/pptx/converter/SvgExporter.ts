@@ -554,6 +554,18 @@ function renderShapeShadow(
 ): string {
 	const style = el.shapeStyle;
 	if (!style?.shadowColor || !body || style.shadowOpacity === 0) return body;
+	const hasFill =
+		style.fillOpacity !== 0 &&
+		style.fillMode !== 'none' &&
+		(style.fillMode === 'gradient' ||
+			style.fillMode === 'pattern' ||
+			(style.fillColor && style.fillColor !== 'none'));
+	const hasStroke =
+		style.strokeColor &&
+		style.strokeColor !== 'none' &&
+		style.strokeWidth !== 0 &&
+		style.strokeOpacity !== 0;
+	if (!hasFill && !hasStroke) return body;
 	if (
 		(style.shadowScaleX ?? 100000) !== 100000 ||
 		(style.shadowScaleY ?? 100000) !== 100000 ||
