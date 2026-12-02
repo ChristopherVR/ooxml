@@ -57,7 +57,9 @@ export function resolveCellVisuals(
 					placement.columnCount,
 				)
 			: {});
-	const hasBorderInfo = Boolean(styled.borders || table.borders || cell.borders);
+	const hasBorderInfo = Boolean(
+		styled.borders || styled.cellBorders || table.borders || cell.borders,
+	);
 	const fill = cell.shadingFill || cell.shadingThemeFill || cell.percentageShading ? cell : styled;
 	const themedFill =
 		theme && fill.shadingThemeFill && resolveThemeColorReference(fill.shadingThemeFill, theme);
@@ -77,6 +79,7 @@ export function resolveCellVisuals(
 		const border =
 			cell.borders?.[side] ??
 			edgeFrom(table.borders, side, boundary[side]) ??
+			styled.cellBorders?.[side] ??
 			edgeFrom(styled.borders, side, boundary[side]) ??
 			NONE;
 		const color =

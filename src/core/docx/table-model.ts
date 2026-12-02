@@ -104,6 +104,8 @@ export interface TableCell {
 	textDirection?: StTextDirection;
 	/** Layout input from `w:hideMark`: ignore the final cell mark when sizing the row. */
 	hideMark?: boolean;
+	/** Layout input from `w:noWrap`: keep cell text on one line in AutoFit tables without a fixed width (#592). */
+	noWrap?: boolean;
 	shadingFill?: string;
 	percentageShading?: import('./percentage-shading').PercentageShading;
 	shadingThemeFill?: ThemeColorReference;
@@ -139,6 +141,8 @@ export type TableConditionalRegion =
 export interface TableStyleConditionalFormatting {
 	paragraph?: ParagraphFormatting;
 	borders?: TableBorders;
+	/** Cell-level `w:tblStylePr/w:tcPr/w:tcBorders` applied directly to each side of matching cells (#598). */
+	cellBorders?: TableBorders;
 	shadingFill?: string;
 	percentageShading?: import('./percentage-shading').PercentageShading;
 	shadingThemeFill?: ThemeColorReference;

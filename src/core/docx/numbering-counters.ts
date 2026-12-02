@@ -4,25 +4,34 @@ import type { NumberingCatalog, NumberingLevelDefinition } from './numbering-mod
 import { resolveNumberingLevel } from './numbering-parse';
 import { formatListNumber } from './numbering-format';
 
-/** Per `numId`, the current value of each level. */
+/** Per `abstractNumId` (falling back to `numId`), the current value of each level (#590). */
 export class NumberingCounters {
 	private counts = new Map<string, Map<number, number>>();
 	private started = new Map<string, Set<number>>();
+	private appliedOverrides = new Set<string>();
 
-	private forNum(numId: string): Map<number, number> {
-		let counts = this.counts.get(numId);
+	constructor(private readonly defaultCatalog?: NumberingCatalog) {}
+
+	private counterKey(numId: string, catalog?: NumberingCatalog): string {
+		const resolved = catalog ?? this.defaultCatalog;
+		const abstractNumId = resolved?.nums[numId]?.abstractNumId;
+		return abstractNumId !== undefined ? `abstract:${abstractNumId}` : `num:${numId}`;
+	}
+
+	private forKey(key: string): Map<number, number> {
+		let counts = this.counts.get(key);
 		if (!counts) {
 			counts = new Map();
-			this.counts.set(numId, counts);
+			this.counts.set(key, counts);
 		}
 		return counts;
 	}
 
-	private startedLevels(numId: string): Set<number> {
-		let started = this.started.get(numId);
+	private startedLevels(key: string): Set<number> {
+		let started = this.started.get(key);
 		if (!started) {
 			started = new Set();
-			this.started.set(numId, started);
+			this.started.set(key, started);
 		}
 		return started;
 	}
@@ -34,9 +43,19 @@ export class NumberingCounters {
 		def: NumberingLevelDefinition,
 		catalog: NumberingCatalog,
 	): number {
-		const counts = this.forNum(numId);
-		const started = this.startedLevels(numId);
-		const next = started.has(level) ? (counts.get(level) ?? def.start) + 1 : def.start;
+		const key = this.counterKey(numId, catalog);
+		const counts = this.forKey(key);
+		const started = this.startedLevels(key);
+		const startOverride = catalog.nums[numId]?.levelOverrides?.[level]?.startOverride;
+		const overrideKey = `${numId}:${level}`;
+		let next: number;
+		if (startOverride !== undefined && !this.appliedOverrides.has(overrideKey)) {
+			this.appliedOverrides.add(overrideKey);
+			// Use def.start (which already resolves startOverride vs lvl/start precedence in Word).
+			next = def.start;
+		} else {
+			next = started.has(level) ? (counts.get(level) ?? def.start) + 1 : def.start;
+		}
 		counts.set(level, next);
 		started.add(level);
 		for (const deeper of [...started]) {
@@ -66,9 +85,10 @@ export class NumberingCounters {
 	}
 
 	/** Sets a level's value, as a LISTNUM `\s` start does, restarting the deeper levels. */
-	set(numId: string, level: number, value: number): void {
-		const counts = this.forNum(numId);
-		const started = this.startedLevels(numId);
+	set(numId: string, level: number, value: number, catalog?: NumberingCatalog): void {
+		const key = this.counterKey(numId, catalog);
+		const counts = this.forKey(key);
+		const started = this.startedLevels(key);
 		counts.set(level, value);
 		started.add(level);
 		for (const deeper of [...started])
@@ -79,8 +99,8 @@ export class NumberingCounters {
 	}
 
 	/** Current value for an ancestor placeholder, defaulting to its own start when never instantiated. */
-	current(numId: string, level: number, start: number): number {
-		return this.forNum(numId).get(level) ?? start;
+	current(numId: string, level: number, start: number, catalog?: NumberingCatalog): number {
+		return this.forKey(this.counterKey(numId, catalog)).get(level) ?? start;
 	}
 }
 
@@ -98,7 +118,7 @@ export function substituteLvlText(
 		if (ancestorLevel > level) return match;
 		const ancestorDef = resolveNumberingLevel(catalog, numId, ancestorLevel);
 		const start = ancestorDef?.start ?? 1;
-		const value = counters.current(numId, ancestorLevel, start);
+		const value = counters.current(numId, ancestorLevel, start, catalog);
 		const fmt = forceDecimal ? 'decimal' : (ancestorDef?.numFmt ?? 'decimal');
 		return formatListNumber(fmt, value);
 	});

@@ -102,11 +102,9 @@ export function distributeColumns(columns: AutofitColumn[], target: AutofitTarge
 	);
 	const sum = (values: number[]) => values.reduce((acc, value) => acc + value, 0);
 	const limit = tableWidth ?? available;
-	// A preferred table width below the content minimum gives way to the minimum (Word's grids),
-	// but the minimum itself stays inside the text column: an unbreakable token (a URL, an IBAN)
-	// then breaks inside its cell instead of pushing the table off the page (#320).
-	if (sum(min) >= limit)
-		return roundToTotal(sum(min) > available ? capToTotal(min, available) : min);
+	// A preferred table width below the content minimum gives way to the minimum: Word widens
+	// auto-fit columns to their longest unbreakable word (or noWrap line), even past margins (#591, #592).
+	if (sum(min) >= limit) return roundToTotal(min);
 	if (sum(max) <= limit) {
 		if (tableWidth === undefined) return roundToTotal(max);
 		// A table wider than its content grows the automatic columns in proportion to their

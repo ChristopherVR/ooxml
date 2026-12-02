@@ -13,6 +13,7 @@ import {
 	type DocumentModel,
 	type ReviewDisplayMode,
 } from '../index';
+import { symbolBullets } from '../symbol-bullets';
 import {
 	createFakeMeasurer,
 	createPageStories,
@@ -277,6 +278,12 @@ export async function exportDocxPdf(
 	const measurer = options.measurer ?? fileMeasurer ?? createFakeMeasurer();
 	const report = new DocxPdfReportBuilder();
 	const glyphFallback = files.faces.length ? files.glyphFallback.bind(files) : undefined;
+	const hasSymbolFont = files.faces.length
+		? (family: string) => {
+				const matched = files.match(family);
+				return Boolean(matched && files.face(matched.family, false, false)?.font.symbolEncoded);
+			}
+		: undefined;
 	const computed = refreshComputedFields(model);
 	const projected = reviewDocumentFormatting(
 		mode === 'final'
@@ -289,6 +296,7 @@ export async function exportDocxPdf(
 	const layout = layoutDocumentModel(projected.model, measurer, {
 		reviewDisplayMode: mode === 'all' && balloonMode === 'all' ? 'simple' : mode,
 		...(glyphFallback ? { fontForGrapheme: glyphFallback } : {}),
+		...(hasSymbolFont ? { hasSymbolFont } : {}),
 		...(options.oversizedCantSplitRow
 			? { oversizedCantSplitRow: options.oversizedCantSplitRow }
 			: {}),
@@ -304,7 +312,11 @@ export async function exportDocxPdf(
 		projected.model,
 		layout.pages,
 		measurer,
-		{ reviewDisplayMode: mode, ...(glyphFallback ? { fontForGrapheme: glyphFallback } : {}) },
+		{
+			reviewDisplayMode: mode,
+			...(glyphFallback ? { fontForGrapheme: glyphFallback } : {}),
+			...(hasSymbolFont ? { hasSymbolFont } : {}),
+		},
 		(message) => report.note(message),
 		options.now,
 	);
@@ -321,6 +333,10 @@ export async function exportDocxPdf(
 				files.match(family, model.fontFallbacks?.get(family.toLowerCase()))?.family,
 			symbolGlyph,
 			pairKerning,
+			symbolUnicode: (family, code) =>
+				symbolBullets(family)
+					?.get(code - 0xf000)
+					?.codePointAt(0),
 		}),
 		measurer,
 		report,

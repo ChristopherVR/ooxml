@@ -43,13 +43,15 @@ it('restarts a skipped level independently of an intermediate never-restart leve
 	]);
 });
 
-it('resolves restart and start overrides per numbering instance without sharing counters', async () => {
+it('resolves restart and start overrides per numbering instance without sharing counters across distinct abstractNums', async () => {
 	const { model } = await loadDocx(await restartFixture(undefined));
 	const catalog = model.numberingCatalog!;
 	const level = catalog.abstractNums['0']!.levels[2]!;
+	catalog.abstractNums['1'] = structuredClone(catalog.abstractNums['0']!);
+	catalog.abstractNums['1'].id = '1';
 	catalog.nums['2'] = {
 		id: '2',
-		abstractNumId: '0',
+		abstractNumId: '1',
 		// Keep both starts consistent here: this case tests independent instances.
 		// Conflicting start values have their own native Word compatibility cases.
 		levelOverrides: { 2: { startOverride: 7, lvl: { ...level, start: 7, lvlRestart: 0 } } },

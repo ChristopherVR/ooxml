@@ -36,6 +36,7 @@ export function placeFloatingTable(
 	table: LayoutTable & { floating: NonNullable<LayoutTable['floating']> },
 	measurer: TextMeasurer,
 	note: (message: string) => void,
+	pinnedY?: Map<string, { pageIndex: number; yPx: number }>,
 ): boolean {
 	if (!floatable(table)) {
 		note(FLOATING_TABLE_IN_FLOW_NOTE);
@@ -69,28 +70,49 @@ export function placeFloatingTable(
 			Math.max(0, ...(row?.cells ?? []).map((cell) => cell.borders?.[side]?.widthPx ?? 0));
 		heightPx += edge(table.rows[0], 'top') + edge(table.rows.at(-1), 'bottom');
 	}
+	const frame = table.floating;
+	const computePosition = () =>
+		floatPosition(
+			{
+				widthPx,
+				heightPx,
+				relativeFromH: frame.relativeFromH,
+				...(frame.alignH ? { alignH: frame.alignH } : {}),
+				offsetXPx: frame.offsetXPx,
+				relativeFromV: frame.relativeFromV,
+				...(frame.alignV ? { alignV: frame.alignV } : {}),
+				offsetYPx: frame.offsetYPx,
+			},
+			cursor.page,
+			cursor.column,
+			{ topPx: cursor.page.marginTopPx + cursor.y, heightPx },
+		);
+	let position = computePosition();
+	// A negative-offset floating table keeps its pass-0 vertical anchor when the preceding line
+	// moves below it on subsequent wrap passes (#593).
+	const isNegativeParagraphAnchor =
+		frame.relativeFromV === 'paragraph' && (frame.offsetYPx ?? 0) < 0;
+	const pinned = isNegativeParagraphAnchor ? pinnedY?.get(table.id) : undefined;
+	let topPx = pinned && pinned.pageIndex === cursor.page.index ? pinned.yPx : position.yPx;
+	// With negative w:tblpY, a floating table that does not fit in the remaining space moves
+	// whole to the next page instead of splitting on the current page (#596).
+	if (
+		(frame.offsetYPx ?? 0) < 0 &&
+		topPx + heightPx > cursor.page.heightPx - cursor.page.marginBottomPx + 1e-6 &&
+		!cursor.atColumnTop
+	) {
+		cursor.newPage();
+		position = computePosition();
+		topPx = Math.max(cursor.page.marginTopPx, position.yPx);
+	}
 	const page = cursor.page;
 	const column = cursor.column;
-	const frame = table.floating;
-	const position = floatPosition(
-		{
-			widthPx,
-			heightPx,
-			relativeFromH: frame.relativeFromH,
-			...(frame.alignH ? { alignH: frame.alignH } : {}),
-			offsetXPx: frame.offsetXPx,
-			relativeFromV: frame.relativeFromV,
-			...(frame.alignV ? { alignV: frame.alignV } : {}),
-			offsetYPx: frame.offsetYPx,
-		},
-		page,
-		column,
-		{ topPx: page.marginTopPx + cursor.y, heightPx },
-	);
-	const topPx = position.yPx;
 	if (topPx < 0 || topPx + heightPx > page.heightPx - page.marginBottomPx) {
 		note(FLOATING_TABLE_IN_FLOW_NOTE);
 		return false;
+	}
+	if (isNegativeParagraphAnchor && !pinned) {
+		pinnedY?.set(table.id, { pageIndex: page.index, yPx: topPx });
 	}
 	note(FLOATING_TABLE_NOTE);
 	const box: LayoutTableBox = {

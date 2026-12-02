@@ -38,18 +38,35 @@ export function stackCellBlocks(
 			top,
 			starts,
 			sides,
+			Boolean(cell.addParagraphSpacing),
 		);
 	let y = top;
 	const boxes: LayoutParagraphBox[] = [];
 	const tables: LayoutTableBox[] = [];
+	let pendingParagraphs: LayoutParagraph[] = [];
+	const flushParagraphs = () => {
+		if (!pendingParagraphs.length) return;
+		const result = stackParagraphs(
+			pendingParagraphs,
+			width,
+			measurer,
+			note,
+			y,
+			starts,
+			sides,
+			Boolean(cell.addParagraphSpacing),
+		);
+		boxes.push(...result.boxes);
+		y = result.heightPx;
+		pendingParagraphs = [];
+	};
 	for (const source of cell.blocks) {
 		if (source.kind === 'paragraph') {
 			if (starts && !starts.has(source.id)) continue;
-			const result = stackParagraphs([source], width, measurer, note, y, starts, sides);
-			boxes.push(...result.boxes);
-			y = result.heightPx;
+			pendingParagraphs.push(source);
 			continue;
 		}
+		flushParagraphs();
 		// A nested AutoFit table sizes its columns for the cell's content width.
 		const block = resolveTableAutofit(source, width, measurer, note);
 		const edges = physicalFragments ? nestedFragmentEdges(block) : undefined;
@@ -144,6 +161,7 @@ export function stackCellBlocks(
 			tables.push(frame);
 		}
 	}
+	flushParagraphs();
 	// Cell paragraphs can run in parallel across a nested row; shared split machinery expects y order.
 	boxes.sort((a, b) => a.yPx - b.yPx);
 	return { heightPx: y, boxes, tables };

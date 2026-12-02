@@ -113,12 +113,20 @@ export function lineMetrics(
 	let objectDescent = 0;
 	let textSizePx = 0;
 	let marker: { above: number; below: number; sizePx: number } | undefined;
-	// A run that holds only spaces does not make a line taller than its other text (#393).
+	// A run that holds only spaces or tabs does not make a line taller than its other text (#393, #602).
 	const spaceOnly = (token: BreakToken) =>
-		token.kind === 'space' && !paragraph.runs[token.runIndex]?.text.trim();
+		(token.kind === 'space' || token.kind === 'tab') &&
+		!paragraph.runs[token.runIndex]?.text.trim();
 	const hasText = placed.some(
 		({ token }) => !spaceOnly(token) && !paragraph.runs[token.runIndex]?.marker,
 	);
+	// An empty numbered paragraph is at least as tall as its paragraph mark's font (#603).
+	if (!empty && !hasText && paragraph.emptyLineFont) {
+		const markMetrics = fontMetrics(measurer, paragraph.emptyLineFont);
+		above = Math.max(above, markMetrics.ascent);
+		below = Math.max(below, markMetrics.descent);
+		countedAbove = Math.max(countedAbove, markMetrics.ascent);
+	}
 	for (const { token } of placed) {
 		const run = paragraph.runs[token.runIndex];
 		if (hasText && spaceOnly(token)) continue;

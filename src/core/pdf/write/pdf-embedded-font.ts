@@ -57,6 +57,7 @@ export class PdfEmbeddedFont implements PdfCidFont {
 		readonly font: TrueTypeFont,
 		readonly symbolGlyph?: PdfSymbolGlyph,
 		readonly pairKerning?: PdfPairKerning,
+		readonly symbolUnicode?: (family: string, code: number) => number | undefined,
 	) {
 		this.family = file.family;
 		// The host's flag, or the font's own weight (a bold face the host did not flag).
@@ -69,12 +70,13 @@ export class PdfEmbeddedFont implements PdfCidFont {
 		file: PdfFontFile,
 		symbolGlyph?: PdfSymbolGlyph,
 		pairKerning?: PdfPairKerning,
+		symbolUnicode?: (family: string, code: number) => number | undefined,
 	): PdfEmbeddedFont | undefined {
 		const font = parseTrueType(file.data);
 		// A PDF carries a subset of the outlines: restricted, no-subsetting and bitmap-only faces
 		// may not be embedded that way.
 		if (!font || !mayEmbedFontSubset(embeddingPermission(font.embeddingFlags))) return undefined;
-		return new PdfEmbeddedFont(file, font, symbolGlyph, pairKerning);
+		return new PdfEmbeddedFont(file, font, symbolGlyph, pairKerning, symbolUnicode);
 	}
 	#coversCache = new Map<string, boolean>();
 	#widthCache = new Map<string, number>();
@@ -138,7 +140,11 @@ export class PdfEmbeddedFont implements PdfCidFont {
 	encodeGlyph(glyph: number, char: string): string {
 		// Each character drawn with glyph 0 (the missing-glyph box) has a CID of its own, as in Word's
 		// PDFs: the ToUnicode map gives the character, the subset a copy of glyph 0 there.
-		const code = char === ' ' ? 32 : char.codePointAt(0)!;
+		const rawCode = char === ' ' ? 32 : char.codePointAt(0)!;
+		const code =
+			this.font.symbolEncoded && rawCode >= 0xf000 && rawCode <= 0xf0ff
+				? (this.symbolUnicode?.(this.family, rawCode) ?? rawCode)
+				: rawCode;
 		const key = glyph || -code - 1;
 		let cid = this.#cids.get(key);
 		if (cid === undefined) {
@@ -203,12 +209,19 @@ export class PdfFontSet {
 			symbolGlyph?: PdfSymbolGlyph;
 			/** Reads each font's pair kerning for `kern` (without it, fonts do not kern). */
 			pairKerning?: PdfPairKerning;
+			/** Maps a symbol font's U+F0xx code to its Unicode equivalent in ToUnicode (#586). */
+			symbolUnicode?: (family: string, code: number) => number | undefined;
 		} = {},
 	) {
 		this.embedAll = !!options.embedAll;
 		this.#substitute = options.substitute;
 		this.fonts = files.flatMap((file) => {
-			const font = PdfEmbeddedFont.create(file, options.symbolGlyph, options.pairKerning);
+			const font = PdfEmbeddedFont.create(
+				file,
+				options.symbolGlyph,
+				options.pairKerning,
+				options.symbolUnicode,
+			);
 			return font ? [font] : [];
 		});
 	}

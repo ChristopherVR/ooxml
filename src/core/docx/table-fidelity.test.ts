@@ -182,8 +182,8 @@ describe('table grid, merge, border, shading and style fidelity', () => {
 		// Row 0 is both banded (band1Horz) and firstRow; firstRow has higher precedence.
 		const firstRow = resolveTableStyleFormatting('Grid', catalog, { firstRow: true }, 0, 3, 0, 2);
 		expect(firstRow.shadingFill).toBe('#4472C4');
-		// Row 2 (not first/last, even index => band1Horz) falls back to banding only.
-		const bandedRow = resolveTableStyleFormatting('Grid', catalog, { firstRow: true }, 2, 3, 0, 2);
+		// Row 1 (first body row after firstRow header) gets band1Horz (#599).
+		const bandedRow = resolveTableStyleFormatting('Grid', catalog, { firstRow: true }, 1, 3, 0, 2);
 		expect(bandedRow.shadingFill).toBe('#D9E2F3');
 	});
 

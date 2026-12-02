@@ -19,7 +19,11 @@ export function tableStyleRegionMask(
 	const eff = look ?? DEFAULT_TABLE_LOOK;
 	let mask = 0;
 	if (!eff.noVBand) mask |= colIndex % 2 === 0 ? 1 : 2;
-	if (!eff.noHBand) mask |= rowIndex % 2 === 0 ? 4 : 8;
+	// With firstRow enabled, row banding starts on the first row after the header (#599).
+	if (!eff.noHBand && !(eff.firstRow && rowIndex === 0)) {
+		const bandRow = eff.firstRow ? rowIndex - 1 : rowIndex;
+		mask |= bandRow % 2 === 0 ? 4 : 8;
+	}
 	if (eff.lastColumn && colIndex === colCount - 1) mask |= 16;
 	if (eff.firstColumn && colIndex === 0) mask |= 32;
 	if (eff.lastRow && rowIndex === rowCount - 1) mask |= 64;
@@ -106,6 +110,7 @@ export function resolveTableStyleFormatting(
 	return {
 		...resolved,
 		...(resolved.borders ? { borders: { ...resolved.borders } } : {}),
+		...(resolved.cellBorders ? { cellBorders: { ...resolved.cellBorders } } : {}),
 		...(resolved.run ? { run: { ...resolved.run } } : {}),
 		...(resolved.paragraph ? { paragraph: { ...resolved.paragraph } } : {}),
 	};
@@ -122,6 +127,7 @@ function mergeFormatting(
 ): TableStyleConditionalFormatting {
 	const next = { ...result };
 	if (level.borders) next.borders = { ...result.borders, ...level.borders };
+	if (level.cellBorders) next.cellBorders = { ...result.cellBorders, ...level.cellBorders };
 	if (level.shadingFill) next.shadingFill = level.shadingFill;
 	if (level.percentageShading) next.percentageShading = level.percentageShading;
 	else if (level.shadingFill) delete next.percentageShading;

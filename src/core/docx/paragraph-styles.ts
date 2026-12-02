@@ -204,6 +204,26 @@ const numberingResolvers = new WeakMap<
 	Resolver<Pick<ParagraphStyleDefinition, 'numbering'>>
 >();
 
+/** Merges nearer paragraph formatting onto inherited formatting (indents, borders, frames, tabs). */
+function mergeParagraphFormatting(
+	base: ParagraphFormatting,
+	override: ParagraphFormatting,
+): ParagraphFormatting {
+	const merged = Object.assign({}, base, override);
+	// w:firstLine and w:hanging are one property; the nearer level cancels the other (#581).
+	if (override.firstLineTwips !== undefined && override.hangingTwips === undefined)
+		delete merged.hangingTwips;
+	if (override.hangingTwips !== undefined && override.firstLineTwips === undefined)
+		delete merged.firstLineTwips;
+	// Direct or derived w:pBdr merges side by side with inherited borders (#582).
+	if (base.borders && override.borders) merged.borders = { ...base.borders, ...override.borders };
+	if (base.frame && override.frame) merged.frame = { ...base.frame, ...override.frame };
+	const tabStops = mergeTabStops(base.tabStops, override.tabStops);
+	if (tabStops) merged.tabStops = tabStops;
+	else delete merged.tabStops;
+	return merged;
+}
+
 /** The formatting a style's chain gives, each style's `formatting` assigned root first. */
 function styleFormatting(
 	styleId: string | undefined,
@@ -219,15 +239,7 @@ function styleFormatting(
 				const { align, justification, ...other } = style.formatting;
 				return (justification ?? align) === 'left' ? other : style.formatting;
 			},
-			(resolved, formatting) => {
-				const merged = Object.assign({}, resolved, formatting);
-				if (resolved.frame && formatting.frame)
-					merged.frame = { ...resolved.frame, ...formatting.frame };
-				const tabStops = mergeTabStops(resolved.tabStops, formatting.tabStops);
-				if (tabStops) merged.tabStops = tabStops;
-				else delete merged.tabStops;
-				return merged;
-			},
+			(resolved, formatting) => mergeParagraphFormatting(resolved, formatting),
 			{},
 		),
 	)(styleId);
@@ -246,7 +258,7 @@ export function resolveParagraphFormatting(
 	overrideTableStyleFontSizeAndJustification = false,
 ): ParagraphFormatting {
 	const defaults = catalog?.docDefaults ?? {};
-	const result = tableParagraph ? mergeDefined(defaults, tableParagraph) : { ...defaults };
+	let result = tableParagraph ? mergeDefined(defaults, tableParagraph) : { ...defaults };
 	if (catalog) {
 		// MS-DOCX 2.3.1: default-style left justification yields to the table style unless
 		// overrideTableStyleFontSizeAndJustification is true. Other pPr properties use ISO order.
@@ -259,13 +271,11 @@ export function resolveParagraphFormatting(
 			catalog,
 			ignoreDefaultLeft,
 		);
-		const inheritedFrame = result.frame;
-		const defaultTabs = result.tabStops;
-		Object.assign(result, style);
-		const tabStops = mergeTabStops(defaultTabs, style?.tabStops);
-		if (tabStops) result.tabStops = tabStops;
-		if (tableParagraph && inheritedFrame && style?.frame)
-			result.frame = { ...inheritedFrame, ...style.frame };
+		if (style) {
+			const inheritedFrame = result.frame;
+			result = mergeParagraphFormatting(result, style);
+			if (!tableParagraph && inheritedFrame && style.frame) result.frame = style.frame;
+		}
 	}
 	const direct: ParagraphFormatting = {};
 	const keys: (keyof ParagraphFormatting)[] = [
@@ -298,13 +308,8 @@ export function resolveParagraphFormatting(
 		const value = paragraph[key];
 		if (value !== undefined) Object.assign(direct, { [key]: value });
 	}
-	const inheritedFrame = result.frame;
-	const inheritedTabs = result.tabStops;
-	Object.assign(result, direct);
-	const tabStops = mergeTabStops(inheritedTabs, paragraph.tabStops);
-	if (tabStops) result.tabStops = tabStops;
-	else delete result.tabStops;
-	if (inheritedFrame && direct.frame) result.frame = { ...inheritedFrame, ...direct.frame };
+	if (paragraph.tabStops !== undefined) direct.tabStops = paragraph.tabStops;
+	result = mergeParagraphFormatting(result, direct);
 	// A direct alignment without its own `w:jc` value supersedes any inherited exact value.
 	if (paragraph.align !== undefined && paragraph.justification === undefined)
 		delete result.justification;

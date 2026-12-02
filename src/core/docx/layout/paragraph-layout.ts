@@ -367,9 +367,14 @@ function measureParagraph(
 	function segmentAfter(index: number): { followingPx: number; beforeDecimalPx: number } {
 		let followingPx = 0;
 		let beforeDecimalPx: number | undefined;
+		let trailingSpacePx = 0;
+		let stoppedAtTab = false;
 		for (let next = index + 1; next < tokens.length; next++) {
 			const token = expectDefined(tokens[next], 'token index');
-			if (ends.has(token.kind)) break;
+			if (ends.has(token.kind)) {
+				stoppedAtTab = token.kind === 'tab';
+				break;
+			}
 			if (beforeDecimalPx === undefined && token.kind === 'word' && /[.,]/.test(token.text)) {
 				const prefix = token.text.slice(0, token.text.search(/[.,]/));
 				beforeDecimalPx =
@@ -380,8 +385,12 @@ function measureParagraph(
 						measurer,
 					);
 			}
-			followingPx += widths[next] ?? 0;
+			const w = widths[next] ?? 0;
+			followingPx += w;
+			trailingSpacePx = token.kind === 'space' ? trailingSpacePx + w : 0;
 		}
+		// Trailing spaces at the end of a line hang past a right tab stop (#605).
+		if (!stoppedAtTab && trailingSpacePx > 0) followingPx -= trailingSpacePx;
 		return { followingPx, beforeDecimalPx: beforeDecimalPx ?? followingPx };
 	}
 	const hangingStopPx = firstLineExtraPx < 0 ? leftPx : undefined;

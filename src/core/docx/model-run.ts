@@ -141,6 +141,11 @@ export interface TextRun {
 	 */
 	symbol?: { font: string; char: string };
 	/**
+	 * Per-offset symbol metadata when a single `<w:r>` holds multiple distinct `w:sym` elements
+	 * (or a `w:sym` whose character also appears in `w:t`), so layout can draw each in its own font (#607).
+	 */
+	symbols?: readonly { offset: number; length: number; font: string; char: string }[];
+	/**
 	 * Every tab in this run is a positional tab (`w:ptab`), placed relative to the margin or indent
 	 * rather than to the paragraph's tab stops; `text` holds a tab character for each.
 	 */

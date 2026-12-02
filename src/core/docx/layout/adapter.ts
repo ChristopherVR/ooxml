@@ -131,6 +131,100 @@ const HORIZONTAL_RULE_ROOM_PX = 5 * (4 / 3);
 /** Word gives `beforeAutospacing` and `afterAutospacing` 14 pt (measured in spacing-probe.json). */
 const HTML_AUTO_SPACING_TWIPS = twips(280);
 
+/** Collects runs inside a w:hyperlink that are also inside a TOC field result (#601). */
+function collectTocHyperlinkRuns(blocks: readonly Block[]): WeakSet<TextRun> {
+	const result = new WeakSet<TextRun>();
+	const stack: { instr: string; inResult: boolean }[] = [];
+	const visitBlocks = (list: readonly Block[]) => {
+		for (const block of list) {
+			if (block.type === 'table') {
+				for (const row of block.rows)
+					for (const cell of row) visitBlocks(cell.sourceBlocks ?? cell.paragraphs);
+				continue;
+			}
+			for (const run of block.runs) {
+				if (run.fieldChar === 'begin') {
+					stack.push({ instr: '', inResult: false });
+				} else if (run.fieldCode !== undefined) {
+					const top = stack.at(-1);
+					if (top) top.instr += run.fieldCode;
+				} else if (run.fieldChar === 'separate') {
+					const top = stack.at(-1);
+					if (top) top.inResult = true;
+				} else if (run.fieldChar === 'end') {
+					stack.pop();
+				} else if (run.link) {
+					const inToc =
+						(run.field !== undefined && fieldName(run.field.instr) === 'TOC') ||
+						stack.some((frame) => frame.inResult && fieldName(frame.instr) === 'TOC');
+					if (inToc) result.add(run);
+				}
+			}
+		}
+	};
+	visitBlocks(blocks);
+	return result;
+}
+
+/** Whether `styleId` names Word's built-in Hyperlink or FollowedHyperlink character style (#601). */
+function isBuiltInHyperlinkStyle(
+	styleId: string | undefined,
+	runCatalog: DocumentModel['characterStyles'] | undefined,
+): boolean {
+	if (!styleId) return false;
+	const def = runCatalog?.styles[styleId];
+	if (def?.customStyle) return false;
+	const name = (def?.name ?? styleId).toLowerCase();
+	return name === 'hyperlink' || name === 'followedhyperlink';
+}
+
+/**
+ * Joins paragraphs whose paragraph mark is hidden (`w:pPr/w:rPr/w:vanish`) with the following
+ * paragraph, and drops empty paragraphs with a hidden mark (#588).
+ */
+function joinHiddenMarkParagraphs(
+	sourceBlocks: readonly Block[],
+	layoutBlocks: LayoutBlock[],
+): Set<LayoutBlock> {
+	const dropped = new Set<LayoutBlock>();
+	let head: LayoutParagraph | undefined;
+	for (let i = 0; i < sourceBlocks.length; i++) {
+		const source = sourceBlocks[i];
+		const layout = layoutBlocks[i];
+		if (!source || source.type !== 'paragraph' || !layout || layout.kind !== 'paragraph') {
+			head = undefined;
+			continue;
+		}
+		const markHidden = Boolean(paragraphMarkRun(source).vanish);
+		const hasVisible =
+			layout.runs.some((run) => !run.hidden && (run.text || run.object || run.breakAfter)) ||
+			Boolean(layout.floats?.length);
+		if (head) {
+			head.runs = [...head.runs, ...layout.runs];
+			if (layout.footnotes?.length)
+				head.footnotes = [...(head.footnotes ?? []), ...layout.footnotes];
+			if (layout.floats?.length) head.floats = [...(head.floats ?? []), ...layout.floats];
+			dropped.add(layout);
+			if (!markHidden) {
+				if (layout.spacingAfterTwips !== undefined)
+					head.spacingAfterTwips = layout.spacingAfterTwips;
+				else delete head.spacingAfterTwips;
+				head = undefined;
+			}
+			continue;
+		}
+		if (markHidden) {
+			if (!hasVisible) {
+				dropped.add(layout);
+			} else {
+				head = { ...layout, runs: [...layout.runs] };
+				layoutBlocks[i] = head;
+			}
+		}
+	}
+	return dropped;
+}
+
 /** A paragraph holding only a display equation (`m:oMathPara`) is centred, as in Word. */
 function isDisplayEquationParagraph(paragraph: Paragraph): boolean {
 	return (
@@ -327,13 +421,19 @@ export function adaptDocumentModel(
 
 	const now = new Date();
 	const theme = model.theme;
+	const tocHyperlinkRuns = collectTocHyperlinkRuns(visibleModel.blocks);
 	/** Effective run formatting: document defaults, paragraph and character styles, theme fonts. */
 	function effective(
 		run: TextRun,
 		paragraphStyleId: string | undefined,
 		tableStyleRun?: RunFormatting,
+		dropHyperlinkStyle = false,
 	) {
-		const formatting = resolveRunFormatting(run, {
+		const resolvedRun =
+			dropHyperlinkStyle && isBuiltInHyperlinkStyle(run.style, runCatalog)
+				? (({ style: _dropped, ...rest }) => rest)(run)
+				: run;
+		const formatting = resolveRunFormatting(resolvedRun, {
 			runCatalog,
 			paragraphCatalog: catalog,
 			paragraphStyleId,
@@ -363,13 +463,19 @@ export function adaptDocumentModel(
 		paragraphStyleId: string | undefined,
 		markLabel?: string,
 		tableStyleRun?: RunFormatting,
+		dropHyperlinkStyle = false,
 	): { adapted: LayoutRun; formatting: RunFormatting | undefined } {
 		if (isRunHiddenForReview(run, reviewMode))
 			return {
 				adapted: { text: run.text, hidden: true, sourceLength: reviewSourceLength(run) },
 				formatting: undefined,
 			};
-		const { formatting, family, color } = effective(run, paragraphStyleId, tableStyleRun);
+		const { formatting, family, color } = effective(
+			run,
+			paragraphStyleId,
+			tableStyleRun,
+			dropHyperlinkStyle,
+		);
 		const reviewStyle = reviewMode === 'all' ? inlineRevisionStyle(run.revision) : undefined;
 		const complex = formatting.forceComplexScript;
 		const size = complex
@@ -562,6 +668,10 @@ export function adaptDocumentModel(
 		const marker = label.markerFormat;
 		const suffix = label.suffix === 'tab' ? '\t' : label.suffix === 'space' ? ' ' : '';
 		const markerFont = marker?.fontFamily ?? base.fontFamily;
+		const keepSymbolCode = Boolean(
+			markerFont && options.hasSymbolFont?.(markerFont) && /^[\uF000-\uF0FF]+$/.test(label.text),
+		);
+		const shown = keepSymbolCode ? label.text : displayListLabel(label.text, markerFont);
 		const pictureWidthPx = label.picture
 			? (pictureBulletSizePt(
 					label.picture,
@@ -573,10 +683,10 @@ export function adaptDocumentModel(
 				3
 			: undefined;
 		return {
-			text: `${displayListLabel(label.text, markerFont)}${suffix}`,
+			text: `${shown}${suffix}`,
 			synthetic: true,
 			marker: {
-				length: displayListLabel(label.text, markerFont).length,
+				length: shown.length,
 				alignment: label.alignment ?? 'left',
 				...(pictureWidthPx !== undefined ? { widthPx: pictureWidthPx } : {}),
 				...(label.legacy && label.suffix === 'tab'
@@ -649,13 +759,15 @@ export function adaptDocumentModel(
 		// A symbol that shares its run with text is drawn in its own font, the text in the run's.
 		const runs = adaptContentControlTags(
 			paragraph.runs,
-			(run) =>
-				symbolSegments(run).flatMap((segment) => {
+			(run) => {
+				const dropHyperlinkStyle = tocHyperlinkRuns.has(run);
+				return symbolSegments(run).flatMap((segment) => {
 					const { adapted, formatting } = adaptRunWithFormatting(
 						segment,
 						paragraph.style,
 						markLabel,
 						tableStyleRun,
+						dropHyperlinkStyle,
 					);
 					// Fields, note markers and symbol codes have their own display/source rules.
 					if (
@@ -667,7 +779,8 @@ export function adaptDocumentModel(
 					)
 						return [adapted];
 					return scriptLayoutRuns(adapted, formatting, theme);
-				}),
+				});
+			},
 			(control) =>
 				changesControlEnd(
 					control,
@@ -723,7 +836,7 @@ export function adaptDocumentModel(
 					model.defaultTabStopTwips !== undefined
 						? twipsToPx(model.defaultTabStopTwips)
 						: undefined,
-				emptyLineFont: !marker && mark ? fontOf(withFontFallback(mark)) : undefined,
+				emptyLineFont: mark ? fontOf(withFontFallback(mark)) : undefined,
 				align:
 					paragraph.runs.find((run) => run.image?.horizontalRule)?.image?.horizontalRule?.align ??
 					resolved.align ??
@@ -838,9 +951,11 @@ export function adaptDocumentModel(
 		...model.blocks.map(adaptBlock),
 		...endnoteParagraphs(visibleModel, noteLabel, adaptParagraph),
 	];
+	const hiddenDropped = joinHiddenMarkParagraphs(model.blocks, blocks);
 	groupParagraphBorders(blocks, betweenBorders);
 	const folded = foldDropCaps(model.blocks, blocks);
 	if (folded.size) reportOnce(DROP_CAP_NOTE);
+	for (const block of hiddenDropped) folded.add(block);
 	if (
 		Object.values(model.footnoteSeparators ?? {}).some((note) =>
 			note.blocks.some((block) => block.type === 'table'),

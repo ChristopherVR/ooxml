@@ -170,6 +170,10 @@ export class PageCursor {
 	get y(): number {
 		return this.yPx;
 	}
+	/** Advances the cursor down to `yPx` within the current column if it is currently above it (#595). */
+	advanceTo(yPx: number): void {
+		if (yPx > this.yPx) this.yPx = yPx;
+	}
 	get usedColumnHeightPx(): number {
 		return this.yPx - this.columnTopPx;
 	}

@@ -324,6 +324,10 @@ export interface LayoutTableCell {
 	/** AutoFit input: the preferred width (`w:tcW`) in pixels, or as a fraction of the table width. */
 	preferredWidthPx?: number;
 	preferredFraction?: number;
+	/** AutoFit input: `w:noWrap` on a cell without a fixed preferred width (#592). */
+	noWrap?: true;
+	/** `w:doNotUseHTMLParagraphAutoSpacing`: add paragraph after+before spacing inside the cell (#604). */
+	addParagraphSpacing?: true;
 	/** Cell margins (`w:tcMar`, else the table default); content is inset by them. */
 	padding?: LayoutCellPadding;
 	borders?: LayoutCellBorders;

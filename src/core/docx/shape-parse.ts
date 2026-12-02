@@ -155,6 +155,13 @@ export function parseShapeElement(
 	const ln = child(spPr, A_NS, 'ln');
 	// What the shape does not set itself comes from its style; without one there is none.
 	const fill = parsedFill ?? (styleGives(style, 'fillRef') ? undefined : { kind: 'none' as const });
+	const fillRefNode = child(style, A_NS, 'fillRef');
+	const fillRefIndex = Number(fillRefNode?.getAttribute('idx'));
+	const fillRefColor = parseDrawingColorIn(fillRefNode);
+	const fillRef =
+		!parsedFill && Number.isSafeInteger(fillRefIndex) && fillRefIndex > 0
+			? { index: fillRefIndex, ...(fillRefColor && { color: fillRefColor }) }
+			: undefined;
 	const parsedLine: DrawingLine | undefined = ln ? parseDrawingLine(ln) : undefined;
 	const line: DrawingLine | undefined =
 		parsedLine?.fill || styleGives(style, 'lnRef')
@@ -179,6 +186,7 @@ export function parseShapeElement(
 			? { adjustments: geometry.adjustments }
 			: {}),
 		...(fill && fill.kind !== 'unsupported' ? { fill } : {}),
+		...(fillRef ? { fillRef } : {}),
 		...(line ? { line } : {}),
 		...(effects ? { effects } : {}),
 		...(effectRef ? { effectRef } : {}),

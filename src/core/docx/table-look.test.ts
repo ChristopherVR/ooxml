@@ -62,7 +62,8 @@ it('applies Word’s heading and horizontal banding when tblLook is absent', () 
 	expect(resolveTableStyleFormatting('Audit', catalog, undefined, 0, 3, 0, 2)).toEqual({
 		shadingFill: '#FF0000',
 	});
-	expect(resolveTableStyleFormatting('Audit', catalog, undefined, 2, 3, 0, 2)).toEqual({
+	// Row 1 (first body row after the header) gets band1Horz (#599).
+	expect(resolveTableStyleFormatting('Audit', catalog, undefined, 1, 3, 0, 2)).toEqual({
 		shadingFill: '#0000FF',
 	});
 });

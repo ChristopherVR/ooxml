@@ -1,7 +1,7 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Draws a shape as SVG from its preset geometry (the shared DrawingML geometry tables), fill and
 // outline, with its text centred inside. The editor, Print Layout and tests all use this one drawing.
-import { resolveThemeEffectStyle } from '../drawingml/format-scheme';
+import { resolveThemeEffectStyle, resolveThemeFillStyle } from '../drawingml/format-scheme';
 import {
 	drawingColorCss,
 	resolveDrawingColor,
@@ -60,13 +60,28 @@ export interface ShapeAppearance {
 	dash?: string;
 }
 
+/** Resolves `spPr` fill, falling back to `wps:style/a:fillRef` through the theme format scheme (#585). */
+function resolvedShapeFill(spec: ShapeSpec, theme?: ThemeCatalog): DrawingFill | undefined {
+	if (spec.fill) return spec.fill;
+	if (!spec.fillRef) return undefined;
+	if (theme?.formatScheme) {
+		const themed = resolveThemeFillStyle(
+			theme.formatScheme,
+			spec.fillRef.index,
+			spec.fillRef.color,
+		);
+		if (themed) return themed;
+	}
+	return spec.fillRef.color ? { kind: 'solid', color: spec.fillRef.color } : undefined;
+}
+
 /** The paint a shape ends up with, with Word's default style behind whatever the shape sets. */
 export function shapeAppearance(spec: ShapeSpec, theme?: ThemeCatalog): ShapeAppearance {
 	const line = spec.line;
 	const strokeWidthPx = round((line?.widthEmu ?? DEFAULT_SHAPE_LINE_EMU) / EMU_PER_PIXEL);
 	const dashUnits = dashPatternUnits(line?.dash);
 	return {
-		fill: isLinePreset(spec.preset) ? 'none' : fillPaint(spec.fill, theme),
+		fill: isLinePreset(spec.preset) ? 'none' : fillPaint(resolvedShapeFill(spec, theme), theme),
 		stroke: linePaint(line?.fill, theme),
 		strokeWidthPx,
 		...(dashUnits ? { dash: capCompensatedDashArray(dashUnits, strokeWidthPx) } : {}),
@@ -90,7 +105,9 @@ export const shapeTextColor = (fill: string): string =>
  */
 export function shapeDefaultTextColor(spec: ShapeSpec, theme?: ThemeCatalog): string {
 	const font = spec.fontColor && shapeColorCss(spec.fontColor, theme);
-	return font && /^#[0-9a-f]{6}$/i.test(font) ? font : shapeTextColor(fillPaint(spec.fill, theme));
+	return font && /^#[0-9a-f]{6}$/i.test(font)
+		? font
+		: shapeTextColor(fillPaint(resolvedShapeFill(spec, theme), theme));
 }
 
 const FONT_PX = 14.67;

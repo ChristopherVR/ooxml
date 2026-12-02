@@ -24,7 +24,7 @@ import { parseInlineControl, flatBlocks } from './parse-content-control';
 import { parseFieldFlags } from './field-flags';
 import { parseFormField } from './form-fields';
 import { isAnnotationWrapper } from './inline-markers';
-import { runPositionalTab, runSymbol, runTextAndHyphens } from './special-characters';
+import { runPositionalTab, runSymbol, runSymbols, runTextAndHyphens } from './special-characters';
 import {
 	collectParagraphRuns,
 	type OpenMoves,
@@ -126,6 +126,10 @@ function parseRun(node: XmlElement, revision?: Revision): TextRun {
 	const run: TextRun = { ...payload, ...parseDirectRunProperties(props) };
 	const symbol = runSymbol(content);
 	if (symbol) run.symbol = symbol;
+	else if (symbol === null) {
+		const symbols = runSymbols(content);
+		if (symbols) run.symbols = symbols;
+	}
 	const positionalTab = runPositionalTab(content);
 	if (positionalTab) run.positionalTab = positionalTab;
 	if (props && runPropertiesHaveUnknownContent(props)) run.sourceRunPropertiesXml = buildXml(props);

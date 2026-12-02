@@ -38,6 +38,30 @@ export function symbolOnly(run: TextRun): boolean {
  * symbols can be drawn in the symbol's font and the text in the run's own.
  */
 export function symbolSegments(run: TextRun): TextRun[] {
+	if (run.symbols?.length) {
+		const segments: TextRun[] = [];
+		let cursor = 0;
+		for (const entry of run.symbols) {
+			if (entry.offset > cursor) {
+				const textPart = sliceRunText(run, cursor, entry.offset);
+				delete textPart.symbols;
+				delete textPart.symbol;
+				segments.push(textPart);
+			}
+			const symPart = sliceRunText(run, entry.offset, entry.offset + entry.length);
+			delete symPart.symbols;
+			symPart.symbol = { font: entry.font, char: entry.char };
+			segments.push(symPart);
+			cursor = entry.offset + entry.length;
+		}
+		if (cursor < run.text.length) {
+			const tail = sliceRunText(run, cursor);
+			delete tail.symbols;
+			delete tail.symbol;
+			segments.push(tail);
+		}
+		return segments;
+	}
 	const symbol = run.symbol && symbolCharacter(run.symbol.char, run.symbol.font);
 	if (!symbol || symbolOnly(run) || !run.text.includes(symbol)) return [run];
 	const segments: TextRun[] = [];
@@ -93,6 +117,24 @@ export function runSymbol(content: readonly XmlElement[]): TextRun['symbol'] | n
 	)
 		return null;
 	return found;
+}
+
+/** Per-offset `w:sym` entries in `content` when a run holds multiple or mixed symbols (#607). */
+export function runSymbols(
+	content: readonly XmlElement[],
+): NonNullable<TextRun['symbols']> | undefined {
+	const entries: { offset: number; length: number; font: string; char: string }[] = [];
+	let offset = 0;
+	for (const child of content) {
+		const part = runContentText(child) ?? '';
+		if (named(child, 'sym') && part.length > 0) {
+			const font = getW(child, 'font') ?? '';
+			const char = getW(child, 'char') ?? '';
+			if (font && char) entries.push({ offset, length: part.length, font, char });
+		}
+		offset += part.length;
+	}
+	return entries.length ? entries : undefined;
 }
 
 /** A run's positional tab; `null` when it mixes positional tabs of different kinds or with tabs. */

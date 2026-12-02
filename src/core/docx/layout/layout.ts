@@ -44,6 +44,7 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 	// Share a per-call WeakMap paragraph cache across float-convergence passes so unaffected
 	// paragraphs (and table cells/footnotes) are measured once instead of up to 4 times.
 	const activeMeasurer = hasFloatsOrFrames ? passCachedMeasurer(measurer) : measurer;
+	const pinnedFloatingTables = new Map<string, { pageIndex: number; yPx: number }>();
 	let sectionEndPages: number[] = [];
 	let sectionNotes: string[][] = [];
 	let result = layoutSections(
@@ -54,6 +55,7 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 		undefined,
 		hasFloatsOrFrames ? sectionEndPages : undefined,
 		hasFloatsOrFrames ? sectionNotes : undefined,
+		pinnedFloatingTables,
 	);
 	const pictures = positionFloats(input, result.pages);
 	const tables = input.sections.some((section) =>
@@ -88,6 +90,7 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 				: undefined,
 			nextEndPages,
 			nextNotes,
+			pinnedFloatingTables,
 		);
 		sectionEndPages = nextEndPages;
 		sectionNotes = nextNotes;

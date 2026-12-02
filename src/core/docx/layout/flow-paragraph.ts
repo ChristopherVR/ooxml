@@ -33,6 +33,16 @@ export interface ParagraphPlacement {
 	 * start; 0 when neither `keepNext` nor `keepLines` apply.
 	 */
 	requiredTogetherPx: number;
+	/**
+	 * When true, `requiredTogetherPx` may move the paragraph to the next
+	 * page/column even if the chain is taller than one page/column (#578).
+	 */
+	moveOversizedKeepChain?: boolean;
+	/**
+	 * Height needed after this paragraph's last line for a `keepNext` paragraph
+	 * without `keepLines` that is allowed to split across pages (#579).
+	 */
+	keepNextAfterPx?: number;
 	/** Lays unconsumed tokens out at the cursor's new column and page position. */
 	reflow?: (
 		startToken: TokenPosition,
@@ -120,8 +130,8 @@ export function placeParagraph(
 	}
 	if (
 		requiredTogetherPx > 0 &&
-		requiredTogetherPx <= cursor.columnHeightPx &&
-		requiredTogetherPx > cursor.remainingHeightPx() &&
+		(placement.moveOversizedKeepChain || requiredTogetherPx <= cursor.columnHeightPx) &&
+		requiredTogetherPx > cursor.remainingHeightPx() + 1e-6 &&
 		!cursor.atColumnTop
 	) {
 		cursor.newColumn();
@@ -250,9 +260,26 @@ export function placeParagraph(
 			}
 		}
 		let placedCount = end - lineCursor;
-		const splitsParagraph = !forced && end < layout.lines.length;
 		const remainingLines = layout.lines.length - lineCursor;
-		if (splitsParagraph) placedCount = adjustForWidowOrphan(remainingLines, placedCount, widow);
+		// Without keepLines, a keepNext paragraph whose last line fits on the page
+		// while the following kept block does not must split so its tail moves with
+		// the next paragraph (#579).
+		const keepNextForcesSplit =
+			!forced &&
+			end === layout.lines.length &&
+			(placement.keepNextAfterPx ?? 0) > 0 &&
+			cumulative +
+				(firstSegment ? layout.insetTopPx : 0) +
+				layout.insetBottomPx +
+				(placement.keepNextAfterPx ?? 0) >
+				cursor.remainingHeightPx() - leadPx() + 1e-6 &&
+			(!cursor.atColumnTop || cursor.hasPrecedingBand);
+		if (keepNextForcesSplit) {
+			placedCount = adjustForWidowOrphan(remainingLines, Math.max(0, remainingLines - 1), widow);
+		}
+		const splitsParagraph = !forced && (end < layout.lines.length || keepNextForcesSplit);
+		if (splitsParagraph && !keepNextForcesSplit)
+			placedCount = adjustForWidowOrphan(remainingLines, placedCount, widow);
 		// If widow/orphan control cannot fit on an empty track, try moving just the word
 		// instead of placing a hyphenated line through the oversized-line fallback.
 		if (splitsParagraph && placement.suppressTrackBottomHyphenation && cursor.atColumnTop)

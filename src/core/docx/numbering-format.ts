@@ -90,7 +90,7 @@ export interface ListNumbering {
 export function computeListNumbering(model: DocumentModel): ListNumbering {
 	const catalog = model.numberingCatalog;
 	const labels = new Map<string, ParagraphListLabel>();
-	const counters = new NumberingCounters();
+	const counters = new NumberingCounters(catalog);
 	const listNumbers = new ListNumberFields(counters, catalog);
 	// The last section describes the body itself. Its last paragraph is an ordinary list item.
 	const sectionBreaks = new Set(

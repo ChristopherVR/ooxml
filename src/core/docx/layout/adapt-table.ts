@@ -10,7 +10,11 @@ import {
 } from '../index';
 import { resolveTableStyleFormattingCached, tableStyleRegionMask } from '../resolve-table';
 import { expectDefined } from '../expect-defined';
-import { autofitOverhangsCellMargins, compatibilityProfile } from '../compatibility';
+import {
+	addsParagraphSpacing,
+	autofitOverhangsCellMargins,
+	compatibilityProfile,
+} from '../compatibility';
 import { compoundBorder } from './adapt-paragraph-box';
 import { floatingFrame } from './adapt-table-floating';
 import { withAutoTextColor } from './auto-text-color';
@@ -166,9 +170,25 @@ export function adaptTable(
 	const hasVerticalMerge = table.rows.some((row) =>
 		row.some((cell) => cell.verticalMerge === 'continue'),
 	);
+	const profile = compatibilityProfile(model);
+	const addSpacing = addsParagraphSpacing(profile);
 	// Default cell margins: the table's own, its style chain, then the default table style.
 	const tableMargins = resolveTableCellMargins(table, model.tableStyles);
 	const defaultPadding = cellPaddingPx(tableMargins);
+	// With compatibilityMode 11-14, left-aligned tables hang left by the first cell's left margin (#587).
+	const firstCellLeftMarginPx =
+		profile.mode !== undefined &&
+		profile.mode < 15 &&
+		!table.floating &&
+		(!table.alignment || table.alignment === 'left') &&
+		table.rows[0]?.[0]
+			? cellPaddingPx({
+					...tableMargins,
+					...rowOverrides[0]?.cellMargins,
+					...table.rows[0][0].margins,
+				}).left
+			: 0;
+	const effectiveIndentPx = (indent ? twipsToPx(indent) : 0) - firstCellLeftMarginPx;
 	const styleByMask = new Map<number, TableStyleConditionalFormatting>();
 	const tableStyleFor = (rowIndex: number, start: number): TableStyleConditionalFormatting => {
 		if (!table.style || !model.tableStyles) return {};
@@ -193,11 +213,109 @@ export function adaptTable(
 		const position = gridIndexes[rowIndex]?.indexOf(gridIndex) ?? -1;
 		return position >= 0 ? table.rows[rowIndex]?.[position] : undefined;
 	};
+	const rows: LayoutTableRow[] = table.rows.map((row, rowIndex) => {
+		const overrides = rowOverrides[rowIndex];
+		const tableBorders = overrides?.borders
+			? { ...table, borders: { ...table.borders, ...overrides.borders } }
+			: table;
+		return {
+			...rowLayout(table.rowProperties?.[rowIndex]),
+			...(autofit && layoutFor(rowIndex) === 'fixed' ? { fixedGrid: true as const } : {}),
+			cells: row.map((cell, cellIndex): LayoutTableCell => {
+				const start = expectDefined(gridIndexes[rowIndex]?.[cellIndex], 'table cell grid index');
+				const span = cell.gridSpan ?? 1;
+				const tableStyle = tableStyleFor(rowIndex, start);
+				const visuals = resolveCellVisuals(
+					tableBorders,
+					cell,
+					{
+						row: rowIndex,
+						lastRow: rowIndex,
+						column: start,
+						lastColumn: start + span - 1,
+						rowCount: table.rows.length,
+						columnCount,
+					},
+					model.tableStyles,
+					model.theme,
+					tableStyle,
+				);
+				let borders: LayoutCellBorders | undefined;
+				if (visuals.borders) {
+					const top =
+						cell.verticalMerge === 'continue'
+							? undefined
+							: border(visuals.borders.top, model.theme, true);
+					const right = border(visuals.borders.right, model.theme, true);
+					const bottom =
+						hasVerticalMerge && cellAt(rowIndex + 1, start)?.verticalMerge === 'continue'
+							? undefined
+							: border(visuals.borders.bottom, model.theme, true);
+					const left = border(visuals.borders.left, model.theme, true);
+					if (top || right || bottom || left) {
+						borders = {};
+						if (top) borders.top = top;
+						if (right) borders.right = right;
+						if (bottom) borders.bottom = bottom;
+						if (left) borders.left = left;
+					}
+				}
+				const padding =
+					overrides?.cellMargins || cell.margins
+						? cellPaddingPx({ ...tableMargins, ...overrides?.cellMargins, ...cell.margins })
+						: defaultPadding;
+				const width =
+					gridWidth(start, span) ?? (cell.widthTwips ? twipsToPx(cell.widthTwips) : undefined);
+				const xPx = grid ? gridWidth(0, start) : undefined;
+				const fill = cssHex(visuals.shadingFill);
+				const entry = merges?.rows[rowIndex]?.[cellIndex];
+				const rowSpan = merges && entry ? rowSpanOf(merges, entry) : 1;
+				const blocks = cellSourceBlocks(cell);
+				const last = blocks.at(-1);
+				const adaptCellParagraph = (paragraph: Paragraph): LayoutParagraph => {
+					const laidOut = adaptParagraph(paragraph, undefined, tableStyle);
+					const adapted = withAutoTextColor(laidOut, laidOut.shading ?? fill);
+					return cell.hideMark && last?.id === paragraph.id
+						? { ...adapted, hideCellEndMark: true }
+						: adapted;
+				};
+				return {
+					paragraphs: cell.paragraphs.map(adaptCellParagraph),
+					...(cell.gridSpan !== undefined ? { gridSpan: cell.gridSpan } : {}),
+					...(cell.verticalMerge ? { verticalMerge: cell.verticalMerge } : {}),
+					...(rowSpan > 1 ? { rowSpan } : {}),
+					...(cell.sourceBlocks
+						? {
+								blocks: blocks.map((block) =>
+									block.type === 'paragraph'
+										? adaptCellParagraph(block)
+										: adaptTable(block, model, adaptParagraph, true),
+								),
+							}
+						: {}),
+					...(width !== undefined ? { widthPx: width } : {}),
+					...(grid && xPx !== undefined ? { xPx } : {}),
+					...(cell.widthTwips ? { preferredWidthPx: twipsToPx(cell.widthTwips) } : {}),
+					...(cell.widthPercent ? { preferredFraction: cell.widthPercent } : {}),
+					...(cell.noWrap && !cell.widthTwips ? { noWrap: true as const } : {}),
+					...(addSpacing ? { addParagraphSpacing: true as const } : {}),
+					padding,
+					...(borders ? { borders } : {}),
+					...(fill ? { shading: fill } : {}),
+					// `both` (vertically justified) has no layout support yet and renders as top, as before.
+					...(cell.verticalAlign
+						? { verticalAlign: cell.verticalAlign === 'both' ? 'top' : cell.verticalAlign }
+						: {}),
+				};
+			}),
+		};
+	});
+	resolveSharedCellBorders(rows, gridIndexes);
 	return {
 		kind: 'table',
 		id: table.id,
 		...(grid ? { widthPx: grid.reduce((sum, width) => sum + width, 0) } : {}),
-		...(indent ? { indentPx: twipsToPx(indent) } : {}),
+		...(effectiveIndentPx ? { indentPx: effectiveIndentPx } : {}),
 		...(table.alignment ? { alignment: table.alignment } : {}),
 		...(autofit
 			? {
@@ -208,107 +326,63 @@ export function adaptTable(
 						),
 						...(table.widthTwips ? { widthPx: twipsToPx(table.widthTwips) } : {}),
 						...(table.widthPercent ? { widthFraction: table.widthPercent } : {}),
-						...(autofitOverhangsCellMargins(compatibilityProfile(model))
-							? { legacyMargins: true }
-							: {}),
+						...(autofitOverhangsCellMargins(profile) ? { legacyMargins: true } : {}),
 					},
 				}
 			: {}),
 		...(table.floating && !_nested ? { floating: floatingFrame(table.floating) } : {}),
-		rows: table.rows.map((row, rowIndex) => {
-			const overrides = rowOverrides[rowIndex];
-			const tableBorders = overrides?.borders
-				? { ...table, borders: { ...table.borders, ...overrides.borders } }
-				: table;
-			return {
-				...rowLayout(table.rowProperties?.[rowIndex]),
-				...(autofit && layoutFor(rowIndex) === 'fixed' ? { fixedGrid: true as const } : {}),
-				cells: row.map((cell, cellIndex): LayoutTableCell => {
-					const start = expectDefined(gridIndexes[rowIndex]?.[cellIndex], 'table cell grid index');
-					const span = cell.gridSpan ?? 1;
-					const tableStyle = tableStyleFor(rowIndex, start);
-					const visuals = resolveCellVisuals(
-						tableBorders,
-						cell,
-						{
-							row: rowIndex,
-							lastRow: rowIndex,
-							column: start,
-							lastColumn: start + span - 1,
-							rowCount: table.rows.length,
-							columnCount,
-						},
-						model.tableStyles,
-						model.theme,
-						tableStyle,
-					);
-					let borders: LayoutCellBorders | undefined;
-					if (visuals.borders) {
-						const top =
-							cell.verticalMerge === 'continue'
-								? undefined
-								: border(visuals.borders.top, model.theme, true);
-						const right = border(visuals.borders.right, model.theme, true);
-						const bottom =
-							hasVerticalMerge && cellAt(rowIndex + 1, start)?.verticalMerge === 'continue'
-								? undefined
-								: border(visuals.borders.bottom, model.theme, true);
-						const left = border(visuals.borders.left, model.theme, true);
-						if (top || right || bottom || left) {
-							borders = {};
-							if (top) borders.top = top;
-							if (right) borders.right = right;
-							if (bottom) borders.bottom = bottom;
-							if (left) borders.left = left;
-						}
-					}
-					const padding =
-						overrides?.cellMargins || cell.margins
-							? cellPaddingPx({ ...tableMargins, ...overrides?.cellMargins, ...cell.margins })
-							: defaultPadding;
-					const width =
-						gridWidth(start, span) ?? (cell.widthTwips ? twipsToPx(cell.widthTwips) : undefined);
-					const xPx = grid ? gridWidth(0, start) : undefined;
-					const fill = cssHex(visuals.shadingFill);
-					const entry = merges?.rows[rowIndex]?.[cellIndex];
-					const rowSpan = merges && entry ? rowSpanOf(merges, entry) : 1;
-					const blocks = cellSourceBlocks(cell);
-					const last = blocks.at(-1);
-					const adaptCellParagraph = (paragraph: Paragraph): LayoutParagraph => {
-						const laidOut = adaptParagraph(paragraph, undefined, tableStyle);
-						const adapted = withAutoTextColor(laidOut, laidOut.shading ?? fill);
-						return cell.hideMark && last?.id === paragraph.id
-							? { ...adapted, hideCellEndMark: true }
-							: adapted;
-					};
-					return {
-						paragraphs: cell.paragraphs.map(adaptCellParagraph),
-						...(cell.gridSpan !== undefined ? { gridSpan: cell.gridSpan } : {}),
-						...(cell.verticalMerge ? { verticalMerge: cell.verticalMerge } : {}),
-						...(rowSpan > 1 ? { rowSpan } : {}),
-						...(cell.sourceBlocks
-							? {
-									blocks: blocks.map((block) =>
-										block.type === 'paragraph'
-											? adaptCellParagraph(block)
-											: adaptTable(block, model, adaptParagraph, true),
-									),
-								}
-							: {}),
-						...(width !== undefined ? { widthPx: width } : {}),
-						...(grid && xPx !== undefined ? { xPx } : {}),
-						...(cell.widthTwips ? { preferredWidthPx: twipsToPx(cell.widthTwips) } : {}),
-						...(cell.widthPercent ? { preferredFraction: cell.widthPercent } : {}),
-						padding,
-						...(borders ? { borders } : {}),
-						...(fill ? { shading: fill } : {}),
-						// `both` (vertically justified) has no layout support yet and renders as top, as before.
-						...(cell.verticalAlign
-							? { verticalAlign: cell.verticalAlign === 'both' ? 'top' : cell.verticalAlign }
-							: {}),
-					};
-				}),
-			};
-		}),
+		rows,
 	};
+}
+
+/** Picks the heavier of two conflicting borders on a shared cell edge; nil/absent never erases a visible one (#597). */
+function strongerBorder(
+	first: LayoutBorder | undefined,
+	second: LayoutBorder | undefined,
+): LayoutBorder | undefined {
+	if (!first) return second;
+	if (!second) return first;
+	return first.widthPx > second.widthPx ? first : second;
+}
+
+/** Resolves conflicting shared borders between adjacent cells so the stronger side wins on both cells (#597). */
+function resolveSharedCellBorders(rows: LayoutTableRow[], gridIndexes: number[][]): void {
+	const setSide = (
+		cell: LayoutTableCell,
+		side: keyof LayoutCellBorders,
+		value: LayoutBorder | undefined,
+	) => {
+		if (!value) return;
+		if (!cell.borders) cell.borders = {};
+		cell.borders[side] = value;
+	};
+	for (let r = 0; r < rows.length; r++) {
+		const row = rows[r]!;
+		for (let c = 0; c + 1 < row.cells.length; c++) {
+			const leftCell = row.cells[c]!;
+			const rightCell = row.cells[c + 1]!;
+			const winner = strongerBorder(leftCell.borders?.right, rightCell.borders?.left);
+			setSide(leftCell, 'right', winner);
+			setSide(rightCell, 'left', winner);
+		}
+		if (r + 1 >= rows.length) continue;
+		const nextRow = rows[r + 1]!;
+		const upperStarts = gridIndexes[r]!;
+		const lowerStarts = gridIndexes[r + 1]!;
+		for (let c = 0; c < row.cells.length; c++) {
+			const upper = row.cells[c]!;
+			const uStart = upperStarts[c]!;
+			const uEnd = uStart + (upper.gridSpan ?? 1);
+			for (let nc = 0; nc < nextRow.cells.length; nc++) {
+				const lower = nextRow.cells[nc]!;
+				if (lower.verticalMerge === 'continue') continue;
+				const lStart = lowerStarts[nc]!;
+				const lEnd = lStart + (lower.gridSpan ?? 1);
+				if (lEnd <= uStart || lStart >= uEnd) continue;
+				const winner = strongerBorder(upper.borders?.bottom, lower.borders?.top);
+				setSide(upper, 'bottom', winner);
+				setSide(lower, 'top', winner);
+			}
+		}
+	}
 }

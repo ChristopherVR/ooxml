@@ -35,12 +35,15 @@ export function stackParagraphs(
 	topPx = 0,
 	startTokens?: ReadonlyMap<string, TokenPosition>,
 	cell?: CellSides,
+	addParagraphSpacing = false,
 ): { heightPx: number; boxes: LayoutParagraphBox[] } {
 	if (cell && hasCellFloats(paragraphs))
 		return stackFloatingCell(paragraphs, widthPx, measurer, note, topPx, startTokens, cell);
 	let y = topPx;
+	let previousAfterPx = 0;
 	const boxes: LayoutParagraphBox[] = [];
-	for (const paragraph of paragraphs) {
+	for (let i = 0; i < paragraphs.length; i++) {
+		const paragraph = paragraphs[i]!;
 		const layout = layoutParagraph(
 			paragraph,
 			widthPx,
@@ -49,7 +52,12 @@ export function stackParagraphs(
 			undefined,
 			startTokens?.get(paragraph.id) ?? 0,
 		);
-		y += layout.spacingBeforePx;
+		// Word collapses adjacent after/before spacing inside cells too unless doNotUseHTMLParagraphAutoSpacing (#604).
+		const spacingBeforePx =
+			i > 0 && !addParagraphSpacing
+				? Math.max(0, layout.spacingBeforePx - previousAfterPx)
+				: layout.spacingBeforePx;
+		y += spacingBeforePx;
 		const top = y;
 		const lines = layout.lines.map((line) => ({ ...line }));
 		if (layout.spacingAfterPx > 0 && lines.length)
@@ -60,10 +68,11 @@ export function stackParagraphs(
 			yPx: top,
 			heightPx: layout.contentHeightPx,
 			lines,
-			...(layout.spacingBeforePx ? { spaceBeforePx: layout.spacingBeforePx } : {}),
+			...(spacingBeforePx ? { spaceBeforePx: spacingBeforePx } : {}),
 			...(layout.frame ? { frame: layout.frame } : {}),
 		});
 		y += layout.contentHeightPx + layout.spacingAfterPx;
+		previousAfterPx = layout.spacingAfterPx;
 	}
 	return { heightPx: y, boxes };
 }

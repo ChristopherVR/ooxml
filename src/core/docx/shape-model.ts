@@ -30,8 +30,10 @@ export interface ShapeSpec {
 	groupExtent?: { xPx: number; yPx: number; widthPx: number; heightPx: number };
 	/** `a:avLst` guide values by name (Word's yellow handles), in the guide's own units. */
 	adjustments?: Record<string, number>;
-	/** `spPr` fill. Undefined takes the shape style's fill (the theme's first accent colour). */
+	/** `spPr` fill. Undefined takes the shape style's fill (`fillRef`, or the default accent). */
 	fill?: DrawingFill;
+	/** The one-based style matrix fill reference (`wps:style/a:fillRef`), resolved at paint time. */
+	fillRef?: { index: number; color?: DrawingColor };
 	/** `spPr/a:ln`. Undefined takes the shape style's outline (a darker accent). */
 	line?: DrawingLine;
 	/** `spPr/a:effectLst` (outer shadows and other DrawingML effects). */

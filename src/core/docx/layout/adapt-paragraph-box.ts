@@ -109,7 +109,15 @@ export function groupParagraphBorders(
 	const keys = blocks.map((block) => {
 		if (block.kind !== 'paragraph') return undefined;
 		const line = between.get(block);
-		return block.borders || line ? JSON.stringify([block.borders ?? {}, line ?? null]) : undefined;
+		// Consecutive paragraphs share a border box only when borders and left/right indents match (#584).
+		return block.borders || line
+			? JSON.stringify([
+					block.borders ?? {},
+					line ?? null,
+					block.indentLeftTwips ?? block.indentStartTwips ?? 0,
+					block.indentRightTwips ?? block.indentEndTwips ?? 0,
+				])
+			: undefined;
 	});
 	blocks.forEach((block, index) => {
 		if (block.kind !== 'paragraph' || keys[index] === undefined) return;

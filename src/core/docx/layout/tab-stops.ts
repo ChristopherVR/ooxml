@@ -66,7 +66,8 @@ export function placeTab(
 	}
 	if (hangingFirst) return { widthPx: hangingStopPx - positionPx };
 	if (defaultStopPx <= 0) return { widthPx: 0 };
-	const next = (Math.floor(positionPx / defaultStopPx) + 1) * defaultStopPx;
+	// Guard against IEEE-754 rounding when positionPx lands on a multiple of defaultStopPx (#606).
+	const next = (Math.floor((positionPx + 1e-6) / defaultStopPx) + 1) * defaultStopPx;
 	return { widthPx: next - positionPx };
 }
 

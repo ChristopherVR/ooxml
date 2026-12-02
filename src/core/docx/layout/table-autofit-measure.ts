@@ -102,6 +102,10 @@ export function cellRange(
 	const content = blocksRange(cell.blocks ?? cell.paragraphs, measurer, nestedTable);
 	const margins = (cell.padding?.left ?? 0) + (cell.padding?.right ?? 0);
 	const maxPx = content.maxPx > 0 ? content.maxPx : EMPTY_CONTENT_PX;
-	const minPx = content.minPx > 0 ? content.minPx : Math.min(maxPx, EMPTY_CONTENT_PX);
+	const minPx = cell.noWrap
+		? maxPx
+		: content.minPx > 0
+			? content.minPx
+			: Math.min(maxPx, EMPTY_CONTENT_PX);
 	return { minPx: ceilTwips(minPx + margins), maxPx: ceilTwips(Math.max(minPx, maxPx) + margins) };
 }

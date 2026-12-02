@@ -42,6 +42,39 @@ function insertParityBlank(
 	if (storyMargins) Object.assign(pages.at(-1)!, storyMargins(pages));
 }
 
+/** Extends left/right borders and shading of grouped paragraphs across spacing between them (#583). */
+function joinGroupedParagraphBorders(pages: LayoutPageBox[], section: LayoutSection): void {
+	const joins = new Set(
+		section.blocks.flatMap((block) =>
+			block.kind === 'paragraph' && block.borderJoinNext ? [block.id] : [],
+		),
+	);
+	if (!joins.size) return;
+	for (const page of pages) {
+		for (const column of page.columns) {
+			const boxes = column.blocks;
+			for (let index = 0; index < boxes.length; index++) {
+				const box = boxes[index]!;
+				if (box.kind !== 'paragraph' || !box.frame || !joins.has(box.blockId)) continue;
+				const next = boxes[index + 1];
+				if (
+					next?.kind === 'paragraph' &&
+					next.frame &&
+					box.frame.leftPx === next.frame.leftPx &&
+					box.frame.widthPx === next.frame.widthPx
+				) {
+					const nextTop = next.yPx + (next.frame.topPx ?? 0);
+					const boxTop = box.yPx + (box.frame.topPx ?? 0);
+					box.frame = {
+						...box.frame,
+						heightPx: Math.max(box.heightPx - (box.frame.topPx ?? 0), nextTop - boxTop),
+					};
+				}
+			}
+		}
+	}
+}
+
 /** Shifts each page's content down for centered or bottom-aligned sections (`w:vAlign`). */
 function alignVertically(
 	pages: LayoutPageBox[],
@@ -100,6 +133,7 @@ export function layoutSections(
 	prefixReuse?: SectionPrefixReuse,
 	outSectionEndPages?: number[],
 	outSectionNotes?: string[][],
+	pinnedFloatingTables?: Map<string, { pageIndex: number; yPx: number }>,
 ): LayoutResult {
 	const approximations = new Set<string>();
 	const pages: LayoutPageBox[] = [];
@@ -207,6 +241,7 @@ export function layoutSections(
 			input.storyMargins,
 			input.oversizedCantSplitRow,
 			continueAt === undefined ? undefined : footnoteArea,
+			pinnedFloatingTables,
 		);
 		flow.run();
 		const last = pages.at(-1)!;
@@ -246,6 +281,7 @@ export function layoutSections(
 			}
 		}
 		previousFlow = flow;
+		joinGroupedParagraphBorders(pages.slice(first), section);
 		alignVertically(pages.slice(first), section, note);
 		if (outSectionEndPages) outSectionEndPages[index] = pages.length;
 		if (outSectionNotes) outSectionNotes[index] = sectionNoteList;

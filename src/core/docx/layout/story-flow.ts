@@ -16,6 +16,7 @@ import { pageStyleRefs } from './page-style-refs';
 import { layoutSections } from './page-flow';
 import { pageFrames, placeInFrames } from './floats';
 import { positionFloats } from './position-floats';
+import { sameExclusions, wrapExclusions } from './wrap';
 import { inFlow, type LayoutBlockBox, type LayoutFloatBox, type LayoutPageBox } from './result';
 import type { LayoutReviewOptions } from './review-display';
 import { createTextBoxLayouts, type TextBoxLayouts } from './text-box-layout';
@@ -66,7 +67,42 @@ export function flowStory(
 			},
 		],
 	};
-	const result = layoutSections(withComputedFieldRuns(input, doc), measurer);
+	const computedInput = withComputedFieldRuns(input, doc);
+	let result = layoutSections(computedInput, measurer);
+	// Wrap header/footer text around paragraph/line-anchored floating pictures (not page-anchored body wraps) (#589).
+	const storyFloatExclusions = () => {
+		const paragraphFloatKeys = new Set(
+			(computedInput.sections[0]?.blocks ?? []).flatMap((block) =>
+				block.kind === 'paragraph'
+					? (block.floats ?? []).flatMap((float, index) =>
+							!float.relativeFromV ||
+							float.relativeFromV === 'paragraph' ||
+							float.relativeFromV === 'line'
+								? [`${block.id}:${index}`]
+								: [],
+						)
+					: [],
+			),
+		);
+		if (!paragraphFloatKeys.size) return new Map();
+		const filtered = result.pages.map((page) => ({
+			...page,
+			floats: (page.floats ?? []).filter((float) =>
+				paragraphFloatKeys.has(`${float.blockId}:${float.index}`),
+			),
+		}));
+		return wrapExclusions(filtered);
+	};
+	if (positionFloats(computedInput, result.pages)) {
+		let exclusions = storyFloatExclusions();
+		for (let pass = 0; exclusions.size && pass < 3; pass++) {
+			result = layoutSections(computedInput, measurer, exclusions);
+			positionFloats(computedInput, result.pages);
+			const next = storyFloatExclusions();
+			if (sameExclusions(next, exclusions)) break;
+			exclusions = next;
+		}
+	}
 	for (const warning of result.approximations) note(warning);
 	const storyPage = result.pages[0];
 	const column = storyPage?.columns[0];

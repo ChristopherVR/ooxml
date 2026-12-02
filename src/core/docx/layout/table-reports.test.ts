@@ -32,25 +32,20 @@ const rowWidth = (table: LayoutTableBox) =>
 
 describe('table report fixtures', () => {
 	it.each(['t02-autofit-12-colonnes', 't03-mots-insecables'])(
-		'keeps the auto-fit table of %s inside the text column, as Word does (#320)',
+		'widens the auto-fit table of %s to fit its longest unbreakable words, as Word 16 does (#591)',
 		async (name) => {
 			const result = layoutDocumentModel(await load(name), createFakeMeasurer());
 			const [placed] = tables(result);
 			expect(placed).toBeDefined();
 			const { column, table } = placed!;
-			// Without compatibility settings Word lays the table out in its legacy mode: the first
-			// cell's left margin (108 twips) hangs into the page margin so its text lines up.
-			const overhang = 108 / 15;
-			expect((table.xPx ?? 0) + rowWidth(table)).toBeLessThanOrEqual(column.widthPx + overhang + 1);
+			expect((table.xPx ?? 0) + rowWidth(table)).toBeGreaterThan(column.widthPx);
 		},
 	);
 
-	it('breaks the unbreakable tokens of t03 inside their cells (#320)', async () => {
+	it('keeps the unbreakable IBAN token of t03 on one line in its auto-fit cell, as Word 16 does (#591)', async () => {
 		const result = layoutDocumentModel(await load('t03-mots-insecables'), createFakeMeasurer());
 		const { table } = tables(result)[0]!;
-		// The URL, IBAN and reference cells each wrap onto more than one line, as in Word's PDF.
-		for (const row of table.rows.slice(1))
-			expect(row.cells[1]!.reduce((lines, p) => lines + p.lines.length, 0)).toBeGreaterThan(1);
+		expect(table.rows[2]!.cells[1]!.reduce((lines, p) => lines + p.lines.length, 0)).toBe(1);
 	});
 
 	it('resolves Table Grid borders for the header and footer tables of t10 (#321)', async () => {

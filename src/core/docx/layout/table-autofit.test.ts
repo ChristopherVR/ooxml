@@ -116,26 +116,23 @@ describe('resolveTableAutofit', () => {
 		expect(Math.abs(resolved.rows[0]!.cells[0]!.widthPx! - 10 * char)).toBeLessThan(0.14);
 	});
 
-	it('keeps the table inside the text column when an unbreakable word is wider (#320)', () => {
+	it('widens an auto-fit column to its longest unbreakable word, even past the text column (#591)', () => {
 		const char = ((11 * 96) / 72) * (1229 / 2048);
-		const resolved = resolveTableAutofit(
-			table(['https://example.com/a/very/long/unbroken/address', 'xy']),
-			20 * char,
-			courier,
-		);
+		const longWord = 'https://example.com/a/very/long/unbroken/address';
+		const resolved = resolveTableAutofit(table([longWord, 'xy']), 20 * char, courier);
 		const cells = resolved.rows[0]!.cells;
-		expect(resolved.widthPx!).toBeLessThanOrEqual(20 * char + 0.07);
-		// The narrow column keeps its minimum; the long token gives way and breaks in its cell.
+		expect(cells[0]!.widthPx!).toBeGreaterThanOrEqual(longWord.length * char - 0.07);
 		expect(Math.abs(cells[1]!.widthPx! - 2 * char)).toBeLessThan(0.07);
-		expect(Math.abs(cells[0]!.widthPx! - 18 * char)).toBeLessThan(0.14);
+		expect(resolved.widthPx!).toBeGreaterThan(20 * char);
 	});
 
-	it('shares the text column between many columns whose minimums do not fit (#320)', () => {
+	it('widens many narrow columns to their longest words rather than breaking them (#591)', () => {
 		const words = Array.from({ length: 12 }, (_, index) => `Colonne${index + 1}`);
+		const char = ((11 * 96) / 72) * (1229 / 2048);
 		const resolved = resolveTableAutofit(table(words), 600, courier);
 		const widths = resolved.rows[0]!.cells.map((cell) => cell.widthPx!);
-		expect(resolved.widthPx!).toBeLessThanOrEqual(600.07);
-		expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(0.14);
+		expect(resolved.widthPx!).toBeGreaterThan(600);
+		expect(widths[0]!).toBeGreaterThanOrEqual(words[0]!.length * char - 0.07);
 	});
 
 	it('lets a preferred table width below the minimum give way to the minimum', () => {

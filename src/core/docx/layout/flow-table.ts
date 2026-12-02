@@ -30,6 +30,9 @@ export function placeTable(
 	note: (message: string) => void,
 	resolveFootnotes?: ReferenceFootnotes,
 	oversizedCantSplitRow: OversizedCantSplitRow = 'split',
+	followingKeepHeight?: () => number,
+	pinnedFloatingTables?: Map<string, { pageIndex: number; yPx: number }>,
+	exclusions?: (pageIndex: number) => readonly import('./wrap').Exclusion[] | undefined,
 ): void {
 	const firstCell = source.rows[0]?.cells[0];
 	const firstBlock = firstCell?.blocks?.[0] ?? firstCell?.paragraphs[0];
@@ -39,7 +42,13 @@ export function placeTable(
 	const table = resolveTableAutofit(source, cursor.columnWidthPx, measurer, note);
 	if (
 		table.floating &&
-		placeFloatingTable(cursor, { ...table, floating: table.floating }, measurer, note)
+		placeFloatingTable(
+			cursor,
+			{ ...table, floating: table.floating },
+			measurer,
+			note,
+			pinnedFloatingTables,
+		)
 	)
 		return;
 	// Word only repeats the contiguous header group starting at the first row.
@@ -55,7 +64,9 @@ export function placeTable(
 	let keepWarning = false;
 
 	// Table indent, or alignment of the grid within the column.
+	let sideOffsetXPx: number | undefined;
 	const xPosition = () => {
+		if (sideOffsetXPx !== undefined) return sideOffsetXPx;
 		const width =
 			(table.widthPx ?? cursor.columnWidthPx) +
 			(activeBorders ? (profile!.leftPx + profile!.rightPx) / 2 : 0);
@@ -74,6 +85,38 @@ export function placeTable(
 		note(
 			'Ordinary table border occupancy remains approximate for missing edges, non-solid or conflicting shared borders and changing row grids.',
 		);
+
+	// A normal table does not overlap a floating table on the same page: place it beside when
+	// there is room, otherwise move it below the floating table (#595).
+	const pageExclusions = exclusions?.(cursor.page.index);
+	if (!table.floating && pageExclusions?.length) {
+		const tableWidth =
+			(table.widthPx ?? cursor.columnWidthPx) +
+			(activeBorders ? (profile!.leftPx + profile!.rightPx) / 2 : 0);
+		const columnLeft = cursor.page.marginLeftPx + cursor.column.xPx;
+		for (let guard = 0; guard < 8; guard++) {
+			const tableTop = cursor.page.marginTopPx + cursor.y;
+			const tableLeft = columnLeft + xPosition();
+			const tableRight = tableLeft + tableWidth;
+			const blocker = pageExclusions.find(
+				(ex) =>
+					ex.fromTable &&
+					ex.yPx < tableTop + 1 &&
+					ex.yPx + ex.heightPx > tableTop + 1e-6 &&
+					ex.xPx < tableRight - 1e-6 &&
+					ex.xPx + ex.widthPx > tableLeft + 1e-6,
+			);
+			if (!blocker) break;
+			const rightStart = blocker.xPx + blocker.widthPx - columnLeft;
+			if (rightStart + tableWidth <= cursor.columnWidthPx + 1e-6) {
+				sideOffsetXPx = rightStart;
+				break;
+			}
+			const belowY = blocker.yPx + blocker.heightPx - cursor.page.marginTopPx;
+			if (belowY <= cursor.y + 1e-6) break;
+			cursor.advanceTo(belowY);
+		}
+	}
 
 	const layoutRow = (
 		row: LayoutTableRow,
@@ -382,6 +425,9 @@ export function placeTable(
 	}
 
 	const merged = new MergedRowPlan(table.rows);
+	let overflowingKeepColumn: import('./result').LayoutColumnBox | undefined;
+	const rowHasKeepNext = (candidate: LayoutTableRow): boolean =>
+		candidate.cells.some((cell) => cellParagraphs(cell).some((paragraph) => paragraph.keepNext));
 	for (const [index, source] of table.rows.entries()) {
 		merged.plan(
 			index,
@@ -391,7 +437,41 @@ export function placeTable(
 		);
 		const row = merged.effective(source);
 		if (row !== source) nativeFragments.set(row, nativeFragments.get(source) ?? false);
-		const layout = layoutRow(row, cursor.columnWidthPx, measurer, note);
+		let layout = layoutRow(row, cursor.columnWidthPx, measurer, note);
+		// A table row with w:keepNext on any cell paragraph stays with the next row,
+		// or for the last row with the block following the table (#600).
+		const hasKeepNext = rowHasKeepNext(source);
+		if (!hasKeepNext) overflowingKeepColumn = undefined;
+		if (hasKeepNext && overflowingKeepColumn !== cursor.column) {
+			let chainHeight = layout.heightPx;
+			let lastBorderBottom = layout.borderBottomPx ?? 0;
+			for (let j = index; j < table.rows.length; j++) {
+				if (!rowHasKeepNext(table.rows[j]!)) break;
+				if (j + 1 < table.rows.length) {
+					const nextLayout = layoutRow(
+						table.rows[j + 1]!,
+						cursor.columnWidthPx,
+						measurer,
+						() => {},
+					);
+					chainHeight += nextLayout.heightPx - lastBorderBottom;
+					lastBorderBottom = nextLayout.borderBottomPx ?? 0;
+				} else {
+					chainHeight += followingKeepHeight?.() ?? 0;
+				}
+			}
+			const remaining = cursor.remainingHeightPx() - fragmentHeight;
+			const canMove = !cursor.atColumnTop || fragmentRows.some((item) => !item.repeated);
+			if (chainHeight > remaining + 1e-6) {
+				if (canMove) {
+					const previousWidth = cursor.columnWidthPx;
+					startNewFragment();
+					if (cursor.columnWidthPx !== previousWidth)
+						layout = layoutRow(row, cursor.columnWidthPx, measurer, note);
+				}
+				if (chainHeight > cursor.columnHeightPx + 1e-6) overflowingKeepColumn = cursor.column;
+			}
+		}
 		if (
 			layout.heightPx > cursor.remainingHeightPx() &&
 			!nativeFragments.get(row) &&

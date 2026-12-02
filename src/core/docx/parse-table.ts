@@ -88,6 +88,8 @@ function parseCell(
 	if (direction) result.textDirection = direction;
 	const hideMark = onOffElement(first(props, 'hideMark'));
 	if (hideMark !== undefined) result.hideMark = hideMark;
+	const noWrap = onOffElement(first(props, 'noWrap'));
+	if (noWrap !== undefined) result.noWrap = noWrap;
 	const shd = first(props, 'shd');
 	const fill =
 		parseShadingFill(shd) ??

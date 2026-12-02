@@ -159,12 +159,12 @@ export class ListNumberFields {
 		while (!def && index > 0) def = resolveNumberingLevel(catalog, numId, --index);
 		if (!def) return undefined;
 		if (start === undefined) this.counters.advance(numId, index, def, catalog);
-		else this.counters.set(numId, index, start);
+		else this.counters.set(numId, index, start, catalog);
 		if (target.kind === 'num')
 			return def.numFmt === 'bullet'
 				? displayListLabel(def.lvlText, def.markerFormat?.fontFamily)
 				: substituteLvlText(def.lvlText, numId, index, catalog, this.counters, Boolean(def.isLgl));
-		const value = (at: number) => this.counters.current(DEFAULT_ID, at, 1);
+		const value = (at: number) => this.counters.current(DEFAULT_ID, at, 1, catalog);
 		if (target.name === 'LegalDefault')
 			return `${[...Array(index + 1).keys()].map(value).join('.')}.`;
 		const [open, numFmt, close] = FORMATS[target.name][index]!;

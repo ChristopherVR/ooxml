@@ -8,6 +8,8 @@ export interface LayoutReviewOptions {
 	reviewDisplayMode?: ReviewDisplayMode;
 	/** A host's supplied fallback face for a grapheme that the requested font lacks. */
 	fontForGrapheme?: (grapheme: string, font: LayoutFontSpec) => string | undefined;
+	/** Whether the host has a symbol-encoded font face for `family` (e.g. Wingdings, Symbol) (#586). */
+	hasSymbolFont?: (family: string) => boolean;
 	/** How to paginate a `w:cantSplit` row taller than an empty page/column (`'split'` by default). */
 	oversizedCantSplitRow?: OversizedCantSplitRow;
 }

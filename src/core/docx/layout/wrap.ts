@@ -16,6 +16,10 @@ export interface Exclusion {
 	topAndBottom: boolean;
 	/** `wrapText="bothSides"`: text fills both sides of the picture on the same line. */
 	bothSides?: boolean;
+	/** Minimum side space (px) required to place lines beside this exclusion; defaults to 48 px (36 pt). */
+	minSideWidthPx?: number;
+	/** True when this exclusion comes from a floating table (`w:tblpPr`). */
+	fromTable?: true;
 }
 
 /** Whether text wraps around a floating object (any wrapping but none, in front or behind). */
@@ -79,6 +83,9 @@ export function wrapExclusions(pages: LayoutPageBox[]): Map<number, Exclusion[]>
 					heightPx: block.heightPx + distance.topPx + distance.bottomPx,
 					topAndBottom: false,
 					bothSides: true,
+					// Word fills side space beside a floating table once it is wider than 18 pt (24 px) (#594).
+					minSideWidthPx: 24,
+					fromTable: true,
 				});
 			}
 		if (list.length) exclusions.set(page.index, list);
@@ -166,11 +173,20 @@ export function lineBoxesFor(
 				pageSpanningWrap = true;
 			const left = Math.max(0, start);
 			const right = Math.max(0, columnWidthPx - end);
-			if (exclusion.topAndBottom || Math.max(left, right) < MIN_SIDE_WIDTH_PX) {
+			const minSide = exclusion.minSideWidthPx ?? MIN_SIDE_WIDTH_PX;
+			const tooNarrow =
+				exclusion.minSideWidthPx !== undefined
+					? Math.max(left, right) <= minSide + 1e-6
+					: Math.max(left, right) < minSide;
+			if (exclusion.topAndBottom || tooNarrow) {
 				gapBeforePx = Math.max(gapBeforePx, exclusion.yPx + exclusion.heightPx - top);
 				continue;
 			}
-			if (exclusion.bothSides && Math.min(left, right) >= MIN_SIDE_WIDTH_PX) {
+			const bothFit =
+				exclusion.minSideWidthPx !== undefined
+					? Math.min(left, right) > minSide + 1e-6
+					: Math.min(left, right) >= minSide;
+			if (exclusion.bothSides && bothFit) {
 				shared.push({ start, end });
 				continue;
 			}

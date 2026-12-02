@@ -30,7 +30,10 @@ function conditionalFormatting(block: XmlElement): TableStyleConditionalFormatti
 	const result: TableStyleConditionalFormatting = {};
 	const tcPr = first(block, 'tcPr');
 	const borders = parseTableBorders(first(tcPr, 'tcBorders'));
-	if (borders) result.borders = borders;
+	if (borders) result.cellBorders = borders;
+	const tblPr = first(block, 'tblPr');
+	const tblBorders = parseTableBorders(first(tblPr, 'tblBorders'));
+	if (tblBorders) result.borders = tblBorders;
 	const shd = first(tcPr, 'shd');
 	const fill = parseShadingFill(shd);
 	const pattern = parsePercentageShading(shd);
