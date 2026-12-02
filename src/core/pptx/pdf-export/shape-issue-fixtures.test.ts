@@ -59,7 +59,8 @@ it('uses shape coordinates for a custom path with omitted dimensions (#666)', as
 	const edited = xml.replace(/(<a:path )w="3657600" h="2743200"/, '<a:path');
 	expect(edited).not.toBe(xml);
 	zip.file(slidePath, edited);
-	const pdf = await openPdf(await exportDeck(await zip.generateAsync({ type: 'uint8array' })));
+	const deck = new Uint8Array(await zip.generateAsync({ type: 'uint8array' }));
+	const pdf = await openPdf(await exportDeck(deck));
 	const { paths } = await pdf.page(0);
 	expect(at(paths, 0)).toMatchObject({ x0: 72, y0: 36, x1: 360, y1: 252 });
 });
