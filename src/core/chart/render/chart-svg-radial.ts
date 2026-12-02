@@ -50,7 +50,8 @@ export function pieSvg(model: ChartViewModel, area: Rect): string {
 	const radius = Math.max(1, Math.min(area.w, area.h) / 2 - 4 - margin);
 	const slices: SliceMark[] = [];
 	const rings = model.type === 'doughnut' ? model.series : model.series.slice(0, 1);
-	const hole = model.type === 'doughnut' ? radius * 0.5 : 0;
+	const holePercent = Math.min(90, Math.max(1, model.doughnutHoleSize ?? 50));
+	const hole = model.type === 'doughnut' ? (radius * holePercent) / 100 : 0;
 	const ringSize = (radius - hole) / Math.max(1, rings.length);
 	rings.forEach((s, ri) => {
 		const outer = radius - ri * ringSize;

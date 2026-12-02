@@ -10,6 +10,7 @@ interface PrintPlotMetrics {
 	valueFontSize: number;
 	categoryFontSize: number;
 	valueLabelWidth: number | undefined;
+	secondaryLabelWidth?: number;
 	categoryLabels: boolean;
 	rightCategoryHalfWidth: number;
 	legendLabelWidth?: number;
@@ -24,7 +25,6 @@ export function powerpointPrintPlot(
 		!['column', 'line', 'area', 'scatter', 'bubble'].includes(model.type) ||
 		model.horizontal ||
 		model.dataTable ||
-		model.secondaryAxis ||
 		model.axes?.category?.source.position === 't' ||
 		hasManualLayoutFields(model.plotLayout) ||
 		hasManualLayoutFields(model.titleLayout) ||
@@ -42,6 +42,10 @@ export function powerpointPrintPlot(
 	const titleBand = titleHeight ? titleHeight + chartPointsToPixels(1.5) : 0;
 	const valueBand =
 		metrics.valueLabelWidth === undefined ? 0 : metrics.valueLabelWidth + metrics.valueFontSize / 2;
+	const secondaryBand =
+		metrics.secondaryLabelWidth === undefined
+			? 0
+			: metrics.secondaryLabelWidth + metrics.valueFontSize / 2;
 	const categoryBand = metrics.categoryLabels ? metrics.categoryFontSize * 1.4 : 0;
 	const legendAttrs = chartTextAttributes(model, 'legend');
 	const legend = model.showLegend && !model.legendOverlay ? model.legendPosition : undefined;
@@ -57,6 +61,7 @@ export function powerpointPrintPlot(
 		x -
 		inset -
 		metrics.rightCategoryHalfWidth -
+		secondaryBand -
 		(legend === 'r' || legend === 'tr' ? sideBand : 0);
 	const h = metrics.frame.height - y - inset - categoryBand - bottomBand;
 	return w > 0 && h > 0 ? { x, y, w, h } : undefined;

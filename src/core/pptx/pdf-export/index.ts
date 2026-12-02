@@ -53,6 +53,7 @@ function usesSharedChartPainter(element: PptxElement): boolean {
 		[
 			'bar',
 			'bar3D',
+			'combo',
 			'line',
 			'line3D',
 			'area',

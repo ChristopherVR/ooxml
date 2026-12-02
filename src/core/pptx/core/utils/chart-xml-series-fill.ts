@@ -4,6 +4,7 @@
  *
  * @module utils/chart-xml-series-fill
  */
+import { EMU_PER_POINT } from '../../../units/constants';
 import type { PptxChartSeries, XmlObject } from '../types';
 import { buildChartGradFillXml } from './chart-gradient-fill-writer';
 import type { ChartFamily } from './chart-xml-container-map';
@@ -31,11 +32,22 @@ export function buildGeneratedSeriesSpPr(
 	if (series.gradientFill && !isLineDrawnChartFamily(family)) {
 		return { 'a:gradFill': buildChartGradFillXml(series.gradientFill) };
 	}
-	if (!series.color) {
+	const fill = series.color
+		? { 'a:solidFill': { 'a:srgbClr': { '@_val': series.color.replace(/^#/u, '').toUpperCase() } } }
+		: undefined;
+	if (!OUTLINE_COLOR_FAMILIES.has(family)) return fill;
+	const { lineNoFill, lineWidth, lineDashStyle, lineGradientFill } = series;
+	if (!fill && !lineNoFill && lineWidth === undefined && !lineDashStyle && !lineGradientFill)
 		return undefined;
-	}
-	const fill = {
-		'a:solidFill': { 'a:srgbClr': { '@_val': series.color.replace(/^#/u, '').toUpperCase() } },
+	return {
+		'a:ln': {
+			...(lineWidth !== undefined && { '@_w': String(Math.round(lineWidth * EMU_PER_POINT)) }),
+			...(lineNoFill
+				? { 'a:noFill': {} }
+				: lineGradientFill
+					? { 'a:gradFill': buildChartGradFillXml(lineGradientFill) }
+					: fill),
+			...(lineDashStyle && { 'a:prstDash': { '@_val': lineDashStyle } }),
+		},
 	};
-	return OUTLINE_COLOR_FAMILIES.has(family) ? { 'a:ln': fill } : fill;
 }

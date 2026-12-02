@@ -17,6 +17,14 @@ export function buildGeneratedChartAxis(
 		'c:scaling': { 'c:orientation': { '@_val': 'minMax' } },
 		'c:delete': { '@_val': formatting?.deleted ? '1' : '0' },
 		'c:axPos': { '@_val': pos },
+		...(formatting?.numFmt && {
+			'c:numFmt': {
+				'@_formatCode': formatting.numFmt.formatCode,
+				...(formatting.numFmt.sourceLinked === undefined
+					? {}
+					: { '@_sourceLinked': formatting.numFmt.sourceLinked ? '1' : '0' }),
+			},
+		}),
 		'c:crossAx': { '@_val': String(crossId) },
 	};
 	if (formatting) {

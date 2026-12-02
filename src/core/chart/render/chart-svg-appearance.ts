@@ -1,5 +1,5 @@
 import type { ChartStylePart } from '../style-definition';
-import { chartPointsToPixels } from './chart-appearance';
+import { chartPointsToPixels, type ChartAppearanceEntry } from './chart-appearance';
 import type { ChartViewModel } from './chart-view';
 import { AXIS_COLOR, GRID_COLOR, FONT_SIZE, n, esc, type Rect, type text } from './chart-svg-util';
 import { buildChartGradientDef, type ChartGradientFill } from '../gradient-definition';
@@ -111,7 +111,13 @@ export function chartTextAttributes(
 	part: ChartStylePart,
 	fallbackSize = FONT_SIZE,
 ): NonNullable<Parameters<typeof text>[3]> {
-	const entry = model.appearance?.[part];
+	return chartTextStyleAttributes(model.appearance?.[part], fallbackSize);
+}
+
+export function chartTextStyleAttributes(
+	entry: ChartAppearanceEntry | undefined,
+	fallbackSize = FONT_SIZE,
+): NonNullable<Parameters<typeof text>[3]> {
 	return {
 		size: entry?.fontSize === undefined ? fallbackSize : chartPointsToPixels(entry.fontSize),
 		...(entry?.color === undefined ? {} : { fill: entry.color }),

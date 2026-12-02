@@ -210,7 +210,11 @@ export function chartSummaryFromSpace(
 		),
 		...(group ? summaryMarkers(source, group, index) : {}),
 		...(group?.kind === 'scatter'
-			? { showLine: !['marker', 'none'].includes(group.scatterStyle ?? 'marker') }
+			? {
+					showLine:
+						source.spPr?.line?.fill?.kind !== 'none' &&
+						!['marker', 'none'].includes(group.scatterStyle ?? 'marker'),
+				}
 			: {}),
 	}));
 	const summary: ChartSummary = {
@@ -251,6 +255,7 @@ export function chartSummaryFromSpace(
 	if (group?.wireframe !== undefined) summary.wireframe = group.wireframe;
 	if (group?.element === 'surfaceChart') summary.surfaceContour = true;
 	if (group?.firstSliceAngle !== undefined) summary.firstSliceAngle = group.firstSliceAngle;
+	if (group?.holeSize !== undefined) summary.doughnutHoleSize = group.holeSize;
 	if (chartSpace.floor || chartSpace.sideWall || chartSpace.backWall) {
 		summary.surfaces3D = {
 			...(chartSpace.floor ? { floor: chartSpace.floor } : {}),

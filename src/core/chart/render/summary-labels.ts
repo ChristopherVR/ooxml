@@ -8,6 +8,7 @@ import type {
 } from '../model-series';
 import { resolveDataLabelFlags } from '../data-label-text';
 import type { ChartSummaryDataLabels, ChartSummaryLabelLevel } from './summary';
+import { chartRunStyle } from './chart-title-text';
 
 function level(
 	options: ChartDataLabelOptions &
@@ -28,7 +29,12 @@ function level(
 	if (options.showBubbleSize !== undefined) out.showBubbleSize = options.showBubbleSize;
 	if (options.separator !== undefined) out.separator = options.separator;
 	if (options.position) out.position = options.position;
-	if (options.numberFormat?.formatCode) out.numberFormat = options.numberFormat.formatCode;
+	if (options.numberFormat?.formatCode) {
+		out.numberFormat = options.numberFormat.formatCode;
+		out.numberFormatSourceLinked = options.numberFormat.sourceLinked === true;
+	}
+	const defaults = options.txPr?.paragraphs[0]?.defaultProperties;
+	if (defaults) out.textStyle = chartRunStyle(defaults);
 	if (custom?.text !== undefined) out.text = custom.text;
 	return out;
 }
@@ -55,10 +61,20 @@ export function summaryDataLabels(
 	if (own) out.series = level(own);
 	const points: Record<number, ChartSummaryLabelLevel> = {};
 	// Group-level point overrides apply to each series. Series-level point properties win.
-	for (const labels of [group, own])
-		for (const label of labels?.labels ?? [])
-			if (label.index !== undefined)
-				points[label.index] = { ...points[label.index], ...level(label, label.tx) };
+	for (const labels of [group, own]) {
+		for (const label of labels?.labels ?? []) {
+			if (label.index === undefined) continue;
+			const previous = points[label.index];
+			const current = level(label, label.tx);
+			points[label.index] = {
+				...previous,
+				...current,
+				...(previous?.textStyle || current.textStyle
+					? { textStyle: { ...previous?.textStyle, ...current.textStyle } }
+					: {}),
+			};
+		}
+	}
 	if (Object.keys(points).length) out.points = points;
 	if (!shows(out) && !Object.values(points).some((point) => shows(out, point))) return undefined;
 	return out;

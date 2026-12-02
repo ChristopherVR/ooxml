@@ -168,6 +168,7 @@ export interface ChartViewModel {
 	surfaceContour?: boolean;
 	/** Pie and doughnut: angle of the first slice in degrees clockwise from 12 o'clock. */
 	firstSliceAngle?: number;
+	doughnutHoleSize?: number;
 	/** False for chart types this painter does not draw (a surface without a 3-D view). */
 	supported: boolean;
 }
@@ -277,6 +278,7 @@ export function chartSummaryView<S extends ChartSummarySeries>(
 	if (chart.wireframe !== undefined) model.wireframe = chart.wireframe;
 	if (chart.surfaceContour !== undefined) model.surfaceContour = chart.surfaceContour;
 	if (chart.firstSliceAngle !== undefined) model.firstSliceAngle = chart.firstSliceAngle;
+	if (chart.doughnutHoleSize !== undefined) model.doughnutHoleSize = chart.doughnutHoleSize;
 	const surfaces3D = resolveSurfaces3D(chart.surfaces3D, ctx.drawingColor, ctx.gradient);
 	if (surfaces3D) model.surfaces3D = surfaces3D;
 	if (chart.funnelGapWidth !== undefined) model.funnelGapWidth = chart.funnelGapWidth;
@@ -326,9 +328,9 @@ export function chartSummaryView<S extends ChartSummarySeries>(
 		chartExtraView(chart, model, ctx, total, collect);
 	if (type === 'waterfall') waterfallView(chart, model, ctx);
 	else if (!byPoint) model.valueAxis = valueAxis(model);
-	applyDataLabels(model, chart.series, extra, ctx.drawingColor);
+	applyDataLabels(model, chart.series, extra, theme, ctx.drawingColor);
 	chartExtraAxes(model);
 	if (type === 'histogram' && chart.histogram?.pareto) paretoAxis(model);
-	applyChartAxes(model, chart, ctx.drawingColor);
+	applyChartAxes(model, chart, ctx.drawingColor, options.powerpointPlotHeight);
 	return model;
 }

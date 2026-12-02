@@ -10,7 +10,8 @@
  * @module utils/chart-data-labels-serializer
  */
 
-import type { PptxChartDataLabelsRange, XmlObject } from '../types';
+import type { PptxChartDataLabelOptions, PptxChartDataLabelsRange, XmlObject } from '../types';
+import { buildDefRPrTextProperties } from './chart-def-rpr-style';
 import { applyDataLabelsRangeToDLbls } from './chart-data-labels-range';
 
 /** Resolve a possibly-prefixed XML key to its local name. */
@@ -30,6 +31,7 @@ export interface ChartDataLabelStyle {
 				separator?: string;
 				showLeaderLines?: boolean | undefined;
 				position?: string;
+				txPr?: PptxChartDataLabelOptions['txPr'];
 				/** Label-specific number format (`c:dLbls/c:numFmt/@formatCode`), distinct from the series' own cell format (C2-G16). */
 				numberFormat?: string;
 				/** PowerPoint 2013+ "Value From Cells" (`c15:datalabelsRange`); see `chart-data-labels-range.ts`. */
@@ -171,6 +173,7 @@ function buildDLbls(
 	existing: XmlObject | undefined,
 	opts: NonNullable<ChartDataLabelStyle['dataLabels']>,
 	getLocalName: GetLocalName,
+	inheritFlags = false,
 ): XmlObject {
 	const built: XmlObject = {};
 	if (opts.numberFormat !== undefined) {
@@ -182,12 +185,11 @@ function buildDLbls(
 		}
 		built['c:dLblPos'] = { '@_val': opts.position };
 	}
-	built['c:showLegendKey'] = boolVal(opts.showLegendKey);
-	built['c:showVal'] = boolVal(opts.showValue);
-	built['c:showCatName'] = boolVal(opts.showCategory);
-	built['c:showSerName'] = boolVal(opts.showSeriesName);
-	built['c:showPercent'] = boolVal(opts.showPercent);
-	built['c:showBubbleSize'] = boolVal(opts.showBubbleSize);
+	const text = buildDefRPrTextProperties(opts.txPr, undefined);
+	if (text) built['c:txPr'] = text;
+	for (const flag of SHOW_FLAGS)
+		if (!inheritFlags || opts[flag] !== undefined)
+			built[`c:${SHOW_TAGS[flag]}`] = boolVal(opts[flag]);
 	if (opts.separator !== undefined) {
 		built['c:separator'] = opts.separator;
 	}
@@ -200,12 +202,19 @@ function buildDLbls(
 	// flags. Only strip the OLD node from the passthrough when a fresh one is
 	// about to replace it, so the two don't both end up in the merged result.
 	const baseExisting =
-		opts.numberFormat === undefined || !existing
+		(opts.numberFormat === undefined && !text) || !existing
 			? existing
-			: (Object.fromEntries(
-					Object.entries(existing).filter(([key]) => getLocalName(key) !== 'numFmt'),
-				) as XmlObject);
+			: Object.fromEntries(
+					Object.entries(existing).filter(
+						([key]) => !Object.hasOwn(built, `c:${getLocalName(key)}`),
+					),
+				);
 	return ordered(baseExisting, built, getLocalName);
+}
+
+/** Fresh series labels retain undefined flags so the group can supply them. */
+export function buildGeneratedDataLabelOptions(opts: PptxChartDataLabelOptions): XmlObject {
+	return buildDLbls(undefined, opts, (name) => name.replace(/^.*:/u, ''), true);
 }
 
 /**

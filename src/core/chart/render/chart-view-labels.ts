@@ -1,11 +1,13 @@
 import type { ChartManualLayout } from '../manual-layout';
+import type { ChartAppearanceEntry } from './chart-appearance';
+import { chartTypeface } from './chart-appearance';
 import { strokeOf, type ChartStrokeView } from './chart-view-analysis';
 // Resolves the data labels of a series into the text and placement the painters draw: the
 // point > series > group cascade of `c:dLbls` over the series' categories and values.
 import { composeDataLabelText, resolveDataLabelFlags } from '../data-label-text';
 import { formatAxisValue } from './chart-scale';
 import type { ChartSeriesView, ChartViewModel } from './chart-view';
-import type { ChartSummaryDataLabels, ChartSummarySeries } from './summary';
+import type { ChartSummaryDataLabels, ChartSummarySeries, ChartThemePalette } from './summary';
 
 /** One point's label: what it says, where it sits and the colour its number format asks for. */
 export interface ChartLabelView {
@@ -16,6 +18,7 @@ export interface ChartLabelView {
 	/** `c:dLblPos` of the point, else the series, else the group; absent for the chart's default. */
 	position?: string;
 	color?: string;
+	textStyle?: ChartAppearanceEntry;
 }
 
 /** The labels of a series by point index; a hole means the point shows none. */
@@ -26,6 +29,7 @@ function labelsOf(
 	view: ChartSeriesView,
 	categories: string[],
 	numberFormat: string | undefined,
+	theme: ChartThemePalette,
 	resolveColor: (
 		color: import('../../drawingml/types').DrawingColor | undefined,
 	) => string | undefined,
@@ -43,6 +47,20 @@ function labelsOf(
 		const point = points?.[i];
 		if (value === null || point?.deleted === true) return;
 		const position = point?.position ?? series?.position ?? chart?.position;
+		const textProperties = { ...chart?.textStyle, ...series?.textStyle, ...point?.textStyle };
+		const {
+			textColor,
+			fontRef,
+			textEffectsXml: _effects,
+			typeface: _typeface,
+			...textStyle
+		} = textProperties;
+		const color = resolveColor(textColor ?? fontRef?.color);
+		const typeface = chartTypeface(textProperties, theme);
+		const format = [point, series, chart].find((entry) => entry?.numberFormat !== undefined);
+		const labelFormat = format?.numberFormatSourceLinked
+			? (numberFormat ?? format.numberFormat)
+			: format?.numberFormat;
 		const x = view.xValues?.[i];
 		const category = x === undefined || x === null ? categories[i] : formatAxisValue(x);
 		let built: { text: string; color?: string | undefined } | undefined;
@@ -58,8 +76,7 @@ function labelsOf(
 				seriesName: view.name,
 				category,
 				value,
-				numberFormat:
-					point?.numberFormat ?? series?.numberFormat ?? chart?.numberFormat ?? numberFormat,
+				numberFormat: labelFormat ?? numberFormat,
 				percentBase,
 				bubbleSize: view.sizes?.[i] ?? undefined,
 				formatValue: (v) => formatAxisValue(v),
@@ -77,6 +94,15 @@ function labelsOf(
 		any = true;
 		out[i] = {
 			text: built.text,
+			...(Object.keys(textProperties).length === 0
+				? {}
+				: {
+						textStyle: {
+							...textStyle,
+							...(color === undefined ? {} : { color }),
+							...(typeface === undefined ? {} : { typeface }),
+						},
+					}),
 			...(layout ? { layout } : {}),
 			...(showLeaderLines !== undefined ? { showLeaderLines } : {}),
 			...(leaderLine ? { leaderLine } : {}),
@@ -92,6 +118,7 @@ export function applyDataLabels(
 	model: ChartViewModel,
 	sources: readonly ChartSummarySeries[],
 	extra: readonly { series: readonly ChartSummarySeries[] }[],
+	theme: ChartThemePalette,
 	resolveColor: (
 		color: import('../../drawingml/types').DrawingColor | undefined,
 	) => string | undefined,
@@ -103,6 +130,7 @@ export function applyDataLabels(
 			view,
 			model.categories,
 			source.numberFormat,
+			theme,
 			resolveColor,
 		);
 		if (labels) view.labels = labels;

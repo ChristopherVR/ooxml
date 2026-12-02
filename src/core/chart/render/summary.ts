@@ -50,6 +50,8 @@ export interface ChartSummaryLabelLevel extends DataLabelFlagLevel {
 	position?: string;
 	/** Number format code of the label. */
 	numberFormat?: string;
+	numberFormatSourceLinked?: boolean;
+	textStyle?: import('../style-definition').ChartTextProperties;
 	/** Custom label text (`c:dLbl/c:tx/c:rich`), which replaces the built label. */
 	text?: string;
 }
@@ -231,6 +233,8 @@ export interface ChartSummary<S extends ChartSummarySeries = ChartSummarySeries>
 	surfaceContour?: boolean;
 	/** Pie and doughnut: angle of the first slice in degrees clockwise from 12 o'clock. */
 	firstSliceAngle?: number;
+	/** Doughnut hole as a percentage of the outer diameter. */
+	doughnutHoleSize?: number;
 	/** Bubble: the display options of its `c:bubbleChart`. */
 	bubble?: BubbleSummaryOptions;
 	/** Treemap and sunburst: the category levels of its `cx:strDim`. */

@@ -3,7 +3,7 @@ import { applyLabelManualLayout, type ChartFrameSize } from '../manual-layout';
 // (bars, lines, scatter points, pie slices, radar vertices) records where they are and hands the
 // records here, so the labels land on top of every series and follow the placement Office uses for
 // `c:dLblPos`.
-import { chartTextAttributes } from './chart-svg-appearance';
+import { chartTextStyleAttributes } from './chart-svg-appearance';
 import { text, textWidth } from './chart-svg-util';
 import type { ChartSeriesView, ChartViewModel } from './chart-view';
 import type { ChartLabelView } from './chart-view-labels';
@@ -22,11 +22,11 @@ export interface Measured {
 	size: number;
 	w: number;
 	h: number;
-	attrs: ReturnType<typeof chartTextAttributes>;
+	attrs: ReturnType<typeof chartTextStyleAttributes>;
 }
 
 export function measure(model: ChartViewModel, label: ChartLabelView): Measured {
-	const attrs = chartTextAttributes(model, 'dataLabel', 10);
+	const attrs = chartTextStyleAttributes({ ...model.appearance?.dataLabel, ...label.textStyle });
 	const size = attrs.size ?? 10;
 	const lines = label.text.split('\n');
 	return {
