@@ -67,8 +67,8 @@ const linksByValue = new WeakMap<object, boolean>();
 const modelByView = new WeakMap<object, object>();
 
 /**
- * Verbatim XML passthrough trees kept for lossless save. Surfaces never fetch
- * web URLs from raw XML subtrees, so walking them on render only burns CPU.
+ * Verbatim XML passthrough and the rules of a SmartArt layout. The layout definition supplies
+ * geometry and placement, with picture sources held separately by the diagram and its drawing.
  */
 const SKIP_SUBTREE_FIELDS: ReadonlySet<string> = new Set([
 	'rawXml',
@@ -78,6 +78,8 @@ const SKIP_SUBTREE_FIELDS: ReadonlySet<string> = new Set([
 	'extLstXml',
 	'paragraphDefaultRunPropertiesXml',
 	'paragraphPropertiesExtLstXml',
+	'layoutDefinition',
+	'backgroundFillXml',
 ]);
 
 function withhold(value: unknown, seen: Set<object>): unknown {

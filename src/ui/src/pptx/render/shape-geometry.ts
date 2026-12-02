@@ -43,6 +43,10 @@ import {
 
 import { resolveLiveCustomGeometryPath } from './custom-geometry-live-path';
 
+const CUSTOM_CLIP_CACHE_LIMIT = 128;
+const MAX_CACHED_CLIP_LENGTH = 8_192;
+const customClipCache = new Map<string, string>();
+
 /**
  * Resolve the best available CSS `clip-path` value for a shape type at a given
  * pixel size. Implements the priority cascade described in the module
@@ -133,6 +137,17 @@ export function buildCustomGeometryClipPath(
 	}
 	const sx = elemWidth / pathWidth;
 	const sy = elemHeight / pathHeight;
+	// A drag can move the shape without changing either its outline or scale. Key by values so
+	// a resized shape or a geometry edit is recomputed even if the caller reused the same model.
+	const key = pathData.length <= MAX_CACHED_CLIP_LENGTH ? `${sx},${sy}:${pathData}` : undefined;
+	if (key !== undefined) {
+		const cached = customClipCache.get(key);
+		if (cached !== undefined) {
+			customClipCache.delete(key);
+			customClipCache.set(key, cached);
+			return cached;
+		}
+	}
 	const round = (n: number): string => {
 		const r = Math.round(n * 100) / 100;
 		return Object.is(r, -0) ? '0' : String(r);
@@ -171,7 +186,15 @@ export function buildCustomGeometryClipPath(
 	if (out.length === 0) {
 		return undefined;
 	}
-	return `path('${out.join(' ')}')`;
+	const clipped = `path('${out.join(' ')}')`;
+	if (key !== undefined && clipped.length <= MAX_CACHED_CLIP_LENGTH) {
+		customClipCache.set(key, clipped);
+		if (customClipCache.size > CUSTOM_CLIP_CACHE_LIMIT) {
+			const oldest = customClipCache.keys().next().value;
+			if (oldest !== undefined) customClipCache.delete(oldest);
+		}
+	}
+	return clipped;
 }
 
 /**
