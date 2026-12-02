@@ -4,7 +4,7 @@
  * https://learn.microsoft.com/en-us/openspecs/sharepoint_protocols/ms-vsdx/79aed9f8-5d10-4038-9106-7d1927fa0575
  * Only color-bearing quick-style properties are represented here.
  */
-import { parseTheme, type DrawingColor } from '../drawingml/index';
+import { parseThemeColorScheme, parseThemeFontScheme, type DrawingColor } from '../drawingml/index';
 import type { VisioPackage } from './package';
 import type { Report } from './sheet';
 import {
@@ -79,7 +79,7 @@ export async function loadVisioThemes(
 		const base = themeChild(root, 'themeElements');
 		const palette = themeChild(base, 'clrScheme');
 		// The shared reader parses the scheme; Visio keeps only slots holding exactly one `a:` colour.
-		const scheme = parseTheme(root).colorScheme.colors;
+		const scheme = parseThemeColorScheme(themeChild(base ?? root, 'clrScheme')).colors;
 		const colors = new Map<string, DrawingColor>();
 		for (const name of VISIO_SCHEME_SLOTS) {
 			const color = scheme[name];
@@ -105,7 +105,7 @@ export async function loadVisioThemes(
 		const connector = extension(base, 'fmtConnectorScheme');
 		const fonts = extension(base, 'fontStylesGroup');
 		const name = root.getAttribute('name');
-		const fontScheme = parseTheme(root).fontScheme;
+		const fontScheme = parseThemeFontScheme(themeChild(base ?? root, 'fontScheme'));
 		const fontId = integer(
 			extension(themeChild(base, 'fontScheme'), 'schemeID')?.getAttribute('schemeEnum'),
 		);

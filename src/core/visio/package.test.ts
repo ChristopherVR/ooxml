@@ -1,6 +1,7 @@
 import { deflateRawSync } from 'node:zlib';
 import JSZip from 'jszip';
 import { describe, expect, it, vi } from 'vitest';
+import { LiteElement } from '../xml/index';
 import { VisioPackage, VisioPackageError, type VisioPackageLimits } from './package';
 
 const encode = (value: string) => new TextEncoder().encode(value);
@@ -95,6 +96,25 @@ const relationships = (body: string) =>
 	`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${body}</Relationships>`;
 
 describe('VisioPackage', () => {
+	it('uses the lightweight tree for ordinary read-only XML and keeps the full parser fallback', async () => {
+		const simple = await VisioPackage.openReadOnly(one('<Root>\n<Child>hello</Child>\n</Root>'));
+		const root = await simple.readXml('visio/document.xml');
+		expect(root).toBeInstanceOf(LiteElement);
+		expect(root.textContent).toBe('\nhello\n');
+
+		const fallback = await VisioPackage.openReadOnly(one('<Root><?custom value?><Child/></Root>'));
+		const full = await fallback.readXml('visio/document.xml');
+		expect(full).not.toBeInstanceOf(LiteElement);
+		expect(full.firstChild?.nodeName).toBe('custom');
+
+		const invalid = await VisioPackage.openReadOnly(
+			one('<Root>\n<Child xmlns:other="http://www.w3.org/XML/1998/namespace"/></Root>'),
+		);
+		await expect(invalid.readXml('visio/document.xml')).rejects.toMatchObject({
+			code: 'INVALID_XML',
+		});
+	});
+
 	it('exposes validated declared part size without inflating the payload', async () => {
 		const bytes = encode('hello');
 		const pkg = await VisioPackage.open(

@@ -128,8 +128,8 @@ export function assertFormattingText(
 	if (texts.length !== 1)
 		fail('UNSUPPORTED_FORMAT_EDIT', 'Text formatting requires one existing local Text.');
 	let fields: Map<string, Element> | undefined;
-	for (const part of Array.from(texts[0]!.childNodes)) {
-		if (part.nodeType === 3 || part.nodeType === 4) continue;
+	for (const part of texts[0]!.childNodes) {
+		if (typeof part === 'string' || part.nodeType === 3 || part.nodeType === 4) continue;
 		const marker = part as Element;
 		if (
 			part.nodeType !== 1 ||
@@ -142,7 +142,9 @@ export function assertFormattingText(
 			fields ??= formattingRows(shape, 'Field');
 			if (
 				!fields.has(index) ||
-				Array.from(marker.childNodes).some((node) => ![3, 4].includes(node.nodeType))
+				Array.from(marker.childNodes).some(
+					(node) => typeof node !== 'string' && node.nodeType !== 3 && node.nodeType !== 4,
+				)
 			)
 				fail(
 					'UNSUPPORTED_FORMAT_EDIT',

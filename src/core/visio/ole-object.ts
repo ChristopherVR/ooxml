@@ -6,7 +6,7 @@ import { inspectVisioMetafilePart } from './prepare-metafiles';
 import { VisioPackage } from './package';
 import { fail } from './package-common';
 import { children, type Report } from './sheet';
-import { NS } from '../xml/index';
+import { elements, NS } from '../xml/index';
 
 const PACKAGE = `${NS.r}/package`;
 const OLE_OBJECT = `${NS.r}/oleObject`;
@@ -79,7 +79,7 @@ async function contentTypeOf(pkg: VisioPackage, part: string): Promise<string | 
 	const types = await pkg.readXml('[Content_Types].xml', 'Types');
 	let fallback: string | undefined;
 	const extension = /\.([^./]+)$/.exec(part)?.[1]?.toLowerCase();
-	for (const node of Array.from(types.children)) {
+	for (const node of elements(types)) {
 		if (
 			node.localName === 'Override' &&
 			node.getAttribute('PartName')?.toLowerCase() === `/${part}`.toLowerCase()

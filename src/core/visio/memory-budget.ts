@@ -113,7 +113,7 @@ export function editCellCount(root: Element): number {
 	let cells = 0;
 	const pending: Node[] = [root];
 	for (let node = pending.pop(); node; node = pending.pop())
-		for (let item = node.firstChild; item; item = item.nextSibling) {
+		for (const item of node.childNodes) {
 			if (item.nodeType !== 1) continue;
 			const name = (item as Element).localName;
 			if (name === 'Cell') cells++;

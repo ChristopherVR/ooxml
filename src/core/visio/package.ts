@@ -1,6 +1,6 @@
 import type JSZip from 'jszip';
 import { openZip } from '../opc/zip-limits';
-import { parseXml, xmlEncodingOf } from '../xml/index';
+import { parseReadOnlyXml, parseXml, xmlEncodingOf } from '../xml/index';
 import {
 	DEFAULTS,
 	VisioPackageError,
@@ -61,6 +61,7 @@ export class VisioPackage {
 		inputBytes: number,
 		/** Copies of each part the reader may hold: an edit copies what it changes. */
 		private readonly copies: 1 | 2,
+		private readonly parsePartXml: typeof parseXml | typeof parseReadOnlyXml,
 	) {
 		this.memory = operationMemory(limits, inputBytes);
 		for (const entry of entries.values())
@@ -75,6 +76,7 @@ export class VisioPackage {
 		input: Uint8Array | ArrayBuffer,
 		options: Partial<VisioPackageLimits> = {},
 		copies: 1 | 2 = 1,
+		parsePartXml: typeof parseXml | typeof parseReadOnlyXml = parseXml,
 	): Promise<VisioPackage> {
 		const limits = { ...DEFAULTS, ...options };
 		for (const value of Object.values(limits))
@@ -98,7 +100,15 @@ export class VisioPackage {
 				Object.keys(zip.files).some((name) => !entries.has(name))
 			)
 				fail('ZIP_MISMATCH', 'ZIP loader changed validated entry names');
-			return new VisioPackage(zip, entries, limits, deadline, bytes.byteLength, copies);
+			return new VisioPackage(
+				zip,
+				entries,
+				limits,
+				deadline,
+				bytes.byteLength,
+				copies,
+				parsePartXml,
+			);
 		} catch (error) {
 			if (error instanceof VisioPackageError) throw error;
 			return fail(
@@ -106,6 +116,13 @@ export class VisioPackage {
 				`Invalid ZIP: ${error instanceof Error ? error.message : String(error)}`,
 			);
 		}
+	}
+	/** Open a package whose XML trees will only be read. */
+	static openReadOnly(
+		input: Uint8Array | ArrayBuffer,
+		options: Partial<VisioPackageLimits> = {},
+	): Promise<VisioPackage> {
+		return VisioPackage.open(input, options, 1, parseReadOnlyXml);
 	}
 
 	/** Gives back what this reader charged for parsed XML once none of its parts is referenced. */
@@ -284,7 +301,10 @@ export class VisioPackage {
 					'LIMIT_XML_TOTAL',
 					`This drawing has more than ${this.limits.maxTotalXmlNodes} XML nodes in all, more than this viewer can open.`,
 				);
-			const root = parseXml(xml, { label: 'VSDX' }).documentElement;
+			// Text editability distinguishes comments from plain text. The light reader drops
+			// comments, so preserve them in the full tree when the source has any.
+			const parse = xml.includes('<!--') ? parseXml : this.parsePartXml;
+			const root = parse(xml, { label: 'VSDX' }).documentElement;
 			inspectNamespaces(root, this.check);
 			this.check();
 			return root;
