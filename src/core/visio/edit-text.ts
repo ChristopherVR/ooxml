@@ -1,5 +1,4 @@
 import { buildXml } from '../xml/index';
-import { preserveAttributeWhitespace } from './xml-attribute-whitespace';
 import { fail, type VisioPackageLimits } from './package-common';
 import { attribute, children } from './sheet';
 import { inspectXml, inspectNamespaces } from './xml-validation';
@@ -56,15 +55,17 @@ export function serializeEditedXml(
 ): { bytes: Uint8Array; nodes: number } {
 	check();
 	// CR text still needs a content-aware serializer; do not normalize it silently.
-	const pending: Node[] = [root.ownerDocument!];
+	const document = root.ownerDocument!;
+	const pending: Node[] = [document];
 	while (pending.length) {
 		check();
 		const node = pending.pop()!;
 		if ((node.nodeType === 3 || node.nodeType === 4) && node.nodeValue?.includes('\r'))
 			fail('UNSUPPORTED_XML_EDIT', 'Carriage-return text cannot be preserved by this writer.');
-		for (const child of Array.from(node.childNodes)) pending.push(child);
+		for (const child of node.childNodes) pending.push(child);
 	}
-	let xml = preserveAttributeWhitespace(buildXml(root.ownerDocument!));
+	// The shared serializer writes tabs, LF and CR in attribute values as character references.
+	let xml = buildXml(document);
 	// Serialization produces UTF-8 bytes, including for a UTF-16 source document.
 	xml = xml.replace(/^<\?xml\s[^?]*\?>/, (declaration) =>
 		declaration.replace(/encoding\s*=\s*(['"])[^'"]*\1/, 'encoding="UTF-8"'),
