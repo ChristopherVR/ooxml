@@ -319,7 +319,6 @@ code {
 		content: '';
 	}
 }
-
 /* Table of contents */
 .post-toc details {
 	border: 1px solid var(--line);
@@ -977,7 +976,7 @@ details.changes[open] .changes-chevron {
 		opacity: 1;
 		transform: none;
 	}
-	.reveal-ready .pillars li {
+	.reveal-ready .pillars.reveal li {
 		opacity: 0;
 		transform: translateY(16px);
 		transition:
@@ -1001,70 +1000,4 @@ details.changes[open] .changes-chevron {
 			color var(--open) var(--ease),
 			border-color var(--open) var(--ease);
 	}
-}
-
-/* Combined changelog hub (releases/index.html) */
-.changelog-filters {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	margin: 20px 0 8px;
-}
-.changelog-filters button {
-	display: inline-flex;
-	align-items: center;
-	gap: 7px;
-	padding: 6px 12px;
-	border: 1px solid var(--line-strong);
-	border-radius: 999px;
-	background: var(--surface);
-	color: var(--text);
-	font: 500 13px/1.2 var(--font-ui);
-	cursor: pointer;
-	transition:
-		background-color var(--fast) var(--ease),
-		border-color var(--fast) var(--ease),
-		color var(--fast) var(--ease);
-}
-.changelog-filters button:hover {
-	border-color: var(--blue);
-}
-.changelog-filters button[aria-pressed='true'] {
-	background: var(--selected);
-	border-color: var(--blue);
-	color: var(--accent-ink);
-	font-weight: 600;
-}
-.changelog-filters .tile {
-	width: 18px;
-	height: 18px;
-	font-size: 10px;
-}
-.changelog-packages {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-	margin: 0 0 14px;
-}
-.changelog-packages code {
-	font-size: 12px;
-	padding: 2px 7px;
-	border-radius: 999px;
-	border: 1px solid var(--line);
-	background: var(--surface);
-	color: var(--muted);
-}
-.changelog-post-link {
-	display: inline-block;
-	margin: 0 12px 12px 0;
-	font-size: 14px;
-	font-weight: 600;
-	color: var(--accent-ink);
-	text-decoration: none;
-}
-.changelog-post-link:hover {
-	text-decoration: underline;
-}
-.changelog-day[hidden] {
-	display: none;
 }

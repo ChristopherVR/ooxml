@@ -17,6 +17,7 @@ on:
       - 'src/ui/**'
       - 'src/core/**'
       - 'scripts/suite/build-pages.mjs'
+      - 'scripts/release/build-changelog-page.mjs'
       - 'scripts/release/build-release-notes.mjs'
       - 'scripts/release/release-highlight.mjs'
       - 'scripts/release/release-markdown.mjs'

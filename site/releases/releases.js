@@ -56,7 +56,7 @@ requestAnimationFrame(() => root.classList.add('theme-anim'));
 for (const list of document.querySelectorAll('.pillars'))
 	for (const [i, item] of [...list.children].entries()) item.style.setProperty('--i', i);
 const reveals = [...document.querySelectorAll('.reveal')];
-if ('IntersectionObserver' in window && !reduced) {
+if (reveals.length && 'IntersectionObserver' in window && !reduced) {
 	root.classList.add('reveal-ready');
 	const observer = new IntersectionObserver(
 		(entries) => {
@@ -217,8 +217,9 @@ for (const figure of document.querySelectorAll('figure.code, .install-command'))
 }
 
 // Package area filter on the combined changelog hub (releases/index.html).
-const filterButtons = [...document.querySelectorAll('[data-changelog-filter]')];
-if (filterButtons.length) {
+const filterBar = document.querySelector('.changelog-filters');
+if (filterBar) {
+	const filterButtons = filterBar.querySelectorAll('[data-changelog-filter]');
 	const days = [...document.querySelectorAll('[data-changelog-day]')];
 	for (const button of filterButtons) {
 		button.addEventListener('click', () => {
@@ -236,4 +237,5 @@ if (filterButtons.length) {
 			}
 		});
 	}
+	filterBar.hidden = false;
 }

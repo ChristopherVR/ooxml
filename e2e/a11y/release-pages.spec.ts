@@ -175,28 +175,68 @@ for (const scheme of ['light', 'dark'] as const)
 		['desktop', { width: 1440, height: 900 }],
 		['phone', PHONE],
 	] as const)
-		test(`2.5 has no critical or serious axe violations, ${scheme} on a ${layout}`, async ({
+		test(`the release index and 2.5 have no critical or serious axe violations, ${scheme} on a ${layout}`, async ({
 			browser,
 		}) => {
 			// The still page: axe reads what is drawn, and a part mid-entrance is not yet drawn.
 			const context = await browser.newContext({ viewport, reducedMotion: 'reduce' });
 			await store(context, scheme);
 			const page = await context.newPage();
-			for (const path of ['', 'migration.html']) {
-				await page.goto(`/releases/2.5/${path}`);
+			for (const path of ['', '2.5/', '2.5/migration.html']) {
+				await page.goto(`/releases/${path}`);
 				await expect(page.locator('h1')).toBeVisible();
 				const found = (await axeViolations(page)).map(
 					(v) => `${v.rule} (${v.impact}): ${v.nodes} nodes, e.g. ${v.targets.join(' | ')}`,
 				);
-				expect(found, `axe on releases/2.5/${path}`).toEqual([]);
+				expect(found, `axe on releases/${path}`).toEqual([]);
 				// Nothing is wider than the window: the page never scrolls sideways.
 				expect(
 					await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
-					`sideways scroll on releases/2.5/${path}`,
+					`sideways scroll on releases/${path}`,
 				).toBeLessThanOrEqual(0);
 			}
 			await context.close();
 		});
+
+test('the release index shows the announcements and keeps dated history in the article', async ({
+	page,
+}) => {
+	await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+	await page.goto('/releases/');
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+	await expect(page.getByRole('heading', { level: 1, name: 'Release notes' })).toHaveCSS(
+		'animation-name',
+		'none',
+	);
+	await expect(page.getByRole('navigation', { name: 'On this page' })).toHaveCount(0);
+	const highlights = page.getByRole('region', { name: 'Release highlights' });
+	const release25 = highlights.getByRole('link', { name: /OOXML 2\.5/u });
+	const release20 = highlights.getByRole('link', { name: /OOXML 2\.0/u });
+	for (const link of [release25, release20]) {
+		await expect(link).toBeInViewport();
+		expect(
+			await link.evaluate((element) => element.checkVisibility({ opacityProperty: true })),
+		).toBe(true);
+	}
+	const history = page.getByRole('region', { name: 'Package history' });
+	const word = history.getByRole('button', { name: 'Word', exact: true });
+	await word.click();
+	await expect(word).toHaveAttribute('aria-pressed', 'true');
+	await expect(history.locator('details[data-area="word"]:visible').first()).toBeVisible();
+	await expect(history.locator('details[data-area="core"]:visible')).toHaveCount(0);
+	await history.getByRole('button', { name: 'All packages' }).click();
+	await expect(history.locator('details[data-area="core"]:visible').first()).toBeVisible();
+
+	await release25.click();
+	await expect(page).toHaveURL(/\/releases\/2\.5\/$/u);
+	await page
+		.getByRole('navigation', { name: 'Site' })
+		.getByRole('link', { name: 'Releases' })
+		.click();
+	await expect(page).toHaveURL(/\/releases\/$/u);
+	await release20.click();
+	await expect(page).toHaveURL(/\/releases\/2\.0\/$/u);
+});
 
 test('the two posts are different editions', async ({ page }) => {
 	await page.goto('/releases/2.0/');
