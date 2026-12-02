@@ -5,10 +5,9 @@ the [repository README](../.github/README.md) and [AGENTS.md](../AGENTS.md). Wha
 packages promise (public API, semver, deprecation, and Alpha/Beta/Stable labels) is in the
 [stability policy](stability.md).
 
-Open product and shared-layer gaps are tracked in one place: the
-[Office parity checklist](parity-checklist.md). Cross-product performance work is tracked in the
-[performance roadmap](perf-roadmap.md) (with CI limits in
-[performance budgets](performance-budgets.md)).
+The [Office parity checklist](parity-checklist.md) tracks product and shared-layer gaps. This
+roadmap tracks upcoming performance work. The [performance budgets](performance-budgets.md)
+record the byte limits and tests that guard improvements.
 
 ## Done
 
@@ -47,7 +46,27 @@ Open product and shared-layer gaps are tracked in one place: the
     combo cases), tracked in [parity-checklist.md](parity-checklist.md).
   - SmartArt layout placement fidelity and 3D pixel comparison (the writer admits 52 of 230 measured
     Office diagrams and matches Office within 1% in 27 of them).
-- **Performance:** remaining per-product load, save, PDF export and UI scroll/render optimizations
-  are listed in [perf-roadmap.md](perf-roadmap.md).
 - **Less logic in the UI packages:** DOM-free pieces of `src/ui/src/docx` and `src/ui/src/pptx`
   continue moving into `src/core` areas over time.
+
+## Performance follow-ups
+
+- **Word.** Extend editable XML reuse beyond plain-text saves. Reconcile reusable XML with
+  changes to relationships, sections, and revision IDs before enabling it for formatted edits.
+  Extend Print Layout page reuse to pages with drawings, tables, or running headers and footers,
+  and batch selection measurements and updates.
+- **Excel.** Carry whole unchanged worksheets when their shared strings, styles, metadata, and
+  related parts can keep the same package references. The scalar cell writer already skips
+  rebuilding unchanged cell XML across repeated saves.
+- **PowerPoint.** Replace the compatibility XML parser after testing whitespace, namespaces,
+  and sibling order across the deck corpus. Replace JSZip on open once the shared OPC layer can
+  support editing and signature verification. Keep the stage and thumbnail rows mounted during
+  drags and explicit thumbnail refreshes. Allow editing while media loads once history and URL
+  cleanup can track that transition. Defer the symbol font and demo locales while preserving
+  the synchronous, self-contained SVG export API.
+- **Visio.** Extend page-scoped editing and scene refresh to more commands. Preserve drawing-wide
+  formula and geometry limits when a worker reuses unchanged pages. Patch changed shapes on the
+  active page and profile repeated shape normalization before adding another cache.
+- **Shared packages.** Share more code between entry points that still bundle their own copies of
+  chart, diagram, geometry, DrawingML, or OPC modules. Check download sizes and packed imports in
+  both ESM and CommonJS before changing the remaining build boundaries.

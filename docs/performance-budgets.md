@@ -86,6 +86,35 @@ assert the count. They run with the unit suite of their area whenever its code c
 | PowerPoint rail reads scrolling once per frame and fills rows in budget | `src/ui/src/pptx/render/virtualized-list.test.ts`             | reads, window changes and fills per frame |
 | The tab strip scrolls only when its selection or tabs change            | `src/ui/src/navigation.test.ts`                               | `scrollIntoView` calls                    |
 
+Additional round-trip and rendering tests cover the work removed from common edit paths:
+
+- Word, Excel, PowerPoint, and Visio saves carry untouched compressed ZIP entries through the
+  shared OPC writer. The ZIP archive tests cover byte preservation. Chart and SmartArt readers
+  use the shared read-only XML parser. SmartArt loads independent parts in parallel and reuses
+  cached layout definitions.
+  `src/core/opc/zip-archive.test.ts` and `src/core/diagram/diagram.test.ts`.
+- Word loads main story XML with the read-only parser. Repeated plain-text saves reuse the
+  editable tree, source ID scans, and successful checks of unchanged body blocks. Tests check
+  parser and validation calls and compare warm save bytes with a fresh save.
+  `src/core/docx/save-reproducible.test.ts` and `src/core/docx/load-work.test.ts`.
+- The vector PDF writer reuses font and opacity resource IDs and shares text objects across
+  adjoining runs. Tests check each run's position, paint color, and font after export.
+  `src/core/pdf/write/pdf-vector-size.test.ts` and `src/core/docx/pdf-export/export-pdf.test.ts`.
+- Excel reads common scalar rows directly and uses the existing XML reader for other rows. It
+  streams criteria and aggregate work, skips range statistics for fixed conditional-format
+  thresholds, and reuses cell and header nodes during pixel scrolling.
+  `src/core/xlsx/read/sheet-data-source.test.ts`, `src/core/xlsx/layout/cf.test.ts`, and
+  `src/ui/src/xlsx/grid/split-switch.test.ts`.
+- PowerPoint reuses load-time structural, relationship, and text counts on first save. Tests
+  count ZIP entry inflations and compare the saved slide XML. The fingerprint test also counts
+  visits to a shared subtree and checks that a later edit changes the digest.
+  `src/core/pptx/core/core/runtime/load-part-reader-runtime.test.ts` and
+  `src/core/pptx/core/core/runtime/slide-fingerprint.test.ts`.
+- Visio reuses the edit worker, reads drawing parts with the read-only parser, and keeps the
+  visible SVG when an edit changes a different page. A text-sizing test checks reads of an
+  unrelated page during a real package rewrite.
+  `src/core/visio/edit-text-size.test.ts` and `src/ui/src/visio/viewer-canvas.test.ts`.
+
 ## Timings
 
 There are no wall-clock budgets. A timing budget needs its run-to-run spread on a shared
