@@ -14,7 +14,7 @@ import {
 import { formatNoteNumber } from '../notes';
 import { pageStyleRefs } from './page-style-refs';
 import { layoutSections } from './page-flow';
-import { pageFrames, placeInFrames } from './floats';
+import { isParagraphAnchoredV, pageFrames, placeInFrames } from './floats';
 import { positionFloats } from './position-floats';
 import { sameExclusions, wrapExclusions } from './wrap';
 import { inFlow, type LayoutBlockBox, type LayoutFloatBox, type LayoutPageBox } from './result';
@@ -69,16 +69,15 @@ export function flowStory(
 	};
 	const computedInput = withComputedFieldRuns(input, doc);
 	let result = layoutSections(computedInput, measurer);
-	// Wrap header/footer text around paragraph/line-anchored floating pictures (not page-anchored body wraps) (#589).
+	// Word leaves story text over a behind-text picture with tight wrap. Its body wrapping is
+	// handled separately in story-floats.ts.
 	const storyFloatExclusions = () => {
 		const paragraphFloatKeys = new Set(
 			(computedInput.sections[0]?.blocks ?? []).flatMap((block) =>
 				block.kind === 'paragraph'
 					? (block.floats ?? []).flatMap((float, index) =>
-							!float.relativeFromV ||
-							float.relativeFromV === 'paragraph' ||
-							float.relativeFromV === 'line'
-								? [`${block.id}:${index}`]
+							isParagraphAnchoredV(float) && !(float.behindText && float.wrap === 'tight')
+								? [`${block.id}:${float.index ?? index}`]
 								: [],
 						)
 					: [],

@@ -443,33 +443,44 @@ export function placeTable(
 		const hasKeepNext = rowHasKeepNext(source);
 		if (!hasKeepNext) overflowingKeepColumn = undefined;
 		if (hasKeepNext && overflowingKeepColumn !== cursor.column) {
+			const remaining = cursor.remainingHeightPx() - fragmentHeight;
 			let chainHeight = layout.heightPx;
 			let lastBorderBottom = layout.borderBottomPx ?? 0;
 			for (let j = index; j < table.rows.length; j++) {
 				if (!rowHasKeepNext(table.rows[j]!)) break;
-				if (j + 1 < table.rows.length) {
-					const nextLayout = layoutRow(
-						table.rows[j + 1]!,
-						cursor.columnWidthPx,
-						measurer,
-						() => {},
-					);
+				const nextRow = table.rows[j + 1];
+				if (nextRow) {
+					const nextLayout = layoutRow(nextRow, cursor.columnWidthPx, measurer, () => {});
+					const roomForNext = remaining - chainHeight + lastBorderBottom;
+					// A repeating header can stay with the first fragment of a long body row.
+					if (
+						headerRows.length &&
+						j + 1 === firstBodyRow &&
+						!nextRow.cantSplit &&
+						nextRow.heightRule !== 'exact' &&
+						!rowHasKeepNext(nextRow) &&
+						nextLayout.heightPx > roomForNext &&
+						roomForNext > 0 &&
+						(nextLayout.minimumHeightPx ?? 0) <= roomForNext &&
+						firstRowLine(nextLayout) <=
+							(widowControlCut(nextRow, nextLayout, roomForNext) ?? roomForNext)
+					)
+						break;
 					chainHeight += nextLayout.heightPx - lastBorderBottom;
 					lastBorderBottom = nextLayout.borderBottomPx ?? 0;
 				} else {
 					chainHeight += followingKeepHeight?.() ?? 0;
 				}
 			}
-			const remaining = cursor.remainingHeightPx() - fragmentHeight;
 			const canMove = !cursor.atColumnTop || fragmentRows.some((item) => !item.repeated);
-			if (chainHeight > remaining + 1e-6) {
-				if (canMove) {
-					const previousWidth = cursor.columnWidthPx;
-					startNewFragment();
-					if (cursor.columnWidthPx !== previousWidth)
-						layout = layoutRow(row, cursor.columnWidthPx, measurer, note);
-				}
-				if (chainHeight > cursor.columnHeightPx + 1e-6) overflowingKeepColumn = cursor.column;
+			if (chainHeight > cursor.columnHeightPx + 1e-6) {
+				// Word starts an oversized chain of table rows wherever the first row fits.
+				overflowingKeepColumn = cursor.column;
+			} else if (canMove && chainHeight > remaining + 1e-6) {
+				const previousWidth = cursor.columnWidthPx;
+				startNewFragment();
+				if (cursor.columnWidthPx !== previousWidth)
+					layout = layoutRow(row, cursor.columnWidthPx, measurer, note);
 			}
 		}
 		if (

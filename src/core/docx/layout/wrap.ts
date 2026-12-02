@@ -157,6 +157,9 @@ export function lineBoxesFor(
 		let leftInsetPx = 0;
 		let rightInsetPx = 0;
 		let gapBeforePx = 0;
+		let closestBottomPx = Infinity;
+		let minimumSidePx = 0;
+		let overlappingTables = 0;
 		let pageSpanningWrap = false;
 		const shared: { start: number; end: number }[] = [];
 		for (const exclusion of exclusions) {
@@ -174,6 +177,9 @@ export function lineBoxesFor(
 			const left = Math.max(0, start);
 			const right = Math.max(0, columnWidthPx - end);
 			const minSide = exclusion.minSideWidthPx ?? MIN_SIDE_WIDTH_PX;
+			closestBottomPx = Math.min(closestBottomPx, exclusion.yPx + exclusion.heightPx);
+			minimumSidePx = Math.max(minimumSidePx, minSide);
+			if (exclusion.fromTable) overlappingTables++;
 			const tooNarrow =
 				exclusion.minSideWidthPx !== undefined
 					? Math.max(left, right) <= minSide + 1e-6
@@ -202,6 +208,16 @@ export function lineBoxesFor(
 					rightInsetPx = Math.max(rightInsetPx, columnWidthPx - start);
 				else leftInsetPx = Math.max(leftInsetPx, end);
 			}
+		// Adjacent floating tables can leave a shared gap too narrow for text. Retry at the next
+		// lower edge so the shorter table can clear before the taller one.
+		if (
+			overlappingTables > 1 &&
+			!gapBeforePx &&
+			leftInsetPx &&
+			rightInsetPx &&
+			columnWidthPx - leftInsetPx - rightInsetPx < minimumSidePx
+		)
+			gapBeforePx = closestBottomPx - top;
 		return {
 			leftInsetPx,
 			rightInsetPx,

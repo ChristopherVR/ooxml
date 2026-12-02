@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
 import { loadDocx } from '../index';
 import { createFakeMeasurer, createPageStories, layoutDocumentModel } from './index';
+import { flowStory } from './story-flow';
 import type { LayoutPageBox } from './result';
 import { at } from './test-helpers';
 import { floatExclusions } from './wrap';
@@ -149,4 +150,38 @@ it('turns only wrapping page floats into exclusions with side clearance', async 
 			bothSides: true,
 		},
 	]);
+});
+
+it('keeps header text over a behind-text picture that also carries a wrap setting', async () => {
+	const model = await load('header-shape-wrap-square');
+	const text = { text: 'Header' };
+	const picture = {
+		text: '',
+		image: {
+			relId: 'rId1',
+			partName: 'word/media/background.png',
+			contentType: 'image/png',
+			widthPx: 400,
+			heightPx: 100,
+			anchored: true,
+			placement: { relativeFromV: 'paragraph', wrap: 'tight', behindText: true },
+		},
+	};
+	const plain = flowStory(
+		model,
+		[{ type: 'paragraph', id: 'header', runs: [text] }],
+		400,
+		measure,
+		{},
+		() => {},
+	);
+	const withPicture = flowStory(
+		model,
+		[{ type: 'paragraph', id: 'header', runs: [picture, text] }],
+		400,
+		measure,
+		{},
+		() => {},
+	);
+	expect(withPicture.heightPx).toBe(plain.heightPx);
 });

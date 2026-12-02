@@ -937,6 +937,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       (`docx/__fixtures__/cell-floats`, `layout/cell-floats.ts`). Not modelled: before mode 15 an
       object placed on the page does not push its table down, and such tables are not outdented
       by their cell margin as Word 2010 draws them.
+- [ ] **P2** A behind-text drawing with a negative page-relative vertical offset can sit too low in
+      a table cell. In the Word reference for `tdf160077_layoutInCellB.docx`, the frame is about
+      13 pt higher than in our PDF export.
 - [x] **P1** Linked text boxes (`wps:txbx/@id` and `wps:linkedTxbx`) flow on Print Layout pages:
       text one box cannot fit continues in the next box of the chain, in `seq` order, reflowed at
       that box's width; the last box keeps the rest clipped, as Word 16 draws it. Saved byte for byte
@@ -953,6 +956,14 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** A column-relative wrapping picture anchored in a body paragraph and wider than the
       page starts at the left paper edge when its computed position is inset, as Word's PDF shows in
       `tdf153613_anchoredAfterPgBreak3.docx`.
+- [x] **P2** A table whose keep-with-next rows cannot fit together on a fresh page can start below
+      its heading and continue on later pages, as Word does in `tdf152298.docx` and `tdf170630.docx`.
+- [x] **P2** Repeating headers stay with the first fragment of a splittable body row when both can
+      start on the same page, as Word does in `tdf170381-split-float-table-in-normal-table.docx`.
+- [x] **P2** Header text stays in front of a behind-text picture with tight wrap. The picture can
+      still displace body text where it overlaps the body.
+- [x] **P2** Text skips the gap between adjacent floating tables when it is narrower than the minimum
+      wrapping width.
 - [ ] **P2** Before mode 15 Word keeps a square-wrapped paragraph-relative object that passes the
       paper edge by up to about 24 pt on its page, rewrapping the anchor's text; the engine moves
       it to the next page as soon as it passes the edge (#354).
@@ -992,6 +1003,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `samples/docx/technical-report.docx` and `community-newsletter.docx`).
 - [ ] **P1** A chart in a document cannot be edited (data, type or formatting), and the load note
       still calls it a labelled placeholder (`docx/parse-warnings.ts`).
+- [ ] **P2** An area chart with no explicit axis bounds can start its value axis at zero when Word
+      uses a tighter range. The Word PDF for `tdf130380.docx` uses ticks from 4.4 to 6.2.
 - [x] **P2** Draft view's header, footer and note previews leave floating (`wp:anchor`) drawings
       out, as Word's Draft view does, and show inline pictures from the body's media cache
       (SVG originals and cropped or recoloured fills included) (`src/ui/src/docx/story-drawings.test.ts`).

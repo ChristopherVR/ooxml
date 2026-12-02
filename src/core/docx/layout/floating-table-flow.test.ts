@@ -69,6 +69,27 @@ describe('floating table placement', () => {
 		expect(result.approximations).toContain(FLOATING_TABLE_NOTE);
 	});
 
+	it('moves text below two floating tables when their shared gap is too narrow', () => {
+		const left = floatingTable(3, { id: 'left', widthPx: 275 }, { widthPx: 275 });
+		const right = floatingTable(
+			3,
+			{ id: 'right', widthPx: 300, floating: { ...frame, offsetXPx: 300 } },
+			{ widthPx: 300 },
+		);
+		const result = layoutDocument(input([left, right, paragraph('heading', 'Heading')]), measurer);
+		const [first, second] = tables(result);
+		const heading = result.pages[0]?.columns[0]?.blocks.find(
+			(block) => block.blockId === 'heading',
+		);
+		expect(heading?.kind === 'paragraph' && heading.lines).toHaveLength(1);
+		if (heading?.kind !== 'paragraph' || !first || !second)
+			throw new Error('Expected layout boxes');
+		expect(heading.yPx + heading.lines[0]!.yPx).toBeCloseTo(
+			Math.max(first.yPx + first.heightPx, second.yPx + second.heightPx),
+		);
+		expect(heading.lines[0]?.fragments[0]?.xPx).toBe(0);
+	});
+
 	it('lays a table taller than the page out in the flow, split across pages', () => {
 		const result = layoutDocument(input([floatingTable(60), paragraph('after')]), measurer);
 		const boxes = tables(result);

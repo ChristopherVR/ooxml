@@ -176,4 +176,42 @@ describe('keepNext pagination (#578, #579, #580, #600)', () => {
 		expect(acrossPage[0]).toHaveLength(17);
 		expect(acrossPage[1]?.[0]).toBe('row:R1');
 	});
+
+	it('starts an oversized row chain below the heading that is kept with the table', () => {
+		const rows = Array.from({ length: 25 }, (_, index) => ({
+			heightPx: 20,
+			heightRule: 'exact' as const,
+			cells: [{ widthPx: 300, paragraphs: [p(`R${index + 1}`, 'Row', { keepNext: true })] }],
+		}));
+		const pages = pageParagraphIds([
+			p('heading', 'Heading', { keepNext: true }),
+			{ kind: 'table', id: 'table', widthPx: 300, rows },
+			p('after', 'After'),
+		]);
+
+		expect(pages).toHaveLength(2);
+		expect(pages[0]?.slice(0, 2)).toEqual(['heading:1', 'row:R1']);
+		expect(pages[1]?.slice(-2)).toEqual(['row:R25', 'after:1']);
+	});
+
+	it('keeps a header with the start of a splittable body row', () => {
+		const table: LayoutTable = {
+			kind: 'table',
+			id: 'table',
+			widthPx: 300,
+			rows: [
+				{
+					isHeader: true,
+					cells: [{ paragraphs: [p('header', 'Header', { keepNext: true })] }],
+				},
+				{ cells: [{ paragraphs: [p('body', 'one\ntwo\nthree\nfour\nfive\nsix')] }] },
+			],
+		};
+		const before = Array.from({ length: 16 }, (_, index) => p(`pre${index}`, 'Before'));
+		const pages = pageParagraphIds([...before, table]);
+
+		expect(pages).toHaveLength(2);
+		expect(pages[0]?.slice(-2)).toEqual(['row:header', 'row:body']);
+		expect(pages[1]).toEqual(['row:header', 'row:body']);
+	});
 });
