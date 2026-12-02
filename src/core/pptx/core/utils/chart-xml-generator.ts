@@ -263,7 +263,10 @@ function buildPlotArea(chartData: PptxChartData, tag: string, family: ChartFamil
  * Build a complete `c:chartSpace` object tree for the given chart model.
  * The result is ready to hand to the XML builder and write as a chart part.
  */
-export function buildChartSpaceXml(chartData: PptxChartData): XmlObject {
+export function buildChartSpaceXml(
+	chartData: PptxChartData,
+	options: { combinationGroups?: boolean } = {},
+): XmlObject {
 	const resolved = resolveChartContainerType(chartData.chartType);
 	const { family } = resolved;
 	const tag =
@@ -288,7 +291,7 @@ export function buildChartSpaceXml(chartData: PptxChartData): XmlObject {
 
 	const localName = (key: string) => key.replace(/^.*:/u, '');
 	const plotArea =
-		chartData.chartType === 'combo'
+		options.combinationGroups && chartData.chartType === 'combo'
 			? buildComboChartPlot(chartData, buildChartTypeContainer)
 			: buildPlotArea(chartData, tag, family);
 	if (chartData.style) applyChartDataLabelsToXml(plotArea, chartData.style, localName);

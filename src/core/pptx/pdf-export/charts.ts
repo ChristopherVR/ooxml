@@ -109,7 +109,7 @@ function pdfChartFormatting(
 }
 
 function chartXmlForPdf(data: PptxChartData): XmlObject {
-	const tree = buildChartSpaceXml(data);
+	const tree = buildChartSpaceXml(data, { combinationGroups: true });
 	const chart = xmlPath(tree, 'c:chartSpace', 'c:chart');
 	if (!chart || (!data.titleRuns?.length && data.style?.hasTitle !== false)) return tree;
 
