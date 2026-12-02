@@ -54,9 +54,7 @@ function textOrigins(ops: string, pageHeight: number): Origin[] {
 			const m = line.slice(0, -3).split(' ').map(Number) as Matrix;
 			ctm = times(m, ctm);
 		} else {
-			const tm = /^BT \/\w+ [\d.]+ Tf 1 0 0 -1 (-?[\d.]+) (-?[\d.]+) Tm.*\[([^\]]*)\] TJ ET/.exec(
-				line,
-			);
+			const tm = /\/\w+ [\d.]+ Tf 1 0 0 -1 (-?[\d.]+) (-?[\d.]+) Tm.*\[([^\]]*)\] TJ/.exec(line);
 			if (!tm) continue;
 			const [a, b, , , e, f] = times([1, 0, 0, 1, Number(tm[1]), Number(tm[2])], ctm);
 			const glyphs = (tm[3]!.match(/<([0-9a-f]+)>/g) ?? []).join('').match(/[0-9a-f]{4}/g) ?? [];

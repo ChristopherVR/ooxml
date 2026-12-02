@@ -152,9 +152,33 @@ const scaled = (spacing: PdfTextSpacing): boolean =>
 const textReset = (spacing: PdfTextSpacing): string =>
 	`${scaled(spacing) ? ' 100 Tz' : ''}${spacing.invisible || spacing.emboldened ? ' 0 Tr' : ''}`;
 
+function resourceName<T>(
+	value: T,
+	resources: Map<string, T>,
+	names: Map<T, string>,
+	prefix: string,
+): string {
+	const cached = names.get(value);
+	if (cached && resources.get(cached) === value) return cached;
+	for (const [name, resource] of resources) {
+		if (resource !== value) continue;
+		names.set(value, name);
+		return name;
+	}
+	const name = `${prefix}${resources.size}`;
+	resources.set(name, value);
+	names.set(value, name);
+	return name;
+}
+
 /** One page under construction: append operators, then hand it to `buildVectorPdf`. */
 export class PdfVectorPage {
 	readonly #ops: string[] = [];
+	readonly #fontNames = new Map<string, string>();
+	readonly #embeddedFontNames = new Map<PdfCidFont, string>();
+	readonly #alphaNames = new Map<string, string>();
+	#fillColor: string | undefined;
+	#canExtendText = false;
 	#textLinks: PdfTextLinkMark[] | undefined;
 	readonly fonts = new Map<string, string>();
 	readonly alphas = new Map<string, { fill: number; stroke: number; blend?: string }>();
@@ -179,7 +203,25 @@ export class PdfVectorPage {
 		return this.#ops.length;
 	}
 	op(operator: string): void {
+		this.#fillColor = undefined;
+		this.#canExtendText = false;
 		this.#ops.push(operator);
+	}
+	/** Emits an operator known to leave the nonstroking colour intact. */
+	#opKeepingFill(operator: string): void {
+		const fill = this.#fillColor;
+		this.op(operator);
+		if (this.op === PdfVectorPage.prototype.op) this.#fillColor = fill;
+	}
+
+	/** Shares a text object while each run keeps its own matrix, font, and spacing. */
+	#writeText(operator: string): void {
+		const previous = this.#canExtendText ? this.#ops.at(-1) : undefined;
+		if (previous && previous.length + operator.length <= 4096) {
+			this.#ops[this.#ops.length - 1] = `${previous.slice(0, -3)}\n${operator.slice(3)}`;
+		} else this.#opKeepingFill(operator);
+		// A run with text-state resets after ET is a boundary, as is a custom operator writer.
+		this.#canExtendText = operator.endsWith(' ET') && this.op === PdfVectorPage.prototype.op;
 	}
 	/** Collect text links in the user space active when drawing starts. */
 	captureTextLinks<T>(draw: () => T): { result: T; links: PdfTextLink[] } {
@@ -187,6 +229,7 @@ export class PdfVectorPage {
 		const marks: PdfTextLinkMark[] = [];
 		const previous = this.#textLinks;
 		this.#textLinks = marks;
+		this.#canExtendText = false;
 		try {
 			const result = draw();
 			return { result, links: transformPdfTextLinks(this.#ops, start, marks) };
@@ -196,6 +239,7 @@ export class PdfVectorPage {
 	}
 	recordTextLink(link: PdfTextLink): void {
 		this.#textLinks?.push({ ...link, afterOperator: this.#ops.length });
+		this.#canExtendText = false;
 	}
 	/** Applies a drawing atomically, restoring the page if the painter throws. */
 	paint(draw: () => void): void {
@@ -211,10 +255,16 @@ export class PdfVectorPage {
 			this.shadings,
 		] as const;
 		const sizes = resources.map((resource) => resource.size);
+		this.#canExtendText = false;
 		try {
 			draw();
 		} catch (error) {
 			this.#ops.length = operators;
+			this.#fillColor = undefined;
+			this.#canExtendText = false;
+			this.#fontNames.clear();
+			this.#embeddedFontNames.clear();
+			this.#alphaNames.clear();
 			this.#mcid = marked;
 			this.annotations.length = annotations;
 			if (this.#textLinks) this.#textLinks.length = textLinks;
@@ -255,7 +305,10 @@ export class PdfVectorPage {
 		this.op(`${m.map(num).join(' ')} cm`);
 	}
 	fillColor(r: number, g: number, b: number): void {
-		this.op(`${num(r)} ${num(g)} ${num(b)} rg`);
+		const color = `${num(r)} ${num(g)} ${num(b)} rg`;
+		if (color === this.#fillColor) return;
+		this.op(color);
+		if (this.op === PdfVectorPage.prototype.op) this.#fillColor = color;
 	}
 	strokeColor(r: number, g: number, b: number): void {
 		this.op(`${num(r)} ${num(g)} ${num(b)} RG`);
@@ -265,25 +318,29 @@ export class PdfVectorPage {
 	}
 	/** Constant fill and stroke opacity, with an optional blend mode name (`Lighten`). */
 	alpha(fill: number, stroke = fill, blend?: string): void {
-		let name = [...this.alphas].find(
-			([, v]) => v.fill === fill && v.stroke === stroke && v.blend === blend,
-		)?.[0];
+		const key = `${fill}/${stroke}/${blend === undefined ? '-' : `+${blend}`}`;
+		let name = this.#alphaNames.get(key);
+		const cached = name ? this.alphas.get(name) : undefined;
+		if (!cached || cached.fill !== fill || cached.stroke !== stroke || cached.blend !== blend) {
+			name = undefined;
+			for (const [candidate, state] of this.alphas) {
+				if (state.fill !== fill || state.stroke !== stroke || state.blend !== blend) continue;
+				name = candidate;
+				break;
+			}
+		}
 		if (!name) {
 			name = `GS${this.alphas.size}`;
 			this.alphas.set(name, blend ? { fill, stroke, blend } : { fill, stroke });
 		}
-		this.op(`/${name} gs`);
+		this.#alphaNames.set(key, name);
+		this.#opKeepingFill(`/${name} gs`);
 	}
 	rect(x: number, y: number, w: number, h: number): void {
 		this.op(`${[x, y, w, h].map(num).join(' ')} re`);
 	}
 	font(baseFont: string): string {
-		let name = [...this.fonts].find(([, base]) => base === baseFont)?.[0];
-		if (!name) {
-			name = `F${this.fonts.size}`;
-			this.fonts.set(name, baseFont);
-		}
-		return name;
+		return resourceName(baseFont, this.fonts, this.#fontNames, 'F');
 	}
 	/**
 	 * One run of text with a y-down text matrix, so glyphs read upright in a y-down space.
@@ -297,7 +354,7 @@ export class PdfVectorPage {
 		text: string,
 		spacing: PdfTextSpacing = {},
 	): void {
-		this.op(
+		this.#writeText(
 			`BT /${this.font(baseFont)} ${num(size)} Tf 1 0 ${num(spacing.skew ?? 0)} -1 ${num(x)} ${num(y)} Tm ${num(
 				spacing.character ?? 0,
 			)} Tc ${num(spacing.word ?? 0)} Tw${textState(spacing)} ${pdfLiteral(text)} Tj ET${textReset(spacing)}`,
@@ -315,11 +372,7 @@ export class PdfVectorPage {
 		text: string,
 		spacing: PdfTextSpacing = {},
 	): void {
-		let name = [...this.embeddedFonts].find(([, existing]) => existing === font)?.[0];
-		if (!name) {
-			name = `E${this.embeddedFonts.size}`;
-			this.embeddedFonts.set(name, font);
-		}
+		const name = resourceName(font, this.embeddedFonts, this.#embeddedFontNames, 'E');
 		const drawSize = spacing.drawSize ?? size;
 		const word = spacing.word ? -(spacing.word * 1000) / drawSize : 0;
 		const chars = [...text];
@@ -346,7 +399,7 @@ export class PdfVectorPage {
 			run = '';
 		});
 		if (run) parts.push(`<${run}>`);
-		this.op(
+		this.#writeText(
 			`BT /${name} ${num(drawSize)} Tf 1 0 ${num(spacing.skew ?? 0)} -1 ${num(x)} ${num(y)} Tm ${num(
 				spacing.character ?? 0,
 			)} Tc${textState(spacing)} [${parts.join(' ')}] TJ ET${textReset(spacing)}`,

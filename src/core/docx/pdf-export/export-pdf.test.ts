@@ -7,6 +7,7 @@ import { createFakeMeasurer } from '../layout/index';
 import { expectParagraph } from '../test-support/access';
 import { describe, expect, it } from 'vitest';
 import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
+import { openPdf } from '../../pdf/index';
 import { exportDocxPdf } from './export-pdf';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -68,15 +69,15 @@ describe('exportDocxPdf', () => {
 		const { model } = await issueDocument('auto-color-over-style');
 		for (const document of [model, (await loadDocx(await saveDocx(model))).model]) {
 			const { bytes } = await exportDocxPdf(document, { measurer });
-			const { content } = inspect(bytes);
-			const colors = [...content.matchAll(/([\d.]+ [\d.]+ [\d.]+) rg\nBT[^\n]*\(Lorem \) Tj/g)];
-			expect(colors.map((match) => match[1])).toEqual([
-				'0.309804 0.505882 0.741176',
-				'0 0 0',
-				'0 0 0',
-				'0 0 0',
+			const page = await (await openPdf(bytes)).page(0);
+			const text = page.spans.filter((span) => span.text.trim() === 'Lorem');
+			expect(text.map((span) => span.color.toLowerCase())).toEqual([
+				'#4f81bd',
+				'#000000',
+				'#000000',
+				'#000000',
 			]);
-			expect(content.match(/0\.309804 0\.505882 0\.741176 rg/g)).toHaveLength(8);
+			expect(page.spans.filter((span) => span.color.toLowerCase() === '#4f81bd')).toHaveLength(8);
 		}
 	});
 
