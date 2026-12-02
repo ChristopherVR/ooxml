@@ -59,11 +59,9 @@ export function seriesFromNeutral(
 	const fallbackValues = values.length > 0 ? values : categories.map((_, at) => at + 1 + index);
 	// The data-label number format when written, else the value cache's (`@sourceLinked`).
 	const cacheFormat = source?.cache?.formatCode?.trim();
-	const labelFormat = series.dataLabels?.numberFormat;
 	const numberFormat =
-		(labelFormat?.sourceLinked === true ? cacheFormat : undefined) ||
-		labelFormat?.formatCode.trim() ||
-		cacheFormat ||
+		series.dataLabels?.numberFormat?.formatCode.trim() ||
+		(source?.kind === 'numRef' ? cacheFormat : undefined) ||
 		undefined;
 	const xValues = neutralNumbersWithBlanks(series.xValues).map((value) => value ?? Number.NaN);
 	const bubbleSizes = neutralNumbersWithBlanks(series.bubbleSizes).map((value) => value ?? 0);

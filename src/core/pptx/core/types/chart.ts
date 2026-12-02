@@ -795,7 +795,7 @@ export interface PptxChartSeries {
 	 * without the code `0.52` reaches the label where PowerPoint shows `52%`.
 	 */
 	numberFormat?: string;
-	/** The source value cache's format when a separate data-label format overrides it. */
+	/** The source value cache's format when it differs from the label display format. */
 	valueCacheNumberFormat?: string;
 	color?: string | undefined;
 	trendlines?: PptxChartTrendline[] | undefined;
