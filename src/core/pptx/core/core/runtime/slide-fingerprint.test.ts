@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import type { PptxSlide } from '../../types';
+import type { PptxSlide, XmlObject } from '../../types';
 import {
 	fingerprintSlide,
 	recordSlideFingerprints,
@@ -216,8 +216,8 @@ describe('slideMatchesFingerprint', () => {
 	});
 
 	it('keeps standalone fingerprints for cycles seen from different slides', () => {
-		const a: Record<string, unknown> = { letter: 'a' };
-		const b: Record<string, unknown> = { letter: 'b', other: a };
+		const a: XmlObject = { letter: 'a' };
+		const b: XmlObject = { letter: 'b', other: a };
 		a.other = b;
 		const first = { ...baseSlide(), rawXml: a };
 		const second = { ...baseSlide(), id: 'ppt/slides/slide2.xml', rawXml: b };

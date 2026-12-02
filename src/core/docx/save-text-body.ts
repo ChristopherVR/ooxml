@@ -79,11 +79,14 @@ export function hasPlainTextChanges(
 	body: TextBody,
 	previousChanges?: ReadonlySet<number>,
 ): boolean {
-	const root = first(document.documentElement, 'body');
-	if (!root) return false;
-	const source = flatBlocks(root);
+	let source: ReturnType<typeof flatBlocks> | undefined;
 	for (const index of body.changes) {
 		if (previousChanges?.has(index)) continue;
+		if (!source) {
+			const root = first(document.documentElement, 'body');
+			if (!root) return false;
+			source = flatBlocks(root);
+		}
 		const paragraph = source[index];
 		if (!paragraph || paragraph.control || paragraph.outer) return false;
 		const [run, ...other] = elements(paragraph.element);
