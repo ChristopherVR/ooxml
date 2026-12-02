@@ -12,6 +12,8 @@ export interface NiceScaleOptions {
 	maxIntervals?: number;
 	/** Do not pull the axis to zero (scatter X axes). */
 	noZero?: boolean;
+	/** Apply Word's automatic bounds for a standard area chart. */
+	wordAreaAxis?: boolean;
 }
 
 const clean = (n: number): number => Number(n.toPrecision(12));
@@ -55,7 +57,11 @@ export function niceScale(
 	}
 	let fixedLo = false;
 	let fixedHi = false;
-	if (!options.noZero) {
+	// Word keeps a nonzero axis when the data sits entirely in the farthest sixth,
+	// and adds half the data span on the side nearest zero in that case.
+	const tightWordRange =
+		options.wordAreaAxis && ((lo > 0 && lo >= hi * (5 / 6)) || (hi < 0 && hi <= lo * (5 / 6)));
+	if (!options.noZero && !tightWordRange) {
 		if (lo >= 0 && hi - lo >= hi / 6) {
 			lo = 0;
 			fixedLo = true;
@@ -65,8 +71,8 @@ export function niceScale(
 		}
 	}
 	const range = hi - lo;
-	const top = fixedHi ? hi : hi + range * 0.05;
-	const bottom = fixedLo ? lo : lo - range * 0.05;
+	const top = fixedHi ? hi : hi + range * (tightWordRange && hi < 0 ? 0.5 : 0.05);
+	const bottom = fixedLo ? lo : lo - range * (tightWordRange && lo > 0 ? 0.5 : 0.05);
 	for (const unit of units(range / maxIntervals)) {
 		const min = fixedLo ? lo : Math.floor(clean(bottom / unit)) * unit;
 		const max = fixedHi ? hi : Math.ceil(clean(top / unit)) * unit;

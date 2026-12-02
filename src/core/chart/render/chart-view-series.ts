@@ -30,6 +30,8 @@ export interface ChartViewOptions<S extends ChartSummarySeries> {
 	seriesColor?: (series: S, index: number) => string | undefined;
 	/** The URL of a picture fill's relationship id; picture fills are not painted without it. */
 	pictureSource?: ChartPictureSource;
+	/** Use Word's automatic value-axis scale on standard area charts. */
+	wordAreaAxis?: boolean;
 }
 
 const isRefError = (value: unknown): value is { readonly error: string } =>

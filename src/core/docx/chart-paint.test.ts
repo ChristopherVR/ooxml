@@ -52,6 +52,38 @@ describe('Word charts are drawn', () => {
 		expect(docxChartPaint(unread, 100, 100)).toEqual({ label: 'Chart' });
 	});
 
+	it.each([
+		{ values: [5, 6], min: 4.4, max: 6.2 },
+		{ values: [4.99, 6], min: 0, max: 7 },
+		{ values: [95, 100], min: 92, max: 101 },
+		{ values: [-6, -5], min: -6.2, max: -4.4 },
+	])('draws the Word area chart axis for $values', async ({ values, min, max }) => {
+		const { chart } = await loadChart();
+		const group = chart.chartSpace!.plotArea.groups[0]!;
+		group.kind = 'area';
+		group.grouping = 'standard';
+		const series = group.series[0]!;
+		group.series = [series];
+		series.categories = {
+			cache: { type: 'string', points: ['A', 'B'].map((value, index) => ({ index, value })) },
+		};
+		series.values = {
+			cache: {
+				type: 'number',
+				points: values.map((value, index) => ({ index, value: String(value) })),
+			},
+		};
+		const chartSvg = new DOMParser().parseFromString(
+			docxChartPaint(chart, 576, 336).svg!,
+			'image/svg+xml',
+		);
+		const ticks = [...chartSvg.querySelectorAll('text')]
+			.map((label) => label.textContent?.trim() ?? '')
+			.filter((label) => /^-?\d+(\.\d+)?$/.test(label))
+			.map(Number);
+		expect([Math.min(...ticks), Math.max(...ticks)]).toEqual([min, max]);
+	});
+
 	it('renders an SVG in the editor DOM spec, sized to the extent', async () => {
 		const { loaded } = await loadChart();
 		const run = loaded.model.blocks.flatMap((block) =>

@@ -4,8 +4,8 @@
 //   mode 15 only with `layoutInCell="1"`, and `"0"` positions it on the page (`position-floats.ts`).
 // - Its frames are the cell's: `column`, `margin` and `character` the cell's text area, `page` the
 //   cell's edges, `leftMargin`/`rightMargin` (and inside/outside) the cell margins beside the text,
-//   and every vertical frame but `paragraph` and `line` the cell from its top. It never starts
-//   above the cell's top, and a wrapping object stays between the cell's edges.
+//   and every vertical frame but `paragraph` and `line` the cell's text area. A wrapping object
+//   starts at or below the top of the text area. An unwrapped object can have a negative offset.
 // - Wrapping (square, tight, through, top and bottom) takes room from the cell's text the way it
 //   does in the body, and the row grows to hold the object; in front of or behind text it does
 //   neither.
@@ -30,15 +30,15 @@ export function laidOutInCell(float: LayoutFloat): boolean {
 
 /**
  * The frames of an object in a cell, with x from the cell's text area and y from the cell's top:
- * `widthPx` is the text area's width and `heightPx` the height of the cell's text.
+ * `widthPx` and `heightPx` describe the text area, whose top is `topPx` below the cell's edge.
  */
 export function cellFrames(
-	cell: CellSides & { widthPx: number; heightPx: number },
+	cell: CellSides & { widthPx: number; heightPx: number; topPx: number },
 	paragraph: Span,
 	anchor?: { line: Span; characterPx: number },
 ): FloatFrames {
 	const text = { start: 0, size: cell.widthPx };
-	const box = { start: 0, size: cell.heightPx };
+	const box = { start: cell.topPx, size: cell.heightPx };
 	return {
 		page: {
 			start: -cell.paddingLeftPx,
@@ -62,10 +62,10 @@ export function cellFrames(
 	};
 }
 
-/** Where a float sits in its cell, kept below the cell's top and, when it wraps, between its edges. */
+/** Where a float sits in its cell, allowing an unwrapped object to extend above the text area. */
 export function placeInCell(
 	float: LayoutFloat,
-	cell: CellSides & { widthPx: number; heightPx: number },
+	cell: CellSides & { widthPx: number; heightPx: number; topPx: number },
 	paragraph: Span,
 	lines: ParagraphLayoutResult['lines'],
 	spaceBeforePx = 0,
@@ -77,10 +77,11 @@ export function placeInCell(
 	};
 	const placed = placeInFrames(float, frames);
 	const right = cell.widthPx + cell.paddingRightPx - float.widthPx;
+	const wraps = wrapsText(float);
 	return {
 		...placed,
-		xPx: wrapsText(float) ? Math.max(-cell.paddingLeftPx, Math.min(placed.xPx, right)) : placed.xPx,
-		yPx: Math.max(0, placed.yPx),
+		xPx: wraps ? Math.max(-cell.paddingLeftPx, Math.min(placed.xPx, right)) : placed.xPx,
+		yPx: wraps || float.alignV !== undefined ? Math.max(cell.topPx, placed.yPx) : placed.yPx,
 	};
 }
 
@@ -105,11 +106,12 @@ export function stackFloatingCell(
 	const plain = paragraphs.map((paragraph) =>
 		layoutParagraph(paragraph, widthPx, measurer, note, undefined, start(paragraph)),
 	);
-	const textBottom = plain.reduce(
-		(y, layout) => y + layout.spacingBeforePx + layout.contentHeightPx + layout.spacingAfterPx,
-		topPx,
+	const heightPx = plain.reduce(
+		(height, layout) =>
+			height + layout.spacingBeforePx + layout.contentHeightPx + layout.spacingAfterPx,
+		0,
 	);
-	const frame = { ...cell, widthPx, heightPx: textBottom };
+	const frame = { ...cell, widthPx, heightPx, topPx };
 	const exclusions: Exclusion[] = [];
 	const boxes: LayoutParagraphBox[] = [];
 	let y = topPx;

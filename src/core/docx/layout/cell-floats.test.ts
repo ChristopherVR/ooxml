@@ -41,8 +41,7 @@ const courier: TextMeasurer = {
 };
 const pt = (px: number) => Math.round(((px * 72) / 96) * 100) / 100;
 
-async function layOut(name: string) {
-	const entry = cases[name]!;
+async function layOut(name: string, entry = cases[name]!) {
 	const parts = cellFloatPackage(entry, chartParts);
 	const bytes = zipSync(
 		Object.fromEntries(Object.entries(parts).map(([path, xml]) => [path, strToU8(xml)])),
@@ -117,6 +116,27 @@ describe('floating objects in table cells against Word 16', () => {
 			1,
 		);
 	});
+
+	it.each([
+		['v-page-none', -30, 99.88],
+		['v-page-square', -30, 129.88],
+		['v-page-none', 9, 138.88],
+		['v-page-square', 9, 138.88],
+	])(
+		'positions %s with a %d pt offset from a padded cell as Word does',
+		async (name, offset, y) => {
+			const entry = cases[name]!;
+			const body = entry.body
+				.replace('<w:tblCellMar>', '<w:tblCellMar><w:top w:w="400" w:type="dxa"/>')
+				.replace(
+					'<wp:posOffset>114300</wp:posOffset>',
+					`<wp:posOffset>${offset * 12700}</wp:posOffset>`,
+				);
+			const { float } = await layOut(name, { ...entry, body });
+			expect(float?.inCell).toBe(true);
+			expect(Math.abs(float!.y - y)).toBeLessThanOrEqual(1);
+		},
+	);
 
 	it.each(['square', 'largest', 'tight', 'topAndBottom', 'none'])(
 		'wraps the cell text around a %s object as Word does',

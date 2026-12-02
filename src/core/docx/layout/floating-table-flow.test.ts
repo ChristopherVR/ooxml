@@ -98,6 +98,38 @@ describe('floating table placement', () => {
 		expect(result.approximations).toContain(FLOATING_TABLE_IN_FLOW_NOTE);
 	});
 
+	it('reanchors a negative-offset table when its pinned position overlaps an earlier table', () => {
+		const first = floatingTable(22, { widthPx: 600 }, { widthPx: 600 });
+		const second = floatingTable(
+			22,
+			{ id: 'second', widthPx: 600, floating: { ...frame, offsetYPx: -4 } },
+			{ widthPx: 600 },
+		);
+		const third = { ...second, id: 'third', rows: second.rows.slice(0, 1) };
+		const { pages } = layoutDocument(
+			input([
+				paragraph('start'),
+				first,
+				paragraph('between'),
+				second,
+				paragraph('separator'),
+				third,
+				paragraph('end'),
+			]),
+			measurer,
+		);
+		const pageTables = pages.map((page) =>
+			page.columns.flatMap((col) => col.blocks.filter((b) => b.kind === 'table')),
+		);
+		expect(pageTables.map((items) => items.map((table) => table.blockId))).toEqual([
+			['t'],
+			['second', 'third'],
+		]);
+		const [moved, following] = pageTables[1]!;
+		expect(moved?.yPx).toBe(-4);
+		expect(following!.yPx - moved!.yPx - moved!.heightPx).toBeCloseTo(16);
+	});
+
 	it('keeps tables with footnote references or vertical merges in the flow', () => {
 		const note = { id: 'n1', paragraphs: [paragraph('n1p', 'note')] };
 		const withNote: LayoutTable = {

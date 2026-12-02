@@ -63,6 +63,7 @@ export function docxChartPaint(
 			height: Math.max(1, Math.round(heightPx)),
 			theme: themeCatalogColorScheme(theme),
 			fonts,
+			wordAreaAxis: true,
 			...(altText ? { altText } : {}),
 			...(chart.formatting ? { formatting: chart.formatting } : {}),
 			...(chart.colorPalette !== undefined ? { colorPalette: chart.colorPalette } : {}),

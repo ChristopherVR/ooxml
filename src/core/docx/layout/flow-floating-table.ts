@@ -27,6 +27,29 @@ function floatable(table: LayoutTable): boolean {
 	);
 }
 
+function overlapsEarlierTable(
+	cursor: PageCursor,
+	x: number,
+	y: number,
+	widthPx: number,
+	heightPx: number,
+): boolean {
+	const { marginLeftPx, marginTopPx, columns } = cursor.page;
+	return columns.some((column) =>
+		column.blocks.some((block) => {
+			if (block.kind !== 'table' || !block.floating) return false;
+			const left = marginLeftPx + column.xPx + (block.xPx ?? 0);
+			const top = marginTopPx + block.yPx;
+			return (
+				left < x + widthPx &&
+				left + (block.widthPx ?? column.widthPx) > x &&
+				top < y + heightPx &&
+				top + block.heightPx > y
+			);
+		}),
+	);
+}
+
 /**
  * Places a floating table on the current page at its frame position, without advancing the flow.
  * Returns false, placing nothing, for a table that must be laid out in the flow instead.
@@ -88,12 +111,17 @@ export function placeFloatingTable(
 			{ topPx: cursor.page.marginTopPx + cursor.y, heightPx },
 		);
 	let position = computePosition();
-	// A negative-offset floating table keeps its pass-0 vertical anchor when the preceding line
-	// moves below it on subsequent wrap passes (#593).
+	// A negative-offset table stays pinned when its own wrap moves the preceding line (#593).
+	// An earlier table can also move that line. In that case an overlapping pin is stale.
 	const isNegativeParagraphAnchor =
 		frame.relativeFromV === 'paragraph' && (frame.offsetYPx ?? 0) < 0;
 	const pinned = isNegativeParagraphAnchor ? pinnedY?.get(table.id) : undefined;
-	let topPx = pinned && pinned.pageIndex === cursor.page.index ? pinned.yPx : position.yPx;
+	let topPx = position.yPx;
+	const reusePin =
+		pinned?.pageIndex === cursor.page.index &&
+		(pinned.yPx >= topPx ||
+			!overlapsEarlierTable(cursor, position.xPx, pinned.yPx, widthPx, heightPx));
+	if (reusePin) topPx = pinned.yPx;
 	// With negative w:tblpY, a floating table that does not fit in the remaining space moves
 	// whole to the next page instead of splitting on the current page (#596).
 	if (
@@ -103,7 +131,7 @@ export function placeFloatingTable(
 	) {
 		cursor.newPage();
 		position = computePosition();
-		topPx = Math.max(cursor.page.marginTopPx, position.yPx);
+		topPx = Math.max(0, position.yPx);
 	}
 	const page = cursor.page;
 	const column = cursor.column;
@@ -111,7 +139,11 @@ export function placeFloatingTable(
 		note(FLOATING_TABLE_IN_FLOW_NOTE);
 		return false;
 	}
-	if (isNegativeParagraphAnchor && !pinned) {
+	if (
+		isNegativeParagraphAnchor &&
+		(!reusePin || pinned.pageIndex !== page.index) &&
+		!overlapsEarlierTable(cursor, position.xPx, topPx, widthPx, heightPx)
+	) {
 		pinnedY?.set(table.id, { pageIndex: page.index, yPx: topPx });
 	}
 	note(FLOATING_TABLE_NOTE);

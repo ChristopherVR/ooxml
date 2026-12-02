@@ -568,6 +568,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P1** Word PDF export resolves direct automatic text and list-marker colour, includes
       large PNG and JPEG pictures within export bounds, and draws supported EMF images, including
       cached previews of linked OLE objects (#489, #490, #491).
+- [ ] **P2** Word's PDF can include a selectable space between a generated heading number and its
+      text when a tab separates them, as in `n758883.docx`.
 - [x] **P1** Word PDF export draws native footnote separator rules, Office Math as selectable
       text and strokes, GIF first frames, uncompressed, bitfield, RLE4/RLE8 and
       embedded-image BMPs, strip-based and tiled TIFFs (including separate colour planes,
@@ -941,9 +943,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       (`docx/__fixtures__/cell-floats`, `layout/cell-floats.ts`). Not modelled: before mode 15 an
       object placed on the page does not push its table down, and such tables are not outdented
       by their cell margin as Word 2010 draws them.
-- [ ] **P2** A behind-text drawing with a negative page-relative vertical offset can sit too low in
-      a table cell. In the Word reference for `tdf160077_layoutInCellB.docx`, the frame is about
-      13 pt higher than in our PDF export.
+- [x] **P2** Cell-relative drawings measure vertical offsets from the padded top. Word allows
+      unwrapped drawings to extend above it, as in `tdf160077_layoutInCellB.docx`, and keeps
+      drawings that wrap text at or below it.
+- [ ] **P2** Floating drawings with `wp14:sizeRelH` or `wp14:sizeRelV` still use their stored
+      extent in layout. Word changes the size and position of the group in `groupshape-relsize.docx`.
 - [x] **P1** Linked text boxes (`wps:txbx/@id` and `wps:linkedTxbx`) flow on Print Layout pages:
       text one box cannot fit continues in the next box of the chain, in `seq` order, reflowed at
       that box's width; the last box keeps the rest clipped, as Word 16 draws it. Saved byte for byte
@@ -968,6 +972,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       still displace body text where it overlaps the body.
 - [x] **P2** Text skips the gap between adjacent floating tables when it is narrower than the minimum
       wrapping width.
+- [x] **P2** A negative-offset floating table follows an anchor that an earlier floating table has moved.
+      Its pinned position still holds when its own wrapping moves the anchor. When it moves to the next
+      page, the vertical offset can reach above the text margin, as Word's PDF shows.
 - [ ] **P2** Before mode 15 Word keeps a square-wrapped paragraph-relative object that passes the
       paper edge by up to about 24 pt on its page, rewrapping the anchor's text; the engine moves
       it to the next page as soon as it passes the edge (#354).
@@ -1007,8 +1014,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `samples/docx/technical-report.docx` and `community-newsletter.docx`).
 - [ ] **P1** A chart in a document cannot be edited (data, type or formatting), and the load note
       still calls it a labelled placeholder (`docx/parse-warnings.ts`).
-- [ ] **P2** An area chart with no explicit axis bounds can start its value axis at zero when Word
-      uses a tighter range. The Word PDF for `tdf130380.docx` uses ticks from 4.4 to 6.2.
+- [x] **P2** Standard area charts use Word's automatic nonzero value-axis bounds when all the data
+      values sit in the farthest sixth of the range from zero. Word exports of `tdf130380.docx` and
+      variants verify the threshold and the positive and negative bounds.
 - [x] **P2** Draft view's header, footer and note previews leave floating (`wp:anchor`) drawings
       out, as Word's Draft view does, and show inline pictures from the body's media cache
       (SVG originals and cropped or recoloured fills included) (`src/ui/src/docx/story-drawings.test.ts`).
