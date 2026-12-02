@@ -20,5 +20,6 @@ attachments from [#651](https://github.com/ChristopherVR/ooxml/issues/651). Word
 (build 16.0.20625) puts the first list entry at 124.82 pt and 106.82 pt,
 respectively. The narrow attachment has no settings part. Adding a default tab
 interval of 709 twips moves the first entry to Word's second default stop at
-141.74 pt. `export-pdf-word-line-issues.test.ts` checks both attachments and the
-709-twip variant using the measured Wingdings glyph advance.
+141.74 pt. With the default interval and a 260-twip hanging indent, Word starts at
+142.82 pt. `export-pdf-word-line-issues.test.ts` checks both attachments and both
+variants using the measured Wingdings glyph advance.

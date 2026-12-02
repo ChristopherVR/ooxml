@@ -145,20 +145,29 @@ describe('list labels at a default stop (#651)', () => {
 				: metrics.widthOf(text, font),
 	};
 	it.each([
-		['bullet-wide-hanging', undefined, 124.82],
-		['bullet-wider-than-hanging', undefined, 106.82],
-		['bullet-wider-than-hanging', 709, 141.74],
-	] as const)('exports %s with default interval %s', async (name, defaultTabStop, startPt) => {
-		const source = readFileSync(
-			new URL(`./__fixtures__/word-issues/${name}.docx`, import.meta.url),
-		);
-		const { model } = await loadDocx(source);
-		if (defaultTabStop !== undefined) model.defaultTabStopTwips = twips(defaultTabStop);
-		const { bytes } = await exportDocxPdf(model, { fonts, measurer });
-		const page = await (await openPdf(bytes)).page(0);
-		expect(page.spans.find((span) => span.text === 'contact@example.com')?.x).toBeCloseTo(
-			startPt,
-			1,
-		);
-	});
+		['bullet-wide-hanging', undefined, undefined, 124.82],
+		['bullet-wider-than-hanging', undefined, undefined, 106.82],
+		['bullet-wider-than-hanging', 709, undefined, 141.74],
+		['bullet-wider-than-hanging', undefined, 260, 142.82],
+	] as const)(
+		'exports %s with default interval %s and hanging indent %s',
+		async (name, defaultTabStop, hangingIndent, startPt) => {
+			const source = readFileSync(
+				new URL(`./__fixtures__/word-issues/${name}.docx`, import.meta.url),
+			);
+			const { model } = await loadDocx(source);
+			if (defaultTabStop !== undefined) model.defaultTabStopTwips = twips(defaultTabStop);
+			if (hangingIndent !== undefined) {
+				for (const block of model.blocks)
+					if (block.type === 'paragraph' && block.hangingTwips === 271)
+						block.hangingTwips = twips(hangingIndent);
+			}
+			const { bytes } = await exportDocxPdf(model, { fonts, measurer });
+			const page = await (await openPdf(bytes)).page(0);
+			const text = page.spans.find((span) => span.text === 'contact@example.com');
+			if (!text) throw new Error('Expected the list entry in the PDF');
+			// Word rounds PDF coordinates on a 0.12 pt grid.
+			expect(Math.abs(text.x - startPt)).toBeLessThan(0.12);
+		},
+	);
 });
