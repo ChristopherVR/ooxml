@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { fileCommand } from '../suite-check-init.mjs';
+import { fileCommand } from '../suite/suite-check-init.mjs';
 const require = createRequire(new URL('../../e2e/docx/package.json', import.meta.url));
 const { expect } = require('@playwright/test');
 const { inspectDocx, setDocxRunText } = await import('../../src/core/dist/automation/index.mjs');

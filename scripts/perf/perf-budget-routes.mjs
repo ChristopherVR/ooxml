@@ -31,7 +31,7 @@ export const SUITE_ROUTES = {
 	'excel landing': { path: '/apps/excel/', ready: LANDING },
 	'powerpoint landing': { path: '/apps/powerpoint/', ready: LANDING },
 	'visio landing': { path: '/apps/visio/', ready: LANDING },
-	chat: { path: '/?suite', ready: '#chat textarea, #chat-input' },
+	chat: { path: '/?suite#/chat', ready: '#chat textarea, #chat-input' },
 	'new word': create('docx', 'docx-editor'),
 	'new excel': create('xlsx', 'xlsx-editor'),
 	'new powerpoint': create('pptx', '.pptxv, [class*=pptx]'),

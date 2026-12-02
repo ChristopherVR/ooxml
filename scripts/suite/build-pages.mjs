@@ -4,7 +4,7 @@
  *
  * One site serves https://christophervr.github.io/ooxml/: the Office-suite launcher (`site/`, static)
  * at the root, and each imported viewer's documentation and framework demos under `/<viewer>/`
- * (pptx, docx, xlsx, visio, teams). Every viewer builds itself with its own `scripts/suite/build-pages.mjs`,
+ * (pptx, docx, xlsx, visio, teams). Every viewer builds itself with its own `scripts/build-pages.mjs`,
  * whose VitePress `base` and demo routes already live under `/ooxml/<viewer>/`; this script only
  * runs them and assembles the output.
  *
@@ -71,7 +71,7 @@ await buildPwa(out);
 for (const name of selected) {
 	const dir = join(ROOT, 'viewers', name);
 	for (const script of VIEWERS[name].prepare) run('bun', ['run', script], dir);
-	run(process.execPath, ['scripts/suite/build-pages.mjs'], dir);
+	run(process.execPath, ['scripts/build-pages.mjs'], dir);
 	const built = join(dir, 'docs', '.vitepress', 'dist');
 	const index = join(built, 'index.html');
 	if (!existsSync(index) || statSync(index).size === 0) {

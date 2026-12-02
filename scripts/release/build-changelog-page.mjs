@@ -215,7 +215,7 @@ export function renderCombinedChangelogPage(
 		? `<section class="post-section" aria-labelledby="release-highlights"><h2 id="release-highlights">Release highlights</h2><ul class="pillars">${posts
 				.map(
 					(p) =>
-						`<li><strong><a href="./${escapeHtml(p.name)}/">${escapeHtml(p.title)}</a></strong>${p.date ? ` — ${escapeHtml(p.date)}` : ''}${p.summary ? `<br />${escapeHtml(p.summary)}` : ''}</li>`,
+						`<li><strong><a href="./${escapeHtml(p.name)}/">${escapeHtml(p.title)}</a></strong>${p.date ? ` - ${escapeHtml(p.date)}` : ''}${p.summary ? `<br />${escapeHtml(p.summary)}` : ''}</li>`,
 				)
 				.join('')}</ul></section>`
 		: '';
@@ -265,7 +265,7 @@ export function renderCombinedChangelogPage(
 		})
 		.join('\n');
 
-	const lede = `<div class="post-lede"><p>Combined release notes across <code>ooxml-core</code>, <code>ooxml-ui</code>, <code>ooxml-mcp</code>, and the Word, Excel, PowerPoint, Visio and OpenTeams viewers — generated directly from every package's <code>CHANGELOG.md</code>.</p>${filterBar}</div>`;
+	const lede = `<div class="post-lede"><p>Combined release notes across <code>ooxml-core</code>, <code>ooxml-ui</code>, <code>ooxml-mcp</code>, and the Word, Excel, PowerPoint, Visio and OpenTeams viewers, generated directly from every package's <code>CHANGELOG.md</code>.</p>${filterBar}</div>`;
 	const body = `${lede}\n${postCards}\n${sections}`;
 	const tocHtml = tocItems
 		.map((item) => `<li><a href="#${escapeHtml(item.id)}">${escapeHtml(item.label)}</a></li>`)
