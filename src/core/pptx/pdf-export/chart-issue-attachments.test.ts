@@ -19,7 +19,8 @@ async function chartFixture(name: string, edit?: (chart: PptxChartData) => void)
 		expect(report.omitted).toEqual([]);
 		const pdf = await openPdf(bytes);
 		expect(pdf.pageCount).toBe(1);
-		return await pdf.page(0, { images: true });
+		const page = await pdf.page(0, { images: true });
+		return { ...page, paths: page.paths ?? [] };
 	} finally {
 		handler.dispose();
 	}

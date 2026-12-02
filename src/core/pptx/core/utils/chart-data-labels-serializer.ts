@@ -201,14 +201,13 @@ function buildDLbls(
 	// an untouched chart's label number format must survive editing its show
 	// flags. Only strip the OLD node from the passthrough when a fresh one is
 	// about to replace it, so the two don't both end up in the merged result.
-	const baseExisting =
-		(opts.numberFormat === undefined && !text) || !existing
-			? existing
-			: Object.fromEntries(
-					Object.entries(existing).filter(
-						([key]) => !Object.hasOwn(built, `c:${getLocalName(key)}`),
-					),
-				);
+	const baseExisting = existing && { ...existing };
+	if (baseExisting)
+		for (const key of Object.keys(baseExisting)) {
+			const local = getLocalName(key);
+			if ((local === 'numFmt' && opts.numberFormat !== undefined) || (local === 'txPr' && text))
+				delete baseExisting[key];
+		}
 	return ordered(baseExisting, built, getLocalName);
 }
 
