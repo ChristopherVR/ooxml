@@ -1,6 +1,6 @@
 # LibreOffice Word PDF regression fixtures
 
-These 12 unmodified DOCX files come from the LibreOffice core repository at
+The first 12 unmodified DOCX files come from the LibreOffice core repository at
 [fb16f5bcf254144d72c2fe3e53d977cc498d4c30](https://github.com/LibreOffice/core/tree/fb16f5bcf254144d72c2fe3e53d977cc498d4c30/sw/qa).
 They are distributed under the source repository's [MPL 2.0 license](https://github.com/LibreOffice/core/blob/fb16f5bcf254144d72c2fe3e53d977cc498d4c30/COPYING.MPL).
 Paths below are relative to `sw/qa/`.
@@ -19,3 +19,8 @@ Paths below are relative to `sw/qa/`.
 The one-page expectation for `tdf123243.docx` follows the LibreOffice test and #521.
 Word 16 on the verification machine exported that control on two pages. Word 16
 exported the other six pagination fixtures with the page counts asserted here.
+
+[`tdf117982.docx`](https://github.com/LibreOffice/core/blob/8d2c7f9d472e7445b58f10df5fb1a365ebbb5573/sw/qa/extras/layout/data/tdf117982.docx)
+comes from the revision pinned by the public Word corpus and is also under MPL 2.0. Word 16.0.20625
+and LibreOffice 26.8.3.1 both place the right-hand text on the three fixed-height rows by omitting
+automatic space above the first paragraph in those cells.

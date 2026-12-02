@@ -22,6 +22,23 @@ const linesOf = (page: PdfPageContent) => pageLines(page.index, page.spans).line
 const compact = (text: string) => text.replace(/\s+/gu, '');
 
 describe('Word PDF export with LibreOffice regression fixtures', () => {
+	it('keeps text visible when automatic paragraph spacing starts an exact-height row (tdf117982)', async () => {
+		const { pdf } = await exportFixture('tdf117982');
+		expect(pdf.pageCount).toBe(1);
+		const page = await pdf.page(0);
+		const right = pageLines(
+			page.index,
+			page.spans.filter((span) => span.x > 200),
+		).lines.filter((line) => line.text.startsWith('18pt row height'));
+		expect(right.map((line) => line.text)).toEqual([
+			'18pt row height + 20 pt below paragraph',
+			'18pt row height + 20 pt above paragraph',
+			'18pt row height + 20 pt below paragraph + 20 pt above',
+		]);
+		// Word's baselines in the three 17 pt rows. LibreOffice agrees within 0.4 pt.
+		expect(right.map((line) => Math.round(line.baseline))).toEqual([82, 99, 116]);
+	});
+
 	it.each(['tdf115719', 'tdf115719b', 'tdf123243'])(
 		'keeps both text boxes visible on the expected page in %s (#521, #621)',
 		async (name) => {

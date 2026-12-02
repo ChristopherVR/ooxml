@@ -141,6 +141,7 @@ export function adaptTable(
 		paragraph: Paragraph,
 		markLabel?: string,
 		tableStyle?: TableStyleConditionalFormatting,
+		suppressAutoBefore?: boolean,
 	) => LayoutParagraph,
 	_nested = false,
 ): LayoutTable {
@@ -215,11 +216,12 @@ export function adaptTable(
 	};
 	const rows: LayoutTableRow[] = table.rows.map((row, rowIndex) => {
 		const overrides = rowOverrides[rowIndex];
+		const layout = rowLayout(table.rowProperties?.[rowIndex]);
 		const tableBorders = overrides?.borders
 			? { ...table, borders: { ...table.borders, ...overrides.borders } }
 			: table;
 		return {
-			...rowLayout(table.rowProperties?.[rowIndex]),
+			...layout,
 			...(autofit && layoutFor(rowIndex) === 'fixed' ? { fixedGrid: true as const } : {}),
 			cells: row.map((cell, cellIndex): LayoutTableCell => {
 				const start = expectDefined(gridIndexes[rowIndex]?.[cellIndex], 'table cell grid index');
@@ -271,9 +273,12 @@ export function adaptTable(
 				const entry = merges?.rows[rowIndex]?.[cellIndex];
 				const rowSpan = merges && entry ? rowSpanOf(merges, entry) : 1;
 				const blocks = cellSourceBlocks(cell);
+				const first = blocks[0];
 				const last = blocks.at(-1);
 				const adaptCellParagraph = (paragraph: Paragraph): LayoutParagraph => {
-					const laidOut = adaptParagraph(paragraph, undefined, tableStyle);
+					// An exact-height cell starts its first paragraph without automatic space above it.
+					const suppressAutoBefore = layout.heightRule === 'exact' && first?.id === paragraph.id;
+					const laidOut = adaptParagraph(paragraph, undefined, tableStyle, suppressAutoBefore);
 					const adapted = withAutoTextColor(laidOut, laidOut.shading ?? fill);
 					return cell.hideMark && last?.id === paragraph.id
 						? { ...adapted, hideCellEndMark: true }

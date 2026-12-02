@@ -735,6 +735,7 @@ export function adaptDocumentModel(
 		paragraph: Paragraph,
 		markLabel?: string,
 		tableStyle?: TableStyleConditionalFormatting,
+		suppressAutoBefore = false,
 	): LayoutParagraph {
 		const resolved =
 			catalog || tableStyle?.paragraph
@@ -842,7 +843,10 @@ export function adaptDocumentModel(
 					resolved.align ??
 					(isDisplayEquationParagraph(paragraph) ? 'center' : undefined),
 				direction: resolved.direction,
-				spacingBeforeTwips: autoSpaced(resolved.spacingBeforeAuto, resolved.spacingBeforeTwips),
+				spacingBeforeTwips:
+					suppressAutoBefore && resolved.spacingBeforeAuto && !addParagraphSpacing
+						? twips(0)
+						: autoSpaced(resolved.spacingBeforeAuto, resolved.spacingBeforeTwips),
 				spacingAfterTwips: autoSpaced(resolved.spacingAfterAuto, resolved.spacingAfterTwips),
 				lineSpacingTwips: resolved.lineSpacingTwips,
 				lineSpacingRule: resolved.lineSpacingRule,

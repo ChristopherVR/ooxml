@@ -552,10 +552,18 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Open the pinned public DOCX sample through the browser viewer, measure Print Layout
       page counts, and compare PDFs downloaded through File > Export with cached Word references
       (#492).
-- [x] **P2** Pin regression fixtures from all three LibreOffice Writer collections and wire the
+- [x] **P2** Pin regression fixtures from the initial three LibreOffice Writer collections and wire the
       headless and browser comparisons into the release workflow (#492).
 - [x] **P2** Record the 384 Word reference PDFs and seed the private cache used by the
       GitHub-hosted release comparison workflow (#492).
+- [x] **P2** Add 96 distinct LibreOffice Writer fixtures and record PDFs with LibreOffice itself
+      for an independent comparison against the same ooxml exports.
+- [x] **P2** Keep the first paragraph visible in fixed-height table rows with automatic top
+      paragraph spacing, as measured against Word and LibreOffice (`tdf117982`).
+- [ ] **P2** The shared chart painter omits classic chart axis titles in Word Print Layout and PDF
+      export (`tdf134676`).
+- [ ] **P2** A vertically merged cell with rotated text can force extra pages. `tdf127118` exports
+      to four pages here and two pages in Word and LibreOffice.
 - [x] **P2** Keep modern continuous sections with the same bottom margin on the physical
       page that owns their footnote area. The LibreOffice `tdf139336` corpus case keeps all
       ten notes and paginates on one page, as Word does (#492).
