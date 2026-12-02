@@ -35,49 +35,6 @@ export function extractStories(
 	if (pages.length < 2) return [];
 	const needed = Math.max(2, Math.ceil(pages.length * 0.5));
 	const stories: RepeatedStory[] = [];
-	for (const kind of ['header', 'footer'] as const) {
-		const inBand = (line: Line, height: number) =>
-			kind === 'header' ? line.bottom < height * BAND : line.top > height * (1 - BAND);
-		const counts = new Map<string, { pages: Set<number>; y: number }>();
-		pages.forEach((page, index) => {
-			for (const line of page.lines) {
-				if (!inBand(line, page.height)) continue;
-				const id = `${key(line)}@${Math.round(line.baseline / 6)}`;
-				const entry = counts.get(id) ?? { pages: new Set<number>(), y: line.baseline };
-				entry.pages.add(index);
-				counts.set(id, entry);
-			}
-		});
-		const repeated = new Set(
-			[...counts].filter(([, entry]) => entry.pages.size >= needed).map(([id]) => id),
-		);
-		if (!repeated.size) continue;
-		let story: Line[] | undefined;
-		let height = 0;
-		pages.forEach((page) => {
-			const taken = page.lines.filter(
-				(line) =>
-					inBand(line, page.height) &&
-					repeated.has(`${key(line)}@${Math.round(line.baseline / 6)}`),
-			);
-			if (!taken.length) return;
-			if (!story) {
-				story = taken;
-				height = page.height;
-			}
-			page.lines = page.lines.filter((line) => !taken.includes(line));
-		});
-		if (!story) continue;
-		const lines = story as Line[];
-		stories.push({
-			kind,
-			lines,
-			distance:
-				kind === 'header'
-					? Math.max(0, Math.min(...lines.map((line) => line.top)))
-					: Math.max(0, height - Math.max(...lines.map((line) => line.bottom))),
-		});
-	}
 
 	// Repeated header/footer logos and repeated full-page background letterheads (#568, #569).
 	const picCounts = new Map<
@@ -146,5 +103,59 @@ export function extractStories(
 			(story.pictures ??= []).push(anchored);
 		}
 	}
+	// A repeated header image can push its PAGE line past the nominal top band.
+	const headerBottoms = [...repeatedPics.values()].flatMap(({ kind, sample, behindDoc }) =>
+		kind === 'header' && !behindDoc ? [sample.top + sample.height] : [],
+	);
+	const picturePageNumber = (line: Line, page: (typeof pages)[number]) =>
+		line === page.lines[0] &&
+		line.text.trim() === String(line.page + 1) &&
+		headerBottoms.some(
+			(bottom) => line.top >= bottom - 2 && line.baseline <= bottom + 2 * line.size,
+		);
+	const lineKey = (line: Line) => `${key(line)}@${Math.round(line.baseline / 6)}`;
+	for (const kind of ['header', 'footer'] as const) {
+		const inBand = (line: Line, page: (typeof pages)[number]) =>
+			kind === 'header'
+				? line.bottom < page.height * BAND || picturePageNumber(line, page)
+				: line.top > page.height * (1 - BAND);
+		const counts = new Map<string, Set<number>>();
+		pages.forEach((page, index) => {
+			for (const line of page.lines) {
+				if (!inBand(line, page)) continue;
+				const id = lineKey(line);
+				const entry = counts.get(id) ?? new Set<number>();
+				entry.add(index);
+				counts.set(id, entry);
+			}
+		});
+		const repeated = new Set(
+			[...counts].filter(([, entry]) => entry.size >= needed).map(([id]) => id),
+		);
+		if (!repeated.size) continue;
+		let story: Line[] | undefined;
+		let height = 0;
+		pages.forEach((page) => {
+			const taken = page.lines.filter((line) => inBand(line, page) && repeated.has(lineKey(line)));
+			if (!taken.length) return;
+			if (!story) {
+				story = taken;
+				height = page.height;
+			}
+			page.lines = page.lines.filter((line) => !taken.includes(line));
+		});
+		if (!story) continue;
+		const lines: Line[] = story;
+		const distance =
+			kind === 'header'
+				? Math.max(0, Math.min(...lines.map((line) => line.top)))
+				: Math.max(0, height - Math.max(...lines.map((line) => line.bottom)));
+		const pictureStory = stories.find((entry) => entry.kind === kind);
+		if (pictureStory) {
+			pictureStory.lines = lines;
+			pictureStory.distance = distance;
+		} else stories.push({ kind, lines, distance });
+	}
+
 	return stories;
 }

@@ -21,22 +21,23 @@ export function firstWordWidth(line: Line): number {
 }
 
 /** A line made of some of `line`'s fragments, or undefined when they hold no text. */
-export function subLine(line: Line, fragments: Fragment[]): Line | undefined {
+export function subLine(line: Line, fragments: Fragment[], preserveTabs = false): Line | undefined {
 	const kept = fragments.map((fragment) => ({
 		...fragment,
-		text: fragment.text.replace(/\t/g, ' '),
+		text: preserveTabs ? fragment.text : fragment.text.replace(/\t/g, ' '),
 	}));
 	while (kept.length && blank(kept[0]!)) kept.shift();
 	while (kept.length && blank(kept[kept.length - 1]!)) kept.pop();
 	if (!kept.length) return undefined;
 	const last = kept[kept.length - 1]!;
+	const right = inkRight(last);
 	last.text = last.text.trimEnd();
 	kept[0]!.text = kept[0]!.text.trimStart();
 	return {
 		...line,
 		fragments: kept,
 		left: kept[0]!.x,
-		right: inkRight(last),
+		right: preserveTabs ? right : inkRight(last),
 		text: kept.map((fragment) => fragment.text).join(''),
 		bold: kept.every((fragment) => fragment.font.bold || blank(fragment)),
 	};
@@ -57,7 +58,7 @@ export function inkIntervals(line: Line, join: number): [number, number][] {
 }
 
 /** Splits a line at the `cuts` (x positions, ascending): one piece (maybe undefined) per band. */
-export function splitLine(line: Line, cuts: number[]): (Line | undefined)[] {
+export function splitLine(line: Line, cuts: number[], preserveTabs = false): (Line | undefined)[] {
 	const groups: Fragment[][] = Array.from({ length: cuts.length + 1 }, () => []);
 	let band = 0;
 	for (const fragment of line.fragments) {
@@ -68,5 +69,5 @@ export function splitLine(line: Line, cuts: number[]): (Line | undefined)[] {
 		}
 		groups[band]!.push(fragment);
 	}
-	return groups.map((fragments) => subLine(line, fragments));
+	return groups.map((fragments) => subLine(line, fragments, preserveTabs));
 }

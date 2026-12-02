@@ -21,3 +21,5 @@
 Run `export-word.ps1` with PowerShell 7; `pwsh -Command "./export-word.ps1 -Names tableaux,listes"` exports only the named documents (the committed PDFs keep their bytes otherwise). Windows PowerShell 5 hangs in the export call.
 
 `src/core/pdf/reader.test.ts`, `../import.test.ts`, `../structure.test.ts`, `../notes.test.ts` and `../notes-continued.test.ts` read them; `e2e/docx/pdf-open.spec.ts` opens `rapport.pdf` in the editor.
+
+The `issue-612-*` and `issue-614-*` through `issue-620-*` PDFs are the minimal Word 16 exports attached to the corresponding GitHub issues. They cover margins, numbered clauses, columns, header fields, embedded font metrics, and paragraph decoration.

@@ -32,6 +32,13 @@ export interface Fragment {
 	element?: number;
 }
 
+export interface ParagraphFrame {
+	left: number;
+	right: number;
+	border: { color: string; sizePt: number; spacePt?: number };
+	shading?: string;
+}
+
 export interface Line {
 	page: number;
 	baseline: number;
@@ -44,6 +51,15 @@ export interface Line {
 	fragments: Fragment[];
 	text: string;
 	bold: boolean;
+	paragraphFrame?: ParagraphFrame;
+}
+
+/** A span's trailing spaces are narrower than an average glyph. */
+export function lineInkRight({ text, width, size, x }: Fragment): number {
+	const trailing = text.length - text.trimEnd().length;
+	return (
+		x + width - Math.min((width * trailing) / Math.max(1, text.length), trailing * 0.28 * size)
+	);
 }
 
 /** Spans off the horizontal by more than this (radians) are rotated text. */
@@ -100,21 +116,8 @@ function finish(page: number, baseline: number, spans: PdfTextSpan[]): Line {
 		else if (fragment.script) fragment.size = size;
 	}
 	const left = fragments[0]?.x ?? 0;
-	// The right edge is where the ink ends: trailing spaces (which producers draw) do not count,
-	// but a space is narrower than an average glyph so do not subtract a proportional fraction.
 	const last = [...fragments].reverse().find((fragment) => fragment.text.trim());
-	let right = left;
-	if (last) {
-		const trailing = last.text.length - last.text.trimEnd().length;
-		const trimWidth =
-			trailing > 0
-				? Math.min(
-						last.width * (trailing / Math.max(1, last.text.length)),
-						trailing * 0.28 * last.size,
-					)
-				: 0;
-		right = last.x + Math.max(0, last.width - trimWidth);
-	}
+	const right = last ? lineInkRight(last) : left;
 	const text = fragments.map((fragment) => fragment.text).join('');
 	return {
 		page,

@@ -1,7 +1,7 @@
 /**
  * PDF fonts as the text reader needs them (ISO 32000-1 section 9.6 to 9.10): how a string splits
  * into character codes, each code's Unicode text and advance width, and what the font is called
- * (family, bold, italic). Embedded font programs are only inspected for their `name` table.
+ * (family, bold, italic). Embedded sfnt metadata supplies font names and line metrics.
  */
 import { PdfCMap } from './cmap';
 import type { PdfDocument } from './document';
@@ -28,6 +28,8 @@ export interface PdfFontInfo {
 	italic: boolean;
 	serif: boolean;
 	monospace: boolean;
+	/** Line height from the embedded font, measured in em. */
+	lineHeightEm?: number;
 }
 
 export interface PdfGlyph {
@@ -177,6 +179,9 @@ export class PdfFont {
 			bold,
 			italic,
 			serif: (flags & 2) !== 0 || /times|serif|georgia|garamond|cambria|book/.test(lower),
+			...(embeddedNames?.lineHeightEm !== undefined
+				? { lineHeightEm: embeddedNames.lineHeightEm }
+				: {}),
 			monospace: (flags & 1) !== 0 || /courier|mono|consolas/.test(lower),
 		};
 		const encodingValue = await document.resolve(dict.get('Encoding'));

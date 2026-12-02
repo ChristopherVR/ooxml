@@ -3,6 +3,7 @@
  * item at its right end, such as a page number, becomes a tab to a right-aligned tab stop with a
  * dot leader, as Word writes it.
  */
+import { lineInkRight } from './lines';
 import type { Line } from './lines';
 import type { ParagraphBlock, TextArea } from './paragraphs';
 
@@ -85,15 +86,7 @@ export function plainTabStops(blocks: ParagraphBlock[], area: TextArea): void {
 				const last = frags[endIdx]!;
 				const isLastSegment = endIdx === frags.length - 1;
 				const segStart = next.x;
-				const trailing = last.text.length - last.text.trimEnd().length;
-				const trimWidth =
-					trailing > 0
-						? Math.min(
-								last.width * (trailing / Math.max(1, last.text.length)),
-								trailing * 0.28 * last.size,
-							)
-						: 0;
-				const segEnd = last.x + Math.max(0, last.width - trimWidth);
+				const segEnd = lineInkRight(last);
 				const tolerance = Math.max(4, line.size * 0.4);
 				const rightAligned =
 					isLastSegment &&

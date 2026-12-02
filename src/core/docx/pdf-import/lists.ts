@@ -4,13 +4,15 @@
  * markers' indents (or the parts of a dotted number), and a numbered list interrupted by other
  * paragraphs goes on with the same numbering when its numbers do.
  */
-import { markerOf, type ListFormat, type ListMarker } from './list-markers';
+import type { Fragment } from './lines';
+import { formatMarker, markerOf, type ListFormat, type ListMarker } from './list-markers';
 import type { ParagraphBlock } from './paragraphs';
 import type { TableBlock } from './tables';
 
 export interface ListItem {
 	numId: number;
 	level: number;
+	mark: Fragment;
 }
 
 export interface ListLevel {
@@ -110,6 +112,32 @@ function strip(block: ParagraphBlock, count: number): void {
 	if (block.fragments[0]) block.fragments[0].text = block.fragments[0].text.trimStart();
 }
 
+/** Previews the label Word will draw and advances the counters only when it matches the PDF. */
+function nextCounters(
+	definition: ListDefinition,
+	previous: number[],
+	level: number,
+	proposed: ListLevel,
+	marker: ListMarker,
+): number[] | undefined {
+	const item = definition.levels[level] ?? proposed;
+	if (item.format !== proposed.format || item.text !== proposed.text) return undefined;
+	const next = Array.from({ length: level + 1 }, (_, at) => {
+		const value = previous[at];
+		if (at === level) return value === undefined ? item.start : value + 1;
+		return value ?? definition.levels[at]?.start ?? 1;
+	});
+	if (marker.format === 'bullet') return next;
+	const label = item.text.replace(/%([1-9])/g, (_, digit: string) => {
+		const at = Number(digit) - 1;
+		return formatMarker(
+			at === level ? item.format : (definition.levels[at]?.format ?? 'decimal'),
+			next[at] ?? 1,
+		);
+	});
+	return label === marker.label ? next : undefined;
+}
+
 /**
  * Makes the list item paragraphs of `blocks` (in document order) Word list items and returns the
  * list definitions their `list` refers to. The paragraphs of table cells are lists of their own,
@@ -118,7 +146,7 @@ function strip(block: ParagraphBlock, count: number): void {
 export function assignLists(
 	blocks: { kind: string }[],
 	definitions: ListDefinition[] = [],
-	lastNumber = new Map<number, number>(),
+	counters = new Map<number, number[]>(),
 ): ListDefinition[] {
 	const paragraphs = blocks.map((block) => (isBlock(block) ? block : undefined));
 	const markers = paragraphs.map((block) => (block ? candidate(block) : undefined));
@@ -133,7 +161,7 @@ export function assignLists(
 			const block = blocks[at]!;
 			if (isTable(block))
 				for (const cell of [...block.cells].sort((a, b) => a.row - b.row || a.col - b.col))
-					assignLists(cell.blocks, definitions, lastNumber);
+					assignLists(cell.blocks, definitions, counters);
 			at++;
 			continue;
 		}
@@ -160,29 +188,50 @@ export function assignLists(
 					? marker.depth - 1
 					: Math.max(0, steps.filter((step) => marker.x >= step - 4).length - 1),
 			);
-		const first = items[run[0]!]!;
-		const reuse =
-			first.format !== 'bullet' && first.value > 1
-				? definitions.find((definition) => {
-						const level = definition.levels[levelFor(first)];
-						return (
-							level?.format === first.format &&
-							level.text === levelOf(first, levelFor(first), 0).text &&
-							lastNumber.get(definition.numId) === first.value - 1
-						);
-					})
-				: undefined;
-		const definition = reuse ?? { numId: definitions.length + 1, levels: [] };
-		if (!reuse) definitions.push(definition);
+		let definition: ListDefinition | undefined;
 		for (const index of run) {
 			const block = paragraphs[index]!;
 			const marker = items[index]!;
-			const level = Math.max(0, levelFor(marker));
+			const level = levelFor(marker);
 			const left = marker.textX - base(block);
-			definition.levels[level] ??= levelOf(marker, level, left);
-			if (level === 0 && marker.format !== 'bullet') lastNumber.set(definition.numId, marker.value);
-			strip(block, marker.length);
-			block.list = { numId: definition.numId, level };
+			const proposed = levelOf(marker, level, left);
+			const mark = block.fragments.find((fragment) => fragment.text.trim());
+			if (!mark) continue;
+			const matches = (candidate: ListDefinition) =>
+				nextCounters(candidate, counters.get(candidate.numId) ?? [], level, proposed, marker);
+			let next = definition && matches(definition);
+			if (!next && marker.format !== 'bullet') {
+				for (let at = definitions.length - 1; at >= 0; at--) {
+					const candidate = definitions[at]!;
+					next = matches(candidate);
+					if (next) {
+						definition = candidate;
+						break;
+					}
+				}
+			}
+			if (!next) {
+				const candidate: ListDefinition = { numId: definitions.length + 1, levels: [] };
+				// Start a new sequence at the full number visible in the PDF.
+				marker.parts?.slice(0, -1).forEach((start, ancestor) => {
+					candidate.levels[ancestor] = {
+						...proposed,
+						start,
+						text: `%${ancestor + 1}.`,
+					};
+				});
+				next = nextCounters(candidate, [], level, proposed, marker);
+				if (next) {
+					definition = candidate;
+					definitions.push(candidate);
+				}
+			}
+			if (definition && next) {
+				definition.levels[level] ??= proposed;
+				counters.set(definition.numId, next);
+				block.list = { numId: definition.numId, level, mark: { ...mark } };
+				strip(block, marker.length);
+			}
 			block.indentLeft = left;
 			block.firstLine = -(marker.textX - marker.x);
 		}
