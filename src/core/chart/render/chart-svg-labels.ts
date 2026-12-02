@@ -1,4 +1,5 @@
 import { applyLabelManualLayout, type ChartFrameSize } from '../manual-layout';
+import { wrapStyledRuns } from '../../text/wrap-styled-runs';
 // Paints the data labels of a chart view model over its marks. Each painter that draws marks
 // (bars, lines, scatter points, pie slices, radar vertices) records where they are and hands the
 // records here, so the labels land on top of every series and follow the placement Office uses for
@@ -25,10 +26,15 @@ export interface Measured {
 	attrs: ReturnType<typeof chartTextAttributes>;
 }
 
-export function measure(model: ChartViewModel, label: ChartLabelView): Measured {
+export function measure(model: ChartViewModel, label: ChartLabelView, maxWidth?: number): Measured {
 	const attrs = chartTextAttributes(model, 'dataLabel', 10);
 	const size = attrs.size ?? 10;
-	const lines = label.text.split('\n');
+	const lines =
+		maxWidth === undefined
+			? label.text.split('\n')
+			: wrapStyledRuns([{ text: label.text }], maxWidth, (line) => textWidth(line, size), {
+					breakWords: true,
+				}).map((runs) => runs.map((run) => run.text).join(''));
 	return {
 		...(model.frameSize ? { frame: model.frameSize } : {}),
 		lines,

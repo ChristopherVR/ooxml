@@ -69,6 +69,21 @@ describe('page breaks from the document model', () => {
 		expect(blockIds(at(result.pages, 1))).toEqual(['b']);
 	});
 
+	it('starts content on the next page when a stand-alone break has no room for its marker', () => {
+		const { pages } = layoutDocumentModel(
+			model(
+				[
+					paragraph('filled', 'one\ntwo\nthree'),
+					paragraph('break', '', { runs: [{ text: '', break: 'page' }] }),
+					paragraph('following', 'Next page'),
+				],
+				100,
+			),
+			measurer,
+		);
+		expect(pages.map(blockIds)).toEqual([['filled'], ['following']]);
+	});
+
 	it('honours pageBreakBefore', () => {
 		const result = layoutDocumentModel(
 			model([paragraph('a', 'one'), paragraph('b', 'two', { pageBreakBefore: true })]),

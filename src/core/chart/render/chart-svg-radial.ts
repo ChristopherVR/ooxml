@@ -78,7 +78,7 @@ export function pieSvg(model: ChartViewModel, area: Rect): string {
 			angle += sweep;
 		});
 	});
-	sliceLabels(model, slices, out);
+	sliceLabels(model, slices, area, out);
 	return out.join('');
 }
 

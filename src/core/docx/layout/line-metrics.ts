@@ -169,6 +169,20 @@ export function lineMetrics(
 	const natural = above + below;
 	const rule = paragraph.lineSpacingRule ?? 'auto';
 	const spacingTwips = paragraph.lineSpacingTwips;
+	const gridPitch = paragraph.gridLinePitchPx;
+	if (gridPitch && rule !== 'exact') {
+		const requested =
+			rule === 'atLeast'
+				? Math.max(natural, spacingTwips != null ? twipsToPx(spacingTwips) : 0)
+				: Math.max(objectAscent + below, natural * ((spacingTwips ?? 240) / 240));
+		const heightPx = Math.max(1, Math.ceil(requested / gridPitch)) * gridPitch;
+		return {
+			heightPx: heightPx + lift,
+			baselinePx: above + (heightPx - natural) / 2 + lift,
+			extraBelowPx: 0,
+			uncountedPx: lift,
+		};
+	}
 	if (rule !== 'exact' && rule !== 'atLeast') {
 		const heightPx = Math.max(objectAscent + below, natural * ((spacingTwips ?? 240) / 240));
 		const extraBelowPx = Math.max(0, heightPx - natural);

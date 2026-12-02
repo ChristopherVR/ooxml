@@ -329,6 +329,6 @@ export function chartSummaryView<S extends ChartSummarySeries>(
 	applyDataLabels(model, chart.series, extra, ctx.drawingColor);
 	chartExtraAxes(model);
 	if (type === 'histogram' && chart.histogram?.pareto) paretoAxis(model);
-	applyChartAxes(model, chart, ctx.drawingColor);
+	applyChartAxes(model, chart, theme, ctx.drawingColor);
 	return model;
 }

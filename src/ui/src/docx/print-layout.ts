@@ -239,6 +239,8 @@ function renderLine(
 		if (fragment.object) {
 			const picture = printPicture(fragment.object, media, originXPx + fragment.xPx);
 			if (fragment.color) picture.style.color = fragment.color;
+			if (fragment.object.formCheckbox && fragment.background)
+				picture.style.backgroundColor = fragment.background;
 			picture.style.left = `${fragment.xPx}px`;
 			picture.style.top = `${fragment.topPx ?? 0}px`;
 			picture.dataset.sourceStart = String(fragment.sourceStart ?? 0);

@@ -34,6 +34,7 @@ export type RunFormatting = Pick<
 	| 'color'
 	| 'colorTheme'
 	| 'characterSpacingTwips'
+	| 'snapToGrid'
 	| 'textScalePercent'
 	| 'ligatures'
 	| 'textShadow'

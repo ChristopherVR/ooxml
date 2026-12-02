@@ -28,6 +28,7 @@ function insertParityBlank(
 		footnoteSeparator: _separator,
 		footnoteHeightPx: _noteHeight,
 		footnoteColumnAreas: _noteColumnAreas,
+		footerInsetPx: _footerInset,
 		floats: _floats,
 		...geometry
 	} = previous;

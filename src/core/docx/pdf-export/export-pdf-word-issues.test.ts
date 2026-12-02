@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { loadDocx } from '../index';
+import { createDocument, loadDocx, type FormField, type TextRun } from '../index';
 import { createFakeMeasurer, createPageStories, layoutDocumentModel } from '../layout/index';
 import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
 import { openPdf } from '../../pdf/index';
@@ -34,6 +34,44 @@ function streams(bytes: Uint8Array) {
 }
 
 describe('Word PDF export regressions', () => {
+	it('exports legacy checkboxes as drawings with their fixed and automatic dimensions', async () => {
+		const field = (name: string, checkBox: NonNullable<FormField['checkBox']>): TextRun[] => [
+			{
+				text: '',
+				fieldChar: 'begin',
+				formField: { kind: 'checkbox', name, checkBox },
+				fontSize: 12,
+			},
+			{ text: '', fieldCode: ' FORMCHECKBOX ' },
+			{ text: '', fieldChar: 'end' },
+			{ text: ` ${name} ` },
+		];
+		const { bytes } = await exportDocxPdf({
+			...createDocument(),
+			blocks: [
+				{
+					type: 'paragraph',
+					id: 'form',
+					runs: [
+						...field('Automatic', { default: false, sizeAuto: true }),
+						...field('Fixed', { default: true, size: 36 }),
+					],
+				},
+			],
+		});
+		const { spans, paths, rules } = await (await openPdf(bytes)).page(0);
+		expect(
+			spans
+				.map(({ text }) => text)
+				.join('')
+				.trim(),
+		).toBe('Automatic Fixed');
+		const outlines = rules.filter(({ kind }) => kind === 'rect');
+		expect(outlines).toHaveLength(2);
+		expect(outlines.map(({ y0, y1 }) => Math.round(y1 - y0))).toEqual([11, 17]);
+		expect(paths?.length ?? 0).toBeGreaterThan(0);
+	});
+
 	it.each([
 		['row-no-keepnext-control', 9],
 		['row-keepnext-middle-paragraph', 9],

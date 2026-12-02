@@ -38,6 +38,7 @@ const OVERRIDE_KEYS = [
 	'color',
 	'colorTheme',
 	'characterSpacingTwips',
+	'snapToGrid',
 	'textScalePercent',
 	'ligatures',
 	'textShadow',

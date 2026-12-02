@@ -560,16 +560,36 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       for an independent comparison against the same ooxml exports.
 - [x] **P2** Keep the first paragraph visible in fixed-height table rows with automatic top
       paragraph spacing, as measured against Word and LibreOffice (`tdf117982`).
-- [ ] **P2** The shared chart painter omits classic chart axis titles in Word Print Layout and PDF
-      export (`tdf134676`).
-- [ ] **P2** A vertically merged cell with rotated text can force extra pages. `tdf127118` exports
-      to four pages here and two pages in Word and LibreOffice.
+- [x] **P2** Draw authored cartesian chart axis titles in Word Print Layout and PDF export,
+      including wrapped text and the vertical placement of side titles (`tdf134676`).
+- [x] **P2** Keep a rotated, vertically merged table cell in its printed page fragment. `tdf127118`
+      now exports on two pages, as in Word and LibreOffice.
+- [ ] **P2** Explicit chart axis title positioning and text rotation need further native checks.
+- [ ] **P2** Turned table cells in floating or nested tables and unmerged rows without a fixed
+      height still need layout support.
+- [x] **P2** Reserve the physical footer for continuous section columns. With Carlito supplied,
+      `shape-anchored-in-follow.docx` exports three pages and keeps the VML rectangle on page two.
+- [x] **P2** Balance double-spaced continuous columns, suppress first-paragraph automatic space
+      before in running stories, and draw legacy form checkboxes at their authored size. The
+      German form `05161e8497ba983257cf4e0284622fccf22804793dd68b38f89e8fa5fe75a89a` matches both
+      Word's two-page pagination and extracted text lines with Arial and Times New Roman supplied.
+- [x] **P2** An empty page-break paragraph at the bottom of a full page no longer creates a
+      blank intermediate page. The release-corpus form beginning `c39cc7437` now matches Word's
+      three pages (`layout/regression.test.ts`).
+- [x] **P2** Word compatibility mode 15 reduces a top-and-bottom floating shape's vertical offset
+      when the shape still fits below its anchor. Two release-corpus documents beginning
+      `76bd5e603` and `da732dfb9` now match Word's three pages (`layout/floats.test.ts`).
+- [x] **P2** Draw automatic titles for multi-series classic charts and keep long outside pie
+      labels inside the chart frame (`Chart_BorderLine_Style`, `outside_long_data_label`).
 - [x] **P2** Keep modern continuous sections with the same bottom margin on the physical
       page that owns their footnote area. The LibreOffice `tdf139336` corpus case keeps all
       ten notes and paginates on one page, as Word does (#492).
 - [ ] **P2** Pagination can leave an extra page when a manual break is followed by a new-page
       section boundary. A page-relative text box can open a page after a break even without
       trailing text; remaining floating anchor cases need more native comparisons (#504, #509).
+- [ ] **P1** Side-by-side floating tables with vertical merges lose their floating placement
+      in the fallback flow. The release-corpus case beginning `33a4668e7168` exports on 26 pages
+      with Times New Roman and Calibri supplied, compared with 13 pages in Word.
 - [x] **P2** Load Strict WordprocessingML in the shared Word loader used by the editor and PDF
       exporter. Strict namespace declarations, related SmartArt and universal page measurements
       load through the existing model; edited saves restore Strict namespace declarations (#517).
@@ -883,6 +903,12 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       compression (`w:characterSpacingControl`), `w:wordWrap`, justified CJK lines spread between
       characters, the font-dependent gap after Western text, and checks on a Word with East Asian
       editing languages enabled.
+- [x] **P2** Body paragraphs with a `linesAndChars` document grid now apply the East Asian
+      character-spacing adjustment and line pitch in Print Layout and PDF. The two lines and their
+      baselines match LibreOffice on `tdf107359-char-pitch.docx` (`layout/document-grid.test.ts`).
+- [ ] **P2** Document grids still need exact horizontal distribution, the line-only and
+      `snapToChars` modes, and table-cell compatibility settings. Native Word reference PDFs
+      for the character-grid fixture remain pending.
 - [x] **P1** Thai, Lao, Khmer and Myanmar text breaks between grapheme clusters as Word 16 does
       (never inside a cluster; U+200B always breaks) (`text/complex-breaks.ts`). Measured on an
       install without a Thai editing language; dictionary word breaking is not modelled.

@@ -143,6 +143,22 @@ export function writeSectionProperties(
 		child(d, parent, name, AFTER_PGBORDERS),
 	);
 	if (changed('pageNumbering')) writePageNumbering(doc, sectPr, section);
+	if (changed('documentGrid')) {
+		if (section.documentGrid) {
+			const grid = child(doc, sectPr, 'docGrid', ['printerSettings', 'sectPrChange']);
+			const { type, linePitchTwips, charSpace } = section.documentGrid;
+			for (const [name, value] of [
+				['type', type],
+				['linePitch', linePitchTwips],
+				['charSpace', charSpace],
+			] as const) {
+				if (value !== undefined) setW(grid, name, String(value));
+				else grid.removeAttributeNS(WORD_NS, name);
+			}
+		} else if (base?.documentGrid) {
+			for (const grid of children(sectPr, 'docGrid')) sectPr.removeChild(grid);
+		}
+	}
 }
 
 function writeColumns(doc: XmlDocument, sectPr: XmlElement, section: SectionProperties) {

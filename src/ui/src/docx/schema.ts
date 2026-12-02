@@ -176,6 +176,7 @@ export const schema = new Schema({
 				autoSpaceDE: { default: null },
 				autoSpaceDN: { default: null },
 				overflowPunct: { default: null },
+				snapToGrid: { default: null },
 				/** `w:framePr` drop cap: `{ style, lines }` on the frame paragraph holding the initial. */
 				dropCap: { default: null },
 				frame: { default: null },

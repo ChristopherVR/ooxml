@@ -225,6 +225,20 @@ describe('pictures in pagination', () => {
 		expect(page1Ids).toEqual(['chart']);
 	});
 
+	it('keeps a top-and-bottom float with its anchor when only its offset crosses the margin', () => {
+		const filler: LayoutParagraph = {
+			kind: 'paragraph',
+			id: 'filler',
+			runs: [{ text: Array(30).fill('x').join('\n') }],
+		};
+		const chart = anchoredIn('chart', { heightPx: 100, offsetYPx: 240, wrap: 'topAndBottom' });
+		const data = input([filler, chart]);
+		at(data.sections, 0).keepWrappingFloatsAboveBottomMargin = true;
+		const { pages } = layoutDocument(data, measurer);
+		expect(pages).toHaveLength(1);
+		expect(at(pages, 0).floats?.[0]).toMatchObject({ blockId: 'chart', yPx: 800 });
+	});
+
 	it('keeps an auto-fitted square-wrapped text box with its anchor near the bottom', () => {
 		const filler: LayoutParagraph = {
 			kind: 'paragraph',

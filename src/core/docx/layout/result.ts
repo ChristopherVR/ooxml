@@ -177,6 +177,24 @@ export interface LayoutCellGeometry {
 	alignmentHeightPx?: number;
 	/** Rows covered by a vertical merge that starts in this cell; its alignment spans them all. */
 	mergeRows?: number;
+	/** Rotated text uses this physical frame in cell coordinates. */
+	textFrame?: LayoutCellTextFrame;
+}
+
+export interface LayoutCellTextFrame {
+	xPx: number;
+	yPx: number;
+	widthPx: number;
+	heightPx: number;
+	rotation: 90 | 270;
+}
+
+/** Map horizontal flow coordinates into the cell's physical axes. */
+export function cellTextFrameTransform(
+	frame: LayoutCellTextFrame,
+): [number, number, number, number, number, number] {
+	const { xPx, yPx, widthPx, heightPx, rotation } = frame;
+	return rotation === 90 ? [0, 1, -1, 0, xPx + widthPx, yPx] : [0, -1, 1, 0, xPx, yPx + heightPx];
 }
 
 export interface LayoutTableRowBox {
@@ -244,6 +262,8 @@ export interface LayoutPageBox {
 	marginRightPx: number;
 	marginBottomPx: number;
 	marginLeftPx: number;
+	/** Minimum bottom inset to clear this physical page's footer, including the footer distance. */
+	footerInsetPx?: number;
 	columns: LayoutColumnBox[];
 	columnSeparator?: boolean;
 	/** Floating pictures on this page, in page coordinates (CSS pixels from the sheet's top-left). */

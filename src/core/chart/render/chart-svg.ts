@@ -11,6 +11,7 @@ import type { ChartViewModel } from './chart-view';
 import { chartAreaRect, chartTextAttributes, chartGradientPaint } from './chart-svg-appearance';
 import { chartLegendSvg } from './chart-svg-legend';
 import { chartRichTitleSvg } from './chart-svg-title-text';
+import { chartAxisTitlesSvg } from './chart-svg-axis-titles';
 import {
 	CHART_FONT_FAMILY,
 	chartTextWidth,
@@ -110,7 +111,10 @@ export function renderChartSvg(
 		else if (model.type === 'radar') out.push(radarSvg(model, area));
 		else if (model.type === 'treemap') out.push(treemapSvg(model, area));
 		else if (model.type === 'sunburst') out.push(sunburstSvg(model, area));
-		else out.push(cartesianSvg(model, area, { width: w, height: h }, options));
+		else {
+			const axes = chartAxisTitlesSvg(model, area, options);
+			out.push(cartesianSvg(model, axes.plot, { width: w, height: h }, options), axes.markup);
+		}
 	}
 	if (legend.foreground) out.push(legend.markup);
 	if (foregroundTitle) out.push(foregroundTitle);

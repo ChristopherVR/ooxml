@@ -3,7 +3,7 @@ import { applyLabelManualLayout } from '../manual-layout';
 import { nudgeOutsideLabels } from '../pie-label-collision';
 import { measure, draw, type Measured } from './chart-svg-labels';
 import { strokeAttributes } from './chart-svg-analysis';
-import { n } from './chart-svg-util';
+import { n, type Rect } from './chart-svg-util';
 import type { ChartSeriesView, ChartViewModel } from './chart-view';
 import type { ChartLabelView } from './chart-view-labels';
 const GAP = 3;
@@ -19,6 +19,18 @@ export interface SliceMark {
 	end: number;
 }
 
+function labelBand(area: Rect, mark: SliceMark, horizontal: boolean, positive: boolean): Rect {
+	const reach = mark.outer + GAP;
+	if (horizontal) {
+		const x = positive ? mark.cx + reach : area.x;
+		const right = positive ? area.x + area.w : mark.cx - reach;
+		return { ...area, x, w: right - x };
+	}
+	const y = positive ? mark.cy + reach : area.y;
+	const bottom = positive ? area.y + area.h : mark.cy - reach;
+	return { ...area, y, h: bottom - y };
+}
+
 /**
  * Labels of pie slices: `ctr`, `inEnd`, `outEnd` and `bestFit` (the default), the latter with
  * Office's placement (`placeBestFitLabel`). A doughnut ring only ever centres its labels.
@@ -26,6 +38,7 @@ export interface SliceMark {
 export function sliceLabels(
 	model: ChartViewModel,
 	marks: readonly SliceMark[],
+	area: Rect,
 	out: string[],
 ): void {
 	const items: {
@@ -35,11 +48,12 @@ export function sliceLabels(
 		x: number;
 		y: number;
 		outside: boolean;
+		bounds?: Rect;
 	}[] = [];
 	for (const mark of marks) {
 		const label = mark.series.labels?.[mark.index];
 		if (!label) continue;
-		const m = measure(model, label);
+		let m = measure(model, label);
 		const mid = (mark.start + mark.end) / 2;
 		const ux = Math.sin(mid);
 		const uy = -Math.cos(mid);
@@ -50,13 +64,41 @@ export function sliceLabels(
 		const position = label.position ?? (model.type === 'doughnut' ? 'ctr' : 'bestFit');
 		let x: number;
 		let y: number;
+		let bounds: Rect | undefined;
 		if (position === 'ctr') [x, y] = place(mark.inner + (mark.outer - mark.inner) / 2);
 		else if (position === 'inEnd') {
 			const extent = (Math.abs(ux) * m.w) / 2 + (Math.abs(uy) * m.h) / 2;
 			[x, y] = place(Math.max(0, mark.outer - GAP - extent));
 		} else if (position === 'outEnd') {
-			const extent = (Math.abs(ux) * m.w) / 2 + (Math.abs(uy) * m.h) / 2;
-			[x, y] = place(mark.outer + GAP + extent);
+			const outside = (box: Measured) =>
+				place(mark.outer + GAP + (Math.abs(ux) * box.w + Math.abs(uy) * box.h) / 2);
+			[x, y] = outside(m);
+			const overflows =
+				!label.layout &&
+				(x - m.w / 2 < area.x ||
+					x + m.w / 2 > area.x + area.w ||
+					y - m.h / 2 < area.y ||
+					y + m.h / 2 > area.y + area.h);
+			if (overflows) {
+				const horizontalFirst = Math.abs(ux) > Math.abs(uy);
+				for (const horizontal of [horizontalFirst, !horizontalFirst]) {
+					const band = labelBand(area, mark, horizontal, (horizontal ? ux : uy) > 0);
+					if (band.w <= GAP * 2 || band.h <= GAP * 2) continue;
+					const wrapped = measure(model, label, band.w - GAP * 2);
+					if (wrapped.h + GAP > band.h || wrapped.w > band.w) continue;
+					m = wrapped;
+					bounds = band;
+					break;
+				}
+				if (!bounds) {
+					const [edge] = place(mark.outer + GAP);
+					const room = ux < 0 ? edge - area.x : area.x + area.w - edge;
+					const limit = Math.min(area.w, Math.max(room, m.size * 4));
+					if (m.w > limit) m = measure(model, label, limit);
+					bounds = area;
+				}
+				[x, y] = outside(m);
+			}
 		} else {
 			// The placement works in the SVG angle convention (0 at 3 o'clock).
 			const placed = placeBestFitLabel(
@@ -80,6 +122,7 @@ export function sliceLabels(
 			x,
 			y,
 			outside: Math.hypot(x - mark.cx, y - mark.cy) > mark.outer,
+			...(bounds && { bounds }),
 		});
 	}
 	const first = marks[0];
@@ -95,16 +138,24 @@ export function sliceLabels(
 		first.cy + first.outer,
 	);
 	for (const [id, item] of items.entries()) {
-		const { mark, label, m } = item;
+		const { mark, label, m, bounds } = item;
 		const nudge = nudges.find((n) => n.id === id);
 		let point = { x: item.x + (nudge?.dx ?? 0), y: item.y + (nudge?.dy ?? 0) };
+		if (bounds) {
+			point.x = Math.max(bounds.x + m.w / 2, Math.min(point.x, bounds.x + bounds.w - m.w / 2));
+			point.y = Math.max(bounds.y + m.h / 2, Math.min(point.y, bounds.y + bounds.h - m.h / 2));
+		}
 		if (model.frameSize) point = applyLabelManualLayout(label.layout, model.frameSize, point);
 		const moved = point.x !== item.x || point.y !== item.y;
 		if (label.showLeaderLines !== false && (item.outside || moved)) {
 			const mid = (mark.start + mark.end) / 2;
+			const x1 = mark.cx + mark.outer * Math.sin(mid);
+			const y1 = mark.cy - mark.outer * Math.cos(mid);
+			const x2 = Math.max(point.x - m.w / 2, Math.min(x1, point.x + m.w / 2));
+			const y2 = Math.max(point.y - m.h / 2, Math.min(y1, point.y + m.h / 2));
 			const stroke = label.leaderLine ?? { color: '#94a3b8', width: 0.75 };
 			out.push(
-				`<line x1="${n(mark.cx + mark.outer * Math.sin(mid))}" y1="${n(mark.cy - mark.outer * Math.cos(mid))}" x2="${n(point.x)}" y2="${n(point.y)}" ${strokeAttributes(stroke)} data-chart-part="leaderLine"/>`,
+				`<line x1="${n(x1)}" y1="${n(y1)}" x2="${n(x2)}" y2="${n(y2)}" ${strokeAttributes(stroke)} data-chart-part="leaderLine"/>`,
 			);
 		}
 		const { layout: _layout, ...fixed } = label;

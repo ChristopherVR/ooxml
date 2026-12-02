@@ -166,6 +166,8 @@ function parseIndexedRunProperties(
 	}
 	const spacing = parseSignedTwips(getW(properties.get('spacing'), 'val'));
 	if (spacing !== undefined) result.characterSpacingTwips = spacing;
+	const snapToGrid = onOffElement(properties.get('snapToGrid'));
+	if (snapToGrid !== undefined) result.snapToGrid = snapToGrid;
 	const scaleElement = properties.get('w');
 	const scale = scaleElement ? parseTextScale(getW(scaleElement, 'val') ?? '100') : undefined;
 	if (scale !== undefined) result.textScalePercent = scale;

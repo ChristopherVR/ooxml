@@ -24,7 +24,7 @@ import { refreshComputedFields } from '../computed-fields';
 import { fieldName } from '../field-runs';
 import { fieldResultSpans } from '../field-result-spans';
 import { resolveRunFormatting } from '../run-formatting';
-import { twipsToPx } from './units';
+import { NO_TWIPS, twipsToPx } from './units';
 
 const DEFAULT_DISTANCE_PX = 48;
 
@@ -51,10 +51,15 @@ export function flowStory(
 		options,
 		storyTextBoxLayouts(doc, blocks, measurer, options, note),
 	).sections;
+	let storyBlocks = story?.blocks ?? [];
+	const first = storyBlocks[0];
+	// Automatic spacing does not offset the first paragraph from the header or footer distance.
+	if (first?.kind === 'paragraph' && first.spacingBeforeAuto)
+		storyBlocks = [{ ...first, spacingBeforeTwips: NO_TWIPS }, ...storyBlocks.slice(1)];
 	const input: LayoutDocumentInput = {
 		sections: [
 			{
-				blocks: story?.blocks ?? [],
+				blocks: storyBlocks,
 				page: {
 					widthPx,
 					heightPx: 1_000_000,

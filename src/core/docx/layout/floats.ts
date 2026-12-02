@@ -164,6 +164,24 @@ export function placeInFrames(
 	};
 }
 
+/** Word can reduce a top-and-bottom float's offset when the object still fits below its anchor. */
+export function placeBodyFloat(
+	float: LayoutFloat,
+	frames: FloatFrames,
+	keepWrappingFloatsAboveBottomMargin: boolean,
+): ReturnType<typeof placeInFrames> {
+	const position = placeInFrames(float, frames);
+	const limit = frames.bottomMargin.start - float.heightPx;
+	if (
+		keepWrappingFloatsAboveBottomMargin &&
+		float.wrap === 'topAndBottom' &&
+		isParagraphAnchoredV(float) &&
+		position.originYPx <= limit
+	)
+		position.yPx = Math.min(position.yPx, limit);
+	return position;
+}
+
 /**
  * A floating picture's top-left on the page (CSS pixels), from its horizontal and vertical frame,
  * alignment and offset. `paragraph` is the anchor paragraph's page-relative top and height.
@@ -219,7 +237,7 @@ export function floatExceedsBottomLimit(
 	if (!wrapsText(float) || !isParagraphAnchoredV(float)) return false;
 	const containsTable = float.textBoxLayout?.blocks.some((block) => block.kind === 'table');
 	const frames = pageFrames(page, column, paragraph, anchorPoint(lines, float.sourceOffset));
-	const { yPx } = placeInFrames(float, frames);
+	const { yPx } = placeBodyFloat(float, frames, keepWrappingFloatsAboveBottomMargin);
 	const limit = keepWrappingFloatsAboveBottomMargin
 		? page.heightPx - page.marginBottomPx
 		: page.heightPx;

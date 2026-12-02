@@ -24,3 +24,25 @@ exported the other six pagination fixtures with the page counts asserted here.
 comes from the revision pinned by the public Word corpus and is also under MPL 2.0. Word 16.0.20625
 and LibreOffice 26.8.3.1 both place the right-hand text on the three fixed-height rows by omitting
 automatic space above the first paragraph in those cells.
+
+[`tdf134676.docx`](https://github.com/LibreOffice/core/blob/8d2c7f9d472e7445b58f10df5fb1a365ebbb5573/sw/qa/extras/layout/data/tdf134676.docx)
+comes from the same revision under MPL 2.0. LibreOffice renders the long bottom-axis title in two
+lines, and the PDF test checks that the entire title stays selectable.
+
+[`tdf127118.docx`](https://github.com/LibreOffice/core/blob/8d2c7f9d472e7445b58f10df5fb1a365ebbb5573/sw/qa/extras/layout/data/tdf127118.docx)
+comes from the same revision under MPL 2.0. Word and LibreOffice export it on two pages. The PDF
+test follows Word's placement of bottom-to-top text on the first page and the third row on the second.
+
+[`shape-anchored-in-follow.docx`](https://github.com/LibreOffice/core/blob/8d2c7f9d472e7445b58f10df5fb1a365ebbb5573/sw/qa/extras/layout/data/shape-anchored-in-follow.docx)
+comes from the same MPL 2.0 revision. The fixture checks footer clearance in continued columns and
+that the VML rectangle stays with the text on page two. The final landscape section has a different
+first page and no first-page stories to inherit, so the ooxml export keeps that page blank.
+
+[`Chart_BorderLine_Style.docx`](https://github.com/LibreOffice/core/blob/8d2c7f9d472e7445b58f10df5fb1a365ebbb5573/sw/qa/extras/ooxmlexport/data/Chart_BorderLine_Style.docx)
+and [`outside_long_data_label.docx`](https://github.com/LibreOffice/core/blob/8d2c7f9d472e7445b58f10df5fb1a365ebbb5573/sw/qa/extras/layout/data/outside_long_data_label.docx)
+come from the same MPL 2.0 revision. They cover a multi-series automatic chart title and line
+wrapping of a long outside pie label.
+
+[`tdf107359-char-pitch.docx`](https://github.com/LibreOffice/core/blob/8d2c7f9d472e7445b58f10df5fb1a365ebbb5573/sw/qa/extras/ooxmlexport/data/tdf107359-char-pitch.docx)
+comes from the same MPL 2.0 revision. Its body flows onto two lines with the saved character
+spacing adjustment and an 18 pt line pitch in LibreOffice.

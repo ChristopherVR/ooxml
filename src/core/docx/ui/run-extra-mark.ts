@@ -29,6 +29,7 @@ export const extraRunFields = [
 	'underlineStyle',
 	'underlineColor',
 	'characterSpacingTwips',
+	'snapToGrid',
 	'textScalePercent',
 	'ligatures',
 	'kerningHalfPoints',

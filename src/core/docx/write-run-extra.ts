@@ -43,6 +43,7 @@ export function setExtendedRunProperties(
 	if (changed('caps')) setToggle(doc, props, 'caps', run.caps);
 	if (changed('smallCaps')) setToggle(doc, props, 'smallCaps', run.smallCaps);
 	if (changed('doubleStrike')) setToggle(doc, props, 'dstrike', run.doubleStrike);
+	if (changed('snapToGrid')) setToggle(doc, props, 'snapToGrid', run.snapToGrid);
 	if (changed('vanish')) setToggle(doc, props, 'vanish', run.vanish);
 	for (const [key, local] of [
 		['textScalePercent', 'w'],

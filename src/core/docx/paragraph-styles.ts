@@ -54,6 +54,7 @@ export const EAST_ASIAN_TYPOGRAPHY_KEYS = [
 	'autoSpaceDE',
 	'autoSpaceDN',
 	'overflowPunct',
+	'snapToGrid',
 ] as const;
 
 /** `w:outlineLvl` as a 1-9 level (0 for body text, `w:val="9"`); undefined when absent or invalid. */

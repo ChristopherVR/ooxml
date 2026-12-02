@@ -49,6 +49,8 @@ python scripts/docx-corpus/compare.py <cache>/libreoffice-references <output> <w
 
 The comparison requires the LibreOffice sidecar and can use its own `--baseline`. To compare the same candidates with Word, use `-Manifest` on `record-word.ps1`, then use `compare.py` with the same `--manifest`, the Word reference directory and `--require-reference-metadata`. Omit `--documents` to reuse the candidate PDFs from the preceding run. Compare the reports per document to spot differences between the native renderers as well as gaps in ooxml. Keep font sets and versions stable when using these reports as regression baselines.
 
+The headless candidate uses the final revision view. Native exports can show saved tracked deletions, which changes the extracted lines in fixtures such as `forum-mso-en-13192-min.docx`. Compare the same review view before treating those line differences as lost content.
+
 ## Check the browser viewer
 
 From the repository root, build the core and UI packages and install Playwright Chromium.

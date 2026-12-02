@@ -27,6 +27,7 @@ export interface LayoutRun {
 	ligatures?: import('../ligatures').Ligatures;
 	smallCaps?: boolean;
 	characterSpacingPx?: number;
+	snapToGrid?: false;
 	kerningThresholdPt?: number;
 	/** Positive raises the baseline, negative lowers it. */
 	positionPx?: number;
@@ -116,6 +117,8 @@ export interface LayoutObject {
 	groupTextBoxes?: import('./shape-paint').GroupTextBoxPaint[];
 	/** Native note separator rule, drawn without loading a media part. */
 	noteSeparator?: 'separator' | 'continuationSeparator';
+	/** A legacy checkbox drawn at its authored size. Shading is for the screen view only. */
+	formCheckbox?: true;
 	/**
 	 * A horizontal line (`v:rect` with `o:hr`): `heightPx` of this object is the line's room, the
 	 * rule is `rule.heightPx` thick, `fraction` of the column wide (the layout sets `widthPx`).
@@ -237,8 +240,14 @@ export interface LayoutParagraph {
 	direction?: 'ltr' | 'rtl';
 	spacingBeforeTwips?: Twips;
 	spacingAfterTwips?: Twips;
+	/** Computed HTML automatic spacing can be suppressed at turned cell edges. */
+	spacingBeforeAuto?: true;
+	spacingAfterAuto?: true;
 	lineSpacingTwips?: SignedTwips;
 	lineSpacingRule?: LineSpacingRule;
+	snapToGrid?: false;
+	/** Body paragraph line pitch from the section's document grid. */
+	gridLinePitchPx?: number;
 	indentLeftTwips?: SignedTwips;
 	indentRightTwips?: SignedTwips;
 	indentStartTwips?: SignedTwips;
@@ -310,6 +319,8 @@ export interface LayoutCellPadding {
 
 export interface LayoutTableCell {
 	paragraphs: LayoutParagraph[];
+	/** Quarter turn of this table cell's text in page coordinates. */
+	textRotation?: 90 | 270;
 	/** Source merge provenance, retained for bounded paragraph-keeping admission. */
 	gridSpan?: number;
 	verticalMerge?: 'restart' | 'continue';
@@ -469,7 +480,7 @@ export interface LayoutDocumentInput {
 
 export type StoryMargins = (
 	pages: import('./result').LayoutPageBox[],
-) => Pick<LayoutPageGeometry, 'marginTopPx' | 'marginBottomPx'>;
+) => Pick<LayoutPageGeometry, 'marginTopPx' | 'marginBottomPx'> & { footerInsetPx?: number };
 
 export type StoryExclusions = (
 	pages: import('./result').LayoutPageBox[],

@@ -10,6 +10,7 @@ import { TableFootnotes } from './table-footnotes';
 import type { ReferenceFootnotes } from './reference-footnotes';
 import type { PageCursor } from './page-cursor';
 import { MergedRowPlan } from './table-merged-rows';
+import { deferRotatedCellText, layOutRotatedCellText } from './table-rotated-text';
 import { splitRowAtHeight, type RowLayout } from './table-layout';
 import { resolveTableAutofit } from './table-autofit';
 import { placeFloatingTable } from './flow-floating-table';
@@ -128,7 +129,7 @@ export function placeTable(
 		sourceRow = row,
 	) =>
 		layoutBorderedRow(
-			row,
+			deferRotatedCellText(row, sourceRow),
 			activeBorders ? (table.widthPx ?? width) : width,
 			m,
 			n,
@@ -148,13 +149,18 @@ export function placeTable(
 		if (groupHeight(group) > cursor.remainingHeightPx() + 1e-6) cursor.newColumn();
 	}
 	const fragmentBorders = new TableFragmentBorders();
+	const rotatedSources = new WeakMap<LayoutTableRowBox, LayoutTableRow>();
 	let fragmentRows: LayoutTableRowBox[] = [];
 	let fragmentHeight = 0;
 	const footnotes = resolveFootnotes
 		? new TableFootnotes(cursor, table, () => fragmentHeight, resolveFootnotes)
 		: undefined;
 
-	const toRowBox = (layout: RowLayout, repeated: boolean): LayoutTableRowBox => {
+	const toRowBox = (
+		layout: RowLayout,
+		repeated: boolean,
+		source?: LayoutTableRow,
+	): LayoutTableRowBox => {
 		fragmentHeight += fragmentBorders.remove(fragmentRows.at(-1));
 		footnotes?.add(layout, repeated);
 		const box: LayoutTableRowBox = {
@@ -165,6 +171,7 @@ export function placeTable(
 			geometry: layout.geometry,
 			...(layout.cellTables ? { cellTables: layout.cellTables } : {}),
 		};
+		if (source?.cells.some((cell) => cell.textRotation)) rotatedSources.set(box, source);
 		fragmentHeight += layout.heightPx;
 		fragmentBorders.record(layout.borderBottomPx);
 		return box;
@@ -173,6 +180,7 @@ export function placeTable(
 	function flushFragment() {
 		fragmentHeight += fragmentBorders.restore(fragmentRows.at(-1));
 		alignMergedCells(fragmentRows);
+		layOutRotatedCellText(fragmentRows, rotatedSources, measurer, note);
 		if (!fragmentRows.length) {
 			footnotes?.holdFragment();
 			return;
@@ -225,7 +233,8 @@ export function placeTable(
 			repeatedGroupMinimum.set(width, reserved + minimum);
 			if (reserved + minimum > cursor.columnHeightPx + 1e-6) return;
 		}
-		for (const header of headers) fragmentRows.push(toRowBox(header, true));
+		for (const [index, header] of headers.entries())
+			fragmentRows.push(toRowBox(header, true, headerRows[index]));
 	}
 
 	const continuedRow = (row: LayoutTableRow): LayoutTableRow =>
@@ -244,6 +253,11 @@ export function placeTable(
 		oversizedFloatingKeep: boolean,
 	) {
 		const canSplitOversized = oversizedCantSplitRow !== 'clip' && !isHeader;
+		let firstFragment = true;
+		const putRow = (layout: RowLayout) => {
+			fragmentRows.push(toRowBox(layout, false, firstFragment ? row : undefined));
+			firstFragment = false;
+		};
 		let remainingRow: RowLayout | null = initial;
 		while (remainingRow) {
 			fragmentHeight += fragmentBorders.remove(fragmentRows.at(-1));
@@ -297,7 +311,7 @@ export function placeTable(
 				const selected = footnotes.choose(remainingRow, cantSplit);
 				if (selected) {
 					if (selected.layout === remainingRow) {
-						fragmentRows.push(toRowBox(remainingRow, false));
+						putRow(remainingRow);
 						remainingRow = null;
 						continue;
 					}
@@ -309,7 +323,7 @@ export function placeTable(
 							? new Map([...selected.paragraphCuts].map(([id, cut]) => [id, cut + 1e-6]))
 							: undefined,
 					);
-					fragmentRows.push(toRowBox(before, false));
+					putRow(before);
 					const previousWidth = cursor.columnWidthPx;
 					startNewFragment();
 					// Independent inner stories resume at different tokens; source reflow restores each
@@ -343,7 +357,7 @@ export function placeTable(
 				cut = keepNext.cut(remainingRow, remaining, nextHeight, fresh || oversizedFloatingKeep);
 			}
 			if (remainingRow.heightPx <= remaining && cut >= remainingRow.heightPx) {
-				fragmentRows.push(toRowBox(remainingRow, false));
+				putRow(remainingRow);
 				remainingRow = null;
 				continue;
 			}
@@ -372,7 +386,7 @@ export function placeTable(
 					}
 					note('A table row marked "keep row together" is taller than an empty page/column.');
 				}
-				fragmentRows.push(toRowBox(remainingRow, false));
+				putRow(remainingRow);
 				remainingRow = null;
 				continue;
 			}
@@ -414,13 +428,13 @@ export function placeTable(
 				note(
 					'A table row cannot fit a line in an empty page/column and was placed without splitting.',
 				);
-				fragmentRows.push(toRowBox(remainingRow, false));
+				putRow(remainingRow);
 				remainingRow = null;
 				continue;
 			}
 			const previousWidth = cursor.columnWidthPx;
 			const placedPart = before.cells.some((cell) => cell.length);
-			if (placedPart) fragmentRows.push(toRowBox(before, false));
+			if (placedPart) putRow(before);
 			startNewFragment();
 			// A row that moves whole to the next page is that row again, not a continuation: it keeps
 			// its minimum height and the space before its first paragraphs (#407).

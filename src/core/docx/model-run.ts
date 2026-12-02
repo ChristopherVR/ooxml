@@ -175,6 +175,8 @@ export interface TextRun {
 	underlineColor?: string;
 	/** `w:spacing/@w:val` character spacing, in twips (positive expands, negative condenses). */
 	characterSpacingTwips?: SignedTwips;
+	/** `w:snapToGrid`: characters follow the section's pitch when enabled. */
+	snapToGrid?: boolean;
 	/** `w:w` horizontal text scaling, in whole percent; 100 explicitly cancels inherited scaling. */
 	textScalePercent?: number;
 	/** Office 2010 OpenType ligature selection; undefined inherits. */

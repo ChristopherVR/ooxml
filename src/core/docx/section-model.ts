@@ -1,7 +1,12 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Sections, headers/footers and footnotes/endnotes.
 import type { Block } from './model';
-import type { StNumberFormat, StSectionMark, StVerticalJc } from './generated/wml-simple-types';
+import type {
+	StDocGrid,
+	StNumberFormat,
+	StSectionMark,
+	StVerticalJc,
+} from './generated/wml-simple-types';
 import type { TableBorderSide } from './table-model';
 import type { SignedTwips, Twips } from './units';
 
@@ -17,6 +22,13 @@ export interface PageBorders {
 	offsetFrom?: 'page' | 'text';
 	display?: 'allPages' | 'firstPage' | 'notFirstPage';
 	zOrder?: 'front' | 'back';
+}
+
+/** The section's `w:docGrid`, with character pitch stored as a signed 1/4096 pt adjustment. */
+export interface SectionDocumentGrid {
+	type?: StDocGrid;
+	linePitchTwips?: Twips;
+	charSpace?: number;
 }
 /** Header/footer content, parsed with the same paragraph/table parser as the body. */
 export interface HeaderFooterContent {
@@ -98,6 +110,7 @@ export interface SectionProperties {
 	lineNumberSettings?: LineNumberSettings;
 	/** `w:pgBorders`: the section's page border lines. */
 	pageBorders?: PageBorders;
+	documentGrid?: SectionDocumentGrid;
 	headers?: HeaderFooterSlots;
 	footers?: HeaderFooterSlots;
 	/** `w:sectPr/w:sectPrChange`: a tracked section-property change. */

@@ -5,8 +5,9 @@ import { computeLogValueRange, withAxisBounds } from '../axis-range';
 import { generateAxisTicks, generateMinorAxisTicks } from '../axis-ticks';
 import type { ChartAxisOptions, ChartAxisRange } from '../axis-range-types';
 import type { AxisScale } from './chart-scale';
-import type { ChartSummary } from './summary';
+import type { ChartSummary, ChartThemePalette } from './summary';
 import type { ChartViewModel } from './chart-view';
+import { chartAxisTitleText } from './chart-title-text';
 
 export interface ChartAxisPaint {
 	color?: string;
@@ -15,6 +16,7 @@ export interface ChartAxisPaint {
 }
 export interface ChartAxisView {
 	source: ChartAxis;
+	title?: NonNullable<ReturnType<typeof chartAxisTitleText>>;
 	range: ChartAxisRange;
 	minorTicks: number[];
 	line: ChartAxisPaint;
@@ -53,6 +55,7 @@ function options(axis: ChartAxis): ChartAxisOptions {
 export function applyChartAxes(
 	model: ChartViewModel,
 	chart: ChartSummary,
+	theme: ChartThemePalette,
 	color: (value: DrawingColor | undefined) => string | undefined,
 ): void {
 	if (!chart.axes?.length) return;
@@ -98,8 +101,10 @@ export function applyChartAxes(
 			scale.max = range.max;
 			scale.ticks = generateAxisTicks(range, opts, 5);
 		}
+		const title = chartAxisTitleText(axis.title, chart, theme);
 		return {
 			source: axis,
+			...(title ? { title } : {}),
 			range,
 			minorTicks: generateMinorAxisTicks(range, opts),
 			line: paint(axis.spPr),

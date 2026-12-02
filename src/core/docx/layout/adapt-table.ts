@@ -286,6 +286,8 @@ export function adaptTable(
 				};
 				return {
 					paragraphs: cell.paragraphs.map(adaptCellParagraph),
+					...(cell.textDirection === 'btLr' ? { textRotation: 270 as const } : {}),
+					...(cell.textDirection === 'tbRl' ? { textRotation: 90 as const } : {}),
 					...(cell.gridSpan !== undefined ? { gridSpan: cell.gridSpan } : {}),
 					...(cell.verticalMerge ? { verticalMerge: cell.verticalMerge } : {}),
 					...(rowSpan > 1 ? { rowSpan } : {}),

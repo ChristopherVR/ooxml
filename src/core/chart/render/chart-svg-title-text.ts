@@ -22,17 +22,22 @@ function spacing(
 
 /** Paint title runs with shared horizontal flow and optional host font metrics. */
 export function chartRichTitleSvg(
-	model: ChartViewModel,
+	model: Pick<
+		ChartViewModel,
+		'title' | 'titleText' | 'titleLayout' | 'titleOverlay' | 'appearance'
+	>,
 	width: number,
 	options: ChartSvgOptions = {},
 	frameHeight = 400,
+	part: 'title' | 'axisTitle' = 'title',
 ): { markup: string; height: number } | undefined {
 	if (!model.title) return undefined;
-	const base = chartTextAttributes(model, 'title', 14);
+	const base = chartTextAttributes(model, part, part === 'axisTitle' ? 12 : 14);
 	// Native automatic title boxes use 80% of chart width, with 8 CSS pixels of inner padding.
 	// Manual text boxes and platform-specific font layout still need separate comparisons.
 	const capacity = Math.max(1, width * 0.8 - 8);
 	if (
+		part === 'title' &&
 		!model.titleText &&
 		!hasManualLayoutFields(model.titleLayout) &&
 		!model.titleOverlay &&
@@ -42,7 +47,7 @@ export function chartRichTitleSvg(
 		return undefined;
 	const paragraphs = model.titleText?.paragraphs ?? [
 		{
-			runs: [{ text: model.title, appearance: model.appearance?.title ?? {} }],
+			runs: [{ text: model.title, appearance: model.appearance?.[part] ?? {} }],
 		},
 	];
 	const hardLines: ChartTitleText['paragraphs'] = [];
@@ -70,11 +75,7 @@ export function chartRichTitleSvg(
 			(content, run) =>
 				chartTextWidth(
 					content,
-					chartTextAttributes(
-						{ ...model, appearance: { title: run.appearance } },
-						'title',
-						base.size,
-					),
+					chartTextAttributes({ appearance: { [part]: run.appearance } }, part, base.size),
 					options,
 				),
 			{ breakWords: true },
@@ -90,11 +91,7 @@ export function chartRichTitleSvg(
 	const metrics = lines.map((line) => {
 		const runs = line.runs.map((run) => ({
 			...run,
-			attrs: chartTextAttributes(
-				{ ...model, appearance: { title: run.appearance } },
-				'title',
-				base.size,
-			),
+			attrs: chartTextAttributes({ appearance: { [part]: run.appearance } }, part, base.size),
 		}));
 		return {
 			...line,
@@ -166,7 +163,7 @@ export function chartRichTitleSvg(
 		`${spans.join('')}</text>`,
 	);
 	const markup =
-		chartAreaRect(model, 'title', {
+		chartAreaRect(model, part, {
 			x: (width - boxWidth) / 2,
 			y: 4,
 			w: Math.max(0, boxWidth),

@@ -205,11 +205,23 @@ export class PageCursor {
 			? Math.min(height, this.balance.heightPx)
 			: height;
 	}
+	/** Only physical column bottoms permit space below the final baseline to run past the limit. */
+	get allowsLineSpacingOverhang(): boolean {
+		return (
+			this.balance?.pageIndex !== this.page.index ||
+			this.balance.heightPx >= this.physicalColumnHeightPx
+		);
+	}
 	get physicalColumnHeightPx(): number {
+		const nominalBottom = this.geometry.marginBottomPx;
+		// A continuous band shares the footer on this physical page. Its own margin can
+		// exceed the footer inset or explicitly allow overlap with a negative margin.
 		const bottom =
 			this.page.sectionIndex === this.sectionIndex
 				? this.page.marginBottomPx
-				: this.geometry.marginBottomPx;
+				: nominalBottom < 0
+					? -nominalBottom
+					: Math.max(nominalBottom, this.page.footerInsetPx ?? 0);
 		const pageHeight = this.page.heightPx - this.page.marginTopPx - bottom;
 		const own = this.columns.widths?.[this.columnIndex]?.heightPx;
 		return Math.max(

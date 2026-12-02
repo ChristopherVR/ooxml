@@ -39,16 +39,21 @@ function layoutRuns(model: Partial<DocumentModel>) {
 		warnings: [],
 		...model,
 	});
-	return (input.sections[0]!.blocks[0] as LayoutParagraph).runs.filter((run) => run.text);
+	return (input.sections[0]!.blocks[0] as LayoutParagraph).runs.filter(
+		(run) => run.text || run.object,
+	);
 }
 
 describe('legacy form fields in Print Layout', () => {
 	it('draws check boxes and drop-downs from their data and shades every form field', () => {
-		expect(layoutRuns({}).map(({ text, background }) => ({ text, background }))).toEqual([
-			{ text: '☒', background: '#d9d9d9' },
-			{ text: 'New', background: '#d9d9d9' },
-			{ text: 'Ada', background: '#d9d9d9' },
-		]);
+		const [box, entries, result] = layoutRuns({});
+		expect(box).toMatchObject({
+			text: '',
+			background: '#d9d9d9',
+			object: { formCheckbox: true, altText: '☒' },
+		});
+		expect(entries).toMatchObject({ text: 'New', background: '#d9d9d9' });
+		expect(result).toMatchObject({ text: 'Ada', background: '#d9d9d9' });
 	});
 
 	it('leaves form fields unshaded when the document turns shading off', () => {

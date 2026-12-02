@@ -19,6 +19,18 @@ const render = (source: string) =>
 	renderChartSpaceSvg(parseChartSpace(source).chartSpace, { width: 480, height: 300 });
 
 describe('shared native chart axes', () => {
+	it('draws authored category and value titles with their axis positions and text styles', () => {
+		const title = (text: string) =>
+			`<c:title><c:tx><c:rich><a:bodyPr/><a:p><a:r><a:rPr sz="900"/><a:t>${text}</a:t></a:r></a:p></c:rich></c:tx></c:title>`;
+		const svg = render(xml(title('Duration'), title('Distance &amp; time')));
+		expect(svg).toMatch(
+			/data-chart-axis-title="b"[^>]*>.*font-size="12"[^>]*>Distance &amp; time</u,
+		);
+		expect(svg).toMatch(/data-chart-axis-title="l"[^>]*rotate\(-90\)[^>]*>.*>Duration</u);
+		const hidden = render(xml('<c:delete val="1"/>' + title('Hidden value axis')));
+		expect(hidden).not.toContain('Hidden value axis');
+	});
+
 	it('draws only the gridlines declared on the axis, including native line styling', () => {
 		const plain = render(xml());
 		const styled = render(

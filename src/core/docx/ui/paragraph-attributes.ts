@@ -103,6 +103,7 @@ export function paragraphAttrs(paragraph: Paragraph): Attrs {
 		autoSpaceDE: paragraph.autoSpaceDE ?? null,
 		autoSpaceDN: paragraph.autoSpaceDN ?? null,
 		overflowPunct: paragraph.overflowPunct ?? null,
+		snapToGrid: paragraph.snapToGrid ?? null,
 		dropCap: paragraph.dropCap ?? null,
 		frame: paragraph.frame ?? null,
 		borders: paragraph.borders ?? null,

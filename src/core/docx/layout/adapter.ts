@@ -1,4 +1,5 @@
 import { withAutoTextColor } from './auto-text-color';
+import { applyDocumentGrid } from './document-grid';
 import { themeLatinFont } from '../default-theme';
 import { scriptLayoutRuns } from './script-fonts';
 import type {
@@ -49,6 +50,7 @@ import {
 import { isLiteralSoftHyphen } from '../literal-soft-hyphens';
 import { allCapsText, smallCapsText } from '../caps-display';
 import { formFieldDisplayText } from '../form-fields';
+import { formCheckboxObject } from './form-checkbox';
 import { runsWithGlyphFallback } from './glyph-fallback';
 import { automaticTextColor } from '../../color/contrast';
 import { wordHighlightColors } from '../highlight';
@@ -507,6 +509,9 @@ export function adaptDocumentModel(
 				: undefined;
 		// A legacy check box or drop-down draws its value on its begin marker; Word shades form fields.
 		const formText = formFieldDisplayText(run);
+		const checkbox = !formatting.vanish
+			? formCheckboxObject(run, size ?? DEFAULT_FONT_SIZE_PT)
+			: undefined;
 		const shaded =
 			model.formFieldShading !== false && (formText !== undefined || name === 'FORMTEXT');
 		const highlight = formatting.highlight;
@@ -544,6 +549,7 @@ export function adaptDocumentModel(
 		const rule = image?.horizontalRule;
 		const object =
 			equation ??
+			checkbox ??
 			(rule
 				? {
 						partName: '',
@@ -599,7 +605,7 @@ export function adaptDocumentModel(
 			sourceLength: reviewSourceLength(run),
 			// Hidden text (`w:vanish`) takes no space when printed, as in Word by default.
 			text:
-				image || formatting.vanish
+				image || checkbox || formatting.vanish
 					? ''
 					: formatting.caps
 						? allCapsText(text, formatting.language)
@@ -625,6 +631,7 @@ export function adaptDocumentModel(
 		if (background !== undefined) adapted.background = background;
 		if (formatting.characterSpacingTwips !== undefined)
 			adapted.characterSpacingPx = formatting.characterSpacingTwips / 15;
+		if (formatting.snapToGrid === false) adapted.snapToGrid = false;
 		adapted.kerningThresholdPt = (formatting.kerningHalfPoints ?? 0) / 2;
 		if (formatting.positionHalfPoints !== undefined)
 			adapted.positionPx = (formatting.positionHalfPoints * 2) / 3;
@@ -862,6 +869,8 @@ export function adaptDocumentModel(
 				hangingTwips: ownFirstLine ? indents.hangingTwips : label?.hangingTwips,
 				styleId: contextualStyleId(paragraph, catalog),
 			}),
+			...(!addParagraphSpacing && resolved.spacingBeforeAuto ? { spacingBeforeAuto: true } : {}),
+			...(!addParagraphSpacing && resolved.spacingAfterAuto ? { spacingAfterAuto: true } : {}),
 			...(resolved.pageBreakBefore ? { pageBreakBefore: true } : {}),
 			...(resolved.keepNext ? { keepNext: true } : {}),
 			...(resolved.keepLines ? { keepLines: true } : {}),
@@ -871,6 +880,7 @@ export function adaptDocumentModel(
 			...(resolved.autoSpaceDE === false ? { autoSpaceDE: false as const } : {}),
 			...(resolved.autoSpaceDN === false ? { autoSpaceDN: false as const } : {}),
 			...(resolved.overflowPunct === false ? { overflowPunct: false as const } : {}),
+			...(resolved.snapToGrid === false ? { snapToGrid: false as const } : {}),
 			...(model.kinsoku ? { kinsokuSettings: model.kinsoku } : {}),
 			...(model.autoHyphenation && !resolved.suppressAutoHyphens
 				? {
@@ -1129,11 +1139,12 @@ export function adaptDocumentModel(
 			...(section.verticalAlign ? { verticalAlign: section.verticalAlign } : {}),
 			// Empty text break markers share the preceding line. The mandatory
 			// paragraph after a table has its own line, after balancing the table.
-			blocks: slice.flatMap((block, offset) => {
-				if (folded.has(block)) return [];
+			blocks: slice.flatMap((sourceBlock, offset) => {
+				if (folded.has(sourceBlock)) return [];
+				const block = applyDocumentGrid(sourceBlock, section.documentGrid);
 				if (
 					block.kind === 'paragraph' &&
-					block === terminalParagraph &&
+					sourceBlock === terminalParagraph &&
 					terminalColumnBreak !== -1
 				) {
 					const runs = [...block.runs];

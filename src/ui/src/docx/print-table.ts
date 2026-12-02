@@ -1,5 +1,5 @@
 import { measuredBorderWidth } from './print-border-width';
-import { cellVerticalOffset } from 'ooxml-core/docx/layout';
+import { cellTextFrameTransform, cellVerticalOffset } from 'ooxml-core/docx/layout';
 import type {
 	LayoutBorder,
 	LayoutCellGeometry,
@@ -93,6 +93,22 @@ export function renderTable(
 				right: `${geometry.paddingRightPx - (geometry.borderInsetsReserved && cellIndex === row.cells.length - 1 ? measuredBorderWidth(cssBorder(borders?.right), borders?.right?.widthPx ?? 0) : 0)}px`,
 				top: `${offset - (geometry.borderInsetsReserved ? measuredBorderWidth(cssBorder(borders?.top), borders?.top?.widthPx ?? 0) : 0)}px`,
 			});
+			const textFrame = geometry.textFrame;
+			if (textFrame) {
+				cell.style.overflow = 'visible';
+				rowEl.style.zIndex = '1';
+				Object.assign(content.style, {
+					left: `${-measuredBorderWidth(cssBorder(borders?.left), borders?.left?.widthPx ?? 0)}px`,
+					top: `${-measuredBorderWidth(cssBorder(borders?.top), borders?.top?.widthPx ?? 0)}px`,
+					right: 'auto',
+					bottom: 'auto',
+					width: `${textFrame.heightPx}px`,
+					height: `${textFrame.widthPx}px`,
+					overflow: 'hidden',
+					transformOrigin: '0 0',
+					transform: `matrix(${cellTextFrameTransform(textFrame).join(',')})`,
+				});
+			}
 			const nestedTables = row.cellTables?.[cellIndex] ?? [];
 			if (nestedTables.length) {
 				const layer = document.createElement('div');
@@ -137,7 +153,7 @@ export function renderTable(
 				frameLayers.push(layer);
 			}
 			for (const paragraph of paragraphs) {
-				const element = renderParagraph(paragraph, contentX);
+				const element = renderParagraph(paragraph, textFrame ? 0 : contentX);
 				if (element) content.append(element);
 			}
 			cell.append(content);

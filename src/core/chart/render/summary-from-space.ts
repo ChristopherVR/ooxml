@@ -3,6 +3,7 @@
 // colours. Lifted from the spreadsheet chart reader so every format maps a chart part one way.
 import { summaryMarkers } from './chart-view-markers';
 import { chartSourceValues } from '../data-cache';
+import { resolveAutoTitleText } from '../auto-title';
 import type { ChartGroupKind, ChartSpace } from '../model';
 import type { ChartDataLabels, ChartShapeProperties, ChartSpaceSeries } from '../model-series';
 import type { ChartStyleDefinition } from '../style-definition';
@@ -272,9 +273,16 @@ export function chartSummaryFromSpace(
 		}
 	}
 	if (chartSpace.title && chartSpace.autoTitleDeleted !== true) {
-		const title = chartSpace.title.text;
+		const title =
+			chartSpace.title.text ??
+			resolveAutoTitleText({
+				chartType,
+				hasTitle: true,
+				seriesNames: [...series, ...combined.flatMap((group) => group.series)].map(
+					(item) => item.name ?? '',
+				),
+			});
 		if (title !== undefined) summary.title = title;
-		else if (series.length === 1 && series[0]?.name) summary.title = series[0].name;
 	}
 	const legendPos = chartSpace.legend?.position;
 	if (legendPos && ['r', 'l', 't', 'b', 'tr'].includes(legendPos))

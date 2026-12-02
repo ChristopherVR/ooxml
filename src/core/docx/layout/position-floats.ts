@@ -1,5 +1,12 @@
 import { cellParagraphs } from './table-cell-layout';
-import { anchorPoint, floatBox, isParagraphAnchoredV, pageFrames, placeInFrames } from './floats';
+import {
+	anchorPoint,
+	floatBox,
+	isParagraphAnchoredV,
+	pageFrames,
+	placeBodyFloat,
+	placeInFrames,
+} from './floats';
 import { wrapsText } from './wrap';
 import type { LayoutDocumentInput, LayoutFloat, LayoutParagraph } from './input';
 import {
@@ -119,7 +126,11 @@ export function positionFloats(
 	for (const page of pages) {
 		const boxes: LayoutFloatBox[] = [];
 		const originYPx = storyTopPx ?? page.marginTopPx;
-		for (const column of page.columns)
+		for (const column of page.columns) {
+			const keepWrappingFloatsAboveBottomMargin =
+				storyTopPx === undefined &&
+				input.sections[column.sectionIndex ?? page.sectionIndex]
+					?.keepWrappingFloatsAboveBottomMargin === true;
 			for (const block of column.blocks) {
 				if (block.kind === 'table') {
 					tableFloats(page, originYPx, column, block, floatsById, placed, boxes);
@@ -146,7 +157,7 @@ export function positionFloats(
 						paragraph,
 						anchorPoint(block.lines, float.sourceOffset),
 					);
-					const placedAt = placeInFrames(float, frames);
+					const placedAt = placeBodyFloat(float, frames, keepWrappingFloatsAboveBottomMargin);
 					// An autofitted box kept with its anchor can move up to the paper edge
 					// when it would otherwise cut off its last lines.
 					if (
@@ -162,6 +173,7 @@ export function positionFloats(
 					boxes.push(floatBox(block.blockId, float, float.index ?? position, placedAt));
 				}
 			}
+		}
 		if (boxes.length)
 			page.floats = boxes.sort((a, b) => (a.relativeHeight ?? 0) - (b.relativeHeight ?? 0));
 	}

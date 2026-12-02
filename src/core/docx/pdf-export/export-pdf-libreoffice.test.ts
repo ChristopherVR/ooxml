@@ -22,6 +22,67 @@ const linesOf = (page: PdfPageContent) => pageLines(page.index, page.spans).line
 const compact = (text: string) => text.replace(/\s+/gu, '');
 
 describe('Word PDF export with LibreOffice regression fixtures', () => {
+	it('keeps split-column body text above the physical footer (shape-anchored-in-follow)', async () => {
+		const { pdf } = await exportFixture('shape-anchored-in-follow');
+		expect(pdf.pageCount).toBe(3);
+		const first = await pdf.page(0);
+		const body = first.spans.filter((span) => !span.artifact && span.text.trim());
+		const footer = first.spans.filter((span) => span.artifact && span.y > first.height / 2);
+		expect(footer.length).toBeGreaterThan(0);
+		expect(Math.max(...body.map((span) => span.y))).toBeLessThan(
+			Math.min(...footer.map((span) => span.y)),
+		);
+		expect(linesOf(await pdf.page(1)).map((line) => line.text)).toContain('Shape: Rectangle');
+		const landscape = await pdf.page(2);
+		expect(landscape.width).toBeGreaterThan(landscape.height);
+		expect(landscape.spans).toEqual([]);
+	});
+
+	it('draws the automatic title of a multi-series chart (Chart_BorderLine_Style)', async () => {
+		const { pdf } = await exportFixture('Chart_BorderLine_Style');
+		expect(linesOf(await pdf.page(0)).map((line) => line.text)).toContain('Chart Title');
+	});
+
+	it('keeps a long outside pie label inside its PDF frame (outside_long_data_label)', async () => {
+		const { pdf } = await exportFixture('outside_long_data_label');
+		const { spans, paths } = await pdf.page(0);
+		const text = compact(spans.map((span) => span.text).join(''));
+		expect(text).toContain('reallyreallylongdatalabel1madeevenlonger');
+		expect(text).toContain('datalabel2');
+		const pie = paths?.filter(({ fill }) => fill === '#4472c4' || fill === '#ed7d31') ?? [];
+		expect(pie).toHaveLength(2);
+		const rim = Math.max(...pie.map(({ x1 }) => x1));
+		const outside = spans.filter(({ x, width }) => x + width / 2 > rim);
+		expect(compact(outside.map(({ text }) => text).join(''))).toBe(
+			'reallyreallylongdatalabel1madeevenlonger',
+		);
+		expect(new Set(outside.map(({ y }) => Math.round(y))).size).toBeGreaterThan(1);
+	});
+
+	it('keeps the authored chart axis title as selectable text in PDF (tdf134676)', async () => {
+		const { pdf, report } = await exportFixture('tdf134676');
+		expect(pdf.pageCount).toBe(1);
+		expect(report.omitted).toEqual([]);
+		const text = linesOf(await pdf.page(0))
+			.map((line) => line.text)
+			.join(' ');
+		expect(text).toContain(
+			'In Word the default length of the axis title box is about to 80% of the length of the chart area.',
+		);
+	});
+
+	it('paginates a merged cell with bottom-to-top text across two pages (tdf127118)', async () => {
+		const { pdf } = await exportFixture('tdf127118');
+		expect(pdf.pageCount).toBe(2);
+		const first = await pdf.page(0);
+		const body = first.spans.filter((span) => Math.abs(span.angle) > 1);
+		expect(compact(body.map((span) => span.text).join(''))).toContain(
+			'Loremconsecteturadipiscingelit.Vestibulumconsequatmiqufdfdispretiumsemper.',
+		);
+		expect(linesOf(first).map((line) => line.text)).toEqual(['1.', '2.']);
+		expect(linesOf(await pdf.page(1)).map((line) => line.text)).toEqual(['3.']);
+	});
+
 	it('keeps text visible when automatic paragraph spacing starts an exact-height row (tdf117982)', async () => {
 		const { pdf } = await exportFixture('tdf117982');
 		expect(pdf.pageCount).toBe(1);

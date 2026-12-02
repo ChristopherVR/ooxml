@@ -19,8 +19,6 @@ export interface ParagraphPlacement {
 	keepSpaceBeforePageBreak?: boolean;
 	/** The last block of the document: a page break after its last line starts no page (#438). */
 	endsDocument?: true;
-	/** A floating table starts immediately after this paragraph. */
-	beforeFloatingTable?: true;
 	/** Keep notes that fit at their reference line whole as later body lines are considered. */
 	keepWholeFootnotes?: true;
 	suppressTrackBottomHyphenation?: LayoutSection['suppressTrackBottomHyphenation'];
@@ -251,7 +249,11 @@ export function placeParagraph(
 			// margin too: unlike the space after, they cannot run past it (#389).
 			const insetTop = firstSegment ? layout.insetTopPx : 0;
 			const insetBottom = i === layout.lines.length - 1 ? layout.insetBottomPx : 0;
-			const overhang = lineHeight(line, i) && !insetBottom ? (line.extraBelowPx ?? 0) : 0;
+			// Overhang at a trial limit can admit a line that makes the balancing trial fail.
+			const overhang =
+				line.extraBelowPx && !insetBottom && lineHeight(line, i) && cursor.allowsLineSpacingOverhang
+					? line.extraBelowPx
+					: 0;
 			if (
 				cumulative + height + insetTop + insetBottom - overhang > budget + 1e-6 &&
 				(end > lineCursor || !cursor.atColumnTop || cursor.hasPrecedingBand)
@@ -318,22 +320,21 @@ export function placeParagraph(
 		}
 		if (placedCount === 0) {
 			if (!cursor.atColumnTop || cursor.hasPrecedingBand) {
-				if (forced === 'page' || (cursor.atColumnTop && cursor.hasPrecedingBand)) {
-					cursor.newPage();
-					if (firstSegment && dropsSpaceBefore()) spacingBeforePx = 0;
-					continue;
-				}
-				// Avoid a second break on the page that the floating table starts on.
+				// An unpainted stand-alone page break can end the page even if its marker has no room.
 				if (
-					placement.beforeFloatingTable &&
 					layout.lines.length === 1 &&
 					layout.pageBreakAfterLine.has(0) &&
 					!paragraph.floats?.length &&
 					!paragraph.footnotes?.length &&
 					layout.lines[0]?.fragments.every((fragment) => !fragment.text && !fragment.object)
 				) {
-					cursor.newPage();
+					if (!placement.endsDocument) cursor.newPage();
 					return;
+				}
+				if (forced === 'page' || (cursor.atColumnTop && cursor.hasPrecedingBand)) {
+					cursor.newPage();
+					if (firstSegment && dropsSpaceBefore()) spacingBeforePx = 0;
+					continue;
 				}
 				cursor.newColumn();
 				if (firstSegment && dropsSpaceBefore()) spacingBeforePx = 0;

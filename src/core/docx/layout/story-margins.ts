@@ -80,6 +80,14 @@ export function createStoryMargins(
 				? (pageNumberValues(model, pages).at(-1) ?? physicalNumber)
 				: physicalNumber;
 		const width = Math.max(1, page.widthPx - page.marginLeftPx - page.marginRightPx);
+		const footerInsetPx = computeMargin(
+			page,
+			number,
+			width,
+			'footers',
+			0,
+			twipsToPx(section?.footerDistanceTwips ?? DEFAULT_STORY_DISTANCE),
+		);
 		return {
 			marginTopPx: computeMargin(
 				page,
@@ -89,14 +97,11 @@ export function createStoryMargins(
 				page.marginTopPx,
 				twipsToPx(section?.headerDistanceTwips ?? DEFAULT_STORY_DISTANCE),
 			),
-			marginBottomPx: computeMargin(
-				page,
-				number,
-				width,
-				'footers',
-				page.marginBottomPx,
-				twipsToPx(section?.footerDistanceTwips ?? DEFAULT_STORY_DISTANCE),
-			),
+			marginBottomPx:
+				page.marginBottomPx < 0
+					? -page.marginBottomPx
+					: Math.max(page.marginBottomPx, footerInsetPx),
+			...(footerInsetPx ? { footerInsetPx } : {}),
 		};
 	};
 	storyMarginsProbes.set(fn, (sectionIndex, page) => {

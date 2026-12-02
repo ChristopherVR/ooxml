@@ -5,6 +5,7 @@
  * vertically, clipped to the cell. Coordinates are CSS pixels, y down. DOM-free.
  */
 import {
+	cellTextFrameTransform,
 	cellVerticalOffset,
 	paragraphBorderBands,
 	paragraphFrameBounds,
@@ -388,14 +389,36 @@ function paintTable(
 				paintTable(painter, nested, x + geometry.paddingLeftPx, rowY + offset, false);
 			if (withText && paragraphs.length) {
 				// A vertical merge shows its text below its first row; other cells clip to their box.
-				const clip = !(geometry.mergeRows && geometry.mergeRows > 1);
+				const frame = geometry.textFrame;
+				const clip = frame || !(geometry.mergeRows && geometry.mergeRows > 1);
 				hooks?.close();
 				if (clip) {
 					page.save();
-					page.rect(x, rowY, width, height);
+					if (frame) page.rect(x + frame.xPx, rowY + frame.yPx, frame.widthPx, frame.heightPx);
+					else page.rect(x, rowY, width, height);
 					page.op('W n');
 				}
-				for (const paragraph of paragraphs) paintParagraph(painter, paragraph, contentX, contentY);
+				if (frame) {
+					const paint = () => {
+						for (const paragraph of paragraphs) paintParagraph(painter, paragraph, 0, 0);
+					};
+					const matrix = cellTextFrameTransform(frame);
+					const [a, b, c, d, e, f] = matrix;
+					page.concat([1, 0, 0, 1, x, rowY]);
+					page.concat(matrix);
+					const previousOrigin = painter.text.origin;
+					painter.text.origin = [frame.rotation, x + frame.xPx, rowY + frame.yPx, frame.heightPx];
+					if (hooks)
+						hooks.withTransform(
+							(px, py) => [x + a * px + c * py + e, rowY + b * px + d * py + f],
+							paint,
+						);
+					else paint();
+					painter.text.origin = previousOrigin;
+				} else {
+					for (const paragraph of paragraphs)
+						paintParagraph(painter, paragraph, contentX, contentY);
+				}
 				hooks?.close();
 				if (clip) page.restore();
 			}
