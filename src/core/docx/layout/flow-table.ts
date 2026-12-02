@@ -1,6 +1,7 @@
 import { reflowNestedFragments } from './nested-fragment-edges';
 import { tableParagraphKeeps } from './table-paragraph-keeps';
 import { widowControlCut } from './table-widow-cuts';
+import { tableKeepNext, type TableKeepNext } from './table-keep-next';
 import { independentNoteStories, measuredNoteReferences } from './table-note-stories';
 import { layoutBorderedRow, TableFragmentBorders } from './table-border-layout';
 import { nestedFrameProfile } from './nested-frame-profile';
@@ -233,7 +234,14 @@ export function placeTable(
 	const topBorder = (layout: RowLayout) =>
 		Math.max(0, ...layout.geometry.map((cell) => cell.borders?.top?.widthPx ?? 0));
 
-	function placeRow(row: LayoutTableRow, initial: RowLayout, cantSplit: boolean, isHeader = false) {
+	function placeRow(
+		row: LayoutTableRow,
+		initial: RowLayout,
+		cantSplit: boolean,
+		isHeader: boolean,
+		keepNext: TableKeepNext | undefined,
+		followingHeight: () => number,
+	) {
 		const canSplitOversized = oversizedCantSplitRow !== 'clip' && !isHeader;
 		let remainingRow: RowLayout | null = initial;
 		while (remainingRow) {
@@ -327,7 +335,13 @@ export function placeTable(
 				}
 			}
 			const remaining = cursor.remainingHeightPx() - fragmentHeight;
-			if (remainingRow.heightPx <= remaining) {
+			const fresh = cursor.atColumnTop && fragmentRows.every((item) => item.repeated);
+			const nextHeight = keepNext?.trailsRow && !cantSplit ? followingHeight() : 0;
+			let cut = Math.min(remaining, remainingRow.heightPx);
+			if (keepNext && !cantSplit && remainingRow.heightPx + nextHeight > remaining + 1e-6) {
+				cut = keepNext.cut(remainingRow, remaining, nextHeight, fresh);
+			}
+			if (remainingRow.heightPx <= remaining && cut >= remainingRow.heightPx) {
 				fragmentRows.push(toRowBox(remainingRow, false));
 				remainingRow = null;
 				continue;
@@ -377,17 +391,17 @@ export function placeTable(
 			}
 			const paragraphCuts = keeps?.cuts(
 				remainingRow,
-				remaining,
+				cut,
 				cursor.atColumnTop && fragmentRows.length === 0,
 			);
 			// On an empty page a paragraph taller than the page splits regardless of widow control.
 			const widowCut =
 				paragraphCuts || (cursor.atColumnTop && fragmentRows.every((item) => item.repeated))
 					? undefined
-					: widowControlCut(row, remainingRow, Math.max(0, remaining));
+					: widowControlCut(row, remainingRow, Math.max(0, cut));
 			const { before, after } = splitRowAtHeight(
 				remainingRow,
-				Math.max(0, Math.min(remaining, widowCut ?? Infinity)),
+				Math.max(0, Math.min(cut, widowCut ?? Infinity)),
 				undefined,
 				paragraphCuts,
 			);
@@ -426,8 +440,7 @@ export function placeTable(
 
 	const merged = new MergedRowPlan(table.rows);
 	let overflowingKeepColumn: import('./result').LayoutColumnBox | undefined;
-	const rowHasKeepNext = (candidate: LayoutTableRow): boolean =>
-		candidate.cells.some((cell) => cellParagraphs(cell).some((paragraph) => paragraph.keepNext));
+	const rowKeeps = table.rows.map(tableKeepNext);
 	for (const [index, source] of table.rows.entries()) {
 		merged.plan(
 			index,
@@ -438,15 +451,33 @@ export function placeTable(
 		const row = merged.effective(source);
 		if (row !== source) nativeFragments.set(row, nativeFragments.get(source) ?? false);
 		let layout = layoutRow(row, cursor.columnWidthPx, measurer, note);
-		// A table row with w:keepNext on any cell paragraph stays with the next row,
-		// or for the last row with the block following the table (#600).
-		const hasKeepNext = rowHasKeepNext(source);
+		const keepNext = rowKeeps[index];
+		const isHeader = headerRows.includes(source);
+		const cantSplit =
+			Boolean(row.cantSplit) || isHeader || (!!footnotes && row.heightRule === 'exact');
+		const hasKeepNext = keepNext?.wholeRow || (cantSplit && keepNext?.trailsRow);
+		const followingHeight = () => {
+			const next = table.rows[index + 1];
+			if (!next) return followingKeepHeight?.() ?? 0;
+			const nextLayout = layoutRow(next, cursor.columnWidthPx, measurer, () => {});
+			const first = firstRowLine(nextLayout);
+			const height =
+				next.cantSplit || !Number.isFinite(first)
+					? nextLayout.heightPx
+					: Math.max(first, nextLayout.minimumHeightPx ?? 0);
+			return Math.max(0, height - (layout.borderBottomPx ?? 0));
+		};
 		if (!hasKeepNext) overflowingKeepColumn = undefined;
 		if (hasKeepNext && overflowingKeepColumn !== cursor.column) {
 			let chainHeight = layout.heightPx;
 			let lastBorderBottom = layout.borderBottomPx ?? 0;
 			for (let j = index; j < table.rows.length; j++) {
-				if (!rowHasKeepNext(table.rows[j]!)) break;
+				if (
+					j > index &&
+					!rowKeeps[j]?.wholeRow &&
+					!(table.rows[j]?.cantSplit && rowKeeps[j]?.trailsRow)
+				)
+					break;
 				if (j + 1 < table.rows.length) {
 					const nextLayout = layoutRow(
 						table.rows[j + 1]!,
@@ -497,13 +528,7 @@ export function placeTable(
 			note(
 				'Independent inner-cell continuation around nested note references remains approximate when an enclosing bordered row splits.',
 			);
-		const isHeader = headerRows.includes(source);
-		placeRow(
-			row,
-			layout,
-			Boolean(row.cantSplit) || isHeader || (!!footnotes && row.heightRule === 'exact'),
-			isHeader,
-		);
+		placeRow(row, layout, cantSplit, isHeader, keepNext, followingHeight);
 		if (index === headerRows.length - 1) headersPlaced = true;
 	}
 	flushFragment();

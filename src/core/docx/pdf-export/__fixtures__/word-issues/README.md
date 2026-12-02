@@ -12,3 +12,5 @@ the same issue threads.
 `emf-plus-dual-table.emf` is a synthetic EMF+ dual fixture recorded with the Windows GDI+
 `System.Drawing.Imaging.Metafile` API. It draws a table, two labels and a 10-by-10 bitmap.
 The bitmap's PNG payload has two zero bytes after IEND for the record's four-byte alignment.
+
+The three `row-keepnext-*` and `row-no-keepnext-control.docx` attachments from #613 exercise row pagination. The corresponding Word 16 PDFs on the issue establish the expected split after cell paragraph 9 (control and middle-only keep) or 1 (keep chain starting at the second paragraph).
