@@ -70,7 +70,7 @@ describe('reproducible Word saves', () => {
 					expect(saved).toContain(`<w:t>${text}</w:t>`);
 				}
 				expect(await saveEdit('First')).toEqual(first);
-				expect(sourceParses()).toBe(3);
+				expect(sourceParses()).toBe(2);
 			} finally {
 				parser.mockRestore();
 			}
@@ -86,6 +86,44 @@ describe('reproducible Word saves', () => {
 		expect(Buffer.from(second).equals(Buffer.from(first))).toBe(true);
 		const view = new DataView(first.buffer, first.byteOffset);
 		expect(view.getUint16(12, true)).toBe(0x21);
+	});
+
+	it('reuses a plain text body without carrying a reverted paragraph into a later save', async () => {
+		const original = model();
+		original.blocks.push({ type: 'paragraph', id: 'p2', runs: [{ text: 'Control' }] });
+		const bytes = await saveDocx(original, undefined, { now: NOW });
+		const initial = await loadDocx(bytes);
+		const modelWith = (text: string, other = 'Control'): DocumentModel => ({
+			...initial.model,
+			blocks: [text, other].map((value, index) => ({
+				type: 'paragraph',
+				id: initial.model.blocks[index]!.id,
+				runs: [{ text: value }],
+			})),
+		});
+		const part = 'word/document.xml';
+		const source = await (await JSZip.loadAsync(bytes)).file(part)?.async('string');
+		const parser = vi.spyOn(DOMParser.prototype, 'parseFromString');
+		try {
+			await initial.save(modelWith('First'), undefined, { now: NOW });
+			const second = await initial.save(modelWith('Second'), undefined, { now: NOW });
+			expect(parser.mock.calls.filter(([xml]) => source === xml)).toHaveLength(1);
+			const cold = await loadDocx(bytes);
+			expect(second).toEqual(await cold.save(modelWith('Second'), undefined, { now: NOW }));
+			const reverted = await initial.save(modelWith('Hello', 'Other edit'), undefined, {
+				now: NOW,
+			});
+			const expected = await cold.save(modelWith('Hello', 'Other edit'), undefined, { now: NOW });
+			expect(reverted).toEqual(expected);
+			expect((await loadDocx(reverted)).model.blocks[0]).toMatchObject({
+				runs: [{ text: 'Hello' }],
+			});
+			expect(await initial.save()).toEqual(bytes);
+			const reloaded = await loadDocx(second);
+			expect(reloaded.model.blocks[0]).toMatchObject({ runs: [{ text: 'Second' }] });
+		} finally {
+			parser.mockRestore();
+		}
 	});
 
 	it('draws the data store item id from the source, at random by default', async () => {

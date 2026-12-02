@@ -74,6 +74,8 @@ export interface PackageContext {
 	sourceDocument?: { ref: WeakRef<XmlDocument>; serialize: typeof buildXml };
 	/** Package drawing ids are the same for every save made against these source bytes. */
 	sourceDrawingIds?: Promise<ReadonlySet<number>>;
+	sourceRelationshipIds?: ReadonlySet<string>;
+	sourceMaxWordId?: number;
 	base: DocumentModel;
 }
 

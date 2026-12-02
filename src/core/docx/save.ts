@@ -25,7 +25,7 @@ import { buildXml, parseXml, type XmlDocument } from './xml';
 import type { PackageContext } from './parse';
 import { applyModel } from './write';
 import { DocPrIdAllocator, readPackageDocPrIds } from './docpr-ids';
-import { assertValidDocumentModel } from './validate-model';
+import { assertValidDocumentModel, assertValidDocxSaveModel } from './validate-model';
 import { applyCoreProperties } from './core-properties';
 import { applyPackageInformation } from './package-information-save';
 import { writeMailMergeSettings } from './mail-merge/settings';
@@ -61,6 +61,13 @@ import {
 	parseRelationships,
 } from './package-parts';
 import { sharedWeakMap } from './shared-state';
+import { scanUsedRelationshipIds } from './relationship-allocator';
+import {
+	hasPlainTextChanges,
+	rememberSavedTextBody,
+	takeSavedTextBody,
+	textBodyForSave,
+} from './save-text-body';
 
 // Written by `loadDocx` in whichever entry loaded the package (`ooxml-core/docx/load` too), read
 // by `saveDocx` in the entry that saves it.
@@ -140,11 +147,15 @@ export async function saveDocx(
 	const binding = contexts.get(model);
 	const copies = blockCopiesOf(model);
 	if (binding && deepEqual(model, binding.base)) return new Uint8Array(binding.original);
-	assertValidDocumentModel(model);
-	model = numberMoveNames(
-		numberRevisionIds(numberCommentIds(model), maxWordId(binding?.sourceXml)),
-	);
-	let source = takeSourceDocument(binding);
+	assertValidDocxSaveModel(model, binding?.base);
+	const textBody = binding && textBodyForSave(model, binding);
+	const previousTextBody = textBody && binding ? takeSavedTextBody(binding, textBody) : undefined;
+	const maxSourceId = binding ? (binding.sourceMaxWordId ??= maxWordId(binding.sourceXml)) : -1;
+	model = numberMoveNames(numberRevisionIds(numberCommentIds(model), maxSourceId));
+	let source = previousTextBody ?? takeSourceDocument(binding);
+	let originalBlocks = previousTextBody?.blocks ?? binding?.base.blocks ?? [];
+	const keepTextBody =
+		textBody && (previousTextBody || hasPlainTextChanges(source.document, textBody));
 	const zip = binding ? await openZip(binding.original, binding.zipLimits) : new JSZip();
 	let zipSnapshot: ZipSaveSnapshot | null | undefined;
 	if (binding) {
@@ -189,12 +200,16 @@ export async function saveDocx(
 	const existingRelationships = parseRelationships(
 		await zip.file(documentRelationshipsPart(zip))?.async('string'),
 	);
+	const sourceIds = binding
+		? (binding.sourceRelationshipIds ??= scanUsedRelationshipIds(source.document))
+		: [];
+	const reservedRelationships = [...sourceIds, ...existingRelationships.keys()];
 	const write = (target: XmlDocument, source: DocumentModel) =>
 		applyModel(
 			target,
 			source,
-			binding?.base.blocks ?? [],
-			existingRelationships.keys(),
+			originalBlocks,
+			reservedRelationships,
 			binding?.base.sections ?? [],
 			docPrIds,
 			headerFooterIds,
@@ -211,6 +226,7 @@ export async function saveDocx(
 		} catch {
 			source = takeSourceDocument(binding);
 			document = bindSaveEnvironment(source.document, env);
+			originalBlocks = binding?.base.blocks ?? [];
 		}
 	const { newRelationships } = written ?? write(document, model);
 	if (model.pageColor !== binding?.base.pageColor) applyPageBackground(document, model.pageColor);
@@ -314,5 +330,8 @@ export async function saveDocx(
 	dropAddedFolders(zip, sourceEntries);
 	keepCompressedMedia(zip);
 	dateZipEntries(zip, env.zipDate);
-	return generateZipIncremental(zip, zipSnapshot, { date: env.zipDate, level: 3 });
+	const bytes = await generateZipIncremental(zip, zipSnapshot, { date: env.zipDate, level: 3 });
+	if (binding && textBody && keepTextBody && !preferred)
+		rememberSavedTextBody(binding, textBody, document, source.serialize);
+	return bytes;
 }
