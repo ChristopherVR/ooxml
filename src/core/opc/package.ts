@@ -44,8 +44,7 @@ export async function ensureContentTypeOverride(
 ): Promise<void> {
 	const xml = (await zip.file(CONTENT_TYPES_PATH)?.async('string')) ?? EMPTY_TYPES;
 	const target = `/${partName}`;
-	for (const tag of xml.match(OVERRIDE_ELEMENT) ?? [])
-		if (attr(tag, 'PartName') === target) return;
+	for (const tag of xml.match(OVERRIDE_ELEMENT) ?? []) if (attr(tag, 'PartName') === target) return;
 	const insertion = `<Override PartName="${target}" ContentType="${contentType}"/>`;
 	zip.file(CONTENT_TYPES_PATH, xml.replace('</Types>', `${insertion}</Types>`));
 }
