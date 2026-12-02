@@ -11,7 +11,6 @@ import {
 	cellView,
 	createCalcEngine,
 	createConditionalFormatEvaluator,
-	createGridMetrics,
 	createPrintMergeIndex,
 	formatAddress,
 	overflowExtent,
@@ -24,6 +23,7 @@ import {
 import { fillRect, paintCellSurface, paintCellText } from './paint-cell';
 import { prepareDrawings } from './paint-drawing';
 import { paintPrintHeaders } from './paint-header';
+import { pdfGridMetrics } from './print-metrics';
 
 export interface XlsxPdfOptions extends StaticPdfFontOptions, PdfOptimizeOptions {
 	/** Defaults to visible worksheets. Explicit indices are zero-based. */
@@ -91,7 +91,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 		const warn = (message: string) => notes.add(`${name}: ${message}`);
 		const omit = (kind: string, reason: string) =>
 			omitted.set(`${index}\u0000${kind}\u0000${reason}`, { sheet: index, kind, reason });
-		const metrics = createGridMetrics(sheet, { zoom: 100 });
+		const metrics = pdfGridMetrics(workbook, sheet, fonts);
 		const drawings = await prepareDrawings(
 			workbook,
 			index,
@@ -115,9 +115,9 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 		) {
 			const used = printRange(workbook, index);
 			const end = { row: used?.end.row ?? 0, col: used?.end.col ?? 0 };
-			for (const { box } of drawings) {
-				end.row = Math.max(end.row, metrics.rowAt(Math.max(0, box.y + box.h - 0.01)));
-				end.col = Math.max(end.col, metrics.colAt(Math.max(0, box.x + box.w - 0.01)));
+			for (const { bounds } of drawings) {
+				end.row = Math.max(end.row, metrics.rowAt(Math.max(0, bounds.y + bounds.h - 0.01)));
+				end.col = Math.max(end.col, metrics.colAt(Math.max(0, bounds.x + bounds.w - 0.01)));
 			}
 			const projected = {
 				...sheet,
@@ -128,7 +128,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 				sheets: workbook.sheets.map((candidate, i) => (i === index ? projected : candidate)),
 			};
 		}
-		const layout = paginateWorksheet(printWorkbook, index);
+		const layout = paginateWorksheet(printWorkbook, index, metrics);
 		sheets.push({ index, name, pages: layout.pages.length });
 		for (const warning of layout.warnings)
 			if (warning !== 'Preview does not render drawings.') warn(warning);
@@ -251,15 +251,11 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 				page.rect(ox, oy, right - ox, bottom - oy);
 				page.op('W n');
 				for (const drawing of drawings) {
-					const drawX = drawing.box.x - sheetLeft + ox;
-					const drawY = drawing.box.y - sheetTop + oy;
-					if (
-						drawX < right &&
-						drawY < bottom &&
-						drawX + drawing.box.w > ox &&
-						drawY + drawing.box.h > oy
-					)
-						drawing.paint(page, drawX, drawY, warn);
+					const { bounds, box } = drawing;
+					const left = bounds.x - sheetLeft + ox;
+					const top = bounds.y - sheetTop + oy;
+					if (left < right && top < bottom && left + bounds.w > ox && top + bounds.h > oy)
+						drawing.paint(page, box.x - sheetLeft + ox, box.y - sheetTop + oy, warn);
 				}
 				page.restore();
 			}

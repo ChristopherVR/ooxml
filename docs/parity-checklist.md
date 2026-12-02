@@ -246,9 +246,12 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** PDF export paints supported worksheet form controls using their linked values.
       The corpus checkbox and option button print with selectable captions. A control whose
       Print Object setting is off stays off the page.
+- [x] **P2** PDF pagination uses print-specific font metrics and the printed bounds of rotated
+      shapes. Page counts match all 63 native Excel references in the public corpus.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
       pictures, some cell decorations and some drawing effects. Excel printer-dependent
-      pagination and right-to-left layout still need parity tests.
+      pagination across additional printer settings, right-to-left layout, and remaining visual
+      differences with Excel and Calc still need parity work.
 
 ### File format and preservation
 

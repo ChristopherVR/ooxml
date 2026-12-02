@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { expect, it } from 'vitest';
 import { openPdf } from '../../pdf';
@@ -5,7 +6,6 @@ import { PdfDocument } from '../../pdf/document';
 import { PdfStream } from '../../pdf/objects';
 import { parseRange } from '../address';
 import { createEditSession } from '../edit/session';
-import { createGridMetrics } from '../layout/metrics';
 import { loadXlsx } from '../read';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from '../write';
@@ -78,17 +78,19 @@ it('keeps row breaks with fit-to-width and automatic height after a workbook rou
 it('clips spilled text at the next occupied cell, beyond its own column', async () => {
 	const workbook = createWorkbook();
 	const edit = createEditSession(workbook);
-	const sheet = workbook.sheets[0]!;
 	edit.setCellInput(0, 0, 0, 'This text is long enough to cross the next cell and get clipped');
 	edit.setCellInput(0, 0, 2, 'Occupied');
 	const { bytes } = await exportXlsxPdf(workbook);
-	const metrics = createGridMetrics(sheet, { zoom: 100 });
 	const document = await PdfDocument.open(bytes);
 	const stream = await document.resolve(document.pages[0]?.dict.get('Contents'));
 	if (!(stream instanceof PdfStream)) throw new Error('Expected an exported page content stream');
 	const content = new TextDecoder().decode(await document.streamBytes(stream));
 	// The visible clip starts in A1 and spans A1:B1. C1 stops the overflow.
-	expect(content).toContain(`0 0 ${metrics.colLeft(2)} ${metrics.rowHeight(0)} re\nW n`);
+	const clips = [...content.matchAll(/^([0-9.]+) 0 ([0-9.]+) [0-9.]+ re\nW n$/gmu)];
+	expect(clips).toHaveLength(2);
+	expect(clips[0]?.[1]).toBe('0');
+	expect(clips[0]?.[2]).toBe(clips[1]?.[1]);
+	expect(Number(clips[0]?.[2])).toBeCloseTo(Number(clips[1]?.[2]) * 2);
 });
 
 it('selects worksheets, and skips empty sheets and hidden worksheets by default', async () => {
@@ -107,6 +109,24 @@ it('selects worksheets, and skips empty sheets and hidden worksheets by default'
 	expect(all.report.pages).toBe(2);
 	const chosen = await openPdf((await exportXlsxPdf(workbook, { sheets: [hidden] })).bytes);
 	expect((await chosen.page(0)).spans[0]?.text).toBe('Hidden value');
+});
+
+it('breaks before the tenth column at Excel’s default Calibri print width', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	edit.setCellValue(0, 0, 0, 'First column');
+	edit.setCellValue(0, 0, 9, 'Tenth column');
+	const { bytes, report } = await exportXlsxPdf(workbook);
+	expect(report.pages).toBe(2);
+	const pdf = await openPdf(bytes);
+	expect((await pdf.page(0)).spans.map(({ text }) => text)).toEqual(['First column']);
+	expect((await pdf.page(1)).spans.map(({ text }) => text)).toEqual(['Tenth column']);
+});
+
+it('matches Excel’s eight printable pages for the chart families fixture', async () => {
+	const bytes = readFileSync(new URL('../__fixtures__/excel-chart-families.xlsx', import.meta.url));
+	const { report } = await exportXlsxPdf(await loadXlsx(bytes));
+	expect(report.pages).toBe(8);
 });
 
 it('uses the default paper and zoom for a source page setup with zero values', async () => {
@@ -149,6 +169,25 @@ it('does not print a hidden shape or use its anchor to extend pagination', async
 	expect(report.pages).toBe(1);
 	const page = await (await openPdf(bytes)).page(0);
 	expect(page.spans.map(({ text }) => text)).toEqual(['Visible cell']);
+});
+
+it('uses a rotated shape’s printed bounds to decide whether it needs another page', async () => {
+	const workbook = createWorkbook();
+	workbook.sheets[0]!.drawings.push({
+		kind: 'unsupported',
+		description: 'shape',
+		anchor: {
+			from: { row: 20, col: 0, colOffset: 0, rowOffset: 0 },
+			ext: { cx: 6096000, cy: 285750 },
+		},
+		shape: {
+			kind: 'shape',
+			geometry: 'rect',
+			rotation: 90,
+			frame: { x: 0, y: 0, width: 6096000, height: 285750 },
+		},
+	});
+	expect((await exportXlsxPdf(workbook)).report.pages).toBe(1);
 });
 
 it('uses a drawing as a printable range and keeps a column chart selectable', async () => {

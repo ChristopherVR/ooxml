@@ -1,3 +1,4 @@
+import { rotateDelta } from '../../geometry/element-transform';
 import {
 	collectSvgImages,
 	drawSvgLayers,
@@ -27,8 +28,18 @@ import {
 import { isFormControl } from '../read/form-control';
 
 export interface WorksheetDrawing {
+	/** Placement of the drawn graphic before its own transform. */
 	box: PixelBox;
+	bounds: PixelBox;
 	paint: (page: PdfVectorPage, x: number, y: number, warn: (reason: string) => void) => void;
+}
+
+function rotatedBounds(box: PixelBox, rotation: number | undefined): PixelBox {
+	if (!rotation) return box;
+	const { x: cos, y: sin } = rotateDelta(1, 0, rotation);
+	const w = Math.abs(cos) * box.w + Math.abs(sin) * box.h;
+	const h = Math.abs(sin) * box.w + Math.abs(cos) * box.h;
+	return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
 }
 
 export async function prepareDrawings(
@@ -65,6 +76,7 @@ export async function prepareDrawings(
 			}
 			results.push({
 				box,
+				bounds: box,
 				paint(page, x, y, warn) {
 					const crop = drawing.crop;
 					const left = crop?.cropLeft ?? 0;
@@ -121,6 +133,7 @@ export async function prepareDrawings(
 			}
 			results.push({
 				box,
+				bounds: rotatedBounds(box, shape?.rotation),
 				paint(page, x, y, warn) {
 					page.save();
 					page.concat([1, 0, 0, 1, x, y]);

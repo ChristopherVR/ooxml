@@ -1,7 +1,7 @@
 import { normalizeRange, type CellRange } from '../address';
 import type { Workbook } from '../model';
 import { styleAt } from '../styles';
-import { createGridMetrics } from './metrics';
+import { createGridMetrics, type GridMetrics } from './metrics';
 import { sheetPageBreaks } from './print-breaks';
 import { printRepeat } from './print-repeat';
 import { parseHeaderFooter } from './header-footer';
@@ -106,8 +106,12 @@ function chunks(
 	return out;
 }
 
-/** Printer-independent pagination in CSS pixels; fonts and device margins may differ in Excel. */
-export function paginateWorksheet(workbook: Workbook, sheetIndex: number): PrintLayout {
+/** Pagination in CSS pixels. Callers can provide metrics for the output device. */
+export function paginateWorksheet(
+	workbook: Workbook,
+	sheetIndex: number,
+	outputMetrics?: GridMetrics,
+): PrintLayout {
 	const sheet = workbook.sheets[sheetIndex];
 	if (!sheet) throw new RangeError('Invalid worksheet.');
 	const setup = sheet.pageSetup ?? {};
@@ -143,7 +147,7 @@ export function paginateWorksheet(workbook: Workbook, sheetIndex: number): Print
 		contentHeight <= 0
 	)
 		throw new Error('Margins do not fit the paper size.');
-	const metrics = createGridMetrics(sheet, { zoom: 100 });
+	const metrics = outputMetrics ?? createGridMetrics(sheet, { zoom: 100 });
 	const range = printRange(workbook, sheetIndex);
 	const repeat = printRepeat(workbook, sheetIndex, range, metrics);
 	warnings.push(...repeat.warnings);

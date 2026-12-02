@@ -124,18 +124,42 @@ export function createColumnWidths(
 
 /** Builds the grid geometry of a sheet. Sizes are whole pixels scaled by the zoom. */
 export function createGridMetrics(sheet: Worksheet, options: GridMetricsOptions = {}): GridMetrics {
+	return gridMetrics(sheet, options);
+}
+
+/** Print dimensions expressed in the same coordinate system as the drawing anchors. */
+export function createPrintGridMetrics(
+	sheet: Worksheet,
+	digits: { screen: number; print: number },
+	defaultRowHeight: number,
+): GridMetrics {
+	return gridMetrics(
+		sheet,
+		{ zoom: 100, mdw: digits.screen },
+		{ columnScale: digits.print / digits.screen, defaultRowHeight },
+	);
+}
+
+function gridMetrics(
+	sheet: Worksheet,
+	options: GridMetricsOptions,
+	print?: { columnScale: number; defaultRowHeight: number },
+): GridMetrics {
 	const zoom = zoomPercent(options.zoom ?? sheet.view.zoom);
 	const mdw = options.mdw ?? DEFAULT_MAX_DIGIT_WIDTH;
 	const scale = pixelScale(zoom);
-	const cols = columnAxis(sheet, mdw, scale);
+	const cols = columnAxis(sheet, mdw, print ? (px) => px * print.columnScale : scale);
 
-	const defaultRowPx = pointsToPixels(sheet.defaultRowHeight);
+	const rowPx = print
+		? (pt: number) => (pt > 0 ? pt * (96 / 72) : 0)
+		: (pt: number) => scale(pointsToPixels(pt));
+	const defaultRowPx = rowPx(print?.defaultRowHeight ?? sheet.defaultRowHeight);
 	const rowOverrides: [number, number][] = [];
 	for (const [r, info] of sheet.rowInfo) {
 		if (info.hidden) rowOverrides.push([r, 0]);
-		else if (info.height !== undefined) rowOverrides.push([r, scale(pointsToPixels(info.height))]);
+		else if (info.height !== undefined) rowOverrides.push([r, rowPx(info.height)]);
 	}
-	const rows = new AxisMetrics(scale(defaultRowPx), MAX_ROW + 1, rowOverrides);
+	const rows = new AxisMetrics(defaultRowPx, MAX_ROW + 1, rowOverrides);
 
 	let lastRowUsed = 0;
 	let lastColUsed = 0;
