@@ -25,6 +25,42 @@ import { hasAnyChange, hasChangeAtCursor } from './review-commands';
 import { commentAnchors, commentIdsAtSelection } from './comment-commands';
 import { syncProtectionControls } from './protection-controls';
 
+const READ_ONLY_ACTIONS = new Set([
+	'Find and replace',
+	'Zoom',
+	'Show hidden text',
+	'Page thumbnails',
+	'Navigation pane',
+	'Layout view',
+	'Show Level',
+	'Print',
+	'Copy',
+	'Help',
+	'Select all',
+	'Show paragraph marks',
+	'Zoom to 100%',
+	'Page width',
+	'One page',
+	'Word count',
+	'Spelling',
+	'Read aloud',
+	'Gridlines',
+	'Ruler',
+	'Comments',
+]);
+
+const ribbonActions = new WeakMap<HTMLButtonElement, { source: string; action: RibbonAction }>();
+
+function ribbonAction(button: HTMLButtonElement): RibbonAction | undefined {
+	const source = button.dataset.action;
+	if (source === undefined) return undefined;
+	const cached = ribbonActions.get(button);
+	if (cached?.source === source) return cached.action;
+	const action: RibbonAction = JSON.parse(source);
+	ribbonActions.set(button, { source, action });
+	return action;
+}
+
 export function refreshEditorControls(
 	toolbar: HTMLElement | undefined,
 	view: EditorView | undefined,
@@ -45,32 +81,10 @@ export function refreshEditorControls(
 		)
 		.forEach((control) => {
 			const label = control.dataset.localearialabel ?? control.getAttribute('aria-label');
-			control.disabled =
+			const disabled =
 				control.hasAttribute('data-unavailable') ||
-				(readOnly &&
-					![
-						'Find and replace',
-						'Zoom',
-						'Show hidden text',
-						'Page thumbnails',
-						'Navigation pane',
-						'Layout view',
-						'Show Level',
-						'Print',
-						'Copy',
-						'Help',
-						'Select all',
-						'Show paragraph marks',
-						'Zoom to 100%',
-						'Page width',
-						'One page',
-						'Word count',
-						'Spelling',
-						'Read aloud',
-						'Gridlines',
-						'Ruler',
-						'Comments',
-					].includes(label ?? ''));
+				(readOnly && !READ_ONLY_ACTIONS.has(label ?? ''));
+			if (control.disabled !== disabled) control.disabled = disabled;
 		});
 	if (!view) return undefined;
 	const { state } = view;
@@ -80,7 +94,8 @@ export function refreshEditorControls(
 		syncCharacterStylePicker(toolbar, view, model, locale);
 		syncFormatControls(toolbar, state);
 		for (const button of toolbar.querySelectorAll<HTMLButtonElement>('button[data-action]')) {
-			const action = JSON.parse(button.dataset.action!) as RibbonAction;
+			const action = ribbonAction(button);
+			if (!action) continue;
 			if (action.type === 'comments' && action.key === 'add') {
 				button.disabled = readOnly || !canEditComments || !view.editable;
 				if (button.disabled)
@@ -120,6 +135,7 @@ export function refreshEditorControls(
 		commentsButton?.setAttribute('aria-pressed', String(commentsOpen));
 		const changeAtCursor = hasChangeAtCursor(view);
 		const anyChange = hasAnyChange(view);
+		const hasComments = commentAnchors(view).length > 0;
 		for (const [label, enabled] of [
 			['Accept', changeAtCursor],
 			['Reject', changeAtCursor],
@@ -128,8 +144,8 @@ export function refreshEditorControls(
 			['Previous change', anyChange],
 			['Next change', anyChange],
 			['Delete comment', canEditComments && commentIdsAtSelection(view).length > 0],
-			['Previous comment', commentAnchors(view).length > 0],
-			['Next comment', commentAnchors(view).length > 0],
+			['Previous comment', hasComments],
+			['Next comment', hasComments],
 			[
 				'Format picture',
 				state.selection instanceof NodeSelection && state.selection.node.type.name === 'image',

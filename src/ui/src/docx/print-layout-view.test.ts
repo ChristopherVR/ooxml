@@ -46,6 +46,29 @@ describe('createPrintLayoutController', () => {
 		controller.disconnect();
 	});
 
+	it('keeps existing page shells while rendering changed pages and removing surplus pages', () => {
+		const controller = createPrintLayoutController(document.createElement('div'), () => {});
+		const original = model();
+		original.blocks = [
+			...original.blocks,
+			{ type: 'paragraph', id: 'p2', pageBreakBefore: true, runs: [{ text: 'Second sheet' }] },
+		];
+		try {
+			controller.relayoutNow(original);
+			const [first, second] = controller.pageElements();
+			expect(second?.textContent).toContain('Second sheet');
+			const updated = { ...original, blocks: model().blocks };
+			updated.blocks = [{ type: 'paragraph', id: 'p1', runs: [{ text: 'Updated first sheet' }] }];
+			controller.relayoutNow(updated);
+			expect(controller.pageElements()).toEqual([first]);
+			expect(controller.pageElements()[0]).toBe(first);
+			expect(first?.textContent).toContain('Updated first sheet');
+			expect(controller.element.contains(second!)).toBe(false);
+		} finally {
+			controller.disconnect();
+		}
+	});
+
 	it('shows revision decorations in All Markup and joins deleted marks in No Markup', () => {
 		const deleted = { kind: 'delete' as const, author: 'Author', id: '1' };
 		const inserted = { kind: 'insert' as const, author: 'Author', id: '2' };

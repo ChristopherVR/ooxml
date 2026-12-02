@@ -11,6 +11,7 @@ import {
 	DEFAULT_FONT_SIZE_PT,
 	type LayoutBlockBox,
 	type LayoutLine,
+	type LayoutPageBox,
 	type LayoutParagraphFrame,
 	type LayoutResult,
 	type TextMeasurer,
@@ -45,6 +46,7 @@ export interface PrintLayoutHandle {
 	/** The scrollable element holding one sheet per page; mount this in the DOM. */
 	element: HTMLElement;
 	pageCount: number;
+	update(result: LayoutResult, options: PrintLayoutOptions): void;
 	showPages(center: number, pinned?: number | readonly (number | undefined)[]): void;
 	renderAll(): void;
 	pageSnapshot(index: number): HTMLElement | undefined;
@@ -486,6 +488,8 @@ export interface PrintLayoutOptions {
 	readOnlyParagraphs?: ReadonlySet<string>;
 	/** Skip initial `show(0)` when the caller immediately positions the visible page window. */
 	deferInitialShow?: boolean;
+	/** Page decorations are unchanged when an undecorated page box is reused. */
+	reusePlainPages?: boolean;
 }
 
 /** What pictures and text on a page are drawn with. */
@@ -522,92 +526,129 @@ export function renderPrintLayout(
 	pictureUrl?: PictureUrl,
 	options: PrintLayoutOptions = {},
 ): PrintLayoutHandle {
-	const media: PrintMedia = {
-		pictureUrl,
-		model: options.model,
-		measurer: options.measurer,
-		readOnlyParagraphs: options.readOnlyParagraphs,
-	};
 	const container = document.createElement('div');
 	container.className = 'dve-print-pages';
 	const hits = new Map<Element, LineHitBox>();
 	const window = new PrintPageWindow(container, options.virtual ?? false);
-	const counter = { next: 1, section: -1 };
-	result.pages.forEach((page, pageIndex) => {
-		const sheet = document.createElement('div');
-		sheet.className = 'dve-print-page';
-		sheet.dataset.pageIndex = String(pageIndex);
-		sheet.style.width = `${page.widthPx}px`;
-		sheet.style.height = `${page.heightPx}px`;
-		const labels = options.lineNumbers
-			? pageLineNumberMarks(
-					page,
-					options.lineNumbers,
-					counter,
-					options.suppressedLineNumberParagraphs,
-				).map(lineNumberLabel)
-			: [];
-		window.add(sheet, () => {
-			const hitboxes: LineHitBox[] = [];
-			const borders = options.pageBorders?.[page.sectionIndex];
-			const borderBox = borders ? pageBorderBox(page, borders) : null;
-			if (borderBox) sheet.append(borderBox);
-			for (const column of page.columns) {
-				const previous = page.columns[page.columns.indexOf(column) - 1];
-				if (
-					(column.separator ?? page.columnSeparator) &&
-					previous &&
-					(previous.sectionIndex ?? page.sectionIndex) ===
-						(column.sectionIndex ?? page.sectionIndex)
-				) {
-					const rule = document.createElement('div');
-					rule.className = 'dve-print-column-rule';
-					Object.assign(rule.style, {
-						position: 'absolute',
-						left: `${page.marginLeftPx + (previous.xPx + previous.widthPx + column.xPx) / 2}px`,
-						top: `${page.marginTopPx + (column.startYPx ?? 0)}px`,
-						height: `${(column.endYPx ?? page.heightPx - page.marginTopPx - page.marginBottomPx) - (column.startYPx ?? 0)}px`,
-						borderLeft: '1px solid currentColor',
-					});
-					sheet.append(rule);
+	let previousPages: readonly LayoutPageBox[] = [];
+	const plainPages = new WeakMap<LayoutPageBox, boolean>();
+	function canReusePlainPage(page: LayoutPageBox): boolean {
+		let plain = plainPages.get(page);
+		if (plain === undefined) {
+			plain =
+				!page.floats?.length &&
+				!page.footnotes?.length &&
+				page.columns.every((column) =>
+					column.blocks.every(
+						(block) =>
+							block.kind === 'paragraph' &&
+							block.lines.every((line) => line.fragments.every((fragment) => !fragment.object)),
+					),
+				);
+			plainPages.set(page, plain);
+		}
+		return plain;
+	}
+	const update = (result: LayoutResult, options: PrintLayoutOptions) => {
+		const media: PrintMedia = {
+			pictureUrl,
+			model: options.model,
+			measurer: options.measurer,
+			readOnlyParagraphs: options.readOnlyParagraphs,
+		};
+		const counter = { next: 1, section: -1 };
+		result.pages.forEach((page, pageIndex) => {
+			const existing = window.sheet(pageIndex);
+			if (
+				existing &&
+				options.reusePlainPages &&
+				page === previousPages[pageIndex] &&
+				canReusePlainPage(page)
+			)
+				return;
+			const sheet = existing ?? document.createElement('div');
+			sheet.className = 'dve-print-page';
+			sheet.dataset.pageIndex = String(pageIndex);
+			sheet.style.width = `${page.widthPx}px`;
+			sheet.style.height = `${page.heightPx}px`;
+			const labels = options.lineNumbers
+				? pageLineNumberMarks(
+						page,
+						options.lineNumbers,
+						counter,
+						options.suppressedLineNumberParagraphs,
+					).map(lineNumberLabel)
+				: [];
+			const draw = () => {
+				const hitboxes: LineHitBox[] = [];
+				const borders = options.pageBorders?.[page.sectionIndex];
+				const borderBox = borders ? pageBorderBox(page, borders) : null;
+				if (borderBox) sheet.append(borderBox);
+				for (const column of page.columns) {
+					const previous = page.columns[page.columns.indexOf(column) - 1];
+					if (
+						(column.separator ?? page.columnSeparator) &&
+						previous &&
+						(previous.sectionIndex ?? page.sectionIndex) ===
+							(column.sectionIndex ?? page.sectionIndex)
+					) {
+						const rule = document.createElement('div');
+						rule.className = 'dve-print-column-rule';
+						Object.assign(rule.style, {
+							position: 'absolute',
+							left: `${page.marginLeftPx + (previous.xPx + previous.widthPx + column.xPx) / 2}px`,
+							top: `${page.marginTopPx + (column.startYPx ?? 0)}px`,
+							height: `${(column.endYPx ?? page.heightPx - page.marginTopPx - page.marginBottomPx) - (column.startYPx ?? 0)}px`,
+							borderLeft: '1px solid currentColor',
+						});
+						sheet.append(rule);
+					}
+					const columnEl = document.createElement('div');
+					columnEl.className = 'dve-print-column';
+					columnEl.style.top = `${page.marginTopPx}px`;
+					columnEl.style.left = `${page.marginLeftPx + column.xPx}px`;
+					columnEl.style.width = `${column.widthPx}px`;
+					columnEl.style.height = `${page.heightPx - page.marginTopPx - page.marginBottomPx}px`;
+					for (const block of column.blocks)
+						columnEl.append(
+							renderBlock(block, hitboxes, media, column.widthPx, page.marginLeftPx + column.xPx),
+						);
+					sheet.append(columnEl);
 				}
-				const columnEl = document.createElement('div');
-				columnEl.className = 'dve-print-column';
-				columnEl.style.top = `${page.marginTopPx}px`;
-				columnEl.style.left = `${page.marginLeftPx + column.xPx}px`;
-				columnEl.style.width = `${column.widthPx}px`;
-				columnEl.style.height = `${page.heightPx - page.marginTopPx - page.marginBottomPx}px`;
-				for (const block of column.blocks)
-					columnEl.append(
-						renderBlock(block, hitboxes, media, column.widthPx, page.marginLeftPx + column.xPx),
-					);
-				sheet.append(columnEl);
-			}
-			if (page.footnotes?.length) sheet.append(footnoteArea(page, hitboxes, media));
-			for (const float of page.floats ?? []) {
-				const picture = printPicture(float, media, float.xPx, float.yPx);
-				picture.classList.add('dve-print-float');
-				picture.dataset.blockId = float.blockId;
-				picture.dataset.floatIndex = String(float.index);
-				picture.dataset.originX = String(float.originXPx);
-				picture.dataset.originY = String(float.originYPx);
-				if (float.behindText) picture.classList.add('dve-print-float-behind');
-				picture.style.left = `${float.xPx}px`;
-				picture.style.top = `${float.yPx}px`;
-				sheet.append(picture);
-			}
-			sheet.append(...labels);
-			options.onPageRender?.(sheet, pageIndex);
-			for (const hit of hitboxes) hits.set(hit.element, hit);
-			return () => {
-				for (const hit of hitboxes) hits.delete(hit.element);
+				if (page.footnotes?.length) sheet.append(footnoteArea(page, hitboxes, media));
+				for (const float of page.floats ?? []) {
+					const picture = printPicture(float, media, float.xPx, float.yPx);
+					picture.classList.add('dve-print-float');
+					picture.dataset.blockId = float.blockId;
+					picture.dataset.floatIndex = String(float.index);
+					picture.dataset.originX = String(float.originXPx);
+					picture.dataset.originY = String(float.originYPx);
+					if (float.behindText) picture.classList.add('dve-print-float-behind');
+					picture.style.left = `${float.xPx}px`;
+					picture.style.top = `${float.yPx}px`;
+					sheet.append(picture);
+				}
+				sheet.append(...labels);
+				options.onPageRender?.(sheet, pageIndex);
+				for (const hit of hitboxes) hits.set(hit.element, hit);
+				return () => {
+					for (const hit of hitboxes) hits.delete(hit.element);
+				};
 			};
+			if (existing) window.update(pageIndex, draw);
+			else window.add(sheet, draw);
 		});
-	});
-	if (!options.deferInitialShow) window.show(0);
+		window.resize(result.pages.length, options.virtual ?? false);
+		previousPages = result.pages;
+		if (!options.deferInitialShow) window.show(0);
+	};
+	update(result, options);
 	return {
 		element: container,
-		pageCount: result.pages.length,
+		get pageCount() {
+			return previousPages.length;
+		},
+		update,
 		showPages: (center, pinned) => window.show(center, pinned),
 		renderAll: () => window.all(),
 		pageSnapshot: (index) => window.snapshot(index),
