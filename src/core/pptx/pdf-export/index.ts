@@ -107,6 +107,7 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				? import('./print-fields')
 				: undefined,
 			options.loadImage ||
+			selected.some((index) => data.slides[index]!.backgroundImage?.startsWith('blob:')) ||
 			hasElement(
 				(element) =>
 					(element.type === 'image' || element.type === 'picture') &&

@@ -1,0 +1,49 @@
+import { readFile } from 'node:fs/promises';
+import { expect, it } from 'vitest';
+import { encodePng } from '../../drawingml/raster-encode';
+import { openPdf } from '../../pdf';
+import { PptxHandler } from '../index';
+import type { PptxData } from '../core/types';
+import { exportPptxPdf } from './index';
+
+it('renders the inherited picture background of a loaded deck with or without a media loader (#643)', async () => {
+	const bytes = new Uint8Array(
+		await readFile(
+			new URL('../../../../samples/pptx/product-launch-keynote.pptx', import.meta.url),
+		),
+	);
+	const handler = new PptxHandler();
+	try {
+		const data = await handler.load(bytes.buffer);
+		expect(data.slides[0]?.backgroundImage).toMatch(/^blob:/);
+		for (const loadImage of [undefined, (path: string) => handler.getMediaArrayBuffer(path)]) {
+			const result = await exportPptxPdf(data, { slides: [0], ...(loadImage && { loadImage }) });
+			expect(result.report.omitted).toEqual([]);
+			const page = await (await openPdf(result.bytes)).page(0, { images: true });
+			expect(page.images[0]).toMatchObject({ x: 0, y: 0 });
+			expect(page.images[0]?.width).toBeCloseTo(data.width * 0.75, 1);
+			expect(page.images[0]?.height).toBeCloseTo(data.height * 0.75, 1);
+		}
+	} finally {
+		handler.dispose();
+	}
+});
+
+it('paints a local picture background without a media loader (#643)', async () => {
+	const bitmap = new Uint8Array(encodePng(1, 1, Uint8Array.of(255, 0, 0)));
+	const backgroundImage = URL.createObjectURL(new Blob([bitmap], { type: 'image/png' }));
+	try {
+		const data: PptxData = {
+			width: 200,
+			height: 100,
+			slides: [{ id: '1', rId: 'rId1', slideNumber: 1, backgroundImage, elements: [] }],
+		};
+		const { bytes, report } = await exportPptxPdf(data);
+		expect(report.omitted).toEqual([]);
+		const page = await (await openPdf(bytes)).page(0, { images: true });
+		expect(page.images).toHaveLength(1);
+		expect(data.slides[0]?.backgroundImage).toBe(backgroundImage);
+	} finally {
+		URL.revokeObjectURL(backgroundImage);
+	}
+});

@@ -195,6 +195,7 @@ export function presentationPictures(
 	onUnsupportedEffect: () => void,
 ): (slide: PptxSlide) => Promise<PptxSlide> {
 	const paths = new Map<string, string | undefined>();
+	const seenBackgrounds = new Set<string>();
 	const effectPictures = new Map<string, Map<string, string>>();
 	let resourceId = 0;
 	function register(resource: PdfImageResource): string {
@@ -296,7 +297,26 @@ export function presentationPictures(
 		}
 		return ready;
 	}
-	return async (slide) => ({ ...slide, elements: await prepare(slide.elements) });
+	return async (slide) => {
+		const background = slide.backgroundImage;
+		if (background?.startsWith('blob:') && !seenBackgrounds.has(background)) {
+			seenBackgrounds.add(background);
+			try {
+				// The loader gives slide, layout and master images local object URLs.
+				const response = await fetch(background);
+				if (response.ok) {
+					const blob = await response.blob();
+					if (blob.size <= RASTER_IMAGE_LIMITS.maxImageBytes) {
+						const resource = await decodePptxPictureBytes(new Uint8Array(await blob.arrayBuffer()));
+						if (resource) images.set(background, resource);
+					}
+				}
+			} catch {
+				// A revoked object URL is reported by the PDF painter as an omitted picture.
+			}
+		}
+		return { ...slide, elements: await prepare(slide.elements) };
+	};
 }
 
 function clamp255(value: number): number {
