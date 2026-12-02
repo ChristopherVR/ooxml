@@ -98,8 +98,10 @@ function buildLevelElement(doc: XmlDocument, def: NumberingLevelDefinition): Xml
 			setAttribute(fonts, 'hAnsi', marker.fontFamily);
 			rPr.appendChild(fonts);
 		}
-		if (marker.bold) rPr.appendChild(makeW(doc, 'b'));
-		if (marker.italic) rPr.appendChild(makeW(doc, 'i'));
+		if (marker.bold !== undefined)
+			rPr.appendChild(marker.bold ? makeW(doc, 'b') : valueElement(doc, 'b', '0'));
+		if (marker.italic !== undefined)
+			rPr.appendChild(marker.italic ? makeW(doc, 'i') : valueElement(doc, 'i', '0'));
 		if (marker.color)
 			rPr.appendChild(valueElement(doc, 'color', marker.color.slice(1).toUpperCase()));
 		if (marker.fontSizeHalfPoints)

@@ -179,22 +179,30 @@ function glueAcrossRuns(paragraph: LayoutParagraph, tokens: BreakToken[], start:
 
 const NO_BREAK_SPACE = ' ';
 
-/**
- * A space that touches a non-breaking space is no line break opportunity in Word (compatibility
- * mode 15): the space and the word after it stay with the word before. Glued tokens move down
- * together when the last of them does not fit (`gluedCarry`).
- */
-function glueSpacesNextToNbsp(tokens: BreakToken[]): void {
-	for (const [index, token] of tokens.entries()) {
-		if (token.kind !== 'space' || token.text !== ' ' || token.glue) continue;
+/** Word joins the words on both sides of spaces touching a no-break character. */
+function glueSpacesAtNoBreakCharacters(tokens: BreakToken[]): void {
+	for (let index = 0; index < tokens.length; index++) {
+		const space = tokens[index];
+		if (space?.kind !== 'space' || space.text !== ' ' || space.glue) continue;
 		const before = tokens[index - 1];
-		const after = tokens[index + 1];
-		const touches =
-			(before?.kind === 'word' && before.text.endsWith(NO_BREAK_SPACE)) ||
-			(after?.kind === 'word' && after.text.startsWith(NO_BREAK_SPACE));
-		if (!touches || before?.kind !== 'word' || after?.kind !== 'word') continue;
-		token.glue = 'nbsp';
-		if (!after.glue) after.glue = 'nbsp';
+		if (before?.kind !== 'word') continue;
+		let end = index + 1;
+		while (tokens[end]?.kind === 'space') end++;
+		const after = tokens[end];
+		if (after?.kind !== 'word') continue;
+		const hyphen =
+			before.text.endsWith(NON_BREAKING_HYPHEN) || after.text.startsWith(NON_BREAKING_HYPHEN);
+		const nbsp =
+			end === index + 1 &&
+			(before.text.endsWith(NO_BREAK_SPACE) || after.text.startsWith(NO_BREAK_SPACE));
+		if (hyphen || nbsp) {
+			for (let glued = index; glued <= end; glued++) {
+				const token = tokens[glued]!;
+				if (hyphen) token.glue = 'nonBreakingHyphen';
+				else token.glue ??= 'nbsp';
+			}
+		}
+		index = end - 1;
 	}
 }
 
@@ -322,7 +330,7 @@ export function tokenizeParagraph(paragraph: LayoutParagraph): {
 			for (const token of tokens) if (token.runIndex === runIndex) token.sourceStart = 0;
 		} else cursor += sourceLengthOf(run);
 	});
-	glueSpacesNextToNbsp(tokens);
+	glueSpacesAtNoBreakCharacters(tokens);
 	if (hasTags) glueControlTags(tokens, paragraph);
 	applyAutoSpace(paragraph, tokens);
 	return { tokens, runOffsets };
@@ -338,5 +346,8 @@ export interface PlacedToken {
 	advancePx?: number;
 	/** Part of `widthPx`: the kerning pair this token's last glyph makes with the next token's first. */
 	kernAfterPx?: number;
+	/** Total advance when this token is the second or later space in a row. */
+	spaceRunPx?: number;
+	forgetAlignment?: true;
 	leader?: LayoutFragment['leader'];
 }

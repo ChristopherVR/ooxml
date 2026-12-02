@@ -24,7 +24,12 @@ import {
 } from './paragraph-tokens';
 import { lineMetrics, tokenExtent } from './line-metrics';
 import { compressTagLine } from './tag-line-compress';
-import { alignFragments, buildFragments, reorderBidiFragments } from './paragraph-fragments';
+import {
+	alignFragments,
+	alignSplitFragments,
+	buildFragments,
+	reorderBidiFragments,
+} from './paragraph-fragments';
 import { expectDefined } from '../expect-defined';
 import { effectiveTextScalePercent } from '../simple-types';
 import { cachedParagraphLayout } from './paragraph-cache';
@@ -219,7 +224,7 @@ function measureParagraph(
 		rightInsetPx: number;
 		gapBeforePx: number;
 		pageSpanningWrap?: true;
-		split?: boolean;
+		splitAt?: number;
 		hole?: { startPx: number; endPx: number };
 	}[] = [];
 	let runningY = 0;
@@ -402,6 +407,9 @@ function measureParagraph(
 	// The first fragment after each line's last tab, where justification starts (#442).
 	const afterTabs = new Map<number, number>();
 	const flushTabLines = new Set<number>();
+	const forgottenTabWidths = paragraph.forgetLastTabAlignment
+		? new Map<number, number>()
+		: undefined;
 	const softBreakLines = paragraph.doNotExpandShiftReturn ? new Set<number>() : undefined;
 
 	function flushLine(
@@ -424,8 +432,12 @@ function measureParagraph(
 				kernAfterPx: 0,
 			};
 		const fragments = buildFragments(rendered, paragraph);
-		for (const [index, { token }] of rendered.entries())
-			if (token.kind === 'tab') afterTabs.set(lineIndex, index + 1);
+		for (const [index, entry] of rendered.entries()) {
+			if (entry.token.kind !== 'tab') continue;
+			afterTabs.set(lineIndex, index + 1);
+			if (entry.forgetAlignment) forgottenTabWidths?.set(lineIndex, entry.widthPx);
+			else forgottenTabWidths?.delete(lineIndex);
+		}
 		const [firstPlaced] = placed;
 		// The first line of a paragraph starts at its first character, even when that is an anchor or
 		// field code that draws nothing in the line (Word reports offset 0 there too).
@@ -476,7 +488,7 @@ function measureParagraph(
 				fragment.object = { ...fragment.object, heightPx: extent.above + extent.below };
 		});
 		if (jump) {
-			boxFor(lineIndex).split = true;
+			box.splitAt = jump.index;
 			for (const fragment of fragments.slice(jump.index)) fragment.xPx += jump.shiftPx;
 		}
 		lines.push({
@@ -634,7 +646,7 @@ function measureParagraph(
 		const own = pieceWidths[index] ?? 0;
 		const total = (wordWidth.get(start) ?? 0) - (Number.isFinite(own) ? own : 0) + advance;
 		const before = tokenBeforeWord(index);
-		return total + (before?.token.kind === 'space' ? before.widthPx : 0);
+		return total + (before?.token.kind === 'space' ? (before.spaceRunPx ?? before.widthPx) : 0);
 	}
 	/** The placed token before the word `tokens[index]` belongs to, when that word began on this line. */
 	function tokenBeforeWord(index: number): PlacedToken | undefined {
@@ -660,6 +672,7 @@ function measureParagraph(
 			continue;
 		}
 		let leader: LayoutFragment['leader'];
+		let forgetAlignment: true | undefined;
 		let width = expectDefined(widths[tokenIndex], 'token width');
 		const marker = paragraph.runs[token.runIndex]?.marker;
 		const markerFactor =
@@ -713,8 +726,15 @@ function measureParagraph(
 				beforeDecimalPx,
 				paragraph.defaultTabStopPx,
 				contentWidthPx - lineEnd(lines.length),
+				marker || paragraph.forgetLastTabAlignment
+					? {
+							listSuffix: marker !== undefined,
+							...(paragraph.forgetLastTabAlignment ? { forgetLastAlignment: true } : {}),
+						}
+					: undefined,
 			);
 			alignedEndPx = tab.endPx;
+			forgetAlignment = tab.forgetAlignment;
 			width = tab.widthPx;
 			leader = tab.leader === 'none' ? undefined : tab.leader;
 			if (tab.flush) flushTabLines.add(lines.length);
@@ -735,7 +755,8 @@ function measureParagraph(
 		const before =
 			effectiveAlign === 'justify' &&
 			paragraph.squeezeJustifiedSpaces !== false &&
-			token.kind === 'word'
+			token.kind === 'word' &&
+			token.glue !== 'nonBreakingHyphen'
 				? tokenBeforeWord(tokenIndex)?.token
 				: undefined;
 		const squeezePx =
@@ -871,13 +892,18 @@ function measureParagraph(
 		if (token.kind === 'space' && placed.length === 0 && !keepLeadingSpaces) continue;
 		if (!placed.length) firstToken = wordPosition(tokenIndex, token);
 		const kernAfterPx = kerns[tokenIndex] ?? 0;
+		const previousSpace = token.kind === 'space' ? placed.at(-1) : undefined;
 		placed.push({
 			token,
 			widthPx: width,
 			...(kernAfterPx ? { kernAfterPx } : {}),
 			...(leader ? { leader } : {}),
+			...(forgetAlignment ? { forgetAlignment } : {}),
 			...(markerFactor ? { xOffsetPx: -width * markerFactor } : {}),
 			...(markerFactor || spacePx ? { advancePx: advance + spacePx } : {}),
+			...(previousSpace?.token.kind === 'space'
+				? { spaceRunPx: advance + (previousSpace.spaceRunPx ?? previousSpace.widthPx) }
+				: {}),
 		});
 		if (fits && squeezePx > 0 && lineWidthPx + advance > limit) squeezedLines.add(lineIndex);
 		lineWidthPx += borderRoom + (token.kind === 'tab' ? width : advance + spacePx);
@@ -912,8 +938,9 @@ function measureParagraph(
 			: availableWidth(index);
 		const compress = compressedLines.has(index);
 		const compressed = compress ? compressTagLine(line.fragments, width) : line.fragments;
+		const splitAt = boxes[index]?.splitAt;
 		const ordered =
-			afterTabs.has(index) || boxes[index]?.split
+			afterTabs.has(index) || splitAt !== undefined
 				? compressed
 				: reorderBidiFragments(compressed, paragraph);
 		const aligned = alignFragments(
@@ -925,11 +952,19 @@ function measureParagraph(
 				softBreakLines?.has(index) === true ||
 				pageBreakAfterLine.has(index) ||
 				columnBreakAfterLine.has(index),
-			boxes[index]?.split || compressed !== line.fragments ? 'left' : effectiveAlign,
+			splitAt !== undefined || compressed !== line.fragments ? 'left' : effectiveAlign,
 			squeezedLines.has(index),
 			afterTabs.get(index),
 			flushTabLines.has(index),
+			forgottenTabWidths?.get(index),
 		);
+		if (
+			splitAt !== undefined &&
+			compressed === line.fragments &&
+			(effectiveAlign === 'center' || effectiveAlign === 'right')
+		) {
+			alignSplitFragments(aligned, splitAt, width, availableWidth(index), effectiveAlign);
+		}
 		if (startX !== 0) {
 			for (let f = 0; f < aligned.length; f++) aligned[f]!.xPx += startX;
 		}

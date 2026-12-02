@@ -277,6 +277,7 @@ export async function readPackage(
 			parts.overrideTableStyleFontSizeAndJustification;
 	if (parts.doNotUseHtmlParagraphAutoSpacing) model.doNotUseHtmlParagraphAutoSpacing = true;
 	if (parts.doNotExpandShiftReturn) model.doNotExpandShiftReturn = true;
+	if (parts.forgetLastTabAlignment) model.forgetLastTabAlignment = true;
 	if (parts.useWord2013TrackBottomHyphenation !== undefined)
 		model.useWord2013TrackBottomHyphenation = parts.useWord2013TrackBottomHyphenation;
 	if (parts.allowHyphenationAtTrackBottom !== undefined)

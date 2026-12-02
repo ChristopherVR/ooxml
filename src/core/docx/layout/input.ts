@@ -225,6 +225,8 @@ export interface LayoutParagraph {
 	squeezeJustifiedSpaces?: false;
 	/** Soft line breaks leave justified lines at their natural width. */
 	doNotExpandShiftReturn?: true;
+	/** Omit the width of the final aligned tab when centring or right-aligning a line. */
+	forgetLastTabAlignment?: true;
 	/** Mandatory paragraph after a table, outside the preceding table's column balance. */
 	afterTableSectionBreak?: boolean;
 	kind: 'paragraph';

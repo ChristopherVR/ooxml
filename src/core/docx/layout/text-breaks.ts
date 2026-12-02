@@ -14,9 +14,9 @@ export { isEastAsianChar };
 /**
  * Why a token may not start a line on its own: `kinsoku` (a prohibited character at the
  * boundary), `word` (a word split between formatted runs), `controlTag` (a tag and its content), or `nbsp` (a space that touches a non-breaking space,
- * and the word after it).
+ * and the word after it), or `nonBreakingHyphen` (a nonbreaking hyphen separated by spaces).
  */
-export type TokenGlue = 'kinsoku' | 'word' | 'controlTag' | 'nbsp';
+export type TokenGlue = 'kinsoku' | 'word' | 'controlTag' | 'nbsp' | 'nonBreakingHyphen';
 
 /** Resume at a token boundary, or within a word split across lines. */
 export type TokenPosition = number | { index: number; offset: number };

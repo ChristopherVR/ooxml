@@ -233,6 +233,7 @@ export async function parseDocumentParts(
 			? { doNotUseHtmlParagraphAutoSpacing: true }
 			: {}),
 		...(settings.doNotExpandShiftReturn ? { doNotExpandShiftReturn: true } : {}),
+		...(settings.forgetLastTabAlignment ? { forgetLastTabAlignment: true } : {}),
 		...(settings.useWord2013TrackBottomHyphenation !== undefined
 			? { useWord2013TrackBottomHyphenation: settings.useWord2013TrackBottomHyphenation }
 			: {}),

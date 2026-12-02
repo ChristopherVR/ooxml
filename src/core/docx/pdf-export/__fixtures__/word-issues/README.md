@@ -14,3 +14,11 @@ the same issue threads.
 The bitmap's PNG payload has two zero bytes after IEND for the record's four-byte alignment.
 
 The three `row-keepnext-*` and `row-no-keepnext-control.docx` attachments from #613 exercise row pagination. The corresponding Word 16 PDFs on the issue establish the expected split after cell paragraph 9 (control and middle-only keep) or 1 (keep chain starting at the second paragraph).
+
+`bullet-wide-hanging.docx` and `bullet-wider-than-hanging.docx` are the original
+attachments from [#651](https://github.com/ChristopherVR/ooxml/issues/651). Word 16
+(build 16.0.20625) puts the first list entry at 124.82 pt and 106.82 pt,
+respectively. The narrow attachment has no settings part. Adding a default tab
+interval of 709 twips moves the first entry to Word's second default stop at
+141.74 pt. `export-pdf-word-line-issues.test.ts` checks both attachments and the
+709-twip variant using the measured Wingdings glyph advance.

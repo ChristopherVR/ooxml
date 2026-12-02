@@ -44,8 +44,10 @@ function parseMarkerFormat(rPr: XmlElement | undefined): NumberingMarkerFormat |
 	if (family) format.fontFamily = family;
 	const size = parseInteger(getW(first(rPr, 'sz'), 'val'));
 	if (size !== undefined && size > 0) format.fontSizeHalfPoints = size;
-	if (onOffElement(first(rPr, 'b')) === true) format.bold = true;
-	if (onOffElement(first(rPr, 'i')) === true) format.italic = true;
+	const bold = onOffElement(first(rPr, 'b'));
+	const italic = onOffElement(first(rPr, 'i'));
+	if (bold !== undefined) format.bold = bold;
+	if (italic !== undefined) format.italic = italic;
 	const color = getW(first(rPr, 'color'), 'val');
 	if (color && /^[0-9a-f]{6}$/i.test(color)) format.color = `#${color.toLowerCase()}`;
 	return Object.keys(format).length ? format : undefined;

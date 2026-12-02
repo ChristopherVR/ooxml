@@ -16,6 +16,7 @@ export interface CompatibilitySettings {
 	/** `w:compat/w:doNotUseHTMLParagraphAutoSpacing`. */
 	doNotUseHtmlParagraphAutoSpacing?: boolean;
 	doNotExpandShiftReturn?: boolean;
+	forgetLastTabAlignment?: boolean;
 	useWord2013TrackBottomHyphenation?: boolean;
 	allowHyphenationAtTrackBottom?: boolean;
 }
@@ -30,6 +31,7 @@ export interface CompatibilityProfile {
 	/** Legacy `w:compat` child options. */
 	doNotUseHtmlParagraphAutoSpacing: boolean;
 	doNotExpandShiftReturn: boolean;
+	forgetLastTabAlignment: boolean;
 }
 
 /** Reads the compatibility mode and legacy options from `w:settings/w:compat`. */
@@ -57,6 +59,9 @@ export function readCompatibilitySettings(compat: XmlElement | undefined): Compa
 		...(onOffElement(first(compat, 'doNotUseHTMLParagraphAutoSpacing')) === true
 			? { doNotUseHtmlParagraphAutoSpacing: true }
 			: {}),
+		...(onOffElement(first(compat, 'forgetLastTabAlignment')) === true
+			? { forgetLastTabAlignment: true }
+			: {}),
 		...(onOffElement(first(compat, 'doNotExpandShiftReturn')) === true
 			? { doNotExpandShiftReturn: true }
 			: {}),
@@ -71,6 +76,7 @@ export function compatibilityProfile(settings: CompatibilitySettings): Compatibi
 		...(mode !== undefined ? { mode } : {}),
 		doNotUseHtmlParagraphAutoSpacing: settings.doNotUseHtmlParagraphAutoSpacing === true,
 		doNotExpandShiftReturn: settings.doNotExpandShiftReturn === true,
+		forgetLastTabAlignment: settings.forgetLastTabAlignment === true,
 	};
 }
 
@@ -80,6 +86,11 @@ export function compatibilityProfile(settings: CompatibilitySettings): Compatibi
  */
 export function addsParagraphSpacing(profile: CompatibilityProfile): boolean {
 	return profile.doNotUseHtmlParagraphAutoSpacing;
+}
+
+/** Word 2003 through 2010 can omit the last aligned tab's width when aligning the line (#634). */
+export function forgetsLastTabAlignment(profile: CompatibilityProfile): boolean {
+	return profile.generation === 'legacy' && profile.forgetLastTabAlignment;
 }
 
 /** Word's modern justification can squeeze word spaces to fit an extra word. */

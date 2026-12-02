@@ -83,6 +83,7 @@ describe('compatibilityProfile', () => {
 			generation: 'legacy',
 			doNotUseHtmlParagraphAutoSpacing: false,
 			doNotExpandShiftReturn: false,
+			forgetLastTabAlignment: false,
 		});
 	});
 

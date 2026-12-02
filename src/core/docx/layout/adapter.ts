@@ -68,6 +68,7 @@ import {
 	addsParagraphSpacing,
 	attachesFootnotesToBodyColumns,
 	compatibilityProfile,
+	forgetsLastTabAlignment,
 	honoursLayoutInCell,
 	keepsSpaceBeforePageBreak,
 	keepsKeepNextParagraphsWhole,
@@ -370,6 +371,7 @@ export function adaptDocumentModel(
 	const compatibility = compatibilityProfile(model);
 	const addParagraphSpacing = addsParagraphSpacing(compatibility);
 	const squeeze = squeezesJustifiedSpaces(compatibility);
+	const forgetLastTab = forgetsLastTabAlignment(compatibility);
 	const keepSpaceBeforePageBreak = keepsSpaceBeforePageBreak(compatibility);
 	const keepNextParagraphsWhole = keepsKeepNextParagraphsWhole(compatibility);
 	const keepWrappingFloatsAboveBottomMargin = keepsWrappingFloatsAboveBottomMargin(compatibility);
@@ -401,7 +403,7 @@ export function adaptDocumentModel(
 			tableStyles: model.tableStyles,
 			theme: model.theme,
 			fontFallbacks: model.fontFallbacks,
-			compatibilityKey: `${addParagraphSpacing ? 1 : 0}${squeeze ? 1 : 0}${keepSpaceBeforePageBreak ? 1 : 0}${keepWrappingFloatsAboveBottomMargin ? 1 : 0}${compatibility.doNotExpandShiftReturn ? 1 : 0}${honoursLayoutInCell(compatibility) ? 1 : 0}${model.compatibilityMode ?? ''}`,
+			compatibilityKey: `${addParagraphSpacing ? 1 : 0}${squeeze ? 1 : 0}${keepSpaceBeforePageBreak ? 1 : 0}${keepWrappingFloatsAboveBottomMargin ? 1 : 0}${compatibility.doNotExpandShiftReturn ? 1 : 0}${forgetLastTab ? 1 : 0}${honoursLayoutInCell(compatibility) ? 1 : 0}${model.compatibilityMode ?? ''}`,
 			defaultTabStopTwips: model.defaultTabStopTwips,
 			formFieldShading: model.formFieldShading,
 			overrideTableStyleFontSizeAndJustification: model.overrideTableStyleFontSizeAndJustification,
@@ -797,9 +799,10 @@ export function adaptDocumentModel(
 		const taggedRuns = edges ? adaptBlockContentControlTags(runs, edges) : runs;
 		const markRun = () =>
 			adaptRun(paragraphMarkRun(paragraph), paragraph.style, undefined, tableStyleRun);
-		const mark = runs.some((run) => !run.hidden && (run.text || run.object))
-			? undefined
-			: markRun();
+		const hasText = runs.some((run) => !run.hidden && (run.object || /[^ \t\n]/.test(run.text)));
+		const hasLineBreak =
+			hasText && runs.some((run) => !run.hidden && (run.breakAfter || run.text.includes('\n')));
+		const mark = !hasText || hasLineBreak ? markRun() : undefined;
 		// Word formats the number with the paragraph mark (`w:pPr/w:rPr`, the style, the defaults),
 		// never with the first run of the text.
 		const marker = label ? labelRun(label, mark ?? markRun()) : undefined;
@@ -807,6 +810,7 @@ export function adaptDocumentModel(
 			kind: 'paragraph',
 			id: paragraph.id,
 			...(!squeeze ? { squeezeJustifiedSpaces: false as const } : {}),
+			...(forgetLastTab ? { forgetLastTabAlignment: true } : {}),
 			// Measured in Word 16: distributed paragraphs still expand lines ending in a soft break.
 			...(compatibility.doNotExpandShiftReturn && resolved.justification !== 'distribute'
 				? { doNotExpandShiftReturn: true }
