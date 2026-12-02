@@ -59,11 +59,27 @@ export function scanLines(text) {
 	return rows;
 }
 
+function stripHtmlTags(input) {
+	let out = '';
+	let i = 0;
+	while (i < input.length) {
+		if (input[i] === '<') {
+			const close = input.indexOf('>', i + 1);
+			if (close > i + 1) {
+				i = close + 1;
+				continue;
+			}
+		}
+		out += input[i];
+		i++;
+	}
+	return out;
+}
+
 function slugs(heading) {
-	const text = heading
-		.replace(/\s*\{#[^}]+\}\s*$/, '')
-		.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-		.replace(/<[^>]+>/g, '')
+	const text = stripHtmlTags(
+		heading.replace(/\s*\{#[^}]+\}\s*$/, '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1'),
+	)
 		.replace(/[`*_~]/g, (c) => (c === '_' ? '_' : ''))
 		.trim()
 		.toLowerCase();

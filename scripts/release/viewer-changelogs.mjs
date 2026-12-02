@@ -19,7 +19,7 @@
  *   node scripts/release/viewer-changelogs.mjs --backfill                 (every package day missing a section)
  * Both print the files they changed.
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -169,12 +169,21 @@ export function viewerPackageTable(table = VIEWER_PACKAGES) {
 	return viewers;
 }
 
+function readFileIfExists(path, fallback = null) {
+	try {
+		return readFileSync(path, 'utf8');
+	} catch (error) {
+		if (error && error.code === 'ENOENT') return fallback;
+		throw error;
+	}
+}
+
 /** Every package release of one viewer, read from the package changelogs under `root`. */
 function packageReleases(root, packages) {
 	return packages.flatMap(({ npm, changelog }) => {
-		const path = join(root, changelog);
-		if (!existsSync(path)) return [];
-		return parsePackageChangelog(readFileSync(path, 'utf8')).map((s) => ({ npm, ...s }));
+		const text = readFileIfExists(join(root, changelog));
+		if (text === null) return [];
+		return parsePackageChangelog(text).map((s) => ({ npm, ...s }));
 	});
 }
 
@@ -213,7 +222,7 @@ export function updateViewerChangelogs(
 	for (const [viewer, packages] of viewerPackageTable(table)) {
 		const releases = packageReleases(root, packages);
 		const path = join(root, 'viewers', viewer, 'CHANGELOG.md');
-		const before = existsSync(path) ? readFileSync(path, 'utf8') : `${HEADER}\n`;
+		const before = readFileIfExists(path, `${HEADER}\n`);
 		let text = before;
 		const pending = plan ? pendingViewerSection(text) : null;
 		const released = plan ? viewerReleases(plan, viewer) : new Map();

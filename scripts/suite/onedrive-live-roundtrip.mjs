@@ -15,7 +15,6 @@
  *   non-overlapping edits B and C, the second hits the eTag conflict and merges; 5 optional
  *   --restore uploads the original bytes again (default keeps the edits).
  */
-import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { checkToken, describeToken, normalizeToken } from './onedrive-token-check.mjs';
 import { fmtBytes, fmtMs, fmtRate, renderTable, throughput } from './onedrive-speed-lib.mjs';
@@ -58,15 +57,14 @@ const SAFE_MESSAGE = /^(Token|Edit|The |Marker|No |Microsoft|Could|Merge)/u;
 
 async function main() {
 	const options = parseRoundtripArgs(process.argv.slice(2));
-	let fileText;
 	if (options.env) {
 		try {
-			fileText = readFileSync(options.env, 'utf8');
+			process.loadEnvFile(options.env);
 		} catch {
-			fileText = undefined;
+			// Missing or unreadable env file falls through to process.env / SKIP.
 		}
 	}
-	const token = resolveToken(process.env, fileText);
+	const token = resolveToken(process.env);
 	const shareUrl = process.env[options.linkEnv];
 	if (!token) {
 		console.log('SKIP: no GRAPH_TOKEN available (environment or --env file). Nothing was run.');
