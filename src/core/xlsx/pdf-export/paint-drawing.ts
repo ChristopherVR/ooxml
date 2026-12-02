@@ -21,6 +21,7 @@ import {
 	formControlSvg,
 	renderChartSvg,
 	shapeSvg,
+	workbookFontFamily,
 	type CalcEngine,
 	type DrawingObject,
 	type GridMetrics,
@@ -84,6 +85,7 @@ export async function prepareDrawings(
 	omit: (kind: string, reason: string) => void,
 	optimize: PdfOptimizeOptions = {},
 	onDownsampled?: () => void,
+	calcPrint = false,
 ): Promise<WorksheetDrawing[]> {
 	const sheet = workbook.sheets[sheetIndex]!;
 	const refs = createRefEvaluator(workbook, calc, { sheet: sheetIndex });
@@ -145,7 +147,12 @@ export async function prepareDrawings(
 			const view = chart && chartView(workbook, sheetIndex, chart, refs);
 			let markup: string | undefined;
 			let drawingNotes: string[] = [];
-			if (view?.supported) markup = renderChartSvg(view, box.w, box.h);
+			if (view?.supported)
+				markup = renderChartSvg(view, box.w, box.h, {
+					...(calcPrint
+						? { calcPrint, defaultFontFamily: workbookFontFamily(workbook.theme?.minorFont) }
+						: {}),
+				});
 			else if (shape) markup = shapeSvg(shape, box.w, box.h, { theme: workbook.theme });
 			else if (drawing.kind === 'smartArt') {
 				const anchor = anchorToPixelBox(

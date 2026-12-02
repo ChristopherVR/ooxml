@@ -7,7 +7,8 @@ import { chartAxisRatio, chartAxisLabels, type ChartAxisView } from './chart-vie
 // size, scaled as PowerPoint scales it: `../bubble-radius`).
 import { computeBubbleRadius, maxBubbleSize, medianBubbleRadius } from '../bubble-radius';
 import { scatterAnalysis } from './chart-svg-analysis';
-import { type AxisScale } from './chart-scale';
+import { niceScale, type AxisScale } from './chart-scale';
+import { extentOf } from '../extent';
 import { line, n, text, textWidth, type Rect } from './chart-svg-util';
 import type { ChartViewModel } from './chart-view';
 import { chartAreaRect, chartStroke, chartTextAttributes } from './chart-svg-appearance';
@@ -24,7 +25,8 @@ export function scatter(
 	options?: ChartSvgOptions,
 ): void {
 	const ys = model.valueAxis;
-	const xs = model.xAxis;
+	const calcBubble = options?.calcPrint && model.type === 'bubble';
+	const xs = calcBubble ? calcBubbleXAxis(model, model.axes?.category) : model.xAxis;
 	if (!ys || !xs) return;
 	const yLabels = ys.ticks.map((t) => axisTickText(t, model.axes?.value));
 	const valueAttrs = chartTextAttributes(model, 'valueAxis')!;
@@ -37,12 +39,15 @@ export function scatter(
 	const categoryLabels =
 		chartAxisLabels(model.axes?.category) &&
 		model.appearance?.categoryAxis?.labelsVisible !== false;
-	const labelW = valueLabels ? Math.max(...yLabels.map((l) => textWidth(l, valueSize)), 8) + 6 : 4;
+	const labelW = valueLabels
+		? Math.max(...yLabels.map((l) => textWidth(l, valueSize)), 8) + (calcBubble ? 3 : 6)
+		: 4;
+	const topInset = calcBubble ? valueSize + 4 : 4;
 	const auto: Rect = {
 		x: area.x + labelW,
-		y: area.y + 4,
+		y: area.y + topInset,
 		w: Math.max(1, area.w - labelW - 8),
-		h: Math.max(1, area.h - Math.max(20, categorySize * 1.5)),
+		h: Math.max(1, area.h - Math.max(20, categorySize * 1.5) - (topInset - 4)),
 	};
 	const printMetrics = options?.powerpointPrint;
 	const measure = { ...options, ...printMetrics };
@@ -74,17 +79,21 @@ export function scatter(
 	const plot = printPlot || chartPlotRect(model, auto, area, size);
 	const bubble = model.type === 'bubble' ? model.bubble : undefined;
 	// One size scale for the whole chart, so bubbles stay comparable across series.
-	const biggest = maxBubbleSize(
-		model.series.flatMap((s) => (s.sizes ?? []).filter((v): v is number => v !== null)),
-	);
+	const sizes = model.series.flatMap((s) => (s.sizes ?? []).filter((v): v is number => v !== null));
+	const biggest = calcBubble ? extentOf(sizes).max : maxBubbleSize(sizes);
 	const median = medianBubbleRadius(plot.w, plot.h);
-	const radiusOf = (size: number | undefined): number | undefined =>
-		bubble && !(size !== undefined && size < 0 && !bubble.showNegativeBubbles)
-			? computeBubbleRadius(size, biggest, median, bubble)
-			: undefined;
+	const radiusOf = (size: number | undefined): number | undefined => {
+		if (!bubble || (size !== undefined && size < 0 && !bubble.showNegativeBubbles))
+			return undefined;
+		if (calcBubble)
+			return size && biggest > 0
+				? (Math.min(plot.w, plot.h) / 8) * Math.sqrt(Math.abs(size) / biggest)
+				: undefined;
+		return computeBubbleRadius(size, biggest, median, bubble);
+	};
 	// Like Excel, both axes extend by the largest radius so an edge bubble is never clipped.
 	let reach = 0;
-	if (bubble)
+	if (bubble && !calcBubble)
 		for (const s of model.series)
 			s.values.forEach((_, i) => {
 				reach = Math.max(reach, radiusOf(s.sizes?.[i] ?? undefined) ?? 0);
@@ -129,7 +138,7 @@ export function scatter(
 			out.push(
 				text(
 					px(t),
-					plot.y + plot.h + (printPlot ? categorySize * 1.58 : categorySize + 3),
+					plot.y + plot.h + (printPlot ? categorySize * 1.58 : categorySize + (calcBubble ? 1 : 3)),
 					axisTickText(t, model.axes?.category),
 					{
 						anchor: 'middle',
@@ -183,10 +192,29 @@ export function scatter(
 			const r = radiusOf(s.sizes?.[i] ?? undefined);
 			if (r === undefined) return;
 			marks.push({ series: s, index: i, x: px(x), y: py(v), radius: r });
+			const opacity = calcBubble ? '' : ' fill-opacity="0.6"';
 			out.push(
-				`<circle cx="${n(px(x))}" cy="${n(py(v))}" r="${n(r)}" fill="${fill}" fill-opacity="0.6" data-chart-series="${si}" data-chart-point="${i}"${filter}/>`,
+				`<circle cx="${n(px(x))}" cy="${n(py(v))}" r="${n(r)}" fill="${fill}"${opacity} data-chart-series="${si}" data-chart-point="${i}"${filter}/>`,
 			);
 		});
 	pointLabels(model, marks, out);
 	scatterAnalysis(model, px, py, out, printMetrics ? plot : undefined);
+}
+
+function calcBubbleXAxis(model: ChartViewModel, axis: ChartAxisView | undefined) {
+	const scaling = axis?.source.scaling;
+	if (
+		scaling?.min !== undefined ||
+		scaling?.max !== undefined ||
+		axis?.source.majorUnit !== undefined ||
+		axis?.source.minorUnit !== undefined ||
+		axis?.range.logScale
+	)
+		return model.xAxis;
+	const values = model.series
+		.flatMap((s) => s.xValues ?? [])
+		.filter((v): v is number => v !== null);
+	if (!values.length) return model.xAxis;
+	const { min, max } = extentOf(values);
+	return niceScale(min, max, { noZero: true });
 }

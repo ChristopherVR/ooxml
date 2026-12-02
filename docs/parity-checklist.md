@@ -258,6 +258,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       cell line breaks, paints overflow beyond the implicit used range on the final horizontal
       page, and continues footer page numbers across worksheets. It also paints authored table
       fills and borders and the Light 1 and Medium 2 table styles measured by the corpus.
+- [x] **P2** The Calc PDF profile uses proportional bubble areas and Calc-style bubble plot
+      spacing, distinguishes line series in chart legends, and prints pivot report borders and
+      total captions from the cached layout.
+- [ ] **P2** Calc PDF parity still needs the native layout and display formats of some filtered
+      pivot tables and compact cross-tabs, plus the native rendering of other chart families.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
       pictures, some cell decorations and some drawing effects. Excel printer-dependent
       pagination across additional printer settings, right-to-left layout, and remaining visual

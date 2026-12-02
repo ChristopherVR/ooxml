@@ -153,8 +153,48 @@ it('includes hidden drawing bounds in pagination without painting the object', a
 
 it('matches the three Calc pages for the Excel chart families fixture', async () => {
 	const bytes = readFileSync(new URL('../__fixtures__/excel-chart-families.xlsx', import.meta.url));
-	const { report } = await exportXlsxPdf(await loadXlsx(bytes), { printProfile: 'calc' });
-	expect(report.pages).toBe(3);
+	const workbook = await loadXlsx(bytes);
+	const calc = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const excel = await exportXlsxPdf(workbook, { printProfile: 'excel' });
+	expect(calc.report.pages).toBe(3);
+	const bubbles = async (bytes: Uint8Array) => {
+		const page = await (await openPdf(bytes)).page(0);
+		return (page.paths ?? []).filter(
+			(path) =>
+				path.fill === '#156082' &&
+				path.y0 > 500 &&
+				path.y1 < 690 &&
+				path.segments.some(({ op }) => op === 'C'),
+		);
+	};
+	const calcBubbles = await bubbles(calc.bytes);
+	const excelBubbles = await bubbles(excel.bytes);
+	expect(calcBubbles).toHaveLength(4);
+	expect(excelBubbles).toHaveLength(4);
+	const diameter = (paths: Awaited<ReturnType<typeof bubbles>>) =>
+		Math.max(...paths.map(({ x0, x1 }) => x1 - x0));
+	expect(diameter(calcBubbles)).toBeGreaterThan(diameter(excelBubbles) * 1.3);
+	const minOpacity = (paths: Awaited<ReturnType<typeof bubbles>>) =>
+		Math.min(...paths.map(({ fillAlpha }) => fillAlpha ?? 1));
+	expect(minOpacity(calcBubbles)).toBeGreaterThan(minOpacity(excelBubbles));
+});
+
+it('prints Calc pivot totals and borders using the cached report cells', async () => {
+	const bytes = readFileSync(
+		new URL('../__fixtures__/excel-pivot-compact-top.xlsx', import.meta.url),
+	);
+	const workbook = await loadXlsx(bytes);
+	const calc = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const excel = await exportXlsxPdf(workbook);
+	expect(calc.report.pages).toBe(2);
+	const page = await (await openPdf(calc.bytes)).page(0);
+	const spans = page.spans.map(({ text }) => text);
+	expect(spans).toContain('Total Result');
+	expect(spans).toContain('57');
+	expect(page.rules.some(({ stroked, lineWidth }) => stroked && lineWidth >= 1.9)).toBe(true);
+	expect((await (await openPdf(excel.bytes)).page(0)).spans.map(({ text }) => text)).toContain(
+		'Grand Total',
+	);
 });
 
 it('keeps fractional authored row heights when Calc saved the workbook', async () => {

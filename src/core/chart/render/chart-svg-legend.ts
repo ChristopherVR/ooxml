@@ -1,5 +1,6 @@
 import { rect, text, type Rect } from './chart-svg-util';
-import type { ChartViewModel } from './chart-view';
+import type { ChartSeriesView, ChartViewModel } from './chart-view';
+import { chartSeriesMarkerSvg } from './chart-svg-markers';
 import { chartAreaRect, chartTextAttributes } from './chart-svg-appearance';
 import {
 	chartTextWidth,
@@ -82,6 +83,7 @@ interface LegendEntry {
 	label: string;
 	color: string;
 	stroke?: ChartStrokeView;
+	lineSeries?: ChartSeriesView;
 }
 
 const TREND_NAMES = {
@@ -169,10 +171,31 @@ function legendEntries(model: ChartViewModel): LegendEntry[] {
 			{ label: 'Decrease', color: model.waterfall.colors.decrease },
 			{ label: 'Total', color: model.waterfall.colors.total },
 		];
-	return [...model.series, ...(model.extraGroups ?? []).flatMap((g) => g.series)].map((s) => ({
-		label: s.name,
-		color: s.color,
-	}));
+	return [{ type: model.type, series: model.series }, ...(model.extraGroups ?? [])].flatMap(
+		({ type, series }) =>
+			series.map((s) => ({
+				label: s.name,
+				color: s.color,
+				...(type === 'line' ? { lineSeries: s } : {}),
+			})),
+	);
+}
+
+function legendKey(entry: LegendEntry, x: number, y: number, width: number): string {
+	const series = entry.lineSeries;
+	if (!series || width === 8) return rect(x, y, width, 8, entry.color);
+	const stroke = series.stroke ?? { color: series.color, width: 2 };
+	const center = y + 4;
+	return (
+		`<line x1="${x}" y1="${center}" x2="${x + width}" y2="${center}" ${strokeAttributes(stroke)}/>` +
+		chartSeriesMarkerSvg(
+			{ color: series.color, ...(series.marker ? { marker: series.marker } : {}) },
+			0,
+			x + width / 2,
+			center,
+			3,
+		)
+	);
 }
 
 /** Draws the legend and returns the area left for the plot. */
@@ -199,13 +222,14 @@ function automaticLegend(
 	const attrs = chartTextAttributes(model, 'legend')!;
 	const size = attrs.size ?? 10;
 	const rowH = Math.max(16, size * 1.4);
+	const keyWidth = options.calcPrint && entries.some(({ lineSeries }) => lineSeries) ? 24 : 8;
 	if (printHorizontalLegend(model, area, printEntries, out, options, bounds)) {
 		const reserve = rowH + 4;
 		return { ...area, y: area.y + (pos === 't' ? reserve : 0), h: area.h - reserve };
 	}
 	if (pos === 't' || pos === 'b') {
 		const widths = entries.map((e) =>
-			Math.min(chartTextWidth(e.label, attrs, options) + 20, area.w / 2),
+			Math.min(chartTextWidth(e.label, attrs, options) + keyWidth + 12, area.w / 2),
 		);
 		const total = widths.reduce((a, b) => a + b, 0);
 		let x = area.x + Math.max(0, (area.w - total) / 2);
@@ -221,8 +245,15 @@ function automaticLegend(
 		);
 		entries.forEach((e, i) => {
 			const w = widths[i] ?? 0;
-			out.push(rect(x, y, 8, 8, e.color));
-			out.push(text(x + 12, y + 8, fitChartText(e.label, w - 16, attrs, options), attrs));
+			out.push(legendKey(e, x, y, keyWidth));
+			out.push(
+				text(
+					x + keyWidth + 4,
+					y + 8,
+					fitChartText(e.label, w - keyWidth - 8, attrs, options),
+					attrs,
+				),
+			);
 			x += w;
 		});
 		return pos === 't'
@@ -231,7 +262,7 @@ function automaticLegend(
 	}
 	const width = Math.min(
 		area.w * 0.35,
-		extentOf(entries.map((e) => chartTextWidth(e.label, attrs, options))).max + 22,
+		extentOf(entries.map((e) => chartTextWidth(e.label, attrs, options))).max + keyWidth + 14,
 	);
 	if (options.powerpointPrint?.measureText && !hasManualLayoutFields(model.legendLayout)) {
 		const metrics = { ...options, measureText: options.powerpointPrint.measureText };
@@ -279,8 +310,15 @@ function automaticLegend(
 	entries.forEach((e, i) => {
 		const y = y0 + i * rowH;
 		if (y + rowH > area.y + area.h + 2) return;
-		out.push(rect(x, y + 3, 8, 8, e.color));
-		out.push(text(x + 12, y + 11, fitChartText(e.label, width - 16, attrs, options), attrs));
+		out.push(legendKey(e, x, y + 3, keyWidth));
+		out.push(
+			text(
+				x + keyWidth + 4,
+				y + 11,
+				fitChartText(e.label, width - keyWidth - 8, attrs, options),
+				attrs,
+			),
+		);
 	});
 	return pos === 'l'
 		? { x: area.x + width + 8, y: area.y, w: area.w - width - 8, h: area.h }

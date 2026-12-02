@@ -29,6 +29,8 @@ import { paintPrintHeaders } from './paint-header';
 import { paintMergedBorders } from './paint-merged-borders';
 import { pdfGridMetrics } from './print-metrics';
 import { calcTableStyles } from '../layout/table-style';
+import { calcPivotPrint } from './calc-pivot-print';
+import { SourceIndex } from '../read/package';
 
 export interface XlsxPdfOptions extends StaticPdfFontOptions, PdfOptimizeOptions {
 	/** Defaults to visible worksheets. Explicit indices are zero-based. */
@@ -85,6 +87,8 @@ const HEADING_PIXELS = 24;
 export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions = {}) {
 	const selected = selectSheets(workbook, options.sheets ?? 'visible');
 	const calcProfile = options.printProfile === 'calc';
+	const calcSource =
+		calcProfile && workbook.source ? new SourceIndex(workbook.source.parts) : undefined;
 	const fonts = staticPdfFonts(
 		calcProfile
 			? {
@@ -146,6 +150,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 			() => {
 				downsampledPictures++;
 			},
+			calcProfile,
 		);
 		const printBounds = [
 			...drawings.map(({ bounds }) => bounds),
@@ -195,13 +200,15 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 			calc.evaluate(formula, at),
 		);
 		const tableStyleAt = calcProfile ? calcTableStyles(workbook, sheet) : undefined;
+		const pivotView = calcProfile ? calcPivotPrint(sheet, calcSource) : undefined;
 		const viewAt = (row: number, col: number, merged: boolean) => {
 			const tableStyle = tableStyleAt?.(row, col);
-			return cellView(workbook, index, row, col, cf, {
+			const view = cellView(workbook, index, row, col, cf, {
 				merged,
 				calcPrint: calcProfile,
 				...(tableStyle ? { tableStyle } : {}),
 			});
+			return pivotView?.(row, col, view) ?? view;
 		};
 		const mergedBordersAt = (row: number, col: number) => viewAt(row, col, true).borders;
 		const headings = sheet.printOptions?.headings ? HEADING_PIXELS : 0;

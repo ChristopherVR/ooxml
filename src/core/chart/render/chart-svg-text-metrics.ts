@@ -5,6 +5,8 @@ type TextAttributes = NonNullable<Parameters<typeof text>[3]>;
 type MeasureChartText = (content: string, font: string) => number;
 
 export interface ChartSvgOptions {
+	/** Use the Calc print profile's chart geometry and paint defaults. */
+	calcPrint?: boolean;
 	/**
 	 * The author's alt text for the chart's frame (`cNvPr/@descr`, `wp:docPr/@descr`). It becomes the
 	 * SVG's accessible name, ahead of the chart's visible title (`chartAccessibleName`).
