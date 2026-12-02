@@ -49,6 +49,10 @@ function paintEdge(
 
 const GRID_LINE: EdgeView = { widthPx: 0.5, style: 'solid', color: '#d9d9d9' };
 
+export interface PdfCellView extends CellView {
+	numberOverflow?: string;
+}
+
 export function paintCellEdge(
 	page: PdfVectorPage,
 	edge: EdgeView | undefined,
@@ -99,7 +103,7 @@ export function paintCellSurface(
 
 export function paintCellText(
 	page: PdfVectorPage,
-	view: CellView,
+	view: PdfCellView,
 	box: PixelBox,
 	fonts: PdfFontSet,
 	warn: (message: string) => void,
@@ -134,7 +138,9 @@ export function paintCellText(
 		}
 	}
 	if (view.isNumber && !view.wrap && !view.rotation && measure(source) > available)
-		source = '#'.repeat(Math.max(1, Math.floor(available / Math.max(1, measure('#')))));
+		source =
+			view.numberOverflow ??
+			'#'.repeat(Math.max(1, Math.floor(available / Math.max(1, measure('#')))));
 	const lines = view.wrap ? wrapPdfText(source, available, measure) : source.split(/\r\n|\r|\n/);
 	const lineHeight = style.size * (calcProfile && !view.verticalText && lines.length > 1 ? 1 : 1.2);
 	const textHeight = lines.length * lineHeight;

@@ -177,6 +177,18 @@ it('matches the three Calc pages for the Excel chart families fixture', async ()
 	const minOpacity = (paths: Awaited<ReturnType<typeof bubbles>>) =>
 		Math.min(...paths.map(({ fillAlpha }) => fillAlpha ?? 1));
 	expect(minOpacity(calcBubbles)).toBeGreaterThan(minOpacity(excelBubbles));
+	const calcPdf = await openPdf(calc.bytes);
+	const laterText = await Promise.all(
+		[1, 2].map(async (i) => (await calcPdf.page(i)).spans.map(({ text }) => text).join('\n')),
+	);
+	expect(laterText[0]).toContain('[3-12.25]');
+	expect(laterText[0]).toContain('Close');
+	expect(laterText[1]).toContain('Produce sunburst');
+	expect(laterText[1]).toContain('of LibreOffice');
+	expect(calc.report.omitted.filter(({ kind }) => kind === 'chart')).toHaveLength(3);
+	expect(excel.report.omitted.some(({ reason }) => reason.includes('Calc print profile'))).toBe(
+		false,
+	);
 });
 
 it('prints Calc pivot totals and borders using the cached report cells', async () => {
@@ -195,6 +207,21 @@ it('prints Calc pivot totals and borders using the cached report cells', async (
 	expect((await (await openPdf(excel.bytes)).page(0)).spans.map(({ text }) => text)).toContain(
 		'Grand Total',
 	);
+});
+
+it('expands compact cross-tab row labels and retains their cached amounts in the Calc PDF', async () => {
+	const bytes = readFileSync(
+		new URL('../__fixtures__/excel-pivot-captions-zh-compact.xlsx', import.meta.url),
+	);
+	const workbook = await loadXlsx(bytes);
+	const calc = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	expect(calc.report.pages).toBe(2);
+	const page = await (await openPdf(calc.bytes)).page(0);
+	const labels = page.spans.map(({ text }) => text);
+	expect(labels).toEqual(
+		expect.arrayContaining(['Category', 'Region', 'Year', 'Fruit Result', 'Total Result', '75.75']),
+	);
+	expect(page.rules.some(({ stroked, lineWidth }) => stroked && lineWidth >= 1.9)).toBe(true);
 });
 
 it('keeps fractional authored row heights when Calc saved the workbook', async () => {

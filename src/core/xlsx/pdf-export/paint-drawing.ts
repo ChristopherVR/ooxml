@@ -1,4 +1,5 @@
 import { rotateDelta } from '../../geometry/element-transform';
+import { calcChartPlaceholder } from '../../chart/render/chart-svg-calc-print';
 import {
 	collectSvgImages,
 	drawSvgLayers,
@@ -144,16 +145,21 @@ export async function prepareDrawings(
 					? drawing.chartEx
 					: undefined;
 		if (chart || shape || drawing.kind === 'smartArt' || drawing.kind === 'formControl') {
-			const view = chart && chartView(workbook, sheetIndex, chart, refs);
+			const view = chart && chartView(workbook, sheetIndex, chart, refs, calcPrint);
 			let markup: string | undefined;
 			let drawingNotes: string[] = [];
-			if (view?.supported)
+			if (view?.supported) {
+				if (calcPrint && calcChartPlaceholder(view.type))
+					omit(
+						'chart',
+						`The Calc print profile displays a placeholder for the ${view.type} series.`,
+					);
 				markup = renderChartSvg(view, box.w, box.h, {
 					...(calcPrint
 						? { calcPrint, defaultFontFamily: workbookFontFamily(workbook.theme?.minorFont) }
 						: {}),
 				});
-			else if (shape) markup = shapeSvg(shape, box.w, box.h, { theme: workbook.theme });
+			} else if (shape) markup = shapeSvg(shape, box.w, box.h, { theme: workbook.theme });
 			else if (drawing.kind === 'smartArt') {
 				const anchor = anchorToPixelBox(
 					sheet,

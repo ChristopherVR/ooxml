@@ -261,8 +261,12 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** The Calc PDF profile uses proportional bubble areas and Calc-style bubble plot
       spacing, distinguishes line series in chart legends, and prints pivot report borders and
       total captions from the cached layout.
-- [ ] **P2** Calc PDF parity still needs the native layout and display formats of some filtered
-      pivot tables and compact cross-tabs, plus the native rendering of other chart families.
+- [x] **P2** Calc PDF export uses the single-measure header and inherited formats of filtered
+      pivots, and expands compact cross-tab row labels within the existing print pages. The
+      chart-family corpus covers Calc histogram bins, the stock closing-price legend and
+      Calc's placeholder for unsupported waterfall, treemap and sunburst series.
+- [ ] **P2** Calc PDF parity still needs the native cache refresh behavior of filtered pivots,
+      additional cross-tab layouts and remaining chart plot and text differences.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
       pictures, some cell decorations and some drawing effects. Excel printer-dependent
       pagination across additional printer settings, right-to-left layout, and remaining visual

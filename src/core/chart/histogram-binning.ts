@@ -10,6 +10,8 @@ import { extentOf } from './extent';
 
 /** The `cx:layoutPr/cx:binning` properties that drive numeric binning. */
 export interface HistogramOptions {
+	/** Use Calc's interval boundaries and captions for the PDF print profile. */
+	calcPrint?: boolean;
 	binSize?: number | undefined;
 	binCount?: number | undefined;
 	intervalClosed?: 'l' | 'r' | undefined;
@@ -49,18 +51,18 @@ function binLabel(
  * gave 9 bins on the same data, visibly narrower than PowerPoint's own.
  */
 export function scottBinCount(values: ReadonlyArray<number>, min: number, max: number): number {
-	if (values.length < 2 || max <= min) {
-		return 1;
-	}
+	if (max <= min) return 1;
+	const width = scottBinWidth(values, 3.49);
+	return width > 0 ? Math.max(1, Math.ceil((max - min) / width)) : 1;
+}
+
+function scottBinWidth(values: ReadonlyArray<number>, factor: number): number {
+	if (values.length < 2) return 0;
 	const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
 	const variance =
 		values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (values.length - 1);
 	const sd = Math.sqrt(variance);
-	if (!(sd > 0)) {
-		return 1;
-	}
-	const width = 3.49 * sd * values.length ** (-1 / 3);
-	return Math.max(1, Math.ceil((max - min) / width));
+	return sd > 0 ? factor * sd * values.length ** (-1 / 3) : 0;
 }
 
 /**
@@ -106,6 +108,24 @@ function binGrid(values: ReadonlyArray<number>, options: HistogramOptions, close
 		options.binSize && options.binSize > 0 && Number.isFinite(options.binSize)
 			? options.binSize
 			: undefined;
+	if (options.calcPrint) {
+		const start = numericLimit(options.underflow) ?? min;
+		const end = numericLimit(options.overflow) ?? max;
+		const span = end - start;
+		const requested = options.binCount && options.binCount > 0 ? options.binCount : undefined;
+		const width = size ?? (requested ? span / requested : scottBinWidth(values, 3.5));
+		const wanted = size || !requested ? Math.ceil(span / width) : requested;
+		if (span > 0 && width > 0 && Number.isFinite(width) && wanted > 0) {
+			const count = Math.min(Math.ceil(wanted), MAX_HISTOGRAM_BINS);
+			return {
+				start,
+				width: wanted >= MAX_HISTOGRAM_BINS ? span / count : width,
+				count,
+				limited: wanted > MAX_HISTOGRAM_BINS,
+			};
+		}
+		return { start, width: 1, count: 1, limited: false };
+	}
 	if (size !== undefined) {
 		const start = Math.floor(min / size) * size;
 		const wanted =
@@ -137,7 +157,7 @@ export function histogramBinsLimited(
 	values: ReadonlyArray<number>,
 	options: HistogramOptions,
 ): boolean {
-	const closed = options.intervalClosed ?? 'l';
+	const closed = options.calcPrint ? 'r' : (options.intervalClosed ?? 'l');
 	const { regular } = partitionObservations(
 		values,
 		closed,
@@ -161,7 +181,7 @@ export function computeHistogramBins(
 	options: HistogramOptions,
 	format: HistogramValueFormatter = String,
 ): HistogramBin[] {
-	const closed = options.intervalClosed ?? 'l';
+	const closed = options.calcPrint ? 'r' : (options.intervalClosed ?? 'l');
 	const underflow = numericLimit(options.underflow);
 	const overflow = numericLimit(options.overflow);
 	const { under, over, regular } = partitionObservations(values, closed, underflow, overflow);
@@ -182,11 +202,14 @@ export function computeHistogramBins(
 			options,
 			closed,
 		);
-		const bins = Array.from({ length: count }, (_, index) => ({
-			value: 0,
-			label: binLabel(start + index * width, start + (index + 1) * width, closed, format),
-			sourceIndices: [] as number[],
-		}));
+		const bins = Array.from({ length: count }, (_, index) => {
+			const lower = start + index * width;
+			const upper = start + (index + 1) * width;
+			const label = options.calcPrint
+				? `${index === 0 && underflow === undefined ? '[' : '('}${format(Number(lower.toFixed(2)))}-${format(Number((index === count - 1 ? (overflow ?? upper) : upper).toFixed(2)))}]`
+				: binLabel(lower, upper, closed, format);
+			return { value: 0, label, sourceIndices: [] as number[] };
+		});
 		for (const item of regular) {
 			const rawIndex =
 				closed === 'r'

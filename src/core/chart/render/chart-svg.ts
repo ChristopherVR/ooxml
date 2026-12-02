@@ -11,6 +11,7 @@ import type { ChartViewModel } from './chart-view';
 import { chartAreaRect, chartTextAttributes, chartGradientPaint } from './chart-svg-appearance';
 import { chartLegendSvg } from './chart-svg-legend';
 import { chartRichTitleSvg } from './chart-svg-title-text';
+import { calcChartPlaceholder, calcChartPlaceholderSvg } from './chart-svg-calc-print';
 import {
 	CHART_FONT_FAMILY,
 	chartTextWidth,
@@ -99,7 +100,12 @@ export function renderChartSvg(
 			: chartLegendSvg(model, area, { width: w, height: h }, options);
 	area = legend.plot;
 	if (!legend.foreground) out.push(legend.markup);
-	if (area.w > 4 && area.h > 4) {
+	const calcPlaceholder = options.calcPrint && calcChartPlaceholder(model.type);
+	if (calcPlaceholder) {
+		if (model.type === 'waterfall' && area.w > 4 && area.h > 4)
+			out.push(cartesianSvg(model, area, { width: w, height: h }, options));
+		out.push(calcChartPlaceholderSvg(w, h));
+	} else if (area.w > 4 && area.h > 4) {
 		if (chart3DApplies(model)) out.push(chart3DSvg(model, area));
 		else if (model.type === 'surface' && model.surfaceContour)
 			out.push(chartContourSvg(model, area));

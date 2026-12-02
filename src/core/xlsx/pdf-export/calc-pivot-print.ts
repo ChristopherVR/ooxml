@@ -1,42 +1,52 @@
 import { RELATIONSHIP_TYPES } from '../../opc/index';
-import { parseXml, type XmlElement } from '../../xml/index';
-import { parseRange, rangeContains, type CellRange } from '../address';
-import type { CellView, EdgeView } from '../layout/types';
-import type { PivotTable, Worksheet } from '../model';
+import { elements, parseXml, type XmlElement } from '../../xml/index';
+import { parseRange, rangeContains, rangesIntersect } from '../address';
+import { getCell } from '../cells';
+import type { CellView } from '../layout/types';
+import type { PivotTable, Workbook, Worksheet } from '../model';
+import { formatValue } from '../numfmt';
 import { pivotGrid } from '../pivot/aggregate';
 import { pivotRowFields } from '../pivot/axes';
+import { ENGLISH_PIVOT_CAPTIONS } from '../pivot/captions';
+import { PIVOT_AGGREGATES } from '../pivot/data';
 import { subtotalFromItem } from '../pivot/subtotals';
 import type { SourceIndex } from '../read/package';
 import { att, boolAttr, decodeEscapes, numAttr, xChildren, xFirst } from '../read/xml-util';
-
-interface PivotRow {
-	kind: 'grand' | 'subtotal' | 'detail';
-	groupStart: boolean;
-}
-
-interface PivotPrintLayout {
-	range: CellRange;
-	firstDataRow: number;
-	firstDataCol: number;
-	rows: PivotRow[];
-	grandCol: number | undefined;
-	rowFields: number;
-	grouped: boolean;
-	singleField: string | undefined;
-	grandCaption: string;
-	dataOnRows: boolean;
-}
-
-const FRAME: EdgeView = { widthPx: 8 / 3, style: 'solid', color: '#000000' };
-const RULE: EdgeView = { ...FRAME, widthPx: 4 / 3 };
-const TOTAL = 'Total Result';
+import { pivotSourceFormats } from './calc-pivot-formats';
+import type { PdfCellView } from './paint-cell';
+import { FRAME, TOTAL, pivotCell, type PivotPrintLayout, type PivotRow } from './calc-pivot-style';
 
 const entries = (root: XmlElement, group: string, item: string): XmlElement[] => {
 	const parent = xFirst(root, group);
 	return parent ? xChildren(parent, item) : [];
 };
 
+function emptyPageFilter(
+	root: XmlElement,
+	location: XmlElement | undefined,
+	pivotFields: readonly XmlElement[],
+	cacheFields: readonly XmlElement[],
+): boolean {
+	const pages = entries(root, 'pageFields', 'pageField');
+	if (pages.length !== 1 || numAttr(location, 'rowPageCount') !== 1) return false;
+	const field = numAttr(pages[0], 'fld') ?? -1;
+	const pivotField = pivotFields[field];
+	const shared = xFirst(cacheFields[field], 'sharedItems');
+	if (!pivotField || !shared) return false;
+	const items = entries(pivotField, 'items', 'item');
+	const selected = numAttr(pages[0], 'item');
+	const visible =
+		selected === undefined
+			? items.filter((item) => !boolAttr(item, 'h', false) && numAttr(item, 'x') !== undefined)
+			: [items[selected]];
+	if (visible.length !== 1) return false;
+	const index = numAttr(visible[0], 'x') ?? -1;
+	return elements(shared)[index]?.localName === 'm';
+}
+
 function cachedLayout(
+	workbook: Workbook,
+	sheetIndex: number,
 	source: SourceIndex,
 	part: string,
 	pivot?: PivotTable,
@@ -61,31 +71,61 @@ function cachedLayout(
 	)
 		return undefined;
 	const fields = entries(root, 'rowFields', 'field');
+	const columnFields = entries(root, 'colFields', 'field');
 	// Calc lays these compact cross-tabs out in separate row-label columns. The saved geometry
 	// has only one label column, so leave its cached view intact.
 	if (
 		firstDataCol === 1 &&
 		fields.length > 1 &&
 		boolAttr(root, 'compact', true) &&
-		entries(root, 'colFields', 'field').some((field) => (numAttr(field, 'x') ?? -1) >= 0)
+		columnFields.some((field) => (numAttr(field, 'x') ?? -1) >= 0)
 	)
 		return undefined;
+	const measures = entries(root, 'dataFields', 'dataField');
+	const measure = measures.length === 1 ? measures[0] : undefined;
+	const dataOnRows = boolAttr(root, 'dataOnRows', false);
+	const compactHeader =
+		measure &&
+		dataOnRows &&
+		firstDataRow === 2 &&
+		!columnFields.length &&
+		firstDataCol > 0 &&
+		firstDataCol === range.end.col - range.start.col &&
+		!workbook.sheets[sheetIndex]!.merges.some((merge) => rangesIntersect(merge, range));
 	const fieldIndex = numAttr(fields[0], 'x');
+	const cachePart = source.targetOfType(part, RELATIONSHIP_TYPES.pivotCacheDefinition);
+	const cacheXml = (measure || fields.length === 1) && cachePart && source.text(cachePart);
+	const cache = cacheXml ? parseXml(cacheXml).documentElement : undefined;
+	const cacheFields = cache ? entries(cache, 'cacheFields', 'cacheField') : [];
 	let singleField: string | undefined;
 	if (fields.length === 1 && fieldIndex !== undefined && fieldIndex >= 0) {
-		singleField = pivot?.rowField;
-		if (!singleField) {
-			const cache = source.targetOfType(part, RELATIONSHIP_TYPES.pivotCacheDefinition);
-			const xml = cache && source.text(cache);
-			const raw =
-				xml &&
-				att(
-					entries(parseXml(xml).documentElement, 'cacheFields', 'cacheField')[fieldIndex],
-					'name',
-				);
-			if (raw) singleField = decodeEscapes(raw);
-		}
+		const raw = att(cacheFields[fieldIndex], 'name');
+		singleField = pivot?.rowField ?? (raw ? decodeEscapes(raw) : undefined);
 	}
+	const measureIndex = numAttr(measure, 'fld') ?? -1;
+	const measureName = att(measure, 'name');
+	const sourceName = att(cacheFields[measureIndex], 'name');
+	const aggregate = PIVOT_AGGREGATES.find((entry) => entry === (att(measure, 'subtotal') ?? 'sum'));
+	const measureCaption =
+		!measureName && sourceName && aggregate
+			? `${ENGLISH_PIVOT_CAPTIONS.functions[aggregate]} - ${decodeEscapes(sourceName)}`
+			: undefined;
+	const singleMeasureHeader = compactHeader
+		? measureName
+			? decodeEscapes(measureName)
+			: measureCaption
+		: undefined;
+	const pivotFields = entries(root, 'pivotFields', 'pivotField');
+	const formats = pivotSourceFormats(workbook, sheetIndex, cache);
+	const inheritedFormats = singleMeasureHeader
+		? [
+				...fields.slice(0, firstDataCol).map((entry) => {
+					const index = numAttr(entry, 'x') ?? -1;
+					return att(pivotFields[index], 'numFmtId') === undefined ? formats(index) : undefined;
+				}),
+				att(measure, 'numFmtId') === undefined ? formats(measureIndex) : undefined,
+			]
+		: undefined;
 	const cols = entries(root, 'colItems', 'i');
 	const grand = cols.map((item, i) => (att(item, 't') === 'grand' ? i : -1)).filter((i) => i >= 0);
 	const rows = entries(root, 'rowItems', 'i').map((item): PivotRow => {
@@ -110,7 +150,13 @@ function cachedLayout(
 		grouped: rows.some(({ groupStart }) => !groupStart),
 		singleField,
 		grandCaption: decodeEscapes(att(root, 'grandTotalCaption') ?? TOTAL),
-		dataOnRows: boolAttr(root, 'dataOnRows', false),
+		dataOnRows,
+		...(singleMeasureHeader ? { singleMeasureHeader } : {}),
+		...(measureCaption && firstDataCol === range.end.col - range.start.col
+			? { measureCaption }
+			: {}),
+		...(inheritedFormats?.length === firstDataCol + 1 ? { inheritedFormats } : {}),
+		...(emptyPageFilter(root, location, pivotFields, cacheFields) ? { emptyPageFilter: true } : {}),
 	};
 }
 
@@ -151,9 +197,13 @@ function editedLayout(pivot: PivotTable): PivotPrintLayout | undefined {
 
 /** Paint the cached report cells, including reports whose pivot cache cannot be refreshed. */
 export function calcPivotPrint(
-	sheet: Worksheet,
+	workbook: Workbook,
+	sheetIndex: number,
 	source?: SourceIndex,
-): ((row: number, col: number, view: CellView) => CellView) | undefined {
+):
+	| ((row: number, col: number, viewAt: (row: number, col: number) => CellView) => CellView)
+	| undefined {
+	const sheet = workbook.sheets[sheetIndex]!;
 	const layouts: PivotPrintLayout[] = [];
 	const modeled = sheet.pivotTables ?? [];
 	const byPart = new Map(modeled.map((pivot) => [pivot.partName, pivot]));
@@ -167,7 +217,7 @@ export function calcPivotPrint(
 			if (pivot?.dirty || (!pivot && sheet.preserved.get('source:pivotTables')?.includes(part)))
 				continue;
 			try {
-				const layout = cachedLayout(source, part, pivot);
+				const layout = cachedLayout(workbook, sheetIndex, source, part, pivot);
 				if (layout) {
 					layouts.push(layout);
 					if (pivot) loaded.add(pivot);
@@ -183,52 +233,54 @@ export function calcPivotPrint(
 		if (layout) layouts.push(layout);
 	}
 	if (!layouts.length) return undefined;
-	return (row, col, view) => {
+	return (row, col, viewAt) => {
 		const pivot = layouts.find(({ range }) => rangeContains(range, { row, col }));
+		if (pivot?.singleMeasureHeader)
+			return singleMeasureCell(pivot, workbook, sheet, row, col, viewAt);
+		const view = viewAt(row, col);
+		if (
+			!pivot &&
+			layouts.some(
+				({ emptyPageFilter, range }) =>
+					emptyPageFilter && row === range.start.row - 2 && col === range.start.col + 1,
+			)
+		)
+			return { ...view, text: '(empty)' };
 		return pivot ? pivotCell(pivot, row, col, view) : view;
 	};
 }
 
-function pivotCell(pivot: PivotPrintLayout, row: number, col: number, view: CellView): CellView {
-	const { range, firstDataRow, firstDataCol, rows } = pivot;
-	const r = row - range.start.row;
-	const c = col - range.start.col;
-	const item = rows[r - firstDataRow];
-	const grandRow = item?.kind === 'grand';
-	const subtotal = item?.kind === 'subtotal';
-	const grandCol = c === pivot.grandCol;
-	const header = r === firstDataRow - 1;
-	const rowLabel = c < firstDataCol;
-	const alignLabel = item && rowLabel && (pivot.rowFields === 1 || pivot.grouped);
-	const groupLabel = alignLabel && c === 0 && pivot.grouped && Boolean(view.text);
-	const boundary =
-		r === firstDataRow || grandRow || subtotal || (pivot.rowFields > 1 && item?.groupStart);
-	const bold = grandRow || subtotal || (grandCol && Boolean(item));
-	const text =
-		(grandRow && !pivot.dataOnRows && rowLabel && c === 0 && view.text) ||
-		(header && grandCol && view.text)
-			? pivot.grandCaption
-			: header && c === 0 && pivot.singleField && view.text
-				? pivot.singleField
-				: subtotal && rowLabel
-					? view.text.replace(/ Total$/, ' Result')
-					: view.text;
+function singleMeasureCell(
+	pivot: PivotPrintLayout,
+	workbook: Workbook,
+	sheet: Worksheet,
+	row: number,
+	col: number,
+	viewAt: (row: number, col: number) => CellView,
+): PdfCellView {
+	if (row === pivot.range.end.row)
+		return { ...viewAt(row, col), text: '', overflow: false, borders: {} };
+	const c = col - pivot.range.start.col;
+	const first = row === pivot.range.start.row;
+	let view = viewAt(row + 1, col);
+	const format = pivot.inheritedFormats?.[c];
+	const value = getCell(sheet, row + 1, col)?.value;
+	if (!first && format && typeof value === 'number') {
+		const { generalValue: _general, ...style } = view;
+		view = { ...style, text: formatValue(value, format, { date1904: workbook.date1904 }).text };
+	}
+	const printed = pivotCell(pivot, row + 1, col, view);
+	const caption = first && c === pivot.firstDataCol ? pivot.singleMeasureHeader : undefined;
+	const total =
+		c === 0 && view.text && pivot.rows[row - pivot.range.start.row - 1]?.kind === 'grand';
 	return {
-		...view,
-		text,
-		font: bold ? { ...view.font, bold: true } : view.font,
-		hAlign: alignLabel ? 'left' : view.hAlign,
-		indentPx: alignLabel ? (groupLabel && !grandRow && !subtotal ? 13 : 0) : view.indentPx,
-		borders: {
-			...view.borders,
-			...(r === 0 ? { top: FRAME } : boundary || header ? { top: RULE } : {}),
-			...(row === range.end.row ? { bottom: FRAME } : {}),
-			...(c === 0
-				? { left: FRAME }
-				: c === firstDataCol || grandCol || (rowLabel && !grandRow && !subtotal)
-					? { left: RULE }
-					: {}),
-			...(col === range.end.col ? { right: FRAME } : {}),
-		},
+		...printed,
+		text: caption || (total ? pivot.grandCaption : printed.text),
+		...(caption ? { hAlign: 'left', overflow: true } : {}),
+		...(!first && c < pivot.firstDataCol && pivot.firstDataCol > 1
+			? { hAlign: 'left', indentPx: c + 1 < pivot.firstDataCol ? 13 : 0 }
+			: {}),
+		numberOverflow: '###',
+		borders: { ...printed.borders, ...(first ? { top: FRAME } : {}) },
 	};
 }

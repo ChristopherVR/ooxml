@@ -30,6 +30,7 @@ import { paintMergedBorders } from './paint-merged-borders';
 import { pdfGridMetrics } from './print-metrics';
 import { calcTableStyles } from '../layout/table-style';
 import { calcPivotPrint } from './calc-pivot-print';
+import { calcCompactCells, calcCompactReports } from './calc-pivot-compact';
 import { SourceIndex } from '../read/package';
 
 export interface XlsxPdfOptions extends StaticPdfFontOptions, PdfOptimizeOptions {
@@ -200,16 +201,18 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 			calc.evaluate(formula, at),
 		);
 		const tableStyleAt = calcProfile ? calcTableStyles(workbook, sheet) : undefined;
-		const pivotView = calcProfile ? calcPivotPrint(sheet, calcSource) : undefined;
-		const viewAt = (row: number, col: number, merged: boolean) => {
+		const pivotView = calcProfile ? calcPivotPrint(workbook, index, calcSource) : undefined;
+		const compactReports = calcProfile ? calcCompactReports(sheet) : [];
+		const baseViewAt = (row: number, col: number, merged = false) => {
 			const tableStyle = tableStyleAt?.(row, col);
-			const view = cellView(workbook, index, row, col, cf, {
+			return cellView(workbook, index, row, col, cf, {
 				merged,
 				calcPrint: calcProfile,
 				...(tableStyle ? { tableStyle } : {}),
 			});
-			return pivotView?.(row, col, view) ?? view;
 		};
+		const viewAt = (row: number, col: number, merged: boolean) =>
+			merged || !pivotView ? baseViewAt(row, col, merged) : pivotView(row, col, baseViewAt);
 		const mergedBordersAt = (row: number, col: number) => viewAt(row, col, true).borders;
 		const headings = sheet.printOptions?.headings ? HEADING_PIXELS : 0;
 		const grid = sheet.printOptions?.gridLines === true;
@@ -242,6 +245,16 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 					? (layout.contentWidth - dx) / scale
 					: x.at(-1)!;
 			const merges = createPrintMergeIndex(sheet.merges, printed.rows, printed.columns);
+			const compactAt = compactReports.length
+				? calcCompactCells(
+						compactReports,
+						workbook,
+						printed.columns,
+						metrics,
+						printBounds.length || sheet.merges.length ? x.at(-1)! : spillRight,
+						x,
+					)
+				: undefined;
 			if (headings) {
 				const style = { family: 'Calibri', size: 11 };
 				fillRect(page, { x: 0, y: 0, w: printed.width + headings, h: headings }, '#eeeeee');
@@ -261,7 +274,13 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 				});
 			}
 			for (const [r, row] of printed.rows.entries()) {
-				const textCells: { c: number; col: number; box: PixelBox; view: CellView }[] = [];
+				const textCells: {
+					c: number;
+					col: number;
+					box: PixelBox;
+					view: CellView;
+					spillRight?: number;
+				}[] = [];
 				for (const [c, col] of printed.columns.entries()) {
 					const merge = merges.at(row, col);
 					if (merge && (merge.row !== row || merge.col !== col)) continue;
@@ -276,6 +295,15 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 						w: x[c + (merge?.colspan ?? 1)]! - x[c]!,
 						h: y[r + (merge?.rowspan ?? 1)]! - y[r]!,
 					};
+					const projected = !merge && compactAt?.(row, col, view, box);
+					if (projected) {
+						for (const cell of projected) {
+							paintCellSurface(page, cell.view, cell.box, warn);
+							paintCellBorders(page, cell.view.borders, cell.box, grid);
+							if (cell.view.text) textCells.push({ c, col, ...cell });
+						}
+						continue;
+					}
 					paintCellSurface(page, view, box, warn);
 					if (merge) {
 						paintMergedBorders(
@@ -292,18 +320,24 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 					if (view.icon || view.sparkline || view.picture)
 						omit('cell decoration', 'A cell icon, sparkline or in-cell picture was left out.');
 				}
-				for (const { c, col, view, box } of textCells) {
-					const spillBounds = view.overflow
-						? (textWidth: number) => {
-								const extent = overflowExtent(sheet, metrics, row, col, textWidth, view.hAlign);
-								const offset = box.x - metrics.colLeft(col);
-								const inTitles = firstCol >= 0 && c < firstCol;
-								return {
-									left: Math.max(x[inTitles || firstCol < 0 ? 0 : firstCol]!, extent.left + offset),
-									right: Math.min(inTitles ? x[firstCol]! : spillRight, extent.right + offset),
-								};
-							}
-						: undefined;
+				for (const { c, col, view, box, spillRight: pivotSpill } of textCells) {
+					const spillBounds =
+						pivotSpill !== undefined
+							? () => ({ left: box.x, right: pivotSpill })
+							: view.overflow
+								? (textWidth: number) => {
+										const extent = overflowExtent(sheet, metrics, row, col, textWidth, view.hAlign);
+										const offset = box.x - metrics.colLeft(col);
+										const inTitles = firstCol >= 0 && c < firstCol;
+										return {
+											left: Math.max(
+												x[inTitles || firstCol < 0 ? 0 : firstCol]!,
+												extent.left + offset,
+											),
+											right: Math.min(inTitles ? x[firstCol]! : spillRight, extent.right + offset),
+										};
+									}
+								: undefined;
 					paintCellText(page, view, box, fonts, warn, spillBounds, calcProfile);
 				}
 			}

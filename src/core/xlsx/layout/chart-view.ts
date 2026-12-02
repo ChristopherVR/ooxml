@@ -45,11 +45,18 @@ export function chartView(
 	sheetIndex: number,
 	chart: ChartObject,
 	evaluateRef: EvaluateRef,
+	calcPrint = false,
 ): ChartViewModel {
 	void sheetIndex;
 	const theme = workbook.theme;
 	return chartSummaryView(
-		{ ...withHierarchyRanges(workbook, chart), date1904: chart.date1904 ?? workbook.date1904 },
+		{
+			...withHierarchyRanges(workbook, chart),
+			date1904: chart.date1904 ?? workbook.date1904,
+			...(calcPrint && chart.chartType === 'histogram'
+				? { histogram: { ...chart.histogram, calcPrint } }
+				: {}),
+		},
 		theme,
 		{
 			...(chart.chartSpace?.pivotSource ? {} : { evaluateRef }),

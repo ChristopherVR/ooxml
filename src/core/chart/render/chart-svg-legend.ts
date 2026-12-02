@@ -34,7 +34,7 @@ export function chartLegendSvg(
 		height: box.h,
 	});
 	if (!manual) return { plot, markup: automatic.join(''), foreground: !!model.legendOverlay };
-	const entries = legendEntries(model);
+	const entries = legendEntries(model, options.calcPrint);
 	const attrs = chartTextAttributes(model, 'legend');
 	const size = attrs.size ?? 10;
 	const font = chartFontMetrics(attrs, options);
@@ -147,7 +147,30 @@ function printHorizontalLegend(
 	return true;
 }
 
-function legendEntries(model: ChartViewModel): LegendEntry[] {
+function legendEntries(model: ChartViewModel, calcPrint = false): LegendEntry[] {
+	if (calcPrint && model.type === 'stock') {
+		const close = model.series.at(-1);
+		const color = '#555555';
+		return close
+			? [
+					{
+						label: close.name,
+						color,
+						lineSeries: {
+							...close,
+							color,
+							stroke: { color, width: 1 },
+							marker: { symbol: 'none' },
+						},
+					},
+				]
+			: [];
+	}
+	if (
+		calcPrint &&
+		(model.type === 'waterfall' || model.type === 'treemap' || model.type === 'sunburst')
+	)
+		return model.series.slice(0, 1).map(({ color, name }) => ({ label: name, color }));
 	if (model.type === 'pie' || model.type === 'doughnut') {
 		const first = model.series[0];
 		return model.categories.map((label, i) => ({
@@ -206,7 +229,7 @@ function automaticLegend(
 	options: ChartSvgOptions,
 	bounds: { box?: Rect },
 ): Rect {
-	const entries = legendEntries(model);
+	const entries = legendEntries(model, options.calcPrint);
 	if (!model.showLegend || entries.length === 0) return area;
 	const printEntries = [
 		...entries,

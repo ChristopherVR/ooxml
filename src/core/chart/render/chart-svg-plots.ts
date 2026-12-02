@@ -78,7 +78,7 @@ export function cartesianSvg(
 		return out.join('');
 	}
 	if (model.type === 'waterfall') {
-		waterfallBars(model, frame, out);
+		if (!options?.calcPrint) waterfallBars(model, frame, out);
 		return out.join('');
 	}
 	if (model.type === 'stock') {
