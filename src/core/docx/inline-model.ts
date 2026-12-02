@@ -122,8 +122,7 @@ export interface WatermarkSpec {
 	fontFamily?: string;
 	/** VML text-path face weight. Omitted uses the regular face. */
 	bold?: boolean;
-	fontSizePt?: number;
-	/** Stretch the type to the shape size. Word's built-in watermark shape fits by default. */
+	/** VML text-path fit setting. Word's standard watermark shape fits by default. */
 	fitShape?: boolean;
 	/** `#rrggbb`. */
 	color: string;

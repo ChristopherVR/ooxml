@@ -41,7 +41,6 @@ export function parseWatermarkShape(shape: XmlElement | undefined): InlineImage 
 	const textStyle = path.getAttribute('style') ?? '';
 	const family = /font-family:\s*(?:&quot;|"|')?([^;"'&]+)/i.exec(textStyle)?.[1];
 	const weight = /(?:^|;)\s*font-weight:\s*(bold|bolder|[6-9]00)\s*(?:;|$)/i.test(textStyle);
-	const size = Number(/(?:^|;)\s*font-size:\s*([\d.]+)pt/i.exec(textStyle)?.[1]);
 	const type = shape.getAttribute('type');
 	const basePath =
 		type?.startsWith('#') &&
@@ -62,7 +61,6 @@ export function parseWatermarkShape(shape: XmlElement | undefined): InlineImage 
 		layout: rotation && Math.abs(Number(rotation[1]) % 360) > 1 ? 'diagonal' : 'horizontal',
 		...(family ? { fontFamily: family.trim() } : {}),
 		...(weight ? { bold: true } : {}),
-		...(Number.isFinite(size) && size > 0 ? { fontSizePt: size } : {}),
 		...(fitShape !== undefined ? { fitShape } : {}),
 		...(widthPt && widthPt > 0 ? { widthPt } : {}),
 		...(heightPt && heightPt > 0 ? { heightPt } : {}),
@@ -161,7 +159,7 @@ export function buildWatermarkRun(
 	const text = v('textpath');
 	text.setAttribute(
 		'style',
-		`font-family:"${spec.fontFamily ?? 'Calibri'}";font-size:${spec.fontSizePt ?? 1}pt${spec.bold ? ';font-weight:bold' : ''}`,
+		`font-family:"${spec.fontFamily ?? 'Calibri'}";font-size:1pt${spec.bold ? ';font-weight:bold' : ''}`,
 	);
 	text.setAttribute('string', spec.text);
 	const wrap = makeNS(doc, WORD10_NS, 'w10:wrap');

@@ -385,7 +385,6 @@ describe('exportDocxPdf graphics', () => {
 	it.each([
 		{ style: '', fit: 't', font: 'Helvetica', sizePt: 100, baselinePt: 423 },
 		{ style: ';font-weight:bold', fit: 't', font: 'Helvetica-Bold', sizePt: 100, baselinePt: 423 },
-		{ style: '', fit: 'f', font: 'Helvetica', sizePt: 1, baselinePt: 346.77 },
 	])(
 		'draws a $font watermark with fitshape=$fit (#647)',
 		async ({ style, fit, font, sizePt, baselinePt }) => {

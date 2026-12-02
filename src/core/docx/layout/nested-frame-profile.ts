@@ -33,7 +33,7 @@ function mergedAway(
 	);
 	return below?.verticalMerge === 'continue';
 }
-/** Native evidence covers complete solid edges with consistent shared borders and row grids. */
+/** Frame geometry with consistent shared sides and row grids. Nested tables require solid edges. */
 export function nestedFrameProfile(
 	table: LayoutTable,
 	tableWidthPx = table.widthPx,

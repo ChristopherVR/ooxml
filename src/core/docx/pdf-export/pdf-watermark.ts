@@ -25,30 +25,29 @@ function paintText(
 	const targetWidthPx = (shapeSize.width * 4) / 3;
 	const targetHeightPx = (shapeSize.height * 4) / 3;
 	const fitted = spec.fitShape !== false;
-	const sizePx = fitted
-		? Math.max(12, Math.min(220, targetHeightPx))
-		: ((spec.fontSizePt ?? 1) * 4) / 3;
+	const sizePx = Math.max(12, Math.min(220, targetHeightPx));
 	const family = spec.fontFamily ?? DEFAULT_FAMILY;
 	const bold = spec.bold === true;
 	const font = { family, sizePx, bold };
 	const widthPx = Math.max(1, measurer.widthOf(spec.text, font));
 	const fonts = painter.text.fonts;
-	const embedded = fonts.prefers(family)
-		? fonts.pick(family, bold, false, spec.text)?.font
-		: undefined;
-	const scaleX = fitted ? targetWidthPx / widthPx : 1;
-	const scaleY = fitted ? targetHeightPx / sizePx : 1;
+	const embedded =
+		fitted && fonts.prefers(family) ? fonts.pick(family, bold, false, spec.text)?.font : undefined;
+	const { ascent, descent } = fontMetrics(measurer, font);
 	// Word 16 fits one em to the shape height and leaves the Windows descent below the baseline.
 	const descentPx = embedded
 		? ((embedded.winDescent ?? -embedded.descent) * sizePx) / embedded.unitsPerEm
-		: fontMetrics(measurer, font).descent;
+		: descent;
+	const heightPx = fitted ? sizePx : Math.max(1, ascent + descent);
+	const scaleX = targetWidthPx / widthPx;
+	const scaleY = targetHeightPx / heightPx;
 	const pdf = painter.page;
 	pdf.save();
 	if (spec.semitransparent) pdf.alpha(0.5);
 	const turn = spec.layout === 'diagonal' ? Math.SQRT1_2 : 0;
 	const keep = spec.layout === 'diagonal' ? Math.SQRT1_2 : 1;
 	// About the page's centre, a quarter of a half turn anticlockwise (CSS `rotate(-45deg)`),
-	// then stretch to the watermark shape when the VML text path asks for it.
+	// then stretch along the shape's two axes.
 	pdf.concat([keep, -turn, turn, keep, page.widthPx / 2, page.heightPx / 2]);
 	pdf.concat([scaleX, 0, 0, scaleY, 0, 0]);
 	const fragment = {
@@ -63,8 +62,8 @@ function paintText(
 	};
 	const line = {
 		yPx: 0,
-		heightPx: sizePx,
-		baselinePx: sizePx - descentPx,
+		heightPx,
+		baselinePx: fitted ? sizePx - descentPx : ascent,
 		fragments: [fragment],
 		sourceStart: 0,
 		sourceEnd: 0,
@@ -72,7 +71,7 @@ function paintText(
 	const emboldenMissingBold = painter.text.emboldenMissingBold;
 	painter.text.emboldenMissingBold = false;
 	try {
-		painter.text.draw(pdf, fragment, -widthPx / 2, line, -targetHeightPx / (2 * scaleY));
+		painter.text.draw(pdf, fragment, -widthPx / 2, line, -heightPx / 2);
 	} finally {
 		painter.text.emboldenMissingBold = emboldenMissingBold;
 	}
