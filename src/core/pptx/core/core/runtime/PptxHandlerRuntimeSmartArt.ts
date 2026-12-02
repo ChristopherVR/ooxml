@@ -172,9 +172,11 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			diagramDataRelationshipId,
 			drawingExtensionRelId,
 		);
+		const drawingText = drawingResolution && (await this.readPartText(drawingResolution.path));
 		const drawingShapes = drawingResolution
 			? await this.parseSmartArtDrawingShapesFromPath(
 					drawingResolution.path,
+					drawingText,
 					resolveSmartArtMergedTextColors(
 						points,
 						parsedConnections,
@@ -189,16 +191,28 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// ── Parse quick style from ppt/diagrams/quickStyles*.xml ─────────
 		const styleRelationshipId = parsedRelationshipIds?.styleRelId ?? '';
 		const quickStyle = await this.parseSmartArtQuickStyle(slidePath, styleRelationshipId);
-		const neutral = await loadDiagram(slidePath, parsedRelationshipIds ?? {}, {
-			hostRelationships: (path) => this.slideRelsMap.get(path),
-			resolvePath: (base, target) => this.resolveImagePath(base, target),
-			readText: (path) => this.zip.file(path)?.async('string') ?? Promise.resolve(undefined),
-			readRelationshipEntries: async (path) => {
-				const xml = await this.zip.file(path)?.async('string');
-				return xml ? [...parseRelationships(xml).values()] : undefined;
-			},
-		});
-		const pictureLayoutSource = neutral.layoutSource?.pictures?.length
+		// A resolved drawing and its data must contain a blipFill to contribute a picture. When
+		// the drawing could not be resolved here, let DiagramML try its own relationship reader.
+		const neutral =
+			!drawingText || drawingText.includes('blipFill') || diagramDataPart.text.includes('blipFill')
+				? await loadDiagram(slidePath, parsedRelationshipIds ?? {}, {
+						hostRelationships: (path) => this.slideRelsMap.get(path),
+						resolvePath: (base, target) => this.resolveImagePath(base, target),
+						readText: (path) => this.readPartText(path),
+						readRelationshipEntries: async (path) => {
+							const xml = await this.readPartText(path);
+							return xml ? [...parseRelationships(xml).values()] : undefined;
+						},
+						preloadedTexts: new Map([
+							[diagramDataPart.partPath, diagramDataPart.text],
+							...(layoutPart ? [[layoutPart.partPath, layoutPart.text] as const] : []),
+							...(drawingResolution && drawingText
+								? [[drawingResolution.path, drawingText] as const]
+								: []),
+						]),
+					})
+				: undefined;
+		const pictureLayoutSource = neutral?.layoutSource?.pictures?.length
 			? neutral.layoutSource
 			: undefined;
 		const pictureUrls: Record<string, string> = {};
@@ -219,7 +233,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 		for (const shape of drawingShapes) {
 			const part = shape.fillBlipEmbedId
-				? neutral.drawing?.pictureParts?.[shape.fillBlipEmbedId]
+				? neutral?.drawing?.pictureParts?.[shape.fillBlipEmbedId]
 				: undefined;
 			if (part && pictureUrls[part]) shape.fillImageUrl = pictureUrls[part];
 			if (part && pictureSizes[part]) {
@@ -293,15 +307,20 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 */
 	private async parseSmartArtDrawingShapesFromPath(
 		drawingPath: string,
+		drawingText: string | undefined,
 		mergedTextColors?: Map<string, string>,
 	): Promise<PptxSmartArtDrawingShape[]> {
-		return parseDrawingShapesFromPart(drawingPath, this.drawingBlipDeps(mergedTextColors));
+		return parseDrawingShapesFromPart(drawingPath, {
+			...this.drawingBlipDeps(mergedTextColors),
+			readText: (path) =>
+				path === drawingPath ? Promise.resolve(drawingText) : this.readPartText(path),
+		});
 	}
 
 	/** Bind runtime zip / parser / lookup / image helpers for the drawing parser. */
 	private drawingBlipDeps(mergedTextColors?: Map<string, string>): DrawingBlipDeps {
 		return {
-			readText: (path) => this.zip.file(path)?.async('string') ?? Promise.resolve(undefined),
+			readText: (path) => this.readPartText(path),
 			parse: (xml) => this.parser.parse(xml) as XmlObject,
 			getChild: (node, local) => this.xmlLookupService.getChildByLocalName(node, local),
 			getChildren: (node, local) => this.xmlLookupService.getChildrenArrayByLocalName(node, local),
