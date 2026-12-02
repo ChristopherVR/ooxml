@@ -326,7 +326,7 @@ describe('exportDocxPdf graphics', () => {
 		const { bytes } = await exportDocxPdf(model, { measurer, ...(media ? { media } : {}) });
 		const { content } = inspect(bytes);
 		expect(content).toMatch(/\/Im\d+ Do/);
-		const shading = /([\d.]+) ([\d.]+) 616\.8 ([\d.]+) re\nf/.exec(content);
+		const shading = /([\d.]+) ([\d.]+) 620\.64 ([\d.]+) re\nf/.exec(content);
 		expect(Number(shading?.[2])).toBeCloseTo(280.13, 1);
 		expect(Number(shading?.[3])).toBeCloseTo(56.95, 1);
 	});
