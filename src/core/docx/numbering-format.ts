@@ -140,6 +140,7 @@ function paragraphLabel(
 		numId,
 		level,
 		text,
+		...(def.numFmt === 'bullet' ? { bullet: true } : {}),
 		suffix: def.suffix ?? 'tab',
 		...definedProps({
 			alignment: def.lvlJc,

@@ -48,6 +48,7 @@ export interface LayoutRun {
 	/** Generated list marker; the remaining characters in this run are its separator. */
 	marker?: {
 		length: number;
+		bullet?: true;
 		alignment: 'left' | 'center' | 'right';
 		/** Picture bullet: the marker occupies this width instead of its fallback glyph's. */
 		widthPx?: number;
@@ -250,6 +251,8 @@ export interface LayoutParagraph {
 	direction?: 'ltr' | 'rtl';
 	spacingBeforeTwips?: Twips;
 	spacingAfterTwips?: Twips;
+	/** HTML automatic paragraph spacing, which depends on adjacent body paragraphs. */
+	autoSpacing?: { before?: boolean; after?: boolean; numId?: string };
 	lineSpacingTwips?: SignedTwips;
 	lineSpacingRule?: LineSpacingRule;
 	indentLeftTwips?: SignedTwips;
@@ -259,8 +262,6 @@ export interface LayoutParagraph {
 	firstLineTwips?: Twips;
 	hangingTwips?: Twips;
 	/** `w:contextualSpacing`: suppress spacing between paragraphs sharing `styleId`. */
-	/** HTML automatic paragraph spacing, which depends on adjacent body paragraphs. */
-	autoSpacing?: { before?: boolean; after?: boolean; numId?: string };
 	contextualSpacing?: boolean;
 	styleId?: string;
 	/** `w:pageBreakBefore`. */

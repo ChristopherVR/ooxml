@@ -108,6 +108,25 @@ describe('exportDocxPdf', () => {
 	});
 
 	it.each([
+		{ format: 'decimal', label: '%1.', family: 'Arial', text: 'Heading', extracted: '1. Heading' },
+		{ format: 'decimal', label: '%1.', family: 'Arial', text: 'člen', extracted: '1. ?len' },
+		{ format: 'bullet', label: 'o', family: 'Courier New', text: 'Item', extracted: 'o Item' },
+	])('writes a real space after a $format list label before $text', async (item) => {
+		const { model } = await docx(
+			`<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>${item.text}</w:t></w:r></w:p>`,
+			{
+				'word/numbering.xml': `<w:numbering xmlns:w="${W}"><w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0">
+				<w:start w:val="1"/><w:numFmt w:val="${item.format}"/><w:lvlText w:val="${item.label}"/><w:suff w:val="tab"/>
+				<w:rPr><w:rFonts w:ascii="${item.family}" w:hAnsi="${item.family}"/></w:rPr></w:lvl></w:abstractNum>
+				<w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num></w:numbering>`,
+			},
+			`<Relationship Id="numbering" Type="${R}/numbering" Target="numbering.xml"/>`,
+		);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		expect(inspect(bytes).text).toBe(item.extracted);
+	});
+
+	it.each([
 		[899794, 179999, '70.8 721.2 m\n84.95 721.2 l'],
 		[899795, 180000, '70.85 721.15 m\n85 721.15 l'],
 	])(

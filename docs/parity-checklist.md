@@ -1056,6 +1056,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** DrawingML outlines inherit the width, paint, dash, cap and join of their theme line
       style where the shape supplies no override. Word's RGB blending and shape color precision
       give `tdf96674.docx` the same PDF raster.
+- [x] **P2** PDF keeps an Arial space at the tab after a numbered label or a plain-text bullet when
+      it can preserve the label and the following text. This matches Word's extracted heading in
+      `n758883.docx` and the Courier New bullet lists in the public corpus.
 - [x] **P2** Unwrapped VML text boxes size their width to the text and insets while keeping the
       authored height, as in `n758883.docx`.
 - [x] **P2** Print Layout and PDF paint the standard automatic-color 3-D page border with Word's three gray

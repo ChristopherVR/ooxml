@@ -689,6 +689,7 @@ export function adaptDocumentModel(
 			synthetic: true,
 			marker: {
 				length: shown.length,
+				...(label.bullet ? { bullet: true } : {}),
 				alignment: label.alignment ?? 'left',
 				...(pictureWidthPx !== undefined ? { widthPx: pictureWidthPx } : {}),
 				...(label.legacy && label.suffix === 'tab'

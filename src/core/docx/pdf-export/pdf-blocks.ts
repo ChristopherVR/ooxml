@@ -245,20 +245,23 @@ export function paintParagraph(
 				pictures.draw(page, fragment.object, x + fragment.xPx, lineTop + (fragment.topPx ?? 0));
 				return;
 			}
-			if (!fragment.text && !fragment.leader && !fragment.background) return;
+			const next = line.fragments[index + 1];
+			const { listTab, ...laidText } = fragment;
+			const writableTab = Boolean(listTab && next?.text.trim() && text.canWriteText(next));
+			if (!fragment.text && !fragment.leader && !writableTab && !fragment.background) return;
 			// A space fragment after a word is written with the word as its trailing space, stretched to
 			// the space's laid-out width (justified lines widen it); its own fragment then draws only
 			// its highlight and lines.
-			const next = line.fragments[index + 1];
 			const spaced = !!fragment.text.trim() && !!next?.text && !next.object && !next.text.trim();
 			const gap = spaced
 				? Math.max(0, next.xPx + next.widthPx - fragment.xPx - fragment.widthPx)
 				: 0;
-			const { background, underline, ...ink } = fragment;
+			const { background, underline, ...ink } = laidText;
 			text.draw(
 				page,
 				{
 					...ink,
+					...(writableTab ? { listTab: true } : {}),
 					...(background && background !== laid.background ? { background } : {}),
 					...(underline && !laid.underline ? { underline } : {}),
 				},

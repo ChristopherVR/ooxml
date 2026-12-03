@@ -92,6 +92,8 @@ export interface ParagraphListLabel {
 	level: number;
 	/** Marker text with `%n` placeholders already substituted (no trailing suffix). */
 	text: string;
+	/** The level uses a bullet instead of a numbering format. */
+	bullet?: true;
 	suffix: 'tab' | 'space' | 'none';
 	/** Alignment of the marker around the paragraph's first-line position. */
 	alignment?: 'left' | 'center' | 'right';

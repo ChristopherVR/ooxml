@@ -72,6 +72,13 @@ export function buildFragments(
 				};
 		if (entry.kernAfterPx) fragment.kernAfterPx = entry.kernAfterPx;
 		if (entry.leader) fragment.leader = entry.leader;
+		else if (
+			token.kind === 'tab' &&
+			run?.marker &&
+			!run.marker.widthPx &&
+			(!run.marker.bullet || /^[!-~]+$/.test(run.text.slice(0, run.marker.length)))
+		)
+			fragment.listTab = true;
 		if (token.kind === 'object' && run?.object) {
 			fragment.object = run.object.rule ? { ...run.object, widthPx: entry.widthPx } : run.object;
 		}

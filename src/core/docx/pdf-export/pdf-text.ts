@@ -177,6 +177,19 @@ export class DocxPdfText {
 				baseline + font.sizePx * 0.1,
 				fragment.leader === 'heavy' ? 2 : 1,
 			);
+		} else if (
+			fragment.listTab &&
+			fragment.widthPx > 0 &&
+			fragment.bidiDirection !== 'rtl' &&
+			(this.fonts.has(font.family) || /^(?:arial|helvetica|courier(?: new)?)$/i.test(font.family))
+		) {
+			// Word writes an Arial space for the list tab, including after Calibri and Verdana labels.
+			// Keep the tab's laid-out advance and preserve the label's metrics when writing that space.
+			const { fallback: _fallback, ...style } = font;
+			const tabFont = { ...style, family: 'Arial' };
+			const space = this.measurer.widthOf(' ', tabFont);
+			if (fillWith(page, fragment.color))
+				this.#text(page, ' ', tabFont, x, baseline, { ...fragment, widthPx: space }, 0);
 		} else if (text.trim() || emptyMark) {
 			const tag = fragment.contentControlTag;
 			fillWith(page, tag ? contentControlTagStyle.text : fragment.color);
@@ -194,6 +207,13 @@ export class DocxPdfText {
 			this.#rule(page, fragment, x, baseline + rule.offset, rule.width);
 		}
 		if (fragment.strike) this.#rule(page, fragment, x, baseline - font.sizePx * 0.28, thickness);
+	}
+
+	/** Whether the PDF can preserve the fragment's text, including replacement glyphs with Unicode. */
+	canWriteText(fragment: LayoutFragment): boolean {
+		if (fragment.bidiDirection !== 'rtl' || encodeWinAnsi(fragment.text) !== undefined) return true;
+		const font = this.#font(fragment);
+		return Boolean(this.fonts.pick(font.family, !!font.bold, !!font.italic, fragment.text));
 	}
 
 	/**
