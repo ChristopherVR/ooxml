@@ -11,7 +11,12 @@ import type { ChartViewModel } from './chart-view';
 import { chartAreaRect, chartTextAttributes, chartGradientPaint } from './chart-svg-appearance';
 import { chartLegendSvg } from './chart-svg-legend';
 import { chartRichTitleSvg } from './chart-svg-title-text';
-import { calcChartPlaceholder, calcChartPlaceholderSvg } from './chart-svg-calc-print';
+import {
+	calcChartPlaceholder,
+	calcChartPlaceholderSvg,
+	calcChartTitleInset,
+	calcColumnChart,
+} from './chart-svg-calc-print';
 import {
 	CHART_FONT_FAMILY,
 	chartTextWidth,
@@ -69,8 +74,11 @@ export function renderChartSvg(
 			area = { ...area, y: area.y + richTitle.height, h: area.h - richTitle.height };
 	} else if (model.title) {
 		const attrs = chartTextAttributes(model, 'title', 14)!;
-		const calcInset =
-			options.calcPrint && (model.type !== 'column' || model.extraGroups?.length) ? 8 : 0;
+		const calcInset = calcColumnChart(model, options)
+			? calcChartTitleInset(h)
+			: options.calcPrint
+				? 8
+				: 0;
 		if (calcExtended) attrs.weight = 'bold';
 		const size = attrs.size ?? 14;
 		const label = fitChartText(model.title, w - 16, attrs, options);

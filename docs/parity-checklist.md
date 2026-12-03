@@ -289,6 +289,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       corpus matches the extracted two-line table header and keeps its automatic row height.
 - [x] **P2** Calc PDF clips overflowed text using Calc's visible-width rule. All 20 pages of the
       dynamic-array workbook match the extracted reference text.
+- [x] **P2** Calc column and combination charts use Calc's printed title, plot and axis geometry.
+      The Excel features and chart-family workbooks match Calc's extracted text on all chart pages.
 - [ ] **P2** Calc PDF parity still needs additional pivot refresh and cross-tab layouts and
       remaining chart plot and text differences.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header

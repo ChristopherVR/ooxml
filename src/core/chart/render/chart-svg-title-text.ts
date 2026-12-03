@@ -7,6 +7,7 @@ import { chartPointsToPixels } from './chart-appearance';
 import type { ChartTitleText } from './chart-title-text';
 import { wrapStyledRuns } from '../../text/wrap-styled-runs';
 import { hasManualLayoutFields, resolveManualLayoutRect } from '../manual-layout';
+import { calcChartTitleInset, calcColumnChart } from './chart-svg-calc-print';
 
 function spacing(
 	value: DrawingTextSpacing | undefined,
@@ -130,8 +131,13 @@ export function chartRichTitleSvg(
 		(sum, line) => sum + line.height + line.before + line.after,
 		measured ? 4 : 0,
 	);
+	const calcInset =
+		calcColumnChart(model, options) && !hasManualLayoutFields(model.titleLayout)
+			? calcChartTitleInset(frameHeight)
+			: 0;
 	let baseline =
 		8 +
+		calcInset +
 		(metrics[0]?.size ?? base.size ?? 14) +
 		(vertical[0]?.before ?? 0) +
 		(vertical[0]?.leading ?? 0);
@@ -168,7 +174,7 @@ export function chartRichTitleSvg(
 	const markup =
 		chartAreaRect(model, 'title', {
 			x: (width - boxWidth) / 2,
-			y: 4,
+			y: 4 + calcInset,
 			w: Math.max(0, boxWidth),
 			h: height,
 		}) + parent;
@@ -182,6 +188,6 @@ export function chartRichTitleSvg(
 		markup: manual
 			? `<g data-chart-title-layout="true" transform="translate(${n(manual.x - automatic.x)} ${n(manual.y - automatic.y)})">${markup}</g>`
 			: markup,
-		height: Math.max(24, height),
+		height: Math.max(24, height) + calcInset,
 	};
 }

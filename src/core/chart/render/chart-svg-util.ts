@@ -49,9 +49,11 @@ export function text(
 		italic?: boolean;
 		underline?: boolean;
 		filter?: string;
+		precisePosition?: boolean;
 	} = {},
 ): string {
-	const parts = [`x="${n(x)}"`, `y="${n(y)}"`];
+	const coord = attrs.precisePosition ? (value: number) => value.toFixed(4) : n;
+	const parts = [`x="${coord(x)}"`, `y="${coord(y)}"`];
 	parts.push(`font-size="${attrs.size ?? FONT_SIZE}"`);
 	parts.push(`fill="${esc(attrs.fill ?? TEXT_COLOR)}"`);
 	if (attrs.anchor && attrs.anchor !== 'start') parts.push(`text-anchor="${attrs.anchor}"`);

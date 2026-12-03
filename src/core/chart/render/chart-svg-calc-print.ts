@@ -4,6 +4,35 @@ import { chartTextWidth, type ChartSvgOptions } from './chart-svg-text-metrics';
 import { extentOf } from '../extent';
 import { niceScale } from './chart-scale';
 
+export const CALC_CHART_MARGIN = 0.02;
+const CSS_PX_PER_HUNDREDTH_MM = 96 / 2540;
+
+export function calcColumnChart(model: ChartViewModel, options?: ChartSvgOptions): boolean {
+	return (
+		!!options?.calcPrint &&
+		model.type === 'column' &&
+		!model.horizontal &&
+		!model.extraGroups?.length
+	);
+}
+
+/** Calc stores chart font heights in hundredths of a millimeter. */
+export function calcChartFontSize(pixels: number): number {
+	const height = Math.round(pixels / CSS_PX_PER_HUNDREDTH_MM) * CSS_PX_PER_HUNDREDTH_MM;
+	const hundredthsOfPoint = (72 / 96) * 100;
+	return Math.floor(height * hundredthsOfPoint) / hundredthsOfPoint;
+}
+
+/** The Calc axis drawing model stores tick anchor coordinates in whole hundredths of a millimeter. */
+export function calcChartTickPosition(pixels: number): number {
+	return Math.trunc(pixels / CSS_PX_PER_HUNDREDTH_MM) * CSS_PX_PER_HUNDREDTH_MM;
+}
+
+/** The main chart title starts at the diagram margin plus 1.35 mm. */
+export function calcChartTitleInset(frameHeight: number): number {
+	return frameHeight * CALC_CHART_MARGIN + 135 * CSS_PX_PER_HUNDREDTH_MM - 4;
+}
+
 export const calcChartPlaceholder = (type: ChartViewModel['type']): boolean =>
 	type === 'waterfall' || type === 'treemap' || type === 'sunburst';
 

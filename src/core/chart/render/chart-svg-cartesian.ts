@@ -13,6 +13,12 @@ import { chartAreaRect, chartTextAttributes } from './chart-svg-appearance';
 import { chartTextWidth, fitChartText, type ChartSvgOptions } from './chart-svg-text-metrics';
 import { powerpointPrintPlot } from './chart-svg-powerpoint-print';
 import { pointLabels, type PointMark } from './chart-svg-labels';
+import {
+	CALC_CHART_MARGIN,
+	calcChartFontSize,
+	calcChartTickPosition,
+	calcColumnChart,
+} from './chart-svg-calc-print';
 
 export interface Frame {
 	order?: number[];
@@ -62,16 +68,28 @@ export function cartesianAxes(
 	const histogram = options?.calcPrint && model.type === 'histogram';
 	const stock = options?.calcPrint && model.type === 'stock';
 	const combo = options?.calcPrint && !!model.extraGroups?.length;
+	const columnMargin =
+		size && calcColumnChart(model, options) ? size.height * CALC_CHART_MARGIN : 0;
 	const calcBottom = options?.calcPrint
 		? waterfall
 			? -10
 			: histogram
 				? 7
 				: stock || combo
-					? 8
-					: 0
+					? 8 + (combo ? 0.065 : 0)
+					: columnMargin
+						? columnMargin + 1.91
+						: 0
 		: 0;
-	const calcTop = histogram ? 3.5 : waterfall ? 6.5 : stock || combo ? 5 : 0;
+	const calcTop = histogram
+		? 3.5
+		: waterfall
+			? 6.5
+			: stock || combo
+				? 5 + (combo ? 0.127 : 0)
+				: columnMargin
+					? columnMargin + 0.83
+					: 0;
 	const cats = Math.max(1, model.categories.length);
 	const catW = Math.min(
 		area.w * 0.3,
@@ -80,13 +98,14 @@ export function cartesianAxes(
 	const second = horizontal ? undefined : model.secondaryAxis;
 	const secondLabels =
 		second?.ticks.map((t) => axisTickText(t, model.axes?.secondary, second.percent)) ?? [];
-	const calcPlot = options && size && (stock || histogram || waterfall || combo);
+	const calcPlot =
+		options && size && (stock || histogram || waterfall || combo || columnMargin > 0);
 	// Calc reserves two percent of the chart frame plus the measured axis labels.
-	const outerInset = calcPlot ? size.width * 0.02 : 0;
+	const outerInset = calcPlot ? size.width * CALC_CHART_MARGIN : 0;
 	const leftInset =
 		calcPlot && valueLabels
 			? Math.max(0, ...labels.map((label) => chartTextWidth(label, valueAttrs, options))) +
-				(histogram ? 8.2 : waterfall ? 7.4 : 3.0)
+				(histogram ? 8.2 : waterfall ? 7.4 : columnMargin ? 2.4 : 3.0)
 			: labelW;
 	const secondW = second
 		? valueLabels
@@ -201,11 +220,13 @@ export function cartesianAxes(
 				valueText.push(
 					text(
 						plot.x - (printPlot ? valueSize * 0.92 : histogram || waterfall ? 9.2 : 4),
-						p + valueSize * (calcPlot ? 0.37 : 0.3),
+						(columnMargin || combo ? calcChartTickPosition(p) : p) +
+							valueSize * (columnMargin ? 1 / 3 : calcPlot ? 0.37 : 0.3),
 						label,
 						{
 							anchor: 'end',
 							...valueAttrs,
+							...(calcPlot && { size: calcChartFontSize(valueSize), precisePosition: true }),
 						},
 					),
 				);
