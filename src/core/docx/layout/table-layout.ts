@@ -113,6 +113,8 @@ export function layoutRow(
 ): RowLayout {
 	const count = row.cells.length || 1;
 	const exactHeightPx = row.heightRule === 'exact' ? row.heightPx : undefined;
+	const topMargin = Math.max(0, ...row.cells.map((cell) => cell.padding?.top ?? 0));
+	const bottomMargin = Math.max(0, ...row.cells.map((cell) => cell.padding?.bottom ?? 0));
 	let x = 0;
 	const geometry: LayoutCellGeometry[] = [];
 	let rotatedCells: Map<number, RotatedTableCell> | undefined;
@@ -128,7 +130,12 @@ export function layoutRow(
 			: startTokens;
 		const widthPx = cell.widthPx ?? tableWidthPx / count;
 
-		const margins = cell.padding ?? { top: 0, right: 0, bottom: 0, left: 0 };
+		const margins = {
+			top: exactHeightPx === undefined ? topMargin : (cell.padding?.top ?? 0),
+			bottom: exactHeightPx === undefined ? bottomMargin : (cell.padding?.bottom ?? 0),
+			left: cell.padding?.left ?? 0,
+			right: cell.padding?.right ?? 0,
+		};
 		const leftBorder = frameBorders ? (cell.borders?.left?.widthPx ?? 0) : 0;
 		const rightBorder = frameBorders ? (cell.borders?.right?.widthPx ?? 0) : 0;
 		const padding = frameBorders
@@ -211,7 +218,7 @@ export function layoutRow(
 			boxes: content.boxes,
 			tables: content.tables ?? [],
 			trailingPx,
-			bottomPaddingPx: margins.bottom,
+			padding: { top: padding.top, bottom: padding.bottom },
 		};
 	});
 	// The text of a vertically merged cell is sized with the rows it spans, not with its first row.
@@ -221,16 +228,19 @@ export function layoutRow(
 			(row.cells[index]?.rowSpan ?? 1) > 1 && !row.mergedTextInRow ? 0 : cell.heightPx,
 		),
 	);
-	// Word's minimum height is the space between the horizontal borders: the top border adds to it.
+	// Word reserves the row's largest cell margins as well as its top edge around the minimum.
 	const topBorder = frameBorders
 		? Math.max(0, ...row.cells.map((cell) => cell.borders?.top?.widthPx ?? 0))
 		: 0;
-	const minimumHeightPx = row.heightRule !== 'exact' && row.heightPx ? row.heightPx + topBorder : 0;
+	const minimumHeightPx = Math.max(
+		row.mergedMinimumHeightPx ?? 0,
+		exactHeightPx === undefined && row.heightPx
+			? row.heightPx + topMargin + bottomMargin + topBorder
+			: 0,
+	);
 	// MS-OI29500 §2.1.180: Word adds the largest bottom cell padding to an exact height.
 	const heightPx =
-		exactHeightPx === undefined
-			? Math.max(content, minimumHeightPx)
-			: exactHeightPx + Math.max(0, ...laidOut.map((cell) => cell.bottomPaddingPx));
+		exactHeightPx === undefined ? Math.max(content, minimumHeightPx) : exactHeightPx + bottomMargin;
 	if (frameBorders && exactHeightPx === undefined)
 		for (const cell of geometry) cell.alignmentHeightPx = heightPx;
 	const trailing = laidOut.map((cell) => cell.trailingPx);
@@ -244,10 +254,7 @@ export function layoutRow(
 		...(laidOut.some((cell) => cell.tables.length)
 			? { cellTables: laidOut.map((cell) => cell.tables) }
 			: {}),
-		cellPadding: row.cells.map((cell) => ({
-			top: cell.padding?.top ?? 0,
-			bottom: cell.padding?.bottom ?? 0,
-		})),
+		cellPadding: laidOut.map((cell) => cell.padding),
 	};
 }
 

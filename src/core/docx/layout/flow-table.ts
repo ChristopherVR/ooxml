@@ -247,9 +247,6 @@ export function placeTable(
 	const continuedRow = (row: LayoutTableRow): LayoutTableRow =>
 		row.heightRule === 'exact' ? { ...row, heightPx: 0, heightRule: 'atLeast' } : row;
 
-	const topBorder = (layout: RowLayout) =>
-		Math.max(0, ...layout.geometry.map((cell) => cell.borders?.top?.widthPx ?? 0));
-
 	function placeRow(row: LayoutTableRow, initial: RowLayout, cantSplit: boolean, isHeader = false) {
 		const canSplitOversized = oversizedCantSplitRow !== 'clip' && !isHeader;
 		let remainingRow: RowLayout | null = initial;
@@ -382,11 +379,8 @@ export function placeTable(
 			// in the space left: the whole row moves to the next page (#424).
 			if (
 				remainingRow === initial &&
-				row.heightPx &&
-				row.heightRule !== 'exact' &&
 				!(cursor.atColumnTop && fragmentRows.every((item) => item.repeated)) &&
-				row.heightPx + (activeBorders ? topBorder(initial) : 0) + (initial.borderBottomPx ?? 0) >
-					remaining + 1e-6
+				(initial.minimumHeightPx ?? 0) > remaining + 1e-6
 			) {
 				startNewFragment();
 				remainingRow = layoutRow(row, cursor.columnWidthPx, measurer, note);
