@@ -195,6 +195,34 @@ describe('resolveTableAutofit', () => {
 		expect(resolved.rows[1]!.cells[1]!.widthPx).toBeCloseTo(7516 / 15, 5);
 	});
 
+	it('keeps the preferred grid under a no-wrap span even when one column is always merged', () => {
+		const cell = (id: string, width: number, gridSpan = 1, noWrap = false) => ({
+			paragraphs: [paragraph(id, id)],
+			padding,
+			preferredWidthPx: width / 15,
+			gridSpan,
+			noWrap,
+		});
+		const source: LayoutTable = {
+			kind: 'table',
+			id: 'preferred-span',
+			autofit: { columns: 5, widthPx: 6000 / 15 },
+			rows: [
+				{ cells: [cell('a', 1000), cell('b', 1000), cell('title', 4000, 3, true)] },
+				{ cells: [cell('c', 1000), cell('d', 1000), cell('e', 1200), cell('f', 2800, 2)] },
+				{ cells: [cell('g', 1000), cell('h', 1000), cell('i', 2000, 2), cell('j', 2000)] },
+			],
+		};
+		const resolved = resolveTableAutofit(source, 624, courier);
+		expect(
+			resolved.rows.map((row) => row.cells.map((cell) => Math.round(cell.widthPx! * 15))),
+		).toEqual([
+			[1000, 1000, 4000],
+			[1000, 1000, 1200, 2800],
+			[1000, 1000, 2000, 2000],
+		]);
+	});
+
 	it('widens an auto-fit column to its longest unbreakable word, even past the text column (#591)', () => {
 		const char = ((11 * 96) / 72) * (1229 / 2048);
 		const longWord = 'https://example.com/a/very/long/unbroken/address';

@@ -124,7 +124,10 @@ function measureColumns(
 	const usedPreferredSpans =
 		table.autofit?.widthPx !== undefined &&
 		rowEnds.includes(count) &&
-		rowEnds.some((end) => end > 0 && end < count) &&
+		(rowEnds.some((end) => end > 0 && end < count) ||
+			spans.some(
+				({ placed }) => placed.cell.noWrap && placed.cell.preferredWidthPx !== undefined,
+			)) &&
 		inferPreferredColumns(
 			columns,
 			spans.flatMap(({ placed: { start, span, cell } }) =>
@@ -150,16 +153,27 @@ function measureColumns(
 		const covered = columns.slice(placed.start, placed.start + placed.span);
 		const preferred = placed.cell.preferredWidthPx;
 		const maxPx = Math.max(range.maxPx, preferred ?? 0);
-		if (range.minPx > covered.reduce((sum, column) => sum + column.minPx, 0))
+		if (range.minPx > covered.reduce((sum, column) => sum + column.minPx, 0)) {
+			// A no-wrap span protects its preferred width. When its columns already account for that
+			// width and their text fits, Word preserves their shares instead of redistributing them.
+			const preservePreferred =
+				placed.cell.noWrap &&
+				preferred === range.minPx &&
+				covered.every(
+					(column) => column.preferredPx !== undefined && column.minPx <= column.preferredPx,
+				) &&
+				Math.abs(preferred - covered.reduce((sum, column) => sum + column.preferredPx!, 0)) <
+					TWIP_PX / 2;
 			spread(
 				covered,
 				range.minPx,
-				(column) => column.minPx + column.maxPx,
+				(column) => (preservePreferred ? column.preferredPx! : column.minPx + column.maxPx),
 				(column, share) => {
 					column.minPx = Math.max(column.minPx, share);
 					column.maxPx = Math.max(column.maxPx, column.minPx);
 				},
 			);
+		}
 		if (maxPx > covered.reduce((sum, column) => sum + column.maxPx, 0))
 			spread(
 				covered,
