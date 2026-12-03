@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Runs the native Office acceptance scripts of one product and writes a machine-readable summary.
 // The same entry point serves a developer's machine and the self-hosted CI runner
-// (.github/workflows/office-acceptance.yml). See docs/office-acceptance.md.
+// (.github/workflows/office-acceptance.yml). See docs/project/releasing.md#native-office-acceptance.
 //
 //   node scripts/office/office-acceptance.mjs <word|excel|powerpoint|visio|all> [--out <dir>] [--require]
 //

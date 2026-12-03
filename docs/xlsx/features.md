@@ -6,7 +6,7 @@ The [current parity status and evidence](https://github.com/ChristopherVR/ooxml/
 summarize implemented work, native Excel comparisons and the remaining gaps. What survives an edit and a save, and what is dropped or reported, is in [Supported features and preservation guarantee](./preservation.md).
 
 ::: tip Test coverage
-The browser tests (`e2e/xlsx/*.spec.ts`) cover opening `.xlsx`, `.xls` and `.csv`, typing values and formulas, recalculation, ribbon formatting, row insertion and deletion, sheet tabs, undo and redo, Find and Replace, Format Cells, chart selection, save and reopen, read-only mode, locales and all six framework bindings. The workbook writer, pivots, slicers, sparklines and print formatting are also checked by opening saved files in Excel 16 ([native acceptance](https://github.com/ChristopherVR/ooxml/blob/main/docs/office-acceptance.md)). Everything else below is covered by unit tests.
+The browser tests (`e2e/xlsx/*.spec.ts`) cover opening `.xlsx`, `.xls` and `.csv`, typing values and formulas, recalculation, ribbon formatting, row insertion and deletion, sheet tabs, undo and redo, Find and Replace, Format Cells, chart selection, save and reopen, read-only mode, locales and all six framework bindings. The workbook writer, pivots, slicers, sparklines and print formatting are also checked by opening saved files in Excel 16 ([native acceptance](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/releasing.md#native-office-acceptance)). Everything else below is covered by unit tests.
 :::
 
 ## File formats

@@ -24,6 +24,7 @@ notes kept out of the build (`srcExclude`).
   - [`dev/public-corpus.md`](pptx/dev/public-corpus.md): the PowerPoint PDF corpus.
   - [`dev/shared-migration.md`](pptx/dev/shared-migration.md): the PowerPoint shared implementation migration.
   - [`dev/migration-provenance.json`](pptx/dev/migration-provenance.json): provenance data of that migration.
+  - [`dev/native-visual-comparison.md`](pptx/dev/native-visual-comparison.md): comparing shared renderings with PowerPoint through COM.
 - [`visio/`](visio/): the Visio site.
   - [`dev/connector-rounding.md`](visio/dev/connector-rounding.md): bounded open connector rounding.
   - [`dev/legacy-vsd.md`](visio/dev/legacy-vsd.md): the legacy VSD preview.
@@ -63,7 +64,7 @@ notes kept out of the build (`srcExclude`).
 ## Project
 
 - [`project/`](project/): process and cross-product status.
-  - [`releasing.md`](project/releasing.md): the automated release flow.
+  - [`releasing.md`](project/releasing.md): the automated release flow and native Office acceptance.
   - [`stability.md`](project/stability.md): the stability policy and product labels.
   - [`parity-checklist.md`](project/parity-checklist.md): the one list of open Office parity gaps.
   - [`roadmap.md`](project/roadmap.md): what comes next.

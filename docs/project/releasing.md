@@ -204,7 +204,45 @@ needs, which `--browser` runs. Each viewer browser suite gets its own port (`PLA
 suites can run side by side, and Visio's browser suite ends with the packed-package check in a
 browser.
 
-Native Office checks (Word, Excel, PowerPoint, Visio through COM) run weekly on a self-hosted runner and gate Stable labels, not releases: see [office-acceptance.md](../office-acceptance.md).
+Native Office checks gate Stable labels, not releases: see
+[Native Office acceptance](#native-office-acceptance).
+
+## Native Office acceptance
+
+PowerShell scripts drive the real Word, Excel, PowerPoint and Visio through COM to show that they
+open what we save without repair. Hosted runners have no Office, so
+`.github/workflows/office-acceptance.yml` runs them weekly and on demand on a self-hosted Windows
+runner (labels `self-hosted`, `windows`, `office`), one job at a time, never for a pull request and
+never from the main CI. It only reads the repository. A Stable label (see [stability](stability.md))
+requires a recent passing run of that product.
+
+`scripts/office/office-acceptance.mjs <word|excel|powerpoint|visio|all> [--out <dir>] [--require]`
+runs one product's scripts, each passing when `pwsh -File` exits 0, and writes `summary.json` (Office
+versions, status and counts per script) and `run.log`; the workflow uploads them as
+`office-acceptance-<product>`. Per product: Word runs `src/core/scripts/docx-word-*acceptance.ps1`,
+`docx-word-corpus-reopen.ps1` and `shared-picture-native-acceptance.ps1`; Excel runs
+`xlsx-excel-acceptance.ps1` and the pivot, slicer, sparkline and print scripts in
+`scripts/office/xlsx/`; PowerPoint runs `pptx-classic-chart-acceptance.ps1`; Visio runs
+`scripts/office/visio/record-visio-new-drawing.ps1` and `record-visio-size-position.ps1`. A step
+whose program is missing is skipped with a notice (`--require` fails it instead). Locally, close
+Word, Excel and PowerPoint first; the scripts run TypeScript through `bun`, so no build is needed.
+
+Register the runner only when all of these hold:
+
+- the repository requires approval for workflows from every external contributor;
+- the runner is ephemeral (`--ephemeral` or just-in-time), in a VM reverted to a clean checkpoint
+  after every job, and nothing in the VM can register runners or write to the repository;
+- it runs in an interactive session (COM needs a desktop) as a standard, non-administrator user
+  with no saved GitHub, npm, cloud or mail credentials, and no access to the host's network.
+
+Until it is registered, a recorded local run counts. Last runs (Office 16.0 build 20527):
+
+| Date       | Product    | Commit      | Status | Passed | Failed | Skipped                                   |
+| ---------- | ---------- | ----------- | ------ | ------ | ------ | ----------------------------------------- |
+| 2026-10-29 | Word       | `ab769a453` | passed | 22     | 0      | 0                                         |
+| 2026-10-29 | Excel      | `09976a614` | passed | 124    | 0      | 1 (`xlsx-print`: `pdfinfo` not installed) |
+| 2026-10-29 | PowerPoint | `09976a614` | passed | 1      | 0      | 0                                         |
+| 2026-10-29 | Visio      | `ab769a453` | passed | 2      | 0      | 0                                         |
 
 ## One-time setup
 

@@ -11,7 +11,7 @@
 [当前的对等状态与证据](https://github.com/ChristopherVR/ooxml/blob/main/docs/xlsx/dev/parity-status.md)总结了已实现的工作、与原生 Excel 的对比以及剩余的差距。编辑并保存后哪些内容会保留、哪些会被丢弃或报告，见[支持的功能与保留保证](/preservation)。
 
 ::: tip 测试覆盖范围
-`ooxml-core` 中的工作簿引擎和 `<xlsx-editor>` 组件都还很年轻。浏览器测试（`e2e/xlsx/*.spec.ts`）覆盖了打开 `.xlsx`、`.xls` 和 `.csv`、输入值和公式、重新计算、功能区格式设置、插入和删除行、工作表标签、撤销和重做、查找和替换、设置单元格格式、图表选择、保存并重新打开、只读模式、语言区域以及全部六种框架绑定。工作簿写入、数据透视表、切片器、迷你图和打印格式还会通过在 Excel 16 中打开保存的文件进行检验（[原生验收](https://github.com/ChristopherVR/ooxml/blob/main/docs/office-acceptance.md)）。下面的其余内容由单元测试覆盖。
+`ooxml-core` 中的工作簿引擎和 `<xlsx-editor>` 组件都还很年轻。浏览器测试（`e2e/xlsx/*.spec.ts`）覆盖了打开 `.xlsx`、`.xls` 和 `.csv`、输入值和公式、重新计算、功能区格式设置、插入和删除行、工作表标签、撤销和重做、查找和替换、设置单元格格式、图表选择、保存并重新打开、只读模式、语言区域以及全部六种框架绑定。工作簿写入、数据透视表、切片器、迷你图和打印格式还会通过在 Excel 16 中打开保存的文件进行检验（[原生验收](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/releasing.md#native-office-acceptance)）。下面的其余内容由单元测试覆盖。
 :::
 
 ## 文件格式
