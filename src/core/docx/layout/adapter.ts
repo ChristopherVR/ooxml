@@ -1157,14 +1157,6 @@ export function adaptDocumentModel(
 	// Word collapses the first paragraph's space before with the previous section's last space after.
 	return {
 		sections: result.map((section, index) => {
-			const last = result[index - 1]?.blocks.at(-1);
-			const after = last?.kind === 'paragraph' ? last.spacingAfterTwips : undefined;
-			return !addParagraphSpacing && after
-				? { ...withGrid, leadingSpacingAfterPx: twipsToPx(after) }
-				: withGrid;
-		}),
-	};
-}
 			const gridPitch = sections[index]?.documentLineGrid?.pitchTwips;
 			const withGrid = gridPitch
 				? {
@@ -1176,3 +1168,11 @@ export function adaptDocumentModel(
 						),
 					}
 				: section;
+			const last = result[index - 1]?.blocks.at(-1);
+			const after = last?.kind === 'paragraph' ? last.spacingAfterTwips : undefined;
+			return !addParagraphSpacing && after
+				? { ...withGrid, leadingSpacingAfterPx: twipsToPx(after) }
+				: withGrid;
+		}),
+	};
+}

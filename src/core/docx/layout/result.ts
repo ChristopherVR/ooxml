@@ -300,7 +300,6 @@ export interface LayoutFloatBox {
 	pictureFill?: Extract<import('../../drawingml/types').DrawingFill, { kind: 'picture' }>;
 	shadow?: import('../../drawingml/drawing-shadow').DrawingSvgShadow;
 	partName: string;
-	relativeFromV?: string;
 	contentType: string;
 	/** A drawing shape painted as SVG (it has no media part); the print view draws it like a chart. */
 	chart?: {
@@ -315,6 +314,7 @@ export interface LayoutFloatBox {
 	textBox?: import('../inline-model').TextBoxContent;
 	textBoxLayout?: import('./text-box-layout').TextBoxLayout;
 	groupTextBoxes?: import('./shape-paint').GroupTextBoxPaint[];
+	relativeFromV?: string;
 	behindText: boolean;
 	/** `wp:wrapSquare`, `wrapTopAndBottom`… (`none` floats over or behind the text). */
 	wrap?: string;

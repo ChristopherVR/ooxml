@@ -453,19 +453,6 @@ describe('exportDocxPdf graphics', () => {
 		expect(report.omitted).toEqual([]);
 	});
 
-	it('draws page borders and line numbers', async () => {
-		const border = 'w:val="single" w:sz="12" w:space="24" w:color="FF0000"';
-		const { model } = await docx(para('one two three') + para('four'), {
-			sectPr: `<w:pgBorders w:offsetFrom="page"><w:top ${border}/><w:left ${border}/><w:bottom ${border}/><w:right ${border}/></w:pgBorders><w:lnNumType w:countBy="1" w:restart="continuous"/>`,
-		});
-		const { bytes, report } = await exportDocxPdf(model, { measurer });
-		const pdf = inspect(bytes);
-		// 24 pt from each edge (32 px), 1.5 pt wide (2 px), red.
-		expect(pdf.content).toContain('1 0 0 rg\n32 32 752 2 re\nf');
-		expect(pdf.content).toContain('32 32 2 992 re\nf');
-		expect(pdf.text).toBe('one |two |three|four|1|2');
-		expect(report.omitted).toEqual([]);
-		// Word's PDF: line numbers end 0.25 in left of the text, on the line's baseline.
 	it.each(['paragraph', 'page'])(
 		'uses the Word PDF page origin for a footer picture anchored to %s',
 		async (from) => {
@@ -489,6 +476,19 @@ describe('exportDocxPdf graphics', () => {
 		},
 	);
 
+	it('draws page borders and line numbers', async () => {
+		const border = 'w:val="single" w:sz="12" w:space="24" w:color="FF0000"';
+		const { model } = await docx(para('one two three') + para('four'), {
+			sectPr: `<w:pgBorders w:offsetFrom="page"><w:top ${border}/><w:left ${border}/><w:bottom ${border}/><w:right ${border}/></w:pgBorders><w:lnNumType w:countBy="1" w:restart="continuous"/>`,
+		});
+		const { bytes, report } = await exportDocxPdf(model, { measurer });
+		const pdf = inspect(bytes);
+		// 24 pt from each edge (32 px), 1.5 pt wide (2 px), red.
+		expect(pdf.content).toContain('1 0 0 rg\n32 32 752 2 re\nf');
+		expect(pdf.content).toContain('32 32 2 992 re\nf');
+		expect(pdf.text).toBe('one |two |three|four|1|2');
+		expect(report.omitted).toEqual([]);
+		// Word's PDF: line numbers end 0.25 in left of the text, on the line's baseline.
 		expect(pdf.content).toMatch(/1 0 0 -1 (\d+(\.\d+)?) [\d.]+ Tm[^\n]*\(1\) Tj/);
 		const numberX = Number(/1 0 0 -1 ([\d.]+) [\d.]+ Tm[^\n]*\(1\) Tj/.exec(pdf.content)![1]);
 		expect(numberX + measurer.widthOf('1', { family: 'Calibri', sizePx: 40 / 3 })).toBeCloseTo(

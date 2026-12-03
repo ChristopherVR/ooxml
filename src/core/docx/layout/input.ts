@@ -387,9 +387,12 @@ export interface LayoutTable {
 
 /** A floating table's frame, in the terms floating pictures use (floats.ts). */
 export interface LayoutTableFloating {
+	allowOverlap?: boolean;
 	relativeFromH: 'page' | 'margin' | 'column';
 	alignH?: 'left' | 'center' | 'right' | 'inside' | 'outside';
 	offsetXPx: number;
+	/** Outer cell margins overhanging the horizontal anchor in compatibility modes before 15. */
+	outerCellMarginsPx?: { left: number; right: number };
 	/** `paragraph` is the paragraph that follows the table, where the table sits in the flow. */
 	relativeFromV: 'page' | 'margin' | 'paragraph';
 	alignV?: 'top' | 'center' | 'bottom' | 'inside' | 'outside';
@@ -402,12 +405,9 @@ export interface LayoutTableAutofit {
 	/** Grid columns. */
 	columns: number;
 	/** Preferred table width (`w:tblW`): pixels, or a fraction of the text column. */
-	allowOverlap?: boolean;
 	widthPx?: number;
 	widthFraction?: number;
 	/** Compatibility modes before 15 let the cells' outer margins overhang the text column. */
-	/** Outer cell margins overhanging the horizontal anchor in compatibility modes before 15. */
-	outerCellMarginsPx?: { left: number; right: number };
 	legacyMargins?: boolean;
 }
 

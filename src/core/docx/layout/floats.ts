@@ -271,6 +271,7 @@ export function floatBox(
 		index,
 		originXPx: position.originXPx,
 		originYPx: position.originYPx,
+		...(float.relativeFromV !== undefined ? { relativeFromV: float.relativeFromV } : {}),
 		xPx: position.xPx,
 		yPx: position.yPx,
 		widthPx: float.widthPx,
@@ -293,4 +294,3 @@ export function floatBox(
 		...(inCell ? { inCell: true } : {}),
 	};
 }
-		...(float.relativeFromV !== undefined ? { relativeFromV: float.relativeFromV } : {}),

@@ -167,6 +167,7 @@ export class PdfVectorPage {
 	/** Links and notes placed on the page. */
 	readonly annotations: PdfAnnotation[] = [];
 	#mcid = 0;
+	#rgbPrecision: number | undefined;
 	constructor(
 		/** Page size in points. */
 		readonly width: number,
@@ -185,7 +186,6 @@ export class PdfVectorPage {
 		this.#ops.push(operator);
 	}
 	/** Collect text links in the user space active when drawing starts. */
-	#rgbPrecision: number | undefined;
 	captureTextLinks<T>(draw: () => T): { result: T; links: PdfTextLink[] } {
 		const start = this.#ops.length;
 		const marks: PdfTextLinkMark[] = [];
@@ -258,24 +258,6 @@ export class PdfVectorPage {
 	concat(m: readonly number[]): void {
 		this.op(`${m.map(num).join(' ')} cm`);
 	}
-	fillColor(r: number, g: number, b: number): void {
-		this.op(`${this.#rgb(r, g, b)} rg`);
-	}
-	strokeColor(r: number, g: number, b: number): void {
-		this.op(`${this.#rgb(r, g, b)} RG`);
-	}
-	lineStyle(width: number, cap: number, join: number, dash: readonly number[] = []): void {
-		this.op(`${num(width)} w ${cap} J ${join} j [${dash.map(num).join(' ')}] 0 d`);
-	}
-	/** Constant fill and stroke opacity, with an optional blend mode name (`Lighten`). */
-	alpha(fill: number, stroke = fill, blend?: string): void {
-		let name = [...this.alphas].find(
-			([, v]) => v.fill === fill && v.stroke === stroke && v.blend === blend,
-		)?.[0];
-		if (!name) {
-			name = `GS${this.alphas.size}`;
-			this.alphas.set(name, blend ? { fill, stroke, blend } : { fill, stroke });
-		}
 	/** Uses the specified number of significant digits for DeviceRGB while painting. */
 	withRgbPrecision(precision: number, draw: () => void): void {
 		const previous = this.#rgbPrecision;
@@ -294,6 +276,24 @@ export class PdfVectorPage {
 			)
 			.join(' ');
 	}
+	fillColor(r: number, g: number, b: number): void {
+		this.op(`${this.#rgb(r, g, b)} rg`);
+	}
+	strokeColor(r: number, g: number, b: number): void {
+		this.op(`${this.#rgb(r, g, b)} RG`);
+	}
+	lineStyle(width: number, cap: number, join: number, dash: readonly number[] = []): void {
+		this.op(`${num(width)} w ${cap} J ${join} j [${dash.map(num).join(' ')}] 0 d`);
+	}
+	/** Constant fill and stroke opacity, with an optional blend mode name (`Lighten`). */
+	alpha(fill: number, stroke = fill, blend?: string): void {
+		let name = [...this.alphas].find(
+			([, v]) => v.fill === fill && v.stroke === stroke && v.blend === blend,
+		)?.[0];
+		if (!name) {
+			name = `GS${this.alphas.size}`;
+			this.alphas.set(name, blend ? { fill, stroke, blend } : { fill, stroke });
+		}
 		this.op(`/${name} gs`);
 	}
 	rect(x: number, y: number, w: number, h: number): void {
@@ -408,6 +408,8 @@ export interface PdfVectorOptions {
 	structure?: PdfStructElement;
 	/** Bookmarks shown in the viewer's navigation pane. */
 	outline?: readonly PdfOutlineItem[];
+	/** Blend transparent content and antialiased edges in DeviceRGB on each page. */
+	pageRgbTransparencyGroup?: boolean;
 	/**
 	 * Writes the PDF/A-2 parts: XMP metadata, an sRGB output intent and the file identifier. The
 	 * file conforms only if its text uses embedded fonts (no standard-14 font); it then declares
@@ -426,8 +428,6 @@ export interface PdfVectorOptions {
 }
 
 const latin1 = (text: string): Uint8Array => {
-	/** Blend transparent content and antialiased edges in DeviceRGB on each page. */
-	pageRgbTransparencyGroup?: boolean;
 	const bytes = new Uint8Array(text.length);
 	for (let index = 0; index < text.length; index++) bytes[index] = text.charCodeAt(index) & 0xff;
 	return bytes;
@@ -638,6 +638,8 @@ export function buildVectorPdfChunks(
 			if (key !== undefined) annotationIds.set(annotation, { id, key: nextKey++ });
 		}
 		let extra = annots.length ? ` /Annots [${annots.join(' ')}]` : '';
+		if (options.pageRgbTransparencyGroup && options.pdfAPart !== 1)
+			extra += ' /Group << /Type /Group /S /Transparency /CS /DeviceRGB >>';
 		if (structure) {
 			extra += ' /Tabs /S';
 			if (page.markedContentCount) {
@@ -656,8 +658,6 @@ export function buildVectorPdfChunks(
 	let catalog = '';
 	if (options.outline?.length)
 		catalog += ` /Outlines ${writeOutline(options.outline, sink)} 0 R /PageMode /UseOutlines`;
-		if (options.pageRgbTransparencyGroup && options.pdfAPart !== 1)
-			extra += ' /Group << /Type /Group /S /Transparency /CS /DeviceRGB >>';
 	if (structure)
 		catalog += ` /MarkInfo << /Marked true >> /StructTreeRoot ${writeStructTree(structure, sink, pageKeys, annotationIds, nextKey)} 0 R`;
 	if (options.title) catalog += ' /ViewerPreferences << /DisplayDocTitle true >>';
