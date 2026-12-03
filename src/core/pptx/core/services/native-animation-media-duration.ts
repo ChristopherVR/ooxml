@@ -59,7 +59,7 @@ import {
 } from './native-animation-media-duration-plain-delay';
 
 /**
- * A media part's duration read without inflating all of it (see `media-duration-prefix`):
+ * A media part's duration read without inflating all of it (see `opc/media/duration-prefix`):
  * milliseconds, `undefined` when the part has none, or `null` when only its bytes can say.
  */
 export type MediaDurationReader = (mediaPath: string) => Promise<number | undefined | null>;

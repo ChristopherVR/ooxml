@@ -4,7 +4,7 @@
  * VBR header's exact frame count over a CBR bitrate * remaining-bytes
  * estimate.
  *
- * @module media-duration-mp3
+ * @module duration-mp3
  */
 
 const BITRATE_TABLE: Record<string, number[]> = {

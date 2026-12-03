@@ -24,8 +24,8 @@ import { mergeNativeSoundIntoEditorAnimations } from './animation-sound-merge';
 import { reconcileAnimationTargets } from './animation-target-reconcile';
 import { computeAnimationTimelineOrder } from './animation-timeline-anchors';
 import { attachRealMediaDurations } from './native-animation-media-duration';
-import { estimateMediaDurationFromPrefix } from '../utils/media-duration-prefix';
-import { readZipEntryPrefix } from './zip-entry-prefix';
+import { estimateMediaDurationFromPrefix } from '../../../opc/media/duration-prefix';
+import { readZipEntryPrefix } from '../../../opc/zip-entry-prefix';
 import { mergeNativeAfterAnimationIntoEditorAnimations } from './editor-animation-after-effect';
 import type { IPptxSlideLoaderService, PptxSlideLoaderParams } from './slide-loader-types';
 import { readCommonSlideDataName } from './slide-name';
@@ -316,7 +316,7 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 				},
 				async (mediaPath) => {
 					// A deflated narration or video part is megabytes long and only its start says how
-					// long it plays (see media-duration-prefix), so do not inflate all of it for that.
+					// long it plays (see opc/media/duration-prefix), so do not inflate all of it for that.
 					const size = params.mediaEntrySize?.(mediaPath);
 					const file = params.zip.file(mediaPath);
 					return size === undefined || !file

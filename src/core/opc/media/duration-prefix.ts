@@ -9,14 +9,10 @@
  * caller reads the whole part exactly as before, so a duration never changes, only how much is
  * inflated to get it.
  *
- * @module media-duration-prefix
+ * @module duration-prefix
  */
-import {
-	estimateIsoBmffDurationMs,
-	looksLikeIsoBmff,
-	planIsoBmffMoov,
-} from './media-duration-isobmff';
-import { analyzeMp3, skipId3v2 } from './media-duration-mp3';
+import { estimateIsoBmffDurationMs, looksLikeIsoBmff, planIsoBmffMoov } from './duration-isobmff';
+import { analyzeMp3, skipId3v2 } from './duration-mp3';
 
 /** Parts at or below this size are read whole: the saving would be noise. */
 const MIN_PREFIX_BYTES = 512 * 1024;

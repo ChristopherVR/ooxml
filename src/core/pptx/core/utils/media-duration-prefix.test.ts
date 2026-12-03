@@ -1,9 +1,9 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 
-import { readZipEntryPrefix } from '../services/zip-entry-prefix';
+import { readZipEntryPrefix } from '../../../opc/zip-entry-prefix';
 import { estimateMediaDurationMs } from './media-duration';
-import { estimateMediaDurationFromPrefix } from './media-duration-prefix';
+import { estimateMediaDurationFromPrefix } from '../../../opc/media/duration-prefix';
 
 function u32be(value: number): number[] {
 	return [(value >>> 24) & 0xff, (value >>> 16) & 0xff, (value >> 8) & 0xff, value & 0xff];

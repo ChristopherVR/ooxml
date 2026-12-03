@@ -3,7 +3,7 @@
  * top-level box tree to `moov/mvhd`, which carries the exact overall
  * duration + timescale regardless of codec.
  *
- * @module media-duration-isobmff
+ * @module duration-isobmff
  */
 
 interface Box {
