@@ -1,5 +1,6 @@
 import { staticPdfText, type PdfFontSet } from '../../pdf/write';
-import { createPrintGridMetrics } from '../layout/metrics';
+import { isEastAsianLetter } from '../../text/east-asian';
+import { createPrintGridMetrics, type GridMetrics } from '../layout/metrics';
 import { fitRowHeights } from '../layout/row-autofit';
 import { cellFont, fontFamilyName } from '../layout/style-view';
 import {
@@ -11,6 +12,10 @@ import {
 import type { Font, Workbook, Worksheet } from '../model';
 import { styleAt } from '../styles';
 import { CALC_CELL_PADDING } from './calc-print';
+
+interface PdfGridMetrics extends GridMetrics {
+	printRowHeight?: (row: number) => number;
+}
 
 const DIGITS = '0123456789';
 const SCREEN_DPI = 96;
@@ -96,12 +101,25 @@ function calcGridMetrics(
 			? Math.round(points * 20) / 15
 			: Math.max(1, Math.floor((points * 96) / 72 + 1e-7));
 	};
-	return createPrintGridMetrics(sheet, {
+	const defaultRow = row(sheet.defaultRowHeight);
+	// Calc's printer maps an implicit screen row to whole hundredths of a millimeter.
+	const hundredthsOfMillimeter = 2540 / 96;
+	const implicitHeight = calcAuthored
+		? defaultRow
+		: Math.floor(defaultRow * hundredthsOfMillimeter) / hundredthsOfMillimeter;
+	const metrics = createPrintGridMetrics(sheet, {
 		defaultColumn,
-		defaultRow: sheet.format?.zeroHeight ? 0 : row(sheet.defaultRowHeight),
+		defaultRow: sheet.format?.zeroHeight ? 0 : defaultRow,
 		column: (width) => Math.max(0, Math.round(width * explicitDigit * 15) / 15),
 		row,
 	});
+	const printRowHeight = (index: number) => {
+		const info = sheet.rowInfo.get(index);
+		return info?.height !== undefined || info?.hidden || sheet.format?.zeroHeight
+			? metrics.rowHeight(index)
+			: implicitHeight;
+	};
+	return { ...metrics, printRowHeight };
 }
 
 export function pdfGridMetrics(
@@ -110,7 +128,8 @@ export function pdfGridMetrics(
 	sheet: Worksheet,
 	fonts: PdfFontSet,
 	calcProfile = false,
-) {
+	printTextAt?: (row: number, col: number) => string | undefined,
+): PdfGridMetrics {
 	const font = workbook.styles[0]?.font ?? {};
 	const family = fontFamilyName(font, workbook.theme).trim().toLowerCase();
 	let points = sheet.defaultRowHeight;
@@ -156,22 +175,23 @@ export function pdfGridMetrics(
 	let rowInfo: Worksheet['rowInfo'] | undefined;
 	for (const [row, cells] of sheet.rows) {
 		const info = sheet.rowInfo.get(row);
+		const savedHeight = info?.height ?? sheet.defaultRowHeight;
 		if (
 			calcProfile &&
 			!calcAuthored &&
-			info?.height !== undefined &&
-			info.height > sheet.defaultRowHeight &&
-			!info.customHeight &&
-			!info.hidden
+			savedHeight >= sheet.defaultRowHeight &&
+			!info?.customHeight &&
+			!info?.hidden
 		) {
 			let height = sheet.defaultRowHeight;
 			for (const [col, cell] of cells) {
-				if (cell.value === null || cell.value === '') continue;
-				const style = styleAt(workbook, cell.styleId ?? info.styleId);
-				const wrapped = wrappingStyles.has(cell.styleId ?? info.styleId ?? 0);
+				const text = printTextAt?.(row, col) ?? cell.value;
+				if (text === null || text === '') continue;
+				const style = styleAt(workbook, cell.styleId ?? info?.styleId);
+				const wrapped = wrappingStyles.has(cell.styleId ?? info?.styleId ?? 0);
 				const lines =
-					typeof cell.value === 'string' && (wrapped || cell.formula === undefined)
-						? cell.value.split(/\r\n|\r|\n/u)
+					typeof text === 'string' && (wrapped || cell.formula === undefined)
+						? text.split(/\r\n|\r|\n/u)
 						: [];
 				if (style.alignment?.textRotation || cell.richText?.length) {
 					height = 0;
@@ -202,7 +222,17 @@ export function pdfGridMetrics(
 					}
 				}
 				if (lines.length < 2) {
-					height = Math.max(height, (Math.floor(size * 20 * 1.18 + 1e-7) + 17) / 20);
+					const character =
+						typeof text === 'string' && fonts.size ? [...text].find(isEastAsianLetter) : undefined;
+					const face = character ? fonts.pick(family, bold, italic, character)?.font : undefined;
+					const fallbackHeight = face
+						? (size * (face.ascent - face.descent)) / face.unitsPerEm + 2
+						: 0;
+					height = Math.max(
+						height,
+						fallbackHeight,
+						(Math.floor(size * 20 * 1.18 + 1e-7) + 17) / 20,
+					);
 					continue;
 				}
 				const face = fonts.has(family) ? fonts.pick(family, bold, italic, '')?.font : undefined;
@@ -211,8 +241,8 @@ export function pdfGridMetrics(
 			}
 			if (
 				height &&
-				height !== info.height &&
-				(!(info.thickTop || info.thickBot) || height > sheet.defaultRowHeight)
+				height !== savedHeight &&
+				(!(info?.thickTop || info?.thickBot) || height > sheet.defaultRowHeight)
 			) {
 				(rowInfo ??= new Map(sheet.rowInfo)).set(row, { ...info, height });
 				exactRows.add(row);
@@ -233,7 +263,7 @@ export function pdfGridMetrics(
 				}
 			}
 		}
-		if (info?.height !== undefined) continue;
+		if (info?.height !== undefined || exactRows.has(row)) continue;
 		for (const cell of cells.values()) {
 			const literalBreak =
 				calcProfile &&

@@ -22,6 +22,35 @@ function stripe(color: Color): TableStyleElement {
 	};
 }
 
+function solidHeader(color: Color): TableStyleElement {
+	return {
+		region: 'headerRow',
+		size: 1,
+		style: {
+			fill: { type: 'pattern', pattern: 'solid', fgColor: color },
+			font: { bold: true, color: { rgb: 'FFFFFF' } },
+		},
+	};
+}
+
+function lightOutline(color: Color): readonly TableStyleElement[] {
+	const edge: BorderEdge = { style: 'thin', color };
+	return [
+		{
+			region: 'wholeTable',
+			size: 1,
+			style: { border: outline(edge) },
+			insideHorizontal: edge,
+		},
+		solidHeader(color),
+		{
+			region: 'totalRow',
+			size: 1,
+			style: { border: { top: { style: 'double', color } }, font: { bold: true } },
+		},
+	];
+}
+
 const BLACK: BorderEdge = { style: 'thin', color: { rgb: '000000' } };
 const ACCENT: Color = { theme: 4 };
 const ACCENT_EDGE: BorderEdge = { style: 'thin', color: { ...ACCENT, tint: 0.4 } };
@@ -37,6 +66,8 @@ const CALC_TABLE_STYLES = new Map<string, readonly TableStyleElement[]>([
 			{ region: 'totalRow', size: 1, style: { border: { top: BLACK }, font: { bold: true } } },
 		],
 	],
+	['tablestylelight8', lightOutline({ rgb: '000000' })],
+	['tablestylelight9', lightOutline(ACCENT)],
 	[
 		'tablestylemedium2',
 		[
@@ -47,14 +78,7 @@ const CALC_TABLE_STYLES = new Map<string, readonly TableStyleElement[]>([
 				style: { border: outline(ACCENT_EDGE) },
 				insideHorizontal: ACCENT_EDGE,
 			},
-			{
-				region: 'headerRow',
-				size: 1,
-				style: {
-					fill: { type: 'pattern', pattern: 'solid', fgColor: ACCENT },
-					font: { bold: true, color: { rgb: 'FFFFFF' } },
-				},
-			},
+			solidHeader(ACCENT),
 			{
 				region: 'totalRow',
 				size: 1,

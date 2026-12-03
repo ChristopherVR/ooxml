@@ -74,6 +74,27 @@ export function calcCompactReports(sheet: Worksheet): CompactReport[] {
 	});
 }
 
+const projectedRow = ({ grid, outline, stored }: CompactReport, row: number) =>
+	grid.values[grid.firstDataRow - outline.firstDataRow + row - stored.start.row];
+
+/** The expanded pivot may replace a cached label with a caption in another script. */
+export function calcCompactText(
+	reports: readonly CompactReport[],
+	row: number,
+	col: number,
+): string | undefined {
+	const report = reports.find(({ stored }) => rangeContains(stored, { row, col }));
+	if (!report) return undefined;
+	const sourceCol = col - report.stored.start.col;
+	if (sourceCol && row - report.stored.start.row >= report.outline.firstDataRow) return undefined;
+	const labels = report.outline.firstDataCol;
+	const first = sourceCol ? sourceCol + labels - 1 : 0;
+	return projectedRow(report, row)
+		?.slice(first, sourceCol ? first + 1 : labels)
+		.filter((value): value is string => typeof value === 'string')
+		.join(' ');
+}
+
 /** Split the visible pivot in place. On the last implicit slice it may use trailing white space. */
 export function calcCompactCells(
 	reports: readonly CompactReport[],
@@ -108,7 +129,7 @@ export function calcCompactCells(
 	return (row, col, source, box) => {
 		const report = onPage.find(({ stored }) => rangeContains(stored, { row, col }));
 		if (!report) return undefined;
-		const { grid, stored, outline, edges, right } = report;
+		const { stored, outline, edges, right } = report;
 		const sourceCol = col - stored.start.col;
 		const r = row - stored.start.row;
 		const labels = outline.firstDataCol;
@@ -117,9 +138,7 @@ export function calcCompactCells(
 		for (let i = 0; i < (sourceCol ? 1 : labels); i++) {
 			const c = destination + i;
 			const projected = r < outline.firstDataRow || c < labels;
-			const value = projected
-				? (grid.values[grid.firstDataRow - outline.firstDataRow + r]?.[c] ?? null)
-				: null;
+			const value = projected ? (projectedRow(report, row)?.[c] ?? null) : null;
 			const view = projected
 				? {
 						...source,
@@ -140,6 +159,8 @@ export function calcCompactCells(
 					: undefined;
 			if (topHeader && ((c > 0 && c < labels) || c === outline.grandCol))
 				delete painted.borders.left;
+			if (topHeader && c === labels && painted.text && painted.borders.left)
+				painted.borders.right = painted.borders.left;
 			out.push({
 				view: {
 					...painted,

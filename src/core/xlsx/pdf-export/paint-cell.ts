@@ -228,7 +228,7 @@ export function paintCellText(
 			: view.vAlign === 'bottom'
 				? h - textHeight - 1
 				: 1;
-	const naturalBaseline = view.vAlign === 'center' || /[\r\n]/u.test(source);
+	const naturalBaseline = view.vAlign === 'center' || calcMultiline;
 	const ascent = face && naturalBaseline ? face.ascent / face.unitsPerEm : 0.92;
 	const firstBaseline =
 		y + (calcProfile && view.vAlign === 'center' ? top : Math.max(1, top)) + style.size * ascent;

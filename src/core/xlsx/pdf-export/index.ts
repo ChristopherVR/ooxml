@@ -46,7 +46,7 @@ import { paintMergedBorders } from './paint-merged-borders';
 import { pdfGridMetrics } from './print-metrics';
 import { calcTableStyles } from '../layout/table-style';
 import { calcPivotPrint } from './calc-pivot-print';
-import { calcCompactCells, calcCompactReports } from './calc-pivot-compact';
+import { calcCompactCells, calcCompactReports, calcCompactText } from './calc-pivot-compact';
 import { refreshedPivotsOnPage } from './calc-pivot-paint-refresh';
 import { SourceIndex } from '../read/package';
 import { pairKerning } from '../../text/truetype/kerning';
@@ -166,7 +166,15 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 		const warn = warnFor(name);
 		const omit = (kind: string, reason: string) =>
 			omitted.set(`${index}\u0000${kind}\u0000${reason}`, { sheet: index, kind, reason });
-		const metrics = pdfGridMetrics(workbook, index, sheet, fonts, calcProfile);
+		const compactReports = calcProfile ? calcCompactReports(sheet) : [];
+		const metrics = pdfGridMetrics(
+			workbook,
+			index,
+			sheet,
+			fonts,
+			calcProfile,
+			compactReports.length ? (row, col) => calcCompactText(compactReports, row, col) : undefined,
+		);
 		const drawings = await prepareDrawings(
 			workbook,
 			index,
@@ -229,7 +237,6 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 		);
 		const tableStyleAt = calcProfile ? calcTableStyles(workbook, sheet) : undefined;
 		const pivotView = calcPivots[index];
-		const compactReports = calcProfile ? calcCompactReports(sheet) : [];
 		const baseViewAt = (row: number, col: number, merged = false) => {
 			const tableStyle = tableStyleAt?.(row, col);
 			const view = cellView(printValues, index, row, col, cf, {
@@ -279,7 +286,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 			page.op('W n');
 			page.concat([scale, 0, 0, scale, left + dx, top + dy]);
 			const x = offsets(printed.columns, metrics.colWidth, headings);
-			const y = offsets(printed.rows, metrics.rowHeight, headings);
+			const y = offsets(printed.rows, metrics.printRowHeight ?? metrics.rowHeight, headings);
 			const firstCol = printed.columns.findIndex((col) => col >= printed.range.start.col);
 			// Calc paints text past the used grid on the final horizontal slice of an implicit area.
 			const spillRight =
