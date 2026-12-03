@@ -83,12 +83,22 @@ function calcPicturePlacement(
 	drawing: Extract<DrawingObject, { kind: 'image' }>,
 	box: PixelBox,
 ): PixelBox {
-	if (!drawing.anchor.to || !drawing.fixedExtent) return box;
-	const { cx, cy } = drawing.resized ?? drawing.fixedExtent;
-	// The drawing rectangle uses inclusive edges in hundredths of a millimetre.
-	const size = (emu: number) =>
-		Math.max(1, Math.trunc(emu / (EMU_PER_PIXEL * CALC_PRINT_UNIT)) - 1) * CALC_PRINT_UNIT;
-	return { ...box, w: size(cx), h: size(cy) };
+	// The Calc drawing rectangle has inclusive edges in hundredths of a millimetre.
+	const unit = CALC_PRINT_UNIT;
+	const inclusive = (length: number) => Math.max(1, length - 1) * unit;
+	if (drawing.anchor.to && drawing.fixedExtent) {
+		const { cx, cy } = drawing.resized ?? drawing.fixedExtent;
+		const size = (emu: number) => inclusive(Math.trunc(emu / (EMU_PER_PIXEL * unit)));
+		return { ...box, w: size(cx), h: size(cy) };
+	}
+	const crop = drawing.crop;
+	if (!crop || !(crop.cropLeft || crop.cropTop || crop.cropRight || crop.cropBottom)) return box;
+	return {
+		x: Math.round(box.x / unit) * unit,
+		y: Math.round(box.y / unit) * unit,
+		w: inclusive(Math.round(box.w / unit)),
+		h: inclusive(Math.round(box.h / unit)),
+	};
 }
 
 function calcControlAnchor(
@@ -207,6 +217,7 @@ export async function prepareDrawings(
 				fonts,
 				optimize,
 				onDownsampled,
+				calcPrint,
 			);
 			if (paint) results.push({ box, bounds: rotatedBounds(box, rotation), paint });
 			else omit('picture', 'A worksheet picture could not be decoded.');

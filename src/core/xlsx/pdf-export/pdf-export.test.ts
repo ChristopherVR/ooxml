@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
+import { decodeBase64 } from '../../digest';
 import { expect, it } from 'vitest';
 import { encodePng } from '../../drawingml/raster-encode';
 import { openPdf } from '../../pdf';
@@ -414,6 +415,29 @@ it('keeps the authored picture size for a Calc two-cell anchor that only moves',
 		expect(images).toHaveLength(1);
 		expect(images[0]?.width).toBeCloseTo(39.969, 2);
 		expect(images[0]?.height).toBeCloseTo(39.969, 2);
+	}
+});
+
+it('uses the embedded PNG resolution for Calc picture cropping', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	// A 7 by 5 pixel PNG declaring 220 dpi in its pHYs chunk.
+	const png = decodeBase64(
+		'iVBORw0KGgoAAAANSUhEUgAAAAcAAAAFCAIAAAAG+GGPAAAACXBIWXMAACHVAAAh1QEEnLSdAAAAE0lEQVR4nGNk+M+ACZiwiFFDFABuKAEJTd4W3gAAAABJRU5ErkJggg==',
+	)!;
+	edit.addImage(0, png, 'image/png', pictureAnchorAt({ row: 0, col: 0 }, 80, 40));
+	const drawing = workbook.sheets[0]?.drawings[0];
+	if (drawing?.kind !== 'image') throw new Error('Missing test image');
+	drawing.crop = { cropLeft: 0.21, cropRight: 0.3, cropTop: 0, cropBottom: 0 };
+
+	const reopened = await loadXlsx(await saveXlsx(workbook));
+	for (const printProfile of ['calc', 'excel'] as const) {
+		const { bytes } = await exportXlsxPdf(reopened, { printProfile });
+		const { images } = await (await openPdf(bytes)).page(0, { images: true });
+		expect(images).toHaveLength(1);
+		// The 81-unit image has 17 units cropped at left and 24 at right.
+		const fullWidth = printProfile === 'calc' ? (2116 * 72 * 81) / (2540 * 40) : 60 / 0.49;
+		expect(images[0]?.width).toBeCloseTo(fullWidth, 3);
 	}
 });
 
