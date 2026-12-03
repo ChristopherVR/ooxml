@@ -326,6 +326,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       cumulative glyph advances. The scaled-page workbook matches the Calc reference.
 - [x] **P2** Calc PDF paints conditional data bars with Calc's imported lengths, gradients, and
       zero-axis strokes.
+- [x] **P2** Calc PDF draws clipped colour bands for gradient data bars on the print device grid.
+      All five gradient bars in the Excel features workbook match the reference.
 - [x] **P2** Calc PDF resolves system theme colours through Calc's import palette and snaps
       dashed zero axes to the print device grid. The theme-colour data bar PDF matches.
 - [x] **P2** Calc PDF evaluates standalone x14 cell comparisons and expressions using their

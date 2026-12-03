@@ -77,7 +77,13 @@ it('prints a vector gradient for Calc data bars', async () => {
 	const stream = await document.resolve(document.pages[0]?.dict.get('Contents'));
 	if (!(stream instanceof PdfStream)) throw new Error('Expected an exported page content stream');
 	const content = new TextDecoder().decode(await document.streamBytes(stream));
-	expect(content.match(/\/Sh\d+ sh\b/gu)).toHaveLength(5);
+	const bars = [...content.matchAll(/W n\n((?:[\d. ]+ rg\n[\d. lm]+ h f\*\n)+)Q/gu)];
+	expect(bars).toHaveLength(5);
+	for (const [, bands] of bars) {
+		expect(bands).toMatch(/^0\.(388235|392157) 0\.556863 0\.776471 rg\n/u);
+		expect(bands).toMatch(/\n1 1 1 rg\n[^\n]+ h f\*\n$/u);
+		expect(bands?.match(/ h f\*/gu)?.length).toBeGreaterThan(100);
+	}
 });
 
 it('uses print area, titles, manual breaks and first-page numbering in the PDF', async () => {
