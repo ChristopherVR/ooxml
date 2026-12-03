@@ -154,6 +154,40 @@ describe('pictures in pagination', () => {
 		expect(result.pages[0]?.floats?.map((float) => float.xPx)).toEqual(positions);
 	});
 
+	it('aligns a floating drawing by the outside edges of its effect bounds', () => {
+		// Native Word aligns asymmetric effect extents with the frame edges.
+		const effectExtentPx = { left: 10, top: 12, right: 3, bottom: 6 };
+		const blocks = [
+			anchoredIn('top-left', {
+				relativeFromH: 'margin',
+				alignH: 'left',
+				relativeFromV: 'margin',
+				alignV: 'top',
+				effectExtentPx,
+			}),
+			anchoredIn('bottom-right', {
+				relativeFromH: 'margin',
+				alignH: 'right',
+				relativeFromV: 'margin',
+				alignV: 'bottom',
+				effectExtentPx,
+			}),
+			anchoredIn('center', {
+				relativeFromH: 'margin',
+				alignH: 'center',
+				relativeFromV: 'margin',
+				alignV: 'center',
+				effectExtentPx,
+			}),
+		];
+		const result = layoutDocument(input(blocks), measurer);
+		expect(result.pages[0]?.floats?.map(({ xPx, yPx }) => [xPx, yPx])).toEqual([
+			[110, 112],
+			[597, 844],
+			[353.5, 478],
+		]);
+	});
+
 	it('keeps the painted drawing of a floating shape that has no media part', () => {
 		const chart = { svg: '<svg xmlns="http://www.w3.org/2000/svg"/>', label: 'Shape' };
 		const result = layoutDocument(

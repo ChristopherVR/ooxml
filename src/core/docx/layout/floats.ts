@@ -18,6 +18,7 @@ export type FloatFrame = Pick<
 	| 'offsetYPx'
 	| 'offsetXPercent'
 	| 'offsetYPercent'
+	| 'effectExtentPx'
 >;
 
 export interface Span {
@@ -146,11 +147,13 @@ function place(
 	align: string | undefined,
 	offset: number | undefined,
 	percent?: number,
+	before = 0,
+	after = 0,
 ): number {
-	if (align === 'center') return area.start + (area.size - size) / 2;
+	if (align === 'center') return area.start + (area.size - size - before - after) / 2 + before;
 	if (align === 'right' || align === 'bottom' || align === 'outside')
-		return area.start + area.size - size;
-	if (align) return area.start;
+		return area.start + area.size - size - after;
+	if (align) return area.start + before;
 	if (percent !== undefined) return area.start + (area.size * percent) / 100;
 	return area.start + (offset ?? 0);
 }
@@ -173,8 +176,24 @@ export function placeInFrames(
 					: 'right'
 				: float.alignH;
 	return {
-		xPx: place(h, float.widthPx, horizontalAlignment, float.offsetXPx, float.offsetXPercent),
-		yPx: place(v, float.heightPx, float.alignV, float.offsetYPx, float.offsetYPercent),
+		xPx: place(
+			h,
+			float.widthPx,
+			horizontalAlignment,
+			float.offsetXPx,
+			float.offsetXPercent,
+			float.effectExtentPx?.left,
+			float.effectExtentPx?.right,
+		),
+		yPx: place(
+			v,
+			float.heightPx,
+			float.alignV,
+			float.offsetYPx,
+			float.offsetYPercent,
+			float.effectExtentPx?.top,
+			float.effectExtentPx?.bottom,
+		),
 		originXPx: h.start,
 		originYPx: v.start,
 	};

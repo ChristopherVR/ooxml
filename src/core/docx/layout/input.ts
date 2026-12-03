@@ -142,6 +142,7 @@ export interface LayoutObject {
 
 /** A floating picture anchored to a paragraph (`wp:anchor`), positioned on the page. */
 export interface LayoutFloat extends LayoutObject {
+	effectExtentPx?: import('../inline-model').PicturePlacement['effectExtentPx'];
 	relativeHeight?: number;
 	/** Which of the paragraph's floating pictures this is, in run order. */
 	index?: number;

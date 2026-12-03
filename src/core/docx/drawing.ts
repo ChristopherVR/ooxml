@@ -412,21 +412,29 @@ function parsePlacement(anchor: XmlElement): PicturePlacement {
 	if (offsetV && /^-?\d+$/.test(offsetV)) placement.offsetYPx = emuToPx(offsetV);
 	const percentY = percentOffset(positionV, 'pctPosVOffset');
 	if (percentY !== undefined) placement.offsetYPercent = percentY;
+	const side = (element: XmlElement | undefined, name: string) => {
+		const value = element?.getAttribute(name);
+		if (!value || !/^\d+$/.test(value)) return undefined;
+		const px = emuToPx(value);
+		return Number.isFinite(px) ? px : undefined;
+	};
+	const extent = firstNS(anchor, WP_NS, 'effectExtent');
+	const effects = {
+		left: side(extent, 'l') ?? 0,
+		top: side(extent, 't') ?? 0,
+		right: side(extent, 'r') ?? 0,
+		bottom: side(extent, 'b') ?? 0,
+	};
+	if (effects.left || effects.top || effects.right || effects.bottom)
+		placement.effectExtentPx = effects;
 	// Text keeps `distL`/`distR` plus the `wp:effectExtent` margins clear of a wrapping object.
 	if (wrap !== 'none' && wrap !== 'topAndBottom') {
-		const extent = firstNS(anchor, WP_NS, 'effectExtent');
-		const side = (element: XmlElement | undefined, name: string) => {
-			const value = element?.getAttribute(name);
-			return value && /^\d+$/.test(value) ? emuToPx(value) : undefined;
-		};
 		const left = side(anchor, 'distL');
 		const right = side(anchor, 'distR');
-		const effectLeft = side(extent, 'l') ?? 0;
-		const effectRight = side(extent, 'r') ?? 0;
-		if (left !== undefined || right !== undefined || effectLeft || effectRight)
+		if (left !== undefined || right !== undefined || effects.left || effects.right)
 			placement.wrapSidesPx = {
-				left: (left ?? DEFAULT_WRAP_DISTANCE_PX) + effectLeft,
-				right: (right ?? DEFAULT_WRAP_DISTANCE_PX) + effectRight,
+				left: (left ?? DEFAULT_WRAP_DISTANCE_PX) + effects.left,
+				right: (right ?? DEFAULT_WRAP_DISTANCE_PX) + effects.right,
 			};
 		const vertices =
 			wrap === 'tight' || wrap === 'through' ? authoredWrapVertices(wrapElement) : undefined;

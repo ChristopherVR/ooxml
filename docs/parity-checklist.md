@@ -553,6 +553,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       The decoded samples match the Word PDFs for the baseline and progressive probes.
 - [x] **P2** Place facing-page drawing anchors using the displayed page number, including
       numbering restarts. Verified with native inside and outside anchors.
+- [x] **P2** Align drawing effect bounds with Word's anchor frames. Native facing-page and
+      centered picture probes verify the effect offsets.
 - [ ] **P2** Match Word's JPEG handling for CMYK and large images and its picture encoding decisions
       for graphics with flat colors or transparency.
 - [x] **P2** Calculate above-single spacing for an inline picture from the font's line height.
