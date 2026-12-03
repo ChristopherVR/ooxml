@@ -13,15 +13,12 @@ notes kept out of the build (`srcExclude`).
   - [`dev/compare.md`](docx/dev/compare.md): comparing documents with `ooxml-core/docx`.
   - [`dev/content-controls.md`](docx/dev/content-controls.md): content control templates.
   - [`dev/mail-merge.md`](docx/dev/mail-merge.md): the Word mail merge API.
-  - [`dev/public-corpus.md`](docx/dev/public-corpus.md): Word PDF export against the public DOCX corpus.
   - [`dev/word-parity-handover.md`](docx/dev/word-parity-handover.md): Word and PDF parity handover.
 - [`xlsx/`](xlsx/): the Excel site.
   - [`dev/compare.md`](xlsx/dev/compare.md): comparing workbooks with `ooxml-core/xlsx`.
   - [`dev/parity-status.md`](xlsx/dev/parity-status.md): the Excel parity status tracker.
-  - [`dev/public-corpus.md`](xlsx/dev/public-corpus.md): the Excel workbook and PDF parity corpus.
 - [`pptx/`](pptx/): the PowerPoint site.
   - [`dev/building-blocks.md`](pptx/dev/building-blocks.md): PowerPoint building blocks in every binding.
-  - [`dev/public-corpus.md`](pptx/dev/public-corpus.md): the PowerPoint PDF corpus.
   - [`dev/shared-migration.md`](pptx/dev/shared-migration.md): the PowerPoint shared implementation migration.
   - [`dev/migration-provenance.json`](pptx/dev/migration-provenance.json): provenance data of that migration.
   - [`dev/native-visual-comparison.md`](pptx/dev/native-visual-comparison.md): comparing shared renderings with PowerPoint through COM.
@@ -67,6 +64,7 @@ notes kept out of the build (`srcExclude`).
   - [`releasing.md`](project/releasing.md): the automated release flow and native Office acceptance.
   - [`stability.md`](project/stability.md): the stability policy and product labels.
   - [`parity-checklist.md`](project/parity-checklist.md): the one list of open Office parity gaps.
+  - [`public-corpus.md`](project/public-corpus.md): the Word, Excel and PowerPoint public corpora for PDF and round-trip parity.
   - [`roadmap.md`](project/roadmap.md): what comes next.
   - [`performance-budgets.md`](project/performance-budgets.md): byte and work budgets.
   - [`browser-performance.md`](project/browser-performance.md): fast browser testing.

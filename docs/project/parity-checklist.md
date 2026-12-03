@@ -240,7 +240,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P1** Headless PDF preserves manual breaks on an automatic-fit axis and lets text flow
       into empty neighbouring cells. Same-font Excel comparisons matched page breaks and
       searchable text with print areas, repeated titles, headers and footers (#487).
-- [x] **P2** The [Excel workbook and PDF corpus](../xlsx/dev/public-corpus.md) measures round-trip preservation
+- [x] **P2** The [Excel workbook and PDF corpus](public-corpus.md#excel) measures round-trip preservation
       and native PDF output across Excel and Calc fixtures. It caught an unset print scale that
       blocked export, hidden shapes that extended pagination and blank font-formatted cells that
       added empty print pages.
@@ -2176,7 +2176,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P1** Export slides, plain speaker notes and grid handouts as PDF in Node with selectable
       text, slide outlines, and supported shape links (`ooxml-core/pptx/pdf-export`, #488).
 - [ ] **P1** Close headless slide PDF layout and text differences measured by the public
-      [PowerPoint PDF corpus](../pptx/dev/public-corpus.md) against PowerPoint and LibreOffice Impress.
+      [PowerPoint PDF corpus](public-corpus.md#powerpoint) against PowerPoint and LibreOffice Impress.
 - [x] **P1** Headless PDF resolves local blob backgrounds, tiles them at their authored scale,
       and applies fixed opacity. The LibreOffice `page_transparent_bitmap.pptx` fixture matches
       PowerPoint's PDF within the corpus raster tolerance.

@@ -10,7 +10,7 @@ lossless saving or whole-workbook pixel equivalence.
 
 ## Current assessment
 
-The [Excel workbook and PDF corpus](public-corpus.md) measures workbook round trips and
+The [Excel workbook and PDF corpus](../../project/public-corpus.md#excel) measures workbook round trips and
 compares headless PDF output with Microsoft Excel and LibreOffice Calc on 66 pinned fixtures.
 
 We have a working spreadsheet editor, with partial compatibility and native

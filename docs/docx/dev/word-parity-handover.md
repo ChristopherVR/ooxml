@@ -13,7 +13,7 @@ for `tdf135035.docx`.
 
 ## Expanded Writer corpus in the headless exporter
 
-The [expanded Writer corpus](public-corpus.md#compare-with-libreoffice-writer)
+The [expanded Writer corpus](../../project/public-corpus.md#compare-with-libreoffice-writer)
 contains 96 DOCX fixtures from the pinned LibreOffice Core revision. The
 reference PDFs come from Microsoft Word 16.0.20625. This run measures the
 headless PDF exporter.
@@ -56,7 +56,7 @@ with `--baseline` and check the raw exact counts on the affected pages.
 
 ## Public corpus in the browser
 
-The last full [browser corpus run](public-corpus.md#check-the-browser-viewer)
+The last full [browser corpus run](../../project/public-corpus.md#check-the-browser-viewer)
 at `672b95c080` covered 384 public DOCX fixtures, before the merge of the
 browser and headless work. Playwright opened all 384 documents, counted the
 Print Layout pages, and downloaded the PDFs. The strict comparator then checked
