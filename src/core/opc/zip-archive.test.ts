@@ -1,9 +1,10 @@
 import JSZip from 'jszip';
 import { deflateSync, unzipSync } from 'fflate';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { inspectZipHeaders } from './zip-headers';
 import { ZipLimitError, openZip } from './zip-limits';
 import {
+	CompressedPartMemo,
 	crc32,
 	indexZipArchive,
 	inflateZipEntry,
@@ -261,5 +262,50 @@ describe('zip-archive', () => {
 		view.setUint16(eocd + 8, 0xffff, true);
 		view.setUint16(eocd + 10, 0xffff, true);
 		expect(indexZipArchive(zip64)).toBeNull();
+	});
+});
+
+describe('CompressedPartMemo', () => {
+	const big = (seed: number) => `<r>${'cell '.repeat(6000)}${seed}</r>`;
+
+	it('copies the compressed part of an unchanged text part and recompresses a changed one', () => {
+		const memo = new CompressedPartMemo();
+		const lookup = vi.spyOn(memo, 'lookup');
+		const remember = vi.spyOn(memo, 'remember');
+		const first = writeZipIncrementalSync(null, new Map([['a.xml', big(1)]]), undefined, {
+			compressedParts: memo,
+		});
+		expect(remember).toHaveBeenCalledTimes(1);
+		const again = writeZipIncrementalSync(null, new Map([['a.xml', big(1)]]), undefined, {
+			compressedParts: memo,
+		});
+		expect(lookup.mock.results.at(-1)?.value).toBeDefined();
+		expect(remember).toHaveBeenCalledTimes(1);
+		expect(again).toEqual(first);
+		const changed = writeZipIncrementalSync(null, new Map([['a.xml', big(2)]]), undefined, {
+			compressedParts: memo,
+		});
+		expect(remember).toHaveBeenCalledTimes(2);
+		expect(changed).toEqual(
+			writeZipIncrementalSync(null, new Map([['a.xml', big(2)]]), undefined, {}),
+		);
+		const index = indexZipArchive(changed)!;
+		expect(new TextDecoder().decode(inflateZipEntry(index.entries.get('a.xml')!))).toBe(big(2));
+	});
+
+	it('keeps neither small parts nor more than its byte limit', () => {
+		const parts = new Map([
+			['small.xml', 'tiny'],
+			['one.xml', big(1)],
+			['two.xml', big(2)],
+		]);
+		const hitsOnSecondSave = (memo: CompressedPartMemo) => {
+			writeZipIncrementalSync(null, parts, undefined, { compressedParts: memo });
+			const lookups = vi.spyOn(memo, 'lookup');
+			writeZipIncrementalSync(null, parts, undefined, { compressedParts: memo });
+			return lookups.mock.results.filter((r) => r.value !== undefined).length;
+		};
+		expect(hitsOnSecondSave(new CompressedPartMemo())).toBe(2);
+		expect(hitsOnSecondSave(new CompressedPartMemo(40_000, 16_384))).toBeLessThan(2);
 	});
 });
