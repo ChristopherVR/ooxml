@@ -359,8 +359,8 @@ export class DocxPdfText {
 		const { family, sizePx } = font;
 		text = text.replace(/[\uFE0E\uFE0F]/g, '');
 		if (!text) return;
-		// Word draws the glyphs at the size rounded to 1/600 inch, on the advances of the nominal one.
-		const drawPx = wordPdfPx(sizePx);
+		// Word draws glyphs at the PDF device size on the advances of the authored one.
+		const drawPx = this.leaders?.wordPdfFontSizePx(sizePx, this.pageHeightPx) ?? wordPdfPx(sizePx);
 		const bold = !!font.bold;
 		const italic = !!font.italic;
 		const spacing = fragment.characterSpacingPx ?? 0;
@@ -440,6 +440,7 @@ export class DocxPdfText {
 					this.fonts,
 					this.paragraphXPx,
 					page.width / 0.75,
+					this.pageHeightPx,
 				) ?? x;
 			if (fragment.textScene3d && this.rasterizeTextScenes && text.trim()) {
 				if (

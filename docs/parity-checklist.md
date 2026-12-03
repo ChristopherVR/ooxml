@@ -572,6 +572,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P2** Match Word's below-single spacing around inline pictures.
 - [x] **P2** Scale both ascent and descent for text below single spacing. Native PDFs through
       90 pt and the 80 pt title in `n820504` verify the baseline.
+- [x] **P2** Write display font sizes through the PDF page's vertical device scale. Native
+      exports from 7.5 pt to 200 pt verify the result across portrait and landscape page sizes.
+- [ ] **P2** Match display font sizes on square paper where Word uses different printer metrics.
 - [x] **P2** Compare headless export with Word on a pinned public DOCX sample. The comparison
       records page count, word sequences per line, and pixel differences (#492).
 - [ ] **P1** All 96 expanded fixtures must match native Word's page counts, text lines and RGB

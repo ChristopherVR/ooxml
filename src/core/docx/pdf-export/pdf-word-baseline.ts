@@ -79,6 +79,12 @@ function wordPdfCoordinatePx(px: number): number {
 	return Number(pt.toFixed(Math.abs(pt) < 100 ? 3 : 2)) / 0.75;
 }
 
+/** Word writes the rounded device height of a font through the page's vertical PDF scale. */
+export function wordPdfFontSizePx(sizePx: number, pageHeightPx: number): number {
+	if (!(pageHeightPx > 0)) return wordPdfPx(sizePx);
+	return wordPdfCoordinatePx(wordPdfAxisPx(row(sizePx * ROWS_PER_PX), wordPdfPx(pageHeightPx)));
+}
+
 /**
  * `baselinePx`, a baseline on the 1/600 inch rows of a page `pageHeightPx` tall (counted from the
  * page's top, which the export draws from its own height: 841.9 pt for A4), moved to where Word's

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	wordBaselinePx,
 	wordFrameTextOriginPx,
+	wordPdfFontSizePx,
 	wordPdfLineXPx,
 	wordPdfPageBaselinePx,
 	wordPdfPageColumnPx,
@@ -9,6 +10,15 @@ import {
 	wordTextRunStartColumn,
 } from './pdf-word-baseline';
 import type { LayoutLine } from '../layout/result';
+
+it.each([
+	[80, 612, 80.064],
+	[80, 841.92, 80.04],
+	[42, 300, 42.024],
+	[160, 480, 160.01],
+])('writes Word’s %d pt device font on a %d pt tall PDF page', (size, pageHeight, expected) => {
+	expect(wordPdfFontSizePx(size / 0.75, pageHeight / 0.75) * 0.75).toBeCloseTo(expected, 6);
+});
 
 it.each([
 	[1758, 732],

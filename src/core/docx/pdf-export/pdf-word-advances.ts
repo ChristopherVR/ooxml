@@ -13,8 +13,11 @@ import type { PdfFontSet } from '../../pdf/write/pdf-embedded-font';
 import type { PdfTextSpacing } from '../../pdf/write/pdf-vector';
 import { encodeWinAnsi } from '../../pdf/write/pdf-fonts';
 import { isSymbolEncodedFont } from '../../text/index';
-import { wordPdfPx } from './pdf-units';
-import { wordPdfTextRunColumnPx, wordTextRunStartColumn } from './pdf-word-baseline';
+import {
+	wordPdfFontSizePx,
+	wordPdfTextRunColumnPx,
+	wordTextRunStartColumn,
+} from './pdf-word-baseline';
 
 /** 1/600 inch device rows per CSS pixel. */
 const ROWS_PER_PX = 600 / 96;
@@ -238,6 +241,7 @@ function planLine(
 	fonts: PdfFontSet,
 	paragraphXPx: number,
 	pageWidthPx: number,
+	pageHeightPx: number,
 ): Map<number, WordFragmentPlacement> {
 	const placements = new Map<number, WordFragmentPlacement>();
 	const fragments = line.fragments;
@@ -273,7 +277,7 @@ function planLine(
 
 	const flush = () => {
 		if (!runWords.length) return;
-		const drawPx = wordPdfPx(runSizePx);
+		const drawPx = wordPdfFontSizePx(runSizePx, pageHeightPx);
 		const advances = wordGlyphAdvances(runNominal, runBase);
 		for (let i = 0; i < advances.length; i++) advances[i] = advances[i]! - runCut[i]!;
 		const split =
@@ -399,6 +403,7 @@ function planLine(
 let cachedLine: LayoutLine | undefined;
 let cachedFonts: PdfFontSet | undefined;
 let cachedPlan: Map<number, WordFragmentPlacement> | undefined;
+let cachedHeightPx: number | undefined;
 
 /**
  * Returns Word's continuous line-grid `xPx` and per-glyph `TJ` offsets for `fragment` on `line`,
@@ -411,11 +416,20 @@ export function wordFragmentPlacement(
 	fonts: PdfFontSet,
 	paragraphXPx = 0,
 	pageWidthPx = 0,
+	pageHeightPx = 0,
 ): WordFragmentPlacement | undefined {
-	if (line !== cachedLine || fonts !== cachedFonts) {
+	if (line !== cachedLine || fonts !== cachedFonts || pageHeightPx !== cachedHeightPx) {
 		cachedLine = line;
 		cachedFonts = fonts;
-		cachedPlan = planLine(line, shiftedXPx - fragment.xPx, fonts, paragraphXPx, pageWidthPx);
+		cachedHeightPx = pageHeightPx;
+		cachedPlan = planLine(
+			line,
+			shiftedXPx - fragment.xPx,
+			fonts,
+			paragraphXPx,
+			pageWidthPx,
+			pageHeightPx,
+		);
 	}
 	return cachedPlan?.get(fragmentKey(fragment.xPx));
 }
@@ -430,10 +444,19 @@ export function applyWordPlacement(
 	fonts: PdfFontSet,
 	paragraphXPx: number,
 	pageWidthPx: number,
+	pageHeightPx: number,
 ): number {
 	if (!line || options.kerning?.some(Boolean) || Math.abs((options.scale ?? 100) - 100) >= 0.1)
 		return x;
-	const placed = wordFragmentPlacement(line, fragment, x, fonts, paragraphXPx, pageWidthPx);
+	const placed = wordFragmentPlacement(
+		line,
+		fragment,
+		x,
+		fonts,
+		paragraphXPx,
+		pageWidthPx,
+		pageHeightPx,
+	);
 	if (!placed || placed.adjustments.length !== [...shown].length) return x;
 	options.character = placed.characterSpacingPx;
 	options.scale = 100;
