@@ -55,7 +55,11 @@ export function assertNoCrossPageReaders(
 				const read = /^sheet\.(\d+)!([A-Za-z_][\w.]*)?/i.exec(
 					formula.slice(qualifier.end, qualifier.end + 300),
 				);
-				if (read && changed.get(read[1]!)?.has((read[2] ?? '').toLowerCase())) refuse();
+				if (!read || !changed.has(read[1]!)) continue;
+				// A cell name that is missing or cut off by a quote is computed (INDIRECT, string
+				// joins): any changed cell of the shape may be the one read.
+				const cut = !read[2] || /^["']/.test(formula.slice(qualifier.end + read[0].length));
+				if (cut || changed.get(read[1]!)!.has(read[2]!.toLowerCase())) refuse();
 			}
 		}
 }
