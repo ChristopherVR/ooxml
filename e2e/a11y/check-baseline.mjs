@@ -24,7 +24,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const AXE = join(HERE, 'baseline', 'axe.json');
 const GAPS = join(HERE, 'expected-failures.json');
 const NOTICES = join(HERE, 'samples-expected.json');
-const CHECKLIST = join(HERE, '..', '..', 'docs', 'parity-checklist.md');
+const CHECKLIST = join(HERE, '..', '..', 'docs', 'project', 'parity-checklist.md');
 const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
 
 const git = (...args) =>
