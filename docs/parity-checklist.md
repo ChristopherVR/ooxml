@@ -927,6 +927,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       rows. The native PDF for `floattable-nosection-7in` shows the next paragraph next to the
       continuation table. Word also writes line numbers with the body text before drawing the
       floating table, as in `tdf167526`.
+- [x] **P2** Align PDF line numbers on the printer grid. Snap the column and numbering distance
+      separately, use the automatic distance when the authored distance is zero, and place each
+      digit with its rounded advance. Native controls cover 11 and 12 pt Calibri, explicit and
+      automatic distances, and the change from two digits to three.
 - [x] **P2** Honor legacy floating-table position for margin-anchored tables and pictures positioned
       outside a table cell. Export isolated solid vertical rules on Word's PDF device grid.
       `tdf78727` now matches every raster pixel at 96 DPI.

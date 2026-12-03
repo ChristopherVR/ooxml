@@ -28,8 +28,13 @@ import {
 } from './page-marks';
 import { paragraphFrame, type DocxPdfPainter } from './pdf-blocks';
 import type { DocxPdfReportBuilder } from './pdf-report';
-import { inWordPdfPagePoints } from './pdf-units';
-import { wordPdfBoxOriginPx, wordPdfPageColumnPx, wordPdfPageRowPt } from './pdf-word-baseline';
+import { inWordPdfPagePoints, wordPdfPx } from './pdf-units';
+import {
+	wordPdfBoxOriginPx,
+	wordPdfFontSizePx,
+	wordPdfPageColumnPx,
+	wordPdfPageRowPt,
+} from './pdf-word-baseline';
 
 /** The marks of one page. */
 export interface DocxPdfPageMarks {
@@ -121,9 +126,11 @@ export function pageMarks(
 		const borders = model.sections?.[page.sectionIndex]?.pageBorders;
 		const lineNumbers = new Map<LayoutLine, LineNumberMark>();
 		if (numbered)
-			pageLineNumberMarks(page, numbering, counter, suppressed, (line, mark) =>
-				lineNumbers.set(line, mark),
-			);
+			pageLineNumberMarks(page, numbering, counter, suppressed, (line, mark, columnLeftPx) => {
+				// Word snaps the column and the numbering distance separately to the printer grid.
+				const rightPx = wordPdfBoxOriginPx(columnLeftPx) - wordPdfPx(columnLeftPx - mark.rightPx);
+				lineNumbers.set(line, { ...mark, rightPx });
+			});
 		return {
 			...(borders ? { borders } : {}),
 			lineNumbers,
@@ -197,13 +204,39 @@ export function lineNumberPainter(
 		...(font.bold ? { bold: true } : {}),
 		...(font.italic ? { italic: true } : {}),
 	};
+	const deviceSpec = { ...spec, sizePx: wordPdfPx(spec.sizePx) };
 	return (bodyLine) => {
 		const mark = marks.get(bodyLine);
 		if (!mark) return;
 		painter.hooks?.decoration();
 		const text = String(mark.number);
-		const widthPx = measurer.widthOf(text, spec);
-		const fragment: LayoutFragment = { ...font, text, xPx: 0, widthPx, runIndex: 0 };
+		const digits = [...text];
+		const advancesPx = digits.map((digit) => wordPdfPx(measurer.widthOf(digit, deviceSpec)));
+		const deviceWidthPx = advancesPx.reduce((width, advance) => width + advance, 0);
+		const face = painter.text.fonts.prefers(spec.family)
+			? painter.text.fonts.pick(spec.family, !!font.bold, !!font.italic, text)
+			: undefined;
+		// The margin label keeps each digit's rounded advance, even when body text would adjust it.
+		const drawSizePx = wordPdfFontSizePx(spec.sizePx, painter.text.pageHeightPx);
+		const spacing = face
+			? painter.text.leaders?.wordPdfCharacterSpacing(
+					advancesPx.map((advance) => (advance * 600) / 96),
+					digits.map((digit) => face.pdfWidth?.(digit) ?? Math.round(face.width(digit) * 1000)),
+					drawSizePx,
+					0,
+					digits.length,
+				)
+			: undefined;
+		const sizePx = spacing === undefined ? spec.sizePx : drawSizePx;
+		const fragment: LayoutFragment = {
+			...font,
+			text,
+			xPx: 0,
+			fontSizePt: (sizePx * 72) / 96,
+			widthPx: measurer.widthOf(text, { ...spec, sizePx }) + (spacing ?? 0) * digits.length,
+			runIndex: 0,
+			...(spacing !== undefined ? { characterSpacingPx: spacing } : {}),
+		};
 		const line = {
 			yPx: 0,
 			heightPx: mark.heightPx,
@@ -212,7 +245,7 @@ export function lineNumberPainter(
 			sourceStart: 0,
 			sourceEnd: 0,
 		};
-		painter.text.draw(painter.page, fragment, mark.rightPx - widthPx, line, mark.topPx);
+		painter.text.draw(painter.page, fragment, mark.rightPx - deviceWidthPx, line, mark.topPx);
 	};
 }
 

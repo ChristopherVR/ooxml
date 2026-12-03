@@ -5,6 +5,7 @@ import { deflateSync, inflateSync } from 'node:zlib';
 import JSZip from 'jszip';
 import { loadDocx } from '../index';
 import { createFakeMeasurer } from '../layout/index';
+import { twips } from '../units';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { encodeJpeg } from '../../drawingml/raster-resample';
 import { encodePng } from '../../drawingml/raster-encode';
@@ -20,6 +21,7 @@ import {
 import { exportDocxPdf } from './export-pdf';
 import { DocxPdfPictures } from './pdf-pictures';
 import { DocxPdfReportBuilder } from './pdf-report';
+import { pdfGlyphLines } from './__fixtures__/word-sizes/pdf-glyphs';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -890,6 +892,34 @@ describe('exportDocxPdf graphics', () => {
 			72,
 			3,
 		);
+	});
+
+	it.each([
+		[282, [39.72, 45.36, 51]],
+		[0, [35.88, 41.52, 47.16]],
+	])('places all three line-number digits on the printer grid at distance %i', async (gap, x) => {
+		const { model } = await docx(para('Line A'), {
+			sectPr: `<w:lnNumType w:countBy="1" w:start="99" w:distance="${gap}"/>`,
+		});
+		model.sections![0]!.marginLeftTwips = twips(1417);
+		model.characterStyles = {
+			docDefaults: {},
+			warnings: [],
+			styles: {
+				LineNumber: {
+					id: 'LineNumber',
+					type: 'character',
+					formatting: { fontSize: 11, fontFamily: 'Carlito' },
+				},
+			},
+		};
+		const font = readFileSync(
+			join(import.meta.dirname, '__fixtures__/fonts/FixtureMetricSans-Regular.subset.ttf'),
+		);
+		const { bytes } = await exportDocxPdf(model, { fonts: [{ family: 'Carlito', data: font }] });
+		const line = (await pdfGlyphLines(bytes)).find((line) => line.text.startsWith('100'));
+		// The first three positions are the margin label's digits in Word 16's native PDF.
+		expect(line?.x.slice(0, 3).map((position) => Number(position.toFixed(3)))).toEqual(x);
 	});
 
 	it('measures text-relative page borders to the lines inner edge, as Word does', async () => {
