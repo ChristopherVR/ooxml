@@ -121,6 +121,17 @@ function makeDocxBytes(grouped: boolean, fields?: { box: string; body: string })
 }
 
 describe('PDF export of a grouped text box (#565)', () => {
+	it('places horizontal group text on the page grid', async () => {
+		const { model } = await loadDocx(makeDocxBytes(true));
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		const text = must(
+			page.spans.find((span) => span.text.includes('Big')),
+			'group text',
+		);
+		expect(text.x).toBeCloseTo(79.224, 4);
+	});
+
 	it('rounds the scaled rectangle operands in page points after applying the group transform', async () => {
 		const { model } = await loadDocx(makeDocxBytes(true));
 		const image = must(at(expectParagraph(at(model.blocks, 0)).runs, 0).image, 'group image');

@@ -335,7 +335,7 @@ export class DocxPdfDrawings {
 						child.heightPx,
 					);
 				} else {
-					this.#paintTextBox(page, childObj, x + child.xPx, y + child.yPx);
+					this.#paintTextBox(page, childObj, x + child.xPx, y + child.yPx, !groupRot);
 				}
 			}
 			if (groupRot) page.restore();
@@ -383,13 +383,24 @@ export class DocxPdfDrawings {
 		page.restore();
 	}
 
-	#paintTextBox(page: PdfVectorPage, object: DocxPdfPicture, x: number, y: number): void {
+	#paintTextBox(
+		page: PdfVectorPage,
+		object: DocxPdfPicture,
+		x: number,
+		y: number,
+		pageAligned = false,
+	): void {
 		const layout = object.textBoxLayout!;
 		const { frame, rotation } = layout;
 		const length = rotation ? frame.heightPx : frame.widthPx;
 		const depth = rotation ? frame.widthPx : frame.heightPx;
 		const ox = x + frame.xPx;
 		const oy = y + frame.yPx;
+		const previousOrigin = this.text.origin;
+		const style = object.textBox?.wordArt;
+		// Horizontal text on the page uses its device grid even when a group scales the box.
+		const pageSpace =
+			pageAligned && !rotation && !object.chart?.rotation && !previousOrigin && !style;
 		const mapPoint = (lx: number, ly: number): [number, number] => {
 			if (rotation === 90) return [ox + depth - ly, oy + lx];
 			if (rotation === 270) return [ox + ly, oy + length - lx];
@@ -402,15 +413,14 @@ export class DocxPdfDrawings {
 		const turned = this.#wordArt?.turnTextBox(page, object, x, y, mapPoint);
 		page.rect(ox, oy, frame.widthPx, frame.heightPx);
 		page.op('W n');
-		page.concat([1, 0, 0, 1, ox, oy]);
+		if (!pageSpace) page.concat([1, 0, 0, 1, ox, oy]);
 		// Turned about the frame's top-left: `vert` puts the first line at the right, `vert270` left.
 		if (rotation === 90) page.concat([0, 1, -1, 0, depth, 0]);
 		if (rotation === 270) page.concat([0, -1, 1, 0, 0, length]);
 		const blocks = withTextColor(layout.blocks, object.chart?.textColor);
 		// Word's leader grid is the page's, also in a text box and along turned text (#441).
-		this.text.origin = [rotation, ox, oy, length];
+		this.text.origin = pageSpace ? [undefined, 0, 0, length] : [rotation, ox, oy, length];
 		// WordArt outline, glow, reflection and shadow on the lines, as `paintWordArtEffects` paints them.
-		const style = object.textBox?.wordArt;
 		const reflection = style && wordArtReflectionGeometry(style);
 		if (reflection) paintTextReflection(page, this.text, this.pictures, blocks, reflection);
 		const glow = style && wordArtGlowGeometry(style);
@@ -424,12 +434,14 @@ export class DocxPdfDrawings {
 			: this.text;
 		const painter = { page, text, pictures: this.pictures, ...(hooks ? { hooks } : {}) };
 		const paint = () => {
-			for (const block of blocks) paintBlock(painter, block, 0, 0);
+			for (const block of blocks)
+				paintBlock(painter, block, pageSpace ? ox : 0, pageSpace ? oy : 0);
 		};
-		if (hooks) hooks.withTransform(turned ?? mapPoint, () => hooks.textBox(paint));
+		if (hooks && pageSpace) hooks.textBox(paint);
+		else if (hooks) hooks.withTransform(turned ?? mapPoint, () => hooks.textBox(paint));
 		else paint();
 		hooks?.close();
-		this.text.origin = undefined;
+		this.text.origin = previousOrigin;
 		page.restore();
 	}
 }
