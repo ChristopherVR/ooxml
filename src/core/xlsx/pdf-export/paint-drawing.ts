@@ -38,6 +38,7 @@ import { isFormControl } from '../read/form-control';
 import { calcFormControlSvg } from '../layout/form-control-view';
 import { CALC_CONTROL_UNIT } from '../layout/calc-range-control-view';
 import { CALC_PRINT_UNIT } from './calc-print';
+import { smartArtSvg } from './paint-smart-art';
 import { prepareWorksheetPicture } from './paint-picture';
 
 export interface WorksheetDrawing {
@@ -261,7 +262,6 @@ export async function prepareDrawings(
 					drawing.anchor,
 					createGridMetrics(sheet, { zoom: 100 }),
 				);
-				const { smartArtSvg } = await import('./paint-smart-art');
 				({ markup, notes: drawingNotes } = smartArtSvg(
 					drawing,
 					box,
