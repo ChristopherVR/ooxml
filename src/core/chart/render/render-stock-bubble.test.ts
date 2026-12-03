@@ -63,6 +63,20 @@ describe('stock chart formatting', () => {
 		expect(candles[0]).toContain('fill="#FFFFFF"');
 		expect(candles[2]).toContain('fill="#404040"');
 	});
+
+	it('uses half-width candlesticks in the Calc print profile', () => {
+		const source = styled.replace('<c:gapWidth val="100"/>', '<c:gapWidth val="300"/>');
+		const svg = renderChartSpaceSvg(parseChartSpace(source).chartSpace, {
+			width: 480,
+			height: 300,
+			calcPrint: true,
+		});
+		const candles = svg.match(/<g data-chart-series="3"[\s\S]*?<\/g>/g) ?? [];
+		expect(candles).toHaveLength(4);
+		const wickX = (candle: string) => Number(/<line x1="([\d.]+)"/u.exec(candle)?.[1]);
+		const width = Number(/<rect [^>]*\bwidth="([\d.]+)"/u.exec(candles[0]!)?.[1]);
+		expect(width).toBeCloseTo((wickX(candles[1]!) - wickX(candles[0]!)) / 2, 1);
+	});
 });
 
 describe('volume stock chart', () => {

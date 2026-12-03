@@ -29,9 +29,9 @@ const RANK: Record<string, number> = {
 	stock: 2,
 };
 
-function paint(layer: Layer, out: string[]): void {
+function paint(layer: Layer, out: string[], calcPrint?: boolean): void {
 	const { model, frame } = layer;
-	if (model.type === 'stock') stockBars(model, frame, out);
+	if (model.type === 'stock') stockBars(model, frame, out, calcPrint);
 	else if (model.type === 'bar' || model.type === 'column' || model.type === 'histogram')
 		bars(model, frame, out, plotted(model));
 	else linesAndAreas(model, frame, out);
@@ -85,7 +85,7 @@ export function cartesianSvg(
 		return out.join('');
 	}
 	if (model.type === 'stock') {
-		stockBars(model, frame, out);
+		stockBars(model, frame, out, options?.calcPrint);
 		return out.join('');
 	}
 	const layers: Layer[] = [{ model, frame }];
@@ -112,6 +112,6 @@ export function cartesianSvg(
 			(a, b) =>
 				(RANK[a.layer.model.type] ?? 1) - (RANK[b.layer.model.type] ?? 1) || a.order - b.order,
 		)
-		.forEach(({ layer }) => paint(layer, out));
+		.forEach(({ layer }) => paint(layer, out, options?.calcPrint));
 	return out.join('');
 }

@@ -58,16 +58,20 @@ export function cartesianAxes(
 		model.appearance?.categoryAxis?.labelsVisible !== false;
 	const labelW = valueLabels ? Math.max(...labels.map((l) => textWidth(l, valueSize)), 8) + 6 : 4;
 	const horizontal = model.horizontal;
+	const waterfall = options?.calcPrint && model.type === 'waterfall';
+	const histogram = options?.calcPrint && model.type === 'histogram';
+	const stock = options?.calcPrint && model.type === 'stock';
+	const combo = options?.calcPrint && !!model.extraGroups?.length;
 	const calcBottom = options?.calcPrint
-		? model.type === 'waterfall'
+		? waterfall
 			? -10
-			: model.type === 'histogram'
-				? 2
-				: model.type === 'stock' || model.extraGroups?.length
+			: histogram
+				? 7
+				: stock || combo
 					? 8
 					: 0
 		: 0;
-	const calcTop = options?.calcPrint && model.type === 'histogram' ? 6 : 0;
+	const calcTop = histogram ? 3.5 : waterfall ? 6.5 : stock || combo ? 5 : 0;
 	const cats = Math.max(1, model.categories.length);
 	const catW = Math.min(
 		area.w * 0.3,
@@ -76,11 +80,33 @@ export function cartesianAxes(
 	const second = horizontal ? undefined : model.secondaryAxis;
 	const secondLabels =
 		second?.ticks.map((t) => axisTickText(t, model.axes?.secondary, second.percent)) ?? [];
+	const calcPlot = options && size && (stock || histogram || waterfall || combo);
+	// Calc reserves two percent of the chart frame plus the measured axis labels.
+	const outerInset = calcPlot ? size.width * 0.02 : 0;
+	const leftInset =
+		calcPlot && valueLabels
+			? Math.max(0, ...labels.map((label) => chartTextWidth(label, valueAttrs, options))) +
+				(histogram ? 8.2 : waterfall ? 7.4 : 3.0)
+			: labelW;
 	const secondW = second
 		? valueLabels
-			? Math.max(...secondLabels.map((l) => textWidth(l, valueSize)), 8) + 8
+			? calcPlot
+				? Math.max(0, ...secondLabels.map((label) => chartTextWidth(label, valueAttrs, options))) +
+					8.2
+				: Math.max(...secondLabels.map((l) => textWidth(l, valueSize)), 8) + 8
 			: 4
 		: 0;
+	const left = calcPlot ? Math.max(area.x, outerInset) + leftInset : area.x + labelW;
+	const right = calcPlot
+		? Math.min(area.x + area.w, size.width - outerInset) -
+			secondW -
+			(waterfall && categoryLabels
+				? Math.max(
+						0,
+						chartTextWidth(model.categories.at(-1) ?? '', categoryAttrs, options) / 2 - 1.4,
+					)
+				: 0)
+		: area.x + area.w - 4 - secondW;
 	const auto: Rect = horizontal
 		? {
 				x: area.x + catW,
@@ -89,9 +115,9 @@ export function cartesianAxes(
 				h: Math.max(1, area.h - Math.max(16, valueSize * 1.5)),
 			}
 		: {
-				x: area.x + labelW,
+				x: left,
 				y: area.y + 4 + calcTop,
-				w: Math.max(1, area.w - labelW - 4 - secondW),
+				w: Math.max(1, right - left),
 				h: Math.max(1, area.h - Math.max(20, categorySize * 1.5) - calcBottom - calcTop),
 			};
 	const printOptions = options?.powerpointPrint && {
@@ -104,7 +130,7 @@ export function cartesianAxes(
 		!horizontal &&
 		cats > 1 &&
 		model.axes?.category?.source.kind !== 'date' &&
-		((options?.calcPrint && model.type === 'waterfall') ||
+		(waterfall ||
 			((model.type === 'line' || model.type === 'area') &&
 				(model.axes?.value?.source.crossBetween === 'midCat' ||
 					(!!printOptions && model.type === 'area' && !model.axes?.value?.source.crossBetween))));
@@ -161,21 +187,27 @@ export function cartesianAxes(
 			),
 		);
 
+	const valueText = options?.calcPrint ? [] : out;
 	scale.ticks.forEach((t, i) => {
 		const p = value(t);
 		const label = labels[i] ?? '';
 		if (horizontal) {
 			if (valueLabels)
-				out.push(
+				valueText.push(
 					text(p, plot.y + plot.h + valueSize + 2, label, { anchor: 'middle', ...valueAttrs }),
 				);
 		} else {
 			if (valueLabels)
-				out.push(
-					text(plot.x - (printPlot ? valueSize * 0.92 : 4), p + valueSize * 0.3, label, {
-						anchor: 'end',
-						...valueAttrs,
-					}),
+				valueText.push(
+					text(
+						plot.x - (printPlot ? valueSize * 0.92 : histogram || waterfall ? 9.2 : 4),
+						p + valueSize * (calcPlot ? 0.37 : 0.3),
+						label,
+						{
+							anchor: 'end',
+							...valueAttrs,
+						},
+					),
 				);
 		}
 	});
@@ -214,8 +246,8 @@ export function cartesianAxes(
 			out.push(
 				text(
 					p,
-					(options?.calcPrint && model.type === 'waterfall' ? zero : plot.y + plot.h) +
-						(printPlot ? categorySize * 1.58 : categorySize + 3),
+					(waterfall ? zero : plot.y + plot.h) +
+						(printPlot ? categorySize * 1.58 : categorySize + (histogram || waterfall ? 8 : 3)),
 					printPlot && printOptions
 						? fitChartText(c, bandSize * step, categoryAttrs, printOptions)
 						: fit(c, bandSize * step, categorySize),
@@ -223,6 +255,7 @@ export function cartesianAxes(
 				),
 			);
 	});
+	if (options?.calcPrint) out.push(...valueText);
 	const frame: Frame = {
 		plot,
 		value,
@@ -255,10 +288,15 @@ export function cartesianAxes(
 		if (chartAxisLabels(model.axes?.secondary))
 			second.ticks.forEach((t, i) =>
 				out.push(
-					text(plot.x + plot.w + 4, frame.secondary!(t) + valueSize * 0.3, secondLabels[i] ?? '', {
-						anchor: 'start',
-						...valueAttrs,
-					}),
+					text(
+						plot.x + plot.w + (combo ? 9.4 : 4),
+						frame.secondary!(t) + valueSize * (combo ? 0.37 : 0.3),
+						secondLabels[i] ?? '',
+						{
+							anchor: 'start',
+							...valueAttrs,
+						},
+					),
 				),
 			);
 	}

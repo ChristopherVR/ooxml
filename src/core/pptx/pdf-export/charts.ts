@@ -11,13 +11,12 @@ import {
 	type ChartStyleDefinition,
 	type ChartSummary,
 	type ChartSummaryType,
-	type ChartSvgOptions,
 	type ChartStyleEntry,
 	type ChartStylePart,
 	type ChartTextProperties,
 } from 'ooxml-core/chart';
 import { parseXml, type XmlElement } from 'ooxml-core/xml';
-import { staticPdfText, type PdfFontSet } from '../../pdf/write';
+import { pdfCssTextWidth, type PdfFontSet } from '../../pdf/write';
 import type {
 	ChartPptxElement,
 	PptxChartData,
@@ -124,23 +123,6 @@ function chartXmlForPdf(data: PptxChartData): XmlObject {
 	return tree;
 }
 
-function chartPdfTextWidth(fonts: PdfFontSet): NonNullable<ChartSvgOptions['measureText']> {
-	return (content, font) => {
-		const match = /^(normal|italic) (normal|bold) ([0-9.]+)px (.+)$/u.exec(font);
-		if (!match?.[4]) return NaN;
-		return staticPdfText(
-			content,
-			{
-				family: match[4],
-				size: Number(match[3]),
-				bold: match[2] === 'bold',
-				italic: match[1] === 'italic',
-			},
-			fonts,
-		).width;
-	};
-}
-
 const CHART_EX_MAP: Readonly<Record<string, ChartSummaryType>> = {
 	waterfall: 'waterfall',
 	histogram: 'histogram',
@@ -210,7 +192,7 @@ export function renderPdfChart(
 		const summary = buildChartExSummary(chartData, chartExType);
 		return renderChartSvg(chartSummaryView(summary, palette), width, height, {
 			...(minorFamily && { defaultFontFamily: minorFamily }),
-			powerpointPrint: fonts ? { measureText: chartPdfTextWidth(fonts) } : {},
+			powerpointPrint: fonts ? { measureText: pdfCssTextWidth(fonts) } : {},
 		});
 	}
 
@@ -227,6 +209,6 @@ export function renderPdfChart(
 	const summary = chartSummaryFromSpace(chartSpace, { formatting });
 	return renderChartSvg(chartSummaryView(summary, palette), width, height, {
 		...(minorFamily && { defaultFontFamily: minorFamily }),
-		powerpointPrint: fonts ? { measureText: chartPdfTextWidth(fonts) } : {},
+		powerpointPrint: fonts ? { measureText: pdfCssTextWidth(fonts) } : {},
 	});
 }

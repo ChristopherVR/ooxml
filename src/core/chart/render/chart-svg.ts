@@ -35,6 +35,8 @@ export function renderChartSvg(
 	model = { ...paint.model, frameSize: { width: Math.max(1, width), height: Math.max(1, height) } };
 	const w = Math.max(1, width);
 	const h = Math.max(1, height);
+	const calcPlaceholder = options.calcPrint && calcChartPlaceholder(model.type);
+	const calcExtended = calcPlaceholder || (options.calcPrint && model.type === 'histogram');
 	const out: string[] = [];
 	let foregroundTitle = '';
 	out.push(
@@ -48,6 +50,10 @@ export function renderChartSvg(
 	if (readout) out.push(`<desc>${esc(readout)}</desc>`);
 	if (paint.defs) out.push(paint.defs);
 	out.push(chartAreaRect(model, 'chartArea', { x: 0, y: 0, w, h }));
+	if (calcExtended && model.appearance?.chartArea?.lineColor === undefined)
+		out.push(
+			`<rect x="0.5" y="0.5" width="${n(w - 1)}" height="${n(h - 1)}" fill="none" stroke="#D9D9D9"/>`,
+		);
 	let area: Rect = {
 		x: CHART_INSET_PX,
 		y: CHART_INSET_PX,
@@ -56,7 +62,8 @@ export function renderChartSvg(
 	};
 	const richTitle = chartRichTitleSvg(model, w, options, h);
 	if (richTitle) {
-		if (model.titleLayout || model.titleOverlay) foregroundTitle = richTitle.markup;
+		if (options.calcPrint || model.titleLayout || model.titleOverlay)
+			foregroundTitle = richTitle.markup;
 		else out.push(richTitle.markup);
 		if (!model.titleOverlay)
 			area = { ...area, y: area.y + richTitle.height, h: area.h - richTitle.height };
@@ -64,8 +71,7 @@ export function renderChartSvg(
 		const attrs = chartTextAttributes(model, 'title', 14)!;
 		const calcInset =
 			options.calcPrint && (model.type !== 'column' || model.extraGroups?.length) ? 8 : 0;
-		if (options.calcPrint && (calcChartPlaceholder(model.type) || model.type === 'histogram'))
-			attrs.weight = 'bold';
+		if (calcExtended) attrs.weight = 'bold';
 		const size = attrs.size ?? 14;
 		const label = fitChartText(model.title, w - 16, attrs, options);
 		const titleWidth = Math.min(w - 16, chartTextWidth(label, attrs, options) + 8);
@@ -80,13 +86,13 @@ export function renderChartSvg(
 				h: font ? font.ascent + font.descent + 4 : size * 1.4 + 4,
 			}),
 		);
-		out.push(
-			text(w / 2, 8 + size + calcInset, label, {
-				anchor: 'middle',
-				fill: '#404040',
-				...attrs,
-			}),
-		);
+		const titleMarkup = text(w / 2, 8 + size + calcInset - (calcExtended ? 2 : 0), label, {
+			anchor: 'middle',
+			fill: '#404040',
+			...attrs,
+		});
+		if (options.calcPrint) foregroundTitle = titleMarkup;
+		else out.push(titleMarkup);
 		if (!model.titleOverlay)
 			area = { x: area.x, y: area.y + titleHeight, w: area.w, h: area.h - titleHeight };
 	}
@@ -104,12 +110,11 @@ export function renderChartSvg(
 			? { plot: area, foreground: false, markup: '' }
 			: chartLegendSvg(model, area, { width: w, height: h }, options);
 	area = legend.plot;
-	if (!legend.foreground) out.push(legend.markup);
-	const calcPlaceholder = options.calcPrint && calcChartPlaceholder(model.type);
+	if (!legend.foreground && !options.calcPrint) out.push(legend.markup);
 	if (calcPlaceholder) {
 		if (model.type === 'waterfall' && area.w > 4 && area.h > 4)
 			out.push(cartesianSvg(model, area, { width: w, height: h }, options));
-		out.push(calcChartPlaceholderSvg(w, h));
+		out.push(calcChartPlaceholderSvg(w, h, options));
 	} else if (area.w > 4 && area.h > 4) {
 		if (chart3DApplies(model)) out.push(chart3DSvg(model, area));
 		else if (model.type === 'surface' && model.surfaceContour)
@@ -123,8 +128,9 @@ export function renderChartSvg(
 		else if (model.type === 'sunburst') out.push(sunburstSvg(model, area));
 		else out.push(cartesianSvg(model, area, { width: w, height: h }, options));
 	}
-	if (legend.foreground) out.push(legend.markup);
-	if (foregroundTitle) out.push(foregroundTitle);
+	if (foregroundTitle && options.calcPrint) out.push(foregroundTitle);
+	if (legend.foreground || options.calcPrint) out.push(legend.markup);
+	if (foregroundTitle && !options.calcPrint) out.push(foregroundTitle);
 	out.push('</svg>');
 	return out.join('');
 }

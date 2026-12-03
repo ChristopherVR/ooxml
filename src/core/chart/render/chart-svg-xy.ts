@@ -42,7 +42,7 @@ export function scatter(
 	const labelW = valueLabels
 		? Math.max(...yLabels.map((l) => textWidth(l, valueSize)), 8) + (calcBubble ? 3 : 6)
 		: 4;
-	const topInset = calcBubble ? valueSize + 4 : 4;
+	const topInset = calcBubble ? valueSize * 0.46 + 4 : 4;
 	const auto: Rect = {
 		x: area.x + labelW,
 		y: area.y + topInset,
@@ -117,9 +117,10 @@ export function scatter(
 	out.push(axisGridlines(model, model.axes?.value, ys.ticks, py, plot, false));
 	if (model.axes?.category)
 		out.push(axisGridlines(model, model.axes.category, xs.ticks, px, plot, true));
+	const valueText = options?.calcPrint ? [] : out;
 	ys.ticks.forEach((t, i) => {
 		if (valueLabels)
-			out.push(
+			valueText.push(
 				text(
 					plot.x - (printPlot ? valueSize * 0.92 : 4),
 					py(t) + valueSize * 0.3,
@@ -138,7 +139,7 @@ export function scatter(
 			out.push(
 				text(
 					px(t),
-					plot.y + plot.h + (printPlot ? categorySize * 1.58 : categorySize + (calcBubble ? 1 : 3)),
+					plot.y + plot.h + (printPlot ? categorySize * 1.58 : categorySize + 3),
 					axisTickText(t, model.axes?.category),
 					{
 						anchor: 'middle',
@@ -147,6 +148,7 @@ export function scatter(
 				),
 			);
 	}
+	if (options?.calcPrint) out.push(...valueText);
 	out.push(
 		axisLine(
 			model,

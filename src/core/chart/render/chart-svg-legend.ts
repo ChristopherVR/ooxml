@@ -13,6 +13,7 @@ import { hasManualLayoutFields, resolveManualLayoutRect } from '../manual-layout
 import { chartPointsToPixels } from './chart-appearance';
 import { strokeAttributes } from './chart-svg-analysis';
 import type { ChartStrokeView } from './chart-view-analysis';
+import { calcChartPlaceholder } from './chart-svg-calc-print';
 
 /** Keep the automatic reservation when a legend is moved; overlay releases it. */
 export function chartLegendSvg(
@@ -245,18 +246,27 @@ function automaticLegend(
 	const attrs = chartTextAttributes(model, 'legend')!;
 	const size = attrs.size ?? 10;
 	const rowH = Math.max(16, size * 1.4);
-	const keyWidth = options.calcPrint && entries.some(({ lineSeries }) => lineSeries) ? 24 : 8;
+	const lineKeys = options.calcPrint && entries.some(({ lineSeries }) => lineSeries);
+	const keyWidth = lineKeys ? 30 : 8;
+	if (options.calcPrint && calcChartPlaceholder(model.type) && size === 16)
+		attrs.size = chartPointsToPixels(10);
 	if (printHorizontalLegend(model, area, printEntries, out, options, bounds)) {
 		const reserve = rowH + 4;
 		return { ...area, y: area.y + (pos === 't' ? reserve : 0), h: area.h - reserve };
 	}
 	if (pos === 't' || pos === 'b') {
+		const calcSpacing = options.calcPrint;
+		const labelGap = calcSpacing ? 3.8 : 4;
+		const entryGap = calcSpacing ? 8 : 0;
 		const widths = entries.map((e) =>
-			Math.min(chartTextWidth(e.label, attrs, options) + keyWidth + 12, area.w / 2),
+			Math.min(
+				chartTextWidth(e.label, attrs, options) + keyWidth + (calcSpacing ? labelGap : 12),
+				area.w / 2,
+			),
 		);
-		const total = widths.reduce((a, b) => a + b, 0);
+		const total = widths.reduce((a, b) => a + b, 0) + entryGap * (widths.length - 1);
 		let x = area.x + Math.max(0, (area.w - total) / 2);
-		const y = pos === 't' ? area.y + 4 : area.y + area.h - rowH + 4;
+		const y = (pos === 't' ? area.y + 4 : area.y + area.h - rowH + 4) + (calcSpacing ? 5.4 : 0);
 		bounds.box = { x: x - 4, y: y - 4, w: Math.min(total, area.w) + 8, h: rowH + 4 };
 		out.push(
 			chartAreaRect(model, 'legend', {
@@ -271,13 +281,18 @@ function automaticLegend(
 			out.push(legendKey(e, x, y, keyWidth));
 			out.push(
 				text(
-					x + keyWidth + 4,
+					x + keyWidth + labelGap,
 					y + 8,
-					fitChartText(e.label, w - keyWidth - 8, attrs, options),
+					fitChartText(
+						e.label,
+						calcSpacing ? area.w / 2 - keyWidth - labelGap : w - keyWidth - 8,
+						attrs,
+						options,
+					),
 					attrs,
 				),
 			);
-			x += w;
+			x += w + entryGap;
 		});
 		return pos === 't'
 			? { x: area.x, y: area.y + rowH + 4, w: area.w, h: area.h - rowH - 4 }

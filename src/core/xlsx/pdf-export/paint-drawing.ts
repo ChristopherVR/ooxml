@@ -6,6 +6,7 @@ import {
 	drawSvgLayers,
 	optimizePdfPicture,
 	parseSvgMarkup,
+	pdfCssTextWidth,
 	pdfDataPictureResource,
 	pdfPictureResource,
 	type PdfFontSet,
@@ -157,7 +158,11 @@ export async function prepareDrawings(
 					);
 				markup = renderChartSvg(view, box.w, box.h, {
 					...(calcPrint
-						? { calcPrint, defaultFontFamily: workbookFontFamily(workbook.theme?.minorFont) }
+						? {
+								calcPrint,
+								defaultFontFamily: workbookFontFamily(workbook.theme?.minorFont),
+								measureText: pdfCssTextWidth(fonts),
+							}
 						: {}),
 				});
 			} else if (shape) markup = shapeSvg(shape, box.w, box.h, { theme: workbook.theme });

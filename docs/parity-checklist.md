@@ -273,6 +273,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       waterfall fallback uses the source values for its visible axes.
 - [x] **P2** Calc PDFs use Calc's Arial column measurements, keep merged titles aligned across
       page breaks, and show array braces and Calc's compatibility operator names in formula captions.
+- [x] **P2** Calc chart PDFs measure plot margins with their print fonts, use Calc's candle width
+      and legend spacing, and match extracted text on the second and third chart-family pages.
 - [ ] **P2** Calc PDF parity still needs additional pivot refresh and cross-tab layouts and
       remaining chart plot and text differences. Unsupported Excel spill and intersection operators
       still produce different imported results in Calc and the headless exporter.

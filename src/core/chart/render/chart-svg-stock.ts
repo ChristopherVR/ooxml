@@ -7,7 +7,12 @@ import { esc, line, n, rect } from './chart-svg-util';
 import type { ChartViewModel } from './chart-view';
 import { stockView } from './chart-view-stock';
 
-export function stockBars(model: ChartViewModel, frame: Frame, out: string[]): void {
+export function stockBars(
+	model: ChartViewModel,
+	frame: Frame,
+	out: string[],
+	calcPrint = false,
+): void {
 	const slots = stockSlots(model.series.length);
 	if (!slots) return;
 	// A model built without a resolved style (a hand-made one) paints with Excel's defaults.
@@ -24,7 +29,8 @@ export function stockBars(model: ChartViewModel, frame: Frame, out: string[]): v
 			close: at(slots.close, i),
 			open: at(slots.open, i),
 			hasOpen: slots.open !== undefined,
-			bodyShare: style.bodyShare,
+			// Calc's imported stock series uses the candlestick plotter's half-width slots.
+			bodyShare: calcPrint ? 0.5 : style.bodyShare,
 			y: frame.value,
 		});
 		if (!candle) return;
