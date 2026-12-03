@@ -337,6 +337,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       for the closing-price key.
 - [x] **P2** Calc PDF maps histogram and waterfall axis labels to the print device grid and
       matches automatic plot and label insets more closely for stock and combination charts.
+- [x] **P2** Calc PDF measures line-chart legends with the printed font and uses physical key,
+      marker and gap sizes for classic line and combination charts.
 - [x] **P2** Calc PDF prints unsupported-chart captions at their physical font size and retains
       the measured line widths that determine clipping at the page edges.
 - [x] **P2** Calc PDF cell text uses standard Latin ligatures from supplied fonts and preserves

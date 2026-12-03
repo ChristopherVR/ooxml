@@ -13,7 +13,13 @@ import { hasManualLayoutFields, resolveManualLayoutRect } from '../manual-layout
 import { chartPointsToPixels } from './chart-appearance';
 import { strokeAttributes } from './chart-svg-analysis';
 import type { ChartStrokeView } from './chart-view-analysis';
-import { calcChartPlaceholder, calcChartTickPosition } from './chart-svg-calc-print';
+import {
+	calcChartFontSize,
+	calcChartPlaceholder,
+	calcChartTickPosition,
+} from './chart-svg-calc-print';
+
+const CSS_PX_PER_HUNDREDTH_MM = 96 / 2540;
 
 /** Keep the automatic reservation when a legend is moved; overlay releases it. */
 export function chartLegendSvg(
@@ -205,15 +211,28 @@ function legendEntries(model: ChartViewModel, calcPrint = false): LegendEntry[] 
 	);
 }
 
-function legendKey(entry: LegendEntry, x: number, y: number, width: number): string {
+function legendKey(
+	entry: LegendEntry,
+	x: number,
+	y: number,
+	width: number,
+	calcHeight?: number,
+): string {
+	const height = calcHeight ?? 8;
 	const series = entry.lineSeries;
-	if (!series || width === 8) return rect(x, y, width, 8, entry.color);
-	const stroke = series.stroke ?? { color: series.color, width: 2 };
-	const center = y + 4;
+	if (!series || width === 8) return rect(x, y, width, height, entry.color);
+	const source = series.stroke ?? { color: series.color, width: 2 };
+	const stroke =
+		calcHeight === undefined ? source : { ...source, width: Math.min(source.width, height) };
+	const center = y + height / 2;
+	const marker =
+		series.marker && calcHeight !== undefined
+			? { ...series.marker, size: height, fill: series.color, stroke: series.color, strokeWidth: 0 }
+			: series.marker;
 	return (
 		`<line x1="${x}" y1="${center}" x2="${x + width}" y2="${center}" ${strokeAttributes(stroke)}/>` +
 		chartSeriesMarkerSvg(
-			{ color: series.color, ...(series.marker ? { marker: series.marker } : {}) },
+			{ color: series.color, ...(marker && { marker }) },
 			0,
 			x + width / 2,
 			center,
@@ -247,26 +266,40 @@ function automaticLegend(
 	const size = attrs.size ?? 10;
 	const rowH = Math.max(16, size * 1.4);
 	const lineKeys = options.calcPrint && entries.some(({ lineSeries }) => lineSeries);
+	const measuredLineKeys = lineKeys && model.type !== 'stock';
 	const placeholder = options.calcPrint && calcChartPlaceholder(model.type);
 	if (placeholder && size === 16) attrs.size = chartPointsToPixels(10);
-	const keyWidth = lineKeys
-		? 30
+	// Calc reserves a fixed line length and derives the key height from the legend font.
+	const keyHeight = measuredLineKeys ? calcChartTickPosition(size * 0.6) : undefined;
+	const keyWidth = measuredLineKeys
+		? (entries.some(({ lineSeries }) => lineSeries?.stroke?.dash) ? 1600 : 800) *
+			CSS_PX_PER_HUNDREDTH_MM
 		: placeholder
 			? calcChartTickPosition((attrs.size ?? 10) * 0.6)
-			: 8;
+			: lineKeys
+				? 30
+				: 8;
 	if (printHorizontalLegend(model, area, printEntries, out, options, bounds)) {
 		const reserve = rowH + 4;
 		return { ...area, y: area.y + (pos === 't' ? reserve : 0), h: area.h - reserve };
 	}
 	if (pos === 't' || pos === 'b') {
 		const calcSpacing = options.calcPrint;
-		const usePrintFont = placeholder || (calcSpacing && model.type === 'stock');
+		const usePrintFont = placeholder || lineKeys;
 		const metrics =
 			usePrintFont && options.measureLegendText
 				? { ...options, measureText: options.measureLegendText }
 				: options;
-		const labelGap = calcSpacing ? 3.8 : 4;
-		const entryGap = calcSpacing ? 8 : 0;
+		const labelGap = measuredLineKeys
+			? Math.max(100 * CSS_PX_PER_HUNDREDTH_MM, calcChartTickPosition(size * 0.22))
+			: calcSpacing
+				? 3.8
+				: 4;
+		const entryGap = measuredLineKeys
+			? Math.max(100 * CSS_PX_PER_HUNDREDTH_MM, calcChartTickPosition(size * 0.66))
+			: calcSpacing
+				? 8
+				: 0;
 		const widths = entries.map((e) =>
 			Math.min(
 				chartTextWidth(e.label, attrs, metrics) + keyWidth + (calcSpacing ? labelGap : 12),
@@ -288,7 +321,9 @@ function automaticLegend(
 		entries.forEach((e, i) => {
 			const w = widths[i] ?? 0;
 			out.push(
-				placeholder ? rect(x, y - 1, keyWidth, keyWidth, e.color) : legendKey(e, x, y, keyWidth),
+				placeholder
+					? rect(x, y - 1, keyWidth, keyWidth, e.color)
+					: legendKey(e, x, y + (8 - (keyHeight ?? 8)) / 2, keyWidth, keyHeight),
 			);
 			out.push(
 				text(
@@ -300,7 +335,7 @@ function automaticLegend(
 						attrs,
 						metrics,
 					),
-					attrs,
+					measuredLineKeys ? { ...attrs, size: calcChartFontSize(size) } : attrs,
 				),
 			);
 			x += w + entryGap;
@@ -359,7 +394,7 @@ function automaticLegend(
 	entries.forEach((e, i) => {
 		const y = y0 + i * rowH;
 		if (y + rowH > area.y + area.h + 2) return;
-		out.push(legendKey(e, x, y + 3, keyWidth));
+		out.push(legendKey(e, x, y + 3, keyWidth, keyHeight));
 		out.push(
 			text(
 				x + keyWidth + 4,

@@ -72,6 +72,21 @@ describe('combination charts', () => {
 		expect(svg).toContain('stroke="#ED7D31"');
 	});
 
+	it('uses the printed font and physical line key sizes for the Calc legend', () => {
+		const { chartSpace } = parseChartSpace(comboXml());
+		const svg = renderChartSpaceSvg(chartSpace, {
+			width: 480,
+			height: 300,
+			calcPrint: true,
+			measureText: (label) => label.length * 8,
+			measureLegendText: (label) => label.length * 5,
+		});
+		const revenueX = Number(/<text x="([\d.]+)" [^>]*>Revenue<\/text>/u.exec(svg)?.[1]);
+		const marginX = Number(/<text x="([\d.]+)" [^>]*>Margin<\/text>/u.exec(svg)?.[1]);
+		expect(marginX - revenueX).toBeCloseTo(77.78, 1);
+		expect(svg).toMatch(/width="30.24" height="7.97" fill="#4472C4"/u);
+	});
+
 	it('does not layer groups over a horizontal bar first group', () => {
 		const xml = comboXml().replace('<c:barDir val="col"/>', '<c:barDir val="bar"/>');
 		const summary = chartSummaryFromSpace(parseChartSpace(xml).chartSpace);
