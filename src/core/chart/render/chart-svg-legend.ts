@@ -277,6 +277,15 @@ function automaticLegend(
 	const measuredKeys = measuredLineKeys || columnKeys;
 	const placeholder = options.calcPrint && calcChartPlaceholder(model.type);
 	if (placeholder && size === 16) attrs.size = chartPointsToPixels(10);
+	const legendSize = attrs.size ?? 10;
+	const legendDevice =
+		columnDevice ??
+		(options.calcPrint && (comboKeys || placeholder || model.type === 'histogram')
+			? calcChartDrawingScale(frame.width, frame.height)
+			: undefined);
+	const legendTypography = legendDevice
+		? { ...attrs, ...calcChartDeviceText(legendSize, Math.round(legendSize), legendDevice) }
+		: attrs;
 	// Calc reserves a fixed line length and derives the key height from the legend font.
 	// Combined charts exclude both end coordinates when painting the key.
 	const keyHeight = measuredKeys ? calcChartTickPosition(size * 0.6) : undefined;
@@ -350,14 +359,11 @@ function automaticLegend(
 				attrs,
 				metrics,
 			);
-			const typography = columnDevice
-				? { ...attrs, ...calcChartDeviceText(size, Math.round(size), columnDevice) }
-				: placeholder
-					? { ...attrs, ...calcChartPrintAdvances(label, attrs, options) }
-					: measuredKeys
-						? { ...attrs, size: calcChartFontSize(size) }
-						: attrs;
-			const textX = x + (keyWidth + labelGap) * (columnDevice?.x ?? 1);
+			const typography =
+				measuredKeys && !legendDevice
+					? { ...attrs, size: calcChartFontSize(size) }
+					: legendTypography;
+			const textX = x + (keyWidth + labelGap) * (legendDevice?.x ?? 1);
 			const textY = y + (placeholder ? 7.5 : 8);
 			out.push(text(textX, textY, label, typography));
 			x += w + entryGap - entryInset;
@@ -419,10 +425,10 @@ function automaticLegend(
 		out.push(legendKey(e, x, y + 3, keyWidth, keyHeight));
 		out.push(
 			text(
-				x + keyWidth + 4,
+				x + (keyWidth + 4) * (legendDevice?.x ?? 1),
 				y + 11,
 				fitChartText(e.label, width - keyWidth - 8, attrs, options),
-				attrs,
+				legendTypography,
 			),
 		);
 	});

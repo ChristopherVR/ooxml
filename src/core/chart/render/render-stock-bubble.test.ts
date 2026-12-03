@@ -127,11 +127,11 @@ describe('bubble headroom', () => {
 		const svg = renderChartSpaceSvg(chartSpace, { width: 480, height: 300, calcPrint: true });
 		for (const anchor of ['middle', 'end']) {
 			const caption = new RegExp(
-				`<text [^>]*font-size="([\\d.]+)"[^>]*text-anchor="${anchor}"[^>]*>`,
+				`<text [^>]* font-size="([\\d.]+)"[^>]*text-anchor="${anchor}"[^>]*>`,
 				'u',
 			);
 			const size = Number(caption.exec(svg)?.[1]) * 0.75;
-			expect(size).toBeCloseTo(10.006, 3);
+			expect(size).toBeCloseTo(10.001, 3);
 		}
 	});
 

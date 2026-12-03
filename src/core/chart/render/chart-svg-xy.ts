@@ -9,6 +9,7 @@ import { computeBubbleRadius, maxBubbleSize, medianBubbleRadius } from '../bubbl
 import { scatterAnalysis } from './chart-svg-analysis';
 import { niceScale, type AxisScale } from './chart-scale';
 import { extentOf } from '../extent';
+import { calcDrawingCoordinate } from '../../drawingml/print-font-size';
 import { line, n, text, textWidth, type Rect } from './chart-svg-util';
 import type { ChartViewModel } from './chart-view';
 import { chartAreaRect, chartStroke, chartTextAttributes } from './chart-svg-appearance';
@@ -18,7 +19,12 @@ import { powerpointPrintPlot } from './chart-svg-powerpoint-print';
 import { chartTextWidth, type ChartSvgOptions } from './chart-svg-text-metrics';
 import {
 	CALC_AXIS_LABEL_GAP,
+	CALC_CHART_MARGIN,
+	CSS_PX_PER_HUNDREDTH_MM,
+	calcChartDeviceLabel,
+	calcChartDrawingScale,
 	calcChartFontSize,
+	calcChartPrintAdvances,
 	calcChartTickPosition,
 	calcHorizontalAxisBaseline,
 } from './chart-svg-calc-print';
@@ -52,15 +58,30 @@ export function scatter(
 	const lineColor = model.appearance?.chartArea?.lineColor;
 	const border =
 		calcBubble && lineColor && lineColor !== 'none' ? chartStroke(model, 'chartArea').width : 0;
+	const bubbleDevice =
+		calcBubble && size ? calcChartDrawingScale(size.width, size.height) : undefined;
+	const rightTick = model.axes?.category?.range.reverseOrder ? xs.ticks[0] : xs.ticks.at(-1);
+	const bubbleRightLabel =
+		categoryLabels && rightTick !== undefined && bubbleDevice && options
+			? calcChartPrintAdvances(
+					axisTickText(rightTick, model.axes?.category),
+					categoryAttrs,
+					options,
+				).length
+			: 0;
+	const left = area.x + labelW - border / 2 + (bubbleDevice ? CSS_PX_PER_HUNDREDTH_MM : 0);
+	const right =
+		bubbleDevice && size
+			? size.width * (1 - CALC_CHART_MARGIN) - (bubbleRightLabel * bubbleDevice.x + border) / 2
+			: area.x + area.w - 8 - border / 2;
 	const auto: Rect = {
-		x: area.x + labelW - border / 2,
+		x: left,
 		y: area.y + topInset,
-		w: Math.max(1, area.w - labelW - 8),
+		w: Math.max(1, bubbleDevice ? right - left : area.w - labelW - 8),
 		h: Math.max(1, area.h - Math.max(20, categorySize * 1.5) - (topInset - 4)),
 	};
 	const printMetrics = options?.powerpointPrint;
 	const measure = { ...options, ...printMetrics };
-	const rightTick = model.axes?.category?.range.reverseOrder ? xs.ticks[0] : xs.ticks.at(-1);
 	const printPlot =
 		printMetrics &&
 		size &&
@@ -128,37 +149,58 @@ export function scatter(
 		out.push(axisGridlines(model, model.axes.category, xs.ticks, px, plot, true));
 	const valueText = options?.calcPrint ? [] : out;
 	const plotBottom = plot.y + plot.h;
-	const calcCategoryBaseline = calcHorizontalAxisBaseline(plotBottom, categorySize);
+	const calcCategoryBaseline = bubbleDevice
+		? calcHorizontalAxisBaseline(plotBottom / bubbleDevice.y, categorySize) * bubbleDevice.y
+		: calcHorizontalAxisBaseline(plotBottom, categorySize);
 	ys.ticks.forEach((t, i) => {
+		const label = yLabels[i] ?? '';
 		if (valueLabels)
 			valueText.push(
 				text(
-					plot.x - (printPlot ? valueSize * 0.92 : calcBubble ? CALC_AXIS_LABEL_GAP : 4),
-					calcBubble ? calcChartTickPosition(py(t)) + valueSize / 3 : py(t) + valueSize * 0.3,
-					yLabels[i] ?? '',
+					plot.x -
+						(printPlot
+							? valueSize * 0.92
+							: calcBubble
+								? CALC_AXIS_LABEL_GAP * (bubbleDevice?.x ?? 1)
+								: 4),
+					bubbleDevice
+						? (calcDrawingCoordinate(py(t) / bubbleDevice.y) +
+								calcDrawingCoordinate(valueSize / 3)) *
+								bubbleDevice.y
+						: calcBubble
+							? calcChartTickPosition(py(t)) + valueSize / 3
+							: py(t) + valueSize * 0.3,
+					label,
 					{
 						anchor: 'end',
 						...valueAttrs,
 						...(calcBubble && { size: calcChartFontSize(valueSize), precisePosition: true }),
+						...(bubbleDevice &&
+							options &&
+							calcChartDeviceLabel(label, valueAttrs, options, bubbleDevice)),
 					},
 				),
 			);
 	});
 	for (const t of xs.ticks) {
+		const label = axisTickText(t, model.axes?.category);
 		if (!model.axes?.category?.source.deleted)
 			out.push(line(px(t), plot.y + plot.h, px(t), plot.y + plot.h + 3, xAxis.color, xAxis.width));
 		if (categoryLabels)
 			out.push(
 				text(
-					px(t),
+					bubbleDevice ? calcDrawingCoordinate(px(t) / bubbleDevice.x) * bubbleDevice.x : px(t),
 					calcBubble
 						? calcCategoryBaseline
 						: plotBottom + (printPlot ? categorySize * 1.58 : categorySize + 3),
-					axisTickText(t, model.axes?.category),
+					label,
 					{
 						anchor: 'middle',
 						...categoryAttrs,
 						...(calcBubble && { size: calcChartFontSize(categorySize), precisePosition: true }),
+						...(bubbleDevice &&
+							options &&
+							calcChartDeviceLabel(label, categoryAttrs, options, bubbleDevice)),
 					},
 				),
 			);

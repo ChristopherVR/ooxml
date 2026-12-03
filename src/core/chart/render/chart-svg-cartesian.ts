@@ -22,6 +22,7 @@ import {
 	CALC_EXTENDED_AXIS_STROKE,
 	CALC_EXTENDED_VALUE_LABEL_GAP,
 	CSS_PX_PER_HUNDREDTH_MM,
+	calcChartDeviceLabel,
 	calcChartDeviceText,
 	calcChartDrawingScale,
 	calcChartFontSize,
@@ -304,26 +305,36 @@ export function cartesianAxes(
 						: 4;
 	const columnScale =
 		columnMargin && size ? calcChartDrawingScale(size.width, size.height) : undefined;
-	const columnValueBaseline = (t: number, scaleY: number) => {
+	const extendedDevice =
+		extended && size ? calcChartDrawingScale(size.width, size.height) : undefined;
+	const valueDevice =
+		columnScale ?? (combo && size ? calcChartDrawingScale(size.width, size.height) : undefined);
+	const deviceValueBaseline = (t: number, scaleY: number) => {
 		const unit = CSS_PX_PER_HUNDREDTH_MM;
 		// Calc places each tick between integer plot boundaries before drawing the label.
-		const top = Math.floor(plot.y / (scaleY * unit));
-		const bottom = Math.floor((plot.y + plot.h) / (scaleY * unit));
+		const top = Math.floor(plot.y / (scaleY * unit)) - (combo ? 1 : 0);
+		const bottom = (combo ? Math.ceil : Math.floor)((plot.y + plot.h) / (scaleY * unit));
 		const fraction = chartAxisRatio(t, scale, model.axes?.value);
 		const tick = Math.floor(bottom - (bottom - top) * fraction + 1e-9);
-		return (tick + Math.round(valueSize / 3 / unit)) * unit * scaleY;
+		return (tick + Math.round(valueSize / 3 / unit) + (combo ? 1 : 0)) * unit * scaleY;
 	};
-	const columnDeviceFont = columnScale
-		? (Math.round((valueSize * columnScale.y) / CALC_CHART_PRINTER_PIXEL) *
+	const deviceValueFont = valueDevice
+		? (Math.round((valueSize * valueDevice.y) / CALC_CHART_PRINTER_PIXEL) *
 				CALC_CHART_PRINTER_PIXEL) /
-			(CSS_PX_PER_HUNDREDTH_MM * columnScale.y)
+			(CSS_PX_PER_HUNDREDTH_MM * valueDevice.y)
 		: 0;
+	const valueLabelX =
+		combo && valueDevice
+			? (calcDrawingCoordinate(plot.x / valueDevice.x) - CALC_AXIS_LABEL_GAP) * valueDevice.x
+			: plot.x -
+				(columnScale
+					? (CALC_AXIS_LABEL_GAP - CSS_PX_PER_HUNDREDTH_MM * 0.75) * columnScale.x
+					: valueLabelGap * (extendedDevice?.x ?? 1));
 	// The extended value labels are vertically centered on the tick on the chart drawing grid.
 	const valueBaseline = extended
 		? calcChartTickPosition(valueSize * 0.345)
 		: valueSize * (columnMargin ? 1 / 3 : calcPlot ? 0.37 : 0.3);
-	const categoryDevice =
-		columnScale ?? (extended && size ? calcChartDrawingScale(size.width, size.height) : undefined);
+	const categoryDevice = columnScale ?? extendedDevice;
 	const categoryLabelGap = extended ? 8 : 3 - plotBottomAdjustment;
 	const columnLabelBaseline = columnScale
 		? calcHorizontalAxisBaseline(
@@ -350,12 +361,9 @@ export function cartesianAxes(
 			if (valueLabels)
 				valueText.push(
 					text(
-						plot.x -
-							(columnScale
-								? (CALC_AXIS_LABEL_GAP - CSS_PX_PER_HUNDREDTH_MM * 0.75) * columnScale.x
-								: valueLabelGap),
-						columnScale
-							? columnValueBaseline(t, columnScale.y)
+						valueLabelX,
+						valueDevice
+							? deviceValueBaseline(t, valueDevice.y)
 							: (combo || extended ? calcChartTickPosition(valueLabelY(p)) : valueLabelY(p)) +
 									valueBaseline,
 						label,
@@ -363,18 +371,13 @@ export function cartesianAxes(
 							anchor: 'end',
 							...valueAttrs,
 							...(calcPlot && { size: calcChartFontSize(valueSize), precisePosition: true }),
-							...(extended && options && calcChartPrintAdvances(label, valueAttrs, options)),
-							...(columnScale &&
+							...(extendedDevice &&
+								options &&
+								calcChartDeviceLabel(label, valueAttrs, options, extendedDevice)),
+							...(valueDevice &&
 								options && {
-									...calcChartDeviceText(valueSize, Math.round(valueSize), columnScale),
-									length:
-										Math.round(
-											calcChartPrintAdvances(label, valueAttrs, options).length /
-												CSS_PX_PER_HUNDREDTH_MM,
-										) *
-										CSS_PX_PER_HUNDREDTH_MM *
-										columnScale.x,
-									pdfDeviceFontSize: columnDeviceFont,
+									...calcChartDeviceLabel(label, valueAttrs, options, valueDevice),
+									pdfDeviceFontSize: deviceValueFont,
 								}),
 						},
 					),

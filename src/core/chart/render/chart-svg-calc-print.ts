@@ -5,7 +5,7 @@ import { extentOf } from '../extent';
 import { generateMinorAxisTicks } from '../axis-ticks';
 import { niceScale, type AxisScale } from './chart-scale';
 import { chartPointsToPixels } from './chart-appearance';
-import { calcDrawingFontSize } from '../../drawingml/print-font-size';
+import { calcDrawingCoordinate, calcDrawingFontSize } from '../../drawingml/print-font-size';
 
 export { calcDrawingFontSize as calcChartFontSize };
 
@@ -134,6 +134,19 @@ export function calcChartDeviceText(
 		pdfDeviceFontSize: fontHeight,
 		pdfLayoutFontSize: layoutSize / CSS_PX_PER_HUNDREDTH_MM,
 		pdfWidthScale: scale.x / scale.y,
+	};
+}
+
+export function calcChartDeviceLabel(
+	label: string,
+	attrs: NonNullable<Parameters<typeof text>[3]>,
+	options: ChartSvgOptions,
+	scale: { x: number; y: number },
+) {
+	const size = attrs.size ?? 10;
+	return {
+		...calcChartDeviceText(size, Math.round(size), scale),
+		length: calcDrawingCoordinate(calcChartPrintAdvances(label, attrs, options).length) * scale.x,
 	};
 }
 

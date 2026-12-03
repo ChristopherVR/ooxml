@@ -100,8 +100,9 @@ describe('waterfall painting', () => {
 			measureText: (label) => label.length * 6,
 			measureLegendText: (label) => label.length * 5,
 		});
-		expect(svg).toMatch(/<text [^>]*textLength="30"[^>]*>Amount<\/text>/u);
-		expect(svg).toMatch(/<text [^>]*textLength="5"[^>]*>0<\/text>/u);
+		const legend = /<text x="([\d.]+)" [^>]*data-pdf-device-font-size="354"[^>]*>Amount<\/text>/u;
+		expect(Number(legend.exec(svg)?.[1])).toBeCloseTo(230.862, 3);
+		expect(svg).toMatch(/<text [^>]*textLength="4\.98"[^>]*>0<\/text>/u);
 	});
 
 	it('floats each bar from the running total and colours it by role', () => {
