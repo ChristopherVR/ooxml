@@ -8,7 +8,7 @@
  *  • `round1Rect`       — 1 rounded corner (top-right). adj1 = radius/ss.
  *  • `round2SameRect`   — 2 same-side rounded corners (top). adj1 + adj2.
  *  • `round2DiagRect`   — 2 diagonal rounded corners (TL + BR). adj1 + adj2.
- *  • `snipRoundRect`    — 1 rounded (TL) + 1 snipped (TR). adj1 + adj2.
+ *  • `snipRoundRect` has one rounded top-left corner and one snipped top-right corner.
  *  • `snip1Rect`        — 1 chamfered corner (TR). adj1.
  *  • `snip2SameRect`    — 2 same-side chamfered corners (top). adj1 + adj2.
  *  • `snip2DiagRect`    — 2 diagonal chamfered corners (TR + BL). adj1 + adj2.
@@ -137,7 +137,7 @@ const round2DiagRect: PresetShapeGeometryDefinition = {
 	],
 };
 
-// snipRoundRect — adj1 rounds the top-left corner and adj2 snips the top-right corner.
+// For snipRoundRect, adj1 rounds the top-left corner and adj2 snips the top-right corner.
 const snipRoundRect: PresetShapeGeometryDefinition = {
 	name: 'snipRoundRect',
 	avLst: { adj1: 16667, adj2: 16667 },

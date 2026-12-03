@@ -89,11 +89,13 @@ test('the last 200 commits on this repo produce no hard errors', (t) => {
 		return;
 	}
 
-	// First parent only: the viewer repositories were imported with their own history, which keeps
-	// the conventions of the repository it came from; each import is one conforming merge commit here.
-	const subjects = execFileSync('git', ['log', '--first-parent', '-200', '--format=%s'], {
-		encoding: 'utf8',
-	})
+	// First-parent history skips the imported viewers' conventions. Git-generated merge subjects
+	// have their own cases above, so check the commits that carry release types here.
+	const subjects = execFileSync(
+		'git',
+		['log', '--first-parent', '--no-merges', '-200', '--format=%s'],
+		{ encoding: 'utf8' },
+	)
 		.split('\n')
 		.filter(Boolean);
 

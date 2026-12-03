@@ -516,7 +516,6 @@ it('positions glyphs on the print grid after an authored line break', async () =
 
 it('prints Calc multiline cells after the ordinary cell text for the page', async () => {
 	const workbook = createWorkbook();
-	const sheet = workbook.sheets[0]!;
 	const edit = createEditSession(workbook);
 	edit.setCellValue(0, 0, 0, 'First line\nSecond line');
 	edit.setCellValue(0, 0, 1, 'Row one');

@@ -21,6 +21,8 @@ const stripped = (space: ChartSpace): unknown =>
 	JSON.parse(
 		JSON.stringify(space, (key, value) => {
 			if (key === 'sourceXml') return undefined;
+			// The recorded DOM model had no fields for DrawingML kerning or tracking.
+			if (key === 'kernPt' || key === 'spacingPt') return undefined;
 			// The frozen DOM-path hashes predate these authored outline fields. Keep their
 			// original comparison scope; DrawingML's real-fixture round trips separately
 			// verify the new fields and their preservation through chart edit/save.
