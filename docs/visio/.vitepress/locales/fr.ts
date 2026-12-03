@@ -30,7 +30,7 @@ export const fr = {
 				text: 'Guide',
 				link: '/fr/getting-started',
 				activeMatch:
-					'/fr/(getting-started|architecture|api|collaboration)|/(getting-started|architecture|bindings|api|theming|building-blocks|collaboration|demos|frameworks)',
+					'/fr/(getting-started|architecture|api|collaboration|onedrive)|/(getting-started|architecture|bindings|api|theming|building-blocks|collaboration|demos|frameworks|onedrive)',
 			},
 			{
 				text: 'OOXML Office',
@@ -55,6 +55,7 @@ export const fr = {
 				text: 'Référence',
 				items: [
 					{ text: 'API du visualiseur', link: '/fr/api' },
+					{ text: 'Intégration OneDrive', link: '/fr/onedrive' },
 					{ text: 'Thèmes', link: '/fr/theming' },
 				],
 			},
@@ -79,10 +80,10 @@ export const fr = {
 			{
 				text: 'État du projet',
 				items: [
-					{ text: 'Registre des capacités', link: '/parity' },
-					{ text: 'Registre de vérification', link: '/verification' },
-					{ text: 'Vérifications du corpus', link: '/corpus' },
-					{ text: 'Sources de l’apparence de la suite', link: '/suite-provenance' },
+					{ text: 'Registre des capacités', link: '/fr/parity' },
+					{ text: 'Registre de vérification (anglais)', link: '/verification' },
+					{ text: 'Vérifications du corpus (anglais)', link: '/corpus' },
+					{ text: 'Sources de l’apparence de la suite (anglais)', link: '/suite-provenance' },
 					{ text: 'Versions des paquets', link: '/fr/releasing' },
 				],
 			},

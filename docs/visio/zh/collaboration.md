@@ -58,7 +58,21 @@ viewer.collaboration = {
 
 同一页面上的协作者会在画布上看到彼此的指针（以此人的颜色显示其姓名的光标）和所选形状（以其颜色显示的虚线轮廓）。它们随图纸的缩放和平移而移动、缩放，并在此人离开、切换页面、将指针移出页面、清除选区或超时失效时消失。
 
-每个窗口发布 `{ page, x?, y?, selection? }`：页面 ID、以页面绘图单位（英寸）表示的指针位置，以及最多 64 个所选形状 ID。`sanitizeVisioPresence`（来自 `ooxml-core/visio/ui`）会校验每个传入的载荷。查看器会把它应用于自己打开的会话。**宿主自有的 `session` 应使用它创建**（并把 `VISIO_INITIAL_PRESENCE` 作为 `initialPresence`），否则其对等端不携带载荷，也就不会绘制光标和选区（不会出错）。
+每个窗口发布 `{ page, x?, y?, selection? }`：页面 ID、以页面绘图单位（英寸）表示的指针位置，以及最多 64 个所选形状 ID。`sanitizeVisioPresence`（来自 `ooxml-core/visio/ui`）会校验每个传入的载荷。查看器会把它应用于自己打开的会话。**宿主自有的 `session` 应使用它创建**（并把 `VISIO_INITIAL_PRESENCE` 作为 `initialPresence`），否则其对等端不携带载荷，也就不会绘制光标和选区（不会出错）：
+
+```ts
+import { createCollabSession } from 'ooxml-core/collab';
+import { sanitizeVisioPresence, VISIO_INITIAL_PRESENCE } from 'ooxml-core/visio/ui';
+
+const session = createCollabSession({
+	roomId: 'floor-plan',
+	provider,
+	user: { name: 'Ada' },
+	sanitizePayload: sanitizeVisioPresence,
+	initialPresence: VISIO_INITIAL_PRESENCE,
+});
+viewer.collaboration = { session };
+```
 
 限制：光标和选区只在双方都打开的页面上显示；选区轮廓依据形状已保存的外框，而不是其渲染后的几何形状。
 
@@ -75,7 +89,7 @@ viewer.collaboration = {
 };
 ```
 
-只有角色为 `owner` 的窗口才会写入，因此协作者不会争着保存。图纸在防抖时间内保持静止后（无论是本地还是远程更改之后）会触发该回调；若有待保存内容，所有者离开房间时还会再触发一次。对 `collaborator` 和 `viewer` 永不触发。从 `onWriteBack` 返回 Promise 可确认已存储：同一时间只有一次写入在进行，期间的更改合并为一次后续写入，设置了 `writeBackRetry`（`{ attempts, baseDelayMs?, maxDelayMs? }`）时被拒绝的写入会重试。`collaborationState.writeBack`（也出现在 `collaboration-change` 中）报告 `{ status: 'idle' | 'pending' | 'saving' | 'saved' | 'failed', lastSavedAt?, error? }`，仅所有者会报告。待保存内容会在离开房间、`pagehide` 以及页面隐藏时提交；页面关闭时异步写入仍可能丢失。需要在关闭后仍能完成的写入，请使用 `navigator.sendBeacon` 或 `fetch(..., { keepalive: true })`（约 64 KiB 上限）。
+只有角色为 `owner` 的窗口才会写入，因此协作者不会争着保存。图纸在防抖时间内保持静止后（无论是本地还是远程更改之后）会触发该回调；若有待保存内容，所有者离开房间时还会再触发一次。对 `collaborator` 和 `viewer` 永不触发。从 `onWriteBack` 返回 Promise 可确认已存储：同一时间只有一次写入在进行，期间的更改合并为一次后续写入，设置了 `writeBackRetry`（`{ attempts, baseDelayMs?, maxDelayMs? }`）时被拒绝的写入会重试。`collaborationState.writeBack`（也出现在 `collaboration-change` 中）报告 `{ status: 'idle' | 'pending' | 'saving' | 'saved' | 'failed', lastSavedAt?, error? }`，仅所有者会报告。待保存内容会在离开房间、`pagehide` 以及页面隐藏时提交；浏览器在页面卸载时不会等待异步工作，因此需要一次网络往返的写入在关闭时仍可能丢失。`write` 必须在关闭后仍能完成的宿主，应使用 `navigator.sendBeacon(url, bytes)` 或 `fetch(url, { method: 'PUT', body: bytes, keepalive: true })` 发送字节，浏览器会在页面消失后完成请求（keepalive 请求体上限约为 64 KiB，因此较大的文档仍可能无法送达）。
 
 ## 目前已有的功能 {#what-exists-today}
 
@@ -137,4 +151,4 @@ viewer.collaboration = {
 - 由其他版本的协作格式架构写入的房间会被拒绝：窗口会报告错误，并且既不读取也不写入该房间。请同时升级同一房间的所有窗口。
 - 撤销历史按窗口保存，从加入时开始，重新连接后不会保留。同时到达的远程更改会以一次重建应用，使图纸保持不变的更改则不应用任何内容。但当只有部分页面的内容发生了变化（且你在此期间没有编辑），则只重新读取这些页面，其余页面保留（样式、主题和母版在未变化时不会被重新读取，包中未变化的部分也不会被重新计算校验和）。页面列表、母版、样式、主题、文档设置或图片的变化、你采用的第一份图纸，以及你自己编辑之后的第一次远程更改，都会重新读取整个包，因此在这些情况下很大的图纸仍会被完整读取。
 
-相关证据记录在[功能清单](/parity)的“Collaboration and comments”下。
+相关证据记录在[功能清单](/zh/parity)的“Collaboration and comments”下。

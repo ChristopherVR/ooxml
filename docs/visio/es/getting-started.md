@@ -3,7 +3,7 @@
 Abra un diagrama en local, conozca los límites actuales e incruste el mismo visor en su aplicación.
 
 ::: warning Compatibilidad inicial del visor, no certificación de Visio
-Esta es una beta pública. No tome la apertura correcta de un archivo como prueba de que todas las formas, fórmulas o funciones del formato se representan con fidelidad. Consulte el [registro de capacidades](/parity).
+Esta es una beta pública. No tome la apertura correcta de un archivo como prueba de que todas las formas, fórmulas o funciones del formato se representan con fidelidad. Consulte el [registro de capacidades](/es/parity).
 :::
 
 ## Pruebe el área de pruebas local {#try-the-local-playground}
@@ -15,7 +15,7 @@ Esta es una beta pública. No tome la apertura correcta de un archivo como prueb
 
 No se sube ningún documento. Los controles admiten búsqueda, capas de visualización, edición experimental de texto sin formato, deshacer y rehacer acotados, exportación a SVG y descargas explícitas de copias VSDX. Las instantáneas de impresión son solo una preparación de la API. Archivo > Exportar puede crear un PDF de páginas como imagen, pero el PDF vectorial o con texto seleccionable, el dibujo general y la mayoría de las funciones del formato binario heredado `.vsd` quedan fuera de esta compilación.
 
-Las compilaciones del mismo área de pruebas para los demás frameworks figuran en [la página de demostraciones](/demos).
+Las compilaciones del mismo área de pruebas para los demás frameworks figuran en [la página de demostraciones](/es/demos).
 
 ## Instale un paquete de framework {#install-a-framework-package}
 
@@ -58,7 +58,7 @@ npm install visio-vanilla-viewer
 | Svelte 5  | `visio-svelte-viewer`  | `VisioViewer` por defecto |
 | Solid     | `visio-solid-viewer`   | `VisioViewer`             |
 
-Los seis adaptadores reenvían el mismo controlador, las mismas propiedades, los mismos eventos y el mismo manejador imperativo a través del visor compartido. Consulte las [guías de frameworks](/frameworks/react) y el [contrato de los enlaces](/bindings).
+Los seis adaptadores reenvían el mismo controlador, las mismas propiedades, los mismos eventos y el mismo manejador imperativo a través del visor compartido. Consulte las [guías de frameworks](/es/frameworks/react) y el [contrato de los enlaces](/es/bindings).
 
 ## Monte un visor {#mount-a-viewer}
 
@@ -117,7 +117,7 @@ Se incrustan el contenido de fondo compatible y las imágenes rasterizadas valid
 | Eventos       | `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
 | Ciclo de vida | `update`, `load`, `fit`, `exportSvg`, `createPrintSnapshot`, `replacePlainText`, `undo`, `redo`, `cancelEdit`, `exportVsdx`, `destroy`                                                 |
 
-`canEdit` es el permiso de edición (el visor es editable por defecto; `false` lo deja en solo lectura), `collaboration` comparte el dibujo abierto en una sala y `document-change` informa `kind` como `edit`, `undo`, `redo`, `remote` o `save`. Cuando el anfitrión ha guardado los bytes de `exportVsdx()`, `controller.markClean()` borra el indicador de cambios. Para componer su propia interfaz con las piezas del visor, consulte los [bloques de construcción](/building-blocks); para compartir un dibujo, consulte [Colaboración](/es/collaboration).
+`canEdit` es el permiso de edición (el visor es editable por defecto; `false` lo deja en solo lectura), `collaboration` comparte el dibujo abierto en una sala y `document-change` informa `kind` como `edit`, `undo`, `redo`, `remote` o `save`. Cuando el anfitrión ha guardado los bytes de `exportVsdx()`, `controller.markClean()` borra el indicador de cambios. Para componer su propia interfaz con las piezas del visor, consulte los [bloques de construcción](/es/building-blocks); para compartir un dibujo, consulte [Colaboración](/es/collaboration).
 
 Monte el visor cuando el anfitrión ya exista y llame a `destroy()` cuando la vista del framework se desmonte. Destruirlo varias veces es seguro. Las actualizaciones parciales dejan sin cambios las propiedades omitidas. La referencia completa es la [API del visor](/es/api).
 

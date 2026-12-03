@@ -48,7 +48,7 @@ export default defineConfig({
 				text: 'Guide',
 				link: '/getting-started',
 				activeMatch:
-					'/(getting-started|architecture|bindings|api|theming|building-blocks|collaboration|demos|frameworks)',
+					'/(getting-started|architecture|bindings|api|theming|building-blocks|collaboration|demos|frameworks|onedrive)',
 			},
 			{
 				text: 'OOXML Office',

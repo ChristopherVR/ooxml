@@ -1,6 +1,6 @@
 # 查看器 API {#viewer-api}
 
-每个查看器包背后的、与框架无关的 API。每个框架包（`visio-react-viewer`、`visio-vue-viewer`、`visio-angular-viewer`、`visio-svelte-viewer`、`visio-solid-viewer`、`visio-vanilla-viewer`）都转发相同的句柄方法和事件；各适配器原生的属性、事件和生命周期请参阅 `packages/bindings/README.md`。渲染和编辑均为测试版功能；[功能清单](/parity)列出了尚缺的部分。
+每个查看器包背后的、与框架无关的 API。每个框架包（`visio-react-viewer`、`visio-vue-viewer`、`visio-angular-viewer`、`visio-svelte-viewer`、`visio-solid-viewer`、`visio-vanilla-viewer`）都转发相同的句柄方法和事件；各适配器原生的属性、事件和生命周期请参阅 `packages/bindings/README.md`。渲染和编辑均为测试版功能；[功能清单](/zh/parity)列出了尚缺的部分。
 
 ## 挂载与加载 {#mount-and-load}
 
@@ -22,19 +22,36 @@ viewer.destroy(); // idempotent; later commands reject
 
 ## 属性与事件 {#properties-and-events}
 
-每个绑定都接受相同的属性并报告相同的事件（约定为 `ooxml-ui/visio` 中的 `ViewerProperties` 和 `ViewerEvents`；[绑定](/bindings)列出了各框架的原生形式）。
+每个绑定都接受相同的属性并报告相同的事件（约定为 `ooxml-ui/visio` 中的 `ViewerProperties` 和 `ViewerEvents`；[绑定](/zh/bindings)列出了各框架的原生形式）。
 
 | 接口 | 约定                                                                                                                                                                                   |
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 属性 | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`, `fonts`                 |
 | 事件 | `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
 
-- `canEdit`（布尔值）是编辑权限。完整查看器默认可编辑，`canEdit: false` 使其只读；[构建模块](/building-blocks)在宿主传入 `true` 之前是只读的。没有包字节的图纸（作为 `document` 传入的模型、旧版 `.vsd`）无论 `canEdit` 取何值都是只读的。
+- `canEdit`（布尔值）是编辑权限。完整查看器默认可编辑，`canEdit: false` 使其只读；[构建模块](/zh/building-blocks)在宿主传入 `true` 之前是只读的。没有包字节的图纸（作为 `document` 传入的模型、旧版 `.vsd`）无论 `canEdit` 取何值都是只读的。
 - `document-change` 携带 `{ document, dirty, kind }`。`kind` 对本窗口自己的更改为 `edit`、`undo` 或 `redo`，应用协作者的更改时为 `remote`，`markClean()` 之后为 `save`。
 - `markClean()`（位于 `viewer.controller` 和构建模块上）声明当前内容已保存。自行保存 `exportVsdx()` 结果的宿主在保存后调用它：`edit.dirty` 变为 `false`，触发一次 `kind` 为 `save` 的 `document-change`，之后的编辑和撤销步骤以该点为基准计算。对无法回存的图纸，它不执行任何操作。
 - 交互式缩放期间（Ctrl+滚轮、双指缩放、缩放滑块、+ 和 - 键），绘图以预览方式缩放；当输入暂停 300 毫秒、手势结束，或指针按下或滚动需要已渲染的页面时，才应用缩放。此时触发 `zoom-change`（新的缩放值），每个手势一次，值为手势结束时的缩放；在此之前，`zoom` 属性和控制器状态仍是手势开始时的缩放，最多比用户看到的滞后 300 毫秒。
 - `collaboration`（`VisioCollaborationOptions | null`）在设置期间于房间中共享已打开的图纸。共享开始或结束，以及状态、同步或参与者发生变化时，`collaboration-change` 会携带一个 `CollaborationState`。在元素上（句柄的 `viewer.element`），`collaborationState` 读取当前状态，`reconnectCollaboration()` 和 `stopCollaboration()` 对其起作用。参见[协作](/zh/collaboration)。
 - `fonts`（`HostFontsOption`）把宿主持有的字体文件交给查看器，用于使用设备上可能没有的授权字体的图纸：TrueType 字节 `{ family, data, bold?, italic? }`、宿主提供的 URL `{ family, src }`（`blob:`、`data:` 或 `http(s):`），或现成的 `FontFace`。它们会在已加载图纸的文本首次测量和绘制之前加入查看器所在的文档（较慢的 URL 最多让图纸等待 3 秒；作为 `document` 传入的模型会立即绘制），选项更改后页面会重新排版。“文件 > 打印”会在其打印框架中注册它们，“文件 > 导出 > PDF”会将字节条目（以及 `data:` 或 `blob:` URL 条目）作为子集嵌入。选项更改时以及查看器断开连接期间，这些字体会被移除；包含相同文件的新数组不会产生任何变化。除宿主指定的 URL 外不会下载任何内容，也不会存储任何内容。
+
+## 仅元素成员 {#element-only-members}
+
+这些 `<visio-viewer>` 成员不属于共享的绑定约定（参见[绑定](/zh/bindings)），请直接在元素上使用。
+
+| 成员                           | 类型                             | 说明                                                                                                                    |
+| ------------------------------ | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `googleFonts`                  | `GoogleFontsOption \| undefined` | 对未安装的图纸字体使用网络字体回退：`false`（关闭）、`{ baseUrl }`（CSS2 镜像），或不设置以沿用读者在信任中心的选择。   |
+| `pdfFonts`                     | `readonly PdfFontFile[]`         | 已弃用：请使用 `fonts`。“文件 > 导出 > PDF”会将这些 TrueType 文件作为子集嵌入（相同字体族和样式下，`fonts` 条目优先）。 |
+| `createFromTemplate(template)` | `Promise<void>`                  | 根据“文件 > 新建”中的模板（空白绘图、流程图、组织结构图）创建绘图。                                                     |
+| `openBackstage(page?)`         | `void`                           | 打开 Visio 的“文件”Backstage 视图并定位到某一页（默认为“信息”）。                                                       |
+| `closeBackstage()`             | `void`                           | 离开“文件”Backstage 视图并返回绘图。                                                                                    |
+| `startPresentation()`          | `void`                           | 在当前前景页上开始演示模式（F5）。                                                                                      |
+| `exitPresentation()`           | `void`                           | 退出演示模式；页面、缩放和选择保持不变。                                                                                |
+| `presenting`                   | `boolean`（只读）                | 演示模式开启期间为 true。                                                                                               |
+| `fileName`                     | `string`（只读）                 | 最近打开的本地文件的名称；对于字节、模型和已关闭的绘图则为空。                                                          |
+| `renderWarnings`               | `readonly string[]`（只读）      | 最近一次页面渲染报告的警告。                                                                                            |
 
 ## 选择形状 {#select-shapes}
 
@@ -124,6 +141,24 @@ const customization = {
 - `contextMenu.extraCommands`：宿主命令 `{ id, label, icon?, group?, when?, disabled?, onSelect }`，位于内置项之上（`top`，默认）或之下（`bottom`）。`onSelect` 在菜单关闭后运行，并收到一个 `VisioMenuContext`。标签按原样显示（请自行本地化）。
 
 `edit: false` 是独立的只读锁，与宿主的只读开关和协作角色 `viewer` 并存：彼此互不解除。能力是界面策略，而不是文档保护。Visio 暂不提供区域替换（选项对话框、窗格）。各产品汇总：[嵌入指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/embedding.md)。
+
+## 宿主自有存储与文件命令 {#host-owned-storage-and-file-commands}
+
+“新建”“打开”“保存”和“共享”（Backstage、快速访问工具栏和 Ctrl+N）会先触发可取消的 `file-command` 事件，载荷为 `{ command: 'new' | 'open' | 'save' | 'share' }`，约定与 Word 和 Excel 相同。对 DOM 事件调用 `preventDefault()`，或让绑定回调 `events['file-command']` 返回 `false`，即可自行处理该命令；此时查看器不执行任何操作。Angular 的 `(fileCommand)` 输出只报告命令，因此 Angular 宿主需通过 `events` 输入来取消。
+
+`storage`（元素的属性，也是每个绑定的 prop）接受来自 `ooxml-core/embedding` 的 `DocumentStorage`。设置后：
+
+- “保存”会把绘图交给 `storage.save(bytes, meta)`，而不是下载副本。`meta` 为 `{ fileName, mimeType: 'application/vnd.ms-visio.drawing', reason: 'save' }`，文件名为绘图自身的名称，扩展名为 `.vsdx`。解析完成后绘图被标记为已保存；若解析结果带有 `{ fileName }`，则该名称成为绘图的名称。拒绝会作为 `document-error` 报告，绘图保持未保存状态并保留其 AutoRecover 副本。同一时间只运行一次保存（保存进行期间再次保存会被忽略），宿主保存期间所做的编辑会使绘图保持未保存状态并保留其 AutoRecover 副本。
+- 被某项能力移除的命令（`save: false`、`open: false`）不会触发 `file-command`，也永远不会到达 `storage`。
+- 当 storage 提供 `open()` 时，“打开”会调用 `storage.open()`，而不是文件选择器。
+- 当 storage 同时提供 `readRecovery`、`writeRecovery` 和 `clearRecovery` 时，AutoRecover 通过它们（以文件名为键）保存副本，而不是使用查看器的 IndexedDB 数据库。打开同名绘图时会提示恢复副本，保存后则清除。
+
+```tsx
+<VisioViewer
+	storage={{ save: (bytes, { fileName }) => myDrive.put(fileName, bytes) }}
+	events={{ 'file-command': ({ command }) => command !== 'new' }}
+/>
+```
 
 ## 等待内联文本提交 {#awaited-text-commit}
 
@@ -297,6 +332,6 @@ await handle.applyEdits([
 
 坐标是以绘图英寸为单位的旋转销钉位置，原点位于左下角，向上为正。除非命令包含 `anchor: { x, y }`，否则调整大小会固定销钉。每个锚点坐标为 `0`、`0.5` 或 `1`，用于标识形状规范化的、向上的本地宽/高边界中的固定点。例如，`{ x: 0, y: 0 }` 会固定其本地左下角。锚定的调整大小对本地销钉、受影响的缓存以及固定的旋转/翻转值有独立的源证明。ID 是显式指定的。现有的、获准的本地顶层 2D 形状可以被编辑，包括来自其他生成器的形状。核心会对受影响的、受支持的数值 ShapeSheet 依赖项求值，并保留未被触及的 ZIP 负载。查看器绝不自行修改 XML。
 
-这是一个狭窄的、已获准的子集。母版/组/外来形状、连接线/粘合、不安全的保护/重定向、不受支持的受影响公式、有歧义的包依赖项以及被引用的删除都会失败并显示可见的错误。相对线条几何会缩放；绝对线条几何需要受支持的尺寸依赖。命令约定、数值限制、排除原因及后续扩展见核心的 [`src/core/visio/README.md`](https://github.com/ChristopherVR/ooxml/blob/main/src/core/visio/README.md)。[功能清单](/parity)记录了当前获准的集合，现在它还包括带有显式本地销钉的、有上限的基本母版实例移动。
+这是一个狭窄的、已获准的子集。母版/组/外来形状、连接线/粘合、不安全的保护/重定向、不受支持的受影响公式、有歧义的包依赖项以及被引用的删除都会失败并显示可见的错误。相对线条几何会缩放；绝对线条几何需要受支持的尺寸依赖。命令约定、数值限制、排除原因及后续扩展见核心的 [`src/core/visio/README.md`](https://github.com/ChristopherVR/ooxml/blob/main/src/core/visio/README.md)。[功能清单](/zh/parity)记录了当前获准的集合，现在它还包括带有显式本地销钉的、有上限的基本母版实例移动。
 
 生成的/导入的简单形状测试以及本地 Chrome 工作流均已通过。目前已接受的 19 个公开语料库图表获准的几何编辑数为零，因为尚无法证明非页面依赖范围是相互独立的。其中十三个还缺少符合条件的本地形状。该语料库的实际编辑覆盖仍受阻；后续工作是建立限定范围的包/母版/主题依赖图和母版实例编辑，然后是粘合端点的路由。此后，针对[验证记录](/verification)中特定格式设置和排列的捕获，已验证了原生重新打开；通用保真度仍未得到验证。

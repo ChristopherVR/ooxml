@@ -551,7 +551,7 @@ share history, selection retention and VSDX download/reopen with other edits.
 Stable scope: `duplicate-shapes` of ordinary local 2D leaves, master instances, lines and
 connectors, and a shape that connectors are glued to. A single-root connector master keeps
 its geometry and its sub-shapes. Copies that cross a Dynamic connector get the page's line
-jumps. The perpendicular crossing is recorded in `native-connector-copy-drop.json`. Parallel
+jumps. The perpendicular crossing is recorded in `src/core/visio/__fixtures__/native-connector-copy-drop.json`. Parallel
 and coincident runs can still differ from Visio's layout. The command applies the supplied
 offset, including for a lone glued Dynamic connector. Locally drawn groups, drawn shapes
 on layers, foreign content and a connector selected with its glue target remain outside

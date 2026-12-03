@@ -3,7 +3,7 @@
 Ouvrez un diagramme en local, comprenez les limites actuelles et intégrez le même visualiseur dans votre application.
 
 ::: warning Prise en charge initiale du visualiseur, pas une certification Visio
-Il s'agit d'une version bêta publique. Ne considérez pas l'ouverture réussie d'un fichier comme la preuve que chaque forme, formule ou fonctionnalité du format est représentée fidèlement. Consultez le [registre des capacités](/parity).
+Il s'agit d'une version bêta publique. Ne considérez pas l'ouverture réussie d'un fichier comme la preuve que chaque forme, formule ou fonctionnalité du format est représentée fidèlement. Consultez le [registre des capacités](/fr/parity).
 :::
 
 ## Essayer le terrain de jeu local {#try-the-local-playground}
@@ -15,7 +15,7 @@ Il s'agit d'une version bêta publique. Ne considérez pas l'ouverture réussie 
 
 Aucun document n'est envoyé. Les commandes permettent la recherche, l'affichage des calques, l'édition expérimentale de texte brut, l'annulation/rétablissement bornés, l'export SVG et le téléchargement explicite de copies VSDX. Les instantanés d'impression ne sont qu'une préparation disponible par l'API. Fichier > Exporter peut créer un PDF de pages-images, mais le PDF vectoriel ou à texte sélectionnable, le dessin général et la plupart des fonctionnalités des anciens fichiers binaires `.vsd` ne font pas partie de cette version.
 
-Les autres versions du même terrain de jeu pour chaque framework sont répertoriées sur [la page des démos](/demos).
+Les autres versions du même terrain de jeu pour chaque framework sont répertoriées sur [la page des démos](/fr/demos).
 
 ## Installer un paquet pour votre framework {#install-a-framework-package}
 
@@ -58,7 +58,7 @@ npm install visio-vanilla-viewer
 | Svelte 5  | `visio-svelte-viewer`  | `VisioViewer` par défaut |
 | Solid     | `visio-solid-viewer`   | `VisioViewer`            |
 
-Les six adaptateurs transmettent le même contrôleur, les mêmes propriétés, les mêmes événements et le même handle impératif via le visualiseur partagé. Consultez les [guides par framework](/frameworks/react) et le [contrat des liaisons](/bindings).
+Les six adaptateurs transmettent le même contrôleur, les mêmes propriétés, les mêmes événements et le même handle impératif via le visualiseur partagé. Consultez les [guides par framework](/fr/frameworks/react) et le [contrat des liaisons](/fr/bindings).
 
 ## Monter un visualiseur {#mount-a-viewer}
 
@@ -117,7 +117,7 @@ Le contenu d'arrière-plan pris en charge et les images raster validées sont in
 | Événements   | `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
 | Cycle de vie | `update`, `load`, `fit`, `exportSvg`, `createPrintSnapshot`, `replacePlainText`, `undo`, `redo`, `cancelEdit`, `exportVsdx`, `destroy`                                                 |
 
-`canEdit` est l'autorisation de modification (le visualiseur est modifiable par défaut ; `false` le met en lecture seule), `collaboration` partage le dessin ouvert dans une salle, et `document-change` indique `kind` : `edit`, `undo`, `redo`, `remote` ou `save`. Une fois les octets de `exportVsdx()` enregistrés par l'hôte, `controller.markClean()` efface l'indicateur de modification. Pour composer votre propre interface à partir des éléments du visualiseur, voir les [blocs de construction](/building-blocks) ; pour partager un dessin, voir [Collaboration](/fr/collaboration).
+`canEdit` est l'autorisation de modification (le visualiseur est modifiable par défaut ; `false` le met en lecture seule), `collaboration` partage le dessin ouvert dans une salle, et `document-change` indique `kind` : `edit`, `undo`, `redo`, `remote` ou `save`. Une fois les octets de `exportVsdx()` enregistrés par l'hôte, `controller.markClean()` efface l'indicateur de modification. Pour composer votre propre interface à partir des éléments du visualiseur, voir les [blocs de construction](/fr/building-blocks) ; pour partager un dessin, voir [Collaboration](/fr/collaboration).
 
 Montez le visualiseur une fois l'hôte disponible et appelez `destroy()` lorsque la vue du framework est démontée. Détruire plusieurs fois est sans danger. Les mises à jour partielles laissent inchangées les propriétés omises. La référence complète est l'[API du visualiseur](/fr/api).
 

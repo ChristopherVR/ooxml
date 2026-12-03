@@ -58,7 +58,21 @@ Der Viewer reicht diese Optionen unverändert an `openCollaborationSession` weit
 
 Mitwirkende auf derselben Seite sehen gegenseitig ihren Zeiger (ein Cursor mit dem Namen in der Farbe der Person) und ihre ausgewählten Formen (eine gestrichelte Kontur in dieser Farbe) über der Zeichenfläche. Sie bewegen und skalieren sich mit Zoom und Verschiebung der Zeichnung und verschwinden, wenn die Person den Raum verlässt, die Seite wechselt, den Zeiger von der Seite nimmt, die Auswahl aufhebt oder veraltet ist.
 
-Jedes Fenster veröffentlicht `{ page, x?, y?, selection? }`: die Seiten-ID, den Zeiger in Zeichnungseinheiten der Seite (Zoll) und bis zu 64 ausgewählte Form-IDs. `sanitizeVisioPresence` (aus `ooxml-core/visio/ui`) prüft jede eingehende Nutzlast. Der Viewer wendet es auf Sitzungen an, die er selbst öffnet. **Eine `session` des Hosts sollte damit erstellt werden** (zusammen mit `VISIO_INITIAL_PRESENCE` als `initialPresence`), sonst tragen ihre Peers keine Nutzlast und es werden weder Cursor noch Auswahlen gezeichnet (nichts geht kaputt).
+Jedes Fenster veröffentlicht `{ page, x?, y?, selection? }`: die Seiten-ID, den Zeiger in Zeichnungseinheiten der Seite (Zoll) und bis zu 64 ausgewählte Form-IDs. `sanitizeVisioPresence` (aus `ooxml-core/visio/ui`) prüft jede eingehende Nutzlast. Der Viewer wendet es auf Sitzungen an, die er selbst öffnet. **Eine `session` des Hosts sollte damit erstellt werden** (zusammen mit `VISIO_INITIAL_PRESENCE` als `initialPresence`), sonst tragen ihre Peers keine Nutzlast und es werden weder Cursor noch Auswahlen gezeichnet (nichts geht kaputt).:
+
+```ts
+import { createCollabSession } from 'ooxml-core/collab';
+import { sanitizeVisioPresence, VISIO_INITIAL_PRESENCE } from 'ooxml-core/visio/ui';
+
+const session = createCollabSession({
+	roomId: 'floor-plan',
+	provider,
+	user: { name: 'Ada' },
+	sanitizePayload: sanitizeVisioPresence,
+	initialPresence: VISIO_INITIAL_PRESENCE,
+});
+viewer.collaboration = { session };
+```
 
 Grenzen: Cursor und Auswahl werden nur für die Seite angezeigt, die beide geöffnet haben; Auswahlkonturen folgen dem gespeicherten Rahmen der Form, nicht ihrer gerenderten Geometrie.
 
@@ -75,7 +89,7 @@ viewer.collaboration = {
 };
 ```
 
-Nur das Fenster mit der Rolle `owner` schreibt, sodass Mitwirkende nicht um das Speichern konkurrieren. Der Callback wird ausgelöst, nachdem die Zeichnung für die Entprellzeit ruhig war (nach lokalen und entfernten Änderungen), und einmal beim Verlassen des Raums, falls ein Speichern aussteht. Für `collaborator` und `viewer` wird er nie ausgelöst. Geben Sie aus `onWriteBack` ein Promise zurück, um das Speichern zu bestätigen: Es läuft jeweils ein Schreibvorgang, Änderungen währenddessen werden zu einem Folgeschreibvorgang, und eine Ablehnung wird wiederholt, wenn Sie `writeBackRetry` setzen (`{ attempts, baseDelayMs?, maxDelayMs? }`). `collaborationState.writeBack` (auch in `collaboration-change`) meldet `{ status: 'idle' | 'pending' | 'saving' | 'saved' | 'failed', lastSavedAt?, error? }`; nur der Besitzer meldet es. Ein ausstehendes Speichern wird beim Verlassen des Raums, bei `pagehide` und beim Ausblenden der Seite abgeschlossen; ein asynchroner Schreibvorgang kann beim Schließen der Seite dennoch verloren gehen. Für Schreibvorgänge, die ein Schließen überstehen müssen, verwenden Sie `navigator.sendBeacon` oder `fetch(..., { keepalive: true })` (ca. 64 KiB Grenze).
+Nur das Fenster mit der Rolle `owner` schreibt, sodass Mitwirkende nicht um das Speichern konkurrieren. Der Callback wird ausgelöst, nachdem die Zeichnung für die Entprellzeit ruhig war (nach lokalen und entfernten Änderungen), und einmal beim Verlassen des Raums, falls ein Speichern aussteht. Für `collaborator` und `viewer` wird er nie ausgelöst. Geben Sie aus `onWriteBack` ein Promise zurück, um das Speichern zu bestätigen: Es läuft jeweils ein Schreibvorgang, Änderungen währenddessen werden zu einem Folgeschreibvorgang, und eine Ablehnung wird wiederholt, wenn Sie `writeBackRetry` setzen (`{ attempts, baseDelayMs?, maxDelayMs? }`). `collaborationState.writeBack` (auch in `collaboration-change`) meldet `{ status: 'idle' | 'pending' | 'saving' | 'saved' | 'failed', lastSavedAt?, error? }`; nur der Besitzer meldet es. Ein ausstehendes Speichern wird beim Verlassen des Raums, bei `pagehide` und beim Ausblenden der Seite abgeschlossen. Browser warten beim Entladen einer Seite nicht auf asynchrone Arbeit, daher kann ein Schreibvorgang, der einen Netzwerkaufruf braucht, beim Schließen dennoch verloren gehen. Ein Host, dessen `write` ein Schließen überstehen muss, sollte die Bytes mit `navigator.sendBeacon(url, bytes)` oder `fetch(url, { method: 'PUT', body: bytes, keepalive: true })` senden, was der Browser auch nach dem Verschwinden der Seite abschließt (Keepalive-Nutzdaten sind auf etwa 64 KiB begrenzt, daher kann ein großes Dokument trotzdem verloren gehen).
 
 ## Was es heute gibt {#what-exists-today}
 
@@ -137,4 +151,4 @@ Ohne Server nutzt die Sitzung einen `BroadcastChannel`. Er verbindet Fenster, Ta
 - Ein Raum, der von einer anderen Schemaversion des Collab-Formats geschrieben wurde, wird abgelehnt: Das Fenster meldet einen Fehler und liest oder schreibt nicht. Aktualisieren Sie alle Fenster eines Raums gemeinsam.
 - Der Verlauf gilt pro Fenster, beginnt beim Beitritt und bleibt über einen Neuverbindungsvorgang hinweg nicht erhalten. Remote-Änderungen, die zusammen ankommen, werden mit einer Neuberechnung angewendet, und eine Änderung, die die Zeichnung unverändert lässt, wendet nichts an. Haben sich aber nur die Inhalte einiger Seiten geändert (und Sie haben in der Zwischenzeit nichts bearbeitet), werden nur diese Seiten erneut gelesen und die übrigen beibehalten (Formate, Designs und Master werden, solange sie unverändert sind, nicht erneut gelesen, und unveränderte Teile des Pakets werden nicht erneut geprüft). Eine Änderung der Seitenliste, der Master, Formate, Designs, Dokumenteinstellungen oder Bilder, die erste übernommene Zeichnung und die erste Remote-Änderung nach einer eigenen Bearbeitung lesen das gesamte Paket erneut; eine sehr große Zeichnung wird in diesen Fällen also weiterhin vollständig gelesen.
 
-Die Nachweise sind im [Funktionsverzeichnis](/parity) unter „Collaboration and comments“ festgehalten.
+Die Nachweise sind im [Funktionsverzeichnis](/de/parity) unter „Collaboration and comments“ festgehalten.

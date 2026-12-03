@@ -5,7 +5,7 @@ La API independiente del framework que hay detrás de cada paquete de visor. Cad
 `visio-svelte-viewer`, `visio-solid-viewer`, `visio-vanilla-viewer`) reenvía
 los mismos métodos y eventos del manejador; consulte `packages/bindings/README.md` para ver las
 propiedades, eventos y ciclo de vida nativos de cada adaptador. El renderizado y la edición son
-funciones en beta; el [registro de capacidades](/parity) indica lo que falta.
+funciones en beta; el [registro de capacidades](/es/parity) indica lo que falta.
 
 ## Montar y cargar {#mount-and-load}
 
@@ -30,14 +30,14 @@ al mismo estado y a los mismos eventos. `renderPage` es el puerto del renderizad
 
 ## Propiedades y eventos {#properties-and-events}
 
-Todos los bindings aceptan las mismas propiedades y notifican los mismos eventos (el contrato son `ViewerProperties` y `ViewerEvents` en `ooxml-ui/visio`; [bindings](/bindings) lista las formas nativas).
+Todos los bindings aceptan las mismas propiedades y notifican los mismos eventos (el contrato son `ViewerProperties` y `ViewerEvents` en `ooxml-ui/visio`; [bindings](/es/bindings) lista las formas nativas).
 
 | Superficie  | Contrato                                                                                                                                                                               |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Propiedades | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`, `fonts`                 |
 | Eventos     | `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
 
-- `canEdit` (booleano) es el permiso de edición. El visor completo es editable por defecto y `canEdit: false` lo deja en solo lectura; los [bloques de construcción](/building-blocks) son de solo lectura hasta que el anfitrión pase `true`. Un dibujo sin bytes de paquete (un modelo pasado como `document`, un `.vsd` heredado) es de solo lectura sea cual sea `canEdit`.
+- `canEdit` (booleano) es el permiso de edición. El visor completo es editable por defecto y `canEdit: false` lo deja en solo lectura; los [bloques de construcción](/es/building-blocks) son de solo lectura hasta que el anfitrión pase `true`. Un dibujo sin bytes de paquete (un modelo pasado como `document`, un `.vsd` heredado) es de solo lectura sea cual sea `canEdit`.
 - `document-change` entrega `{ document, dirty, kind }`. `kind` es `edit`, `undo` o `redo` para los cambios de esta ventana, `remote` cuando se aplicó el cambio de un colaborador y `save` tras `markClean()`.
 - `markClean()` (en `viewer.controller` y en los bloques de construcción) declara guardado el contenido actual. Un anfitrión que guarda `exportVsdx()` por su cuenta lo llama después: `edit.dirty` pasa a `false`, se emite un `document-change` de tipo `save`, y las ediciones y pasos de deshacer posteriores se miden desde ese punto. No hace nada con un dibujo que no se puede guardar de vuelta.
 - Durante un zoom interactivo (Ctrl+rueda, pellizcar, el control deslizante de zoom, las teclas + y -) el dibujo se escala como vista previa, y el zoom se aplica cuando la entrada se detiene 300 ms, termina el gesto o una pulsación del puntero o un desplazamiento necesita la página representada. Entonces se emite `zoom-change` (el nuevo zoom), una vez por gesto, con el zoom en que terminó; hasta entonces la propiedad `zoom` y el estado del controlador conservan el zoom con que empezó el gesto, hasta 300 ms por detrás de lo que ve el usuario.
@@ -46,7 +46,7 @@ Todos los bindings aceptan las mismas propiedades y notifican los mismos eventos
 
 ## Miembros solo del elemento {#element-only-members}
 
-Estos miembros de `<visio-viewer>` no forman parte del contrato de enlace compartido (véase [bindings](/bindings)); úselos en el elemento.
+Estos miembros de `<visio-viewer>` no forman parte del contrato de enlace compartido (véase [bindings](/es/bindings)); úselos en el elemento.
 
 | Miembro                        | Tipo                               | Descripción                                                                                                                                                                                           |
 | ------------------------------ | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -239,6 +239,24 @@ const customization = {
 - `contextMenu.extraCommands`: comandos del host `{ id, label, icon?, group?, when?, disabled?, onSelect }` encima (`top`, predeterminado) o debajo (`bottom`) de las entradas integradas. `onSelect` se ejecuta tras cerrarse el menú con un `VisioMenuContext`. Las etiquetas se muestran tal cual (localícelas usted mismo).
 
 `edit: false` es un bloqueo de solo lectura propio, junto al interruptor de solo lectura del host y un rol de colaboración `viewer`: ninguno anula a otro. Las capacidades son una política de interfaz, no protección del documento. El reemplazo de regiones (cuadro de opciones, paneles) aún no se ofrece para Visio. Todos los productos juntos: [guía de integración](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/embedding.md).
+
+## Almacenamiento gestionado por el anfitrión y comandos de archivo {#host-owned-storage-and-file-commands}
+
+Nuevo, Abrir, Guardar y Compartir (la vista Backstage, la barra de herramientas de acceso rápido y Ctrl+N) lanzan primero el evento cancelable `file-command` con `{ command: 'new' | 'open' | 'save' | 'share' }`, el mismo contrato que en Word y Excel. Llame a `preventDefault()` en el evento del DOM, o devuelva `false` desde el callback `events['file-command']` del adaptador, para gestionar el comando usted mismo; el visor entonces no hace nada. La salida `(fileCommand)` de Angular solo informa del comando, así que un anfitrión Angular lo cancela mediante la entrada `events`.
+
+`storage` (propiedad del elemento y prop de cada adaptador) recibe un `DocumentStorage` de `ooxml-core/embedding`. Cuando está definido:
+
+- Guardar entrega el dibujo a `storage.save(bytes, meta)` en lugar de descargar una copia. `meta` es `{ fileName, mimeType: 'application/vnd.ms-visio.drawing', reason: 'save' }`, y el nombre es el propio del dibujo como `.vsdx`. Cuando se resuelve, el dibujo se marca como guardado; un `{ fileName }` con el que se resuelva pasa a ser el nombre del dibujo. Un rechazo se informa como `document-error` y el dibujo sigue modificado, con su copia de AutoRecuperación. Solo se ejecuta un guardado a la vez (un Guardar mientras hay uno pendiente se ignora), y una edición hecha mientras se ejecuta el guardado del anfitrión mantiene el dibujo modificado y su copia de AutoRecuperación.
+- Un comando que una capacidad eliminó (`save: false`, `open: false`) no lanza `file-command` ni llega nunca a `storage`.
+- Abrir llama a `storage.open()` cuando el almacenamiento lo tiene, en lugar del selector de archivos.
+- AutoRecuperación guarda sus copias mediante `readRecovery`, `writeRecovery` y `clearRecovery` (con el nombre de archivo como clave) en lugar de la base de datos IndexedDB del visor, cuando el almacenamiento ofrece los tres. Se ofrece una copia al abrir un dibujo con ese nombre y se borra al guardarlo.
+
+```tsx
+<VisioViewer
+	storage={{ save: (bytes, { fileName }) => myDrive.put(fileName, bytes) }}
+	events={{ 'file-command': ({ command }) => command !== 'new' }}
+/>
+```
 
 ## Esperar la confirmación del texto en línea {#awaited-text-commit}
 
@@ -611,7 +629,7 @@ error visible. La geometría de línea relativa se escala; la geometría de lín
 dependencia de dimensión admitida. Consulte el
 [`src/core/visio/README.md`](https://github.com/ChristopherVR/ooxml/blob/main/src/core/visio/README.md) del núcleo
 para ver el contrato de los comandos, los límites numéricos, los motivos de exclusión y las próximas ampliaciones.
-El [registro de capacidades](/parity) recoge el conjunto admitido actual, que ahora
+El [registro de capacidades](/es/parity) recoge el conjunto admitido actual, que ahora
 incluye también los movimientos acotados de instancias primitivas de plantillas maestras con pines locales explícitos.
 
 Las pruebas de formas sencillas generadas o importadas y un flujo de trabajo local en Chrome pasan. Los 19

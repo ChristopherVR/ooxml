@@ -3,7 +3,7 @@
 Öffnen Sie ein Diagramm lokal, verstehen Sie die aktuellen Grenzen und binden Sie denselben Viewer in Ihre Anwendung ein.
 
 ::: warning Erste Viewer-Unterstützung, keine Visio-Zertifizierung
-Dies ist eine öffentliche Beta. Werten Sie ein erfolgreich geöffnetes Dokument nicht als Beleg dafür, dass jede Form, jede Formel oder jedes Formatmerkmal originalgetreu dargestellt wird. Siehe das [Funktionsverzeichnis](/parity).
+Dies ist eine öffentliche Beta. Werten Sie ein erfolgreich geöffnetes Dokument nicht als Beleg dafür, dass jede Form, jede Formel oder jedes Formatmerkmal originalgetreu dargestellt wird. Siehe das [Funktionsverzeichnis](/de/parity).
 :::
 
 ## Das lokale Playground ausprobieren {#try-the-local-playground}
@@ -15,7 +15,7 @@ Dies ist eine öffentliche Beta. Werten Sie ein erfolgreich geöffnetes Dokument
 
 Es wird kein Dokument hochgeladen. Die Steuerelemente unterstützen Suche, Anzeigeebenen, experimentelle Nur-Text-Bearbeitung, begrenztes Rückgängig/Wiederholen, SVG-Export und ausdrückliche Downloads von VSDX-Kopien. Druck-Snapshots sind nur eine API-Vorbereitung. Datei > Exportieren kann ein PDF aus Bildseiten erzeugen, aber vektorbasiertes oder textauswählbares PDF, allgemeines Zeichnen und die meisten Funktionen des älteren binären `.vsd`-Formats liegen außerhalb dieses Builds.
 
-Die Builds desselben Playgrounds für die anderen Frameworks sind auf [der Seite der Demos](/demos) aufgeführt.
+Die Builds desselben Playgrounds für die anderen Frameworks sind auf [der Seite der Demos](/de/demos) aufgeführt.
 
 ## Ein Framework-Paket installieren {#install-a-framework-package}
 
@@ -58,7 +58,7 @@ npm install visio-vanilla-viewer
 | Svelte 5  | `visio-svelte-viewer`  | default `VisioViewer`  |
 | Solid     | `visio-solid-viewer`   | `VisioViewer`          |
 
-Alle sechs Adapter reichen denselben Controller, dieselben Eigenschaften, Ereignisse und dasselbe imperative Handle über den gemeinsamen Viewer weiter. Siehe die [Framework-Anleitungen](/frameworks/react) und den [Binding-Vertrag](/bindings).
+Alle sechs Adapter reichen denselben Controller, dieselben Eigenschaften, Ereignisse und dasselbe imperative Handle über den gemeinsamen Viewer weiter. Siehe die [Framework-Anleitungen](/de/frameworks/react) und den [Binding-Vertrag](/de/bindings).
 
 ## Einen Viewer einhängen {#mount-a-viewer}
 
@@ -117,7 +117,7 @@ Unterstützte Hintergrundinhalte und validierte Rasterbilder werden eingebettet.
 | Ereignisse    | `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
 | Lebenszyklus  | `update`, `load`, `fit`, `exportSvg`, `createPrintSnapshot`, `replacePlainText`, `undo`, `redo`, `cancelEdit`, `exportVsdx`, `destroy`                                                 |
 
-`canEdit` ist die Bearbeitungsberechtigung (der Viewer ist standardmäßig bearbeitbar; `false` macht ihn schreibgeschützt), `collaboration` teilt die geöffnete Zeichnung in einem Raum, und `document-change` meldet `kind` als `edit`, `undo`, `redo`, `remote` oder `save`. Nachdem der Host die Bytes aus `exportVsdx()` gespeichert hat, löscht `controller.markClean()` das Änderungskennzeichen. Eigene Oberflächen aus den Teilen des Viewers bauen Sie mit den [Bausteinen](/building-blocks); zum Teilen einer Zeichnung siehe [Zusammenarbeit](/de/collaboration).
+`canEdit` ist die Bearbeitungsberechtigung (der Viewer ist standardmäßig bearbeitbar; `false` macht ihn schreibgeschützt), `collaboration` teilt die geöffnete Zeichnung in einem Raum, und `document-change` meldet `kind` als `edit`, `undo`, `redo`, `remote` oder `save`. Nachdem der Host die Bytes aus `exportVsdx()` gespeichert hat, löscht `controller.markClean()` das Änderungskennzeichen. Eigene Oberflächen aus den Teilen des Viewers bauen Sie mit den [Bausteinen](/de/building-blocks); zum Teilen einer Zeichnung siehe [Zusammenarbeit](/de/collaboration).
 
 Hängen Sie den Viewer ein, nachdem der Host existiert, und rufen Sie `destroy()` auf, wenn die Framework-Ansicht ausgehängt wird. Mehrfaches Zerstören ist unbedenklich. Teilaktualisierungen lassen ausgelassene Eigenschaften unverändert. Die vollständige Referenz ist die [Viewer-API](/de/api).
 

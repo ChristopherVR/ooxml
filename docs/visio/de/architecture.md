@@ -37,4 +37,4 @@ VitePress-Dokumentationsseite (`docs/`): Startseite, Leitfaden, Funktionsverzeic
 
 ## Veröffentlichung {#publication}
 
-Acht npm-Pakete stellen die headless Visio-API, den gemeinsamen Viewer mit sechs nativen Framework-Adaptern und die MCP-Werkzeuge bereit. Sie hängen von `ooxml-core` und `ooxml-ui` ab, die in diesem Repository liegen und mit ihnen zusammen veröffentlicht werden (siehe [Versionen](/releasing)). Der Pages-Build des Repositorys stellt die Dokumentation und die Demos unter `/ooxml/visio/` bereit.
+Acht npm-Pakete stellen die headless Visio-API, den gemeinsamen Viewer mit sechs nativen Framework-Adaptern und die MCP-Werkzeuge bereit. Sie hängen von `ooxml-core` und `ooxml-ui` ab, die in diesem Repository liegen und mit ihnen zusammen veröffentlicht werden (siehe [Versionen](/de/releasing)). Der Pages-Build des Repositorys stellt die Dokumentation und die Demos unter `/ooxml/visio/` bereit.

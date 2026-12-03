@@ -37,4 +37,4 @@ Site de documentation VitePress (`docs/`) : accueil, guide, registre des capacit
 
 ## Publication {#publication}
 
-Huit paquets npm exposent l'API Visio sans interface, le visualiseur partagé avec six adaptateurs de frameworks natifs et les outils MCP. Ils dépendent de `ooxml-core` et `ooxml-ui`, qui se trouvent dans ce dépôt et sont publiés avec eux (voir [Versions](/releasing)). La construction Pages du dépôt déploie la documentation et les démos sous `/ooxml/visio/`.
+Huit paquets npm exposent l'API Visio sans interface, le visualiseur partagé avec six adaptateurs de frameworks natifs et les outils MCP. Ils dépendent de `ooxml-core` et `ooxml-ui`, qui se trouvent dans ce dépôt et sont publiés avec eux (voir [Versions](/fr/releasing)). La construction Pages du dépôt déploie la documentation et les démos sous `/ooxml/visio/`.

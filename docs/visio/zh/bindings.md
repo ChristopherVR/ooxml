@@ -22,6 +22,7 @@
 所有适配器都接受相同的属性：
 
 - `document`：`VisioDocument` 或用于清除的 `null`
+- `limits`：`Partial<VisioPackageLimits>`，适用于之后打开的绘图。例如，`{ maxInputBytes: 64 * 1024 * 1024 }` 会把压缩输入的上限从 32 MiB 提高到 64 MiB。省略的字段保留解析器默认值。编辑和渲染仍有各自独立的限制。直接使用元素时，请设置 `<visio-viewer>.limits`。
 - `pageIndex`：从零开始的页面索引
 - `zoom`：缩放比例，其中 `1` 表示 100%
 - `showToolbar`：工具栏的可见性
@@ -30,14 +31,14 @@
 - `locale`：界面语言，例如 `fr` 或 `zh-CN`。省略时依次使用“文件 > 选项”中选择的语言、`lang`、页面语言和浏览器语言
 - `ribbonAddIns`：宿主在“帮助”之后添加的选项卡（参见[功能区加载项选项卡](/zh/api#ribbon-add-in-tabs)）
 - `collaboration`：设置期间在房间中共享已打开的图纸，设为 `null` 则停止共享（参见[协作](/zh/collaboration)）
-- `storage` 和 `customization`：宿主自有的保存和打开，以及共享的自定义对象（参见[自定义](/zh/api#customization)和[宿主自有存储](/api#host-owned-storage-and-file-commands)）
+- `storage` 和 `customization`：宿主自有的保存和打开，以及共享的自定义对象（参见[自定义](/zh/api#customization)和[宿主自有存储](/zh/api#host-owned-storage-and-file-commands)）
 - `fileProviders`：“文件 > 打开”中的云端位置，例如 OneDrive（参见 [OneDrive](/zh/onedrive)）
 - `fonts`：宿主提供的字体文件，用于绘制、打印并嵌入 PDF；包含相同文件的新数组不会再次转发（参见[查看器 API](/zh/api#properties-and-events)）
 - `events`：使用字面事件名称的类型化回调映射
 
 事件映射目前包含 `document-load`、`document-change`、`document-error`、`page-change`、`zoom-change`、`shape-select`、`selection-change`、`office-ribbon-add-in`、`collaboration-change` 和 `file-command`。它派生自规范的约定。所有适配器都会传递每个事件；它们都不解析文档，也不拥有其他渲染器。
 
-属性更新是局部的。原生框架的快照会进行差异比较，因此无关的重新渲染不会撤销命令式加载或用户更改的视口。省略或为 `undefined` 的属性会保留当前的查看器状态。`null` 则会明确清除文档。移除 `events` 属性会清除回调映射中的处理程序。若要进行外部替换，请提供新的文档对象；原地修改不是受支持的响应式机制。页面和缩放的交互可能会更新内部的查看器状态；当框架更新这些属性时，属性会请求相应的更改。
+属性更新是局部的。原生框架的快照会进行差异比较，因此无关的重新渲染不会撤销命令式加载或用户更改的视口。省略或为 `undefined` 的属性会保留当前的查看器状态，但在框架绑定中移除 `limits` 属性（或在 vanilla 更新中将其设为 `undefined`）会恢复默认的软件包限制。`null` 则会明确清除文档。移除 `events` 属性会清除回调映射中的处理程序。若要进行外部替换，请提供新的文档对象；原地修改不是受支持的响应式机制。页面和缩放的交互可能会更新内部的查看器状态；当框架更新这些属性时，属性会请求相应的更改。
 
 `document-change` 携带 `{ document, dirty, kind }`，其中 `kind` 为 `edit`、`undo`、`redo`、`remote`（协作者的更改）或 `save`（在 `markClean()` 之后）。命令式的 `ViewerHandle` 暴露 `element`、`controller`、`load(bytesOrBlob)` 和 `fit()`。编辑方法包括 `applyEdits(edits)`、`replacePlainText(pageId, shapeId, text)`、`duplicateSelection()`、`copySelection()`、`cutSelection()`、`pasteSelection()`、`undo()`、`redo()`、`cancelEdit()` 和 `exportVsdx()`。宿主保存导出的字节后，调用 `controller.markClean()`。协作通过属性驱动；`element.collaborationState`、`element.reconnectCollaboration()` 和 `element.stopCollaboration()` 位于句柄的 `element` 上。剪贴板准备状态可通过每个原生响应式订阅在 `controller.state.clipboard` 中获取；剪贴板方法需要浏览器的用户手势，并支持有界的查看器图形格式。它们会转发到同一套基于源、运行于 Worker 隔离环境中的实现。`ViewerEditState` 和 `VsdxExportResult` 是共享的导出类型；编辑状态可通过 `controller.state.edit` 获取。Angular 提供原生的 `documentChange` 输出；每个适配器都支持 `document-change` 回调映射。通过框架句柄进行的读取和操作，在挂载之前或卸载之后都会明确失败。所属组件卸载时，仍被保留的控制器或元素也会被释放。Vanilla 返回包含 `update()` 的完整共享绑定，以及可重复调用的 `destroy()`。
 

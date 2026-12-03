@@ -86,7 +86,7 @@ This applies to the `ooxml-ui/visio` element and `visio-react-viewer`, `visio-vu
 
 See the [Office OneDrive reference](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#visio-vsdx)
 for package wiring, auth, permission-aware sharing and conflict recovery that preserves both
-versions. See [testing](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md)
+versions. See [testing](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#testing)
 for test-local transports and live service acceptance. No simulation UI or service is shipped.
 
 Register `mergeDrawingSnapshots` from `ooxml-core/visio/collab` as the session's `merge` callback

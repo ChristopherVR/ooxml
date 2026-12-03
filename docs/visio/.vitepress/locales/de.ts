@@ -30,7 +30,7 @@ export const de = {
 				text: 'Leitfaden',
 				link: '/de/getting-started',
 				activeMatch:
-					'/de/(getting-started|architecture|api|collaboration)|/(bindings|theming|building-blocks|demos|frameworks)',
+					'/de/(getting-started|architecture|api|collaboration|onedrive)|/(bindings|theming|building-blocks|demos|frameworks|onedrive)',
 			},
 			{
 				text: 'OOXML Office',
@@ -55,6 +55,7 @@ export const de = {
 				text: 'Referenz',
 				items: [
 					{ text: 'Viewer-API', link: '/de/api' },
+					{ text: 'OneDrive-Integration', link: '/de/onedrive' },
 					{ text: 'Theming', link: '/de/theming' },
 				],
 			},
@@ -79,10 +80,10 @@ export const de = {
 			{
 				text: 'Projektstatus',
 				items: [
-					{ text: 'Funktionsverzeichnis', link: '/parity' },
-					{ text: 'Verifikationsprotokoll', link: '/verification' },
-					{ text: 'Korpusprüfungen', link: '/corpus' },
-					{ text: 'Quellen des Suite-Erscheinungsbilds', link: '/suite-provenance' },
+					{ text: 'Funktionsverzeichnis', link: '/de/parity' },
+					{ text: 'Verifikationsprotokoll (Englisch)', link: '/verification' },
+					{ text: 'Korpusprüfungen (Englisch)', link: '/corpus' },
+					{ text: 'Quellen des Suite-Erscheinungsbilds (Englisch)', link: '/suite-provenance' },
 					{ text: 'Paketversionen', link: '/de/releasing' },
 				],
 			},

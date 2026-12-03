@@ -20,7 +20,7 @@ The actual live reference sites use VitePress's Inter font. The Latin roman and
 italic variable fonts were copied from the reference's installed VitePress font
 assets, rather than declaring an unavailable display font. Inter is copyright
 2016 The Inter Project Authors and is distributed under SIL Open Font License 1.1.
-The exact license is retained at `public/third-party/Inter-OFL.txt`.
+The exact license is retained at `viewers/visio/public/third-party/Inter-OFL.txt`.
 
 `docs/visio/public/hero-viewer.webp` is a browser screenshot of this repository's original
 sample in its actual viewer. It demonstrates the UI and does not establish native

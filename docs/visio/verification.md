@@ -1389,8 +1389,7 @@ Native Visio fidelity remains unverified.
 
 ## Safe geometry bundle and Windows recovery
 
-Development checkouts are siblings under
-`C:\Users\Christopher\Documents\Codex\2026-10-03\task`: `ooxml` and `visio-viewer`.
+Development checkouts of `ooxml` and `visio-viewer` are sibling folders.
 Core geometry logic is published at
 [`dc60e01ff97ae4db5e346c9942cd4e9052ba7b9d`](https://github.com/ChristopherVR/ooxml/commit/dc60e01ff97ae4db5e346c9942cd4e9052ba7b9d),
 preserving concurrent upstream changes and their automated release. The viewer

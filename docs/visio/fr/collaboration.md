@@ -58,7 +58,21 @@ Le visualiseur transmet ces options telles quelles à `openCollaborationSession`
 
 Les collaborateurs d'une même page voient le pointeur des autres (un curseur portant le nom de la personne dans sa couleur) et leurs formes sélectionnées (un contour en pointillés dans sa couleur) au-dessus du canevas. Ils suivent le zoom et le défilement du dessin et disparaissent quand la personne quitte la salle, change de page, retire son pointeur de la page, efface sa sélection ou devient inactive.
 
-Chaque fenêtre publie `{ page, x?, y?, selection? }` : l'identifiant de la page, le pointeur en unités de dessin de la page (pouces) et jusqu'à 64 identifiants de formes sélectionnées. `sanitizeVisioPresence` (de `ooxml-core/visio/ui`) valide chaque charge entrante. Le visualiseur l'applique aux sessions qu'il ouvre lui-même. **Une `session` de l'hôte doit être créée avec lui** (avec `VISIO_INITIAL_PRESENCE` comme `initialPresence`), sinon ses pairs ne portent aucune charge et ni curseurs ni sélections ne sont dessinés (rien ne casse).
+Chaque fenêtre publie `{ page, x?, y?, selection? }` : l'identifiant de la page, le pointeur en unités de dessin de la page (pouces) et jusqu'à 64 identifiants de formes sélectionnées. `sanitizeVisioPresence` (de `ooxml-core/visio/ui`) valide chaque charge entrante. Le visualiseur l'applique aux sessions qu'il ouvre lui-même. **Une `session` de l'hôte doit être créée avec lui** (avec `VISIO_INITIAL_PRESENCE` comme `initialPresence`), sinon ses pairs ne portent aucune charge et ni curseurs ni sélections ne sont dessinés (rien ne casse) :
+
+```ts
+import { createCollabSession } from 'ooxml-core/collab';
+import { sanitizeVisioPresence, VISIO_INITIAL_PRESENCE } from 'ooxml-core/visio/ui';
+
+const session = createCollabSession({
+	roomId: 'floor-plan',
+	provider,
+	user: { name: 'Ada' },
+	sanitizePayload: sanitizeVisioPresence,
+	initialPresence: VISIO_INITIAL_PRESENCE,
+});
+viewer.collaboration = { session };
+```
 
 Limites : le curseur et la sélection ne sont affichés que pour la page ouverte par les deux personnes ; les contours de sélection suivent le cadre enregistré de la forme, pas sa géométrie dessinée.
 
@@ -75,7 +89,7 @@ viewer.collaboration = {
 };
 ```
 
-Seule la fenêtre dont le rôle est `owner` écrit, si bien que les collaborateurs ne se disputent pas l'enregistrement. Le rappel se déclenche quand le dessin est resté calme pendant le délai (après des modifications locales et distantes), et une dernière fois quand le propriétaire quitte la salle si un enregistrement est en attente. Il ne se déclenche jamais pour `collaborator` ni `viewer`. Renvoyez une promesse depuis `onWriteBack` pour confirmer le stockage : une écriture à la fois est en cours, les modifications intermédiaires forment une écriture de suivi, et un rejet est réessayé si vous définissez `writeBackRetry` (`{ attempts, baseDelayMs?, maxDelayMs? }`). `collaborationState.writeBack` (aussi dans `collaboration-change`) indique `{ status: 'idle' | 'pending' | 'saving' | 'saved' | 'failed', lastSavedAt?, error? }` ; seul le propriétaire le renseigne. Un enregistrement en attente est vidé en quittant la salle, sur `pagehide` et quand la page est masquée ; une écriture asynchrone peut tout de même être perdue à la fermeture. Pour une écriture qui doit survivre à la fermeture, utilisez `navigator.sendBeacon` ou `fetch(..., { keepalive: true })` (limite d'environ 64 Kio).
+Seule la fenêtre dont le rôle est `owner` écrit, si bien que les collaborateurs ne se disputent pas l'enregistrement. Le rappel se déclenche quand le dessin est resté calme pendant le délai (après des modifications locales et distantes), et une dernière fois quand le propriétaire quitte la salle si un enregistrement est en attente. Il ne se déclenche jamais pour `collaborator` ni `viewer`. Renvoyez une promesse depuis `onWriteBack` pour confirmer le stockage : une écriture à la fois est en cours, les modifications intermédiaires forment une écriture de suivi, et un rejet est réessayé si vous définissez `writeBackRetry` (`{ attempts, baseDelayMs?, maxDelayMs? }`). `collaborationState.writeBack` (aussi dans `collaboration-change`) indique `{ status: 'idle' | 'pending' | 'saving' | 'saved' | 'failed', lastSavedAt?, error? }` ; seul le propriétaire le renseigne. Un enregistrement en attente est vidé en quittant la salle, sur `pagehide` et quand la page est masquée ; les navigateurs n'attendent pas le travail asynchrone au déchargement d'une page : une écriture qui exige un aller-retour réseau peut donc être perdue à la fermeture. Un hôte dont `write` doit survivre à une fermeture doit envoyer les octets avec `navigator.sendBeacon(url, bytes)` ou `fetch(url, { method: 'PUT', body: bytes, keepalive: true })`, que le navigateur termine une fois la page disparue (les corps keepalive sont plafonnés à environ 64 Kio : un document volumineux peut donc ne pas arriver).
 
 ## Ce qui existe aujourd'hui {#what-exists-today}
 
@@ -137,4 +151,4 @@ Sans serveur, la session utilise un `BroadcastChannel`, qui relie les fenêtres,
 - Une salle écrite avec une autre version du schéma du format de collaboration est refusée : la fenêtre signale une erreur et ne lit ni n'écrit dans cette salle. Mettez à jour ensemble toutes les fenêtres d'une salle.
 - L'historique est propre à chaque fenêtre, commence à l'arrivée et n'est pas conservé après une reconnexion. Les changements distants qui arrivent ensemble sont appliqués par une seule reconstruction, et un changement qui laisse le dessin tel quel n'applique rien. Mais lorsque seul le contenu de certaines pages a changé (et que vous n'avez rien modifié entre-temps), seules ces pages sont relues et les autres sont conservées (les styles, thèmes et masters ne sont pas relus tant qu'ils ne changent pas, et les parties inchangées du paquet ne sont pas recalculées). Un changement de la liste des pages, des masters, des styles, du thème, des paramètres du document ou des images, le premier dessin que vous adoptez et le premier changement distant après une de vos propres modifications relisent tout le paquet ; un très grand dessin est donc toujours entièrement relu dans ces cas.
 
-Les preuves sont consignées dans le [registre des capacités](/parity), sous « Collaboration and comments ».
+Les preuves sont consignées dans le [registre des capacités](/fr/parity), sous « Collaboration and comments ».

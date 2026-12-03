@@ -6,7 +6,7 @@ Die frameworkneutrale API hinter jedem Viewer-Paket. Jedes Framework-Paket
 dieselben Handle-Methoden und Ereignisse weiter; die nativen Props, Ereignisse
 und den Lebenszyklus jedes Adapters beschreibt `packages/bindings/README.md`.
 Rendering und Bearbeitung sind Beta-Funktionen; das
-[Funktionsverzeichnis](/parity) listet auf, was fehlt.
+[Funktionsverzeichnis](/de/parity) listet auf, was fehlt.
 
 ## Einhängen und Laden {#mount-and-load}
 
@@ -32,14 +32,14 @@ Modulzuständigkeiten stehen in der [Architektur](/de/architecture).
 
 ## Eigenschaften und Ereignisse {#properties-and-events}
 
-Jedes Binding akzeptiert dieselben Eigenschaften und meldet dieselben Ereignisse (der Vertrag sind `ViewerProperties` und `ViewerEvents` in `ooxml-ui/visio`; die [Bindings](/bindings) listen die nativen Formen auf).
+Jedes Binding akzeptiert dieselben Eigenschaften und meldet dieselben Ereignisse (der Vertrag sind `ViewerProperties` und `ViewerEvents` in `ooxml-ui/visio`; die [Bindings](/de/bindings) listen die nativen Formen auf).
 
 | Oberfläche    | Vertrag                                                                                                                                                                                |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Eigenschaften | `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `locale`, `ribbonAddIns`, `collaboration`, `storage`, `fileProviders`, `customization`, `fonts`                 |
 | Ereignisse    | `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
 
-- `canEdit` (boolean) ist die Bearbeitungsberechtigung. Der vollständige Viewer ist standardmäßig bearbeitbar, und `canEdit: false` macht ihn schreibgeschützt; die [Bausteine](/building-blocks) sind schreibgeschützt, bis der Host `true` übergibt. Eine Zeichnung ohne Paket-Bytes (ein als `document` übergebenes Modell, eine ältere `.vsd`) ist unabhängig von `canEdit` schreibgeschützt.
+- `canEdit` (boolean) ist die Bearbeitungsberechtigung. Der vollständige Viewer ist standardmäßig bearbeitbar, und `canEdit: false` macht ihn schreibgeschützt; die [Bausteine](/de/building-blocks) sind schreibgeschützt, bis der Host `true` übergibt. Eine Zeichnung ohne Paket-Bytes (ein als `document` übergebenes Modell, eine ältere `.vsd`) ist unabhängig von `canEdit` schreibgeschützt.
 - `document-change` liefert `{ document, dirty, kind }`. `kind` ist `edit`, `undo` oder `redo` für Änderungen dieses Fensters, `remote`, wenn die Änderung eines Mitwirkenden angewendet wurde, und `save` nach `markClean()`.
 - `markClean()` (auf `viewer.controller` und auf den Bausteinen) erklärt den aktuellen Inhalt für gespeichert. Ein Host, der `exportVsdx()` selbst speichert, ruft es danach auf: `edit.dirty` wird `false`, ein `document-change` der Art `save` wird ausgelöst, und spätere Bearbeitungen und Rückgängig-Schritte werden ab diesem Punkt gemessen. Bei einer Zeichnung, die nicht zurückgespeichert werden kann, bewirkt es nichts.
 - Während eines interaktiven Zooms (Strg+Mausrad, Zusammenziehen mit zwei Fingern, der Zoomregler, die Tasten + und -) wird die Zeichnung als Vorschau skaliert; der Zoom wird angewendet, sobald die Eingabe 300 ms pausiert, die Geste endet oder ein Zeigerdruck oder ein Bildlauf die gerenderte Seite braucht. Erst dann feuert `zoom-change` (der neue Zoom), einmal pro Geste, mit dem Zoom am Ende der Geste; bis dahin enthalten die Eigenschaft `zoom` und der Controller-Zustand noch den Zoom vom Beginn der Geste, bis zu 300 ms hinter dem, was der Benutzer sieht.
@@ -48,7 +48,7 @@ Jedes Binding akzeptiert dieselben Eigenschaften und meldet dieselben Ereignisse
 
 ## Nur am Element verfügbare Member {#element-only-members}
 
-Diese Member von `<visio-viewer>` gehören nicht zum gemeinsamen Bindungsvertrag (siehe [Bindings](/bindings)); verwenden Sie sie direkt am Element.
+Diese Member von `<visio-viewer>` gehören nicht zum gemeinsamen Bindungsvertrag (siehe [Bindings](/de/bindings)); verwenden Sie sie direkt am Element.
 
 | Member                         | Typ                              | Beschreibung                                                                                                                                                                     |
 | ------------------------------ | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -265,6 +265,41 @@ const customization = {
 - `contextMenu.extraCommands`: Host-Befehle `{ id, label, icon?, group?, when?, disabled?, onSelect }` oberhalb (`top`, Standard) oder unterhalb (`bottom`) der eingebauten Einträge. `onSelect` läuft nach dem Schließen des Menüs mit einem `VisioMenuContext`. Beschriftungen werden unverändert angezeigt (lokalisieren Sie sie selbst).
 
 `edit: false` ist eine eigene Schreibsperre neben dem schreibgeschützten Schalter des Hosts und einer Zusammenarbeitsrolle `viewer`: Keine hebt eine andere auf. Capabilities sind eine UI-Richtlinie, kein Dokumentschutz. Das Ersetzen von Bereichen (Optionsdialog, Bereiche) wird für Visio noch nicht angeboten. Alle Produkte im Überblick: [Einbettungsleitfaden](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/embedding.md).
+
+## Vom Host verwalteter Speicher und Dateibefehle {#host-owned-storage-and-file-commands}
+
+Neu, Öffnen, Speichern und Teilen (die Backstage, die Schnellzugriffsleiste und Strg+N) lösen zuerst
+das abbrechbare Ereignis `file-command` mit `{ command: 'new' | 'open' | 'save' | 'share' }` aus,
+derselbe Vertrag wie bei Word und Excel. Rufen Sie `preventDefault()` auf dem DOM-Ereignis auf oder
+geben Sie `false` aus dem Binding-Callback `events['file-command']` zurück, um den Befehl selbst zu
+behandeln; der Viewer unternimmt dann nichts. Der Angular-Output `(fileCommand)` meldet den Befehl nur,
+daher bricht ein Angular-Host über den Input `events` ab.
+
+`storage` (eine Eigenschaft des Elements und eine Prop jedes Bindings) nimmt ein `DocumentStorage` aus
+`ooxml-core/embedding` entgegen. Ist es gesetzt:
+
+- Speichern übergibt die Zeichnung an `storage.save(bytes, meta)`, statt eine Kopie herunterzuladen.
+  `meta` ist `{ fileName, mimeType: 'application/vnd.ms-visio.drawing', reason: 'save' }`, wobei der
+  Name der eigene Name der Zeichnung als `.vsdx` ist. Sobald der Aufruf abgeschlossen ist, gilt die
+  Zeichnung als gespeichert; ein `{ fileName }`, mit dem er abschließt, wird zum Namen der Zeichnung.
+  Eine Ablehnung wird als `document-error` gemeldet, und die Zeichnung bleibt geändert, samt ihrer
+  AutoRecover-Kopie. Es läuft jeweils ein Speichern (ein Speichern während eines laufenden wird
+  ignoriert), und eine Änderung während des Host-Speicherns hält die Zeichnung geändert und ihre
+  AutoRecover-Kopie bestehen.
+- Ein Befehl, den eine Capability entfernt hat (`save: false`, `open: false`), löst kein
+  `file-command` aus und erreicht `storage` nie.
+- Öffnen ruft `storage.open()` auf, wenn der Speicher es besitzt, statt der Dateiauswahl.
+- AutoRecover hält seine Kopien über `readRecovery`, `writeRecovery` und `clearRecovery` (nach
+  Dateiname geschlüsselt) statt in der IndexedDB-Datenbank des Viewers, wenn der Speicher alle drei
+  bereitstellt. Eine Kopie wird angeboten, wenn eine Zeichnung dieses Namens geöffnet wird, und
+  gelöscht, wenn sie gespeichert wird.
+
+```tsx
+<VisioViewer
+	storage={{ save: (bytes, { fileName }) => myDrive.put(fileName, bytes) }}
+	events={{ 'file-command': ({ command }) => command !== 'new' }}
+/>
+```
 
 ## Auf die Übernahme des Formtexts warten {#awaited-text-commit}
 
@@ -693,7 +728,7 @@ Liniengeometrie wird skaliert; absolute Liniengeometrie benötigt eine
 unterstützte Dimensionsabhängigkeit. Den Befehlsvertrag, numerische Limits,
 Ausschlussgründe und nächste Erweiterungen beschreibt die
 [`src/core/visio/README.md`](https://github.com/ChristopherVR/ooxml/blob/main/src/core/visio/README.md)
-des Kerns. Das [Funktionsverzeichnis](/parity) hält die aktuell zugelassene
+des Kerns. Das [Funktionsverzeichnis](/de/parity) hält die aktuell zugelassene
 Menge fest, die inzwischen auch begrenzte primitive Verschiebungen von
 Master-Instanzen mit expliziten lokalen Pins umfasst.
 

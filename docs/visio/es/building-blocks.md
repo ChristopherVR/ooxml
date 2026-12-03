@@ -75,6 +75,14 @@ Si el usuario pulsa un Guardar gestionado por el anfitrión mientras escribe den
 
 Cada resultado incluye `sourceGeneration` y `documentGeneration`, y `pageId` y `shapeId` cuando había un borrador. Un borrador pertenece al documento en el que se escribió: cargar otro archivo o desmontar el lienzo lo descarta, por lo que nunca se aplica a otro documento. Si una carga descartó un borrador sin guardar, la siguiente llamada a `commitTextEdit()` lo devuelve una sola vez como `cancelled` / `stale-document` con su `text`, `pageId`, `shapeId` y la `sourceGeneration` anterior, para que un Guardar que coincida con un cambio de documento pueda recuperar lo escrito. La validación y deshacer/rehacer siguen la vía de edición normal.
 
+Guarde solo cuando `status` sea `committed` o `unchanged`:
+
+```ts
+const outcome = await blocks.commitTextEdit();
+if (outcome.status === 'refused') showError(outcome.message, outcome.text);
+else if (outcome.status !== 'cancelled') save(blocks.inspectorProps.controller.exportVsdx());
+```
+
 ## Paquetes {#packages}
 
 Cada paquete de framework reexporta `ooxml-ui/visio`, de modo que `mountDiagramCanvas(host, controller)`, `mountDiagramInspector(host, controller)`, `mountDiagramShapes(host, controller, { locale? })`, `diagramToolbarProps(controller, fit, locale?, hostCallbacks?)` y `fitDiagramCanvas` están disponibles desde cualquiera de ellos. Suscríbase a través del controlador existente y llame a los disposers devueltos al desmontar. No se introduce un segundo almacén de estado.

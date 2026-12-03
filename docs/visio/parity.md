@@ -1246,7 +1246,7 @@ Limits:
 
 - Single-root connector masters, including grouped connectors, can be dropped from the
   Document Stencil or an opened stencil. Visio 16 captures for straight, angled, curved,
-  elbow and grouped masters are in `native-connector-copy-drop.json`. Picture masters and
+  elbow and grouped masters are in `src/core/visio/__fixtures__/native-connector-copy-drop.json`. Picture masters and
   multi-root rotated masters still have drop refusals.
 - A dropped instance is not put on the master's layers and gets no name
   (Visio names it `Process.5`), and the page is not grown to hold it.

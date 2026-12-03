@@ -37,4 +37,4 @@ VitePress 文档站点（`docs/`）：主页、指南、功能清单、架构以
 
 ## 发布 {#publication}
 
-八个 npm 包提供无头 Visio API、带有六个原生框架适配器的共享查看器以及 MCP 工具。它们依赖 `ooxml-core` 和 `ooxml-ui`，这两者位于本仓库中并与它们一起发布（见[版本发布](/releasing)）。仓库的 Pages 构建会把文档和演示部署到 `/ooxml/visio/` 下。
+八个 npm 包提供无头 Visio API、带有六个原生框架适配器的共享查看器以及 MCP 工具。它们依赖 `ooxml-core` 和 `ooxml-ui`，这两者位于本仓库中并与它们一起发布（见[版本发布](/zh/releasing)）。仓库的 Pages 构建会把文档和演示部署到 `/ooxml/visio/` 下。

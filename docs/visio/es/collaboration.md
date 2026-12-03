@@ -58,7 +58,21 @@ El visor entrega estas opciones sin modificar a `openCollaborationSession`. El t
 
 Los colaboradores de una misma página ven el puntero de los demás (un cursor con el nombre de la persona en su color) y las formas seleccionadas (un contorno discontinuo en su color) sobre el lienzo. Se mueven y escalan con el zoom y el desplazamiento del dibujo, y desaparecen cuando la persona sale, cambia de página, retira el puntero de la página, borra la selección o queda inactiva.
 
-Cada ventana publica `{ page, x?, y?, selection? }`: el id de la página, el puntero en unidades de dibujo de la página (pulgadas) y hasta 64 ids de formas seleccionadas. `sanitizeVisioPresence` (de `ooxml-core/visio/ui`) valida cada carga entrante. El visor lo aplica a las sesiones que abre él mismo. **Una `session` del anfitrión debe crearse con él** (junto con `VISIO_INITIAL_PRESENCE` como `initialPresence`); de lo contrario sus pares no llevan carga y no se dibujan cursores ni selecciones (nada se rompe).
+Cada ventana publica `{ page, x?, y?, selection? }`: el id de la página, el puntero en unidades de dibujo de la página (pulgadas) y hasta 64 ids de formas seleccionadas. `sanitizeVisioPresence` (de `ooxml-core/visio/ui`) valida cada carga entrante. El visor lo aplica a las sesiones que abre él mismo. **Una `session` del anfitrión debe crearse con él**; de lo contrario sus pares no llevan carga y no se dibujan cursores ni selecciones (nada se rompe):
+
+```ts
+import { createCollabSession } from 'ooxml-core/collab';
+import { sanitizeVisioPresence, VISIO_INITIAL_PRESENCE } from 'ooxml-core/visio/ui';
+
+const session = createCollabSession({
+	roomId: 'floor-plan',
+	provider,
+	user: { name: 'Ada' },
+	sanitizePayload: sanitizeVisioPresence,
+	initialPresence: VISIO_INITIAL_PRESENCE,
+});
+viewer.collaboration = { session };
+```
 
 Límites: el cursor y la selección solo se muestran en la página que ambas personas tienen abierta; los contornos de selección siguen el marco guardado de la forma, no su geometría dibujada.
 
@@ -75,7 +89,7 @@ viewer.collaboration = {
 };
 ```
 
-Solo escribe la ventana cuyo rol es `owner`, de modo que los colaboradores no compiten por guardar. La devolución de llamada se ejecuta cuando el dibujo lleva en reposo el tiempo de espera (tras cambios locales y remotos) y una vez más cuando el propietario sale de la sala si queda un guardado pendiente. Nunca se ejecuta para `collaborator` ni `viewer`. Devuelva una promesa desde `onWriteBack` para confirmar el almacenamiento: hay una escritura en curso a la vez, los cambios intermedios forman una escritura posterior, y un rechazo se reintenta si define `writeBackRetry` (`{ attempts, baseDelayMs?, maxDelayMs? }`). `collaborationState.writeBack` (también en `collaboration-change`) informa `{ status: 'idle' | 'pending' | 'saving' | 'saved' | 'failed', lastSavedAt?, error? }`; solo lo informa el propietario. Un guardado pendiente se completa al salir de la sala, en `pagehide` y cuando la página se oculta; una escritura asíncrona aún puede perderse al cerrar la página. Para escrituras que deban sobrevivir al cierre use `navigator.sendBeacon` o `fetch(..., { keepalive: true })` (límite de unos 64 KiB).
+Solo escribe la ventana cuyo rol es `owner`, de modo que los colaboradores no compiten por guardar. La devolución de llamada se ejecuta cuando el dibujo lleva en reposo el tiempo de espera (tras cambios locales y remotos) y una vez más cuando el propietario sale de la sala si queda un guardado pendiente. Nunca se ejecuta para `collaborator` ni `viewer`. Devuelva una promesa desde `onWriteBack` para confirmar el almacenamiento: hay una escritura en curso a la vez, los cambios intermedios forman una escritura posterior, y un rechazo se reintenta si define `writeBackRetry` (`{ attempts, baseDelayMs?, maxDelayMs? }`). `collaborationState.writeBack` (también en `collaboration-change`) informa `{ status: 'idle' | 'pending' | 'saving' | 'saved' | 'failed', lastSavedAt?, error? }`; solo lo informa el propietario. Un guardado pendiente se completa al salir de la sala, en `pagehide` y cuando la página se oculta; los navegadores no esperan al trabajo asíncrono cuando se descarga una página, por lo que una escritura que necesite una ida y vuelta por la red aún puede perderse al cerrar. Un anfitrión cuya `write` deba sobrevivir a un cierre debe enviar los bytes con `navigator.sendBeacon(url, bytes)` o `fetch(url, { method: 'PUT', body: bytes, keepalive: true })`, que el navegador completa cuando la página ya no existe (los cuerpos con keepalive están limitados a unos 64 KiB, por lo que un documento grande aún puede no llegar).
 
 ## Qué existe hoy {#what-exists-today}
 
@@ -137,4 +151,4 @@ Sin un servidor la sesión usa un `BroadcastChannel`, que conecta ventanas, pest
 - Una sala escrita con otra versión del esquema del formato de colaboración se rechaza: la ventana informa de un error y no lee ni escribe en ella. Actualice a la vez todas las ventanas de una sala.
 - El historial es por ventana, empieza al unirse y no se conserva tras reconectar. Los cambios remotos que llegan juntos se aplican con una sola reconstrucción, y un cambio que deja el dibujo como estaba no aplica nada. Pero cuando solo cambió el contenido de algunas páginas (y no editó mientras tanto), solo se vuelven a leer esas páginas y se conservan las demás (los estilos, temas y patrones no se vuelven a leer mientras no cambien, y las partes sin cambios del paquete no se vuelven a calcular). Un cambio en la lista de páginas, los patrones, los estilos, el tema, la configuración del documento o las imágenes, el primer dibujo que adopta y el primer cambio remoto tras una de sus propias ediciones vuelven a leer todo el paquete, así que un dibujo muy grande sigue leyéndose entero en esos casos.
 
-Las pruebas están registradas en el [registro de capacidades](/parity), en «Collaboration and comments».
+Las pruebas están registradas en el [registro de capacidades](/es/parity), en «Collaboration and comments».

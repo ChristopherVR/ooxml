@@ -1,5 +1,7 @@
 # Embedded EMF adoption review
 
+> **Status (2026-12-04):** The headline decision in this review ("Do not enable unrestricted `emf-converter` conversion") is superseded. The viewer now admits a bounded primitive EMF subset: the parser worker converts it through `emf-converter`, as described in the [Embedded metafiles](../architecture.md#embedded-metafiles) section of the architecture page. The rest of this review records the 2026-10-02 evidence and is kept as history.
+
 Date: 2026-10-02. Scope: the installed local converter, synthetic regressions, and the existing local Visio corpus. No converter repository changes, dependency updates, production activation, uploads, browser launches or publication were made.
 
 ## Decision

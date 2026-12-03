@@ -3,7 +3,7 @@
 在本地打开图表，了解当前的限制，并将同一个查看器嵌入到你的应用程序中。
 
 ::: warning 初期查看器支持，并非 Visio 认证
-当前为公开测试版。请勿将文件成功打开视为每个形状、公式或格式功能都已被忠实呈现的证据。请参阅[功能清单](/parity)。
+当前为公开测试版。请勿将文件成功打开视为每个形状、公式或格式功能都已被忠实呈现的证据。请参阅[功能清单](/zh/parity)。
 :::
 
 ## 试用本地演示环境 {#try-the-local-playground}
@@ -15,7 +15,7 @@
 
 不会上传任何文档。这些控件支持搜索、显示图层、实验性的纯文本编辑、有限的撤销/重做、SVG 导出以及明确的 VSDX 副本下载。打印快照仅作为 API 层面的准备工作。“文件 > 导出”可以创建由图片页面组成的 PDF，但矢量或可选择文本的 PDF、通用绘图以及大多数旧版二进制 `.vsd` 功能不在此版本范围内。
 
-同一演示环境的其他框架版本列在[演示页面](/demos)中。
+同一演示环境的其他框架版本列在[演示页面](/zh/demos)中。
 
 ## 安装框架包 {#install-a-framework-package}
 
@@ -58,7 +58,7 @@ npm install visio-vanilla-viewer
 | Svelte 5 | `visio-svelte-viewer`  | 默认导出 `VisioViewer` |
 | Solid    | `visio-solid-viewer`   | `VisioViewer`          |
 
-六个适配器都通过共享查看器转发相同的控制器、属性、事件和命令式句柄。请参阅[框架指南](/frameworks/react)和[绑定约定](/bindings)。
+六个适配器都通过共享查看器转发相同的控制器、属性、事件和命令式句柄。请参阅[框架指南](/zh/frameworks/react)和[绑定约定](/zh/bindings)。
 
 ## 挂载查看器 {#mount-a-viewer}
 
@@ -117,7 +117,7 @@ bun run dev
 | 事件     | `document-load`, `document-change`, `document-error`, `page-change`, `zoom-change`, `shape-select`, `selection-change`, `office-ribbon-add-in`, `collaboration-change`, `file-command` |
 | 生命周期 | `update`, `load`, `fit`, `exportSvg`, `createPrintSnapshot`, `replacePlainText`, `undo`, `redo`, `cancelEdit`, `exportVsdx`, `destroy`                                                 |
 
-`canEdit` 是编辑权限（查看器默认可编辑；`false` 表示只读），`collaboration` 在房间中共享已打开的图纸，`document-change` 的 `kind` 取值为 `edit`、`undo`、`redo`、`remote` 或 `save`。宿主保存 `exportVsdx()` 返回的字节后，调用 `controller.markClean()` 清除“已更改”标记。若要用查看器的各个部件组合自己的界面，请参阅[构建模块](/building-blocks)；若要共享图纸，请参阅[协作](/zh/collaboration)。
+`canEdit` 是编辑权限（查看器默认可编辑；`false` 表示只读），`collaboration` 在房间中共享已打开的图纸，`document-change` 的 `kind` 取值为 `edit`、`undo`、`redo`、`remote` 或 `save`。宿主保存 `exportVsdx()` 返回的字节后，调用 `controller.markClean()` 清除“已更改”标记。若要用查看器的各个部件组合自己的界面，请参阅[构建模块](/zh/building-blocks)；若要共享图纸，请参阅[协作](/zh/collaboration)。
 
 请在宿主元素存在之后再挂载，并在框架视图卸载时调用 `destroy()`。重复销毁是安全的。部分更新会保持未提供的属性不变。完整参考见[查看器 API](/zh/api)。
 
