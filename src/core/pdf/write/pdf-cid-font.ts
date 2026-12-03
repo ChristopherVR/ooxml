@@ -45,7 +45,7 @@ const utf16 = (code: number) => {
 };
 
 /** A ToUnicode CMap sending CID `index + 1` to `codes[index]`. */
-export function toUnicodeCMap(codes: readonly number[]): string {
+export function toUnicodeCMap(codes: readonly (number | string)[]): string {
 	return unicodeCMap(
 		codes.map((code, index) => [index + 1, code]),
 		2,
@@ -57,7 +57,10 @@ export function simpleFontUnicodeCMap(entries: readonly (readonly [number, numbe
 	return unicodeCMap(entries, 1);
 }
 
-function unicodeCMap(entries: readonly (readonly [number, number])[], bytes: 1 | 2): string {
+function unicodeCMap(
+	entries: readonly (readonly [number, number | string])[],
+	bytes: 1 | 2,
+): string {
 	const lines = [
 		'/CIDInit /ProcSet findresource begin',
 		'12 dict begin',
@@ -73,7 +76,11 @@ function unicodeCMap(entries: readonly (readonly [number, number])[], bytes: 1 |
 		const chunk = entries.slice(start, start + 100);
 		lines.push(`${chunk.length} beginbfchar`);
 		for (const [source, code] of chunk) {
-			lines.push(`<${source.toString(16).padStart(bytes * 2, '0')}> <${utf16(code)}>`);
+			const mapped =
+				typeof code === 'number'
+					? utf16(code)
+					: Array.from(code, (character) => utf16(character.codePointAt(0)!)).join('');
+			lines.push(`<${source.toString(16).padStart(bytes * 2, '0')}> <${mapped}>`);
 		}
 		lines.push('endbfchar');
 	}

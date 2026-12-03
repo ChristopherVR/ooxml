@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-
+import { parseTrueType } from '../../text/truetype/parse';
+import { writeSfnt } from '../../text/truetype/sfnt-write';
+import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
+import { openPdf } from '..';
 import { PdfEmbeddedFont } from './pdf-embedded-font';
+import { staticPdfFonts, staticPdfText } from './pdf-static-text';
+import { buildVectorPdf, PdfVectorPage } from './pdf-vector';
 
 const be16 = (v: number) => [(v >> 8) & 255, v & 255];
 const be32 = (v: number) => [(v >>> 24) & 255, (v >> 16) & 255, (v >> 8) & 255, v & 255];
@@ -66,4 +71,36 @@ describe('PdfEmbeddedFont embedding permissions', () => {
 		expect(create(0x0100)).toBeUndefined();
 		expect(create(0x0200)).toBeUndefined();
 	});
+});
+
+it('embeds a Latin ligature and the same standalone glyph with both Unicode mappings', async () => {
+	const source = parseTrueType(syntheticTrueType())!;
+	const tables = Array.from(
+		source.tables,
+		([tag, { offset, length }]) => [tag, source.data.subarray(offset, offset + length)] as const,
+	);
+	const gsub = Uint8Array.from([
+		...[1, 0, 10, 30, 44].flatMap(be16), // Header.
+		...be16(1),
+		...be32(0x6c61746e),
+		...[8, 4, 0, 0, 0xffff, 1, 0].flatMap(be16), // Latin script.
+		...be16(1),
+		...be32(0x6c696761),
+		...[8, 0, 1, 0].flatMap(be16), // Standard ligatures.
+		...[1, 4, 4, 0, 1, 8].flatMap(be16), // Ligature substitution lookup.
+		...[1, 8, 1, 14, 1, 1, 1, 1, 4, 2, 2, 2].flatMap(be16), // A + B uses B's outline.
+	]);
+	tables.push(['GSUB', gsub]);
+	const fonts = staticPdfFonts({ fonts: [{ family: 'Test', data: writeSfnt(tables.sort()) }] });
+	const page = new PdfVectorPage(100, 100);
+	const style = { family: 'Test', size: 10, latinLigatures: true };
+	const ligature = staticPdfText('AB', style, fonts);
+	expect(ligature.width).toBeCloseTo(7);
+	ligature.paint(page, 10, 80);
+	staticPdfText('B', style, fonts).paint(page, 10, 60);
+	const { spans } = await (await openPdf(buildVectorPdf([page]))).page(0);
+	expect(spans.map(({ text, width }) => [text, width])).toEqual([
+		['AB', 7],
+		['B', 7],
+	]);
 });

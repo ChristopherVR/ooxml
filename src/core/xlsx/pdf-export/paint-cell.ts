@@ -203,14 +203,20 @@ export function paintCellText(
 	const { x, y, w, h } = box;
 	const padding = calcProfile ? CALC_CELL_PADDING : 3;
 	const available = Math.max(0, w - 2 * padding - view.indentPx);
-	const style = { family: font.family, size: font.sizePx, bold: font.bold, italic: font.italic };
+	const style = {
+		family: font.family,
+		size: font.sizePx,
+		bold: font.bold,
+		italic: font.italic,
+		latinLigatures: calcProfile,
+	};
 	const runs =
 		calcProfile && !view.wrap && !view.rotation && !view.verticalText && !view.shrink
 			? view.rich?.map(({ text, font }) => ({ text: text.replace(/[\r\n]+/gu, ''), font }))
 			: undefined;
 	const rich = runs?.map(({ text, font }) => ({
 		font,
-		layout: staticPdfText(text, { ...font, size: font.sizePx }, fonts),
+		layout: staticPdfText(text, { ...font, size: font.sizePx, latinLigatures: calcProfile }, fonts),
 	}));
 	const richWidth = rich?.reduce((width, { layout }) => width + layout.width, 0);
 	const measure = (text: string) =>

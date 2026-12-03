@@ -5,6 +5,7 @@
  * is what the Latin, Greek and Cyrillic faces of the free Office substitutes have. DOM-free.
  */
 import type { TrueTypeFont } from './parse';
+import { coverageIndex } from './layout-coverage';
 
 /** The horizontal adjustment between two glyphs, in font units (negative pulls them together). */
 export type PairKerning = (left: number, right: number) => number;
@@ -12,29 +13,6 @@ export type PairKerning = (left: number, right: number) => number;
 const u16 = (v: DataView, o: number) => (o >= 0 && o + 2 <= v.byteLength ? v.getUint16(o) : 0);
 const i16 = (v: DataView, o: number) => (o >= 0 && o + 2 <= v.byteLength ? v.getInt16(o) : 0);
 const u32 = (v: DataView, o: number) => (o >= 0 && o + 4 <= v.byteLength ? v.getUint32(o) : 0);
-
-/** The coverage index of `glyph`, or -1. */
-function coverage(view: DataView, at: number, glyph: number): number {
-	const format = u16(view, at);
-	const count = u16(view, at + 2);
-	let lo = 0;
-	let hi = count - 1;
-	while (lo <= hi) {
-		const mid = (lo + hi) >> 1;
-		if (format === 1) {
-			const value = u16(view, at + 4 + mid * 2);
-			if (value === glyph) return mid;
-			if (value < glyph) lo = mid + 1;
-			else hi = mid - 1;
-		} else if (format === 2) {
-			const record = at + 4 + mid * 6;
-			if (glyph < u16(view, record)) hi = mid - 1;
-			else if (glyph > u16(view, record + 2)) lo = mid + 1;
-			else return u16(view, record + 4) + glyph - u16(view, record);
-		} else return -1;
-	}
-	return -1;
-}
 
 function classOf(view: DataView, at: number, glyph: number): number {
 	if (!at) return 0;
@@ -69,7 +47,7 @@ const xAdvance = (view: DataView, record: number, format: number) =>
 /** One pair-adjustment subtable: `undefined` when it does not cover the pair. */
 function pairSubtable(view: DataView, at: number, left: number, right: number): number | undefined {
 	const format = u16(view, at);
-	const index = coverage(view, at + u16(view, at + 2), left);
+	const index = coverageIndex(view, at + u16(view, at + 2), left);
 	if (index < 0) return undefined;
 	const format1 = u16(view, at + 4);
 	const size = (bits(format1) + bits(u16(view, at + 6))) * 2;

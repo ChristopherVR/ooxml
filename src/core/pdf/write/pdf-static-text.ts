@@ -35,6 +35,8 @@ export interface StaticPdfTextStyle {
 	size: number;
 	bold?: boolean;
 	italic?: boolean;
+	/** Use the supplied font's standard Latin ligatures, retaining the original extraction text. */
+	latinLigatures?: boolean;
 }
 
 interface StaticTextRun {
@@ -48,15 +50,24 @@ function encodedRun(
 	base: string,
 	size: number,
 	ansi?: string,
+	ligatures = false,
 ) {
 	const encoded = face
 		? text
 		: (ansi ?? [...text].map((character) => encodeWinAnsi(character) ?? '?').join(''));
+	const shaped = ligatures && face ? face.standardLigatures(encoded) : undefined;
+	const width = face
+		? shaped
+			? shaped.reduce((total, { glyph }) => total + face.font.advance(glyph), 0) /
+				face.font.unitsPerEm
+			: face.width(encoded)
+		: pdfTextWidth(encoded, base);
 	return {
-		width: (face ? face.width(encoded) : pdfTextWidth(encoded, base)) * size,
+		width: width * size,
 		missingGlyphs: !face && ansi === undefined,
 		paint(page: PdfVectorPage, x: number, y: number) {
-			if (face) page.embeddedText(face, size, x, y, encoded);
+			if (face)
+				page.embeddedText(face, size, x, y, encoded, shaped ? { glyphs: shaped } : undefined);
 			else page.text(base, size, x, y, encoded);
 		},
 	};
@@ -129,10 +140,17 @@ export function staticPdfText(text: string, style: StaticPdfTextStyle, fonts: Pd
 			: prefers || winAnsi === undefined
 				? fonts.pick(family, bold, italic, text)
 				: undefined;
-		return encodedRun(text, face, base, size, winAnsi);
+		return encodedRun(text, face, base, size, winAnsi, style.latinLigatures);
 	}
 	const measured = runs.map(({ text, face }) =>
-		encodedRun(text, face, base, size, face ? undefined : encodeWinAnsi(text)),
+		encodedRun(
+			text,
+			face,
+			base,
+			size,
+			face ? undefined : encodeWinAnsi(text),
+			style.latinLigatures,
+		),
 	);
 	return {
 		width: measured.reduce((sum, run) => sum + run.width, 0),

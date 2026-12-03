@@ -91,6 +91,8 @@ export interface PdfTextSpacing {
 	scale?: number;
 	/** Embedded text only: the glyph to write for a one-character text (a colour layer). */
 	glyph?: number;
+	/** Embedded text only: shaped glyphs and the Unicode text each one represents. */
+	glyphs?: readonly { glyph: number; text: string }[];
 	/** Invisible text (render mode 3): selectable and searchable over a picture of it. */
 	invisible?: boolean;
 	/** Horizontal shear of the text matrix (a synthetic oblique): the glyphs lean right by this slope. */
@@ -323,7 +325,7 @@ export class PdfVectorPage {
 		}
 		const drawSize = spacing.drawSize ?? size;
 		const word = spacing.word ? -(spacing.word * 1000) / drawSize : 0;
-		const chars = [...text];
+		const chars = spacing.glyphs?.map((cluster) => cluster.text) ?? [...text];
 		const adjustments = spacing.adjustments;
 		const corrections =
 			adjustments || drawSize === size
@@ -337,8 +339,8 @@ export class PdfVectorPage {
 		const parts: string[] = [];
 		let run = '';
 		chars.forEach((char, index) => {
-			run +=
-				spacing.glyph === undefined ? font.encode(char) : font.encodeGlyph!(spacing.glyph, char);
+			const glyph = spacing.glyphs?.[index]?.glyph ?? spacing.glyph;
+			run += glyph === undefined ? font.encode(char) : font.encodeGlyph!(glyph, char);
 			const offset = adjustments
 				? (adjustments[index] ?? 0)
 				: (corrections?.[index] ?? 0) + (kerning?.[index] ?? 0) + (char === ' ' ? word : 0);

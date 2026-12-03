@@ -13,6 +13,7 @@ import {
 	type TrueTypeSubset,
 } from '../../text/index';
 import type { PairKerning } from '../../text/truetype/kerning';
+import { latinLigatureSubstitution } from '../../text/truetype/ligature-substitution';
 import { toUnicodeCMap, type PdfCidFont, type PdfFontParts } from './pdf-cid-font';
 import { PdfTextLayerFont } from './pdf-text-layer-font';
 
@@ -46,9 +47,9 @@ export interface PdfFontFile {
 }
 
 export class PdfEmbeddedFont implements PdfCidFont {
-	readonly #cids = new Map<number, number>();
+	readonly #cids = new Map<number | string, number>();
 	readonly #used: number[] = [];
-	readonly #codes: number[] = [];
+	readonly #codes: (number | string)[] = [];
 	readonly family: string;
 	readonly bold: boolean;
 	readonly italic: boolean;
@@ -109,6 +110,18 @@ export class PdfEmbeddedFont implements PdfCidFont {
 		return total;
 	}
 	#pairs: PairKerning | undefined | null = null;
+	#ligatures: ReturnType<typeof latinLigatureSubstitution> | null = null;
+	standardLigatures(text: string) {
+		if (!/\p{Script=Latin}/u.test(text)) return undefined;
+		if (this.#ligatures === null) this.#ligatures = latinLigatureSubstitution(this.font);
+		if (!this.#ligatures) return undefined;
+		const input = Array.from(text, (character) => ({
+			glyph: this.#glyph(character),
+			text: character,
+		}));
+		const output = this.#ligatures(input);
+		return output === input ? undefined : output;
+	}
 	/**
 	 * The pair adjustment between two characters in em units (negative pulls them together); zero
 	 * without the `pairKerning` reader.
@@ -145,13 +158,14 @@ export class PdfEmbeddedFont implements PdfCidFont {
 			this.font.symbolEncoded && rawCode >= 0xf000 && rawCode <= 0xf0ff
 				? (this.symbolUnicode?.(this.family, rawCode) ?? rawCode)
 				: rawCode;
-		const key = glyph || -code - 1;
+		const cluster = char.length > (rawCode >= 0x10000 ? 2 : 1);
+		const key = cluster ? `${glyph}/${char}` : glyph || -code - 1;
 		let cid = this.#cids.get(key);
 		if (cid === undefined) {
 			cid = this.#used.length + 1;
 			this.#cids.set(key, cid);
 			this.#used.push(glyph);
-			this.#codes.push(code);
+			this.#codes.push(cluster ? char : code);
 		}
 		return cid.toString(16).padStart(4, '0');
 	}

@@ -314,6 +314,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       zero-axis strokes.
 - [x] **P2** Calc PDF places major and minor tick marks on histogram and waterfall axes using
       the extended chart plot bounds and stroke widths.
+- [x] **P2** Calc PDF cell text uses standard Latin ligatures from supplied fonts and preserves
+      the original text for selection and extraction.
 - [ ] **P2** Calc PDF parity still needs additional pivot refresh and cross-tab layouts and
       closer visual agreement on worksheet cells, drawings and charts.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
