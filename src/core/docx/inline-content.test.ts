@@ -52,6 +52,16 @@ describe('inline pictures', () => {
 		expect(loaded.model.warnings.some((w) => w.includes('Inline pictures'))).toBe(true);
 	});
 
+	it('loads the media of a picture inside a nested table and retains it on save', async () => {
+		const table = (story: string) => `<w:tbl><w:tr><w:tc>${story}</w:tc></w:tr></w:tbl>`;
+		const nested = table(`<w:p><w:r>${inlinePicture('rId1')}</w:r></w:p>`);
+		const xml = `<w:document ${NS}><w:body>${table(`${nested}<w:p/>`)}<w:sectPr/></w:body></w:document>`;
+		const loaded = await loadDocx(await pictureFixture(xml));
+		expect(loaded.media?.get('word/media/image1.png')).toEqual(pngBytes());
+		const reopened = await loadDocx(await loaded.save());
+		expect(reopened.media?.get('word/media/image1.png')).toEqual(pngBytes());
+	});
+
 	it('preserves an unchanged picture verbatim while editing sibling text', async () => {
 		const xml = `<w:document ${NS}><w:body><w:p><w:r>${inlinePicture('rId1')}</w:r><w:r><w:t> caption</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`;
 		const loaded = await loadDocx(await pictureFixture(xml));

@@ -51,12 +51,8 @@ import {
 	storyRelationships,
 } from './package-parts';
 import { withParseWarnings } from './parse-diagnostics';
-import {
-	forEachParagraph,
-	imageAndBookmarkWarnings,
-	indexWordElements,
-	warningsFor,
-} from './parse-warnings';
+import { imageAndBookmarkWarnings, indexWordElements, warningsFor } from './parse-warnings';
+import { documentParagraphs } from './cell-blocks';
 import { diagramWarnings, resolveDocumentDiagrams } from './diagram-document';
 import { documentDrawingBlocks, resolveDocumentCharts } from './chart';
 import { resolveDocumentInk } from './ink';
@@ -371,7 +367,7 @@ export async function readPackage(
 		if (!model.warnings.includes(warning)) model.warnings.push(warning);
 	// Pictures anywhere in the document: body, headers, footers, footnotes and endnotes.
 	const imagePartNames = new Set<string>();
-	forEachParagraph(pictureBlocks, (paragraph) => {
+	for (const paragraph of documentParagraphs(pictureBlocks)) {
 		for (const run of paragraph.runs)
 			for (const part of [
 				run.image?.partName,
@@ -380,7 +376,7 @@ export async function readPackage(
 				...Object.values(run.image?.diagram?.layoutSource?.pictureParts ?? {}),
 			])
 				if (part) imagePartNames.add(part);
-	});
+	}
 	for (const bullet of Object.values(model.numberingCatalog?.pictureBullets ?? {}))
 		imagePartNames.add(bullet.partName);
 	const media = new Map<string, Uint8Array>();
