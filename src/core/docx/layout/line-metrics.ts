@@ -119,6 +119,7 @@ export function lineMetrics(
 	fonts: LayoutFontSpec[],
 	paragraph: LayoutParagraph,
 	measurer: TextMeasurer,
+	paragraphEnd: boolean,
 ): { heightPx: number; baselinePx: number; extraBelowPx: number; uncountedPx: number } {
 	// Spaces and tabs alone have the metrics of an empty line (#648).
 	const hasText = placed.some(
@@ -137,6 +138,10 @@ export function lineMetrics(
 	let countedAbove = above;
 	let objectAscent = 0;
 	let objectDescent = 0;
+	let drawingFontHeight = 0;
+	let hasDrawing = false;
+	let textAscent = 0;
+	let textDescent = 0;
 	let textSizePx = markFont?.sizePx ?? 0;
 	let marker: { above: number; below: number; sizePx: number; symbol: boolean } | undefined;
 	for (const { token } of placed) {
@@ -160,26 +165,27 @@ export function lineMetrics(
 		if (token.kind === 'object' && !metrics) {
 			objectAscent = Math.max(objectAscent, extent.above);
 			objectDescent = Math.max(objectDescent, extent.below);
+			if (run && usesDrawingLineHeight(run.object)) {
+				hasDrawing = true;
+				if (paragraph.usePictureRunFontForLeading || (placed.length === 1 && run.object?.textBox)) {
+					const font = fonts[token.runIndex] ?? fontOf(run);
+					drawingFontHeight = Math.max(drawingFontHeight, measurer.lineHeightOf(font));
+				}
+			}
 		} else {
 			textSizePx = Math.max(textSizePx, sizePx);
+			if (!run?.contentControlTagUncounted) textAscent = Math.max(textAscent, extent.above);
+			textDescent = Math.max(textDescent, extent.below);
 		}
 		above = Math.max(above, extent.above);
 		below = Math.max(below, extent.below);
 		if (!run?.contentControlTagUncounted) countedAbove = Math.max(countedAbove, extent.above);
 	}
-	const drawingToken = placed.length === 1 ? placed[0]?.token : undefined;
-	const drawing =
-		drawingToken?.kind === 'object' ? paragraph.runs[drawingToken.runIndex] : undefined;
-	const object = drawing?.object;
-	let drawingFontHeight = 0;
-	if (drawing && drawingToken && usesDrawingLineHeight(object)) {
-		const leadingFont =
-			object?.textBox || paragraph.usePictureRunFontForLeading
-				? (fonts[drawingToken.runIndex] ?? fontOf(drawing))
-				: (paragraph.emptyLineFont ?? fontOf({ text: '' }));
-		drawingFontHeight = measurer.lineHeightOf(leadingFont);
-		// Word reserves a whole font line below a standalone drawing's top. A short drawing
-		// aligns its bottom effect edge to that line's bottom.
+	const textHeight = textAscent + textDescent;
+	if (hasDrawing) {
+		// Legacy modes count the paragraph mark at the end of the paragraph and the text on mixed lines.
+		if (paragraphEnd && !drawingFontHeight && !textHeight)
+			drawingFontHeight = measurer.lineHeightOf(paragraph.emptyLineFont ?? fontOf({ text: '' }));
 		const minimumAbove = drawingFontHeight - below;
 		countedAbove = Math.max(countedAbove, minimumAbove);
 		above = Math.max(above, minimumAbove);
@@ -225,15 +231,12 @@ export function lineMetrics(
 	}
 	if (rule !== 'exact' && rule !== 'atLeast') {
 		const multiple = (spacingTwips ?? 240) / 240;
-		let scaled = natural * multiple;
-		if (
-			multiple > 1 &&
-			objectAscent === above &&
-			object &&
-			(object.textBox || (!object.chart && object.contentType.startsWith('image/')))
-		) {
-			scaled = natural + Math.min(natural, drawingFontHeight) * (multiple - 1);
-		}
+		// Word adds multiple spacing from the font line. Tall drawings enlarge the natural line.
+		const leadingHeight = Math.min(natural, Math.max(drawingFontHeight, textHeight));
+		const scaled =
+			hasDrawing && leadingHeight > 0 && multiple > 1
+				? natural + leadingHeight * (multiple - 1)
+				: natural * multiple;
 		const heightPx = Math.max(objectAscent + below, scaled);
 		const extraBelowPx = Math.max(0, heightPx - natural);
 		return {

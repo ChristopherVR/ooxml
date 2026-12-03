@@ -1219,9 +1219,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Body layout omits HTML automatic spacing before its first paragraph and between
       consecutive items in the same list. The Word corpus includes one- and five-page examples
       where keeping those spaces added an extra page.
-- [ ] **P2** Multiple line spacing around inline pictures. Word 2013+ adds leading from the
-      picture's run font on a line that contains only the picture. Mixed text and picture lines
-      still need layout coverage.
+- [x] **P2** Multiple spacing on a line with inline pictures uses the tallest text or drawing font
+      line. Word 2013+ counts the picture's run font. Older modes use visible text on mixed lines
+      and the paragraph mark on a final line with only a drawing.
 - [x] **P2** Short pictures and drawing groups on their own line reserve a full line of the run
       font in Word 2013+ and the paragraph mark font in older modes. Inline effect extents position
       the picture within that line without changing its size.

@@ -181,6 +181,74 @@ describe('pictures in pagination', () => {
 		expect(line.fragments[0]).toMatchObject({ topPx: height - 2, object: { heightPx: 1 } });
 	});
 
+	it.each([
+		[14, 1, 12.8, 18.4],
+		[15, 1, 28.8, 36.8],
+		[14, 30, 30, 35.6],
+		[15, 30, 30, 38],
+	])(
+		'lays out mixed text and pictures in Word mode %i with height %i',
+		(mode, pictureHeight, baseline, lineHeight) => {
+			const result = layoutDocument(
+				input([
+					{
+						kind: 'paragraph',
+						id: 'caption',
+						...(mode === 15 ? { usePictureRunFontForLeading: true } : {}),
+						emptyLineFont: { family: 'Calibri', sizePx: 40 },
+						lineSpacingTwips: signedTwips(276),
+						runs: [
+							{ text: 'Caption', fontSizePt: 12 },
+							{ text: '', fontSizePt: 24, object: { ...picture, heightPx: pictureHeight } },
+						],
+					},
+				]),
+				{ ...measurer, lineHeightOf: (font) => font.sizePx },
+			);
+			const block = result.pages[0]?.columns[0]?.blocks[0];
+			if (block?.kind !== 'paragraph') throw new Error('Expected the caption paragraph');
+			const line = at(block.lines, 0);
+			expect(line.heightPx).toBeCloseTo(lineHeight);
+			expect(line.baselinePx).toBeCloseTo(baseline);
+			expect(line.fragments[1]?.topPx).toBeCloseTo(baseline - pictureHeight);
+		},
+	);
+
+	it.each([
+		[14, 2],
+		[15, 48],
+	])('places a wide inline rectangle before wrapped text in Word mode %i', (mode, height) => {
+		const result = layoutDocument(
+			input([
+				{
+					kind: 'paragraph',
+					id: 'drawing-and-label',
+					...(mode === 15 ? { usePictureRunFontForLeading: true } : {}),
+					emptyLineFont: { family: 'Calibri', sizePx: 48 },
+					runs: [
+						{
+							text: '',
+							fontSizePt: 36,
+							object: {
+								partName: '',
+								contentType: 'application/octet-stream',
+								widthPx: 600,
+								heightPx: 2,
+								chart: { label: 'Rectangle', shape: true },
+							},
+						},
+						{ text: 'Following', fontSizePt: 36 },
+					],
+				},
+			]),
+			{ ...measurer, lineHeightOf: (font) => font.sizePx },
+		);
+		const block = result.pages[0]?.columns[0]?.blocks[0];
+		if (block?.kind !== 'paragraph') throw new Error('Expected the drawing and its label');
+		expect(block.lines.map((line) => line.heightPx)).toEqual([height, 48]);
+		expect(block.lines[1]?.fragments[0]?.text).toBe('Following');
+	});
+
 	it('reserves an inline shape’s effect bounds without resizing the shape', () => {
 		const result = layoutDocument(
 			input([

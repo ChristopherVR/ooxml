@@ -419,7 +419,7 @@ function measureParagraph(
 	function flushLine(
 		forceEmpty: boolean,
 		forcedByBreak: 'page' | 'column' | undefined,
-		endedWithAutoHyphen = false,
+		{ endedWithAutoHyphen = false, paragraphEnd = false } = {},
 	) {
 		if (!placed.length && !forceEmpty) return;
 		const lineIndex = lines.length;
@@ -474,6 +474,7 @@ function measureParagraph(
 			fonts,
 			paragraph,
 			measurer,
+			paragraphEnd,
 		);
 		tagLiftPx += uncountedPx;
 		// Each fragment's box is placed so its baseline sits on the line's.
@@ -605,7 +606,7 @@ function measureParagraph(
 		const atBoundary = prefix.length === piece.text.length;
 		const resumeIndex = atBoundary ? endIndex + 1 : endIndex;
 		tokenCursor = atBoundary ? resumeIndex : wordPosition(endIndex, piece, prefix.length);
-		flushLine(false, undefined, split.automatic);
+		flushLine(false, undefined, { endedWithAutoHyphen: split.automatic });
 		resumeWord(resumeIndex, atBoundary ? 0 : prefix.length);
 		const resumedKern = kernAfter(resumeIndex);
 		kerns[resumeIndex] = resumedKern;
@@ -935,7 +936,8 @@ function measureParagraph(
 	// paragraph mark takes one more, empty, line (a page or column break does not). A hidden cell
 	// end mark takes none (Word COM, cell-end-marker fixture).
 	const endsWithLineBreak = tokens.at(-1)?.kind === 'lineBreak' && !paragraph.hideCellEndMark;
-	if (!hiddenCellMark) flushLine(lines.length === 0 || endsWithLineBreak, undefined);
+	if (!hiddenCellMark)
+		flushLine(lines.length === 0 || endsWithLineBreak, undefined, { paragraphEnd: true });
 
 	const lastIndex = lines.length - 1;
 	for (let index = 0; index < lines.length; index++) {
