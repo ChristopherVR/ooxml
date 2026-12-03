@@ -29,6 +29,29 @@ export function calcChartTickPosition(pixels: number): number {
 	return Math.trunc(pixels / CSS_PX_PER_HUNDREDTH_MM) * CSS_PX_PER_HUNDREDTH_MM;
 }
 
+export function calcHorizontalAxisBaseline(bottom: number, fontSize: number): number {
+	return (
+		calcChartTickPosition(bottom) + calcChartTickPosition(fontSize * 0.92) + CALC_AXIS_LABEL_GAP
+	);
+}
+
+/** Calc lays chart labels out at an integral screen font size before printing them. */
+export function calcChartPrintAdvances(
+	label: string,
+	attrs: NonNullable<Parameters<typeof text>[3]>,
+	options: ChartSvgOptions,
+) {
+	const size = attrs.size ?? 10;
+	const measure = options.measureLegendText
+		? { ...options, measureText: options.measureLegendText }
+		: options;
+	return {
+		size: calcDrawingFontSize(size),
+		length: chartTextWidth(label, { ...attrs, size: Math.round(size) }, measure),
+		proportionalPdfAdvances: true,
+	};
+}
+
 /** The main chart title starts at the diagram margin plus 1.35 mm. */
 export function calcChartTitleInset(frameHeight: number): number {
 	return frameHeight * CALC_CHART_MARGIN + 135 * CSS_PX_PER_HUNDREDTH_MM - 4;
@@ -81,13 +104,13 @@ export function calcChartPlaceholderSvg(
 	const attrs = {
 		anchor: 'middle',
 		family: 'Liberation Serif, Times New Roman, serif',
-		size: 13,
+		size: calcChartTickPosition(13) + CSS_PX_PER_HUNDREDTH_MM / 2,
 		fill: '#000000',
 	} as const;
 	const first = 'One or more chart types are unsupported in this version';
 	const second = 'of LibreOffice';
 	const messageWidth = chartTextWidth(first, attrs, options);
-	// The reference device lays out the text at 13 pixels and prints the 10-point glyphs.
+	// Calc measures the 13-pixel label on the chart drawing grid and prints the 10-point glyphs.
 	const printAttrs = {
 		...attrs,
 		size: calcDrawingFontSize(chartPointsToPixels(10)),

@@ -12,10 +12,10 @@ import { chartAreaRect, chartTextAttributes, chartGradientPaint } from './chart-
 import { chartLegendSvg } from './chart-svg-legend';
 import { chartRichTitleSvg } from './chart-svg-title-text';
 import {
-	calcChartFontSize,
 	calcChartPlaceholder,
 	calcChartPlaceholderSvg,
 	calcChartTitleInset,
+	calcChartPrintAdvances,
 	calcColumnChart,
 } from './chart-svg-calc-print';
 import {
@@ -106,18 +106,11 @@ export function renderChartSvg(
 		const baseline = calcTitleFont
 			? calcChartTitleInset(h) + 4 + 0.3 * size + calcTitleFont.ascent
 			: 8 + size + calcInset - (calcExtended ? 2 : 0);
-		const printMeasure = options.measureLegendText
-			? { ...options, measureText: options.measureLegendText }
-			: options;
 		const titleMarkup = text(w / 2, baseline, label, {
 			anchor: 'middle',
 			fill: '#404040',
 			...attrs,
-			...(calcTitleFont && {
-				size: calcChartFontSize(size),
-				length: chartTextWidth(label, { ...attrs, size: Math.round(size) }, printMeasure),
-				proportionalPdfAdvances: true,
-			}),
+			...(calcTitleFont && calcChartPrintAdvances(label, attrs, options)),
 		});
 		if (options.calcPrint) foregroundTitle = titleMarkup;
 		else out.push(titleMarkup);

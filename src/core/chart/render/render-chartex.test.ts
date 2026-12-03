@@ -79,7 +79,10 @@ describe('waterfall painting', () => {
 			width: 480,
 			height: 300,
 			calcPrint: true,
-			measureText: (text, font) => (font.includes('13px Liberation Serif') ? text.length * 5 : 0),
+			measureText: (text, font) =>
+				font.includes('Liberation Serif') && Number.parseFloat(font.split(' ')[2] ?? '') < 13
+					? text.length * 5
+					: 0,
 		});
 		const spans = [...svg.matchAll(/<text ([^>]+)>(One or more [^<]+|of LibreOffice)<\/text>/gu)];
 		expect(spans).toHaveLength(2);
@@ -140,6 +143,9 @@ describe('histogram painting', () => {
 		const lengths = marks.map(([, , start, end]) => Math.round(Number(end) - Number(start)));
 		expect(lengths).toContain(11);
 		expect(lengths).toContain(9);
+		expect(svg).toMatch(
+			/<text [^>]*textLength="[\d.]+" data-pdf-proportional-advances="true"[^>]*>[[(]/u,
+		);
 	});
 
 	it('bins the observations and draws one gapless count bar per bin', () => {

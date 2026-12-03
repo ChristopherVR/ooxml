@@ -16,6 +16,12 @@ import { pointLabels, type PointMark } from './chart-svg-labels';
 import { chartMarkerRadius, chartSeriesMarkerSvg } from './chart-svg-markers';
 import { powerpointPrintPlot } from './chart-svg-powerpoint-print';
 import { chartTextWidth, type ChartSvgOptions } from './chart-svg-text-metrics';
+import {
+	CALC_AXIS_LABEL_GAP,
+	calcChartFontSize,
+	calcChartTickPosition,
+	calcHorizontalAxisBaseline,
+} from './chart-svg-calc-print';
 
 export function scatter(
 	model: ChartViewModel,
@@ -42,9 +48,12 @@ export function scatter(
 	const labelW = valueLabels
 		? Math.max(...yLabels.map((l) => textWidth(l, valueSize)), 8) + (calcBubble ? 3 : 6)
 		: 4;
-	const topInset = calcBubble ? valueSize * 0.46 + 4 : 4;
+	const topInset = calcBubble ? valueSize * 0.45 + 4 : 4;
+	const lineColor = model.appearance?.chartArea?.lineColor;
+	const border =
+		calcBubble && lineColor && lineColor !== 'none' ? chartStroke(model, 'chartArea').width : 0;
 	const auto: Rect = {
-		x: area.x + labelW,
+		x: area.x + labelW - border / 2,
 		y: area.y + topInset,
 		w: Math.max(1, area.w - labelW - 8),
 		h: Math.max(1, area.h - Math.max(20, categorySize * 1.5) - (topInset - 4)),
@@ -118,16 +127,19 @@ export function scatter(
 	if (model.axes?.category)
 		out.push(axisGridlines(model, model.axes.category, xs.ticks, px, plot, true));
 	const valueText = options?.calcPrint ? [] : out;
+	const plotBottom = plot.y + plot.h;
+	const calcCategoryBaseline = calcHorizontalAxisBaseline(plotBottom, categorySize);
 	ys.ticks.forEach((t, i) => {
 		if (valueLabels)
 			valueText.push(
 				text(
-					plot.x - (printPlot ? valueSize * 0.92 : 4),
-					py(t) + valueSize * 0.3,
+					plot.x - (printPlot ? valueSize * 0.92 : calcBubble ? CALC_AXIS_LABEL_GAP : 4),
+					calcBubble ? calcChartTickPosition(py(t)) + valueSize / 3 : py(t) + valueSize * 0.3,
 					yLabels[i] ?? '',
 					{
 						anchor: 'end',
 						...valueAttrs,
+						...(calcBubble && { size: calcChartFontSize(valueSize), precisePosition: true }),
 					},
 				),
 			);
@@ -139,11 +151,14 @@ export function scatter(
 			out.push(
 				text(
 					px(t),
-					plot.y + plot.h + (printPlot ? categorySize * 1.58 : categorySize + 3),
+					calcBubble
+						? calcCategoryBaseline
+						: plotBottom + (printPlot ? categorySize * 1.58 : categorySize + 3),
 					axisTickText(t, model.axes?.category),
 					{
 						anchor: 'middle',
 						...categoryAttrs,
+						...(calcBubble && { size: calcChartFontSize(categorySize), precisePosition: true }),
 					},
 				),
 			);

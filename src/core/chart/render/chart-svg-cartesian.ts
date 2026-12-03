@@ -19,9 +19,11 @@ import {
 	CALC_EXTENDED_AXIS_COLOR,
 	CALC_EXTENDED_AXIS_STROKE,
 	calcChartFontSize,
+	calcChartPrintAdvances,
 	calcChartTickPosition,
 	calcColumnChart,
 	calcExtendedAxisTicks,
+	calcHorizontalAxisBaseline,
 } from './chart-svg-calc-print';
 
 export interface Frame {
@@ -266,10 +268,7 @@ export function cartesianAxes(
 						? CALC_AXIS_LABEL_GAP
 						: 4;
 	const categoryLabelGap = extended ? 8 : 3 - plotBottomAdjustment;
-	const columnLabelBaseline =
-		calcChartTickPosition(plot.y + plot.h) +
-		calcChartTickPosition(categorySize * 0.92) +
-		CALC_AXIS_LABEL_GAP;
+	const columnLabelBaseline = calcHorizontalAxisBaseline(plot.y + plot.h, categorySize);
 	scale.ticks.forEach((t, i) => {
 		const p = value(t);
 		const label = labels[i] ?? '';
@@ -331,6 +330,10 @@ export function cartesianAxes(
 	model.categories.forEach((c, i) => {
 		if (dates || !categoryLabels || i % step !== 0) return;
 		const p = band(i);
+		const label =
+			printPlot && printOptions
+				? fitChartText(c, bandSize * step, categoryAttrs, printOptions)
+				: fit(c, bandSize * step, categorySize);
 		if (horizontal)
 			out.push(
 				text(plot.x - 4, p + categorySize * 0.3, fit(c, catW - 6, categorySize), {
@@ -346,13 +349,12 @@ export function cartesianAxes(
 						? columnLabelBaseline
 						: (waterfall ? zero : plot.y + plot.h) +
 								(printPlot ? categorySize * 1.58 : categorySize + categoryLabelGap),
-					printPlot && printOptions
-						? fitChartText(c, bandSize * step, categoryAttrs, printOptions)
-						: fit(c, bandSize * step, categorySize),
+					label,
 					{
 						anchor: 'middle',
 						...categoryAttrs,
 						...(columnMargin && { size: calcChartFontSize(categorySize), precisePosition: true }),
+						...(extended && options && calcChartPrintAdvances(label, categoryAttrs, options)),
 					},
 				),
 			);

@@ -122,6 +122,19 @@ describe('bubble headroom', () => {
 <c:valAx><c:axId val="2"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:crossAx val="1"/></c:valAx></c:plotArea></c:chart></c:chartSpace>`;
 	};
 
+	it('uses the Calc print font grid for both bubble axes', () => {
+		const { chartSpace } = parseChartSpace(bubble([1, 2, 3, 4], [1, 2, 3, 8], [1, 2, 3, 10]));
+		const svg = renderChartSpaceSvg(chartSpace, { width: 480, height: 300, calcPrint: true });
+		for (const anchor of ['middle', 'end']) {
+			const caption = new RegExp(
+				`<text [^>]*font-size="([\\d.]+)"[^>]*text-anchor="${anchor}"[^>]*>`,
+				'u',
+			);
+			const size = Number(caption.exec(svg)?.[1]) * 0.75;
+			expect(size).toBeCloseTo(10.006, 3);
+		}
+	});
+
 	it('keeps bubbles on the extreme axis values inside the plot', () => {
 		const svg = render(bubble([1, 2, 3, 4], [1, 2, 3, 8], [1, 2, 3, 10]));
 		const circles = [...svg.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/g)].map(
