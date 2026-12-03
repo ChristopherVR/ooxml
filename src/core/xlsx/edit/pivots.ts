@@ -10,8 +10,7 @@ import {
 import { forEachCellInRange, putCell, deleteCell } from '../cells';
 import type { PivotTable, PivotTableOptions, Workbook } from '../model';
 import { pivotGrid } from '../pivot/aggregate';
-import { pivotCellFormats } from '../pivot/cell-formats';
-import { pivotMeasures } from '../pivot/measures';
+import { pivotFormatter } from './pivot-formats';
 import { pivotCaption, pivotSourceData, validatePivotFields } from '../pivot/data';
 import { pivotSourceRange } from '../pivot/source';
 import { type EditContext, sheetAt } from './context';
@@ -167,6 +166,7 @@ export function writePivot(
 						] as const,
 				),
 			);
+			const formats = pivotFormatter(ctx.workbook, next, grid, location, old);
 			const styles = new Map<string, number>();
 			forEachCellInRange(sheet, location, (cell, row, col) => {
 				if (cell.styleId !== undefined) styles.set(`${row}:${col}`, cell.styleId);
@@ -174,7 +174,10 @@ export function writePivot(
 			if (old)
 				forEachCellInRange(sheet, old.location, (cell, row, col) => {
 					if (cell.styleId !== undefined)
-						putCell(sheet, row, col, { value: null, styleId: cell.styleId });
+						putCell(sheet, row, col, {
+							value: null,
+							styleId: formats.release(cell.styleId, row, col),
+						});
 					else deleteCell(sheet, row, col);
 				});
 			inside?.();
@@ -183,15 +186,6 @@ export function writePivot(
 				? list.map((entry) => (entry === old ? next : entry))
 				: [...list, next];
 			applyPivotChartUpdates(ctx.workbook, charts);
-			const formatOf = pivotCellFormats(next, grid);
-			// A format taken off a field returns its cells to General, as a refresh in Excel does.
-			const cleared = !!old && pivotMeasures(old).some((measure) => measure.numberFormat);
-			const patchers = new Map<string, (id: number | undefined) => number>();
-			const formatted = (id: number | undefined, numFmt: string) => {
-				let patch = patchers.get(numFmt);
-				if (!patch) patchers.set(numFmt, (patch = stylePatcher(ctx.workbook, { numFmt })));
-				return patch(id);
-			};
 			grid.values.forEach((line, row) =>
 				line.forEach((value, col) => {
 					const r = startRow(location, row);
@@ -206,13 +200,7 @@ export function writePivot(
 						)
 							styleId = indents.get(indent)!(styleId);
 					}
-					const body = row >= grid.firstDataRow && col >= (grid.rowLabelColumns ?? 1);
-					const numFmt = formatOf(row, col) ?? (cleared && body ? 'General' : undefined);
-					if (
-						numFmt !== undefined &&
-						(numFmt !== 'General' || styleAt(ctx.workbook, styleId).numFmt !== 'General')
-					)
-						styleId = formatted(styleId, numFmt);
+					styleId = formats.place(styleId, row, col);
 					putCell(sheet, r, c, { value, ...(styleId !== undefined ? { styleId } : {}) });
 				}),
 			);

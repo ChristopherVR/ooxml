@@ -3,6 +3,8 @@ import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { field, fieldset, select, textInput } from './fields';
 import { button } from './frame';
 
+let formatIds = 0;
+
 /**
  * The Number Format button of Value Field Settings: opens Format Cells with only the Number tab
  * and keeps the chosen code (empty for General, which Excel stores as no format).
@@ -18,6 +20,8 @@ export function pivotNumberFormatControl(
 	const open = button(ctx, 'Number Format');
 	const current = doc.createElement('span');
 	current.dataset.pivotNumberFormat = '';
+	current.id = `xve-pivot-format-${++formatIds}`;
+	open.setAttribute('aria-describedby', current.id);
 	let code = initial ?? '';
 	const show = () => {
 		current.textContent = code || ctx.t('General');

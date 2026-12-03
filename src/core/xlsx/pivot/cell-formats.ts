@@ -19,8 +19,10 @@ export function pivotCellFormats(
 	const onRows = pivotValuesIndex(pivot) >= 0;
 	return (row, col) => {
 		if (row < grid.firstDataRow || col < first) return undefined;
+		const entry = onRows ? grid.rowEntries?.[row - grid.firstDataRow] : undefined;
+		// With Values on rows Excel gives a blank row between groups the first measure's format.
 		const measure = onRows
-			? grid.rowEntries?.[row - grid.firstDataRow]?.measure
+			? (entry?.measure ?? (entry?.type === 'blank' ? 0 : undefined))
 			: (col - first) % measures.length;
 		return measure === undefined ? undefined : measures[measure]?.numberFormat;
 	};

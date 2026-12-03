@@ -719,14 +719,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P2** PivotTable value field number formats (`dataField/@numFmtId`) are read, written and
       laid onto the report: every cell of the value body (data, subtotals, grand totals, blank
       intersections and blank rows; not labels or headers) takes its data field's format, per
-      measure with Values on columns or rows, and a removed format returns them to General. The
-      Number Format button of Value Field Settings (primary and additional values) reuses the
-      Format Cells Number tab, with undo. Measured with Excel COM (the `s` styles it saves
-      and `Range.NumberFormat`, `scripts/office/xlsx/record-xlsx-pivot-number-formats.ps1`); a
-      workbook saved here reopens in Excel without repair and keeps both formats after
-      `RefreshTable`. Show Values As (`showDataAs`) reports stay read-only, so Excel's own
-      percentage formats for them are not modelled
-      (`xlsx/pivot/number-format.test.ts`, `src/ui/src/xlsx/dialogs/pivots.test.ts`,
+      measure with Values on columns or rows, and a removed format returns only the cells the
+      report formatted to General (a format set by hand is kept, and cells that stop being value
+      body give theirs back). The Number Format button of Value Field Settings (primary and
+      additional values) reuses the Format Cells Number tab, with undo. Measured with Excel COM
+      (`scripts/office/xlsx/record-xlsx-pivot-number-formats.ps1`, fixtures
+      `excel-pivot-numfmt-*.xlsx`): a refresh here reproduces the numFmt of every cell Excel saved
+      for tabular, cross-tab and Values-on-rows reports, and for blank lines with Values on
+      columns. Not matched: blank lines with Values on rows (Excel gives the blank row the first
+      measure's format, applied here, but the model places those rows differently, a layout gap),
+      and the formats of outline header rows with Values on rows (not measured). Show Values As
+      (`showDataAs`) reports stay read-only, so Excel's own percentage formats for them are not
+      modelled (`xlsx/pivot/number-format.test.ts`, `src/ui/src/xlsx/dialogs/pivots.test.ts`,
       `e2e/xlsx/pivot-number-format.spec.ts`).
 - [x] **P1** Insert: Shapes (the shared preset gallery), Text Box, New Note (a legacy note) and
       Header & Footer (edited in Page Layout view), with undo and save round trips

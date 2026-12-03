@@ -6,6 +6,7 @@ import { saveXlsx } from '../write/index';
 import { createEditSession } from '../edit/session';
 import { getCell } from '../cells';
 import { styleAt } from '../styles';
+import type { Workbook } from '../model';
 import { pivotGrid } from './aggregate';
 
 it('writes and reads back the number formats of PivotTable value fields', async () => {
@@ -48,10 +49,8 @@ it('writes and reads back the number formats of PivotTable value fields', async 
 	expect(wb.sheets[summary]!.pivotTables![0]!.valueNumberFormat).toBeUndefined();
 });
 
-async function summary() {
-	const wb = await loadXlsx(
-		readFileSync(new URL('../__fixtures__/excel-pivot-values.xlsx', import.meta.url)),
-	);
+async function summary(fixture = 'excel-pivot-values.xlsx') {
+	const wb = await loadXlsx(readFileSync(new URL(`../__fixtures__/${fixture}`, import.meta.url)));
 	const index = wb.sheets.findIndex((sheet) => sheet.name === 'Summary');
 	const sheet = wb.sheets[index]!;
 	return { wb, index, sheet, pivot: sheet.pivotTables![0]!, edit: createEditSession(wb) };
@@ -124,4 +123,113 @@ it('formats a Values-on-rows report per measure and keeps the format through sav
 	}
 	const saved = await loadXlsx(await saveXlsx(wb));
 	expect(bodyFormats(saved, index)).toEqual(formats);
+});
+
+/** The number format of every cell of the report, by position. */
+function reportFormats(wb: Workbook, index: number): string[] {
+	const sheet = wb.sheets[index]!;
+	const { start, end } = sheet.pivotTables![0]!.location;
+	const out: string[] = [];
+	for (let row = start.row; row <= end.row; row++)
+		for (let col = start.col; col <= end.col; col++)
+			out.push(`${row}:${col}=${styleAt(wb, getCell(sheet, row, col)?.styleId).numFmt}`);
+	return out;
+}
+
+// Recorded with scripts/office/xlsx/record-xlsx-pivot-number-formats.ps1 (Excel 16): the styles
+// Excel saves for the value cells are what a refresh here lays out too.
+it.each(['tabular', 'cross', 'rows-values'])(
+	'a refresh gives the cells of the Excel report %s the formats Excel saved',
+	async (name) => {
+		const wb = await loadXlsx(
+			readFileSync(new URL(`../__fixtures__/excel-pivot-numfmt-${name}.xlsx`, import.meta.url)),
+		);
+		const index = wb.sheets.findIndex((sheet) => sheet.name === 'Summary');
+		const saved = reportFormats(wb, index);
+		expect(saved.some((entry) => !entry.endsWith('=General'))).toBe(true);
+		const pivot = wb.sheets[index]!.pivotTables![0]!;
+		createEditSession(wb).refreshPivotTable(index, pivot.name);
+		expect(reportFormats(wb, index)).toEqual(saved);
+	},
+);
+
+// Blank lines between groups are not imported as an editable report, so the model's layout of
+// the same report (built from the tabular recording) is compared with the styles Excel saved.
+// (With Values on rows the model's blank-line rows sit elsewhere than Excel's, a layout gap this
+// test does not cover.)
+it.each([['outline-blank', { additionalValues: [], valueNumberFormat: '0.00%' }]])(
+	'lays out blank lines like the Excel report %s',
+	async (name, patch) => {
+		const excel = await loadXlsx(
+			readFileSync(new URL(`../__fixtures__/excel-pivot-numfmt-${name}.xlsx`, import.meta.url)),
+		);
+		const { wb, index, pivot, edit } = await summary('excel-pivot-numfmt-tabular.xlsx');
+		edit.refreshPivotTable(index, pivot.name, { ...patch, display: { blankRows: true } });
+		const sheet = excel.sheets[excel.sheets.findIndex((entry) => entry.name === 'Summary')]!;
+		const { start, end } = wb.sheets[index]!.pivotTables![0]!.location;
+		const read = (book: Workbook, from: typeof sheet) => {
+			const out: string[] = [];
+			for (let row = start.row; row <= end.row; row++)
+				for (let col = start.col; col <= end.col; col++)
+					out.push(`${row}:${col}=${styleAt(book, getCell(from, row, col)?.styleId).numFmt}`);
+			return out;
+		};
+		expect(read(wb, wb.sheets[index]!)).toEqual(read(excel, sheet));
+	},
+);
+
+it('takes a format back from the cells that stop being the value body', async () => {
+	const { wb, index, pivot, edit } = await summary();
+	edit.refreshPivotTable(index, pivot.name, { valueNumberFormat: '"$"#,##0.00' });
+	const before = wb.sheets[index]!.pivotTables![0]!.location;
+	// A numeric column field puts numbers in the header row, which are not report values.
+	edit.refreshPivotTable(index, pivot.name, { columnField: 'Quantity' });
+	const after = wb.sheets[index]!.pivotTables![0]!;
+	const grid = pivotGrid(after);
+	const formats = reportFormats(wb, index);
+	const width = after.location.end.col - after.location.start.col + 1;
+	for (const [at, entry] of formats.entries()) {
+		const row = Math.floor(at / width);
+		const col = at % width;
+		const body = row >= grid.firstDataRow && col >= (grid.rowLabelColumns ?? 1);
+		if (!body) expect(entry.endsWith('=General'), `${row}:${col} ${entry}`).toBe(true);
+	}
+	// A smaller report leaves the vacated cells General.
+	edit.refreshPivotTable(index, pivot.name, { columnField: '' });
+	const small = wb.sheets[index]!.pivotTables![0]!.location;
+	const sheet = wb.sheets[index]!;
+	for (let row = before.start.row; row <= after.location.end.row; row++)
+		for (let col = before.start.col; col <= after.location.end.col; col++) {
+			const inside =
+				row >= small.start.row &&
+				row <= small.end.row &&
+				col >= small.start.col &&
+				col <= small.end.col;
+			if (!inside) expect(styleAt(wb, getCell(sheet, row, col)?.styleId).numFmt).toBe('General');
+		}
+});
+
+it('keeps a number format the user set by hand on another measure', async () => {
+	const { wb, index, pivot, edit } = await summary();
+	edit.refreshPivotTable(index, pivot.name, {
+		valueNumberFormat: '#,##0',
+		additionalValues: [{ field: 'Quantity', aggregate: 'sum', caption: 'Sum of Quantity' }],
+	});
+	const sheet = wb.sheets[index]!;
+	const { start, end } = sheet.pivotTables![0]!.location;
+	const quantity = start.col + (pivotGrid(sheet.pivotTables![0]!).rowLabelColumns ?? 1) + 1;
+	edit.applyStyle(
+		index,
+		[{ start: { row: start.row + 1, col: quantity }, end: { row: end.row, col: quantity } }],
+		{
+			numFmt: '0%',
+		},
+	);
+	edit.refreshPivotTable(index, pivot.name);
+	expect(styleAt(wb, getCell(sheet, end.row, quantity)?.styleId).numFmt).toBe('0%');
+	// Taking the format off the first measure leaves the hand-made one alone, and the user's own
+	// style on a first-measure cell survives the removal too (here a fill, kept with General).
+	edit.refreshPivotTable(index, pivot.name, { valueNumberFormat: null });
+	expect(styleAt(wb, getCell(sheet, end.row, quantity)?.styleId).numFmt).toBe('0%');
+	expect(styleAt(wb, getCell(sheet, end.row, quantity - 1)?.styleId).numFmt).toBe('General');
 });

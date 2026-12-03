@@ -19,6 +19,8 @@ export const DIALOG_CSS = `
 .xve-btn:disabled { opacity: .5; cursor: default; }
 .xve-field { display: grid; grid-template-columns: minmax(110px, auto) 1fr; align-items: center; gap: 8px; }
 .xve-field-label { color: var(--xve-muted-foreground, var(--office-muted-foreground, #605e5c)); }
+.xve-pivot-number-format { display: flex; align-items: center; gap: 8px; }
+.xve-pivot-number-format span { color: var(--xve-muted-foreground, var(--office-muted-foreground, #605e5c)); }
 .xve-input { box-sizing: border-box; min-height: 28px; padding: 3px 6px; border-radius: var(--xve-radius, var(--office-radius, 4px));
 	border: 1px solid var(--xve-input, var(--office-control-border, #8a8886)); background: var(--xve-background, var(--office-background, #fff)); color: inherit; font: inherit; min-width: 0; }
 textarea.xve-input { resize: vertical; }
