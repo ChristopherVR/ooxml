@@ -343,6 +343,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       matches automatic plot and label insets more closely for stock and combination charts.
 - [x] **P2** Calc PDF measures line-chart legends with the printed font and uses physical key,
       marker and gap sizes for classic line and combination charts.
+- [x] **P2** Calc PDF uses the print grid for column chart labels, reserves the plot's right edge
+      inside the chart border, and sizes square legend keys from the legend font.
 - [x] **P2** Calc PDF automatically positions classic chart titles using the printed font's
       ascent and measures their horizontal advances separately from the axes.
 - [x] **P2** Calc PDF prints unsupported-chart captions at their physical font size and retains
