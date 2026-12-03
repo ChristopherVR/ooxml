@@ -59,7 +59,7 @@ function scan(node: FormulaAst, native: boolean): Scan {
 				const s = scan(arg, inner);
 				needs ||= s.needs;
 				// A multi-cell reference there is #VALUE!, never a lifted or intersected value.
-				if (spec?.scalarRefParams?.includes(i) && arg.type === 'ref') return;
+				if (spec?.scalarRefParams?.includes(i) && isReference(arg)) return;
 				if (spec && !spec.lazy && paramKind(spec, i) === 'value' && s.multi) {
 					multi = true;
 					if (!inner) needs = true;
@@ -72,6 +72,15 @@ function scan(node: FormulaAst, native: boolean): Scan {
 		default:
 			return { multi: false, needs: false };
 	}
+}
+
+/** A node that yields a reference (not an array): a cell or range, a table column, a range operator. */
+function isReference(node: FormulaAst): boolean {
+	return (
+		node.type === 'ref' ||
+		node.type === 'structured' ||
+		(node.type === 'binary' && (node.op === ':' || node.op === ' ' || node.op === ','))
+	);
 }
 
 /**

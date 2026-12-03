@@ -582,7 +582,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       5,459 for a tail call, then `#NUM!`, not 1,000;
       `__fixtures__/excel-lambda-recursion.json`, `record-xlsx-lambda-recursion.ps1`) and the
       engine now stops at the same depth deterministically (`MAX_LAMBDA_DEPTH`, 4,095 nested
-      calls), but the JavaScript stack ends a recursion first, at about 700 levels (`#NUM!`):
+      calls: the recording counts the levels reached below the first call, the cap counts
+      the calls including it), but the JavaScript stack ends a recursion first, at about 700 levels (`#NUM!`):
       reaching Excel's depth needs an evaluator that does not recurse on the JavaScript stack.
       Only the calculation on open has a time limit: a recalculation after an edit of a workbook
       with many slow formulas (each within its budget) still runs to the end on the page, because
@@ -594,8 +595,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Excel 16: Data > Sort (ascending, descending, case sensitive) and SORT() give the same order
       on 129 texts (accents, case, hyphens and apostrophes, digits in text, symbols, full and half
       width, kana, ligatures, ß/ss, sigma forms), and the `<` matrix of that list and of
-      lists of 700 single characters, accents, letters, dashes and hyphen positions; 0 of the
-      recorded pairs differ (`__fixtures__/excel-text-order.json`,
+      lists of single characters (721 symbols, accents, 277 letters, dashes, hyphen positions):
+      the committed fixture holds the full recorded rankings and all pairs agree except 62 of
+      259,560 symbol pairs, all among 31 letterlike symbols (U+2100 block, such as the
+      Planck constant) that sort among the letters in Excel and are placed by code point here
+      (`__fixtures__/excel-text-order.json`,
       `formula/text-order-excel.test.ts`, `record-xlsx-text-order-*.ps1`, `record-xlsx-text-sort.ps1`).
       Fixed on the way (formulas and SORT changed too): non-ASCII symbols, currency and
       punctuation now sort as Excel's symbol block, acute before grave and the other accents in
@@ -607,10 +611,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       character with simple case folding and ignores nothing, which is what Find already did;
       only the Kelvin sign (`K` matches `k`) differed, fixed with the `u` flag
       (`edit/find-excel.test.ts`). 100,000 texts sort in about the time of the browser
-      collator (120 to 180 ms). Still unmeasured: the order of rarer symbols (arrows, maths,
-      shapes sort after the measured block, by code point), scripts beyond Latin, Greek, Cyrillic,
-      kana, Hebrew, Arabic, Thai, Hangul and Han, and whether the drop-down merges case variants
-      (Excel's list is not readable through COM).
+      collator (120 to 180 ms). Equality (`=`, COUNTIF, XMATCH) was recorded for 25 pairs
+      (`__fixtures__/excel-text-equality.json`): circled and superscript forms equal each other
+      but not the digit, ß equals ss. Still unmeasured: scripts beyond Latin, Greek, Cyrillic,
+      Armenian, kana, Hebrew, Arabic, Thai, Hangul and Han, the order of the 31 letterlike
+      symbols, and whether the drop-down merges case variants (Excel's list is not readable
+      through COM).
 - [x] **P2** `INFO`, `ASC`, `DBCS`, `JIS`, `PHONETIC` and `EUROCONVERT` are implemented locally
       (`formula/functions/info.ts`, `text-east-asian.ts`, `euroconvert.ts`; unit tests in
       `info-east-asian-euro.test.ts`; regenerated `docs/xlsx/functions.md`). `INFO("directory")`

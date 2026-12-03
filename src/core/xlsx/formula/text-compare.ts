@@ -8,103 +8,37 @@
 // - Character by character (MATCH, VLOOKUP, HLOOKUP, wildcards, SEARCH): each character matches
 //   its simple case folding, so "ẞ" is "ß" and "ς" is "σ", but "ß" is not "ss".
 
+import {
+	SYMBOL_INDEX,
+	IGNORABLE,
+	IGNORABLE_KIND,
+	NEAR_LETTER,
+	MARK_WEIGHT,
+	DOTLESS,
+	VARIANT_MARK,
+	SUBSCRIPT_MARK,
+	SYMBOL,
+	DIGIT,
+	LETTER,
+	UNLISTED_SYMBOL,
+	OTHER_LETTER,
+	ASCII_WEIGHT,
+	EXPANSIONS,
+	MARK,
+	FORMAT,
+	NUMERAL,
+	FRACTION,
+	NUMERAL_ONLY,
+	SYMBOLIC,
+	isAllAscii,
+} from './text-weights';
+
 /** Which of the two rules a lookup compares text by. */
 export type TextRule = 'chars' | 'linguistic';
 
 /** The text two values must share to be equal under `rule`. */
 export const ruleKey = (text: string, rule: TextRule): string =>
 	rule === 'chars' ? foldText(text) : textKey(text);
-
-import { MARK_ORDER_HEX, SYMBOL_ORDER_HEX } from './text-order-tables';
-
-/** Excel's order of the symbols it was measured on (the ASCII ones among them), the space lowest. */
-const SYMBOL_INDEX = new Map(
-	SYMBOL_ORDER_HEX.split(' ').map(
-		(hex, i) => [String.fromCodePoint(parseInt(hex, 16)), i] as const,
-	),
-);
-/**
- * Hyphens, apostrophes and dashes, in Excel's tie-break order. They have no weight of their own:
- * they sort only after every other difference ("coop" < "co'op" < "co-op"), and among themselves
- * in this order (measured between letters, `a-b` to `a` + dash + `b`).
- */
-const IGNORABLE = "'＇-－−‐‑‧⁃‒–—―";
-/**
- * Letters that sort as the Latin letter they resemble followed by a character just below "a"
- * (measured: "o" < "ø" < "oe"), the fraction ordering those among themselves.
- */
-const NEAR_LETTER = new Map<string, readonly [string, number]>([
-	['đ', ['d', 0.25]],
-	['ð', ['d', 0.5]],
-	['ł', ['l', 0.25]],
-	['ø', ['o', 0.25]],
-	['þ', ['t', 0.25]],
-	['ŋ', ['n', 0.5]],
-	['ƒ', ['f', 0.25]],
-	['ĸ', ['k', 0.25]],
-	['ȷ', ['j', 0.25]],
-	['ǆ', ['d', 0.75]],
-	['ǉ', ['l', 0.5]],
-	['ŉ', ['n', 0.25]],
-]);
-/** Weight of each combining mark among the others; 0 is the dotless i's. */
-const MARK_WEIGHT = new Map(
-	MARK_ORDER_HEX.split(' ').map((hex, i) => [parseInt(hex, 16), i + 1] as const),
-);
-/** The mark weight that follows a plain letter and precedes every accent (dotless i). */
-const DOTLESS = String.fromCharCode(0);
-
-const SYMBOL = 0x100;
-const DIGIT = 0x200;
-const LETTER = 0x300;
-/** Symbols outside the measured table: after it, before the digits, by code point. */
-const UNLISTED_SYMBOL = SYMBOL + 0x80;
-const OTHER_LETTER = 0x20_0000;
-
-/** Primary weight of each ASCII code unit (folded), `-1` for the ignorable ones. */
-const ASCII_WEIGHT = new Int32Array(128);
-for (let code = 0; code < 128; code++) {
-	const ch = String.fromCharCode(code);
-	const lower = ch.toLowerCase().charCodeAt(0);
-	if (IGNORABLE.includes(ch)) ASCII_WEIGHT[code] = -1;
-	else if (code >= 0x30 && code <= 0x39) ASCII_WEIGHT[code] = DIGIT + code;
-	else if (lower >= 0x61 && lower <= 0x7a) ASCII_WEIGHT[code] = LETTER + lower;
-	else {
-		const at = SYMBOL_INDEX.get(ch);
-		ASCII_WEIGHT[code] = at === undefined ? code : SYMBOL + at;
-	}
-}
-
-/** Expansions a linguistic comparison makes, after case folding. */
-const EXPANSIONS: ReadonlyMap<string, string> = new Map([
-	['ß', 'ss'],
-	['æ', 'ae'],
-	['œ', 'oe'],
-	['ﬀ', 'ff'],
-	['ﬁ', 'fi'],
-	['ﬂ', 'fl'],
-	['ﬃ', 'ffi'],
-	['ﬄ', 'ffl'],
-	['ﬅ', 'st'],
-	['ﬆ', 'st'],
-	['ĳ', 'ij'],
-]);
-
-const MARK = /\p{M}/u;
-/** Format characters (soft hyphen, joiners): no weight, equal to their absence. */
-const FORMAT = /\p{Cf}/u;
-/** Numbers with no digit form (fractions, Roman numerals): after the digits, before the letters. */
-const NUMERAL = /[\p{Nl}\p{No}]/u;
-const FRACTION = /[¼-¾⅐-⅟]/;
-const NUMERAL_ONLY = /\p{Nl}/u;
-const SYMBOLIC = /[\p{P}\p{S}\p{Z}\p{C}]/u;
-
-function isAllAscii(text: string): boolean {
-	for (let i = 0; i < text.length; i++) {
-		if (text.charCodeAt(i) >= 0x80) return false;
-	}
-	return true;
-}
 
 /** Folded code units outside ASCII, as met: at most one entry per code unit. */
 const FOLDED = new Map<string, string>();
@@ -134,13 +68,52 @@ export function foldText(text: string): string {
 	return out;
 }
 
+/**
+ * The text decomposed (accents become marks), except the symbols that Excel orders as one
+ * character although they are a symbol and the combining long solidus (not equal, arrows crossed).
+ */
+function decompose(text: string): string {
+	const nfd = text.normalize('NFD');
+	if (!nfd.includes('̸')) return nfd;
+	let out = '';
+	for (const ch of text) out += SYMBOL_INDEX.has(ch) ? ch : ch.normalize('NFD');
+	return out;
+}
+
+/** Circled and superscript forms are equal to one another, subscripts only to subscripts (measured). */
+const formMark = (ch: string): string => {
+	const code = ch.codePointAt(0) ?? 0;
+	return code >= 0x2080 && code <= 0x209c ? SUBSCRIPT_MARK : VARIANT_MARK;
+};
+
+/** The linguistic expansion of a (case-folded) character, and whether it is a form of its letters. */
+function expansionOf(ch: string): { text: string; form: boolean } | undefined {
+	const known = EXPANSIONS.get(ch);
+	if (known !== undefined) return { text: known, form: false };
+	if (ch.charCodeAt(0) < 0x80 || SYMBOL_INDEX.has(ch) || IGNORABLE.includes(ch)) return undefined;
+	if (NUMERAL_ONLY.test(ch) || NEAR_LETTER.has(ch)) return undefined;
+	// Compatibility forms that spell out ASCII (trade mark sign, per-cent forms, squared units) sort
+	// as that text but are not equal to it.
+	const compat = ch.normalize('NFKC');
+	return compat.length > 1 && isAllAscii(compat)
+		? { text: compat.toLowerCase(), form: true }
+		: undefined;
+}
+
 /** Linguistic form: folded, decomposed (accents become marks) and expanded. */
 function linguisticForm(text: string): string {
 	let out = '';
-	for (const ch of text.normalize('NFD')) {
-		if (FORMAT.test(ch)) continue;
-		const folded = ch.length === 1 && ch !== 'µ' && !MARK.test(ch) ? foldChar(ch) : ch;
-		out += EXPANSIONS.get(folded) ?? folded;
+	for (const raw of decompose(text)) {
+		if (FORMAT.test(raw) && !IGNORABLE.includes(raw)) continue;
+		const ch = raw.length === 1 && raw !== 'µ' && !MARK.test(raw) ? foldChar(raw) : raw;
+		const expansion = expansionOf(ch);
+		if (expansion) {
+			out += (expansion.form ? VARIANT_MARK : '') + expansion.text;
+			continue;
+		}
+		const { base, variant } = primaryChar(ch);
+		// Circled and superscript forms are equal to one another (Excel: "①" = "¹"), not to the digit.
+		out += variant === 2 ? formMark(ch) + base : ch;
 	}
 	return out;
 }
@@ -155,8 +128,8 @@ export function textKey(text: string): string {
 
 /**
  * The character a width, circled or superscript form, or a kana, stands for, which sorts with it:
- * a variant sorts after it (full-width, superscript), a katakana after hiragana's neighbours is
- * before the hiragana and a half-width katakana before the katakana.
+ * a variant sorts after it (1 full-width, 2 circled and superscript), a katakana before the
+ * hiragana and a half-width katakana before the katakana.
  */
 function primaryChar(ch: string): { base: string; variant: number } {
 	const code = ch.codePointAt(0) ?? 0;
@@ -168,7 +141,6 @@ function primaryChar(ch: string): { base: string; variant: number } {
 	const kana = compat.charCodeAt(0);
 	if (kana >= 0x30a1 && kana <= 0x30f6 && code >= 0xff66 && code <= 0xff9f)
 		return { base: String.fromCharCode(kana - 0x60), variant: -2 };
-	// Full-width forms sort before the circled and superscript ones.
 	return kana < 0x80
 		? { base: foldChar(compat), variant: code >= 0xff01 && code <= 0xff5e ? 1 : 2 }
 		: { base: ch, variant: 0 };
@@ -180,18 +152,22 @@ function weightOf(ch: string): number {
 	if (IGNORABLE.includes(ch)) return -1;
 	const listed = SYMBOL_INDEX.get(ch);
 	if (listed !== undefined) return SYMBOL + listed;
-	if (FRACTION.test(ch)) return DIGIT + 0x30 + 0.5;
+	if (FRACTION.test(ch)) return DIGIT + 0x30 + 0.5 + code / 0x1_0000;
+	if (code === 0x3007) return DIGIT + 0x30 + 0.1;
+	if (code === 0x221e) return DIGIT + 0x3a;
 	if (NUMERAL.test(ch)) return DIGIT + 0x40 + code / 0x2_0000;
 	if (SYMBOLIC.test(ch)) return UNLISTED_SYMBOL + code / 0x2_0000;
-	// Kana sort after Cyrillic and before Hebrew, in the order of the hiragana block.
-	if (code >= 0x3041 && code <= 0x3096) return OTHER_LETTER + 0x530 + code - 0x3041;
+	// Kana sort after Armenian and before Hebrew, in the order of the hiragana block.
+	if (code >= 0x3041 && code <= 0x3096) return OTHER_LETTER + 0x58a + (code - 0x3041) / 0x100;
 	return OTHER_LETTER + code;
 }
 
-/** The weight of a combining mark among the accents; unlisted marks come last, by code point. */
+/** A combining mark's weight among the accents; unlisted marks come last, by full code point. */
 const markChar = (ch: string): string => {
 	const code = ch.codePointAt(0) ?? 0;
-	return String.fromCharCode(MARK_WEIGHT.get(code) ?? 0x400 + (code & 0x3fff));
+	const weight = MARK_WEIGHT.get(code);
+	if (weight !== undefined) return String.fromCharCode(weight);
+	return String.fromCharCode(0x400 + (code >> 16), code & 0xffff);
 };
 
 /** Each level of a linguistic comparison, most significant first. */
@@ -201,7 +177,7 @@ interface Levels {
 	marks: string[];
 	/** Hyphens, apostrophes and dashes: their distance from the end, in primary characters, and kind. */
 	ignorable: number[];
-	/** Full-width and katakana forms by position. */
+	/** Width, circled and kana forms by position. */
 	variant: number[];
 	/** 1 for each upper-case primary character, 0 lower (compared only by a case-sensitive sort). */
 	upper: number[];
@@ -223,13 +199,14 @@ function levels(text: string): Levels {
 function computeLevels(text: string): Levels {
 	const out: Levels = { primary: [], marks: [], ignorable: [], variant: [], upper: [] };
 	const found: { at: number; kind: number }[] = [];
-	for (const raw of text.normalize('NFD')) {
-		if (FORMAT.test(raw)) continue;
+	for (const raw of decompose(text)) {
+		if (FORMAT.test(raw) && !IGNORABLE.includes(raw)) continue;
 		// Final sigma sorts between the lower and the upper case sigma (measured).
 		const upper = raw === raw.toLowerCase() ? (raw === 'ς' ? 0.5 : 0) : 1;
 		// The micro sign is a symbol here, not the Greek mu it folds to.
 		const folded = raw.length === 1 && raw !== 'µ' && !MARK.test(raw) ? foldChar(raw) : raw;
-		for (const ch of EXPANSIONS.get(folded) ?? folded) {
+		const expansion = expansionOf(folded);
+		for (const ch of expansion?.text ?? folded) {
 			if (MARK.test(ch)) {
 				const last = out.marks.length - 1;
 				if (last >= 0) out.marks[last] += markChar(ch);
@@ -254,12 +231,12 @@ function computeLevels(text: string): Levels {
 			const { base, variant } = primaryChar(ch);
 			const weight = weightOf(base);
 			if (weight < 0) {
-				found.push({ at: out.primary.length, kind: IGNORABLE.indexOf(ch) });
+				found.push({ at: out.primary.length, kind: IGNORABLE_KIND.get(ch) ?? 0 });
 				continue;
 			}
 			out.primary.push(weight);
 			out.marks.push('');
-			out.variant.push(variant);
+			out.variant.push(expansion?.form ? 2 : variant);
 			out.upper.push(upper);
 		}
 	}
@@ -280,6 +257,9 @@ function compareLists<T>(a: readonly T[], b: readonly T[]): number {
 
 const isAscii = (code: number): boolean => code < 0x80;
 
+/** Local alias: a binding imported from another module is slower to read in a hot loop. */
+const ASCII = ASCII_WEIGHT;
+
 /**
  * The primary level over the ASCII prefix of both texts, without allocating: the order when that
  * prefix decides it, 0 when both texts are ASCII and tie, undefined when a character outside ASCII
@@ -289,23 +269,13 @@ function compareAsciiPrefix(a: string, b: string): number | undefined {
 	let i = 0;
 	let j = 0;
 	for (;;) {
-		while (
-			i < a.length &&
-			isAscii(a.charCodeAt(i)) &&
-			(ASCII_WEIGHT[a.charCodeAt(i)] as number) < 0
-		)
-			i++;
-		while (
-			j < b.length &&
-			isAscii(b.charCodeAt(j)) &&
-			(ASCII_WEIGHT[b.charCodeAt(j)] as number) < 0
-		)
-			j++;
+		while (i < a.length && isAscii(a.charCodeAt(i)) && (ASCII[a.charCodeAt(i)] as number) < 0) i++;
+		while (j < b.length && isAscii(b.charCodeAt(j)) && (ASCII[b.charCodeAt(j)] as number) < 0) j++;
 		if ((i < a.length && !isAscii(a.charCodeAt(i))) || (j < b.length && !isAscii(b.charCodeAt(j))))
 			return undefined;
 		if (i >= a.length || j >= b.length) break;
-		const wa = ASCII_WEIGHT[a.charCodeAt(i)] as number;
-		const wb = ASCII_WEIGHT[b.charCodeAt(j)] as number;
+		const wa = ASCII[a.charCodeAt(i)] as number;
+		const wb = ASCII[b.charCodeAt(j)] as number;
 		if (wa !== wb) return wa < wb ? -1 : 1;
 		i++;
 		j++;

@@ -41,15 +41,17 @@ Excel options, interactions or visual details in that area are implemented.
   sort order; arbitrary unsorted input is not established.
 - Text order and Analysis ToolPak ranges: Data > Sort, the AutoFilter value list, the slicer item
   list and formulas share one comparison (`formula/text-compare.ts`), checked against Excel
-  16 on 129 sorted texts and about 700 single characters (0 differing pairs,
+  16 on 129 sorted texts and the full recorded rankings of single characters (62 of 259,560
+  symbol pairs differ, all among letterlike symbols; the rest agree,
   `__fixtures__/excel-text-order.json`, `text-order-excel.test.ts`); Find matches character by
   character (136 recorded cases, `edit/find-excel.test.ts`). EDATE, EOMONTH, WORKDAY(.INTL),
   NETWORKDAYS(.INTL), YEARFRAC and WEEKNUM give `#VALUE!` for a multi-cell reference and lift
   over computed arrays only, as recorded (`__fixtures__/excel-date-spill-results.json`). A
   LAMBDA recursion ends at Excel's measured depth (4,095 nested calls,
   `__fixtures__/excel-lambda-recursion.json`) or at the JavaScript stack (about 700 levels) if
-  that comes first; the rarer symbol blocks, other scripts and a mixed reference-and-array
-  argument are not matched (see the checklist, section Calculation).
+  that comes first; the order of the letterlike symbols, scripts not recorded, a mixed
+  reference-and-array argument, and a date function entered as a legacy Ctrl+Shift+Enter array
+  formula (`t="array"`, not recorded) are not matched (see the checklist, section Calculation).
 - Regular expressions: `REGEXEXTRACT` implements return modes 0 (first match), 1 (all matches,
   vertical spill) and 2 (capture groups, horizontal spill); an invalid mode or pattern is
   `#VALUE!`, no match is `#N/A`. Patterns are JavaScript regular expressions, so PCRE2-only syntax

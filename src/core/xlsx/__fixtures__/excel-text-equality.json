@@ -1,0 +1,288 @@
+{
+ "recorder": "scripts/office/xlsx/record-xlsx-text-equality.ps1",
+ "pairs": [
+  {
+   "a": "\u2460",
+   "b": "\u00b9",
+   "equal": true,
+   "countif": 1,
+   "match": 1,
+   "xmatch": 1,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\u00b9",
+   "b": "1",
+   "equal": false,
+   "countif": 0,
+   "match": 0,
+   "xmatch": 0,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\u2460",
+   "b": "1",
+   "equal": false,
+   "countif": 0,
+   "match": 0,
+   "xmatch": 0,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\u00b2",
+   "b": "2",
+   "equal": false,
+   "countif": 0,
+   "match": 0,
+   "xmatch": 0,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\u2082",
+   "b": "2",
+   "equal": false,
+   "countif": 0,
+   "match": 0,
+   "xmatch": 0,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\u00b2",
+   "b": "\u2082",
+   "equal": false,
+   "countif": 0,
+   "match": 0,
+   "xmatch": 0,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\uff11",
+   "b": "1",
+   "equal": false,
+   "countif": 0,
+   "match": 0,
+   "xmatch": 0,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\uff21",
+   "b": "A",
+   "equal": false,
+   "countif": 0,
+   "match": 0,
+   "xmatch": 0,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\u00aa",
+   "b": "a",
+   "equal": false,
+   "countif": 0,
+   "match": 0,
+   "xmatch": 0,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\u00ba",
+   "b": "o",
+   "equal": false,
+   "countif": 0,
+   "match": 0,
+   "xmatch": 0,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\ufb01",
+   "b": "fi",
+   "equal": true,
+   "countif": 1,
+   "match": 0,
+   "xmatch": 1,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\u00df",
+   "b": "ss",
+   "equal": true,
+   "countif": 1,
+   "match": 0,
+   "xmatch": 1,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\u00e9",
+   "b": "e",
+   "equal": false,
+   "countif": 0,
+   "match": 0,
+   "xmatch": 0,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\u03c3",
+   "b": "\u03c2",
+   "equal": true,
+   "countif": 1,
+   "match": 1,
+   "xmatch": 1,
+   "uniqueCols": 1
+  },
+  {
+   "a": "A",
+   "b": "a",
+   "equal": true,
+   "countif": 1,
+   "match": 1,
+   "xmatch": 1,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\u00bd",
+   "b": "1",
+   "equal": false,
+   "countif": 0,
+   "match": 0,
+   "xmatch": 0,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\u2160",
+   "b": "I",
+   "equal": false,
+   "countif": 0,
+   "match": 0,
+   "xmatch": 0,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\u2102",
+   "b": "C",
+   "equal": false,
+   "countif": 0,
+   "match": 0,
+   "xmatch": 0,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\u2122",
+   "b": "TM",
+   "equal": false,
+   "countif": 0,
+   "match": 0,
+   "xmatch": 0,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\u0131",
+   "b": "i",
+   "equal": false,
+   "countif": 0,
+   "match": 0,
+   "xmatch": 0,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\uff71",
+   "b": "\u30a2",
+   "equal": false,
+   "countif": 0,
+   "match": 0,
+   "xmatch": 0,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\u30a2",
+   "b": "\u3042",
+   "equal": false,
+   "countif": 0,
+   "match": 0,
+   "xmatch": 0,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\u00ad",
+   "b": "",
+   "equal": false,
+   "countif": 0,
+   "match": 0,
+   "xmatch": 0,
+   "uniqueCols": 1
+  },
+  {
+   "a": "co-op",
+   "b": "coop",
+   "equal": false,
+   "countif": 0,
+   "match": 0,
+   "xmatch": 0,
+   "uniqueCols": 1
+  },
+  {
+   "a": "\u00a0",
+   "b": " ",
+   "equal": false,
+   "countif": 0,
+   "match": 0,
+   "xmatch": 0,
+   "uniqueCols": 1
+  }
+ ],
+ "ranges": [
+  {
+   "formula": "YEARFRAC(A5,B5,A6:A7)",
+   "text": [
+    "#VALUE!",
+    "",
+    ""
+   ]
+  },
+  {
+   "formula": "WEEKNUM(A5,A6:A7)",
+   "text": [
+    "#VALUE!",
+    "",
+    ""
+   ]
+  },
+  {
+   "formula": "WORKDAY.INTL(A5,1,A6:A7)",
+   "text": [
+    "44928",
+    "44929",
+    ""
+   ]
+  },
+  {
+   "formula": "EDATE(A5:A7 A5:B5,1)",
+   "text": [
+    "44958",
+    "",
+    ""
+   ]
+  },
+  {
+   "formula": "EDATE((A5,B5),1)",
+   "text": [
+    "#VALUE!",
+    "",
+    ""
+   ]
+  },
+  {
+   "formula": "EDATE(A5:INDEX(A5:A7,2),1)",
+   "text": [
+    "#VALUE!",
+    "",
+    ""
+   ]
+  },
+  {
+   "formula": "EDATE(A5:INDEX(A5:A7,1),1)",
+   "text": [
+    "44958",
+    "",
+    ""
+   ]
+  }
+ ]
+}

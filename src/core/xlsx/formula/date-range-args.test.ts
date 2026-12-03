@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { getCell } from '../cells';
 import { isCellError, type CellValue } from '../model';
+import { needsArrayEvaluation } from './array-context';
 import { book, engine } from './test-helpers';
 
 interface Recorded {
@@ -55,4 +56,19 @@ describe('range arguments of the Analysis ToolPak date functions match Excel', (
 			for (let i = entry.values.length; i < 3; i++) expect(gotText[i]).toBe('');
 		});
 	}
+});
+
+describe('a reference at a single-value date parameter needs no dynamic-array flag', () => {
+	it.each([
+		'=EDATE(A2:INDEX(A2:A4,3),1)',
+		'=EDATE(Table1[Date],1)',
+		'=EDATE(A2:A4 A3:B3,1)',
+		'=EDATE((A2,A4),1)',
+		'=YEARFRAC(A2,B2,A2:A3)',
+	])('%s', (formula) => {
+		expect(needsArrayEvaluation(formula)).toBe(false);
+	});
+	it('still flags a computed array', () => {
+		expect(needsArrayEvaluation('=EDATE(A2:A4*1,1)')).toBe(true);
+	});
 });
