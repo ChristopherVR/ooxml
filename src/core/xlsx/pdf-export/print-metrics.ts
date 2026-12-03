@@ -245,13 +245,9 @@ export function pdfGridMetrics(
 				const lineHeight = face ? (size * (face.ascent - face.descent)) / face.unitsPerEm : size;
 				height = Math.max(height, lines.length * lineHeight + 2);
 			}
-			if (
-				height &&
-				height !== savedHeight &&
-				(!(info?.thickTop || info?.thickBot) || height > sheet.defaultRowHeight)
-			) {
+			if (height && height !== savedHeight) {
 				(rowInfo ??= new Map(sheet.rowInfo)).set(row, { ...info, height });
-				exactRows.add(row);
+				if (height > sheet.defaultRowHeight) exactRows.add(row);
 			}
 		}
 		if (info?.hidden || info?.customHeight) continue;

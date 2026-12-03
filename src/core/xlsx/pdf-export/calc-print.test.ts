@@ -66,6 +66,17 @@ it('maps explicit Excel row heights to the Calc print grid', async () => {
 	}
 });
 
+it('recomputes an automatically sized Calc row with a saved thick border flag', () => {
+	const workbook = createWorkbook();
+	const sheet = workbook.sheets[0]!;
+	sheet.defaultRowHeight = 14.5;
+	sheet.rowInfo.set(0, { height: 15, thickBot: true });
+	createEditSession(workbook).setCellValue(0, 0, 0, 'Heading');
+	const metrics = pdfGridMetrics(workbook, 0, sheet, staticPdfFonts({}), true);
+	expect(metrics.printRowHeight?.(0)).toBe(metrics.printRowHeight?.(1));
+	expect(sheet.rowInfo.get(0)?.height).toBe(15);
+});
+
 it('fills adjacent Calc cells in one path when they share a background', async () => {
 	const workbook = createWorkbook();
 	const edit = createEditSession(workbook);

@@ -355,6 +355,7 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       control offsets. Native Calc replays establish the 144 DPI setting for nine references.
 - [x] **P2** Calc PDF maps explicit imported row heights to the same print device grid as default
       rows. Printed rows leave the workbook's saved heights intact.
+- [x] **P2** Calc PDF recomputes automatic row heights even when Excel records a thick border flag.
 - [x] **P2** Calc PDF uses physical font sizes and descents for worksheet text and outlines
       the value cell of the tabular pivot's empty filter. All four tabular pivot pages match
       the reference text and raster at the corpus comparator's tolerances.
