@@ -91,6 +91,24 @@ it('overpaints a vertical Calc frame with the lower horizontal border', async ()
 	expect(colors[2]).toBe('#0000ff');
 });
 
+it('joins unequal Calc border widths at a cell corner', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	edit.setCellValue(0, 0, 0, 'Thin');
+	edit.setCellValue(0, 1, 0, 'Thick');
+	edit.setBorders(0, parseRange('A1')!, 'right', { style: 'thin', color: { rgb: 'FF0000' } });
+	edit.setBorders(0, parseRange('A2')!, 'right', { style: 'thick', color: { rgb: '00AA00' } });
+	edit.setBorders(0, parseRange('A1')!, 'bottom', { style: 'thin', color: { rgb: '0000FF' } });
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const { rules } = await (await openPdf(bytes)).page(0);
+	const thin = rules.find(({ stroked, color }) => stroked && color === '#ff0000')!;
+	const thick = rules.find(({ stroked, color }) => stroked && color === '#00aa00')!;
+	const branch = rules.find(({ stroked, color }) => stroked && color === '#0000ff')!;
+	expect(thin.y1).toBeCloseTo(branch.y0, 4);
+	expect(thick.y0).toBeCloseTo(branch.y0 - branch.lineWidth / 2, 4);
+	expect(branch.x1).toBeCloseTo(thick.x0 + thin.lineWidth / 2, 4);
+});
+
 it('maps explicit Excel row heights to the Calc print grid', async () => {
 	const workbook = createWorkbook();
 	const edit = createEditSession(workbook);

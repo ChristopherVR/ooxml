@@ -1,7 +1,7 @@
 import { staticPdfText, type PdfFontSet, type PdfVectorPage } from '../../pdf/write';
 import type { PixelBox } from '../layout/anchors';
 import type { CellView, EdgeView } from '../layout/types';
-import { CALC_CELL_PADDING } from './calc-print';
+import { calcBorderWidth, CALC_CELL_PADDING } from './calc-print';
 import { paintCellEdge, type CellEdgePainter } from './paint-cell';
 
 interface Segment {
@@ -14,6 +14,37 @@ interface Segment {
 
 const sameEdge = (a: EdgeView | undefined, b: EdgeView | undefined): boolean =>
 	a?.style === b?.style && a?.color === b?.color && a?.widthPx === b?.widthPx;
+
+function solidWidth(edge: EdgeView | undefined): number {
+	if (!edge || edge.style !== 'solid' || edge.widthPx < 0.5) return 0;
+	return calcBorderWidth(edge.widthPx);
+}
+
+function endpointKey(line: Segment, end: number): string {
+	return line.vertical ? `${line.axis}/${end}` : `${end}/${line.axis}`;
+}
+
+/** An unequal solid T-junction overlaps by half the width of its thinner joined stroke. */
+function jointExtension(line: Segment, branches: readonly Segment[]): number | undefined {
+	if (branches.length !== 3) return undefined;
+	const perpendicular = branches.filter((branch) => branch.vertical !== line.vertical);
+	const width = solidWidth(line.edge);
+	if (!width) return undefined;
+	if (perpendicular.length === 2) {
+		const [first = 0, second = 0] = perpendicular.map((branch) => solidWidth(branch.edge));
+		if (first && second && first !== second) return Math.min(first, second) / 2;
+	}
+	if (perpendicular.length === 1) {
+		const continuation = branches.find(
+			(branch) => branch !== line && branch.vertical === line.vertical,
+		);
+		const otherWidth = solidWidth(continuation?.edge);
+		const crossWidth = solidWidth(perpendicular[0]?.edge);
+		if (otherWidth && crossWidth && width !== otherWidth)
+			return width > otherWidth ? crossWidth / 2 : 0;
+	}
+	return undefined;
+}
 
 const coordinate = (value: number): number => Math.round(value * 10000) / 10000;
 
@@ -56,16 +87,25 @@ export function calcPrintBorders(
 		if (!existing || (edge?.widthPx ?? 0) > (existing.edge?.widthPx ?? 0))
 			edges.set(key, { vertical, axis, start, end, edge });
 	};
-	const paint = ({ vertical, axis, start, end, edge }: Segment): void => {
+	const paint = (line: Segment, endpoints: ReadonlyMap<string, Segment[]>): void => {
+		const { vertical, axis, start, end, edge } = line;
 		const [x, y, toX, toY] = vertical ? [axis, start, axis, end] : [start, axis, end, axis];
-		const trimCaps =
-			!vertical && (start === sliceLeft || end === sliceRight)
-				? { start: start === sliceLeft, end: end === sliceRight }
+		const startExtension =
+			!vertical && start === sliceLeft
+				? 0
+				: jointExtension(line, endpoints.get(endpointKey(line, start)) ?? []);
+		const endExtension =
+			!vertical && end === sliceRight
+				? 0
+				: jointExtension(line, endpoints.get(endpointKey(line, end)) ?? []);
+		const extensions =
+			startExtension !== undefined || endExtension !== undefined
+				? { start: startExtension, end: endExtension }
 				: undefined;
-		paintCellEdge(page, edge, true, x, y, toX, toY, true, trimCaps);
+		paintCellEdge(page, edge, true, x, y, toX, toY, true, extensions);
 		// Calc's frame includes the final cell and the adjoining clip cell at these edges.
 		if (edge && axis === (vertical ? lastColumnEdge : lastRowEdge))
-			paintCellEdge(page, edge, true, x, y, toX, toY, true, trimCaps);
+			paintCellEdge(page, edge, true, x, y, toX, toY, true, extensions);
 	};
 	const flush = (): void => {
 		const ordered = [...edges.values()].sort(
@@ -91,7 +131,16 @@ export function calcPrintBorders(
 		// Calc visits frames from top to bottom; the top edge starts a vertical run.
 		const top = (line: Segment) => (line.vertical ? line.start : line.axis);
 		lines.sort((a, b) => top(a) - top(b) || Number(a.vertical) - Number(b.vertical));
-		for (const segment of lines) paint(segment);
+		const endpoints = new Map<string, Segment[]>();
+		for (const segment of lines) {
+			for (const end of [segment.start, segment.end]) {
+				const key = endpointKey(segment, end);
+				const branches = endpoints.get(key);
+				if (branches) branches.push(segment);
+				else endpoints.set(key, [segment]);
+			}
+		}
+		for (const segment of lines) paint(segment, endpoints);
 		edges.clear();
 	};
 	return { add, extendRight, extendForSpill, flush };

@@ -10,7 +10,7 @@ import type { PixelBox } from '../layout/anchors';
 import type { BordersView, CellView, DataBarView, EdgeView, FontView } from '../layout/types';
 import { formatGeneral } from '../numfmt/general';
 import { isEastAsianLetter } from '../../text/east-asian';
-import { CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-print';
+import { calcBorderWidth, CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-print';
 import { paintCalcDataBarGradient } from './paint-data-bar-gradient';
 import { paintCalcSparkline } from './paint-sparkline';
 import { paintTextDecoration } from './paint-text-decoration';
@@ -32,32 +32,33 @@ function paintEdge(
 	toX: number,
 	toY: number,
 	calcFrame = false,
-	trimCaps?: { start: boolean; end: boolean },
+	endExtensions?: { start: number | undefined; end: number | undefined },
 ): void {
 	const color = parseColor(edge.color);
 	if (!color) return;
 	page.strokeColor(color.r, color.g, color.b);
 	const double = edge.style === 'double';
-	// Calc imports medium and thick borders at 35 and 50 twips. Its double
-	// border has two 10-twip strokes with a 15-twip gap.
-	const width =
-		calcFrame && !double && edge.widthPx === 2
-			? 7 / 3
-			: calcFrame && !double && edge.widthPx === 3
-				? 10 / 3
-				: edge.widthPx;
+	const width = calcFrame && !double ? calcBorderWidth(edge.widthPx) : edge.widthPx;
 	const dash =
 		edge.style === 'dotted'
 			? [width, width]
 			: edge.style === 'dashed'
 				? [3 * width, 2 * width]
 				: [];
+	// Calc's double border has two 10-twip strokes with a 15-twip gap.
 	const stroke = double ? (calcFrame ? 2 / 3 : width / 3) : width;
 	const cap = calcFrame && (double || (edge.style === 'solid' && width >= 0.5)) ? 2 : 0;
-	page.lineStyle(stroke, trimCaps ? 0 : cap, 0, dash);
-	if (cap === 2 && trimCaps) {
-		if (!trimCaps.start) x -= stroke / 2;
-		if (!trimCaps.end) toX += stroke / 2;
+	page.lineStyle(stroke, endExtensions ? 0 : cap, 0, dash);
+	if (cap === 2 && endExtensions) {
+		const start = endExtensions.start ?? stroke / 2;
+		const end = endExtensions.end ?? stroke / 2;
+		if (x === toX) {
+			y -= start;
+			toY += end;
+		} else {
+			x -= start;
+			toX += end;
+		}
 	}
 	const gap = calcFrame ? 5 / 6 : width / 3;
 	const offsetX = x === toX && double ? gap : 0;
@@ -114,10 +115,10 @@ export function paintCellEdge(
 	toX: number,
 	toY: number,
 	calcFrame = false,
-	trimCaps?: { start: boolean; end: boolean },
+	endExtensions?: { start: number | undefined; end: number | undefined },
 ): void {
 	const line = edge ?? (gridLines ? GRID_LINE : undefined);
-	if (line) paintEdge(page, line, x, y, toX, toY, calcFrame && !!edge, trimCaps);
+	if (line) paintEdge(page, line, x, y, toX, toY, calcFrame && !!edge, endExtensions);
 }
 
 export function paintCellBorders(

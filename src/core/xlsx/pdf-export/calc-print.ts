@@ -9,6 +9,13 @@ export const CALC_PRINT_UNIT = 96 / 2540;
 /** The Calc print device rounds the one-point cell inset up to a whole coordinate. */
 export const CALC_CELL_PADDING = 36 * CALC_PRINT_UNIT;
 
+/** Calc imports medium and thick borders at 35 and 50 twips. */
+export function calcBorderWidth(width: number): number {
+	if (width === 2) return 7 / 3;
+	if (width === 3) return 10 / 3;
+	return width;
+}
+
 export function calcCenteredPrintLeft(layout: PrintLayout, width: number): number {
 	const { scale, margins, paperWidth } = layout;
 	const twipsPerPixel = TWIPS_PER_INCH / PIXELS_PER_INCH;
