@@ -3,7 +3,14 @@
 // (`OFFICE_THEME_FONTS`, drawingml), the one place to change them.
 import { OFFICE_COLORS } from '../drawingml/office-theme-colors';
 import { themeFontPair, type ThemeFontPair } from '../drawingml/office-theme-fonts';
-import { themeFontTarget, type ThemeCatalog, type ThemeColorSlot, type ThemeFontReference, type ThemeFontRole, type ThemeFontScript } from './theme-model';
+import {
+	themeFontTarget,
+	type ThemeCatalog,
+	type ThemeColorSlot,
+	type ThemeFontReference,
+	type ThemeFontRole,
+	type ThemeFontScript,
+} from './theme-model';
 
 const SLOTS = [
 	'lt1',
@@ -53,8 +60,10 @@ export function resolveThemeFontReference(
 	const target = themeFontTarget(ref, slot);
 	if (target === 'latin') return themeLatinFont(theme, role);
 	const script = theme?.fontScripts?.[target === 'complexScript' ? 'cs' : target];
+	const supplemental = script ? faces?.scripts?.[script] : undefined;
+	if (supplemental && (slot === 'ascii' || slot === 'hAnsi')) return supplemental;
 	if (faces?.[target]) return faces[target];
-	if (script && faces?.scripts?.[script]) return faces.scripts[script];
+	if (supplemental) return supplemental;
 	if (slot === 'ascii' || slot === 'hAnsi')
 		return script ? themeLatinFont(theme, role) : theme ? 'Times New Roman' : undefined;
 	return undefined;

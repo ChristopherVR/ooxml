@@ -164,7 +164,7 @@ export function lineMetrics(
 				const pictureFont =
 					object.textBox || paragraph.usePictureRunFontForLeading || placed.length > 1
 						? (fonts[token.runIndex] ?? fontOf(run))
-						: (paragraph.emptyLineFont ?? fontOf({ text: '' }));
+						: (paragraph.emptyLineFont ?? fonts[token.runIndex] ?? fontOf(run));
 				const { ascent, descent } = fontMetrics(measurer, pictureFont);
 				pictureFontHeight = Math.max(pictureFontHeight, ascent + descent);
 			}

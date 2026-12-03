@@ -436,7 +436,13 @@ function measureParagraph(
 		// Trailing whitespace at a wrap point is consumed (counts toward sourceEnd)
 		// but never rendered or measured, so it cannot skew alignment/justification.
 		const rendered = [...placed];
-		while (rendered.length && rendered.at(-1)!.token.kind === 'space') rendered.pop();
+		for (
+			let trailing = rendered.at(-1)?.token;
+			trailing?.kind === 'space' && trailing.text === ' ';
+			trailing = rendered.at(-1)?.token
+		) {
+			rendered.pop();
+		}
 		// The pair a last word makes with the token after it (consumed or on the next line) is not drawn.
 		const lastRendered = rendered.at(-1);
 		if (lastRendered?.kernAfterPx)
@@ -933,7 +939,8 @@ function measureParagraph(
 				widths[tokenIndex] = width;
 			}
 		}
-		if (token.kind === 'space' && placed.length === 0 && !keepLeadingSpaces) continue;
+		if (token.kind === 'space' && token.text === ' ' && placed.length === 0 && !keepLeadingSpaces)
+			continue;
 		if (!placed.length) firstToken = wordPosition(tokenIndex, token);
 		const kernAfterPx = kerns[tokenIndex] ?? 0;
 		const previousSpace = token.kind === 'space' ? placed.at(-1) : undefined;
