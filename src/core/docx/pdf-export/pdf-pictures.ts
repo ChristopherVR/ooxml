@@ -26,8 +26,9 @@ import type { DocxPdfReportBuilder } from './pdf-report';
 import { cssRgba } from './pdf-text';
 import { paintHorizontalRule } from './pdf-horizontal-rule';
 import { paintWashoutLayer, washedOutResource } from './pdf-washout';
-import { wordBitmapTwipScale } from './pdf-bitmap-resample';
+import { cropWordBitmap, wordBitmapTwipScale } from './pdf-bitmap-resample';
 import { paintTransformedInlinePicture } from './pdf-picture-transform';
+import { inWordPdfPagePoints, wordPdfBorderPx, wordPdfPx } from './pdf-units';
 
 /** RGBA pixels a host decoder returns for a picture format the export cannot read itself. */
 export interface DecodedPicture {
@@ -113,6 +114,7 @@ function fromRgba(picture: DecodedPicture): PdfImageResource | undefined {
 /** Reads, decodes and caches each picture part once per export. */
 export class DocxPdfPictures {
 	readonly #resources = new Map<string, PdfImageResource | null>();
+	readonly #cropped = new Map<string, PdfImageResource | null>();
 	/** Draws charts, shapes and text boxes; without it they are reported as left out. */
 	drawings: DocxPdfDrawings | undefined;
 	constructor(
@@ -331,6 +333,44 @@ export class DocxPdfPictures {
 		let bitmapX = x - left * fullWidth;
 		let bitmapBottom = y - top * fullHeight + fullHeight;
 		const washout = isWashout(picture.pictureFill);
+		if (
+			resource &&
+			inline?.pageHeightPx !== undefined &&
+			!transform &&
+			!washout &&
+			(fraction.x < 1 || fraction.y < 1)
+		) {
+			const key = JSON.stringify([
+				picture.partName,
+				crop.cropLeft,
+				crop.cropTop,
+				crop.cropRight,
+				crop.cropBottom,
+			]);
+			if (!this.#cropped.has(key)) this.#cropped.set(key, cropWordBitmap(resource, crop) ?? null);
+			const cropped = this.#cropped.get(key);
+			if (cropped) {
+				const wholeTwipPt = (px: number) => Math.round(px * 15) / 20;
+				const imageLeft = wholeTwipPt(wordPdfPx(x));
+				const imageRight = wholeTwipPt(wordPdfPx(x + width));
+				const imageTop = wholeTwipPt(wordPdfBorderPx(y));
+				const imageBottom = wholeTwipPt(wordPdfBorderPx(y + height));
+				if (imageRight > imageLeft && imageBottom > imageTop) {
+					inWordPdfPagePoints(page, inline.pageHeightPx, () => {
+						page.concat([
+							imageRight - imageLeft,
+							0,
+							0,
+							imageBottom - imageTop,
+							imageLeft,
+							page.height - imageBottom,
+						]);
+						page.drawImage(cropped);
+					});
+					return;
+				}
+			}
+		}
 		if (resource && fraction.x === 1 && fraction.y === 1 && left === 0 && top === 0) {
 			// Word fits the uncropped bitmap to the inner whole-twip box, keeping its aspect ratio.
 			const scale = wordBitmapTwipScale(width, height);

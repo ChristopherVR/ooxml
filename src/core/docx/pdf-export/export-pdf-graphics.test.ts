@@ -419,6 +419,40 @@ describe('exportDocxPdf graphics', () => {
 		expect(content).toContain('115.54 115.54 -23.829 23.829 120.89 633.53 cm');
 	});
 
+	it('crops inline bitmap samples and their mask before writing the Word page matrix', async () => {
+		const picture = {
+			partName: 'bitmap',
+			contentType: 'image/example',
+			widthPx: 163,
+			heightPx: 55,
+			pictureFill: {
+				kind: 'picture' as const,
+				crop: { cropLeft: 0.25, cropTop: 0.25, cropRight: 0.25, cropBottom: 0.25 },
+			},
+		};
+		const rgba = Uint8Array.from(
+			Array.from({ length: 16 }, (_, i) => [i, i + 16, i + 32, i + 48]).flat(),
+		);
+		const pictures = new DocxPdfPictures(
+			new Map([[picture.partName, Uint8Array.of(1)]]),
+			() => ({ width: 4, height: 4, rgba }),
+			new DocxPdfReportBuilder(),
+		);
+		await pictures.prepare([picture]);
+		const page = new PdfVectorPage(595.32, 841.92);
+		const inline = { centered: false, pageHeightPx: 841.9 / 0.75 };
+		pictures.draw(page, picture, 96, 125.987684, inline);
+		pictures.draw(page, picture, 96, 200, inline);
+		expect(page.images.size).toBe(1);
+		expect(page.images.get('Im0')).toMatchObject({
+			width: 2,
+			height: 2,
+			data: Uint8Array.of(5, 21, 37, 6, 22, 38, 9, 25, 41, 10, 26, 42),
+			alpha: { data: Uint8Array.of(53, 54, 57, 58) },
+		});
+		expect(page.content).toContain('122.3 0 0 41.25 72 706.22 cm');
+	});
+
 	it.each([
 		[150.049, 100.001, 150, 99.968],
 		[150.001, 100.049, 149.93, 100],

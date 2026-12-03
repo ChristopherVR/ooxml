@@ -76,10 +76,17 @@ it('keeps relative positioning inline and unresolved pictures as placeholders', 
 	expect(picture('position:absolute', '', '', 'missing')).toMatchObject({
 		unsupported: 'Legacy VML drawing',
 	});
+	expect(picture('position:absolute;width:38481;height:11461', '', '', 'missing')).toMatchObject({
+		widthPx: 0,
+		heightPx: 0,
+		unsupported: 'Legacy VML drawing',
+	});
 });
 
 it('reads fixed-point and decimal crop edges from an inline VML picture', () => {
-	const image = picture('width:122.25pt;height:41.25pt', '', 'croptop=".125" cropbottom="36468f"');
+	const image = picture('width:122.1pt;height:40pt', '', 'croptop=".125" cropbottom="36468f"');
+	expect(image.widthPx * 0.75).toBeCloseTo(122.1, 8);
+	expect(image.heightPx * 0.75).toBeCloseTo(40, 8);
 	expect(image.pictureFill).toEqual({
 		kind: 'picture',
 		crop: { cropTop: 0.125, cropBottom: 36468 / 65536 },

@@ -570,6 +570,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       to rotated pictures. Cropped and rotated pictures need further native comparisons.
 - [x] **P2** Read VML picture crop edges into the shared picture fill. The cropped bitmap in
       `tdf99135` now shows the same source region as the native Word PDF.
+- [x] **P2** Keep fractional VML dimensions and crop decoded inline bitmap samples before placing
+      them on the PDF page. The image in `tdf99135` and 19 native variants match pixel for pixel.
+- [ ] **P2** Match the remaining inline bitmap crop matrix dimensions. Native VML width and height
+      probes still show a subpixel error at some extents.
 - [x] **P2** Use nominal full and half em advances for East Asian form glyphs when the PDF
       font-file measurer estimates unavailable glyphs. Word's MS Gothic PDF verifies both widths.
 - [x] **P2** Use known Office font metrics when exporting without any font files. Native Word

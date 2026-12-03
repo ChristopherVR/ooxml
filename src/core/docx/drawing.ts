@@ -2,6 +2,7 @@ import { svgPictureRelationship } from '../drawingml/svg-picture';
 import { parseDrawingEffects } from '../drawingml/drawing-effects';
 import { parseDrawingPictureFill } from '../drawingml/picture-fill';
 import { imageContentType as guessContentType } from '../drawingml/image-content-type';
+import { parseCssDeclarations } from '../text/html-tokens';
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Parses w:drawing (wp:inline / wp:anchor pictures) and legacy w:pict (VML) into InlineImage.
 // Adapted layout/EMU-conversion approach from pptx-viewer-new packages/core/src/core (DrawingML
@@ -21,7 +22,7 @@ import { parseWatermarkShape } from './watermark';
 import { parsePictureWatermarkShape } from './picture-watermark';
 import { parseVmlInk } from './vml-ink';
 import { parseVmlLine } from './vml-line';
-import { vmlFloat, vmlPictureCrop, vmlPictureShape, VML_NS } from './vml-placement';
+import { vmlFloat, vmlLengthPx, vmlPictureCrop, vmlPictureShape, VML_NS } from './vml-placement';
 import { parseVmlTextBox } from './vml-text-box';
 import { parseSignatureLineShape } from './signature-line';
 import { parseWebVideo } from './web-video';
@@ -549,11 +550,16 @@ function parseVmlPicture(node: XmlElement, context: DrawingContext): InlineImage
 		? { pictureFill: { kind: 'picture', ...floating?.pictureFill, crop } }
 		: {};
 	if (picture && floating) return { ...picture, ...floating, ...cropFill };
-	const style = shape?.getAttribute('style') ?? '';
-	const width = /width:\s*([\d.]+)pt/i.exec(style);
-	const height = /height:\s*([\d.]+)pt/i.exec(style);
-	const widthPx = width ? Math.round(Number(width[1]) * (96 / 72)) : 0;
-	const heightPx = height ? Math.round(Number(height[1]) * (96 / 72)) : 0;
+	const style = parseCssDeclarations(shape?.getAttribute('style') ?? '');
+	const dimension = (edge: 'width' | 'height') => {
+		const value = style.get(edge)?.toLowerCase();
+		const px = Math.max(0, vmlLengthPx(value));
+		// Unitless dimensions of unresolved VML shapes can be local shape coordinates.
+		if (!picture) return value?.endsWith('pt') ? Math.round(px) : 0;
+		return px;
+	};
+	const widthPx = dimension('width');
+	const heightPx = dimension('height');
 	const signatureLine = parseSignatureLineShape(shape ?? undefined);
 	if (picture)
 		return {
