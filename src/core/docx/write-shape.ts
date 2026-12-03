@@ -5,6 +5,7 @@
 import { groupElement, shapeElement } from './write-group-shape';
 import { WPG_NS } from './group-shape';
 import type { InlineImage } from './model';
+import type { RelationshipAllocator } from './relationship-allocator';
 import { A_NS, WPS_NS } from './shape-parse';
 import { EMU_PER_PIXEL } from './units';
 import {
@@ -40,6 +41,7 @@ export function buildShapeDrawing(
 	image: InlineImage,
 	identity: ShapeIdentity,
 	relativeHeight = 251658240,
+	allocator?: RelationshipAllocator,
 ): XmlElement {
 	const spec = image.shape!;
 	const drawing = makeW(doc, 'drawing');
@@ -95,7 +97,7 @@ export function buildShapeDrawing(
 	});
 	add(
 		graphicData,
-		spec.groupChildren ? groupElement(doc, image, spec) : shapeElement(doc, image, spec),
+		spec.groupChildren ? groupElement(doc, image, spec, allocator) : shapeElement(doc, image, spec),
 	);
 	add(
 		holder,

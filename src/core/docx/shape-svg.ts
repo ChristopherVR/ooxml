@@ -15,6 +15,7 @@ import {
 } from '../drawingml/index';
 import type { DrawingColor, DrawingFill, DrawingLine, DrawingSvgShadow } from '../drawingml/index';
 import { evaluatePresetShape, lookupPresetShape } from '../geometry/preset-shape-evaluator';
+import { imageRectFromCrop } from '../geometry/picture-crop';
 import { normalizeHexColor } from '../color/color-primitives';
 import { automaticTextColor } from '../color/contrast';
 import { diagramColorTheme } from './diagram-theme';
@@ -274,11 +275,51 @@ function appendShapeContent(
 	}
 	const placement = transform ? appendSvg(parent, 'g', { transform }) : parent;
 	const group = appendSvg(placement, 'g', hasEffects ? { filter: `url(#${filterId})` } : {});
+	const picture = spec.picturePart;
+	if (picture && spec.fill?.kind === 'picture' && w > 0 && h > 0) {
+		const { crop, effects } = spec.fill;
+		const rect = imageRectFromCrop(
+			{ x: 0, y: 0, width: w, height: h },
+			{
+				cropLeft: 0,
+				cropTop: 0,
+				cropRight: 0,
+				cropBottom: 0,
+				...crop,
+			},
+		);
+		const opacity =
+			effects?.reduce(
+				(alpha, effect) => (effect.kind === 'alphaModFix' ? alpha * effect.amount : alpha),
+				1,
+			) ?? 1;
+		const clipId = `${idPrefix}-picture`;
+		const needsClip =
+			spec.preset !== 'rect' ||
+			spec.customGeometryXml ||
+			rect.x !== 0 ||
+			rect.y !== 0 ||
+			rect.width !== w ||
+			rect.height !== h;
+		if (needsClip) {
+			const clip = appendSvg(defs, 'clipPath', { id: clipId });
+			for (const path of geometry.paths)
+				if (path.fill !== 'none') appendSvg(clip, 'path', { d: path.d });
+		}
+		appendSvg(group, 'image', {
+			...rect,
+			preserveAspectRatio: 'none',
+			'data-docx-picture-part': picture.partName,
+			'data-docx-picture-type': picture.contentType,
+			...(needsClip ? { 'clip-path': `url(#${clipId})` } : {}),
+			...(opacity < 1 ? { opacity: Math.max(0, opacity) } : {}),
+		});
+	}
 	const look = shapeAppearance(spec, theme);
 	for (const path of geometry.paths) {
 		appendSvg(group, 'path', {
 			d: path.d,
-			fill: geometry.fillNone || path.fill === 'none' ? 'none' : look.fill,
+			fill: picture || geometry.fillNone || path.fill === 'none' ? 'none' : look.fill,
 			stroke: path.stroke === false ? 'none' : look.stroke,
 			'stroke-width': look.strokeWidthPx,
 			...(look.lineJoin ? { 'stroke-linejoin': look.lineJoin } : {}),

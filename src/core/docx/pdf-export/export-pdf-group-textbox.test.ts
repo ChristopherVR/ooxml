@@ -4,12 +4,14 @@ import { writeZipIncrementalSync } from '../../opc/zip-archive';
 import { openPdf } from '../../pdf/index';
 import { loadDocx, signedTwips, twips } from '../index';
 import { expectParagraph, must } from '../test-support/access';
+import { LOGO_PNG } from '../test-support/drawings-fixture';
 import { exportDocxPdf } from './index';
 
 const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
+  <Default Extension="png" ContentType="image/png"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
 </Types>`;
 
@@ -23,6 +25,14 @@ const WP_NS = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDr
 const A_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const WPS_NS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape';
 const WPG_NS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingGroup';
+const PIC_NS = 'http://schemas.openxmlformats.org/drawingml/2006/picture';
+const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+
+const GROUP_PICTURE = `<pic:pic xmlns:pic="${PIC_NS}" xmlns:r="${REL_NS}">
+  <pic:nvPicPr><pic:cNvPr id="3" name="Group image"/><pic:cNvPicPr/></pic:nvPicPr>
+  <pic:blipFill><a:blip r:embed="rId2"/><a:srcRect l="25000"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
+  <pic:spPr><a:xfrm rot="5400000"><a:off x="2286000" y="457200"/><a:ext cx="914400" cy="457200"/></a:xfrm><a:prstGeom prst="rect"/></pic:spPr>
+</pic:pic>`;
 
 function makeShapeXml(wEmu: number, hEmu: number): string {
 	return `<wps:wsp>
@@ -70,7 +80,7 @@ function makeShapeXml(wEmu: number, hEmu: number): string {
 </wps:wsp>`;
 }
 
-function makeDocxBytes(grouped: boolean, ellipse = false): Uint8Array {
+function makeDocxBytes(grouped: boolean, ellipse = false, picture = ''): Uint8Array {
 	const wEmu = ellipse ? 542925 : 3657600;
 	const hEmu = ellipse ? 504825 : 1828800;
 	const wsp = ellipse
@@ -85,7 +95,7 @@ function makeDocxBytes(grouped: boolean, ellipse = false): Uint8Array {
 		? `<a:graphicData uri="${WPG_NS}"><wpg:wgp>
   <wpg:cNvGrpSpPr/>
   <wpg:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${wEmu}" cy="${hEmu}"/><a:chOff x="0" y="0"/><a:chExt cx="${wEmu}" cy="${hEmu}"/></a:xfrm></wpg:grpSpPr>
-  ${wsp}
+  ${wsp}${picture}
 </wpg:wgp></a:graphicData>`
 		: `<a:graphicData uri="${WPS_NS}">${wsp}</a:graphicData>`;
 
@@ -121,9 +131,44 @@ function makeDocxBytes(grouped: boolean, ellipse = false): Uint8Array {
 			['[Content_Types].xml', enc.encode(CONTENT_TYPES)],
 			['_rels/.rels', enc.encode(ROOT_RELS)],
 			['word/document.xml', enc.encode(documentXml)],
+			...(picture
+				? [
+						[
+							'word/_rels/document.xml.rels',
+							enc.encode(
+								`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Type="${REL_NS}/image" Target="media/group.png"/></Relationships>`,
+							),
+						] as const,
+						['word/media/group.png', LOGO_PNG] as const,
+					]
+				: []),
 		]),
 	);
 }
+
+it('exports a cropped and rotated picture in a drawing group and preserves it when copying the group', async () => {
+	const loaded = await loadDocx(makeDocxBytes(true, false, GROUP_PICTURE));
+	const paragraph = expectParagraph(loaded.model.blocks[0]);
+	const picture = paragraph.runs[0]?.image?.shape?.groupChildren?.[1]?.shape;
+	expect(picture).toMatchObject({ rotation: 90, fill: { crop: { cropLeft: 0.25 } } });
+	expect(loaded.media?.get('word/media/group.png')).toEqual(LOGO_PNG);
+	const { bytes, report } = await exportDocxPdf(loaded.model, { media: loaded.media! });
+	expect(report.omitted).toEqual([]);
+	const page = await (await openPdf(bytes)).page(0);
+	expect(page.images).toHaveLength(1);
+	expect(page.spans.map((span) => span.text).join('')).toContain('Big Small Yellow');
+	const saved = await loaded.save({
+		...loaded.model,
+		blocks: [paragraph, { ...paragraph, id: 'group-copy' }],
+	});
+	const reloaded = await loadDocx(saved);
+	const copy = expectParagraph(reloaded.model.blocks[1]);
+	expect(copy.runs[0]?.image?.shape?.groupChildren?.[1]?.shape).toMatchObject({
+		rotation: 90,
+		fill: { crop: { cropLeft: 0.25 } },
+		picturePart: { partName: 'word/media/group.png' },
+	});
+});
 
 describe('PDF export of a grouped text box (#565)', () => {
 	it('preserves run formatting and top anchor just like a standalone text box', async () => {

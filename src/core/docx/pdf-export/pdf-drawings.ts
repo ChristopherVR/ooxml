@@ -214,11 +214,33 @@ export class DocxPdfDrawings {
 	async #parse(markup: string, source: DrawingSource = 'svg'): Promise<PreparedSvg | string> {
 		const svg = await parseSvgMarkup(markup);
 		if (!svg) return 'The drawing could not be read.';
-		for (const node of [svg, ...descendantElements(svg)])
+		const images = new Map<string, PdfImageResource>();
+		for (const node of [svg, ...descendantElements(svg)]) {
 			if (node.hasAttribute('font-family'))
 				node.setAttribute('font-family', firstFamily(node.getAttribute('font-family')!));
-		const images = new Map<string, PdfImageResource>();
+			const part =
+				source === 'svg' &&
+				node.localName === 'image' &&
+				node.getAttribute('data-docx-picture-part');
+			if (!part) continue;
+			const image = await this.pictures.groupResource(
+				part,
+				node.getAttribute('data-docx-picture-type') ?? '',
+			);
+			if (!image) {
+				this.report.omitted(
+					'picture',
+					'A picture inside a Word drawing group could not be decoded.',
+				);
+				node.parentNode?.removeChild(node);
+				continue;
+			}
+			const href = `docx-picture:${part}`;
+			node.setAttribute('href', href);
+			images.set(href, image);
+		}
 		for (const href of collectSvgImages(svg)) {
+			if (images.has(href)) continue;
 			const image = await this.#dataImage(href, source);
 			if (image) images.set(href, image);
 		}

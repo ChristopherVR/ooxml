@@ -2,7 +2,12 @@ import { pictureNeedsSvg, pictureSvg } from '../picture-view';
 import type { DrawingFill, DrawingSvgShadow } from 'ooxml-core/drawingml';
 import type { DocumentModel, TextBoxContent } from 'ooxml-core/docx';
 import type { TextBoxLayout } from 'ooxml-core/docx/layout';
-import { paintWordArtEffects, textBoxContentElement, wordArtWarpElement } from './story-render';
+import {
+	bindShapePictures,
+	paintWordArtEffects,
+	textBoxContentElement,
+	wordArtWarpElement,
+} from './story-render';
 // Print Layout pictures: package media through `PictureUrl`, charts and shapes painted by the core
 // (`LayoutObject.chart`) with a shape's text box paragraphs over it (the lines the page engine laid
 // out, or the paragraphs flowed by CSS where it laid out none), and a placeholder box for anything
@@ -47,12 +52,10 @@ export function sanitizeChartSvg(svg: Element): void {
 }
 
 /** A chart painted by the core (`LayoutObject.chart`), or its labelled frame. */
-function chartElement(chart: {
-	svg?: string;
-	label: string;
-	shape?: true;
-	ink?: true;
-}): HTMLElement {
+function chartElement(
+	chart: { svg?: string; label: string; shape?: true; ink?: true },
+	pictureUrl: PictureUrl | undefined,
+): HTMLElement {
 	const element = document.createElement('div');
 	element.dataset.docxChart = chart.svg ? '1' : 'frame';
 	// Ink, floating or in line with text, which the Draw tab's tools work on.
@@ -62,6 +65,7 @@ function chartElement(chart: {
 		: undefined;
 	if (svg && svg.localName === 'svg') {
 		sanitizeChartSvg(svg);
+		if (chart.shape) bindShapePictures(svg, pictureUrl);
 		element.classList.add('dve-print-chart');
 		// A shape's centred outline straddles its box, and it has no backdrop of
 		// its own: the chart frame's clip halved the outline and its white fill
@@ -156,7 +160,7 @@ export function pictureElement(
 		return rule;
 	}
 	if (object.chart) {
-		const element = chartElement(object.chart);
+		const element = chartElement(object.chart, pictureUrl);
 		if (object.altText) element.setAttribute('aria-label', object.altText);
 		element.classList.add('dve-print-picture');
 		element.style.position = 'absolute';

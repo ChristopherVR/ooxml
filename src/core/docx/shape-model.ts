@@ -26,6 +26,8 @@ export interface ShapeSpec {
 	customGeometryXml?: string;
 	/** Child shapes when this drawing is a `wpg:wgp` group. */
 	groupChildren?: GroupShapeChild[];
+	/** Package image used as the fill of a grouped `pic:pic`. */
+	picturePart?: { partName: string; contentType: string; sourceXml: string };
 	/** The group contains only supported geometry with no child metadata to discard. */
 	groupCanUngroup?: boolean;
 	/** Group child coordinate space (`a:xfrm/a:chOff`, `a:chExt`) in CSS pixels. */

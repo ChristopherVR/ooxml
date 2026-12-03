@@ -4,9 +4,10 @@ import { WPG_NS } from './group-shape';
 import { writeDrawingTransform } from './drawing-transform';
 import type { DrawingFill } from '../drawingml/index';
 import { drawingLineXml } from '../drawingml/write-line';
-import { parseXml } from '../xml/index';
+import { NS, first, parseXml } from '../xml/index';
 import type { InlineImage } from './model';
-import type { ShapeSpec } from './shape-model';
+import type { GroupShapeChild, ShapeSpec } from './shape-model';
+import type { RelationshipAllocator } from './relationship-allocator';
 import { A_NS, W_NS, WPS_NS } from './shape-parse';
 import { EMU_PER_PIXEL } from './units';
 import { makeNS, makeW, type XmlDocument, type XmlElement } from './xml';
@@ -172,11 +173,40 @@ export function shapeElement(
 	return wsp;
 }
 
-export function groupElement(doc: XmlDocument, image: InlineImage, spec: ShapeSpec): XmlElement {
+function groupMember(
+	doc: XmlDocument,
+	child: GroupShapeChild,
+	allocator?: RelationshipAllocator,
+): XmlElement {
+	const { shape, xPx, yPx, widthPx, heightPx } = child;
+	if (shape.groupChildren) return groupElement(doc, child, shape, allocator, { xPx, yPx });
+	if (!shape.picturePart) return shapeElement(doc, child, shape, xPx, yPx);
+	if (!allocator)
+		throw new Error('Cannot insert a group picture without a relationship allocator.');
+	const picture = parseXml(shape.picturePart.sourceXml).documentElement;
+	const blip = first(first(picture, 'blipFill', NS.pic), 'blip', NS.a);
+	if (!blip) throw new Error('The group picture is missing its image reference.');
+	blip.removeAttributeNS(NS.r, 'link');
+	blip.setAttributeNS(NS.r, 'r:embed', allocator.addImage(shape.picturePart.partName));
+	const properties = first(first(picture, 'nvPicPr', NS.pic), 'cNvPr', NS.pic);
+	if (properties) properties.setAttribute('id', allocator.docPrIds.next());
+	return doc.importNode(picture, true);
+}
+
+export function groupElement(
+	doc: XmlDocument,
+	image: Pick<InlineImage, 'widthPx' | 'heightPx'>,
+	spec: ShapeSpec,
+	allocator?: RelationshipAllocator,
+	offset?: { xPx: number; yPx: number },
+): XmlElement {
 	const child = spec.groupExtent;
 	const xfrm = add(
 		el(doc, A_NS, 'a:xfrm'),
-		attrs(el(doc, A_NS, 'a:off'), { x: '0', y: '0' }),
+		attrs(el(doc, A_NS, 'a:off'), {
+			x: String(Math.round((offset?.xPx ?? 0) * EMU_PER_PIXEL)),
+			y: String(Math.round((offset?.yPx ?? 0) * EMU_PER_PIXEL)),
+		}),
 		attrs(el(doc, A_NS, 'a:ext'), { cx: emu(image.widthPx), cy: emu(image.heightPx) }),
 		attrs(el(doc, A_NS, 'a:chOff'), {
 			x: String(Math.round((child?.xPx ?? 0) * EMU_PER_PIXEL)),
@@ -189,11 +219,9 @@ export function groupElement(doc: XmlDocument, image: InlineImage, spec: ShapeSp
 	);
 	writeDrawingTransform(xfrm, spec);
 	return add(
-		el(doc, WPG_NS, 'wpg:wgp'),
+		el(doc, WPG_NS, offset ? 'wpg:grpSp' : 'wpg:wgp'),
 		el(doc, WPG_NS, 'wpg:cNvGrpSpPr'),
 		add(el(doc, WPG_NS, 'wpg:grpSpPr'), xfrm),
-		...(spec.groupChildren ?? []).map(({ shape, xPx, yPx, widthPx, heightPx }) =>
-			shapeElement(doc, { widthPx, heightPx }, shape, xPx, yPx),
-		),
+		...(spec.groupChildren ?? []).map((child) => groupMember(doc, child, allocator)),
 	);
 }

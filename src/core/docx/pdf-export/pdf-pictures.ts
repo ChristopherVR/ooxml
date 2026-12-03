@@ -107,6 +107,7 @@ function fromRgba(picture: DecodedPicture): PdfImageResource | undefined {
 /** Reads, decodes and caches each picture part once per export. */
 export class DocxPdfPictures {
 	readonly #resources = new Map<string, PdfImageResource | null>();
+	readonly #groupResources = new Map<string, Promise<PdfImageResource | null>>();
 	/** Draws charts, shapes and text boxes; without it they are reported as left out. */
 	drawings: DocxPdfDrawings | undefined;
 	constructor(
@@ -176,6 +177,19 @@ export class DocxPdfPictures {
 	/** A loaded picture part, after `prepare`. */
 	resource(partName: string): PdfImageResource | undefined {
 		return this.#resources.get(partName) ?? undefined;
+	}
+
+	/** Decodes a picture used by the generated SVG of a Word drawing group. */
+	groupResource(partName: string, contentType: string): Promise<PdfImageResource | null> {
+		const cached = this.#groupResources.get(partName);
+		if (cached) return cached;
+		const bytes = this.#bytes(partName);
+		if (!bytes) return Promise.resolve(null);
+		const resource = this.decode(bytes, contentType, true).then((image) =>
+			image?.filter === 'DCTDecode' ? { ...image, interpolate: true } : image,
+		);
+		this.#groupResources.set(partName, resource);
+		return resource;
 	}
 
 	/** Builds an image resource using the encoded bytes, built-in decoders or the host. */

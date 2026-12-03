@@ -3,8 +3,12 @@
 // Print Layout and PDF export render grouped drawings as vector graphics instead of placeholders.
 import type { TextBoxContent } from './inline-model';
 import type { GroupShapeChild, ShapeSpec } from './shape-model';
+import { parseDrawingGeometry, parseDrawingEffects, parseDrawingLine } from '../drawingml/index';
+import { parseDrawingPictureFill } from '../drawingml/picture-fill';
+import { readDrawingTransform } from './drawing-transform';
 import { A_NS, parseShapeElement, WPS_NS } from './shape-parse';
 import { EMU_PER_PIXEL } from './units';
+import { buildXml, NS } from '../xml/index';
 import { first, getW, isElement, WORD_NS, type XmlElement } from './xml';
 import { parseHalfPoints } from './simple-types';
 
@@ -48,9 +52,45 @@ export type ParseGroupChildTextBox = (
 	childId: string,
 ) => TextBoxContent | undefined;
 
+type ResolveGroupPicture = (relId: string) => { partName: string; contentType: string } | undefined;
+
+function groupPicture(
+	node: XmlElement,
+	resolve: ResolveGroupPicture | undefined,
+): GroupShapeChild | undefined {
+	const blipFill = childNS(node, NS.pic, 'blipFill');
+	if (!blipFill || !resolve) return undefined;
+	const fill = parseDrawingPictureFill(blipFill);
+	const picturePart = fill.relId && resolve(fill.relId);
+	if (!picturePart) return undefined;
+	const spPr = childNS(node, NS.pic, 'spPr');
+	const geometry = parseDrawingGeometry(spPr);
+	const custom = childNS(spPr, A_NS, 'custGeom');
+	const line = childNS(spPr, A_NS, 'ln');
+	const effects = parseDrawingEffects(childNS(spPr, A_NS, 'effectLst'));
+	return {
+		...childBox(spPr),
+		shape: {
+			preset: geometry.geometry,
+			picturePart: {
+				partName: picturePart.partName,
+				contentType: picturePart.contentType,
+				sourceXml: buildXml(node),
+			},
+			fill,
+			...(geometry.adjustments ? { adjustments: geometry.adjustments } : {}),
+			...(custom ? { customGeometryXml: buildXml(custom) } : {}),
+			line: (line && parseDrawingLine(line)) || { fill: { kind: 'none' } },
+			...(effects ? { effects } : {}),
+			...readDrawingTransform(childNS(spPr, A_NS, 'xfrm')),
+		},
+	};
+}
+
 function parseGroupNode(
 	wgp: XmlElement,
-	parseTextBox?: ParseGroupChildTextBox,
+	parseTextBox: ParseGroupChildTextBox | undefined,
+	resolvePicture: ResolveGroupPicture | undefined,
 	depth = 0,
 	idPrefix = '',
 ): ShapeSpec | undefined {
@@ -92,6 +132,10 @@ function parseGroupNode(
 				...(identity ? { identity } : {}),
 				...(richText ? { textBoxContent: richText } : {}),
 			});
+		} else if (node.namespaceURI === NS.pic && node.localName === 'pic') {
+			groupCanUngroup = false;
+			const picture = groupPicture(node, resolvePicture);
+			if (picture) groupChildren.push(picture);
 		} else if (
 			node.namespaceURI === WPG_NS &&
 			(node.localName === 'grpSp' || node.localName === 'wgp')
@@ -100,6 +144,7 @@ function parseGroupNode(
 			const nested = parseGroupNode(
 				node,
 				parseTextBox,
+				resolvePicture,
 				depth + 1,
 				`${idPrefix}${groupChildren.length}-`,
 			);
@@ -147,7 +192,8 @@ function parseGroupNode(
 export function parseGroupShape(
 	graphicData: XmlElement | undefined,
 	parseTextBox?: ParseGroupChildTextBox,
+	resolvePicture?: ResolveGroupPicture,
 ): ShapeSpec | undefined {
 	const wgp = graphicData?.getElementsByTagNameNS(WPG_NS, 'wgp')[0] as XmlElement | undefined;
-	return wgp ? parseGroupNode(wgp, parseTextBox) : undefined;
+	return wgp ? parseGroupNode(wgp, parseTextBox, resolvePicture) : undefined;
 }

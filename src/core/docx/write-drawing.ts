@@ -338,7 +338,13 @@ export function createImageRun(
 		if (!allocator) throw new Error('Cannot replace a drawing without an id allocator.');
 		clearNonProperties(node);
 		node.appendChild(
-			buildShapeDrawing(doc, image, { id: allocator.docPrIds.next(image.drawingId) }),
+			buildShapeDrawing(
+				doc,
+				image,
+				{ id: allocator.docPrIds.next(image.drawingId) },
+				undefined,
+				allocator,
+			),
 		);
 		return node;
 	}
@@ -390,6 +396,7 @@ export function createImageRun(
 				...(image.title ? { title: image.title } : {}),
 			},
 			251658240 + (Number(id) % 4096) * 1024,
+			allocator,
 		);
 		writeTextBoxBlocks(doc, drawing, image, allocator);
 		node.appendChild(drawing);

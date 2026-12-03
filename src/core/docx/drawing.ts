@@ -320,12 +320,15 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 	const shape = isShapeGraphic
 		? parseShape(graphicData)
 		: isGroupGraphic
-			? parseGroupShape(graphicData, (wsp, childId) =>
-					textBoxContentForShape(
-						wsp,
-						context,
-						`txbx${docPr?.getAttribute('id') ?? ''}-${childId}-`,
-					),
+			? parseGroupShape(
+					graphicData,
+					(wsp, childId) =>
+						textBoxContentForShape(
+							wsp,
+							context,
+							`txbx${docPr?.getAttribute('id') ?? ''}-${childId}-`,
+						),
+					(id) => resolvePicture(id, context),
 				)
 			: undefined;
 	// A text box (`txBox="1"`) is drawn through its frame like any shape and edited as a text box.
