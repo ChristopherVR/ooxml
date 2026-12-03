@@ -141,7 +141,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 		);
 		pages.push(page);
 		page.concat([POINTS_PER_PIXEL, 0, 0, -POINTS_PER_PIXEL, 0, page.height]);
-		paintPrintHeaders(
+		const headerInset = paintPrintHeaders(
 			page,
 			sheet,
 			layout,
@@ -156,8 +156,9 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 			warnFor(sheet.name),
 			calcProfile,
 			firstNumber,
+			{ font: workbook.styles[0]?.font ?? {}, theme: workbook.theme },
 		);
-		return page;
+		return { page, headerInset };
 	};
 	let firstCalcLayout: PrintLayout | undefined;
 	let nextCalcPage = 1;
@@ -272,9 +273,9 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 			calcProfile && !explicitPrintArea ? printRange(printWorkbook, index)?.end.col : undefined;
 		for (const printed of layout.pages) {
 			const { scale } = layout;
-			const page = newPage(sheet, layout, printed.number, calcFirstNumber);
+			const { page, headerInset } = newPage(sheet, layout, printed.number, calcFirstNumber);
 			const left = layout.margins.left * 96;
-			const top = layout.margins.top * 96;
+			const top = layout.margins.top * 96 + headerInset;
 			const dx = sheet.printOptions?.horizontalCentered
 				? Math.max(0, (layout.contentWidth - (printed.width + headings) * scale) / 2)
 				: 0;
@@ -288,7 +289,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 				left - strokeInset,
 				top - strokeInset,
 				layout.contentWidth + strokeInset,
-				layout.contentHeight + strokeInset,
+				layout.contentHeight - headerInset + strokeInset,
 			);
 			page.op('W n');
 			page.concat([scale, 0, 0, scale, left + dx, top + dy]);

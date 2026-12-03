@@ -1,4 +1,6 @@
 import { parseColor, staticPdfText, type PdfFontSet, type PdfVectorPage } from '../../pdf/write';
+import { fontFamilyName } from '../layout/style-view';
+import type { Font, ThemePalette } from '../model';
 import {
 	pageHeaderFooter,
 	renderHeaderFooterRuns,
@@ -18,7 +20,8 @@ export function paintPrintHeaders(
 	warn: (message: string) => void,
 	calcProfile = false,
 	firstNumber?: number,
-): void {
+	workbookFont?: { font: Font; theme: ThemePalette },
+): number {
 	const setup = sheet.pageSetup ?? {};
 	const number =
 		(firstNumber ?? (calcProfile ? setup.firstPageNumber || 1 : (setup.firstPageNumber ?? 1))) +
@@ -29,8 +32,14 @@ export function paintPrintHeaders(
 	const left = alignMargins.left * 96;
 	const right = layout.paperWidth - alignMargins.right * 96;
 	const scale = (96 / 72) * (setup.scaleWithDoc === false ? 1 : layout.scale);
-	const defaultSize = calcProfile ? 10 : 11;
-	const defaultFamily = calcProfile ? 'Arial' : 'Calibri';
+	const defaultSize = calcProfile ? (workbookFont?.font.size ?? 10) : 11;
+	const defaultFamily = calcProfile
+		? workbookFont && workbookFont.font.name
+			? fontFamilyName(workbookFont.font, workbookFont.theme)
+			: 'Arial'
+		: 'Calibri';
+	const twips = 15;
+	let bodyInset = 0;
 	for (const kind of ['header', 'footer'] as const) {
 		if (!bands[kind]) continue;
 		const { sections } = renderHeaderFooterRuns(bands[kind], {
@@ -44,6 +53,8 @@ export function paintPrintHeaders(
 				text: ReturnType<typeof staticPdfText>;
 				color: string;
 				size: number;
+				ascent: number;
+				descent: number;
 				shift: number;
 				decoration: boolean;
 			}[][] = [[]];
@@ -55,39 +66,52 @@ export function paintPrintHeaders(
 				const { style } = run;
 				const script = style.superscript || style.subscript;
 				const size = (style.size ?? defaultSize) * scale * (script ? 0.7 : 1);
+				const family = style.font ?? defaultFamily;
+				const bold = style.bold ?? (calcProfile && !!workbookFont?.font.bold);
+				const italic = style.italic ?? (calcProfile && !!workbookFont?.font.italic);
+				const face = calcProfile && fonts.has(family) && fonts.pick(family, bold, italic, '')?.font;
+				const ascent = face
+					? Math.round((face.ascent / face.unitsPerEm) * size * twips) / twips
+					: size * 0.905;
+				const descent = face
+					? Math.floor((-face.descent / face.unitsPerEm) * size * twips) / twips
+					: size * 0.212;
 				const parts = run.text.split(/\r\n|\r|\n/);
 				for (const [index, value] of parts.entries()) {
 					if (index) lines.push([]);
 					if (!value) continue;
-					const text = staticPdfText(
-						value,
-						{
-							family: style.font ?? defaultFamily,
-							size,
-							bold: !!style.bold,
-							italic: !!style.italic,
-						},
-						fonts,
-					);
+					const text = staticPdfText(value, { family, size, bold, italic }, fonts);
 					if (text.missingGlyphs) warn('Some header or footer characters have no available font.');
 					lines.at(-1)!.push({
 						text,
 						color: style.color ?? '#000000',
 						size,
+						ascent,
+						descent,
 						shift: style.superscript ? -size / 3 : style.subscript ? size / 4 : 0,
 						decoration: !!(style.underline || style.doubleUnderline),
 					});
 				}
 			}
-			const heights = lines.map(
-				(line) => Math.max(defaultSize * scale, ...line.map((run) => run.size)) * 1.2,
-			);
+			const lineMetrics = lines.map((line) => {
+				const nominal = Math.max(defaultSize * scale, ...line.map((run) => run.size));
+				if (!calcProfile || !line.length)
+					return { nominal, height: nominal * 1.2, ascent: nominal * 0.96 };
+				const ascent = Math.max(...line.map((run) => run.ascent));
+				const descent = Math.max(...line.map((run) => run.descent));
+				return { nominal, height: ascent + descent, ascent };
+			});
+			const contentHeight = lineMetrics.reduce((total, line) => total + line.height, 0);
+			if (calcProfile && kind === 'header' && lines.some((line) => line.length)) {
+				const nominalHeight = lineMetrics.reduce((total, line) => total + line.nominal, 0);
+				// Calc preserves the imported distance from the header to the sheet body.
+				if ((layout.margins.top - layout.margins.header) * 96 >= nominalHeight)
+					bodyInset = Math.max(bodyInset, contentHeight - nominalHeight);
+			}
 			let top =
 				kind === 'header'
 					? layout.margins.header * 96
-					: layout.paperHeight -
-						layout.margins.footer * 96 -
-						heights.reduce((total, height) => total + height, 0);
+					: layout.paperHeight - layout.margins.footer * 96 - contentHeight;
 			for (const [index, line] of lines.entries()) {
 				const width = line.reduce((total, run) => total + run.text.width, 0);
 				let x =
@@ -96,11 +120,11 @@ export function paintPrintHeaders(
 						: alignment === 'right'
 							? right - width
 							: left;
-				const height = heights[index]!;
+				const metrics = lineMetrics[index]!;
 				for (const run of line) {
 					const color = parseColor(run.color);
 					page.fillColor(color?.r ?? 0, color?.g ?? 0, color?.b ?? 0);
-					const y = top + height * 0.8 + run.shift;
+					const y = top + metrics.ascent + run.shift;
 					run.text.paint(page, x, y);
 					if (run.decoration) {
 						page.rect(x, y + run.size * 0.1, run.text.width, run.size * 0.06);
@@ -108,8 +132,9 @@ export function paintPrintHeaders(
 					}
 					x += run.text.width;
 				}
-				top += height;
+				top += metrics.height;
 			}
 		}
 	}
+	return bodyInset;
 }

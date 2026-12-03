@@ -11,6 +11,23 @@ import { createWorkbook } from '../workbook';
 import { saveXlsx } from '../write';
 import { exportXlsxPdf, listXlsxPdfSheets } from './index';
 
+it('reserves the measured Calc header height above the worksheet rows', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	edit.setCellValue(0, 0, 0, 'Worksheet body');
+	const baseline = async () => {
+		const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+		const { spans } = await (await openPdf(bytes)).page(0);
+		return spans.find(({ text }) => text === 'Worksheet body')?.y;
+	};
+	const withoutHeader = await baseline();
+	edit.setPageSetup(0, { header: '&C&18Worksheet header' });
+	const withHeader = await baseline();
+	expect(
+		withoutHeader !== undefined && withHeader !== undefined && withHeader - withoutHeader,
+	).toBeCloseTo(2.1, 1);
+});
+
 it('uses print area, titles, manual breaks and first-page numbering in the PDF', async () => {
 	const workbook = createWorkbook();
 	const edit = createEditSession(workbook);
