@@ -237,6 +237,14 @@ export class DocxPdfText {
 			const space = this.measurer.widthOf(' ', tabFont);
 			if (fillWith(page, fragment.color))
 				this.#text(page, ' ', tabFont, x, baseline, { ...fragment, widthPx: space }, 0);
+		} else if (leader?.text && !line.rightToLeft) {
+			fillWith(page, fragment.color);
+			const space = { ...fragment, widthPx: this.measurer.widthOf(' ', font) };
+			if (leader.leadingSpaceXPx !== undefined)
+				this.#text(page, ' ', font, leader.leadingSpaceXPx, baseline, space, 0);
+			this.#text(page, leader.text, font, x, baseline, fragment, 0);
+			if (leader.trailingSpaceXPx !== undefined)
+				this.#text(page, ' ', font, leader.trailingSpaceXPx, baseline, space, 0);
 		} else if (text.trim() || mark) {
 			const tag = fragment.contentControlTag;
 			fillWith(page, tag ? contentControlTagStyle.text : fragment.color);

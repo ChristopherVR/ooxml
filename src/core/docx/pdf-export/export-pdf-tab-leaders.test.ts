@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { openPdf } from '../../pdf';
 import { loadDocx } from '../index';
 import { exportDocxPdf } from './index';
 import { referenceFonts } from './__fixtures__/word-reference/reference';
@@ -59,6 +60,20 @@ describe('exportDocxPdf dot tab leaders (#396)', async () => {
 });
 
 describe("exportDocxPdf dot leaders on Word's page grid (#432)", () => {
+	it('writes the spaces in the gaps on both sides of a right tab leader', async () => {
+		const docx = readFileSync(
+			new URL('./__fixtures__/tab-leaders/issue-432-right-tab-text-after.docx', import.meta.url),
+		);
+		const { model } = await loadDocx(docx);
+		const { bytes } = await exportDocxPdf(model, { fonts: referenceFonts() });
+		const { spans } = await (await openPdf(bytes)).page(0);
+		const dots = spans.findIndex(({ text }) => /^\.{20,}$/.test(text));
+		expect(dots).toBeGreaterThan(0);
+		expect(spans[dots - 1]?.text).toBe(' ');
+		expect(spans[dots + 1]?.text).toBe(' ');
+		expect(spans[dots + 2]?.text).toBe('i');
+	});
+
 	/**
 	 * The dot leaders of a fixture: how many dots, and where the first starts (pt) on the page (a
 	 * text box's lines are drawn in the box's space, moved by its `cm`).

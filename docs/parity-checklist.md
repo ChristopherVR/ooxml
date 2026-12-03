@@ -1369,6 +1369,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       the wrapping probes, including legacy left alignment and modern justification.
 - [ ] **P2** Word's justification near a line's fitting threshold is still approximated. Font
       substitutions can also shift line breaks.
+- [x] **P2** PDF exports retain spaces in the gaps beside tab leader characters. Word 16 writes
+      those spaces as text, so copying a table of contents preserves the separation between
+      its entry, leader and page number.
 - [x] **P2** Tab leaders in a text box with turned text (`w:bodyPr/@vert`): the dots sit on the
       page's grid along the line (cells of the dot advance from the page's top, or from the line's
       end when the text runs up), not on the box's own grid; measured on Word 16 PDFs of `vert`

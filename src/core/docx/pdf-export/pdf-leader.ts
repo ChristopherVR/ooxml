@@ -6,6 +6,7 @@ import { leaderOriginPx } from '../layout/leader-origin';
 import { tabLeaderRun } from '../layout/tab-leader';
 import type { LayoutFontSpec, LayoutFragment } from '../layout/index';
 import type { DocxPdfText } from './pdf-text';
+import { wordPdfPx } from './pdf-units';
 
 /**
  * The characters of `fragment`'s leader and where they go in the space `text` draws in, from `x`,
@@ -16,7 +17,15 @@ export function leaderRun(
 	fragment: LayoutFragment,
 	font: LayoutFontSpec,
 	x: number,
-): { text: string; widthPx: number; xPx: number } | undefined {
+):
+	| {
+			text: string;
+			widthPx: number;
+			xPx: number;
+			leadingSpaceXPx?: number;
+			trailingSpaceXPx?: number;
+	  }
+	| undefined {
 	const run = tabLeaderRun(
 		text.measurer,
 		fragment.leader!,
@@ -25,5 +34,15 @@ export function leaderRun(
 		text.paragraphXPx + (text.origin ? leaderOriginPx(...text.origin) : 0),
 		x - text.paragraphXPx,
 	);
-	return run && { text: run.text, widthPx: run.widthPx, xPx: text.paragraphXPx + run.xPx };
+	if (!run) return undefined;
+	const start = text.paragraphXPx + run.xPx;
+	const end = start + run.widthPx;
+	// Word writes a space where an incomplete cell leaves a gap beside the leader glyphs.
+	return {
+		text: run.text,
+		widthPx: run.widthPx,
+		xPx: start,
+		...(wordPdfPx(start) > wordPdfPx(x) ? { leadingSpaceXPx: x } : {}),
+		...(wordPdfPx(x + fragment.widthPx) > wordPdfPx(end) ? { trailingSpaceXPx: end } : {}),
+	};
 }
