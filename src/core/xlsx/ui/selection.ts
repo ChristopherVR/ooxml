@@ -51,6 +51,7 @@ export function createSelectionModel(initial: Selection = initialSelection(0)): 
 				const drawings =
 					'drawings' in next ? next.drawings : 'drawing' in next ? undefined : current.drawings;
 				if (drawings && drawings.length > 1) merged.drawings = drawings;
+				if (next.groupChild?.length) merged.groupChild = [...next.groupChild];
 			}
 			if (same(merged, current)) return;
 			current = merged;

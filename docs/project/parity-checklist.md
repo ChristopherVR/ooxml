@@ -767,8 +767,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (drawn behind the cells, never printed) and Arrange (order, Selection Pane, align, group of
       shapes, rotate, flip, hide) (`xlsx/edit/arrange-drawings.test.ts`,
       `src/ui/src/xlsx/commands/arrange.test.ts`).
-- [ ] **P1** Page Layout > Arrange: grouping pictures, mixed drawings and nested groups, and
-      rotation, flip and Selection Pane visibility for drawings other than shapes and pictures.
+- [x] **P1** Page Layout > Arrange: Group, Ungroup and Regroup for any mix of shapes, text boxes,
+      connectors, pictures, charts and groups (nested `xdr:grpSp`, children in sheet coordinates with
+      `chOff`/`chExt` equal to `off`/`ext`, bounds measured like Excel), rotation and flip of groups
+      (a group holding a chart is refused like Excel's, and a flip reverses the turn), hiding charts,
+      SmartArt and kept frames in the Selection Pane, and Bring Forward / Send Backward inside a
+      group from the Selection Pane's group items. Saved files reopen in Excel with the same group
+      tree and geometry (`xlsx/edit/group-mixed.test.ts`, `e2e/xlsx/arrange-groups.spec.ts`).
+      Open: pictures and charts inside a group are not drawn in PDF export; hiding form controls,
+      slicers, ink, 3-D models and embedded objects, and turning the last three, are unmeasured and
+      stay disabled; group items cannot yet be hidden one by one or picked on the grid.
 - [ ] **P1** Data: Get Data and its sources, Queries & Connections, Refresh All, Edit Links.
 - [x] **P2** Review > Notes (New, Edit, Delete, Previous, Next, Show/Hide, Show All, Convert to
       Comments), Review > Check Accessibility (inspection pane with go-to and fixes), host-provided

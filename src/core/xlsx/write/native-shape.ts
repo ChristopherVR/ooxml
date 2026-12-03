@@ -12,7 +12,7 @@ const offset = (name: string, x: number, y: number) =>
 const extent = (name: string, width: number, height: number) =>
 	`<a:${name}${attrs({ cx: Math.round(width), cy: Math.round(height) })}/>`;
 
-function transform(shape: ShapeNode): string {
+export function transform(shape: ShapeNode): string {
 	const { frame, childFrame, rotation, flipH, flipV } = shape;
 	return (
 		`<a:xfrm${attrs({ rot: rotation ? Math.round(rotation * 60000) : undefined, flipH, flipV })}>` +
@@ -37,9 +37,20 @@ function textBody(text: string): string {
 	);
 }
 
-/** Native shape content. A new group assigns ids to children from the same drawing-wide counter. */
-export function nativeShapeXml(shape: ShapeNode, nextId: () => number): string {
+/** Writes a picture or chart member of a group from the drawing object it stands for. */
+export type GroupMemberWriter = (member: ShapeNode, id: number) => string;
+
+/**
+ * Native shape content. A new group assigns ids to children from the same drawing-wide counter;
+ * the pictures and charts of a group are written by `member`.
+ */
+export function nativeShapeXml(
+	shape: ShapeNode,
+	nextId: () => number,
+	member?: GroupMemberWriter,
+): string {
 	const id = nextId();
+	if (shape.kind === 'picture' || shape.kind === 'graphicFrame') return member?.(shape, id) ?? '';
 	const nv = `<xdr:cNvPr${attrs({ id, name: shape.name ?? `Shape ${id}`, hidden: shape.hidden, descr: shape.description })}/>`;
 	if (shape.sourceShapeXml) {
 		const doc = parseXml(shape.sourceShapeXml);
@@ -64,7 +75,7 @@ export function nativeShapeXml(shape: ShapeNode, nextId: () => number): string {
 		}
 	}
 	if (shape.kind === 'group')
-		return `<xdr:grpSp><xdr:nvGrpSpPr>${nv}<xdr:cNvGrpSpPr/></xdr:nvGrpSpPr><xdr:grpSpPr>${transform(shape)}</xdr:grpSpPr>${(shape.children ?? []).map((child) => nativeShapeXml(child, nextId)).join('')}</xdr:grpSp>`;
+		return `<xdr:grpSp><xdr:nvGrpSpPr>${nv}<xdr:cNvGrpSpPr/></xdr:nvGrpSpPr><xdr:grpSpPr>${transform(shape)}</xdr:grpSpPr>${(shape.children ?? []).map((child) => nativeShapeXml(child, nextId, member)).join('')}</xdr:grpSp>`;
 	const connector = shape.kind === 'connector';
 	const tag = connector ? 'cxnSp' : 'sp';
 	const nonVisual = connector ? 'CxnSpPr' : 'SpPr';

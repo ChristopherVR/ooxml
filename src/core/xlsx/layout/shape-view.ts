@@ -43,6 +43,8 @@ interface Context {
 	useParagraphSpacing?: boolean;
 	calcPrint?: boolean;
 	textDevice?: { pixelHeight: number; widthScale: number };
+	/** Draws a picture or chart member of a group into its box (the host owns images and charts). */
+	member?: (node: ShapeNode, box: Box) => string | undefined;
 }
 
 const escapeXml = (text: string) =>
@@ -314,6 +316,8 @@ function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 	if (node.hidden) return '';
 	const transform = transformOf(node, box);
 	const open = transform ? `<g transform="${escapeXml(transform)}">` : '<g>';
+	if (node.kind === 'picture' || node.kind === 'graphicFrame')
+		return `${open}${ctx.member?.(node, box) ?? ''}</g>`;
 	if (node.kind === 'group') {
 		const child = node.childFrame;
 		const sx = child && child.width > 0 ? box.w / (child.width / 1) : 0;
@@ -431,6 +435,8 @@ export function shapeSvg(
 		calcPrint?: boolean;
 		/** Text scaling from the artwork's recording bounds to the print device. */
 		textDevice?: Context['textDevice'];
+		/** Draws the pictures and charts inside a group. */
+		member?: Context['member'];
 	} = {},
 ): string {
 	const w = Math.max(1, widthPx);
@@ -447,6 +453,7 @@ export function shapeSvg(
 		...(options.useParagraphSpacing && { useParagraphSpacing: true }),
 		...(options.calcPrint && { calcPrint: true }),
 		...(options.textDevice && { textDevice: options.textDevice }),
+		...(options.member && { member: options.member }),
 	};
 	const source = options.contentBox ?? { x: 0, y: 0, w, h };
 	const artwork = drawNode(

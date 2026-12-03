@@ -20,7 +20,11 @@ export function arrangeGroup(): RibbonGroup {
 					{
 						kind: 'menu',
 						label: 'Group',
-						items: [{ command: 'arrange.group' }, { command: 'arrange.ungroup' }],
+						items: [
+							{ command: 'arrange.group' },
+							{ command: 'arrange.regroup' },
+							{ command: 'arrange.ungroup' },
+						],
 					},
 					{
 						kind: 'menu',

@@ -26,6 +26,7 @@ export function paintShape(
 	shape: ShapeNode,
 	box: { w: number; h: number },
 	idPrefix: string,
+	member?: NonNullable<Parameters<typeof shapeSvg>[3]>['member'],
 ): void {
 	node.classList.add('xg-shape');
 	node.setAttribute('aria-label', shape.description || shape.name || '');
@@ -37,6 +38,7 @@ export function paintShape(
 			scale: view.zoom() / 100,
 			idPrefix,
 			equations,
+			...(member ? { member } : {}),
 		}),
 	);
 	node.setAttribute('role', equations.length ? 'group' : 'img');

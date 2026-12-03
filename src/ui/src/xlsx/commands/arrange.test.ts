@@ -45,3 +45,78 @@ it('adds native drawings through the ribbon and groups selected shapes with undo
 		stop();
 	}
 });
+
+const PNG = Uint8Array.from(
+	atob(
+		'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+	),
+	(c) => c.charCodeAt(0),
+);
+
+it('groups a shape, a picture and a chart, keeps a chart-holding group from turning, and regroups', async () => {
+	const ctx = createTestContext();
+	const stop = installCommands(ctx);
+	try {
+		const session = ctx.session()!;
+		const sheet = ctx.workbook()!.sheets[0]!;
+		const box = {
+			from: { row: 1, col: 1, rowOffset: 0, colOffset: 0 },
+			ext: { cx: 900000, cy: 500000 },
+		};
+		session.addShape(0, box, { kind: 'preset', preset: 'rect', name: 'Box' });
+		session.addImage(0, PNG, 'image/png', { ...box, from: { ...box.from, row: 6 } }, 'Logo');
+		session.addChart(0, {
+			anchor: { ...box, from: { ...box.from, row: 12 } },
+			chartType: 'column',
+			title: 'Sales',
+			showLegend: true,
+			series: [
+				{
+					valuesRef: 'Sheet1!$B$1:$B$2',
+					categoriesRef: 'Sheet1!$A$1:$A$2',
+					categories: [],
+					values: [],
+				},
+			],
+		});
+		setDrawingSelection(ctx, [0, 1, 2]);
+		expect(ctx.commands.isEnabled('arrange.group')).toBe(true);
+		expect(ctx.commands.isEnabled('arrange.rotate-right')).toBe(false);
+		expect(await ctx.commands.run('arrange.group')).toBe(true);
+		expect(sheet.drawings).toHaveLength(1);
+		setDrawingSelection(ctx, [0]);
+		expect(ctx.commands.isEnabled('arrange.rotate-right')).toBe(false);
+		expect(ctx.commands.isEnabled('arrange.flip-horizontal')).toBe(false);
+		expect(ctx.commands.isEnabled('arrange.ungroup')).toBe(true);
+		expect(await ctx.commands.run('arrange.ungroup')).toBe(true);
+		expect(sheet.drawings.map((d) => d.kind)).toEqual(['unsupported', 'image', 'chart']);
+		expect(ctx.commands.isEnabled('arrange.regroup')).toBe(true);
+		expect(await ctx.commands.run('arrange.regroup')).toBe(true);
+		expect(sheet.drawings).toHaveLength(1);
+		expect(ctx.commands.isEnabled('arrange.regroup')).toBe(false);
+
+		// The Selection Pane lists the group's items, and Bring Forward moves one inside the group.
+		const pane = createSelectionPane(ctx);
+		ctx.root.append(pane.element);
+		await ctx.commands.run('arrange.selection-pane');
+		const items = [...pane.element.querySelectorAll<HTMLButtonElement>('button[data-group-path]')];
+		expect(items.map((button) => button.dataset.groupPath)).toEqual(['2', '1', '0']);
+		items[2]?.click();
+		expect(ctx.commands.isEnabled('arrange.forward')).toBe(true);
+		expect(ctx.commands.isEnabled('arrange.backward')).toBe(false);
+		await ctx.commands.run('arrange.forward');
+		const group = sheet.drawings[0];
+		expect(group?.kind === 'unsupported' && group.shape?.children?.map((c) => c.kind)).toEqual([
+			'picture',
+			'shape',
+			'graphicFrame',
+		]);
+		expect(ctx.session()?.undo()).toBe(true);
+		const restored = sheet.drawings[0];
+		expect(
+			restored?.kind === 'unsupported' && restored.shape?.children?.map((c) => c.kind),
+		).toEqual(['shape', 'picture', 'graphicFrame']);
+	} finally {
+		stop();
+	}
+});

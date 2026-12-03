@@ -160,24 +160,31 @@ export const DRAWING_FORMAT_STRINGS = {
 		'Selecciona al menos dos objetos para alinearlos.',
 		'请至少选择两个要对齐的对象。',
 	],
-	'Select at least two standalone shapes to group.': [
-		'Sélectionnez au moins deux formes indépendantes à grouper.',
-		'Wählen Sie mindestens zwei eigenständige Formen zum Gruppieren aus.',
-		'Selecciona al menos dos formas independientes para agruparlas.',
-		'请至少选择两个要组合的独立形状。',
+	'Select at least two drawings to group.': [
+		'Sélectionnez au moins deux dessins à grouper.',
+		'Wählen Sie mindestens zwei Zeichnungen zum Gruppieren aus.',
+		'Selecciona al menos dos dibujos para agruparlos.',
+		'请至少选择两个要组合的绘图对象。',
 	],
-	'Select a standalone shape group to ungroup.': [
-		'Sélectionnez un groupe de formes indépendant à dissocier.',
-		'Wählen Sie eine eigenständige Formengruppe zum Aufheben der Gruppierung aus.',
-		'Selecciona un grupo de formas independiente para desagruparlo.',
-		'请选择要取消组合的独立形状组。',
+	'Select a group to ungroup.': [
+		'Sélectionnez un groupe à dissocier.',
+		'Wählen Sie eine Gruppe zum Aufheben der Gruppierung aus.',
+		'Selecciona un grupo para desagruparlo.',
+		'请选择要取消组合的组合。',
 	],
-	'Select at least one picture or shape to rotate or flip.': [
-		'Sélectionnez au moins une image ou forme à faire pivoter ou retourner.',
-		'Wählen Sie mindestens ein Bild oder eine Form zum Drehen oder Spiegeln aus.',
-		'Selecciona al menos una imagen o forma para girarla o voltearla.',
-		'请至少选择一个要旋转或翻转的图片或形状。',
+	'Select the drawings you just ungrouped to regroup them.': [
+		'Sélectionnez les dessins que vous venez de dissocier pour les regrouper.',
+		'Wählen Sie die soeben getrennten Zeichnungen aus, um sie erneut zu gruppieren.',
+		'Selecciona los dibujos que acabas de desagrupar para reagruparlos.',
+		'请选择刚取消组合的绘图对象以重新组合。',
 	],
+	'Select pictures, shapes or groups to rotate or flip. Charts, SmartArt and form controls cannot be rotated.':
+		[
+			'Sélectionnez des images, formes ou groupes à faire pivoter ou retourner. Les graphiques, SmartArt et contrôles de formulaire ne peuvent pas pivoter.',
+			'Wählen Sie Bilder, Formen oder Gruppen zum Drehen oder Spiegeln aus. Diagramme, SmartArt und Formularsteuerelemente lassen sich nicht drehen.',
+			'Selecciona imágenes, formas o grupos para girarlos o voltearlos. Los gráficos, SmartArt y controles de formulario no se pueden girar.',
+			'请选择要旋转或翻转的图片、形状或组合。图表、SmartArt 和表单控件无法旋转。',
+		],
 	'Choose a valid PNG, JPEG or GIF within the picture size limits.': [
 		'Choisissez un fichier PNG, JPEG ou GIF valide qui respecte les limites de taille.',
 		'Wählen Sie eine gültige PNG-, JPEG- oder GIF-Datei innerhalb der Bildgrößenlimits.',

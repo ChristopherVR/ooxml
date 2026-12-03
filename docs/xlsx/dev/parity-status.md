@@ -143,9 +143,14 @@ Excel options, interactions or visual details in that area are implemented.
     Recommended PivotTables previews at most four sampled reports, including year and month
     grouping for date columns. Page Layout offers fit width and height, percentage
     scaling, Print Titles, and local worksheet background pictures. Arrange offers drawing
-    stacking, a Selection Pane, alignment, grouping of standalone shapes, and rotation,
-    flipping, and visibility controls for shapes and pictures. Grouping pictures or mixed drawings, nested groups, and rotation of other
-    drawing types remain open. The PivotTable Analyze and Design tabs appear inside editable
+    stacking, a Selection Pane, alignment, Group, Ungroup and Regroup for any mix of shapes,
+    text boxes, pictures, charts and groups (nested groups included), and rotation, flipping
+    and visibility controls. Rotation and flip follow Excel: pictures, shapes and groups turn,
+    charts and any group holding a chart do not. Charts, SmartArt and kept frames can be hidden.
+    The Selection Pane lists a group's items and orders them inside the group. Pictures and charts
+    inside a group are not yet drawn in PDF export, and hiding or turning form controls, slicers,
+    ink, 3-D models and embedded objects, and hiding single group items, remain open.
+    The PivotTable Analyze and Design tabs appear inside editable
     worksheet reports. Analyze reuses the grouping, field settings, filter and chart dialogs and
     adds rename, same-sheet move, source changes, Refresh All, Clear, Select, and the current
     filter connections list. Field List opens the field configuration dialog, whose Value Field

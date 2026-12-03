@@ -1,5 +1,7 @@
 import {
 	canGroupDrawings,
+	canRegroupDrawings,
+	canReorderGroupChild,
 	canRotateDrawing,
 	canUngroupDrawing,
 	editing,
@@ -10,7 +12,12 @@ import {
 	type DrawingAlignment,
 	type EditorContext,
 } from 'ooxml-core/xlsx/ui';
-import { selectedDrawings, setDrawingSelection } from '../drawing-selection';
+import {
+	selectGroupChild,
+	selectedDrawings,
+	selectedGroupChild,
+	setDrawingSelection,
+} from '../drawing-selection';
 import { toggleSelectionPane } from '../selection-pane';
 
 export const ALIGNMENTS: ReadonlyArray<readonly [DrawingAlignment, string]> = [
@@ -24,10 +31,14 @@ export const ALIGNMENTS: ReadonlyArray<readonly [DrawingAlignment, string]> = [
 
 const primary = (ctx: EditorContext) => selectedDrawings(ctx).at(-1);
 const locked = 'objects';
+/** Excel turns and flips only when every selected drawing can be (a chart cannot). */
 const hasTransformableSelection = (ctx: EditorContext) => {
 	const sheet = target(ctx)?.ws;
-	return selectedDrawings(ctx).some((index) => canRotateDrawing(sheet?.drawings[index]));
+	const selected = selectedDrawings(ctx);
+	return selected.length > 0 && selected.every((index) => canRotateDrawing(sheet?.drawings[index]));
 };
+const ROTATE_UNAVAILABLE =
+	'Select pictures, shapes or groups to rotate or flip. Charts, SmartArt and form controls cannot be rotated.';
 
 export function arrangeCommands(): Command[] {
 	return [
@@ -44,15 +55,28 @@ export function arrangeCommands(): Command[] {
 				unavailable: 'Select one object with another object in that direction.',
 				lock: locked,
 				enabled: (ctx) => {
+					const t = target(ctx);
+					const child = selectedGroupChild(ctx);
+					if (child)
+						return canReorderGroupChild(t?.ws.drawings[child.drawing], child.path, direction);
 					const index = primary(ctx);
 					return (
 						index !== undefined &&
 						selectedDrawings(ctx).length === 1 &&
-						!!target(ctx)?.ws.drawings[index + direction]
+						!!t?.ws.drawings[index + direction]
 					);
 				},
 				run: (ctx) => {
 					const t = target(ctx);
+					const child = selectedGroupChild(ctx);
+					if (t && child) {
+						selectGroupChild(
+							ctx,
+							child.drawing,
+							t.session.reorderGroupChild(t.sheet, child.drawing, child.path, direction),
+						);
+						return;
+					}
 					const index = primary(ctx);
 					if (t && index !== undefined)
 						setDrawingSelection(ctx, [t.session.reorderDrawing(t.sheet, index, direction)]);
@@ -90,7 +114,7 @@ export function arrangeCommands(): Command[] {
 			id: 'arrange.group',
 			label: 'Group',
 			lock: locked,
-			unavailable: 'Select at least two standalone shapes to group.',
+			unavailable: 'Select at least two drawings to group.',
 			enabled: (ctx) => {
 				const t = target(ctx);
 				return !!t && canGroupDrawings(t.ws, selectedDrawings(ctx));
@@ -103,10 +127,27 @@ export function arrangeCommands(): Command[] {
 			},
 		}),
 		editing({
+			id: 'arrange.regroup',
+			label: 'Regroup',
+			lock: locked,
+			unavailable: 'Select the drawings you just ungrouped to regroup them.',
+			enabled: (ctx) => {
+				const t = target(ctx);
+				const workbook = ctx.workbook();
+				return !!t && !!workbook && canRegroupDrawings(workbook, t.sheet, selectedDrawings(ctx));
+			},
+			run: (ctx) => {
+				const t = target(ctx);
+				if (!t) return;
+				const index = t.session.regroupDrawings(t.sheet, selectedDrawings(ctx));
+				if (index !== undefined) setDrawingSelection(ctx, [index]);
+			},
+		}),
+		editing({
 			id: 'arrange.ungroup',
 			label: 'Ungroup',
 			lock: locked,
-			unavailable: 'Select a standalone shape group to ungroup.',
+			unavailable: 'Select a group to ungroup.',
 			enabled: (ctx) => {
 				const index = primary(ctx);
 				return (
@@ -132,7 +173,7 @@ export function arrangeCommands(): Command[] {
 				id: 'arrange.rotate-' + id,
 				label,
 				lock: locked,
-				unavailable: 'Select at least one picture or shape to rotate or flip.',
+				unavailable: ROTATE_UNAVAILABLE,
 				enabled: hasTransformableSelection,
 				run: (ctx) => {
 					const t = target(ctx);
@@ -154,7 +195,7 @@ export function arrangeCommands(): Command[] {
 				id: 'arrange.flip-' + axis,
 				label,
 				lock: locked,
-				unavailable: 'Select at least one picture or shape to rotate or flip.',
+				unavailable: ROTATE_UNAVAILABLE,
 				enabled: hasTransformableSelection,
 				run: (ctx) => {
 					const t = target(ctx);

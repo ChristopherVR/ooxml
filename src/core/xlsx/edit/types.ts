@@ -321,6 +321,15 @@ export interface EditSession {
 	reorderDrawing(sheet: number, index: number, direction: -1 | 1): number;
 	groupDrawings(sheet: number, indices: readonly number[], name: string): number | undefined;
 	ungroupDrawing(sheet: number, index: number): number[];
+	/** Groups the drawings ungrouped last time again (Arrange > Group > Regroup). */
+	regroupDrawings(sheet: number, indices: readonly number[]): number | undefined;
+	/** Moves a child of a group one place in the group's drawing order; returns its new path. */
+	reorderGroupChild(
+		sheet: number,
+		index: number,
+		path: readonly number[],
+		direction: -1 | 1,
+	): number[];
 	alignDrawings(
 		sheet: number,
 		indices: readonly number[],

@@ -188,9 +188,16 @@
 }
 .xve-selection-pane li {
 	display: flex;
+	flex-wrap: wrap;
+}
+.xve-selection-pane li > ul {
+	flex: 1 0 100%;
+	margin: 0;
+	padding-inline-start: 16px;
 }
 .xve-selection-pane li > button {
-	width: 100%;
+	flex: 1 1 0;
+	min-width: 0;
 	text-align: start;
 	font: inherit;
 	color: inherit;

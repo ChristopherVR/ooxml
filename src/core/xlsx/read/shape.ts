@@ -9,13 +9,69 @@ import { NS, elements, first, type XmlElement } from '../../xml/index';
 import type { ShapeNode } from '../model-shapes';
 import { readWordArtShape } from '../word-art';
 import { equationShapeBranches, readEquationParagraphs } from '../shape-equations';
-import { att, boolAttr } from './xml-util';
+import { att, boolAttr, selfContainedXml } from './xml-util';
 import { readDrawingShadow } from './drawing-format';
+import { nonVisual, readChartFrame, readPictureFrame, type FrameContext } from './drawing-frames';
 
 const xdr = (parent: XmlElement | undefined, local: string) => first(parent, local, NS.xdr);
 
-/** Reads one shape, connector or group; children of a group are read recursively. */
-export function readShapeNode(element: XmlElement): ShapeNode | undefined {
+const MAX_GROUP_DEPTH = 64;
+
+const EMPTY_MARKER = { row: 0, col: 0, colOffset: 0, rowOffset: 0 };
+
+/** A picture or chart frame inside a group, with the drawing object it stands for. */
+function readMemberNode(element: XmlElement, frames: FrameContext): ShapeNode | undefined {
+	const isPicture = element.localName === 'pic';
+	const properties = isPicture ? xdr(element, 'spPr') : undefined;
+	const transform = parseTransform(
+		isPicture ? first(properties, 'xfrm', NS.a) : first(element, 'xfrm', NS.xdr),
+	);
+	const frame = transform?.frame ?? { x: 0, y: 0, width: 0, height: 0 };
+	const anchor = {
+		from: { ...EMPTY_MARKER },
+		ext: { cx: frame.width, cy: frame.height },
+	};
+	const member = isPicture
+		? readPictureFrame(
+				frames,
+				element,
+				anchor,
+				`<xdr:oneCellAnchor xmlns:xdr="${NS.xdr}" xmlns:a="${NS.a}" xmlns:r="${NS.r}"><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${frame.width}" cy="${frame.height}"/>${selfContainedXml(element)}<xdr:clientData/></xdr:oneCellAnchor>`,
+				undefined,
+			)
+		: readChartFrame(frames, element, anchor);
+	if (!member || member === 'unreadable') return undefined;
+	if (member.kind !== (isPicture ? 'image' : 'chart')) return undefined;
+	const cNvPr = nonVisual(element);
+	const node: ShapeNode = {
+		kind: isPicture ? 'picture' : 'graphicFrame',
+		frame,
+		geometry: 'rect',
+		member,
+	};
+	const name = att(cNvPr, 'name');
+	if (name) node.name = name;
+	const description = att(cNvPr, 'descr');
+	if (description) node.description = description;
+	if (boolAttr(cNvPr, 'hidden')) node.hidden = true;
+	if (transform?.rotation) node.rotation = transform.rotation;
+	if (transform?.flipHorizontal) node.flipH = true;
+	if (transform?.flipVertical) node.flipV = true;
+	return node;
+}
+
+/**
+ * Reads one shape, connector or group; children of a group are read recursively. With `frames`,
+ * the pictures and charts of a group are read too, as members.
+ */
+export function readShapeNode(
+	element: XmlElement,
+	frames?: FrameContext,
+	depth = 0,
+): ShapeNode | undefined {
+	if (depth > MAX_GROUP_DEPTH) return undefined;
+	if (frames && (element.localName === 'pic' || element.localName === 'graphicFrame'))
+		return depth > 0 ? readMemberNode(element, frames) : undefined;
 	const branches = equationShapeBranches(element);
 	if (branches) element = branches.shape;
 	const local = element.localName;
@@ -79,7 +135,7 @@ export function readShapeNode(element: XmlElement): ShapeNode | undefined {
 	const childFrame = parseFrameOf(first(xfrm, 'chOff', NS.a), first(xfrm, 'chExt', NS.a));
 	if (childFrame) node.childFrame = childFrame;
 	node.children = elements(element).flatMap((child) => {
-		const read = readShapeNode(child);
+		const read = readShapeNode(child, frames, depth + 1);
 		return read ? [read] : [];
 	});
 	return node;

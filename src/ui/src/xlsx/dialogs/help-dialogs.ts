@@ -44,7 +44,7 @@ export const SUPPORTED_FEATURES = [
 	'Recommended PivotTables',
 	'PivotTable Analyze and Design for editable worksheet PivotTables',
 	'WordArt styles and text transforms',
-	'Worksheet shapes, text boxes and standalone shape groups',
+	'Worksheet shapes, text boxes, pictures, charts and groups',
 	'Picture and shape formatting, sizing and alternative text',
 	'Print scaling, Print Titles, worksheet backgrounds and header and footer editing',
 	'Local GLB models and embedded Office files with static previews',

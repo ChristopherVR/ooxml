@@ -7,11 +7,17 @@ import type {
 	DrawingPath,
 	DrawingTextBody,
 } from '../drawingml/types';
-import type { DrawingAnchor } from './model';
+import type { ChartObject, DrawingAnchor, ImageObject } from './model';
 
-/** A DrawingML shape, connector or group of a worksheet drawing, with its `xdr:style` references. */
+/**
+ * A DrawingML shape, connector or group of a worksheet drawing, with its `xdr:style` references.
+ * A `picture` or `graphicFrame` is a group member (`xdr:pic`, a chart `xdr:graphicFrame`): its
+ * `member` is the drawing object it stands for, and ungrouping lifts it back onto the sheet.
+ */
 export interface ShapeNode {
-	kind: 'shape' | 'connector' | 'group';
+	kind: 'shape' | 'connector' | 'group' | 'picture' | 'graphicFrame';
+	/** The picture or chart behind a `picture` or `graphicFrame` member of a group. */
+	member?: ImageObject | ChartObject;
 	name?: string;
 	description?: string;
 	hidden?: boolean;

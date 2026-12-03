@@ -693,6 +693,8 @@ export interface ChartSeries extends ChartSummarySeries {
 export interface ChartObject extends ChartSummary<ChartSeries> {
 	kind: 'chart';
 	anchor: DrawingAnchor;
+	/** Hidden in the Selection Pane (`xdr:cNvPr/@hidden`). */
+	hidden?: boolean;
 	/** Package part of the chart (`xl/charts/chart1.xml`), kept so unmodelled detail survives. */
 	partName?: string;
 	/**
@@ -757,6 +759,8 @@ export interface InkObject {
 export interface UnsupportedDrawingObject {
 	kind: 'unsupported';
 	anchor: DrawingAnchor;
+	/** A frame without a shape model hidden in the Selection Pane (also set in `sourceXml`). */
+	hidden?: boolean;
 	/** What it is (`shape`, `smartArt`, `ole`, `form control`, ...). */
 	description: string;
 	/** The anchor element's XML as read, written back verbatim when the drawing is regenerated. */
@@ -818,6 +822,8 @@ export interface SmartArtObject {
 	layoutSource?: DiagramLayoutSource;
 	kind: 'smartArt';
 	anchor: DrawingAnchor;
+	/** Hidden in the Selection Pane (`xdr:cNvPr/@hidden`; kept in `sourceXml` too). */
+	hidden?: boolean;
 	name?: string;
 	/**
 	 * The cached drawing, in EMU relative to the frame: what `<office-ui-smartart>` (`ooxml-ui`)

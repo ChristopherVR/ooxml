@@ -2,6 +2,8 @@ import { anchorToPixelBox, pixelBoxToAnchor } from '../layout/anchors';
 import { createGridMetrics } from '../layout/metrics';
 import type { DrawingObject } from '../model';
 import { type EditContext, sheetAt } from './context';
+import { NS, buildXml, elements, parseXml } from '../../xml/index';
+import { holdsChart } from './group-tree';
 import { editDrawings, isWorksheetShape } from './native-shapes';
 
 export type DrawingAlignment = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom';
@@ -62,13 +64,18 @@ export function alignDrawings(
 	});
 }
 
+/**
+ * Excel rotates and flips pictures, shapes, text boxes, connectors and groups, and refuses charts,
+ * SmartArt and form controls (so also a group that holds a chart).
+ */
 export function canRotateDrawing(drawing: DrawingObject | undefined): boolean {
-	return isWorksheetShape(drawing) || drawing?.kind === 'image';
+	if (drawing?.kind === 'image') return true;
+	return isWorksheetShape(drawing) && !holdsChart(drawing.shape);
 }
 
 export function rotateDrawing(ctx: EditContext, s: number, index: number, degrees: number): void {
 	const drawing = sheetAt(ctx.workbook, s).drawings[index];
-	if (!drawing || !Number.isFinite(degrees)) return;
+	if (!drawing || !Number.isFinite(degrees) || !canRotateDrawing(drawing)) return;
 	const rotated = (old: number) => (((old + degrees) % 360) + 360) % 360;
 	if (isWorksheetShape(drawing)) {
 		editDrawings(ctx, s, 'Rotate object', () => {
@@ -82,6 +89,9 @@ export function rotateDrawing(ctx: EditContext, s: number, index: number, degree
 	}
 }
 
+/** A mirror reverses the turn it is applied to: a shape turned 30 degrees and flipped reads 330. */
+const mirrored = (rotation: number | undefined) => (360 - (rotation ?? 0)) % 360;
+
 export function flipDrawing(
 	ctx: EditContext,
 	s: number,
@@ -90,24 +100,47 @@ export function flipDrawing(
 ): void {
 	const drawing = sheetAt(ctx.workbook, s).drawings[index];
 	const horizontal = axis === 'horizontal';
+	if (!canRotateDrawing(drawing)) return;
 	if (isWorksheetShape(drawing)) {
 		editDrawings(ctx, s, 'Flip object', () => {
 			if (horizontal) drawing.shape.flipH = !drawing.shape.flipH;
 			else drawing.shape.flipV = !drawing.shape.flipV;
+			if (drawing.shape.rotation) drawing.shape.rotation = mirrored(drawing.shape.rotation);
 			if (drawing.sourceXml) drawing.shapeEdit = { ...drawing.shapeEdit, transform: true };
 		});
 	} else if (drawing?.kind === 'image') {
 		editDrawings(ctx, s, 'Flip object', () => {
 			if (horizontal) drawing.flipH = !drawing.flipH;
 			else drawing.flipV = !drawing.flipV;
+			if (drawing.rotation) drawing.rotation = mirrored(drawing.rotation);
 		});
 	}
 }
 
 export function drawingHidden(drawing: DrawingObject): boolean {
-	return !!(drawing.kind === 'image'
-		? drawing.hidden
-		: isWorksheetShape(drawing) && drawing.shape.hidden);
+	if (isWorksheetShape(drawing)) return !!drawing.shape.hidden;
+	return 'hidden' in drawing && !!drawing.hidden;
+}
+
+/** Every drawing Excel can hide in the Selection Pane that the model keeps the visibility of. */
+export function canHideDrawing(drawing: DrawingObject | undefined): boolean {
+	if (!drawing) return false;
+	if (drawing.kind === 'image' || drawing.kind === 'chart') return true;
+	if (isWorksheetShape(drawing)) return true;
+	return (drawing.kind === 'smartArt' || drawing.kind === 'unsupported') && !!drawing.sourceXml;
+}
+
+/** Sets or clears `hidden` on the first non-visual properties of a kept anchor's content. */
+function patchHidden(xml: string, hidden: boolean): string {
+	const doc = parseXml(xml);
+	const frame = elements(doc.documentElement).find(
+		(child) => !['from', 'to', 'ext', 'pos', 'clientData'].includes(child.localName),
+	);
+	const properties = frame?.getElementsByTagNameNS(NS.xdr, 'cNvPr')[0];
+	if (!properties) return xml;
+	if (hidden) properties.setAttribute('hidden', '1');
+	else properties.removeAttribute('hidden');
+	return buildXml(doc);
 }
 
 export function setDrawingHidden(
@@ -117,15 +150,21 @@ export function setDrawingHidden(
 	hidden: boolean,
 ): void {
 	const drawing = sheetAt(ctx.workbook, s).drawings[index];
-	if (!drawing || drawingHidden(drawing) === hidden) return;
+	if (!drawing || !canHideDrawing(drawing) || drawingHidden(drawing) === hidden) return;
+	const label = hidden ? 'Hide object' : 'Show object';
 	if (isWorksheetShape(drawing)) {
-		editDrawings(ctx, s, hidden ? 'Hide object' : 'Show object', () => {
+		editDrawings(ctx, s, label, () => {
 			drawing.shape.hidden = hidden;
 			if (drawing.sourceXml) drawing.shapeEdit = { ...drawing.shapeEdit, visibility: true };
 		});
-	} else if (drawing.kind === 'image') {
-		editDrawings(ctx, s, hidden ? 'Hide object' : 'Show object', () => {
+	} else if (drawing.kind === 'image' || drawing.kind === 'chart') {
+		editDrawings(ctx, s, label, () => {
 			drawing.hidden = hidden;
+		});
+	} else if (drawing.kind === 'smartArt' || drawing.kind === 'unsupported') {
+		editDrawings(ctx, s, label, () => {
+			drawing.hidden = hidden;
+			if (drawing.sourceXml) drawing.sourceXml = patchHidden(drawing.sourceXml, hidden);
 		});
 	}
 }

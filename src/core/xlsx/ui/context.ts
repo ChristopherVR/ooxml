@@ -24,6 +24,12 @@ export interface Selection {
 	drawing?: number | undefined;
 	/** Multiple drawings for Arrange commands; drawing is the primary item. */
 	drawings?: number[] | undefined;
+	/**
+	 * A child of the selected group picked in the Selection Pane: its position path from the group
+	 * (`[2, 0]` is the first child of the third child). Bring Forward and Send Backward then move
+	 * that child inside its group. Cleared by any other selection change.
+	 */
+	groupChild?: number[] | undefined;
 }
 
 export interface SelectionModel {

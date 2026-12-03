@@ -1,11 +1,11 @@
 import type { Translations } from './types';
 
 export const RIBBON_AUTHORING_STRINGS: Translations = {
-	'Worksheet shapes, text boxes and standalone shape groups': [
-		'Formes de feuille, zones de texte et groupes de formes indépendantes',
-		'Arbeitsblattformen, Textfelder und Gruppen eigenständiger Formen',
-		'Formas de hoja, cuadros de texto y grupos de formas independientes',
-		'工作表形状、文本框和独立形状组合',
+	'Worksheet shapes, text boxes, pictures, charts and groups': [
+		'Formes de feuille, zones de texte, images, graphiques et groupes',
+		'Arbeitsblattformen, Textfelder, Bilder, Diagramme und Gruppen',
+		'Formas de hoja, cuadros de texto, imágenes, gráficos y grupos',
+		'工作表形状、文本框、图片、图表和组合',
 	],
 	'Print scaling, Print Titles, worksheet backgrounds and header and footer editing': [
 		'Mise à l’échelle, titres d’impression, arrière-plans et modification des en-têtes et pieds de page',
@@ -103,6 +103,7 @@ export const RIBBON_AUTHORING_STRINGS: Translations = {
 	],
 	Group: ['Grouper', 'Gruppieren', 'Agrupar', '组合'],
 	Ungroup: ['Dissocier', 'Gruppierung aufheben', 'Desagrupar', '取消组合'],
+	Regroup: ['Regrouper', 'Erneut gruppieren', 'Reagrupar', '重新组合'],
 	Rotate: ['Rotation', 'Drehen', 'Girar', '旋转'],
 	'Rotate Right 90°': [
 		'Faire pivoter à droite de 90°',

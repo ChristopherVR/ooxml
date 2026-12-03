@@ -24,6 +24,7 @@ import {
 	type ChartObject,
 	type DrawingObject,
 	type ImageObject,
+	type ShapeNode,
 } from 'ooxml-core/xlsx';
 import { h, place, svgNode, viewOf } from './dom';
 import { QUADRANTS, type Box } from 'ooxml-core/xlsx/ui';
@@ -312,7 +313,14 @@ export class DrawingLayer {
 		} else if (drawing.kind === 'ink') {
 			paintInk(view, node, drawing, box);
 		} else if (drawing.kind === 'unsupported' && drawing.shape) {
-			paintShape(view, node, drawing.shape, box, `xs${view.sheetIndex()}_${node.dataset.index}_`);
+			paintShape(
+				view,
+				node,
+				drawing.shape,
+				box,
+				`xs${view.sheetIndex()}_${node.dataset.index}_`,
+				(member, at) => this.#memberSvg(member, at),
+			);
 		} else if (drawing.chartEx) {
 			// An extended chart (waterfall, histogram) the core painter draws; the frame is read-only.
 			this.#paintChart(node, drawing.chartEx, box);
@@ -335,6 +343,42 @@ export class DrawingLayer {
 			this.redraw();
 			this.render();
 		});
+	}
+
+	/** A picture or chart inside a group, drawn into the group's SVG at its box. */
+	#memberSvg(
+		node: ShapeNode,
+		at: { x: number; y: number; w: number; h: number },
+	): string | undefined {
+		const member = node.member;
+		const w = Math.max(1, at.w);
+		const h = Math.max(1, at.h);
+		if (member?.kind === 'image') {
+			const url = this.#url(member.partName, member.contentType);
+			if (!url) return '';
+			const rect = imageRectFromCrop(
+				{ x: 0, y: 0, width: w, height: h },
+				{ cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0, ...member.crop },
+			);
+			const escaped = url.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+			return `<svg x="${at.x}" y="${at.y}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="overflow:hidden"><image href="${escaped}" x="${rect.x}" y="${rect.y}" width="${rect.width}" height="${rect.height}" preserveAspectRatio="none"/></svg>`;
+		}
+		const workbook = this.#view.workbook();
+		if (member?.kind !== 'chart' || !workbook) return '';
+		try {
+			const evaluate = createRefEvaluator(workbook, this.#view.ctx.session()?.calc, {
+				sheet: this.#view.sheetIndex(),
+			});
+			const model = chartView(workbook, this.#view.sheetIndex(), member, evaluate);
+			const view = this.#view;
+			const markup = renderChartSvg(model, Math.max(10, w), Math.max(10, h), {
+				measureText: (content, font) => view.measurer.measure(content, font),
+				measureFont: (font) => view.measurer.fontMetrics(font),
+			});
+			return `<g transform="translate(${at.x} ${at.y})">${markup}</g>`;
+		} catch {
+			return '';
+		}
 	}
 
 	#paintChart(node: HTMLElement, drawing: ChartObject, box: Box): void {

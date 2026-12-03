@@ -1,12 +1,17 @@
-import type { DrawingObject } from 'ooxml-core/xlsx';
+import type { DrawingObject, ShapeNode } from 'ooxml-core/xlsx';
 import {
-	canRotateDrawing,
+	canHideDrawing,
 	drawingHidden,
 	sheetLocked,
 	target,
 	type EditorContext,
 } from 'ooxml-core/xlsx/ui';
-import { selectDrawing, selectedDrawings } from './drawing-selection';
+import {
+	selectDrawing,
+	selectGroupChild,
+	selectedDrawings,
+	selectedGroupChild,
+} from './drawing-selection';
 import { selectionPaneFrame } from '../chrome/selection-pane';
 
 const panes = new WeakMap<EditorContext, () => void>();
@@ -20,6 +25,23 @@ function drawingName(ctx: EditorContext, drawing: DrawingObject, index: number):
 	return name || ctx.t('Object {number}', { number: index + 1 });
 }
 
+interface PaneChild {
+	name: string;
+	path: number[];
+	children: PaneChild[];
+}
+
+function groupItems(ctx: EditorContext, shape: ShapeNode, parent: number[] = []): PaneChild[] {
+	return (shape.children ?? []).map((child, index) => {
+		const path = [...parent, index];
+		return {
+			name: child.name || ctx.t('Object {number}', { number: index + 1 }),
+			path,
+			children: groupItems(ctx, child, path),
+		};
+	});
+}
+
 export function createSelectionPane(ctx: EditorContext) {
 	const doc = ctx.host.ownerDocument;
 	const {
@@ -31,6 +53,32 @@ export function createSelectionPane(ctx: EditorContext) {
 	} = selectionPaneFrame(doc, () => ctx.grid()?.focus());
 	element.className = 'xve-selection-pane';
 	close.className = 'xve-icon-button';
+
+	const childList = (items: PaneChild[], drawing: number): HTMLUListElement => {
+		const nested = doc.createElement('ul');
+		nested.className = 'xve-selection-group';
+		const picked = selectedGroupChild(ctx);
+		const chosen = picked?.drawing === drawing ? picked.path.join('.') : undefined;
+		for (const item of [...items].reverse()) {
+			const li = doc.createElement('li');
+			const button = doc.createElement('button');
+			button.type = 'button';
+			button.dataset.drawingIndex = String(drawing);
+			button.dataset.groupPath = item.path.join('.');
+			button.textContent = item.name;
+			button.setAttribute('aria-pressed', String(item.path.join('.') === chosen));
+			button.addEventListener('click', () => {
+				if (target(ctx)?.ws.drawings[drawing]) {
+					selectDrawing(ctx, drawing, false);
+					selectGroupChild(ctx, drawing, item.path);
+				}
+			});
+			li.append(button);
+			if (item.children.length) li.append(childList(item.children, drawing));
+			nested.append(li);
+		}
+		return nested;
+	};
 
 	let lastSignature = '';
 	const refresh = () => {
@@ -46,19 +94,24 @@ export function createSelectionPane(ctx: EditorContext) {
 		close.setAttribute('aria-label', ctx.t('Close'));
 		const entries = t.ws.drawings.map((drawing, index) => ({
 			name: drawingName(ctx, drawing, index),
-			hideable: canRotateDrawing(drawing),
+			hideable: canHideDrawing(drawing),
 			hidden: drawingHidden(drawing),
+			items:
+				drawing.kind === 'unsupported' && drawing.shape?.kind === 'group'
+					? groupItems(ctx, drawing.shape)
+					: [],
 		}));
 		const canEdit = !ctx.readOnly() && !sheetLocked(ctx, 'objects');
 		const selected = selectedDrawings(ctx);
-		const signature = JSON.stringify([t.sheet, entries, selected, ctx.locale(), canEdit]);
+		const child = selectedGroupChild(ctx)?.path.join('.');
+		const signature = JSON.stringify([t.sheet, entries, selected, child, ctx.locale(), canEdit]);
 		if (signature === lastSignature) return;
 		lastSignature = signature;
 		const focused = ctx.root.activeElement;
 		const active = focused instanceof HTMLButtonElement ? focused.dataset.drawingIndex : undefined;
 		list.replaceChildren(
 			...entries
-				.map(({ name, hideable, hidden }, index) => {
+				.map(({ name, hideable, hidden, items }, index) => {
 					const row = doc.createElement('li');
 					const button = doc.createElement('button');
 					button.type = 'button';
@@ -93,6 +146,7 @@ export function createSelectionPane(ctx: EditorContext) {
 						});
 						row.append(visibility);
 					}
+					if (items.length) row.append(childList(items, index));
 					return row;
 				})
 				.reverse(),

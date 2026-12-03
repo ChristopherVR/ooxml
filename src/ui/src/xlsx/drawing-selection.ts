@@ -17,3 +17,18 @@ export function selectDrawing(ctx: EditorContext, index: number, toggle: boolean
 		current.includes(index) ? current.filter((item) => item !== index) : [...current, index],
 	);
 }
+
+/** The group child picked in the Selection Pane, while its group is the only selected drawing. */
+export function selectedGroupChild(
+	ctx: EditorContext,
+): { drawing: number; path: number[] } | undefined {
+	const selection = ctx.selection.get();
+	const drawings = selectedDrawings(ctx);
+	return selection.groupChild?.length && drawings.length === 1 && drawings[0] !== undefined
+		? { drawing: drawings[0], path: selection.groupChild }
+		: undefined;
+}
+
+export function selectGroupChild(ctx: EditorContext, drawing: number, path: number[]): void {
+	ctx.selection.set({ drawing, drawings: [drawing], groupChild: path });
+}

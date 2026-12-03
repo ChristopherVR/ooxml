@@ -42,6 +42,8 @@ import {
 } from './local-object';
 import { XML_HEADER, escapeAttr } from './xml-out';
 import { nativeShapeXml, patchNativeShape } from './native-shape';
+import { groupMemberXml } from './group-member';
+import { EMU_PER_PIXEL } from '../../units/constants';
 import { applyDrawingExtent, applyDrawingFrameFormat } from './drawing-format';
 import { writeInkDrawing } from './ink';
 import { INK_RELATIONSHIP_TYPE } from '../../drawingml/inkml/constants';
@@ -153,8 +155,9 @@ function pictureXml(
 
 function frameXml(chart: ChartObject, id: number, relId: string): string {
 	const descr = chart.description ? ` descr="${escapeAttr(chart.description)}"` : '';
+	const hidden = chart.hidden ? ' hidden="1"' : '';
 	return (
-		`<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${id}" name="${escapeAttr(chart.name ?? `Chart ${id}`)}"${descr}/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>` +
+		`<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${id}" name="${escapeAttr(chart.name ?? `Chart ${id}`)}"${descr}${hidden}/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>` +
 		'<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>' +
 		`<a:graphic><a:graphicData uri="${NS.c}"><c:chart xmlns:c="${NS.c}" r:id="${relId}"/></a:graphicData></a:graphic></xdr:graphicFrame>`
 	);
@@ -307,7 +310,7 @@ export function writeDrawing(
 			),
 		) + 1;
 	let body = '';
-	for (const object of objects) {
+	const writeOne = (object: DrawingObject): string => {
 		const cacheContext =
 			object.kind === 'smartArt'
 				? {
@@ -335,13 +338,11 @@ export function writeDrawing(
 				nextId++,
 				cacheContext,
 			);
-			body += anchorXml(object.anchor, frame);
-			continue;
+			return anchorXml(object.anchor, frame);
 		}
 		if (object.kind === 'formControl') {
 			// The control shape sits inside `mc:AlternateContent`; its anchor is not re-written.
-			body += object.sourceXml;
-			continue;
+			return object.sourceXml;
 		}
 		if (object.kind === 'model3d' || object.kind === 'embeddedObject') {
 			const relative = (part: string) => relativeTarget(partName, part);
@@ -351,41 +352,62 @@ export function writeDrawing(
 				relative,
 				previewPartRelationship(object),
 			);
-			if (!previewId) continue;
+			if (!previewId) return '';
 			const id = nextId++;
 			const picture = pictureXml(object, id, previewId);
 			if (object.kind === 'embeddedObject') {
-				if (context?.writeEmbedded(object, id))
-					body += anchorXml(object.anchor, picture, 'oneCell');
-				continue;
+				if (context?.writeEmbedded(object, id)) return anchorXml(object.anchor, picture, 'oneCell');
+				return '';
 			}
 			const modelId = localPartRelationship(writer, rels, relative, modelPartRelationship(object));
-			if (!modelId) continue;
-			body +=
-				object.sourceXml && sourceDrawing
-					? reanchor(object.sourceXml, object.anchor)
-					: anchorXml(
-							object.anchor,
-							model3DFrame(object, id, modelId, previewId, picture, context?.sheet),
-						);
-			continue;
+			if (!modelId) return '';
+			return object.sourceXml && sourceDrawing
+				? reanchor(object.sourceXml, object.anchor)
+				: anchorXml(
+						object.anchor,
+						model3DFrame(object, id, modelId, previewId, picture, context?.sheet),
+					);
 		}
 		if (object.kind === 'unsupported' && object.shape && !object.sourceXml) {
-			body += anchorXml(
+			// A group's frame is its box on the sheet, so moving or resizing the anchor moves and
+			// scales the children, which stay in their own child space.
+			const box =
+				context && object.shape.kind === 'group'
+					? anchorToPixelBox(
+							context.sheet,
+							object.anchor,
+							createGridMetrics(context.sheet, { zoom: 100 }),
+						)
+					: undefined;
+			const shape = box
+				? {
+						...object.shape,
+						frame: {
+							x: Math.round(box.x * EMU_PER_PIXEL),
+							y: Math.round(box.y * EMU_PER_PIXEL),
+							width: Math.round(box.w * EMU_PER_PIXEL),
+							height: Math.round(box.h * EMU_PER_PIXEL),
+						},
+					}
+				: object.shape;
+			return anchorXml(
 				object.anchor,
-				nativeShapeXml(object.shape, () => nextId++),
+				nativeShapeXml(
+					shape,
+					() => nextId++,
+					(member, id) =>
+						member.member ? groupMemberXml(writeOne(member.member), member, id) : '',
+				),
 				'oneCell',
 			);
-			continue;
 		}
 		if (object.kind === 'unsupported' && object.shape?.wordArt) {
 			if (object.wordArtEdited && object.sourceXml) {
 				const xml = patchWordArtShape(object.sourceXml, object.shape);
-				body += reanchor(
+				return reanchor(
 					object.shapeEdit ? patchNativeShape(xml, object.shape, object.shapeEdit) : xml,
 					object.anchor,
 				);
-				continue;
 			}
 		}
 		if (
@@ -401,8 +423,7 @@ export function writeDrawing(
 				(part) => relativeTarget(partName, part),
 				nextId++,
 			);
-			body += anchorXml(object.anchor, frame);
-			continue;
+			return anchorXml(object.anchor, frame);
 		}
 		if (object.kind === 'unsupported' && object.chartExSpace && object.chartExPartName) {
 			const original = source?.text(object.chartExPartName);
@@ -431,17 +452,17 @@ export function writeDrawing(
 				object.sourceXml &&
 				(sourceDrawing || !/r:(?:id|embed|link|pict)=/.test(object.sourceXml))
 			)
-				body += reanchor(
+				return reanchor(
 					object.kind === 'unsupported' && object.shape && object.shapeEdit
 						? patchNativeShape(object.sourceXml, object.shape, object.shapeEdit)
 						: object.sourceXml,
 					object.anchor,
 				);
-			continue;
+			return '';
 		}
 		if (object.kind === 'image') {
 			const bytes = source?.bytes(object.partName);
-			if (!bytes) continue;
+			if (!bytes) return '';
 			if (!writer.has(object.partName)) writer.add(object.partName, bytes, object.contentType);
 			const relId = rels.ensure(
 				RELATIONSHIP_TYPES.image,
@@ -503,8 +524,7 @@ export function writeDrawing(
 			if (fill && object.layout !== undefined) applyPictureLayout(fill, object.layout);
 			if (fill && object.crop !== undefined && !sameModel(object.crop, parsePictureCrop(fill)))
 				applyPictureCrop(fill, object.crop);
-			body += buildXml(imported ? picture.documentElement : elements(picture.documentElement)[0]!);
-			continue;
+			return buildXml(imported ? picture.documentElement : elements(picture.documentElement)[0]!);
 		}
 		if (object.kind === 'ink') {
 			const box = context
@@ -523,16 +543,15 @@ export function writeDrawing(
 				() => nextId++,
 				Boolean(sourceDrawing),
 			);
-			body +=
-				'kept' in written
-					? reanchor(written.kept, object.anchor)
-					: anchorXml(object.anchor, written.content, 'oneCell');
-			continue;
+			return 'kept' in written
+				? reanchor(written.kept, object.anchor)
+				: anchorXml(object.anchor, written.content, 'oneCell');
 		}
 		const chartPart = writeChart(writer, object);
 		const relId = rels.ensure(RELATIONSHIP_TYPES.chart, relativeTarget(partName, chartPart));
-		body += anchorXml(object.anchor, frameXml(object, nextId++, relId));
-	}
+		return anchorXml(object.anchor, frameXml(object, nextId++, relId));
+	};
+	for (const object of objects) body += writeOne(object);
 	if (!body) return false;
 	// Drop relationships to charts, images and ink no longer drawn.
 	for (const [id, rel] of [...rels.entries]) {

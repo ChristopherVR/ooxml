@@ -40,6 +40,7 @@ import * as nativeShapes from './native-shapes';
 import * as ink from './ink';
 import { formatDrawing } from './drawing-format';
 import * as groups from './group-drawings';
+import * as order from './group-order';
 import * as arrange from './arrange-drawings';
 import * as drawings from './drawings';
 import { insertLocalObject } from './local-object';
@@ -355,6 +356,10 @@ export function createEditSession(
 		reorderDrawing: (s, index, direction) => arrange.reorderDrawing(ctx, s, index, direction),
 		groupDrawings: (s, indices, name) => groups.groupDrawings(ctx, s, indices, name),
 		ungroupDrawing: (s, index) => groups.ungroupDrawing(ctx, s, index),
+		regroupDrawings: (s, indices) => groups.regroupDrawings(ctx, s, indices),
+		reorderGroupChild: (s, index, path, direction) => [
+			...order.reorderGroupChild(ctx, s, index, path, direction),
+		],
 		alignDrawings: (s, indices, alignment) => arrange.alignDrawings(ctx, s, indices, alignment),
 		flipDrawing: (s, index, axis) => arrange.flipDrawing(ctx, s, index, axis),
 		setDrawingHidden: (s, index, hidden) => arrange.setDrawingHidden(ctx, s, index, hidden),
