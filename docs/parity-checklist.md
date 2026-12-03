@@ -320,6 +320,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Calc PDF uses physical font sizes and descents for worksheet text and outlines
       the value cell of the tabular pivot's empty filter. All four tabular pivot pages match
       the reference text and raster at the corpus comparator's tolerances.
+- [x] **P2** Calc PDF measures the expanded pivot's rows and columns on the print device grid
+      and positions the mixed-script caption using its fallback font. Both pages of the Chinese
+      compact pivot match the reference text and raster at the corpus comparator's tolerances.
 - [ ] **P2** Calc PDF parity still needs additional pivot refresh and cross-tab layouts and
       closer visual agreement on worksheet cells, drawings and charts.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header

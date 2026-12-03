@@ -8,6 +8,7 @@ import {
 import type { PixelBox } from '../layout/anchors';
 import type { BordersView, CellView, DataBarView, EdgeView, FontView } from '../layout/types';
 import { formatGeneral } from '../numfmt/general';
+import { isEastAsianLetter } from '../../text/east-asian';
 import { CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-print';
 
 export function fillRect(page: PdfVectorPage, box: PixelBox, color: string): void {
@@ -59,6 +60,12 @@ function paintEdge(
 }
 
 const GRID_LINE: EdgeView = { widthPx: 0.5, style: 'solid', color: '#d9d9d9' };
+// Descent measured with Calc's reference device, in ems.
+const CALC_REFERENCE_DESCENT = new Map([
+	['arial', 0.204],
+	['arial narrow', 0.204],
+	['microsoft yahei', 0.258],
+]);
 
 export interface PdfCellView extends CellView {
 	numberOverflow?: string;
@@ -205,14 +212,18 @@ export function paintCellText(
 	const padding = calcProfile ? CALC_CELL_PADDING : 3;
 	const available = Math.max(0, w - 2 * padding - view.indentPx);
 	const deviceUnit = CALC_PRINT_UNIT / deviceScale;
+	const deviceSize = (size: number) => Math.round(size / deviceUnit) * deviceUnit;
+	// Calc writes the mapped font size in PDF points to three decimal places.
+	const millipoints = (72 / 96) * deviceScale * 1000;
 	const printSize = (size: number) =>
-		calcProfile ? Math.round(size / deviceUnit) * deviceUnit : size;
+		calcProfile ? Math.round(deviceSize(size) * millipoints) / millipoints : size;
 	const style = {
 		family: font.family,
 		size: printSize(font.sizePx),
 		bold: font.bold,
 		italic: font.italic,
 		latinLigatures: calcProfile,
+		...(calcProfile && { glyphPositionUnit: deviceUnit }),
 	};
 	const runs =
 		calcProfile && !view.wrap && !view.rotation && !view.verticalText && !view.shrink
@@ -294,8 +305,14 @@ export function paintCellText(
 		lines.length === 1 &&
 		h >= style.size * 1.18
 	) {
-		const metrics = printFont.font;
-		const descent = printSize((-metrics.descent * style.size) / metrics.unitsPerEm);
+		const eastAsian = [...source].find(isEastAsianLetter);
+		const baselineFont =
+			(eastAsian && fonts.pick(font.family, font.bold, font.italic, eastAsian)) || printFont;
+		const metrics = baselineFont.font;
+		const descentEm =
+			CALC_REFERENCE_DESCENT.get(baselineFont.family.toLowerCase()) ??
+			-metrics.descent / metrics.unitsPerEm;
+		const descent = deviceSize(descentEm * style.size);
 		firstBaseline = y + h - CALC_CELL_PADDING - descent;
 	}
 	const ink = parseColor(font.color);
@@ -363,7 +380,10 @@ export function paintCellText(
 			continue;
 		const baseline = firstBaseline + line * lineHeight;
 		if (!view.rotation && baseline > y + h + style.size) break;
-		let pen = x + left;
+		let pen =
+			calcProfile && view.hAlign === 'right'
+				? Math.round((x + left) / deviceUnit) * deviceUnit
+				: x + left;
 		for (const run of rich ??
 			(text ? [{ font: { ...font, sizePx: style.size }, layout: text }] : [])) {
 			const { layout, font } = run;

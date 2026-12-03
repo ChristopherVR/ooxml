@@ -326,7 +326,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 						compactReports,
 						workbook,
 						printed.columns,
-						metrics,
+						metrics.printColWidth ?? metrics.colWidth,
 						printBounds.length || sheet.merges.length ? x.at(-1)! : spillRight,
 						x,
 					)

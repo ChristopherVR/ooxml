@@ -100,7 +100,7 @@ export function calcCompactCells(
 	reports: readonly CompactReport[],
 	workbook: Workbook,
 	columns: readonly number[],
-	metrics: GridMetrics,
+	columnWidth: GridMetrics['colWidth'],
 	outerRight: number,
 	x: readonly number[],
 ):
@@ -114,7 +114,7 @@ export function calcCompactCells(
 		if (first < 0 || last - first + 1 !== sourceCount) return [];
 		const extra = report.outline.firstDataCol - 1;
 		const widths = Array.from({ length: sourceCount + extra }, (_, i) =>
-			metrics.colWidth(start.col + i),
+			columnWidth(start.col + i),
 		);
 		if (widths.some((width) => width <= 0)) return [];
 		const natural = widths.reduce((sum, width) => sum + width, 0);

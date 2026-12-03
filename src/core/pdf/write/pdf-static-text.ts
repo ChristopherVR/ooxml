@@ -40,6 +40,8 @@ export interface StaticPdfTextStyle {
 	italic?: boolean;
 	/** Use the supplied font's standard Latin ligatures, retaining the original extraction text. */
 	latinLigatures?: boolean;
+	/** The device coordinate unit used to position glyphs in mixed-script runs. */
+	glyphPositionUnit?: number;
 }
 
 interface StaticTextRun {
@@ -54,11 +56,16 @@ function encodedRun(
 	size: number,
 	ansi?: string,
 	ligatures = false,
+	glyphPositionUnit?: number,
 ) {
 	const encoded = face
 		? text
 		: (ansi ?? [...text].map((character) => encodeWinAnsi(character) ?? '?').join(''));
 	const shaped = ligatures && face ? face.standardLigatures(encoded) : undefined;
+	const adjustments =
+		face && glyphPositionUnit
+			? deviceGlyphAdjustments(face, encoded, size, glyphPositionUnit, shaped)
+			: undefined;
 	const width = face
 		? shaped
 			? shaped.reduce((total, { glyph }) => total + face.font.advance(glyph), 0) /
@@ -70,10 +77,33 @@ function encodedRun(
 		missingGlyphs: !face && ansi === undefined,
 		paint(page: PdfVectorPage, x: number, y: number) {
 			if (face)
-				page.embeddedText(face, size, x, y, encoded, shaped ? { glyphs: shaped } : undefined);
+				page.embeddedText(face, size, x, y, encoded, {
+					...(shaped && { glyphs: shaped }),
+					...(adjustments && { adjustments }),
+				});
 			else page.text(base, size, x, y, encoded);
 		},
 	};
+}
+
+function deviceGlyphAdjustments(
+	face: PdfEmbeddedFont,
+	text: string,
+	size: number,
+	unit: number,
+	clusters: ReturnType<PdfEmbeddedFont['standardLigatures']>,
+): number[] | undefined {
+	const fontSize = Math.round(size / unit);
+	if (!fontSize) return undefined;
+	const glyphs =
+		clusters?.map(({ glyph }) => glyph) ??
+		Array.from(text, (character) => face.glyphOf(character.codePointAt(0)!));
+	const adjustments = glyphs.slice(0, -1).map((glyph) => {
+		const width = (face.font.advance(glyph) * 1000) / face.font.unitsPerEm;
+		const deviceWidth = Math.round((width * fontSize) / 1000);
+		return Math.trunc(Math.floor(width) - (deviceWidth * 1000) / fontSize + 0.5);
+	});
+	return adjustments.some(Boolean) ? adjustments : undefined;
 }
 
 /**
@@ -153,6 +183,7 @@ export function staticPdfText(text: string, style: StaticPdfTextStyle, fonts: Pd
 			size,
 			face ? undefined : encodeWinAnsi(text),
 			style.latinLigatures,
+			style.glyphPositionUnit,
 		),
 	);
 	return {

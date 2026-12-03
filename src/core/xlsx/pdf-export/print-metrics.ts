@@ -115,6 +115,7 @@ function calcGridMetrics(
 	});
 	const printRowHeight = (index: number) => {
 		const info = sheet.rowInfo.get(index);
+		if (exactRows.has(index)) return deviceUnits(metrics.rowHeight(index));
 		return info?.height !== undefined || info?.hidden || sheet.format?.zeroHeight
 			? metrics.rowHeight(index)
 			: implicitHeight;
@@ -230,7 +231,7 @@ export function pdfGridMetrics(
 						typeof text === 'string' && fonts.size ? [...text].find(isEastAsianLetter) : undefined;
 					const face = character ? fonts.pick(family, bold, italic, character)?.font : undefined;
 					const fallbackHeight = face
-						? (size * (face.ascent - face.descent)) / face.unitsPerEm + 2
+						? (size * (face.ascent - face.descent)) / face.unitsPerEm + 1.9
 						: 0;
 					height = Math.max(
 						height,
