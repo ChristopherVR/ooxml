@@ -332,8 +332,13 @@ export function paintCellText(
 			: undefined;
 	const face =
 		(calcMultiline && view.wrap) || view.vAlign === 'center' ? printFont?.font : undefined;
+	const editMetric = (height: number) => Math.round(height / CALC_PRINT_UNIT) * CALC_PRINT_UNIT;
 	const lineHeight =
-		style.size * (face ? (face.ascent - face.descent) / face.unitsPerEm : calcMultiline ? 1 : 1.2);
+		face && calcMultiline && view.wrap
+			? editMetric((style.size * face.ascent) / face.unitsPerEm) +
+				editMetric((-style.size * face.descent) / face.unitsPerEm)
+			: style.size *
+				(face ? (face.ascent - face.descent) / face.unitsPerEm : calcMultiline ? 1 : 1.2);
 	const textHeight = lines.length * lineHeight;
 	const top =
 		view.vAlign === 'center'
@@ -350,8 +355,7 @@ export function paintCellText(
 		view.vAlign === 'bottom' &&
 		!rich &&
 		!view.rotation &&
-		lines.length === 1 &&
-		h >= style.size * 1.18
+		(lines.length === 1 ? h >= style.size * 1.18 : calcMultiline && view.wrap)
 	) {
 		const eastAsian = [...source].find(isEastAsianLetter);
 		const baselineFont =
@@ -361,7 +365,7 @@ export function paintCellText(
 			CALC_REFERENCE_DESCENT.get(baselineFont.family.toLowerCase()) ??
 			-metrics.descent / metrics.unitsPerEm;
 		const descent = deviceSize(descentEm * style.size);
-		firstBaseline = y + h - CALC_CELL_PADDING - descent;
+		firstBaseline = y + h - CALC_CELL_PADDING - descent - (lines.length - 1) * lineHeight;
 	}
 	const ink = parseColor(font.color);
 	const spill = spillBounds?.(

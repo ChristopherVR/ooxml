@@ -99,6 +99,20 @@ it('recomputes an automatically sized Calc row with a saved thick border flag', 
 	expect(sheet.rowInfo.get(0)?.height).toBe(15);
 });
 
+it('uses display line metrics for an imported automatic wrapped row', () => {
+	const workbook = createWorkbook();
+	workbook.properties.application = 'Microsoft Excel';
+	workbook.styles[0]!.font = { name: 'Fixture', size: 11 };
+	workbook.styles[0]!.alignment = { wrapText: true };
+	const sheet = workbook.sheets[0]!;
+	putCell(sheet, 0, 0, { value: 'A\nB' });
+	sheet.rowInfo.set(0, { height: 30 });
+	const fonts = staticPdfFonts({ fonts: [{ family: 'Fixture', data: syntheticTrueType() }] });
+	const metrics = pdfGridMetrics(workbook, 0, sheet, fonts, true);
+	expect(metrics.rowHeight(0) * 0.75).toBeCloseTo(23.85, 3);
+	expect(sheet.rowInfo.get(0)?.height).toBe(30);
+});
+
 it('fits automatic Calc color-scale rows to the reference display', () => {
 	const workbook = createWorkbook();
 	workbook.properties.application = 'LibreOffice 26.8';

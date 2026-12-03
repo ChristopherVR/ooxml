@@ -1,9 +1,11 @@
 import { staticPdfText, type PdfFontSet } from '../../pdf/write';
 import { isEastAsianLetter } from '../../text/east-asian';
+import { TWIPS_PER_INCH, TWIPS_PER_POINT } from '../../units/constants';
 import { rangeContains } from '../address';
 import { createPrintGridMetrics, type GridMetrics } from '../layout/metrics';
 import { fitRowHeights } from '../layout/row-autofit';
 import { cellFont, fontFamilyName } from '../layout/style-view';
+import type { FontView } from '../layout/types';
 import {
 	columnWidthToPixels,
 	defaultColumnPixels,
@@ -186,7 +188,22 @@ export function pdfGridMetrics(
 				rules.some(({ type }) => type === 'colorScale') ? ranges : [],
 			)
 		: [];
-	const displayPixelsPerPoint = SCREEN_DPI / (displayScale * 72);
+	const displayDpi = SCREEN_DPI / displayScale;
+	const displayPixelsPerPoint = displayDpi / 72;
+	// The display device measures 1,000 twips to establish the row-sizing conversion.
+	const displayPixelsPerTwip = Math.round((1000 * displayDpi) / TWIPS_PER_INCH) / 1000;
+	const marginPixels = 2 * Math.floor(displayPixelsPerTwip * TWIPS_PER_POINT);
+	const measureDisplayHeight = (
+		{ family, bold, italic }: Pick<FontView, 'family' | 'bold' | 'italic'>,
+		size: number,
+		lines: number,
+	): number | undefined => {
+		const face = fonts.has(family) && fonts.pick(family, bold, italic, '')?.font;
+		if (!face) return undefined;
+		const em = (size * displayPixelsPerPoint) / face.unitsPerEm;
+		const line = Math.round(face.ascent * em) + Math.round(-face.descent * em);
+		return Math.floor((lines * line + marginPixels) / displayPixelsPerTwip) / TWIPS_PER_POINT;
+	};
 	let rowInfo: Worksheet['rowInfo'] | undefined;
 	for (const [row, cells] of sheet.rows) {
 		const info = sheet.rowInfo.get(row);
@@ -209,11 +226,12 @@ export function pdfGridMetrics(
 				const style = styleAt(workbook, styleId);
 				const own = cellFont(style.font, font);
 				const family = fontFamilyName(own, workbook.theme);
-				const face = fonts.has(family) && fonts.pick(family, !!own.bold, !!own.italic, '')?.font;
-				if (!face) continue;
-				const em = ((own.size ?? 11) * displayPixelsPerPoint) / face.unitsPerEm;
-				const pixels = Math.round(face.ascent * em) + Math.round(-face.descent * em);
-				height = Math.max(height, pixels / displayPixelsPerPoint + 2);
+				const measured = measureDisplayHeight(
+					{ family, bold: !!own.bold, italic: !!own.italic },
+					own.size ?? 11,
+					1,
+				);
+				if (measured !== undefined) height = Math.max(height, measured);
 			}
 			if (height > savedHeight) {
 				(rowInfo ??= new Map(sheet.rowInfo)).set(row, { ...info, height });
@@ -279,9 +297,11 @@ export function pdfGridMetrics(
 					);
 					continue;
 				}
-				const face = fonts.has(family) ? fonts.pick(family, bold, italic, '')?.font : undefined;
-				const lineHeight = face ? (size * (face.ascent - face.descent)) / face.unitsPerEm : size;
-				height = Math.max(height, lines.length * lineHeight + 2);
+				height = Math.max(
+					height,
+					measureDisplayHeight({ family, bold, italic }, size, lines.length) ??
+						lines.length * size + 2,
+				);
 			}
 			if (height && height !== savedHeight) {
 				(rowInfo ??= new Map(sheet.rowInfo)).set(row, { ...info, height });
@@ -318,6 +338,7 @@ export function pdfGridMetrics(
 		}
 	}
 	if (!automaticRows.length) return rowInfo ? createMetrics({ ...sheet, rowInfo }) : metrics;
+	const measuredRows = new Set<number>();
 	const fitted = fitRowHeights(
 		workbook,
 		sheetIndex,
@@ -328,7 +349,11 @@ export function pdfGridMetrics(
 			columnWidth: metrics.colWidth,
 			...(calcProfile
 				? {
-						wrappedHeight: (sizePt: number, lines: number) => sizePt * (lines + 0.53),
+						wrappedHeight: (row: number, sizePt: number, lines: number, font: FontView) => {
+							const height = measureDisplayHeight(font, sizePt, lines);
+							if (height !== undefined) measuredRows.add(row);
+							return height ?? sizePt * (lines + 0.53);
+						},
 						literalLineBreaks: true,
 					}
 				: {}),
@@ -338,8 +363,10 @@ export function pdfGridMetrics(
 	for (const [row, height] of fitted) {
 		if (flattenedRows.has(row))
 			rowInfo.set(row, { ...rowInfo.get(row), height: Math.max(height, sheet.defaultRowHeight) });
-		else if (height > sheet.defaultRowHeight && height > points)
+		else if (height > sheet.defaultRowHeight && height > points) {
 			rowInfo.set(row, { ...rowInfo.get(row), height });
+			if (measuredRows.has(row)) exactRows.add(row);
+		}
 	}
 	return createMetrics({ ...sheet, rowInfo });
 }

@@ -143,7 +143,7 @@ export function fitRowHeights(
 	measure: MeasureText,
 	print?: {
 		columnWidth: (col: number) => number;
-		wrappedHeight?: (sizePt: number, lines: number) => number;
+		wrappedHeight?: (row: number, sizePt: number, lines: number, font: FontView) => number;
 		literalLineBreaks?: boolean;
 	},
 ): Map<number, number> {
@@ -262,7 +262,12 @@ export function fitRowHeights(
 				}
 				const height =
 					lines > 1 && print?.wrappedHeight
-						? print.wrappedHeight(sizePt, lines)
+						? print.wrappedHeight(
+								row,
+								sizePt,
+								lines,
+								(info.fontView ??= fontView(info.baseFont, workbook.theme)),
+							)
 						: lines * (sizePt === info.sizePt ? info.lineHeight : lineHeightPoints(sizePt));
 				if (height > tallest) tallest = height;
 			}
