@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { zipSync } from 'fflate';
 import { loadDocx } from './parse';
 import { exportDocxPdf } from './pdf-export';
+import { createFakeMeasurer, layoutDocumentModel } from './layout';
 
 function minimalDocx(bodyXml: string): Uint8Array {
 	const enc = (s: string) => new TextEncoder().encode(s);
@@ -19,6 +20,22 @@ function minimalDocx(bodyXml: string): Uint8Array {
 }
 
 describe('VML-only text boxes in PDF export (#511)', () => {
+	it('fits unwrapped text without changing the shape height and honors its middle anchor', async () => {
+		const { model } = await loadDocx(
+			minimalDocx(`
+			<w:p><w:r><w:pict>
+				<v:rect style="position:absolute;margin-left:12pt;margin-top:12pt;width:180pt;height:60pt;mso-wrap-style:none;v-text-anchor:middle">
+					<v:textbox><w:txbxContent><w:p><w:r><w:t>Label</w:t></w:r></w:p></w:txbxContent></v:textbox>
+				</v:rect>
+			</w:pict></w:r></w:p>`),
+		);
+		const page = layoutDocumentModel(model, createFakeMeasurer()).pages[0];
+		const box = page?.floats?.[0];
+		expect(box?.widthPx).toBeLessThan(240);
+		expect(box?.heightPx).toBe(80);
+		expect(box?.textBoxLayout?.blocks[0]?.yPx).toBeGreaterThan(0);
+	});
+
 	it('parses and exports v:rect, v:oval, and v:group text boxes to PDF', async () => {
 		const docx = minimalDocx(`
 			<w:p>

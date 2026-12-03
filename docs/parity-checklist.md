@@ -619,6 +619,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       the error appears in regular weight next to the bold table of contents text.
 - [x] **P2** Start dot leaders from the device position of a preceding plain tab in the same
       line. All three pages of `tdf164905` now match Word's extracted text lines.
+- [x] **P2** Read VML text wrapping and vertical anchoring on the enclosing shape. The two text
+      boxes in `shape-anchored-in-follow` now resize to their text and center it vertically.
+- [ ] **P2** Match the text box insets, baseline grid and surrounding column line breaks in
+      `shape-anchored-in-follow`.
 - [ ] **P2** Resolve relative `PAGEREF` switches and locate bookmarks within paragraphs that span
       pages. Header and footer cross-references still need pagination support.
 - [x] **P2** Rasterize flat front-facing `w14:scene3d` effects on runs and list markers. The third

@@ -153,6 +153,10 @@ export function parseVmlTextBox(
 	const layoutFlow = textboxStyle.get('layout-flow')?.toLowerCase();
 	const vertical =
 		layoutFlow === 'vertical' || layoutFlow === 'vertical-ideographic' ? 'vert' : undefined;
+	const anchorStyle = (
+		style.get('v-text-anchor') ?? textboxStyle.get('v-text-anchor')
+	)?.toLowerCase();
+	const anchor = anchorStyle === 'middle' ? 'ctr' : anchorStyle === 'bottom' ? 'b' : undefined;
 	return {
 		relId: '',
 		partName: '',
@@ -167,6 +171,8 @@ export function parseVmlTextBox(
 			blocks: context.parseBlocks(content, `vml${id}-`),
 			...textBoxInsets(box),
 			...(vertical ? { vertical } : {}),
+			...(anchor ? { anchor } : {}),
+			...(style.get('mso-wrap-style')?.toLowerCase() === 'none' ? { wrap: 'none' as const } : {}),
 		},
 	};
 }
