@@ -56,12 +56,16 @@ describe('paragraph and list layout from the original issue attachments', () => 
 	});
 
 	it.each([
-		['nobreakhyphen-after-space', 95.9],
-		['hyphen-minus-control', 82.1],
-	] as const)('wraps the first TEMPORA in %s (#631)', async (name, baseline) => {
+		['nobreakhyphen-after-space', true],
+		['hyphen-minus-control', false],
+	] as const)('wraps the first TEMPORA in %s (#631)', async (name, wraps) => {
 		const page = await exportFirstPage(631, name, { fonts: [] });
-		near(spans(page, 'TEMPORA')[0]?.y, baseline);
-		near(spans(page, 'UT')[0]?.y, 95.9);
+		const ut = at(spans(page, 'UT'), 0);
+		const tempora = at(spans(page, 'TEMPORA'), 0);
+		const precedingLine = Math.max(
+			...page.spans.filter((span) => span.text.trim() && span.y < ut.y - 0.01).map(({ y }) => y),
+		);
+		expect(tempora.y).toBeCloseTo(wraps ? ut.y : precedingLine, 3);
 	});
 
 	it.each([

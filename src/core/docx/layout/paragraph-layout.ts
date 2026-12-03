@@ -1023,6 +1023,7 @@ function measureParagraph(
 		}
 		const alignment =
 			splitAt !== undefined || compressed !== line.fragments ? 'left' : effectiveAlign;
+		const forgottenTabWidth = forgottenTabWidths?.get(index);
 		const aligned = alignFragments(
 			ordered,
 			alignmentWidth,
@@ -1036,7 +1037,7 @@ function measureParagraph(
 			squeezedLines.has(index),
 			afterTabs.get(index),
 			flushTabLines.has(index),
-			forgottenTabWidths?.get(index),
+			forgottenTabWidth,
 		);
 		if (
 			splitAt !== undefined &&
@@ -1046,14 +1047,16 @@ function measureParagraph(
 			alignSplitFragments(aligned, splitAt, width, availableWidth(index), effectiveAlign);
 		}
 		const end = aligned.at(-1);
-		if (alignment === 'right' && end && end.xPx + end.widthPx <= width + 1e-6)
-			line.rightAlignEdgePx = startX + width;
-		if (alignment === 'center' && end && end.xPx + end.widthPx <= width + 1e-6)
-			line.centerAlignEdgesPx = {
-				left: startX,
-				right: startX + width,
-				...(index > 0 && index === lastIndex && { wrappedTail: true }),
-			};
+		// The legacy setting has already shifted this line using the forgotten tab width.
+		if (forgottenTabWidth === undefined && end && end.xPx + end.widthPx <= width + 1e-6) {
+			if (alignment === 'right') line.rightAlignEdgePx = startX + width;
+			if (alignment === 'center')
+				line.centerAlignEdgesPx = {
+					left: startX,
+					right: startX + width,
+					...(index > 0 && index === lastIndex && { wrappedTail: true }),
+				};
+		}
 		if (alignment === 'justify') line.justifyAlign = true;
 		const indent = leftIndent(index);
 		if (indent !== 0 && startX === indent && alignment !== 'center' && alignment !== 'right')
