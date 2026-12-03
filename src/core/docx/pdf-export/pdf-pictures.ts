@@ -10,6 +10,7 @@ import { decodeGifFirstFrame } from '../../drawingml/gif-decode';
 import { inspectRasterImageStructure } from '../../drawingml/raster-image';
 import { opaquePngStream } from '../../drawingml/png-stream';
 import type { LayoutObject } from '../layout/index';
+import { isDirectPictureBox, pictureFrameExtentPx } from '../layout/picture-print-box';
 import { drawBlurredSilhouette } from '../../pdf/write/pdf-blur-mask';
 import { WASHOUT_LUMINANCE } from '../picture-watermark';
 import { parsePath } from '../../pdf/write/pdf-path';
@@ -385,8 +386,13 @@ export class DocxPdfPictures {
 		const left = crop.cropLeft ?? 0;
 		const top = crop.cropTop ?? 0;
 		const fraction = visibleFraction(picture);
-		const fullWidth = width / fraction.x;
-		const fullHeight = height / fraction.y;
+		// Word fits the authored aspect ratio in the physical frame used for printing.
+		const scale =
+			resource && isDirectPictureBox(picture)
+				? Math.min(1, pictureFrameExtentPx(width) / width, pictureFrameExtentPx(height) / height)
+				: 1;
+		const fullWidth = (width * scale) / fraction.x;
+		const fullHeight = (height * scale) / fraction.y;
 		page.save();
 		page.rect(x, y, width, height);
 		page.op('W n');

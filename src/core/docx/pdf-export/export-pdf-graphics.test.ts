@@ -713,6 +713,38 @@ describe('exportDocxPdf graphics', () => {
 		expect(report.omitted).toEqual([]);
 	});
 
+	it.each([
+		[678180, 751781, 53.359, 59.15],
+		[851880, 832485, 67.05, 65.523],
+		[677545, 752160, 53.327, 59.2],
+	])('fits a %d × %d EMU raster within its Word print box', async (cx, cy, width, height) => {
+		const picture = anchoredPng(9, 'page:30').replace(
+			/<wp:extent[^>]*\/>/,
+			`<wp:extent cx="${cx}" cy="${cy}"/>`,
+		);
+		const { model, media } = await docx(para('Body'), { header: `<w:p>${picture}</w:p>` });
+		const { bytes } = await exportDocxPdf(model, { measurer, media: media! });
+		const { images } = await (await openPdf(bytes)).page(0, { images: true });
+		expect(images).toHaveLength(1);
+		expect(images[0]?.width).toBeCloseTo(width, 3);
+		expect(images[0]?.height).toBeCloseTo(height, 3);
+	});
+
+	it.each([
+		['center', 279.35],
+		['right', 486.7],
+	])('uses the whole-twip frame width to %s an inline picture', async (alignment, left) => {
+		const graphic = anchoredPng(9, 'page:30').match(/<a:graphic>[\s\S]*<\/a:graphic>/)?.[0];
+		const picture = `<w:p><w:pPr><w:jc w:val="${alignment}"/></w:pPr><w:r><w:drawing><wp:inline>
+			<wp:extent cx="677544" cy="752160"/><wp:docPr id="9" name="Picture"/>
+			${graphic}</wp:inline></w:drawing></w:r></w:p>`;
+		const { model, media } = await docx(para('Body'), { header: picture });
+		const { bytes } = await exportDocxPdf(model, { measurer, media: media! });
+		const { images } = await (await openPdf(bytes)).page(0, { images: true });
+		expect(images).toHaveLength(1);
+		expect(images[0]?.x).toBeCloseTo(left, 3);
+	});
+
 	it('keeps colour, grayscale and black-and-white uses of the same picture distinct', async () => {
 		const color = anchoredPng(9, 'page:30');
 		const grayscale = anchoredPng(10, 'page:90', '<a:grayscl/>');

@@ -34,6 +34,7 @@ import {
 import { expectDefined } from '../expect-defined';
 import { effectiveTextScalePercent } from '../simple-types';
 import { cachedParagraphLayout } from './paragraph-cache';
+import { isDirectPictureBox, pictureFrameExtentPx } from './picture-print-box';
 import { SOFT_HYPHEN, stripSoftHyphens } from '../../text/hyphenation';
 
 // Word 16 mode 15 probes in Courier New, Times New Roman, Arial and Arial Narrow.
@@ -50,7 +51,8 @@ function objectWidth(object: LayoutObject | undefined, bodyWidth: number): numbe
 	if (!object) return 0;
 	if (object.rule) return bodyWidth * object.rule.fraction;
 	const effect = object.inlineEffectExtentPx;
-	return Math.max(0, object.widthPx + (effect?.left ?? 0) + (effect?.right ?? 0));
+	const frame = isDirectPictureBox(object) ? pictureFrameExtentPx(object.widthPx) : object.widthPx;
+	return Math.max(0, frame + (effect?.left ?? 0) + (effect?.right ?? 0));
 }
 
 /**

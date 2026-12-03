@@ -355,7 +355,8 @@ describe('exportDocxPdf', () => {
 		const { bytes, report } = await exportDocxPdf(model, { measurer, ...(media && { media }) });
 		const { raw, content } = inspect(bytes);
 		expect(raw).toContain('/Subtype /Image /Width 2828 /Height 2828');
-		expect(content).toMatch(/240 0 0 -107\.821522 [\d.]+ [\d.]+ cm\n\/Im0 Do/);
+		expect(content).toMatch(/[\d.]+ [\d.]+ 240 107\.821522 re\nW n/);
+		expect(content).toMatch(/239\.952093 0 0 -107\.8 [\d.]+ [\d.]+ cm\n\/Im0 Do/);
 		expect(report.omitted).toEqual([]);
 		expect(report.notes).toContain('Large PNG pictures were downsampled for PDF export.');
 	});

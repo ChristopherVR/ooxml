@@ -770,6 +770,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       transparent pictures, and the precise density cutoff for indexed PNGs.
 - [x] **P2** Word PDF paints raster picture grayscale and black-and-white effects per placement
       while retaining the source opacity, including the header logo in corpus document `51e4f98000e5`.
+- [x] **P2** Uncropped, untransformed DrawingML pictures use whole-twip frame widths for inline
+      alignment. Word PDF fits the authored aspect ratio inside the whole-twip print frame.
 - [ ] **P2** Word PDF export sometimes converts opaque PNG pictures to JPEG. In the Czech events
       calendar (`3e36f285247c` in the public corpus), Word keeps one PNG lossless and uses JPEG with
       4:2:0 chroma sampling for the other. The browser currently keeps both lossless.
@@ -1314,6 +1316,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       when there is room, and underneath when their horizontal spans intersect.
 - [ ] **P2** A picture that wraps into a floating table's track can change the height and position
       of its continuations, as in `floattable-footer-object.docx`.
+- [ ] **P2** Match picture origins in tables nested inside a centred floating table. Corpus document
+      `e4e64aea422d` places the affected pictures 0.375 pt farther right than Word does.
 - [x] **P2** A negative-offset floating table follows an anchor that an earlier floating table has moved.
       Its pinned position still holds when its own wrapping moves the anchor. When it moves to the next
       page, the vertical offset can reach above the text margin, as Word's PDF shows.
