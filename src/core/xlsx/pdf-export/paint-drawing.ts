@@ -173,6 +173,19 @@ export async function prepareDrawings(
 				: y;
 			placement.y = top;
 			placement.h = h + (y - top);
+		} else if (
+			calcPrint &&
+			drawing.kind === 'formControl' &&
+			(drawing.controlType === 'list' ||
+				drawing.controlType === 'dropdown' ||
+				drawing.controlType === 'scroll' ||
+				drawing.controlType === 'spin')
+		) {
+			// These controls paint with integer positions on the 720 DPI drawing device.
+			const snap = (point: number) =>
+				Math.round(point / CALC_CONTROL_UNIT + 1e-7) * CALC_CONTROL_UNIT;
+			placement.x = snap(placement.x);
+			placement.y = snap(placement.y);
 		}
 		const box =
 			calcPrint && drawing.kind === 'image'

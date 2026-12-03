@@ -525,13 +525,18 @@ it('prints the Calc scroll track and moves its thumb with the linked cell', asyn
 		const stream = await document.resolve(document.pages[0]?.dict.get('Contents'));
 		if (!(stream instanceof PdfStream)) throw new Error('Expected painted form control');
 		const content = new TextDecoder().decode(await document.streamBytes(stream));
-		const track = /0\.047059 0\.047059 0\.047059 rg\n(\d+) 0 m\n(\d+) 0 l/u.exec(content);
+		const tracks = [
+			...content.matchAll(/0\.047059 0\.047059 0\.047059 rg\n(\d+) 0 m\n(\d+) 0 l/gu),
+		];
 		const face = /0\.92549 0\.913725 0\.847059 rg\n(\d+) 2 m\n(\d+) 2 l/u.exec(content);
-		if (!track || !face) throw new Error('Expected a dark track with a beige thumb');
+		if (tracks.length !== 2 || !face)
+			throw new Error('Expected two dark track sections and a thumb');
+		expect(Number(tracks[0]?.[2])).toBeLessThan(Number(face[1]));
+		expect(Number(tracks[1]?.[1])).toBeGreaterThan(Number(face[2]));
 		return {
 			start: Number(face[1]),
 			width: Number(face[2]) - Number(face[1]),
-			end: Number(track[2]),
+			end: Number(tracks[1]?.[2]),
 		};
 	};
 	const first = await range(10);

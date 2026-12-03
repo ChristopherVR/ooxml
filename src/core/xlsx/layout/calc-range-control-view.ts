@@ -82,11 +82,18 @@ export function calcRangeControlBody(
 	const travel = Math.max(0, range - visible);
 	const value = Math.min(travel, state.value - min);
 	const start = end + (travel > 0 ? Math.floor(((track - thumb) * value) / travel) : 0);
+	const trackSection = (offset: number, size: number) =>
+		size > 0
+			? horizontal
+				? rect(offset, 0, size, breadth + 1, '#0C0C0C')
+				: rect(0, offset, breadth + 1, size, '#0C0C0C')
+			: '';
+	const thumbEnd = start + thumb;
 	const trackBody =
 		track > 0
-			? (horizontal
-					? rect(end, 0, track, breadth, '#0C0C0C')
-					: rect(0, end, breadth, track, '#0C0C0C')) + drawButton(start, thumb - 1)
+			? trackSection(end, start - end) +
+				trackSection(thumbEnd, lastStart - thumbEnd + 1) +
+				drawButton(start, thumb - 1)
 			: '';
 	const reverseEnablesIncrease = spin && !horizontal;
 	const canDecrease = state.value > min;
