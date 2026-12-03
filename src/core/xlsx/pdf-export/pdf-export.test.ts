@@ -321,6 +321,7 @@ it('fits the cached SmartArt labels with the artwork on a Calc print page', asyn
 	const plan = spans.find(({ text }) => text === 'Plan');
 	const ship = spans.find(({ text }) => text === 'Ship');
 	if (!plan || !ship) throw new Error('Expected the SmartArt labels on the exported page');
+	expect(plan.fontSize).toBeCloseTo(57.6, 3);
 	expect(ship.y - plan.y).toBeCloseTo(115.65, 1);
 
 	const drawing = workbook.sheets[0]?.drawings.find((object) => object.kind === 'smartArt');

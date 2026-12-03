@@ -37,6 +37,7 @@ interface Context {
 	textAscent?: ((family: string, bold: boolean, italic: boolean) => number | undefined) | undefined;
 	useParagraphSpacing?: boolean;
 	calcPrint?: boolean;
+	textDevice?: { pixelHeight: number; widthScale: number };
 }
 
 const escapeXml = (text: string) =>
@@ -211,9 +212,18 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 		const anchorAttr = line.align === 'ctr' ? 'middle' : line.align === 'r' ? 'end' : 'start';
 		const ascent = ctx.textAscent?.(line.family, line.bold, line.italic);
 		const baseline = y + line.before + line.fontPx * (ascent ?? 0.96);
-		const size = ctx.calcPrint ? calcDrawingFontSize(line.fontPx) : round(line.fontPx);
+		const printer = ctx.textDevice;
+		const pixelHeight = printer?.pixelHeight;
+		const size = pixelHeight
+			? Math.max(1, Math.round(line.fontPx / pixelHeight)) * pixelHeight
+			: ctx.calcPrint
+				? calcDrawingFontSize(line.fontPx)
+				: round(line.fontPx);
+		const stretch = printer
+			? ` transform="translate(${x} 0) scale(${printer.widthScale} 1) translate(${-x} 0)"`
+			: '';
 		y += line.before + line.height + line.after;
-		return `<text x="${round(x)}" y="${round(baseline)}" font-family="${escapeXml(line.family)}" font-size="${size}" fill="${escapeXml(line.color)}" text-anchor="${anchorAttr}"${line.spacingPx ? ` letter-spacing="${round(line.spacingPx)}"` : ''}${line.kerning ? ` font-kerning="${line.kerning}"` : ''}${line.bold ? ' font-weight="bold"' : ''}${line.italic ? ' font-style="italic"' : ''}>${escapeXml(line.text)}</text>`;
+		return `<text x="${round(x)}" y="${round(baseline)}" font-family="${escapeXml(line.family)}" font-size="${size}" fill="${escapeXml(line.color)}" text-anchor="${anchorAttr}"${stretch}${line.spacingPx ? ` letter-spacing="${round(line.spacingPx)}"` : ''}${line.kerning ? ` font-kerning="${line.kerning}"` : ''}${line.bold ? ' font-weight="bold"' : ''}${line.italic ? ' font-style="italic"' : ''}>${escapeXml(line.text)}</text>`;
 	});
 	return clip ? `<g clip-path="url(#${escapeXml(clip)})">${spans.join('')}</g>` : spans.join('');
 }
@@ -367,6 +377,8 @@ export function shapeSvg(
 		/** Include authored line heights and paragraph spacing in the text layout. */
 		useParagraphSpacing?: boolean;
 		calcPrint?: boolean;
+		/** Text scaling from the artwork's recording bounds to the print device. */
+		textDevice?: Context['textDevice'];
 	} = {},
 ): string {
 	const w = Math.max(1, widthPx);
@@ -382,6 +394,7 @@ export function shapeSvg(
 		textAscent: options.textAscent,
 		...(options.useParagraphSpacing && { useParagraphSpacing: true }),
 		...(options.calcPrint && { calcPrint: true }),
+		...(options.textDevice && { textDevice: options.textDevice }),
 	};
 	const source = options.contentBox ?? { x: 0, y: 0, w, h };
 	const artwork = drawNode(

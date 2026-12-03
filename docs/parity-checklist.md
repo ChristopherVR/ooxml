@@ -316,6 +316,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Calc PDF fits the geometry and selectable text of cached SmartArt into its worksheet
       anchor using the bounds of the rendered selection.
 - [x] **P2** Calc PDF uses the cached SmartArt line heights and paragraph spacing to position labels.
+- [x] **P2** Calc PDF uses the recorded SmartArt bounds for glyph proportions and snaps the
+      fitted font height to the reference device. The SmartArt fixture matches the raster.
 - [x] **P2** DrawingML's snip-and-round rectangle uses its first adjustment for the upper-left
       radius and its second adjustment for the upper-right chamfer.
 - [x] **P2** Calc PDF resolves DrawingML shape tints and shades with Calc's gamma curve and
