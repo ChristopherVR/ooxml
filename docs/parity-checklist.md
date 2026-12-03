@@ -931,6 +931,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Constrain a margin-anchored nested floating table to the enclosing cell's edges.
       Native controls cover authored offsets and cell margins. In `floattable-in-cell`, the
       nested cell's text raster now matches Word.
+- [x] **P2** Round Aptos glyph advances at the printer-row threshold for the document's
+      compatibility mode. `floattable-in-cell` now matches Word pixel for pixel at 96 DPI.
 - [ ] **P2** Place text beside a nested floating table when the cell is wide enough, and honor
       the table's vertical offset and alignment in the enclosing cell.
 - [x] **P2** Wrap text around an authored DrawingML contour using the polygon's extent on each

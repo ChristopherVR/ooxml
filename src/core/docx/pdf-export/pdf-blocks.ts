@@ -286,7 +286,14 @@ function paintRunBackgrounds(
 	const width = page.width / 0.75;
 	const columnsFor =
 		!text.origin && pageHeightPx && line.fragments.some((fragment) => fragment.background)
-			? text.leaders?.wordLineBackgroundColumns(line, text.fonts, x, width, pageHeightPx)
+			? text.leaders?.wordLineBackgroundColumns(
+					line,
+					text.fonts,
+					x,
+					width,
+					pageHeightPx,
+					text.compatibility,
+				)
 			: undefined;
 	const flush = () => {
 		if (!span || !fillWith(page, span.color, 'transparent')) return;

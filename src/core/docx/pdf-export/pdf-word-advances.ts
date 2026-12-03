@@ -11,6 +11,7 @@ import {
 import type { PdfCidFont } from '../../pdf/write/pdf-cid-font';
 import type { PdfFontSet } from '../../pdf/write/pdf-embedded-font';
 import type { PdfTextSpacing } from '../../pdf/write/pdf-vector';
+import type { CompatibilityGeneration } from '../compatibility';
 import { encodeWinAnsi } from '../../pdf/write/pdf-fonts';
 import { isSymbolEncodedFont } from '../../text/index';
 import { roundWordPdfAdvance } from './pdf-units';
@@ -274,6 +275,7 @@ function planLine(
 	paragraphXPx: number,
 	pageWidthPx: number,
 	pageHeightPx: number,
+	compatibility: CompatibilityGeneration,
 ): Map<number, WordFragmentPlacement> {
 	const placements = new Map<number, WordFragmentPlacement>();
 	const fragments = line.fragments;
@@ -426,10 +428,14 @@ function planLine(
 					: lineOriginXPx + fragment.xPx;
 		}
 		const ppem = row(sizePx * ROWS_PER_PX);
-		// Native Calibri at 11 pt rounds through a fractional printer row, including
-		// advances that fall just below a half-row boundary.
+		// Aptos rounds up at 0.46 of a row in modes 11–14 and at 0.5 in mode 15.
+		// Calibri at 11 pt rounds through a 1/64-row intermediate.
 		const roundDevice =
-			ppem === 92 && /^(Calibri|Carlito)$/i.test(font.family) ? roundWordPdfAdvance : Math.round;
+			compatibility === 'legacy' && /^Aptos$/i.test(font.family)
+				? (advance: number) => Math.floor(advance + 0.54)
+				: ppem === 92 && /^(Calibri|Carlito)$/i.test(font.family)
+					? roundWordPdfAdvance
+					: Math.round;
 		const startGlyph = runNominal.length;
 		let inlineMatrixStarts: number[] | undefined;
 		const tagCut = fragment.tagCut;
@@ -500,6 +506,7 @@ let cachedLine: LayoutLine | undefined;
 let cachedFonts: PdfFontSet | undefined;
 let cachedPlan: Map<number, WordFragmentPlacement> | undefined;
 let cachedHeightPx: number | undefined;
+let cachedCompatibility: CompatibilityGeneration | undefined;
 
 /** Printable background bounds use the physical glyph advances, before PDF text rounding. */
 export function wordLineBackgroundColumns(
@@ -508,8 +515,17 @@ export function wordLineBackgroundColumns(
 	paragraphXPx: number,
 	pageWidthPx: number,
 	pageHeightPx: number,
+	compatibility: CompatibilityGeneration,
 ): (fragment: LayoutFragment) => WordFragmentPlacement['backgroundColumns'] {
-	const plan = planLine(line, paragraphXPx, fonts, paragraphXPx, pageWidthPx, pageHeightPx);
+	const plan = planLine(
+		line,
+		paragraphXPx,
+		fonts,
+		paragraphXPx,
+		pageWidthPx,
+		pageHeightPx,
+		compatibility,
+	);
 	return (fragment) => plan.get(fragmentKey(fragment.xPx))?.backgroundColumns;
 }
 
@@ -525,11 +541,18 @@ export function wordFragmentPlacement(
 	paragraphXPx = 0,
 	pageWidthPx = 0,
 	pageHeightPx = 0,
+	compatibility: CompatibilityGeneration = 'legacy',
 ): WordFragmentPlacement | undefined {
-	if (line !== cachedLine || fonts !== cachedFonts || pageHeightPx !== cachedHeightPx) {
+	if (
+		line !== cachedLine ||
+		fonts !== cachedFonts ||
+		pageHeightPx !== cachedHeightPx ||
+		compatibility !== cachedCompatibility
+	) {
 		cachedLine = line;
 		cachedFonts = fonts;
 		cachedHeightPx = pageHeightPx;
+		cachedCompatibility = compatibility;
 		cachedPlan = planLine(
 			line,
 			shiftedXPx - fragment.xPx,
@@ -537,6 +560,7 @@ export function wordFragmentPlacement(
 			paragraphXPx,
 			pageWidthPx,
 			pageHeightPx,
+			compatibility,
 		);
 	}
 	return cachedPlan?.get(fragmentKey(fragment.xPx));
@@ -553,6 +577,7 @@ export function applyWordPlacement(
 	paragraphXPx: number,
 	pageWidthPx: number,
 	pageHeightPx: number,
+	compatibility: CompatibilityGeneration,
 ): WordFragmentPlacement | undefined {
 	if (!line || Math.abs((options.scale ?? 100) - 100) >= 0.1) return undefined;
 	const placed = wordFragmentPlacement(
@@ -563,6 +588,7 @@ export function applyWordPlacement(
 		paragraphXPx,
 		pageWidthPx,
 		pageHeightPx,
+		compatibility,
 	);
 	if (!placed || placed.adjustments.length !== [...shown].length) return undefined;
 	options.character = placed.characterSpacingPx;

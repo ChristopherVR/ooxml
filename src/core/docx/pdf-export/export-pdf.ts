@@ -299,7 +299,8 @@ export async function exportDocxPdf(
 	]);
 	const symbolGlyph = extras.wordSymbolGlyph();
 	// Word 14 uses the legacy pairs even if the face also supplies OpenType positioning.
-	const kerningSource = compatibilityProfile(model).generation === 'legacy' ? 'kern' : 'opentype';
+	const compatibility = compatibilityProfile(model).generation;
+	const kerningSource = compatibility === 'legacy' ? 'kern' : 'opentype';
 	const readKerning: PdfPairKerning = (font) => pairKerning(font, kerningSource);
 	const fileMeasurer: FontFileMeasurer | undefined =
 		options.measurer || !files.faces.length
@@ -380,6 +381,7 @@ export async function exportDocxPdf(
 		}),
 		measurer,
 		report,
+		compatibility,
 		symbols,
 		extras,
 	);

@@ -19,6 +19,7 @@ import {
 } from '../layout/index';
 import type { PdfFontSet } from '../../pdf/write/pdf-embedded-font';
 import type { PdfCidFont } from '../../pdf/write/pdf-cid-font';
+import type { CompatibilityGeneration } from '../compatibility';
 import {
 	PDF_SYMBOL_FONT,
 	encodeWinAnsi,
@@ -101,6 +102,7 @@ export class DocxPdfText {
 		readonly fonts: PdfFontSet,
 		readonly measurer: TextMeasurer,
 		readonly report: DocxPdfReportBuilder,
+		readonly compatibility: CompatibilityGeneration,
 		readonly symbols?: DocxPdfSymbolTables,
 		/** The missing-glyph box drawing, loaded with the symbol tables. */
 		readonly boxes?: typeof import('./pdf-missing-glyph-boxes'),
@@ -469,6 +471,7 @@ export class DocxPdfText {
 				this.paragraphXPx,
 				page.width / 0.75,
 				this.pageHeightPx,
+				this.compatibility,
 			);
 			x = placement?.xPx ?? x;
 			if (fragment.textScene3d && this.rasterizeTextScenes && text.trim()) {

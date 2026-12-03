@@ -100,6 +100,28 @@ describe('exportDocxPdf', () => {
 		expect(inspect(bytes).raw).toContain('/W [0 [244 230]]');
 	});
 
+	it('uses the Word compatibility mode to round Aptos PDF advances', async () => {
+		const data = syntheticTrueType([
+			[99, 1],
+			[101, 2],
+			[108, 3],
+		]);
+		const font = parseTrueType(data)!;
+		const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+		view.setUint16(font.tables.get('head')!.offset + 18, 2048);
+		const widths = font.tables.get('hmtx')!.offset;
+		[1075, 1079, 533].forEach((width, index) => view.setUint16(widths + 4 * (index + 1), width));
+		const { model } = await docx(
+			paragraph('cell', '<w:rFonts w:ascii="Aptos" w:hAnsi="Aptos"/><w:sz w:val="24"/>'),
+		);
+		const { bytes } = await exportDocxPdf(model, { fonts: [{ family: 'Aptos', data }] });
+		// Word advances the 52.4902-row 'c' to row 53, written as a -4 text adjustment.
+		expect(inspect(bytes).content).toMatch(/\[<[\da-f]{4}> -4 <[\da-f]{12}>\] TJ/);
+		model.compatibilityMode = 15;
+		const modern = await exportDocxPdf(model, { fonts: [{ family: 'Aptos', data }] });
+		expect(inspect(modern.bytes).content).toMatch(/\[<[\da-f]{4}> 5 <[\da-f]{12}>\] TJ/);
+	});
+
 	it('wraps text using the requested font metrics when it has no font file', async () => {
 		const { model } = await docx(
 			paragraph('WWWW WWWW', '<w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="24"/>'),
