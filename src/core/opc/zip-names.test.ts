@@ -1,6 +1,7 @@
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { lyingZipOf } from './__fixtures__/lying-zip';
+import { signedSizeZip } from './__fixtures__/signed-offset-zip';
 import { oddZipOf, type OddEntry, type OddZipOptions } from './__fixtures__/odd-zip';
 import { countCentralRecords, findCollidingName } from './zip-names';
 import { openZip, ZipLimitError } from './zip-limits';
@@ -107,6 +108,29 @@ describe('repeated zip entry names', () => {
 		expect(countCentralRecords(new Uint8Array(10), 10)).toBeUndefined();
 		expect(countCentralRecords(new Uint8Array(200).fill(7), 10)).toBeUndefined();
 		expect(countCentralRecords(oddZipOf(twice), 1)).toBe(1);
+	});
+
+	it('locates the directory the way JSZip does when a 32-bit field has its top bit set', async () => {
+		const bytes = signedSizeZip();
+		expect(countCentralRecords(bytes, 10)).toBe(2);
+		expect(await refused(bytes)).toBe(true);
+	});
+
+	it('still refuses when the zip64 fields carry high bytes JSZip drops', async () => {
+		const bytes = oddZipOf(twice, { zip64: true });
+		const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+		let locator = -1;
+		let record = -1;
+		for (let i = bytes.length - 4; i >= 0; i--) {
+			const signature = view.getUint32(i, true);
+			if (locator < 0 && signature === 0x07064b50) locator = i;
+			if (record < 0 && signature === 0x06064b50) record = i;
+		}
+		view.setUint32(locator + 12, 1, true);
+		view.setUint32(record + 44, 7, true);
+		view.setUint32(record + 52, 9, true);
+		expect(countCentralRecords(bytes, 10)).toBe(2);
+		expect(await refused(bytes)).toBe(true);
 	});
 
 	it('openZip keeps names that differ by case apart only when asked to', async () => {

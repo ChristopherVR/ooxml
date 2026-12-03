@@ -5,8 +5,16 @@ function lastIndexOfSignature(bytes: Uint8Array, view: DataView, signature: numb
 	return -1;
 }
 
-function uint64(view: DataView, at: number): number {
-	return view.getUint32(at, true) + view.getUint32(at + 4, true) * 0x100000000;
+/**
+ * A little-endian integer of `size` bytes decoded exactly as JSZip's `DataReader.readInt` does:
+ * `(result << 8) + byte`, so a 4-byte field above 2^31 is negative and an 8-byte field loses its
+ * high bytes. Reading the fields any other way lets this scan and the reader locate different
+ * central directories.
+ */
+function readInt(bytes: Uint8Array, at: number, size: number): number {
+	let result = 0;
+	for (let i = at + size - 1; i >= at; i--) result = (result << 8) + (bytes[i] ?? 0);
+	return result;
 }
 
 /**
@@ -23,28 +31,32 @@ export function countCentralRecords(bytes: Uint8Array, limit: number): number | 
 	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	const end = lastIndexOfSignature(bytes, view, 0x06054b50);
 	if (end < 0 || end + 22 > bytes.length) return undefined;
+	// JSZip decodes the 32-bit fields signed, so 0xFFFFFFFF is -1 to it and only the 16-bit fields
+	// ever switch it to zip64; follow it exactly.
 	const saturated =
 		view.getUint16(end + 4, true) === 0xffff ||
 		view.getUint16(end + 6, true) === 0xffff ||
 		view.getUint16(end + 8, true) === 0xffff ||
 		view.getUint16(end + 10, true) === 0xffff ||
-		view.getUint32(end + 12, true) === 0xffffffff ||
-		view.getUint32(end + 16, true) === 0xffffffff;
-	let size = view.getUint32(end + 12, true);
-	let offset = view.getUint32(end + 16, true);
+		readInt(bytes, end + 12, 4) === 0xffffffff ||
+		readInt(bytes, end + 16, 4) === 0xffffffff;
+	let size = readInt(bytes, end + 12, 4);
+	let offset = readInt(bytes, end + 16, 4);
 	let expectedEnd: number;
 	if (saturated) {
 		const locator = lastIndexOfSignature(bytes, view, 0x07064b50);
 		if (locator < 0 || locator + 20 > bytes.length) return undefined;
-		let record = uint64(view, locator + 8);
-		if (record + 4 > bytes.length || view.getUint32(record, true) !== 0x06064b50)
+		let record = readInt(bytes, locator + 8, 8);
+		if (record < 0 || record + 4 > bytes.length) return undefined;
+		if (view.getUint32(record, true) !== 0x06064b50)
 			record = lastIndexOfSignature(bytes, view, 0x06064b50);
 		if (record < 0 || record + 56 > bytes.length) return undefined;
-		size = uint64(view, record + 40);
-		offset = uint64(view, record + 48);
-		expectedEnd = offset + size + 20 + 12 + uint64(view, record + 4);
+		size = readInt(bytes, record + 40, 8);
+		offset = readInt(bytes, record + 48, 8);
+		expectedEnd = offset + size + 20 + 12 + readInt(bytes, record + 4, 8);
 	} else expectedEnd = offset + size;
 	const extra = end - expectedEnd;
+	if (extra < 0 || offset < 0) return undefined;
 	const zero = extra > 0 && view.getUint32(end, true) !== 0x02014b50 ? extra : 0;
 	let at = zero + offset;
 	let count = 0;

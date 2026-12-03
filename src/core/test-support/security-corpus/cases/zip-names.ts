@@ -2,6 +2,7 @@ import { deflateRawSync } from 'node:zlib';
 
 import { lyingZipOf } from '../../../opc/__fixtures__/lying-zip';
 import { oddZipOf } from '../../../opc/__fixtures__/odd-zip';
+import { signedSizeZip } from '../../../opc/__fixtures__/signed-offset-zip';
 import { openZip } from '../../../opc/zip-limits';
 import type { SecurityCase } from '../case';
 
@@ -106,6 +107,12 @@ export const cases: readonly SecurityCase[] = [
 					{},
 				),
 			),
+		expected: 'ZIP_BOMB:partName',
+	},
+	{
+		name: 'a directory size read signed by the reader cannot hide a repeated part name',
+		limits: { ms: 5_000, heapMb: 128 },
+		run: () => outcome([], signedSizeZip()),
 		expected: 'ZIP_BOMB:partName',
 	},
 ];
