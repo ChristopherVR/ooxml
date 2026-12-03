@@ -12,6 +12,12 @@ interface Range {
 }
 
 const MAX_RANGE = 0x10000;
+/**
+ * The codes all the ranges of one CMap may expand to. Each range is limited to {@link MAX_RANGE},
+ * but a stream of a few thousand full ranges would still cost minutes; the largest real CMaps
+ * (Unicode-wide CJK ones) expand to a small fraction of this.
+ */
+const MAX_EXPANDED_CODES = 4_000_000;
 
 const codeOf = (bytes: Uint8Array) => bytes.reduce((value, byte) => value * 256 + byte, 0);
 
@@ -78,6 +84,7 @@ export class PdfCMap {
 		const lexer = new PdfLexer(data);
 		const operands: unknown[] = [];
 		let guard = 0;
+		let expanded = 0;
 		for (;;) {
 			if (++guard > 2_000_000) break;
 			const value = lexer.object();
@@ -117,6 +124,8 @@ export class PdfCMap {
 					if (!(low instanceof PdfString) || !(high instanceof PdfString)) continue;
 					const from = codeOf(low.bytes);
 					const to = Math.min(codeOf(high.bytes), from + MAX_RANGE);
+					if (to >= from) expanded += to - from + 1;
+					if (expanded > MAX_EXPANDED_CODES) break;
 					for (let code = from; code <= to; code++) {
 						if (Array.isArray(target)) {
 							const item = target[code - from];
@@ -147,6 +156,8 @@ export class PdfCMap {
 						continue;
 					const from = codeOf(low.bytes);
 					const to = Math.min(codeOf(high.bytes), from + MAX_RANGE);
+					if (to >= from) expanded += to - from + 1;
+					if (expanded > MAX_EXPANDED_CODES) break;
 					for (let code = from; code <= to; code++) cmap.cid.set(code, cid + code - from);
 				}
 			}
