@@ -184,3 +184,10 @@ export function groupChildren(drawing: DrawingObject | undefined): ShapeNode[] |
 	const tree = shapeTree(drawing);
 	return tree?.children;
 }
+
+/** Whether the drawing is a chart or a group holding one (charts of a group are not shared in collaboration). */
+export function drawingHasChart(drawing: DrawingObject | undefined): boolean {
+	if (!drawing) return false;
+	if (drawing.kind === 'chart') return true;
+	return drawing.kind === 'unsupported' && !!drawing.shape && holdsChart(drawing.shape);
+}

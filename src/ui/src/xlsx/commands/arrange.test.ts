@@ -120,3 +120,35 @@ it('groups a shape, a picture and a chart, keeps a chart-holding group from turn
 		stop();
 	}
 });
+
+it('does not group or ungroup charts while the workbook is shared', () => {
+	const ctx = createTestContext();
+	const stop = installCommands(ctx);
+	try {
+		const session = ctx.session()!;
+		const box = {
+			from: { row: 1, col: 1, rowOffset: 0, colOffset: 0 },
+			ext: { cx: 900000, cy: 500000 },
+		};
+		session.addShape(0, box, { kind: 'preset', preset: 'rect', name: 'Box' });
+		session.addChart(0, {
+			anchor: { ...box, from: { ...box.from, row: 12 } },
+			chartType: 'column',
+			title: 'Sales',
+			showLegend: true,
+			series: [],
+		});
+		setDrawingSelection(ctx, [0, 1]);
+		expect(ctx.commands.isEnabled('arrange.group')).toBe(true);
+		ctx.collaborationActive = () => true;
+		expect(ctx.commands.isEnabled('arrange.group')).toBe(false);
+		ctx.collaborationActive = () => false;
+		session.groupDrawings(0, [0, 1], 'G');
+		setDrawingSelection(ctx, [0]);
+		expect(ctx.commands.isEnabled('arrange.ungroup')).toBe(true);
+		ctx.collaborationActive = () => true;
+		expect(ctx.commands.isEnabled('arrange.ungroup')).toBe(false);
+	} finally {
+		stop();
+	}
+});

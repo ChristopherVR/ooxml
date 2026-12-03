@@ -1,4 +1,5 @@
 import {
+	drawingHasChart,
 	canGroupDrawings,
 	canRegroupDrawings,
 	canReorderGroupChild,
@@ -36,6 +37,13 @@ const hasTransformableSelection = (ctx: EditorContext) => {
 	const sheet = target(ctx)?.ws;
 	const selected = selectedDrawings(ctx);
 	return selected.length > 0 && selected.every((index) => canRotateDrawing(sheet?.drawings[index]));
+};
+const SHARED_CHART = 'Charts cannot be grouped or ungrouped while the workbook is shared.';
+/** Group members are not shared in collaboration, so a chart moved into or out of one would vanish for peers. */
+const sharedChart = (ctx: EditorContext, selected: readonly number[]) => {
+	if (!ctx.collaborationActive?.()) return false;
+	const sheet = target(ctx)?.ws;
+	return selected.some((index) => drawingHasChart(sheet?.drawings[index]));
 };
 const ROTATE_UNAVAILABLE =
 	'Select pictures, shapes or groups to rotate or flip. Charts, SmartArt and form controls cannot be rotated.';
@@ -114,10 +122,17 @@ export function arrangeCommands(): Command[] {
 			id: 'arrange.group',
 			label: 'Group',
 			lock: locked,
-			unavailable: 'Select at least two drawings to group.',
+			unavailable: (ctx) =>
+				sharedChart(ctx, selectedDrawings(ctx))
+					? SHARED_CHART
+					: 'Select at least two drawings to group.',
 			enabled: (ctx) => {
 				const t = target(ctx);
-				return !!t && canGroupDrawings(t.ws, selectedDrawings(ctx));
+				return (
+					!!t &&
+					canGroupDrawings(t.ws, selectedDrawings(ctx)) &&
+					!sharedChart(ctx, selectedDrawings(ctx))
+				);
 			},
 			run: (ctx) => {
 				const t = target(ctx);
@@ -147,11 +162,13 @@ export function arrangeCommands(): Command[] {
 			id: 'arrange.ungroup',
 			label: 'Ungroup',
 			lock: locked,
-			unavailable: 'Select a group to ungroup.',
+			unavailable: (ctx) =>
+				sharedChart(ctx, selectedDrawings(ctx)) ? SHARED_CHART : 'Select a group to ungroup.',
 			enabled: (ctx) => {
 				const index = primary(ctx);
 				return (
 					index !== undefined &&
+					!sharedChart(ctx, selectedDrawings(ctx)) &&
 					selectedDrawings(ctx).length === 1 &&
 					canUngroupDrawing(target(ctx)?.ws.drawings[index])
 				);

@@ -97,6 +97,7 @@ export const DRAWING_FORMAT_KEYS = [
 	'Select at least two objects to align.',
 	'Select at least two drawings to group.',
 	'Select a group to ungroup.',
+	'Charts cannot be grouped or ungrouped while the workbook is shared.',
 	'Select the drawings you just ungrouped to regroup them.',
 	'Select pictures, shapes or groups to rotate or flip. Charts, SmartArt and form controls cannot be rotated.',
 	'Choose a valid PNG, JPEG or GIF within the picture size limits.',
