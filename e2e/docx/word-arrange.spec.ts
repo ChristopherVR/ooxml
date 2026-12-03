@@ -155,16 +155,31 @@ test('Top Left moves a fresh canvas selection and a single undo restores its ori
 	const ellipse = editor.locator('.dve-print-float').nth(2);
 	await expect(ellipse).toBeVisible();
 	const offset = () =>
-		ellipse.evaluate((element) => {
+		ellipse.evaluateAll(([element]) => {
+			const sheet = element?.closest('.dve-print-page');
+			if (!element || !sheet) return null;
 			const bounds = element.getBoundingClientRect();
-			const sheet = element.closest('.dve-print-page')!.getBoundingClientRect();
-			return { x: bounds.left - sheet.left, y: bounds.top - sheet.top };
+			const pageBounds = sheet.getBoundingClientRect();
+			return { x: bounds.left - pageBounds.left, y: bounds.top - pageBounds.top };
 		});
-	const original = await offset();
+	const original = { x: 0, y: 0 };
+	await expect
+		.poll(async () => {
+			const current = await offset();
+			if (!current) return false;
+			Object.assign(original, current);
+			return true;
+		})
+		.toBe(true);
 	await ellipse.click({ force: true });
 	await editor.getByRole('tab', { name: 'Layout', exact: true }).click();
 	await choosePosition(editor, 'Top Left');
-	await expect.poll(offset).not.toEqual(original);
+	await expect
+		.poll(async () => {
+			const current = await offset();
+			return current !== null && (current.x !== original.x || current.y !== original.y);
+		})
+		.toBe(true);
 	await choosePosition(editor, 'Top Left');
 	await expect(editor.locator('.ProseMirror').first()).toBeFocused();
 	await page.keyboard.press('Control+z');
@@ -255,9 +270,11 @@ test('one floating shape aligns to the margin or page and leaves Group disabled'
 		await align.selectOption('right');
 		await expect
 			.poll(() =>
-				ellipse.evaluate((element, selector) => {
-					const sheet = element.closest('.dve-print-page')!;
-					const reference = sheet.matches(selector) ? sheet : sheet.querySelector(selector)!;
+				ellipse.evaluateAll(([element], selector) => {
+					const sheet = element?.closest('.dve-print-page');
+					if (!element || !sheet) return Infinity;
+					const reference = sheet.matches(selector) ? sheet : sheet.querySelector(selector);
+					if (!reference) return Infinity;
 					return Math.abs(
 						reference.getBoundingClientRect().right - element.getBoundingClientRect().right,
 					);
