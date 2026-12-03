@@ -38,8 +38,11 @@ test('Position presets place an ellipse at the top, center and bottom of the pri
 	const measure = () =>
 		ellipse.evaluate((element) => {
 			const bounds = element.getBoundingClientRect();
-			const sheet = element.closest('.dve-print-page')!;
-			const margins = sheet.querySelector('.dve-print-column')!.getBoundingClientRect();
+			// A reflow after a Position preset swaps the float's node: a handle resolved just before
+			// is detached, so report "not measurable" and let the poll resolve the new node.
+			const column = element.closest('.dve-print-page')?.querySelector('.dve-print-column');
+			if (!column) return null;
+			const margins = column.getBoundingClientRect();
 			return {
 				top: bounds.top - margins.top,
 				right: margins.right - bounds.right,
@@ -55,7 +58,12 @@ test('Position presets place an ellipse at the top, center and bottom of the pri
 	] as const) {
 		await choosePosition(editor, preset);
 		for (const edge of edges)
-			await expect.poll(async () => Math.abs((await measure())[edge])).toBeLessThan(1);
+			await expect
+				.poll(async () => {
+					const measured = await measure();
+					return measured ? Math.abs(measured[edge]) : Number.POSITIVE_INFINITY;
+				})
+				.toBeLessThan(1);
 	}
 });
 
