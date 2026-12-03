@@ -203,9 +203,7 @@ export class DocxPdfText {
 			fragment.listTab &&
 			fragment.widthPx > 0 &&
 			fragment.bidiDirection !== 'rtl' &&
-			(this.fonts.has(font.family) ||
-				isSymbolEncodedFont(font.family) ||
-				/^(?:arial|helvetica|courier(?: new)?)$/i.test(font.family))
+			(this.fonts.has(font.family) || /^(?:arial|helvetica|courier(?: new)?)$/i.test(font.family))
 		) {
 			// Word writes an Arial space for the list tab, including after Calibri and Verdana labels.
 			// Keep the tab's laid-out advance and preserve the label's metrics when writing that space.
