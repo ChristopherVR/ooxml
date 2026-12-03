@@ -204,6 +204,17 @@ it('prints the authored SmartArt and keeps its node labels selectable', async ()
 	]);
 });
 
+it('fits the cached SmartArt labels with the artwork on a Calc print page', async () => {
+	const bytes = readFileSync(new URL('../__fixtures__/excel-smartart.xlsx', import.meta.url));
+	const result = await exportXlsxPdf(await loadXlsx(bytes), { printProfile: 'calc' });
+	expect(result.report.pages).toBe(1);
+	const pdf = await openPdf(result.bytes);
+	const { spans } = await pdf.page(0);
+	const plan = spans.find(({ text }) => text === 'Plan');
+	const ship = spans.find(({ text }) => text === 'Ship');
+	expect(plan && ship && ship.y - plan.y).toBeCloseTo(115.65, 1);
+});
+
 it('prints each authored border segment along the perimeter of a merged cell', async () => {
 	const workbook = createWorkbook();
 	const edit = createEditSession(workbook);

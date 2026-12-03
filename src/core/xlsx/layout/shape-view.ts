@@ -325,6 +325,8 @@ export function shapeSvg(
 		scale?: number;
 		idPrefix?: string;
 		equations?: Context['equations'];
+		/** Size of the source artwork before it is fitted to the anchor. */
+		contentBox?: Box;
 		/** Ascent in ems for the font used by the print device. */
 		textAscent?: Context['textAscent'];
 	} = {},
@@ -341,7 +343,15 @@ export function shapeSvg(
 		equations: options.equations,
 		textAscent: options.textAscent,
 	};
-	const body = drawNode({ ...node, rotation: node.rotation ?? 0 }, { x: 0, y: 0, w, h }, ctx);
+	const source = options.contentBox ?? { x: 0, y: 0, w, h };
+	const artwork = drawNode(
+		{ ...node, rotation: node.rotation ?? 0 },
+		{ x: 0, y: 0, w: source.w, h: source.h },
+		ctx,
+	);
+	const body = options.contentBox
+		? `<g transform="scale(${w / source.w} ${h / source.h}) translate(${-source.x} ${-source.y})">${artwork}</g>`
+		: artwork;
 	const defs = ctx.defs.length ? `<defs>${ctx.defs.join('')}</defs>` : '';
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="${round(w)}" height="${round(h)}" viewBox="0 0 ${round(w)} ${round(h)}" style="overflow:visible" role="img" aria-label="${escapeXml(node.description || node.name || 'Shape')}">${defs}${body}</svg>`;
 }

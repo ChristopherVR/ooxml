@@ -189,6 +189,7 @@ export async function prepareDrawings(
 					anchor,
 					workbook.theme,
 					calcPrint ? textAscent : undefined,
+					calcPrint,
 				));
 			} else if (drawing.kind === 'formControl') {
 				const { state } = controlStateIn(workbook, sheetIndex, controls, drawing);

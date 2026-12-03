@@ -306,6 +306,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       include implicit heights and the font used by the expanded pivot's printed captions.
 - [x] **P2** Calc PDF maps cell rectangles and text insets to the print device's physical units.
       The outer worksheet borders remain visible at the first printed row and column.
+- [x] **P2** Calc PDF fits the geometry and selectable text of cached SmartArt into its worksheet
+      anchor using the bounds of the rendered selection.
 - [ ] **P2** Calc PDF parity still needs additional pivot refresh and cross-tab layouts and
       closer visual agreement on worksheet cells, drawings and charts.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
