@@ -227,7 +227,12 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 			expandedFallback || calcRotation
 				? ` data-pdf-device-font-size="${(Math.round(size / devicePixel) * devicePixel) / CALC_DRAWING_UNIT}"`
 				: '';
-		const coord = expandedFallback || calcRotation ? calcDrawingCoordinate : round;
+		// Rotated text uses the center of the inclusive drawing grid before the page transform.
+		const coord = calcRotation
+			? (value: number) => value - CALC_DRAWING_UNIT / 2
+			: expandedFallback
+				? calcDrawingCoordinate
+				: round;
 		const rotationGrid = calcRotation
 			? ` data-pdf-rotation-grid="${CALC_DRAWING_UNIT}" data-pdf-rotation-angle="${calcRotation}"`
 			: '';
