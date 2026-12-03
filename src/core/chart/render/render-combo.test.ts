@@ -84,8 +84,8 @@ describe('combination charts', () => {
 		});
 		const revenueX = Number(/<text x="([\d.]+)" [^>]*>Revenue<\/text>/u.exec(svg)?.[1]);
 		const marginX = Number(/<text x="([\d.]+)" [^>]*>Margin<\/text>/u.exec(svg)?.[1]);
-		expect(marginX - revenueX).toBeCloseTo(77.78, 1);
-		expect(svg).toMatch(/width="30.24" height="7.97" fill="#4472C4"/u);
+		expect(marginX - revenueX).toBeCloseTo(77.7, 1);
+		expect(svg).toMatch(/width="30.16" height="7.97" fill="#4472C4"/u);
 	});
 
 	it('positions an automatic Calc title using the print font ascent and advances', () => {

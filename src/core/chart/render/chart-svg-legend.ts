@@ -268,14 +268,17 @@ function automaticLegend(
 	const rowH = Math.max(16, size * 1.4);
 	const lineKeys = options.calcPrint && entries.some(({ lineSeries }) => lineSeries);
 	const measuredLineKeys = lineKeys && model.type !== 'stock';
+	const comboKeys = measuredLineKeys && !!model.extraGroups?.length;
 	const columnKeys = calcColumnChart(model, options);
 	const measuredKeys = measuredLineKeys || columnKeys;
 	const placeholder = options.calcPrint && calcChartPlaceholder(model.type);
 	if (placeholder && size === 16) attrs.size = chartPointsToPixels(10);
 	// Calc reserves a fixed line length and derives the key height from the legend font.
+	// Combined charts exclude both end coordinates when painting the key.
 	const keyHeight = measuredKeys ? calcChartTickPosition(size * 0.6) : undefined;
 	const keyWidth = measuredLineKeys
-		? (entries.some(({ lineSeries }) => lineSeries?.stroke?.dash) ? 1600 : 800) *
+		? ((entries.some(({ lineSeries }) => lineSeries?.stroke?.dash) ? 1600 : 800) -
+				(comboKeys ? 2 : 0)) *
 			CSS_PX_PER_HUNDREDTH_MM
 		: placeholder
 			? calcChartTickPosition((attrs.size ?? 10) * 0.6)
@@ -318,7 +321,7 @@ function automaticLegend(
 		const y =
 			(pos === 't' ? area.y + 4 : area.y + area.h - rowH + 4) +
 			(calcSpacing ? 5.4 : 0) +
-			(columnKeys ? 2 * CSS_PX_PER_HUNDREDTH_MM : 0);
+			(columnKeys || comboKeys ? 2 * CSS_PX_PER_HUNDREDTH_MM : 0);
 		bounds.box = { x: x - 4, y: y - 4, w: Math.min(total, area.w) + 8, h: rowH + 4 };
 		out.push(
 			chartAreaRect(model, 'legend', {

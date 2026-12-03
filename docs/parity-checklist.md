@@ -356,6 +356,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       painted font.
 - [x] **P2** Calc PDF clamps chart markers to their cells and aligns printed column and
       combination chart titles and category labels to the drawing device.
+- [x] **P2** Calc PDF uses the printed bounds for histogram bins, column value labels and
+      the keys in combination-chart legends.
 - [x] **P2** Calc PDF automatically positions classic chart titles using the printed font's
       ascent and measures their horizontal advances separately from the axes.
 - [x] **P2** Calc PDF prints unsupported-chart captions at their physical font size and retains

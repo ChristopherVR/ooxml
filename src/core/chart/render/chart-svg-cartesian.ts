@@ -123,7 +123,8 @@ export function cartesianAxes(
 	const leftInset =
 		calcPlot && valueLabels
 			? Math.max(0, ...labels.map((label) => chartTextWidth(label, valueAttrs, options))) +
-				(histogram ? 8.2 : waterfall ? 7.4 : columnMargin || combo ? 2.4 : 3.0)
+				(histogram ? 8.2 : waterfall ? 7.4 : columnMargin || combo ? 2.4 : 3) +
+				(histogram ? CSS_PX_PER_HUNDREDTH_MM : columnMargin ? -CSS_PX_PER_HUNDREDTH_MM : 0)
 			: labelW;
 	const secondLabelsVisible = second !== undefined && chartAxisLabels(model.axes?.secondary);
 	const secondW = second
@@ -295,7 +296,7 @@ export function cartesianAxes(
 				: stock
 					? 3.75
 					: columnMargin
-						? CALC_AXIS_LABEL_GAP
+						? CALC_AXIS_LABEL_GAP - 2 * CSS_PX_PER_HUNDREDTH_MM
 						: 4;
 	// The extended value labels are vertically centered on the tick on the chart drawing grid.
 	const valueBaseline = extended
@@ -334,7 +335,9 @@ export function cartesianAxes(
 							anchor: 'end',
 							...valueAttrs,
 							...(calcPlot && { size: calcChartFontSize(valueSize), precisePosition: true }),
-							...(extended && options && calcChartPrintAdvances(label, valueAttrs, options)),
+							...((extended || columnMargin) &&
+								options &&
+								calcChartPrintAdvances(label, valueAttrs, options)),
 						},
 					),
 				);
