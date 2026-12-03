@@ -33,6 +33,8 @@ export interface ParsedField {
 	/** The field type, upper-cased (`DOCPROPERTY`). */
 	name: string;
 	args: string[];
+	/** The indexes in `args` of the arguments written in quotes. */
+	quoted: Set<number>;
 	/** Own switches by letter: their argument, or `true` for a switch that takes none. */
 	switches: Map<string, string | true>;
 	format: FieldFormat;
@@ -73,12 +75,14 @@ export function parseFieldInstruction(
 	const field: ParsedField = {
 		name: head.value.toUpperCase(),
 		args: [],
+		quoted: new Set(),
 		switches: new Map(),
 		format: { steps: [] },
 	};
 	for (let index = 1; index < tokens.length; index++) {
 		const token = tokens[index]!;
 		if (token.kind === 'text') {
+			if (token.quoted) field.quoted.add(field.args.length);
 			field.args.push(token.value);
 			continue;
 		}

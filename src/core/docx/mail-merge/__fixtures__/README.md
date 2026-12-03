@@ -5,3 +5,9 @@ The accompanying Word 16 reference PDFs are available on the issue. Word updated
 without a data source, so it shows the merge placeholder instead of the value used by the tests.
 
 - [Issue #675 and its attachments](https://github.com/ChristopherVR/ooxml/issues/675#issuecomment-7358487559)
+
+`if-no-operator.docx` and `if-no-operator-mergefield.docx` are the reproducers attached to issue
+#689: `IF expression "yes" "no"` without a relational operator, with a literal and with a
+MERGEFIELD as the expression. Word 16's Fields.Update gives "A: yes" and "B: no" for the first.
+
+- [Issue #689](https://github.com/ChristopherVR/ooxml/issues/689)

@@ -57,6 +57,16 @@ const normalizedFieldName = (instr: string): string => {
 	return name.startsWith('=') ? '=' : name;
 };
 
+/** Whether the complex field beginning at run `from` holds another field in its instruction. */
+function hasNestedCode(paragraph: Paragraph, from: number): boolean {
+	if (paragraph.runs[from]?.fieldChar !== 'begin') return false;
+	for (const run of paragraph.runs.slice(from + 1)) {
+		if (run.fieldChar === 'begin') return true;
+		if (run.fieldChar) return false;
+	}
+	return false;
+}
+
 /** The names of the fields `computedFields` evaluates. */
 export const COMPUTED_FIELD_NAMES: ReadonlySet<string> = new Set([
 	'DOCPROPERTY',
@@ -93,6 +103,8 @@ export function computedFields(
 				return text === undefined ? undefined : { text };
 			}
 			if (name === 'IF') {
+				// The instruction leaves out the nested fields' results, so it cannot be read alone.
+				if (hasNestedCode(paragraph, field.from)) return undefined;
 				const text = ifFieldResult(field.instr);
 				return text === undefined ? undefined : { text };
 			}
