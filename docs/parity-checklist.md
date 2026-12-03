@@ -1178,6 +1178,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       writing directions need Print Layout and PDF coverage. The table border raster in
       `tdf127118.docx` still differs from Word.
 - [x] **P2** Word drops automatic paragraph spacing at the outer edges of a table cell.
+- [x] **P2** An automatic-width, single-column table wraps an overwide word at the text column.
+      Word 16's saved grid reserves room for the outside border strokes in mode 15 and allows the
+      cell margins to extend beyond the text column in mode 12.
 - [x] **P2** In AutoFit tables with an absolute preferred width and rows that omit trailing
       columns, consistent merged-cell widths can determine otherwise unsized grid columns.
 - [ ] **P1** Merged cells are read-only on Print Layout pages.

@@ -13,7 +13,7 @@ import type { TextMeasurer } from './measure';
 import { DIRECT_SPAN_SUM } from './grid-sums';
 import { cellRange, TWIP_PX, type ContentRange } from './table-autofit-measure';
 import { distributeColumns, type AutofitColumn } from './table-autofit-distribute';
-import { nestedFrameProfile } from './nested-frame-profile';
+import { nestedFrameProfile, tableFrameWidth } from './nested-frame-profile';
 
 type Table = Extract<LayoutBlock, { kind: 'table' }>;
 
@@ -245,14 +245,24 @@ export function resolveTableAutofit(
 	const reference = autofit.legacyMargins
 		? gridRoom + (first?.left ?? 0) + (last?.right ?? 0)
 		: gridRoom;
-	const widths = distributeColumns(columns, {
+	const target = {
 		availablePx: gridRoom + overhang - Math.max(0, table.indentPx ?? 0),
 		...(autofit.widthPx !== undefined
 			? { targetPx: autofit.widthPx }
 			: autofit.widthFraction !== undefined
 				? { targetPx: autofit.widthFraction * reference }
 				: {}),
-	}).map((twips) => twips * TWIP_PX);
+	};
+	let widths = distributeColumns(columns, target).map((twips) => twips * TWIP_PX);
+	if (columns.length === 1 && target.targetPx === undefined && !autofit.fitParentCell) {
+		// Word wraps even an unbreakable word inside a single-column automatic table at the margin.
+		// Modern tables fit the painted frame. Legacy tables let the cell margins overhang it.
+		const indent = (table.indentPx ?? 0) + (table.alignFirstCellText ? (first?.left ?? 0) : 0);
+		const frame = autofit.legacyMargins ? undefined : nestedFrameProfile(table, undefined, true);
+		const gridLimit = reference - Math.max(0, indent) - tableFrameWidth(0, frame);
+		if (columns[0]!.minPx > gridLimit && gridLimit > 0)
+			widths = [Math.round(gridLimit / TWIP_PX) * TWIP_PX];
+	}
 	// offsets[i] is the left edge of column i; offsets[widths.length] is the table width.
 	const offsets: number[] = new Array(widths.length + 1);
 	let runningOffset = 0;
