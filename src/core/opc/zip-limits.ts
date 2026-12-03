@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
 import { decodeXmlPartText } from '../xml/decode';
+import { findRepeatedEntryName } from './zip-names';
 
 /** Default limits for a nested or unspecified package. */
 export const DEFAULT_ZIP_LIMITS = {
@@ -31,6 +32,12 @@ export interface ZipLimits {
 	maxEntryBytes?: number;
 	/** Largest total inflated size of every entry read or declared. */
 	maxTotalBytes?: number;
+	/**
+	 * Compare entry names case-sensitively when looking for repeats (default false, which is what
+	 * OPC packages need: names that differ only by ASCII case are the same part). An OpenDocument
+	 * package sets it. An exact repeat is rejected either way.
+	 */
+	caseSensitiveNames?: boolean;
 	/** Format name used in error messages, such as `DOCX`. */
 	label?: string;
 	/**
@@ -393,6 +400,13 @@ export async function openZip(
 			'maxInputBytes',
 			bytes.byteLength,
 		);
+	const repeated = findRepeatedEntryName(
+		bytes,
+		limits.maxEntries ?? DEFAULT_ZIP_LIMITS.maxEntries,
+		limits.caseSensitiveNames ?? false,
+	);
+	if (repeated !== undefined)
+		throw r.fail(`${r.label} package repeats the part name ${repeated}`, 0, 'partName');
 	let zip: JSZip;
 	try {
 		zip = await JSZip.loadAsync(bytes);
