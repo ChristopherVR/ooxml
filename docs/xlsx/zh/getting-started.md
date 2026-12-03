@@ -50,4 +50,4 @@ export function Editor() {
 
 `save()` 返回一个 `.xlsx` 的 `Blob`，`saveBytes('csv')` 将当前工作表导出为 CSV，`download(name?)` 保存并触发浏览器下载。`dirty` 表示存在未保存的编辑；如果你自行持久化了保存得到的 Blob，请调用 `markClean()`。旧版 `.xls` 文件会保存为 `.xlsx`。
 
-下一步：[框架绑定](/bindings)、[元素 API](/zh/api)、[主题](/theming)以及[功能与限制](/zh/features)。
+下一步：[框架绑定](/zh/bindings)、[元素 API](/zh/api)、[主题](/zh/theming)以及[功能与限制](/zh/features)。

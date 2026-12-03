@@ -2,6 +2,8 @@
 
 Alle Bindings binden `<xlsx-editor>` über dieselbe Funktion `mountEditor` in `packages/bindings/src/index.ts` ein, sodass jedes Framework dieselbe Semantik erhält.
 
+Alle Bindings, einschließlich `mountEditorSurface`, akzeptieren `limits?: XlsxLoadLimits`. Zum Beispiel erhöht `limits: { maxInputBytes: 100 * 1024 * 1024 }` die Eingabegröße für XLSX-Pakete von 50 MiB auf 100 MiB. Nicht angegebene Felder behalten ihre Standardwerte. Änderungen gelten für nachfolgende Ladevorgänge, einschließlich `bytes`, `src`, `load(bytes)` und Datei > Öffnen. Setzen Sie `<xlsx-editor>.limits`, wenn Sie das Element direkt verwenden.
+
 ## Props {#props}
 
 | Prop              | Typ                           | Standard     | Hinweise                                                                                                                                                                                  |

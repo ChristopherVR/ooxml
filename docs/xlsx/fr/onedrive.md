@@ -60,7 +60,7 @@ est une façade du modèle, et non un service d’authentification.
 
 Consultez la [référence du paquet OneDrive Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#excel-xlsx)
 pour l’authentification, le partage et la récupération qui conserve à la fois les versions locale et distante. Le
-[guide de test](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md) explique les jeux de tests sans identifiants et la
+[guide de test](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#testing) explique les jeux de tests sans identifiants et la
 validation sur un compte réel ; aucune interface ni aucun service de simulation n’est livré.
 
 Enregistrez `mergeWorkbookSnapshots` de `ooxml-core/xlsx/collab` comme rappel `merge` de la session

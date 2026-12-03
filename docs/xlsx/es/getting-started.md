@@ -50,4 +50,4 @@ Dé una altura al contenedor: la cuadrícula lo llena y se desplaza dentro de é
 
 `save()` se resuelve con un `Blob` `.xlsx`, `saveBytes('csv')` exporta la hoja activa como CSV y `download(name?)` guarda e inicia una descarga del navegador. `dirty` indica si hay cambios sin guardar; llame a `markClean()` después de persistir usted mismo un Blob guardado. Un archivo `.xls` heredado se guarda como `.xlsx`.
 
-Siguiente: los [enlaces de framework](/bindings), la [API del elemento](/es/api), los [temas](/theming) y las [funciones y limitaciones](/es/features).
+Siguiente: los [enlaces de framework](/es/bindings), la [API del elemento](/es/api), los [temas](/es/theming) y las [funciones y limitaciones](/es/features).

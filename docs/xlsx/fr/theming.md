@@ -46,7 +46,7 @@ Les couleurs des cellules du classeur et le thème du document restent inchangé
 
 ## Surcharges de jetons {#token-overrides}
 
-`themeColors` reste pris en charge pour les surcharges par éditeur. Chaque clé devient une propriété personnalisée `--xve-<clé-en-kebab-case>` sur l’élément hôte, avec le même ensemble de jetons que celui de l’éditeur Word (`--dve-*` là-bas), afin qu’un seul système de design puisse piloter les deux :
+`themeColors` reste pris en charge pour les surcharges par éditeur. Chaque clé devient une propriété personnalisée `--xve-<kebab-key>` sur l’élément hôte, avec le même ensemble de jetons que celui de l’éditeur Word (`--dve-*` là-bas), afin qu’un seul système de design puisse piloter les deux :
 
 | Clé                                    | Utilisée pour                                                                                              |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |

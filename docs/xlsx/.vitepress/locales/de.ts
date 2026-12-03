@@ -49,12 +49,14 @@ export const de = {
 					{ text: 'Die Live-Demos', link: '/de/demos' },
 					{ text: 'Architektur', link: '/de/architecture' },
 					{ text: 'Framework-Bindings', link: '/de/bindings' },
+					{ text: 'Bausteine', link: '/de/building-blocks' },
 				],
 			},
 			{
 				text: 'Referenz',
 				items: [
 					{ text: 'Element-API', link: '/de/api' },
+					{ text: 'OneDrive-Integration', link: '/de/onedrive' },
 					{ text: 'Themes', link: '/de/theming' },
 					{ text: 'Lokalisierung', link: '/de/localization' },
 				],
@@ -74,6 +76,8 @@ export const de = {
 				text: 'Projektstatus',
 				items: [
 					{ text: 'Funktionen und Einschränkungen', link: '/de/features' },
+					{ text: 'Unterstützte Funktionen und Erhaltungsgarantie', link: '/de/preservation' },
+					{ text: 'Unterstützte Funktionen (Englisch)', link: '/functions' },
 					{ text: 'Zusammenarbeit', link: '/de/collaboration' },
 					{ text: 'Paketversionen', link: '/de/releasing' },
 					{

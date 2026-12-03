@@ -60,7 +60,7 @@ is the model facade, not an authentication service.
 
 See the [Office OneDrive package reference](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#excel-xlsx)
 for authentication, sharing and recovery that retains both local and remote versions. The
-[testing guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md) explains
+[testing guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#testing) explains
 credential-free test fixtures and live account acceptance; no simulation UI or service is shipped.
 
 Register `mergeWorkbookSnapshots` from `ooxml-core/xlsx/collab` as the session's `merge` callback

@@ -50,4 +50,4 @@ Donnez une hauteur au conteneur : la grille le remplit et défile à l’intéri
 
 `save()` renvoie un `Blob` `.xlsx`, `saveBytes('csv')` exporte la feuille active au format CSV, et `download(name?)` enregistre puis lance un téléchargement dans le navigateur. `dirty` signale les modifications non enregistrées ; appelez `markClean()` après avoir conservé vous-même un Blob enregistré. Un fichier `.xls` ancien format est enregistré en `.xlsx`.
 
-Ensuite : les [liaisons de frameworks](/bindings), l’[API de l’élément](/fr/api), les [thèmes](/theming) et les [fonctionnalités et limites](/fr/features).
+Ensuite : les [liaisons de frameworks](/fr/bindings), l’[API de l’élément](/fr/api), les [thèmes](/fr/theming) et les [fonctionnalités et limites](/fr/features).

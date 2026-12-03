@@ -28,10 +28,10 @@ await editor.load(bytes, 'Budget.xlsx');
 
 | 属性                 | 类型                               | 说明                                                                                                                                                                                                                                                    |
 | -------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `themeColors`        | `Partial<Record<...>>`             | 以 `--xve-*` 自定义属性应用的令牌覆盖（[主题](/theming)）。                                                                                                                                                                                             |
+| `themeColors`        | `Partial<Record<...>>`             | 以 `--xve-*` 自定义属性应用的令牌覆盖（[主题](/zh/theming)）。                                                                                                                                                                                          |
 | `validateReplace`    | `boolean`                          | “替换”和“全部替换”会检查数据验证；被拒绝的单元格保持不变（默认 `false`，与 Excel 一致）。                                                                                                                                                               |
 | `hiddenActions`      | `string[]`                         | 按稳定 ID 隐藏的功能区控件、标题栏项目和右键菜单项。                                                                                                                                                                                                    |
-| `ribbonAddIns`       | `RibbonAddInTab[]`                 | 宿主在内置选项卡之后添加的选项卡（[绑定](/bindings#ribbon-add-in-tabs)）。                                                                                                                                                                              |
+| `ribbonAddIns`       | `RibbonAddInTab[]`                 | 宿主在内置选项卡之后添加的选项卡（[绑定](/zh/bindings#ribbon-add-in-tabs)）。                                                                                                                                                                           |
 | `customization`      | `ExcelCustomization \| null`       | 能力（capabilities）、宿主的“文件”选项卡页面和宿主菜单命令（参见[自定义](#customization)）。                                                                                                                                                            |
 | `workbook`           | `Workbook \| null`                 | 获取已打开的工作簿，或设置一个工作簿以替换它。                                                                                                                                                                                                          |
 | `dirty`              | `boolean`（只读）                  | 存在未保存的编辑。                                                                                                                                                                                                                                      |
@@ -46,7 +46,7 @@ await editor.load(bytes, 'Budget.xlsx');
 
 ## 自定义 {#customization}
 
-`customization` 接受一个 `ExcelCustomization` 对象，即 `ooxml-core/embedding` 的共享约定，其他编辑器也使用它。每个绑定都将其作为 `customization` prop 或输入转发。对象标识变化时才会应用，因此请保持其稳定；`null` 恢复默认值。
+`customization` 接受一个 `ExcelCustomization` 对象，这是 `ooxml-core/embedding` 的共享契约，Word、PowerPoint 和 Visio 也使用它。每个绑定都会将其作为 `customization` 属性或输入项转发。对象标识变化时才会应用，因此请保持其稳定；传入 `null` 会恢复默认值。
 
 ```ts
 editor.customization = {
@@ -58,12 +58,14 @@ editor.customization = {
 };
 ```
 
-- `capabilities`：`false` 会移除通往该能力（`edit`, `open`, `save`, `export`, `print`, `share`, `settings`, `copy`, `comment`, `find`）的所有入口：功能区、“文件”选项卡页面、菜单和快捷键。`hiddenActions` 不变，两者取并集。
-- `ribbon.hiddenTabs`：要移除的原生功能区选项卡（包括上下文选项卡）。`file` 会在任何宽度下移除“文件”选项卡及其 Backstage 视图：按键提示（Alt、F）和其他入口都无法打开它，已打开的 Backstage 会关闭。保存、Ctrl+S、`storage` 和 `file-command` 照常工作，除非某项能力将其移除。宿主选项卡（`ribbonAddIns`）不受影响。 签名徽章和消息栏仍以纯文本显示验证状态。命令搜索会省略仅位于隐藏选项卡上的命令。
-- `backstage.extraPages`：宿主在“文件”选项卡中添加的页面 `{ id, label, group?, order?, render }`，位于其分组的内置页面之后。`render` 是挂载函数、自定义元素标签或 `{ element, properties }`，并会收到一个 `ExcelRegionContext`。
-- `contextMenu.extraCommands`：宿主命令 `{ id, label, icon?, group?, when?, disabled?, onSelect }`，位于内置项之上（`top`，默认）或之下（`bottom`）。`onSelect` 在菜单关闭后运行，并收到一个 `ExcelMenuContext`。标签按原样显示（请自行本地化）。
+| 字段                        | 作用                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `capabilities`              | 设为 `false` 会移除通往该功能的所有路径（`EXCEL_CAPABILITY_IDS`）：`edit`（只读，与 `readOnly` 的值无关）、`open`（新建、打开）、`save`、`export`（另存为、导出）、`print`、`share`、`settings`（选项）、`copy`（复制、剪切）、`comment`（新建批注和删除批注）以及 `find`（查找、替换）。这些命令通过与 `hiddenActions` 相同的注册表隐藏（功能区、“告诉我”、右键菜单、快捷键、标题栏），且拒绝执行；其在“文件”选项卡中的页面也会消失。`hiddenActions` 保持不变，两者取并集。                                                                                                                                                                    |
+| `ribbon.hiddenTabs`         | 要移除的原生功能区选项卡（`EXCEL_RIBBON_TAB_IDS`），包括上下文选项卡。`file` 会在任何宽度下移除“文件”选项卡及其后台视图：不显示快捷键提示（Alt、F），也没有其他界面路径能打开它；“信息”、“另存为”和“选项”命令（包括“告诉我”）会被隐藏并拒绝执行，状态栏中的兼容性说明一并消失；已打开的后台视图会关闭并将焦点交还功能区。除非能力设置将其移除，否则“保存”、Ctrl+S、Ctrl+O、Ctrl+P、快速访问工具栏中的保存、`storage` 和 `file-command` 仍然可用。被隐藏的当前选项卡会移交给第一个剩余选项卡；宿主选项卡（`ribbonAddIns`）不受影响。签名标记和消息栏仍以文字形式显示验证状态，“告诉我”会省略只存在于隐藏选项卡上的命令。更改在运行时按实例生效。 |
+| `backstage.extraPages`      | 宿主在“文件”选项卡中的页面 `{ id, label, group?, order?, render }`，位于其分组内置页面之后。`render` 是挂载函数 `(container, context) => cleanup \| { update, destroy }`、自定义元素标签或 `{ element, properties }`；页面首次显示时挂载，接收 `ExcelRegionContext`（`editor`、`fileName`、`locale`、`canEdit`、`activeSheet`、`close`），页面被移除或编辑器断开连接时拆卸。                                                                                                                                                                                                                                                                    |
+| `contextMenu.extraCommands` | 宿主命令 `{ id, label, icon?, group?, when?, disabled?, onSelect }`，显示在单元格、行标题、列标题和工作表标签菜单中，位于内置条目之上（`top`，默认）或之下（`bottom`）。`onSelect` 在菜单关闭后运行，接收 `ExcelMenuContext`（`menu`：`cell`、`row`、`column` 或 `sheetTab`；`sheet`、`sheetName`、`ref`、`active`、`readOnly`）；使用 `when` 可限定命令只出现在某些菜单中。标签按原样显示。                                                                                                                                                                                                                                                    |
 
-`edit: false` 是独立的只读锁，与宿主的只读开关和协作角色 `viewer` 并存：彼此互不解除。能力是界面策略，而不是文档保护。Excel 暂不提供区域替换（选项对话框、窗格）。各产品汇总：[嵌入指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/embedding.md)。
+`edit: false` 是独立的只读锁，与宿主的 `readOnly` 以及协作的 `viewer` 角色并列：三者互不解除，离开房间也会保留它。`readonly-change` 会在 `readOnly` 中报告它，并设置 `locked: false`（只有 `viewer` 角色才会设置 `locked`），同时不改动 `hostReadOnly`，因此镜像 `hostReadOnly` 的绑定永远不会把该能力写回。能力属于界面策略，并非工作簿保护。Excel 目前尚未提供区域替换（选项对话框、窗格）。各产品的对照见[嵌入指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/embedding.md)。
 
 ## 方法
 
@@ -86,7 +88,7 @@ editor.customization = {
 | `focusGrid()`                    | `void`                    | 将键盘焦点移到网格，使输入编辑当前单元格。                                                                                                                                       |
 | `openCloudFile(file)`            | `Promise<void>`           | 打开宿主从 `CloudFileProvider` 获得的文件，类似“文件 > 打开 > OneDrive”：当 `file.canEdit` 为 false 时以只读方式打开，“保存”和“另存为”路由到 `file.storage`。加载失败时 reject。 |
 | `commitEdit()`                   | `boolean`                 | 在宿主导航或持久化之前提交正在进行的单元格编辑。`false` 表示校验阻止了提交。                                                                                                     |
-| `getToolbarProps()`              | `SpreadsheetToolbarProps` | 无界面的工具栏状态以及供自定义控件使用的 `enabled` 标志（[构建模块](/building-blocks)）。                                                                                        |
+| `getToolbarProps()`              | `SpreadsheetToolbarProps` | 无界面的工具栏状态以及供自定义控件使用的 `enabled` 标志（[构建模块](/zh/building-blocks)）。                                                                                     |
 | `subscribeEditorState(listener)` | `() => void`              | 每次编辑器状态变化时调用 `listener`；返回取消订阅函数。                                                                                                                          |
 
 ## 事件
@@ -108,6 +110,8 @@ editor.customization = {
 | `office-ribbon-add-in` | `{ tab, command }`                                                                                    | 选择了宿主选项卡（`ribbonAddIns`）的一个命令。                 |
 | `collaboration-change` | `{ active, roomId, status, synced, people }`                                                          | 共享开始或停止、连接变化，或有人加入或离开。                   |
 | `validation-error`     | `{ message, title?, ref, style? }`                                                                    | 单元格编辑未通过校验，保持打开状态，直到更正或取消。           |
+
+框架绑定还会转发 `file-command`、`workbook-warning`、`ribbon-action` 和 `sheet-change`（例如 `onFileCommand`、`fileCommand` 和 `onfilecommand`）；参见[框架绑定](/zh/bindings#callbacks-and-events)。
 
 ```ts
 editor.addEventListener('file-command', (event) => {

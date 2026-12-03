@@ -9,12 +9,14 @@ const sidebar: DefaultTheme.SidebarItem[] = [
 			{ text: 'Les démos en direct', link: '/fr/demos' },
 			{ text: 'Architecture', link: '/fr/architecture' },
 			{ text: 'Liaisons de frameworks', link: '/fr/bindings' },
+			{ text: 'Blocs de construction', link: '/fr/building-blocks' },
 		],
 	},
 	{
 		text: 'Référence',
 		items: [
 			{ text: 'API de l’élément', link: '/fr/api' },
+			{ text: 'Intégration OneDrive', link: '/fr/onedrive' },
 			{ text: 'Thèmes', link: '/fr/theming' },
 			{ text: 'Localisation', link: '/fr/localization' },
 		],
@@ -34,6 +36,11 @@ const sidebar: DefaultTheme.SidebarItem[] = [
 		text: 'État du projet',
 		items: [
 			{ text: 'Fonctionnalités et limites', link: '/fr/features' },
+			{
+				text: 'Fonctionnalités prises en charge et garantie de préservation',
+				link: '/fr/preservation',
+			},
+			{ text: 'Fonctions prises en charge (anglais)', link: '/functions' },
 			{ text: 'Collaboration', link: '/fr/collaboration' },
 			{ text: 'Publication des paquets', link: '/fr/releasing' },
 			{

@@ -44,4 +44,4 @@ Un libro cargado conserva en `workbook.source` las partes que el modelo no repre
 
 ## Límite de compilación y publicación
 
-`@christophervr/xlsx-core` sigue siendo una dependencia real de cada paquete de framework en lugar de empaquetarse dentro: las aplicaciones importan de él directamente `createWorkbook` y los tipos del modelo, de modo que una única copia compartida mantiene `Workbook` idéntico en ambos lados. `ooxml-core` y `ooxml-ui` también son dependencias reales. Todo lo demás que es interno se empaqueta; ole2 está integrado dentro del núcleo y no es una dependencia de nada aquí. Consulte [publicación](/releasing).
+`@christophervr/xlsx-core` sigue siendo una dependencia real de cada paquete de framework en lugar de empaquetarse dentro: las aplicaciones importan de él directamente `createWorkbook` y los tipos del modelo, de modo que una única copia compartida mantiene `Workbook` idéntico en ambos lados. `ooxml-core` y `ooxml-ui` también son dependencias reales. Todo lo demás que es interno se empaqueta; ole2 está integrado dentro del núcleo y no es una dependencia de nada aquí. Consulte [publicación](/es/releasing).

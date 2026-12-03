@@ -44,4 +44,4 @@ Un classeur chargé conserve dans `workbook.source` les parties que le modèle n
 
 ## Frontière de compilation et de publication
 
-`@christophervr/xlsx-core` reste une vraie dépendance de chaque paquet de framework plutôt que d’être regroupé : les applications y importent directement `createWorkbook` et les types du modèle, si bien qu’une seule copie partagée garde `Workbook` identique des deux côtés. `ooxml-core` et `ooxml-ui` sont aussi de vraies dépendances. Tout le reste de l’interne est regroupé ; ole2 est intégré au cœur et n’est une dépendance de rien ici. Voir [publication](/releasing).
+`@christophervr/xlsx-core` reste une vraie dépendance de chaque paquet de framework plutôt que d’être regroupé : les applications y importent directement `createWorkbook` et les types du modèle, si bien qu’une seule copie partagée garde `Workbook` identique des deux côtés. `ooxml-core` et `ooxml-ui` sont aussi de vraies dépendances. Tout le reste de l’interne est regroupé ; ole2 est intégré au cœur et n’est une dépendance de rien ici. Voir [publication](/fr/releasing).

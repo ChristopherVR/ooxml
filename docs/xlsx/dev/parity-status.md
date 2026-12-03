@@ -104,7 +104,7 @@ Excel options, interactions or visual details in that area are implemented.
    initial loading and newly entered formulas return `#NAME?`. `FILTERXML`, `INFO`, `ASC`, `DBCS`,
    `JIS`, `PHONETIC` and `EUROCONVERT` are implemented locally.
 10. Data tools and auditing (View > Split is implemented: `layout/split.ts`, `SheetView.split`):
-    Flash Fill, Subtotal, Consolidate and Advanced filter have no commands. Formula auditing (Trace
+    Flash Fill, Subtotal, Consolidate and Advanced filter are wired on the Data tab (`src/ui/src/xlsx/ribbon/tabs/formulas-data.ts`) with their dialogs and undo. Formula auditing (Trace
     Precedents and Dependents, Remove Arrows, Evaluate Formula with Step In and Step Out, Error
     Checking and the Watch Window) exists. Error Checking covers seven rules (not the two-digit-year
     and list data validation ones); formula cells with an error value show a green-triangle mark; OFFSET and INDIRECT targets

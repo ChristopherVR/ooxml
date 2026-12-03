@@ -50,4 +50,4 @@ Geben Sie dem Container eine Höhe: Das Raster füllt ihn aus und scrollt darin.
 
 `save()` liefert einen `.xlsx`-`Blob`, `saveBytes('csv')` exportiert das aktive Blatt als CSV, und `download(name?)` speichert und startet einen Browser-Download. `dirty` meldet ungespeicherte Änderungen; rufen Sie `markClean()` auf, nachdem Sie einen gespeicherten Blob selbst abgelegt haben. Eine ältere `.xls`-Datei wird als `.xlsx` gespeichert.
 
-Weiter geht es mit den [Framework-Bindings](/bindings), der [Element-API](/de/api), den [Themes](/theming) und den [Funktionen und Einschränkungen](/de/features).
+Weiter geht es mit den [Framework-Bindings](/de/bindings), der [Element-API](/de/api), den [Themes](/de/theming) und den [Funktionen und Einschränkungen](/de/features).

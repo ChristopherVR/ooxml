@@ -2,6 +2,8 @@
 
 所有绑定都通过 `packages/bindings/src/index.ts` 中的同一个 `mountEditor` 函数挂载 `<xlsx-editor>`，因此每个框架的语义完全一致。
 
+所有绑定（包括 `mountEditorSurface`）都接受 `limits?: XlsxLoadLimits`。例如，`limits: { maxInputBytes: 100 * 1024 * 1024 }` 会将 XLSX 包的输入上限从 50 MiB 提高到 100 MiB。省略的字段保留默认值。更新对之后的加载生效，包括 `bytes`、`src`、`load(bytes)` 以及“文件 > 打开”。直接使用元素时，请设置 `<xlsx-editor>.limits`。
+
 ## 属性 {#props}
 
 | 属性              | 类型                          | 默认值       | 说明                                                                                                                                       |

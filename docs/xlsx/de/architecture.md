@@ -44,4 +44,4 @@ Eine geladene Arbeitsmappe behält die Teile, die das Modell nicht abbildet, in 
 
 ## Build- und Release-Grenze
 
-`@christophervr/xlsx-core` bleibt eine echte Abhängigkeit jedes Framework-Pakets und wird nicht eingebündelt: Anwendungen importieren `createWorkbook` und die Modelltypen direkt daraus, sodass eine gemeinsame Kopie dafür sorgt, dass `Workbook` auf beiden Seiten identisch ist. Auch `ooxml-core` und `ooxml-ui` sind echte Abhängigkeiten. Alles andere Interne wird gebündelt; ole2 ist im Core eingebettet und keine Abhängigkeit irgendeines Pakets hier. Siehe [Releases](/releasing).
+`@christophervr/xlsx-core` bleibt eine echte Abhängigkeit jedes Framework-Pakets und wird nicht eingebündelt: Anwendungen importieren `createWorkbook` und die Modelltypen direkt daraus, sodass eine gemeinsame Kopie dafür sorgt, dass `Workbook` auf beiden Seiten identisch ist. Auch `ooxml-core` und `ooxml-ui` sind echte Abhängigkeiten. Alles andere Interne wird gebündelt; ole2 ist im Core eingebettet und keine Abhängigkeit irgendeines Pakets hier. Siehe [Releases](/de/releasing).

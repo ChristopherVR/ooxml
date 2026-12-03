@@ -44,4 +44,4 @@ published, one per framework (self-contained bundles)
 
 ## 构建与发布边界
 
-`@christophervr/xlsx-core` 仍然是每个框架软件包的真实依赖，而不是被打包进去：应用直接从它导入 `createWorkbook` 和模型类型，因此共享同一份副本可使两侧的 `Workbook` 保持一致。`ooxml-core` 和 `ooxml-ui` 同样是真实依赖。其余内部内容都被打包；ole2 内联在核心中，不是这里任何东西的依赖。参见[发布](/releasing)。
+`@christophervr/xlsx-core` 仍然是每个框架软件包的真实依赖，而不是被打包进去：应用直接从它导入 `createWorkbook` 和模型类型，因此共享同一份副本可使两侧的 `Workbook` 保持一致。`ooxml-core` 和 `ooxml-ui` 同样是真实依赖。其余内部内容都被打包；ole2 内联在核心中，不是这里任何东西的依赖。参见[发布](/zh/releasing)。
