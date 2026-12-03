@@ -173,6 +173,8 @@ export interface PicturePlacement {
 	offsetXPercent?: number;
 	/** `wp14:pctPosVOffset`: the vertical offset as a percentage of the `relativeFromV` area. */
 	offsetYPercent?: number;
+	/** Word truncates authored DrawingML offsets to whole twips during placement. */
+	truncateOffsetsToTwips?: true;
 	/** Extra bounds for alignment, from `wp:effectExtent` or a VML polygon's painted outline. */
 	effectExtentPx?: { left: number; top: number; right: number; bottom: number };
 	/** Round aligned VML freeform positions to whole twips. */

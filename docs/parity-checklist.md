@@ -567,6 +567,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       PDFs verify line breaks for wide glyphs in Arial, Calibri and Times New Roman.
 - [x] **P2** Place facing-page drawing anchors using the displayed page number, including
       numbering restarts. Verified with native inside and outside anchors.
+- [x] **P2** Truncate DrawingML anchor offsets to whole twips for layout while preserving the EMU
+      values on save. Native probes cover both axes, both signs and both page and text anchors.
+- [ ] **P2** Match grouped drawing extents and shadow rasters in `tdf69648`. The group's anchor
+      moves in the same whole-twip steps as Word. Its contours and shadows still differ.
 - [x] **P2** Align drawing effect bounds with Word's anchor frames. Native facing-page and
       centered picture probes verify the effect offsets.
 - [ ] **P2** Match Word's JPEG handling for CMYK and large images and its picture encoding decisions

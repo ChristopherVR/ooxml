@@ -1,4 +1,5 @@
 import type { Paragraph, TextRun, ThemeCatalog } from '../index';
+import { EMU_PER_PIXEL, EMU_PER_POINT, TWIPS_PER_POINT } from '../../units/constants';
 import { docxChartPaint } from '../chart-paint';
 import { inkPaint } from './ink-paint';
 import { drawingPictureShadow } from '../shape-svg';
@@ -7,6 +8,14 @@ import type { LayoutFloat } from './input';
 import { reviewSourceLength } from './review-display';
 import type { TextBoxLayouts } from './text-box-layout';
 import type { TextMeasurer } from './measure';
+
+const EMU_PER_TWIP = EMU_PER_POINT / TWIPS_PER_POINT;
+
+function anchorOffsetPx(offsetPx: number, truncate: boolean | undefined): number {
+	if (!truncate) return offsetPx;
+	const emu = Math.round(offsetPx * EMU_PER_PIXEL);
+	return (Math.trunc(emu / EMU_PER_TWIP) * EMU_PER_TWIP) / EMU_PER_PIXEL;
+}
 
 /**
  * Floating pictures, shapes and charts anchored in a paragraph, with their `wp:positionH`/
@@ -72,7 +81,9 @@ export function paragraphFloats(
 			...inkPaint(image),
 			...(placement?.relativeFrom ? { relativeFromH: placement.relativeFrom } : {}),
 			...(placement?.align ? { alignH: placement.align } : {}),
-			...(placement?.offsetXPx !== undefined ? { offsetXPx: placement.offsetXPx } : {}),
+			...(placement?.offsetXPx !== undefined
+				? { offsetXPx: anchorOffsetPx(placement.offsetXPx, placement.truncateOffsetsToTwips) }
+				: {}),
 			...(placement?.relativeFromV ? { relativeFromV: placement.relativeFromV } : {}),
 			...(placement?.offsetXPercent !== undefined
 				? { offsetXPercent: placement.offsetXPercent }
@@ -85,7 +96,9 @@ export function paragraphFloats(
 			...(placement?.alignToTwips ? { alignToTwips: true } : {}),
 			...(placement?.wrapPolygon ? { wrapPolygon: placement.wrapPolygon } : {}),
 			...(placement?.alignV ? { alignV: placement.alignV } : {}),
-			...(placement?.offsetYPx !== undefined ? { offsetYPx: placement.offsetYPx } : {}),
+			...(placement?.offsetYPx !== undefined
+				? { offsetYPx: anchorOffsetPx(placement.offsetYPx, placement.truncateOffsetsToTwips) }
+				: {}),
 			...(placement?.behindText ? { behindText: true } : {}),
 			...(placement?.wrap ? { wrap: placement.wrap } : {}),
 			...(placement?.wrapText ? { wrapText: placement.wrapText } : {}),
