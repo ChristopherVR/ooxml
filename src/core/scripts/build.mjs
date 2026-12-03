@@ -4,6 +4,7 @@
 import { rmSync } from 'node:fs';
 import { rewriteEsmDeclarationImports } from '../../../scripts/checks/esm-declarations.mjs';
 import { missingImports } from '../../../scripts/checks/check-area-entry-imports.mjs';
+import { uninitialisedVars } from '../../../scripts/checks/check-esm-initialisers.mjs';
 import { runBuild as run } from './run-build.mjs';
 
 rmSync('dist', { recursive: true, force: true });
@@ -25,5 +26,14 @@ if (missing.length) {
 		['Imports of names an ooxml-core entry does not export:', ...lines].join(
 			String.fromCharCode(10),
 		),
+	);
+}
+// A hoisted `var` the bundler left without its assignment makes the functions that use it throw
+// (`escapeAttr2 is not a function`) as soon as another bundle imports them from the entry.
+const unassigned = uninitialisedVars('dist');
+if (unassigned.length) {
+	const lines = unassigned.map(([file, name]) => `  ${file}: ${name}`);
+	throw new Error(
+		['Top-level vars the ESM bundles never assign:', ...lines].join(String.fromCharCode(10)),
 	);
 }

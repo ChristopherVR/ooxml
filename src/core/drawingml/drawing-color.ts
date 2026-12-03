@@ -14,18 +14,28 @@ import { NS, elements, type XmlElement } from './dom';
 import type { DrawingColor } from './types';
 import { orderedColorTransforms } from './ordered-color-transforms';
 
-const COLOR_ELEMENTS: Record<string, DrawingColor['kind']> = {
-	srgbClr: 'srgb',
-	schemeClr: 'scheme',
-	sysClr: 'system',
-	prstClr: 'preset',
-	scrgbClr: 'scrgb',
-	hslClr: 'hsl',
-};
-
-// Element and colour names are file text; only an own entry of a table counts.
-const colorKind = (name: string): DrawingColor['kind'] | undefined =>
-	Object.hasOwn(COLOR_ELEMENTS, name) ? COLOR_ELEMENTS[name] : undefined;
+// Element names are file text, so the lookup is a switch: no table object that could inherit a key.
+// It keeps no module-level state on purpose: a bundle that wraps this module in a lazy initialiser
+// can drop a `const` assignment and leave the helper reading an undefined table
+// (`scripts/checks/check-esm-initialisers.mjs`).
+function colorKind(name: string): DrawingColor['kind'] | undefined {
+	switch (name) {
+		case 'srgbClr':
+			return 'srgb';
+		case 'schemeClr':
+			return 'scheme';
+		case 'sysClr':
+			return 'system';
+		case 'prstClr':
+			return 'preset';
+		case 'scrgbClr':
+			return 'scrgb';
+		case 'hslClr':
+			return 'hsl';
+		default:
+			return undefined;
+	}
+}
 
 function colorValue(kind: DrawingColor['kind'], element: XmlElement): string {
 	const attribute = (name: string) => element.getAttribute(name) ?? '';
