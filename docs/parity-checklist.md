@@ -1013,6 +1013,12 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `tdf160077_layoutInCellB.docx`.
 - [ ] **P2** An exact-height row can centre its text higher in Word when the text and bottom
       padding fit the authored height but the combined top and bottom padding do not.
+- [x] **P2** An empty next-page section marker takes over the preceding terminal manual page
+      break, as in `tdf121666_lostPage.docx`.
+- [x] **P2** An inserted blank page before an odd- or even-page section break uses the sheet
+      dimensions of the following section. Page 4 of `tdf136952_pgBreak3.docx` matches Word.
+- [x] **P2** Print Layout and PDF hide cached `SET` field results and keep the field in the
+      source, as in `105975.docx`.
 - [ ] **P2** Floating drawings with `wp14:sizeRelH` or `wp14:sizeRelV` still use their stored
       extent in layout. Word changes the size and position of the group in `groupshape-relsize.docx`.
 - [x] **P1** Linked text boxes (`wps:txbx/@id` and `wps:linkedTxbx`) flow on Print Layout pages:

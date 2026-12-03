@@ -9,7 +9,7 @@ import type { Exclusion } from './wrap';
 
 /**
  * Word starts an even-page (odd-page) section on the next even (odd) page, leaving a blank page
- * when needed. The blank page belongs to the previous section.
+ * when needed. The blank increments the preceding section's page count but uses the next sheet size.
  */
 function insertParityBlank(
 	pages: LayoutPageBox[],
@@ -22,22 +22,20 @@ function insertParityBlank(
 	const nextNumber = pages.length + 1;
 	const wanted = section.break === 'evenPage' ? 0 : 1;
 	if (nextNumber % 2 === wanted) return;
-	// Carry page geometry and section identity, never the preceding page's stories.
-	const {
-		footnotes: _footnotes,
-		footnoteSeparator: _separator,
-		footnoteHeightPx: _noteHeight,
-		footnoteColumnAreas: _noteColumnAreas,
-		floats: _floats,
-		...geometry
-	} = previous;
+	const marginLeftPx = previous.marginLeftPx;
+	const marginRightPx = previous.marginRightPx;
+	const { widthPx, heightPx } = section.page;
 	pages.push({
-		...geometry,
-		marginTopPx: original?.page.marginTopPx ?? geometry.marginTopPx,
-		marginBottomPx: original?.page.marginBottomPx ?? geometry.marginBottomPx,
 		index: pages.length,
+		sectionIndex: previous.sectionIndex,
 		pageInSection: previous.pageInSection + 1,
-		columns: previous.columns.map((column) => ({ ...column, blocks: [] })),
+		widthPx,
+		heightPx,
+		marginTopPx: original?.page.marginTopPx ?? previous.marginTopPx,
+		marginRightPx,
+		marginBottomPx: original?.page.marginBottomPx ?? previous.marginBottomPx,
+		marginLeftPx,
+		columns: [{ xPx: 0, widthPx: Math.max(1, widthPx - marginLeftPx - marginRightPx), blocks: [] }],
 	});
 	if (storyMargins) Object.assign(pages.at(-1)!, storyMargins(pages));
 }

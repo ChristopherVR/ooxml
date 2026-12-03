@@ -221,13 +221,19 @@ describe('layoutSections: odd/even section breaks and vertical alignment', () =>
 			{
 				sections: [
 					{ page: geometry(200, 100), blocks: [para('p1', 1)] },
-					{ page: geometry(200, 100), blocks: [para('p2', 1)], break: 'oddPage' },
+					{ page: geometry(300, 200), blocks: [para('p2', 1)], break: 'oddPage' },
 				],
 			},
 			measurer,
 		);
 		expect(result.pages).toHaveLength(3);
 		expect(at(at(result.pages, 1).columns, 0).blocks).toHaveLength(0);
+		expect(result.pages[1]).toMatchObject({
+			sectionIndex: 0,
+			pageInSection: 1,
+			widthPx: 300,
+			heightPx: 200,
+		});
 		expect(result.pages[2]).toMatchObject({ index: 2, sectionIndex: 1, pageInSection: 0 });
 	});
 

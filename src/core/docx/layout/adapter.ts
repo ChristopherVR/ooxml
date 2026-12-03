@@ -465,7 +465,9 @@ export function adaptDocumentModel(
 		tableStyleRun?: RunFormatting,
 		dropHyperlinkStyle = false,
 	): { adapted: LayoutRun; formatting: RunFormatting | undefined } {
-		if (isRunHiddenForReview(run, reviewMode))
+		const name = run.field ? fieldName(run.field.instr) : '';
+		// SET assigns a bookmark; even a saved result occupies no space in Word's layout.
+		if (name === 'SET' || isRunHiddenForReview(run, reviewMode))
 			return {
 				adapted: { text: run.text, hidden: true, sourceLength: reviewSourceLength(run) },
 				formatting: undefined,
@@ -497,8 +499,6 @@ export function adaptDocumentModel(
 				)
 			: undefined;
 		if (run.equation && !equation) reportOnce(EQUATION_NOTE);
-		// DATE and TIME update when Word paginates for display or printing.
-		const name = run.field ? fieldName(run.field.instr) : '';
 		// Note references and a note's own number mark show the note's number, raised.
 		const noteText = run.noteReference
 			? noteLabel(run.noteReference.kind, run.noteReference.id)
@@ -518,6 +518,7 @@ export function adaptDocumentModel(
 					: shading;
 		let softHyphen = 0;
 		const text =
+		// DATE and TIME update when Word paginates for display or printing.
 			noteText ??
 			formText ??
 			(run.field && !isFieldLocked(run) && (name === 'DATE' || name === 'TIME')
@@ -1049,11 +1050,18 @@ export function adaptDocumentModel(
 		const sectionStart = index === 0 ? undefined : sectionBreak(section.type, reportOnce);
 		const nextSectionStart = nextSection && sectionBreak(nextSection.type, reportOnce);
 		const terminalParagraph = slice.at(markerId ? -2 : -1);
-		let terminalColumnBreak = -1;
-		if (nextSectionStart === 'continuous' && terminalParagraph?.kind === 'paragraph') {
+		// An empty next-page section marker takes over the terminal manual page break.
+		const ignoredBreak =
+			nextSectionStart === 'continuous'
+				? 'column'
+				: markerId && nextSectionStart === 'nextPage'
+					? 'page'
+					: undefined;
+		let ignoredBreakRun = -1;
+		if (ignoredBreak && terminalParagraph?.kind === 'paragraph') {
 			for (let runIndex = terminalParagraph.runs.length - 1; runIndex >= 0; runIndex--) {
 				const run = terminalParagraph.runs[runIndex];
-				if (run?.breakAfter === 'column') terminalColumnBreak = runIndex;
+				if (run?.breakAfter === ignoredBreak) ignoredBreakRun = runIndex;
 				if (run?.breakAfter || run?.object || run?.text) break;
 			}
 		}
@@ -1118,7 +1126,9 @@ export function adaptDocumentModel(
 			...(addParagraphSpacing ? { addParagraphSpacing: true } : {}),
 			...(keepSpaceBeforePageBreak ? { keepSpaceBeforePageBreak: true } : {}),
 			...(!nextSection ? { endsDocument: true as const } : {}),
-			...(terminalColumnBreak !== -1 ? { endsWithIgnoredColumnBreak: true as const } : {}),
+			...(ignoredBreakRun !== -1 && ignoredBreak === 'column'
+				? { endsWithIgnoredColumnBreak: true as const }
+				: {}),
 			...(suppressTrackBottomHyphenation ? { suppressTrackBottomHyphenation } : {}),
 			...(keepWrappingFloatsAboveBottomMargin ? { keepWrappingFloatsAboveBottomMargin: true } : {}),
 			...(sectionStart && { break: sectionStart }),
@@ -1127,14 +1137,10 @@ export function adaptDocumentModel(
 			// paragraph after a table has its own line, after balancing the table.
 			blocks: slice.flatMap((block, offset) => {
 				if (folded.has(block)) return [];
-				if (
-					block.kind === 'paragraph' &&
-					block === terminalParagraph &&
-					terminalColumnBreak !== -1
-				) {
+				if (block.kind === 'paragraph' && block === terminalParagraph && ignoredBreakRun !== -1) {
 					const runs = [...block.runs];
-					const { breakAfter: _break, ...rest } = runs[terminalColumnBreak]!;
-					runs[terminalColumnBreak] = rest;
+					const { breakAfter: _break, ...rest } = runs[ignoredBreakRun]!;
+					runs[ignoredBreakRun] = rest;
 					return [{ ...block, runs }];
 				}
 				if (block.kind !== 'paragraph' || block.id !== markerId) return [block];

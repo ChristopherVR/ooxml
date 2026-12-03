@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { loadDocx } from './index';
+import { createFakeMeasurer, layoutDocumentModel } from './layout/index';
 
 const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 
@@ -69,5 +70,22 @@ describe('sections', () => {
 		const loaded = await loadDocx(bytes);
 		expect(loaded.model.sections).toHaveLength(1);
 		expect(await loaded.save()).toEqual(bytes);
+	});
+
+	it.each([
+		['', 3],
+		['Section end', 4],
+	])('lays out a manual page break before a section marker with text %j', async (text, pages) => {
+		const section = '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>';
+		const breakPage = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${ns}"><w:body>${breakPage}${breakPage}<w:p><w:pPr>${section}</w:pPr><w:r><w:t>${text}</w:t></w:r></w:p><w:p><w:r><w:t>Final section</w:t></w:r></w:p>${section}</w:body></w:document>`,
+		);
+		const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const result = layoutDocumentModel(model, createFakeMeasurer());
+		expect(result.pages).toHaveLength(pages);
+		expect(result.pages.at(-1)?.sectionIndex).toBe(1);
 	});
 });
