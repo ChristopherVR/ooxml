@@ -454,17 +454,22 @@ export function placeTable(
 				cut,
 				cursor.atColumnTop && fragmentRows.length === 0,
 			);
-			// On an empty page a paragraph taller than the page splits regardless of widow control.
-			const widowCut =
-				paragraphCuts || (cursor.atColumnTop && fragmentRows.every((item) => item.repeated))
-					? undefined
-					: widowControlCut(row, remainingRow, Math.max(0, cut));
-			const { before, after } = splitRowAtHeight(
+			const widowCut = paragraphCuts ? undefined : widowControlCut(row, remainingRow, cut);
+			let { before, after } = splitRowAtHeight(
 				remainingRow,
 				Math.max(0, Math.min(cut, widowCut ?? Infinity)),
 				undefined,
 				paragraphCuts,
 			);
+			// An oversized row still keeps widows and orphans when its earlier lines fit on this page.
+			// Release the rule at the top only if otherwise the table would make no progress.
+			if (
+				fresh &&
+				widowCut !== undefined &&
+				widowCut < cut &&
+				!before.cells.some((cell) => cell.length)
+			)
+				({ before, after } = splitRowAtHeight(remainingRow, Math.max(0, cut)));
 			if (
 				!before.cells.some((cell) => cell.length) &&
 				cursor.atColumnTop &&

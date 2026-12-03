@@ -25,7 +25,7 @@ const table = (widowControl: boolean): LayoutTable => ({
 	})),
 });
 /** Each page's rows, as the lines of their first cell. */
-function pages(widowControl: boolean) {
+function pages(widowControl: boolean, content = table(widowControl)) {
 	const result = layoutSections(
 		{
 			sections: [
@@ -38,7 +38,7 @@ function pages(widowControl: boolean) {
 						marginBottomPx: 0,
 						marginLeftPx: 0,
 					},
-					blocks: [table(widowControl)],
+					blocks: [content],
 				},
 			],
 		},
@@ -76,4 +76,37 @@ describe('table rows and widow control', () => {
 			[[[1], []]],
 		]);
 	});
+
+	it.each([
+		[true, [[[[1, 1, 1, 1]]], [[[2, 1, 1, 1]]]]],
+		[false, [[[[1, 1, 1, 1, 1]]], [[[1, 1, 1, 1]]]]],
+	] as const)(
+		'applies widow control (%s) to an oversized row on an empty page',
+		(enabled, expected) => {
+			const single = (id: string): LayoutParagraph => ({
+				kind: 'paragraph',
+				id,
+				runs: [{ text: id }],
+			});
+			const source: LayoutTable = {
+				...table(enabled),
+				rows: [
+					{
+						cantSplit: true,
+						cells: [
+							{
+								widthPx: 200,
+								paragraphs: [
+									...['first', 'second', 'third', 'fourth'].map(single),
+									paragraph('boundary', enabled),
+									...['fifth', 'sixth', 'seventh'].map(single),
+								],
+							},
+						],
+					},
+				],
+			};
+			expect(pages(enabled, source)).toEqual(expected);
+		},
+	);
 });

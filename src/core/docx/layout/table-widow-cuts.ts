@@ -25,8 +25,15 @@ export function widowControlCut(
 		const cut = available - padding;
 		for (const box of cell) {
 			const bottom = box.tableFragmentBottomPx ?? box.tableFrameInsets?.bottom ?? 0;
+			const finalLine = box.lines.at(-1);
 			const fitting = box.lines.filter(
-				(line) => box.yPx + line.yPx + line.heightPx + bottom <= cut,
+				(line) =>
+					box.yPx +
+						line.yPx +
+						line.heightPx +
+						(line === finalLine ? (line.spaceAfterPx ?? 0) : 0) +
+						bottom <=
+					cut,
 			).length;
 			if (fitting === 0 || fitting >= box.lines.length) continue;
 			const paragraph = paragraphs.get(box.blockId);
@@ -41,7 +48,7 @@ export function widowControlCut(
 			const last = box.lines[kept - 1];
 			// Above the first line that has to move: keep the lines before it, or none of the box.
 			const at = (last ? box.yPx + last.yPx + last.heightPx + bottom : box.yPx) + padding;
-			lowest = Math.min(lowest ?? Infinity, last ? at + 1e-6 : at - 1e-6);
+			lowest = Math.min(lowest ?? Infinity, at + 1e-6);
 		}
 	});
 	return lowest;
