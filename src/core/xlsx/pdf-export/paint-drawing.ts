@@ -56,13 +56,20 @@ function rotatedBounds(box: PixelBox, rotation: number | undefined): PixelBox {
 	return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
 }
 
-function shapePlacement(anchor: PixelBox, rotation: number | undefined): PixelBox {
-	if (!rotation) return anchor;
-	const angle = ((rotation % 180) + 180) % 180;
-	if (angle < 45 || angle >= 135) return anchor;
-	// Excel writes anchor extents in quarter-turned axes in this angle range.
+function shapePlacement(
+	anchor: PixelBox,
+	rotation: number | undefined,
+	calcPrint: boolean,
+): PixelBox {
+	const angle = (((rotation ?? 0) % 180) + 180) % 180;
 	const { x, y, w, h } = anchor;
-	return { x: x + (w - h) / 2, y: y + (h - w) / 2, w: h, h: w };
+	// Excel writes anchor extents in quarter-turned axes in this angle range.
+	const box =
+		angle >= 45 && angle < 135 ? { x: x + (w - h) / 2, y: y + (h - w) / 2, w: h, h: w } : anchor;
+	if (!calcPrint) return box;
+	// Calc applies the axis swap before converting the anchor from EMUs.
+	const snap = (value: number) => Math.round(value / CALC_PRINT_UNIT) * CALC_PRINT_UNIT;
+	return { x: snap(box.x), y: snap(box.y), w: snap(box.w), h: snap(box.h) };
 }
 
 function drawingIsHidden(drawing: DrawingObject) {
@@ -114,7 +121,7 @@ export function hiddenDrawingBounds(sheet: Worksheet, metrics: GridMetrics): Pix
 		const box =
 			drawing.kind === 'image'
 				? calcPicturePlacement(drawing, anchor)
-				: shapePlacement(anchor, shape?.rotation);
+				: shapePlacement(anchor, shape?.rotation, shape !== undefined);
 		if (Number.isFinite(box.x + box.y + box.w + box.h) && box.w > 0 && box.h > 0)
 			bounds.push(rotatedBounds(box, rotation));
 	}
@@ -190,7 +197,7 @@ export async function prepareDrawings(
 		const box =
 			calcPrint && drawing.kind === 'image'
 				? calcPicturePlacement(drawing, placement)
-				: shapePlacement(placement, shape?.rotation);
+				: shapePlacement(placement, shape?.rotation, calcPrint && shape !== undefined);
 		if (!(box.w > 0 && box.h > 0) || !Number.isFinite(box.x + box.y + box.w + box.h)) continue;
 		if (drawing.kind === 'image') {
 			const paint = await prepareWorksheetPicture(

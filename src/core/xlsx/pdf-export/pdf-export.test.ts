@@ -399,7 +399,7 @@ it('keeps drawing ink past the last used Calc row', async () => {
 		const page = await (await openPdf(bytes)).page(0);
 		return page.paths?.find(({ fill }) => fill !== undefined)?.y1;
 	};
-	expect(await bottom()).toBeCloseTo(99, 3);
+	expect(await bottom()).toBeCloseTo(99.014, 3);
 	edit.setPageSetup(0, { printArea: parseRange('A1:C1')! });
 	expect(await bottom()).toBeLessThan(70);
 });
