@@ -229,8 +229,8 @@ function paintPage(
 	const placeFloat = (float: (typeof floats)[number]) =>
 		hooks ? hooks.float(float, () => paintFloat(float)) : paintFloat(float);
 	for (const float of floats) if (float.behindText) placeFloat(float);
-	// Header, body, notes, footer: the order text is read and extracted in. Headers and footers
-	// are pagination artifacts in a tagged PDF.
+	// Page stories are pagination artifacts. Paint together on column pages so the full-width
+	// header remains a text block separate from the first column immediately below it.
 	const paintStories = (kind: 'header' | 'footer') => {
 		for (const story of stories)
 			if (story.kind === kind) {
@@ -245,6 +245,9 @@ function paintPage(
 			? hooks.tagger.asArtifact(paint, subtype)
 			: paint();
 	artifact(() => paintStories('header'), 'Header');
+	const footerWithHeader =
+		page.columns.length > 1 && stories.some((story) => story.kind === 'header');
+	if (footerWithHeader) artifact(() => paintStories('footer'), 'Footer');
 	const afterLine = lineNumberPainter(painter, marks?.lineNumbers, model, measurer);
 	const body = afterLine ? { ...painter, afterLine } : painter;
 	const anchored: { block: LayoutBlockBox; x: number }[] = [];
@@ -256,7 +259,7 @@ function paintPage(
 		}
 	}
 	paintFootnotes(painter, page);
-	artifact(() => paintStories('footer'), 'Footer');
+	if (!footerWithHeader) artifact(() => paintStories('footer'), 'Footer');
 	for (const { block, x } of anchored) paintBlock(painter, block, x, page.marginTopPx);
 	for (const float of floats) if (!float.behindText) placeFloat(float);
 	if (marked) decoration(() => paintPageMarks(painter, page, marks, 'front', model, report));

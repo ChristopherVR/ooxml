@@ -17,7 +17,7 @@ import {
 	runTextWidth,
 	resolveIndents,
 	tokenizeParagraph,
-	hangsPastLineEnd,
+	prefixBeforeHangingMark,
 	sourceLengthOf,
 	type PlacedToken,
 } from './paragraph-tokens';
@@ -226,7 +226,9 @@ function measureParagraph(
 	let runningY = 0;
 	// What the lines' tags raise them by without adding to their height (#427, #434).
 	let tagLiftPx = 0;
-	const guessHeight = measurer.lineHeightOf(fonts[0] ?? fontOf({ text: '' }));
+	const naturalGuess = measurer.lineHeightOf(fonts[0] ?? fontOf({ text: '' }));
+	const gridPitch = paragraph.lineSpacingRule === 'exact' ? undefined : paragraph.gridLinePitchPx;
+	const guessHeight = gridPitch ? Math.ceil(naturalGuess / gridPitch) * gridPitch : naturalGuess;
 	const boxFor = (lineIndex: number) => {
 		if (!boxes[lineIndex]) {
 			let gap = 0;
@@ -788,13 +790,15 @@ function measureParagraph(
 				? hole.endPx - lineStart(lineIndex) - lineWidthPx
 				: undefined;
 		// Line-end punctuation that may not start the next line hangs past the margin instead.
+		const hangingPrefix =
+			!wouldFit && !hole && !jump && placed.length > 0 && token.kind === 'word'
+				? prefixBeforeHangingMark(paragraph, tokens, tokenIndex)
+				: undefined;
+		const prefixWidth =
+			hangingPrefix && token.kind === 'word' ? tokenWidth({ ...token, text: hangingPrefix }) : 0;
 		const hanging =
-			!wouldFit &&
-			!hole &&
-			!jump &&
-			placed.length > 0 &&
-			hangsPastLineEnd(paragraph, tokens, tokenIndex);
-		if (hanging) hangingPx.set(lineIndex, advance);
+			hangingPrefix !== undefined && (prefixWidth === 0 || countedWidthPx + prefixWidth <= limit);
+		if (hanging) hangingPx.set(lineIndex, advance - prefixWidth);
 		if (pastHole !== undefined && lineWidthPx + pastHole + advance <= availableWidth(lineIndex)) {
 			jump = { index: placed.length, shiftPx: pastHole };
 		} else if (!wouldFit && token.kind !== 'space' && !hanging) {
@@ -948,7 +952,7 @@ function measureParagraph(
 			width + (hangingPx.get(index) ?? 0),
 			// Measured in Word 16: a line ending in a page or column break keeps its natural
 			// width with or without doNotExpandShiftReturn.
-			index === lastIndex ||
+			(index === lastIndex && !paragraph.justifySectionEnd) ||
 				softBreakLines?.has(index) === true ||
 				pageBreakAfterLine.has(index) ||
 				columnBreakAfterLine.has(index),

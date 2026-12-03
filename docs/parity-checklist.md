@@ -630,7 +630,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Use the legacy font kerning table for PDFs in Word compatibility modes before 15.
       Word probes with Carlito, Calibri and Liberation Serif reproduced the mode-dependent
       spacing. The corrected measuring and drawing reduce line breaks in `shape-anchored-in-follow`.
-- [ ] **P2** Match the surrounding column line breaks in `shape-anchored-in-follow`.
+- [x] **P2** Hang terminal punctuation attached to Latin words in justified East Asian runs,
+      account for the line grid when wrapping around floats, and justify the last line before a
+      legacy section break when expansion is enabled. Keep the full-width header distinct from
+      body columns in PDF extraction. All pages of `shape-anchored-in-follow` match Word line by line.
 - [ ] **P2** Resolve relative `PAGEREF` switches and locate bookmarks within paragraphs that span
       pages. Header and footer cross-references still need pagination support.
 - [x] **P2** Rasterize flat front-facing `w14:scene3d` effects on runs and list markers. The third

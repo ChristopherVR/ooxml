@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { loadDocx } from '../index';
+import { loadDocx, type DocumentModel } from '../index';
+import { sectionsOf } from '../section-layout';
 import { createFakeMeasurer, type TextMeasurer } from './measure';
 import { layoutDocumentModel } from './layout';
 import { layoutSections } from './page-flow';
@@ -78,6 +79,36 @@ describe('native Word continuous section references', () => {
 });
 
 describe('continuous section flow', () => {
+	it('justifies the last line at a legacy section break if expansion is enabled', () => {
+		const model: DocumentModel = {
+			warnings: [],
+			page: {
+				width: 200,
+				height: 100,
+				marginLeft: 0,
+				marginRight: 0,
+				marginTop: 0,
+				marginBottom: 0,
+			},
+			blocks: [
+				{ type: 'paragraph', id: 'p1', align: 'justify', runs: [{ text: 'Final words' }] },
+				{ type: 'paragraph', id: 'p2', align: 'justify', runs: [{ text: 'Next paragraph' }] },
+			],
+		};
+		const section = sectionsOf(model)[0]!;
+		model.sections = [{ ...section, endsAtBlockId: 'p1' }, section];
+		const endX = (options: Partial<DocumentModel>) => {
+			const { pages } = layoutDocumentModel({ ...model, ...options }, measurer);
+			const block = pages[0]?.columns[0]?.blocks[0];
+			const last = block?.kind === 'paragraph' && block.lines[0]?.fragments.at(-1);
+			if (!last) throw new Error('Expected section text');
+			return last.xPx + last.widthPx;
+		};
+		expect(endX({ compatibilityMode: 14 })).toBe(200);
+		expect(endX({ compatibilityMode: 15 })).toBe(55);
+		expect(endX({ compatibilityMode: 14, doNotExpandShiftReturn: true })).toBe(55);
+	});
+
 	it('balances double-spaced paragraphs before the next continuous section', () => {
 		const sheet = { ...page, heightPx: 480 };
 		const blocks = Array.from({ length: 10 }, (_, i) => ({

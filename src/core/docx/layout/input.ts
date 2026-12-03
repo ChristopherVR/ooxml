@@ -239,6 +239,8 @@ export interface LayoutParagraph {
 	squeezeJustifiedSpaces?: false;
 	/** Soft line breaks leave justified lines at their natural width. */
 	doNotExpandShiftReturn?: true;
+	/** Legacy Word expands a justified last line before a section break. */
+	justifySectionEnd?: true;
 	/** An overstrike operand uses ideographic spaces as fixed-width padding. */
 	ideographicSpaceIsPadding?: true;
 	/** Mandatory paragraph after a table, outside the preceding table's column balance. */

@@ -1207,7 +1207,16 @@ export function adaptDocumentModel(
 			// paragraph after a table has its own line, after balancing the table.
 			blocks: slice.flatMap<LayoutBlock>((sourceBlock, offset) => {
 				if (folded.has(sourceBlock)) return [];
-				const block = applyDocumentGrid(sourceBlock, section.documentGrid);
+				let block = applyDocumentGrid(sourceBlock, section.documentGrid);
+				if (
+					block.kind === 'paragraph' &&
+					block.align === 'justify' &&
+					nextSection &&
+					block.id === section.endsAtBlockId &&
+					compatibility.generation === 'legacy' &&
+					!compatibility.doNotExpandShiftReturn
+				)
+					block = { ...block, justifySectionEnd: true };
 				if (
 					block.kind === 'paragraph' &&
 					sourceBlock === terminalParagraph &&

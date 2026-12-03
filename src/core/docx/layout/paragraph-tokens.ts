@@ -2,7 +2,12 @@ import { NON_BREAKING_HYPHEN } from '../special-characters';
 import { effectiveTextScalePercent } from '../simple-types';
 import type { LayoutFontSpec, TextMeasurer } from './measure';
 import type { LayoutFragment } from './result';
-import { hangsAtLineEnd, kinsokuSets, type KinsokuSets } from '../../text/kinsoku';
+import {
+	hangsAtLineEnd,
+	kinsokuSets,
+	prohibitedAtLineStart,
+	type KinsokuSets,
+} from '../../text/kinsoku';
 import { AUTO_SPACE_EM, eastAsianAutoSpace } from '../../text/east-asian';
 import { stripEmojiSelectors, stripSoftHyphens } from '../../text/hyphenation';
 import {
@@ -252,23 +257,33 @@ function applyAutoSpace(paragraph: LayoutParagraph, tokens: BreakToken[]): void 
 }
 
 /**
- * Whether `tokens[index]`, which does not fit on its line, hangs past the line end instead
- * (`w:overflowPunct`): a single kinsoku-glued mark of the hanging set in a justified paragraph,
- * not followed by another character that may not start a line.
+ * The text before a single hanging mark (`w:overflowPunct`), which may be part of a Latin word
+ * or a separate kinsoku-glued token. Undefined when the last mark cannot hang.
  */
-export function hangsPastLineEnd(
+export function prefixBeforeHangingMark(
 	paragraph: LayoutParagraph,
 	tokens: readonly BreakToken[],
 	index: number,
-): boolean {
+): string | undefined {
 	const token = tokens[index];
-	if (token?.kind !== 'word' || token.glue !== 'kinsoku') return false;
-	if (paragraph.overflowPunct === false || paragraph.align !== 'justify') return false;
-	const language = paragraph.runs[token.runIndex]?.kinsokuLanguage;
-	const [mark, ...rest] = graphemesOf(token.text);
-	if (!language || !mark || rest.length || !hangsAtLineEnd(mark, language)) return false;
+	if (token?.kind !== 'word' || paragraph.overflowPunct === false || paragraph.align !== 'justify')
+		return undefined;
+	const run = paragraph.runs[token.runIndex];
+	const language = run?.kinsokuLanguage;
+	const sets = runKinsoku(paragraph, run);
+	if (!language || !sets) return undefined;
+	const chars = graphemesOf(token.text);
+	const mark = chars.pop();
+	if (!mark || !hangsAtLineEnd(mark, language)) return undefined;
+	const previous = chars.at(-1);
+	if (
+		previous
+			? prohibitedAtLineStart(previous, sets) || !prohibitedAtLineStart(mark, sets)
+			: token.glue !== 'kinsoku'
+	)
+		return undefined;
 	const next = tokens[index + 1];
-	return !(next?.kind === 'word' && next.glue);
+	return next?.kind === 'word' && next.glue ? undefined : token.text.slice(0, -mark.length);
 }
 
 export function tokenizeParagraph(paragraph: LayoutParagraph): {

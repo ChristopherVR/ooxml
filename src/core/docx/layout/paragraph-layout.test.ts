@@ -18,6 +18,21 @@ function paragraph(runs: LayoutRun[], overrides: Partial<LayoutParagraph> = {}):
 }
 
 describe('layoutParagraph line breaking', () => {
+	it('clears a top-and-bottom float when the grid expands the line into its wrapping area', () => {
+		const result = layoutParagraph(
+			paragraph([{ text: 'text' }], { gridLinePitchPx: 30 }),
+			90,
+			measurer,
+			noop,
+			(top, height) => ({
+				leftInsetPx: 0,
+				rightInsetPx: 0,
+				gapBeforePx: top < 45 && top + height > 25 ? 45 - top : 0,
+			}),
+		);
+		expect(at(result.lines, 0).yPx).toBe(45);
+	});
+
 	it('breaks oversized words at complete graphemes and resumes from inside a word', () => {
 		const grapheme = 'e\u0301';
 		const text = grapheme.repeat(150);
