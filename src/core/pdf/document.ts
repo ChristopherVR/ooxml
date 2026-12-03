@@ -17,6 +17,7 @@ import {
 	type PdfDict,
 	type PdfValue,
 } from './objects';
+import { PdfWork } from './work-budget';
 import { readIndirect, readXref, type XrefTable } from './xref';
 
 export interface PdfLimits {
@@ -52,7 +53,10 @@ export interface PdfPageNode {
 export class PdfDocument {
 	readonly #cache = new Map<string, PdfValue>();
 	readonly #objectStreams = new Map<number, Promise<Map<number, PdfValue>>>();
+	readonly #memos = new Map<string, WeakMap<object, Promise<unknown>>>();
 	readonly limits: Required<PdfLimits>;
+	/** What every page of this document may spend in all (see {@link PdfWork}). */
+	readonly work: PdfWork;
 	decryptor: PdfDecryptor | undefined;
 	pages: PdfPageNode[] = [];
 
@@ -62,6 +66,23 @@ export class PdfDocument {
 		limits: PdfLimits,
 	) {
 		this.limits = { ...DEFAULTS, ...limits };
+		this.work = new PdfWork(bytes.length);
+	}
+
+	/**
+	 * The value `make` builds for `key` of `kind`, built once per document. Resolved objects are
+	 * cached by reference, so fonts, CMaps and width tables that many fonts and pages point at are
+	 * parsed once. A failed build is not kept.
+	 */
+	memo<T>(kind: string, key: object, make: () => Promise<T>): Promise<T> {
+		let table = this.#memos.get(kind);
+		if (!table) this.#memos.set(kind, (table = new WeakMap()));
+		const kept = table.get(key) as Promise<T> | undefined;
+		if (kept) return kept;
+		const made = make();
+		table.set(key, made);
+		made.catch(() => table.delete(key));
+		return made;
 	}
 
 	static async open(input: Uint8Array, options: PdfOpenOptions = {}): Promise<PdfDocument> {

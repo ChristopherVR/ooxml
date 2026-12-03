@@ -106,7 +106,17 @@ function readTable(bytes: Uint8Array, offset: number, table: XrefTable): PdfDict
 /** The most indirect objects a file may have (ISO 32000-1, Annex C.2). */
 const MAX_XREF_ENTRIES = 8_388_607;
 /** Cross-reference entries a file of `size` bytes may declare: its rows compress, but not without end. */
-const xrefEntryLimit = (size: number): number => Math.min(MAX_XREF_ENTRIES, size * 16 + 65_536);
+const xrefEntryLimit = (size: number): number => Math.min(MAX_XREF_ENTRIES, size * 8 + 65_536);
+/**
+ * A free entry of a cross-reference stream. It only shadows an older table's entry for the number
+ * (nothing reads a free entry's generation), so rows of zeros share one object instead of each
+ * allocating its own.
+ */
+const FREE_ENTRY: XrefTable['entries'] extends Map<number, infer E> ? E : never = Object.freeze({
+	type: 'offset',
+	offset: -1,
+	gen: 0,
+});
 /** The widest field of a cross-reference stream row, in bytes (a number past 2^53 is not exact). */
 const MAX_FIELD_WIDTH = 8;
 
@@ -147,7 +157,7 @@ function readStream(bytes: Uint8Array, offset: number, table: XrefTable): PdfDic
 			if (num > MAX_XREF_ENTRIES || table.entries.size >= entryLimit) break;
 			if (type === 1) table.entries.set(num, { type: 'offset', offset: a, gen: b });
 			else if (type === 2) table.entries.set(num, { type: 'compressed', stream: a, index: b });
-			else table.entries.set(num, { type: 'offset', offset: -1, gen: b });
+			else table.entries.set(num, FREE_ENTRY);
 		}
 	}
 	return dict;

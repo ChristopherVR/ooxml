@@ -4,6 +4,7 @@
  */
 import { EOF, PdfKeyword, PdfLexer } from './lexer';
 import { PdfName, PdfString } from './objects';
+import type { ExpansionBudget } from './work-budget';
 
 interface Range {
 	low: number;
@@ -13,11 +14,11 @@ interface Range {
 
 const MAX_RANGE = 0x10000;
 /**
- * The codes all the ranges of one CMap may expand to. Each range is limited to {@link MAX_RANGE},
+ * The codes all the ranges of one CMap may expand to (the document's budget limits all its CMaps). Each range is limited to {@link MAX_RANGE},
  * but a stream of a few thousand full ranges would still cost minutes; the largest real CMaps
  * (Unicode-wide CJK ones) expand to a small fraction of this.
  */
-const MAX_EXPANDED_CODES = 4_000_000;
+const MAX_EXPANDED_CODES = 1_000_000;
 
 const codeOf = (bytes: Uint8Array) => bytes.reduce((value, byte) => value * 256 + byte, 0);
 
@@ -79,7 +80,7 @@ export class PdfCMap {
 	}
 
 	/** Parses a CMap or ToUnicode stream (the PostScript subset CMaps use). */
-	static parse(data: Uint8Array): PdfCMap {
+	static parse(data: Uint8Array, budget?: ExpansionBudget): PdfCMap {
 		const cmap = new PdfCMap();
 		const lexer = new PdfLexer(data);
 		const operands: unknown[] = [];
@@ -124,8 +125,11 @@ export class PdfCMap {
 					if (!(low instanceof PdfString) || !(high instanceof PdfString)) continue;
 					const from = codeOf(low.bytes);
 					const to = Math.min(codeOf(high.bytes), from + MAX_RANGE);
-					if (to >= from) expanded += to - from + 1;
-					if (expanded > MAX_EXPANDED_CODES) break;
+					if (to >= from) {
+						expanded += to - from + 1;
+						if (budget) budget.left -= to - from + 1;
+					}
+					if (expanded > MAX_EXPANDED_CODES || (budget && budget.left < 0)) break;
 					for (let code = from; code <= to; code++) {
 						if (Array.isArray(target)) {
 							const item = target[code - from];
@@ -156,8 +160,11 @@ export class PdfCMap {
 						continue;
 					const from = codeOf(low.bytes);
 					const to = Math.min(codeOf(high.bytes), from + MAX_RANGE);
-					if (to >= from) expanded += to - from + 1;
-					if (expanded > MAX_EXPANDED_CODES) break;
+					if (to >= from) {
+						expanded += to - from + 1;
+						if (budget) budget.left -= to - from + 1;
+					}
+					if (expanded > MAX_EXPANDED_CODES || (budget && budget.left < 0)) break;
 					for (let code = from; code <= to; code++) cmap.cid.set(code, cid + code - from);
 				}
 			}

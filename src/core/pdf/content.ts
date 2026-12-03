@@ -97,6 +97,11 @@ const MAX_FORM_RUNS = 20_000;
 const MAX_FORM_CACHE_BYTES = 16 * 1024 * 1024;
 /** The content tokens one page may read in all, its forms included. */
 const MAX_PAGE_TOKENS = 5_000_000;
+/**
+ * The content bytes one page may scan in all, its forms included. Whitespace and comments cost
+ * bytes but no tokens, so the token limit alone does not bound a form padded with them.
+ */
+const MAX_PAGE_SCAN_BYTES = 128 * 1024 * 1024;
 
 export interface ContentResult {
 	spans: PdfTextSpan[];
@@ -119,6 +124,7 @@ export class ContentReader {
 	readonly #formData = new Map<PdfStream, Uint8Array>();
 	#formDataBytes = 0;
 	#tokens = 0;
+	#scanned = 0;
 	readonly result: ContentResult = {
 		spans: [],
 		images: [],
@@ -163,6 +169,16 @@ export class ContentReader {
 		/** The graphics state a form XObject inherits from the content that draws it. */
 		parent?: State,
 	): Promise<void> {
+		this.#scanned += data.length;
+		this.document.work.bytesLeft -= data.length;
+		if (this.#scanned > MAX_PAGE_SCAN_BYTES || this.document.work.bytesLeft < 0) {
+			this.result.notes.add(
+				this.#scanned > MAX_PAGE_SCAN_BYTES
+					? 'The page content is too long; the rest was not read.'
+					: 'The document is too large to read in full; the rest was not read.',
+			);
+			return;
+		}
 		const lexer = new PdfLexer(data);
 		const stack: State[] = [];
 		let state: State = parent
@@ -254,8 +270,12 @@ export class ContentReader {
 			else this.#leftOut('count');
 		};
 		for (;;) {
-			if (++this.#tokens > MAX_PAGE_TOKENS) {
-				this.result.notes.add('The page content is too long; the rest was not read.');
+			if (++this.#tokens > MAX_PAGE_TOKENS || --this.document.work.tokensLeft < 0) {
+				this.result.notes.add(
+					this.#tokens > MAX_PAGE_TOKENS
+						? 'The page content is too long; the rest was not read.'
+						: 'The document is too large to read in full; the rest was not read.',
+				);
 				break;
 			}
 			const token = lexer.object();
@@ -595,6 +615,7 @@ export class ContentReader {
 					: ([1, 0, 0, 1, 0, 0] as Matrix);
 			const formResources = (await this.document.dict(stream.dict.get('Resources'))) ?? resources;
 			let data = this.#formData.get(stream);
+			if (this.#scanned > MAX_PAGE_SCAN_BYTES || this.document.work.bytesLeft < 0) return;
 			try {
 				if (!data) {
 					data = await this.document.streamBytes(stream);

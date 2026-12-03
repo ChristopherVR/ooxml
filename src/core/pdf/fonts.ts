@@ -101,11 +101,14 @@ function sanitizeEmbeddedFamily(raw: string | undefined): string | undefined {
 	return cleaned;
 }
 
-/** The CIDs all the /W ranges of one font may assign a width to (each range is limited to 0x10000). */
-const MAX_EXPANDED_WIDTHS = 2_000_000;
+/**
+ * The CIDs all the /W ranges of one font may assign a width to (each range is limited to 0x10000);
+ * the document's budget limits all its fonts.
+ */
+const MAX_EXPANDED_WIDTHS = 1_000_000;
 
 export class PdfFont {
-	readonly #widths = new Map<number, number>();
+	#widths = new Map<number, number>();
 	#defaultWidth = 500;
 	#encoding = new Map<number, string>();
 	#base: BaseEncoding | undefined;
@@ -124,7 +127,12 @@ export class PdfFont {
 		this.vertical = vertical;
 	}
 
-	static async load(document: PdfDocument, dict: PdfDict): Promise<PdfFont> {
+	/** The font a font dictionary describes, loaded once per document however many pages use it. */
+	static load(document: PdfDocument, dict: PdfDict): Promise<PdfFont> {
+		return document.memo('font', dict, () => PdfFont.#build(document, dict));
+	}
+
+	static async #build(document: PdfDocument, dict: PdfDict): Promise<PdfFont> {
 		const subtype = (await document.resolve(dict.get('Subtype'))) as PdfValue;
 		const composite = isName(subtype, 'Type0');
 		const baseName = await document.resolve(dict.get('BaseFont'));
@@ -193,7 +201,7 @@ export class PdfFont {
 		const toUnicode = await document.resolve(dict.get('ToUnicode'));
 		if (toUnicode instanceof PdfStream) {
 			try {
-				font.#toUnicode = PdfCMap.parse(await document.streamBytes(toUnicode));
+				font.#toUnicode = await PdfFont.#parseCMap(document, toUnicode);
 			} catch {
 				font.#toUnicode = undefined;
 			}
@@ -203,6 +211,13 @@ export class PdfFont {
 		return font;
 	}
 
+	/** The CMap a stream holds, parsed once per document within the document's expansion budget. */
+	static #parseCMap(document: PdfDocument, stream: PdfStream): Promise<PdfCMap> {
+		return document.memo('cmap', stream, async () =>
+			PdfCMap.parse(await document.streamBytes(stream), document.work.expansion),
+		);
+	}
+
 	async #loadComposite(
 		document: PdfDocument,
 		encoding: PdfValue | undefined,
@@ -210,7 +225,7 @@ export class PdfFont {
 	) {
 		if (encoding instanceof PdfStream) {
 			try {
-				this.#cmap = PdfCMap.parse(await document.streamBytes(encoding));
+				this.#cmap = await PdfFont.#parseCMap(document, encoding);
 			} catch {
 				this.#cmap = PdfCMap.identityH();
 			}
@@ -219,6 +234,13 @@ export class PdfFont {
 		this.#defaultWidth = isNumber(dw) ? dw : 1000;
 		const w = await document.resolve(descendant?.get('W'));
 		if (!Array.isArray(w)) return;
+		this.#widths = await document.memo('widths', w, () => PdfFont.#readWidths(document, w));
+	}
+
+	/** The widths a /W array assigns, read once per document however many fonts share the array. */
+	static async #readWidths(document: PdfDocument, w: PdfValue[]): Promise<Map<number, number>> {
+		const widths = new Map<number, number>();
+		const budget = document.work.expansion;
 		// Each range is limited to 0x10000 CIDs, but a long /W array of full ranges is not: count them.
 		let expanded = 0;
 		for (let at = 0; at < w.length;) {
@@ -228,20 +250,23 @@ export class PdfFont {
 			if (Array.isArray(second)) {
 				for (let index = 0; index < second.length; index++) {
 					const width = await document.resolve(second[index]);
-					if (isNumber(width)) this.#widths.set(first + index, width);
+					if (isNumber(width)) widths.set(first + index, width);
 				}
 				at += 2;
 			} else {
 				const width = await document.resolve(w[at + 2]);
 				if (isNumber(second) && isNumber(width)) {
-					expanded += Math.max(0, Math.min(second - first + 1, 0x10000));
-					if (expanded > MAX_EXPANDED_WIDTHS) break;
+					const count = Math.max(0, Math.min(second - first + 1, 0x10000));
+					expanded += count;
+					budget.left -= count;
+					if (expanded > MAX_EXPANDED_WIDTHS || budget.left < 0) break;
 					for (let cid = first; cid <= second && cid - first < 0x10000; cid++)
-						this.#widths.set(cid, width);
+						widths.set(cid, width);
 				}
 				at += 3;
 			}
 		}
+		return widths;
 	}
 
 	async #loadSimple(
