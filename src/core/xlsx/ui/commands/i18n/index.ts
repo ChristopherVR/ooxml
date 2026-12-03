@@ -1,5 +1,6 @@
 // Every UI-COMMANDS translation table, flattened per locale for `locales/<lang>/commands.ts`.
 import { AUDIT_STRINGS } from './audit';
+import { CONNECTION_STRINGS } from './connections';
 import { CORE_FEATURE_STRINGS } from './core-features';
 import { CHART_FORMAT_STRINGS } from './chart-format';
 import { CHART_SERIES_STRINGS } from './chart-series';
@@ -48,6 +49,7 @@ export const COMMAND_TABLES: readonly Translations[] = [
 	SLICER_STRINGS,
 	PRINT_LAYOUT_STRINGS,
 	WHAT_IF_STRINGS,
+	CONNECTION_STRINGS,
 	SMARTART_STRINGS,
 	DRAW_STRINGS,
 	FILTER_STRINGS,

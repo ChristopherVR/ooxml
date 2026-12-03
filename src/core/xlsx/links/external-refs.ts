@@ -1,0 +1,80 @@
+// Formula text helpers for external references (`[1]Sheet1!A1`): which links a formula reads,
+// the ranges it asks of each, and rewriting the link index when a link is removed.
+import { safeTokens } from '../formula/ref-text';
+
+const BOOK_PREFIX = /^('?)\[(\d+)\]/;
+
+/** The link index (one based) an external reference token names, or undefined. */
+function bookOf(text: string): number | undefined {
+	const match = BOOK_PREFIX.exec(text);
+	return match ? Number(match[2]) : undefined;
+}
+
+/** Link indexes (one based) a formula reads directly. */
+export function linksReadBy(formula: string): number[] {
+	if (!formula.includes('[')) return [];
+	const found = new Set<number>();
+	for (const token of safeTokens(formula) ?? []) {
+		if (token.kind !== 'ref' && token.kind !== 'name') continue;
+		const book = bookOf(token.text);
+		if (book !== undefined) found.add(book);
+	}
+	return [...found];
+}
+
+/** Names (lower case) a formula uses, for finding formulas that reach a link through a name. */
+export function namesUsedBy(formula: string): string[] {
+	const out: string[] = [];
+	for (const token of safeTokens(formula) ?? [])
+		if (token.kind === 'name' && !token.prefix) out.push(token.text.toLowerCase());
+	return out;
+}
+
+/** One cell range a formula asks of a linked workbook. */
+export interface ExternalRequest {
+	book: number;
+	sheet: string;
+	/** The reference text without the sheet prefix, e.g. `$A$1:$A$2`. */
+	ref: string;
+}
+
+/** The external references of a formula, split into link, sheet and reference text. */
+export function requestsOf(formula: string): ExternalRequest[] {
+	if (!formula.includes('[')) return [];
+	const out: ExternalRequest[] = [];
+	for (const token of safeTokens(formula) ?? []) {
+		if (token.kind !== 'ref' || !token.prefix || token.prefix.book === undefined) continue;
+		const book = Number(token.prefix.book);
+		if (!Number.isInteger(book) || !token.ref) continue;
+		const bang = token.text.lastIndexOf('!');
+		out.push({ book, sheet: token.prefix.sheet, ref: bang >= 0 ? token.text.slice(bang + 1) : '' });
+	}
+	return out;
+}
+
+/**
+ * Rewrites link indexes in a formula: `map` returns the new index of a link, or undefined to
+ * leave it. Returns the same string when nothing changed.
+ */
+export function renumberLinks(formula: string, map: (book: number) => number | undefined): string {
+	if (!formula.includes('[')) return formula;
+	const tokens = safeTokens(formula);
+	if (!tokens) return formula;
+	let changed = false;
+	const out = tokens.map((token) => {
+		if (token.kind !== 'ref' && token.kind !== 'name') return token.text;
+		const match = BOOK_PREFIX.exec(token.text);
+		if (!match) return token.text;
+		const next = map(Number(match[2]));
+		if (next === undefined || next === Number(match[2])) return token.text;
+		changed = true;
+		return `${match[1]}[${next}]${token.text.slice(match[0].length)}`;
+	});
+	return changed ? out.join('') : formula;
+}
+
+/** The new index of each link after `removed` (one based) is taken out; undefined for it. */
+export const afterRemoval =
+	(removed: number) =>
+	(book: number): number | undefined =>
+		book > removed ? book - 1 : undefined;

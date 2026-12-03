@@ -6,6 +6,7 @@
  */
 import type {
 	CapabilityActionMap,
+	DataSourceCustomization,
 	EditorCapabilities,
 	EditorCapabilityId,
 	EditorCustomization,
@@ -148,4 +149,10 @@ export type ExcelCustomization = EditorCustomization<
 	ExcelRegionRenderer,
 	ExcelMenuContext,
 	ExcelRibbonTabId
->;
+> & {
+	/**
+	 * Where Edit Links reads linked workbooks and Refresh gets connection data. Both are optional
+	 * and unset by default: nothing is fetched, and the commands say why they are off.
+	 */
+	dataSources?: DataSourceCustomization;
+};

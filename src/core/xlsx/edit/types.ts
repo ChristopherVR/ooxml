@@ -6,6 +6,8 @@ import type { DataTableRequest } from './data-table';
 import type { GoalSeekRequest, GoalSeekResult } from './goal-seek';
 import type { ScenarioDraft } from './scenarios';
 import type { CustomViewDraft } from './custom-views';
+import type { BreakLinkResult } from './external-links';
+import type { ConnectionPatch } from './connections';
 import type { ExternalChange } from './external';
 import type { CellAddress, CellRange } from '../address';
 import type {
@@ -551,6 +553,39 @@ export interface EditSession {
 	deleteCustomView(guid: string): void;
 	/** Appends the scenarios of another sheet (renaming taken names); returns how many were added. */
 	mergeScenarios(sheet: number, from: number): number;
+	/**
+	 * Data > Edit Links > Change Source: points link `index` (zero based, `[index + 1]` in formulas)
+	 * at another file. The cached values stay until `setLinkValues`. Throws a `LinkError`.
+	 */
+	changeLinkSource(index: number, target: string): void;
+	/**
+	 * Edit Links > Break Link: formulas and names that read the link become their cached values
+	 * (`#REF!` for names), later links are renumbered and the link is removed.
+	 */
+	breakLink(index: number): BreakLinkResult;
+	/** Edit Links > Update Values: installs values read from the linked workbook; recalculates. */
+	setLinkValues(
+		index: number,
+		cache: {
+			sheetNames: readonly string[];
+			sheets: readonly import('../model').ExternalSheetCache[];
+		},
+	): void;
+	/** Edit Links > Startup Prompt (`workbookPr updateLinks`). */
+	setStartupPrompt(prompt: import('../model').UpdateLinksPrompt): void;
+	/** Connection Properties: name, description, refresh on open, every N minutes, background. */
+	setConnectionProperties(id: number, patch: ConnectionPatch): boolean;
+	/** Deletes a connection as Excel does; returns whether it was removed or marked deleted. */
+	deleteConnection(id: number): 'removed' | 'marked';
+	/**
+	 * Refresh: writes the table a host data provider returned into every query table that uses
+	 * connection `id`, as Excel refills a query table. Throws a `RefreshError` when there is nowhere
+	 * to put it or it would overwrite other data.
+	 */
+	applyConnectionData(
+		id: number,
+		result: import('../../embedding/data-sources').ConnectionRefreshResult,
+	): import('./connection-refresh').RefreshOutcome[];
 	/** Automatic or manual calculation (saved with the workbook). */
 	setCalcMode(mode: 'auto' | 'manual'): void;
 	/**

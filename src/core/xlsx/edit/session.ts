@@ -32,6 +32,9 @@ import * as goalSeek from './goal-seek';
 import * as scenarios from './scenarios';
 import { mergeScenarios } from './scenario-merge';
 import * as customViews from './custom-views';
+import * as externalLinks from './external-links';
+import * as dataConnections from './connections';
+import * as connectionRefresh from './connection-refresh';
 import * as sparklineGrouping from './sparkline-grouping';
 import * as docProps from './doc-properties';
 import * as themeEdits from './theme';
@@ -459,6 +462,13 @@ export function createEditSession(
 		addCustomView: (draft) => customViews.addCustomView(ctx, draft),
 		showCustomView: (guid) => customViews.showCustomView(ctx, guid),
 		deleteCustomView: (guid) => customViews.deleteCustomView(ctx, guid),
+		changeLinkSource: (index, target) => externalLinks.changeLinkSource(ctx, index, target),
+		breakLink: (index) => externalLinks.breakLink(ctx, index),
+		setLinkValues: (index, cache) => externalLinks.setLinkValues(ctx, index, cache),
+		setStartupPrompt: (prompt) => externalLinks.setStartupPrompt(ctx, prompt),
+		setConnectionProperties: (id, patch) => dataConnections.setConnectionProperties(ctx, id, patch),
+		deleteConnection: (id) => dataConnections.deleteConnection(ctx, id),
+		applyConnectionData: (id, result) => connectionRefresh.applyConnectionData(ctx, id, result),
 		setCalcMode: (mode) => calcMode.setCalcMode(ctx, mode),
 		setDocumentProperties: (patch) => docProps.setDocumentProperties(ctx, patch),
 		setTheme: (patch, label) => themeEdits.setTheme(ctx, patch, label),

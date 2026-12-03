@@ -7,6 +7,7 @@ export * from './capabilities';
 export * from './customization';
 export * from './proofing';
 export * from './host-account';
+export * from './data-sources';
 export * from './menu-commands';
 export * from './people';
 export * from './regions';

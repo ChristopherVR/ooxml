@@ -254,7 +254,9 @@ describe('preservation of unmodelled content through an edit and a save', () => 
 		expect(wb.warnings).toContain(
 			'The workbook contains VBA macros; they are kept on save but never run.',
 		);
-		expect(wb.warnings).toContain('External workbook links are kept but not updated.');
+		expect(wb.warnings).toContain(
+			'External workbook links keep their cached values until Data > Edit Links updates them.',
+		);
 	});
 
 	it('reports a worksheet element outside the schema, which a save cannot place', async () => {

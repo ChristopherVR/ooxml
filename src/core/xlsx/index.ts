@@ -35,6 +35,7 @@ export * from './slicer/index';
 export * from './compare/index';
 export * from './audit/index';
 export * from './proofing/index';
+export * from './links/index';
 export * from './embedded-chart-space';
 export * from './embedded-chart-ex-space';
 

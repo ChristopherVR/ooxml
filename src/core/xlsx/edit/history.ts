@@ -77,6 +77,8 @@ type BookSettings = Pick<
 	| 'slicers'
 	| 'customViews'
 	| 'theme'
+	| 'dataLinks'
+	| 'dataConnections'
 >;
 const SETTING_KEYS = [
 	'structureLocked',
@@ -91,6 +93,9 @@ const SETTING_KEYS = [
 	'customViews',
 	// Replaced, never mutated, by `setTheme`, so the reference is the snapshot.
 	'theme',
+	// Replaced, never mutated, by the Edit Links and connection edits.
+	'dataLinks',
+	'dataConnections',
 ] as const;
 
 function captureSettings(workbook: Workbook): BookSettings {

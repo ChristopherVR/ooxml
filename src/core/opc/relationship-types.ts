@@ -49,6 +49,9 @@ export const RELATIONSHIP_TYPES = {
 	pivotTable: `${BASE}/pivotTable`,
 	pivotCacheDefinition: `${BASE}/pivotCacheDefinition`,
 	externalLink: `${BASE}/externalLink`,
+	externalLinkPath: `${BASE}/externalLinkPath`,
+	connections: `${BASE}/connections`,
+	queryTable: `${BASE}/queryTable`,
 	printerSettings: `${BASE}/printerSettings`,
 	sheetMetadata: `${BASE}/sheetMetadata`,
 } as const;

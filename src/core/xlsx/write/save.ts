@@ -1,3 +1,5 @@
+import { planConnections, writeQueryTables } from '../links/connections-write';
+import { removedLinkRelIds, writeEditedLinks } from '../links/external-write';
 import { pendingXPath } from '#xpath-runtime';
 import { CompressedPartMemo, RELATIONSHIP_TYPES } from '../../opc/index';
 import { DIGITAL_SIGNATURE_ORIGIN_REL_TYPE, isSignaturePart } from '../../opc/signature/index';
@@ -115,9 +117,12 @@ export async function saveXlsx(workbook: Workbook): Promise<Uint8Array> {
 	};
 	const rels = new RelationshipSet();
 	let keptVba = false;
+	const droppedLinks = removedLinkRelIds(workbook, source, sourceBook);
+	const connections = planConnections(workbook, source, sourceBook);
 	if (source && sourceBook) {
 		for (const [id, rel] of source.rels(sourceBook)) {
-			if (REGENERATED.has(rel.type)) continue;
+			if (REGENERATED.has(rel.type) || droppedLinks.has(id)) continue;
+			if (connections?.empty && source.target(sourceBook, rel) === connections.part) continue;
 			if (workbook.slicers?.removedParts?.includes(source.target(sourceBook, rel) ?? '')) continue;
 			if (rel.type === RELATIONSHIP_TYPES.vbaProject) {
 				if (workbook.format !== 'xlsm') continue;
@@ -221,12 +226,17 @@ export async function saveXlsx(workbook: Workbook): Promise<Uint8Array> {
 				sourceXml,
 				ctx.pivots.cachesXml,
 				strict,
+				{ dropRelIds: droppedLinks, updateLinks: workbook.dataLinks?.startupPrompt },
 			),
 			rels,
 		),
 		keptVba ? CONTENT_TYPES.workbookMacro : CONTENT_TYPES.workbook,
 	);
 	writer.rels(bookPart, rels);
+	writeEditedLinks(writer, workbook, source);
+	if (connections && !connections.empty)
+		writer.add(connections.part, connections.xml, source?.contentType(connections.part));
+	writeQueryTables(writer, workbook, source);
 
 	const root = new RelationshipSet();
 	root.add(RELATIONSHIP_TYPES.officeDocument, bookPart);

@@ -1,6 +1,7 @@
 // Turning reference syntax into areas, and areas into values.
 import { type CellRange, MAX_COL, MAX_ROW, normalizeRange } from '../address';
 import type { Table } from '../model';
+import { externalRefValue } from '../links/external-eval';
 import type { FormulaAst, RefSpec, SheetPrefix, StructuredRef } from './ast';
 import type { EvalHost, Frame } from './context';
 import {
@@ -51,6 +52,8 @@ export const specRange = (spec: RefSpec): CellRange =>
 /** Evaluates a `ref` node to a reference value (or `#REF!`). */
 export function resolveRefNode(node: Extract<FormulaAst, { type: 'ref' }>, frame: Frame): Value {
 	if (!node.ref) return ERR.REF;
+	if (node.prefix?.book !== undefined)
+		return externalRefValue(frame.host.workbook, node.prefix, specRange(node.ref));
 	const sheets = prefixSheets(frame.host, node.prefix, frame.sheet);
 	if (!sheets) return ERR.REF;
 	const range = specRange(node.ref);

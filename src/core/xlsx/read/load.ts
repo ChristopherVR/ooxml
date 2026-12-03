@@ -1,3 +1,4 @@
+import { readExternalLinks } from '../links/external-read';
 import {
 	RELATIONSHIP_TYPES,
 	isOversizedPropertyPart,
@@ -124,8 +125,9 @@ export async function loadXlsx(
 	await resolveWorkbookInk(source, sheets);
 	if (source.has('xl/vbaProject.bin') || partOf(RELATIONSHIP_TYPES.vbaProject))
 		warn('The workbook contains VBA macros; they are kept on save but never run.');
-	if (partOf(RELATIONSHIP_TYPES.externalLink))
-		warn('External workbook links are kept but not updated.');
+	const hasExternalLinks = !!partOf(RELATIONSHIP_TYPES.externalLink);
+	if (hasExternalLinks)
+		warn('External workbook links keep their cached values until Data > Edit Links updates them.');
 	const signed = detectDigitalSignatures([...parts.keys()]).hasSignatures;
 	const contentType = source.contentType(workbookPart) ?? CONTENT_TYPES.workbook;
 	const corePart = source.targetOfType('', RELATIONSHIP_TYPES.coreProperties);
@@ -162,6 +164,8 @@ export async function loadXlsx(
 	if (book.customViews) workbook.customViews = book.customViews;
 	if (book.calcMode) workbook.calcMode = book.calcMode;
 	if (book.iterate) workbook.iterate = book.iterate;
+	// Read now so the calculation engine can answer external references from the cached values.
+	if (hasExternalLinks) readExternalLinks(workbook);
 	if (signed) workbook.signatures = await verifySignedPackage(parts);
 	if (!sheets.length) throw new Error('XLSX workbook has no sheets');
 	await resolveSmartArt(sheets, source, warn);

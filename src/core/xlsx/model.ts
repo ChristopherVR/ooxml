@@ -1188,6 +1188,13 @@ export interface Workbook {
 	signatures?: SignatureSummary;
 	/** Slicers and timelines (caches, widgets); their frames are drawing objects of the sheets. */
 	slicers?: SlicerBook;
+	/**
+	 * External workbook links as edited in this session (Data > Edit Links). Absent until the first
+	 * edit: the links are then read from the source package.
+	 */
+	dataLinks?: import('./model-links').DataLinks;
+	/** Data connections as edited in this session (Queries & Connections); absent until edited. */
+	dataConnections?: import('./model-links').DataConnections;
 }
 
 /** Raw parts of the loaded package, keyed by part name (no leading slash). */
@@ -1210,5 +1217,6 @@ export type * from './model-sort';
 export type * from './model-pivots';
 export type * from './model-slicers';
 export type * from './model-whatif';
+export type * from './model-links';
 export type * from './model-shapes';
 export type * from './model-custom-views';

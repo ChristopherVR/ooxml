@@ -9,7 +9,6 @@ import { XML_HEADER, attrs, escapeAttr, escapeText, inlineFragment } from './xml
 
 /** CT_Workbook children kept verbatim from the source, by position in the schema sequence. */
 const KEPT_BEFORE_SHEETS = ['fileVersion', 'fileSharing'];
-const KEPT_AFTER_SHEETS = ['functionGroups', 'externalReferences'];
 const KEPT_TAIL = [
 	'oleSize',
 	'customWorkbookViews',
@@ -78,6 +77,19 @@ export function definedNamesOf(workbook: Workbook): DefinedName[] {
 	return names;
 }
 
+/** The `externalReferences` element without the references of removed links. */
+function externalReferencesXml(
+	node: XmlElement | undefined,
+	drop: ReadonlySet<string> | undefined,
+): string {
+	if (!node) return '';
+	if (!drop?.size) return inlineFragment(selfContainedXml(node));
+	const keep = elements(node).filter((item) => !drop.has(item.getAttributeNS(NS.r, 'id') ?? ''));
+	return keep.length
+		? `<externalReferences>${keep.map((item) => inlineFragment(selfContainedXml(item))).join('')}</externalReferences>`
+		: '';
+}
+
 /** Builds `workbook.xml`, carrying unmodelled elements of the source part. */
 export function workbookXml(
 	workbook: Workbook,
@@ -86,6 +98,12 @@ export function workbookXml(
 	sourceXml: string | undefined,
 	pivotCachesXml: string | undefined,
 	strict: boolean,
+	links: {
+		/** Relationship ids of removed links: their `externalReference` is left out. */
+		dropRelIds?: ReadonlySet<string>;
+		/** The startup prompt set in this session (`workbookPr updateLinks`). */
+		updateLinks?: string | undefined;
+	} = {},
 ): string {
 	const kept = new Map<string, XmlElement>();
 	if (sourceXml) {
@@ -107,7 +125,12 @@ export function workbookXml(
 	out +=
 		raw(KEPT_BEFORE_SHEETS) ||
 		'<fileVersion appName="xl" lastEdited="7" lowestEdited="7" rupBuild="27328"/>';
-	out += `<workbookPr${copyAttrs(kept.get('workbookPr'), ['date1904'])}${workbook.date1904 ? ' date1904="1"' : ''}/>`;
+	const prOwned = links.updateLinks === undefined ? ['date1904'] : ['date1904', 'updateLinks'];
+	const updateLinks =
+		links.updateLinks === undefined || links.updateLinks === 'userSet'
+			? ''
+			: ` updateLinks="${escapeAttr(links.updateLinks)}"`;
+	out += `<workbookPr${copyAttrs(kept.get('workbookPr'), prOwned)}${updateLinks}${workbook.date1904 ? ' date1904="1"' : ''}/>`;
 	if (workbook.structureLocked) {
 		// The hashes come from the model only: a removed or changed password must not keep the
 		// source's hash attributes.
@@ -142,7 +165,9 @@ export function workbookXml(
 				`<sheet${attrs({ name: sheet.name, sheetId: sheet.sheetId, state: sheet.state === 'visible' ? undefined : sheet.state })} r:id="${sheet.relId}"/>`,
 		)
 		.join('')}</sheets>`;
-	out += raw(KEPT_AFTER_SHEETS);
+	out +=
+		raw(['functionGroups']) +
+		externalReferencesXml(kept.get('externalReferences'), links.dropRelIds);
 	const names = definedNamesOf(workbook);
 	if (names.length)
 		out += `<definedNames>${names

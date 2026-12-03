@@ -222,6 +222,10 @@ export const SHEET_ICONS: Readonly<Record<string, string>> = {
 	inkToMath: 'M2.5 12.5c1.7-4.2 3.3 2.5 5-1.7M17.5 4h-7l3.5 4-3.5 4h7M8.5 15.5h3.5',
 	inkReplay: 'M3 14c2.5-5.8 5 2.5 7.5-3.3M12.5 6l5 3.5-5 3.5z',
 	ruler: 'M2.5 12.5 12.5 2.5l5 5-10 10zM6 9l1.5 1.5M8.5 6.5 10 8M11 4l1.5 1.5',
+	getData: 'M3 3h14v4H3zM3 9h6v8H3zM11 9h6M11 13h6M11 17h6M7 5h.1',
+	connections: 'M2 7h6v6H2zM12 7h6v6h-6zM8 10h4M4.5 4.5V7M15.5 4.5V7',
+	refreshAll: 'M16 10a6 6 0 1 1-2-4.5M16 3v4h-4M10 7v3l2 1.5',
+	editLinks: 'M3 3h7v5H3zM10 12h7v5h-7zM7 8v2.5a1.5 1.5 0 0 0 1.5 1.5H10M13 12V9.5',
 };
 
 /** The registered name of a glyph. */

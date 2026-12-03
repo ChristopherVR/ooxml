@@ -100,6 +100,11 @@ export interface EditorContext {
 	setActiveSheet(index: number): void;
 	readonly selection: SelectionModel;
 	readOnly(): boolean;
+	/**
+	 * The host's `customization.dataSources`: the providers Edit Links and Refresh use. Absent or
+	 * undefined when the host supplies none (nothing is then fetched).
+	 */
+	dataSources?(): import('../../embedding/index').DataSourceCustomization | undefined;
 	/** Whether the current edit session is bound to a shared workbook. */
 	collaborationActive?(): boolean;
 	/** English text is the key, like the Word editor. */

@@ -38,3 +38,18 @@ export {
 export type { CsvColumnFormat, CsvConversions, CsvImportOptions } from './csv-import';
 export type { CsvDateOrder } from './csv-dates';
 export { decodeSpreadsheetText } from './text-decode';
+// Data > Edit Links and Get Data read other files, so they load with the file readers.
+export {
+	collectLinkRequests,
+	cacheFromWorkbook,
+	readLinkedValues,
+	type SheetRequest,
+} from '../links/external-cache';
+export {
+	GET_DATA_MAX_CELLS,
+	GET_DATA_MAX_COLUMNS,
+	GET_DATA_MAX_ROWS,
+	GetDataError,
+	importAsTable,
+	type GetDataResult,
+} from '../links/get-data';
