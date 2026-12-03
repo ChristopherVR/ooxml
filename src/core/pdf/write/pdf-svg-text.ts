@@ -18,6 +18,7 @@ interface Run {
 	letterSpacing: number;
 	kerning?: number[];
 	width: number;
+	glyphScale: number;
 	link: string | null;
 }
 
@@ -161,11 +162,17 @@ function drawRow(
 			face && inherited(span, 'font-kerning') === 'normal'
 				? characters.slice(1).map((right, i) => face.kern(characters[i]!, right) * 1000)
 				: undefined;
-		const width =
+		const glyphWidth =
 			(font.kind === 'embedded' ? font.font.width(raw) : pdfTextWidth(encoded, font.baseFont)) *
 				size +
-			letterSpacing * characters.length +
 			((kerning?.reduce((sum, value) => sum + value, 0) ?? 0) * size) / 1000;
+		const requestedWidth =
+			span.getAttribute('lengthAdjust') === 'spacingAndGlyphs'
+				? number(span.getAttribute('textLength'), 0)
+				: 0;
+		const requestedScale = requestedWidth / glyphWidth;
+		const glyphScale = requestedScale >= 0.01 && requestedScale <= 100 ? requestedScale : 1;
+		const width = glyphWidth * glyphScale + letterSpacing * characters.length;
 		total += width;
 		chars += characters.length;
 		spaces += (encoded.match(/ /g) ?? []).length;
@@ -181,12 +188,18 @@ function drawRow(
 			letterSpacing,
 			...(kerning && { kerning }),
 			width,
+			glyphScale,
 			link: span.getAttribute('data-pdf-text-link'),
 		});
 	}
 	if (!runs.length) return;
 	const wordSpacing = number(row.getAttribute('word-spacing'));
-	const length = number(row.getAttribute('textLength'), 0);
+	const length =
+		spans.length === 1 &&
+		spans[0] === row &&
+		row.getAttribute('lengthAdjust') === 'spacingAndGlyphs'
+			? 0
+			: number(row.getAttribute('textLength'), 0);
 	const distribute = length > 0 && chars > 0 ? (length - total) / chars : 0;
 	total += wordSpacing * spaces + distribute * chars;
 	const anchor = inherited(row, 'text-anchor');
@@ -210,8 +223,9 @@ function drawRow(
 			width: advance,
 			decorationThickness: run.size * 0.06,
 			spacing: {
-				word: wordSpacing,
-				character: run.letterSpacing + distribute,
+				word: wordSpacing / run.glyphScale,
+				character: (run.letterSpacing + distribute) / run.glyphScale,
+				...(run.glyphScale !== 1 && { scale: run.glyphScale * 100 }),
 				...(run.kerning && { kerning: run.kerning }),
 			},
 		});
@@ -220,7 +234,12 @@ function drawRow(
 			const [ascent, descent, left] = linkInkBounds(run);
 			page.recordTextLink({
 				url: run.link,
-				rect: [x + Math.min(left, advance / 2), baseline - ascent, x + advance, baseline + descent],
+				rect: [
+					x + Math.min(left * run.glyphScale, advance / 2),
+					baseline - ascent,
+					x + advance,
+					baseline + descent,
+				],
 			});
 		}
 		x += advance;
