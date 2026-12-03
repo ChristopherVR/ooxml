@@ -43,7 +43,7 @@ export interface TextBoxLayouts {
 }
 
 /** Adapts a text box's blocks to engine input with the document's styles. */
-export type AdaptTextBoxBlocks = (blocks: Block[]) => LayoutBlock[];
+export type AdaptTextBoxBlocks = (content: TextBoxContent) => LayoutBlock[];
 
 /** `wps:bodyPr` insets default to 0.1 inch left and right, 0.05 inch top and bottom. */
 const DEFAULT_INSETS_EMU = { left: 91440, top: 45720, right: 91440, bottom: 45720 };
@@ -268,7 +268,7 @@ export function createTextBoxLayouts(
 			)
 		)
 			note(VERTICAL_TEXT_NOTE);
-		return layoutTextBoxChain(boxes, source ? adapt(source.blocks) : [], measurer);
+		return layoutTextBoxChain(boxes, source ? adapt(source) : [], measurer);
 	};
 	return {
 		layout(image) {

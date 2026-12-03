@@ -36,6 +36,24 @@ describe('VML-only text boxes in PDF export (#511)', () => {
 		expect(box?.textBoxLayout?.blocks[0]?.yPx).toBeGreaterThan(0);
 	});
 
+	it('spaces the text box paragraphs on the grid of the anchor section', async () => {
+		const { model } = await loadDocx(
+			minimalDocx(`
+			<w:p><w:r><w:pict>
+				<v:rect style="position:absolute;width:180pt;height:120pt">
+					<v:textbox><w:txbxContent>
+						<w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:t>First</w:t></w:r></w:p>
+						<w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:t>Second</w:t></w:r></w:p>
+					</w:txbxContent></v:textbox>
+				</v:rect>
+			</w:pict></w:r></w:p>
+			<w:sectPr><w:docGrid w:type="lines" w:linePitch="480"/></w:sectPr>`),
+		);
+		const { pages } = layoutDocumentModel(model, createFakeMeasurer());
+		const blocks = pages[0]?.floats?.[0]?.textBoxLayout?.blocks;
+		expect(blocks?.map((block) => block.yPx)).toEqual([0, 32]);
+	});
+
 	it('parses and exports v:rect, v:oval, and v:group text boxes to PDF', async () => {
 		const docx = minimalDocx(`
 			<w:p>

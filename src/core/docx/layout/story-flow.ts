@@ -25,6 +25,8 @@ import { fieldName } from '../field-runs';
 import { fieldResultSpans } from '../field-result-spans';
 import { resolveRunFormatting } from '../run-formatting';
 import { NO_TWIPS, twipsToPx } from './units';
+import { textBoxGrids } from './text-box-grid';
+import { applyDocumentGrid } from './document-grid';
 
 const DEFAULT_DISTANCE_PX = 48;
 
@@ -351,14 +353,16 @@ export function storyTextBoxLayouts(
 		endnotes: _endnotes,
 		...base
 	} = model;
+	const grids = textBoxGrids(model, story);
 	return createTextBoxLayouts(
 		story,
-		(blocks) => {
-			const textBox = { ...base, blocks };
+		(content) => {
+			const textBox = { ...base, blocks: content.blocks };
 			const input = adaptDocumentModel(textBox, note, options, undefined, undefined, measurer);
-			return (
-				withComputedFieldRuns(input, textBox, undefined, options.now).sections[0]?.blocks ?? []
-			);
+			const computed = withComputedFieldRuns(input, textBox, undefined, options.now);
+			const blocks = computed.sections[0]?.blocks ?? [];
+			const grid = grids.get(content);
+			return grid ? blocks.map((block) => applyDocumentGrid(block, grid)) : blocks;
 		},
 		measurer,
 		note,

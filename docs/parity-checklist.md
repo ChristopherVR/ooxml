@@ -621,7 +621,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       line. All three pages of `tdf164905` now match Word's extracted text lines.
 - [x] **P2** Read VML text wrapping and vertical anchoring on the enclosing shape. The two text
       boxes in `shape-anchored-in-follow` now resize to their text and center it vertically.
-- [ ] **P2** Match the text box insets, baseline grid and surrounding column line breaks in
+- [x] **P2** Apply the anchor section's document grid to body text boxes. The line pitch of both
+      text boxes in `shape-anchored-in-follow` now matches Word.
+- [ ] **P2** Match the text box insets and surrounding column line breaks in
       `shape-anchored-in-follow`.
 - [ ] **P2** Resolve relative `PAGEREF` switches and locate bookmarks within paragraphs that span
       pages. Header and footer cross-references still need pagination support.
