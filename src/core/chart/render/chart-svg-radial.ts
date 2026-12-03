@@ -7,6 +7,7 @@ import { chartAreaRect, chartStroke, chartTextAttributes } from './chart-svg-app
 import { chartMarkerRadius, chartSeriesMarkerSvg } from './chart-svg-markers';
 import type { ChartMarkerSeriesView } from './chart-view-markers';
 import { hasOutsideLabels, pointLabels, type PointMark } from './chart-svg-labels';
+import type { ChartSvgOptions } from './chart-svg-text-metrics';
 
 const MAX_RADAR_SPOKES = 360;
 
@@ -41,7 +42,7 @@ function slicePath(
 }
 
 /** Pie (first series) and doughnut (one ring per series) charts. */
-export function pieSvg(model: ChartViewModel, area: Rect): string {
+export function pieSvg(model: ChartViewModel, area: Rect, options: ChartSvgOptions = {}): string {
 	const out: string[] = [chartAreaRect(model, 'plotArea', area)];
 	const cx = area.x + area.w / 2;
 	const cy = area.y + area.h / 2;
@@ -78,7 +79,7 @@ export function pieSvg(model: ChartViewModel, area: Rect): string {
 			angle += sweep;
 		});
 	});
-	sliceLabels(model, slices, area, out);
+	sliceLabels(model, slices, area, out, options);
 	return out.join('');
 }
 

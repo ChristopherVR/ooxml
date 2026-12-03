@@ -42,6 +42,12 @@ export type ChartSummaryType =
 /** One cascade level of a series' data labels: its content switches, placement and format. */
 export interface ChartSummaryLabelLevel extends DataLabelFlagLevel {
 	layout?: ChartManualLayout;
+	textBox?: Pick<
+		import('../../drawingml/text-model').DrawingBodyProperties,
+		'wrap' | 'verticalOverflow'
+	> & {
+		insetsEmu?: NonNullable<import('../../drawingml/types').DrawingTextBody['insetsEmu']>;
+	};
 	showLeaderLines?: boolean;
 	leaderLine?: DrawingLine;
 	/** `c:delete`: the label (or, at series and group level, every label) is suppressed. */

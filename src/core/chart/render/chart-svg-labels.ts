@@ -6,6 +6,12 @@ import { wrapStyledRuns } from '../../text/wrap-styled-runs';
 // `c:dLblPos`.
 import { chartTextAttributes } from './chart-svg-appearance';
 import { text, textWidth } from './chart-svg-util';
+import {
+	chartFontMetrics,
+	chartTextWidth,
+	fitChartText,
+	type ChartSvgOptions,
+} from './chart-svg-text-metrics';
 import type { ChartSeriesView, ChartViewModel } from './chart-view';
 import type { ChartLabelView } from './chart-view-labels';
 
@@ -23,24 +29,50 @@ export interface Measured {
 	size: number;
 	w: number;
 	h: number;
+	baseline: number;
 	attrs: ReturnType<typeof chartTextAttributes>;
 }
 
-export function measure(model: ChartViewModel, label: ChartLabelView, maxWidth?: number): Measured {
+export function measure(
+	model: ChartViewModel,
+	label: ChartLabelView,
+	maxWidth?: number,
+	options?: ChartSvgOptions,
+	maxHeight?: number,
+): Measured {
 	const attrs = chartTextAttributes(model, 'dataLabel', 10);
 	const size = attrs.size ?? 10;
+	const width = (line: string) =>
+		options ? chartTextWidth(line, attrs, options) : textWidth(line, size);
+	const metrics = options && chartFontMetrics(attrs, options);
+	const lineAdvance = metrics ? metrics.ascent + metrics.descent : size * LINE;
 	const lines =
 		maxWidth === undefined
 			? label.text.split('\n')
-			: wrapStyledRuns([{ text: label.text }], maxWidth, (line) => textWidth(line, size), {
+			: wrapStyledRuns([{ text: label.text }], maxWidth, width, {
 					breakWords: true,
 				}).map((runs) => runs.map((run) => run.text).join(''));
+	if (maxHeight !== undefined) {
+		// SVG frame dimensions can be rounded to whole CSS pixels by the host.
+		const count = Math.max(1, Math.floor((maxHeight + 0.5) / lineAdvance));
+		if (lines.length > count) {
+			lines.length = count;
+			if (label.textBox?.verticalOverflow === 'ellipsis') {
+				const last = `${lines[count - 1]} …`;
+				lines[count - 1] =
+					maxWidth === undefined || width(last) <= maxWidth
+						? last
+						: fitChartText(last, maxWidth, attrs, options ?? {});
+			}
+		}
+	}
 	return {
 		...(model.frameSize ? { frame: model.frameSize } : {}),
 		lines,
 		size,
-		w: Math.max(...lines.map((l) => textWidth(l, size))),
-		h: lines.length * size * LINE,
+		w: Math.max(...lines.map(width)),
+		h: lines.length * lineAdvance,
+		baseline: metrics?.ascent ?? size * (LINE / 2 + 0.35),
 		attrs,
 	};
 }
@@ -58,7 +90,7 @@ export function draw(
 	const fill =
 		label.color && NAMED_COLORS.test(label.color) ? label.color.toLowerCase() : undefined;
 	m.lines.forEach((line, k) => {
-		const lineY = y - m.h / 2 + (k + 0.5) * m.size * LINE + m.size * 0.35;
+		const lineY = y - m.h / 2 + (k * m.h) / m.lines.length + m.baseline;
 		out.push(text(x, lineY, line, { ...m.attrs, ...(fill ? { fill } : {}), anchor }));
 	});
 }

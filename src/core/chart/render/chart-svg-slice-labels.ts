@@ -4,8 +4,10 @@ import { nudgeOutsideLabels } from '../pie-label-collision';
 import { measure, draw, type Measured } from './chart-svg-labels';
 import { strokeAttributes } from './chart-svg-analysis';
 import { n, type Rect } from './chart-svg-util';
+import { EMU_PER_PIXEL } from '../../units/constants';
 import type { ChartSeriesView, ChartViewModel } from './chart-view';
 import type { ChartLabelView } from './chart-view-labels';
+import type { ChartSvgOptions } from './chart-svg-text-metrics';
 const GAP = 3;
 /** A pie or doughnut slice: its ring and its edge angles (radians clockwise from 12 o'clock). */
 export interface SliceMark {
@@ -31,6 +33,48 @@ function labelBand(area: Rect, mark: SliceMark, horizontal: boolean, positive: b
 	return { ...area, y, h: bottom - y };
 }
 
+function automaticOutsideLabel(
+	model: ChartViewModel,
+	mark: SliceMark,
+	label: ChartLabelView,
+	area: Rect,
+	direction: readonly [number, number],
+	size: number,
+	options: ChartSvgOptions,
+): { m: Measured; x: number; y: number; bounds: Rect } | undefined {
+	const frame = model.frameSize;
+	const body = label.textBox;
+	if (
+		!frame ||
+		label.layout ||
+		body?.wrap === 'none' ||
+		(body?.verticalOverflow !== 'ellipsis' && body?.verticalOverflow !== 'clip')
+	)
+		return undefined;
+	const { top = 0, bottom = 0, left = 0, right = 0 } = body.insetsEmu ?? {};
+	// The side margin gives the label its width. Its height is limited to half the chart frame.
+	const width = area.w / 2 - mark.outer - GAP - (left + right) / EMU_PER_PIXEL;
+	const height = frame.height / 2 - (top + bottom) / EMU_PER_PIXEL;
+	if (width < size || height < size) return undefined;
+	const m = measure(model, label, width, options, height);
+	const reach = mark.outer + GAP;
+	const [ux, uy] = direction;
+	return {
+		m,
+		x:
+			mark.cx +
+			reach * ux +
+			(ux < 0 ? -m.w / 2 - right / EMU_PER_PIXEL : m.w / 2 + left / EMU_PER_PIXEL),
+		y: mark.cy + reach * uy + (Math.sign(uy) * m.h) / 2,
+		bounds: {
+			x: left / EMU_PER_PIXEL,
+			y: top / EMU_PER_PIXEL,
+			w: frame.width - (left + right) / EMU_PER_PIXEL,
+			h: frame.height - (top + bottom) / EMU_PER_PIXEL,
+		},
+	};
+}
+
 /**
  * Labels of pie slices: `ctr`, `inEnd`, `outEnd` and `bestFit` (the default), the latter with
  * Office's placement (`placeBestFitLabel`). A doughnut ring only ever centres its labels.
@@ -40,6 +84,7 @@ export function sliceLabels(
 	marks: readonly SliceMark[],
 	area: Rect,
 	out: string[],
+	options: ChartSvgOptions,
 ): void {
 	const items: {
 		mark: SliceMark;
@@ -48,6 +93,7 @@ export function sliceLabels(
 		x: number;
 		y: number;
 		outside: boolean;
+		clipped: boolean;
 		bounds?: Rect;
 	}[] = [];
 	for (const mark of marks) {
@@ -65,6 +111,7 @@ export function sliceLabels(
 		let x: number;
 		let y: number;
 		let bounds: Rect | undefined;
+		let clipped = false;
 		if (position === 'ctr') [x, y] = place(mark.inner + (mark.outer - mark.inner) / 2);
 		else if (position === 'inEnd') {
 			const extent = (Math.abs(ux) * m.w) / 2 + (Math.abs(uy) * m.h) / 2;
@@ -73,7 +120,13 @@ export function sliceLabels(
 			const outside = (box: Measured) =>
 				place(mark.outer + GAP + (Math.abs(ux) * box.w + Math.abs(uy) * box.h) / 2);
 			[x, y] = outside(m);
+			const boxed = automaticOutsideLabel(model, mark, label, area, [ux, uy], m.size, options);
+			if (boxed) {
+				({ m, x, y, bounds } = boxed);
+				clipped = true;
+			}
 			const overflows =
+				!bounds &&
 				!label.layout &&
 				(x - m.w / 2 < area.x ||
 					x + m.w / 2 > area.x + area.w ||
@@ -122,11 +175,13 @@ export function sliceLabels(
 			x,
 			y,
 			outside: Math.hypot(x - mark.cx, y - mark.cy) > mark.outer,
+			clipped,
 			...(bounds && { bounds }),
 		});
 	}
 	const first = marks[0];
 	if (!first) return;
+	const clipped = items.some((item) => item.clipped);
 	const nudges = nudgeOutsideLabels(
 		items.flatMap((item, id) =>
 			item.outside && !item.label.layout
@@ -134,8 +189,8 @@ export function sliceLabels(
 				: [],
 		),
 		{ cx: first.cx, cy: first.cy, r: first.outer },
-		first.cy - first.outer,
-		first.cy + first.outer,
+		clipped ? 0 : first.cy - first.outer,
+		clipped ? (model.frameSize?.height ?? area.y + area.h) : first.cy + first.outer,
 	);
 	for (const [id, item] of items.entries()) {
 		const { mark, label, m, bounds } = item;
@@ -147,7 +202,7 @@ export function sliceLabels(
 		}
 		if (model.frameSize) point = applyLabelManualLayout(label.layout, model.frameSize, point);
 		const moved = point.x !== item.x || point.y !== item.y;
-		if (label.showLeaderLines !== false && (item.outside || moved)) {
+		if (label.showLeaderLines !== false && !item.clipped && (item.outside || moved)) {
 			const mid = (mark.start + mark.end) / 2;
 			const x1 = mark.cx + mark.outer * Math.sin(mid);
 			const y1 = mark.cy - mark.outer * Math.cos(mid);

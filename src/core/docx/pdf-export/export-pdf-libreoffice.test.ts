@@ -49,20 +49,26 @@ describe('Word PDF export with LibreOffice regression fixtures', () => {
 		expect(linesOf(await pdf.page(0)).map((line) => line.text)).toContain('Chart Title');
 	});
 
-	it('keeps a long outside pie label inside its PDF frame (outside_long_data_label)', async () => {
+	it('wraps and ellipsizes outside pie labels like Word (outside_long_data_label)', async () => {
 		const { pdf } = await exportFixture('outside_long_data_label');
-		const { spans, paths } = await pdf.page(0);
-		const text = compact(spans.map((span) => span.text).join(''));
-		expect(text).toContain('reallyreallylongdatalabel1madeevenlonger');
-		expect(text).toContain('datalabel2');
+		const page = await pdf.page(0);
+		const lines = linesOf(page)
+			.map(({ text }) => text.trim())
+			.filter(Boolean);
+		expect(lines).toEqual([
+			'really',
+			'really',
+			'long',
+			'data',
+			'label 1',
+			'made',
+			'even …',
+			'data',
+			'label 2',
+		]);
+		const { paths } = page;
 		const pie = paths?.filter(({ fill }) => fill === '#4472c4' || fill === '#ed7d31') ?? [];
 		expect(pie).toHaveLength(2);
-		const rim = Math.max(...pie.map(({ x1 }) => x1));
-		const outside = spans.filter(({ x, width }) => x + width / 2 > rim);
-		expect(compact(outside.map(({ text }) => text).join(''))).toBe(
-			'reallyreallylongdatalabel1madeevenlonger',
-		);
-		expect(new Set(outside.map(({ y }) => Math.round(y))).size).toBeGreaterThan(1);
 	});
 
 	it('keeps the authored chart axis title as selectable text in PDF (tdf134676)', async () => {

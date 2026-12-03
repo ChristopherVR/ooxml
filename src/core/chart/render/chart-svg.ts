@@ -106,7 +106,8 @@ export function renderChartSvg(
 			out.push(chartContourSvg(model, area));
 		else if (model.type === 'regionMap')
 			out.push(regionMapSvg(model, area, options.mapApproximationLabel));
-		else if (model.type === 'pie' || model.type === 'doughnut') out.push(pieSvg(model, area));
+		else if (model.type === 'pie' || model.type === 'doughnut')
+			out.push(pieSvg(model, area, options));
 		else if (model.type === 'funnel') out.push(funnelSvg(model, area));
 		else if (model.type === 'radar') out.push(radarSvg(model, area));
 		else if (model.type === 'treemap') out.push(treemapSvg(model, area));

@@ -7,6 +7,9 @@ import type {
 	ChartDataLabel,
 } from '../model-series';
 import { resolveDataLabelFlags } from '../data-label-text';
+import { parseChartFragment } from '../xml-fragment';
+import { first, NS } from '../../xml/index';
+import { parseDrawingBodyProperties } from '../../drawingml/read-text-body';
 import type { ChartSummaryDataLabels, ChartSummaryLabelLevel } from './summary';
 
 function level(
@@ -18,6 +21,16 @@ function level(
 ): ChartSummaryLabelLevel {
 	const out: ChartSummaryLabelLevel = {};
 	if (options.layout) out.layout = options.layout;
+	const body = options.txPr;
+	const properties = body?.sourceXml
+		? parseDrawingBodyProperties(first(parseChartFragment('txPr', body.sourceXml), 'bodyPr', NS.a))
+		: undefined;
+	if (properties?.wrap || properties?.verticalOverflow || body?.insetsEmu)
+		out.textBox = {
+			...(properties?.wrap && { wrap: properties.wrap }),
+			...(properties?.verticalOverflow && { verticalOverflow: properties.verticalOverflow }),
+			...(body?.insetsEmu && { insetsEmu: body.insetsEmu }),
+		};
 	if (options.showLeaderLines !== undefined) out.showLeaderLines = options.showLeaderLines;
 	if (options.leaderLines?.spPr?.line) out.leaderLine = options.leaderLines.spPr.line;
 	if (options.deleted !== undefined) out.deleted = options.deleted;

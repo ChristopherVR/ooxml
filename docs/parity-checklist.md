@@ -654,6 +654,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `76bd5e603` and `da732dfb9` now match Word's three pages (`layout/floats.test.ts`).
 - [x] **P2** Draw automatic titles for multi-series classic charts and keep long outside pie
       labels inside the chart frame (`Chart_BorderLine_Style`, `outside_long_data_label`).
+- [x] **P2** Wrap outside pie labels with the document font and honor the authored vertical
+      overflow settings. `outside_long_data_label` matches Word's PDF text lines.
+- [ ] **P2** Match the pie plot geometry, border and label positions in `outside_long_data_label`.
 - [x] **P2** Keep modern continuous sections with the same bottom margin on the physical
       page that owns their footnote area. The LibreOffice `tdf139336` corpus case keeps all
       ten notes and paginates on one page, as Word does (#492).
