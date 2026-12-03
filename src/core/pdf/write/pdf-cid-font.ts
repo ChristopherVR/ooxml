@@ -13,6 +13,7 @@ export interface PdfCidFont {
 	width(text: string): number;
 	/** Advance in the PDF width table's units when the exporter supplies a rounding rule. */
 	readonly pdfWidth?: (text: string) => number;
+	pdfGlyphWidth?(glyph: number): number;
 	/** The pair adjustment between two characters in em units (negative pulls them together). */
 	kern?(left: string, right: string): number;
 	/** `text` as the hex digits of 2-byte CIDs (no angle brackets); marks the glyphs as used. */

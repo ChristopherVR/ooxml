@@ -8,11 +8,12 @@ import {
 	type LayoutFragment,
 	type LayoutLine,
 } from '../layout/index';
-import type { PdfCidFont } from '../../pdf/write/pdf-cid-font';
-import type { PdfFontSet } from '../../pdf/write/pdf-embedded-font';
+import type { PdfEmbeddedFont, PdfFontSet } from '../../pdf/write/pdf-embedded-font';
 import type { PdfTextSpacing } from '../../pdf/write/pdf-vector';
 import { encodeWinAnsi } from '../../pdf/write/pdf-fonts';
 import { isSymbolEncodedFont } from '../../text/index';
+import type { FontGlyphCluster } from '../../text/truetype/ligature-substitution';
+import { usesStandardLigatures } from '../ligatures';
 import { roundWordPdfAdvance, wordPdfPx, wordPdfTextOriginPx } from './pdf-units';
 
 /** 1/600 inch device rows per CSS pixel. */
@@ -173,7 +174,15 @@ function resolveEligibleFont(
 	fragment: LayoutFragment,
 	text: string,
 	fonts: PdfFontSet,
-): { font: PdfCidFont; sizePx: number; kern?: number[] } | undefined {
+):
+	| {
+			font: PdfEmbeddedFont;
+			sizePx: number;
+			kern: number[] | undefined;
+			shaped: readonly FontGlyphCluster[] | undefined;
+			widths: number[] | undefined;
+	  }
+	| undefined {
 	if (
 		fragment.contentControlTag ||
 		fragment.object ||
@@ -195,17 +204,24 @@ function resolveEligibleFont(
 	const sizePx = (sizePt * 96) / 72;
 	const chars = [...text];
 	const length = chars.length;
-	const kern =
-		kerningMode(fragment.kerningThresholdPt, fragment.fontSizePt) === 'normal' && font.kern
-			? chars.slice(1).map((next, i) => font.kern!(chars[i]!, next))
-			: undefined;
 	const spacing = fragment.characterSpacingPx ?? 0;
 	const baseSpacing = baseCharacterSpacing(fragment, length);
 	if (Math.abs(baseSpacing) > 1e-6) return undefined;
-	const natural = (font.width(text) + (kern?.reduce((sum, pair) => sum + pair, 0) ?? 0)) * sizePx;
+	const shaped = usesStandardLigatures(fragment.ligatures)
+		? font.standardLigatures(text)
+		: undefined;
+	const widths = shaped?.map(({ glyph }) => font.font.advance(glyph) / font.font.unitsPerEm);
+	const kerning = kerningMode(fragment.kerningThresholdPt, fragment.fontSizePt) === 'normal';
+	const kern = !kerning
+		? undefined
+		: shaped
+			? shaped.slice(1).map(({ glyph }, i) => font.kernGlyphs(shaped[i]!.glyph, glyph))
+			: chars.slice(1).map((next, i) => font.kern(chars[i]!, next));
+	const advance = widths?.reduce((sum, width) => sum + width, 0) ?? font.width(text);
+	const natural = (advance + (kern?.reduce((sum, pair) => sum + pair, 0) ?? 0)) * sizePx;
 	const target = fragment.widthPx - (fragment.kernAfterPx ?? 0) - spacing * length;
 	if (!(natural > 0) || Math.abs(target / natural - 1) > 1e-3) return undefined;
-	return { font, sizePx, ...(kern ? { kern } : {}) };
+	return { font, sizePx, kern, shaped, widths };
 }
 
 function planLine(
@@ -219,7 +235,7 @@ function planLine(
 	for (const fragment of fragments)
 		if (fragment.text.trim())
 			textPieces.set(fragment.runIndex, (textPieces.get(fragment.runIndex) ?? 0) + 1);
-	let runFont: PdfCidFont | undefined;
+	let runFont: PdfEmbeddedFont | undefined;
 	let runSizePx = 0;
 	let runStartXPx = 0;
 	let runEndLayoutXPx = 0;
@@ -295,7 +311,7 @@ function planLine(
 			flush();
 			continue;
 		}
-		const { font, sizePx, kern } = resolved;
+		const { font, sizePx, kern, shaped, widths } = resolved;
 		if (
 			runFont !== font ||
 			Math.abs(runSizePx - sizePx) > 1e-6 ||
@@ -309,23 +325,28 @@ function planLine(
 		}
 		const ppem = row(sizePx * ROWS_PER_PX);
 		const chars = [...text];
+		const count = shaped?.length ?? chars.length;
 		const startGlyph = runNominal.length;
 		const tagCut = fragment.tagCut;
-		for (let ci = 0; ci < chars.length; ci++) {
-			const w = font.width(chars[ci]!);
-			const pair =
-				ci === chars.length - 1 ? (fragment.kernAfterPx ?? 0) / sizePx : (kern?.[ci] ?? 0);
+		for (let ci = 0; ci < count; ci++) {
+			const cluster = shaped?.[ci];
+			const w = widths?.[ci] ?? font.width(chars[ci]!);
+			const pair = ci === count - 1 ? (fragment.kernAfterPx ?? 0) / sizePx : (kern?.[ci] ?? 0);
 			runNominal.push((w + pair) * sizePx * ROWS_PER_PX);
 			runBase.push(roundWordPdfAdvance((w + pair) * ppem));
-			runCut.push(tagCut ? tagCut.level + (ci >= chars.length - tagCut.tail ? 1 : 0) : 0);
-			runWidthEm.push(font.pdfWidth?.(chars[ci]!) ?? Math.round(w * 1000));
+			runCut.push(tagCut ? tagCut.level + (ci >= count - tagCut.tail ? 1 : 0) : 0);
+			runWidthEm.push(
+				cluster
+					? font.pdfGlyphWidth(cluster.glyph)
+					: (font.pdfWidth?.(chars[ci]!) ?? Math.round(w * 1000)),
+			);
 		}
 		if (whitespace) {
 			// An additional preserved space stays in the device run between two words.
 			runEndLayoutXPx = fragment.xPx + fragment.widthPx;
 			continue;
 		}
-		let glyphCount = chars.length;
+		let glyphCount = count;
 		let endLayoutX = fragment.xPx + fragment.widthPx;
 		const next = fragments[index + 1];
 		const spaced = !!next?.text && !next.object && !next.text.trim() && !/\s$/.test(text);
@@ -398,7 +419,8 @@ export function applyWordPlacement(
 ): number {
 	if (!line || Math.abs((options.scale ?? 100) - 100) >= 0.1) return x;
 	const placed = wordFragmentPlacement(line, fragment, x, fonts);
-	if (!placed || placed.adjustments.length !== [...shown].length) return x;
+	if (!placed || placed.adjustments.length !== (options.glyphs?.length ?? [...shown].length))
+		return x;
 	options.character = placed.characterSpacingPx;
 	options.scale = 100;
 	options.adjustments = placed.adjustments;

@@ -7,8 +7,12 @@ import { createFakeMeasurer } from '../layout/index';
 import { expectParagraph } from '../test-support/access';
 import { describe, expect, it } from 'vitest';
 import { parseTrueType } from '../../text/truetype/parse';
-import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
+import {
+	syntheticLigatureTrueType,
+	syntheticTrueType,
+} from '../../text/truetype/test-support/synthetic-truetype';
 import { openPdf } from '../../pdf/index';
+import { WORD_2010_NS } from '../ligatures';
 import { exportDocxPdf } from './export-pdf';
 import { pdfLines } from './__fixtures__/word-reference/pdf-lines';
 
@@ -88,6 +92,25 @@ describe('exportDocxPdf', () => {
 		expect(objects).toHaveLength(2);
 		expect(objects.every((object) => object.includes(' TJ'))).toBe(true);
 		expect(content).toMatch(/\bET\s+0 0 0 rg\s+BT\b/);
+	});
+
+	it('fits enabled standard ligatures and preserves their text in the exported PDF', async () => {
+		const text = (value: string) =>
+			paragraph(
+				'AB AB',
+				`<w:sz w:val="24"/><w14:ligatures xmlns:w14="${WORD_2010_NS}" w14:val="${value}"/>`,
+			);
+		const { model } = await docx(text('standardContextual') + text('none'));
+		const narrow = {
+			...model,
+			sections: model.sections!.map((section) => ({ ...section, pageWidthTwips: twips(3320) })),
+		};
+		const fonts = [{ family: 'Calibri', data: syntheticLigatureTrueType() }];
+		const { bytes } = await exportDocxPdf(narrow, { fonts });
+		expect(await pdfLines(bytes)).toEqual([['ABAB', 'AB', 'AB']]);
+		const { spans } = await (await openPdf(bytes)).page(0);
+		expect(spans.map(({ text }) => text).join('')).toBe('AB ABABAB');
+		expect(inspect(bytes).content).toMatch(/<[\da-f]{4}> <00410042>/i);
 	});
 
 	it('writes the measured Word PDF width for a glyph just under a half unit', async () => {

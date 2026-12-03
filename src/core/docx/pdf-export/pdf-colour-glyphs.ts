@@ -35,17 +35,28 @@ export function drawColourText(
 	color: string | undefined,
 ): boolean {
 	const of = layers(font);
-	const chars = [...text];
+	const chars = spacing.glyphs?.map((cluster) => cluster.text) ?? [...text];
+	const glyphOf = (char: string, index: number) =>
+		spacing.glyphs?.[index]?.glyph ?? font.glyphOf(char.codePointAt(0)!);
 	const ink = cssRgba(color) ?? cssRgba('#000000');
-	if (!of || !ink || !chars.some((char) => of(font.glyphOf(char.codePointAt(0)!)))) return false;
+	if (!of || !ink || !chars.some((char, index) => of(glyphOf(char, index)))) return false;
 	const fill = [ink.r, ink.g, ink.b] as const;
 	const scale = (spacing.scale ?? 100) / 100;
-	const advance = (char: string, index: number) =>
-		(font.width(char) * sizePx +
-			(spacing.character ?? 0) +
-			(char === ' ' ? (spacing.word ?? 0) : 0) +
-			((spacing.kerning?.[index] ?? 0) * sizePx) / 1000) *
-		scale;
+	const advance = (char: string, index: number) => {
+		const cluster = spacing.glyphs?.[index];
+		if (cluster && spacing.adjustments) {
+			const width = font.pdfGlyphWidth(cluster.glyph) - (spacing.adjustments[index] ?? 0);
+			return ((width * (spacing.drawSize ?? sizePx)) / 1000 + (spacing.character ?? 0)) * scale;
+		}
+		const em = cluster ? font.font.advance(cluster.glyph) / font.font.unitsPerEm : font.width(char);
+		return (
+			(em * sizePx +
+				(spacing.character ?? 0) +
+				(char === ' ' ? (spacing.word ?? 0) : 0) +
+				((spacing.kerning?.[index] ?? 0) * sizePx) / 1000) *
+			scale
+		);
+	};
 	let start = 0;
 	let segment = x;
 	let cursor = x;
@@ -53,11 +64,15 @@ export function drawColourText(
 		if (end > start)
 			page.embeddedText(font, sizePx, segment, y, chars.slice(start, end).join(''), {
 				...spacing,
+				...(spacing.glyphs ? { glyphs: spacing.glyphs.slice(start, end) } : {}),
+				...(spacing.glyphs && spacing.adjustments
+					? { adjustments: spacing.adjustments.slice(start, end) }
+					: {}),
 				...(spacing.kerning ? { kerning: spacing.kerning.slice(start, end) } : {}),
 			});
 	};
 	chars.forEach((char, index) => {
-		const parts = of(font.glyphOf(char.codePointAt(0)!));
+		const parts = of(glyphOf(char, index));
 		if (parts) {
 			flush(index);
 			parts.forEach((layer, order) => {

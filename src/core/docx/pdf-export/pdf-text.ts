@@ -17,8 +17,7 @@ import {
 	type LayoutLine,
 	type TextMeasurer,
 } from '../layout/index';
-import type { PdfFontSet } from '../../pdf/write/pdf-embedded-font';
-import type { PdfCidFont } from '../../pdf/write/pdf-cid-font';
+import type { PdfEmbeddedFont, PdfFontSet } from '../../pdf/write/pdf-embedded-font';
 import {
 	PDF_SYMBOL_FONT,
 	encodeWinAnsi,
@@ -26,6 +25,8 @@ import {
 	pdfTextWidth,
 } from '../../pdf/write/pdf-fonts';
 import { isSymbolEncodedFont, visualBidiText } from '../../text/index';
+import type { FontGlyphCluster } from '../../text/truetype/ligature-substitution';
+import { usesStandardLigatures } from '../ligatures';
 
 /** The symbol-font conversions the text writer uses, loaded with the PDF export's glyph tables. */
 export type DocxPdfSymbolTables = Pick<
@@ -68,13 +69,18 @@ export function fillWith(
 	return true;
 }
 
-/** Pair kerning after each character of `text` in 1/1000 em (the last has none), if the font has any. */
-function pairAdjustments(font: PdfCidFont, text: string): number[] | undefined {
-	if (!font.kern) return undefined;
+/** Pair kerning after each glyph of `text` in 1/1000 em (the last has none). */
+function pairAdjustments(
+	font: PdfEmbeddedFont,
+	text: string,
+	shaped?: readonly FontGlyphCluster[],
+): number[] {
+	if (shaped)
+		return shaped.slice(1).map(({ glyph }, i) => font.kernGlyphs(shaped[i]!.glyph, glyph) * 1000);
 	const chars = [...text];
 	return chars.map((char, index) => {
 		const next = chars[index + 1];
-		return next === undefined ? 0 : font.kern!(char, next) * 1000;
+		return next === undefined ? 0 : font.kern(char, next) * 1000;
 	});
 }
 
@@ -446,10 +452,18 @@ export class DocxPdfText {
 			if (embedded.family.toLowerCase() === family.toLowerCase())
 				this.report.embedded(embedded.family);
 			else this.report.substituted(family, embedded.family);
+			const shaped = usesStandardLigatures(fragment.ligatures)
+				? embedded.standardLigatures(text)
+				: undefined;
 			// Nominal pair adjustments also supply the fallback when the Word grid cannot be used.
-			const kerning = font.kerning === 'normal' ? pairAdjustments(embedded, text) : undefined;
+			const kerning =
+				font.kerning === 'normal' ? pairAdjustments(embedded, text, shaped) : undefined;
 			const kerned = kerning ? kerning.reduce((sum, value) => sum + value, 0) / 1000 : 0;
-			const scale = fit((embedded.width(text) + kerned) * sizePx);
+			const advance = shaped
+				? shaped.reduce((sum, { glyph }) => sum + embedded.font.advance(glyph), 0) /
+					embedded.font.unitsPerEm
+				: embedded.width(text);
+			const scale = fit((advance + kerned) * sizePx);
 			// The family has no bold face: thicken the regular one, as Word does.
 			const embolden = this.emboldenMissingBold && bold && !embedded.bold;
 			if (embolden) {
@@ -469,6 +483,8 @@ export class DocxPdfText {
 				...(space ? { word: wordSpacing(scale, embedded.width(' ') * sizePx) } : {}),
 			};
 			const shown = space ? `${text} ` : text;
+			if (shaped)
+				options.glyphs = space ? [...shaped, { glyph: embedded.glyphOf(32), text: ' ' }] : shaped;
 			if (wordPlacement) {
 				options.character = wordPlacement.characterSpacingPx;
 				options.scale = 100;

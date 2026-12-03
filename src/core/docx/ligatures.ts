@@ -21,6 +21,9 @@ export const LIGATURE_VALUES = [
 export type Ligatures = (typeof LIGATURE_VALUES)[number];
 export const isLigatures = (value: unknown): value is Ligatures =>
 	typeof value === 'string' && (LIGATURE_VALUES as readonly string[]).includes(value);
+
+export const usesStandardLigatures = (value: Ligatures | undefined): boolean =>
+	value === 'all' || value?.startsWith('standard') === true;
 export const WORD_2010_NS = 'http://schemas.microsoft.com/office/word/2010/wordml';
 const MC = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
 const XMLNS = 'http://www.w3.org/2000/xmlns/';

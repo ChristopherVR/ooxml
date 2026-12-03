@@ -1427,6 +1427,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Word PDF export counts end tags when a closing control has end properties that change
       inherited formatting. A single text piece with uniform device advance corrections uses PDF
       character spacing for those corrections (#476, #477).
+- [x] **P2** Word PDF export measures and draws explicitly enabled standard Latin ligatures from
+      supplied fonts. The PDF maps each ligature back to its source text.
 - [x] **P2** Print Layout keeps small-cap pieces on the baseline, uses registered bold faces with
       synthetic italic when needed, and shows tracked text and change bars in All Markup.
       No Markup joins deleted paragraph marks and lays out the surviving numbering.

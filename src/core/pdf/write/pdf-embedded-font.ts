@@ -13,7 +13,7 @@ import {
 	type TrueTypeSubset,
 } from '../../text/index';
 import type { PairKerning } from '../../text/truetype/kerning';
-import { latinLigatureSubstitution } from '../../text/truetype/ligature-substitution';
+import { standardLatinLigatureClusters } from '../../text/truetype/ligature-substitution';
 import { toUnicodeCMap, type PdfCidFont, type PdfFontParts } from './pdf-cid-font';
 import { PdfTextLayerFont } from './pdf-text-layer-font';
 
@@ -124,28 +124,24 @@ export class PdfEmbeddedFont implements PdfCidFont {
 		return total;
 	}
 	#pairs: PairKerning | undefined | null = null;
-	#ligatures: ReturnType<typeof latinLigatureSubstitution> | null = null;
 	standardLigatures(text: string) {
-		if (!/\p{Script=Latin}/u.test(text)) return undefined;
-		if (this.#ligatures === null) this.#ligatures = latinLigatureSubstitution(this.font);
-		if (!this.#ligatures) return undefined;
-		const input = Array.from(text, (character) => ({
-			glyph: this.#glyph(character),
-			text: character,
-		}));
-		const output = this.#ligatures(input);
-		return output === input ? undefined : output;
+		return standardLatinLigatureClusters(this.font, text);
 	}
 	/**
 	 * The pair adjustment between two characters in em units (negative pulls them together); zero
 	 * without the `pairKerning` reader.
 	 */
 	kern(left: string, right: string): number {
+		return this.kernGlyphs(this.#glyph(left), this.#glyph(right));
+	}
+	kernGlyphs(first: number, second: number): number {
 		if (this.#pairs === null) this.#pairs = this.pairKerning?.(this.font);
-		const first = this.#glyph(left);
-		const second = this.#glyph(right);
 		if (!this.#pairs || !first || !second) return 0;
 		return this.#pairs(first, second) / this.font.unitsPerEm;
+	}
+	pdfGlyphWidth(glyph: number): number {
+		const width = this.roundWidths ?? (this.truncateWidths ? Math.floor : Math.round);
+		return width(this.font.advance(glyph) * (1000 / this.font.unitsPerEm));
 	}
 	#glyph(char: string): number {
 		const code = char.codePointAt(0)!;
@@ -194,8 +190,7 @@ export class PdfEmbeddedFont implements PdfCidFont {
 	build(): PdfFontParts {
 		const subset: TrueTypeSubset = subsetTrueType(this.font, this.#used);
 		const scale = 1000 / this.font.unitsPerEm;
-		const width = this.roundWidths ?? (this.truncateWidths ? Math.floor : Math.round);
-		const widths = subset.glyphs.map((glyph) => width(this.font.advance(glyph) * scale));
+		const widths = subset.glyphs.map((glyph) => this.pdfGlyphWidth(glyph));
 		const units = (value: number) => Math.round(value * scale);
 		const [x0, y0, x1, y1] = this.font.bbox;
 		const ascent = units(this.font.ascent);

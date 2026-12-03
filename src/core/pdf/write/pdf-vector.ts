@@ -456,7 +456,14 @@ export class PdfVectorPage {
 			adjustments || drawSize === size
 				? undefined
 				: sizeCorrections(
-						chars.map((char) => font.pdfWidth?.(char) ?? Math.round(font.width(char) * 1000)),
+						chars.map((char, index) => {
+							const cluster = spacing.glyphs?.[index];
+							return (
+								(cluster && font.pdfGlyphWidth?.(cluster.glyph)) ??
+								font.pdfWidth?.(char) ??
+								Math.round(font.width(char) * 1000)
+							);
+						}),
 						size,
 						drawSize,
 					);

@@ -123,3 +123,23 @@ export function latinLigatureSubstitution(font: TrueTypeFont) {
 		return glyphs;
 	};
 }
+
+const standardSubstitutions = new WeakMap<
+	TrueTypeFont,
+	ReturnType<typeof latinLigatureSubstitution>
+>();
+
+/** Returns glyphs with their source text when a standard Latin ligature forms. */
+export function standardLatinLigatureClusters(font: TrueTypeFont, text: string) {
+	if (!/\p{Script=Latin}/u.test(text)) return undefined;
+	if (!standardSubstitutions.has(font))
+		standardSubstitutions.set(font, latinLigatureSubstitution(font));
+	const substitute = standardSubstitutions.get(font);
+	if (!substitute) return undefined;
+	const input = Array.from(text, (character) => {
+		const code = character.codePointAt(0)!;
+		return { glyph: font.glyphFor(code === 0xa0 || code < 32 ? 32 : code), text: character };
+	});
+	const output = substitute(input);
+	return output === input ? undefined : output;
+}

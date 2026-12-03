@@ -2,6 +2,9 @@
  * Test fixture: a minimal TrueType font (glyphs for space, `A` and `B`), so PDF tests can check
  * font embedding without a system font. Built the same way as the core TrueType tests' font.
  */
+import { parseTrueType } from '../parse';
+import { writeSfnt } from '../sfnt-write';
+
 const be16 = (v: number) => [(v >> 8) & 255, v & 255];
 const be32 = (v: number) => [(v >>> 24) & 255, (v >> 16) & 255, (v >> 8) & 255, v & 255];
 
@@ -97,4 +100,26 @@ export function syntheticTrueType(
 		offset += padded.length;
 	}
 	return Uint8Array.from([...header, ...directory, ...body]);
+}
+
+/** The same fixture with a standard Latin ligature mapping AB to B's outline. */
+export function syntheticLigatureTrueType(): Uint8Array {
+	const source = parseTrueType(syntheticTrueType())!;
+	const tables = Array.from(
+		source.tables,
+		([tag, { offset, length }]) => [tag, source.data.subarray(offset, offset + length)] as const,
+	);
+	const gsub = Uint8Array.from([
+		...[1, 0, 10, 30, 44].flatMap(be16), // Header.
+		...be16(1),
+		...be32(0x6c61746e),
+		...[8, 4, 0, 0, 0xffff, 1, 0].flatMap(be16), // Latin script.
+		...be16(1),
+		...be32(0x6c696761),
+		...[8, 0, 1, 0].flatMap(be16), // Standard ligatures.
+		...[1, 4, 4, 0, 1, 8].flatMap(be16), // Ligature substitution lookup.
+		...[1, 8, 1, 14, 1, 1, 1, 1, 4, 2, 2, 2].flatMap(be16),
+	]);
+	tables.push(['GSUB', gsub]);
+	return writeSfnt(tables.sort());
 }
