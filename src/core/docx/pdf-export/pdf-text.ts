@@ -435,18 +435,18 @@ export class DocxPdfText {
 				...(space ? { word: wordSpacing(scale, embedded.width(' ') * sizePx) } : {}),
 			};
 			const shown = space ? `${text} ` : text;
-			x =
-				this.leaders?.applyWordPlacement(
-					this.#line,
-					fragment,
-					x,
-					shown,
-					options,
-					this.fonts,
-					this.paragraphXPx,
-					page.width / 0.75,
-					this.pageHeightPx,
-				) ?? x;
+			const placement = this.leaders?.applyWordPlacement(
+				this.#line,
+				fragment,
+				x,
+				shown,
+				options,
+				this.fonts,
+				this.paragraphXPx,
+				page.width / 0.75,
+				this.pageHeightPx,
+			);
+			x = placement?.xPx ?? x;
 			if (fragment.textScene3d && this.rasterizeTextScenes && text.trim()) {
 				if (
 					paintFlatTextScene(page, fragment.textScene3d, {
@@ -480,8 +480,23 @@ export class DocxPdfText {
 			// A colour glyph (COLR/CPAL) is drawn as its coloured layers, never as the base outline.
 			if (
 				!this.colour?.drawColourText(page, embedded, sizePx, x, y, shown, options, fragment.color)
-			)
-				page.embeddedText(embedded, sizePx, x, y, shown, options);
+			) {
+				if (placement?.matrixRestarts) {
+					const chars = [...shown];
+					const matrices = [
+						{ offset: 0, xPx: x, characterSpacingPx: placement.characterSpacingPx },
+						...placement.matrixRestarts,
+					];
+					for (const [index, { offset, xPx, characterSpacingPx }] of matrices.entries()) {
+						const end = matrices[index + 1]?.offset ?? chars.length;
+						page.embeddedText(embedded, sizePx, xPx, y, chars.slice(offset, end).join(''), {
+							...options,
+							character: characterSpacingPx,
+							adjustments: placement.adjustments.slice(offset, end),
+						});
+					}
+				} else page.embeddedText(embedded, sizePx, x, y, shown, options);
+			}
 			if (embolden) page.restore();
 			return;
 		}

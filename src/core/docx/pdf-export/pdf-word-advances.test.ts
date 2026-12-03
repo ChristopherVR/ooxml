@@ -227,6 +227,50 @@ it('starts a standalone dash on the Word printer grid', () => {
 	expect((placed?.xPx ?? 0) * 0.75).toBeCloseTo(86.304, 4);
 });
 
+it('restarts the PDF matrix within a word at an authored hyphen', () => {
+	const data = readFileSync(
+		new URL('./__fixtures__/fonts/FixtureMetricSans-Regular.subset.ttf', import.meta.url),
+	);
+	const fontFamily = 'Carlito';
+	const fonts = new PdfFontSet([{ data, family: fontFamily }]);
+	const face = fonts.pick(fontFamily, false, false, 'first-second')!;
+	const fontSizePt = 11;
+	const width = (text: string) => (face.width(text) * fontSizePt) / 0.75;
+	const first = {
+		text: 'first-',
+		xPx: 0,
+		widthPx: width('first-'),
+		runIndex: 0,
+		fontFamily,
+		fontSizePt,
+	};
+	const second = { ...first, text: 'second', xPx: first.widthPx, widthPx: width('second') };
+	const line: LayoutLine = {
+		yPx: 0,
+		heightPx: 16,
+		fragments: [first, second],
+		sourceStart: 0,
+		sourceEnd: 12,
+	};
+	const place = (target: LayoutLine, fragment: typeof first) =>
+		wordFragmentPlacement(
+			target,
+			fragment,
+			96 + fragment.xPx,
+			fonts,
+			96,
+			595.32 / 0.75,
+			841.92 / 0.75,
+		);
+	const restart = place(line, first)?.matrixRestarts?.[0];
+	expect(restart?.offset).toBe(5);
+	// Native Word's Calibri control places the hyphen and the second half on new matrices.
+	expect((restart?.xPx ?? 0) * 0.75).toBeCloseTo(89.784, 4);
+	expect((place(line, second)?.xPx ?? 0) * 0.75).toBeCloseTo(93.144, 4);
+	const wrapped: LayoutLine = { ...line, fragments: [first], sourceEnd: 5, autoHyphenated: true };
+	expect(place(wrapped, first)?.matrixRestarts).toBeUndefined();
+});
+
 it('starts Word PDF matrices on the device grid across editing-session boundaries', () => {
 	const data = readFileSync(
 		new URL('./__fixtures__/fonts/LiberationSerif-Regular.subset.ttf', import.meta.url),

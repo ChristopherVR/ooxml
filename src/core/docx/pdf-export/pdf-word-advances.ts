@@ -32,6 +32,7 @@ const TC_TOLERANCE_ROWS = 0.085;
 /** Native equal-width runs retain their base spacing when nominal advances stay near a device row. */
 const TC_BASE_DRIFT_ROWS = 1 / 6;
 const DEFAULT_FAMILY = 'Calibri';
+const DASH = /^[-\u2013\u2014]$/;
 
 const row = (value: number) => Math.floor(value + 0.5 + 1e-9);
 const cleanText = (text: string) => text.replace(/[\t\n\r]/g, ' ').replaceAll('\uFE0F', '');
@@ -141,6 +142,7 @@ export interface WordFragmentPlacement {
 	xPx: number;
 	adjustments: number[];
 	characterSpacingPx: number;
+	matrixRestarts?: { offset: number; xPx: number; characterSpacingPx: number }[];
 	backgroundColumns?: { start: number; end: number };
 }
 
@@ -149,6 +151,7 @@ interface PendingWord {
 	startGlyph: number;
 	glyphCount: number;
 	allowUniformSpacing: boolean;
+	inlineMatrixStarts?: number[];
 	background?: true;
 }
 
@@ -274,9 +277,8 @@ function planLine(
 	let groupStartsWithSpace = false;
 	let previousDash = false;
 
-	const recordGroup = (fragment: LayoutFragment, space = false) => {
-		// Word restarts the PDF matrix on both sides of a standalone dash sequence.
-		const dash = !space && !fragment.nonBreakingHyphen && /^[-\u2013\u2014]+$/.test(fragment.text);
+	const recordGroup = (fragment: LayoutFragment, dash: boolean, space = false) => {
+		// Word restarts the PDF matrix on both sides of a dash sequence.
 		if (
 			!groupStarts.length ||
 			previousDash !== dash ||
@@ -348,6 +350,15 @@ function planLine(
 				xPx: startX,
 				adjustments: slice,
 				characterSpacingPx: split?.spacing[word.startGlyph] ?? baseSpacing ?? spacing ?? 0,
+				...(split && word.inlineMatrixStarts
+					? {
+							matrixRestarts: word.inlineMatrixStarts.map((start) => ({
+								offset: start - word.startGlyph,
+								xPx: split.positions[start]!,
+								characterSpacingPx: split.spacing[start]!,
+							})),
+						}
+					: {}),
 				...(word.background && startColumn !== undefined && deviceColumn !== undefined
 					? { backgroundColumns: { start: startColumn, end: deviceColumn } }
 					: {}),
@@ -388,16 +399,30 @@ function planLine(
 		}
 		const ppem = row(sizePx * ROWS_PER_PX);
 		const startGlyph = runNominal.length;
-		recordGroup(fragment);
+		let inlineMatrixStarts: number[] | undefined;
 		const tagCut = fragment.tagCut;
+		const standaloneDash = /^[-\u2013\u2014]+$/.test(text);
+		const lastOnLine = index === fragments.length - 1;
 		for (let ci = 0; ci < chars.length; ci++) {
-			const w = font.width(chars[ci]!);
+			const char = chars[ci]!;
+			const insertedHyphen = line.autoHyphenated && lastOnLine && ci === chars.length - 1;
+			// Number ranges still need their native advance rule at dash boundaries.
+			const dash =
+				DASH.test(char) &&
+				!fragment.nonBreakingHyphen &&
+				!insertedHyphen &&
+				(standaloneDash || !/\p{Nd}/u.test(chars[ci - 1] ?? ''));
+			if (ci === 0 || dash !== previousDash) {
+				if (ci) (inlineMatrixStarts ??= []).push(runNominal.length);
+				recordGroup(fragment, dash);
+			}
+			const w = font.width(char);
 			const kern =
 				ci === chars.length - 1 ? (fragment.kernAfterPx ?? 0) / sizePx : (kerns?.[ci] ?? 0);
 			runNominal.push((w + kern) * sizePx * ROWS_PER_PX);
 			runBase.push(Math.round(w * ppem) + Math.round(kern * ppem));
 			runCut.push(tagCut ? tagCut.level + (ci >= chars.length - tagCut.tail ? 1 : 0) : 0);
-			runWidthEm.push(font.pdfWidth?.(chars[ci]!) ?? Math.round(w * 1000));
+			runWidthEm.push(font.pdfWidth?.(char) ?? Math.round(w * 1000));
 		}
 		let glyphCount = chars.length;
 		let endLayoutX = fragment.xPx + fragment.widthPx;
@@ -406,7 +431,7 @@ function planLine(
 		if (spaced && next) {
 			const gap = Math.max(0, next.xPx + next.widthPx - fragment.xPx - fragment.widthPx);
 			if (gap > 0) {
-				recordGroup(next, true);
+				recordGroup(next, false, true);
 				const spaceCut = next.tagCut ? next.tagCut.level + next.tagCut.tail : 0;
 				const spaceNominal = (gap + spaceCut * ROW_PX) * ROWS_PER_PX;
 				const spaceWidth = font.width(' ');
@@ -428,6 +453,7 @@ function planLine(
 			key: fragmentKey(fragment.xPx),
 			startGlyph,
 			glyphCount,
+			...(inlineMatrixStarts ? { inlineMatrixStarts } : {}),
 			allowUniformSpacing: !tagCut && textPieces.get(fragment.runIndex) === 1,
 			...(fragment.background && !spaced ? { background: true } : {}),
 		});
@@ -483,7 +509,7 @@ export function wordFragmentPlacement(
 	return cachedPlan?.get(fragmentKey(fragment.xPx));
 }
 
-/** Applies Word's line-grid placement to `options` when eligible and returns the drawing `xPx`. */
+/** Applies Word's line-grid spacing to `options` and returns the placement when eligible. */
 export function applyWordPlacement(
 	line: LayoutLine | undefined,
 	fragment: LayoutFragment,
@@ -494,8 +520,8 @@ export function applyWordPlacement(
 	paragraphXPx: number,
 	pageWidthPx: number,
 	pageHeightPx: number,
-): number {
-	if (!line || Math.abs((options.scale ?? 100) - 100) >= 0.1) return x;
+): WordFragmentPlacement | undefined {
+	if (!line || Math.abs((options.scale ?? 100) - 100) >= 0.1) return undefined;
 	const placed = wordFragmentPlacement(
 		line,
 		fragment,
@@ -505,11 +531,11 @@ export function applyWordPlacement(
 		pageWidthPx,
 		pageHeightPx,
 	);
-	if (!placed || placed.adjustments.length !== [...shown].length) return x;
+	if (!placed || placed.adjustments.length !== [...shown].length) return undefined;
 	options.character = placed.characterSpacingPx;
 	options.scale = 100;
 	options.adjustments = placed.adjustments;
 	delete options.kerning;
 	delete options.word;
-	return placed.xPx;
+	return placed;
 }
