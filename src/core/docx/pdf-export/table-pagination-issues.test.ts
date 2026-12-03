@@ -22,7 +22,7 @@ async function pagesOf(name: string) {
 				if (line) line.text += span.text;
 				else lines.set(key, { text: span.text, y: span.y });
 			}
-			return [...lines.values()];
+			return [...lines.values()].map(({ text, y }) => ({ text: text.trimEnd(), y }));
 		}),
 	);
 }
