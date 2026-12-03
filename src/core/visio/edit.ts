@@ -2,7 +2,10 @@ import type { ReproducibleSaveOptions } from '../opc/reproducible';
 import { DEFAULTS, fail, VisioPackageError, type VisioPackageLimits } from './package-common';
 import { operationStep, withOperationMemory } from './memory-budget';
 import { visioXml, related } from './parts';
-import { registerVisioRecalculationContext } from './edit-recalculate-context';
+import {
+	registerVisioRecalculationContext,
+	visioRecalculationContext,
+} from './edit-recalculate-context';
 import { openEditablePackage, verifyPageRewrite, writeEditedPackage } from './edit-package';
 import { DEFAULT_XML_LIMITS } from '../xml/index';
 import { prepareVisioPackageForEditWithPackage } from './package-kind';
@@ -703,7 +706,12 @@ async function runTransaction(
 			if (hasAuthoredCff) unstampCffMasters(root, cffMasters);
 			roots.set(pageId, root);
 		}
-		await registerVisioRecalculationContext(pkg, roots);
+		// Formulas too long to parse are scanned for page reads within the size of the package.
+		await registerVisioRecalculationContext(
+			pkg,
+			roots,
+			[...parts.values()].reduce((sum, bytes) => sum + bytes.length, 0),
+		);
 		for (const [pageId, root] of roots) {
 			const ids = new Set(
 				geometryCommands
@@ -1040,6 +1048,13 @@ async function runTransaction(
 	// Cells that measure text kept their caches while geometry was recalculated.
 	for (const [pageId, root] of roots)
 		for (const shapeId of takeDeferredTextSizes(root)) clock.textSizes.push({ pageId, shapeId });
+	// A recalculated cell of the page or document sheet is saved with the part that holds it.
+	const sheetParts = visioRecalculationContext(roots)?.sheetParts;
+	const sheetRoots = new Map<string, string>();
+	for (const [name, part] of Object.entries(sheetParts ?? {}))
+		if (part) sheetRoots.set(part.path, name === 'pages' ? 'Pages' : 'VisioDocument');
+	for (const name of visioRecalculationContext(roots)?.dirtySheets ?? [])
+		if (sheetParts?.[name]) dirty.set(sheetParts[name]!.path, sheetParts[name]!.root);
 	let totalBytes = [...parts.values()].reduce((sum, bytes) => sum + bytes.length, 0);
 	let nodes = 0;
 	for (const [path, root] of [...dirty]) {
@@ -1092,7 +1107,8 @@ async function runTransaction(
 				check,
 			);
 			for (const path of dirty.keys())
-				if (!path.endsWith('.rels')) await visioXml(verified.pkg, path, 'PageContents');
+				if (!path.endsWith('.rels'))
+					await visioXml(verified.pkg, path, sheetRoots.get(path) ?? 'PageContents');
 		}
 		check();
 	}

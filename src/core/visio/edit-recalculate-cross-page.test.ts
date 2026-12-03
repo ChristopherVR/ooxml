@@ -9,11 +9,14 @@ import {
 	createVisioRecalculationContext,
 	resolveVisioPage,
 	setVisioRecalculationContext,
+	visioRecalculationContext,
 } from './edit-recalculate-context';
 import { parseVisioFormula } from './formula';
 
 const user = (name: string, value: number, formula = '') =>
 	`<Row N="${name}">${cell('Value', value, formula)}</Row>`;
+const lengthUser = (name: string, value: number, formula = '') =>
+	`<Row N="${name}"><Cell N="Value" V="${value}" U="DL" F="${formula}"/></Row>`;
 const size = (width: number, height: number) =>
 	cell('PinX', 2) +
 	cell('PinY', 2) +
@@ -192,15 +195,21 @@ describe('formulas on page and document sheets', () => {
 		const roots = new Map([['0', root]]);
 		setVisioRecalculationContext(
 			roots,
-			createVisioRecalculationContext(stored(section('User', user('W', 1, 'Sheet.1!Width')))),
+			createVisioRecalculationContext(stored(section('User', lengthUser('W', 1, 'Sheet.1!Width')))),
 		);
 		return roots;
 	};
 	const edit = [{ pageId: '0', shapeId: '1', cell: 'Width' }];
-	it('reports a page sheet cell an edit reaches instead of trusting its cache', () => {
+	it('recalculates a page sheet cell an edit reaches, and what reads it', () => {
+		const roots = pageSheetRoots();
+		const context = visioRecalculationContext(roots)!;
+		cellsNamed(roots.get('0')!, 'Width')[0]!.setAttribute('V', '7');
 		const diagnostics: { code: string; message: string }[] = [];
-		recalculateVisioCells(pageSheetRoots(), edit, { diagnostics });
-		expect(messages(diagnostics).join()).toContain('User.W');
+		recalculateVisioCells(roots, edit, { diagnostics });
+		expect(diagnostics).toEqual([]);
+		expect(cellsNamed(context.pageSheets.get('0')!, 'Value')[0]!.getAttribute('V')).toBe('7');
+		expect(cellsNamed(roots.get('0')!, 'Width')[1]!.getAttribute('V')).toBe('7');
+		expect([...context.dirtySheets]).toEqual(['pages']);
 	});
 	it('refuses it when stale values are not tolerated', () => {
 		expect(() => recalculateVisioCells(pageSheetRoots(), edit, { follow: false })).toThrow(
@@ -218,12 +227,15 @@ describe('formulas on page and document sheets', () => {
 			roots,
 			createVisioRecalculationContext(
 				pagesPart,
-				documentWith(section('User', user('X', 1, 'Pages[One]!Sheet.1!Width'))),
+				documentWith(section('User', lengthUser('X', 1, 'Pages[One]!Sheet.1!Width'))),
 			),
 		);
 		const diagnostics: { code: string; message: string }[] = [];
+		cellsNamed(one, 'Width')[0]!.setAttribute('V', '4');
 		recalculateVisioCells(roots, edit, { diagnostics });
-		expect(messages(diagnostics).join()).toContain('User.X');
+		expect(diagnostics).toEqual([]);
+		expect(cellsNamed(two, 'Width')[0]!.getAttribute('V')).toBe('4');
+		expect(visioRecalculationContext(roots)!.dirtySheets.has('document')).toBe(true);
 	});
 });
 

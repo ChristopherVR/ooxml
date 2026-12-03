@@ -1,7 +1,7 @@
 import type { VisioPackage } from './package';
 import { attribute, VISIO_NS, VISIO_LEGACY_NS } from './sheet';
 import { executableCellFormula, inertDoubleClickFormula } from './cell-formula';
-import { analyzeVisioFormula } from './formula';
+import { analyzeVisioFormula, parseVisioFormula } from './formula';
 import { indexCells } from './edit-recalculate-index';
 import { fail } from './package-common';
 import { isThemeLookupFormula } from './edit-formatting-cell-admission';
@@ -109,9 +109,20 @@ export async function assertFormattingDependencies(
 			try {
 				analysis = analyzeVisioFormula(source);
 			} catch (error) {
-				if (!named) throw error;
-				if (mentions()) failure();
-				continue;
+				// ThePage!, TheDoc! and Pages[..]! need the qualified reader; what they read is judged
+				// by its names, and a page or document cell is never one the edit changes (a page-qualified
+				// shape reference is kept, whatever its page, to stay conservative).
+				try {
+					analysis = analyzeVisioFormula(parseVisioFormula(source, { qualified: true }));
+					analysis = {
+						...analysis,
+						references: analysis.references.filter((ref) => ref.sheet === undefined),
+					};
+				} catch {
+					if (!named) throw error;
+					if (mentions()) failure();
+					continue;
+				}
 			}
 			// A size taken from the shape's own text (TEXTWIDTH, TEXTHEIGHT) reads nothing hidden:
 			// on the edited shape it is measured again after the edit (edit-text-size.ts), and

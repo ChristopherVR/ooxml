@@ -28,6 +28,7 @@ export function recalculateVisioCells(
 	const reach = reachableRoots(roots, changed, context, options.check);
 	const cells = indexCells(reach.roots, {
 		scope: 'affected',
+		storedSheets: true,
 		follow: true,
 		looseFormulas: reach.loose,
 		...(context ? { context } : {}),
@@ -105,8 +106,16 @@ export function recalculateVisioCells(
 	for (const id of affected) {
 		const item = cells.get(id);
 		if (item?.node && item.formula && values.has(id)) {
-			const value = String(values.get(id)!.value);
-			if (item.node.getAttribute('V') !== value) {
+			const result = values.get(id)!.value;
+			const value = String(result);
+			if (item.stored) {
+				// The page and document sheets are saved with their own parts, not as a page.
+				const old = item.node.getAttribute('V');
+				if (old === value || (old !== null && old.trim() !== '' && Number(old) === result))
+					continue;
+				item.node.setAttribute('V', value);
+				context?.dirtySheets.add(item.stored);
+			} else if (item.node.getAttribute('V') !== value) {
 				item.node.setAttribute('V', value);
 				pages.add(item.pageId);
 			}
@@ -127,7 +136,7 @@ export function assertVisioShapesUnreferenced(
 	removed: ReadonlyMap<string, ReadonlySet<string>>,
 	options: VisioRecalculationOptions & { freeze?: boolean } = {},
 ): Element[] {
-	const cells = indexCells(roots, { scope: 'affected', ...options });
+	const cells = indexCells(roots, { scope: 'affected', storedSheets: true, ...options });
 	const frozen: Element[] = [];
 	for (const cell of cells.values()) {
 		options.check?.();
@@ -201,7 +210,7 @@ export function createVisioDependencyQuery(
 	roots: ReadonlyMap<string, Element>,
 	options: VisioRecalculationOptions = {},
 ): (source: VisioCellKey, targets: readonly VisioCellKey[]) => boolean {
-	const cells = indexCells(roots, { scope: 'affected', ...options });
+	const cells = indexCells(roots, { scope: 'affected', storedSheets: true, ...options });
 	const maxSteps = bound(options.maxSteps, 100_000);
 	let lastTargets: readonly VisioCellKey[] | undefined;
 	let lastWanted: Set<string> | undefined;

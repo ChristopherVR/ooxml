@@ -3,6 +3,7 @@ import { related, visioXml } from './parts';
 import { attribute, children } from './sheet';
 import { readPageQualifier } from './formula-page-qualifier';
 import type { VisioFormulaReference } from './formula';
+import { fail } from './package-common';
 
 /**
  * What a formula needs to read another page or the document: the page names `Pages[name]!` resolves
@@ -15,8 +16,25 @@ export interface VisioRecalculationContext {
 	pageNames: ReadonlyMap<string, string | null>;
 	/** The PageSheet of each page, as stored in the pages part (read as inputs, never rewritten). */
 	pageSheets: ReadonlyMap<string, Element>;
-	/** The DocumentSheet of the drawing (read as inputs, never rewritten). */
+	/** The DocumentSheet of the drawing. */
 	documentSheet?: Element;
+	/** Where the pages and document parts live, so a recalculated sheet cell can be saved there. */
+	sheetParts?: { pages?: SheetPart; document?: SheetPart };
+	/** The sheet parts whose cells a recalculation rewrote; the transaction saves them. */
+	dirtySheets: Set<'pages' | 'document'>;
+	/** Bounds the work spent scanning formulas too long to parse. */
+	longScan: LongFormulaScan;
+}
+
+export interface SheetPart {
+	path: string;
+	root: Element;
+}
+
+/** Total bytes of over-long formulas one transaction may scan, and what is already known of them. */
+export interface LongFormulaScan {
+	remaining: number;
+	memo: Map<string, CrossPageReads | null>;
 }
 
 /** The pseudo page the document sheet is indexed under. */
@@ -35,6 +53,12 @@ export const visioRecalculationContext = (target: object): VisioRecalculationCon
 export function createVisioRecalculationContext(
 	pages: Element,
 	document?: Element,
+	options: {
+		pagesPath?: string;
+		documentPath?: string;
+		/** Budget for scanning formulas over `MAX_FORMULA` characters, in characters. */
+		maxLongScanBytes?: number;
+	} = {},
 ): VisioRecalculationContext {
 	const pageNamesU = new Map<string, string | null>();
 	const pageNames = new Map<string, string | null>();
@@ -54,7 +78,19 @@ export function createVisioRecalculationContext(
 		if (sheet) pageSheets.set(id, sheet);
 	}
 	const documentSheet = document ? children(document, 'DocumentSheet')[0] : undefined;
-	return { pageNamesU, pageNames, pageSheets, ...(documentSheet ? { documentSheet } : {}) };
+	const sheetParts: NonNullable<VisioRecalculationContext['sheetParts']> = {};
+	if (options.pagesPath) sheetParts.pages = { path: options.pagesPath, root: pages };
+	if (document && options.documentPath)
+		sheetParts.document = { path: options.documentPath, root: document };
+	return {
+		pageNamesU,
+		pageNames,
+		pageSheets,
+		...(documentSheet ? { documentSheet } : {}),
+		sheetParts,
+		dirtySheets: new Set(),
+		longScan: { remaining: options.maxLongScanBytes ?? 64 * 1024 * 1024, memo: new Map() },
+	};
 }
 
 /** The page a `Pages[name]` qualifier names: by NameU first, as stored formulas do, then by Name. */
@@ -105,11 +141,55 @@ export interface CrossPageReads {
 }
 
 /** A longer formula cannot be parsed, so it names nothing a recalculation could follow. */
-const MAX_FORMULA = 8192;
+export const MAX_FORMULA = 8192;
 
 /** Whether a formula may name another page or the document; one too long to read may. */
 export const namesOtherSheet = (formula: string | null): boolean =>
 	!!formula && (formula.length > MAX_FORMULA || /pages\s*\[|thedoc\s*!/i.test(formula));
+
+/** The pages and document one formula names, by a linear textual scan with no parsing. */
+function scanFormula(
+	formula: string,
+	into: CrossPageReads | undefined,
+): CrossPageReads | undefined {
+	let result = into;
+	const lower = formula.toLowerCase();
+	for (let at = lower.indexOf('pages'); at >= 0; at = lower.indexOf('pages', at + 5)) {
+		const qualifier = readPageQualifier(formula, at);
+		if (qualifier)
+			(result ??= { pages: new Set(), document: false }).pages.add(qualifier.name.toLowerCase());
+	}
+	for (let at = lower.indexOf('thedoc'); at >= 0; at = lower.indexOf('thedoc', at + 6)) {
+		let end = at + 6;
+		while ([32, 9, 10, 13].includes(lower.charCodeAt(end))) end++;
+		if (lower.charCodeAt(end) === 33)
+			(result ??= { pages: new Set(), document: false }).document = true;
+	}
+	return result;
+}
+
+/**
+ * What a formula too long to parse names. The scan is linear, a formula is scanned once per
+ * transaction, and the characters scanned are bounded; a transaction past its bound is refused.
+ */
+export function longFormulaReads(
+	formula: string,
+	scan: LongFormulaScan | undefined,
+): CrossPageReads | undefined {
+	const known = scan?.memo.get(formula);
+	if (known !== undefined) return known ?? undefined;
+	if (scan) {
+		scan.remaining -= formula.length;
+		if (scan.remaining < 0)
+			fail(
+				'LIMIT_FORMULA_SCAN',
+				'The formulas of this drawing are too long to scan for page reads.',
+			);
+	}
+	const found = scanFormula(formula, undefined);
+	scan?.memo.set(formula, found ?? null);
+	return found;
+}
 
 /**
  * What the formulas under `root` read outside their own page, by a linear textual scan with no
@@ -119,29 +199,22 @@ export function crossPageReads(
 	root: Element,
 	check?: () => void,
 	into?: CrossPageReads,
+	scan?: LongFormulaScan,
 ): CrossPageReads | undefined {
 	let result = into;
+	const merge = (found: CrossPageReads | undefined) => {
+		if (!found) return;
+		result ??= { pages: new Set(), document: false };
+		for (const name of found.pages) result.pages.add(name);
+		if (found.document) result.document = true;
+	};
 	const stack: Element[] = [root];
 	while (stack.length) {
 		check?.();
 		const node = stack.pop()!;
 		const formula = node.getAttribute('F');
-		if (formula && formula.length <= MAX_FORMULA && formula.length > 6) {
-			const lower = formula.toLowerCase();
-			for (let at = lower.indexOf('pages'); at >= 0; at = lower.indexOf('pages', at + 5)) {
-				const qualifier = readPageQualifier(formula, at);
-				if (qualifier)
-					(result ??= { pages: new Set(), document: false }).pages.add(
-						qualifier.name.toLowerCase(),
-					);
-			}
-			for (let at = lower.indexOf('thedoc'); at >= 0; at = lower.indexOf('thedoc', at + 6)) {
-				let end = at + 6;
-				while ([32, 9, 10, 13].includes(lower.charCodeAt(end))) end++;
-				if (lower.charCodeAt(end) === 33)
-					(result ??= { pages: new Set(), document: false }).document = true;
-			}
-		}
+		if (formula && formula.length > MAX_FORMULA) merge(longFormulaReads(formula, scan));
+		else if (formula && formula.length > 6) result = scanFormula(formula, result);
 		for (let child = node.firstChild; child; child = child.nextSibling)
 			if (child.nodeType === 1) stack.push(child as Element);
 	}
@@ -152,6 +225,7 @@ export function crossPageReads(
 export async function registerVisioRecalculationContext(
 	pkg: VisioPackage,
 	roots: ReadonlyMap<string, Element>,
+	maxLongScanBytes?: number,
 ): Promise<void> {
 	const documentPart = await related(pkg, '', 'document');
 	const pagesPart = documentPart && (await related(pkg, documentPart, 'pages', false));
@@ -161,6 +235,11 @@ export async function registerVisioRecalculationContext(
 		createVisioRecalculationContext(
 			await visioXml(pkg, pagesPart, 'Pages'),
 			await visioXml(pkg, documentPart, 'VisioDocument'),
+			{
+				pagesPath: pagesPart,
+				documentPath: documentPart,
+				...(maxLongScanBytes === undefined ? {} : { maxLongScanBytes }),
+			},
 		),
 	);
 }

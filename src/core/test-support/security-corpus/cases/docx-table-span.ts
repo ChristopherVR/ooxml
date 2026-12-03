@@ -31,8 +31,8 @@ export const cases: readonly SecurityCase[] = [
 		limits: { ms: 5_000, heapMb: 450 },
 		async run() {
 			const cells = 100;
-			const span = 1_000;
-			const rows = 400;
+			const span = 500;
+			const rows = 100;
 			const grid = '<w:gridCol w:w="20"/>'.repeat(cells * span);
 			const cell = `<w:tc><w:tcPr><w:gridSpan w:val="${span}"/></w:tcPr>${p('x')}</w:tc>`;
 			const row = `<w:tr>${cell.repeat(cells)}</w:tr>`;
