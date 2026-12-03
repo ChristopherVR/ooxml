@@ -800,7 +800,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       filters sync, last writer wins per PivotTable, so the PivotTable commands stay enabled while
       shared. Remaining: a PivotTable over 4 Mi characters of JSON stays local (its commands say
       why while shared), and concurrent edits to one PivotTable keep only the last.
-- [ ] **P1** The PivotTable Field List is the settings dialog, not a pane.
+- [x] **P1** PivotTable Analyze > Field List toggles a docked PivotTable Fields pane:
+      it opens when the active cell enters a report and closes when it leaves, until closed with
+      its X, and offers a searchable field checklist (text to Rows, numbers to Values), the
+      Filters, Columns, Rows and Values areas with drag and drop, per-item menus, keyboard moves
+      and announcements, and Defer Layout Update with Update. Every edit is one undo step through
+      `updatePivotTable`. Remaining: the model needs one row field and one value field and
+      one report filter field, so a report cannot be emptied or hold several filters; checking a
+      date field does not group it automatically; a field cannot be dragged out of the pane to
+      remove it; a deferred layout is dropped (with an announcement) when another edit changes
+      the report.
 - [x] **P2** PivotTable value field number formats (`dataField/@numFmtId`) are read, written and
       laid onto the report: every cell of the value body (data, subtotals, grand totals, blank
       intersections and blank rows; not labels or headers) takes its data field's format, per
