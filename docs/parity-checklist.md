@@ -1389,6 +1389,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       reference set (letter, three-page table with a repeated header row, header and footer with
       page numbers, footnotes, a landscape section) the page counts and every line break match
       Word's Save as PDF; layouts outside that set are not claimed (#362).
+- [x] **P2** Headless PDF export without font files uses known Office glyph advances for line
+      breaking. The Arial wide-glyph and Times New Roman hyphen controls cover this fallback.
 - [x] **P1** Mail merge saves repeated rows with proofing flags and preserves line breaks inside kept
       nested fields. Paragraph regions join the end of one record to the start of the next.
       Repeated block controls without inner controls read their own record values and get unique tags

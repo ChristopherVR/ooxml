@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { deflateSync, inflateSync } from 'node:zlib';
 import JSZip from 'jszip';
-import { loadDocx, saveDocx } from '../index';
+import { loadDocx, saveDocx, twips } from '../index';
 import { createFakeMeasurer } from '../layout/index';
 import { expectParagraph } from '../test-support/access';
 import { describe, expect, it } from 'vitest';
@@ -10,6 +10,7 @@ import { parseTrueType } from '../../text/truetype/parse';
 import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
 import { openPdf } from '../../pdf/index';
 import { exportDocxPdf } from './export-pdf';
+import { pdfLines } from './__fixtures__/word-reference/pdf-lines';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -66,6 +67,18 @@ async function issueDocument(name: string) {
 }
 
 describe('exportDocxPdf', () => {
+	it('wraps text using the requested font metrics when it has no font file', async () => {
+		const { model } = await docx(
+			paragraph('WWWW WWWW', '<w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="24"/>'),
+		);
+		const narrow = {
+			...model,
+			sections: model.sections!.map((section) => ({ ...section, pageWidthTwips: twips(4180) })),
+		};
+		const { bytes } = await exportDocxPdf(narrow);
+		expect(await pdfLines(bytes)).toEqual([['WWWW', 'WWWW']]);
+	});
+
 	it('writes each line of a paragraph in a separate text object', async () => {
 		const { model } = await docx('<w:p><w:r><w:t>A</w:t><w:br/><w:t>B</w:t></w:r></w:p>');
 		const fonts = [{ family: 'Calibri', data: syntheticTrueType() }];
