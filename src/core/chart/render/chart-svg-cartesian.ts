@@ -145,7 +145,7 @@ export function cartesianAxes(
 		? Math.min(area.x + area.w, size.width - outerInset) -
 			secondW -
 			columnEdge -
-			(histogram || stock ? 0.5 : 0) -
+			(histogram ? 0.5 + CSS_PX_PER_HUNDREDTH_MM : stock ? 0.5 : 0) -
 			(waterfall && categoryLabels
 				? Math.max(
 						0,
@@ -453,11 +453,7 @@ export function cartesianAxes(
 		(printPlot
 			? categorySize * 1.58
 			: categorySize + categoryLabelGap + (categoryDevice ? CSS_PX_PER_HUNDREDTH_MM : 0));
-	const categoryLabelBaseline =
-		columnLabelBaseline ??
-		(histogram && categoryDevice
-			? calcDrawingCoordinate(categoryBaseline / categoryDevice.y) * categoryDevice.y
-			: categoryBaseline);
+	const categoryLabelBaseline = columnLabelBaseline ?? categoryBaseline;
 	model.categories.forEach((c, i) => {
 		const span = sparseSpans?.get(i);
 		if (dates || !categoryLabels || (sparseSpans ? span === undefined : i % step !== 0)) return;
@@ -466,6 +462,17 @@ export function cartesianAxes(
 			printPlot && printOptions
 				? fitChartText(c, bandSize * (span ?? step), categoryAttrs, printOptions)
 				: fit(c, bandSize * step, categorySize);
+		const deviceLength =
+			categoryDevice && options
+				? (categoryGrid ? calcDrawingCoordinate : calcChartTickPosition)(
+						calcChartPrintAdvances(label, categoryAttrs, options).length,
+					)
+				: 0;
+		const histogramStart =
+			histogram && categoryDevice
+				? (calcChartTickPosition(p / categoryDevice.x) - calcChartTickPosition(deviceLength / 2)) *
+					categoryDevice.x
+				: undefined;
 		if (horizontal)
 			out.push(
 				text(
@@ -483,15 +490,16 @@ export function cartesianAxes(
 		else
 			out.push(
 				text(
-					categoryGrid
-						? calcDrawingCoordinate(p / categoryGrid.x) * categoryGrid.x
-						: categoryDevice
-							? calcChartTickPosition(p / categoryDevice.x) * categoryDevice.x
-							: p,
+					histogramStart ??
+						(categoryGrid
+							? calcDrawingCoordinate(p / categoryGrid.x) * categoryGrid.x
+							: categoryDevice
+								? calcChartTickPosition(p / categoryDevice.x) * categoryDevice.x
+								: p),
 					categoryLabelBaseline,
 					label,
 					{
-						anchor: 'middle',
+						anchor: histogramStart === undefined ? 'middle' : 'start',
 						...categoryAttrs,
 						...(columnMargin && { size: calcChartFontSize(categorySize), precisePosition: true }),
 						...(categoryDevice &&
@@ -502,10 +510,7 @@ export function cartesianAxes(
 									categoryDevice,
 									!!(extendedDevice || stock),
 								),
-								length:
-									(categoryGrid ? calcDrawingCoordinate : calcChartTickPosition)(
-										calcChartPrintAdvances(label, categoryAttrs, options).length,
-									) * categoryDevice.x,
+								length: deviceLength * categoryDevice.x,
 							}),
 					},
 				),

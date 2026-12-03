@@ -16,6 +16,8 @@ export const CALC_AXIS_LABEL_GAP = 100 * CSS_PX_PER_HUNDREDTH_MM;
 export const CALC_EXTENDED_VALUE_LABEL_GAP = 250 * CSS_PX_PER_HUNDREDTH_MM;
 export const CALC_EXTENDED_AXIS_COLOR = '#8B8B8B';
 export const CALC_EXTENDED_AXIS_STROKE = 35 * CSS_PX_PER_HUNDREDTH_MM;
+const CALC_CHART_OUTLINE_UNITS = 26;
+const PDF_MILLIPOINT = chartPointsToPixels(0.001);
 
 export function calcColumnChart(model: ChartViewModel, options?: ChartSvgOptions): boolean {
 	return (
@@ -111,32 +113,46 @@ export function calcExtendedAxisTicks(
 	);
 }
 
-// The chart drawing device maps the inside of its frame back onto the worksheet.
+interface CalcChartDrawingScale {
+	x: number;
+	y: number;
+	logicalFrame: boolean;
+}
+
+// The chart's visible outline expands the source range. The worksheet frame has inclusive edges.
 export function calcChartDrawingScale(width: number, height: number) {
-	const frameStroke = 27 * CSS_PX_PER_HUNDREDTH_MM;
+	const unit = CSS_PX_PER_HUNDREDTH_MM;
+	const frameStroke = CALC_CHART_OUTLINE_UNITS * unit;
+	const logicalFrame = [width, height].every(
+		(extent) => Math.abs(extent - calcDrawingCoordinate(extent)) < 1e-7,
+	);
 	const scale = (extent: number) =>
-		Math.max(CSS_PX_PER_HUNDREDTH_MM, extent - frameStroke) / extent;
-	return { x: scale(width), y: scale(height) };
+		logicalFrame
+			? Math.max(unit, extent - unit) / (extent + frameStroke)
+			: Math.max(unit, extent - frameStroke - unit) / extent;
+	return { x: scale(width), y: scale(height), logicalFrame };
 }
 
 /** The printer scales a whole-pixel font through the chart's local drawing geometry. */
 export function calcChartDeviceText(
 	size: number,
 	layoutSize: number,
-	scale: { x: number; y: number },
+	scale: CalcChartDrawingScale,
 	printerAdvances = false,
 ) {
 	const printerHeight =
 		Math.round((size * scale.y) / CALC_CHART_PRINTER_PIXEL) * CALC_CHART_PRINTER_PIXEL;
 	const advanceHeight = printerHeight / (CSS_PX_PER_HUNDREDTH_MM * scale.y);
 	const fontHeight = Math.round(advanceHeight);
+	const drawnSize = fontHeight * CSS_PX_PER_HUNDREDTH_MM * scale.y;
 	return {
-		size: fontHeight * CSS_PX_PER_HUNDREDTH_MM * scale.y,
+		size: printerAdvances ? Math.round(drawnSize / PDF_MILLIPOINT) * PDF_MILLIPOINT : drawnSize,
 		precisePosition: true,
 		pdfDeviceFontSize: printerAdvances ? advanceHeight : fontHeight,
 		pdfLayoutFontSize: layoutSize / CSS_PX_PER_HUNDREDTH_MM,
 		pdfWidthScale: scale.x / scale.y,
 		pdfPairPlacement: printerAdvances,
+		roundPdfOrigin: scale.logicalFrame,
 	};
 }
 
@@ -144,7 +160,7 @@ export function calcChartDeviceLabel(
 	label: string,
 	attrs: NonNullable<Parameters<typeof text>[3]>,
 	options: ChartSvgOptions,
-	scale: { x: number; y: number },
+	scale: CalcChartDrawingScale,
 	printerAdvances = false,
 ) {
 	const size = attrs.size ?? 10;
@@ -158,6 +174,7 @@ export function calcChartPlaceholderSvg(
 	width: number,
 	height: number,
 	options: ChartSvgOptions,
+	centerOnFrame: boolean,
 ): string {
 	const attrs = {
 		anchor: 'middle',
@@ -168,21 +185,45 @@ export function calcChartPlaceholderSvg(
 	const first = 'One or more chart types are unsupported in this version';
 	const second = 'of LibreOffice';
 	const scale = calcChartDrawingScale(width, height);
+	const device = calcChartDeviceText(chartPointsToPixels(10), attrs.size, scale);
 	const printAttrs = {
 		...attrs,
-		...calcChartDeviceText(chartPointsToPixels(10), attrs.size, scale),
+		...device,
+		size: Math.round(device.size / PDF_MILLIPOINT) * PDF_MILLIPOINT,
 	};
 	const textWidth = (label: string) =>
 		calcChartTickPosition(chartTextWidth(label, attrs, options)) * scale.x;
 	const messageWidth = textWidth(first) + 3 * CSS_PX_PER_HUNDREDTH_MM;
 	const center = calcChartTickPosition(width / 2);
 	const firstBaseline = calcChartTickPosition(height / 2 - 3);
+	if (centerOnFrame) {
+		const unit = CSS_PX_PER_HUNDREDTH_MM;
+		const textLeft = (label: string) => {
+			const textUnits = Math.floor(chartTextWidth(label, attrs, options) / unit) + 3;
+			// Center the inclusive text box inside the visible chart outline.
+			return (
+				(Math.round(center / unit) +
+					CALC_CHART_OUTLINE_UNITS / 2 -
+					Math.floor((textUnits - 1) / 2)) *
+				unit *
+				scale.x
+			);
+		};
+		return (
+			rect(center - messageWidth / 2, height / 2 - 15, messageWidth, 30, '#FFFFFF') +
+			text(textLeft(first), firstBaseline, first, { ...printAttrs, anchor: 'start' }) +
+			text(textLeft(second), firstBaseline + 397 * unit * scale.y, second, {
+				...printAttrs,
+				anchor: 'start',
+			})
+		);
+	}
 	return (
 		rect(center - messageWidth / 2, height / 2 - 15, messageWidth, 30, '#FFFFFF') +
 		text(center, firstBaseline, first, { ...printAttrs, length: messageWidth }) +
 		text(center, firstBaseline + 397 * CSS_PX_PER_HUNDREDTH_MM * scale.y, second, {
 			...printAttrs,
-			length: textWidth(second) + 2 * CSS_PX_PER_HUNDREDTH_MM,
+			length: textWidth(second) + (centerOnFrame ? 3 : 2) * CSS_PX_PER_HUNDREDTH_MM,
 		})
 	);
 }
