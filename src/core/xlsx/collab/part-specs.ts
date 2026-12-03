@@ -16,12 +16,14 @@ import type { CellRange } from '../address';
 import type {
 	ChartObject,
 	Comment,
+	CommentMention,
 	ConditionalFormat,
 	DataValidation,
 	Hyperlink,
 	InkObject,
 	Table,
 } from '../model';
+import { MAX_COMMENT_MENTIONS, sanitizeMentions } from '../edit/comment-mentions';
 import type { PartSpec } from './keyed';
 import { isRecord } from './schema';
 
@@ -59,6 +61,31 @@ function isPersonRecords(raw: unknown): raw is Record<string, string> {
 /** Decoded comments whose peer said `threaded: false`: they hold no replies to carry over. */
 const explicitNotes = new WeakSet<Comment>();
 
+/** The mentions a peer sent, or undefined when the field is malformed (the whole entry is refused). */
+function decodeMentions(raw: unknown, text: string): CommentMention[] | undefined {
+	if (!Array.isArray(raw) || raw.length > MAX_COMMENT_MENTIONS) return undefined;
+	const list: CommentMention[] = [];
+	for (const item of raw) {
+		if (
+			!isRecord(item) ||
+			!isIndex(item.start, 32_767) ||
+			!isIndex(item.length, 32_767) ||
+			!isText(item.name, 256) ||
+			(item.userId !== undefined && !isText(item.userId, 256)) ||
+			(item.providerId !== undefined && !isText(item.providerId, 256))
+		)
+			return undefined;
+		list.push({
+			start: item.start,
+			length: item.length,
+			name: item.name,
+			...(item.userId !== undefined ? { userId: item.userId } : {}),
+			...(item.providerId !== undefined ? { providerId: item.providerId } : {}),
+		});
+	}
+	return sanitizeMentions(text, list);
+}
+
 export const commentSpec: PartSpec<Comment> = {
 	encode: (c) => ({
 		a: formatAddress(c.address),
@@ -67,6 +94,7 @@ export const commentSpec: PartSpec<Comment> = {
 		threaded: c.replies !== undefined,
 		...(c.date !== undefined ? { date: c.date } : {}),
 		...(c.threadedXml !== undefined ? { threadedXml: c.threadedXml } : {}),
+		...(c.mentions?.length ? { mentions: clone(c.mentions) } : {}),
 		...(c.resolved !== undefined ? { resolved: c.resolved } : {}),
 		...(c.regenerateThreadIds !== undefined ? { regenerateThreadIds: c.regenerateThreadIds } : {}),
 		...(c.threadedPersons !== undefined ? { threadedPersons: clone(c.threadedPersons) } : {}),
@@ -82,6 +110,9 @@ export const commentSpec: PartSpec<Comment> = {
 			return undefined;
 		if (raw.threadedPersons !== undefined && !isPersonRecords(raw.threadedPersons))
 			return undefined;
+		const mentions =
+			raw.mentions === undefined ? undefined : decodeMentions(raw.mentions, raw.text);
+		if (raw.mentions !== undefined && !mentions) return undefined;
 		const address = parseAddress(raw.a);
 		const comment: Comment | undefined = address
 			? {
@@ -92,6 +123,7 @@ export const commentSpec: PartSpec<Comment> = {
 					...(raw.threaded === true ? { replies: [] } : {}),
 					...(raw.date !== undefined ? { date: raw.date } : {}),
 					...(raw.threadedXml !== undefined ? { threadedXml: raw.threadedXml } : {}),
+					...(mentions?.length ? { mentions } : {}),
 					...(raw.resolved !== undefined ? { resolved: raw.resolved } : {}),
 					...(raw.regenerateThreadIds !== undefined
 						? { regenerateThreadIds: raw.regenerateThreadIds }
@@ -123,6 +155,7 @@ export function replySpec(
 			const out: Record<string, unknown> = { c, author: r.author, text: r.text };
 			if (r.date !== undefined) out.date = r.date;
 			if (r.threadedXml !== undefined) out.threadedXml = r.threadedXml;
+			if (r.mentions?.length) out.mentions = clone(r.mentions);
 			return out;
 		},
 		decode: (raw) => {
@@ -133,6 +166,11 @@ export function replySpec(
 			const reply: Reply = { author: raw.author, text: raw.text };
 			if (raw.date !== undefined) reply.date = raw.date;
 			if (raw.threadedXml !== undefined) reply.threadedXml = raw.threadedXml;
+			if (raw.mentions !== undefined) {
+				const mentions = decodeMentions(raw.mentions, raw.text);
+				if (!mentions) return undefined;
+				if (mentions.length) reply.mentions = mentions;
+			}
 			decodedOwner.set(reply, raw.c);
 			return reply;
 		},

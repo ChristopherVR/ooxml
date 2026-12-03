@@ -42,7 +42,8 @@ Threaded comment edits retain authors, creation dates, message identities, perso
 resolved state and unknown comment markup. Imported mentions follow text inserted or deleted
 around their unchanged labels; changing a label removes that mention. Copying a thread assigns
 fresh message and mention identities while retaining its referenced people. The editor can
-resolve and reopen threads but cannot create new @mentions.
+resolve and reopen threads and, when the host supplies a people directory, add new @mentions: each
+is saved as a `<mention>` and a person record (the account the directory names, or `None`).
 
 The writer copies a part of the source package byte for byte (with its relationships and every
 part they reach) when nothing in the model regenerates it. The source for this is

@@ -1,6 +1,14 @@
 import { type CellAddress, type CellRange, normalizeRange, rangesIntersect } from '../address';
 import { getCell } from '../cells';
-import type { ConditionalFormat, DataValidation, Hyperlink } from '../model';
+import type {
+	Comment,
+	CommentMention,
+	CommentMessage,
+	ConditionalFormat,
+	DataValidation,
+	Hyperlink,
+} from '../model';
+import { sanitizeMentions, shiftMentions } from './comment-mentions';
 import { writeValue } from './cell-values';
 import { type EditContext, sheetAt } from './context';
 import { formatScopes, patchRange } from './format';
@@ -8,7 +16,27 @@ import { removeValidationArea } from './validation-ranges';
 import { removeConditionalArea } from './clipboard-conditional';
 import { renumber, rulesByPriority } from './conditional-formats';
 
-/** Adds, replaces or (with `text` undefined) removes the comment on a cell. */
+/**
+ * New text for a message. `mentions` are the ones added in the editor, positioned in `text`; without
+ * them the mentions already added follow the edit and those it touches are dropped.
+ */
+function applyText(
+	message: CommentMessage,
+	text: string,
+	mentions: readonly CommentMention[] | undefined,
+): void {
+	const next = mentions
+		? sanitizeMentions(text, mentions)
+		: shiftMentions(message.text, text, message.mentions);
+	message.text = text;
+	if (next.length) message.mentions = next;
+	else delete message.mentions;
+}
+
+/**
+ * Adds, replaces or (with `text` undefined) removes the comment on a cell. `mentions` are the
+ * @mentions added in `text` (threaded comments only).
+ */
 export function setComment(
 	ctx: EditContext,
 	s: number,
@@ -16,6 +44,7 @@ export function setComment(
 	text: string | undefined,
 	author: string,
 	threaded = false,
+	mentions?: readonly CommentMention[],
 ): void {
 	const sheet = sheetAt(ctx.workbook, s);
 	const index = sheet.comments.findIndex(
@@ -33,15 +62,18 @@ export function setComment(
 			}
 			const existing = sheet.comments[index];
 			if (existing) {
-				existing.text = text;
+				if (existing.replies || threaded) applyText(existing, text, mentions);
+				else existing.text = text;
 				existing.author = author;
 			} else {
-				sheet.comments.push({
+				const created: Comment = {
 					address: { row: at.row, col: at.col },
 					author,
 					text,
 					...(threaded ? { replies: [] } : {}),
-				});
+				};
+				if (threaded && mentions) applyText(created, text, mentions);
+				sheet.comments.push(created);
 			}
 		},
 		{ sheet: s, ranges: [{ start: at, end: at }] },
@@ -55,18 +87,24 @@ export function setCommentReply(
 	at: CellAddress,
 	replyIndex: number,
 	text: string,
+	mentions?: readonly CommentMention[],
 ): void {
 	const sheet = sheetAt(ctx.workbook, s);
 	const comment = sheet.comments.find((c) => c.address.row === at.row && c.address.col === at.col);
 	const reply = Number.isInteger(replyIndex) ? comment?.replies?.[replyIndex] : undefined;
 	if (!reply) throw new RangeError('Comment reply not found.');
-	if (reply.text === text) return;
+	if (
+		reply.text === text &&
+		(mentions === undefined ||
+			JSON.stringify(sanitizeMentions(text, mentions)) === JSON.stringify(reply.mentions ?? []))
+	)
+		return;
 	ctx.run(
 		'Edit comment',
 		'annotations',
 		[{ kind: 'parts', sheet: s, parts: ['comments'] }],
 		() => {
-			reply.text = text;
+			applyText(reply, text, mentions);
 		},
 		{ sheet: s, ranges: [{ start: at, end: at }] },
 	);

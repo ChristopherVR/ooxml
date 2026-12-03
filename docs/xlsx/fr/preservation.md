@@ -40,7 +40,8 @@ Les modifications de commentaires en fil conservent les auteurs, les dates de cr
 l’état résolu et le balisage de commentaire inconnu. Les mentions importées suivent le texte inséré ou supprimé
 autour de leurs libellés inchangés ; modifier un libellé supprime la mention. La copie d’un fil attribue de
 nouvelles identités de messages et de mentions tout en conservant les personnes auxquelles il renvoie. L’éditeur peut
-résoudre et rouvrir les fils, mais ne peut pas créer de nouvelles @mentions.
+résoudre et rouvrir les fils et, lorsque l’hôte fournit un annuaire, ajouter de nouvelles @mentions : chacune
+est enregistrée comme `<mention>` avec un enregistrement de personne (le compte indiqué par l’annuaire, ou `None`).
 
 L’écrivain copie une partie du paquet source octet pour octet (avec ses relations et chaque
 partie qu’elles atteignent) lorsque rien dans le modèle ne la régénère. La source de ce comportement est

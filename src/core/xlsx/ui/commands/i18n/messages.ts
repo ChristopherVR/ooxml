@@ -167,6 +167,24 @@ export const MESSAGE_STRINGS: Translations = {
 		'Escriba primero un comentario.',
 		'请先键入批注。',
 	],
+	'People to mention': [
+		'Personnes à mentionner',
+		'Personen zum Erwähnen',
+		'Personas a las que mencionar',
+		'可提及的人员',
+	],
+	'People found: {count}. Use the up and down arrow keys to choose one.': [
+		'Personnes trouvées : {count}. Utilisez les flèches Haut et Bas pour en choisir une.',
+		'Gefundene Personen: {count}. Wählen Sie mit den Pfeiltasten nach oben und unten eine aus.',
+		'Personas encontradas: {count}. Use las flechas arriba y abajo para elegir una.',
+		'找到的人员: {count}。使用向上和向下箭头键进行选择。',
+	],
+	'No people found.': [
+		'Aucune personne trouvée.',
+		'Keine Personen gefunden.',
+		'No se encontraron personas.',
+		'未找到人员。',
+	],
 	'Reply {number} ({author})': [
 		'Réponse {number} ({author})',
 		'Antwort {number} ({author})',

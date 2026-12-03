@@ -8,6 +8,7 @@
  */
 import {
 	FILE_RIBBON_TAB,
+	type PeopleDirectoryProvider,
 	capabilityHiddenActions,
 	hiddenRibbonTabs,
 	isCapabilityEnabled,
@@ -50,6 +51,8 @@ export interface ResolvedExcelCustomization {
 	readonly proofing: ProofingProviders;
 	readonly account: HostAccountProfile | undefined;
 	readonly help: HostHelpLinks;
+	/** The host's people directory for @mentions; absent: `@` stays plain text. */
+	readonly people: PeopleDirectoryProvider | undefined;
 }
 
 /** Resolves a host customisation (none: everything on, nothing added). */
@@ -79,6 +82,7 @@ export function resolveExcelCustomization(
 		proofing: customization?.proofing ?? {},
 		account: customization?.account,
 		help: customization?.help ?? {},
+		people: customization?.people,
 	};
 }
 

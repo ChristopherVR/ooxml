@@ -44,7 +44,7 @@ Both tabs include Arrange. Artistic effects and background removal authoring rem
 - Conditional formatting: cell rules, text rules, "A Date Occurring" (today, last 7 days, this month, ...), top and bottom, above average, duplicates, colour scales, data bars, icon sets, with a Rules Manager that edits, reorders and deletes rules.
 - Data validation, with the list drop-down offered in the grid.
 - Comments and threaded replies (shown, edited, resolved and reopened with undo), hyperlinks.
-  Imported @mentions are preserved; creating new @mentions is not supported.
+  Imported @mentions are preserved. With a host people directory (`customization.people`), typing `@` in a comment or reply box offers people to mention; without one `@` is plain text.
 
 ## Formulas
 

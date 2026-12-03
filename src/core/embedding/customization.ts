@@ -11,6 +11,7 @@
  * shape.
  */
 import type { HostBackstagePage } from './backstage';
+import type { PeopleDirectoryProvider } from './people';
 import type { EditorCapabilities } from './capabilities';
 import type { HostAccountProfile, HostHelpLinks } from './host-account';
 import type { HostMenuCommand } from './menu-commands';
@@ -54,6 +55,11 @@ export interface EditorCustomization<
 	account?: HostAccountProfile;
 	/** Help, Training and Feedback links; a button without a link is hidden. */
 	help?: HostHelpLinks;
+	/**
+	 * The people a user may @mention in a comment (today Excel's threaded comments). Absent: typing
+	 * `@` stays plain text. The editor makes no request itself; the provider is the host's.
+	 */
+	people?: PeopleDirectoryProvider;
 }
 
 /** Right-click menu customisation every product supports. */

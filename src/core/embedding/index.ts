@@ -8,6 +8,7 @@ export * from './customization';
 export * from './proofing';
 export * from './host-account';
 export * from './menu-commands';
+export * from './people';
 export * from './regions';
 export * from './versioned-storage';
 export { createStorageSession } from './storage-session';

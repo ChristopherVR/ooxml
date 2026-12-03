@@ -24,6 +24,12 @@ export const DIALOG_CSS = `
 .xve-input { box-sizing: border-box; min-height: 28px; padding: 3px 6px; border-radius: var(--xve-radius, var(--office-radius, 4px));
 	border: 1px solid var(--xve-input, var(--office-control-border, #8a8886)); background: var(--xve-background, var(--office-background, #fff)); color: inherit; font: inherit; min-width: 0; }
 textarea.xve-input { resize: vertical; }
+.xve-mention-list { border: 1px solid var(--xve-input, var(--office-control-border, #8a8886)); border-radius: var(--xve-radius, var(--office-radius, 4px)); background: var(--xve-background, var(--office-background, #fff)); max-height: 160px; overflow: auto; margin-top: 2px; }
+.xve-mention-list[hidden] { display: none; }
+.xve-mention-option { padding: 4px 8px; cursor: pointer; }
+.xve-mention-option[aria-selected="true"], .xve-mention-option:hover { background: var(--xve-accent, var(--office-accent, #0f6cbd)); color: var(--xve-accent-foreground, var(--office-accent-foreground, #fff)); }
+.xve-mention-email { opacity: 0.75; }
+.xve-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .xve-input[aria-invalid="true"] { border-color: var(--xve-destructive, var(--office-danger, #c50f1f)); }
 .xve-check { display: flex; align-items: center; gap: 6px; }
 .xve-checklist { display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow: auto; padding: 4px 2px; }

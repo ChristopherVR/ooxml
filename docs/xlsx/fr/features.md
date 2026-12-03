@@ -36,7 +36,7 @@ Format de l’image propose la luminosité et le contraste, les niveaux de gris,
 - Mise en forme conditionnelle : règles de cellule, règles de texte, « Une date se produisant » (aujourd’hui, les 7 derniers jours, ce mois-ci, ...), valeurs hautes et basses, supérieur à la moyenne, doublons, échelles de couleurs, barres de données, jeux d’icônes, avec un Gestionnaire de règles qui modifie, réordonne et supprime les règles.
 - Validation des données, avec la liste déroulante proposée dans la grille.
 - Commentaires et réponses en fil (affichés, modifiés, résolus et rouverts, avec annulation), liens hypertexte.
-  Les @mentions importées sont préservées ; la création de nouvelles @mentions n’est pas prise en charge.
+  Les @mentions importées sont préservées. Avec un annuaire fourni par l’hôte (`customization.people`), saisir `@` dans une zone de commentaire ou de réponse propose des personnes à mentionner ; sans annuaire, `@` reste du texte.
 
 ## Formules
 

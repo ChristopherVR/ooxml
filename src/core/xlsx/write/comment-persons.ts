@@ -1,6 +1,9 @@
-import { NS, buildXml, first, parseXml } from '../../xml/index';
+import { NS, buildXml, children, first, parseXml, type XmlElement } from '../../xml/index';
 import { guidFrom } from './comment-ids';
 import { XML_HEADER } from './xml-out';
+
+const accountKey = (person: XmlElement): string =>
+	`${person.getAttribute('providerId') ?? ''}|${person.getAttribute('userId') ?? ''}`.toUpperCase();
 
 /** Retain source account identities, including people who share a display name. */
 export class PersonRegistry {
@@ -9,6 +12,9 @@ export class PersonRegistry {
 	private readonly identities = new Map<string, string>();
 	private readonly added = new Map<string, string>();
 	private readonly retained = new Map<string, string>();
+	/** `providerId` and `userId` of mentioned people, as the host's directory names them. */
+	private readonly accounts = new Map<string, { userId: string; providerId: string }>();
+	private readonly byAccount = new Map<string, string>();
 	constructor(
 		existing?: ReadonlyMap<string, string>,
 		private readonly source?: string,
@@ -18,6 +24,11 @@ export class PersonRegistry {
 			this.identities.set(id.toUpperCase(), id);
 			if (!this.byName.has(name)) this.byName.set(name, id);
 		}
+		if (source)
+			for (const person of children(parseXml(source).documentElement, 'person', NS.tc)) {
+				const id = person.getAttribute('id');
+				if (id) this.byAccount.set(accountKey(person), id);
+			}
 	}
 	get changed(): boolean {
 		return this.added.size > 0;
@@ -42,6 +53,27 @@ export class PersonRegistry {
 			this.added.set(id, name);
 			if (!this.byName.has(name)) this.byName.set(name, id);
 		}
+	}
+	/**
+	 * The person for a mention: the existing record of that account (`userId` and `providerId`), or a
+	 * new one that keeps the account the host's directory gave (Excel records `AD` accounts and `None`).
+	 */
+	mentioned(name: string, userId?: string, providerId?: string): string {
+		if (!userId && !providerId) return this.id(name);
+		const account = { userId: userId || name, providerId: providerId || 'None' };
+		const key = `${account.providerId}|${account.userId}`.toUpperCase();
+		const known = this.byAccount.get(key);
+		if (known) return known;
+		let index = 0;
+		let id = guidFrom(`person:${key}`);
+		while (this.identities.has(id.toUpperCase())) id = guidFrom(`person:${key}:${++index}`);
+		this.names.set(id, name);
+		this.identities.set(id.toUpperCase(), id);
+		this.byAccount.set(key, id);
+		this.accounts.set(id, account);
+		this.added.set(id, name);
+		if (!this.byName.has(name)) this.byName.set(name, id);
+		return id;
 	}
 	id(name: string, preferred?: string): string {
 		const preferredId = preferred ? this.identities.get(preferred.toUpperCase()) : undefined;
@@ -74,11 +106,11 @@ export class PersonRegistry {
 				continue;
 			}
 			const person = doc.createElementNS(NS.tc, root.prefix ? `${root.prefix}:person` : 'person');
+			const account = this.accounts.get(id) ?? { userId: name, providerId: 'None' };
 			for (const [key, value] of Object.entries({
 				id,
 				displayName: name,
-				userId: name,
-				providerId: 'None',
+				...account,
 			})) {
 				person.setAttribute(key, value);
 			}

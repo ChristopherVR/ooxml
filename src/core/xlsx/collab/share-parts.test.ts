@@ -153,6 +153,32 @@ describe('sharing comments, rules, links, tables and charts', () => {
 		for (const p of [a, b]) expect(p.edit.workbook.sheets[0]!.comments).toEqual(expected);
 	});
 
+	it('carries an added mention to the other peer and through undo', async () => {
+		const bytes = new Uint8Array(
+			readFileSync(new URL('../__fixtures__/excel-threaded-comments.xlsx', import.meta.url)),
+		);
+		const a = peer(await loadXlsx(bytes));
+		const b = peer(await loadXlsx(bytes), false);
+		sync(a, b);
+		b.open();
+		sync(a, b);
+		const mention = {
+			start: 6,
+			length: 4,
+			name: 'Ada',
+			userId: 'ada@example.test',
+			providerId: 'AD',
+		};
+		a.edit.setCommentReply(0, at(1, 1), 0, 'Hello @Ada!', [mention]);
+		sync(a, b);
+		for (const p of [a, b])
+			expect(p.edit.workbook.sheets[0]!.comments[0]!.replies![0]!.mentions).toEqual([mention]);
+		expect(a.binding.undo()).toBe(true);
+		sync(a, b);
+		for (const p of [a, b])
+			expect(p.edit.workbook.sheets[0]!.comments[0]!.replies![0]!.mentions).toBeUndefined();
+	});
+
 	it('adopting a room built from the same file changes nothing and saves identically', async () => {
 		const [a, b] = await pair();
 		expect(await parts(b.edit.workbook)).toEqual(await parts(a.edit.workbook));

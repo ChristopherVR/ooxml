@@ -9,6 +9,7 @@ import type { CustomViewDraft } from './custom-views';
 import type { ExternalChange } from './external';
 import type { CellAddress, CellRange } from '../address';
 import type {
+	CommentMention,
 	FilterCriteria,
 	BorderEdge,
 	CellStyle,
@@ -245,9 +246,17 @@ export interface EditSession {
 		text: string | undefined,
 		author: string,
 		threaded?: boolean,
+		/** The @mentions added in `text` (threaded comments), positioned in it. */
+		mentions?: readonly CommentMention[],
 	): void;
 	/** Edits the zero-based reply, preserving its author and timestamp. */
-	setCommentReply(sheet: number, at: CellAddress, replyIndex: number, text: string): void;
+	setCommentReply(
+		sheet: number,
+		at: CellAddress,
+		replyIndex: number,
+		text: string,
+		mentions?: readonly CommentMention[],
+	): void;
 	setCommentResolved(sheet: number, at: CellAddress, resolved: boolean): void;
 	/** Turns the legacy notes of the workbook (or of `sheet`) into threaded comments; returns the count. */
 	convertNotesToComments(sheet?: number): number;

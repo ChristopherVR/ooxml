@@ -510,8 +510,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       copies receive fresh identities. Evidence: `xlsx/write/threaded-comments.test.ts`,
       collaboration regressions and twelve browser cases across all six bindings. Excel 16
       reopened and resaved edited, reopened, duplicated and pasted threads without repair.
-- [ ] **P2** Creating new @mentions in threaded comments has no editor or host people-directory
-      integration. Imported mentions are preserved; editing their label removes the mention.
+- [x] **P2** Creating new @mentions in threaded comments has no editor or host people-directory
+      integration. Closed: `customization.people` (a bring-your-own provider, no request by default)
+      drives an `@` suggestion list in the comment and reply boxes; picks are saved as `<mention>`
+      and `xl/persons/person.xml` records, follow edits around them and are dropped when their label
+      is edited. Evidence: `xlsx/edit/comment-mentions.test.ts`, `xlsx/dialogs/comment-mentions.test.ts`
+      and the browser spec in all six bindings. Excel 16 reopened a file with new mentions without
+      repair, read the text and kept both mentions on resave. Open: the box shows plain text (no
+      highlighted mention while typing), the search token ends at a space, and replies cannot be
+      added from the editor yet.
 - [ ] **P1** Pivots outside the bounded profile are read-only: label and value filters, shared
       caches, calculated fields and items, date-group filters (`pivot/admission.ts`).
 - [x] **P2** Phonetic runs (`rPh`) are dropped from shared strings (`read/shared-strings.ts`).

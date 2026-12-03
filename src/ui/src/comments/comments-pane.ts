@@ -4,6 +4,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { OfficeElement, controlStyles, flag } from '../base';
 import { definer, present } from '../registry';
 import css from './comments-pane.css?raw';
+import { commentSegments } from './mentions';
 import {
 	DEFAULT_COMMENTS_LABELS,
 	commentInitials,
@@ -217,6 +218,16 @@ export class OfficeUiCommentsPane extends OfficeElement {
 		>`;
 	}
 
+	/** The text with its mentions in spans; the plain string when there are none. */
+	private commentBody(comment: OfficeComment): unknown {
+		if (!comment.mentions?.length) return comment.text;
+		return commentSegments(comment.text, comment.mentions).map((segment) =>
+			segment.kind === 'mention'
+				? html`<span class="mention" data-mention="">${segment.text}</span>`
+				: segment.text,
+		);
+	}
+
 	private renderComment(
 		thread: OfficeCommentThread,
 		comment: OfficeComment,
@@ -244,7 +255,7 @@ export class OfficeUiCommentsPane extends OfficeElement {
 							></div
 						></div
 					>`
-				: html`<p class="text">${comment.text}</p>`;
+				: html`<p class="text">${this.commentBody(comment)}</p>`;
 		return html`<div
 			class="comment ${first ? 'root' : 'reply'} ${this.classNames.comment ?? ''}"
 			data-comment-id=${comment.id}

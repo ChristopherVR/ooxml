@@ -314,9 +314,10 @@ export function createEditSession(
 		setTabColor: (i, color) => sheets.setTabColor(ctx, i, color),
 		setFreeze: (s, freeze) => view.setFreeze(ctx, s, freeze),
 		setSplit: (s, split, topLeft) => view.setSplit(ctx, s, split, topLeft),
-		setComment: (s, at, text, author, threaded) =>
-			annotations.setComment(ctx, s, at, text, author, threaded),
-		setCommentReply: (s, at, index, text) => annotations.setCommentReply(ctx, s, at, index, text),
+		setComment: (s, at, text, author, threaded, mentions) =>
+			annotations.setComment(ctx, s, at, text, author, threaded, mentions),
+		setCommentReply: (s, at, index, text, mentions) =>
+			annotations.setCommentReply(ctx, s, at, index, text, mentions),
 		setCommentResolved: (s, at, resolved) => annotations.setCommentResolved(ctx, s, at, resolved),
 		convertNotesToComments: (sheet) => convertNotesToComments(ctx, sheet),
 		setHyperlink: (s, range, link) => annotations.setHyperlink(ctx, s, range, link),

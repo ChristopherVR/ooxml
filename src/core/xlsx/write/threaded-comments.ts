@@ -1,7 +1,7 @@
 import { NS, buildXml, children, first, parseXml, type XmlDocument } from '../../xml/index';
 import type { Comment, CommentMessage } from '../model';
 import { CommentIds } from './comment-ids';
-import { patchCommentMentions } from './comment-mentions';
+import { addCommentMentions, patchCommentMentions } from './comment-mentions';
 import type { PersonRegistry } from './comment-persons';
 import { XML_HEADER } from './xml-out';
 
@@ -90,6 +90,7 @@ export class ThreadedCommentsWriter {
 			node.insertBefore(text, node.firstChild);
 		}
 		text.textContent = message.text;
+		addCommentMentions(node, message, this.persons, this.ids, id, preserve);
 		const root = this.doc.documentElement;
 		root.insertBefore(this.doc.importNode(node, true), first(root, 'extLst', NS.tc) ?? null);
 		this.count++;

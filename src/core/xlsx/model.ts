@@ -309,6 +309,22 @@ export interface Hyperlink {
 	display?: string;
 }
 
+/**
+ * A mention added to a message in the editor and not yet saved: `length` UTF-16 units of the
+ * message text from `start` (the `@` included). Saving writes it as a `<mention>` and a person
+ * record; imported mentions stay in `threadedXml` and are not repeated here.
+ */
+export interface CommentMention {
+	start: number;
+	length: number;
+	/** The mentioned person's display name. */
+	name: string;
+	/** The account id recorded on the person (defaults to the name). */
+	userId?: string;
+	/** The identity provider recorded on the person (defaults to `None`). */
+	providerId?: string;
+}
+
 export interface CommentMessage {
 	author: string;
 	text: string;
@@ -316,6 +332,8 @@ export interface CommentMessage {
 	date?: string;
 	/** Source message markup; edited fields are patched over this on save. */
 	threadedXml?: string;
+	/** Mentions added in this session (see `CommentMention`), in order of position. */
+	mentions?: CommentMention[];
 }
 
 export interface Comment extends CommentMessage {

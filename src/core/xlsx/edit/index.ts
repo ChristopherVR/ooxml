@@ -176,3 +176,10 @@ export {
 	type CustomViewProblem,
 } from './custom-views';
 export { displayText } from '../display-text';
+export {
+	MAX_COMMENT_MENTIONS,
+	commentMentionSpans,
+	sanitizeMentions,
+	shiftMentions,
+	type CommentMentionSpan,
+} from './comment-mentions';

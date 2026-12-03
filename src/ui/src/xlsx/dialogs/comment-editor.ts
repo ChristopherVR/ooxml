@@ -1,6 +1,8 @@
 import { target, type EditorContext } from 'ooxml-core/xlsx/ui';
 import { checkbox, field, invalid, textArea } from './fields';
 import { showDialog } from './frame';
+import { attachMentions } from './mention-box';
+import { customizationOf } from '../customization';
 
 /** The existing comment command also edits the replies of an imported thread. */
 export function openCommentEditor(
@@ -17,6 +19,7 @@ export function openCommentEditor(
 	const initialXml = existing?.threadedXml;
 	const initialResolved = existing?.resolved ?? false;
 	const root = textArea(ctx, initialText ?? '', 4);
+	const directory = note ? undefined : customizationOf(ctx).people;
 	const replies = (existing?.replies ?? []).map((reply, index) => ({
 		source: reply,
 		text: reply.text,
@@ -25,6 +28,7 @@ export function openCommentEditor(
 		index,
 		input: textArea(ctx, reply.text),
 	}));
+
 	const resolved = existing?.replies
 		? checkbox(ctx, 'Resolved', existing.resolved ?? false)
 		: undefined;
@@ -41,6 +45,11 @@ export function openCommentEditor(
 			),
 		),
 	];
+	// The suggestion lists sit after their boxes, so the boxes are attached first.
+	const rootMentions = attachMentions(ctx, root, existing, directory);
+	const replyMentions = replies.map((reply) =>
+		attachMentions(ctx, reply.input, reply.source, directory),
+	);
 	if (resolved) body.push(resolved.wrapper);
 	return showDialog<string>(ctx, {
 		name: mode,
@@ -91,10 +100,17 @@ export function openCommentEditor(
 				note ? (existing ? 'Edit note' : 'New note') : existing ? 'Edit comment' : 'New comment',
 				() => {
 					if (rootChanged && root.value !== current?.text) {
-						t.session.setComment(sheet, at, root.value, current?.author ?? ctx.authorName(), !note);
+						t.session.setComment(
+							sheet,
+							at,
+							root.value,
+							current?.author ?? ctx.authorName(),
+							!note,
+							rootMentions.added(),
+						);
 					}
 					changed.forEach(({ input, index }) => {
-						t.session.setCommentReply(sheet, at, index, input.value);
+						t.session.setCommentReply(sheet, at, index, input.value, replyMentions[index]?.added());
 					});
 					if (resolutionChanged) t.session.setCommentResolved(sheet, at, resolved.input.checked);
 				},

@@ -1,9 +1,24 @@
-import { formatAddress, parseAddress, type Comment } from 'ooxml-core/xlsx';
+import {
+	commentMentionSpans,
+	formatAddress,
+	parseAddress,
+	type Comment,
+	type CommentMessage,
+} from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { defineCommentsPane, OfficeUiCommentsPane } from '../comments/comments-pane';
 import type { OfficeCommentThread } from '../comments/types';
 
 /** Excel threaded comments as neutral threads, in sheet order, keyed by address. */
+const mentionsOf = (message: CommentMessage) => {
+	const mentions = commentMentionSpans(message).map(({ start, length, name }) => ({
+		start,
+		length,
+		name,
+	}));
+	return mentions.length ? { mentions } : {};
+};
+
 function excelCommentThreads(comments: readonly Comment[]): OfficeCommentThread[] {
 	return comments
 		.filter((comment) => comment.replies !== undefined)
@@ -19,12 +34,14 @@ function excelCommentThreads(comments: readonly Comment[]): OfficeCommentThread[
 						id: `${id}:0`,
 						author: comment.author,
 						text: comment.text,
+						...mentionsOf(comment),
 						...(comment.date ? { created: comment.date } : {}),
 					},
 					...(comment.replies ?? []).map((reply, index) => ({
 						id: `${id}:${index + 1}`,
 						author: reply.author,
 						text: reply.text,
+						...mentionsOf(reply),
 						...(reply.date ? { created: reply.date } : {}),
 					})),
 				],

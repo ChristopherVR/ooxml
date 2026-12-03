@@ -2,6 +2,8 @@
 // comment records (Word `w:comment`, Excel notes and threaded comments, PowerPoint `p:cm`)
 // onto it in a small adapter beside their pane; nothing here knows a file format.
 
+import type { OfficeCommentMention } from './mentions';
+
 /** One comment of a thread: the opening comment or a reply. */
 export interface OfficeComment {
 	id: string;
@@ -12,8 +14,10 @@ export interface OfficeComment {
 	color?: string;
 	/** When it was written: an ISO 8601 date-time is formatted, any other text is shown as is. */
 	created?: string;
-	/** Plain text; `@mentions` stay text. */
+	/** Plain text; `@mentions` stay in it and `mentions` marks them. */
 	text: string;
+	/** Spans of `text` drawn as mentions. */
+	mentions?: readonly OfficeCommentMention[];
 	edited?: boolean;
 }
 

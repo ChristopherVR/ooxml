@@ -150,6 +150,10 @@ time {
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
+.mention {
+	color: var(--office-accent, #0f6cbd);
+	font-weight: var(--office-font-weight-medium);
+}
 .actions {
 	display: flex;
 	flex-wrap: wrap;
