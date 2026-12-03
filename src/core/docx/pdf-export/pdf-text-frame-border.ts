@@ -34,13 +34,12 @@ export function paintPageTextFrameBorders(
 	if (!color.a || strokePx <= 0) return true;
 	const pt = 0.75;
 	const stroke = strokePx * pt;
-	const outset = (12 * 96) / 600;
 	const extent = (gap: number) => strokePx + wordPdfBorderPx(gap);
 	const leftIndent = frame.leftPx + left.widthPx + left.spacePx;
 	const rightIndent = frame.leftPx + frame.widthPx - right.widthPx - right.spacePx;
 	const column = (px: number) => wordPdfPageColumnPx(x + px, page.width / pt) * pt;
-	const leftEdge = column(wordPdfPx(leftIndent) - outset - extent(left.spacePx));
-	const rightRail = column(wordPdfPx(rightIndent) + outset + extent(right.spacePx) - strokePx);
+	const leftEdge = column(wordPdfPx(leftIndent) - extent(left.spacePx));
+	const rightRail = column(wordPdfPx(rightIndent) + extent(right.spacePx) - strokePx);
 	const row = (px: number) => wordPdfPageRowPt(px, pageHeight);
 	const topPx = wordPdfPx(y + first.yPx) - (top ? extent(top.spacePx) : 0);
 	const endPx = bottom
