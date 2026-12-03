@@ -190,6 +190,40 @@ it('carries a kerned pair through the advance of the next word', () => {
 	expect((second?.xPx ?? 0) * 0.75).toBeCloseTo(116.01876, 4);
 });
 
+it('matches native character spacing and the line-end highlight edge', () => {
+	const data = readFileSync(
+		new URL('./__fixtures__/fonts/FixtureMetricSans-Regular.subset.ttf', import.meta.url),
+	);
+	const fontFamily = 'Carlito';
+	const fontSizePt = 11;
+	const fonts = new PdfFontSet([{ data, family: fontFamily }]);
+	const widthPx = (fonts.pick(fontFamily, false, false, 'Text')!.width('Text') * fontSizePt) / 0.75;
+	const fragments = Array.from({ length: 18 }, (_, runIndex) => ({
+		text: 'Text',
+		runIndex,
+		xPx: runIndex * widthPx,
+		widthPx,
+		fontFamily,
+		fontSizePt,
+		background: runIndex % 2 ? '#0000ff' : '#ff0000',
+		textRunProperties: String(runIndex),
+	}));
+	const line: LayoutLine = {
+		yPx: 0,
+		heightPx: 16,
+		fragments,
+		sourceStart: 0,
+		sourceEnd: 72,
+	};
+	const x = 70.8 / 0.75;
+	const placement = (i: number) => {
+		const fragment = fragments[i]!;
+		return wordFragmentPlacement(line, fragment, x + fragment.xPx, fonts, x, 816, 1056);
+	};
+	expect((placement(0)?.characterSpacingPx ?? 0) * 0.75).toBeCloseTo(0.0235, 4);
+	expect(placement(17)?.backgroundColumns?.end).toBe(3483);
+});
+
 it('starts a standalone dash on the Word printer grid', () => {
 	const data = readFileSync(
 		new URL('./__fixtures__/fonts/FixtureMetricSans-Regular.subset.ttf', import.meta.url),

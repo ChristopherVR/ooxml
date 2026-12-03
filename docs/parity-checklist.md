@@ -686,6 +686,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       in `tdf121111_fillStyleNone`.
 - [x] **P2** Paint character shading and highlights on Word's PDF device grid and retain their
       text placement boundaries. `char_background_editing` matches every pixel at 96 DPI.
+- [x] **P2** Match Word's character spacing within highlighted runs and the final highlight edge.
+      `char_highlight` and three native variants match every pixel at 96 DPI.
 - [x] **P2** Write Word shape paths with 8-bit opacity and three-decimal RGB channels and
       composite PDF pages in DeviceRGB. The interior fill in `tdf117028` matches Word, with
       outline geometry still differing.

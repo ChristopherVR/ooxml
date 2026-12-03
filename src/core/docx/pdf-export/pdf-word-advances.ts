@@ -47,11 +47,13 @@ const cleanText = (text: string) => text.replace(/[\t\n\r]/g, ' ').replaceAll('\
  *   (1 + 1/12800) + 0.5)`): if `>= 2` it takes 1 row off `adv[i]`; if `<= -2` it adds 1 row.
  * - At the end of a complete chunk (`chunkEnd < n`), the last glyph absorbs the remainder so the
  *   chunk reaches the same scaled nominal target, and the next chunk restarts from 0.
- * - The final glyph of a trailing incomplete chunk keeps `baseRows[i]`.
+ * - The final glyph of a trailing incomplete chunk normally keeps `baseRows[i]`. For a background
+ *   ending at the line edge, Word also snaps the last chunk's right edge.
  */
 export function wordGlyphAdvances(
 	nominalRows: readonly number[],
 	baseRows: readonly number[],
+	snapFinalChunk = false,
 ): number[] {
 	const count = nominalRows.length;
 	const advances = baseRows.slice();
@@ -75,7 +77,7 @@ export function wordGlyphAdvances(
 				);
 				const error = x + base + baseRows[i + 1]! - target;
 				advances[i] = error >= 2 ? base - 1 : error <= -2 ? base + 1 : base;
-			} else if (chunkEnd < count) {
+			} else if (chunkEnd < count || snapFinalChunk) {
 				advances[i] = Math.round(chunkNominal * (1 + CHUNK_SLOPE)) - x;
 			}
 			x += advances[i]!;
@@ -153,6 +155,12 @@ interface PendingWord {
 	allowUniformSpacing: boolean;
 	inlineMatrixStarts?: number[];
 	background?: true;
+	closeBackground?: true;
+}
+
+interface TextGroup {
+	start: number;
+	background: boolean;
 }
 
 /** PDF matrices restart at format boundaries along a single device advance sequence. */
@@ -160,7 +168,7 @@ function splitWordPositions(
 	advances: readonly number[],
 	baseRows: readonly number[],
 	widthsEm: readonly number[],
-	groupStarts: readonly number[],
+	groups: readonly TextGroup[],
 	drawPx: number,
 	firstColumn: number,
 	pageWidthPx: number,
@@ -169,12 +177,20 @@ function splitWordPositions(
 	const positions: number[] = [];
 	const spacing: number[] = [];
 	let deviceRows = 0;
-	for (const [index, start] of groupStarts.entries()) {
-		const end = groupStarts[index + 1] ?? advances.length;
+	for (const [index, { start, background }] of groups.entries()) {
+		const end = groups[index + 1]?.start ?? advances.length;
 		const widths = widthsEm.slice(start, end);
-		const characterSpacing = widths.every((width) => width === widths[0])
-			? (wordPdfCharacterSpacing(baseRows, widthsEm, drawPx, start, end - start) ?? 0)
-			: 0;
+		const equalWidths = widths.every((width) => width === widths[0]);
+		const characterSpacing =
+			equalWidths || background
+				? (wordPdfCharacterSpacing(
+						equalWidths ? baseRows : advances,
+						widthsEm,
+						drawPx,
+						start,
+						end - start,
+					) ?? 0)
+				: 0;
 		const groupOffsets = wordPdfTjOffsets(
 			advances.slice(start, end),
 			widths,
@@ -272,7 +288,7 @@ function planLine(
 	let runCut: number[] = [];
 	let runWidthEm: number[] = [];
 	let runWords: PendingWord[] = [];
-	let groupStarts: number[] = [];
+	let groups: TextGroup[] = [];
 	let previousProperties: string | undefined;
 	let groupStartsWithSpace = false;
 	let previousDash = false;
@@ -280,12 +296,12 @@ function planLine(
 	const recordGroup = (fragment: LayoutFragment, dash: boolean, space = false) => {
 		// Word restarts the PDF matrix on both sides of a dash sequence.
 		if (
-			!groupStarts.length ||
+			!groups.length ||
 			previousDash !== dash ||
 			fragment.textRunProperties !== previousProperties ||
 			(groupStartsWithSpace && !space)
 		) {
-			groupStarts.push(runNominal.length);
+			groups.push({ start: runNominal.length, background: !!fragment.background });
 			previousProperties = fragment.textRunProperties;
 			groupStartsWithSpace = space;
 		}
@@ -295,15 +311,15 @@ function planLine(
 	const flush = () => {
 		if (!runWords.length) return;
 		const drawPx = wordPdfFontSizePx(runSizePx, pageHeightPx);
-		const advances = wordGlyphAdvances(runNominal, runBase);
+		const advances = wordGlyphAdvances(runNominal, runBase, runWords.at(-1)?.closeBackground);
 		for (let i = 0; i < advances.length; i++) advances[i] = advances[i]! - runCut[i]!;
 		const split =
-			groupStarts.length > 1 && pageWidthPx > 0
+			groups.length > 1 && pageWidthPx > 0
 				? splitWordPositions(
 						advances,
 						runBase,
 						runWidthEm,
-						groupStarts,
+						groups,
 						drawPx,
 						wordTextRunStartColumn(line, paragraphXPx, runStartLayoutXPx),
 						pageWidthPx,
@@ -370,7 +386,7 @@ function planLine(
 		runCut = [];
 		runWidthEm = [];
 		runWords = [];
-		groupStarts = [];
+		groups = [];
 	};
 
 	for (let index = 0; index < fragments.length; index++) {
@@ -456,6 +472,7 @@ function planLine(
 			...(inlineMatrixStarts ? { inlineMatrixStarts } : {}),
 			allowUniformSpacing: !tagCut && textPieces.get(fragment.runIndex) === 1,
 			...(fragment.background && !spaced ? { background: true } : {}),
+			...(fragment.background && lastOnLine ? { closeBackground: true } : {}),
 		});
 		runEndLayoutXPx = endLayoutX;
 	}
