@@ -12,6 +12,7 @@ import type { LayoutBlock, LayoutTable, LayoutTableCell } from './input';
 import type { TextMeasurer } from './measure';
 import { cellRange, TWIP_PX, type ContentRange } from './table-autofit-measure';
 import { distributeColumns, type AutofitColumn } from './table-autofit-distribute';
+import { nestedFrameProfile } from './nested-frame-profile';
 
 type Table = Extract<LayoutBlock, { kind: 'table' }>;
 
@@ -159,6 +160,11 @@ function measureColumns(
 	return columns;
 }
 
+function frameOverhang(table: Table): number {
+	const profile = table.autofit?.fitParentCell ? nestedFrameProfile(table) : undefined;
+	return profile ? (profile.leftPx + profile.rightPx) / 2 : 0;
+}
+
 /** A table's own minimum and maximum widths (a nested table inside a cell). */
 function tableRange(table: Table, measurer: TextMeasurer, note: (message: string) => void) {
 	if (!table.autofit) {
@@ -168,9 +174,19 @@ function tableRange(table: Table, measurer: TextMeasurer, note: (message: string
 	const columns = measureColumns(table, table.autofit.columns, measurer, note);
 	const sum = (pick: (column: AutofitColumn) => number) =>
 		columns.reduce((acc, column) => acc + pick(column), 0);
+	const room = frameOverhang(table);
+	const preferred = table.autofit.fitParentCell ? (table.autofit.widthPx ?? 0) : 0;
 	return {
-		minPx: sum((column) => column.minPx),
-		maxPx: sum((column) => Math.max(column.minPx, column.preferredPx ?? column.maxPx)),
+		minPx:
+			Math.max(
+				preferred,
+				sum((column) => column.minPx),
+			) + room,
+		maxPx:
+			Math.max(
+				preferred,
+				sum((column) => Math.max(column.minPx, column.preferredPx ?? column.maxPx)),
+			) + room,
 	};
 }
 
@@ -197,12 +213,13 @@ export function resolveTableAutofit(
 	const columns = measureColumns(table, autofit.columns, measurer, note);
 	const first = table.rows[0]?.cells[0]?.padding;
 	const last = table.rows[0]?.cells.at(-1)?.padding;
+	const gridRoom = availablePx - frameOverhang(table);
 	const overhang = autofit.legacyMargins ? (first?.left ?? 0) : 0;
 	const reference = autofit.legacyMargins
-		? availablePx + (first?.left ?? 0) + (last?.right ?? 0)
-		: availablePx;
+		? gridRoom + (first?.left ?? 0) + (last?.right ?? 0)
+		: gridRoom;
 	const widths = distributeColumns(columns, {
-		availablePx: availablePx + overhang - Math.max(0, table.indentPx ?? 0),
+		availablePx: gridRoom + overhang - Math.max(0, table.indentPx ?? 0),
 		...(autofit.widthPx !== undefined
 			? { targetPx: autofit.widthPx }
 			: autofit.widthFraction !== undefined

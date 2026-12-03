@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadDocx, type Table } from '../index';
+import { packProbe } from '../word-spacing-docs';
 import { layoutDocumentModel } from './layout';
 import type { TextMeasurer } from './measure';
 import type { LayoutTableBox } from './result';
@@ -53,6 +54,24 @@ describe('AutoFit table columns against the grids Word saved', () => {
 			}
 		}
 	});
+});
+
+it.each([
+	['auto', 0, 13.2],
+	['dxa', 600, 30.48],
+] as const)('measures a nested %s width within an AutoFit parent', async (type, width, wordPt) => {
+	const borders = ['top', 'left', 'bottom', 'right']
+		.map((side) => `<w:${side} w:val="single" w:sz="4"/>`)
+		.join('');
+	const nested = `<w:tbl><w:tblPr><w:tblW w:type="${type}" w:w="${width}"/><w:tblBorders>${borders}</w:tblBorders></w:tblPr>
+		<w:tblGrid><w:gridCol w:w="254"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:type="dxa" w:w="360"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl>`;
+	const body = `<w:tbl><w:tblPr><w:tblW w:type="dxa" w:w="264"/><w:tblCellMar><w:left w:type="dxa" w:w="0"/><w:right w:type="dxa" w:w="0"/></w:tblCellMar></w:tblPr>
+		<w:tblGrid><w:gridCol w:w="264"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:type="dxa" w:w="264"/></w:tcPr>${nested}<w:p/></w:tc></w:tr></w:tbl>`;
+	const { model } = await loadDocx(await packProbe(body, undefined, 15, false));
+	const outer = layoutDocumentModel(model, courier).pages[0]!.columns[0]!.blocks[0];
+	if (outer?.kind !== 'table') throw new Error('Expected the enclosing table');
+	const frame = outer.rows[0]?.cellTables?.[0]?.[0];
+	expect(Math.abs((frame?.widthPx ?? 0) * 0.75 - wordPt)).toBeLessThan(0.05);
 });
 
 describe('resolveTableAutofit', () => {

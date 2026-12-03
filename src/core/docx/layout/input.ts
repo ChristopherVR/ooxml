@@ -422,6 +422,8 @@ export interface LayoutTableAutofit {
 	/** Preferred table width (`w:tblW`): pixels, or a fraction of the text column. */
 	widthPx?: number;
 	widthFraction?: number;
+	/** Resolve an AutoFit nested table inside the painted width of its enclosing AutoFit cell. */
+	fitParentCell?: true;
 	/** Compatibility modes before 15 let the cells' outer margins overhang the text column. */
 	legacyMargins?: boolean;
 }

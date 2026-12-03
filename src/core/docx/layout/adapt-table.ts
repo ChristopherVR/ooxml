@@ -145,7 +145,7 @@ export function adaptTable(
 		markLabel?: string,
 		tableStyle?: TableStyleConditionalFormatting,
 	) => LayoutParagraph,
-	_nested = false,
+	parentLayout?: NonNullable<Table['layout']>,
 ): LayoutTable {
 	const grid = table.grid?.map(twipsToPx);
 	const rowOverrides = table.rows.map((_, index) => table.rowProperties?.[index]?.tableOverrides);
@@ -318,7 +318,7 @@ export function adaptTable(
 								blocks: blocks.map((block) =>
 									block.type === 'paragraph'
 										? adaptCellParagraph(block)
-										: adaptTable(block, model, adaptParagraph, true),
+										: adaptTable(block, model, adaptParagraph, layoutFor(rowIndex) ?? 'fixed'),
 								),
 							}
 						: {}),
@@ -355,11 +355,15 @@ export function adaptTable(
 						),
 						...(table.widthTwips ? { widthPx: twipsToPx(table.widthTwips) } : {}),
 						...(table.widthPercent ? { widthFraction: table.widthPercent } : {}),
-						...(autofitOverhangsCellMargins(profile) ? { legacyMargins: true } : {}),
+						...(parentLayout === 'autofit'
+							? { fitParentCell: true as const }
+							: autofitOverhangsCellMargins(profile)
+								? { legacyMargins: true }
+								: {}),
 					},
 				}
 			: {}),
-		...(table.floating && !_nested
+		...(table.floating && parentLayout === undefined
 			? { floating: floatingFrame(table.floating, outerCellMarginsPx) }
 			: {}),
 		rows,

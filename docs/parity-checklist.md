@@ -1035,6 +1035,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `tdf160077_layoutInCellB.docx`.
 - [ ] **P2** An exact-height row can centre its text higher in Word when the text and bottom
       padding fit the authored height but the combined top and bottom padding do not.
+- [x] **P2** Floating drawings resolve `wp14:sizeRelH` and `wp14:sizeRelV` independently from the
+      page or margins before placement and painting. Word exports of `groupshape-relsize.docx`
+      and its width-only and height-only variants verify the resulting group geometry.
+- [ ] **P2** Word reads a fractional page dimension in `w:pgSz` as whole twips. Using the same
+      dimensions also requires matching the text flow in affected corpus documents.
 - [x] **P2** An empty next-page section marker takes over the preceding terminal manual page
       break, as in `tdf121666_lostPage.docx`.
 - [x] **P2** An inserted blank page before an odd- or even-page section break uses the sheet
@@ -1055,9 +1060,13 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P2** Multiple line spacing around inline pictures. Word 2013+ adds leading from the
       picture's run font on a line that contains only the picture. Mixed text and picture lines
       and the paragraph-mark metrics used by older modes still need layout coverage.
+- [x] **P2** Print Layout and PDF hide cached `SET` field results and keep the field in the
+      source, as in `105975.docx`.
 - [x] **P2** DrawingML outlines inherit the width, paint, dash, cap and join of their theme line
       style where the shape supplies no override. Word's RGB blending and shape color precision
       give `tdf96674.docx` the same PDF raster.
+- [x] **P2** PDF uses Word's whole-twip positions and extents for plain floating rectangles and
+      horizontal or vertical lines, including `tdf137025.docx` and `tdf113946.docx`.
 - [x] **P2** PDF keeps an Arial space at the tab after a numbered label or a plain-text bullet when
       it can preserve the label and the following text. This matches Word's extracted heading in
       `n758883.docx` and the Courier New bullet lists in the public corpus.
@@ -1072,13 +1081,6 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `n782061.docx`. Consecutive preserved spaces at a run boundary keep the glyphs on the same
       device grid, as in `n789482.docx`. Copying a run with a standard-font replacement glyph
       returns the original Unicode at that glyph position.
-- [x] **P2** PDF uses Word's whole-twip positions and extents for plain floating rectangles and
-      horizontal or vertical lines, including `tdf137025.docx` and `tdf113946.docx`.
-- [x] **P2** Print Layout and PDF hide cached `SET` field results and keep the field in the
-      source, as in `105975.docx`.
-- [x] **P2** Floating drawings resolve `wp14:sizeRelH` and `wp14:sizeRelV` independently from the
-      page or margins before placement and painting. Word exports of `groupshape-relsize.docx`
-      and its width-only and height-only variants verify the resulting group geometry.
 - [x] **P1** Linked text boxes (`wps:txbx/@id` and `wps:linkedTxbx`) flow on Print Layout pages:
       text one box cannot fit continues in the next box of the chain, in `seq` order, reflowed at
       that box's width; the last box keeps the rest clipped, as Word 16 draws it. Saved byte for byte
@@ -1311,6 +1313,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       extracted text order when the blank paragraph separates text in adjacent cells.
 - [x] **P2** An empty cell-ending paragraph immediately after a nested table takes no vertical
       space. Word exports its paragraph mark as a half-point space at the end of the table.
+- [x] **P2** Nested AutoFit tables size their grids within the cell of an enclosing AutoFit table,
+      including the outer border. An explicit nested width can expand the enclosing cell. Word's
+      `n779627.docx` and width variants verify the resulting frame widths.
 - [x] **P2** PDF export preserves the original Unicode for each left-to-right glyph drawn with a
       standard-font replacement. The browser and PDF export also share the browser's fallback
       measurements when the browser supplies them, so export keeps the displayed line breaks.
