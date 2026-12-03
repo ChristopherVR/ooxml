@@ -96,11 +96,12 @@ export function border(
 			: undefined;
 	const hex = cssHex(side.color);
 	const compound = compoundBorder(side.style, side.sizeEighthPoints ?? 4);
+	const thinStroke = preserveSingleWidth && (style === 'solid' || side.style === 'dashSmallGap');
 	// `sz` is in eighths of a point; a compound border takes the sum of its bands and gaps.
 	const widthPx = compound
 		? compound.reduce((sum, width) => sum + width, 0)
 		: Math.max(
-				style === 'double' ? 3 : preserveSingleWidth && style === 'solid' ? 0 : 1,
+				style === 'double' ? 3 : thinStroke ? 0 : 1,
 				(((side.sizeEighthPoints ?? 4) / 8) * 96) / 72,
 			);
 	const result: LayoutBorder = {

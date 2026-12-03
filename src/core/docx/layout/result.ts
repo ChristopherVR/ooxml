@@ -188,7 +188,7 @@ export interface LayoutCellGeometry {
 	verticalAlign?: 'top' | 'center' | 'bottom';
 	/** Height of the cell's content (with its top and bottom padding), for vertical alignment. */
 	contentHeightPx: number;
-	/** Nested frame borders are already included in source-coordinate content insets. */
+	/** Nested frame side borders are already included in source-coordinate content insets. */
 	borderInsetsReserved?: boolean;
 	alignmentHeightPx?: number;
 	/** Rows covered by a vertical merge that starts in this cell; its alignment spans them all. */

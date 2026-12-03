@@ -36,11 +36,6 @@ const PT_PER_PX = 0.75;
 // to 0.25 pt from the layout's 0.5 pt, and a three-row merge adds several (up to 1.6 pt measured);
 // tables without borders stay within 1 pt.
 const toleranceFor = (name: string) => (name.startsWith('vmn') ? 1 : 2);
-// Documents whose difference is understood and not fixed; the test fails when one starts to match.
-const knownGaps: Record<string, string> = {
-	bd_dbl4: 'a double border is not a solid edge, so the layout reserves no space for it',
-};
-
 type Found = Map<string, { page: number; y: number }>;
 function collect(
 	blocks: LayoutBlockBox[],
@@ -85,8 +80,7 @@ describe('table row sizing against the Word probe', () => {
 						`${row.label}: ${mine ? `page ${mine.page} y ${mine.y.toFixed(1)}` : 'missing'}, Word ${row.page}/${row.y}`,
 					);
 			}
-			if (name in knownGaps) expect(wrong, `${name} now matches: remove its gap`).not.toEqual([]);
-			else expect(wrong).toEqual([]);
+			expect(wrong).toEqual([]);
 		});
 	});
 });

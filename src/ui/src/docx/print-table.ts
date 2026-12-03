@@ -91,7 +91,7 @@ export function renderTable(
 			Object.assign(content.style, {
 				left: `${geometry.paddingLeftPx - (geometry.borderInsetsReserved ? measuredBorderWidth(cssBorder(borders?.left), borders?.left?.widthPx ?? 0) : 0)}px`,
 				right: `${geometry.paddingRightPx - (geometry.borderInsetsReserved && cellIndex === row.cells.length - 1 ? measuredBorderWidth(cssBorder(borders?.right), borders?.right?.widthPx ?? 0) : 0)}px`,
-				top: `${offset - (geometry.borderInsetsReserved ? measuredBorderWidth(cssBorder(borders?.top), borders?.top?.widthPx ?? 0) : 0)}px`,
+				top: `${offset - measuredBorderWidth(cssBorder(borders?.top), borders?.top?.widthPx ?? 0)}px`,
 			});
 			const textFrame = geometry.textFrame;
 			if (textFrame) {
@@ -126,14 +126,11 @@ export function renderTable(
 					zIndex: '1',
 				});
 
-				// Ordinary content coordinates start inside the CSS borders. Reserved nested coordinates
-				// already include source border insets, so their decorative origins stay in row coordinates.
+				// The layout includes the top border in the nested table's origin.
 				if (!geometry.borderInsetsReserved) {
 					layer.style.boxSizing = 'border-box';
 					layer.style.borderLeft = cssBorder(borders?.left);
-					layer.style.borderTop = cssBorder(borders?.top);
 					layer.style.borderLeftColor = 'transparent';
-					layer.style.borderTopColor = 'transparent';
 				}
 				const origin = document.createElement('div');
 				origin.className = 'dve-print-cell-frame-origin';

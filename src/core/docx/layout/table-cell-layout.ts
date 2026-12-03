@@ -167,9 +167,7 @@ export function stackCellBlocks(
 						nested: true,
 						...(edges ? { tableFragmentBottomPx: edges.bottom[index]!.widthPx } : {}),
 						tableFrameInsets: {
-							top:
-								(paragraph.tableFrameInsets?.top ?? 0) +
-								(reserveBorders ? (geometry.borders?.top?.widthPx ?? 0) : 0),
+							top: (paragraph.tableFrameInsets?.top ?? 0) + (geometry.borders?.top?.widthPx ?? 0),
 							bottom:
 								(paragraph.tableFrameInsets?.bottom ?? 0) +
 								(reserveBorders ? (geometry.borders?.bottom?.widthPx ?? 0) : 0),

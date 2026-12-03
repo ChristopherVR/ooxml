@@ -515,7 +515,7 @@ function paintTable(
 			const offset = cellVerticalOffset(geometry, row.heightPx);
 			const reserved = geometry.borderInsetsReserved;
 			const contentX = x + (reserved ? 0 : borderWidth(borders?.left)) + geometry.paddingLeftPx;
-			const contentY = rowY + (reserved ? 0 : borderWidth(borders?.top)) + offset;
+			const contentY = rowY + offset;
 			for (const nested of row.cellTables?.[cellIndex] ?? [])
 				paintTable(painter, nested, x + geometry.paddingLeftPx, rowY + offset, false);
 			if (withText && paragraphs.length) {

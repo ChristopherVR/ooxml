@@ -110,14 +110,15 @@ export function layoutRow(
 		const margins = cell.padding ?? { top: 0, right: 0, bottom: 0, left: 0 };
 		const leftBorder = frameBorders ? (cell.borders?.left?.widthPx ?? 0) : 0;
 		const rightBorder = frameBorders ? (cell.borders?.right?.widthPx ?? 0) : 0;
+		const top = margins.top + (cell.borders?.top?.widthPx ?? 0);
 		const padding = frameBorders
 			? {
-					top: margins.top + (cell.borders?.top?.widthPx ?? 0),
+					top,
 					bottom: margins.bottom,
 					left: leftBorder / 2 + Math.max(margins.left, leftBorder / 2),
 					right: Math.max(margins.right, rightBorder / 2) - rightBorder / 2,
 				}
-			: margins;
+			: { ...margins, top };
 		const externalRight =
 			frameBorders && geometry.length === row.cells.length - 1 ? rightBorder : 0;
 		const paintWidth =
@@ -164,7 +165,7 @@ export function layoutRow(
 		const trailingPx = content.tables?.length
 			? 0
 			: Math.max(0, content.heightPx - cellContentBottom(content.boxes));
-		return { heightPx, boxes: content.boxes, tables: content.tables ?? [], trailingPx };
+		return { heightPx, boxes: content.boxes, tables: content.tables ?? [], trailingPx, top };
 	});
 	// The text of a vertically merged cell is sized with the rows it spans, not with its first row.
 	const content = Math.max(
@@ -174,9 +175,7 @@ export function layoutRow(
 		),
 	);
 	// Word's minimum height is the space between the horizontal borders: the top border adds to it.
-	const topBorder = frameBorders
-		? Math.max(0, ...row.cells.map((cell) => cell.borders?.top?.widthPx ?? 0))
-		: 0;
+	const topBorder = Math.max(0, ...row.cells.map((cell) => cell.borders?.top?.widthPx ?? 0));
 	const minimumHeightPx = row.heightRule !== 'exact' && row.heightPx ? row.heightPx + topBorder : 0;
 	const heightPx =
 		row.heightRule === 'exact' && row.heightPx !== undefined
@@ -193,8 +192,8 @@ export function layoutRow(
 		...(laidOut.some((cell) => cell.tables.length)
 			? { cellTables: laidOut.map((cell) => cell.tables) }
 			: {}),
-		cellPadding: row.cells.map((cell) => ({
-			top: cell.padding?.top ?? 0,
+		cellPadding: row.cells.map((cell, index) => ({
+			top: laidOut[index]!.top,
 			bottom: cell.padding?.bottom ?? 0,
 		})),
 	};
