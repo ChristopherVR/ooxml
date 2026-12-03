@@ -801,6 +801,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       for an independent comparison against the same ooxml exports.
 - [x] **P2** Keep the first paragraph visible in fixed-height table rows with automatic top
       paragraph spacing, as measured against Word and LibreOffice (`tdf117982`).
+- [x] **P2** Clear a picture aligned to the top of the page from its own header's text when it
+      uses top-and-bottom wrapping. Word places the header below the picture on the Hindi corpus
+      document (`aee316e22c92`), including when the picture is behind body text.
 - [ ] **P2** The shared chart painter omits classic chart axis titles in Word Print Layout and PDF
       export (`tdf134676`).
 - [ ] **P2** A vertically merged cell with rotated text can force extra pages. `tdf127118` exports

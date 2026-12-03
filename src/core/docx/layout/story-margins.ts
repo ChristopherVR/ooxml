@@ -22,7 +22,7 @@ type StoryMarginsProbe = (sectionIndex: number, page: LayoutPageGeometry) => Sec
 const storyMarginsProbes = new WeakMap<StoryMargins, StoryMarginsProbe>();
 const storyHeightCaches = new WeakMap<
 	TextMeasurer,
-	WeakMap<HeaderFooterContent, Map<number, number>>
+	WeakMap<HeaderFooterContent, Map<string, number>>
 >();
 
 export function getStoryMarginsInfo(
@@ -47,13 +47,26 @@ export function createStoryMargins(
 		cache = new WeakMap();
 		storyHeightCaches.set(measurer, cache);
 	}
-	const heightOf = (content: HeaderFooterContent, widthPx: number): number => {
+	const heightOf = (
+		content: HeaderFooterContent,
+		widthPx: number,
+		headerTopPx: number | undefined,
+	): number => {
 		let heights = cache!.get(content);
 		if (!heights) cache!.set(content, (heights = new Map()));
-		const cached = heights.get(widthPx);
+		const key = `${widthPx}:${headerTopPx ?? ''}`;
+		const cached = heights.get(key);
 		if (cached !== undefined) return cached;
-		const height = flowStory(base, content.blocks, widthPx, measurer, options, note).heightPx;
-		heights.set(widthPx, height);
+		const height = flowStory(
+			base,
+			content.blocks,
+			widthPx,
+			measurer,
+			options,
+			note,
+			headerTopPx,
+		).heightPx;
+		heights.set(key, height);
 		return height;
 	};
 	const usesNumberRestarts = sections.some((section) => section.pageNumbering?.start !== undefined);
@@ -68,7 +81,9 @@ export function createStoryMargins(
 		// A negative margin tells Word to use the exact distance, allowing story overlap.
 		if (nominal < 0) return -nominal;
 		const content = headerFooterForPage(model, page, number, kind);
-		const height = content ? heightOf(content, width) : 0;
+		const height = content
+			? heightOf(content, width, kind === 'headers' ? distance : undefined)
+			: 0;
 		return height ? Math.max(nominal, distance + height) : nominal;
 	};
 	const fn: StoryMargins = (pages) => {

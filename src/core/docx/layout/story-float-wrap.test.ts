@@ -89,6 +89,45 @@ it('lets text use the full width beside a nonwrapping header float', async () =>
 	expect(overlapping.every((line) => at(line.fragments, 0).xPx === 0)).toBe(true);
 });
 
+it.each([false, true])(
+	'clears a top-and-bottom picture in the header (behind body: %s)',
+	async (behindText) => {
+		const model = await load('header-shape-wrap-square');
+		const section = at(model.sections, 0);
+		const header = section.headers?.default;
+		if (!header) throw new Error('Expected a header');
+		header.blocks = [
+			{
+				type: 'paragraph',
+				id: 'header',
+				runs: [
+					{
+						text: '',
+						image: {
+							relId: 'rId1',
+							partName: 'word/media/header.png',
+							contentType: 'image/png',
+							widthPx: 120,
+							heightPx: 170,
+							anchored: true,
+							placement: { relativeFromV: 'page', alignV: 'top', wrap: 'topAndBottom', behindText },
+						},
+					},
+					{ text: 'Header text' },
+				],
+			},
+		];
+		const { pages } = layoutDocumentModel(model, measure);
+		const story = at(createPageStories(model, pages, measure)(0), 0);
+		const picture = at(story.floats, 0);
+		const paragraph = at(story.blocks, 0);
+		if (paragraph.kind !== 'paragraph') throw new Error('Expected a header paragraph layout');
+		expect(picture.yPx).toBe(0);
+		expect(story.y + paragraph.yPx + at(paragraph.lines, 0).yPx).toBeCloseTo(picture.heightPx);
+		expect(at(pages, 0).marginTopPx).toBeCloseTo(story.y + story.heightPx);
+	},
+);
+
 it('wraps body lines around the same shape anchored in a footer', async () => {
 	const model = await load('header-shape-wrap-square');
 	const section = at(model.sections, 0);

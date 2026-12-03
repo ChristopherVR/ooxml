@@ -16,7 +16,7 @@ import { pageStyleRefs } from './page-style-refs';
 import { layoutSections } from './page-flow';
 import { isParagraphAnchoredV, pageFrames, placeInFrames } from './floats';
 import { positionFloats } from './position-floats';
-import { sameExclusions, wrapExclusions } from './wrap';
+import { floatExclusion, sameExclusions, wrapExclusions } from './wrap';
 import { inFlow, type LayoutBlockBox, type LayoutFloatBox, type LayoutPageBox } from './result';
 import type { LayoutReviewOptions } from './review-display';
 import { createTextBoxLayouts, type TextBoxLayouts } from './text-box-layout';
@@ -36,6 +36,7 @@ export function flowStory(
 	measurer: TextMeasurer,
 	options: LayoutReviewOptions,
 	note: (message: string) => void,
+	headerTopPx?: number,
 ) {
 	const {
 		sections: _sections,
@@ -70,6 +71,23 @@ export function flowStory(
 	const computedInput = withComputedFieldRuns(input, doc);
 	let result = layoutSections(computedInput, measurer);
 	const flowedWraps = new WeakSet<LayoutFloatBox>();
+	// A picture at the top of the paper can clear the header's own text even behind the body.
+	const headerWraps =
+		headerTopPx === undefined
+			? []
+			: (story?.blocks ?? []).flatMap((block) =>
+					block.kind === 'paragraph'
+						? (block.floats ?? [])
+								.filter(
+									(float) =>
+										float.relativeFromV === 'page' &&
+										float.alignV === 'top' &&
+										float.wrap === 'topAndBottom' &&
+										!float.relativeSize,
+								)
+								.map((float) => floatExclusion({ ...float, xPx: 0, yPx: -headerTopPx }))
+						: [],
+				);
 	// Word leaves story text over a behind-text picture with tight wrap. Its body wrapping is
 	// handled separately in story-floats.ts.
 	const storyFloatExclusions = () => {
@@ -84,14 +102,16 @@ export function flowStory(
 					: [],
 			),
 		);
-		if (!paragraphFloatKeys.size) return new Map();
+		if (!paragraphFloatKeys.size && !headerWraps.length) return new Map();
 		const filtered = result.pages.map((page) => ({
 			...page,
 			floats: (page.floats ?? []).filter((float) =>
 				paragraphFloatKeys.has(`${float.blockId}:${float.index}`),
 			),
 		}));
-		return wrapExclusions(filtered, flowedWraps);
+		const exclusions = wrapExclusions(filtered, flowedWraps);
+		if (headerWraps.length) exclusions.set(0, [...headerWraps, ...(exclusions.get(0) ?? [])]);
+		return exclusions;
 	};
 	if (positionFloats(computedInput, result.pages, 0, flowedWraps)) {
 		let exclusions = storyFloatExclusions();
@@ -272,7 +292,7 @@ export function createPageStories(
 	const numbers = pageNumberValues(model, pages);
 	const counts = sectionPageCounts(pages);
 	const styleRefs = pageStyleRefs(model, pages);
-	const cache = new WeakMap<Block[], Map<number, ReturnType<typeof flowStory>>>();
+	const cache = new WeakMap<Block[], Map<string, ReturnType<typeof flowStory>>>();
 	return (
 		index: number,
 		page = pages[index],
@@ -291,17 +311,19 @@ export function createPageStories(
 		for (const kind of ['header', 'footer'] as const) {
 			const content = headerFooterForPage(model, page, pageNumber, `${kind}s`);
 			if (!content) continue;
-			const source = fillFields(styleRefs.content(content, index).blocks, values, model);
-			let widths = cache.get(source);
-			if (!widths) cache.set(source, (widths = new Map()));
-			let flow = widths.get(widthPx);
-			if (!flow) {
-				flow = flowStory(model, source, widthPx, measurer, options, note);
-				widths.set(widthPx, flow);
-			}
 			const distance =
 				kind === 'header' ? section?.headerDistanceTwips : section?.footerDistanceTwips;
 			const distancePx = distance === undefined ? DEFAULT_DISTANCE_PX : distance / 15;
+			const headerTopPx = kind === 'header' ? distancePx : undefined;
+			const source = fillFields(styleRefs.content(content, index).blocks, values, model);
+			let widths = cache.get(source);
+			if (!widths) cache.set(source, (widths = new Map()));
+			const key = `${widthPx}:${headerTopPx ?? ''}`;
+			let flow = widths.get(key);
+			if (!flow) {
+				flow = flowStory(model, source, widthPx, measurer, options, note, headerTopPx);
+				widths.set(key, flow);
+			}
 			const y = kind === 'header' ? distancePx : page.heightPx - distancePx - flow.heightPx;
 			const column = storyColumn(flow, page, y);
 			const { floats: _bodyFloats, ...pageFrame } = page;
