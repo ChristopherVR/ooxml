@@ -22,7 +22,7 @@ export class PdfWork {
 	/** Content bytes (page streams and every form run) the document's pages may scan in all. */
 	bytesLeft: number;
 	/**
-	 * Picture work (decoded sample bytes plus three bytes for each pixel converted) the document's
+	 * Picture work (decoded sample bytes plus a few bytes for each pixel converted and encoded) the document's
 	 * pages may ask for in all. A page has a budget of its own as well (`PAGE_IMAGE_WORK`).
 	 */
 	imageLeft: number;

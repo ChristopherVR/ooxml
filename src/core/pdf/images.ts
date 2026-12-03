@@ -37,6 +37,9 @@ export interface ImageOptions {
 	budget?: { left: number };
 }
 
+/** Work charged for each pixel: the colour conversion plus the PNG encode of the result. */
+const PIXEL_WORK = 6;
+
 /** The picture work one page may ask for in all (about 100 million pixels). */
 export const PAGE_IMAGE_WORK = 300_000_000;
 
@@ -241,8 +244,9 @@ export async function decodeImage(
 			? { ...base, format: 'jpeg', data }
 			: unsupported('it is a YCCK JPEG whose colours would need decoding');
 	}
-	// Samples cost their bytes and a conversion of every pixel (a JPEG passes through as it is).
-	if (!charge(document, options, decoded.bytes.length + width * height * 3))
+	// Samples cost their bytes, then every pixel is converted and the result PNG encoded, all
+	// charged up front (a JPEG passes through as it is), so distinct bombs stop at the allowance.
+	if (!charge(document, options, decoded.bytes.length + width * height * PIXEL_WORK))
 		return unsupported('the page has more picture data than can be read');
 	const jpx =
 		decoded.imageFilter?.name === 'JPXDecode'
