@@ -53,6 +53,23 @@ describe('createFontFileMeasurer', () => {
 		expect(fresh.families.has('Nowhere')).toBe(true);
 	});
 
+	it('uses the Calibri line metrics when Word substitutes for a missing NexusSansOT font', () => {
+		const fonts = [
+			...referenceFonts(),
+			{ family: 'Calibri', data: font('FixtureMetricSans-Regular') },
+			{ family: 'Arial', data: font('LiberationSans-Regular') },
+		];
+		const spec = {
+			family: 'NexusSansOT',
+			sizePx: px(11),
+			bold: true,
+			fallback: { panose: '020B0504030101020102' },
+		};
+		const measure = createFontFileMeasurer(fonts);
+		expect(measure.lineHeightOf(spec)).toBe(measure.lineHeightOf({ ...spec, family: 'Calibri' }));
+		expect(measure.families.get(spec.family)).toEqual({ family: 'Calibri', source: 'substitute' });
+	});
+
 	it('resolves a semicolon-delimited East Asian font alias before its fallback', () => {
 		const family = 'ＭＳ 明朝;MS Mincho';
 		const data = font('LiberationSerif-Regular');

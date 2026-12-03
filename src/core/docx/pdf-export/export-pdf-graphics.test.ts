@@ -130,20 +130,26 @@ const omittedKinds = (report: { omitted: { kind: string }[] }) => report.omitted
 afterEach(() => vi.unstubAllGlobals());
 
 describe('exportDocxPdf graphics', () => {
-	it('extends a lone bottom border to the native Word paragraph rule ends', async () => {
-		const { model } = await docx(
-			'<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="000000"/></w:pBdr></w:pPr><w:r><w:t>Paragraph rule</w:t></w:r></w:p>',
-		);
-		const { bytes } = await exportDocxPdf(model);
-		const page = await (await openPdf(bytes)).page(0);
-		expect(page.rules).toContainEqual(
-			expect.objectContaining({
-				filled: true,
-				x0: expect.closeTo(70.584, 3),
-				x1: expect.closeTo(541.534, 3),
-			}),
-		);
-	});
+	it.each([
+		{ text: 'Paragraph rule', kind: 'populated' },
+		{ text: '', kind: 'empty' },
+	])(
+		'extends a lone bottom border under a $kind paragraph to Word’s rule ends',
+		async ({ text }) => {
+			const { model } = await docx(
+				`<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="000000"/></w:pBdr></w:pPr>${text && `<w:r><w:t>${text}</w:t></w:r>`}</w:p>`,
+			);
+			const { bytes } = await exportDocxPdf(model);
+			const page = await (await openPdf(bytes)).page(0);
+			expect(page.rules).toContainEqual(
+				expect.objectContaining({
+					filled: true,
+					x0: expect.closeTo(70.584, 3),
+					x1: expect.closeTo(541.534, 3),
+				}),
+			);
+		},
+	);
 
 	it('puts side rules on the Word page grid and covers the spacing between paragraphs', async () => {
 		const bordered = (text: string, before: number, after: number, secondLine = '') =>

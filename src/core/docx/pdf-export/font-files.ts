@@ -33,6 +33,10 @@ export interface FontFace {
 }
 
 const GENERIC = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui']);
+// Word's PDF uses Calibri for missing NexusSansOT, including for the paragraph mark.
+const WORD_FONT_SUBSTITUTES: ReadonlyMap<string, readonly string[]> = new Map([
+	['nexussansot', ['Calibri', 'Carlito']],
+]);
 const key = (family: string) =>
 	family
 		.trim()
@@ -94,6 +98,7 @@ export class DocxPdfFontFiles {
 		if (alternateFace) return { family: alternateFace, source: 'altName' };
 		for (const name of alternate ? [...names, alternate] : names) {
 			const candidates = [
+				...(WORD_FONT_SUBSTITUTES.get(name) ?? []),
 				...(Object.hasOwn(METRIC_FONT_SUBSTITUTES, name)
 					? METRIC_FONT_SUBSTITUTES[name]!.fallbacks
 					: []),

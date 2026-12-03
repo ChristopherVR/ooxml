@@ -166,8 +166,7 @@ function paintPageParagraphRule(
 	)
 		return false;
 	const line = topBorder ? lines[0] : lines.at(-1);
-	if (!line || (!topBorder && !line.fragments.some((part) => part.object || part.text.trim())))
-		return false;
+	if (!line) return false;
 
 	const thickness = wordPdfBorderPx(border.widthPx);
 	if (thickness <= 0) return true;

@@ -624,6 +624,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       Native indented and spaced paragraphs verify the bounds, and page one of `tdf153136` is exact.
 - [x] **P2** Paint single bottom borders below populated paragraphs on Word's page grid.
       Native spacing, border-width and indent probes verify the horizontal outset.
+- [x] **P2** Paint the same isolated bottom rules below empty paragraphs. The body rule in
+      `tdf164905` matches Word exactly. `forum-mso-en-13192-min` also matches at every pixel
+      with Word's Calibri fallback for the missing NexusSansOT paragraph mark.
 - [x] **P2** Paint isolated solid top borders in page-anchored paragraph frames on Word's PDF grid.
       The footer rule in `tdf129382` matches Word pixel for pixel across four gap and width probes.
 - [x] **P2** Preserve Word's three significant digits in PDF RGB channels. A native probe covers
