@@ -408,16 +408,35 @@ function paintTable(
 			if (withText && paragraphs.length) {
 				// A vertical merge shows its text below its first row; other cells clip to their box.
 				const clip = !(geometry.mergeRows && geometry.mergeRows > 1);
+				const rotation = geometry.textRotation;
 				hooks?.close();
-				if (clip) {
+				if (rotation) {
 					page.save();
-					page.rect(x, rowY, width, height);
+					page.rect(x, rowY, width, rotation.cellHeightPx);
 					page.op('W n');
+					const direction = rotation.degrees === 90 ? 1 : -1;
+					const tx = x + rotation.xPx;
+					const ty = rowY + rotation.yPx;
+					page.concat([0, direction, -direction, 0, tx, ty]);
+					const paint = () => {
+						for (const paragraph of paragraphs) paintParagraph(painter, paragraph, 0, 0, true);
+						hooks?.close();
+					};
+					if (hooks)
+						hooks.withTransform((px, py) => [tx - py * direction, ty + px * direction], paint);
+					else paint();
+					page.restore();
+				} else {
+					if (clip) {
+						page.save();
+						page.rect(x, rowY, width, height);
+						page.op('W n');
+					}
+					for (const paragraph of paragraphs)
+						paintParagraph(painter, paragraph, contentX, contentY, true);
+					hooks?.close();
+					if (clip) page.restore();
 				}
-				for (const paragraph of paragraphs)
-					paintParagraph(painter, paragraph, contentX, contentY, true);
-				hooks?.close();
-				if (clip) page.restore();
 			}
 			hooks?.endCell();
 		});

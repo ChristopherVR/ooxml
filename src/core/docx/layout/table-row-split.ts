@@ -119,6 +119,7 @@ export function splitRowAtHeight(
 	const before: RowLayout = {
 		heightPx: beforeHeightPx,
 		cells: splits.map((split) => split.before),
+		...(row.rotatedCells ? { rotatedCells: row.rotatedCells } : {}),
 		...(row.cellTables
 			? {
 					cellTables: row.cellTables.map((tables, index) =>

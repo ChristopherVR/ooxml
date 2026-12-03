@@ -12,6 +12,8 @@ import type {
 } from './result';
 import { stackCellBlocks } from './table-cell-layout';
 import { hasCellFloats, stackFloatingCell, type CellSides } from './cell-floats';
+import type { RotatedTableCell } from './rotated-table-cell-layout';
+import { fontOf } from './paragraph-tokens';
 
 export interface RowLayout {
 	heightPx: number;
@@ -26,6 +28,7 @@ export interface RowLayout {
 	/** Space after the last paragraph of each cell (px): it belongs to the end of the story, so a
 	 * continuation fragment keeps it even though the paragraph boxes do not carry it. */
 	trailingPx?: number[];
+	rotatedCells?: ReadonlyMap<number, RotatedTableCell>;
 }
 
 /**
@@ -112,6 +115,7 @@ export function layoutRow(
 	const exactHeightPx = row.heightRule === 'exact' ? row.heightPx : undefined;
 	let x = 0;
 	const geometry: LayoutCellGeometry[] = [];
+	let rotatedCells: Map<number, RotatedTableCell> | undefined;
 	const laidOut = row.cells.map((cell) => {
 		const continuation = remaining?.[geometry.length];
 		const starts = continuation
@@ -140,21 +144,29 @@ export function layoutRow(
 		const paintWidth =
 			widthPx + (frameBorders ? (leftBorder - rightBorder) / 2 + externalRight : 0);
 		const frameX = frameBorders ? ((frameLeftBorderPx ?? leftBorder) - leftBorder) / 2 : 0;
-		const content = stackCellBlocks(
-			cell,
-			Math.max(1, paintWidth - padding.left - padding.right - externalRight),
-			measurer,
-			note,
-			padding.top,
-			starts,
-			physicalFragments,
-			{
-				paddingLeftPx: padding.left,
-				paddingRightPx: padding.right + externalRight,
-				...(page ? { page } : {}),
-			},
-		);
-		const heightPx = content.heightPx + padding.bottom;
+		const rotation = cell.textRotation;
+		if (rotation) (rotatedCells ??= new Map()).set(geometry.length, { cell, rotation, padding });
+		const content: ReturnType<typeof stackCellBlocks> = rotation
+			? { boxes: [], heightPx: padding.top }
+			: stackCellBlocks(
+					cell,
+					Math.max(1, paintWidth - padding.left - padding.right - externalRight),
+					measurer,
+					note,
+					padding.top,
+					starts,
+					physicalFragments,
+					{
+						paddingLeftPx: padding.left,
+						paddingRightPx: padding.right + externalRight,
+						...(page ? { page } : {}),
+					},
+				);
+		const naturalRotatedHeight =
+			rotation && !row.heightPx && !cell.rowSpan
+				? measurer.lineHeightOf(fontOf(cell.paragraphs[0]?.runs[0] ?? { text: '' }))
+				: 0;
+		const heightPx = content.heightPx + padding.bottom + naturalRotatedHeight;
 		let alignContentHeightPx = heightPx;
 		const alignVertically = cell.verticalAlign === 'bottom' || cell.verticalAlign === 'center';
 		if (alignVertically) {
@@ -227,6 +239,7 @@ export function layoutRow(
 		...(minimumHeightPx ? { minimumHeightPx } : {}),
 		cells: laidOut.map((cell) => cell.boxes),
 		geometry,
+		...(rotatedCells ? { rotatedCells } : {}),
 		...(trailing.some((px) => px > 0) ? { trailingPx: trailing } : {}),
 		...(laidOut.some((cell) => cell.tables.length)
 			? { cellTables: laidOut.map((cell) => cell.tables) }

@@ -16,6 +16,7 @@ import { placeSplitFloatingTable } from './flow-split-floating-table';
 import type { TextMeasurer } from './measure';
 import type { LayoutTable, LayoutTableRow, OversizedCantSplitRow } from './input';
 import type { LayoutTableBox, LayoutTableRowBox } from './result';
+import { placeRotatedTableCells } from './rotated-table-cell-layout';
 
 /**
  * Places a table row by row, splitting a row across a page/column boundary
@@ -161,6 +162,7 @@ export function placeTable(
 	}
 	const fragmentBorders = new TableFragmentBorders();
 	let fragmentRows: LayoutTableRowBox[] = [];
+	const rotatedCells = new WeakMap<LayoutTableRowBox, NonNullable<RowLayout['rotatedCells']>>();
 	let fragmentHeight = 0;
 	const footnotes = resolveFootnotes
 		? new TableFootnotes(cursor, table, () => fragmentHeight, resolveFootnotes)
@@ -177,6 +179,7 @@ export function placeTable(
 			geometry: layout.geometry,
 			...(layout.cellTables ? { cellTables: layout.cellTables } : {}),
 		};
+		if (layout.rotatedCells) rotatedCells.set(box, layout.rotatedCells);
 		fragmentHeight += layout.heightPx;
 		fragmentBorders.record(layout.borderBottomPx);
 		return box;
@@ -185,6 +188,7 @@ export function placeTable(
 	function flushFragment() {
 		fragmentHeight += fragmentBorders.restore(fragmentRows.at(-1));
 		alignMergedCells(fragmentRows);
+		placeRotatedTableCells(fragmentRows, rotatedCells, measurer, note);
 		if (!fragmentRows.length) {
 			footnotes?.holdFragment();
 			return;

@@ -367,6 +367,8 @@ export interface LayoutTableCell {
 	/** `#rrggbb` shading fill. */
 	shading?: string;
 	verticalAlign?: 'top' | 'center' | 'bottom';
+	/** Quarter-turn for the contents of a cell with `w:textDirection`. */
+	textRotation?: 90 | 270;
 }
 
 export interface LayoutTableRow {

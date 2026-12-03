@@ -1047,6 +1047,13 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** In Print Layout and PDF export, contextual spacing compares the last paragraph
       of a table cell with the end marker's default paragraph style. Word's row baselines
       match in `table-style-contextual-spacing-rows.docx`.
+- [x] **P2** Print Layout and PDF rotate direct paragraphs in ordinary `btLr` and `tbRl` cells
+      against the cell height in each table fragment. Word's page count and extracted text
+      match in `tdf127118.docx`, including the merged cell across the page boundary.
+- [ ] **P2** Rotated cells with nested tables, floats, or notes and upright East Asian cell
+      writing directions need Print Layout and PDF coverage. The table border raster in
+      `tdf127118.docx` still differs from Word.
+- [x] **P2** Word drops automatic paragraph spacing at the outer edges of a table cell.
 - [x] **P2** In AutoFit tables with an absolute preferred width and rows that omit trailing
       columns, consistent merged-cell widths can determine otherwise unsized grid columns.
 - [ ] **P1** Merged cells are read-only on Print Layout pages.

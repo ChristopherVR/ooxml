@@ -93,6 +93,19 @@ export function renderTable(
 				right: `${geometry.paddingRightPx - (geometry.borderInsetsReserved && cellIndex === row.cells.length - 1 ? measuredBorderWidth(cssBorder(borders?.right), borders?.right?.widthPx ?? 0) : 0)}px`,
 				top: `${offset - (geometry.borderInsetsReserved ? measuredBorderWidth(cssBorder(borders?.top), borders?.top?.widthPx ?? 0) : 0)}px`,
 			});
+			const rotation = geometry.textRotation;
+			if (rotation) {
+				const left = measuredBorderWidth(cssBorder(borders?.left), borders?.left?.widthPx ?? 0);
+				const top = measuredBorderWidth(cssBorder(borders?.top), borders?.top?.widthPx ?? 0);
+				Object.assign(content.style, {
+					left: `${rotation.xPx - left}px`,
+					top: `${rotation.yPx - top}px`,
+					right: 'auto',
+					width: `${rotation.lengthPx}px`,
+					transformOrigin: '0 0',
+					transform: `rotate(${rotation.degrees}deg)`,
+				});
+			}
 			const nestedTables = row.cellTables?.[cellIndex] ?? [];
 			if (nestedTables.length) {
 				const layer = document.createElement('div');

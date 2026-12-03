@@ -38,8 +38,8 @@ import type {
 
 const twipsToPx = twipsToPixels;
 
-/** Word compares the final paragraph with the cell end's default paragraph style. */
-function applyCellContextualSpacing(
+/** Word drops automatic spacing at cell edges and compares the final paragraph with the end mark. */
+function applyCellParagraphSpacing(
 	blocks: (LayoutParagraph | LayoutTable)[],
 	defaultStyle: { styleId: string },
 ): (LayoutParagraph | LayoutTable)[] {
@@ -50,13 +50,19 @@ function applyCellContextualSpacing(
 	return blocks.map((block, index) => {
 		if (block.kind !== 'paragraph') return block;
 		const previous = asParagraph(blocks[index - 1]);
-		if (!block.contextualSpacing && !previous?.contextualSpacing) return block;
-		const next = index + 1 === blocks.length ? defaultStyle : asParagraph(blocks[index + 1]);
+		const atEnd = index + 1 === blocks.length;
+		const autoBefore = index === 0 && block.autoSpacing?.before;
+		const autoAfter = atEnd && block.autoSpacing?.after;
+		if (!autoBefore && !autoAfter && !block.contextualSpacing && !previous?.contextualSpacing)
+			return block;
+		const next = atEnd ? defaultStyle : asParagraph(blocks[index + 1]);
 		const { beforeTwips, afterTwips } = contextualSpacingTwips(previous, withStyle(block), next);
+		const before = autoBefore ? 0 : beforeTwips;
+		const after = autoAfter ? 0 : afterTwips;
 		return {
 			...block,
-			...(beforeTwips !== undefined ? { spacingBeforeTwips: twips(beforeTwips) } : {}),
-			...(afterTwips !== undefined ? { spacingAfterTwips: twips(afterTwips) } : {}),
+			...(before !== undefined ? { spacingBeforeTwips: twips(before) } : {}),
+			...(after !== undefined ? { spacingAfterTwips: twips(after) } : {}),
 		};
 	});
 }
@@ -336,7 +342,7 @@ export function adaptTable(
 						lineSpacingTwips: NO_TWIPS,
 					};
 				};
-				const cellBlocks = applyCellContextualSpacing(
+				const cellBlocks = applyCellParagraphSpacing(
 					blocks.map((block) =>
 						block.type === 'paragraph'
 							? adaptCellParagraph(block)
@@ -344,6 +350,19 @@ export function adaptTable(
 					),
 					defaultParagraphStyle,
 				);
+				const textRotation =
+					!table.floating &&
+					parentLayout === undefined &&
+					cellBlocks.every(
+						(block) =>
+							block.kind === 'paragraph' && !block.floats?.length && !block.footnotes?.length,
+					)
+						? cell.textDirection === 'tbRl'
+							? 90
+							: cell.textDirection === 'btLr'
+								? 270
+								: undefined
+						: undefined;
 				return {
 					paragraphs: cellBlocks.filter((block) => block.kind === 'paragraph'),
 					...(cell.gridSpan !== undefined ? { gridSpan: cell.gridSpan } : {}),
@@ -359,6 +378,7 @@ export function adaptTable(
 					padding,
 					...(borders ? { borders } : {}),
 					...(fill ? { shading: fill } : {}),
+					...(textRotation ? { textRotation } : {}),
 					// `both` (vertically justified) has no layout support yet and renders as top, as before.
 					...(cell.verticalAlign
 						? { verticalAlign: cell.verticalAlign === 'both' ? 'top' : cell.verticalAlign }

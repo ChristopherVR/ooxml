@@ -197,6 +197,24 @@ describe('exportDocxPdf graphics', () => {
 		expect(text).toContain('Inline');
 	});
 
+	it('turns a cell’s text at the bottom of the rows it spans', async () => {
+		const { model } = await docx(`<w:tbl>
+			<w:tblPr><w:tblLayout w:type="fixed"/></w:tblPr>
+			<w:tblGrid><w:gridCol w:w="480"/><w:gridCol w:w="1600"/></w:tblGrid>
+			<w:tr><w:trPr><w:trHeight w:val="1200" w:hRule="exact"/></w:trPr><w:tc>
+				<w:tcPr><w:vMerge w:val="restart"/><w:textDirection w:val="btLr"/></w:tcPr>
+				<w:p><w:r><w:t>Rotated vertically</w:t></w:r></w:p>
+			</w:tc><w:tc><w:p><w:r><w:t>One</w:t></w:r></w:p></w:tc></w:tr>
+			<w:tr><w:trPr><w:trHeight w:val="1200" w:hRule="exact"/></w:trPr><w:tc>
+				<w:tcPr><w:vMerge/></w:tcPr><w:p/>
+			</w:tc><w:tc><w:p><w:r><w:t>Two</w:t></w:r></w:p></w:tc></w:tr>
+		</w:tbl>`);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const { content } = inspect(bytes);
+		expect(content).toMatch(/0 -1 1 0 [\d.]+ 256 cm/);
+		expect(content.match(/0 -1 1 0 /g)).toHaveLength(1);
+	});
+
 	it('keeps a large opaque PNG stream compressed in PDF and ignores unused PNG metadata', async () => {
 		const picture = `<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="width:160pt;height:160pt"><v:imagedata r:id="rId5"/></v:shape></w:pict></w:r></w:p>`;
 		const png = Buffer.concat([blackPng(160, 160, true), Buffer.of(10)]);

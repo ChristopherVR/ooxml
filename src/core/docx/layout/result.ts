@@ -184,6 +184,14 @@ export interface LayoutCellGeometry {
 	alignmentHeightPx?: number;
 	/** Rows covered by a vertical merge that starts in this cell; its alignment spans them all. */
 	mergeRows?: number;
+	/** Rotated text origin relative to the cell's outer edge in this page fragment. */
+	textRotation?: {
+		degrees: 90 | 270;
+		xPx: number;
+		yPx: number;
+		lengthPx: number;
+		cellHeightPx: number;
+	};
 }
 
 export interface LayoutTableRowBox {
