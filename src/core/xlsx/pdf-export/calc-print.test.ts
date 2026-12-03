@@ -59,7 +59,11 @@ it('maps explicit Excel row heights to the Calc print grid', async () => {
 	const first = spans.find(({ text }) => text === 'First');
 	const second = spans.find(({ text }) => text === 'Second');
 	if (!first || !second) throw new Error('Expected text from both fixed-height rows');
-	expect(second.y - first.y).toBeCloseTo(15.7323, 3);
+	expect(second.y - first.y).toBeCloseTo(15.7323, 2);
+	for (const position of [first.x, first.y, second.y]) {
+		const millipoints = position * 1000;
+		expect(millipoints).toBeCloseTo(Math.round(millipoints), 3);
+	}
 });
 
 it('fills adjacent Calc cells in one path when they share a background', async () => {

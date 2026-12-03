@@ -340,6 +340,7 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Calc PDF cell text uses standard Latin ligatures from supplied fonts and preserves
       the original text for selection and extraction.
 - [x] **P2** Calc PDF embeds glyph advances at Calc's whole-thousandth-of-an-em precision.
+- [x] **P2** Calc PDF writes worksheet text positions at the printer's thousandth-point precision.
 - [x] **P2** Calc PDF reads legacy VML form control positions and constrains their offsets to
       the anchor cells. Excel PDF keeps using the DrawingML positions.
 - [x] **P2** Calc PDF draws the print appearances of legacy checkboxes, option buttons and list

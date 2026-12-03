@@ -245,10 +245,11 @@ export function paintCellText(
 	const available = Math.max(0, w - 2 * padding - view.indentPx);
 	const deviceUnit = CALC_PRINT_UNIT / deviceScale;
 	const deviceSize = (size: number) => Math.round(size / deviceUnit) * deviceUnit;
-	// Calc writes the mapped font size in PDF points to three decimal places.
+	// Calc writes font sizes and text positions in PDF points to three decimal places.
 	const millipoints = (72 / 96) * deviceScale * 1000;
-	const printSize = (size: number) =>
-		calcProfile ? Math.round(deviceSize(size) * millipoints) / millipoints : size;
+	const printCoordinate = (value: number) =>
+		calcProfile ? Math.round(value * millipoints) / millipoints : value;
+	const printSize = (size: number) => (calcProfile ? printCoordinate(deviceSize(size)) : size);
 	const style = {
 		family: font.family,
 		size: printSize(font.sizePx),
@@ -422,7 +423,7 @@ export function paintCellText(
 				const color = parseColor(font.color);
 				page.fillColor(color?.r ?? 0, color?.g ?? 0, color?.b ?? 0);
 			}
-			layout.paint(page, pen, baseline);
+			layout.paint(page, printCoordinate(pen), printCoordinate(baseline));
 			for (const offset of [
 				...(font.underline ? [font.sizePx * 0.1] : []),
 				...(font.underline === 'double' ? [font.sizePx * 0.22] : []),
