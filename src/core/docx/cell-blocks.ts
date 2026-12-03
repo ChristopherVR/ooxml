@@ -1,4 +1,5 @@
 import type { Block, Paragraph, TableCell } from './model';
+import { isEmptyParagraph } from './paragraph-content';
 /** Source child order, with current direct paragraphs and any new paragraphs beside their source anchor. */
 export function cellSourceBlocks(cell: TableCell): Block[] {
 	if (!cell.sourceBlocks) return cell.paragraphs;
@@ -30,12 +31,28 @@ export function cellSourceBlocks(cell: TableCell): Block[] {
  * row by row, a cell's paragraphs and the tables nested in it in the order they come. Headers,
  * footers, notes and text boxes are not searched, as in Word.
  */
-export function documentParagraphs(blocks: readonly Block[]): Paragraph[] {
+export function documentParagraphs(
+	blocks: readonly Block[],
+	{ skipEmptyMergeContinuations = false }: { skipEmptyMergeContinuations?: boolean } = {},
+): Paragraph[] {
 	const result: Paragraph[] = [];
 	const visit = (items: readonly Block[]) => {
 		for (const block of items) {
-			if (block.type === 'paragraph') result.push(block);
-			else for (const row of block.rows) for (const cell of row) visit(cellSourceBlocks(cell));
+			if (block.type === 'paragraph') {
+				result.push(block);
+				continue;
+			}
+			for (const row of block.rows)
+				for (const cell of row) {
+					const contents = cellSourceBlocks(cell);
+					if (
+						skipEmptyMergeContinuations &&
+						cell.verticalMerge === 'continue' &&
+						contents.every((item) => item.type === 'paragraph' && isEmptyParagraph(item))
+					)
+						continue;
+					visit(contents);
+				}
 		}
 	};
 	visit(blocks);

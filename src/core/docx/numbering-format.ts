@@ -96,7 +96,7 @@ export function computeListNumbering(model: DocumentModel): ListNumbering {
 	const sectionBreaks = new Set(
 		model.sections?.slice(0, -1).map((section) => section.endsAtBlockId),
 	);
-	for (const paragraph of documentParagraphs(model.blocks)) {
+	for (const paragraph of documentParagraphs(model.blocks, { skipEmptyMergeContinuations: true })) {
 		if (sectionBreaks.has(paragraph.id) && isEmptyParagraph(paragraph)) continue;
 		const label = catalog && paragraphLabel(paragraph, model, catalog, counters);
 		if (label) labels.set(paragraph.id, label);

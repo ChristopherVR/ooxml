@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { loadDocx } from './parse';
+import type { Paragraph } from './model';
 import { computeListLabels } from './numbering-format';
 import { restartCases, restartFixture } from './test-support/restart-fixture';
 
@@ -64,6 +65,36 @@ it('resolves restart and start overrides per numbering instance without sharing 
 	}));
 	const labels = computeListLabels(model);
 	expect(model.blocks.map((p) => labels.get(p.id)?.text)).toEqual(['7.', '1.', '8.', '2.', '9.']);
+});
+
+it.each([
+	['', undefined, '2.'],
+	['Hidden continuation', '2.', '3.'],
+])('counts continuation content but skips empty merged marks (%j)', async (text, hidden, after) => {
+	const { model } = await loadDocx(await restartFixture(undefined));
+	const numbered = (id: string, text: string): Paragraph => ({
+		type: 'paragraph',
+		id,
+		runs: [{ text }],
+		numbering: { numId: 1, level: 0 },
+	});
+	model.blocks = [
+		{
+			type: 'table',
+			id: 'table',
+			rows: [
+				[{ verticalMerge: 'restart', paragraphs: [numbered('first', '')] }],
+				[{ verticalMerge: 'continue', paragraphs: [numbered('hidden', text)] }],
+			],
+		},
+		numbered('after', 'After table'),
+	];
+	const labels = computeListLabels(model);
+	expect(['first', 'hidden', 'after'].map((id) => labels.get(id)?.text)).toEqual([
+		'1.',
+		hidden,
+		after,
+	]);
 });
 
 it('initializes omitted ancestors when an outline starts at a nested level', async () => {
