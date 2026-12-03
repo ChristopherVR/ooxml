@@ -174,6 +174,8 @@ export function planInstanceMember(
 	inst: GroupMemberInstance,
 	pose: InstanceMemberPose,
 	check: () => void,
+	/** The page sheet and document sheet, whose formulas may read the member too. */
+	sheets: readonly Element[] = [],
 ): () => void {
 	const cell = (name: string) => inst.sheet.byName.get(name.toLowerCase());
 	const overrides = new Map<InstanceCell, number>();
@@ -221,6 +223,6 @@ export function planInstanceMember(
 	};
 	touch(inst.sheet, [...local.keys()]);
 	for (const write of writes) touch(write.sheet, write.cell.names);
-	assertNoPageDependents(root, shape, changed, check);
+	assertNoPageDependents(root, shape, changed, check, sheets);
 	return () => writeInstanceResult(inst.sheet, cell, local, writes, check, formulas);
 }

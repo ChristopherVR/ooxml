@@ -1,3 +1,4 @@
+import { registerVisioRecalculationContext } from './edit-recalculate-context';
 import { NS } from '../xml/index';
 import { relAttr } from '../xml/index';
 import { VisioPackage } from './package';
@@ -61,6 +62,8 @@ export async function editVsdxData(
 		const source = await visioXml(pkg, path, 'PageContents');
 		roots.set(pageId, (source.ownerDocument!.cloneNode(true) as Document).documentElement);
 	}
+	// Formulas of the page and document sheets read what the linked data changes as well.
+	await registerVisioRecalculationContext(pkg, roots);
 	const dirtyPages = new Set<string>();
 	let recordsetsPart = await related(pkg, documentPart, 'recordsets', false);
 	if (recordsetsPart) await visioXml(pkg, recordsetsPart, 'DataRecordSets');

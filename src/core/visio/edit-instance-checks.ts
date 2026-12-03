@@ -7,6 +7,15 @@ import { analyzeVisioFormula } from './formula';
 import { fail } from './package-common';
 import { attribute } from './sheet';
 import { isRelationshipsOnly } from './container-relationships';
+import { visioRecalculationContext } from './edit-recalculate-context';
+
+/** The page sheet of a page and the document sheet: formulas outside the page contents that read them. */
+export function storedSheetsOf(roots: ReadonlyMap<string, Element>, pageId: string): Element[] {
+	const context = visioRecalculationContext(roots);
+	return [context?.pageSheets.get(pageId), context?.documentSheet].filter(
+		(node): node is Element => node !== undefined,
+	);
+}
 
 /**
  * Formulas of other shapes on the page that read the cells this edit changes are not

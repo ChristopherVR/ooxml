@@ -153,3 +153,65 @@ describe('an action target read from a page sheet', () => {
 		);
 	});
 });
+
+const box = (extra = '') =>
+	cell('PinX', 2) +
+	cell('PinY', 2) +
+	len('Width', 2) +
+	len('Height', 1) +
+	len('LocPinX', 1, 'Width*0.5') +
+	len('LocPinY', 0.5, 'Height*0.5') +
+	extra;
+const stencil = shape('6', box(), 'Type="Shape"');
+const instanceOf = (id = '1') =>
+	`<Shape ID="${id}" Type="Shape" Master="2">${cell('PinX', 2)}${cell('PinY', 6)}</Shape>`;
+
+describe('a stencil shape resized under a page sheet reader', () => {
+	const resizeInstance: VisioEdit = {
+		type: 'resize-shape',
+		pageId: '0',
+		shapeId: '1',
+		width: 4,
+		height: 2,
+	};
+	for (const formula of ['Sheet.1!Width*1', 'Sheet.1!Height*1'])
+		it(`refuses ${formula}`, async () => {
+			const bytes = await fixture({
+				masters: [{ id: '2', shapes: stencil }],
+				pages: [
+					{ id: '0', contents: `<Shapes>${instanceOf()}</Shapes>`, pageCells: reader(formula) },
+				],
+			});
+			const result = await outcome(bytes, resizeInstance);
+			expect(result).toMatchObject({ code: 'EDIT_UNSUPPORTED_DEPENDENCY' });
+		});
+	it('refuses a member of a resized group', async () => {
+		const group = shape(
+			'9',
+			len('Width', 4) +
+				len('Height', 3) +
+				cell('PinX', 5) +
+				cell('PinY', 6) +
+				len('LocPinX', 1, 'Width*0.25') +
+				len('LocPinY', 0.75, 'Height*0.25') +
+				cell('Angle', 0) +
+				`<Shapes>${instanceOf()}</Shapes>`,
+			'Type="Group"',
+		);
+		const bytes = await fixture({
+			masters: [{ id: '2', shapes: stencil }],
+			pages: [
+				{ id: '0', contents: `<Shapes>${group}</Shapes>`, pageCells: reader('Sheet.1!Width*1') },
+			],
+		});
+		const result = await outcome(bytes, {
+			type: 'resize-shape',
+			pageId: '0',
+			shapeId: '9',
+			width: 8,
+			height: 6,
+			anchor: { x: 0, y: 0 },
+		});
+		expect(result).toMatchObject({ code: 'EDIT_UNSUPPORTED_DEPENDENCY' });
+	});
+});

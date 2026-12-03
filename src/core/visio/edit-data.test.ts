@@ -1,3 +1,4 @@
+import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { createVsdx } from './create-document';
 import { parseVsdx } from './parser';
@@ -353,5 +354,31 @@ describe('external data recordsets', () => {
 				},
 			]),
 		).rejects.toMatchObject({ code: 'INVALID_EDIT' });
+	});
+});
+
+describe('linked rows read by a page sheet formula', () => {
+	it('are refused, not left to go stale', async () => {
+		const zip = await JSZip.loadAsync(await imported());
+		const pages = await zip.file('visio/pages/pages.xml')!.async('string');
+		expect(pages).toContain('</PageSheet>');
+		zip.file(
+			'visio/pages/pages.xml',
+			pages.replace(
+				'</PageSheet>',
+				'<Section N="User"><Row N="W"><Cell N="Value" V="3" F="Sheet.1!Prop.Name"/></Row></Section></PageSheet>',
+			),
+		);
+		const bytes = await zip.generateAsync({ type: 'uint8array' });
+		await expect(
+			editVsdx(bytes, [
+				{
+					type: 'link-data-rows',
+					pageId: '0',
+					recordsetId: '1',
+					links: [{ shapeId: '1', rowId: '1' }],
+				},
+			]),
+		).rejects.toMatchObject({ code: 'UNSUPPORTED_SHAPE_DATA_EDIT' });
 	});
 });

@@ -1,3 +1,4 @@
+import { storedSheetsOf } from './edit-instance-checks';
 import { attribute, children } from './sheet';
 import { fail } from './package-common';
 import {
@@ -251,6 +252,7 @@ export function planGroupResize(
 						inst,
 						{ cells: pose, width: childW, height: childH },
 						check,
+						storedSheetsOf(roots, edit.pageId),
 					),
 				);
 			for (const name of ['Angle', 'FlipX', 'FlipY'])
