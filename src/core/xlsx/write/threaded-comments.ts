@@ -1,3 +1,4 @@
+import { stripInvalidXmlChars } from '../../text/safe-label';
 import { NS, buildXml, children, first, parseXml, type XmlDocument } from '../../xml/index';
 import type { Comment, CommentMessage } from '../model';
 import { CommentIds } from './comment-ids';
@@ -89,8 +90,11 @@ export class ThreadedCommentsWriter {
 			text = source.createElementNS(NS.tc, node.prefix ? `${node.prefix}:text` : 'text');
 			node.insertBefore(text, node.firstChild);
 		}
-		text.textContent = message.text;
-		addCommentMentions(node, message, this.persons, this.ids, id, preserve);
+		// Characters XML cannot carry are removed; added mentions' offsets would no longer fit.
+		const body = stripInvalidXmlChars(message.text);
+		text.textContent = body;
+		if (body === message.text)
+			addCommentMentions(node, message, this.persons, this.ids, id, preserve);
 		const root = this.doc.documentElement;
 		root.insertBefore(this.doc.importNode(node, true), first(root, 'extLst', NS.tc) ?? null);
 		this.count++;

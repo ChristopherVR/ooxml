@@ -285,6 +285,7 @@
 	"modulateLuminance",
 	"movePivotField",
 	"moveReferencesInFormula",
+	"moveSpans",
 	"nameAtCaret",
 	"navigate",
 	"needsArrayEvaluation",

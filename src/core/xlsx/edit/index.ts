@@ -179,6 +179,7 @@ export { displayText } from '../display-text';
 export {
 	MAX_COMMENT_MENTIONS,
 	commentMentionSpans,
+	moveSpans,
 	sanitizeMentions,
 	shiftMentions,
 	type CommentMentionSpan,

@@ -1,3 +1,5 @@
+import { stripUnsafeLabel } from '../text/safe-label';
+
 /**
  * The host's people directory: who a user may @mention in a comment. The editors never look
  * people up themselves and make no network request for it; a host that wants mentions supplies
@@ -13,7 +15,10 @@ export interface PersonRecord {
 	displayName: string;
 	/** The account id a file records for the person (Excel's `userId`); defaults to the name. */
 	userId?: string;
-	/** The identity provider a file records (Excel's `providerId`: `AD`, `Windows Live`, `None`). */
+	/**
+	 * The identity provider a file records (Excel's `providerId`: `AD`, `Windows Live`, `None`). Any
+	 * short label is written as given; absent means `None`.
+	 */
 	providerId?: string;
 	email?: string;
 	/** An `https:` or `data:image/` URL of a portrait; the editor does not fetch it for you. */
@@ -40,8 +45,12 @@ export interface PeopleDirectoryProvider {
 export const PEOPLE_RESULT_LIMIT = 8;
 const FIELD_LIMIT = 256;
 
-const text = (value: unknown, max = FIELD_LIMIT): string | undefined =>
-	typeof value === 'string' && value.trim() && value.length <= max ? value : undefined;
+/** A one-line, bounded, non-empty label with controls and bidi overrides removed. */
+const text = (value: unknown, max = FIELD_LIMIT): string | undefined => {
+	if (typeof value !== 'string' || value.length > max) return undefined;
+	const clean = stripUnsafeLabel(value).trim();
+	return clean || undefined;
+};
 
 const safeAvatar = (value: unknown): string | undefined => {
 	const url = text(value, 2048);

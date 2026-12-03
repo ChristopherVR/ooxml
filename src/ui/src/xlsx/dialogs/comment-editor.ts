@@ -32,9 +32,15 @@ export function openCommentEditor(
 	const resolved = existing?.replies
 		? checkbox(ctx, 'Resolved', existing.resolved ?? false)
 		: undefined;
+	const rootMentions = attachMentions(ctx, root, existing, directory);
+	const replyMentions = replies.map((reply) =>
+		attachMentions(ctx, reply.input, reply.source, directory),
+	);
+	// Each suggestion list follows its box's field, outside the label.
 	const body = [
 		field(ctx, note ? 'Note' : 'Comment', root),
-		...replies.map(({ input, author }, index) =>
+		...rootMentions.elements,
+		...replies.flatMap(({ input, author }, index) => [
 			field(
 				ctx,
 				ctx.t('Reply {number} ({author})', {
@@ -43,13 +49,9 @@ export function openCommentEditor(
 				}),
 				input,
 			),
-		),
+			...(replyMentions[index]?.elements ?? []),
+		]),
 	];
-	// The suggestion lists sit after their boxes, so the boxes are attached first.
-	const rootMentions = attachMentions(ctx, root, existing, directory);
-	const replyMentions = replies.map((reply) =>
-		attachMentions(ctx, reply.input, reply.source, directory),
-	);
 	if (resolved) body.push(resolved.wrapper);
 	return showDialog<string>(ctx, {
 		name: mode,

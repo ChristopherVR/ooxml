@@ -61,6 +61,55 @@ describe('mention helpers', () => {
 	});
 });
 
+describe('untrusted names and text', () => {
+	it('strips controls, line breaks, bidi overrides and lone surrogates from names', () => {
+		const kept = sanitizeMentions('@Ada', [
+			{
+				start: 0,
+				length: 4,
+				name: 'A\u0007d\u202Ea\n\uD800',
+				userId: 'u\u0000id',
+				providerId: 'A\u0085D',
+			},
+		]);
+		expect(kept).toEqual([{ start: 0, length: 4, name: 'Ada', userId: 'uid', providerId: 'AD' }]);
+	});
+
+	it('writes well-formed XML for control characters in names, accounts and text', async () => {
+		const workbook = await load();
+		const session = createEditSession(workbook);
+		session.setCommentReply(0, at, 0, 'Hi @Ada', [
+			{ start: 3, length: 4, name: 'A\u0007da', userId: 'a\u0001', providerId: 'AD' },
+		]);
+		session.setCommentReply(0, at, 1, 'Bad \u0007 text');
+		const saved = await saveXlsx(workbook);
+		const zip = await JSZip.loadAsync(saved);
+		for (const entry of zip.file(/\.xml$/)) {
+			const xml = await entry.async('string');
+			expect(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(xml), entry.name).toBe(false);
+		}
+		const { persons } = await parts(saved);
+		expect(
+			children(persons, 'person', NS.tc).some((p) => p.getAttribute('displayName') === 'Ada'),
+		).toBe(true);
+	});
+
+	it('moves the source mentions with later edits when asked for spans', async () => {
+		const workbook = await load();
+		const session = createEditSession(workbook);
+		session.setCommentReply(0, at, 0, 'Hi @Ada', [{ start: 3, length: 4, name: 'Ada' }]);
+		const reloaded = await loadXlsx(await saveXlsx(workbook));
+		const next = createEditSession(reloaded);
+		const reply = () => reloaded.sheets[0]!.comments[0]!.replies![0]!;
+		expect(commentMentionSpans(reply()).map((s) => s.start)).toEqual([3]);
+		next.setCommentReply(0, at, 0, 'Oh, hi @Ada');
+		const [span] = commentMentionSpans(reply());
+		expect(reply().text.slice(span!.start, span!.start + span!.length)).toBe('@Ada');
+		next.setCommentReply(0, at, 0, 'Oh, hi @Aa');
+		expect(commentMentionSpans(reply())).toEqual([]);
+	});
+});
+
 describe('adding mentions to threaded comments', () => {
 	it('writes a person record and a mention for a new mention, and reads it back', async () => {
 		const workbook = await load();

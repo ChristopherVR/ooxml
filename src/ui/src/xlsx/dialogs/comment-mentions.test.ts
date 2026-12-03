@@ -11,6 +11,7 @@ import {
 	tick,
 } from '../commands/test-support';
 import { provideCustomization, resolveExcelCustomization } from '../customization';
+import { MENTION_SEARCH_DELAY } from './mention-box';
 import { registerSimpleDialogs } from './simple';
 import { createWorkbook } from 'ooxml-core/xlsx';
 
@@ -36,6 +37,8 @@ function setup(provider?: PeopleDirectoryProvider) {
 	return ctx;
 }
 
+const search = () => new Promise<void>((resolve) => setTimeout(resolve, MENTION_SEARCH_DELAY + 40));
+
 function type(area: HTMLTextAreaElement, text: string) {
 	area.value = text;
 	area.setSelectionRange(text.length, text.length);
@@ -49,8 +52,8 @@ describe('@mentions in the comment box', () => {
 		const result = ctx.dialogs.open('comment');
 		const area = inputByLabel<HTMLTextAreaElement>(dialogEl(ctx, 'comment'), 'Comment');
 		type(area, 'hi @ada');
-		await tick();
-		expect(area.getAttribute('role')).toBeNull();
+		await search();
+		expect(area.getAttribute('aria-autocomplete')).toBeNull();
 		expect(ctx.root.querySelector('[role="listbox"]')).toBeNull();
 		clickButton(dialogEl(ctx, 'comment'), 'OK');
 		await result;
@@ -64,20 +67,20 @@ describe('@mentions in the comment box', () => {
 		const result = ctx.dialogs.open('comment');
 		const dialog = dialogEl(ctx, 'comment');
 		const area = inputByLabel<HTMLTextAreaElement>(dialog, 'Comment');
-		expect(area.getAttribute('role')).toBe('combobox');
+		expect(area.getAttribute('aria-autocomplete')).toBe('list');
 		type(area, 'Hi @gra');
-		await tick();
+		await search();
 		const list = dialog.querySelector('[role="listbox"]') as HTMLElement;
 		expect(list.hidden).toBe(false);
 		expect(provider.search.mock.calls[0]![0].query).toBe('gra');
 		const options = list.querySelectorAll('[role="option"]');
 		expect(options).toHaveLength(1);
-		expect(area.getAttribute('aria-expanded')).toBe('true');
+		expect(area.getAttribute('aria-controls')).toBe(list.id);
 		expect(area.getAttribute('aria-activedescendant')).toBe(options[0]!.id);
 		pressKey(area, 'Enter');
 		expect(area.value).toBe('Hi @Grace Hopper ');
 		expect(list.hidden).toBe(true);
-		expect(area.getAttribute('aria-expanded')).toBe('false');
+		expect(area.hasAttribute('aria-controls')).toBe(false);
 		clickButton(dialog, 'OK');
 		await result;
 		expect(ctx.workbook()!.sheets[0]!.comments[0]).toMatchObject({
@@ -93,7 +96,7 @@ describe('@mentions in the comment box', () => {
 		const dialog = dialogEl(ctx, 'comment');
 		const area = inputByLabel<HTMLTextAreaElement>(dialog, 'Comment');
 		type(area, '@');
-		await tick();
+		await search();
 		const options = () => dialog.querySelectorAll('[role="option"]');
 		expect(options()).toHaveLength(2);
 		pressKey(area, 'ArrowDown');
@@ -103,7 +106,7 @@ describe('@mentions in the comment box', () => {
 		pressKey(area, 'Escape');
 		expect(dialog.querySelector('[role="listbox"]')!.hasAttribute('hidden')).toBe(true);
 		type(area, '@');
-		await tick();
+		await search();
 		pressKey(area, 'Tab');
 		expect(area.value).toBe('@Ada Lovelace ');
 		// Editing inside the label turns the mention into plain text.
@@ -125,11 +128,11 @@ describe('@mentions in the comment box', () => {
 		const dialog = dialogEl(ctx, 'comment');
 		const area = inputByLabel<HTMLTextAreaElement>(dialog, 'Comment');
 		type(area, '@x');
-		await tick();
+		await search();
 		expect(dialog.querySelector('[role="listbox"]')!.hasAttribute('hidden')).toBe(true);
 		setValue(area, '');
 		type(area, '@');
-		await tick();
+		await search();
 		(dialog.querySelectorAll('[role="option"]')[0] as HTMLElement).click();
 		type(area, 'So, @Ada Lovelace ');
 		clickButton(dialog, 'OK');
@@ -137,5 +140,88 @@ describe('@mentions in the comment box', () => {
 		expect(ctx.workbook()!.sheets[0]!.comments[0]!.mentions).toEqual([
 			{ start: 4, length: 13, name: 'Ada Lovelace', userId: 'ada@example.com', providerId: 'AD' },
 		]);
+	});
+
+	it('keeps the dialog open when Escape closes the list', async () => {
+		const ctx = setup(directory());
+		ctx.select('A1');
+		void ctx.dialogs.open('comment');
+		const dialog = dialogEl(ctx, 'comment');
+		const area = inputByLabel<HTMLTextAreaElement>(dialog, 'Comment');
+		type(area, '@');
+		await search();
+		pressKey(area, 'Escape');
+		expect(ctx.root.querySelector('[data-dialog="comment"]')).not.toBeNull();
+	});
+
+	it('ignores a stale answer and aborts the superseded search', async () => {
+		const pending: Array<{ signal: AbortSignal; resolve: (value: unknown[]) => void }> = [];
+		const ctx = setup({
+			search: ({ signal }) =>
+				new Promise((resolve) => {
+					pending.push({ signal, resolve: resolve as (value: unknown[]) => void });
+				}) as never,
+		});
+		ctx.select('A1');
+		void ctx.dialogs.open('comment');
+		const dialog = dialogEl(ctx, 'comment');
+		const area = inputByLabel<HTMLTextAreaElement>(dialog, 'Comment');
+		type(area, '@a');
+		await search();
+		type(area, '@ad');
+		await search();
+		expect(pending).toHaveLength(2);
+		expect(pending[0]!.signal.aborted).toBe(true);
+		pending[1]!.resolve([{ id: 'ada', displayName: 'Ada' }]);
+		await tick();
+		pending[0]!.resolve([{ id: 'old', displayName: 'Old' }]);
+		await tick();
+		const options = dialog.querySelectorAll('[role="option"]');
+		expect([...options].map((o) => o.textContent)).toEqual(['Ada']);
+	});
+
+	it('waits for the pause before asking the directory and ignores keys during composition', async () => {
+		const provider = directory();
+		const ctx = setup(provider);
+		ctx.select('A1');
+		void ctx.dialogs.open('comment');
+		const dialog = dialogEl(ctx, 'comment');
+		const area = inputByLabel<HTMLTextAreaElement>(dialog, 'Comment');
+		area.dispatchEvent(new Event('compositionstart'));
+		type(area, '@a');
+		type(area, '@ad');
+		expect(provider.search).not.toHaveBeenCalled();
+		area.dispatchEvent(new Event('compositionend'));
+		type(area, '@ad');
+		await search();
+		expect(provider.search).toHaveBeenCalledTimes(1);
+		const options = dialog.querySelectorAll('[role="option"]');
+		expect(options).toHaveLength(1);
+		area.dispatchEvent(
+			new KeyboardEvent('keydown', {
+				key: 'Enter',
+				isComposing: true,
+				bubbles: true,
+				cancelable: true,
+			}),
+		);
+		expect(area.value).toBe('@ad');
+	});
+
+	it('searches again when the caret moves into an @ token', async () => {
+		const provider = directory();
+		const ctx = setup(provider);
+		ctx.select('A1');
+		void ctx.dialogs.open('comment');
+		const dialog = dialogEl(ctx, 'comment');
+		const area = inputByLabel<HTMLTextAreaElement>(dialog, 'Comment');
+		type(area, '@gr and');
+		await search();
+		expect(dialog.querySelector('[role="listbox"]')!.hasAttribute('hidden')).toBe(true);
+		area.setSelectionRange(3, 3);
+		area.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowLeft', bubbles: true }));
+		await search();
+		expect(provider.search.mock.calls.at(-1)![0].query).toBe('gr');
+		expect(dialog.querySelectorAll('[role="option"]')).toHaveLength(1);
 	});
 });

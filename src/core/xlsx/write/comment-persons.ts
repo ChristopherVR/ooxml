@@ -1,9 +1,10 @@
+import { stripInvalidXmlChars, stripUnsafeLabel } from '../../text/safe-label';
 import { NS, buildXml, children, first, parseXml, type XmlElement } from '../../xml/index';
 import { guidFrom } from './comment-ids';
 import { XML_HEADER } from './xml-out';
 
 const accountKey = (person: XmlElement): string =>
-	`${person.getAttribute('providerId') ?? ''}|${person.getAttribute('userId') ?? ''}`.toUpperCase();
+	`${person.getAttribute('providerId') || 'None'}|${person.getAttribute('userId') ?? ''}`.toUpperCase();
 
 /** Retain source account identities, including people who share a display name. */
 export class PersonRegistry {
@@ -48,6 +49,7 @@ export class PersonRegistry {
 			const name = node.getAttribute('displayName') ?? '';
 			const id = known ?? node.getAttribute('id')!;
 			this.retained.set(id, xml);
+			if (!this.byAccount.has(accountKey(node))) this.byAccount.set(accountKey(node), id);
 			this.names.set(id, name);
 			this.identities.set(id.toUpperCase(), id);
 			this.added.set(id, name);
@@ -59,8 +61,12 @@ export class PersonRegistry {
 	 * new one that keeps the account the host's directory gave (Excel records `AD` accounts and `None`).
 	 */
 	mentioned(name: string, userId?: string, providerId?: string): string {
+		name = stripUnsafeLabel(name).trim();
 		if (!userId && !providerId) return this.id(name);
-		const account = { userId: userId || name, providerId: providerId || 'None' };
+		const account = {
+			userId: stripUnsafeLabel(userId ?? '').trim() || name,
+			providerId: stripUnsafeLabel(providerId ?? '').trim() || 'None',
+		};
 		const key = `${account.providerId}|${account.userId}`.toUpperCase();
 		const known = this.byAccount.get(key);
 		if (known) return known;
@@ -112,7 +118,7 @@ export class PersonRegistry {
 				displayName: name,
 				...account,
 			})) {
-				person.setAttribute(key, value);
+				person.setAttribute(key, stripInvalidXmlChars(value));
 			}
 			root.insertBefore(person, first(root, 'extLst', NS.tc) ?? null);
 		}

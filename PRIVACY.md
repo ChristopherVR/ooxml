@@ -446,7 +446,8 @@ and writes the iframe markup into the file (`wp15:webVideoPr`). The editor never
 address; a program that later plays the video (Word does) contacts that site.
 
 **Excel @mentions.** Off unless the host sets `customization.people`. When it is set, typing `@` in a
-comment or reply box passes the words typed after the `@`, and nothing from the workbook, to the
+comment or reply box passes the words typed after the `@` (lower-cased, after a short pause; a search also runs when the
+caret moves into an existing `@` token), and nothing from the workbook, to the
 host's `search` function, which owns any request, sign-in and destination. The editor makes no
 request itself, bounds and sanitises what the provider returns (an avatar address is not loaded)
 and writes the picked person's display name, `userId` and `providerId` into the saved comment and

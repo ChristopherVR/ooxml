@@ -8,20 +8,25 @@ import {
 	type PeopleDirectoryProvider,
 	type PersonRecord,
 } from 'ooxml-core/embedding';
-import { commentMentionSpans, type CommentMention, type CommentMessage } from 'ooxml-core/xlsx';
-import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import {
-	followTextEdit,
-	insertMention,
-	mentionQueryAt,
-	type OfficeCommentMention,
-} from '../../comments/mentions';
+	commentMentionSpans,
+	moveSpans,
+	type CommentMention,
+	type CommentMessage,
+} from 'ooxml-core/xlsx';
+import type { EditorContext } from 'ooxml-core/xlsx/ui';
+import { insertMention, mentionQueryAt, type OfficeCommentMention } from '../../comments/mentions';
 import { nextId } from './fields';
+
+/** Quiet time after the last key before the directory is asked. */
+export const MENTION_SEARCH_DELAY = 150;
 
 type Origin = 'file' | 'added' | 'new';
 type Tracked = OfficeCommentMention & { origin: Origin };
 
 export interface MentionBox {
+	/** The suggestion list and its status line: put them right after the box's field. */
+	elements: HTMLElement[];
 	/** The mentions added in this box and the earlier session, positioned in its text; undefined without a directory. */
 	added(): CommentMention[] | undefined;
 }
@@ -36,7 +41,7 @@ export function attachMentions(
 	message: CommentMessage | undefined,
 	directory: PeopleDirectoryProvider | undefined,
 ): MentionBox {
-	if (!directory) return { added: () => undefined };
+	if (!directory) return { elements: [], added: () => undefined };
 	const doc = area.ownerDocument;
 	const accounts = new Map<string, { userId?: string; providerId?: string }>();
 	let tracked: Tracked[] = [];
@@ -72,21 +77,22 @@ export function attachMentions(
 	const status = doc.createElement('div');
 	status.className = 'xve-visually-hidden';
 	status.setAttribute('role', 'status');
-	area.after(list, status);
-	area.setAttribute('role', 'combobox');
+	// The pattern the Teams composer uses: a textarea cannot take the combobox role.
 	area.setAttribute('aria-autocomplete', 'list');
 	area.setAttribute('aria-haspopup', 'listbox');
-	area.setAttribute('aria-expanded', 'false');
-	area.setAttribute('aria-controls', listId);
 
 	let people: PersonRecord[] = [];
 	let active = -1;
 	let seq = 0;
 	let abort: AbortController | undefined;
 	let lastQuery: string | undefined;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	let composing = false;
 
 	const close = () => {
 		seq += 1;
+		clearTimeout(timer);
+		timer = undefined;
 		abort?.abort();
 		abort = undefined;
 		lastQuery = undefined;
@@ -94,7 +100,7 @@ export function attachMentions(
 		active = -1;
 		list.hidden = true;
 		list.replaceChildren();
-		area.setAttribute('aria-expanded', 'false');
+		area.removeAttribute('aria-controls');
 		area.removeAttribute('aria-activedescendant');
 	};
 	const mark = () => {
@@ -153,7 +159,8 @@ export function attachMentions(
 		});
 		active = found.length ? 0 : -1;
 		list.hidden = !found.length;
-		area.setAttribute('aria-expanded', String(found.length > 0));
+		if (found.length) area.setAttribute('aria-controls', listId);
+		else area.removeAttribute('aria-controls');
 		status.textContent = found.length
 			? ctx.t('People found: {count}. Use the up and down arrow keys to choose one.', {
 					count: found.length,
@@ -167,12 +174,16 @@ export function attachMentions(
 		if (query.query === lastQuery && !list.hidden) return;
 		lastQuery = query.query;
 		abort?.abort();
+		clearTimeout(timer);
 		const mine = ++seq;
 		const controller = (abort = new AbortController());
-		void (async () => {
+		timer = setTimeout(() => void search(query.query, mine, controller), MENTION_SEARCH_DELAY);
+	};
+	const search = (text: string, mine: number, controller: AbortController) =>
+		(async () => {
 			try {
 				const raw = await directory.search({
-					query: query.query,
+					query: text,
 					limit: PEOPLE_RESULT_LIMIT,
 					signal: controller.signal,
 				});
@@ -181,23 +192,26 @@ export function attachMentions(
 				if (mine === seq) show([]);
 			}
 		})();
-	};
 
 	area.addEventListener('input', () => {
-		tracked = followTextEdit(before, area.value, tracked) as Tracked[];
+		tracked = moveSpans(before, area.value, tracked);
 		before = area.value;
+		if (!composing) update();
+	});
+	area.addEventListener('compositionstart', () => (composing = true));
+	area.addEventListener('compositionend', () => {
+		composing = false;
 		update();
 	});
 	area.addEventListener('click', update);
+	// The caret has moved by the time a navigation key is released.
+	area.addEventListener('keyup', (event) => {
+		if (['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key))
+			update();
+	});
 	area.addEventListener('blur', close);
 	area.addEventListener('keydown', (event) => {
-		if (
-			event.key === 'ArrowLeft' ||
-			event.key === 'ArrowRight' ||
-			event.key === 'Home' ||
-			event.key === 'End'
-		)
-			queueMicrotask(update);
+		if (event.isComposing || event.keyCode === 229) return;
 		if (list.hidden) return;
 		const count = people.length;
 		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -214,6 +228,7 @@ export function attachMentions(
 	});
 
 	return {
+		elements: [list, status],
 		added: () =>
 			tracked
 				.filter((m) => m.origin !== 'file')

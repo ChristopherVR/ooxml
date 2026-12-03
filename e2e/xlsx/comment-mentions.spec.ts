@@ -56,7 +56,7 @@ for (const framework of FRAMEWORKS) {
 		await reply.pressSequentially('Hello @ada');
 		const list = dialog.getByRole('listbox', { name: 'People to mention' });
 		await expect(list.getByRole('option')).toHaveCount(1);
-		await expect(reply).toHaveAttribute('aria-expanded', 'true');
+		await expect(reply).toHaveAttribute('aria-controls', /.+/);
 		await reply.press('Enter');
 		await expect(list).toBeHidden();
 		await expect(reply).toHaveValue('Hello @Ada Lovelace ');

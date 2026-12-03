@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { normalizePersonRecords } from './people';
 
 describe('normalizePersonRecords', () => {
+	it('removes controls, bidi overrides and line breaks from names and accounts', () => {
+		const [person] = normalizePersonRecords([
+			{ id: 'a', displayName: 'A\u0007d\u202Ea\nL', userId: 'u\u0000', providerId: 'AD\u0085' },
+		]);
+		expect(person).toEqual({ id: 'a', displayName: 'AdaL', userId: 'u', providerId: 'AD' });
+	});
+
 	it('keeps usable records, drops unsafe avatars and duplicates, and bounds the list', () => {
 		const out = normalizePersonRecords([
 			{
