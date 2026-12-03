@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DocumentModel, Paragraph, ParagraphFrame } from '../index';
 import {
+	eighthPoints,
 	parseParagraphStyleCatalog,
 	resolveParagraphFormatting,
 	signedTwips,
@@ -436,6 +437,42 @@ describe('consecutive framed paragraphs and wrapping', () => {
 		expect(right.xPx).toBe(500);
 		expect(left.yPx).toBe(0);
 		expect(right.yPx).toBe(0);
+	});
+
+	it('joins borders inside a frame and closes the border before a separate frame', () => {
+		const border = { style: 'single', sizeEighthPoints: eighthPoints(6), spacePoints: 1 } as const;
+		const borders = { top: border, bottom: border, left: border, right: border };
+		const frame = { widthTwips: twips(1500), hAnchor: 'page', wrap: 'none' } as const;
+		const result = layoutDocumentModel(
+			modelOf([
+				{ type: 'paragraph', id: 'first', runs: [], frame, borders },
+				{ type: 'paragraph', id: 'second', runs: [], frame, borders },
+				{
+					type: 'paragraph',
+					id: 'separate',
+					runs: [],
+					frame: { ...frame, xTwips: signedTwips(1800) },
+					borders,
+				},
+			]),
+			measurer,
+		);
+		expect(Object.keys(boxOf(result, 'first').frame?.borders ?? {}).sort()).toEqual([
+			'left',
+			'right',
+			'top',
+		]);
+		expect(Object.keys(boxOf(result, 'second').frame?.borders ?? {}).sort()).toEqual([
+			'bottom',
+			'left',
+			'right',
+		]);
+		expect(Object.keys(boxOf(result, 'separate').frame?.borders ?? {}).sort()).toEqual([
+			'bottom',
+			'left',
+			'right',
+			'top',
+		]);
 	});
 
 	it.each([

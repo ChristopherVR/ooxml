@@ -5,6 +5,7 @@ import { twipsToPixels, type ParagraphFrame } from '../index';
 import type { CompatibilityProfile } from '../compatibility';
 import { floatPosition } from './floats';
 import { stackParagraphs } from './table-layout';
+import { fontOf } from './paragraph-tokens';
 import type { PageCursor } from './page-cursor';
 import type { TextMeasurer } from './measure';
 import type { LayoutParagraph, LayoutTextFrame } from './input';
@@ -93,6 +94,11 @@ function measureAutoWidth(
 		for (const line of box.lines)
 			for (const fragment of line.fragments)
 				widest = Math.max(widest, fragment.xPx + fragment.widthPx);
+	const paragraph = paragraphs[0];
+	if (widest === 0 && paragraph && !paragraph.runs.some((run) => run.text || run.object)) {
+		// An empty frame sizes to the paragraph mark in its own font.
+		widest = measurer.widthOf('¶', paragraph.emptyLineFont ?? fontOf({ text: '' }));
+	}
 	return Math.min(maxWidthPx, widest);
 }
 

@@ -109,13 +109,14 @@ export function groupParagraphBorders(
 	const keys = blocks.map((block) => {
 		if (block.kind !== 'paragraph') return undefined;
 		const line = between.get(block);
-		// Consecutive paragraphs share a border box only when borders and left/right indents match (#584).
+		// Consecutive paragraphs share a border box within the same frame when borders and indents match.
 		return block.borders || line
 			? JSON.stringify([
 					block.borders ?? {},
 					line ?? null,
 					block.indentLeftTwips ?? block.indentStartTwips ?? 0,
 					block.indentRightTwips ?? block.indentEndTwips ?? 0,
+					block.textFrame ?? null,
 				])
 			: undefined;
 	});

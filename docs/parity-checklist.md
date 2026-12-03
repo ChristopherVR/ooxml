@@ -640,7 +640,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       The heading origins in `tdf133605` match Word.
 - [x] **P2** Apply Word's advance scaling to the ends of complete glyph chunks.
       Native PDF offsets in `tdf119908_smart_hyphenation` verify the rounding.
-- [ ] **P2** Match framed paragraph border geometry and heights in `tdf135035`.
+- [x] **P2** Preserve separate paragraph border groups across frame boundaries and size an empty
+      frame to its paragraph mark. Word's solid frame borders include trailing paragraph spacing.
+      All 23 native border probes match at 96 DPI. `tdf135035` still has residual raster differences.
 - [x] **P2** Clear inherited paragraph shading with a direct automatic fill, as Word does
       in `tdf121111_fillStyleNone`.
 - [x] **P2** Write Word shape paths with 8-bit opacity and three-decimal RGB channels and

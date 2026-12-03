@@ -21,6 +21,7 @@ import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { DocxPdfHooks } from './pdf-hooks';
 import type { DocxPdfPictures } from './pdf-pictures';
 import { paintPageCellBorders } from './pdf-page-cell-border';
+import { paintPageTextFrameBorders } from './pdf-text-frame-border';
 import { cssRgba, fillWith, type DocxPdfText } from './pdf-text';
 import { inWordPdfPagePoints, wordPdfBorderPx, wordPdfPx } from './pdf-units';
 import {
@@ -334,6 +335,11 @@ export function paintParagraph(
 				box.floating ? box.widthPx : undefined,
 			);
 		} else if (
+			!(
+				onPage &&
+				box.floating?.pageOffsetX &&
+				paintPageTextFrameBorders(page, box, pageHeight, x, y)
+			) &&
 			!(
 				onPage &&
 				!box.floating &&
