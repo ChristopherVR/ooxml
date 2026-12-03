@@ -52,6 +52,23 @@ it('reserves the Calc header line for a picture on the first page', async () => 
 	expect(pictureHeader).toBeGreaterThan(withoutHeader!);
 });
 
+it('clips Calc header and footer ink to the print margins', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	edit.setCellValue(0, 0, 0, 'Body');
+	edit.setPageSetup(0, {
+		header: '&CHeader',
+		footer: '&RFooter',
+		margins: { ...PRINT_MARGINS, left: 1, right: 1 },
+	});
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const pdf = await PdfDocument.open(bytes);
+	const stream = await pdf.resolve(pdf.pages[0]?.dict.get('Contents'));
+	if (!(stream instanceof PdfStream)) throw new Error('Expected an exported page content stream');
+	const contents = new TextDecoder().decode(await pdf.streamBytes(stream));
+	expect(contents).toMatch(/q\n96 0 624 1056 re\nW n\n[\s\S]*?ET\n[\s\S]*?ET\nQ/u);
+});
+
 it('prints a Calc sheet with a sparkline and no stored cell values', async () => {
 	const workbook = createWorkbook({ sheets: ['Data', 'Summary'] });
 	const edit = createEditSession(workbook);

@@ -43,7 +43,7 @@ export interface StaticPdfTextStyle {
 	/** The device coordinate unit used to position glyphs in mixed-script runs. */
 	glyphPositionUnit?: number;
 	/** Apply device positioning to single-font runs, optionally truncating cumulative advances. */
-	roundGlyphPositions?: boolean | 'truncateCumulative';
+	roundGlyphPositions?: boolean | 'truncateCumulative' | 'truncateFontAdvances';
 }
 
 interface StaticTextRun {
@@ -59,7 +59,7 @@ function encodedRun(
 	ansi?: string,
 	ligatures = false,
 	glyphPositionUnit?: number,
-	truncateCumulative = false,
+	rounding?: StaticPdfTextStyle['roundGlyphPositions'],
 ) {
 	const encoded = face
 		? text
@@ -67,7 +67,7 @@ function encodedRun(
 	const shaped = ligatures && face ? face.standardLigatures(encoded) : undefined;
 	const adjustments =
 		face && glyphPositionUnit
-			? deviceGlyphAdjustments(face, encoded, size, glyphPositionUnit, shaped, truncateCumulative)
+			? deviceGlyphAdjustments(face, encoded, size, glyphPositionUnit, shaped, rounding)
 			: undefined;
 	const width = face
 		? shaped
@@ -95,7 +95,7 @@ function deviceGlyphAdjustments(
 	size: number,
 	unit: number,
 	clusters: ReturnType<PdfEmbeddedFont['standardLigatures']>,
-	truncateCumulative: boolean,
+	rounding: StaticPdfTextStyle['roundGlyphPositions'],
 ): number[] | undefined {
 	const fontSize = Math.round(size / unit);
 	if (!fontSize) return undefined;
@@ -107,8 +107,8 @@ function deviceGlyphAdjustments(
 	const adjustments = glyphs.slice(0, -1).map((glyph) => {
 		const width = (face.font.advance(glyph) * 1000) / face.font.unitsPerEm;
 		let deviceWidth = Math.round((width * fontSize) / 1000);
-		if (truncateCumulative) {
-			cumulative += Math.floor(width) * fontSize;
+		if (typeof rounding === 'string') {
+			cumulative += (rounding === 'truncateFontAdvances' ? width : Math.floor(width)) * fontSize;
 			const next = Math.floor(cumulative / 1000);
 			deviceWidth = next - position;
 			position = next;
@@ -208,7 +208,7 @@ export function staticPdfText(text: string, style: StaticPdfTextStyle, fonts: Pd
 			winAnsi,
 			style.latinLigatures,
 			style.roundGlyphPositions ? style.glyphPositionUnit : undefined,
-			style.roundGlyphPositions === 'truncateCumulative',
+			style.roundGlyphPositions,
 		);
 	}
 	const measured = runs.map(({ text, face }) =>
@@ -220,7 +220,7 @@ export function staticPdfText(text: string, style: StaticPdfTextStyle, fonts: Pd
 			face ? undefined : encodeWinAnsi(text),
 			style.latinLigatures,
 			style.glyphPositionUnit,
-			style.roundGlyphPositions === 'truncateCumulative',
+			style.roundGlyphPositions,
 		),
 	);
 	return {

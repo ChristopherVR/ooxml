@@ -12,6 +12,9 @@ import {
 	type Worksheet,
 } from '..';
 
+// The reference edit device's Arial descent when laying out substituted header fonts.
+const CALC_ARIAL_FALLBACK_DESCENT = 0.209375;
+
 function headerFallbackInk(
 	text: ReturnType<typeof staticPdfText>,
 	value: string,
@@ -95,6 +98,12 @@ export function paintPrintHeaders(
 	const footerBottom = calcProfile
 		? (far(layout.paperHeight, layout.margins.footer) - 1) * deviceUnit
 		: layout.paperHeight - layout.margins.footer * 96;
+	const clip = calcProfile && !!(bands.header || bands.footer);
+	if (clip) {
+		page.save();
+		page.rect(left, 0, Math.max(0, right - left), layout.paperHeight);
+		page.op('W n');
+	}
 	let bodyInset = 0;
 	for (const kind of ['header', 'footer'] as const) {
 		if (!bands[kind]) continue;
@@ -127,7 +136,14 @@ export function paintPrintHeaders(
 				const bold = style.bold ?? (calcProfile && !!workbookFont?.font.bold);
 				const italic = style.italic ?? (calcProfile && !!workbookFont?.font.italic);
 				const metrics = calcProfile && fonts.has(family) && fonts.pick(family, bold, italic, '');
-				const { ascent, descent } = lineMetricsFor(metrics ? metrics.font : undefined, size);
+				const { ascent, descent: measuredDescent } = lineMetricsFor(
+					metrics ? metrics.font : undefined,
+					size,
+				);
+				const descent =
+					missingFace && metrics && metrics.family.toLowerCase() === 'arial'
+						? Math.round((size * CALC_ARIAL_FALLBACK_DESCENT) / deviceUnit) * deviceUnit
+						: measuredDescent;
 				const parts = run.text.split(/\r\n|\r|\n/);
 				for (const [index, value] of parts.entries()) {
 					if (index) lines.push([]);
@@ -142,7 +158,8 @@ export function paintPrintHeaders(
 									italic,
 									...(calcProfile && {
 										glyphPositionUnit: deviceUnit,
-										roundGlyphPositions: 'truncateCumulative',
+										roundGlyphPositions:
+											zoom === 1 && style.font ? 'truncateFontAdvances' : 'truncateCumulative',
 									}),
 								},
 								fonts,
@@ -221,5 +238,6 @@ export function paintPrintHeaders(
 			}
 		}
 	}
+	if (clip) page.restore();
 	return bodyInset;
 }

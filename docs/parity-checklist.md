@@ -373,6 +373,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       character-width conversion. Both pages of the saved 10 mm row-height workbook match.
 - [x] **P2** Calc PDF respects regular header and footer font styles saved as Normal or Normál.
       It keeps the reference-device spacing when a local fallback font supplies the glyphs.
+- [x] **P2** Calc PDF clips header and footer text to the printable width and retains the
+      cumulative font advances of unscaled runs. The mixed-font fixture matches with the reference fonts.
 - [x] **P2** Calc PDF positions header and footer fields using the advances of the preceding
       text runs. The number-locale workbook matches the reference.
 - [x] **P2** Calc PDF uses supplied fonts for localized SimSun, NSimSun and Microsoft YaHei family
