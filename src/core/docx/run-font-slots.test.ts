@@ -10,6 +10,19 @@ const properties = (fonts: string) =>
 	parseRunProperties(parseXml(`<w:rPr xmlns:w="${WORD_NS}">${fonts}</w:rPr>`).documentElement);
 
 describe('run font slots', () => {
+	it('keeps inherited Latin theme slots when a run names only the complex-script theme', () => {
+		const docDefaults = properties(
+			'<w:rFonts w:asciiTheme="minorHAnsi" w:hAnsiTheme="minorHAnsi" w:cstheme="minorBidi"/>',
+		);
+		const run = properties('<w:rFonts w:cstheme="majorBidi"/>');
+		const resolved = resolveRunFormatting(
+			{ text: 'Example', ...run },
+			{ runCatalog: { docDefaults, styles: {}, warnings: [] } },
+		);
+		expect(resolved.fontTheme).toEqual({ ascii: 'minor', hAnsi: 'minor', cs: 'major' });
+		expect(docDefaults.fontTheme).toEqual({ ascii: 'minor', hAnsi: 'minor', cs: 'minor' });
+	});
+
 	it('reads a hAnsi font that differs from the ascii one', () => {
 		expect(properties('<w:rFonts w:ascii="Times New Roman" w:hAnsi="Cambria"/>')).toMatchObject({
 			fontFamily: 'Times New Roman',

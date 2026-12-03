@@ -79,6 +79,37 @@ describe('native Word continuous section references', () => {
 });
 
 describe('continuous section flow', () => {
+	it('keeps the line of an empty section between a page break and a continuous section', () => {
+		const model: DocumentModel = {
+			warnings: [],
+			page: {
+				width: page.widthPx,
+				height: page.heightPx,
+				marginLeft: 0,
+				marginRight: 0,
+				marginTop: 0,
+				marginBottom: 0,
+			},
+			blocks: [
+				{ type: 'paragraph', id: 'first', runs: [{ text: 'Page one' }] },
+				{ type: 'paragraph', id: 'mark', runs: [{ text: '' }] },
+				{ type: 'paragraph', id: 'body', runs: [{ text: 'Page two' }] },
+			],
+		};
+		const section = sectionsOf(model)[0]!;
+		model.sections = [
+			{ ...section, endsAtBlockId: 'first' },
+			{ ...section, type: 'nextPage', endsAtBlockId: 'mark' },
+			{ ...section, type: 'continuous' },
+		];
+		const { pages } = layoutDocumentModel(model, measurer);
+		expect(pages).toHaveLength(2);
+		expect(pages[1]?.columns.flatMap((column) => column.blocks)).toMatchObject([
+			{ blockId: 'mark', yPx: 0, heightPx: 20 },
+			{ blockId: 'body', yPx: 20 },
+		]);
+	});
+
 	it('justifies the last line at a legacy section break if expansion is enabled', () => {
 		const model: DocumentModel = {
 			warnings: [],

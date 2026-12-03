@@ -626,6 +626,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       and `tdf99135` match the native Word raster pixel for pixel.
 - [x] **P2** Restart PDF text matrices on Word's printer columns after a tab, and round the
       advance chunk boundary on non-justified lines. `tdf119019` matches pixel for pixel.
+- [x] **P2** Inherit theme fonts independently for each script, and retain the single mark of an
+      empty section that starts a page before a continuous section. Page two of
+      `tdf75573_lostTable` now uses Word's font and text baseline.
+- [ ] **P2** Match the page-relative horizontal origin of framed table paragraphs. The shared
+      frame in `tdf75573_lostTable` moves both rows left in Word's page-one export.
 - [ ] **P2** Match Word's PDF advance chunk boundaries for stretched justified text.
       The native `tdf119908_smart_hyphenation` pages still have small glyph-position differences.
 - [x] **P2** Place right-aligned bidirectional text in the native Word PDF column in `tdf69648`.
