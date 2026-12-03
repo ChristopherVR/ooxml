@@ -18,10 +18,17 @@ const sameEdge = (a: EdgeView | undefined, b: EdgeView | undefined): boolean =>
 const coordinate = (value: number): number => Math.round(value * 10000) / 10000;
 
 /** Paint the shared frame edges over the completed worksheet background. */
-export function calcPrintBorders(page: PdfVectorPage, right: number, bottom: number) {
+export function calcPrintBorders(
+	page: PdfVectorPage,
+	right: number,
+	bottom: number,
+	slice?: { left?: number; right?: number },
+) {
 	const edges = new Map<string, Segment>();
 	let lastColumnEdge = coordinate(right);
 	const lastRowEdge = coordinate(bottom);
+	const sliceLeft = slice?.left === undefined ? undefined : coordinate(slice.left);
+	const sliceRight = slice?.right === undefined ? undefined : coordinate(slice.right);
 	const extendRight = (right: number): void => {
 		lastColumnEdge = Math.max(lastColumnEdge, coordinate(right));
 	};
@@ -51,10 +58,14 @@ export function calcPrintBorders(page: PdfVectorPage, right: number, bottom: num
 	};
 	const paint = ({ vertical, axis, start, end, edge }: Segment): void => {
 		const [x, y, toX, toY] = vertical ? [axis, start, axis, end] : [start, axis, end, axis];
-		paintCellEdge(page, edge, true, x, y, toX, toY, true);
+		const trimCaps =
+			!vertical && (start === sliceLeft || end === sliceRight)
+				? { start: start === sliceLeft, end: end === sliceRight }
+				: undefined;
+		paintCellEdge(page, edge, true, x, y, toX, toY, true, trimCaps);
 		// Calc's frame includes the final cell and the adjoining clip cell at these edges.
 		if (edge && axis === (vertical ? lastColumnEdge : lastRowEdge))
-			paintCellEdge(page, edge, true, x, y, toX, toY, true);
+			paintCellEdge(page, edge, true, x, y, toX, toY, true, trimCaps);
 	};
 	const flush = (): void => {
 		const ordered = [...edges.values()].sort(

@@ -36,6 +36,27 @@ it('overpaints Calc clipping borders until worksheet text extends beyond them', 
 	expect(await rightFrame('This text extends past the single cell')).toHaveLength(1);
 });
 
+it('ends the Calc frame strokes at a horizontal page split', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	const area = parseRange('A1:D1')!;
+	edit.setCellValue(0, 0, 0, 'Left');
+	edit.setCellValue(0, 0, 3, 'Right');
+	edit.setBorders(0, area, 'bottom', { style: 'thick', color: { rgb: 'FF0000' } });
+	edit.setPageSetup(0, { printArea: area });
+	edit.setPageBreak(0, 'col', 2);
+	const { bytes, report } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	expect(report.pages).toBe(2);
+	const pdf = await openPdf(bytes);
+	const border = async (index: number) =>
+		(await pdf.page(index)).rules.find(({ stroked, color }) => stroked && color === '#ff0000');
+	const first = await border(0);
+	const second = await border(1);
+	if (!first || !second) throw new Error('Expected the border on both pages');
+	expect(second.x0 - first.x0).toBeCloseTo(first.lineWidth / 2, 3);
+	expect(second.x1 - first.x1).toBeCloseTo(first.lineWidth / 2, 3);
+});
+
 it('renders Excel hairlines as tenth-point solid strokes in the Calc profile', async () => {
 	const workbook = createWorkbook();
 	const edit = createEditSession(workbook);

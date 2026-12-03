@@ -306,8 +306,8 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 		const grid = sheet.printOptions?.gridLines === true;
 		if (sheet.view.rightToLeft)
 			warn('Right-to-left worksheets print in left-to-right column order.');
-		const printEnd =
-			calcProfile && !explicitPrintArea ? printRange(printWorkbook, index)?.end : undefined;
+		const worksheetRange = calcProfile ? printRange(printWorkbook, index) : undefined;
+		const printEnd = explicitPrintArea ? undefined : worksheetRange?.end;
 		for (const printed of layout.pages) {
 			const { scale } = layout;
 			const { page, headerInset } = newPage(sheet, layout, printed.number, calcFirstNumber);
@@ -381,7 +381,17 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 					value.paint(page, (headings - value.width) / 2, (y[r]! + y[r + 1]!) / 2 + 4);
 				});
 			}
-			const edges = calcProfile ? calcPrintBorders(page, x.at(-1)!, y.at(-1)!) : undefined;
+			const edges = calcProfile
+				? calcPrintBorders(page, x.at(-1)!, y.at(-1)!, {
+						...(worksheetRange &&
+							firstCol === 0 &&
+							metrics.colLeft(printed.range.start.col) >
+								metrics.colLeft(worksheetRange.start.col) && { left: x[0]! }),
+						...(worksheetRange &&
+							metrics.colLeft(printed.range.end.col + 1) <
+								metrics.colLeft(worksheetRange.end.col + 1) && { right: x.at(-1)! }),
+					})
+				: undefined;
 			const fills = calcProfile ? calcPrintFills(page) : undefined;
 			const plainText: (() => void)[] = [];
 			const editText: (() => void)[] = [];

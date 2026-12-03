@@ -344,6 +344,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Calc PDF cell text uses standard Latin ligatures from supplied fonts and preserves
       the original text for selection and extraction.
 - [x] **P2** Calc PDF embeds glyph advances at Calc's whole-thousandth-of-an-em precision.
+- [x] **P2** Calc PDF stops horizontal frame strokes at page splits. All four pages of the
+      shared date-group pivot workbook now match the reference.
 - [x] **P2** Calc PDF prints sparkline columns, win/loss bars and markers. The sparkline
       workbook matches the Calc reference, including its clipped line and axis strokes.
 - [x] **P2** Calc PDF reserves the imported header line for a header picture. The body of the

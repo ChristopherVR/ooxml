@@ -29,6 +29,7 @@ function paintEdge(
 	toX: number,
 	toY: number,
 	calcFrame = false,
+	trimCaps?: { start: boolean; end: boolean },
 ): void {
 	const color = parseColor(edge.color);
 	if (!color) return;
@@ -50,7 +51,11 @@ function paintEdge(
 				: [];
 	const stroke = double ? (calcFrame ? 2 / 3 : width / 3) : width;
 	const cap = calcFrame && (double || (edge.style === 'solid' && width >= 0.5)) ? 2 : 0;
-	page.lineStyle(stroke, cap, 0, dash);
+	page.lineStyle(stroke, trimCaps ? 0 : cap, 0, dash);
+	if (cap === 2 && trimCaps) {
+		if (!trimCaps.start) x -= stroke / 2;
+		if (!trimCaps.end) toX += stroke / 2;
+	}
 	const gap = calcFrame ? 5 / 6 : width / 3;
 	const offsetX = x === toX && double ? gap : 0;
 	const offsetY = y === toY && double ? gap : 0;
@@ -106,9 +111,10 @@ export function paintCellEdge(
 	toX: number,
 	toY: number,
 	calcFrame = false,
+	trimCaps?: { start: boolean; end: boolean },
 ): void {
 	const line = edge ?? (gridLines ? GRID_LINE : undefined);
-	if (line) paintEdge(page, line, x, y, toX, toY, calcFrame && !!edge);
+	if (line) paintEdge(page, line, x, y, toX, toY, calcFrame && !!edge, trimCaps);
 }
 
 export function paintCellBorders(
