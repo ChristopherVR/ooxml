@@ -31,6 +31,7 @@ export function floatingTablePosition(
 	frame: LayoutTableFloating,
 	widthPx: number,
 	heightPx: number,
+	anchorYPx = cursor.y,
 ): { xPx: number; yPx: number } {
 	const { left, right } = frame.outerCellMarginsPx ?? { left: 0, right: 0 };
 	const { alignV, ...anchor } = frame;
@@ -45,7 +46,7 @@ export function floatingTablePosition(
 		{ ...anchor, ...vertical, widthPx: Math.max(0, widthPx - left - right), heightPx },
 		cursor.page,
 		cursor.column,
-		{ topPx: cursor.page.marginTopPx + cursor.y, heightPx },
+		{ topPx: cursor.page.marginTopPx + anchorYPx, heightPx },
 	);
 	return { xPx: xPx - left, yPx };
 }
@@ -187,21 +188,7 @@ export function placeFloatingTable(
 	// The grid ends at the middle of the two outside rails. Align the outside of the frame.
 	const frameWidthPx = tableFrameWidth(widthPx, profile);
 	const computePosition = (yPx = cursor.y) => {
-		const position = floatPosition(
-			{
-				widthPx: frameWidthPx,
-				heightPx,
-				relativeFromH: frame.relativeFromH,
-				...(frame.alignH ? { alignH: frame.alignH } : {}),
-				offsetXPx: frame.offsetXPx,
-				relativeFromV: frame.relativeFromV,
-				...(frame.alignV ? { alignV: frame.alignV } : {}),
-				offsetYPx: frame.offsetYPx,
-			},
-			cursor.page,
-			cursor.column,
-			{ topPx: cursor.page.marginTopPx + yPx, heightPx },
-		);
+		const position = floatingTablePosition(cursor, frame, frameWidthPx, heightPx, yPx);
 		const indent = frame.paragraphFrameIndentPx;
 		if (indent !== undefined) {
 			const columnLeft = cursor.page.marginLeftPx + cursor.column.xPx;
@@ -231,6 +218,7 @@ export function placeFloatingTable(
 				anchorTop >= bottom - 1e-6,
 		);
 	let topPx = wrappedBelowEarlierTable ? position.yPx : (pinnedTop ?? position.yPx);
+	let movedForFit = false;
 	// With negative w:tblpY, a floating table that does not fit in the remaining space moves
 	// whole to the next page instead of splitting on the current page (#596).
 	if (
@@ -241,6 +229,7 @@ export function placeFloatingTable(
 		cursor.newPage();
 		position = computePosition();
 		topPx = Math.max(0, position.yPx);
+		movedForFit = true;
 	}
 	const allowsOverlap = frame.allowOverlap !== false;
 	const adjustedTop = () =>
@@ -315,6 +304,8 @@ export function placeFloatingTable(
 		cursor.page.columns.length !== 1 ||
 		table.rows.some((row) => row.isHeader)
 	) {
+		if (movedForFit && isNegativeParagraphAnchor)
+			cursor.beginAboveMargin(topPx - cursor.page.marginTopPx);
 		note(FLOATING_TABLE_IN_FLOW_NOTE);
 		return false;
 	}
