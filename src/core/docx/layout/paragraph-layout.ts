@@ -1020,12 +1020,20 @@ function measureParagraph(
 		const lineBreak = breakToken?.kind === 'lineBreak';
 		const markFont = paragraph.paragraphMarkFont;
 		if (markFont && last && (index === lastIndex || lineBreak)) {
-			const endFont = lineBreak ? (fonts[breakToken.runIndex] ?? markFont) : markFont;
+			const base = lineBreak ? (fonts[breakToken.runIndex] ?? markFont) : markFont;
+			const complexSize =
+				line.rightToLeft && lineBreak
+					? paragraph.runs[breakToken.runIndex]?.lineBreakFontSizeComplexScriptPt
+					: undefined;
+			const endFont = complexSize === undefined ? base : { ...base, sizePx: ptToPx(complexSize) };
 			const widthPx = measurer.widthOf(' ', endFont);
 			line.endMark = {
 				text: ' ',
 				runIndex: -1,
-				xPx: line.rightToLeft ? (aligned[0]?.xPx ?? startX) - widthPx : last.xPx + last.widthPx,
+				xPx: line.rightToLeft ? (aligned[0]?.xPx ?? startX) : last.xPx + last.widthPx,
+				...(line.rightToLeft
+					? { rtlMarkAdvancePx: lineBreak ? ptToPx(9) : measurer.widthOf('¶', endFont) }
+					: {}),
 				widthPx,
 				fontFamily: endFont.family,
 				fontSizePt: endFont.sizePx * 0.75,

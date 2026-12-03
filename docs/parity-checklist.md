@@ -1430,7 +1430,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Word PDF export measures and draws explicitly enabled standard Latin ligatures from
       supplied fonts. The PDF maps each ligature back to its source text.
 - [x] **P2** Word PDF carries the spaces for paragraph ends and manual line breaks, with the
-      mark's font and size. The spaces preserve adjacent table text when it is extracted.
+      mark's font and size. RTL marks use the complex-script size and the printer position measured
+      in Word's RTL controls. The spaces preserve adjacent table text when it is extracted.
 - [x] **P2** Word PDF text uses the scaled printer-grid target at the end of complete glyph
       chunks and projects formatting-session starts from absolute printer columns. The Word
       probes also verify that a drift of exactly three thousandths of an em carries forward.

@@ -177,6 +177,9 @@ export class DocxPdfText {
 		if (mark === 'end') {
 			// A structural space is separate from its neighboring text and draws no ink.
 			const size = wordPdfPx(font.sizePx);
+			const advance = line.endMark?.rtlMarkAdvancePx;
+			// Word leaves a device column in addition to the RTL formatting mark's advance.
+			if (advance !== undefined) x -= wordPdfPx(advance) + 96 / 600;
 			fillWith(page, fragment.color);
 			if (this.fonts.size || this.fonts.embedAll) {
 				const face =

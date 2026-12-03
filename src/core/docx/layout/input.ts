@@ -27,6 +27,8 @@ export interface LayoutRun {
 	fontFallback?: import('../font-table').FontFallback;
 	/** Points, matching `TextRun.fontSize` in docx-core. */
 	fontSizePt?: number;
+	/** Complex-script point size of a manual line break written to PDF. */
+	lineBreakFontSizeComplexScriptPt?: number;
 	textScalePercent?: number;
 	ligatures?: import('../ligatures').Ligatures;
 	smallCaps?: boolean;

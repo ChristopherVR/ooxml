@@ -108,6 +108,25 @@ describe('exportDocxPdf', () => {
 		expect(spans.at(-1)?.fontSize).toBeCloseTo(15.96, 2);
 	});
 
+	it('positions RTL line-break and paragraph marks on the Word device grid', async () => {
+		const { model } = await docx(`<w:p><w:pPr><w:bidi/><w:rPr><w:sz w:val="24"/>
+			<w:szCs w:val="32"/></w:rPr></w:pPr><w:r><w:t>A</w:t></w:r>
+			<w:r><w:rPr><w:sz w:val="20"/><w:szCs w:val="28"/></w:rPr><w:br/></w:r>
+			<w:r><w:t>B</w:t></w:r></w:p>`);
+		const fonts = [{ family: 'Calibri', data: syntheticTrueType([[0xb6, 2]]) }];
+		const { bytes } = await exportDocxPdf(model, { fonts });
+		const { spans } = await (await openPdf(bytes)).page(0);
+		const [beforeBreak, breakMark, text, end] = spans;
+		expect(beforeBreak?.text).toBe('A');
+		expect(breakMark?.text).toBe(' ');
+		expect(breakMark?.fontSize).toBeCloseTo(14.04, 2);
+		expect((beforeBreak?.x ?? 0) - (breakMark?.x ?? 0)).toBeCloseTo(9.12, 4);
+		expect(text?.text).toBe('B');
+		expect(end?.text).toBe(' ');
+		expect(end?.fontSize).toBeCloseTo(15.96, 2);
+		expect((text?.x ?? 0) - (end?.x ?? 0)).toBeCloseTo(11.28, 4);
+	});
+
 	it('fits enabled standard ligatures and preserves their text in the exported PDF', async () => {
 		const text = (value: string) =>
 			paragraph(

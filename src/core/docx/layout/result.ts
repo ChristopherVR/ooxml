@@ -69,7 +69,7 @@ export interface LayoutLine {
 	/** The space Word writes for an otherwise empty paragraph in PDF. */
 	emptyMark?: LayoutFragment;
 	/** The space representing a manual line break or paragraph end in Word PDF. */
-	endMark?: LayoutFragment;
+	endMark?: LayoutFragment & { rtlMarkAdvancePx?: number };
 	/** Distance from the line's top to its baseline. */
 	baselinePx?: number;
 	/** Space skipped above this line to clear a picture wrapped top-and-bottom; `yPx` is below it. */

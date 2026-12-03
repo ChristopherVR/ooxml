@@ -638,6 +638,12 @@ export function adaptDocumentModel(
 		if (italic !== undefined) adapted.italic = italic;
 		if (family !== undefined) adapted.fontFamily = family;
 		if (size !== undefined) adapted.fontSizePt = size;
+		if (
+			options.includeLineEndMarks &&
+			formatting.fontSizeComplexScript !== undefined &&
+			adapted.text.includes('\n')
+		)
+			adapted.lineBreakFontSizeComplexScriptPt = formatting.fontSizeComplexScript;
 		if (scale !== 100) adapted.textScalePercent = scale;
 		if (formatting.ligatures !== undefined) adapted.ligatures = formatting.ligatures;
 		if (formatting.textShadow !== undefined) adapted.textShadow = formatting.textShadow;
@@ -815,8 +821,15 @@ export function adaptDocumentModel(
 		const { betweenBorder, ...box } = paragraphBox(resolved, model.theme);
 		const edges = blockTags.get(paragraph);
 		const taggedRuns = edges ? adaptBlockContentControlTags(runs, edges) : runs;
-		const markRun = () =>
-			adaptRun(paragraphMarkRun(paragraph), paragraph.style, undefined, tableStyleRun);
+		let markFormatting: ReturnType<typeof adaptRunWithFormatting> | undefined;
+		const markStyle = () =>
+			(markFormatting ??= adaptRunWithFormatting(
+				paragraphMarkRun(paragraph),
+				paragraph.style,
+				undefined,
+				tableStyleRun,
+			));
+		const markRun = () => markStyle().adapted;
 		const hasText = runs.some((run) => !run.hidden && (run.object || /[^ \t\n]/.test(run.text)));
 		const hasLineBreak =
 			hasText && runs.some((run) => !run.hidden && (run.breakAfter || run.text.includes('\n')));
@@ -829,6 +842,13 @@ export function adaptDocumentModel(
 		// Word formats the number with the paragraph mark (`w:pPr/w:rPr`, the style, the defaults),
 		// never with the first run of the text.
 		const marker = label ? labelRun(label, mark ?? markRun()) : undefined;
+		const paragraphMarkFont = options.includeLineEndMarks
+			? fontOf(withFontFallback(markRun()))
+			: undefined;
+		if (paragraphMarkFont && resolved.direction === 'rtl') {
+			const size = markStyle().formatting?.fontSizeComplexScript;
+			if (size !== undefined) paragraphMarkFont.sizePx = ptToPx(size);
+		}
 		const adapted: LayoutParagraph = {
 			kind: 'paragraph',
 			id: paragraph.id,
@@ -870,9 +890,7 @@ export function adaptDocumentModel(
 						: undefined,
 				emptyLineFont:
 					mark || legacyPictureLeading ? fontOf(withFontFallback(mark ?? markRun())) : undefined,
-				paragraphMarkFont: options.includeLineEndMarks
-					? fontOf(withFontFallback(mark ?? markRun()))
-					: undefined,
+				paragraphMarkFont,
 				align:
 					paragraph.runs.find((run) => run.image?.horizontalRule)?.image?.horizontalRule?.align ??
 					resolved.align ??
