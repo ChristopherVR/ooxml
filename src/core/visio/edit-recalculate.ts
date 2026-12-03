@@ -105,8 +105,16 @@ export function recalculateVisioCells(
 	for (const id of affected) {
 		const item = cells.get(id);
 		if (item?.node && item.formula && values.has(id)) {
-			const value = String(values.get(id)!.value);
-			if (item.node.getAttribute('V') !== value) {
+			const result = values.get(id)!.value;
+			const value = String(result);
+			if (item.stored) {
+				// The page and document sheets are saved with their own parts, not as a page.
+				const old = item.node.getAttribute('V');
+				if (old === value || (old !== null && old.trim() !== '' && Number(old) === result))
+					continue;
+				item.node.setAttribute('V', value);
+				context?.dirtySheets.add(item.stored);
+			} else if (item.node.getAttribute('V') !== value) {
 				item.node.setAttribute('V', value);
 				pages.add(item.pageId);
 			}

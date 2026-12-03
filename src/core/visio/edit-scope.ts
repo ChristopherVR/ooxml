@@ -5,6 +5,7 @@ import { fail } from './package-common';
 import { forEachDescendantNS } from '../xml/index';
 import { VISIO_NS, VISIO_LEGACY_NS, attribute, children } from './sheet';
 import { createVisioDependencyQuery } from './edit-recalculate';
+import { isRecalculatedSheetCell } from './edit-sheet-formula';
 import {
 	executableCellFormula,
 	inertDoubleClickFormula,
@@ -251,7 +252,10 @@ export async function assertGeometryPackageScope(
 				);
 			// Styles need instance context and local override analysis below.
 			if (admitted(node) && !style) {
-				inspectFormula(node, path, pageId);
+				// A named value of a page or document sheet is recalculated by the edit itself, unless
+				// a shape is deleted (nothing then keeps the formula valid).
+				if (deleting.length || !isRecalculatedSheetCell(node, root))
+					inspectFormula(node, path, pageId);
 				if (
 					deleting.some(
 						(target) =>

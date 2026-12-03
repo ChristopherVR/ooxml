@@ -34,7 +34,12 @@ export function reachableRoots(
 	const reads = new Map<string, Set<string>>();
 	const scan = (id: string, root: Element | undefined) => {
 		if (!root) return;
-		const found: CrossPageReads | undefined = crossPageReads(root, check);
+		const found: CrossPageReads | undefined = crossPageReads(
+			root,
+			check,
+			undefined,
+			context?.longScan,
+		);
 		if (!found) return;
 		const targets = reads.get(id) ?? new Set<string>();
 		for (const name of found.pages) {

@@ -15,6 +15,8 @@ import { isClassifiedVisioFunction } from './formula-analyze';
 import { isNativeGlueCell } from './edit-connector-glue';
 import {
 	DOCUMENT_PAGE,
+	MAX_FORMULA,
+	longFormulaReads,
 	namesOtherSheet,
 	UnresolvedReference,
 	referenceKey,
@@ -86,7 +88,13 @@ export function indexCells(
 				const from = attribute(connection, 'FromSheet');
 				if (from) connectors.add(from);
 			}
-		const sheets: { node: Element; shapeId: string; unsafe: boolean; inputOnly?: boolean }[] = [];
+		const sheets: {
+			node: Element;
+			shapeId: string;
+			unsafe: boolean;
+			inputOnly?: boolean;
+			stored?: 'pages' | 'document';
+		}[] = [];
 		const ids = new Set<string>();
 		const visit = (parent: Element, inherited: boolean, nested: boolean) => {
 			for (const container of children(parent, 'Shapes'))
@@ -131,9 +139,21 @@ export function indexCells(
 		// The page sheet of a drawing sits in the pages part: its cells are inputs, never rewritten.
 		const storedSheet = context?.pageSheets.get(pageId);
 		if (storedSheet && !children(root, 'PageSheet').length)
-			sheets.push({ node: storedSheet, shapeId: '', unsafe: false, inputOnly: true });
+			sheets.push({
+				node: storedSheet,
+				shapeId: '',
+				unsafe: false,
+				inputOnly: true,
+				stored: 'pages',
+			});
 		if (pageId === DOCUMENT_PAGE)
-			sheets.push({ node: root, shapeId: '', unsafe: false, inputOnly: true });
+			sheets.push({
+				node: root,
+				shapeId: '',
+				unsafe: false,
+				inputOnly: true,
+				stored: 'document',
+			});
 		for (const sheet of sheets) {
 			const addNode = (
 				node: Element,
@@ -153,8 +173,15 @@ export function indexCells(
 					unit: cellUnit(cell, relative),
 				};
 				const source = attribute(node, 'F');
+				// A named value of a stored sheet is recalculated and saved with its part; the page
+				// size and the other cells of those sheets are only read (see edit-page-size.ts).
+				const recalculated =
+					sheet.stored !== undefined &&
+					options.follow === true &&
+					options.scope === 'affected' &&
+					/^(user|prop|scratch)\./i.test(cell);
 				// Native dynamic glue is re-evaluated by Visio; the editor reads and writes its caches.
-				if (sheet.inputOnly) {
+				if (sheet.inputOnly && !recalculated) {
 					if (executableCellFormula(source))
 						followStoredFormula(item, source!, context, options.follow);
 				} else if (
@@ -224,11 +251,43 @@ export function indexCells(
 							item.keepCache = true;
 							item.crossUnresolved = true;
 							item.dependencies = [];
+						} else if (
+							options.follow === true &&
+							lenient &&
+							source!.length > MAX_FORMULA &&
+							longFormulaReads(source!, context?.longScan)
+						) {
+							// Too long to parse, and it names another page or the document: its cache stands
+							// in and is reported, as the page that reads it is part of this recalculation.
+							item.keepCache = true;
+							item.crossUnresolved = true;
+							item.dependencies = [];
 						} else
 							unprovable(
 								`Cannot prove ShapeSheet dependency closure: ${error instanceof Error ? error.message : 'invalid formula'}`,
 								true,
 							);
+					}
+				}
+				if (recalculated && executableCellFormula(source)) {
+					if (
+						item.formula &&
+						!item.unsafe &&
+						!item.keepCache &&
+						!item.opaque &&
+						!item.crossUnresolved
+					)
+						item.stored = sheet.stored!;
+					else {
+						// Whatever this evaluator cannot run on a stored sheet keeps its cache, reported.
+						delete item.formula;
+						delete item.refusal;
+						delete item.opaque;
+						delete item.keepCache;
+						delete item.crossUnresolved;
+						item.unsafe = false;
+						item.dependencies = [];
+						followStoredFormula(item, source!, context, options.follow);
 					}
 				}
 				if (source === 'Inh') item.unsafe = true;

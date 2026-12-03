@@ -32,8 +32,14 @@ export function readPageQualifier(
 		while (isSpace(text.charCodeAt(i))) i++;
 		if (text.charCodeAt(i++) !== 93) return undefined;
 	} else {
-		const close = text.indexOf(']', i);
-		if (close < 0 || close - i > MAX_PAGE_NAME) return undefined;
+		// Bounded, so a long text of unclosed qualifiers is read in linear time.
+		let close = -1;
+		for (let j = i, stop = Math.min(text.length, i + MAX_PAGE_NAME + 1); j < stop; j++)
+			if (text.charCodeAt(j) === 93) {
+				close = j;
+				break;
+			}
+		if (close < 0) return undefined;
 		name = text.slice(i, close).trim();
 		i = close + 1;
 	}

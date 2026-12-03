@@ -69,6 +69,8 @@ export interface IndexedCell extends VisioCellKey {
 	crossUnresolved?: boolean;
 	/** `follow` only: the cell sits on an unsafe shape but is a plain input when no edit reaches it. */
 	fixedInput?: boolean;
+	/** The cell sits on a page or document sheet stored outside the page parts, and is rewritten there. */
+	stored?: 'pages' | 'document';
 	unit: VisioFormulaValue['unit'];
 }
 export const cellContexts = new WeakMap<object, VisioRecalculationContext>();
