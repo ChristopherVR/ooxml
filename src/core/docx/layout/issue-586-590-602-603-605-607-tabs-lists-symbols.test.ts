@@ -112,6 +112,27 @@ describe('tabs, line height, symbols, bullets, and list numbering (#586, #590, #
 		expect(left.at(-1)!.xPx + left.at(-1)!.widthPx).toBeCloseTo(380, 1);
 	});
 
+	it('keeps the tabs of a justified tab-only line that has no space to stretch', () => {
+		const paragraph = (align: 'justify' | 'left'): LayoutParagraph => ({
+			kind: 'paragraph',
+			id: align,
+			align,
+			tabStops: [{ posPx: 380, align: 'right' }],
+			runs: [{ text: 'Name	Value	Next', fontSizePt: 10 }],
+		});
+		const words = (align: 'justify' | 'left') => {
+			const res = layoutParagraph(paragraph(align), 400, measurer, () => {});
+			expect(res.lines).toHaveLength(2);
+			return res.lines[0]!.fragments.filter((f) => f.text.trim());
+		};
+		const justified = words('justify');
+		const value = justified.find((f) => f.text === 'Value')!;
+		expect(value.xPx + value.widthPx).toBeCloseTo(380, 1);
+		expect(justified.map((f) => [f.text, f.xPx])).toEqual(
+			words('left').map((f) => [f.text, f.xPx]),
+		);
+	});
+
 	it('#602: ignores the font size of a tab-only run when computing line height', () => {
 		const normal: LayoutParagraph = {
 			kind: 'paragraph',

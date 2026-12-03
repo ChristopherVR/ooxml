@@ -5,11 +5,11 @@ import { fittingWordPrefix } from './word-overflow';
 import { paragraphShadowInsets } from './paragraph-shadow';
 import { PARAGRAPH_BORDER_SIDE_INSET_PX, paragraphBorderIndents } from './adapt-paragraph-box';
 import type { LayoutFragment, LayoutLine, LayoutParagraphFrame } from './result';
-import type { LayoutObject, LayoutParagraph, LayoutTabStop } from './input';
+import type { LayoutObject, LayoutParagraph } from './input';
 import { NO_TWIPS, ptToPx, twipsToPx } from './units';
 import { legacyTextStartPx } from './legacy-marker';
 import { contentControlTagMetrics } from './content-control-tag-metrics';
-import { placePositionalTab, placeTab } from './tab-stops';
+import { goesToCustomStop, placePositionalTab, placeTab } from './tab-stops';
 import {
 	fontOf,
 	pairKerningPx,
@@ -458,13 +458,20 @@ function measureParagraph(
 		// A justified line that ends because the next tab does not fit, after the text of a right,
 		// centre or decimal tab: Word 16 drops that line's tabs and justifies the whole line from its
 		// start (fixtures jtab-m24 and jtab-m200: the first word at the indent, the last at the margin).
+		// Without a space after its first character to stretch, the line keeps its tabs instead of
+		// running its words together.
 		const nextIndex = typeof tokenCursor === 'number' ? tokenCursor : tokenCursor.index;
+		const isSpace = ({ token }: (typeof rendered)[number]) =>
+			token.kind === 'space' && token.text === ' ';
+		const firstText = rendered.findIndex((entry) => !isSpace(entry));
 		const dropTabs =
 			effectiveAlign === 'justify' &&
 			!forcedByBreak &&
 			lineHasAlignedTab &&
 			tokens[nextIndex]?.kind === 'tab' &&
-			rendered.some(({ token }) => token.kind === 'tab');
+			rendered.some(({ token }) => token.kind === 'tab') &&
+			firstText !== -1 &&
+			rendered.slice(firstText + 1).some(isSpace);
 		if (dropTabs)
 			for (const [index, entry] of rendered.entries())
 				if (entry.token.kind === 'tab') {
@@ -844,8 +851,6 @@ function measureParagraph(
 				? 2 * (border.widthPx + border.spacePx)
 				: 0;
 		const countedWidthPx = lineWidthPx - lineUncountedPx + borderRoom;
-		// The tab sized the text after it to end at its stop, so that text fits when the stop does:
-		// summing its widths again would differ from the stop by floating point noise.
 		// Only a tab that goes to a custom stop, or that follows a right, centre or decimal tab on its
 		// line, stays on the line, and only when the first word after it ends before the page's right
 		// edge: otherwise the tab moves to the next line, as in mode 15.
@@ -856,7 +861,8 @@ function measureParagraph(
 			placed.length > 0 &&
 			countedWidthPx + width > limit + squeezePx
 		) {
-			const stopPx = lineStart(lineIndex) + lineWidthPx + width;
+			const tabStartPx = lineStart(lineIndex) + lineWidthPx;
+			const stopPx = tabStartPx + width;
 			const next = tokens[tokenIndex + 1];
 			const firstWordPx =
 				next?.kind === 'word'
@@ -865,11 +871,14 @@ function measureParagraph(
 						0)
 					: 0;
 			if (
-				(followsAlignedTab || reachesCustomStop(paragraph.tabStops, stopPx)) &&
+				(followsAlignedTab ||
+					goesToCustomStop(tabStartPx, paragraph.tabStops ?? [], hangingStopPx)) &&
 				stopPx + firstWordPx <= contentWidthPx + paragraph.pageEdgeRoomPx + 0.5
 			)
 				pastMargin = true;
 		}
+		// The tab sized the text after it to end at its stop, so that text fits when the stop does:
+		// summing its widths again would differ from the stop by floating point noise.
 		// Word lets ideographic spaces hang past the line end with their full advance.
 		const fits =
 			pastMargin ||
@@ -1211,15 +1220,4 @@ function measureParagraph(
 		pageBreakAfterLine,
 		columnBreakAfterLine,
 	};
-}
-
-/** A custom stop (not a cleared or bar stop) at `positionPx`, from the paragraph's text margin. */
-function reachesCustomStop(
-	stops: readonly LayoutTabStop[] | undefined,
-	positionPx: number,
-): boolean {
-	return (stops ?? []).some(
-		(stop) =>
-			stop.align !== 'clear' && stop.align !== 'bar' && Math.abs(stop.posPx - positionPx) < 0.5,
-	);
 }

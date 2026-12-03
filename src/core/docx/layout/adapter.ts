@@ -1309,8 +1309,10 @@ export function adaptDocumentModel(
 			...(section.verticalAlign ? { verticalAlign: section.verticalAlign } : {}),
 			// Empty text break markers share the preceding line. The mandatory
 			// paragraph after a table has its own line, after balancing the table.
+			// Only a single column ends at the text area's right edge; a tab past a narrower column's
+			// end moves to the next line, as in mode 15.
 			blocks: withPageEdgeRoom(
-				twipsToPx(section.marginRightTwips),
+				section.columns.count > 1 ? undefined : marginRight,
 				slice.flatMap<LayoutBlock>((sourceBlock, offset) => {
 					if (folded.has(sourceBlock)) return [];
 					let block = applyDocumentGrid(sourceBlock, section.documentGrid);
@@ -1397,9 +1399,11 @@ export function adaptDocumentModel(
 
 /**
  * Gives the paragraphs whose tabs may run past the margin the room from the text's right margin
- * to the page's right edge, which decides whether the text after such a tab stays on its line.
+ * (with a right-hand gutter) to the page's right edge, which decides whether the text after such a
+ * tab stays on its line. Without a room (several columns) such a tab moves to the next line.
  */
-function withPageEdgeRoom(roomPx: number, blocks: LayoutBlock[]): LayoutBlock[] {
+function withPageEdgeRoom(roomPx: number | undefined, blocks: LayoutBlock[]): LayoutBlock[] {
+	if (roomPx === undefined) return blocks;
 	return blocks.map((block) =>
 		block.kind === 'paragraph' && block.tabsPastMarginStayOnLine
 			? { ...block, pageEdgeRoomPx: roomPx }
