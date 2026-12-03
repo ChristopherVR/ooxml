@@ -1259,6 +1259,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** A column-relative wrapping picture anchored in a body paragraph and wider than the
       page starts at the left paper edge when its computed position is inset, as Word's PDF shows in
       `tdf153613_anchoredAfterPgBreak3.docx`.
+- [ ] **P2** Render embedded `pic:pic` children inside WordprocessingML shape groups. The Afrikaans
+      and Tamil vocational-training corpus documents use these pictures for the connectors between
+      the text boxes. Word's PDF includes the connectors within the groups.
 - [x] **P2** A table whose keep-with-next rows cannot fit together on a fresh page can start below
       its heading and continue on later pages, as Word does in `tdf152298.docx` and `tdf170630.docx`.
 - [x] **P2** Repeating headers stay with the first fragment of a splittable body row when both can
