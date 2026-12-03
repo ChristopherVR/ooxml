@@ -88,6 +88,15 @@ function intersect(clip: ClipBox | undefined, next: ClipBox | undefined): ClipBo
 const MAX_RULES = 20_000;
 const MAX_PATHS = 2_000;
 const MAX_FORM_DEPTH = 12;
+/**
+ * The form XObject runs one page may make in all. Depth and cycle checks alone still let a few
+ * forms that each draw the next many times multiply (n forms of m draws run m^n times).
+ */
+const MAX_FORM_RUNS = 20_000;
+/** The most decoded form content one page keeps for reuse. */
+const MAX_FORM_CACHE_BYTES = 16 * 1024 * 1024;
+/** The content tokens one page may read in all, its forms included. */
+const MAX_PAGE_TOKENS = 5_000_000;
 
 export interface ContentResult {
 	spans: PdfTextSpan[];
@@ -105,6 +114,11 @@ export interface ContentResult {
 export class ContentReader {
 	readonly #fonts = new Map<PdfValue, PdfFont>();
 	readonly #marked: MarkedEntry[] = [];
+	#formRuns = 0;
+	/** Decoded form content, so a form drawn many times is inflated once. */
+	readonly #formData = new Map<PdfStream, Uint8Array>();
+	#formDataBytes = 0;
+	#tokens = 0;
 	readonly result: ContentResult = {
 		spans: [],
 		images: [],
@@ -239,9 +253,8 @@ export class ContentReader {
 			else if (this.result.paths.length < MAX_PATHS) this.result.paths.push(painted.path);
 			else this.#leftOut('count');
 		};
-		let guard = 0;
 		for (;;) {
-			if (++guard > 5_000_000) {
+			if (++this.#tokens > MAX_PAGE_TOKENS) {
 				this.result.notes.add('The page content is too long; the rest was not read.');
 				break;
 			}
@@ -571,15 +584,25 @@ export class ContentReader {
 		const subtype = stream.dict.get('Subtype');
 		if (isName(subtype, 'Form')) {
 			if (depth >= MAX_FORM_DEPTH || forms.has(stream)) return;
+			if (++this.#formRuns > MAX_FORM_RUNS) {
+				this.result.notes.add('The page draws too many groups; the rest were not read.');
+				return;
+			}
 			const matrixValue = await this.document.resolve(stream.dict.get('Matrix'));
 			const matrix =
 				Array.isArray(matrixValue) && matrixValue.length === 6 && matrixValue.every(isNumber)
 					? (matrixValue as Matrix)
 					: ([1, 0, 0, 1, 0, 0] as Matrix);
 			const formResources = (await this.document.dict(stream.dict.get('Resources'))) ?? resources;
-			let data: Uint8Array;
+			let data = this.#formData.get(stream);
 			try {
-				data = await this.document.streamBytes(stream);
+				if (!data) {
+					data = await this.document.streamBytes(stream);
+					if (this.#formDataBytes + data.length <= MAX_FORM_CACHE_BYTES) {
+						this.#formData.set(stream, data);
+						this.#formDataBytes += data.length;
+					}
+				}
 			} catch {
 				this.result.notes.add('A drawing group of the page could not be read.');
 				return;
