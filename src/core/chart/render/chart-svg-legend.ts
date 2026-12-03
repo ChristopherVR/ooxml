@@ -19,9 +19,8 @@ import {
 	calcChartPrintAdvances,
 	calcChartTickPosition,
 	calcColumnChart,
+	CSS_PX_PER_HUNDREDTH_MM,
 } from './chart-svg-calc-print';
-
-const CSS_PX_PER_HUNDREDTH_MM = 96 / 2540;
 
 /** Keep the automatic reservation when a legend is moved; overlay releases it. */
 export function chartLegendSvg(
@@ -316,7 +315,10 @@ function automaticLegend(
 		);
 		const total = widths.reduce((a, b) => a + b, 0) + entryGap * (widths.length - 1);
 		let x = area.x + Math.max(0, (area.w - total) / 2);
-		const y = (pos === 't' ? area.y + 4 : area.y + area.h - rowH + 4) + (calcSpacing ? 5.4 : 0);
+		const y =
+			(pos === 't' ? area.y + 4 : area.y + area.h - rowH + 4) +
+			(calcSpacing ? 5.4 : 0) +
+			(columnKeys ? 2 * CSS_PX_PER_HUNDREDTH_MM : 0);
 		bounds.box = { x: x - 4, y: y - 4, w: Math.min(total, area.w) + 8, h: rowH + 4 };
 		out.push(
 			chartAreaRect(model, 'legend', {

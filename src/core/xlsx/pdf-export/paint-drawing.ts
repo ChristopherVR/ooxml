@@ -101,10 +101,10 @@ function calcPicturePlacement(
 	};
 }
 
-function calcControlAnchor(
+function calcClampedAnchor(
 	anchor: DrawingAnchor,
 	metrics: GridMetrics,
-	displayScale: number,
+	displayScale = 1,
 ): DrawingAnchor {
 	const clamp = (marker: DrawingAnchor['from']) => {
 		// Calc keeps each marker at least one twip inside the far edge of its cell.
@@ -174,10 +174,18 @@ export async function prepareDrawings(
 		if (drawingIsHidden(drawing)) continue;
 		if (drawing.kind === 'formControl' && drawing.printObject === false) continue;
 		const shape = drawing.kind === 'unsupported' ? drawing.shape : undefined;
+		const chart =
+			drawing.kind === 'chart'
+				? drawing
+				: drawing.kind === 'unsupported'
+					? drawing.chartEx
+					: undefined;
 		const anchor =
 			calcPrint && drawing.kind === 'formControl' && drawing.legacyAnchor
-				? calcControlAnchor(drawing.legacyAnchor, metrics, calcDisplayScale)
-				: drawing.anchor;
+				? calcClampedAnchor(drawing.legacyAnchor, metrics, calcDisplayScale)
+				: calcPrint && chart && drawing.anchor.to
+					? calcClampedAnchor(drawing.anchor, metrics)
+					: drawing.anchor;
 		const rotation = drawing.kind === 'image' ? drawing.rotation : shape?.rotation;
 		const placement = anchorToPixelBox(sheet, anchor, metrics);
 		if (calcPrint && drawing.kind === 'formControl' && drawing.controlType === 'groupBox') {
@@ -223,12 +231,6 @@ export async function prepareDrawings(
 			else omit('picture', 'A worksheet picture could not be decoded.');
 			continue;
 		}
-		const chart =
-			drawing.kind === 'chart'
-				? drawing
-				: drawing.kind === 'unsupported'
-					? drawing.chartEx
-					: undefined;
 		if (chart || shape || drawing.kind === 'smartArt' || drawing.kind === 'formControl') {
 			const view = chart && chartView(workbook, sheetIndex, chart, refs, calcPrint);
 			let markup: string | undefined;

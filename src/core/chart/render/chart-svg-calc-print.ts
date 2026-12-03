@@ -10,7 +10,8 @@ import { calcDrawingFontSize } from '../../drawingml/print-font-size';
 export { calcDrawingFontSize as calcChartFontSize };
 
 export const CALC_CHART_MARGIN = 0.02;
-const CSS_PX_PER_HUNDREDTH_MM = 96 / 2540;
+export const CSS_PX_PER_HUNDREDTH_MM = 96 / 2540;
+export const CALC_CHART_PRINTER_PIXEL = 96 / 720;
 export const CALC_AXIS_LABEL_GAP = 100 * CSS_PX_PER_HUNDREDTH_MM;
 export const CALC_EXTENDED_VALUE_LABEL_GAP = 250 * CSS_PX_PER_HUNDREDTH_MM;
 export const CALC_EXTENDED_AXIS_COLOR = '#8B8B8B';
@@ -41,14 +42,20 @@ export function calcChartPrintAdvances(
 	label: string,
 	attrs: NonNullable<Parameters<typeof text>[3]>,
 	options: ChartSvgOptions,
+	titleLayout = false,
 ) {
 	const size = attrs.size ?? 10;
+	const screen = Math.round(size);
+	// The title's edit-engine layout is carried from the screen grid to the printer.
+	const layoutSize = titleLayout
+		? Math.floor(screen / CALC_CHART_PRINTER_PIXEL) * CALC_CHART_PRINTER_PIXEL
+		: screen;
 	const measure = options.measureLegendText
 		? { ...options, measureText: options.measureLegendText }
 		: options;
 	return {
 		size: calcDrawingFontSize(size),
-		length: chartTextWidth(label, { ...attrs, size: Math.round(size) }, measure),
+		length: chartTextWidth(label, { ...attrs, size: layoutSize }, measure),
 		proportionalPdfAdvances: true,
 	};
 }

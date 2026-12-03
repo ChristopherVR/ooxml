@@ -973,7 +973,13 @@ it('matches the three Calc pages for the Excel chart families fixture', async ()
 		Math.min(...paths.map(({ fillAlpha }) => fillAlpha ?? 1));
 	expect(minOpacity(calcBubbles)).toBeGreaterThan(minOpacity(excelBubbles));
 	const calcPdf = await openPdf(calc.bytes);
-	expect((await calcPdf.page(0)).spans.map(({ text }) => text)).toContain('-60');
+	const firstPage = await calcPdf.page(0);
+	expect(firstPage.spans.map(({ text }) => text)).toContain('-60');
+	const document = await PdfDocument.open(calc.bytes);
+	const stream = await document.resolve(document.pages[0]?.dict.get('Contents'));
+	if (!(stream instanceof PdfStream)) throw new Error('Expected an exported page content stream');
+	const contents = new TextDecoder().decode(await document.streamBytes(stream));
+	expect(contents).toContain('439.93 288.33 l');
 	const laterText = await Promise.all(
 		[1, 2].map(async (i) => (await calcPdf.page(i)).spans.map(({ text }) => text).join('\n')),
 	);

@@ -15,6 +15,8 @@ import {
 	calcChartPlaceholder,
 	calcChartPlaceholderSvg,
 	calcChartTitleInset,
+	CSS_PX_PER_HUNDREDTH_MM,
+	CALC_CHART_PRINTER_PIXEL,
 	calcChartPrintAdvances,
 	calcColumnChart,
 } from './chart-svg-calc-print';
@@ -82,8 +84,10 @@ export function renderChartSvg(
 				: 0;
 		if (calcExtended) attrs.weight = 'bold';
 		const size = attrs.size ?? 14;
+		const printTitleLayout =
+			options.calcPrint && (calcColumnChart(model, options) || !!model.extraGroups?.length);
 		const calcTitleFont =
-			options.calcPrint && !calcExtended && !calcColumnChart(model, options)
+			options.calcPrint && !calcExtended
 				? chartFontMetrics(attrs, {
 						...options,
 						...(options.measurePrintFont && { measureFont: options.measurePrintFont }),
@@ -104,13 +108,19 @@ export function renderChartSvg(
 		);
 		// Calc places the baseline below the diagram margin and a 30% font-height inset.
 		const baseline = calcTitleFont
-			? calcChartTitleInset(h) + 4 + 0.3 * size + calcTitleFont.ascent
+			? calcChartTitleInset(h) +
+				4 +
+				0.3 * size +
+				calcTitleFont.ascent +
+				(printTitleLayout ? CALC_CHART_PRINTER_PIXEL - CSS_PX_PER_HUNDREDTH_MM : 0)
 			: 8 + size + calcInset - (calcExtended ? 2 : 0);
-		const titleMarkup = text(w / 2, baseline, label, {
+		const titleCenter =
+			w / 2 - (calcTitleFont && printTitleLayout ? CSS_PX_PER_HUNDREDTH_MM * 2.5 : 0);
+		const titleMarkup = text(titleCenter, baseline, label, {
 			anchor: 'middle',
 			fill: '#404040',
 			...attrs,
-			...(calcTitleFont && calcChartPrintAdvances(label, attrs, options)),
+			...(calcTitleFont && calcChartPrintAdvances(label, attrs, options, printTitleLayout)),
 		});
 		if (options.calcPrint) foregroundTitle = titleMarkup;
 		else out.push(titleMarkup);

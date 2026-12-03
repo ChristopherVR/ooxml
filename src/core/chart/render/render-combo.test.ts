@@ -99,12 +99,16 @@ describe('combination charts', () => {
 				calcPrint: true,
 				measureFont: () => ({ ascent: 11, descent: 3 }),
 				measurePrintFont: () => ({ ascent: 17.5, descent: 4 }),
-				measureLegendText: (label, font) => (font.includes('19px') ? label.length * 8 : 0),
+				measureLegendText: (label, font) => {
+					const size = Number.parseFloat(font.split(' ')[2] ?? '');
+					return size > 18.9 && size < 19 ? label.length * 8 : 0;
+				},
 			},
 		);
-		const title = /<text x="240" y="([^"]+)" ([^>]+)>Revenue and margin<\/text>/u.exec(svg);
-		expect(Number(title?.[1])).toBeCloseTo(34.2, 2);
-		expect(title?.[2]).toContain('textLength="144"');
+		const title = /<text x="([^"]+)" y="([^"]+)" ([^>]+)>Revenue and margin<\/text>/u.exec(svg);
+		expect(Number(title?.[1])).toBeCloseTo(239.91, 2);
+		expect(Number(title?.[2])).toBeCloseTo(34.3, 2);
+		expect(title?.[3]).toContain('textLength="144"');
 	});
 
 	it('does not layer groups over a horizontal bar first group', () => {

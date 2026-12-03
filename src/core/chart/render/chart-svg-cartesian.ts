@@ -19,6 +19,7 @@ import {
 	CALC_EXTENDED_AXIS_COLOR,
 	CALC_EXTENDED_AXIS_STROKE,
 	CALC_EXTENDED_VALUE_LABEL_GAP,
+	CSS_PX_PER_HUNDREDTH_MM,
 	calcChartFontSize,
 	calcChartPrintAdvances,
 	calcChartTickPosition,
@@ -301,7 +302,10 @@ export function cartesianAxes(
 		? calcChartTickPosition(valueSize * 0.345)
 		: valueSize * (columnMargin ? 1 / 3 : calcPlot ? 0.37 : 0.3);
 	const categoryLabelGap = extended ? 8 : 3 - plotBottomAdjustment;
-	const columnLabelBaseline = calcHorizontalAxisBaseline(plot.y + plot.h, categorySize);
+	const columnLabelBaseline = calcHorizontalAxisBaseline(
+		plot.y + plot.h - CSS_PX_PER_HUNDREDTH_MM,
+		categorySize,
+	);
 	scale.ticks.forEach((t, i) => {
 		const p = value(t);
 		const label = labels[i] ?? '';
@@ -417,7 +421,7 @@ export function cartesianAxes(
 		else
 			out.push(
 				text(
-					p,
+					columnMargin ? calcChartTickPosition(p + CSS_PX_PER_HUNDREDTH_MM / 2) : p,
 					columnMargin
 						? columnLabelBaseline
 						: (waterfall ? zero : plot.y + plot.h) +
@@ -427,7 +431,9 @@ export function cartesianAxes(
 						anchor: 'middle',
 						...categoryAttrs,
 						...(columnMargin && { size: calcChartFontSize(categorySize), precisePosition: true }),
-						...(extended && options && calcChartPrintAdvances(label, categoryAttrs, options)),
+						...((extended || columnMargin) &&
+							options &&
+							calcChartPrintAdvances(label, categoryAttrs, options)),
 					},
 				),
 			);
