@@ -152,6 +152,28 @@ it('aligns centered Calc cell text on the printer grid', async () => {
 	expect(deviceUnits).toBeCloseTo(Math.round(deviceUnits), 1);
 });
 
+it('measures right-aligned Calc text at its worksheet font size', async () => {
+	const workbook = createWorkbook();
+	const sheet = workbook.sheets[0]!;
+	workbook.styles[0]!.font = { name: 'Fixture', size: 11 };
+	const edit = createEditSession(workbook);
+	edit.setCellValue(0, 0, 0, 'AAAA');
+	edit.setCellValue(0, 1, 0, 'BBBB');
+	edit.applyStyle(0, [parseRange('A2')!], { alignment: { horizontal: 'right' } });
+	const fonts = [{ family: 'Fixture', data: syntheticTrueType() }];
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc', fonts });
+	const { spans } = await (await openPdf(bytes)).page(0);
+	const left = spans.find(({ text }) => text === 'AAAA');
+	const right = spans.find(({ text }) => text === 'BBBB');
+	if (!left || !right) throw new Error('Expected both aligned labels');
+	const metrics = pdfGridMetrics(workbook, 0, sheet, staticPdfFonts({ fonts }), true);
+	const unit = 72 / 2540;
+	const printWidth = metrics.printColWidth?.(0);
+	if (printWidth === undefined) throw new Error('Expected Calc print metrics');
+	const rightEdge = left.x + printWidth * 0.75 - 71 * unit;
+	expect(right.x).toBeCloseTo(rightEdge - Math.round((4 * 0.7 * 11) / unit) * unit, 2);
+});
+
 it('continues the Calc page numbers across sheets and honors an explicit restart', async () => {
 	const workbook = createWorkbook({ sheets: ['First', 'Restarts', 'Continues'] });
 	const edit = createEditSession(workbook);
