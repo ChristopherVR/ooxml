@@ -173,6 +173,14 @@ function physicalDevicePosition(px: number): number {
 		return Math.min(physical, Math.round(Math.fround(px) * ROWS_PER_PX));
 	return physical;
 }
+
+function textOriginColumn(xPx: number): number {
+	const steps = xPx * ROWS_PER_PX;
+	// Word resolves a horizontal half-column tie on a 1/16-point text layout grid.
+	return isTwipHalfStep(xPx, steps)
+		? row((Math.round(xPx * 12) * ROWS_PER_PX) / 12)
+		: physicalDevicePosition(xPx);
+}
 const indentColumns = (widthPx: number) => Math.floor(widthPx * ROWS_PER_PX + 0.5 - 1e-9);
 
 type LinePosition = Partial<
@@ -325,7 +333,7 @@ export function wordPdfLineXPx(
 					)
 				: exactRight
 					? row(right) - row(fromRight * ROWS_PER_PX)
-					: physicalDevicePosition(xPx);
+					: textOriginColumn(xPx);
 		const drawn = wordPdfAxisPx(column, wordPdfPx(pageWidthPx));
 		lastShiftPx = wordPdfCoordinatePx(drawn) - xPx;
 	}

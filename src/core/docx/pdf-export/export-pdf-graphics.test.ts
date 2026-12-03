@@ -341,7 +341,7 @@ describe('exportDocxPdf graphics', () => {
 		</w:tbl>`);
 		const { bytes } = await exportDocxPdf(model, { measurer });
 		const { content } = inspect(bytes);
-		expect(content).toMatch(/0 -1 1 0 [\d.]+ 256 cm/);
+		expect(content).toMatch(/1 0 0 1 96 96 cm\n0 -1 1 0 [\d.]+ 160 cm/);
 		expect(content.match(/0 -1 1 0 /g)).toHaveLength(1);
 	});
 
