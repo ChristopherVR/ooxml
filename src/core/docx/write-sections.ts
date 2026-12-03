@@ -24,6 +24,7 @@ const WRITABLE = new Set([
 	'footerDistanceTwips',
 	'gutterTwips',
 	'columns',
+	'documentLineGrid',
 	'footnoteColumns',
 	'titlePage',
 	'verticalAlign',
@@ -43,9 +44,7 @@ function assertWritable(section: SectionProperties, base: SectionProperties | un
 			JSON.stringify(section[key as keyof SectionProperties]) !==
 				JSON.stringify(base[key as keyof SectionProperties])
 		)
-			throw new Error(
-				`Editing the section property "${key}" is not supported; only page size, orientation, margins, columns, break type, vertical alignment, first-page setting and page numbering can change.`,
-			);
+			throw new Error(`Editing the section property "${key}" is not supported.`);
 }
 
 const REL_NAMESPACE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';

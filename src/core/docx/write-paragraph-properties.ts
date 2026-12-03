@@ -118,6 +118,7 @@ function updateKeepOptions(
 		'widowControl',
 		'contextualSpacing',
 		'suppressLineNumbers',
+		'snapToGrid',
 	] as const) {
 		if (base && paragraph[key] === base[key]) continue;
 		for (const element of children(props, key)) props.removeChild(element);

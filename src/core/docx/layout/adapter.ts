@@ -1,5 +1,6 @@
 import { withAutoTextColor } from './auto-text-color';
 import { themeLatinFont } from '../default-theme';
+import { applyLineGrid } from './line-grid';
 import { scriptLayoutRuns } from './script-fonts';
 import type {
 	Block,
@@ -517,8 +518,8 @@ export function adaptDocumentModel(
 					? FORM_FIELD_SHADING
 					: shading;
 		let softHyphen = 0;
-		const text =
 		// DATE and TIME update when Word paginates for display or printing.
+		const text =
 			noteText ??
 			formText ??
 			(run.field && !isFieldLocked(run) && (name === 'DATE' || name === 'TIME')
@@ -805,6 +806,7 @@ export function adaptDocumentModel(
 			kind: 'paragraph',
 			id: paragraph.id,
 			...(!squeeze ? { squeezeJustifiedSpaces: false as const } : {}),
+			...(resolved.snapToGrid === false ? { snapToGrid: false as const } : {}),
 			// Measured in Word 16: distributed paragraphs still expand lines ending in a soft break.
 			...(compatibility.doNotExpandShiftReturn && resolved.justification !== 'distribute'
 				? { doNotExpandShiftReturn: true }
@@ -1158,8 +1160,19 @@ export function adaptDocumentModel(
 			const last = result[index - 1]?.blocks.at(-1);
 			const after = last?.kind === 'paragraph' ? last.spacingAfterTwips : undefined;
 			return !addParagraphSpacing && after
-				? { ...section, leadingSpacingAfterPx: twipsToPx(after) }
-				: section;
+				? { ...withGrid, leadingSpacingAfterPx: twipsToPx(after) }
+				: withGrid;
 		}),
 	};
 }
+			const gridPitch = sections[index]?.documentLineGrid?.pitchTwips;
+			const withGrid = gridPitch
+				? {
+						...section,
+						blocks: applyLineGrid(
+							section.blocks,
+							twipsToPx(gridPitch),
+							model.adjustLineHeightInTable === true,
+						),
+					}
+				: section;

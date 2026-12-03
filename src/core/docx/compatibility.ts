@@ -16,6 +16,8 @@ export interface CompatibilitySettings {
 	/** `w:compat/w:doNotUseHTMLParagraphAutoSpacing`. */
 	doNotUseHtmlParagraphAutoSpacing?: boolean;
 	doNotExpandShiftReturn?: boolean;
+	/** `w:compat/w:adjustLineHeightInTable`: use the section line grid in table cells. */
+	adjustLineHeightInTable?: boolean;
 	useWord2013TrackBottomHyphenation?: boolean;
 	allowHyphenationAtTrackBottom?: boolean;
 }
@@ -59,6 +61,9 @@ export function readCompatibilitySettings(compat: XmlElement | undefined): Compa
 			: {}),
 		...(onOffElement(first(compat, 'doNotExpandShiftReturn')) === true
 			? { doNotExpandShiftReturn: true }
+			: {}),
+		...(onOffElement(first(compat, 'adjustLineHeightInTable')) === true
+			? { adjustLineHeightInTable: true }
 			: {}),
 	};
 }

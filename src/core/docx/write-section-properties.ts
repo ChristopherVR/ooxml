@@ -77,6 +77,19 @@ export function writeSectionProperties(
 	// stays as the source wrote it (editing a header's text leaves the page setup alone).
 	const changed = (...keys: (keyof SectionProperties)[]) =>
 		!base || keys.some((key) => JSON.stringify(section[key]) !== JSON.stringify(base[key]));
+	if (changed('documentLineGrid')) {
+		const grid = section.documentLineGrid;
+		if (grid) {
+			const element = child(doc, sectPr, 'docGrid', ['printerSettings', 'sectPrChange']);
+			setW(element, 'type', grid.type);
+			setW(element, 'linePitch', String(grid.pitchTwips));
+			if (grid.characterPitchDelta !== undefined)
+				setW(element, 'charSpace', String(grid.characterPitchDelta));
+			else element.removeAttributeNS(WORD_NS, 'charSpace');
+		} else if (base?.documentLineGrid) {
+			for (const element of children(sectPr, 'docGrid')) sectPr.removeChild(element);
+		}
+	}
 	if (section.footnoteColumns !== base?.footnoteColumns)
 		writeFootnoteColumns(doc, sectPr, section.footnoteColumns);
 	if (changed('type')) {

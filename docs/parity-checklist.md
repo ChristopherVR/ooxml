@@ -1020,6 +1020,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       break, as in `tdf121666_lostPage.docx`.
 - [x] **P2** An inserted blank page before an odd- or even-page section break uses the sheet
       dimensions of the following section. Page 4 of `tdf136952_pgBreak3.docx` matches Word.
+- [x] **P2** The section's document line grid controls body line spacing and can include table
+      cells. Word PDF probes cover paragraph opt-outs and exact, minimum and multiple line
+      spacing. Layout also honors inherited opt-outs.
+- [ ] **P2** The document grid's character pitch is preserved. Character snapping, grid effects on
+      headers and footers, and exact pagination in Japanese documents still need verification.
 - [x] **P2** DrawingML outlines inherit the width, paint, dash, cap and join of their theme line
       style where the shape supplies no override. Word's RGB blending and shape color precision
       give `tdf96674.docx` the same PDF raster.

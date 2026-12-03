@@ -169,6 +169,28 @@ export function lineMetrics(
 	const natural = above + below;
 	const rule = paragraph.lineSpacingRule ?? 'auto';
 	const spacingTwips = paragraph.lineSpacingTwips;
+	const grid = paragraph.lineGridPitchPx;
+	if (grid && rule !== 'exact') {
+		// Fit the natural line in whole slots, then apply the requested spacing as a lower bound.
+		const naturalOnGrid = Math.max(1, Math.ceil(natural / grid - 1e-9)) * grid;
+		const minimum =
+			rule === 'atLeast'
+				? spacingTwips === undefined
+					? 0
+					: twipsToPx(spacingTwips)
+				: grid * ((spacingTwips ?? 240) / 240);
+		const heightPx = Math.max(naturalOnGrid, minimum);
+		const baselinePx =
+			rule === 'atLeast'
+				? heightPx - below - (naturalOnGrid - natural) / 2
+				: above + (heightPx - natural) / 2;
+		return {
+			heightPx: heightPx + lift,
+			baselinePx: baselinePx + lift,
+			extraBelowPx: 0,
+			uncountedPx: lift,
+		};
+	}
 	if (rule !== 'exact' && rule !== 'atLeast') {
 		const heightPx = Math.max(objectAscent + below, natural * ((spacingTwips ?? 240) / 240));
 		const extraBelowPx = Math.max(0, heightPx - natural);

@@ -208,6 +208,8 @@ export interface DocumentModel {
 	/** `w:compatSetting` track-bottom hyphenation rules. */
 	useWord2013TrackBottomHyphenation?: boolean;
 	allowHyphenationAtTrackBottom?: boolean;
+	/** Read-only compatibility flag. The source settings keep its original representation. */
+	adjustLineHeightInTable?: boolean;
 	/**
 	 * Document-wide kinsoku settings from settings.xml (`w:strictFirstAndLastChars`,
 	 * `w:noLineBreaksBefore`, `w:noLineBreaksAfter`); read only, settings.xml is saved as loaded.

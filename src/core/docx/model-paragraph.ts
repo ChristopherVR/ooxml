@@ -97,6 +97,8 @@ export interface Paragraph {
 	contextualSpacing?: boolean;
 	/** `w:suppressLineNumbers`: omit this paragraph from line numbering; false overrides a style. */
 	suppressLineNumbers?: boolean;
+	/** `w:snapToGrid`: use the section's line grid unless this paragraph opts out. */
+	snapToGrid?: boolean;
 	/** `w:suppressAutoHyphens`: suppress automatic hyphenation on this paragraph; read-only. */
 	suppressAutoHyphens?: boolean;
 	/**
@@ -173,6 +175,7 @@ export type ParagraphFormatting = Pick<
 	| 'widowControl'
 	| 'contextualSpacing'
 	| 'suppressLineNumbers'
+	| 'snapToGrid'
 	| 'suppressAutoHyphens'
 	| 'kinsoku'
 	| 'autoSpaceDE'

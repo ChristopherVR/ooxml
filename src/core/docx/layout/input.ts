@@ -228,6 +228,10 @@ export interface LayoutTextFrame {
 }
 
 export interface LayoutParagraph {
+	/** The containing section's document grid, when applied to this paragraph. */
+	lineGridPitchPx?: number;
+	/** This paragraph opted out of the containing section's document grid. */
+	snapToGrid?: false;
 	/** Older Word compatibility modes wrap before tightening justified spaces. */
 	squeezeJustifiedSpaces?: false;
 	/** Soft line breaks leave justified lines at their natural width. */

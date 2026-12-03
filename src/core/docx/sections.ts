@@ -5,11 +5,17 @@ import { children, elements, first, getW, named, type XmlElement } from './xml';
 import { getRelationshipId } from './relationships';
 import { flatBlocks } from './parse-content-control';
 import { parsePageBorders } from './page-borders';
-import { isStNumberFormat, isStSectionMark, isStVerticalJc } from './generated/wml-simple-types';
+import {
+	isStDocGrid,
+	isStNumberFormat,
+	isStSectionMark,
+	isStVerticalJc,
+} from './generated/wml-simple-types';
 import { enumValue } from './parse-diagnostics';
 import { twips } from './units';
 import {
 	onOffElement,
+	parseInteger,
 	parseOnOff,
 	parseSignedTwips,
 	parseTwips,
@@ -111,6 +117,19 @@ function pageBordersOf(element: XmlElement | undefined) {
 	return borders ? { pageBorders: borders } : {};
 }
 
+function parseLineGrid(section: XmlElement): SectionProperties['documentLineGrid'] {
+	const grid = first(section, 'docGrid');
+	const type = getW(grid, 'type');
+	const pitchTwips = twipInt(getW(grid, 'linePitch'));
+	if (!isStDocGrid(type) || type === 'default' || !pitchTwips) return undefined;
+	const characterPitchDelta = parseInteger(getW(grid, 'charSpace'));
+	return {
+		type,
+		pitchTwips,
+		...(characterPitchDelta === undefined ? {} : { characterPitchDelta }),
+	};
+}
+
 function parseOneSection(section: XmlElement, endsAtBlockId: string): RawSection {
 	const footnoteColumns = parseUnsignedInteger(
 		getW(
@@ -136,6 +155,7 @@ function parseOneSection(section: XmlElement, endsAtBlockId: string): RawSection
 	const pageNumberingStart = parseUnsignedInteger(getW(pgNum, 'start'));
 	const pageNumberingFormat = enumValue(isStNumberFormat, getW(pgNum, 'fmt'), 'w:pgNumType/@w:fmt');
 	const formatRevision = sectionFormatRevision(section);
+	const documentLineGrid = parseLineGrid(section);
 	return {
 		endsAtBlockId,
 		type: typeValue ?? 'nextPage',
@@ -158,6 +178,7 @@ function parseOneSection(section: XmlElement, endsAtBlockId: string): RawSection
 				}
 			: {}),
 		columns: parseColumns(section),
+		...(documentLineGrid ? { documentLineGrid } : {}),
 		...(footnoteColumns !== undefined ? { footnoteColumns } : {}),
 		...(onOffElement(first(section, 'titlePg')) === true ? { titlePage: true } : {}),
 		...(onOffElement(first(section, 'formProt')) === false

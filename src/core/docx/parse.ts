@@ -278,6 +278,7 @@ export async function readPackage(
 	if (parts.doNotExpandShiftReturn) model.doNotExpandShiftReturn = true;
 	if (parts.useWord2013TrackBottomHyphenation !== undefined)
 		model.useWord2013TrackBottomHyphenation = parts.useWord2013TrackBottomHyphenation;
+	if (parts.adjustLineHeightInTable) model.adjustLineHeightInTable = true;
 	if (parts.allowHyphenationAtTrackBottom !== undefined)
 		model.allowHyphenationAtTrackBottom = parts.allowHyphenationAtTrackBottom;
 	if (parts.kinsoku) model.kinsoku = parts.kinsoku;
