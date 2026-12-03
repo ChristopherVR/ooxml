@@ -139,6 +139,24 @@ it('converts authored Calc default and individual column widths alike', async ()
 	expect(third.x - second.x).toBeCloseTo(48.274, 2);
 });
 
+it('aligns an explicit Calc line break at the same bottom baseline as adjacent text', async () => {
+	const workbook = createWorkbook();
+	workbook.styles[0]!.font = { name: 'Fixture', size: 10 };
+	const edit = createEditSession(workbook);
+	edit.setRowHeight(0, [0], 30);
+	edit.setCellValue(0, 0, 0, 'A\r\nB');
+	edit.setCellValue(0, 0, 1, 'AA');
+	const { bytes } = await exportXlsxPdf(workbook, {
+		printProfile: 'calc',
+		fonts: [{ family: 'Fixture', data: syntheticTrueType() }],
+	});
+	const { spans } = await (await openPdf(bytes)).page(0);
+	const last = spans.find(({ text }) => text === 'B');
+	const adjacent = spans.find(({ text }) => text === 'AA');
+	if (!last || !adjacent) throw new Error('Expected text on both cells’ bottom baselines');
+	expect(last.y).toBeCloseTo(adjacent.y, 3);
+});
+
 it('recomputes an automatically sized Calc row with a saved thick border flag', () => {
 	const workbook = createWorkbook();
 	const sheet = workbook.sheets[0]!;

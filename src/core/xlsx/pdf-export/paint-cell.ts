@@ -330,11 +330,10 @@ export function paintCellText(
 		calcProfile && fonts.has(font.family)
 			? fonts.pick(font.family, font.bold, font.italic, '')
 			: undefined;
-	const face =
-		(calcMultiline && view.wrap) || view.vAlign === 'center' ? printFont?.font : undefined;
+	const face = calcMultiline || view.vAlign === 'center' ? printFont?.font : undefined;
 	const editMetric = (height: number) => Math.round(height / CALC_PRINT_UNIT) * CALC_PRINT_UNIT;
 	const lineHeight =
-		face && calcMultiline && view.wrap
+		face && calcMultiline
 			? editMetric((style.size * face.ascent) / face.unitsPerEm) +
 				editMetric((-style.size * face.descent) / face.unitsPerEm)
 			: style.size *
@@ -355,7 +354,7 @@ export function paintCellText(
 		view.vAlign === 'bottom' &&
 		!rich &&
 		!view.rotation &&
-		(lines.length === 1 ? h >= style.size * 1.18 : calcMultiline && view.wrap)
+		(lines.length === 1 ? h >= style.size * 1.18 : calcMultiline)
 	) {
 		const eastAsian = [...source].find(isEastAsianLetter);
 		const baselineFont =
