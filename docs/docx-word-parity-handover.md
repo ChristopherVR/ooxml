@@ -92,10 +92,11 @@ with the snapshot at the document and page level. The completion target is
 identical page counts, dimensions, text lines, and RGB pixels at 96 DPI
 against the pinned Word references.
 
-## Failing tests
+## Test verification
 
-The core DOCX and chart run had 57 failures, 4,913 passes, and 2 skips. The
-main failure groups are table heights, table and frame geometry, page breaks,
+At the handover snapshot, the core DOCX and chart run had 57 failures,
+4,913 passes, and 2 skips. The main failure groups were table heights,
+table and frame geometry, page breaks,
 paragraph and character formatting, and PDF text and drawing operators.
 The earlier Word UI failures were in prior paragraph formatting display and
 text boxes in headers. Rerun the corresponding tests against the current branch.
@@ -110,11 +111,14 @@ The earlier UI log is `main-integration-ui-tests.log`. Confirm each failure
 against its fixture or a narrow control before changing a layout rule or an
 assertion. Rerun the native Word comparison for changes that affect rendering.
 
-The narrower DOCX layout and PDF export run reported the same 54 failing tests
-at published `0d7f3c2b05` and during local merge verification. Reconciliation of
-earlier layout and PDF fixes is still open where the two implementations
-overlapped. The original commits are reachable from `main`. Use the fixture
-results on merged `main` to decide which changes to carry forward. Repository
-verification still needs a passing run. Commit `fdc944175d` removed seven
-unused declarations or imports, and the lint run with those changes found nine
-remaining errors.
+The test follow-up through `37347e5d1e` brought the DOCX and chart run to
+4,970 passes and 2 skips. Typecheck also passed. The native comparison still
+matches Word's page counts and text lines for all 96 fixtures. It now has
+37 pixel-exact fixtures and 229,041 differing pixels out of 114,031,669
+compared. The report is `word-main-37347e5-strict-report.json`.
+
+The Word focus suite passed all six cases after `6a6c50e55d` changed the
+test to wait for the requested view to mount.
+
+The earlier lint run at `fdc944175d` reported nine errors. This follow-up
+focused on test failures.
