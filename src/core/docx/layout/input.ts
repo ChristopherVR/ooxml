@@ -8,6 +8,7 @@
  * fields, and nothing here ever reads `(x as any)`.
  */
 import type { SignedTwips, TextRun, Twips } from '../index';
+import type { SectionPageNumbering } from '../section-model';
 
 export interface LayoutRun {
 	text: string;
@@ -506,6 +507,8 @@ export interface LayoutSection {
 	blocks: LayoutBlock[];
 	/** How this section begins relative to the previous one; the first section is always a fresh page. */
 	break?: 'nextPage' | 'continuous' | 'evenPage' | 'oddPage';
+	/** The numbering restart used when deciding whether this section needs a blank sheet. */
+	pageNumbering?: Pick<SectionPageNumbering, 'start'>;
 	/** `w:vAlign`: where content sits vertically on each page of the section. */
 	verticalAlign?: 'top' | 'center' | 'both' | 'bottom';
 }
@@ -521,6 +524,7 @@ export type OversizedCantSplitRow = 'split' | 'clip';
 
 export interface LayoutDocumentInput {
 	sections: LayoutSection[];
+	evenAndOddHeaders?: boolean;
 	/** Expands the vertical body margins to clear the page's in-flow header and footer. */
 	storyMargins?: StoryMargins;
 	/** Resolves header and footer wrap geometry during pagination, using the previous pass for fields. */

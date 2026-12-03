@@ -1193,6 +1193,9 @@ export function adaptDocumentModel(
 			...(suppressTrackBottomHyphenation ? { suppressTrackBottomHyphenation } : {}),
 			...(keepWrappingFloatsAboveBottomMargin ? { keepWrappingFloatsAboveBottomMargin: true } : {}),
 			...(sectionStart && { break: sectionStart }),
+			...(section.pageNumbering?.start !== undefined
+				? { pageNumbering: { start: section.pageNumbering.start } }
+				: {}),
 			...(section.verticalAlign ? { verticalAlign: section.verticalAlign } : {}),
 			// Empty text break markers share the preceding line. The mandatory
 			// paragraph after a table has its own line, after balancing the table.
@@ -1221,6 +1224,7 @@ export function adaptDocumentModel(
 	});
 	// Word collapses the first paragraph's space before with the previous section's last space after.
 	return {
+		...(model.evenAndOddHeaders ? { evenAndOddHeaders: true } : {}),
 		sections: result.map((section, index) => {
 			const gridPitch = sections[index]?.documentLineGrid?.pitchTwips;
 			const withGrid = gridPitch

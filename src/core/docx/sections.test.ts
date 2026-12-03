@@ -145,4 +145,33 @@ describe('sections', () => {
 		expect(result.pages).toHaveLength(pages);
 		expect(result.pages.at(-1)?.sectionIndex).toBe(1);
 	});
+
+	it.each([
+		{ start: undefined, type: 'oddPage', restart: undefined, pages: 3 },
+		{ start: undefined, type: 'oddPage', restart: 1, pages: 2 },
+		{ start: undefined, type: 'oddPage', restart: 2, pages: 2 },
+		{ start: 2, type: 'oddPage', restart: undefined, pages: 2 },
+		{ start: 2, type: 'evenPage', restart: undefined, pages: 3 },
+		{ start: 2, type: 'evenPage', restart: 5, pages: 2 },
+	])(
+		'places a $type section after page $start with numbering restart $restart',
+		async ({ start, type, restart, pages }) => {
+			const numbering = (number: number | undefined) =>
+				number === undefined ? '' : `<w:pgNumType w:start="${number}"/>`;
+			const zip = new JSZip();
+			zip.file(
+				'word/document.xml',
+				`<w:document xmlns:w="${ns}"><w:body>
+<w:p><w:r><w:t>Before</w:t></w:r></w:p>
+<w:p><w:pPr><w:sectPr>${numbering(start)}</w:sectPr></w:pPr></w:p>
+<w:p><w:r><w:t>After</w:t></w:r></w:p>
+<w:sectPr><w:type w:val="${type}"/>${numbering(restart)}</w:sectPr>
+</w:body></w:document>`,
+			);
+			const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+			const result = layoutDocumentModel(model, createFakeMeasurer());
+			expect(result.pages).toHaveLength(pages);
+			expect(result.pages.at(-1)?.sectionIndex).toBe(1);
+		},
+	);
 });

@@ -812,6 +812,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P2** Pagination can leave an extra page when a manual break is followed by a new-page
       section boundary. A page-relative text box can open a page after a break even without
       trailing text; remaining floating anchor cases need more native comparisons (#504, #509).
+- [x] **P2** Odd- and even-page sections that restart numbering begin on the next sheet.
+      Sections that continue numbering use the preceding page's number to decide whether to
+      insert a blank sheet. Both rules match the Word 16 exports.
 - [x] **P2** Load Strict WordprocessingML in the shared Word loader used by the editor and PDF
       exporter. Strict namespace declarations, related SmartArt and universal page measurements
       load through the existing model; edited saves restore Strict namespace declarations (#517).

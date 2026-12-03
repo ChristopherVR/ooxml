@@ -5,6 +5,7 @@ import { isFieldLocked } from '../field-lock';
 import { dateFieldResult } from '../field-date';
 import type { LayoutPageBox } from './result';
 import { fieldResultSpans } from '../field-result-spans';
+import type { SectionProperties } from '../section-model';
 
 export interface PageFieldContext {
 	page: string;
@@ -55,7 +56,12 @@ export function mergeFieldPlaceholders(runs: TextRun[]): TextRun[] {
 }
 
 /** Numeric page values, before formatting as Roman, letter or decimal labels. */
-export function pageNumberValues(model: DocumentModel, pages: LayoutPageBox[]): number[] {
+export function pageNumberValues(
+	model: Pick<DocumentModel, 'evenAndOddHeaders'> & {
+		sections?: readonly Pick<SectionProperties, 'pageNumbering'>[];
+	},
+	pages: readonly LayoutPageBox[],
+): number[] {
 	const sharedStarts = new Map<number, number>();
 	const seen = new Set<number>();
 	for (const page of pages)
