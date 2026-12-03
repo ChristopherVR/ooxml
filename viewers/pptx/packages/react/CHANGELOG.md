@@ -3,6 +3,90 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [5.6.1](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-react-viewer@5.6.1) - 2026-12-03
+
+### Bug Fixes
+
+- **pptx:** Add the PDF corpus and render tiled backgrounds ([258c681](https://github.com/ChristopherVR/ooxml/commit/258c68159b2e79b361456381f320402bd89e0a3a))
+- **pptx:** Preserve slide geometry and text in PDF export ([bff1e07](https://github.com/ChristopherVR/ooxml/commit/bff1e07276738f6e0e85c07233d2543d543d9ad7))
+- **xlsx:** Preserve strict workbooks and match print behavior ([1470ffb](https://github.com/ChristopherVR/ooxml/commit/1470ffba417902db9218cc4059d09452dd12eedf))
+- **xlsx:** Improve Calc PDF charts and pivot reports ([92e41c7](https://github.com/ChristopherVR/ooxml/commit/92e41c714fff3feb375f19db0a12d03dc5d27449))
+- **xlsx:** Match Calc pivot layouts and later chart pages ([278cd4d](https://github.com/ChristopherVR/ooxml/commit/278cd4dd968a4afe79340eda98a235262c6a69f6))
+- **docx:** Match Word floating placement and area chart bounds ([ba76cae](https://github.com/ChristopherVR/ooxml/commit/ba76cae28150ac47e49b44e3833b2b15d67cb5fc))
+- **xlsx:** Align Calc pivot source pages and chart axes ([2fbf626](https://github.com/ChristopherVR/ooxml/commit/2fbf626f2677e6ae0ccfc1c26b485f0e78e5480a))
+- **xlsx:** Align Calc chart plots, legends and reading order ([a62f2f1](https://github.com/ChristopherVR/ooxml/commit/a62f2f187416a0dab3619850448e230efbeefd68))
+- **xlsx:** Preserve printed shape spacing and control captions ([30cb946](https://github.com/ChristopherVR/ooxml/commit/30cb946feaaa42b2ba02a6309901ec49902111f9))
+- **xlsx:** Align Calc column and combination chart PDFs ([98d61dd](https://github.com/ChristopherVR/ooxml/commit/98d61dd927b9274f69a48c6321230df68381247a))
+- **xlsx:** Fit Calc accounting fill and text overflow ([79ff2f5](https://github.com/ChristopherVR/ooxml/commit/79ff2f5fc383f389d4ebe5eb8a7c7fa95ace5047))
+- **xlsx:** Match Calc extended chart gridlines ([2ab0f66](https://github.com/ChristopherVR/ooxml/commit/2ab0f6677a43eeef6a29264c1c08b43e4966d7a9))
+- **xlsx:** Draw Calc extended chart axis ticks ([0f44fe0](https://github.com/ChristopherVR/ooxml/commit/0f44fe0e4f10b4cae05629bf3782c2e88537c720))
+- **xlsx:** Shape selectable Calc PDF ligatures ([1631db5](https://github.com/ChristopherVR/ooxml/commit/1631db515b5a8b5f655e828219314fd1a22af774))
+- **xlsx:** Match Calc extended and stock chart legends ([a9a8833](https://github.com/ChristopherVR/ooxml/commit/a9a8833e2835b7ed576209fd978c8bc471c14303))
+- **xlsx:** Honor extended conditional formulas in Calc PDFs ([4f5e711](https://github.com/ChristopherVR/ooxml/commit/4f5e7119ebdbd779ab687a3d867652ce4a532a9b))
+- **xlsx:** Refine Calc stock and combination plot insets ([0cb60a2](https://github.com/ChristopherVR/ooxml/commit/0cb60a2061916be0a49506278923bb4690714e67))
+- **xlsx:** Size Calc chart fallback captions for print ([4558f8d](https://github.com/ChristopherVR/ooxml/commit/4558f8dc914ae9363b67b273f95a580bf5f04981))
+- **geometry:** Render the snip-and-round rectangle corners ([1c3b05d](https://github.com/ChristopherVR/ooxml/commit/1c3b05df4747b80ad2349b04e77d9d9009ca7611))
+- **xlsx:** Match Calc shape tint and stroke precision ([3bb8d07](https://github.com/ChristopherVR/ooxml/commit/3bb8d07e00f356e0dd130a2e3b91dfff84299b12))
+- **xlsx:** Match Calc line chart legend measurements ([fcb8bd9](https://github.com/ChristopherVR/ooxml/commit/fcb8bd965592edd5e5ec38b38dd19530c7785418))
+- **pptx:** Keep no-fill table cell edges through load and save ([51beb95](https://github.com/ChristopherVR/ooxml/commit/51beb956bd770ccb089eeef5ca7cd0f355df6347))
+- **pptx:** Fix text paragraphs, font advances and SmartArt in PDF export ([5b0fa9a](https://github.com/ChristopherVR/ooxml/commit/5b0fa9ab6663ac813b276d6a57d1992b085fc0ab))
+- **chart:** Draw pie explosion, first angle, hole size and outlines ([d54a227](https://github.com/ChristopherVR/ooxml/commit/d54a227e14f0ea5e8a4747d2cfa034ded92b6711))
+- **xlsx:** Preserve proportional advances in Calc chart captions ([4e260b3](https://github.com/ChristopherVR/ooxml/commit/4e260b3c63c8ce15ef4ecba2433ba68573284167))
+- **core:** Keep performance checks strict and lazy ([be02c9d](https://github.com/ChristopherVR/ooxml/commit/be02c9dfbc477e7b01f877d06707b942989cf34c))
+- **ui:** Invalidate reused output when source details change ([b8a0ab2](https://github.com/ChristopherVR/ooxml/commit/b8a0ab26f9756cf1512d41a4da5077c22307268d))
+- **pptx:** Render picture backgrounds in PDF export ([da4401a](https://github.com/ChristopherVR/ooxml/commit/da4401a2c2dda5a9d8decd3b50d6d9b35704503f))
+- **pptx:** Preserve shape geometry and effects in pdf exports ([43ec7a2](https://github.com/ChristopherVR/ooxml/commit/43ec7a210d708714db0eb06dd3121c050b4f903f))
+- **pptx:** Match native PDF text layout and symbol bullets ([91bfcc2](https://github.com/ChristopherVR/ooxml/commit/91bfcc2928f53eca5e5597f1103fa19086386dea))
+- **pdf:** Reuse the transform cursor for pattern fills ([6f15aff](https://github.com/ChristopherVR/ooxml/commit/6f15affde964dbbef154ceb83643b3b46b63be60))
+- **pptx:** Retain chart formatting and axes in pdf export ([1020c60](https://github.com/ChristopherVR/ooxml/commit/1020c6064cb16134e67b9affb08a4122d267ba21))
+- **pptx:** Narrow chart label and pdf fixture values ([78dee1a](https://github.com/ChristopherVR/ooxml/commit/78dee1a1570473ee77aa2a1b5077ad0c280f1a5b))
+- **pptx:** Preserve legacy combination chart saves ([9aefc6b](https://github.com/ChristopherVR/ooxml/commit/9aefc6bdfc446c44d35be1dc4e437115422e6804))
+- **pptx:** Retain the existing chart label format projection ([ec75d45](https://github.com/ChristopherVR/ooxml/commit/ec75d45bac5959b4f20c718fa2cee0b34f24d1d6))
+- **pptx:** Preserve chart area source metadata ([cb626bb](https://github.com/ChristopherVR/ooxml/commit/cb626bbc30204360a342a32dfe3b7d5f770d9144))
+- **opc:** Refuse zip packages that repeat a part name ([458823f](https://github.com/ChristopherVR/ooxml/commit/458823f14cc957a678e7096510297805b23ab551))
+- **opc:** Detect repeated part names from the entries the reader built ([c1cb2b9](https://github.com/ChristopherVR/ooxml/commit/c1cb2b90160ae77621ef03d9c713b246e4657634))
+- **xlsx:** Quote workbook font names in clipboard HTML and CSS stacks ([b724284](https://github.com/ChristopherVR/ooxml/commit/b724284b1a4e44b4417d19bcb26633a715a0a89e))
+- **opc:** Read zip directory fields as JSZip does ([4b4a07a](https://github.com/ChristopherVR/ooxml/commit/4b4a07a27a9fbf72760c78b9be84bb6201c214d3))
+- **opc:** Report case-colliding zip names in header inspection ([e6ad765](https://github.com/ChristopherVR/ooxml/commit/e6ad765b586114548d51cb32cbb8d83a9f77d4d8))
+- **xlsx:** Use print font metrics for Calc chart titles ([41229b2](https://github.com/ChristopherVR/ooxml/commit/41229b2c64d6720c38b260b13b98d9524225dc97))
+- **xlsx:** Round Calc drawing font heights on the print grid ([52eb832](https://github.com/ChristopherVR/ooxml/commit/52eb8329df19351d1185417e9cc76c4a8c45c70c))
+- **xlsx:** Match Calc worksheet defaults and text decorations ([b7e3e01](https://github.com/ChristopherVR/ooxml/commit/b7e3e0165c5ef2f2fdf683bbbcd0145e20f269c8))
+- **chart:** Align Calc column chart labels and legend keys ([e03d0db](https://github.com/ChristopherVR/ooxml/commit/e03d0db3ca785de823875997e5d4d2a899ba2669))
+- **opc:** Keep helpers the SmartArt entry bundle used out of lazy init ([575b742](https://github.com/ChristopherVR/ooxml/commit/575b742859aa97bc8db8515ec3648e5c756803cd))
+- **chart:** Match Calc bubble axes and extended label advances ([51e32a3](https://github.com/ChristopherVR/ooxml/commit/51e32a33a8849de095d8720fa9fb334289149053))
+- **chart:** Align Calc extended value labels and legends ([acab516](https://github.com/ChristopherVR/ooxml/commit/acab516f635b9ab90987954bfe0ced17aeced4d0))
+- **pptx:** Preserve chart and shape layout in pdf export ([d28cc0b](https://github.com/ChristopherVR/ooxml/commit/d28cc0ba2c8154dd1a4bb510d52857e6f8aed6a3))
+
+### Performance
+
+- **pptx:** Avoid repeat parsing of SmartArt parts ([5e4f759](https://github.com/ChristopherVR/ooxml/commit/5e4f759a0f90c1da6ca060102fc7bbdb7fc03ef0))
+- **core:** Share PowerPoint and Teams bundle entry points ([bcd7812](https://github.com/ChristopherVR/ooxml/commit/bcd78128035d37d3582e003328e1eb1a34ce0a17))
+- **pptx:** Reuse load-time structural checks on save ([64fd6db](https://github.com/ChristopherVR/ooxml/commit/64fd6db2c689c1b3360858002404955838c5624b))
+- **pptx:** Share slide fingerprints within a pass ([92146b5](https://github.com/ChristopherVR/ooxml/commit/92146b5403d575e10335680674d405e51b38a378))
+- **pptx:** Reuse slide text and relationship summaries ([86e0b75](https://github.com/ChristopherVR/ooxml/commit/86e0b75d4ef8f0689a732143101dda6462bec411))
+- **xml:** Cache xmldom end-tag regexes and add a flat descendant walk ([7d27568](https://github.com/ChristopherVR/ooxml/commit/7d27568a99ab4953a63a7299c73a8f5bc576da63))
+- **pptx:** Read media duration from an archive prefix at load ([98563a1](https://github.com/ChristopherVR/ooxml/commit/98563a132323390f579a0992cd82333ce3c477f6))
+- **pptx:** Build alternate content paths only when reporting ([2dcfdd4](https://github.com/ChristopherVR/ooxml/commit/2dcfdd490961ac3f69d13761bafbb5984093ca09))
+- **pptx:** Defer moov-after-mdat media to the whole-part read ([0a9a401](https://github.com/ChristopherVR/ooxml/commit/0a9a401a2b7dd783049ff5f5b64c5c76ea8d0a91))
+- **xlsx:** Copy compressed parts that did not change on re-save ([ff7add7](https://github.com/ChristopherVR/ooxml/commit/ff7add744583a899b6111b91a43f5127b4de182f))
+- **core:** Share SmartArt deep imports and count shared areas in budgets ([5b62558](https://github.com/ChristopherVR/ooxml/commit/5b62558fe3405468bf55702b6696b7244b903739))
+- **diagram:** Redirect SmartArt entry only from pptx builds ([25fdc71](https://github.com/ChristopherVR/ooxml/commit/25fdc71db61635605dd86ef224268e8c6c9618a5))
+
+### Refactor
+
+- **opc:** Move media duration prefix readers out of pptx ([4c59b9e](https://github.com/ChristopherVR/ooxml/commit/4c59b9e76b4e6983b784148c7edcb06479cf2f8a))
+
+### Testing
+
+- **pdf:** Cover earlier export issues with their original fixtures ([416cf28](https://github.com/ChristopherVR/ooxml/commit/416cf282a655e2821bac62f46ae7c3567438488b))
+- **pptx:** Load the unsized geometry fixture from an array buffer ([c7e3ba9](https://github.com/ChristopherVR/ooxml/commit/c7e3ba90ff44dfd75b57ef6fef6674de2b9a1ed0))
+- **pptx:** Verify rounded corners and visible shape shadows ([ac9c60a](https://github.com/ChristopherVR/ooxml/commit/ac9c60a31d3f46b653ac8b2e501525d982d67663))
+- **pptx:** Update viewer shape and pattern expectations ([3241d00](https://github.com/ChristopherVR/ooxml/commit/3241d0021160368dc846c7b411d08ecd60a15a0d))
+- **xml:** Assert the xmldom name check stays a plain regex ([b8277ad](https://github.com/ChristopherVR/ooxml/commit/b8277ad5f9e6f29f43b776fd7f25c92969722ddb))
+- **opc:** Move MP3 and ISO-BMFF duration tests next to their code ([9247ab7](https://github.com/ChristopherVR/ooxml/commit/9247ab7b231b6ba6e3099a9fba0f5772dbea062c))
+- **pptx:** Expect refusal of case-variant parts in signed packages ([123c160](https://github.com/ChristopherVR/ooxml/commit/123c160c3727d2196ce1aeb7cbb0c5137816f3ec))
+- Restore the chart parity and history checks ([024a98f](https://github.com/ChristopherVR/ooxml/commit/024a98f368af88db8a28e31901e0c2d07f25607c))
+
 ## [5.6.0](https://github.com/ChristopherVR/ooxml/releases/tag/pptx-react-viewer@5.6.0) - 2026-12-02
 
 ### Features

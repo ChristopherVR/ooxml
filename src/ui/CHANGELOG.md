@@ -3,6 +3,48 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.9.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.9.1) - 2026-12-03
+
+### Bug Fixes
+
+- **docx:** Resolve cross-script Word theme fonts ([ce294b4](https://github.com/ChristopherVR/ooxml/commit/ce294b41ed5ab73a700edf36bdc46cbfe4f3e0ed))
+- **docx:** Match Word superscript and subscript sizes ([16fd5ac](https://github.com/ChristopherVR/ooxml/commit/16fd5acb1c9ce2c458252aaedf5fb9f5c89e1a3d))
+- **docx:** Preserve Unicode and fallback line breaks in PDF ([d7f2192](https://github.com/ChristopherVR/ooxml/commit/d7f2192da4020247c998146ec5164884229df4f2))
+- **docx:** Match Word page borders and line numbering ([9721e07](https://github.com/ChristopherVR/ooxml/commit/9721e07b02e760d909b795246a9231d0df62c3d5))
+- **docx:** Match Word rotated table-cell pagination ([7d078ad](https://github.com/ChristopherVR/ooxml/commit/7d078ad4cc4d5a3e8cef76ca470b84023bae1b66))
+- **docx:** Reserve Word inline drawing effect bounds ([9f1afa7](https://github.com/ChristopherVR/ooxml/commit/9f1afa7b9a0b8aee74e4c6c7be4c7b6e73259594))
+- **docx:** Reserve Word binding gutters in page layout ([236d7fa](https://github.com/ChristopherVR/ooxml/commit/236d7fae454e50821845a4728a47375aeff5751c))
+- **ui:** Invalidate reused output when source details change ([b8a0ab2](https://github.com/ChristopherVR/ooxml/commit/b8a0ab26f9756cf1512d41a4da5077c22307268d))
+- **docx:** Reset print layout when replacing a document ([6bab867](https://github.com/ChristopherVR/ooxml/commit/6bab867071bb45ec75b60665b52c591f0fb3343a))
+- **docx:** Keep print pages before the editing overlays ([97ae3aa](https://github.com/ChristopherVR/ooxml/commit/97ae3aaec2bbf9fd34ebde7f09add34ab73977a5))
+- **pptx:** Preserve shape geometry and effects in pdf exports ([43ec7a2](https://github.com/ChristopherVR/ooxml/commit/43ec7a210d708714db0eb06dd3121c050b4f903f))
+- **pptx:** Match native PDF text layout and symbol bullets ([91bfcc2](https://github.com/ChristopherVR/ooxml/commit/91bfcc2928f53eca5e5597f1103fa19086386dea))
+- **pptx:** Keep notes print font and colour inside their CSS value ([15a4199](https://github.com/ChristopherVR/ooxml/commit/15a41995eb40bd1153726ad57f9ed3152f69ad5e))
+- **visio:** Print the drawing from a sandboxed frame ([becee36](https://github.com/ChristopherVR/ooxml/commit/becee36ddc37b9c173816631ed74926460c8c6ee))
+- **pptx:** Run no script in print windows and refuse odd YouTube ids ([ec45995](https://github.com/ChristopherVR/ooxml/commit/ec45995517047b9edbb11ddf0dfa06a251b25116))
+- **ui:** Keep a listed font name to one font-family value ([2b8c8fc](https://github.com/ChristopherVR/ooxml/commit/2b8c8fccdd672ea4eedbc08630b212b3538b83ee))
+- **ui:** Quote font names that are not CSS identifiers, add corpus cases ([00d23d5](https://github.com/ChristopherVR/ooxml/commit/00d23d5a085e665f998a0e02ccacdb4c3a3660ec))
+- **collab:** Budget awareness by the clock table, report external drops ([8c32642](https://github.com/ChristopherVR/ooxml/commit/8c3264258cf98fb2690939904b64c1d0e25129e8))
+- **docx:** Retain run sessions when rejecting formatting ([b1dd03c](https://github.com/ChristopherVR/ooxml/commit/b1dd03c0ff6edcd49d0099d628772d304dc34670))
+
+### Performance
+
+- **ui:** Keep Word print pages mounted across edits ([70cd0b0](https://github.com/ChristopherVR/ooxml/commit/70cd0b0c8c9ff8ad90472ddcac82aae15b4e2167))
+- **xlsx:** Keep grid paint lists across pixel scrolls ([804b2b5](https://github.com/ChristopherVR/ooxml/commit/804b2b5c03c9b4b14ee1b98aa4d77a11c0652549))
+- **visio:** Reuse a shared worker for consecutive edits ([93214cf](https://github.com/ChristopherVR/ooxml/commit/93214cfd43a65de6f7cb8f4275442feb1de92802))
+- **visio:** Retain unchanged page svgs and streamline text ([0f5d1ba](https://github.com/ChristopherVR/ooxml/commit/0f5d1ba7c91c80d9a24bd75a9c4934f07e59f19d))
+- **pptx:** Resolve repeated embedded media once per deck ([73e02be](https://github.com/ChristopherVR/ooxml/commit/73e02be8c96e83f43151218ca294496a04782343))
+- **pptx:** Reuse shape clips and skip SmartArt layout scans ([c59498c](https://github.com/ChristopherVR/ooxml/commit/c59498cb0ec958de0b19352f7bdced1c301da5a0))
+- **pptx:** Start media reads as soon as slides are parsed ([0dc3d50](https://github.com/ChristopherVR/ooxml/commit/0dc3d505612907b79684e2c2be508629888eee82))
+- **visio:** Keep editor code out of the parse worker ([34653bb](https://github.com/ChristopherVR/ooxml/commit/34653bbfbe75450a0078b7df25d3848182ac5b1e))
+
+### Testing
+
+- **docx:** Expect Word half-point script sizing in print layout ([4906031](https://github.com/ChristopherVR/ooxml/commit/490603166ec6df3d10e530902685f0a4dfbba370))
+- **docx:** Expect Word script sizing in editing view ([16b56fc](https://github.com/ChristopherVR/ooxml/commit/16b56fc55f3cd504219ee348b3806bfefaa2aaa5))
+- **docx:** Expect Word insets on transparent outlines ([5fc695d](https://github.com/ChristopherVR/ooxml/commit/5fc695deee8c51b52d49fc3f68ad5effea78e624))
+- **docx:** Compare print pages across review modes ([590f7e8](https://github.com/ChristopherVR/ooxml/commit/590f7e8eff31712045799aeca2bbf796883f1d83))
+
 ## [2.9.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.9.0) - 2026-12-02
 
 ### Features

@@ -3,6 +3,13 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.0.3](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-server@2.0.3) - 2026-12-03
+
+### Bug Fixes
+
+- **teams:** Bound the client list of one awareness message on the server ([c3957a4](https://github.com/ChristopherVR/ooxml/commit/c3957a4888040a1649587d23df59d7d066d4547f))
+- **teams:** Drop long presence echoes instead of closing the socket ([73feab0](https://github.com/ChristopherVR/ooxml/commit/73feab0806c0d3964f23232afcb0417b1899ea1d))
+
 ## [2.0.2](https://github.com/ChristopherVR/ooxml/releases/tag/openteams-server@2.0.2) - 2026-12-02
 
 ### Dependencies

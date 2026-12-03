@@ -4,6 +4,15 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-03
+
+_Releases: openteams-server@2.0.3_
+
+### Bug Fixes
+
+- **teams:** Bound the client list of one awareness message on the server ([c3957a4](https://github.com/ChristopherVR/ooxml/commit/c3957a4888040a1649587d23df59d7d066d4547f))
+- **teams:** Drop long presence echoes instead of closing the socket ([73feab0](https://github.com/ChristopherVR/ooxml/commit/73feab0806c0d3964f23232afcb0417b1899ea1d))
+
 ## 2026-12-02
 
 _Releases: openteams-server@2.0.2_
