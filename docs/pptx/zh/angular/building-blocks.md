@@ -69,7 +69,7 @@ export class MyShell {
 - `shellState`：`{ canEdit, status, failure, remoteUsers, connectedCount }`，即实际生效的编辑权限（你设置的 `canEdit` 是上限；`viewer` 角色或尚未同步的房间会取消该权限，此时 `mode` 读取为 `preview`）以及连接状态。将它传给 `describeCollaborationShellState` 可获得本地化的状态行；`failure` 说明处于 `error` 状态的会话为何无法启动（`collaborationFailureMessageKey` 会将其映射为翻译键）。
 - `collaborationState`：共享的 `CollaborationState`（`active`、`roomId`、`status`、`synced`、`people`），未共享时 `status: 'off'`；即完整查看器的协作变更事件所报告的值。
 
-## 链接的图片和媒体
+## 链接的图片和媒体 {#linked-pictures-and-media}
 
 与 Microsoft PowerPoint 一样，链接了网络图片或媒体的演示文稿会在不下载它们的情况下打开。演示文稿保留这些链接：保存时会将其写回，协作者也会收到它们。画布不绘制 PowerPoint 的安全栏：`blocks.externalContent()`（一个包含 `{ barVisible, allowed, enable, close }` 的信号）说明何时显示它。渲染导出的 `ExternalContentBarComponent`（`pptx-external-content-bar`，或你自己的组件），并将其 `(enable)` 输出连接到 `enable()`，`(closeBar)` 连接到 `close()`。
 
