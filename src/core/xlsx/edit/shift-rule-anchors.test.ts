@@ -150,8 +150,8 @@ describe('rule anchor shifts', () => {
 		const { wb, s } = validationBook();
 		wb.sheets[0]!.dataValidations[0]!.ranges = [range('A1:B3')];
 		s.deleteCellsShift(0, range('A1'), 'up');
-		// A1 is deleted and A2:A3 move up; column B stays.
-		expect(wb.sheets[0]?.dataValidations[0]?.ranges).toEqual([range('A1:A2'), range('B1:B3')]);
+		// A1 is deleted and A2:A3 move up; column B stays (Excel lists what stays first).
+		expect(wb.sheets[0]?.dataValidations[0]?.ranges).toEqual([range('B1:B3'), range('A1:A2')]);
 		expect(wb.sheets[0]?.dataValidations[0]?.formula1).toBe('B1>0');
 	});
 });

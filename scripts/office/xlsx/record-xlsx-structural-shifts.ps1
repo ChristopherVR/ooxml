@@ -175,6 +175,38 @@ foreach ($op in $noHeaderOps) {
     } finally { $wb.Close($false) }
 }
 
+# ---- sort states loaded from a file, then shifted ----------------------------------------------
+# Header-less sorts with data above the range, and header sorts, saved, reopened and edited.
+$reloadCases = @()
+foreach ($hdr in @(1, 2)) {
+    foreach ($op in $noHeaderOps + @(@{ n = 'delete-row-5-or-header'; f = { param($ws) $ws.Rows(5).Delete() } })) {
+        $wb = New-Book
+        try {
+            $ws = $wb.Worksheets.Item(1)
+            for ($r = 1; $r -le 13; $r++) { for ($c = 1; $c -le 4; $c++) {
+                $ws.Range(([string][char](64 + $c)) + $r).Value2 = [double](($r * 7 + $c * 3) % 11)
+            } }
+            if ($hdr -eq 1) { for ($c = 1; $c -le 4; $c++) { $ws.Range(([string][char](64 + $c)) + '5').Value2 = 'H' + $c } }
+            $ws.Sort.SortFields.Clear()
+            [void]$ws.Sort.SortFields.Add($ws.Range('B5:B13'), 0, 1)
+            $ws.Sort.SetRange($ws.Range('A5:D13')); $ws.Sort.Header = $hdr; $ws.Sort.Apply()
+            $first = Join-Path $tmp ('reload-a-' + [guid]::NewGuid().ToString('N') + '.xlsx')
+            $wb.SaveCopyAs($first)
+        } finally { $wb.Close($false) }
+        $wb2 = $excel.Workbooks.Open($first)
+        try {
+            $ws = $wb2.Worksheets.Item(1)
+            $err = $null
+            try { Invoke-Retry { & $op.f $ws } } catch { $err = $_.Exception.Message }
+            $second = Join-Path $tmp ('reload-b-' + [guid]::NewGuid().ToString('N') + '.xlsx')
+            $wb2.SaveCopyAs($second)
+            $xml = (Read-Part $second '^xl/worksheets/sheet1\.xml$' | ForEach-Object { $_.xml }) -join ''
+            $st = [regex]::Matches($xml, '<sortState[\s\S]*?</sortState>') | ForEach-Object { $_.Value }
+            $reloadCases += @{ header = ($hdr -eq 1); op = $op.n; error = $err; sortState = @($st) }
+        } finally { $wb2.Close($false) }
+    }
+}
+
 # ---- Data > Consolidate sources --------------------------------------------------------------
 $consOps = @(
     @{ n = 'src-insert-row-1'; f = { param($s) $s.Rows(1).Insert() } },
@@ -218,7 +250,17 @@ foreach ($op in $consOps) {
 function Setup-Object($wb, $ws, [string]$kind, [string]$obj) {
     $ws.Range('B2:D6').Value2 = 1
     foreach ($c in 'B2', 'C2', 'D2') { $ws.Range($c).Value2 = 'h' + $c }
+    if ($kind -in 'cf-rel', 'dv-rel') {
+        # Values alternate so a rule that tests the wrong cell shows in the per-cell results.
+        for ($r = 2; $r -le 6; $r++) { for ($c = 2; $c -le 4; $c++) {
+            $ws.Range(([string][char](64 + $c)) + $r).Value2 = [double]((($r + $c) % 2))
+        } }
+        [void]$ws.Activate()
+        [void]$ws.Range('B2').Select()
+    }
     switch ($kind) {
+        'cf-rel' { $fc = $ws.Range($obj).FormatConditions.Add(2, 0, '=B2>0'); $fc.Interior.Color = 255 }
+        'dv-rel' { $ws.Range($obj).Validation.Add(7, 1, 1, '=B2>0') }
         'merge' { $ws.Range($obj).Merge() }
         'cf' { [void]$ws.Range($obj).FormatConditions.Add(1, 5, '=0') }
         'dv' { $ws.Range($obj).Validation.Add(1, 1, 1, '0', '100') }
@@ -237,8 +279,8 @@ function Read-Object($wb, $ws, [string]$kind) {
             foreach ($cell in $ws.Range('A1:H12').Cells) { if ($cell.MergeCells) { $set[$cell.MergeArea.Address($false, $false)] = 1 } }
             return @($set.Keys)
         }
-        'cf' { $a = @(); foreach ($fc in $ws.Cells.FormatConditions) { $a += $fc.AppliesTo.Address($false, $false) }; return $a }
-        'dv' { try { return @($ws.Cells.SpecialCells(-4174).Address($false, $false)) } catch { return @() } }
+        { $_ -in 'cf', 'cf-rel' } { $a = @(); foreach ($fc in $ws.Cells.FormatConditions) { $a += $fc.AppliesTo.Address($false, $false) }; return $a }
+        { $_ -in 'dv', 'dv-rel' } { try { return @($ws.Cells.SpecialCells(-4174).Address($false, $false)) } catch { return @() } }
         'name-workbook' { try { return @($wb.Names.Item('Nm').RefersTo) } catch { return @('<deleted>') } }
         'name-sheet' { try { return @($ws.Names.Item('Ns').RefersTo) } catch { return @('<deleted>') } }
         'table' { if ($ws.ListObjects.Count) { return @($ws.ListObjects.Item(1).Range.Address($false, $false)) } else { return @() } }
@@ -246,7 +288,7 @@ function Read-Object($wb, $ws, [string]$kind) {
         'printarea' { return @($ws.PageSetup.PrintArea) }
     }
 }
-$kinds = @('merge', 'cf', 'dv', 'name-workbook', 'name-sheet', 'table', 'autofilter', 'autofilter-criteria', 'printarea')
+$kinds = @('merge', 'cf', 'dv', 'cf-rel', 'dv-rel', 'name-workbook', 'name-sheet', 'table', 'autofilter', 'autofilter-criteria', 'printarea')
 $objectRange = 'B2:D6'
 $bands = @(
     @{ n = 'inside-across'; band = 'C3:C3' },
@@ -278,7 +320,7 @@ function Run-Band($kind, $verb, $bandName, $bandAddr) {
     $wb = New-Book
     try {
         $ws = $wb.Worksheets.Item(1)
-        Setup-Object $wb $ws $kind $objectRange
+        [void](Setup-Object $wb $ws $kind $objectRange)
         $before = Read-Object $wb $ws $kind
         $err = $null
         try { Invoke-Retry { & $verb.call $ws.Range($bandAddr) } } catch { $err = $_.Exception.Message }
@@ -286,8 +328,27 @@ function Run-Band($kind, $verb, $bandName, $bandAddr) {
         $file = Join-Path $tmp ('band-' + [guid]::NewGuid().ToString('N') + '.xlsx')
         $wb.SaveCopyAs($file)
         $xml = (Read-Part $file '^xl/(workbook|worksheets/sheet1)\.xml$' | ForEach-Object { $_.xml }) -join ''
-        $stored = @([regex]::Matches($xml, '<(mergeCell |autoFilter |dataValidation |conditionalFormatting |definedName )[^>]*>(?:[^<]*</definedName>)?') | ForEach-Object { $_.Value })
-        return @{ kind = $kind; verb = $verb.n; band = $bandName; bandRange = $bandAddr; object = $objectRange; before = @($before); after = @($after); stored = $stored; error = $err }
+        $stored = @([regex]::Matches($xml, '<(mergeCell |autoFilter |definedName )[^>]*>(?:[^<]*</definedName>)?') | ForEach-Object { $_.Value })
+        $stored += @([regex]::Matches($xml, '<conditionalFormatting[\s\S]*?</conditionalFormatting>|<dataValidation [\s\S]*?</dataValidation>') | ForEach-Object { $_.Value })
+        $case = @{ kind = $kind; verb = $verb.n; band = $bandName; bandRange = $bandAddr; object = $objectRange; before = @($before); after = @($after); stored = $stored; error = $err }
+        # Which cells the rule formats / rejects, and (tables) what the cells and columns hold.
+        if ($kind -in 'cf-rel', 'dv-rel') {
+            $flags = @()
+            foreach ($cell in $ws.Range('A1:H12').Cells) {
+                $hit = $false
+                if ($kind -eq 'cf-rel') { $hit = ($cell.DisplayFormat.Interior.Color -eq 255) }
+                else { try { $hit = [bool]$cell.Validation.Value } catch { $hit = $false } }
+                if ($hit) { $flags += $cell.Address($false, $false) }
+            }
+            $case.flags = $flags
+        }
+        if ($kind -eq 'table') {
+            $vals = [ordered]@{}
+            foreach ($cell in $ws.Range('A1:G10').Cells) { if ($null -ne $cell.Value2) { $vals[$cell.Address($false, $false)] = [string]$cell.Value2 } }
+            $case.cells = $vals
+            $case.columns = @(); if ($ws.ListObjects.Count) { foreach ($lc in $ws.ListObjects.Item(1).ListColumns) { $case.columns += $lc.Name } }
+        }
+        return $case
     } finally { $wb.Close($false) }
 }
 foreach ($k in $kinds) {
@@ -295,8 +356,10 @@ foreach ($k in $kinds) {
     foreach ($v in $hverbs) { foreach ($b in $rowBands) { $bandCases += Run-Band $k $v $b.n $b.band } }
 }
 
-@{ version = $excel.Version; build = $excel.Build; sort = $sortCases; sortOffset = $offsetCases; sortNoHeader = $noHeaderCases; consolidate = $consolidateCases; band = $bandCases } |
-    ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $OutputFile -Encoding utf8
+@{ version = $excel.Version; build = $excel.Build; sort = $sortCases; sortOffset = $offsetCases; sortNoHeader = $noHeaderCases; sortReload = $reloadCases; consolidate = $consolidateCases; band = $bandCases } |
+    ConvertTo-Json -Depth 8 |
+    ForEach-Object { $_ -replace ' xmlns:xlrd2=\\"[^"\\]*\\"', '' -replace ' xr:uid=\\"[^"\\]*\\"', '' } |
+    Set-Content -LiteralPath $OutputFile -Encoding utf8
 Write-Output ("Excel $($excel.Version): sort=$($sortCases.Count) consolidate=$($consolidateCases.Count) band=$($bandCases.Count)")
 $excel.Quit()
 [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($excel)

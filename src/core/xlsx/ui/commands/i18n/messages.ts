@@ -19,6 +19,12 @@ export const MESSAGE_STRINGS: Translations = {
 		'Al combinar celdas solo se conserva el valor superior izquierdo y se descartan los demás.',
 		'合并单元格时，仅保留左上角的值，而放弃其他值。',
 	],
+	'This operation will cause some merged cells to unmerge. Do you want to continue?': [
+		'Cette opération entraînera la dissociation de certaines cellules fusionnées. Voulez-vous continuer ?',
+		'Bei diesem Vorgang werden einige verbundene Zellen getrennt. Möchten Sie fortfahren?',
+		'Esta operación hará que se separen algunas celdas combinadas. ¿Desea continuar?',
+		'此操作将导致某些合并单元格被取消合并。是否继续？',
+	],
 	'No cells were found.': [
 		"Aucune cellule n'a été trouvée.",
 		'Es wurden keine Zellen gefunden.',

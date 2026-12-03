@@ -1,5 +1,5 @@
 import { NS } from '../../xml/index';
-import { formatAddress, formatRange } from '../address';
+import { boundingStart, formatAddress, formatRange } from '../address';
 import { dataBarBaseLengths } from '../conditional-extensions';
 import type { CfvoThreshold, ConditionalFormat, ConditionalRule } from '../model';
 import { addFuturePrefixes } from '../read/formula-text';
@@ -161,8 +161,8 @@ export function conditionalFormatsXml(
 	return formats
 		.filter((format) => format.ranges.length && format.rules.length)
 		.map((format) => {
-			const first = format.ranges[0];
-			const anchor = first ? formatAddress(first.start) : 'A1';
+			const first = boundingStart(format.ranges);
+			const anchor = first ? formatAddress(first) : 'A1';
 			const rules = format.rules.map((rule) => ruleXml(rule, styles, anchor)).join('');
 			return `<conditionalFormatting sqref="${format.ranges.map((r) => formatRange(r)).join(' ')}">${rules}</conditionalFormatting>`;
 		})

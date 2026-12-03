@@ -1,4 +1,5 @@
 // Insert and Delete (Ctrl++ / Ctrl+-): shift cells, or insert / delete entire rows or columns.
+import { bandShiftUnmerges } from 'ooxml-core/xlsx';
 import { target } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { radios } from './fields';
@@ -35,9 +36,22 @@ export function openCellShift(
 		heading: mode === 'insert' ? 'Insert' : 'Delete',
 		body: choice.element,
 		opened: () => choice.inputs.find((i) => i.checked)?.focus(),
-		submit: () => {
+		submit: async () => {
 			const value = choice.get() as ShiftChoice;
 			const { session, sheet } = t;
+			// Excel asks before a shift unmerges the merged ranges the band cuts.
+			if (
+				(value === 'right' || value === 'down' || value === 'left' || value === 'up') &&
+				bandShiftUnmerges(t.ws, r, value)
+			) {
+				const ok = await ctx.dialogs.open('confirm', {
+					heading: mode === 'insert' ? 'Insert' : 'Delete',
+					message:
+						'This operation will cause some merged cells to unmerge. Do you want to continue?',
+				});
+				if (ok !== true) return undefined;
+				if (ctx.session() !== session || ctx.readOnly()) return undefined;
+			}
 			const rows = r.end.row - r.start.row + 1;
 			const cols = r.end.col - r.start.col + 1;
 			if (value === 'row') {

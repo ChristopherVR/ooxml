@@ -97,10 +97,12 @@ export function shiftRangeInBand(
 
 /**
  * Moves a range that may straddle a band edge the way Excel moves a conditional-format or
- * data-validation range for Insert/Delete cells: the part of the range between `lo` and `hi` on
- * the other axis moves (and widens or shrinks) with the shifted cells, the rest stays, so the
- * range splits into pieces (measured, `scripts/office/xlsx/record-xlsx-structural-shifts.ps1`).
- * Pieces are ordered by their first cell. An empty result means every cell was deleted.
+ * data-validation range for Insert/Delete cells: the part inside the band and on the shifted
+ * side of the shift position moves (and widens or shrinks) with the cells, the rest stays, so the
+ * range splits into pieces. The pieces come in Excel's stored order (measured with
+ * `scripts/office/xlsx/record-xlsx-structural-shifts.ps1`): what stays (above, below, left,
+ * right), then the moved piece, which absorbs an adjacent kept piece of the same extent.
+ * An empty result means every cell was deleted.
  */
 export function splitRangeInBand(
 	range: CellRange,
@@ -114,15 +116,57 @@ export function splitRangeInBand(
 		const moved = shiftRange(range, shift);
 		return moved ? [moved] : [];
 	}
-	const strip: CellRange = {
-		start: { ...range.start, [other]: Math.max(range.start[other], lo) },
+	const zone: CellRange = {
+		start: {
+			...range.start,
+			[other]: Math.max(range.start[other], lo),
+			[shift.axis]: Math.max(range.start[shift.axis], shift.at),
+		},
 		end: { ...range.end, [other]: Math.min(range.end[other], hi) },
 	};
-	const moved = shiftRange(strip, shift);
-	if (moved && sameRange(moved, strip)) return [range];
-	const pieces = subtractRange(range, strip);
-	if (moved) pieces.push(moved);
-	return pieces.sort((a, b) => a.start.row - b.start.row || a.start.col - b.start.col);
+	if (zone.start[shift.axis] > zone.end[shift.axis]) return [range];
+	// Cells inserted inside the range take the rule too, so the moved part starts at the shift.
+	const shifted = shiftRange(
+		{ start: { ...zone.start, [shift.axis]: range.start[shift.axis] }, end: zone.end },
+		shift,
+	);
+	const moved =
+		shifted && shifted.end[shift.axis] >= shift.at
+			? {
+					start: { ...shifted.start, [shift.axis]: Math.max(shifted.start[shift.axis], shift.at) },
+					end: shifted.end,
+				}
+			: undefined;
+	if (moved && sameRange(moved, zone)) return [range];
+	const kept = subtractRange(range, zone);
+	if (!moved) return kept;
+	// A kept piece that joins the moved one into a rectangle is one piece in Excel.
+	const span = (r: CellRange, axis: Axis): [number, number] => [r.start[axis], r.end[axis]];
+	const joins = (piece: CellRange): boolean =>
+		(['row', 'col'] as const).some((axis) => {
+			const cross = axis === 'row' ? 'col' : 'row';
+			const [a0, a1] = span(piece, axis);
+			const [b0, b1] = span(moved, axis);
+			const [c0, c1] = span(piece, cross);
+			const [d0, d1] = span(moved, cross);
+			return a0 === b0 && a1 === b1 && (c1 + 1 === d0 || d1 + 1 === c0);
+		});
+	const beside = kept.findIndex(joins);
+	if (beside < 0) return [...kept, moved];
+	const piece = kept.splice(beside, 1)[0] as CellRange;
+	return [
+		...kept,
+		{
+			start: {
+				row: Math.min(piece.start.row, moved.start.row),
+				col: Math.min(piece.start.col, moved.start.col),
+			},
+			end: {
+				row: Math.max(piece.end.row, moved.end.row),
+				col: Math.max(piece.end.col, moved.end.col),
+			},
+		},
+	];
 }
 
 /** `a` minus `b`: up to four rectangles covering what of `a` lies outside `b`. */

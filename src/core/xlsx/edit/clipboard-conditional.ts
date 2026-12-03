@@ -1,4 +1,4 @@
-import { rangesIntersect, type CellRange, type CellAddress } from '../address';
+import { boundingStart, rangesIntersect, type CellRange, type CellAddress } from '../address';
 import type { ConditionalFormat, Worksheet } from '../model';
 import type { ClipboardCells } from './types';
 import { rewriteConditionalRule } from './conditional-formulas';
@@ -13,8 +13,8 @@ export function rebaseConditionalFormat(
 	ranges: CellRange[],
 ): ConditionalFormat {
 	const next = { ...structuredClone(format), ranges };
-	const from = format.ranges[0]?.start;
-	const to = ranges[0]?.start;
+	const from = boundingStart(format.ranges);
+	const to = boundingStart(ranges);
 	if (from && to)
 		for (const rule of next.rules)
 			rewriteConditionalRule(rule, (f) =>
@@ -109,8 +109,8 @@ export function pasteConditionalFormats(
 					});
 			return ranges;
 		});
-		const source = format.ranges[0]?.start;
-		const target = next.ranges[0]?.start;
+		const source = boundingStart(format.ranges);
+		const target = boundingStart(next.ranges);
 		const origin = cells.source?.range.start ?? { row: 0, col: 0 };
 		if (source && target)
 			for (const rule of next.rules)

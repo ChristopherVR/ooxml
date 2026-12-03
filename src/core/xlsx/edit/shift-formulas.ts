@@ -1,6 +1,6 @@
 import { forEachChart } from '../drawing-charts';
 import type { Workbook, Worksheet } from '../model';
-import type { CellAddress } from '../address';
+import { boundingStart, type CellAddress } from '../address';
 import { getCell } from '../cells';
 import type { CellPosition } from './deps';
 import { rewritePreservedFormulas } from './shift-preserved';
@@ -97,7 +97,7 @@ export function rewriteSheetFormulas(
 		}
 		for (const cf of sheet.conditionalFormats)
 			for (const rule of cf.rules)
-				rewriteConditionalRule(rule, (f) => rewrite(f, name, cf.ranges[0]?.start));
+				rewriteConditionalRule(rule, (f) => rewrite(f, name, boundingStart(cf.ranges)));
 		for (const dv of sheet.dataValidations) {
 			if (dv.formula1 !== undefined)
 				dv.formula1 = safe(rewrite, dv.formula1, name, dv.ranges[0]?.start);

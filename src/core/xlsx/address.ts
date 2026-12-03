@@ -96,6 +96,21 @@ export function parseAddress(ref: string): CellAddress | undefined {
 }
 
 /** Orders a range so `start` is the top-left corner. */
+/**
+ * The top-left cell of the bounding box of `ranges`: the cell a conditional-format or validation
+ * formula's relative references are written against (Excel stores them this way, measured in
+ * `__fixtures__/excel-structural-shifts.json`, whatever order the ranges are listed in).
+ */
+export function boundingStart(ranges: readonly CellRange[]): CellAddress | undefined {
+	let row = Infinity;
+	let col = Infinity;
+	for (const r of ranges) {
+		row = Math.min(row, r.start.row, r.end.row);
+		col = Math.min(col, r.start.col, r.end.col);
+	}
+	return ranges.length ? { row, col } : undefined;
+}
+
 export function normalizeRange(range: CellRange): CellRange {
 	return {
 		start: {

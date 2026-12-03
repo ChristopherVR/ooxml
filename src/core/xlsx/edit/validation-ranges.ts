@@ -1,17 +1,11 @@
-import type { CellAddress, CellRange } from '../address';
+import { boundingStart, type CellAddress, type CellRange } from '../address';
 import type { DataValidation } from '../model';
 import { moveFormula } from './fill';
 import { subtractRange } from './range-math';
 
 /** Validation formulas are relative to the top-left of their ranges' bounding box. */
 export function validationAnchor(ranges: CellRange[]): CellAddress {
-	let row = Infinity;
-	let col = Infinity;
-	for (const r of ranges) {
-		row = Math.min(row, r.start.row, r.end.row);
-		col = Math.min(col, r.start.col, r.end.col);
-	}
-	return { row, col };
+	return boundingStart(ranges) ?? { row: Infinity, col: Infinity };
 }
 
 export function moveValidationFormula(formula: string, dRow: number, dCol: number): string {

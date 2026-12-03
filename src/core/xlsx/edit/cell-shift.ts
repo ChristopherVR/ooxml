@@ -6,7 +6,7 @@ import { type EditContext, isWholeColumns, isWholeRows, sheetAt } from './contex
 import type { AxisShift } from './range-math';
 import { rewriteFormulas } from './shift-formulas';
 import { rebaseRulesForDeletion } from './shift-rule-anchors';
-import { tableReach } from './band-guards';
+import { tableReach, tornByBand, widenBandForTables } from './band-guards';
 import { type Band, shiftSheetContent } from './shift-sheet';
 import { deleteColumns, deleteRows, insertColumns, insertRows } from './structure';
 
@@ -19,26 +19,49 @@ function assertBandIntact(sheet: Worksheet, shift: AxisShift, band: Band): void 
 		throw new Error('Cannot shift cells: a table would be split.');
 }
 
-/** Runs one atomic cell-band edit after checking the ranges that must move together. */
-function shiftBand(
-	ctx: EditContext,
-	s: number,
-	range: CellRange,
-	direction: 'down' | 'right' | 'up' | 'left',
-): void {
-	const sheet = sheetAt(ctx.workbook, s);
-	const r = normalizeRange(range);
+type Direction = 'down' | 'right' | 'up' | 'left';
+
+/** The shift and band an insert or delete of cells over `r` stands for. */
+function bandOf(r: CellRange, direction: Direction): { shift: AxisShift; band: Band } {
 	const vertical = direction === 'down' || direction === 'up';
 	const insert = direction === 'down' || direction === 'right';
 	const size = vertical ? r.end.row - r.start.row + 1 : r.end.col - r.start.col + 1;
-	const shift: AxisShift = {
-		axis: vertical ? 'row' : 'col',
-		at: vertical ? r.start.row : r.start.col,
-		count: insert ? size : -size,
+	return {
+		shift: {
+			axis: vertical ? 'row' : 'col',
+			at: vertical ? r.start.row : r.start.col,
+			count: insert ? size : -size,
+		},
+		band: vertical ? { lo: r.start.col, hi: r.end.col } : { lo: r.start.row, hi: r.end.row },
 	};
-	const band: Band = vertical
-		? { lo: r.start.col, hi: r.end.col }
-		: { lo: r.start.row, hi: r.end.row };
+}
+
+/**
+ * Whether inserting or deleting the cells of `range` would unmerge a merged range the band cuts.
+ * Excel asks "This operation will cause some merged cells to unmerge" before it does; a host
+ * confirms first. Whole rows and columns never unmerge through this path.
+ */
+export function bandShiftUnmerges(
+	sheet: Worksheet,
+	range: CellRange,
+	direction: Direction,
+): boolean {
+	const r = normalizeRange(range);
+	if ((direction === 'down' || direction === 'up') && isWholeRows(r)) return false;
+	if ((direction === 'right' || direction === 'left') && isWholeColumns(r)) return false;
+	const { shift, band: raw } = bandOf(r, direction);
+	const band = widenBandForTables(sheet, shift, raw);
+	const torn = tornByBand(shift, band);
+	return sheet.merges.some(torn);
+}
+
+/** Runs one atomic cell-band edit after checking the ranges that must move together. */
+function shiftBand(ctx: EditContext, s: number, range: CellRange, direction: Direction): void {
+	const sheet = sheetAt(ctx.workbook, s);
+	const r = normalizeRange(range);
+	const insert = direction === 'down' || direction === 'right';
+	const { shift, band: raw } = bandOf(r, direction);
+	const band = widenBandForTables(sheet, shift, raw);
 	assertBandIntact(sheet, shift, band);
 	assertInsertFits(sheet, shift, band);
 	ctx.run(
@@ -59,7 +82,9 @@ function shiftBand(
 /**
  * Inserts blank cells over `range`, pushing the cells below (or to the right) along. A range
  * spanning whole rows or columns is a row or column insert. References lying entirely inside the
- * moved band follow the cells; references straddling the band edge stay as written.
+ * moved band follow the cells; formulas and names crossing the band edge stay as written, while
+ * conditional-format and validation ranges split and merged ranges are unmerged
+ * (`shiftSheetContent`), as in Excel.
  */
 export function insertCellsShift(
 	ctx: EditContext,

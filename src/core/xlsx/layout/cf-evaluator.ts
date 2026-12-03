@@ -1,4 +1,4 @@
-import { cellKey } from '../address';
+import { boundingStart, cellKey } from '../address';
 import { forEachCellInRange, getValue } from '../cells';
 import { extendedConditionalFormulas } from '../conditional-extensions';
 import { compileFormulaTemplate, type FormulaTemplate } from '../formula/transform';
@@ -61,7 +61,7 @@ interface Entry {
 /**
  * Evaluates a sheet's conditional formats. Per-format statistics (min, max, average, ranks,
  * duplicates) are computed once and cached; create a new evaluator after the sheet changes.
- * Formulas are relative to the top-left cell of the format's first range, as in SpreadsheetML.
+ * Formulas are relative to the top-left cell of the bounding box of the format's ranges (Excel's rule).
  */
 export function createConditionalFormatEvaluator(
 	workbook: Workbook,
@@ -119,7 +119,7 @@ export function createConditionalFormatEvaluator(
 	const run = (formula: string, format: ConditionalFormat, row: number, col: number): CellValue => {
 		const fixed = literal(formula);
 		if (fixed !== undefined) return fixed;
-		const anchor = format.ranges[0]?.start ?? { row, col };
+		const anchor = boundingStart(format.ranges) ?? { row, col };
 		const dRow = row - anchor.row;
 		const dCol = col - anchor.col;
 		try {
@@ -143,7 +143,7 @@ export function createConditionalFormatEvaluator(
 	};
 
 	const thresholdValue = (t: CfvoThreshold, entry: Entry): number => {
-		const anchor = entry.format.ranges[0]?.start ?? { row: 0, col: 0 };
+		const anchor = boundingStart(entry.format.ranges) ?? { row: 0, col: 0 };
 		const n = (): number => {
 			const raw = t.value === undefined ? 0 : run(t.value, entry.format, anchor.row, anchor.col);
 			return typeof raw === 'number' ? raw : Number(raw) || 0;

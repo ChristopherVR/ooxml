@@ -5,8 +5,8 @@
 // - a table the shift reaches is moved only when the band spans exactly its columns (rows), or,
 //   for a delete, lies inside them (the table then shrinks); anything else is refused.
 import { MAX_COL, MAX_ROW, type CellRange, rangesIntersect } from '../address';
-import type { Table } from '../model';
-import { type AxisShift, cellRange, shiftRange } from './range-math';
+import type { Table, Worksheet } from '../model';
+import { type AxisShift, cellRange } from './range-math';
 import type { Band } from './shift-sheet';
 
 /** The cells a band shift moves or removes, from the shift position on. */
@@ -44,15 +44,18 @@ export function tableReach(table: Table, shift: AxisShift, band: Band): TableRea
 }
 
 /**
- * Moves ranges that belong to `table` (its own, and its sort state's) for a band shift: with the
- * band, or (a delete inside the table's columns) as a row or column delete would.
+ * Excel deletes across a table's whole width (height) when the band lies inside its columns (rows)
+ * below the header: the cells of the other columns move too, and the header names of deleted
+ * columns go with them (measured, `__fixtures__/excel-structural-shifts.json`). The band to
+ * shift is therefore widened to the table's extent.
  */
-export function tableMover(
-	table: Table,
-	shift: AxisShift,
-	band: Band | undefined,
-	moveRange: (range: CellRange) => CellRange | undefined,
-): (range: CellRange) => CellRange | undefined {
-	if (!band || tableReach(table, shift, band) !== 'inside') return moveRange;
-	return (range) => shiftRange(range, shift);
+export function widenBandForTables(sheet: Worksheet, shift: AxisShift, band: Band): Band {
+	const other = shift.axis === 'row' ? 'col' : 'row';
+	let { lo, hi } = band;
+	for (const table of sheet.tables)
+		if (tableReach(table, shift, band) === 'inside') {
+			lo = Math.min(lo, table.range.start[other]);
+			hi = Math.max(hi, table.range.end[other]);
+		}
+	return { lo, hi };
 }

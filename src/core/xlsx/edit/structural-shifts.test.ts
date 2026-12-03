@@ -4,7 +4,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { type CellRange, formatRange, parseRange } from '../address';
-import { putCell } from '../cells';
+import { getCell, putCell } from '../cells';
+import { createCalcEngine } from '../formula/engine';
+import { createConditionalFormatEvaluator } from '../layout/cf-evaluator';
+import { validateCellInput } from './validation';
 import type { Workbook, Worksheet } from '../model';
 import type { SortState } from '../model-sort';
 import { loadXlsx } from '../read/load';
@@ -26,6 +29,10 @@ interface BandCase {
 	before: string[];
 	after: string[];
 	error: string | null;
+	stored: string[];
+	flags?: string[];
+	cells?: Record<string, string>;
+	columns?: string[];
 }
 const fixture = JSON.parse(
 	readFileSync(
@@ -36,6 +43,7 @@ const fixture = JSON.parse(
 	sort: SortCase[];
 	sortOffset: SortCase[];
 	sortNoHeader: SortCase[];
+	sortReload: (SortCase & { header: boolean })[];
 	consolidate: { op: string; dataConsolidate: string[] }[];
 	band: BandCase[];
 };
@@ -96,9 +104,14 @@ describe('sort states follow row and column inserts and deletes (Excel)', () => 
 		} else if (/^insert-col-before/.test(op)) s.insertColumns(0, 0, 1);
 		else throw new Error(op);
 	};
-	// Excel drops a filter whose header row is deleted, and keeps one data row in a table; the
-	// model keeps the filter and drops the table range, which this test does not cover.
+	// Known gaps: Excel drops a filter whose header row is deleted (the model keeps it), keeps one
+	// blank data row in a table (the model's table loses it), and refuses to delete a table's header
+	// row or a table column in a two-area delete (the model does not refuse). Cases that Excel
+	// refused (`error`) are in the same list.
 	const skipped = new Set(['autofilter delete-row-1-header', 'table delete-rows-2-to-9']);
+	// Excel keeps the header with the data range inside the session that made the sort; a loaded
+	// file moves as a plain range (see `shift-sort-states.ts`).
+	const inSessionQuirk = new Set(['sheet delete-row-1-header']);
 	for (const c of fixture.sort.filter((x) => !x.error && !skipped.has(`${x.host} ${x.op}`)))
 		it(`${c.host}: ${c.op}`, () => {
 			const wb = createWorkbook({ sheets: ['S'] });
@@ -125,42 +138,66 @@ describe('sort states follow row and column inserts and deletes (Excel)', () => 
 					: c.host === 'autofilter'
 						? sheet.autoFilter?.sortState
 						: sheet.tables[0]?.sortState;
-			expect(refsOfState(got)).toEqual(c.sortState[0] ? refsOf(c.sortState[0]) : undefined);
+			const want = c.sortState[0] ? refsOf(c.sortState[0]) : undefined;
+			if (inSessionQuirk.has(`${c.host} ${c.op}`)) {
+				expect(refsOfState(got)?.conditions).toEqual(want?.conditions);
+				return;
+			}
+			expect(refsOfState(got)).toEqual(want);
 		});
 
-	it('keeps the header with the data range when the header row is deleted', () => {
-		for (const c of fixture.sortOffset) {
+	/** Applies `delete-row(s)-N(-to-M)` / `insert-row-N` (1-based, as the recorder names them). */
+	const rowOp = (s: ReturnType<typeof createEditSession>, op: string): void => {
+		const del = /^delete-rows?-(\d+)(?:-to-(\d+))?/.exec(op);
+		const ins = /^insert-row-(\d+)/.exec(op);
+		if (del) s.deleteRows(0, Number(del[1]) - 1, Number(del[2] ?? del[1]) - Number(del[1]) + 1);
+		else if (ins) s.insertRows(0, Number(ins[1]) - 1, 1);
+		else throw new Error(op);
+	};
+
+	it('moves a sort loaded from a file as Excel does after reopening it', () => {
+		for (const c of fixture.sortReload.filter((x) => !x.error)) {
 			const wb = createWorkbook({ sheets: ['S'] });
 			const sheet = sheetOf(wb);
-			fill(sheet, 4, 9, 4);
-			sheet.sortState = state('A6:D13', [['B6:B13']]);
-			const s = createEditSession(wb, { recalc: false });
-			const del = /^delete-rows?-(\d+)(?:-to-(\d+))?/.exec(c.op);
-			const ins = /^insert-row-(\d+)/.exec(c.op);
-			if (del) s.deleteRows(0, Number(del[1]) - 1, Number(del[2] ?? del[1]) - Number(del[1]) + 1);
-			else if (ins) s.insertRows(0, Number(ins[1]) - 1, 1);
-			else throw new Error(c.op);
+			// Data above the range, a header row only when the sort had one.
+			for (let r = 0; r < 13; r++)
+				for (let col = 0; col < 4; col++)
+					putCell(sheet, r, col, { value: c.header && r === 4 ? `H${col + 1}` : r });
+			sheet.sortState = c.header ? state('A6:D13', [['B6:B13']]) : state('A5:D13', [['B5:B13']]);
+			rowOp(createEditSession(wb, { recalc: false }), c.op.replace('-or-header', ''));
+			const want = refsOf(c.sortState[0] ?? '');
+			const got = refsOfState(sheet.sortState);
+			// The range matches exactly; the first level matches in its column (after a reopen Excel
+			// writes its reference with the header row, which Reapply does not read).
+			expect(got?.ref, `${c.header} ${c.op}`).toBe(want.ref);
+			expect(got?.conditions[0]?.replace(/\d+/g, ''), `${c.header} ${c.op}`).toBe(
+				want.conditions[0]?.replace(/\d+/g, ''),
+			);
+		}
+	});
+
+	it('moves a sort made without a header row like any range', () => {
+		for (const c of fixture.sortNoHeader.filter((x) => !x.error)) {
+			const wb = createWorkbook({ sheets: ['S'] });
+			const sheet = sheetOf(wb);
+			for (let r = 0; r < 13; r++)
+				for (let col = 0; col < 4; col++) putCell(sheet, r, col, { value: r });
+			sheet.sortState = state('A5:D13', [['B5:B13']]);
+			rowOp(createEditSession(wb, { recalc: false }), c.op);
 			expect(refsOfState(sheet.sortState), c.op).toEqual(refsOf(c.sortState[0] ?? ''));
 		}
 	});
 
-	it('moves a sort without a header row like any range', () => {
-		for (const c of fixture.sortNoHeader) {
-			const wb = createWorkbook({ sheets: ['S'] });
-			const sheet = sheetOf(wb);
-			// Row 5 is data (no header): the cell above it is empty, so no header is assumed.
-			for (let r = 4; r < 13; r++)
-				for (let col = 0; col < 4; col++) putCell(sheet, r, col, { value: r });
-			sheet.sortState = state('A5:D13', [['B5:B13']]);
-			const s = createEditSession(wb, { recalc: false });
-			const del = /^delete-rows?-(\d+)(?:-to-(\d+))?/.exec(c.op);
-			const ins = /^insert-row-(\d+)/.exec(c.op);
-			if (del) s.deleteRows(0, Number(del[1]) - 1, Number(del[2] ?? del[1]) - Number(del[1]) + 1);
-			else if (ins) s.insertRows(0, Number(ins[1]) - 1, 1);
-			// Our heuristic only tells "no header" when the row above is empty (row 4 deleted/shifted).
-			if (c.op.includes('4')) continue;
-			expect(refsOfState(sheet.sortState), c.op).toEqual(refsOf(c.sortState[0] ?? ''));
-		}
+	it('leaves sort states alone on Insert cells and Delete cells (not measured)', () => {
+		const wb = createWorkbook({ sheets: ['S'] });
+		const sheet = sheetOf(wb);
+		fill(sheet, 0, 9, 5);
+		sheet.sortState = state('A2:D9', [['B2:B9']]);
+		const before = structuredClone(sheet.sortState);
+		const s = createEditSession(wb, { recalc: false });
+		s.deleteCellsShift(0, R('B3'), 'up');
+		s.insertCellsShift(0, R('A1:A2'), 'right');
+		expect(sheet.sortState).toEqual(before);
 	});
 
 	it('undoes and redoes the move and keeps it through a save and reload', async () => {
@@ -243,6 +280,32 @@ describe('Insert cells / Delete cells over ranges that straddle the band (Excel)
 					wb,
 					read: () => sheet.conditionalFormats.flatMap((f) => f.ranges.map(formatRange)),
 				};
+			case 'cf-rel':
+			case 'dv-rel':
+				// Values alternate so a rule that tests the wrong cell shows in the per-cell results.
+				for (let r = 1; r <= 5; r++)
+					for (let c = 1; c <= 3; c++) putCell(sheet, r, c, { value: (r + 1 + c + 1) % 2 });
+				if (kind === 'cf-rel')
+					sheet.conditionalFormats.push({
+						ranges: [range],
+						rules: [
+							{ type: 'expression', formula: 'B2>0', style: { font: { bold: true } }, priority: 1 },
+						],
+					});
+				else
+					sheet.dataValidations.push({
+						ranges: [range],
+						type: 'custom',
+						formula1: 'B2>0',
+						showErrorMessage: true,
+					});
+				return {
+					wb,
+					read: () =>
+						kind === 'cf-rel'
+							? sheet.conditionalFormats.flatMap((f) => f.ranges.map(formatRange))
+							: sheet.dataValidations.flatMap((v) => v.ranges.map(formatRange)),
+				};
 			case 'dv':
 				sheet.dataValidations.push({
 					ranges: [range],
@@ -278,11 +341,74 @@ describe('Insert cells / Delete cells over ranges that straddle the band (Excel)
 				return { wb, read: () => sheet.tables.map((t) => formatRange(t.range)) };
 		}
 	};
+	const address = (row: number, col: number): string =>
+		`${String.fromCodePoint(65 + col)}${row + 1}`;
+	/** Stored order of the ranges, and (relative rules) the formula and which cells it accepts. */
+	function checkRule(wb: Workbook, c: BandCase): void {
+		const sheet = sheetOf(wb);
+		const rule = sheet.conditionalFormats[0] ?? sheet.dataValidations[0];
+		const sqref = /sqref="([^"]+)"/.exec(c.stored.join(''))?.[1];
+		expect(rule?.ranges.map(formatRange).join(' '), 'stored sqref order').toBe(sqref);
+		if (!c.kind.endsWith('-rel')) return;
+		const formula = /<formula1?>([^<]*)</.exec(c.stored.join(''))?.[1]?.replaceAll('&gt;', '>');
+		const cf = sheet.conditionalFormats[0]?.rules[0];
+		const dv = sheet.dataValidations[0];
+		expect(cf && 'formula' in cf ? cf.formula : dv?.formula1, 'stored formula').toBe(formula);
+		const flagged = new Set(c.flags);
+		const engine = createCalcEngine(wb);
+		const cfe = createConditionalFormatEvaluator(wb, 0, (f, at) => engine.evaluate(f, at));
+		for (let row = 0; row < 12; row++)
+			for (let col = 0; col < 8; col++) {
+				const at = address(row, col);
+				if (c.kind === 'cf-rel')
+					expect(!!cfe.at(row, col)?.style?.font?.bold, `${at} formatted`).toBe(flagged.has(at));
+				else if (dv?.ranges.some((r) => cellsOf(formatRange(r)).has(`${row},${col}`))) {
+					const value = getCell(sheet, row, col)?.value ?? null;
+					expect(validateCellInput(wb, 0, row, col, value).ok, `${at} valid`).toBe(flagged.has(at));
+				}
+			}
+	}
+	/** What Excel left in the cells and the column names of the table. */
+	function checkTable(wb: Workbook, c: BandCase): void {
+		if (!c.cells) return;
+		const sheet = sheetOf(wb);
+		const got: Record<string, string> = {};
+		for (let row = 0; row < 10; row++)
+			for (let col = 0; col < 7; col++) {
+				const value = getCell(sheet, row, col)?.value;
+				if (value !== undefined && value !== null && value !== '')
+					got[address(row, col)] = String(value);
+			}
+		// Known gap: a column inserted into a table gets the header Excel names it (here `hB3`, a copy
+		// of an old header; `Column1` in the usual case), which the model names `Column1`.
+		const inserted = c.verb === 'insert-right' ? 'C2' : undefined;
+		const want = { ...c.cells };
+		if (inserted) {
+			delete want[inserted];
+			delete got[inserted];
+		}
+		expect(got, 'cell values').toEqual(want);
+		if (!inserted)
+			expect(
+				sheet.tables[0]?.columns.map((col) => col.name),
+				'columns',
+			).toEqual(c.columns);
+	}
 	const norm = (kind: string, list: string[]): Set<string> | string[] =>
 		kind.startsWith('name')
 			? list.map((x) => x.replaceAll('$', '').replace('=', ''))
 			: cellsOf(list.join(',').split(','));
-	const kinds = ['merge', 'cf', 'dv', 'name-workbook', 'name-sheet', 'printarea', 'table'];
+	const kinds = [
+		'merge',
+		'cf',
+		'dv',
+		'cf-rel',
+		'dv-rel',
+		'name-workbook',
+		'name-sheet',
+		'printarea',
+		'table',
+	];
 	for (const c of fixture.band.filter((x) => kinds.includes(x.kind)))
 		it(`${c.kind}: ${c.verb} ${c.band} (${c.bandRange})`, () => {
 			const { wb, read } = build(c.kind);
@@ -302,6 +428,9 @@ describe('Insert cells / Delete cells over ranges that straddle the band (Excel)
 			expect(thrown).toBeUndefined();
 			const want = c.kind === 'printarea' ? c.after.map((x) => x.replaceAll('$', '')) : c.after;
 			expect(norm(c.kind, read())).toEqual(norm(c.kind, want));
+			if (c.kind === 'cf' || c.kind === 'dv' || c.kind === 'cf-rel' || c.kind === 'dv-rel')
+				checkRule(wb, c);
+			if (c.kind === 'table') checkTable(wb, c);
 			s.undo();
 			expect(read()).toEqual(before);
 		});

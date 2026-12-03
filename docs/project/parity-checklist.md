@@ -533,23 +533,36 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`xlsx/__fixtures__/excel-structural-shifts.json`, `xlsx/edit/structural-shifts.test.ts`).
       The edit ranges, cell watches, smart tags and ignored errors of a sheet do move
       (`xlsx/edit/shift-protected-ranges.test.ts`).
-- [x] **P2** Insert cells and delete cells (a band) treat a range crossing the band's edge as Excel
-      does (measured, `scripts/office/xlsx/record-xlsx-structural-shifts.ps1`): conditional-format
-      and validation ranges (and their x14 copies) split, the part inside the band moving
-      (`xlsx/edit/range-math.ts` `splitRangeInBand`); a merged range is unmerged; defined names and
-      the print area stay; a table is moved only when the band spans exactly its columns (rows) or,
-      for a delete, lies inside them below the header, and the shift is refused otherwise
-      (`xlsx/edit/band-guards.ts`). Still open: the edit ranges, ignored errors and hyperlinks of a
-      sheet use the old rule (a crossing range stays where it is); the auto-filter, whose live
-      range and saved range disagree after a band shift in Excel 16, keeps the saved-markup rule
-      (a crossing range stays); a table delete that leaves Excel's one blank data row.
+- [x] **P2** Insert cells and delete cells (a band) treat conditional-format and validation ranges,
+      merged ranges and tables that the band edge cuts as Excel 16 does (measured,
+      `scripts/office/xlsx/record-xlsx-structural-shifts.ps1`, replayed by
+      `xlsx/edit/structural-shifts.test.ts`). Conditional-format and validation ranges (and their
+      x14 copies) split in Excel's stored order, the part inside the band moving
+      (`xlsx/edit/range-math.ts` `splitRangeInBand`); their relative formulas are written against the
+      top-left of the ranges' bounding box, so the rule keeps testing the same cells (per-cell
+      results match Excel for conditional formats and validations with `=B2>0`). A merged range the
+      band cuts is unmerged, after the Insert/Delete dialog asks as Excel does (`bandShiftUnmerges`).
+      A table is moved only when the band spans exactly its columns (rows); a delete inside its
+      columns (rows) below the header deletes across the whole table, header names included; every
+      other case is refused (`xlsx/edit/band-guards.ts`). Defined names and the print area stay.
+      Sort states are not moved by a band shift (not measured).
+- [ ] **P2** Insert cells and delete cells (a band) still leave a range that crosses the band's edge
+      where it is for the edit ranges, ignored errors and hyperlinks of a sheet (not measured); the
+      auto-filter, whose live range and saved range disagree after a band shift in Excel 16
+      (a filtered range often refuses the shift), keeps the saved-markup rule; a column inserted
+      into a table by Insert cells is named `Column1` where Excel named it after an old header in
+      the recording.
 - [x] **P2** A sort state (`sortState` of the sheet, an auto-filter or a table) follows row and
-      column inserts and deletes, as in Excel: every `sortState` and `sortCondition` reference
-      moves, a level whose column was deleted is dropped, a state left without levels or data rows
-      is removed, and a deleted header row leaves the data range starting where it did
-      (`xlsx/edit/shift-sort-states.ts`). Not covered: Excel drops an auto-filter, and with it its
-      sort, when its header row is deleted; the model keeps the filter. Left-to-right sorts
-      (`columnSort`) move like plain ranges (not measured).
+      column inserts and deletes, as Excel does after it reopens a file: every `sortState` and
+      `sortCondition` reference moves like a range, a level whose column was deleted is dropped, and
+      a state left without levels or data rows is removed (`xlsx/edit/shift-sort-states.ts`;
+      header-less sorts and reloaded header sorts are in the recording). Excel's two quirks are
+      not mirrored: inside the session that made a sort it keeps the header with the data (deleting
+      the header row leaves the range starting at the first data row), and after a reopen it writes
+      the first level's reference including the header row; neither changes the columns Reapply
+      sorts by. Not covered: Excel drops an auto-filter, and with it its sort, when its header row
+      is deleted (the model keeps the filter), and keeps one blank data row in a table (the model's
+      table loses it). Left-to-right sorts (`columnSort`) move like plain ranges (not measured).
 
 ### Calculation
 
