@@ -214,7 +214,7 @@ function paintPage(
 		});
 	const floats = page.floats ?? [];
 	const paintFloat = (float: (typeof floats)[number]) =>
-		painter.pictures.draw(pdf, float, float.xPx, float.yPx);
+		painter.pictures.draw(pdf, float, float.xPx, float.yPx, true);
 	const placeFloat = (float: (typeof floats)[number]) =>
 		hooks ? hooks.float(float, () => paintFloat(float)) : paintFloat(float);
 	for (const float of floats) if (float.behindText) placeFloat(float);
@@ -446,6 +446,7 @@ export async function exportDocxPdf(
 		...(properties?.title ? { title: properties.title } : {}),
 		...(properties?.creator ? { author: properties.creator } : {}),
 		...(properties?.subject ? { subject: properties.subject } : {}),
+		pageRgbTransparencyGroup: true,
 		...(properties?.keywords ? { keywords: properties.keywords } : {}),
 		...(options.language ? { language: options.language } : {}),
 		...(tagged ? { structure: hooks.tagger.root } : {}),

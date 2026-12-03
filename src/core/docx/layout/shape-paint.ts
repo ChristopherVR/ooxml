@@ -1,6 +1,6 @@
 import type { InlineImage, TextBoxContent } from '../inline-model';
 import type { ShapeSpec } from '../shape-model';
-import { drawingShapeSvg, shapeDefaultTextColor } from '../shape-svg';
+import { drawingShapeSvg, shapeAppearance, shapeDefaultTextColor } from '../shape-svg';
 import type { ThemeCatalog } from '../theme-model';
 import type { LayoutObject } from './input';
 import type { TextBoxLayout, TextBoxLayouts } from './text-box-layout';
@@ -113,20 +113,52 @@ export function shapePaint(
 		idPrefix,
 	);
 	if (!svg || !image.shape) return {};
+	const spec = image.shape;
+	const kind =
+		spec.preset === 'rect'
+			? 'rect'
+			: (spec.preset === 'line' || spec.preset === 'straightConnector1') &&
+				  ((image.widthPx === 0 && image.heightPx > 0) ||
+						(image.heightPx === 0 && image.widthPx > 0))
+				? 'line'
+				: undefined;
+	const solid =
+		kind &&
+		!spec.customGeometryXml &&
+		!spec.groupChildren?.length &&
+		!spec.rotation &&
+		!spec.flipH &&
+		!spec.flipV &&
+		!spec.effectRef &&
+		!spec.effects?.effects.length &&
+		(image.textBoxContent || !spec.text?.some(Boolean))
+			? shapeAppearance(spec, theme)
+			: undefined;
+	const pageShape: NonNullable<LayoutObject['chart']>['pageShape'] =
+		kind && solid && !solid.dash ? { ...solid, kind } : undefined;
 	if (!image.textBoxContent) {
 		return {
 			chart: {
 				svg,
 				label: 'Shape',
 				shape: true,
-				...(image.shape.rotation ? { rotation: image.shape.rotation } : {}),
+				...(spec.groupChildren?.length ? { groupShape: true } : {}),
+				...(spec.rotation ? { rotation: spec.rotation } : {}),
+				...(pageShape ? { pageShape } : {}),
 			},
 			...(groupTextBoxes.length ? { groupTextBoxes } : {}),
 		};
 	}
 	const textColor = shapeDefaultTextColor(image.shape, theme);
 	return {
-		chart: { svg, label: 'Shape', shape: true, textColor, rotation: image.shape.rotation },
+		chart: {
+			svg,
+			label: 'Shape',
+			shape: true,
+			textColor,
+			rotation: spec.rotation,
+			...(pageShape ? { pageShape } : {}),
+		},
 		textBox: image.textBoxContent,
 		...(layout && { textBoxLayout: layout, ...size }),
 		...(groupTextBoxes.length ? { groupTextBoxes } : {}),

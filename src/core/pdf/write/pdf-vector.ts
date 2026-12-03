@@ -185,6 +185,7 @@ export class PdfVectorPage {
 		this.#ops.push(operator);
 	}
 	/** Collect text links in the user space active when drawing starts. */
+	#rgbPrecision: number | undefined;
 	captureTextLinks<T>(draw: () => T): { result: T; links: PdfTextLink[] } {
 		const start = this.#ops.length;
 		const marks: PdfTextLinkMark[] = [];
@@ -258,10 +259,10 @@ export class PdfVectorPage {
 		this.op(`${m.map(num).join(' ')} cm`);
 	}
 	fillColor(r: number, g: number, b: number): void {
-		this.op(`${num(r)} ${num(g)} ${num(b)} rg`);
+		this.op(`${this.#rgb(r, g, b)} rg`);
 	}
 	strokeColor(r: number, g: number, b: number): void {
-		this.op(`${num(r)} ${num(g)} ${num(b)} RG`);
+		this.op(`${this.#rgb(r, g, b)} RG`);
 	}
 	lineStyle(width: number, cap: number, join: number, dash: readonly number[] = []): void {
 		this.op(`${num(width)} w ${cap} J ${join} j [${dash.map(num).join(' ')}] 0 d`);
@@ -275,6 +276,24 @@ export class PdfVectorPage {
 			name = `GS${this.alphas.size}`;
 			this.alphas.set(name, blend ? { fill, stroke, blend } : { fill, stroke });
 		}
+	/** Uses the specified number of significant digits for DeviceRGB while painting. */
+	withRgbPrecision(precision: number, draw: () => void): void {
+		const previous = this.#rgbPrecision;
+		this.#rgbPrecision = precision;
+		try {
+			draw();
+		} finally {
+			this.#rgbPrecision = previous;
+		}
+	}
+	#rgb(r: number, g: number, b: number): string {
+		const precision = this.#rgbPrecision;
+		return [r, g, b]
+			.map((channel) =>
+				num(precision === undefined ? channel : Number(channel.toPrecision(precision))),
+			)
+			.join(' ');
+	}
 		this.op(`/${name} gs`);
 	}
 	rect(x: number, y: number, w: number, h: number): void {
@@ -407,6 +426,8 @@ export interface PdfVectorOptions {
 }
 
 const latin1 = (text: string): Uint8Array => {
+	/** Blend transparent content and antialiased edges in DeviceRGB on each page. */
+	pageRgbTransparencyGroup?: boolean;
 	const bytes = new Uint8Array(text.length);
 	for (let index = 0; index < text.length; index++) bytes[index] = text.charCodeAt(index) & 0xff;
 	return bytes;
@@ -635,6 +656,8 @@ export function buildVectorPdfChunks(
 	let catalog = '';
 	if (options.outline?.length)
 		catalog += ` /Outlines ${writeOutline(options.outline, sink)} 0 R /PageMode /UseOutlines`;
+		if (options.pageRgbTransparencyGroup && options.pdfAPart !== 1)
+			extra += ' /Group << /Type /Group /S /Transparency /CS /DeviceRGB >>';
 	if (structure)
 		catalog += ` /MarkInfo << /Marked true >> /StructTreeRoot ${writeStructTree(structure, sink, pageKeys, annotationIds, nextKey)} 0 R`;
 	if (options.title) catalog += ' /ViewerPreferences << /DisplayDocTitle true >>';

@@ -88,16 +88,6 @@ function plainText(wsp: XmlElement): { plain: boolean; color?: string } {
 	return color ? { plain, color } : { plain };
 }
 
-/**
- * The fill or outline a `wps:style` reference gives a shape that does not set its own: none without
- * a style or with the reference's `idx="0"` (Word draws none), else the style's (undefined here,
- * drawn in the default style's colours).
- */
-function styleGives(style: XmlElement | undefined, reference: 'fillRef' | 'lnRef'): boolean {
-	const ref = child(style, A_NS, reference);
-	return Boolean(ref) && ref!.getAttribute('idx') !== '0';
-}
-
 const LINE_CHILDREN = new Set([
 	'solidFill',
 	'noFill',
@@ -154,8 +144,12 @@ export function parseShapeElement(
 	const parsedFill = parseDrawingFill(spPr);
 	const ln = child(spPr, A_NS, 'ln');
 	// What the shape does not set itself comes from its style; without one there is none.
-	const fill = parsedFill ?? (styleGives(style, 'fillRef') ? undefined : { kind: 'none' as const });
 	const fillRefNode = child(style, A_NS, 'fillRef');
+	const fill =
+		parsedFill ??
+		(fillRefNode && fillRefNode.getAttribute('idx') !== '0'
+			? undefined
+			: { kind: 'none' as const });
 	const fillRefIndex = Number(fillRefNode?.getAttribute('idx'));
 	const fillRefColor = parseDrawingColorIn(fillRefNode);
 	const fillRef =
@@ -163,10 +157,15 @@ export function parseShapeElement(
 			? { index: fillRefIndex, ...(fillRefColor && { color: fillRefColor }) }
 			: undefined;
 	const parsedLine: DrawingLine | undefined = ln ? parseDrawingLine(ln) : undefined;
+	const lineRefNode = child(style, A_NS, 'lnRef');
+	const lineRefIndex = Number(lineRefNode?.getAttribute('idx'));
+	const lineRefColor = parseDrawingColorIn(lineRefNode);
+	const lineRef =
+		Number.isSafeInteger(lineRefIndex) && lineRefIndex > 0
+			? { index: lineRefIndex, ...(lineRefColor && { color: lineRefColor }) }
+			: undefined;
 	const line: DrawingLine | undefined =
-		parsedLine?.fill || styleGives(style, 'lnRef')
-			? parsedLine
-			: { ...parsedLine, fill: { kind: 'none' } };
+		parsedLine?.fill || lineRef ? parsedLine : { ...parsedLine, fill: { kind: 'none' } };
 	const effects = parseDrawingEffects(child(spPr, A_NS, 'effectLst'));
 	const effect = child(style, A_NS, 'effectRef');
 	const effectIndex = Number(effect?.getAttribute('idx'));
@@ -188,6 +187,7 @@ export function parseShapeElement(
 		...(fill && fill.kind !== 'unsupported' ? { fill } : {}),
 		...(fillRef ? { fillRef } : {}),
 		...(line ? { line } : {}),
+		...(lineRef ? { lineRef } : {}),
 		...(effects ? { effects } : {}),
 		...(effectRef ? { effectRef } : {}),
 		...(fontColor ? { fontColor } : {}),

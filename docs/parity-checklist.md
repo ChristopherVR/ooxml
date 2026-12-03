@@ -1020,6 +1020,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       break, as in `tdf121666_lostPage.docx`.
 - [x] **P2** An inserted blank page before an odd- or even-page section break uses the sheet
       dimensions of the following section. Page 4 of `tdf136952_pgBreak3.docx` matches Word.
+- [x] **P2** DrawingML outlines inherit the width, paint, dash, cap and join of their theme line
+      style where the shape supplies no override. Word's RGB blending and shape color precision
+      give `tdf96674.docx` the same PDF raster.
+- [x] **P2** PDF uses Word's whole-twip positions and extents for plain floating rectangles and
+      horizontal or vertical lines, including `tdf137025.docx` and `tdf113946.docx`.
 - [x] **P2** Print Layout and PDF hide cached `SET` field results and keep the field in the
       source, as in `105975.docx`.
 - [ ] **P2** Floating drawings with `wp14:sizeRelH` or `wp14:sizeRelV` still use their stored
@@ -1243,6 +1248,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       watermarks (text turned and half transparent, pictures washed out), page borders and line
       numbers where Word's PDF puts them, and floating objects in headers, footers and table cells
       (#318).
+- [x] **P2** Save as PDF draws unrotated closed paths in floating shape groups in page coordinates.
+      `wpg-only.docx` matches Word's raster, including separate fills and outlines.
 - [x] **P1** Save as PDF writes charts and shapes without a DOM (their SVG is read with the DOM-free
       XML parser when there is no `DOMParser`), draws shadow blur as a soft-masked raster under the
       vector shapes, draws WordArt warps from bent glyph outlines of the embedded fonts (with

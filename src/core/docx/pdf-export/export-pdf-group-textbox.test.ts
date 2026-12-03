@@ -69,10 +69,17 @@ function makeShapeXml(wEmu: number, hEmu: number): string {
 </wps:wsp>`;
 }
 
-function makeDocxBytes(grouped: boolean): Uint8Array {
-	const wEmu = 3657600; // 4 in = 288 pt
-	const hEmu = 1828800; // 2 in = 144 pt
-	const wsp = makeShapeXml(wEmu, hEmu);
+function makeDocxBytes(grouped: boolean, ellipse = false): Uint8Array {
+	const wEmu = ellipse ? 542925 : 3657600;
+	const hEmu = ellipse ? 504825 : 1828800;
+	const wsp = ellipse
+		? `<wps:wsp><wps:cNvSpPr/><wps:spPr>
+<a:xfrm><a:off x="0" y="0"/><a:ext cx="${wEmu}" cy="${hEmu}"/></a:xfrm>
+<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom>
+<a:solidFill><a:srgbClr val="4F81BD"/></a:solidFill>
+<a:ln w="25400"><a:solidFill><a:srgbClr val="385D8A"/></a:solidFill></a:ln>
+</wps:spPr><wps:bodyPr/></wps:wsp>`
+		: makeShapeXml(wEmu, hEmu);
 	const graphicData = grouped
 		? `<a:graphicData uri="${WPG_NS}"><wpg:wgp>
   <wpg:cNvGrpSpPr/>
@@ -158,4 +165,21 @@ describe('PDF export of a grouped text box (#565)', () => {
 		// Top-anchored near 72 pt (not vertically centred around 72 + 72 = 144 pt).
 		expect(big.y).toBeLessThan(110);
 	});
+});
+
+it('exports a grouped ellipse with the page-space contours and separate stroke of Word PDF', async () => {
+	const { model } = await loadDocx(makeDocxBytes(true, true));
+	const { bytes } = await exportDocxPdf(model);
+	const { paths = [] } = await (await openPdf(bytes)).page(0);
+	expect(paths).toHaveLength(2);
+	const [fill, stroke] = paths;
+	expect(fill).toMatchObject({ evenOdd: true, fill: '#4f81bd' });
+	expect(stroke).toMatchObject({ stroke: '#385d8a', lineWidth: 2 });
+	expect(fill!.segments).toEqual(stroke!.segments);
+	const [left, upperLeft] = fill!.segments;
+	expect(left).toMatchObject({ op: 'M', x: 72 });
+	if (upperLeft?.op !== 'C' || left?.op !== 'M') throw new Error('Expected an ellipse contour');
+	expect(left.y).toBeCloseTo(91.87, 3);
+	expect(upperLeft.x).toBeCloseTo(93.37, 3);
+	expect(upperLeft.y).toBeCloseTo(72, 3);
 });

@@ -1,7 +1,11 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Draws a shape as SVG from its preset geometry (the shared DrawingML geometry tables), fill and
 // outline, with its text centred inside. The editor, Print Layout and tests all use this one drawing.
-import { resolveThemeEffectStyle, resolveThemeFillStyle } from '../drawingml/format-scheme';
+import {
+	resolveThemeEffectStyle,
+	resolveThemeFillStyle,
+	resolveThemeLineStyle,
+} from '../drawingml/format-scheme';
 import {
 	drawingColorCss,
 	resolveDrawingColor,
@@ -9,7 +13,7 @@ import {
 	parseCustomGeometry,
 	drawingPathData,
 } from '../drawingml/index';
-import type { DrawingColor, DrawingFill, DrawingSvgShadow } from '../drawingml/index';
+import type { DrawingColor, DrawingFill, DrawingLine, DrawingSvgShadow } from '../drawingml/index';
 import { evaluatePresetShape, lookupPresetShape } from '../geometry/preset-shape-evaluator';
 import { normalizeHexColor } from '../color/color-primitives';
 import { diagramColorTheme } from './diagram-theme';
@@ -58,6 +62,8 @@ export interface ShapeAppearance {
 	stroke: string;
 	strokeWidthPx: number;
 	dash?: string;
+	lineJoin?: NonNullable<DrawingLine['join']>['kind'];
+	lineCap?: 'round' | 'square';
 }
 
 /** Resolves `spPr` fill, falling back to `wps:style/a:fillRef` through the theme format scheme (#585). */
@@ -75,16 +81,36 @@ function resolvedShapeFill(spec: ShapeSpec, theme?: ThemeCatalog): DrawingFill |
 	return spec.fillRef.color ? { kind: 'solid', color: spec.fillRef.color } : undefined;
 }
 
+function resolvedShapeLine(spec: ShapeSpec, theme?: ThemeCatalog): DrawingLine | undefined {
+	const ref = spec.lineRef;
+	if (!ref) return spec.line;
+	const themed =
+		theme?.formatScheme && resolveThemeLineStyle(theme.formatScheme, ref.index, ref.color);
+	const fallback = ref.color ? { fill: { kind: 'solid' as const, color: ref.color } } : undefined;
+	return { ...(themed ?? fallback), ...spec.line };
+}
+
 /** The paint a shape ends up with, with Word's default style behind whatever the shape sets. */
 export function shapeAppearance(spec: ShapeSpec, theme?: ThemeCatalog): ShapeAppearance {
-	const line = spec.line;
-	const strokeWidthPx = round((line?.widthEmu ?? DEFAULT_SHAPE_LINE_EMU) / EMU_PER_PIXEL);
+	const line = resolvedShapeLine(spec, theme);
+	const strokeWidthPx = (line?.widthEmu ?? DEFAULT_SHAPE_LINE_EMU) / EMU_PER_PIXEL;
 	const dashUnits = dashPatternUnits(line?.dash);
+	const lineCap = line?.cap === 'rnd' ? 'round' : line?.cap === 'sq' ? 'square' : undefined;
 	return {
 		fill: isLinePreset(spec.preset) ? 'none' : fillPaint(resolvedShapeFill(spec, theme), theme),
 		stroke: linePaint(line?.fill, theme),
 		strokeWidthPx,
-		...(dashUnits ? { dash: capCompensatedDashArray(dashUnits, strokeWidthPx) } : {}),
+		...(line?.join ? { lineJoin: line.join.kind } : {}),
+		...(lineCap ? { lineCap } : {}),
+		...(dashUnits
+			? {
+					dash: capCompensatedDashArray(
+						dashUnits,
+						strokeWidthPx,
+						lineCap === 'round' ? 'rnd' : undefined,
+					),
+				}
+			: {}),
 	};
 }
 
@@ -261,7 +287,8 @@ function appendShapeContent(
 			fill: geometry.fillNone || path.fill === 'none' ? 'none' : look.fill,
 			stroke: path.stroke === false ? 'none' : look.stroke,
 			'stroke-width': look.strokeWidthPx,
-			'stroke-linejoin': 'miter',
+			...(look.lineJoin ? { 'stroke-linejoin': look.lineJoin } : {}),
+			...(look.lineCap ? { 'stroke-linecap': look.lineCap } : {}),
 			...(look.dash ? { 'stroke-dasharray': look.dash } : {}),
 		});
 	}

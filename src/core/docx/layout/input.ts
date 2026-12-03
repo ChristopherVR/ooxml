@@ -104,8 +104,15 @@ export interface LayoutObject {
 		label: string;
 		shape?: true;
 		textColor?: string;
+		/** A WordprocessingML shape group; supported closed paths can use Word's page coordinates. */
+		groupShape?: true;
 		rotation?: number | undefined;
 		ink?: true;
+		/** Paint for an unrotated rectangle or level line that can use Word's page coordinates. */
+		pageShape?: { kind: 'line' | 'rect' } & Pick<
+			import('../shape-svg').ShapeAppearance,
+			'fill' | 'stroke' | 'strokeWidthPx' | 'lineCap' | 'lineJoin'
+		>;
 		equation?: true;
 	};
 	/** A shape's text box content, drawn over its shape by the views that have no `textBoxLayout`. */

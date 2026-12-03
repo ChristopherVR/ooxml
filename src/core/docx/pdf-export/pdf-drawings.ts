@@ -28,6 +28,7 @@ import { blockPictures } from './pdf-objects';
 import type { DecodedPicture, DocxPdfPicture, DocxPdfPictures } from './pdf-pictures';
 import type { DocxPdfReportBuilder } from './pdf-report';
 import type { DocxPdfText } from './pdf-text';
+import { paintPageGroup, paintPageShape } from './pdf-page-shape';
 import {
 	DocxPdfOutlineText,
 	paintTextGlow,
@@ -247,7 +248,7 @@ export class DocxPdfDrawings {
 	}
 
 	/** Draws a chart or shape (and its text box) into its box at (x, y). */
-	draw(page: PdfVectorPage, object: DocxPdfPicture, x: number, y: number): void {
+	draw(page: PdfVectorPage, object: DocxPdfPicture, x: number, y: number, pageFloat = false): void {
 		const chart = object.chart;
 		if (!chart) return;
 		const kind = chart.equation ? 'equation' : chart.shape ? 'shape' : 'chart';
@@ -256,7 +257,15 @@ export class DocxPdfDrawings {
 			this.report.omitted(kind, `${chart.label} has no drawing to export (only its frame).`);
 		else if (!prepared || typeof prepared === 'string')
 			this.report.omitted(kind, prepared ?? 'The drawing was not prepared for the export.');
-		else this.#paintSvg(page, prepared, object, x, y, !!chart.shape);
+		else if (pageFloat && chart.pageShape)
+			paintPageShape(page, this.text.pageHeightPx, object, chart.pageShape, x, y);
+		else {
+			const paintedGroup =
+				pageFloat &&
+				chart.groupShape &&
+				paintPageGroup(page, this.text.pageHeightPx, prepared.svg, x, y);
+			if (!paintedGroup) this.#paintSvg(page, prepared, object, x, y, !!chart.shape);
+		}
 		// Print Layout draws warped and gradient WordArt in place of the laid-out lines.
 		const box = object.textBox;
 		const wordArt = this.#wordArt;
@@ -340,8 +349,13 @@ export class DocxPdfDrawings {
 		}
 		page.concat([1, 0, 0, 1, x, y]);
 		page.concat(viewBoxMatrix(svg, size('width', object.widthPx), size('height', object.heightPx)));
-		for (const code of drawSvgSubtree(page, svg, images, this.text.fonts))
-			this.report.note(PDF_SVG_NOTES[code]);
+		const draw = () => {
+			for (const code of drawSvgSubtree(page, svg, images, this.text.fonts))
+				this.report.note(PDF_SVG_NOTES[code]);
+		};
+		// Word writes DrawingML shape colours to three significant digits in DeviceRGB.
+		if (shape) page.withRgbPrecision(3, draw);
+		else draw();
 		page.restore();
 	}
 

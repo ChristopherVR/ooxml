@@ -427,8 +427,8 @@ describe('exportDocxPdf graphics', () => {
 		const { model } = await docx(`<w:p>${connector}<w:r><w:t>Below</w:t></w:r></w:p>`);
 		const { bytes, report } = await exportDocxPdf(model, { measurer });
 		const pdf = inspect(bytes);
-		// 3600000 EMU is 377.952756 px; red, 2 px wide, and level (no rise across its length).
-		expect(pdf.content).toMatch(/1 0 0 RG\n2 w[^\n]*\n0 0 m\n377\.952756 0 l\nS/);
+		// The 3600000 EMU extent truncates to 283.45 pt on Word's twip grid.
+		expect(pdf.content).toMatch(/1 0 0 RG\n1\.5 w[^\n]*\n72 691\.7 m\n355\.45 691\.7 l\nS/);
 		expect(report.omitted).toEqual([]);
 	});
 

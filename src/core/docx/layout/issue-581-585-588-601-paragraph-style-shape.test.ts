@@ -8,7 +8,8 @@ import {
 	type Paragraph,
 } from '../index';
 import { parseShapeElement } from '../shape-parse';
-import { shapeAppearance } from '../shape-svg';
+import { shapeAppearance, shapeSvg } from '../shape-svg';
+import { shapeElement } from '../write-group-shape';
 import { parseXml } from '../xml';
 import { parseThemeFormatScheme } from '../../drawingml/format-scheme';
 import { adaptDocumentModel, createFakeMeasurer, layoutSections } from './index';
@@ -212,6 +213,36 @@ describe('paragraph, style, border, vanish, TOC, and shape fixes (#581-#585, #58
 			...(fmtScheme ? { formatScheme: fmtScheme } : {}),
 		});
 		expect(look.fill.toUpperCase()).toBe('#FFFFFF');
+	});
+
+	it('draws the outline from lnRef with direct properties taking precedence', () => {
+		const wsp = parseXml(
+			`<wps:wsp xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+				<wps:spPr><a:prstGeom prst="line"/><a:ln><a:solidFill><a:srgbClr val="E7E6E6"/></a:solidFill></a:ln></wps:spPr>
+				<wps:style><a:lnRef idx="1"><a:schemeClr val="accent1"/></a:lnRef></wps:style>
+			</wps:wsp>`,
+		);
+		const spec = parseShapeElement(wsp.documentElement)!;
+		const formatScheme = parseThemeFormatScheme(
+			parseXml(
+				`<a:fmtScheme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+					<a:lnStyleLst><a:ln w="9525" cap="rnd"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:round/></a:ln></a:lnStyleLst>
+				</a:fmtScheme>`,
+			).documentElement,
+		)!;
+		const theme = {
+			colors: { accent1: '#4A7EBD' },
+			colorMapping: {},
+			fonts: { major: { latin: 'Calibri' }, minor: { latin: 'Calibri' } },
+			formatScheme,
+		};
+		const svg = shapeSvg(spec, 100, 0, theme)!;
+		expect(svg).toContain('stroke="#E7E6E6"');
+		expect(svg).toContain('stroke-width="1"');
+		expect(svg).toContain('stroke-linecap="round"');
+		expect(svg).toContain('stroke-linejoin="round"');
+		const rewritten = parseShapeElement(shapeElement(wsp, { widthPx: 100, heightPx: 0 }, spec))!;
+		expect(shapeAppearance(rewritten, theme)).toEqual(shapeAppearance(spec, theme));
 	});
 
 	it('#588: joins paragraphs with hidden paragraph mark (w:pPr/w:rPr/w:vanish) and drops empty ones', () => {

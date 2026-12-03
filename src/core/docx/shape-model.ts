@@ -34,8 +34,10 @@ export interface ShapeSpec {
 	fill?: DrawingFill;
 	/** The one-based style matrix fill reference (`wps:style/a:fillRef`), resolved at paint time. */
 	fillRef?: { index: number; color?: DrawingColor };
-	/** `spPr/a:ln`. Undefined takes the shape style's outline (a darker accent). */
+	/** Explicit outline overrides from `spPr/a:ln`. */
 	line?: DrawingLine;
+	/** The one-based style matrix outline reference (`wps:style/a:lnRef`). */
+	lineRef?: { index: number; color?: DrawingColor };
 	/** `spPr/a:effectLst` (outer shadows and other DrawingML effects). */
 	effects?: DrawingEffectList;
 	/** The one-based style matrix effect reference, resolved at paint time. */

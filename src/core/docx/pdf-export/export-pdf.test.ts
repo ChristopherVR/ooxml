@@ -64,6 +64,52 @@ async function issueDocument(name: string) {
 }
 
 describe('exportDocxPdf', () => {
+	it('writes a floating rectangle’s fill and stroke at Word’s page coordinates', async () => {
+		const { model } = await docx(`<w:p><w:r><w:drawing><wp:anchor relativeHeight="1">
+			<wp:positionH relativeFrom="page"><wp:posOffset>1440180</wp:posOffset></wp:positionH>
+			<wp:positionV relativeFrom="page"><wp:posOffset>1080135</wp:posOffset></wp:positionV>
+			<wp:extent cx="3600000" cy="2520000"/><wp:wrapNone/><wp:docPr id="1" name="Box"/>
+			<a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">
+				<wps:wsp xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">
+					<wps:spPr><a:prstGeom prst="rect"/><a:solidFill><a:srgbClr val="4472C4"/></a:solidFill>
+					<a:ln w="12700"><a:solidFill><a:srgbClr val="2F528F"/></a:solidFill></a:ln></wps:spPr>
+					<wps:txbx><w:txbxContent>${paragraph('Text in the rectangle')}</w:txbxContent></wps:txbx>
+					<wps:bodyPr/>
+				</wps:wsp>
+			</a:graphicData></a:graphic>
+		</wp:anchor></w:drawing></w:r></w:p>`);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const { content, text } = inspect(bytes);
+		expect(content).toContain('0.267 0.447 0.769 rg\n113.4 508.55 283.45 198.4 re\nf*');
+		expect(content).toContain(
+			'0.184 0.322 0.561 RG\n1 w 0 J 0 j [] 0 d\n113.4 508.55 283.45 198.4 re\nS',
+		);
+		expect(text).toContain('Text in the rectangle');
+	});
+
+	it.each([
+		[899794, 179999, '70.8 721.2 m\n84.95 721.2 l'],
+		[899795, 180000, '70.85 721.15 m\n85 721.15 l'],
+	])(
+		'writes the page position and extent of a floating line on Word’s twip grid',
+		async (off, cx, path) => {
+			const { model } = await docx(`<w:p><w:r><w:drawing><wp:anchor relativeHeight="1">
+			<wp:positionH relativeFrom="page"><wp:posOffset>${off}</wp:posOffset></wp:positionH>
+			<wp:positionV relativeFrom="page"><wp:posOffset>${off}</wp:posOffset></wp:positionV>
+			<wp:extent cx="${cx}" cy="0"/><wp:wrapNone/><wp:docPr id="1" name="Line"/>
+			<a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">
+				<wps:wsp xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">
+					<wps:spPr><a:prstGeom prst="line"/><a:ln w="6350"><a:solidFill><a:srgbClr val="E7E6E6"/></a:solidFill></a:ln></wps:spPr>
+				</wps:wsp>
+			</a:graphicData></a:graphic>
+		</wp:anchor></w:drawing></w:r></w:p>`);
+			const { bytes } = await exportDocxPdf(model, { measurer });
+			const { raw, content } = inspect(bytes);
+			expect(raw).toContain('/Group << /Type /Group /S /Transparency /CS /DeviceRGB >>');
+			expect(content).toContain(`0.906 0.902 0.902 RG\n0.5 w 0 J 0 j [] 0 d\n${path}\nS`);
+		},
+	);
+
 	it('clears inherited colour for directly automatic text and list marks across save (#489)', async () => {
 		const { model } = await issueDocument('auto-color-over-style');
 		for (const document of [model, (await loadDocx(await saveDocx(model))).model]) {
