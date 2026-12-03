@@ -57,7 +57,7 @@ export function resolveThemeFontReference(
 	const role = ref.startsWith('major') ? 'major' : 'minor';
 	const faces = theme?.fonts[role];
 	if (slot === 'eastAsia') return faces?.eastAsia;
-	if (slot === 'cs') {
+	if (slot === 'cs' && (ref === 'major' || ref === 'minor')) {
 		const script = theme?.fontScripts?.cs;
 		return script
 			? (faces?.scripts?.[script] ?? themeLatinFont(theme, role))

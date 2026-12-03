@@ -83,7 +83,9 @@ describe('run font slots', () => {
 			const body =
 				run('ا', 'w:cstheme="minorBidi"') +
 				run('ب', 'w:cstheme="minorBidi" w:cs="Tahoma"') +
-				run('ج', 'w:cs="Tahoma"');
+				run('ج', 'w:cs="Tahoma"') +
+				run('د', 'w:cstheme="minorHAnsi"') +
+				run('ه', 'w:cstheme="minorEastAsia"');
 			zip.file(
 				'word/document.xml',
 				`<w:document xmlns:w="${WORD_NS}"><w:body><w:p>${body}</w:p><w:sectPr/></w:body></w:document>`,
@@ -94,17 +96,19 @@ describe('run font slots', () => {
 			);
 			zip.file(
 				'word/settings.xml',
-				`<w:settings xmlns:w="${WORD_NS}"><w:themeFontLang w:bidi="${language}"/></w:settings>`,
+				`<w:settings xmlns:w="${WORD_NS}"><w:themeFontLang w:bidi="${language}" w:eastAsia="ja-JP"/></w:settings>`,
 			);
 			zip.file(
 				'word/theme/theme1.xml',
-				'<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:themeElements><a:fontScheme><a:minorFont><a:latin typeface="Calibri"/><a:cs typeface="Tahoma"/><a:font script="Arab" typeface="Arial"/><a:font script="Hebr" typeface="Times New Roman"/></a:minorFont></a:fontScheme></a:themeElements></a:theme>',
+				'<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:themeElements><a:fontScheme><a:minorFont><a:latin typeface="Calibri"/><a:cs typeface="Tahoma"/><a:font script="Arab" typeface="Arial"/><a:font script="Hebr" typeface="Times New Roman"/><a:font script="Jpan" typeface="Verdana"/></a:minorFont></a:fontScheme></a:themeElements></a:theme>',
 			);
 			const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
 			const { pages } = layoutDocumentModel(model, createFakeMeasurer());
 			const block = pages[0]?.columns[0]?.blocks[0];
 			const fragments = block?.kind === 'paragraph' ? block.lines[0]?.fragments : [];
 			expect(fragments?.map(({ text, fontFamily }) => [text, fontFamily])).toEqual([
+				['ه', 'Verdana'],
+				['د', 'Calibri'],
 				['ج', 'Tahoma'],
 				['ب', face],
 				['ا', face],
