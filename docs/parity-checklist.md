@@ -582,8 +582,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       extents after scaling. Both outlines in `tdf69648` match at every pixel.
 - [x] **P2** Place unrotated grouped text boxes on the PDF page's device grid. Native probes
       verify first-line baselines across page sizes, and both baselines match in `tdf69648`.
-- [ ] **P2** Match bidirectional line starts and glyph advances inside the grouped shapes in
-      `tdf69648`.
+- [x] **P2** Round glyph advance widths through Word's fractional PDF width grid. The native
+      `/Widths` in `tdf69648` verify the changed Calibri advances.
+- [ ] **P2** Match bidirectional line starts inside the grouped shapes in `tdf69648`.
 - [x] **P2** Align drawing effect bounds with Word's anchor frames. Native facing-page and
       centered picture probes verify the effect offsets.
 - [ ] **P2** Match Word's JPEG handling for CMYK and large images and its picture encoding decisions

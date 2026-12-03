@@ -61,7 +61,7 @@ import {
 } from './pdf-story-graphics';
 import { DocxPdfText } from './pdf-text';
 import { cssRgba } from './pdf-css-color';
-import { wordPdfPt } from './pdf-units';
+import { roundWordPdfAdvance, wordPdfPt } from './pdf-units';
 import { pairKerning } from '../../text/truetype/kerning';
 import type { PdfAProfile } from '../../pdf/write/pdf-archive';
 import type { PdfAttachment } from '../../pdf/write/pdf-attachments';
@@ -363,6 +363,7 @@ export async function exportDocxPdf(
 	const graphics = storyGraphics(stories, mode);
 	const text = new DocxPdfText(
 		new DocxPdfFontSet(fonts, {
+			roundWidths: roundWordPdfAdvance,
 			embedAll: !!(options.pdfA || options.pdfUa),
 			substitute: (family) =>
 				files.match(family, model.fontFallbacks?.get(family.toLowerCase()))?.family,

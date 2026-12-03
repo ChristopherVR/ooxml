@@ -361,7 +361,7 @@ function planLine(
 			runNominal.push(w * sizePx * ROWS_PER_PX);
 			runBase.push(Math.round(w * ppem));
 			runCut.push(tagCut ? tagCut.level + (ci >= chars.length - tagCut.tail ? 1 : 0) : 0);
-			runWidthEm.push(Math.round(w * 1000));
+			runWidthEm.push(font.pdfWidth?.(chars[ci]!) ?? Math.round(w * 1000));
 		}
 		let glyphCount = chars.length;
 		let endLayoutX = fragment.xPx + fragment.widthPx;
@@ -382,7 +382,7 @@ function planLine(
 						: Math.round(spaceNominal),
 				);
 				runCut.push(spaceCut);
-				runWidthEm.push(Math.round(spaceWidth * 1000));
+				runWidthEm.push(font.pdfWidth?.(' ') ?? Math.round(spaceWidth * 1000));
 				glyphCount++;
 				endLayoutX = next.xPx + next.widthPx;
 				index++;

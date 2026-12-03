@@ -387,7 +387,7 @@ export class PdfVectorPage {
 			adjustments || drawSize === size
 				? undefined
 				: sizeCorrections(
-						chars.map((char) => Math.round(font.width(char) * 1000)),
+						chars.map((char) => font.pdfWidth?.(char) ?? Math.round(font.width(char) * 1000)),
 						size,
 						drawSize,
 					);

@@ -23,3 +23,8 @@ export function wordPdfPx(px: number): number {
 export function wordPdfCoordinatePt(pt: number): number {
 	return Number(pt.toFixed(Math.abs(pt) < 100 ? 3 : 2));
 }
+
+/** Word rounds PDF font advances through 1/64 of a PDF width unit. */
+export function roundWordPdfAdvance(advance: number): number {
+	return Math.round(Math.round(advance * 64) / 64);
+}
