@@ -47,6 +47,18 @@ Every request also sends what any browser request sends: the reader's IP address
 user agent and, for some requests, a `Referer`. That is the main privacy cost of each third-party
 destination above, even when no document content is sent.
 
+## Excel proofing providers and host links
+
+Review > Spelling, Thesaurus and Translate make no request by default and are disabled until a
+host passes providers in `customization.proofing` (`SpellingProvider`, `ThesaurusProvider`,
+`TranslationProvider`). Only after the user starts a command does the editor give the provider the
+words of the sheet (Spelling), the looked-up word (Thesaurus) or the cell text (Translate); the
+provider the host chose decides where they go. Leaving `proofing` unset turns all three off. The
+Help tab buttons (`customization.help`) and File > Account (`customization.account`) open a
+host-given `https:` or `mailto:` link, or run a host callback, only when the user clicks; the
+profile picture is an `https:` URL the host chose and is loaded with no referrer. Without those
+options the buttons are hidden and nothing is requested. Nothing new is kept on the device.
+
 ## Excel in-cell images and linked data
 
 Recalculating an `IMAGE` formula can hand its HTTPS source URL, including its path and query, to

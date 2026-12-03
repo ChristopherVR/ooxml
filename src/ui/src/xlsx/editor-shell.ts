@@ -28,6 +28,7 @@ import {
 } from './modules';
 import { createRibbon, type Ribbon } from './ribbon/ribbon';
 import { createCommentsPaneSlot } from './comments-pane-slot';
+import { createAccessibilityPaneSlot } from './accessibility-pane-slot';
 import { createRibbonActions } from './ribbon-actions';
 import { el } from './ribbon/controls';
 import { hideKeyTips } from './ribbon/keytips';
@@ -233,6 +234,7 @@ export function buildShell(core: EditorCore): Shell {
 	const workspace = el(doc, 'div', 'xve-workspace');
 	const selectionPane = createSelectionPane(ctx);
 	const commentsPane = createCommentsPaneSlot(ctx);
+	const accessibilityPane = createAccessibilityPaneSlot(ctx);
 	const smartArt = createSmartArtController(ctx);
 	const canvasRow = el(doc, 'div', 'xve-canvas-row');
 	canvasRow.dataset.officeAddInDock = '';
@@ -243,7 +245,13 @@ export function buildShell(core: EditorCore): Shell {
 	const emptyText = el(doc, 'p');
 	empty.append(emptyText);
 	workspace.append(formulaRow, gridHost, tabsRow, empty);
-	canvasRow.append(workspace, smartArt.element, selectionPane.element, commentsPane.element);
+	canvasRow.append(
+		workspace,
+		smartArt.element,
+		selectionPane.element,
+		commentsPane.element,
+		accessibilityPane.element,
+	);
 	const chartPanes = registerChartPanes(ctx, workspace, smartArt.element);
 	frame.append(
 		titleBar.element,
@@ -282,6 +290,7 @@ export function buildShell(core: EditorCore): Shell {
 			smartArt.element,
 			selectionPane.element,
 			commentsPane.element,
+			accessibilityPane.element,
 			statusBar.element,
 		].filter((region) => region.getClientRects().length);
 	const focusRegion = (region: HTMLElement) => {
@@ -355,6 +364,7 @@ export function buildShell(core: EditorCore): Shell {
 			smartArt.refresh();
 			selectionPane.refresh();
 			commentsPane.refresh();
+			accessibilityPane.refresh();
 			titleBar.setFileName(core.fileName);
 			if (core.dirty.dirty && saveState !== 'dirty' && saveState !== 'saving')
 				chrome.setSaveState('dirty');

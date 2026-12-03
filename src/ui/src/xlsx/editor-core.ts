@@ -509,7 +509,11 @@ export class EditorCore {
 
 	/** True for a command the host hid: `hiddenActions`, or a disabled capability's. */
 	isHidden(id: string): boolean {
-		return this.hiddenActions.includes(id) || this.customization.commands.has(id);
+		return (
+			this.hiddenActions.includes(id) ||
+			this.customization.commands.has(id) ||
+			this.customization.hiddenHelp.has(id)
+		);
 	}
 
 	/** Replaces the customisation; false when it is the same object. */

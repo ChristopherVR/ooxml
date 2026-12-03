@@ -98,6 +98,7 @@ export function createBackstage(host: BackstageHost): Backstage {
 		element.append(content);
 	}
 	const custom = () => host.customization?.() ?? EMPTY_EXCEL_CUSTOMIZATION;
+	const hasAccount = () => !!host.fileProviders?.().length || !!custom().account;
 	const hostPages = createHostBackstagePages<ExcelRegionContext>(element, {
 		context: (region) => host.regionContext!(region),
 		pageClass: 'xve-backstage-content',
@@ -121,6 +122,9 @@ export function createBackstage(host: BackstageHost): Backstage {
 		if (id === 'save') {
 			host.close();
 			host.fileCommand('save');
+		} else if (id === 'close') {
+			host.close();
+			host.fileCommand('close');
 		} else if (id === 'options') showOptions();
 		else if (contents.has(id as ContentPage)) show(id as ContentPage);
 	});
@@ -140,8 +144,8 @@ export function createBackstage(host: BackstageHost): Backstage {
 		const page = (id: ContentPage) => item(id, label.get(id)!);
 		hostPages.setPages(custom().extraPages);
 		const hidden = custom().backstagePages;
-		// Account lists the host's `fileProviders`: without any there is nothing to show.
-		const noAccount = !host.fileProviders?.().length;
+		// Account shows the host's profile and `fileProviders`: without either there is nothing to show.
+		const noAccount = !hasAccount();
 		element.items = hostPages.items(
 			[
 				page('info'),
@@ -152,6 +156,7 @@ export function createBackstage(host: BackstageHost): Backstage {
 				page('print'),
 				page('share'),
 				page('export'),
+				item('close', 'Close'),
 				page('account'),
 				item('options', 'Options', 'footer'),
 			].filter((entry) => !hidden.has(entry.id) && !(noAccount && entry.id === 'account')),
@@ -169,7 +174,7 @@ export function createBackstage(host: BackstageHost): Backstage {
 			const hidden = custom().backstagePages;
 			const page =
 				hidden.has(requested === 'customize' ? 'options' : requested) ||
-				(requested === 'account' && !host.fileProviders?.().length)
+				(requested === 'account' && !hasAccount())
 					? 'info'
 					: requested;
 			if (page === 'options' || page === 'customize') {

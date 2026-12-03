@@ -104,7 +104,8 @@
 	background: var(--chrome);
 }
 .xve-comments-pane,
-.xve-selection-pane {
+.xve-selection-pane,
+.xve-a11y-pane {
 	flex: none;
 	width: 230px;
 	max-width: 40%;
@@ -114,8 +115,49 @@
 	border-left: 1px solid var(--line);
 	background: var(--surface);
 }
-.xve-comments-pane {
+.xve-comments-pane,
+.xve-a11y-pane {
 	width: 300px;
+}
+.xve-a11y-pane header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+.xve-a11y-pane h2 {
+	margin: 0;
+	font-size: 14px;
+}
+.xve-a11y-pane h3 {
+	margin: 12px 0 4px;
+	font-size: 13px;
+}
+.xve-a11y-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.xve-a11y-list li {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 2px;
+	padding-block: 2px;
+}
+.xve-a11y-list li > button:first-child {
+	text-align: start;
+	font: inherit;
+	color: inherit;
+	background: transparent;
+	border: 0;
+	padding: 4px;
+}
+.xve-a11y-list li > button:first-child:hover {
+	background: var(--xl-soft);
+}
+.xve-a11y-list li > button:not(:first-child) {
+	align-self: flex-start;
+	margin-inline-start: 4px;
 }
 .xve-comments-pane header {
 	display: flex;

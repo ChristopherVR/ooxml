@@ -5,6 +5,8 @@ import type { Command } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { icon } from 'ooxml-core/xlsx/ui';
 import { target, viewing } from 'ooxml-core/xlsx/ui';
+import { customizationOf } from '../customization';
+import { followHelpLink } from '../help-links';
 
 export const currentZoom = (ctx: EditorContext): number =>
 	ctx.grid()?.zoom() ?? target(ctx)?.ws.view.zoom ?? 100;
@@ -194,6 +196,12 @@ export function viewCommands(): Command[] {
 				void ctx.dialogs.open('shortcut-help');
 			},
 		},
+		...(['help', 'training', 'feedback'] as const).map((key): Command => ({
+			id: `help.${key}`,
+			label: key === 'help' ? 'Help' : key === 'training' ? 'Training' : 'Feedback',
+			icon: icon(key === 'help' ? 'helpCircle' : key),
+			run: (ctx) => followHelpLink(ctx.host.ownerDocument, customizationOf(ctx).help[key]),
+		})),
 		{
 			id: 'help.feature-status',
 			label: 'About and Feature Status',

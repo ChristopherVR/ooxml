@@ -1,8 +1,18 @@
 // Review tab: Workbook Statistics, comments (new / edit, delete, previous, next, show all) and
 // Protect Sheet / Protect Workbook.
 import { commentsPaneOpen, toggleCommentsPane } from '../comments-pane-slot';
-import { allNotesShown, isNote, showNavigatedNote, toggleAllNotes } from '../grid/note-popups';
-import type { Comment } from 'ooxml-core/xlsx';
+import { toggleAccessibilityPane, accessibilityPaneOpen } from '../accessibility-pane-slot';
+import { customizationOf } from '../customization';
+import {
+	allNotesShown,
+	isNote,
+	notePinned,
+	showNavigatedNote,
+	toggleAllNotes,
+	toggleNotePinned,
+} from '../grid/note-popups';
+import type { CellRange, Comment } from 'ooxml-core/xlsx';
+import { confirmDialog } from '../dialogs/prompts';
 import type { Command } from 'ooxml-core/xlsx/ui';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { toggleWorkbookProtection, unprotectSheet } from '../dialogs/protect-sheet';
@@ -15,6 +25,15 @@ const commentAt = (ctx: EditorContext): Comment | undefined => {
 		(c) => c.address.row === t.active.row && c.address.col === t.active.col,
 	);
 };
+
+const inSelection = (ranges: readonly CellRange[], c: Comment): boolean =>
+	ranges.some(
+		(r) =>
+			c.address.row >= r.start.row &&
+			c.address.row <= r.end.row &&
+			c.address.col >= r.start.col &&
+			c.address.col <= r.end.col,
+	);
 
 const compareAddress = (a: Comment['address'], b: Comment['address']) =>
 	a.row - b.row || a.col - b.col;
@@ -33,6 +52,13 @@ function step(ctx: EditorContext, delta: 1 | -1, notesOnly = false): void {
 	ctx.grid()?.scrollTo(at);
 	if (notesOnly) showNavigatedNote(ctx, t.ws, at);
 }
+
+const noteAtActive = (ctx: EditorContext): Comment | undefined => {
+	const found = commentAt(ctx);
+	return found && isNote(found) ? found : undefined;
+};
+
+const NO_PROVIDER = 'Your host did not configure this proofing service.';
 
 const hasNotes = (ctx: EditorContext) => target(ctx)?.ws.comments.some(isNote) ?? false;
 
@@ -133,6 +159,109 @@ export function reviewCommands(): Command[] {
 			enabled: (ctx) => allNotesShown(ctx) || hasNotes(ctx),
 			checked: allNotesShown,
 			run: toggleAllNotes,
+		}),
+		editing({
+			id: 'review.edit-note',
+			label: 'Edit Note',
+			icon: icon('commentNew'),
+			lock: 'objects',
+			enabled: (ctx) => !!noteAtActive(ctx),
+			unavailable: 'Select a cell with a note.',
+			run: async (ctx) => void (await ctx.dialogs.open('note')),
+		}),
+		editing({
+			id: 'review.delete-note',
+			label: 'Delete Note',
+			icon: icon('commentDelete'),
+			lock: 'objects',
+			enabled: (ctx) => {
+				const t = target(ctx);
+				return !!t && t.ws.comments.some((c) => isNote(c) && inSelection(t.ranges, c));
+			},
+			unavailable: 'Select a cell with a note.',
+			run: (ctx) => {
+				const t = target(ctx);
+				if (!t) return;
+				const doomed = t.ws.comments.filter((c) => isNote(c) && inSelection(t.ranges, c));
+				t.session.batch('Delete note', () => {
+					for (const c of doomed)
+						t.session.setComment(t.sheet, c.address, undefined, ctx.authorName());
+				});
+			},
+		}),
+		viewing({
+			id: 'review.show-hide-note',
+			label: 'Show/Hide Note',
+			icon: icon('commentShow'),
+			enabled: (ctx) => !!noteAtActive(ctx),
+			unavailable: 'Select a cell with a note.',
+			checked: (ctx) => {
+				const t = target(ctx);
+				return !!t && !!noteAtActive(ctx) && notePinned(ctx, t.ws, t.active);
+			},
+			run: (ctx) => {
+				const t = target(ctx);
+				if (t && noteAtActive(ctx)) toggleNotePinned(ctx, t.ws, t.active);
+			},
+		}),
+		editing({
+			id: 'review.convert-to-comments',
+			label: 'Convert to Comments',
+			icon: icon('commentNew'),
+			lock: 'objects',
+			enabled: (ctx) => !!ctx.workbook()?.sheets.some((sheet) => sheet.comments.some(isNote)),
+			unavailable: 'This workbook has no notes to convert.',
+			run: async (ctx) => {
+				const t = target(ctx);
+				if (!t) return;
+				const count = t.workbook.sheets.reduce((n, s) => n + s.comments.filter(isNote).length, 0);
+				const ok = await confirmDialog(ctx, {
+					heading: 'Convert to Comments',
+					message:
+						'Convert all notes in this workbook to comments? Notes become threaded comments.',
+					okLabel: 'Convert',
+				});
+				if (!ok) return;
+				t.session.convertNotesToComments();
+				ctx.toast(ctx.t('{count} notes converted to comments.', { count }), 'info');
+			},
+		}),
+		viewing({
+			id: 'review.accessibility',
+			label: 'Check Accessibility',
+			icon: icon('accessibility'),
+			checked: accessibilityPaneOpen,
+			run: (ctx, opener) =>
+				toggleAccessibilityPane(ctx, opener instanceof HTMLElement ? opener : undefined),
+		}),
+		editing({
+			id: 'review.spelling',
+			label: 'Spelling',
+			icon: icon('spelling'),
+			shortcut: 'F7',
+			lock: 'cells',
+			enabled: (ctx) => !!customizationOf(ctx).proofing.spelling,
+			unavailable: NO_PROVIDER,
+			run: async (ctx) => (await import('../dialogs/spelling')).openSpelling(ctx),
+		}),
+		editing({
+			id: 'review.thesaurus',
+			label: 'Thesaurus',
+			icon: icon('thesaurus'),
+			shortcut: 'Shift+F7',
+			lock: 'cells',
+			enabled: (ctx) => !!customizationOf(ctx).proofing.thesaurus,
+			unavailable: NO_PROVIDER,
+			run: async (ctx) => (await import('../dialogs/proofing-tools')).openThesaurus(ctx),
+		}),
+		editing({
+			id: 'review.translate',
+			label: 'Translate',
+			icon: icon('translate'),
+			lock: 'cells',
+			enabled: (ctx) => !!customizationOf(ctx).proofing.translation?.languages.length,
+			unavailable: NO_PROVIDER,
+			run: async (ctx) => (await import('../dialogs/proofing-tools')).openTranslate(ctx),
 		}),
 		editing({
 			id: 'review.protect-sheet',

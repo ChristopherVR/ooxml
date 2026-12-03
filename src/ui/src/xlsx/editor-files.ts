@@ -311,6 +311,7 @@ const FILE_COMMAND_IDS: Record<FileCommand, string> = {
 	exportCsv: 'file.export-csv',
 	print: 'file.print',
 	share: 'file.share',
+	close: 'file.close',
 };
 
 /** Runs a File command unless a host cancels the `file-command` event to handle it itself. */
@@ -375,6 +376,19 @@ export async function runFileCommand(
 			}
 			case 'share':
 				return options.openShare?.();
+			case 'close':
+				if (
+					core.dirty.dirty &&
+					!(await confirmDiscard(core, 'Discard unsaved changes and close this workbook?'))
+				)
+					return;
+				core.loadGeneration++;
+				core.setWorkbook(undefined);
+				core.fileName = DEFAULT_FILE_NAME;
+				chrome?.fileNameChanged();
+				chrome?.setSaveState('saved');
+				core.requestRender();
+				return;
 			case 'print':
 				if (!core.workbook) return;
 				return printWorkbook(

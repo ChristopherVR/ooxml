@@ -47,6 +47,7 @@ export function shellCommands(handlers: ShellCommandHandlers): Command[] {
 		file('file.open', 'Open', 'open', 'open', 'Ctrl+O'),
 		file('file.save', 'Save', 'save', 'save', 'Ctrl+S'),
 		file('file.print', 'Print', 'print', 'print', 'Ctrl+P'),
+		file('file.close', 'Close', 'close', 'open'),
 		file('file.export', 'Save a copy as XLSX', 'export', 'export'),
 		file('file.export-csv', 'Export as CSV', 'exportCsv', 'export'),
 		{

@@ -20,13 +20,17 @@ import {
 	type EditorContext,
 	type ExcelBackstagePage,
 	type ExcelCapabilityId,
+	type ExcelAccountProfile,
 	type ExcelCustomization,
+	type ExcelHelpLinks,
 	type ExcelMenuCommand,
 	type ExcelMenuContext,
 	type ExcelMenuKind,
 	activeRef,
 	selectionRef,
 } from 'ooxml-core/xlsx/ui';
+import type { ExcelProofingProviders } from 'ooxml-core/xlsx';
+import { helpLinkUsable } from './help-links';
 
 /** A customisation resolved into what each render site asks. */
 export interface ResolvedExcelCustomization {
@@ -43,6 +47,11 @@ export interface ResolvedExcelCustomization {
 	readonly hiddenTabs: ReadonlySet<string>;
 	/** True when `file` is hidden: the File tab and its backstage are gone. */
 	readonly fileHidden: boolean;
+	/** Help tab buttons without a host link. */
+	readonly hiddenHelp: ReadonlySet<string>;
+	readonly proofing: ExcelProofingProviders;
+	readonly account: ExcelAccountProfile | undefined;
+	readonly help: ExcelHelpLinks;
 }
 
 /** Resolves a host customisation (none: everything on, nothing added). */
@@ -56,6 +65,10 @@ export function resolveExcelCustomization(
 	const fileHidden = hiddenTabs.has(FILE_RIBBON_TAB);
 	const commands = set(EXCEL_CAPABILITY_COMMANDS);
 	if (fileHidden) for (const id of EXCEL_BACKSTAGE_COMMANDS) commands.add(id);
+	// A Help button shows only when the host gave its link.
+	const hiddenHelp = new Set<string>();
+	for (const key of ['help', 'training', 'feedback'] as const)
+		if (!helpLinkUsable(customization?.help?.[key])) hiddenHelp.add(`help.${key}`);
 	return {
 		canEdit: isCapabilityEnabled(capabilities, 'edit'),
 		commands,
@@ -64,6 +77,10 @@ export function resolveExcelCustomization(
 		menuCommands: customization?.contextMenu?.extraCommands ?? [],
 		hiddenTabs,
 		fileHidden,
+		hiddenHelp,
+		proofing: customization?.proofing ?? {},
+		account: customization?.account,
+		help: customization?.help ?? {},
 	};
 }
 

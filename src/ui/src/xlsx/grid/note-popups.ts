@@ -4,6 +4,7 @@ import { h } from './dom';
 import type { GridView } from './grid-view';
 
 const showAll = new WeakMap<EditorContext, WeakSet<Worksheet>>();
+const pinned = new WeakMap<EditorContext, WeakMap<Worksheet, Set<string>>>();
 const navigated = new WeakMap<EditorContext, { sheet: Worksheet; at: CellAddress }>();
 const activeSheet = (ctx: EditorContext) => ctx.workbook()?.sheets[ctx.activeSheet()];
 
@@ -22,6 +23,25 @@ export function toggleAllNotes(ctx: EditorContext): void {
 	if (sheets.has(sheet)) sheets.delete(sheet);
 	else sheets.add(sheet);
 	navigated.delete(ctx);
+	ctx.grid()?.invalidate();
+	ctx.requestRender();
+}
+
+const noteKey = (at: CellAddress) => `${at.row}:${at.col}`;
+
+/** Whether the note at `at` was pinned open by Show/Hide Note (a view setting, not saved). */
+export function notePinned(ctx: EditorContext, sheet: Worksheet, at: CellAddress): boolean {
+	return pinned.get(ctx)?.get(sheet)?.has(noteKey(at)) ?? false;
+}
+
+/** Show/Hide Note: pins the note at `at` open, or closes it again. */
+export function toggleNotePinned(ctx: EditorContext, sheet: Worksheet, at: CellAddress): void {
+	let sheets = pinned.get(ctx);
+	if (!sheets) pinned.set(ctx, (sheets = new WeakMap()));
+	let keys = sheets.get(sheet);
+	if (!keys) sheets.set(sheet, (keys = new Set()));
+	const key = noteKey(at);
+	if (!keys.delete(key)) keys.add(key);
 	ctx.grid()?.invalidate();
 	ctx.requestRender();
 }
@@ -59,9 +79,10 @@ export function installNotePopups(view: GridView): () => void {
 		const g = view.geometry;
 		const selected = navigated.get(ctx);
 		const all = allNotesShown(ctx);
-		if (!all && selected?.sheet !== sheet && !popups.size) return;
+		const pins = sheet ? pinned.get(ctx)?.get(sheet) : undefined;
+		if (!all && selected?.sheet !== sheet && !pins?.size && !popups.size) return;
 		const showing = new Set<string>();
-		if (sheet && (all || selected?.sheet === sheet)) {
+		if (sheet && (all || selected?.sheet === sheet || pins?.size)) {
 			const { rows, cols, frozenRows, frozenCols } = view.visible;
 			const visibleRows = new Set([...rows, ...frozenRows]);
 			const visibleCols = new Set([...cols, ...frozenCols]);
@@ -71,7 +92,9 @@ export function installNotePopups(view: GridView): () => void {
 					!isNote(note) ||
 					!visibleRows.has(at.row) ||
 					!visibleCols.has(at.col) ||
-					(!all && (at.row !== selected?.at.row || at.col !== selected.at.col))
+					(!all &&
+						!pins?.has(noteKey(at)) &&
+						(selected?.sheet !== sheet || at.row !== selected.at.row || at.col !== selected.at.col))
 				)
 					continue;
 				const box = g.rangeBox({ start: at, end: at });

@@ -36,3 +36,30 @@ it('wraps note navigation, skips threads, and keeps Show All Notes per sheet', a
 	await ctx.commands.run(show);
 	expect(checked()).toBe(false);
 });
+
+it('edits, deletes, pins and converts notes without touching threads', async () => {
+	const workbook = createWorkbook({ sheets: ['Sheet1'] });
+	const ctx = createTestContext(workbook, { grid: {} });
+	ctx.commands.registerAll(reviewCommands());
+	const session = ctx.session()!;
+	const run = (id: string) => ctx.commands.run(id);
+	const on = (id: string) => ctx.commands.isEnabled(id);
+	expect(on('review.edit-note')).toBe(false);
+	expect(on('review.convert-to-comments')).toBe(false);
+	session.setComment(0, { row: 0, col: 0 }, 'A note', 'Ana');
+	session.setComment(0, { row: 1, col: 0 }, 'A thread', 'Ben', true);
+	expect(on('review.edit-note')).toBe(true);
+	expect(on('review.show-hide-note')).toBe(true);
+	expect(on('review.convert-to-comments')).toBe(true);
+	await run('review.show-hide-note');
+	expect(ctx.commands.get('review.show-hide-note')?.checked?.(ctx)).toBe(true);
+	await run('review.show-hide-note');
+	expect(ctx.commands.get('review.show-hide-note')?.checked?.(ctx)).toBe(false);
+	ctx.select('A2');
+	expect(on('review.edit-note')).toBe(false);
+	expect(on('review.delete-note')).toBe(false);
+	ctx.select('A1:A2');
+	await run('review.delete-note');
+	expect(workbook.sheets[0]!.comments.map((c) => c.text)).toEqual(['A thread']);
+	expect(on('review.convert-to-comments')).toBe(false);
+});

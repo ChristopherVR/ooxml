@@ -15,6 +15,7 @@ import { fontCommands } from 'ooxml-core/xlsx/ui';
 import { formulaCommands } from 'ooxml-core/xlsx/ui';
 import { registerSheetIcons } from './register-icons';
 import { arrangeCommands } from './arrange';
+import { windowCommands } from './window';
 import { drawingFormatCommands } from './drawing-format';
 import { insertShapeCommands } from './insert-shapes';
 import { drawCommands } from './draw';
@@ -70,6 +71,7 @@ export function allCommands(): Command[] {
 		...whatIfCommands(),
 		...reviewCommands(),
 		...viewCommands(),
+		...windowCommands(),
 		...contextualCommands(),
 		chartSeriesCommand(),
 		chartAreaCommand(),

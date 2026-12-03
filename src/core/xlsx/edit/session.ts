@@ -2,6 +2,7 @@ import type { CellRange } from '../address';
 import { prepareConditionalFormatFormulas } from '../formula/prepare-filterxml';
 import type { ConditionalFormat, Workbook } from '../model';
 import * as annotations from './annotations';
+import { convertNotesToComments } from './note-conversion';
 import * as borders from './borders';
 import * as cellShift from './cell-shift';
 import * as values from './cell-values';
@@ -316,6 +317,7 @@ export function createEditSession(
 			annotations.setComment(ctx, s, at, text, author, threaded),
 		setCommentReply: (s, at, index, text) => annotations.setCommentReply(ctx, s, at, index, text),
 		setCommentResolved: (s, at, resolved) => annotations.setCommentResolved(ctx, s, at, resolved),
+		convertNotesToComments: (sheet) => convertNotesToComments(ctx, sheet),
 		setHyperlink: (s, range, link) => annotations.setHyperlink(ctx, s, range, link),
 		addConditionalFormat: (s, cf) => {
 			annotations.addConditionalFormat(ctx, s, cf);

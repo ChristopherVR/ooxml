@@ -10,7 +10,21 @@ export function reviewTab(): RibbonTab {
 			{
 				id: 'proofing',
 				label: 'Proofing',
-				controls: [{ kind: 'button', command: 'review.statistics', size: 'large' }],
+				controls: [
+					{ kind: 'button', command: 'review.spelling', size: 'large' },
+					{ kind: 'button', command: 'review.thesaurus', size: 'large' },
+					{ kind: 'button', command: 'review.statistics', size: 'large' },
+				],
+			},
+			{
+				id: 'accessibility',
+				label: 'Accessibility',
+				controls: [{ kind: 'toggle', command: 'review.accessibility', size: 'large' }],
+			},
+			{
+				id: 'language',
+				label: 'Language',
+				controls: [{ kind: 'button', command: 'review.translate', size: 'large' }],
 			},
 			{
 				id: 'comments',
@@ -39,9 +53,15 @@ export function reviewTab(): RibbonTab {
 						size: 'large',
 						items: [
 							{ command: 'insert.note' },
+							{ command: 'review.edit-note' },
+							{ command: 'review.delete-note' },
+							{ separator: true },
 							{ command: 'review.previous-note' },
 							{ command: 'review.next-note' },
+							{ command: 'review.show-hide-note' },
 							{ command: 'review.show-all-notes' },
+							{ separator: true },
+							{ command: 'review.convert-to-comments' },
 						],
 					},
 				],
@@ -100,6 +120,8 @@ export function viewTab(): RibbonTab {
 				id: 'window',
 				label: 'Window',
 				controls: [
+					{ kind: 'button', command: 'view.new-window', size: 'large' },
+					{ kind: 'button', command: 'view.arrange-all', size: 'large' },
 					{ kind: 'button', command: 'view.split', size: 'large' },
 					{
 						kind: 'menu',
@@ -113,7 +135,21 @@ export function viewTab(): RibbonTab {
 							{ command: 'view.unfreeze' },
 						],
 					},
+					{
+						kind: 'stack',
+						controls: [
+							{ kind: 'button', command: 'view.hide-window', showLabel: true },
+							{ kind: 'button', command: 'view.unhide-window', showLabel: true },
+							{ kind: 'button', command: 'view.side-by-side', showLabel: true },
+						],
+					},
+					{ kind: 'button', command: 'view.switch-windows', size: 'large' },
 				],
+			},
+			{
+				id: 'macros',
+				label: 'Macros',
+				controls: [{ kind: 'button', command: 'view.macros', size: 'large' }],
 			},
 		],
 	};
@@ -128,6 +164,9 @@ export function helpTab(): RibbonTab {
 				id: 'help',
 				label: 'Help',
 				controls: [
+					{ kind: 'button', command: 'help.help', size: 'large' },
+					{ kind: 'button', command: 'help.training', size: 'large' },
+					{ kind: 'button', command: 'help.feedback', size: 'large' },
 					{ kind: 'button', command: 'help.shortcuts', size: 'large' },
 					{ kind: 'button', command: 'help.feature-status', size: 'large' },
 				],

@@ -276,6 +276,7 @@ describe('File backstage', () => {
 			'print',
 			'share',
 			'export',
+			'close',
 			'options',
 		]);
 		expect(backstage.isOpen).toBe(true);

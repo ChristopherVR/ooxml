@@ -14,6 +14,7 @@ import type {
 	HostRegionContextBase,
 	HostRegionRenderer,
 } from '../../embedding/index';
+import type { ExcelProofingProviders } from '../proofing/providers';
 
 /** The capabilities Excel honours. */
 export type ExcelCapabilityId = Extract<
@@ -137,10 +138,42 @@ export type ExcelRegionRenderer = HostRegionRenderer<HTMLElement, ExcelRegionCon
 export type ExcelBackstagePage = HostBackstagePage<ExcelRegionRenderer>;
 export type ExcelMenuCommand = HostMenuCommand<ExcelMenuContext>;
 
+/** The signed-in person File > Account shows; the host owns sign-in (nothing is fetched). */
+export interface ExcelAccountProfile {
+	name: string;
+	email?: string;
+	organization?: string;
+	/** An `https:` picture URL the host chose; shown as given. */
+	avatarUrl?: string;
+	/** Where the host manages the account (opened in a new tab when set). */
+	manageUrl?: string;
+	/** Host sign-out; the button shows only when this is set. */
+	signOut?: () => void;
+}
+
+/** A Help tab entry: an `https:` or `mailto:` URL, or a host callback. */
+export type ExcelHelpLink = string | (() => void);
+
+/** The Help tab's host links: each button shows only when the host gives its link. */
+export interface ExcelHelpLinks {
+	help?: ExcelHelpLink;
+	training?: ExcelHelpLink;
+	feedback?: ExcelHelpLink;
+}
+
+/** What only Excel's host contract adds: proofing providers, the account profile, Help links. */
+export interface ExcelHostServices {
+	/** Bring-your-own Spelling, Thesaurus and Translate (disabled when absent). */
+	proofing?: ExcelProofingProviders;
+	account?: ExcelAccountProfile;
+	help?: ExcelHelpLinks;
+}
+
 /** The whole `customization` object of `<xlsx-editor>`. Every field is optional. */
 export type ExcelCustomization = EditorCustomization<
 	ExcelCapabilityId,
 	ExcelRegionRenderer,
 	ExcelMenuContext,
 	ExcelRibbonTabId
->;
+> &
+	ExcelHostServices;

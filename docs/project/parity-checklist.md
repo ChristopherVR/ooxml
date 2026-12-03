@@ -770,8 +770,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P1** Page Layout > Arrange: grouping pictures, mixed drawings and nested groups, and
       rotation, flip and Selection Pane visibility for drawings other than shapes and pictures.
 - [ ] **P1** Data: Get Data and its sources, Queries & Connections, Refresh All, Edit Links.
-- [ ] **P2** Review: Spelling, Thesaurus, Translate, Check Accessibility, Notes; View: Window group
-      and Macros; Help: Help, Training, Feedback; Backstage: Account, Close.
+- [x] **P2** Review > Notes (New, Edit, Delete, Previous, Next, Show/Hide, Show All, Convert to
+      Comments), Review > Check Accessibility (inspection pane with go-to and fixes), host-provided
+      Spelling (F7), Thesaurus and Translate (disabled with a reason without a provider), File >
+      Close with the unsaved-changes prompt, File > Account with a host profile, and Help >
+      Help, Training and Feedback as host links (`e2e/xlsx/review-notes-accessibility.spec.ts`,
+      six bindings; Convert to Comments reopened by Excel 16 with threaded comments).
+- [ ] **P2** View > Window (New Window, Arrange All, Hide, Unhide, View Side by Side, Switch
+      Windows: present but disabled, the editor has one window per workbook) and View > Macros
+      (only reports whether the workbook has macros; no listing or running). Accessibility rules
+      are not compared with Excel's, Show/Hide Note is not saved, and the Convert to Comments
+      output was not compared with Excel's own command (not reachable through COM).
 
 ## Word
 

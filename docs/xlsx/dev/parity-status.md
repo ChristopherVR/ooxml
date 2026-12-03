@@ -163,8 +163,22 @@ Excel options, interactions or visual details in that area are implemented.
     solid fill and outline, drop shadow, alt text, and size. Its WordArt controls edit supported
     WordArt text boxes. Both tabs reuse Arrange. Artistic effects and background removal authoring,
     additional Office styles and effects, ordinary shape text effects, grouping pictures or mixed
-    drawings, nested groups, and rotation of other drawing types remain open. Draw, Chart Format,
-    Review spelling and accessibility checks, and the Review Notes menu remain open.
+    drawings, nested groups, and rotation of other drawing types remain open. Draw and Chart Format
+    are registered tabs. Review has the full Notes menu (New, Edit, Delete, Previous, Next,
+    Show/Hide, Show All, Convert to Comments; Show/Hide is a view setting that is not saved), a
+    Check Accessibility pane (`audit/accessibility-check.ts`: missing alt text, tables without a
+    header row, merged cells, default sheet names, text contrast under 4.5:1, unclear link text,
+    hidden sheets and reading order, with go-to and some fixes; the rule set approximates Excel's and
+    was not compared with it), and Spelling (F7), Thesaurus and Translate that run only through
+    host-supplied providers (`customization.proofing`, `proofing/providers.ts`) and are disabled
+    with a reason without one. Convert to Comments was saved and reopened by Excel 16 (COM:
+    `CommentsThreaded.Count` 2, `Comments.Count` 0); Excel's own command is not reachable through
+    COM, so its output was not compared. File > Close prompts before discarding changes, File >
+    Account shows a host profile (`customization.account`) and the Help tab shows Help, Training
+    and Feedback only when the host gives links (`customization.help`). View > Window (New Window,
+    Arrange All, Hide, Unhide, View Side by Side, Switch Windows) is present but disabled, because
+    the editor shows one window per workbook, and View > Macros only says whether the workbook has
+    macros; macros are not listed or run.
 
 The Excel 16.0 fixture `excel-equation-native.xlsx` was saved using the documented
 `CommandBars.ExecuteMso("EquationInsertNew")` automation call. Its drawing uses a one-cell

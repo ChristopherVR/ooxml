@@ -23,3 +23,12 @@ export {
 	type TraceOutcome,
 } from './trace';
 export { describeWatch, watchExists, watchValueText, type WatchRow } from './watch';
+export {
+	checkAccessibility,
+	type AccessibilityCheckOptions,
+	type AccessibilityIssue,
+	type AccessibilityLocation,
+	type AccessibilityReport,
+	type AccessibilityRule,
+	type AccessibilitySeverity,
+} from './accessibility-check';

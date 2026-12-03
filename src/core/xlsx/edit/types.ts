@@ -249,6 +249,8 @@ export interface EditSession {
 	/** Edits the zero-based reply, preserving its author and timestamp. */
 	setCommentReply(sheet: number, at: CellAddress, replyIndex: number, text: string): void;
 	setCommentResolved(sheet: number, at: CellAddress, resolved: boolean): void;
+	/** Turns the legacy notes of the workbook (or of `sheet`) into threaded comments; returns the count. */
+	convertNotesToComments(sheet?: number): number;
 	setHyperlink(sheet: number, range: CellRange, link: Omit<Hyperlink, 'range'> | undefined): void;
 	addConditionalFormat(sheet: number, format: ConditionalFormat): void;
 	clearConditionalFormats(sheet: number, range?: CellRange): void;
