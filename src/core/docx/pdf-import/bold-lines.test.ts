@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pageLines } from './lines';
 import { buildParagraphs } from './paragraphs';
-import { AREA, importedParagraphs, PITCH, span } from './test-helpers';
+import { AREA, importedParagraphs, PITCH, span } from './test-support/helpers';
 
 describe('bold lines in a paragraph', () => {
 	it('keeps a bold line that runs to the right edge in its paragraph', () => {

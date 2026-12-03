@@ -1,33 +1,7 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { buildPdf, stream } from '../../pdf/test-support/build';
 import { convertPdf, importPdf } from './index';
-
-const text = (x: number, y: number, words: string, size = 11, font = 'F1') =>
-	`BT /${font} ${size} Tf ${x} ${y} Td (${words}) Tj ET `;
-
-/** Builds a multi-page A4 PDF (595.3 x 841.9 pt) with Helvetica regular (/F1) and bold (/F2). */
-function a4Pdf(pageStreams: string[]): Uint8Array {
-	// Object 1: Catalog, 2: Pages, 3: F1, 4: F2, then for each page: Page obj + Content stream obj.
-	const pageIds: number[] = [];
-	const objects: (string | Uint8Array)[] = [
-		'<< /Type /Catalog /Pages 2 0 R >>',
-		'', // placeholder for Pages
-		'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-		'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
-	];
-	for (const content of pageStreams) {
-		const pageId = objects.length + 1;
-		const contentId = pageId + 1;
-		pageIds.push(pageId);
-		objects.push(
-			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.3 841.9] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`,
-		);
-		objects.push(stream('', content));
-	}
-	objects[1] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
-	return buildPdf(objects);
-}
+import { a4Pdf, documentXml, pdfText as text } from './test-support/helpers';
 
 describe('PDF import regressions (#608, #609, #611)', () => {
 	it('adds w:pageBreakBefore when a page ends early and continues at the top of the next (#608)', async () => {
@@ -174,10 +148,6 @@ describe('PDF import: pages that Word started on purpose', () => {
 		Array.from({ length: count }, (_, i) =>
 			text(70.8, from - i * 14.5, `${label} ${i + 1} of the body text on this page.`),
 		).join('');
-	const documentXml = async (pdf: Uint8Array) =>
-		(await JSZip.loadAsync((await convertPdf(pdf)).docx))
-			.file('word/document.xml')!
-			.async('string');
 	const BLANK =
 		'<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="0"/></w:pPr></w:p>';
 
@@ -216,10 +186,6 @@ describe('PDF import: pages that Word started on purpose', () => {
 });
 
 describe('PDF import: running feet', () => {
-	const documentXml = async (pdf: Uint8Array) =>
-		(await JSZip.loadAsync((await convertPdf(pdf)).docx))
-			.file('word/document.xml')!
-			.async('string');
 	const bodyLines = (count: number) =>
 		Array.from({ length: count }, (_, i) =>
 			text(70.8, 760 - i * 14.5, `Line ${i + 1} of the body text on this page.`),

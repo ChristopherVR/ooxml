@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pageLines } from './lines';
 import { buildParagraphs } from './paragraphs';
-import { AREA, importedParagraphs, PITCH, span } from './test-helpers';
+import { AREA, importedParagraphs, PITCH, span } from './test-support/helpers';
 
 describe('hanging paragraphs', () => {
 	it('keeps a paragraph whose next lines start under the text after its label', () => {

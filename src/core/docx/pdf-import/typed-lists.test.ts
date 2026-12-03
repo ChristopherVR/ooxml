@@ -3,7 +3,7 @@ import type { PdfTextSpan } from '../../pdf/index';
 import { pageLines } from './lines';
 import { assignLists } from './lists';
 import { buildParagraphs } from './paragraphs';
-import { AREA, importedParagraphs, PITCH, span } from './test-helpers';
+import { AREA, importedParagraphs, PITCH, span } from './test-support/helpers';
 
 /** Items typed "<label> text" with a plain space, their second line back under the label. */
 function items(labels: string[], between?: string) {
@@ -55,6 +55,18 @@ describe('typed list labels', () => {
 		expect(blocks.map((block) => !!block.list)).toEqual([true, false, true]);
 		expect(definitions[0]!.levels[0]).toMatchObject({ format: 'decimal', text: '%1°' });
 		expect(blocks[0]!.list!.numId).toBe(blocks[2]!.list!.numId);
+	});
+
+	it('reads "1º" labels (the masculine ordinal indicator) like "1°"', () => {
+		const { blocks, definitions } = items(['1º', '2º']);
+		expect(blocks.every((block) => block.list)).toBe(true);
+		expect(definitions[0]!.levels[0]).toMatchObject({ format: 'decimal', text: '%1º' });
+		expect(textOf(blocks[0]!).startsWith('first line')).toBe(true);
+	});
+
+	it('leaves "123º" and "aº" as text', () => {
+		expect(items(['123º', '124º']).blocks.some((block) => block.list)).toBe(false);
+		expect(items(['aº', 'bº']).blocks.some((block) => block.list)).toBe(false);
 	});
 
 	it('makes typed numbers, dashes and "1°" of a Word PDF lists (typed-labels-wrapping.pdf)', async () => {

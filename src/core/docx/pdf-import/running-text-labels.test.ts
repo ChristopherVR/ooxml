@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { pageLines } from './lines';
 import { markerOf } from './list-markers';
 import { buildParagraphs } from './paragraphs';
-import { AREA, importedParagraphs, PITCH, span } from './test-helpers';
+import { AREA, importedParagraphs, PITCH, span } from './test-support/helpers';
 
 describe('labels in running text', () => {
 	it('keeps a line that starts with a number of the running text in its paragraph', () => {
