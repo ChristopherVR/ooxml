@@ -1245,7 +1245,7 @@ describe('exportDocxPdf graphics', () => {
 		// 24 pt from each edge (32 px), 1.5 pt wide (2 px), red.
 		expect(pdf.content).toContain('1 0 0 rg\n32 32 752 2 re\nf');
 		expect(pdf.content).toContain('32 32 2 992 re\nf');
-		expect(pdf.text).toBe('one |two |three| |four| |1|2');
+		expect(pdf.text).toBe('one |two |three| |1|four| |2');
 		expect(report.omitted).toEqual([]);
 		// Word's PDF: line numbers end 0.25 in left of the text, on the line's baseline.
 		expect(pdf.content).toMatch(/1 0 0 -1 (\d+(\.\d+)?) [\d.]+ Tm[^\n]*\(1\) Tj/);

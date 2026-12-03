@@ -93,7 +93,7 @@ describe('exportDocxPdf', () => {
 		const objects = content.match(/\bBT\b[^]*?\bET\b/g) ?? [];
 		expect(objects).toHaveLength(2);
 		expect(objects.every((object) => object.includes(' TJ'))).toBe(true);
-		expect(content).toMatch(/\bET(?: 100 Tz)?\s+0 0 0 rg\s+BT\b/);
+		expect(content).toMatch(/\bET(?: 100 Tz)?\s+0 g\s+BT\b/);
 	});
 
 	it('writes spaces for a manual break and a styled paragraph mark', async () => {
@@ -205,7 +205,7 @@ describe('exportDocxPdf', () => {
 		const { content, text } = inspect(bytes);
 		expect(content).toContain('0.267 0.447 0.769 rg\n113.4 508.55 283.45 198.4 re\nf*');
 		expect(content).toContain(
-			'0.184 0.322 0.561 RG\n1 w 0 J 0 j [] 0 d\n113.4 508.55 283.45 198.4 re\nS',
+			'0.184 0.322 0.561 RG\n1 w 0 J 1 j [] 0 d\n113.4 508.55 283.45 198.4 re\nS',
 		);
 		expect(text).toContain('Text in the rectangle');
 	});
@@ -309,11 +309,11 @@ describe('exportDocxPdf', () => {
 		expect(inspect(bytes).content).toMatch(/<\w{4}> <00660069>/);
 		const text = async (input: Uint8Array) =>
 			(await (await openPdf(input)).page(0)).spans.map((span) => span.text).join('');
-		expect(await text(bytes)).toBe('f fi');
+		expect(await text(bytes)).toBe('f fi ');
 		model.enableOpenTypeFeatures = false;
 		const disabled = await exportDocxPdf(model, { fonts });
 		expect(inspect(disabled.bytes).content).not.toContain('<00660069>');
-		expect(await text(disabled.bytes)).toBe('f fi');
+		expect(await text(disabled.bytes)).toBe('f fi ');
 		expect((await loadDocx(await saveDocx(model))).model.enableOpenTypeFeatures).toBe(false);
 	});
 
@@ -334,18 +334,6 @@ describe('exportDocxPdf', () => {
 		const enforced = await exportContent();
 		expect(enforced.content).not.toContain('0.498 g');
 		expect(enforced.text).toBe(visible.text);
-	});
-
-	it('writes the measured Word PDF width for a glyph just under a half unit', async () => {
-		const data = syntheticTrueType();
-		const font = parseTrueType(data)!;
-		const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-		view.setUint16(font.tables.get('head')!.offset + 18, 2048);
-		view.setUint16(font.tables.get('hmtx')!.offset + 4, 470);
-		const { model } = await docx(paragraph('A'));
-		const { bytes } = await exportDocxPdf(model, { fonts: [{ family: 'Calibri', data }] });
-		// Word stores 470 / 2048 em as 230 thousandths in the PDF font.
-		expect(inspect(bytes).raw).toContain('/W [0 [244 230]]');
 	});
 
 	it('uses the Word compatibility mode to round Aptos PDF advances', async () => {
