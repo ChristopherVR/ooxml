@@ -171,6 +171,20 @@ describe('PDF export of a grouped text box (#565)', () => {
 		expect(rect.y1 - rect.y0).toBeCloseTo(95.2, 6);
 	});
 
+	it('positions a standalone text box’s line on the page device grid', async () => {
+		const { model } = await loadDocx(makeDocxBytes(false));
+		const image = must(at(expectParagraph(at(model.blocks, 0)).runs, 0).image, 'text box');
+		must(image.textBoxContent, 'text box content').insetLeftEmu = 12700;
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		const first = must(
+			page.spans.find((span) => span.text.includes('Big')),
+			'text box line',
+		);
+		// Word places an inset-adjusted line at 73 pt on the nearest page column.
+		expect(first.x).toBeCloseTo(72.984, 6);
+	});
+
 	it('updates the caption sequence in the box independently of the body', async () => {
 		const caption = (label: string, switches: string) =>
 			`<w:p><w:r><w:t xml:space="preserve">${label} </w:t></w:r><w:fldSimple w:instr="SEQ Figure ${switches}"><w:r><w:t>77</w:t></w:r></w:fldSimple></w:p>`;

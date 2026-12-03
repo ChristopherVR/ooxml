@@ -9,6 +9,7 @@
  * `pdf-text-effects.ts`.
  */
 import type { LayoutBlockBox } from '../layout/index';
+import { wrapsText } from '../layout/wrap';
 import {
 	wordArtGlowGeometry,
 	wordArtReflectionGeometry,
@@ -294,8 +295,14 @@ export class DocxPdfDrawings {
 				object.widthPx,
 				object.heightPx,
 			);
-		else if (object.textBoxLayout) this.#paintTextBox(page, object, x, y);
-		else if (object.textBox)
+		else if (object.textBoxLayout) {
+			const pageAligned =
+				!wrapsText(object) &&
+				!!prepared &&
+				typeof prepared !== 'string' &&
+				prepared.rectangles?.length === 1;
+			this.#paintTextBox(page, object, x, y, pageAligned);
+		} else if (object.textBox)
 			this.report.omitted('textBox', 'A text box the page engine did not lay out was left out.');
 		if (object.groupTextBoxes?.length) {
 			const groupRot = chart.rotation;

@@ -10,6 +10,7 @@ import { decodeGifFirstFrame } from '../../drawingml/gif-decode';
 import { inspectRasterImageStructure } from '../../drawingml/raster-image';
 import { opaquePngStream } from '../../drawingml/png-stream';
 import type { LayoutObject } from '../layout/index';
+import type { LayoutFloatBox } from '../layout/result';
 import { drawBlurredSilhouette } from '../../pdf/write/pdf-blur-mask';
 import { WASHOUT_LUMINANCE } from '../picture-watermark';
 import { parsePath } from '../../pdf/write/pdf-path';
@@ -44,7 +45,7 @@ export type DocxPdfPictureDecoder = (
 	contentType: string,
 ) => Promise<DecodedPicture | undefined> | DecodedPicture | undefined;
 
-/** A picture to draw: what the layout's inline objects and floats have in common. */
+/** A picture to draw, with the text wrapping mode when it is an anchored float. */
 export type DocxPdfPicture = Pick<
 	LayoutObject,
 	| 'partName'
@@ -58,7 +59,8 @@ export type DocxPdfPicture = Pick<
 	| 'textBoxLayout'
 	| 'groupTextBoxes'
 	| 'rule'
->;
+> &
+	Pick<LayoutFloatBox, 'wrap'>;
 
 /** Portion of the resource still visible after cropping along each axis. */
 function visibleFraction(picture: DocxPdfPicture) {
