@@ -24,6 +24,8 @@ export interface ChartSvgOptions {
 	measureLegendText?: MeasureChartText;
 	/** Natural font ascent/descent in CSS pixels, when the host has vertical metrics. */
 	measureFont?: (font: string) => { ascent: number; descent: number } | undefined;
+	/** Vertical metrics of the actual print face when it differs from the chart layout font. */
+	measurePrintFont?: ChartSvgOptions['measureFont'];
 }
 
 function cssFont(attrs: TextAttributes, options: ChartSvgOptions): string {

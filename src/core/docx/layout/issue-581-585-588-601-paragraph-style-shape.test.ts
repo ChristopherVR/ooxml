@@ -286,6 +286,34 @@ describe('paragraph, style, border, vanish, TOC, and shape fixes (#581-#585, #58
 		expect((blocks[1] as LayoutParagraph).id).toBe('p4');
 	});
 
+	it.each([false, true])(
+		'keeps a hidden paragraph border when the next paragraph is shaded (%s)',
+		(shaded) => {
+			const model = minimalModel([
+				{
+					type: 'paragraph',
+					id: 'hidden',
+					sourceParagraphPropertiesXml:
+						'<w:pPr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:rPr><w:vanish/></w:rPr></w:pPr>',
+					borders: { top: { style: 'single', sizeEighthPoints: eighthPoints(6), spacePoints: 1 } },
+					runs: [{ text: 'Hidden', vanish: true }],
+				},
+				{
+					type: 'paragraph',
+					id: 'visible',
+					...(shaded ? { shadingFill: '#FFDDDD' } : {}),
+					runs: [{ text: 'Visible' }],
+				},
+			]);
+			const result = layoutSections(adaptDocumentModel(model), measurer);
+			const blocks = result.pages[0]?.columns[0]?.blocks;
+			expect(blocks?.map(({ blockId }) => blockId)).toEqual(['visible']);
+			const block = blocks?.[0];
+			const frame = block?.kind === 'paragraph' ? block.frame : undefined;
+			expect(frame?.borders?.top?.widthPx).toBe(shaded ? 1 : undefined);
+		},
+	);
+
 	it('#601: drops built-in Hyperlink character style inside TOC field w:hyperlink results', () => {
 		const model = minimalModel(
 			[

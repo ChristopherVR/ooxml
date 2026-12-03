@@ -13,6 +13,7 @@ import {
 	DEFAULT_MAX_DIGIT_WIDTH,
 } from '../layout/units';
 import type { Font, Workbook, Worksheet } from '../model';
+import { hasImplicitDefaultRowHeight } from '../read/worksheet';
 import { styleAt } from '../styles';
 import { CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-print';
 
@@ -89,13 +90,15 @@ function calcGridMetrics(
 			? Math.floor(suppliedAdvance * (font.size ?? 11) * 20 + 1e-7) / 15
 			: digit;
 	const column = (width: number) => Math.max(0, Math.round(width * digit * 15) / 15);
+	const authoredColumn = (width: number) =>
+		Math.max(0, Math.round(width * explicitDigit * 15) / 15);
 	const base = sheet.format?.baseColWidth;
 	const displayPadding = (COLUMN_PADDING_PX * displayScale) / digit;
 	// With no authored base, the default width already includes the reference screen's padding.
 	const implicitWidth = 8.5 + (COLUMN_PADDING_PX * (displayScale - 1)) / digit;
 	const defaultColumn =
 		sheet.defaultColWidth && sheet.defaultColWidth > 0
-			? column(sheet.defaultColWidth)
+			? authoredColumn(sheet.defaultColWidth)
 			: base && base > 0
 				? column(base + displayPadding)
 				: name === 'arial'
@@ -109,14 +112,15 @@ function calcGridMetrics(
 			? Math.round(points * 20) / 15
 			: Math.max(1, Math.floor((points * 96) / 72 + 1e-7));
 	};
-	const defaultRow = row(sheet.defaultRowHeight);
+	// Without sheetFormatPr, Calc uses its standard default of 256 twips.
+	const defaultRow = hasImplicitDefaultRowHeight(sheet) ? 256 / 15 : row(sheet.defaultRowHeight);
 	// Calc truncates each row and column to whole hundredths of a millimeter when printing.
 	const deviceUnits = (value: number): number =>
 		Math.floor(value / CALC_PRINT_UNIT + 1e-9) * CALC_PRINT_UNIT;
 	const metrics = createPrintGridMetrics(sheet, {
 		defaultColumn,
 		defaultRow: sheet.format?.zeroHeight ? 0 : defaultRow,
-		column: (width) => Math.max(0, Math.round(width * explicitDigit * 15) / 15),
+		column: authoredColumn,
 		row,
 	});
 	return {
@@ -234,13 +238,7 @@ export function pdfGridMetrics(
 				exactRows.add(row);
 			}
 		}
-		if (
-			calcProfile &&
-			!calcAuthored &&
-			savedHeight >= sheet.defaultRowHeight &&
-			!info?.customHeight &&
-			!info?.hidden
-		) {
+		if (calcProfile && !calcAuthored && !info?.customHeight && !info?.hidden) {
 			let height = sheet.defaultRowHeight;
 			for (const [col, cell] of cells) {
 				const text = printTextAt?.(row, col) ?? cell.value;

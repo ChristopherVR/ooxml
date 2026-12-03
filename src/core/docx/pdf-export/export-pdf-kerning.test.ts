@@ -45,15 +45,16 @@ function expectedX(kern: boolean): number[] {
 }
 
 describe('exportDocxPdf with w:kern', () => {
-	it('kerns each glyph pair, with the space too, at the nominal widths', async () => {
+	it('kerns glyph pairs and adjoining spaces on the Word PDF device grid', async () => {
 		const { lines } = await exportKerned(true);
 		const line = lines[0]!;
 		const want = expectedX(true);
 		expect(line.x).toHaveLength(want.length);
-		const origin = line.x[0]!;
-		const errors = line.x.map((x, index) => x - origin - (want[index]! - want[0]!));
-		// Pair kerning at the nominal widths, within the 1/1000 em rounding of the offsets.
-		expect(Math.max(...errors.map(Math.abs))).toBeLessThan(0.05);
+		// Origins measured from Word 16's PDF for this Liberation Serif line.
+		expect(line.x.slice(0, 12).map((x) => Number(x.toFixed(3)))).toEqual([
+			72.024, 78.626, 85.228, 92.183, 101.424, 108.379, 118.337, 124.332, 132.369, 138.363, 146.4,
+			155.884,
+		]);
 		// The space pairs (Y and space, space and T) pull the later words left of the unkerned places.
 		const plain = expectedX(false);
 		expect(want.at(-1)! - want[0]!).toBeLessThan(plain.at(-1)! - plain[0]! - 1);

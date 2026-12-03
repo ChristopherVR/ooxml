@@ -50,7 +50,7 @@ export function drawBorder(
 	const width = border.widthPx;
 	if (border.style === 'dashed' || border.style === 'dotted') {
 		const dash = border.style === 'dotted' ? [width, width] : [width * 3, width * 2];
-		page.strokeColor(rgba.r, rgba.g, rgba.b);
+		page.withRgbPrecision(3, () => page.strokeColor(rgba.r, rgba.g, rgba.b));
 		page.lineStyle(width, 0, 0, dash);
 		const middle = width / 2;
 		const n = (value: number) => Number(value.toFixed(3));
@@ -61,7 +61,7 @@ export function drawBorder(
 		);
 		return;
 	}
-	page.fillColor(rgba.r, rgba.g, rgba.b);
+	page.withRgbPrecision(3, () => page.fillColor(rgba.r, rgba.g, rgba.b));
 	const bands =
 		border.style === 'double' && width >= 3
 			? [

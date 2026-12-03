@@ -4,6 +4,7 @@
 import { drawingPathData } from '../../drawingml/path-data';
 import { resolveDrawingOuterShadow, svgDropShadowElement } from '../../drawingml/drawing-shadow';
 import { renderWordArtSvg } from '../../drawingml/word-art-svg';
+import { calcDrawingFontSize } from '../../drawingml/print-font-size';
 import type {
 	DrawingTextBody,
 	DrawingTextParagraph,
@@ -200,8 +201,9 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 		const anchorAttr = line.align === 'ctr' ? 'middle' : line.align === 'r' ? 'end' : 'start';
 		const ascent = ctx.textAscent?.(line.family, line.bold, line.italic);
 		const baseline = y + line.before + line.fontPx * (ascent ?? 0.96);
+		const size = ctx.calcPrint ? calcDrawingFontSize(line.fontPx) : round(line.fontPx);
 		y += line.before + line.height + line.after;
-		return `<text x="${round(x)}" y="${round(baseline)}" font-family="${escapeXml(line.family)}" font-size="${round(line.fontPx)}" fill="${escapeXml(line.color)}" text-anchor="${anchorAttr}"${line.spacingPx ? ` letter-spacing="${round(line.spacingPx)}"` : ''}${line.kerning ? ` font-kerning="${line.kerning}"` : ''}${line.bold ? ' font-weight="bold"' : ''}${line.italic ? ' font-style="italic"' : ''}>${escapeXml(line.text)}</text>`;
+		return `<text x="${round(x)}" y="${round(baseline)}" font-family="${escapeXml(line.family)}" font-size="${size}" fill="${escapeXml(line.color)}" text-anchor="${anchorAttr}"${line.spacingPx ? ` letter-spacing="${round(line.spacingPx)}"` : ''}${line.kerning ? ` font-kerning="${line.kerning}"` : ''}${line.bold ? ' font-weight="bold"' : ''}${line.italic ? ' font-style="italic"' : ''}>${escapeXml(line.text)}</text>`;
 	});
 	return clip ? `<g clip-path="url(#${escapeXml(clip)})">${spans.join('')}</g>` : spans.join('');
 }

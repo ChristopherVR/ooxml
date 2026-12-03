@@ -219,6 +219,11 @@ function joinHiddenMarkParagraphs(
 		}
 		if (markHidden) {
 			if (!hasVisible) {
+				// Word retains the hidden mark's borders on the following shaded paragraph.
+				const next = layoutBlocks[i + 1];
+				if (layout.borders && next?.kind === 'paragraph' && next.shading) {
+					next.borders = { ...next.borders, ...layout.borders };
+				}
 				dropped.add(layout);
 			} else {
 				head = { ...layout, runs: [...layout.runs] };
@@ -608,6 +613,7 @@ export function adaptDocumentModel(
 					: undefined);
 		const adapted: LayoutRun = {
 			sourceLength: reviewSourceLength(run),
+			...(run.revisionSessionId ? { revisionSessionId: run.revisionSessionId } : {}),
 			// Hidden text (`w:vanish`) takes no space when printed, as in Word by default.
 			text:
 				image || formatting.vanish
@@ -990,7 +996,7 @@ export function adaptDocumentModel(
 		...endnoteParagraphs(visibleModel, noteLabel, adaptParagraph),
 	];
 	const hiddenDropped = joinHiddenMarkParagraphs(model.blocks, blocks);
-	groupParagraphBorders(blocks, betweenBorders);
+	groupParagraphBorders(blocks, betweenBorders, hiddenDropped);
 	const folded = foldDropCaps(model.blocks, blocks);
 	if (folded.size) reportOnce(DROP_CAP_NOTE);
 	for (const block of hiddenDropped) folded.add(block);

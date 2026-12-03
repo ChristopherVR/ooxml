@@ -27,6 +27,8 @@ export interface TrueTypeFont {
 	readonly typoMetrics: { ascent: number; descent: number; lineGap: number } | undefined;
 	readonly bbox: readonly [number, number, number, number];
 	readonly italicAngle: number;
+	readonly underline: { offset: number; thickness: number } | undefined;
+	readonly strikeout: { offset: number; thickness: number } | undefined;
 	/** Cap height in font units, when the `OS/2` table has it. */
 	readonly capHeight: number | undefined;
 	/** `OS/2` `usWeightClass` (400 regular, 700 bold), when the font has an `OS/2` table. */
@@ -205,6 +207,14 @@ export function parseTrueType(data: Uint8Array): TrueTypeFont | undefined {
 			i16(view, head.offset + 42),
 		],
 		italicAngle: post ? i16(view, post.offset + 4) + u16(view, post.offset + 6) / 65536 : 0,
+		underline:
+			post && post.length >= 12
+				? { offset: i16(view, post.offset + 8), thickness: i16(view, post.offset + 10) }
+				: undefined,
+		strikeout:
+			os2 && os2.length >= 30
+				? { offset: i16(view, os2.offset + 28), thickness: i16(view, os2.offset + 26) }
+				: undefined,
 		capHeight: os2 && os2.length >= 90 ? i16(view, os2.offset + 88) || undefined : undefined,
 		weightClass: os2 && os2.length >= 6 ? u16(view, os2.offset + 4) : undefined,
 		embeddingFlags: os2 ? u16(view, os2.offset + 8) : 0,

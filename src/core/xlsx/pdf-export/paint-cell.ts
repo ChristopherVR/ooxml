@@ -11,6 +11,7 @@ import { formatGeneral } from '../numfmt/general';
 import { isEastAsianLetter } from '../../text/east-asian';
 import { CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-print';
 import { paintCalcSparkline } from './paint-sparkline';
+import { paintTextDecoration } from './paint-text-decoration';
 import type { calcPrintFills } from './calc-print-fills';
 
 export function fillRect(page: PdfVectorPage, box: PixelBox, color: string): void {
@@ -330,11 +331,10 @@ export function paintCellText(
 		calcProfile && fonts.has(font.family)
 			? fonts.pick(font.family, font.bold, font.italic, '')
 			: undefined;
-	const face =
-		(calcMultiline && view.wrap) || view.vAlign === 'center' ? printFont?.font : undefined;
+	const face = calcMultiline || view.vAlign === 'center' ? printFont?.font : undefined;
 	const editMetric = (height: number) => Math.round(height / CALC_PRINT_UNIT) * CALC_PRINT_UNIT;
 	const lineHeight =
-		face && calcMultiline && view.wrap
+		face && calcMultiline
 			? editMetric((style.size * face.ascent) / face.unitsPerEm) +
 				editMetric((-style.size * face.descent) / face.unitsPerEm)
 			: style.size *
@@ -353,18 +353,23 @@ export function paintCellText(
 	if (
 		printFont &&
 		view.vAlign === 'bottom' &&
-		!rich &&
 		!view.rotation &&
-		(lines.length === 1 ? h >= style.size * 1.18 : calcMultiline && view.wrap)
+		(lines.length === 1 ? h >= style.size * 1.18 : calcMultiline)
 	) {
 		const eastAsian = [...source].find(isEastAsianLetter);
 		const baselineFont =
 			(eastAsian && fonts.pick(font.family, font.bold, font.italic, eastAsian)) || printFont;
-		const metrics = baselineFont.font;
-		const descentEm =
-			CALC_REFERENCE_DESCENT.get(baselineFont.family.toLowerCase()) ??
-			-metrics.descent / metrics.unitsPerEm;
-		const descent = deviceSize(descentEm * style.size);
+		const descentFor = (face: typeof baselineFont, size: number) => {
+			const descentEm =
+				CALC_REFERENCE_DESCENT.get(face.family.toLowerCase()) ??
+				-face.font.descent / face.font.unitsPerEm;
+			return deviceSize(descentEm * size);
+		};
+		let descent = descentFor(baselineFont, style.size);
+		for (const { font } of rich ?? []) {
+			const face = fonts.has(font.family) && fonts.pick(font.family, font.bold, font.italic, '');
+			if (face) descent = Math.max(descent, descentFor(face, printSize(font.sizePx)));
+		}
 		firstBaseline = y + h - CALC_CELL_PADDING - descent - (lines.length - 1) * lineHeight;
 	}
 	const ink = parseColor(font.color);
@@ -455,14 +460,16 @@ export function paintCellText(
 				page.fillColor(color?.r ?? 0, color?.g ?? 0, color?.b ?? 0);
 			}
 			layout.paint(page, printCoordinate(pen), printCoordinate(baseline));
-			for (const offset of [
-				...(font.underline ? [font.sizePx * 0.1] : []),
-				...(font.underline === 'double' ? [font.sizePx * 0.22] : []),
-				...(font.strike ? [-font.sizePx * 0.3] : []),
-			]) {
-				page.rect(pen, baseline + offset, layout.width, font.sizePx * 0.06);
-				page.op('f');
-			}
+			if (font.underline || font.strike)
+				paintTextDecoration(
+					page,
+					font,
+					fonts,
+					pen,
+					baseline,
+					layout.width,
+					calcProfile ? { size: printSize(font.sizePx), scale: deviceScale } : undefined,
+				);
 			pen += layout.width;
 		}
 	}

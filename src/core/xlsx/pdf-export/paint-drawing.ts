@@ -6,6 +6,7 @@ import {
 	collectSvgImages,
 	drawSvgLayers,
 	parseSvgMarkup,
+	pdfCssFontMetrics,
 	pdfCssTextWidth,
 	pdfDataPictureResource,
 	staticPdfText,
@@ -173,6 +174,7 @@ export async function prepareDrawings(
 								defaultFontFamily: workbookFontFamily(workbook.theme?.minorFont),
 								measureText: pdfCssTextWidth(fonts),
 								measureLegendText: pdfCssTextWidth(fonts, printFont),
+								measurePrintFont: pdfCssFontMetrics(fonts, printFont),
 							}
 						: {}),
 				});

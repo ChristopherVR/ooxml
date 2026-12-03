@@ -35,6 +35,11 @@ export function wordPdfPx(px: number): number {
 	return (wordPdfPt((px * 72) / 96) * 96) / 72;
 }
 
+/** The five significant digits Word writes for a text run's horizontal origin in points. */
+export function wordPdfTextOriginPx(px: number): number {
+	return Number((px * 0.75).toPrecision(5)) / 0.75;
+}
+
 /** Word rounds font advances through 1/64 of a PDF width unit or device row. */
 export function roundWordPdfAdvance(advance: number): number {
 	return Math.round(Math.round(advance * 64) / 64);

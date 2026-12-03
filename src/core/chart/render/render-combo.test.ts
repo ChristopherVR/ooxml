@@ -3,6 +3,7 @@ import { parseChartSpace } from '../parse-space';
 import { chartSummaryFromSpace } from './summary-from-space';
 import { chartSpaceKind, chartThemePalette, renderChartSpaceSvg } from './render-space';
 import { chartSummaryView } from './chart-view';
+import { renderChartSvg } from './chart-svg';
 
 const C = 'xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"';
 
@@ -85,6 +86,25 @@ describe('combination charts', () => {
 		const marginX = Number(/<text x="([\d.]+)" [^>]*>Margin<\/text>/u.exec(svg)?.[1]);
 		expect(marginX - revenueX).toBeCloseTo(77.78, 1);
 		expect(svg).toMatch(/width="30.24" height="7.97" fill="#4472C4"/u);
+	});
+
+	it('positions an automatic Calc title using the print font ascent and advances', () => {
+		const summary = chartSummaryFromSpace(parseChartSpace(comboXml()).chartSpace);
+		const view = chartSummaryView(summary, chartThemePalette(undefined));
+		const svg = renderChartSvg(
+			{ ...view, title: 'Revenue and margin', appearance: { title: { fontSize: 14 } } },
+			480,
+			300,
+			{
+				calcPrint: true,
+				measureFont: () => ({ ascent: 11, descent: 3 }),
+				measurePrintFont: () => ({ ascent: 17.5, descent: 4 }),
+				measureLegendText: (label, font) => (font.includes('19px') ? label.length * 8 : 0),
+			},
+		);
+		const title = /<text x="240" y="([^"]+)" ([^>]+)>Revenue and margin<\/text>/u.exec(svg);
+		expect(Number(title?.[1])).toBeCloseTo(34.2, 2);
+		expect(title?.[2]).toContain('textLength="144"');
 	});
 
 	it('does not layer groups over a horizontal bar first group', () => {

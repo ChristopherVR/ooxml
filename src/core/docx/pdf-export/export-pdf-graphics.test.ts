@@ -142,6 +142,18 @@ const omittedKinds = (report: { omitted: { kind: string }[] }) => report.omitted
 afterEach(() => vi.unstubAllGlobals());
 
 describe('exportDocxPdf graphics', () => {
+	it('uses Word’s RGB precision for text, paragraph shading and borders', async () => {
+		const { model } = await docx(`<w:p><w:pPr>
+			<w:pBdr><w:top w:val="single" w:sz="8" w:color="023A3E"/></w:pBdr>
+			<w:shd w:val="clear" w:fill="084BE8"/></w:pPr>
+			<w:r><w:rPr><w:color w:val="011D1F"/></w:rPr><w:t>Colour</w:t></w:r>
+		</w:p>`);
+		const { content } = inspect((await exportDocxPdf(model, { measurer })).bytes);
+		expect(content).toContain('0.00392 0.114 0.122 rg');
+		expect(content).toContain('0.0314 0.294 0.91 rg');
+		expect(content).toContain('0.00784 0.227 0.243 rg');
+	});
+
 	it('rounds the origin and extent of a VML text frame as Word does', async () => {
 		const style =
 			'position:absolute;margin-left:94.03pt;margin-top:116.13pt;width:456.53pt;height:204.83pt;' +
@@ -154,9 +166,10 @@ describe('exportDocxPdf graphics', () => {
 		expect(inspect(bytes).content).toContain('94.05 471 456.55 204.85 re');
 	});
 
-	it('places the ends of a body underline on the Word PDF column grid', async () => {
+	it('joins adjacent body underlines and places their ends on the Word PDF column grid', async () => {
+		const font = '<w:rPr><w:sz w:val="22"/><w:u w:val="single"/></w:rPr>';
 		const { model } = await docx(`<w:p><w:pPr><w:ind w:left="675"/></w:pPr>
-			<w:r><w:rPr><w:sz w:val="22"/><w:u w:val="single"/></w:rPr><w:t>foo</w:t></w:r></w:p>`);
+			<w:r>${font}<w:t>f</w:t></w:r><w:r>${font}<w:t>oo</w:t></w:r></w:p>`);
 		const { bytes } = await exportDocxPdf(model, { measurer });
 		expect(inspect(bytes).content).toMatch(/^140\.992 [\d.]+ 26\.4 [\d.]+ re\nf$/m);
 	});

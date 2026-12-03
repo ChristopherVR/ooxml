@@ -6,7 +6,7 @@ import { createFakeMeasurer } from '../layout/index';
 import { exportDocxPdf } from './export-pdf';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
-const SHADE = '0.85098 0.882353 0.952941 rg';
+const SHADE = '0.851 0.882 0.953 rg';
 
 const cell = (inner: string, props = '') =>
 	`<w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/>${props}</w:tcPr>${inner}</w:tc>`;

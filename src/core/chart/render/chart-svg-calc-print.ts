@@ -5,6 +5,9 @@ import { extentOf } from '../extent';
 import { generateMinorAxisTicks } from '../axis-ticks';
 import { niceScale, type AxisScale } from './chart-scale';
 import { chartPointsToPixels } from './chart-appearance';
+import { calcDrawingFontSize } from '../../drawingml/print-font-size';
+
+export { calcDrawingFontSize as calcChartFontSize };
 
 export const CALC_CHART_MARGIN = 0.02;
 const CSS_PX_PER_HUNDREDTH_MM = 96 / 2540;
@@ -18,13 +21,6 @@ export function calcColumnChart(model: ChartViewModel, options?: ChartSvgOptions
 		!model.horizontal &&
 		!model.extraGroups?.length
 	);
-}
-
-/** Calc stores chart font heights in hundredths of a millimeter. */
-export function calcChartFontSize(pixels: number): number {
-	const height = Math.round(pixels / CSS_PX_PER_HUNDREDTH_MM) * CSS_PX_PER_HUNDREDTH_MM;
-	const millipoints = (72 / 96) * 1000;
-	return Math.round(height * millipoints) / millipoints;
 }
 
 /** The Calc axis drawing model stores tick anchor coordinates in whole hundredths of a millimeter. */
@@ -93,7 +89,7 @@ export function calcChartPlaceholderSvg(
 	// The reference device lays out the text at 13 pixels and prints the 10-point glyphs.
 	const printAttrs = {
 		...attrs,
-		size: calcChartFontSize(chartPointsToPixels(10)),
+		size: calcDrawingFontSize(chartPointsToPixels(10)),
 		proportionalPdfAdvances: true,
 	};
 	const firstBaseline = height / 2 - 3;

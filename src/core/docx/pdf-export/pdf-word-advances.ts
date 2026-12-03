@@ -13,7 +13,7 @@ import type { PdfFontSet } from '../../pdf/write/pdf-embedded-font';
 import type { PdfTextSpacing } from '../../pdf/write/pdf-vector';
 import { encodeWinAnsi } from '../../pdf/write/pdf-fonts';
 import { isSymbolEncodedFont } from '../../text/index';
-import { roundWordPdfAdvance, wordPdfPx } from './pdf-units';
+import { roundWordPdfAdvance, wordPdfPx, wordPdfTextOriginPx } from './pdf-units';
 
 /** 1/600 inch device rows per CSS pixel. */
 const ROWS_PER_PX = 600 / 96;
@@ -89,11 +89,13 @@ export function wordPdfTjOffsets(
 	advanceRows: readonly number[],
 	widthsEm: readonly number[],
 	drawSizePx: number,
+	resetAt?: ReadonlySet<number>,
 ): { offsets: number[]; penDeltaPx: number } {
 	const offsets: number[] = [];
 	let accRows = 0;
 	let penDeltaPx = 0;
 	for (let i = 0; i < advanceRows.length; i++) {
+		if (resetAt?.has(i)) accRows = 0;
 		const widthPx = (widthsEm[i]! / 1000) * drawSizePx;
 		accRows += widthPx * ROWS_PER_PX - advanceRows[i]!;
 		let tj = 0;
@@ -142,6 +144,19 @@ interface PendingWord {
 	glyphCount: number;
 	topPx: number;
 	allowUniformSpacing: boolean;
+	resetPen?: true;
+}
+
+function changesPaint(previous: LayoutFragment, next: LayoutFragment): boolean {
+	return (
+		previous.runIndex !== next.runIndex &&
+		(previous.color !== next.color ||
+			previous.background !== next.background ||
+			previous.underline !== next.underline ||
+			previous.strike !== next.strike ||
+			previous.kerningThresholdPt !== next.kerningThresholdPt ||
+			previous.revisionSessionId !== next.revisionSessionId)
+	);
 }
 
 const fragmentKey = (xPx: number) => Math.round(xPx * 1000);
@@ -157,7 +172,7 @@ function resolveEligibleFont(
 	fragment: LayoutFragment,
 	text: string,
 	fonts: PdfFontSet,
-): { font: PdfCidFont; sizePx: number } | undefined {
+): { font: PdfCidFont; sizePx: number; kern?: number[] } | undefined {
 	if (
 		fragment.contentControlTag ||
 		fragment.object ||
@@ -175,21 +190,21 @@ function resolveEligibleFont(
 	if (!fonts.prefers(family) && ascii !== undefined) return undefined;
 	const font = fonts.pick(family, bold, italic, text);
 	if (!font) return undefined;
-	if (kerningMode(fragment.kerningThresholdPt, fragment.fontSizePt) === 'normal' && font.kern) {
-		const chars = [...text];
-		for (let i = 0; i < chars.length - 1; i++)
-			if (font.kern(chars[i]!, chars[i + 1]!)) return undefined;
-	}
 	const sizePt = fragment.fontSizePt ?? DEFAULT_FONT_SIZE_PT;
 	const sizePx = (sizePt * 96) / 72;
-	const length = [...text].length;
+	const chars = [...text];
+	const length = chars.length;
+	const kern =
+		kerningMode(fragment.kerningThresholdPt, fragment.fontSizePt) === 'normal' && font.kern
+			? chars.slice(1).map((next, i) => font.kern!(chars[i]!, next))
+			: undefined;
 	const spacing = fragment.characterSpacingPx ?? 0;
 	const baseSpacing = baseCharacterSpacing(fragment, length);
 	if (Math.abs(baseSpacing) > 1e-6) return undefined;
-	const natural = font.width(text) * sizePx;
+	const natural = (font.width(text) + (kern?.reduce((sum, pair) => sum + pair, 0) ?? 0)) * sizePx;
 	const target = fragment.widthPx - (fragment.kernAfterPx ?? 0) - spacing * length;
 	if (!(natural > 0) || Math.abs(target / natural - 1) > 1e-3) return undefined;
-	return { font, sizePx };
+	return { font, sizePx, ...(kern ? { kern } : {}) };
 }
 
 function planLine(
@@ -212,13 +227,16 @@ function planLine(
 	let runCut: number[] = [];
 	let runWidthEm: number[] = [];
 	let runWords: PendingWord[] = [];
+	let previousPaint: LayoutFragment | undefined;
 
 	const flush = () => {
 		if (!runWords.length) return;
 		const drawPx = wordPdfPx(runSizePx);
 		const advances = wordGlyphAdvances(runNominal, runBase);
 		for (let i = 0; i < advances.length; i++) advances[i] = advances[i]! - runCut[i]!;
-		const { offsets } = wordPdfTjOffsets(advances, runWidthEm, drawPx);
+		let resets: Set<number> | undefined;
+		for (const word of runWords) if (word.resetPen) (resets ??= new Set()).add(word.startGlyph);
+		const { offsets } = wordPdfTjOffsets(advances, runWidthEm, drawPx, resets);
 		let penPx = runStartXPx;
 		let penRows = 0;
 		let cursor = 0;
@@ -234,6 +252,8 @@ function planLine(
 				penPx = runStartXPx + penRows * ROW_PX;
 				baselineTop = word.topPx;
 			}
+			// A paint change starts a new PDF text run at the shared device advance.
+			if (word.resetPen) penPx = wordPdfTextOriginPx(runStartXPx + penRows * ROW_PX);
 			const startX = penPx;
 			const spacing = word.allowUniformSpacing
 				? wordPdfCharacterSpacing(advances, runWidthEm, drawPx, word.startGlyph, word.glyphCount)
@@ -258,6 +278,7 @@ function planLine(
 		runCut = [];
 		runWidthEm = [];
 		runWords = [];
+		previousPaint = undefined;
 	};
 
 	for (let index = 0; index < fragments.length; index++) {
@@ -273,7 +294,7 @@ function planLine(
 			flush();
 			continue;
 		}
-		const { font, sizePx } = resolved;
+		const { font, sizePx, kern } = resolved;
 		if (
 			runFont !== font ||
 			Math.abs(runSizePx - sizePx) > 1e-6 ||
@@ -291,8 +312,10 @@ function planLine(
 		const tagCut = fragment.tagCut;
 		for (let ci = 0; ci < chars.length; ci++) {
 			const w = font.width(chars[ci]!);
-			runNominal.push(w * sizePx * ROWS_PER_PX);
-			runBase.push(roundWordPdfAdvance(w * ppem));
+			const pair =
+				ci === chars.length - 1 ? (fragment.kernAfterPx ?? 0) / sizePx : (kern?.[ci] ?? 0);
+			runNominal.push((w + pair) * sizePx * ROWS_PER_PX);
+			runBase.push(roundWordPdfAdvance((w + pair) * ppem));
 			runCut.push(tagCut ? tagCut.level + (ci >= chars.length - tagCut.tail ? 1 : 0) : 0);
 			runWidthEm.push(font.pdfWidth?.(chars[ci]!) ?? Math.round(w * 1000));
 		}
@@ -311,11 +334,12 @@ function planLine(
 				const spaceCut = next.tagCut ? next.tagCut.level + next.tagCut.tail : 0;
 				const spaceNominal = (gap + spaceCut * ROW_PX) * ROWS_PER_PX;
 				const spaceWidth = font.width(' ');
-				const naturalSpace = spaceWidth * sizePx * ROWS_PER_PX;
+				const kernedSpace = spaceWidth + (next.kernAfterPx ?? 0) / sizePx;
+				const naturalSpace = kernedSpace * sizePx * ROWS_PER_PX;
 				runNominal.push(spaceNominal);
 				runBase.push(
 					Math.abs(spaceNominal - naturalSpace) < 1e-3
-						? roundWordPdfAdvance(spaceWidth * ppem)
+						? roundWordPdfAdvance(kernedSpace * ppem)
 						: Math.round(spaceNominal),
 				);
 				runCut.push(spaceCut);
@@ -331,7 +355,9 @@ function planLine(
 			glyphCount,
 			topPx: fragment.topPx ?? 0,
 			allowUniformSpacing: !tagCut && textPieces.get(fragment.runIndex) === 1,
+			...(previousPaint && changesPaint(previousPaint, fragment) ? { resetPen: true } : {}),
 		});
+		previousPaint = fragment;
 		runEndLayoutXPx = endLayoutX;
 	}
 	flush();
@@ -369,13 +395,13 @@ export function applyWordPlacement(
 	options: PdfTextSpacing,
 	fonts: PdfFontSet,
 ): number {
-	if (!line || options.kerning?.some(Boolean) || Math.abs((options.scale ?? 100) - 100) >= 0.1)
-		return x;
+	if (!line || Math.abs((options.scale ?? 100) - 100) >= 0.1) return x;
 	const placed = wordFragmentPlacement(line, fragment, x, fonts);
 	if (!placed || placed.adjustments.length !== [...shown].length) return x;
 	options.character = placed.characterSpacingPx;
 	options.scale = 100;
 	options.adjustments = placed.adjustments;
+	delete options.kerning;
 	delete options.word;
 	return placed.xPx;
 }

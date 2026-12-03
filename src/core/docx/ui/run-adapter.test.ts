@@ -71,6 +71,7 @@ it('keeps histories and property bases through text and hard-break splits', () =
 	const run: TextRun = {
 		text: 'A\nB',
 		bold: true,
+		revisionSessionId: '001100AB',
 		sourceRunPropertiesXml: '<w:rPr><w:b/></w:rPr>',
 		revision: { id: 'r', kind: 'delete', author: 'Ada' },
 	};

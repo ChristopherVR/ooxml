@@ -339,12 +339,16 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       matches automatic plot and label insets more closely for stock and combination charts.
 - [x] **P2** Calc PDF measures line-chart legends with the printed font and uses physical key,
       marker and gap sizes for classic line and combination charts.
+- [x] **P2** Calc PDF automatically positions classic chart titles using the printed font's
+      ascent and measures their horizontal advances separately from the axes.
 - [x] **P2** Calc PDF prints unsupported-chart captions at their physical font size and retains
       the measured line widths that determine clipping at the page edges. Proportional glyph advances
       preserve spacing within these captions.
 - [x] **P2** Calc PDF cell text uses standard Latin ligatures from supplied fonts and preserves
       the original text for selection and extraction.
 - [x] **P2** Calc PDF embeds glyph advances at Calc's whole-thousandth-of-an-em precision.
+- [x] **P2** Calc PDF rounds worksheet drawing font heights to the same printer grid as
+      chart text, including equation fallback text.
 - [x] **P2** Calc PDF positions unscaled, uncentered worksheet margins on the printer grid.
       The hidden named-ranges workbook matches the reference.
 - [x] **P2** Calc PDF centers horizontally centered worksheets in whole document twips before
@@ -355,6 +359,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       table-style fixture matches the reference.
 - [x] **P2** Calc PDF snaps each row of a Calc-authored sheet to the printer grid. This keeps
       shaded rows aligned across the page-view workbook.
+- [x] **P2** Calc PDF imports authored default and individual column widths using the same
+      character-width conversion. Both pages of the saved 10 mm row-height workbook match.
 - [x] **P2** Calc PDF respects regular header and footer font styles saved as Normal or Normál.
       It keeps the reference-device spacing when a local fallback font supplies the glyphs.
 - [x] **P2** Calc PDF positions header and footer fields using the advances of the preceding
@@ -388,6 +394,12 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       reference display DPI changes. The second optimal-row-height page matches the reference.
 - [x] **P2** Calc PDF uses display line advances when sizing automatic wrapped rows and aligns
       printed text over its full line stack. The table-reference line-break workbook matches.
+- [x] **P2** Calc PDF uses the same multiline baseline metrics for explicit line breaks in
+      unwrapped text. The escaped Unicode workbook matches the reference.
+- [x] **P2** Calc PDF remeasures imported automatic rows saved below the sheet's default height.
+      All four pages of the Strict OOXML workbook match the reference.
+- [x] **P2** Calc PDF applies its default height to rows without an authored sheet format and
+      positions underlines and strikeouts from font metrics. All five formatting pages match.
 - [x] **P2** Calc PDF remeasures automatic color-scale rows at the configured display DPI.
       Both pages of the color-scale workbook match the reference.
 - [x] **P2** Calc PDF uses a whole percentage for fit-to-page print scaling, keeping the largest

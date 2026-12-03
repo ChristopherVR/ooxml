@@ -117,11 +117,12 @@ export function paragraphBox(
 export function groupParagraphBorders(
 	blocks: LayoutBlock[],
 	between: Map<LayoutParagraph, LayoutParagraphBorders['top']>,
+	dropped?: ReadonlySet<LayoutBlock>,
 ): void {
 	// Keys come from the original borders, before any paragraph in the group is adjusted. A
 	// paragraph with only a `between` line is grouped too (#417).
 	const keys = blocks.map((block) => {
-		if (block.kind !== 'paragraph') return undefined;
+		if (block.kind !== 'paragraph' || dropped?.has(block)) return undefined;
 		const line = between.get(block);
 		if (!block.borders && !line) return undefined;
 		// Compare the drawn edges, in whole twips, including any hanging first line (#584, #652).

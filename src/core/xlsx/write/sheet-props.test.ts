@@ -71,6 +71,12 @@ describe('sheetFormatPr', () => {
 	const FORMAT =
 		'<sheetFormatPr baseColWidth="10" defaultRowHeight="15" zeroHeight="1" thickTop="1" thickBottom="1" x14ac:dyDescent="0.25"/>';
 
+	it('preserves an omitted sheet format so applications can choose their own default row height', async () => {
+		const { part, again } = await roundTrip(await sheet('', ''));
+		expect(await part('xl/worksheets/sheet1.xml')).not.toContain('<sheetFormatPr');
+		expect(again.sheets[0]?.defaultRowHeight).toBe(15);
+	});
+
 	it('keeps zeroHeight, baseColWidth, thick borders and x14ac:dyDescent when regenerated', async () => {
 		const { part, again } = await roundTrip(await sheet(FORMAT, ''), (wb) => {
 			wb.sheets[0]!.defaultColWidth = 12;
