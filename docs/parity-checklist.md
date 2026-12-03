@@ -1372,6 +1372,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** PDF exports retain spaces in the gaps beside tab leader characters. Word 16 writes
       those spaces as text, so copying a table of contents preserves the separation between
       its entry, leader and page number.
+- [x] **P2** PDF exports keep consecutive authored spaces in uninterrupted left-to-right text,
+      including across run boundaries at the same font, size and baseline.
 - [x] **P2** Tab leaders in a text box with turned text (`w:bodyPr/@vert`): the dots sit on the
       page's grid along the line (cells of the dot advance from the page's top, or from the line's
       end when the text runs up), not on the box's own grid; measured on Word 16 PDFs of `vert`

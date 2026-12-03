@@ -151,7 +151,7 @@ export class DocxPdfText {
 		line: LayoutLine,
 		lineTop: number,
 		gapPx = 0,
-		mark?: 'empty' | 'end',
+		mark?: 'empty' | 'end' | 'space',
 	): void {
 		const font = this.#font(fragment);
 		if (this.#line !== line) {
@@ -268,6 +268,10 @@ export class DocxPdfText {
 							part,
 						);
 				}
+			} else if (mark === 'space') {
+				// Each space starts at its laid-out position, while its PDF glyph keeps its own width.
+				const widthPx = this.measurer.widthOf(' ', font);
+				this.#text(page, text, font, x, baseline, { ...fragment, widthPx }, 0);
 			} else this.#text(page, text, font, x, baseline, fragment, fragment.leader ? 0 : gapPx);
 		}
 		const thickness = Math.max(0.75, font.sizePx * 0.06);

@@ -11,6 +11,7 @@ import {
 	paragraphShadowRects,
 	type LayoutBlockBox,
 	type LayoutBorder,
+	type LayoutFragment,
 	type LayoutLine,
 	type LayoutParagraphBox,
 	type LayoutParagraphFrame,
@@ -227,7 +228,9 @@ export function paintParagraph(
 			paintRunBorders(page, line, x, lineTop);
 			text.paintUnderlines(page, line, x, lineTop);
 		}
+		let wordBeforeSpaces: LayoutFragment | undefined;
 		line.fragments.forEach((laid, index) => {
+			if (laid.text !== ' ') wordBeforeSpaces = laid.text.trim() && !laid.object ? laid : undefined;
 			if (laid.object?.noteSeparator) {
 				hooks?.decoration();
 				if (fillWith(page, laid.color ?? '#000000')) {
@@ -267,6 +270,17 @@ export function paintParagraph(
 			const gap = spaced
 				? Math.max(0, next.xPx + next.widthPx - fragment.xPx - fragment.widthPx)
 				: 0;
+			// The preceding word writes the first space. Keep the rest of an uninterrupted
+			// left-to-right text run together, including its authored spaces.
+			const extraSpace =
+				fragment.text === ' ' &&
+				line.fragments[index - 1]?.text === ' ' &&
+				wordBeforeSpaces &&
+				!line.rightToLeft &&
+				fragment.bidiDirection !== 'rtl' &&
+				wordBeforeSpaces.fontFamily === fragment.fontFamily &&
+				wordBeforeSpaces.fontSizePt === fragment.fontSizePt &&
+				wordBeforeSpaces.topPx === fragment.topPx;
 			const { background, underline, ...ink } = laidText;
 			text.draw(
 				page,
@@ -280,6 +294,7 @@ export function paintParagraph(
 				line,
 				lineTop,
 				gap,
+				extraSpace ? 'space' : undefined,
 			);
 		});
 		if (line.endMark) {

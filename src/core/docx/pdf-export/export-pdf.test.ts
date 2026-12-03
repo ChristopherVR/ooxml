@@ -202,10 +202,17 @@ describe('exportDocxPdf', () => {
 		</w:p>`);
 		const fonts = [{ family: 'Calibri', data: syntheticTrueType() }];
 		const { bytes } = await exportDocxPdf(model, { fonts });
-		const starts = [...inspect(bytes).content.matchAll(/\b1 0 0 -1 ([\d.]+) [\d.]+ Tm/g)];
-		expect(starts).toHaveLength(3);
+		const { spans } = await (await openPdf(bytes)).page(0);
+		expect(
+			spans
+				.map(({ text }) => text)
+				.join('')
+				.trimEnd(),
+		).toBe('AB  AB');
+		const starts = spans.filter(({ text }) => text.includes('AB')).map(({ x }) => x);
+		expect(starts).toHaveLength(2);
 		// The 1.9 em nominal advance takes a net 0.001 em device correction across the two spaces.
-		expect((Number(starts[1]?.[1]) - Number(starts[0]?.[1])) * 0.75).toBeCloseTo(20.96496, 5);
+		expect(starts[1]! - starts[0]!).toBeCloseTo(20.96496, 5);
 	});
 
 	it('writes a floating rectangle’s fill and stroke at Word’s page coordinates', async () => {
