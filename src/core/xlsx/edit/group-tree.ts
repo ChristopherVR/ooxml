@@ -41,10 +41,15 @@ export function groupElement(sourceXml: string): XmlElement | undefined {
 	);
 }
 
-/** The shape content elements of a group (its `nvGrpSpPr` and `grpSpPr` left out). */
+/**
+ * The content elements of a group: everything but its `nvGrpSpPr` and `grpSpPr`. Elements of other
+ * namespaces (`mc:AlternateContent` holding a form control) count, so a group that has any is
+ * refused rather than rebuilt without them.
+ */
 export function groupContent(group: XmlElement): XmlElement[] {
 	return elements(group).filter(
-		(child) => child.namespaceURI === NS.xdr && !['nvGrpSpPr', 'grpSpPr'].includes(child.localName),
+		(child) =>
+			!(child.namespaceURI === NS.xdr && ['nvGrpSpPr', 'grpSpPr'].includes(child.localName)),
 	);
 }
 
@@ -63,7 +68,7 @@ export function pairGroupChildren(
 ): GroupPair[] | undefined {
 	const pairs: GroupPair[] = [];
 	for (const element of groupContent(group)) {
-		const kind = KINDS.get(element.localName);
+		const kind = element.namespaceURI === NS.xdr ? KINDS.get(element.localName) : undefined;
 		const node = children[pairs.length];
 		if (!kind || !node || node.kind !== kind) return undefined;
 		pairs.push({ node, element });
