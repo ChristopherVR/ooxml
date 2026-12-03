@@ -121,6 +121,18 @@ export class DocxPdfText {
 		};
 	}
 
+	/** The visual x offset of a source boundary inside a laid-out fragment. */
+	caretOffset(fragment: LayoutFragment, offset: number, length: number): number {
+		const index = Math.min(length, Math.max(0, offset));
+		let fraction = index / length;
+		if (index > 0 && index < length && fragment.text.length === length) {
+			const font = this.#font(fragment);
+			const width = this.measurer.widthOf(fragment.text, font);
+			if (width > 0) fraction = this.measurer.widthOf(fragment.text.slice(0, index), font) / width;
+		}
+		return fragment.widthPx * (fragment.bidiDirection === 'rtl' ? 1 - fraction : fraction);
+	}
+
 	/**
 	 * The baseline of `fragment` on a line whose top is at `lineTop`: the fragment box the layout
 	 * placed (top and line height, as Print Layout draws a span), else the line's baseline.

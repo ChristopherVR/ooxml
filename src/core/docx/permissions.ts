@@ -20,6 +20,22 @@ interface MarkerEvent {
 /** The markers of paragraphs just parsed, until `resolvePermissions` has joined them. */
 const pending = new WeakMap<Paragraph, MarkerEvent[]>();
 
+function permissionEvent(element: XmlElement, position: number): MarkerEvent | undefined {
+	const start = named(element, 'permStart');
+	if (!start && !named(element, 'permEnd')) return undefined;
+	const id = getW(element, 'id');
+	if (id === undefined) return undefined;
+	const group = getW(element, 'edGrp');
+	const user = getW(element, 'ed');
+	return {
+		start,
+		id,
+		position,
+		...(group !== undefined && { group }),
+		...(user !== undefined && { user }),
+	};
+}
+
 /** Remembers the editing permission markers of a parsed paragraph, at their character positions. */
 export function readParagraphPermissionMarkers(node: XmlElement, paragraph: Paragraph): void {
 	if (
@@ -28,26 +44,39 @@ export function readParagraphPermissionMarkers(node: XmlElement, paragraph: Para
 	)
 		return;
 	const found = collectInlineSlots(node);
-	// A paragraph whose runs cannot be matched one for one gives no ranges: nothing is editable.
-	if (!found || found.slots.length !== paragraph.runs.length) return;
+	if (!found) return;
 	const positions = runPositions(paragraph.runs);
+	// The parser supplies a synthetic empty run for a paragraph with no inline content.
+	if (
+		found.slots.length !== paragraph.runs.length &&
+		(found.slots.length !== 0 || positions.at(-1) !== 0)
+	)
+		return;
 	const events: MarkerEvent[] = [];
 	for (const { element, boundary } of found.markers) {
-		const start = named(element, 'permStart');
-		if (!start && !named(element, 'permEnd')) continue;
-		const id = getW(element, 'id');
-		if (id === undefined) continue;
-		const group = getW(element, 'edGrp');
-		const user = getW(element, 'ed');
-		events.push({
-			start,
-			id,
-			position: positions[boundary] ?? 0,
-			...(group !== undefined && { group }),
-			...(user !== undefined && { user }),
-		});
+		const event = permissionEvent(element, positions[boundary] ?? 0);
+		if (event) events.push(event);
 	}
 	if (events.length) pending.set(paragraph, events);
+}
+
+/** Associates markers between blocks with the nearest paragraph before the boundary. */
+export function readBlockPermissionMarkers(
+	markers: XmlElement[],
+	before: Block | undefined,
+	after?: Block,
+): void {
+	const block = before ?? after;
+	if (!markers.length || !block) return;
+	let paragraph: Paragraph | undefined;
+	forEachParagraph([block], (item) => {
+		if (before || !paragraph) paragraph = item;
+	});
+	if (!paragraph) return;
+	const position = before ? (runPositions(paragraph.runs).at(-1) ?? 0) : 0;
+	const boundary = markers.flatMap((marker) => permissionEvent(marker, position) ?? []);
+	const inline = pending.get(paragraph) ?? [];
+	pending.set(paragraph, before ? [...inline, ...boundary] : [...boundary, ...inline]);
 }
 
 type Who = { group?: string; user?: string };

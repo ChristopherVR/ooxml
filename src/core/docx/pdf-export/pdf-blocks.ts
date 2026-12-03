@@ -23,6 +23,8 @@ import type { DocxPdfPictures } from './pdf-pictures';
 import { paintPageCellBorders, paintPageCellShading } from './pdf-page-cell-border';
 import { paintShortDashCellBorder } from './pdf-short-dash-border';
 import { paintPageTextFrameBorders } from './pdf-text-frame-border';
+import { paintPermissionBrackets } from './pdf-permission-brackets';
+import { runPositions } from '../inline-marker-positions';
 import { cssRgba, fillWith, type DocxPdfText } from './pdf-text';
 import { inWordPdfPagePoints, wordPdfBorderPx, wordPdfPx } from './pdf-units';
 import {
@@ -404,10 +406,34 @@ export function paintParagraph(
 	}
 	hooks?.beginParagraph(box, x, y);
 	text.paragraphXPx = x;
+	const pageHeight = painter.pageHeightPx;
+	const permissionParagraph =
+		hooks && pageHeight && !text.origin && !hooks.model.protection?.enforced
+			? hooks.paragraphs.get(box.blockId)
+			: undefined;
+	const permissions = permissionParagraph?.permissions?.filter(
+		(range) => !range.fromPrevious || !range.toNext,
+	);
+	const permissionSourceLength =
+		permissions?.length && permissionParagraph
+			? (runPositions(permissionParagraph.runs).at(-1) ?? 0)
+			: 0;
 	for (const line of box.lines) {
 		// Word starts a new text object on each line, including indented continuations in cells.
 		page.breakTextObject();
 		const lineTop = y + line.yPx;
+		if (pageHeight && permissions?.length)
+			paintPermissionBrackets(
+				page,
+				pageHeight,
+				text,
+				line,
+				x,
+				lineTop,
+				permissions,
+				permissionSourceLength,
+				() => hooks?.decoration(),
+			);
 		if (line.trailingBreakMark) {
 			const { font, xPx } = line.trailingBreakMark;
 			hooks?.decoration();

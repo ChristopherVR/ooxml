@@ -114,6 +114,23 @@ describe('editable ranges', () => {
 		]);
 	});
 
+	it('joins empty and block-level permission boundaries without covering the next paragraph', async () => {
+		const loaded = await load(
+			`<w:p>${start(1)}${end(1)}${start(2)}</w:p><w:p>${text('inside')}</w:p>` +
+				`${end(2)}<w:p>${text('outside')}</w:p>`,
+		);
+		const permissions = (index: number) => expectParagraph(loaded.model.blocks[index]).permissions;
+		expect(permissions(0)).toEqual([
+			{ id: '1', group: 'everyone', from: 0, to: 0 },
+			{ id: '2', group: 'everyone', from: 0, to: 0, toNext: true },
+		]);
+		expect(permissions(1)).toEqual([
+			{ id: '2', group: 'everyone', from: 0, to: 6, fromPrevious: true },
+		]);
+		expect(permissions(2)).toBeUndefined();
+		expect(await part(await loaded.save(), 'word/document.xml')).toContain(`</w:p>${end(2)}<w:p>`);
+	});
+
 	it('keeps the markers through an edit and writes ranges the pane changed', async () => {
 		const loaded = await load(`<w:p>${text('ab')}${start(1)}${text('cd')}${end(1)}</w:p>`);
 		const paragraph = expectParagraph(loaded.model.blocks[0]);

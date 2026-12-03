@@ -69,6 +69,25 @@ async function issueDocument(name: string) {
 }
 
 describe('exportDocxPdf', () => {
+	it('paints permission brackets as three rectangles per edge until protection is enforced', async () => {
+		const { model } = await docx(
+			'<w:p><w:permStart w:id="1" w:edGrp="everyone"/></w:p>' +
+				paragraph('Editable') +
+				'<w:permEnd w:id="1"/>' +
+				paragraph('Outside'),
+		);
+		const exportContent = async () => inspect((await exportDocxPdf(model, { measurer })).bytes);
+		const visible = await exportContent();
+		expect(visible.pages).toBe(1);
+		expect(visible.content.match(/0\.498 g\n(?:[\d. ]+ re\nf\*\n){3}/g)).toHaveLength(2);
+		expect(visible.text).toContain('Editable');
+		expect(visible.text).toContain('Outside');
+		model.protection = { edit: 'readOnly', enforced: true };
+		const enforced = await exportContent();
+		expect(enforced.content).not.toContain('0.498 g');
+		expect(enforced.text).toBe(visible.text);
+	});
+
 	it('writes the measured Word PDF width for a glyph just under a half unit', async () => {
 		const data = syntheticTrueType();
 		const font = parseTrueType(data)!;
