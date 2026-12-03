@@ -457,7 +457,7 @@ describe('exportDocxPdf', () => {
 		);
 	});
 
-	it('keeps a PNG picture at its own resolution with its alpha, and a JPEG as it is', async () => {
+	it('preserves PNG alpha and enables interpolation for JPEG pictures', async () => {
 		const png = rgbaPng(3, 2);
 		const jpeg = new Uint8Array([
 			0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, 0, 2, 0, 3, 1, 1, 0x11, 0, 0xff, 0xda, 0, 8, 1, 1, 0, 0,
@@ -476,8 +476,9 @@ describe('exportDocxPdf', () => {
 			/\/Subtype \/Image \/Width 3 \/Height 2 \/ColorSpace \/DeviceRGB[^>]*\/SMask/,
 		);
 		expect(pdf.raw).toMatch(
-			/\/Width 3 \/Height 2 \/ColorSpace \/DeviceGray \/BitsPerComponent 8 \/Filter \/DCTDecode/,
+			/\/Width 3 \/Height 2 \/ColorSpace \/DeviceGray \/BitsPerComponent 8 \/Filter \/DCTDecode \/Interpolate true/,
 		);
+		expect(pdf.raw.match(/\/Interpolate true/g)).toHaveLength(1);
 		expect(pdf.content.match(/\/Im\d Do/g)).toHaveLength(2);
 		expect(report.omitted).toEqual([]);
 	});

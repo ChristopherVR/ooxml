@@ -758,6 +758,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P1** Word PDF export resolves direct automatic text and list-marker colour, includes
       large PNG and JPEG pictures within export bounds, and draws supported EMF images, including
       cached previews of linked OLE objects (#489, #490, #491).
+- [x] **P2** Word PDF export enables interpolation for JPEG pictures, as in the native export of
+      the enlarged grayscale JPEGs in `tdf136613`.
 - [ ] **P2** Word's PDF can include a selectable space between a generated heading number and its
       text when a tab separates them, as in `n758883.docx`.
 - [x] **P1** Word PDF export draws native footnote separator rules, Office Math as selectable
