@@ -295,8 +295,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       format fill in the available width. The page-view and table-style workbooks match extracted text.
 - [x] **P2** Calc PDF preserves numeric logical formats on fixed-height rows and uses the
       Calc print font substitution for text in cached SmartArt. The formats workbook matches extracted text.
+- [x] **P2** The Calc PDF uses the imported dependency cache when a horizontal data table is
+      evaluated at the inferred print boundary. The public corpus matches the extracted text
+      and page counts of all 66 Calc workbook references.
 - [ ] **P2** Calc PDF parity still needs additional pivot refresh and cross-tab layouts and
-      remaining chart plot and text differences.
+      closer visual agreement on worksheet cells, drawings and charts.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
       pictures, some cell decorations and some drawing effects. Excel printer-dependent
       pagination across additional printer settings, right-to-left layout, and remaining visual

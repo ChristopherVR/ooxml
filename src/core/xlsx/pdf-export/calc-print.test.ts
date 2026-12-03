@@ -245,6 +245,29 @@ it('prints imported matrix results using Calc value and reference rules', async 
 	expect(follower.value).toBe(false);
 });
 
+it('uses the imported formula cache at the inferred Calc print edge of a data table', async () => {
+	const workbook = createWorkbook();
+	const sheet = workbook.sheets[0]!;
+	putCell(sheet, 0, 0, { value: 2 });
+	putCell(sheet, 0, 1, { formula: 'A1*3', value: 6 });
+	putCell(sheet, 1, 1, { value: 10 });
+	putCell(sheet, 1, 2, { value: 20 });
+	putCell(sheet, 2, 0, { formula: 'B1', value: 6 });
+	putCell(sheet, 2, 1, { value: 30 });
+	putCell(sheet, 2, 2, { value: 60 });
+	sheet.dataTables = [
+		{ dtr: true, r1: 'A1', ref: { start: { row: 2, col: 1 }, end: { row: 2, col: 2 } } },
+	];
+	const printed = async () => {
+		const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+		return (await (await openPdf(bytes)).page(0)).spans.map(({ text }) => text);
+	};
+	expect((await printed()).slice(-3)).toEqual(['6', '30', '6']);
+	expect(sheet.rows.get(2)?.get(2)?.value).toBe(60);
+	putCell(sheet, 3, 3, { value: 'Beyond the table' });
+	expect((await printed()).slice(-4)).toEqual(['6', '30', '60', 'Beyond the table']);
+});
+
 it('keeps a merged title centered across a Calc print column break', async () => {
 	const workbook = createWorkbook();
 	const sheet = workbook.sheets[0]!;

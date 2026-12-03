@@ -24,6 +24,7 @@ import {
 } from '..';
 import { calcPrintPages } from './calc-print';
 import { calcFormulaCaptions } from './calc-formula-caption';
+import { calcDataTablePrintValues } from './calc-data-table-print';
 import {
 	CALC_MISSING_OPERATOR,
 	calcCachedIntersectionError,
@@ -133,7 +134,9 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 	let downsampledPictures = 0;
 	const date = options.now ?? new Date();
 	const calcCaption = calcProfile ? calcFormulaCaptions(workbook, calcSource) : undefined;
-	const printValues = calcCaption ? calcOperatorValues(workbook, date, calcCaption) : workbook;
+	const printValues = calcCaption
+		? calcOperatorValues(calcDataTablePrintValues(workbook), date, calcCaption)
+		: workbook;
 	const calc = createCalcEngine(printValues, { now: () => date });
 	const title = options.fileName ?? workbook.properties.title ?? '';
 	const warnFor = (name: string) => (message: string) => notes.add(`${name}: ${message}`);
