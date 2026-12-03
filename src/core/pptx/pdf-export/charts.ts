@@ -1,7 +1,6 @@
 import { XMLBuilder } from 'fast-xml-parser';
 import {
 	chartDrawingColorFromHex,
-	chartFontSpec,
 	chartSummaryFromSpace,
 	chartSummaryView,
 	chartThemePalette,
@@ -129,7 +128,6 @@ function chartXmlForPdf(data: PptxChartData): XmlObject {
 	applyChartManualLayout(xmlChild(chart, 'c:title'), data.layouts?.title, localName);
 	return tree;
 }
-
 
 const CHART_EX_MAP: Readonly<Record<string, ChartSummaryType>> = {
 	waterfall: 'waterfall',

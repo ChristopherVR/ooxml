@@ -28,3 +28,4 @@ export * from './pdf-vector';
 export * from './pdf-drawing-font';
 export * from './pdf-scene-model';
 export * from './pdf-scene-renderer';
+export * from './pdf-drawing';
