@@ -81,7 +81,7 @@ Excel options, interactions or visual details in that area are implemented.
 6. Pivots beyond the bounded profiles (advanced label and value filters, shared caches, general
    calculated formulas and items, filters on date group items, report captions in other
    languages), sparkline style galleries and
-   individual source-range editing, data connections, and the sheet parts the collaboration
+   individual source-range editing, Power Query execution, and the sheet parts the collaboration
    mapping does not share yet (see "Import, print and collaboration").
 7. Wider formula and clipboard differential coverage. VBA execution, Office.js add-in runtime,
    Power Query and unsupported file formats also prevent whole-product parity.
@@ -148,7 +148,8 @@ Excel options, interactions or visual details in that area are implemented.
     and reopened workbooks need a provider to recalculate the picture.
     Phonetic guides (`rPh`) are read and written with their string
     but not displayed, edited or copied,
-    connections and query tables are only carried verbatim, and named sheet views and
+    Power Query (M) scripts are carried verbatim and never run (connections and query tables are
+    listed, edited and refreshed with host-supplied data; see item 14), and named sheet views and
     ActiveX controls are not modelled.
 12. Ribbon. Insert offers a preset Shapes gallery, editable text boxes, Equation, New Note, and
     Header & Footer. Recommended Charts is available through the Charts group when the ribbon

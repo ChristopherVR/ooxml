@@ -1,0 +1,144 @@
+import { expect, test, type Page } from '@playwright/test';
+import { excelFixture, openFixture } from './fixture-files';
+import {
+	clickRibbonControl,
+	editor,
+	formulaBarValue,
+	FRAMEWORKS,
+	goToCell,
+	pageErrors,
+	ribbon,
+	sheetTabs,
+} from './helpers';
+
+// excel-external-links.xlsx (Excel, Workbook.LinkSources): A1 =[1]Data!$A$1 (5), A2 =[1]Data!$A$2*2,
+// A3 =[2]Data!$B$1, A4 =SUM([1]Data!$A$1:$A$2), B1 =LinkedName+1; links srcA.xlsx and srcC.xlsx.
+// excel-link-source-b.xlsx is Excel's srcB.xlsx: Data!A1 = 50, A2 = 7.
+// excel-connection-text-query.xlsx: a text query table "people" at A1:B3 on Sheet1.
+const dialog = (page: Page, name: string) => editor(page).locator(`[data-dialog="${name}"]`);
+const button = (page: Page, name: string, label: string) =>
+	dialog(page, name).locator('button.xve-btn', { hasText: label });
+
+async function openFromData(page: Page, command: string) {
+	await ribbon(page).getByRole('tab', { name: 'Data', exact: true }).click();
+	await clickRibbonControl(page, ribbon(page).locator(`[data-command="${command}"]`));
+}
+
+/** Gives the editor the host data providers a real host would supply (fake, in memory). */
+async function provideData(page: Page, linked: number[]) {
+	await editor(page).evaluate((node, bytes) => {
+		(node as unknown as { customization: unknown }).customization = {
+			dataSources: {
+				linkedWorkbooks: {
+					resolve: async () => ({ bytes: new Uint8Array(bytes), name: 'srcB.xlsx' }),
+				},
+				connections: {
+					refresh: async () => ({
+						columns: ['Name', 'Age'],
+						rows: [
+							['Ann', 31],
+							['Bob', 42],
+							['Cy', 5],
+						],
+					}),
+				},
+			},
+		};
+	}, linked);
+}
+
+for (const framework of FRAMEWORKS) {
+	test(`${framework}: Edit Links updates from the host, then breaks a link`, async ({ page }) => {
+		const errors = pageErrors(page);
+		await openFixture(page, framework, 'excel-external-links.xlsx');
+		await goToCell(page, 'A1');
+		await expect.poll(() => formulaBarValue(page)).toBe('=[1]Data!$A$1');
+
+		await openFromData(page, 'data.edit-links');
+		const links = dialog(page, 'edit-links');
+		await expect(links.getByRole('option')).toHaveText(['[1] srcA.xlsx', '[2] srcC.xlsx']);
+		// Without a host provider Update Values is off, with its reason.
+		await expect(button(page, 'edit-links', 'Update Values')).toBeDisabled();
+		await expect(button(page, 'edit-links', 'Update Values')).toHaveAttribute(
+			'title',
+			/provide the linked files/,
+		);
+		await button(page, 'edit-links', 'Close').click();
+
+		await provideData(page, [...excelFixture('excel-link-source-b.xlsx')]);
+		await openFromData(page, 'data.edit-links');
+		await links.getByRole('option').first().click();
+		await button(page, 'edit-links', 'Update Values').click();
+		await button(page, 'edit-links', 'Close').click();
+		await goToCell(page, 'A2');
+		await expect
+			.poll(() => editor(page).evaluate((node) => node.shadowRoot!.textContent))
+			.toContain('14');
+		await goToCell(page, 'A4');
+		await expect.poll(() => formulaBarValue(page)).toBe('=SUM([1]Data!$A$1:$A$2)');
+
+		await openFromData(page, 'data.edit-links');
+		await links.getByRole('option').first().click();
+		await button(page, 'edit-links', 'Break Link').click();
+		await dialog(page, 'confirm').getByRole('button', { name: 'Break Link' }).click();
+		await expect(links.getByRole('option')).toHaveText(['[1] srcC.xlsx']);
+		await button(page, 'edit-links', 'Close').click();
+		await goToCell(page, 'A4');
+		await expect.poll(() => formulaBarValue(page)).toBe('57');
+		await goToCell(page, 'A3');
+		await expect.poll(() => formulaBarValue(page)).toBe('=[1]Data!$B$1');
+		expect(errors).toEqual([]);
+	});
+
+	test(`${framework}: Queries & Connections edits properties and refreshes through the host`, async ({
+		page,
+	}) => {
+		const errors = pageErrors(page);
+		await openFixture(page, framework, 'excel-connection-text-query.xlsx');
+		await openFromData(page, 'data.queries-connections');
+		const pane = dialog(page, 'queries-connections');
+		await expect(pane.getByRole('option')).toHaveText(['people']);
+		await expect(button(page, 'queries-connections', 'Refresh')).toBeDisabled();
+		await expect(button(page, 'queries-connections', 'Refresh')).toHaveAttribute(
+			'title',
+			/provide its data/,
+		);
+
+		await button(page, 'queries-connections', 'Properties...').click();
+		const props = dialog(page, 'connection-properties');
+		await props.getByLabel('Connection name:').fill('People list');
+		await props.getByRole('button', { name: 'OK', exact: true }).click();
+		await expect(pane.getByRole('option')).toHaveText(['People list']);
+		await button(page, 'queries-connections', 'Close').click();
+
+		await provideData(page, []);
+		await openFromData(page, 'data.queries-connections');
+		await button(page, 'queries-connections', 'Refresh').click();
+		await button(page, 'queries-connections', 'Close').click();
+		await goToCell(page, 'A4');
+		await expect.poll(() => formulaBarValue(page)).toBe('Cy');
+		expect(errors).toEqual([]);
+	});
+
+	test(`${framework}: Get Data from Text/CSV adds a sheet with a table`, async ({ page }) => {
+		const errors = pageErrors(page);
+		await openFixture(page, framework, 'excel-connection-text-query.xlsx');
+		await ribbon(page).getByRole('tab', { name: 'Data', exact: true }).click();
+		await clickRibbonControl(page, ribbon(page).getByRole('button', { name: 'Get Data' }));
+		const chooser = page.waitForEvent('filechooser');
+		await page.getByRole('menuitem', { name: 'From Text/CSV' }).click();
+		(await chooser).setFiles({
+			name: 'stock.csv',
+			mimeType: 'text/csv',
+			buffer: Buffer.from('Item,Qty\nBolt,10\nNut,20\n'),
+		});
+		await expect(sheetTabs(page).getByText('stock', { exact: true })).toBeVisible();
+		await goToCell(page, 'A2');
+		await expect.poll(() => formulaBarValue(page)).toBe('Bolt');
+		// Other sources are listed but off, with the reason.
+		await clickRibbonControl(page, ribbon(page).getByRole('button', { name: 'Get Data' }));
+		const web = page.getByRole('menuitem', { name: 'From Web' });
+		await expect(web).toBeDisabled();
+		expect(errors).toEqual([]);
+	});
+}

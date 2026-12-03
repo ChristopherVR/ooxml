@@ -503,8 +503,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       other value metadata (data types) reaches collaborators as its cached value, Convert to
       Floating Picture is disabled while shared (floating pictures are not shared), and resolved
       IMAGE() pictures are not saved.
-- [ ] **P1** Connections, query tables and Power Query are carried verbatim only; external links
-      use cached values and cannot be refreshed or edited.
+- [ ] **P1** Power Query (M) queries are carried verbatim and never run; query tables and
+      connections are listed, their properties edited and refreshed only with data a host
+      provider supplies. Edit Links lists, changes the source of, updates (through a host
+      provider or a picked file) and breaks external workbook links. Evidence:
+      `xlsx/links/*.test.ts`, Excel `ChangeLink` and `BreakLink` measurements and reopen checks,
+      and `e2e/xlsx/data-connections.spec.ts` in six bindings. Open: charts and other carried
+      parts that read a broken link keep their cached data; DDE and OLE links are listed only;
+      Check Status and Open Source; connection types other than text, OLE DB and web are listed
+      read-only; delete cascades beyond Excel's marked-deleted case; inserting cells when a
+      refresh grows a query table; table-based (Power Query) refresh is untested against Excel.
 - [x] **P1** Threaded comment edits preserve person records, message identities, resolved state,
       mentions and unknown markup. Mention ranges follow edits around their unchanged text;
       copies receive fresh identities. Evidence: `xlsx/write/threaded-comments.test.ts`,
@@ -875,7 +883,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       disabled; group items cannot yet be hidden one by one or picked on the grid; the Selection
       Pane's group items are a labelled nested list, not an arrow-key tree; Regroup numbers the
       group by the highest name in use, where Excel keeps counting its object ids.
-- [ ] **P1** Data: Get Data and its sources, Queries & Connections, Refresh All, Edit Links.
+- [ ] **P1** Data: Get Data from databases, the web and other Power Query sources (Get Data
+      offers From Text/CSV and From Workbook, and lists the others as off with the reason);
+      Queries & Connections is a dialog rather than a task pane. Refresh All, Queries &
+      Connections and Edit Links are present (see the connections item above).
 - [x] **P2** Review > Notes (New, Edit, Delete, Previous, Next, Show/Hide, Show All, Convert to
       Comments), Review > Check Accessibility (inspection pane with go-to and fixes), host-provided
       Spelling (F7), Thesaurus and Translate (disabled with a reason without a provider), File >

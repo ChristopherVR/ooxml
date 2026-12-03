@@ -125,6 +125,39 @@ export function dataTab(): RibbonTab {
 		label: 'Data',
 		groups: [
 			{
+				id: 'get-transform',
+				label: 'Get & Transform Data',
+				controls: [
+					{
+						kind: 'menu',
+						label: 'Get Data',
+						icon: 'xl-getData',
+						size: 'large',
+						items: [
+							{ command: 'data.get-data-text' },
+							{ command: 'data.get-data-workbook' },
+							{ command: 'data.get-data-web' },
+							{ command: 'data.get-data-database' },
+							{ command: 'data.get-data-other' },
+						],
+					},
+				],
+			},
+			{
+				id: 'queries-connections',
+				label: 'Queries & Connections',
+				controls: [
+					{ kind: 'button', command: 'data.refresh-all', size: 'large' },
+					{
+						kind: 'stack',
+						controls: [
+							{ kind: 'button', command: 'data.queries-connections', showLabel: true },
+							{ kind: 'button', command: 'data.edit-links', showLabel: true },
+						],
+					},
+				],
+			},
+			{
 				id: 'sort-filter',
 				label: 'Sort & Filter',
 				controls: [

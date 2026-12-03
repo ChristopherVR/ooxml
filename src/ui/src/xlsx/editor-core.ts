@@ -263,6 +263,7 @@ export class EditorCore {
 			},
 			authorName: () => core.authorName,
 			validateReplace: () => core.validateReplace,
+			dataSources: () => core.customizationInput?.dataSources,
 			locale: () => core.locale,
 			collaborationActive: () => core.collab.active,
 			history: () => core.collab.history() ?? core.session,

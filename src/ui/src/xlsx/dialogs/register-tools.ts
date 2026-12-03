@@ -95,6 +95,14 @@ export function registerToolDialogs(ctx: EditorContext): void {
 	d.register('forecast-sheet', (c) => openForecastSheet(c));
 	d.register('scenario-manager', (c) => openScenarioManager(c));
 	d.register('custom-views', (c) => openCustomViews(c));
+	d.register('edit-links', async (c) => (await import('./edit-links')).openEditLinks(c));
+	d.register('queries-connections', async (c) =>
+		(await import('./connections')).openConnections(c),
+	);
+	d.register('refresh-all', async (c) => (await import('./refresh-all')).refreshAll(c));
+	d.register('get-data', async (c, p) =>
+		(await import('./get-data')).openGetData(c, props<{ kind?: 'text' | 'workbook' }>(p)),
+	);
 	d.register('symbol', (c) => openSymbol(c));
 	d.register('fill-series', (c) => openFillSeries(c));
 	d.register('create-table', (c, p) => openCreateTable(c, props<CreateTableProps>(p)));
