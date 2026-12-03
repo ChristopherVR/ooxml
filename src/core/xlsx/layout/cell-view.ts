@@ -144,14 +144,16 @@ export function cellView(
 			? horizontal
 			: formulaText !== undefined
 				? 'left'
-				: generalAlignment(value);
+				: options.calcPrint && (typeof value === 'boolean' || isCellError(value))
+					? 'right'
+					: generalAlignment(value);
 	const { rotation, vertical } = rotationDegrees(alignment?.textRotation);
 	const wrap = alignment?.wrapText === true || hAlign === 'justify' || hAlign === 'distributed';
-	// Calc displays string results from formulas as single-line text unless Wrap is on.
+	// Calc flattens formula results and rich text when the cell is printed without Wrap.
 	if (
 		options.calcPrint &&
 		formulaText === undefined &&
-		cell?.formula !== undefined &&
+		(cell?.formula !== undefined || cell?.richText?.length) &&
 		typeof value === 'string' &&
 		!wrap &&
 		!vertical

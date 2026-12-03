@@ -72,7 +72,7 @@ function calcGridMetrics(
 	const suppliedAdvance = name === 'calibri' ? digitAdvance(font, name, fonts) : undefined;
 	// The reference device reports the digit advance in whole twips for authored widths.
 	const explicitDigit =
-		!calcAuthored && suppliedAdvance !== undefined
+		suppliedAdvance !== undefined
 			? Math.floor(suppliedAdvance * (font.size ?? 11) * 20 + 1e-7) / 15
 			: digit;
 	const column = (width: number) => Math.max(0, Math.round(width * digit * 15) / 15);
@@ -149,6 +149,7 @@ export function pdfGridMetrics(
 	}
 	if ((!wrappingStyles.size && !calcProfile) || sheet.format?.customHeight) return metrics;
 	const automaticRows: number[] = [];
+	const flattenedRows = new Set<number>();
 	let rowInfo: Worksheet['rowInfo'] | undefined;
 	for (const [row, cells] of sheet.rows) {
 		const info = sheet.rowInfo.get(row);
@@ -182,11 +183,27 @@ export function pdfGridMetrics(
 			if (largestFont && lineHeightPoints(largestFont) === info.height && height !== info.height)
 				(rowInfo ??= new Map(sheet.rowInfo)).set(row, { ...info, height });
 		}
-		if (info?.height !== undefined || info?.hidden || info?.customHeight) continue;
+		if (info?.hidden || info?.customHeight) continue;
+		if (calcProfile && info?.height !== undefined && info.height > sheet.defaultRowHeight) {
+			for (const cell of cells.values()) {
+				if (
+					cell.richText?.length &&
+					typeof cell.value === 'string' &&
+					/[\r\n]/u.test(cell.value) &&
+					!wrappingStyles.has(cell.styleId ?? 0)
+				) {
+					automaticRows.push(row);
+					flattenedRows.add(row);
+					break;
+				}
+			}
+		}
+		if (info?.height !== undefined) continue;
 		for (const cell of cells.values()) {
 			const literalBreak =
 				calcProfile &&
 				cell.formula === undefined &&
+				!cell.richText?.length &&
 				typeof cell.value === 'string' &&
 				/[\r\n]/u.test(cell.value);
 			if (literalBreak || (cell.value !== null && wrappingStyles.has(cell.styleId ?? 0))) {
@@ -214,7 +231,9 @@ export function pdfGridMetrics(
 	);
 	rowInfo ??= new Map(sheet.rowInfo);
 	for (const [row, height] of fitted) {
-		if (height > sheet.defaultRowHeight && height > points)
+		if (flattenedRows.has(row))
+			rowInfo.set(row, { ...rowInfo.get(row), height: Math.max(height, sheet.defaultRowHeight) });
+		else if (height > sheet.defaultRowHeight && height > points)
 			rowInfo.set(row, { ...rowInfo.get(row), height });
 	}
 	return createMetrics({ ...sheet, rowInfo });

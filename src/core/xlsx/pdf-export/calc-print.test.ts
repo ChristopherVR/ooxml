@@ -147,6 +147,27 @@ it('prints referenced array formulas in Calc syntax without changing the workboo
 	expect(caption!.rows.get(0)?.get(0)?.value).toBe(value);
 });
 
+it('propagates Calc array import errors only in the Calc PDF', async () => {
+	const workbook = createWorkbook();
+	const sheet = workbook.sheets[0]!;
+	putCell(sheet, 0, 0, {
+		value: 42,
+		formula: 'F1#',
+		arrayRange: { start: { row: 0, col: 0 }, end: { row: 1, col: 0 } },
+	});
+	putCell(sheet, 1, 0, { value: 43 });
+	putCell(sheet, 0, 1, { value: 43, formula: 'A2' });
+	putCell(sheet, 0, 2, { value: true, formula: 'ISREF(F1#)' });
+	putCell(sheet, 1, 2, { value: true, formula: 'C1=TRUE' });
+	const text = async (printProfile: 'calc' | 'excel') => {
+		const { bytes } = await exportXlsxPdf(workbook, { printProfile });
+		return (await (await openPdf(bytes)).page(0)).spans.map((span) => span.text);
+	};
+	expect(await text('calc')).toEqual(['#NAME?', '#NAME?', 'Err:509', '#NAME?', 'Err:509']);
+	expect(await text('excel')).toEqual(['42', '43', 'TRUE', '43', 'TRUE']);
+	expect(sheet.rows.get(0)?.get(0)).toMatchObject({ value: 42, formula: 'F1#' });
+});
+
 it('keeps a merged title centered across a Calc print column break', async () => {
 	const workbook = createWorkbook();
 	const sheet = workbook.sheets[0]!;

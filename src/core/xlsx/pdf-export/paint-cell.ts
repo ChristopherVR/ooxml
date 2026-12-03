@@ -117,7 +117,19 @@ export function paintCellText(
 	const padding = calcProfile ? CALC_CELL_PADDING : 3;
 	const available = Math.max(0, w - 2 * padding - view.indentPx);
 	const style = { family: font.family, size: font.sizePx, bold: font.bold, italic: font.italic };
-	const measure = (text: string) => staticPdfText(text, style, fonts).width;
+	const runs =
+		calcProfile && !view.wrap && !view.rotation && !view.verticalText && !view.shrink
+			? view.rich?.map(({ text, font }) => ({ text: text.replace(/[\r\n]+/gu, ''), font }))
+			: undefined;
+	const rich = runs?.map(({ text, font }) => ({
+		font,
+		layout: staticPdfText(text, { ...font, size: font.sizePx }, fonts),
+	}));
+	const richWidth = rich?.reduce((width, { layout }) => width + layout.width, 0);
+	const measure = (text: string) =>
+		text === view.text && richWidth !== undefined
+			? richWidth
+			: staticPdfText(text, style, fonts).width;
 	if (view.shrink && !view.wrap) {
 		const fullWidth = measure(view.text);
 		if (fullWidth > available) style.size = Math.max(1, (style.size * available) / fullWidth);
@@ -184,32 +196,43 @@ export function paintCellText(
 	}
 	page.fillColor(ink?.r ?? 0, ink?.g ?? 0, ink?.b ?? 0);
 	for (let line = 0; line < lines.length; line++) {
-		const text = staticPdfText(lines[line]!, style, fonts);
+		const text = rich ? undefined : staticPdfText(lines[line]!, style, fonts);
+		const width = text?.width ?? richWidth ?? 0;
 		const left =
 			view.hAlign === 'center' || view.hAlign === 'centerContinuous'
-				? (w - text.width) / 2
+				? (w - width) / 2
 				: view.hAlign === 'right'
-					? w - padding - view.indentPx - text.width
+					? w - padding - view.indentPx - width
 					: padding + view.indentPx;
 		if (
 			!view.rotation &&
 			clip !== box &&
-			(x + left + text.width <= clip.x || x + left >= clip.x + clip.w)
+			(x + left + width <= clip.x || x + left >= clip.x + clip.w)
 		)
 			continue;
 		const baseline = firstBaseline + line * lineHeight;
 		if (!view.rotation && baseline > y + h + style.size) break;
-		if (text.missingGlyphs) warn('Some cell characters have no available font.');
-		text.paint(page, x + left, baseline);
-		for (const offset of [
-			...(font.underline ? [style.size * 0.1] : []),
-			...(font.underline === 'double' ? [style.size * 0.22] : []),
-			...(font.strike ? [-style.size * 0.3] : []),
-		]) {
-			page.rect(x + left, baseline + offset, text.width, style.size * 0.06);
-			page.op('f');
+		let pen = x + left;
+		for (const run of rich ??
+			(text ? [{ font: { ...font, sizePx: style.size }, layout: text }] : [])) {
+			const { layout, font } = run;
+			if (layout.missingGlyphs) warn('Some cell characters have no available font.');
+			if (rich) {
+				const color = parseColor(font.color);
+				page.fillColor(color?.r ?? 0, color?.g ?? 0, color?.b ?? 0);
+			}
+			layout.paint(page, pen, baseline);
+			for (const offset of [
+				...(font.underline ? [font.sizePx * 0.1] : []),
+				...(font.underline === 'double' ? [font.sizePx * 0.22] : []),
+				...(font.strike ? [-font.sizePx * 0.3] : []),
+			]) {
+				page.rect(pen, baseline + offset, layout.width, font.sizePx * 0.06);
+				page.op('f');
+			}
+			pen += layout.width;
 		}
 	}
 	page.restore();
-	if (view.rich) warn('Rich cell text uses the cell font.');
+	if (view.rich && !rich) warn('Rich cell text uses the cell font.');
 }

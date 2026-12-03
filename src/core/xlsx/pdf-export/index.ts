@@ -24,6 +24,8 @@ import {
 } from '..';
 import { calcPrintPages } from './calc-print';
 import { calcFormulaCaption } from './calc-formula-caption';
+import { CALC_MISSING_OPERATOR, calcOperatorValues } from './calc-formula-values';
+import { getCell } from '../cells';
 import { fillRect, paintCellBorders, paintCellSurface, paintCellText } from './paint-cell';
 import { hiddenDrawingBounds, prepareDrawings } from './paint-drawing';
 import { paintPrintHeaders } from './paint-header';
@@ -38,7 +40,7 @@ import { SourceIndex } from '../read/package';
 export interface XlsxPdfOptions extends StaticPdfFontOptions, PdfOptimizeOptions {
 	/** Defaults to visible worksheets. Explicit indices are zero-based. */
 	sheets?: 'visible' | 'active' | 'all' | readonly number[];
-	/** Use Calc's print geometry and empty-page behavior. Defaults to Excel. */
+	/** Use Calc's print geometry, empty-page rules and imported formula display. Defaults to Excel. */
 	printProfile?: 'excel' | 'calc';
 	now?: Date;
 	fileName?: string;
@@ -117,7 +119,8 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 	const omitted = new Map<string, XlsxPdfReport['omitted'][number]>();
 	let downsampledPictures = 0;
 	const date = options.now ?? new Date();
-	const calc = createCalcEngine(workbook, { now: () => date });
+	const printValues = calcProfile ? calcOperatorValues(workbook, date) : workbook;
+	const calc = createCalcEngine(printValues, { now: () => date });
 	const title = options.fileName ?? workbook.properties.title ?? '';
 	const warnFor = (name: string) => (message: string) => notes.add(`${name}: ${message}`);
 	const newPage = (sheet: Worksheet, layout: PrintLayout, number: number, firstNumber?: number) => {
@@ -217,7 +220,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 				omit('drawing', 'The sheet has drawings but no printable cell range.');
 			continue;
 		}
-		const cf = createConditionalFormatEvaluator(workbook, index, (formula, at) =>
+		const cf = createConditionalFormatEvaluator(printValues, index, (formula, at) =>
 			calc.evaluate(formula, at),
 		);
 		const tableStyleAt = calcProfile ? calcTableStyles(workbook, sheet) : undefined;
@@ -225,14 +228,18 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 		const compactReports = calcProfile ? calcCompactReports(sheet) : [];
 		const baseViewAt = (row: number, col: number, merged = false) => {
 			const tableStyle = tableStyleAt?.(row, col);
-			const view = cellView(workbook, index, row, col, cf, {
+			const view = cellView(printValues, index, row, col, cf, {
 				merged,
 				calcPrint: calcProfile,
 				...(tableStyle ? { tableStyle } : {}),
 			});
 			if (calcProfile && view.text) {
-				const caption = calcFormulaCaption(workbook, sheet, row, col);
-				if (caption !== undefined) view.text = caption;
+				const projectedValue = getCell(printValues.sheets[index]!, row, col)?.value;
+				if (projectedValue === CALC_MISSING_OPERATOR) view.text = 'Err:509';
+				else {
+					const caption = calcFormulaCaption(workbook, sheet, row, col);
+					if (caption !== undefined) view.text = caption;
+				}
 			}
 			return view;
 		};
@@ -377,6 +384,9 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 					if (view.icon || view.sparkline || view.picture)
 						omit('cell decoration', 'A cell icon, sparkline or in-cell picture was left out.');
 				}
+				// Calc paints rich cells after the plain text in the same row.
+				if (calcProfile && textCells.some(({ view }) => view.rich))
+					textCells.sort((a, b) => Number(!!a.view.rich) - Number(!!b.view.rich));
 				for (const { c, col, view, box, clip, spillRight: pivotSpill } of textCells) {
 					const spillBounds =
 						pivotSpill !== undefined

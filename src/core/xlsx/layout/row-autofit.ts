@@ -205,7 +205,10 @@ export function fitRowHeights(
 				const hasFormulaText = showFormulas && cell.formula !== undefined;
 				const value = cell.value;
 				const literalLines =
-					print?.literalLineBreaks && cell.formula === undefined && typeof value === 'string'
+					print?.literalLineBreaks &&
+					cell.formula === undefined &&
+					!cell.richText?.length &&
+					typeof value === 'string'
 						? value.split(/\r\n|\r|\n/u).length
 						: 1;
 				// Fast path: non-wrapped, non-richText cell without rich values.
