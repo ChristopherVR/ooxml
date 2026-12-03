@@ -97,6 +97,11 @@ export function wordPdfPageColumnPx(xPx: number, pageWidthPx: number): number {
 	return wordPdfAxisPx(row(xPx * ROWS_PER_PX), wordPdfPx(pageWidthPx));
 }
 
+/** Word truncates explicit page-relative frame origins with a tenth-column allowance. */
+export function wordFrameTextOriginPx(xPx: number): number {
+	return Math.floor(xPx * ROWS_PER_PX + 0.1) / ROWS_PER_PX;
+}
+
 const physicalColumn = (xPx: number) =>
 	row((row(xPx * HIMETRIC_PER_PX) / HIMETRIC_PER_PX) * ROWS_PER_PX);
 const indentColumns = (widthPx: number) => Math.floor(widthPx * ROWS_PER_PX + 0.5 - 1e-9);

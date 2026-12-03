@@ -94,6 +94,8 @@ export interface LayoutLine {
 
 /** Wrap metadata for a framed paragraph (`w:framePr`) placed out of the text flow. */
 export interface LayoutParagraphFloating {
+	/** The frame uses an explicit horizontal offset from the page edge. */
+	pageOffsetX?: true;
 	hSpacePx: number;
 	vSpacePx: number;
 	wrap: 'around' | 'notBeside' | 'none';

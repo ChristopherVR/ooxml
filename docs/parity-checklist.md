@@ -561,6 +561,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Keep Word's glyph advances across editing-session and proofing changes and place
       the resulting PDF text matrices on the printer grid. Native centered and right-aligned
       probes verify the matrix origins. `tdf131963` still has smaller glyph and paint differences.
+- [x] **P2** Place page-anchored frame text on Word's horizontal printer grid. All 48 probe
+      origins match, and `tdf135035` has fewer differing pixels.
+- [ ] **P2** Match framed paragraph border geometry and heights in `tdf135035`.
 - [x] **P2** Clear inherited paragraph shading with a direct automatic fill, as Word does
       in `tdf121111_fillStyleNone`.
 - [x] **P2** Write Word shape paths with 8-bit opacity and three-decimal RGB channels and

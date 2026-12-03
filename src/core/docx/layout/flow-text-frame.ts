@@ -139,6 +139,7 @@ export function placeTextFrame(
 				hSpacePx: frame.hSpacePx,
 				vSpacePx: frame.vSpacePx,
 				wrap: frame.wrap,
+				...(frame.relativeFromH === 'page' && !frame.alignH ? { pageOffsetX: true } : {}),
 				...(index === 0 ? { frameHeightPx } : {}),
 			},
 		};

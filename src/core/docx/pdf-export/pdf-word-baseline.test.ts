@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
 	wordBaselinePx,
+	wordFrameTextOriginPx,
 	wordPdfLineXPx,
 	wordPdfPageBaselinePx,
 	wordPdfPageColumnPx,
 } from './pdf-word-baseline';
+
+it.each([
+	[4562, 228.05],
+	[4567, 228.41],
+	[4569, 228.41],
+	[4570, 228.53],
+])('places a frame at the native Word text column for a %d twip page offset', (twips, xPt) => {
+	const frameX = wordFrameTextOriginPx(twips / 15);
+	expect(wordPdfLineXPx({}, {}, frameX, 816) * 0.75).toBeCloseTo(xPt, 2);
+});
 
 it('places a vertical table rule on the column used by the native PDF', () => {
 	// tdf78727: left edge of the 0.48 pt right-hand border of the floating table.

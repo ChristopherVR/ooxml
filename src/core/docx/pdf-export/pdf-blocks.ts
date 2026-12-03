@@ -22,7 +22,11 @@ import type { DocxPdfHooks } from './pdf-hooks';
 import type { DocxPdfPictures } from './pdf-pictures';
 import { cssRgba, fillWith, type DocxPdfText } from './pdf-text';
 import { wordPdfBorderPx } from './pdf-units';
-import { wordPdfPageBaselinePx, wordPdfPageColumnPx } from './pdf-word-baseline';
+import {
+	wordFrameTextOriginPx,
+	wordPdfPageBaselinePx,
+	wordPdfPageColumnPx,
+} from './pdf-word-baseline';
 
 export interface DocxPdfPainter {
 	page: PdfVectorPage;
@@ -218,13 +222,14 @@ export function paintParagraph(
 	preserveSpaces = false,
 ): void {
 	const { page, text, pictures, hooks } = painter;
-	const x = originX + (box.xPx ?? 0);
+	const frameX = originX + (box.xPx ?? 0);
+	const x = box.floating?.pageOffsetX ? wordFrameTextOriginPx(frameX) : frameX;
 	const y = originY + box.yPx;
 	// Objects floating in table cells (`box.floats`) are on the page's floats, drawn with them.
 	if (box.frame) {
 		hooks?.decoration();
 		const { topPx, heightPx } = paragraphFrameBounds(box.frame, box.heightPx);
-		paragraphFrame(page, box.frame, x, y + topPx, heightPx);
+		paragraphFrame(page, box.frame, frameX, y + topPx, heightPx);
 	}
 	hooks?.beginParagraph(box, x, y);
 	text.paragraphXPx = x;
