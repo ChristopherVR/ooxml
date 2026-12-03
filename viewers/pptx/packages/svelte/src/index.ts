@@ -138,7 +138,7 @@ export { renderToCanvas } from './viewer/export/render-to-canvas';
 
 // ── UI customisation ────────────────────────────────────────────────────
 // The framework-neutral `customization` prop model and its id catalogues
-// (identical across all five bindings). See docs/guide/customization.md.
+// (identical across all five bindings). See docs/pptx/guide/customization.md.
 export type {
 	BackstageCustomization,
 	ContextMenuCustomization,

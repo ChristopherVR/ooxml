@@ -1,0 +1,388 @@
+/**
+ * Token system and shared utilities for the landing page (LandingHome layout), adapted from
+ * ChristopherVR/docx-viewer. Everything is scoped under .ot-landing so it cannot leak into docs
+ * pages. The accent is the Teams purple of the shared Pages design system (docs/suite/pages-design.md).
+ */
+
+.ot-landing {
+	--ot-canvas: #f7f8fa;
+	--ot-surface: #ffffff;
+	--ot-ink: #242424;
+	--ot-ink-soft: #616161;
+	--ot-line: #e3e6eb;
+	--ot-accent: #6264a7;
+	--ot-accent-deep: #4b4d8a;
+	--ot-accent-soft: rgba(98, 100, 167, 0.08);
+	--ot-accent-tile: rgba(98, 100, 167, 0.14);
+	--ot-accent-edge: rgba(98, 100, 167, 0.42);
+
+	--ot-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', var(--vp-font-family-base);
+	--ot-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', monospace;
+
+	background: var(--ot-canvas);
+	color: var(--ot-ink);
+	font-family: var(--vp-font-family-base);
+	overflow-x: clip;
+}
+
+.dark .ot-landing {
+	--ot-canvas: #181a1e;
+	--ot-surface: #202228;
+	--ot-ink: #f0f0f0;
+	--ot-ink-soft: #b5b5b5;
+	--ot-line: #34383f;
+	--ot-accent: #9a9cf0;
+	--ot-accent-deep: #7f81d8;
+	--ot-accent-soft: rgba(154, 156, 240, 0.08);
+	--ot-accent-tile: rgba(154, 156, 240, 0.14);
+	--ot-accent-edge: rgba(154, 156, 240, 0.42);
+}
+
+.ot-section {
+	max-width: 84rem;
+	margin: 0 auto;
+	padding: clamp(3.5rem, 9vh, 7rem) clamp(1rem, 5vw, 4.5rem);
+}
+
+.ot-bar {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0.6rem 1.5rem;
+	flex-wrap: wrap;
+	padding-bottom: 1rem;
+	margin-bottom: 1.4rem;
+	border-bottom: 1px solid var(--ot-line);
+}
+
+.ot-bar__note {
+	margin: 0;
+	font-size: 0.8125rem;
+	color: var(--ot-ink-soft);
+}
+
+.ot-h2 {
+	font-family: var(--ot-display);
+	font-size: clamp(2rem, 4.4vw, 3.4rem);
+	font-weight: 640;
+	line-height: 1.06;
+	letter-spacing: -0.02em;
+	margin: 0;
+}
+
+.ot-copy {
+	font-size: 1.02rem;
+	line-height: 1.75;
+	color: var(--ot-ink-soft);
+	max-width: 40rem;
+	margin: 0;
+}
+
+.ot-btn {
+	display: inline-block;
+	font-size: 0.8125rem;
+	font-weight: 600;
+	padding: 0.55rem 0.95rem;
+	border-radius: 4px;
+	cursor: pointer;
+	transition:
+		background-color 0.2s ease,
+		color 0.2s ease,
+		border-color 0.2s ease;
+}
+
+.ot-btn--solid {
+	background: var(--ot-accent);
+	color: #fff;
+	border: 1px solid var(--ot-accent);
+}
+
+.ot-btn--solid:hover {
+	background: var(--ot-accent-deep);
+	border-color: var(--ot-accent-deep);
+}
+
+.dark .ot-btn--solid {
+	color: #1b1b2e;
+}
+
+.ot-btn--ghost {
+	border: 1px solid var(--ot-line);
+	color: var(--ot-ink);
+}
+
+.ot-btn--ghost:hover {
+	border-color: var(--ot-ink);
+}
+
+.ot-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 1px;
+	background: var(--ot-line);
+	border: 1px solid var(--ot-line);
+	border-radius: 8px;
+	overflow: hidden;
+	margin-top: 1.4rem;
+}
+
+.ot-card {
+	display: flex;
+	flex-direction: column;
+	gap: 0.7rem;
+	background: var(--ot-surface);
+	padding: 1.6rem 1.5rem 1.8rem;
+	transition: background-color 0.2s ease;
+}
+
+.ot-card:hover {
+	background-color: var(--ot-surface);
+	background-image: linear-gradient(var(--ot-accent-soft), var(--ot-accent-soft));
+}
+
+.ot-card h3 {
+	font-family: var(--ot-display);
+	font-size: 1.08rem;
+	font-weight: 640;
+	letter-spacing: -0.01em;
+	line-height: 1.25;
+	margin: 0;
+}
+
+.ot-card p {
+	flex: 1;
+	font-size: 0.9rem;
+	line-height: 1.7;
+	color: var(--ot-ink-soft);
+	margin: 0;
+}
+
+.ot-card a.ot-more {
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: var(--ot-accent);
+}
+
+.ot-card a.ot-more:hover {
+	text-decoration: underline;
+}
+
+/* Tool card: icon tile top-left, hairline arrow box top-right */
+.ot-tool {
+	position: relative;
+	color: inherit;
+	text-decoration: none;
+}
+
+.ot-tool__icon {
+	display: grid;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 6px;
+	background: var(--ot-accent-tile);
+	border: 1px solid var(--ot-accent-edge);
+	color: var(--ot-accent);
+	margin-bottom: 0.4rem;
+}
+
+.ot-tool__arrow {
+	position: absolute;
+	top: 1.5rem;
+	right: 1.5rem;
+	display: grid;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	border: 1px solid var(--ot-line);
+	border-radius: 4px;
+	color: var(--ot-ink-soft);
+	transition:
+		color 0.2s ease,
+		border-color 0.2s ease;
+}
+
+.ot-tool__arrow svg {
+	width: 14px;
+	height: 14px;
+}
+
+.ot-tool:hover .ot-tool__arrow {
+	color: var(--ot-accent);
+	border-color: var(--ot-accent);
+}
+
+/* Motion (docs/suite/pages-design.md): one easing, durations 120/200/320/650 ms */
+.ot-landing {
+	--ot-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ot-btn:active {
+	transform: scale(0.985);
+	transition-duration: 0.12s;
+}
+
+.ot-enter--2 {
+	animation-delay: 80ms;
+}
+
+.ot-enter--3 {
+	animation-delay: 160ms;
+}
+
+.ot-enter--4 {
+	animation-delay: 240ms;
+}
+
+@keyframes ot-enter {
+	from {
+		opacity: 0;
+		transform: translateY(16px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@keyframes ot-reveal {
+	from {
+		opacity: 0;
+		transform: translateY(24px);
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.ot-enter {
+		animation: ot-enter 650ms var(--ot-ease) backwards;
+	}
+
+	.ot-landing.is-reveal [data-reveal]:not(.is-in) {
+		opacity: 0;
+	}
+
+	.ot-landing.is-reveal [data-reveal].is-in {
+		animation: ot-reveal 650ms var(--ot-ease) backwards;
+		animation-delay: calc(var(--i, 0) * 60ms);
+	}
+
+	.ot-btn {
+		transition:
+			background-color 0.2s var(--ot-ease),
+			color 0.2s var(--ot-ease),
+			border-color 0.2s var(--ot-ease),
+			transform 0.12s var(--ot-ease);
+	}
+
+	.ot-card {
+		position: relative;
+		transition:
+			background-color 0.2s var(--ot-ease),
+			box-shadow 0.2s var(--ot-ease),
+			transform 0.2s var(--ot-ease);
+	}
+
+	.ot-card:hover {
+		transform: translateY(-2px);
+		box-shadow: inset 0 0 0 1px var(--ot-accent-edge);
+		z-index: 1;
+	}
+}
+
+@media (max-width: 1000px) {
+	.ot-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 600px) {
+	.ot-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* Chinese headlines: normal tracking, looser leading and no italic accent. */
+.ot-hero__title:lang(zh-CN),
+.ot-h2:lang(zh-CN),
+.ot-finale .ot-h2:lang(zh-CN) {
+	line-height: 1.3;
+	letter-spacing: 0;
+}
+
+.ot-hero__title:lang(zh-CN) em {
+	font-style: normal;
+	font-weight: 680;
+}
+
+.ot-card h3:lang(zh-CN),
+.ot-faq__item summary:lang(zh-CN) {
+	letter-spacing: 0;
+}
+
+/* The ring motif behind the hero frame, shared with the suite's start screen. */
+.ot-hero__stage {
+	position: relative;
+	isolation: isolate;
+}
+.ot-rings {
+	position: absolute;
+	z-index: -1;
+	left: 50%;
+	top: 50%;
+	width: 118%;
+	aspect-ratio: 1;
+	transform: translate(-50%, -50%);
+	fill: none;
+	stroke: var(--ot-line);
+	stroke-width: 0.22;
+	overflow: visible;
+	pointer-events: none;
+}
+.ot-rings circle:nth-child(1) {
+	stroke: var(--ot-accent);
+	opacity: 0.45;
+	stroke-dasharray: 0.6 1.6;
+}
+.ot-rings circle:nth-child(3) {
+	stroke-dasharray: 0.4 1.2;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.ot-rings circle {
+		transform-origin: 50% 50%;
+		transform: rotate(-90deg);
+		animation: ot-ring-draw 1.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+	.ot-rings circle:nth-child(2) {
+		animation-delay: 0.1s;
+	}
+	.ot-rings circle:nth-child(3) {
+		animation-delay: 0.2s;
+	}
+	.ot-rings circle:nth-child(1) {
+		animation:
+			ot-ring-draw 1.4s cubic-bezier(0.22, 1, 0.36, 1) both,
+			ot-ring-turn 120s linear 1.4s infinite;
+	}
+	@keyframes ot-ring-draw {
+		from {
+			opacity: 0;
+			transform: rotate(-120deg) scale(0.92);
+		}
+		to {
+			transform: rotate(-90deg);
+		}
+	}
+	@keyframes ot-ring-turn {
+		from {
+			transform: rotate(-90deg);
+		}
+		to {
+			transform: rotate(270deg);
+		}
+	}
+}
+@media (max-width: 900px) {
+	.ot-rings {
+		display: none;
+	}
+}

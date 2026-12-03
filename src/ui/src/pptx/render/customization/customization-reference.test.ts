@@ -28,7 +28,7 @@ import {
 	replaceCustomizationReference,
 } from './customization-reference';
 
-const DOC_PATH = resolve(__dirname, '../../../../../../viewers/pptx/docs/guide/customization.md');
+const DOC_PATH = resolve(__dirname, '../../../../../../docs/pptx/guide/customization.md');
 
 describe('docs/guide/customization.md', () => {
 	const doc = readFileSync(DOC_PATH, 'utf8');

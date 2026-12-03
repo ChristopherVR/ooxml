@@ -10,7 +10,7 @@ import { objectBodyProperties } from '../../core/utils/body-properties-neutral';
 import { canonicalJson, walkParityCorpus, type ParityVisit } from './drawingml-text-parity-corpus';
 
 /**
- * DrawingML body property parity (docs/agnostic-core-plan.md step 3): the pptx reader and writer
+ * DrawingML body property parity (docs/shared/agnostic-core-plan.md step 3): the pptx reader and writer
  * of the `a:bodyPr` attributes and autofit choice run on the shared body codec
  * (`drawingml/text-body-codec`), and this harness proves the two paths agree over every
  * `a:bodyPr` of every part of every committed deck (`pptx/__tests__/fixtures`, including the

@@ -12,7 +12,7 @@ import { projectNeutralChart } from './chart-neutral-parity-neutral';
 import { projectPptxChart } from './chart-neutral-parity-pptx';
 
 /**
- * Chart parity harness (docs/agnostic-core-plan.md, step 5 and "Risks"): before pptx adopts the
+ * Chart parity harness (docs/shared/agnostic-core-plan.md, step 5 and "Risks"): before pptx adopts the
  * neutral chart model, every chart part of every committed deck is read by BOTH parsers - the deck
  * through `PptxHandler` (the `fast-xml-parser` object tree, `PptxChartData`) and the raw part
  * through `parseChartSpace` (the shared DOM, `ChartSpace`) - and both are projected onto one

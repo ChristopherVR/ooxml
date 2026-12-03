@@ -16,7 +16,7 @@ interface AutomationToolBase {
 	readonly description: string;
 	/**
 	 * The tool's schema version, an integer starting at 1. It is raised whenever the name, a
-	 * required input or an input's type changes incompatibly (`docs/stability.md`), so a client can
+	 * required input or an input's type changes incompatibly (`docs/project/stability.md`), so a client can
 	 * detect a schema change. MCP clients see it as `_meta.schemaVersion`.
 	 */
 	readonly version: number;

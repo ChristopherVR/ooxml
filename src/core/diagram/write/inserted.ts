@@ -2,7 +2,7 @@
 // `docx/diagram-save.ts` so Word and Excel write it the same way): a `doc` point naming the
 // layout, colour and quick-style definitions, and the nodes with their transition pairs and
 // `parOf` connections. No presentation points and no cached drawing: Word and Excel lay a diagram
-// out again from its data and layout parts (docs/agnostic-core-plan.md).
+// out again from its data and layout parts (docs/shared/agnostic-core-plan.md).
 import { createOfficeGuid } from '../../crypto/uuid';
 import { writeFabricatedDiagramData } from './data';
 import { writeEditedDiagramData, type DiagramDataEditNode } from './data-edit';

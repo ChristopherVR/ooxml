@@ -160,7 +160,7 @@ function shiftSqrefs(
  * The preserved worksheet elements whose attribute holds cell references, as [kept element, the
  * element carrying the attribute, the attribute]. `protectedRange@sqref` is
  * Excel's "Allow Edit Ranges" (a password-free edit range), `cellWatch@r` a Watch Window cell and
- * `cellSmartTags@r` a cell with smart tags. `dataConsolidate` is not here: see `docs/parity-checklist.md`.
+ * `cellSmartTags@r` a cell with smart tags. `dataConsolidate` is not here: see `docs/project/parity-checklist.md`.
  */
 const REFERENCE_ATTRIBUTES: readonly (readonly [string, string, string])[] = [
 	['protectedRanges', 'protectedRange', 'sqref'],

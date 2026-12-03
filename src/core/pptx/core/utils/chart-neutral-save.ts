@@ -1,6 +1,6 @@
 /**
  * Saves an edited classic chart part through the shared chart core
- * (docs/agnostic-core-plan.md, chart step C3): the part as stored is read by
+ * (docs/shared/agnostic-core-plan.md, chart step C3): the part as stored is read by
  * `parseChartSpace`, the edits planned by `planNeutralChartSave` are applied
  * with the `chart/edit` operations and the result is written by
  * the shared source-backed writer, retaining no-op bytes and carried top-level children.

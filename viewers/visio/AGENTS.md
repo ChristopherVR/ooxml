@@ -156,10 +156,10 @@ must update `PROVENANCE.md` and retain licenses.
   properties `document`, `pageIndex`, `zoom`, `showToolbar`, `canEdit`, `readOnly`, `ribbonAddIns`,
   `collaboration`, `storage`, `fileProviders` and `customization`, and the events listed there, including
   `collaboration-change` and `file-command`. A contract change updates every adapter, the
-  contract-parity test and `docs/bindings.md`. The
-  building blocks are read-only unless the host passes `canEdit: true` (`docs/building-blocks.md`),
+  contract-parity test and `docs/visio/bindings.md`. The
+  building blocks are read-only unless the host passes `canEdit: true` (`docs/visio/building-blocks.md`),
   `markClean()` declares exported bytes saved, and collaboration merges per page and shape
-  (`docs/collaboration.md`).
+  (`docs/visio/collaboration.md`).
 
 ### Workspace
 
@@ -189,7 +189,7 @@ different core checkout.)
 - Report unsupported features honestly. Plain-text editing does not establish
   rich-text, formula recalculation or native Visio save/reopen fidelity.
   Generated fixtures alone do not establish native visual parity.
-- `docs/parity.md` is the canonical capability table (the documentation site is
+- `docs/visio/parity.md` is the canonical capability table (the documentation site is
   VitePress, like the other viewers'). `bun run test:docs` builds the site and checks
   the ledger's inventory and the honesty statements. Update evidence and limits
   when behavior changes.
@@ -206,7 +206,7 @@ bun run test                # viewer unit and DOM tests
 bun run check:bindings      # native adapter types, lifecycle and SSR
 bun run check:core          # core TypeScript and focused Visio tests
 bun run test:docs           # VitePress docs build, ledger and theme tests
-bun run docs:build          # VitePress docs plus every demo into docs/.vitepress/dist
+bun run docs:build          # VitePress docs plus every demo into docs/visio/.vitepress/dist
 bun run build               # ESM/declarations and the playground in site-dist/
 bun run check               # all non-browser checks and production build
 bun run build:packages      # the seven framework and core distributions
@@ -227,14 +227,14 @@ environment failures and CI results instead of silently skipping checks. Browser
 `/demo/` is the vanilla playground (also at `/demo-vanilla/`); `/demo-react/`, `/demo-vue/`, `/demo-angular/`,
 `/demo-svelte/` and `/demo-solid/` mount the same workspace (`demos/visio/demo/workspace.ts`) through each
 framework binding (`demos/visio/demo-*`, built by `scripts/build-demos.mjs`). The root `scripts/suite/build-pages.mjs`
-runs this viewer's `scripts/suite/build-pages.mjs` (VitePress docs plus every demo, into `docs/.vitepress/dist/`) and
+runs this viewer's `scripts/build-pages.mjs` (VitePress docs plus every demo, into `docs/visio/.vitepress/dist/`) and
 assembles it under `/ooxml/visio/` of the one Pages site. The Office launcher embeds the demo; update its
 registry (`site/apps.js`) when a public demo route changes. Embedded theme follows the shared
 `vitepress-theme-appearance` preference on the GitHub Pages origin.
 
 ## Releasing
 
-See `docs/releasing.md` and the root `docs/releasing.md`. The root release flow
+See `docs/visio/releasing.md` and the root `docs/project/releasing.md`. The root release flow
 (`scripts/release/release-plan.mjs`, `.github/workflows/release.yml`, the Visio package table in
 `scripts/release/viewer-packages.mjs`) versions the packages from conventional commits, writes changelogs
 and publishes with npm trusted publishing. Never run `npm publish` or push release tags manually.

@@ -315,7 +315,7 @@ export interface PptxViewerOptions extends PptxViewerCallbacks, ViewportFitOptio
 	 */
 	hiddenActions?: ToolbarActionId[];
 	/**
-	 * Framework-neutral UI customisation. See docs/guide/customization.md.
+	 * Framework-neutral UI customisation. See docs/pptx/guide/customization.md.
 	 * Seeds the instance's customisation; the `ViewerCustomizationApi` methods
 	 * on the returned instance (`hideRibbonTab`, `setCustomization`, ...)
 	 * change it live. {@link hiddenActions} still applies and is unioned with it.

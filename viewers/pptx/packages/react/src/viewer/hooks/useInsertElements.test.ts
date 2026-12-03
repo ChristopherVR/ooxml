@@ -323,7 +323,7 @@ describe('insert element constants', () => {
 // handleAddChart: `useInsertElements.ts` implements this as a one-line
 // `addElement(createDefaultChartElement(chartKind))`, so exercising the same
 // shared factory it calls verifies the Insert Chart dropdown's "Pareto" entry
-// (docs/guide/limitations.md's ChartEx row) reaches React and produces a
+// (docs/pptx/guide/limitations.md's ChartEx row) reaches React and produces a
 // valid element, without needing to render the hook.
 // ---------------------------------------------------------------------------
 

@@ -18,7 +18,6 @@ import {
 	type TextMeasurer,
 } from '../layout/index';
 import type { PdfEmbeddedFont, PdfFontSet } from '../../pdf/write/pdf-embedded-font';
-import type { PdfCidFont } from '../../pdf/write/pdf-cid-font';
 import type { CompatibilityGeneration } from '../compatibility';
 import {
 	PDF_SYMBOL_FONT,
@@ -466,7 +465,7 @@ export class DocxPdfText {
 		y: number,
 		fragment: LayoutFragment,
 		gapPx: number,
-		wordPlacement?: WordFragmentPlacement,
+		_wordPlacement?: WordFragmentPlacement,
 	): void {
 		const { family, sizePx } = font;
 		text = text.replace(/[\uFE0E\uFE0F]/g, '');

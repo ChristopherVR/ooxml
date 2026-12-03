@@ -1,5 +1,5 @@
 /**
- * The pptx chart adapter (docs/agnostic-core-plan.md, steps 5 and 6): pptx builds its chart model
+ * The pptx chart adapter (docs/shared/agnostic-core-plan.md, steps 5 and 6): pptx builds its chart model
  * (`PptxChartData`) from the neutral `c:chartSpace` model (`chart/parseChartSpace`) for classic
  * chart parts. This module holds the chart-level pieces: chart type, the first group's settings,
  * chrome flags, 3-D view, the style overlay and the pairing of each neutral chart group with its

@@ -338,7 +338,7 @@ export interface PowerPointViewerProps {
 	 */
 	showCompatibilityToasts?: boolean;
 	/**
-	 * Framework-neutral UI customisation. See docs/guide/customization.md.
+	 * Framework-neutral UI customisation. See docs/pptx/guide/customization.md.
 	 *
 	 * Hides ribbon tabs/buttons, Options pages/sections/settings, File tab
 	 * pages/cards, context-menu commands, panels, features and dialogs; locks

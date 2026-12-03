@@ -6,7 +6,7 @@
 
 [**Open the app**](https://christophervr.github.io/ooxml/) &nbsp;&middot;&nbsp;
 [**Suite overview**](../../.github/README.md#ooxml-office-the-whole-suite-in-one-app) &nbsp;&middot;&nbsp;
-[**Integration and limits**](../../docs/suite-integration.md) &nbsp;&middot;&nbsp;
+[**Integration and limits**](../../docs/suite/integration.md) &nbsp;&middot;&nbsp;
 [**Desktop**](../../desktop/README.md)
 
 [![OOXML Office in use: opening a workbook and a deck from the file library and switching between live document tabs](../../.github/assets/suite-workspace.gif)](https://christophervr.github.io/ooxml/)
@@ -23,7 +23,7 @@ The first visit asks where to start:
 - **One product on its own**: [Word](../../viewers/docx#readme), [Excel](../../viewers/xlsx#readme), [PowerPoint](../../viewers/pptx#readme), [Visio](../../viewers/visio#readme) or [Teams](../../viewers/teams#readme), each installable on its own under `apps/word/`, `apps/excel/`, `apps/powerpoint/`, `apps/visio/` and `apps/teams/`.
 - **Documentation**: the hub at [`/ooxml/docs/`](https://christophervr.github.io/ooxml/docs/) (`site/docs/`), which links every manual.
 
-The suite and the standalone apps share local profiles and documents when served from the same origin. Install them from the account menu or the browser's install command. The look of every page follows [the pages design system](../../docs/pages-design.md).
+The suite and the standalone apps share local profiles and documents when served from the same origin. Install them from the account menu or the browser's install command. The look of every page follows [the pages design system](../../docs/suite/pages-design.md).
 
 The start screen and the sidebar link to the [sample files](../../samples/README.md): the gallery at [`/ooxml/samples/`](https://christophervr.github.io/ooxml/samples/) opens a sample in its editor through `?sample=<id>`. The desktop app ships without the samples.
 
@@ -39,11 +39,11 @@ bun run preview:suite  # serves it, by default on port 8123
 
 ## Status and limits
 
-Profiles are local conveniences, not sign-in. Files stay in the browser's IndexedDB and are never uploaded; Download always gives the saved bytes. The only cloud drive is a OneDrive connection the host configures, and document co-authoring is not yet wired to suite files. The full list is in [integration and limitations](../../docs/suite-integration.md); per-product gaps are in the [parity checklist](../../docs/parity-checklist.md).
+Profiles are local conveniences, not sign-in. Files stay in the browser's IndexedDB and are never uploaded; Download always gives the saved bytes. The only cloud drive is a OneDrive connection the host configures, and document co-authoring is not yet wired to suite files. The full list is in [integration and limitations](../../docs/suite/integration.md); per-product gaps are in the [parity checklist](../../docs/project/parity-checklist.md).
 
 ## Privacy and network use
 
-The suite uses the editors, so their privacy notes apply. On top of them: the assistant is offline by default and talks to a provider only when the user or the deployment's [`ai-config.json`](../../docs/suite-ai-config.md) selects one; OneDrive is off unless the host configures it; Settings > Fonts chooses Google Fonts (the default), your own font server, or no downloads; and the installed app checks its own origin for updates. Every request is listed in [PRIVACY.md](../../PRIVACY.md#ooxml-office-suite-viewersoffice-suite-the-github-pages-site-and-the-desktop-app).
+The suite uses the editors, so their privacy notes apply. On top of them: the assistant is offline by default and talks to a provider only when the user or the deployment's [`ai-config.json`](../../docs/suite/ai-config.md) selects one; OneDrive is off unless the host configures it; Settings > Fonts chooses Google Fonts (the default), your own font server, or no downloads; and the installed app checks its own origin for updates. Every request is listed in [PRIVACY.md](../../PRIVACY.md#ooxml-office-suite-viewersoffice-suite-the-github-pages-site-and-the-desktop-app).
 
 ## License
 

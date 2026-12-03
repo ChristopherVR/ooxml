@@ -3,7 +3,7 @@
 // parts are kept byte for byte. An edited diagram keeps its `w:drawing` markup (only the extent can
 // change) while its data part is rewritten by the neutral writer and its cached drawing is dropped
 // (relationship, part and content type), because Word ignores a stale drawing and lays the diagram
-// out again (docs/agnostic-core-plan.md). The run markup is written by write-diagram-drawing.ts.
+// out again (docs/shared/agnostic-core-plan.md). The run markup is written by write-diagram-drawing.ts.
 import type JSZip from 'jszip';
 import {
 	writeEditedDiagramData,

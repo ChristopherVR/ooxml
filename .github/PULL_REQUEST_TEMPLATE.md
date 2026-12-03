@@ -38,6 +38,7 @@ viewers/ are part of this repository: change them in the same PR. Delete if none
 
 ## Checks run locally
 
+- [ ] `bun run verify` (what CI runs for these commits; add `--browser` for the browser suites I touched)
 - [ ] `bun run lint`
 - [ ] `bun run fmt:check`
 - [ ] `bun run typecheck`

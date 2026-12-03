@@ -6,7 +6,7 @@
  * request carries. The UI only offers what the policy leaves to the user. Without a configuration
  * the assistant is off: no chat, no Ask AI, no assistant pane. The suite demo ships a configuration
  * that turns it on. Normalising and authorising live in `ooxml-core/ai`; this module only loads
- * the configuration. See docs/suite-ai-config.md.
+ * the configuration. See docs/suite/ai-config.md.
  */
 import { aiFeatureEnabled, normalizeAiPolicy } from 'ooxml-core/ai';
 import { providers } from './provider-catalog.js';

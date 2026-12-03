@@ -8,7 +8,7 @@
 
 [Live demo](https://christophervr.github.io/ooxml/visio/demo-angular/) · [Documentation](https://christophervr.github.io/ooxml/visio/) · [Angular guide](https://christophervr.github.io/ooxml/visio/frameworks/angular) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/visio/packages/angular/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
 
-[![The Visio editor in use: selecting a shape in a cross-functional flowchart, zooming in, scrolling and opening another page](https://raw.githubusercontent.com/ChristopherVR/ooxml/main/viewers/visio/docs/public/hero-viewer.gif)](https://christophervr.github.io/ooxml/apps/visio/?sample=order-to-delivery-flowchart)
+[![The Visio editor in use: selecting a shape in a cross-functional flowchart, zooming in, scrolling and opening another page](https://raw.githubusercontent.com/ChristopherVR/ooxml/main/docs/visio/public/hero-viewer.gif)](https://christophervr.github.io/ooxml/apps/visio/?sample=order-to-delivery-flowchart)
 
 ## Install
 
@@ -133,7 +133,7 @@ The interface ships in English, German, Spanish, French and Simplified Chinese. 
 - Most EMF records, EMF+, WMF and OLE objects, VDX files and legacy binary stencils are not supported; legacy `.vsd` opens as a read-only preview.
 - Visio's connector routing and Re-Layout are partial, and native visual equivalence is not established.
 
-See the [capability ledger](https://christophervr.github.io/ooxml/visio/parity) and the [parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/parity-checklist.md).
+See the [capability ledger](https://christophervr.github.io/ooxml/visio/parity) and the [parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
 ## Privacy and network use
 
@@ -150,7 +150,7 @@ See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#wor
 
 ## Browser support
 
-The last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/browser-support.md)). Angular 21 or 22. Node.js 22.3 or newer for builds, tests and server rendering.
+The last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/browser-support.md)). Angular 21 or 22. Node.js 22.3 or newer for builds, tests and server rendering.
 
 ## Documentation and demos
 

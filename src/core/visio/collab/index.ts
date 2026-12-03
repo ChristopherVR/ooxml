@@ -1,6 +1,6 @@
 // Real-time collaboration for Visio drawings (`ooxml-core/visio/collab`): the Yjs mapping of a
 // VSDX package (pages, shapes and connects as keyed entries, every other part verbatim) and the
-// binding that keeps an editor and a shared drawing in step. See docs/collab-area.md.
+// binding that keeps an editor and a shared drawing in step. See docs/shared/collab.md.
 export {
 	VISIO_EDIT_ORIGIN,
 	VISIO_FIXUP_ORIGIN,

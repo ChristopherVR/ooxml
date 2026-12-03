@@ -72,7 +72,7 @@ for (const name of selected) {
 	const dir = join(ROOT, 'viewers', name);
 	for (const script of VIEWERS[name].prepare) run('bun', ['run', script], dir);
 	run(process.execPath, ['scripts/build-pages.mjs'], dir);
-	const built = join(dir, 'docs', '.vitepress', 'dist');
+	const built = join(ROOT, 'docs', name, '.vitepress', 'dist');
 	const index = join(built, 'index.html');
 	if (!existsSync(index) || statSync(index).size === 0) {
 		throw new Error(`${name}: the page build did not produce ${index}`);

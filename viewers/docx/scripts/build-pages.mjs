@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const docs = resolve(root, 'docs');
+const docs = resolve(root, '..', '..', 'docs', 'docx');
 const dist = resolve(docs, '.vitepress', 'dist');
 const node = process.execPath;
 const vitepressCli = resolve(docs, 'node_modules', 'vitepress', 'bin', 'vitepress.js');
@@ -18,8 +18,8 @@ const demos = [
 	{ framework: 'solid', route: 'demo-solid' },
 ];
 
-function run(script, args, env = process.env) {
-	const result = spawnSync(node, [script, ...args], { cwd: root, env, stdio: 'inherit' });
+function run(script, args, env = process.env, cwd = root) {
+	const result = spawnSync(node, [script, ...args], { cwd, env, stdio: 'inherit' });
 	if (result.error) throw result.error;
 	if (result.status !== 0)
 		throw new Error(`Command failed (${result.status}): ${script} ${args.join(' ')}`);
@@ -27,11 +27,12 @@ function run(script, args, env = process.env) {
 
 if (!existsSync(resolve(docs, 'node_modules', 'vitepress'))) {
 	throw new Error(
-		'VitePress is missing. Install the docs dependencies with `bun install --cwd docs`.',
+		'VitePress is missing. Install the workspace dependencies with `bun install` at the repository root.',
 	);
 }
 
-run(vitepressCli, ['build', 'docs']);
+// From the site folder, so its markdown resolves VitePress's own vue.
+run(vitepressCli, ['build', '.'], process.env, docs);
 
 for (const { framework, route } of demos) {
 	const outDir = resolve(dist, route);

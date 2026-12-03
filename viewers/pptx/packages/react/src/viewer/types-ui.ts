@@ -753,7 +753,7 @@ export interface PowerPointViewerProps extends ViewportFitOptions {
 	ai?: PptxAiConfig | PptxAiAssistant;
 
 	/**
-	 * Framework-neutral UI customisation. See docs/guide/customization.md.
+	 * Framework-neutral UI customisation. See docs/pptx/guide/customization.md.
 	 * Unioned with `hiddenActions`. A new object replaces the whole
 	 * customisation, including edits made through the handle helpers.
 	 */

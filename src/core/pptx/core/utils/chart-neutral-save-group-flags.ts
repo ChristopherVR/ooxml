@@ -1,6 +1,6 @@
 /**
  * Chart group settings edited on their own, saved through the shared chart core
- * (docs/agnostic-core-plan.md, chart step C3): `varyColors`, the bar direction, the scatter style
+ * (docs/shared/agnostic-core-plan.md, chart step C3): `varyColors`, the bar direction, the scatter style
  * and the `standard` grouping flag of a kept chart type. The object-tree writers wrote none of the
  * first three on an existing part (the edit was lost on save) and wrote the grouping flag only
  * where the container allowed it; a type change keeps deciding these through the type planner.

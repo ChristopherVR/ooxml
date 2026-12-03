@@ -5,8 +5,8 @@ canonical: `CLAUDE.md` only imports it, so edit this file and never fork the two
 
 ## READ FIRST: this repository is UI, bindings and a reference server
 
-All team-workspace **logic** lives in the `teams` area of `ooxml-core` (source in the
-`ChristopherVR/ooxml` repository, `src/core/teams`, documented in its `docs/teams-area.md`): the chat
+All team-workspace **logic** lives in the `teams` area of `ooxml-core` (source in this
+repository, `src/core/teams`, documented in `docs/teams/dev/area.md`): the chat
 CRDT, presence, calls, signaling, server configuration and the `createTeamsClient` store. The
 **visual primitives** (avatar, app rail, channel list, chat list, composer, pre-join, call grid and
 controls) live in `ooxml-ui` (`src/ui/src/teams`). This repository holds:
@@ -62,10 +62,10 @@ bun run pack:smoke --workspace-runtime          # the same, with this checkout's
 Seven packages are published, each with its own version and tag `<npm-name>@<version>`:
 `openteams-{react,vue,angular,svelte,solid,vanilla}-viewer` and `openteams-server`. Releases are
 run by the repository root's flow (`scripts/release/release-plan.mjs`, `scripts/release/viewer-packages.mjs`,
-`.github/workflows/release.yml`; this folder's `.github/` is inert), which plans from Conventional
+`.github/workflows/release.yml`), which plans from Conventional
 Commits, writes the changelogs, tags and publishes through npm trusted publishing. This folder has
-no `release:plan` or `publish:local`. Details: `docs/releasing.md` here and the root
-`docs/releasing.md`.
+no `release:plan` or `publish:local`. Details: `docs/teams/releasing.md` and the root
+`docs/project/releasing.md`.
 
 Never run `npm publish` by hand, never bump versions or edit `CHANGELOG.md` files by hand (the
 release commit does), and never add `file:` or `link:` ranges, or a `teams-viewer` dependency, to a
@@ -79,7 +79,7 @@ the registry's `ooxml-core` and `ooxml-ui`, as an outside user would.
 TypeScript strict (`exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`), tabs, single quotes.
 **No em-dashes** (U+2014) anywhere: source, comments, docs, commits, UI copy. Commits follow
 Conventional Commits with the area as scope (`teams` for this viewer; the root `AGENTS.md` lists the
-others, such as `docs`, `ci` and `deps`); the type sets the version bump, so see `CONTRIBUTING.md`. Trunk-based:
+others, such as `docs`, `ci` and `deps`); the type sets the version bump, so see the root `CONTRIBUTING.md`. Trunk-based:
 commit to `main`.
 
 ## Honesty

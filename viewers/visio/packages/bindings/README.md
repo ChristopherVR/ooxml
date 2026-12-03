@@ -2,7 +2,7 @@
 
 **Private source for the six native framework adapters of the Visio viewer. It is not published to npm.**
 
-`bun run build:packages` (in `viewers/visio`) bundles each entry point into its framework distribution under `packages/{react,vue,angular,svelte,solid,vanilla}`, and those packages are what is published. Install one of them instead; see the [Visio viewer README](../../README.md) and the [bindings guide](../../docs/bindings.md).
+`bun run build:packages` (in `viewers/visio`) bundles each entry point into its framework distribution under `packages/{react,vue,angular,svelte,solid,vanilla}`, and those packages are what is published. Install one of them instead; see the [Visio viewer README](../../README.md) and the [bindings guide](../../../../docs/visio/bindings.md).
 
 ## Entry points
 

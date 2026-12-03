@@ -1,9 +1,9 @@
 /**
- * Builds the GitHub Pages site: the VitePress documentation in docs/, then the playground into
+ * Builds the GitHub Pages site: the VitePress documentation in docs/visio/ (repository root), then the playground into
  * /demo/ (vanilla; the route the Office launcher has always embedded), a copy of it at
  * /demo-vanilla/ (the name the other viewers use) and one demo per framework into /demo-<id>/.
  *
- * `node scripts/suite/build-pages.mjs [outDir] [--browser-tests]`: docs/.vitepress/dist by default. The
+ * `node scripts/build-pages.mjs [outDir] [--browser-tests]`: docs/visio/.vitepress/dist by default. The
  * browser-test build serves the site from "/" (DOCS_BASE) and adds the test API entry.
  */
 import { spawnSync } from 'node:child_process';
@@ -16,14 +16,15 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const browserTests = args.includes('--browser-tests');
 const outArg = args.find((arg) => !arg.startsWith('--'));
-const dist = resolve(root, outArg ?? 'docs/.vitepress/dist');
+const docs = resolve(root, '..', '..', 'docs', 'visio');
+const dist = outArg ? resolve(root, outArg) : resolve(docs, '.vitepress', 'dist');
 const node = process.execPath;
-const vitepressCli = resolve(root, 'docs', 'node_modules', 'vitepress', 'bin', 'vitepress.js');
+const vitepressCli = resolve(docs, 'node_modules', 'vitepress', 'bin', 'vitepress.js');
 const viteCli = resolve(root, 'node_modules', 'vite', 'bin', 'vite.js');
 
-function run(script, scriptArgs, env = {}) {
+function run(script, scriptArgs, env = {}, cwd = root) {
 	const result = spawnSync(node, [script, ...scriptArgs], {
-		cwd: root,
+		cwd,
 		env: { ...process.env, ...env },
 		stdio: 'inherit',
 	});
@@ -34,15 +35,18 @@ function run(script, scriptArgs, env = {}) {
 
 if (!existsSync(vitepressCli)) {
 	throw new Error(
-		'VitePress is missing. Install the docs dependencies with `npm ci --prefix docs`.',
+		'VitePress is missing. Install the workspace dependencies with `bun install` at the repository root.',
 	);
 }
 
 // 1. The documentation. VitePress empties its output folder, so it goes first.
-run(vitepressCli, ['build', 'docs'], {
-	DOCS_OUT: dist,
-	...(browserTests ? { DOCS_BASE: '/' } : {}),
-});
+// From the site folder, so its markdown resolves VitePress's own vue.
+run(
+	vitepressCli,
+	['build', '.'],
+	{ DOCS_OUT: dist, ...(browserTests ? { DOCS_BASE: '/' } : {}) },
+	docs,
+);
 
 // 2. The playground at /demo/ (Vite writes demo/index.html and assets/ beside the docs).
 run(viteCli, ['build', ...(browserTests ? ['--mode', 'browser-tests'] : [])], { PAGES_OUT: dist });

@@ -1,4 +1,4 @@
-// The preservation guarantee of viewers/xlsx/docs/preservation.md: parts, relationships and XML the
+// The preservation guarantee of docs/xlsx/preservation.md: parts, relationships and XML the
 // model does not represent survive an edit and a save, or are reported. The package below holds
 // one of each kind of unmodelled content; an edit changes one cell and the save must keep the rest.
 import JSZip from 'jszip';

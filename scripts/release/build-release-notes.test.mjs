@@ -130,7 +130,7 @@ bun add ooxml-core@^2
 \`\`\`
 
 > [!NOTE]
-> Read the [guide](../migration-2.0.md).
+> Read the [guide](2.0/migration.md).
 
 ## Faster files
 
@@ -262,7 +262,7 @@ test('writeReleasePages renders every post and copies its media next to the page
 		writeFileSync(join(root, 'docs/releases/2.0/assets/clip.poster.png'), 'png');
 		writeFileSync(
 			join(root, 'docs/releases/2.0.md'),
-			'# OOXML 2.0\n\nLede.\n\n## Fast\n\n![Clip](assets/clip.gif)\n\nSee [guide](../migration-2.0.md#top).\n',
+			'# OOXML 2.0\n\nLede.\n\n## Fast\n\n![Clip](assets/clip.gif)\n\nSee [guide](2.0/migration.md#top).\n',
 		);
 		assert.deepEqual(writeReleasePages(out, { root }), ['2.0']);
 		const html = readFileSync(join(out, 'releases/2.0/index.html'), 'utf8');
@@ -270,7 +270,7 @@ test('writeReleasePages renders every post and copies its media next to the page
 		assert.match(html, /poster="assets\/clip.poster.png"/);
 		assert.match(
 			html,
-			/href="https:\/\/github.com\/ChristopherVR\/ooxml\/blob\/main\/docs\/migration-2.0.md#top"/,
+			/href="https:\/\/github.com\/ChristopherVR\/ooxml\/blob\/main\/docs\/releases\/2.0\/migration.md#top"/,
 		);
 		assert.equal(readFileSync(join(out, 'releases/2.0/assets/clip.mp4'), 'utf8'), 'mp4');
 		assert.equal(readFileSync(join(out, 'releases/releases.css'), 'utf8'), 'body{}');
@@ -434,11 +434,11 @@ test('still images offer controlled playback and the release guide links back to
 		writeFileSync(join(root, 'docs/releases/2.0/assets/demo.mp4'), 'mp4');
 		writeFileSync(
 			join(root, 'docs/releases/2.0.md'),
-			'# OOXML 2.0\n\nRead the [guide](../migration-2.0.md#upgrade).\n\n## Demo\n\n![Exporting a slide](2.0/assets/demo.svg)\n\n_[Video](2.0/assets/demo.mp4)._\n',
+			'# OOXML 2.0\n\nRead the [guide](2.0/migration.md#upgrade).\n\n## Demo\n\n![Exporting a slide](2.0/assets/demo.svg)\n\n_[Video](2.0/assets/demo.mp4)._\n',
 		);
 		writeFileSync(
-			join(root, 'docs/migration-2.0.md'),
-			'# Migration\n\nRead the [post](releases/2.0.md#demo).\n\n## Upgrade\n',
+			join(root, 'docs/releases/2.0/migration.md'),
+			'# Migration\n\nRead the [post](../2.0.md#demo).\n\n## Upgrade\n',
 		);
 		assert.deepEqual(writeReleasePages(out, { root }), ['2.0']);
 		const blog = readFileSync(join(out, 'releases/2.0/index.html'), 'utf8');

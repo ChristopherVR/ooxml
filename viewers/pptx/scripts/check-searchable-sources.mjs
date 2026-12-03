@@ -65,7 +65,7 @@ const SEARCHED_ROOTS = [
 	'demos/pptx',
 	'e2e/pptx',
 	'viewers/pptx/scripts',
-	'viewers/pptx/docs',
+	'docs/pptx',
 ];
 
 function* walk(directory) {

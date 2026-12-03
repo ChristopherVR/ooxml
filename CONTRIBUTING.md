@@ -1,6 +1,6 @@
 # Contributing to ooxml
 
-Thanks for wanting to help. Please read the [Code of Conduct](CODE_OF_CONDUCT.md) first. Found a security problem? Do **not** open a public issue: see [SECURITY.md](SECURITY.md). Questions and early ideas belong in [Discussions](https://github.com/ChristopherVR/ooxml/discussions) (Q&A and Ideas), or in the Discord server (see [docs/discord.md](docs/discord.md)); issues are for bugs and agreed feature requests.
+Thanks for wanting to help. Please read the [Code of Conduct](CODE_OF_CONDUCT.md) first. Found a security problem? Do **not** open a public issue: see [SECURITY.md](SECURITY.md). Questions and early ideas belong in [Discussions](https://github.com/ChristopherVR/ooxml/discussions) (Q&A and Ideas), or in the Discord server (see [docs/project/discord.md](docs/project/discord.md)); issues are for bugs and agreed feature requests.
 
 ## What belongs here
 
@@ -14,7 +14,7 @@ This repository publishes `ooxml-core`, `ooxml-ui`, `ooxml-mcp` and the viewer p
 
 ## Getting set up
 
-You need [Bun](https://bun.sh/) and Node.js 22.3 or newer.
+You need [Bun](https://bun.sh/) and Node.js 22.3 or newer (Visio's package needs 22.12 or newer).
 
 ```bash
 git clone https://github.com/ChristopherVR/ooxml.git
@@ -85,7 +85,7 @@ Commits **must** follow [Conventional Commits](https://www.conventionalcommits.o
 - **scope**: the area: `units`, `color`, `geometry`, `xml`, `opc`, `docx`, `pptx`, `xlsx`, `visio`, `drawingml`, `chart`, `math`, `text`, `i18n`, `ribbon`, `teams`, `automation`, `ai`, `collab`, `ui`, `site`, `ci`, `deps`, `docs`.
 - **subject**: imperative, lower-case, no trailing period, header at most 72 characters.
 
-Whether a commit releases at all is decided by the **paths it touches**, not its type: only changes to a package's published files release a new version of that package (for `ooxml-core`: `src/core/` outside tests, the bundler and declaration configs, the manifest's shipping fields, the licence files; for `ooxml-ui`: everything under `src/ui/` outside tests). Tests, docs, CI and fixtures never do, whatever their type, and a test-only `feat` does not raise the bump level. See [docs/releasing.md](docs/releasing.md).
+Whether a commit releases at all is decided by the **paths it touches**, not its type: only changes to a package's published files release a new version of that package (for `ooxml-core`: `src/core/` outside tests, the bundler and declaration configs, the manifest's shipping fields, the licence files; for `ooxml-ui`: everything under `src/ui/` outside tests). Tests, docs, CI and fixtures never do, whatever their type, and a test-only `feat` does not raise the bump level. See [docs/project/releasing.md](docs/project/releasing.md).
 
 Examples: `feat(xml): add a streaming serializer`, `fix(opc): resolve relative part names`, `feat(docx)!: rename the section model`.
 
@@ -132,7 +132,7 @@ By contributing you agree that your contributions are licensed under the [Apache
 
 `links.yml` checks external links. `.github/workflows/docs-health.yml` runs `scripts/checks/check-docs.mjs` weekly (no network) and keeps one `docs-health` issue up to date. Run it yourself with `bun run docs:check` (it writes `docs-health.md`; add `--warn-only` to `node scripts/checks/check-docs.mjs` to never fail). It checks every tracked Markdown file except changelogs:
 
-- **Errors:** relative links and images that do not resolve (VitePress `/guide/foo` links resolve against `viewers/<product>/docs`), repository paths in inline code that do not exist (`src/...`, `docs/...`, `viewers/...` and so on; globs and `<placeholders>` are allowed), stale terms, and VitePress sidebar or nav `link:` values with no page.
+- **Errors:** relative links and images that do not resolve (VitePress `/guide/foo` links resolve against `docs/<product>`), repository paths in inline code that do not exist (`src/...`, `docs/...`, `viewers/...` and so on; globs and `<placeholders>` are allowed), stale terms, and VitePress sidebar or nav `link:` values with no page.
 - **Warnings:** `#anchor` fragments with no heading, English docs pages in no sidebar, and translations older than their English page. English pages missing from a locale are listed as counts only and never open the issue; `translationScope` in the config limits which pages a locale is meant to cover.
 
 Stale-term rules, routes generated at build time (framework demos, per-package release pages) and paths to skip live in `scripts/checks/check-docs.config.json`. Prefer fixing the document; add an `allow` entry only when the old term is there on purpose (rename history, provenance), or end a line with `em-dash: intended`.

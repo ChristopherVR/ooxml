@@ -12,7 +12,7 @@ import type { PptxThemeFormatScheme, ShapeStyle, XmlObject } from '../../core/ty
 import { LegacyThemeFormatSchemeRuntime } from '../helpers/legacy-theme-format-scheme';
 
 /**
- * DrawingML theme format scheme parity (docs/agnostic-core-plan.md step 3). The pptx format scheme
+ * DrawingML theme format scheme parity (docs/shared/agnostic-core-plan.md step 3). The pptx format scheme
  * reader, the `fillRef`/`lnRef`/`effectRef` resolution with its `phClr` substitution and the
  * master `p:clrMap` reader run on the shared DrawingML model (`parseThemeFormatScheme`,
  * `resolveTheme*Style`, `parseThemeColorMap`). This harness compares them with the object-tree

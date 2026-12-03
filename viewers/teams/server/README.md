@@ -4,7 +4,7 @@
 
 [![npm](https://img.shields.io/npm/v/openteams-server.svg)](https://www.npmjs.com/package/openteams-server)
 [![license](https://img.shields.io/npm/l/openteams-server.svg)](https://github.com/ChristopherVR/ooxml/blob/main/viewers/teams/LICENSE)
-[![status: beta](https://img.shields.io/badge/status-beta-orange.svg)](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md)
+[![status: beta](https://img.shields.io/badge/status-beta-orange.svg)](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md)
 
 [Server guide](https://christophervr.github.io/ooxml/teams/server) · [Deploying](https://christophervr.github.io/ooxml/teams/deploy) · [Live demo](https://christophervr.github.io/ooxml/teams/demo/) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/teams/server/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
 
@@ -229,7 +229,7 @@ anybody from a private chat or the roster, but never write in another person's n
 rides in the signed session, so a change takes effect at the next sign-in; revoke sessions to force
 it. `enforceAuthorship: false` or `TEAMS_ENFORCE_AUTHORSHIP=0` disables the checks. Yjs client ids
 and who may post where are not checked; the full list is in
-[teams-area.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams-area.md).
+[teams-area.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams/dev/area.md).
 
 ### What the server guarantees, and what it does not
 
@@ -264,10 +264,10 @@ and who may post where are not checked; the full list is in
 
 Run it behind a reverse proxy that terminates TLS and upgrades WebSockets (browsers refuse `ws://`
 from an `https://` page), and add a TURN server for calls across strict networks. The
-[deployment guide](https://github.com/ChristopherVR/ooxml/blob/main/viewers/teams/docs/deploy.md)
+[deployment guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams/deploy.md)
 covers TLS with a Caddy example, TURN, a Docker recipe (not yet built and tested), backup and
 restore, compaction, metrics, upgrading and a production checklist;
-[bring your own server](https://github.com/ChristopherVR/ooxml/blob/main/viewers/teams/docs/server.md)
+[bring your own server](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams/server.md)
 documents every endpoint and the three contracts.
 
 ## Privacy and network use
@@ -291,7 +291,7 @@ participant's network addresses, does. See
   [`openteams-solid-viewer`](https://www.npmjs.com/package/openteams-solid-viewer) and
   [`openteams-vanilla-viewer`](https://www.npmjs.com/package/openteams-vanilla-viewer).
 - Build your own server on [`ooxml-core/teams`](https://www.npmjs.com/package/ooxml-core)
-  ([teams-area.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams-area.md)).
+  ([teams-area.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams/dev/area.md)).
 - Part of [ooxml](https://github.com/ChristopherVR/ooxml#readme).
 
 ## License

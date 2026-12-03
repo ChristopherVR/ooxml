@@ -13,7 +13,7 @@
  * The URL is read from the clipboard and sent straight to `gh` on stdin: it is never echoed, put
  * in an argument list or written to disk. `prs` and `issues` use GitHub's native Discord endpoint
  * (the URL plus `/github`), and re-running one replaces its existing webhook instead of adding a
- * second. Needs the `gh` CLI with repository admin rights. See docs/discord.md.
+ * second. Needs the `gh` CLI with repository admin rights. See docs/project/discord.md.
  */
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';

@@ -167,6 +167,12 @@ const ALL_VIEWERS = Object.keys(VIEWERS);
 /** Files whose change can affect everything: dependencies, compiler and test configuration, CI. */
 const EVERYTHING =
 	/^(package\.json|bun\.lockb?|\.oxfmtrc\.json|\.github\/workflows\/ci\.yml|scripts\/ci\/ci-(plan|base|manifests|graph|lockfile)\.(mjs|test\.mjs)|scripts\/ci\/test-(workers|sequencer)\.(mjs|d\.mts)|src\/core\/(package\.json|tsconfig[^/]*\.json|vitest\.[^/]+|tsup[^/]*\.ts|tsdown[^/]*\.ts))$/;
+/**
+ * A product docs site lives at `docs/<viewer>/` but is checked by its viewer, so the planner reads
+ * it as the viewer's `docs/` folder (`viewers/<viewer>/docs/`) before the generic `docs/` rule.
+ */
+const VIEWER_SITE = /^docs\/(docx|xlsx|pptx|visio|teams)\//;
+export const asViewerPath = (file) => file.replace(VIEWER_SITE, 'viewers/$1/docs/');
 /** Files that change nothing CI checks. */
 const INERT = /^(docs\/|[^/]+\.md$|LICENSE|NOTICE|\.gitignore|\.gitattributes|\.claude\/|memory\/)/;
 /** Changelogs, which the release flow writes: only the changelog check in the `scripts` job reads them. */
@@ -651,7 +657,7 @@ function verifyCommands(name, { groups }) {
  * been counted (the planner then reports a placeholder and the workflow counts).
  */
 export function plan(changed, { full = false, testFiles, reference = false, reach } = {}) {
-	const files = changed.filter(Boolean);
+	const files = changed.filter(Boolean).map(asViewerPath);
 	const everything = full || files.some((file) => EVERYTHING.test(file));
 	const live = files.filter(
 		(file) => !INERT.test(file) && !VIEWER_INERT.test(file) && !CHANGELOG.test(file),

@@ -3,7 +3,7 @@
 // accepts. `validateTeamsUpdate` answers, before the server applies an update to a room document:
 // would this update, applied on top of the current state, make the authenticated actor forge or
 // destroy somebody else's message or reaction? The room document is never modified. What this does
-// and does not cover is listed in docs/teams-area.md ("Server-side authorship"). DOM-free. New code.
+// and does not cover is listed in docs/teams/dev/area.md ("Server-side authorship"). DOM-free. New code.
 import * as decoding from 'lib0/decoding';
 import * as Y from 'yjs';
 import { MAX_UPDATE_BYTES } from '../collab/codec';
@@ -249,7 +249,7 @@ function checkReaction(
  * moderator. The chat directory follows `validate-chats.ts`, which answers an out-of-date edit with
  * `reverts` on an accepted verdict. Message text and the reactions
  * per message are capped (`maxMessageChars`, `maxReactionsPerMessage`). Everything else passes;
- * see the coverage list in docs/teams-area.md.
+ * see the coverage list in docs/teams/dev/area.md.
  *
  * An update that depends on state the server lacks stays pending in Yjs and would be applied later
  * unchecked, so it is refused as `incomplete-update`. No row may take on a value JSON cannot carry

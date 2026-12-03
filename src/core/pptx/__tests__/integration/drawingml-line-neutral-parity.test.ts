@@ -6,7 +6,7 @@ import { OBJECT_DRAWING_VIEW } from '../../core/color/object-drawing-view';
 import { canonicalJson, walkParityCorpus, type ParityVisit } from './drawingml-text-parity-corpus';
 
 /**
- * DrawingML line parity (docs/agnostic-core-plan.md step 3): the shared `a:ln` field reader
+ * DrawingML line parity (docs/shared/agnostic-core-plan.md step 3): the shared `a:ln` field reader
  * (`drawingml/line-read.ts`) serves the DOM line reader (`parseDrawingLine`) and the pptx text
  * outline and underline line readers (`extractTextRunStyle`) over the object-tree view. This
  * harness reads every `a:ln` and `a:uLn` of every committed deck through both views, paired by

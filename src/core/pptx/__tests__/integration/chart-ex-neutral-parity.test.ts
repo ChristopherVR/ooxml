@@ -12,7 +12,7 @@ import type { PptxChartData, PptxElement } from '../../index';
 import { projectNeutralChartEx, projectPptxChartEx } from './chart-ex-neutral-parity-project';
 
 /**
- * ChartEx parity harness (docs/agnostic-core-plan.md, chart step C5): every committed chartex part
+ * ChartEx parity harness (docs/shared/agnostic-core-plan.md, chart step C5): every committed chartex part
  * (the PowerPoint chart gallery, the Word and Excel chart-family samples) and a synthetic part using
  * every modelled element is read through BOTH public models: `PptxHandler` (the host styles and
  * shared ChartEx read adapter, `PptxChartData`) and `parseChartExSpace` (the shared

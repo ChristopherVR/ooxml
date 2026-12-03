@@ -2,7 +2,7 @@
 // document (`teams:meta` map, key `schemaVersion`) and the ordered migrations that bring an older
 // document up to it. A client that meets a NEWER schema than it supports does not write: it reports
 // `unsupported-schema` and its transport stops sending document changes (see `readOnlyTransport`).
-// Compatibility rules: docs/teams-area.md. DOM-free. New code.
+// Compatibility rules: docs/teams/dev/area.md. DOM-free. New code.
 import * as decoding from 'lib0/decoding';
 import * as Y from 'yjs';
 import type { Transport } from '../collab/provider';

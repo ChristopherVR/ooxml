@@ -14,7 +14,7 @@
  *   endpoints. `ipc:` and `http://ipc.localhost` are the desktop shell's IPC channel. `blob:` and
  *   `data:` are documents and images the editors read back (embedded fonts, canvas exports).
  * - font-src: `blob:` serves fonts embedded in a document; fonts.gstatic.com serves fonts a
- *   document uses but neither the device nor the file has (docs/font-loading.md).
+ *   document uses but neither the device nor the file has (docs/shared/font-loading.md).
  * - frame-src: this site's own pages, linked video players (YouTube and Vimeo), and Microsoft
  *   Forms response frames opened by the presenter. A Teams website tab offers
  *   "Open externally" instead of showing the site inside the app.

@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   PowerPoint COM ground truth for the WordArt `can` interior-outline
-  measurement (docs/guide/visual-effects.md, "WordArt envelope glyph-outline
+  measurement (docs/pptx/guide/visual-effects.md, "WordArt envelope glyph-outline
   warping"). Exports every slide of the deck written by
   `make-wordart-can-fixture.ts` as a PNG at a fixed pixel size, for
   `measure-wordart-can-viewer.mjs` to score the viewer against.

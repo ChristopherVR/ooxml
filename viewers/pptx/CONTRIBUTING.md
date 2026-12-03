@@ -4,9 +4,9 @@ Thanks for wanting to help. This document covers how to get set up, the rules
 that are load-bearing (breaking them breaks releases or ships a half-finished
 feature), and what reviewers will check on your PR.
 
-Please read the [Code of Conduct](CODE_OF_CONDUCT.md) first. Found a security
+Please read the [Code of Conduct](../../CODE_OF_CONDUCT.md) first. Found a security
 vulnerability rather than a bug? Do **not** open a public issue: see
-[SECURITY.md](SECURITY.md).
+[SECURITY.md](../../SECURITY.md).
 
 ---
 
@@ -207,8 +207,8 @@ Pushes to `main` are never scoped.
 
 **Playwright does not run on pull requests from forks.** It needs a dev server
 and a browser per framework and is by far the slowest part of the pipeline, so
-it runs on the push to `main` after merge instead. A maintainer can force the
-full sweep on your PR by adding the `full-ci` label, and will do so for anything
+it runs on the push to `main` after merge instead. A maintainer can ask for the
+full sweep on your PR, and will do so for anything
 touching rendering, layout, or presentation behaviour.
 
 That means a green tick on a fork PR is not proof the e2e suite passes. Run the
@@ -272,8 +272,8 @@ suite with a longer timeout instead.
 
 ## Documentation
 
-The VitePress site in `docs/` is separate from the root Bun workspace. See
-[the documentation maintenance guide](docs/README.md) for setup, validation,
+The VitePress site lives in `docs/pptx/` at the repository root. See
+[the documentation maintenance guide](../../docs/pptx/README.md) for setup, validation,
 translation coverage, and generated release pages. Documentation changes should
 be checked against public exports and source types, then built with
 `bun run docs:build`.
@@ -417,7 +417,7 @@ bun run typecheck:fresh  # instead of typecheck when packages are not built yet
 bun run e2e          # if you touched anything user-visible
 ```
 
-Fill in the [PR template](.github/PULL_REQUEST_TEMPLATE.md) honestly. The parity
+Fill in the [PR template](../../.github/PULL_REQUEST_TEMPLATE.md) honestly. The parity
 section is the part reviewers read first: if you touched UI, tell us which
 bindings you checked, not just which ones you changed.
 

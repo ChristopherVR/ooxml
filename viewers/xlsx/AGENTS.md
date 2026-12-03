@@ -90,7 +90,7 @@ re-emit its events as callbacks.
   external or OLAP sources and Power Query are preserved but not shown or refreshed, the sparkline style
   gallery is missing, chart style definitions cannot be authored, surface charts show a
   labelled frame, a chart part the model cannot carry is never rewritten and is reported, and a SmartArt
-  drawn with an approximate layout is badged as such; `docs/features.md` has the full table).
+  drawn with an approximate layout is badged as such; `docs/xlsx/features.md` has the full table).
   Never claim Excel parity or lossless export.
 - Bun, TypeScript strict mode (with `exactOptionalPropertyTypes` and
   `noUncheckedIndexedAccess`, no `any`), Vitest (tests next to the code) and
@@ -160,8 +160,8 @@ first. The release flow rewrites the ranges to the versions released with them.
 ### GitHub Pages
 
 `https://christophervr.github.io/ooxml/xlsx/` is the docs site (VitePress in
-`docs/`), deployed by the repository's `.github/workflows/pages.yml` on pushes to `main` that touch
-`viewers/`, `demos/`, `e2e/`, `src/core/`, `src/ui/`, `site/` or the Pages build scripts. `scripts/suite/build-pages.mjs` also
+`docs/xlsx/` at the repository root), deployed by the repository's `.github/workflows/pages.yml` on pushes to `main` that touch
+`viewers/`, `docs/xlsx/`, `demos/`, `e2e/`, `src/core/`, `src/ui/`, `site/` or the Pages build scripts. `scripts/suite/build-pages.mjs` also
 builds the demo once per framework at `/demo/` (React), `/demo-vue/`,
 `/demo-angular/`, `/demo-vanilla/`, `/demo-svelte/` and `/demo-solid/`. The
 Office-suite launcher at `https://christophervr.github.io/ooxml/` embeds those
@@ -190,8 +190,8 @@ planner runs from the repository root (`bun run release:plan`).
 
 ## Releasing
 
-Releases are automated from conventional commits, through the repository's root flow (`docs/releasing.md` at the root);
-`viewers/xlsx/docs/releasing.md` points to it.
+Releases are automated from conventional commits, through the repository's root flow (`docs/project/releasing.md` at the root);
+`docs/xlsx/releasing.md` points to it.
 
 - The root `scripts/release/release-plan.mjs` (with `scripts/release/viewer-packages.mjs`) versions each published package from the commits
   since its own `<npm-name>@<version>` tag (for example
@@ -212,9 +212,9 @@ This repository uses **trunk-based development**: commit directly to `main`.
 **Do not create feature branches unless the user explicitly asks for one**;
 this overrides any default "branch before committing" assumption. Keep each
 commit small and releasable, since every push to `main` can be released by the
-next hourly run. Run the local checks CI runs (typecheck, unit, script and
-browser tests, `build:packages`, `check:published`, `pack:smoke`) before
-pushing; do not push untested code to `main`.
+next hourly run. Run `bun run verify` from your own worktree before pushing (add this viewer's
+`test:browser`, `build:packages`, `check:published` and `pack:smoke` when you touch what they
+cover); do not push untested code to `main`.
 
 > The working tree is sometimes shared by parallel agent sessions, and another
 > session may switch the checkout underneath you. Before committing, run
@@ -232,9 +232,8 @@ enforces them. The format is load-bearing: the type sets the version bump
 **paths** a commit touches decide which packages release (tests, docs, demos
 and CI never release anything).
 
-- Scope is the package or area: `core`, `web-component`, `bindings`, `react`,
-  `vue`, `angular`, `svelte`, `solid`, `vanilla`, `demo`, `release`, `ci`,
-  `deps`, `docs`.
+- Scope is the area from the root list (`docx`, `ui`, `ci`, `deps`, `docs`, ...);
+  package names are not scopes.
 - Subject: imperative, lower-case, no trailing period, header at most 72
   characters.
 - Write multi-line messages with a real heredoc or `git commit -F <file>`;

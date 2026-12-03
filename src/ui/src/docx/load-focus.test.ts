@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { createDocument, saveDocx } from 'ooxml-core/docx';
 import { registerDocxEditor } from './index';
 import type { DocxEditorElement } from './component';
@@ -41,9 +41,8 @@ it.each<[DocumentView, boolean]>([
 		expect(editor.getNavigationProps().onViewModeChange(mode)).toBe(true);
 		await flush();
 		await editor.load(await documentBytes());
-		await flush();
+		await vi.waitFor(() => expect(editor.getNavigationProps().viewMode).toBe(mode));
 		expect(document.activeElement).toBe(button);
-		expect(editor.getNavigationProps().viewMode).toBe(mode);
 	},
 );
 

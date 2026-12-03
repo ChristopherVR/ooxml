@@ -13,7 +13,7 @@
 //   import { AutosaveService, buildSaveSlides } from 'pptx-angular-viewer/internals';
 //
 // Generated from `packages/angular/src/viewer/**/*.ts`. If you add, rename, or remove a building
-// block here, update `docs/angular/services-reference.md` in the same change.
+// block here, update `docs/pptx/angular/services-reference.md` in the same change.
 
 // ── Orchestration services (provided on PowerPointViewerComponent, composed via inject()) ──
 export { AutosaveService } from './viewer/autosave.service';

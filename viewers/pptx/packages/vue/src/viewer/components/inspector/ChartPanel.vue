@@ -67,7 +67,7 @@ const chartData = computed<PptxChartData | null>(() => chartElement.value?.chart
 
 const series = computed(() => chartData.value?.series ?? []);
 const categories = computed(() => chartData.value?.categories ?? []);
-// "Pareto" has no `PptxChartType` of its own (docs/guide/limitations.md's
+// "Pareto" has no `PptxChartType` of its own (docs/pptx/guide/limitations.md's
 // ChartEx row): it is `chartType: 'histogram'` plus a `paretoLine`-layout
 // series, so the select must resolve it via `resolveDisplayedChartType`
 // rather than reading `chartData.chartType` raw, or a re-opened Pareto chart

@@ -277,7 +277,7 @@ test('tests, changelogs, docs and workspace wiring release nothing', () => {
 		'src/ui/src/index.test.ts': 'test\n',
 		'src/ui/CHANGELOG.md': '# Changelog\n',
 		'CHANGELOG.md': '# Changelog\n',
-		'docs/releasing.md': 'x\n',
+		'docs/project/releasing.md': 'x\n',
 	});
 	const manifest = JSON.parse(readFileSync(join(r.root, 'src/core/package.json'), 'utf8'));
 	r.commit('build: declare the workspace', {

@@ -1,4 +1,4 @@
-// Format-neutral chart edit operations over `ChartSpace` (docs/agnostic-core-plan.md, chart step
+// Format-neutral chart edit operations over `ChartSpace` (docs/shared/agnostic-core-plan.md, chart step
 // C1): pure functions that return a new model, shared by the PowerPoint, Word, Excel and Visio
 // editors. Each module records which product's semantics its operations follow.
 export * from './draft';

@@ -1,7 +1,7 @@
 /**
  * Scratch tooling (not committed): generates the FULL 32-condition fixture
  * for the item-2 (metal/circle specular-masking) re-score
- * (docs/guide/limitations.md "3-D shapes and scenes" row): `circle`/`angle`/
+ * (docs/pptx/guide/limitations.md "3-D shapes and scenes" row): `circle`/`angle`/
  * `hardEdge`/`softRound` x `matte`/`metal` x `a:lightRig/@dir`
  * `t`/`r`/`b`/`l`, `threePt` rig, `orthographicFront` camera, a 24pt
  * `a:bevelT`, matching the ORIGINAL 32-condition campaign's geometry

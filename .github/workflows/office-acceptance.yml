@@ -3,7 +3,8 @@ name: Office acceptance
 # Runs the native Office acceptance scripts (Word, Excel, PowerPoint, Visio through COM) on a
 # self-hosted Windows runner with the desktop apps installed. Hosted runners have no Office, so
 # this never runs in the main CI. It only reads the repository and uploads results: it never
-# publishes, tags or pushes. See docs/office-acceptance.md for setting up the runner.
+# publishes, tags or pushes. See docs/project/releasing.md#native-office-acceptance for setting up
+# the runner.
 on:
   schedule:
     - cron: '23 4 * * 0' # weekly, Sunday

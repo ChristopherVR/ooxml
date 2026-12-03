@@ -21,7 +21,7 @@ const LOCALE_ALIASES: Record<string, ViewerLocaleCode> = {
  * embed URL the same way instead of each hand-rolling the lookup.
  *
  * Used by the docs landing page's live demo embed
- * (`docs/.vitepress/theme/landing/useLiveDemo.ts`) to keep the embedded
+ * (`docs/pptx/.vitepress/theme/landing/useLiveDemo.ts`) to keep the embedded
  * viewer's language in sync with the active documentation locale.
  *
  * @param search - The page's query string, e.g. `window.location.search`

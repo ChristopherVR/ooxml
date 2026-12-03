@@ -1,5 +1,5 @@
 /* The samples gallery: the documentation hub's page (../docs/docs.css) with one card per file.
-   A card is a hub card with a framed preview above it; see docs/pages-design.md. */
+   A card is a hub card with a framed preview above it; see docs/suite/pages-design.md. */
 /* The sidebar comes before the page's h1, so its group labels are captions, not headings: the
    first heading a reader meets is the page title. They look as the hub's labels do. */
 .docs-nav-caption {

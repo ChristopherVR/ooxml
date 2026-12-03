@@ -9,7 +9,7 @@ For teams and products that want chat and calls they host themselves, with no ho
 [![npm](https://img.shields.io/npm/v/openteams-react-viewer.svg?label=openteams-react-viewer)](https://www.npmjs.com/package/openteams-react-viewer)
 [![npm](https://img.shields.io/npm/v/openteams-server.svg?label=openteams-server)](https://www.npmjs.com/package/openteams-server)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![status: beta](https://img.shields.io/badge/status-beta-orange.svg)](../../docs/stability.md)
+[![status: beta](https://img.shields.io/badge/status-beta-orange.svg)](../../docs/project/stability.md)
 
 [**Live demo**](https://christophervr.github.io/ooxml/teams/demo/) &middot;
 [**Docs**](https://christophervr.github.io/ooxml/teams/) &middot;
@@ -17,7 +17,7 @@ For teams and products that want chat and calls they host themselves, with no ho
 [**Packages**](#packages) &middot;
 [**Changelog**](CHANGELOG.md)
 
-[![OpenTeams in use: posting two messages in a channel and reacting to one](docs/public/hero-workspace.gif)](https://christophervr.github.io/ooxml/apps/teams/)
+[![OpenTeams in use: posting two messages in a channel and reacting to one](../../docs/teams/public/hero-workspace.gif)](https://christophervr.github.io/ooxml/apps/teams/)
 
 </div>
 
@@ -93,7 +93,7 @@ deployment (accounts, session secret, origins, TLS) start from the
 
 ## Status and limits
 
-OpenTeams is **Beta** ([stability](../../docs/stability.md)): the 2.0 packages run on sync protocol
+OpenTeams is **Beta** ([stability](../../docs/project/stability.md)): the 2.0 packages run on sync protocol
 2, and no production deployment has been reported yet.
 
 - No end-to-end encryption, SSO or password reset.
@@ -103,8 +103,8 @@ OpenTeams is **Beta** ([stability](../../docs/stability.md)): the 2.0 packages r
 - The reference server is one process with rooms in memory; it does not scale horizontally.
 
 See [limitations](https://christophervr.github.io/ooxml/teams/limitations),
-[teams-parity.md](../../docs/teams-parity.md) and
-[parity-checklist.md](../../docs/parity-checklist.md).
+[teams-parity.md](../../docs/teams/dev/parity.md) and
+[parity-checklist.md](../../docs/project/parity-checklist.md).
 
 ## Privacy and network use
 
@@ -131,7 +131,7 @@ Sample files to try: https://christophervr.github.io/ooxml/samples/
 [Limitations](https://christophervr.github.io/ooxml/teams/limitations) &middot;
 [Live demos](https://christophervr.github.io/ooxml/teams/demos)
 
-The workspace logic is the `teams` area of the core ([teams-area.md](../../docs/teams-area.md)),
+The workspace logic is the `teams` area of the core ([teams-area.md](../../docs/teams/dev/area.md)),
 and `<teams-app>` with its binding wiring lives in `src/ui/src/teams` (`ooxml-ui/teams`). This
 folder holds the bindings, the reference server and the docs site; the demos are `demos/teams/`
 and the browser tests `e2e/teams/` at the repository root. [AGENTS.md](AGENTS.md) explains the
@@ -156,7 +156,7 @@ bun run build:pages    # the docs site and every demo, as deployed (bun install 
 Open `http://127.0.0.1:5173/?name=Ada` and, in another tab, `?name=Bob`: two people in one
 workspace. `?local=1` runs without the server, and `TEAMS_USE_DIST=1` makes the demos use the built
 packages. Cameras and microphones need `localhost` or HTTPS. Releases are automated from
-Conventional Commits ([docs/releasing.md](docs/releasing.md)); contributions follow
+Conventional Commits ([docs/teams/releasing.md](../../docs/teams/releasing.md)); contributions follow
 [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ## License

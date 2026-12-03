@@ -110,7 +110,7 @@ Put the shared `--office-*` tokens and `data-office-theme="light" | "dark" | "au
 - **Shadow roots.** `installOfficeUiTheme()` installs one stylesheet in the document; pass a `ShadowRoot` to scope it, or use `installOfficeUiThemeFor(element)` for every enclosing shadow root. Product canvases and `prepareOfficeUiBlock()` do this for you.
 - **Product variables.** The products' own `--dve-*`, `--xve-*`, `--vv-*` and `--pptx-*` overrides still work and win for that product. `shadcnBridge(':host', '--dve-')` or `themeBridge(selector, map)` feed every `--office-*` colour from an existing variable set.
 
-The theme is separate from an Office document's embedded theme. The token map and style rules are recorded in [shared UI decisions](https://github.com/ChristopherVR/ooxml/blob/main/docs/ooxml-ui-plan.md).
+The theme is separate from an Office document's embedded theme. The token map and style rules are recorded in [shared UI decisions](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/ooxml-ui-plan.md).
 
 ## Ribbon add-in tabs
 
@@ -143,7 +143,7 @@ A command runs its `run` callback, then dispatches the bubbling, composed `offic
 
 `setOfficeAddInCatalog(editor, entries)` exposes trusted host commands in the shared Office Add-ins dialog (Get Add-ins, My Add-ins), and `setOfficeAddInStorefront(editor, ...)` turns on its Store pivot, which is off by default.
 
-Upload My Add-in installs an add-in-only XML manifest, a unified JSON manifest or a `.zip` app package after a consent step. Installs stay in editor memory unless the host passes a preference store with `setOfficeAddInPreferences` (the suite and demos use the IndexedDB store from `ooxml-ui/suite`). `setOfficeAddInMarketplaceResolver` lets a host resolve a Marketplace link or `WA...` asset id through its own backend; the library never fetches one itself. `setOfficeAddInRuntime` runs compatible task panes in sandboxed frames from HTTPS origins the host approves, and only after the host sets `frameSrcEnforced: true` once its page's CSP `frame-src` allowlist is in place. Word and Excel give a pane a text selection bridge. Marketplace resolution and execution are off by default, and the dialog, validator and runtime load on first use. See [the add-ins plan](../../docs/office-addins-plan.md) and [PRIVACY.md](../../PRIVACY.md).
+Upload My Add-in installs an add-in-only XML manifest, a unified JSON manifest or a `.zip` app package after a consent step. Installs stay in editor memory unless the host passes a preference store with `setOfficeAddInPreferences` (the suite and demos use the IndexedDB store from `ooxml-ui/suite`). `setOfficeAddInMarketplaceResolver` lets a host resolve a Marketplace link or `WA...` asset id through its own backend; the library never fetches one itself. `setOfficeAddInRuntime` runs compatible task panes in sandboxed frames from HTTPS origins the host approves, and only after the host sets `frameSrcEnforced: true` once its page's CSP `frame-src` allowlist is in place. Word and Excel give a pane a text selection bridge. Marketplace resolution and execution are off by default, and the dialog, validator and runtime load on first use. See [the add-ins plan](../../docs/suite/office-addins-plan.md) and [PRIVACY.md](../../PRIVACY.md).
 
 ## Framework binding kit
 
@@ -153,13 +153,13 @@ Upload My Add-in installs an add-in-only XML manifest, a unified JSON manifest o
 
 - **DOM renderer.** `ooxml-ui/pptx/dom` renders a parsed slide without a framework: `loadPresentation()` resolves pictures and media through the core handler, and `renderSlideStage()` with `createDefaultRegistry()` draws a slide into a `Document` at the scale you ask for. The host owns navigation, media and playback; the renderer does not edit or collaborate on its own.
 - **Lifetimes.** Call `disposePptxRenderStage(stage)` before removing a stage (thumbnails and export stages too) and `revokeBlobUrls()` on the URLs `loadPresentation()` returned. `releasePptxRenderCaches()` empties the bounded render caches once every viewer sharing the module has closed.
-- **Fonts.** `buildFontCatalog` (also at `ooxml-ui/pptx/render/font-catalog`) builds the font picker rows; `includeWeightVariants: true` adds weight faces. See [font loading](https://github.com/ChristopherVR/ooxml/blob/main/docs/font-loading.md#font-picker-weights).
+- **Fonts.** `buildFontCatalog` (also at `ooxml-ui/pptx/render/font-catalog`) builds the font picker rows; `includeWeightVariants: true` adds weight faces. See [font loading](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/font-loading.md#font-picker-weights).
 - **Symbol fonts.** When Wingdings or Symbol is missing, known characters map to Unicode with a bundled Noto Sans Symbols 2 subset (inline WOFF2, no request). It is an approximation; host CSP must allow `font-src data:`.
 - **Headless controllers.** Undo history, autosave and recovery, and the collaboration session are framework-free controllers (`getSnapshot()`, `subscribe()`, typed actions) that each binding adapts with one store adapter.
 
 ## Host services
 
-`ooxml-ui/controls` (and the package root) export helpers product hosts reuse: `createLiveColorInput` for preview and commit colour transactions, `createDialogSession` for asynchronous submit and dismissal, the font services `buildFontCatalog`, `scanAvailableFontFamilies` and `createFontFaceScope`, and `createRecoveryScheduler`. Dispose font scopes and sessions when the host unmounts. For your own storage, use [`DocumentStorage` and `createStorageSession`](https://github.com/ChristopherVR/ooxml/blob/main/docs/storage-integrations.md); for OneDrive, [`ooxml-core/embedding/onedrive`](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md), with Microsoft sign-in supplied by the host.
+`ooxml-ui/controls` (and the package root) export helpers product hosts reuse: `createLiveColorInput` for preview and commit colour transactions, `createDialogSession` for asynchronous submit and dismissal, the font services `buildFontCatalog`, `scanAvailableFontFamilies` and `createFontFaceScope`, and `createRecoveryScheduler`. Dispose font scopes and sessions when the host unmounts. For your own storage, use [`DocumentStorage` and `createStorageSession`](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/storage-integrations.md); for OneDrive, [`ooxml-core/embedding/onedrive`](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md), with Microsoft sign-in supplied by the host.
 
 ## Elements
 
@@ -342,7 +342,7 @@ Only what every Office product needs lives in the shared entries. Product ribbon
 
 The elements render and edit locally and collect no analytics or telemetry. Code the editors load on demand (dialogs, galleries, workers, equation and theme codecs, Visio's TIFF and metafile decoders, Excel's non-English dictionaries and `FILTERXML` support) comes from the app's own origin and carries no document data. Beyond that, a request leaves the device only in these cases:
 
-- **Fonts that are neither installed nor embedded.** PowerPoint (`ooxml-ui/pptx`) downloads them from Google Fonts by default; turn it off with `googleFonts: false` or point it at your mirror with `googleFonts: { baseUrl }`. `<docx-editor>`, `<xlsx-editor>` and `<visio-viewer>` take the same `googleFonts` value but download nothing unless the host sets it or the reader turns on File > Options > Trust Center > "Download fonts that are not installed or embedded" (off by default; a host value locks it). Only public catalogue family names are sent, never the file or its text. See [font loading](https://github.com/ChristopherVR/ooxml/blob/main/docs/font-loading.md).
+- **Fonts that are neither installed nor embedded.** PowerPoint (`ooxml-ui/pptx`) downloads them from Google Fonts by default; turn it off with `googleFonts: false` or point it at your mirror with `googleFonts: { baseUrl }`. `<docx-editor>`, `<xlsx-editor>` and `<visio-viewer>` take the same `googleFonts` value but download nothing unless the host sets it or the reader turns on File > Options > Trust Center > "Download fonts that are not installed or embedded" (off by default; a host value locks it). Only public catalogue family names are sent, never the file or its text. See [font loading](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/font-loading.md).
 - **Host font files.** Every product takes a `fonts` option (`HostFontsOption` from `ooxml-ui/docx`, `ooxml-ui/xlsx`, `ooxml-ui/visio` and `ooxml-ui/pptx`): `{ family, data, bold?, italic? }` bytes, a `FontFace` or a `{ family, src }` URL, registered in the page by the shared `createHostFonts` (`src/fonts/host-fonts.ts`) before the first layout and used by the PDF exports and print. The webfont lookup skips the families it names from the moment it is set, so none is requested from Google Fonts. Only a `src` URL you name is fetched; nothing is stored.
 - **PowerPoint linked pictures and media** are fetched only after the reader chooses Enable Content (`allowExternalContent` changes that). Word, Excel and Visio never fetch linked content.
 - **PowerPoint Share and Broadcast**, only when started: to the server you configure, or with none to a public signaling server and public STUN servers (configure your own `signaling`).
@@ -355,7 +355,7 @@ Screenshots and screen recordings use the browser's own picker and stay in memor
 
 ## Browser support
 
-- The last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/browser-support.md)).
+- The last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/browser-support.md)).
 - Node.js 22.3 or newer for server rendering and tests; importing an entry never touches the DOM.
 
 ## Development
@@ -379,7 +379,7 @@ The UI build stages the PowerPoint declarations from `src/core/dist/pptx` in the
 - [Documentation hub](https://christophervr.github.io/ooxml/docs/) and the editor packages of every framework: [Word](https://github.com/ChristopherVR/ooxml/tree/main/viewers/docx#readme), [Excel](https://github.com/ChristopherVR/ooxml/tree/main/viewers/xlsx#readme), [PowerPoint](https://github.com/ChristopherVR/ooxml/tree/main/viewers/pptx#readme), [Visio](https://github.com/ChristopherVR/ooxml/tree/main/viewers/visio#readme) and [OpenTeams](https://github.com/ChristopherVR/ooxml/tree/main/viewers/teams#readme).
 - [Chart elements](https://github.com/ChristopherVR/ooxml/blob/main/src/ui/src/chart/README.md), [SmartArt elements](https://github.com/ChristopherVR/ooxml/blob/main/src/ui/src/smartart/README.md) and the [binding kit](https://github.com/ChristopherVR/ooxml/blob/main/src/ui/src/bindings/README.md).
 - [`ooxml-core`](https://www.npmjs.com/package/ooxml-core): the models, parsers, writers and editing commands these elements draw.
-- [Shared UI decisions](https://github.com/ChristopherVR/ooxml/blob/main/docs/ooxml-ui-plan.md): the layout, style rules, tag aliases and token map behind this package.
+- [Shared UI decisions](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/ooxml-ui-plan.md): the layout, style rules, tag aliases and token map behind this package.
 
 ## License
 

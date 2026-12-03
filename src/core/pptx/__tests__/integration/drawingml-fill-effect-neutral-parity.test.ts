@@ -14,7 +14,7 @@ import { PptxRuntimeDependencyFactory } from '../../core/core/factories/PptxRunt
 import type { XmlObject } from '../../core/types';
 
 /**
- * DrawingML fill and effect parity (docs/agnostic-core-plan.md step 3): the pptx gradient codec
+ * DrawingML fill and effect parity (docs/shared/agnostic-core-plan.md step 3): the pptx gradient codec
  * (`PptxGradientStyleCodec`) reads `a:gradFill` through the shared reader
  * (`drawingml/gradient-read.ts`) over the object-tree view, and the DOM fill reader runs the same
  * reader over the DOM view. This harness reads every `a:gradFill` of every committed deck through

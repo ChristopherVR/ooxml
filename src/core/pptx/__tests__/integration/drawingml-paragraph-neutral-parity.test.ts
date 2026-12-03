@@ -28,7 +28,7 @@ import {
 import { canonicalJson, walkParityCorpus, type ParityVisit } from './drawingml-text-parity-corpus';
 
 /**
- * DrawingML paragraph property parity (docs/agnostic-core-plan.md step 3): the pptx readers and
+ * DrawingML paragraph property parity (docs/shared/agnostic-core-plan.md step 3): the pptx readers and
  * writers of the paragraph attributes, spacing, the bullet group (size, font, type and the
  * follow-text markers) and tab stops run on the shared codec (`drawingml/text-paragraph-codec`),
  * and this harness proves the two paths agree over every `a:pPr`, `a:defPPr` and `a:lvlNpPr` of

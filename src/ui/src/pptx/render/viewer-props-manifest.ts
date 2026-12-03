@@ -55,7 +55,7 @@ export const VIEWER_PROPS: readonly ViewerSurfaceEntry[] = [
 	{ id: 'filePath' },
 	{ id: 'fileName' },
 	{ id: 'canEdit', names: EDITABLE_NAMES },
-	// The inverse of the edit switch in every binding: true wins over it (see docs/embedding.md).
+	// The inverse of the edit switch in every binding: true wins over it (see docs/shared/embedding.md).
 	{ id: 'readOnly' },
 	{ id: 'autosave' },
 	{ id: 'autosaveIntervalMs' },

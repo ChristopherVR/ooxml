@@ -1,6 +1,6 @@
 /**
  * Scores the viewer's WordArt `can` rendering against the PowerPoint COM
- * exports written by `measure-wordart-can-com.ps1` (docs/guide/visual-effects.md,
+ * exports written by `measure-wordart-can-com.ps1` (docs/pptx/guide/visual-effects.md,
  * "WordArt envelope glyph-outline warping").
  *
  * Drives headless Chromium against a running demo (the vanilla demo resolves

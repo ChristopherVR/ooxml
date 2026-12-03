@@ -7,7 +7,7 @@
  *
  * `build-suite.mjs` and `build-pages.mjs` call `writeReleasePages(out)` after copying `site/`.
  * The post is a GitHub-readable Markdown file; the page reads these parts of it (see the
- * "Release post" section of docs/pages-design.md for the whole contract):
+ * "Release post" section of docs/suite/pages-design.md for the whole contract):
  *
  * - `# Title`, then a paragraph with `**Published:**` (the metadata line, ` | ` between items),
  *   then optionally an image alone in a paragraph: the hero.
@@ -496,7 +496,7 @@ export function writeReleasePages(out, { root = ROOT } = {}) {
 		const assets = new Map();
 		const target = join(out, 'releases', name);
 		mkdirSync(join(target, 'assets'), { recursive: true });
-		const guide = `docs/migration-${name}.md`;
+		const guide = `${POSTS_DIR}/${name}/migration.md`;
 		const hasGuide = existsSync(join(root, guide));
 		const config = join(dir, name, 'showcase.json');
 		const showcase = existsSync(config) ? JSON.parse(readFileSync(config, 'utf8')) : undefined;

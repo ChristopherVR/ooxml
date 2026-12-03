@@ -4,7 +4,7 @@
 
 [Live demo](https://christophervr.github.io/ooxml/visio/demo/) · [Docs](https://christophervr.github.io/ooxml/visio/) · [Samples](https://christophervr.github.io/ooxml/samples/) · [Packages](#packages) · [Changelog](CHANGELOG.md)
 
-[![The Visio editor in use: selecting a shape in a cross-functional flowchart, zooming in, scrolling and opening another page](docs/public/hero-viewer.gif)](https://christophervr.github.io/ooxml/apps/visio/?sample=order-to-delivery-flowchart)
+[![The Visio editor in use: selecting a shape in a cross-functional flowchart, zooming in, scrolling and opening another page](../../docs/visio/public/hero-viewer.gif)](https://christophervr.github.io/ooxml/apps/visio/?sample=order-to-delivery-flowchart)
 
 ## Packages
 
@@ -58,21 +58,21 @@ Every framework has the same shape: the same properties, the same events and the
 - **Files:** `.vsdx`, `.vsdm`, `.vstx` and `.vstm` open as drawings; `.vssx` and `.vssm` stencils open in the Shapes window; legacy `.vsd` previews read-only. Saving writes a new copy, and a VBA project is kept, never run.
 - **Objects:** master inheritance, groups, background pages, paths, arcs, splines and bounded NURBS, themes and variants, rich text, pictures, a subset of EMF, and embedded charts (including ChartEx) with Edit Data.
 - **Export and print:** SVG, PNG and PDF export (vector pages with extractable standard-font text), print preview and frozen print artifacts.
-- **Collaboration:** the `collaboration` property shares the open drawing in a room, merged per page and shape ([collaboration](docs/collaboration.md)).
-- **Host integration:** `--office-*` theming, `customization` capabilities and hidden tabs, host-owned `storage` and `fileProviders` (such as OneDrive), ribbon add-in tabs, and [building blocks](docs/building-blocks.md) for your own layout.
+- **Collaboration:** the `collaboration` property shares the open drawing in a room, merged per page and shape ([collaboration](../../docs/visio/collaboration.md)).
+- **Host integration:** `--office-*` theming, `customization` capabilities and hidden tabs, host-owned `storage` and `fileProviders` (such as OneDrive), ribbon add-in tabs, and [building blocks](../../docs/visio/building-blocks.md) for your own layout.
 - **Bounded and local:** drawings parse in a worker with a time limit and a memory budget; pages of up to about 10,000 shapes open, and a drawing too large to edit opens read-only with the reason.
 
 ## Status and limits
 
-**Beta** ([stability labels](../../docs/stability.md#current-labels)). The API changes only with a changelog note.
+**Beta** ([stability labels](../../docs/project/stability.md#current-labels)). The API changes only with a changelog note.
 
 - There is no written preservation guarantee yet: saving is not guaranteed to keep everything a file contains.
-- Plain-text editing and the shape clipboard are experimental ([viewer API](docs/api.md)).
+- Plain-text editing and the shape clipboard are experimental ([viewer API](../../docs/visio/api.md)).
 - There is no general ShapeSheet recalculation; each edit has its own admission rules and other edits are refused.
 - Most EMF records, EMF+, WMF and OLE objects, VDX files and legacy binary stencils are not supported.
 - Visio's connector routing and Re-Layout are partial, and native visual equivalence is not established.
 
-The [capability ledger](docs/parity.md) separates implemented code, tested evidence and missing functionality; the [verification record](docs/verification.md) holds the native Visio checks, and open gaps are tracked in the [parity checklist](../../docs/parity-checklist.md).
+The [capability ledger](../../docs/visio/parity.md) separates implemented code, tested evidence and missing functionality; the [verification record](../../docs/visio/verification.md) holds the native Visio checks, and open gaps are tracked in the [parity checklist](../../docs/project/parity-checklist.md).
 
 ## Privacy and network use
 
@@ -84,7 +84,7 @@ Sample files to try: https://christophervr.github.io/ooxml/samples/
 
 ## Documentation
 
-[Guide](https://christophervr.github.io/ooxml/visio/) · [Getting started](docs/getting-started.md) · [Viewer API](docs/api.md) · [Bindings](docs/bindings.md) · [Framework guides](docs/frameworks/) · [Building blocks](docs/building-blocks.md) · [Theming](docs/theming.md) · [Collaboration](docs/collaboration.md) · [OneDrive](docs/onedrive.md) · [Architecture](docs/architecture.md) · [Capability ledger](docs/parity.md) · [Verification record](docs/verification.md) · [Corpus setup](docs/corpus.md) · [Releasing](docs/releasing.md)
+[Guide](https://christophervr.github.io/ooxml/visio/) · [Getting started](../../docs/visio/getting-started.md) · [Viewer API](../../docs/visio/api.md) · [Bindings](../../docs/visio/bindings.md) · [Framework guides](../../docs/visio/frameworks/) · [Building blocks](../../docs/visio/building-blocks.md) · [Theming](../../docs/visio/theming.md) · [Collaboration](../../docs/visio/collaboration.md) · [OneDrive](../../docs/visio/onedrive.md) · [Architecture](../../docs/visio/architecture.md) · [Capability ledger](../../docs/visio/parity.md) · [Verification record](../../docs/visio/verification.md) · [Corpus setup](../../docs/visio/corpus.md) · [Releasing](../../docs/visio/releasing.md)
 
 ## Development
 
@@ -106,7 +106,7 @@ bun run test:browser             # Playwright workflows, then the packed-package
 bun run check                    # every non-browser check and the production build
 ```
 
-The demos are in `demos/visio/` and the browser tests in `e2e/visio/`, at the repository root. `CHROMIUM_PATH` selects a Chromium for the browser tests. `bun run test:corpus -- LIBVISIO_CHECKOUT POI_CHECKOUT` runs the optional hash-pinned corpus ([corpus setup](docs/corpus.md)). Releases are automated from Conventional Commits ([release policy](docs/releasing.md)); never run `npm publish` or push release tags by hand.
+The demos are in `demos/visio/` and the browser tests in `e2e/visio/`, at the repository root. `CHROMIUM_PATH` selects a Chromium for the browser tests. `bun run test:corpus -- LIBVISIO_CHECKOUT POI_CHECKOUT` runs the optional hash-pinned corpus ([corpus setup](../../docs/visio/corpus.md)). Releases are automated from Conventional Commits ([release policy](../../docs/visio/releasing.md)); never run `npm publish` or push release tags by hand.
 
 ## License
 

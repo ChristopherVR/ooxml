@@ -5,11 +5,11 @@
 [![npm](https://img.shields.io/npm/v/openteams-solid-viewer.svg)](https://www.npmjs.com/package/openteams-solid-viewer)
 [![license](https://img.shields.io/npm/l/openteams-solid-viewer.svg)](https://github.com/ChristopherVR/ooxml/blob/main/viewers/teams/LICENSE)
 [![types](https://img.shields.io/npm/types/openteams-solid-viewer.svg)](https://www.npmjs.com/package/openteams-solid-viewer)
-[![status: beta](https://img.shields.io/badge/status-beta-orange.svg)](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md)
+[![status: beta](https://img.shields.io/badge/status-beta-orange.svg)](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md)
 
 [Live demo](https://christophervr.github.io/ooxml/teams/demo-solid/) · [Documentation](https://christophervr.github.io/ooxml/teams/) · [Solid guide](https://christophervr.github.io/ooxml/teams/frameworks/solid) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/teams/packages/solid/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
 
-[![OpenTeams in use: posting two messages in a channel and reacting to one](https://raw.githubusercontent.com/ChristopherVR/ooxml/main/viewers/teams/docs/public/hero-workspace.gif)](https://christophervr.github.io/ooxml/apps/teams/)
+[![OpenTeams in use: posting two messages in a channel and reacting to one](https://raw.githubusercontent.com/ChristopherVR/ooxml/main/docs/teams/public/hero-workspace.gif)](https://christophervr.github.io/ooxml/apps/teams/)
 
 OpenTeams is not Microsoft Teams and is not affiliated with Microsoft. There is no end-to-end
 encryption: your server can read chat and files.
@@ -134,7 +134,7 @@ translated.
 
 ## Status and limits
 
-OpenTeams is **Beta** ([stability](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md)).
+OpenTeams is **Beta** ([stability](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md)).
 
 - No end-to-end encryption: the server stores and can read every message and file.
 - Calls are full mesh with no media server, comfortable up to about a dozen people; strict
@@ -144,8 +144,8 @@ OpenTeams is **Beta** ([stability](https://github.com/ChristopherVR/ooxml/blob/m
 - Markdown is a safe subset, not full CommonMark or GFM.
 
 See [limitations](https://christophervr.github.io/ooxml/teams/limitations),
-[teams-parity.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams-parity.md) and
-[parity-checklist.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/parity-checklist.md).
+[teams-parity.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams/dev/parity.md) and
+[parity-checklist.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
 ## Privacy and network use
 
@@ -164,7 +164,7 @@ See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#tea
 ## Browser support
 
 The last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least
-([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/browser-support.md)).
+([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/browser-support.md)).
 Cameras and microphones need `localhost` or HTTPS. SolidJS 1.9; Node.js 22.3 or newer for builds
 and tests.
 

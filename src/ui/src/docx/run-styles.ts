@@ -6,7 +6,6 @@ import {
 	resolveRunFormatting,
 	resolveThemeColorReference,
 	reviewRunFormatting,
-	themeRunFont,
 	type DocumentModel,
 	type RunFormatting,
 	type TextRun,

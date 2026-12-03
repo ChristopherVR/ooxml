@@ -222,7 +222,6 @@ packages/
   cli/              @christophervr/pptx-viewer - Installer and React compatibility re-export
 scripts/            build and check scripts, fixture generators (make-*.mjs/.ps1),
                     COM acceptance against real PowerPoint (com-acceptance*.mjs, Windows + bun only)
-docs/               VitePress documentation site (built into the shared Pages site under /ooxml/pptx/)
 playwright*.config.ts  Playwright configs; testDir is ../../e2e/pptx
 
 At the repository root:
@@ -232,6 +231,7 @@ src/core/pptx/editor/  DOM-free editing, loading and collaboration operations
 src/core/pptx/automation/schemas/  shared assistant and MCP tool schemas
 demos/pptx/demo-{react,vue,angular,vanilla,svelte}/  Vite demo apps (ports 4173/4175/4174/4176/4177)
 demos/pptx/shared/  files every demo imports (the `pptx-demos` package declares their dependencies)
+docs/pptx/          VitePress documentation site (built into the shared Pages site under /ooxml/pptx/)
 e2e/pptx/           Playwright specs (framework-neutral; `bun run e2e:contract` enforces it),
                     e2e/pptx/support (cross-binding parity harness), e2e/pptx/fixtures (decks, also the demos' public dir)
 ```
@@ -305,7 +305,7 @@ Files that need more are found by content, so a new test needs no registration:
 `scripts/vitest-dom-hygiene.setup.ts` removes the `document`/`window` listeners a file leaves and
 clears the body, because the DOM is shared too. Tests must still clean up what they change (module
 state, globals, timers): the next file in the worker sees it. `packages/react`'s React 18 leg
-(`vitest.react18.config.ts`) uses the same isolation projects, with the React 18 aliases applied to each.
+(`packages/react/vitest.react18.config.ts`) uses the same isolation projects, with the React 18 aliases applied to each.
 
 **Browser tests run React only by default** when not in CI. React is the parity reference: its
 parity specs drive all five demos and diff them against it, so one project still checks every
@@ -594,16 +594,14 @@ on `main` (no feature branches unless asked), Conventional Commits, no em-dashes
 and no AI chat share links anywhere, and automated per-package releases. What
 is specific to this viewer:
 
-- **Scope** a commit by the package it touches (`react`, `vue`, `angular`,
-  `svelte`, `vanilla`, `shared`, `tools`, `locales`, `cli`), or `pptx` for
-  the engine. Keep a commit within one package where practical: the release
+- **Scope** a commit by its area from the root list (`pptx` for the PowerPoint
+  engine and bindings, `ui` for `src/ui/src/pptx`, `docs` for docs); the package
+  name is not a scope. Keep a commit within one package where practical: the release
   planner decides what to release from the **paths** a commit touches, and the
   type sets the bump (`feat` minor, `!` or `BREAKING CHANGE:` major, anything
   else patch).
 - The packages keep their own `CHANGELOG.md`, prepend-only. Never regenerate one
   from tag history.
-- `.github/` in this folder is the old repository's CI and release setup. It is
-  inert here and kept for its history; the live workflows are at the root.
 
 ## Tech Stack
 

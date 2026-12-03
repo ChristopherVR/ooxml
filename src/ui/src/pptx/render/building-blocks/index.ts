@@ -1,6 +1,6 @@
 /**
  * The framework-neutral building-blocks session every PowerPoint binding adapts. See
- * `docs/pptx-building-blocks.md` at the repository root.
+ * `docs/pptx/dev/building-blocks.md` at the repository root.
  *
  * @module render/building-blocks
  */

@@ -132,7 +132,7 @@ export const SCENES = [
 	},
 	{
 		name: 'word',
-		out: 'viewers/docx/docs/public/hero-editor.gif',
+		out: 'docs/docx/public/hero-editor.gif',
 		init: productInit,
 		async setup(page, base) {
 			await page.goto(`${base}/apps/word/`);
@@ -185,7 +185,7 @@ export const SCENES = [
 	},
 	{
 		name: 'excel',
-		out: 'viewers/xlsx/docs/public/hero-editor.gif',
+		out: 'docs/xlsx/public/hero-editor.gif',
 		init: productInit,
 		async setup(page, base) {
 			await page.goto(`${base}/apps/excel/`);
@@ -301,7 +301,7 @@ export const SCENES = [
 	},
 	{
 		name: 'visio',
-		out: 'viewers/visio/docs/public/hero-viewer.gif',
+		out: 'docs/visio/public/hero-viewer.gif',
 		width: 800,
 		init: productInit,
 		async setup(page, base) {
@@ -335,7 +335,7 @@ export const SCENES = [
 	},
 	{
 		name: 'teams',
-		out: 'viewers/teams/docs/public/hero-workspace.gif',
+		out: 'docs/teams/public/hero-workspace.gif',
 		init: productInit,
 		async setup(page, base) {
 			await page.goto(`${base}/apps/teams/`);

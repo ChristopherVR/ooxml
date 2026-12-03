@@ -65,11 +65,11 @@ Every framework has the same shape: pass the deck's bytes, turn editing on, list
 
 ## Status and limits
 
-PowerPoint carries no stability label yet: it has not been assessed against the [stability policy](../../docs/stability.md). It does not claim PowerPoint parity or a lossless round trip: untouched parts are carried through a save, but an edited slide can still lose minor markup, some effects are approximated, and the editor covers a subset of PowerPoint. A deck that hits a known gap reports it on load (`data.warnings`). The [limitations page](https://christophervr.github.io/ooxml/pptx/guide/limitations), the [OpenXML conformance inventory](docs/architecture/openxml-conformance.md) and the PowerPoint section of the [Office parity checklist](../../docs/parity-checklist.md#powerpoint) list what is open.
+PowerPoint carries no stability label yet: it has not been assessed against the [stability policy](../../docs/project/stability.md). It does not claim PowerPoint parity or a lossless round trip: untouched parts are carried through a save, but an edited slide can still lose minor markup, some effects are approximated, and the editor covers a subset of PowerPoint. A deck that hits a known gap reports it on load (`data.warnings`). The [limitations page](https://christophervr.github.io/ooxml/pptx/guide/limitations), the [OpenXML conformance inventory](../../docs/pptx/architecture/openxml-conformance.md) and the PowerPoint section of the [Office parity checklist](../../docs/project/parity-checklist.md#powerpoint) list what is open.
 
 ## Privacy and network use
 
-Decks are opened and saved on the device and never uploaded, and nothing collects telemetry. By default the viewers download fonts that are neither installed nor embedded from Google Fonts (`googleFonts: false` or a mirror turns it off); linked media wait for Enable Content (`allowExternalContent`), and collaboration and the AI assistant contact only what you configure once started. Details are in the [PowerPoint section of PRIVACY.md](../../PRIVACY.md#powerpoint-ooxml-uipptx-and-the-pptx--viewer-packages).
+Decks are opened and saved on the device and never uploaded, and nothing collects telemetry. By default the PowerPoint viewers download fonts that are neither installed nor embedded from Google Fonts (`googleFonts: false` or a mirror turns it off); linked media wait for Enable Content (`allowExternalContent`), and collaboration and the AI assistant contact only what you configure once started. Details are in the [PowerPoint section of PRIVACY.md](../../PRIVACY.md#powerpoint-ooxml-uipptx-and-the-pptx--viewer-packages).
 
 ## Samples
 
@@ -77,9 +77,9 @@ Sample files to try: https://christophervr.github.io/ooxml/samples/
 
 ## Documentation
 
-- [Docs site](https://christophervr.github.io/ooxml/pptx/): the [getting-started guide](https://christophervr.github.io/ooxml/pptx/guide/quick-start), one guide per framework, the [core guide](https://christophervr.github.io/ooxml/pptx/core/), the [architecture](https://christophervr.github.io/ooxml/pptx/guide/architecture) and the [user guide](https://christophervr.github.io/ooxml/pptx/user/). Its source is [`docs/`](docs/).
-- [Browser support](../../docs/browser-support.md): the last two major versions of Chrome, Edge, Firefox and Safari, Safari 16.4 at least; Node.js 22.3 or newer.
-- [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) for contributors: the parity rule (a UI change lands in all five bindings), where code goes, and how the demos resolve packages. Report vulnerabilities through [SECURITY.md](SECURITY.md).
+- [Docs site](https://christophervr.github.io/ooxml/pptx/): the [getting-started guide](https://christophervr.github.io/ooxml/pptx/guide/quick-start), one guide per framework, the [core guide](https://christophervr.github.io/ooxml/pptx/core/), the [architecture](https://christophervr.github.io/ooxml/pptx/guide/architecture) and the [user guide](https://christophervr.github.io/ooxml/pptx/user/). Its source is [`docs/`](../../docs/pptx/).
+- [Browser support](../../docs/project/browser-support.md): the last two major versions of Chrome, Edge, Firefox and Safari, Safari 16.4 at least; Node.js 22.3 or newer.
+- [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) for contributors: the parity rule (a UI change lands in all five bindings), where code goes, and how the demos resolve packages. Report vulnerabilities through [SECURITY.md](../../SECURITY.md).
 
 ## Development
 
@@ -101,7 +101,7 @@ bun run e2e:local-only   # the specs CI skips; run before pushing changes they c
 bun run docs:dev         # the VitePress docs site
 ```
 
-See [fast browser testing](../../docs/browser-performance.md) for selected specs, warm servers and worker budgets.
+See [fast browser testing](../../docs/project/browser-performance.md) for selected specs, warm servers and worker budgets.
 
 ## License
 

@@ -10,7 +10,7 @@ import type { DocumentModel } from './model';
 
 /**
  * Fills the tagged content controls of a document: values (text or HTML), repeated and optional
- * controls, locks, and a refill from the template (see `docs/docx-content-controls.md`). Returns a
+ * controls, locks, and a refill from the template (see `docs/docx/dev/content-controls.md`). Returns a
  * new model for the loaded template's `save()`, with one result per control. Loaded on first use.
  */
 export async function fillContentControls(

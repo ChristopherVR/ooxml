@@ -4,7 +4,7 @@ A small "business system" in which several people review one presentation. The h
 everything except the editor: sign-in, who may edit or only watch, the Yjs session and relay,
 saved versions and the AI key. The PowerPoint editor (`pptx-vanilla-viewer`) is mounted with the
 role and readiness the host grants. The recipe this implements is
-[Review inside your application](../../../viewers/pptx/docs/guide/review-workflow.md).
+[Review inside your application](../../../docs/pptx/guide/review-workflow.md).
 
 ```sh
 bun install          # once, at the repository root

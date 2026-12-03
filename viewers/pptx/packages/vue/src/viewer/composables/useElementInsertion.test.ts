@@ -226,7 +226,7 @@ describe('useElementInsertion fields', () => {
 });
 
 describe('useElementInsertion.addChart', () => {
-	it("inserts Pareto (docs/guide/limitations.md's ChartEx row) as a valid histogram+cumulative-percent chart", () => {
+	it("inserts Pareto (docs/pptx/guide/limitations.md's ChartEx row) as a valid histogram+cumulative-percent chart", () => {
 		const addElement = vi.fn<(element: PptxElement) => void>();
 		const selectedElementIds = ref<string[]>([]);
 		const insertion = useElementInsertion({

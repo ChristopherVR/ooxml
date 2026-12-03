@@ -5,7 +5,7 @@ import { automationTools } from './tools/index';
 // The MCP tool contract for Word, Excel and Visio (PowerPoint's is beside its catalogue in
 // pptx/automation/__tests__/tool-schemas.test.ts): a change to a name, a kind, an input or the
 // schema version shows up as a diff in the committed snapshot. Raise the tool's `version` when the
-// change is incompatible (docs/stability.md), then refresh the snapshot with `vitest -u`.
+// change is incompatible (docs/project/stability.md), then refresh the snapshot with `vitest -u`.
 test('every tool declares an integer schema version of at least 1', () => {
 	for (const tool of Object.values(automationTools).flat()) {
 		expect(Number.isInteger(tool.version), tool.name).toBe(true);

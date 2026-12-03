@@ -487,7 +487,7 @@ ${aiEntriesCheck('cjs', aiChecks.cjs)}
 	// ooxml-ui/pptx/ai barrel (zod, the automation catalogue, the `ai` SDK). Today every viewer
 	// entry and `./ai` reach them through the same lazy panel loader, and never from their
 	// initial chunks. The SDK-free main entries of a later major release expect only ['./ai']
-	// in every list (docs/guide/ai-assistant.md, "What the next major release changes").
+	// in every list (docs/pptx/guide/ai-assistant.md, "What the next major release changes").
 	const aiRuntimeReach = {
 		react: {
 			'@ai-sdk/react': ['.', './ai', './no-i18next', './viewer'],

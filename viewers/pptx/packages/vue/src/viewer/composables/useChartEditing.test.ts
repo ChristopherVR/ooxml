@@ -49,9 +49,9 @@ describe('useChartEditing', () => {
 		expect(emitted[0].grouping).toBeUndefined();
 	});
 
-	it("patchChartData({ chartType: 'pareto' }) converts to histogram plus a cumulative-percent series (docs/guide/limitations.md ChartEx row)", () => {
+	it("patchChartData({ chartType: 'pareto' }) converts to histogram plus a cumulative-percent series (docs/pptx/guide/limitations.md ChartEx row)", () => {
 		const { emitted, editing } = setup(makeChartData());
-		// 'pareto' has no `PptxChartType` of its own (see docs/guide/limitations.md's
+		// 'pareto' has no `PptxChartType` of its own (see docs/pptx/guide/limitations.md's
 		// ChartEx row); it only ever arrives here the way a `<select>`'s raw string
 		// value does in the real chart-type selector, hence the cast.
 		editing.patchChartData({ chartType: 'pareto' as PptxChartData['chartType'] });

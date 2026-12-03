@@ -1,5 +1,5 @@
-// Builds the GitHub Pages site: the VitePress documentation in docs/, then each demo into its own
-// route under docs/.vitepress/dist. Adapted from ChristopherVR/docx-viewer scripts/build-pages.mjs.
+// Builds the GitHub Pages site: the VitePress documentation in docs/teams/ at the repository root,
+// then each demo into its own route under its .vitepress/dist. Adapted from ChristopherVR/docx-viewer scripts/build-pages.mjs.
 //
 // Pages is static, so there is no server behind the demos. They are built with VITE_TEAMS_STATIC=1,
 // which starts them in the core's local mode (tabs of one browser share state over
@@ -10,7 +10,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const docs = resolve(root, 'docs');
+const docs = resolve(root, '..', '..', 'docs', 'teams');
 const dist = resolve(docs, '.vitepress', 'dist');
 const node = process.execPath;
 const vitepressCli = resolve(docs, 'node_modules', 'vitepress', 'bin', 'vitepress.js');
@@ -38,7 +38,7 @@ function run(script, args, cwd, env = process.env) {
 
 if (!existsSync(vitepressCli)) {
 	throw new Error(
-		'VitePress is missing. Install the docs dependencies with `bun install --cwd docs`.',
+		'VitePress is missing. Install the workspace dependencies with `bun install` at the repository root.',
 	);
 }
 if (!existsSync(viteCli)) {

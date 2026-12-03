@@ -390,6 +390,51 @@
         "typescript": "6.0.3",
       },
     },
+    "docs/docx": {
+      "name": "docx-viewer-docs",
+      "devDependencies": {
+        "@fontsource-variable/bricolage-grotesque": "5.3.0",
+        "@fontsource/ibm-plex-mono": "5.3.0",
+        "vitepress": "^2.0.0-alpha.21",
+      },
+    },
+    "docs/pptx": {
+      "name": "pptx-viewer-docs",
+      "version": "1.0.0",
+      "devDependencies": {
+        "@fontsource-variable/bricolage-grotesque": "5.3.0",
+        "@fontsource/ibm-plex-mono": "5.3.0",
+        "vitepress": "^2.0.0-alpha.21",
+      },
+    },
+    "docs/teams": {
+      "name": "openteams-docs",
+      "devDependencies": {
+        "@fontsource-variable/bricolage-grotesque": "5.3.0",
+        "@fontsource/ibm-plex-mono": "5.3.0",
+        "vitepress": "^2.0.0-alpha.21",
+      },
+    },
+    "docs/visio": {
+      "name": "visio-viewer-docs",
+      "dependencies": {
+        "@christophervr/visio-viewer": "workspace:*",
+      },
+      "devDependencies": {
+        "@fontsource-variable/bricolage-grotesque": "5.3.0",
+        "@fontsource/ibm-plex-mono": "5.3.0",
+        "jsdom": "^31.0.1",
+        "vitepress": "^2.0.0-alpha.21",
+      },
+    },
+    "docs/xlsx": {
+      "name": "xlsx-viewer-docs",
+      "devDependencies": {
+        "@fontsource-variable/bricolage-grotesque": "5.3.0",
+        "@fontsource/ibm-plex-mono": "5.3.0",
+        "vitepress": "^2.0.0-alpha.21",
+      },
+    },
     "e2e/a11y": {
       "name": "a11y-e2e",
       "version": "0.0.0",
@@ -628,14 +673,6 @@
         "vitest": "^5.1.2",
       },
     },
-    "viewers/docx/docs": {
-      "name": "docx-viewer-docs",
-      "devDependencies": {
-        "@fontsource-variable/bricolage-grotesque": "5.3.0",
-        "@fontsource/ibm-plex-mono": "5.3.0",
-        "vitepress": "^2.0.0-alpha.21",
-      },
-    },
     "viewers/docx/mcp": {
       "name": "docx-viewer-mcp",
       "version": "2.0.1",
@@ -834,15 +871,6 @@
         "@react-three/drei": "^10.7.9",
         "@react-three/fiber": "^9.8.2",
         "three": "^0.187.0",
-      },
-    },
-    "viewers/pptx/docs": {
-      "name": "pptx-viewer-docs",
-      "version": "1.0.0",
-      "devDependencies": {
-        "@fontsource-variable/bricolage-grotesque": "5.3.0",
-        "@fontsource/ibm-plex-mono": "5.3.0",
-        "vitepress": "^2.0.0-alpha.21",
       },
     },
     "viewers/pptx/packages/angular": {
@@ -1291,14 +1319,6 @@
         "vitest": "^5.1.2",
       },
     },
-    "viewers/teams/docs": {
-      "name": "openteams-docs",
-      "devDependencies": {
-        "@fontsource-variable/bricolage-grotesque": "5.3.0",
-        "@fontsource/ibm-plex-mono": "5.3.0",
-        "vitepress": "^2.0.0-alpha.21",
-      },
-    },
     "viewers/teams/packages/angular": {
       "name": "openteams-angular-viewer",
       "version": "2.0.2",
@@ -1426,17 +1446,6 @@
         "typescript": "^7.0.2",
         "vite": "^8.4.0",
         "vitest": "^5.1.2",
-      },
-    },
-    "viewers/visio/docs": {
-      "name": "visio-viewer-docs",
-      "dependencies": {
-        "@christophervr/visio-viewer": "workspace:*",
-      },
-      "devDependencies": {
-        "@fontsource-variable/bricolage-grotesque": "5.3.0",
-        "@fontsource/ibm-plex-mono": "5.3.0",
-        "vitepress": "^2.0.0-alpha.21",
       },
     },
     "viewers/visio/mcp": {
@@ -1604,14 +1613,6 @@
         "typescript": "~6.0.3",
         "vite": "^8.4.0",
         "vitest": "^5.1.2",
-      },
-    },
-    "viewers/xlsx/docs": {
-      "name": "xlsx-viewer-docs",
-      "devDependencies": {
-        "@fontsource-variable/bricolage-grotesque": "5.3.0",
-        "@fontsource/ibm-plex-mono": "5.3.0",
-        "vitepress": "^2.0.0-alpha.21",
       },
     },
     "viewers/xlsx/mcp": {
@@ -2845,7 +2846,7 @@
 
     "docx-vanilla-viewer": ["docx-vanilla-viewer@workspace:viewers/docx/packages/vanilla"],
 
-    "docx-viewer-docs": ["docx-viewer-docs@workspace:viewers/docx/docs"],
+    "docx-viewer-docs": ["docx-viewer-docs@workspace:docs/docx"],
 
     "docx-viewer-mcp": ["docx-viewer-mcp@workspace:viewers/docx/mcp"],
 
@@ -3359,7 +3360,7 @@
 
     "openteams-angular-viewer": ["openteams-angular-viewer@workspace:viewers/teams/packages/angular"],
 
-    "openteams-docs": ["openteams-docs@workspace:viewers/teams/docs"],
+    "openteams-docs": ["openteams-docs@workspace:docs/teams"],
 
     "openteams-react-viewer": ["openteams-react-viewer@workspace:viewers/teams/packages/react"],
 
@@ -3481,7 +3482,7 @@
 
     "pptx-viewer-core": ["pptx-viewer-core@workspace:viewers/pptx/packages/core"],
 
-    "pptx-viewer-docs": ["pptx-viewer-docs@workspace:viewers/pptx/docs"],
+    "pptx-viewer-docs": ["pptx-viewer-docs@workspace:docs/pptx"],
 
     "pptx-viewer-locales": ["pptx-viewer-locales@workspace:viewers/pptx/packages/locales"],
 
@@ -3905,7 +3906,7 @@
 
     "visio-vanilla-viewer": ["visio-vanilla-viewer@workspace:viewers/visio/packages/vanilla"],
 
-    "visio-viewer-docs": ["visio-viewer-docs@workspace:viewers/visio/docs"],
+    "visio-viewer-docs": ["visio-viewer-docs@workspace:docs/visio"],
 
     "visio-viewer-mcp": ["visio-viewer-mcp@workspace:viewers/visio/mcp"],
 
@@ -3983,7 +3984,7 @@
 
     "xlsx-vanilla-viewer": ["xlsx-vanilla-viewer@workspace:viewers/xlsx/packages/vanilla"],
 
-    "xlsx-viewer-docs": ["xlsx-viewer-docs@workspace:viewers/xlsx/docs"],
+    "xlsx-viewer-docs": ["xlsx-viewer-docs@workspace:docs/xlsx"],
 
     "xlsx-viewer-mcp": ["xlsx-viewer-mcp@workspace:viewers/xlsx/mcp"],
 

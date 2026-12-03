@@ -3,7 +3,7 @@
 // `applyDiagramNodeEdit`, which Excel uses too) to a `DocxDiagram`, and creates a new diagram from
 // an Insert SmartArt preset. An edit returns a new diagram (the editor keeps the old one for undo)
 // with the nodes in tree order and its cached drawing dropped: Word lays an edited diagram out
-// again from its data and layout parts and ignores a stale drawing (docs/agnostic-core-plan.md),
+// again from its data and layout parts and ignores a stale drawing (docs/shared/agnostic-core-plan.md),
 // so the save removes it.
 import {
 	applyDiagramNodeEdit,

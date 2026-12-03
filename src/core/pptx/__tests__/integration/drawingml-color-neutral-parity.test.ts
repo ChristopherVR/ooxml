@@ -18,7 +18,7 @@ import { DEFAULT_SCHEME_COLOR_MAP } from '../../core/constants';
 import type { XmlObject } from '../../core/types';
 
 /**
- * DrawingML colour and theme parity (docs/agnostic-core-plan.md step 3): the pptx colour codec
+ * DrawingML colour and theme parity (docs/shared/agnostic-core-plan.md step 3): the pptx colour codec
  * and theme part reader resolve through the shared `drawingml` reader and resolver, and this
  * harness proves the object-tree path and the DOM path agree over every part of every committed
  * deck (`pptx/__tests__/fixtures`, including the `e2e` snapshot).

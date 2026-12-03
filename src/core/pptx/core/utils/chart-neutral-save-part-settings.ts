@@ -1,6 +1,6 @@
 /**
  * Chart part settings outside the plot area saved through the shared chart core
- * (docs/agnostic-core-plan.md, chart step C3): the external data auto-update flag, the colour map
+ * (docs/shared/agnostic-core-plan.md, chart step C3): the external data auto-update flag, the colour map
  * override, the print settings, the pivot chart formats, the user shapes reference and the colour
  * style part.
  *

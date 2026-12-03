@@ -1,6 +1,6 @@
 /**
  * Saves an edited ChartEx (`cx:chartSpace`) part through the shared chart core
- * (docs/agnostic-core-plan.md, chart step C5), the ChartEx counterpart of
+ * (docs/shared/agnostic-core-plan.md, chart step C5), the ChartEx counterpart of
  * `chart-neutral-save.ts`: the difference between the chart as loaded
  * (`before`) and as edited (`after`) becomes `chart/edit` chartex operations,
  * applied to the part as stored (`parseChartExSpace`) and written with

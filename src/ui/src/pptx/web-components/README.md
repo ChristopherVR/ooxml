@@ -336,7 +336,7 @@ Subtitles visibility flag and is not written into presentation metadata. `auto`
 uses the browser language. Speech recognition receives the selected language;
 this control does not provide translation or caption positioning.
 
-The neutral `web-control-contract.spec.ts` covers token inheritance, focus,
+The neutral `e2e/pptx/web-control-contract.spec.ts` covers token inheritance, focus,
 forced colors, touch targets, reconnect and two independent control instances.
 Adapter unit tests cover framework mount/remount and callback boundaries. The
 Slide Show browser specs cover real viewer state surviving tab changes.

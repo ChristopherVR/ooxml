@@ -9,7 +9,7 @@
 [![types](https://img.shields.io/npm/types/ooxml-mcp.svg)](https://www.npmjs.com/package/ooxml-mcp)
 
 [**Live demo**](https://christophervr.github.io/ooxml/) &nbsp;&middot;&nbsp;
-[**Docs**](https://github.com/ChristopherVR/ooxml/blob/main/docs/mcp.md) &nbsp;&middot;&nbsp;
+[**Docs**](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md) &nbsp;&middot;&nbsp;
 [**Changelog**](https://github.com/ChristopherVR/ooxml/blob/main/mcp/CHANGELOG.md) &nbsp;&middot;&nbsp;
 [**Report a bug**](https://github.com/ChristopherVR/ooxml/issues/new/choose)
 
@@ -73,7 +73,7 @@ ooxml-tools --root /path/to/documents --formats docx,xlsx      # only these
 | Visio      | `visio_inspect`, `visio_edit` (an atomic batch of text and conservative geometry edits)                                                                                                        |
 | PowerPoint | 74 tools under their established unprefixed names, such as `get_slide`, `add_slide` and `batch_update_elements`; reads accept `.pptx` and `.ppt`, edits write `.pptx`                          |
 
-Excel reads are bounded (at most 10,000 cells per read and 1,000 matches per find), and `xlsx_set_cells` recalculates the workbook with the core's formula engine. The full list, bounds and result shapes are in [MCP tools](https://github.com/ChristopherVR/ooxml/blob/main/docs/mcp.md), and the review flow behind `xlsx_propose_edits` is in [agent edit review](https://github.com/ChristopherVR/ooxml/blob/main/docs/agent-edit-review.md).
+Excel reads are bounded (at most 10,000 cells per read and 1,000 matches per find), and `xlsx_set_cells` recalculates the workbook with the core's formula engine. The full list, bounds and result shapes are in [MCP tools](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md), and the review flow behind `xlsx_propose_edits` is in [agent edit review](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/agent-edit-review.md).
 
 ## Safety and limits
 
@@ -81,7 +81,7 @@ Excel reads are bounded (at most 10,000 cells per read and 1,000 matches per fin
 - **Bounded reads, careful writes.** Reads never return file bytes and cap what they return; creates never overwrite; edits replace the file atomically or write to `outputPath`.
 - **Safe for untrusted prompts.** Excel writes refuse formulas that could send workbook data out of the file (web, RTD, cube, macro and AI functions, external references), and no tool parameter turns that check off.
 - **Versioned schemas.** Each tool carries an integer schema version, sent to clients as `_meta.schemaVersion`, so a breaking schema change is always visible.
-- **Honest results.** An unsupported edit returns an error or the core's diagnostics instead of a damaged file. These tools are not Office and claim neither Office parity nor lossless export; open gaps are in the [parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/parity-checklist.md).
+- **Honest results.** An unsupported edit returns an error or the core's diagnostics instead of a damaged file. These tools are not Office and claim neither Office parity nor lossless export; open gaps are in the [parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
 ## Use it from code
 
@@ -97,7 +97,7 @@ await server.connect(new StdioServerTransport());
 
 ## Privacy and network use
 
-The server talks to its client over stdio only and makes no network request of its own. It reads and writes files under its root directory, and linked pictures in a deck are not fetched. On Windows, a path naming a network share can make the system contact that host while the path is checked, before it is refused. Nothing collects analytics or telemetry. It never acquires Microsoft credentials or synchronises OneDrive; an application that holds them can fetch and save Office bytes with [`ooxml-core/embedding/onedrive`](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md) and hand them to its own tool workflow. See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#mcp-servers-mcp-and-the-viewers-mcp-packages).
+The server talks to its client over stdio only and makes no network request of its own. It reads and writes files under its root directory, and linked pictures in a deck are not fetched. On Windows, a path naming a network share can make the system contact that host while the path is checked, before it is refused. Nothing collects analytics or telemetry. It never acquires Microsoft credentials or synchronises OneDrive; an application that holds them can fetch and save Office bytes with [`ooxml-core/embedding/onedrive`](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md) and hand them to its own tool workflow. See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#mcp-servers-mcp-and-the-viewers-mcp-packages).
 
 ## Environments
 
@@ -105,7 +105,7 @@ Node.js 22.3 or newer on Windows, macOS and Linux. The package ships JavaScript 
 
 ## Documentation
 
-- [MCP tools](https://github.com/ChristopherVR/ooxml/blob/main/docs/mcp.md): every tool, its bounds and result shape, and how the servers are composed.
+- [MCP tools](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md): every tool, its bounds and result shape, and how the servers are composed.
 - [`docx-viewer-mcp`](https://www.npmjs.com/package/docx-viewer-mcp), [`xlsx-viewer-mcp`](https://www.npmjs.com/package/xlsx-viewer-mcp), [`visio-viewer-mcp`](https://www.npmjs.com/package/visio-viewer-mcp) and [`pptx-viewer-mcp`](https://www.npmjs.com/package/pptx-viewer-mcp): one format each, with their own `docx-tools`, `xlsx-tools`, `visio-tools` and `pptx-tools` commands.
 - [`ooxml-core`](https://www.npmjs.com/package/ooxml-core): the library that defines every tool and owns parsing, editing, recalculation and saving.
 - The editors your users open the results in: [Word](https://github.com/ChristopherVR/ooxml/tree/main/viewers/docx#readme), [Excel](https://github.com/ChristopherVR/ooxml/tree/main/viewers/xlsx#readme), [PowerPoint](https://github.com/ChristopherVR/ooxml/tree/main/viewers/pptx#readme) and [Visio](https://github.com/ChristopherVR/ooxml/tree/main/viewers/visio#readme).

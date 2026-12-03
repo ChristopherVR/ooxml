@@ -172,8 +172,8 @@ or UI and this viewer lands in one push (see the root `AGENTS.md`).
 ### GitHub Pages
 
 `https://christophervr.github.io/ooxml/docx/` is the docs site (VitePress in
-`docs/`), deployed by the repository's `.github/workflows/pages.yml` on pushes to
-`main` that touch `viewers/`, `demos/`, `e2e/`, `src/ui/` or `src/core/`.
+`docs/docx/` at the repository root), deployed by the repository's `.github/workflows/pages.yml` on pushes to
+`main` that touch `viewers/`, `docs/docx/`, `demos/`, `e2e/`, `src/ui/` or `src/core/`.
 `scripts/suite/build-pages.mjs` here also builds the demo once per framework at `/demo/`
 (React), `/demo-vue/`, `/demo-angular/`, `/demo-vanilla/`, `/demo-svelte/` and
 `/demo-solid/`. The Office-suite launcher at `https://christophervr.github.io/ooxml/`
@@ -199,14 +199,14 @@ bun run fmt              # oxfmt (tabs, single quotes, width 100)
 
 These run from `viewers/docx`. From the repository root, `bun run verify` runs
 what CI would for your commits (it includes this viewer's own checks when you
-touch it). The docs site builds with `bun install --cwd docs && bun run --cwd docs docs:build`.
+touch it). The docs site builds with `bun install && bun run docs:build` (from this folder).
 
 ## Releasing
 
 Releases are automated from conventional commits by the repository's shared flow
 (root `scripts/release/release-plan.mjs`, `scripts/release/viewer-packages.mjs` and
-`.github/workflows/release.yml`); `docs/releasing.md` here summarises what this
-viewer publishes and what triggers a release, and the root `docs/releasing.md`
+`.github/workflows/release.yml`); `docs/docx/releasing.md` summarises what this
+viewer publishes and what triggers a release, and the root `docs/project/releasing.md`
 has the whole flow. Never run `npm publish` or push release tags by hand.
 
 - Each published package is versioned from the commits since its own
@@ -240,9 +240,8 @@ enforces them. The format is load-bearing: the type sets the version bump
 **paths** a commit touches decide which packages release (tests, docs, demos
 and CI never release anything).
 
-- Scope is the package or area: `core`, `web-component`, `bindings`, `react`,
-  `vue`, `angular`, `svelte`, `solid`, `vanilla`, `demo`, `release`, `ci`,
-  `deps`, `docs`.
+- Scope is the area from the root list (`docx`, `ui`, `ci`, `deps`, `docs`, ...);
+  package names are not scopes.
 - Subject: imperative, lower-case, no trailing period, header at most 72
   characters.
 - Write multi-line messages with a real heredoc or `git commit -F <file>`;

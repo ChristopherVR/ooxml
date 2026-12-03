@@ -15,7 +15,7 @@ export async function listMergeFields(
 
 /**
  * Fills the MERGEFIELD fields of a document from values, repeating regions and HTML values (see
- * `docs/docx-mail-merge.md`). Returns a new model for the loaded template's `save()`, with one
+ * `docs/docx/dev/mail-merge.md`). Returns a new model for the loaded template's `save()`, with one
  * result per field. Loaded on first use.
  */
 export async function mergeFields(...args: Parameters<typeof merge>): Promise<MergeFieldsResult> {

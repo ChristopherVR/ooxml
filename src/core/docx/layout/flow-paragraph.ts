@@ -4,7 +4,7 @@ import { floatExceedsBottomLimit, hasCrowdedFloatAnchor } from './floats';
 import type { ParagraphLayoutResult } from './paragraph-layout';
 import type { LayoutParagraph, LayoutSection } from './input';
 import type { LayoutColumnBox, LayoutFootnoteBox, LayoutLine, LayoutParagraphBox } from './result';
-import { offsetParagraphFrame } from './result';
+import { inFlow, offsetParagraphFrame } from './result';
 import { tokenPosition, type TokenPosition } from './text-breaks';
 import { expectDefined } from '../expect-defined';
 
@@ -358,13 +358,16 @@ export function placeParagraph(
 		}
 		if (placedCount === 0) {
 			if (!cursor.atColumnTop || cursor.hasPrecedingBand) {
-				// An unpainted stand-alone page break can end the page even if its marker has no room.
+				// Word consumes an unpainted break at the end of a text page. After a table,
+				// the break owns a paragraph line, so it must fit before it can end a page.
 				if (
 					layout.lines.length === 1 &&
 					layout.pageBreakAfterLine.has(0) &&
 					!paragraph.floats?.length &&
 					!paragraph.footnotes?.length &&
-					layout.lines[0]?.fragments.every((fragment) => !fragment.text && !fragment.object)
+					layout.lines[0]?.fragments.every((fragment) => !fragment.text && !fragment.object) &&
+					(absorbsFinalPageBreak ||
+						cursor.column.blocks.filter(inFlow).at(-1)?.kind !== 'table')
 				) {
 					if (!absorbsFinalPageBreak) cursor.newPage();
 					return;

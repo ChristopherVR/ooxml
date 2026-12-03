@@ -14,7 +14,7 @@
  *   first run's `a:rPr` (later runs' formatting is not kept for edited text).
  *
  * Presentation points of new nodes are not fabricated: Word lays a diagram out again from the data
- * and layout parts and rebuilds them (evidence in docs/agnostic-core-plan.md, "Word and an edited
+ * and layout parts and rebuilds them (evidence in docs/shared/agnostic-core-plan.md, "Word and an edited
  * data part"). `dropDrawingLink` removes the `dsp:dataModelExt` that ties the data to a cached
  * drawing, for a host that drops the stale drawing part.
  */

@@ -1,4 +1,4 @@
-// Work budget (docs/performance-budgets.md): how often loading and saving a Word document copies
+// Work budget (docs/project/performance-budgets.md): how often loading and saving a Word document copies
 // its whole model. Each copy costs time and memory in proportion to the document.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentModel } from './model';

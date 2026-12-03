@@ -232,7 +232,7 @@ viewer does the same from Google Fonts, so the text keeps its intended look and 
   - in the OOXML Office suite, Settings > Fonts.
 
 With downloads off, text uses installed, embedded or substitute fonts, so line breaks can differ
-from PowerPoint. [docs/font-loading.md](docs/font-loading.md) describes the whole font pipeline.
+from PowerPoint. [docs/shared/font-loading.md](docs/shared/font-loading.md) describes the whole font pipeline.
 
 ### Linked external content
 
@@ -253,7 +253,7 @@ embed frame.
   viewer requests them only after that participant chooses Enable Content; one participant's
   choice is never sent to the others. The core
   parser's own `allowExternalImages` option is off too, so `ooxml-core/pptx` used directly
-  fetches nothing. [docs/powerpoint-external-content.md](docs/powerpoint-external-content.md)
+  fetches nothing. [docs/shared/external-content.md](docs/shared/external-content.md)
   records PowerPoint's own default and how it was established.
 - **Hyperlinks:** a link opens only when clicked, always in a new tab with `noopener` and
   `noreferrer`, whatever frame the deck names. `file:` and `ftp:` links are kept in the deck but
@@ -323,7 +323,7 @@ state. Omit the collaboration configuration or leave the room to keep future edi
 
 - linked (external) pictures are not fetched (Word and Excel download them on open, so this is
   stricter than those applications; see
-  [docs/powerpoint-external-content.md](docs/powerpoint-external-content.md));
+  [docs/shared/external-content.md](docs/shared/external-content.md));
 - external workbook links, Visio data record sets and linked chart data are kept but never
   refreshed; Excel web queries and `WEBSERVICE` are not evaluated (the editor passes no
   `WEBSERVICE` provider, so the formula keeps a value saved with the file or shows `#NAME?`);
@@ -399,7 +399,7 @@ state. Omit the collaboration configuration or leave the room to keep future edi
 reader's File > Options > Trust Center toggle "Download fonts that are not installed or embedded",
 which is off by default (a host value locks the toggle). With
 `{ baseUrl: 'https://fonts.googleapis.com/css2' }` (or a self-hosted mirror) they send the same
-requests PowerPoint does, from the same shared code (`ooxml-core/text`, `ooxml-ui/fonts`): the
+requests PowerPoint does, from the same shared code (`ooxml-core/text`, `src/ui/src/fonts`): the
 public catalogue families (or metric-compatible clones such as Carlito for Calibri) the file
 declares (theme, styles, font table) and the device lacks, then the font files for the faces it
 draws. When downloads are enabled, choosing a new theme or font scheme in Word can cause the same
@@ -517,9 +517,9 @@ The suite uses the editors above, so their sections apply. In addition:
   `context.includeHidden`. Keys stay in this tab's session storage only and are cleared when it
   closes; keys an earlier version remembered in localStorage are deleted when the app loads. A
   saved model is used only while the policy still allows its provider. See
-  [docs/suite-ai-config.md](docs/suite-ai-config.md).
+  [docs/suite/ai-config.md](docs/suite/ai-config.md).
 - **OneDrive:** off unless the host configures it. Files and the access token then go to
-  Microsoft Graph. See [docs/onedrive-integration.md](docs/onedrive-integration.md).
+  Microsoft Graph. See [docs/suite/onedrive-integration.md](docs/suite/onedrive-integration.md).
 - **Shared AI chats:** sync over the configured collaboration or Teams server, otherwise stay in
   this browser. The room, and so the sync server, receives each request's text, each reply's
   text as shown (which can quote attached files), the model's label, the names and kinds of
@@ -565,7 +565,7 @@ The MCP servers make no network request of their own: they read and write files 
 they are given and answer over stdio. On Windows, a file path naming a network share can make the
 system contact that host while the path is checked, before it is refused. The Excel tools refuse
 formulas that would make Excel or another spreadsheet application fetch data, open links or call
-an AI service when the workbook is opened (see [docs/mcp.md](docs/mcp.md)).
+an AI service when the workbook is opened (see [docs/shared/mcp.md](docs/shared/mcp.md)).
 
 ## Data kept on the device
 

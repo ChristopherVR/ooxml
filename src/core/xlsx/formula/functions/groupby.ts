@@ -1,4 +1,4 @@
-// GROUPBY and PIVOTBY (a documented subset, see viewers/xlsx/docs/features.md):
+// GROUPBY and PIVOTBY (a documented subset, see docs/xlsx/features.md):
 // one aggregating function (a function name such as SUM, PERCENTOF, or a LAMBDA), grand totals
 // only (total depth 0, 1 or -1), no subtotals, no multi-function arrays, flat group output.
 import { compareScalars } from '../coerce';

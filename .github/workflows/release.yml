@@ -1,7 +1,7 @@
 name: Release
 
 # Adapted from ChristopherVR/pptx-viewer .github/workflows/release.yml (Apache-2.0). See
-# docs/releasing.md for the whole flow. Every published package of this repository (core at the
+# docs/project/releasing.md for the whole flow. Every published package of this repository (core at the
 # root, ooxml-ui at src/ui, the MCP server, and the packages of the viewers under viewers/,
 # listed in scripts/release/viewer-packages.mjs) has its own tag, changelog and npm publish, planned by
 # scripts/release/release-plan.mjs.
@@ -11,7 +11,7 @@ on:
   # merged since the previous run lands in one release, and a run with no changes exits at the
   # planning step, so quiet hours are cheap no-ops. The baseline tag
   # `ooxml-core@0.1.0` marks the version already published, so the first run is a
-  # no-op until a commit touches published files (see docs/releasing.md). A package that is
+  # no-op until a commit touches published files (see docs/project/releasing.md). A package that is
   # neither tagged nor on npm (ooxml-ui before its first publish) is released as `initial`.
   schedule:
     - cron: '17 * * * *' # hourly, off minute :00 to avoid GitHub Actions top-of-the-hour cron drops
@@ -999,7 +999,7 @@ jobs:
   # Tells the Discord server what shipped: one message per release run (not one per package), with
   # the notes of the core, ui and mcp packages and whether npm publishing succeeded. Best effort by
   # design: it never gates anything, and it is skipped when DISCORD_WEBHOOK_RELEASES is not set
-  # (forks). Set it with `node scripts/release/discord-webhook.mjs releases`, see docs/discord.md.
+  # (forks). Set it with `node scripts/release/discord-webhook.mjs releases`, see docs/project/discord.md.
   announce-discord:
     name: announce on Discord
     needs: [release, publish, verify-published]

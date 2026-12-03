@@ -155,7 +155,7 @@ export interface ViewerBuildingBlocksResult {
 	/**
 	 * Operations and state for finishing picker, dialog and layout workflows from host-rendered
 	 * controls: image / media insertion, hyperlink, SmartArt and equation editing, Find / Replace
-	 * and layout apply / reset, plus which actions can run now. See `docs/react/hooks.md`.
+	 * and layout apply / reset, plus which actions can run now. See `docs/pptx/react/hooks.md`.
 	 */
 	actions: ViewerBuildingBlockActions;
 }

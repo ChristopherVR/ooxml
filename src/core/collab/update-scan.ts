@@ -10,7 +10,7 @@
 
 /**
  * What one update may make Yjs allocate. Each limit left out is proportional to the update's size
- * ({@link defaultUpdateLimits}); see `docs/collab-area.md` for how it was chosen.
+ * ({@link defaultUpdateLimits}); see `docs/shared/collab.md` for how it was chosen.
  */
 export interface UpdateLimits {
 	/** Structs plus the objects, arrays and byte arrays inside JSON and `any` contents. */

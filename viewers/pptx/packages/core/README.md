@@ -78,14 +78,14 @@ Converters: `new PptxMarkdownConverter(outputDir, options, fileSystem?).convert(
 
 ## Status and limits
 
-PowerPoint carries no stability label yet: it has not been assessed against the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md).
+PowerPoint carries no stability label yet: it has not been assessed against the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md).
 
 - Untouched parts are carried through a save, but saving an edited slide can still rewrite minor markup; it is not a lossless round trip.
 - SmartArt without its cached drawing is laid out by an approximate engine, and some constructs load as approximations; both are reported on `data.warnings`.
 - For decks you do not trust, `load(buffer, { limits })` bounds the input, uncompressed bytes, entries and slides.
 - Signature verification reports `verified-trusted` only for a certificate that chains to a root you configure (`PPTX_VIEWER_TRUST_ROOTS_PEM` or `PPTX_VIEWER_TRUST_ROOTS_FILE`); no roots are built in.
 
-See the [limitations page](https://christophervr.github.io/ooxml/pptx/guide/limitations) and the [Office parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/parity-checklist.md#powerpoint).
+See the [limitations page](https://christophervr.github.io/ooxml/pptx/guide/limitations) and the [Office parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md#powerpoint).
 
 ## Privacy and network use
 
@@ -99,7 +99,7 @@ See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#dig
 ## Environments
 
 - Node.js 22.3 or newer, Bun, Deno, web workers and serverless runtimes; ESM and CommonJS builds.
-- Browsers: the last two major versions of Chrome, Edge, Firefox and Safari, Safari 16.4 at least ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/browser-support.md)).
+- Browsers: the last two major versions of Chrome, Edge, Firefox and Safari, Safari 16.4 at least ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/browser-support.md)).
 - `pptx-viewer-core/signature-node` is Node only.
 
 ## Documentation

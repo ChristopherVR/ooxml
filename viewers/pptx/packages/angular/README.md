@@ -106,7 +106,7 @@ The most used inputs. Every binding takes the same set; the [inputs reference](h
 | `limits`                                         | Bound the work a load may do, for decks you do not trust.                                       |
 | `collaboration`, `shareDefaults`                 | Join or seed a real-time session.                                                               |
 | `storage`, `fileProviders`, `autosave`           | Save to your own storage or a cloud provider, and control recovery autosave.                    |
-| `ai`                                             | The optional assistant, from `createAiAssistant` in `pptx-angular-viewer/ai`.                   |
+| `ai`                                             | The optional assistant. Its shared core is `ooxml-ui/pptx/ai`.                                  |
 | `fitPadding`, `maxFitScale`                      | How the slide fits its viewport.                                                                |
 
 The component instance has `getContent`, navigation (`goTo`, `goNext`, `goPrev`), zoom (`setZoom`, `zoomIn`, `zoomOut`), `setMode`, `undo`, `redo`, `isDirty`, and the slide and element API (`getSlides`, `addSlide`, `deleteSlides`, `addElement`, `updateElement`, `deleteElements`, `selectElements`). See [the API](https://christophervr.github.io/ooxml/pptx/angular/api).
@@ -129,14 +129,14 @@ English, French, Spanish, German, Simplified Chinese, Japanese and Korean. `tran
 
 ## Status and limits
 
-PowerPoint carries no stability label yet: it has not been assessed against the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md).
+PowerPoint carries no stability label yet: it has not been assessed against the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md).
 
 - Saving keeps the parts you did not touch, but saving an edited slide can still rewrite minor markup; it is not a lossless round trip.
 - Some effects are approximated (3D materials, some WordArt warps, SmartArt without its cached drawing). A deck that uses an approximated construct reports it as a load warning.
 - The editor covers a subset of PowerPoint: Remove Background, narration, Notes Master, Handout Master, Notes Page view, Grayscale views and Designer are not there yet.
 - OneDrive stores files through an adapter whose sign-in your host provides; there is no Office co-authoring.
 
-See the [limitations page](https://christophervr.github.io/ooxml/pptx/guide/limitations) and the [Office parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/parity-checklist.md#powerpoint).
+See the [limitations page](https://christophervr.github.io/ooxml/pptx/guide/limitations) and the [Office parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md#powerpoint).
 
 ## Privacy and network use
 
@@ -153,7 +153,7 @@ Autosave, recovery and preferences stay on the device (IndexedDB and localStorag
 
 ## Browser support
 
-- The last two major versions of Chrome, Edge, Firefox and Safari; Safari 16.4 at least ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/browser-support.md)).
+- The last two major versions of Chrome, Edge, Firefox and Safari; Safari 16.4 at least ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/browser-support.md)).
 - Angular 19, 20, 21 or 22, with or without Zone.js.
 - Node.js 22.3 or newer to install and build (the Angular CLI may ask for more).
 

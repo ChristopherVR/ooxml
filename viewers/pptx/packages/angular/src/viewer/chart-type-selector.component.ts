@@ -161,7 +161,7 @@ export class ChartTypeSelectorComponent {
 	});
 	/**
 	 * The type shown as selected. "Pareto" has no `PptxChartType` of its own
-	 * (docs/guide/limitations.md's ChartEx row): it is `chartType: 'histogram'`
+	 * (docs/pptx/guide/limitations.md's ChartEx row): it is `chartType: 'histogram'`
 	 * plus a `paretoLine`-layout series, so reading `chartType` raw would show
 	 * "Histogram" for a chart the user picked "Pareto" for.
 	 */

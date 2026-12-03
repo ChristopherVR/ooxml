@@ -135,7 +135,7 @@ describe('chart section type and grouping selects', () => {
 		);
 	});
 
-	it("converts a 'pareto' selection to histogram plus a cumulative-percent series (docs/guide/limitations.md ChartEx row)", () => {
+	it("converts a 'pareto' selection to histogram plus a cumulative-percent series (docs/pptx/guide/limitations.md ChartEx row)", () => {
 		const { labelFor, setChartData } = mount();
 		const select = labelFor('pptx.chart.type').querySelector('pptx-ui-select')!;
 

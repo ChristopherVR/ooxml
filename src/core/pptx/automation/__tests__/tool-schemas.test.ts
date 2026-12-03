@@ -4,7 +4,7 @@ import { pptxTools } from '../catalogue/index';
 
 // The PowerPoint half of the MCP tool contract; the other formats are in
 // src/core/automation/tool-schemas.test.ts. Raise a tool's `version` when a change is
-// incompatible (docs/stability.md), then refresh the snapshot with `vitest -u`.
+// incompatible (docs/project/stability.md), then refresh the snapshot with `vitest -u`.
 it('pptx tool names and input schemas are stable', async () => {
 	for (const tool of pptxTools) {
 		expect(Number.isInteger(tool.version), tool.name).toBe(true);

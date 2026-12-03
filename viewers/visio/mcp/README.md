@@ -6,7 +6,7 @@
 [![license](https://img.shields.io/npm/l/visio-viewer-mcp.svg)](https://github.com/ChristopherVR/ooxml/blob/main/viewers/visio/LICENSE)
 [![types](https://img.shields.io/npm/types/visio-viewer-mcp.svg)](https://www.npmjs.com/package/visio-viewer-mcp)
 
-[MCP guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/mcp.md) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/visio/mcp/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
+[MCP guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/visio/mcp/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
 
 ## Install
 
@@ -54,7 +54,7 @@ Import `@modelcontextprotocol/sdk` only if your project declares it as its own d
 
 Each tool takes a `filePath` under the root. `visio_edit` replaces the source atomically unless `outputPath` names a new file with the same extension; it never overwrites an existing file there. Results and errors come back as JSON text, with diagnostics that describe any fidelity limits. There is no tool that creates a drawing from nothing.
 
-The tools are `visioTools` in `ooxml-core/automation`, registered with `registerAutomationTools` from `ooxml-core/automation/node`; the combined [`ooxml-mcp`](https://www.npmjs.com/package/ooxml-mcp) server and the Office suite's assistant run the same definitions. See the [MCP guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/mcp.md).
+The tools are `visioTools` in `ooxml-core/automation`, registered with `registerAutomationTools` from `ooxml-core/automation/node`; the combined [`ooxml-mcp`](https://www.npmjs.com/package/ooxml-mcp) server and the Office suite's assistant run the same definitions. See the [MCP guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md).
 
 ## Safety and limits
 
@@ -69,7 +69,7 @@ The server makes no network request of its own: it reads and writes only files u
 
 ## Documentation
 
-- [MCP guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/mcp.md) for every server in the repository.
+- [MCP guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md) for every server in the repository.
 - [`ooxml-mcp`](https://www.npmjs.com/package/ooxml-mcp): one server with the Word, Excel, PowerPoint and Visio tools.
 - [`visio-core`](https://www.npmjs.com/package/visio-core): the Visio document API for your own Node code.
 - The [Visio viewers](https://github.com/ChristopherVR/ooxml/tree/main/viewers/visio#readme) show and edit the same drawings in a browser.

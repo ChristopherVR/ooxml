@@ -50,6 +50,11 @@ desktop/src-tauri/gen/
 .npmrc
 .netrc
 
+# The product docs sites' VitePress caches, and raw screen recordings captured by
+# e2e/pptx/capture-*.spec.ts (converted to GIF manually)
+docs/*/.vitepress/cache/
+docs/pptx/public/_video-tmp/
+
 # Report written by bun run docs:check
 /docs-health.md
 /.browser-timings/

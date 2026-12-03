@@ -1781,7 +1781,7 @@ export class PowerPointViewerComponent
 		aiAssistants.resolve(this.ai(), { development: isDevMode() }),
 	);
 	/**
-	 * Framework-neutral UI customisation. See docs/guide/customization.md.
+	 * Framework-neutral UI customisation. See docs/pptx/guide/customization.md.
 	 * Unioned with `hiddenActions`. A new object identity REPLACES the whole
 	 * customisation, including edits made through the imperative helpers
 	 * (`hideRibbonTab`, `lockSetting`, ...).

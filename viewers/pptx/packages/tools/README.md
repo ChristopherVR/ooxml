@@ -89,7 +89,7 @@ The server talks to its client over stdio and makes no network request of its ow
 
 ## Documentation
 
-- The [tools reference](https://christophervr.github.io/ooxml/pptx/packages/mcp) and [how the MCP servers share their tools](https://github.com/ChristopherVR/ooxml/blob/main/docs/mcp.md). Node.js 22.3 or newer.
+- The [tools reference](https://christophervr.github.io/ooxml/pptx/packages/mcp) and [how the MCP servers share their tools](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md). Node.js 22.3 or newer.
 - [`ooxml-mcp`](https://www.npmjs.com/package/ooxml-mcp) serves the Word, Excel, PowerPoint and Visio tools from one server; [`pptx-viewer-core`](https://www.npmjs.com/package/pptx-viewer-core) is the engine on its own.
 - The [PowerPoint viewers](https://github.com/ChristopherVR/ooxml/tree/main/viewers/pptx#readme), whose assistant panel drives these tools; part of [ooxml](https://github.com/ChristopherVR/ooxml#readme).
 

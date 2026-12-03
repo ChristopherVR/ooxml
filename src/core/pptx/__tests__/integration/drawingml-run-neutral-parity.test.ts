@@ -10,7 +10,7 @@ import { objectRunProperties } from '../../core/utils/run-properties-neutral';
 import { canonicalJson, walkParityCorpus, type ParityVisit } from './drawingml-text-parity-corpus';
 
 /**
- * DrawingML run property parity (docs/agnostic-core-plan.md step 3): the pptx readers and writer
+ * DrawingML run property parity (docs/shared/agnostic-core-plan.md step 3): the pptx readers and writer
  * of the `a:rPr`, `a:defRPr` and `a:endParaRPr` attributes, font slots, run `a:rtl` and underline
  * follow-text markers run on the shared run codec (`drawingml/text-run-codec`), and this harness
  * proves the two paths agree over every such element of every part of every committed deck

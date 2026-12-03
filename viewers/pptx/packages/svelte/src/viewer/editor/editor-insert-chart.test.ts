@@ -25,7 +25,7 @@ describe('editor-insert-chart buildChartInsertElement', () => {
 		expect(el.y).toBe(Math.round((CANVAS.height - el.height) / 2));
 	});
 
-	it("builds a valid histogram+cumulative-percent chart for 'pareto' (docs/guide/limitations.md ChartEx row)", () => {
+	it("builds a valid histogram+cumulative-percent chart for 'pareto' (docs/pptx/guide/limitations.md ChartEx row)", () => {
 		const el = buildChartInsertElement('pareto', CANVAS);
 		expect(el.type).toBe('chart');
 		if (el.type === 'chart') {

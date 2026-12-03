@@ -1,7 +1,7 @@
 // A format-neutral, DOM-free write-back scheduler for an elected writer (a room's owner): a
 // trailing debounce, one write in flight, changes made during a write coalesced into one follow-up
 // write, a returned promise as the acknowledgement, bounded exponential-backoff retries and a
-// status a UI can show. Products supply `serialize` and `write`; see docs/collab-area.md.
+// status a UI can show. Products supply `serialize` and `write`; see docs/shared/collab.md.
 
 /** Where a write-back stands: `idle` until the first change, then `pending`, `saving`, `saved` or `failed`. */
 export type WriteBackStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'failed';

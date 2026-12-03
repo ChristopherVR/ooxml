@@ -1,5 +1,5 @@
 {
-	"$comment": "Gzipped byte and work limits. Written by `node scripts/perf/perf-budgets.mjs update`; read docs/performance-budgets.md before changing one.",
+	"$comment": "Gzipped byte and work limits. Written by `node scripts/perf/perf-budgets.mjs update`; read docs/project/performance-budgets.md before changing one.",
 	"budgets": {
 		"package/ooxml-core": 741376,
 		"package/ooxml-core/ai": 3072,

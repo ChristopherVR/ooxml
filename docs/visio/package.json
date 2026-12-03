@@ -1,0 +1,19 @@
+{
+	"name": "visio-viewer-docs",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"docs:dev": "vitepress dev .",
+		"docs:build": "node ../../viewers/visio/scripts/build-pages.mjs",
+		"docs:preview": "vitepress preview ."
+	},
+	"dependencies": {
+		"@christophervr/visio-viewer": "workspace:*"
+	},
+	"devDependencies": {
+		"@fontsource-variable/bricolage-grotesque": "5.3.0",
+		"@fontsource/ibm-plex-mono": "5.3.0",
+		"jsdom": "^31.0.1",
+		"vitepress": "^2.0.0-alpha.21"
+	}
+}

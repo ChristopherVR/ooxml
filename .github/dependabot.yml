@@ -6,7 +6,7 @@ version: 2
 # Commit subjects must pass scripts/checks/check-conventional-commits.mjs, so the prefixes below carry the
 # scope and `include: scope` is deliberately not set (both together produce doubled subjects like
 # `chore(deps-dev)(deps-dev): ...`). `chore` never raises a version on its own; whether a bump
-# releases a package is decided by the paths it touches (see docs/releasing.md).
+# releases a package is decided by the paths it touches (see docs/project/releasing.md).
 
 updates:
   - package-ecosystem: 'bun'

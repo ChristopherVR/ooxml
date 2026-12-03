@@ -5,7 +5,7 @@
   line from the top edge inward for each of the 24 (profile x depth) squares.
 
 .DESCRIPTION
-  Part of the docs/guide/limitations.md "3-D shapes and scenes" item 1 COM
+  Part of the docs/pptx/guide/limitations.md "3-D shapes and scenes" item 1 COM
   measurement campaign: fits the 12 `a:bevelT/@prst` height-map profiles to
   real PowerPoint cross-section brightness curves instead of leaving them
   reasoned from ECMA-376 alone.

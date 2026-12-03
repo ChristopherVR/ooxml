@@ -10,7 +10,7 @@
 #   <name>-p<N>.png    each page as Word draws it (Pages(N).EnhMetaFileBits), rasterised at $dpi
 # Every body font is Courier New so a headless test can measure text exactly (advance 0.6 em);
 # this keeps the line-break comparison independent of host font availability. See
-# viewers/docx/docs/verification.md.
+# docs/docx/verification.md.
 param(
 	[string]$OutDir = (Join-Path (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)) 'docx/__fixtures__/word-corpus'),
 	[int]$Dpi = 50,

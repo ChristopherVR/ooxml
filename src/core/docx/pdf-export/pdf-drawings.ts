@@ -304,7 +304,8 @@ export class DocxPdfDrawings {
 		else {
 			const paintedGroup =
 				(pageFloat || !this.text.origin) &&
-				chart.groupShape && !chart.lockedCanvas &&
+				chart.groupShape &&
+				!chart.lockedCanvas &&
 				paintPageGroup(page, this.text.pageHeightPx, prepared.svg, x, y);
 			if (!paintedGroup) this.#paintSvg(page, prepared, object, x, y, !!chart.shape);
 		}
@@ -335,7 +336,7 @@ export class DocxPdfDrawings {
 			const groupRot = chart.rotation;
 			const onPage = !groupRot && !this.text.origin;
 			// A group starts on its own device column before Word adds the child text offset.
-			const textX = onPage ? (wordPdfColumnRows(x) * 96) / 600 : x;
+			const _textX = onPage ? (wordPdfColumnRows(x) * 96) / 600 : x;
 			if (groupRot) {
 				const cx = x + object.widthPx / 2;
 				const cy = y + object.heightPx / 2;

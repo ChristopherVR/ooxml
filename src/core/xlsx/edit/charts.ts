@@ -1,5 +1,5 @@
 // Inserting and editing charts and pictures. A chart is edited over its neutral model
-// (`ChartObject.chartSpace`, docs/agnostic-core-plan.md chart step C2): `editChart` applies a
+// (`ChartObject.chartSpace`, docs/shared/agnostic-core-plan.md chart step C2): `editChart` applies a
 // `chart/edit` intent, `updateChart` maps a summary patch onto the same operations
 // (`chart-space-patch.ts`), and the summary the painter reads is derived from the edited model.
 import type { ChartObject, DrawingAnchor, ImageObject, Workbook } from '../model';

@@ -49,7 +49,7 @@ export async function listMergeFields(
 
 /**
  * Fills the MERGEFIELD fields of a document from values, repeating regions and HTML values (see
- * `docs/docx-mail-merge.md`). Loaded on first use: the HTML reader and the region code stay out
+ * `docs/docx/dev/mail-merge.md`). Loaded on first use: the HTML reader and the region code stay out
  * of this entry point.
  */
 export async function mergeFields(

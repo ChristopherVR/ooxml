@@ -1,6 +1,6 @@
 /**
  * A series' own number format (`PptxChartSeries.numberFormat`) saved through the shared chart core
- * (docs/agnostic-core-plan.md, chart step C3). The field is read from the series' label number
+ * (docs/shared/agnostic-core-plan.md, chart step C3). The field is read from the series' label number
  * format (`c:ser/c:dLbls/c:numFmt`), falling back to the value cache's format code; the
  * object-tree writers never wrote it, so the edit was lost on save. It is written as the series'
  * label number format, not linked to the source (`setChartDataLabels` on the series), and a

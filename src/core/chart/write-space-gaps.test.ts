@@ -1,4 +1,4 @@
-// Round trip of the model gaps the chart edit operations needed (docs/agnostic-core-plan.md, "Model
+// Round trip of the model gaps the chart edit operations needed (docs/shared/agnostic-core-plan.md, "Model
 // gaps"): pie-of-pie split options and date-axis time units, written in the schema order.
 import { describe, expect, it } from 'vitest';
 import { NS } from '../xml/index';

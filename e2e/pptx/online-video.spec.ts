@@ -2,7 +2,7 @@
 /**
  * Framework-neutral online video: a linked YouTube video (PowerPoint's Insert > Online Video) is
  * linked external content, so nothing reaches the provider until the user chooses Enable Content
- * (docs/powerpoint-external-content.md). After it, the provider's embedded player paints, not an
+ * (docs/shared/external-content.md). After it, the provider's embedded player paints, not an
  * empty frame, in every binding.
  */
 import { expect, test } from '@playwright/test';

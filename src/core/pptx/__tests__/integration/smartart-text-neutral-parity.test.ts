@@ -19,7 +19,7 @@ import {
 } from './smartart-text-neutral-parity-project';
 
 /**
- * SmartArt text parity harness (docs/agnostic-core-plan.md, SmartArt step S1): every text body of
+ * SmartArt text parity harness (docs/shared/agnostic-core-plan.md, SmartArt step S1): every text body of
  * the SmartArt data (`dgm:t`) and cached drawing (`dsp:txBody`) parts of the committed pptx, docx
  * and xlsx fixtures is read by BOTH the pptx object-tree parsers (`text-run-properties-parser`,
  * `paragraph-properties-parser`, `body-properties-parser`) and the neutral DrawingML reader

@@ -1,5 +1,5 @@
 // DrawingML colour: a DOM reader and a theme-aware resolver (moved from the provisional copy in
-// `diagram`, see docs/agnostic-core-plan.md).
+// `diagram`, see docs/shared/agnostic-core-plan.md).
 import {
 	hexToRgbChannels,
 	hslToRgb,

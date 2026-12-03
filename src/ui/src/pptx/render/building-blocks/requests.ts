@@ -21,7 +21,7 @@ import type { PptxController } from '../controller/controller';
 /**
  * The payload of each request kind. A new host workflow adds its kind here (one line) and the
  * action id that gates it to {@link BUILDING_BLOCK_REQUEST_ACTIONS}; see
- * `docs/pptx-building-blocks.md` ("Adding an action group").
+ * `docs/pptx/dev/building-blocks.md` ("Adding an action group").
  */
 export interface BuildingBlockRequestMap {
 	image: Record<never, never>;

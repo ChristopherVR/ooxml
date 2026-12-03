@@ -6,7 +6,7 @@ import { modelDifferences, xmlDifferences } from './chart-save-parity';
 import { CHART_EX_SAVE_EDITS, chartExDecks } from './chart-ex-save-parity';
 
 /**
- * ChartEx save harness (docs/agnostic-core-plan.md, chart step C5). For every committed chartex
+ * ChartEx save harness (docs/shared/agnostic-core-plan.md, chart step C5). For every committed chartex
  * part (15, the Word and Excel parts swapped into the gallery deck), each edit is saved through
  * PowerPoint's save and through the neutral reference (`chart/edit` chartex operations plus
  * `writeChartExSpace`); the saved parts are compared as canonical XML and as the reloaded

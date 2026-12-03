@@ -49,7 +49,7 @@ reviews:
     - '!bun.lock'
     - '!**/CHANGELOG.md'
     - '!**/*.generated.ts'
-    - '!docs/pptx-migration-provenance.json'
+    - '!docs/pptx/dev/migration-provenance.json'
   path_instructions:
     - path: '**/*'
       instructions: |

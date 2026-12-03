@@ -1,6 +1,6 @@
 /**
  * Plans how an edited PowerPoint chart is saved through the shared chart core
- * (docs/agnostic-core-plan.md, chart step C3): the difference between the
+ * (docs/shared/agnostic-core-plan.md, chart step C3): the difference between the
  * chart as loaded (`before`) and as edited (`after`) is turned into
  * `chart/edit` operations on the part's `ChartSpace`, one feature family at a
  * time. A family claims its fields only when the shared operation writes

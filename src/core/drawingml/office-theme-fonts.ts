@@ -5,7 +5,7 @@
  * table) and refers to them through the theme elsewhere (`+mj-lt` / `+mn-lt`, Word's
  * `majorHAnsi` / `minorHAnsi`, Excel's `scheme="minor"`), as Office's own new files do. Nothing
  * here ships a font: a reader without these faces substitutes its own. A caller overrides them
- * per document through each writer's theme option; see `docs/reproducible-saves.md`.
+ * per document through each writer's theme option; see `docs/shared/reproducible-saves.md`.
  */
 
 /** A theme's heading (`major`) and body (`minor`) Latin typefaces. */

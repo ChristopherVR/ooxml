@@ -30,7 +30,7 @@ The shell has no updater, telemetry or plugins. It reads the files the user open
 - Files live in the WebView's IndexedDB, separate from your browser profile. Import and download are explicit; the app does not overwrite arbitrary disk files or synchronise a cloud drive.
 - Folder scans run on a background thread with bounded traversal. Search is by file name and relative path, not document contents or a system-wide index.
 
-See [suite integration](../docs/suite-integration.md) for the supported workflows and remaining limits.
+See [suite integration](../docs/suite/integration.md) for the supported workflows and remaining limits.
 
 ## License
 
