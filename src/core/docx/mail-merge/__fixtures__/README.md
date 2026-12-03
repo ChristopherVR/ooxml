@@ -11,3 +11,8 @@ without a data source, so it shows the merge placeholder instead of the value us
 MERGEFIELD as the expression. Word 16's Fields.Update gives "A: yes" and "B: no" for the first.
 
 - [Issue #689](https://github.com/ChristopherVR/ooxml/issues/689)
+
+`if-table-labels-in-code.docx` is the reproducer attached to issue #688: the labels in the tables
+of the IF branches are typed in the field code (`w:instrText`), which Word shows in the result.
+
+- [Issue #688](https://github.com/ChristopherVR/ooxml/issues/688)

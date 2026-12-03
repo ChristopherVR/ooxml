@@ -119,7 +119,8 @@ A kept field (`unlink: false`) holds the value as its cached result, and Word sh
 opening. Word's Update Field (F9) on such a document shows `«Name»`, because the document has no
 data source attached (checked with Word 16); unlink the fields when the output must survive F9.
 An IF containing a table is replaced by the selected branch as document blocks, including when
-`unlink: false`.
+`unlink: false`. Text typed in the field code inside those tables becomes visible text, as Word
+shows it.
 Fields in headers and footers are always replaced by their values, even when fields are kept:
 Word 16 prints a MERGEFIELD kept in a header or footer of a document without mail merge settings
 (which the merged document is) as `«Name»`, not its result (#368). The result of such a field
