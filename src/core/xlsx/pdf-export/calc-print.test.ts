@@ -1017,6 +1017,40 @@ it('includes hidden drawing bounds in pagination without painting the object', a
 	expect((await pdf.page(1)).spans).toEqual([]);
 });
 
+it('positions each embedded glyph of rotated Calc shape text on the printer grid', async () => {
+	const workbook = createWorkbook();
+	workbook.sheets[0]!.drawings.push({
+		kind: 'unsupported',
+		description: 'Rotated text box',
+		anchor: {
+			from: { row: 3, col: 2, rowOffset: 0, colOffset: 0 },
+			ext: { cx: 1524000, cy: 762000 },
+		},
+		shape: {
+			kind: 'shape',
+			geometry: 'rect',
+			frame: { x: 0, y: 0, width: 1524000, height: 762000 },
+			rotation: 44,
+			text: {
+				paragraphs: [{ runs: [{ text: 'AB', typeface: 'Fixture', sizePt: 11 }] }],
+				text: 'AB',
+			},
+		},
+	});
+	const { bytes, report } = await exportXlsxPdf(workbook, {
+		printProfile: 'calc',
+		fonts: [{ family: 'Fixture', data: syntheticTrueType() }],
+	});
+	expect(report.pages).toBe(1);
+	const { spans } = await (await openPdf(bytes)).page(0);
+	expect(spans.map(({ text }) => text)).toEqual(['A', 'B']);
+	const [first, second] = spans;
+	if (!first || !second) throw new Error('Expected both shape glyphs');
+	const unit = 72 / 2540;
+	expect(second.x - first.x).toBeCloseTo(167 * unit, 4);
+	expect(second.y - first.y).toBeCloseTo(161 * unit, 4);
+});
+
 it('matches the three Calc pages for the Excel chart families fixture', async () => {
 	const bytes = readFileSync(new URL('../__fixtures__/excel-chart-families.xlsx', import.meta.url));
 	const workbook = await loadXlsx(bytes);

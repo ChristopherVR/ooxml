@@ -553,12 +553,11 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 					const left = bounds.x - sheetLeft + ox;
 					const top = bounds.y - sheetTop + oy;
 					if (left < right && top < bottom && left + bounds.w > ox && top + bounds.h > oy) {
-						const anchorX = drawing.usesCalcAnchorGrid
-							? calcDrawingCoordinate(sheetLeft) + CALC_PRINT_UNIT
-							: sheetLeft;
-						const anchorY = drawing.usesCalcAnchorGrid
-							? calcDrawingCoordinate(sheetTop) + CALC_PRINT_UNIT
-							: sheetTop;
+						const inset = drawing.calcAnchorInset;
+						const anchorX =
+							inset === undefined ? sheetLeft : calcDrawingCoordinate(sheetLeft) + inset;
+						const anchorY =
+							inset === undefined ? sheetTop : calcDrawingCoordinate(sheetTop) + inset;
 						drawing.paint(page, box.x - anchorX + ox, box.y - anchorY + oy, warn);
 					}
 				}

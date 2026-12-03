@@ -127,6 +127,61 @@ function linkInkBounds(run: Run): [ascent: number, descent: number, left: number
 	return [(top || font.capHeight || font.ascent) * scale, -bottom * scale, left * scale];
 }
 
+function paintRotatedGlyphs(
+	page: PdfVectorPage,
+	run: Run,
+	x: number,
+	y: number,
+	grid: number,
+	deviceFontSize: number,
+	rotation: number,
+): boolean {
+	if (run.font.kind !== 'embedded' || run.underline || run.strike || run.link) return false;
+	const [a, b, c, d, e, f] = page.currentTransform();
+	const scale = Math.hypot(a, b);
+	const determinant = a * d - b * c;
+	if (determinant >= 0 || Math.abs(scale - Math.hypot(c, d)) > 0.00001) return false;
+	const quarterTurn = Math.PI / 2;
+	const radians = (rotation / 90) * quarterTurn;
+	const matchesShape =
+		Math.abs(a / scale - Math.cos(radians)) < 0.00001 &&
+		Math.abs(b / scale + Math.sin(radians)) < 0.00001;
+	const orientation10 = (Math.atan2(Math.sin(radians), Math.cos(radians)) / quarterTurn) * 900;
+	const normalAngle = orientation10 < 0 ? Math.round(orientation10 * 1e9) / 1e9 : orientation10;
+	const orientation = (Math.trunc(normalAngle) / 900) * quarterTurn;
+	const cos = matchesShape ? Math.cos(orientation) : a / scale;
+	const sin = matchesShape ? -Math.sin(orientation) : b / scale;
+	const unit = grid * scale;
+	const snap = (value: number) => Math.round(value / unit) * unit;
+	const left = snap(a * x + c * y + e);
+	const top = snap(b * x + d * y + f);
+	const face = run.font.font;
+	const em = run.size * scale;
+	let width = 0;
+	page.save();
+	page.concat([
+		d / determinant,
+		-b / determinant,
+		-c / determinant,
+		a / determinant,
+		(c * f - d * e) / determinant,
+		(b * e - a * f) / determinant,
+	]);
+	page.fillColor(run.color.r, run.color.g, run.color.b);
+	if (run.alpha < 1) page.alpha(run.alpha);
+	for (const [index, character] of [...run.text].entries()) {
+		const distance = Math.floor(width * deviceFontSize) * unit;
+		page.save();
+		page.concat([cos, sin, sin, -cos, left + snap(distance * cos), top + snap(distance * sin)]);
+		page.embeddedText(face, em, 0, 0, character);
+		page.restore();
+		width +=
+			face.width(character) + (run.kerning?.[index] ?? 0) / 1000 + run.letterSpacing / run.size;
+	}
+	page.restore();
+	return true;
+}
+
 function drawRow(
 	page: PdfVectorPage,
 	row: Element,
@@ -197,6 +252,8 @@ function drawRow(
 	const deviceFontSize = number(row.getAttribute('data-pdf-device-font-size'));
 	const layoutFontSize = number(row.getAttribute('data-pdf-layout-font-size'), deviceFontSize);
 	const deviceScale = number(row.getAttribute('data-pdf-width-scale'), 1);
+	const rotationGrid = number(row.getAttribute('data-pdf-rotation-grid'));
+	const rotation = number(row.getAttribute('data-pdf-rotation-angle'));
 	const wordSpacing = number(row.getAttribute('word-spacing'));
 	const length =
 		spans.length === 1 &&
@@ -229,6 +286,14 @@ function drawRow(
 			run.width +
 			wordSpacing * (run.text.match(/ /g) ?? []).length +
 			distribute * [...run.text].length;
+		if (
+			rotationGrid > 0 &&
+			deviceFontSize > 0 &&
+			paintRotatedGlyphs(page, run, x, baseline, rotationGrid, deviceFontSize, rotation)
+		) {
+			x += advance;
+			continue;
+		}
 		const adjustments =
 			deviceFontSize > 0 && run.font.kind === 'embedded'
 				? deviceGlyphAdjustments(

@@ -227,7 +227,7 @@ export class PdfVectorPage {
 	#fillColor: string | undefined;
 	#canExtendText = false;
 	#textLinks: PdfTextLinkMark[] | undefined;
-	#readPatternTransform: ReturnType<typeof pdfOperatorTransforms> | undefined;
+	#readTransform: ReturnType<typeof pdfOperatorTransforms> | undefined;
 	readonly fonts = new Map<string, string>();
 	readonly alphas = new Map<string, PdfAlphaState>();
 	readonly images = new Map<string, PdfImageResource>();
@@ -316,7 +316,7 @@ export class PdfVectorPage {
 			draw();
 		} catch (error) {
 			this.#ops.length = operators;
-			this.#readPatternTransform = undefined;
+			this.#readTransform = undefined;
 			this.#fillColor = undefined;
 			this.#canExtendText = false;
 			this.#fontNames.clear();
@@ -493,11 +493,15 @@ export class PdfVectorPage {
 		this.shadings.set(name, shading);
 		this.op(`/${name} sh`);
 	}
+	/** Current map from user space to PDF coordinates, including emitted rounding. */
+	currentTransform(): AffineMatrix {
+		const transform = (this.#readTransform ??= pdfOperatorTransforms(this.#ops));
+		return transform(this.#ops.length);
+	}
 	/** Set a repeating vector tile as the fill paint in the current user space. */
 	fillPattern(tile: PdfVectorPage): void {
 		const name = `P${this.patterns.size}`;
-		const transform = (this.#readPatternTransform ??= pdfOperatorTransforms(this.#ops));
-		const matrix = transform(this.#ops.length);
+		const matrix = this.currentTransform();
 		this.patterns.set(name, { tile, matrix });
 		this.op(`/Pattern cs /${name} scn`);
 	}

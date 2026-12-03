@@ -46,7 +46,8 @@ export interface WorksheetDrawing {
 	/** Placement of the drawn graphic before its own transform. */
 	box: PixelBox;
 	bounds: PixelBox;
-	usesCalcAnchorGrid?: boolean;
+	/** Inset in the Calc drawing grid, when the cell origin is quantized. */
+	calcAnchorInset?: number;
 	paint: (page: PdfVectorPage, x: number, y: number, warn: (reason: string) => void) => void;
 }
 
@@ -69,9 +70,19 @@ function shapePlacement(
 	const box =
 		angle >= 45 && angle < 135 ? { x: x + (w - h) / 2, y: y + (h - w) / 2, w: h, h: w } : anchor;
 	if (!calcPrint) return box;
-	// Calc applies the axis swap before converting the anchor from EMUs.
-	const snap = (value: number) => Math.round(value / CALC_PRINT_UNIT) * CALC_PRINT_UNIT;
-	return { x: snap(box.x), y: snap(box.y), w: snap(box.w), h: snap(box.h) };
+	const snap = calcDrawingCoordinate;
+	if (!rotation) return { x: snap(box.x), y: snap(box.y), w: snap(box.w), h: snap(box.h) };
+	// Calc rounds the transformed origin and converts the inclusive rectangle's extents separately.
+	const rawOrigin = rotateDelta(-box.w / 2, -box.h / 2, -rotation);
+	const width = Math.max(CALC_PRINT_UNIT, snap(box.w) - CALC_PRINT_UNIT);
+	const height = Math.max(CALC_PRINT_UNIT, snap(box.h) - CALC_PRINT_UNIT);
+	const origin = rotateDelta(-width / 2, -height / 2, -rotation);
+	return {
+		x: snap(box.x + box.w / 2 + rawOrigin.x) - width / 2 - origin.x,
+		y: snap(box.y + box.h / 2 + rawOrigin.y) - height / 2 - origin.y,
+		w: width,
+		h: height,
+	};
 }
 
 function drawingIsHidden(drawing: DrawingObject) {
@@ -190,8 +201,9 @@ export async function prepareDrawings(
 					: drawing.anchor;
 		const rotation = drawing.kind === 'image' ? drawing.rotation : shape?.rotation;
 		const fallback = shape?.equationFallbackText;
-		const usesCalcAnchorGrid = calcPrint && fallback?.autoFit === true && fallback.noWrap === true;
-		// Calc resolves these fallback cell markers in logical units before adding their offsets.
+		const usesCalcAnchorGrid =
+			calcPrint && (!!shape?.rotation || (fallback?.autoFit === true && fallback.noWrap === true));
+		// Resolve the cell markers on the drawing grid before adding their EMU offsets.
 		const anchorMetrics = usesCalcAnchorGrid
 			? {
 					...metrics,
@@ -199,7 +211,11 @@ export async function prepareDrawings(
 					rowTop: (row: number) => calcDrawingCoordinate(metrics.rowTop(row)),
 				}
 			: metrics;
-		const placement = anchorToPixelBox(sheet, anchor, anchorMetrics);
+		const placement = anchorToPixelBox(
+			sheet,
+			calcPrint && shape?.rotation && anchor.to ? calcClampedAnchor(anchor, anchorMetrics) : anchor,
+			anchorMetrics,
+		);
 		if (calcPrint && drawing.kind === 'formControl' && drawing.controlType === 'groupBox') {
 			const { y, h } = placement;
 			// The saved group box starts at its frame line. Calc moves the control up
@@ -312,7 +328,7 @@ export async function prepareDrawings(
 			results.push({
 				box,
 				bounds: rotatedBounds(box, shape?.rotation),
-				usesCalcAnchorGrid,
+				...(usesCalcAnchorGrid && { calcAnchorInset: shape?.rotation ? 0 : CALC_PRINT_UNIT }),
 				paint(page, x, y, warn) {
 					page.save();
 					page.concat([1, 0, 0, 1, x, y]);
