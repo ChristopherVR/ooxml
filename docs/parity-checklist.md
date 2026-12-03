@@ -818,6 +818,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Use the legacy font kerning table for PDFs in Word compatibility modes before 15.
       Word probes with Carlito, Calibri and Liberation Serif reproduced the mode-dependent
       spacing. The corrected measuring and drawing reduce line breaks in `shape-anchored-in-follow`.
+- [x] **P2** Round the kerned Calibri advance as a unit on the PDF printer grid. Word controls in
+      compatibility modes 14 and 15 match pixel for pixel, as does `tdf167526` at 96 DPI.
 - [x] **P2** Hang terminal punctuation attached to Latin words in justified East Asian runs,
       account for the line grid when wrapping around floats, and justify the last line before a
       legacy section break when expansion is enabled. Keep the full-width header distinct from

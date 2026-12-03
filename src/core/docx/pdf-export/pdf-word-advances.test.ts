@@ -226,6 +226,50 @@ it('carries a kerned pair through the advance of the next word', () => {
 	expect((second?.xPx ?? 0) * 0.75).toBeCloseTo(116.01876, 4);
 });
 
+it.each(['legacy', 'modern'] as const)(
+	'rounds a kerned Calibri advance in %s mode',
+	(generation) => {
+		const data = readFileSync(
+			new URL('./__fixtures__/fonts/FixtureMetricSans-Regular.subset.ttf', import.meta.url),
+		);
+		const fontFamily = 'Calibri';
+		const text = 'xte';
+		const fonts = new PdfFontSet([{ data, family: fontFamily }], {
+			roundWidths: roundWordPdfAdvance,
+			pairKerning: (font) => {
+				const x = font.glyphFor(120);
+				const t = font.glyphFor(116);
+				const e = font.glyphFor(101);
+				return (left, right) => {
+					if (left === x && right === t) return 6;
+					if (left === t && right === e) return -22;
+					return 0;
+				};
+			},
+		});
+		const face = fonts.pick(fontFamily, false, false, text)!;
+		const fragment = {
+			text,
+			runIndex: 0,
+			xPx: 0,
+			widthPx: (face.width(text) + (6 - 22) / 2048) * 16,
+			fontFamily,
+			fontSizePt: 12,
+			kerningThresholdPt: 1,
+		};
+		const line: LayoutLine = {
+			yPx: 0,
+			heightPx: 16,
+			fragments: [fragment],
+			sourceStart: 0,
+			sourceEnd: text.length,
+		};
+		const offsets = wordFragmentPlacement(line, fragment, 0, fonts, 0, 816, 1056, generation);
+		// Both Word controls advance x by 5.268 pt and t by 3.84 pt.
+		expect(offsets?.adjustments.slice(0, -1)).toEqual([-6, 15]);
+	},
+);
+
 it('matches native character spacing and the line-end highlight edge', () => {
 	const data = readFileSync(
 		new URL('./__fixtures__/fonts/FixtureMetricSans-Regular.subset.ttf', import.meta.url),

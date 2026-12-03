@@ -443,6 +443,8 @@ function planLine(
 					: lineOriginXPx + fragment.xPx;
 		}
 		const ppem = row(sizePx * ROWS_PER_PX);
+		// Word rounds the shaped Calibri advance, including kerning, in both compatibility modes.
+		const roundKernedPair = kerns !== undefined && font.family.toLowerCase() === 'calibri';
 		// Native Calibri, Arial, Times New Roman and Aptos round up at 0.46 of a row
 		// in legacy compatibility modes. The 11 pt Calibri and Carlito path also uses
 		// a fractional step at other compatibility settings.
@@ -475,7 +477,11 @@ function planLine(
 			const kern =
 				ci === chars.length - 1 ? (fragment.kernAfterPx ?? 0) / sizePx : (kerns?.[ci] ?? 0);
 			runNominal.push((w + kern) * sizePx * ROWS_PER_PX);
-			runBase.push(roundDevice(w * ppem) + Math.round(kern * ppem));
+			runBase.push(
+				roundKernedPair
+					? Math.round((w + kern) * ppem)
+					: roundDevice(w * ppem) + Math.round(kern * ppem),
+			);
 			runCut.push(tagCut ? tagCut.level + (ci >= chars.length - tagCut.tail ? 1 : 0) : 0);
 			runWidthEm.push(
 				glyph === undefined
