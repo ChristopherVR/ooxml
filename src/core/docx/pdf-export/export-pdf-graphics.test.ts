@@ -7,6 +7,7 @@ import { loadDocx } from '../index';
 import { createFakeMeasurer } from '../layout/index';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { encodeJpeg } from '../../drawingml/raster-resample';
+import { encodePng } from '../../drawingml/raster-encode';
 import { openPdf } from '../../pdf';
 import { buildVectorPdf, PdfVectorPage } from '../../pdf/write/pdf-vector';
 import {
@@ -350,6 +351,49 @@ describe('exportDocxPdf graphics', () => {
 		const page = new PdfVectorPage(612, 792);
 		pictures.draw(page, picture, 10, 20);
 		expect(inspect(buildVectorPdf([page])).raw).toContain('/Matte [0 0 0]');
+	});
+
+	it('truncates premultiplied PNG samples when Word keeps the source size', async () => {
+		const picture = { partName: 'bitmap', contentType: 'image/png', widthPx: 2, heightPx: 1 };
+		const alpha = Uint8Array.of(128, 0);
+		const png = encodePng(2, 1, Uint8Array.of(51, 255, 61, 255, 255, 255), alpha);
+		const pictures = new DocxPdfPictures(
+			new Map([[picture.partName, png]]),
+			undefined,
+			new DocxPdfReportBuilder(),
+		);
+		await pictures.prepare([picture]);
+		expect(pictures.resource(picture.partName)).toMatchObject({
+			width: 2,
+			height: 1,
+			data: Uint8Array.of(25, 128, 30, 0, 0, 0),
+			alpha: { data: alpha, matte: [0, 0, 0] },
+		});
+	});
+
+	it('clips a rotated inline PNG and writes its matrix in Word page points', async () => {
+		const picture = {
+			partName: 'bitmap',
+			contentType: 'image/png',
+			widthPx: 2077200 / 9525,
+			heightPx: 428400 / 9525,
+			transform: { rotation: 315 },
+			inlinePictureFrame: { sideways: false, left: 0, top: 68, right: 0, bottom: 676910 / 9525 },
+		};
+		const pictures = new DocxPdfPictures(
+			new Map([[picture.partName, rgbPng()]]),
+			undefined,
+			new DocxPdfReportBuilder(),
+		);
+		await pictures.prepare([picture]);
+		const page = new PdfVectorPage(595.32, 841.92);
+		pictures.draw(page, picture, 85.05 / 0.75, 121.85 / 0.75, {
+			centered: false,
+			pageHeightPx: 841.9 / 0.75,
+		});
+		const { content } = page;
+		expect(content).toContain('214.39 771.12 l 210.82 771.12 l');
+		expect(content).toContain('115.54 115.54 -23.829 23.829 120.89 633.53 cm');
 	});
 
 	it.each([

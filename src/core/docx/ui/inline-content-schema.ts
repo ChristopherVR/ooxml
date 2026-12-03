@@ -75,6 +75,7 @@ export const imageNodeSpec: NodeSpec = {
 		pictureFill: { default: null },
 		vmlFloat: { default: false },
 		transform: { default: null },
+		inlineEffectExtentPx: { default: null },
 		unsupported: { default: null },
 		/** A text box's paragraphs as a JSON string array; shown read-only inside its placeholder. */
 		textBoxText: { default: null },

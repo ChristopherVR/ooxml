@@ -51,8 +51,10 @@ export function tokenExtent(
 			const above = Math.max(ascent, run.object.heightPx - descent);
 			return { above, below: descent, ascent: above, descent };
 		}
-		const below = Math.min(run.object.descentPx ?? 0, run.object.heightPx);
-		const above = run.object.heightPx - below;
+		const { inlinePictureFrame: frame } = run.object;
+		const height = frame?.sideways ? run.object.widthPx : run.object.heightPx;
+		const below = Math.min(run.object.descentPx ?? 0, height);
+		const above = height - below + (frame?.bottom ?? 0) + (forLine ? (frame?.top ?? 0) : 0);
 		return { above, below, ascent: above, descent: below };
 	}
 	if (run?.contentControlTag) return tagExtent;

@@ -94,6 +94,9 @@ export interface LayoutRun {
 export interface LayoutObject {
 	altText?: string;
 	transform?: import('../drawing-arrange').DrawingTransform;
+	inlinePictureFrame?: NonNullable<
+		ReturnType<typeof import('../drawing-transform').inlinePictureFrame>
+	>;
 	pictureFill?: Extract<import('../../drawingml/types').DrawingFill, { kind: 'picture' }>;
 	shadow?: import('../../drawingml/drawing-shadow').DrawingSvgShadow;
 	partName: string;

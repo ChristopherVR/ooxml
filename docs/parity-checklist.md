@@ -555,10 +555,16 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       The decoded samples match the Word PDFs for the baseline and progressive probes.
 - [x] **P2** Standard PDF export downsamples dense PNG and GIF picture axes at 275 ppi or higher.
       Native resolution and alpha-mask probes verify the output dimensions and 16.16 area filter.
+- [x] **P2** Truncate premultiplied RGB samples against a black PDF matte when Word preserves a
+      transparent PNG's source resolution. Native `fdo70457` picture variants verify the samples.
 - [ ] **P2** Match the remaining resampled RGB values, transparent bitmap encoding decisions and
       grouped picture extents such as the 145-pixel sample height in `WPGbodyPr`.
 - [x] **P2** Fit uncropped PDF bitmaps proportionally inside whole-twip bounds and write inline
       image origins on Word's point grid. Ten native exports verify the dimensions, including #490.
+- [x] **P2** Reserve the authored space for rotated inline pictures and apply their transforms in
+      PDF. `fdo70457` now matches Word at 96 DPI. Native probes also verify both axis flips.
+- [ ] **P2** Match the remaining subpixel differences in rotated picture clips and in the text next
+      to rotated pictures. Cropped and rotated pictures need further native comparisons.
 - [x] **P2** Read VML picture crop edges into the shared picture fill. The cropped bitmap in
       `tdf99135` now shows the same source region as the native Word PDF.
 - [x] **P2** Use nominal full and half em advances for East Asian form glyphs when the PDF

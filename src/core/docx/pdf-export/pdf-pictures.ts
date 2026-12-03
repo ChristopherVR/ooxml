@@ -27,6 +27,7 @@ import { cssRgba } from './pdf-text';
 import { paintHorizontalRule } from './pdf-horizontal-rule';
 import { paintWashoutLayer, washedOutResource } from './pdf-washout';
 import { wordBitmapTwipScale } from './pdf-bitmap-resample';
+import { paintTransformedInlinePicture } from './pdf-picture-transform';
 
 /** RGBA pixels a host decoder returns for a picture format the export cannot read itself. */
 export interface DecodedPicture {
@@ -53,6 +54,8 @@ export type DocxPdfPicture = Pick<
 	| 'widthPx'
 	| 'heightPx'
 	| 'pictureFill'
+	| 'transform'
+	| 'inlinePictureFrame'
 	| 'shadow'
 	| 'chart'
 	| 'textBox'
@@ -266,6 +269,8 @@ export class DocxPdfPictures {
 		inline?: { centered: boolean; pageHeightPx: number | undefined },
 	): void {
 		const { widthPx: width, heightPx: height } = picture;
+		const { transform, inlinePictureFrame } = picture;
+		x += inlinePictureFrame?.left ?? 0;
 		if (picture.rule) {
 			paintHorizontalRule(page, picture, x, y);
 			return;
@@ -325,6 +330,7 @@ export class DocxPdfPictures {
 		let fullHeight = height / fraction.y;
 		let bitmapX = x - left * fullWidth;
 		let bitmapBottom = y - top * fullHeight + fullHeight;
+		const washout = isWashout(picture.pictureFill);
 		if (resource && fraction.x === 1 && fraction.y === 1 && left === 0 && top === 0) {
 			// Word fits the uncropped bitmap to the inner whole-twip box, keeping its aspect ratio.
 			const scale = wordBitmapTwipScale(width, height);
@@ -339,6 +345,31 @@ export class DocxPdfPictures {
 					bitmapBottom = inline.pageHeightPx - Number(bottomPt.toPrecision(5)) * (96 / 72);
 				}
 			}
+			if (transform && inline?.pageHeightPx !== undefined && !washout) {
+				paintTransformedInlinePicture(page, resource, transform, {
+					x: bitmapX,
+					y,
+					width,
+					height,
+					bitmapWidth: fullWidth,
+					bitmapHeight: fullHeight,
+					pageHeightPx: inline.pageHeightPx,
+					frame: inlinePictureFrame,
+				});
+				return;
+			}
+		}
+		if (transform) {
+			const angle = ((transform.rotation ?? 0) * Math.PI) / 180;
+			const a = Math.cos(angle) * (transform.flipH ? -1 : 1);
+			const b = Math.sin(angle) * (transform.flipH ? -1 : 1);
+			const c = -Math.sin(angle) * (transform.flipV ? -1 : 1);
+			const d = Math.cos(angle) * (transform.flipV ? -1 : 1);
+			const cx = x + width / 2;
+			const cy = y + height / 2;
+			const shift = inlinePictureFrame?.sideways ? (width - height) / 2 : 0;
+			page.save();
+			page.concat([a, b, c, d, cx - shift - a * cx - c * cy, cy + shift - b * cx - d * cy]);
 		}
 		page.save();
 		page.rect(x, y, width, height);
@@ -347,14 +378,16 @@ export class DocxPdfPictures {
 			page.concat([1, 0, 0, 1, x - left * fullWidth, y - top * fullHeight]);
 			this.drawings?.drawMetafile(page, picture.partName, fullWidth, fullHeight);
 			page.restore();
-			if (isWashout(picture.pictureFill)) paintWashoutLayer(page, x, y, width, height);
+			if (washout) paintWashoutLayer(page, x, y, width, height);
+			if (transform) page.restore();
 			return;
 		}
 		// The image fills the unit square with y up; the page space is y down.
 		page.concat([fullWidth, 0, 0, -fullHeight, bitmapX, bitmapBottom]);
-		const light = isWashout(picture.pictureFill) ? washedOutResource(resource) : undefined;
+		const light = washout ? washedOutResource(resource) : undefined;
 		page.drawImage(light ?? resource);
 		page.restore();
-		if (!light && isWashout(picture.pictureFill)) paintWashoutLayer(page, x, y, width, height);
+		if (!light && washout) paintWashoutLayer(page, x, y, width, height);
+		if (transform) page.restore();
 	}
 }

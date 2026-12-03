@@ -42,7 +42,12 @@ const SPACE_EXPANSION_BEFORE_HYPHEN = 0.5;
 
 /** An inline object's width; a horizontal line spans a share of the paragraph's body width. */
 function objectWidth(object: LayoutObject | undefined, bodyWidth: number): number {
-	return object?.rule ? bodyWidth * object.rule.fraction : (object?.widthPx ?? 0);
+	if (!object) return 0;
+	if (object.rule) return bodyWidth * object.rule.fraction;
+	const frame = object.inlinePictureFrame;
+	return frame
+		? (frame.sideways ? object.heightPx : object.widthPx) + frame.left + frame.right
+		: object.widthPx;
 }
 
 /**

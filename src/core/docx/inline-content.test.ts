@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { loadDocx } from './index';
+import { createFakeMeasurer, layoutDocumentModel } from './layout/index';
 import { at, expectParagraph } from './test-support/access';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -50,6 +51,31 @@ describe('inline pictures', () => {
 		expect(at(paragraph.runs, 1).text).toBe(' caption');
 		expect(loaded.media?.get('word/media/image1.png')).toEqual(pngBytes());
 		expect(loaded.model.warnings.some((w) => w.includes('Inline pictures'))).toBe(true);
+	});
+
+	it('lays out a sideways inline picture using the authored effect extent', async () => {
+		const drawing = inlinePicture('rId1')
+			.replace('<wp:docPr', '<wp:effectExtent l="9525" t="190500" r="19050" b="285750"/><wp:docPr')
+			.replace('</pic:pic>', '<pic:spPr><a:xfrm rot="5400000"/></pic:spPr></pic:pic>');
+		const xml = `<w:document ${NS}><w:body><w:p><w:r>${drawing}</w:r><w:r><w:t>Caption</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`;
+		const loaded = await loadDocx(await pictureFixture(xml));
+		const paragraph = expectParagraph(loaded.model.blocks[0]);
+		expect(paragraph.runs[0]?.image?.inlineEffectExtentPx).toEqual({
+			left: 1,
+			top: 20,
+			right: 2,
+			bottom: 30,
+		});
+		const layout = layoutDocumentModel(loaded.model, createFakeMeasurer());
+		const block = layout.pages[0]?.columns[0]?.blocks[0];
+		const firstLine = block?.kind === 'paragraph' ? block.lines[0] : undefined;
+		expect(firstLine?.fragments[0]).toMatchObject({ widthPx: 51, topPx: 20 });
+		expect(firstLine?.fragments[1]).toMatchObject({ text: 'Caption', xPx: 51 });
+		expect(firstLine?.heightPx).toBeGreaterThanOrEqual(146);
+		const reloaded = await loadDocx(await loaded.save());
+		expect(expectParagraph(reloaded.model.blocks[0]).runs[0]?.image?.inlineEffectExtentPx).toEqual(
+			at(paragraph.runs, 0).image?.inlineEffectExtentPx,
+		);
 	});
 
 	it('preserves an unchanged picture verbatim while editing sibling text', async () => {

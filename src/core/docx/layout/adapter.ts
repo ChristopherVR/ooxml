@@ -38,6 +38,7 @@ import { DEFAULT_FONT_SIZE_PT, NO_TWIPS, ptToPx } from './units';
 import { docxChartPaint } from '../chart-paint';
 import { inkPaint } from './ink-paint';
 import { drawingPictureShadow } from '../shape-svg';
+import { inlinePictureFrame } from '../drawing-transform';
 import { pictureBulletSizePt } from '../numbering-picture';
 import { definedProps } from '../defined-props';
 import { deepEqual } from '../deep-equal';
@@ -557,6 +558,7 @@ export function adaptDocumentModel(
 		// A text box is drawn through its frame; one whose geometry cannot be drawn is not.
 		if (image?.unsupported === 'Text box' && !image.shape) reportOnce(TEXT_BOX_NOTE);
 		const rule = image?.horizontalRule;
+		const pictureFrame = image && !image.anchored ? inlinePictureFrame(image) : undefined;
 		const object =
 			equation ??
 			checkbox ??
@@ -589,6 +591,7 @@ export function adaptDocumentModel(
 							...(image.pictureFill ? { pictureFill: image.pictureFill } : {}),
 							...(image.altText ? { altText: image.altText } : {}),
 							...(image.transform ? { transform: image.transform } : {}),
+							...(pictureFrame ? { inlinePictureFrame: pictureFrame } : {}),
 							...(() => {
 								const shadow = drawingPictureShadow(image, theme);
 								return shadow ? { shadow } : {};

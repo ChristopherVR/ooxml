@@ -238,12 +238,16 @@ function renderLine(
 	const fragments: PrintFragmentHit[] = [];
 	for (const fragment of line.fragments) {
 		if (fragment.object) {
-			const picture = printPicture(fragment.object, media, originXPx + fragment.xPx);
+			const { object } = fragment;
+			const frame = object.inlinePictureFrame;
+			const shift = frame?.sideways ? (object.widthPx - object.heightPx) / 2 : 0;
+			const left = fragment.xPx + (frame?.left ?? 0) - shift;
+			const picture = printPicture(object, media, originXPx + left);
 			if (fragment.color) picture.style.color = fragment.color;
 			if (fragment.object.formCheckbox && fragment.background)
 				picture.style.backgroundColor = fragment.background;
-			picture.style.left = `${fragment.xPx}px`;
-			picture.style.top = `${fragment.topPx ?? 0}px`;
+			picture.style.left = `${left}px`;
+			picture.style.top = `${(fragment.topPx ?? 0) + shift}px`;
 			picture.dataset.sourceStart = String(fragment.sourceStart ?? 0);
 			picture.dataset.sourceEnd = String(fragment.sourceEnd ?? 0);
 			lineEl.append(picture);

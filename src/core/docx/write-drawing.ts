@@ -126,7 +126,16 @@ function buildInlineDrawing(
 	extent.setAttribute('cx', cx);
 	extent.setAttribute('cy', cy);
 	const effectExtent = el(doc, WP_NS, 'wp:effectExtent');
-	for (const side of ['l', 't', 'r', 'b']) effectExtent.setAttribute(side, '0');
+	for (const [attribute, side] of [
+		['l', 'left'],
+		['t', 'top'],
+		['r', 'right'],
+		['b', 'bottom'],
+	] as const)
+		effectExtent.setAttribute(
+			attribute,
+			String(Math.round((image.inlineEffectExtentPx?.[side] ?? 0) * EMU_PER_PIXEL)),
+		);
 	const docPr = el(doc, WP_NS, 'wp:docPr');
 	docPr.setAttribute('id', docPrId);
 	docPr.setAttribute('name', image.drawingName ?? `Picture ${docPrId}`);

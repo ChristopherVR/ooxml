@@ -66,6 +66,8 @@ export interface InlineImage {
 	heightPx: number;
 	/** Picture rotation and flips, from its DrawingML transform. */
 	transform?: DrawingTransform;
+	/** The space reserved around a rotated inline picture by `wp:effectExtent`. */
+	inlineEffectExtentPx?: NonNullable<PicturePlacement['effectExtentPx']>;
 	/** From `wp:docPr/@descr`. */
 	altText?: string;
 	/** A preferred `wp:docPr/@id` when promoting a group child to its own drawing. */

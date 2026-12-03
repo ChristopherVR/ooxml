@@ -132,6 +132,21 @@ function emuToPx(value: string | null): number {
 	const n = value ? Number(value) : NaN;
 	return Number.isFinite(n) ? n / EMU_PER_PIXEL : 0;
 }
+function drawingSidePx(element: XmlElement | undefined, name: string): number | undefined {
+	const value = element?.getAttribute(name);
+	if (!value || !/^\d+$/.test(value)) return undefined;
+	const emu = Number(value);
+	return Number.isFinite(emu) ? emu / EMU_PER_PIXEL : undefined;
+}
+function drawingEffectExtent(drawing: XmlElement | undefined) {
+	const extent = firstNS(drawing, WP_NS, 'effectExtent');
+	return {
+		left: drawingSidePx(extent, 'l') ?? 0,
+		top: drawingSidePx(extent, 't') ?? 0,
+		right: drawingSidePx(extent, 'r') ?? 0,
+		bottom: drawingSidePx(extent, 'b') ?? 0,
+	};
+}
 function resolvePicture(
 	relId: string,
 	context: DrawingContext,
@@ -258,6 +273,9 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 				: {}),
 			...(effects ? { effects } : {}),
 			...(transform ? { transform } : {}),
+			...(inline && transform?.rotation
+				? { inlineEffectExtentPx: drawingEffectExtent(inline) }
+				: {}),
 			widthPx,
 			heightPx,
 			...definedProps({ altText, title, drawingName, anchored }),
@@ -445,30 +463,20 @@ function parsePlacement(anchor: XmlElement): PicturePlacement {
 	] as const);
 	if (width || heightSize)
 		placement.relativeSize = { ...(width && { width }), ...(heightSize && { height: heightSize }) };
-	const side = (element: XmlElement | undefined, name: string) => {
-		const value = element?.getAttribute(name);
-		if (!value || !/^\d+$/.test(value)) return undefined;
-		const px = emuToPx(value);
-		return Number.isFinite(px) ? px : undefined;
-	};
-	const extent = firstNS(anchor, WP_NS, 'effectExtent');
-	const effects = {
-		left: side(extent, 'l') ?? 0,
-		top: side(extent, 't') ?? 0,
-		right: side(extent, 'r') ?? 0,
-		bottom: side(extent, 'b') ?? 0,
-	};
+	const effects = drawingEffectExtent(anchor);
 	if (effects.left || effects.top || effects.right || effects.bottom)
 		placement.effectExtentPx = effects;
 	if (wrap !== 'none') {
-		const top = (side(wrapElement, 'distT') ?? side(anchor, 'distT') ?? 0) + effects.top;
-		const bottom = (side(wrapElement, 'distB') ?? side(anchor, 'distB') ?? 0) + effects.bottom;
+		const top =
+			(drawingSidePx(wrapElement, 'distT') ?? drawingSidePx(anchor, 'distT') ?? 0) + effects.top;
+		const bottom =
+			(drawingSidePx(wrapElement, 'distB') ?? drawingSidePx(anchor, 'distB') ?? 0) + effects.bottom;
 		if (top || bottom) placement.wrapVerticalPx = { top, bottom };
 	}
 	// Text keeps `distL`/`distR` plus the `wp:effectExtent` margins clear of a wrapping object.
 	if (wrap !== 'none' && wrap !== 'topAndBottom') {
-		const left = side(anchor, 'distL');
-		const right = side(anchor, 'distR');
+		const left = drawingSidePx(anchor, 'distL');
+		const right = drawingSidePx(anchor, 'distR');
 		if (left !== undefined || right !== undefined || effects.left || effects.right)
 			placement.wrapSidesPx = {
 				left: (left ?? DEFAULT_WRAP_DISTANCE_PX) + effects.left,

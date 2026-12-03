@@ -52,7 +52,16 @@ export async function wordPrintPng(
 	bytes: Uint8Array,
 	resource: PdfImageResource,
 ): Promise<PdfImageResource> {
-	if (resource.alpha) return resource;
+	const { alpha, data } = resource;
+	if (alpha) {
+		if (resource.filter || alpha.filter || alpha.matte || data.length !== alpha.data.length * 3)
+			return resource;
+		// For a PNG kept at its original resolution Word truncates RGB premultiplied by alpha.
+		const premultiplied = data.map((sample, index) =>
+			Math.floor((sample * alpha.data[Math.floor(index / 3)]!) / 255),
+		);
+		return { ...resource, data: premultiplied, alpha: { ...alpha, matte: [0, 0, 0] } };
+	}
 	const existingSize = resource.filter ? resource.data.length : zlibSync(resource.data).length;
 	// The standard color JPEG's tables and headers already require more than this.
 	if (existingSize < 600) return resource;
