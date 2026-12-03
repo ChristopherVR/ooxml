@@ -86,10 +86,10 @@ export function createVisioCellEvaluator(
 	const stale = (id: string, item: IndexedCell) => {
 		if (reported.has(id) || !options.affected?.has(id)) return;
 		reported.add(id);
-		options.diagnostics?.push({
-			code: 'FORMULA_STALE',
-			message: `Kept the cached value of ${item.cell} on shape ${item.shapeId || 'page'} (page ${item.pageId}): its formula cannot be evaluated here, so the value may be out of date until Visio recalculates it.`,
-		});
+		const message = `Kept the cached value of ${item.cell} on shape ${item.shapeId || 'page'} (page ${item.pageId}): its formula cannot be evaluated here, so the value may be out of date until Visio recalculates it.`;
+		// Once per transaction: the same cell met again by a later command is not reported again.
+		if (!options.diagnostics?.some((item) => item.message === message))
+			options.diagnostics?.push({ code: 'FORMULA_STALE', message });
 	};
 	const evaluateCell = (id: string, item: IndexedCell): VisioFormulaValue => {
 		let result: VisioFormulaValue;

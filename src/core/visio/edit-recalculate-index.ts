@@ -5,7 +5,7 @@ import { fail } from './package-common';
 import { forEachDescendantNS } from '../xml/index';
 import { EDIT_MAX_CELLS } from './memory-budget';
 import { independentTextFieldFormula } from './text-field-independent';
-import { parseVisioFormula, analyzeVisioFormula, type VisioFormulaValue } from './formula';
+import { parseVisioFormula, analyzeVisioFormula } from './formula';
 import {
 	executableCellFormula,
 	inertDoubleClickFormula,
@@ -21,127 +21,34 @@ import {
 	type VisioRecalculationContext,
 } from './edit-recalculate-context';
 
-const DEFAULT_SHAPE_CELLS = (
-	[
-		['LocPinX', 'Width', 0.5],
-		['LocPinY', 'Height', 0.5],
-		['TxtWidth', 'Width', 1],
-		['TxtHeight', 'Height', 1],
-		['TxtPinX', 'Width', 0.5],
-		['TxtPinY', 'Height', 0.5],
-		['TxtLocPinX', 'TxtWidth', 0.5],
-		['TxtLocPinY', 'TxtHeight', 0.5],
-	] as const
-).map(([cell, dimension, scale]) => ({
-	cell,
-	cellLower: cell.toLowerCase(),
-	dimLower: dimension.toLowerCase(),
-	formula: parseVisioFormula(`${dimension}*${scale}`),
-}));
+import {
+	bound,
+	cellUnit,
+	cellContexts,
+	isBooleanLiteral,
+	key,
+	type IndexedCell,
+	type VisioRecalculationOptions,
+} from './edit-recalculate-types';
+export {
+	bound,
+	indexContext,
+	isBooleanLiteral,
+	key,
+	parseKey,
+	type IndexedCell,
+	type VisioCellKey,
+	type VisioRecalculationOptions,
+} from './edit-recalculate-types';
+
+import { DEFAULT_SHAPE_CELLS, followStoredFormula } from './edit-recalculate-stored';
 
 const isVisioEl = (node: ChildNode): node is Element =>
 	node.nodeType === 1 &&
 	((node as Element).namespaceURI === VISIO_NS ||
 		(node as Element).namespaceURI === VISIO_LEGACY_NS);
 
-export interface VisioCellKey {
-	pageId: string;
-	shapeId: string;
-	cell: string;
-}
-export interface VisioRecalculationOptions {
-	/** Page names and the page and document sheets that cross-page references resolve against. */
-	context?: VisioRecalculationContext;
-	pageContext?: ReadonlyMap<string, { pageNumber: number; pageCount: number }>;
-	maxCells?: number;
-	maxAffectedCells?: number;
-	maxSteps?: number;
-	maxDepth?: number;
-	check?: () => void;
-	/** Internal post-proof authorization of explicit local master move leaves only. */
-	masterMovePins?: ReadonlySet<Element>;
-	/** Internal authorization after proving an unglued local straight-line edit. */
-	lineEditShapes?: ReadonlySet<Element>;
-	/** Internal authorization of proven owned dynamic-glue connectors and their 2D targets. */
-	glueShapes?: ReadonlySet<Element>;
-	/** Internal authorization of the proven local parent-group Angle leaf only. */
-	groupRotationCells?: ReadonlySet<Element>;
-	/** Internal group-resize scope: read-only dependency discovery, or a proven local writer. */
-	groupResizeShapes?: ReadonlySet<Element>;
-	/**
-	 * A cell caught in a dependency cycle keeps its cached value and is reported in `diagnostics`
-	 * instead of refusing the whole recalculation. Default: refuse.
-	 */
-	cycles?: 'refuse' | 'keep';
-	/**
-	 * `affected`: a cell whose formula cannot be analysed (dynamic functions, unknown functions)
-	 * is indexed as unevaluable instead of failing the whole index, so it refuses an edit only when
-	 * the edit reaches it. A cell that may read cells its text does not name is assumed to be
-	 * reached by every edit on its page. Default `document`: such a cell fails the index.
-	 */
-	scope?: 'document' | 'affected';
-	/**
-	 * Follow what the evaluator cannot prove statically instead of refusing: a computed INDIRECT or
-	 * EVALCELL is resolved while evaluating, a function it cannot run keeps the cached result (and is
-	 * reported in `diagnostics`), and a cell of a grouped, instanced or connected shape that the edit
-	 * does not reach is read as an input. Set by `recalculateVisioCells`; other callers keep refusing.
-	 */
-	follow?: boolean;
-	/** Receives one entry per cell that kept its cache because of a cycle. */
-	diagnostics?: { code: string; message: string }[];
-	/** The plain text of a shape for `TheText` readers; recalculation fills it from the pages. */
-	textOf?: (pageId: string, shapeId: string) => string | undefined;
-	/** `follow` only: the cells the edit reaches; any other cell of an unsafe shape is an input. */
-	affected?: ReadonlySet<string>;
-}
-export interface IndexedCell extends VisioCellKey {
-	node?: Element;
-	formula?: ReturnType<typeof parseVisioFormula>;
-	dependencies: string[];
-	unsafe: boolean;
-	/** Why the cell cannot be evaluated, when its formula was indexed as unevaluable. */
-	refusal?: string;
-	/** The formula may read cells it does not name: any edit on its page may reach it. */
-	opaque?: boolean;
-	/** `follow` only: the formula cannot be run here; its cached result stands in. */
-	keepCache?: boolean;
-	/** The formula reads a page or the document that cannot be resolved: every edit reports it. */
-	crossUnresolved?: boolean;
-	/** `follow` only: the cell sits on an unsafe shape but is a plain input when no edit reaches it. */
-	fixedInput?: boolean;
-	unit: VisioFormulaValue['unit'];
-}
-const cellContexts = new WeakMap<object, VisioRecalculationContext>();
-/** The context a cell index was built with. */
-export const indexContext = (cells: object) => cellContexts.get(cells);
-export const key = (cell: VisioCellKey) =>
-	`${cell.pageId}\0${cell.shapeId}\0${cell.cell.toLowerCase()}`;
-export function parseKey(id: string): [string, string, string] {
-	const first = id.indexOf('\0');
-	const second = id.indexOf('\0', first + 1);
-	return [id.slice(0, first), id.slice(first + 1, second), id.slice(second + 1)];
-}
-export function bound(value: number | undefined, fallback: number): number {
-	const result = value ?? fallback;
-	if (!Number.isSafeInteger(result) || result < 1)
-		fail('INVALID_LIMITS', 'Invalid recalculation limit.');
-	return result;
-}
-function cellUnit(name: string, relative: boolean): VisioFormulaValue['unit'] {
-	if (/^(Angle|TxtAngle)$/i.test(name)) return 'angle';
-	if (
-		/^(Width|Height|PinX|PinY|LocPinX|LocPinY|BeginX|BeginY|EndX|EndY|TxtPinX|TxtPinY|TxtWidth|TxtHeight|TxtLocPinX|TxtLocPinY|LineWeight|Rounding|ImgOffsetX|ImgOffsetY|ImgWidth|ImgHeight)$/i.test(
-			name,
-		)
-	)
-		return 'length';
-	return !relative && /\.[XY]\d+$/i.test(name) ? 'length' : 'scalar';
-}
 /** All local sheets participate, including sections, named rows, and static Sheet.ID references. */
-/** `TRUE` and `FALSE` parse as names; they are the ShapeSheet's constants 1 and 0, not cells. */
-export const isBooleanLiteral = (ref: { shapeId?: string; cell: string }): boolean =>
-	ref.shapeId === undefined && /^(true|false)$/i.test(ref.cell);
-
 export function indexCells(
 	roots: ReadonlyMap<string, Element>,
 	options: VisioRecalculationOptions & {
@@ -247,9 +154,11 @@ export function indexCells(
 				};
 				const source = attribute(node, 'F');
 				// Native dynamic glue is re-evaluated by Visio; the editor reads and writes its caches.
-				if (
+				if (sheet.inputOnly) {
+					if (executableCellFormula(source))
+						followStoredFormula(item, source!, context, options.follow);
+				} else if (
 					inspectFormulas &&
-					!sheet.inputOnly &&
 					executableCellFormula(source) &&
 					!independentTextFieldFormula(node, source!) &&
 					!inertDoubleClickFormula(cell, source!) &&
@@ -399,7 +308,7 @@ export function indexCells(
 				'EDIT_UNKNOWN_DEPENDENCY',
 				'Formula outside admitted ShapeSheet cells has unknown dependencies.',
 			);
-		if (pageId === DOCUMENT_PAGE) continue;
+		if (pageId === DOCUMENT_PAGE || options.looseFormulas?.has(pageId)) continue;
 		if (root.hasAttribute('F') && !indexedNodes.has(root)) unknownFormula();
 		forEachDescendantNS(
 			root,

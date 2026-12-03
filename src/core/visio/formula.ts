@@ -1,3 +1,4 @@
+import { readPageQualifier } from './formula-page-qualifier';
 /** Conservative numeric ShapeSheet interpreter. Values use Visio internal units. */
 export type VisioFormulaUnit = 'scalar' | 'length' | 'area' | 'angle' | 'time';
 export interface VisioFormulaValue {
@@ -121,7 +122,6 @@ const MEMBER_RE = /!([A-Za-z_][A-Za-z_0-9.]*)/y;
 const QUALIFIED_FN_RE = /^Sheet\.(\d+)!([A-Za-z_][A-Za-z_0-9]*)$/i;
 const SIMPLE_FN_RE = /^[A-Za-z_][A-Za-z_0-9]*$/;
 const SHEET_REF_RE = /^Sheet\.(\d+)!(.+)$/i;
-const PAGE_QUALIFIER_RE = /Pages\s*\[([^\]]*)\]\s*!\s*/iy;
 const SHEET_QUALIFIER_RE = /(ThePage|TheDoc)\s*!\s*/iy;
 
 export function parseVisioFormula(
@@ -238,11 +238,10 @@ export function parseVisioFormula(
 			} else {
 				let page: string | undefined, sheet: 'page' | 'doc' | undefined;
 				if (limits.qualified) {
-					PAGE_QUALIFIER_RE.lastIndex = offset;
-					const pageQualifier = PAGE_QUALIFIER_RE.exec(source);
+					const pageQualifier = readPageQualifier(source, offset);
 					if (pageQualifier) {
-						page = pageQualifier[1]!.trim();
-						offset = PAGE_QUALIFIER_RE.lastIndex;
+						page = pageQualifier.name;
+						offset = pageQualifier.end;
 					}
 					SHEET_QUALIFIER_RE.lastIndex = offset;
 					const sheetQualifier = SHEET_QUALIFIER_RE.exec(source);
@@ -313,6 +312,11 @@ export function parseVisioFormula(
 				} else {
 					const ident = identifier[0];
 					const ref = ident.includes('!') ? SHEET_REF_RE.exec(ident) : null;
+					if (ref && sheet)
+						return formulaFailure(
+							'syntax',
+							'A shape cannot be named after a page or document sheet',
+						);
 					const reference: VisioFormulaReference = ref
 						? { shapeId: ref[1]!, cell: ref[2]! }
 						: { cell: ident };

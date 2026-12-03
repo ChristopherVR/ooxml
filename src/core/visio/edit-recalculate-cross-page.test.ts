@@ -7,6 +7,7 @@ import { VISIO_NS } from './sheet';
 import { recalculateVisioCells } from './edit-recalculate';
 import {
 	createVisioRecalculationContext,
+	resolveVisioPage,
 	setVisioRecalculationContext,
 } from './edit-recalculate-context';
 import { parseVisioFormula } from './formula';
@@ -154,7 +155,7 @@ describe('cross-page dependency cycles', () => {
 		expect(widthOf(two).getAttribute('V')).toBe('2');
 		expect(diagnostics.map((item) => item.code)).toContain('FORMULA_CYCLE');
 	});
-	it('reports a formula whose page cannot be resolved instead of leaving it silently stale', () => {
+	it('does not report a formula of another page that names a page it cannot resolve', () => {
 		const one = page(`<Shape ID="1">${cell('Width', 1)}</Shape>`);
 		const two = page(`<Shape ID="1">${cell('Width', 2, 'Pages[Gone]!Sheet.1!Width*2')}</Shape>`);
 		const roots = new Map([
@@ -165,6 +166,156 @@ describe('cross-page dependency cycles', () => {
 		const diagnostics: { code: string; message: string }[] = [];
 		recalculateVisioCells(roots, [{ pageId: '0', shapeId: '1', cell: 'Width' }], { diagnostics });
 		expect(widthOf(two).getAttribute('V')).toBe('2');
-		expect(diagnostics.map((item) => item.code)).toEqual(['FORMULA_STALE']);
+		expect(diagnostics).toEqual([]);
+	});
+});
+
+const stored = (pageSheet: string) =>
+	parseXml(
+		`<Pages xmlns="${VISIO_NS}"><Page ID="0" Name="One" NameU="One"><PageSheet>${pageSheet}</PageSheet></Page><Page ID="1" Name="Two" NameU="Two"/></Pages>`,
+	).documentElement;
+const documentWith = (sheet: string) =>
+	parseXml(
+		`<VisioDocument xmlns="${VISIO_NS}"><DocumentSheet>${sheet}</DocumentSheet></VisioDocument>`,
+	).documentElement;
+const cellsNamed = (root: Element, name: string) =>
+	Array.from(root.getElementsByTagNameNS(VISIO_NS, 'Cell')).filter(
+		(node) => node.getAttribute('N') === name,
+	);
+const messages = (diagnostics: { message: string }[]) => diagnostics.map((item) => item.message);
+
+describe('formulas on page and document sheets', () => {
+	const pageSheetRoots = () => {
+		const root = page(
+			`<Shape ID="1">${cell('Width', 1)}</Shape><Shape ID="2">${cell('Width', 1, 'ThePage!User.W')}</Shape>`,
+		);
+		const roots = new Map([['0', root]]);
+		setVisioRecalculationContext(
+			roots,
+			createVisioRecalculationContext(stored(section('User', user('W', 1, 'Sheet.1!Width')))),
+		);
+		return roots;
+	};
+	const edit = [{ pageId: '0', shapeId: '1', cell: 'Width' }];
+	it('reports a page sheet cell an edit reaches instead of trusting its cache', () => {
+		const diagnostics: { code: string; message: string }[] = [];
+		recalculateVisioCells(pageSheetRoots(), edit, { diagnostics });
+		expect(messages(diagnostics).join()).toContain('User.W');
+	});
+	it('refuses it when stale values are not tolerated', () => {
+		expect(() => recalculateVisioCells(pageSheetRoots(), edit, { follow: false })).toThrow(
+			/cannot be evaluated|page or document sheet/i,
+		);
+	});
+	it('follows a document sheet formula that reads an edited page', () => {
+		const one = page(`<Shape ID="1">${cell('Width', 1)}</Shape>`);
+		const two = page(`<Shape ID="1">${cell('Width', 1, 'TheDoc!User.X')}</Shape>`);
+		const roots = new Map([
+			['0', one],
+			['1', two],
+		]);
+		setVisioRecalculationContext(
+			roots,
+			createVisioRecalculationContext(
+				pagesPart,
+				documentWith(section('User', user('X', 1, 'Pages[One]!Sheet.1!Width'))),
+			),
+		);
+		const diagnostics: { code: string; message: string }[] = [];
+		recalculateVisioCells(roots, edit, { diagnostics });
+		expect(messages(diagnostics).join()).toContain('User.X');
+	});
+});
+
+describe('which pages an edit pulls in', () => {
+	const unrelated = `<Shape ID="1">${cell('Width', 1)}${cell('Height', 1, 'Pages[Zed]!Sheet.1!Width')}<Foo F="NOW()"/></Shape>`;
+	const edit = [{ pageId: '0', shapeId: '1', cell: 'Width' }];
+	it('leaves out a page whose cross-page formulas cannot reach the edited page', () => {
+		const roots = new Map([
+			['0', page(`<Shape ID="1">${cell('Width', 1)}</Shape>`)],
+			['1', page(unrelated)],
+		]);
+		setVisioRecalculationContext(roots, createVisioRecalculationContext(pagesPart));
+		expect(() => recalculateVisioCells(roots, edit)).not.toThrow();
+	});
+	it('does not let unrelated markup on a page that reads the edited page refuse the edit', () => {
+		const reader = `<Shape ID="1">${cell('Width', 1, 'Pages[One]!Sheet.1!Width*2')}<Foo F="NOW()"/></Shape>`;
+		const one = page(`<Shape ID="1">${cell('Width', 1)}</Shape>`);
+		const two = page(reader);
+		const roots = new Map([
+			['0', one],
+			['1', two],
+		]);
+		setVisioRecalculationContext(roots, createVisioRecalculationContext(pagesPart));
+		expect(recalculateVisioCells(roots, edit)).toContain('1');
+		expect(widthOf(two).getAttribute('V')).toBe('2');
+	});
+	it('scans a hostile formula in linear time', () => {
+		const one = page(`<Shape ID="1">${cell('Width', 1)}</Shape>`);
+		const two = page(`<Shape ID="1">${cell('Width', 1, 'Pages['.repeat(60_000))}</Shape>`);
+		const roots = new Map([
+			['0', one],
+			['1', two],
+		]);
+		setVisioRecalculationContext(roots, createVisioRecalculationContext(pagesPart));
+		const start = performance.now();
+		recalculateVisioCells(roots, edit);
+		expect(performance.now() - start).toBeLessThan(1000);
+	});
+});
+
+describe('page names', () => {
+	it('reads quoted names', () => {
+		const ast = parseVisioFormula(`Pages['It''s']!Sheet.1!Width+Pages["A ]b"]!PageWidth`, {
+			qualified: true,
+		}) as { left: { reference: unknown }; right: { reference: unknown } };
+		expect(ast.left.reference).toEqual({ page: "It's", shapeId: '1', cell: 'Width' });
+		expect(ast.right.reference).toEqual({ page: 'A ]b', sheet: 'page', cell: 'PageWidth' });
+	});
+	it('resolves a quoted name to its page', () => {
+		const one = page(`<Shape ID="1">${cell('Width', 1)}</Shape>`);
+		const two = page(`<Shape ID="1">${cell('Width', 1, "Pages['One']!Sheet.1!Width*3")}</Shape>`);
+		const roots = new Map([
+			['0', one],
+			['1', two],
+		]);
+		setVisioRecalculationContext(roots, createVisioRecalculationContext(pagesPart));
+		recalculateVisioCells(roots, [{ pageId: '0', shapeId: '1', cell: 'Width' }]);
+		expect(widthOf(two).getAttribute('V')).toBe('3');
+	});
+	it('resolves by NameU before Name when the two collide across pages', () => {
+		const names = parseXml(
+			`<Pages xmlns="${VISIO_NS}"><Page ID="0" Name="Foo" NameU="X1"/><Page ID="1" Name="Y1" NameU="Foo"/></Pages>`,
+		).documentElement;
+		const context = createVisioRecalculationContext(names);
+		expect(resolveVisioPage(context, 'foo')).toBe('1');
+		expect(resolveVisioPage(context, 'x1')).toBe('0');
+		expect(resolveVisioPage(context, 'y1')).toBe('1');
+	});
+	it('refuses a shape reference after a page or document sheet', () => {
+		for (const source of [
+			'ThePage!Sheet.3!Width',
+			'TheDoc!Sheet.3!Width',
+			'Pages[A]!ThePage!Sheet.3!Width',
+		])
+			expect(() => parseVisioFormula(source, { qualified: true })).toThrow();
+	});
+});
+
+describe('unresolved references', () => {
+	const unresolved = () => {
+		const one = page(
+			`<Shape ID="1">${cell('Width', 1)}${cell('Height', 1, 'Pages[Gone]!Sheet.1!Width')}</Shape>`,
+		);
+		const roots = new Map([['0', one]]);
+		setVisioRecalculationContext(roots, createVisioRecalculationContext(pagesPart));
+		return roots;
+	};
+	it('is reported once per transaction, not once per edit', () => {
+		const diagnostics: { code: string; message: string }[] = [];
+		const roots = unresolved();
+		for (let i = 0; i < 3; i++)
+			recalculateVisioCells(roots, [{ pageId: '0', shapeId: '1', cell: 'Width' }], { diagnostics });
+		expect(diagnostics.filter((item) => item.code === 'FORMULA_STALE')).toHaveLength(1);
 	});
 });
