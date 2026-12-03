@@ -763,6 +763,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       cached previews of linked OLE objects (#489, #490, #491).
 - [x] **P2** Word PDF export enables interpolation for JPEG pictures, as in the native export of
       the enlarged grayscale JPEGs in `tdf136613`.
+- [ ] **P2** Word PDF export sometimes converts opaque PNG pictures to JPEG. In the Czech events
+      calendar (`3e36f285247c` in the public corpus), Word keeps one PNG lossless and uses JPEG with
+      4:2:0 chroma sampling for the other. The browser currently keeps both lossless.
 - [x] **P2** WordprocessingML theme tints and shades retain their authored byte precision.
       The gray table fills in Word's `tdf138020_all_rows_tblHeader` PDF verify the corrected channels.
 - [ ] **P2** Match remaining chromatic WordprocessingML tint and shade values. Tinted table cells
@@ -1377,6 +1380,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       its entry, leader and page number.
 - [x] **P2** PDF exports keep consecutive authored spaces in uninterrupted left-to-right text,
       including across run boundaries at the same font, size and baseline.
+- [ ] **P2** PDF exports omit the list separator and authored spaces before the first word of
+      some bulleted paragraphs. Word writes a text space for a Wingdings bullet's tab separator
+      and writes any authored spaces separately (`6accef9a6d19` in the public corpus).
 - [x] **P2** Tab leaders in a text box with turned text (`w:bodyPr/@vert`): the dots sit on the
       page's grid along the line (cells of the dot advance from the page's top, or from the line's
       end when the text runs up), not on the box's own grid; measured on Word 16 PDFs of `vert`
