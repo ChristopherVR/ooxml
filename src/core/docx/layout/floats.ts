@@ -2,6 +2,7 @@ import type { LayoutFloat } from './input';
 import type { LayoutColumnBox, LayoutFloatBox, LayoutLine, LayoutPageBox } from './result';
 import { pxToTwips, twipsToPx } from './units';
 import { floatExclusion, wrapsText } from './wrap';
+import { drawingSizePage, sizeRelativeFloat } from './float-relative-size';
 
 export const FLOAT_WRAP_NOTE =
 	'Text wraps around floating pictures on their largest side, or on both sides of a square, tight or through picture whose wrapText is bothSides (all use the picture’s rectangle, not its outline); lines continuing onto a later page keep their wrapped widths.';
@@ -274,11 +275,12 @@ export function floatExceedsBottomLimit(
 	column: Pick<LayoutColumnBox, 'xPx' | 'widthPx'>,
 	paragraph: { topPx: number; heightPx: number; spaceBeforePx?: number },
 	lines: readonly LayoutLine[],
-	float: LayoutFloat,
+	authored: LayoutFloat,
 	keepWrappingFloatsAboveBottomMargin = false,
 	crowdedAnchor = false,
 ): boolean {
-	if (!wrapsText(float) || !isParagraphAnchoredV(float)) return false;
+	if (!wrapsText(authored) || !isParagraphAnchoredV(authored)) return false;
+	const float = sizeRelativeFloat(authored, drawingSizePage(page, page.index + 1));
 	const containsTable = float.textBoxLayout?.blocks.some((block) => block.kind === 'table');
 	const frames = pageFrames(page, column, paragraph, anchorPoint(lines, float.sourceOffset));
 	const { yPx } = placeBodyFloat(float, frames, keepWrappingFloatsAboveBottomMargin);

@@ -124,6 +124,8 @@ export class PageCursor {
 		}
 		const columnBoxes = this.columnBoxes();
 		this.activeColumns = columnBoxes;
+		const drawingSizePage =
+			this.geometry.drawingSizePage ?? (this.storyMargins ? this.geometry : undefined);
 		this.pages.push({
 			index: this.pages.length,
 			sectionIndex: this.sectionIndex,
@@ -134,6 +136,7 @@ export class PageCursor {
 			marginRightPx: this.geometry.marginRightPx,
 			marginBottomPx: this.geometry.marginBottomPx,
 			marginLeftPx: this.geometry.marginLeftPx,
+			...(drawingSizePage ? { drawingSizePage } : {}),
 			columns: columnBoxes,
 			...(this.columns.separator ? { columnSeparator: true } : {}),
 		});

@@ -112,6 +112,8 @@ describe('new shapes', () => {
 				offsetXPx: 30,
 				relativeFromV: 'paragraph',
 				offsetYPx: 12,
+				relativeSize: { width: { relativeFrom: 'margin', percentThousandths: 50000 } },
+				effectExtentPx: { left: 0, top: 0, right: 2, bottom: 0 },
 			},
 			shape: { ...newShape('rightArrow'), text: ['Go'] },
 		});
@@ -125,6 +127,11 @@ describe('new shapes', () => {
 			'<wp:positionV relativeFrom="paragraph"><wp:posOffset>114300</wp:posOffset>',
 		);
 		expect(xml).toContain('<wp:wrapNone/>');
+		expect(xml).toContain('<wp:effectExtent l="0" t="0" r="19050" b="0"/>');
+		expect(xml).toContain(
+			'<wp14:sizeRelH relativeFrom="margin"><wp14:pctWidth>50000</wp14:pctWidth></wp14:sizeRelH>',
+		);
+		expect(xml).toContain('mc:Ignorable="wp14"');
 		expect(xml).toContain('<a:prstGeom prst="rightArrow">');
 		expect(xml).toContain('<wps:style>');
 		expect(xml).toContain('<w:t>Go</w:t>');
@@ -135,6 +142,10 @@ describe('new shapes', () => {
 			anchored: true,
 			widthPx: 144,
 			heightPx: 72,
+			placement: {
+				relativeSize: { width: { relativeFrom: 'margin', percentThousandths: 50000 } },
+				effectExtentPx: { left: 0, top: 0, right: 2, bottom: 0 },
+			},
 			shape: { preset: 'rightArrow', text: ['Go'], editable: true },
 		});
 	});

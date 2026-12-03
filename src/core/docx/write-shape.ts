@@ -7,7 +7,11 @@ import { WPG_NS } from './group-shape';
 import type { InlineImage } from './model';
 import { A_NS, WPS_NS } from './shape-parse';
 import { EMU_PER_PIXEL } from './units';
-import { positionElement as position, wrapElement } from './write-drawing-wrap';
+import {
+	appendRelativeDrawingSize,
+	positionElement as position,
+	wrapElement,
+} from './write-drawing-wrap';
 import { makeNS, makeW, type XmlDocument, type XmlElement } from './xml';
 
 const WP_NS = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
@@ -39,6 +43,7 @@ export function buildShapeDrawing(
 	const spec = image.shape!;
 	const drawing = makeW(doc, 'drawing');
 	const placement = image.placement;
+	const effects = placement?.effectExtentPx;
 	const anchored = Boolean(image.anchored);
 	const holder = el(doc, WP_NS, anchored ? 'wp:anchor' : 'wp:inline');
 	if (anchored) {
@@ -76,7 +81,12 @@ export function buildShapeDrawing(
 	add(
 		holder,
 		attrs(el(doc, WP_NS, 'wp:extent'), { cx: emu(image.widthPx), cy: emu(image.heightPx) }),
-		attrs(el(doc, WP_NS, 'wp:effectExtent'), { l: '0', t: '0', r: '0', b: '0' }),
+		attrs(el(doc, WP_NS, 'wp:effectExtent'), {
+			l: String(Math.round((effects?.left ?? 0) * EMU_PER_PIXEL)),
+			t: String(Math.round((effects?.top ?? 0) * EMU_PER_PIXEL)),
+			r: String(Math.round((effects?.right ?? 0) * EMU_PER_PIXEL)),
+			b: String(Math.round((effects?.bottom ?? 0) * EMU_PER_PIXEL)),
+		}),
 	);
 	if (anchored) add(holder, wrapElement(doc, placement ?? { wrap: 'none' }));
 	const docPr = attrs(el(doc, WP_NS, 'wp:docPr'), {
@@ -98,6 +108,7 @@ export function buildShapeDrawing(
 		el(doc, WP_NS, 'wp:cNvGraphicFramePr'),
 		add(el(doc, A_NS, 'a:graphic'), graphicData),
 	);
+	if (anchored) appendRelativeDrawingSize(doc, holder, placement?.relativeSize);
 	return add(drawing, holder);
 }
 

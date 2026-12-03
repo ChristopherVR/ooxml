@@ -96,6 +96,21 @@ function percentOffset(position: XmlElement | undefined, local: string): number 
 	return text && /^-?\d+$/.test(text) ? Number(text) / 1000 : undefined;
 }
 
+function relativeDrawingAxis<Base extends string>(
+	anchor: XmlElement,
+	axis: 'sizeRelH' | 'sizeRelV',
+	value: 'pctWidth' | 'pctHeight',
+	bases: readonly Base[],
+): { relativeFrom: Base; percentThousandths: number } | undefined {
+	const size = firstNS(anchor, WP14_NS, axis);
+	const relativeFrom = bases.find((base) => base === size?.getAttribute('relativeFrom'));
+	const text = firstNS(size, WP14_NS, value)?.textContent?.trim();
+	const percentThousandths = text && /^\d+$/.test(text) ? Number(text) : 0;
+	return relativeFrom && Number.isSafeInteger(percentThousandths) && percentThousandths > 0
+		? { relativeFrom, percentThousandths }
+		: undefined;
+}
+
 function descendantNS(
 	parent: XmlElement | undefined,
 	ns: string,
@@ -412,6 +427,24 @@ function parsePlacement(anchor: XmlElement): PicturePlacement {
 	if (offsetV && /^-?\d+$/.test(offsetV)) placement.offsetYPx = emuToPx(offsetV);
 	const percentY = percentOffset(positionV, 'pctPosVOffset');
 	if (percentY !== undefined) placement.offsetYPercent = percentY;
+	const width = relativeDrawingAxis(anchor, 'sizeRelH', 'pctWidth', [
+		'page',
+		'margin',
+		'leftMargin',
+		'rightMargin',
+		'insideMargin',
+		'outsideMargin',
+	] as const);
+	const heightSize = relativeDrawingAxis(anchor, 'sizeRelV', 'pctHeight', [
+		'page',
+		'margin',
+		'topMargin',
+		'bottomMargin',
+		'insideMargin',
+		'outsideMargin',
+	] as const);
+	if (width || heightSize)
+		placement.relativeSize = { ...(width && { width }), ...(heightSize && { height: heightSize }) };
 	const side = (element: XmlElement | undefined, name: string) => {
 		const value = element?.getAttribute(name);
 		if (!value || !/^\d+$/.test(value)) return undefined;

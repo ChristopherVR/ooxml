@@ -270,7 +270,7 @@ export function createTextBoxLayouts(
 	}
 	for (const chain of chains.values())
 		chain.sort((a, b) => (a.textBoxContent?.link?.seq ?? 0) - (b.textBoxContent?.link?.seq ?? 0));
-	const singles = new WeakMap<TextBoxContent, TextBoxLayout>();
+	const singles = new WeakMap<TextBoxContent, { box: Sized; layout: TextBoxLayout }>();
 	const linked = new Map<number, TextBoxLayout[]>();
 	const laidOut = (boxes: Sized[]) => {
 		const source = boxes.find((box) => box.textBoxContent?.blocks.length)?.textBoxContent;
@@ -295,9 +295,16 @@ export function createTextBoxLayouts(
 				const seq = content.link.seq;
 				return layouts[chain.findIndex((box) => box.textBoxContent?.link?.seq === seq)];
 			}
-			let layout = singles.get(content);
-			if (!layout) singles.set(content, (layout = laidOut([image])[0]!));
-			return layout;
+			let cached = singles.get(content);
+			if (
+				cached?.box.widthPx !== image.widthPx ||
+				cached?.box.heightPx !== image.heightPx ||
+				cached?.box.shape !== image.shape
+			) {
+				cached = { box: image, layout: laidOut([image])[0]! };
+				singles.set(content, cached);
+			}
+			return cached.layout;
 		},
 	};
 }

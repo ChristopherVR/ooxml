@@ -143,6 +143,9 @@ export interface LayoutObject {
 /** A floating picture anchored to a paragraph (`wp:anchor`), positioned on the page. */
 export interface LayoutFloat extends LayoutObject {
 	effectExtentPx?: import('../inline-model').PicturePlacement['effectExtentPx'];
+	relativeSize?: import('../inline-model').RelativeDrawingSize;
+	/** Rebuilds a relative-sized drawing at its physical extent, including text and effects. */
+	paintAtSize?: (widthPx: number, heightPx: number) => Partial<LayoutObject>;
 	alignToTwips?: true;
 	/** In mixed alignment and offset positioning, Word measures the offset from the effect box. */
 	offsetFromEffectBounds?: true;
@@ -440,6 +443,8 @@ export interface LayoutPageGeometry {
 	marginRightPx: number;
 	marginBottomPx: number;
 	marginLeftPx: number;
+	/** Physical paper and margins when this geometry is a story's measuring surface. */
+	drawingSizePage?: import('./float-relative-size').DrawingSizePage;
 }
 
 export interface LayoutColumns {

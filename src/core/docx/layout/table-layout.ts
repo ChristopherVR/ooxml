@@ -7,6 +7,7 @@ import type { LayoutParagraph, LayoutTableRow } from './input';
 import type { LayoutCellGeometry, LayoutParagraphBox, LayoutTableBox } from './result';
 import { stackCellBlocks } from './table-cell-layout';
 import { hasCellFloats, stackFloatingCell, type CellSides } from './cell-floats';
+import { sizeRelativeFloat, type DrawingSizePage } from './float-relative-size';
 
 export interface RowLayout {
 	heightPx: number;
@@ -91,6 +92,7 @@ export function layoutRow(
 	frameBorders = false,
 	frameLeftBorderPx?: number,
 	physicalFragments = reflowNestedFragments(row),
+	drawingSizePage?: DrawingSizePage,
 ): RowLayout {
 	const count = row.cells.length || 1;
 	let x = 0;
@@ -132,7 +134,11 @@ export function layoutRow(
 			padding.top,
 			starts,
 			physicalFragments,
-			{ paddingLeftPx: padding.left, paddingRightPx: padding.right + externalRight },
+			{
+				paddingLeftPx: padding.left,
+				paddingRightPx: padding.right + externalRight,
+				...(drawingSizePage ? { drawingSizePage } : {}),
+			},
 		);
 		const heightPx = content.heightPx + padding.bottom;
 		let alignContentHeightPx = heightPx;
@@ -141,7 +147,8 @@ export function layoutRow(
 			for (const paragraph of cell.paragraphs) {
 				const box = boxById.get(paragraph.id);
 				if (!box || !paragraph.floats?.length) continue;
-				for (const float of paragraph.floats) {
+				for (const authored of paragraph.floats) {
+					const float = sizeRelativeFloat(authored, drawingSizePage);
 					if (float.wrap && float.wrap !== 'none') continue;
 					if (float.relativeFromV && float.relativeFromV !== 'paragraph') continue;
 					const floatBottom = box.yPx + (float.offsetYPx ?? 0) + float.heightPx + padding.bottom;

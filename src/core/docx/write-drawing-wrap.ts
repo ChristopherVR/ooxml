@@ -2,10 +2,12 @@
 // Wrap Text in the XML: the wrap element of a floating drawing, and turning a kept `wp:inline`
 // into a `wp:anchor` (or back) while its extent, ids, `wp:docPr`, locks and graphic survive.
 import type { PicturePlacement } from './inline-model';
+import { declareIgnorableExtension } from './ligatures';
 import { EMU_PER_PIXEL } from './units';
 import { isElement, makeNS, type XmlDocument, type XmlElement } from './xml';
 
 const WP_NS = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
+const WP14_NS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing';
 const WRAP_NAMES = ['wrapNone', 'wrapSquare', 'wrapTight', 'wrapThrough', 'wrapTopAndBottom'];
 /** CT_Anchor children before the wrap choice; everything else follows it. */
 const BEFORE_WRAP = ['simplePos', 'positionH', 'positionV', 'extent', 'effectExtent'];
@@ -23,6 +25,28 @@ const wpChildren = (parent: XmlElement) =>
 	Array.from(parent.childNodes).filter(
 		(node): node is XmlElement => isElement(node) && node.namespaceURI === WP_NS,
 	);
+
+/** Writes the relative sizes of a new anchor. A kept anchor retains its authored elements. */
+export function appendRelativeDrawingSize(
+	doc: XmlDocument,
+	anchor: XmlElement,
+	size: PicturePlacement['relativeSize'],
+): void {
+	if (!size?.width && !size?.height) return;
+	const prefix = declareIgnorableExtension(doc, WP14_NS, 'wp14');
+	for (const [axis, value, spec] of [
+		['sizeRelH', 'pctWidth', size.width],
+		['sizeRelV', 'pctHeight', size.height],
+	] as const) {
+		if (!spec) continue;
+		const element = makeNS(doc, WP14_NS, `${prefix}:${axis}`);
+		element.setAttribute('relativeFrom', spec.relativeFrom);
+		const percent = makeNS(doc, WP14_NS, `${prefix}:${value}`);
+		percent.textContent = String(spec.percentThousandths);
+		element.appendChild(percent);
+		anchor.appendChild(element);
+	}
+}
 
 /** A rectangle wrap polygon in Word's 21600-unit square, marked unedited. */
 function rectanglePolygon(doc: XmlDocument): XmlElement {
@@ -157,6 +181,7 @@ function inlineToAnchor(
 	);
 	replaceHolder(inline, anchor, ANCHOR_ATTRIBUTES);
 	patchAnchorWrap(doc, anchor, placement);
+	appendRelativeDrawingSize(doc, anchor, placement.relativeSize);
 }
 
 /** `wp:anchor` to `wp:inline`: positions, wrapping and relative sizes go; the rest stays. */

@@ -2,6 +2,7 @@
 // position, like floating pictures, without taking room from the flow; the text of their page
 // wraps around them on the next layout pass (wrap.ts).
 import { floatPosition } from './floats';
+import { drawingSizePage } from './float-relative-size';
 import {
 	layoutBorderedRow,
 	restoreFloatingEdges,
@@ -96,6 +97,7 @@ export function placeFloatingTable(
 		return false;
 	}
 	const widthPx = table.widthPx ?? cursor.columnWidthPx;
+	const sizePage = drawingSizePage(cursor.page, cursor.page.index + 1);
 	// Rows reserve their borders as a body table's do: shared edges once, the last bottom edge kept.
 	const profile = nestedFrameProfile(table, widthPx, true);
 	const borders = new TableFragmentBorders();
@@ -108,11 +110,29 @@ export function placeFloatingTable(
 		merged.plan(
 			index,
 			(row, owner) =>
-				layoutBorderedRow(deferRotatedCellText(row, owner), widthPx, measurer, () => {}, profile),
+				layoutBorderedRow(
+					deferRotatedCellText(row, owner),
+					widthPx,
+					measurer,
+					() => {},
+					profile,
+					undefined,
+					undefined,
+					sizePage,
+				),
 			Infinity,
 		);
 		const row = deferRotatedCellText(merged.effective(source), source);
-		const layout = layoutBorderedRow(row, widthPx, measurer, note, profile);
+		const layout = layoutBorderedRow(
+			row,
+			widthPx,
+			measurer,
+			note,
+			profile,
+			undefined,
+			undefined,
+			sizePage,
+		);
 		heightPx += borders.remove(rows.at(-1));
 		const rowBox: LayoutTableRowBox = {
 			yPx: heightPx,

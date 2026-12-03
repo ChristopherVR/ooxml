@@ -8,6 +8,7 @@ import {
 	placeInFrames,
 } from './floats';
 import { wrapsText } from './wrap';
+import { drawingSizePage, sizeRelativeFloat } from './float-relative-size';
 import type { LayoutDocumentInput, LayoutFloat, LayoutParagraph } from './input';
 import {
 	cellVerticalOffset,
@@ -50,6 +51,7 @@ function tableFloats(
 ): void {
 	const left = page.marginLeftPx + column.xPx + (table.xPx ?? 0);
 	const top = originYPx + table.yPx;
+	const sizePage = drawingSizePage(page, pageNumber);
 	for (const row of table.rows)
 		row.cells.forEach((paragraphs, cellIndex) => {
 			const geometry = row.geometry?.[cellIndex];
@@ -62,7 +64,8 @@ function tableFloats(
 				placed.add(box.blockId);
 				const boxLeft = contentLeft + (box.xPx ?? 0);
 				const boxTop = rowTop + shift + box.yPx;
-				for (const [position, float] of floats.entries()) {
+				for (const [position, authored] of floats.entries()) {
+					const float = sizeRelativeFloat(authored, sizePage);
 					const index = float.index ?? position;
 					const local = box.floats?.find((item) => item.index === index);
 					if (local)
@@ -139,6 +142,7 @@ export function positionFloats(
 	const pageNumbers = storyPageNumber === undefined ? input.pageNumberValues?.(pages) : undefined;
 	for (const page of pages) {
 		const pageNumber = storyPageNumber ?? pageNumbers?.[page.index] ?? page.index + 1;
+		const sizePage = drawingSizePage(page, pageNumber);
 		const boxes: LayoutFloatBox[] = [];
 		const originYPx = storyTopPx ?? page.marginTopPx;
 		for (const column of page.columns) {
@@ -158,14 +162,17 @@ export function positionFloats(
 					heightPx: block.heightPx,
 					spaceBeforePx: block.spaceBeforePx ?? 0,
 				};
-				for (const [position, float] of floats.entries()) {
+				for (const [position, authored] of floats.entries()) {
 					const next = followingSegment.get(block);
 					if (
-						placedFloats.has(float) ||
-						(next !== undefined && float.sourceOffset !== undefined && float.sourceOffset >= next)
+						placedFloats.has(authored) ||
+						(next !== undefined &&
+							authored.sourceOffset !== undefined &&
+							authored.sourceOffset >= next)
 					)
 						continue;
-					placedFloats.add(float);
+					placedFloats.add(authored);
+					const float = sizeRelativeFloat(authored, sizePage);
 					const frames = pageFrames(
 						page,
 						column,

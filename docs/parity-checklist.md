@@ -573,7 +573,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       layout. Native `tdf69648` probes verify colors, widths, and direct outline overrides.
 - [x] **P2** Position the offset axis from the effect box when the other axis is aligned.
       `tdf167770_marginInsideOutside` verifies the vertical origin of both arrows.
-- [ ] **P2** Match the page-relative size and grouped contour coordinates in `tdf69648`.
+- [x] **P2** Resolve DrawingML percentage sizes from physical page geometry and effect extents.
+      Native probes cover rounding and drawings anchored inside cells. `tdf69648` and `tdf164905`
+      verify grouped shapes and footer drawings.
+- [ ] **P2** Match the grouped contour and text coordinates in `tdf69648`.
 - [x] **P2** Align drawing effect bounds with Word's anchor frames. Native facing-page and
       centered picture probes verify the effect offsets.
 - [ ] **P2** Match Word's JPEG handling for CMYK and large images and its picture encoding decisions

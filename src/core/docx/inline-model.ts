@@ -149,6 +149,22 @@ export interface PictureWatermarkSpec {
 	/** `v:imagedata/@o:title`, the picture's file name without extension. */
 	title?: string;
 }
+type RelativeDrawingAxis<Base> = {
+	relativeFrom: Base;
+	/** The authored value in thousandths of a percent. */
+	percentThousandths: number;
+};
+
+/** `wp14:sizeRelH` and `wp14:sizeRelV`, measured from the physical page. */
+export interface RelativeDrawingSize {
+	width?: RelativeDrawingAxis<
+		'page' | 'margin' | 'leftMargin' | 'rightMargin' | 'insideMargin' | 'outsideMargin'
+	>;
+	height?: RelativeDrawingAxis<
+		'page' | 'margin' | 'topMargin' | 'bottomMargin' | 'insideMargin' | 'outsideMargin'
+	>;
+}
+
 /** How a floating picture sits relative to text. */
 export interface PicturePlacement {
 	/** Unsigned relative stacking order within the same text layer. */
@@ -175,6 +191,7 @@ export interface PicturePlacement {
 	offsetYPercent?: number;
 	/** Word truncates authored DrawingML offsets to whole twips during placement. */
 	truncateOffsetsToTwips?: true;
+	relativeSize?: RelativeDrawingSize;
 	/** Extra bounds for alignment, from `wp:effectExtent` or a VML polygon's painted outline. */
 	effectExtentPx?: { left: number; top: number; right: number; bottom: number };
 	/** Round aligned VML freeform positions to whole twips. */

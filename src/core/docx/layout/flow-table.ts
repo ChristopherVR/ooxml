@@ -17,6 +17,7 @@ import { placeFloatingTable } from './flow-floating-table';
 import type { TextMeasurer } from './measure';
 import type { LayoutTable, LayoutTableRow, OversizedCantSplitRow } from './input';
 import type { LayoutTableBox, LayoutTableRowBox } from './result';
+import { drawingSizePage } from './float-relative-size';
 
 /**
  * Places a table row by row, splitting a row across a page/column boundary
@@ -140,6 +141,7 @@ export function placeTable(
 			profile,
 			remaining,
 			nativeFragments.get(sourceRow) ?? false,
+			drawingSizePage(cursor.page, cursor.page.index + 1),
 		);
 	const groupHeight = (rows: readonly RowLayout[]) =>
 		rows.reduce(

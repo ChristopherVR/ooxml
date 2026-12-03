@@ -15,6 +15,7 @@ import { formatNoteNumber } from '../notes';
 import { pageStyleRefs } from './page-style-refs';
 import { layoutSections } from './page-flow';
 import { pageFrames, placeInFrames } from './floats';
+import { drawingSizeKey, drawingSizePage, type DrawingSizePage } from './float-relative-size';
 import { positionFloats } from './position-floats';
 import { sameExclusions, wrapExclusions } from './wrap';
 import { inFlow, type LayoutBlockBox, type LayoutFloatBox, type LayoutPageBox } from './result';
@@ -38,6 +39,7 @@ export function flowStory(
 	measurer: TextMeasurer,
 	options: LayoutReviewOptions,
 	note: (message: string) => void,
+	physicalPage?: DrawingSizePage,
 ) {
 	const {
 		sections: _sections,
@@ -71,6 +73,7 @@ export function flowStory(
 					marginRightPx: 0,
 					marginBottomPx: 0,
 					marginLeftPx: 0,
+					...(physicalPage ? { drawingSizePage: physicalPage } : {}),
 				},
 				...(story?.addParagraphSpacing ? { addParagraphSpacing: true } : {}),
 			},
@@ -281,7 +284,7 @@ export function createPageStories(
 	const numbers = pageNumberValues(model, pages);
 	const counts = sectionPageCounts(pages);
 	const styleRefs = pageStyleRefs(model, pages);
-	const cache = new WeakMap<Block[], Map<number, ReturnType<typeof flowStory>>>();
+	const cache = new WeakMap<Block[], Map<string, ReturnType<typeof flowStory>>>();
 	return (
 		index: number,
 		page = pages[index],
@@ -290,6 +293,8 @@ export function createPageStories(
 		if (!page) return [];
 		const section = model.sections?.[page.sectionIndex];
 		const widthPx = Math.max(1, page.widthPx - page.marginLeftPx - page.marginRightPx);
+		const sizePage = drawingSizePage(page, pageNumber);
+		const sizeKey = drawingSizeKey(sizePage);
 		const values = {
 			page: formatNoteNumber(pageNumber, section?.pageNumbering?.format ?? 'decimal'),
 			numPages: String(pages.length),
@@ -303,10 +308,10 @@ export function createPageStories(
 			const source = fillFields(styleRefs.content(content, index).blocks, values, model);
 			let widths = cache.get(source);
 			if (!widths) cache.set(source, (widths = new Map()));
-			let flow = widths.get(widthPx);
+			let flow = widths.get(sizeKey);
 			if (!flow) {
-				flow = flowStory(model, source, widthPx, measurer, { ...options, now }, note);
-				widths.set(widthPx, flow);
+				flow = flowStory(model, source, widthPx, measurer, { ...options, now }, note, sizePage);
+				widths.set(sizeKey, flow);
 			}
 			const distance =
 				kind === 'header' ? section?.headerDistanceTwips : section?.footerDistanceTwips;

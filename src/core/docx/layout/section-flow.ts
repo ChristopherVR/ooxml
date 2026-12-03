@@ -1,4 +1,5 @@
 import { createReferenceFootnotes, type ReferenceFootnotes } from './reference-footnotes';
+import { drawingSizePage } from './float-relative-size';
 import { layoutFootnoteStory, remainingNoteBlocks } from './footnote-story';
 import { cellParagraphs } from './table-cell-layout';
 import { NO_TWIPS } from './units';
@@ -250,7 +251,18 @@ export class SectionFlow {
 			);
 			const [firstRow] = table.rows;
 			cached = firstRow
-				? layoutRow(firstRow, this.cursor.columnWidthPx, this.measurer, this.note).heightPx
+				? layoutRow(
+						firstRow,
+						this.cursor.columnWidthPx,
+						this.measurer,
+						this.note,
+						undefined,
+						undefined,
+						false,
+						undefined,
+						undefined,
+						drawingSizePage(this.cursor.page, this.cursor.page.index + 1),
+					).heightPx
 				: 0;
 			this.firstRowHeightCache.set(key, cached);
 		}

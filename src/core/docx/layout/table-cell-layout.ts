@@ -145,6 +145,8 @@ export function stackCellBlocks(
 				starts,
 				reserveBorders,
 				profile?.leftPx,
+				undefined,
+				sides?.drawingSizePage,
 			);
 			frame.rows.push({
 				yPx: y - topY,

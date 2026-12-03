@@ -16,11 +16,13 @@ import { layoutParagraph, type ParagraphLayoutResult } from './paragraph-layout'
 import type { LayoutCellFloat, LayoutParagraphBox } from './result';
 import { offsetParagraphFrame } from './result';
 import { floatExclusion, lineBoxesFor, wrapsText, type Exclusion } from './wrap';
+import { sizeRelativeFloat, type DrawingSizePage } from './float-relative-size';
 
 /** The cell margins beside a cell's text area, for the frames that reach past it. */
 export interface CellSides {
 	paddingLeftPx: number;
 	paddingRightPx: number;
+	drawingSizePage?: DrawingSizePage;
 }
 
 /** Whether a paragraph's float is laid out in its table cell rather than on the page. */
@@ -132,7 +134,8 @@ export function stackFloatingCell(
 		// A paragraph continued from an earlier page keeps its objects where it started.
 		const own = start(paragraph) ? [] : (paragraph.floats ?? []).filter(laidOutInCell);
 		let wraps = false;
-		for (const [position, float] of own.entries()) {
+		for (const [position, authored] of own.entries()) {
+			const float = sizeRelativeFloat(authored, cell.drawingSizePage);
 			const placed = placeInCell(
 				float,
 				frame,

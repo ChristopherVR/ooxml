@@ -271,6 +271,7 @@ export interface LayoutColumnBox {
 }
 
 export interface LayoutPageBox {
+	drawingSizePage?: import('./float-relative-size').DrawingSizePage;
 	index: number;
 	/** Index into the input sections this page belongs to. */
 	sectionIndex: number;
