@@ -309,19 +309,27 @@ function planLine(
 	let runWidthEm: number[] = [];
 	let runWords: PendingWord[] = [];
 	let groups: TextGroup[] = [];
+	let previousFace: PdfCidFont | undefined;
 	let previousProperties: string | undefined;
 	let groupStartsWithSpace = false;
 	let previousDash = false;
 
-	const recordGroup = (fragment: LayoutFragment, dash: boolean, space = false) => {
+	const recordGroup = (
+		fragment: LayoutFragment,
+		face: PdfCidFont,
+		dash: boolean,
+		space = false,
+	) => {
 		// Word restarts the PDF matrix on both sides of a dash sequence.
 		if (
 			!groups.length ||
+			face !== previousFace ||
 			previousDash !== dash ||
 			fragment.textRunProperties !== previousProperties ||
 			(groupStartsWithSpace && !space)
 		) {
 			groups.push({ start: runNominal.length, background: !!fragment.background });
+			previousFace = face;
 			previousProperties = fragment.textRunProperties;
 			groupStartsWithSpace = space;
 		}
@@ -425,13 +433,15 @@ function planLine(
 			continue;
 		}
 		const { font, sizePx, chars, shaped, kerns } = resolved;
+		// Justified text keeps one printer advance across faces of the same family and size.
+		const continuesFace =
+			runFont === font || (line.justifyAlign && runFont?.family === font.family);
 		if (
-			runFont !== font ||
+			!continuesFace ||
 			Math.abs(runSizePx - sizePx) > 1e-6 ||
 			Math.abs(fragment.xPx - runEndLayoutXPx) > 0.05
 		) {
 			flush();
-			runFont = font;
 			runSizePx = sizePx;
 			runStartLayoutXPx = fragment.xPx;
 			runStartXPx =
@@ -442,6 +452,7 @@ function planLine(
 						)
 					: lineOriginXPx + fragment.xPx;
 		}
+		runFont = font;
 		const ppem = row(sizePx * ROWS_PER_PX);
 		// Word rounds the shaped Calibri advance, including kerning, in both compatibility modes.
 		const roundKernedPair = kerns !== undefined && font.family.toLowerCase() === 'calibri';
@@ -470,7 +481,7 @@ function planLine(
 				(standaloneDash || !/\p{Nd}/u.test(chars[ci - 1] ?? ''));
 			if (ci === 0 || dash !== previousDash) {
 				if (ci) (inlineMatrixStarts ??= []).push(runNominal.length);
-				recordGroup(fragment, dash);
+				recordGroup(fragment, font, dash);
 			}
 			const glyph = shaped?.[ci]?.glyph;
 			const w = glyph === undefined ? font.width(char) : font.glyphWidth(glyph);
@@ -496,7 +507,7 @@ function planLine(
 		if (spaced && next) {
 			const gap = Math.max(0, next.xPx + next.widthPx - fragment.xPx - fragment.widthPx);
 			if (gap > 0) {
-				recordGroup(next, false, true);
+				recordGroup(next, font, false, true);
 				const spaceCut = next.tagCut ? next.tagCut.level + next.tagCut.tail : 0;
 				const spaceNominal = (gap + spaceCut * ROW_PX) * ROWS_PER_PX;
 				const spaceWidth = font.width(' ');

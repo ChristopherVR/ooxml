@@ -694,6 +694,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       Native controls cover positive and hanging indents at three page-margin settings.
 - [ ] **P2** Resolve indented justified PDF text on the same device grid as its expanded spaces
       and formatting boundaries. `tdf164905` still differs on its justified body lines.
+- [x] **P2** Carry the printer advance across faces of the same family and size in justified
+      paragraphs. The bold and regular text matrix origins on several lines of `tdf164905`
+      match the native PDF, and `tdf131963` has fewer differing pixels.
 - [x] **P2** Place page-anchored frame text on Word's horizontal printer grid. All 48 probe
       origins match, and `tdf135035` has fewer differing pixels.
 - [x] **P2** Measure text clearance beside paragraph frames in Word modes 14 and 15. The native

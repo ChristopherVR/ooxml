@@ -519,3 +519,46 @@ it('starts Word PDF matrices on the device grid across editing-session boundarie
 		'229.130',
 	]);
 });
+
+it('starts a bold face at the accumulated printer advance on a justified line', () => {
+	const family = 'Liberation Sans';
+	const fonts = new PdfFontSet(
+		['Regular', 'Bold'].map((style) => ({
+			family,
+			bold: style === 'Bold',
+			data: readFileSync(
+				new URL(`./__fixtures__/fonts/LiberationSans-${style}.subset.ttf`, import.meta.url),
+			),
+		})),
+	);
+	const font = { fontFamily: family, fontSizePt: 11 };
+	const indent = 47.266666666666666;
+	const regular = { ...font, text: 'einer', xPx: indent, widthPx: 32.61328125, runIndex: 0 };
+	const space = {
+		...regular,
+		text: ' ',
+		xPx: indent + regular.widthPx,
+		widthPx: 6.692224702380946,
+	};
+	const bold = {
+		...font,
+		text: 'zustimmenden',
+		xPx: space.xPx + space.widthPx,
+		widthPx: 102.68098958333331,
+		runIndex: 1,
+		bold: true,
+	};
+	const line: LayoutLine = {
+		yPx: 0,
+		heightPx: 16,
+		fragments: [regular, space, bold],
+		justifyAlign: true,
+		textIndentPx: indent,
+		sourceStart: 0,
+		sourceEnd: regular.text.length + space.text.length + bold.text.length,
+	};
+	const left = 94.46666666666667;
+	const start = wordFragmentPlacement(line, bold, left + bold.xPx, fonts, left, 793.76, 1122.56);
+	// Liberation Sans supplies the same advances as the Arial text in Word's tdf164905 PDF.
+	expect(start?.xPx).toBeCloseTo(135.74 / 0.75, 3);
+});
