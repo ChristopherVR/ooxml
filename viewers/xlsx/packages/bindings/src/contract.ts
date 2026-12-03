@@ -215,7 +215,7 @@ export interface EditorHandle {
 	newWorkbook(): void;
 	/** The saved workbook as an .xlsx Blob. Does not clear `dirty`; call `markClean()` after persisting it. */
 	save(): Promise<Blob>;
-	saveBytes(format?: 'xlsx' | 'csv'): Promise<Uint8Array>;
+	saveBytes(format?: 'xlsx' | 'csv' | 'ods'): Promise<Uint8Array>;
 	/** Saves and downloads in the browser, then marks the workbook clean. */
 	download(fileName?: string): Promise<void>;
 	markClean(): void;

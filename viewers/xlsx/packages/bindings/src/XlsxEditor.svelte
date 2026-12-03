@@ -38,7 +38,7 @@
   export function load(input: Uint8Array | ArrayBuffer, name?: string) { return handle.load(input, name); }
   export function newWorkbook() { handle.newWorkbook(); }
   export function save() { return handle.save(); }
-  export function saveBytes(format?: 'xlsx' | 'csv') { return handle.saveBytes(format); }
+  export function saveBytes(format?: 'xlsx' | 'csv' | 'ods') { return handle.saveBytes(format); }
   export function download(name?: string) { return handle.download(name); }
   export function openCloudFile(file: CloudOpenedFile) { return handle.openCloudFile(file); }
   export function markClean() { handle.markClean(); dirtyState = handle.dirty; }
