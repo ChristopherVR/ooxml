@@ -246,6 +246,8 @@ export interface LayoutTextFrame {
 }
 
 export interface LayoutParagraph {
+	/** Paragraph text inside a table cell. */
+	inTableCell?: true;
 	/** Word 2013+ measures extra leading for a line containing only a picture from its run font. */
 	usePictureRunFontForLeading?: true;
 	/** The containing section's document grid, when applied to this paragraph. */

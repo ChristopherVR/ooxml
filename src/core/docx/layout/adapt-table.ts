@@ -349,6 +349,7 @@ export function adaptTable(
 						});
 					}
 					const adapted = withAutoTextColor(laidOut, laidOut.shading ?? fill);
+					adapted.inTableCell = true;
 					if (last?.id !== paragraph.id) return adapted;
 					if (cell.hideMark) return { ...adapted, hideCellEndMark: true };
 					if (

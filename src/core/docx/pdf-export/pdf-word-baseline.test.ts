@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { wordBaselinePx, wordPdfLineXPx, wordPdfPageBaselinePx } from './pdf-word-baseline';
+import {
+	wordBaselinePx,
+	wordPdfAlignedColumnRows,
+	wordPdfLineXPx,
+	wordPdfPageBaselinePx,
+} from './pdf-word-baseline';
+
+it('centers and right-aligns from the rounded cell width in Word PDFs', () => {
+	// Word 16, Times New Roman 11 pt bold, a 1999-twip cell with 70-twip padding on both sides.
+	const originXPx = (1417 + 56) / 15;
+	const bounds = {
+		leftPx: 0,
+		rightPx: (1999 - 140) / 15,
+		textWidthPx: (489 * 96) / 600,
+		roundCellWidth: true as const,
+	};
+	expect(wordPdfAlignedColumnRows({ ...bounds, kind: 'center' }, originXPx)).toBe(757);
+	expect(wordPdfAlignedColumnRows({ ...bounds, kind: 'right' }, originXPx)).toBe(900);
+});
 
 describe("Word's baselines (wordBaselinePx)", () => {
 	const rows = (px: number) => Math.round((px * 600) / 96);

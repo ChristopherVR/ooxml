@@ -960,13 +960,18 @@ function measureParagraph(
 			!compress &&
 			ordered.length > 0 &&
 			ordered.every(({ object, leader, listTab }) => !object && !leader && !listTab)
-		)
+		) {
+			const lastFragment = line.fragments.at(-1);
 			line.horizontalAlignment = {
 				kind: effectiveAlign,
 				leftPx: startX,
 				rightPx: startX + alignmentWidth,
 				textWidthPx: alignedTextWidth(ordered),
+				...(paragraph.inTableCell && !line.rightToLeft && lastFragment?.sourceEnd === line.sourceEnd
+					? { roundCellWidth: true }
+					: {}),
 			};
+		}
 		const aligned = alignFragments(
 			ordered,
 			alignmentWidth,

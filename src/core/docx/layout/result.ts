@@ -60,6 +60,8 @@ export interface LayoutLine {
 		leftPx: number;
 		rightPx: number;
 		textWidthPx: number;
+		/** Word rounds the available width from its cell margin before aligning this text. */
+		roundCellWidth?: true;
 	};
 	/** The paragraph base direction, independent of each fragment's visual direction. */
 	rightToLeft?: true;

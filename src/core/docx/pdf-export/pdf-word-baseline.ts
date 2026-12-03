@@ -94,8 +94,10 @@ export function wordPdfAlignedColumnRows(
 	textWidthPx = alignment.textWidthPx,
 ): number {
 	const left = wordPdfColumnRows(originXPx + alignment.leftPx);
-	const right = wordPdfColumnRows(originXPx + alignment.rightPx);
-	const extra = Math.max(0, right - left - row(textWidthPx * ROWS_PER_PX));
+	const width = alignment.roundCellWidth
+		? row((alignment.rightPx - alignment.leftPx) * ROWS_PER_PX)
+		: wordPdfColumnRows(originXPx + alignment.rightPx) - left;
+	const extra = Math.max(0, width - row(textWidthPx * ROWS_PER_PX));
 	const shift =
 		alignment.kind === 'right' ? extra : rightToLeft ? Math.ceil(extra / 2) : Math.floor(extra / 2);
 	return left + shift + (rightToLeft ? 1 : 0);
