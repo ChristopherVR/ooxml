@@ -71,8 +71,10 @@ describe('exportDocxPdf navigation and structure', () => {
 		const page = await (await openPdf(bytes)).page(0);
 		expect(page.spans.map((span) => span.text)).toEqual([
 			'First',
+			' ',
 			'1',
 			'Second',
+			' ',
 			'2',
 			'Floating',
 			' ',
@@ -109,7 +111,7 @@ describe('exportDocxPdf navigation and structure', () => {
 				.map((span) => span.text)
 				.join('')
 				.replace(/\s+/g, ' '),
-		).toBe('2:05 PMSaved');
+		).toBe('2:05 PM Saved ');
 	});
 
 	it('reverses bold on unresolved bookmark fields and retains locked results', async () => {
@@ -130,7 +132,12 @@ describe('exportDocxPdf navigation and structure', () => {
 		);
 		const { bytes } = await exportDocxPdf(model, { measurer });
 		const page = await (await openPdf(bytes)).page(0);
-		expect(page.spans.map((span) => span.text.trim()).join(' ')).toBe(
+		expect(
+			page.spans
+				.map((span) => span.text.trim())
+				.filter(Boolean)
+				.join(' '),
+		).toBe(
 			'Error! Bookmark not defined. 9 Error! Reference source not found. Error! Bookmark not defined. Target 1 Error! Bookmark not defined.',
 		);
 		expect(

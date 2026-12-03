@@ -121,8 +121,10 @@ describe('Original paragraph formatting display', () => {
 			expect(view.state.selection.toJSON()).toEqual(selection);
 			expect(undo(view.state)).toBe(false);
 			instance.setMode('final');
-			expect(view.dom.querySelector('p')!.style.textAlign).toBe('center');
-			expect(view.dom.querySelector('p')!.style.marginLeft).toBe('48px');
+			const finalParagraph = view.dom.querySelector('p')!;
+			expect(finalParagraph.style.textAlign).toBe('center');
+			expect(finalParagraph.dir).toBe('rtl');
+			expect(finalParagraph.style.marginRight).toBe('48px');
 			expect(view.state.doc).toBe(source);
 		} finally {
 			instance.destroy();

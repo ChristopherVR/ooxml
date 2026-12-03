@@ -148,10 +148,12 @@ describe('new shapes', () => {
 		);
 		expect(xml).toContain('<wp:wrapNone/>');
 		expect(xml).toContain('<wp:effectExtent l="0" t="0" r="19050" b="0"/>');
-		expect(xml).toContain(
-			'<wp14:sizeRelH relativeFrom="margin"><wp14:pctWidth>50000</wp14:pctWidth></wp14:sizeRelH>',
-		);
-		expect(xml).toContain('mc:Ignorable="wp14"');
+		const sizeNamespace = 'http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing';
+		const compatibilityNamespace = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
+		const size = parseXml(xml).getElementsByTagNameNS(sizeNamespace, 'sizeRelH')[0];
+		expect(size?.getAttribute('relativeFrom')).toBe('margin');
+		expect(size?.getAttributeNS(compatibilityNamespace, 'Ignorable')).toBe('wp14');
+		expect(size?.getElementsByTagNameNS(sizeNamespace, 'pctWidth')[0]?.textContent).toBe('50000');
 		expect(xml).toContain('<a:prstGeom prst="rightArrow">');
 		expect(xml).toContain('<wps:style>');
 		expect(xml).toContain('<w:t>Go</w:t>');

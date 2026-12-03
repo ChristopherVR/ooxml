@@ -15,7 +15,7 @@ it('keeps consecutive spaces within a line across DOCX run boundaries', async ()
 	];
 	const { bytes } = await exportDocxPdf(model);
 	const page = await (await openPdf(bytes)).page(0);
-	expect(page.spans.map((span) => span.text).join('')).toBe('TEST       T');
+	expect(page.spans.map((span) => span.text).join('')).toBe('TEST       T ');
 });
 
 it('copies a leaderless tab as separation between two values on the same line', async () => {
@@ -30,7 +30,7 @@ it('copies a leaderless tab as separation between two values on the same line', 
 	];
 	const { bytes } = await exportDocxPdf(model);
 	const page = await (await openPdf(bytes)).page(0);
-	expect(page.spans.map((span) => span.text).join('')).toBe('Heading 12');
+	expect(page.spans.map((span) => span.text).join('')).toBe('Heading 12 ');
 });
 
 it('keeps spaces around a dot leader in extracted text', async () => {
@@ -45,5 +45,5 @@ it('keeps spaces around a dot leader in extracted text', async () => {
 	];
 	const { bytes } = await exportDocxPdf(model);
 	const page = await (await openPdf(bytes)).page(0);
-	expect(page.spans.map((span) => span.text).join('')).toMatch(/^Subch +\.{4,} +12$/u);
+	expect(page.spans.map((span) => span.text).join('')).toMatch(/^Subch +\.{4,} +12 $/u);
 });

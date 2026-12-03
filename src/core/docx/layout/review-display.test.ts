@@ -36,7 +36,9 @@ describe('paginated review text display', () => {
 			const current = (await load('tracked')).model;
 			const source = structuredClone(current);
 			const appearance = (result: ReturnType<typeof layoutDocumentModel>) =>
-				fragments(result).map(({ textRunProperties: _session, ...fragment }) => fragment);
+				fragments(result).map(({ textRunProperties: _session, ...fragment }) =>
+					withoutFormattingSession(fragment),
+				);
 			expect(
 				appearance(layoutDocumentModel(current, measurer, { reviewDisplayMode: 'original' })),
 			).toEqual(appearance(layoutDocumentModel(before, measurer)));
