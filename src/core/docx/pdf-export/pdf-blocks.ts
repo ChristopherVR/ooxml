@@ -21,6 +21,7 @@ import type { DocxPdfHooks } from './pdf-hooks';
 import type { DocxPdfPictures } from './pdf-pictures';
 import { cssRgba, fillWith, type DocxPdfText } from './pdf-text';
 import { wordPdfBorderPx } from './pdf-units';
+import { paintNestedCellBorder } from './pdf-nested-cell-border';
 
 export interface DocxPdfPainter {
 	page: PdfVectorPage;
@@ -370,26 +371,34 @@ function paintTable(
 			const left = resolve(borders?.left);
 			const right = resolve(borders?.right);
 			const lastCell = cellIndex === row.cells.length - 1;
-			drawTableBorder(page, top, x, rowY, width, true);
-			drawTableBorder(
-				page,
-				left,
-				x + (borderWidth(borders?.left) - borderWidth(left)) / 2,
-				rowY,
-				height,
-				false,
-			);
-			if (lastCell)
+			const drawn =
+				!withText &&
+				box.rows.length === 1 &&
+				row.cells.length === 1 &&
+				geometry.borderInsetsReserved &&
+				paintNestedCellBorder(page, painter.text.pageHeightPx, x, rowY, width, height, borders);
+			if (!drawn) {
+				drawTableBorder(page, top, x, rowY, width, true);
 				drawTableBorder(
 					page,
-					right,
-					x + width - (borderWidth(borders?.right) + borderWidth(right)) / 2,
+					left,
+					x + (borderWidth(borders?.left) - borderWidth(left)) / 2,
 					rowY,
 					height,
 					false,
 				);
-			if (lastRow)
-				drawTableBorder(page, bottom, x, rowY + height - borderWidth(bottom), width, true);
+				if (lastCell)
+					drawTableBorder(
+						page,
+						right,
+						x + width - (borderWidth(borders?.right) + borderWidth(right)) / 2,
+						rowY,
+						height,
+						false,
+					);
+				if (lastRow)
+					drawTableBorder(page, bottom, x, rowY + height - borderWidth(bottom), width, true);
+			}
 			const offset = cellVerticalOffset(geometry, row.heightPx);
 			const reserved = geometry.borderInsetsReserved;
 			const contentX = x + (reserved ? 0 : borderWidth(borders?.left)) + geometry.paddingLeftPx;

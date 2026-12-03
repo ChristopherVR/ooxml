@@ -166,6 +166,21 @@ describe('exportDocxPdf graphics', () => {
 		expect(literal[1]?.heightPx).toBeGreaterThan(0);
 	});
 
+	it('paints adjoining nested table border bands on the Word PDF page grid', async () => {
+		const borders = ['top', 'left', 'bottom', 'right']
+			.map((side) => `<w:${side} w:val="single" w:sz="4"/>`)
+			.join('');
+		const inner = `<w:tbl><w:tblPr><w:tblBorders>${borders}</w:tblBorders></w:tblPr>
+			<w:tblGrid><w:gridCol w:w="254"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="360" w:type="dxa"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl>`;
+		const { model } = await docx(`<w:tbl><w:tblPr><w:tblW w:w="264" w:type="dxa"/>
+			<w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr>
+			<w:tblGrid><w:gridCol w:w="264"/></w:tblGrid><w:tr><w:tc>${inner}<w:p/></w:tc></w:tr></w:tbl>`);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const { content } = inspect(bytes);
+		const corner = '72.024 719.52 0.48 0.48 re\nf*\n';
+		expect(content).toContain(`${corner}${corner}72.504 719.52 12.24 0.48 re\nf*`);
+	});
+
 	it('keeps a large opaque PNG stream compressed in PDF and ignores unused PNG metadata', async () => {
 		const picture = `<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="width:160pt;height:160pt"><v:imagedata r:id="rId5"/></v:shape></w:pict></w:r></w:p>`;
 		const png = Buffer.concat([blackPng(160, 160, true), Buffer.of(10)]);

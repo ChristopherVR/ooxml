@@ -70,6 +70,11 @@ function wordPdfAxisPx(rows: number, boxPx: number): number {
 	return Math.floor((5 * rows * box) / (box - SHORT_ROWS) + 0.531) * 0.032;
 }
 
+/** A horizontal drawing position on Word's PDF page grid. */
+export function wordPdfPageColumnPx(xPx: number, pageWidthPx: number): number {
+	return wordPdfAxisPx(row(xPx * ROWS_PER_PX), wordPdfPx(pageWidthPx));
+}
+
 /**
  * `baselinePx`, a baseline on the 1/600 inch rows of a page `pageHeightPx` tall (counted from the
  * page's top, which the export draws from its own height: 841.9 pt for A4), moved to where Word's
@@ -127,7 +132,7 @@ export function wordPdfLineXPx(
 	if (fragment.leader) return xPx;
 	if (line !== lastLine && pageWidthPx > 0) {
 		lastLine = line;
-		lastShiftPx = wordPdfAxisPx(row(xPx * ROWS_PER_PX), wordPdfPx(pageWidthPx)) - xPx;
+		lastShiftPx = wordPdfPageColumnPx(xPx, pageWidthPx) - xPx;
 	}
 	return line === lastLine ? xPx + lastShiftPx : xPx;
 }

@@ -1319,6 +1319,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Nested AutoFit tables size their grids within the cell of an enclosing AutoFit table,
       including the outer border. An explicit nested width can expand the enclosing cell. Word's
       `n779627.docx` and width variants verify the resulting frame widths.
+- [x] **P2** Save as PDF joins matching solid borders of a single-cell nested table on Word's
+      PDF page grid. The browser export of `n779627.docx` matches Word pixel for pixel with
+      Perpetua.
 - [x] **P2** PDF export preserves the original Unicode for each left-to-right glyph drawn with a
       standard-font replacement. The browser and PDF export also share the browser's fallback
       measurements when the browser supplies them, so export keeps the displayed line breaks.
