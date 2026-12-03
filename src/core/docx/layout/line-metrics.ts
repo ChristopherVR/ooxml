@@ -57,7 +57,7 @@ export function tokenExtent(
 		if (effect) {
 			// The baseline is below the bottom effect. The top effect only increases the line box.
 			return {
-				above: above + effect.bottom + (forLine ? effect.top : 0),
+				above: above + (effect.bottom ?? 0) + (forLine ? (effect.top ?? 0) : 0),
 				below,
 				ascent: above,
 				descent: below,

@@ -97,6 +97,26 @@ describe('new shapes', () => {
 		return model;
 	};
 
+	it('round trips the signed effects on an inline group', async () => {
+		const inlineEffectExtentPx = { left: 1, top: 2, right: -1, bottom: 3 };
+		const bytes = await saveDocx(
+			withShape({
+				relId: '',
+				partName: '',
+				contentType: 'application/octet-stream',
+				widthPx: 100,
+				heightPx: 50,
+				inlineEffectExtentPx,
+				shape: {
+					preset: 'group',
+					groupChildren: [{ xPx: 0, yPx: 0, widthPx: 100, heightPx: 50, shape: newShape('rect') }],
+				},
+			}),
+		);
+		const { model } = await loadDocx(bytes);
+		expect(shapes(expectParagraph(model.blocks[0]))[0]).toMatchObject({ inlineEffectExtentPx });
+	});
+
 	it('writes a floating shape with the default style and reads it back', async () => {
 		const model = withShape({
 			relId: '',

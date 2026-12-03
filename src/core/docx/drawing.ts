@@ -336,7 +336,8 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 		? textBoxContent(graphicData, context, `txbx${docPr?.getAttribute('id') ?? ''}-`)
 		: undefined;
 	const wordArt = richText && readWordArtStyle(graphicData);
-	const effectExtent = isShapeGraphic ? firstNS(inline, WP_NS, 'effectExtent') : undefined;
+	const effectExtent =
+		isShapeGraphic || isGroupGraphic ? firstNS(inline, WP_NS, 'effectExtent') : undefined;
 	const edge = (name: string) => emuToPx(effectExtent?.getAttribute(name) ?? null);
 	const inlineEffectExtentPx = {
 		left: edge('l'),

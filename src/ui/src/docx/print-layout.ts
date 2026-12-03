@@ -235,9 +235,10 @@ function renderLine(
 	const fragments: PrintFragmentHit[] = [];
 	for (const fragment of line.fragments) {
 		if (fragment.object) {
-			const picture = printPicture(fragment.object, media, originXPx + fragment.xPx);
+			const x = fragment.xPx + (fragment.object.inlineEffectExtentPx?.left ?? 0);
+			const picture = printPicture(fragment.object, media, originXPx + x);
 			if (fragment.color) picture.style.color = fragment.color;
-			picture.style.left = `${fragment.xPx}px`;
+			picture.style.left = `${x}px`;
 			picture.style.top = `${fragment.topPx ?? 0}px`;
 			picture.dataset.sourceStart = String(fragment.sourceStart ?? 0);
 			picture.dataset.sourceEnd = String(fragment.sourceEnd ?? 0);

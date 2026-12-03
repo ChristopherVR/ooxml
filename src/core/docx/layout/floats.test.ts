@@ -116,21 +116,33 @@ describe('pictures in pagination', () => {
 		});
 	});
 
-	it('reserves an inline text box’s vertical effect bounds without resizing the shape', () => {
+	it('reserves an inline shape’s effect bounds without resizing the shape', () => {
 		const result = layoutDocument(
 			input([
 				{
 					kind: 'paragraph',
 					id: 'p',
-					runs: [{ text: '', object: { ...picture, inlineEffectExtentPx: { top: 4, bottom: 2 } } }],
+					runs: [
+						{
+							text: '',
+							object: {
+								...picture,
+								inlineEffectExtentPx: { left: 4, top: 4, right: 3, bottom: 2 },
+							},
+						},
+						{ text: 'next' },
+					],
 				},
 			]),
 			measurer,
 		);
 		const block = result.pages[0]?.columns[0]?.blocks[0];
 		expect(block?.kind === 'paragraph' && block.lines[0]).toMatchObject({
-			heightPx: 56,
-			fragments: [{ topPx: 4, object: { heightPx: 50 } }],
+			heightPx: 60,
+			fragments: [
+				{ topPx: 4, widthPx: 107, object: { widthPx: 100, heightPx: 50 } },
+				{ text: 'next', xPx: 107 },
+			],
 		});
 	});
 

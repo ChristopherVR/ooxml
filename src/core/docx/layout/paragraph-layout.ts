@@ -40,7 +40,10 @@ const WORD_SHRINK_PER_SPACE = 0.25;
 
 /** An inline object's width; a horizontal line spans a share of the paragraph's body width. */
 function objectWidth(object: LayoutObject | undefined, bodyWidth: number): number {
-	return object?.rule ? bodyWidth * object.rule.fraction : (object?.widthPx ?? 0);
+	if (!object) return 0;
+	if (object.rule) return bodyWidth * object.rule.fraction;
+	const effect = object.inlineEffectExtentPx;
+	return Math.max(0, object.widthPx + (effect?.left ?? 0) + (effect?.right ?? 0));
 }
 
 /**

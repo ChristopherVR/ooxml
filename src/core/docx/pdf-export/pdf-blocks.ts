@@ -243,7 +243,13 @@ export function paintParagraph(
 			}
 			const fragment = hooks ? hooks.fragment(box, laid, x + laid.xPx, lineTop, line) : laid;
 			if (fragment.object) {
-				pictures.draw(page, fragment.object, x + fragment.xPx, lineTop + (fragment.topPx ?? 0));
+				const effectLeft = fragment.object.inlineEffectExtentPx?.left ?? 0;
+				pictures.draw(
+					page,
+					fragment.object,
+					x + fragment.xPx + effectLeft,
+					lineTop + (fragment.topPx ?? 0),
+				);
 				return;
 			}
 			const next = line.fragments[index + 1];
