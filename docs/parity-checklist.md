@@ -281,6 +281,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       rich lines, and propagate unsupported array-operator errors through the print workbook.
 - [x] **P2** Calc PDFs retain imported array operator captions, apply matrix result rules and
       recalculate saved automatic heights for standard text rows using Calc's row metrics.
+- [x] **P2** Calc PDF export uses Calc's calendar for early dates, prints missing pivot members
+      as `(empty)`, and fits saved automatic rows with literal line breaks to their printed text.
 - [ ] **P2** Calc PDF parity still needs additional pivot refresh and cross-tab layouts and
       remaining chart plot and text differences. One clipped formula caption still differs in
       the dynamic-array workbook.

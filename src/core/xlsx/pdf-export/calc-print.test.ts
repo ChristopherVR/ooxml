@@ -46,6 +46,20 @@ it('fits General values and keeps authored line breaks without adding a page', a
 	expect(text).toEqual(expect.arrayContaining(['1.2E+09', 'One', 'Two', 'Three', 'Four']));
 });
 
+it('prints early serial dates against the Calc calendar', async () => {
+	const workbook = createWorkbook();
+	const sheet = workbook.sheets[0]!;
+	workbook.styles.push({ ...workbook.styles[0]!, numFmt: 'yyyy-mm-dd' });
+	putCell(sheet, 0, 0, { value: 1, styleId: 1 });
+	sheet.columns.push({ min: 0, max: 0, width: 20 });
+	const text = async (printProfile: 'calc' | 'excel') => {
+		const { bytes } = await exportXlsxPdf(workbook, { printProfile });
+		return (await (await openPdf(bytes)).page(0)).spans.map((span) => span.text);
+	};
+	expect(await text('calc')).toEqual(['1899-12-31']);
+	expect(await text('excel')).toEqual(['1900-01-01']);
+});
+
 it('prints the band and inside grid from an authored table style', async () => {
 	const workbook = createWorkbook();
 	const styles = parseStyles(

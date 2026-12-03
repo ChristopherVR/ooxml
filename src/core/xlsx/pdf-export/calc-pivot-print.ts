@@ -130,7 +130,8 @@ function cachedLayout(
 		: undefined;
 	const cols = entries(root, 'colItems', 'i');
 	const grand = cols.map((item, i) => (att(item, 't') === 'grand' ? i : -1)).filter((i) => i >= 0);
-	const rows = entries(root, 'rowItems', 'i').map((item): PivotRow => {
+	const rowItems = entries(root, 'rowItems', 'i');
+	const rows = rowItems.map((item): PivotRow => {
 		const type = att(item, 't');
 		return {
 			kind:
@@ -142,11 +143,28 @@ function cachedLayout(
 			groupStart: (numAttr(item, 'r') ?? 0) === 0,
 		};
 	});
+	const emptyRows = new Set<number>();
+	if (fields.length === 1 && fieldIndex !== undefined) {
+		const field = pivotFields[fieldIndex];
+		const shared = xFirst(cacheFields[fieldIndex], 'sharedItems');
+		if (field && shared) {
+			const members = entries(field, 'items', 'item');
+			const values = elements(shared);
+			for (const [index, item] of rowItems.entries()) {
+				const label = xFirst(item, 'x');
+				if (!label || rows[index]?.kind !== 'detail') continue;
+				const member = members[numAttr(label, 'v') ?? 0];
+				const value = values[numAttr(member, 'x') ?? -1];
+				if (value?.localName === 'm') emptyRows.add(index);
+			}
+		}
+	}
 	const layout: PivotPrintLayout = {
 		range,
 		firstDataRow,
 		firstDataCol,
 		rows,
+		...(emptyRows.size ? { emptyRows } : {}),
 		grandCol: grand.length === 1 ? grand[0]! + firstDataCol : undefined,
 		rowFields: fields.length,
 		grouped: rows.some(({ groupStart }) => !groupStart),
@@ -274,7 +292,10 @@ function singleMeasureCell(
 	const value = getCell(sheet, row + 1, col)?.value;
 	if (!first && format && typeof value === 'number') {
 		const { generalValue: _general, ...style } = view;
-		view = { ...style, text: formatValue(value, format, { date1904: workbook.date1904 }).text };
+		view = {
+			...style,
+			text: formatValue(value, format, { date1904: workbook.date1904, calendar: 'calc' }).text,
+		};
 	}
 	const printed = pivotCell(pivot, row + 1, col, view);
 	const caption = first && c === pivot.firstDataCol ? pivot.singleMeasureHeader : undefined;

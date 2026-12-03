@@ -86,6 +86,7 @@ function displayText(
 	numFmt: string,
 	workbook: Workbook,
 	sheet: Worksheet,
+	calcPrint?: boolean,
 ): { text: string; color?: string } {
 	if (value === null || value === '') return { text: '' };
 	if (typeof value === 'number' && value === 0 && !sheet.view.showZeros) return { text: '' };
@@ -93,6 +94,7 @@ function displayText(
 	if (isCellError(value)) return { text: value.error };
 	const formatted = formatValue(value, numFmt || style.numFmt || 'General', {
 		date1904: workbook.date1904,
+		...(calcPrint && { calendar: 'calc' }),
 	});
 	return formatted.color
 		? { text: formatted.text, color: formatted.color }
@@ -133,7 +135,7 @@ export function cellView(
 	const shown =
 		formulaText !== undefined
 			? { text: formulaText }
-			: displayText(value, style, numFmt, workbook, sheet);
+			: displayText(value, style, numFmt, workbook, sheet, options.calcPrint);
 	const fontViewResolved = fontView(font, workbook.theme);
 	if (shown.color) fontViewResolved.color = shown.color;
 

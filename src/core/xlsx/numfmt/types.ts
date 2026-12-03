@@ -8,6 +8,8 @@ export interface FormattedValue {
 export interface FormatOptions {
 	/** Workbook uses the 1904 date system (serial 0 is 1904-01-01). */
 	date1904?: boolean;
+	/** Calc counts days from 1899-12-30 without Excel's fictitious leap day. */
+	calendar?: 'excel' | 'calc';
 	/**
 	 * Room the cell has for a number, like a column width. Without `measure` it counts characters;
 	 * with `measure` it is in the units `measure` returns (for example CSS pixels). A General

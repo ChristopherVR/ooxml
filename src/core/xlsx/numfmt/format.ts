@@ -76,11 +76,10 @@ function hashFill(options: FormatOptions): string {
 }
 
 function fitNumber(value: number, format: string, options: FormatOptions): FormattedValue {
-	const date1904 = options.date1904 ?? false;
 	const width = options.width ?? 0;
 	const fits = (text: string): boolean =>
 		(options.measure ? options.measure(text) : text.length) <= width;
-	const first = formatNumber(value, format, date1904);
+	const first = formatNumber(value, format, options);
 	if (fits(first.text) || first.text === OVERFLOW_TEXT) return first;
 	const choice = chooseSection(compileFormat(format), value);
 	const general =
@@ -90,7 +89,7 @@ function fitNumber(value: number, format: string, options: FormatOptions): Forma
 		choice.section.tokens.some((t) => t.t === 'general');
 	if (general) {
 		for (let w = 10; w >= 1; w--) {
-			const next = formatNumber(value, format, date1904, w);
+			const next = formatNumber(value, format, options, w);
 			if (fits(next.text)) return next;
 		}
 	}
@@ -101,7 +100,7 @@ function fitNumber(value: number, format: string, options: FormatOptions): Forma
 function formatNumber(
 	value: number,
 	format: string,
-	date1904: boolean,
+	options: FormatOptions,
 	generalWidth?: number,
 ): FormattedValue {
 	if (!Number.isFinite(value)) return { text: '#NUM!' };
@@ -115,7 +114,7 @@ function formatNumber(
 			const text = renderElapsedOnly(serial, section.tokens);
 			return result(serial < 0 ? `-${text}` : text, section);
 		}
-		const text = renderDate(serial, section.tokens, date1904);
+		const text = renderDate(serial, section.tokens, options.date1904 ?? false, options.calendar);
 		return text === undefined ? { text: OVERFLOW_TEXT } : result(text, section);
 	}
 	const { text, zero } = renderAbs(value, section, generalWidth);
@@ -138,7 +137,7 @@ export function formatValue(
 	if (typeof value === 'string') return formatText(value, compileFormat(format).text);
 	if (isCellError(value)) return { text: value.error };
 	if (options.width !== undefined) return fitNumber(value, format, options);
-	return formatNumber(value, format, options.date1904 ?? false);
+	return formatNumber(value, format, options);
 }
 
 /** True when the format shows numbers as dates or times. */

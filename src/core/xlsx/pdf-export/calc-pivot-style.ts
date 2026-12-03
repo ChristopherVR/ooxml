@@ -1,5 +1,6 @@
 import type { CellRange } from '../address';
 import type { CellView, EdgeView } from '../layout/types';
+import type { PdfCellView } from './paint-cell';
 
 export interface PivotRow {
 	kind: 'grand' | 'subtotal' | 'detail';
@@ -11,6 +12,7 @@ export interface PivotPrintLayout {
 	firstDataRow: number;
 	firstDataCol: number;
 	rows: PivotRow[];
+	emptyRows?: ReadonlySet<number>;
 	grandCol: number | undefined;
 	rowFields: number;
 	grouped: boolean;
@@ -32,7 +34,7 @@ export function pivotCell(
 	row: number,
 	col: number,
 	view: CellView,
-): CellView {
+): PdfCellView {
 	const { range, firstDataRow, firstDataCol, rows } = pivot;
 	const r = row - range.start.row;
 	const c = col - range.start.col;
@@ -57,10 +59,13 @@ export function pivotCell(
 					? pivot.measureCaption
 					: subtotal && rowLabel
 						? view.text.replace(/ Total$/, ' Result')
-						: view.text;
+						: c === 0 && rowLabel && pivot.emptyRows?.has(r - firstDataRow)
+							? '(empty)'
+							: view.text;
 	return {
 		...view,
 		text,
+		...(header && c === 0 && pivot.singleField ? { clipHeaderText: true } : {}),
 		font: bold ? { ...view.font, bold: true } : view.font,
 		hAlign: alignLabel ? 'left' : view.hAlign,
 		indentPx: alignLabel ? (groupLabel && !grandRow && !subtotal ? 13 : 0) : view.indentPx,

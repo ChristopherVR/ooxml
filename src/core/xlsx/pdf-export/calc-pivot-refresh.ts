@@ -127,7 +127,7 @@ export function refreshCalcTabularPivot(
 	const pageHidden = calcHiddenDates(
 		src.records.map((record) => record[pageField] ?? null),
 		hiddenItems(fields[pageField]!, cacheFields[pageField]!, date1904),
-		(serial) => formatValue(serial, format, { date1904 }).text,
+		(serial) => formatValue(serial, format, { date1904, calendar: 'calc' }).text,
 	);
 	if (!pageHidden?.size) return undefined;
 	const hiddenRows = rowIndices.map(

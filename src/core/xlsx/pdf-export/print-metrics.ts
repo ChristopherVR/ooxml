@@ -10,6 +10,7 @@ import {
 } from '../layout/units';
 import type { Font, Workbook, Worksheet } from '../model';
 import { styleAt } from '../styles';
+import { CALC_CELL_PADDING } from './calc-print';
 
 const DIGITS = '0123456789';
 const SCREEN_DPI = 96;
@@ -167,33 +168,56 @@ export function pdfGridMetrics(
 			!info.thickTop &&
 			!info.thickBot
 		) {
-			let largestFont = 0;
-			for (const cell of cells.values()) {
+			let height = sheet.defaultRowHeight;
+			for (const [col, cell] of cells) {
 				if (cell.value === null || cell.value === '') continue;
 				const style = styleAt(workbook, cell.styleId ?? info.styleId);
+				const wrapped = wrappingStyles.has(cell.styleId ?? info.styleId ?? 0);
+				const lines =
+					typeof cell.value === 'string' && (wrapped || cell.formula === undefined)
+						? cell.value.split(/\r\n|\r|\n/u)
+						: [];
 				if (
-					wrappingStyles.has(cell.styleId ?? info.styleId ?? 0) ||
 					style.alignment?.textRotation ||
 					cell.richText?.length ||
-					(typeof cell.value === 'string' && /[\r\n]/u.test(cell.value))
+					(wrapped && lines.length < 2)
 				) {
-					largestFont = 0;
+					height = 0;
 					break;
 				}
 				const own = cellFont(style.font, font);
-				largestFont = Math.max(largestFont, own.size ?? 11);
-			}
-			if (largestFont) {
+				const size = own.size ?? 11;
 				// Calc's standard text row uses 118% of the font height, plus the cell's
 				// two one-point insets and minus the default row margin adjustment (23 twips).
-				const height = Math.max(
-					sheet.defaultRowHeight,
-					(Math.floor(largestFont * 20 * 1.18 + 1e-7) + 17) / 20,
-				);
-				if (height !== info.height) {
-					(rowInfo ??= new Map(sheet.rowInfo)).set(row, { ...info, height });
-					exactRows.add(row);
+				if (lines.length < 2) {
+					height = Math.max(height, (Math.floor(size * 20 * 1.18 + 1e-7) + 17) / 20);
+					continue;
 				}
+				const family = fontFamilyName(own, workbook.theme);
+				const bold = !!own.bold;
+				const italic = !!own.italic;
+				const merge = sheet.merges.find(({ start }) => start.row === row && start.col === col);
+				const width =
+					metrics.colLeft((merge?.end.col ?? col) + 1) -
+					metrics.colLeft(col) -
+					2 * CALC_CELL_PADDING;
+				if (
+					wrapped &&
+					lines.some(
+						(text) =>
+							staticPdfText(text, { family, size: size / 0.75, bold, italic }, fonts).width > width,
+					)
+				) {
+					height = 0;
+					break;
+				}
+				const face = fonts.has(family) ? fonts.pick(family, bold, italic, '')?.font : undefined;
+				const lineHeight = face ? (size * (face.ascent - face.descent)) / face.unitsPerEm : size;
+				height = Math.max(height, lines.length * lineHeight + 2);
+			}
+			if (height && height !== info.height) {
+				(rowInfo ??= new Map(sheet.rowInfo)).set(row, { ...info, height });
+				exactRows.add(row);
 			}
 		}
 		if (

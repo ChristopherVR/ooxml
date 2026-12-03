@@ -1,4 +1,4 @@
-import type { Token } from './types';
+import type { FormatOptions, Token } from './types';
 
 const MS_PER_DAY = 86_400_000;
 const EPOCH_1900 = Date.UTC(1899, 11, 30);
@@ -43,19 +43,29 @@ export interface DateParts {
 }
 
 /** Calendar date for a whole day count. */
-function calendar(days: number, date1904: boolean): { year: number; month: number; day: number } {
-	if (!date1904) {
+function calendar(
+	days: number,
+	date1904: boolean,
+	mode: FormatOptions['calendar'],
+): { year: number; month: number; day: number } {
+	const excel1900 = !date1904 && mode !== 'calc';
+	if (excel1900) {
 		if (days === 0) return { year: 1900, month: 1, day: 0 };
 		if (days === 60) return { year: 1900, month: 2, day: 29 };
 	}
 	const d = new Date(
-		(date1904 ? EPOCH_1904 : EPOCH_1900) + (date1904 || days > 60 ? days : days + 1) * MS_PER_DAY,
+		(date1904 ? EPOCH_1904 : EPOCH_1900) + (excel1900 && days < 60 ? days + 1 : days) * MS_PER_DAY,
 	);
 	return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
 }
 
 /** Splits a serial into calendar and clock parts, rounding to `precision` second decimals. */
-export function dateParts(serial: number, date1904: boolean, precision: number): DateParts {
+export function dateParts(
+	serial: number,
+	date1904: boolean,
+	precision: number,
+	mode?: FormatOptions['calendar'],
+): DateParts {
 	const unitsPerSecond = 10 ** precision;
 	const unitsPerDay = 86_400 * unitsPerSecond;
 	const total = Math.round(serial * unitsPerDay);
@@ -63,7 +73,7 @@ export function dateParts(serial: number, date1904: boolean, precision: number):
 	let rest = total - days * unitsPerDay;
 	const subsec = rest % unitsPerSecond;
 	rest = (rest - subsec) / unitsPerSecond;
-	const { year, month, day } = calendar(days, date1904);
+	const { year, month, day } = calendar(days, date1904, mode);
 	return {
 		year,
 		month,
@@ -139,10 +149,11 @@ export function renderDate(
 	serial: number,
 	tokens: readonly Token[],
 	date1904: boolean,
+	mode?: FormatOptions['calendar'],
 ): string | undefined {
 	if (!(serial >= 0) || serial >= MAX_DATE_SERIAL + 1) return undefined;
 	const precision = datePrecision(tokens);
-	const p = dateParts(serial, date1904, precision);
+	const p = dateParts(serial, date1904, precision, mode);
 	if (p.year > 9999) return undefined;
 	const twelve = tokens.some((t) => t.t === 'ampm');
 	const hour12 = p.hours % 12 === 0 ? 12 : p.hours % 12;

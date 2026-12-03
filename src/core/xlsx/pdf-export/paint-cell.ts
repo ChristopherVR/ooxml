@@ -51,6 +51,21 @@ const GRID_LINE: EdgeView = { widthPx: 0.5, style: 'solid', color: '#d9d9d9' };
 
 export interface PdfCellView extends CellView {
 	numberOverflow?: string;
+	clipHeaderText?: boolean;
+}
+
+function textPrefix(text: string, width: number, measure: (text: string) => number): string {
+	if (width <= 0) return '';
+	if (measure(text) <= width) return text;
+	const characters = [...text];
+	let start = 0;
+	let end = characters.length;
+	while (start < end) {
+		const count = (start + end + 1) >>> 1;
+		if (measure(characters.slice(0, count).join('')) <= width) start = count;
+		else end = count - 1;
+	}
+	return characters.slice(0, start).join('');
 }
 
 export function paintCellEdge(
@@ -198,7 +213,11 @@ export function paintCellText(
 	}
 	page.fillColor(ink?.r ?? 0, ink?.g ?? 0, ink?.b ?? 0);
 	for (let line = 0; line < lines.length; line++) {
-		const text = rich ? undefined : staticPdfText(lines[line]!, style, fonts);
+		const content =
+			view.clipHeaderText && !rich && view.hAlign === 'left'
+				? textPrefix(lines[line]!, available, measure)
+				: lines[line]!;
+		const text = rich ? undefined : staticPdfText(content, style, fonts);
 		const width = text?.width ?? richWidth ?? 0;
 		const left =
 			view.hAlign === 'center' || view.hAlign === 'centerContinuous'
