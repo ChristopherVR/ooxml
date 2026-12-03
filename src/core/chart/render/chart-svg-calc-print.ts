@@ -22,8 +22,8 @@ export function calcColumnChart(model: ChartViewModel, options?: ChartSvgOptions
 /** Calc stores chart font heights in hundredths of a millimeter. */
 export function calcChartFontSize(pixels: number): number {
 	const height = Math.round(pixels / CSS_PX_PER_HUNDREDTH_MM) * CSS_PX_PER_HUNDREDTH_MM;
-	const hundredthsOfPoint = (72 / 96) * 100;
-	return Math.floor(height * hundredthsOfPoint) / hundredthsOfPoint;
+	const millipoints = (72 / 96) * 1000;
+	return Math.round(height * millipoints) / millipoints;
 }
 
 /** The Calc axis drawing model stores tick anchor coordinates in whole hundredths of a millimeter. */

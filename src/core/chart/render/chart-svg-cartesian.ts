@@ -2,7 +2,7 @@ import { chartTableMetrics } from './chart-svg-data-table';
 import { chartDateAxis } from './chart-svg-date-axis';
 import { chartLineSvg } from './chart-svg-line';
 import { chartPlotRect } from './chart-svg-plot-layout';
-import type { ChartFrameSize } from '../manual-layout';
+import { hasManualLayoutFields, type ChartFrameSize } from '../manual-layout';
 import { chartMarkerRadius, chartSeriesMarkerSvg } from './chart-svg-markers';
 import { axisTickText, axisGridlines, axisLine } from './chart-svg-axes';
 import { chartAxisRatio, chartAxisLabels } from './chart-view-axes';
@@ -71,15 +71,20 @@ export function cartesianAxes(
 	const histogram = options?.calcPrint && model.type === 'histogram';
 	const stock = options?.calcPrint && model.type === 'stock';
 	const combo = options?.calcPrint && !!model.extraGroups?.length;
+	const extended = histogram || waterfall;
+	const stockOrCombo = stock || combo;
+	const adjustPlot = stockOrCombo && !hasManualLayoutFields(model.plotLayout);
+	const plotTopAdjustment = adjustPlot ? 0.34 : 0;
+	const plotBottomAdjustment = adjustPlot ? 0.4 : 0;
 	const columnMargin =
 		size && calcColumnChart(model, options) ? size.height * CALC_CHART_MARGIN : 0;
 	const calcBottom = options?.calcPrint
 		? waterfall
 			? -10.22
 			: histogram
-				? 6.5
-				: stock || combo
-					? 8 + (combo ? 0.065 : 0)
+				? 6.65
+				: stockOrCombo
+					? 8 - plotBottomAdjustment + (combo ? 0.065 : 0)
 					: columnMargin
 						? columnMargin + 1.91
 						: 0
@@ -88,8 +93,8 @@ export function cartesianAxes(
 		? 3.36
 		: waterfall
 			? 6.5
-			: stock || combo
-				? 5 + (combo ? 0.127 : 0)
+			: stockOrCombo
+				? 5 + plotTopAdjustment + (combo ? 0.127 : 0)
 				: columnMargin
 					? columnMargin + 0.83
 					: 0;
@@ -108,7 +113,7 @@ export function cartesianAxes(
 	const leftInset =
 		calcPlot && valueLabels
 			? Math.max(0, ...labels.map((label) => chartTextWidth(label, valueAttrs, options))) +
-				(histogram ? 8.2 : waterfall ? 7.4 : columnMargin ? 2.4 : 3.0)
+				(histogram ? 8.2 : waterfall ? 7.4 : columnMargin || combo ? 2.4 : 3.0)
 			: labelW;
 	const secondW = second
 		? valueLabels
@@ -122,7 +127,7 @@ export function cartesianAxes(
 	const right = calcPlot
 		? Math.min(area.x + area.w, size.width - outerInset) -
 			secondW -
-			(histogram ? 0.5 : 0) -
+			(histogram || stock ? 0.5 : 0) -
 			(waterfall && categoryLabels
 				? Math.max(
 						0,
@@ -230,6 +235,21 @@ export function cartesianAxes(
 		);
 
 	const valueText = options?.calcPrint ? [] : out;
+	// The auto plot insets move the grid edges. Keep the value labels on the text layout's span.
+	const valueLabelY = (y: number) =>
+		adjustPlot
+			? y - plotTopAdjustment - ((y - plot.y) / plot.h) * (plotBottomAdjustment - plotTopAdjustment)
+			: y;
+	const valueLabelGap = printPlot
+		? valueSize * 0.92
+		: extended
+			? 9.2
+			: combo
+				? 3.7
+				: stock
+					? 3.75
+					: 4;
+	const categoryLabelGap = extended ? 8 : 3 - plotBottomAdjustment;
 	scale.ticks.forEach((t, i) => {
 		const p = value(t);
 		const label = labels[i] ?? '';
@@ -242,9 +262,11 @@ export function cartesianAxes(
 			if (valueLabels)
 				valueText.push(
 					text(
-						plot.x - (printPlot ? valueSize * 0.92 : histogram || waterfall ? 9.2 : 4),
-						(columnMargin || combo ? calcChartTickPosition(p) : p) +
-							valueSize * (columnMargin ? 1 / 3 : calcPlot ? 0.37 : 0.3),
+						plot.x - valueLabelGap,
+						(columnMargin || combo || extended
+							? calcChartTickPosition(valueLabelY(p))
+							: valueLabelY(p)) +
+							valueSize * (columnMargin || extended ? 1 / 3 : calcPlot ? 0.37 : 0.3),
 						label,
 						{
 							anchor: 'end',
@@ -301,7 +323,7 @@ export function cartesianAxes(
 				text(
 					p,
 					(waterfall ? zero : plot.y + plot.h) +
-						(printPlot ? categorySize * 1.58 : categorySize + (histogram || waterfall ? 8 : 3)),
+						(printPlot ? categorySize * 1.58 : categorySize + categoryLabelGap),
 					printPlot && printOptions
 						? fitChartText(c, bandSize * step, categoryAttrs, printOptions)
 						: fit(c, bandSize * step, categorySize),
@@ -344,7 +366,7 @@ export function cartesianAxes(
 				out.push(
 					text(
 						plot.x + plot.w + (combo ? 9.4 : 4),
-						frame.secondary!(t) + valueSize * (combo ? 0.37 : 0.3),
+						valueLabelY(frame.secondary!(t)) + valueSize * (combo ? 0.37 : 0.3),
 						secondLabels[i] ?? '',
 						{
 							anchor: 'start',

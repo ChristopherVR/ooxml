@@ -323,6 +323,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Calc PDF positions extended-chart and stock legend labels using their printed
       fonts, sizes extended-chart keys from the caption font, and uses the stock wick stroke
       for the closing-price key.
+- [x] **P2** Calc PDF maps histogram and waterfall axis labels to the print device grid and
+      matches automatic plot and label insets more closely for stock and combination charts.
 - [x] **P2** Calc PDF cell text uses standard Latin ligatures from supplied fonts and preserves
       the original text for selection and extraction.
 - [x] **P2** Calc PDF embeds glyph advances at Calc's whole-thousandth-of-an-em precision.
