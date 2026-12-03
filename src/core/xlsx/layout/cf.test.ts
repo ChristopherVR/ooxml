@@ -503,3 +503,47 @@ describe('conditional formats with the real calc engine', () => {
 		expect([0, 1, 2].map((r) => cf.at(r, 0) !== undefined)).toEqual([false, true, true]);
 	});
 });
+
+describe('conditional-format statistics work counts', () => {
+	const rules = (...r: Partial<ConditionalRule>[]): ConditionalRule[] =>
+		r.map((x, i) => ({ priority: i + 1, style: RED, ...x }) as ConditionalRule);
+	const work = (wb: Workbook, cells: number[]) => {
+		const log: string[] = [];
+		const cf = createConditionalFormatEvaluator(wb, 0, tinyEvaluate(wb), {
+			translate,
+			onStatistics: (w) => log.push(w),
+		});
+		for (const r of cells) cf.at(r, 0);
+		return log;
+	};
+	const scale: Partial<ConditionalRule> = {
+		type: 'colorScale',
+		thresholds: [{ type: 'min' }, { type: 'max' }],
+		colors: [{ rgb: 'FF0000' }, { rgb: '00FF00' }],
+	} as Partial<ConditionalRule>;
+
+	it('does no work until a cell in range needs it', () => {
+		const wb = column([1, 2, 3], rules(scale), 2);
+		expect(work(wb, [])).toEqual([]);
+		expect(work(wb, [50])).toEqual([]);
+	});
+
+	it('scans a range once for min and max and never sorts or tallies', () => {
+		const wb = column([1, 5, 3, 9], rules(scale));
+		expect(work(wb, [0, 1, 2, 3, 0, 1])).toEqual(['scan']);
+	});
+
+	it('sorts once for top-N and tallies once for duplicates, however many cells ask', () => {
+		const top = { type: 'top10', rank: 2 } as Partial<ConditionalRule>;
+		const dup = { type: 'duplicateValues' } as Partial<ConditionalRule>;
+		const wb = column([4, 4, 7, 9], rules(top, dup));
+		expect(work(wb, [0, 1, 2, 3, 3, 2])).toEqual(['scan', 'sort', 'counts']);
+	});
+
+	it('recomputes only on a new evaluator, which sees the edit', () => {
+		const wb = column([1, 2, 3], rules({ type: 'aboveAverage' } as Partial<ConditionalRule>));
+		expect(evaluator(wb).at(2, 0)?.style).toBe(RED);
+		putCell(wb.sheets[0]!, 2, 0, { value: 0 });
+		expect(evaluator(wb).at(2, 0)).toBeUndefined();
+	});
+});

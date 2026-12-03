@@ -25,6 +25,7 @@ import {
 	valueKey,
 	valueText,
 	type RangeStats,
+	type StatsWork,
 } from './cf-values';
 import type { ConditionalFormatEvaluator, ConditionalFormatResult } from './types';
 
@@ -39,6 +40,11 @@ export interface ConditionalFormatOptions {
 	 * `TODAY()` through the evaluator, then to the local clock.
 	 */
 	today?: () => number;
+	/**
+	 * Called each time a format's statistics do real work: `scan` (one pass over the range),
+	 * `sort` or `counts`. For work-count tests; each happens at most once per format.
+	 */
+	onStatistics?: (work: StatsWork, format: ConditionalFormat) => void;
 }
 
 const GRAPHIC_RULES = new Set(['colorScale', 'dataBar', 'iconSet']);
@@ -74,7 +80,11 @@ export function createConditionalFormatEvaluator(
 	const stats = (format: ConditionalFormat): RangeStats => {
 		let cached = statsCache.get(format);
 		if (!cached) {
-			cached = computeStats(formatValues(sheet, format));
+			const hook = options.onStatistics;
+			cached = computeStats(
+				formatValues(sheet, format),
+				hook ? (work) => hook(work, format) : undefined,
+			);
 			statsCache.set(format, cached);
 		}
 		return cached;
@@ -322,8 +332,15 @@ export function createConditionalFormatEvaluator(
 
 /** The values of every distinct stored cell inside a format's ranges. */
 function formatValues(sheet: Worksheet, format: ConditionalFormat): CellValue[] {
-	const seen = new Set<number>();
 	const values: CellValue[] = [];
+	if (format.ranges.length === 1) {
+		// One range cannot visit a cell twice, so skip the de-duplicating set.
+		forEachCellInRange(sheet, format.ranges[0]!, (cell) => {
+			values.push(cell.value);
+		});
+		return values;
+	}
+	const seen = new Set<number>();
 	for (const range of format.ranges)
 		forEachCellInRange(sheet, range, (cell, row, col) => {
 			const key = cellKey(row, col);
