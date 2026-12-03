@@ -6,6 +6,18 @@ import type { ClipboardCells } from './types';
 export const escapeHtml = (text: string): string =>
 	text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/**
+ * A font name as one CSS family: the name as it is when it is plain words, otherwise quoted with
+ * nothing in it that could end the string, so a name cannot add a declaration (a `url()` that
+ * loads when the clipboard HTML is pasted into another application).
+ */
+export function cssFamilyName(name: string): string | undefined {
+	const trimmed = name.trim();
+	if (/^[\p{L}][\p{L}\p{N} _-]{0,99}$/u.test(trimmed)) return trimmed;
+	const cleaned = trimmed.replace(/[\x00-\x1f\x7f\p{Zl}\p{Zp}"'\\<>]/gu, '');
+	return cleaned ? `"${cleaned}"` : undefined;
+}
+
 /** A colour as CSS hex; theme colours ignore tint, legacy indexed colours are skipped. */
 export function cssColor(color: Color | undefined, theme: ThemePalette): string | undefined {
 	if (!color || color.auto) return undefined;
@@ -21,7 +33,8 @@ function cssFor(style: CellStyle | undefined, theme: ThemePalette): string {
 	if (!style) return '';
 	const css: string[] = [];
 	const font = style.font;
-	if (font.name) css.push(`font-family:${font.name}`);
+	const family = font.name ? cssFamilyName(font.name) : undefined;
+	if (family) css.push(`font-family:${family}`);
 	if (font.size) css.push(`font-size:${font.size}pt`);
 	if (font.bold) css.push('font-weight:700');
 	if (font.italic) css.push('font-style:italic');
