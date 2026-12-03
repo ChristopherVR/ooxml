@@ -9,7 +9,10 @@ import type { LayoutTableFloating } from './input';
  * (the same as the margin for a single-column page). `tblpXSpec`/`tblpYSpec` win over the offsets;
  * `inline` keeps the table at its place in the flow.
  */
-export function floatingFrame(position: TableFloatingPosition): LayoutTableFloating {
+export function floatingFrame(
+	position: TableFloatingPosition,
+	outerCellMarginsPx?: LayoutTableFloating['outerCellMarginsPx'],
+): LayoutTableFloating {
 	const px = (twips: SignedTwips | undefined) => (twips === undefined ? 0 : twipsToPixels(twips));
 	const relativeFromH =
 		position.horizontalAnchor === 'page' || position.horizontalAnchor === 'margin'
@@ -23,9 +26,11 @@ export function floatingFrame(position: TableFloatingPosition): LayoutTableFloat
 				: 'margin';
 	const alignV = position.yAlign === 'inline' ? undefined : position.yAlign;
 	return {
+		...(position.allowOverlap !== undefined ? { allowOverlap: position.allowOverlap } : {}),
 		relativeFromH,
 		...(position.xAlign ? { alignH: position.xAlign } : {}),
 		offsetXPx: px(position.xTwips),
+		...(outerCellMarginsPx ? { outerCellMarginsPx } : {}),
 		relativeFromV,
 		...(alignV ? { alignV } : {}),
 		offsetYPx: position.yAlign === 'inline' ? 0 : px(position.yTwips),

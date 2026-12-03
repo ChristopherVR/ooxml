@@ -939,6 +939,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 
 ### Layout and rendering
 
+- [x] **P2** A table row with omitted trailing columns retains the valid vertical merges in its
+      other rows. In the Indonesian floating-table corpus document this restores Word's 13-page
+      count when the theme's Times New Roman is available.
+
 - [ ] **P3** Compound paragraph borders at `w:sz="3"`: Word 16 draws the thick band 0.24 pt
       wide where the measured rule (`floor(sz * 25 / 24)` units of 1/600 inch, #388) gives
       0.36 pt. Sizes 1, 2 and 4 to 48 follow the rule; the other compound styles, band order and
@@ -960,9 +964,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       options (including `growAutofit` and `autofitToFirstFixedWidthCell`) are not applied.
 - [ ] **P1** Floating tables (`w:tblpPr`) are positioned by their anchors, offsets and alignment and
       text wraps on both sides (`layout/flow-floating-table.ts`, checked against Word 16 in
-      `__fixtures__/floating-table`). They stay on the page where they occur; tables that do not
-      fit, hold footnotes or merge cells vertically fall back to the flow; narrow gaps stay empty;
-      floating tables in cells, on multi-column pages and in modes before 15 are unmeasured.
+      `__fixtures__/floating-table`). In modes before 15, cell margins overhang the horizontal
+      anchor. Pagination for tables containing footnotes and tables in cells or on multi-column
+      pages remains open. Narrow gaps stay empty.
 - [x] **P1** Text frames (`w:framePr`) other than drop caps are parsed with style inheritance and
       laid out at their anchored box positions (`hAnchor`/`vAnchor`, `x`/`y`, `xAlign`/`yAlign`,
       `w`/`h`/`hRule`), grouping consecutive matching paragraphs into one frame and registering
@@ -1058,6 +1062,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       still displace body text where it overlaps the body.
 - [x] **P2** Text skips the gap between adjacent floating tables when it is narrower than the minimum
       wrapping width.
+- [x] **P2** In single-column flow, a paragraph-anchored floating table that disallows overlap can
+      split across pages. Word's exports place the next table beside the first one's final fragment
+      when there is room, and underneath when their horizontal spans intersect.
+- [ ] **P2** A picture that wraps into a floating table's track can change the height and position
+      of its continuations, as in `floattable-footer-object.docx`.
 - [x] **P2** A negative-offset floating table follows an anchor that an earlier floating table has moved.
       Its pinned position still holds when its own wrapping moves the anchor. When it moves to the next
       page, the vertical offset can reach above the text margin, as Word's PDF shows.

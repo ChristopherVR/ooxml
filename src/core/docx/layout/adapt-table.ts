@@ -166,7 +166,7 @@ export function adaptTable(
 			return start;
 		});
 	});
-	const merges = tableGrid(table);
+	const merges = tableGrid(table, { allowTrailingGaps: true });
 	const hasVerticalMerge = table.rows.some((row) =>
 		row.some((cell) => cell.verticalMerge === 'continue'),
 	);
@@ -176,19 +176,26 @@ export function adaptTable(
 	const tableMargins = resolveTableCellMargins(table, model.tableStyles);
 	const defaultPadding = cellPaddingPx(tableMargins);
 	// With compatibilityMode 11-14, left-aligned tables hang left by the first cell's left margin (#587).
-	const firstCellLeftMarginPx =
+	const firstRow = table.rows[0];
+	const legacyCellPadding = (cell: Table['rows'][number][number] | undefined) =>
+		profile.generation === 'legacy' && cell
+			? cellPaddingPx({ ...tableMargins, ...rowOverrides[0]?.cellMargins, ...cell.margins })
+			: undefined;
+	const firstCellLeftMarginPx = legacyCellPadding(firstRow?.[0])?.left ?? 0;
+	const lastCellRightMarginPx = table.floating
+		? (legacyCellPadding(firstRow?.at(-1))?.right ?? 0)
+		: 0;
+	const outerCellMarginsPx =
+		firstCellLeftMarginPx || lastCellRightMarginPx
+			? { left: firstCellLeftMarginPx, right: lastCellRightMarginPx }
+			: undefined;
+	const inFlowMargin =
 		profile.mode !== undefined &&
-		profile.mode < 15 &&
 		!table.floating &&
-		(!table.alignment || table.alignment === 'left') &&
-		table.rows[0]?.[0]
-			? cellPaddingPx({
-					...tableMargins,
-					...rowOverrides[0]?.cellMargins,
-					...table.rows[0][0].margins,
-				}).left
+		(!table.alignment || table.alignment === 'left')
+			? firstCellLeftMarginPx
 			: 0;
-	const effectiveIndentPx = (indent ? twipsToPx(indent) : 0) - firstCellLeftMarginPx;
+	const effectiveIndentPx = (indent ? twipsToPx(indent) : 0) - inFlowMargin;
 	const styleByMask = new Map<number, TableStyleConditionalFormatting>();
 	const tableStyleFor = (rowIndex: number, start: number): TableStyleConditionalFormatting => {
 		if (!table.style || !model.tableStyles) return {};
@@ -330,7 +337,9 @@ export function adaptTable(
 					},
 				}
 			: {}),
-		...(table.floating && !_nested ? { floating: floatingFrame(table.floating) } : {}),
+		...(table.floating && !_nested
+			? { floating: floatingFrame(table.floating, outerCellMarginsPx) }
+			: {}),
 		rows,
 	};
 }

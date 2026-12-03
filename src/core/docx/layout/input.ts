@@ -402,9 +402,12 @@ export interface LayoutTableAutofit {
 	/** Grid columns. */
 	columns: number;
 	/** Preferred table width (`w:tblW`): pixels, or a fraction of the text column. */
+	allowOverlap?: boolean;
 	widthPx?: number;
 	widthFraction?: number;
 	/** Compatibility modes before 15 let the cells' outer margins overhang the text column. */
+	/** Outer cell margins overhanging the horizontal anchor in compatibility modes before 15. */
+	outerCellMarginsPx?: { left: number; right: number };
 	legacyMargins?: boolean;
 }
 

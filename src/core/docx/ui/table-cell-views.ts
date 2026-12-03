@@ -55,7 +55,7 @@ export function tableCellViews(
 		1,
 		...block.rows.map((row) => row.reduce((sum, cell) => sum + (cell.gridSpan ?? 1), 0)),
 	);
-	const layout = tableGrid(block);
+	const layout = tableGrid(block, { allowTrailingGaps: true });
 	return block.rows.map((row, rowIndex) => {
 		const views: TableCellView[] = [];
 		let gridColumn = 0;

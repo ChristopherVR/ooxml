@@ -86,6 +86,22 @@ describe('floating tables against Word 16', () => {
 		// The paragraph after the table starts where the table starts: the table takes no room.
 		expect(Math.abs(lines[0]!.y - 84.5)).toBeLessThanOrEqual(1);
 	});
+
+	it.each([
+		['margin-left', -CELL_MARGIN_PT],
+		['margin-center', 0],
+		['page-right', CELL_MARGIN_PT],
+	] as const)('overhangs the cell margins of %s in compatibility mode 14', async (name, shift) => {
+		const { model } = await loadDocx(
+			new Uint8Array(readFileSync(new URL(`${name}.docx`, fixtures))),
+		);
+		const tableX = (compatibilityMode: number) => {
+			const { pages } = layoutDocumentModel({ ...model, compatibilityMode }, courier);
+			const table = pages[0]?.columns[0]?.blocks.find((block) => block.kind === 'table');
+			return pt(table?.xPx ?? NaN);
+		};
+		expect(tableX(14) - tableX(15)).toBeCloseTo(shift, 3);
+	});
 });
 
 describe('floatingFrame', () => {

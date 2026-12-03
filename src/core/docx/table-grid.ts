@@ -30,17 +30,22 @@ export const spanOf = (cell: TableCell): number => Math.max(1, cell.gridSpan ?? 
 
 /**
  * Lays the table out on its grid, or returns undefined when it is not a consistent rectangle of
- * grid positions (a row shorter or longer than the grid, a row offset the model cannot express,
- * or a vertical merge continuation with no matching cell above it).
+ * grid positions or has a vertical merge continuation with no matching cell above it. Layout and
+ * read-only views can use rows that leave trailing columns empty (`w:gridAfter`).
  */
-export function tableGrid(table: Table): TableGrid | undefined {
+export function tableGrid(
+	table: Table,
+	{ allowTrailingGaps = false }: { allowTrailingGaps?: boolean } = {},
+): TableGrid | undefined {
 	const columns = table.grid?.length ?? sumSpans(table.rows[0]);
 	if (!columns || !table.rows.length) return undefined;
 	const rows: GridCell[][] = [];
 	const cover: (GridCell | undefined)[][] = [];
 	for (let row = 0; row < table.rows.length; row++) {
 		const cells = table.rows[row] ?? [];
-		if (!cells.length || sumSpans(cells) !== columns) return undefined;
+		const covered = sumSpans(cells);
+		if (!cells.length || covered > columns || (!allowTrailingGaps && covered < columns))
+			return undefined;
 		const placed: GridCell[] = [];
 		const line: (GridCell | undefined)[] = new Array(columns);
 		let col = 0;

@@ -98,6 +98,60 @@ describe('floating table placement', () => {
 		expect(result.approximations).toContain(FLOATING_TABLE_IN_FLOW_NOTE);
 	});
 
+	it.each([
+		{ x: 0, y: 0, rows: 40 },
+		{ x: 300, y: 100, rows: 35 },
+	])(
+		'positions the next float at ($x, $y) on the preceding float’s last page',
+		({ x, y, rows }) => {
+			const right = floatingTable(45, {
+				id: 'right',
+				floating: { ...frame, offsetXPx: 300, allowOverlap: false },
+			});
+			const left = floatingTable(45, {
+				id: 'left',
+				floating: { ...frame, offsetXPx: x, allowOverlap: false },
+			});
+			const result = layoutDocument(input([right, left, paragraph('after')]), measurer);
+			const fragments = tables(result);
+			expect(fragments.map((box) => [box.blockId, box.xPx ?? 0, box.yPx, box.rows.length])).toEqual(
+				[
+					['right', 300, 0, 40],
+					['right', 300, 0, 5],
+					['left', x, y, rows],
+					['left', x, 0, 45 - rows],
+				],
+			);
+			expect(result.pages.map((p) => p.columns[0]?.blocks.map((b) => b.blockId))).toEqual([
+				['right'],
+				['right', 'left'],
+				['left', 'after'],
+			]);
+		},
+	);
+
+	it.each([
+		{ rows: 6, page: 2 },
+		{ rows: 45, page: 3 },
+	])('places a vertically aligned float with $rows rows on page $page', ({ rows, page }) => {
+		const right = floatingTable(45, {
+			id: 'right',
+			floating: { ...frame, offsetXPx: 300, allowOverlap: false },
+		});
+		const left = floatingTable(rows, {
+			id: 'left',
+			floating: { ...frame, alignV: 'center', allowOverlap: false },
+		});
+		const result = layoutDocument(input([right, left]), measurer);
+		const leftPages = result.pages.filter((sheet) =>
+			sheet.columns.some((column) => column.blocks.some((box) => box.blockId === 'left')),
+		);
+		expect(leftPages[0]?.index).toBe(page - 1);
+		const aligned = tables(result).find((box) => box.blockId === 'left');
+		expect(aligned?.xPx).toBe(0);
+		expect(aligned?.yPx).toBeCloseTo(-8 / 15, 4);
+	});
+
 	it('reanchors a negative-offset table when its pinned position overlaps an earlier table', () => {
 		const first = floatingTable(22, { widthPx: 600 }, { widthPx: 600 });
 		const second = floatingTable(

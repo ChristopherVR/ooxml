@@ -12,6 +12,7 @@ import { MergedRowPlan } from './table-merged-rows';
 import { splitRowAtHeight, type RowLayout } from './table-layout';
 import { resolveTableAutofit } from './table-autofit';
 import { placeFloatingTable } from './flow-floating-table';
+import { placeSplitFloatingTable } from './flow-split-floating-table';
 import type { TextMeasurer } from './measure';
 import type { LayoutTable, LayoutTableRow, OversizedCantSplitRow } from './input';
 import type { LayoutTableBox, LayoutTableRowBox } from './result';
@@ -40,6 +41,17 @@ export function placeTable(
 		cursor.newPage();
 	// AutoFit columns are sized for the text column the table starts in.
 	const table = resolveTableAutofit(source, cursor.columnWidthPx, measurer, note);
+	if (
+		table.floating &&
+		placeSplitFloatingTable(
+			cursor,
+			{ ...table, floating: table.floating },
+			(trial, inFlow) =>
+				placeTable(trial, inFlow, measurer, note, undefined, oversizedCantSplitRow),
+			exclusions,
+		)
+	)
+		return;
 	if (
 		table.floating &&
 		placeFloatingTable(

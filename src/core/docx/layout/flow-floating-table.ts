@@ -7,13 +7,39 @@ import { nestedFrameProfile } from './nested-frame-profile';
 import { cellParagraphs } from './table-cell-layout';
 import type { PageCursor } from './page-cursor';
 import type { TextMeasurer } from './measure';
-import type { LayoutTable } from './input';
+import type { LayoutTable, LayoutTableFloating } from './input';
 import type { LayoutTableBox, LayoutTableRowBox } from './result';
 
 export const FLOATING_TABLE_NOTE =
 	'Floating tables are placed whole on the page where they occur and text wraps around their rectangle; narrow gaps beside them stay empty.';
 export const FLOATING_TABLE_IN_FLOW_NOTE =
 	'Floating tables that do not fit on their page, hold footnote references or merge cells vertically are laid out in the text flow.';
+
+const paragraphAlignmentTwips = { top: -4, center: -8, bottom: -12, inside: -16, outside: -20 };
+
+export function floatingTablePosition(
+	cursor: PageCursor,
+	frame: LayoutTableFloating,
+	widthPx: number,
+	heightPx: number,
+): { xPx: number; yPx: number } {
+	const { left, right } = frame.outerCellMarginsPx ?? { left: 0, right: 0 };
+	const { alignV, ...anchor } = frame;
+	// With a text anchor, Word uses small offsets from the current text position for these values.
+	const vertical =
+		alignV && frame.relativeFromV === 'paragraph'
+			? { offsetYPx: paragraphAlignmentTwips[alignV] / 15 }
+			: alignV
+				? { alignV }
+				: {};
+	const { xPx, yPx } = floatPosition(
+		{ ...anchor, ...vertical, widthPx: Math.max(0, widthPx - left - right), heightPx },
+		cursor.page,
+		cursor.column,
+		{ topPx: cursor.page.marginTopPx + cursor.y, heightPx },
+	);
+	return { xPx: xPx - left, yPx };
+}
 
 /** Floating placement keeps to tables it lays out whole: no notes and no vertical merges. */
 function floatable(table: LayoutTable): boolean {
@@ -94,22 +120,7 @@ export function placeFloatingTable(
 		heightPx += edge(table.rows[0], 'top') + edge(table.rows.at(-1), 'bottom');
 	}
 	const frame = table.floating;
-	const computePosition = () =>
-		floatPosition(
-			{
-				widthPx,
-				heightPx,
-				relativeFromH: frame.relativeFromH,
-				...(frame.alignH ? { alignH: frame.alignH } : {}),
-				offsetXPx: frame.offsetXPx,
-				relativeFromV: frame.relativeFromV,
-				...(frame.alignV ? { alignV: frame.alignV } : {}),
-				offsetYPx: frame.offsetYPx,
-			},
-			cursor.page,
-			cursor.column,
-			{ topPx: cursor.page.marginTopPx + cursor.y, heightPx },
-		);
+	const computePosition = () => floatingTablePosition(cursor, frame, widthPx, heightPx);
 	let position = computePosition();
 	// A negative-offset table stays pinned when its own wrap moves the preceding line (#593).
 	// An earlier table can also move that line. In that case an overlapping pin is stale.

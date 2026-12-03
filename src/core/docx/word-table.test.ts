@@ -15,6 +15,7 @@ import { layoutDocumentModel } from './layout/layout';
 import type { LayoutBlockBox, LayoutPageBox } from './layout/result';
 import { wordProbeMeasurer } from './word-measurer';
 import { tableBodies, tableDocx } from './word-table-docs';
+import { packProbe } from './word-spacing-docs';
 
 interface Row {
 	label: string;
@@ -88,5 +89,24 @@ describe('table row sizing against the Word probe', () => {
 			if (name in knownGaps) expect(wrong, `${name} now matches: remove its gap`).not.toEqual([]);
 			else expect(wrong).toEqual([]);
 		});
+	});
+
+	it('keeps the height of a vertical merge when a later row omits a trailing column', async () => {
+		const name = 'vmn_c0_s2_n7';
+		const body = tableBodies()[name]!.body;
+		const lastRowStart = body.lastIndexOf('<w:tr>');
+		const lastRowEnd = body.indexOf('</w:tr>', lastRowStart);
+		const cells = body.slice(lastRowStart, lastRowEnd).match(/<w:tc>.*?<\/w:tc>/g);
+		const shorter =
+			body.slice(0, lastRowStart) +
+			`<w:tr><w:trPr><w:gridAfter w:val="1"/></w:trPr>${cells![0]}` +
+			body.slice(lastRowEnd);
+		const { model } = await loadDocx(await packProbe(shorter, undefined, 15, false));
+		const found: Found = new Map();
+		for (const page of layoutDocumentModel(model, measurer).pages)
+			for (const column of page.columns) collect(column.blocks, page, 0, found);
+		const expected = probe.groups.vmerge?.[name]?.find((row) => row.label === `${name}r2c1`);
+		expect(found.get(expected!.label)?.page).toBe(expected!.page);
+		expect(Math.abs(found.get(expected!.label)!.y - expected!.y)).toBeLessThanOrEqual(1);
 	});
 });
