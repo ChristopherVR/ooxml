@@ -80,6 +80,22 @@ it('keeps relative positioning inline and unresolved pictures as placeholders', 
 
 const WORD10_NS = 'urn:schemas-microsoft-com:office:word';
 
+it('scales the authored VML wrap contour in the 21,600-unit square', () => {
+	const { documentElement: shape } = parseXml(
+		`<v:oval xmlns:v="${VML_NS}" xmlns:w10="${WORD10_NS}" style="position:absolute;width:80pt;height:40pt;mso-wrap-distance-right:3pt" wrapcoords="10800,-100 21600 10800 0 21600"><w10:wrap type="tight"/></v:oval>`,
+	);
+	if (!shape) throw new Error('Expected a VML oval');
+	expect(vmlFloat(shape)?.placement.wrapPolygon).toEqual({
+		vertices: [
+			{ x: 0.5, y: -100 / 21600 },
+			{ x: 1, y: 0.5 },
+			{ x: 0, y: 1 },
+		],
+		leftPx: 12,
+		rightPx: 4,
+	});
+});
+
 it('patches only edited VML style declarations and adds missing wrapping', () => {
 	const doc = parseXml(
 		`<pict xmlns:v="${VML_NS}"><v:shape id="picture" style="position:absolute; WIDTH : 2in;custom: keep;z-index:-12;"><v:imagedata gain="19661f"/></v:shape></pict>`,

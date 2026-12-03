@@ -10,6 +10,8 @@ import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-tr
 import { openPdf } from '../../pdf/index';
 import { exportDocxPdf } from './export-pdf';
 import { referenceFonts } from './__fixtures__/word-reference/reference';
+import { pdfLines } from './__fixtures__/word-reference/pdf-lines';
+import { twips } from '../units';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -66,6 +68,22 @@ async function issueDocument(name: string) {
 }
 
 describe('exportDocxPdf', () => {
+	it('wraps GPOS-only fonts with the kerning rules of the document compatibility mode', async () => {
+		const { model } = await docx(
+			paragraph('To To', '<w:rFonts w:ascii="Carlito"/><w:kern w:val="16"/><w:sz w:val="22"/>'),
+		);
+		// The column is 24 pt wide. The two words fit when OpenType kerning applies.
+		const narrow = {
+			...model,
+			sections: model.sections!.map((section) => ({ ...section, pageWidthTwips: twips(3360) })),
+		};
+		const fonts = referenceFonts();
+		const legacy = await exportDocxPdf({ ...narrow, compatibilityMode: 14 }, { fonts });
+		const modern = await exportDocxPdf({ ...narrow, compatibilityMode: 15 }, { fonts });
+		expect(await pdfLines(legacy.bytes)).toEqual([['To', 'To']]);
+		expect(await pdfLines(modern.bytes)).toEqual([['ToTo']]);
+	});
+
 	it('prints current PAGEREF labels and keeps locked results', async () => {
 		const field = (label: string, switches: string, lock = '') =>
 			`<w:p><w:r><w:t xml:space="preserve">${label} </w:t></w:r>

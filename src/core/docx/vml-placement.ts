@@ -45,6 +45,30 @@ export function vmlLengthPx(value: string | undefined): number {
 
 // VML uses the sign for the text layer. Shift the negative range without reversing its order.
 const Z_INDEX_RANGE = 2 ** 31;
+const WRAP_COORDINATE_EXTENT = 21600;
+const DEFAULT_WRAP_DISTANCE_PX = 12;
+
+function vmlWrapPolygon(
+	shape: XmlElement,
+	style: ReadonlyMap<string, string>,
+): PicturePlacement['wrapPolygon'] {
+	const coords = shape.getAttribute('wrapcoords') ?? shape.getAttributeNS(OFFICE_NS, 'wrapcoords');
+	if (!coords?.trim()) return undefined;
+	const parts = coords.trim().split(/[\s,]+/);
+	if (parts.length < 6 || parts.length % 2) return undefined;
+	const vertices = [];
+	for (let i = 0; i < parts.length; i += 2) {
+		const x = Number(parts[i]);
+		const y = Number(parts[i + 1]);
+		if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) return undefined;
+		vertices.push({ x: x / WRAP_COORDINATE_EXTENT, y: y / WRAP_COORDINATE_EXTENT });
+	}
+	const distance = (side: 'left' | 'right') => {
+		const value = style.get(`mso-wrap-distance-${side}`);
+		return value === undefined ? DEFAULT_WRAP_DISTANCE_PX : Math.max(0, vmlLengthPx(value));
+	};
+	return { vertices, leftPx: distance('left'), rightPx: distance('right') };
+}
 
 /** The source shape used for both loading and patching a VML picture. */
 export function vmlPictureShape(pict: XmlElement): XmlElement | undefined {
@@ -98,6 +122,10 @@ export function vmlFloat(
 			? { layoutInCell: false }
 			: {}),
 	};
+	if (placement.wrap === 'tight' || placement.wrap === 'through') {
+		const polygon = vmlWrapPolygon(shape, style);
+		if (polygon) placement.wrapPolygon = polygon;
+	}
 	return {
 		widthPx: Math.max(0, vmlLengthPx(property('width'))),
 		heightPx: Math.max(0, vmlLengthPx(property('height'))),

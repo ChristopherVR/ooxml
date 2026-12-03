@@ -10,7 +10,7 @@
 import { createFakeMeasurer, type LayoutFontSpec, type TextMeasurer } from '../layout/index';
 import type { PdfFontFile } from '../../pdf/write/pdf-embedded-font';
 import { designTextWidthEm, officeFontVerticalMetrics } from '../../text/index';
-import type { PdfSymbolGlyph } from '../../pdf/write/pdf-embedded-font';
+import type { PdfPairKerning, PdfSymbolGlyph } from '../../pdf/write/pdf-embedded-font';
 import { pairKerning, type PairKerning } from '../../text/truetype/kerning';
 import { smallCapsRuns } from '../caps-display';
 import { DocxPdfFontFiles, type DocxPdfFontMatch, type FontFace } from './font-files';
@@ -31,6 +31,8 @@ export interface FontFileMeasurerOptions {
 	estimate?: TextMeasurer;
 	/** Lets a symbol font's file measure the Unicode equivalents of its pictures (list labels). */
 	symbolGlyph?: PdfSymbolGlyph;
+	/** Reads the same kerning data that PDF painting will use. */
+	pairKerning?: PdfPairKerning;
 }
 
 /**
@@ -98,6 +100,7 @@ export function createFontFileMeasurer(
 	const files =
 		fonts instanceof DocxPdfFontFiles ? fonts : new DocxPdfFontFiles(fonts, options.substitutions);
 	const estimate = options.estimate ?? createEstimatedMeasurer();
+	const readKerning = options.pairKerning ?? pairKerning;
 	const families = new Map<string, DocxPdfFontMatch | undefined>();
 	const faceCache = new Map<string, FontFace | undefined>();
 	const verticalCache = new Map<FontFace, { height: number; ascent: number }>();
@@ -115,7 +118,7 @@ export function createFontFileMeasurer(
 		return resolved;
 	};
 	const kernOf = (face: FontFace) => {
-		if (!kerning.has(face)) kerning.set(face, pairKerning(face.font));
+		if (!kerning.has(face)) kerning.set(face, readKerning(face.font));
 		return kerning.get(face);
 	};
 	/** Width in em of `text` in `face`; characters the face lacks are estimated. */

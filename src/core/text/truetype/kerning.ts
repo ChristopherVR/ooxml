@@ -156,10 +156,13 @@ function kernTablePairs(view: DataView, kern: number): Map<number, number> {
 	return pairs;
 }
 
-/** The font's pair kerning, or `undefined` when it has neither a `GPOS` kern feature nor `kern`. */
-export function pairKerning(font: TrueTypeFont): PairKerning | undefined {
+/** The font's kerning, preferring OpenType positioning unless the caller requests the `kern` table. */
+export function pairKerning(
+	font: TrueTypeFont,
+	source: 'opentype' | 'kern' = 'opentype',
+): PairKerning | undefined {
 	const view = new DataView(font.data.buffer, font.data.byteOffset, font.data.byteLength);
-	const gpos = font.tables.get('GPOS');
+	const gpos = source === 'opentype' ? font.tables.get('GPOS') : undefined;
 	const subtables = gpos && gpos.length >= 10 ? gposSubtables(view, gpos.offset) : [];
 	if (subtables.length) {
 		const cache = new Map<number, number>();

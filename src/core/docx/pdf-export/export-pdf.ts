@@ -15,6 +15,7 @@ import {
 	type ReviewDisplayMode,
 } from '../index';
 import { symbolBullets } from '../symbol-bullets';
+import { compatibilityProfile } from '../compatibility';
 import {
 	createFakeMeasurer,
 	createPageStories,
@@ -25,7 +26,7 @@ import {
 	type OversizedCantSplitRow,
 	type TextMeasurer,
 } from '../layout/index';
-import type { PdfFontFile } from '../../pdf/write/pdf-embedded-font';
+import type { PdfFontFile, PdfPairKerning } from '../../pdf/write/pdf-embedded-font';
 import { DocxPdfFontSet } from './pdf-font-set';
 import { buildVectorPdf, PdfVectorPage, type PdfVectorOptions } from '../../pdf/write/pdf-vector';
 import { DocxPdfFontFiles } from './font-files';
@@ -288,10 +289,13 @@ export async function exportDocxPdf(
 		loadWordHyphenation(model),
 	]);
 	const symbolGlyph = extras.wordSymbolGlyph();
+	// Word 14 uses the legacy pairs even if the face also supplies OpenType positioning.
+	const kerningSource = compatibilityProfile(model).generation === 'legacy' ? 'kern' : 'opentype';
+	const readKerning: PdfPairKerning = (font) => pairKerning(font, kerningSource);
 	const fileMeasurer: FontFileMeasurer | undefined =
 		options.measurer || !files.faces.length
 			? undefined
-			: createFontFileMeasurer(files, { symbolGlyph });
+			: createFontFileMeasurer(files, { symbolGlyph, pairKerning: readKerning });
 	const measurer = options.measurer ?? fileMeasurer ?? createFakeMeasurer();
 	const report = new DocxPdfReportBuilder();
 	const glyphFallback = files.faces.length ? files.glyphFallback.bind(files) : undefined;
@@ -357,7 +361,7 @@ export async function exportDocxPdf(
 			substitute: (family) =>
 				files.match(family, model.fontFallbacks?.get(family.toLowerCase()))?.family,
 			symbolGlyph,
-			pairKerning,
+			pairKerning: readKerning,
 			symbolUnicode: (family, code) =>
 				symbolBullets(family)
 					?.get(code - 0xf000)
