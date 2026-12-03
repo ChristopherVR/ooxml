@@ -192,6 +192,8 @@ export interface LayoutCellGeometry {
 	contentHeightPx: number;
 	/** Nested frame side borders are already included in source-coordinate content insets. */
 	borderInsetsReserved?: boolean;
+	/** The cell's top padding before adding the border width. */
+	borderTopMarginPx?: number;
 	alignmentHeightPx?: number;
 	/** Rows covered by a vertical merge that starts in this cell; its alignment spans them all. */
 	mergeRows?: number;

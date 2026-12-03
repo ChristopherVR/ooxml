@@ -127,6 +127,43 @@ const omittedKinds = (report: { omitted: { kind: string }[] }) => report.omitted
 afterEach(() => vi.unstubAllGlobals());
 
 describe('exportDocxPdf graphics', () => {
+	it('paints solid table corner and rail bounds on the Word device grid', async () => {
+		const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
+			.map((side) => `<w:${side} w:val="single" w:sz="4"/>`)
+			.join('');
+		const cell = (text: string, side: 'top' | 'bottom', margin: number) =>
+			`<w:tc><w:tcPr><w:tcW w:w="2400" w:type="dxa"/><w:tcMar><w:${side} w:w="${margin}" w:type="dxa"/></w:tcMar></w:tcPr>${para(text)}</w:tc>`;
+		const row = (left: string, right: string) =>
+			`<w:tr><w:trPr><w:trHeight w:val="800" w:hRule="exact"/></w:trPr>${cell(left, 'top', 60)}${cell(right, 'bottom', 80)}</w:tr>`;
+		const { model } = await docx(
+			`<w:tbl><w:tblPr><w:tblW w:w="4800" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${borders}</w:tblBorders></w:tblPr>
+			<w:tblGrid><w:gridCol w:w="2400"/><w:gridCol w:w="2400"/></w:tblGrid>
+			${row('Alpha', 'Beta')}${row('Gamma', 'Delta')}</w:tbl>`,
+		);
+		model.compatibilityMode = 15;
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		// Word 16 exports the top rail between the adjoining upright borders.
+		expect(page.rules).toContainEqual(
+			expect.objectContaining({
+				filled: true,
+				x0: expect.closeTo(72.504, 3),
+				x1: expect.closeTo(192.044, 3),
+				y0: expect.closeTo(72, 3),
+				y1: expect.closeTo(72.48, 3),
+			}),
+		);
+		expect(page.rules).toContainEqual(
+			expect.objectContaining({
+				filled: true,
+				x0: expect.closeTo(72.024, 3),
+				x1: expect.closeTo(72.504, 3),
+				y0: expect.closeTo(72, 3),
+				y1: expect.closeTo(72.48, 3),
+			}),
+		);
+	});
+
 	it('keeps a large opaque PNG stream compressed in PDF and ignores unused PNG metadata', async () => {
 		const picture = `<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="width:160pt;height:160pt"><v:imagedata r:id="rId5"/></v:shape></w:pict></w:r></w:p>`;
 		const png = Buffer.concat([rgbPng(160, 160, true), Buffer.of(10)]);

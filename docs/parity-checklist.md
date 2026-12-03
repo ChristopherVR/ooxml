@@ -588,6 +588,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       grid. Native inset probes match, and `fdo66929` matches at every pixel.
 - [x] **P2** Convert a first line at a half-row top margin through the physical printer grid.
       The first baseline on each of the four `tdf119908_smart_hyphenation` pages matches Word.
+- [x] **P2** Paint solid body-table borders and corner joins on the PDF page grid. The border
+      raster in `tdf133647` matches Word, and 13 fixtures have fewer differing pixels.
 - [x] **P2** Round glyph advance widths through Word's fractional PDF width grid. The native
       `/Widths` in `tdf69648` verify the changed Calibri advances.
 - [x] **P2** Place right-aligned bidirectional text in the native Word PDF column in `tdf69648`.

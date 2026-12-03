@@ -159,7 +159,7 @@ export function layoutRow(
 		geometry.push({
 			xPx: (cell.xPx ?? x) + frameX,
 			widthPx: paintWidth,
-			...(frameBorders ? { borderInsetsReserved: true } : {}),
+			...(frameBorders ? { borderInsetsReserved: true, borderTopMarginPx: margins.top } : {}),
 			paddingLeftPx: padding.left,
 			paddingRightPx: padding.right + externalRight,
 			contentHeightPx: alignContentHeightPx,

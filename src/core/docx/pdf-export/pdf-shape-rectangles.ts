@@ -9,7 +9,7 @@ import { parseColor, parseTransform, type Rgba } from '../../pdf/write/pdf-svg-s
 import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import { signedTwipsFromPixels, twipsToPixels } from '../../units/index';
 import { wordShapeExtentPx } from '../drawing-units';
-import { wordPdfCoordinatePt } from './pdf-units';
+import { inWordPdfPagePoints, wordPdfCoordinatePt } from './pdf-units';
 
 export interface ShapeRectangle {
 	x: number;
@@ -106,34 +106,30 @@ export function paintShapeRectangles(
 ): void {
 	const leftPx = twipsToPixels(signedTwipsFromPixels(x));
 	const topPx = twipsToPixels(signedTwipsFromPixels(y));
-	page.save();
-	// Undo the scale before subtracting the original point offset. Doing both in one
-	// matrix loses coordinate precision when a reader uses single-precision math.
-	page.op('1.333333333333333 0 0 -1.333333333333333 0 0 cm');
-	page.concat([1, 0, 0, 1, 0, -pageHeightPx * PT_PER_PX]);
-	for (const rect of rectangles) {
-		const { fill, stroke } = rect;
-		const bounds: PdfPathRect = {
-			rect: [
-				wordPdfCoordinatePt(PT_PER_PX * (leftPx + rect.x)),
-				wordPdfCoordinatePt(page.height - PT_PER_PX * (topPx + rect.y + rect.height)),
-				wordPdfCoordinatePt(PT_PER_PX * rect.width),
-				wordPdfCoordinatePt(PT_PER_PX * rect.height),
-			],
-		};
-		page.save();
-		paintPdfPath(
-			page,
-			bounds,
-			{
-				alpha: 1,
-				evenOdd: true,
-				...(fill && { fill }),
-				...(stroke && { stroke: { ...stroke, width: PT_PER_PX * stroke.width } }),
-			},
-			paint,
-		);
-		page.restore();
-	}
-	page.restore();
+	inWordPdfPagePoints(page, pageHeightPx, () => {
+		for (const rect of rectangles) {
+			const { fill, stroke } = rect;
+			const bounds: PdfPathRect = {
+				rect: [
+					wordPdfCoordinatePt(PT_PER_PX * (leftPx + rect.x)),
+					wordPdfCoordinatePt(page.height - PT_PER_PX * (topPx + rect.y + rect.height)),
+					wordPdfCoordinatePt(PT_PER_PX * rect.width),
+					wordPdfCoordinatePt(PT_PER_PX * rect.height),
+				],
+			};
+			page.save();
+			paintPdfPath(
+				page,
+				bounds,
+				{
+					alpha: 1,
+					evenOdd: true,
+					...(fill && { fill }),
+					...(stroke && { stroke: { ...stroke, width: PT_PER_PX * stroke.width } }),
+				},
+				paint,
+			);
+			page.restore();
+		}
+	});
 }

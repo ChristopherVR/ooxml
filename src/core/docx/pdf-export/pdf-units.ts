@@ -2,6 +2,21 @@
  * Word's PDF grid: Word 16's "Save as PDF" writes font sizes, the page box and baselines in whole
  * 1/600 inch (0.12 pt) units, measured from its own PDFs (issue #382). DOM-free.
  */
+import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
+
+/** Paint in absolute PDF points without losing the page offset to matrix rounding. */
+export function inWordPdfPagePoints(
+	page: PdfVectorPage,
+	pageHeightPx: number,
+	paint: () => void,
+): void {
+	page.save();
+	// Combining these transforms loses coordinate precision in single-precision PDF readers.
+	page.op('1.333333333333333 0 0 -1.333333333333333 0 0 cm');
+	page.concat([1, 0, 0, 1, 0, -pageHeightPx * 0.75]);
+	paint();
+	page.restore();
+}
 
 /** `pt` rounded to the nearest 1/600 inch, ties up: 11 pt is drawn at 11.04, 10.5 at 10.56. */
 export function wordPdfPt(pt: number): number {

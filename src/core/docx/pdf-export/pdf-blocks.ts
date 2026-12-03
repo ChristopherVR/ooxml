@@ -20,6 +20,7 @@ import {
 import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { DocxPdfHooks } from './pdf-hooks';
 import type { DocxPdfPictures } from './pdf-pictures';
+import { paintPageCellBorders } from './pdf-page-cell-border';
 import { cssRgba, fillWith, type DocxPdfText } from './pdf-text';
 import { wordPdfBorderPx } from './pdf-units';
 import {
@@ -485,33 +486,47 @@ function paintTable(
 			const width = geometry.widthPx;
 			const height = row.heightPx;
 			const borders = geometry.borders;
-			const resolve = (b: LayoutBorder | undefined) =>
-				b ? (b.compound ? b : deviceBorder(b)) : undefined;
-			const top = resolve(borders?.top);
-			const bottom = resolve(borders?.bottom);
-			const left = resolve(borders?.left);
-			const right = resolve(borders?.right);
 			const lastCell = cellIndex === row.cells.length - 1;
-			drawTableBorder(page, top, x, rowY, width, true);
-			drawTableVerticalBorder(
-				painter,
-				left,
-				x + (borderWidth(borders?.left) - borderWidth(left)) / 2,
-				rowY,
-				height,
-				borderGridHeight,
-			);
-			if (lastCell)
+			const pageHeight = painter.pageHeightPx;
+			const pageBorders =
+				pageHeight &&
+				withText &&
+				!painter.text.origin &&
+				!box.floating &&
+				paintPageCellBorders(page, pageHeight, originX, tableX, rowY, height, geometry, {
+					firstCell: cellIndex === 0,
+					lastCell,
+					firstRow: rowIndex === 0,
+					lastRow,
+				});
+			if (!pageBorders) {
+				const resolve = (b: LayoutBorder | undefined) =>
+					b ? (b.compound ? b : deviceBorder(b)) : undefined;
+				const top = resolve(borders?.top);
+				const bottom = resolve(borders?.bottom);
+				const left = resolve(borders?.left);
+				const right = resolve(borders?.right);
+				drawTableBorder(page, top, x, rowY, width, true);
 				drawTableVerticalBorder(
 					painter,
-					right,
-					x + width - (borderWidth(borders?.right) + borderWidth(right)) / 2,
+					left,
+					x + (borderWidth(borders?.left) - borderWidth(left)) / 2,
 					rowY,
 					height,
 					borderGridHeight,
 				);
-			if (lastRow)
-				drawTableBorder(page, bottom, x, rowY + height - borderWidth(bottom), width, true);
+				if (lastCell)
+					drawTableVerticalBorder(
+						painter,
+						right,
+						x + width - (borderWidth(borders?.right) + borderWidth(right)) / 2,
+						rowY,
+						height,
+						borderGridHeight,
+					);
+				if (lastRow)
+					drawTableBorder(page, bottom, x, rowY + height - borderWidth(bottom), width, true);
+			}
 			const offset = cellVerticalOffset(geometry, row.heightPx);
 			const reserved = geometry.borderInsetsReserved;
 			const contentX = x + (reserved ? 0 : borderWidth(borders?.left)) + geometry.paddingLeftPx;
