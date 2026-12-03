@@ -127,7 +127,10 @@ export function wordTextRunStartColumn(
 			return lineStart + indentColumns(offsetPx - first.xPx);
 		}
 	}
-	if (line.textIndentPx !== undefined)
+	const afterTab = line.fragments.some(
+		(fragment) => fragment.tab && fragment.xPx + fragment.widthPx <= offsetPx + 1e-6,
+	);
+	if (line.textIndentPx !== undefined || afterTab)
 		return physicalColumn(paragraphXPx) + indentColumns(offsetPx);
 	return physicalColumn(paragraphXPx + offsetPx);
 }

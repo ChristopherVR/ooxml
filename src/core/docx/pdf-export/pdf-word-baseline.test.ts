@@ -5,7 +5,28 @@ import {
 	wordPdfLineXPx,
 	wordPdfPageBaselinePx,
 	wordPdfPageColumnPx,
+	wordPdfTextRunColumnPx,
+	wordTextRunStartColumn,
 } from './pdf-word-baseline';
+import type { LayoutLine } from '../layout/result';
+
+it('measures a text run after a tab from its paragraph column', () => {
+	// In tdf133605, Word places Heading level 2 at 107.42 pt after the numbering tab.
+	const tabEndPx = 709 / 15;
+	const line: LayoutLine = {
+		yPx: 0,
+		heightPx: 16,
+		sourceStart: 0,
+		sourceEnd: 20,
+		fragments: [
+			{ text: '1.', xPx: 0, widthPx: 11.35, runIndex: 0 },
+			{ text: '', xPx: 11.35, widthPx: tabEndPx - 11.35, runIndex: 0, tab: true },
+			{ text: 'Heading level 2', xPx: tabEndPx, widthPx: 94, runIndex: 1 },
+		],
+	};
+	const column = wordTextRunStartColumn(line, 96, tabEndPx);
+	expect(wordPdfTextRunColumnPx(column, 816) * 0.75).toBeCloseTo(107.42, 2);
+});
 
 it.each([
 	[4562, 228.05],

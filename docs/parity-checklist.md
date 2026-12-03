@@ -563,6 +563,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       probes verify the matrix origins. `tdf131963` still has smaller glyph and paint differences.
 - [x] **P2** Place page-anchored frame text on Word's horizontal printer grid. All 48 probe
       origins match, and `tdf135035` has fewer differing pixels.
+- [x] **P2** Place text matrices after list-number tabs relative to the paragraph column.
+      The heading origins in `tdf133605` match Word.
 - [ ] **P2** Match framed paragraph border geometry and heights in `tdf135035`.
 - [x] **P2** Clear inherited paragraph shading with a direct automatic fill, as Word does
       in `tdf121111_fillStyleNone`.
