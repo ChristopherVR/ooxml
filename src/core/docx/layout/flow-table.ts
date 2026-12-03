@@ -9,7 +9,7 @@ import { TableFootnotes } from './table-footnotes';
 import type { ReferenceFootnotes } from './reference-footnotes';
 import type { PageCursor } from './page-cursor';
 import { MergedRowPlan } from './table-merged-rows';
-import { splitRowAtHeight, type RowLayout } from './table-layout';
+import { borderedCellLeftInset, splitRowAtHeight, type RowLayout } from './table-layout';
 import { resolveTableAutofit } from './table-autofit';
 import { placeFloatingTable } from './flow-floating-table';
 import { placeSplitFloatingTable } from './flow-split-floating-table';
@@ -76,6 +76,15 @@ export function placeTable(
 	);
 	let keepWarning = false;
 
+	const profile = nestedFrameProfile(table, table.widthPx ?? cursor.columnWidthPx, true);
+	const activeBorders =
+		profile !== undefined && (profile.leftPx > 0 || profile.rightPx > 0 || profile.bottomPx > 0);
+	const firstCellMargin = table.rows[0]?.cells[0]?.padding?.left ?? 0;
+	const legacyBorderOffset =
+		table.alignFirstCellText && activeBorders
+			? borderedCellLeftInset(firstCellMargin, profile!.leftPx) - firstCellMargin
+			: 0;
+
 	// Table indent, or alignment of the grid within the column.
 	let sideOffsetXPx: number | undefined;
 	const xPosition = () => {
@@ -88,12 +97,9 @@ export function placeTable(
 			? (cursor.columnWidthPx - width) / 2
 			: table.alignment === 'right'
 				? cursor.columnWidthPx - width
-				: (table.indentPx ?? 0);
+				: (table.indentPx ?? 0) - legacyBorderOffset;
 	};
 
-	const profile = nestedFrameProfile(table, table.widthPx ?? cursor.columnWidthPx, true);
-	const activeBorders =
-		profile !== undefined && (profile.leftPx > 0 || profile.rightPx > 0 || profile.bottomPx > 0);
 	if (!profile && table.rows.some((row) => row.cells.some((cell) => cell.borders)))
 		note(
 			'Ordinary table border occupancy remains approximate for missing edges, non-solid or conflicting shared borders and changing row grids.',

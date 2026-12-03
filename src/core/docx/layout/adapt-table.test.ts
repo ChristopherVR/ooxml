@@ -48,6 +48,25 @@ const table: Table = {
 };
 
 describe('tables in Print Layout', () => {
+	it.each([0, 3, 30, 108])(
+		'aligns legacy bordered cell text with the indent at %i twips of padding',
+		(padding) => {
+			const table: Table = {
+				type: 'table',
+				id: 'bordered',
+				grid: [twips(2400)],
+				indentTwips: twips(60),
+				cellMargins: { left: twips(padding) },
+				borders: { top: single, bottom: single, left: single, right: single },
+				rows: [[cell('Alpha')]],
+			};
+			const { pages } = layoutDocument(adaptDocumentModel(model(table)), measurer);
+			const box = at(at(at(pages, 0).columns, 0).blocks, 0) as LayoutTableBox;
+			const geometry = at(at(box.rows, 0).geometry ?? [], 0);
+			expect((box.xPx ?? 0) + geometry.xPx + geometry.paddingLeftPx).toBeCloseTo(4, 5);
+		},
+	);
+
 	it('drops contextual spacing at a cell end with the default paragraph style', () => {
 		const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 		const styles = `<w:styles xmlns:w="${ns}">

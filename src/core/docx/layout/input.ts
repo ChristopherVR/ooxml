@@ -401,6 +401,8 @@ export interface LayoutTable {
 	widthPx?: number;
 	/** `w:tblInd`: offset from the column's left edge. */
 	indentPx?: number;
+	/** Legacy left-justified tables align the first cell's text with the authored indent. */
+	alignFirstCellText?: true;
 	/** `w:jc` on the table. */
 	alignment?: 'left' | 'center' | 'right';
 	/**

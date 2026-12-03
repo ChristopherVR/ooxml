@@ -31,6 +31,10 @@ export interface RowLayout {
 	rotatedCells?: ReadonlyMap<number, RotatedTableCell>;
 }
 
+export function borderedCellLeftInset(margin: number, border: number): number {
+	return border / 2 + Math.max(margin, border / 2);
+}
+
 /**
  * Lays out paragraphs stacked top to bottom (a table cell's or a footnote's content). In a cell
  * (`cell` given), floating objects anchored in the paragraphs are laid out in it.
@@ -142,7 +146,7 @@ export function layoutRow(
 			? {
 					top: margins.top + (cell.borders?.top?.widthPx ?? 0),
 					bottom: margins.bottom,
-					left: leftBorder / 2 + Math.max(margins.left, leftBorder / 2),
+					left: borderedCellLeftInset(margins.left, leftBorder),
 					right: Math.max(margins.right, rightBorder / 2) - rightBorder / 2,
 				}
 			: margins;
