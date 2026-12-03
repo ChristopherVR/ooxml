@@ -5,11 +5,9 @@ import { primaryFamily } from '../../pdf/write/pdf-drawing-font';
 import {
 	collectSvgImages,
 	drawSvgLayers,
-	optimizePdfPicture,
 	parseSvgMarkup,
 	pdfCssTextWidth,
 	pdfDataPictureResource,
-	pdfPictureResource,
 	staticPdfText,
 	type PdfFontSet,
 	type PdfImageResource,
@@ -38,6 +36,7 @@ import {
 import { isFormControl } from '../read/form-control';
 import { calcFormControlSvg } from '../layout/form-control-view';
 import { smartArtSvg } from './paint-smart-art';
+import { prepareWorksheetPicture } from './paint-picture';
 
 export interface WorksheetDrawing {
 	/** Placement of the drawn graphic before its own transform. */
@@ -95,9 +94,10 @@ export function hiddenDrawingBounds(sheet: Worksheet, metrics: GridMetrics): Pix
 	for (const drawing of sheet.drawings) {
 		if (!drawingIsHidden(drawing)) continue;
 		const shape = drawing.kind === 'unsupported' ? drawing.shape : undefined;
-		const box = anchorToPixelBox(sheet, drawing.anchor, metrics);
+		const rotation = drawing.kind === 'image' ? drawing.rotation : shape?.rotation;
+		const box = shapePlacement(anchorToPixelBox(sheet, drawing.anchor, metrics), shape?.rotation);
 		if (Number.isFinite(box.x + box.y + box.w + box.h) && box.w > 0 && box.h > 0)
-			bounds.push(rotatedBounds(shapePlacement(box, shape?.rotation), shape?.rotation));
+			bounds.push(rotatedBounds(box, rotation));
 	}
 	return bounds;
 }
@@ -133,46 +133,20 @@ export async function prepareDrawings(
 			calcPrint && drawing.kind === 'formControl' && drawing.legacyAnchor
 				? calcControlAnchor(drawing.legacyAnchor, metrics, calcDisplayScale)
 				: drawing.anchor;
+		const rotation = drawing.kind === 'image' ? drawing.rotation : shape?.rotation;
 		const box = shapePlacement(anchorToPixelBox(sheet, anchor, metrics), shape?.rotation);
 		if (!(box.w > 0 && box.h > 0) || !Number.isFinite(box.x + box.y + box.w + box.h)) continue;
 		if (drawing.kind === 'image') {
-			const bytes = workbook.source?.parts.get(drawing.partName);
-			let image = bytes && pdfPictureResource(bytes);
-			if (!image) {
-				omit('picture', 'A worksheet picture could not be decoded.');
-				continue;
-			}
-			if (optimize.optimizeFor === 'minimumSize') {
-				const optimized = await optimizePdfPicture(image, box.w, box.h, optimize);
-				image = optimized.resource;
-				if (optimized.downsampled) onDownsampled?.();
-			}
-			results.push({
+			const paint = await prepareWorksheetPicture(
+				drawing,
+				workbook.source?.parts,
 				box,
-				bounds: box,
-				paint(page, x, y, warn) {
-					const crop = drawing.crop;
-					const left = crop?.cropLeft ?? 0;
-					const top = crop?.cropTop ?? 0;
-					const width = box.w / Math.max(0.01, 1 - left - (crop?.cropRight ?? 0));
-					const height = box.h / Math.max(0.01, 1 - top - (crop?.cropBottom ?? 0));
-					if (
-						drawing.effects?.length ||
-						drawing.shadow ||
-						drawing.line ||
-						drawing.rotation ||
-						drawing.flipH ||
-						drawing.flipV
-					)
-						warn('Some worksheet picture effects or transforms were left out.');
-					page.save();
-					page.rect(x, y, box.w, box.h);
-					page.op('W n');
-					page.concat([width, 0, 0, -height, x - left * width, y - top * height + height]);
-					page.drawImage(image);
-					page.restore();
-				},
-			});
+				fonts,
+				optimize,
+				onDownsampled,
+			);
+			if (paint) results.push({ box, bounds: rotatedBounds(box, rotation), paint });
+			else omit('picture', 'A worksheet picture could not be decoded.');
 			continue;
 		}
 		const chart =

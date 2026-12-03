@@ -344,6 +344,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Calc PDF cell text uses standard Latin ligatures from supplied fonts and preserves
       the original text for selection and extraction.
 - [x] **P2** Calc PDF embeds glyph advances at Calc's whole-thousandth-of-an-em precision.
+- [x] **P2** Worksheet PDF export applies picture rotation and mirroring, and uses attached SVG
+      artwork when it can paint it as vectors. The hidden-graphic fixture matches Calc.
 - [x] **P2** Calc PDF writes worksheet text positions at the printer's thousandth-point precision.
 - [x] **P2** Calc PDF snaps centered cell text to its printer grid and accounts for the inclusive
       clipping edge before an occupied cell. All pages of the dynamic-array workbook match.

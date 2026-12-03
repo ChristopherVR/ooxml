@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { expect, it } from 'vitest';
+import { encodePng } from '../../drawingml/raster-encode';
 import { openPdf } from '../../pdf';
 import { PdfDocument } from '../../pdf/document';
 import { PdfStream } from '../../pdf/objects';
@@ -308,6 +309,45 @@ it('uses a drawing as a printable range and keeps a column chart selectable', as
 	expect(report.omitted).toEqual([]);
 	expect(page.spans.map((span) => span.text).join(' ')).toContain('Quarterly sales');
 	expect(page.images).toEqual([]);
+});
+
+it('paints rotated worksheet SVG pictures and keeps their raster fallback available', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	const png = encodePng(1, 1, Uint8Array.of(0, 255, 0));
+	const anchor = {
+		from: { row: 0, col: 0, rowOffset: 0, colOffset: 0 },
+		ext: { cx: 762000, cy: 762000 },
+	};
+	const svg = (body: string) =>
+		new TextEncoder().encode(
+			`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">${body}</svg>`,
+		);
+	edit.addImage(
+		0,
+		png,
+		'image/png',
+		anchor,
+		'Vector',
+		svg('<path d="M 0 0 L 20 0 L 0 20 Z" fill="#ff0000"/>'),
+	);
+	edit.rotateDrawing(0, 0, 180);
+	edit.addImage(
+		0,
+		png,
+		'image/png',
+		{ ...anchor, from: { ...anchor.from, col: 3 } },
+		'Fallback',
+		svg('<foreignObject width="80" height="80"/>'),
+	);
+	const reopened = await loadXlsx(await saveXlsx(workbook));
+	const { bytes, report } = await exportXlsxPdf(reopened, { printProfile: 'calc' });
+	const page = await (await openPdf(bytes)).page(0);
+	const triangle = page.paths?.find(({ fill }) => fill === '#ff0000');
+	expect(triangle?.x0).toBeCloseTo(95.4, 1);
+	expect(triangle?.y0).toBeCloseTo(99, 1);
+	expect(page.images).toHaveLength(1);
+	expect(report.omitted).toEqual([]);
 });
 
 it('prints a worksheet with only form controls and respects Print Object', async () => {
