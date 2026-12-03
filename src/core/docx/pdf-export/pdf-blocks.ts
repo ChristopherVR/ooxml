@@ -278,7 +278,15 @@ export function paintParagraph(
 				writableTab = Boolean(word?.text.trim() && text.canWriteText(word));
 				listTabBeforeSpaces = writableTab;
 			}
-			if (!fragment.text && !fragment.leader && !writableTab && !fragment.background) return;
+			const authoredTab = fragment.authoredTab && fragment.widthPx > 0;
+			if (
+				!fragment.text &&
+				!fragment.leader &&
+				!writableTab &&
+				!authoredTab &&
+				!fragment.background
+			)
+				return;
 			// A space fragment after a word is written with the word as its trailing space, stretched to
 			// the space's laid-out width (justified lines widen it); its own fragment then draws only
 			// its highlight and lines.
@@ -304,6 +312,7 @@ export function paintParagraph(
 				page,
 				{
 					...ink,
+					...(authoredTab ? { text: ' ' } : {}),
 					...(writableTab ? { listTab: true } : {}),
 					...(background && background !== laid.background ? { background } : {}),
 					...(underline && !laid.underline ? { underline } : {}),
@@ -312,7 +321,7 @@ export function paintParagraph(
 				line,
 				lineTop,
 				gap,
-				extraSpace ? 'space' : undefined,
+				extraSpace || authoredTab ? 'space' : undefined,
 				columnRows,
 			);
 		});

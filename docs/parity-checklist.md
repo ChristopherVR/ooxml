@@ -1410,6 +1410,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** PDF exports retain spaces in the gaps beside tab leader characters. Word 16 writes
       those spaces as text, so copying a table of contents preserves the separation between
       its entry, leader and page number.
+- [x] **P2** PDF exports write a selectable space for an ordinary tab without a leader. Word 16
+      exports verify adjacent default, center and right stops, including tabs in page footers.
 - [x] **P2** PDF exports keep consecutive authored spaces in uninterrupted left-to-right text,
       including across run boundaries at the same font, size and baseline.
 - [x] **P2** PDF exports retain a single authored leading space and include it when placing the

@@ -187,9 +187,18 @@ export class DocxPdfText {
 			this.pageHeightPx > 0 && (!this.origin || origin) && !fragment.contentControlTag
 				? this.pageHeightPx - wordPdfTextOriginPx(this.pageHeightPx - gridBaseline) - oy
 				: gridBaseline - oy;
-		x += ox;
-		x =
-			(this.leaders?.wordPdfLineXPx(line, fragment, x, (page.width * 4) / 3, columnRows) ?? x) - ox;
+		const pageWidthPx = (page.width * 4) / 3;
+		if (fragment.authoredTab) {
+			// The selectable tab space has its own origin on the device grid.
+			if (!this.origin || origin)
+				x =
+					wordPdfTextOriginPx(this.leaders?.wordPdfPageColumnPx(x + ox, pageWidthPx) ?? x + ox) -
+					ox;
+		} else {
+			x =
+				(this.leaders?.wordPdfLineXPx(line, fragment, x + ox, pageWidthPx, columnRows) ?? x + ox) -
+				ox;
+		}
 		if (mark === 'end') {
 			// A structural space is separate from its neighboring text and draws no ink.
 			const size = wordPdfPx(font.sizePx);
@@ -297,7 +306,9 @@ export class DocxPdfText {
 			} else if (mark === 'space') {
 				// Each space starts at its laid-out position, while its PDF glyph keeps its own width.
 				const widthPx = this.measurer.widthOf(' ', font);
+				if (fragment.authoredTab) page.beginTextLine();
 				this.#text(page, text, font, x, baseline, { ...fragment, widthPx }, 0);
+				if (fragment.authoredTab) page.beginTextLine();
 			} else this.#text(page, text, font, x, baseline, fragment, fragment.leader ? 0 : gapPx);
 		}
 		const thickness = Math.max(0.75, font.sizePx * 0.06);
@@ -556,7 +567,7 @@ export class DocxPdfText {
 				options.character = wordPlacement.characterSpacingPx;
 				options.scale = 100;
 				options.adjustments = wordPlacement.adjustments;
-			} else {
+			} else if (!fragment.authoredTab) {
 				x =
 					this.leaders?.applyWordPlacement(
 						this.#line,

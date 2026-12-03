@@ -21,6 +21,30 @@ function content(bytes: Uint8Array): string {
 	return streams.join('\n');
 }
 
+it.each(['default', 'center', 'right'] as const)(
+	'writes one selectable space at each plain tab using %s stops',
+	async (stop) => {
+		const tabs =
+			stop === 'default'
+				? ''
+				: `<w:tabs><w:tab w:val="${stop}" w:pos="2400"/><w:tab w:val="right" w:pos="6500"/></w:tabs>`;
+		const { model } = await loadDocx(
+			await packProbe(
+				`<w:p><w:pPr>${tabs}</w:pPr><w:r><w:tab/><w:tab/><w:t>End</w:t></w:r></w:p>`,
+				undefined,
+				15,
+				false,
+			),
+		);
+		const { bytes } = await exportDocxPdf(model, { fonts: referenceFonts() });
+		const { spans } = await (await openPdf(bytes)).page(0);
+		// Word writes the first tab at the margin, then the next at the first tab's stop.
+		expect(spans.slice(0, 3).map(({ text }) => text)).toEqual([' ', ' ', 'End']);
+		expect(spans[0]?.x).toBeCloseTo(72.024, 4);
+		expect(spans[1]?.x).toBeCloseTo(stop === 'default' ? 108.02 : 192.05, 4);
+	},
+);
+
 it.each(['underscore', 'heavy'])('exports %s tab leaders as underscore text', async (leader) => {
 	const { model } = await loadDocx(
 		await packProbe(
