@@ -540,9 +540,11 @@ function measureParagraph(
 		const beforeWord = placed.length - carry;
 		if (index >= wordIndex + pieces.length) return undefined;
 		const word = pieces.length === 1 ? wordToken.text : pieces.map((piece) => piece.text).join('');
-		const hyphenation = suppressHyphenOnLines?.has(lines.length)
-			? undefined
-			: paragraph.hyphenation;
+		const hyphenation =
+			suppressHyphenOnLines?.has(lines.length) ||
+			pieces.some((piece) => paragraph.runs[piece.runIndex]?.suppressAutoHyphens)
+				? undefined
+				: paragraph.hyphenation;
 		if (!hyphenation && !word.includes(SOFT_HYPHEN)) return undefined;
 		let prefixWidth = lineWidthPx;
 		for (let i = beforeWord; i < placed.length; i++) {

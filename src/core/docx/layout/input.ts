@@ -17,6 +17,8 @@ export interface LayoutRun {
 	hidden?: boolean;
 	/** Source length when displayed text is absent or generated; otherwise defaults to text.length. */
 	sourceLength?: number;
+	/** The layout engine has no automatic hyphenation rules for this run's proofing language. */
+	suppressAutoHyphens?: true;
 	bold?: boolean;
 	italic?: boolean;
 	fontFamily?: string;

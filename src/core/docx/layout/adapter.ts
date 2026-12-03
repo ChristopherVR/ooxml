@@ -612,6 +612,9 @@ export function adaptDocumentModel(
 							? smallCapsText(text, formatting.language)
 							: text,
 		};
+		if (model.autoHyphenation && formatting.language && !/^en(?:-|$)/i.test(formatting.language)) {
+			adapted.suppressAutoHyphens = true;
+		}
 		if (name === 'MERGEFIELD' || name === 'ADDRESSBLOCK' || name === 'GREETINGLINE')
 			adapted.mergeField = true;
 		if (run.noteReference?.kind === 'footnote') adapted.footnoteReferenceId = run.noteReference.id;

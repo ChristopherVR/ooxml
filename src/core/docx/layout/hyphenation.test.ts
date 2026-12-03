@@ -360,6 +360,26 @@ describe('DOCX settings & suppressAutoHyphens end-to-end layout', () => {
 			expect(lineText(at(firstPageBlock.lines, 0).fragments)).toBe('cooperate');
 		}
 	});
+
+	it('uses English automatic hyphenation only for English or unspecified proofing language', async () => {
+		const settings = '<w:autoHyphenation/><w:hyphenationZone w:val="0"/>';
+		const styles =
+			'<w:docDefaults><w:rPrDefault><w:rPr><w:lang w:val="nl-NL"/></w:rPr></w:rPrDefault></w:docDefaults>';
+		const body = [
+			'<w:p><w:r><w:t>See formatting</w:t></w:r></w:p>',
+			'<w:p><w:r><w:rPr><w:lang w:val="en-US"/></w:rPr><w:t>See formatting</w:t></w:r></w:p>',
+			'<w:p><w:r><w:t>See for</w:t><w:softHyphen/><w:t>matting</w:t></w:r></w:p>',
+		].join('');
+		const { model } = await loadDocx(await buildDocx(body, settings, styles));
+		const paragraphs = at(adaptDocumentModel(model).sections, 0).blocks.filter(
+			(block): block is LayoutParagraph => block.kind === 'paragraph',
+		);
+		expect(paragraphs.map((paragraph) => allLines(paragraph, 100))).toEqual([
+			['See', 'formatting'],
+			['See for-', 'matting'],
+			['See for-', 'matting'],
+		]);
+	});
 });
 
 it('keeps a literal soft hyphen visible and unbreakable in imported text', async () => {
