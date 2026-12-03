@@ -314,9 +314,12 @@ export function resolveParagraphFormatting(
 	// A direct alignment without its own `w:jc` value supersedes any inherited exact value.
 	if (paragraph.align !== undefined && paragraph.justification === undefined)
 		delete result.justification;
-	// `start`/`end` follow the resolved direction, which may be inherited from a style.
+	// Word's side alignments follow the resolved direction, which may come from a style.
 	if (
-		(result.justification === 'start' || result.justification === 'end') &&
+		(result.justification === 'start' ||
+			result.justification === 'end' ||
+			result.justification === 'left' ||
+			result.justification === 'right') &&
 		(paragraph.align === undefined ||
 			(paragraph.justification !== undefined &&
 				paragraph.align ===

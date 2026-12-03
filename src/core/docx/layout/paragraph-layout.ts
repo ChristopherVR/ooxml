@@ -23,7 +23,12 @@ import {
 } from './paragraph-tokens';
 import { lineMetrics, tokenExtent } from './line-metrics';
 import { compressTagLine } from './tag-line-compress';
-import { alignFragments, buildFragments, reorderBidiFragments } from './paragraph-fragments';
+import {
+	alignedTextWidth,
+	alignFragments,
+	buildFragments,
+	reorderBidiFragments,
+} from './paragraph-fragments';
 import { expectDefined } from '../expect-defined';
 import { effectiveTextScalePercent } from '../simple-types';
 import { cachedParagraphLayout } from './paragraph-cache';
@@ -486,6 +491,7 @@ function measureParagraph(
 			heightPx,
 			baselinePx,
 			fragments,
+			...(paragraph.direction === 'rtl' ? { rightToLeft: true } : {}),
 			sourceStart: start,
 			sourceEnd: end,
 			...(endedWithAutoHyphen ? { autoHyphenated: true } : {}),
@@ -920,9 +926,24 @@ function measureParagraph(
 			afterTabs.has(index) || boxes[index]?.split
 				? compressed
 				: reorderBidiFragments(compressed, paragraph);
+		const alignmentWidth = width + (hangingPx.get(index) ?? 0);
+		if (
+			(effectiveAlign === 'center' || effectiveAlign === 'right') &&
+			!boxes[index]?.split &&
+			!afterTabs.has(index) &&
+			!compress &&
+			ordered.length > 0 &&
+			ordered.every(({ object, leader, listTab }) => !object && !leader && !listTab)
+		)
+			line.horizontalAlignment = {
+				kind: effectiveAlign,
+				leftPx: startX,
+				rightPx: startX + alignmentWidth,
+				textWidthPx: alignedTextWidth(ordered),
+			};
 		const aligned = alignFragments(
 			ordered,
-			width + (hangingPx.get(index) ?? 0),
+			alignmentWidth,
 			// Measured in Word 16: a line ending in a page or column break keeps its natural
 			// width with or without doNotExpandShiftReturn.
 			index === lastIndex ||
@@ -934,15 +955,6 @@ function measureParagraph(
 			afterTabs.get(index),
 			flushTabLines.has(index),
 		);
-		if (
-			(effectiveAlign === 'center' || effectiveAlign === 'right') &&
-			!boxes[index]?.split &&
-			!afterTabs.has(index) &&
-			!compress &&
-			aligned.length > 0 &&
-			aligned.every(({ smallCaps }) => smallCaps)
-		)
-			line.smallCapsAlignment = { kind: effectiveAlign, leftPx: startX, rightPx: startX + width };
 		if (startX !== 0) {
 			for (let f = 0; f < aligned.length; f++) aligned[f]!.xPx += startX;
 		}

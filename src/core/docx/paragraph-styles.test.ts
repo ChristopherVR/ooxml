@@ -127,7 +127,7 @@ describe('paragraph style catalog', () => {
 			formatting: { direction: 'rtl', lineSpacingTwips: 360, lineSpacingRule: 'exact' },
 		});
 		expect(resolveParagraphFormatting(styled, loaded.model.paragraphStyles!)).toMatchObject({
-			align: 'left',
+			align: 'right',
 			direction: 'rtl',
 			spacingAfterTwips: 480,
 			indentLeftTwips: 120,

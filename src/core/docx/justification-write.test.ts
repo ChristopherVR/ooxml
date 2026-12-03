@@ -66,4 +66,21 @@ describe('justification on write', () => {
 		expect(paragraphJustification({ ...base, align: 'justify' })).toBe('both');
 		expect(paragraphJustification({ ...base })).toBeUndefined();
 	});
+
+	it.each([
+		['left', 'right', 'left'],
+		['right', 'left', 'right'],
+	] as const)(
+		"honors Word's %s justification on an RTL paragraph",
+		async (stored, physical, replacement) => {
+			const loaded = await loadDocx(await packageFor(stored, '<w:bidi/>'));
+			const paragraph = paragraphOf(loaded.model);
+			expect(paragraph.align).toBe(physical);
+			at(paragraph.runs, 0).text = 'Edited';
+			expect(await documentXml(await loaded.save())).toContain(`<w:jc w:val="${stored}"`);
+			paragraph.align = replacement;
+			const reopened = await loadDocx(await loaded.save());
+			expect(paragraphOf(reopened.model)).toMatchObject({ align: replacement, direction: 'rtl' });
+		},
+	);
 });

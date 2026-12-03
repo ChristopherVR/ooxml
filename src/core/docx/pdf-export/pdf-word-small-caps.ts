@@ -1,7 +1,11 @@
 import { smallCapsRuns } from '../caps-display';
 import type { LayoutFontSpec, LayoutFragment, LayoutLine } from '../layout/index';
 import type { PdfFontSet } from '../../pdf/write/pdf-embedded-font';
-import { wordPdfColumnRows, wordPdfPageColumnPx } from './pdf-word-baseline';
+import {
+	wordPdfAlignedColumnRows,
+	wordPdfColumnRows,
+	wordPdfPageColumnPx,
+} from './pdf-word-baseline';
 import { roundWordPdfAdvance, wordPdfPx } from './pdf-units';
 import {
 	wordGlyphAdvances,
@@ -91,14 +95,10 @@ export function planWordSmallCapsLine(
 	const nominalWidth = nominal.reduce((sum, width) => sum + width, 0);
 	if (Math.abs(pen - first.xPx - nominalWidth * ROW_PX) > 0.05) return undefined;
 	const advances = wordGlyphAdvances(nominal, base);
-	let startRow = wordPdfColumnRows(paragraphXPx + first.xPx);
-	const alignment = line.smallCapsAlignment;
-	if (alignment) {
-		const left = wordPdfColumnRows(paragraphXPx + alignment.leftPx);
-		const right = wordPdfColumnRows(paragraphXPx + alignment.rightPx);
-		const extra = Math.max(0, right - left - Math.round(nominalWidth));
-		startRow = left + (alignment.kind === 'center' ? Math.floor(extra / 2) : extra);
-	}
+	const alignment = line.horizontalAlignment;
+	let startRow = alignment
+		? wordPdfAlignedColumnRows(alignment, paragraphXPx, line.rightToLeft, nominalWidth * ROW_PX)
+		: wordPdfColumnRows(paragraphXPx + first.xPx);
 	const pieces: SmallCapsPdfLine = new Map();
 	let glyph = 0;
 	for (const { text, sizePx } of runs) {

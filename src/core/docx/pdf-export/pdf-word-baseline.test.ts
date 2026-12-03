@@ -219,6 +219,26 @@ describe("Word's PDF positions for device rows and columns (#382)", () => {
 		expect(pdfX(twips / 2.4, 11906 / 20)).toBeCloseTo(points, 3);
 	});
 
+	it('writes the RTL line origins from the Word gutter and alignment controls', () => {
+		const pageWidthPx = 8391 / 15;
+		const origin = 24;
+		const rightPx = (8391 - 2 * 360 - 1080) / 15;
+		const width = 22.10205078125 / 0.75;
+		const left = { rightToLeft: true } as const;
+		expect(wordPdfLineXPx(left, { xPx: 0 }, origin, pageWidthPx) * 0.75).toBeCloseTo(18.12, 2);
+		for (const [kind, word] of [
+			['center', 171.89],
+			['right', 325.66],
+		] as const) {
+			const line = {
+				...left,
+				horizontalAlignment: { kind, leftPx: 0, rightPx, textWidthPx: width },
+			};
+			const xPx = (rightPx - width) / (kind === 'center' ? 2 : 1);
+			expect(wordPdfLineXPx(line, { xPx }, origin + xPx, pageWidthPx) * 0.75).toBeCloseTo(word, 2);
+		}
+	});
+
 	it('moves the rest of a line with its first fragment', () => {
 		const line = {};
 		const widthPx = (11906 / 20) * (4 / 3);

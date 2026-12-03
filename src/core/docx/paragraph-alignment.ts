@@ -9,17 +9,22 @@ import { first, getW, type XmlElement } from './xml';
 
 export type ParagraphAlign = 'left' | 'center' | 'right' | 'justify';
 
-/** Maps a full `ST_Jc` value to the renderer's alignment; `start`/`end` follow the paragraph direction. */
+function sideForDirection(side: 'left' | 'right', rtl: boolean): 'left' | 'right' {
+	if (!rtl) return side;
+	return side === 'left' ? 'right' : 'left';
+}
+
+/** Maps a Word `ST_Jc` value to the renderer's physical alignment. */
 export function alignFromJustification(jc: StJc, rtl: boolean): ParagraphAlign | undefined {
 	switch (jc) {
-		case 'left':
 		case 'center':
-		case 'right':
 			return jc;
+		case 'left':
 		case 'start':
-			return rtl ? 'right' : 'left';
+			return sideForDirection('left', rtl);
+		case 'right':
 		case 'end':
-			return rtl ? 'left' : 'right';
+			return sideForDirection('right', rtl);
 		case 'both':
 		case 'distribute':
 		case 'thaiDistribute':
@@ -39,12 +44,10 @@ export function alignFromJustification(jc: StJc, rtl: boolean): ParagraphAlign |
  */
 export function paragraphJustification(paragraph: Paragraph): StJc | undefined {
 	const { align, justification } = paragraph;
-	if (
-		justification &&
-		alignFromJustification(justification, paragraph.direction === 'rtl') === align
-	)
-		return justification;
-	return align === undefined ? undefined : align === 'justify' ? 'both' : align;
+	const rtl = paragraph.direction === 'rtl';
+	if (justification && alignFromJustification(justification, rtl) === align) return justification;
+	if (align === 'justify') return 'both';
+	return align === 'left' || align === 'right' ? sideForDirection(align, rtl) : align;
 }
 
 export interface ParsedJustification {

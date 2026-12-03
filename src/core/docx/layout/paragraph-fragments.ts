@@ -121,6 +121,14 @@ function justify(
 	return fragments;
 }
 
+export function alignedTextWidth(fragments: LayoutFragment[]): number {
+	// Word shapes trailing ideographic spaces at their full widths beyond the aligned text.
+	let end = fragments.length;
+	while (end && fragments[end - 1]?.text === '\u3000') end--;
+	const last = fragments[end - 1];
+	return last ? last.xPx + last.widthPx : 0;
+}
+
 export function alignFragments(
 	fragments: LayoutFragment[],
 	width: number,
@@ -134,11 +142,7 @@ export function alignFragments(
 ): LayoutFragment[] {
 	const count = fragments.length;
 	if (!count) return fragments;
-	// As in Word, shape trailing ideographic spaces at their full widths beyond the aligned text.
-	let end = count;
-	while (end && fragments[end - 1]?.text === '\u3000') end--;
-	const last = fragments[end - 1];
-	const natural = last ? last.xPx + last.widthPx : 0;
+	const natural = alignedTextWidth(fragments);
 	if (effectiveAlign === 'justify' && (!skipExpansion || (squeezed && natural > width)))
 		return justify(fragments, width, afterTab, natural);
 	if (flushTab) {

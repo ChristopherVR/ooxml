@@ -4,6 +4,7 @@
  * (`pdf-text-extras`), not with the eager entry. DOM-free.
  */
 import { wordPdfPx } from './pdf-units';
+import type { LayoutLine } from '../layout/index';
 
 /** 1/600 inch device rows per CSS pixel. */
 const ROWS_PER_PX = 600 / 96;
@@ -85,6 +86,21 @@ export function wordPdfPageColumnPx(xPx: number, pageWidthPx: number): number {
 	return wordPdfAxisPx(wordPdfColumnRows(xPx), wordPdfPx(pageWidthPx));
 }
 
+/** Word aligns the rounded width within the rounded bounds on the 600 dpi grid. */
+export function wordPdfAlignedColumnRows(
+	alignment: NonNullable<LayoutLine['horizontalAlignment']>,
+	originXPx: number,
+	rightToLeft = false,
+	textWidthPx = alignment.textWidthPx,
+): number {
+	const left = wordPdfColumnRows(originXPx + alignment.leftPx);
+	const right = wordPdfColumnRows(originXPx + alignment.rightPx);
+	const extra = Math.max(0, right - left - row(textWidthPx * ROWS_PER_PX));
+	const shift =
+		alignment.kind === 'right' ? extra : rightToLeft ? Math.ceil(extra / 2) : Math.floor(extra / 2);
+	return left + shift + (rightToLeft ? 1 : 0);
+}
+
 /**
  * `baselinePx`, a baseline on the 1/600 inch rows of a page `pageHeightPx` tall (counted from the
  * page's top, which the export draws from its own height: 841.9 pt for A4), moved to where Word's
@@ -134,15 +150,19 @@ let lastShiftPx = 0;
  * relative to it. Tab leaders keep theirs: their dots are on the page's own grid (#432).
  */
 export function wordPdfLineXPx(
-	line: object,
-	fragment: { leader?: unknown },
+	line: Pick<LayoutLine, 'horizontalAlignment' | 'rightToLeft'>,
+	fragment: { leader?: unknown; xPx?: number },
 	xPx: number,
 	pageWidthPx: number,
 ): number {
 	if (fragment.leader) return xPx;
 	if (line !== lastLine && pageWidthPx > 0) {
 		lastLine = line;
-		lastShiftPx = wordPdfPageColumnPx(xPx, pageWidthPx) - xPx;
+		const rows =
+			line.horizontalAlignment && fragment.xPx !== undefined
+				? wordPdfAlignedColumnRows(line.horizontalAlignment, xPx - fragment.xPx, line.rightToLeft)
+				: wordPdfColumnRows(xPx) + (line.rightToLeft ? 1 : 0);
+		lastShiftPx = wordPdfAxisPx(rows, wordPdfPx(pageWidthPx)) - xPx;
 	}
 	return line === lastLine ? xPx + lastShiftPx : xPx;
 }
