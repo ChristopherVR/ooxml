@@ -311,6 +311,8 @@ export function createRun(
 		: (old ?? makeW(doc, 'r'));
 	if ((!old || run.revisionSessionId !== base?.revisionSessionId) && run.revisionSessionId)
 		setAttribute(node, 'rsidR', run.revisionSessionId);
+	if ((!old || run.formattingSessionId !== base?.formattingSessionId) && run.formattingSessionId)
+		setAttribute(node, 'rsidRPr', run.formattingSessionId);
 	writeRunPropertiesOf(doc, node, run, base, old);
 	if (run.image) return node;
 	return writeRunContent(doc, node, run);

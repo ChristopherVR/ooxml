@@ -9,6 +9,7 @@ type RunFragmentStyle = Partial<Omit<LayoutFragment, 'text' | 'xPx' | 'widthPx' 
 function runStyleTemplate(run: LayoutRun): RunFragmentStyle {
 	const style: RunFragmentStyle = {};
 	if (run.revisionSessionId !== undefined) style.revisionSessionId = run.revisionSessionId;
+	if (run.formattingSessionId !== undefined) style.formattingSessionId = run.formattingSessionId;
 	if (run.bold !== undefined) style.bold = run.bold;
 	if (run.italic !== undefined) style.italic = run.italic;
 	if (run.fontFamily !== undefined) style.fontFamily = run.fontFamily;

@@ -42,6 +42,12 @@ export function paragraphWithoutXmlBases(paragraph: Paragraph) {
 	return properties;
 }
 
+/** Word assigns a different formatting session ID each time it resolves the same revision. */
+export function withoutFormattingSession<T extends { formattingSessionId?: string }>(value: T) {
+	const { formattingSessionId: _session, ...rest } = value;
+	return rest;
+}
+
 /** Narrows a block to a table. */
 export function expectTable(block: Block | undefined): Table {
 	if (block?.type !== 'table') throw new Error('Expected a table block');

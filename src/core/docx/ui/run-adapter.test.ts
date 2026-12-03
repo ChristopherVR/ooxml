@@ -72,6 +72,7 @@ it('keeps histories and property bases through text and hard-break splits', () =
 		text: 'A\nB',
 		bold: true,
 		revisionSessionId: '001100AB',
+		formattingSessionId: '002200CD',
 		sourceRunPropertiesXml: '<w:rPr><w:b/></w:rPr>',
 		revision: { id: 'r', kind: 'delete', author: 'Ada' },
 	};

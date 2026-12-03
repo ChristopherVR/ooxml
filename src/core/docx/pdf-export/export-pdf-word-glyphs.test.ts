@@ -36,6 +36,7 @@ const worst = (values: number[]) => Math.max(...values.map(Math.abs));
 it.each([
 	['colour', {}, { color: '#A00000' }],
 	['editing session', { revisionSessionId: '00110000' }, { revisionSessionId: '00220000' }],
+	['formatting session', { formattingSessionId: '00110000' }, { formattingSessionId: '00220000' }],
 ] as const)(
 	'places %s changes at Word device advances within a word',
 	async (_boundary, first, second) => {
@@ -64,7 +65,7 @@ it.each([
 		];
 		const { bytes } = await exportDocxPdf(model, { fonts: referenceFonts() });
 		const [line] = await pdfGlyphLines(bytes);
-		// Word starts the next run at each of these origins with either kind of boundary.
+		// Word starts the next run at each of these positions for each of the tested boundaries.
 		expect([line?.x[5], line?.x[11], line?.x[16]].map((x) => Number(x?.toFixed(3)))).toEqual([
 			100.82, 143.42, 175.58,
 		]);

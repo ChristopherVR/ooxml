@@ -165,6 +165,9 @@ function parseParagraph(node: XmlElement, id: string, fields?: FieldResultMetada
 		const revisionSession = getW(element, 'rsidR') ?? defaultRevisionSession;
 		if (revisionSession && /^[0-9a-f]{8}$/i.test(revisionSession))
 			run.revisionSessionId = revisionSession.toUpperCase();
+		const formattingSession = getW(element, 'rsidRPr');
+		if (formattingSession && /^[0-9a-f]{8}$/i.test(formattingSession))
+			run.formattingSessionId = formattingSession.toUpperCase();
 		return applyFieldResult(run, fields ? fields.get(element) : trackField(element));
 	};
 	const resolveInlineLink = (hyperlink: XmlElement) => {

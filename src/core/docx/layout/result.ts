@@ -5,6 +5,7 @@ export interface LayoutFragment {
 	widthPx: number;
 	runIndex: number;
 	revisionSessionId?: string;
+	formattingSessionId?: string;
 	/** Paragraph source range represented by this fragment; generated list labels have an empty range. */
 	sourceStart?: number;
 	sourceEnd?: number;

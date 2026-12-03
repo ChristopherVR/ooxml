@@ -5,6 +5,7 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { history, undo } from 'prosemirror-history';
 import { loadDocx } from '../parse';
 import type { Paragraph, TextRun } from '../model';
+import { withoutFormattingSession } from '../test-support/access';
 import { signedTwips, halfPoints } from '../units';
 import { markSpecs } from './schema-marks';
 import { imageNodeSpec } from './inline-content-schema';
@@ -35,8 +36,8 @@ const schema = new Schema({
 });
 const content = (paragraphs: Paragraph[]) =>
 	paragraphs.map((p) =>
-		p.runs.map(
-			({ sourceRunPropertiesXml: _source, restoredRunPropertiesXml: _restored, ...run }) => run,
+		p.runs.map(({ sourceRunPropertiesXml: _source, restoredRunPropertiesXml: _restored, ...run }) =>
+			withoutFormattingSession(run),
 		),
 	);
 

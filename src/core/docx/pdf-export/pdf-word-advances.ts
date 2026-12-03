@@ -155,7 +155,8 @@ function changesPaint(previous: LayoutFragment, next: LayoutFragment): boolean {
 			previous.underline !== next.underline ||
 			previous.strike !== next.strike ||
 			previous.kerningThresholdPt !== next.kerningThresholdPt ||
-			previous.revisionSessionId !== next.revisionSessionId)
+			previous.revisionSessionId !== next.revisionSessionId ||
+			previous.formattingSessionId !== next.formattingSessionId)
 	);
 }
 

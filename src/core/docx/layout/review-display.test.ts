@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createDocument, type Paragraph } from '../index';
 import { loadDocx } from '../parse';
 import { acceptAllRevisions, rejectAllRevisions } from '../revision-commands';
+import { withoutFormattingSession } from '../test-support/access';
 import { adaptDocumentModel } from './adapter';
 import { layoutDocumentModel } from './layout';
 
@@ -34,7 +35,8 @@ describe('paginated review text display', () => {
 			const before = (await load('before')).model;
 			const current = (await load('tracked')).model;
 			const source = structuredClone(current);
-			const appearance = (result: ReturnType<typeof layoutDocumentModel>) => fragments(result);
+			const appearance = (result: ReturnType<typeof layoutDocumentModel>) =>
+				fragments(result).map(withoutFormattingSession);
 			expect(
 				appearance(layoutDocumentModel(current, measurer, { reviewDisplayMode: 'original' })),
 			).toEqual(appearance(layoutDocumentModel(before, measurer)));

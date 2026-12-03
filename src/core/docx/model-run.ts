@@ -52,6 +52,8 @@ export interface TextRun {
 	text: string;
 	/** The saved editing session of this run (`w:rsidR` or the paragraph's `w:rsidRDefault`). */
 	revisionSessionId?: string;
+	/** The saved editing session that last changed the run's formatting (`w:rsidRPr`). */
+	formattingSessionId?: string;
 	/** Literal U+00AD in text: true for every occurrence, otherwise zero-based U+00AD ordinals. */
 	literalSoftHyphens?: true | readonly number[];
 	/** Run-format history inside an insertion, deletion or move wrapper. */

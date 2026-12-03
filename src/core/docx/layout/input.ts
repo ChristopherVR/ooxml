@@ -12,6 +12,7 @@ import type { SignedTwips, TextRun, Twips } from '../index';
 export interface LayoutRun {
 	text: string;
 	revisionSessionId?: string;
+	formattingSessionId?: string;
 	/** Footnote referenced by this run; its note starts on the page containing this marker. */
 	footnoteReferenceId?: string;
 	/** Omit from layout while retaining its text length in source ranges for following runs. */

@@ -31,22 +31,26 @@ async function imported(properties = rPr) {
 }
 
 describe('advanced run formatting preservation', () => {
-	it('preserves explicit and inherited editing sessions when copying runs', async () => {
+	it('preserves text and formatting sessions when copying runs', async () => {
 		const zip = new JSZip();
 		zip.file(
 			'word/document.xml',
-			`<w:document xmlns:w="${WORD_NS}"><w:body><w:p w:rsidRDefault="001100ab"><w:r><w:t>First</w:t></w:r><w:r w:rsidR="002200cd"><w:t>Second</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`,
+			`<w:document xmlns:w="${WORD_NS}"><w:body><w:p w:rsidRDefault="001100ab" w:rsidRPr="003300ef"><w:r><w:t>First</w:t></w:r><w:r w:rsidR="002200cd" w:rsidRPr="004400be"><w:t>Second</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`,
 		);
 		const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
 		const paragraph = expectParagraph(model.blocks[0]);
 		const sessions = ['001100AB', '002200CD'];
 		expect(paragraph.runs.map((run) => run.revisionSessionId)).toEqual(sessions);
+		expect(paragraph.runs.map((run) => run.formattingSessionId)).toEqual([undefined, '004400BE']);
 		const copy = createDocument();
 		copy.blocks = [paragraph];
 		const reopened = await loadDocx(await saveDocx(copy));
 		expect(
 			expectParagraph(reopened.model.blocks[0]).runs.map((run) => run.revisionSessionId),
 		).toEqual(sessions);
+		expect(
+			expectParagraph(reopened.model.blocks[0]).runs.map((run) => run.formattingSessionId),
+		).toEqual([undefined, '004400BE']);
 	});
 
 	it('uses the default paragraph style when no explicit pStyle is present, as Word does', () => {

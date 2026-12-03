@@ -8,7 +8,7 @@ import {
 	rejectAllRevisions,
 	listRevisions,
 } from './revision-commands';
-import { expectParagraph } from './test-support/access';
+import { expectParagraph, withoutFormattingSession } from './test-support/access';
 import { WORD_NS, WORD_DATE_UTC_NS, parseXml } from './xml';
 import { runHasUnknownProperties } from './write-run-validation';
 
@@ -67,7 +67,7 @@ describe('overlapping text and run formatting revisions', () => {
 				const { text: _text, ...props } = expected.runs[0]!;
 				for (const run of actual.runs) {
 					const { text: _piece, ...actualProps } = run;
-					expect(actualProps).toEqual(props);
+					expect(withoutFormattingSession(actualProps)).toEqual(withoutFormattingSession(props));
 				}
 			}
 		},

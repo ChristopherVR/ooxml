@@ -4,7 +4,7 @@ import JSZip from 'jszip';
 import { loadDocx } from './parse';
 import { saveDocx } from './save';
 import { acceptRevision, rejectRevision, rejectAllRevisions } from './revision-commands';
-import { expectParagraph } from './test-support/access';
+import { expectParagraph, withoutFormattingSession } from './test-support/access';
 
 const fixture = (name: string) =>
 	readFile(new URL(`./__fixtures__/review-formatting/${name}-tracked.docx`, import.meta.url));
@@ -60,19 +60,22 @@ for (const name of ['bold', 'multiple'])
 			const revision = expectParagraph(loaded.model.blocks[0]).runs.find(
 				(run) => run.revision,
 			)!.revision!;
+			const expected = expectParagraph(native.model.blocks[0]).runs.map(withoutFormattingSession);
 			for (const model of [
 				rejectRevision(loaded.model, revision.id),
 				rejectAllRevisions(loaded.model),
 			]) {
 				const restored = expectParagraph(model.blocks[0]);
-				expect(restored.runs.map(({ restoredRunPropertiesXml: _snapshot, ...run }) => run)).toEqual(
-					expectParagraph(native.model.blocks[0]).runs,
-				);
+				expect(
+					restored.runs.map(({ restoredRunPropertiesXml: _snapshot, ...run }) =>
+						withoutFormattingSession(run),
+					),
+				).toEqual(expected);
 				for (const bytes of [await loaded.save(model), await saveDocx(model)]) {
 					const reopened = await loadDocx(bytes);
-					expect(expectParagraph(reopened.model.blocks[0]).runs).toEqual(
-						expectParagraph(native.model.blocks[0]).runs,
-					);
+					expect(
+						expectParagraph(reopened.model.blocks[0]).runs.map(withoutFormattingSession),
+					).toEqual(expected);
 					const xml = await (
 						await JSZip.loadAsync(bytes)
 					)

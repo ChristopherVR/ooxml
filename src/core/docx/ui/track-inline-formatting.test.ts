@@ -6,6 +6,7 @@ import { history, undo, redo } from 'prosemirror-history';
 import { loadDocx } from '../parse';
 import { listRevisions } from '../revision-commands';
 import type { Paragraph, TextRun } from '../model';
+import { withoutFormattingSession } from '../test-support/access';
 import { markSpecs } from './schema-marks';
 import { imageNodeSpec } from './inline-content-schema';
 import {
@@ -34,8 +35,8 @@ const schema = new Schema({
 });
 const normalized = (paragraphs: Paragraph[]) =>
 	paragraphs.map((p) =>
-		p.runs.map(
-			({ sourceRunPropertiesXml: _source, restoredRunPropertiesXml: _restored, ...run }) => run,
+		p.runs.map(({ sourceRunPropertiesXml: _source, restoredRunPropertiesXml: _restored, ...run }) =>
+			withoutFormattingSession(run),
 		),
 	);
 
