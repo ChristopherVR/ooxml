@@ -29,7 +29,6 @@ export function paintPageParagraphSideBorders(
 
 	// Word shifts right-to-left paragraph rules by the same device column as their text.
 	const origin = wordPdfBoxOriginPx(x) + (box.lines[0]?.rightToLeft ? 96 / 600 : 0);
-	const outset = (12 * 96) / 600;
 	const boxHeight = wordPdfPx(pageHeightPx) * 0.75;
 	const native = (value: number) => Number(value.toPrecision(5));
 	inWordPdfPagePoints(page, pageHeightPx, () => {
@@ -38,7 +37,8 @@ export function paintPageParagraphSideBorders(
 			const stroke = wordPdfBorderPx(border?.widthPx ?? 0);
 			if (!border || stroke <= 0 || !fillWith(page, border.color)) continue;
 			const extent = border.widthPx + border.spacePx;
-			const gap = wordPdfBorderPx(border.spacePx) + outset;
+			// The paragraph frame already includes Word's horizontal border outset.
+			const gap = wordPdfBorderPx(border.spacePx);
 			const offset =
 				side === 'left'
 					? wordPdfPx(frame.leftPx + extent) - gap - stroke
