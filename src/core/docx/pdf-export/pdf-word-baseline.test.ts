@@ -64,6 +64,24 @@ it('uses Word’s first device column for right-aligned bidirectional text', () 
 	expect(wordTextRunStartColumn(rtl, origin, fragment.xPx)).toBe(4199);
 });
 
+it('centers a PDF text line using the device columns its full span occupies', () => {
+	// The first and last words in the centered DejaVu Sans heading in tdf136613.
+	const origin = 44.96;
+	const first = {
+		text: 'Rotary',
+		xPx: 106.01822916666669,
+		widthPx: 100.13020833333334,
+		runIndex: 0,
+	};
+	const last = { text: 'Clare', xPx: 330.7057291666667, widthPx: 77.94270833333333, runIndex: 0 };
+	const line = {
+		centerAlignEdgesPx: { left: 0, right: 514.6666666666667 },
+		fragments: [first, last],
+	};
+	const pageWidth = 841.92 / 0.75;
+	expect(wordPdfLineXPx(line, first, origin + first.xPx, pageWidth) * 0.75).toBeCloseTo(113.18, 6);
+});
+
 it.each([
 	[4562, 228.05],
 	[4567, 228.41],

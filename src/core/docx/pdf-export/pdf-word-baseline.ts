@@ -148,6 +148,7 @@ export function wordTextRunStartColumn(
 	line: LinePosition,
 	paragraphXPx: number,
 	offsetPx: number,
+	roundSpanUp = false,
 ): number {
 	const first = line.fragments?.[0];
 	const last = line.fragments?.at(-1);
@@ -157,7 +158,8 @@ export function wordTextRunStartColumn(
 		const center = line.centerAlignEdgesPx;
 		const right = center?.right ?? line.rightAlignEdgePx;
 		if (right !== undefined) {
-			const width = row((last.xPx + last.widthPx - first.xPx) * ROWS_PER_PX);
+			const span = (last.xPx + last.widthPx - first.xPx) * ROWS_PER_PX;
+			const width = roundSpanUp ? Math.ceil(span - 1e-9) : row(span);
 			const rightEdge = row((paragraphXPx + right) * ROWS_PER_PX);
 			const freeLeft = rightEdge - width;
 			const half = line.rightToLeft ? Math.ceil : Math.floor;
@@ -233,11 +235,24 @@ export function wordPdfLineXPx(
 		// At an exact device edge, round the width from the right. This also sends a
 		// half-column span outwards, where rounding the start itself would shorten it.
 		const exactRight = fromRight > 0 && Math.abs(right - row(right)) < 1e-8;
-		const column = line.rightToLeft
-			? wordTextRunStartColumn(line, xPx - (fragment.xPx ?? 0), fragment.xPx ?? 0)
-			: exactRight
-				? row(right) - row(fromRight * ROWS_PER_PX)
-				: physicalDevicePosition(xPx);
+		// Center the complete painted span. Keep the layout origin for tabs and highlights,
+		// whose positions are calculated separately from these text matrices.
+		const centered =
+			line.centerAlignEdgesPx &&
+			line.fragments?.[0] &&
+			!line.fragments[0].tab &&
+			!line.fragments.some((part) => part.background);
+		const column =
+			line.rightToLeft || centered
+				? wordTextRunStartColumn(
+						line,
+						xPx - (fragment.xPx ?? 0),
+						fragment.xPx ?? 0,
+						!!centered && !line.rightToLeft,
+					)
+				: exactRight
+					? row(right) - row(fromRight * ROWS_PER_PX)
+					: physicalDevicePosition(xPx);
 		const drawn = wordPdfAxisPx(column, wordPdfPx(pageWidthPx));
 		lastShiftPx = wordPdfCoordinatePx(drawn) - xPx;
 	}
