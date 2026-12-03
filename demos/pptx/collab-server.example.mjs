@@ -64,6 +64,7 @@ import { join } from 'node:path';
 
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
+import { scanAwarenessUpdate, validateUpdate } from 'ooxml-core/collab';
 import * as awarenessProtocol from 'y-protocols/awareness';
 import * as syncProtocol from 'y-protocols/sync';
 import * as Y from 'yjs';
@@ -89,6 +90,11 @@ const MESSAGE_AWARENESS = 1;
 if (PERSIST) {
 	mkdirSync(DATA_DIR, { recursive: true });
 }
+
+/** Most awareness client ids one connection may speak for. */
+const MAX_OWNED_AWARENESS = 8;
+/** Largest document update accepted, in bytes. */
+const MAX_UPDATE_BYTES = 32 * 1024 * 1024;
 
 /** @typedef {{ doc: Y.Doc, awareness: awarenessProtocol.Awareness, conns: Map<object, Set<number>>, name: string, saveTimer: ReturnType<typeof setTimeout> | undefined, dirty: boolean }} Room */
 
@@ -292,11 +298,17 @@ const server = Bun.serve({
 							syncProtocol.readSyncStep1(decoder, enc, room.doc);
 							break;
 						case syncProtocol.messageYjsSyncStep2:
-							syncProtocol.readSyncStep2(decoder, room.doc, ws);
+						case syncProtocol.messageYjsUpdate: {
+							// Bound the update before Yjs decodes it: a few bytes can declare
+							// millions of structs. A refused update closes the connection.
+							const update = decoding.readVarUint8Array(decoder);
+							if (!validateUpdate(update, MAX_UPDATE_BYTES).ok) {
+								ws.close(1009, 'update refused');
+								return;
+							}
+							Y.applyUpdate(room.doc, update, ws);
 							break;
-						case syncProtocol.messageYjsUpdate:
-							syncProtocol.readUpdate(decoder, room.doc, ws);
-							break;
+						}
 						default:
 							break;
 					}
@@ -306,11 +318,24 @@ const server = Bun.serve({
 					break;
 				}
 				case MESSAGE_AWARENESS: {
-					awarenessProtocol.applyAwarenessUpdate(
-						room.awareness,
-						decoding.readVarUint8Array(decoder),
-						ws,
+					// A connection may only speak for its own ids (never overwrite or remove
+					// another user's presence) and within bounded size, viewers included.
+					const update = decoding.readVarUint8Array(decoder);
+					if (!scanAwarenessUpdate(update, room.awareness.meta, { maxAwarenessEntries: 64 }).ok)
+						break;
+					const mine = room.conns.get(ws);
+					const body = decoding.createDecoder(update);
+					const ids = [];
+					for (let i = decoding.readVarUint(body); i > 0; i--) {
+						ids.push(decoding.readVarUint(body));
+						decoding.readVarUint(body);
+						decoding.readVarString(body);
+					}
+					const foreign = ids.some(
+						(id) => !mine?.has(id) && [...room.conns.values()].some((owned) => owned.has(id)),
 					);
+					if (foreign || !mine || ids.length + mine.size > MAX_OWNED_AWARENESS) break;
+					awarenessProtocol.applyAwarenessUpdate(room.awareness, update, ws);
 					break;
 				}
 				default:

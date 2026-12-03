@@ -710,6 +710,7 @@ export function createTeamsServer(options = {}) {
 					const kept = filterAwareness(raw, ws, room.owners, {
 						maxStateBytes: limits.maxAwarenessBytes,
 					});
+					if (kept.ignored) return;
 					if (kept.oversized)
 						return refuseUpdate(ws, 'presence_too_large', 1009, 'presence too large');
 					if (!kept.update) return;

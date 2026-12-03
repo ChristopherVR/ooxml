@@ -46,7 +46,8 @@ const utf8 = new TextEncoder();
  * owns yet (which it then claims). `owners` maps client id to the owning connection. Returns the
  * re-encoded update (null when nothing is left) and the size in bytes of each kept state, or
  * `{ oversized: true }`, claiming nothing, when one state is longer than `maxStateBytes`
- * or the update lists more than `maxEntries` clients.
+ * or `{ ignored: true }` for an update that lists more than `maxEntries` clients (dropped unread, the
+ * connection stays open).
  */
 export function filterAwareness(
 	update,
@@ -56,9 +57,11 @@ export function filterAwareness(
 ) {
 	const decoder = decoding.createDecoder(update);
 	const count = decoding.readVarUint(decoder);
-	// A connection speaks for at most a few clients, so a longer list is abuse; refusing it before
-	// reading keeps the work of one message proportional to this bound, not to its byte size.
-	if (count > maxEntries) return { oversized: true };
+	// A connection speaks for at most a few clients, but y-websocket clients echo every id of the
+	// room back, so a long list is not proof of abuse: drop it unread (the work of one message stays
+	// proportional to this bound, and the presence byte budget still bounds the traffic) and keep
+	// the socket open. A client's own presence travels in a message of its own.
+	if (count > maxEntries) return { ignored: true };
 	const entries = [];
 	for (let i = 0; i < count; i++) {
 		const id = decoding.readVarUint(decoder);

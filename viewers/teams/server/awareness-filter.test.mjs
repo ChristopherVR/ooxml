@@ -44,14 +44,14 @@ describe('filterAwareness', () => {
 		assert.deepEqual(idsOf(kept.update), [1, 2]);
 	});
 
-	it('refuses a list of more clients than a connection can speak for, before reading it', () => {
+	it('ignores, without closing, a list longer than a connection can speak for (a y-websocket echo)', () => {
 		const owners = new Map();
 		const result = filterAwareness(
 			update(Array.from({ length: 257 }, (_, i) => i + 1)),
 			{},
 			owners,
 		);
-		assert.deepEqual(result, { oversized: true });
+		assert.deepEqual(result, { ignored: true });
 		assert.equal(owners.size, 0);
 	});
 
@@ -59,7 +59,7 @@ describe('filterAwareness', () => {
 		const encoder = encoding.createEncoder();
 		encoding.writeVarUint(encoder, 2 ** 31);
 		assert.deepEqual(filterAwareness(encoding.toUint8Array(encoder), {}, new Map()), {
-			oversized: true,
+			ignored: true,
 		});
 	});
 
