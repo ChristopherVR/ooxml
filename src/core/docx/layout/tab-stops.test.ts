@@ -111,8 +111,8 @@ describe('tab stops', () => {
 		);
 		expect(fragmentsOf(atMargin)).toEqual([
 			{ text: 'Title', xPx: 0, widthPx: 50 },
-			{ text: '', xPx: 50, widthPx: 210, leader: 'dot' },
-			{ text: 'Page', xPx: 260, widthPx: 40 },
+			{ text: '', xPx: 50, widthPx: 114, leader: 'dot' },
+			{ text: 'Page', xPx: 164, widthPx: 40 },
 		]);
 		const centered = layoutParagraph(
 			{
@@ -174,6 +174,26 @@ describe('tab stops', () => {
 		});
 		expect(after.lines).toHaveLength(2);
 		expect(at(at(after.lines, 1).fragments, 1)).toMatchObject({ text: 'Text', xPx: 96 });
+	});
+
+	it('centers an indent-relative positional tab between the left indent and the right margin', () => {
+		const result = layoutParagraph(
+			{
+				kind: 'paragraph',
+				id: 'p',
+				indentLeftTwips: signedTwips(1440),
+				indentRightTwips: signedTwips(1440),
+				runs: [
+					{ text: 'Title' },
+					{ text: '\t', positionalTab: { alignment: 'center', relativeTo: 'indent' } },
+					{ text: 'Mid' },
+				],
+			},
+			400,
+			measurer,
+			noop,
+		);
+		expect(at(at(result.lines, 0).fragments, 2)).toMatchObject({ text: 'Mid', xPx: 233 });
 	});
 
 	it('carries the positional tab of a run into layout', () => {

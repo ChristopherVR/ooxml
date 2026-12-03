@@ -10,6 +10,7 @@
  *
  * @module chart-axis-render
  */
+import { valueTickLabelsAtCategoryHighEnd } from 'ooxml-core/chart';
 import type { PptxChartAxisFormatting } from 'ooxml-core/pptx';
 
 import {
@@ -36,19 +37,31 @@ const MINOR_TICK_LENGTH = 2.5;
 
 type VerticalAxisSide = 'left' | 'right';
 
-/** Resolve label placement at the low or high side of a vertical chart axis. */
+/**
+ * Resolve label placement at the low or high side of a vertical chart axis. The primary axis
+ * follows PowerPoint's rule (`valueTickLabelsAtCategoryHighEnd`): `nextTo` and `low` at the low
+ * end of the category axis, `high` at its high end, and a reversed category axis swaps them.
+ */
 function valueAxisLabelPlacement(
 	layout: PlotLayout,
 	position: PptxChartAxisFormatting['tickLblPos'],
 	defaultSide: VerticalAxisSide,
 	axisX: number,
+	categoriesReversed = false,
 ): Pick<SvgText, 'x' | 'textAnchor'> {
-	if (!position || position === 'nextTo') {
-		return defaultSide === 'left'
-			? { x: axisX - 4, textAnchor: 'end' }
-			: { x: axisX + 4, textAnchor: 'start' };
+	if (defaultSide === 'left') {
+		if (valueTickLabelsAtCategoryHighEnd(position, categoriesReversed)) {
+			return { x: layout.plotRight + 4, textAnchor: 'start' };
+		}
+		return position === 'low'
+			? { x: layout.plotLeft - 4, textAnchor: 'end' }
+			: { x: axisX - 4, textAnchor: 'end' };
 	}
-	const side = position === 'high' ? 'right' : position === 'low' ? 'left' : defaultSide;
+	// The secondary axis keeps its own sides.
+	if (!position || position === 'nextTo') {
+		return { x: axisX + 4, textAnchor: 'start' };
+	}
+	const side = position === 'low' ? 'left' : 'right';
 	return side === 'left'
 		? { x: layout.plotLeft - 4, textAnchor: 'end' }
 		: { x: layout.plotRight + 4, textAnchor: 'start' };
@@ -83,6 +96,8 @@ export function buildPrimaryAxis(
 	 * `shouldRenderMajorGridlines`; defaults to drawn for legacy callers).
 	 */
 	showMajorGridlines = true,
+	/** The crossing category axis runs `maxMin`: PowerPoint moves the labels' end with it. */
+	categoriesReversed = false,
 ): { gridlines: SvgLine[]; axisLabels: SvgText[] } {
 	const gridlines: SvgLine[] = [];
 	const axisLabels: SvgText[] = [];
@@ -146,7 +161,7 @@ export function buildPrimaryAxis(
 		if (axis?.tickLblPos !== 'none') {
 			axisLabels.push({
 				kind: 'text',
-				...valueAxisLabelPlacement(layout, axis?.tickLblPos, 'left', axisX),
+				...valueAxisLabelPlacement(layout, axis?.tickLblPos, 'left', axisX, categoriesReversed),
 				y,
 				text: formatTick(val, axis),
 				...chartAxisTextStyle(axis),

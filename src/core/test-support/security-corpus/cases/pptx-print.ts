@@ -70,6 +70,17 @@ export const cases: readonly SecurityCase[] = [
 			{ policy: true, beforeBody: true, beforeContent: true },
 		],
 	},
+	// The policy's anchor regular expressions (`/<head(?:\s[^>]*)?>/` and the `<html` one) rescanned
+	// the rest of the document from every unclosed `<head` or `<html`: quadratic time.
+	{
+		name: 'placing the no-script policy takes linear time in unclosed head and html tags',
+		limits: { ms: 1000, heapMb: 64 },
+		run() {
+			const out = withoutScriptPolicy('<head\t'.repeat(15_000) + '<html\t'.repeat(15_000));
+			return { policyFirst: out.startsWith('<meta http-equiv="Content-Security-Policy"') };
+		},
+		expected: { policyFirst: true },
+	},
 	{
 		name: 'an online video id cannot move the embed to another page of the host',
 		limits: { ms: 1000, heapMb: 64 },

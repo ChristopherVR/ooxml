@@ -118,6 +118,21 @@ describe('withoutScriptPolicy', () => {
 		);
 	});
 
+	it('skips tags that only start with head or html, and ignores case', () => {
+		expect(withoutScriptPolicy('<header>h</header><HTML\tlang="en">x')).toMatch(
+			/^<header>h<\/header><HTML\tlang="en"><meta [^>]*>x$/u,
+		);
+		expect(withoutScriptPolicy('<head\tid="a"')).toMatch(/^<meta [^>]*><head\tid="a"$/u);
+	});
+
+	it('takes linear time on many unclosed head and html tags', () => {
+		// The anchor regular expressions rescanned the rest of this from every `<head`.
+		const html = '<head\t'.repeat(50_000) + '<html\t'.repeat(50_000);
+		const started = performance.now();
+		expect(withoutScriptPolicy(html).startsWith('<meta ')).toBe(true);
+		expect(performance.now() - started).toBeLessThan(500);
+	});
+
 	it('goes first on a fragment, and is written to a print window', () => {
 		expect(withoutScriptPolicy('<p>n</p>')).toMatch(/^<meta [^>]*><p>n<\/p>$/u);
 		expect(policy(withoutScriptPolicy('<p>n</p>'))?.[0]).not.toContain('img-src');

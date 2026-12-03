@@ -1,0 +1,25 @@
+// `ooxml-core/email`: e-mail import. `parseEml` reads RFC 5322 / MIME messages and `parseMsg`
+// Outlook messages ([MS-OXMSG], with compressed RTF bodies) into one model; `exportEmailPdf`
+// prints that model like Outlook's memo style. DOM-free and network-free. Not re-exported from the
+// root entry: the .msg reader inlines ole2's CFB reader, and the PDF writer loads on first export.
+export type { EmailAddress, EmailAttachment, EmailBody, EmailMessage } from './model';
+export {
+	DEFAULT_EMAIL_LIMITS,
+	EmailFormatError,
+	EmailLimitError,
+	type EmailLimitCode,
+	type EmailLimits,
+	type EmailReadOptions,
+} from './limits';
+export { parseEml } from './eml';
+export { parseMsg } from './msg';
+export { decompressRtf } from './rtf-compressed';
+export { rtfBody, type RtfBody } from './rtf-body';
+export { emailHtmlBlocks, type EmailBlock, type EmailInline } from './html-flow';
+export {
+	exportEmailPdf,
+	type EmailPdfOptions,
+	type EmailPdfReport,
+	type EmailPdfResult,
+} from './pdf-export';
+export { parseEmail } from './detect';

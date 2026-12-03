@@ -5,7 +5,7 @@ describe('field instruction words', () => {
 	it('reads the field type, quoted and bare arguments and switches', () => {
 		expect(fieldTokens(' STYLEREF "Doc Number" \\l \\* MERGEFORMAT ')).toEqual([
 			{ kind: 'text', value: 'STYLEREF' },
-			{ kind: 'text', value: 'Doc Number' },
+			{ kind: 'text', value: 'Doc Number', quoted: true },
 			{ kind: 'switch', value: 'l' },
 			{ kind: 'switch', value: '*' },
 			{ kind: 'text', value: 'MERGEFORMAT' },
@@ -15,7 +15,7 @@ describe('field instruction words', () => {
 	it('keeps escaped quotes and backslashes inside quotes, and reads a switch without a space', () => {
 		expect(fieldTokens('REF "Say \\"hi\\" at C:\\\\docs" \\*Upper \\H')).toEqual([
 			{ kind: 'text', value: 'REF' },
-			{ kind: 'text', value: 'Say "hi" at C:\\docs' },
+			{ kind: 'text', value: 'Say "hi" at C:\\docs', quoted: true },
 			{ kind: 'switch', value: '*' },
 			{ kind: 'text', value: 'Upper' },
 			{ kind: 'switch', value: 'h' },

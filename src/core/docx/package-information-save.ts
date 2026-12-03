@@ -74,8 +74,11 @@ async function patchProperties(zip: JSZip, next: PackageInformation, prior: Pack
 		zip.file(CORE, writeCoreProperties(props, core));
 	}
 	const appKeys = ['company', 'manager', 'hyperlinkBase', 'template'] as const;
-	const app = await zip.file(APP)?.async('string');
-	if (app && appKeys.some((key) => changed(next[key], prior[key]))) {
+	// The part is only inflated when a field changed: an untouched one, however large, is copied.
+	const app = appKeys.some((key) => changed(next[key], prior[key]))
+		? await zip.file(APP)?.async('string')
+		: undefined;
+	if (app) {
 		const props = parseAppProperties(app);
 		for (const key of appKeys) {
 			const value = next[key];

@@ -39,7 +39,8 @@ export function valueToX(val: number, range: ValueRange, leftX: number, rightX: 
 }
 
 /**
- * Vertical value gridlines + bottom tick labels (the transposed value axis).
+ * Vertical value gridlines + tick labels below the plot, or above it when `labelsAtTop`
+ * (the transposed value axis).
  * `showMajorGridlines` comes from `shouldRenderMajorGridlines`, as on the
  * column engine; gridlines take their line from `c:majorGridlines/c:spPr`.
  */
@@ -48,6 +49,7 @@ export function buildTransposedValueAxis(
 	layout: PlotLayout,
 	axis?: PptxChartAxisFormatting,
 	showMajorGridlines = true,
+	labelsAtTop = false,
 ): { gridlines: SvgLine[]; axisLabels: SvgText[] } {
 	const gridlines: SvgLine[] = [],
 		axisLabels: SvgText[] = [],
@@ -70,7 +72,7 @@ export function buildTransposedValueAxis(
 		axisLabels.push({
 			kind: 'text',
 			x,
-			y: layout.plotBottom + 12,
+			y: labelsAtTop ? layout.plotTop - 6 : layout.plotBottom + 12,
 			text: formatAxisValue(val),
 			fontSize: DEFAULT_CHART_TEXT_PX,
 			fill: AXIS_LABEL_COLOR,
@@ -80,17 +82,18 @@ export function buildTransposedValueAxis(
 	return { gridlines, axisLabels };
 }
 
-/** Left-anchored category labels, one per band, centred on the band. */
+/** Left-anchored category labels, one per band, centred on the band; the first at the bottom unless `reversed`. */
 export function buildSideCategoryLabels(
 	categoryLabels: ReadonlyArray<string>,
 	layout: PlotLayout,
+	reversed = false,
 ): SvgText[] {
 	const catCount = Math.max(categoryLabels.length, 1),
 		band = layout.plotHeight / catCount;
 	return categoryLabels.map((label, i) => ({
 		kind: 'text' as const,
 		x: layout.plotLeft - 4,
-		y: layout.plotTop + band * (i + 0.5),
+		y: reversed ? layout.plotTop + band * (i + 0.5) : layout.plotBottom - band * (i + 0.5),
 		text: label,
 		fontSize: DEFAULT_CHART_TEXT_PX,
 		fill: AXIS_LABEL_COLOR,

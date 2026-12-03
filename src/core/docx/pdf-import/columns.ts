@@ -91,6 +91,28 @@ function hasTableTabs(column: Line[], right: number): boolean {
 	return false;
 }
 
+/**
+ * Full lines in a text column can have gaps wider than a tab, especially with justification.
+ * Keeps real hanging-list and leader tabs and normalizes the word gaps.
+ */
+function wordGaps(column: Line[], right: number): void {
+	for (const line of column) {
+		if (right - line.right > Math.max(3, line.size * 0.4)) continue;
+		const marker = markerOf(line);
+		let at = 0;
+		for (const fragment of line.fragments) {
+			at += fragment.text.length;
+			if (!fragment.leader && (!marker || at > marker.length))
+				fragment.text = fragment.text.replace(/\t/g, ' ');
+		}
+		// A space drawn past the gutter (the other column's) leaves no gap after a full line.
+		while (line.fragments.length > 1 && !line.fragments.at(-1)!.text.trim()) line.fragments.pop();
+		const last = line.fragments.at(-1)!;
+		if (/\s\s$/.test(last.text)) last.text = `${last.text.trimEnd()} `;
+		line.text = line.fragments.map((fragment) => fragment.text).join('');
+	}
+}
+
 function region(
 	lines: Line[],
 	from: number,
@@ -144,22 +166,7 @@ function region(
 		(Math.max(...widths) > 1.5 * Math.min(...widths) && area.right - bounds.at(-1)![1] > 1.5 * size)
 	)
 		return undefined;
-	// Full lines in a text column can have gaps wider than a tab, especially with
-	// justification. Keep real hanging-list and leader tabs and normalize the word gaps.
-	columns.forEach((column, index) => {
-		const right = bounds[index]![1];
-		for (const line of column) {
-			if (right - line.right > Math.max(3, line.size * 0.4)) continue;
-			const marker = markerOf(line);
-			let at = 0;
-			for (const fragment of line.fragments) {
-				at += fragment.text.length;
-				if (!fragment.leader && (!marker || at > marker.length))
-					fragment.text = fragment.text.replace(/\t/g, ' ');
-			}
-			line.text = line.fragments.map((fragment) => fragment.text).join('');
-		}
-	});
+	columns.forEach((column, index) => wordGaps(column, bounds[index]![1]));
 	return {
 		end,
 		band: {
@@ -171,6 +178,43 @@ function region(
 			space,
 		},
 	};
+}
+
+/** The column a line sits in from edge to edge, if it crosses no gutter. */
+function columnOf(line: Line, band: ColumnBand): number {
+	const slack = Math.max(2, line.size * 0.2);
+	return band.bounds.findIndex(
+		([left, right]) => line.left >= left - slack && line.right <= right + slack,
+	);
+}
+
+/**
+ * How many of the lines just above a column region belong to it: columns whose first lines never
+ * share a baseline (paragraph spacing offsets them) start above the first line with ink on both
+ * sides of the gutter. Each such line stays inside one column, and together they reach more than
+ * one column, so a heading over the first column alone stays above the region (#695).
+ */
+function linesAbove(single: Line[], band: ColumnBand): number {
+	let count = 0;
+	const reached = new Set<number>();
+	let below = Math.min(...band.columns.map((column) => column[0]!.baseline));
+	for (let at = single.length - 1; at >= 0; at--) {
+		const line = single[at]!;
+		const column = columnOf(line, band);
+		if (column < 0 || below - line.baseline > 4 * line.size) break;
+		reached.add(column);
+		below = line.baseline;
+		count++;
+	}
+	if (reached.size < 2) return 0;
+	const above = single.slice(single.length - count);
+	band.columns.forEach((column, index) => {
+		const own = above.filter((line) => columnOf(line, band) === index);
+		wordGaps(own, band.bounds[index]![1]);
+		column.unshift(...own);
+	});
+	band.top = Math.min(band.top, ...above.map((line) => line.top));
+	return count;
 }
 
 /** The page's lines as single-column runs and column regions, top to bottom. */
@@ -185,6 +229,7 @@ export function splitColumns(lines: Line[], area: TextArea): Band[] {
 			at++;
 			continue;
 		}
+		single = single.slice(0, single.length - linesAbove(single, found.band));
 		if (single.length) bands.push({ kind: 'single', lines: single });
 		single = [];
 		bands.push(found.band);

@@ -6,10 +6,24 @@ released that day; the full history of each package is in its own `CHANGELOG.md`
 
 ## 2026-12-03
 
-_Releases: pptx-react-viewer@5.6.1, pptx-vue-viewer@5.6.1, pptx-angular-viewer@5.6.1, pptx-svelte-viewer@5.6.1, pptx-vanilla-viewer@4.6.1_
+_Releases: pptx-react-viewer@5.6.2, pptx-react-viewer@5.6.1, pptx-vue-viewer@5.6.2, pptx-vue-viewer@5.6.1, pptx-angular-viewer@5.6.2, pptx-angular-viewer@5.6.1, pptx-svelte-viewer@5.6.2, pptx-svelte-viewer@5.6.1, pptx-vanilla-viewer@4.6.2, pptx-vanilla-viewer@4.6.1_
 
 ### Bug Fixes
 
+- **chart:** Align Calc column and combination print geometry ([5eaf8f5](https://github.com/ChristopherVR/ooxml/commit/5eaf8f5ee625c2a30167a49df994bc41b0b60769))
+- **chart:** Match Calc histogram and legend bounds ([dfe45bf](https://github.com/ChristopherVR/ooxml/commit/dfe45bf0bf12367574d63e555d1ea832c4b1947a))
+- **chart:** Position Calc secondary axis labels ([dba1188](https://github.com/ChristopherVR/ooxml/commit/dba118878e0f2175bb1b58d97f71e3636a7a5694))
+- **xlsx:** Align Calc equation fallback on the drawing grid ([41ed12c](https://github.com/ChristopherVR/ooxml/commit/41ed12c68d273d5b0305880b032e630ec2125717))
+- **docx:** Shape enabled standard ligatures in Word PDF export ([317894f](https://github.com/ChristopherVR/ooxml/commit/317894fc4f2b1d6b46fd805b1c013ab86ab6922f))
+- **chart:** Match Calc PDF chart placeholder typography ([22860d8](https://github.com/ChristopherVR/ooxml/commit/22860d8ec96bc368ff0dd441d30141a9e589db6f))
+- **chart:** Map Calc PDF labels onto the drawing device ([392a4f4](https://github.com/ChristopherVR/ooxml/commit/392a4f4a441aab5e58b4e0f8f5c7dad9bc58cca4))
+- **chart:** Match Calc PDF column chart captions and legends ([e8eac5c](https://github.com/ChristopherVR/ooxml/commit/e8eac5cdbf724944bfd55f820468fa4a7204aabb))
+- **docx:** Retain theme tint and shade byte precision ([1ef25f6](https://github.com/ChristopherVR/ooxml/commit/1ef25f665d60a58ace32d4ba3796bf82e433bfed))
+- **chart:** Align Calc bubble and combination axes with print metrics ([aa431a7](https://github.com/ChristopherVR/ooxml/commit/aa431a7efe96b7de7a2b512a0ffa6a32284c8547))
+- **opc:** Leave oversized extended properties unread on open ([65098b2](https://github.com/ChristopherVR/ooxml/commit/65098b2368e7409533d1c9c54112f5227634d262))
+- **chart:** Place value-axis labels at the category axis end ([457b92e](https://github.com/ChristopherVR/ooxml/commit/457b92ed1f94d0fa968f75abf70c3ef14f1c9746))
+- **pptx:** Inherit character spacing from master and layout styles ([e7177cc](https://github.com/ChristopherVR/ooxml/commit/e7177cc8c2bd00e7839b9b30c3121e89424c3e60))
+- **pptx:** Follow category orientation for on-screen value labels ([725a753](https://github.com/ChristopherVR/ooxml/commit/725a75312c5ccf5acecffb5de73b9f5550439e47))
 - **pptx:** Add the PDF corpus and render tiled backgrounds ([258c681](https://github.com/ChristopherVR/ooxml/commit/258c68159b2e79b361456381f320402bd89e0a3a))
 - **pptx:** Preserve slide geometry and text in PDF export ([bff1e07](https://github.com/ChristopherVR/ooxml/commit/bff1e07276738f6e0e85c07233d2543d543d9ad7))
 - **xlsx:** Preserve strict workbooks and match print behavior ([1470ffb](https://github.com/ChristopherVR/ooxml/commit/1470ffba417902db9218cc4059d09452dd12eedf))

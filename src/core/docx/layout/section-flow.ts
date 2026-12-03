@@ -8,6 +8,7 @@ import { placeParagraph } from './flow-paragraph';
 import { placeTable, tableKeepStartHeight } from './flow-table';
 import { placeTextFrame, sameTextFrame } from './flow-text-frame';
 import { layoutParagraph, type ParagraphLayoutResult } from './paragraph-layout';
+import { cachedWrappedLayout } from './paragraph-cache';
 import { stackParagraphs } from './table-layout';
 import { suppressesSpacing, widowControlEnabled } from './keep-rules';
 import type { TextMeasurer } from './measure';
@@ -393,17 +394,34 @@ export class SectionFlow {
 		const bottomPx = topPx + plain.contentHeightPx;
 		if (!exclusions.some((item) => item.yPx < bottomPx && item.yPx + item.heightPx > topPx))
 			return plain;
-		return layoutParagraph(
-			block,
-			width,
+		const columnLeftPx = page.marginLeftPx + this.cursor.column.xPx;
+		const track = { topPx: page.marginTopPx, bottomPx: page.heightPx - page.marginBottomPx };
+		const around = exclusions;
+		return cachedWrappedLayout(
 			this.measurer,
+			block,
+			() =>
+				JSON.stringify([
+					width,
+					start,
+					suppressHyphenOnLines ? [...suppressHyphenOnLines] : 0,
+					topPx,
+					columnLeftPx,
+					track,
+					// Lines start at `topPx`: objects ending above it do not change them.
+					around.filter((item) => item.yPx + item.heightPx > topPx),
+				]),
 			this.note,
-			lineBoxesFor(exclusions, topPx, page.marginLeftPx + this.cursor.column.xPx, width, {
-				topPx: page.marginTopPx,
-				bottomPx: page.heightPx - page.marginBottomPx,
-			}),
-			start,
-			suppressHyphenOnLines,
+			(note) =>
+				layoutParagraph(
+					block,
+					width,
+					this.measurer,
+					note,
+					lineBoxesFor(around, topPx, columnLeftPx, width, track),
+					start,
+					suppressHyphenOnLines,
+				),
 		);
 	}
 

@@ -680,14 +680,6 @@ export function adaptDocumentModel(
 		}
 		return { adapted, formatting };
 	}
-	function adaptRun(
-		run: TextRun,
-		paragraphStyleId: string | undefined,
-		markLabel?: string,
-		tableStyleRun?: RunFormatting,
-	): LayoutRun {
-		return adaptRunWithFormatting(run, paragraphStyleId, markLabel, tableStyleRun).adapted;
-	}
 	const labels = computeListLabels(model);
 	/** The list level's formatting overrides the paragraph's text or mark. */
 	function labelRun(label: ParagraphListLabel, base: LayoutRun): LayoutRun {

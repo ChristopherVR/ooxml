@@ -154,4 +154,41 @@ describe('Word PDF export with LibreOffice regression fixtures', () => {
 			),
 		).toBe(true);
 	});
+
+	// Word 16 (Range.Information): page 1 ends with the "PNG" caption, whose picture paragraph
+	// starts page 2; "Textbox - normal text" is on page 2 below the text box anchored in it.
+	it.each([
+		['Liberation metrics', true],
+		['estimated metrics', false],
+	] as const)('keeps text below a top-and-bottom text box with %s (#699)', async (_, named) => {
+		// LibreOffice names its fallback lists as one family; supply Liberation under those names.
+		const extra = fonts.flatMap((font) =>
+			font.family === 'Liberation Serif'
+				? [{ ...font, family: 'Liberation Serif;Times New Roman' }]
+				: font.family === 'Liberation Sans'
+					? [{ ...font, family: 'Liberation Sans;Arial' }]
+					: [],
+		);
+		const { model, media } = await fixture('skipimages');
+		const { bytes } = await exportDocxPdf(model, {
+			...(media ? { media } : {}),
+			fonts: named ? [...fonts, ...extra] : fonts,
+		});
+		const pdf = await openPdf(bytes);
+		if (named) expect(pdf.pageCount).toBe(2);
+		const pages = await Promise.all(Array.from({ length: pdf.pageCount }, (_, i) => pdf.page(i)));
+		if (named) {
+			expect(compact(linesOf(pages[0]!).at(-1)?.text ?? '')).toBe('PNG');
+			expect(compact(linesOf(pages[1]!)[0]?.text ?? '')).toBe('Text');
+		}
+		const boxPage = pages.find((page) => page.spans.some((span) => span.text.startsWith('Lorem')));
+		const box = boxPage?.spans.find((span) => span.text.startsWith('Lorem'));
+		const heading = boxPage?.spans.find(
+			(span) => span.fontSize > 17 && span.text.includes('normal'),
+		);
+		expect(box).toBeDefined();
+		expect(heading).toBeDefined();
+		// The box is 146.15 pt tall, its first baseline about 11 pt below its top (y runs down).
+		expect((heading?.y ?? 0) - (box?.y ?? 0)).toBeGreaterThan(146);
+	});
 });

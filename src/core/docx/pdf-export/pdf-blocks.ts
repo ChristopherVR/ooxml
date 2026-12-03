@@ -21,7 +21,8 @@ import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { DocxPdfHooks } from './pdf-hooks';
 import type { DocxPdfPictures } from './pdf-pictures';
 import { cssRgba, fillWith, type DocxPdfText } from './pdf-text';
-import { floorWordPdfPx } from './pdf-units';
+import { floorWordPdfPx, inWordPdfPagePoints, wordPdfPx } from './pdf-units';
+import { wordPdfPageBaselinePx, wordPdfPageColumnPx } from './pdf-word-baseline';
 import { paintNestedCellBorder } from './pdf-nested-cell-border';
 import { paintPageCellBorders, paintPageCellShading } from './pdf-page-cell-border';
 import { wordPdfLegacyCellColumnRows } from './pdf-word-baseline';
@@ -140,6 +141,55 @@ export function paragraphFrame(
 	}
 }
 
+/** Paint an isolated paragraph bottom rule in Word's physical page coordinates. */
+function paintPageBottomRule(
+	page: PdfVectorPage,
+	box: LayoutParagraphBox,
+	x: number,
+	y: number,
+	pageHeightPx: number,
+): boolean {
+	const frame = box.frame;
+	const border = frame?.borders?.bottom;
+	const line = box.lines.at(-1);
+	if (
+		!frame ||
+		!border ||
+		!line ||
+		frame.shading ||
+		frame.borders?.top ||
+		frame.borders?.left ||
+		frame.borders?.right ||
+		border.style !== 'solid' ||
+		border.compound ||
+		border.shadow
+	)
+		return false;
+	const width = floorWordPdfPx(border.widthPx);
+	if (width <= 0) return true;
+	const left = wordPdfPx(x) + wordPdfPx(frame.leftPx);
+	const column = (px: number) => Math.fround(wordPdfPageColumnPx(px, page.width / 0.75) * 0.75);
+	const row = (px: number) => (pageHeightPx - wordPdfPageBaselinePx(px, pageHeightPx)) * 0.75;
+	const top = wordPdfPx(y + line.yPx + line.heightPx) + floorWordPdfPx(border.spacePx);
+	const topPt = row(top);
+	const bottomPt = row(top + width);
+	const pageHeight = wordPdfPx(pageHeightPx) * 0.75;
+	const height = Math.fround(pageHeight - bottomPt) - Math.fround(pageHeight - topPt);
+	const native = (value: number) => Number(value.toPrecision(5));
+	inWordPdfPagePoints(page, pageHeightPx, () => {
+		if (!fillWith(page, border.color)) return;
+		const xPt = column(left);
+		page.rect(
+			native(xPt),
+			native(bottomPt),
+			native(column(left + wordPdfPx(frame.widthPx)) - xPt),
+			native(height),
+		);
+		page.op('f*');
+	});
+	return true;
+}
+
 function paintRunBorders(page: PdfVectorPage, line: LayoutLine, x: number, y: number): void {
 	for (const [index, first] of line.fragments.entries()) {
 		const border = first.textBorder;
@@ -202,6 +252,7 @@ export function paintParagraph(
 	originX: number,
 	originY: number,
 	columnRows?: number,
+	cellText = false,
 ): void {
 	const { page, text, pictures, hooks } = painter;
 	const x = originX + (box.xPx ?? 0);
@@ -210,7 +261,14 @@ export function paintParagraph(
 	if (box.frame) {
 		hooks?.decoration();
 		const { topPx, heightPx } = paragraphFrameBounds(box.frame, box.heightPx);
-		paragraphFrame(page, box.frame, x, y + topPx, heightPx);
+		if (
+			!text.pageHeightPx ||
+			text.origin ||
+			box.floating ||
+			cellText ||
+			!paintPageBottomRule(page, box, x, y, text.pageHeightPx)
+		)
+			paragraphFrame(page, box.frame, x, y + topPx, heightPx);
 	}
 	hooks?.beginParagraph(box, x, y);
 	text.paragraphXPx = x;
@@ -521,7 +579,8 @@ function paintTable(
 					const ty = rowY + rotation.yPx;
 					page.concat([0, direction, -direction, 0, tx, ty]);
 					const paint = () => {
-						for (const paragraph of paragraphs) paintParagraph(painter, paragraph, 0, 0);
+						for (const paragraph of paragraphs)
+							paintParagraph(painter, paragraph, 0, 0, undefined, true);
 						hooks?.close();
 					};
 					if (hooks)
@@ -545,6 +604,7 @@ function paintTable(
 							contentX,
 							contentY,
 							paragraph.xPx === undefined ? columnRows : undefined,
+							true,
 						);
 					hooks?.close();
 					if (clip) page.restore();

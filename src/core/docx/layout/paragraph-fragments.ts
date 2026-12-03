@@ -73,6 +73,10 @@ export function buildFragments(
 					runIndex,
 				};
 		if (entry.kernAfterPx) fragment.kernAfterPx = entry.kernAfterPx;
+		if (token.kind === 'tab') {
+			fragment.tab = true;
+			if (entry.positionalTab) fragment.positionalTab = entry.positionalTab;
+		}
 		if (entry.leader) fragment.leader = entry.leader;
 		else if (token.kind === 'tab') {
 			if (run?.marker && !run.marker.widthPx) fragment.listTab = true;

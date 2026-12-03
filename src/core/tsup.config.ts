@@ -19,6 +19,7 @@ const pdfWriteEntries = {
 	'pdf/write/index': 'pdf/write/index.ts',
 };
 const xlsxPdfEntry = { 'xlsx/pdf-export/index': 'xlsx/pdf-export/index.ts' };
+const emailEntry = { 'email/index': 'email/index.ts' };
 const coreRoot = dirname(fileURLToPath(import.meta.url));
 /** The published areas a relative import in the PDF writer resolves to, by their index file. */
 const SIBLING_ENTRIES = [
@@ -443,6 +444,25 @@ const configs: Options[] = [
 		splitting: false,
 		external: [...shared.external, 'ooxml-core/xml'],
 		esbuildPlugins: [siblingEntries, sharedPdfWriter],
+	},
+	// E-mail import: the .eml and .msg readers (with ole2's CFB reader inlined) are the entry; the
+	// printer is a chunk loaded on the first export, which takes the PDF writer from its own entry.
+	{
+		...shared,
+		entry: emailEntry,
+		format: ['esm'],
+		splitting: true,
+		esbuildPlugins: [sharedPdfWriter],
+		esbuildOptions(options) {
+			options.chunkNames = 'email/chunks/[name]-[hash]';
+		},
+	},
+	{
+		...shared,
+		entry: emailEntry,
+		format: ['cjs'],
+		splitting: false,
+		esbuildPlugins: [sharedPdfWriter],
 	},
 ];
 

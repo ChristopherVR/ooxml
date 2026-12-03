@@ -89,8 +89,18 @@ assert.ok(
 	),
 	'Consumer build must resolve the packaged worker',
 );
+// Since ooxml-ui 2.9.1 the parse worker serves edits through a dynamic import, which the consumer's
+// bundler may inline into the parse worker chunk; older releases ship a separate edit worker.
+const consumerAssets = readdirSync(resolve(temporary, 'build/assets'));
 assert.ok(
-	readdirSync(resolve(temporary, 'build/assets')).some((file) => /^edit-worker-.*\.js$/.test(file)),
+	consumerAssets.some((file) => /^edit-worker-.*\.js$/.test(file)) ||
+		consumerAssets.some(
+			(file) =>
+				/^parse-worker-.*\.js$/.test(file) &&
+				readFileSync(resolve(temporary, 'build/assets', file), 'utf8').includes(
+					'replace-plain-text',
+				),
+		),
 	'Consumer build must resolve the packaged edit worker',
 );
 run(process.execPath, [

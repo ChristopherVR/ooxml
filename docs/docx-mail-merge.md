@@ -119,7 +119,8 @@ A kept field (`unlink: false`) holds the value as its cached result, and Word sh
 opening. Word's Update Field (F9) on such a document shows `«Name»`, because the document has no
 data source attached (checked with Word 16); unlink the fields when the output must survive F9.
 An IF containing a table is replaced by the selected branch as document blocks, including when
-`unlink: false`.
+`unlink: false`. Text typed in the field code inside those tables becomes visible text, as Word
+shows it.
 Fields in headers and footers are always replaced by their values, even when fields are kept:
 Word 16 prints a MERGEFIELD kept in a header or footer of a document without mail merge settings
 (which the merged document is) as `«Name»`, not its result (#368). The result of such a field
@@ -283,7 +284,7 @@ still report errors from the DOCX writer.
 | Field                  | Evaluation                                                                                                                                                                                              |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `MERGEFIELD`           | Looks up the named column. `\b` and `\f` add text to a nonempty value. `\m` uses the ODSO mapping. `\v` converts ASCII letters, digits, and hyphens for vertical East Asian text.                       |
-| `IF`                   | Evaluates nested merge fields in the comparison and the chosen branch.                                                                                                                                  |
+| `IF`                   | Evaluates nested merge fields in the comparison and the chosen branch. Without an operator (`IF «x» "yes" "no"`), a non-empty expression selects the true text, as in Word.                             |
 | `NEXT`, `NEXTIF`       | Advance the current recipient inside the same output copy. If the list ends, later merge values are blank.                                                                                              |
 | `SKIPIF`               | Discards the current output copy when the comparison is true. The next copy starts after the last record consumed.                                                                                      |
 | `MERGEREC`, `MERGESEQ` | Show the current record position and the current output copy's sequence number, respectively.                                                                                                           |

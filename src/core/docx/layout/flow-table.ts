@@ -538,6 +538,9 @@ export function placeTable(
 	const followingChainHeights = new Map<number, number>();
 	const followingOverflows = () => {
 		if (table.floating || !linksToFollowing) return false;
+		// Word's legacy mode keeps the oversized chain that reached the table going after it, so the
+		// paragraphs it links to flow on below the last row even when they would fit a page (#692).
+		if (keeps?.releaseRowLinks) return true;
 		const width = cursor.columnWidthPx;
 		let height = followingChainHeights.get(width);
 		if (height === undefined) {

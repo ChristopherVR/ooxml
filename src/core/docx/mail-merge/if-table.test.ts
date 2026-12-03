@@ -117,3 +117,31 @@ it('reports the IF itself when its table lies outside a result branch (#675)', a
 	]);
 	expect(content(model.blocks)).toEqual(content(loaded.model.blocks));
 });
+
+it.each([
+	{ discount: '1.00', unlink: true },
+	{ discount: '1.00', unlink: false },
+	{ discount: '0.00', unlink: true },
+	{ discount: '0.00', unlink: false },
+])(
+	'keeps the text typed in the IF code in its table, discount=$discount unlink=$unlink (#688)',
+	async ({ discount, unlink }) => {
+		const loaded = await loadDocx(await fixture('if-table-labels-in-code'));
+		const { model } = await mergeFields(
+			loaded.model,
+			{ values: { amount: '10.00', discount } },
+			{ unlink },
+		);
+		const reopened = await loadDocx(await loaded.save(model));
+		const rows = [['Lorem total', '10.00']];
+		if (discount !== '0.00') rows.push(['Ipsum discount', discount]);
+		expect(content(reopened.model.blocks).filter(Array.isArray)).toEqual([rows]);
+		expect(content(reopened.model.blocks).filter((block) => typeof block === 'string')).toEqual([
+			'Before.',
+			'',
+			'',
+			'After.',
+		]);
+		if (unlink) expect((await listMergeFields(reopened.model)).fields).toEqual([]);
+	},
+);

@@ -129,7 +129,8 @@ test.describe('File tab', () => {
 		expect(pdf.raw).toContain('/Type /Page ');
 		expect(pdf.raw).not.toContain('/Subtype /Image');
 		// The text is real PDF text, written word by word with its spaces.
-		expect(pdf.words).toBe('Hello file tab');
+		// Word's PDF draws each paragraph mark as a space, so the text ends with one.
+		expect(pdf.words).toBe('Hello file tab ');
 		expect(pdf.raw).toContain('/StructTreeRoot');
 		expect(printed).toBe(false);
 	});
@@ -220,7 +221,8 @@ test.describe('File tab', () => {
 		await options.getByRole('spinbutton', { name: 'To' }).fill('2');
 		await options.getByRole('button', { name: 'Export' }).click();
 		const pdf = await readPdf((await (await pending).path())!);
-		expect(pdf.words).toBe('Page two');
+		// Word's PDF draws each paragraph mark as a space, so the text ends with one.
+		expect(pdf.words).toBe('Page two ');
 		expect(pdf.raw.match(/\/Type \/Page /g)).toHaveLength(1);
 	});
 

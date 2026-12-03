@@ -25,8 +25,19 @@ export function sectionXml(section: SectionLayout, references: string): string {
 			'w:gutter': 0,
 		}) +
 		columnsXml(section.columns) +
+		(section.laterTop !== undefined ? '<w:titlePg/>' : '') +
 		'</w:sectPr>'
 	);
+}
+
+/**
+ * The default header of a section whose later pages start lower than its first (#696): one empty
+ * paragraph exactly as tall as the room between the header's top and the later pages' text, so
+ * Word pushes their text down to it. The first page has no header and keeps `margins.top`.
+ */
+export function laterPagesHeader(section: SectionLayout): string {
+	const height = twips((section.laterTop ?? section.margins.top) - section.header);
+	return `<w:p><w:pPr><w:pStyle w:val="Header"/><w:spacing w:before="0" w:after="0" w:line="${Math.max(20, height)}" w:lineRule="exact"/></w:pPr></w:p>`;
 }
 
 function columnsXml(columns: ColumnLayout | undefined): string {

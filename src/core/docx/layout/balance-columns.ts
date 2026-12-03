@@ -48,6 +48,30 @@ export function canBalanceBlock(block: LayoutBlock): boolean {
 	);
 }
 
+/**
+ * A copy of a page another section continues on, for one balancing trial: the trial appends
+ * columns, blocks and notes to it but never changes the boxes already placed.
+ */
+function continuedPage(page: LayoutPageBox): LayoutPageBox {
+	return {
+		...page,
+		columns: page.columns.map((column) => ({ ...column, blocks: column.blocks.slice() })),
+		...(page.sectionIndices ? { sectionIndices: page.sectionIndices.slice() } : {}),
+		...(page.floats ? { floats: page.floats.slice() } : {}),
+		...(page.footnotes
+			? {
+					footnotes: page.footnotes.map((note) => ({
+						...note,
+						paragraphs: note.paragraphs.slice(),
+					})),
+				}
+			: {}),
+		...(page.footnoteColumnAreas
+			? { footnoteColumnAreas: page.footnoteColumnAreas.map((area) => ({ ...area })) }
+			: {}),
+	};
+}
+
 /** Reflow only the final page at a lower column capacity, retaining earlier pages' capacity. */
 export function balanceColumns<T extends { balanceValid: boolean }>(
 	basePages: LayoutPageBox[],
@@ -61,7 +85,7 @@ export function balanceColumns<T extends { balanceValid: boolean }>(
 	// full-document deep clones per balanced multi-column section.
 	const prefix = baseTail ? basePages.slice(0, -1) : basePages;
 	const attempt = (heightPx: number) => {
-		const pages = baseTail ? [...prefix, structuredClone(baseTail)] : prefix.slice();
+		const pages = baseTail ? [...prefix, continuedPage(baseTail)] : prefix.slice();
 		const flow = run(pages, heightPx);
 		return { pages, flow };
 	};

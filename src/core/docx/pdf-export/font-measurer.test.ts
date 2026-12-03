@@ -66,6 +66,23 @@ describe('createFontFileMeasurer', () => {
 		expect(fresh.families.has('Nowhere')).toBe(true);
 	});
 
+	it('uses the Calibri line metrics when Word substitutes for a missing NexusSansOT font', () => {
+		const fonts = [
+			...referenceFonts(),
+			{ family: 'Calibri', data: font('FixtureMetricSans-Regular') },
+			{ family: 'Arial', data: font('LiberationSans-Regular') },
+		];
+		const spec = {
+			family: 'NexusSansOT',
+			sizePx: px(11),
+			bold: true,
+			fallback: { panose: '020B0504030101020102' },
+		};
+		const measure = createFontFileMeasurer(fonts);
+		expect(measure.lineHeightOf(spec)).toBe(measure.lineHeightOf({ ...spec, family: 'Calibri' }));
+		expect(measure.families.get(spec.family)).toEqual({ family: 'Calibri', source: 'substitute' });
+	});
+
 	it('estimates a family with no file from the Office advance tables', () => {
 		const estimate = createEstimatedMeasurer();
 		const fresh = createFontFileMeasurer([]);

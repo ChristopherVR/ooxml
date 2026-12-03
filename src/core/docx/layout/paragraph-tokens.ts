@@ -378,4 +378,5 @@ export interface PlacedToken {
 	spaceRunPx?: number;
 	forgetAlignment?: true;
 	leader?: LayoutFragment['leader'];
+	positionalTab?: LayoutFragment['positionalTab'];
 }

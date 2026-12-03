@@ -18,7 +18,11 @@
  */
 import type { PptxChartData } from 'ooxml-core/pptx';
 
-import { computeLayoutOptions, computeStackedValueRangeForAxis } from './chart-axis';
+import {
+	computeLayoutOptions,
+	computeStackedValueRangeForAxis,
+	primaryValueLabelsAtCategoryHighEnd,
+} from './chart-axis';
 import { primaryValueAxis } from './chart-gridlines-toggle';
 import { roundDragValue, shareToValue, valueFromY } from './chart-interaction';
 import { computeStackedSeriesPlots } from './chart-stacked-series';
@@ -69,7 +73,10 @@ export function buildStackedDragGeometry(
 			(sum, values, si) => (si === seriesIndex ? sum : sum + Math.abs(values[pointIndex] ?? 0)),
 			0,
 		),
-		layoutOpts = computeLayoutOptions(chartData.axes, chartData.dataTable, chartData.series.length),
+		layoutOpts = {
+			...computeLayoutOptions(chartData.axes, chartData.dataTable, chartData.series.length),
+			valueLabelsAtRight: primaryValueLabelsAtCategoryHighEnd(chartData.axes),
+		},
 		layout = computePlotLayout(element.width, element.height, chartData, true, layoutOpts),
 		// The same range `chart-cartesian.ts` draws with (same axis, bounds,
 		// orientation and `layout.autoPlotHeight`), so a drag never disagrees

@@ -57,6 +57,9 @@ export class RelationshipSet {
 }
 
 /** Collects the output parts, their content types and relationships, then zips them. */
+/** Stands for a carried part still compressed in the source archive (see `SourceIndex.deferred`). */
+const NOT_INFLATED = new Uint8Array(0);
+
 export class PackageWriter {
 	/** The InkML writer, loaded by the save when the workbook holds ink. */
 	inkml?: typeof import('#inkml-runtime');
@@ -83,7 +86,11 @@ export class PackageWriter {
 
 	/** The content written so far for a part, if any. */
 	peek(partName: string): Uint8Array | string | undefined {
-		return this.parts.get(partName);
+		const data = this.parts.get(partName);
+		if (data !== NOT_INFLATED) return data;
+		// A carried part the loader left compressed is inflated only when something reads it.
+		const source = this.verbatim.get(partName);
+		return source === undefined ? undefined : this.source?.bytes(source);
 	}
 
 	add(partName: string, data: Uint8Array | string, contentType?: string): void {
@@ -117,8 +124,9 @@ export class PackageWriter {
 	 */
 	carry(partName: string, as = partName): void {
 		const source = this.source;
-		const bytes = source?.bytes(partName);
-		if (!source || !bytes || this.parts.has(as)) return;
+		if (!source || !source.has(partName) || this.parts.has(as)) return;
+		const bytes = source.deferred(partName) ? NOT_INFLATED : source.bytes(partName);
+		if (!bytes) return;
 		this.add(as, bytes, source.contentType(partName));
 		this.verbatim.set(as, partName);
 		const relsPart = relationshipsPartFor(partName);
@@ -207,7 +215,7 @@ export class PackageWriter {
 					// Untouched carried entry: copy raw compressed bytes and CRC-32 verbatim.
 					continue;
 				}
-				updates.set(name, this.parts.get(name) ?? '');
+				updates.set(name, this.peek(name) ?? '');
 			}
 			if (!base.entries.has('[Content_Types].xml')) {
 				updates.set('[Content_Types].xml', contentTypes);
@@ -215,7 +223,7 @@ export class PackageWriter {
 			for (let i = 0; i < names.length; i++) {
 				const name = names[i]!;
 				if (!base.entries.has(name)) {
-					updates.set(name, this.parts.get(name) ?? '');
+					updates.set(name, this.peek(name) ?? '');
 				}
 			}
 			return writeZipIncrementalSync(base, updates, deletes, {
@@ -227,7 +235,7 @@ export class PackageWriter {
 		updates.set('[Content_Types].xml', contentTypes);
 		for (let i = 0; i < names.length; i++) {
 			const name = names[i]!;
-			updates.set(name, this.parts.get(name) ?? '');
+			updates.set(name, this.peek(name) ?? '');
 		}
 		return writeZipIncrementalSync(null, updates, undefined, {
 			level: 3,
@@ -241,7 +249,7 @@ export class PackageWriter {
 		const options = { date, createFolders: false } as const;
 		zip.file('[Content_Types].xml', this.contentTypesXml(), options);
 		const names = [...this.parts.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-		for (const name of names) zip.file(name, this.parts.get(name) ?? '', options);
+		for (const name of names) zip.file(name, this.peek(name) ?? '', options);
 		for (const step of this.finishers) await step(zip);
 		keepCompressedMedia(zip);
 		return zip.generateAsync({

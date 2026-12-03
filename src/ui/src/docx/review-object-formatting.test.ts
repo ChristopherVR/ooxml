@@ -14,7 +14,13 @@ function content(model: DocumentModel) {
 	return model.blocks.map((block) =>
 		block.type === 'paragraph'
 			? block.runs.map(
-					({ sourceRunPropertiesXml: _source, restoredRunPropertiesXml: _restored, ...run }) => run,
+					// Word gives each resolved revision a new formatting session (`w:rsidRPr`).
+					({
+						sourceRunPropertiesXml: _source,
+						restoredRunPropertiesXml: _restored,
+						formattingSessionId: _formatting,
+						...run
+					}) => run,
 				)
 			: '[table]',
 	);

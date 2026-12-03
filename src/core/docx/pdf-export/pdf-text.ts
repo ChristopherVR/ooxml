@@ -577,6 +577,7 @@ export class DocxPdfText {
 						options,
 						this.fonts,
 						(page.width * 4) / 3,
+						this.paragraphXPx,
 					) ?? x;
 			}
 			// A colour glyph (COLR/CPAL) is drawn as its coloured layers, never as the base outline.

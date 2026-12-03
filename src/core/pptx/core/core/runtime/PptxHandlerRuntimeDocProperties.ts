@@ -12,6 +12,7 @@ import {
 	parseCoreProperties as parseSharedCoreProperties,
 	parseCustomPropertyTexts,
 } from '../../../../opc/properties/index';
+import { oversizedAppPropertiesEntry } from '../../../../opc/property-part-entry';
 import { parseActiveXControlsFromSlide } from '../../utils/activex-parser';
 import { resolveContentType } from '../../utils/customer-data-package';
 import { safeResolveZipPath } from '../../utils/safe-path';
@@ -78,6 +79,8 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	 */
 	protected async parseAppProperties(): Promise<PptxAppProperties | undefined> {
 		try {
+			// A part over the shared bound is left unread and saved unchanged.
+			if (oversizedAppPropertiesEntry(this.zip)) return undefined;
 			const xml = await this.readPartText('docProps/app.xml');
 			return xml === undefined ? undefined : toPptxAppProperties(parseSharedAppProperties(xml));
 		} catch (e) {

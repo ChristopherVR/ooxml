@@ -36,8 +36,11 @@ def baseline_recoveries(prior, fingerprint):
 
 
 def compare(reference, candidate, reference_pages_key="wordPages", *, exact=False):
-    result = compare_pdfs(reference, candidate, exact=exact)
+    result = compare_pdfs(reference, candidate, exact=exact, count_exact=True)
     result[reference_pages_key] = result.pop("referencePages")
+    result["sameExactRaster"] = result["samePageCount"] and not any(
+        page["exactDifferentPixels"] for page in result["pages"]
+    )
     return result
 
 
@@ -92,6 +95,8 @@ def regressions(previous, current, tolerance, recoveries=None, reference_engine=
                 changes.append({"id": id_, "page": number, "reason": f"Page size differs from {engine}."})
             if after["differentLines"] > before["differentLines"]:
                 changes.append({"id": id_, "page": number, "reason": f"More text lines differ from {engine}."})
+            if before.get("exactDifferentPixels") == 0 and after.get("exactDifferentPixels", 0) > 0:
+                changes.append({"id": id_, "page": number, "reason": f"A pixel-exact raster match with {engine} was lost."})
             if after["pixelDifference"] > before["pixelDifference"] + tolerance:
                 changes.append({"id": id_, "page": number, "reason": "Pixel difference increased."})
     return changes
@@ -140,10 +145,14 @@ def count_pdf_pages(path):
         return pdf.page_count
 
 
-def render_headless(bun, source, candidate, sha256, fonts, timeout):
+def render_headless(bun, source, candidate, sha256, fonts, timeout, clock=None):
+    args = [bun, str(HERE / "render.ts"), str(source), str(candidate), sha256]
+    if clock or fonts:
+        args.append(str(fonts) if fonts else "")
+    if clock:
+        args.append(clock or "")
     proc = subprocess.run(
-        [bun, str(HERE / "render.ts"), str(source), str(candidate),
-         sha256, *([str(fonts)] if fonts else [])],
+        args,
         timeout=timeout, capture_output=True, encoding="utf-8", errors="replace",
     )
     if proc.returncode != 2:
@@ -162,9 +171,14 @@ def summarize(results, without_word, viewer):
                "outputPages": sum(entry["outputPages"] for entry in successes),
                "knownLoadFailures": sum("knownLoadError" in entry for entry in results)}
     if not without_word:
+        exact_changed = sum(page["exactDifferentPixels"] for entry in successes for page in entry["pages"])
+        exact_total = sum(page["exactPixels"] for entry in successes for page in entry["pages"])
         summary.update(
             samePageCount=sum(entry["samePageCount"] for entry in successes),
             sameLines=sum(entry["sameLines"] for entry in successes),
+            sameExactRaster=sum(entry["sameExactRaster"] for entry in successes),
+            exactDifferentPixels=exact_changed,
+            exactPixels=exact_total,
             meanPixelDifference=round(sum(entry["pixelDifference"] for entry in successes) / len(successes), 6) if successes else None,
         )
         if viewer:
@@ -182,10 +196,12 @@ def main():
     p.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     p.add_argument("--documents", type=Path, help="Render candidates from this DOCX cache.")
     p.add_argument("--fonts", type=Path, help="Manifest of TTF files for candidate exports.")
+    p.add_argument("--clock", help="ISO date and time for date and time fields in headless exports.")
     p.add_argument("--viewer-layout", action="store_true", help="Compare PDFs and Print Layout page counts from the browser pass.")
     p.add_argument("--without-word", action="store_true", help="Validate the candidate PDF pipeline without Word references.")
     p.add_argument("--reference-engine", choices=REFERENCE_ENGINES, default="word")
     p.add_argument("--require-reference-metadata", action="store_true", help="Check each reference against its recording metadata.")
+    p.add_argument("--require-exact", action="store_true", help="Fail unless every document matches the native page count, text lines and raster pixels.")
     p.add_argument("--baseline", type=Path)
     p.add_argument("--exact", action="store_true",
                    help="Require matching page dimensions, text lines, and every raster pixel.")
@@ -195,10 +211,12 @@ def main():
     args = p.parse_args()
     if args.limit is not None and args.limit < 1 or args.timeout < 1 or not 0 <= args.pixel_regression <= 1:
         p.error("Invalid document limit, timeout, or pixel tolerance.")
-    if args.viewer_layout and args.documents:
-        p.error("The browser pass supplies the candidate PDFs.")
-    if args.without_word and (args.baseline or args.require_reference_metadata or args.exact):
-        p.error("Baseline comparisons, exact comparisons and reference metadata require Word PDFs.")
+    if args.viewer_layout and (args.documents or args.clock):
+        p.error("The browser pass supplies its own PDFs and regional settings.")
+    if args.without_word and (args.baseline or args.require_reference_metadata or args.require_exact or args.exact):
+        p.error("Baseline and exact comparisons require reference PDFs.")
+    if args.require_exact:
+        args.require_reference_metadata = True
     if args.reference_engine == "libreoffice":
         if args.without_word:
             p.error("Choose either a LibreOffice comparison or a candidate-only run.")
@@ -216,6 +234,8 @@ def main():
         profile["referenceEngine"] = args.reference_engine
     if args.exact:
         profile.update(pixelTolerance=0, rasterMode="exact")
+    if args.clock:
+        profile["clock"] = args.clock
     entries = docs(args.manifest)[:args.limit]
     prior = json.loads(args.baseline.read_text(encoding="utf-8")) if args.baseline else None
     recoveries = {}
@@ -249,6 +269,7 @@ def main():
             if args.documents:
                 observed_error = render_headless(
                     bun, args.documents / f"{id_}.docx", candidate, entry["sha256"], args.fonts, args.timeout,
+                    args.clock,
                 )
             elif args.viewer_layout or expected_error:
                 facts = json.loads(candidate.with_suffix(".json").read_text(encoding="utf-8"))
@@ -311,6 +332,8 @@ def main():
     if not args.without_word:
         print(f'{report["samePageCount"]} match {engine}\'s page count. '
               f'{report["sameLines"]} match line by line. {len(changes)} regressions.')
+        print(f'{report["sameExactRaster"]} match every raster pixel. '
+              f'{report["exactDifferentPixels"]} of {report["exactPixels"]} compared pixels differ exactly.')
     if args.viewer_layout:
         print(f'{report["sameViewerPdfPageCount"]} PDFs match the viewer page count.')
         if not args.without_word:
@@ -323,8 +346,13 @@ def main():
         name = results.get(id_, {}).get("path", id_)
         page = f' (page {change["page"]})' if "page" in change else ""
         print(f'{profile["candidateSource"]}: {name}{page}: {change["reason"]}', file=sys.stderr)
+    exact_failure = args.require_exact and (
+        summary["compared"] != len(results)
+        or summary["sameLines"] != len(results)
+        or summary["sameExactRaster"] != len(results)
+    )
     return int(summary["compared"] + summary["knownLoadFailures"] != len(results) or bool(changes)
-               or (args.exact and summary["exactMatches"] != len(results)))
+               or exact_failure or (args.exact and summary["exactMatches"] != len(results)))
 
 
 if __name__ == "__main__":

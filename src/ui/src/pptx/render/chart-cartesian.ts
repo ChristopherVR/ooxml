@@ -12,6 +12,7 @@ import type { PptxChartData, PptxElement } from 'ooxml-core/pptx';
 import { resolveChartTitleText } from './chart-auto-title';
 import {
 	computeLayoutOptions,
+	primaryValueLabelsAtCategoryHighEnd,
 	computeStackedValueRangeForAxis,
 	computeValueRangeForAxis,
 	computeValueRangeForChart,
@@ -63,7 +64,10 @@ export function buildCartesianViewModel(
 	}
 	const seriesCount = chartData.series.length;
 	// eslint-disable-next-line one-var -- pre-existing, unrelated to this change
-	const layoutOpts = computeLayoutOptions(chartData.axes, chartData.dataTable, seriesCount);
+	const layoutOpts = {
+		...computeLayoutOptions(chartData.axes, chartData.dataTable, seriesCount),
+		valueLabelsAtRight: primaryValueLabelsAtCategoryHighEnd(chartData.axes),
+	};
 	// eslint-disable-next-line one-var -- pre-existing, unrelated to this change
 	const layout = computePlotLayout(element.width, element.height, chartData, true, layoutOpts);
 	// eslint-disable-next-line one-var -- pre-existing, unrelated to this change

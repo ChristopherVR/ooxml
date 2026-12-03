@@ -42,6 +42,26 @@ export function chartAxisLabels(axis?: ChartAxisView): boolean {
 	return axis?.source.deleted !== true && axis?.source.tickLabelPosition !== 'none';
 }
 
+/**
+ * Whether value-axis tick labels sit at the high end of the category axis, as PowerPoint draws
+ * them: `nextTo` and `low` at its low end and `high` at its high end, after the category
+ * orientation (a reversed, `maxMin`, category axis swaps the two ends).
+ */
+export function valueTickLabelsAtCategoryHighEnd(
+	tickLabelPosition: string | undefined,
+	categoriesReversed: boolean | undefined,
+): boolean {
+	return (tickLabelPosition === 'high') !== !!categoriesReversed;
+}
+
+/** {@link valueTickLabelsAtCategoryHighEnd} for the axes of a chart view model. */
+export function valueLabelsAtCategoryHighEnd(axes?: ChartAxesView): boolean {
+	return valueTickLabelsAtCategoryHighEnd(
+		axes?.value?.source.tickLabelPosition,
+		axes?.category?.range.reverseOrder,
+	);
+}
+
 function options(axis: ChartAxis): ChartAxisOptions {
 	return {
 		...axis.scaling,

@@ -6,6 +6,8 @@
 export interface FieldToken {
 	kind: 'text' | 'switch';
 	value: string;
+	/** Set for an argument written in quotes. */
+	quoted?: true;
 }
 
 /**
@@ -30,7 +32,7 @@ export function fieldTokens(instr: string): FieldToken[] {
 				value += instr[index++];
 			}
 			index++;
-			tokens.push({ kind: 'text', value });
+			tokens.push({ kind: 'text', value, quoted: true });
 			continue;
 		}
 		const switchMatch = /^\\([*#@!]|[A-Za-z]{1,2}(?![A-Za-z]))/.exec(instr.slice(index));

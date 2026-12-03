@@ -2,6 +2,7 @@ import {
 	PROPERTY_CONTENT_TYPES,
 	PROPERTY_PART_NAMES,
 	RELATIONSHIP_TYPES,
+	isOversizedPropertyPart,
 	writeAppProperties,
 	writeCoreProperties,
 	writeCustomProperties,
@@ -95,6 +96,20 @@ export function appXml(workbook: Workbook, sourceIndex?: SourceIndex): string {
 	return writeAppProperties(props, source);
 }
 
+/**
+ * Saves the source `app.xml` as it came when it is over the shared property-part bound: the load
+ * did not read such a part, so it is not parsed and refreshed either.
+ */
+function carryOversizedApp(writer: PackageWriter, source: SourceIndex | undefined): boolean {
+	const name = source?.targetOfType('', RELATIONSHIP_TYPES.extendedProperties);
+	const size = name ? source?.byteLength(name) : undefined;
+	if (!name || size === undefined || !isOversizedPropertyPart(size)) return false;
+	// Under its own name the raw compressed entry is copied; elsewhere the bytes move unchanged.
+	if (name === PROPERTY_PART_NAMES.app) writer.carry(name);
+	else writer.add(PROPERTY_PART_NAMES.app, source!.bytes(name)!, CONTENT_TYPES.app);
+	return true;
+}
+
 /** Whether the package-root relationship of `type` is rewritten by {@link writeDocProps}. */
 export const regeneratesRootRel = (workbook: Workbook, type: string): boolean =>
 	type === RELATIONSHIP_TYPES.customProperties && workbook.properties.custom !== undefined;
@@ -112,7 +127,8 @@ export function writeDocProps(
 	source: SourceIndex | undefined,
 ): void {
 	writer.add(PROPERTY_PART_NAMES.core, coreXml(workbook, source), CONTENT_TYPES.core);
-	writer.add(PROPERTY_PART_NAMES.app, appXml(workbook, source), CONTENT_TYPES.app);
+	if (!carryOversizedApp(writer, source))
+		writer.add(PROPERTY_PART_NAMES.app, appXml(workbook, source), CONTENT_TYPES.app);
 	const custom = workbook.properties.custom;
 	if (custom === undefined) return;
 	const xml = writeCustomProperties(custom);

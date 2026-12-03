@@ -4,7 +4,13 @@ import { withComputedFieldRuns } from './computed-field-runs';
 import { layoutSections } from './page-flow';
 import { FLOAT_WRAP_NOTE } from './floats';
 import { positionFloats } from './position-floats';
-import { firstChangedExclusionPage, sameExclusions, wrapExclusions, type Exclusion } from './wrap';
+import {
+	firstChangedExclusionPage,
+	sameExclusions,
+	unionExclusions,
+	wrapExclusions,
+	type Exclusion,
+} from './wrap';
 import type { LayoutDocumentInput, StoryExclusions } from './input';
 import type { LayoutFloatBox, LayoutPageBox, LayoutResult } from './result';
 import type { TextMeasurer } from './measure';
@@ -13,21 +19,10 @@ import { reviewDocumentFormatting, reviewFormattingWarnings } from '../review-do
 import { storyTextBoxLayouts } from './story-flow';
 import { createStoryMargins } from './story-margins';
 import { createStoryWrap } from './story-floats';
-import { hasParagraphCache, registerParagraphCache } from './paragraph-cache';
+import { withParagraphCache } from './paragraph-cache';
 export { storyTextBoxLayouts } from './story-flow';
 
 const EMPTY_EXCLUSIONS = new Map<number, Exclusion[]>();
-
-function passCachedMeasurer(measurer: TextMeasurer): TextMeasurer {
-	if (hasParagraphCache(measurer)) return measurer;
-	const wrapped: TextMeasurer = {
-		widthOf: (text, font) => measurer.widthOf(text, font),
-		lineHeightOf: (font, text) => measurer.lineHeightOf(font, text),
-		...(measurer.ascentOf ? { ascentOf: measurer.ascentOf.bind(measurer) } : {}),
-	};
-	registerParagraphCache(wrapped, { readOnly: true, objectOnly: true });
-	return wrapped;
-}
 
 /** Paginates an engine-native `LayoutDocumentInput` (bypasses the DocumentModel adapter). */
 export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasurer): LayoutResult {
@@ -43,7 +38,7 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 		);
 	// Share a per-call WeakMap paragraph cache across float-convergence passes so unaffected
 	// paragraphs (and table cells/footnotes) are measured once instead of up to 4 times.
-	const activeMeasurer = hasFloatsOrFrames ? passCachedMeasurer(measurer) : measurer;
+	const activeMeasurer = hasFloatsOrFrames ? withParagraphCache(measurer) : measurer;
 	const pinnedFloatingTables = new Map<string, { pageIndex: number; yPx: number }>();
 	let sectionEndPages: number[] = [];
 	let sectionNotes: string[][] = [];
@@ -72,7 +67,9 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 	let story = input.storyWrap?.(result.pages);
 	let exclusions = combinedExclusions(result.pages, body, story);
 	let prevExclusions = EMPTY_EXCLUSIONS;
-	for (let pass = 0; exclusions.size && pass < 3; pass++) {
+	let passes = 3;
+	let settled = false;
+	for (let pass = 0; exclusions.size && pass < passes; pass++) {
 		const beforePage = firstChangedExclusionPage(prevExclusions, exclusions);
 		const nextEndPages: number[] = [];
 		const nextNotes: string[][] = [];
@@ -96,10 +93,20 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 		sectionEndPages = nextEndPages;
 		sectionNotes = nextNotes;
 		positionFloats(input, result.pages, undefined, flowedWraps);
+		const laidOutBody = body;
 		body = wrapExclusions(result.pages, flowedWraps);
 		story = input.storyWrap?.(result.pages);
 		const next = combinedExclusions(result.pages, body, story);
-		if (sameExclusions(next, exclusions)) break;
+		if (settled || sameExclusions(next, exclusions)) break;
+		if (sameExclusions(next, prevExclusions)) {
+			// Alternating between two layouts: lay out once more around both (#699).
+			body = unionExclusions(laidOutBody, body);
+			passes = pass + 2;
+			settled = true;
+			prevExclusions = exclusions;
+			exclusions = combinedExclusions(result.pages, body, story);
+			continue;
+		}
 		prevExclusions = exclusions;
 		exclusions = next;
 	}

@@ -15,6 +15,7 @@ export * from './embedded-packages';
 export * from './properties/index';
 export * as signature from './signature/index';
 export * from './zip-limits';
+export { oversizedAppPropertiesEntry } from './property-part-entry';
 export * from './zip-archive';
 export { zlibCompress } from './zlib';
 export { readDeclaredFonts, type DeclaredFonts } from './declared-fonts';

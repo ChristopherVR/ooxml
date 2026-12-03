@@ -1,5 +1,6 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
-// IF field (ECMA-376 Part 1, 17.16.5.25): IF expr1 operator expr2 trueText [falseText].
+// IF field (ECMA-376 Part 1, 17.16.5.25): IF expr1 operator expr2 trueText [falseText], or
+// IF expression trueText [falseText] without an operator.
 import { applyFieldFormat, parseFieldInstruction, type ParsedField } from './field-format';
 
 type ComparisonOp = '=' | '<>' | '<' | '<=' | '>' | '>=';
@@ -88,16 +89,28 @@ export function ifFieldResult(instr: string): string | undefined {
 	return evaluateIfField(field);
 }
 
-/** Resolves the operands and only the selected branch, so nested fields can be evaluated lazily. */
+/**
+ * Resolves the operands and only the selected branch, so nested fields can be evaluated lazily.
+ * Word 16 reads `IF expression trueText falseText` when the second argument is no operator: any
+ * non-empty expression (spaces included) selects the true text, an empty one the false text, and
+ * arguments after the false text are ignored. An unquoted expression, or a nested field's result,
+ * that starts with a digit is Word's "Unknown op code" error, so the saved result is kept.
+ */
 export function evaluateIfField(
 	field: ParsedField,
 	resolve: (arg: string) => string = (arg) => arg,
 ): string | undefined {
-	if (field.args.length < 4 || field.args.length > 5) return undefined;
 	const [left, op, right, trueText, falseText] = field.args;
-	if (left === undefined || op === undefined || right === undefined || trueText === undefined)
-		return undefined;
+	if (left === undefined) return undefined;
+	const branch = (test: boolean, yes = '', no = '') =>
+		applyFieldFormat(test ? resolve(yes) : resolve(no), field.format);
+	if (op === undefined || !isComparisonOp(op)) {
+		const expression = resolve(left);
+		if (!field.quoted.has(0) && /^\s*\d/.test(expression)) return undefined;
+		return branch(expression !== '', op, right);
+	}
+	// Word reports a missing second operand; a missing true text gives an empty result.
+	if (right === undefined || field.args.length > 5) return undefined;
 	const test = compareFieldValues(resolve(left), op, resolve(right));
-	if (test === undefined) return undefined;
-	return applyFieldFormat(resolve(test ? trueText : (falseText ?? '')), field.format);
+	return test === undefined ? undefined : branch(test, trueText, falseText);
 }

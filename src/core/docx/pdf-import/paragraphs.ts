@@ -75,9 +75,20 @@ function elementChange(previous: Line, line: Line): boolean {
 }
 
 const TERMINAL = /[.!?:;\u2026\u00bb\u201d"')\]]\s*$/;
-/** Single spacing as a multiple of the font size, when the face's line height is known. */
+/** The first fragment of the line's text: a list marker drawn on its own is skipped (#697). */
+function textFragment(line: Line): Fragment | undefined {
+	const inked = line.fragments.filter((fragment) => fragment.text.trim());
+	const marker = inked.length > 1 ? markerOf(line) : undefined;
+	if (marker && inked[0]!.text.trim() === marker.label) return inked[1];
+	return inked[0];
+}
+
+/**
+ * Single spacing as a multiple of the font size, when the face's line height is known. The face
+ * is the item text's, not a bullet's drawn in a symbol or other face before it (#697).
+ */
 function singleSpacing(line: Line): number | undefined {
-	const font = line.fragments.find((fragment) => fragment.text.trim())?.font;
+	const font = textFragment(line)?.font;
 	if (font?.lineHeightEm !== undefined) return font.lineHeightEm;
 	const family = font?.family.toLowerCase() ?? '';
 	if (/^(calibri|cambria|candara|consolas|corbel|constantia)$/.test(family)) return 1.2236;

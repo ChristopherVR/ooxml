@@ -117,6 +117,36 @@ export function splitBlocks(
 	return output;
 }
 
+/**
+ * A table of the IF branch that was selected, with the text typed into the IF's code (instruction
+ * runs outside the table's own fields) made visible text, as Word shows the field's result.
+ */
+function codeAsText(table: Table, depth = { open: 0 }): Table {
+	const rows = table.rows.map((row) =>
+		row.map((cell): TableCell => {
+			const blocks = cellSourceBlocks(cell).map((block): Block => {
+				if (block.type === 'table') return codeAsText(block, depth);
+				const runs = block.runs.map((run): TextRun => {
+					if (run.fieldChar === 'begin') depth.open++;
+					else if (run.fieldChar === 'end' && depth.open > 0) depth.open--;
+					else if (run.fieldCode !== undefined && !depth.open) {
+						const { fieldCode, ...rest } = run;
+						return { ...rest, text: fieldCode };
+					}
+					return run;
+				});
+				return { ...block, runs };
+			});
+			return {
+				...cell,
+				paragraphs: blocks.filter((item) => item.type === 'paragraph'),
+				...(cell.sourceBlocks && { sourceBlocks: blocks }),
+			};
+		}),
+	);
+	return { ...table, rows };
+}
+
 function mapTable(table: Table, paragraph: MapParagraph): Table {
 	let changed = false;
 	const rows = table.rows.map((row) =>
@@ -177,7 +207,9 @@ export function mapMergeStory(blocks: readonly Block[], paragraph: MapParagraph)
 			const projected = paragraph(joined, tableMarks);
 			if (projected === joined) output.push(...group);
 			else {
-				output.push(...splitBlocks(projected, group, used, (value) => mapTable(value, paragraph)));
+				output.push(
+					...splitBlocks(projected, group, used, (value) => mapTable(codeAsText(value), paragraph)),
+				);
 				changed = true;
 			}
 			index = end;

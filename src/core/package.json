@@ -1,6 +1,6 @@
 {
 	"name": "ooxml-core",
-	"version": "2.9.2",
+	"version": "2.10.0",
 	"description": "Shared OOXML logic for the Word, PowerPoint and Excel viewers: everything except the UI",
 	"keywords": [
 		"charts",
@@ -230,6 +230,11 @@
 			"types": "./dist/pdf/write/index.d.ts",
 			"import": "./dist/pdf/write/index.mjs",
 			"require": "./dist/pdf/write/index.cjs"
+		},
+		"./email": {
+			"types": "./dist/email/index.d.ts",
+			"import": "./dist/email/index.mjs",
+			"require": "./dist/email/index.cjs"
 		},
 		"./visio": {
 			"types": "./dist/visio/index.d.ts",

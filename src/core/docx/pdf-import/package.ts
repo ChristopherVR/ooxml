@@ -10,7 +10,7 @@ import type { Fragment } from './lines';
 import type { ListDefinition } from './lists';
 import { drawingXml } from './package-drawing';
 import { numberingXml } from './package-numbering';
-import { sectionXml } from './package-section';
+import { laterPagesHeader, sectionXml } from './package-section';
 import { tableXml } from './package-table';
 import {
 	bookmarkXml,
@@ -57,6 +57,12 @@ export interface SectionLayout {
 	columns?: ColumnLayout;
 	/** The section starts on the same page as the one before (a column layout change). */
 	continuous?: boolean;
+	/**
+	 * Points from the top of the page to the text of the pages after the section's first, when
+	 * page 1's text starts higher (`margins.top`): a different first page (`w:titlePg`) whose
+	 * default header reaches down to it (#696).
+	 */
+	laterTop?: number;
 }
 
 export interface StoryContent {
@@ -413,6 +419,23 @@ export async function writePackage(input: PackageInput): Promise<Uint8Array> {
 		`<Relationship Id="rId2" Type="${REL}/settings" Target="settings.xml"/>`,
 	);
 	let references = '';
+	const parts = { header: 0, footer: 0 };
+	const addStory = (
+		kind: 'header' | 'footer',
+		type: 'default' | 'first',
+		body: string,
+		rels?: string,
+	) => {
+		const tag = kind === 'header' ? 'w:hdr' : 'w:ftr';
+		const name = `${kind}${++parts[kind]}.xml`;
+		zip.file(`word/${name}`, `${XML_DECLARATION}<${tag} ${ROOT_NAMESPACES}>${body}</${tag}>`);
+		if (rels) zip.file(`word/_rels/${name}.rels`, rels);
+		overrides.push([`/word/${name}`, `${WML}.${kind}+xml`]);
+		const id = `rId${documentPart.rels.length + 1}`;
+		documentPart.rels.push(`<Relationship Id="${id}" Type="${REL}/${kind}" Target="${name}"/>`);
+		references += el(`w:${kind}Reference`, { 'w:type': type, 'r:id': id });
+	};
+	const laterSection = input.sections.find((section) => section.laterTop !== undefined);
 	for (const story of input.stories) {
 		const part = new Part();
 		const fields = new Map<string, string>([[String(story.pageNumber), 'PAGE']]);
@@ -435,17 +458,12 @@ export async function writePackage(input: PackageInput): Promise<Uint8Array> {
 			: picRuns
 				? `<w:p>${picRuns}</w:p>`
 				: '<w:p/>';
-		const tag = story.kind === 'header' ? 'w:hdr' : 'w:ftr';
-		const name = `${story.kind}1.xml`;
-		zip.file(`word/${name}`, `${XML_DECLARATION}<${tag} ${ROOT_NAMESPACES}>${body}</${tag}>`);
-		if (part.rels.length) zip.file(`word/_rels/${name}.rels`, part.xml());
-		overrides.push([`/word/${name}`, `${WML}.${story.kind}+xml`]);
-		const id = `rId${documentPart.rels.length + 1}`;
-		documentPart.rels.push(
-			`<Relationship Id="${id}" Type="${REL}/${story.kind}" Target="${name}"/>`,
-		);
-		references += el(`w:${story.kind}Reference`, { 'w:type': 'default', 'r:id': id });
+		addStory(story.kind, 'default', body, part.rels.length ? part.xml() : undefined);
+		// A different first page (#696) shows the same footer on page 1.
+		if (laterSection && story.kind === 'footer')
+			addStory('footer', 'first', body, part.rels.length ? part.xml() : undefined);
 	}
+	if (laterSection) addStory('header', 'default', laterPagesHeader(laterSection));
 	for (const kind of ['footnote', 'endnote'] as const) {
 		const list = kind === 'footnote' ? input.footnotes : input.endnotes;
 		if (!list?.length) continue;

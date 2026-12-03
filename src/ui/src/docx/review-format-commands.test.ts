@@ -63,11 +63,17 @@ for (const name of ['bold', 'multiple'])
 					);
 					expect(
 						actual.runs.map(
-							({ restoredRunPropertiesXml: _xml, revisionSessionId: _session, ...run }) => run,
+							// Word gives each resolved revision a new formatting session (`w:rsidRPr`).
+							({
+								restoredRunPropertiesXml: _xml,
+								revisionSessionId: _session,
+								formattingSessionId: _formatting,
+								...run
+							}) => run,
 						),
 					).toEqual(
 						(native.model.blocks[0] as Paragraph).runs.map(
-							({ revisionSessionId: _session, ...run }) => run,
+							({ revisionSessionId: _session, formattingSessionId: _formatting, ...run }) => run,
 						),
 					);
 				} else

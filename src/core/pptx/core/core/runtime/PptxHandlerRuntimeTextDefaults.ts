@@ -107,6 +107,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		if (textStyle.italic === undefined && levelStyle.italic !== undefined) {
 			textStyle.italic = levelStyle.italic;
 		}
+		if (textStyle.characterSpacing === undefined && levelStyle.characterSpacing !== undefined) {
+			textStyle.characterSpacing = levelStyle.characterSpacing;
+		}
 		if (textStyle.color === undefined) {
 			const inheritedColor = this.resolveLevelStyleColor(levelStyle);
 			if (inheritedColor !== undefined) {

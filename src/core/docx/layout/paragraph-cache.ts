@@ -11,6 +11,8 @@ interface ObjEntry {
 interface ParaObjCache {
 	byWidth: Map<number, ObjEntry>;
 	byToken?: Map<string, ObjEntry>;
+	/** Layouts around wrapped objects, by width, start, position and the exclusions met. */
+	byWrap?: Map<string, ObjEntry>;
 }
 
 interface IdEntry {
@@ -51,6 +53,22 @@ export function registerParagraphCache(
 		readOnly: Boolean(options.readOnly),
 		objectOnly: Boolean(options.objectOnly),
 	});
+}
+
+/**
+ * `measurer`, or a wrapper caching each paragraph's layout per width by object identity, for
+ * repeated layouts of the same blocks within one call (float passes, column balancing trials).
+ */
+export function withParagraphCache(measurer: TextMeasurer): TextMeasurer {
+	if (hasParagraphCache(measurer)) return measurer;
+	const wrapped: TextMeasurer = {
+		...(measurer.handlesGlyphFallback ? { handlesGlyphFallback: true } : {}),
+		widthOf: (text, font) => measurer.widthOf(text, font),
+		lineHeightOf: (font, text) => measurer.lineHeightOf(font, text),
+		...(measurer.ascentOf ? { ascentOf: measurer.ascentOf.bind(measurer) } : {}),
+	};
+	registerParagraphCache(wrapped, { readOnly: true, objectOnly: true });
+	return wrapped;
 }
 
 function copyLayout(result: ParagraphLayoutResult): ParagraphLayoutResult {
@@ -161,5 +179,39 @@ export function cachedParagraphLayout(
 			warnings,
 		});
 	}
+	return result;
+}
+
+/**
+ * A paragraph laid out around wrapped objects, cached by `key` (which must hold everything but the
+ * paragraph that the layout depends on). Column balancing trials repeat the same layouts.
+ */
+export function cachedWrappedLayout(
+	measurer: TextMeasurer,
+	paragraph: LayoutParagraph,
+	key: () => string,
+	note: (message: string) => void,
+	compute: (note: (message: string) => void) => ParagraphLayoutResult,
+): ParagraphLayoutResult {
+	const state = sessions.get(measurer);
+	if (!state) return compute(note);
+	let perPara = state.byObject.get(paragraph);
+	if (!perPara) {
+		perPara = { byWidth: new Map() };
+		state.byObject.set(paragraph, perPara);
+	}
+	perPara.byWrap ??= new Map();
+	const wrapKey = key();
+	const hit = perPara.byWrap.get(wrapKey);
+	if (hit) {
+		for (const warning of hit.warnings) note(warning);
+		return state.readOnly ? hit.result : copyLayout(hit.result);
+	}
+	const warnings: string[] = [];
+	const result = compute((warning) => {
+		warnings.push(warning);
+		note(warning);
+	});
+	perPara.byWrap.set(wrapKey, { result: state.readOnly ? result : copyLayout(result), warnings });
 	return result;
 }

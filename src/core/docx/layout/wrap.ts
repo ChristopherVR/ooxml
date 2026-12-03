@@ -141,6 +141,24 @@ export function sameExclusions(a: Map<number, Exclusion[]>, b: Map<number, Exclu
 	return true;
 }
 
+/**
+ * Both pages' exclusions, for a layout that would otherwise alternate between two states: a wrapped
+ * object near the foot of a page pushes its anchor paragraph to the next page, where the object no
+ * longer takes room on the first page, so the next pass brings the paragraph back (#699).
+ */
+export function unionExclusions(
+	a: Map<number, Exclusion[]>,
+	b: Map<number, Exclusion[]>,
+): Map<number, Exclusion[]> {
+	const union = new Map(a);
+	for (const [page, list] of b) {
+		const own = union.get(page) ?? [];
+		const added = list.filter((item) => !own.some((other) => sameExclusionList([item], [other])));
+		union.set(page, [...own, ...added]);
+	}
+	return union;
+}
+
 /** Earliest page index whose exclusion list differs between `a` and `b`, or `Infinity` if equal. */
 export function firstChangedExclusionPage(
 	a: Map<number, Exclusion[]>,

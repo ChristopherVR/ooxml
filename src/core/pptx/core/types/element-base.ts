@@ -271,6 +271,8 @@ export interface PlaceholderTextLevelStyle {
 	fontSize?: number | undefined;
 	bold?: boolean | undefined;
 	italic?: boolean | undefined;
+	/** Character spacing (`a:defRPr/@spc`) in hundredths of a point, like `TextStyle.characterSpacing`. */
+	characterSpacing?: number | undefined;
 	color?: string | undefined;
 	/**
 	 * The `a:defRPr/a:solidFill` node this level's {@link color} came from.

@@ -81,9 +81,31 @@ describe('Word IF field', () => {
 		expect(ifFieldResult('IF "cat" <> "dog" "different" "same" \\* UPPER')).toBe('DIFFERENT');
 	});
 
+	// Word 16 Fields.Update results (#689).
+	it('reads IF expression trueText falseText without an operator (#689)', () => {
+		expect(ifFieldResult('IF "lorem" "yes" "no"')).toBe('yes');
+		expect(ifFieldResult('IF "" "yes" "no"')).toBe('no');
+		expect(ifFieldResult('IF " " "yes" "no"')).toBe('yes');
+		expect(ifFieldResult('IF "0" "yes" "no"')).toBe('yes');
+		expect(ifFieldResult('IF lorem "yes" "no"')).toBe('yes');
+		expect(ifFieldResult('IF -1 "yes" "no"')).toBe('yes');
+		expect(ifFieldResult('IF "lorem" "yes" "no" "extra"')).toBe('yes');
+		expect(ifFieldResult('IF "" "yes"')).toBe('');
+		expect(ifFieldResult('IF "lorem"')).toBe('');
+		expect(ifFieldResult('IF "lorem" "yes" "no" \\* Upper')).toBe('YES');
+		// An operator still makes a comparison, quoted or not; a missing true text is empty.
+		expect(ifFieldResult('IF 1 = 1')).toBe('');
+		expect(ifFieldResult('IF "a" "=" "a" "yes" "no"')).toBe('yes');
+		// Word's "Unknown op code" error: an unquoted expression starting with a digit.
+		expect(ifFieldResult('IF 0 "yes" "no"')).toBeUndefined();
+		expect(ifFieldResult('IF 0abc "yes" "no"')).toBeUndefined();
+		expect(ifFieldResult('IF 1.5 "yes" "no"')).toBeUndefined();
+	});
+
 	it('returns undefined for malformed or unsupported IF instructions', () => {
 		expect(ifFieldResult('IF 1 == 1 "a" "b"')).toBeUndefined();
-		expect(ifFieldResult('IF 1 = 1')).toBeUndefined();
+		expect(ifFieldResult('IF')).toBeUndefined();
+		expect(ifFieldResult('IF "a" =')).toBeUndefined();
 		expect(ifFieldResult('IF 1 = 1 "1" "0" \\# "0.00"')).toBeUndefined();
 	});
 });

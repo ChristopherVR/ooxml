@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDocument, signedTwips, twips } from '../index';
 import { layoutDocument } from './layout';
+import { layoutDocumentIncremental } from './incremental-layout';
 import { FLOAT_WRAP_NOTE } from './floats';
 import type { LayoutDocumentInput, LayoutFloat, LayoutParagraph } from './input';
 import type { TextMeasurer } from './measure';
@@ -766,6 +767,40 @@ describe('text wrapping around floats', () => {
 					);
 				}
 			}
+		},
+	);
+
+	it.each([
+		['layoutDocument', (data: LayoutDocumentInput) => layoutDocument(data, measurer)],
+		[
+			'layoutDocumentIncremental',
+			(data: LayoutDocumentInput) => layoutDocumentIncremental(data, measurer, {}),
+		],
+	] as const)(
+		'%s keeps text below a box that pushes its anchor to the next page (#699)',
+		(_, layout) => {
+			// 29 lines fill 580 of the 800 px; the box fits below them, its paragraph's line does not.
+			const filler = Array.from({ length: 29 }, (_, i): LayoutParagraph => ({
+				kind: 'paragraph',
+				id: `p${i}`,
+				runs: [{ text: 'line' }],
+			}));
+			const anchor = anchoredIn('anchor', {
+				wrap: 'topAndBottom',
+				relativeFromV: 'paragraph',
+				offsetYPx: 6,
+				heightPx: 200,
+				sourceOffset: 1,
+			});
+			const { pages } = layout(input([...filler, anchor]));
+			const page = pages.find((item) => item.floats?.length);
+			const float = at(page?.floats, 0);
+			const box = page?.columns[0]?.blocks.find((block) => block.blockId === 'anchor');
+			if (box?.kind !== 'paragraph') throw new Error('Expected the anchor on the float page');
+			expect(page?.index).toBe(1);
+			expect(page!.marginTopPx + box.yPx + at(box.lines, 0).yPx).toBeGreaterThanOrEqual(
+				float.yPx + float.heightPx,
+			);
 		},
 	);
 });
