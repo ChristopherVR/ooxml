@@ -107,10 +107,9 @@ function calcGridMetrics(
 			: Math.max(1, Math.floor((points * 96) / 72 + 1e-7));
 	};
 	const defaultRow = row(sheet.defaultRowHeight);
-	// Calc's printer maps an implicit screen row to whole hundredths of a millimeter.
+	// Calc maps imported screen rows to whole hundredths of a millimeter when printing.
 	const deviceUnits = (value: number): number =>
 		Math.floor(value / CALC_PRINT_UNIT + 1e-9) * CALC_PRINT_UNIT;
-	const implicitHeight = calcAuthored ? defaultRow : deviceUnits(defaultRow);
 	const metrics = createPrintGridMetrics(sheet, {
 		defaultColumn,
 		defaultRow: sheet.format?.zeroHeight ? 0 : defaultRow,
@@ -118,11 +117,8 @@ function calcGridMetrics(
 		row,
 	});
 	const printRowHeight = (index: number) => {
-		const info = sheet.rowInfo.get(index);
-		if (exactRows.has(index)) return deviceUnits(metrics.rowHeight(index));
-		return info?.height !== undefined || info?.hidden || sheet.format?.zeroHeight
-			? metrics.rowHeight(index)
-			: implicitHeight;
+		const height = metrics.rowHeight(index);
+		return !calcAuthored || exactRows.has(index) ? deviceUnits(height) : height;
 	};
 	return {
 		...metrics,

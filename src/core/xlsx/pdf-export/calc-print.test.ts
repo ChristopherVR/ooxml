@@ -48,6 +48,20 @@ it('renders Excel hairlines as tenth-point solid strokes in the Calc profile', a
 	expect(strokes[0]?.dash ?? []).toEqual([]);
 });
 
+it('maps explicit Excel row heights to the Calc print grid', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	edit.setRowHeight(0, [0, 1], 15.75);
+	edit.setCellValue(0, 0, 0, 'First');
+	edit.setCellValue(0, 1, 0, 'Second');
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const { spans } = await (await openPdf(bytes)).page(0);
+	const first = spans.find(({ text }) => text === 'First');
+	const second = spans.find(({ text }) => text === 'Second');
+	if (!first || !second) throw new Error('Expected text from both fixed-height rows');
+	expect(second.y - first.y).toBeCloseTo(15.7323, 3);
+});
+
 it('continues the Calc page numbers across sheets and honors an explicit restart', async () => {
 	const workbook = createWorkbook({ sheets: ['First', 'Restarts', 'Continues'] });
 	const edit = createEditSession(workbook);
