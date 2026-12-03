@@ -24,11 +24,20 @@ function componentsToHex(values: number[]): string {
 	return `#${hexByte(r)}${hexByte(g)}${hexByte(b)}`;
 }
 
-async function numberArray(document: PdfDocument, value: PdfValue | undefined): Promise<number[]> {
+/** Most stitching pieces (and so colour stops) one shading function is read for. */
+const MAX_PIECES = 256;
+/** Deepest stitching function nesting; a function that lists itself ends here. */
+const MAX_FUNCTION_DEPTH = 8;
+
+async function numberArray(
+	document: PdfDocument,
+	value: PdfValue | undefined,
+	max = Infinity,
+): Promise<number[]> {
 	const resolved = await document.resolve(value);
 	if (!Array.isArray(resolved)) return [];
 	const out: number[] = [];
-	for (const item of resolved) {
+	for (const item of resolved.slice(0, max)) {
 		const n = await document.resolve(item);
 		if (isNumber(n)) out.push(n);
 	}
@@ -39,7 +48,9 @@ async function evalFunction(
 	document: PdfDocument,
 	fnValue: PdfValue | undefined,
 	t: number,
+	depth = 0,
 ): Promise<number[] | undefined> {
+	if (depth > MAX_FUNCTION_DEPTH) return undefined;
 	const resolved = await document.resolve(fnValue);
 	const dict =
 		resolved instanceof PdfStream ? resolved.dict : isDict(resolved) ? resolved : undefined;
@@ -58,8 +69,8 @@ async function evalFunction(
 	if (type === 3) {
 		const funcs = await document.resolve(dict.get('Functions'));
 		if (!Array.isArray(funcs) || !funcs.length) return undefined;
-		const bounds = await numberArray(document, dict.get('Bounds'));
-		const encode = await numberArray(document, dict.get('Encode'));
+		const bounds = await numberArray(document, dict.get('Bounds'), MAX_PIECES);
+		const encode = await numberArray(document, dict.get('Encode'), 2 * MAX_PIECES + 2);
 		const domain = await numberArray(document, dict.get('Domain'));
 		const d0 = domain[0] ?? 0;
 		const d1 = domain[1] ?? 1;
@@ -72,7 +83,7 @@ async function evalFunction(
 		const local = span > 0 ? (x - subStart) / span : 0;
 		const e0 = encode[index * 2] ?? 0;
 		const e1 = encode[index * 2 + 1] ?? 1;
-		return evalFunction(document, funcs[index], e0 + local * (e1 - e0));
+		return evalFunction(document, funcs[index], e0 + local * (e1 - e0), depth + 1);
 	}
 	return undefined;
 }
@@ -88,7 +99,7 @@ async function readStops(
 	if (dict) {
 		const type = await document.resolve(dict.get('FunctionType'));
 		if (type === 3) {
-			const bounds = await numberArray(document, dict.get('Bounds'));
+			const bounds = await numberArray(document, dict.get('Bounds'), MAX_PIECES);
 			const domain = await numberArray(document, dict.get('Domain'));
 			const d0 = domain[0] ?? 0;
 			const d1 = domain[1] ?? 1;
@@ -116,7 +127,9 @@ export async function readPdfShading(
 	if (!dict) return undefined;
 	const type = await document.resolve(dict.get('ShadingType'));
 	if (type !== 2 && type !== 3) return undefined;
-	const stops = await readStops(document, dict.get('Function'));
+	const stops = await document.memo('shading-stops', dict, () =>
+		readStops(document, dict.get('Function')),
+	);
 	if (stops.length < 2) return undefined;
 	if (type === 3) return { kind: 'radial', stops };
 	const coords = await numberArray(document, dict.get('Coords'));
@@ -129,6 +142,37 @@ export async function readPdfShading(
 		angle = ((deg % 360) + 360) % 360;
 	}
 	return { kind: 'linear', angle, stops };
+}
+
+/**
+ * The first colour a tiling pattern's content sets, or undefined. The pattern is decoded once per
+ * document, and what it inflates to is charged to the document's content byte budget, so a
+ * pattern set many times, or many bombs, cannot cost more than the budget allows.
+ */
+async function tilingColor(document: PdfDocument, stream: PdfStream): Promise<string | undefined> {
+	if (document.work.bytesLeft < 0) return undefined;
+	try {
+		const bytes = await document.streamBytes(stream);
+		document.work.bytesLeft -= bytes.length;
+		const lexer = new PdfLexer(bytes);
+		const ops: PdfValue[] = [];
+		for (let i = 0; i < 500; i++) {
+			const tok = lexer.object();
+			if (tok === EOF) break;
+			if (!(tok instanceof PdfKeyword)) {
+				ops.push(tok);
+				continue;
+			}
+			if (['g', 'rg', 'k', 'G', 'RG', 'K'].includes(tok.word)) {
+				const nums = ops.filter(isNumber);
+				if (nums.length) return componentsToHex(nums);
+			}
+			ops.length = 0;
+		}
+	} catch {
+		// Keep the fallback colour if the tiling stream cannot be inspected.
+	}
+	return undefined;
 }
 
 /** Reads a PDF Pattern resource (Type 2 shading pattern or Type 1 tiling pattern). */
@@ -159,31 +203,8 @@ export async function readPdfPattern(
 	if (type === 1) {
 		let fg = fallbackColor;
 		const paintType = await document.resolve(dict.get('PaintType'));
-		if (paintType === 1 && raw instanceof PdfStream) {
-			try {
-				const bytes = await document.streamBytes(raw);
-				const lexer = new PdfLexer(bytes);
-				const ops: PdfValue[] = [];
-				for (let i = 0; i < 500; i++) {
-					const tok = lexer.object();
-					if (tok === EOF) break;
-					if (!(tok instanceof PdfKeyword)) {
-						ops.push(tok);
-						continue;
-					}
-					if (['g', 'rg', 'k', 'G', 'RG', 'K'].includes(tok.word)) {
-						const nums = ops.filter(isNumber);
-						if (nums.length) {
-							fg = componentsToHex(nums);
-							break;
-						}
-					}
-					ops.length = 0;
-				}
-			} catch {
-				// Keep fallback colour if the tiling stream cannot be inspected.
-			}
-		}
+		if (paintType === 1 && raw instanceof PdfStream)
+			fg = (await document.memo('tiling-color', raw, () => tilingColor(document, raw))) ?? fg;
 		const nameLower = name.toLowerCase();
 		const preset = nameLower.includes('diag')
 			? 'ltDnDiag'
