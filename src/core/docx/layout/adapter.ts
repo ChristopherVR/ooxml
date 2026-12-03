@@ -457,8 +457,11 @@ export function adaptDocumentModel(
 			formatting.ligatures = 'standardContextual';
 		// Word draws a symbol (`w:sym`) in its own font, whatever the run's font is.
 		const latin =
-			resolveThemeFontReference(theme, formatting.fontTheme?.ascii ?? formatting.fontTheme?.hAnsi, 'ascii') ??
-			formatting.fontFamily;
+			resolveThemeFontReference(
+				theme,
+				formatting.fontTheme?.ascii ?? formatting.fontTheme?.hAnsi,
+				'ascii',
+			) ?? formatting.fontFamily;
 		const family =
 			(symbolOnly(run) && run.symbol?.font) ||
 			(formatting.forceComplexScript
@@ -681,7 +684,8 @@ export function adaptDocumentModel(
 				? revision
 				: undefined;
 		if (
-			revisionSessionId || formattingSessionId ||
+			revisionSessionId ||
+			formattingSessionId ||
 			formatting.language ||
 			formatting.noProof ||
 			textRevision ||
@@ -902,7 +906,9 @@ export function adaptDocumentModel(
 				tableStyleRun,
 			));
 		const markRun = () => markStyle().adapted;
-		const hasText = runs.some((run) => !run.hidden && (run.object || !isLineHeightSpacing(run.text)));
+		const hasText = runs.some(
+			(run) => !run.hidden && (run.object || !isLineHeightSpacing(run.text)),
+		);
 		const hasLineBreak =
 			hasText && runs.some((run) => !run.hidden && (run.breakAfter || run.text.includes('\n')));
 		const mark = !hasText || hasLineBreak ? markRun() : undefined;
@@ -1208,9 +1214,15 @@ export function adaptDocumentModel(
 		const sectionStart = index === 0 ? undefined : sectionBreak(section.type, reportOnce);
 		const nextSectionStart = nextSection && sectionBreak(nextSection.type, reportOnce);
 		const terminalParagraph = slice.at(markerId ? -2 : -1);
+		const splitTerminalPageMark =
+			compatibility.generation === 'legacy' && model.splitPageBreakAndParagraphMark;
 		// A section that starts on a new page takes over a terminal manual page break.
 		const ignoredBreak =
-			nextSectionStart === 'continuous' ? 'column' : nextSectionStart ? 'page' : undefined;
+			nextSectionStart === 'continuous'
+				? 'column'
+				: nextSectionStart && !splitTerminalPageMark
+					? 'page'
+					: undefined;
 		let ignoredBreakRun = -1;
 		if (ignoredBreak && terminalParagraph?.kind === 'paragraph') {
 			for (let runIndex = terminalParagraph.runs.length - 1; runIndex >= 0; runIndex--) {
@@ -1323,8 +1335,7 @@ export function adaptDocumentModel(
 				if (block.id !== markerId) {
 					const legacy = compatibility.generation === 'legacy';
 					if (!nextSectionStart || block.id !== section.endsAtBlockId) return [block];
-					if (legacy && model.splitPageBreakAndParagraphMark)
-						return [{ ...block, terminalSectionPageBreak: 'splitMark' }];
+					if (splitTerminalPageMark) return [{ ...block, terminalSectionPageBreak: 'splitMark' }];
 					// Legacy Word also consumes a trailing page break at a continuous boundary.
 					return nextSectionStart !== 'continuous' || legacy
 						? [{ ...block, terminalSectionPageBreak: 'absorb' }]
