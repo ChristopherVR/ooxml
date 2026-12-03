@@ -209,6 +209,16 @@ describe("Word's PDF positions for device rows and columns (#382)", () => {
 		expect(pdfX(600, 12240 / 20)).toBeCloseTo(72.024, 3);
 	});
 
+	it.each([
+		[1122, 56.16],
+		[1134, 56.64],
+		[1146, 57.36],
+		[1158, 57.84],
+		[1439, 72.024],
+	])('starts an A4 line at the Word column for a %d twip indent', (twips, points) => {
+		expect(pdfX(twips / 2.4, 11906 / 20)).toBeCloseTo(points, 3);
+	});
+
 	it('moves the rest of a line with its first fragment', () => {
 		const line = {};
 		const widthPx = (11906 / 20) * (4 / 3);

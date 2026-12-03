@@ -70,9 +70,19 @@ function wordPdfAxisPx(rows: number, boxPx: number): number {
 	return Math.floor((5 * rows * box) / (box - SHORT_ROWS) + 0.531) * 0.032;
 }
 
+/** A horizontal device position. Word resolves a half-column tie on a 1/16 pt layout grid. */
+export function wordPdfColumnRows(xPx: number): number {
+	const position = xPx * ROWS_PER_PX;
+	if (Math.abs(position - Math.floor(position) - 0.5) < 1e-9) {
+		const sixteenthsOfPoint = Math.round(xPx * 12);
+		return row((sixteenthsOfPoint * ROWS_PER_PX) / 12);
+	}
+	return row(position);
+}
+
 /** A horizontal drawing position on Word's PDF page grid. */
 export function wordPdfPageColumnPx(xPx: number, pageWidthPx: number): number {
-	return wordPdfAxisPx(row(xPx * ROWS_PER_PX), wordPdfPx(pageWidthPx));
+	return wordPdfAxisPx(wordPdfColumnRows(xPx), wordPdfPx(pageWidthPx));
 }
 
 /**
