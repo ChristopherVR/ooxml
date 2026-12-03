@@ -85,6 +85,8 @@ const xlsxEntries = {
 	'xlsx/index': 'xlsx/index.ts',
 	'xlsx/ui/index': 'xlsx/ui/index.ts',
 	'xlsx/embedded-chart': 'xlsx/ui/dialogs/embedded-chart-entry.ts',
+	// OpenDocument Spreadsheet; `xlsx/load` imports it by name on first use.
+	'xlsx/ods/index': 'xlsx/ods/index.ts',
 };
 const visioEntries = {
 	'visio/index': 'visio/index.ts',
@@ -160,6 +162,8 @@ const shared = {
 		'ooxml-core/docx/mail-merge',
 		// And content control templating (`docx/content-controls-loader.ts`).
 		'ooxml-core/docx/content-controls',
+		// And the OpenDocument Spreadsheet reader and writer (`xlsx/load/ods-loader.ts`).
+		'ooxml-core/xlsx/ods',
 		'#embedded-workbook-chart',
 		'#xpath-runtime',
 		'#inkml-runtime',

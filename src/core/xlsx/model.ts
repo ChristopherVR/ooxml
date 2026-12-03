@@ -1178,7 +1178,7 @@ export interface Workbook {
 	 */
 	source?: SourcePackage;
 	/** Where the workbook came from, for honest reporting in the UI. */
-	format: 'xlsx' | 'xlsm' | 'xls' | 'csv' | 'new';
+	format: 'xlsx' | 'xlsm' | 'xls' | 'csv' | 'ods' | 'new';
 	/** Things the loader read but could not model, surfaced to the user. */
 	warnings: string[];
 	/**

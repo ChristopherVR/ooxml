@@ -170,6 +170,7 @@ const MIME_TYPES: Readonly<Record<string, string>> = {
 	xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12',
 	xltx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.template',
 	xls: 'application/vnd.ms-excel',
+	ods: 'application/vnd.oasis.opendocument.spreadsheet',
 	csv: 'text/csv',
 	pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 	pptm: 'application/vnd.ms-powerpoint.presentation.macroEnabled.12',

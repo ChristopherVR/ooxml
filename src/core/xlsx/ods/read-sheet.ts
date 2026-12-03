@@ -1,0 +1,232 @@
+// One OpenDocument table to a worksheet. Repeated rows and columns are expanded under budgets,
+// so a hostile `number-rows-repeated` cannot allocate more than the load limit allows.
+import { MAX_COL, MAX_ROW } from '../address';
+import { putCell } from '../cells';
+import { styleAt, internStyle } from '../styles';
+import type { Cell, ColumnInfo, Comment, Hyperlink, RowInfo, Workbook, Worksheet } from '../model';
+import { createWorksheet } from '../workbook';
+import { readCell, readNote, storableHref } from './read-cell';
+import { MAX_EMPTY_STYLED_RUN, NS, attr, intAttr, is, kids } from './odf';
+import type { OdsStyleBook } from './styles-read';
+
+export interface SheetContext {
+	workbook: Workbook;
+	styles: OdsStyleBook;
+	/** Messages for load warnings, deduplicated. */
+	warn(message: string): void;
+	budget: { cells: number };
+}
+
+const hiddenBy = (el: Element): boolean => {
+	const v = attr(el, NS.table, 'visibility');
+	return v === 'collapse' || v === 'filter';
+};
+
+interface ColumnDefault {
+	from: number;
+	to: number;
+	id: number;
+}
+
+function readColumns(table: Element, sheet: Worksheet, ctx: SheetContext): ColumnDefault[] {
+	const defaults: ColumnDefault[] = [];
+	let col = 0;
+	const visit = (parent: Element, depth: number): void => {
+		for (const el of kids(parent)) {
+			if (el.namespaceURI !== NS.table) continue;
+			if (el.localName === 'table-column') {
+				const rep = Math.min(
+					intAttr(el, NS.table, 'number-columns-repeated', 1),
+					MAX_COL + 1 - col,
+				);
+				if (rep <= 0) return;
+				const size = ctx.styles.columnWidth(attr(el, NS.table, 'style-name'));
+				const styleId = ctx.styles.cellStyle(attr(el, NS.table, 'default-cell-style-name'));
+				const info: ColumnInfo = { min: col, max: col + rep - 1 };
+				const hidden = hiddenBy(el) || size.hidden;
+				if (size.width) {
+					info.width = size.width;
+					info.customWidth = true;
+				}
+				if (hidden) info.hidden = true;
+				if (styleId) info.styleId = styleId;
+				if (depth) info.outlineLevel = Math.min(depth, 7);
+				const plainWidth = !size.width || Math.abs(size.width - 9.140625) < 0.05;
+				if (hidden || styleId || depth || !plainWidth) {
+					if (plainWidth) delete info.width;
+					sheet.columns.push(info);
+				}
+				if (styleId) defaults.push({ from: col, to: col + rep - 1, id: styleId });
+				col += rep;
+			} else if (/^table-(?:column-group|columns|header-columns)$/.test(el.localName)) {
+				visit(el, el.localName === 'table-column-group' ? depth + 1 : depth);
+			}
+		}
+	};
+	visit(table, 0);
+	return defaults;
+}
+
+const defaultStyleOf = (defaults: readonly ColumnDefault[], col: number): number => {
+	for (const d of defaults) if (col >= d.from && col <= d.to) return d.id;
+	return 0;
+};
+
+/** Reads `table` into a new worksheet of `ctx.workbook` (the sheet is not added to it). */
+export function readTable(table: Element, sheetId: number, ctx: SheetContext): Worksheet {
+	const name = attr(table, NS.table, 'name') || `Sheet${sheetId}`;
+	const sheet = createWorksheet(name, sheetId);
+	const props = ctx.styles.table(attr(table, NS.table, 'style-name'));
+	if (!props.visible) sheet.state = 'hidden';
+	if (props.rtl) sheet.view.rightToLeft = true;
+	if (props.tabColor) sheet.tabColor = { rgb: props.tabColor };
+	if (attr(table, NS.table, 'protected') === 'true') sheet.protection = { sheet: true };
+	const defaults = readColumns(table, sheet, ctx);
+	const heights = new Map<number, number>();
+	const customRows = new Set<number>();
+	const links: Hyperlink[] = [];
+	const notes: Comment[] = [];
+	let row = 0;
+	let truncated = false;
+
+	const readRow = (el: Element, depth: number, collapsed: boolean): void => {
+		const rep = Math.min(intAttr(el, NS.table, 'number-rows-repeated', 1), MAX_ROW + 1 - row);
+		if (rep <= 0) return;
+		const size = ctx.styles.rowHeight(attr(el, NS.table, 'style-name'));
+		const hidden = hiddenBy(el) || collapsed;
+		const cells: { col: number; cell: Cell }[] = [];
+		const rowLinks: { col: number; href: string }[] = [];
+		let col = 0;
+		for (const c of kids(el)) {
+			if (c.namespaceURI !== NS.table) continue;
+			const isCell = c.localName === 'table-cell';
+			if (!isCell && c.localName !== 'covered-table-cell') continue;
+			const run = Math.min(intAttr(c, NS.table, 'number-columns-repeated', 1), MAX_COL + 1 - col);
+			if (run <= 0) break;
+			if (!isCell) {
+				col += run;
+				continue;
+			}
+			const read = readCell(c, row, col);
+			const style = ctx.styles.cellStyle(attr(c, NS.table, 'style-name'));
+			let styleId = style;
+			if (read.kind === 'date' || read.kind === 'time' || read.kind === 'percentage') {
+				const base = styleAt(ctx.workbook, style);
+				if (base.numFmt === 'General')
+					styleId = internStyle(ctx.workbook, {
+						...base,
+						numFmt: read.kind === 'date' ? 'yyyy-mm-dd' : read.kind === 'time' ? 'hh:mm:ss' : '0%',
+					});
+			}
+			const hasContent = read.cell.value !== null || read.cell.formula !== undefined;
+			if (read.formulaDropped)
+				ctx.warn('Some formulas could not be converted; their last values were kept.');
+			if (hasContent || styleId !== defaultStyleOf(defaults, col)) {
+				if (styleId) read.cell.styleId = styleId;
+				const keep = hasContent || run <= MAX_EMPTY_STYLED_RUN;
+				if (keep) {
+					const copies = hasContent ? Math.min(run, 1 + Math.max(0, ctx.budget.cells)) : run;
+					for (let k = 0; k < copies; k++) {
+						cells.push({ col: col + k, cell: k === 0 ? read.cell : { ...read.cell } });
+					}
+					if (read.cell.arrayRange === undefined && read.href) {
+						const target = storableHref(read.href);
+						if (target) rowLinks.push({ col, href: target });
+					}
+				} else ctx.warn('Formatting of very long empty runs was not loaded.');
+			}
+			const note = readNote(c, row, col);
+			if (note) notes.push(note);
+			const spanC = intAttr(c, NS.table, 'number-columns-spanned', 1);
+			const spanR = intAttr(c, NS.table, 'number-rows-spanned', 1);
+			if (spanC > 1 || spanR > 1)
+				sheet.merges.push({
+					start: { row, col },
+					end: {
+						row: Math.min(row + spanR - 1, MAX_ROW),
+						col: Math.min(col + spanC - 1, MAX_COL),
+					},
+				});
+			col += run;
+		}
+		const last = Math.min(rep, cells.length ? rep : Math.min(rep, MAX_EMPTY_STYLED_RUN));
+		for (let r = 0; r < last; r++) {
+			const index = row + r;
+			if (cells.length && ctx.budget.cells <= 0) {
+				truncated = true;
+				break;
+			}
+			for (const { col: c, cell } of cells) {
+				if (ctx.budget.cells <= 0) {
+					truncated = true;
+					break;
+				}
+				ctx.budget.cells--;
+				putCell(sheet, index, c, r === 0 ? cell : { ...cell });
+			}
+			if (r === 0)
+				for (const l of rowLinks)
+					links.push({
+						range: { start: { row: index, col: l.col }, end: { row: index, col: l.col } },
+						target: l.href,
+					});
+			const info: RowInfo = {};
+			if (size.height) info.height = size.height;
+			if (size.custom) {
+				info.customHeight = true;
+				customRows.add(index);
+			}
+			if (hidden) info.hidden = true;
+			if (depth) info.outlineLevel = Math.min(depth, 7);
+			if (hidden || size.custom || depth || size.height) {
+				sheet.rowInfo.set(index, info);
+				if (size.height && !size.custom && !hidden) heights.set(index, size.height);
+			}
+		}
+		row += rep;
+	};
+
+	const visit = (parent: Element, depth: number, collapsed: boolean): void => {
+		for (const el of kids(parent)) {
+			if (el.namespaceURI !== NS.table || row > MAX_ROW) continue;
+			if (el.localName === 'table-row') readRow(el, depth, collapsed);
+			else if (el.localName === 'table-row-group')
+				visit(el, depth + 1, collapsed || attr(el, NS.table, 'display') === 'false');
+			else if (el.localName === 'table-rows' || el.localName === 'table-header-rows')
+				visit(el, depth, collapsed);
+		}
+	};
+	visit(table, 0, false);
+
+	// The most common automatic row height is the sheet's default; other rows keep theirs.
+	const counts = new Map<number, number>();
+	for (const h of heights.values()) counts.set(h, (counts.get(h) ?? 0) + 1);
+	let mode = sheet.defaultRowHeight;
+	let best = 0;
+	for (const [h, n] of counts)
+		if (n > best) {
+			best = n;
+			mode = h;
+		}
+	if (best) sheet.defaultRowHeight = mode;
+	for (const [index, h] of heights) {
+		if (h !== mode) continue;
+		const info = sheet.rowInfo.get(index);
+		if (!info) continue;
+		delete info.height;
+		if (!Object.keys(info).length) sheet.rowInfo.delete(index);
+	}
+	sheet.hyperlinks = links;
+	sheet.comments = notes;
+	if (truncated)
+		ctx.warn('The workbook is larger than the cell limit, so the rest was not loaded.');
+	for (const child of kids(table)) {
+		if (is(child, NS.table, 'content-validations') || child.localName === 'content-validations')
+			ctx.warn('Data validation was not imported.');
+		else if (child.localName === 'conditional-formats')
+			ctx.warn('Conditional formatting was not imported.');
+		else if (child.localName === 'shapes')
+			ctx.warn('Drawings, charts and images were not imported.');
+	}
+	return sheet;
+}

@@ -17,15 +17,26 @@ import { csvToWorkbook, sheetNameFromFileName, sheetToCsv } from './csv';
 import type { CsvImportOptions } from './csv-import';
 import { xlsbUnsupported } from './errors';
 import { loadLegacyXls } from './legacy-xls';
+import { loadOdsWorkbook, saveOdsWorkbook } from './ods-loader';
+import type { SaveOdsOptions } from '../ods/write';
 import { prepareWorkbookFormulas } from '../formula/prepare-filterxml';
 import { decodeSpreadsheetText } from './text-decode';
 
 /**
  * A detected spreadsheet format. `'encrypted'` is an OOXML package saved with a password to open
  * (a compound file holding EncryptionInfo and EncryptedPackage, not a legacy .xls); `'xlsb'` is
- * an Excel Binary Workbook, recognised so it can be refused honestly.
+ * an Excel Binary Workbook, recognised so it can be refused honestly; `'ods'` is an OpenDocument
+ * Spreadsheet package and `'fods'` its flat XML form.
  */
-export type WorkbookFormat = 'xlsx' | 'xlsm' | 'xls' | 'csv' | 'encrypted' | 'xlsb';
+export type WorkbookFormat =
+	| 'xlsx'
+	| 'xlsm'
+	| 'xls'
+	| 'csv'
+	| 'encrypted'
+	| 'xlsb'
+	| 'ods'
+	| 'fods';
 
 const CFB_MAGIC = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04];
@@ -73,6 +84,16 @@ function looksLikeText(bytes: Uint8Array): boolean {
 	return !sample.includes(0);
 }
 
+const FLAT_ODS =
+	/<(?:[\w.-]+:)?document\b[^>]*\bmimetype\s*=\s*["']application\/vnd\.oasis\.opendocument\.spreadsheet/;
+
+/** A flat OpenDocument Spreadsheet announces its type on the root element. */
+function looksLikeFlatOds(bytes: Uint8Array): boolean {
+	const head = bytes.subarray(0, 8192);
+	if (head[0] === 0xff || head[0] === 0xfe) return false;
+	return FLAT_ODS.test(new TextDecoder('utf-8', { fatal: false }).decode(head));
+}
+
 /** Sniffs a spreadsheet's format from its bytes (and, for macro-enabled packages, its name). */
 export function detectWorkbookFormat(
 	input: Uint8Array | ArrayBuffer,
@@ -83,11 +104,15 @@ export function detectWorkbookFormat(
 	if (startsWith(bytes, ZIP_MAGIC)) {
 		const names = zipEntryNames(bytes);
 		if (names.has('xl/workbook.bin')) return 'xlsb';
+		if (names.has('mimetype') && names.has('content.xml') && !names.has('[content_types].xml'))
+			return 'ods';
 		if (fileName && /\.xl[st]m$/i.test(fileName)) return 'xlsm';
 		return names.has('xl/vbaproject.bin') ? 'xlsm' : 'xlsx';
 	}
-	if (looksLikeText(bytes)) return 'csv';
-	throw new Error('Unsupported file. Open an Excel workbook (.xlsx, .xlsm, .xls) or a CSV file.');
+	if (looksLikeText(bytes)) return looksLikeFlatOds(bytes) ? 'fods' : 'csv';
+	throw new Error(
+		'Unsupported file. Open an Excel workbook (.xlsx, .xlsm, .xls), an OpenDocument Spreadsheet (.ods) or a CSV file.',
+	);
 }
 
 /**
@@ -159,6 +184,11 @@ export async function loadWorkbook(
 		format = detectWorkbookFormat(bytes, options.fileName);
 	}
 	if (format === 'xlsb') throw xlsbUnsupported();
+	if (format === 'ods' || format === 'fods') {
+		const workbook = await loadOdsWorkbook(bytes, format === 'fods', limits);
+		await prepareWorkbookFormulas(workbook);
+		return workbook;
+	}
 	if (format === 'xls') {
 		const workbook = await loadLegacyXls(bytes);
 		await prepareWorkbookFormulas(workbook);
@@ -190,24 +220,31 @@ export interface SaveWorkbookOptions {
 	password?: string;
 	/** Advanced encryption settings for a password save (scheme, key size, spin count). */
 	encryption?: EncryptionOptions;
+	/** For an `'ods'` save: told what the .ods file cannot hold (charts, validation, ...). */
+	ods?: SaveOdsOptions;
 }
 
 /**
  * Serializes a workbook. `'xlsx'` writes the whole workbook as an OOXML package (an .xls or CSV
  * source is converted: the result is always .xlsx/.xlsm content), encrypted when `password` is
- * given; `'csv'` writes one sheet (`sheetIndex`, default the active sheet) as UTF-8 CSV with a
+ * given; `'ods'` writes an OpenDocument Spreadsheet; `'csv'` writes one sheet (`sheetIndex`, default the active sheet) as UTF-8 CSV with a
  * byte-order mark, as Excel's "CSV UTF-8" does. A number as the third argument is the
  * `sheetIndex` (the original signature).
  */
 export async function saveWorkbook(
 	workbook: Workbook,
-	format: 'xlsx' | 'csv',
+	format: 'xlsx' | 'csv' | 'ods',
 	sheetIndexOrOptions?: number | SaveWorkbookOptions,
 ): Promise<Uint8Array> {
 	const options: SaveWorkbookOptions =
 		typeof sheetIndexOrOptions === 'number'
 			? { sheetIndex: sheetIndexOrOptions }
 			: (sheetIndexOrOptions ?? {});
+	if (format === 'ods') {
+		if (options.password !== undefined)
+			throw new Error('An .ods file cannot be password protected here; save as .xlsx.');
+		return saveOdsWorkbook(workbook, options.ods);
+	}
 	if (format === 'xlsx') {
 		const bytes = await saveXlsx(workbook);
 		if (options.password === undefined) return bytes;

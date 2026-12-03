@@ -65,6 +65,8 @@ try {
 		'dist/docx/pdf-import/index.cjs',
 		'dist/xlsx/load/index.mjs',
 		'dist/xlsx/load/index.cjs',
+		'dist/xlsx/ods/index.mjs',
+		'dist/xlsx/ods/index.cjs',
 	]) {
 		assert(files.has(file), `the package is missing ${file}`);
 		const text = await readFile(path.join(root, file), 'utf8');

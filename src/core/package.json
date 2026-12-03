@@ -256,6 +256,11 @@
 			"import": "./dist/xlsx/ui/index.mjs",
 			"require": "./dist/xlsx/ui/index.cjs"
 		},
+		"./xlsx/ods": {
+			"types": "./dist/xlsx/ods/index.d.ts",
+			"import": "./dist/xlsx/ods/index.mjs",
+			"require": "./dist/xlsx/ods/index.cjs"
+		},
 		"./xlsx/load": {
 			"types": "./dist/xlsx/load/index.d.ts",
 			"import": "./dist/xlsx/load/index.mjs",
