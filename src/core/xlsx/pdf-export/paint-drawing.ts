@@ -42,6 +42,9 @@ import { CALC_PRINT_UNIT } from './calc-print';
 import { smartArtSvg } from './paint-smart-art';
 import { prepareWorksheetPicture } from './paint-picture';
 
+const holdsMember = (node: { member?: unknown; children?: readonly (typeof node)[] }): boolean =>
+	!!node.member || (node.children ?? []).some(holdsMember);
+
 export interface WorksheetDrawing {
 	/** Placement of the drawn graphic before its own transform. */
 	box: PixelBox;
@@ -189,6 +192,8 @@ export async function prepareDrawings(
 		if (drawingIsHidden(drawing)) continue;
 		if (drawing.kind === 'formControl' && drawing.printObject === false) continue;
 		const shape = drawing.kind === 'unsupported' ? drawing.shape : undefined;
+		if (shape && holdsMember(shape))
+			omit('group', 'Pictures and charts inside a group are not drawn in PDF export.');
 		const chart =
 			drawing.kind === 'chart'
 				? drawing

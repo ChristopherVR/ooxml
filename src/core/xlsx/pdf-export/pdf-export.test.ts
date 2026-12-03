@@ -614,3 +614,21 @@ it('uses the Calc display DPI for implicit column padding', async () => {
 	};
 	expect((await position(96))! - (await position(144))!).toBeCloseTo(1.25, 2);
 });
+
+it('reports a group holding a picture as not drawn in PDF export', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	const png = decodeBase64(
+		'iVBORw0KGgoAAAANSUhEUgAAAAcAAAAFCAIAAAAG+GGPAAAACXBIWXMAACHVAAAh1QEEnLSdAAAAE0lEQVR4nGNk+M+ACZiwiFFDFABuKAEJTd4W3gAAAABJRU5ErkJggg==',
+	)!;
+	edit.addImage(0, png, 'image/png', pictureAnchorAt({ row: 0, col: 0 }, 80, 40));
+	edit.addShape(0, pictureAnchorAt({ row: 5, col: 0 }, 80, 40), {
+		kind: 'preset',
+		preset: 'rect',
+		name: 'Box',
+	});
+	expect(edit.groupDrawings(0, [0, 1], 'G')).toBe(0);
+	edit.setRangeValues(0, { row: 0, col: 0 }, [['x']]);
+	const { report } = await exportXlsxPdf(workbook);
+	expect(report.omitted.map(({ kind }) => kind)).toContain('group');
+});
