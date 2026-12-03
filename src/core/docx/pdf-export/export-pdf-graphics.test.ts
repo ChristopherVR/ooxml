@@ -22,8 +22,8 @@ const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const NS = `xmlns:w="${W}" xmlns:r="${R}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"`;
 const FIXTURES = join(import.meta.dirname, '../__fixtures__');
 const measurer = createFakeMeasurer();
-/** An opaque black PNG. */
-function blackPng(width = 1, height = 1, badProfile = false): Uint8Array {
+/** An opaque RGB PNG, defaulting to black when no rows are supplied. */
+function rgbPng(width = 1, height = 1, badProfile = false, rows?: Uint8Array): Uint8Array {
 	const table = Array.from({ length: 256 }, (_, n) => {
 		let c = n;
 		for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
@@ -51,11 +51,11 @@ function blackPng(width = 1, height = 1, badProfile = false): Uint8Array {
 		Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
 		chunk('IHDR', header),
 		...(profile ? [profile] : []),
-		chunk('IDAT', new Uint8Array(deflateSync(new Uint8Array((width * 3 + 1) * height)))),
+		chunk('IDAT', new Uint8Array(deflateSync(rows ?? new Uint8Array((width * 3 + 1) * height)))),
 		chunk('IEND', new Uint8Array()),
 	]);
 }
-const PNG = blackPng();
+const PNG = rgbPng();
 
 /** The decoded page content of a PDF, its standard-font text and its image objects. */
 function inspect(bytes: Uint8Array) {
@@ -126,7 +126,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('exportDocxPdf graphics', () => {
 	it('keeps a large opaque PNG stream compressed in PDF and ignores unused PNG metadata', async () => {
 		const picture = `<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="width:160pt;height:160pt"><v:imagedata r:id="rId5"/></v:shape></w:pict></w:r></w:p>`;
-		const png = Buffer.concat([blackPng(160, 160, true), Buffer.of(10)]);
+		const png = Buffer.concat([rgbPng(160, 160, true), Buffer.of(10)]);
 		const { model, media } = await docx(para('Body'), { header: picture, png });
 		const { bytes, report } = await exportDocxPdf(model, { measurer, media: media! });
 		const pdf = inspect(bytes);
@@ -135,6 +135,28 @@ describe('exportDocxPdf graphics', () => {
 			'/DecodeParms << /Predictor 15 /Colors 3 /BitsPerComponent 8 /Columns 160 >>',
 		);
 		expect(pdf.images[0]).toEqual(Buffer.alloc(481 * 160));
+	});
+
+	it.each([4, 48])('chooses the PDF encoding for an opaque PNG with %d flat rows', async (flat) => {
+		const width = 96;
+		const height = 80;
+		const stride = width * 3 + 1;
+		const rows = new Uint8Array(stride * height);
+		let value = 1;
+		for (let y = flat; y < height; y++) {
+			for (let x = 1; x < stride; x++) {
+				value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
+				rows[y * stride + x] = value >>> 24;
+			}
+		}
+		const png = rgbPng(width, height, false, rows);
+		const picture =
+			'<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="width:96pt;height:80pt"><v:imagedata r:id="rId5"/></v:shape></w:pict></w:r></w:p>';
+		const { model, media } = await docx(para('Body'), { header: picture, png });
+		const { bytes, report } = await exportDocxPdf(model, { measurer, media: media! });
+		expect(report.omitted).toEqual([]);
+		const filter = flat < height / 3 ? 'DCTDecode' : 'FlateDecode';
+		expect(inspect(bytes).raw).toMatch(new RegExp(`/Width 96 /Height 80[^>]+/Filter /${filter}`));
 	});
 
 	it('offers the source GIF bytes to the host picture decoder', async () => {

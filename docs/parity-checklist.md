@@ -547,6 +547,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Word PDF export reuses compressed scanlines for eligible large opaque 8-bit
       RGB and grayscale PNGs after validating the stream. Transparent and downsampled
       non-interlaced PNGs still decode to pixels (#515).
+- [x] **P2** Encode opaque photographic PNGs with Word's baseline JPEG settings when the encoded
+      stream is smaller. The embedded image pixels in `tdf130804` match Word's image.
+- [ ] **P2** Match Word's picture encoding decisions for existing JPEGs and for graphics with flat
+      colors or transparency.
 - [x] **P2** Compare headless export with Word on a pinned public DOCX sample. The comparison
       records page count, word sequences per line, and pixel differences (#492).
 - [ ] **P1** All 96 expanded fixtures must match native Word's page counts, text lines and RGB

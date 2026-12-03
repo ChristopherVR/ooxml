@@ -1,5 +1,19 @@
 # Provenance
 
+## Word PDF JPEG encoder
+
+`src/core/drawingml/jpeg-wasm/runtime.mjs` embeds libjpeg-turbo 3.2.1
+from `libjpeg-turbo/libjpeg-turbo` at tag `3.2.1` and commit
+`7b4993786d856cbccabfc0ed2f923ba000e326cc`. The codec is unchanged. The local
+`encode.c` wrapper fixes the baseline JPEG settings used by the Word PDF exporter.
+The generated module was linked with Emscripten 3.1.5 and the
+`@ai-ecoverse/wasm-libjpeg-turbo@3.2.1-1` static archive. Its license is appended
+to `src/core/THIRD-PARTY-LICENSES`.
+
+To rebuild, unpack that exact npm package and run
+`sh src/core/scripts/regenerate-print-jpeg.sh /absolute/path/to/package`.
+The WebAssembly bytes ship inline and the encoder loads on demand.
+
 ## US English hyphenation patterns
 
 `src/core/text/hyphenation-english-patterns.ts` uses `en/hyph_en_US.dic` from LibreOffice/dictionaries at commit `79195b017e6d70151337856c59e7d13d311d6630`.
