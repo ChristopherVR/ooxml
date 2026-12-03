@@ -481,6 +481,39 @@ it('fits General values and keeps authored line breaks without adding a page', a
 	expect(text).toEqual(expect.arrayContaining(['1.2E+09', 'One', 'Two', 'Three', 'Four']));
 });
 
+it('positions glyphs on the print grid after an authored line break', async () => {
+	const workbook = createWorkbook();
+	const sheet = workbook.sheets[0]!;
+	const normal = workbook.styles[0]!;
+	workbook.styles.push({
+		...normal,
+		font: { name: 'Liberation Sans', size: 11 },
+		alignment: { ...normal.alignment, wrapText: true },
+	});
+	putCell(sheet, 0, 0, { value: 'Line 1', styleId: 1 });
+	putCell(sheet, 1, 0, { value: 'Line 1\nLine 2', styleId: 1 });
+	const font = readFileSync(
+		new URL(
+			'../../docx/pdf-export/__fixtures__/fonts/LiberationSans-Regular.subset.ttf',
+			import.meta.url,
+		),
+	);
+	const { bytes } = await exportXlsxPdf(workbook, {
+		printProfile: 'calc',
+		fonts: [{ family: 'Liberation Sans', data: font }],
+	});
+	const { spans } = await (await openPdf(bytes)).page(0);
+	expect(spans.map(({ text }) => text)).toEqual(['Line 1', 'Line 1', 'Line 2']);
+	const document = await PdfDocument.open(bytes);
+	const stream = await document.resolve(document.pages[0]?.dict.get('Contents'));
+	if (!(stream instanceof PdfStream)) throw new Error('Expected an exported page content stream');
+	const contents = new TextDecoder().decode(await document.streamBytes(stream));
+	const sequences = contents.match(/\[[^\]]+\] TJ/gu);
+	expect(sequences, contents).toHaveLength(3);
+	expect(sequences?.[0]).toMatch(/^\[<[^>]+>\] TJ$/u);
+	expect(sequences?.[1]).toMatch(/>\s*-?\d+\s*</u);
+});
+
 it('prints Calc multiline cells after the ordinary cell text for the page', async () => {
 	const workbook = createWorkbook();
 	const sheet = workbook.sheets[0]!;

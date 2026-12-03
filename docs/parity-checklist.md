@@ -283,6 +283,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       recalculate saved automatic heights for standard text rows using Calc's row metrics.
 - [x] **P2** Calc PDF export uses Calc's calendar for early dates, prints missing pivot members
       as `(empty)`, and fits saved automatic rows with literal line breaks to their printed text.
+- [x] **P2** Calc PDF preserves cumulative glyph positions in wrapped cells with authored line
+      breaks. The first page of the Excel features workbook matches the reference.
 - [x] **P2** Worksheet PDFs retain DrawingML character spacing and explicit kerning. Calc PDF
       shapes use the supplied font metrics, and collapsed dropdowns print their selected value.
 - [x] **P2** Calc PDF stages rich and multiline cells after ordinary text on each page. The

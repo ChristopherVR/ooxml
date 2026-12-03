@@ -4,6 +4,7 @@ import {
 	wrapPdfText,
 	type PdfFontSet,
 	type PdfVectorPage,
+	type StaticPdfTextStyle,
 } from '../../pdf/write';
 import type { PixelBox } from '../layout/anchors';
 import type { BordersView, CellView, DataBarView, EdgeView, FontView } from '../layout/types';
@@ -314,6 +315,11 @@ export function paintCellText(
 	}
 	const lines = view.wrap ? wrapPdfText(source, available, measure) : source.split(/\r\n|\r|\n/);
 	const calcMultiline = calcProfile && !view.verticalText && lines.length > 1;
+	// Authored paragraph breaks retain the EditEngine's precise cumulative glyph positions.
+	const paintStyle: StaticPdfTextStyle =
+		calcMultiline && view.wrap && /[\r\n]/u.test(source)
+			? { ...style, roundGlyphPositions: 'truncateFontAdvances' }
+			: style;
 	const printFont =
 		calcProfile && fonts.has(font.family)
 			? fonts.pick(font.family, font.bold, font.italic, '')
@@ -415,7 +421,7 @@ export function paintCellText(
 				}
 			}
 		}
-		const text = rich ? undefined : staticPdfText(content, style, fonts);
+		const text = rich ? undefined : staticPdfText(content, paintStyle, fonts);
 		const width = text?.width ?? richWidth ?? 0;
 		// Calc measures alignment at the unrounded font size before painting on the device grid.
 		const rightWidth =
