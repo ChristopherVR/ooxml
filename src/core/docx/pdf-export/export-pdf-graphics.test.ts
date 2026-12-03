@@ -143,6 +143,28 @@ describe('exportDocxPdf graphics', () => {
 		);
 	});
 
+	it('paints a top rule above an empty paragraph in a page-anchored frame', async () => {
+		const { model } = await docx(
+			para('Body') +
+				`<w:p><w:pPr>
+					<w:framePr w:w="11702" w:h="720" w:hRule="exact" w:wrap="around" w:vAnchor="page" w:hAnchor="page" w:x="622" w:y="15084"/>
+					<w:pBdr><w:top w:val="single" w:sz="4" w:space="1"/></w:pBdr>
+					<w:ind w:left="450" w:right="1080"/>
+				</w:pPr></w:p>`,
+		);
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		expect(page.rules).toContainEqual(
+			expect.objectContaining({
+				filled: true,
+				x0: expect.closeTo(52.2, 3),
+				x1: expect.closeTo(563.74, 2),
+				y0: expect.closeTo(754.32, 2),
+				y1: expect.closeTo(754.8, 2),
+			}),
+		);
+	});
+
 	it('writes the native Word RGB operands for coloured text', async () => {
 		const { model } = await docx(
 			'<w:p><w:r><w:rPr><w:color w:val="3DA7BB"/></w:rPr><w:t>Teal</w:t></w:r><w:r><w:rPr><w:color w:val="F3933D"/></w:rPr><w:t>Orange</w:t></w:r></w:p>',

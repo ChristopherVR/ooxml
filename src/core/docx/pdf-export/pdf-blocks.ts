@@ -138,26 +138,31 @@ function paintPageParagraphShading(
 	});
 }
 
-/** An isolated bottom border uses the same horizontal outset as an unbordered paragraph fill. */
-function paintPageParagraphBottomRule(
+/** An isolated horizontal border uses the same outset as an unbordered paragraph fill. */
+function paintPageParagraphRule(
 	page: PdfVectorPage,
 	frame: LayoutParagraphFrame,
 	pageHeightPx: number,
 	x: number,
-	textBottom: number,
+	y: number,
+	lines: readonly LayoutLine[],
 ): boolean {
 	const borders = frame.borders;
-	const border = borders?.bottom;
+	if (!borders || frame.shading) return false;
+	const topBorder = borders.top;
+	const border = topBorder ?? borders.bottom;
 	if (
 		!border ||
 		border.style !== 'solid' ||
 		border.compound ||
 		border.shadow ||
-		borders.top ||
+		(topBorder && borders.bottom) ||
 		borders.left ||
-		borders.right ||
-		frame.shading
+		borders.right
 	)
+		return false;
+	const line = topBorder ? lines[0] : lines.at(-1);
+	if (!line || (!topBorder && !line.fragments.some((part) => part.object || part.text.trim())))
 		return false;
 
 	const thickness = wordPdfBorderPx(border.widthPx);
@@ -167,7 +172,9 @@ function paintPageParagraphBottomRule(
 	const column = (px: number) => Math.fround(wordPdfPageColumnPx(px, page.width / 0.75) * 0.75);
 	const left = column(start - outset);
 	const right = column(start + wordPdfPx(frame.widthPx) + outset);
-	const lineTop = wordPdfBoxOriginPx(textBottom) + wordPdfBorderPx(border.spacePx);
+	const gap = wordPdfBorderPx(border.spacePx);
+	const textEdge = y + line.yPx + (topBorder ? 0 : line.heightPx);
+	const lineTop = wordPdfBoxOriginPx(textEdge) + (topBorder ? -gap - thickness : gap);
 	const top = wordPdfPageRowPt(lineTop, pageHeightPx);
 	const bottom = wordPdfPageRowPt(lineTop + thickness, pageHeightPx);
 	const boxHeight = wordPdfPx(pageHeightPx) * 0.75;
@@ -356,7 +363,6 @@ export function paintParagraph(
 		const { topPx, heightPx } = paragraphFrameBounds(box.frame, box.heightPx);
 		const pageHeight = painter.pageHeightPx;
 		const onPage = pageHeight && !text.origin && !cellText;
-		const lastLine = box.lines.at(-1);
 		if (onPage && box.frame.shading && !box.frame.borders) {
 			const nextFrame = next?.kind === 'paragraph' && !next.floating ? next.frame : undefined;
 			const extendsToNext =
@@ -390,15 +396,8 @@ export function paintParagraph(
 			) &&
 			!(
 				onPage &&
-				!box.floating &&
-				lastLine?.fragments.some((fragment) => fragment.object || fragment.text.trim()) &&
-				paintPageParagraphBottomRule(
-					page,
-					box.frame,
-					pageHeight,
-					frameX,
-					y + lastLine.yPx + lastLine.heightPx,
-				)
+				(!box.floating || (box.floating.pageOffsetX && box.frame.borders?.top)) &&
+				paintPageParagraphRule(page, box.frame, pageHeight, frameX, y, box.lines)
 			)
 		)
 			paragraphFrame(page, box.frame, frameX, y + topPx, heightPx);
