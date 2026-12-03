@@ -7,7 +7,6 @@ on:
     paths:
       - 'site/**'
       - 'docs/releases/**'
-      - 'docs/migration-*.md'
       - '.github/assets/**'
       - 'viewers/**'
       - 'docs/docx/**'

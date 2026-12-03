@@ -1,6 +1,6 @@
 # Migrating to OOXML 2.5
 
-OOXML 2.5 is a minor release: most applications upgrade from 2.1 by moving `ooxml-core`, `ooxml-ui` and the viewer packages they use to the versions released with it. This guide lists every change that can affect your code, configuration, tests or deployment, with examples of what to write in 2.5. See the [OOXML 2.5 release post](releases/2.5.md) for the new features.
+OOXML 2.5 is a minor release: most applications upgrade from 2.1 by moving `ooxml-core`, `ooxml-ui` and the viewer packages they use to the versions released with it. This guide lists every change that can affect your code, configuration, tests or deployment, with examples of what to write in 2.5. See the [OOXML 2.5 release post](../2.5.md) for the new features.
 
 The list comes from comparing the published 2.1.2 packages with this release: the names every entry point exports (resolved through its type declarations), the package manifests, the custom element tags, the events the elements dispatch and the `--office-*` tokens they declare.
 
@@ -260,7 +260,7 @@ After:
 <w:rFonts w:asciiTheme="minorHAnsi" w:eastAsiaTheme="minorHAnsi" w:hAnsiTheme="minorHAnsi" w:cstheme="minorBidi"/>
 ```
 
-Documents that came from a file keep their own settings, theme and styles. Code that reads a new document's fonts from `styles.xml` must resolve them through the theme. Tests that compare saved bytes can make saves reproducible with the shared save options, `{ now, ids: seededIdSource(seed) }` from `ooxml-core/opc` ([reproducible saves](shared/reproducible-saves.md)); every ZIP entry is now dated 1980-01-01. To use other fonts in new files, pass `createWorkbook({ themeFonts })`, `createVsdx({ themeFonts })` or a Word theme of your own.
+Documents that came from a file keep their own settings, theme and styles. Code that reads a new document's fonts from `styles.xml` must resolve them through the theme. Tests that compare saved bytes can make saves reproducible with the shared save options, `{ now, ids: seededIdSource(seed) }` from `ooxml-core/opc` ([reproducible saves](../../shared/reproducible-saves.md)); every ZIP entry is now dated 1980-01-01. To use other fonts in new files, pass `createWorkbook({ themeFonts })`, `createVsdx({ themeFonts })` or a Word theme of your own.
 
 ## Visio recordsets are numbered from 1
 

@@ -276,7 +276,7 @@ reads these shapes:
   poster when one exists). A still image with an MP4 of the same name shows the paused video with
   controls and uses the image as its poster. A one-pass GIF with a same-name poster and no MP4 starts
   when in view for readers who allow motion. Interactive product previews can loop while visible. Their Enlarge control opens the full-size capture.
-- A companion `docs/migration-<name>.md` is published as `/ooxml/releases/<name>/migration.html`.
+- A companion `docs/releases/<name>/migration.md` is published as `/ooxml/releases/<name>/migration.html`.
   Relative links between the release post and its migration guide stay on Pages. Other repository
   links point to the file on GitHub.
 - `## Every change, by product` holds one `<a id="changes-<area>"></a>` line followed by a

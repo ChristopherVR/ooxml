@@ -73,6 +73,10 @@
 		{
 			"commit": "180c668ab85c23e81b899a58c9b7a71073965ce6",
 			"files": ["docs/pptx/angular/props.md"]
+		},
+		{
+			"commit": "f54aea940e1d7b2217a26d809f020604d11e6b8f",
+			"files": ["docs/pptx/react/hooks.md"]
 		}
 	],
 	"$lagIgnoreCommitsComment": "Changes to an English page that its translations do not need (table re-padding, or fixes the translations already had), so they do not make the translations count as older. Like a blame ignore list: full commit hashes, each with the files it applies to."

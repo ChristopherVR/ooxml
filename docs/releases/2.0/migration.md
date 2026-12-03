@@ -1,6 +1,6 @@
 # Migrating to OOXML 2.0
 
-OOXML 2.0 is one coordinated major release of every package in this repository. This guide covers changes that can affect your code, configuration, tests or stored data, with examples of what to write in 2.0. See the [OOXML 2.0 release post](releases/2.0.md) for the new features and release notes.
+OOXML 2.0 is one coordinated major release of every package in this repository. This guide covers changes that can affect your code, configuration, tests or stored data, with examples of what to write in 2.0. See the [OOXML 2.0 release post](../2.0.md) for the new features and release notes.
 
 The sections go from the packages most people use to the ones few people run. Within a section, the change that reaches the most users comes first. Start with [Before you start](#before-you-start), then read the sections for the packages you use. The full notes of each package, breaking changes included, are at the top of its `CHANGELOG.md` and in its GitHub release.
 
@@ -51,7 +51,7 @@ npm install ooxml-core@2 pptx-react-viewer@5
 npm ls ooxml-core ooxml-ui
 ```
 
-Check that the dependency tree resolves one version of `ooxml-core` and one of `ooxml-ui`. The [package notes in the release post](releases/2.0.md#every-change-by-product) list the target versions for the other packages.
+Check that the dependency tree resolves one version of `ooxml-core` and one of `ooxml-ui`. The [package notes in the release post](../2.0.md#every-change-by-product) list the target versions for the other packages.
 
 ### Run Node.js 22.3 or newer
 
@@ -75,7 +75,7 @@ After:
 
 ### Check the browsers you support
 
-The packages support the last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least. [browser-support.md](project/browser-support.md) lists the Safari behaviours they handle. If you support an older browser, test it before you upgrade.
+The packages support the last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least. [browser-support.md](../../project/browser-support.md) lists the Safari behaviours they handle. If you support an older browser, test it before you upgrade.
 
 ### Deploy the new decoder folders if you copy files by hand
 
@@ -1486,7 +1486,7 @@ doc.transact(() => {
 }, serverOrigin);
 ```
 
-Follow the private chat rules in [teams-area.md](teams/dev/area.md).
+Follow the private chat rules in [teams-area.md](../../teams/dev/area.md).
 
 `createChatRooms` passes `openRoom` a third argument, `onSynced`, and takes an optional `directorySync`. The handle `openRoom` returns must have `synced()`.
 
@@ -1517,7 +1517,7 @@ This section is for hosts that deploy the OOXML Office app with their own `ai-co
 
 ### Shared chats get short-lived tokens
 
-`collaboration.token` is ignored. Serve short-lived tokens from your own endpoint and name it in `collaboration.credentialsUrl`. The suite calls it with the user's cookies before every connection and expects `{ "token": "...", "expiresAt": "<ISO 8601 time>" }`. See [suite-ai-config.md](suite/ai-config.md#shared-chats).
+`collaboration.token` is ignored. Serve short-lived tokens from your own endpoint and name it in `collaboration.credentialsUrl`. The suite calls it with the user's cookies before every connection and expects `{ "token": "...", "expiresAt": "<ISO 8601 time>" }`. See [suite-ai-config.md](../../suite/ai-config.md#shared-chats).
 
 Before:
 
@@ -1543,7 +1543,7 @@ After:
 
 ### AI keys last for one tab
 
-AI keys are kept for the current tab only. The **Remember the key on this device** option is gone, and keys an earlier version remembered are deleted when the app loads, so users enter them again once per tab. To spare users the key, run a gateway that authenticates them and adds the provider key on the server, and point a connection at it with `"keyMode": "none"`, as [suite-ai-config.md](suite/ai-config.md#connections) describes.
+AI keys are kept for the current tab only. The **Remember the key on this device** option is gone, and keys an earlier version remembered are deleted when the app loads, so users enter them again once per tab. To spare users the key, run a gateway that authenticates them and adds the provider key on the server, and point a connection at it with `"keyMode": "none"`, as [suite-ai-config.md](../../suite/ai-config.md#connections) describes.
 
 Before:
 

@@ -496,7 +496,7 @@ export function writeReleasePages(out, { root = ROOT } = {}) {
 		const assets = new Map();
 		const target = join(out, 'releases', name);
 		mkdirSync(join(target, 'assets'), { recursive: true });
-		const guide = `docs/migration-${name}.md`;
+		const guide = `${POSTS_DIR}/${name}/migration.md`;
 		const hasGuide = existsSync(join(root, guide));
 		const config = join(dir, name, 'showcase.json');
 		const showcase = existsSync(config) ? JSON.parse(readFileSync(config, 'utf8')) : undefined;
