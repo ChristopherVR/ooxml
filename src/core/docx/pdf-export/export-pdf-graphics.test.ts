@@ -165,9 +165,10 @@ describe('exportDocxPdf graphics', () => {
 		expect(inspect(bytes).content).toContain('94.05 471 456.55 204.85 re');
 	});
 
-	it('places the ends of a body underline on the Word PDF column grid', async () => {
+	it('joins adjacent body underlines and places their ends on the Word PDF column grid', async () => {
+		const font = '<w:rPr><w:sz w:val="22"/><w:u w:val="single"/></w:rPr>';
 		const { model } = await docx(`<w:p><w:pPr><w:ind w:left="675"/></w:pPr>
-			<w:r><w:rPr><w:sz w:val="22"/><w:u w:val="single"/></w:rPr><w:t>foo</w:t></w:r></w:p>`);
+			<w:r>${font}<w:t>f</w:t></w:r><w:r>${font}<w:t>oo</w:t></w:r></w:p>`);
 		const { bytes } = await exportDocxPdf(model, { measurer });
 		expect(inspect(bytes).content).toMatch(/^140\.992 [\d.]+ 26\.4 [\d.]+ re\nf$/m);
 	});

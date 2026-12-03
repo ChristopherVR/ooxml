@@ -282,23 +282,24 @@ export class DocxPdfText {
 		return { offset: wordPdfPx(-metrics.getInt16(8) * scale) + width / 2, width };
 	}
 
-	/** Underlined words and intervening spaces of a run share a continuous stroke. */
+	/** Adjacent underlined text with the same stroke shares one continuous rule. */
 	paintUnderlines(page: PdfVectorPage, line: LayoutLine, x: number, top: number): void {
-		for (const [index, first] of line.fragments.entries()) {
+		for (let index = 0; index < line.fragments.length; index++) {
+			const first = line.fragments[index]!;
 			if (!first.underline || first.leader || first.object) continue;
-			const previous = line.fragments[index - 1];
-			if (
-				previous?.underline &&
-				!previous.leader &&
-				!previous.object &&
-				previous.runIndex === first.runIndex
-			)
-				continue;
 			let last = first;
-			for (const next of line.fragments.slice(index + 1)) {
-				if (!(next.runIndex === first.runIndex && next.underline && !next.leader && !next.object))
+			const rule = this.#underline(first, this.#font(first));
+			const baseline = this.#wordBaseline(first, line, top);
+			for (let next = line.fragments[index + 1]; next; next = line.fragments[index + 1]) {
+				if (!next.underline || next.object || next.leader || next.color !== first.color) break;
+				const nextRule = this.#underline(next, this.#font(next));
+				if (
+					nextRule.width !== rule.width ||
+					nextRule.offset + this.#wordBaseline(next, line, top) !== rule.offset + baseline
+				)
 					break;
 				last = next;
+				index++;
 			}
 			const rawStart = x + first.xPx;
 			const rawEnd = x + last.xPx + last.widthPx;
@@ -309,8 +310,6 @@ export class DocxPdfText {
 			const end = this.origin
 				? rawEnd
 				: (this.leaders?.wordPdfPageColumnPx(rawEnd, pageWidthPx) ?? rawEnd);
-			const rule = this.#underline(first, this.#font(first));
-			const baseline = this.#wordBaseline(first, line, top);
 			this.#rule(
 				page,
 				{ ...first, widthPx: end - start },
