@@ -14,6 +14,7 @@ import {
 	REFERENCE_FONT_PX,
 	type ReferenceTextMeasurer,
 } from '../fonts/reference-measure';
+import { isFontFamilyInstalledLocally } from '../fonts/webfonts';
 
 export interface CanvasMeasurerOptions {
 	/**
@@ -36,6 +37,7 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 	const unitWidthCache = new Map<string, number>();
 	const metricCache = new Map<string, { ascent: number; height: number }>();
 	const stackCache = new Map<string, string>();
+	const available = new Map<string, boolean>();
 	const fallback = createFakeMeasurer();
 	const ctx = (): CanvasRenderingContext2D | null => {
 		if (context !== undefined) return context;
@@ -66,15 +68,28 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 	};
 	const fontString = (font: LayoutFontSpec, sizePx = font.sizePx) =>
 		`${font.italic && (options.drawnWidths || !usesSyntheticItalic(font.family, font.bold, font.italic)) ? 'italic ' : ''}${font.bold ? 'bold ' : ''}${sizePx}px ${fontStack(font)}`;
-	const metricsOf = (c: CanvasRenderingContext2D, font: LayoutFontSpec) => {
+	const hasFamily = (family: string): boolean => {
+		let installed = available.get(family);
+		if (installed === undefined) {
+			installed = isFontFamilyInstalledLocally(family);
+			if (available.size >= 256) available.delete(available.keys().next().value!);
+			available.set(family, installed);
+		}
+		return installed;
+	};
+	const metricsOf = (c: CanvasRenderingContext2D, font: LayoutFontSpec, text?: string) => {
 		const legacy = wordLegacyEastAsianFontMetrics(font.family);
 		if (legacy) return { height: legacy.ascent + legacy.descent, ascent: legacy.ascent };
+		// Chromium reports the first font's bounds on canvas even for Devanagari text in a fallback
+		// face. Its DOM line box includes the fallback face, and an empty inline box marks the baseline.
+		const sample =
+			text && /\p{Script=Devanagari}/u.test(text) && hasFamily(font.family) ? text : undefined;
 		// Measure a reference size once per face. Canvas rounds the ascender and descender
 		// separately and doesn't include the font's line gap; the span's line box does. That gap is
 		// the typographic one for a font with USE_TYPO_METRICS, split above and below the text, and
 		// otherwise the hhea leading the Windows metrics leave out, which Word puts all above the
 		// ascent (#382: Times New Roman and Arial first lines sat up to 1.6 pt high with it split).
-		const faceKey = `${font.family}\u0000${font.fallback ?? ''}\u0000${font.bold ? 1 : 0}${font.italic ? 1 : 0}`;
+		const faceKey = `${font.family}\u0000${font.fallback ?? ''}\u0000${font.bold ? 1 : 0}${font.italic ? 1 : 0}\u0000${sample ?? ''}`;
 		const cached = metricCache.get(faceKey);
 		if (cached) return cached;
 		const key = fontString(font, REFERENCE_FONT_PX);
@@ -91,18 +106,28 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 			'position:fixed;visibility:hidden;display:inline-block;padding:0;border:0;margin:0';
 		span.style.font = key;
 		span.style.lineHeight = 'normal';
-		span.textContent = 'Mg';
+		span.textContent = sample ?? 'Mg';
+		let baseline: HTMLSpanElement | undefined;
+		if (sample) {
+			span.style.whiteSpace = 'pre';
+			baseline = document.createElement('span');
+			baseline.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+			span.append(baseline);
+		}
 		document.body?.append(span);
 		let height: number;
+		let textAscent: number | undefined;
 		try {
-			height = span.getBoundingClientRect().height || fontBox;
+			const bounds = span.getBoundingClientRect();
+			height = bounds.height || fontBox;
+			if (bounds.height && baseline) textAscent = baseline.getBoundingClientRect().top - bounds.top;
 		} finally {
 			span.remove();
 		}
 		const gap = height - fontBox;
 		const above = typoLineGapEm(font.family) > 0 ? gap / 2 : gap;
 		const metrics = {
-			ascent: (ascent + above) / referencePx,
+			ascent: (textAscent ?? ascent + above) / referencePx,
 			height: height / referencePx,
 		};
 		if (metricCache.size >= 256) metricCache.delete(metricCache.keys().next().value!);
@@ -162,15 +187,15 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 			widthCache.set(key, width);
 			return width;
 		},
-		ascentOf(font) {
+		ascentOf(font, text) {
 			const c = ctx();
 			if (!c) return fallback.lineHeightOf(font) * 0.8;
-			return metricsOf(c, font).ascent * font.sizePx;
+			return metricsOf(c, font, text).ascent * font.sizePx;
 		},
-		lineHeightOf(font) {
+		lineHeightOf(font, text) {
 			const c = ctx();
 			if (!c) return fallback.lineHeightOf(font);
-			return metricsOf(c, font).height * font.sizePx;
+			return metricsOf(c, font, text).height * font.sizePx;
 		},
 	};
 	return measurer;

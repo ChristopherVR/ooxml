@@ -804,6 +804,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Clear a picture aligned to the top of the page from its own header's text when it
       uses top-and-bottom wrapping. Word places the header below the picture on the Hindi corpus
       document (`aee316e22c92`), including when the picture is behind body text.
+- [x] **P2** Include Devanagari glyph fallback in browser line heights and PDF baselines when the
+      requested face is available. The Hindi corpus document (`aee316e22c92`) runs to two pages
+      in Print Layout and PDF, as in Word.
+- [ ] **P2** Shape Devanagari syllables and match their text clusters and printer advances in PDF.
+      Line extraction and raster differences remain on `aee316e22c92`.
 - [ ] **P2** The shared chart painter omits classic chart axis titles in Word Print Layout and PDF
       export (`tdf134676`).
 - [ ] **P2** A vertically merged cell with rotated text can force extra pages. `tdf127118` exports

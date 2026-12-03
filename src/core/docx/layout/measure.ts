@@ -21,10 +21,10 @@ export interface TextMeasurer {
 	handlesGlyphFallback?: boolean;
 	/** Glyph width in CSS pixels, including the requested kerning mode, before scale/spacing. */
 	widthOf(text: string, font: LayoutFontSpec): number;
-	/** Natural single-spaced line height for `font`, in CSS pixels (ascent + descent + leading). */
-	lineHeightOf(font: LayoutFontSpec): number;
+	/** Natural single-spaced line height in CSS pixels. Text can expose fallback-font metrics. */
+	lineHeightOf(font: LayoutFontSpec, text?: string): number;
 	/** Height above the baseline within that line height; about 80% when not provided. */
-	ascentOf?(font: LayoutFontSpec): number;
+	ascentOf?(font: LayoutFontSpec, text?: string): number;
 }
 
 /** Word 16 adds this leading on both sides of the baseline for the legacy East Asian faces. */
@@ -41,9 +41,10 @@ export function wordLegacyEastAsianFontMetrics(family: string): VerticalMetrics 
 export function fontMetrics(
 	measurer: TextMeasurer,
 	font: LayoutFontSpec,
+	text?: string,
 ): { ascent: number; descent: number } {
-	const height = measurer.lineHeightOf(font);
-	const ascent = Math.min(height, measurer.ascentOf?.(font) ?? height * 0.8);
+	const height = measurer.lineHeightOf(font, text);
+	const ascent = Math.min(height, measurer.ascentOf?.(font, text) ?? height * 0.8);
 	return { ascent, descent: height - ascent };
 }
 

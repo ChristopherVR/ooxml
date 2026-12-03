@@ -137,7 +137,7 @@ export class DocxPdfText {
 		if (fragment.contentControlTag && line.baselinePx !== undefined)
 			return lineTop + line.baselinePx - ptToPx(contentControlTagMetrics.labelRisePt);
 		if (fragment.topPx !== undefined && fragment.boxHeightPx !== undefined) {
-			const { ascent, descent } = fontMetrics(this.measurer, this.#font(fragment));
+			const { ascent, descent } = fontMetrics(this.measurer, this.#font(fragment), fragment.text);
 			return lineTop + fragment.topPx + (fragment.boxHeightPx - ascent - descent) / 2 + ascent;
 		}
 		return lineTop + (line.baselinePx ?? line.heightPx * 0.8);

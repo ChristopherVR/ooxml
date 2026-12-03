@@ -22,7 +22,7 @@ function passCachedMeasurer(measurer: TextMeasurer): TextMeasurer {
 	if (hasParagraphCache(measurer)) return measurer;
 	const wrapped: TextMeasurer = {
 		widthOf: (text, font) => measurer.widthOf(text, font),
-		lineHeightOf: (font) => measurer.lineHeightOf(font),
+		lineHeightOf: (font, text) => measurer.lineHeightOf(font, text),
 		...(measurer.ascentOf ? { ascentOf: measurer.ascentOf.bind(measurer) } : {}),
 	};
 	registerParagraphCache(wrapped, { readOnly: true, objectOnly: true });

@@ -73,6 +73,7 @@ export function tokenExtent(
 		forLine && run?.script
 			? { ...font, sizePx: ptToPx(run.fontSizePt ?? DEFAULT_FONT_SIZE_PT) }
 			: font,
+		token.kind === 'word' ? token.text : undefined,
 	);
 	const size = ptToPx(run?.fontSizePt ?? DEFAULT_FONT_SIZE_PT);
 	const scriptShift =

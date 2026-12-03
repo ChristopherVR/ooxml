@@ -21,7 +21,7 @@ export interface LayoutSessionOptions {
 export function createLayoutSession(measurer: TextMeasurer, options: LayoutSessionOptions = {}) {
 	const sessionMeasurer: TextMeasurer = {
 		widthOf: (text, font) => measurer.widthOf(text, font),
-		lineHeightOf: (font) => measurer.lineHeightOf(font),
+		lineHeightOf: (font, text) => measurer.lineHeightOf(font, text),
 		...(measurer.ascentOf ? { ascentOf: measurer.ascentOf.bind(measurer) } : {}),
 	};
 	registerParagraphCache(sessionMeasurer, { readOnly: Boolean(options.incremental) });
