@@ -36,6 +36,12 @@ export interface PdfTextSpan {
 	role?: string;
 	/** In a tagged file, an id shared by the spans of one structure element (one paragraph). */
 	element?: number;
+	/**
+	 * By index in `text` of a space character: how much farther (points; negative when nearer)
+	 * than the space glyph's own advance the next glyph on the baseline was drawn. Justification
+	 * stretches word spaces and leaves no-break spaces at their width.
+	 */
+	spaceGaps?: Map<number, number>;
 }
 
 /** A picture drawn on the page, with its encoded bytes when the reader could take them. */

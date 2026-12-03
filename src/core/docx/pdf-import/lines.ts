@@ -5,6 +5,7 @@
  * they belong to as super- or subscripts.
  */
 import type { PdfFontInfo, PdfPageLink, PdfPageRule, PdfTextSpan } from '../../pdf/index';
+import { markNoBreakSpaces } from './no-break';
 
 export interface Fragment {
 	text: string;
@@ -56,6 +57,11 @@ export interface Line {
 	paragraphFrame?: ParagraphFrame;
 	/** A separate right-aligned sender line next to a header picture. */
 	senderLine?: true;
+	/**
+	 * Justification moved the spaces of (a stretch of) the line: they are known to be breaking
+	 * spaces, or no-break spaces (see `markNoBreakSpaces`).
+	 */
+	justified?: true;
 }
 
 /** A span's trailing spaces are narrower than an average glyph. */
@@ -84,6 +90,7 @@ function dominantSize(fragments: Fragment[]): number {
 function finish(page: number, baseline: number, spans: PdfTextSpan[]): Line {
 	spans.sort((a, b) => a.x - b.x);
 	const fragments: Fragment[] = [];
+	const spaceGaps = new Map<Fragment, ReadonlyMap<number, number>>();
 	let previous: PdfTextSpan | undefined;
 	for (const span of spans) {
 		// A copy drawn over itself (fake bold, shadows) adds nothing.
@@ -110,12 +117,14 @@ function finish(page: number, baseline: number, spans: PdfTextSpan[]): Line {
 		if (span.role !== undefined) fragment.role = span.role;
 		if (span.element !== undefined) fragment.element = span.element;
 		fragments.push(fragment);
+		if (span.spaceGaps) spaceGaps.set(fragment, span.spaceGaps);
 		if (raised || lowered) {
 			fragment.script = raised ? 'super' : 'sub';
 			fragment.scriptSource = { size: span.fontSize, baseline: span.y };
 		}
 		previous = span;
 	}
+	const spacing = markNoBreakSpaces(fragments, (fragment) => spaceGaps.get(fragment));
 	const size = dominantSize(fragments);
 	for (const fragment of fragments) {
 		if (fragment.script && fragment.size > size * 0.85) {
@@ -140,6 +149,7 @@ function finish(page: number, baseline: number, spans: PdfTextSpan[]): Line {
 		fragments,
 		text,
 		bold: fragments.every((fragment) => fragment.font.bold || !fragment.text.trim()),
+		...(spacing.justified ? { justified: true as const } : {}),
 	};
 }
 

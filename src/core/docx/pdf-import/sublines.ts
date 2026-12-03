@@ -12,11 +12,14 @@ export function inkRight(fragment: Fragment): number {
 	return fragment.x + fragment.width * kept;
 }
 
-/** The width of a line's first word, points (what a line before it lacked room for if it wrapped). */
+/**
+ * The width of a line's first word, points (what a line before it lacked room for if it wrapped);
+ * words a no-break space joins wrap together.
+ */
 export function firstWordWidth(line: Line): number {
 	const fragment = line.fragments.find((item) => !blank(item));
 	if (!fragment) return 0;
-	const word = /^\S+/.exec(fragment.text.trimStart())?.[0] ?? '';
+	const word = /^[\S\u00a0]+/.exec(fragment.text.trimStart())?.[0] ?? '';
 	return (fragment.width * word.length) / Math.max(1, fragment.text.length);
 }
 

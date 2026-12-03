@@ -24,6 +24,7 @@ import { extractStories } from './stories';
 import { findGrids } from './table-grid';
 import { ruledTables, type TableBlock } from './tables';
 import { assignLists } from './lists';
+import { learnNoBreakSpaces } from './no-break';
 
 export interface ImportPdfOptions {
 	/** Pages to convert, 1-based and inclusive; all by default. */
@@ -228,6 +229,16 @@ export async function convertPdf(
 	if (!pages.length) throw new RangeError('The page range selects no page of the PDF.');
 	const repeated = options.headersFooters === false ? [] : extractStories(pages);
 	const pageAnchoredPictures = anchorPagePictures(pages);
+	// Learnt over every line of the document, headers and footers included.
+	learnNoBreakSpaces([
+		...pages.flatMap((page) => [
+			...page.lines,
+			...page.tables.flatMap((table) =>
+				table.cells.flatMap((cell) => cell.blocks.flatMap((block) => block.lines)),
+			),
+		]),
+		...repeated.flatMap((story) => story.lines),
+	]);
 	// Table text counts for the body size, the fonts and the text area like any other text.
 	const tableLines = (page: PageWork) =>
 		page.tables.flatMap((table) =>

@@ -143,6 +143,23 @@ export class ContentReader {
 		marks: new Map(),
 		drawings: new Map(),
 	};
+	/**
+	 * Where the last space glyph drawn would end at its own advance, in reading space, and where its
+	 * span keeps how wide it was drawn.
+	 */
+	#spaceEnd:
+		| { x: number; y: number; em: number; gaps: Map<number, number>; index: number }
+		| undefined;
+
+	/** Measures the gap between the last space glyph and the glyph drawn at `x`, `y`. */
+	#wordGap(x: number, y: number): void {
+		const space = this.#spaceEnd;
+		this.#spaceEnd = undefined;
+		if (!space || Math.abs(y - space.y) > space.em * 0.05) return;
+		const gap = x - space.x;
+		// The space's own record keeps any gap on its baseline that does not overlap it.
+		if (gap >= -space.em * 0.15) space.gaps.set(space.index, gap);
+	}
 
 	#leftOut(reason: 'shading' | 'pattern' | 'clip' | 'size' | 'count'): void {
 		this.result.drawings.set(reason, (this.result.drawings.get(reason) ?? 0) + 1);
@@ -232,9 +249,13 @@ export class ContentReader {
 			const items = string instanceof PdfString ? [string] : string;
 			const size = state.fontSize;
 			const th = state.scale;
-			let span: { text: string; start: Matrix; advance: number } | undefined;
+			const visible = state.render !== 3 && state.render !== 7;
+			let span:
+				| { text: string; start: Matrix; advance: number; gaps?: Map<number, number> }
+				| undefined;
 			const flush = () => {
-				if (span && span.text) this.#emit(span.text, span.start, span.advance, state, size);
+				if (span && span.text)
+					this.#emit(span.text, span.start, span.advance, state, size, span.gaps);
 				span = undefined;
 			};
 			for (const item of items) {
@@ -253,6 +274,21 @@ export class ContentReader {
 							state.charSpacing +
 							(glyph.bytes === 1 && glyph.code === 32 ? state.wordSpacing : 0)) *
 						th;
+					if (visible && (glyph.text === ' ' || this.#spaceEnd)) {
+						const toPage = multiply(tm, multiply(state.ctm, this.page));
+						if (glyph.text === ' ') {
+							// The space at its own width: word spacing and TJ shifts are what move the next glyph.
+							const [x, y] = apply(toPage, (glyph.width * size + state.charSpacing) * th, 0);
+							const em = Math.hypot(toPage[0], toPage[1]) * size * th;
+							this.#spaceEnd =
+								Math.abs(toPage[1]) < 1e-6 * em && toPage[0] > 0
+									? { x, y, em, gaps: (span.gaps ??= new Map()), index: span.text.length }
+									: undefined;
+						} else {
+							const [x, y] = apply(toPage, 0, 0);
+							this.#wordGap(x, y);
+						}
+					}
 					span.text += glyph.text;
 					span.advance += advance;
 					tm = multiply([1, 0, 0, 1, advance, 0], tm);
@@ -579,7 +615,14 @@ export class ContentReader {
 		this.result.images.push(image);
 	}
 
-	#emit(text: string, start: Matrix, advance: number, state: State, size: number): void {
+	#emit(
+		text: string,
+		start: Matrix,
+		advance: number,
+		state: State,
+		size: number,
+		spaceGaps?: Map<number, number>,
+	): void {
 		if (!text.trim() && !text.includes(' ')) return;
 		if (this.result.spans.length >= MAX_SPANS) {
 			this.result.notes.add('The page shows too much text; the rest was not read.');
@@ -602,6 +645,8 @@ export class ContentReader {
 			angle: Math.atan2(-trm[1], trm[0]) || 0,
 			rise: Math.hypot(rx - x, ry - y) * Math.sign(state.rise),
 		};
+		// Shared with the reader: a gap is measured when the glyph after the space is drawn, later.
+		if (spaceGaps) span.spaceGaps = spaceGaps;
 		if (state.render === 3 || state.render === 7) span.invisible = true;
 		const mark = currentMark(this.#marked);
 		if (mark.artifact) span.artifact = true;
