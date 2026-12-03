@@ -38,6 +38,8 @@ import { paintContentControlTag } from './pdf-content-control-tag';
 import type { DocxPdfReportBuilder } from './pdf-report';
 import { smallCapsRuns } from '../caps-display';
 import { wordPdfPx } from './pdf-units';
+import type { WordFragmentPlacement } from './pdf-word-advances';
+import type { SmallCapsPdfLine } from './pdf-word-small-caps';
 
 export { cssRgba };
 
@@ -93,6 +95,7 @@ export class DocxPdfText {
 	paragraphXPx = 0;
 	#line: LayoutLine | undefined;
 	#lineHasLeader = false;
+	#smallCapsLine: SmallCapsPdfLine | undefined;
 	constructor(
 		readonly fonts: PdfFontSet,
 		readonly measurer: TextMeasurer,
@@ -144,11 +147,19 @@ export class DocxPdfText {
 		gapPx = 0,
 		emptyMark = false,
 	): void {
+		const font = this.#font(fragment);
 		if (this.#line !== line) {
 			this.#line = line;
 			this.#lineHasLeader = line.fragments.some(({ leader }) => Boolean(leader));
+			this.#smallCapsLine = this.leaders?.planWordSmallCapsLine(
+				line,
+				fragment,
+				font,
+				x - fragment.xPx + (this.pageTextOrigin?.x ?? 0),
+				(page.width * 4) / 3,
+				this.fonts,
+			);
 		}
-		const font = this.#font(fragment);
 		// Word puts baselines on whole 1/600 inch steps of the space the text is drawn in.
 		const origin = this.#lineHasLeader ? undefined : this.pageTextOrigin;
 		const ox = origin?.x ?? 0;
@@ -207,9 +218,23 @@ export class DocxPdfText {
 				const offset = ptToPx(contentControlTagTitleOffset(tag, !!fragment.blockContentControlTag));
 				const widthPx = this.measurer.widthOf(text, font);
 				this.#text(page, text, font, x + offset, baseline, { ...fragment, widthPx }, 0);
-			} else if (fragment.smallCaps && !fragment.leader)
-				this.#smallCaps(page, text, font, x, baseline, fragment, gapPx);
-			else this.#text(page, text, font, x, baseline, fragment, fragment.leader ? 0 : gapPx);
+			} else if (fragment.smallCaps && !fragment.leader) {
+				const caps = this.#smallCapsLine?.get(fragment.xPx);
+				if (!caps) this.#smallCaps(page, text, font, x, baseline, fragment, gapPx);
+				else {
+					for (const part of caps)
+						this.#text(
+							page,
+							part.text,
+							{ ...font, sizePx: part.sizePx },
+							part.xPx - ox,
+							baseline,
+							fragment,
+							0,
+							part,
+						);
+				}
+			} else this.#text(page, text, font, x, baseline, fragment, fragment.leader ? 0 : gapPx);
 		}
 		const thickness = Math.max(0.75, font.sizePx * 0.06);
 		if (fragment.underline && !fragment.leader) {
@@ -350,6 +375,7 @@ export class DocxPdfText {
 		y: number,
 		fragment: LayoutFragment,
 		gapPx: number,
+		wordPlacement?: WordFragmentPlacement,
 	): void {
 		const { family, sizePx } = font;
 		text = text.replace(/[\uFE0E\uFE0F]/g, '');
@@ -434,8 +460,15 @@ export class DocxPdfText {
 				...(space ? { word: wordSpacing(scale, embedded.width(' ') * sizePx) } : {}),
 			};
 			const shown = space ? `${text} ` : text;
-			x =
-				this.leaders?.applyWordPlacement(this.#line, fragment, x, shown, options, this.fonts) ?? x;
+			if (wordPlacement) {
+				options.character = wordPlacement.characterSpacingPx;
+				options.scale = 100;
+				options.adjustments = wordPlacement.adjustments;
+			} else {
+				x =
+					this.leaders?.applyWordPlacement(this.#line, fragment, x, shown, options, this.fonts) ??
+					x;
+			}
 			// A colour glyph (COLR/CPAL) is drawn as its coloured layers, never as the base outline.
 			if (
 				!this.colour?.drawColourText(page, embedded, sizePx, x, y, shown, options, fragment.color)

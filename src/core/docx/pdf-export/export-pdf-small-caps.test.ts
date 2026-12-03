@@ -72,4 +72,47 @@ describe('small caps at the size Word draws them (#450)', async () => {
 		expect([...sizes].some((size) => Math.abs(size - 9) < 1e-4)).toBe(true);
 		expect([...sizes].some((size) => Math.abs(size - 8.76) < 1e-4)).toBe(false);
 	});
+
+	it.each([
+		['left', [70.824, 76.584, 92.664, 98.424]],
+		['center', [276.89, 282.65, 298.73, 304.49]],
+		['right', [482.98, 488.74, 504.82, 510.58]],
+	] as const)(
+		'puts mixed small caps on the shared Word device grid when aligned %s',
+		async (align, word) => {
+			const margin = 1417 / 15;
+			const { bytes } = await exportDocxPdf(
+				{
+					blocks: [
+						{
+							type: 'paragraph',
+							id: 'caps',
+							align,
+							runs: ['Xxxx', ' ', 'Xxxx'].map((text) => ({
+								text,
+								fontFamily: 'Carlito',
+								fontSize: 11,
+								smallCaps: true,
+							})),
+						},
+					],
+					page: {
+						width: 11906 / 15,
+						height: 16838 / 15,
+						marginTop: margin,
+						marginRight: margin,
+						marginBottom: margin,
+						marginLeft: margin,
+					},
+					warnings: [],
+				},
+				{ fonts: referenceFonts() },
+			);
+			const starts = [...content(bytes).matchAll(/1 0 0 -1 ([\d.]+) [\d.]+ Tm/g)].map(
+				(m) => Number(m[1]) * 0.75,
+			);
+			expect(starts).toHaveLength(word.length);
+			word.forEach((x, i) => expect(starts[i]).toBeCloseTo(x, 3));
+		},
+	);
 });

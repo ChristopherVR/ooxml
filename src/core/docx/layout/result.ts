@@ -53,6 +53,8 @@ export interface LayoutLine {
 	yPx: number;
 	heightPx: number;
 	fragments: LayoutFragment[];
+	/** Horizontal bounds used to align small caps on the PDF device grid. */
+	smallCapsAlignment?: { kind: 'center' | 'right'; leftPx: number; rightPx: number };
 	/** The space Word writes for an otherwise empty paragraph in a PDF table cell. */
 	emptyMark?: LayoutFragment;
 	/** Distance from the line's top to its baseline. */

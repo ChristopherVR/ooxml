@@ -931,6 +931,15 @@ function measureParagraph(
 			afterTabs.get(index),
 			flushTabLines.has(index),
 		);
+		if (
+			(effectiveAlign === 'center' || effectiveAlign === 'right') &&
+			!boxes[index]?.split &&
+			!afterTabs.has(index) &&
+			!compress &&
+			aligned.length > 0 &&
+			aligned.every(({ smallCaps }) => smallCaps)
+		)
+			line.smallCapsAlignment = { kind: effectiveAlign, leftPx: startX, rightPx: startX + width };
 		if (startX !== 0) {
 			for (let f = 0; f < aligned.length; f++) aligned[f]!.xPx += startX;
 		}
