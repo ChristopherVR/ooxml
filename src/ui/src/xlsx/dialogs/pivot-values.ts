@@ -1,7 +1,44 @@
-import type { PivotValueField } from 'ooxml-core/xlsx';
+import type { DifferentialStyle, PivotValueField } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { field, fieldset, select, textInput } from './fields';
 import { button } from './frame';
+
+/**
+ * The Number Format button of Value Field Settings: opens Format Cells with only the Number tab
+ * and keeps the chosen code (empty for General, which Excel stores as no format).
+ */
+export function pivotNumberFormatControl(
+	ctx: EditorContext,
+	initial: string | undefined,
+	changed: () => void,
+) {
+	const doc = ctx.host.ownerDocument;
+	const element = doc.createElement('div');
+	element.className = 'xve-pivot-number-format';
+	const open = button(ctx, 'Number Format');
+	const current = doc.createElement('span');
+	current.dataset.pivotNumberFormat = '';
+	let code = initial ?? '';
+	const show = () => {
+		current.textContent = code || ctx.t('General');
+		open.title = `${ctx.t('Number Format')}: ${current.textContent}`;
+	};
+	show();
+	open.addEventListener('click', async () => {
+		const result = await ctx.dialogs.open<DifferentialStyle>('format-cells', {
+			dxf: { numFmt: code || 'General' },
+			numberOnly: true,
+		});
+		if (!result || typeof result !== 'object') return;
+		const next = result.numFmt && result.numFmt !== 'General' ? result.numFmt : '';
+		if (next === code) return;
+		code = next;
+		show();
+		changed();
+	});
+	element.append(open, current);
+	return { element, read: () => code };
+}
 
 export const PIVOT_AGGREGATE_OPTIONS = [
 	['sum', 'Sum'],
@@ -31,6 +68,7 @@ export function pivotValueControls(
 		field: HTMLSelectElement;
 		aggregate: HTMLSelectElement;
 		caption: HTMLInputElement;
+		format: { read: () => string };
 	}[] = [];
 	let fields: string[] = [...initialFields];
 	let ready = false;
@@ -69,6 +107,7 @@ export function pivotValueControls(
 		aggregate.addEventListener('change', () => {
 			if (automaticCaption) defaultCaption();
 		});
+		const format = pivotNumberFormatControl(ctx, initial?.numberFormat, () => changed());
 		const remove = button(ctx, 'Remove Value Field');
 		const element = fieldset(
 			ctx,
@@ -76,10 +115,11 @@ export function pivotValueControls(
 			field(ctx, 'Value Field:', source),
 			field(ctx, 'Summarize Values By:', aggregate),
 			field(ctx, 'Value Caption:', caption),
+			format.element,
 			remove,
 		);
 		element.dataset.pivotValue = '';
-		const row = { element, field: source, aggregate, caption };
+		const row = { element, field: source, aggregate, caption, format };
 		remove.addEventListener('click', () => {
 			controls.splice(controls.indexOf(row), 1);
 			element.remove();
@@ -112,6 +152,7 @@ export function pivotValueControls(
 				field: row.field.value,
 				aggregate: row.aggregate.value as PivotValueField['aggregate'],
 				caption: row.caption.value,
+				...(row.format.read() ? { numberFormat: row.format.read() } : {}),
 			})),
 	};
 }

@@ -513,3 +513,59 @@ it.each([
 	expect(getCell(wb.sheets[0]!, 0, 4)?.value).toBe(sum);
 	expect(getCell(wb.sheets[0]!, 3, 3)?.value).toBe(total);
 });
+
+it('sets the number format of each value field from Value Field Settings, with undo', async () => {
+	const wb = createWorkbook();
+	const ctx = createTestContext(wb);
+	const edit = ctx.session()!;
+	[
+		['Region', 'Amount', 'Quantity'],
+		['East', 10, 2],
+		['West', 20, 3],
+	].forEach((line, r) => line.forEach((value, c) => edit.setCellInput(0, r, c, String(value))));
+	const opened: unknown[] = [];
+	const codes = ['0.00%', '#,##0.0'];
+	ctx.select('A1:C3');
+	registerToolDialogs(ctx);
+	ctx.dialogs.register('format-cells', async (_ctx, props) => {
+		opened.push(props);
+		return { numFmt: codes.shift()! };
+	});
+	let done = ctx.dialogs.open('create-pivot-table');
+	let dialog = await waitForDialog(ctx, 'create-pivot-table');
+	setValue(inputByLabel<HTMLSelectElement>(dialog, 'Value Field:'), 'Amount');
+	clickButton(dialog, 'Add Value Field');
+	const extra = dialog.querySelector<HTMLElement>('[data-pivot-value]')!;
+	setValue(inputByLabel<HTMLSelectElement>(extra, 'Value Field:'), 'Quantity');
+	const buttons = () =>
+		[...dialog.querySelectorAll<HTMLButtonElement>('button')].filter(
+			(b) => b.textContent === 'Number Format',
+		);
+	expect(buttons()).toHaveLength(2);
+	buttons()[0]!.click();
+	await Promise.resolve();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	buttons()[1]!.click();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	expect(opened[0]).toMatchObject({ numberOnly: true, dxf: { numFmt: 'General' } });
+	clickButton(dialog, 'OK');
+	await done;
+	const pivot = wb.sheets[0]!.pivotTables![0]!;
+	expect(pivot.valueNumberFormat).toBe('0.00%');
+	expect(pivot.additionalValues?.[0]?.numberFormat).toBe('#,##0.0');
+	// Reopened, the dialog shows the formats and an unchanged OK keeps the report as it is.
+	codes.push('General');
+	done = ctx.dialogs.open('pivot-settings');
+	dialog = await waitForDialog(ctx, 'pivot-settings');
+	expect(
+		[...dialog.querySelectorAll('[data-pivot-number-format]')].map((n) => n.textContent),
+	).toEqual(['0.00%', '#,##0.0']);
+	buttons()[0]!.click();
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	clickButton(dialog, 'OK');
+	await done;
+	expect(wb.sheets[0]!.pivotTables![0]!.valueNumberFormat).toBeUndefined();
+	expect(wb.sheets[0]!.pivotTables![0]!.additionalValues?.[0]?.numberFormat).toBe('#,##0.0');
+	edit.undo();
+	expect(wb.sheets[0]!.pivotTables![0]!.valueNumberFormat).toBe('0.00%');
+});

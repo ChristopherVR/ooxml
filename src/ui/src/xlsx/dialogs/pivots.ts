@@ -21,7 +21,11 @@ import { checkbox, field, select, text, textInput } from './fields';
 import { showDialog } from './frame';
 import { pivotPageControls } from './pivot-page-filter';
 import { pivotColumnControls, pivotRowControls } from './pivot-rows';
-import { pivotValueControls, PIVOT_AGGREGATE_OPTIONS } from './pivot-values';
+import {
+	pivotNumberFormatControl,
+	pivotValueControls,
+	PIVOT_AGGREGATE_OPTIONS,
+} from './pivot-values';
 
 /** The Values placement choice of a report: 'first', 'last', 'between' or the fields before it. */
 function placementValue(pivot: PivotTable): string {
@@ -107,6 +111,7 @@ export function openPivotTable(
 	const column = select(ctx, [['', '(None)']], '');
 	const value = select(ctx, [], '');
 	const aggregate = select(ctx, PIVOT_AGGREGATE_OPTIONS, pivot?.aggregate ?? 'sum');
+	const valueFormat = pivotNumberFormatControl(ctx, pivot?.valueNumberFormat, () => updateRows());
 	const axis = select(
 		ctx,
 		[
@@ -293,6 +298,7 @@ export function openPivotTable(
 			...page.body,
 			field(ctx, 'Value Field:', value),
 			field(ctx, 'Summarize Values By:', aggregate),
+			valueFormat.element,
 			extras.host,
 			field(ctx, 'Values Axis:', axis),
 			field(ctx, 'Values Placement:', valuesPlacement),
@@ -330,6 +336,7 @@ export function openPivotTable(
 				valueField: value.value,
 				aggregate: aggregate.value as PivotAggregate,
 				additionalValues: extras.read(),
+				valueNumberFormat: valueFormat.read(),
 			};
 			if (pivot) {
 				if (
@@ -349,6 +356,7 @@ export function openPivotTable(
 						JSON.stringify(options.moreColumnFields) ||
 					pivot.valueField !== options.valueField ||
 					pivot.aggregate !== options.aggregate ||
+					(pivot.valueNumberFormat ?? '') !== options.valueNumberFormat ||
 					JSON.stringify(pivot.additionalValues ?? []) !== JSON.stringify(options.additionalValues)
 				)
 					t.session.updatePivotTable(sheet, pivot.name, { ...options, pageFilter });

@@ -147,7 +147,9 @@ Excel options, interactions or visual details in that area are implemented.
     drawing types remain open. The PivotTable Analyze and Design tabs appear inside editable
     worksheet reports. Analyze reuses the grouping, field settings, filter and chart dialogs and
     adds rename, same-sheet move, source changes, Refresh All, Clear, Select, and the current
-    filter connections list. Field List opens the field configuration dialog. Design edits
+    filter connections list. Field List opens the field configuration dialog, whose Value Field
+    Settings carry a Number Format button: the format reaches every cell of the value body as
+    Excel lays it out. Design edits
     subtotals, independent grand totals, report layout, repeated labels, uniform blank lines and
     built-in style flags. The grid uses theme-based previews of built-in styles. Outer-field
     expand and collapse work with Values on columns. Per-item expansion, grid drill buttons,

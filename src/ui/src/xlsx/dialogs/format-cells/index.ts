@@ -42,7 +42,9 @@ export function openFormatCells(
 		...(t && !dxf ? { target: t } : {}),
 	};
 	const pages: FormatTab[] = dxf
-		? [numberTab(init), fontTab(init), borderTab(init), fillTab(init)]
+		? props.numberOnly
+			? [numberTab(init)]
+			: [numberTab(init), fontTab(init), borderTab(init), fillTab(init)]
 		: [
 				numberTab(init),
 				alignmentTab(init),

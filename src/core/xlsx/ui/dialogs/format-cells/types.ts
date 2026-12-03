@@ -11,6 +11,8 @@ export interface FormatCellsProps {
 	category?: string;
 	/** Edit a conditional-format style instead of the selection; resolves with the new style. */
 	dxf?: DifferentialStyle;
+	/** With `dxf`: show only the Number tab (a PivotTable value field's number format). */
+	numberOnly?: boolean;
 }
 
 export interface TabInit {

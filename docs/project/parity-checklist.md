@@ -716,10 +716,18 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       shared. Remaining: a PivotTable over 4 Mi characters of JSON stays local (its commands say
       why while shared), and concurrent edits to one PivotTable keep only the last.
 - [ ] **P1** The PivotTable Field List is the settings dialog, not a pane.
-- [ ] **P2** PivotTable value field number formats (`dataField/@numFmtId`) are read, written and
-      set through the model API (`valueNumberFormat`, `numberFormat`), but the report's value
-      cells do not take the format when the model lays them out, and Value Field Settings has no
-      Number Format button (`xlsx/pivot/number-format.test.ts`).
+- [x] **P2** PivotTable value field number formats (`dataField/@numFmtId`) are read, written and
+      laid onto the report: every cell of the value body (data, subtotals, grand totals, blank
+      intersections and blank rows; not labels or headers) takes its data field's format, per
+      measure with Values on columns or rows, and a removed format returns them to General. The
+      Number Format button of Value Field Settings (primary and additional values) reuses the
+      Format Cells Number tab, with undo. Measured with Excel COM (the `s` styles it saves
+      and `Range.NumberFormat`, `scripts/office/xlsx/record-xlsx-pivot-number-formats.ps1`); a
+      workbook saved here reopens in Excel without repair and keeps both formats after
+      `RefreshTable`. Show Values As (`showDataAs`) reports stay read-only, so Excel's own
+      percentage formats for them are not modelled
+      (`xlsx/pivot/number-format.test.ts`, `src/ui/src/xlsx/dialogs/pivots.test.ts`,
+      `e2e/xlsx/pivot-number-format.spec.ts`).
 - [x] **P1** Insert: Shapes (the shared preset gallery), Text Box, New Note (a legacy note) and
       Header & Footer (edited in Page Layout view), with undo and save round trips
       (`xlsx/edit/page-authoring.test.ts`, `src/ui/src/xlsx/commands/ribbon-authoring.test.ts`,
