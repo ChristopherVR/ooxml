@@ -774,10 +774,19 @@ function paintTable(
 						lastCell,
 						firstRow: rowIndex === 0,
 						lastRow,
+						...(box.floating?.positionedByOffset && { positionedByOffset: true }),
 						...(alignedFrame ? { tableTop: tableY } : {}),
 					},
 				);
-			if (!pageBorders) {
+			const nestedBorder =
+				!withText &&
+				pageHeight &&
+				!painter.text.origin &&
+				box.rows.length === 1 &&
+				row.cells.length === 1 &&
+				geometry.borderInsetsReserved &&
+				paintNestedCellBorder(page, pageHeight, x, rowY, width, height, borders);
+			if (!pageBorders && !nestedBorder) {
 				const resolve = (b: LayoutBorder | undefined) =>
 					b ? (b.compound ? b : deviceBorder(b)) : undefined;
 				const top = resolve(borders?.top);

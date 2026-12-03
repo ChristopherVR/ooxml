@@ -271,13 +271,14 @@ describe('exportDocxPdf graphics', () => {
 			${row('Alpha', 'Beta')}${row('Gamma', 'Delta')}</w:tbl>`,
 			{ pageWidthTwips: 11906, pageHeightTwips: 16838, pageMarginTwips: 1417 },
 		);
+		model.compatibilityMode = 14;
 		const { bytes } = await exportDocxPdf(model, { measurer });
 		const { content } = inspect(bytes);
 		expect(content).toContain('65.184 767.64 0.48 3.48 re\nf*\n');
 		expect(content).toContain('65.184 770.64 0.48 0.48 re\nf*\n');
-		expect(content).toContain('185.21 767.64 0.48 3 re\nf*\n');
+		expect(content).toContain('185.21 767.64 0.48001 3 re\nf*\n');
 		expect(content).toMatch(
-			/185\.69 675\.58 119\.52 0\.48 re\nf\*\n0 0 0 rg\n305\.21 676\.06 0\.48 44\.04 re\nf\*/,
+			/185\.69 675\.58 119\.52 0\.48 re\nf\*\n0 g\n305\.21 676\.06 0\.47998 44\.04 re\nf\*/,
 		);
 	});
 

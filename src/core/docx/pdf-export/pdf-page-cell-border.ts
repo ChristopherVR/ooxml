@@ -6,7 +6,7 @@ import {
 	type LayoutParagraphBox,
 } from '../layout/result';
 import { cssRgba, wordPdfColorChannel } from './pdf-css-color';
-import { inWordPdfPagePoints, wordPdfBorderPx, wordPdfPx } from './pdf-units';
+import { floorWordPdfPx, inWordPdfPagePoints, wordPdfBorderPx, wordPdfPx } from './pdf-units';
 import { wordPdfBoxOriginPx, wordPdfPageColumnPx, wordPdfPageRowPt } from './pdf-word-baseline';
 
 const pt = 0.75;
@@ -18,8 +18,13 @@ function cellPageGrid(
 	pageHeight: number,
 	columnX: number,
 	tableTop: number | undefined,
+	positionedByOffset = false,
 ) {
-	const column = tableTop === undefined ? wordPdfBoxOriginPx(columnX) : wordPdfPx(columnX);
+	const column = positionedByOffset
+		? floorWordPdfPx(columnX)
+		: tableTop === undefined
+			? wordPdfBoxOriginPx(columnX)
+			: wordPdfPx(columnX);
 	const row = tableTop === undefined ? undefined : wordPdfBoxOriginPx(tableTop);
 	return {
 		x: (offset: number) =>
@@ -141,19 +146,27 @@ export function paintPageCellBorders(
 		firstRow,
 		lastRow,
 		tableTop,
+		positionedByOffset,
 	}: {
 		firstCell: boolean;
 		lastCell: boolean;
 		firstRow: boolean;
 		lastRow: boolean;
 		tableTop?: number;
+		positionedByOffset?: boolean;
 	},
 ): boolean {
 	const { borders, widthPx: width } = geometry;
 	if (!geometry.borderInsetsReserved || !borders) return false;
 	if (Object.values(borders).some((border) => border.style !== 'solid' || border.compound))
 		return false;
-	const { x: pageX, y: pageY } = cellPageGrid(page, pageHeight, columnX, tableTop);
+	const { x: pageX, y: pageY } = cellPageGrid(
+		page,
+		pageHeight,
+		positionedByOffset ? tableX : columnX,
+		tableTop,
+		positionedByOffset,
+	);
 	const x = tableX + geometry.xPx;
 	const rowTop = tableTop === undefined ? wordPdfBoxOriginPx(rowY) : rowY;
 	const top = pageY(rowTop);
