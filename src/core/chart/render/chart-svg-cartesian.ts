@@ -1,7 +1,7 @@
 import { chartTableMetrics } from './chart-svg-data-table';
 import { chartDateAxis } from './chart-svg-date-axis';
 import { chartLineSvg } from './chart-svg-line';
-import { chartPlotRect } from './chart-svg-plot-layout';
+import { chartPlotRect, wordColumnPlot } from './chart-svg-plot-layout';
 import { hasManualLayoutFields, type ChartFrameSize } from '../manual-layout';
 import { chartMarkerRadius, chartSeriesMarkerSvg } from './chart-svg-markers';
 import { axisTickText, axisGridlines, axisLine } from './chart-svg-axes';
@@ -127,7 +127,14 @@ export function cartesianAxes(
 					? chartTextWidth(rightCategory, categoryAttrs, printOptions) / 2
 					: 0,
 		});
-	const initialPlot = printPlot || chartPlotRect(model, auto, area, size);
+	const wordPlot = wordColumnPlot(
+		model,
+		size,
+		options,
+		valueLabels ? labels : undefined,
+		categoryLabels,
+	);
+	const initialPlot = printPlot || wordPlot?.plot || chartPlotRect(model, auto, area, size);
 	const dateMarkup: string[] = [];
 	const dateLabelBounds =
 		categoryLabels && !printPlot && !hasManualLayoutFields(model.plotLayout) ? area : undefined;
@@ -179,7 +186,7 @@ export function cartesianAxes(
 			),
 		);
 
-	const wordValueLabelGap = dates?.wordValueLabelGap;
+	const wordValueLabelGap = dates?.wordValueLabelGap ?? wordPlot?.valueLabelGap;
 	const valueLabelGap = wordValueLabelGap ?? (printPlot ? valueSize * 0.92 : 4);
 	const valueLabelBaseline = valueSize * (wordValueLabelGap === undefined ? 0.3 : 0.28);
 	scale.ticks.forEach((t, i) => {
@@ -235,7 +242,10 @@ export function cartesianAxes(
 			out.push(
 				text(
 					p,
-					plot.y + plot.h + (printPlot ? categorySize * 1.58 : categorySize + 3),
+					plot.y +
+						plot.h +
+						(wordPlot?.categoryLabelBaseline ??
+							(printPlot ? categorySize * 1.58 : categorySize + 3)),
 					printPlot && printOptions
 						? fitChartText(c, bandSize * step, categoryAttrs, printOptions)
 						: fit(c, bandSize * step, categorySize),

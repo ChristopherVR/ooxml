@@ -11,6 +11,23 @@ const render = (layout: string) =>
 const manual = (target: string) =>
 	`<c:manualLayout><c:layoutTarget val="${target}"/><c:xMode val="edge"/><c:yMode val="edge"/><c:x val="0.25"/><c:y val="0.2"/><c:w val="0.5"/><c:h val="0.5"/></c:manualLayout>`;
 
+it('uses the native Word column plot insets when title and legend are absent', () => {
+	const source = xml('')
+		.replace('<c:lineChart>', '<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>')
+		.replace(
+			'</c:lineChart>',
+			'<c:axId val="1"/><c:axId val="2"/></c:barChart><c:catAx><c:axId val="1"/><c:axPos val="b"/><c:tickLblPos val="none"/><c:crossAx val="2"/></c:catAx><c:valAx><c:axId val="2"/><c:scaling><c:min val="0"/><c:max val="2"/></c:scaling><c:axPos val="l"/><c:majorGridlines/><c:tickLblPos val="none"/><c:crossAx val="1"/></c:valAx>',
+		);
+	const space = parseChartSpace(source).chartSpace;
+	for (const width of [432, 576]) {
+		const svg = renderChartSpaceSvg(space, { width, height: 336, wordAxisTitleLayout: true });
+		const top = /<line x1="([\d.]+)" y1="14\.67" x2="([\d.]+)" y2="14\.67"/.exec(svg);
+		// The native grid begins 11 pt from each frame edge at both authored widths.
+		expect(Number(top?.[1])).toBeCloseTo(11 / 0.75, 2);
+		expect(Number(top?.[2])).toBeCloseTo(width - 11 / 0.75, 2);
+	}
+});
+
 describe('manual plot layout', () => {
 	it('retains manual placement in the Excel and embedded workbook chart summary', () => {
 		const space = parseChartSpace(xml(manual('inner'))).chartSpace;
