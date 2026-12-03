@@ -542,6 +542,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Draw authored footnote separator rules with the font's strikeout position and
       thickness on the PDF printer grid. Legacy Word controls match the rule bounds in Calibri,
       Arial and Times New Roman at 8 to 18 pt.
+- [x] **P2** Round superscript and subscript font sizes to half points before converting to the
+      PDF printer grid. All 192 glyph sizes match the native controls in modes 14 and 15.
+      `tdf167202` now matches Word pixel for pixel at 96 DPI.
+- [ ] **P2** Match Word's vertical offsets for superscript and subscript glyphs. Native controls
+      still differ in their baselines at some authored sizes.
 - [ ] **P2** Match modern bottom-of-page placement for footnote separators and notes with authored
       spacing. Mode 15 controls still place the separator and note text about 10 pt below Word.
 - [ ] **P2** Word PDF export uses the host decoder for Adam7 PNGs and remaining uncommon

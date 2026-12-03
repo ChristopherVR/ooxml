@@ -1,5 +1,11 @@
 import { effectiveTextScalePercent, type RunFormatting } from 'ooxml-core/docx';
-import { cssFontStack, tokenizeRun, type TextMeasurer } from 'ooxml-core/docx/layout';
+import {
+	cssFontStack,
+	ptToPx,
+	runFontSizePt,
+	tokenizeRun,
+	type TextMeasurer,
+} from 'ooxml-core/docx/layout';
 import { createCanvasMeasurer } from './canvas-measurer';
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
@@ -22,11 +28,12 @@ export function scaledSegments(
 	const spacing = (formatting.characterSpacingTwips ?? 0) / 15;
 	const font = {
 		family: family ?? 'Calibri',
-		sizePx:
-			((size * 4) / 3) *
-			(formatting.verticalAlign === 'superscript' || formatting.verticalAlign === 'subscript'
-				? 0.65
-				: 1),
+		sizePx: ptToPx(
+			runFontSizePt(
+				size,
+				formatting.verticalAlign === 'superscript' || formatting.verticalAlign === 'subscript',
+			),
+		),
 		...(formatting.bold ? { bold: true } : {}),
 		...(formatting.italic ? { italic: true } : {}),
 		...(formatting.smallCaps ? { smallCaps: true } : {}),

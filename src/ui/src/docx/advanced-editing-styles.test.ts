@@ -17,7 +17,7 @@ describe('advanced editing styles', () => {
 				verticalAlign: 'superscript',
 			},
 		);
-		expect(parseFloat(span.style.fontSize)).toBeCloseTo(7.8, 5);
+		expect(span.style.fontSize).toBe('8pt');
 		expect(runFormattingCss({ fontSize: 12, verticalAlign: 'subscript' })).toContain(
 			'vertical-align:sub',
 		);

@@ -751,6 +751,21 @@ describe('exportDocxPdf graphics', () => {
 		expect(792 - marker.y - rule.y0).toBeCloseTo(2.76, 2);
 	});
 
+	it('draws 11 point superscripts and subscripts at Word’s half-point size', async () => {
+		const { model } = await docx(
+			`<w:p><w:r><w:rPr><w:sz w:val="22"/></w:rPr><w:t>Body</w:t></w:r>
+				<w:r><w:rPr><w:sz w:val="22"/><w:vertAlign w:val="superscript"/></w:rPr><w:t>Up</w:t></w:r>
+				<w:r><w:rPr><w:sz w:val="22"/><w:vertAlign w:val="subscript"/></w:rPr><w:t>Down</w:t></w:r>
+			</w:p>`,
+		);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const lines = await pdfGlyphLines(bytes);
+		const sizes = Object.fromEntries(
+			lines.map((line) => [line.text, Number(line.size.toFixed(2))]),
+		);
+		expect(sizes).toEqual({ Body: 11.04, Up: 6.96, Down: 6.96 });
+	});
+
 	it('paints Office Math text and fraction strokes as vectors in the run color', async () => {
 		const { model } = await docx(
 			`<w:p><m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:f><m:num><m:r><m:t>n</m:t></m:r></m:num><m:den><m:r><m:t>d</m:t></m:r></m:den></m:f></m:oMath></w:p>`,

@@ -5,13 +5,13 @@
  * writes it. DOM-free.
  */
 import {
-	DEFAULT_FONT_SIZE_PT,
 	contentControlTagMetrics,
 	contentControlTagStyle,
 	contentControlTagTitleOffset,
 	fontMetrics,
 	kerningMode,
 	ptToPx,
+	runFontSizePt,
 	type LayoutFontSpec,
 	type LayoutFragment,
 	type LayoutLine,
@@ -112,7 +112,7 @@ export class DocxPdfText {
 	/** The font a fragment is drawn in, at its drawn size (scripts are smaller). */
 	#font(fragment: LayoutFragment): LayoutFontSpec {
 		const kerning = kerningMode(fragment.kerningThresholdPt, fragment.fontSizePt);
-		const sizePt = (fragment.fontSizePt ?? DEFAULT_FONT_SIZE_PT) * (fragment.script ? 0.65 : 1);
+		const sizePt = runFontSizePt(fragment.fontSizePt, !!fragment.script);
 		return {
 			family: fragment.fontFamily ?? DEFAULT_FAMILY,
 			...(fragment.authoredFontFamily ? { authoredFamily: fragment.authoredFontFamily } : {}),
