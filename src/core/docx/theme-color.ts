@@ -1,5 +1,5 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
-import { applyThemePaletteVariant, toHex } from '../color/index';
+import { applyThemeLuminance, toHex } from '../color/index';
 import { DEFAULT_THEME_COLOR_MAP } from '../drawingml/theme-model';
 import type {
 	ThemeCatalog,
@@ -52,24 +52,19 @@ export function resolveThemeColorToken(
 
 /*
  * WordprocessingML transforms HSL luminance, as the shared Office theme palette does.
+ * Keep the authored byte fraction instead of rounding it to a DrawingML palette percentage.
  * This differs from DrawingML's linear-light tint/shade transforms (MS-OI29500 17.3.2.6).
  */
 
 /** Mixes toward black; `fraction` 0 = black, 1 = unchanged, per Word's `themeShade`. */
 export function applyThemeShade(hex: string, fraction: number): string {
 	if (!/^#?[0-9a-fA-F]{6}$/.test(hex)) return hex;
-	return applyThemePaletteVariant(hex, {
-		kind: 'darker',
-		percent: (1 - fraction) * 100,
-	}).toUpperCase();
+	return applyThemeLuminance(hex, fraction).toUpperCase();
 }
 /** Mixes toward white; `fraction` 0 = white, 1 = unchanged, per Word's `themeTint`. */
 export function applyThemeTint(hex: string, fraction: number): string {
 	if (!/^#?[0-9a-fA-F]{6}$/.test(hex)) return hex;
-	return applyThemePaletteVariant(hex, {
-		kind: 'lighter',
-		percent: (1 - fraction) * 100,
-	}).toUpperCase();
+	return applyThemeLuminance(hex, fraction, 1 - fraction).toUpperCase();
 }
 
 /** Parses Word's two-hex-digit `themeTint`/`themeShade` byte into a [0,1] fraction. */

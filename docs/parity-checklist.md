@@ -760,6 +760,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       cached previews of linked OLE objects (#489, #490, #491).
 - [x] **P2** Word PDF export enables interpolation for JPEG pictures, as in the native export of
       the enlarged grayscale JPEGs in `tdf136613`.
+- [x] **P2** WordprocessingML theme tints and shades retain their authored byte precision.
+      The gray table fills in Word's `tdf138020_all_rows_tblHeader` PDF verify the corrected channels.
+- [ ] **P2** Match remaining chromatic WordprocessingML tint and shade values. Tinted table cells
+      in `tdf95755` still differ from the channels Word paints.
 - [ ] **P2** Word's PDF can include a selectable space between a generated heading number and its
       text when a tab separates them, as in `n758883.docx`.
 - [x] **P1** Word PDF export draws native footnote separator rules, Office Math as selectable
