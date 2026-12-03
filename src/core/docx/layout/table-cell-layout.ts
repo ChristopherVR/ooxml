@@ -8,6 +8,7 @@ import { layoutRow, stackParagraphs } from './table-layout';
 import { resolveTableAutofit } from './table-autofit';
 import type { CellSides } from './cell-floats';
 import type { TokenPosition } from './text-breaks';
+import { wordPdfBorderPx } from '../pdf-export/pdf-units';
 /** All nested source paragraphs, in OOXML story order. */
 export function cellParagraphs(cell: LayoutTableCell): LayoutParagraph[] {
 	const walk = (blocks: LayoutBlock[]): LayoutParagraph[] =>
@@ -103,13 +104,28 @@ export function stackCellBlocks(
 				: undefined;
 		const topY = y;
 		const offsetY = anchored?.frame.offsetYPx ?? 0;
-		const x = anchored
+		let x = anchored
 			? anchored.frame.offsetXPx
 			: block.alignment === 'center'
 				? Math.max(0, (width - paintedWidth) / 2)
 				: block.alignment === 'right'
 					? Math.max(0, width - paintedWidth)
 					: (block.indentPx ?? 0);
+		if (
+			sides &&
+			framePosition?.relativeFromV === 'paragraph' &&
+			(framePosition.relativeFromH === 'margin' || framePosition.relativeFromH === 'column') &&
+			!framePosition.alignH &&
+			!framePosition.alignV &&
+			!block.indentPx
+		) {
+			const requested = framePosition.offsetXPx;
+			// Keep room for Word's one-pixel clearance at the right edge. Its minimum cell
+			// width gives the table's grid the full text width before applying the margins.
+			const right = Math.max(0, width - paintedWidth) + sides.paddingRightPx - 1;
+			const left = anchored ? Math.min(-sides.paddingLeftPx, requested) : -sides.paddingLeftPx;
+			x = Math.max(left, Math.min(requested < 0 ? wordPdfBorderPx(requested) : requested, right));
+		}
 		const frame: LayoutTableBox = {
 			kind: 'table',
 			blockId: block.id,

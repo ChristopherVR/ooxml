@@ -122,6 +122,48 @@ describe('layoutRow', () => {
 		expect(row.cells[0]?.find((box) => box.blockId === 'anchor')?.yPx).toBe(20);
 	});
 
+	it.each([
+		{ authored: 0, right: 2 / 3, offset: -1 / 3 },
+		{ authored: 0, right: 4 / 3, offset: 0 },
+		{ authored: -8 / 15, right: 2 / 3, offset: -0.64 },
+	])(
+		'positions a nested floating table against the enclosing cell edges',
+		({ authored, right, offset }) => {
+			const following = cellParagraph('after', 'Cell text');
+			const row = layoutRow(
+				{
+					cells: [
+						{
+							paragraphs: [following],
+							padding: { left: 2 / 3, right, top: 0, bottom: 0 },
+							blocks: [
+								{
+									kind: 'table',
+									id: 'nested',
+									widthPx: 200,
+									floating: {
+										relativeFromH: 'margin',
+										relativeFromV: 'paragraph',
+										offsetXPx: authored,
+										offsetYPx: 0,
+										distance: { topPx: 0, rightPx: 0, bottomPx: 0, leftPx: 0 },
+									},
+									rows: [{ cells: [{ paragraphs: [cellParagraph('inner', 'Inside')] }] }],
+								},
+								following,
+							],
+						},
+					],
+				},
+				200,
+				measurer,
+				noop,
+			);
+			expect(row.cellTables?.[0]?.[0]?.xPx).toBeCloseTo(offset);
+			expect(row.cells[0]?.find((box) => box.blockId === 'after')?.yPx).toBe(20);
+		},
+	);
+
 	it('splits the table width evenly across cells without explicit widths', () => {
 		const row = layoutRow(
 			{

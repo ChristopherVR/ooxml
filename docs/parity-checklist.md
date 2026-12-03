@@ -928,6 +928,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Position a nested floating table at its margin and text offsets when it fills the cell
       beside an empty trailing anchor. Preserve the PDF paragraph mark after an explicit final
       line break. `tdf170477` matches Word's extracted text on all five pages.
+- [x] **P2** Constrain a margin-anchored nested floating table to the enclosing cell's edges.
+      Native controls cover authored offsets and cell margins. In `floattable-in-cell`, the
+      nested cell's text raster now matches Word.
+- [ ] **P2** Place text beside a nested floating table when the cell is wide enough, and honor
+      the table's vertical offset and alignment in the enclosing cell.
 - [x] **P2** Wrap text around an authored DrawingML contour using the polygon's extent on each
       line. The chevron in `tdf143760_ContourToWrapOff` matches Word's extracted text line by line.
 - [x] **P2** In legacy compatibility modes, place a non-wrapping object at the displaced text track
