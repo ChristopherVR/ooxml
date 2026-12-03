@@ -139,6 +139,23 @@ it('positions scaled Calc headers and footers on the zoomed twip grid', async ()
 	expect(spans.find(({ text }) => text === 'B')?.y).toBeCloseTo(733.005, 3);
 });
 
+it.each([
+	[37, 4.101, 4.405],
+	[97, 10.696, 11.603],
+])('prints Calc cell glyphs at scaled font sizes for %i%% zoom', async (scale, small, large) => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	edit.setPageSetup(0, { scale });
+	for (const [index, size] of [11, 12].entries()) {
+		edit.setCellValue(0, index, 0, `Size ${size}`);
+		edit.applyStyle(0, [parseRange(`A${index + 1}`)!], { font: { size } });
+	}
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const { spans } = await (await openPdf(bytes)).page(0);
+	expect(spans.find(({ text }) => text === 'Size 11')?.fontSize).toBeCloseTo(small, 3);
+	expect(spans.find(({ text }) => text === 'Size 12')?.fontSize).toBeCloseTo(large, 3);
+});
+
 it('aligns centered Calc cell text on the printer grid', async () => {
 	const workbook = createWorkbook();
 	const edit = createEditSession(workbook);

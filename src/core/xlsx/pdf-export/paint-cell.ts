@@ -249,7 +249,15 @@ export function paintCellText(
 	const millipoints = (72 / 96) * deviceScale * 1000;
 	const printCoordinate = (value: number) =>
 		calcProfile ? Math.round(value * millipoints) / millipoints : value;
-	const printSize = (size: number) => (calcProfile ? printCoordinate(deviceSize(size)) : size);
+	const printSize = (size: number) => {
+		if (!calcProfile) return size;
+		// Calc quantizes the unscaled font in hundredths of a millimeter, then rounds
+		// the zoomed size to tenths of a point before converting back to sheet units.
+		const base = Math.round(size / CALC_PRINT_UNIT) * CALC_PRINT_UNIT;
+		const tenthsOfPoint = Math.round(base * deviceScale * 7.5);
+		const logicalSize = tenthsOfPoint / (deviceScale * 7.5 * CALC_PRINT_UNIT);
+		return printCoordinate(Math.round(logicalSize + 1e-9) * CALC_PRINT_UNIT);
+	};
 	const style = {
 		family: font.family,
 		size: printSize(font.sizePx),
