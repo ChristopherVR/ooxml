@@ -612,6 +612,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       Native spacing, border-width and indent probes verify the horizontal outset.
 - [x] **P2** Paint isolated solid top borders in page-anchored paragraph frames on Word's PDF grid.
       The footer rule in `tdf129382` matches Word pixel for pixel across four gap and width probes.
+- [x] **P2** Preserve Word's three significant digits in PDF RGB channels. A native probe covers
+      every eight-bit channel value, and the darker colors in `tdf152983-1-min` match more closely.
 - [x] **P2** Export Word's column separator between used section columns down to their shared
       content limit. With the separator on page three, `tdf153136` matches Word pixel for pixel.
 - [x] **P2** Round glyph advance widths through Word's fractional PDF width grid. The native

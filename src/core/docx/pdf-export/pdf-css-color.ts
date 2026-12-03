@@ -12,7 +12,7 @@ export function cssRgba(color: string | undefined): Rgba | null {
 	}
 }
 
-/** Word's PDF writes each RGB channel as a fraction to three decimal places. */
+/** Word's PDF writes each RGB channel as a fraction to three significant digits. */
 export function wordPdfColorChannel(value: number): number {
-	return Math.round(value * 1000) / 1000;
+	return Number(value.toPrecision(3));
 }

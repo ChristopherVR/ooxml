@@ -167,12 +167,13 @@ describe('exportDocxPdf graphics', () => {
 
 	it('writes the native Word RGB operands for coloured text', async () => {
 		const { model } = await docx(
-			'<w:p><w:r><w:rPr><w:color w:val="3DA7BB"/></w:rPr><w:t>Teal</w:t></w:r><w:r><w:rPr><w:color w:val="F3933D"/></w:rPr><w:t>Orange</w:t></w:r></w:p>',
+			'<w:p><w:r><w:rPr><w:color w:val="3DA7BB"/></w:rPr><w:t>Teal</w:t></w:r><w:r><w:rPr><w:color w:val="F3933D"/></w:rPr><w:t>Orange</w:t></w:r><w:r><w:rPr><w:color w:val="01000A"/></w:rPr><w:t>Navy</w:t></w:r></w:p>',
 		);
 		const { bytes } = await exportDocxPdf(model);
 		const ops = inspect(bytes).content;
 		expect(ops).toMatch(/0\.239 0\.655 0\.733 rg\nBT[^\n]+\(Teal\) Tj/);
 		expect(ops).toMatch(/0\.953 0\.576 0\.239 rg\nBT[^\n]+\(Orange\) Tj/);
+		expect(ops).toMatch(/0\.00392 0 0\.0392 rg\nBT[^\n]+\(Navy\) Tj/);
 	});
 	it('draws the column separator to the bottom of the taller used column', async () => {
 		const paragraph = (text: string, lines: number, breaksColumn = false) => {
