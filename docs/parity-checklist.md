@@ -561,6 +561,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Resolve horizontal text origins through the printer's physical grid and round PDF
       text-matrix coordinates to Word's point precision. `tdf157628` now matches Word's raster
       at 96 DPI, and the 1134-twip margin in `tdf119908_smart_hyphenation` uses Word's device column.
+- [x] **P2** Carry a PDF glyph positioning error of exactly three thousandths of an em to the
+      next glyph. All pixels in `fdo112025-insert` now match Word at 96 DPI.
 - [x] **P2** Open the pinned public DOCX sample through the browser viewer, measure Print Layout
       page counts, and compare PDFs downloaded through File > Export with cached Word references
       (#492).

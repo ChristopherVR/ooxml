@@ -83,7 +83,7 @@ export function wordGlyphAdvances(
  * Word 16's PDF `TJ` offsets (in whole thousandths of an em) for a run drawn at `drawSizePx`
  * whose target device advances are `advanceRows` (1/600 inch rows) and whose PDF `/W` advances are
  * `widthsEm` (1/1000 em). Word accumulates the drift in rows; once `|acc| >= 0.25` rows (0.03 pt)
- * and `cand = trunc(accEm + 0.5)` has `|cand| >= 2`, it writes `cand` and resets `acc = 0`.
+ * and the drift exceeds three thousandths of an em, it writes `trunc(accEm + 0.5)` and resets.
  */
 export function wordPdfTjOffsets(
 	advanceRows: readonly number[],
@@ -100,7 +100,7 @@ export function wordPdfTjOffsets(
 		if (Math.abs(accRows) >= TJ_THRESHOLD_ROWS) {
 			const accEm = (accRows / ROWS_PER_PX / drawSizePx) * 1000;
 			const candidate = Math.trunc(accEm + 0.5);
-			if ((accEm >= 3 || accEm < -3) && Math.abs(candidate) >= 2) {
+			if (Math.abs(accEm) > 3 + 1e-9) {
 				tj = candidate;
 				accRows = 0;
 			}

@@ -40,6 +40,13 @@ describe("Word's 1/600 inch glyph advances (wordGlyphAdvances, #382)", () => {
 });
 
 describe("Word's PDF TJ writer (wordPdfTjOffsets, #382 & #415)", () => {
+	it('carries drift of exactly three thousandths of an em into the next glyph', () => {
+		// Liberation Serif 12 pt "Insert" from the native Word PDF for fdo112025-insert.
+		const advances = [33, 50, 39, 44, 33, 28];
+		const widths = [333, 500, 389, 444, 333, 278];
+		expect(wordPdfTjOffsets(advances, widths, 16).offsets).toEqual([0, 0, 0, 6, 0, 0]);
+	});
+
 	it('accumulates drift until 0.25 rows, truncates (accEm + 0.5) and resets', () => {
 		// First 13 glyphs of Calibri 12 pt "Lorem ipsum d" from Word 16's glyph-positions.pdf:
 		// drawSize = 12 pt = 16 CSS px (10/1000 em per row).
