@@ -170,7 +170,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 	): void {
 		// Size, bold and italic through the shared DrawingML run codec.
 		const run = objectRunProperties(defRPr);
-		const { fontSize, bold, italic } = runAttributesFromDrawing(run);
+		const { fontSize, bold, italic, characterSpacing } = runAttributesFromDrawing(run);
 		if (fontSize !== undefined) {
 			style.fontSize = fontSize;
 		}
@@ -179,6 +179,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 		if (italic !== undefined) {
 			style.italic = italic;
+		}
+		if (characterSpacing !== undefined) {
+			style.characterSpacing = characterSpacing;
 		}
 
 		const solidFill = defRPr['a:solidFill'] as XmlObject | undefined;

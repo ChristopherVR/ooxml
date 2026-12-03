@@ -52,6 +52,37 @@ it('applies both signs of character spacing to selectable PDF text (#658)', asyn
 	);
 });
 
+it('inherits character spacing from the master title style (#693)', async () => {
+	const { page } = await render('inherited-spacing');
+	// Title from p:titleStyle spc -300, then run spc -300, no spc and a:lstStyle spc -300.
+	// PowerPoint 16 draws the first, second and fourth at 190.2 pt and the third at 241.2 pt:
+	// -3 pt after each of the 18 characters (the span width here keeps the last one).
+	const widths = page.spans
+		.filter(({ text }) => text === 'ABCDEFGHIJ spacing')
+		.map(({ width }) => width);
+	const plain = widths[2] ?? NaN;
+	expect(plain).toBeCloseTo(241.2, 0);
+	positions(widths, [plain - 54, plain - 54, plain, plain - 54], 0.1);
+});
+
+it('resolves the inherited spacing onto the runs the on-screen renderer reads (#693)', async () => {
+	const source = await readFile(
+		new URL('./__fixtures__/text-issues/inherited-spacing.pptx', import.meta.url),
+	);
+	const handler = new PptxHandler();
+	try {
+		const data = await handler.load(new Uint8Array(source).buffer);
+		const spacing = (data.slides[0]?.elements ?? []).flatMap((element) =>
+			'textSegments' in element && element.text === 'ABCDEFGHIJ spacing'
+				? (element.textSegments ?? []).map(({ style }) => style?.characterSpacing)
+				: [],
+		);
+		expect(spacing).toEqual([-300, -300, undefined, -300]);
+	} finally {
+		handler.dispose();
+	}
+});
+
 it('uses the tracked run widths for wrapping (#658)', async () => {
 	const { page } = await render('character-spacing', {}, (data) => {
 		for (const element of data.slides[0]?.elements ?? []) {

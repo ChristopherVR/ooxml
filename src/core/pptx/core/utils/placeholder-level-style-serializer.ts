@@ -185,6 +185,7 @@ function hasRunPropertyEdits(style: PlaceholderTextLevelStyle): boolean {
 		style.fontSize !== undefined ||
 		style.bold !== undefined ||
 		style.italic !== undefined ||
+		style.characterSpacing !== undefined ||
 		style.color !== undefined ||
 		style.fontFamily !== undefined
 	);
@@ -203,6 +204,9 @@ function serializeDefaultRunProperties(
 	}
 	if (style.italic !== undefined) {
 		attrEdits.i = style.italic ? '1' : '0';
+	}
+	if (style.characterSpacing !== undefined) {
+		attrEdits.spc = String(Math.round(style.characterSpacing));
 	}
 
 	const childEdits = new Map<string, XmlObject | null>();
