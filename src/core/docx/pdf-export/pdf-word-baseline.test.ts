@@ -10,6 +10,18 @@ import {
 } from './pdf-word-baseline';
 import type { LayoutLine } from '../layout/result';
 
+it.each([
+	[1758, 732],
+	[3258, 1357],
+	[1530, 638],
+	[3630, 1513],
+])('places a %d twip text origin on the Word device column', (twips, column) => {
+	const x = twips / 15;
+	const line: LayoutLine = { yPx: 0, heightPx: 14, fragments: [], sourceStart: 0, sourceEnd: 0 };
+	expect(wordTextRunStartColumn(line, x, 0)).toBe(column);
+	expect(wordPdfLineXPx(line, {}, x, 816)).toBeCloseTo(wordPdfTextRunColumnPx(column, 816), 8);
+});
+
 it('measures a text run after a tab from its paragraph column', () => {
 	// In tdf133605, Word places Heading level 2 at 107.42 pt after the numbering tab.
 	const tabEndPx = 709 / 15;

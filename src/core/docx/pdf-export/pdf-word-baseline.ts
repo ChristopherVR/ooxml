@@ -102,8 +102,18 @@ export function wordFrameTextOriginPx(xPx: number): number {
 	return Math.floor(xPx * ROWS_PER_PX + 0.1) / ROWS_PER_PX;
 }
 
-const physicalColumn = (xPx: number) =>
-	row((row(xPx * HIMETRIC_PER_PX) / HIMETRIC_PER_PX) * ROWS_PER_PX);
+function physicalColumn(xPx: number): number {
+	const columns = xPx * ROWS_PER_PX;
+	const twips = xPx * 15;
+	const physical = row((row(xPx * HIMETRIC_PER_PX) / HIMETRIC_PER_PX) * ROWS_PER_PX);
+	// A twip position can fall below a nominal half-column boundary at single precision.
+	if (
+		Math.abs(twips - Math.round(twips)) < 1e-8 &&
+		Math.abs(columns - Math.floor(columns) - 0.5) < 1e-8
+	)
+		return Math.min(physical, Math.round(Math.fround(xPx) * ROWS_PER_PX));
+	return physical;
+}
 const indentColumns = (widthPx: number) => Math.floor(widthPx * ROWS_PER_PX + 0.5 - 1e-9);
 
 /** Word aligns the nominal line width in whole columns before positioning its text matrices. */
@@ -193,10 +203,7 @@ export function wordPdfLineXPx(
 		// At an exact device edge, round the width from the right. This also sends a
 		// half-column span outwards, where rounding the start itself would shorten it.
 		const exactRight = fromRight > 0 && Math.abs(right - row(right)) < 1e-8;
-		const physicalX = row(xPx * HIMETRIC_PER_PX) / HIMETRIC_PER_PX;
-		const column = exactRight
-			? row(right) - row(fromRight * ROWS_PER_PX)
-			: row(physicalX * ROWS_PER_PX);
+		const column = exactRight ? row(right) - row(fromRight * ROWS_PER_PX) : physicalColumn(xPx);
 		const drawn = wordPdfAxisPx(column, wordPdfPx(pageWidthPx));
 		lastShiftPx = wordPdfCoordinatePx(drawn) - xPx;
 	}

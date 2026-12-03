@@ -574,6 +574,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       records page count, word sequences per line, and pixel differences (#492).
 - [ ] **P1** All 96 expanded fixtures must match native Word's page counts, text lines and RGB
       raster pixels at 96 DPI. Run `scripts/docx-corpus/compare.py --require-exact` to enforce it.
+- [x] **P2** Honor the earlier text column when a twip position falls below a half-device-column tie
+      at single precision. Native PDFs verify the change in `shape-anchored-in-follow` and `FDO78292`.
+- [ ] **P2** Match remaining half-column origins that Word calculates relative to a table edge or
+      paragraph indent.
 - [x] **P2** Keep Word's glyph advances across editing-session and proofing changes and place
       the resulting PDF text matrices on the printer grid. Native centered and right-aligned
       probes verify the matrix origins. `tdf131963` still has smaller glyph and paint differences.
