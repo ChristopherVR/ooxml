@@ -13,7 +13,7 @@ import { hasManualLayoutFields, resolveManualLayoutRect } from '../manual-layout
 import { chartPointsToPixels } from './chart-appearance';
 import { strokeAttributes } from './chart-svg-analysis';
 import type { ChartStrokeView } from './chart-view-analysis';
-import { calcChartPlaceholder } from './chart-svg-calc-print';
+import { calcChartPlaceholder, calcChartTickPosition } from './chart-svg-calc-print';
 
 /** Keep the automatic reservation when a legend is moved; overlay releases it. */
 export function chartLegendSvg(
@@ -151,16 +151,16 @@ function printHorizontalLegend(
 function legendEntries(model: ChartViewModel, calcPrint = false): LegendEntry[] {
 	if (calcPrint && model.type === 'stock') {
 		const close = model.series.at(-1);
-		const color = '#555555';
+		const stroke = model.stock?.wick ?? { color: '#404040', width: 1 };
 		return close
 			? [
 					{
 						label: close.name,
-						color,
+						color: stroke.color,
 						lineSeries: {
 							...close,
-							color,
-							stroke: { color, width: 1 },
+							color: stroke.color,
+							stroke,
 							marker: { symbol: 'none' },
 						},
 					},
@@ -247,20 +247,29 @@ function automaticLegend(
 	const size = attrs.size ?? 10;
 	const rowH = Math.max(16, size * 1.4);
 	const lineKeys = options.calcPrint && entries.some(({ lineSeries }) => lineSeries);
-	const keyWidth = lineKeys ? 30 : 8;
-	if (options.calcPrint && calcChartPlaceholder(model.type) && size === 16)
-		attrs.size = chartPointsToPixels(10);
+	const placeholder = options.calcPrint && calcChartPlaceholder(model.type);
+	if (placeholder && size === 16) attrs.size = chartPointsToPixels(10);
+	const keyWidth = lineKeys
+		? 30
+		: placeholder
+			? calcChartTickPosition((attrs.size ?? 10) * 0.6)
+			: 8;
 	if (printHorizontalLegend(model, area, printEntries, out, options, bounds)) {
 		const reserve = rowH + 4;
 		return { ...area, y: area.y + (pos === 't' ? reserve : 0), h: area.h - reserve };
 	}
 	if (pos === 't' || pos === 'b') {
 		const calcSpacing = options.calcPrint;
+		const usePrintFont = placeholder || (calcSpacing && model.type === 'stock');
+		const metrics =
+			usePrintFont && options.measureLegendText
+				? { ...options, measureText: options.measureLegendText }
+				: options;
 		const labelGap = calcSpacing ? 3.8 : 4;
 		const entryGap = calcSpacing ? 8 : 0;
 		const widths = entries.map((e) =>
 			Math.min(
-				chartTextWidth(e.label, attrs, options) + keyWidth + (calcSpacing ? labelGap : 12),
+				chartTextWidth(e.label, attrs, metrics) + keyWidth + (calcSpacing ? labelGap : 12),
 				area.w / 2,
 			),
 		);
@@ -278,16 +287,18 @@ function automaticLegend(
 		);
 		entries.forEach((e, i) => {
 			const w = widths[i] ?? 0;
-			out.push(legendKey(e, x, y, keyWidth));
+			out.push(
+				placeholder ? rect(x, y - 1, keyWidth, keyWidth, e.color) : legendKey(e, x, y, keyWidth),
+			);
 			out.push(
 				text(
 					x + keyWidth + labelGap,
-					y + 8,
+					y + (placeholder ? 7.5 : 8),
 					fitChartText(
 						e.label,
 						calcSpacing ? area.w / 2 - keyWidth - labelGap : w - keyWidth - 8,
 						attrs,
-						options,
+						metrics,
 					),
 					attrs,
 				),

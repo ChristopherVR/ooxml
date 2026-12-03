@@ -190,6 +190,7 @@ export async function prepareDrawings(
 								calcPrint,
 								defaultFontFamily: workbookFontFamily(workbook.theme?.minorFont),
 								measureText: pdfCssTextWidth(fonts),
+								measureLegendText: pdfCssTextWidth(fonts, printFont),
 							}
 						: {}),
 				});

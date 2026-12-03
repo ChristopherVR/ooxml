@@ -137,14 +137,17 @@ function fallbackRuns(
 }
 
 /** Measure SVG chart text using the PDF fonts that will paint it. */
-export function pdfCssTextWidth(fonts: PdfFontSet): (text: string, font: string) => number {
+export function pdfCssTextWidth(
+	fonts: PdfFontSet,
+	resolveFamily?: (family: string) => string,
+): (text: string, font: string) => number {
 	return (text, font) => {
 		const match = /^(normal|italic) (normal|bold) ([0-9.]+)px (.+)$/u.exec(font);
 		if (!match?.[4]) return NaN;
 		return staticPdfText(
 			text,
 			{
-				family: match[4],
+				family: resolveFamily?.(match[4]) ?? match[4],
 				size: Number(match[3]),
 				bold: match[2] === 'bold',
 				italic: match[1] === 'italic',

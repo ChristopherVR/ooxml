@@ -20,6 +20,8 @@ export interface ChartSvgOptions {
 	powerpointPrint?: { measureText?: MeasureChartText };
 	/** Host width in CSS pixels for the painter's exact CSS font. Core never accesses a DOM. */
 	measureText?: MeasureChartText;
+	/** Legend measurement from the print font, when the axes use separate layout metrics. */
+	measureLegendText?: MeasureChartText;
 	/** Natural font ascent/descent in CSS pixels, when the host has vertical metrics. */
 	measureFont?: (font: string) => { ascent: number; descent: number } | undefined;
 }

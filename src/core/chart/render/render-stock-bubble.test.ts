@@ -77,6 +77,21 @@ describe('stock chart formatting', () => {
 		const width = Number(/<rect [^>]*\bwidth="([\d.]+)"/u.exec(candles[0]!)?.[1]);
 		expect(width).toBeCloseTo((wickX(candles[1]!) - wickX(candles[0]!)) / 2, 1);
 	});
+
+	it('uses the wick stroke for the closing-price legend in the Calc print profile', () => {
+		const source = styled.replace(
+			'</c:plotArea>',
+			'</c:plotArea><c:legend><c:legendPos val="b"/></c:legend>',
+		);
+		const svg = renderChartSpaceSvg(parseChartSpace(source).chartSpace, {
+			width: 480,
+			height: 300,
+			calcPrint: true,
+		});
+		const legend = svg.slice(svg.lastIndexOf('</g>') + '</g>'.length);
+		expect(legend).toMatch(/<line [^>]*stroke="#FF0000" stroke-width="2"/u);
+		expect(legend).toContain('>Close</text>');
+	});
 });
 
 describe('volume stock chart', () => {
