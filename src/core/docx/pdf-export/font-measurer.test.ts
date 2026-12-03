@@ -58,12 +58,24 @@ describe('createFontFileMeasurer', () => {
 		const data = font('LiberationSerif-Regular');
 		const measure = createFontFileMeasurer([{ family: 'Yu Gothic', data }]);
 		expect(measure.files.match(family)).toEqual({ family: 'Yu Gothic', source: 'substitute' });
+		expect(measure.lineHeightOf({ family, sizePx: 20 })).toBe(
+			measure.lineHeightOf({ family: 'Yu Gothic', sizePx: 20 }),
+		);
 
 		const withRequested = createFontFileMeasurer([
 			{ family: 'Yu Gothic', data },
 			{ family: 'MS Mincho', data },
 		]);
 		expect(withRequested.files.match(family)).toEqual({ family: 'MS Mincho', source: 'supplied' });
+	});
+
+	it('keeps Word’s line height and baseline when a legacy East Asian glyph uses a substitute', () => {
+		const authored = { family: 'MS Gothic', sizePx: px(10) };
+		const fallback = { ...authored, family: 'Carlito', authoredFamily: 'MS Gothic' };
+		for (const spec of [authored, fallback]) {
+			expect(measurer.lineHeightOf(spec)).toBeCloseTo((332 / 256) * spec.sizePx, 8);
+			expect(measurer.ascentOf?.(spec)).toBeCloseTo((258 / 256) * spec.sizePx, 8);
+		}
 	});
 
 	it('estimates a family with no file from the Office advance tables', () => {

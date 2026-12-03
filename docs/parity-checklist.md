@@ -616,6 +616,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       exports from 7.5 pt to 200 pt verify the result across portrait and landscape page sizes.
 - [x] **P2** Match Word's PDF text color precision and suppress editor shading from legacy form
       fields on printed pages. `n820504` and `tdf79435_legacyInputFields` verify both behaviors.
+- [x] **P2** Preserve the extra leading Word gives named legacy East Asian fonts when a glyph
+      needs a substitute. Native line-pitch probes verify it, including the checkbox rows in `FDO78292`.
 - [ ] **P2** Match display font sizes on square paper where Word uses different printer metrics.
 - [x] **P2** Compare headless export with Word on a pinned public DOCX sample. The comparison
       records page count, word sequences per line, and pixel differences (#492).

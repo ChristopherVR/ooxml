@@ -20,6 +20,8 @@ export interface LayoutRun {
 	bold?: boolean;
 	italic?: boolean;
 	fontFamily?: string;
+	/** The document's font family before choosing a substitute for a glyph. */
+	authoredFontFamily?: string;
 	fontFallback?: import('../font-table').FontFallback;
 	/** Points, matching `TextRun.fontSize` in docx-core. */
 	fontSizePt?: number;

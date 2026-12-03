@@ -112,6 +112,7 @@ export class DocxPdfText {
 		const sizePt = (fragment.fontSizePt ?? DEFAULT_FONT_SIZE_PT) * (fragment.script ? 0.65 : 1);
 		return {
 			family: fragment.fontFamily ?? DEFAULT_FAMILY,
+			...(fragment.authoredFontFamily ? { authoredFamily: fragment.authoredFontFamily } : {}),
 			sizePx: (sizePt * 96) / 72,
 			...(fragment.fontFallback ? { fallback: fragment.fontFallback } : {}),
 			...(fragment.bold ? { bold: true } : {}),

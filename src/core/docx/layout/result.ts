@@ -11,6 +11,7 @@ export interface LayoutFragment {
 	bold?: boolean;
 	italic?: boolean;
 	fontFamily?: string;
+	authoredFontFamily?: string;
 	fontFallback?: import('../font-table').FontFallback;
 	fontSizePt?: number;
 	contentControlTag?: 'start' | 'end';

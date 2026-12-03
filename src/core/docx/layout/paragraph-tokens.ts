@@ -30,6 +30,7 @@ export function fontOf(run: LayoutRun): LayoutFontSpec {
 		sizePx: ptToPx(run.fontSizePt ?? DEFAULT_FONT_SIZE_PT) * (run.script ? SCRIPT_SCALE : 1),
 	};
 	if (run.bold !== undefined) spec.bold = run.bold;
+	if (run.authoredFontFamily !== undefined) spec.authoredFamily = run.authoredFontFamily;
 	if (run.italic !== undefined) spec.italic = run.italic;
 	if (run.ligatures !== undefined) spec.ligatures = run.ligatures;
 	if (run.smallCaps !== undefined) spec.smallCaps = run.smallCaps;

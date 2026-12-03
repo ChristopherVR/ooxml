@@ -11,6 +11,7 @@ function runStyleTemplate(run: LayoutRun): RunFragmentStyle {
 	if (run.bold !== undefined) style.bold = run.bold;
 	if (run.italic !== undefined) style.italic = run.italic;
 	if (run.fontFamily !== undefined) style.fontFamily = run.fontFamily;
+	if (run.authoredFontFamily !== undefined) style.authoredFontFamily = run.authoredFontFamily;
 	if (run.fontFallback !== undefined) style.fontFallback = run.fontFallback;
 	if (run.fontSizePt !== undefined) style.fontSizePt = run.fontSizePt;
 	if (run.contentControlTag !== undefined) style.contentControlTag = run.contentControlTag;

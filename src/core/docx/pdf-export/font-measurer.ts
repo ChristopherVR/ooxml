@@ -10,6 +10,10 @@
 import { createFakeMeasurer, type LayoutFontSpec, type TextMeasurer } from '../layout/index';
 import type { PdfFontFile } from '../../pdf/write/pdf-embedded-font';
 import { designTextWidthEm, isEastAsianChar, officeFontVerticalMetrics } from '../../text/index';
+import {
+	namedFontVerticalMetrics,
+	type VerticalMetrics,
+} from '../../text/font-metrics/vertical-metrics';
 import type { PdfPairKerning, PdfSymbolGlyph } from '../../pdf/write/pdf-embedded-font';
 import { pairKerning, type PairKerning } from '../../text/truetype/kerning';
 import { smallCapsRuns } from '../caps-display';
@@ -35,13 +39,25 @@ export interface FontFileMeasurerOptions {
 	pairKerning?: PdfPairKerning;
 }
 
+/** Word adds 76/256 em of leading, split across the baseline, to these legacy fonts. */
+function wordEastAsianVerticalEm({
+	authoredFamily,
+	family,
+}: LayoutFontSpec): VerticalMetrics | undefined {
+	const metrics = namedFontVerticalMetrics(authoredFamily ?? family);
+	return metrics
+		? { ascent: metrics.ascent + 38 / 256, descent: metrics.descent + 38 / 256 }
+		: undefined;
+}
+
 /**
  * Estimates text in a family with no file: the advance widths measured from the Office fonts
  * (`text/font-metrics`) where the family is one of them, else the fake measurer's formula.
  */
 export function createEstimatedMeasurer(): TextMeasurer {
 	const fake = createFakeMeasurer();
-	const vertical = (font: LayoutFontSpec) => officeFontVerticalMetrics(font.family);
+	const vertical = (font: LayoutFontSpec) =>
+		wordEastAsianVerticalEm(font) ?? officeFontVerticalMetrics(font.family);
 	return {
 		widthOf(text, font) {
 			const em = designTextWidthEm(text.replace(/[\t\n]/g, ''), font.family, !!font.bold);
@@ -205,6 +221,8 @@ export function createFontFileMeasurer(
 		return width;
 	};
 	const vertical = (spec: LayoutFontSpec) => {
+		const named = wordEastAsianVerticalEm(spec);
+		if (named) return { height: named.ascent + named.descent, ascent: named.ascent };
 		const face = faceOf(spec);
 		if (!face) return undefined;
 		let cached = verticalCache.get(face);
