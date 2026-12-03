@@ -556,6 +556,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Write Word shape paths with 8-bit opacity and three-decimal RGB channels and
       composite PDF pages in DeviceRGB. The interior fill in `tdf117028` matches Word, with
       outline geometry still differing.
+- [x] **P2** Write solid chart fills and strokes with Word's three-decimal PDF RGB channels.
+      The solid series fill in `tdf130031` now matches the native PDF.
+- [ ] **P2** Match Word's automatic plot bounds and tick label placement for date-axis charts,
+      including `tdf130031`.
 - [x] **P2** Evaluate rounded-rectangle outlines at the whole-twip extent measured from Word's
       native PDFs. The path and text placement in `tdf117028` still have small raster differences.
 - [x] **P2** Render grouped VML freeforms with literal line coordinates, even-odd fills and a

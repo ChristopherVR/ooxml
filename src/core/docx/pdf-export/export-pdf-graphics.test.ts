@@ -360,6 +360,8 @@ describe('exportDocxPdf graphics', () => {
 		// Gridlines and bars are paths; the title and axis labels are text.
 		expect(pdf.content).toMatch(/ m\n[\d. ]+ l\n[SB]\n/);
 		expect(pdf.content).toMatch(/ l\nh\nf\n/);
+		expect(pdf.content).toContain('0.082 0.376 0.51 rg');
+		expect(pdf.content).toContain('0.851 0.851 0.851 RG');
 		expect(pdf.text).toContain('Sales by region');
 		expect(pdf.text).toContain('North');
 		expect(omittedKinds(report)).not.toContain('chart');

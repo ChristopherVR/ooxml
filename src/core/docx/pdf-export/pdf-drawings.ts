@@ -45,10 +45,14 @@ type DrawingSource = 'svg' | 'emf';
 
 const DATA_URL = /^data:([\w.+-]+\/[\w.+-]+)?((?:;[\w-]+=[^;,]*)*)(;base64)?,(.*)$/s;
 const PNG_IEND = [0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82];
-/** Word writes shape opacity from an 8-bit value and RGB channels to three decimal places. */
-const WORD_SHAPE_PAINT = {
-	mapOpacity: (value: number) => Math.round(value * 255) / 255,
+/** Word writes the RGB channels of vector drawings to three decimal places. */
+const WORD_DRAWING_COLOR = {
 	mapColorChannel: (value: number) => Math.round(value * 1000) / 1000,
+};
+/** Word writes shape opacity from an 8-bit value. */
+const WORD_SHAPE_PAINT = {
+	...WORD_DRAWING_COLOR,
+	mapOpacity: (value: number) => Math.round(value * 255) / 255,
 };
 const METAFILE_OPTIONS = {
 	dpiScale: 1,
@@ -359,7 +363,7 @@ export class DocxPdfDrawings {
 			this.text.fonts,
 			1,
 			true,
-			shape ? WORD_SHAPE_PAINT : undefined,
+			shape ? WORD_SHAPE_PAINT : WORD_DRAWING_COLOR,
 		))
 			this.report.note(PDF_SVG_NOTES[code]);
 		page.restore();
