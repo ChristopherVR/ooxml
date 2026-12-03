@@ -20,7 +20,7 @@ export async function openGetData(
 	const file = await pickFile(ctx.root, ACCEPT[kind]);
 	if (!file) return undefined;
 	try {
-		const { loadWorkbook, importAsTable, GetDataError } = await import('ooxml-core/xlsx/load');
+		const { loadWorkbook, importAsTable } = await import('ooxml-core/xlsx/load');
 		const source = await loadWorkbook(file.bytes, { fileName: file.name });
 		let sheet: number | undefined;
 		const named = source.sheets.filter((s) => s.rows.size > 0);
@@ -58,6 +58,7 @@ export async function openGetData(
 			result.truncated ? 'warning' : 'info',
 		);
 	} catch (error) {
+		const { GetDataError } = await import('ooxml-core/xlsx/load');
 		const message =
 			error instanceof GetDataError
 				? error.message
