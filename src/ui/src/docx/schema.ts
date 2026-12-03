@@ -38,26 +38,22 @@ function dropCapCss(value: unknown): string[] {
 }
 
 export function paragraphStyle(attrs: Record<string, unknown>): string {
+	const rtl = attrs.direction === 'rtl';
+	const indentStart = twipsCss(
+		attrs.indentStartTwips ?? attrs.indentLeftTwips ?? attrs.listIndentLeftTwips,
+	);
+	const indentEnd = twipsCss(attrs.indentEndTwips ?? attrs.indentRightTwips);
 	const declarations = [
-		attrs.align
-			? `text-align:${safeCssValue(attrs.align)}`
-			: attrs.direction === 'rtl'
-				? null
-				: 'text-align:left',
+		attrs.align ? `text-align:${safeCssValue(attrs.align)}` : rtl ? null : 'text-align:left',
 		attrs.direction && `direction:${safeCssValue(attrs.direction)}`,
 		twipsCss(attrs.spacingBeforeTwips) && `margin-top:${twipsCss(attrs.spacingBeforeTwips)}`,
 		twipsCss(attrs.spacingAfterTwips) && `margin-bottom:${twipsCss(attrs.spacingAfterTwips)}`,
-		twipsCss(attrs.indentLeftTwips) && `margin-left:${twipsCss(attrs.indentLeftTwips)}`,
-		twipsCss(attrs.indentRightTwips) && `margin-right:${twipsCss(attrs.indentRightTwips)}`,
-		twipsCss(attrs.indentStartTwips) && `margin-inline-start:${twipsCss(attrs.indentStartTwips)}`,
-		twipsCss(attrs.indentEndTwips) && `margin-inline-end:${twipsCss(attrs.indentEndTwips)}`,
+		indentStart && `margin-${rtl ? 'right' : 'left'}:${indentStart}`,
+		indentEnd && `margin-${rtl ? 'left' : 'right'}:${indentEnd}`,
 		twipsCss(attrs.firstLineTwips ?? attrs.listFirstLineTwips) &&
 			`text-indent:${twipsCss(attrs.firstLineTwips ?? attrs.listFirstLineTwips)}`,
 		twipsCss(attrs.hangingTwips ?? attrs.listHangingTwips) &&
 			`text-indent:-${twipsCss(attrs.hangingTwips ?? attrs.listHangingTwips)}`,
-		twipsCss(attrs.indentLeftTwips ?? attrs.listIndentLeftTwips) &&
-			attrs.indentLeftTwips == null &&
-			`margin-left:${twipsCss(attrs.listIndentLeftTwips)}`,
 		Number.isSafeInteger(attrs.lineSpacingTwips) &&
 			`line-height:${
 				attrs.lineSpacingRule == null || attrs.lineSpacingRule === 'auto'

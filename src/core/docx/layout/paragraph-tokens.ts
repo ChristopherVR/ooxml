@@ -130,14 +130,9 @@ export function resolveIndents(paragraph: LayoutParagraph): {
 	firstLineExtraPx: number;
 } {
 	const rtl = paragraph.direction === 'rtl';
-	const startTwips =
-		paragraph.indentStartTwips ??
-		(rtl ? paragraph.indentRightTwips : paragraph.indentLeftTwips) ??
-		NO_TWIPS;
-	const endTwips =
-		paragraph.indentEndTwips ??
-		(rtl ? paragraph.indentLeftTwips : paragraph.indentRightTwips) ??
-		NO_TWIPS;
+	// Word treats the legacy w:left and w:right names as start and end as well.
+	const startTwips = paragraph.indentStartTwips ?? paragraph.indentLeftTwips ?? NO_TWIPS;
+	const endTwips = paragraph.indentEndTwips ?? paragraph.indentRightTwips ?? NO_TWIPS;
 	const leftTwips = rtl ? endTwips : startTwips;
 	const rightTwips = rtl ? startTwips : endTwips;
 	const firstLineExtraPx =

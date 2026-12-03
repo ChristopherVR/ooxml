@@ -7,6 +7,7 @@ import type {
 	LayoutParagraphBorder,
 	LayoutParagraphBorders,
 } from './input';
+import { resolveIndents } from './paragraph-tokens';
 
 const pointsToPx = (points: number) => (points * 96) / 72;
 
@@ -109,16 +110,16 @@ export function groupParagraphBorders(
 	const keys = blocks.map((block) => {
 		if (block.kind !== 'paragraph') return undefined;
 		const line = between.get(block);
+		if (!block.borders && !line) return undefined;
+		const { leftPx, rightPx } = resolveIndents(block);
 		// Consecutive paragraphs share a border box within the same frame when borders and indents match.
-		return block.borders || line
-			? JSON.stringify([
-					block.borders ?? {},
-					line ?? null,
-					block.indentLeftTwips ?? block.indentStartTwips ?? 0,
-					block.indentRightTwips ?? block.indentEndTwips ?? 0,
-					block.textFrame ?? null,
-				])
-			: undefined;
+		return JSON.stringify([
+			block.borders ?? {},
+			line ?? null,
+			leftPx,
+			rightPx,
+			block.textFrame ?? null,
+		]);
 	});
 	blocks.forEach((block, index) => {
 		if (block.kind !== 'paragraph' || keys[index] === undefined) return;

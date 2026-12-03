@@ -156,6 +156,7 @@ function measureParagraph(
 	startToken: TokenPosition = 0,
 	suppressHyphenOnLines?: ReadonlySet<number>,
 ): ParagraphLayoutResult {
+	const rtl = paragraph.direction === 'rtl';
 	const { leftPx, rightPx, firstLineExtraPx: initialIndent } = resolveIndents(paragraph);
 	const firstLineExtraPx = startToken ? 0 : initialIndent;
 	const bodyWidth = Math.max(1, contentWidthPx - leftPx - rightPx);
@@ -258,15 +259,18 @@ function measureParagraph(
 	 * first-line offset) or the edge of a wrapped float, whichever is further in. The indent is
 	 * not added to the float's edge: Word measures it from the margin.
 	 */
+	const leftIndent = (lineIndex: number) =>
+		leftPx + (!rtl && lineIndex === 0 ? firstLineExtraPx : 0);
 	const lineStart = (lineIndex: number) => {
-		const indented = leftPx + (lineIndex === 0 ? firstLineExtraPx : 0);
+		const indented = leftIndent(lineIndex);
 		const inset = boxFor(lineIndex).leftInsetPx;
 		// Only beside a float does its edge limit the indent; negative indents stay in the margin.
 		return inset > 0 ? Math.max(indented, inset) : indented;
 	};
 	const lineEnd = (lineIndex: number) => {
+		const indented = rightPx + (rtl && lineIndex === 0 ? firstLineExtraPx : 0);
 		const inset = boxFor(lineIndex).rightInsetPx;
-		return inset > 0 ? Math.max(rightPx, inset) : rightPx;
+		return inset > 0 ? Math.max(indented, inset) : indented;
 	};
 	const availableWidth = (lineIndex: number) =>
 		Math.max(1, contentWidthPx - lineStart(lineIndex) - lineEnd(lineIndex));
@@ -402,7 +406,7 @@ function measureParagraph(
 		if (!stoppedAtTab && trailingSpacePx > 0) followingPx -= trailingSpacePx;
 		return { followingPx, beforeDecimalPx: beforeDecimalPx ?? followingPx };
 	}
-	const hangingStopPx = firstLineExtraPx < 0 ? leftPx : undefined;
+	const hangingStopPx = !rtl && firstLineExtraPx < 0 ? leftPx : undefined;
 	const placedTokens = () => placed.map((entry) => entry.token);
 	// Width of the punctuation hanging past each line's end, which alignment does not count.
 	const hangingPx = new Map<number, number>();
@@ -979,7 +983,7 @@ function measureParagraph(
 				...(index > 0 && index === lastIndex && { wrappedTail: true }),
 			};
 		if (alignment === 'justify') line.justifyAlign = true;
-		const indent = leftPx + (index === 0 ? firstLineExtraPx : 0);
+		const indent = leftIndent(index);
 		if (indent !== 0 && startX === indent && alignment !== 'center' && alignment !== 'right')
 			line.textIndentPx = indent;
 		if (startX !== 0) {
@@ -1007,7 +1011,6 @@ function measureParagraph(
 		y += line.heightPx;
 	}
 	const hanging = borders || paragraph.shading ? Math.min(0, firstLineExtraPx) : 0;
-	const rtl = paragraph.direction === 'rtl';
 	const frame =
 		borders || paragraph.shading
 			? {

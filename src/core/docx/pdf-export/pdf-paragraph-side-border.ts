@@ -27,7 +27,8 @@ export function paintPageParagraphSideBorders(
 	)
 		return false;
 
-	const origin = wordPdfBoxOriginPx(x);
+	// Word shifts right-to-left paragraph rules by the same device column as their text.
+	const origin = wordPdfBoxOriginPx(x) + (box.lines[0]?.rightToLeft ? 96 / 600 : 0);
 	const outset = (12 * 96) / 600;
 	const boxHeight = wordPdfPx(pageHeightPx) * 0.75;
 	const native = (value: number) => Number(value.toPrecision(5));

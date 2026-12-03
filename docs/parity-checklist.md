@@ -936,8 +936,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Paint isolated solid paragraph side borders on the PDF printer grid, one rectangle
       per text line. Native controls cover both sides, paragraph spacing and two-column sections.
       Page 3 of `tdf164905` now matches Word in the side border pixels.
-- [ ] **P2** Resolve legacy left and right indents for bidirectional paragraphs. An asymmetric
-      pair of indents shifts the text and side borders away from their native Word positions.
+- [x] **P2** Resolve legacy and logical paragraph indents in the direction of the text. Apply
+      right-to-left first-line and hanging indents at the right edge. Native controls in modes 14
+      and 15 match the text and side borders with asymmetric, mixed and negative indents.
 - [x] **P2** Honor legacy floating-table position for margin-anchored tables and pictures positioned
       outside a table cell. Export isolated solid vertical rules on Word's PDF device grid.
       `tdf78727` now matches every raster pixel at 96 DPI.

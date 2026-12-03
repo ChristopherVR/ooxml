@@ -44,7 +44,7 @@ export function paragraphRange(paragraph: LayoutParagraph, measurer: TextMeasure
 			if (token.text === run.text.slice(0, run.marker.length)) return run.marker.widthPx;
 		return runTextWidth(token.text, run, measurer, fonts[token.runIndex]);
 	};
-	const hangingStopPx = firstLineExtraPx < 0 ? leftPx : undefined;
+	const hangingStopPx = paragraph.direction !== 'rtl' && firstLineExtraPx < 0 ? leftPx : undefined;
 	let minPx = 0;
 	let maxPx = 0;
 	let line = Math.max(0, firstLineExtraPx);

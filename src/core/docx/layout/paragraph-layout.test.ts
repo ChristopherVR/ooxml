@@ -205,6 +205,28 @@ describe('layoutParagraph alignment', () => {
 		expect(at(at(result.lines, 0).fragments, 0).xPx).toBe(30); // 20 + 10
 		expect(at(at(result.lines, 1).fragments, 0).xPx).toBe(20);
 	});
+
+	it.each([
+		[{ firstLineTwips: twips(150) }, 60],
+		[{ hangingTwips: twips(150) }, 80],
+	] as const)(
+		'applies the first-line indent at the right edge of right-to-left text',
+		(lead, x) => {
+			const result = layoutParagraph(
+				paragraph([{ text: 'AB\nCD' }], {
+					direction: 'rtl',
+					indentLeftTwips: signedTwips(300),
+					indentRightTwips: signedTwips(450),
+					indentStartTwips: signedTwips(150),
+					...lead,
+				}),
+				100,
+				measurer,
+				noop,
+			);
+			expect(result.lines.map((line) => at(line.fragments, 0).xPx)).toEqual([x, 70]);
+		},
+	);
 });
 
 describe('layoutParagraph line spacing rules', () => {
