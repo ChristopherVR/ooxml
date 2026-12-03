@@ -28,7 +28,7 @@ import { parseWebVideo } from './web-video';
 import { isSimpleTextBox, textBoxHasBorder } from './write-text-box';
 import { readWordArtStyle } from './word-art';
 import { isTextBoxShape, parseShape, shapeElement } from './shape-parse';
-import { parseGroupShape } from './group-shape';
+import { LOCKED_CANVAS_NS, parseGroupShape } from './group-shape';
 import { getR, isElement, type XmlElement } from './xml';
 import { isStRelFromH, isStRelFromV } from './generated/wml-simple-types';
 import { enumValue } from './parse-diagnostics';
@@ -233,6 +233,7 @@ function chainLink(id: string | null, seq: string | null): TextBoxContent['link'
 		: undefined;
 }
 function unsupportedKindLabel(uri: string): string {
+	if (uri === LOCKED_CANVAS_NS) return 'Locked canvas';
 	if (uri.includes('wordprocessingShape')) return 'Shape';
 	if (uri.includes('/chart')) return 'Chart';
 	if (uri.includes('/diagram')) return 'SmartArt';
@@ -316,7 +317,7 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 			? parseChartGraphic(graphicData, docPr, context.rels, Boolean(anchored))
 			: undefined;
 	const isShapeGraphic = uri.includes('wordprocessingShape');
-	const isGroupGraphic = uri.includes('wordprocessingGroup');
+	const isGroupGraphic = uri.includes('wordprocessingGroup') || uri === LOCKED_CANVAS_NS;
 	const shape = isShapeGraphic
 		? parseShape(graphicData)
 		: isGroupGraphic
@@ -348,6 +349,7 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 		...(diagram ? { diagram } : {}),
 		...(chart ? { chart } : {}),
 		...(shape ? { shape } : {}),
+		...(inline && shape?.lockedCanvas ? { inlineEffectExtentPx: drawingEffectExtent(inline) } : {}),
 		...((diagram || shape || chart) && placement ? { placement } : {}),
 		...(textBox ? { textBoxText: textBox } : {}),
 		...(textBox && isSimpleTextBox(graphicData, Boolean(anchored))

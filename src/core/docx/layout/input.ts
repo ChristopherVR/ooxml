@@ -116,6 +116,7 @@ export interface LayoutObject {
 		svg?: string;
 		label: string;
 		shape?: true;
+		lockedCanvas?: true;
 		textColor?: string;
 		rotation?: number | undefined;
 		ink?: true;

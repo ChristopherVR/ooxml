@@ -563,6 +563,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       image origins on Word's point grid. Ten native exports verify the dimensions, including #490.
 - [x] **P2** Reserve the authored space for rotated inline pictures and apply their transforms in
       PDF. `fdo70457` now matches Word at 96 DPI. Native probes also verify both axis flips.
+- [x] **P2** Paint locked DrawingML canvas groups in Word layout and PDF export. `fdo43641` covers
+      nested shapes, a connector, and the authored inline offset. Unchanged canvas XML is preserved.
+- [ ] **P2** Match Word's locked canvas bitmap sampling and ink bounds, including connector ends.
 - [ ] **P2** Match the remaining subpixel differences in rotated picture clips and in the text next
       to rotated pictures. Cropped and rotated pictures need further native comparisons.
 - [x] **P2** Read VML picture crop edges into the shared picture fill. The cropped bitmap in

@@ -544,6 +544,32 @@ describe('exportDocxPdf graphics', () => {
 		expect(xml).toContain('Edited');
 	});
 
+	it('paints a locked DrawingML canvas from its nested content bounds and preserves its source', async () => {
+		const uri = 'http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas';
+		const rect =
+			'<a:sp><a:spPr><a:xfrm><a:off x="95250" y="190500"/><a:ext cx="381000" cy="285750"/></a:xfrm><a:prstGeom prst="rect"/><a:solidFill><a:srgbClr val="4F81BD"/></a:solidFill></a:spPr></a:sp>';
+		const connector =
+			'<a:cxnSp><a:spPr><a:xfrm><a:off x="476250" y="476250"/><a:ext cx="190500" cy="95250"/></a:xfrm><a:prstGeom prst="line"/><a:ln w="12700"><a:solidFill><a:srgbClr val="385D8A"/></a:solidFill></a:ln></a:spPr></a:cxnSp>';
+		const group = `<a:grpSp><a:grpSpPr><a:xfrm><a:ext cx="952500" cy="952500"/><a:chExt cx="952500" cy="952500"/></a:xfrm></a:grpSpPr>${rect}${connector}</a:grpSp>`;
+		const canvas = `<w:drawing><wp:inline><wp:extent cx="571500" cy="381000"/><wp:effectExtent l="19050" t="0" r="0" b="0"/><wp:docPr id="1" name="Canvas"/><a:graphic><a:graphicData uri="${uri}"><lc:lockedCanvas xmlns:lc="${uri}"><a:grpSpPr/>${group}</lc:lockedCanvas></a:graphicData></a:graphic></wp:inline></w:drawing>`;
+		const loaded = await docx(`<w:p><w:r>${canvas}</w:r></w:p>${para('Caption')}`);
+		const [drawing, caption] = loaded.model.blocks;
+		expect(drawing?.type === 'paragraph' && drawing.runs[0]?.image?.shape).toMatchObject({
+			lockedCanvas: true,
+			editable: false,
+			groupExtent: { xPx: 10, yPx: 20, widthPx: 60, heightPx: 40 },
+		});
+		const { bytes } = await exportDocxPdf(loaded.model);
+		const { content } = inspect(bytes);
+		expect(content).toContain('0.309804 0.505883 0.741177 rg');
+		expect(content).toContain('0.219608 0.364706 0.541177 RG');
+		if (caption?.type === 'paragraph' && caption.runs[0]) caption.runs[0].text = 'New caption';
+		const saved = await JSZip.loadAsync(await loaded.save());
+		const xml = await saved.file('word/document.xml')?.async('string');
+		expect(xml).toContain(canvas);
+		expect(xml).toContain('New caption');
+	});
+
 	it('paints a grouped VML freeform with an even-odd hole and preserves its source path', async () => {
 		const path = 'm0,0r80,,0,40,-80,xm20,10l60,10,60,30,20,30xe';
 		const { model, save } = await docx(

@@ -124,6 +124,7 @@ export function shapePaint(
 				svg,
 				label: 'Shape',
 				shape: true,
+				...(image.shape.lockedCanvas ? { lockedCanvas: true } : {}),
 				...(image.shape.rotation ? { rotation: image.shape.rotation } : {}),
 			},
 			...(groupTextBoxes.length ? { groupTextBoxes } : {}),

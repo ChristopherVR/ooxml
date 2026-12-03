@@ -61,6 +61,11 @@ const WORD_SHAPE_PAINT = {
 	...WORD_DRAWING_COLOR,
 	mapOpacity: (value: number) => Math.round(value * 255) / 255,
 };
+// Word rasterizes locked canvases at integer RGB. Preserve those channels in the vector fallback.
+const WORD_CANVAS_PAINT = {
+	...WORD_SHAPE_PAINT,
+	mapColorChannel: (value: number) => Math.ceil(value * 1e6) / 1e6,
+};
 const METAFILE_OPTIONS = {
 	dpiScale: 1,
 	maxWidth: 2048,
@@ -359,8 +364,19 @@ export class DocxPdfDrawings {
 		y: number,
 		shape: boolean,
 	): void {
-		if (shape && rectangles && !this.text.origin && this.text.pageHeightPx > 0) {
-			paintShapeRectangles(page, rectangles, this.text.pageHeightPx, x, y, WORD_SHAPE_PAINT);
+		const paint = object.chart?.lockedCanvas
+			? WORD_CANVAS_PAINT
+			: shape
+				? WORD_SHAPE_PAINT
+				: WORD_DRAWING_COLOR;
+		if (
+			shape &&
+			rectangles &&
+			!object.chart?.lockedCanvas &&
+			!this.text.origin &&
+			this.text.pageHeightPx > 0
+		) {
+			paintShapeRectangles(page, rectangles, this.text.pageHeightPx, x, y, paint);
 			return;
 		}
 		// A shape is drawn at its SVG's own size and its outline may pass its box; a chart is
@@ -376,18 +392,14 @@ export class DocxPdfDrawings {
 			const height = this.text.pageHeightPx;
 			x = twipsToPixels(signedTwipsFromPixels(x));
 			y = twipsToPixels(signedTwipsFromPixels(y)) - (wordPdfPx(height) - height);
+			if (object.chart?.lockedCanvas) {
+				page.rect(x, y, object.widthPx, object.heightPx);
+				page.op('W n');
+			}
 		}
 		page.concat([1, 0, 0, 1, x, y]);
 		page.concat(viewBoxMatrix(svg, size('width', object.widthPx), size('height', object.heightPx)));
-		for (const code of drawSvgSubtree(
-			page,
-			svg,
-			images,
-			this.text.fonts,
-			1,
-			true,
-			shape ? WORD_SHAPE_PAINT : WORD_DRAWING_COLOR,
-		))
+		for (const code of drawSvgSubtree(page, svg, images, this.text.fonts, 1, true, paint))
 			this.report.note(PDF_SVG_NOTES[code]);
 		page.restore();
 	}
