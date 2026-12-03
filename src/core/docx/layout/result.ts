@@ -57,6 +57,8 @@ export interface LayoutLine {
 	yPx: number;
 	heightPx: number;
 	fragments: LayoutFragment[];
+	/** Base direction of the paragraph, independent of the visual direction of individual runs. */
+	rightToLeft?: true;
 	/** Paragraph indent used for this line, when it sets the start instead of a wrap exclusion. */
 	textIndentPx?: number;
 	/** Right alignment edge in the paragraph's local coordinates. */

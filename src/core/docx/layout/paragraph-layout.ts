@@ -487,6 +487,7 @@ function measureParagraph(
 			heightPx,
 			baselinePx,
 			fragments,
+			...(paragraph.direction === 'rtl' ? { rightToLeft: true } : {}),
 			sourceStart: start,
 			sourceEnd: end,
 			...(endedWithAutoHyphen ? { autoHyphenated: true } : {}),

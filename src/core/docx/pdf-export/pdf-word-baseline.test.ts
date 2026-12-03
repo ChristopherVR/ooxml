@@ -50,6 +50,20 @@ it('measures a text run after a tab from its paragraph column', () => {
 	expect(wordPdfTextRunColumnPx(column, 816) * 0.75).toBeCloseTo(107.42, 2);
 });
 
+it('uses Word’s first device column for right-aligned bidirectional text', () => {
+	// Native Word places the same Calibri text at 503.86 pt for explicit right alignment
+	// and 503.98 pt for the RTL paragraph in the grouped text box of tdf69648.
+	const origin = 256.702737 / 0.75;
+	const right = 576.15 / 0.75 - origin;
+	const width = 72.391602 / 0.75;
+	const fragment = { text: 'Text in right box', xPx: right - width, widthPx: width, runIndex: 0 };
+	const line = { rightAlignEdgePx: right, fragments: [fragment] };
+	const rtl = { ...line, rightToLeft: true } as const;
+	expect(wordPdfLineXPx(line, fragment, origin + fragment.xPx, 816) * 0.75).toBeCloseTo(503.86, 6);
+	expect(wordPdfLineXPx(rtl, fragment, origin + fragment.xPx, 816) * 0.75).toBeCloseTo(503.98, 6);
+	expect(wordTextRunStartColumn(rtl, origin, fragment.xPx)).toBe(4199);
+});
+
 it.each([
 	[4562, 228.05],
 	[4567, 228.41],

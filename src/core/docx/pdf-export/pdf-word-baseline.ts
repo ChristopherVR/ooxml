@@ -121,14 +121,23 @@ function physicalColumn(xPx: number): number {
 }
 const indentColumns = (widthPx: number) => Math.floor(widthPx * ROWS_PER_PX + 0.5 - 1e-9);
 
+type LinePosition = Partial<
+	Pick<
+		LayoutLine,
+		'fragments' | 'centerAlignEdgesPx' | 'rightAlignEdgePx' | 'rightToLeft' | 'textIndentPx'
+	>
+>;
+
 /** Word aligns the nominal line width in whole columns before positioning its text matrices. */
 export function wordTextRunStartColumn(
-	line: LayoutLine,
+	line: LinePosition,
 	paragraphXPx: number,
 	offsetPx: number,
 ): number {
-	const first = line.fragments[0];
-	const last = line.fragments.at(-1);
+	const first = line.fragments?.[0];
+	const last = line.fragments?.at(-1);
+	// Word draws RTL paragraphs one printer column beyond the computed alignment edge.
+	const rtlShift = Number(!!line.rightToLeft);
 	if (first && last) {
 		const center = line.centerAlignEdgesPx;
 		const right = center?.right ?? line.rightAlignEdgePx;
@@ -136,18 +145,19 @@ export function wordTextRunStartColumn(
 			const width = row((last.xPx + last.widthPx - first.xPx) * ROWS_PER_PX);
 			const rightEdge = row((paragraphXPx + right) * ROWS_PER_PX);
 			const freeLeft = rightEdge - width;
+			const half = line.rightToLeft ? Math.ceil : Math.floor;
 			const lineStart = center
-				? Math.floor((freeLeft + row((paragraphXPx + center.left) * ROWS_PER_PX)) / 2)
+				? half((freeLeft + row((paragraphXPx + center.left) * ROWS_PER_PX)) / 2)
 				: freeLeft;
-			return lineStart + indentColumns(offsetPx - first.xPx);
+			return lineStart + indentColumns(offsetPx - first.xPx) + rtlShift;
 		}
 	}
-	const afterTab = line.fragments.some(
+	const afterTab = line.fragments?.some(
 		(fragment) => fragment.tab && fragment.xPx + fragment.widthPx <= offsetPx + 1e-6,
 	);
 	if (line.textIndentPx !== undefined || afterTab)
-		return physicalColumn(paragraphXPx) + indentColumns(offsetPx);
-	return physicalColumn(paragraphXPx + offsetPx);
+		return physicalColumn(paragraphXPx) + indentColumns(offsetPx) + rtlShift;
+	return physicalColumn(paragraphXPx + offsetPx) + rtlShift;
 }
 
 /** Convert a device column to the coordinate Word writes in a PDF text matrix. */
@@ -192,7 +202,7 @@ let lastShiftPx = 0;
  * relative to it. Tab leaders keep theirs: their dots are on the page's own grid (#432).
  */
 export function wordPdfLineXPx(
-	line: object & { rightAlignEdgePx?: number },
+	line: LinePosition,
 	fragment: { leader?: unknown; xPx?: number },
 	xPx: number,
 	pageWidthPx: number,
@@ -208,7 +218,11 @@ export function wordPdfLineXPx(
 		// At an exact device edge, round the width from the right. This also sends a
 		// half-column span outwards, where rounding the start itself would shorten it.
 		const exactRight = fromRight > 0 && Math.abs(right - row(right)) < 1e-8;
-		const column = exactRight ? row(right) - row(fromRight * ROWS_PER_PX) : physicalColumn(xPx);
+		const column = line.rightToLeft
+			? wordTextRunStartColumn(line, xPx - (fragment.xPx ?? 0), fragment.xPx ?? 0)
+			: exactRight
+				? row(right) - row(fromRight * ROWS_PER_PX)
+				: physicalColumn(xPx);
 		const drawn = wordPdfAxisPx(column, wordPdfPx(pageWidthPx));
 		lastShiftPx = wordPdfCoordinatePx(drawn) - xPx;
 	}
