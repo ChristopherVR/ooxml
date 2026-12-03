@@ -3,7 +3,7 @@ import { RELATIONSHIP_TYPES } from '../../opc/index';
 import { LiteDeclinedError, elements, relAttr, type XmlElement } from '../../xml/index';
 import { parseRange } from '../address';
 import type { DifferentialStyle, Hyperlink, Worksheet } from '../model';
-import { createWorksheet } from '../workbook';
+import { createWorksheet, DEFAULT_ROW_HEIGHT } from '../workbook';
 import {
 	mergeComments,
 	parseLegacyComments,
@@ -65,6 +65,13 @@ export const SNAPSHOT_ELEMENTS = [
 	'headerFooter',
 ] as const;
 export const snapshotKey = (local: string) => `source:${local}`;
+
+/** The imported worksheet leaves its row default to the application. */
+export const hasImplicitDefaultRowHeight = (sheet: Worksheet): boolean =>
+	!!sheet.partName &&
+	sheet.defaultRowHeight === DEFAULT_ROW_HEIGHT &&
+	!sheet.format?.customHeight &&
+	!sheet.preserved.has(snapshotKey('sheetFormatPr'));
 
 /** Elements written from the model; never kept verbatim. */
 const MODELLED = new Set([

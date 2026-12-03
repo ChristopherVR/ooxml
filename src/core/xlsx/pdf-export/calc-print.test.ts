@@ -4,6 +4,8 @@ import { openPdf } from '../../pdf';
 import { PdfDocument } from '../../pdf/document';
 import { PdfStream } from '../../pdf/objects';
 import { staticPdfFonts } from '../../pdf/write';
+import { parseTrueType } from '../../text/truetype/parse';
+import { writeSfnt } from '../../text/truetype/sfnt-write';
 import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
 import { NS } from '../../xml';
 import { parseRange } from '../address';
@@ -15,6 +17,7 @@ import { loadXlsx } from '../read';
 import { parseStyles } from '../read/styles';
 import { parseTheme } from '../read/theme';
 import { createWorkbook } from '../workbook';
+import { miniPackage, ws } from '../write/mini-package-fixtures';
 import { pivotValueKey } from '../pivot/data';
 import { calcHiddenDates } from './calc-pivot-refresh';
 import { exportXlsxPdf } from './index';
@@ -155,6 +158,60 @@ it('aligns an explicit Calc line break at the same bottom baseline as adjacent t
 	const adjacent = spans.find(({ text }) => text === 'AA');
 	if (!last || !adjacent) throw new Error('Expected text on both cells’ bottom baselines');
 	expect(last.y).toBeCloseTo(adjacent.y, 3);
+});
+
+it('prints a blank row at the Calc default when an imported sheet omits its format', async () => {
+	const workbook = await loadXlsx(
+		await miniPackage({
+			sheets: [{ name: 'Rows', xml: ws('<row r="2"><c r="A2"><v>2</v></c></row>') }],
+		}),
+	);
+	const edit = createEditSession(workbook);
+	edit.setCellValue(0, 2, 0, 3);
+	edit.setRowHeight(0, [1, 2], 15);
+	const print = async () => {
+		const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+		return (await (await openPdf(bytes)).page(0)).spans.find(({ text }) => text === '2')?.y;
+	};
+	const implicit = await print();
+	edit.setRowHeight(0, [0], 15);
+	const explicit = await print();
+	if (implicit === undefined || explicit === undefined)
+		throw new Error('Expected both print spans');
+	expect(explicit - implicit).toBeCloseTo(2.211, 2);
+});
+
+it('prints Calc text decorations using the embedded font metrics', async () => {
+	const bare = parseTrueType(syntheticTrueType());
+	if (!bare) throw new Error('Expected the test font');
+	const tables = [...bare.tables].map(
+		([tag, { offset, length }]) => [tag, bare.data.slice(offset, offset + length)] as const,
+	);
+	const post = new Uint8Array(32);
+	const postView = new DataView(post.buffer);
+	postView.setUint32(0, 0x00030000);
+	postView.setInt16(8, -106);
+	postView.setInt16(10, 74);
+	const os2 = new Uint8Array(78);
+	const os2View = new DataView(os2.buffer);
+	os2View.setInt16(26, 49);
+	os2View.setInt16(28, 260);
+	const data = writeSfnt([...tables, ['post', post] as const, ['OS/2', os2] as const].sort());
+	const workbook = createWorkbook();
+	workbook.styles[0]!.font = { name: 'Fixture', size: 10, underline: 'single', strike: true };
+	createEditSession(workbook).setCellValue(0, 0, 0, 'AB');
+	const { bytes } = await exportXlsxPdf(workbook, {
+		printProfile: 'calc',
+		fonts: [{ family: 'Fixture', data }],
+	});
+	const { spans, rules } = await (await openPdf(bytes)).page(0);
+	const baseline = spans[0]?.y;
+	const strokes = rules.filter(({ stroked }) => stroked);
+	if (baseline === undefined || strokes.length !== 2) throw new Error('Expected both decorations');
+	expect(strokes[0]?.lineWidth).toBeCloseTo(0.794, 3);
+	expect(strokes[0]!.y0 - baseline).toBeCloseTo(1.502, 2);
+	expect(strokes[1]?.lineWidth).toBeCloseTo(0.51, 3);
+	expect(strokes[1]!.y0 - baseline).toBeCloseTo(-2.409, 2);
 });
 
 it('recomputes an automatically sized Calc row with a saved thick border flag', () => {

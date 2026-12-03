@@ -398,6 +398,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       unwrapped text. The escaped Unicode workbook matches the reference.
 - [x] **P2** Calc PDF remeasures imported automatic rows saved below the sheet's default height.
       All four pages of the Strict OOXML workbook match the reference.
+- [x] **P2** Calc PDF applies its default height to rows without an authored sheet format and
+      positions underlines and strikeouts from font metrics. All five formatting pages match.
 - [x] **P2** Calc PDF remeasures automatic color-scale rows at the configured display DPI.
       Both pages of the color-scale workbook match the reference.
 - [x] **P2** Calc PDF uses a whole percentage for fit-to-page print scaling, keeping the largest

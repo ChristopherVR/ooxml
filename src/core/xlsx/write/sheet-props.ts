@@ -12,6 +12,7 @@ import {
 	readSheetView,
 	readTabColor,
 } from '../read/sheet-props';
+import { hasImplicitDefaultRowHeight } from '../read/worksheet';
 import { outerXml } from '../read/xml-util';
 import { filterColumnXml, unresolvedFilter } from './filter-columns';
 import { sortStateXml } from './sort-state';
@@ -156,6 +157,14 @@ export function sheetFormatXml(sheet: Worksheet): string {
 	let rowLevel = 0;
 	for (const info of sheet.rowInfo.values()) rowLevel = Math.max(rowLevel, info.outlineLevel ?? 0);
 	const colLevel = Math.max(0, ...sheet.columns.map((col) => col.outlineLevel ?? 0));
+	if (
+		hasImplicitDefaultRowHeight(sheet) &&
+		current.defaultColWidth === undefined &&
+		!current.format &&
+		!rowLevel &&
+		!colLevel
+	)
+		return '';
 	if (
 		source &&
 		sameModel(readSheetFormat(source), current) &&

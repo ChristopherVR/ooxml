@@ -13,6 +13,7 @@ import {
 	DEFAULT_MAX_DIGIT_WIDTH,
 } from '../layout/units';
 import type { Font, Workbook, Worksheet } from '../model';
+import { hasImplicitDefaultRowHeight } from '../read/worksheet';
 import { styleAt } from '../styles';
 import { CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-print';
 
@@ -111,7 +112,8 @@ function calcGridMetrics(
 			? Math.round(points * 20) / 15
 			: Math.max(1, Math.floor((points * 96) / 72 + 1e-7));
 	};
-	const defaultRow = row(sheet.defaultRowHeight);
+	// Without sheetFormatPr, Calc uses its standard default of 256 twips.
+	const defaultRow = hasImplicitDefaultRowHeight(sheet) ? 256 / 15 : row(sheet.defaultRowHeight);
 	// Calc truncates each row and column to whole hundredths of a millimeter when printing.
 	const deviceUnits = (value: number): number =>
 		Math.floor(value / CALC_PRINT_UNIT + 1e-9) * CALC_PRINT_UNIT;
