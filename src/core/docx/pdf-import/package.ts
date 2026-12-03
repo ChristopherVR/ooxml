@@ -246,11 +246,15 @@ export class Writer {
 	): string {
 		const jc = block.align === 'left' ? '' : el('w:jc', { 'w:val': block.align });
 		const indent =
-			block.indentLeft || block.indentRight || block.firstLine
+			block.indentLeft || block.indentRight || block.firstLine || block.list
 				? el('w:ind', {
-						'w:left': block.indentLeft ? twips(block.indentLeft) : undefined,
+						'w:left': block.indentLeft || block.list ? twips(block.indentLeft) : undefined,
 						'w:right': block.indentRight ? twips(block.indentRight) : undefined,
-						'w:firstLine': block.firstLine > 0 ? twips(block.firstLine) : undefined,
+						// A list item without a hanging indent says so: the level's would apply.
+						'w:firstLine':
+							block.firstLine > 0 || (block.list && block.firstLine === 0)
+								? twips(block.firstLine)
+								: undefined,
 						'w:hanging': block.firstLine < 0 ? twips(-block.firstLine) : undefined,
 					})
 				: '';

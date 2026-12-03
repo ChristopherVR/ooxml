@@ -83,18 +83,33 @@ function textFragment(line: Line): Fragment | undefined {
 	return inked[0];
 }
 
-/**
- * Single spacing as a multiple of the font size, when the face's line height is known. The face
- * is the item text's, not a bullet's drawn in a symbol or other face before it (#697).
- */
-function singleSpacing(line: Line): number | undefined {
-	const font = textFragment(line)?.font;
+/** A face's single line height as a multiple of the font size, when it is known. */
+function faceHeight(font: Fragment['font'] | undefined): number | undefined {
 	if (font?.lineHeightEm !== undefined) return font.lineHeightEm;
 	const family = font?.family.toLowerCase() ?? '';
 	if (/^(calibri|cambria|candara|consolas|corbel|constantia)$/.test(family)) return 1.2236;
 	if (/^(arial|helvetica|times new roman|courier new)$/.test(family)) return 1.15;
 	return undefined;
 }
+
+/**
+ * Single spacing as a multiple of the font size, when the face's line height is known. The face
+ * is the item text's, not a bullet's drawn in a symbol or other face before it (#697).
+ */
+function singleSpacing(line: Line): number | undefined {
+	return faceHeight(textFragment(line)?.font);
+}
+
+/** Word's single line height for a line: that of its tallest run, a list marker's included. */
+function lineHeight(line: Line): number {
+	const heights = line.fragments
+		.filter((fragment) => fragment.text.trim())
+		.map((fragment) => fragment.size * (faceHeight(fragment.font) ?? 1.17));
+	return heights.length ? Math.max(...heights) : line.size * 1.17;
+}
+
+/** The part of a line's height above its baseline (the rest is below), as Word lays lines out. */
+const ASCENT_SHARE = 0.8;
 
 /** Joins a paragraph's lines into fragments, rejoining hyphenated words and adding line spaces. */
 function joinLines(lines: Line[]): Fragment[] {
@@ -153,6 +168,21 @@ function alignment(lines: Line[], area: TextArea, pageWidth?: number): Alignment
 	return 'left';
 }
 
+/** Where the words of a line after its first start, points (spread evenly over a fragment's width). */
+function wordStarts(line: Line): number[] {
+	const out: number[] = [];
+	line.fragments.forEach((fragment, index) => {
+		const { text } = fragment;
+		const at = (chars: number) => fragment.x + (fragment.width * chars) / Math.max(1, text.length);
+		for (let char = 0; char < text.length; char++) {
+			if (!text[char]!.trim()) continue;
+			const start = char === 0 ? index > 0 : !text[char - 1]!.trim();
+			if (start) out.push(at(char));
+		}
+	});
+	return out;
+}
+
 /**
  * `wrapped`: a line that ends short of the right edge still goes on when the next line's first
  * word would not have fitted after it (narrow table cells).
@@ -178,7 +208,6 @@ export function buildParagraphs(
 			? previous.baseline - preceding.baseline
 			: single * (options.wrapped ? 1.2 : 1.1);
 		const sizeChange = Math.abs(line.size - previous.size) > 0.1 * previous.size;
-		const weightChange = line.bold !== previous.bold;
 		const shortLine =
 			previous.right < area.right - Math.max(3 * previous.size, 0.12 * (area.right - area.left)) &&
 			!(
@@ -187,8 +216,28 @@ export function buildParagraphs(
 			);
 		const firstLineIndent = current.length === 1 && line.left < previous.left - 1;
 		const listContinuation = !!markerOf(current[0]!) && line.left > current[0]!.left + 2;
+		// A hanging paragraph: the second line starts under a word of the first (the text after a
+		// typed label and a tab), the first ran on to the right edge.
+		const hanging =
+			current.length === 1 &&
+			line.left > previous.left + 1 &&
+			!shortLine &&
+			wordStarts(previous).some((x) => Math.abs(x - line.left) < Math.max(1.5, 0.15 * line.size));
 		const leftShift =
-			Math.abs(line.left - previous.left) > previous.size && !firstLineIndent && !listContinuation;
+			Math.abs(line.left - previous.left) > previous.size &&
+			!firstLineIndent &&
+			!listContinuation &&
+			!hanging;
+		// A line that runs to the right edge (justified) is not a paragraph's last: a bold line in it
+		// (a name, a defined term) goes on with the same paragraph.
+		const full =
+			area.right - previous.right < Math.max(3, 0.4 * previous.size) &&
+			(Math.abs(line.left - previous.left) <= previous.size || hanging);
+		const weightChange = line.bold !== previous.bold && !full;
+		// A number or a dash typed in running text that wraps to the start of a line ("... under
+		// article 12, / 1° of the code") is not a list item: the line before ran on to the edge.
+		const marker = markerOf(line);
+		const inText = !!marker && !marker.strong && marker.gap < 0.6 * line.size && full;
 		const centeredRun =
 			alignment([previous], area) === 'center' && alignment([line], area) === 'center';
 		const brk =
@@ -199,7 +248,7 @@ export function buildParagraphs(
 			previous.paragraphFrame !== line.paragraphFrame ||
 			sizeChange ||
 			weightChange ||
-			!!markerOf(line) ||
+			(!!marker && !inText) ||
 			elementChange(previous, line) ||
 			(shortLine && !centeredRun) ||
 			(leftShift && !centeredRun);
@@ -213,6 +262,7 @@ export function buildParagraphs(
 	const blocks: ParagraphBlock[] = [];
 	let previousBottom: number | undefined;
 	let previousSpacing = 0;
+	let previousHeight = 0;
 	for (const group of groups) {
 		const first = group[0]!;
 		const frame = first.paragraphFrame;
@@ -237,7 +287,11 @@ export function buildParagraphs(
 		const exact = meanGap > 0 && (!single || rawSpacing < 0.985 || rawSpacing > 3);
 		const lineSpacing =
 			exact || Math.abs(rawSpacing - 1) < 0.015 ? 1 : Math.round(rawSpacing * 240) / 240;
-		const normal = previousSpacing || first.size * (single ?? 1.17);
+		// From the previous baseline: the previous line's part below its baseline, then this line's
+		// part above its own; a taller or shorter line than the one before moves its baseline.
+		const normal = previousSpacing
+			? previousSpacing + ASCENT_SHARE * (lineHeight(first) - previousHeight)
+			: first.size * (single ?? 1.17);
 		const spaceBefore =
 			previousBottom === undefined ? 0 : Math.max(0, first.baseline - previousBottom - normal);
 		const block: ParagraphBlock = {
@@ -271,7 +325,8 @@ export function buildParagraphs(
 			block.heading = 1;
 		blocks.push(block);
 		previousBottom = group[group.length - 1]!.baseline;
-		previousSpacing = meanGap || first.size * (single ?? 1.17) * lineSpacing;
+		previousSpacing = meanGap || lineHeight(first) * lineSpacing;
+		previousHeight = exact ? meanGap : lineHeight(group[group.length - 1]!);
 	}
 	return blocks;
 }
