@@ -2,6 +2,7 @@ import { rowSpanOf, tableGrid } from '../table-grid';
 import {
 	resolveCellVisuals,
 	resolveThemeColorReference,
+	twips,
 	twipsToPixels,
 	type DocumentModel,
 	type Paragraph,
@@ -20,6 +21,7 @@ import { floatingFrame } from './adapt-table-floating';
 import { withAutoTextColor } from './auto-text-color';
 import { resolveTableCellMargins } from '../table-margins';
 import { cellSourceBlocks } from '../cell-blocks';
+import { contextualSpacingTwips, contextualStyleId } from '../contextual-spacing';
 import { isEmptyParagraph } from '../paragraph-content';
 import { fontOf } from './paragraph-tokens';
 import { NO_TWIPS, ptToPx } from './units';
@@ -35,6 +37,29 @@ import type {
 } from './input';
 
 const twipsToPx = twipsToPixels;
+
+/** Word compares the final paragraph with the cell end's default paragraph style. */
+function applyCellContextualSpacing(
+	blocks: (LayoutParagraph | LayoutTable)[],
+	defaultStyle: { styleId: string },
+): (LayoutParagraph | LayoutTable)[] {
+	const withStyle = (paragraph: LayoutParagraph) =>
+		paragraph.styleId ? paragraph : { ...paragraph, styleId: defaultStyle.styleId };
+	const asParagraph = (block: LayoutParagraph | LayoutTable | undefined) =>
+		block?.kind === 'paragraph' ? withStyle(block) : undefined;
+	return blocks.map((block, index) => {
+		if (block.kind !== 'paragraph') return block;
+		const previous = asParagraph(blocks[index - 1]);
+		if (!block.contextualSpacing && !previous?.contextualSpacing) return block;
+		const next = index + 1 === blocks.length ? defaultStyle : asParagraph(blocks[index + 1]);
+		const { beforeTwips, afterTwips } = contextualSpacingTwips(previous, withStyle(block), next);
+		return {
+			...block,
+			...(beforeTwips !== undefined ? { spacingBeforeTwips: twips(beforeTwips) } : {}),
+			...(afterTwips !== undefined ? { spacingAfterTwips: twips(afterTwips) } : {}),
+		};
+	});
+}
 
 function cellPaddingPx(margins: ReturnType<typeof resolveTableCellMargins>): LayoutCellPadding {
 	// Word treats negative cell margins as zero, including margins inherited from a table.
@@ -200,6 +225,9 @@ export function adaptTable(
 			: 0;
 	const effectiveIndentPx = (indent ? twipsToPx(indent) : 0) - inFlowMargin;
 	const styleByMask = new Map<number, TableStyleConditionalFormatting>();
+	const defaultParagraphStyle = {
+		styleId: contextualStyleId({}, model.paragraphStyles) ?? 'Normal',
+	};
 	const tableStyleFor = (rowIndex: number, start: number): TableStyleConditionalFormatting => {
 		if (!table.style || !model.tableStyles) return {};
 		const mask = tableStyleRegionMask(table.look, rowIndex, table.rows.length, start, columnCount);
@@ -308,20 +336,20 @@ export function adaptTable(
 						lineSpacingTwips: NO_TWIPS,
 					};
 				};
+				const cellBlocks = applyCellContextualSpacing(
+					blocks.map((block) =>
+						block.type === 'paragraph'
+							? adaptCellParagraph(block)
+							: adaptTable(block, model, adaptParagraph, layoutFor(rowIndex) ?? 'fixed'),
+					),
+					defaultParagraphStyle,
+				);
 				return {
-					paragraphs: cell.paragraphs.map(adaptCellParagraph),
+					paragraphs: cellBlocks.filter((block) => block.kind === 'paragraph'),
 					...(cell.gridSpan !== undefined ? { gridSpan: cell.gridSpan } : {}),
 					...(cell.verticalMerge ? { verticalMerge: cell.verticalMerge } : {}),
 					...(rowSpan > 1 ? { rowSpan } : {}),
-					...(cell.sourceBlocks
-						? {
-								blocks: blocks.map((block) =>
-									block.type === 'paragraph'
-										? adaptCellParagraph(block)
-										: adaptTable(block, model, adaptParagraph, layoutFor(rowIndex) ?? 'fixed'),
-								),
-							}
-						: {}),
+					...(cell.sourceBlocks ? { blocks: cellBlocks } : {}),
 					...(width !== undefined ? { widthPx: width } : {}),
 					...(grid && xPx !== undefined ? { xPx } : {}),
 					...(cell.widthTwips ? { preferredWidthPx: twipsToPx(cell.widthTwips) } : {}),

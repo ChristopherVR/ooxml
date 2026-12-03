@@ -7,7 +7,11 @@ import type { LayoutTable } from './input';
 import type { LayoutTableBox } from './result';
 import type { TextMeasurer } from './measure';
 import { at } from './test-helpers';
-import { parseTableStyleCatalog, resolveTableStyleFormatting } from '../index';
+import {
+	parseParagraphStyleCatalog,
+	parseTableStyleCatalog,
+	resolveTableStyleFormatting,
+} from '../index';
 
 const measurer: TextMeasurer = { widthOf: (text) => text.length * 10, lineHeightOf: () => 20 };
 const cell = (text: string, extra: Partial<Table['rows'][number][number]> = {}) => ({
@@ -44,6 +48,35 @@ const table: Table = {
 };
 
 describe('tables in Print Layout', () => {
+	it('drops contextual spacing at a cell end with the default paragraph style', () => {
+		const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+		const styles = `<w:styles xmlns:w="${ns}">
+			<w:style w:type="paragraph" w:styleId="Normal" w:default="1"><w:pPr><w:spacing w:after="360"/></w:pPr></w:style>
+			<w:style w:type="paragraph" w:styleId="Other"><w:basedOn w:val="Normal"/></w:style>
+			<w:style w:type="table" w:styleId="Contextual"><w:pPr><w:contextualSpacing/></w:pPr></w:style>
+		</w:styles>`;
+		const next: Table = {
+			type: 'table',
+			id: 'contextual',
+			style: 'Contextual',
+			rows: [
+				[cell('A1', { paragraphs: [cell('A1').paragraphs[0]!, cell('a1').paragraphs[0]!] })],
+				[cell('A2', { paragraphs: [{ ...cell('A2').paragraphs[0]!, style: 'Other' }] })],
+				[cell('A3', { paragraphs: [{ ...cell('A3').paragraphs[0]!, contextualSpacing: false }] })],
+				[cell('A4')],
+			],
+		};
+		const adapted = adaptDocumentModel({
+			...model(next),
+			paragraphStyles: parseParagraphStyleCatalog(styles),
+			tableStyles: parseTableStyleCatalog(styles),
+		});
+		const frame = at(at(layoutDocument(adapted, measurer).pages, 0).columns, 0).blocks[0];
+		expect(frame?.kind).toBe('table');
+		if (frame?.kind !== 'table') throw new Error('Expected a table');
+		expect(frame.rows.map((row) => row.heightPx)).toEqual([40, 44, 44, 20]);
+	});
+
 	it('inherits paragraph properties and overlays the applicable conditional region', () => {
 		const catalog =
 			parseTableStyleCatalog(`<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
