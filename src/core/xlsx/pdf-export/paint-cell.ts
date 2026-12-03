@@ -224,10 +224,29 @@ export function paintCellText(
 	}
 	page.fillColor(ink?.r ?? 0, ink?.g ?? 0, ink?.b ?? 0);
 	for (let line = 0; line < lines.length; line++) {
-		const content =
-			view.clipHeaderText && !rich && view.hAlign === 'left'
-				? textPrefix(lines[line]!, available, measure)
-				: lines[line]!;
+		const sourceLine = lines[line]!;
+		let content = sourceLine;
+		if (view.hAlign === 'left' && !rich) {
+			if (view.clipHeaderText) content = textPrefix(sourceLine, available, measure);
+			else if (
+				calcProfile &&
+				!calcMultiline &&
+				!view.isNumber &&
+				!view.isError &&
+				!view.wrap &&
+				!view.rotation
+			) {
+				const visible = (spill?.right ?? clip.x + clip.w) - x - padding - view.indentPx;
+				const width = measure(sourceLine);
+				if (visible > 0 && visible < width) {
+					// Calc stops shaping past the clip, keeping one character at the boundary.
+					const characters = [...sourceLine];
+					content = characters
+						.slice(0, Math.floor((visible / width) * characters.length) + 1)
+						.join('');
+				}
+			}
+		}
 		const text = rich ? undefined : staticPdfText(content, style, fonts);
 		const width = text?.width ?? richWidth ?? 0;
 		const left =

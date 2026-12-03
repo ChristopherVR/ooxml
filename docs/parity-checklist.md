@@ -287,9 +287,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       shapes use the supplied font metrics, and collapsed dropdowns print their selected value.
 - [x] **P2** Calc PDF stages rich and multiline cells after ordinary text on each page. The
       corpus matches the extracted two-line table header and keeps its automatic row height.
+- [x] **P2** Calc PDF clips overflowed text using Calc's visible-width rule. All 20 pages of the
+      dynamic-array workbook match the extracted reference text.
 - [ ] **P2** Calc PDF parity still needs additional pivot refresh and cross-tab layouts and
-      remaining chart plot and text differences. One clipped formula caption still differs in
-      the dynamic-array workbook.
+      remaining chart plot and text differences.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
       pictures, some cell decorations and some drawing effects. Excel printer-dependent
       pagination across additional printer settings, right-to-left layout, and remaining visual
