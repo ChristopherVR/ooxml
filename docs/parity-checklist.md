@@ -823,6 +823,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       export (`tdf134676`).
 - [ ] **P2** A vertically merged cell with rotated text can force extra pages. `tdf127118` exports
       to four pages here and two pages in Word and LibreOffice.
+- [x] **P2** Fully merged rows with hidden cell marks use the default paragraph's line and
+      spacing as their minimum height. Word exports verify that exact row heights still apply.
+      This restores the row heights and page break in the Ukrainian corpus table (`8d29e52475c9`).
 - [x] **P2** Paginate long, top-aligned merged text alongside its neighboring rows. The report
       `0483b388a67b` exports to 53 pages, matching Word.
 - [ ] **P2** Match Word's line breaks and raster output on the 53-page report (`0483b388a67b`).

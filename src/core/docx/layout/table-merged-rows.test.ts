@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { loadDocx } from '../index';
+import { packProbe } from '../word-spacing-docs';
 import { layoutDocumentModel } from './layout';
 import type { LayoutTableBox } from './result';
 import type { TextMeasurer } from './measure';
@@ -45,6 +46,28 @@ function cellText(fragment: LayoutTableBox, cell: number): string[] {
 }
 
 describe('rows spanned by a vertical merge', () => {
+	it('measures hidden marks in fully merged rows with the default paragraph style', async () => {
+		const rowHeight = '<w:trHeight w:val="293"/>';
+		const rowHeightExact = '<w:trHeight w:val="293" w:hRule="exact"/>';
+		const start = '<w:vMerge w:val="restart"/><w:hideMark/>';
+		const next = '<w:vMerge/><w:hideMark/>';
+		const rows =
+			tr(tc(p('Heading'), start) + tc(p('Value'), start), rowHeight) +
+			tr(tc(p(''), next) + tc(p(''), next), rowHeightExact) +
+			tr(tc(p('Following')) + tc(p('After')));
+		const xml = `<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid>${rows}</w:tbl>`;
+		const docx = await JSZip.loadAsync(await packProbe(xml, undefined, 15, false));
+		const styles = await docx.file('word/styles.xml')!.async('string');
+		docx.file('word/styles.xml', styles.replace('w:after="0"', 'w:after="160"'));
+		const { model } = await loadDocx(await docx.generateAsync({ type: 'uint8array' }));
+		const box = layoutDocumentModel(model, measurer).pages[0]?.columns[0]?.blocks[0];
+		expect(box?.kind).toBe('table');
+		if (box?.kind !== 'table') return;
+		// The mark adds the default 8 pt of after-spacing to its 20 px line. The exact row keeps 293 twips.
+		expect(box.rows[0]?.heightPx).toBeCloseTo(20 + 160 / 15, 6);
+		expect(box.rows[1]?.heightPx).toBeCloseTo(293 / 15, 6);
+	});
+
 	it('leaves rows alone when the merged text fits the rows it covers', async () => {
 		const [table] = await tables(2);
 		expect(table!.rows.map((row) => row.heightPx)).toEqual([20, 20, 20]);

@@ -274,9 +274,19 @@ export function adaptTable(
 		}
 		return found < 0 ? undefined : table.rows[rowIndex]?.[found];
 	};
+	let mergedRowParagraph: LayoutParagraph | undefined;
 	const rows: LayoutTableRow[] = table.rows.map((row, rowIndex) => {
 		const overrides = rowOverrides[rowIndex];
 		const layout = rowLayout(table.rowProperties?.[rowIndex]);
+		const defaultMergeMark =
+			layout.heightRule !== 'exact' &&
+			merges &&
+			row.some((cell) => cell.hideMark) &&
+			row.every((cell, index) => {
+				const entry = merges.rows[rowIndex]?.[index];
+				return cell.verticalMerge === 'continue' || (entry && rowSpanOf(merges, entry) > 1);
+			});
+		let mergedRowTopBorderPx = 0;
 		const tableBorders = overrides?.borders
 			? { ...table, borders: { ...table.borders, ...overrides.borders } }
 			: table;
@@ -305,10 +315,10 @@ export function adaptTable(
 				);
 				let borders: LayoutCellBorders | undefined;
 				if (visuals.borders) {
-					const top =
-						cell.verticalMerge === 'continue'
-							? undefined
-							: border(visuals.borders.top, model.theme, true);
+					const declaredTop = border(visuals.borders.top, model.theme, true);
+					if (defaultMergeMark)
+						mergedRowTopBorderPx = Math.max(mergedRowTopBorderPx, declaredTop?.widthPx ?? 0);
+					const top = cell.verticalMerge === 'continue' ? undefined : declaredTop;
 					const right = border(visuals.borders.right, model.theme, true);
 					const bottom =
 						hasVerticalMerge && cellAt(rowIndex + 1, start)?.verticalMerge === 'continue'
@@ -417,6 +427,18 @@ export function adaptTable(
 						: {}),
 				};
 			}),
+			...(defaultMergeMark
+				? {
+						mergedRowMark: {
+							paragraph: (mergedRowParagraph ??= adaptParagraph({
+								type: 'paragraph',
+								id: '',
+								runs: [],
+							})),
+							topBorderPx: mergedRowTopBorderPx,
+						},
+					}
+				: {}),
 		};
 	});
 	resolveSharedCellBorders(rows, gridIndexes);

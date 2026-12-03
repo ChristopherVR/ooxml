@@ -117,9 +117,19 @@ export function layoutRow(
 ): RowLayout {
 	const count = row.cells.length || 1;
 	const exactHeightPx = row.heightRule === 'exact' ? row.heightPx : undefined;
+	const defaultMark =
+		row.mergedRowMark && layoutParagraph(row.mergedRowMark.paragraph, tableWidthPx, measurer, note);
 	// A minimum measures the space between the row's strokes. The widest top edge also
 	// sets a common inset for text in every cell, even where the border is absent (#644).
-	const rowMinHeight = row.heightRule !== 'exact' ? (row.heightPx ?? 0) : 0;
+	const rowMinHeight =
+		row.heightRule === 'exact'
+			? 0
+			: Math.max(
+					row.heightPx ?? 0,
+					defaultMark
+						? defaultMark.contentHeightPx + defaultMark.spacingBeforePx + defaultMark.spacingAfterPx
+						: 0,
+				);
 	const topBorder =
 		frameBorders && rowMinHeight
 			? Math.max(0, ...row.cells.map((cell) => cell.borders?.top?.widthPx ?? 0))
@@ -244,7 +254,12 @@ export function layoutRow(
 	// Word reserves the row's largest cell margins and its widest top edge around the minimum.
 	const minimumHeightPx = Math.max(
 		row.mergedMinimumHeightPx ?? 0,
-		rowMinHeight ? rowMinHeight + topMargin + bottomMargin + topBorder : 0,
+		rowMinHeight
+			? rowMinHeight +
+					topMargin +
+					bottomMargin +
+					(frameBorders ? Math.max(topBorder, row.mergedRowMark?.topBorderPx ?? 0) : 0)
+			: 0,
 	);
 	// MS-OI29500 §2.1.180: Word adds the largest bottom cell padding to an exact height.
 	const heightPx =
