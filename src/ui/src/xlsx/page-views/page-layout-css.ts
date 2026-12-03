@@ -37,6 +37,12 @@ export const PAGE_LAYOUT_CSS = `
 .xpl-sel{position:absolute;left:0;top:0;pointer-events:none;z-index:3}
 .xpl-shade{position:absolute;background:var(--xve-selection, color-mix(in srgb, var(--office-accent, #217346) 12%, transparent))}
 .xpl-active{position:absolute;box-sizing:border-box;border:2px solid var(--xve-selection-border, var(--office-accent, #217346))}
+.xpl-ants{position:absolute;box-sizing:border-box;--a:var(--xve-selection-border, var(--office-accent, #217346));
+	background-image:linear-gradient(90deg,var(--a) 50%,transparent 50%),linear-gradient(90deg,var(--a) 50%,transparent 50%),linear-gradient(0deg,var(--a) 50%,transparent 50%),linear-gradient(0deg,var(--a) 50%,transparent 50%);
+	background-repeat:repeat-x,repeat-x,repeat-y,repeat-y;background-size:8px 2px,8px 2px,2px 8px,2px 8px;
+	background-position:0 0,0 100%,0 0,100% 0;animation:xpl-ants .5s linear infinite}
+@keyframes xpl-ants{to{background-position:8px 0,-8px 100%,0 -8px,100% 8px}}
+@media (prefers-reduced-motion:reduce){.xpl-ants{animation:none}}
 .xpl-edit{position:absolute;box-sizing:border-box;z-index:5;border:2px solid var(--xve-selection-border, var(--office-accent, #217346));
 	background:#fff;font-family:"Calibri","Carlito",sans-serif;padding:0 3px;margin:0;outline:none}
 .xpl-error{padding:24px;color:#a4262c}

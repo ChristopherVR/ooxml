@@ -668,8 +668,14 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       open.
 - [ ] **P1** Form controls cannot be moved or resized and buttons run no macros; shapes have no
       effects, 3-D, pattern or picture fills, and gradients are linear only.
-- [ ] **P1** Printing goes through the browser; Page Layout view has no copy and paste, per-view
-      zoom or native printer metrics.
+- [x] **P1** Page Layout view and Page Break Preview copy, cut, paste and undo through the same
+      clipboard as Normal view (selection, marching ants, Escape), and each view keeps its own zoom
+      (`zoomScaleNormal`, `zoomScalePageLayoutView`, `zoomScaleSheetLayoutView`, with Excel's
+      defaults of 100%, 100% and 60%); the slider edits the view shown and a save keeps all three
+      (Excel COM recording `scripts/office/xlsx/record-xlsx-view-zooms.ps1`, fixture
+      `excel-view-zooms.xlsx`).
+- [ ] **P2** Printing goes through the browser, so native printer metrics (the printable area and
+      minimum margins of a printer driver) are not modelled; out of scope for a web editor.
 - [x] **P2** Review > New Comment (Shift+F2) edits an existing thread's root and replies in one
       undo step, retaining authors and creation timestamps. Core round-trip and collaboration
       regressions cover reply edits; `e2e/xlsx/comment-replies.spec.ts` checks undo, redo and

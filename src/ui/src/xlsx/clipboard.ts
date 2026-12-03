@@ -24,7 +24,22 @@ export interface ClipboardHost {
 	selectRange(range: CellRange): void;
 }
 
+/** The range the marching ants run around (the copied or cut cells), on a sheet. */
+export interface CopyMarquee {
+	range: CellRange;
+	sheet: number;
+}
+
 export interface GridClipboard {
+	/**
+	 * Routes the native copy, cut and paste events of another focus target (the Page Layout view)
+	 * through this same clipboard (`accept` skips events, such as those of an editor inside it);
+	 * returns the detach function.
+	 */
+	attach(target: EventTarget, accept?: (event: ClipboardEvent) => boolean): () => void;
+	/** The marquee now shown, and a subscription to its changes (returns the unsubscribe function). */
+	marquee(): CopyMarquee | undefined;
+	onMarquee(listener: (marquee: CopyMarquee | undefined) => void): () => void;
 	copy(cut: boolean): ClipboardPayload | undefined;
 	prepareNativeCopy(cut: boolean): void;
 	writeSystem(cut: boolean): Promise<boolean>;
@@ -43,6 +58,13 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 	let internalSheet = 0;
 	let pendingNative: ClipboardPayload | undefined;
 	let marquee = false;
+	let shown: CopyMarquee | undefined;
+	const listeners = new Set<(marquee: CopyMarquee | undefined) => void>();
+	const setMarquee = (range: CellRange | undefined, sheet: number) => {
+		shown = range ? { range, sheet } : undefined;
+		host.setMarquee(range, sheet);
+		for (const listener of listeners) listener(shown);
+	};
 
 	const lastRange = (): CellRange | undefined => {
 		const ranges = ctx.selection.get().ranges;
@@ -72,7 +94,7 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 		internal = payload;
 		internalSheet = sheet;
 		marquee = true;
-		host.setMarquee(ranges.length > 1 ? (ranges[0] ?? range) : range, sheet);
+		setMarquee(ranges.length > 1 ? (ranges[0] ?? range) : range, sheet);
 		return payload;
 	};
 
@@ -80,7 +102,7 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 		if (!marquee) return false;
 		marquee = false;
 		if (internal?.cut) internal = { ...internal, cut: false };
-		host.setMarquee(undefined, internalSheet);
+		setMarquee(undefined, internalSheet);
 		return true;
 	};
 
@@ -142,11 +164,32 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 		const data = event.clipboardData;
 		paste({ html: data?.getData('text/html') ?? '', text: data?.getData('text/plain') ?? '' });
 	};
-	sink.addEventListener('copy', onCopy);
-	sink.addEventListener('cut', onCopy);
-	sink.addEventListener('paste', onPaste);
+	const attach = (
+		target: EventTarget,
+		accept: (event: ClipboardEvent) => boolean = () => true,
+	): (() => void) => {
+		const copyListener = ((event: ClipboardEvent) =>
+			accept(event) && onCopy(event)) as EventListener;
+		const pasteListener = ((event: ClipboardEvent) =>
+			accept(event) && onPaste(event)) as EventListener;
+		target.addEventListener('copy', copyListener);
+		target.addEventListener('cut', copyListener);
+		target.addEventListener('paste', pasteListener);
+		return () => {
+			target.removeEventListener('copy', copyListener);
+			target.removeEventListener('cut', copyListener);
+			target.removeEventListener('paste', pasteListener);
+		};
+	};
+	const detachSink = attach(sink);
 
 	return {
+		attach,
+		marquee: () => shown,
+		onMarquee(listener) {
+			listeners.add(listener);
+			return () => void listeners.delete(listener);
+		},
 		copy,
 		clearMarquee,
 		paste,
@@ -209,9 +252,8 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 			return false;
 		},
 		destroy() {
-			sink.removeEventListener('copy', onCopy);
-			sink.removeEventListener('cut', onCopy);
-			sink.removeEventListener('paste', onPaste);
+			detachSink();
+			listeners.clear();
 		},
 	};
 }

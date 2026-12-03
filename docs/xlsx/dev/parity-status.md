@@ -61,9 +61,10 @@ Excel options, interactions or visual details in that area are implemented.
 5. Grid/font/number-format/layout edge cases and native paginated printing.
    Page Layout view and Page Break Preview are implemented (page plan, rulers,
    header/footer editing, break and print-area dragging, saved in
-   `sheetView/@view`); still missing there are copy and paste
-   inside Page Layout view,
-   separate per-view zoom attributes, and native-printer metrics.
+   `sheetView/@view`); copy, cut and paste run through the same clipboard as Normal view, and
+   each view keeps its own zoom (`zoomScaleNormal`, `zoomScalePageLayoutView`,
+   `zoomScaleSheetLayoutView`), measured with Excel COM. Still missing there are
+   native-printer metrics (printing goes through the browser).
 6. Pivots beyond the bounded profiles (advanced label and value filters, shared caches, general
    calculated formulas and items, filters on date group items, report captions in other
    languages), sparkline style galleries and

@@ -2,6 +2,7 @@
 import {
 	createGridMetrics,
 	createWorkbook,
+	getCell,
 	pageBreakPreview,
 	pageViewCellRect,
 	pageViewLayout,
@@ -136,6 +137,8 @@ describe('Page Break Preview', () => {
 		const { ctx } = setup(wb);
 		ctx.session()!.setPageBreak(0, 'row', 5);
 		setViewMode(ctx, 'pageBreakPreview');
+		// Page Break Preview opens at 60% as in Excel; the geometry below is measured at 100%.
+		ctx.grid()!.setZoom(100);
 		await frame();
 		const layer = ctx.root.querySelector<HTMLElement>('.xgpb-layer')!;
 		expect(layer.hidden).toBe(false);
@@ -170,3 +173,80 @@ describe('Page Break Preview', () => {
 		expect(ctx.root.querySelector<HTMLElement>('.xgpb-layer')!.hidden).toBe(true);
 	});
 });
+
+const clipboardEvent = (type: 'copy' | 'cut' | 'paste', data: Record<string, string> = {}) => {
+	const store: Record<string, string> = { ...data };
+	const event = new Event(type, { bubbles: true, cancelable: true });
+	Object.defineProperty(event, 'clipboardData', {
+		value: {
+			setData: (kind: string, value: string) => (store[kind] = value),
+			getData: (kind: string) => store[kind] ?? '',
+		},
+	});
+	return { event, store };
+};
+
+describe('Page Layout view clipboard', () => {
+	it('copies, shows the marching ants, pastes and undoes through the grid clipboard', async () => {
+		const wb = filled();
+		const { ctx } = setup(wb);
+		setViewMode(ctx, 'pageLayout');
+		await frame();
+		const root = ctx.root.querySelector<HTMLElement>('.xpl-root')!;
+		ctx.selection.set({ ranges: [{ start: { row: 0, col: 0 }, end: { row: 1, col: 0 } }] });
+		const copy = clipboardEvent('copy');
+		root.dispatchEvent(copy.event);
+		expect(copy.event.defaultPrevented).toBe(true);
+		expect(copy.store['text/plain']).toMatch(/^1\s+2\s*$/);
+		expect(ctx.root.querySelectorAll('.xpl-ants')).toHaveLength(1);
+		ctx.selection.set({ ranges: [{ start: { row: 4, col: 2 }, end: { row: 4, col: 2 } }] });
+		const paste = clipboardEvent('paste', { 'text/plain': copy.store['text/plain']! });
+		root.dispatchEvent(paste.event);
+		expect(getCell(wb.sheets[0]!, 5, 2)?.value).toBe(2);
+		expect(getCell(wb.sheets[0]!, 4, 2)?.value).toBe(1);
+		ctx.session()!.undo();
+		expect(getCell(wb.sheets[0]!, 4, 2)).toBeUndefined();
+	});
+
+	it('cuts, clears the ants on Escape and ignores events from a cell editor inside it', async () => {
+		const wb = filled();
+		const { ctx } = setup(wb);
+		setViewMode(ctx, 'pageLayout');
+		await frame();
+		const root = ctx.root.querySelector<HTMLElement>('.xpl-root')!;
+		ctx.selection.set({ ranges: [{ start: { row: 0, col: 0 }, end: { row: 0, col: 0 } }] });
+		const cut = clipboardEvent('cut');
+		root.dispatchEvent(cut.event);
+		expect(cut.store['text/plain']).toMatch(/^1\s*$/);
+		expect(ctx.root.querySelectorAll('.xpl-ants')).toHaveLength(1);
+		root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		expect(ctx.root.querySelectorAll('.xpl-ants')).toHaveLength(0);
+		const input = doc().createElement('input');
+		root.append(input);
+		const inner = clipboardEvent('copy');
+		input.dispatchEvent(inner.event);
+		expect(inner.event.defaultPrevented).toBe(false);
+	});
+
+	it('keeps each view own zoom and the slider edits the view shown', async () => {
+		const wb = filled();
+		const { ctx } = setup(wb);
+		const view = () => wb.sheets[0]!.view;
+		ctx.grid()!.setZoom(120);
+		expect(view().zoom).toBe(120);
+		setViewMode(ctx, 'pageLayout');
+		await frame();
+		expect(ctx.grid()!.zoom()).toBe(100);
+		ctx.grid()!.setZoom(150);
+		expect(view().otherZooms).toEqual({ normal: 120 });
+		setViewMode(ctx, 'pageBreakPreview');
+		expect(ctx.grid()!.zoom()).toBe(60);
+		setViewMode(ctx, undefined);
+		expect(ctx.grid()!.zoom()).toBe(120);
+		setViewMode(ctx, 'pageLayout');
+		expect(ctx.grid()!.zoom()).toBe(150);
+		ctx.session()!.undo();
+		expect(ctx.grid()!.zoom()).toBe(120);
+	});
+});
+const doc = () => document;

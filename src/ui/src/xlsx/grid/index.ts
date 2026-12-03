@@ -2,7 +2,7 @@
 // in-cell editor, keyboard, pointer, clipboard, menus, drawings, indicators and accessibility,
 // registers the grid's `edit.*` commands and attaches the GridController to the context.
 import type { CellRange } from 'ooxml-core/xlsx';
-import { createGridClipboard } from '../clipboard';
+import { createGridClipboard, type GridClipboard } from '../clipboard';
 import type { EditorContext, GridController, Selection } from 'ooxml-core/xlsx/ui';
 import { wireGridInk } from './ink-wiring';
 import { CellEditor } from './cell-editor';
@@ -31,6 +31,8 @@ export { editBridge, type EditBridge, type EditMode, type EditState } from 'ooxm
 
 /** The GridController plus the grid's status-bar mode. */
 export interface GridControllerExt extends GridController {
+	/** The grid's clipboard, which the Page Layout view reuses (events, marching ants). */
+	clipboard: GridClipboard;
 	/** Excel's mode indicator: 'ready' | 'enter' | 'edit' | 'point'. */
 	mode(): string;
 }
@@ -227,6 +229,7 @@ export function mountGrid(ctx: EditorContext, container: HTMLElement): () => voi
 			drawings.redraw();
 			view.invalidate();
 		},
+		clipboard,
 		zoom: () => view.zoom(),
 		setZoom: (percent) => view.setZoom(percent),
 		splitAt: (active) => view.splitAt(active),

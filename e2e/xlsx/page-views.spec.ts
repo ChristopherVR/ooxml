@@ -87,6 +87,8 @@ test('Page Break Preview moves a manual break by dragging', async ({ page }) => 
 	await ribbon(page).getByRole('button', { name: 'Breaks', exact: true }).click();
 	await editor(page).getByRole('menuitem', { name: 'Insert Row Page Break', exact: true }).click();
 	await view(page, 'pageBreak').click();
+	// Page Break Preview opens at 60% as in Excel; the drag distances below are measured at 100%.
+	await statusBar(page).getByRole('slider', { name: 'Zoom level' }).fill('100');
 	await expect(editor(page).locator('.xgpb-line.xgpb-manual')).toHaveCount(1);
 	const line = editor(page).locator('.xgpb-line.xgpb-manual');
 	const top = () => line.evaluate((node) => parseFloat((node as HTMLElement).style.top));
