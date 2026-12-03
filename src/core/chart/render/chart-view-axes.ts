@@ -42,6 +42,16 @@ export function chartAxisLabels(axis?: ChartAxisView): boolean {
 	return axis?.source.deleted !== true && axis?.source.tickLabelPosition !== 'none';
 }
 
+/**
+ * Whether the value-axis labels sit at the high end of the category axis. `nextTo` and `low`
+ * mean its low end and `high` its high end, after the category orientation: `maxMin` swaps them.
+ */
+export function valueLabelsAtCategoryHighEnd(axes?: ChartAxesView): boolean {
+	return (
+		(axes?.value?.source.tickLabelPosition === 'high') !== !!axes?.category?.range.reverseOrder
+	);
+}
+
 function options(axis: ChartAxis): ChartAxisOptions {
 	return {
 		...axis.scaling,

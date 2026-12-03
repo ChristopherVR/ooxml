@@ -3,6 +3,7 @@ import { chartPointsToPixels } from './chart-appearance';
 import { chartTextAttributes } from './chart-svg-appearance';
 import { CHART_INSET_PX, type Rect } from './chart-svg-util';
 import type { ChartViewModel } from './chart-view';
+import { valueLabelsAtCategoryHighEnd } from './chart-view-axes';
 
 export const POWERPOINT_PRINT_CHART_INSET = chartPointsToPixels(11);
 
@@ -93,11 +94,11 @@ export function powerpointPrintPlot(
 	const sideBand = (metrics.legendLabelWidth ?? 0) + (legendAttrs.size ?? 10) * 1.83;
 	const topBand = legend === 't' ? legendBand : legend === 'tr' ? legendBand * 1.5 : 0;
 	const bottomBand = legend === 'b' ? legendBand : legend === 'tr' ? CHART_INSET_PX : 0;
+	const high = valueLabelsAtCategoryHighEnd(model.axes);
 
 	if (metrics.horizontalLabels) {
 		const { categoryWidth, leftValueHalfWidth, rightValueHalfWidth } = metrics.horizontalLabels;
 		const labelBand = metrics.valueLabelWidth === undefined ? 0 : metrics.valueFontSize * 1.4;
-		const high = model.axes?.value?.source.tickLabelPosition === 'high';
 		const x = inset + Math.max(categoryWidth, leftValueHalfWidth) + (legend === 'l' ? sideBand : 0);
 		const y = inset + titleBand + topBand + (high ? labelBand : 0);
 		const w =
@@ -110,12 +111,13 @@ export function powerpointPrintPlot(
 		return w > 0 && h > 0 ? { x, y, w, h } : undefined;
 	}
 
-	const x = inset + valueBand + (legend === 'l' ? sideBand : 0);
+	const x = inset + (high ? 0 : valueBand) + (legend === 'l' ? sideBand : 0);
 	const y = inset + titleBand + topBand;
 	const w =
 		metrics.frame.width -
 		x -
 		inset -
+		(high ? valueBand : 0) -
 		metrics.rightCategoryHalfWidth -
 		secondaryBand -
 		(legend === 'r' || legend === 'tr' ? sideBand : 0);

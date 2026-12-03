@@ -5,7 +5,7 @@ import { chartPlotRect } from './chart-svg-plot-layout';
 import { hasManualLayoutFields, type ChartFrameSize } from '../manual-layout';
 import { chartMarkerRadius, chartSeriesMarkerSvg } from './chart-svg-markers';
 import { axisTickText, axisGridlines, axisLine } from './chart-svg-axes';
-import { chartAxisRatio, chartAxisLabels } from './chart-view-axes';
+import { chartAxisRatio, chartAxisLabels, valueLabelsAtCategoryHighEnd } from './chart-view-axes';
 import { fit, n, text, textWidth, type Rect } from './chart-svg-util';
 import { extentOf } from '../extent';
 import { calcDrawingCoordinate } from '../../drawingml/print-font-size';
@@ -140,7 +140,11 @@ export function cartesianAxes(
 				: Math.max(...secondLabels.map((l) => textWidth(l, valueSize)), 8) + 8
 			: 4
 		: 0;
-	const left = calcPlot ? Math.max(area.x, outerInset) + leftInset : area.x + labelW;
+	// PowerPoint draws `high` value labels (or `nextTo` on a reversed category axis) at the far end.
+	const highValueLabels = !options?.calcPrint && valueLabelsAtCategoryHighEnd(model.axes);
+	const left = calcPlot
+		? Math.max(area.x, outerInset) + leftInset
+		: area.x + (highValueLabels ? 4 : labelW);
 	const right = calcPlot
 		? Math.min(area.x + area.w, size.width - outerInset) -
 			secondW -
@@ -152,13 +156,14 @@ export function cartesianAxes(
 						chartTextWidth(model.categories.at(-1) ?? '', categoryAttrs, options) / 2 - 1.4,
 					)
 				: 0)
-		: area.x + area.w - 4 - secondW;
+		: area.x + area.w - (highValueLabels ? labelW : 4) - secondW;
+	const valueBand = Math.max(16, valueSize * 1.5);
 	const auto: Rect = horizontal
 		? {
 				x: area.x + catW,
-				y: area.y,
+				y: area.y + (highValueLabels ? valueBand : 0),
 				w: Math.max(1, area.w - catW - 4),
-				h: Math.max(1, area.h - Math.max(16, valueSize * 1.5)),
+				h: Math.max(1, area.h - valueBand),
 			}
 		: {
 				x: left,
@@ -350,8 +355,8 @@ export function cartesianAxes(
 				valueText.push(
 					text(
 						p,
-						printPlot && model.axes?.value?.source.tickLabelPosition === 'high'
-							? plot.y - valueSize * 0.42
+						highValueLabels
+							? plot.y - (printPlot ? valueSize * 0.42 : 4)
 							: plot.y + plot.h + valueSize + 2,
 						label,
 						{ anchor: 'middle', ...valueAttrs },
@@ -361,14 +366,14 @@ export function cartesianAxes(
 			if (valueLabels)
 				valueText.push(
 					text(
-						valueLabelX,
+						highValueLabels ? plot.x + plot.w + valueLabelGap : valueLabelX,
 						valueDevice
 							? deviceValueBaseline(t, valueDevice.y)
 							: (combo || extended ? calcChartTickPosition(valueLabelY(p)) : valueLabelY(p)) +
 									valueBaseline,
 						label,
 						{
-							anchor: 'end',
+							anchor: highValueLabels ? 'start' : 'end',
 							...valueAttrs,
 							...(calcPlot && { size: calcChartFontSize(valueSize), precisePosition: true }),
 							...(extendedDevice &&
