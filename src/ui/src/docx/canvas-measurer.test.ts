@@ -158,6 +158,14 @@ describe('where the line gap goes (#382)', () => {
 		expect(measurer.lineHeightOf(font)).toBeCloseTo((sizePx * 2500) / 2048, 3);
 	});
 
+	it('uses the line metrics Word applies to MS Gothic', () => {
+		mockBrowser();
+		const measurer = createCanvasMeasurer();
+		const font = { family: 'MS Gothic', sizePx: 16 };
+		expect(Math.abs(measurer.ascentOf!(font) * 0.75 - 12.14)).toBeLessThan(0.12);
+		expect(measurer.lineHeightOf(font)).toBeCloseTo(15.56 / 0.75, 2);
+	});
+
 	it('splits the typographic gap of a USE_TYPO_METRICS font above and below the text', () => {
 		mockBrowser();
 		const measurer = createCanvasMeasurer();

@@ -30,6 +30,19 @@ describe('createFontFileMeasurer', () => {
 		expect(em('Noto Serif')).toBeCloseTo(1.362, 6);
 	});
 
+	it('keeps Word’s East Asian line metrics when a legacy face is supplied or missing', () => {
+		const spec = { family: 'MS Gothic', sizePx: px(12) };
+		const supplied = createFontFileMeasurer([
+			{ family: spec.family, data: font('FixtureMetricSans-Regular') },
+		]);
+		const estimated = createEstimatedMeasurer();
+		for (const source of [supplied, estimated]) {
+			// Word’s first baseline at 12 pt is 12.14 pt below the top margin, with a 15.56 pt pitch.
+			expect(Math.abs(source.ascentOf!(spec) - px(12.14))).toBeLessThan(px(0.12));
+			expect(source.lineHeightOf(spec)).toBeCloseTo(px(15.56), 2);
+		}
+	});
+
 	it('sums the advance widths, and kerns only where Word does', () => {
 		const spec = { family: 'Liberation Sans', sizePx: px(20) };
 		const plain = measurer.widthOf('AVATAR To', spec);

@@ -7,7 +7,12 @@
  * then the substitution table); one that resolves to no file is estimated (`families` says
  * which). DOM-free.
  */
-import { createFakeMeasurer, type LayoutFontSpec, type TextMeasurer } from '../layout/index';
+import {
+	createFakeMeasurer,
+	type LayoutFontSpec,
+	type TextMeasurer,
+	wordLegacyEastAsianFontMetrics,
+} from '../layout/index';
 import type { PdfFontFile } from '../../pdf/write/pdf-embedded-font';
 import { designTextWidthEm, isEastAsianChar, officeFontVerticalMetrics } from '../../text/index';
 import type { PdfSymbolGlyph } from '../../pdf/write/pdf-embedded-font';
@@ -41,7 +46,8 @@ export interface FontFileMeasurerOptions {
  */
 export function createEstimatedMeasurer(): TextMeasurer {
 	const fake = createFakeMeasurer();
-	const vertical = (font: LayoutFontSpec) => officeFontVerticalMetrics(font.family);
+	const vertical = (font: LayoutFontSpec) =>
+		wordLegacyEastAsianFontMetrics(font.family) ?? officeFontVerticalMetrics(font.family);
 	return {
 		widthOf(text, font) {
 			const em = designTextWidthEm(text.replace(/[\t\n]/g, ''), font.family, !!font.bold);
@@ -214,6 +220,8 @@ export function createFontFileMeasurer(
 		return width;
 	};
 	const vertical = (spec: LayoutFontSpec) => {
+		const legacy = wordLegacyEastAsianFontMetrics(spec.family);
+		if (legacy) return { height: legacy.ascent + legacy.descent, ascent: legacy.ascent };
 		const face = faceOf(spec);
 		if (!face) return undefined;
 		let cached = verticalCache.get(face);

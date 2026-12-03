@@ -1388,6 +1388,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** PDF export preserves spaces on blank lines, including the en spaces in empty legacy
       Word text fields. Their laid-out positions keep neighboring form labels in reading order
       (`c39cc7437c96` in the public corpus).
+- [x] **P2** Print Layout and PDF export match Word 16's line pitch and baseline for MS Gothic,
+      MS PGothic, MS UI Gothic, MS Mincho, MS PMincho, SimSun and NSimSun. Verified in compatibility
+      modes 12 and 15 across font sizes from 8 to 36 pt.
 - [x] **P2** Tab leaders in a text box with turned text (`w:bodyPr/@vert`): the dots sit on the
       page's grid along the line (cells of the dot advance from the page's top, or from the line's
       end when the text runs up), not on the box's own grid; measured on Word 16 PDFs of `vert`

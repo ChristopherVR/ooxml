@@ -2,6 +2,7 @@ import {
 	createFakeMeasurer,
 	cssFontStack,
 	ligatureCss,
+	wordLegacyEastAsianFontMetrics,
 	type LayoutFontSpec,
 	type TextMeasurer,
 } from 'ooxml-core/docx/layout';
@@ -66,6 +67,8 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 	const fontString = (font: LayoutFontSpec, sizePx = font.sizePx) =>
 		`${font.italic && (options.drawnWidths || !usesSyntheticItalic(font.family, font.bold, font.italic)) ? 'italic ' : ''}${font.bold ? 'bold ' : ''}${sizePx}px ${fontStack(font)}`;
 	const metricsOf = (c: CanvasRenderingContext2D, font: LayoutFontSpec) => {
+		const legacy = wordLegacyEastAsianFontMetrics(font.family);
+		if (legacy) return { height: legacy.ascent + legacy.descent, ascent: legacy.ascent };
 		// Measure a reference size once per face. Canvas rounds the ascender and descender
 		// separately and doesn't include the font's line gap; the span's line box does. That gap is
 		// the typographic one for a font with USE_TYPO_METRICS, split above and below the text, and
