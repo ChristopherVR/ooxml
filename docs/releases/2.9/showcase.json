@@ -1,0 +1,15 @@
+{
+	"version": "2.9",
+	"edition": "letter",
+	"appearance": "dark",
+	"sections": [
+		{ "id": "word", "label": "Word", "product": "word" },
+		{ "id": "excel", "label": "Excel", "product": "excel" },
+		{ "id": "powerpoint", "label": "PowerPoint", "product": "powerpoint" },
+		{ "id": "visio", "label": "Visio", "product": "visio" },
+		{ "id": "across-the-suite", "label": "Suite", "product": "office" },
+		{ "id": "follow-up-changes-on-main", "label": "Follow-up changes" },
+		{ "id": "what-is-still-open", "label": "Still open" },
+		{ "id": "getting-started", "label": "Getting started" }
+	]
+}
