@@ -266,6 +266,18 @@ describe('readers on other pages', () => {
 		const cellOnly = await twoPages(instanceOf(), { pageCells: reader(read('PinX')) });
 		expect('saved' in (await outcome(cellOnly, resizeInstance))).toBe(true);
 	});
+	it('refuses a stencil resize when a computed read may name the shape', async () => {
+		const computed = 'INDIRECT(&quot;Pages[Page 1]!Sheet.1!&quot;&amp;&quot;Width&quot;)';
+		const bytes = await twoPages(instanceOf(), {
+			contents: shape('1', len('Width', 2, computed)),
+		});
+		expect(await outcome(bytes, resizeInstance)).toMatchObject(refused);
+		const other = computed.replace('Sheet.1!', 'Sheet.7!');
+		const unrelated = await twoPages(instanceOf(), {
+			contents: shape('1', len('Width', 2, other)),
+		});
+		expect('saved' in (await outcome(unrelated, resizeInstance))).toBe(true);
+	});
 	it('refuses a control drag that another page reads', async () => {
 		const bytes = await twoPages(controlShape(), { pageCells: reader(read('Controls.Row_1')) });
 		expect(await outcome(bytes, drag)).toMatchObject(refused);

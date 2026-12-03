@@ -121,6 +121,24 @@ export async function refreshTextSizes<T extends Result>(
 			roots.set(pageId, root);
 			return root;
 		};
+		// Whether a page may name another page: a qualifier in the text, an entity that could hide
+		// one, or bytes that are not UTF-8. Decided once per page for all the targets.
+		const naming = new Map<string, boolean>();
+		const mayNamePage = (id: string, path: string): boolean => {
+			let known = naming.get(id);
+			if (known === undefined) {
+				const bytes = parts.get(path);
+				try {
+					known =
+						!!bytes &&
+						/pages\s*\[|&#/i.test(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+				} catch {
+					known = true;
+				}
+				naming.set(id, known);
+			}
+			return known;
+		};
 		const targetPages = [...new Set(targets.map(({ pageId }) => pageId))];
 		const dirty = new Set<string>();
 		let model: VisioDocument | undefined;
@@ -175,11 +193,8 @@ export async function refreshTextSizes<T extends Result>(
 					storedSheetsOf(roots, target.pageId),
 				);
 				// A page that names another page anywhere may read this one; the others stay unread.
-				for (const [id, path] of pages) {
-					const bytes = parts.get(path);
-					if (id !== target.pageId && bytes && /pages\s*\[/i.test(new TextDecoder().decode(bytes)))
-						await readRoot(id, path);
-				}
+				for (const [id, path] of pages)
+					if (id !== target.pageId && mayNamePage(id, path)) await readRoot(id, path);
 				assertNoCrossPageReaders(roots, target.pageId, changed, check);
 				for (const write of writes) {
 					const own = write.cell.local;

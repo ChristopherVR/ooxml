@@ -301,4 +301,21 @@ describe('a formula on another page that reads a shape sized from its text', () 
 		expect(codes).toContain('edit-text-size-kept');
 		expect(codes).not.toContain('edit-text-size');
 	});
+
+	it('finds a reader whose qualifier is written with a character reference', async () => {
+		const bytes = await fixture({
+			pages: [
+				{
+					id: '0',
+					contents: `<Shapes>${shape('1', len('PinX', 3) + len('PinY', 3) + len('Width', 1, 'GUARD(TEXTWIDTH(TheText))') + len('Height', 0.5) + style() + rectangle + '<Text>Process</Text>')}</Shapes>`,
+				},
+				{
+					id: '1',
+					contents: `<Shapes>${shape('1', len('Width', 1, 'Pages&#91;Page 1]!Sheet.1!Width*1'))}</Shapes>`,
+				},
+			],
+		});
+		const saved = await editVsdx(bytes, [replace(FOX)]);
+		expect(saved.diagnostics.map((item) => item.code)).toContain('edit-text-size-kept');
+	});
 });
