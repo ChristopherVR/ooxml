@@ -133,16 +133,27 @@ let lastShiftPx = 0;
  * relative to it. Tab leaders keep theirs: their dots are on the page's own grid (#432).
  */
 export function wordPdfLineXPx(
-	line: object,
-	fragment: { leader?: unknown },
+	line: object & { rightAlignEdgePx?: number },
+	fragment: { leader?: unknown; xPx?: number },
 	xPx: number,
 	pageWidthPx: number,
 ): number {
 	if (fragment.leader) return xPx;
 	if (line !== lastLine && pageWidthPx > 0) {
 		lastLine = line;
+		const fromRight =
+			line.rightAlignEdgePx !== undefined && fragment.xPx !== undefined
+				? line.rightAlignEdgePx - fragment.xPx
+				: 0;
+		const right = (xPx + fromRight) * ROWS_PER_PX;
+		// At an exact device edge, round the width from the right. This also sends a
+		// half-column span outwards, where rounding the start itself would shorten it.
+		const exactRight = fromRight > 0 && Math.abs(right - row(right)) < 1e-8;
 		const physicalX = row(xPx * HIMETRIC_PER_PX) / HIMETRIC_PER_PX;
-		const drawn = wordPdfAxisPx(row(physicalX * ROWS_PER_PX), wordPdfPx(pageWidthPx));
+		const column = exactRight
+			? row(right) - row(fromRight * ROWS_PER_PX)
+			: row(physicalX * ROWS_PER_PX);
+		const drawn = wordPdfAxisPx(column, wordPdfPx(pageWidthPx));
 		lastShiftPx = wordPdfCoordinatePx(drawn) - xPx;
 	}
 	return line === lastLine ? xPx + lastShiftPx : xPx;

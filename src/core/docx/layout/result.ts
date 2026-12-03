@@ -56,6 +56,8 @@ export interface LayoutLine {
 	yPx: number;
 	heightPx: number;
 	fragments: LayoutFragment[];
+	/** Right alignment edge in the paragraph's local coordinates. */
+	rightAlignEdgePx?: number;
 	/** Distance from the line's top to its baseline. */
 	baselinePx?: number;
 	/** Space skipped above this line to clear a picture wrapped top-and-bottom; `yPx` is below it. */

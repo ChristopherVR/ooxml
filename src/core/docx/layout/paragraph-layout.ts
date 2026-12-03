@@ -947,6 +947,8 @@ function measureParagraph(
 			afterTabs.has(index) || boxes[index]?.split
 				? compressed
 				: reorderBidiFragments(compressed, paragraph);
+		const alignment =
+			boxes[index]?.split || compressed !== line.fragments ? 'left' : effectiveAlign;
 		const aligned = alignFragments(
 			ordered,
 			width + (hangingPx.get(index) ?? 0),
@@ -956,11 +958,14 @@ function measureParagraph(
 				softBreakLines?.has(index) === true ||
 				pageBreakAfterLine.has(index) ||
 				columnBreakAfterLine.has(index),
-			boxes[index]?.split || compressed !== line.fragments ? 'left' : effectiveAlign,
+			alignment,
 			squeezedLines.has(index),
 			afterTabs.get(index),
 			flushTabLines.has(index),
 		);
+		const end = aligned.at(-1);
+		if (alignment === 'right' && end && end.xPx + end.widthPx <= width + 1e-6)
+			line.rightAlignEdgePx = startX + width;
 		if (startX !== 0) {
 			for (let f = 0; f < aligned.length; f++) aligned[f]!.xPx += startX;
 		}

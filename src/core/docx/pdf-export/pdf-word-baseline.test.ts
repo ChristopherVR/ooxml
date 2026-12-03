@@ -198,6 +198,22 @@ describe("Word's PDF positions for device rows and columns (#382)", () => {
 		expect(wordPdfLineXPx({}, {}, marginPx, widthPx) * 0.75).toBeCloseTo(56.64, 6);
 	});
 
+	it('subtracts the rounded right-aligned span from the printer edge', () => {
+		// The native Word PDF for tdf134264 places four Garamond digits at 501.94 pt.
+		// Each digit is 0.46875 em at 12 pt, giving a span of exactly 187.5 device columns.
+		const widthPx = 11906 / 20 / 0.75;
+		const contentPx = (11906 - 2 * 1418) / 20 / 0.75;
+		const fragmentXPx = contentPx - (4 * 0.46875 * 12) / 0.75;
+		const leftPx = 1418 / 20 / 0.75;
+		const x = wordPdfLineXPx(
+			{ rightAlignEdgePx: contentPx },
+			{ xPx: fragmentXPx },
+			leftPx + fragmentXPx,
+			widthPx,
+		);
+		expect(x * 0.75).toBeCloseTo(501.94, 6);
+	});
+
 	it('steps where Word does, not every (rows - 1) / 4.8 rows of the box', () => {
 		const near = (value: number, word: number) =>
 			expect(Math.abs(value - word)).toBeLessThan(0.0051);
