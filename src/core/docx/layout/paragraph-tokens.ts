@@ -14,16 +14,20 @@ import {
 	type BreakToken,
 } from './text-breaks';
 import type { LayoutParagraph, LayoutRun } from './input';
-import { NO_TWIPS, DEFAULT_FONT_FAMILY, DEFAULT_FONT_SIZE_PT, ptToPx, twipsToPx } from './units';
+import {
+	NO_TWIPS,
+	DEFAULT_FONT_FAMILY,
+	DEFAULT_FONT_SIZE_PT,
+	ptToPx,
+	runFontSizePt,
+	twipsToPx,
+} from './units';
 import { wrapsText } from './wrap';
-
-/** Word draws superscript and subscript text at about two thirds of the run's size. */
-export const SCRIPT_SCALE = 0.65;
 
 export function fontOf(run: LayoutRun): LayoutFontSpec {
 	const spec: LayoutFontSpec = {
 		family: run.fontFamily || DEFAULT_FONT_FAMILY,
-		sizePx: ptToPx(run.fontSizePt ?? DEFAULT_FONT_SIZE_PT) * (run.script ? SCRIPT_SCALE : 1),
+		sizePx: ptToPx(runFontSizePt(run.fontSizePt, Boolean(run.script))),
 	};
 	if (run.bold !== undefined) spec.bold = run.bold;
 	if (run.italic !== undefined) spec.italic = run.italic;

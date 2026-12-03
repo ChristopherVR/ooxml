@@ -312,4 +312,28 @@ describe('layoutParagraph baselines', () => {
 		expect(two.topPx! + two.boxHeightPx! * 0.8).toBeCloseTo(baseline - 0.33 * 16);
 		expect(picture.topPx).toBeCloseTo(baseline - 30);
 	});
+
+	it.each([
+		[10.5, 7],
+		[11, 7],
+		[11.5, 7.5],
+		[12, 8],
+	] as const)('measures Word script text at %s pt using a %s pt font', (sourceSize, wordSize) => {
+		const shape: TextMeasurer = {
+			widthOf: (text, font) => text.length * font.sizePx,
+			lineHeightOf: (font) => font.sizePx,
+		};
+		const result = layoutParagraph(
+			paragraph([
+				{ text: 'A', fontSizePt: sourceSize, script: 'super' },
+				{ text: 'B', fontSizePt: sourceSize, script: 'sub' },
+			]),
+			100,
+			shape,
+			noop,
+		);
+		const [raised, lowered] = at(result.lines, 0).fragments;
+		expect(raised!.widthPx * 0.75).toBeCloseTo(wordSize);
+		expect(lowered!.widthPx * 0.75).toBeCloseTo(wordSize);
+	});
 });

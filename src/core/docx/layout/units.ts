@@ -22,5 +22,10 @@ export const DEFAULT_TAB_STOP_PX = twipsToPx(twips(720));
 /** Word's default body font when a run specifies neither family nor size. */
 export const DEFAULT_FONT_FAMILY = OFFICE_THEME_FONTS.minor;
 export const DEFAULT_FONT_SIZE_PT = 10;
+/** Word measures subscript and superscript at 65% of the run size, to the nearest half-point. */
+export function runFontSizePt(sizePt: number | undefined, scripted: boolean): number {
+	const size = sizePt ?? DEFAULT_FONT_SIZE_PT;
+	return scripted ? Math.max(0.5, Math.round(size * 1.3) / 2) : size;
+}
 /** Single line-spacing is expressed by Word as 240 twentieths-of-a-line. */
 export const SINGLE_LINE_SPACING_UNITS = 240;

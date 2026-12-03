@@ -12,7 +12,7 @@ import {
 } from 'ooxml-core/docx';
 import { appendInlineNode } from './run-adapter';
 import { ligatureStyle, resolveThemeFontReference, smallCapsRuns } from 'ooxml-core/docx/ui';
-import { cssFontStack } from 'ooxml-core/docx/layout';
+import { cssFontStack, runFontSizePt } from 'ooxml-core/docx/layout';
 import { smallCapsPieceCss } from './small-caps-dom';
 import { segmentByScript } from 'ooxml-core/text';
 import { scaledSegments, scaleMeasurer } from './run-scale';
@@ -63,7 +63,7 @@ export function runFormattingCss(
 	// The longhand: the font-variant shorthand would turn the run's ligatures back on (#444).
 	if (formatting.smallCaps) css.push('font-variant-caps:small-caps');
 	else if (direct.smallCaps) css.push('font-variant-caps:normal');
-	if (formatting.fontSize) css.push(`font-size:${formatting.fontSize * (script ? 0.65 : 1)}pt`);
+	if (formatting.fontSize) css.push(`font-size:${runFontSizePt(formatting.fontSize, script)}pt`);
 	if (formatting.verticalAlign && direct.verticalAlign === undefined)
 		css.push(
 			`vertical-align:${formatting.verticalAlign === 'baseline' ? 'baseline' : formatting.verticalAlign === 'superscript' ? 'super' : 'sub'}`,
@@ -281,7 +281,7 @@ export function runStylesPlugin(
 												style: smallCapsPieceCss(
 													formatting.fontSize === undefined
 														? undefined
-														: formatting.fontSize * (script ? 0.65 : 1),
+														: runFontSizePt(formatting.fontSize, script),
 												),
 											}),
 										);

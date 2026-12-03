@@ -9,6 +9,7 @@ import {
 	fontMetrics,
 	DEFAULT_FONT_FAMILY,
 	DEFAULT_FONT_SIZE_PT,
+	runFontSizePt,
 	type LayoutBlockBox,
 	type LayoutLine,
 	type LayoutParagraphFrame,
@@ -75,7 +76,7 @@ function leaderElement(
 	el.style.width = `${fragment.widthPx / scale}px`;
 	el.style.overflow = 'hidden';
 	if (leaderCharacter(fragment.leader)) {
-		const sizePt = (fragment.fontSizePt ?? DEFAULT_FONT_SIZE_PT) * (fragment.script ? 0.65 : 1);
+		const sizePt = runFontSizePt(fragment.fontSizePt, Boolean(fragment.script));
 		const font = {
 			family: fragment.fontFamily ?? DEFAULT_FONT_FAMILY,
 			sizePx: (sizePt * 96) / 72,
@@ -128,7 +129,7 @@ function styleFragment(
 	if (fragment.italic && !syntheticItalic) el.style.fontStyle = 'italic';
 	// The same metric-compatible stack the measurer used, so rendered text matches its line breaks.
 	el.style.fontFamily = cssFontStack(fragment.fontFamily, fragment.fontFallback);
-	el.style.fontSize = `${(fragment.fontSizePt ?? DEFAULT_FONT_SIZE_PT) * (fragment.script ? 0.65 : 1)}pt`;
+	el.style.fontSize = `${runFontSizePt(fragment.fontSizePt, Boolean(fragment.script))}pt`;
 	const scale = effectiveTextScalePercent(fragment.textScalePercent) / 100;
 	if (!fragment.text) el.style.width = `${fragment.widthPx / scale}px`;
 	if (scale !== 1 || syntheticItalic) {
@@ -184,7 +185,7 @@ function styleFragment(
 		appendSmallCaps(
 			el,
 			fragment.text,
-			(fragment.fontSizePt ?? DEFAULT_FONT_SIZE_PT) * (fragment.script ? 0.65 : 1),
+			runFontSizePt(fragment.fontSizePt, Boolean(fragment.script)),
 		);
 	else el.textContent = fragment.text;
 }
@@ -198,7 +199,7 @@ function textBaseline(
 	media: PrintMedia,
 ): number | undefined {
 	if (!media.measurer || fragment.boxHeightPx === undefined) return undefined;
-	const sizePt = (fragment.fontSizePt ?? DEFAULT_FONT_SIZE_PT) * (fragment.script ? 0.65 : 1);
+	const sizePt = runFontSizePt(fragment.fontSizePt, Boolean(fragment.script));
 	const { ascent, descent } = fontMetrics(media.measurer, {
 		family: fragment.fontFamily ?? DEFAULT_FONT_FAMILY,
 		sizePx: (sizePt * 96) / 72,

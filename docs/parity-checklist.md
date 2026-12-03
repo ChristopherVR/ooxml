@@ -1036,6 +1036,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       spacing. Layout also honors inherited opt-outs.
 - [ ] **P2** The document grid's character pitch is preserved. Character snapping, grid effects on
       headers and footers, and exact pagination in Japanese documents still need verification.
+- [x] **P2** Subscripts and superscripts use 65 percent of the source font size rounded to the
+      nearest half-point. Word PDF exports verify this across sizes, five fonts and three
+      compatibility modes.
+- [ ] **P2** Subscript and superscript baseline offsets vary by font and size. The offsets in
+      `tdf121804.docx` still differ from Word.
 - [x] **P2** DrawingML outlines inherit the width, paint, dash, cap and join of their theme line
       style where the shape supplies no override. Word's RGB blending and shape color precision
       give `tdf96674.docx` the same PDF raster.
