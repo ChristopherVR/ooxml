@@ -44,6 +44,7 @@ import {
 	lineNumberPainter,
 	pageMarks,
 	paintPageMarks,
+	paintColumnSeparators,
 	type DocxPdfPageMarks,
 } from './pdf-page-marks';
 import { DocxPdfPictures, type DocxPdfMedia, type DocxPdfPictureDecoder } from './pdf-pictures';
@@ -266,6 +267,7 @@ function paintPage(
 	if (!footerWithHeader) artifact(() => paintStories('footer'), 'Footer');
 	for (const { block, x } of anchored) paintBlock(painter, block, x, page.marginTopPx);
 	for (const float of floats) if (!float.behindText) placeFloat(float);
+	paintColumnSeparators(painter, page);
 	if (marked) decoration(() => paintPageMarks(painter, page, marks, 'front', model, report));
 	hooks?.endPage();
 }

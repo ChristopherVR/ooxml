@@ -127,6 +127,30 @@ const omittedKinds = (report: { omitted: { kind: string }[] }) => report.omitted
 afterEach(() => vi.unstubAllGlobals());
 
 describe('exportDocxPdf graphics', () => {
+	it('draws the column separator to the bottom of the taller used column', async () => {
+		const paragraph = (text: string, lines: number, breaksColumn = false) => {
+			const content = Array.from({ length: lines }, () => `<w:t>${text}</w:t>`).join('<w:br/>');
+			const end = breaksColumn ? '<w:br w:type="column"/>' : '';
+			return `<w:p><w:pPr><w:spacing w:after="0" w:line="360" w:lineRule="exact"/></w:pPr><w:r>${content}${end}</w:r></w:p>`;
+		};
+		const { model } = await docx(paragraph('Left', 2, true) + paragraph('Right', 6), {
+			sectPr: '<w:cols w:num="2" w:space="720" w:sep="1"/>',
+		});
+		model.compatibilityMode = 15;
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		expect(page.rules).toContainEqual(
+			expect.objectContaining({
+				filled: true,
+				color: '#000000',
+				x0: expect.closeTo(305.69, 3),
+				x1: expect.closeTo(306.41, 3),
+				y0: expect.closeTo(72, 3),
+				y1: expect.closeTo(198.02, 3),
+			}),
+		);
+	});
+
 	it('paints borderless paragraph shading past the hanging indent on the Word page grid', async () => {
 		const { model } = await docx(
 			'<w:p><w:pPr><w:ind w:left="400" w:right="360" w:hanging="210"/><w:shd w:val="clear" w:fill="FFFF00"/><w:spacing w:line="425" w:lineRule="exact"/></w:pPr><w:r><w:t>A paragraph</w:t></w:r></w:p>',

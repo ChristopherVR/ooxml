@@ -13,6 +13,7 @@ import {
 } from '../index';
 import {
 	DEFAULT_FONT_SIZE_PT,
+	inFlow,
 	layoutBorder,
 	type LayoutFragment,
 	type LayoutLine,
@@ -27,11 +28,84 @@ import {
 } from './page-marks';
 import { paragraphFrame, type DocxPdfPainter } from './pdf-blocks';
 import type { DocxPdfReportBuilder } from './pdf-report';
+import { inWordPdfPagePoints } from './pdf-units';
+import { wordPdfBoxOriginPx, wordPdfPageColumnPx, wordPdfPageRowPt } from './pdf-word-baseline';
 
 /** The marks of one page. */
 export interface DocxPdfPageMarks {
 	borders?: PageBorders;
 	lineNumbers: ReadonlyMap<LayoutLine, LineNumberMark>;
+}
+
+/** Word draws a separator between used columns down to the section's last line on that page. */
+export function paintColumnSeparators(painter: DocxPdfPainter, page: LayoutPageBox): void {
+	const { columns } = page;
+	if (columns.length < 2 || !columns.some((column) => column.separator ?? page.columnSeparator))
+		return;
+	const sectionBottoms = new Map<number, number>();
+	const ends = columns.map((column) => {
+		const start = column.startYPx ?? 0;
+		const end = column.blocks.reduce(
+			(bottom, block) => (inFlow(block) ? Math.max(bottom, block.yPx + block.heightPx) : bottom),
+			start,
+		);
+		const section = column.sectionIndex ?? page.sectionIndex;
+		sectionBottoms.set(section, Math.max(sectionBottoms.get(section) ?? 0, end));
+		return end;
+	});
+	const width = page.widthPx;
+	const height = page.heightPx;
+	const rules = columns.flatMap((column, index) => {
+		const left = columns[index - 1];
+		const section = column.sectionIndex ?? page.sectionIndex;
+		const start = column.startYPx ?? 0;
+		if (
+			!left ||
+			!(column.separator ?? page.columnSeparator) ||
+			(left.sectionIndex ?? page.sectionIndex) !== section ||
+			(ends[index - 1] ?? 0) <= (left.startYPx ?? 0) ||
+			(ends[index] ?? 0) <= start
+		)
+			return [];
+		// Word lays out the left column in whole twips before it centers the rule in the gap.
+		const leftWidth = Math.floor(left.widthPx * 15 + 1e-9) / 15;
+		const gap = column.xPx - left.xPx - left.widthPx;
+		const center = page.marginLeftPx + left.xPx + leftWidth + gap / 2;
+		const bottom = Math.min(
+			sectionBottoms.get(section) ?? 0,
+			column.endYPx ?? height - page.marginTopPx - page.marginBottomPx,
+		);
+		if (bottom <= start) return [];
+		const edge = (x: number) => Math.fround(wordPdfPageColumnPx(x, width) * 0.75);
+		return [
+			{
+				left: edge(center - 0.5),
+				right: edge(center + 0.5),
+				top: Math.fround(wordPdfPageRowPt(wordPdfBoxOriginPx(page.marginTopPx + start), height)),
+				bottom: Math.fround(
+					wordPdfPageRowPt(wordPdfBoxOriginPx(page.marginTopPx + bottom), height),
+				),
+			},
+		];
+	});
+	if (!rules.length) return;
+	const point = (value: number) => Number(value.toPrecision(5));
+	const paint = () =>
+		inWordPdfPagePoints(painter.page, height, () => {
+			painter.page.op('0 g');
+			for (const rule of rules) {
+				painter.page.rect(
+					point(rule.left),
+					point(rule.bottom),
+					point(rule.right - rule.left),
+					point(rule.top - rule.bottom),
+				);
+				painter.page.op('f*');
+			}
+		});
+	const tagger = painter.hooks?.tagger;
+	if (tagger) tagger.asArtifact(paint);
+	else paint();
 }
 
 /** Every page's marks; line numbers count through all pages, written or not. */
