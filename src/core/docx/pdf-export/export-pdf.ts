@@ -314,7 +314,8 @@ export async function exportDocxPdf(
 				return Boolean(matched && files.face(matched.family, false, false)?.font.symbolEncoded);
 			}
 		: undefined;
-	const computed = refreshComputedFields(model);
+	// Word shows legacy form-field shading in the editor and suppresses it on printed pages.
+	const computed = refreshComputedFields({ ...model, formFieldShading: false });
 	const projected = reviewDocumentFormatting(
 		mode === 'final'
 			? (await import('../review-final-structure')).finalReviewStructure(computed)

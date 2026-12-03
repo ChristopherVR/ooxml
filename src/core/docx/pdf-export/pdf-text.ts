@@ -32,7 +32,7 @@ export type DocxPdfSymbolTables = Pick<
 	typeof import('../../text/symbol-fonts'),
 	'symbolFontBytes' | 'symbolTextToUnicode' | 'symbolMissingGlyph'
 >;
-import { cssRgba } from './pdf-css-color';
+import { cssRgba, wordPdfColorChannel } from './pdf-css-color';
 import type { PdfTextSpacing, PdfVectorPage } from '../../pdf/write/pdf-vector';
 import { paintContentControlTag } from './pdf-content-control-tag';
 import type { DocxPdfReportBuilder } from './pdf-report';
@@ -63,7 +63,11 @@ export function fillWith(
 ): boolean {
 	const rgba = color === undefined ? cssRgba(fallback) : (cssRgba(color) ?? cssRgba(fallback));
 	if (!rgba || rgba.a === 0) return false;
-	page.fillColor(rgba.r, rgba.g, rgba.b);
+	page.fillColor(
+		wordPdfColorChannel(rgba.r),
+		wordPdfColorChannel(rgba.g),
+		wordPdfColorChannel(rgba.b),
+	);
 	return true;
 }
 
@@ -464,7 +468,12 @@ export class DocxPdfText {
 			if (embolden) {
 				const pen = cssRgba(fragment.color) ?? cssRgba('#000000');
 				page.save();
-				if (pen) page.strokeColor(pen.r, pen.g, pen.b);
+				if (pen)
+					page.strokeColor(
+						wordPdfColorChannel(pen.r),
+						wordPdfColorChannel(pen.g),
+						wordPdfColorChannel(pen.b),
+					);
 				page.lineStyle(drawPx * SYNTHETIC_BOLD_EM, 0, 0);
 			}
 			// A colour glyph (COLR/CPAL) is drawn as its coloured layers, never as the base outline.

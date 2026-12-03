@@ -1,7 +1,7 @@
 import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { LayoutBorder } from '../layout/input';
 import type { LayoutCellGeometry } from '../layout/result';
-import { cssRgba } from './pdf-css-color';
+import { cssRgba, wordPdfColorChannel } from './pdf-css-color';
 import { inWordPdfPagePoints, wordPdfBorderPx, wordPdfPx } from './pdf-units';
 import { wordPdfBoxOriginPx, wordPdfPageColumnPx, wordPdfPageRowPt } from './pdf-word-baseline';
 
@@ -59,8 +59,11 @@ export function paintPageCellBorders(
 			Math.fround(boxHeight - bottom) - Math.fround(boxHeight - (bottom + height)),
 		);
 		if (!(drawnWidth > 0 && drawnHeight > 0)) return;
-		const channel = (value: number) => Math.round(value * 1000) / 1000;
-		page.fillColor(channel(color.r), channel(color.g), channel(color.b));
+		page.fillColor(
+			wordPdfColorChannel(color.r),
+			wordPdfColorChannel(color.g),
+			wordPdfColorChannel(color.b),
+		);
 		page.rect(native(left), native(bottom), drawnWidth, drawnHeight);
 		page.op('f*');
 	};

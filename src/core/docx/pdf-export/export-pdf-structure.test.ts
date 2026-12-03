@@ -100,6 +100,9 @@ describe('exportDocxPdf navigation and structure', () => {
 			char('end');
 		const { model } = await docx(`<w:p>${formRun(false)}</w:p><w:p>${formRun(true)}</w:p>`);
 		const { bytes } = await exportDocxPdf(model, { measurer, now: new Date(2026, 8, 7, 14, 5) });
+		expect(inspect(bytes).content).not.toMatch(
+			/(?:0\.851|0\.85098) (?:0\.851|0\.85098) (?:0\.851|0\.85098) rg/,
+		);
 		const page = await (await openPdf(bytes)).page(0);
 		expect(
 			page.spans
