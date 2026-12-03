@@ -50,6 +50,22 @@ it('measures a text run after a tab from its paragraph column', () => {
 	expect(wordPdfTextRunColumnPx(column, 816) * 0.75).toBeCloseTo(107.42, 2);
 });
 
+it.each([
+	[1417, -426, 49.44],
+	[1417, 709, 106.22],
+	[1418, -428, 49.56],
+	[1418, 707, 106.34],
+	[1440, 709, 107.42],
+])('places a %d twip left origin and %d twip indent on Word’s columns', (margin, indent, xPt) => {
+	const xPx = indent / 15;
+	const fragment = { text: 'Case: explicit first line', xPx, widthPx: 100, runIndex: 0 };
+	const line = { fragments: [fragment], textIndentPx: xPx };
+	expect(wordPdfLineXPx(line, fragment, margin / 15 + xPx, 595.32 / 0.75) * 0.75).toBeCloseTo(
+		xPt,
+		6,
+	);
+});
+
 it('uses Word’s first device column for right-aligned bidirectional text', () => {
 	// Native Word places the same Calibri text at 503.86 pt for explicit right alignment
 	// and 503.98 pt for the RTL paragraph in the grouped text box of tdf69648.

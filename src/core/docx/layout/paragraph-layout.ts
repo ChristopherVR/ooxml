@@ -969,6 +969,7 @@ function measureParagraph(
 			line.rightAlignEdgePx = startX + width;
 		if (alignment === 'center' && end && end.xPx + end.widthPx <= width + 1e-6)
 			line.centerAlignEdgesPx = { left: startX, right: startX + width };
+		if (alignment === 'justify') line.justifyAlign = true;
 		const indent = leftPx + (index === 0 ? firstLineExtraPx : 0);
 		if (indent !== 0 && startX === indent && alignment !== 'center' && alignment !== 'right')
 			line.textIndentPx = indent;

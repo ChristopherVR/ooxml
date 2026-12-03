@@ -64,6 +64,8 @@ export interface LayoutLine {
 	rightToLeft?: true;
 	/** Paragraph indent used for this line, when it sets the start instead of a wrap exclusion. */
 	textIndentPx?: number;
+	/** The line belongs to a justified paragraph. */
+	justifyAlign?: true;
 	/** Right alignment edge in the paragraph's local coordinates. */
 	rightAlignEdgePx?: number;
 	/** Bounds used to center the line in the paragraph's local coordinates. */
