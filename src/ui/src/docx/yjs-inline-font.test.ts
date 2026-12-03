@@ -36,7 +36,13 @@ const content = (model: DocumentModel) =>
 	model.blocks.map((p) =>
 		p.type === 'paragraph'
 			? p.runs.map(
-					({ sourceRunPropertiesXml: _source, restoredRunPropertiesXml: _restored, ...run }) => run,
+					// Word gives each resolved revision a new formatting session (`w:rsidRPr`).
+					({
+						sourceRunPropertiesXml: _source,
+						restoredRunPropertiesXml: _restored,
+						formattingSessionId: _formatting,
+						...run
+					}) => run,
 				)
 			: '[table]',
 	);
