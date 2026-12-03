@@ -71,6 +71,7 @@ export function calcPrintBorders(
 		const ordered = [...edges.values()].sort(
 			(a, b) => Number(a.vertical) - Number(b.vertical) || a.axis - b.axis || a.start - b.start,
 		);
+		const lines: Segment[] = [];
 		let line: Segment | undefined;
 		for (const segment of ordered) {
 			if (
@@ -82,11 +83,15 @@ export function calcPrintBorders(
 			)
 				line.end = segment.end;
 			else {
-				if (line) paint(line);
+				if (line) lines.push(line);
 				line = segment;
 			}
 		}
-		if (line) paint(line);
+		if (line) lines.push(line);
+		// Calc visits frames from top to bottom; the top edge starts a vertical run.
+		const top = (line: Segment) => (line.vertical ? line.start : line.axis);
+		lines.sort((a, b) => top(a) - top(b) || Number(a.vertical) - Number(b.vertical));
+		for (const segment of lines) paint(segment);
 		edges.clear();
 	};
 	return { add, extendRight, extendForSpill, flush };

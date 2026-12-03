@@ -70,6 +70,24 @@ it('renders Excel hairlines as tenth-point solid strokes in the Calc profile', a
 	expect(strokes[0]?.dash ?? []).toEqual([]);
 });
 
+it('overpaints a vertical Calc frame with the lower horizontal border', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	const edge = parseRange('A1:A2')!;
+	edit.setCellValue(0, 0, 0, 'Frame');
+	edit.setCellValue(0, 1, 1, 'Inside');
+	edit.setBorders(0, edge, 'right', { style: 'thick', color: { rgb: '00AA00' } });
+	edit.setBorders(0, edge, 'top', { style: 'thin', color: { rgb: 'FF0000' } });
+	edit.setBorders(0, edge, 'bottom', { style: 'double', color: { rgb: '0000FF' } });
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const { rules } = await (await openPdf(bytes)).page(0);
+	const colors = rules.filter(({ stroked }) => stroked).map(({ color }) => color);
+	expect(colors[0]).toBe('#ff0000');
+	expect(colors[1]).toBe('#00aa00');
+	expect(colors.slice(2)).not.toContain('#00aa00');
+	expect(colors[2]).toBe('#0000ff');
+});
+
 it('maps explicit Excel row heights to the Calc print grid', async () => {
 	const workbook = createWorkbook();
 	const edit = createEditSession(workbook);

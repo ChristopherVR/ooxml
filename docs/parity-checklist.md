@@ -348,6 +348,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       The hidden named-ranges workbook matches the reference.
 - [x] **P2** Calc PDF stops horizontal frame strokes at page splits. All four pages of the
       shared date-group pivot workbook now match the reference.
+- [x] **P2** Calc PDF paints shared frame borders from top to bottom. The mixed-color
+      table-style fixture matches the reference.
 - [x] **P2** Calc PDF prints sparkline columns, win/loss bars and markers. The sparkline
       workbook matches the Calc reference, including its clipped line and axis strokes.
 - [x] **P2** Calc PDF reserves the imported header line for a header picture. The body of the
