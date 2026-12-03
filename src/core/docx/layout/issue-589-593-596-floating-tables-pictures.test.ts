@@ -328,7 +328,7 @@ describe('floating tables and header/footer picture wrapping (#589, #593-#596)',
 		{ sizes: [100], rowPages: [[100]], followingY: 90 },
 		{ sizes: [200, 205, 60], rowPages: [[200, 205], [60]], followingY: 60 },
 	])(
-		'#633: carries the negative table offset to a fresh page ($sizes)',
+		'#633: retains the floating table anchor on relocated and continued pages ($sizes)',
 		({ sizes, rowPages, followingY }) => {
 			const table: LayoutTable = {
 				kind: 'table',
@@ -336,7 +336,7 @@ describe('floating tables and header/footer picture wrapping (#589, #593-#596)',
 				widthPx: 500,
 				floating: {
 					relativeFromH: 'margin',
-					offsetXPx: 0,
+					offsetXPx: -24,
 					relativeFromV: 'paragraph',
 					offsetYPx: -10,
 					distance: { topPx: 0, rightPx: 0, bottomPx: 0, leftPx: 0 },
@@ -359,6 +359,7 @@ describe('floating tables and header/footer picture wrapping (#589, #593-#596)',
 			);
 			expect(fragments[0]).toEqual([]);
 			expect(fragments[1]?.[0]?.yPx).toBe(-10);
+			expect(fragments.flat().map((box) => box.xPx)).toEqual(rowPages.map(() => -24));
 			expect(
 				fragments
 					.slice(1)

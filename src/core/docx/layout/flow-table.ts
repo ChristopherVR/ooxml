@@ -18,7 +18,7 @@ import type { PageCursor } from './page-cursor';
 import { MergedRowPlan } from './table-merged-rows';
 import { borderedCellLeftInset, splitRowAtHeight, type RowLayout } from './table-layout';
 import { resolveTableAutofit } from './table-autofit';
-import { placeFloatingTable } from './flow-floating-table';
+import { floatingTablePosition, placeFloatingTable } from './flow-floating-table';
 import { placeSplitFloatingTable } from './flow-split-floating-table';
 import type { TextMeasurer } from './measure';
 import type { LayoutTable, LayoutTableRow, OversizedCantSplitRow } from './input';
@@ -114,10 +114,15 @@ export function placeTable(
 			? borderedCellLeftInset(firstCellMargin, profile!.leftPx) - firstCellMargin
 			: 0;
 
-	// Table indent, or alignment of the grid within the column.
+	// Table indent or grid alignment, with the frame anchor retained when a float flows across pages.
 	let sideOffsetXPx: number | undefined;
 	const xPosition = () => {
 		if (sideOffsetXPx !== undefined) return sideOffsetXPx;
+		if (table.floating) {
+			const width = table.widthPx ?? cursor.columnWidthPx;
+			const { xPx } = floatingTablePosition(cursor, table.floating, width, 0);
+			return xPx - cursor.page.marginLeftPx - cursor.column.xPx;
+		}
 		const width =
 			(table.widthPx ?? cursor.columnWidthPx) +
 			(activeBorders ? (profile!.leftPx + profile!.rightPx) / 2 : 0);
@@ -228,6 +233,7 @@ export function placeTable(
 			footnotes?.holdFragment();
 			return;
 		}
+		const xPx = xPosition();
 		const box: LayoutTableBox = {
 			kind: 'table',
 			blockId: table.id,
@@ -237,7 +243,7 @@ export function placeTable(
 							(table.widthPx ?? cursor.columnWidthPx) + (profile!.leftPx + profile!.rightPx) / 2,
 					}
 				: {}),
-			...(xPosition() ? { xPx: xPosition() } : {}),
+			...(xPx ? { xPx } : {}),
 			yPx: 0,
 			heightPx: fragmentHeight,
 			rows: fragmentRows,
