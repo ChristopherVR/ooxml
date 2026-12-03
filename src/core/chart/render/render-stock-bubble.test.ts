@@ -135,6 +135,20 @@ describe('bubble headroom', () => {
 		}
 	});
 
+	it('omits the bubble category tick strokes when the axis disables them', () => {
+		const source = bubble([1, 2, 3, 4], [1, 2, 3, 8], [1, 2, 3, 10]);
+		const tickStrokes = (markup: string) =>
+			[...markup.matchAll(/<line x1="([\d.]+)" y1="([\d.]+)" x2="\1" y2="([\d.]+)"/gu)].filter(
+				([, , top, bottom]) => Math.abs(Number(bottom) - Number(top) - 3) < 0.01,
+			);
+		expect(tickStrokes(render(source)).length).toBeGreaterThan(0);
+		const hidden = source.replace(
+			'<c:axPos val="b"/>',
+			'<c:axPos val="b"/><c:majorTickMark val="none"/>',
+		);
+		expect(tickStrokes(render(hidden))).toHaveLength(0);
+	});
+
 	it('keeps bubbles on the extreme axis values inside the plot', () => {
 		const svg = render(bubble([1, 2, 3, 4], [1, 2, 3, 8], [1, 2, 3, 10]));
 		const circles = [...svg.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/g)].map(

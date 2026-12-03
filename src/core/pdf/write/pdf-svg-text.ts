@@ -18,6 +18,7 @@ interface Run {
 	strike: boolean;
 	letterSpacing: number;
 	kerning?: number[];
+	glyphPlacements?: number[];
 	width: number;
 	glyphScale: number;
 	link: string | null;
@@ -192,6 +193,7 @@ function drawRow(
 	origin?: { x: number; y: number },
 ): void {
 	let shift = 0;
+	const pairPlacement = row.getAttribute('data-pdf-pair-placement') === 'true';
 	let total = 0;
 	let chars = 0;
 	let spaces = 0;
@@ -214,10 +216,16 @@ function drawRow(
 		const encoded = font.kind === 'embedded' ? raw : font.encoded;
 		const characters = [...encoded];
 		const face = font.kind === 'embedded' ? font.font : undefined;
-		const kerning =
+		const pairAdjustments =
 			face && inherited(span, 'font-kerning') === 'normal'
 				? characters.slice(1).map((right, i) => face.kern(characters[i]!, right) * 1000)
 				: undefined;
+		// Device advances carry the line layout. Legacy kerning still offsets the second glyph.
+		const glyphPlacements =
+			pairPlacement && face?.font.tables.has('kern') && !face.font.tables.has('GPOS')
+				? pairAdjustments?.map((value) => value / 2)
+				: undefined;
+		const kerning = glyphPlacements ? undefined : pairAdjustments;
 		const glyphWidth =
 			(font.kind === 'embedded' ? font.font.width(raw) : pdfTextWidth(encoded, font.baseFont)) *
 				size +
@@ -243,6 +251,7 @@ function drawRow(
 			strike: decoration.includes('line-through'),
 			letterSpacing,
 			...(kerning && { kerning }),
+			...(glyphPlacements && { glyphPlacements }),
 			width,
 			glyphScale,
 			link: span.getAttribute('data-pdf-text-link'),
@@ -278,6 +287,10 @@ function drawRow(
 	const y =
 		(origin?.y ?? number(row.getAttribute('y'), 0)) +
 		baselineShift(inherited(row, 'dominant-baseline')) * runs[0]!.size;
+	const drawTransform =
+		row.getAttribute('data-pdf-round-origin') === 'true' ? page.currentTransform() : undefined;
+	const millipoint = (value: number, scale: number, offset: number) =>
+		(Math.round((value * scale + offset) * 1000) / 1000 - offset) / scale;
 	if (anchor === 'middle') x -= total / 2;
 	else if (anchor === 'end') x -= total;
 	for (const run of runs) {
@@ -304,14 +317,26 @@ function drawRow(
 						undefined,
 						run.kerning,
 						layoutFontSize,
+						run.glyphPlacements,
 					)
 				: undefined;
 		page.save();
+		const [paintX, paintY] =
+			drawTransform &&
+			drawTransform[0] &&
+			drawTransform[3] &&
+			drawTransform[1] === 0 &&
+			drawTransform[2] === 0
+				? [
+						millipoint(x, drawTransform[0], drawTransform[4]),
+						millipoint(baseline, drawTransform[3], drawTransform[5]),
+					]
+				: [x, baseline];
 		paintPdfText(page, {
 			...run,
 			size: proportional ? run.size * ratio : run.size,
-			x,
-			baseline,
+			x: paintX,
+			baseline: paintY,
 			width: advance,
 			decorationThickness: run.size * 0.06,
 			spacing: {

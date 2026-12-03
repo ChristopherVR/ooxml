@@ -166,7 +166,7 @@ export function renderChartSvg(
 	if (calcPlaceholder) {
 		if (model.type === 'waterfall' && area.w > 4 && area.h > 4)
 			out.push(cartesianSvg(model, area, { width: w, height: h }, options));
-		out.push(calcChartPlaceholderSvg(w, h, options));
+		out.push(calcChartPlaceholderSvg(w, h, options, model.type !== 'waterfall'));
 	} else if (area.w > 4 && area.h > 4) {
 		if (chart3DApplies(model)) out.push(chart3DSvg(model, area));
 		else if (model.type === 'surface' && model.surfaceContour)

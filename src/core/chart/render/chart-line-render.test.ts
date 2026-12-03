@@ -38,13 +38,15 @@ describe('shared series paths', () => {
 		const svg = render(
 			fixture(
 				'lineChart',
-				'<c:smooth val="1"/><c:spPr><a:ln w="28575"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill><a:prstDash val="dash"/></a:ln></c:spPr>',
+				'<c:smooth val="1"/><c:spPr><a:ln w="28575" cap="rnd"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill><a:prstDash val="dash"/></a:ln></c:spPr>',
 				['1', '2', '', '3', '4'],
 			),
 		);
 		expect(svg.match(/<path d=/gu) ?? []).toHaveLength(2);
 		expect(svg).not.toMatch(/d="[^"]* C/u);
-		expect(svg).toContain('stroke="#FF0000" stroke-width="3" stroke-dasharray="12 9"');
+		expect(svg).toContain(
+			'stroke="#FF0000" stroke-width="3" stroke-dasharray="12 9" stroke-linecap="round"',
+		);
 	});
 	it('draws scatter lines only for line styles, including smooth and hidden outlines', () => {
 		expect(

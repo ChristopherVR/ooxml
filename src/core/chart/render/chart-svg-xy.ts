@@ -150,7 +150,9 @@ export function scatter(
 	const valueText = options?.calcPrint ? [] : out;
 	const plotBottom = plot.y + plot.h;
 	const calcCategoryBaseline = bubbleDevice
-		? calcHorizontalAxisBaseline(plotBottom / bubbleDevice.y, categorySize) * bubbleDevice.y
+		? (calcHorizontalAxisBaseline(plotBottom / bubbleDevice.y, categorySize) -
+				CSS_PX_PER_HUNDREDTH_MM / 2) *
+			bubbleDevice.y
 		: calcHorizontalAxisBaseline(plotBottom, categorySize);
 	ys.ticks.forEach((t, i) => {
 		const label = yLabels[i] ?? '';
@@ -184,12 +186,18 @@ export function scatter(
 	});
 	for (const t of xs.ticks) {
 		const label = axisTickText(t, model.axes?.category);
-		if (!model.axes?.category?.source.deleted)
+		if (
+			!model.axes?.category?.source.deleted &&
+			model.axes?.category?.source.majorTickMark !== 'none'
+		)
 			out.push(line(px(t), plot.y + plot.h, px(t), plot.y + plot.h + 3, xAxis.color, xAxis.width));
 		if (categoryLabels)
 			out.push(
 				text(
-					bubbleDevice ? calcDrawingCoordinate(px(t) / bubbleDevice.x) * bubbleDevice.x : px(t),
+					bubbleDevice
+						? (calcChartTickPosition(px(t) / bubbleDevice.x) - CSS_PX_PER_HUNDREDTH_MM / 2) *
+								bubbleDevice.x
+						: px(t),
 					calcBubble
 						? calcCategoryBaseline
 						: plotBottom + (printPlot ? categorySize * 1.58 : categorySize + 3),
