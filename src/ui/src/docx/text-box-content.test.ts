@@ -102,8 +102,9 @@ function expectPrintedLetterhead(root: HTMLElement) {
 	expect(
 		layer.querySelector<HTMLElement>('.dve-print-paragraph-frame')?.style.borderBottom,
 	).toMatch(/solid/);
-	// The insets; the box has no outline to keep clear of.
-	expect(layer.style).toMatchObject({ left: '9.6px', top: '4.8px' });
+	// Word adds half the 0.5 pt outline to the insets even when it is transparent.
+	expect(Number.parseFloat(layer.style.left)).toBeCloseTo(9.6 + 1 / 3);
+	expect(Number.parseFloat(layer.style.top)).toBeCloseTo(4.8 + 1 / 3);
 }
 
 describe('text boxes and lines in headers', () => {
