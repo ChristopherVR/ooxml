@@ -220,6 +220,8 @@ const blocks = useViewerBuildingBlocks({ content, initialSlide: 4 });
 
 构建块不会挂载文件输入框、对话框或窗格。`blocks.actions` 让自定义界面可以通过宿主渲染的控件完成这些工作流。每个操作都运行查看器自身的插入、查找替换和版式代码，因此选择、历史记录（撤销）和 `onDirtyChange` 的行为与 `PowerPointViewer` 一致。每个操作都返回 `{ ok: true }` 或 `{ ok: false, code }`，并在以下情况下被拒绝：`'read-only'`（只读、不在编辑模式或无编辑权限）、`'protected'`（建议只读或受保护视图）、`'not-ready'`（正在加载或加载失败）。错误码不是英文文本，请在宿主界面中以自己的语言呈现反馈。
 
+`actions` 对象是共享的构建块会话（`ooxml-ui/pptx`），因此每个绑定中的形状相同；原生版的 [`createViewerBuildingBlocks`](/zh/vanilla/building-blocks) 返回相同的 `actions`。
+
 ```tsx
 const blocks = useViewerBuildingBlocks({
 	content,
@@ -250,6 +252,8 @@ const { actions } = blocks;
   - **不支持联机演示。** 它需要构建块并不运行的协作服务，因此 `availability.broadcast` 为 `{ available: false, reason: 'unsupported', needsHostUi: true }`，`actions.broadcast` 为 `{ supported: false, reason: 'unsupported', requires: 'collaboration-service' }`，工具栏的该控件不会产生请求。拥有自己服务的宿主可传入 `collaboration`（角色为 `owner`）并自行放映；`onOpenBroadcastDialog` 仍在 `unmountedDialogActions` 中。
   - 编辑需要与其他流程相同的编辑权限（`'read-only'`、`'protected'`、`'not-ready'`，执行时会再次检查），并像内置对话框一样标记为已修改并更新历史记录。读取设置、放映列表和快捷键表始终可用。
 - **哪些操作可以运行。** `actions.availability[id]` 为 `{ available, reason?, needsHostUi }`，涵盖 `insertImage`、`insertMedia`、`hyperlink`、`removeHyperlink`、`insertSmartArt`、`insertChart`、`insertEquation`、`editEquation`、`replace`、`applyLayout`、`resetLayout`，文件对话框 `passwordProtection`、`documentProperties`、`fontEmbedding` 和 `digitalSignatures`，以及放映对话框 `setUpSlideShow`、`customShows`、`broadcast` 和 `shortcuts`。`needsHostUi` 为 true 表示该控件只会产生请求。`actions.unmountedDialogActions` 列出仍会为此处无人渲染的对话框设置状态的 `toolbarProps` 处理函数（`onOpenBroadcastDialog`）；请用 `hiddenActions` 隐藏它，或显示你自己的界面。
+
+具体选项、请求类型、操作签名、可用性 id 和失败代码见 [`useViewerBuildingBlocks：宿主工作流`](/zh/react/hooks-reference#building-block-host-workflows)。
 
 ### `useThemeSwitching` {#usethemeswitching}
 

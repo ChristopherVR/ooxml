@@ -10,7 +10,7 @@ description: pptx-viewer-core 是不依赖框架的 TypeScript 引擎，在内�
 `.pptx` 是遵循 [Office Open XML（OOXML）](https://www.ecma-international.org/publications-and-standards/standards/ecma-376/) 规范、包含 XML 文档的 ZIP 归档。本包为其提供完整的类型化 SDK。它只有一项运行时依赖 **`ooxml-core`**，引擎位于其 `pptx` 区域，ZIP、XML 和二进制格式库（jszip、fast-xml-parser、emf-converter、mtx-decompressor 等）由它自行引入。
 
 ::: tip 在项目中的位置
-React、Vue 和 Angular 等组件渲染核心引擎生成的数据模型，MCP 工具包则将其能力提供给智能体。参见 [React 组件](/zh/react/)和 [MCP 工具](/zh/packages/mcp)。
+查看器绑定（`pptx-react-viewer`、`pptx-vue-viewer`、`pptx-angular-viewer`）渲染核心引擎生成的数据模型，MCP 工具包则将其能力提供给智能体。参见 [React 组件](/zh/react/)和 [MCP 工具](/zh/packages/mcp)。
 :::
 
 ## 安装 {#install}

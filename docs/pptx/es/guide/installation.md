@@ -50,7 +50,7 @@ bun add pptx-react-viewer react react-dom
 :::
 
 ::: tip Otras dependencias entre pares
-El visualizador también espera `framer-motion`, `lucide-react`, `react-icons`, `jspdf`, `jszip`, `fast-xml-parser` e `i18next`/`react-i18next`: instale las que necesite su uso.
+El visualizador también espera `framer-motion`, `lucide-react`, `react-icons`, `jspdf`, `jszip`, `fast-xml-parser` e `i18next`/`react-i18next`: instale las que necesite su uso. Si traduce a través de `PptxI18nProvider`, importe desde `pptx-react-viewer/no-i18next`: nunca usa ni incluye `i18next` ni `react-i18next`, aunque la mayoría de los gestores de paquetes los instalen igualmente, porque se declaran como peers; véase [Sin react-i18next](/es/guide/localization#sin-react-i18next).
 :::
 
 ### Visualizador Vue 3

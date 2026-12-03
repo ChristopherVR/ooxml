@@ -698,6 +698,9 @@ const portal: ViewerCustomization = {
 
 由共享的 id 目录生成（`bun run docs:customization`）；如果此处缺少某个 id，单元测试会失败。
 
+“主页”中的“排列”菜单已移入“绘图”。现有的 `hiddenGroups: ['home.arrange']` 设置仍会隐藏该菜单及其命令。使用 `home.drawing.arrange` 可仅隐藏菜单按钮。使用 `home.arrange.align-left` 以及下面的其他对齐和分布行 id 可隐藏单独的行。较早的 `home.arrange.align` id 会隐藏“绘图”中的全部八行，以及上下文选项卡中的对齐控件。使用 `shapeFormat.arrange` 或 `pictureFormat.arrange` 可隐藏上下文组。
+“复制”和“删除”可从右键菜单及其快捷键使用。格式刷使用 `home.clipboard.formatPainter`。SmartArt 格式保留 `smartArtFormat.arrange.align` 用于其对齐菜单，以及其现有的排列控件 id。
+
 <!-- customization-reference:start -->
 
 ### Ribbon tabs (`ribbon.hiddenTabs`)

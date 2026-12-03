@@ -133,6 +133,16 @@ type PptxSaveAcknowledgement =
 保存失败时不要调用确认，文档会保持未保存。撤销到已保存内容同样算一次修改，因此在下次保存前文档仍为未保存。
 与 Svelte 和原生版的 `getContent()` 不同，`getSaveSnapshot()` 不会清除未保存标记。
 
+```ts
+const { revision, content } = await viewer.getSaveSnapshot();
+try {
+	await host.persist(content);
+	viewer.acknowledgeSave(revision);
+} catch {
+	// 未确认：文档保持未保存
+}
+```
+
 ### 访问幻灯片 {#slide-access}
 
 幻灯片方法返回 `pptx-viewer-core` 中完整的 `PptxSlide` 对象，包含完整类型信息，例如元素、备注、切换效果和动画等。

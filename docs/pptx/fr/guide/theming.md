@@ -56,7 +56,7 @@ Consultez la [page de thème React](/react/theming#viewertheme-and-viewerthemeco
 
 `themeToCssVars(theme, omitDefaults = false)` convertit un `ViewerTheme` en un `Record<string, string>` plat de propriétés personnalisées CSS, prêt à être appliqué à la racine de la visionneuse comme style en ligne. Chaque liaison l'appelle en interne lorsque vous passez un thème ; elle est aussi exportée pour construire vos propres outils.
 
-- Chaque clé de `colors` devient `--pptx-<clé-en-kebab-case>` : `primaryForeground: '#fff'` produit `--pptx-primary-foreground: #fff`.
+- Chaque clé de `colors` devient `--pptx-<kebab-case-key>` : `primaryForeground: '#fff'` produit `--pptx-primary-foreground: #fff`.
 - Chaque couleur est aussi recopiée dans le jeton sémantique Tailwind correspondant (`--color-primary-foreground`), pour la compatibilité avec les hôtes Tailwind CSS v4. La visionneuse utilise `@theme inline` afin que les jetons Office hérités se résolvent au niveau du composant qui les consomme.
 - `radius` devient `--pptx-radius`, avec les valeurs dérivées `--radius-sm` / `--radius-md` / `--radius-lg` / `--radius-xl` (`calc(r - 4px)` à `calc(r + 4px)`).
 - Les entrées de `cssVars` passent telles quelles.

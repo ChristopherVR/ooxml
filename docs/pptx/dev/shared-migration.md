@@ -65,6 +65,5 @@ all public ESM entries, and core checks both ESM and CJS exports.
 Extraction provenance is recorded in `PROVENANCE.md` and the complete module
 inventory in `docs/pptx/dev/migration-provenance.json`.
 
-Validation at the time of the migration (2026-10-07; the counts have grown since): 10,475 migrated
-UI tests, 674 extracted core unit tests, all five framework builds/typechecks, clean package
-imports, and eight browser smoke checks per framework. The optional live AI tests remain opt-in.
+The migration was validated with all five framework builds and typechecks, clean package imports
+and browser smoke checks per framework. The optional live AI tests remain opt-in.

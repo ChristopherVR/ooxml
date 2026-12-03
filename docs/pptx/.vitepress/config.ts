@@ -54,6 +54,8 @@ export default defineConfig({
 								{ text: "Qu'est-ce que pptx-viewer ?", link: '/fr/guide/introduction' },
 								{ text: 'Installation', link: '/fr/guide/installation' },
 								{ text: 'Demarrage rapide', link: '/fr/guide/quick-start' },
+								{ text: 'Guide utilisateur', link: '/fr/user/' },
+								{ text: 'Versions', link: '/releases/' },
 								{ text: 'Architecture', link: '/fr/guide/architecture' },
 								{ text: 'Le modele PptxData', link: '/fr/guide/data-model' },
 								{ text: 'Localisation (i18n)', link: '/fr/guide/localization' },
@@ -64,6 +66,10 @@ export default defineConfig({
 							text: 'Concepts',
 							items: [
 								{ text: 'Thèmes', link: '/fr/guide/theming' },
+								{
+									text: "Personnalisation de l'interface",
+									link: '/fr/guide/customization',
+								},
 								{ text: "Ajustement à la fenêtre d'affichage", link: '/fr/guide/viewport-fit' },
 								{ text: 'Liens vers les diapositives', link: '/fr/guide/slide-links' },
 								{
@@ -82,6 +88,22 @@ export default defineConfig({
 								{ text: 'Compte et connexion', link: '/fr/guide/account' },
 								{ text: 'Fidélité des effets visuels', link: '/fr/guide/visual-effects' },
 								{ text: "Environnements d'exécution", link: '/fr/guide/runtime-environments' },
+								{
+									text: 'Parité du ruban (Accueil à Création) (en anglais)',
+									link: '/guide/ribbon-parity',
+								},
+								{
+									text: 'Parité du ruban (autres onglets) (en anglais)',
+									link: '/guide/ribbon-parity-other-tabs',
+								},
+								{
+									text: "Journal de migration de l'interface partagée (en anglais)",
+									link: '/guide/ui-migration',
+								},
+								{
+									text: 'Conformité OpenXML (en anglais)',
+									link: '/architecture/openxml-conformance',
+								},
 							],
 						},
 					],
@@ -126,6 +148,8 @@ export default defineConfig({
 								{ text: '¿Qué es pptx-viewer?', link: '/es/guide/introduction' },
 								{ text: 'Instalación', link: '/es/guide/installation' },
 								{ text: 'Inicio rápido', link: '/es/guide/quick-start' },
+								{ text: 'Guía de usuario', link: '/es/user/' },
+								{ text: 'Versiones', link: '/releases/' },
 								{ text: 'Arquitectura', link: '/es/guide/architecture' },
 								{ text: 'El modelo PptxData', link: '/es/guide/data-model' },
 								{ text: 'Localización (i18n)', link: '/es/guide/localization' },
@@ -136,6 +160,10 @@ export default defineConfig({
 							text: 'Conceptos',
 							items: [
 								{ text: 'Temas', link: '/es/guide/theming' },
+								{
+									text: 'Personalización de la interfaz',
+									link: '/es/guide/customization',
+								},
 								{ text: 'Ajuste al área de visualización', link: '/es/guide/viewport-fit' },
 								{ text: 'Vínculos a diapositivas', link: '/es/guide/slide-links' },
 								{
@@ -160,6 +188,22 @@ export default defineConfig({
 								{ text: 'Cuenta e inicio de sesión', link: '/es/guide/account' },
 								{ text: 'Fidelidad de efectos visuales', link: '/es/guide/visual-effects' },
 								{ text: 'Entornos de ejecución', link: '/es/guide/runtime-environments' },
+								{
+									text: 'Paridad de la cinta (Inicio a Diseño) (en inglés)',
+									link: '/guide/ribbon-parity',
+								},
+								{
+									text: 'Paridad de la cinta (otras pestañas) (en inglés)',
+									link: '/guide/ribbon-parity-other-tabs',
+								},
+								{
+									text: 'Registro de migración de la interfaz compartida (en inglés)',
+									link: '/guide/ui-migration',
+								},
+								{
+									text: 'Conformidad con OpenXML (en inglés)',
+									link: '/architecture/openxml-conformance',
+								},
 							],
 						},
 					],
@@ -204,6 +248,8 @@ export default defineConfig({
 								{ text: 'Was ist pptx-viewer?', link: '/de/guide/introduction' },
 								{ text: 'Installation', link: '/de/guide/installation' },
 								{ text: 'Schnellstart', link: '/de/guide/quick-start' },
+								{ text: 'Benutzerhandbuch', link: '/de/user/' },
+								{ text: 'Versionen', link: '/releases/' },
 								{ text: 'Architektur', link: '/de/guide/architecture' },
 								{ text: 'Das PptxData-Modell', link: '/de/guide/data-model' },
 								{ text: 'Lokalisierung (i18n)', link: '/de/guide/localization' },
@@ -214,6 +260,7 @@ export default defineConfig({
 							text: 'Konzepte',
 							items: [
 								{ text: 'Design und Farben', link: '/de/guide/theming' },
+								{ text: 'UI-Anpassung', link: '/de/guide/customization' },
 								{ text: 'Viewport-Anpassung', link: '/de/guide/viewport-fit' },
 								{ text: 'Folienlinks', link: '/de/guide/slide-links' },
 								{
@@ -232,6 +279,22 @@ export default defineConfig({
 								{ text: 'Konto und Anmeldung', link: '/de/guide/account' },
 								{ text: 'Visuelle Effekttreue', link: '/de/guide/visual-effects' },
 								{ text: 'Laufzeitumgebungen', link: '/de/guide/runtime-environments' },
+								{
+									text: 'Menüband-Parität (Start bis Entwurf) (auf Englisch)',
+									link: '/guide/ribbon-parity',
+								},
+								{
+									text: 'Menüband-Parität (weitere Registerkarten) (auf Englisch)',
+									link: '/guide/ribbon-parity-other-tabs',
+								},
+								{
+									text: 'Protokoll der gemeinsamen UI-Migration (auf Englisch)',
+									link: '/guide/ui-migration',
+								},
+								{
+									text: 'OpenXML-Konformität (auf Englisch)',
+									link: '/architecture/openxml-conformance',
+								},
 							],
 						},
 					],

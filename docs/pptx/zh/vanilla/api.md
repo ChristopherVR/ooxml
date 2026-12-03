@@ -270,6 +270,16 @@ type PptxSaveAcknowledgement =
 保存失败时不要调用确认，文档会保持未保存。撤销到已保存内容同样算一次修改，因此在下次保存前文档仍为未保存。
 与 Svelte 和原生版的 `getContent()` 不同，`getSaveSnapshot()` 不会清除未保存标记。
 
+```ts
+const { revision, content } = await viewer.getSaveSnapshot();
+try {
+	await host.persist(content);
+	viewer.acknowledgeSave(revision);
+} catch {
+	// 未确认：文档保持未保存
+}
+```
+
 任何修改后都会触发 `onChange`，包括移动、缩放、旋转、文本编辑、删除、撤销和重做；未保存编辑标记变化时触发 `onDirtyChange`；选中元素 ID 变化时触发 `onSelectionChange`。
 
 选中元素且启用编辑时，可使用以下快捷键：`Ctrl` / `Cmd+Z` 撤销，`Ctrl` / `Cmd+Shift+Z`（或 `Ctrl+Y`）重做，`Delete` / `Backspace` 删除，`Ctrl` / `Cmd+D` 复制，方向键微移 1 像素（`Shift` 加方向键移动 10 像素），`Escape` 取消选择。

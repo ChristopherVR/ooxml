@@ -144,25 +144,50 @@ const ai: PptxAiConfig = { connection: { kind: 'transport', transport: myTranspo
 
 ## Revisar los cambios: el flujo de proponer y aceptar {#reviewing-changes-the-propose-accept-flow}
 
-Con `writePolicy: "stage"`, cada cambio queda pendiente de revisión. **Aplicar** incorpora el cambio, **Descartar** lo elimina y **Aplicar todos** incorpora varias propuestas. Cada cambio de diapositiva o tema registra un paso de deshacer, incluso al aplicar varios. Los demás cambios de presentación, como las propiedades, secciones y tamaño, se comportan como una edición manual en cada visor. Las herramientas de lectura y navegación se ejecutan inmediatamente.
+Con `writePolicy: 'stage'` (predeterminado), cada cambio que hace el asistente queda **pendiente**, sin aplicarse. El panel muestra una tarjeta de propuesta con un breve resumen del cambio y los botones Aplicar y Descartar, además de Aplicar todos cuando puede aplicarse más de un cambio. Aplicar un cambio de diapositiva registra un paso de deshacer, de modo que un solo Ctrl+Z lo revierte, y Aplicar todos registra un paso por cada cambio. Un cambio de tema vuelve a colorear las diapositivas de inmediato, se guarda con el archivo y constituye un paso de deshacer en todos los visualizadores. Los demás cambios a nivel de presentación (propiedades del documento, secciones, tamaño de diapositiva) se comportan como la misma edición hecha a mano en ese visualizador, de modo que si Ctrl+Z revierte un cambio de propiedades del documento depende del visualizador. Las herramientas de lectura (leer diapositivas, buscar texto) y de navegación se ejecutan de inmediato y nunca quedan pendientes.
 
-Las propuestas siguen disponibles al editar, incluso en el patrón de diapositivas y al pegar diapositivas. Abrir, crear o restaurar una presentación, o entrar en una sala que reemplace las diapositivas, descarta las propuestas y lo indica en el panel. Una propuesta registra el cambio y permite combinarlo con ediciones en otro contenido. Si cambia el mismo contenido, el usuario puede descartar la propuesta en conflicto o volver a intentarlo.
+Las propuestas pertenecen a la presentación en la que se hicieron. Editar la presentación las conserva, incluidos los comandos de la vista Patrón de diapositivas y el pegado de diapositivas, y siguen aplicándose después. Cargar una presentación las descarta: abrir un archivo (también el mismo archivo de nuevo), crear una presentación nueva, restaurar una versión recuperada o unirse a una sesión de colaboración cuya sala reemplaza las diapositivas. El panel indica entonces que los cambios sugeridos se descartaron.
+Nada de lo que el asistente escribió o dejó pendiente en una presentación llega a la siguiente.
 
-`stage` permite aplicar individualmente o en grupo, `approve` exige aplicar de uno en uno y `auto` aplica directamente. `delete_slides` e `import_from_json` exigen aprobación individual con cualquier política. Los argumentos se validan contra el esquema antes de ejecutar una herramienta.
+`writePolicy` se aplica a toda herramienta que cambia la presentación, incluidas las de tema y las de nivel de presentación:
 
-Si implementa `PptxAiBridge`, use `checkPptxAiBridgeReadsItsWrites(bridge)` de `ooxml-ui/pptx/ai/host` en una presentación de prueba para verificar que se pueden leer los cambios de inmediato. `getDeckLoad()` devuelve un valor nuevo en cada carga y lo mantiene durante la edición. `applyTheme` recibe solo las partes modificadas.
+| Valor                      | Comportamiento                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------ |
+| `'stage'` (predeterminado) | Las escrituras esperan revisión. El usuario aplica cada una, o todas a la vez. |
+| `'approve'`                | Las escrituras esperan revisión, y cada una debe aplicarse por separado.       |
+| `'auto'`                   | Las escrituras se aplican de inmediato (siguen siendo deshacibles).            |
+
+`delete_slides` e `import_from_json` siempre esperan a que el usuario aplique ese único cambio, con cualquier política. Aplicar todos los deja pendientes.
+
+Una propuesta registra qué cambia, no una copia de la presentación. Al aplicarla, el cambio se repite sobre la presentación tal como está en ese momento, así que sobreviven varias propuestas y cualquier edición que el usuario haya hecho entretanto. Si el mismo contenido ha cambiado desde que se hizo la propuesta, no se aplica: la tarjeta informa del conflicto y el usuario puede descartarla o intentarlo de nuevo.
+
+Los puentes de los visualizadores permiten que cada cambio aplicado lea lo que escribió el anterior, incluso antes de que el framework vuelva a renderizar. Si implementa usted mismo `PptxAiBridge`, `checkPptxAiBridgeReadsItsWrites(bridge)` de `ooxml-ui/pptx/ai/host` informa de cualquier lectura que no vea una escritura. Ejecútelo sobre una presentación desechable, porque modifica la presentación. Una propuesta pasa a `applyTheme` solo las partes del tema que cambió. El `getDeckLoad()` de un puente indica la carga de la presentación: devuelva un valor nuevo cada vez que su host cargue una presentación, y el mismo valor durante todas las ediciones, incluso una que reemplace el manejador.
+
+Los argumentos de las herramientas del asistente se comprueban contra el esquema de cada herramienta antes de ejecutarla. Una llamada que no coincida se devuelve al modelo como error y no cambia nada.
 
 ## Límites de ejecución {#run-limits}
 
-Cada mensaje inicia una ejecución. El panel avisa cuando alcanza un límite, la respuesta se trunca, el contenido se filtra o falta la señal de finalización. Los valores predeterminados son `limits: { maxSteps: 16, maxToolCalls: 48, maxRunMs: 600_000, maxRepeatedToolCalls: 4 }`. `session.getLastFinish()` (también en el controlador de chat Vanilla) devuelve `reason` y, si procede, la clase de límite en `limit`.
+Un mensaje del usuario inicia una ejecución, que dura hasta que el modelo deja de llamar a herramientas. Una ejecución termina antes, con un mensaje en el panel, cuando alcanza un límite:
 
-`reason`: `stop`, `tool-calls`, `length`, `filtered`, `cancelled`, `error`, `limit`, `unknown`. `limit`: `steps`, `tool-calls`, `time`, `repeats`.
+```ts
+const ai: PptxAiConfig = {
+	connection: { kind: 'endpoint', api: '/api/ai/chat' },
+	limits: {
+		maxSteps: 16, // peticiones al modelo
+		maxToolCalls: 48,
+		maxRunMs: 600_000,
+		maxRepeatedToolCalls: 4, // la misma herramienta con la misma entrada
+	},
+};
+```
+
+Los valores anteriores son los predeterminados. El panel también lo indica cuando una respuesta se corta por el límite de longitud, la detiene un filtro de contenido o termina sin señal de finalización. `session.getLastFinish()` (y `getLastFinish()` en el controlador de chat de Vanilla) devuelve cómo terminó la última petición: `reason` es uno de `stop`, `tool-calls`, `length`, `filtered`, `cancelled`, `error`, `limit` o `unknown`, y `limit` indica `steps`, `tool-calls`, `time` o `repeats` cuando un límite terminó la ejecución.
 
 ## Qué puede hacer el asistente (herramientas) {#what-the-assistant-can-do-tools}
 
 Al asistente se le dan un conjunto fijo de herramientas de la presentación. Puede limitarlas con `tools.enabled` (lista de permitidas) o `tools.disabled` (lista de bloqueadas), o añadir las suyas con `tools.extra`.
 
-Hay **55** de ellas, tipadas como `PptxAiToolName`. La mayoría son las mismas funciones que expone el [servidor MCP](/packages/mcp), de modo que un nombre de herramienta significa lo mismo para un asistente integrado en la aplicación que para un agente externo; unas pocas son exclusivas del visualizador porque necesitan la interfaz en vivo (selección, navegación, la vista resuelta de la presentación).
+Hay **56** de ellas, tipadas como `PptxAiToolName`. La mayoría son las mismas funciones que expone el [servidor MCP](/packages/mcp), de modo que un nombre de herramienta significa lo mismo para un asistente integrado en la aplicación que para un agente externo; unas pocas son exclusivas del visualizador porque necesitan la interfaz en vivo (selección, navegación, la vista resuelta de la presentación).
 
 - **Lecturas exclusivas del visualizador** (6): `get_deck_overview`, `get_slide`, `get_element`, `get_speaker_notes`, `find_text`, `get_theme`
 - **Navegación y utilidades exclusivas del visualizador** (3): `go_to_slide`, `select_elements`, `merge_tables`

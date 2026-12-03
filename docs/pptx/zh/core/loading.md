@@ -151,7 +151,11 @@ const decoded = font?.load ? await font.load() : font; // 无法解码时为 nul
 console.log(decoded?.dataUrl.slice(0, 32), font?.isLoaded);
 ```
 
-`load()` 缓存结果，并发调用共享同一个 Promise；解码仍在调用线程执行。`load` 和 `isLoaded` 不可枚举，展开、`structuredClone` 和 `JSON.stringify` 仍看到原有字段（读取字段会触发解码）。字体描述符拥有自己的字节，在处理器释放或加载其他文件后仍可使用。未解码的字体保存时使用原始部件字节，编辑过的 `rawFontData` 仍会重新嵌入。损坏的 EOT 变体会保留在列表中，`dataUrl` 为空且没有 `rawFontData`；传入 `eagerDecodeEmbeddedFonts: true` 可提前解码并丢弃失败的变体。
+- `load()` 只解码一次并缓存结果，并发调用共享同一个 Promise；解码仍在调用线程执行。
+- `load` 和 `isLoaded` 不可枚举，因此展开、`structuredClone` 和 `JSON.stringify` 看到的字段与之前相同（读取字段会触发解码）。
+- 字体描述符拥有自己的字节，在处理器释放或加载其他文件后仍可使用。
+- 保存时会写出从未从原始部件字节解码回来的变体，写出的字节与急切加载时相同。编辑过的 `rawFontData` 仍会像以前一样重新嵌入。
+- 只有在解压时才会失败的变体（损坏的 EOT 负载）会保留在列表中，`dataUrl` 为空且没有 `rawFontData`。传入 `eagerDecodeEmbeddedFonts: true` 可提前解码并丢弃此类变体，与早期版本一致。
 
 ## 访问幻灯片、主题和元数据 {#accessing-slides-theme-and-metadata}
 

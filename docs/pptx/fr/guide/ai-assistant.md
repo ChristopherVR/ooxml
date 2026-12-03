@@ -144,25 +144,50 @@ const ai: PptxAiConfig = { connection: { kind: 'transport', transport: myTranspo
 
 ## Examiner les modifications : le flux proposer / accepter {#reviewing-changes-the-propose-accept-flow}
 
-Avec `writePolicy: "stage"`, chaque modification attend une validation. **Appliquer** valide la proposition, **Écarter** la supprime et **Tout appliquer** en valide plusieurs. Chaque modification de diapositive ou de thème crée une étape d’annulation, même lors d’une application groupée. Les autres modifications de présentation, notamment les propriétés, sections et dimensions, suivent le comportement de l’édition manuelle dans chaque visionneuse. Les outils de lecture et de navigation s’exécutent immédiatement.
+Avec `writePolicy: 'stage'` (par défaut), chaque modification de l'assistant est **mise en attente**, et non appliquée. Le panneau affiche une carte de proposition avec un bref résumé de la modification et les boutons Appliquer et Écarter, ainsi que Tout appliquer lorsque plusieurs modifications peuvent être appliquées. Appliquer une modification de diapositive crée une étape d'annulation : un seul Ctrl+Z la rétablit, et Tout appliquer crée une étape par modification. Une modification de thème recolore aussitôt les diapositives, est enregistrée avec le fichier et constitue une étape d'annulation dans chaque visionneuse. Les autres modifications au niveau de la présentation (propriétés du document, sections, dimensions de diapositive) se comportent comme la même modification faite à la main dans cette visionneuse : que Ctrl+Z annule une modification des propriétés du document dépend donc de la visionneuse. Les outils de lecture (lire des diapositives, rechercher du texte) et de navigation s'exécutent immédiatement et ne sont jamais mis en attente.
 
-Les propositions restent disponibles pendant l’édition, y compris dans le masque et lors du collage de diapositives. Ouvrir, créer ou restaurer une présentation, ou rejoindre une salle qui remplace les diapositives, les écarte et affiche un message. Une proposition enregistre une modification et se combine avec les changements apportés à d’autres éléments. En cas de conflit sur le même contenu, l’utilisateur peut écarter la proposition ou réessayer.
+Les propositions appartiennent à la présentation pour laquelle elles ont été faites. Modifier la présentation les conserve, y compris les commandes du mode Masque des diapositives et le collage de diapositives, et elles s'appliquent toujours ensuite. Charger une présentation les écarte : ouvrir un fichier (y compris le même fichier à nouveau), créer une présentation, restaurer une version récupérée, ou rejoindre une session de collaboration dont la salle remplace les diapositives. Le panneau indique alors que les modifications suggérées ont été écartées.
+Ce que l'assistant a écrit ou mis en attente sur une présentation n'atteint jamais la suivante.
 
-`stage` permet de valider une ou plusieurs propositions, `approve` impose de les valider une par une et `auto` les applique directement. `delete_slides` et `import_from_json` exigent toujours une validation individuelle. Les arguments d’un outil sont validés selon son schéma avant l’exécution.
+`writePolicy` s'applique à tout outil qui modifie la présentation, y compris les outils de thème et ceux du niveau de la présentation :
 
-Pour une implémentation de `PptxAiBridge`, utilisez `checkPptxAiBridgeReadsItsWrites(bridge)` de `ooxml-ui/pptx/ai/host` sur une présentation de test pour vérifier que les modifications sont immédiatement lisibles. `getDeckLoad()` renvoie une valeur différente à chaque chargement et constante pendant l’édition. `applyTheme` reçoit les seules parties modifiées du thème.
+| Valeur                 | Comportement                                                                                 |
+| ---------------------- | -------------------------------------------------------------------------------------------- |
+| `'stage'` (par défaut) | Les écritures attendent une validation. L'utilisateur applique chacune, ou toutes à la fois. |
+| `'approve'`            | Les écritures attendent une validation, et chacune doit être appliquée séparément.           |
+| `'auto'`               | Les écritures s'appliquent immédiatement (restent annulables).                               |
+
+`delete_slides` et `import_from_json` attendent toujours que l'utilisateur applique cette seule modification, quelle que soit la politique. Tout appliquer les laisse en attente.
+
+Une proposition enregistre ce qu'elle modifie, et non une copie de la présentation. Son application rejoue la modification sur la présentation telle qu'elle est à ce moment-là : plusieurs propositions et toute modification faite entre-temps par l'utilisateur sont donc conservées. Si le même contenu a changé depuis la création de la proposition, elle n'est pas appliquée : la carte signale le conflit, et l'utilisateur peut l'écarter ou réessayer.
+
+Les passerelles des visionneuses permettent à chaque modification appliquée de lire ce que la précédente a écrit, même avant que le framework ne refasse le rendu. Si vous implémentez vous-même `PptxAiBridge`, `checkPptxAiBridgeReadsItsWrites(bridge)` de `ooxml-ui/pptx/ai/host` signale toute lecture qui ne voit pas une écriture. Exécutez-le sur une présentation jetable, car il modifie la présentation. Une proposition ne transmet à `applyTheme` que les parties du thème qu'elle a modifiées. Le `getDeckLoad()` d'une passerelle désigne le chargement de la présentation : renvoyez une nouvelle valeur chaque fois que votre hôte charge une présentation, et la même valeur pendant toutes les modifications, y compris une modification qui remplace le gestionnaire.
+
+Les arguments des outils de l'assistant sont vérifiés par rapport au schéma de chaque outil avant son exécution. Un appel non conforme est renvoyé au modèle sous forme d'erreur et ne modifie rien.
 
 ## Limites d’exécution {#run-limits}
 
-Chaque message lance une exécution. Le panneau signale une limite atteinte, une réponse tronquée ou filtrée, ou une fin sans signal. Les valeurs par défaut sont `limits: { maxSteps: 16, maxToolCalls: 48, maxRunMs: 600_000, maxRepeatedToolCalls: 4 }`. `session.getLastFinish()` (également sur le contrôleur de chat Vanilla) indique la raison dans `reason` et le type de limite éventuelle dans `limit`.
+Un message lance une exécution, qui dure jusqu'à ce que le modèle cesse d'appeler des outils. Une exécution se termine plus tôt, avec un message dans le panneau, lorsqu'elle atteint une limite :
 
-`reason`: `stop`, `tool-calls`, `length`, `filtered`, `cancelled`, `error`, `limit`, `unknown`. `limit`: `steps`, `tool-calls`, `time`, `repeats`.
+```ts
+const ai: PptxAiConfig = {
+	connection: { kind: 'endpoint', api: '/api/ai/chat' },
+	limits: {
+		maxSteps: 16, // requêtes du modèle
+		maxToolCalls: 48,
+		maxRunMs: 600_000,
+		maxRepeatedToolCalls: 4, // le même outil avec la même entrée
+	},
+};
+```
+
+Les valeurs ci-dessus sont les valeurs par défaut. Le panneau le signale aussi lorsqu'une réponse a été coupée par la limite de longueur, arrêtée par un filtre de contenu ou terminée sans signal de fin. `session.getLastFinish()` (et `getLastFinish()` sur le contrôleur de chat Vanilla) indique comment la dernière requête s'est terminée : `reason` vaut `stop`, `tool-calls`, `length`, `filtered`, `cancelled`, `error`, `limit` ou `unknown`, et `limit` nomme `steps`, `tool-calls`, `time` ou `repeats` lorsqu'une limite a mis fin à l'exécution.
 
 ## Ce que l'assistant peut faire (outils) {#what-the-assistant-can-do-tools}
 
 L'assistant reçoit un ensemble fixe d'outils de présentation. Vous pouvez le restreindre avec `tools.enabled` (liste d'autorisation) / `tools.disabled` (liste de refus), ou ajouter les vôtres avec `tools.extra`.
 
-Il existe **55** outils, typés `PptxAiToolName`. La plupart sont les mêmes fonctions que celles exposées par le [serveur MCP](/packages/mcp) : un nom d'outil a donc le même sens pour un assistant intégré à l'application et pour un agent externe. Quelques-uns sont propres à la visionneuse, car ils ont besoin de l'interface en direct (sélection, navigation, vue d'ensemble résolue de la présentation).
+Il existe **56** outils, typés `PptxAiToolName`. La plupart sont les mêmes fonctions que celles exposées par le [serveur MCP](/packages/mcp) : un nom d'outil a donc le même sens pour un assistant intégré à l'application et pour un agent externe. Quelques-uns sont propres à la visionneuse, car ils ont besoin de l'interface en direct (sélection, navigation, vue d'ensemble résolue de la présentation).
 
 - **Lectures propres à la visionneuse** (6) : `get_deck_overview`, `get_slide`, `get_element`,
   `get_speaker_notes`, `find_text`, `get_theme`

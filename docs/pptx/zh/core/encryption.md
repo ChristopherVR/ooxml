@@ -130,7 +130,7 @@ const ok = await verifyPassword(encryptedBuffer, 'secret'); // => boolean, no fu
 
 ## 相关安全功能 {#related-security-features}
 
-引擎将修改密码的写保护验证器解析为 `data.modifyVerifier`。通过[保存选项](/zh/core/saving)传回它可保留写保护，传 `null` 可移除写保护。加载时还会验证 XML 数字签名，结果位于 `data.signatures`。保存编辑后的文件时会移除签名。有关可编辑内容，请参阅[限制](/zh/guide/limitations)。
+引擎将修改密码的写保护验证器解析为 `data.modifyVerifier`。通过[保存选项](/zh/core/saving)传回它可保留写保护，传 `null` 可移除写保护。加载时还会验证 XML 数字签名，结果位于 `data.signatures`（见下文[数字签名](#digital-signatures)）。保存编辑后的文件时会移除签名，因为编辑后签名将无法通过验证。仅限 Node 的签名和 PKI 验证辅助函数位于 `pptx-viewer-core/signature-node` 子路径下。有关可编辑内容，请参阅[限制](/zh/guide/limitations)。
 
 ## 数字签名 {#digital-signatures}
 

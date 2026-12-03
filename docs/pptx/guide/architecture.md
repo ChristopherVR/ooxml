@@ -50,8 +50,6 @@ Shared rendering lives in `src/ui/src/pptx/` at the repository root and is publi
 
 Sibling directories cover `export/`, `i18n/`, `loader/`, `theme/`, and the opt-in `smartart-3d/` renderer.
 
-Sibling directories cover `export/`, `i18n/`, `loader/`, `theme/`, and the opt-in `smartart-3d/` renderer.
-
 ### Headless controllers
 
 Stateful editor logic is written once as a headless controller in `render/controller/`: a plain object with `getSnapshot()`, `subscribe(listener)` and typed actions. Undo and redo history (one default depth of 100 steps), recovery autosave (one engine that also snapshots uncommitted inline text), the recovery offer, the collaboration room lifecycle and the AI panel are controllers, and so are the canvas gestures (`createGestureController`). The keymap (`dispatchEditorKey`), the AI bridge (`createPptxAiBridge`), group press targets and slide show steps are pure functions beside them. Each binding maps its own reactive state onto one generic store adapter (`useController` in React and Vue, `controllerState` in Svelte, `controllerSignal` in Angular, `subscribe` in vanilla), so a fix to a controller reaches all five bindings.

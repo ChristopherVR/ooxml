@@ -22,7 +22,7 @@ Die Beispiel-App in
 [`demos/pptx/demo-host-review`](https://github.com/ChristopherVR/ooxml/tree/main/demos/pptx/demo-host-review)
 setzt jeden der folgenden Schritte mit der Vanilla-Bindung um. Jede Bindung akzeptiert dieselben Optionen `collaboration` und `ai`, daher sind die Schritte in React, Vue, Angular und Svelte gleich.
 
-## 1. Berechtigungen einer Rolle zuordnen {#_1-map-your-permissions-to-a-role}
+## 1. Berechtigungen einer Rolle zuordnen {#1-map-your-permissions-to-a-role}
 
 Behalten Sie Ihr eigenes Berechtigungsmodell. Leiten Sie beim Einhängen des Editors daraus die `role` des Viewers ab:
 
@@ -35,7 +35,7 @@ Behalten Sie Ihr eigenes Berechtigungsmodell. Leiten Sie beim Einhängen des Edi
 
 `role: 'viewer'` wird **nur im Browser** durchgesetzt. Setzen Sie es zusätzlich auf dem Server durch (Schritt 3).
 
-## 2. Die Sitzung selbst verwalten {#_2-own-the-session}
+## 2. Die Sitzung selbst verwalten {#2-own-the-session}
 
 Erzeugen Sie das Yjs-Dokument, die Awareness und den Provider selbst und übergeben Sie sie als `collaboration.externalSession` (den vollständigen Vertrag finden Sie unter [Vom Host verwaltete Zusammenarbeit](/de/guide/host-owned-collaboration)). Der Viewer verbindet, verbindet erneut oder zerstört sie nie.
 
@@ -69,7 +69,7 @@ const viewer = createPptxViewer(container, {
 
 **Wer den Raum befüllt.** Einen leeren Raum füllt der erste Teilnehmer mit `sessionIntent: 'create'`; alle anderen übergeben `'join'` und übernehmen, was dort bereits liegt. Lassen Sie Ihren Server entscheiden, nicht die Clients: Das Beispiel gewährt `'create'` jeweils nur einem Schreibenden mit einer kurzen Lease, und nur solange der Raum noch leer ist. So veröffentlichen zwei Personen, die das Element im selben Moment öffnen, nie beide ihre Startpräsentation.
 
-## 3. Sockets auf dem Server zulassen und überwachen {#_3-admit-and-police-sockets-on-the-server}
+## 3. Sockets auf dem Server zulassen und überwachen {#3-admit-and-police-sockets-on-the-server}
 
 Eine WebSocket-Verbindung kann das Sitzungscookie Ihrer Website nicht zu einem Relay auf einer anderen Origin übertragen, und ein langlebiges Token in einer URL landet in Protokollen. Stellen Sie stattdessen ein **kurzlebiges, signiertes Ticket** aus einem gewöhnlichen, authentifizierten API-Aufruf aus, und lassen Sie das Relay nur dem vertrauen, was das Ticket aussagt:
 
@@ -80,7 +80,7 @@ Eine WebSocket-Verbindung kann das Sitzungscookie Ihrer Website nicht zu einem R
 
 Sie müssen dieses Relay nicht selbst schreiben. `openteams-server` (der Referenzserver des OpenTeams-Viewers, ein mit y-websocket kompatibler Yjs-Server) nimmt einen Hook `authorizeSync` entgegen, der pro Socket `'write'`, `'read'` oder eine Ablehnung zurückgibt, bindet Awareness-IDs bereits fest und stellt `closeSync`, `syncPrincipals`, `isSyncRoomEmpty` und `handleUpgrade` für die folgenden Schritte bereit. Die Datei `server/relay.ts` des Beispiels umfasst rund sechzig Zeilen um ihn herum.
 
-## 4. Zugriffe ändern, während Personen arbeiten {#_4-change-access-while-people-are-working}
+## 4. Zugriffe ändern, während Personen arbeiten {#4-change-access-while-people-are-working}
 
 Wenn ein Besitzer den Zugriff einer Person ändert, schließen Sie deren offene Sockets mit einem Anwendungs-Schließcode (das Beispiel verwendet `4403`). Der Client reagiert dann so:
 
@@ -90,13 +90,13 @@ Wenn ein Besitzer den Zugriff einer Person ändert, schließen Sie deren offene 
 
 Beginnen Sie nach einer Herabstufung mit einem **neuen** Y.Doc. Änderungen, die der Benutzer kurz vor der Umstellung gemacht hat, hat das Relay verworfen, und ein weiterverwendetes altes Dokument würde sie lokal weiter anzeigen.
 
-## 5. Versionen mit einem einzigen Schreibenden speichern {#_5-save-versions-with-one-writer}
+## 5. Versionen mit einem einzigen Schreibenden speichern {#5-save-versions-with-one-writer}
 
 Hängen Sie genau einen Teilnehmer ein, normalerweise den Besitzer des Elements, mit `role: 'owner'` und `onWriteBack(bytes)`. Der Viewer verzögert Änderungen (`writeBackDebounceMs`, standardmäßig 5 Sekunden) und übergibt Ihnen einen PPTX-Snapshot der gemeinsamen Präsentation, den Sie als Version speichern. Andere Teilnehmer schreiben nie zurück, daher gibt es kein Wettrennen, bei dem die letzte Speicherung gewinnt.
 
 `onWriteBack` ist keine Bestätigung einer dauerhaften Speicherung. Wiederholungen, Fehler und die Wahl eines Schreibenden, wenn der Besitzer offline ist, bleiben Ihre Entscheidungen. Wenn der Raum einen Neustart des Relays überleben muss, speichern Sie die Yjs-Updates zusätzlich auf dem Server (etwa mit einem eigenen Speicher oder einem Provider-Backend wie y-leveldb).
 
-## 6. KI-gestützte Änderungen hinzufügen {#_6-add-ai-assisted-changes}
+## 6. KI-gestützte Änderungen hinzufügen {#6-add-ai-assisted-changes}
 
 Übergeben Sie die Option `ai` nur an Konten, die sie nutzen dürfen, und richten Sie sie auf **Ihre** Route, damit der Modellschlüssel den Browser nie erreicht:
 

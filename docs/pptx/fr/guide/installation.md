@@ -50,7 +50,7 @@ bun add pptx-react-viewer react react-dom
 :::
 
 ::: tip Autres dépendances peer
-La visionneuse attend aussi `framer-motion`, `lucide-react`, `react-icons`, `jspdf`, `jszip`, `fast-xml-parser` et `i18next`/`react-i18next` : installez ceux dont votre usage a besoin.
+La visionneuse attend aussi `framer-motion`, `lucide-react`, `react-icons`, `jspdf`, `jszip`, `fast-xml-parser` et `i18next`/`react-i18next` : installez ceux dont votre usage a besoin. Si vous traduisez via `PptxI18nProvider`, importez depuis `pptx-react-viewer/no-i18next` : il n’utilise ni n’embarque jamais `i18next` ni `react-i18next`, même si la plupart des gestionnaires de paquets les installent quand même, car ils sont déclarés comme peer dependencies ; voir [Sans react-i18next](/fr/guide/localization#sans-react-i18next).
 :::
 
 ### Visionneuse Vue 3

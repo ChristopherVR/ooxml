@@ -23,7 +23,7 @@ El ejemplo de aplicación en
 implementa cada paso que se describe a continuación con el enlace vanilla. Todos los enlaces aceptan las mismas
 opciones `collaboration` y `ai`, así que los pasos se leen igual en React, Vue, Angular y Svelte.
 
-## 1. Asigne sus permisos a un rol {#_1-map-your-permissions-to-a-role}
+## 1. Asigne sus permisos a un rol {#1-map-your-permissions-to-a-role}
 
 Mantenga su propio modelo de permisos. Derive de él el `role` del visualizador al montar el editor:
 
@@ -36,7 +36,7 @@ Mantenga su propio modelo de permisos. Derive de él el `role` del visualizador 
 
 `role: 'viewer'` se aplica **solo en el navegador**. Aplíquelo también en el servidor (paso 3).
 
-## 2. Controle la sesión {#_2-own-the-session}
+## 2. Controle la sesión {#2-own-the-session}
 
 Cree usted mismo el documento Yjs, la awareness y el proveedor, y páselos como `collaboration.externalSession` (consulte [Colaboración gestionada por el anfitrión](/es/guide/host-owned-collaboration) para ver el contrato completo). El visualizador nunca se conecta, no se reconecta ni los destruye.
 
@@ -70,7 +70,7 @@ const viewer = createPptxViewer(container, {
 
 **Quién inicializa la sala.** Una sala vacía la llena el primer participante con `sessionIntent: 'create'`; todos los demás pasan `'join'` y adoptan lo que haya en ella. Deje que su servidor decida, no los clientes: el ejemplo concede `'create'` a un solo escritor cada vez, con una concesión temporal breve y solo mientras la sala siga vacía, de modo que dos personas que abran el elemento en el mismo momento nunca publiquen cada una su presentación inicial.
 
-## 3. Admita y controle los sockets en el servidor {#_3-admit-and-police-sockets-on-the-server}
+## 3. Admita y controle los sockets en el servidor {#3-admit-and-police-sockets-on-the-server}
 
 Un WebSocket no puede llevar la cookie de sesión de su sitio a un relé en otro origen, y un token de larga duración en una URL acaba en los registros. Emita en su lugar un **ticket firmado de corta duración** desde una llamada de API autenticada normal, y haga que el relé confíe solo en lo que dice el ticket:
 
@@ -81,7 +81,7 @@ Un WebSocket no puede llevar la cookie de sesión de su sitio a un relé en otro
 
 No tiene que escribir este relé usted mismo. `openteams-server` (el servidor de referencia del visualizador OpenTeams, un servidor Yjs compatible con y-websocket) acepta un hook `authorizeSync` que devuelve `'write'`, `'read'` o un rechazo por socket, ya fija los identificadores de awareness a sus conexiones y expone `closeSync`, `syncPrincipals`, `isSyncRoomEmpty` y `handleUpgrade` para los pasos siguientes. El `server/relay.ts` del ejemplo son unas sesenta líneas alrededor de él.
 
-## 4. Cambie el acceso mientras la gente trabaja {#_4-change-access-while-people-are-working}
+## 4. Cambie el acceso mientras la gente trabaja {#4-change-access-while-people-are-working}
 
 Cuando un propietario cambia el acceso de alguien, cierre los sockets abiertos de esa persona con un código de cierre de aplicación (el ejemplo usa `4403`). El cliente reacciona:
 
@@ -91,13 +91,13 @@ Cuando un propietario cambia el acceso de alguien, cierre los sockets abiertos d
 
 Empiece con un Y.Doc **nuevo** tras una reducción de permisos. Las ediciones que el usuario hizo justo antes del cambio se descartaron en el relé, y reutilizar el documento antiguo seguiría mostrándolas en local.
 
-## 5. Guarde versiones con un solo escritor {#_5-save-versions-with-one-writer}
+## 5. Guarde versiones con un solo escritor {#5-save-versions-with-one-writer}
 
 Monte exactamente un participante, normalmente el propietario del elemento, con `role: 'owner'` y `onWriteBack(bytes)`. El visualizador agrupa los cambios (`writeBackDebounceMs`, 5 segundos por defecto) y le entrega una instantánea PPTX de la presentación compartida para guardarla como versión. Los demás participantes nunca escriben de vuelta, así que no hay una carrera de "gana el último guardado".
 
 `onWriteBack` no es una confirmación de almacenamiento duradero: los reintentos, los fallos y la elección de un escritor cuando el propietario está desconectado siguen siendo decisiones suyas. Si la sala debe sobrevivir a un reinicio del relé, persista también las actualizaciones de Yjs en el servidor (por ejemplo, con su propio almacén o con un backend de proveedor como y-leveldb).
 
-## 6. Añada cambios asistidos por IA {#_6-add-ai-assisted-changes}
+## 6. Añada cambios asistidos por IA {#6-add-ai-assisted-changes}
 
 Pase la opción `ai` solo a las cuentas que puedan usarla, y apúntela a **su** propia ruta, para que la clave del modelo nunca llegue al navegador:
 

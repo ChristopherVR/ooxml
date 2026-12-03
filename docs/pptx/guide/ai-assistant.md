@@ -251,7 +251,7 @@ The assistant is given a fixed set of deck tools. You can narrow them with
 `tools.enabled` (allowlist) / `tools.disabled` (denylist), or add your own with
 `tools.extra`.
 
-There are **55** of them, typed as `PptxAiToolName`. Most are the same functions the
+There are **56** of them, typed as `PptxAiToolName`. Most are the same functions the
 [MCP server](/packages/mcp) exposes, so a tool name means the same thing to an in-app
 assistant and to an external agent; a handful are viewer-only because they need the live
 UI (selection, navigation, the resolved deck overview).

@@ -126,6 +126,7 @@ export const sidebar: DefaultTheme.Sidebar = {
 				{ text: '快速上手', link: '/zh/vue/getting-started' },
 				{ text: '组件属性', link: '/zh/vue/props' },
 				{ text: '命令式句柄', link: '/zh/vue/handle' },
+				{ text: '构件块', link: '/zh/vue/building-blocks' },
 			],
 		},
 		{
@@ -149,6 +150,7 @@ export const sidebar: DefaultTheme.Sidebar = {
 				{ text: '快速上手', link: '/zh/angular/getting-started' },
 				{ text: '组件输入与输出', link: '/zh/angular/props' },
 				{ text: '公开 API', link: '/zh/angular/api' },
+				{ text: '构件块', link: '/zh/angular/building-blocks' },
 			],
 		},
 		{
@@ -172,6 +174,7 @@ export const sidebar: DefaultTheme.Sidebar = {
 				{ text: '快速上手', link: '/zh/vanilla/getting-started' },
 				{ text: '选项与回调', link: '/zh/vanilla/options' },
 				{ text: '实例 API', link: '/zh/vanilla/api' },
+				{ text: '构件块', link: '/zh/vanilla/building-blocks' },
 			],
 		},
 		{
@@ -192,6 +195,7 @@ export const sidebar: DefaultTheme.Sidebar = {
 				{ text: '快速上手', link: '/zh/svelte/getting-started' },
 				{ text: '组件属性', link: '/zh/svelte/props' },
 				{ text: '实例 API', link: '/zh/svelte/api' },
+				{ text: '构件块', link: '/zh/svelte/building-blocks' },
 			],
 		},
 		{

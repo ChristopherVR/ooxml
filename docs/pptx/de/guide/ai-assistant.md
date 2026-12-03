@@ -144,25 +144,50 @@ const ai: PptxAiConfig = { connection: { kind: 'transport', transport: myTranspo
 
 ## Änderungen prüfen: Vorschlag annehmen oder ablehnen {#reviewing-changes-the-propose-accept-flow}
 
-Bei `writePolicy: "stage"` wartet jede Änderung auf Prüfung. **Anwenden** übernimmt, **Verwerfen** verwirft, und **Alle anwenden** übernimmt mehrere Vorschläge. Jede Folien- oder Designänderung erzeugt einen eigenen Rückgängig-Schritt, auch beim Anwenden aller Vorschläge. Andere Änderungen an der Präsentation, etwa an Eigenschaften, Abschnitten oder Foliengröße, folgen dem Verhalten der jeweiligen Bindung. Lese- und Navigationswerkzeuge laufen sofort.
+Bei `writePolicy: 'stage'` (Standard) wird jede Änderung des Assistenten **vorgemerkt**, nicht angewendet. Das Panel zeigt eine Vorschlagskarte mit einer kurzen Zusammenfassung der Änderung und den Schaltflächen **Anwenden** und **Verwerfen**, dazu **Alle anwenden**, wenn mehr als eine Änderung angewendet werden kann. Das Anwenden einer Folienänderung erzeugt einen Rückgängig-Schritt, ein einziges Strg+Z nimmt sie also zurück; **Alle anwenden** erzeugt einen Schritt je Änderung. Eine Designänderung färbt die Folien sofort neu, wird mit der Datei gespeichert und ist in jedem Viewer ein Rückgängig-Schritt. Andere Änderungen auf Präsentationsebene (Dokumenteigenschaften, Abschnitte, Foliengröße) verhalten sich wie dieselbe Bearbeitung von Hand im jeweiligen Viewer; ob Strg+Z eine Änderung der Dokumenteigenschaften zurücknimmt, hängt also vom Viewer ab. Lese- und Navigationswerkzeuge (Folien lesen, Text suchen) laufen sofort und werden nie vorgemerkt.
 
-Vorschläge bleiben beim Bearbeiten, im Folienmaster und beim Einfügen von Folien erhalten. Öffnen, Erstellen, Wiederherstellen oder der Wechsel in einen Raum, der die Folien ersetzt, verwirft sie und meldet das im Panel. Vorschläge beschreiben Änderungen, damit sich Änderungen an anderen Inhalten kombinieren lassen. Bei Konflikten am selben Inhalt kann der Nutzer den Vorschlag verwerfen oder neu erstellen.
+Vorschläge gehören zu der Präsentation, für die sie erstellt wurden. Bearbeiten der Präsentation behält sie, ebenso die Befehle der Folienmaster-Ansicht und das Einfügen von Folien, und sie lassen sich danach weiterhin anwenden. Eine Präsentation zu laden verwirft sie: eine Datei öffnen (auch dieselbe erneut), eine neue Präsentation beginnen, eine wiederhergestellte Version öffnen oder einer Kollaborationssitzung beitreten, deren Raum die Folien ersetzt. Das Panel meldet dann, dass die Änderungsvorschläge verworfen wurden.
+Was der Assistent auf einer Präsentation geschrieben oder vorgemerkt hat, gelangt nicht in die nächste.
 
-`stage` erlaubt Einzel- und Sammelanwendung, `approve` nur die Einzelprüfung, `auto` wendet Änderungen direkt an. `delete_slides` und `import_from_json` müssen immer einzeln bestätigt werden. Vor dem Aufruf werden Werkzeugargumente anhand des Schemas geprüft.
+`writePolicy` gilt für jedes Werkzeug, das die Präsentation ändert, einschließlich der Werkzeuge für Design und Präsentationsebene:
 
-Bei eigenen `PptxAiBridge`-Implementierungen prüft `checkPptxAiBridgeReadsItsWrites(bridge)` aus `ooxml-ui/pptx/ai/host` an einer Testpräsentation, ob Änderungen sofort lesbar sind. `getDeckLoad()` liefert pro Ladevorgang einen neuen und während aller Bearbeitungen denselben Wert. `applyTheme` erhält nur geänderte Designteile.
+| Wert                 | Verhalten                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------- |
+| `'stage'` (Standard) | Schreibvorgänge warten auf Prüfung. Der Nutzer wendet jeden einzeln oder alle gemeinsam an. |
+| `'approve'`          | Schreibvorgänge warten auf Prüfung, und jeder muss einzeln angewendet werden.               |
+| `'auto'`             | Schreibvorgänge werden sofort angewendet (weiterhin rückgängig zu machen).                  |
+
+`delete_slides` und `import_from_json` warten unter jeder Richtlinie immer, bis der Nutzer genau diese eine Änderung anwendet. „Alle anwenden“ lässt sie ausstehen.
+
+Ein Vorschlag hält fest, was er ändert, nicht eine Kopie der Präsentation. Beim Anwenden wird die Änderung auf die Präsentation in ihrem aktuellen Stand wiedergegeben, sodass mehrere Vorschläge und alles, was der Nutzer dazwischen bearbeitet hat, erhalten bleiben. Wurde derselbe Inhalt seit dem Vorschlag geändert, wird er nicht angewendet: Die Karte meldet den Konflikt, und der Nutzer kann den Vorschlag verwerfen oder es erneut versuchen.
+
+Die Brücken der Viewer lassen jede angewendete Änderung lesen, was die vorherige geschrieben hat, noch bevor das Framework neu rendert. Wenn Sie `PptxAiBridge` selbst implementieren, meldet `checkPptxAiBridgeReadsItsWrites(bridge)` aus `ooxml-ui/pptx/ai/host` jedes Lesen, das einen Schreibvorgang verfehlt. Führen Sie es auf einer Wegwerfpräsentation aus, weil es die Präsentation verändert. Ein Vorschlag übergibt `applyTheme` nur die geänderten Designteile. Die `getDeckLoad()` der Brücke benennt den Präsentationsladevorgang: Geben Sie bei jedem Laden einer Präsentation durch Ihren Host einen neuen Wert zurück und bei jeder Bearbeitung denselben, auch bei einer, die den Handler ersetzt.
+
+Die Werkzeugargumente des Assistenten werden vor dem Ausführen gegen das Schema jedes Werkzeugs geprüft. Ein nicht passender Aufruf wird dem Modell als Fehler zurückgegeben und verändert nichts.
 
 ## Ausführungslimits {#run-limits}
 
-Eine Nachricht startet einen Lauf. Das Panel meldet erreichte Limits, gekürzte oder gefilterte Antworten und einen fehlenden Abschluss. Die Standardwerte sind `limits: { maxSteps: 16, maxToolCalls: 48, maxRunMs: 600_000, maxRepeatedToolCalls: 4 }`. `session.getLastFinish()` (in Vanilla auch am Chat-Controller) liefert den Grund in `reason` und gegebenenfalls die Art der Grenze in `limit`.
+Eine Nachricht startet einen Lauf, der so lange dauert, bis das Modell keine Werkzeuge mehr aufruft. Ein Lauf endet vorzeitig, mit einer Meldung im Panel, wenn er ein Limit erreicht:
 
-`reason`: `stop`, `tool-calls`, `length`, `filtered`, `cancelled`, `error`, `limit`, `unknown`. `limit`: `steps`, `tool-calls`, `time`, `repeats`.
+```ts
+const ai: PptxAiConfig = {
+	connection: { kind: 'endpoint', api: '/api/ai/chat' },
+	limits: {
+		maxSteps: 16, // Modellanfragen
+		maxToolCalls: 48,
+		maxRunMs: 600_000,
+		maxRepeatedToolCalls: 4, // dasselbe Werkzeug mit derselben Eingabe
+	},
+};
+```
+
+Die oben genannten Werte sind die Standardwerte. Das Panel meldet außerdem, wenn eine Antwort durch das Längenlimit abgeschnitten, durch einen Inhaltsfilter gestoppt wurde oder ohne Abschlusssignal endete. `session.getLastFinish()` (und `getLastFinish()` am Vanilla-Chat-Controller) liefert, wie die letzte Anfrage endete: `reason` ist einer von `stop`, `tool-calls`, `length`, `filtered`, `cancelled`, `error`, `limit` oder `unknown`. Bei `limit` nennt `limit` die Grenze, die den Lauf beendet hat: `steps`, `tool-calls`, `time` oder `repeats`.
 
 ## Was der Assistent kann (Werkzeuge) {#what-the-assistant-can-do-tools}
 
 Der Assistent erhält einen festen Satz an Präsentations-Werkzeugen. Sie können ihn mit `tools.enabled` (Positivliste) bzw. `tools.disabled` (Negativliste) einschränken oder mit `tools.extra` eigene Werkzeuge hinzufügen.
 
-Es gibt **55** davon, typisiert als `PptxAiToolName`. Die meisten sind dieselben Funktionen, die der [MCP-Server](/packages/mcp) bereitstellt. Ein Werkzeugname hat daher für einen eingebetteten Assistenten und für einen externen Agenten dieselbe Bedeutung. Einige wenige sind nur im Viewer verfügbar, weil sie die Live-Oberfläche benötigen (Auswahl, Navigation und die aufgelöste Präsentationsübersicht).
+Es gibt **56** davon, typisiert als `PptxAiToolName`. Die meisten sind dieselben Funktionen, die der [MCP-Server](/packages/mcp) bereitstellt. Ein Werkzeugname hat daher für einen eingebetteten Assistenten und für einen externen Agenten dieselbe Bedeutung. Einige wenige sind nur im Viewer verfügbar, weil sie die Live-Oberfläche benötigen (Auswahl, Navigation und die aufgelöste Präsentationsübersicht).
 
 - **Nur im Viewer verfügbare Lesezugriffe** (6): `get_deck_overview`, `get_slide`, `get_element`,
   `get_speaker_notes`, `find_text`, `get_theme`
