@@ -39,6 +39,40 @@ const anchoredIn = (id: string, float: Partial<LayoutFloat>, lines = 1): LayoutP
 });
 
 describe('pictures in pagination', () => {
+	it.each([
+		[true, 254, 182],
+		[false, 140, 120],
+	])('positions a non-wrapping sibling beside its paragraph text (legacy %s)', (legacy, x, y) => {
+		const data = input([
+			{
+				kind: 'paragraph',
+				id: 'anchor',
+				runs: [{ text: '' }],
+				floats: [
+					{ ...picture, wrap: 'none', offsetXPx: 40, offsetYPx: 20 },
+					{
+						...picture,
+						wrap: 'square',
+						widthPx: 600,
+						heightPx: 60,
+						effectExtentPx: { left: 0, top: 0, right: 0, bottom: 2 },
+					},
+					{
+						...picture,
+						wrap: 'square',
+						offsetYPx: 60,
+						wrapSidesPx: { left: 12, right: 14 },
+					},
+				],
+			},
+		]);
+		if (legacy) at(data.sections, 0).nonWrappingFloatsFollowText = true;
+		const floats = at(layoutDocument(data, measurer).pages, 0).floats ?? [];
+		expect(at(floats, 0)).toMatchObject({ xPx: x, yPx: y });
+		expect(at(floats, 1)).toMatchObject({ xPx: 100, yPx: 100 });
+		expect(at(floats, 2)).toMatchObject({ xPx: 100, yPx: 160 });
+	});
+
 	it('gives a wide inline object its own page beside a page-spanning header graphic', () => {
 		const body: LayoutParagraph = {
 			kind: 'paragraph',

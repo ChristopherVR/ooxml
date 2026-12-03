@@ -8,6 +8,11 @@ import {
 	placeInFrames,
 } from './floats';
 import { wrapsText } from './wrap';
+import {
+	placeNonWrappingSibling,
+	trackBesideWrappingSiblings,
+	type AnchoredFloat,
+} from './float-shared-anchor';
 import { drawingSizePage, sizeRelativeFloat } from './float-relative-size';
 import type { LayoutDocumentInput, LayoutFloat, LayoutParagraph } from './input';
 import {
@@ -146,10 +151,9 @@ export function positionFloats(
 		const boxes: LayoutFloatBox[] = [];
 		const originYPx = storyTopPx ?? page.marginTopPx;
 		for (const column of page.columns) {
+			const section = input.sections[column.sectionIndex ?? page.sectionIndex];
 			const keepWrappingFloatsAboveBottomMargin =
-				storyTopPx === undefined &&
-				input.sections[column.sectionIndex ?? page.sectionIndex]
-					?.keepWrappingFloatsAboveBottomMargin === true;
+				storyTopPx === undefined && section?.keepWrappingFloatsAboveBottomMargin === true;
 			for (const block of column.blocks) {
 				if (block.kind === 'table') {
 					tableFloats(page, pageNumber, originYPx, column, block, floatsById, placed, boxes);
@@ -162,6 +166,7 @@ export function positionFloats(
 					heightPx: block.heightPx,
 					spaceBeforePx: block.spaceBeforePx ?? 0,
 				};
+				const siblings: AnchoredFloat[] = [];
 				for (const [position, authored] of floats.entries()) {
 					const next = followingSegment.get(block);
 					if (
@@ -193,7 +198,16 @@ export function positionFloats(
 						float.heightPx <= page.heightPx - page.marginTopPx
 					)
 						placedAt.yPx = Math.min(placedAt.yPx, page.heightPx - float.heightPx);
-					boxes.push(floatBox(block.blockId, float, float.index ?? position, placedAt));
+					siblings.push({ float, frames, index: float.index ?? position, position: placedAt });
+				}
+				const firstLine = block.lines[0];
+				const track =
+					section?.nonWrappingFloatsFollowText && siblings.length > 1 && firstLine
+						? trackBesideWrappingSiblings(siblings, paragraph.topPx, firstLine.heightPx)
+						: undefined;
+				for (const sibling of siblings) {
+					const position = track ? placeNonWrappingSibling(sibling, track) : sibling.position;
+					boxes.push(floatBox(block.blockId, sibling.float, sibling.index, position));
 				}
 			}
 		}

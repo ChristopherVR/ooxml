@@ -32,13 +32,11 @@ import { appendSvg, createSvg, setSvgAttributes } from '../drawingml/svg-element
 import { appendShapeEffectFilter } from '../drawingml/shape-effect-filter';
 import { appendShapeReflection } from '../drawingml/shape-reflection';
 import { buildXml, parseXml, type XmlElement } from '../xml/index';
-import { PIXELS_PER_INCH, TWIPS_PER_INCH } from '../units/constants';
+import { wordShapeExtentPx } from './drawing-units';
 import { EMU_PER_PIXEL } from './units';
 import type { TextMeasurer } from './layout/measure';
 
 const round = (value: number) => Math.round(value * 100) / 100;
-const TWIPS_PER_PIXEL = TWIPS_PER_INCH / PIXELS_PER_INCH;
-const wordShapeExtentPx = (px: number) => Math.floor(px * TWIPS_PER_PIXEL + 1e-9) / TWIPS_PER_PIXEL;
 
 /** A colour as CSS, resolved through the document theme. */
 export function shapeColorCss(color: DrawingColor, theme?: ThemeCatalog): string | undefined {

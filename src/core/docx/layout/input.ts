@@ -475,6 +475,8 @@ export interface LayoutSection {
 	suppressTrackBottomHyphenation?: true | 'moveLine';
 	/** Mode 15 limits paragraph-relative wrapping floats to the body text area. */
 	keepWrappingFloatsAboveBottomMargin?: true;
+	/** Legacy Word moves a non-wrapping sibling with text displaced sideways by wrapping floats. */
+	nonWrappingFloatsFollowText?: true;
 	/** Space after (px) of the previous section's last paragraph, which collapses with this one's first. */
 	leadingSpacingAfterPx?: number;
 	/** Measured Word compatibility modes 12 and 14 attach notes to body columns. */

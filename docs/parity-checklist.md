@@ -822,6 +822,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       line break. `tdf170477` matches Word's extracted text on all five pages.
 - [x] **P2** Wrap text around an authored DrawingML contour using the polygon's extent on each
       line. The chevron in `tdf143760_ContourToWrapOff` matches Word's extracted text line by line.
+- [x] **P2** In legacy compatibility modes, place a non-wrapping object at the displaced text track
+      when its wrapping siblings move the anchor paragraph sideways. Native probes verify the
+      column, character, paragraph, line and fixed page frames in `tdf98987`.
 - [x] **P2** Use the source edge regions when `tblLook` leaves those flags unspecified, and start
       vertical banding after the first styled column. PDF shading uses Word's color precision
       and gray color space. `tdf138020_all_rows_tblHeader` still differs at borders and fill edges.
