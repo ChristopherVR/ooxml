@@ -5,6 +5,11 @@ export {
 	parseCoreProperties,
 	writeCoreProperties,
 } from './core';
+export {
+	MAX_PROPERTY_PART_BYTES,
+	isOversizedPropertyPart,
+	oversizedPropertyPartWarning,
+} from './limits';
 export { STRICT_APP_NAMESPACES, parseAppProperties, writeAppProperties } from './app';
 export {
 	allocateCustomPropertyIds,

@@ -16,6 +16,7 @@ import {
 	openZip,
 } from '../../opc/index';
 import { chartPointBudget } from '../../chart/point-limit';
+import { DeferredPartMap, defersEntry } from './deferred-parts';
 import { normalizeStrictMarkup } from '../../opc/strict-markup';
 import { parseXml } from '../../xml/index';
 import {
@@ -84,6 +85,22 @@ export class SourceIndex {
 
 	bytes(partName: string): Uint8Array | undefined {
 		return this.parts.get(this.actual(partName));
+	}
+
+	/** A part's uncompressed size, without inflating a part the loader deferred. */
+	byteLength(partName: string): number | undefined {
+		const name = this.actual(partName);
+		const deferred =
+			this.parts instanceof DeferredPartMap ? this.parts.deferredSize(name) : undefined;
+		return deferred ?? this.parts.get(name)?.byteLength;
+	}
+
+	/** Whether a part is still compressed in the source archive (see {@link DeferredPartMap}). */
+	deferred(partName: string): boolean {
+		return (
+			this.parts instanceof DeferredPartMap &&
+			this.parts.deferredSize(this.actual(partName)) !== undefined
+		);
 	}
 
 	private decode(partName: string): string | undefined {
@@ -195,7 +212,7 @@ export async function readZipPackage(
 	};
 	const archive = indexZipArchive(bytes, zipOpts);
 	if (archive) {
-		const parts = new Map<string, Uint8Array>();
+		const parts = new DeferredPartMap();
 		const entries = new Map<string, ZipArchiveEntry>();
 		let alreadyRead = 0;
 		for (let i = 0; i < archive.order.length; i++) {
@@ -210,15 +227,24 @@ export async function readZipPackage(
 			};
 			entries.set(name, ownedEntry);
 			if (entry.directory) continue;
-			let inflated: Uint8Array;
-			try {
-				inflated = inflateZipEntry(ownedEntry, { limits: zipOpts, alreadyRead });
-			} catch (error) {
-				if (error instanceof ZipLimitError || isWorkbookTooLargeError(error)) throw error;
-				throw zipOpts.createOpenError(error);
+			const inflate = (before: number) => {
+				try {
+					return inflateZipEntry(ownedEntry, { limits: zipOpts, alreadyRead: before });
+				} catch (error) {
+					if (error instanceof ZipLimitError || isWorkbookTooLargeError(error)) throw error;
+					throw zipOpts.createOpenError(error);
+				}
+			};
+			const partName = name.replace(/^\//, '');
+			if (defersEntry(partName, entry.uncompressedSize)) {
+				const before = alreadyRead;
+				parts.defer(partName, entry.uncompressedSize, () => inflate(before));
+				alreadyRead += entry.uncompressedSize;
+				continue;
 			}
+			const inflated = inflate(alreadyRead);
 			alreadyRead += inflated.byteLength;
-			parts.set(name.replace(/^\//, ''), inflated);
+			parts.set(partName, inflated);
 		}
 		return { parts, archive: { ...archive, entries } };
 	}

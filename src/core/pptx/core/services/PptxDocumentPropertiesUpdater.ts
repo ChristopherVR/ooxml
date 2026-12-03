@@ -11,6 +11,7 @@ import {
 	writeCustomProperties,
 	type AppProperties,
 } from '../../../opc/properties/index';
+import { oversizedAppPropertiesEntry } from '../../../opc/property-part-entry';
 import type {
 	PptxAppProperties,
 	PptxCoreProperties,
@@ -120,7 +121,9 @@ export class PptxDocumentPropertiesUpdater {
 		overrides: PptxAppProperties | undefined,
 	): Promise<void> {
 		const appFile = this.context.zip.file('docProps/app.xml');
-		if (!appFile) {
+		// A part over the shared bound was not read on load; unless the caller sets properties on
+		// it, it is kept byte for byte rather than inflated, parsed and refreshed.
+		if (!appFile || (!overrides && oversizedAppPropertiesEntry(this.context.zip))) {
 			return;
 		}
 		try {

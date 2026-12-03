@@ -1,4 +1,8 @@
-import { RELATIONSHIP_TYPES } from '../../opc/index';
+import {
+	RELATIONSHIP_TYPES,
+	isOversizedPropertyPart,
+	oversizedPropertyPartWarning,
+} from '../../opc/index';
 import { resolveWorkbookInk } from './ink';
 import { detectDigitalSignatures, verifySignedPackage } from '../../opc/signature/index';
 import { parseRange } from '../address';
@@ -127,9 +131,11 @@ export async function loadXlsx(
 	const corePart = source.targetOfType('', RELATIONSHIP_TYPES.coreProperties);
 	const appPart = source.targetOfType('', RELATIONSHIP_TYPES.extendedProperties);
 	const customPart = source.targetOfType('', RELATIONSHIP_TYPES.customProperties);
+	const appTooLarge = !!appPart && isOversizedPropertyPart(source.byteLength(appPart) ?? 0);
+	if (appTooLarge) warn(oversizedPropertyPartWarning(appPart));
 	const properties = readProperties(
 		corePart ? source.text(corePart) : undefined,
-		appPart ? source.text(appPart) : undefined,
+		appPart && !appTooLarge ? source.text(appPart) : undefined,
 		customPart ? source.text(customPart) : undefined,
 		warn,
 	);

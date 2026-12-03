@@ -12,7 +12,13 @@ import type { ZipLimits } from '../opc/zip-limits';
 import type { Block, DocumentModel, DocxLoadOptions, LoadedDocument } from './model';
 import { parseTwips } from './simple-types';
 import { parseEmbeddedFonts, parseFontTable } from './font-table';
-import { relationshipsPartFor, resolvePartPath } from '../opc/index';
+import {
+	PROPERTY_PART_NAMES,
+	oversizedAppPropertiesEntry,
+	oversizedPropertyPartWarning,
+	relationshipsPartFor,
+	resolvePartPath,
+} from '../opc/index';
 import { buildXml, children, first, getW, parseXml, type XmlDocument } from './xml';
 import { remember, saveDocx } from './save';
 import { sourceBookmarkEnds } from './bookmarks';
@@ -300,6 +306,8 @@ export async function readPackage(
 		if (properties) model.properties = properties;
 	}
 	const packageProperties = await readPackageProperties(zip);
+	if (oversizedAppPropertiesEntry(zip))
+		model.warnings.push(oversizedPropertyPartWarning(PROPERTY_PART_NAMES.app));
 	if (packageProperties) model.packageProperties = packageProperties;
 	const packageInformation = await readPackageInformation(zip);
 	if (packageInformation) model.packageInformation = packageInformation;

@@ -8,6 +8,7 @@ import {
 	parseCustomProperties,
 	type DocumentPropertySet,
 } from '../opc/properties/index';
+import { oversizedAppPropertiesEntry } from '../opc/property-part-entry';
 
 /** Reads one part, or nothing when it is missing or not well-formed: a load never fails on it. */
 async function read<T>(
@@ -28,7 +29,9 @@ async function read<T>(
 export async function readPackageProperties(zip: JSZip): Promise<DocumentPropertySet | undefined> {
 	const [core, app, custom] = await Promise.all([
 		read(zip, PROPERTY_PART_NAMES.core, parseCoreProperties),
-		read(zip, PROPERTY_PART_NAMES.app, parseAppProperties),
+		oversizedAppPropertiesEntry(zip)
+			? undefined
+			: read(zip, PROPERTY_PART_NAMES.app, parseAppProperties),
 		read(zip, PROPERTY_PART_NAMES.custom, parseCustomProperties),
 	]);
 	if (!core && !app && !custom) return undefined;

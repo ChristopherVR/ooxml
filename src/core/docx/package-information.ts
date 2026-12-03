@@ -3,6 +3,7 @@
 // data parts, the attached template, the reviewer list and the privacy settings.
 import type JSZip from 'jszip';
 import {
+	oversizedAppPropertiesEntry,
 	parseAppProperties,
 	parseCoreProperties,
 	parseCustomProperties,
@@ -85,7 +86,9 @@ export async function readPackageInformation(zip: JSZip): Promise<PackageInforma
 	const core = parseCoreProperties(await text(zip, 'docProps/core.xml'));
 	if (core.category) info.category = core.category;
 	if (core.contentStatus) info.contentStatus = core.contentStatus;
-	const app = parseAppProperties(await text(zip, 'docProps/app.xml'));
+	const app = oversizedAppPropertiesEntry(zip)
+		? {}
+		: parseAppProperties(await text(zip, 'docProps/app.xml'));
 	for (const key of ['company', 'manager', 'hyperlinkBase', 'template'] as const) {
 		const value = app[key];
 		if (value) info[key] = value;

@@ -1,9 +1,11 @@
-import { parseAppProperties, parseCoreProperties } from '../opc/properties/index';
+import {
+	isOversizedPropertyPart,
+	parseAppProperties,
+	parseCoreProperties,
+} from '../opc/properties/index';
 import { RELATIONSHIP_TYPES as REL_TYPES } from '../opc/relationship-types';
 import type { VisioPackage } from './package';
 import type { VisioFieldProperties } from './text-fields';
-
-const MAX_PROPERTY_BYTES = 1024 * 1024;
 
 /** Read the core and extended properties a text field can show. Missing or unreadable parts are
  * omitted: fields then keep their cached text. */
@@ -18,7 +20,7 @@ export async function readVisioFieldProperties(pkg: VisioPackage): Promise<Visio
 	const read = async (type: string): Promise<string | undefined> => {
 		const relationship = relationships.find((rel) => rel.type === type && rel.mode === 'Internal');
 		if (!relationship || !pkg.has(relationship.target)) return undefined;
-		if (pkg.getPartByteLength(relationship.target) > MAX_PROPERTY_BYTES) return undefined;
+		if (isOversizedPropertyPart(pkg.getPartByteLength(relationship.target))) return undefined;
 		try {
 			return new TextDecoder().decode(await pkg.readBytes(relationship.target));
 		} catch {
