@@ -17,6 +17,7 @@ import type { DrawingColor, DrawingFill, DrawingLine, DrawingSvgShadow } from '.
 import { evaluatePresetShape, lookupPresetShape } from '../geometry/preset-shape-evaluator';
 import { normalizeHexColor } from '../color/color-primitives';
 import { automaticTextColor } from '../color/contrast';
+import { appendGroupedChart } from './chart-paint';
 import { diagramColorTheme } from './diagram-theme';
 import {
 	DEFAULT_SHAPE_FILL,
@@ -32,7 +33,9 @@ import { appendSvg, createSvg, setSvgAttributes } from '../drawingml/svg-element
 import { appendShapeEffectFilter } from '../drawingml/shape-effect-filter';
 import { appendShapeReflection } from '../drawingml/shape-reflection';
 import { buildXml, parseXml, type XmlElement } from '../xml/index';
+import { wordShapeExtentPx } from './drawing-units';
 import { EMU_PER_PIXEL } from './units';
+import type { TextMeasurer } from './layout/measure';
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
@@ -62,10 +65,13 @@ export interface ShapeAppearance {
 	fill: string;
 	stroke: string;
 	strokeWidthPx: number;
+	strokeJoin: 'round' | 'bevel' | 'miter';
 	dash?: string;
-	lineJoin?: NonNullable<DrawingLine['join']>['kind'];
 	lineCap?: 'round' | 'square';
 }
+
+// Word's defaults depend on the preset, even when the shapes share the same theme line.
+const ROUND_OUTLINE_PRESETS = new Set(['rect', 'ellipse', 'rtTriangle']);
 
 /** Resolves `spPr` fill, falling back to `wps:style/a:fillRef` through the theme format scheme (#585). */
 function resolvedShapeFill(spec: ShapeSpec, theme?: ThemeCatalog): DrawingFill | undefined {
@@ -101,7 +107,7 @@ export function shapeAppearance(spec: ShapeSpec, theme?: ThemeCatalog): ShapeApp
 		fill: isLinePreset(spec.preset) ? 'none' : fillPaint(resolvedShapeFill(spec, theme), theme),
 		stroke: linePaint(line?.fill, theme),
 		strokeWidthPx,
-		...(line?.join ? { lineJoin: line.join.kind } : {}),
+		strokeJoin: spec.vmlPaths ? 'round' : line?.join?.kind ?? (ROUND_OUTLINE_PRESETS.has(spec.preset) ? 'round' : 'miter'),
 		...(lineCap ? { lineCap } : {}),
 		...(dashUnits
 			? {
@@ -174,6 +180,11 @@ const EFFECT_PAD = 200;
 
 /** The preset's geometry at its true size, or at a pixel minimum when a zero extent breaks it. */
 function presetGeometry(spec: ShapeSpec, w: number, h: number) {
+	if (spec.preset === 'roundRect') {
+		// Word takes this outline's extent in whole twips before evaluating its corner guides.
+		w = wordShapeExtentPx(w);
+		h = wordShapeExtentPx(h);
+	}
 	const exact = evaluatePresetShape(spec.preset, w, h, spec.adjustments);
 	if (!exact || (w >= 1 && h >= 1)) return exact;
 	const sound = exact.paths.every((path) => !/NaN|Infinity/.test(path.d));
@@ -190,6 +201,9 @@ function appendShapeContent(
 	theme: ThemeCatalog | undefined,
 	defs: ReturnType<typeof createSvg>,
 	idPrefix: string,
+	shortDateFormat?: string,
+	chartMeasurer?: TextMeasurer,
+	grouped = false,
 ): boolean {
 	if (spec.groupChildren?.length) {
 		const extent = spec.groupExtent ?? { xPx: 0, yPx: 0, widthPx: w, heightPx: h };
@@ -206,28 +220,52 @@ function appendShapeContent(
 			.join(' ');
 		const group = appendSvg(parent, 'g', transform ? { transform } : {});
 		spec.groupChildren.forEach((child, index) => {
+			const x = (child.xPx - extent.xPx) * sx;
+			const y = (child.yPx - extent.yPx) * sy;
 			const childGroup = appendSvg(group, 'g', {
-				transform: `translate(${round((child.xPx - extent.xPx) * sx)} ${round((child.yPx - extent.yPx) * sy)})`,
+				transform: `translate(${round(x)} ${round(y)})`,
+				...(spec.groupExtent ? { 'data-word-translation': `translate(${x} ${y})` } : {}),
 			});
+			const width = Math.max(0.01, child.widthPx * sx);
+			const height = Math.max(0.01, child.heightPx * sy);
+			const childPrefix = `${idPrefix}-${index}`;
+			if (child.chart)
+				appendGroupedChart(
+					childGroup,
+					child.chart,
+					width,
+					height,
+					theme,
+					child.altText,
+					childPrefix,
+					shortDateFormat,
+					chartMeasurer,
+				);
+			else
 			appendShapeContent(
 				childGroup,
 				child.shape,
-				Math.max(0.01, child.widthPx * sx),
-				Math.max(0.01, child.heightPx * sy),
+					width,
+					height,
 				theme,
 				defs,
-				`${idPrefix}-${index}`,
+					childPrefix,
+					shortDateFormat,
+					chartMeasurer,
+					!!spec.groupExtent,
 			);
 		});
 		return true;
 	}
-	const customPaths = spec.customGeometryXml
+	const customPaths =
+		spec.vmlPaths ??
+		(spec.customGeometryXml
 		? parseCustomGeometry(
 				parseXml(spec.customGeometryXml).documentElement,
 				w * EMU_PER_PIXEL,
 				h * EMU_PER_PIXEL,
 			)
-		: undefined;
+			: undefined);
 	const geometry = customPaths
 		? {
 				paths: customPaths.map((path) => ({
@@ -276,13 +314,16 @@ function appendShapeContent(
 	const group = appendSvg(placement, 'g', hasEffects ? { filter: `url(#${filterId})` } : {});
 	const look = shapeAppearance(spec, theme);
 	for (const path of geometry.paths) {
-		appendSvg(group, 'path', {
-			d: path.d,
+		const rectangle = spec.preset === 'rect' && !customPaths && w >= 1 && h >= 1;
+		const groupedRectangle = grouped && rectangle;
+		appendSvg(group, groupedRectangle ? 'rect' : 'path', {
+			...(groupedRectangle ? { width: w, height: h } : { d: path.d }),
+			...(rectangle && !grouped && { 'data-word-rectangle': `${w} ${h}` }),
 			fill: geometry.fillNone || path.fill === 'none' ? 'none' : look.fill,
 			stroke: path.stroke === false ? 'none' : look.stroke,
 			'stroke-width': look.strokeWidthPx,
-			...(look.lineJoin ? { 'stroke-linejoin': look.lineJoin } : {}),
-			...(look.lineCap ? { 'stroke-linecap': look.lineCap } : {}),
+			'stroke-linejoin': look.strokeJoin,
+			...(spec.vmlPaths ? { 'fill-rule': 'evenodd', 'stroke-linecap': 'round' } : look.lineCap ? { 'stroke-linecap': look.lineCap } : {}),
 			...(look.dash ? { 'stroke-dasharray': look.dash } : {}),
 		});
 	}
@@ -320,6 +361,8 @@ export function shapeSvg(
 	heightPx: number,
 	theme?: ThemeCatalog,
 	idPrefix = 'shape',
+	shortDateFormat?: string,
+	chartMeasurer?: TextMeasurer,
 ): string | undefined {
 	// The drawing keeps its true extent (a line or connector may have none across it, and stays
 	// level); only the svg box is at least a pixel.
@@ -339,7 +382,8 @@ export function shapeSvg(
 				: 'Shape',
 	});
 	const defs = appendSvg(svg, 'defs');
-	if (!appendShapeContent(svg, spec, w, h, theme, defs, idPrefix)) return undefined;
+	if (!appendShapeContent(svg, spec, w, h, theme, defs, idPrefix, shortDateFormat, chartMeasurer))
+		return undefined;
 	if (!defs.childNodes.length) svg.removeChild(defs);
 	return buildXml(svg);
 }
@@ -352,6 +396,8 @@ export function drawingShapeSvg(
 	image: Pick<InlineImage, 'shape' | 'textBoxContent' | 'widthPx' | 'heightPx'>,
 	theme?: ThemeCatalog,
 	idPrefix?: string,
+	shortDateFormat?: string,
+	chartMeasurer?: TextMeasurer,
 ): string | undefined {
 	if (!image.shape) return undefined;
 	const { text: _text, ...geometry } = image.shape;
@@ -361,5 +407,7 @@ export function drawingShapeSvg(
 		image.heightPx,
 		theme,
 		idPrefix,
+		shortDateFormat,
+		chartMeasurer,
 	);
 }

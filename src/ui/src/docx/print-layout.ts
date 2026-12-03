@@ -79,7 +79,7 @@ function leaderElement(
 	el.style.width = `${fragment.widthPx / scale}px`;
 	el.style.overflow = 'hidden';
 	if (leaderCharacter(fragment.leader)) {
-		const sizePt = runFontSizePt(fragment.fontSizePt, Boolean(fragment.script));
+		const sizePt = runFontSizePt(fragment.fontSizePt, !!fragment.script);
 		const font = {
 			family: fragment.fontFamily ?? DEFAULT_FONT_FAMILY,
 			sizePx: (sizePt * 96) / 72,
@@ -96,6 +96,7 @@ function leaderElement(
 				font,
 				originXPx,
 				fragment.xPx,
+				fragment.leaderPreviousStopPx,
 			);
 		if (run) {
 			el.style.left = `${run.xPx}px`;
@@ -132,7 +133,7 @@ function styleFragment(
 	if (fragment.italic && !syntheticItalic) el.style.fontStyle = 'italic';
 	// The same metric-compatible stack the measurer used, so rendered text matches its line breaks.
 	el.style.fontFamily = cssFontStack(fragment.fontFamily, fragment.fontFallback);
-	el.style.fontSize = `${runFontSizePt(fragment.fontSizePt, Boolean(fragment.script))}pt`;
+	el.style.fontSize = `${runFontSizePt(fragment.fontSizePt, !!fragment.script)}pt`;
 	const scale = effectiveTextScalePercent(fragment.textScalePercent) / 100;
 	if (!fragment.text) el.style.width = `${fragment.widthPx / scale}px`;
 	if (scale !== 1 || syntheticItalic) {
@@ -185,11 +186,7 @@ function styleFragment(
 	if (fragment.bidiDirection) el.dir = fragment.bidiDirection;
 	if (fragment.bidiOverride) el.style.unicodeBidi = 'bidi-override';
 	if (fragment.smallCaps && fragment.text)
-		appendSmallCaps(
-			el,
-			fragment.text,
-			runFontSizePt(fragment.fontSizePt, Boolean(fragment.script)),
-		);
+		appendSmallCaps(el, fragment.text, runFontSizePt(fragment.fontSizePt, !!fragment.script));
 	else el.textContent = fragment.text;
 }
 
@@ -202,7 +199,7 @@ function textBaseline(
 	media: PrintMedia,
 ): number | undefined {
 	if (!media.measurer || fragment.boxHeightPx === undefined) return undefined;
-	const sizePt = runFontSizePt(fragment.fontSizePt, Boolean(fragment.script));
+	const sizePt = runFontSizePt(fragment.fontSizePt, !!fragment.script);
 	const { ascent, descent } = fontMetrics(media.measurer, {
 		family: fragment.fontFamily ?? DEFAULT_FONT_FAMILY,
 		sizePx: (sizePt * 96) / 72,
@@ -238,11 +235,16 @@ function renderLine(
 	const fragments: PrintFragmentHit[] = [];
 	for (const fragment of line.fragments) {
 		if (fragment.object) {
-			const x = fragment.xPx + (fragment.object.inlineEffectExtentPx?.left ?? 0);
-			const picture = printPicture(fragment.object, media, originXPx + x);
+			const { object } = fragment;
+			const frame = object.inlinePictureFrame;
+			const shift = frame?.sideways ? (object.widthPx - object.heightPx) / 2 : 0;
+			const left = fragment.xPx + (frame?.left ?? 0) - shift;
+			const picture = printPicture(object, media, originXPx + left);
 			if (fragment.color) picture.style.color = fragment.color;
-			picture.style.left = `${x}px`;
-			picture.style.top = `${fragment.topPx ?? 0}px`;
+			if (fragment.object.formCheckbox && fragment.background)
+				picture.style.backgroundColor = fragment.background;
+			picture.style.left = `${left}px`;
+			picture.style.top = `${(fragment.topPx ?? 0) + shift}px`;
 			picture.dataset.sourceStart = String(fragment.sourceStart ?? 0);
 			picture.dataset.sourceEnd = String(fragment.sourceEnd ?? 0);
 			lineEl.append(picture);
@@ -459,10 +461,10 @@ function footnoteArea(
 			top: `${note.yPx}px`,
 			height: `${note.heightPx}px`,
 		});
-		for (const paragraph of note.paragraphs)
+		for (const block of note.blocks ?? note.paragraphs)
 			noteEl.append(
 				renderBlock(
-					paragraph,
+					block,
 					hitboxes,
 					media,
 					note.widthPx ?? widthPx,

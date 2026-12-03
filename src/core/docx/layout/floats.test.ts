@@ -43,6 +43,40 @@ const anchoredIn = (id: string, float: Partial<LayoutFloat>, lines = 1): LayoutP
 });
 
 describe('pictures in pagination', () => {
+	it.each([
+		[true, 254, 182],
+		[false, 140, 120],
+	])('positions a non-wrapping sibling beside its paragraph text (legacy %s)', (legacy, x, y) => {
+		const data = input([
+			{
+				kind: 'paragraph',
+				id: 'anchor',
+				runs: [{ text: '' }],
+				floats: [
+					{ ...picture, wrap: 'none', offsetXPx: 40, offsetYPx: 20 },
+					{
+						...picture,
+						wrap: 'square',
+						widthPx: 600,
+						heightPx: 60,
+						effectExtentPx: { left: 0, top: 0, right: 0, bottom: 2 },
+					},
+					{
+						...picture,
+						wrap: 'square',
+						offsetYPx: 60,
+						wrapSidesPx: { left: 12, right: 14 },
+					},
+				],
+			},
+		]);
+		if (legacy) at(data.sections, 0).nonWrappingFloatsFollowText = true;
+		const floats = at(layoutDocument(data, measurer).pages, 0).floats ?? [];
+		expect(at(floats, 0)).toMatchObject({ xPx: x, yPx: y });
+		expect(at(floats, 1)).toMatchObject({ xPx: 100, yPx: 100 });
+		expect(at(floats, 2)).toMatchObject({ xPx: 100, yPx: 160 });
+	});
+
 	it('gives a wide inline object its own page beside a page-spanning header graphic', () => {
 		const body: LayoutParagraph = {
 			kind: 'paragraph',
@@ -249,6 +283,55 @@ describe('pictures in pagination', () => {
 		expect(first!.xPx - first!.originXPx).toBe(40);
 	});
 
+	it.each([
+		[1, [0, 700, 20, 720]],
+		[2, [700, 0, 720, 20]],
+	])('places facing-page drawings using the displayed page number %d', (number, positions) => {
+		const data = input([
+			anchoredIn('inside', { relativeFromH: 'page', alignH: 'inside' }),
+			anchoredIn('outside', { relativeFromH: 'page', alignH: 'outside' }),
+			anchoredIn('inside-margin', { relativeFromH: 'insideMargin', offsetXPx: 20 }),
+			anchoredIn('outside-margin', { relativeFromH: 'outsideMargin', offsetXPx: 20 }),
+		]);
+		data.pageNumberValues = () => [number];
+		const result = layoutDocument(data, measurer);
+		expect(result.pages[0]?.floats?.map((float) => float.xPx)).toEqual(positions);
+	});
+
+	it('aligns a floating drawing by the outside edges of its effect bounds', () => {
+		// Native Word aligns asymmetric effect extents with the frame edges.
+		const effectExtentPx = { left: 10, top: 12, right: 3, bottom: 6 };
+		const blocks = [
+			anchoredIn('top-left', {
+				relativeFromH: 'margin',
+				alignH: 'left',
+				relativeFromV: 'margin',
+				alignV: 'top',
+				effectExtentPx,
+			}),
+			anchoredIn('bottom-right', {
+				relativeFromH: 'margin',
+				alignH: 'right',
+				relativeFromV: 'margin',
+				alignV: 'bottom',
+				effectExtentPx,
+			}),
+			anchoredIn('center', {
+				relativeFromH: 'margin',
+				alignH: 'center',
+				relativeFromV: 'margin',
+				alignV: 'center',
+				effectExtentPx,
+			}),
+		];
+		const result = layoutDocument(input(blocks), measurer);
+		expect(result.pages[0]?.floats?.map(({ xPx, yPx }) => [xPx, yPx])).toEqual([
+			[110, 112],
+			[597, 844],
+			[353.5, 478],
+		]);
+	});
+
 	it('keeps the painted drawing of a floating shape that has no media part', () => {
 		const chart = { svg: '<svg xmlns="http://www.w3.org/2000/svg"/>', label: 'Shape' };
 		const result = layoutDocument(
@@ -367,22 +450,39 @@ describe('pictures in pagination', () => {
 		expect(page1Ids).toEqual(['chart']);
 	});
 
-	it('keeps an auto-fitted square-wrapped text box with its anchor near the bottom', () => {
+	it('keeps a top-and-bottom float with its anchor when only its offset crosses the margin', () => {
+		const filler: LayoutParagraph = {
+			kind: 'paragraph',
+			id: 'filler',
+			runs: [{ text: Array(30).fill('x').join('\n') }],
+		};
+		const chart = anchoredIn('chart', { heightPx: 100, offsetYPx: 240, wrap: 'topAndBottom' });
+		const data = input([filler, chart]);
+		at(data.sections, 0).keepWrappingFloatsAboveBottomMargin = true;
+		const { pages } = layoutDocument(data, measurer);
+		expect(pages).toHaveLength(1);
+		expect(at(pages, 0).floats?.[0]).toMatchObject({ blockId: 'chart', yPx: 800 });
+	});
+
+	it.each([
+		[100, 0],
+		[160, 1],
+	])('places an autofitted square-wrapped box %i px high on page index %i', (heightPx, page) => {
 		const filler: LayoutParagraph = {
 			kind: 'paragraph',
 			id: 'filler',
 			runs: [{ text: Array(38).fill('x').join('\n') }],
 		};
 		const box = anchoredIn('textbox', {
-			heightPx: 100,
+			heightPx,
 			wrap: 'square',
 			textBox: { blocks: [], autofit: 'shape' },
 		});
 		const data = input([filler, box]);
 		at(data.sections, 0).keepWrappingFloatsAboveBottomMargin = true;
 		const { pages } = layoutDocument(data, measurer);
-		expect(pages).toHaveLength(1);
-		expect(pages[0]?.floats?.[0]?.blockId).toBe('textbox');
+		expect(pages).toHaveLength(page + 1);
+		expect(pages[page]?.floats?.[0]?.blockId).toBe('textbox');
 	});
 
 	it('keeps a wrapping float that reaches the paper edge in legacy layout', () => {

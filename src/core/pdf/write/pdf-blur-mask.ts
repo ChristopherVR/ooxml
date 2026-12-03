@@ -39,6 +39,12 @@ export interface BlurredSilhouette {
 /** Longest side of the raster in pixels: a blurred edge needs few. */
 const MAX_SIDE = 384;
 
+interface SilhouetteSampling {
+	minimumPixelSize?: number;
+	/** Extra room before the left and top edges, in silhouette units. */
+	leadingPadding?: readonly [number, number];
+}
+
 /**
  * The parts' silhouette blurred with a Gaussian of deviation `sigma` (silhouette units), as an
  * image of `color` (0..1 channels) with the blurred coverage as its alpha; `undefined` when the
@@ -48,6 +54,7 @@ export function blurredSilhouette(
 	parts: readonly SilhouettePart[],
 	sigma: number,
 	color: { r: number; g: number; b: number },
+	{ minimumPixelSize = 0, leadingPadding = [0, 0] }: SilhouetteSampling = {},
 ): BlurredSilhouette | undefined {
 	let minX = Infinity,
 		minY = Infinity,
@@ -77,11 +84,11 @@ export function blurredSilhouette(
 	});
 	if (!Number.isFinite(minX + minY + maxX + maxY) || !(sigma >= 0)) return undefined;
 	const pad = 3 * sigma + reach;
-	const left = minX - pad;
-	const top = minY - pad;
-	const spanX = maxX - minX + 2 * pad;
-	const spanY = maxY - minY + 2 * pad;
-	const pixel = Math.max(sigma / 3, Math.max(spanX, spanY) / MAX_SIDE, 1e-6);
+	const left = minX - pad - leadingPadding[0];
+	const top = minY - pad - leadingPadding[1];
+	const spanX = maxX - minX + 2 * pad + leadingPadding[0];
+	const spanY = maxY - minY + 2 * pad + leadingPadding[1];
+	const pixel = Math.max(sigma / 3, Math.max(spanX, spanY) / MAX_SIDE, minimumPixelSize, 1e-6);
 	const width = Math.max(1, Math.ceil(spanX / pixel));
 	const height = Math.max(1, Math.ceil(spanY / pixel));
 	// Silhouette units to raster pixels.
@@ -149,9 +156,10 @@ export function drawBlurredSilhouette(
 	sigma: number,
 	color: { r: number; g: number; b: number },
 	opacity: number,
+	sampling?: SilhouetteSampling,
 ): boolean {
 	if (!(opacity > 0)) return false;
-	const mask = blurredSilhouette(parts, sigma, color);
+	const mask = blurredSilhouette(parts, sigma, color, sampling);
 	if (!mask) return false;
 	page.save();
 	if (opacity < 1) page.alpha(Math.min(1, opacity));

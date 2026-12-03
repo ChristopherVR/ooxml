@@ -87,6 +87,33 @@ describe('tabs, line height, symbols, bullets, and list numbering (#586, #590, #
 		expect(b.lines[0]!.heightPx).toBeCloseTo(a.lines[0]!.heightPx, 4);
 	});
 
+	it('uses the paragraph mark for blank space runs while keeping nonbreaking spaces at their size', () => {
+		const characters = [' ', '\u2002', '\u2003', '\u2005', '\u00A0', '\u2000', '\u202F'];
+		const paragraphs = characters.map(
+			(space) =>
+				'<w:p><w:pPr><w:rPr><w:sz w:val="24"/></w:rPr></w:pPr>' +
+				'<w:r><w:rPr><w:sz w:val="96"/></w:rPr>' +
+				'<w:t xml:space="preserve">' +
+				space +
+				'</w:t></w:r></w:p>',
+		);
+		const blocks = parseBlocksFromContainer(
+			parseXml(
+				'<w:body xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+					'<w:p><w:pPr><w:rPr><w:sz w:val="24"/></w:rPr></w:pPr></w:p>' +
+					paragraphs.join('') +
+					'</w:body>',
+			).documentElement!,
+		);
+		const adapted = adaptDocumentModel(minimalModel(blocks)).sections[0]!.blocks;
+		const heights = adapted.map((block) => {
+			if (block.kind !== 'paragraph') throw new Error('Expected a paragraph');
+			return layoutParagraph(block, 400, measurer, () => {}).lines[0]!.heightPx;
+		});
+		expect(heights.slice(1, 5)).toEqual(Array<number>(4).fill(heights[0]!));
+		for (const height of heights.slice(5)) expect(height).toBeGreaterThan(heights[0]!);
+	});
+
 	it('#603: keeps at least the paragraph mark font height on an empty numbered paragraph', () => {
 		const emptyNumbered: LayoutParagraph = {
 			kind: 'paragraph',

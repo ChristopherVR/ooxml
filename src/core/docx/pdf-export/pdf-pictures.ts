@@ -1,6 +1,7 @@
 /**
- * Pictures for the Word PDF export: JPEG bytes go into the file as they are (no re-encoding,
- * original resolution). Eligible PNGs keep their compressed scanlines; other non-interlaced
+ * Pictures for the Word PDF export: the standard export resamples dense lossless bitmaps,
+ * recompresses supported JPEGs and compresses opaque PNG photos with JPEG when smaller.
+ * Eligible lossless PNGs keep their compressed scanlines; other non-interlaced
  * PNGs, GIF first frames and supported BMP/TIFF pictures decode into pixels. Metafiles and shapes go
  * through `pdf-drawings.ts`. Remaining pictures use the host decoder or are reported. DOM-free.
  */
@@ -9,6 +10,7 @@ import { decodeGifFirstFrame } from '../../drawingml/gif-decode';
 import { inspectRasterImageStructure } from '../../drawingml/raster-image';
 import { opaquePngStream } from '../../drawingml/png-stream';
 import type { LayoutObject } from '../layout/index';
+import type { LayoutFloatBox } from '../layout/result';
 import { drawBlurredSilhouette } from '../../pdf/write/pdf-blur-mask';
 import { WASHOUT_LUMINANCE } from '../picture-watermark';
 import { parsePath } from '../../pdf/write/pdf-path';
@@ -24,6 +26,9 @@ import type { DocxPdfReportBuilder } from './pdf-report';
 import { cssRgba } from './pdf-text';
 import { paintHorizontalRule } from './pdf-horizontal-rule';
 import { paintWashoutLayer, washedOutResource } from './pdf-washout';
+import { cropWordBitmap, wordBitmapTwipScale } from './pdf-bitmap-resample';
+import { paintTransformedInlinePicture } from './pdf-picture-transform';
+import { inWordPdfPagePoints, wordPdfBorderPx, wordPdfPx } from './pdf-units';
 
 /** RGBA pixels a host decoder returns for a picture format the export cannot read itself. */
 export interface DecodedPicture {
@@ -42,7 +47,7 @@ export type DocxPdfPictureDecoder = (
 	contentType: string,
 ) => Promise<DecodedPicture | undefined> | DecodedPicture | undefined;
 
-/** A picture to draw: what the layout's inline objects and floats have in common. */
+/** A picture to draw, with the text wrapping mode when it is an anchored float. */
 export type DocxPdfPicture = Pick<
 	LayoutObject,
 	| 'partName'
@@ -50,6 +55,8 @@ export type DocxPdfPicture = Pick<
 	| 'widthPx'
 	| 'heightPx'
 	| 'pictureFill'
+	| 'transform'
+	| 'inlinePictureFrame'
 	| 'shadow'
 	| 'chart'
 	| 'textBox'
@@ -57,7 +64,8 @@ export type DocxPdfPicture = Pick<
 	| 'groupTextBoxes'
 	| 'inlineEffectExtentPx'
 	| 'rule'
-> & { inFloatingTable?: true };
+> &
+	Pick<LayoutFloatBox, 'wrap'> & { inFloatingTable?: true };
 
 /** Portion of the resource still visible after cropping along each axis. */
 function visibleFraction(picture: DocxPdfPicture) {
@@ -107,6 +115,7 @@ function fromRgba(picture: DecodedPicture): PdfImageResource | undefined {
 /** Reads, decodes and caches each picture part once per export. */
 export class DocxPdfPictures {
 	readonly #resources = new Map<string, PdfImageResource | null>();
+	readonly #cropped = new Map<string, PdfImageResource | null>();
 	/** Draws charts, shapes and text boxes; without it they are reported as left out. */
 	drawings: DocxPdfDrawings | undefined;
 	constructor(
@@ -163,8 +172,21 @@ export class DocxPdfPictures {
 						);
 						resource = optimized.resource;
 						if (optimized.downsampled) this.report.downsampledPicture();
+					} else if (resource?.filter === 'DCTDecode' && resource.data === bytes) {
+						const { wordPrintJpeg } = await import('./pdf-picture-compression');
+						resource = await wordPrintJpeg(resource);
+					} else if (resource && !metafile && preserveOpaquePng) {
+						const { downsampleWordPicture, wordPrintPng } =
+							await import('./pdf-picture-compression');
+						const resized = await downsampleWordPicture(bytes, resource, drawn.width, drawn.height);
+						if (resized) {
+							resource = resized;
+							this.report.note('Standard PDF export downsampled pictures at 275 ppi or higher.');
+						} else if (picture.contentType === 'image/png') {
+							resource = await wordPrintPng(bytes, resource);
 					}
 				}
+			}
 			}
 			this.#resources.set(
 				picture.partName,
@@ -247,9 +269,13 @@ export class DocxPdfPictures {
 		picture: DocxPdfPicture,
 		x: number,
 		y: number,
-		pageFloat = false,
+		placement?: boolean | { centered: boolean; pageHeightPx: number | undefined },
 	): void {
+		const pageFloat = placement === true;
+		const inline = typeof placement === 'object' ? placement : undefined;
 		const { widthPx: width, heightPx: height } = picture;
+		const { transform, inlinePictureFrame } = picture;
+		x += inlinePictureFrame?.left ?? 0;
 		if (picture.rule) {
 			paintHorizontalRule(page, picture, x, y);
 			return;
@@ -305,8 +331,89 @@ export class DocxPdfPictures {
 		const left = crop.cropLeft ?? 0;
 		const top = crop.cropTop ?? 0;
 		const fraction = visibleFraction(picture);
-		const fullWidth = width / fraction.x;
-		const fullHeight = height / fraction.y;
+		let fullWidth = width / fraction.x;
+		let fullHeight = height / fraction.y;
+		let bitmapX = x - left * fullWidth;
+		let bitmapBottom = y - top * fullHeight + fullHeight;
+		const washout = isWashout(picture.pictureFill);
+		if (
+			resource &&
+			inline?.pageHeightPx !== undefined &&
+			!transform &&
+			!washout &&
+			(fraction.x < 1 || fraction.y < 1)
+		) {
+			const key = JSON.stringify([
+				picture.partName,
+				crop.cropLeft,
+				crop.cropTop,
+				crop.cropRight,
+				crop.cropBottom,
+			]);
+			if (!this.#cropped.has(key)) this.#cropped.set(key, cropWordBitmap(resource, crop) ?? null);
+			const cropped = this.#cropped.get(key);
+			if (cropped) {
+				const wholeTwipPt = (px: number) => Math.round(px * 15) / 20;
+				const imageLeft = wholeTwipPt(wordPdfPx(x));
+				const imageRight = wholeTwipPt(wordPdfPx(x + width));
+				const imageTop = wholeTwipPt(wordPdfBorderPx(y));
+				const imageBottom = wholeTwipPt(wordPdfBorderPx(y + height));
+				if (imageRight > imageLeft && imageBottom > imageTop) {
+					inWordPdfPagePoints(page, inline.pageHeightPx, () => {
+						page.concat([
+							imageRight - imageLeft,
+							0,
+							0,
+							imageBottom - imageTop,
+							imageLeft,
+							page.height - imageBottom,
+						]);
+						page.drawImage(cropped);
+					});
+					return;
+				}
+			}
+		}
+		if (resource && fraction.x === 1 && fraction.y === 1 && left === 0 && top === 0) {
+			// Word fits the uncropped bitmap to the inner whole-twip box, keeping its aspect ratio.
+			const scale = wordBitmapTwipScale(width, height);
+			if (scale > 0) {
+				// Word writes bitmap matrices in points with five significant digits.
+				fullWidth = Number(((width * scale * 72) / 96).toPrecision(5)) * (96 / 72);
+				fullHeight = Number(((height * scale * 72) / 96).toPrecision(5)) * (96 / 72);
+				if (inline?.centered) bitmapX += (width - fullWidth) / 2;
+				bitmapBottom = y + fullHeight;
+				if (inline?.pageHeightPx !== undefined) {
+					const bottomPt = page.height - ((y + height * scale) * 72) / 96;
+					bitmapBottom = inline.pageHeightPx - Number(bottomPt.toPrecision(5)) * (96 / 72);
+				}
+			}
+			if (transform && inline?.pageHeightPx !== undefined && !washout) {
+				paintTransformedInlinePicture(page, resource, transform, {
+					x: bitmapX,
+					y,
+					width,
+					height,
+					bitmapWidth: fullWidth,
+					bitmapHeight: fullHeight,
+					pageHeightPx: inline.pageHeightPx,
+					frame: inlinePictureFrame,
+				});
+				return;
+			}
+		}
+		if (transform) {
+			const angle = ((transform.rotation ?? 0) * Math.PI) / 180;
+			const a = Math.cos(angle) * (transform.flipH ? -1 : 1);
+			const b = Math.sin(angle) * (transform.flipH ? -1 : 1);
+			const c = -Math.sin(angle) * (transform.flipV ? -1 : 1);
+			const d = Math.cos(angle) * (transform.flipV ? -1 : 1);
+			const cx = x + width / 2;
+			const cy = y + height / 2;
+			const shift = inlinePictureFrame?.sideways ? (width - height) / 2 : 0;
+			page.save();
+			page.concat([a, b, c, d, cx - shift - a * cx - c * cy, cy + shift - b * cx - d * cy]);
+		}
 		page.save();
 		page.rect(x, y, width, height);
 		page.op('W n');
@@ -320,21 +427,16 @@ export class DocxPdfPictures {
 			page.concat([1, 0, 0, 1, x - left * fullWidth, y - top * fullHeight]);
 			this.drawings?.drawMetafile(page, picture.partName, fullWidth, fullHeight);
 			page.restore();
-			if (isWashout(picture.pictureFill)) paintWashoutLayer(page, x, y, width, height);
+			if (washout) paintWashoutLayer(page, x, y, width, height);
+			if (transform) page.restore();
 			return;
 		}
 		// The image fills the unit square with y up; the page space is y down.
-		page.concat([
-			fullWidth,
-			0,
-			0,
-			-fullHeight,
-			x - left * fullWidth,
-			y - top * fullHeight + fullHeight,
-		]);
-		const light = isWashout(picture.pictureFill) ? washedOutResource(resource) : undefined;
+		page.concat([fullWidth, 0, 0, -fullHeight, bitmapX, bitmapBottom]);
+		const light = washout ? washedOutResource(resource) : undefined;
 		page.drawImage(light ?? resource);
 		page.restore();
-		if (!light && isWashout(picture.pictureFill)) paintWashoutLayer(page, x, y, width, height);
+		if (!light && washout) paintWashoutLayer(page, x, y, width, height);
+		if (transform) page.restore();
 	}
 }

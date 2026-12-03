@@ -1,4 +1,4 @@
-import { imageContentType, isEmfPicture } from '../drawingml/image-content-type';
+import { imageContentType, isMetafilePicture } from '../drawingml/image-content-type';
 import { MODEL3D_REL, MODEL3D_URI } from '../drawingml/model3d';
 import { RELATIONSHIP_TYPES } from '../opc/index';
 import { NS, first as firstChild } from '../xml/index';
@@ -29,7 +29,7 @@ function previewFor(
 	const partName = partFor(context, relId, RELATIONSHIP_TYPES.image);
 	if (!partName || !relId) return undefined;
 	const contentType = contentTypeForPart(context.contentTypes, partName)?.toLowerCase();
-	if (kind === 'ole' && isEmfPicture(partName, contentType))
+	if (kind === 'ole' && isMetafilePicture(partName, contentType))
 		return { relId, partName, contentType: contentType ?? imageContentType(partName) };
 	if (!contentType || !/^image\/(png|jpeg|gif|bmp|webp)$/.test(contentType)) return undefined;
 	return { relId, partName, contentType };

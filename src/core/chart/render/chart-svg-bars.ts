@@ -1,24 +1,12 @@
 import type { ChartViewModel } from './chart-view';
 import type { Frame } from './chart-svg-cartesian';
 import { rect, n } from './chart-svg-util';
-import { clusteredBarGeometry } from '../bar-cluster-geometry';
-import { chartBarSpacing } from './chart-spacing';
+import { barLayout } from './chart-spacing';
 import { buildChartGradientDef } from '../gradient-definition';
 import { chartGradientMarkup } from '../gradient-markup';
 import { barLabels, type BarMark } from './chart-svg-labels';
 import { chartPicturePattern } from './chart-picture-paint';
-
-/** The cluster geometry of a bar or column group, and where series `si`'s bar starts in its band. */
-export function barLayout(model: ChartViewModel, frame: Frame) {
-	const count = Math.max(1, model.series.length);
-	const geometry = clusteredBarGeometry(frame.bandSize, count, chartBarSpacing(model));
-	const barSize = geometry.singleBarWidth;
-	const offset = (si: number): number =>
-		model.horizontal
-			? geometry.clusterWidth / 2 - barSize - si * geometry.step
-			: -geometry.clusterWidth / 2 + si * geometry.step;
-	return { barSize, offset };
-}
+import { strokeAttributes } from './chart-svg-analysis';
 
 export function bars(
 	model: ChartViewModel,
@@ -27,12 +15,16 @@ export function bars(
 	values: (number | null)[][],
 ): void {
 	const stacked = model.grouping === 'stacked' || model.grouping === 'percentStacked';
-	const { barSize, offset: barOffset } = barLayout(model, frame);
+	const { barSize, offset: barOffset } = barLayout(model, frame.bandSize);
 	const base = frame.value(0);
 	const pos = new Array<number>(model.categories.length).fill(0);
 	const neg = new Array<number>(model.categories.length).fill(0);
 	const marks: BarMark[] = [];
 	model.series.forEach((s, si) => {
+		const stroke =
+			s.stroke && s.stroke.width > 0 && s.stroke.color !== 'none'
+				? strokeAttributes(s.stroke)
+				: undefined;
 		values[si]?.forEach((v, i) => {
 			if (v === null || i >= model.categories.length || (frame.order && !frame.order.includes(i)))
 				return;
@@ -87,7 +79,8 @@ export function bars(
 				);
 				color = `url(#${id})`;
 			}
-			out.push(rect(box.x, box.y, box.w, box.h, color, s.shadowFilter));
+			const bar = rect(box.x, box.y, box.w, box.h, color, s.shadowFilter);
+			out.push(stroke ? bar.replace('/>', () => ` ${stroke}/>`) : bar);
 			out.push('</g>');
 			marks.push({ series: s, index: i, ...box, negative: v < 0 });
 		});

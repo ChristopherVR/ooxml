@@ -2,7 +2,12 @@ import { NON_BREAKING_HYPHEN } from '../special-characters';
 import { effectiveTextScalePercent } from '../simple-types';
 import type { LayoutFontSpec, TextMeasurer } from './measure';
 import type { LayoutFragment } from './result';
-import { hangsAtLineEnd, kinsokuSets, type KinsokuSets } from '../../text/kinsoku';
+import {
+	hangsAtLineEnd,
+	kinsokuSets,
+	prohibitedAtLineStart,
+	type KinsokuSets,
+} from '../../text/kinsoku';
 import { AUTO_SPACE_EM, eastAsianAutoSpace } from '../../text/east-asian';
 import { stripEmojiSelectors, stripSoftHyphens } from '../../text/hyphenation';
 import {
@@ -30,6 +35,7 @@ export function fontOf(run: LayoutRun): LayoutFontSpec {
 		sizePx: ptToPx(runFontSizePt(run.fontSizePt, Boolean(run.script))),
 	};
 	if (run.bold !== undefined) spec.bold = run.bold;
+	if (run.authoredFontFamily !== undefined) spec.authoredFamily = run.authoredFontFamily;
 	if (run.italic !== undefined) spec.italic = run.italic;
 	if (run.ligatures !== undefined) spec.ligatures = run.ligatures;
 	if (run.smallCaps !== undefined) spec.smallCaps = run.smallCaps;
@@ -129,14 +135,9 @@ export function resolveIndents(paragraph: LayoutParagraph): {
 	firstLineExtraPx: number;
 } {
 	const rtl = paragraph.direction === 'rtl';
-	const startTwips =
-		paragraph.indentStartTwips ??
-		(rtl ? paragraph.indentRightTwips : paragraph.indentLeftTwips) ??
-		NO_TWIPS;
-	const endTwips =
-		paragraph.indentEndTwips ??
-		(rtl ? paragraph.indentLeftTwips : paragraph.indentRightTwips) ??
-		NO_TWIPS;
+	// Word treats the legacy w:left and w:right names as start and end as well.
+	const startTwips = paragraph.indentStartTwips ?? paragraph.indentLeftTwips ?? NO_TWIPS;
+	const endTwips = paragraph.indentEndTwips ?? paragraph.indentRightTwips ?? NO_TWIPS;
 	const leftTwips = rtl ? endTwips : startTwips;
 	const rightTwips = rtl ? startTwips : endTwips;
 	const firstLineExtraPx =
@@ -265,23 +266,33 @@ function applyAutoSpace(paragraph: LayoutParagraph, tokens: BreakToken[]): void 
 }
 
 /**
- * Whether `tokens[index]`, which does not fit on its line, hangs past the line end instead
- * (`w:overflowPunct`): a single kinsoku-glued mark of the hanging set in a justified paragraph,
- * not followed by another character that may not start a line.
+ * The text before a single hanging mark (`w:overflowPunct`), which may be part of a Latin word
+ * or a separate kinsoku-glued token. Undefined when the last mark cannot hang.
  */
-export function hangsPastLineEnd(
+export function prefixBeforeHangingMark(
 	paragraph: LayoutParagraph,
 	tokens: readonly BreakToken[],
 	index: number,
-): boolean {
+): string | undefined {
 	const token = tokens[index];
-	if (token?.kind !== 'word' || token.glue !== 'kinsoku') return false;
-	if (paragraph.overflowPunct === false || paragraph.align !== 'justify') return false;
-	const language = paragraph.runs[token.runIndex]?.kinsokuLanguage;
-	const [mark, ...rest] = graphemesOf(token.text);
-	if (!language || !mark || rest.length || !hangsAtLineEnd(mark, language)) return false;
+	if (token?.kind !== 'word' || paragraph.overflowPunct === false || paragraph.align !== 'justify')
+		return undefined;
+	const run = paragraph.runs[token.runIndex];
+	const language = run?.kinsokuLanguage;
+	const sets = runKinsoku(paragraph, run);
+	if (!language || !sets) return undefined;
+	const chars = graphemesOf(token.text);
+	const mark = chars.pop();
+	if (!mark || !hangsAtLineEnd(mark, language)) return undefined;
+	const previous = chars.at(-1);
+	if (
+		previous
+			? prohibitedAtLineStart(previous, sets) || !prohibitedAtLineStart(mark, sets)
+			: token.glue !== 'kinsoku'
+	)
+		return undefined;
 	const next = tokens[index + 1];
-	return !(next?.kind === 'word' && next.glue);
+	return next?.kind === 'word' && next.glue ? undefined : token.text.slice(0, -mark.length);
 }
 
 export function tokenizeParagraph(paragraph: LayoutParagraph): {
@@ -340,7 +351,14 @@ export function tokenizeParagraph(paragraph: LayoutParagraph): {
 			});
 			tokens.push(...tokenizeRun(run.text.slice(run.marker.length), runIndex));
 		} else {
-			tokens.push(...tokenizeRun(run.text, runIndex, runKinsoku(paragraph, run)));
+			tokens.push(
+				...tokenizeRun(
+					run.text,
+					runIndex,
+					runKinsoku(paragraph, run),
+					paragraph.ideographicSpaceIsPadding,
+				),
+			);
 			glueAcrossRuns(paragraph, tokens, start);
 			// Word reserves a continuation line for a wrapping picture left after the last break.
 			if (

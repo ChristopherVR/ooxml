@@ -11,7 +11,11 @@ import { parseTable as parseTableWithFidelity } from './parse-table';
 import { parseDrawing, type DrawingContext } from './drawing';
 import { resolveHyperlink, parseSimpleHyperlinkField } from './hyperlink';
 import { paragraphBookmarkNames } from './bookmarks';
-import { readParagraphPermissionMarkers, resolvePermissions } from './permissions';
+import {
+	readBlockPermissionMarkers,
+	readParagraphPermissionMarkers,
+	resolvePermissions,
+} from './permissions';
 import {
 	applyFieldResult,
 	createFieldTracker,
@@ -20,7 +24,7 @@ import {
 	type FieldResultMetadata,
 } from './field-runs';
 import { parseEquation } from './equation';
-import { parseInlineControl, flatBlocks } from './parse-content-control';
+import { parseInlineControl, flatChildren } from './parse-content-control';
 import { parseFieldFlags } from './field-flags';
 import { parseFormField } from './form-fields';
 import { isAnnotationWrapper } from './inline-markers';
@@ -123,7 +127,10 @@ function parseRun(node: XmlElement, revision?: Revision): TextRun {
 		breakKind || noteReference || noteMark || fieldChar || fieldCode !== undefined
 			? { text: '' }
 			: runTextAndHyphens(content);
-	const run: TextRun = { ...payload, ...parseDirectRunProperties(props) };
+	const run: TextRun = {
+		...payload,
+		...parseDirectRunProperties(props),
+	};
 	const symbol = runSymbol(content);
 	if (symbol) run.symbol = symbol;
 	else if (symbol === null) {
@@ -328,15 +335,30 @@ function parseContainer(
 	fields: FieldResultMetadata | undefined,
 ): Block[] {
 	const blocks: Block[] = [];
+	let markers: XmlElement[] = [];
 	let index = 0;
-	for (const { element: node, control, outer } of flatBlocks(container)) {
+	for (const { element: node, control, outer } of flatChildren(container, [
+		'p',
+		'tbl',
+		'permStart',
+		'permEnd',
+	])) {
+		if (named(node, 'permStart') || named(node, 'permEnd')) {
+			markers.push(node);
+			continue;
+		}
 		const block = named(node, 'p')
 			? parseParagraph(node, `${idPrefix}p${index++}`, fields)
 			: parseTable(node, `${idPrefix}t${index++}`, fields);
 		if (control) block.contentControl = control;
 		if (outer) block.outerContentControls = outer.map((entry) => entry.control);
+		if (markers.length) {
+			readBlockPermissionMarkers(markers, blocks.at(-1), block);
+			markers = [];
+		}
 		blocks.push(block);
 	}
+	readBlockPermissionMarkers(markers, blocks.at(-1));
 	resolvePermissions(blocks);
 	return blocks;
 }

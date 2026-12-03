@@ -24,6 +24,8 @@ export interface LayoutRun {
 	bold?: boolean;
 	italic?: boolean;
 	fontFamily?: string;
+	/** The document's font family before choosing a substitute for a glyph. */
+	authoredFontFamily?: string;
 	fontFallback?: import('../font-table').FontFallback;
 	/** Points, matching `TextRun.fontSize` in docx-core. */
 	fontSizePt?: number;
@@ -32,7 +34,10 @@ export interface LayoutRun {
 	textScalePercent?: number;
 	ligatures?: import('../ligatures').Ligatures;
 	smallCaps?: boolean;
+	/** Effective language when the run uses All caps, including for generated field text. */
+	capsLanguage?: string;
 	characterSpacingPx?: number;
+	snapToGrid?: false;
 	kerningThresholdPt?: number;
 	/** Positive raises the baseline, negative lowers it. */
 	positionPx?: number;
@@ -65,6 +70,7 @@ export interface LayoutRun {
 	script?: 'super' | 'sub';
 	/** `w14:shadow`: the room its blur and offset take above and below the line (EMU, 60000ths of a degree). */
 	textShadow?: TextRun['textShadow'];
+	textScene3d?: TextRun['textScene3d'];
 	/** `#rrggbb`, display only. */
 	color?: string;
 	/** `#rrggbb` shading behind the run's text, display only (Word's form field shading). */
@@ -81,6 +87,10 @@ export interface LayoutRun {
 	 * `w:lang/@w:eastAsia`); absent, the run's characters are never kept off a line start or end.
 	 */
 	kinsokuLanguage?: import('../../text/kinsoku').KinsokuLanguage;
+	/** Proofing language inherited from the Word run, for automatic hyphenation. */
+	language?: string;
+	/** Source run properties that distinguish PDF text runs with the same font metrics. */
+	textRunProperties?: string;
 	/** Bidirectional embedding (`w:dir`) and override (`w:bdo`) wrappers around this run, outermost first. */
 	bidiControls?: readonly import('../../text/bidi').BidiControl[];
 	/** Run-level RTL flag (`w:rtl`). */
@@ -91,6 +101,9 @@ export interface LayoutRun {
 export interface LayoutObject {
 	altText?: string;
 	transform?: import('../drawing-arrange').DrawingTransform;
+	inlinePictureFrame?: NonNullable<
+		ReturnType<typeof import('../drawing-transform').inlinePictureFrame>
+	>;
 	pictureFill?: Extract<import('../../drawingml/types').DrawingFill, { kind: 'picture' }>;
 	shadow?: import('../../drawingml/drawing-shadow').DrawingSvgShadow;
 	partName: string;
@@ -116,12 +129,13 @@ export interface LayoutObject {
 		shape?: true;
 		/** A WordprocessingML shape group; supported closed paths can use Word's page coordinates. */
 		groupShape?: true;
+		lockedCanvas?: true;
 		textColor?: string;
 		rotation?: number | undefined;
 		/** Paint for an unrotated rectangle or level line that can use Word's page coordinates. */
 		pageShape?: { kind: 'line' | 'rect'; legacyVml?: true } & Pick<
 			import('../shape-svg').ShapeAppearance,
-			'fill' | 'stroke' | 'strokeWidthPx' | 'lineCap' | 'lineJoin'
+			'fill' | 'stroke' | 'strokeWidthPx' | 'lineCap' | 'strokeJoin'
 		>;
 		ink?: true;
 		equation?: true;
@@ -130,10 +144,14 @@ export interface LayoutObject {
 	textBox?: import('../inline-model').TextBoxContent;
 	/** That content laid out by this engine inside the shape (`text-box-layout.ts`), for Print Layout. */
 	textBoxLayout?: import('./text-box-layout').TextBoxLayout;
+	/** Formatted text drawn inside an inline equation field. */
+	inlineText?: import('./text-box-layout').TextBoxLayout;
 	/** Child text boxes of a `wpg:wgp` group, laid out inside their respective child shapes. */
 	groupTextBoxes?: import('./shape-paint').GroupTextBoxPaint[];
 	/** Native note separator rule, drawn without loading a media part. */
 	noteSeparator?: 'separator' | 'continuationSeparator';
+	/** A legacy checkbox drawn at its authored size. Shading is for the screen view only. */
+	formCheckbox?: true;
 	/**
 	 * A horizontal line (`v:rect` with `o:hr`): `heightPx` of this object is the line's room, the
 	 * rule is `rule.heightPx` thick, `fraction` of the column wide (the layout sets `widthPx`).
@@ -155,17 +173,22 @@ export type LayoutFloatPaint = Pick<
 
 /** A floating picture anchored to a paragraph (`wp:anchor`), positioned on the page. */
 export interface LayoutFloat extends LayoutObject {
+	effectExtentPx?: import('../inline-model').PicturePlacement['effectExtentPx'];
+	/** Rebuilds a relative-sized drawing at its physical extent, including text and effects. */
+	alignToTwips?: true;
+	/** In mixed alignment and offset positioning, Word measures the offset from the effect box. */
+	offsetFromEffectBounds?: true;
 	relativeHeight?: number;
 	relativeSize?: import('../inline-model').DrawingRelativeSize;
 	/** Repaint drawings whose geometry or text must fit their resolved size. */
 	paintAtSize?: (widthPx: number, heightPx: number) => LayoutFloatPaint;
 	/** Which of the paragraph's floating pictures this is, in run order. */
 	index?: number;
-	/** `wp:positionH/@relativeFrom`: page, margin, column, leftMargin, rightMargin, character… */
+	/** `wp:positionH/@relativeFrom`: page, margin, column, leftMargin, rightMargin, characterâ€¦ */
 	relativeFromH?: string;
 	alignH?: 'left' | 'center' | 'right' | 'inside' | 'outside';
 	offsetXPx?: number;
-	/** `wp:positionV/@relativeFrom`: page, margin, paragraph, line, topMargin, bottomMargin… */
+	/** `wp:positionV/@relativeFrom`: page, margin, paragraph, line, topMargin, bottomMarginâ€¦ */
 	relativeFromV?: string;
 	alignV?: 'top' | 'center' | 'bottom' | 'inside' | 'outside';
 	offsetYPx?: number;
@@ -174,6 +197,8 @@ export interface LayoutFloat extends LayoutObject {
 	offsetYPercent?: number;
 	/** Clear space left and right of a wrapping object (`distL`/`distR` plus `effectExtent`). */
 	wrapSidesPx?: { left: number; right: number };
+	wrapVerticalPx?: { top: number; bottom: number };
+	wrapPolygon?: NonNullable<import('../inline-model').PicturePlacement['wrapPolygon']>;
 	behindText?: boolean;
 	wrap?: string;
 	/** `wrapText` of a square, tight or through wrap (bothSides, left, right, largest). */
@@ -211,6 +236,8 @@ export interface LayoutParagraphBorders {
 export interface LayoutNote {
 	id: string;
 	paragraphs: LayoutParagraph[];
+	/** Ordered story content when the note includes tables. */
+	blocks?: LayoutBlock[];
 }
 
 export type ParagraphAlign = 'left' | 'center' | 'right' | 'justify';
@@ -224,11 +251,12 @@ export interface LayoutHyphenation {
 	consecutiveLimit?: number;
 	/** `w:doNotHyphenateCaps`: skip ALL-CAPS words during automatic hyphenation. */
 	doNotHyphenateCaps?: boolean;
+	englishDictionary?: import('../../text/hyphenation').HyphenationDictionary;
 }
 
 /** A text frame (`w:framePr`) placing one or more consecutive paragraphs out of the text flow. */
 export interface LayoutTextFrame {
-	/** Explicit frame width in px; undefined auto-sizes to content width up to the column width. */
+	/** Explicit width in px; a single paragraph can auto-size within the column. */
 	widthPx?: number;
 	/** Explicit frame height in px, governed by `heightRule`. */
 	heightPx?: number;
@@ -244,6 +272,8 @@ export interface LayoutTextFrame {
 	hSpacePx: number;
 	/** Vertical distance kept between the frame and wrapped text (`w:vSpace`). */
 	vSpacePx: number;
+	/** Minimum available space (px) Word needs to wrap lines beside this frame. */
+	wrapSideWidthPx?: number;
 	/** `around` wraps beside, `notBeside` clears both sides, `none` leaves text unwrapped. */
 	wrap: 'around' | 'notBeside' | 'none';
 }
@@ -263,6 +293,10 @@ export interface LayoutParagraph {
 	doNotExpandShiftReturn?: true;
 	/** Omit the width of the final aligned tab when centring or right-aligning a line. */
 	forgetLastTabAlignment?: true;
+	/** Legacy Word expands a justified last line before a section break. */
+	justifySectionEnd?: true;
+	/** An overstrike operand uses ideographic spaces as fixed-width padding. */
+	ideographicSpaceIsPadding?: true;
 	/** Mandatory paragraph after a table, outside the preceding table's column balance. */
 	afterTableSectionBreak?: boolean;
 	kind: 'paragraph';
@@ -280,8 +314,13 @@ export interface LayoutParagraph {
 	spacingAfterTwips?: Twips;
 	/** HTML automatic paragraph spacing, which depends on adjacent body paragraphs. */
 	autoSpacing?: { before?: boolean; after?: boolean; numId?: string };
+	/** Computed HTML automatic spacing can be suppressed at turned cell edges. */
+	spacingBeforeAuto?: true;
+	spacingAfterAuto?: true;
 	lineSpacingTwips?: SignedTwips;
 	lineSpacingRule?: LineSpacingRule;
+	/** Body paragraph line pitch from the section's document grid. */
+	gridLinePitchPx?: number;
 	indentLeftTwips?: SignedTwips;
 	indentRightTwips?: SignedTwips;
 	indentStartTwips?: SignedTwips;
@@ -295,6 +334,8 @@ export interface LayoutParagraph {
 	pageBreakBefore?: boolean;
 	/** An empty page section marker that must never spill onto a page of its own. */
 	beforePageSectionBreak?: true;
+	/** A manual page break at this section boundary either ends here or carries the mark over. */
+	terminalSectionPageBreak?: 'absorb' | 'splitMark';
 	/** `w:keepNext`: keep this paragraph on the same page as the block after it. */
 	keepNext?: boolean;
 	/** `w:keepLines`: never split this paragraph's own lines across pages. */
@@ -337,6 +378,8 @@ export interface LayoutBorder {
 	widthPx: number;
 	style: 'solid' | 'double' | 'dotted' | 'dashed';
 	color: string;
+	/** The authored WordprocessingML dashSmallGap variant. */
+	shortDash?: true;
 	/** Alternating stroke and gap widths, ordered from the outside of the frame in. */
 	compound?: readonly number[];
 }
@@ -355,6 +398,8 @@ export interface LayoutCellPadding {
 
 export interface LayoutTableCell {
 	paragraphs: LayoutParagraph[];
+	/** Quarter turn of this table cell's text in page coordinates. */
+	textRotation?: 90 | 270;
 	/** Source merge provenance, retained for bounded paragraph-keeping admission. */
 	gridSpan?: number;
 	verticalMerge?: 'restart' | 'continue';
@@ -379,8 +424,6 @@ export interface LayoutTableCell {
 	/** `#rrggbb` shading fill. */
 	shading?: string;
 	verticalAlign?: 'top' | 'center' | 'bottom';
-	/** Quarter-turn for the contents of a cell with `w:textDirection`. */
-	textRotation?: 90 | 270;
 }
 
 export interface LayoutTableRow {
@@ -426,6 +469,11 @@ export interface LayoutTable {
 /** A floating table's frame, in the terms floating pictures use (floats.ts). */
 export interface LayoutTableFloating {
 	allowOverlap?: boolean;
+	keepWhole?: true;
+	/** For a paragraph-framed table, the left edge's offset from its authored frame origin. */
+	paragraphFrameIndentPx?: number;
+	/** A zero page-relative paragraph frame position can align beside the text column. */
+	autoParagraphFrameX?: true;
 	relativeFromH: 'page' | 'margin' | 'column';
 	alignH?: 'left' | 'center' | 'right' | 'inside' | 'outside';
 	offsetXPx: number;
@@ -460,6 +508,8 @@ export interface LayoutPageGeometry {
 	marginRightPx: number;
 	marginBottomPx: number;
 	marginLeftPx: number;
+	/** Physical paper and margins when this geometry is a story's measuring surface. */
+	drawingSizePage?: import('./float-relative-size').DrawingSizePage;
 }
 
 export interface LayoutColumns {
@@ -492,6 +542,8 @@ export interface LayoutSection {
 	suppressTrackBottomHyphenation?: true | 'moveLine';
 	/** Mode 15 limits paragraph-relative wrapping floats to the body text area. */
 	keepWrappingFloatsAboveBottomMargin?: true;
+	/** Legacy Word moves a non-wrapping sibling with text displaced sideways by wrapping floats. */
+	nonWrappingFloatsFollowText?: true;
 	/** Space after (px) of the previous section's last paragraph, which collapses with this one's first. */
 	leadingSpacingAfterPx?: number;
 	/** Measured Word compatibility modes 12 and 14 attach notes to body columns. */
@@ -517,6 +569,8 @@ export type OversizedCantSplitRow = 'split' | 'clip';
 
 export interface LayoutDocumentInput {
 	sections: LayoutSection[];
+	/** Resolves numbering restarts for placements that use the page's displayed parity. */
+	pageNumberValues?: (pages: import('./result').LayoutPageBox[]) => readonly number[];
 	/** Expands the vertical body margins to clear the page's in-flow header and footer. */
 	storyMargins?: StoryMargins;
 	/** Resolves header and footer wrap geometry during pagination, using the previous pass for fields. */
@@ -527,7 +581,7 @@ export interface LayoutDocumentInput {
 
 export type StoryMargins = (
 	pages: import('./result').LayoutPageBox[],
-) => Pick<LayoutPageGeometry, 'marginTopPx' | 'marginBottomPx'>;
+) => Pick<LayoutPageGeometry, 'marginTopPx' | 'marginBottomPx'> & { footerInsetPx?: number };
 
 export type StoryExclusions = (
 	pages: import('./result').LayoutPageBox[],

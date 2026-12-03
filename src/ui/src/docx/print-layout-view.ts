@@ -2,6 +2,7 @@ import { onFontSetChange } from '../fonts/font-set-events';
 import type { DocumentModel } from 'ooxml-core/docx';
 import {
 	listRevisions,
+	loadWordHyphenation,
 	reviewDocumentFormatting,
 	reviewFormattingWarnings,
 	type ReviewDisplayMode,
@@ -9,7 +10,9 @@ import {
 import {
 	createLayoutSession,
 	finalReviewStructure,
+	printBlockPages,
 	type LayoutResult,
+	type LayoutReviewOptions,
 } from 'ooxml-core/docx/layout';
 import { createCanvasMeasurer } from './canvas-measurer';
 import {
@@ -19,7 +22,6 @@ import {
 	type PrintLayoutOptions,
 } from './print-layout';
 import { createPageDecorator } from './print-header-footer';
-import { printBlockPages } from './print-block-pages';
 import { suppressedLineNumberParagraphs } from './print-line-numbers';
 
 const RELAYOUT_DELAY_MS = 32;
@@ -121,6 +123,8 @@ export function createPrintLayoutController(
 
 	let held = false;
 	let heldModel: DocumentModel | null = null;
+	let englishHyphenation: LayoutReviewOptions['englishHyphenation'];
+	let dictionaryLoad: ReturnType<typeof loadWordHyphenation>;
 	let plainPageContext:
 		| {
 				sections: DocumentModel['sections'];
@@ -135,12 +139,31 @@ export function createPrintLayoutController(
 			return;
 		}
 		lastModel = model;
+		const requested = loadWordHyphenation(model);
+		if (requested && !englishHyphenation && requested !== dictionaryLoad) {
+			dictionaryLoad = requested;
+			void requested.then((dictionary) => {
+				englishHyphenation = dictionary;
+				if (
+					dictionary &&
+					lastModel &&
+					!pendingModel &&
+					!element.hidden &&
+					connection !== 'disconnected'
+				)
+					relayout(lastModel);
+			});
+		}
+		const dictionary = requested && englishHyphenation;
 		const mode = getReviewMode();
 		const joined = new Set<string>();
 		if (mode === 'final') model = finalReviewStructure(model, (id) => joined.add(id));
 		const projected = reviewDocumentFormatting(model, mode);
 		model = projected.model;
-		result = session.layoutDocumentModel(model, { reviewDisplayMode: mode });
+		result = session.layoutDocumentModel(model, {
+			reviewDisplayMode: mode,
+			...(dictionary && { englishHyphenation: dictionary }),
+		});
 		projectionWarnings = reviewFormattingWarnings(projected.diagnostics);
 		if (
 			(mode === 'simple' || mode === 'original') &&
@@ -186,7 +209,15 @@ export function createPrintLayoutController(
 			model,
 			measurer,
 			readOnlyParagraphs: joined,
-			onPageRender: createPageDecorator(model, pages, new Date(), pictureUrl, mode, measurer),
+			onPageRender: createPageDecorator(
+				model,
+				pages,
+				new Date(),
+				pictureUrl,
+				mode,
+				measurer,
+				dictionary,
+			),
 			lineNumbers: (model.sections ?? []).map((section) => section.lineNumberSettings),
 			pageBorders: (model.sections ?? []).map((section) => section.pageBorders),
 			suppressedLineNumberParagraphs: suppressedLineNumberParagraphs(model),

@@ -1,5 +1,6 @@
 import { rowSpanOf, tableGrid } from '../table-grid';
 import { gridPrefixSums, spanWidth } from './grid-sums';
+import { spanOf } from '../table-grid';
 import {
 	resolveCellVisuals,
 	resolveThemeColorReference,
@@ -10,7 +11,11 @@ import {
 	type Table,
 	type TableBorderSide,
 } from '../index';
-import { resolveTableStyleFormattingCached, tableStyleRegionMask } from '../resolve-table';
+import {
+	resolveTableStyleFormattingCached,
+	tableLookForRow,
+	tableStyleRegionMask,
+} from '../resolve-table';
 import { expectDefined } from '../expect-defined';
 import {
 	addsParagraphSpacing,
@@ -26,7 +31,7 @@ import { contextualSpacingTwips, contextualStyleId } from '../contextual-spacing
 import { isEmptyParagraph } from '../paragraph-content';
 import { fontOf } from './paragraph-tokens';
 import { NO_TWIPS, ptToPx } from './units';
-import type { TableStyleConditionalFormatting } from '../table-model';
+import type { TableLook, TableStyleConditionalFormatting } from '../table-model';
 import type {
 	LayoutBorder,
 	LayoutCellBorders,
@@ -127,17 +132,19 @@ export function border(
 			: undefined;
 	const hex = cssHex(side.color);
 	const compound = compoundBorder(side.style, side.sizeEighthPoints ?? 4);
+	const thinStroke = preserveSingleWidth && (style === 'solid' || side.style === 'dashSmallGap');
 	// `sz` is in eighths of a point; a compound border takes the sum of its bands and gaps.
 	const widthPx = compound
 		? compound.reduce((sum, width) => sum + width, 0)
 		: Math.max(
-				style === 'double' ? 3 : preserveSingleWidth && style === 'solid' ? 0 : 1,
+				style === 'double' ? 3 : thinStroke ? 0 : 1,
 				(((side.sizeEighthPoints ?? 4) / 8) * 96) / 72,
 			);
 	const result: LayoutBorder = {
 		widthPx,
 		style,
 		color: themed ?? hex ?? '#000000',
+		...(side.style === 'dashSmallGap' ? { shortDash: true } : {}),
 		...(compound ? { compound } : {}),
 	};
 	if (!entry) {
@@ -229,7 +236,7 @@ export function adaptTable(
 			? { left: firstCellLeftMarginPx, right: lastCellRightMarginPx }
 			: undefined;
 	const alignFirstCellText =
-		profile.generation === 'legacy' &&
+		profile.generation === 'legacy' && (profile.mode !== undefined || indent !== undefined) &&
 		parentLayout === undefined &&
 		!table.floating &&
 		(!table.alignment || table.alignment === 'left');
@@ -239,15 +246,15 @@ export function adaptTable(
 	const defaultParagraphStyle = {
 		styleId: contextualStyleId({}, model.paragraphStyles) ?? 'Normal',
 	};
-	const tableStyleFor = (rowIndex: number, start: number): TableStyleConditionalFormatting => {
+	const tableStyleFor = (rowIndex: number, start: number, look: TableLook): TableStyleConditionalFormatting => {
 		if (!table.style || !model.tableStyles) return {};
-		const mask = tableStyleRegionMask(table.look, rowIndex, table.rows.length, start, columnCount);
+		const mask = tableStyleRegionMask(look, rowIndex, table.rows.length, start, columnCount);
 		let cached = styleByMask.get(mask);
 		if (!cached) {
 			cached = resolveTableStyleFormattingCached(
 				table.style,
 				model.tableStyles,
-				table.look,
+				look,
 				rowIndex,
 				table.rows.length,
 				start,
@@ -275,6 +282,7 @@ export function adaptTable(
 		return found < 0 ? undefined : table.rows[rowIndex]?.[found];
 	};
 	const rows: LayoutTableRow[] = table.rows.map((row, rowIndex) => {
+		const look = tableLookForRow(table, rowIndex);
 		const overrides = rowOverrides[rowIndex];
 		const layout = rowLayout(table.rowProperties?.[rowIndex]);
 		const tableBorders = overrides?.borders
@@ -286,7 +294,7 @@ export function adaptTable(
 			cells: row.map((cell, cellIndex): LayoutTableCell => {
 				const start = expectDefined(gridIndexes[rowIndex]?.[cellIndex], 'table cell grid index');
 				const span = cell.gridSpan ?? 1;
-				const tableStyle = tableStyleFor(rowIndex, start);
+				const tableStyle = tableStyleFor(rowIndex, start, look);
 				const visuals = resolveCellVisuals(
 					tableBorders,
 					cell,
@@ -330,8 +338,15 @@ export function adaptTable(
 					gridWidth(start, span) ?? (cell.widthTwips ? twipsToPx(cell.widthTwips) : undefined);
 				const xPx = grid ? gridWidth(0, start) : undefined;
 				const fill = cssHex(visuals.shadingFill);
-				const entry = merges?.rows[rowIndex]?.[cellIndex];
-				const rowSpan = merges && entry ? rowSpanOf(merges, entry) : 1;
+				// Layout can size a valid merge even if a different row prevents structure edits.
+				let rowSpan = 1;
+				if (cell.verticalMerge === 'restart') {
+					for (let index = rowIndex + 1; index < table.rows.length; index++) {
+						const below = cellAt(index, start);
+						if (below?.verticalMerge !== 'continue' || spanOf(below) !== span) break;
+						rowSpan++;
+					}
+				}
 				const blocks = cellSourceBlocks(cell);
 				const first = blocks[0];
 				const last = blocks.at(-1);
@@ -442,8 +457,14 @@ export function adaptTable(
 					},
 				}
 			: {}),
-		...(table.floating && parentLayout === undefined
-			? { floating: floatingFrame(table.floating, outerCellMarginsPx) }
+		...(table.floating
+			? { floating: {
+					...floatingFrame(table.floating, parentLayout === undefined ? outerCellMarginsPx : undefined),
+					...(table.floating.horizontalAnchor === 'margin' &&
+						!table.floating.xAlign && table.floating.xTwips === undefined &&
+						firstCellLeftMarginPx !== 0 && { offsetXPx: -firstCellLeftMarginPx }),
+					...(model.doNotBreakWrappedTables ? { keepWhole: true as const } : {}),
+				} }
 			: {}),
 		rows,
 	};

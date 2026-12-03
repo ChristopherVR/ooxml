@@ -39,6 +39,7 @@ export function tabLeaderRun(
 	font: LayoutFontSpec,
 	paragraphLeftPx: number,
 	xPx: number,
+	previousTabStopPx = 0,
 ): TabLeaderRun | undefined {
 	const character = CHARACTERS[leader];
 	if (!character) return undefined;
@@ -54,7 +55,13 @@ export function tabLeaderRun(
 	// The tab starts at the paragraph's left rounded to the grid plus the text before it, rounded,
 	// and the first cell is the first at or after it (276 lines: Calibri 8 to 24 pt and Arial 10 pt,
 	// 1405 to 1440 twip margins, 0 to 40 twip indents).
-	const start = Math.round(Math.round(left * UNITS_PER_PX) + xPx * UNITS_PER_PX);
+	// The text after a plain tab starts at that stop rounded on the same device grid.
+	const previousTabRows = previousTabStopPx * UNITS_PER_PX;
+	const start = Math.round(
+		Math.round(left * UNITS_PER_PX) +
+			Math.round(previousTabRows) +
+			(xPx * UNITS_PER_PX - previousTabRows),
+	);
 	const first = Math.ceil(start / advance);
 	const last = Math.floor(((left + xPx + widthPx) * UNITS_PER_PX) / advance + END_TOLERANCE);
 	const count = Math.max(0, last - first);

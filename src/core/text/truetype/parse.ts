@@ -33,6 +33,7 @@ export interface TrueTypeFont {
 	readonly capHeight: number | undefined;
 	/** `OS/2` `usWeightClass` (400 regular, 700 bold), when the font has an `OS/2` table. */
 	readonly weightClass: number | undefined;
+	/** The top offset above the baseline and thickness of a strikeout, in font units. */
 	/** `OS/2` `fsType`: embedding permissions (0 = installable). */
 	readonly embeddingFlags: number;
 	/** 0 short, 1 long `loca` offsets. */

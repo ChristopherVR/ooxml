@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { loadDocx, type Table } from './index';
 import { resolveTableCellMargins } from './table-margins';
@@ -35,7 +36,7 @@ describe('resolveTableCellMargins', () => {
 		).toMatchObject({ left: 20, right: 300, top: 0, bottom: 0 });
 	});
 
-	it('falls back to 10 twips with no table style, and to 108 with no styles part', () => {
+	it('uses 10 twips with no table style, and 108 for a programmatic model with no catalog', () => {
 		expect(resolveTableCellMargins({}, catalog(''))).toEqual({
 			top: 0,
 			right: 10,
@@ -76,6 +77,37 @@ const courier: TextMeasurer = {
 };
 
 describe('cell margins in documents Word saved', () => {
+	it('uses 10 twips for a minimal package with no styles part and preserves that on save', async () => {
+		const zip = new JSZip();
+		const opc = 'http://schemas.openxmlformats.org/package/2006';
+		const office = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+		zip.file(
+			'[Content_Types].xml',
+			`<Types xmlns="${opc}/content-types">` +
+				'<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+				'</Types>',
+		);
+		zip.file(
+			'_rels/.rels',
+			`<Relationships xmlns="${opc}/relationships"><Relationship Id="rId1" Type="${office}/officeDocument" Target="word/document.xml"/></Relationships>`,
+		);
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${W}"><w:body><w:tbl><w:tblPr/><w:tblGrid/>` +
+				'<w:tr><w:tc><w:p><w:r><w:t>A1</w:t></w:r></w:p></w:tc></w:tr></w:tbl>' +
+				'</w:body></w:document>',
+		);
+		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const saved = await JSZip.loadAsync(await loaded.save());
+		expect(saved.file('word/styles.xml')).toBeNull();
+		const reopened = await loadDocx(await saved.generateAsync({ type: 'uint8array' }));
+		for (const { model } of [loaded, reopened]) {
+			const result = layoutDocumentModel(model, courier);
+			const box = result.pages[0]!.columns[0]!.blocks[0] as LayoutTableBox;
+			expect(box.rows[0]!.geometry![0]!.paddingLeftPx).toBeCloseTo(10 / 15);
+		}
+	});
+
 	it.each(['style-none', 'style-default', 'style-chain', 'style-own'])(
 		'%s lays its AutoFit columns out on the grid Word wrote',
 		async (name) => {

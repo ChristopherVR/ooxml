@@ -153,9 +153,9 @@ export function paintPageShape(
 		page.lineStyle(
 			(shape.strokeWidthPx * 3) / 4,
 			shape.lineCap === 'round' ? 1 : shape.lineCap === 'square' ? 2 : 0,
-			(shape.lineJoin ?? (inline ? 'round' : undefined)) === 'round'
+			(shape.strokeJoin ?? (inline ? 'round' : undefined)) === 'round'
 				? 1
-				: shape.lineJoin === 'bevel'
+				: shape.strokeJoin === 'bevel'
 					? 2
 					: 0,
 		);

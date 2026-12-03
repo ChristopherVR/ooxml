@@ -27,7 +27,7 @@ function lastCharOf(node: OmmlNode): string {
 }
 
 /** A run of text: letters are italic unless the run asks for upright, operators get spacing. */
-function layoutRun(node: OmmlNode, style: MathStyle, atStart: boolean): Box {
+function layoutRun(node: OmmlNode, style: MathStyle, atStart: boolean, following: string): Box {
 	const text = readText(node);
 	if (!text) return emptyBox();
 	const rPr = child(node, 'm:rPr');
@@ -38,9 +38,9 @@ function layoutRun(node: OmmlNode, style: MathStyle, atStart: boolean): Box {
 	const plain = style.plain || nor || sty === 'p' || sty === 'b';
 	const bold = Boolean(style.bold) || sty === 'b' || sty === 'bi';
 	const boxes: Box[] = [];
-	let index = 0;
 	let previous = atStart ? '(' : 'x';
-	for (const raw of Array.from(text)) {
+	const glyphs = Array.from(text);
+	for (const [index, raw] of glyphs.entries()) {
 		// Word draws the minus sign (U+2212) for a typed hyphen-minus.
 		const ch = raw === '-' ? '\u2212' : raw;
 		const italic = !plain && /[A-Za-zα-ω]/.test(ch);
@@ -51,8 +51,15 @@ function layoutRun(node: OmmlNode, style: MathStyle, atStart: boolean): Box {
 		previous = ch;
 		const width = glyphEm(ch, bold) * style.size;
 		const pad = spaced * style.size;
+		// Word leaves one sixth of an em after math punctuation, including across runs.
+		// A colon before white space and a comma in a number use the authored spacing.
+		const next = glyphs[index + 1] ?? following;
+		const punctuated =
+			!nor &&
+			next !== '' &&
+			(ch === ';' || (ch === ':' && !/\s/.test(next)) || (ch === ',' && !/[\d\s]/.test(next)));
 		const box = emptyBox();
-		box.width = width + pad * 2;
+		box.width = width + pad * 2 + (punctuated ? style.size / 6 : 0);
 		box.ascent = style.size * 0.78;
 		box.descent = style.size * 0.22;
 		if (ch !== ' ' || width)
@@ -67,7 +74,6 @@ function layoutRun(node: OmmlNode, style: MathStyle, atStart: boolean): Box {
 				fit: width,
 			});
 		boxes.push(box);
-		index++;
 	}
 	return mergeText(row(boxes));
 }
@@ -98,24 +104,36 @@ function mergeText(box: Box): Box {
 
 /** The boxes of every content child of `node`, in document order. */
 export function layoutChildren(node: OmmlNode, style: MathStyle): Box {
-	const boxes: Box[] = [];
-	let last = '';
+	const content: { tag: string; item: OmmlNode }[] = [];
 	for (const key of Object.keys(node)) {
 		if (key.startsWith('@_') || key === '#text') continue;
 		const tag = stripXmlOrderSuffix(key);
+		if (/Pr$/.test(tag)) continue;
 		for (const item of ensureArray(node[key])) {
-			const atStart = boxes.length === 0 || (last !== '' && isUnaryContext(last));
-			boxes.push(layoutElement(tag, item, style, atStart));
-			last = tag === 'm:r' ? lastCharOf(item) : '';
+			if (tag !== 'm:r' || readText(item)) content.push({ tag, item });
 		}
+	}
+	const boxes: Box[] = [];
+	let last = '';
+	for (const [index, { tag, item }] of content.entries()) {
+		const atStart = index === 0 || (last !== '' && isUnaryContext(last));
+		const next = content[index + 1];
+		const following = !next ? '' : next.tag === 'm:r' ? readText(next.item).charAt(0) : '\uFFFC';
+		boxes.push(layoutElement(tag, item, style, atStart, following));
+		last = tag === 'm:r' ? lastCharOf(item) : '';
 	}
 	return row(boxes);
 }
 
-function layoutElement(tag: string, node: OmmlNode, style: MathStyle, atStart: boolean): Box {
-	if (tag === 'm:r') return layoutRun(node, style, atStart);
+function layoutElement(
+	tag: string,
+	node: OmmlNode,
+	style: MathStyle,
+	atStart: boolean,
+	following: string,
+): Box {
+	if (tag === 'm:r') return layoutRun(node, style, atStart, following);
 	if (tag === 'm:oMath' || tag === 'm:oMathPara') return layoutChildren(node, style);
-	if (/Pr$/.test(tag) || tag === 'm:ctrlPr') return emptyBox();
 	return layoutStructure(tag, node, style, { layout: layoutChildren, script: scriptStyle });
 }
 

@@ -69,6 +69,7 @@ export function drawColourText(
 					? { adjustments: spacing.adjustments.slice(start, end) }
 					: {}),
 				...(spacing.kerning ? { kerning: spacing.kerning.slice(start, end) } : {}),
+
 			});
 	};
 	chars.forEach((char, index) => {

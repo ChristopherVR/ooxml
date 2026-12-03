@@ -9,6 +9,7 @@ import {
 	parseDrawingLine,
 } from '../drawingml/index';
 import type { DrawingLine } from '../drawingml/index';
+import { drawingParagraphText, parseDrawingRichTextBody } from '../drawingml/read-text-body';
 import { buildXml } from '../xml/index';
 import { lookupPresetShape } from '../geometry/preset-shape-evaluator';
 import type { ShapeSpec } from './shape-model';
@@ -129,18 +130,20 @@ export function isTextBoxShape(graphicData: XmlElement | undefined): boolean {
 	return child(shapeElement(graphicData), WPS_NS, 'cNvSpPr')?.getAttribute('txBox') === '1';
 }
 
-/** Parses a single `wps:wsp` element into a `ShapeSpec` (used directly and for `wpg:wgp` children). */
+/** Reads WordprocessingML shapes and read-only DrawingML shapes in a locked canvas. */
 export function parseShapeElement(
 	wsp: XmlElement | undefined,
 	textBox = false,
 ): ShapeSpec | undefined {
 	if (!wsp) return undefined;
-	const spPr = child(wsp, WPS_NS, 'spPr');
+	const drawingShape = wsp.namespaceURI === A_NS;
+	const ns = drawingShape ? A_NS : WPS_NS;
+	const spPr = child(wsp, ns, 'spPr');
 	if (!spPr) return undefined;
 	const custom = child(spPr, A_NS, 'custGeom');
 	const geometry = parseDrawingGeometry(spPr);
 	if (geometry.issue || (!custom && !lookupPresetShape(geometry.geometry))) return undefined;
-	const style = child(wsp, WPS_NS, 'style');
+	const style = child(wsp, ns, 'style');
 	const parsedFill = parseDrawingFill(spPr);
 	const ln = child(spPr, A_NS, 'ln');
 	// What the shape does not set itself comes from its style; without one there is none.
@@ -175,8 +178,12 @@ export function parseShapeElement(
 			? { index: effectIndex, ...(effectColor && { color: effectColor }) }
 			: undefined;
 	const fontColor = parseDrawingColorIn(child(style, A_NS, 'fontRef'));
-	const text = textBox ? undefined : shapeParagraphs(wsp);
-	const simple = !textBox && spPrIsSimple(spPr);
+	const text = drawingShape
+		? parseDrawingRichTextBody(child(wsp, A_NS, 'txBody'))?.paragraphs.map(drawingParagraphText)
+		: textBox
+			? undefined
+			: shapeParagraphs(wsp);
+	const simple = !drawingShape && !textBox && spPrIsSimple(spPr);
 	const plain = simple ? plainText(wsp) : { plain: false };
 	return {
 		preset: geometry.geometry,

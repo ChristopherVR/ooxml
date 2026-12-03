@@ -63,6 +63,13 @@ export function parseTableBorders(
 export function parseShadingFill(shd: XmlElement | undefined): string | undefined {
 	return parseRgbColor(getW(shd, 'fill'));
 }
+
+/** A paragraph's explicit automatic background clears shading inherited from its style. */
+export function parseParagraphShadingFill(shd: XmlElement | undefined): string | undefined {
+	return getW(shd, 'val') === 'nil' || (getW(shd, 'fill') === 'auto' && !getW(shd, 'themeFill'))
+		? 'auto'
+		: parseShadingFill(shd);
+}
 export function parseShadingThemeFill(shd: XmlElement | undefined) {
 	const theme = enumValue(isStThemeColor, getW(shd, 'themeFill'), 'w:themeFill');
 	if (!theme) return undefined;

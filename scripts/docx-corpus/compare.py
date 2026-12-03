@@ -145,12 +145,14 @@ def count_pdf_pages(path):
         return pdf.page_count
 
 
-def render_headless(bun, source, candidate, sha256, fonts, timeout, clock=None):
+def render_headless(bun, source, candidate, sha256, fonts, timeout, clock=None, short_date_format=None):
     args = [bun, str(HERE / "render.ts"), str(source), str(candidate), sha256]
-    if clock or fonts:
+    if short_date_format or clock or fonts:
         args.append(str(fonts) if fonts else "")
-    if clock:
+    if short_date_format or clock:
         args.append(clock or "")
+    if short_date_format:
+        args.append(short_date_format)
     proc = subprocess.run(
         args,
         timeout=timeout, capture_output=True, encoding="utf-8", errors="replace",
@@ -197,6 +199,7 @@ def main():
     p.add_argument("--documents", type=Path, help="Render candidates from this DOCX cache.")
     p.add_argument("--fonts", type=Path, help="Manifest of TTF files for candidate exports.")
     p.add_argument("--clock", help="ISO date and time for date and time fields in headless exports.")
+    p.add_argument("--short-date-format", help="Regional short-date format code for linked chart axes in headless exports.")
     p.add_argument("--viewer-layout", action="store_true", help="Compare PDFs and Print Layout page counts from the browser pass.")
     p.add_argument("--without-word", action="store_true", help="Validate the candidate PDF pipeline without Word references.")
     p.add_argument("--reference-engine", choices=REFERENCE_ENGINES, default="word")
@@ -211,7 +214,7 @@ def main():
     args = p.parse_args()
     if args.limit is not None and args.limit < 1 or args.timeout < 1 or not 0 <= args.pixel_regression <= 1:
         p.error("Invalid document limit, timeout, or pixel tolerance.")
-    if args.viewer_layout and (args.documents or args.clock):
+    if args.viewer_layout and (args.documents or args.clock or args.short_date_format):
         p.error("The browser pass supplies its own PDFs and regional settings.")
     if args.without_word and (args.baseline or args.require_reference_metadata or args.require_exact or args.exact):
         p.error("Baseline and exact comparisons require reference PDFs.")
@@ -236,6 +239,8 @@ def main():
         profile.update(pixelTolerance=0, rasterMode="exact")
     if args.clock:
         profile["clock"] = args.clock
+    if args.short_date_format:
+        profile["shortDateFormat"] = args.short_date_format
     entries = docs(args.manifest)[:args.limit]
     prior = json.loads(args.baseline.read_text(encoding="utf-8")) if args.baseline else None
     recoveries = {}
@@ -269,7 +274,7 @@ def main():
             if args.documents:
                 observed_error = render_headless(
                     bun, args.documents / f"{id_}.docx", candidate, entry["sha256"], args.fonts, args.timeout,
-                    args.clock,
+                    args.clock, args.short_date_format,
                 )
             elif args.viewer_layout or expected_error:
                 facts = json.loads(candidate.with_suffix(".json").read_text(encoding="utf-8"))

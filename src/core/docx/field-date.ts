@@ -24,6 +24,10 @@ export function dateFieldResult(
 	now: Date,
 	locale = 'en-US',
 ): string {
-	const picture = datePicture(instr) ?? (name === 'DATE' ? 'M/d/yyyy' : 'h:mm am/pm');
-	return formatDatePicture(now, picture, { locale, monthAfterDay: true });
+	const picture = datePicture(instr);
+	return formatDatePicture(now, picture ?? (name === 'DATE' ? 'M/d/yyyy' : 'h:mm am/pm'), {
+		locale,
+		monthAfterDay: true,
+		uppercasePeriod: picture !== undefined,
+	});
 }

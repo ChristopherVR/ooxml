@@ -41,6 +41,17 @@ export const THEME_FONT_ATTRIBUTES = {
 	eastAsia: ['eastAsiaTheme', 'EastAsia'],
 	cs: ['cstheme', 'Bidi'],
 } as const;
+export function themeFontTarget(
+	reference: ThemeFontReference,
+	slot: ThemeFontScript,
+): 'latin' | 'eastAsia' | 'complexScript' {
+	if (reference === 'major' || reference === 'minor') {
+		return slot === 'cs' ? 'complexScript' : slot === 'eastAsia' ? 'eastAsia' : 'latin';
+	}
+	if (reference.endsWith('Bidi')) return 'complexScript';
+	if (reference.endsWith('EastAsia')) return 'eastAsia';
+	return 'latin';
+}
 /** Word `ST_Underline` styles beyond the plain single-line toggle. */
 export type WordUnderlineStyle =
 	| 'single'

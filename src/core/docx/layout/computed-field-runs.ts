@@ -5,11 +5,14 @@
 // draws on its `end` marker, which takes one position like every field marker.
 import { documentParagraphs } from '../cell-blocks';
 import { computedFields, type ComputedFieldResult } from '../computed-fields';
-import { fieldResultSpans } from '../field-result-spans';
+import { fieldResultSpans, type FieldResultSpan } from '../field-result-spans';
 import type { DocumentModel, Paragraph } from '../model';
 import type { LayoutBlock, LayoutDocumentInput, LayoutParagraph, LayoutRun } from './input';
 import { reviewSourceLength } from './review-display';
 import { allCapsText, smallCapsText } from '../caps-display';
+import { dateFieldResult } from '../field-date';
+import { fieldName } from '../field-runs';
+import { resolveRunFormatting } from '../run-formatting';
 
 /** A stretch of a paragraph's source positions and what it draws. */
 interface Patch {
@@ -20,8 +23,39 @@ interface Patch {
 	source: string;
 }
 
+/** Word takes the clock and picture from the nested DATE or TIME in a legacy form field. */
+function formClockResult(
+	field: FieldResultSpan,
+	spans: readonly FieldResultSpan[],
+	paragraph: Paragraph,
+	model: DocumentModel,
+	now: Date,
+): ComputedFieldResult | undefined {
+	if (fieldName(field.instr) !== 'FORMTEXT') return undefined;
+	const type = paragraph.runs[field.from]?.formField?.textInput?.type;
+	if (type !== 'currentDate' && type !== 'currentTime') return undefined;
+	for (const nested of spans) {
+		if (nested.from <= field.from || nested.to >= field.insertAt || nested.locked) continue;
+		const name = fieldName(nested.instr);
+		if (name !== 'DATE' && name !== 'TIME') continue;
+		const run = paragraph.runs[field.runs[0] ?? field.from]!;
+		const formatting = resolveRunFormatting(run, {
+			runCatalog: model.characterStyles,
+			paragraphCatalog: model.paragraphStyles,
+			paragraphStyleId: paragraph.style,
+		});
+		return { text: dateFieldResult(name, nested.instr, now, formatting.language) };
+	}
+	return undefined;
+}
+
 /** The source stretches of `paragraph` whose drawing a computed field changes. */
-function patches(paragraph: Paragraph, fields: ReturnType<typeof computedFields>): Patch[] {
+function patches(
+	paragraph: Paragraph,
+	fields: ReturnType<typeof computedFields>,
+	model: DocumentModel,
+	now: Date,
+): Patch[] {
 	if (!paragraph.runs.some((run) => run.field || run.fieldChar)) return [];
 	const starts: number[] = [];
 	let offset = 0;
@@ -35,9 +69,11 @@ function patches(paragraph: Paragraph, fields: ReturnType<typeof computedFields>
 		source: paragraph.runs[at]!.text,
 	});
 	const found: Patch[] = [];
-	for (const field of fieldResultSpans(paragraph.runs, { resultless: true })) {
+	const spans = fieldResultSpans(paragraph.runs, { resultless: true });
+	for (const field of spans) {
 		if (field.locked) continue;
-		const result = fields.result(field, paragraph);
+		const result =
+			formClockResult(field, spans, paragraph, model, now) ?? fields.result(field, paragraph);
 		if (!result) continue;
 		if (field.resultless) found.push({ ...stretch(field.to), result });
 		else
@@ -55,19 +91,11 @@ function patched(run: LayoutRun, patch: Patch, first: boolean): LayoutRun {
 	const text = first && result ? result.text : '';
 	// A run drawn in capitals (`w:caps`) shows its result in capitals too, in French (France)
 	// without the accents of the letters the formatting capitalised.
-	const capsLanguage =
-		run.text === patch.source
-			? undefined
-			: run.text === patch.source.toUpperCase()
-				? ''
-				: run.text === allCapsText(patch.source, 'fr-FR')
-					? 'fr-FR'
-					: undefined;
 	return {
 		...run,
 		text:
-			capsLanguage !== undefined
-				? allCapsText(text, capsLanguage)
+			run.capsLanguage !== undefined
+				? allCapsText(text, run.capsLanguage)
 				: // A French (France) small caps run lost its accents the same way.
 					run.smallCaps && run.text !== patch.source
 					? smallCapsText(text, 'fr-FR')
@@ -75,15 +103,18 @@ function patched(run: LayoutRun, patch: Patch, first: boolean): LayoutRun {
 		sourceLength,
 		...(first && result?.fontFamily ? { fontFamily: result.fontFamily } : {}),
 		...(first && result?.fontSizePt ? { fontSizePt: result.fontSizePt } : {}),
+		...(first && result?.toggleBold ? { bold: !run.bold } : {}),
 	};
 }
 
 function paragraphWithResults(
 	paragraph: LayoutParagraph,
-	model: Paragraph | undefined,
+	source: Paragraph | undefined,
 	fields: ReturnType<typeof computedFields>,
+	model: DocumentModel,
+	now: Date,
 ): LayoutParagraph {
-	const list = model ? patches(model, fields) : [];
+	const list = source ? patches(source, fields, model, now) : [];
 	if (!list.length) return paragraph;
 	let offset = 0;
 	let changed = false;
@@ -134,13 +165,20 @@ function hasAnyField(blocks: readonly DocumentModel['blocks'][number][]): boolea
 export function withComputedFieldRuns(
 	input: LayoutDocumentInput,
 	model: DocumentModel,
+	bookmarkBlocks?: readonly DocumentModel['blocks'][number][],
+	now = new Date(),
+	bookmarkPages?: ReadonlyMap<string, string>,
 ): LayoutDocumentInput {
 	if (!hasAnyField(model.blocks)) return input;
-	const fields = computedFields(model);
+	const fields = computedFields(model, {
+		sequences: true,
+		...(bookmarkBlocks && { bookmarkBlocks }),
+		...(bookmarkPages && { bookmarkPages }),
+	});
 	const paragraphs = new Map(documentParagraphs(model.blocks).map((item) => [item.id, item]));
 	const block = (item: LayoutBlock): LayoutBlock => {
 		if (item.kind === 'paragraph')
-			return paragraphWithResults(item, paragraphs.get(item.id), fields);
+			return paragraphWithResults(item, paragraphs.get(item.id), fields, model, now);
 		let changed = false;
 		const rows = item.rows.map((row) => {
 			const cells = row.cells.map((cell) => {

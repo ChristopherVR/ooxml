@@ -247,6 +247,9 @@ export function appendInlineNode(runs: TextRun[], child: ProseMirrorNode): void 
 				...(typeof child.attrs.transform === 'string'
 					? { transform: JSON.parse(child.attrs.transform) }
 					: {}),
+				...(typeof child.attrs.inlineEffectExtentPx === 'string'
+					? { inlineEffectExtentPx: JSON.parse(child.attrs.inlineEffectExtentPx) }
+					: {}),
 				...(typeof child.attrs.pictureFill === 'string'
 					? { pictureFill: JSON.parse(child.attrs.pictureFill) }
 					: {}),

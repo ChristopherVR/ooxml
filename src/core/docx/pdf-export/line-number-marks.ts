@@ -1,7 +1,7 @@
 // Line numbers on a laid-out page (`w:lnNumType`): DOM-free, shared by Print Layout and the PDF
 // export (`page-marks.ts`).
 import { resolveParagraphFormatting, type DocumentModel } from '../index';
-import type { LayoutResult } from '../layout/index';
+import type { LayoutLine, LayoutResult } from '../layout/index';
 
 /** Line numbering of a section, as the section model gives it. */
 export interface PrintLineNumbering {
@@ -25,6 +25,7 @@ export interface LineNumberMark {
 }
 
 type Page = LayoutResult['pages'][number];
+type OnLineNumberMark = (line: LayoutLine, mark: LineNumberMark, columnLeftPx: number) => void;
 
 /** Advances the body-line counter across columns/pages, skipping suppressed paragraphs. */
 export function lineNumberMarks(
@@ -32,6 +33,7 @@ export function lineNumberMarks(
 	settings: PrintLineNumbering,
 	counter: { next: number; section: number },
 	suppressed?: ReadonlySet<string>,
+	onMark?: OnLineNumberMark,
 ): LineNumberMark[] {
 	const newSection = counter.section !== page.sectionIndex;
 	if (
@@ -42,23 +44,25 @@ export function lineNumberMarks(
 		counter.next = settings.start;
 	counter.section = page.sectionIndex;
 	const marks: LineNumberMark[] = [];
-	const gap = (settings.distanceTwips ?? 360) / 15;
-	for (const column of page.columns)
+	const gap = (settings.distanceTwips || 360) / 15;
+	for (const column of page.columns) {
+		const columnLeftPx = page.marginLeftPx + column.xPx;
 		for (const block of column.blocks) {
-			if (block.kind !== 'paragraph' || suppressed?.has(block.blockId)) continue;
+			if (block.kind !== 'paragraph' || block.floating || suppressed?.has(block.blockId)) continue;
 			for (const line of block.lines) {
 				const number = counter.next++;
 				if (number % settings.countBy !== 0) continue;
 				const topPx = page.marginTopPx + block.yPx + line.yPx;
-				marks.push({
+				const mark = {
 					number,
-					rightPx: page.marginLeftPx + column.xPx - gap,
+					rightPx: columnLeftPx - gap,
 					topPx,
 					heightPx: line.heightPx,
 					baselinePx: topPx + (line.baselinePx ?? line.heightPx * 0.8),
-					...(line.extraBelowPx !== undefined ? { extraBelowPx: line.extraBelowPx } : {}),
-					...(line.spaceAfterPx !== undefined ? { spaceAfterPx: line.spaceAfterPx } : {}),
-				});
+				};
+				marks.push(mark);
+				onMark?.(line, mark, columnLeftPx);
+			}
 			}
 		}
 	return marks;
@@ -73,6 +77,7 @@ export function pageLineNumberMarks(
 	numbering: ReadonlyArray<PrintLineNumbering | undefined>,
 	counter: { next: number; section: number },
 	suppressed?: ReadonlySet<string>,
+	onMark?: OnLineNumberMark,
 ): LineNumberMark[] {
 	const bands = new Map<number, Page['columns']>();
 	for (const column of page.columns) {
@@ -86,7 +91,13 @@ export function pageLineNumberMarks(
 		const settings = numbering[sectionIndex];
 		if (settings)
 			marks.push(
-				...lineNumberMarks({ ...page, sectionIndex, columns }, settings, counter, suppressed),
+				...lineNumberMarks(
+					{ ...page, sectionIndex, columns },
+					settings,
+					counter,
+					suppressed,
+					onMark,
+				),
 			);
 	}
 	return marks;

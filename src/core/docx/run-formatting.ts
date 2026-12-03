@@ -38,9 +38,11 @@ const OVERRIDE_KEYS = [
 	'color',
 	'colorTheme',
 	'characterSpacingTwips',
+	'snapToGrid',
 	'textScalePercent',
 	'ligatures',
 	'textShadow',
+	'textScene3d',
 	'kerningHalfPoints',
 	'positionHalfPoints',
 	'textBorder',
@@ -61,16 +63,35 @@ export const DIRECT_RUN_PROPERTY_KEYS = [
 
 function mergeRunStyle(prior: RunFormatting, next: RunFormatting): RunFormatting {
 	const result = mergeDefined(prior, next);
-	if (next.fontTheme) result.fontTheme = { ...prior.fontTheme, ...next.fontTheme };
-	replaceThemeFallbacks(result, next);
+	replaceThemeFallbacks(result, next, prior.fontTheme);
 	return result;
 }
 
-function replaceThemeFallbacks(result: RunFormatting, next: RunFormatting): void {
+function replaceThemeFallbacks(
+	result: RunFormatting,
+	next: RunFormatting,
+	priorFontTheme: RunFormatting['fontTheme'],
+): void {
 	// A new direct value replaces the inherited reference and vice versa. If both
 	// came from the same level, keep the literal as the theme reference's fallback.
 	if (next.color !== undefined && next.colorTheme === undefined) delete result.colorTheme;
 	if (next.colorTheme && next.color === undefined) delete result.color;
+	// The rFonts attributes cascade individually. A Complex Script theme choice does not reset
+	// the Latin slots inherited from document defaults or styles.
+	if (
+		priorFontTheme &&
+		(next.fontTheme || next.fontFamilyEastAsia || next.fontFamilyComplexScript)
+	) {
+		const theme = { ...priorFontTheme, ...next.fontTheme };
+		if (next.fontFamilyEastAsia && !next.fontTheme?.eastAsia) delete theme.eastAsia;
+		if (next.fontFamilyComplexScript && !next.fontTheme?.cs) delete theme.cs;
+		if (Object.keys(theme).length) result.fontTheme = theme;
+		else delete result.fontTheme;
+	}
+	if (next.fontTheme?.eastAsia && next.fontFamilyEastAsia === undefined)
+		delete result.fontFamilyEastAsia;
+	if (next.fontTheme?.cs && next.fontFamilyComplexScript === undefined)
+		delete result.fontFamilyComplexScript;
 	// A run that names an ASCII font alone (`fontHAnsiInherited`) keeps the hAnsi font it inherits.
 	if (next.fontFamily !== undefined) {
 		const role = result.fontTheme?.hAnsi ?? result.fontHAnsiTheme;
@@ -168,6 +189,7 @@ interface BaseRunState {
 const baseRunCaches = new WeakMap<RunStyleCatalog, WeakMap<object, Map<string, BaseRunState>>>();
 
 function applyOverrides(result: RunFormatting, level: RunFormatting): void {
+	const priorFontTheme = result.fontTheme;
 	for (const key in level) {
 		if (key === 'fontTheme') continue;
 		if (!OVERRIDE_KEY_SET.has(key)) continue;
@@ -179,9 +201,11 @@ function applyOverrides(result: RunFormatting, level: RunFormatting): void {
 		level.color !== undefined ||
 		level.colorTheme !== undefined ||
 		level.fontFamily !== undefined ||
+		level.fontFamilyEastAsia !== undefined ||
+		level.fontFamilyComplexScript !== undefined ||
 		level.fontTheme !== undefined
 	) {
-		replaceThemeFallbacks(result, level);
+		replaceThemeFallbacks(result, level, priorFontTheme);
 	}
 }
 

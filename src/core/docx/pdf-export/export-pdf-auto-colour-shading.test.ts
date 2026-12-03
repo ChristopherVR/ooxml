@@ -11,7 +11,7 @@ async function textColors(name: string): Promise<string[]> {
 	);
 	const { bytes } = await exportDocxPdf(model, { measurer: createFakeMeasurer() });
 	const page = await (await openPdf(bytes)).page(0);
-	return page.spans.map((span) => span.color);
+	return page.spans.filter((span) => span.text.trim()).map((span) => span.color);
 }
 
 // Word 16 draws automatic-colour text white on a dark shading and keeps an explicit black (#436).

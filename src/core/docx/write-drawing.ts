@@ -7,7 +7,7 @@ import { RELATIONSHIP_TYPES } from '../opc/index';
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Writes inline picture runs: reuses original wp:inline/pic:pic XML verbatim (only patching
 // extent/alt text) for unchanged pictures, and synthesizes a minimal valid drawing for insertions.
-import type { InlineImage } from './model';
+import type { InlineImage, ParagraphStyleCatalog } from './model';
 import { EMU_PER_PIXEL } from './drawing';
 import { buildWatermarkRun } from './watermark';
 import { buildPictureWatermarkRun } from './picture-watermark';
@@ -126,7 +126,16 @@ function buildInlineDrawing(
 	extent.setAttribute('cx', cx);
 	extent.setAttribute('cy', cy);
 	const effectExtent = el(doc, WP_NS, 'wp:effectExtent');
-	for (const side of ['l', 't', 'r', 'b']) effectExtent.setAttribute(side, '0');
+	for (const [attribute, side] of [
+		['l', 'left'],
+		['t', 'top'],
+		['r', 'right'],
+		['b', 'bottom'],
+	] as const)
+		effectExtent.setAttribute(
+			attribute,
+			String(Math.round((image.inlineEffectExtentPx?.[side] ?? 0) * EMU_PER_PIXEL)),
+		);
 	const docPr = el(doc, WP_NS, 'wp:docPr');
 	docPr.setAttribute('id', docPrId);
 	docPr.setAttribute('name', image.drawingName ?? `Picture ${docPrId}`);
@@ -227,6 +236,7 @@ export function createImageRun(
 	loaded: InlineImage | undefined,
 	old: XmlElement | undefined,
 	allocator?: RelationshipAllocator,
+	styles?: ParagraphStyleCatalog,
 ): XmlElement {
 	const node = old ?? makeW(doc, 'r');
 	const oldDrawing = findDrawingChild(old);
@@ -238,7 +248,7 @@ export function createImageRun(
 		base &&
 		oldDrawing &&
 		textBoxBlocksChanged(image, base) &&
-		patchTextBoxBlocks(doc, oldDrawing, oldContainer, image, base, allocator)
+		patchTextBoxBlocks(doc, oldDrawing, oldContainer, image, base, allocator, styles)
 	)
 		base = {
 			...base,
@@ -391,7 +401,7 @@ export function createImageRun(
 			},
 			251658240 + (Number(id) % 4096) * 1024,
 		);
-		writeTextBoxBlocks(doc, drawing, image, allocator);
+		writeTextBoxBlocks(doc, drawing, image, allocator, styles);
 		node.appendChild(drawing);
 		return node;
 	}
@@ -441,7 +451,7 @@ export function createImageRun(
 		const drawing = buildTextBoxDrawing(doc, image, allocator.docPrIds.next());
 		// WordArt keeps the run look its writer gives it; plain lines keep the simple, editable form.
 		if (!image.textBoxContent?.wordArt && !blocksArePlainLines(image))
-			writeTextBoxBlocks(doc, drawing, image, allocator);
+			writeTextBoxBlocks(doc, drawing, image, allocator, styles);
 		patchArrangement(doc, drawing, image);
 		node.appendChild(drawing);
 		return node;

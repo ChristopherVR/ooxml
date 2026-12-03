@@ -11,7 +11,7 @@
  *
  * @module docx/layout/webfont-runs
  */
-import { resolveThemeFontReference } from '../default-theme';
+import { themeRunFont } from '../default-theme';
 import { hAnsiFont, segmentByFontSlot } from './script-fonts';
 import type { WebfontRun } from '../../text/webfonts';
 import { documentBlockLists } from '../document-paragraphs';
@@ -34,8 +34,10 @@ export function collectDocxWebfontRuns(model: DocumentModel): WebfontRun[] {
 	const push: Push = (run) => {
 		if (run.text !== '') runs.push(run);
 	};
-	const familyOf = (formatting: RunFormatting) =>
-		resolveThemeFontReference(theme, formatting.fontTheme?.ascii, 'ascii') ?? formatting.fontFamily;
+	const familyOf = (formatting: RunFormatting) => {
+		const role = formatting.fontTheme?.ascii ?? formatting.fontTheme?.hAnsi;
+		return themeRunFont(theme, role, 'ascii') ?? formatting.fontFamily;
+	};
 	/** The font an empty paragraph (and the caret in it) is drawn in: no text, but a face to load. */
 	const emptyRun = (formatting: RunFormatting): void => {
 		runs.push({
@@ -52,14 +54,9 @@ export function collectDocxWebfontRuns(model: DocumentModel): WebfontRun[] {
 		const italic = formatting.italic === true;
 		const fonts = {
 			latin,
-			eastAsia:
-				formatting.fontFamilyEastAsia ||
-				resolveThemeFontReference(theme, formatting.fontTheme?.eastAsia, 'eastAsia') ||
-				latin,
+			eastAsia: formatting.fontFamilyEastAsia || themeRunFont(theme, formatting.fontTheme?.eastAsia, 'eastAsia') || latin,
 			complexScript:
-				formatting.fontFamilyComplexScript ||
-				resolveThemeFontReference(theme, formatting.fontTheme?.cs, 'cs') ||
-				latin,
+				formatting.fontFamilyComplexScript || themeRunFont(theme, formatting.fontTheme?.cs, 'cs') || latin,
 			symbol: latin,
 		};
 		for (const piece of segmentByFontSlot(text, {

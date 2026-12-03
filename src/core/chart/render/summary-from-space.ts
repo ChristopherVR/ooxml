@@ -3,6 +3,7 @@
 // colours. Lifted from the spreadsheet chart reader so every format maps a chart part one way.
 import { summaryMarkers } from './chart-view-markers';
 import { chartSourceValues } from '../data-cache';
+import { resolveAutoTitleText } from '../auto-title';
 import type { ChartGroupKind, ChartSpace } from '../model';
 import type { ChartDataLabels, ChartShapeProperties, ChartSpaceSeries } from '../model-series';
 import type { ChartStyleDefinition } from '../style-definition';
@@ -126,6 +127,22 @@ export function chartSummarySeries(
 	return out;
 }
 
+function groupSeries(
+	group: ChartSpace['plotArea']['groups'][number],
+	type: ChartSummaryType,
+): ChartSummarySeries[] {
+	const scatterStyle = group.scatterStyle;
+	const smooth =
+		group.smooth ?? (scatterStyle ? ['smooth', 'smoothMarker'].includes(scatterStyle) : undefined);
+	return group.series.map((source, index) => ({
+		...chartSummarySeries(source, type, group.dataLabels, smooth),
+		...summaryMarkers(source, group, index),
+		...(group.kind === 'scatter'
+			? { showLine: !['marker', 'none'].includes(scatterStyle ?? 'marker') }
+			: {}),
+	}));
+}
+
 /** The id of the value axis a group plots against (its `c:axId` that names a `c:valAx`). */
 function valueAxisId(chartSpace: ChartSpace, axisIds: readonly number[]): number | undefined {
 	return axisIds.find((id) =>
@@ -162,18 +179,7 @@ function extraGroups(chartSpace: ChartSpace, firstType: ChartSummaryType): Chart
 			group.kind === 'bar' ? 'column' : (group.kind as 'line' | 'area' | 'stock');
 		const entry: ChartSummaryGroup = {
 			chartType: type,
-			series: group.series.map((source, index) => ({
-				...chartSummarySeries(
-					source,
-					type,
-					group.dataLabels,
-					group.smooth ??
-						(group.scatterStyle
-							? ['smooth', 'smoothMarker'].includes(group.scatterStyle)
-							: undefined),
-				),
-				...summaryMarkers(source, group, index),
-			})),
+			series: groupSeries(group, type),
 			secondary: valueAxisId(chartSpace, group.axisIds) !== primary,
 		};
 		if (group.grouping && GROUPINGS.has(group.grouping))
@@ -200,26 +206,22 @@ export function chartSummaryFromSpace(
 	chartSpace: ChartSpace,
 	extras: ChartSummaryExtras = {},
 ): ChartSummary {
-	const group = chartSpace.plotArea.groups[0];
+	const [group, ...others] = chartSpace.plotArea.groups;
 	let chartType: ChartSummaryType = group ? GROUP_TYPES[group.kind] : 'column';
 	if (chartType === 'bar' && group?.barDirection !== 'bar') chartType = 'column';
-	const series = (group?.series ?? []).map((source, index) => ({
-		...chartSummarySeries(
-			source,
-			chartType,
-			group?.dataLabels,
-			group?.smooth ??
-				(group?.scatterStyle ? ['smooth', 'smoothMarker'].includes(group.scatterStyle) : undefined),
-		),
-		...(group ? summaryMarkers(source, group, index) : {}),
-		...(group?.kind === 'scatter'
-			? {
-					showLine:
-						source.spPr?.line?.fill?.kind !== 'none' &&
-						!['marker', 'none'].includes(group.scatterStyle ?? 'marker'),
-				}
-			: {}),
-	}));
+	const series = group ? groupSeries(group, chartType) : [];
+	// Office uses separate scatter groups for line and marker styles on the same axes.
+	if (group?.kind === 'scatter' && group.axisIds.length === 2) {
+		for (const other of others) {
+			if (
+				other.kind === 'scatter' &&
+				other.axisIds.length === 2 &&
+				group.axisIds.every((id) => other.axisIds.includes(id))
+			) {
+				series.push(...groupSeries(other, chartType));
+			}
+		}
+	}
 	const summary: ChartSummary = {
 		chartType,
 		series,
@@ -280,9 +282,16 @@ export function chartSummaryFromSpace(
 		}
 	}
 	if (chartSpace.title && chartSpace.autoTitleDeleted !== true) {
-		const title = chartSpace.title.text;
+		const title =
+			chartSpace.title.text ??
+			resolveAutoTitleText({
+				chartType,
+				hasTitle: true,
+				seriesNames: [...series, ...combined.flatMap((group) => group.series)].map(
+					(item) => item.name ?? '',
+				),
+			});
 		if (title !== undefined) summary.title = title;
-		else if (series.length === 1 && series[0]?.name) summary.title = series[0].name;
 	}
 	const legendPos = chartSpace.legend?.position;
 	if (legendPos && ['r', 'l', 't', 'b', 'tr'].includes(legendPos))

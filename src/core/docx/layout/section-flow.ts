@@ -1,4 +1,6 @@
 import { createReferenceFootnotes, type ReferenceFootnotes } from './reference-footnotes';
+import { drawingSizePage } from './float-relative-size';
+import { layoutFootnoteStory, remainingNoteBlocks } from './footnote-story';
 import { cellParagraphs } from './table-cell-layout';
 import { NO_TWIPS } from './units';
 import { PageCursor } from './page-cursor';
@@ -112,6 +114,8 @@ export class SectionFlow {
 				[...ids],
 				box.sourceTokenStarts,
 				box.sourceTokenOffsets,
+				box.sourceRowStarts,
+				box.blocks?.map((block) => block.blockId),
 			]);
 			const cached = reflowCache.get(key);
 			if (cached) return { ...cached, continued: !!box.continued };
@@ -122,12 +126,18 @@ export class SectionFlow {
 						? { ...paragraph, spacingBeforeTwips: NO_TWIPS }
 						: paragraph,
 				);
-			const stacked = stackParagraphs(
-				paragraphs,
+			const blocks =
+				source.blocks &&
+				remainingNoteBlocks(
+					source.blocks,
+					box,
+					new Map(paragraphs.map((paragraph) => [paragraph.id, paragraph])),
+				);
+			const stacked = layoutFootnoteStory(
+				{ id: source.id, paragraphs, ...(blocks ? { blocks } : {}) },
 				width,
 				measurer,
 				note,
-				0,
 				new Map(
 					Object.entries(box.sourceTokenStarts ?? {}).map(([id, index]) => [
 						id,
@@ -135,7 +145,7 @@ export class SectionFlow {
 					]),
 				),
 			);
-			const result = { ...box, yPx: 0, heightPx: stacked.heightPx, paragraphs: stacked.boxes };
+			const result = { ...box, ...stacked };
 			reflowCache.set(key, result);
 			return result;
 		};
@@ -483,7 +493,6 @@ export class SectionFlow {
 				continue;
 			}
 			const spacingBeforePx = this.spacingBeforeFor(index);
-			const next = this.blocks[index + 1];
 			const layout = this.layoutAtCursor(
 				index,
 				this.cursor.atContinuationTop ? 0 : spacingBeforePx,
@@ -549,9 +558,6 @@ export class SectionFlow {
 					...(this.section.keepSpaceBeforePageBreak ? { keepSpaceBeforePageBreak: true } : {}),
 					...(this.section.endsDocument && index === this.blocks.length - 1
 						? { endsDocument: true as const }
-						: {}),
-					...(next?.kind === 'table' && next.floating
-						? { beforeFloatingTable: true as const }
 						: {}),
 					...(this.section.keepWrappingFloatsAboveBottomMargin
 						? { keepWrappingFloatsAboveBottomMargin: true }

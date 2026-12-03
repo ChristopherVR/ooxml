@@ -4,7 +4,7 @@
 // caps. Stacked groups get neither (Office offers neither on a stacked chart).
 import { chartErrorBarAmount } from '../error-bar-amount';
 import { fitChartTrendline } from '../trendline-fit';
-import { barLayout } from './chart-svg-bars';
+import { barLayout } from './chart-spacing';
 import type { Frame } from './chart-svg-cartesian';
 import { esc, n, text, type Rect } from './chart-svg-util';
 import type { ChartSeriesView, ChartViewModel } from './chart-view';
@@ -145,7 +145,7 @@ export function categoryAnalysis(model: ChartViewModel, frame: Frame, out: strin
 	const plane: Plane = (x, y) =>
 		model.horizontal ? [frame.value(y), frame.band(x - 1)] : [frame.band(x - 1), frame.value(y)];
 	const barred = model.type === 'bar' || model.type === 'column';
-	const layout = barred ? barLayout(model, frame) : undefined;
+	const layout = barred ? barLayout(model, frame.bandSize) : undefined;
 	model.series.forEach((series, si) => {
 		if (!series.trendlines && !series.errorBars) return;
 		// Error bars sit on the centre of the series' own bar within its category's cluster.

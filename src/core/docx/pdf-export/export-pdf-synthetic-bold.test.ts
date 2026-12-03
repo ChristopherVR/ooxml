@@ -40,7 +40,7 @@ describe('PDF export of bold text in a family without a bold face', () => {
 		expect(blocks[0]).not.toContain(' Tr');
 		expect(blocks[1]).toContain(' 2 Tr');
 		// The pen is the text colour; the width is measured on Word below.
-		expect(content).toMatch(/0 0 0 RG\n0\.608 w 0 J 0 j/);
+		expect(content).toMatch(/0 G\n0\.608 w 0 J 0 j/);
 		// Same glyphs, same advances: only the render mode differs.
 		const text = (block: string) =>
 			block

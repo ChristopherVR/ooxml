@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DocumentModel, Paragraph, ParagraphFrame } from '../index';
 import {
+	eighthPoints,
 	parseParagraphStyleCatalog,
 	resolveParagraphFormatting,
 	signedTwips,
@@ -306,6 +307,77 @@ describe('text frame positioning', () => {
 });
 
 describe('consecutive framed paragraphs and wrapping', () => {
+	it('gives grouped paragraphs without an explicit width the column and shades their spacing', () => {
+		const textFrame: LayoutTextFrame = {
+			relativeFromH: 'column',
+			relativeFromV: 'paragraph',
+			offsetXPx: 0,
+			offsetYPx: 0,
+			hSpacePx: 0,
+			vSpacePx: 0,
+			wrap: 'around',
+		};
+		const framed = { textFrame, shading: '#FFC000', spacingAfterTwips: twips(150) };
+		const result = layoutDocument(
+			{
+				sections: [
+					{
+						page,
+						blocks: [
+							paragraph('first', 'short', framed),
+							paragraph('second', 'another line', framed),
+							paragraph('body'),
+						],
+					},
+				],
+			},
+			measurer,
+		);
+		const first = boxOf(result, 'first');
+		const second = boxOf(result, 'second');
+		const body = boxOf(result, 'body');
+		expect(first.widthPx).toBe(600);
+		expect(first.frame).toMatchObject({ widthPx: 600, heightPx: 30 });
+		expect(second.frame).toMatchObject({ widthPx: 600, heightPx: 30 });
+		expect(body.yPx + (body.lines[0]?.yPx ?? 0)).toBe(60);
+	});
+
+	it('places an overlapping body table below the text frame', () => {
+		const result = layoutDocument(
+			{
+				sections: [
+					{
+						page,
+						blocks: [
+							paragraph('frame', 'Framed', {
+								textFrame: {
+									widthPx: 200,
+									relativeFromH: 'column',
+									relativeFromV: 'paragraph',
+									offsetXPx: 0,
+									offsetYPx: 0,
+									hSpacePx: 0,
+									vSpacePx: 0,
+									wrap: 'around',
+								},
+							}),
+							{
+								kind: 'table',
+								id: 'table',
+								widthPx: 80,
+								rows: [{ cells: [{ widthPx: 80, paragraphs: [paragraph('cell')] }] }],
+							},
+						],
+					},
+				],
+			},
+			measurer,
+		);
+		const table = result.pages[0]?.columns[0]?.blocks.find((block) => block.kind === 'table');
+		expect(table?.yPx).toBe(20);
+		expect(table?.xPx ?? 0).toBe(0);
+	});
+
 	it('groups consecutive paragraphs with matching framePr into one frame and wraps text around the whole frame', () => {
 		const sharedFrame: ParagraphFrame = {
 			widthTwips: twips(3000), // 200px
@@ -366,6 +438,70 @@ describe('consecutive framed paragraphs and wrapping', () => {
 		expect(left.yPx).toBe(0);
 		expect(right.yPx).toBe(0);
 	});
+
+	it('joins borders inside a frame and closes the border before a separate frame', () => {
+		const border = { style: 'single', sizeEighthPoints: eighthPoints(6), spacePoints: 1 } as const;
+		const borders = { top: border, bottom: border, left: border, right: border };
+		const frame = { widthTwips: twips(1500), hAnchor: 'page', wrap: 'none' } as const;
+		const result = layoutDocumentModel(
+			modelOf([
+				{ type: 'paragraph', id: 'first', runs: [], frame, borders },
+				{ type: 'paragraph', id: 'second', runs: [], frame, borders },
+				{
+					type: 'paragraph',
+					id: 'separate',
+					runs: [],
+					frame: { ...frame, xTwips: signedTwips(1800) },
+					borders,
+				},
+			]),
+			measurer,
+		);
+		expect(Object.keys(boxOf(result, 'first').frame?.borders ?? {}).sort()).toEqual([
+			'left',
+			'right',
+			'top',
+		]);
+		expect(Object.keys(boxOf(result, 'second').frame?.borders ?? {}).sort()).toEqual([
+			'bottom',
+			'left',
+			'right',
+		]);
+		expect(Object.keys(boxOf(result, 'separate').frame?.borders ?? {}).sort()).toEqual([
+			'bottom',
+			'left',
+			'right',
+			'top',
+		]);
+	});
+
+	it.each([
+		[14, 95, false],
+		[14, 96, true],
+		[15, 23, false],
+		[15, 24, true],
+	])(
+		'in Word mode %i lays out a line with %i px beside a frame (wraps: %s)',
+		(mode, side, wraps) => {
+			const width = 600 - side;
+			const model = modelOf([
+				{
+					type: 'paragraph',
+					id: 'frame',
+					runs: [{ text: 'frame' }],
+					frame: { widthTwips: twips(width * 15), hAnchor: 'margin', vAnchor: 'text' },
+				},
+				{ type: 'paragraph', id: 'body', runs: [{ text: 'x' }] },
+			]);
+			model.compatibilityMode = mode;
+			const result = layoutDocumentModel(model, measurer);
+			const body = boxOf(result, 'body');
+			expect(body.lines[0]?.fragments[0]?.xPx).toBe(wraps ? width : 0);
+			expect(body.yPx + (body.lines[0]?.yPx ?? 0)).toBe(
+				wraps ? 0 : boxOf(result, 'frame').heightPx,
+			);
+		},
+	);
 
 	it('pushes body text below the frame when wrap="notBeside" and leaves it unwrapped when wrap="none"', () => {
 		const notBeside = layoutDocumentModel(

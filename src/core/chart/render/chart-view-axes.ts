@@ -5,9 +5,10 @@ import { computeLogValueRange, withAxisBounds } from '../axis-range';
 import { axisTargetIntervals, niceAxisStep } from '../axis-nice';
 import { generateAxisTicks, generateMinorAxisTicks } from '../axis-ticks';
 import type { ChartAxisOptions, ChartAxisRange } from '../axis-range-types';
-import type { AxisScale } from './chart-scale';
-import type { ChartSummary, ChartSummarySeries } from './summary';
+import { niceScale, type AxisScale } from './chart-scale';
+import type { ChartSummary, ChartSummarySeries, ChartThemePalette } from './summary';
 import type { ChartViewModel } from './chart-view';
+import { chartAxisTitleText } from './chart-title-text';
 
 export interface ChartAxisPaint {
 	color?: string;
@@ -17,6 +18,7 @@ export interface ChartAxisPaint {
 export interface ChartAxisView {
 	source: ChartAxis;
 	numberFormatCode?: string;
+	title?: NonNullable<ReturnType<typeof chartAxisTitleText>>;
 	range: ChartAxisRange;
 	minorTicks: number[];
 	line: ChartAxisPaint;
@@ -75,6 +77,7 @@ function options(axis: ChartAxis): ChartAxisOptions {
 export function applyChartAxes(
 	model: ChartViewModel,
 	chart: ChartSummary,
+	theme: ChartThemePalette,
 	color: (value: DrawingColor | undefined) => string | undefined,
 	powerpointPlotHeight?: number,
 ): void {
@@ -136,11 +139,17 @@ export function applyChartAxes(
 		if (scale) {
 			scale.min = range.min;
 			scale.max = range.max;
+			// A fixed bound changes the span, and numeric scatter axes still use a round
+			// automatic major unit. Preserve the bounds and take only the computed unit.
+			if (xy && !range.logScale && range.majorUnit === undefined && opts.majorUnit === undefined)
+				range.majorUnit = niceScale(range.min, range.max, { noZero: true }).majorUnit;
 			scale.ticks = generateAxisTicks(range, opts, 5);
 		}
+		const title = chartAxisTitleText(axis.title, chart, theme);
 		return {
 			source: axis,
 			...(numberFormatCode === undefined ? {} : { numberFormatCode }),
+			...(title ? { title } : {}),
 			range,
 			minorTicks: generateMinorAxisTicks(range, opts),
 			line: paint(axis.spPr),

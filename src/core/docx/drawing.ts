@@ -2,6 +2,7 @@ import { svgPictureRelationship } from '../drawingml/svg-picture';
 import { parseDrawingEffects } from '../drawingml/drawing-effects';
 import { parseDrawingPictureFill } from '../drawingml/picture-fill';
 import { imageContentType as guessContentType } from '../drawingml/image-content-type';
+import { parseCssDeclarations } from '../text/html-tokens';
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Parses w:drawing (wp:inline / wp:anchor pictures) and legacy w:pict (VML) into InlineImage.
 // Adapted layout/EMU-conversion approach from pptx-viewer-new packages/core/src/core (DrawingML
@@ -20,7 +21,8 @@ import { definedProps } from './defined-props';
 import { parseWatermarkShape } from './watermark';
 import { parsePictureWatermarkShape } from './picture-watermark';
 import { parseVmlInk } from './vml-ink';
-import { vmlFloat, vmlPictureShape, VML_NS } from './vml-placement';
+import { parseVmlLine } from './vml-line';
+import { vmlFloat, vmlLengthPx, vmlPictureCrop, vmlPictureShape, VML_NS } from './vml-placement';
 import { parseVmlTextBox } from './vml-text-box';
 import { parseVmlAbsoluteShape } from './vml-shape';
 import { parseSignatureLineShape } from './signature-line';
@@ -28,7 +30,7 @@ import { parseWebVideo } from './web-video';
 import { isSimpleTextBox, textBoxHasBorder } from './write-text-box';
 import { readWordArtStyle } from './word-art';
 import { isTextBoxShape, parseShape, shapeElement } from './shape-parse';
-import { parseGroupShape } from './group-shape';
+import { LOCKED_CANVAS_NS, parseGroupShape } from './group-shape';
 import { getR, isElement, type XmlElement } from './xml';
 import { isStRelFromH, isStRelFromV } from './generated/wml-simple-types';
 import { parseOoxmlPercent } from '../color/color-primitives';
@@ -129,6 +131,7 @@ function percentOffset(position: XmlElement | undefined, local: string): number 
 	return text && /^-?\d+$/.test(text) ? Number(text) / 1000 : undefined;
 }
 
+
 function descendantNS(
 	parent: XmlElement | undefined,
 	ns: string,
@@ -149,6 +152,21 @@ function descendantNS(
 function emuToPx(value: string | null): number {
 	const n = value ? Number(value) : NaN;
 	return Number.isFinite(n) ? n / EMU_PER_PIXEL : 0;
+}
+function drawingSidePx(element: XmlElement | undefined, name: string): number | undefined {
+	const value = element?.getAttribute(name);
+	if (!value || !/^\d+$/.test(value)) return undefined;
+	const emu = Number(value);
+	return Number.isFinite(emu) ? emu / EMU_PER_PIXEL : undefined;
+}
+function drawingEffectExtent(drawing: XmlElement | undefined) {
+	const extent = firstNS(drawing, WP_NS, 'effectExtent');
+	return {
+		left: drawingSidePx(extent, 'l') ?? 0,
+		top: drawingSidePx(extent, 't') ?? 0,
+		right: drawingSidePx(extent, 'r') ?? 0,
+		bottom: drawingSidePx(extent, 'b') ?? 0,
+	};
 }
 function resolvePicture(
 	relId: string,
@@ -236,6 +254,7 @@ function chainLink(id: string | null, seq: string | null): TextBoxContent['link'
 		: undefined;
 }
 function unsupportedKindLabel(uri: string): string {
+	if (uri === LOCKED_CANVAS_NS) return 'Locked canvas';
 	if (uri.includes('wordprocessingShape')) return 'Shape';
 	if (uri.includes('/chart')) return 'Chart';
 	if (uri.includes('/diagram')) return 'SmartArt';
@@ -276,6 +295,9 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 				: {}),
 			...(effects ? { effects } : {}),
 			...(transform ? { transform } : {}),
+			...(inline && transform?.rotation
+				? { inlineEffectExtentPx: drawingEffectExtent(inline) }
+				: {}),
 			widthPx,
 			heightPx,
 			...definedProps({ altText, title, drawingName, anchored }),
@@ -316,11 +338,11 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 			? parseChartGraphic(graphicData, docPr, context.rels, Boolean(anchored))
 			: undefined;
 	const isShapeGraphic = uri.includes('wordprocessingShape');
-	const isGroupGraphic = uri.includes('wordprocessingGroup');
+	const isGroupGraphic = uri.includes('wordprocessingGroup') || uri === LOCKED_CANVAS_NS;
 	const shape = isShapeGraphic
 		? parseShape(graphicData)
 		: isGroupGraphic
-			? parseGroupShape(graphicData, (wsp, childId) =>
+			? parseGroupShape(graphicData, context.rels, (wsp, childId) =>
 					textBoxContentForShape(
 						wsp,
 						context,
@@ -358,6 +380,7 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 		...(diagram ? { diagram } : {}),
 		...(chart ? { chart } : {}),
 		...(shape ? { shape } : {}),
+		...(inline && shape?.lockedCanvas ? { inlineEffectExtentPx: drawingEffectExtent(inline) } : {}),
 		...((diagram || shape || chart) && placement ? { placement } : {}),
 		...(textBox ? { textBoxText: textBox } : {}),
 		...(textBox && isSimpleTextBox(graphicData, Boolean(anchored))
@@ -375,6 +398,26 @@ const WRAPS: [string, PicturePlacement['wrap']][] = [
 	['wrapTopAndBottom', 'topAndBottom'],
 	['wrapNone', 'none'],
 ];
+
+function authoredWrapVertices(wrap: XmlElement | undefined) {
+	const polygon = firstNS(wrap, WP_NS, 'wrapPolygon');
+	if (!polygon || !/^(?:1|true|on)$/.test(polygon.getAttribute('edited') ?? '')) return undefined;
+	const start = firstNS(polygon, WP_NS, 'start');
+	if (!start) return undefined;
+	const ends = Array.from(polygon.childNodes).filter(
+		(node): node is XmlElement =>
+			isElement(node) && node.namespaceURI === WP_NS && node.localName === 'lineTo',
+	);
+	const vertices = [];
+	for (const vertex of [start, ...ends]) {
+		const x = Number(vertex.getAttribute('x')?.trim() || NaN);
+		const y = Number(vertex.getAttribute('y')?.trim() || NaN);
+		if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) return undefined;
+		// MS-OI29500 20.4.2.9: Word uses a fixed 21,600-by-21,600 coordinate space.
+		vertices.push({ x: x / 21600, y: y / 21600 });
+	}
+	return vertices.length >= 3 ? vertices : undefined;
+}
 
 /** Wrapping and position of a floating `wp:anchor` picture. */
 function parsePlacement(anchor: XmlElement): PicturePlacement {
@@ -437,21 +480,32 @@ function parsePlacement(anchor: XmlElement): PicturePlacement {
 	if (offsetV && /^-?\d+$/.test(offsetV)) placement.offsetYPx = emuToPx(offsetV);
 	const percentY = percentOffset(positionV, 'pctPosVOffset');
 	if (percentY !== undefined) placement.offsetYPercent = percentY;
+	const effects = drawingEffectExtent(anchor);
+	if (effects.left || effects.top || effects.right || effects.bottom)
+		placement.effectExtentPx = effects;
+	if (wrap !== 'none') {
+		const top =
+			(drawingSidePx(wrapElement, 'distT') ?? drawingSidePx(anchor, 'distT') ?? 0) + effects.top;
+		const bottom =
+			(drawingSidePx(wrapElement, 'distB') ?? drawingSidePx(anchor, 'distB') ?? 0) + effects.bottom;
+		if (top || bottom) placement.wrapVerticalPx = { top, bottom };
+	}
 	// Text keeps `distL`/`distR` plus the `wp:effectExtent` margins clear of a wrapping object.
 	if (wrap !== 'none' && wrap !== 'topAndBottom') {
-		const extent = firstNS(anchor, WP_NS, 'effectExtent');
-		const side = (element: XmlElement | undefined, name: string) => {
-			const value = element?.getAttribute(name);
-			return value && /^\d+$/.test(value) ? emuToPx(value) : undefined;
-		};
-		const left = side(anchor, 'distL');
-		const right = side(anchor, 'distR');
-		const effectLeft = side(extent, 'l') ?? 0;
-		const effectRight = side(extent, 'r') ?? 0;
-		if (left !== undefined || right !== undefined || effectLeft || effectRight)
+		const left = drawingSidePx(anchor, 'distL');
+		const right = drawingSidePx(anchor, 'distR');
+		if (left !== undefined || right !== undefined || effects.left || effects.right)
 			placement.wrapSidesPx = {
-				left: (left ?? DEFAULT_WRAP_DISTANCE_PX) + effectLeft,
-				right: (right ?? DEFAULT_WRAP_DISTANCE_PX) + effectRight,
+				left: (left ?? DEFAULT_WRAP_DISTANCE_PX) + effects.left,
+				right: (right ?? DEFAULT_WRAP_DISTANCE_PX) + effects.right,
+			};
+		const vertices =
+			wrap === 'tight' || wrap === 'through' ? authoredWrapVertices(wrapElement) : undefined;
+		if (vertices)
+			placement.wrapPolygon = {
+				vertices,
+				leftPx: left ?? DEFAULT_WRAP_DISTANCE_PX,
+				rightPx: right ?? DEFAULT_WRAP_DISTANCE_PX,
 			};
 	}
 	return placement;
@@ -505,17 +559,34 @@ function parseVmlPicture(node: XmlElement, context: DrawingContext): InlineImage
 	const relId = (imagedata && getR(imagedata, 'id')) || undefined;
 	const picture = relId ? resolvePicture(relId, context) : undefined;
 	const floating = picture && shape && shapeImage && vmlFloat(shape, shapeImage);
-	if (picture && floating) return { ...picture, ...floating };
-	const style = shape?.getAttribute('style') ?? '';
-	const width = /width:\s*([\d.]+)pt/i.exec(style);
-	const height = /height:\s*([\d.]+)pt/i.exec(style);
-	const widthPx = width ? Math.round(Number(width[1]) * (96 / 72)) : 0;
-	const heightPx = height ? Math.round(Number(height[1]) * (96 / 72)) : 0;
+	const crop = vmlPictureCrop(imagedata ?? undefined);
+	const cropFill: Pick<InlineImage, 'pictureFill'> = crop
+		? { pictureFill: { kind: 'picture', ...floating?.pictureFill, crop } }
+		: {};
+	if (picture && floating) return { ...picture, ...floating, ...cropFill };
+	const style = parseCssDeclarations(shape?.getAttribute('style') ?? '');
+	const dimension = (edge: 'width' | 'height') => {
+		const value = style.get(edge)?.toLowerCase();
+		const px = Math.max(0, vmlLengthPx(value));
+		// Unitless dimensions of unresolved VML shapes can be local shape coordinates.
+		if (!picture) return value?.endsWith('pt') ? Math.round(px) : 0;
+		return px;
+	};
+	const widthPx = dimension('width');
+	const heightPx = dimension('height');
 	const signatureLine = parseSignatureLineShape(shape ?? undefined);
 	if (picture)
-		return { ...picture, widthPx, heightPx, ...(signatureLine ? { signatureLine } : {}) };
+		return {
+			...picture,
+			widthPx,
+			heightPx,
+			...cropFill,
+			...(signatureLine ? { signatureLine } : {}),
+		};
 	const box = parseVmlTextBox(node, context);
 	if (box) return box;
+	const line = parseVmlLine(node);
+	if (line) return line;
 	const legacy = parseVmlLegacyInk(shape, widthPx, heightPx);
 	if (legacy) return legacy;
 	const absoluteShape = parseVmlAbsoluteShape(node);

@@ -65,6 +65,20 @@ export class PageCursor {
 			1,
 			(contentWidth - columns.gapPx * (columns.count - 1)) / columns.count,
 		);
+		const tail = pages.at(-1);
+		// A terminal page break can leave an empty continuation page. Word starts the next
+		// continuous section at its top and uses that section's first-page stories.
+		if (
+			continueAt === 0 &&
+			tail &&
+			tail.pageInSection > 0 &&
+			!tail.floats?.length &&
+			!tail.footnotes?.length &&
+			tail.columns.every((column) => !column.blocks.length)
+		) {
+			pages.pop();
+			continueAt = undefined;
+		}
 		if (continueAt === undefined) this.pushPage();
 		else {
 			this.columnTopPx = continueAt;
@@ -111,6 +125,8 @@ export class PageCursor {
 		}
 		const columnBoxes = this.columnBoxes();
 		this.activeColumns = columnBoxes;
+		const drawingSizePage =
+			this.geometry.drawingSizePage ?? (this.storyMargins ? this.geometry : undefined);
 		this.pages.push({
 			index: this.pages.length,
 			sectionIndex: this.sectionIndex,
@@ -121,6 +137,7 @@ export class PageCursor {
 			marginRightPx: this.geometry.marginRightPx,
 			marginBottomPx: this.geometry.marginBottomPx,
 			marginLeftPx: this.geometry.marginLeftPx,
+			...(drawingSizePage ? { drawingSizePage } : {}),
 			columns: columnBoxes,
 			...(this.columns.separator ? { columnSeparator: true } : {}),
 		});
@@ -210,11 +227,23 @@ export class PageCursor {
 			? Math.min(height, this.balance.heightPx)
 			: height;
 	}
+	/** Only physical column bottoms permit space below the final baseline to run past the limit. */
+	get allowsLineSpacingOverhang(): boolean {
+		return (
+			this.balance?.pageIndex !== this.page.index ||
+			this.balance.heightPx >= this.physicalColumnHeightPx
+		);
+	}
 	get physicalColumnHeightPx(): number {
+		const nominalBottom = this.geometry.marginBottomPx;
+		// A continuous band shares the footer on this physical page. Its own margin can
+		// exceed the footer inset or explicitly allow overlap with a negative margin.
 		const bottom =
 			this.page.sectionIndex === this.sectionIndex
 				? this.page.marginBottomPx
-				: this.geometry.marginBottomPx;
+				: nominalBottom < 0
+					? -nominalBottom
+					: Math.max(nominalBottom, this.page.footerInsetPx ?? 0);
 		const pageHeight = this.page.heightPx - this.page.marginTopPx - bottom;
 		const own = this.columns.widths?.[this.columnIndex]?.heightPx;
 		return Math.max(

@@ -18,7 +18,7 @@ import {
 	runTextWidth,
 	resolveIndents,
 	tokenizeParagraph,
-	hangsPastLineEnd,
+	prefixBeforeHangingMark,
 	sourceLengthOf,
 	type PlacedToken,
 } from './paragraph-tokens';
@@ -44,11 +44,15 @@ import { SOFT_HYPHEN, stripSoftHyphens } from '../../text/hyphenation';
 const SPACE_SHRINK = 0.25;
 const WORD_SHRINK = 0.3325;
 const WORD_SHRINK_PER_SPACE = 0.25;
+/** Modern justification can widen interword spaces by half before considering a hyphen. */
+const SPACE_EXPANSION_BEFORE_HYPHEN = 0.5;
 
 /** An inline object's width; a horizontal line spans a share of the paragraph's body width. */
 function objectWidth(object: LayoutObject | undefined, bodyWidth: number): number {
 	if (!object) return 0;
 	if (object.rule) return bodyWidth * object.rule.fraction;
+	const frame = object.inlinePictureFrame;
+	if (frame) return (frame.sideways ? object.heightPx : object.widthPx) + frame.left + frame.right;
 	const effect = object.inlineEffectExtentPx;
 	return Math.max(0, object.widthPx + (effect?.left ?? 0) + (effect?.right ?? 0));
 }
@@ -159,6 +163,7 @@ function measureParagraph(
 	startToken: TokenPosition = 0,
 	suppressHyphenOnLines?: ReadonlySet<number>,
 ): ParagraphLayoutResult {
+	const rtl = paragraph.direction === 'rtl';
 	const { leftPx, rightPx, firstLineExtraPx: initialIndent } = resolveIndents(paragraph);
 	const firstLineExtraPx = startToken ? 0 : initialIndent;
 	const bodyWidth = Math.max(1, contentWidthPx - leftPx - rightPx);
@@ -234,7 +239,9 @@ function measureParagraph(
 	let runningY = 0;
 	// What the lines' tags raise them by without adding to their height (#427, #434).
 	let tagLiftPx = 0;
-	const guessHeight = measurer.lineHeightOf(fonts[0] ?? fontOf({ text: '' }));
+	const naturalGuess = measurer.lineHeightOf(fonts[0] ?? fontOf({ text: '' }));
+	const gridPitch = paragraph.lineSpacingRule === 'exact' ? undefined : paragraph.gridLinePitchPx;
+	const guessHeight = gridPitch ? Math.ceil(naturalGuess / gridPitch) * gridPitch : naturalGuess;
 	const boxFor = (lineIndex: number) => {
 		if (!boxes[lineIndex]) {
 			let gap = 0;
@@ -259,15 +266,18 @@ function measureParagraph(
 	 * first-line offset) or the edge of a wrapped float, whichever is further in. The indent is
 	 * not added to the float's edge: Word measures it from the margin.
 	 */
+	const leftIndent = (lineIndex: number) =>
+		leftPx + (!rtl && lineIndex === 0 ? firstLineExtraPx : 0);
 	const lineStart = (lineIndex: number) => {
-		const indented = leftPx + (lineIndex === 0 ? firstLineExtraPx : 0);
+		const indented = leftIndent(lineIndex);
 		const inset = boxFor(lineIndex).leftInsetPx;
 		// Only beside a float does its edge limit the indent; negative indents stay in the margin.
 		return inset > 0 ? Math.max(indented, inset) : indented;
 	};
 	const lineEnd = (lineIndex: number) => {
+		const indented = rightPx + (rtl && lineIndex === 0 ? firstLineExtraPx : 0);
 		const inset = boxFor(lineIndex).rightInsetPx;
-		return inset > 0 ? Math.max(rightPx, inset) : rightPx;
+		return inset > 0 ? Math.max(indented, inset) : indented;
 	};
 	const availableWidth = (lineIndex: number) =>
 		Math.max(1, contentWidthPx - lineStart(lineIndex) - lineEnd(lineIndex));
@@ -403,7 +413,7 @@ function measureParagraph(
 		if (!stoppedAtTab && trailingSpacePx > 0) followingPx -= trailingSpacePx;
 		return { followingPx, beforeDecimalPx: beforeDecimalPx ?? followingPx };
 	}
-	const hangingStopPx = firstLineExtraPx < 0 ? leftPx : undefined;
+	const hangingStopPx = !rtl && firstLineExtraPx < 0 ? leftPx : undefined;
 	const placedTokens = () => placed.map((entry) => entry.token);
 	// Width of the punctuation hanging past each line's end, which alignment does not count.
 	const hangingPx = new Map<number, number>();
@@ -554,18 +564,36 @@ function measureParagraph(
 			pieces.some((piece) => paragraph.runs[piece.runIndex]?.suppressAutoHyphens)
 				? undefined
 				: paragraph.hyphenation;
-		if (!hyphenation && !word.includes(SOFT_HYPHEN)) return undefined;
+		const hasSoftHyphen = word.includes(SOFT_HYPHEN);
+		if (!hyphenation && !hasSoftHyphen) return undefined;
 		let prefixWidth = lineWidthPx;
 		for (let i = beforeWord; i < placed.length; i++) {
 			const piece = expectDefined(placed[i], 'placed word piece');
 			prefixWidth -= piece.advancePx ?? piece.widthPx;
 		}
+		const usedWithoutWord = lineUsedWidthPx(placed, prefixWidth, beforeWord);
+		const gapPx = limitPx - usedWithoutWord;
+		const spacesWithoutWord = lineSpacePx - (prefixWidth - usedWithoutWord);
+		const smartHyphenation =
+			effectiveAlign === 'justify' && paragraph.squeezeJustifiedSpaces !== false;
+		if (
+			smartHyphenation &&
+			spacesWithoutWord > 0 &&
+			gapPx <= spacesWithoutWord * SPACE_EXPANSION_BEFORE_HYPHEN &&
+			!hasSoftHyphen
+		)
+			return undefined;
 		// Locate a break in the whole word, then render each piece in its own run. A
 		// hyphen at a run boundary takes the preceding piece's formatting.
+		// Word 16 admits a new automatic hyphen with less compression than a whole word.
+		const hyphenSqueeze =
+			smartHyphenation && !hasSoftHyphen
+				? Math.min(squeezePx, (fonts[wordToken.runIndex]?.sizePx ?? 0) / 2)
+				: squeezePx;
 		const split = findHyphenSplit(
 			word,
-			limitPx + squeezePx - prefixWidth,
-			limitPx - lineUsedWidthPx(placed, prefixWidth, beforeWord),
+			limitPx + hyphenSqueeze - prefixWidth,
+			gapPx,
 			hyphenation,
 			consecutiveHyphens,
 			(offset) => {
@@ -583,6 +611,8 @@ function measureParagraph(
 				}
 				return undefined;
 			},
+			smartHyphenation ? limitPx - prefixWidth : undefined,
+			run?.language,
 		);
 		if (!split) return undefined;
 		const { endIndex, endWidth, piece, prefix, displayText } = split;
@@ -679,8 +709,8 @@ function measureParagraph(
 			continue;
 		}
 		let leader: LayoutFragment['leader'];
-		let positionalTab: LayoutFragment['positionalTab'];
 		let forgetAlignment: true | undefined;
+		let positionalTab: LayoutFragment['positionalTab'];
 		let width = expectDefined(widths[tokenIndex], 'token width');
 		const marker = paragraph.runs[token.runIndex]?.marker;
 		const markerFactor =
@@ -800,13 +830,15 @@ function measureParagraph(
 				? hole.endPx - lineStart(lineIndex) - lineWidthPx
 				: undefined;
 		// Line-end punctuation that may not start the next line hangs past the margin instead.
+		const hangingPrefix =
+			!wouldFit && !hole && !jump && placed.length > 0 && token.kind === 'word'
+				? prefixBeforeHangingMark(paragraph, tokens, tokenIndex)
+				: undefined;
+		const prefixWidth =
+			hangingPrefix && token.kind === 'word' ? tokenWidth({ ...token, text: hangingPrefix }) : 0;
 		const hanging =
-			!wouldFit &&
-			!hole &&
-			!jump &&
-			placed.length > 0 &&
-			hangsPastLineEnd(paragraph, tokens, tokenIndex);
-		if (hanging) hangingPx.set(lineIndex, advance);
+			hangingPrefix !== undefined && (prefixWidth === 0 || countedWidthPx + prefixWidth <= limit);
+		if (hanging) hangingPx.set(lineIndex, advance - prefixWidth);
 		if (pastHole !== undefined && lineWidthPx + pastHole + advance <= availableWidth(lineIndex)) {
 			jump = { index: placed.length, shiftPx: pastHole };
 		} else if (!wouldFit && token.kind !== 'space' && !hanging) {
@@ -910,8 +942,8 @@ function measureParagraph(
 			widthPx: width,
 			...(kernAfterPx ? { kernAfterPx } : {}),
 			...(leader ? { leader } : {}),
-			...(positionalTab ? { positionalTab } : {}),
 			...(forgetAlignment ? { forgetAlignment } : {}),
+			...(positionalTab ? { positionalTab } : {}),
 			...(markerFactor ? { xOffsetPx: -width * markerFactor } : {}),
 			...(markerFactor || spacePx ? { advancePx: advance + spacePx } : {}),
 			...(previousSpace?.token.kind === 'space'
@@ -946,6 +978,12 @@ function measureParagraph(
 		const line = lines[index]!;
 		const hole = boxes[index]?.hole;
 		const startX = lineStart(index);
+		if (endsWithLineBreak && index === lastIndex && !line.fragments.length) {
+			line.trailingBreakMark = {
+				xPx: startX,
+				font: paragraph.emptyLineFont ?? fonts.at(-1) ?? fontOf({ text: '' }),
+			};
+		}
 		const width = hole
 			? Math.min(availableWidth(index), hole.startPx - startX)
 			: availableWidth(index);
@@ -976,16 +1014,18 @@ function measureParagraph(
 					: {}),
 			};
 		}
+		const alignment =
+			splitAt !== undefined || compressed !== line.fragments ? 'left' : effectiveAlign;
 		const aligned = alignFragments(
 			ordered,
 			alignmentWidth,
 			// Measured in Word 16: a line ending in a page or column break keeps its natural
 			// width with or without doNotExpandShiftReturn.
-			index === lastIndex ||
+			(index === lastIndex && !paragraph.justifySectionEnd) ||
 				softBreakLines?.has(index) === true ||
 				pageBreakAfterLine.has(index) ||
 				columnBreakAfterLine.has(index),
-			splitAt !== undefined || compressed !== line.fragments ? 'left' : effectiveAlign,
+			alignment,
 			squeezedLines.has(index),
 			afterTabs.get(index),
 			flushTabLines.has(index),
@@ -998,6 +1038,19 @@ function measureParagraph(
 		) {
 			alignSplitFragments(aligned, splitAt, width, availableWidth(index), effectiveAlign);
 		}
+		const end = aligned.at(-1);
+		if (alignment === 'right' && end && end.xPx + end.widthPx <= width + 1e-6)
+			line.rightAlignEdgePx = startX + width;
+		if (alignment === 'center' && end && end.xPx + end.widthPx <= width + 1e-6)
+			line.centerAlignEdgesPx = {
+				left: startX,
+				right: startX + width,
+				...(index > 0 && index === lastIndex && { wrappedTail: true }),
+			};
+		if (alignment === 'justify') line.justifyAlign = true;
+		const indent = leftIndent(index);
+		if (indent !== 0 && startX === indent && alignment !== 'center' && alignment !== 'right')
+			line.textIndentPx = indent;
 		if (startX !== 0) {
 			for (let f = 0; f < aligned.length; f++) aligned[f]!.xPx += startX;
 		}

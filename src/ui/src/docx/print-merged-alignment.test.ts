@@ -85,3 +85,41 @@ it('turns merged content at the bottom of the visible merge', () => {
 	expect(content?.style.top).toBe('97px');
 	expect(content?.style.width).toBe('94px');
 });
+
+it('turns and clips merged text to the frame measured for the current page', () => {
+	const table = renderTable(
+		{
+			kind: 'table',
+			blockId: 't',
+			yPx: 0,
+			heightPx: 100,
+			rows: [
+				{
+					yPx: 0,
+					heightPx: 30,
+					repeated: false,
+					cells: [[{ kind: 'paragraph', blockId: 'm', yPx: 0, heightPx: 20, lines: [] }]],
+					geometry: [
+						{
+							xPx: 0,
+							widthPx: 30,
+							paddingLeftPx: 2,
+							paddingRightPx: 2,
+							contentHeightPx: 0,
+							mergeRows: 2,
+							textFrame: { xPx: 2, yPx: 3, widthPx: 26, heightPx: 90, rotation: 270 },
+						},
+					],
+				},
+			],
+		},
+		100,
+		() => document.createElement('span'),
+	);
+	const frame = table.querySelector<HTMLElement>('.dve-print-cell-content');
+	expect(frame?.style.width).toBe('90px');
+	expect(frame?.style.height).toBe('26px');
+	expect(frame?.style.transform).toBe('matrix(0, -1, 1, 0, 2, 93)');
+	expect(frame?.style.overflow).toBe('hidden');
+	expect(frame?.querySelector('span')).toBeTruthy();
+});

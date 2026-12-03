@@ -44,6 +44,7 @@ export function buildShapeDrawing(
 	const spec = image.shape!;
 	const drawing = makeW(doc, 'drawing');
 	const placement = image.placement;
+	const effects = placement?.effectExtentPx;
 	const anchored = Boolean(image.anchored);
 	const holder = el(doc, WP_NS, anchored ? 'wp:anchor' : 'wp:inline');
 	if (anchored) {
@@ -81,7 +82,7 @@ export function buildShapeDrawing(
 	add(
 		holder,
 		attrs(el(doc, WP_NS, 'wp:extent'), { cx: emu(image.widthPx), cy: emu(image.heightPx) }),
-		drawingEffectExtent(doc, anchored ? undefined : image.inlineEffectExtentPx),
+		drawingEffectExtent(doc, anchored ? effects : image.inlineEffectExtentPx),
 	);
 	if (anchored) add(holder, wrapElement(doc, placement ?? { wrap: 'none' }));
 	const docPr = attrs(el(doc, WP_NS, 'wp:docPr'), {

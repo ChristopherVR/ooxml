@@ -24,6 +24,7 @@ import {
 import { parseXml } from '../xml/index';
 import { parseRelationships, relationshipsPartFor, resolvePartPath } from '../opc/index';
 import type { Block, DocumentModel } from './model';
+import type { GroupShapeChild } from './shape-model';
 import type { Relationship } from './package-parts';
 import { forEachParagraph } from './parse-warnings';
 import { getR, isElement, type XmlElement } from './xml';
@@ -189,6 +190,18 @@ export async function resolveChartPart(
 		const palette = colorsXml ? chartColorStyleId(colorsXml) : undefined;
 		if (palette !== undefined) chart.colorPalette = palette;
 		if (readBytes) {
+			if (
+				chart.workbookPartName &&
+				chartSpace.plotArea.axes.some(
+					(axis) => axis.kind === 'date' && axis.numberFormat?.sourceLinked,
+				)
+			) {
+				const workbook = chart.workbookPartName;
+				const { readDateAxisSourceFormats } = await import('../chart/workbook/date-axis-formats');
+				await readDateAxisSourceFormats(chartSpace, () => readBytes(workbook)).catch(() => {
+					// Broken or unavailable workbook, so the axis still has its cached chart format.
+				});
+			}
 			const pictures = await chartSpacePictureSources(chartSpace, chart.partName, rels, readBytes);
 			if (Object.keys(pictures).length) chartSpace.pictureSources = pictures;
 		}
@@ -214,11 +227,21 @@ export function documentDrawingBlocks(model: DocumentModel): Block[] {
 	];
 }
 
+function collectGroupCharts(children: readonly GroupShapeChild[], charts: DocxChart[]): void {
+	for (const child of children) {
+		if (child.chart) charts.push(child.chart);
+		else if (child.shape.groupChildren) collectGroupCharts(child.shape.groupChildren, charts);
+	}
+}
+
 /** Every chart in the given blocks, in document order. */
 export function chartsIn(blocks: Block[]): DocxChart[] {
 	const charts: DocxChart[] = [];
 	forEachParagraph(blocks, (paragraph) => {
-		for (const run of paragraph.runs) if (run.image?.chart) charts.push(run.image.chart);
+		for (const { image } of paragraph.runs) {
+			if (image?.chart) charts.push(image.chart);
+			if (image?.shape?.groupChildren) collectGroupCharts(image.shape.groupChildren, charts);
+		}
 	});
 	return charts;
 }

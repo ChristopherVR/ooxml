@@ -1,14 +1,19 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Reads a WordprocessingML group shape (`wpg:wgp`) into a composite `ShapeSpec` so the editor,
 // Print Layout and PDF export render grouped drawings as vector graphics instead of placeholders.
+import { CHART_GRAPHIC_URI, CHARTEX_GRAPHIC_URI, parseChartGraphic } from './chart';
+import type { Relationship } from './package-parts';
 import type { TextBoxContent } from './inline-model';
 import type { GroupShapeChild, ShapeSpec } from './shape-model';
 import { A_NS, parseShapeElement, WPS_NS } from './shape-parse';
 import { EMU_PER_PIXEL } from './units';
 import { first, getW, isElement, WORD_NS, type XmlElement } from './xml';
 import { parseHalfPoints } from './simple-types';
+import { drawingBounds, type DrawingBox } from './drawing-arrange';
+import { rotateDelta } from '../geometry/element-transform';
 
 export const WPG_NS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingGroup';
+export const LOCKED_CANVAS_NS = 'http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas';
 
 function childNS(
 	parent: XmlElement | undefined,
@@ -26,13 +31,12 @@ const emuPx = (value: string | null) => {
 	return Number.isFinite(parsed) ? parsed / EMU_PER_PIXEL : 0;
 };
 
-function childBox(spPr: XmlElement | undefined): {
+function childBox(xfrm: XmlElement | undefined): {
 	xPx: number;
 	yPx: number;
 	widthPx: number;
 	heightPx: number;
 } {
-	const xfrm = childNS(spPr, A_NS, 'xfrm');
 	const off = childNS(xfrm, A_NS, 'off');
 	const ext = childNS(xfrm, A_NS, 'ext');
 	return {
@@ -48,24 +52,59 @@ export type ParseGroupChildTextBox = (
 	childId: string,
 ) => TextBoxContent | undefined;
 
+/** Content bounds in the parent's coordinates, even when a nested group has an oversized frame. */
+function groupChildBounds({ xPx, yPx, widthPx, heightPx, shape }: GroupShapeChild): DrawingBox {
+	const extent = shape?.groupExtent;
+	const content = shape?.groupChildren && drawingBounds(shape.groupChildren.map(groupChildBounds));
+	const sx = extent ? widthPx / extent.widthPx : 1;
+	const sy = extent ? heightPx / extent.heightPx : 1;
+	const left = content && extent ? (content.x - extent.xPx) * sx : 0;
+	const top = content && extent ? (content.y - extent.yPx) * sy : 0;
+	const right = content && extent ? left + content.width * sx : widthPx;
+	const bottom = content && extent ? top + content.height * sy : heightPx;
+	const cx = widthPx / 2;
+	const cy = heightPx / 2;
+	const corners = [
+		[left, top],
+		[right, top],
+		[right, bottom],
+		[left, bottom],
+	] as const;
+	const points = corners.map(([x, y]) => {
+		const rotated = rotateDelta(
+			(x - cx) * (shape?.flipH ? -1 : 1),
+			(y - cy) * (shape?.flipV ? -1 : 1),
+			-(shape?.rotation ?? 0),
+		);
+		return { x: xPx + cx + rotated.x, y: yPx + cy + rotated.y, width: 0, height: 0 };
+	});
+	return drawingBounds(points)!;
+}
+
 function parseGroupNode(
 	wgp: XmlElement,
+	rels: ReadonlyMap<string, Relationship>,
 	parseTextBox?: ParseGroupChildTextBox,
 	depth = 0,
 	idPrefix = '',
 ): ShapeSpec | undefined {
 	if (depth >= 32) return undefined;
-	const grpSpPr = childNS(wgp, WPG_NS, 'grpSpPr');
+	const lockedCanvas = wgp.namespaceURI === LOCKED_CANVAS_NS;
+	const groupNs = lockedCanvas || wgp.namespaceURI === A_NS ? A_NS : WPG_NS;
+	const grpSpPr = childNS(wgp, groupNs, 'grpSpPr');
 	const xfrm = childNS(grpSpPr, A_NS, 'xfrm');
 	const chOff = childNS(xfrm, A_NS, 'chOff');
 	const chExt = childNS(xfrm, A_NS, 'chExt');
 	const off = childNS(xfrm, A_NS, 'off');
 	const ext = childNS(xfrm, A_NS, 'ext');
 	const groupChildren: GroupShapeChild[] = [];
-	let groupCanUngroup = true;
+	let groupCanUngroup = groupNs === WPG_NS;
 	for (const node of Array.from(wgp.childNodes)) {
 		if (!isElement(node)) continue;
-		if (node.namespaceURI === WPS_NS && node.localName === 'wsp') {
+		const wordShape = node.namespaceURI === WPS_NS && node.localName === 'wsp';
+		const drawingShape =
+			groupNs === A_NS && node.namespaceURI === A_NS && ['sp', 'cxnSp'].includes(node.localName);
+		if (wordShape || drawingShape) {
 			const parsed = parseShapeElement(node, false);
 			if (!parsed) {
 				groupCanUngroup = false;
@@ -75,7 +114,9 @@ function parseGroupNode(
 			const id = metadata?.getAttribute('id');
 			const name = metadata?.getAttribute('name');
 			const identity = id && name ? { id, name } : undefined;
-			const richText = parseTextBox?.(node, `${idPrefix}${groupChildren.length}`);
+			const richText = wordShape
+				? parseTextBox?.(node, `${idPrefix}${groupChildren.length}`)
+				: undefined;
 			groupCanUngroup &&= Boolean(parsed.editable && !parsed.text?.some(Boolean) && !richText);
 			const runs = parsed.text?.some(Boolean)
 				? Array.from(node.getElementsByTagNameNS(WORD_NS, 'r'))
@@ -85,26 +126,40 @@ function parseGroupNode(
 			);
 			const [size] = sizes;
 			const shape = sizes.size === 1 && size ? { ...parsed, groupTextSizePt: size / 2 } : parsed;
-			const box = childBox(childNS(node, WPS_NS, 'spPr'));
+			const box = childBox(childNS(childNS(node, wordShape ? WPS_NS : A_NS, 'spPr'), A_NS, 'xfrm'));
 			groupChildren.push({
 				...box,
 				shape,
 				...(identity ? { identity } : {}),
 				...(richText ? { textBoxContent: richText } : {}),
 			});
+		} else if (node.namespaceURI === WPG_NS && node.localName === 'graphicFrame') {
+			groupCanUngroup = false;
+			const graphic = childNS(childNS(node, A_NS, 'graphic'), A_NS, 'graphicData');
+			const uri = graphic?.getAttribute('uri');
+			if (!graphic || (uri !== CHART_GRAPHIC_URI && uri !== CHARTEX_GRAPHIC_URI)) continue;
+			const properties = childNS(node, WPG_NS, 'cNvPr');
+			const altText = properties?.getAttribute('descr');
+			groupChildren.push({
+				...childBox(childNS(node, WPG_NS, 'xfrm')),
+				chart: parseChartGraphic(graphic, properties, rels, false),
+				graphicUri: uri,
+				...(altText ? { altText } : {}),
+			});
 		} else if (
-			node.namespaceURI === WPG_NS &&
+			node.namespaceURI === groupNs &&
 			(node.localName === 'grpSp' || node.localName === 'wgp')
 		) {
 			groupCanUngroup = false;
 			const nested = parseGroupNode(
 				node,
+				rels,
 				parseTextBox,
 				depth + 1,
 				`${idPrefix}${groupChildren.length}-`,
 			);
 			if (!nested) continue;
-			const box = childBox(childNS(node, WPG_NS, 'grpSpPr'));
+			const box = childBox(childNS(childNS(node, groupNs, 'grpSpPr'), A_NS, 'xfrm'));
 			groupChildren.push({ ...box, shape: nested });
 		} else if (
 			node.namespaceURI !== WPG_NS ||
@@ -116,8 +171,13 @@ function parseGroupNode(
 	if (!groupChildren.length) return undefined;
 	const chW = emuPx(chExt?.getAttribute('cx') ?? null) || emuPx(ext?.getAttribute('cx') ?? null);
 	const chH = emuPx(chExt?.getAttribute('cy') ?? null) || emuPx(ext?.getAttribute('cy') ?? null);
-	const chX = emuPx(chOff?.getAttribute('x') ?? off?.getAttribute('x') ?? null);
-	const chY = emuPx(chOff?.getAttribute('y') ?? off?.getAttribute('y') ?? null);
+	// A locked canvas with no explicit child extent is sized by the drawing it holds.
+	const bounds =
+		lockedCanvas && (!chW || !chH) ? drawingBounds(groupChildren.map(groupChildBounds)) : undefined;
+	const chX =
+		!chW && bounds ? bounds.x : emuPx(chOff?.getAttribute('x') ?? off?.getAttribute('x') ?? null);
+	const chY =
+		!chH && bounds ? bounds.y : emuPx(chOff?.getAttribute('y') ?? off?.getAttribute('y') ?? null);
 	const maxX = groupChildren.reduce((max, item) => Math.max(max, item.xPx + item.widthPx), chX);
 	const maxY = groupChildren.reduce((max, item) => Math.max(max, item.yPx + item.heightPx), chY);
 	const rot = Number(xfrm?.getAttribute('rot'));
@@ -125,13 +185,14 @@ function parseGroupNode(
 		preset: 'rect',
 		fill: { kind: 'none' },
 		line: { fill: { kind: 'none' } },
+		...(lockedCanvas ? { lockedCanvas: true } : {}),
 		groupChildren,
 		...(groupCanUngroup ? { groupCanUngroup: true } : {}),
 		groupExtent: {
 			xPx: chX,
 			yPx: chY,
-			widthPx: Math.max(1 / EMU_PER_PIXEL, chW || maxX - chX),
-			heightPx: Math.max(1 / EMU_PER_PIXEL, chH || maxY - chY),
+			widthPx: Math.max(1 / EMU_PER_PIXEL, chW || bounds?.width || maxX - chX),
+			heightPx: Math.max(1 / EMU_PER_PIXEL, chH || bounds?.height || maxY - chY),
 		},
 		...(Number.isFinite(rot) && rot !== 0
 			? { rotation: Math.round((rot / 60000) * 100) / 100 }
@@ -146,8 +207,11 @@ function parseGroupNode(
 /** Parses a `wpg:wgp` group inside `a:graphicData`, or undefined when it holds no drawable shapes. */
 export function parseGroupShape(
 	graphicData: XmlElement | undefined,
+	rels: ReadonlyMap<string, Relationship>,
 	parseTextBox?: ParseGroupChildTextBox,
 ): ShapeSpec | undefined {
-	const wgp = graphicData?.getElementsByTagNameNS(WPG_NS, 'wgp')[0] as XmlElement | undefined;
-	return wgp ? parseGroupNode(wgp, parseTextBox) : undefined;
+	const wgp =
+		childNS(graphicData, LOCKED_CANVAS_NS, 'lockedCanvas') ??
+		(graphicData?.getElementsByTagNameNS(WPG_NS, 'wgp')[0] as XmlElement | undefined);
+	return wgp ? parseGroupNode(wgp, rels, parseTextBox) : undefined;
 }

@@ -37,9 +37,21 @@ The report records the commit, document and page counts, the number of documents
 
 Pass `--baseline <previous-report.json>` to detect new page-size mismatches, more differing lines on a page, page counts moving farther from Word, and increases of more than 0.1 percentage points in page-level pixel differences. The comparison checks the baseline's exact document set, manifest, Word PDF digests, font hashes and renderer versions. It fails for missing documents or regressions. Add `--require-reference-metadata` to verify the source and PDF digests from the Word recorder. Use `--without-word` to exercise either candidate path while the native cache is being prepared.
 
+Pass `--require-exact` to require verified reference metadata and zero differences in page counts, word sequences per line, and RGB rasters at 96 DPI. The report includes the exact number of differing pixels and compared pixels alongside the tolerance-based score used to rank regressions.
+
+Use `--clock` to match the reference export time for date and time fields and `--short-date-format` to match the reference machine's regional short date for linked chart axes. The report records both options in its comparison profile.
+
 ## Compare with LibreOffice Writer
 
 [`writer-regressions.json`](../scripts/docx-corpus/writer-regressions.json) adds 96 distinct DOCX fixtures from the same pinned LibreOffice Core revision. It covers Writer layout (24), OOXML import (20), OOXML export (24), editor behaviour (16), the Word 97 filter suite (8), cross-filter behaviour (3), and CJK text (1). The pinned release sample and its private baseline still run as before. LibreOffice's intentionally malformed equation fixture is excluded from PDF comparisons because its upstream test expects the document to fail to open.
+
+The expanded fixtures also have a local Word 16.0.20625 reference set. Word exported 94
+directly. Word opened `clearing-break-with-fly.docx` using Open and Repair, then exported it.
+For `mathtype.docx`, Word rendered the document through Microsoft Print to PDF after its
+fixed-format exporter returned an error. Both fallback PDFs have digest-checked sidecars
+that identify the recording mode. Compare their page geometry and text with that mode in mind.
+Include DejaVu Sans in the candidate font manifest for these references. Word uses its bold face
+in `tdf136613.docx`, and a substitute changes the line heights and the table's right border.
 
 Use a separate reference directory per renderer. Record with a fixed LibreOffice version and installed font set in an isolated environment with external networking disconnected. The recorder uses a disposable profile with very high macro security and automatic link updates disabled. Each PDF is checked before recording its source hash, PDF hash and LibreOffice version. It resumes from verified PDFs made with the same LibreOffice build. Use `--soffice` for a custom installation path and pass the console binary `soffice.com` on Windows.
 
@@ -50,6 +62,8 @@ python scripts/docx-corpus/compare.py <cache>/libreoffice-references <output> <w
 ```
 
 The comparison requires the LibreOffice sidecar and can use its own `--baseline`. To compare the same candidates with Word, use `-Manifest` on `record-word.ps1`, then use `compare.py` with the same `--manifest`, the Word reference directory and `--require-reference-metadata`. Omit `--documents` to reuse the candidate PDFs from the preceding run. Compare the reports per document to spot differences between the native renderers as well as gaps in ooxml. Keep font sets and versions stable when using these reports as regression baselines.
+
+The headless candidate uses the final revision view. Native exports can show saved tracked deletions, which changes the extracted lines in fixtures such as `forum-mso-en-13192-min.docx`. Compare the same review view before treating those line differences as lost content.
 
 ## Check the browser viewer
 

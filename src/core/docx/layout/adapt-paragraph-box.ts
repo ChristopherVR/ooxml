@@ -132,6 +132,7 @@ export function groupParagraphBorders(
 			line ?? null,
 			pxToTwips(leftPx),
 			pxToTwips(rightPx),
+			block.textFrame ?? null,
 		]);
 	});
 	blocks.forEach((block, index) => {

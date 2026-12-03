@@ -1,7 +1,8 @@
 import { elements, first, makeNS } from '../xml/index';
 import { parseCssDeclarations } from '../text/html-tokens';
 import type { InlineImage, PicturePlacement } from './inline-model';
-import { isVmlPictureWashout, WASHOUT_LUMINANCE } from './picture-watermark';
+import { isVmlPictureWashout, vmlFraction, WASHOUT_LUMINANCE } from './picture-watermark';
+import type { DrawingPictureCrop } from '../drawingml/picture-crop';
 import type { XmlElement } from './xml';
 
 const WORD10_NS = 'urn:schemas-microsoft-com:office:word';
@@ -45,6 +46,30 @@ export function vmlLengthPx(value: string | undefined): number {
 
 // VML uses the sign for the text layer. Shift the negative range without reversing its order.
 const Z_INDEX_RANGE = 2 ** 31;
+const WRAP_COORDINATE_EXTENT = 21600;
+const DEFAULT_WRAP_DISTANCE_PX = 12;
+
+function vmlWrapPolygon(
+	shape: XmlElement,
+	style: ReadonlyMap<string, string>,
+): PicturePlacement['wrapPolygon'] {
+	const coords = shape.getAttribute('wrapcoords') ?? shape.getAttributeNS(OFFICE_NS, 'wrapcoords');
+	if (!coords?.trim()) return undefined;
+	const parts = coords.trim().split(/[\s,]+/);
+	if (parts.length < 6 || parts.length % 2) return undefined;
+	const vertices = [];
+	for (let i = 0; i < parts.length; i += 2) {
+		const x = Number(parts[i]);
+		const y = Number(parts[i + 1]);
+		if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) return undefined;
+		vertices.push({ x: x / WRAP_COORDINATE_EXTENT, y: y / WRAP_COORDINATE_EXTENT });
+	}
+	const distance = (side: 'left' | 'right') => {
+		const value = style.get(`mso-wrap-distance-${side}`);
+		return value === undefined ? DEFAULT_WRAP_DISTANCE_PX : Math.max(0, vmlLengthPx(value));
+	};
+	return { vertices, leftPx: distance('left'), rightPx: distance('right') };
+}
 
 export const isVmlShape = (element: XmlElement): boolean =>
 	element.namespaceURI === VML_NS && /^(?:rect|roundrect|oval|shape)$/.test(element.localName);
@@ -54,15 +79,24 @@ export function vmlPictureShape(pict: XmlElement): XmlElement | undefined {
 	return first(pict, 'shape', VML_NS) ?? pict.getElementsByTagNameNS(VML_NS, 'shape')[0];
 }
 
+export function vmlPictureCrop(data: XmlElement | undefined): DrawingPictureCrop | undefined {
+	if (!data) return undefined;
+	const crop: DrawingPictureCrop = {};
+	for (const edge of ['cropLeft', 'cropTop', 'cropRight', 'cropBottom'] as const) {
+		const amount = vmlFraction(data.getAttribute(edge.toLowerCase()));
+		if (amount) crop[edge] = amount;
+	}
+	return Object.keys(crop).length ? crop : undefined;
+}
+
 /** The model fields of a resolved absolute VML picture. */
 export function vmlFloat(
 	shape: XmlElement,
 	data?: XmlElement,
 ):
-	| Pick<
-			InlineImage,
-			'widthPx' | 'heightPx' | 'anchored' | 'placement' | 'pictureFill' | 'vmlFloat'
-	  >
+	| (Pick<InlineImage, 'widthPx' | 'heightPx' | 'anchored' | 'pictureFill' | 'vmlFloat'> & {
+			placement: PicturePlacement;
+	  })
 	| undefined {
 	const style = parseCssDeclarations(shape.getAttribute('style') ?? '');
 	const property = (name: string) => style.get(name)?.toLowerCase();
@@ -102,6 +136,10 @@ export function vmlFloat(
 			? { layoutInCell: false }
 			: {}),
 	};
+	if (placement.wrap === 'tight' || placement.wrap === 'through') {
+		const polygon = vmlWrapPolygon(shape, style);
+		if (polygon) placement.wrapPolygon = polygon;
+	}
 	return {
 		widthPx: Math.max(0, vmlLengthPx(property('width'))),
 		heightPx: Math.max(0, vmlLengthPx(property('height'))),

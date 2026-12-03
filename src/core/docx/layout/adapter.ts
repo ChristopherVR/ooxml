@@ -1,6 +1,8 @@
 import { withAutoTextColor } from './auto-text-color';
 import { resolveThemeFontReference } from '../default-theme';
 import { applyLineGrid } from './line-grid';
+import { applyDocumentGrid } from './document-grid';
+import { implicitNormalParagraphStyles, implicitNormalRunStyles } from '../default-styles';
 import { scriptLayoutRuns } from './script-fonts';
 import type {
 	Block,
@@ -26,7 +28,11 @@ import {
 	twipsToPixels,
 } from '../index';
 import { floatsOf } from './adapt-floats';
+import { pageNumberValues } from './page-fields';
 import { equationObject } from './equation-object';
+import { overstrikeFields, overstrikeObject } from './legacy-eq';
+import type { TextMeasurer } from './measure';
+import { standaloneMathAlignment } from '../equation';
 import { resolveStyleListIndents } from '../paragraph-styles';
 import { shapePaint } from './shape-paint';
 import type { TextBoxLayouts } from './text-box-layout';
@@ -34,6 +40,7 @@ import { DEFAULT_FONT_SIZE_PT, NO_TWIPS, ptToPx } from './units';
 import { docxChartPaint } from '../chart-paint';
 import { inkPaint } from './ink-paint';
 import { drawingPictureShadow } from '../shape-svg';
+import { inlinePictureFrame } from '../drawing-transform';
 import { pictureBulletSizePt } from '../numbering-picture';
 import { definedProps } from '../defined-props';
 import { deepEqual } from '../deep-equal';
@@ -50,6 +57,7 @@ import {
 import { isLiteralSoftHyphen } from '../literal-soft-hyphens';
 import { allCapsText, smallCapsText } from '../caps-display';
 import { formFieldDisplayText } from '../form-fields';
+import { formCheckboxObject } from './form-checkbox';
 import { runsWithGlyphFallback } from './glyph-fallback';
 import { automaticTextColor } from '../../color/contrast';
 import { wordHighlightColors } from '../highlight';
@@ -57,6 +65,7 @@ import { paragraphMarkRun } from '../paragraph-mark';
 import { parseRunProperties } from '../run-properties';
 import { first, parseXml } from '../xml';
 import { isEmptyParagraph } from '../paragraph-content';
+import { isLineHeightSpacing } from './line-metrics';
 import { fontOf } from './paragraph-tokens';
 import { adaptTable, border } from './adapt-table';
 import {
@@ -70,6 +79,7 @@ import {
 	attachesFootnotesToBodyColumns,
 	compatibilityProfile,
 	forgetsLastTabAlignment,
+	enablesOpenTypeFeatures,
 	honoursLayoutInCell,
 	keepsSpaceBeforePageBreak,
 	keepsKeepNextParagraphsWhole,
@@ -80,7 +90,7 @@ import {
 import { foldDropCaps } from './adapt-drop-cap';
 import { adaptTextFrame } from './flow-text-frame';
 import { groupParagraphBorders, paragraphBox } from './adapt-paragraph-box';
-import { endnoteParagraphs, noteLabels, paragraphFootnotes } from './adapt-notes';
+import { endnoteBlocks, noteLabels, paragraphFootnotes } from './adapt-notes';
 import { inlineRevisionStyle } from '../review-colors';
 import { isRunHiddenForReview } from '../review-formatting-display';
 import {
@@ -112,22 +122,6 @@ const VML_SHAPE_NOTE = 'A floating VML shape with unsupported geometry was left 
 const EQUATION_NOTE =
 	'Equations that cannot be drawn show a marker in Print Layout instead of the typeset equation.';
 const NEXT_COLUMN_NOTE = 'A "next column" section break is laid out as a continuous section break.';
-
-// Word 16.0.20625 opens a package without styles using its current Normal template.
-const implicitParagraphStyles = {
-	docDefaults: {
-		lineSpacingTwips: twips(278),
-		lineSpacingRule: 'auto',
-		spacingAfterTwips: twips(160),
-	},
-	styles: {},
-	warnings: [],
-} satisfies NonNullable<DocumentModel['paragraphStyles']>;
-const implicitRunStyles = {
-	docDefaults: { fontSize: 12, fontFamily: 'Aptos' },
-	styles: {},
-	warnings: [],
-} satisfies NonNullable<DocumentModel['characterStyles']>;
 
 const twipsToPx = twipsToPixels;
 /** The room a horizontal line takes above and below its rule: 2.5 pt each side (measured in Word 16). */
@@ -234,14 +228,6 @@ function joinHiddenMarkParagraphs(
 	return dropped;
 }
 
-/** A paragraph holding only a display equation (`m:oMathPara`) is centred, as in Word. */
-function isDisplayEquationParagraph(paragraph: Paragraph): boolean {
-	return (
-		paragraph.runs.some((run) => run.equation?.display) &&
-		paragraph.runs.every((run) => run.equation?.display || (!run.text && !run.image))
-	);
-}
-
 function sectionBreak(
 	type: SectionProperties['type'],
 	note: (message: string) => void,
@@ -272,6 +258,10 @@ interface AdaptContextFingerprint {
 	kinsoku: DocumentModel['kinsoku'];
 	reviewMode: NonNullable<LayoutReviewOptions['reviewDisplayMode']>;
 	fontForGrapheme: LayoutReviewOptions['fontForGrapheme'];
+	chartMeasurer: LayoutReviewOptions['chartMeasurer'];
+	englishHyphenation: LayoutReviewOptions['englishHyphenation'];
+	textMeasurer: TextMeasurer | undefined;
+	shortDateFormat: LayoutReviewOptions['shortDateFormat'];
 	hasTextBoxes: boolean;
 }
 
@@ -313,6 +303,10 @@ function sameAdaptFingerprint(a: AdaptContextFingerprint, b: AdaptContextFingerp
 		a.kinsoku === b.kinsoku &&
 		a.reviewMode === b.reviewMode &&
 		a.fontForGrapheme === b.fontForGrapheme &&
+		a.chartMeasurer === b.chartMeasurer &&
+		a.englishHyphenation === b.englishHyphenation &&
+		a.textMeasurer === b.textMeasurer &&
+		a.shortDateFormat === b.shortDateFormat &&
 		a.hasTextBoxes === b.hasTextBoxes
 	);
 }
@@ -362,6 +356,7 @@ export function adaptDocumentModel(
 	options: LayoutReviewOptions = {},
 	textBoxes?: TextBoxLayouts,
 	sessionCache?: AdaptBlockCache,
+	textMeasurer?: TextMeasurer,
 ): LayoutDocumentInput {
 	const reviewMode = options.reviewDisplayMode ?? 'all';
 	const visibleModel = visibleReviewModel(model, reviewMode);
@@ -372,10 +367,12 @@ export function adaptDocumentModel(
 		...Object.values(model.footnoteSeparators ?? {}).map((note) => note.blocks),
 	]);
 	const catalog =
-		model.paragraphStyles ?? (model.usesImplicitNormalStyle ? implicitParagraphStyles : undefined);
+		model.paragraphStyles ??
+		(model.usesImplicitNormalStyle ? implicitNormalParagraphStyles : undefined);
 	const runCatalog =
-		model.characterStyles ?? (model.usesImplicitNormalStyle ? implicitRunStyles : undefined);
+		model.characterStyles ?? (model.usesImplicitNormalStyle ? implicitNormalRunStyles : undefined);
 	const compatibility = compatibilityProfile(model);
+	const openType = enablesOpenTypeFeatures(model);
 	const addParagraphSpacing = addsParagraphSpacing(compatibility);
 	const squeeze = squeezesJustifiedSpaces(compatibility);
 	const forgetLastTab = forgetsLastTabAlignment(compatibility);
@@ -410,7 +407,7 @@ export function adaptDocumentModel(
 			tableStyles: model.tableStyles,
 			theme: model.theme,
 			fontFallbacks: model.fontFallbacks,
-			compatibilityKey: `${addParagraphSpacing ? 1 : 0}${squeeze ? 1 : 0}${keepSpaceBeforePageBreak ? 1 : 0}${keepWrappingFloatsAboveBottomMargin ? 1 : 0}${compatibility.doNotExpandShiftReturn ? 1 : 0}${forgetLastTab ? 1 : 0}${honoursLayoutInCell(compatibility) ? 1 : 0}${model.compatibilityMode ?? ''}`,
+			compatibilityKey: `${addParagraphSpacing ? 1 : 0}${squeeze ? 1 : 0}${keepSpaceBeforePageBreak ? 1 : 0}${keepWrappingFloatsAboveBottomMargin ? 1 : 0}${compatibility.doNotExpandShiftReturn ? 1 : 0}${forgetLastTab ? 1 : 0}${honoursLayoutInCell(compatibility) ? 1 : 0}${model.doNotBreakWrappedTables ? 1 : 0}${openType ? 1 : 0}${model.usesImplicitNormalStyle ? 1 : 0}${model.compatibilityMode ?? ''}`,
 			defaultTabStopTwips: model.defaultTabStopTwips,
 			formFieldShading: model.formFieldShading,
 			overrideTableStyleFontSizeAndJustification: model.overrideTableStyleFontSizeAndJustification,
@@ -421,6 +418,10 @@ export function adaptDocumentModel(
 			kinsoku: model.kinsoku,
 			reviewMode,
 			fontForGrapheme: options.fontForGrapheme,
+			chartMeasurer: options.chartMeasurer,
+			englishHyphenation: options.englishHyphenation,
+			textMeasurer,
+			shortDateFormat: options.shortDateFormat,
 			hasTextBoxes,
 		};
 		if (!sessionCache.fingerprint || !sameAdaptFingerprint(sessionCache.fingerprint, fingerprint)) {
@@ -430,7 +431,7 @@ export function adaptDocumentModel(
 		cacheVersion = sessionCache.version;
 	}
 
-	const now = new Date();
+	const now = options.now ?? new Date();
 	const theme = model.theme;
 	const tocHyperlinkRuns = collectTocHyperlinkRuns(visibleModel.blocks);
 	/** Effective run formatting: document defaults, paragraph and character styles, theme fonts. */
@@ -451,9 +452,12 @@ export function adaptDocumentModel(
 			...(tableStyleRun && { tableStyleRun }),
 			overrideTableStyleFontSizeAndJustification: model.overrideTableStyleFontSizeAndJustification,
 		});
+		if (!openType && formatting.ligatures !== undefined) formatting.ligatures = 'none';
+		else if (openType && model.usesImplicitNormalStyle && formatting.ligatures === undefined)
+			formatting.ligatures = 'standardContextual';
 		// Word draws a symbol (`w:sym`) in its own font, whatever the run's font is.
 		const latin =
-			resolveThemeFontReference(theme, formatting.fontTheme?.ascii, 'ascii') ??
+			resolveThemeFontReference(theme, formatting.fontTheme?.ascii ?? formatting.fontTheme?.hAnsi, 'ascii') ??
 			formatting.fontFamily;
 		const family =
 			(symbolOnly(run) && run.symbol?.font) ||
@@ -518,6 +522,9 @@ export function adaptDocumentModel(
 				: undefined;
 		// A legacy check box or drop-down draws its value on its begin marker; Word shades form fields.
 		const formText = formFieldDisplayText(run);
+		const checkbox = !formatting.vanish
+			? formCheckboxObject(run, size ?? DEFAULT_FONT_SIZE_PT)
+			: undefined;
 		const shaded =
 			model.formFieldShading !== false && (formText !== undefined || name === 'FORMTEXT');
 		const highlight = formatting.highlight;
@@ -555,8 +562,10 @@ export function adaptDocumentModel(
 		if (image?.unsupported === 'Text box' && !image.shape) reportOnce(TEXT_BOX_NOTE);
 		if (image?.vmlFloat && image.unsupported === 'Legacy VML drawing') reportOnce(VML_SHAPE_NOTE);
 		const rule = image?.horizontalRule;
+		const pictureFrame = image && !image.anchored ? inlinePictureFrame(image) : undefined;
 		const object =
 			equation ??
+			checkbox ??
 			(rule
 				? {
 						partName: '',
@@ -586,6 +595,7 @@ export function adaptDocumentModel(
 							...(image.pictureFill ? { pictureFill: image.pictureFill } : {}),
 							...(image.altText ? { altText: image.altText } : {}),
 							...(image.transform ? { transform: image.transform } : {}),
+							...(pictureFrame ? { inlinePictureFrame: pictureFrame } : {}),
 							...(() => {
 								const shadow = drawingPictureShadow(image, theme);
 								return shadow ? { shadow } : {};
@@ -604,10 +614,21 @@ export function adaptDocumentModel(
 											image.heightPx,
 											theme,
 											image.altText,
+											options.chartMeasurer,
+											options.shortDateFormat,
 										),
 									}
 								: {}),
-							...(image.shape ? shapePaint(image, theme, textBoxes) : {}),
+							...(image.shape
+								? shapePaint(
+										image,
+										theme,
+										textBoxes,
+										undefined,
+										options.shortDateFormat,
+										options.chartMeasurer,
+									)
+								: {}),
 							...inkPaint(image),
 						}
 					: undefined);
@@ -617,7 +638,7 @@ export function adaptDocumentModel(
 			...(run.formattingSessionId ? { formattingSessionId: run.formattingSessionId } : {}),
 			// Hidden text (`w:vanish`) takes no space when printed, as in Word by default.
 			text:
-				image || formatting.vanish
+				image || checkbox || formatting.vanish
 					? ''
 					: formatting.caps
 						? allCapsText(text, formatting.language)
@@ -647,11 +668,42 @@ export function adaptDocumentModel(
 		if (scale !== 100) adapted.textScalePercent = scale;
 		if (formatting.ligatures !== undefined) adapted.ligatures = formatting.ligatures;
 		if (formatting.textShadow !== undefined) adapted.textShadow = formatting.textShadow;
+		if (formatting.textScene3d !== undefined) adapted.textScene3d = formatting.textScene3d;
+		if (formatting.caps) adapted.capsLanguage = formatting.language ?? '';
+		if (model.autoHyphenation && formatting.language) adapted.language = formatting.language;
+		const { revisionSessionId, formattingSessionId } = run;
+		const revision = run.revision?.kind;
+		const textRevision =
+			revision === 'insert' ||
+			revision === 'delete' ||
+			revision === 'moveFrom' ||
+			revision === 'moveTo'
+				? revision
+				: undefined;
+		if (
+			revisionSessionId || formattingSessionId ||
+			formatting.language ||
+			formatting.noProof ||
+			textRevision ||
+			highlight ||
+			shading
+		) {
+			adapted.textRunProperties = [
+				revisionSessionId,
+				formattingSessionId,
+				formatting.language,
+				formatting.noProof ? '1' : '',
+				textRevision,
+				highlight,
+				shading,
+			].join('\0');
+		}
 		if (!formatting.caps && formatting.smallCaps !== undefined)
 			adapted.smallCaps = formatting.smallCaps;
 		if (background !== undefined) adapted.background = background;
 		if (formatting.characterSpacingTwips !== undefined)
 			adapted.characterSpacingPx = formatting.characterSpacingTwips / 15;
+		if (formatting.snapToGrid === false) adapted.snapToGrid = false;
 		adapted.kerningThresholdPt = (formatting.kerningHalfPoints ?? 0) / 2;
 		if (formatting.positionHalfPoints !== undefined)
 			adapted.positionPx = (formatting.positionHalfPoints * 2) / 3;
@@ -723,6 +775,7 @@ export function adaptDocumentModel(
 				italic: marker?.italic ?? base.italic,
 				fontFamily: markerFont,
 				fontSizePt: marker?.fontSizeHalfPoints ? marker.fontSizeHalfPoints / 2 : base.fontSizePt,
+				textScene3d: marker?.textScene3d ?? base.textScene3d,
 			}),
 			...(marker?.color || base.color ? { color: marker?.color ?? base.color! } : {}),
 		};
@@ -777,14 +830,38 @@ export function adaptDocumentModel(
 			label && !levelWins && catalog ? resolveStyleListIndents(paragraph, catalog) : undefined;
 		const indents = levelWins ? paragraph : (styleListIndents ?? resolved);
 		const ownFirstLine = indents.firstLineTwips !== undefined || indents.hangingTwips !== undefined;
+		const mathAlignment = standaloneMathAlignment(paragraph.runs, model.mathDisplayAlignment);
+		const overstrikes =
+			textMeasurer && paragraph.runs.some((run) => run.fieldChar === 'begin')
+				? overstrikeFields(paragraph.runs)
+				: undefined;
+		function adaptOperand(run: TextRun): LayoutRun[] {
+			const { adapted, formatting } = adaptRunWithFormatting(
+				run,
+				paragraph.style,
+				markLabel,
+				tableStyleRun,
+			);
+			return (formatting ? scriptLayoutRuns(adapted, formatting, theme) : [adapted]).flatMap(
+				(item) => runsWithGlyphFallback(withFontFallback(item), options.fontForGrapheme),
+			);
+		}
 		// A symbol that shares its run with text is drawn in its own font, the text in the run's.
 		const runs = adaptContentControlTags(
 			paragraph.runs,
 			(run) => {
+				const overlay = overstrikes?.get(run);
+				if (overlay && textMeasurer && !isRunHiddenForReview(run, reviewMode)) {
+					const object = overstrikeObject(overlay, adaptOperand, textMeasurer);
+					if (object) return [{ text: '', sourceLength: 1, object }];
+				}
 				const dropHyperlinkStyle = tocHyperlinkRuns.has(run);
 				return symbolSegments(run).flatMap((segment) => {
+					const math = segment.equation;
 					const { adapted, formatting } = adaptRunWithFormatting(
-						segment,
+						math && mathAlignment && !math.display
+							? { ...segment, equation: { ...math, display: true } }
+							: segment,
 						paragraph.style,
 						markLabel,
 						tableStyleRun,
@@ -809,7 +886,10 @@ export function adaptDocumentModel(
 				),
 		);
 		const visible = visibleReviewParagraph(paragraph, reviewMode);
-		const footnotes = paragraphFootnotes(visible, visibleModel, noteLabel, adaptParagraph);
+		const footnotes =
+			markLabel === undefined
+				? paragraphFootnotes(visible, visibleModel, noteLabel, adaptNoteBlock)
+				: [];
 		const { betweenBorder, ...box } = paragraphBox(resolved, model.theme);
 		const edges = blockTags.get(paragraph);
 		const taggedRuns = edges ? adaptBlockContentControlTags(runs, edges) : runs;
@@ -822,7 +902,7 @@ export function adaptDocumentModel(
 				tableStyleRun,
 			));
 		const markRun = () => markStyle().adapted;
-		const hasText = runs.some((run) => !run.hidden && (run.object || /[^ \t\n]/.test(run.text)));
+		const hasText = runs.some((run) => !run.hidden && (run.object || !isLineHeightSpacing(run.text)));
 		const hasLineBreak =
 			hasText && runs.some((run) => !run.hidden && (run.breakAfter || run.text.includes('\n')));
 		const mark = !hasText || hasLineBreak ? markRun() : undefined;
@@ -872,8 +952,14 @@ export function adaptDocumentModel(
 					}
 				: {}),
 			// Every run counts in the anchors' source offsets, as in the lines; hidden ones float nothing.
-			...floatsOf(paragraph, model.theme, textBoxes, honoursLayoutInCell(compatibility), (run) =>
-				isRunHiddenForReview(run, reviewMode),
+			...floatsOf(
+				paragraph,
+				model.theme,
+				textBoxes,
+				honoursLayoutInCell(compatibility),
+				(run) => isRunHiddenForReview(run, reviewMode),
+				options.chartMeasurer,
+				options.shortDateFormat,
 			),
 			...definedProps({
 				defaultTabStopPx:
@@ -885,8 +971,8 @@ export function adaptDocumentModel(
 				paragraphMarkFont,
 				align:
 					paragraph.runs.find((run) => run.image?.horizontalRule)?.image?.horizontalRule?.align ??
-					resolved.align ??
-					(isDisplayEquationParagraph(paragraph) ? 'center' : undefined),
+					mathAlignment ??
+					resolved.align,
 				direction: resolved.direction,
 				spacingBeforeTwips:
 					suppressAutoBefore && resolved.spacingBeforeAuto && !addParagraphSpacing
@@ -907,6 +993,8 @@ export function adaptDocumentModel(
 				hangingTwips: ownFirstLine ? indents.hangingTwips : label?.hangingTwips,
 				styleId: contextualStyleId(paragraph, catalog),
 			}),
+			...(!addParagraphSpacing && resolved.spacingBeforeAuto ? { spacingBeforeAuto: true } : {}),
+			...(!addParagraphSpacing && resolved.spacingAfterAuto ? { spacingAfterAuto: true } : {}),
 			...(resolved.pageBreakBefore ? { pageBreakBefore: true } : {}),
 			...(resolved.keepNext ? { keepNext: true } : {}),
 			...(resolved.keepLines ? { keepLines: true } : {}),
@@ -925,10 +1013,12 @@ export function adaptDocumentModel(
 			...(resolved.autoSpaceDE === false ? { autoSpaceDE: false as const } : {}),
 			...(resolved.autoSpaceDN === false ? { autoSpaceDN: false as const } : {}),
 			...(resolved.overflowPunct === false ? { overflowPunct: false as const } : {}),
+			...(resolved.snapToGrid === false ? { snapToGrid: false as const } : {}),
 			...(model.kinsoku ? { kinsokuSettings: model.kinsoku } : {}),
 			...(model.autoHyphenation && !resolved.suppressAutoHyphens
 				? {
 						hyphenation: {
+							...(options.englishHyphenation && { englishDictionary: options.englishHyphenation }),
 							...(model.hyphenationZoneTwips !== undefined
 								? { zoneTwips: model.hyphenationZoneTwips }
 								: {}),
@@ -940,7 +1030,7 @@ export function adaptDocumentModel(
 					}
 				: {}),
 			...(!paragraph.dropCap && resolved.frame
-				? { textFrame: adaptTextFrame(resolved.frame) }
+				? { textFrame: adaptTextFrame(resolved.frame, compatibility) }
 				: {}),
 		};
 		const coloured = withAutoTextColor(adapted, adapted.shading);
@@ -1005,9 +1095,17 @@ export function adaptDocumentModel(
 		return adaptTable(block, model, adaptParagraph);
 	}
 
+	function adaptNoteBlock(block: Block, markLabel: string): LayoutBlock {
+		return block.type === 'paragraph'
+			? adaptParagraph(block, markLabel)
+			: adaptTable(block, model, (paragraph, _, style, suppressAutoBefore) =>
+					adaptParagraph(paragraph, markLabel, style, suppressAutoBefore),
+				);
+	}
+
 	const blocks = [
 		...model.blocks.map(adaptBlock),
-		...endnoteParagraphs(visibleModel, noteLabel, adaptParagraph),
+		...endnoteBlocks(visibleModel, noteLabel, adaptNoteBlock),
 	];
 	const hiddenDropped = joinHiddenMarkParagraphs(model.blocks, blocks);
 	groupParagraphBorders(blocks, betweenBorders, hiddenDropped);
@@ -1064,6 +1162,7 @@ export function adaptDocumentModel(
 					...(keepWrappingFloatsAboveBottomMargin
 						? { keepWrappingFloatsAboveBottomMargin: true }
 						: {}),
+					...(compatibility.generation === 'legacy' ? { nonWrappingFloatsFollowText: true } : {}),
 					...(modernFootnoteSeparator ? { modernFootnoteSeparator: true } : {}),
 					...(legacyFootnoteColumns ? { legacyFootnoteColumns: true } : {}),
 					blocks: blocks.filter((block) => !folded.has(block)),
@@ -1187,13 +1286,28 @@ export function adaptDocumentModel(
 				: {}),
 			...(suppressTrackBottomHyphenation ? { suppressTrackBottomHyphenation } : {}),
 			...(keepWrappingFloatsAboveBottomMargin ? { keepWrappingFloatsAboveBottomMargin: true } : {}),
+			...(compatibility.generation === 'legacy' ? { nonWrappingFloatsFollowText: true } : {}),
 			...(sectionStart && { break: sectionStart }),
 			...(section.verticalAlign ? { verticalAlign: section.verticalAlign } : {}),
 			// Empty text break markers share the preceding line. The mandatory
 			// paragraph after a table has its own line, after balancing the table.
-			blocks: slice.flatMap((block, offset) => {
-				if (folded.has(block)) return [];
-				if (block.kind === 'paragraph' && block === terminalParagraph && ignoredBreakRun !== -1) {
+			blocks: slice.flatMap<LayoutBlock>((sourceBlock, offset) => {
+				if (folded.has(sourceBlock)) return [];
+				let block = applyDocumentGrid(sourceBlock, section.documentGrid);
+				if (
+					block.kind === 'paragraph' &&
+					block.align === 'justify' &&
+					nextSection &&
+					block.id === section.endsAtBlockId &&
+					compatibility.generation === 'legacy' &&
+					!compatibility.doNotExpandShiftReturn
+				)
+					block = { ...block, justifySectionEnd: true };
+				if (
+					block.kind === 'paragraph' &&
+					sourceBlock === terminalParagraph &&
+					ignoredBreakRun !== -1
+				) {
 					const runs = [...block.runs];
 					const { breakAfter: _break, ...rest } = runs[ignoredBreakRun]!;
 					runs[ignoredBreakRun] = rest;
@@ -1205,7 +1319,25 @@ export function adaptDocumentModel(
 						!runs.some((run) => run.text || run.object || run.breakAfter);
 					return [{ ...block, runs, ...(emptyPageMarker ? { beforePageSectionBreak: true } : {}) }];
 				}
-				if (block.kind !== 'paragraph' || block.id !== markerId) return [block];
+				if (block.kind !== 'paragraph') return [block];
+				if (block.id !== markerId) {
+					const legacy = compatibility.generation === 'legacy';
+					if (!nextSectionStart || block.id !== section.endsAtBlockId) return [block];
+					if (legacy && model.splitPageBreakAndParagraphMark)
+						return [{ ...block, terminalSectionPageBreak: 'splitMark' }];
+					// Legacy Word also consumes a trailing page break at a continuous boundary.
+					return nextSectionStart !== 'continuous' || legacy
+						? [{ ...block, terminalSectionPageBreak: 'absorb' }]
+						: [block];
+				}
+				// A section at the top of a new page can consist of a single formatted mark.
+				// Its line stays above the following continuous section on the same page.
+				if (
+					sectionStart !== 'continuous' &&
+					slice.length === 1 &&
+					nextSectionStart === 'continuous'
+				)
+					return [block];
 				if (slice[offset - 1]?.kind !== 'table') return [];
 				if (nextSectionStart === 'continuous') return [{ ...block, afterTableSectionBreak: true }];
 				return nextSectionStart === 'nextPage'
@@ -1216,6 +1348,9 @@ export function adaptDocumentModel(
 	});
 	// Word collapses the first paragraph's space before with the previous section's last space after.
 	return {
+		...(model.sections?.some((section) => section.pageNumbering?.start !== undefined)
+			? { pageNumberValues: (pages) => pageNumberValues(model, pages) }
+			: {}),
 		sections: result.map((section, index) => {
 			const gridPitch = sections[index]?.documentLineGrid?.pitchTwips;
 			const withGrid = gridPitch

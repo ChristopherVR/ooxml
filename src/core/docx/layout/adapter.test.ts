@@ -1,4 +1,5 @@
-import { signedTwips, twips } from '../index';
+import { loadDocx, signedTwips, twips } from '../index';
+import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import type { DocumentModel, ParagraphStyleCatalog, SectionProperties } from '../index';
 import { adaptDocumentModel } from './adapter';
@@ -114,6 +115,33 @@ describe('adaptDocumentModel', () => {
 		const blocks = at(input.sections, 0).blocks as Array<{ align?: string }>;
 		expect(blocks[0]?.align).toBe('center');
 		expect(blocks[1]?.align).toBeUndefined();
+	});
+
+	it.each([
+		['<m:dispDef/>', 'center'],
+		['<m:dispDef/><m:defJc m:val="right"/>', 'right'],
+		['<m:dispDef m:val="0"/>', 'left'],
+	])('uses the saved display defaults for a standalone math zone (%s)', async (settings, align) => {
+		const w = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+		const m = 'http://schemas.openxmlformats.org/officeDocument/2006/math';
+		const math = '<m:oMath><m:r><m:t>x</m:t></m:r></m:oMath>';
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${w}" xmlns:m="${m}"><w:body>
+				<w:p><w:pPr><w:jc w:val="left"/></w:pPr>${math}</w:p>
+				<w:p><w:pPr><w:jc w:val="left"/></w:pPr><w:r><w:t>Text</w:t></w:r>${math}</w:p>
+			</w:body></w:document>`,
+		);
+		zip.file(
+			'word/settings.xml',
+			`<w:settings xmlns:w="${w}" xmlns:m="${m}"><m:mathPr>${settings}</m:mathPr></w:settings>`,
+		);
+		const doc = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		expect(adaptDocumentModel(doc.model).sections[0]?.blocks).toMatchObject([
+			{ align },
+			{ align: 'left' },
+		]);
 	});
 
 	it('keeps equations that cannot be drawn visible as print markers and reports it once', () => {

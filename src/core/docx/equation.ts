@@ -1,11 +1,72 @@
 import type { TextRun } from './model';
-import { buildXml, parseXml, type XmlDocument, type XmlElement } from './xml';
+import { buildXml, isElement, parseXml, type XmlDocument, type XmlElement } from './xml';
+import { parseOnOff } from './simple-types';
 
 const MATH_NAMESPACES = new Set([
 	'http://schemas.openxmlformats.org/officeDocument/2006/math',
 	'http://purl.oclc.org/ooxml/officeDocument/math',
 ]);
 const MATH_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/math';
+
+export type MathDisplayAlignment = 'left' | 'center' | 'right';
+
+function mathChild(parent: XmlElement | undefined, localName: string): XmlElement | undefined {
+	return Array.from(parent?.childNodes ?? []).find(
+		(node): node is XmlElement =>
+			isElement(node) &&
+			MATH_NAMESPACES.has(node.namespaceURI ?? '') &&
+			node.localName === localName,
+	);
+}
+
+function mathValue(element: XmlElement | undefined): string | null | undefined {
+	return element?.getAttributeNS(element.namespaceURI, 'val');
+}
+
+function mathAlignment(value: string | null | undefined): MathDisplayAlignment | undefined {
+	if (value === 'left' || value === 'right' || value === 'center') return value;
+	if (value === 'centerGroup') return 'center';
+	return undefined;
+}
+
+/** Display layout defaults from `word/settings.xml`. False uses the containing paragraph. */
+export function readMathDisplayAlignment(
+	root: XmlElement,
+): MathDisplayAlignment | false | undefined {
+	const settings = mathChild(root, 'mathPr');
+	if (!settings) return undefined;
+	if (parseOnOff(mathValue(mathChild(settings, 'dispDef'))) === false) return false;
+	return mathAlignment(mathValue(mathChild(settings, 'defJc')));
+}
+
+/** A Word math zone without surrounding text uses its own display paragraph settings. */
+export function standaloneMathAlignment(
+	runs: readonly TextRun[],
+	defaults: MathDisplayAlignment | false | undefined,
+): MathDisplayAlignment | undefined {
+	const equation = runs.find((run) => run.equation)?.equation;
+	if (
+		!equation ||
+		runs.some(
+			(run) =>
+				!run.equation &&
+				(run.text.trim() || run.image || run.symbol || run.break || run.noteReference),
+		)
+	)
+		return undefined;
+	if (equation.display) {
+		try {
+			const { documentElement } = parseXml(equation.omml);
+			const explicit = mathAlignment(
+				mathValue(mathChild(mathChild(documentElement, 'oMathParaPr'), 'jc')),
+			);
+			if (explicit) return explicit;
+		} catch {
+			// The renderer handles an unreadable equation with a placeholder.
+		}
+	}
+	return defaults === false ? undefined : (defaults ?? 'center');
+}
 
 export function isEquationElement(element: XmlElement): boolean {
 	return (

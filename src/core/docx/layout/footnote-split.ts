@@ -1,5 +1,6 @@
-import type { LayoutFootnoteBox, LayoutParagraphBox } from './result';
-/** Split a note at a complete line boundary, retaining its identity and source ranges. */
+import { noteBoxes, type LayoutBlockBox, type LayoutFootnoteBox } from './result';
+
+/** Split at a complete line or table row boundary, retaining the note's source ranges. */
 export function splitNote(
 	note: LayoutFootnoteBox,
 	budget: number,
@@ -8,20 +9,41 @@ export function splitNote(
 	after?: LayoutFootnoteBox;
 } {
 	if (note.heightPx <= budget + 1e-6) return { before: note };
-	const before: LayoutParagraphBox[] = [];
-	const after: LayoutParagraphBox[] = [];
+	const before: LayoutBlockBox[] = [];
+	const after: LayoutBlockBox[] = [];
 	let origin: number | undefined;
 	const sourceTokenStarts = { ...note.sourceTokenStarts };
 	const sourceTokenOffsets = { ...note.sourceTokenOffsets };
-	for (const paragraph of note.paragraphs) {
+	const sourceRowStarts = { ...note.sourceRowStarts };
+	for (const block of note.blocks ?? note.paragraphs) {
 		if (origin !== undefined) {
-			after.push({ ...paragraph, yPx: paragraph.yPx - origin });
+			after.push({ ...block, yPx: block.yPx - origin });
 			continue;
 		}
-		if (paragraph.yPx + paragraph.heightPx <= budget + 1e-6) {
-			before.push(paragraph);
+		if (block.yPx + block.heightPx <= budget + 1e-6) {
+			before.push(block);
 			continue;
 		}
+		if (block.kind === 'table') {
+			const split = block.rows.findIndex(
+				(row) => block.yPx + row.yPx + row.heightPx > budget + 1e-6,
+			);
+			const tailAt = Math.max(0, split);
+			const offset = block.rows[tailAt]?.yPx ?? 0;
+			if (tailAt > 0) {
+				before.push({ ...block, heightPx: offset, rows: block.rows.slice(0, tailAt) });
+				sourceRowStarts[block.blockId] = (sourceRowStarts[block.blockId] ?? 0) + tailAt;
+			}
+			origin = block.yPx + offset;
+			after.push({
+				...block,
+				yPx: 0,
+				heightPx: block.heightPx - offset,
+				rows: block.rows.slice(tailAt).map((row) => ({ ...row, yPx: row.yPx - offset })),
+			});
+			continue;
+		}
+		const paragraph = block;
 		const count = paragraph.lines.filter(
 			(line) => paragraph.yPx + line.yPx + line.heightPx <= budget + 1e-6,
 		).length;
@@ -49,16 +71,17 @@ export function splitNote(
 	if (!before.length) return { after: note };
 	const last = before.at(-1)!;
 	return {
-		before: { ...note, heightPx: last.yPx + last.heightPx, paragraphs: before },
+		before: { ...note, heightPx: last.yPx + last.heightPx, ...remainingBoxes(before) },
 		...(after.length
 			? {
 					after: {
 						...note,
 						yPx: 0,
 						heightPx: Math.max(0, note.heightPx - (origin ?? 0)),
-						paragraphs: after,
+						...remainingBoxes(after),
 						continued: true,
 						sourceTokenStarts,
+						...(Object.keys(sourceRowStarts).length ? { sourceRowStarts } : {}),
 						...(note.sourceTokenOffsets || Object.keys(sourceTokenOffsets).length
 							? { sourceTokenOffsets }
 							: {}),
@@ -66,4 +89,9 @@ export function splitNote(
 				}
 			: {}),
 	};
+
+	function remainingBoxes(blocks: LayoutBlockBox[]) {
+		const story = noteBoxes(blocks);
+		return note.blocks ? story : { paragraphs: story.paragraphs };
+	}
 }

@@ -57,6 +57,22 @@ describe('shared series paths', () => {
 			'stroke="none" stroke-width="0"',
 		);
 	});
+	it('keeps the fill and dashed series outline on every column', () => {
+		const style = '<c:barDir val="col"/><c:grouping val="clustered"/>';
+		const svg = render(
+			fixture(
+				'barChart',
+				'<c:spPr><a:solidFill><a:srgbClr val="4472C4"/></a:solidFill><a:ln w="76200"><a:solidFill><a:srgbClr val="70AD47"/></a:solidFill><a:prstDash val="sysDot"/></a:ln></c:spPr>',
+				undefined,
+				style,
+			),
+		);
+		expect(
+			svg.match(
+				/<rect [^>]+fill="#4472C4" stroke="#70AD47" stroke-width="8" stroke-dasharray="8 8"\/>/g,
+			),
+		).toHaveLength(3);
+	});
 });
 
 describe('calendar category axis', () => {
@@ -112,6 +128,36 @@ describe('calendar category axis', () => {
 	it('uses the chart date system and authored format for calendar ticks', () => {
 		expect(render(dateFixture('minMax', true))).toContain('1904-01-01');
 		expect(render(dateFixture('minMax', false, 45292))).toContain('2024-01-01');
+	});
+
+	it('keeps the entire final date inside the chart and centred on its plotted point', () => {
+		const space = parseChartSpace(dateFixture('minMax', true)).chartSpace;
+		const svg = renderChartSpaceSvg(space, {
+			width: 400,
+			height: 300,
+			measureText: (value) => value.length * 10,
+		});
+		const labelX = Number(/<text x="([\d.]+)"[^>]*>1904-01-11<\/text>/u.exec(svg)?.[1]);
+		const points = /<polyline points="([^"]+)"/u.exec(svg)?.[1];
+		const lastX = Number(points?.split(' ').at(-1)?.split(',')[0]);
+		expect(labelX).toBeCloseTo(lastX);
+		expect(labelX + 50).toBeLessThanOrEqual(400);
+	});
+
+	it('reserves the margins measured in Word around both ends of a date scale', () => {
+		const space = parseChartSpace(dateFixture('minMax', false, 37261)).chartSpace;
+		// Word measures the 9 pt endpoint labels at about 42 pt wide. The plot starts 32 pt
+		// from the frame edge, including the 11 pt outer margin.
+		const svg = renderChartSpaceSvg(space, {
+			width: 576,
+			height: 336,
+			wordAxisTitleLayout: true,
+			measureText: (value) => (value.includes('-') ? 56 : value.length * 6),
+		});
+		const left = Number(/<text x="([\d.]+)"[^>]*>2002-01-05<\/text>/u.exec(svg)?.[1]);
+		const right = Number(/<text x="([\d.]+)"[^>]*>2002-01-15<\/text>/u.exec(svg)?.[1]);
+		expect(left * 0.75).toBeCloseTo(32, 1);
+		expect((576 - right) * 0.75).toBeCloseTo(32, 1);
 	});
 });
 

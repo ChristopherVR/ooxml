@@ -2,7 +2,7 @@
 // The content of a newly inserted text box or shape: its model blocks (`textBoxContent.blocks`)
 // written into `w:txbxContent` by the body's block writer, and the text body settings the model
 // holds (insets, anchor, `wrap="none"`, autofit) written onto `wps:bodyPr`.
-import type { InlineImage } from './model';
+import type { InlineImage, ParagraphStyleCatalog } from './model';
 import type { RelationshipAllocator } from './relationship-allocator';
 import { A_NS, W_NS, WPS_NS } from './shape-parse';
 import { EMU_PER_PIXEL } from './units';
@@ -81,6 +81,7 @@ export function writeTextBoxBlocks(
 	drawing: XmlElement,
 	image: InlineImage,
 	allocator: RelationshipAllocator | undefined,
+	styles?: ParagraphStyleCatalog,
 ): void {
 	const content = image.textBoxContent;
 	if (!content?.blocks.length || image.shape?.groupChildren) return;
@@ -102,6 +103,6 @@ export function writeTextBoxBlocks(
 		1,
 		Math.round((image.widthPx * EMU_PER_PIXEL - sides) / EMU_PER_TWIP),
 	);
-	applyBlocks(doc, story, content.blocks, [], allocator, widthTwips);
+	applyBlocks(doc, story, content.blocks, [], allocator, widthTwips, null, undefined, styles);
 	applyBodySettings(doc, body, content);
 }

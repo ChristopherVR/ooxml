@@ -7,8 +7,8 @@
  */
 import type { PdfFontSet } from './pdf-embedded-font';
 import { PdfVectorPage, type PdfImageResource } from './pdf-vector';
-import { pathEnds, pathOperators, parsePath, type PathSegment } from './pdf-path';
-import { paintPdfImage, paintPdfPath } from './pdf-drawing';
+import { isRectanglePath, pathEnds, pathOperators, parsePath, type PathSegment } from './pdf-path';
+import { paintPdfImage, paintPdfPath, type PdfPathPaintOptions } from './pdf-drawing';
 import { drawSvgText, type SvgFontFamilyMapper } from './pdf-svg-text';
 import { gradientPaint, isGradient, pathBounds, type GradientPaint } from './pdf-svg-gradient';
 import { PDF_SVG_NOTES, type PdfSvgNoteCode } from './pdf-svg-notes';
@@ -91,6 +91,7 @@ class Converter {
 		readonly familyOf?: SvgFontFamilyMapper,
 		readonly allowPathClip = true,
 		readonly allowPatterns = true,
+		readonly pathPaint?: PdfPathPaintOptions,
 	) {}
 	/** Set while a glow group is drawn: the halo width in the group's units. */
 	#glow: number | undefined;
@@ -288,9 +289,9 @@ class Converter {
 				);
 				this.page.op('W n');
 			};
-		const path =
-			this.allowPathClip && shape.localName === 'path' && parsePath(shape.getAttribute('d') ?? '');
-		if (!path || !path.length) throw new PdfFallback('clip path');
+		const path = shape.localName === 'path' ? parsePath(shape.getAttribute('d') ?? '') : undefined;
+		if (!path?.length || (!this.allowPathClip && !isRectanglePath(path)))
+			throw new PdfFallback('clip path');
 		return () => {
 			for (const operator of pathOperators(path)) this.page.op(operator);
 			this.page.op(shape.getAttribute('clip-rule') === 'evenodd' ? 'W* n' : 'W n');
@@ -336,7 +337,10 @@ class Converter {
 			this.page.restore();
 		}
 		this.page.save();
-		paintPdfPath(this.page, segments, {
+		paintPdfPath(
+			this.page,
+			segments,
+			{
 			alpha,
 			evenOdd,
 			...(gradient
@@ -351,7 +355,9 @@ class Converter {
 					dash: dash.some((value) => value > 0) ? dash : [],
 				},
 			}),
-		});
+			},
+			this.pathPaint,
+		);
 		this.page.restore();
 		if (outline) this.#markers(element, segments, alpha);
 	}
@@ -446,8 +452,9 @@ export function drawSvgSubtree(
 	fonts?: PdfFontSet,
 	alpha = 1,
 	allowPathClip = true,
+	pathPaint?: PdfPathPaintOptions,
 ): PdfSvgNoteCode[] {
-	const converter = new Converter(svg, page, images, fonts, undefined, allowPathClip);
+	const converter = new Converter(svg, page, images, fonts, undefined, allowPathClip, true, pathPaint);
 	for (const child of childElements(svg)) converter.walk(child, alpha);
 	return [...converter.degraded];
 }

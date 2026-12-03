@@ -2,7 +2,7 @@
 // Display borders and shading for table cells, shared by the editor and Print Layout.
 import { percentageShadingColor } from './percentage-shading';
 import type { Table } from './model';
-import { resolveTableStyleFormattingCached } from './resolve-table';
+import { resolveTableStyleFormattingCached, tableLookForRow } from './resolve-table';
 import type {
 	TableBorderSide,
 	TableBorders,
@@ -50,7 +50,7 @@ export function resolveCellVisuals(
 			? resolveTableStyleFormattingCached(
 					table.style,
 					styles,
-					table.look,
+					tableLookForRow(table, placement.row),
 					placement.row,
 					placement.rowCount,
 					placement.column,

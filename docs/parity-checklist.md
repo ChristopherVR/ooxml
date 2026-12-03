@@ -779,6 +779,16 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       WMF and EMF drawings. Metafiles use raster replay
       for flood fills and region inversion and can fall back to raster when PDF cannot
       represent their SVG (#516, #522, #523).
+- [x] **P2** Draw authored footnote separator rules with the font's strikeout position and
+      thickness on the PDF printer grid. Legacy Word controls match the rule bounds in Calibri,
+      Arial and Times New Roman at 8 to 18 pt.
+- [x] **P2** Round superscript and subscript font sizes to half points before converting to the
+      PDF printer grid. All 192 glyph sizes match the native controls in modes 14 and 15.
+      `tdf167202` now matches Word pixel for pixel at 96 DPI.
+- [ ] **P2** Match Word's vertical offsets for superscript and subscript glyphs. Native controls
+      still differ in their baselines at some authored sizes.
+- [ ] **P2** Match modern bottom-of-page placement for footnote separators and notes with authored
+      spacing. Mode 15 controls still place the separator and note text about 10 pt below Word.
 - [ ] **P2** Word PDF export uses the host decoder for Adam7 PNGs and remaining uncommon
       BMP and TIFF encodings (such as floating-point or multi-strip non-baseline OJPEG).
       WMF and EMF fidelity depends on the converter's replay support. EMF
@@ -787,8 +797,216 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Word PDF export reuses compressed scanlines for eligible large opaque 8-bit
       RGB and grayscale PNGs after validating the stream. Transparent and downsampled
       non-interlaced PNGs still decode to pixels (#515).
+- [x] **P2** Encode opaque photographic PNGs with Word's baseline JPEG settings when the encoded
+      stream is smaller. The embedded image pixels in `tdf130804` match Word's image.
+- [x] **P2** Recompress standard PDF JPEGs in the native Word profile at their original dimensions.
+- [x] **P2** Enable PDF image interpolation for JPEG pictures. The two enlarged grayscale JPEGs
+      in `tdf136613` verify the sampling against native Word output.
+      The decoded samples match the Word PDFs for the baseline and progressive probes.
+- [x] **P2** Standard PDF export downsamples dense PNG and GIF picture axes at 275 ppi or higher.
+      Native resolution and alpha-mask probes verify the output dimensions and 16.16 area filter.
+- [x] **P2** Truncate premultiplied RGB samples against a black PDF matte when Word preserves a
+      transparent PNG's source resolution. Native `fdo70457` picture variants verify the samples.
+- [ ] **P2** Match the remaining resampled RGB values, transparent bitmap encoding decisions and
+      grouped picture extents such as the 145-pixel sample height in `WPGbodyPr`.
+- [x] **P2** Fit uncropped PDF bitmaps proportionally inside whole-twip bounds and write inline
+      image origins on Word's point grid. Ten native exports verify the dimensions, including #490.
+- [x] **P2** Reserve the authored space for rotated inline pictures and apply their transforms in
+      PDF. `fdo70457` now matches Word at 96 DPI. Native probes also verify both axis flips.
+- [x] **P2** Paint locked DrawingML canvas groups in Word layout and PDF export. `fdo43641` covers
+      nested shapes, a connector, and the authored inline offset. Unchanged canvas XML is preserved.
+- [ ] **P2** Match Word's locked canvas bitmap sampling and ink bounds, including connector ends.
+- [ ] **P2** Match the remaining subpixel differences in rotated picture clips and in the text next
+      to rotated pictures. Cropped and rotated pictures need further native comparisons.
+- [x] **P2** Read VML picture crop edges into the shared picture fill. The cropped bitmap in
+      `tdf99135` now shows the same source region as the native Word PDF.
+- [x] **P2** Keep fractional VML dimensions and crop decoded inline bitmap samples before placing
+      them on the PDF page. The image in `tdf99135` and 19 native variants match pixel for pixel.
+- [ ] **P2** Match the remaining inline bitmap crop matrix dimensions. Native VML width and height
+      probes still show a subpixel error at some extents.
+- [x] **P2** Use nominal full and half em advances for East Asian form glyphs when the PDF
+      font-file measurer estimates unavailable glyphs. Word's MS Gothic PDF verifies both widths.
+- [x] **P2** Use known Office font metrics when exporting without any font files. Native Word
+      PDFs verify line breaks for wide glyphs in Arial, Calibri and Times New Roman.
+- [x] **P2** Place facing-page drawing anchors using the displayed page number, including
+      numbering restarts. Verified with native inside and outside anchors.
+- [x] **P2** Truncate DrawingML anchor offsets to whole twips for layout while preserving the EMU
+      values on save. Native probes cover both axes, both signs and both page and text anchors.
+- [x] **P2** Resolve shape outline references from the theme and use their widths in text box
+      layout. Native `tdf69648` probes verify colors, widths, and direct outline overrides.
+- [x] **P2** Position the offset axis from the effect box when the other axis is aligned.
+      `tdf167770_marginInsideOutside` verifies the vertical origin of both arrows.
+- [x] **P2** Resolve DrawingML percentage sizes from physical page geometry and effect extents.
+      Native probes cover rounding and drawings anchored inside cells. `tdf69648` and `tdf164905`
+      verify grouped shapes and footer drawings.
+- [x] **P2** Paint DrawingML outline joins from direct and theme line properties. Native rectangle
+      probes verify all three join styles, inheritance, and the rectangle's round default.
+- [x] **P2** Emit flat grouped DrawingML rectangles in PDF page coordinates, rounding origins and
+      extents after scaling. Both outlines in `tdf69648` match at every pixel.
+- [x] **P2** Paint unrotated standalone preset rectangles at whole-twip extents in PDF page
+      coordinates. All three rectangles in `tdf98987` match the native raster at every pixel.
+- [x] **P2** Place unrotated grouped text boxes on the PDF page's device grid. Native probes
+      verify first-line baselines across page sizes, and both baselines match in `tdf69648`.
+- [x] **P2** Place text in flat rectangular inline and non-wrapping text boxes on the PDF page
+      grid. Native inset probes match, and `fdo66929` matches at every pixel.
+- [x] **P2** Convert a first line at a half-row top margin through the physical printer grid.
+      The first baseline on each of the four `tdf119908_smart_hyphenation` pages matches Word.
+- [x] **P2** Paint solid body-table borders and corner joins on the PDF page grid. The border
+      raster in `tdf133647` matches Word, and 13 fixtures have fewer differing pixels.
+- [x] **P2** Align floating tables by their outside borders and snap solid rules and cell shading
+      to the printer grid. Native left, center and right alignment controls verify the frame position.
+- [ ] **P2** Match PDF corner joins where neighboring table borders have different widths.
+      `tdf95755` still has small differences where its thick and thin rules meet.
+- [x] **P2** Use each row's greatest top padding when splitting its vertical borders, and
+      measure border dimensions between their snapped endpoints before formatting them. The
+      border-only rasters of all 12 native padding and page-size probes match pixel for pixel.
+- [x] **P2** Paint unbordered paragraph shading past the indents and through shared spacing.
+      Native indented and spaced paragraphs verify the bounds, and page one of `tdf153136` is exact.
+- [x] **P2** Paint single bottom borders below populated paragraphs on Word's page grid.
+      Native spacing, border-width and indent probes verify the horizontal outset.
+- [x] **P2** Paint the same isolated bottom rules below empty paragraphs. The body rule in
+      `tdf164905` matches Word exactly. `forum-mso-en-13192-min` also matches at every pixel
+      with Word's Calibri fallback for the missing NexusSansOT paragraph mark.
+- [x] **P2** Paint isolated solid top borders in page-anchored paragraph frames on Word's PDF grid.
+      The footer rule in `tdf129382` matches Word pixel for pixel across four gap and width probes.
+- [x] **P2** Preserve Word's three significant digits in PDF RGB channels. A native probe covers
+      every eight-bit channel value, and the darker colors in `tdf152983-1-min` match more closely.
+- [x] **P2** Export Word's column separator between used section columns down to their shared
+      content limit. With the separator on page three, `tdf153136` matches Word pixel for pixel.
+- [x] **P2** Round glyph advance widths through Word's fractional PDF width grid. The native
+      `/Widths` in `tdf69648` verify the changed Calibri advances.
+- [x] **P2** Apply Calibri's fractional printer advances at 11 pt. `tdf74367_MarginsZeroed`
+      and `tdf99135` match the native Word raster pixel for pixel.
+- [x] **P2** Restart PDF text matrices on Word's printer columns after a tab, and round the
+      advance chunk boundary on non-justified lines. `tdf119019` matches pixel for pixel.
+- [x] **P2** Inherit theme fonts independently for each script, and retain the single mark of an
+      empty section that starts a page before a continuous section. Page two of
+      `tdf75573_lostTable` now uses Word's font and text baseline.
+- [x] **P2** Place table rows with shared wrapping paragraph frames at their page or text
+      origins. Native controls cover overlapping frames, side-by-side frames and ordinary rows
+      wrapped beside a framed row.
+- [x] **P2** Center the last wrapped line using its nearest device span. The centered text in
+      `tdf75573_lostTable` matches Word's raster.
+- [x] **P2** Paint permission range brackets in body and table text PDFs when Word shows them.
+      Native controls cover empty marks, inline positions, block-level ends and enforced protection.
+      All three pages of `tdf75573_lostTable` match Word pixel for pixel at 96 DPI.
+- [ ] **P2** Match Word's PDF advance chunk boundaries for stretched justified text.
+      The native `tdf119908_smart_hyphenation` pages still have small glyph-position differences.
+- [x] **P2** Add whole printer columns of justification to each rounded space glyph in the PDF.
+      Native Calibri, Arial and Times New Roman controls cover compatibility modes 14 and 15.
+- [x] **P2** Place right-aligned bidirectional text in the native Word PDF column in `tdf69648`.
+      The full page now matches the native raster pixel for pixel.
+- [ ] **P2** Match first-line placement for the remaining centered and bidirectional grouped-text
+      variants in the native Word probes.
+- [x] **P2** Align drawing effect bounds with Word's anchor frames. Native facing-page and
+      centered picture probes verify the effect offsets.
+- [ ] **P2** Match Word's JPEG handling for CMYK and large images and its picture encoding decisions
+      for graphics with flat colors or transparency.
+- [x] **P2** Calculate above-single spacing for an inline picture from the font's line height.
+      Verified in `tdf130804`, `tdf168567`, and `tdf99135`.
+- [ ] **P2** Match Word's below-single spacing around inline pictures.
+- [x] **P2** Scale both ascent and descent for text below single spacing. Native PDFs through
+      90 pt and the 80 pt title in `n820504` verify the baseline.
+- [x] **P2** Write display font sizes through the PDF page's vertical device scale. Native
+      exports from 7.5 pt to 200 pt verify the result across portrait and landscape page sizes.
+- [x] **P2** Match Word's PDF text color precision and suppress editor shading from legacy form
+      fields on printed pages. `n820504` and `tdf79435_legacyInputFields` verify both behaviors.
+- [x] **P2** Preserve the extra leading Word gives named legacy East Asian fonts when a glyph
+      needs a substitute. Native line-pitch probes verify it, including the checkbox rows in `FDO78292`.
+- [ ] **P2** Match display font sizes on square paper where Word uses different printer metrics.
 - [x] **P2** Compare headless export with Word on a pinned public DOCX sample. The comparison
       records page count, word sequences per line, and pixel differences (#492).
+- [ ] **P1** All 96 expanded fixtures must match native Word's page counts, text lines and RGB
+      raster pixels at 96 DPI. Run `scripts/docx-corpus/compare.py --require-exact` to enforce it.
+- [x] **P2** Honor the earlier text column when a twip position falls below a half-device-column tie
+      at single precision. Native PDFs verify the change in `shape-anchored-in-follow` and `FDO78292`.
+- [ ] **P2** Match remaining half-column origins that Word calculates relative to a table edge or
+      paragraph indent.
+- [x] **P2** Keep Word's glyph advances across editing-session and proofing changes and place
+      the resulting PDF text matrices on the printer grid. Native centered and right-aligned
+      probes verify the matrix origins. `tdf131963` still has smaller glyph and paint differences.
+- [x] **P2** Restart Word PDF text matrices around standalone dash sequences. Native Calibri,
+      Arial and Times New Roman controls verify the placement, and `tdf134572` matches exactly.
+- [x] **P2** Restart Word PDF text matrices around authored dashes within words. Keep
+      discretionary hyphens in the preceding text matrix.
+- [ ] **P2** Match PDF dash positions in numeric ranges and for all nonbreaking hyphens.
+- [x] **P2** Round a left-aligned paragraph's page origin and indent separately in the PDF.
+      Native controls cover positive and hanging indents at three page-margin settings.
+- [ ] **P2** Resolve indented justified PDF text on the same device grid as its expanded spaces
+      and formatting boundaries. `tdf164905` still differs on its justified body lines.
+- [x] **P2** Carry the printer advance across faces of the same family and size in justified
+      paragraphs. The bold and regular text matrix origins on several lines of `tdf164905`
+      match the native PDF, and `tdf131963` has fewer differing pixels.
+- [x] **P2** Place page-anchored frame text on Word's horizontal printer grid. All 48 probe
+      origins match, and `tdf135035` has fewer differing pixels.
+- [x] **P2** Measure text clearance beside paragraph frames in Word modes 14 and 15. The native
+      probes wrap at 72 pt and 18 pt respectively, including across column boundaries.
+- [x] **P2** Place text matrices after list-number tabs relative to the paragraph column.
+      The heading origins in `tdf133605` match Word.
+- [x] **P2** Round the text column and indent separately for justified PDF lines. The native
+      controls match all 770 line origins in compatibility modes 14 and 15.
+- [x] **P2** Match Word's centre and right positional tab stops and round the aligned run on
+      the printer grid. All 24 native control PDFs match the raster, including dot leaders and
+      positive and negative indents. Two dot-leader controls still differ in extracted spacing.
+- [x] **P2** Apply Word's advance scaling to the ends of complete glyph chunks.
+      Native PDF offsets in `tdf119908_smart_hyphenation` verify the rounding.
+- [x] **P2** Carry kerned glyph advances into the following words on the same PDF line.
+      Native Word probes cover Times New Roman, Calibri and Arial, and all four pages of
+      `tdf119908_smart_hyphenation` have fewer differing pixels.
+- [x] **P2** Keep a table cell's whole-device-column inset relative to its containing text track.
+      The second page of `tdf170477` now matches Word at 96 DPI.
+- [x] **P2** Apply direct OpenType ligature substitutions before assigning PDF glyph advances.
+      The `fl` and `ti` in `tdf167526` and the `fi` in `tdf104167` are selectable as their
+      original letters. Word controls verify the optional feature switch and Normal defaults.
+- [ ] **P2** Match the remaining advances in ligature runs and apply contextual substitutions
+      that need more than a direct ligature lookup.
+- [x] **P2** Preserve separate paragraph border groups across frame boundaries and size an empty
+      frame to its paragraph mark. Word's solid frame borders include trailing paragraph spacing.
+      All 23 native border probes match at 96 DPI.
+- [x] **P2** Retain the base PDF character spacing for equal-width glyphs with small advance drift
+      while writing individual glyph adjustments. `tdf135035` now matches every pixel at 96 DPI.
+- [x] **P2** Keep visible insertions and moved text in their PDF placement groups in the final
+      review view. `tdf104797` now matches every pixel at 96 DPI.
+- [ ] **P2** Preserve PDF placement boundaries across hidden tracked deletions in the final review
+      view. Native probes split otherwise identical text runs where the deleted text was hidden.
+- [x] **P2** Clear inherited paragraph shading with a direct automatic fill, as Word does
+      in `tdf121111_fillStyleNone`.
+- [x] **P2** Paint character shading and highlights on Word's PDF device grid and retain their
+      text placement boundaries. `char_background_editing` matches every pixel at 96 DPI.
+- [x] **P2** Match Word's character spacing within highlighted runs and the final highlight edge.
+      `char_highlight` and three native variants match every pixel at 96 DPI.
+- [x] **P2** Write Word shape paths with 8-bit opacity and three-decimal RGB channels and
+      composite PDF pages in DeviceRGB. The interior fill in `tdf117028` matches Word, with
+      outline geometry still differing.
+- [x] **P2** Write solid chart fills and strokes with Word's three-decimal PDF RGB channels.
+      The solid series fill in `tdf130031` now matches the native PDF.
+- [x] **P2** Use DeviceGray for neutral solid fills and strokes in Word PDF export. Native
+      chart gridlines, character highlights and grouped drawing fills have fewer raster differences.
+- [x] **P2** Reserve the Word plot's margins for automatically placed date axes and their
+      labels. In `tdf130031`, the series bounds now match within 0.02 pt.
+- [ ] **P2** Match exact date-axis chart strokes, tick labels and data labels in Word PDFs,
+      including `tdf130031`. Hidden date labels also need native plot bounds.
+- [x] **P2** Match automatic clustered-column plot margins for left and bottom axes, a single-line
+      title and a bottom legend. In 25 native controls the plot edges agree within 0.11 pt.
+- [x] **P2** Paint the authored outline widths and dash patterns on classical bar and column
+      series. The series outlines export in `Chart_BorderLine_Style`.
+- [ ] **P2** Match exact clustered-column series geometry, outline clipping and legend keys in
+      `Chart_BorderLine_Style`.
+- [x] **P2** Evaluate rounded-rectangle outlines at the whole-twip extent measured from Word's
+      native PDFs. The path and text placement in `tdf117028` still have small raster differences.
+- [x] **P2** Render grouped VML freeforms with literal line coordinates, even-odd fills and a
+      hairline for zero-width strokes. Preserve the original VML when saving.
+- [x] **P2** Align grouped VML hairlines using the quantized outer joins of each closed contour.
+      The frame in `n820504` now has Word's origin and extent.
+- [ ] **P2** Match the remaining VML path coordinate precision, wide-stroke bounds, and the
+      vertical alignment tie in the A4 freeform probe.
+- [x] **P2** Resolve horizontal text origins through the printer's physical grid and round PDF
+      text-matrix coordinates to Word's point precision. `tdf157628` now matches Word's raster
+      at 96 DPI, and the 1134-twip margin in `tdf119908_smart_hyphenation` uses Word's device column.
+- [x] **P2** Carry a PDF glyph positioning error of exactly three thousandths of an em to the
+      next glyph. All pixels in `fdo112025-insert` now match Word at 96 DPI.
+- [x] **P2** Round a right-aligned line's width from its exact device column. All pixels in
+      `tdf134264` now match Word at 96 DPI.
 - [x] **P2** Open the pinned public DOCX sample through the browser viewer, measure Print Layout
       page counts, and compare PDFs downloaded through File > Export with cached Word references
       (#492).
@@ -798,12 +1016,141 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       GitHub-hosted release comparison workflow (#492).
 - [x] **P2** Add 96 distinct LibreOffice Writer fixtures and record PDFs with LibreOffice itself
       for an independent comparison against the same ooxml exports.
+- [x] **P2** Preserve consecutive authored spaces in selectable PDF text. Word text lines
+      now match in `tdf136613`, `tdf129237` and `MsWordCompTrailingBlanks`.
+- [x] **P2** Keep blank tab stops as selectable separators without filling their advance
+      with spaces. A native Word probe matches extracted text across ten tab-stop positions.
+- [x] **P2** Preserve the selectable space before a dotted tab leader when the first whole
+      dot cell starts to the right of the preceding text. The text lines in
+      `tdf154319-ToC_with_s_and_d` match Word.
+- [x] **P2** Align batches of dotted tab leaders on Word's PDF device grid. Native controls
+      cover four fonts and four sizes. `tdf154319-ToC_with_s_and_d` and `hyperlink` match
+      Word pixel for pixel at 96 DPI.
+- [x] **P2** Keep an exact-height row intact when only its text would fit before a page break.
+      In `tdf129575-directAfter`, row 15 starts on the third page as it does in Word.
+- [x] **P2** Give an empty continuation page to the continuous section whose contents start
+      at its top so the page gets the correct first-page header and footer. The native PDF for
+      `tdf131963` matches line by line.
+- [x] **P2** Use the document's display defaults and any local math justification for a
+      standalone equation. Word probes cover inherited centre and right alignment, explicit
+      left and right alignment, and an inline equation next to text.
+- [x] **P2** Match Word's spacing after standalone equation punctuation, including across math
+      runs. The native Word PDF for `tdf170171` matches line by line.
+- [ ] **P2** Honour per-run fonts within standalone equations (`tdf170171`).
+- [x] **P2** Centre flat area-chart labels between the top and bottom of their filled segment
+      and use the authored fill opacity. The native PDF comparison for `tdf130031`
+      shows its value labels inside the filled area.
+- [x] **P2** Reserve room in an automatic horizontal date axis for the first and final date
+      labels. `tdf130031` retains the complete final year in PDF.
+- [x] **P2** Use the source cell's date format and the host's short date for linked chart
+      axes. `tdf130031` now matches Word's extracted PDF text with the reference regional format.
+- [x] **P2** Move a wrapping autofitted text box and its anchor to the next page when the box
+      crosses the paper edge and fits on a fresh page. `tdf115719b` now matches Word's text lines.
+- [x] **P2** Preserve literal Unicode separators when reading XML 1.0 content. In
+      `tdf152983-1-min`, Word keeps the line separators inside the same text line.
+- [x] **P2** Match Word's line height for blank paragraphs and cells containing ordinary, en,
+      em or four-per-em spaces in an oversized font. `tdf153136` now matches Word's text lines.
+- [x] **P2** Use Word's unstyled cell margins in DOCX packages without a styles part.
+      `tdf109524` now matches Word pixel for pixel under the pinned comparison profile.
+- [x] **P2** Capture native Word PDFs for the 96 expanded fixtures. Word 16.0.20625 used
+      Open and Repair for one fixture and Microsoft Print to PDF for another. The reference cache
+      records these modes separately from the 94 standard exports.
+- [x] **P2** Read fractional page settings as whole twips in the document model and section
+      layout. Five public corpus exports now use the same A4 paper size as Word.
+- [ ] **P2** Match Word's page flow on the corrected A4 paper size in the fractional page
+      settings fixtures. Three of the five still differ in page count.
+- [ ] **P2** The native Word and LibreOffice PDFs differ on missing bookmark fields in
+      `tdf164905`, equation punctuation in `tdf170171`, and tab-separated text in
+      `tdf106690-cell`. The export follows the observed Word behavior for those cases.
+- [x] **P2** Refresh unlocked numeric `PAGEREF` fields for bookmarked body paragraphs during
+      PDF export. Table of contents entries in `tdf164905` now show the current page number.
+- [x] **P2** Reverse the inherited bold weight for a broken bookmark field. In `tdf164905`,
+      the error appears in regular weight next to the bold table of contents text.
+- [x] **P2** Start dot leaders from the device position of a preceding plain tab in the same
+      line. All three pages of `tdf164905` now match Word's extracted text lines.
+- [x] **P2** Read VML text wrapping and vertical anchoring on the enclosing shape. The two text
+      boxes in `shape-anchored-in-follow` now resize to their text and center it vertically.
+- [x] **P2** Apply the anchor section's document grid to body text boxes. The line pitch of both
+      text boxes in `shape-anchored-in-follow` now matches Word.
+- [x] **P2** Position the text frame on the resized outline of unwrapped text boxes. The inset
+      of the ellipse in `shape-anchored-in-follow` follows its displayed width.
+- [x] **P2** Use saved VML wrap contours for tight and through wrapping. In
+      `shape-anchored-in-follow`, the right column follows the ellipse's contour.
+- [x] **P2** Use the legacy font kerning table for PDFs in Word compatibility modes before 15.
+      Word probes with Carlito, Calibri and Liberation Serif reproduced the mode-dependent
+      spacing. The corrected measuring and drawing reduce line breaks in `shape-anchored-in-follow`.
+- [x] **P2** Round the kerned Calibri advance as a unit on the PDF printer grid. Word controls in
+      compatibility modes 14 and 15 match pixel for pixel, as does `tdf167526` at 96 DPI.
+- [x] **P2** Hang terminal punctuation attached to Latin words in justified East Asian runs,
+      account for the line grid when wrapping around floats, and justify the last line before a
+      legacy section break when expansion is enabled. Keep the full-width header distinct from
+      body columns in PDF extraction. All pages of `shape-anchored-in-follow` match Word line by line.
+- [ ] **P2** Resolve relative `PAGEREF` switches and locate bookmarks within paragraphs that span
+      pages. Header and footer cross-references still need pagination support.
+- [x] **P2** Rasterize flat front-facing `w14:scene3d` effects on runs and list markers. The third
+      page of `tdf164905` now matches Word's extracted text lines.
+- [ ] **P2** Match the raster masks of flat 3-D text to Word and render scenes with camera rotation,
+      bevel, extrusion or contour.
+- [x] **P2** Preserve the trailing space after dotted leaders before the next text. This keeps the
+      dots and page numbers separate in extracted text from `tdf164905`.
+- [x] **P2** Reflow a footer around square-wrapped drawings anchored to the bottom margin, including
+      their vertical text clearance. The blue footer rule in `tdf164905` matches at 96 DPI on all
+      three pages.
+- [x] **P2** Draw charts inside Word drawing groups in the editor, Print Layout and PDF export.
+      The chart in `tdf124398_groupshapeChart` is visible and its original part survives a text edit.
+- [x] **P2** Keep authored X coordinates when scatter caches contain blanks, and draw scatter
+      groups that share an axis pair with each group's line and marker styles.
+      `tdf124398_groupshapeChart` shows both series and Word's four logarithmic X-axis ticks.
+- [x] **P2** Use round automatic tick units on scatter axes with fixed bounds and position rotated
+      manual axis titles in chart-frame coordinates. Charts inside drawing groups use the document
+      font metrics. The scatter chart in `tdf124398_groupshapeChart` has Word's nine vertical ticks.
+- [x] **P2** Use scatter series lines and markers in Word's automatic side legend. Recalculate
+      caption sequences in the text box story when laying out the page.
+      `tdf124398_groupshapeChart` matches Word's extracted text line by line.
+- [ ] **P2** Match the scatter chart's remaining visual geometry and support editing and ungrouping
+      chart members from the Word UI. Chapter resets and bookmark references in `SEQ` need native
+      verification.
 - [x] **P2** Keep the first paragraph visible in fixed-height table rows with automatic top
       paragraph spacing, as measured against Word and LibreOffice (`tdf117982`).
-- [ ] **P2** The shared chart painter omits classic chart axis titles in Word Print Layout and PDF
-      export (`tdf134676`).
-- [ ] **P2** A vertically merged cell with rotated text can force extra pages. `tdf127118` exports
-      to four pages here and two pages in Word and LibreOffice.
+- [x] **P2** Draw authored cartesian chart axis titles in Word Print Layout and PDF export,
+      including wrapped text and the vertical placement of side titles (`tdf134676`).
+- [x] **P2** Measure Word's chart titles with the document font metrics and give the automatic
+      bottom axis title the same wrapping width and margin as Word. The native PDF text lines
+      match in `tdf134676`.
+- [x] **P2** Reserve the measured bottom axis title in Word's automatic clustered column plot.
+      Native PDFs cover one and two lines, larger text, and overlay titles in `tdf134676` controls.
+- [ ] **P2** Match the remaining chart frame, gridline, bar, and title pixels in `tdf134676`.
+- [x] **P2** Keep a rotated, vertically merged table cell in its printed page fragment. `tdf127118`
+      now exports on two pages, as in Word and LibreOffice.
+- [ ] **P2** Explicit chart axis title positioning and text rotation need further native checks.
+- [x] **P2** Turn text in non-splitting table rows with a minimum height. The bottom-to-top
+      label in `tdf124261` now stays on one line, as in Word.
+- [ ] **P2** Turned table cells in nested tables and rows that can split still need layout
+      support. Floating-table cases need more native checks.
+- [x] **P2** Reserve the physical footer for continuous section columns. With Carlito supplied,
+      `shape-anchored-in-follow.docx` exports three pages and keeps the VML rectangle on page two.
+- [x] **P2** Keep the formatted opening section mark when a continuous section shares the page.
+      The opening baselines in `tdf131963` match Word, and the heading and oval in
+      `shape-anchored-in-follow` move to within 0.12 pt of their native vertical positions.
+- [ ] **P2** Match header wrapping, body flow around VML shapes and shape dimensions in
+      `shape-anchored-in-follow`.
+- [x] **P2** Write separate PDF text objects for each visual line. The wrapped form fields in
+      `FDO78292` now extract in the same line order as Word's fields.
+- [x] **P2** Balance double-spaced continuous columns, suppress first-paragraph automatic space
+      before in running stories, and draw legacy form checkboxes at their authored size. The
+      German form `05161e8497ba983257cf4e0284622fccf22804793dd68b38f89e8fa5fe75a89a` matches both
+      Word's two-page pagination and extracted text lines with Arial and Times New Roman supplied.
+- [x] **P2** An empty page-break paragraph at the bottom of a full page no longer creates a
+      blank intermediate page. The release-corpus form beginning `c39cc7437` now matches Word's
+      three pages (`layout/regression.test.ts`).
+- [x] **P2** Word compatibility mode 15 reduces a top-and-bottom floating shape's vertical offset
+      when the shape still fits below its anchor. Two release-corpus documents beginning
+      `76bd5e603` and `da732dfb9` now match Word's three pages (`layout/floats.test.ts`).
+- [x] **P2** Draw automatic titles for multi-series classic charts and keep long outside pie
+      labels inside the chart frame (`Chart_BorderLine_Style`, `outside_long_data_label`).
+- [x] **P2** Wrap outside pie labels with the document font and honor the authored vertical
+      overflow settings. `outside_long_data_label` matches Word's PDF text lines.
+- [ ] **P2** Match the pie plot geometry, border and label positions in `outside_long_data_label`.
 - [x] **P2** Keep modern continuous sections with the same bottom margin on the physical
       page that owns their footnote area. The LibreOffice `tdf139336` corpus case keeps all
       ten notes and paginates on one page, as Word does (#492).
@@ -814,6 +1161,95 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P2** Pagination can leave an extra page when a manual break is followed by a new-page
       section boundary. A page-relative text box can open a page after a break even without
       trailing text; remaining floating anchor cases need more native comparisons (#504, #509).
+- [x] **P2** Lay out and draw tables inside footnotes and endnotes. `tdf146346` matches Word's
+      extracted PDF text line by line.
+- [x] **P2** Reserve the final paragraph's after spacing when splitting a table cell. Word's
+      widow control moves the whole row in `Cool15942_tableSplitRowReformat`, and both pages now
+      match its extracted PDF text line by line.
+- [x] **P2** Exact table row heights include the largest bottom cell margin, as documented in
+      MS-OI29500 17.4.80. This also sets the height of a header's table when it pushes body text down.
+- [x] **P2** Reserve top border space in table row layout for text, nested tables and anchors.
+      Native probes verify automatic, minimum and exact heights with shared and outside top edges.
+- [x] **P2** Match the PDF short-dash tile pattern and phase for the top and right edges in
+      `tdf136613`. Both edges match native Word at 96 DPI.
+- [ ] **P2** Match short-dash left and bottom table borders and their corners in PDF. Native
+      controls with intersecting short dashes still differ at some endpoints.
+- [ ] **P2** Footnote tables continue at whole-row boundaries. Layout within a split row
+      and vertical merges spanning a note continuation need native verification.
+- [x] **P2** Absorb a final manual page break carried by the section-ending paragraph when
+      the boundary starts a page, or when the boundary is continuous in legacy compatibility
+      mode. Preserve the separate paragraph mark when `w:splitPgBreakAndParaMark` is enabled
+      in legacy mode. Word 16 probes cover modes 11, 12, 14 and 15.
+      `tdf131963` now exports on Word's ten pages. LibreOffice Writer exports eleven.
+- [ ] **P2** A page-relative text box can open a page after a break even without trailing text.
+      Remaining floating anchor cases and page breaks in separate paragraphs before section
+      boundaries need more native comparisons (#504, #509).
+- [x] **P1** Keep side-by-side floating tables on shared continuation pages, preserve locally
+      valid vertical merges, and resolve cross-script theme font references. The release-corpus
+      case beginning `33a4668e7168` now matches Word's 13 pages with its reference fonts supplied.
+- [x] **P2** A negative-offset floating table follows its text anchor when a preceding table
+      wraps that anchor down the page. The release-corpus case beginning `25ec01633db3` matches
+      Word's five-page pagination.
+- [ ] **P1** Exact text wrapping, borders and cell placement still differ across the 13-page
+      floating-table case. Continuations with repeating headers, footnote references, or full-width
+      overlap still need native verification.
+- [x] **P2** Keep unmerged floating table fragments anchored when they break between intact
+      rows. The native PDF for `floattable-nosection-7in` shows the next paragraph next to the
+      continuation table. Word also writes line numbers with the body text before drawing the
+      floating table, as in `tdf167526`.
+- [x] **P2** Align PDF line numbers on the printer grid. Snap the column and numbering distance
+      separately, use the automatic distance when the authored distance is zero, and place each
+      digit with its rounded advance. Native controls cover 11 and 12 pt Calibri, explicit and
+      automatic distances, and the change from two digits to three.
+- [x] **P2** Paint isolated solid paragraph side borders on the PDF printer grid, one rectangle
+      per text line. Native controls cover both sides, paragraph spacing and two-column sections.
+      Page 3 of `tdf164905` now matches Word in the side border pixels.
+- [x] **P2** Resolve legacy and logical paragraph indents in the direction of the text. Apply
+      right-to-left first-line and hanging indents at the right edge. Native controls in modes 14
+      and 15 match the text and side borders with asymmetric, mixed and negative indents.
+- [x] **P2** Resolve paragraph alignment after inheriting the writing direction. Word treats
+      legacy left and right alignment as start and end. Preserve the saved value for untouched
+      paragraphs and use the effective direction when writing an alignment edit. The paragraphs
+      in `tdf106174` now align to the same sides as Word.
+- [x] **P2** Honor legacy floating-table position for margin-anchored tables and pictures positioned
+      outside a table cell. Export isolated solid vertical rules on Word's PDF device grid.
+      `tdf78727` now matches every raster pixel at 96 DPI.
+- [x] **P2** Position a nested floating table at its margin and text offsets when it fills the cell
+      beside an empty trailing anchor. Preserve the PDF paragraph mark after an explicit final
+      line break. `tdf170477` matches Word's extracted text on all five pages.
+- [x] **P2** Constrain a margin-anchored nested floating table to the enclosing cell's edges.
+      Native controls cover authored offsets and cell margins. In `floattable-in-cell`, the
+      nested cell's text raster now matches Word.
+- [x] **P2** Round Aptos glyph advances at the printer-row threshold for the document's
+      compatibility mode. `floattable-in-cell` now matches Word pixel for pixel at 96 DPI.
+- [x] **P2** Apply the same compatibility-dependent glyph rounding to Calibri, Arial and
+      Times New Roman. Native controls cover sizes from 9 to 18 pt in modes 14 and 15.
+- [x] **P2** Inherit Word's Normal defaults when a DOCX style catalog omits `w:docDefaults`.
+      In `tdf104167`, both pages now use Word's 12 pt theme font and baseline.
+- [ ] **P2** Place text beside a nested floating table when the cell is wide enough, and honor
+      the table's vertical offset and alignment in the enclosing cell.
+- [x] **P2** Wrap text around an authored DrawingML contour using the polygon's extent on each
+      line. The chevron in `tdf143760_ContourToWrapOff` matches Word's extracted text line by line.
+- [x] **P2** In legacy compatibility modes, place a non-wrapping object at the displaced text track
+      when its wrapping siblings move the anchor paragraph sideways. Native probes verify the
+      column, character, paragraph, line and fixed page frames in `tdf98987`.
+- [x] **P2** Use the source edge regions when `tblLook` leaves those flags unspecified, and start
+      vertical banding after the first styled column. PDF shading uses Word's color precision
+      and gray color space.
+- [x] **P2** Align solid-bordered inline table shading to the interior of the device-grid rules.
+      Native PDFs verify the fill extents on the two shaded pages of `tdf138020_all_rows_tblHeader`.
+- [x] **P2** Paint inherited cell shading behind each line of a solid-bordered inline table and
+      preserve the row's draw order. All pages of `tdf138020_all_rows_tblHeader` match at 96 DPI.
+- [ ] **P2** Match the remaining shading extents in borderless, merged, and rotated table cells.
+- [x] **P2** Preserve the authored tint and shade byte precision in WordprocessingML colors.
+      Native gray cell shading in `tdf138020_all_rows_tblHeader` verifies the corrected channels.
+- [ ] **P2** Match the remaining chromatic tint and shade values. Byte-scale hue interpolation for
+      tints matches the fills in `tdf95755`. Native table probes still show other channel differences.
+- [ ] **P2** Verify generated and rotated wrap contours and the gaps between disjoint parts of a
+      polygon. Remaining geometry and drawing differences in `tdf143760_ContourToWrapOff` still
+      change the raster.
+- [x] **P2** Preserve the table paragraph's terminating space in selectable PDF text. Adjacent
+      cell text joins on the same extracted line in `tdf133647`.
 - [x] **P2** Load Strict WordprocessingML in the shared Word loader used by the editor and PDF
       exporter. Strict namespace declarations, related SmartArt and universal page measurements
       load through the existing model; edited saves restore Strict namespace declarations (#517).
@@ -875,6 +1311,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       result (`layout/page-fields.ts`), except that a MERGEFIELD in a header or footer of a
       document without mail merge settings shows «Name» in Print Layout and PDF, as Word 16 does
       (#368); Update Fields skips the `\n \r \w \p` switches.
+- [x] **P2** Show Word's bold error text in Print Layout and PDF when a body REF, PAGEREF
+      or NOTEREF field names a missing bookmark. Locked fields retain their saved results.
+      The native Word PDF for `hyperlink.docx` matches line by line.
 - [ ] **P2** A HYPERLINK written as a complex field (`w:fldChar` and `w:instrText`, as Word writes
       table of contents entries and cross-reference links) is kept on save but is not followed as
       a link, and its result edits as plain text (`docx/parse-warnings.ts`; the sample
@@ -882,6 +1321,15 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P2** Legacy form fields (FORMTEXT, FORMCHECKBOX, FORMDROPDOWN) are filled, toggled and
       picked, but their entry and exit macros, calculated results and number or date formats are
       not applied (`docx/parse-warnings.ts`).
+- [x] **P2** Refresh unlocked legacy form date and time results from their nested fields when
+      paginating. The PDF for `tdf79435_legacyInputFields` matches Word line by line when
+      replaying the reference export time.
+- [ ] **P2** Word uses the machine's configured date and time formats for a clock field without
+      an explicit picture. The shared exporter still uses its built-in defaults for these fields.
+- [x] **P2** Display legacy EQ overstrikes with independently raised and lowered text, preserving
+      instruction-run formatting. `tdf66401` matches the native PDF text with Arial Black supplied.
+- [ ] **P2** Legacy EQ arrays, fractions, radicals, nested expressions and other switches still
+      need display support. Overstrikes support left, center and right alignment.
 - [ ] **P2** DATE and TIME results name months and weekdays in the result run's `w:lang/@w:val`
       (through styles and document defaults; a month after a day number takes the contextual
       form, measured for Russian in Word 16), but AM/PM designators stay English, the `w:bidi`
@@ -897,6 +1345,13 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       PDF export. Text stays in the paragraph when the shape has no wrapping (#657).
 - [ ] **P2** Absolute VML freeforms with guide formulas or arcs keep their placement and source.
       Print Layout and PDF export omit their geometry.
+- [x] **P2** Draw straight VML lines with authored endpoints, anchors and flips. The mirrored
+      line in `tdf137678_testVmlLineShapeMirroredY` matches Word's PDF raster at 96 DPI.
+- [x] **P2** Render a saved WMF preview inside an embedded OLE object without activating the
+      object. The selectable equation text in `tdf138465min` now matches Word's PDF lines.
+- [ ] **P2** Rectangular metafile clips keep the embedded equation in `mathtype` selectable
+      in PDF. Font substitution and the placement of the equation and the text that follows it
+      still differ from the Word print reference.
 - [ ] **P1** Canvases (`wpc`), arbitrary VML text-box outlines, legacy VML WordArt and gradient
       or picture fills are preserved; rendering remains incomplete.
       DrawingML ink (`w14:contentPart`) is drawn and edited on the Draw tab (`docx/ink.test.ts`);
@@ -1118,26 +1573,41 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       (`text/hyphenation.ts`, `docx/layout/hyphenate-line.ts`; verified in
       `text/hyphenation.test.ts`, `docx/hyphenation.test.ts`, `docx/layout/hyphenation.test.ts`).
       Non-English hyphenation dictionaries remain open.
+- [x] **P1** Modern justification avoids automatic hyphens when expanding spaces is sufficient.
+      Use a US English dictionary and limit compression when accepting a new hyphen.
+      `tdf119908_smart_hyphenation` matches Word's extracted text on all four pages.
+- [ ] **P2** Match the exact glyph advances and justified spacing in `tdf119908_smart_hyphenation`.
+- [x] **P2** Preserve ideographic spaces and use the fallback for localized font names saved with an
+      English alias. `tdf128375` matches Word's PDF text lines, and the stacked equation in
+      `tdf66401` keeps the full width of its padding spaces.
+- [ ] **P2** Match the glyph advances, first-line baseline and line-grid spacing in `tdf128375`.
 - [x] **P1** Body paragraph track-bottom hyphenation: `useWord2013TrackBottomHyphenation` moves
       the line (or only the word when explicitly false) to the next page or column.
       `allowHyphenationAtTrackBottom` keeps the hyphenated line in place (#519).
 - [ ] **P1** Compatibility mode: `docx/compatibility.ts` reads `w:compat` into one profile; mode 15
       versus 14 and earlier changes page-break spacing, footnote separators and columns, and the
-      width AutoFit tables size against (measured in modes 12, 14 and no mode). Legacy tables are
-      not outdented by the cell margin, and the other mode-dependent rules and most `w:compat`
+      width AutoFit tables size against (measured in modes 12, 14 and no mode). In a document without
+      a mode, Word aligns the first cell's text to an explicit table indent (`tdf128375`). Other
+      mode-dependent rules and most `w:compat`
       options (including `growAutofit` and `autofitToFirstFixedWidthCell`) are not applied.
 - [ ] **P1** Floating tables (`w:tblpPr`) are positioned by their anchors, offsets and alignment and
       text wraps on both sides (`layout/flow-floating-table.ts`, checked against Word 16 in
-      `__fixtures__/floating-table`). In modes before 15, cell margins overhang the horizontal
-      anchor. Tests cover the first fragment and continuation of oversized tables after a deleted
-      anchor or a keep-with-next paragraph (#623, #624). Exact wrap and anchor positions for split
-      floating tables, pagination for tables containing footnotes, and floating tables in cells or
-      on multi-column pages remain open. Narrow gaps stay empty.
+      `__fixtures__/floating-table`). Splittable rows in ordinary single-column floats continue on
+      the next page and the body wraps beside them. `floattable-split` matches Word's extracted text.
+      Tables with footnotes and some anchored or merged cases still fall back to the flow. Tests cover the first
+      fragment and continuation of oversized tables after a deleted anchor or a keep-with-next
+      paragraph (#623, #624). Exact wrap and anchor positions for split floating tables, narrow
+      wrap gaps, and floating tables in cells or on multi-column pages remain open.
 - [x] **P1** Text frames (`w:framePr`) other than drop caps are parsed with style inheritance and
       laid out at their anchored box positions (`hAnchor`/`vAnchor`, `x`/`y`, `xAlign`/`yAlign`,
       `w`/`h`/`hRule`), grouping consecutive matching paragraphs into one frame and registering
       wrap exclusions (`around`, `notBeside`, `none`) (`docx/layout/flow-text-frame.ts`,
       `docx/layout/text-frame.test.ts`).
+- [x] **P2** Move an overlapping body table below a text frame. In `tdf164500_framePrBeforeTable`,
+      the framed paragraphs and following tables match Word's extracted text lines.
+- [x] **P2** Size grouped paragraph frames without an explicit width to the column. The framed
+      shading spans both paragraphs and their trailing space with bounds matching Word's PDF in
+      `tdf164500_framePrBeforeTable`.
 - [ ] **P2** East Asian layout: kinsoku (per-language default sets measured from Word 16,
       `w:strictFirstAndLastChars`, `w:noLineBreaksBefore`/`After`), `w:autoSpaceDE`/`DN` (a quarter
       em) and hanging punctuation in justified paragraphs (`w:overflowPunct`) are applied
@@ -1148,6 +1618,13 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Word keeps full-width spaces on the preceding line when they extend past the writing
       area. Its alignment excludes the trailing space widths. This restores Word's page count
       for the Japanese meeting notice in the browser corpus.
+- [x] **P2** Body paragraphs with a `linesAndChars` document grid now apply the East Asian
+      character-spacing adjustment and line pitch in Print Layout and PDF. The two lines and their
+      baselines match LibreOffice on `tdf107359-char-pitch.docx` (`layout/document-grid.test.ts`).
+- [x] **P2** Body paragraphs with a line-only document grid respect its pitch. The native Word
+      PDF for `image-hyperlink` matches pixel for pixel at 96 DPI.
+- [ ] **P2** Document grids still need exact horizontal distribution in `snapToChars` mode and
+      table-cell compatibility settings.
 - [x] **P1** Thai, Lao, Khmer and Myanmar text breaks between grapheme clusters as Word 16 does
       (never inside a cluster; U+200B always breaks) (`text/complex-breaks.ts`). Measured on an
       install without a Thai editing language; dictionary word breaking is not modelled.
@@ -1487,6 +1964,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       max 0.103 pt). Honest boundaries: ~2% of glyphs whose GDI hinted width at `ppem` differs by
       ±1 row from unhinted `round(w * ppem)` (not modelled, per no-reverse-engineering policy), and
       printer-specific `d` outside Microsoft Print to PDF.
+- [ ] **P2** Match Word's PDF coordinate scaling on wide pages saved without explicit landscape
+      orientation. Native A5 and A6 controls use a different scale from the same page sizes with
+      the landscape flag. Small glyph position differences remain in `tdf106174`.
 - [x] **P1** Save as PDF writes charts and drawing shapes as vector paths with real text (through
       the shared SVG to PDF converter), text boxes with the lines the page engine laid out,
       watermarks (text turned and half transparent, pictures washed out), page borders and line

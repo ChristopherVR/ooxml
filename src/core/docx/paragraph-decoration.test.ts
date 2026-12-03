@@ -1,11 +1,12 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { loadDocx, type DocumentModel, type Paragraph } from './index';
+import { loadDocx, parseParagraphStyleCatalog, type DocumentModel, type Paragraph } from './index';
+import { createFakeMeasurer, layoutDocumentModel } from './layout';
 import { expectParagraph, must } from './test-support/access';
 
 const w = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 
-async function fixture(): Promise<Uint8Array> {
+async function fixture(fill = 'FFFF00'): Promise<Uint8Array> {
 	const zip = new JSZip();
 	zip.file(
 		'[Content_Types].xml',
@@ -14,7 +15,7 @@ async function fixture(): Promise<Uint8Array> {
 	zip.file(
 		'word/document.xml',
 		`<w:document xmlns:w="${w}"><w:body>
-<w:p><w:pPr><w:pBdr><w:bottom w:val="double" w:sz="12" w:space="4" w:color="FF0000"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="FFFF00"/><w:jc w:val="center"/></w:pPr><w:r><w:t>Decorated</w:t></w:r></w:p>
+<w:p><w:pPr><w:pBdr><w:bottom w:val="double" w:sz="12" w:space="4" w:color="FF0000"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="${fill}"/><w:jc w:val="center"/></w:pPr><w:r><w:t>Decorated</w:t></w:r></w:p>
 <w:p><w:r><w:t>Plain</w:t></w:r></w:p>
 <w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr></w:body></w:document>`,
 	);
@@ -26,6 +27,23 @@ const documentXml = async (bytes: Uint8Array) =>
 const paragraphs = (model: DocumentModel) => model.blocks.map((b) => expectParagraph(b));
 
 describe('paragraph shading and borders', () => {
+	it('clears inherited shading with an explicit automatic background and preserves the override', async () => {
+		const loaded = await loadDocx(await fixture('auto'));
+		const model = loaded.model;
+		model.paragraphStyles = parseParagraphStyleCatalog(
+			`<w:styles xmlns:w="${w}"><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:pPr><w:shd w:val="pct20" w:fill="FFEE00"/></w:pPr></w:style></w:styles>`,
+		);
+		const [first] = paragraphs(model);
+		expect(first?.shadingFill).toBe('auto');
+		const blocks = layoutDocumentModel(model, createFakeMeasurer()).pages[0]!.columns[0]!.blocks;
+		expect(blocks[0]).toMatchObject({ kind: 'paragraph', frame: { borders: expect.anything() } });
+		expect(blocks[0]).not.toMatchObject({ frame: { shading: expect.anything() } });
+		expect(blocks[1]).toMatchObject({ kind: 'paragraph', frame: { shading: '#ccbe00' } });
+		first!.runs[0]!.text = 'Edited';
+		const saved = await documentXml(await loaded.save(model));
+		expect(saved).toContain('w:fill="auto"');
+	});
+
 	it('reads existing shading and borders into the model', async () => {
 		const { model } = await loadDocx(await fixture());
 		const [first] = paragraphs(model);

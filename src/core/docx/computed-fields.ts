@@ -17,15 +17,19 @@ import {
 	fieldProperties,
 } from './doc-property-field';
 import { ifFieldResult } from './conditional-field';
+import { documentParagraphs } from './cell-blocks';
+import { fieldTokens } from './field-instruction';
+import { pageReferenceBookmark } from './page-reference-field';
 import { ZERO_DIVIDE_ERROR, formulaFieldResult } from './formula-field';
 import type { ListNumberFields } from './list-number-fields';
 import { computeListNumbering } from './numbering-format';
 import { symbolFieldResult } from './symbol-field';
 import { fieldName } from './field-runs';
+import { sequenceFieldResults } from './sequence-fields';
 import { withFieldResults, type FieldResultSpan } from './field-result-spans';
 import { withStoryBlocks } from './field-stories';
 import type { DocumentPropertySet } from '../opc/properties/types';
-import type { DocumentModel, Paragraph } from './model';
+import type { Block, DocumentModel, Paragraph } from './model';
 
 /** What a computed field shows, and the font it draws in when that is not the run's own. */
 export interface ComputedFieldResult {
@@ -34,6 +38,8 @@ export interface ComputedFieldResult {
 	charFormat?: boolean;
 	fontFamily?: string;
 	fontSizePt?: number;
+	/** Word inverts bold on the result of a broken cross-reference. */
+	toggleBold?: true;
 }
 
 /** The computed results of one document's fields. */
@@ -85,14 +91,47 @@ export const COMPUTED_FIELD_NAMES: ReadonlySet<string> = new Set([
  */
 export function computedFields(
 	model: DocumentModel,
-	options: { errors?: boolean } = {},
+	options: {
+		errors?: boolean;
+		bookmarkBlocks?: readonly Block[];
+		bookmarkPages?: ReadonlyMap<string, string>;
+		sequences?: boolean;
+	} = {},
 ): ComputedFields {
 	let properties: DocumentPropertySet | undefined;
 	let autoNumbers: Map<string, AutoNumberState> | undefined;
 	let listNumbers: ListNumberFields | undefined;
+	let bookmarks: Set<string> | undefined;
+	let sequences: ReturnType<typeof sequenceFieldResults> | undefined;
 	return {
 		result(field, paragraph) {
 			const name = normalizedFieldName(field.instr);
+			if (name === 'SEQ' && options.sequences) {
+				const text = (sequences ??= sequenceFieldResults(model.blocks))
+					.get(paragraph)
+					?.get(field.from);
+				return text === undefined ? undefined : { text };
+			}
+			if (options.bookmarkBlocks && (name === 'PAGEREF' || name === 'REF' || name === 'NOTEREF')) {
+				if (name === 'PAGEREF' && options.bookmarkPages) {
+					const bookmark = pageReferenceBookmark(field.instr);
+					const text = bookmark && options.bookmarkPages.get(bookmark);
+					if (text !== undefined) return { text };
+				}
+				const target = fieldTokens(field.instr)[1];
+				if (target?.kind !== 'text' || !target.value) return undefined;
+				bookmarks ??= new Set(
+					documentParagraphs(options.bookmarkBlocks).flatMap((paragraph) =>
+						(paragraph.bookmarks ?? []).map((name) => name.toLowerCase()),
+					),
+				);
+				if (bookmarks.has(target.value.toLowerCase())) return undefined;
+				return {
+					text:
+						name === 'REF' ? 'Error! Reference source not found.' : 'Error! Bookmark not defined.',
+					toggleBold: true,
+				};
+			}
 			if (name === 'DOCPROPERTY') {
 				const text = docPropertyResult(field.instr, (properties ??= fieldProperties(model)));
 				const error = text === UNKNOWN_PROPERTY || text === NO_PROPERTY_NAME;

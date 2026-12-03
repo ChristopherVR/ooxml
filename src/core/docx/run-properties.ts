@@ -19,10 +19,33 @@ import {
 	parseUnsignedInteger,
 } from './simple-types';
 import { elements, firstWordChildren, getW, type XmlElement } from './xml';
+import { first } from '../xml/index';
 import { isWordUnderlineStyle } from './underline';
 import { borderSide } from './table-borders';
 import { parseLigatures, WORD_2010_NS } from './ligatures';
 import { THEME_FONT_ATTRIBUTES } from './theme-model';
+import {
+	readScene3DValues,
+	readText3DValues,
+	type ThreeDReader,
+} from '../drawingml/read-3d-values';
+
+const wordText3dReader: ThreeDReader<XmlElement> = {
+	attribute: (node, name) => node?.getAttributeNS(WORD_2010_NS, name),
+	child: (node, name) => first(node, name, WORD_2010_NS),
+};
+
+/** 3-D effects are authored in ordinary run properties and in list marker run properties. */
+export function parseTextScene3d(props: XmlElement): TextRun['textScene3d'] {
+	const scene = first(props, 'scene3d', WORD_2010_NS);
+	const shape = first(props, 'props3d', WORD_2010_NS);
+	return scene
+		? {
+				scene: readScene3DValues(scene, wordText3dReader),
+				...(shape && { shape: readText3DValues(shape, wordText3dReader) }),
+			}
+		: undefined;
+}
 
 /** The run's `w14:shadow` text effect (absent attributes are zero), or undefined without one. */
 function parseTextShadow(props: XmlElement): TextRun['textShadow'] {
@@ -87,6 +110,8 @@ function parseIndexedRunProperties(
 	if (language !== undefined) result.language = language;
 	const textShadow = parseTextShadow(props);
 	if (textShadow) result.textShadow = textShadow;
+	const textScene = parseTextScene3d(props);
+	if (textScene) result.textScene3d = textScene;
 	const ligatures = parseLigatures(props);
 	if (ligatures !== undefined) result.ligatures = ligatures;
 	// Toggles are kept when explicitly off too (`w:val="0"`): that cancels a style's value.
@@ -169,6 +194,8 @@ function parseIndexedRunProperties(
 	}
 	const spacing = parseSignedTwips(getW(properties.get('spacing'), 'val'));
 	if (spacing !== undefined) result.characterSpacingTwips = spacing;
+	const snapToGrid = onOffElement(properties.get('snapToGrid'));
+	if (snapToGrid !== undefined) result.snapToGrid = snapToGrid;
 	const scaleElement = properties.get('w');
 	const scale = scaleElement ? parseTextScale(getW(scaleElement, 'val') ?? '100') : undefined;
 	if (scale !== undefined) result.textScalePercent = scale;

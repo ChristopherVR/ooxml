@@ -124,6 +124,10 @@ export class PdfEmbeddedFont implements PdfCidFont {
 		return total;
 	}
 	#pairs: PairKerning | undefined | null = null;
+	glyphWidth(glyph: number): number {
+		return this.font.advance(glyph) / this.font.unitsPerEm;
+	}
+
 	standardLigatures(text: string) {
 		return standardLatinLigatureClusters(this.font, text);
 	}
@@ -159,23 +163,24 @@ export class PdfEmbeddedFont implements PdfCidFont {
 		for (const char of text) out += this.encodeGlyph(this.#glyph(char), char);
 		return out;
 	}
-	/** One glyph as the hex digits of a CID, standing for `char` in the ToUnicode map. */
-	encodeGlyph(glyph: number, char: string): string {
+	/** One glyph as the hex digits of a CID, standing for `text` in the ToUnicode map. */
+	encodeGlyph(glyph: number, text: string): string {
 		// Each character drawn with glyph 0 (the missing-glyph box) has a CID of its own, as in Word's
 		// PDFs: the ToUnicode map gives the character, the subset a copy of glyph 0 there.
-		const rawCode = char === ' ' ? 32 : char.codePointAt(0)!;
+		const rawCode = text.codePointAt(0)!;
 		const code =
-			this.font.symbolEncoded && rawCode >= 0xf000 && rawCode <= 0xf0ff
+			text !== String.fromCodePoint(rawCode)
+				? text
+				: this.font.symbolEncoded && rawCode >= 0xf000 && rawCode <= 0xf0ff
 				? (this.symbolUnicode?.(this.family, rawCode) ?? rawCode)
 				: rawCode;
-		const cluster = char.length > (rawCode >= 0x10000 ? 2 : 1);
-		const key = cluster ? `${glyph}/${char}` : glyph || -code - 1;
+		const key = typeof code === 'string' ? `${glyph}:${code}` : glyph || -code - 1;
 		let cid = this.#cids.get(key);
 		if (cid === undefined) {
 			cid = this.#used.length + 1;
 			this.#cids.set(key, cid);
 			this.#used.push(glyph);
-			this.#codes.push(cluster ? char : code);
+			this.#codes.push(code);
 		}
 		return cid.toString(16).padStart(4, '0');
 	}

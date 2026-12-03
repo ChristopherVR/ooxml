@@ -65,6 +65,7 @@ export function cartesianSvg(
 	area: Rect,
 	size?: ChartFrameSize,
 	options?: ChartSvgOptions,
+	categoryTitleReserve?: number,
 ): string {
 	const out: string[] = [];
 	if (model.type === 'scatter' || model.type === 'bubble') {
@@ -73,7 +74,7 @@ export function cartesianSvg(
 	}
 	const plotModel =
 		options?.calcPrint && model.type === 'waterfall' ? calcWaterfallAxes(model) : model;
-	const frame = cartesianAxes(plotModel, area, out, size, options);
+	const frame = cartesianAxes(plotModel, area, out, size, options, categoryTitleReserve);
 	if (!frame) return '';
 	out.push(chartDataTableSvg(model, frame.plot));
 	if (model.type === 'boxWhisker') {

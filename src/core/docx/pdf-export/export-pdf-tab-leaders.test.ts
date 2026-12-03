@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { loadDocx } from '../index';
 import { exportDocxPdf } from './index';
 import { referenceFonts } from './__fixtures__/word-reference/reference';
+import { dotLeaderPdfPlacement } from './pdf-leader';
 
 /** The decoded content streams of a PDF (fonts and images left out). */
 function content(bytes: Uint8Array): string {
@@ -18,6 +19,18 @@ function content(bytes: Uint8Array): string {
 	}
 	return streams.join('\n');
 }
+
+it("puts long dotted leader batches at Word's PDF column positions", () => {
+	// The second TOC entry in tdf154319 uses 107 dots, at a 3 pt pitch, from column 1375.
+	const { x, spacing } = dotLeaderPdfPlacement(220, 107, 428, 16, 595.32 / 0.75, 250);
+	const positions = [x * 0.75];
+	let position = x * 0.75;
+	for (let i = 31; i < 106; i += 32) {
+		position += 32 * 3 - (spacing.adjustments[i]! * 12) / 1000;
+		positions.push(position);
+	}
+	expect(positions.map((pt) => Number(pt.toFixed(2)))).toEqual([165.02, 261.05, 357.07, 453.1]);
+});
 
 describe('exportDocxPdf dot tab leaders (#396)', async () => {
 	const docx = readFileSync(

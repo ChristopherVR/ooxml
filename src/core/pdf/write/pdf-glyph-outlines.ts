@@ -37,8 +37,8 @@ export function placeGlyphs(
 	const em = size / font.font.unitsPerEm;
 	const out: PlacedGlyph[] = [];
 	let x = 0;
-	for (const char of text) {
-		const glyph = glyphOf(font, char);
+	for (const { text: char, glyph } of spacing.glyphs ??
+		Array.from(text, (char) => ({ text: char, glyph: glyphOf(font, char) }))) {
 		const word = char === ' ' ? (spacing.word ?? 0) : 0;
 		const advance = (font.font.advance(glyph) * em + (spacing.character ?? 0) + word) * scale;
 		out.push({ char, glyph, x, advance });

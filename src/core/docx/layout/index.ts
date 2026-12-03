@@ -8,6 +8,7 @@ export * from './text-breaks';
 export * from './input';
 export * from './result';
 export * from './page-fields';
+export { printBlockPages } from './print-block-pages';
 export * from './page-style-refs';
 export { layoutParagraph, type ParagraphLayoutResult } from './paragraph-layout';
 export { adjustForWidowOrphan, suppressesSpacing, widowControlEnabled } from './keep-rules';

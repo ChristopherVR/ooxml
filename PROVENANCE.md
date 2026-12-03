@@ -1,5 +1,25 @@
 # Provenance
 
+## Word PDF JPEG encoder
+
+`src/core/drawingml/jpeg-wasm/runtime.mjs` embeds libjpeg-turbo 3.2.1
+from `libjpeg-turbo/libjpeg-turbo` at tag `3.2.1` and commit
+`7b4993786d856cbccabfc0ed2f923ba000e326cc`. The codec is unchanged. The local
+`encode.c` wrapper fixes the baseline JPEG settings used by the Word PDF exporter and
+recompresses source JPEGs with the same codec.
+The generated module was linked with Emscripten 3.1.5 and the
+`@ai-ecoverse/wasm-libjpeg-turbo@3.2.1-1` static archive. Its license is appended
+to `src/core/THIRD-PARTY-LICENSES`.
+
+To rebuild, unpack that exact npm package and run
+`sh src/core/scripts/regenerate-print-jpeg.sh /absolute/path/to/package`.
+The WebAssembly bytes ship inline and the encoder loads on demand.
+
+## US English hyphenation patterns
+
+`src/core/text/hyphenation-english-patterns.ts` uses `en/hyph_en_US.dic` from LibreOffice/dictionaries at commit `79195b017e6d70151337856c59e7d13d311d6630`.
+It retains ASCII letter patterns in source order and drops encoding, compound-word directives and patterns outside the ASCII alphabet. The original license notice is in `src/core/THIRD-PARTY-LICENSES`.
+
 ## Shared PowerPoint PDF page assembly
 
 Source repository ChristopherVR/ooxml at commit `0b05ab4d8d`.
@@ -3279,3 +3299,6 @@ in `ChristopherVR/ooxml` at `416cf282a6` into
 `src/core/pptx/core/utils/paragraph-spacing.ts`. The viewer and PDF exporter
 use the same cascade for paragraph values, authored element edits, and outline
 defaults (#668, #671).
+- `src/core/docx/layout/print-block-pages.ts`: moved from `src/ui/src/docx/print-block-pages.ts`
+  in `ChristopherVR/ooxml` (`106cd27ed7`). The lookup can also return a paragraph's first
+  physical page for PDF cross-references.

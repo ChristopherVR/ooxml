@@ -63,18 +63,20 @@ const siblingEntries: NonNullable<Options['esbuildPlugins']>[number] = {
 };
 
 /**
- * Word's layout draws charts with the chart area's renderer, which every Word editor also loads as
- * `ooxml-core/chart` (the chart commands and dialogs). The layout entry imports it by that name, so
- * a host shares one copy instead of carrying a second one inside the layout.
+ * The layout entry shares the chart renderer and preset geometry with the other product entries.
  */
 const layoutSharedAreas: NonNullable<Options['esbuildPlugins']>[number] = {
 	name: 'layout-shared-areas',
 	setup(build) {
 		build.onResolve({ filter: /^\./ }, (args) => {
 			const area = relative(coreRoot, resolve(args.resolveDir, args.path)).split(sep).join('/');
-			return area === 'chart/index' || area === 'chart'
-				? { path: 'ooxml-core/chart', external: true }
-				: undefined;
+			if (area === 'chart/index' || area === 'chart') {
+				return { path: 'ooxml-core/chart', external: true };
+			}
+			if (area === 'geometry/preset-shape-evaluator') {
+				return { path: 'ooxml-core/geometry', external: true };
+			}
+			return undefined;
 		});
 	},
 };

@@ -57,6 +57,7 @@ export function patchStyleParagraph(
 	prior: ParagraphFormatting | undefined,
 	numbering?: { numId: number; level: number },
 	priorNumbering?: { numId: number; level: number },
+	direction?: Paragraph['direction'],
 ): void {
 	const formatChanged = JSON.stringify(next ?? {}) !== JSON.stringify(prior ?? {});
 	const numberChanged = JSON.stringify(numbering) !== JSON.stringify(priorNumbering);
@@ -81,7 +82,7 @@ export function patchStyleParagraph(
 			after.justification !== before.justification ||
 			after.direction !== before.direction
 		)
-			setStyleValue(pPr, 'jc', paragraphJustification(after));
+			setStyleValue(pPr, 'jc', paragraphJustification(after, direction));
 		for (const key of [...EAST_ASIAN_TYPOGRAPHY_KEYS, 'suppressAutoHyphens'] as const)
 			if (after[key] !== before[key]) setToggle(doc, pPr, key, after[key]);
 		writeParagraphProperties(doc, pPr, after, before);

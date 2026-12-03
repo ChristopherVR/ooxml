@@ -1,5 +1,5 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
-import { applyThemeLuminance, toHex } from '../color/index';
+import { applyThemeLuminance, hexToRgbChannels, hslToRgb, rgbToHsl, toHex } from '../color/index';
 import { DEFAULT_THEME_COLOR_MAP } from '../drawingml/theme-model';
 import type {
 	ThemeCatalog,
@@ -63,8 +63,21 @@ export function applyThemeShade(hex: string, fraction: number): string {
 }
 /** Mixes toward white; `fraction` 0 = white, 1 = unchanged, per Word's `themeTint`. */
 export function applyThemeTint(hex: string, fraction: number): string {
-	if (!/^#?[0-9a-fA-F]{6}$/.test(hex)) return hex;
-	return applyThemeLuminance(hex, fraction, 1 - fraction).toUpperCase();
+	const rgb = /^#?[0-9a-fA-F]{6}$/.test(hex) && hexToRgbChannels(hex);
+	if (!rgb) return hex;
+	const { h, s, l } = rgbToHsl(rgb.r, rgb.g, rgb.b);
+	// Native Word tint swatches follow a byte-scale hue interpolation between
+	// the lowest and highest RGB channels. Keep the original hue when the tint is an identity.
+	const sector = Math.floor(h / 60);
+	const hueFraction = h / 60 - sector;
+	const descending = sector % 2 !== 0;
+	const mix = descending ? 1 - hueFraction : hueFraction;
+	const step = Math.floor(mix * 255 + 1e-8) / 255;
+	const hue = fraction === 1 ? h : (sector + (descending ? 1 - step : step)) * 60;
+	const color = hslToRgb(hue, s, l * fraction + (1 - fraction), (value) =>
+		Math.floor(value + 1e-6),
+	);
+	return `#${toHex(color.r)}${toHex(color.g)}${toHex(color.b)}`;
 }
 
 /** Parses Word's two-hex-digit `themeTint`/`themeShade` byte into a [0,1] fraction. */

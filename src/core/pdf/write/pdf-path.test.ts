@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { parsePath, pathEnds, pathOperators } from './pdf-path';
+import { isRectanglePath, parsePath, pathEnds, pathOperators } from './pdf-path';
 
 describe('parsePath', () => {
+	it('recognizes a rectangular metafile clip without accepting a second drawn subpath', () => {
+		expect(isRectanglePath(parsePath('M0 0l41.08 0 0 37.68-41.08 0zm0 0')!)).toBe(true);
+		expect(isRectanglePath(parsePath('M0 0V3H4V0Z')!)).toBe(true);
+		expect(isRectanglePath(parsePath('M0 0L4 0L4 3L1 3Z')!)).toBe(false);
+		expect(isRectanglePath(parsePath('M0 0H4V3H0ZM1 1H2V2Z')!)).toBe(false);
+	});
 	it('makes relative, shorthand and arc commands absolute cubic or line segments', () => {
 		const segments = parsePath('m 1 1 h 2 v 2 q 1 1 2 0 a 1 1 0 0 1 2 0 z')!;
 		expect(segments[0]).toEqual({ t: 'M', x: 1, y: 1 });

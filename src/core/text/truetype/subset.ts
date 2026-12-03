@@ -42,9 +42,9 @@ export function subsetTrueType(font: TrueTypeFont, used: readonly number[]): Tru
 		mapped.set(glyph, glyphs.length);
 		glyphs.push(glyph);
 	};
-	// Keep a glyph slot per requested CID, including shared outlines with different Unicode text.
+	// Each CID keeps its own slot, including repeated glyphs with different Unicode mappings.
 	for (const glyph of used) {
-		if (glyph >= font.glyphCount) continue;
+		if (glyph < 0 || glyph >= font.glyphCount) continue;
 		if (!mapped.has(glyph)) mapped.set(glyph, glyphs.length);
 		glyphs.push(glyph);
 	}

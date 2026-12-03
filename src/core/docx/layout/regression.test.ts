@@ -69,6 +69,21 @@ describe('page breaks from the document model', () => {
 		expect(blockIds(at(result.pages, 1))).toEqual(['b']);
 	});
 
+	it('starts content on the next page when a stand-alone break has no room for its marker', () => {
+		const { pages } = layoutDocumentModel(
+			model(
+				[
+					paragraph('filled', 'one\ntwo\nthree'),
+					paragraph('break', '', { runs: [{ text: '', break: 'page' }] }),
+					paragraph('following', 'Next page'),
+				],
+				100,
+			),
+			measurer,
+		);
+		expect(pages.map(blockIds)).toEqual([['filled'], ['following']]);
+	});
+
 	it('honours pageBreakBefore', () => {
 		const result = layoutDocumentModel(
 			model([paragraph('a', 'one'), paragraph('b', 'two', { pageBreakBefore: true })]),
@@ -111,6 +126,22 @@ describe('tables splitting across pages', () => {
 		expect(texts).toHaveLength(40);
 	});
 
+	it('moves a fixed-height row intact when its text fits but its box does not', () => {
+		const fixed = table(5);
+		fixed.rowProperties = Array.from({ length: fixed.rows.length }, () => ({
+			heightTwips: twips(600),
+			heightRule: 'exact',
+		}));
+		const result = layoutDocumentModel(model([fixed], 150), measurer);
+		const rowsPerPage = result.pages.map((page) =>
+			page.columns.flatMap((column) =>
+				column.blocks.flatMap((block) => (block.kind === 'table' ? block.rows : [])),
+			),
+		);
+		expect(rowsPerPage.map((rows) => rows.length)).toEqual([2, 2, 1]);
+		expect(rowsPerPage.flat().map((row) => row.heightPx)).toEqual([40, 40, 40, 40, 40]);
+	});
+
 	it('keeps every placed table inside the printable height of its page', () => {
 		const result = layoutDocumentModel(model([table(40)], 200), measurer);
 		for (const page of result.pages)
@@ -149,6 +180,102 @@ describe('sections and the header/footer contract', () => {
 		]);
 		doc.sections = [section('marker', 'nextPage'), section('last', 'nextPage')];
 		expect(layoutDocumentModel(doc, measurer).pages.map(blockIds)).toEqual([['table'], ['last']]);
+	});
+
+	it.each([
+		{ mode: 14, type: 'continuous', expected: [['first', 'boundary', 'last']] },
+		{ mode: 15, type: 'continuous', expected: [['first', 'boundary'], ['last']] },
+		{ mode: 14, type: 'nextPage', expected: [['first', 'boundary'], ['last']] },
+		{ mode: 15, type: 'nextPage', expected: [['first', 'boundary'], ['last']] },
+	] as const)(
+		'lays out a terminal page break before a $type section in compatibility mode $mode',
+		({ mode, type, expected }) => {
+			const doc = model([
+				paragraph('first', 'First'),
+				paragraph('boundary', 'Boundary', {
+					runs: [{ text: 'Boundary' }, { text: '', break: 'page' }],
+				}),
+				paragraph('last', 'Last'),
+			]);
+			doc.compatibilityMode = mode;
+			doc.sections = [section('boundary', 'nextPage'), section('last', type)];
+			expect(layoutDocumentModel(doc, measurer).pages.map(blockIds)).toEqual(expected);
+		},
+	);
+
+	it.each([
+		{
+			mode: 14,
+			type: 'continuous',
+			expected: [
+				['first', 'boundary'],
+				['boundary', 'last'],
+			],
+		},
+		{ mode: 14, type: 'nextPage', expected: [['first', 'boundary'], ['boundary'], ['last']] },
+		{ mode: 15, type: 'nextPage', expected: [['first', 'boundary'], ['last']] },
+	] as const)(
+		'honours a split paragraph mark at a $type boundary in compatibility mode $mode',
+		({ mode, type, expected }) => {
+			const doc = model([
+				paragraph('first', 'First'),
+				paragraph('boundary', 'Boundary', {
+					runs: [{ text: 'Boundary' }, { text: '', break: 'page' }],
+				}),
+				paragraph('last', 'Last'),
+			]);
+			doc.compatibilityMode = mode;
+			doc.splitPageBreakAndParagraphMark = true;
+			doc.sections = [section('boundary', 'nextPage'), section('last', type)];
+			expect(layoutDocumentModel(doc, measurer).pages.map(blockIds)).toEqual(expected);
+		},
+	);
+
+	it('keeps a page break followed by visible text in the section-ending paragraph', () => {
+		const doc = model([
+			paragraph('first', 'First'),
+			paragraph('boundary', 'Boundary', {
+				runs: [{ text: '', break: 'page' }, { text: 'Boundary' }],
+			}),
+			paragraph('last', 'Last'),
+		]);
+		doc.compatibilityMode = 14;
+		doc.sections = [section('boundary', 'nextPage'), section('last', 'continuous')];
+		const pages = layoutDocumentModel(doc, measurer).pages;
+		expect(pages).toHaveLength(2);
+		expect(blockIds(at(pages, 1))).toEqual(['boundary', 'last']);
+	});
+
+	it('gives an empty continuation page to its first section with body content', () => {
+		const doc = model([
+			paragraph('first', 'First'),
+			paragraph('break', '', { runs: [{ text: '', break: 'page' }] }),
+			paragraph('boundary', ''),
+			paragraph('last', 'Last'),
+		]);
+		doc.compatibilityMode = 14;
+		doc.sections = [section('boundary', 'nextPage'), section('last', 'continuous')];
+		const { pages } = layoutDocumentModel(doc, measurer);
+		expect(pages.map((page) => [page.sectionIndex, page.pageInSection, blockIds(page)])).toEqual([
+			[0, 0, ['first', 'break']],
+			[1, 0, ['last']],
+		]);
+	});
+
+	it('reserves the opening section mark before a continuous section on the same page', () => {
+		const doc = model([
+			paragraph('opening', '', { spacingAfterTwips: twips(0) }),
+			paragraph('body', 'Body', { spacingBeforeTwips: twips(0) }),
+		]);
+		doc.sections = [section('opening', 'nextPage'), section('body', 'continuous')];
+		const { pages } = layoutDocumentModel(doc, measurer);
+		expect(pages).toHaveLength(1);
+		const blocks = at(pages, 0).columns.flatMap((column) => column.blocks);
+		const mark = at(blocks, 0);
+		const body = at(blocks, 1);
+		expect(mark.blockId).toBe('opening');
+		expect(body.blockId).toBe('body');
+		expect(body.yPx).toBeCloseTo(mark.yPx + mark.heightPx);
 	});
 
 	it('allows a continuous section to follow a terminal column break beside a float on the same page', () => {

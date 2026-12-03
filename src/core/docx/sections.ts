@@ -190,6 +190,7 @@ function parseOneSection(section: XmlElement, endsAtBlockId: string): RawSection
 	const pageNumberingFormat = enumValue(isStNumberFormat, getW(pgNum, 'fmt'), 'w:pgNumType/@w:fmt');
 	const formatRevision = sectionFormatRevision(section);
 	const documentLineGrid = parseLineGrid(section);
+	const documentGrid = documentGridOf(first(section, 'docGrid'));
 	return {
 		endsAtBlockId,
 		type: typeValue ?? 'nextPage',
@@ -221,6 +222,7 @@ function parseOneSection(section: XmlElement, endsAtBlockId: string): RawSection
 			: {}),
 		...lineNumbering(first(section, 'lnNumType')),
 		...pageBordersOf(first(section, 'pgBorders')),
+		...(documentGrid && { documentGrid }),
 		...(formatRevision ? { formatRevision } : {}),
 		headerRefs: parseHeaderFooterRefs(section, 'headerReference'),
 		footerRefs: parseHeaderFooterRefs(section, 'footerReference'),
@@ -247,4 +249,16 @@ export function parseRawSections(body: XmlElement, blocks: Block[]): RawSection[
 		if (lastBlockId) sections.push(parseOneSection(finalSectPr, lastBlockId));
 	}
 	return sections;
+}
+
+function documentGridOf(element: XmlElement | undefined): SectionProperties['documentGrid'] {
+	if (!element) return undefined;
+	const type = enumValue(isStDocGrid, getW(element, 'type'), 'w:docGrid/@w:type');
+	const linePitchTwips = twipInt(getW(element, 'linePitch'));
+	const charSpace = parseInteger(getW(element, 'charSpace'));
+	return {
+		...(type !== undefined && { type }),
+		...(linePitchTwips !== undefined && { linePitchTwips }),
+		...(charSpace !== undefined && { charSpace }),
+	};
 }

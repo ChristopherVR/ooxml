@@ -193,6 +193,12 @@ describe('hanging punctuation (w:overflowPunct)', () => {
 		]);
 	});
 
+	it('hangs a terminal comma attached to a Latin word in an East Asian run', () => {
+		const latin = ja('hello tail, next');
+		expect(lines([latin], justify)).toEqual(['hello tail,', 'next']);
+		expect(lines([latin], { ...justify, overflowPunct: false })).toEqual(['hello', 'tail, next']);
+	});
+
 	it('hangs only marks of the hanging set, and only under kinsoku', () => {
 		expect(lines([ja(`${ten}！一`)], justify)).toEqual([nine, '一！一']);
 		expect(lines([ja(`${ten}。一`)], { ...justify, kinsoku: false })).toEqual([ten, '。一']);

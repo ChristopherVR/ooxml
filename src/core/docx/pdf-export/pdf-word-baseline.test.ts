@@ -1,59 +1,157 @@
 import { describe, expect, it } from 'vitest';
 import {
-	advanceWordPdfColumnPx,
 	wordBaselinePx,
-	wordPdfAlignedColumnRows,
+	wordFrameTextOriginPx,
+	wordPdfFontSizePx,
 	wordPdfLineXPx,
 	wordPdfPageBaselinePx,
-	wordPdfPositionalTextXPx,
+	wordPdfPageColumnPx,
+	wordPdfTextRunColumnPx,
+	wordTextRunStartColumn,
 } from './pdf-word-baseline';
-import { wordPdfTextOriginPx } from './pdf-units';
+import type { LayoutLine } from '../layout/result';
 
-it('rounds a centered positional tab and its aligned text span separately', () => {
+it.each([
+	[80, 612, 80.064],
+	[80, 841.92, 80.04],
+	[42, 300, 42.024],
+	[160, 480, 160.01],
+])('writes Word’s %d pt device font on a %d pt tall PDF page', (size, pageHeight, expected) => {
+	expect(wordPdfFontSizePx(size / 0.75, pageHeight / 0.75) * 0.75).toBeCloseTo(expected, 6);
+});
+
+it.each([
+	[1758, 732],
+	[3258, 1357],
+	[1530, 638],
+	[3630, 1513],
+])('places a %d twip text origin on the Word device column', (twips, column) => {
+	const x = twips / 15;
+	const line: LayoutLine = { yPx: 0, heightPx: 14, fragments: [], sourceStart: 0, sourceEnd: 0 };
+	expect(wordTextRunStartColumn(line, x, 0)).toBe(column);
+	expect(wordPdfLineXPx(line, {}, x, 816)).toBeCloseTo(wordPdfTextRunColumnPx(column, 816), 8);
+});
+
+it('measures a text run after a tab from its paragraph column', () => {
+	// In tdf133605, Word places Heading level 2 at 107.42 pt after the numbering tab.
+	const tabEndPx = 709 / 15;
+	const line: LayoutLine = {
+		yPx: 0,
+		heightPx: 16,
+		sourceStart: 0,
+		sourceEnd: 20,
+		fragments: [
+			{ text: '1.', xPx: 0, widthPx: 11.35, runIndex: 0 },
+			{ text: '', xPx: 11.35, widthPx: tabEndPx - 11.35, runIndex: 0, tab: true },
+			{ text: 'Heading level 2', xPx: tabEndPx, widthPx: 94, runIndex: 1 },
+		],
+	};
+	const column = wordTextRunStartColumn(line, 96, tabEndPx);
+	expect(wordPdfTextRunColumnPx(column, 816) * 0.75).toBeCloseTo(107.42, 2);
+});
+
+it.each([
+	[1417, -426, 49.44],
+	[1417, 709, 106.22],
+	[1418, -428, 49.56],
+	[1418, 707, 106.34],
+	[1440, 709, 107.42],
+])('places a %d twip left origin and %d twip indent on Word’s columns', (margin, indent, xPt) => {
+	const xPx = indent / 15;
+	const fragment = { text: 'Case: explicit first line', xPx, widthPx: 100, runIndex: 0 };
+	const line = { fragments: [fragment], textIndentPx: xPx };
+	const justified = { ...line, justifyAlign: true };
+	for (const paragraphLine of [line, justified])
+		expect(
+			wordPdfLineXPx(paragraphLine, fragment, margin / 15 + xPx, 595.32 / 0.75) * 0.75,
+		).toBeCloseTo(xPt, 6);
+});
+
+it('uses Word’s first device column for right-aligned bidirectional text', () => {
+	// Native Word places the same Calibri text at 503.86 pt for explicit right alignment
+	// and 503.98 pt for the RTL paragraph in the grouped text box of tdf69648.
+	const origin = 256.702737 / 0.75;
+	const right = 576.15 / 0.75 - origin;
+	const width = 72.391602 / 0.75;
+	const fragment = { text: 'Text in right box', xPx: right - width, widthPx: width, runIndex: 0 };
+	const line = { rightAlignEdgePx: right, fragments: [fragment] };
+	const rtl = { ...line, rightToLeft: true } as const;
+	expect(wordPdfLineXPx(line, fragment, origin + fragment.xPx, 816) * 0.75).toBeCloseTo(503.86, 6);
+	expect(wordPdfLineXPx(rtl, fragment, origin + fragment.xPx, 816) * 0.75).toBeCloseTo(503.98, 6);
+	expect(wordTextRunStartColumn(rtl, origin, fragment.xPx)).toBe(4199);
+});
+
+it('rounds a centered positional tab and the following text width separately', () => {
 	const followingPx = 90.4296875;
-	const start = (11906 - 1417 - 1558) / 30 - followingPx / 2;
-	const line = {
+	const textStartPx = (11906 - 1417 - 1558) / 30 - followingPx / 2;
+	const line: LayoutLine = {
+		yPx: 0,
+		heightPx: 16,
+		sourceStart: 0,
+		sourceEnd: 15,
 		fragments: [
 			{
 				text: '',
 				xPx: followingPx,
-				widthPx: start - followingPx,
+				widthPx: textStartPx - followingPx,
 				runIndex: 1,
-				tab: true as const,
-				positionalTab: { alignment: 'center' as const, followingPx },
+				tab: true,
+				positionalTab: { alignment: 'center', followingPx },
 			},
 		],
 	};
-	// The middle header label in tdf164905 starts at 260.33 pt in Word.
-	expect(wordPdfPositionalTextXPx(line, 1417 / 15, start, 595.32 / 0.75)).toBeCloseTo(
-		260.33 / 0.75,
+	const column = wordTextRunStartColumn(line, 1417 / 15, textStartPx);
+	// The second header placeholder in tdf164905 starts at 260.33 pt in Word.
+	expect(wordPdfTextRunColumnPx(column, 595.32 / 0.75) * 0.75).toBeCloseTo(260.33, 6);
+});
+
+it('centers a PDF text line using the device columns its full span occupies', () => {
+	// The first and last words in the centered DejaVu Sans heading in tdf136613.
+	const origin = 44.96;
+	const first = {
+		text: 'Rotary',
+		xPx: 106.01822916666669,
+		widthPx: 100.13020833333334,
+		runIndex: 0,
+	};
+	const last = { text: 'Clare', xPx: 330.7057291666667, widthPx: 77.94270833333333, runIndex: 0 };
+	const line = {
+		centerAlignEdgesPx: { left: 0, right: 514.6666666666667 },
+		fragments: [first, last],
+	};
+	const pageWidth = 841.92 / 0.75;
+	expect(wordPdfLineXPx(line, first, origin + first.xPx, pageWidth) * 0.75).toBeCloseTo(113.18, 6);
+});
+
+it('rounds the centered tail of a wrapped paragraph to the nearest span', () => {
+	// The final word in a centered, multi-line table cell in tdf75573_lostTable.
+	const origin = 50.64 / 0.75;
+	const widthPx = 27.5 / 0.75;
+	const right = 53.2 / 0.75;
+	const fragment = { text: 'break', xPx: (right - widthPx) / 2, widthPx, runIndex: 0 };
+	const line = {
+		centerAlignEdgesPx: { left: 0, right, wrappedTail: true as const },
+		fragments: [fragment],
+	};
+	expect(wordPdfLineXPx(line, fragment, origin + fragment.xPx, 595.32 / 0.75) * 0.75).toBeCloseTo(
+		63.504,
 		6,
 	);
 });
 
-it('writes the next formatting session origin at its absolute printer column', () => {
-	// Word's centered Times New Roman heading begins in column 1332 and changes session after 1949 columns.
-	const points = 0.75;
-	const width = 595.32 / points;
-	const start = wordPdfLineXPx({}, {}, (1332 * 96) / 600, width);
-	expect(start * points).toBeCloseTo(159.86, 5);
-	expect(wordPdfTextOriginPx(advanceWordPdfColumnPx(start, 1949, width)) * points).toBeCloseTo(
-		393.79,
-		5,
-	);
+it.each([
+	[4562, 228.05],
+	[4567, 228.41],
+	[4569, 228.41],
+	[4570, 228.53],
+])('places a frame at the native Word text column for a %d twip page offset', (twips, xPt) => {
+	const frameX = wordFrameTextOriginPx(twips / 15);
+	expect(wordPdfLineXPx({}, {}, frameX, 816) * 0.75).toBeCloseTo(xPt, 2);
 });
 
-it('centers and right-aligns from the rounded cell width in Word PDFs', () => {
-	// Word 16, Times New Roman 11 pt bold, a 1999-twip cell with 70-twip padding on both sides.
-	const originXPx = (1417 + 56) / 15;
-	const bounds = {
-		leftPx: 0,
-		rightPx: (1999 - 140) / 15,
-		textWidthPx: (489 * 96) / 600,
-		roundCellWidth: true as const,
-	};
-	expect(wordPdfAlignedColumnRows({ ...bounds, kind: 'center' }, originXPx)).toBe(757);
-	expect(wordPdfAlignedColumnRows({ ...bounds, kind: 'right' }, originXPx)).toBe(900);
+it('places a vertical table rule on the column used by the native PDF', () => {
+	// tdf78727: left edge of the 0.48 pt right-hand border of the floating table.
+	expect(wordPdfPageColumnPx(89.81 / 0.75, 595.32 / 0.75) * 0.75).toBeCloseTo(89.784, 6);
 });
 
 describe("Word's baselines (wordBaselinePx)", () => {
@@ -75,6 +173,16 @@ describe("Word's baselines (wordBaselinePx)", () => {
 		expect([0, 1, 2, 3].map((line) => baseline(top + line * 122.0703, 122.0703, 95.2148))).toEqual([
 			685, 807, 930, 1052,
 		]);
+	});
+
+	it('converts a half-row top margin to the physical printer row before adding ascent', () => {
+		// The native Times New Roman 14 pt probes vary the top margin by one twip.
+		const height = 134.1552734375;
+		const ascent = 108.91927083333334;
+		expect([1133, 1134, 1135].map((twips) => baseline(twips / 2.4, height, ascent))).toEqual([
+			581, 581, 582,
+		]);
+		expect(baseline(1134 / 2.4 + height, height, ascent)).toBe(716);
 	});
 
 	it('stands a line whose height has a larger fraction on its bottom row', () => {
@@ -236,6 +344,28 @@ describe("Word's PDF positions for device rows and columns (#382)", () => {
 			for (const [column, x] of xs) expect(Math.abs(pdfX(column, w / 20) - x)).toBeLessThan(0.0051);
 		},
 	);
+
+	it('uses the printer position for a text margin halfway between device columns', () => {
+		const marginPx = (1134 / 20) * (4 / 3);
+		const widthPx = (11906 / 20) * (4 / 3);
+		expect(wordPdfLineXPx({}, {}, marginPx, widthPx) * 0.75).toBeCloseTo(56.64, 6);
+	});
+
+	it('subtracts the rounded right-aligned span from the printer edge', () => {
+		// The native Word PDF for tdf134264 places four Garamond digits at 501.94 pt.
+		// Each digit is 0.46875 em at 12 pt, giving a span of exactly 187.5 device columns.
+		const widthPx = 11906 / 20 / 0.75;
+		const contentPx = (11906 - 2 * 1418) / 20 / 0.75;
+		const fragmentXPx = contentPx - (4 * 0.46875 * 12) / 0.75;
+		const leftPx = 1418 / 20 / 0.75;
+		const x = wordPdfLineXPx(
+			{ rightAlignEdgePx: contentPx },
+			{ xPx: fragmentXPx },
+			leftPx + fragmentXPx,
+			widthPx,
+		);
+		expect(x * 0.75).toBeCloseTo(501.94, 6);
+	});
 
 	it('steps where Word does, not every (rows - 1) / 4.8 rows of the box', () => {
 		const near = (value: number, word: number) =>

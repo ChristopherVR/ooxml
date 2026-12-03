@@ -57,7 +57,10 @@ export function nestedFrameProfile(
 		),
 	);
 	if (sides.every((side) => !side)) return { leftPx: 0, rightPx: 0, bottomPx: 0 };
-	// A table may have no vertical edges. Body rows can have gaps along a horizontal stroke.
+	// Shared inside edges can be absent. A table with only vertical rules has no horizontal frame.
+	const hasHorizontal = table.rows.some((row) =>
+		row.cells.some((cell) => cell.borders?.top || cell.borders?.bottom),
+	);
 	const solid = (side: LayoutBorder | undefined) => side?.style === 'solid' && side.widthPx > 0;
 	if (
 		!table.rows.every((row) =>
@@ -70,9 +73,17 @@ export function nestedFrameProfile(
 	)
 		return undefined;
 	if (
-		!merges &&
-		!table.rows.every((row) =>
-			row.cells.every((cell) => solid(cell.borders?.top) && solid(cell.borders?.bottom)),
+		!table.rows.every((row, rowIndex) =>
+			row.cells.every((cell, column) =>
+				(['top', 'bottom'] as const).every(
+					(side) =>
+						mergedAway(table, rowIndex, column, side, merges) ||
+						solid(cell.borders?.[side]) ||
+						(!cell.borders?.[side] &&
+							(!hasHorizontal ||
+								(side === 'top' ? rowIndex > 0 : rowIndex + 1 < table.rows.length))),
+				),
+			),
 		)
 	)
 		return undefined;
@@ -93,8 +104,10 @@ export function nestedFrameProfile(
 					!same(row.cells.at(-1)?.borders?.right, right)))
 		)
 			return undefined;
-		const horizontal = row.cells[0]?.borders;
+		const reference = (side: 'top' | 'bottom') => row.cells.find((_, i) => !mergedAway(table, index, i, side, merges))?.borders?.[side];
 		for (const [column, cell] of row.cells.entries()) {
+			const topAway = mergedAway(table, index, column, 'top', merges);
+			const bottomAway = mergedAway(table, index, column, 'bottom', merges);
 			const sourceWidth =
 				cell.widthPx ?? (tableWidthPx === undefined ? undefined : tableWidthPx / row.cells.length);
 			const paintWidth =
@@ -106,9 +119,8 @@ export function nestedFrameProfile(
 			if (paintWidth !== undefined && paintWidth <= 0) return undefined;
 
 			if (
-				!merges &&
-				(!equal(cell.borders?.top, horizontal?.top) ||
-					!equal(cell.borders?.bottom, horizontal?.bottom))
+				(!topAway && !same(cell.borders?.top, reference('top'))) ||
+				(!bottomAway && !same(cell.borders?.bottom, reference('bottom')))
 			)
 				return undefined;
 			if (column && !same(row.cells[column - 1]?.borders?.right, cell.borders?.left))
@@ -124,7 +136,7 @@ export function nestedFrameProfile(
 				if (
 					!previous ||
 					(!gridKnown && (previous.xPx !== cell.xPx || previous.widthPx !== cell.widthPx)) ||
-					(!merges && !equal(previous.borders?.bottom, cell.borders?.top))
+					(!merges && !topAway && !same(previous.borders?.bottom, cell.borders?.top))
 				)
 					return undefined;
 			}

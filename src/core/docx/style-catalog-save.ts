@@ -4,6 +4,7 @@ import { orderChildren } from './element-order';
 import { writeLatentStyles } from './latent-styles';
 import type { DocumentModel } from './model';
 import { documentPartPath, readDocumentRelationships } from './package-parts';
+import { resolveParagraphFormatting } from './paragraph-styles';
 import {
 	patchStyleParagraph,
 	patchStyleRun,
@@ -150,7 +151,21 @@ function patchCatalog(root: XmlElement, model: Catalogs, base: Catalogs, kind: S
 			if (p?.next !== oldP?.next) setStyleValue(node, 'next', p?.next);
 			const link = p?.linkedStyle !== oldP?.linkedStyle ? p?.linkedStyle : nextRun?.linkedStyle;
 			if (link !== (oldP?.linkedStyle ?? oldRun?.linkedStyle)) setStyleValue(node, 'link', link);
-			patchStyleParagraph(node, p?.formatting, oldP?.formatting, p?.numbering, oldP?.numbering);
+			const direction =
+				p && (p.formatting.align === 'left' || p.formatting.align === 'right')
+					? resolveParagraphFormatting(
+							{ type: 'paragraph', id, style: id, runs: [] },
+							model.paragraphStyles,
+						).direction
+					: undefined;
+			patchStyleParagraph(
+				node,
+				p?.formatting,
+				oldP?.formatting,
+				p?.numbering,
+				oldP?.numbering,
+				direction,
+			);
 			patchStyleRun(
 				node,
 				nextRun?.formatting,

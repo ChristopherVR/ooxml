@@ -66,7 +66,7 @@ describe('paragraph style catalog', () => {
 			resolveParagraphFormatting({ ...paragraph, spacingAfterTwips: twips(480) }, catalog, table),
 		).toMatchObject({ spacingAfterTwips: 480, lineSpacingTwips: 240 });
 	});
-	it.each(['start', 'end'] as const)(
+	it.each(['start', 'end', 'left', 'right'] as const)(
 		'resolves inherited %s against final direction after direct or derived bidi overrides',
 		async (justification) => {
 			const styles = `<w:styles xmlns:w="${ns}"><w:style w:type="paragraph" w:styleId="RTL"><w:pPr><w:bidi/><w:jc w:val="${justification}"/></w:pPr></w:style><w:style w:type="paragraph" w:styleId="LTR"><w:pPr><w:bidi w:val="0"/><w:jc w:val="${justification}"/></w:pPr></w:style><w:style w:type="paragraph" w:styleId="DerivedLTR"><w:basedOn w:val="RTL"/><w:pPr><w:bidi w:val="0"/></w:pPr></w:style><w:style w:type="paragraph" w:styleId="DerivedRTL"><w:basedOn w:val="LTR"/><w:pPr><w:bidi/></w:pPr></w:style></w:styles>`;
@@ -83,7 +83,10 @@ describe('paragraph style catalog', () => {
 			const expected = ['ltr', 'ltr', 'rtl', 'rtl', 'ltr', 'rtl'].map((direction) => ({
 				direction,
 				justification,
-				align: (justification === 'start') === (direction === 'ltr') ? 'left' : 'right',
+				align:
+					(justification === 'start' || justification === 'left') === (direction === 'ltr')
+						? 'left'
+						: 'right',
 			}));
 			const resolved = (model: typeof loaded.model) =>
 				model.blocks.map((block) =>

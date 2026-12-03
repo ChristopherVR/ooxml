@@ -5,6 +5,7 @@ import { parseTable } from './block-parser';
 import { parseXml } from './xml';
 import { parseTableStyleCatalog } from './table-styles';
 import { resolveTableStyleFormatting } from './resolve-table';
+import { resolveCellVisuals } from './table-visuals';
 import type { Table } from './model';
 
 const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -66,6 +67,42 @@ it('applies Word’s heading and horizontal banding when tblLook is absent', () 
 	expect(resolveTableStyleFormatting('Audit', catalog, undefined, 1, 3, 0, 2)).toEqual({
 		shadingFill: '#0000FF',
 	});
+});
+
+it('uses named edge regions to place the first vertical band when the table leaves those flags unspecified', () => {
+	const styles = parseTableStyleCatalog(
+		`<w:styles xmlns:w="${ns}"><w:style w:type="table" w:styleId="Audit">
+		<w:tblStylePr w:type="firstCol"><w:tcPr><w:shd w:fill="FF0000"/></w:tcPr></w:tblStylePr>
+		<w:tblStylePr w:type="band1Vert"><w:tcPr><w:shd w:fill="0000FF"/></w:tcPr></w:tblStylePr>
+		</w:style></w:styles>`,
+	);
+	const makeTable = (columnSetting: string) =>
+		parseTable(
+			parseXml(
+				`<w:tbl xmlns:w="${ns}"><w:tblPr><w:tblStyle w:val="Audit"/><w:tblLook w:val="0000" w:noHBand="1" ${columnSetting}/></w:tblPr>
+		<w:tr><w:tc><w:tcPr><w:cnfStyle w:val="000000000000" w:firstColumn="1"/></w:tcPr><w:p/></w:tc><w:tc><w:p/></w:tc><w:tc><w:p/></w:tc></w:tr></w:tbl>`,
+			).documentElement,
+			'tbl',
+		);
+	const shading = (table: Table) =>
+		table.rows[0]?.map(
+			(cell, column) =>
+				resolveCellVisuals(
+					table,
+					cell,
+					{
+						row: 0,
+						lastRow: 0,
+						column,
+						lastColumn: column,
+						rowCount: 1,
+						columnCount: 3,
+					},
+					styles,
+				).shadingFill,
+		);
+	expect(shading(makeTable(''))).toEqual(['#FF0000', '#0000FF', undefined]);
+	expect(shading(makeTable('w:firstColumn="0"'))).toEqual(['#0000FF', undefined, '#0000FF']);
 });
 
 it.each(['bad', 'xyz0', '0x20', '00200', '-020'])(

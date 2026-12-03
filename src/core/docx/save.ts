@@ -276,6 +276,7 @@ export async function saveDocx(
 			override === undefined ? undefined : String(override),
 		);
 	for (const name of [
+		'enableOpenTypeFeatures',
 		'useWord2013TrackBottomHyphenation',
 		'allowHyphenationAtTrackBottom',
 	] as const) {

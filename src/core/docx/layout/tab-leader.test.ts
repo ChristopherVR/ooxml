@@ -28,6 +28,13 @@ describe('tabLeaderRun (#449)', () => {
 		expect(run.xPx - 40.3).toBeLessThan(run.advancePx + 1e-6);
 	});
 
+	it('starts on the shared grid after text placed by an earlier plain tab', () => {
+		const previousStop = 236.25 / UNITS;
+		const textEnd = 253.55 / UNITS;
+		const run = tabLeaderRun(measurer, 'dot', 300, font, 0, textEnd, previousStop)!;
+		expect(run.xPx * UNITS).toBeCloseTo(253, 6);
+	});
+
 	it('has no characters for a rule leader', () => {
 		expect(tabLeaderRun(measurer, 'underscore', 300, font, 0, 0)).toBeUndefined();
 		expect(leaderCharacter('heavy')).toBeUndefined();

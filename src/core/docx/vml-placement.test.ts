@@ -27,7 +27,7 @@ it('reads a floated VML picture with alignment, real dimensions and washout', ()
 			'mso-position-horizontal:right; mso-position-horizontal-relative:left-margin;' +
 			'mso-position-vertical:bottom; mso-position-vertical-relative:top-margin; z-index:-5',
 		'<w10:wrap type="square" side="both"/>',
-		'gain="19661f" blacklevel="22938f"',
+		'gain="19661f" blacklevel="22938f" cropleft="16384f"',
 	);
 	expect(image).toMatchObject({
 		anchored: true,
@@ -40,7 +40,7 @@ it('reads a floated VML picture with alignment, real dimensions and washout', ()
 			wrapText: 'bothSides',
 			behindText: true,
 		},
-		pictureFill: { kind: 'picture', effects: [{ kind: 'luminance' }] },
+		pictureFill: { kind: 'picture', crop: { cropLeft: 0.25 }, effects: [{ kind: 'luminance' }] },
 	});
 	expect(image.widthPx).toBeCloseTo(96);
 	expect(image.heightPx).toBeCloseTo(96);
@@ -76,9 +76,40 @@ it('keeps relative positioning inline and unresolved pictures as placeholders', 
 	expect(picture('position:absolute', '', '', 'missing')).toMatchObject({
 		unsupported: 'Legacy VML drawing',
 	});
+	expect(picture('position:absolute;width:38481;height:11461', '', '', 'missing')).toMatchObject({
+		widthPx: 0,
+		heightPx: 0,
+		unsupported: 'Legacy VML drawing',
+	});
+});
+
+it('reads fixed-point and decimal crop edges from an inline VML picture', () => {
+	const image = picture('width:122.1pt;height:40pt', '', 'croptop=".125" cropbottom="36468f"');
+	expect(image.widthPx * 0.75).toBeCloseTo(122.1, 8);
+	expect(image.heightPx * 0.75).toBeCloseTo(40, 8);
+	expect(image.pictureFill).toEqual({
+		kind: 'picture',
+		crop: { cropTop: 0.125, cropBottom: 36468 / 65536 },
+	});
 });
 
 const WORD10_NS = 'urn:schemas-microsoft-com:office:word';
+
+it('scales the authored VML wrap contour in the 21,600-unit square', () => {
+	const { documentElement: shape } = parseXml(
+		`<v:oval xmlns:v="${VML_NS}" xmlns:w10="${WORD10_NS}" style="position:absolute;width:80pt;height:40pt;mso-wrap-distance-right:3pt" wrapcoords="10800,-100 21600 10800 0 21600"><w10:wrap type="tight"/></v:oval>`,
+	);
+	if (!shape) throw new Error('Expected a VML oval');
+	expect(vmlFloat(shape)?.placement.wrapPolygon).toEqual({
+		vertices: [
+			{ x: 0.5, y: -100 / 21600 },
+			{ x: 1, y: 0.5 },
+			{ x: 0, y: 1 },
+		],
+		leftPx: 12,
+		rightPx: 4,
+	});
+});
 
 it('patches only edited VML style declarations and adds missing wrapping', () => {
 	const doc = parseXml(

@@ -1,8 +1,9 @@
-import type { LayoutTableRow } from './input';
+import type { LayoutTable, LayoutTableRow } from './input';
 import type { NestedFrameProfile } from './nested-frame-profile';
-import type { LayoutPageBox, LayoutParagraphBox } from './result';
+import type { LayoutParagraphBox, LayoutTableBox } from './result';
 import type { TextMeasurer } from './measure';
 import { layoutRow, type RowLayout } from './table-layout';
+import type { DrawingSizePage } from './float-relative-size';
 /** Native row heights include the top edge; the physical fragment also reserves its last bottom. */
 export function layoutBorderedRow(
 	row: LayoutTableRow,
@@ -12,7 +13,7 @@ export function layoutBorderedRow(
 	profile: NestedFrameProfile | undefined,
 	remaining?: LayoutParagraphBox[][],
 	physicalFragments?: boolean,
-	page?: LayoutPageBox,
+	drawingSizePage?: DrawingSizePage,
 ): RowLayout {
 	const reserved =
 		profile !== undefined &&
@@ -30,7 +31,7 @@ export function layoutBorderedRow(
 		reserved,
 		profile?.leftPx,
 		physicalFragments,
-		page,
+		drawingSizePage,
 	);
 	if (!reserved) return layout;
 	const bottom = Math.max(0, ...layout.geometry.map((cell) => cell.borders?.bottom?.widthPx ?? 0));
@@ -39,10 +40,11 @@ export function layoutBorderedRow(
 		heightPx: layout.heightPx + bottom,
 		...(layout.minimumHeightPx ? { minimumHeightPx: layout.minimumHeightPx + bottom } : {}),
 		borderBottomPx: bottom,
-		cellPadding: (layout.cellPadding ?? []).map((padding, index) => ({
-			top: padding.top,
-			bottom: padding.bottom + (row.cells[index]?.borders?.bottom?.widthPx ?? 0),
-		})),
+		cellPadding:
+			layout.cellPadding?.map((padding, index) => ({
+				...padding,
+				bottom: padding.bottom + (row.cells[index]?.borders?.bottom?.widthPx ?? 0),
+			})) ?? [],
 	};
 }
 
@@ -66,4 +68,72 @@ export class TableFragmentBorders {
 		this.included = true;
 		return this.bottom;
 	}
+}
+
+/** A continued float shows its outside rule even where the logical row had no inside rule. */
+export function restoreFloatingEdges(
+	fragment: LayoutTableBox,
+	table: LayoutTable,
+	continuesFromPreviousPage: boolean,
+	continuesOnNextPage: boolean,
+): LayoutTableBox {
+	const first = fragment.rows[0]?.geometry;
+	const last = fragment.rows.at(-1)?.geometry;
+	const sourceTop = table.rows[0]?.cells;
+	const sourceBottom = table.rows.at(-1)?.cells;
+	const top =
+		continuesFromPreviousPage &&
+		first?.length === sourceTop?.length &&
+		first?.every((cell) => cell.borderInsetsReserved && !cell.borders?.top)
+			? sourceTop?.map((cell) => cell.borders?.top)
+			: undefined;
+	const bottom =
+		continuesOnNextPage &&
+		last?.length === sourceBottom?.length &&
+		last?.every((cell) => cell.borderInsetsReserved && !cell.borders?.bottom)
+			? sourceBottom?.map((cell) => cell.borders?.bottom)
+			: undefined;
+	const topPx = Math.max(0, ...(top ?? []).map((edge) => edge?.widthPx ?? 0));
+	const bottomPx = Math.max(0, ...(bottom ?? []).map((edge) => edge?.widthPx ?? 0));
+	if (!(topPx || bottomPx)) return fragment;
+	return {
+		...fragment,
+		heightPx: fragment.heightPx + topPx + bottomPx,
+		rows: fragment.rows.map((row, index) => {
+			const firstRow = index === 0;
+			const lastRow = index === fragment.rows.length - 1;
+			const inset = firstRow ? topPx : 0;
+			const addedHeight = inset + (lastRow ? bottomPx : 0);
+			return {
+				...row,
+				yPx: row.yPx + (firstRow ? 0 : topPx),
+				heightPx: row.heightPx + addedHeight,
+				...(inset && {
+					cells: row.cells.map((cell) =>
+						cell.map((paragraph) => ({ ...paragraph, yPx: paragraph.yPx + inset })),
+					),
+					...(row.cellTables && {
+						cellTables: row.cellTables.map((cell) =>
+							cell.map((nested) => ({ ...nested, yPx: nested.yPx + inset })),
+						),
+					}),
+				}),
+				...(addedHeight &&
+					row.geometry && {
+						geometry: row.geometry.map((cell, column) => ({
+							...cell,
+							contentHeightPx: cell.contentHeightPx + addedHeight,
+							...(cell.alignmentHeightPx === undefined
+								? {}
+								: { alignmentHeightPx: cell.alignmentHeightPx + addedHeight }),
+							borders: {
+								...cell.borders,
+								...(firstRow && top?.[column] ? { top: top[column] } : {}),
+								...(lastRow && bottom?.[column] ? { bottom: bottom[column] } : {}),
+							},
+						})),
+					}),
+			};
+		}),
+	};
 }

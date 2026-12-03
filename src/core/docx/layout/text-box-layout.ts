@@ -5,6 +5,7 @@ import type { LayoutBlock, LayoutColumns, LayoutRun } from './input';
 import { inFlow, type LayoutBlockBox } from './result';
 import { evaluatePresetShape, lookupPresetShape } from '../../geometry/preset-shape-evaluator';
 import { shapeAppearance } from '../shape-svg';
+import type { ThemeCatalog } from '../theme-model';
 import type { TextMeasurer } from './measure';
 
 // Text boxes laid out by the page engine: a box's paragraphs are measured and broken into lines by
@@ -43,7 +44,7 @@ export interface TextBoxLayouts {
 }
 
 /** Adapts a text box's blocks to engine input with the document's styles. */
-export type AdaptTextBoxBlocks = (blocks: Block[]) => LayoutBlock[];
+export type AdaptTextBoxBlocks = (content: TextBoxContent) => LayoutBlock[];
 
 /** `wps:bodyPr` insets default to 0.1 inch left and right, 0.05 inch top and bottom. */
 const DEFAULT_INSETS_EMU = { left: 91440, top: 45720, right: 91440, bottom: 45720 };
@@ -64,19 +65,17 @@ function rotationOf(vertical: string | undefined): TextBoxLayout['rotation'] {
  * the `wps:bodyPr` insets and half the outline's width, which Word 16 keeps text clear of (measured:
  * a 6 pt outline wraps a line that fits inside a box without one).
  */
-function paddingOf(box: Sized, content: TextBoxContent) {
+function paddingOf(box: Sized, content: TextBoxContent, theme: ThemeCatalog | undefined) {
 	const px = (emu: number | undefined, fallback: number) => (emu ?? fallback) / EMU_PER_PIXEL;
 	const spec = box.shape;
 	const area =
 		spec && !spec.customGeometryXml && lookupPresetShape(spec.preset)
 			? evaluatePresetShape(spec.preset, box.widthPx, box.heightPx, spec.adjustments)?.textRect
 			: undefined;
-	const look = spec && shapeAppearance(spec);
-	const half = spec?.line
-		? Math.max(0, spec.line.widthEmu ?? 0) / (2 * EMU_PER_PIXEL)
-		: look && look.stroke !== 'none'
-			? look.strokeWidthPx / 2
-			: 0;
+	const look = spec && shapeAppearance(spec, theme);
+	const half = spec?.line?.widthEmu !== undefined
+		? Math.max(0, spec.line.widthEmu) / (2 * EMU_PER_PIXEL)
+		: look && look.stroke !== 'none' ? look.strokeWidthPx / 2 : 0;
 	return {
 		left: (area?.l ?? 0) + px(content.insetLeftEmu, DEFAULT_INSETS_EMU.left) + half,
 		top: (area?.t ?? 0) + px(content.insetTopEmu, DEFAULT_INSETS_EMU.top) + half,
@@ -161,12 +160,13 @@ export function layoutTextBoxChain(
 	boxes: Sized[],
 	blocks: LayoutBlock[],
 	measurer: TextMeasurer,
+	theme?: ThemeCatalog,
 ): TextBoxLayout[] {
 	const flowing = blocks.map(breaksAsLines);
 	const single = boxes.length === 1;
 	const geometry = boxes.map((box, index) => {
 		const content = box.textBoxContent ?? { blocks: [] };
-		const inset = paddingOf(box, content);
+		const inset = paddingOf(box, content, theme);
 		const rotation = rotationOf(content.vertical);
 		const frameWidth = Math.max(1, box.widthPx - inset.left - inset.right);
 		const frameHeight = Math.max(1, box.heightPx - inset.top - inset.bottom);
@@ -210,17 +210,28 @@ export function layoutTextBoxChain(
 						? free
 						: 0;
 		const { inset, rotation, lengthPx } = item;
+		// Only autofit and `wrap="none"` resize the shape; otherwise it keeps its extent.
+		const resized = depthPx !== item.depthPx || item.content.wrap === 'none';
+		const widthPx = resized
+			? (rotation ? depthPx : lengthPx) + inset.left + inset.right
+			: item.box.widthPx;
+		const heightPx = resized
+			? (rotation ? lengthPx : depthPx) + inset.top + inset.bottom
+			: item.box.heightPx;
+		// Preset text rectangles such as the ellipse use the displayed shape's proportions.
+		const textInset =
+			resized && item.box.shape
+				? paddingOf({ ...item.box, widthPx, heightPx }, item.content, theme)
+				: inset;
 		const frame = {
-			xPx: inset.left,
-			yPx: inset.top,
+			xPx: textInset.left,
+			yPx: textInset.top,
 			widthPx: rotation ? depthPx : lengthPx,
 			heightPx: rotation ? lengthPx : depthPx,
 		};
-		// Only autofit and `wrap="none"` resize the shape; otherwise it keeps its extent.
-		const resized = depthPx !== item.depthPx || item.content.wrap === 'none';
 		return {
-			widthPx: resized ? frame.widthPx + inset.left + inset.right : item.box.widthPx,
-			heightPx: resized ? frame.heightPx + inset.top + inset.bottom : item.box.heightPx,
+			widthPx,
+			heightPx,
 			frame,
 			...(rotation ? { rotation } : {}),
 			blocks: shift ? blocksIn.map((block) => ({ ...block, yPx: block.yPx + shift })) : blocksIn,
@@ -249,6 +260,7 @@ export function createTextBoxLayouts(
 	adapt: AdaptTextBoxBlocks,
 	measurer: TextMeasurer,
 	note: (message: string) => void = () => {},
+	theme?: ThemeCatalog,
 ): TextBoxLayouts {
 	const chains = new Map<number, Sized[]>();
 	for (const image of storyTextBoxes(story, [])) {
@@ -260,10 +272,7 @@ export function createTextBoxLayouts(
 	}
 	for (const chain of chains.values())
 		chain.sort((a, b) => (a.textBoxContent?.link?.seq ?? 0) - (b.textBoxContent?.link?.seq ?? 0));
-	const singles = new WeakMap<
-		TextBoxContent,
-		{ widthPx: number; heightPx: number; layout: TextBoxLayout }
-	>();
+	const singles = new WeakMap<TextBoxContent, { box: Sized; layout: TextBoxLayout }>();
 	const linked = new Map<number, TextBoxLayout[]>();
 	const laidOut = (boxes: Sized[]) => {
 		const source = boxes.find((box) => box.textBoxContent?.blocks.length)?.textBoxContent;
@@ -275,7 +284,7 @@ export function createTextBoxLayouts(
 			)
 		)
 			note(VERTICAL_TEXT_NOTE);
-		return layoutTextBoxChain(boxes, source ? adapt(source.blocks) : [], measurer);
+		return layoutTextBoxChain(boxes, source ? adapt(source) : [], measurer, theme);
 	};
 	return {
 		layout(image) {
@@ -288,12 +297,16 @@ export function createTextBoxLayouts(
 				const seq = content.link.seq;
 				return layouts[chain.findIndex((box) => box.textBoxContent?.link?.seq === seq)];
 			}
-			const { widthPx, heightPx } = image;
-			const cached = singles.get(content);
-			if (cached?.widthPx === widthPx && cached.heightPx === heightPx) return cached.layout;
-			const layout = laidOut([image])[0]!;
-			singles.set(content, { widthPx, heightPx, layout });
-			return layout;
+			let cached = singles.get(content);
+			if (
+				cached?.box.widthPx !== image.widthPx ||
+				cached?.box.heightPx !== image.heightPx ||
+				cached?.box.shape !== image.shape
+			) {
+				cached = { box: image, layout: laidOut([image])[0]! };
+				singles.set(content, cached);
+			}
+			return cached.layout;
 		},
 	};
 }

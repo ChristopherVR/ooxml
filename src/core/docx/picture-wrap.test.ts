@@ -9,6 +9,7 @@ import {
 	type Paragraph,
 } from './index';
 import { at } from './test-support/access';
+import { floatExclusion, lineBoxesFor } from './layout/wrap';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const NS = [
@@ -58,6 +59,36 @@ async function rewrap(drawing: string, wrap: (typeof DRAWING_WRAPS)[number]) {
 }
 
 describe('Wrap Text on a picture', () => {
+	it('wraps each line to the edited contour while retaining the authored side distances', async () => {
+		const triangle =
+			'<wp:wrapPolygon edited="1"><wp:start x="0" y="0"/><wp:lineTo x="21600" y="10800"/><wp:lineTo x="0" y="21600"/></wp:wrapPolygon>';
+		const source = anchor(
+			`<wp:wrapThrough wrapText="bothSides">${triangle}</wp:wrapThrough>`,
+		).replace('l="0" t="0" r="0"', 'l="38100" t="0" r="0"');
+		const figure = pictureOf(await load(source));
+		const polygon = figure.placement?.wrapPolygon;
+		expect(polygon?.vertices).toEqual([
+			{ x: 0, y: 0 },
+			{ x: 1, y: 0.5 },
+			{ x: 0, y: 1 },
+		]);
+		const bounds = {
+			xPx: 100,
+			yPx: 0,
+			widthPx: 100,
+			heightPx: 100,
+			wrap: 'through',
+			wrapText: 'bothSides',
+			wrapPolygon: polygon!,
+			wrapSidesPx: { left: 16, right: 12 },
+		};
+		const lines = lineBoxesFor([floatExclusion(bounds)], 0, 0, 500);
+		expect(lines(0, 10).hole).toEqual({ startPx: 88, endPx: 132 });
+		expect(lines(40, 10).hole).toEqual({ startPx: 88, endPx: 212 });
+		const square = lineBoxesFor([floatExclusion({ ...bounds, wrap: 'square' })], 0, 0, 500);
+		expect(square(0, 10).hole).toEqual({ startPx: 84, endPx: 212 });
+	});
+
 	it('maps each choice onto the model and back', () => {
 		const image: InlineImage = {
 			relId: 'r',

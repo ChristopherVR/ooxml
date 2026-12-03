@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { writeZipIncrementalSync } from '../../opc/zip-archive';
 import { openPdf } from '../../pdf/index';
 import { loadDocx, signedTwips, twips } from '../index';
-import { expectParagraph, must } from '../test-support/access';
+import { at, expectParagraph, must } from '../test-support/access';
 import { exportDocxPdf } from './index';
 
 const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -24,7 +24,7 @@ const A_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const WPS_NS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape';
 const WPG_NS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingGroup';
 
-function makeShapeXml(wEmu: number, hEmu: number): string {
+function makeShapeXml(wEmu: number, hEmu: number, caption = ''): string {
 	return `<wps:wsp>
   <wps:cNvPr id="2" name="Box"/>
   <wps:cNvSpPr txBox="1"/>
@@ -64,13 +64,16 @@ function makeShapeXml(wEmu: number, hEmu: number): string {
           <w:t>Yellow</w:t>
         </w:r>
       </w:p>
+      ${caption}
     </w:txbxContent>
   </wps:txbx>
   <wps:bodyPr lIns="91440" tIns="45720" rIns="91440" bIns="45720" anchor="t"/>
 </wps:wsp>`;
 }
 
-function makeDocxBytes(grouped: boolean, ellipse = false): Uint8Array {
+function makeDocxBytes(grouped: boolean, shape: boolean | { box: string; body: string } = false): Uint8Array {
+	const ellipse = shape === true;
+	const fields = typeof shape === 'object' ? shape : undefined;
 	const wEmu = ellipse ? 542925 : 3657600;
 	const hEmu = ellipse ? 504825 : 1828800;
 	const wsp = ellipse
@@ -80,7 +83,7 @@ function makeDocxBytes(grouped: boolean, ellipse = false): Uint8Array {
 <a:solidFill><a:srgbClr val="4F81BD"/></a:solidFill>
 <a:ln w="25400"><a:solidFill><a:srgbClr val="385D8A"/></a:solidFill></a:ln>
 </wps:spPr><wps:bodyPr/></wps:wsp>`
-		: makeShapeXml(wEmu, hEmu);
+		: makeShapeXml(wEmu, hEmu, fields?.box);
 	const graphicData = grouped
 		? `<a:graphicData uri="${WPG_NS}"><wpg:wgp>
   <wpg:cNvGrpSpPr/>
@@ -92,6 +95,7 @@ function makeDocxBytes(grouped: boolean, ellipse = false): Uint8Array {
 	const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="${W_NS}" xmlns:wp="${WP_NS}" xmlns:a="${A_NS}" xmlns:wps="${WPS_NS}" xmlns:wpg="${WPG_NS}">
   <w:body>
+    ${fields?.body ?? ''}
     <w:p>
       <w:r>
         <w:drawing>
@@ -126,6 +130,91 @@ function makeDocxBytes(grouped: boolean, ellipse = false): Uint8Array {
 }
 
 describe('PDF export of a grouped text box (#565)', () => {
+	it('places horizontal group text on the page grid', async () => {
+		const { model } = await loadDocx(makeDocxBytes(true));
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		const text = must(
+			page.spans.find((span) => span.text.includes('Big')),
+			'group text',
+		);
+		expect(text.x).toBeCloseTo(79.224, 4);
+	});
+
+	it('rounds the scaled rectangle operands in page points after applying the group transform', async () => {
+		const { model } = await loadDocx(makeDocxBytes(true));
+		const image = must(at(expectParagraph(at(model.blocks, 0)).runs, 0).image, 'group image');
+		const group = must(image.shape, 'DrawingML group');
+		const child = at(must(group.groupChildren, 'group children'), 0);
+		image.widthPx = 400;
+		image.heightPx = 200;
+		group.groupExtent = { xPx: 0, yPx: 0, widthPx: 100, heightPx: 100 };
+		Object.assign(child, { xPx: 5.0497, yPx: 4.5037, widthPx: 23.4567, heightPx: 27.777 });
+
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		const rect = must(
+			page.rules.find((rule) => rule.kind === 'rect' && rule.filled),
+			'group rectangle',
+		);
+		expect(rect.x0).toBeCloseTo(87.149, 6);
+		expect(rect.x1).toBeCloseTo(157.519, 6);
+		expect(rect.y0).toBeCloseTo(78.754, 6);
+		expect(rect.y1).toBeCloseTo(120.42, 6);
+	});
+
+	it('truncates standalone rectangle extents to whole twips before painting in PDF points', async () => {
+		const { model } = await loadDocx(makeDocxBytes(false));
+		const image = must(at(expectParagraph(at(model.blocks, 0)).runs, 0).image, 'text box');
+		image.widthPx = (100.346457 * 4) / 3;
+		image.heightPx = (95.244094 * 4) / 3;
+
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		const rect = must(
+			page.rules.find((rule) => rule.kind === 'rect' && rule.filled),
+			'standalone rectangle',
+		);
+		// Word's point extents for the same sizes in the tdf98987 native PDF.
+		expect(rect.x1 - rect.x0).toBeCloseTo(100.3, 6);
+		expect(rect.y1 - rect.y0).toBeCloseTo(95.2, 6);
+	});
+
+	it('positions a standalone text box’s line on the page device grid', async () => {
+		const { model } = await loadDocx(makeDocxBytes(false));
+		const image = must(at(expectParagraph(at(model.blocks, 0)).runs, 0).image, 'text box');
+		must(image.textBoxContent, 'text box content').insetLeftEmu = 12700;
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		const first = must(
+			page.spans.find((span) => span.text.includes('Big')),
+			'text box line',
+		);
+		// Word places an inset-adjusted line at 73 pt on the nearest page column.
+		expect(first.x).toBeCloseTo(72.984, 6);
+	});
+
+	it('updates the caption sequence in the box independently of the body', async () => {
+		const caption = (label: string, switches: string) =>
+			`<w:p><w:r><w:t xml:space="preserve">${label} </w:t></w:r><w:fldSimple w:instr="SEQ Figure ${switches}"><w:r><w:t>77</w:t></w:r></w:fldSimple></w:p>`;
+		const { model } = await loadDocx(
+			makeDocxBytes(true, {
+				body: caption('Body', '\\r 8'),
+				box:
+					caption('Figure', '\\* ARABIC') +
+					caption('Repeated', '\\c') +
+					caption('Next', '\\* Roman'),
+			}),
+		);
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		const text = page.spans.map((span) => span.text).join('');
+		expect(text).toContain('Body 8');
+		expect(text).toContain('Figure 1');
+		expect(text).toContain('Repeated 1');
+		expect(text).toContain('Next II');
+	});
+
 	it('preserves run formatting and top anchor just like a standalone text box', async () => {
 		const groupedModel = (await loadDocx(makeDocxBytes(true))).model;
 		const standaloneModel = (await loadDocx(makeDocxBytes(false))).model;

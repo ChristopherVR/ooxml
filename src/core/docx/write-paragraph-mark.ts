@@ -2,7 +2,7 @@
 // The paragraph-mark half of the paragraph writer: `w:pPr` from the model. Kept apart from the
 // inline writer (`write-paragraph.ts`) so a properties-only caller, such as the formatting
 // revision snapshot of the Word editor, does not reach the run, drawing and body writers.
-import type { Paragraph } from './model';
+import type { Paragraph, ParagraphStyleCatalog } from './model';
 import {
 	children,
 	first,
@@ -17,6 +17,7 @@ import { orderParagraphProperties, writeTabStops } from './tab-stops';
 import { writeNumberingProperties } from './numbering-write';
 import { writeParagraphFormatRevision, writeParagraphMarkRevision } from './write-revisions';
 import { paragraphJustification } from './paragraph-alignment';
+import { resolveParagraphFormatting } from './paragraph-styles';
 import { parseDirectParagraphProperties } from './paragraph-properties';
 import { parsePropertiesSnapshot } from './revision-properties';
 
@@ -37,6 +38,7 @@ export function writeParagraphMark(
 	paragraph: Paragraph,
 	node: XmlElement,
 	base: Paragraph | undefined,
+	styles?: ParagraphStyleCatalog,
 ): { pPr: XmlElement; propertyBase: Paragraph | undefined } {
 	let pPr = first(node, 'pPr');
 	let propertyBase = base;
@@ -68,7 +70,11 @@ export function writeParagraphMark(
 		paragraph.direction !== propertyBase.direction
 	) {
 		removeChildren(pPr, 'jc');
-		const jc = paragraphJustification(paragraph);
+		const directional = paragraph.align === 'left' || paragraph.align === 'right';
+		const direction =
+			paragraph.direction ??
+			(directional && styles ? resolveParagraphFormatting(paragraph, styles).direction : undefined);
+		const jc = paragraphJustification(paragraph, direction);
 		if (jc) {
 			const align = makeW(doc, 'jc');
 			setAttribute(align, 'val', jc);
@@ -96,6 +102,10 @@ export function writeParagraphMark(
  * The `w:pPr` a new paragraph is written with, as written into a fresh `w:p` (empty when the
  * paragraph has no properties): what the paragraph writer produces for its mark.
  */
-export function newParagraphProperties(doc: XmlDocument, paragraph: Paragraph): XmlElement {
-	return writeParagraphMark(doc, paragraph, makeW(doc, 'p'), undefined).pPr;
+export function newParagraphProperties(
+	doc: XmlDocument,
+	paragraph: Paragraph,
+	styles?: ParagraphStyleCatalog,
+): XmlElement {
+	return writeParagraphMark(doc, paragraph, makeW(doc, 'p'), undefined, styles).pPr;
 }

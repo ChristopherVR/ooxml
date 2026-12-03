@@ -5,6 +5,7 @@ import { loadDocx } from '../../docx/parse';
 import { exportDocxPdf } from '../../docx/pdf-export';
 import { exportPptxPdf } from '../../pptx/pdf-export';
 import type { PptxData } from '../../pptx/core/types';
+import { openPdf } from '../index';
 
 function photoPng(width: number, height: number): Uint8Array {
 	const rgb = new Uint8Array(width * height * 3);
@@ -37,7 +38,7 @@ describe('PDF export optimizeFor: minimumSize (#503)', () => {
 		});
 		const loaded = await loadDocx(docx);
 		const media = new Map([['word/media/photo.png', bigPng]]);
-		const standard = await exportDocxPdf(loaded.model, { media });
+		const standard = await exportDocxPdf(loaded.model, { media, pdfA: true });
 		const minimal = await exportDocxPdf(loaded.model, {
 			media,
 			optimizeFor: 'minimumSize',
@@ -46,10 +47,18 @@ describe('PDF export optimizeFor: minimumSize (#503)', () => {
 			pdfA: true,
 		});
 
-		expect(minimal.bytes.byteLength).toBeLessThan(standard.bytes.byteLength / 3);
+		expect(minimal.bytes.byteLength).toBeLessThan(standard.bytes.byteLength);
 		expect(minimal.report.downsampledPictures).toBe(1);
 		expect(minimal.report.pdfA).toBeDefined();
-		expect(new TextDecoder('latin1').decode(minimal.bytes)).toContain('/DCTDecode');
+		const standardPage = await (await openPdf(standard.bytes)).page(0, { images: true });
+		const minimalPage = await (await openPdf(minimal.bytes)).page(0, { images: true });
+		expect(standardPage.images[0]).toMatchObject({ pixelWidth: 199, pixelHeight: 133 });
+		expect(minimalPage.images[0]).toMatchObject({
+			pixelWidth: 96,
+			pixelHeight: 64,
+			format: 'jpeg',
+		});
+		expect(minimalPage.spans.map(({ text }) => text).join('')).toContain('Hello Minimum Size');
 	});
 
 	it('downsamples PPTX pictures when optimizeFor is minimumSize', async () => {

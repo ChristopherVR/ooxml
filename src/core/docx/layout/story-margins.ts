@@ -4,6 +4,7 @@ import type { TextMeasurer } from './measure';
 import type { LayoutPageBox } from './result';
 import { headerFooterForPage, pageNumberValues } from './page-fields';
 import { flowStory } from './story-flow';
+import { drawingSizeKey, drawingSizePage } from './float-relative-size';
 import type { LayoutReviewOptions } from './review-display';
 import { twipsToPx } from './units';
 import { twips } from '../index';
@@ -22,7 +23,7 @@ type StoryMarginsProbe = (sectionIndex: number, page: LayoutPageGeometry) => Sec
 const storyMarginsProbes = new WeakMap<StoryMargins, StoryMarginsProbe>();
 const storyHeightCaches = new WeakMap<
 	TextMeasurer,
-	WeakMap<HeaderFooterContent, Map<number, number>>
+	WeakMap<HeaderFooterContent, Map<string, number>>
 >();
 
 export function getStoryMarginsInfo(
@@ -47,13 +48,30 @@ export function createStoryMargins(
 		cache = new WeakMap();
 		storyHeightCaches.set(measurer, cache);
 	}
-	const heightOf = (content: HeaderFooterContent, widthPx: number): number => {
+	const heightOf = (
+		content: HeaderFooterContent,
+		widthPx: number,
+		page: LayoutPageBox,
+		number: number,
+		footerDistancePx?: number,
+	): number => {
 		let heights = cache!.get(content);
 		if (!heights) cache!.set(content, (heights = new Map()));
-		const cached = heights.get(widthPx);
+		const sizePage = drawingSizePage(page, number);
+		const key = `${drawingSizeKey(sizePage)}:${footerDistancePx ?? ''}`;
+		const cached = heights.get(key);
 		if (cached !== undefined) return cached;
-		const height = flowStory(base, content.blocks, widthPx, measurer, options, note).heightPx;
-		heights.set(widthPx, height);
+		const height = flowStory(
+			base,
+			content.blocks,
+			widthPx,
+			measurer,
+			options,
+			note,
+			sizePage,
+			footerDistancePx,
+		).heightPx;
+		heights.set(key, height);
 		return height;
 	};
 	const usesNumberRestarts = sections.some((section) => section.pageNumbering?.start !== undefined);
@@ -68,7 +86,9 @@ export function createStoryMargins(
 		// A negative margin tells Word to use the exact distance, allowing story overlap.
 		if (nominal < 0) return -nominal;
 		const content = headerFooterForPage(model, page, number, kind);
-		const height = content ? heightOf(content, width) : 0;
+		const height = content
+			? heightOf(content, width, page, number, kind === 'footers' ? distance : undefined)
+			: 0;
 		return height ? Math.max(nominal, distance + height) : nominal;
 	};
 	const fn: StoryMargins = (pages) => {
@@ -80,6 +100,14 @@ export function createStoryMargins(
 				? (pageNumberValues(model, pages).at(-1) ?? physicalNumber)
 				: physicalNumber;
 		const width = Math.max(1, page.widthPx - page.marginLeftPx - page.marginRightPx);
+		const footerInsetPx = computeMargin(
+			page,
+			number,
+			width,
+			'footers',
+			0,
+			twipsToPx(section?.footerDistanceTwips ?? DEFAULT_STORY_DISTANCE),
+		);
 		return {
 			marginTopPx: computeMargin(
 				page,
@@ -89,14 +117,11 @@ export function createStoryMargins(
 				page.marginTopPx,
 				twipsToPx(section?.headerDistanceTwips ?? DEFAULT_STORY_DISTANCE),
 			),
-			marginBottomPx: computeMargin(
-				page,
-				number,
-				width,
-				'footers',
-				page.marginBottomPx,
-				twipsToPx(section?.footerDistanceTwips ?? DEFAULT_STORY_DISTANCE),
-			),
+			marginBottomPx:
+				page.marginBottomPx < 0
+					? -page.marginBottomPx
+					: Math.max(page.marginBottomPx, footerInsetPx),
+			...(footerInsetPx ? { footerInsetPx } : {}),
 		};
 	};
 	storyMarginsProbes.set(fn, (sectionIndex, page) => {

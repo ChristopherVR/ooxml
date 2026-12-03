@@ -26,6 +26,10 @@ describe('Word date and time fields', () => {
 		);
 	});
 
+	it('uses capital AM and PM in an explicit Word field picture', () => {
+		expect(dateFieldResult('TIME', ' TIME \\@ "h:mm am/pm" ', date)).toBe('2:05 PM');
+	});
+
 	it('inflects the Russian month after a day number in a DATE picture', () => {
 		expect(dateFieldResult('DATE', 'DATE \\@ "d MMMM yyyy"', date, 'ru-RU')).toBe(
 			'7 сентября 2026',

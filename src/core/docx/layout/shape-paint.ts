@@ -4,6 +4,7 @@ import { drawingShapeSvg, shapeAppearance, shapeDefaultTextColor } from '../shap
 import type { ThemeCatalog } from '../theme-model';
 import type { LayoutObject } from './input';
 import type { TextBoxLayout, TextBoxLayouts } from './text-box-layout';
+import type { TextMeasurer } from './measure';
 
 /** One child text box inside a `wpg:wgp` group, positioned in the group's output pixel space. */
 export interface GroupTextBoxPaint {
@@ -36,7 +37,7 @@ function collectGroupTextBoxes(
 		const childY = originY + (child.yPx - extent.yPx) * sy;
 		const childW = Math.max(0.01, child.widthPx * sx);
 		const childH = Math.max(0.01, child.heightPx * sy);
-		if (child.shape.groupChildren?.length) {
+		if (child.shape?.groupChildren?.length) {
 			collectGroupTextBoxes(child.shape, childW, childH, childX, childY, theme, textBoxes, out);
 			continue;
 		}
@@ -66,7 +67,7 @@ function stripLaidOutGroupText(spec: ShapeSpec): ShapeSpec {
 	return {
 		...spec,
 		groupChildren: spec.groupChildren.map((child) => {
-			if (child.shape.groupChildren?.length) {
+			if (child.shape?.groupChildren?.length) {
 				return { ...child, shape: stripLaidOutGroupText(child.shape) };
 			}
 			if (!child.textBoxContent) return child;
@@ -88,6 +89,8 @@ export function shapePaint(
 	theme?: ThemeCatalog,
 	textBoxes?: TextBoxLayouts,
 	idPrefix?: string,
+	shortDateFormat?: string,
+	chartMeasurer?: TextMeasurer,
 ): Pick<LayoutObject, 'chart' | 'textBox' | 'textBoxLayout' | 'groupTextBoxes'> &
 	Partial<Pick<LayoutObject, 'widthPx' | 'heightPx'>> {
 	const layout = image.shape && image.textBoxContent ? textBoxes?.layout(image) : undefined;
@@ -111,6 +114,8 @@ export function shapePaint(
 		{ ...image, ...(shapeForSvg ? { shape: shapeForSvg } : {}), ...size },
 		theme,
 		idPrefix,
+		shortDateFormat,
+		chartMeasurer,
 	);
 	if (!svg || !image.shape) return {};
 	const spec = image.shape;
@@ -145,6 +150,7 @@ export function shapePaint(
 				label: 'Shape',
 				shape: true,
 				...(spec.groupChildren?.length ? { groupShape: true } : {}),
+				...(spec.lockedCanvas ? { lockedCanvas: true } : {}),
 				...(spec.rotation ? { rotation: spec.rotation } : {}),
 				...(pageShape ? { pageShape } : {}),
 			},

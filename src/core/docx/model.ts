@@ -64,6 +64,7 @@ export type {
 	ThemeColorReference,
 	ThemeFontScript,
 	ThemeFontRole,
+	ThemeFontReference,
 	WordUnderlineStyle,
 } from './theme-model';
 export type { RunFormatting, CharacterStyleDefinition, RunStyleCatalog } from './run-style-model';
@@ -146,7 +147,7 @@ export interface DocumentModel {
 	paragraphStyles?: ParagraphStyleCatalog;
 	/** Defaults and named exceptions for built-in styles absent from the explicit catalog. */
 	latentStyles?: LatentStyles;
-	/** A DOCX package with no styles part inherits Word's Normal template for display. */
+	/** A DOCX package with no document defaults inherits Word's Normal template for display. */
 	usesImplicitNormalStyle?: true;
 	/** Display fallback metadata from the source font table, keyed by lowercase family name. */
 	fontFallbacks?: ReadonlyMap<string, import('./font-table').FontFallback>;
@@ -198,6 +199,8 @@ export interface DocumentModel {
 	footnotes?: Note[];
 	/** Saved Word layout compatibility mode; native mode15 footnotes use independent columns. */
 	compatibilityMode?: number;
+	/** Word's compatibility switch for optional OpenType features, including ligatures. */
+	enableOpenTypeFeatures?: boolean;
 	/** Use the ISO paragraph justification precedence inside tables (MS-DOCX 2.3.1). */
 	overrideTableStyleFontSizeAndJustification?: boolean;
 	/**
@@ -210,6 +213,10 @@ export interface DocumentModel {
 	doNotExpandShiftReturn?: boolean;
 	/** Omit the final aligned tab from legacy line alignment, read from settings.xml. */
 	forgetLastTabAlignment?: boolean;
+	/** `w:compat/w:splitPgBreakAndParaMark`. */
+	splitPageBreakAndParagraphMark?: boolean;
+	/** Prevents floating table continuations. Read from settings.xml. */
+	doNotBreakWrappedTables?: boolean;
 	/** `w:compatSetting` track-bottom hyphenation rules. */
 	useWord2013TrackBottomHyphenation?: boolean;
 	/** Read-only compatibility flag. The source settings keep its original representation. */
@@ -220,6 +227,8 @@ export interface DocumentModel {
 	 * `w:noLineBreaksBefore`, `w:noLineBreaksAfter`); read only, settings.xml is saved as loaded.
 	 */
 	kinsoku?: import('../text/kinsoku').KinsokuSettings;
+	/** Standalone equation alignment from math settings. False uses paragraph formatting. */
+	mathDisplayAlignment?: import('./equation').MathDisplayAlignment | false;
 	/** Custom separator stories, including explicitly empty separators. */
 	footnoteSeparators?: { separator?: Note; continuationSeparator?: Note };
 	endnotes?: Note[];

@@ -9,7 +9,8 @@ import {
 } from './footnote-columns';
 
 function firstLineBottom(note: LayoutFootnoteBox | undefined): number {
-	const first = note?.paragraphs[0];
+	const first = note?.blocks?.[0] ?? note?.paragraphs[0];
+	if (first?.kind === 'table') return first.yPx + (first.rows[0]?.heightPx ?? first.heightPx);
 	return first
 		? first.yPx + (first.lines[0]?.yPx ?? 0) + (first.lines[0]?.heightPx ?? first.heightPx)
 		: (note?.heightPx ?? 0);
@@ -20,8 +21,10 @@ function firstLineBottom(note: LayoutFootnoteBox | undefined): number {
  * page only while at least two lines of its note fit below it (#423).
  */
 function minimumBottom(note: LayoutFootnoteBox | undefined): number {
-	const bottoms = (note?.paragraphs ?? []).flatMap((paragraph) =>
-		paragraph.lines.map((line) => paragraph.yPx + line.yPx + line.heightPx),
+	const bottoms = (note?.blocks ?? note?.paragraphs ?? []).flatMap((block) =>
+		block.kind === 'table'
+			? block.rows.map((row) => block.yPx + row.yPx + row.heightPx)
+			: block.lines.map((line) => block.yPx + line.yPx + line.heightPx),
 	);
 	return bottoms[Math.min(2, bottoms.length) - 1] ?? firstLineBottom(note);
 }

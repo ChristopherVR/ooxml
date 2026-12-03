@@ -37,6 +37,8 @@ export function findHyphenSplit<T extends { widthPx: number }>(
 	hyphenation: LayoutHyphenation | undefined,
 	consecutiveHyphens: number,
 	measure: (resumeOffset: number) => T | undefined,
+	preferredWidthPx?: number,
+	language?: string,
 ): (T & { automatic: boolean }) | undefined {
 	if (availablePx <= 0) return undefined;
 
@@ -61,13 +63,23 @@ export function findHyphenSplit<T extends { widthPx: number }>(
 			: DEFAULT_HYPHENATION_ZONE_PX;
 	if (gapPx <= zonePx) return undefined;
 
-	const points = hyphenationPoints(
-		word,
-		hyphenation.doNotHyphenateCaps ? { doNotHyphenateCaps: true } : undefined,
-	);
+	const points = hyphenationPoints(word, {
+		...(hyphenation.doNotHyphenateCaps && { doNotHyphenateCaps: true }),
+		...(hyphenation.englishDictionary &&
+			(!language || /^en(?:-US)?$/iu.test(language)) && {
+				dictionary: hyphenation.englishDictionary,
+			}),
+	});
+	let best: T | undefined;
 	for (let i = points.length - 1; i >= 0; i--) {
 		const split = measure(points[i]!);
-		if (split && split.widthPx <= availablePx) return { ...split, automatic: true };
+		if (!split || split.widthPx > availablePx) continue;
+		if (preferredWidthPx === undefined) return { ...split, automatic: true };
+		if (
+			!best ||
+			Math.abs(split.widthPx - preferredWidthPx) < Math.abs(best.widthPx - preferredWidthPx)
+		)
+			best = split;
 	}
-	return undefined;
+	return best && { ...best, automatic: true };
 }
