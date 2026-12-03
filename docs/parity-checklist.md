@@ -1513,6 +1513,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Word PDF text uses the scaled printer-grid target at the end of complete glyph
       chunks and projects formatting-session starts from absolute printer columns. The Word
       probes also verify that a drift of exactly three thousandths of an em carries forward.
+- [x] **P2** PDF export carries printer-grid glyph advances across adjacent faces of the same
+      font family and size. Word probes verify the starting column after regular and bold
+      text, including runs that end in a space.
 - [x] **P2** Print Layout keeps small-cap pieces on the baseline, uses registered bold faces with
       synthetic italic when needed, and shows tracked text and change bars in All Markup.
       No Markup joins deleted paragraph marks and lays out the surviving numbering.

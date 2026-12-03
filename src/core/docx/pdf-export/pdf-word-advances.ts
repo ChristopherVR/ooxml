@@ -245,7 +245,7 @@ function planLine(
 	let runCut: number[] = [];
 	let runWidthEm: number[] = [];
 	let runWords: PendingWord[] = [];
-	let previousPaint: LayoutFragment | undefined;
+	let previousPaint: { fragment: LayoutFragment; font: PdfEmbeddedFont } | undefined;
 
 	const flush = () => {
 		if (!runWords.length) return;
@@ -314,17 +314,16 @@ function planLine(
 			continue;
 		}
 		const { font, sizePx, kern, shaped, widths } = resolved;
-		if (
-			runFont !== font ||
-			Math.abs(runSizePx - sizePx) > 1e-6 ||
-			Math.abs(fragment.xPx - runEndLayoutXPx) > 0.05
-		) {
+		const sameSize = Math.abs(runSizePx - sizePx) <= 1e-6;
+		const adjacent = Math.abs(fragment.xPx - runEndLayoutXPx) <= 0.05;
+		// Weight and slant changes share a printer advance within a font family and size.
+		if (runFont?.family !== font.family || !sameSize || !adjacent) {
 			flush();
 			if (whitespace) continue;
-			runFont = font;
 			runSizePx = sizePx;
 			runStartXPx = lineOriginXPx + fragment.xPx;
 		}
+		runFont = font;
 		const ppem = row(sizePx * ROWS_PER_PX);
 		const chars = [...text];
 		const count = shaped?.length ?? chars.length;
@@ -379,9 +378,12 @@ function planLine(
 			glyphCount,
 			topPx: fragment.topPx ?? 0,
 			allowUniformSpacing: !tagCut && textPieces.get(fragment.runIndex) === 1,
-			...(previousPaint && changesPaint(previousPaint, fragment) ? { resetPen: true } : {}),
+			...(previousPaint &&
+			(previousPaint.font !== font || changesPaint(previousPaint.fragment, fragment))
+				? { resetPen: true }
+				: {}),
 		});
-		previousPaint = fragment;
+		previousPaint = { fragment, font };
 		runEndLayoutXPx = endLayoutX;
 	}
 	flush();
