@@ -46,6 +46,23 @@ it('fits General values and keeps authored line breaks without adding a page', a
 	expect(text).toEqual(expect.arrayContaining(['1.2E+09', 'One', 'Two', 'Three', 'Four']));
 });
 
+it('prints Calc multiline cells after the ordinary cell text for the page', async () => {
+	const workbook = createWorkbook();
+	const sheet = workbook.sheets[0]!;
+	const edit = createEditSession(workbook);
+	edit.setCellValue(0, 0, 0, 'First line\nSecond line');
+	edit.setCellValue(0, 0, 1, 'Row one');
+	edit.setCellValue(0, 1, 0, 'Row two');
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const page = await (await openPdf(bytes)).page(0);
+	expect(page.spans.map(({ text }) => text)).toEqual([
+		'Row one',
+		'Row two',
+		'First line',
+		'Second line',
+	]);
+});
+
 it('prints early serial dates against the Calc calendar', async () => {
 	const workbook = createWorkbook();
 	const sheet = workbook.sheets[0]!;

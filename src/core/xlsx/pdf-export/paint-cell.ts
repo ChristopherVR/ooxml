@@ -116,6 +116,16 @@ export function paintCellSurface(
 	if (edges.diagonalDown) paintEdge(page, edges.diagonalDown, x, y, x + w, y + h);
 }
 
+export function calcUsesEditText(view: CellView, box: PixelBox, fonts: PdfFontSet): boolean {
+	if (view.rich || view.rotation || view.verticalText || /[\r\n]/u.test(view.text)) return true;
+	if (!view.wrap || view.isNumber) return false;
+	const font = view.font;
+	return (
+		staticPdfText(view.text, { ...font, size: font.sizePx }, fonts).width >
+		box.w - 2 * CALC_CELL_PADDING - view.indentPx
+	);
+}
+
 export function paintCellText(
 	page: PdfVectorPage,
 	view: PdfCellView,
@@ -185,8 +195,9 @@ export function paintCellText(
 			: view.vAlign === 'bottom'
 				? h - textHeight - 1
 				: 1;
+	const ascent = face && /[\r\n]/u.test(source) ? face.ascent / face.unitsPerEm : 0.92;
 	const firstBaseline =
-		y + (calcProfile && view.vAlign === 'center' ? top : Math.max(1, top)) + style.size * 0.92;
+		y + (calcProfile && view.vAlign === 'center' ? top : Math.max(1, top)) + style.size * ascent;
 	const ink = parseColor(font.color);
 	const spill = spillBounds?.(
 		lines.reduce((widest, line) => Math.max(widest, measure(line)), 0) +

@@ -285,6 +285,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       as `(empty)`, and fits saved automatic rows with literal line breaks to their printed text.
 - [x] **P2** Worksheet PDFs retain DrawingML character spacing and explicit kerning. Calc PDF
       shapes use the supplied font metrics, and collapsed dropdowns print their selected value.
+- [x] **P2** Calc PDF stages rich and multiline cells after ordinary text on each page. The
+      corpus matches the extracted two-line table header and keeps its automatic row height.
 - [ ] **P2** Calc PDF parity still needs additional pivot refresh and cross-tab layouts and
       remaining chart plot and text differences. One clipped formula caption still differs in
       the dynamic-array workbook.

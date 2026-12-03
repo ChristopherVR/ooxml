@@ -31,7 +31,13 @@ import {
 } from './calc-formula-values';
 import { getCell } from '../cells';
 import { isSpilledCell } from '../formula/spill';
-import { fillRect, paintCellBorders, paintCellSurface, paintCellText } from './paint-cell';
+import {
+	calcUsesEditText,
+	fillRect,
+	paintCellBorders,
+	paintCellSurface,
+	paintCellText,
+} from './paint-cell';
 import { hiddenDrawingBounds, prepareDrawings } from './paint-drawing';
 import { paintPrintHeaders } from './paint-header';
 import { paintMergedBorders } from './paint-merged-borders';
@@ -332,6 +338,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 					value.paint(page, (headings - value.width) / 2, (y[r]! + y[r + 1]!) / 2 + 4);
 				});
 			}
+			const editText: (() => void)[] = [];
 			for (const [r, row] of printed.rows.entries()) {
 				const textCells: {
 					c: number;
@@ -399,9 +406,6 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 					if (view.icon || view.sparkline || view.picture)
 						omit('cell decoration', 'A cell icon, sparkline or in-cell picture was left out.');
 				}
-				// Calc paints rich cells after the plain text in the same row.
-				if (calcProfile && textCells.some(({ view }) => view.rich))
-					textCells.sort((a, b) => Number(!!a.view.rich) - Number(!!b.view.rich));
 				for (const { c, col, view, box, clip, spillRight: pivotSpill } of textCells) {
 					const spillBounds =
 						pivotSpill !== undefined
@@ -420,9 +424,14 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 										};
 									}
 								: undefined;
-					paintCellText(page, view, box, fonts, warn, spillBounds, calcProfile, clip);
+					if (calcProfile && calcUsesEditText(view, box, fonts))
+						editText.push(() =>
+							paintCellText(page, view, box, fonts, warn, spillBounds, true, clip),
+						);
+					else paintCellText(page, view, box, fonts, warn, spillBounds, calcProfile, clip);
 				}
 			}
+			for (const paint of editText) paint();
 			refreshes?.paint(page, fonts, baseViewAt, warn, grid);
 			const firstRow = printed.rows.findIndex((row) => row >= printed.range.start.row);
 			if (drawings.length && firstRow >= 0 && firstCol >= 0) {
