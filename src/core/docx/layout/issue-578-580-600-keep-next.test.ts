@@ -127,6 +127,24 @@ describe('keepNext pagination (#578, #579, #580, #600)', () => {
 		expect(pages[1]?.at(-1)).toBe('P23:1');
 	});
 
+	it('uses the current page boundary for a leading break that does not fit', () => {
+		const table: LayoutTable = {
+			kind: 'table',
+			id: 'table',
+			rows: [{ heightPx: 390, heightRule: 'exact', cells: [{ paragraphs: [p('row', 'A')] }] }],
+		};
+		const marker = { text: '', fontSizePt: 12, breakAfter: 'page' } as const;
+		const next = { text: 'Text on the next page', fontSizePt: 12 };
+		const leading = p('text', '', { runs: [marker, next] });
+		const standalone = p('break', '', { runs: [marker] });
+		const spaced = p('text', '', { runs: [{ ...marker, text: ' ' }, next] });
+		const twoBreaks = p('text', '', { runs: [marker, marker, next] });
+		expect(pageParagraphIds([table, leading])).toEqual([['row:row', 'text:1'], ['text:1']]);
+		expect(pageParagraphIds([table, standalone, p('text', next.text)])).toHaveLength(3);
+		expect(pageParagraphIds([table, spaced])).toHaveLength(3);
+		expect(pageParagraphIds([table, twoBreaks])).toHaveLength(3);
+	});
+
 	it('#600: respects w:keepNext on paragraphs inside table rows', () => {
 		const makeTable = (keepRows: number[]): LayoutTable => ({
 			kind: 'table',
