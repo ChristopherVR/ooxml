@@ -332,12 +332,13 @@ function planLine(
 		const count = shaped?.length ?? chars.length;
 		const startGlyph = runNominal.length;
 		const tagCut = fragment.tagCut;
+		const justification = (fragment.justificationPx ?? 0) * ROWS_PER_PX;
 		for (let ci = 0; ci < count; ci++) {
 			const cluster = shaped?.[ci];
 			const w = widths?.[ci] ?? font.width(chars[ci]!);
 			const pair = ci === count - 1 ? (fragment.kernAfterPx ?? 0) / sizePx : (kern?.[ci] ?? 0);
-			runNominal.push((w + pair) * sizePx * ROWS_PER_PX);
-			runBase.push(roundWordPdfAdvance((w + pair) * ppem));
+			runNominal.push((w + pair) * sizePx * ROWS_PER_PX + justification);
+			runBase.push(roundWordPdfAdvance((w + pair) * ppem) + row(justification));
 			runCut.push(tagCut ? tagCut.level + (ci >= count - tagCut.tail ? 1 : 0) : 0);
 			runWidthEm.push(
 				cluster
@@ -362,11 +363,16 @@ function planLine(
 				const spaceWidth = font.width(' ');
 				const kernedSpace = spaceWidth + (next.kernAfterPx ?? 0) / sizePx;
 				const naturalSpace = kernedSpace * sizePx * ROWS_PER_PX;
+				// Word rounds the added justification independently of the space glyph.
+				const stretch =
+					next.justificationPx === undefined ? undefined : row(next.justificationPx * ROWS_PER_PX);
 				runNominal.push(spaceNominal);
 				runBase.push(
-					Math.abs(spaceNominal - naturalSpace) < 1e-3
-						? roundWordPdfAdvance(kernedSpace * ppem)
-						: Math.round(spaceNominal),
+					stretch !== undefined
+						? roundWordPdfAdvance(kernedSpace * ppem) + stretch
+						: Math.abs(spaceNominal - naturalSpace) < 1e-3
+							? roundWordPdfAdvance(kernedSpace * ppem)
+							: Math.round(spaceNominal),
 				);
 				runCut.push(spaceCut);
 				runWidthEm.push(font.pdfWidth?.(' ') ?? Math.round(spaceWidth * 1000));

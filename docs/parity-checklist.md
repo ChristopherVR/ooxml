@@ -1416,6 +1416,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       the wrapping probes, including legacy left alignment and modern justification.
 - [ ] **P2** Word's justification near a line's fitting threshold is still approximated. Font
       substitutions can also shift line breaks.
+- [x] **P2** PDF justification rounds the added width independently of each space glyph. Word
+      export controls verify this with Arial and Calibri. Word's per-glyph advances still vary
+      on some justified lines.
 - [x] **P2** PDF exports retain spaces in the gaps beside tab leader characters. Word 16 writes
       those spaces as text, so copying a table of contents preserves the separation between
       its entry, leader and page number.

@@ -114,6 +114,7 @@ function justify(
 		if (shift !== 0) fragment.xPx += shift;
 		if (fragment.text === ' ') {
 			fragment.widthPx += extra;
+			fragment.justificationPx = extra;
 			shift += extra;
 		}
 	}

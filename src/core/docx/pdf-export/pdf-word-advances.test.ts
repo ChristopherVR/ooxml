@@ -1,5 +1,14 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { wordGlyphAdvances, wordPdfCharacterSpacing, wordPdfTjOffsets } from './pdf-word-advances';
+import { PdfFontSet } from '../../pdf/write/pdf-embedded-font';
+import type { LayoutLine } from '../layout/result';
+import { roundWordPdfAdvance } from './pdf-units';
+import {
+	wordFragmentPlacement,
+	wordGlyphAdvances,
+	wordPdfCharacterSpacing,
+	wordPdfTjOffsets,
+} from './pdf-word-advances';
 
 describe("Word's 1/600 inch glyph advances (wordGlyphAdvances, #382)", () => {
 	it('snaps complete 1,024-row chunks and leaves a trailing partial chunk unsnapped', () => {
@@ -82,6 +91,43 @@ describe("Word's PDF TJ writer (wordPdfTjOffsets, #382 & #415)", () => {
 		const { offsets } = wordPdfTjOffsets([300, 300], [511, 511], (70.56 * 96) / 72);
 		expect(offsets).toEqual([0, 0]);
 	});
+});
+
+it('rounds the added justification separately from the space glyph', () => {
+	const data = readFileSync(
+		new URL('./__fixtures__/fonts/FixtureMetricSans-Regular.subset.ttf', import.meta.url),
+	);
+	const family = 'Calibri';
+	const fonts = new PdfFontSet([{ family, data }], { roundWidths: roundWordPdfAdvance });
+	const face = fonts.pick(family, false, false, 'had not')!;
+	const word = {
+		text: 'had',
+		xPx: 0,
+		widthPx: face.width('had') * 18,
+		runIndex: 0,
+		fontFamily: family,
+		fontSizePt: 13.5,
+	};
+	const gap = 28.33 / 6.25;
+	const line: LayoutLine = {
+		yPx: 0,
+		heightPx: 22,
+		sourceStart: 0,
+		sourceEnd: 7,
+		fragments: [
+			word,
+			{
+				...word,
+				text: ' ',
+				xPx: word.widthPx,
+				widthPx: gap,
+				justificationPx: gap - face.width(' ') * 18,
+			},
+			{ ...word, text: 'not', xPx: word.widthPx + gap, widthPx: face.width('not') * 18 },
+		],
+	};
+	// Word fixes the advance of the space in “had not” on the tdf121111_fillStyleNone reference.
+	expect(wordFragmentPlacement(line, word, 100.34 / 0.75, fonts, 816)?.adjustments[3]).toBe(-27);
 });
 
 describe('Word PDF uniform character spacing', () => {
