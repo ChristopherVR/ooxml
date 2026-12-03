@@ -59,6 +59,8 @@ export interface ParagraphBlock {
 	shading?: string;
 	/** Start this paragraph on a new page (`w:pageBreakBefore`, #608). */
 	pageBreakBefore?: boolean;
+	/** Blank pages (only a header and a footer) that come before this block in the PDF. */
+	blankPagesBefore?: number;
 	/** Start this paragraph in the next column. */
 	columnBreakBefore?: boolean;
 }

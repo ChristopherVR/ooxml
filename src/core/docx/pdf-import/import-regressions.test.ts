@@ -168,3 +168,72 @@ describe('PDF import regressions (#608, #609, #611)', () => {
 		}
 	});
 });
+
+describe('PDF import: pages that Word started on purpose', () => {
+	const lines = (count: number, from = 760, label = 'Line') =>
+		Array.from({ length: count }, (_, i) =>
+			text(70.8, from - i * 14.5, `${label} ${i + 1} of the body text on this page.`),
+		).join('');
+	const documentXml = async (pdf: Uint8Array) =>
+		(await JSZip.loadAsync((await convertPdf(pdf)).docx))
+			.file('word/document.xml')!
+			.async('string');
+	const BLANK =
+		'<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="0"/></w:pPr></w:p>';
+
+	it('keeps a blank page between two pages of text', async () => {
+		const xml = await documentXml(
+			a4Pdf([lines(48), '', text(70.8, 760, 'Text after the blank page.')]),
+		);
+		expect(xml.split(BLANK).length - 1).toBe(1);
+		const after = xml.slice(xml.indexOf(BLANK) + BLANK.length);
+		expect(after.indexOf('<w:pageBreakBefore/>')).toBeLessThan(
+			after.indexOf('Text after the blank page.'),
+		);
+	});
+
+	it('keeps a blank last page', async () => {
+		const xml = await documentXml(a4Pdf([lines(48), '']));
+		expect(xml).toMatch(new RegExp(`${BLANK.replace(/[/]/g, '\/')}<w:sectPr`));
+	});
+
+	it('starts a new page where the page before left room for several lines', async () => {
+		const xml = await documentXml(
+			a4Pdf([lines(48), lines(42, 760, 'Second'), text(70.8, 760, 'Heading of the third page')]),
+		);
+		const at = xml.indexOf('Heading of the third page');
+		expect(xml.slice(0, at).lastIndexOf('<w:pageBreakBefore/>')).toBeGreaterThan(
+			xml.lastIndexOf('Second 42'),
+		);
+	});
+
+	it('does not start a new page where only one line would have fitted', async () => {
+		const xml = await documentXml(
+			a4Pdf([lines(48), lines(47, 760, 'Second'), text(70.8, 760, 'Text of the third page')]),
+		);
+		expect(xml).not.toContain('<w:pageBreakBefore/>');
+	});
+});
+
+describe('PDF import: running feet', () => {
+	const documentXml = async (pdf: Uint8Array) =>
+		(await JSZip.loadAsync((await convertPdf(pdf)).docx))
+			.file('word/document.xml')!
+			.async('string');
+	const bodyLines = (count: number) =>
+		Array.from({ length: count }, (_, i) =>
+			text(70.8, 760 - i * 14.5, `Line ${i + 1} of the body text on this page.`),
+		).join('');
+
+	it('takes a repeated page number set right above the footer band into the footer', async () => {
+		// The footer block sits in the bottom band; the page number just above it, outside the band.
+		const page = (n: number) =>
+			bodyLines(20) +
+			text(70.8, 95, `Page ${n}`) +
+			text(70.8, 72, 'Company name and street address') +
+			text(70.8, 60, 'Second line of the footer block');
+		const xml = await documentXml(a4Pdf([page(1), page(2), page(3)]));
+		expect(xml).not.toContain('Page 1');
+		expect(xml).not.toContain('Company name');
+	});
+});

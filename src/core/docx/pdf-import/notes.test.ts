@@ -100,7 +100,7 @@ describe('importPdf on rotated text (rotation.pdf, exported by Word 16)', () => 
 });
 
 describe('importPdf structure and notes in handmade files', () => {
-	it('gives a tagged figure its alternate text and keeps unmatched small text in the body', async () => {
+	it('gives a tagged figure its alternate text and keeps unmatched small text out of the notes', async () => {
 		const bytes = buildPdf([
 			'<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 7 0 R >>',
 			'<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 612 792] >>',
@@ -124,7 +124,10 @@ describe('importPdf structure and notes in handmade files', () => {
 			.flatMap((paragraph) => paragraph.runs)
 			.find((run) => run.image)?.image;
 		expect(picture?.altText).toBe('Sales by region');
-		expect(paragraphs(model.blocks).map(textOf)).toContain('1 Small print that is not a note.');
+		// Alone at the foot of a one-page PDF, it is the footer.
+		expect(paragraphs(model.sections![0]!.footers!.default!.blocks).map(textOf)).toContain(
+			'1 Small print that is not a note.',
+		);
 		expect(model.footnotes ?? []).toHaveLength(0);
 	});
 

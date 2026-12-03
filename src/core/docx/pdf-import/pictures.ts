@@ -10,7 +10,7 @@ interface PicturePage {
 	height: number;
 	lines: Line[];
 	pictures: PlacedPicture[];
-	tables: readonly { top: number }[];
+	tables: readonly { top: number; bottom: number; left: number; columns: readonly number[] }[];
 	scanned?: true;
 }
 
@@ -37,7 +37,10 @@ function senderLines(picture: PlacedPicture, lines: readonly Line[]): Line[] {
 	return beside >= 2 ? sender : [];
 }
 
-/** Leaves background pictures and header logos at their PDF positions outside the body flow. */
+/**
+ * Leaves background pictures, header logos and pictures drawn over text at their PDF positions
+ * outside the body flow.
+ */
 export function anchorPagePictures(pages: PicturePage[]): Map<number, PictureBlock[]> {
 	const pageAnchors = new Map<number, PictureBlock[]>();
 	for (const page of pages) {
@@ -53,7 +56,35 @@ export function anchorPagePictures(pages: PicturePage[]): Map<number, PictureBlo
 			const nearTop = !isBackground && picture.top < page.height * 0.15;
 			const aboveBody = picture.top + picture.height <= bodyTop + 2 && picture.top < bodyTop - 4;
 			const sender = nearTop && !aboveBody ? senderLines(picture, page.lines) : [];
-			if (isBackground || (nearTop && (aboveBody || sender.length))) {
+			// A picture drawn over text (a signature across its closing lines) cannot sit in the
+			// flow without pushing that text down: it keeps its place on the page, in front.
+			const overText =
+				!isBackground &&
+				!sender.length &&
+				page.lines.some(
+					(line) =>
+						line.top < picture.top + picture.height - 2 &&
+						line.bottom > picture.top + 2 &&
+						line.left < picture.x + picture.width - 2 &&
+						line.right > picture.x + 2,
+				);
+			// Text set beside the picture (a logo next to an address, away from the header band or
+			// with a single line) shares its rows: in the flow it would push that text below it.
+			const bottom = picture.top + picture.height;
+			const beside =
+				!isBackground &&
+				!sender.length &&
+				!overText &&
+				[
+					...page.lines,
+					...page.tables.map((table) => ({
+						top: table.top,
+						bottom: table.bottom,
+						left: table.left,
+						right: table.left + table.columns.reduce((sum, width) => sum + width, 0),
+					})),
+				].some((box) => Math.min(box.bottom, bottom) - Math.max(box.top, picture.top) > 2);
+			if (isBackground || (nearTop && (aboveBody || sender.length)) || overText || beside) {
 				anchored.push({
 					...picture,
 					anchor: { x: picture.x, y: picture.top, behindDoc: isBackground },

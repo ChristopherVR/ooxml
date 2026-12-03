@@ -42,6 +42,8 @@ export interface PictureBlock {
 	anchor?: { x: number; y: number; behindDoc?: boolean };
 	/** Start this picture on a new page (`w:pageBreakBefore`, #608). */
 	pageBreakBefore?: boolean;
+	/** Blank pages (only a header and a footer) that come before this block in the PDF. */
+	blankPagesBefore?: number;
 }
 
 export interface SectionLayout {
@@ -91,6 +93,8 @@ export interface PackageInput {
 	endnoteFormat?: string;
 	/** Where Word places endnotes (`w:endnotePr/w:pos`): `sectEnd` or default end of document. */
 	endnotePosition?: 'docEnd' | 'sectEnd';
+	/** Blank pages at the end of the PDF, after the last block. */
+	trailingBlankPages?: number;
 }
 
 export interface NoteInput {
@@ -494,7 +498,11 @@ export async function writePackage(input: PackageInput): Promise<Uint8Array> {
 		);
 	}
 	let body = '';
+	// A blank page is an empty paragraph that starts a new page.
+	const blankPage =
+		'<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="0"/></w:pPr></w:p>';
 	input.blocks.forEach((block, index) => {
+		body += blankPage.repeat(block.blankPagesBefore ?? 0);
 		// A section ends at the block before the next one starts.
 		const ending = input.sections.findIndex((section, at) => at > 0 && section.start === index + 1);
 		const sectPr = ending > 0 ? sectionXml(input.sections[ending - 1]!, references) : '';
@@ -519,6 +527,7 @@ export async function writePackage(input: PackageInput): Promise<Uint8Array> {
 					? writer.picture(block, documentPart, sectPr)
 					: writer.paragraph(block, documentPart, undefined, sectPr);
 	});
+	body += blankPage.repeat(input.trailingBlankPages ?? 0);
 	if (input.numbering?.length) {
 		zip.file('word/numbering.xml', numberingXml(input.numbering));
 		overrides.push(['/word/numbering.xml', `${WML}.numbering+xml`]);

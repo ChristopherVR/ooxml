@@ -20,7 +20,7 @@ import { buildParagraphs, rankHeadings, type ParagraphBlock, type TextArea } fro
 import { anchorPagePictures } from './pictures';
 import type { PdfImportReport, PdfOcrProvider } from './report';
 import { rotatedText, type FloatingText } from './rotated';
-import { extractStories } from './stories';
+import { extractStories, singlePageFooter, type RepeatedStory } from './stories';
 import { findGrids } from './table-grid';
 import { ruledTables, type TableBlock } from './tables';
 import { assignLists } from './lists';
@@ -226,7 +226,7 @@ export async function convertPdf(
 		pages.push(await readPage(await reader.page(index), options.ocr));
 	}
 	if (!pages.length) throw new RangeError('The page range selects no page of the PDF.');
-	const repeated = options.headersFooters === false ? [] : extractStories(pages);
+	const repeated: RepeatedStory[] = options.headersFooters === false ? [] : extractStories(pages);
 	const pageAnchoredPictures = anchorPagePictures(pages);
 	// Table text counts for the body size, the fonts and the text area like any other text.
 	const tableLines = (page: PageWork) =>
@@ -258,6 +258,11 @@ export async function convertPdf(
 	// Endnotes first: a footnote is only looked for on its mark's page and the next.
 	const endnotes = extractEndnotes(pages, bodySize);
 	const footnotes = extractFootnotes(pages, bodySize);
+	// A one-page PDF shows no repetition: its foot is found by where it sits, once notes are off.
+	if (options.headersFooters !== false && reader.pageCount === 1 && !repeated.length) {
+		const footer = singlePageFooter(pages[0]!);
+		if (footer) repeated.push(footer);
+	}
 	const preparedDrawings = prepareDrawings(
 		pages,
 		[...footnotes, ...(endnotes?.notes ?? [])],
@@ -284,7 +289,7 @@ export async function convertPdf(
 		left: weightedQuantile(plausibleLefts.length ? plausibleLefts : pageLefts, 0.25, 72),
 		right: Math.max(bodyRight, ...storyRights),
 	};
-	const { blocks, sections } = assemble(pages, area, bodySize, repeated);
+	const { blocks, sections, trailingBlankPages } = assemble(pages, area, bodySize, repeated);
 	// Paragraphs in table cells count too, for links, bookmarks, headings and leaders.
 	const paragraphBlocks = blocks.flatMap((block): ParagraphBlock[] =>
 		block.kind === 'paragraph'
@@ -361,6 +366,7 @@ export async function convertPdf(
 	const info = reader.info;
 	const packageBytes = await writePackage({
 		blocks,
+		...(trailingBlankPages ? { trailingBlankPages } : {}),
 		numbering,
 		sections,
 		stories,
