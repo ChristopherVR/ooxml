@@ -85,15 +85,25 @@ describe('pictures in pagination', () => {
 		expect(line.heightPx).toBe(54);
 	});
 
-	it('adds modern multiple spacing below a picture using the picture run font', () => {
+	it.each([
+		{ object: picture, usePictureRunFontForLeading: true as const },
+		{
+			object: {
+				...picture,
+				chart: { label: 'Shape', shape: true as const },
+				textBox: { blocks: [] },
+			},
+		},
+	])('adds multiple spacing below a standalone inline drawing using the run font', (inputRun) => {
+		const { object, usePictureRunFontForLeading } = inputRun;
 		const result = layoutDocument(
 			input([
 				{
 					kind: 'paragraph',
 					id: 'p',
-					usePictureRunFontForLeading: true,
+					...(usePictureRunFontForLeading ? { usePictureRunFontForLeading } : {}),
 					lineSpacingTwips: signedTwips(360),
-					runs: [{ text: '', object: picture }],
+					runs: [{ text: '', object }],
 				},
 			]),
 			measurer,
