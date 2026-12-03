@@ -21,7 +21,7 @@ import {
 } from './page-marks';
 import { paragraphFrame, type DocxPdfPainter } from './pdf-blocks';
 import type { DocxPdfReportBuilder } from './pdf-report';
-import { inWordPdfPagePoints, wordPdfBorderPx, wordPdfPx } from './pdf-units';
+import { floorWordPdfPx, inWordPdfPagePoints, wordPdfPx } from './pdf-units';
 
 /** The marks of one page. */
 export interface DocxPdfPageMarks {
@@ -147,7 +147,7 @@ function paintLineNumbers(
 			sourceEnd: 0,
 		};
 		const drawnWidth = (widthPx * wordPdfPx(spec.sizePx)) / spec.sizePx;
-		const left = wordPdfBorderPx(mark.rightPx) - wordPdfPx(drawnWidth);
+		const left = floorWordPdfPx(mark.rightPx) - wordPdfPx(drawnWidth);
 		painter.text.draw(painter.page, fragment, left, line, mark.topPx);
 	}
 }

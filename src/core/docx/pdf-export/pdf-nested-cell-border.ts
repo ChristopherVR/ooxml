@@ -1,7 +1,7 @@
 import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { LayoutCellBorders } from '../layout/input';
 import { cssRgba } from './pdf-css-color';
-import { inWordPdfPagePoints, wordPdfBorderPx, wordPdfPx } from './pdf-units';
+import { floorWordPdfPx, inWordPdfPagePoints, wordPdfPx } from './pdf-units';
 import { wordPdfPageBaselinePx, wordPdfPageColumnPx } from './pdf-word-baseline';
 
 /** Word joins matching solid edges of a one-cell nested table with overlapping corner squares. */
@@ -29,7 +29,7 @@ export function paintNestedCellBorder(
 	const rgba = cssRgba(top.color);
 	if (rgba?.a !== 1) return false;
 	const pt = 0.75;
-	const stroke = wordPdfBorderPx(top.widthPx) * pt;
+	const stroke = floorWordPdfPx(top.widthPx) * pt;
 	const pageX = (positionPx: number) => wordPdfPageColumnPx(positionPx, page.width / pt) * pt;
 	const left = pageX(x);
 	const end = pageX(wordPdfPx(x) + wordPdfPx(width));

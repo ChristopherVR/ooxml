@@ -85,9 +85,11 @@ export function placeSplitFloatingTable(
 					...box,
 					xPx: xPx - cursor.page.marginLeftPx - cursor.column.xPx,
 					widthPx: box.widthPx ?? paintedWidth,
-					floating: wrapInset
-						? { ...frame.distance, topPx: frame.distance.topPx - wrapInset }
-						: frame.distance,
+					floating: {
+						...frame.distance,
+						topPx: frame.distance.topPx - wrapInset,
+						...(frame.alignH ? {} : { positionedByOffset: true }),
+					},
 				},
 				0,
 				box.yPx - cursor.y + (fragment.index === 0 ? Math.min(top, 0) : 0),

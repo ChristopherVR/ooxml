@@ -181,10 +181,8 @@ export function placeFloatingTable(
 		heightPx,
 		rows,
 		floating: {
-			topPx: frame.distance.topPx,
-			rightPx: frame.distance.rightPx,
-			bottomPx: frame.distance.bottomPx,
-			leftPx: frame.distance.leftPx,
+			...frame.distance,
+			...(frame.alignH ? {} : { positionedByOffset: true }),
 		},
 	};
 	cursor.place(box, 0, topPx - page.marginTopPx - cursor.y);

@@ -234,7 +234,14 @@ export interface LayoutTableBox {
 	 * A floating table (`w:tblpPr`), placed out of the text flow: text on its page wraps around it,
 	 * keeping these distances. `xPx`, `yPx` and `widthPx` are always set for one.
 	 */
-	floating?: { topPx: number; rightPx: number; bottomPx: number; leftPx: number };
+	floating?: {
+		topPx: number;
+		rightPx: number;
+		bottomPx: number;
+		leftPx: number;
+		/** The horizontal position uses a numeric offset from its anchor. */
+		positionedByOffset?: true;
+	};
 	/** Source outer edges repainted at each measured nested physical fragment. */
 	fragmentEdges?: {
 		top: (import('./input').LayoutBorder | undefined)[];

@@ -20,7 +20,7 @@ import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { DocxPdfHooks } from './pdf-hooks';
 import type { DocxPdfPictures } from './pdf-pictures';
 import { cssRgba, fillWith, type DocxPdfText } from './pdf-text';
-import { wordPdfBorderPx } from './pdf-units';
+import { floorWordPdfPx } from './pdf-units';
 import { paintNestedCellBorder } from './pdf-nested-cell-border';
 import { paintPageCellBorders } from './pdf-page-cell-border';
 
@@ -78,9 +78,7 @@ export function drawBorder(
 
 /** Quantize solid paragraph, table, and text borders to Word's PDF device grid. */
 function deviceBorder<T extends LayoutBorder>(border: T): T {
-	return border.style === 'solid'
-		? { ...border, widthPx: wordPdfBorderPx(border.widthPx) }
-		: border;
+	return border.style === 'solid' ? { ...border, widthPx: floorWordPdfPx(border.widthPx) } : border;
 }
 
 /** Shading and borders inside a box `frame.widthPx` wide and `height` tall (a CSS border box). */
@@ -390,7 +388,13 @@ function paintTable(
 						rowY,
 						height,
 						geometry,
-						{ firstCell: cellIndex === 0, lastCell, firstRow: rowIndex === 0, lastRow },
+						{
+							firstCell: cellIndex === 0,
+							lastCell,
+							firstRow: rowIndex === 0,
+							lastRow,
+							positionedByOffset: box.floating?.positionedByOffset === true,
+						},
 					)
 				: box.rows.length === 1 &&
 					row.cells.length === 1 &&

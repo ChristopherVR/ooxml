@@ -256,25 +256,35 @@ describe('exportDocxPdf graphics', () => {
 		);
 	});
 
-	it('centers a floating table on its outside borders and paints the Word corner', async () => {
-		const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
-			.map((side) => `<w:${side} w:val="single" w:sz="4"/>`)
-			.join('');
-		const row =
-			`<w:tr><w:trPr><w:trHeight w:val="416"/></w:trPr>` +
-			`<w:tc><w:tcPr><w:tcW w:w="1555" w:type="dxa"/></w:tcPr>${para('First')}</w:tc>` +
-			`<w:tc><w:tcPr><w:tcW w:w="992" w:type="dxa"/></w:tcPr>${para('Second')}</w:tc></w:tr>`;
-		const { model } = await docx(
-			para('Heading') +
-				`<w:tbl><w:tblPr><w:tblpPr w:horzAnchor="margin" w:vertAnchor="text" w:tblpXSpec="center" w:tblpY="1"/>
+	it.each([
+		['centered', 'margin', 'w:tblpXSpec="center"', ['242.09']],
+		['page offset', 'page', 'w:tblpX="1816"', ['90.744', '168.5', '218.09']],
+		['negative margin offset', 'margin', 'w:tblpX="-37"', ['70.104', '147.86', '197.45']],
+	])(
+		'paints the Word border grid for a %s floating table',
+		async (_name, anchor, position, rails) => {
+			const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
+				.map((side) => `<w:${side} w:val="single" w:sz="4"/>`)
+				.join('');
+			const row =
+				`<w:tr><w:trPr><w:trHeight w:val="416"/></w:trPr>` +
+				`<w:tc><w:tcPr><w:tcW w:w="1555" w:type="dxa"/></w:tcPr>${para('First')}</w:tc>` +
+				`<w:tc><w:tcPr><w:tcW w:w="992" w:type="dxa"/></w:tcPr>${para('Second')}</w:tc></w:tr>`;
+			const { model } = await docx(
+				para('Heading') +
+					`<w:tbl><w:tblPr><w:tblpPr w:horzAnchor="${anchor}" w:vertAnchor="text" ${position} w:tblpY="1"/>
 				<w:tblOverlap w:val="never"/><w:tblW w:w="2547" w:type="dxa"/><w:tblLayout w:type="fixed"/>
+				<w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar>
 				<w:tblBorders>${borders}</w:tblBorders></w:tblPr>
 				<w:tblGrid><w:gridCol w:w="1555"/><w:gridCol w:w="992"/></w:tblGrid>${row}${row}</w:tbl>` +
-				para('After'),
-		);
-		const { bytes } = await exportDocxPdf(model, { measurer });
-		expect(inspect(bytes).content).toMatch(/242\.09 [\d.]+ 0\.48 0\.48 re\nf\*/);
-	});
+					para('After'),
+			);
+			const { bytes } = await exportDocxPdf(model, { measurer });
+			const { content } = inspect(bytes);
+			const verticalEdges = [...content.matchAll(/^([\d.]+) [\d.]+ 0\.48 [\d.]+ re\nf\*/gm)];
+			expect(verticalEdges.map((edge) => edge[1])).toEqual(expect.arrayContaining(rails));
+		},
+	);
 
 	it('paints an inline text box with Word page coordinates and round corner joins', async () => {
 		const { model } = await docx(`<w:p><w:r><w:drawing><wp:inline>

@@ -2,7 +2,7 @@ import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { LayoutBorder } from '../layout/input';
 import type { LayoutCellGeometry } from '../layout/result';
 import { cssRgba } from './pdf-css-color';
-import { inWordPdfPagePoints, wordPdfBorderPx, wordPdfPx } from './pdf-units';
+import { floorWordPdfPx, inWordPdfPagePoints, wordPdfPx } from './pdf-units';
 import { wordPdfPageBaselinePx, wordPdfPageColumnPx } from './pdf-word-baseline';
 
 /** Word snaps page-level table borders to printer rows and columns before painting. */
@@ -19,11 +19,13 @@ export function paintPageCellBorders(
 		lastCell,
 		firstRow,
 		lastRow,
+		positionedByOffset,
 	}: {
 		firstCell: boolean;
 		lastCell: boolean;
 		firstRow: boolean;
 		lastRow: boolean;
+		positionedByOffset: boolean;
 	},
 ): boolean {
 	const { borders, widthPx: width } = geometry;
@@ -31,9 +33,11 @@ export function paintPageCellBorders(
 	if (Object.values(borders).some((border) => border.style !== 'solid' || border.compound))
 		return false;
 	const pt = 0.75;
-	const column = wordPdfPx(columnX);
-	const pageX = (offset: number) =>
-		wordPdfPageColumnPx(column + wordPdfPx(offset - columnX), page.width / pt) * pt;
+	// Word floors the left edge of an offset-positioned table, then rounds local grid edges.
+	const gridX = positionedByOffset ? tableX : columnX;
+	const gridColumn = positionedByOffset ? floorWordPdfPx(gridX) : wordPdfPx(gridX);
+	const pageX = (x: number) =>
+		wordPdfPageColumnPx(gridColumn + wordPdfPx(x - gridX), page.width / pt) * pt;
 	const pageY = (offset: number) => (pageHeight - wordPdfPageBaselinePx(offset, pageHeight)) * pt;
 	const x = tableX + geometry.xPx;
 	const top = pageY(rowY);
@@ -54,7 +58,7 @@ export function paintPageCellBorders(
 		page.rect(native(left), native(bottom), native(width), native(height));
 		page.op('f*');
 	};
-	const lineWidth = (border: LayoutBorder) => wordPdfBorderPx(border.widthPx);
+	const lineWidth = (border: LayoutBorder) => floorWordPdfPx(border.widthPx);
 	const rail = borders.left;
 	if (
 		rail &&

@@ -25,8 +25,8 @@ export function wordPdfPt(pt: number): number {
 	return (Math.floor((pt * 600) / 72 + 0.5 + 1e-9) * 72) / 600;
 }
 
-/** A border's width, truncated to the PDF grid in CSS pixels. */
-export function wordPdfBorderPx(px: number): number {
+/** A CSS pixel value rounded down to the Word PDF grid. */
+export function floorWordPdfPx(px: number): number {
 	return Math.floor((px * 600) / 96 + 1e-9) * (96 / 600);
 }
 
