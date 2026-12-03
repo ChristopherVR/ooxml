@@ -379,7 +379,7 @@ const WRAPS: [string, PicturePlacement['wrap']][] = [
 /** Wrapping and position of a floating `wp:anchor` picture. */
 function parsePlacement(anchor: XmlElement): PicturePlacement {
 	const wrap = WRAPS.find(([local]) => firstNS(anchor, WP_NS, local))?.[1] ?? 'none';
-	const placement: PicturePlacement = { wrap };
+	const placement: PicturePlacement = { wrap, truncateOffsetsToTwips: true };
 	const size = relativeSize(anchor);
 	if (size) placement.relativeSize = size;
 	const wrapElement = WRAPS.map(([local]) => firstNS(anchor, WP_NS, local)).find(Boolean);

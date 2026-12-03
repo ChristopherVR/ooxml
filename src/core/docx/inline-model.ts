@@ -187,6 +187,8 @@ export interface PicturePlacement {
 	offsetXPercent?: number;
 	/** `wp14:pctPosVOffset`: the vertical offset as a percentage of the `relativeFromV` area. */
 	offsetYPercent?: number;
+	/** Word truncates DrawingML position offsets to whole twips for layout. */
+	truncateOffsetsToTwips?: true;
 	/**
 	 * Clear space in CSS pixels between a wrapping object and text at its left and right: `distL` and
 	 * `distR` (1/8 in when absent) plus the `wp:effectExtent` margin on that side.

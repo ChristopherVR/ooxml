@@ -1409,10 +1409,12 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       presentation, measures the fallback's own glyphs, and embeds TrueType hinting tables.
       It lays out forced complex-script runs, paints continuous highlight and shading, and reads
       underline metrics from the font (#454, #457, #458, #459, #460, #461, #467, #468).
-- [x] **P2** Word PDF export keeps fractional floating drawing coordinates and measures paragraph
-      anchors from before their leading space. Table row property exceptions control fixed and
-      AutoFit widths, table borders share column grid lines, and row continuations retain minimum
+- [x] **P2** Word PDF export measures paragraph anchors from before their leading space. Table row
+      property exceptions control fixed and AutoFit widths, table borders share column grid
+      lines, and row continuations retain minimum
       heights and paragraph spacing (#456, #462, #465, #466, #469, #470, #472).
+- [x] **P2** DrawingML anchor layout truncates authored offsets to whole twips on both axes.
+      Saving preserves the original EMU values. Word probes cover page and text anchors.
 - [x] **P2** Word PDF export snaps solid border strokes and mixed line-spacing baselines to the
       device grid, draws and sizes run borders, sizes scripts at the nominal font size, wraps
       after a space inside a tagged control, and keeps list numbering after deleted tables

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { loadDocx, type Paragraph } from './index';
+import { createFakeMeasurer, layoutDocumentModel } from './layout/index';
 import { at } from './test-support/access';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -58,6 +59,24 @@ describe('floating pictures', () => {
 		expect(at((at(shifted.model.blocks, 0) as Paragraph).runs, 0).image?.placement?.offsetYPx).toBe(
 			50,
 		);
+	});
+
+	it('places authored offsets in whole twips while saving the original precision', async () => {
+		const picture = anchor('<wp:wrapNone/>', '<wp:posOffset>37672</wp:posOffset>').replace(
+			'<wp:posOffset>0</wp:posOffset></wp:positionV>',
+			'<wp:posOffset>-37672</wp:posOffset></wp:positionV>',
+		);
+		const loaded = await loadDocx(await fixture(`<w:p>${picture}<w:r><w:t>Text</w:t></w:r></w:p>`));
+		const page = at(layoutDocumentModel(loaded.model, createFakeMeasurer()).pages, 0);
+		const placed = at(page.floats ?? [], 0);
+		expect(placed.xPx - placed.originXPx).toBeCloseTo(59 / 15, 10);
+		expect(placed.yPx - placed.originYPx).toBeCloseTo(-59 / 15, 10);
+
+		at((at(loaded.model.blocks, 0) as Paragraph).runs, 1).text = 'Edited text';
+		const zip = await JSZip.loadAsync(await loaded.save(loaded.model));
+		const xml = await zip.file('word/document.xml')!.async('string');
+		expect(xml).toContain('<wp:posOffset>37672</wp:posOffset>');
+		expect(xml).toContain('<wp:posOffset>-37672</wp:posOffset>');
 	});
 
 	it('keeps the anchor XML when text beside a floating picture is edited', async () => {
