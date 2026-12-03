@@ -2,7 +2,7 @@
 // bar, group box, label). The drawing part holds each control as an `mc:AlternateContent` anchor
 // around a hidden shape; the sheet's `<controls>` link the shape id to a `formControlPr` part, and
 // the legacy VML drawing holds the caption. The XML of every part is kept verbatim for saving.
-import { EMU_PER_PIXEL } from '../../units/constants';
+import { EMU_PER_PIXEL, TWIPS_PER_POINT } from '../../units/constants';
 import { NS, elements, first, parseXml, relAttr, type XmlElement } from '../../xml/index';
 import { MAX_COL, MAX_ROW } from '../address';
 import type { DrawingAnchor, DrawingObject, FormControlObject, Worksheet } from '../model';
@@ -128,12 +128,13 @@ function vmlControlAnchor(shape: string): DrawingAnchor | undefined {
 /** The caption of the VML shape `_x0000_s<id>`: the text of its `v:textbox`. */
 export function vmlCaption(vml: string, shapeId: number): string | undefined {
 	const shape = vmlShape(vml, shapeId);
-	return shape === undefined ? undefined : captionInShape(shape);
+	const box = shape && vmlTextBox(shape);
+	return box ? captionInBox(box) : undefined;
 }
 
-function captionInShape(shape: string): string | undefined {
-	const box = /<v:textbox[^>]*>([\s\S]*?)<\/v:textbox>/.exec(shape)?.[1];
-	if (!box) return undefined;
+const vmlTextBox = (shape: string) => /<v:textbox[^>]*>([\s\S]*?)<\/v:textbox>/iu.exec(shape)?.[1];
+
+function captionInBox(box: string): string | undefined {
 	let stripped = box.replace(/<br\s*\/?>/gi, '\n');
 	// Repeat until stable so removing one tag cannot assemble another from what remains.
 	for (let prev = ''; prev !== stripped;) {
@@ -154,6 +155,15 @@ function captionInShape(shape: string): string | undefined {
 		.replace(/\s+/g, ' ')
 		.trim();
 	return text || undefined;
+}
+
+function captionFontInBox(box: string): FormControlObject['captionFont'] {
+	const attrs = /<font\b([^>]*)>/iu.exec(box)?.[1];
+	if (!attrs) return undefined;
+	const family = /\bface\s*=\s*(['"])(.*?)\1/iu.exec(attrs)?.[2];
+	const sizeTwips = num(/\bsize\s*=\s*(['"])(.*?)\1/iu.exec(attrs)?.[2]);
+	const sizePt = sizeTwips !== undefined && sizeTwips > 0 ? sizeTwips / TWIPS_PER_POINT : undefined;
+	return family || sizePt ? { ...(family && { family }), ...(sizePt && { sizePt }) } : undefined;
 }
 
 /**
@@ -196,8 +206,11 @@ export function attachFormControls(
 			}
 		}
 		const shape = vml ? vmlShape(vml, control.shapeId) : undefined;
-		const caption = shape === undefined ? undefined : captionInShape(shape);
+		const box = shape && vmlTextBox(shape);
+		const caption = box && captionInBox(box);
 		if (caption) control.caption = caption;
+		const captionFont = box && captionFontInBox(box);
+		if (captionFont) control.captionFont = captionFont;
 		const legacyAnchor = shape && vmlControlAnchor(shape);
 		if (legacyAnchor) control.legacyAnchor = legacyAnchor;
 		if (

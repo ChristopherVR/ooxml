@@ -330,6 +330,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Calc PDF embeds glyph advances at Calc's whole-thousandth-of-an-em precision.
 - [x] **P2** Calc PDF reads legacy VML form control positions and constrains their offsets to
       the anchor cells. Excel PDF keeps using the DrawingML positions.
+- [x] **P2** Calc PDF draws the print appearances of legacy checkboxes, option buttons and list
+      controls, with their caption fonts and compact list row spacing.
 - [x] **P2** Calc PDF can use the reference display DPI for default column padding and legacy
       control offsets. Native Calc replays establish the 144 DPI setting for nine references.
 - [x] **P2** Calc PDF uses physical font sizes and descents for worksheet text and outlines

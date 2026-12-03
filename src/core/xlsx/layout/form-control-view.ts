@@ -3,6 +3,7 @@
 // on the parts that react: `toggle`, `item` (with an index), `step-up` (increase), `step-down`,
 // `track` (a page step toward the click), `thumb` and `drop`.
 import type { FormControlObject } from '../model';
+import type { PixelBox } from './anchors';
 import { controlBounds, type ControlState } from './form-control-state';
 
 export interface FormControlViewOptions {
@@ -159,4 +160,62 @@ export function formControlSvg(
 	}
 	const label = escapeXml(control.caption ?? control.name ?? control.controlType);
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="${round(w)}" height="${round(h)}" viewBox="0 0 ${round(w)} ${round(h)}" role="img" aria-label="${label}">${body}</svg>`;
+}
+
+/** The printer appearance of a legacy control in Calc, using its static drawing units. */
+export function calcFormControlSvg(
+	control: FormControlObject,
+	state: ControlState,
+	box: PixelBox,
+	displayScale: number,
+	items: readonly string[],
+): string | undefined {
+	const points = 96 / 72;
+	const { w, h } = box;
+	const label = (text: string, x: number, y: number, family: string, sizePt: number) =>
+		`<text x="${x}" y="${y}" font-family="${escapeXml(family)},Arial,sans-serif" font-size="${sizePt * points}" fill="${TEXT}">${escapeXml(text)}</text>`;
+	let body: string;
+	if (control.controlType === 'checkbox' || control.controlType === 'radio') {
+		const radio = control.controlType === 'radio';
+		// VCL rounds the 3 mm mark and 0.2 mm outline to the printer's tenth-point grid.
+		const size = (radio ? 8.4 : 8.5) * points;
+		const unitsPerPixel = 10 / points;
+		const top = Math.floor((box.y + (h - size) / 2) * unitsPerPixel + 1e-7) / unitsPerPixel - box.y;
+		const inset = 0.6 * points;
+		const mark = (pad: number, fill: string) =>
+			radio
+				? `<circle cx="${round(size / 2)}" cy="${round(top + size / 2)}" r="${round(size / 2 - pad)}" fill="${fill}"/>`
+				: `<rect x="${round(pad)}" y="${round(top + pad)}" width="${round(size - 2 * pad)}" height="${round(size - 2 * pad)}" fill="${fill}"/>`;
+		body = mark(0, TEXT) + mark(inset, state.checked === 'mixed' ? '#C0C0C0' : '#FFFFFF');
+		if (state.checked === 'checked') {
+			if (radio) body += mark(inset * 2, TEXT);
+			else {
+				const a = 1.5 * points;
+				const b = a + 5.4 * points;
+				body += `<path d="M${a} ${top + a} L${b} ${top + b} M${b} ${top + a} L${a} ${top + b}" fill="none" stroke="${TEXT}" stroke-width="${inset}"/>`;
+			}
+		}
+		if (control.caption) {
+			const sizePt = control.captionFont?.sizePt ?? 8;
+			body += label(
+				control.caption,
+				8.5 * points + 4 * displayScale,
+				top + size / 2 + (sizePt * points * (radio ? 3.4 : 3.35)) / 8,
+				control.captionFont?.family ?? 'Segoe UI',
+				sizePt,
+			);
+		}
+	} else if (control.controlType === 'dropdown' || control.controlType === 'list') {
+		body = `<rect width="${round(w)}" height="${round(h)}" fill="#FFFFFF"/>`;
+		if (control.controlType === 'list') {
+			const row = 9.7 * points;
+			const rows = Math.max(0, Math.floor(h / row));
+			body += items
+				.slice(0, rows)
+				.map((item, i) => label(item, 2.1 * points, 8 * points + i * row, 'Tahoma', 8))
+				.join('');
+		}
+	} else return undefined;
+
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
 }

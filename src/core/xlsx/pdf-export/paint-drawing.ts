@@ -35,6 +35,7 @@ import {
 	type Worksheet,
 } from '..';
 import { isFormControl } from '../read/form-control';
+import { calcFormControlSvg } from '../layout/form-control-view';
 import { smartArtSvg } from './paint-smart-art';
 
 export interface WorksheetDrawing {
@@ -220,12 +221,11 @@ export async function prepareDrawings(
 				));
 			} else if (drawing.kind === 'formControl') {
 				const { state } = controlStateIn(workbook, sheetIndex, controls, drawing);
-				markup = formControlSvg(drawing, state, box.w, box.h, {
-					items:
-						calcPrint && drawing.controlType === 'dropdown'
-							? []
-							: controlListItems(workbook, sheetIndex, drawing),
-				});
+				const items = controlListItems(workbook, sheetIndex, drawing);
+				markup =
+					(calcPrint
+						? calcFormControlSvg(drawing, state, box, calcDisplayScale, items)
+						: undefined) ?? formControlSvg(drawing, state, box.w, box.h, { items });
 			}
 			const svg = markup && (await parseSvgMarkup(markup));
 			const kind = chart ? 'chart' : shape ? 'shape' : drawing.kind;

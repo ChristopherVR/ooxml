@@ -77,6 +77,8 @@ export interface FormControlObject {
 	/** Part name of the `formControlPr`, when the sheet references one. */
 	partName?: string;
 	caption?: string;
+	/** Font metadata from the legacy VML caption. */
+	captionFont?: { family?: string; sizePt?: number };
 	/** Whether Excel's Print Object setting excludes the control from printed pages. */
 	printObject?: false;
 	/** `fmlaLink`, as written (`$C$1`, `Sheet1!$C$1`). */

@@ -58,6 +58,7 @@ describe('worksheet shapes and form controls', () => {
 		]);
 		expect(controls[0]).toMatchObject({
 			caption: 'Enable',
+			captionFont: { family: 'Segoe UI', sizePt: 8 },
 			linkedCell: '$C$1',
 			checked: 'checked',
 			legacyAnchor: {

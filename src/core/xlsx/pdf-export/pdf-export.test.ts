@@ -355,8 +355,9 @@ it('uses the legacy form control position in a Calc PDF', async () => {
 	const control = workbook.sheets[0]!.drawings[0]!;
 	if (control.kind === 'formControl') delete control.legacyAnchor;
 	const defaultPosition = await caption();
+	const defaultHigherDpiPosition = await caption(144);
 	expect(legacyPosition! - defaultPosition!).toBeCloseTo(20, 3);
-	expect(higherDpiPosition! - defaultPosition!).toBeCloseTo(40 / 3, 3);
+	expect(higherDpiPosition! - defaultHigherDpiPosition!).toBeCloseTo(40 / 3, 3);
 });
 
 it('uses the Calc display DPI for implicit column padding', async () => {
