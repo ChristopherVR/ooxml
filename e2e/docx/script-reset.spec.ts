@@ -59,10 +59,10 @@ for (const framework of ['vanilla', 'react', 'vue', 'angular', 'svelte', 'solid'
 				const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
 				return parseFloat(getComputedStyle(walker.nextNode()!.parentElement!).fontSize);
 			});
-		const scriptSize = await size();
+		expect(await size()).toBeCloseTo(32 / 3, 3);
 		await superscript.click();
 		await expect(superscript).toHaveAttribute('aria-pressed', 'false');
-		expect(await size()).toBeCloseTo(scriptSize / 0.65, 3);
+		expect(await size()).toBeCloseTo(16, 3);
 		await editor
 			.locator('.dve-titlebar .qat')
 			.getByRole('button', { name: 'Undo', exact: true })

@@ -61,8 +61,14 @@ for (const name of ['bold', 'multiple'])
 							),
 						),
 					);
-					expect(actual.runs.map(({ restoredRunPropertiesXml: _xml, ...run }) => run)).toEqual(
-						(native.model.blocks[0] as Paragraph).runs,
+					expect(
+						actual.runs.map(
+							({ restoredRunPropertiesXml: _xml, revisionSessionId: _session, ...run }) => run,
+						),
+					).toEqual(
+						(native.model.blocks[0] as Paragraph).runs.map(
+							({ revisionSessionId: _session, ...run }) => run,
+						),
 					);
 				} else
 					expect(actual.runs).toEqual(
@@ -71,9 +77,13 @@ for (const name of ['bold', 'multiple'])
 						),
 					);
 				const reopened = await loadDocx(await loaded.save(model));
-				expect((reopened.model.blocks[0] as Paragraph).runs.some((run) => run.revision)).toBe(
-					false,
+				const sourceSessions = (loaded.model.blocks[0] as Paragraph).runs.map(
+					(run) => run.revisionSessionId,
 				);
+				expect(actual.runs.map((run) => run.revisionSessionId)).toEqual(sourceSessions);
+				const reopenedRuns = (reopened.model.blocks[0] as Paragraph).runs;
+				expect(reopenedRuns.map((run) => run.revisionSessionId)).toEqual(sourceSessions);
+				expect(reopenedRuns.some((run) => run.revision)).toBe(false);
 				expect(undo(view.state, view.dispatch)).toBe(true);
 				expect(view.state.doc.eq(before)).toBe(true);
 				expect(redo(view.state, view.dispatch)).toBe(true);

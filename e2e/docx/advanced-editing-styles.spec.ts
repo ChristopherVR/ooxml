@@ -62,8 +62,9 @@ test('direct and inherited scripts keep their smaller size and compose with base
 		}
 		return result;
 	});
+	expect(metrics.Normal!.size).toBeCloseTo(16, 4);
 	for (const text of ['Super', 'Sub', 'Inherited', 'Raised'])
-		expect(metrics[text]!.size / metrics.Normal!.size).toBeCloseTo(0.65, 4);
+		expect(metrics[text]!.size).toBeCloseTo(32 / 3, 4);
 	expect(metrics.Inherited!.align).toBe('super');
 	expect(metrics.Raised!.align).toBe('super');
 	expect(metrics.Raised!.top).toBeCloseTo(-4, 4);

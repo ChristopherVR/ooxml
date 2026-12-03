@@ -25,16 +25,14 @@ export function resolveFormattingRange(
 	to: number,
 	mode: 'accept' | 'reject',
 ): void {
-	const pieces: { from: number; to: number; node: ProseMirrorNode; revision: Revision }[] = [];
+	const pieces: { from: number; to: number; node: ProseMirrorNode }[] = [];
 	tr.doc.nodesBetween(from, to, (node, pos) => {
 		if (!node.isInline) return;
-		const revision = formattingRevision(node);
-		if (revision)
+		if (formattingRevision(node))
 			pieces.push({
 				from: Math.max(from, pos),
 				to: Math.min(to, pos + node.nodeSize),
 				node,
-				revision,
 			});
 	});
 	for (const piece of pieces) {
@@ -56,7 +54,7 @@ export function resolveFormattingRange(
 				tr.addMark(piece.from, piece.to, properties.type.create({ props }));
 			continue;
 		}
-		const run: TextRun = { text: '', revision: piece.revision };
+		const run: TextRun = { ...properties.attrs.props, text: '' };
 		restoreRunFormatting(run);
 		for (const mark of piece.node.marks)
 			if (FORMAT_MARKS.has(mark.type.name)) tr.removeMark(piece.from, piece.to, mark);
