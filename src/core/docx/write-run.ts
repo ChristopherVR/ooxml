@@ -14,6 +14,7 @@ import {
 import { writeBorderSide } from './table-defaults';
 import { setExtendedRunProperties } from './write-run-extra';
 import { fractionToThemeByte } from './theme-color';
+import { THEME_FONT_ATTRIBUTES } from './theme-model';
 import { createImageRun } from './write-drawing';
 import type { RelationshipAllocator } from './relationship-allocator';
 import { writeRunFormatRevision } from './write-revisions';
@@ -228,16 +229,13 @@ export function setRunProperties(
 			}
 			if (run.fontFamilyEastAsia) setAttribute(fonts, 'eastAsia', run.fontFamilyEastAsia);
 			if (run.fontFamilyComplexScript) setAttribute(fonts, 'cs', run.fontFamilyComplexScript);
-			const themeAttribute: Record<'ascii' | 'hAnsi' | 'eastAsia' | 'cs', [string, string]> = {
-				ascii: ['asciiTheme', 'Ascii'],
-				hAnsi: ['hAnsiTheme', 'HAnsi'],
-				eastAsia: ['eastAsiaTheme', 'EastAsia'],
-				cs: ['cstheme', 'Bidi'],
-			};
 			for (const script of ['ascii', 'hAnsi', 'eastAsia', 'cs'] as const) {
-				const role = run.fontTheme?.[script];
-				const [attribute, suffix] = themeAttribute[script];
-				if (role) setAttribute(fonts, attribute, `${role}${suffix}`);
+				const ref = run.fontTheme?.[script];
+				const [attribute, suffix] = THEME_FONT_ATTRIBUTES[script];
+				if (ref) {
+					const name = ref === 'major' || ref === 'minor' ? `${ref}${suffix}` : ref;
+					setAttribute(fonts, attribute, name);
+				}
 			}
 			props.appendChild(fonts);
 		}

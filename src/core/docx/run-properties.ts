@@ -3,6 +3,7 @@ import type { RunFormatting } from './run-style-model';
 import type { TextRun } from './model';
 import {
 	isStHighlightColor,
+	isStTheme,
 	isStThemeColor,
 	isStVerticalAlignRun,
 } from './generated/wml-simple-types';
@@ -21,6 +22,7 @@ import { elements, first, getW, type XmlElement } from './xml';
 import { isWordUnderlineStyle } from './underline';
 import { borderSide } from './table-borders';
 import { parseLigatures, WORD_2010_NS } from './ligatures';
+import { THEME_FONT_ATTRIBUTES } from './theme-model';
 
 /** The run's `w14:shadow` text effect (absent attributes are zero), or undefined without one. */
 function parseTextShadow(props: XmlElement): TextRun['textShadow'] {
@@ -129,16 +131,17 @@ export function parseRunProperties(props: XmlElement | undefined): RunFormatting
 	const complexScript = getW(fonts, 'cs');
 	if (complexScript) result.fontFamilyComplexScript = complexScript;
 	const fontTheme: RunFormatting['fontTheme'] = {};
-	for (const [xmlKey, script] of [
-		['asciiTheme', 'ascii'],
-		['hAnsiTheme', 'hAnsi'],
-		['eastAsiaTheme', 'eastAsia'],
-		['cstheme', 'cs'],
-	] as const) {
+	for (const script of ['ascii', 'hAnsi', 'eastAsia', 'cs'] as const) {
+		const [xmlKey, suffix] = THEME_FONT_ATTRIBUTES[script];
 		const value = getW(fonts, xmlKey);
-		// ST_Theme: major or minor followed by Ascii, HAnsi, EastAsia or Bidi.
-		if (value?.startsWith('major')) fontTheme[script] = 'major';
-		else if (value?.startsWith('minor')) fontTheme[script] = 'minor';
+		if (!isStTheme(value)) continue;
+		const role = value.startsWith('major') ? 'major' : 'minor';
+		const usesLatin = script === 'ascii' || script === 'hAnsi';
+		fontTheme[script] =
+			value === `${role}${suffix}` ||
+			(usesLatin && (value.endsWith('Ascii') || value.endsWith('HAnsi')))
+				? role
+				: value;
 	}
 	if (Object.keys(fontTheme).length) result.fontTheme = fontTheme;
 	const color = first(props, 'color');

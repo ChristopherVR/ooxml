@@ -1,5 +1,5 @@
 import { withAutoTextColor } from './auto-text-color';
-import { themeLatinFont } from '../default-theme';
+import { resolveThemeFontReference } from '../default-theme';
 import { applyLineGrid } from './line-grid';
 import { scriptLayoutRuns } from './script-fonts';
 import type {
@@ -441,14 +441,14 @@ export function adaptDocumentModel(
 			...(tableStyleRun && { tableStyleRun }),
 			overrideTableStyleFontSizeAndJustification: model.overrideTableStyleFontSizeAndJustification,
 		});
-		const role = formatting.fontTheme?.ascii ?? formatting.fontTheme?.hAnsi;
 		// Word draws a symbol (`w:sym`) in its own font, whatever the run's font is.
-		const latin = (role ? themeLatinFont(theme, role) : undefined) ?? formatting.fontFamily;
-		const csRole = formatting.fontTheme?.cs;
+		const latin =
+			resolveThemeFontReference(theme, formatting.fontTheme?.ascii, 'ascii') ??
+			formatting.fontFamily;
 		const family =
 			(symbolOnly(run) && run.symbol?.font) ||
 			(formatting.forceComplexScript
-				? (csRole && theme?.fonts[csRole]?.complexScript) ||
+				? resolveThemeFontReference(theme, formatting.fontTheme?.cs, 'cs') ||
 					formatting.fontFamilyComplexScript ||
 					latin
 				: latin);

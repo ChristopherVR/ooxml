@@ -5,6 +5,7 @@
  * each counted line, on its baseline, in the Line Number style's font. DOM-free.
  */
 import { resolveRunFormatting, type DocumentModel, type PageBorders, type TextRun } from '../index';
+import { resolveThemeFontReference } from '../default-theme';
 import {
 	DEFAULT_FONT_SIZE_PT,
 	layoutBorder,
@@ -83,9 +84,12 @@ function lineNumberFont(model: DocumentModel) {
 	const formatting = resolveRunFormatting({ text: '', style: 'LineNumber' } as TextRun, {
 		runCatalog: model.characterStyles,
 	});
-	const role = formatting.fontTheme?.ascii ?? formatting.fontTheme?.hAnsi;
 	const family =
-		formatting.fontFamily ?? (role ? model.theme?.fonts[role]?.latin : undefined) ?? 'Calibri';
+		formatting.fontFamily ??
+		(model.theme
+			? resolveThemeFontReference(model.theme, formatting.fontTheme?.ascii, 'ascii')
+			: undefined) ??
+		'Calibri';
 	return {
 		fontFamily: family,
 		fontSizePt: formatting.fontSize ?? DEFAULT_FONT_SIZE_PT,

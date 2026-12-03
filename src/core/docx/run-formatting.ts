@@ -61,6 +61,7 @@ export const DIRECT_RUN_PROPERTY_KEYS = [
 
 function mergeRunStyle(prior: RunFormatting, next: RunFormatting): RunFormatting {
 	const result = mergeDefined(prior, next);
+	if (next.fontTheme) result.fontTheme = { ...prior.fontTheme, ...next.fontTheme };
 	replaceThemeFallbacks(result, next);
 	return result;
 }
@@ -83,8 +84,7 @@ function replaceThemeFallbacks(result: RunFormatting, next: RunFormatting): void
 			else delete result.fontTheme;
 		}
 	}
-	if ((next.fontTheme?.ascii || next.fontTheme?.hAnsi) && next.fontFamily === undefined)
-		delete result.fontFamily;
+	if (next.fontTheme?.ascii && next.fontFamily === undefined) delete result.fontFamily;
 }
 
 type Resolver = (id: string | undefined) => RunFormatting | undefined;
@@ -169,10 +169,12 @@ const baseRunCaches = new WeakMap<RunStyleCatalog, WeakMap<object, Map<string, B
 
 function applyOverrides(result: RunFormatting, level: RunFormatting): void {
 	for (const key in level) {
+		if (key === 'fontTheme') continue;
 		if (!OVERRIDE_KEY_SET.has(key)) continue;
 		const value = (level as Record<string, unknown>)[key];
 		if (value !== undefined) (result as Record<string, unknown>)[key] = value;
 	}
+	if (level.fontTheme) result.fontTheme = { ...result.fontTheme, ...level.fontTheme };
 	if (
 		level.color !== undefined ||
 		level.colorTheme !== undefined ||

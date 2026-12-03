@@ -1,6 +1,6 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import type { ThemeColorSlot } from '../drawingml/theme-model';
-import type { StThemeColor } from './generated/wml-simple-types';
+import type { StTheme, StThemeColor } from './generated/wml-simple-types';
 import type { ThemeFormatScheme } from '../drawingml/format-scheme';
 /** Theme color scheme slots (`a:clrScheme` children): the neutral DrawingML slots. */
 export type { ThemeColorSlot };
@@ -21,6 +21,8 @@ export interface ThemeCatalog {
 	colors: Partial<Record<ThemeColorSlot, string>>;
 	colorMapping: Partial<Record<'bg1' | 'tx1' | 'bg2' | 'tx2', ThemeColorSlot>>;
 	fonts: { major: ThemeFontSet; minor: ThemeFontSet };
+	/** Supplemental font scripts chosen by the document's `w:themeFontLang` settings. */
+	fontScripts?: Partial<Record<'eastAsia' | 'cs', string>>;
 }
 /** A direct theme color reference kept alongside (not instead of) any resolved RGB fallback. */
 export interface ThemeColorReference {
@@ -31,6 +33,14 @@ export interface ThemeColorReference {
 }
 export type ThemeFontScript = 'ascii' | 'hAnsi' | 'eastAsia' | 'cs';
 export type ThemeFontRole = 'major' | 'minor';
+/** The full token is kept when its target script differs from the run's font slot. */
+export type ThemeFontReference = ThemeFontRole | StTheme;
+export const THEME_FONT_ATTRIBUTES = {
+	ascii: ['asciiTheme', 'Ascii'],
+	hAnsi: ['hAnsiTheme', 'HAnsi'],
+	eastAsia: ['eastAsiaTheme', 'EastAsia'],
+	cs: ['cstheme', 'Bidi'],
+} as const;
 /** Word `ST_Underline` styles beyond the plain single-line toggle. */
 export type WordUnderlineStyle =
 	| 'single'

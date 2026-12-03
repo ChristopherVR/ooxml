@@ -11,7 +11,7 @@ import {
 	type TextRun,
 } from 'ooxml-core/docx';
 import { appendInlineNode } from './run-adapter';
-import { ligatureStyle, smallCapsRuns } from 'ooxml-core/docx/ui';
+import { ligatureStyle, resolveThemeFontReference, smallCapsRuns } from 'ooxml-core/docx/ui';
 import { cssFontStack } from 'ooxml-core/docx/layout';
 import { smallCapsPieceCss } from './small-caps-dom';
 import { segmentByScript } from 'ooxml-core/text';
@@ -30,8 +30,7 @@ export function themeFontOf(
 	formatting: RunFormatting,
 	theme: Theme | undefined,
 ): string | undefined {
-	const role = formatting.fontTheme?.ascii ?? formatting.fontTheme?.hAnsi;
-	return role && theme ? theme.fonts[role]?.latin : undefined;
+	return theme ? resolveThemeFontReference(theme, formatting.fontTheme?.ascii, 'ascii') : undefined;
 }
 
 const safeColor = (value: string | undefined) =>

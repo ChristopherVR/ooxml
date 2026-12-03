@@ -2,6 +2,7 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { loadDocx, resolveRunFormatting, saveDocx } from './index';
+import { createFakeMeasurer, layoutDocumentModel } from './layout/index';
 import { parseRunProperties } from './run-properties';
 import { parseXml, WORD_NS } from './xml';
 import { expectParagraph } from './test-support/access';
@@ -39,6 +40,35 @@ describe('run font slots', () => {
 			/w:ascii="Verdana"[^>]*w:hAnsi="Georgia"|w:hAnsi="Georgia"[^>]*w:ascii="Verdana"/,
 		);
 	});
+
+	it('uses the document’s supplemental font for a theme token targeting another script', async () => {
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${WORD_NS}"><w:body><w:p><w:r><w:rPr><w:rFonts w:asciiTheme="majorBidi" w:hAnsiTheme="majorEastAsia"/></w:rPr><w:t>Aé</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`,
+		);
+		zip.file(
+			'word/settings.xml',
+			`<w:settings xmlns:w="${WORD_NS}"><w:themeFontLang w:bidi="ar-SA" w:eastAsia="ja-JP"/></w:settings>`,
+		);
+		zip.file(
+			'word/theme/theme1.xml',
+			'<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:themeElements><a:fontScheme name="Fixture"><a:majorFont><a:latin typeface="Calibri Light"/><a:ea typeface="Verdana"/><a:cs typeface="Georgia"/><a:font script="Arab" typeface="Times New Roman"/><a:font script="Jpan" typeface="Courier New"/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/></a:minorFont></a:fontScheme></a:themeElements></a:theme>',
+		);
+		const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const { pages } = layoutDocumentModel(model, createFakeMeasurer());
+		const block = pages[0]?.columns[0]?.blocks[0];
+		expect(block?.kind === 'paragraph' && block.lines[0]?.fragments).toMatchObject([
+			{ text: 'A', fontFamily: 'Times New Roman' },
+			{ text: 'é', fontFamily: 'Courier New' },
+		]);
+
+		const run = expectParagraph(model.blocks[0]).runs[0]!;
+		run.fontTheme = { ascii: 'minorBidi', hAnsi: 'majorEastAsia' };
+		const { model: loaded } = await loadDocx(await saveDocx(model));
+		expect(expectParagraph(loaded.blocks[0]).runs[0]?.fontTheme).toEqual(run.fontTheme);
+		expect(loaded.theme?.fontScripts).toEqual({ cs: 'Arab', eastAsia: 'Jpan' });
+	});
 });
 
 describe('an ASCII font alone leaves the hAnsi font inherited', () => {
@@ -69,5 +99,19 @@ describe('an ASCII font alone leaves the hAnsi font inherited', () => {
 			runCatalog: { docDefaults: { fontTheme: { ascii: 'minor', hAnsi: 'minor' } }, styles: [] },
 		} as unknown as Parameters<typeof resolveRunFormatting>[1]);
 		expect(resolved.fontTheme).toBeUndefined();
+	});
+
+	it('keeps the inherited ASCII theme when only the hAnsi theme changes', () => {
+		const resolved = resolveRunFormatting(
+			{ text: 'Aé', fontTheme: { hAnsi: 'majorBidi' } },
+			{
+				runCatalog: {
+					docDefaults: { fontTheme: { ascii: 'minor', hAnsi: 'minor' } },
+					styles: {},
+					warnings: [],
+				},
+			},
+		);
+		expect(resolved.fontTheme).toEqual({ ascii: 'minor', hAnsi: 'majorBidi' });
 	});
 });

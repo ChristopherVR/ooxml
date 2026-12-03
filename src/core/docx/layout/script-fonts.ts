@@ -1,5 +1,5 @@
 import { resolveFontForScript, segmentByScript } from '../../text/unicode-script-detection';
-import { themeLatinFont } from '../default-theme';
+import { resolveThemeFontReference } from '../default-theme';
 import type { RunFormatting } from '../run-style-model';
 import type { ThemeCatalog } from '../theme-model';
 import type { LayoutRun } from './input';
@@ -15,8 +15,8 @@ export function hAnsiFont(
 	formatting: RunFormatting,
 	theme: ThemeCatalog | undefined,
 ): string {
-	const role = formatting.fontTheme?.hAnsi ?? formatting.fontHAnsiTheme;
-	return (role && themeLatinFont(theme, role)) || formatting.fontFamilyHAnsi || latin;
+	const ref = formatting.fontTheme?.hAnsi ?? formatting.fontHAnsiTheme;
+	return resolveThemeFontReference(theme, ref, 'hAnsi') || formatting.fontFamilyHAnsi || latin;
 }
 
 /** `segmentByScript` with the `w:hAnsi` font told apart from the ASCII one in the Latin groups. */
@@ -58,14 +58,15 @@ export function scriptLayoutRuns(
 	)
 		return [run];
 	const latin = run.fontFamily || DEFAULT_FONT_FAMILY;
-	const eaRole = formatting.fontTheme?.eastAsia;
-	const csRole = formatting.fontTheme?.cs;
 	const fonts = {
 		latin,
-		eastAsia: formatting.fontFamilyEastAsia || (eaRole && theme?.fonts[eaRole]?.eastAsia) || latin,
+		eastAsia:
+			formatting.fontFamilyEastAsia ||
+			resolveThemeFontReference(theme, formatting.fontTheme?.eastAsia, 'eastAsia') ||
+			latin,
 		complexScript:
 			formatting.fontFamilyComplexScript ||
-			(csRole && theme?.fonts[csRole]?.complexScript) ||
+			resolveThemeFontReference(theme, formatting.fontTheme?.cs, 'cs') ||
 			latin,
 		symbol: latin,
 		hAnsi: hAnsiFont(latin, formatting, theme),

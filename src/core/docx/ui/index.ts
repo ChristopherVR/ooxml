@@ -65,6 +65,7 @@ export * from './theme/css-vars';
 export * from './theme/defaults';
 export * from './theme/element';
 export * from './theme/types';
+export { resolveThemeFontReference } from '../default-theme';
 export * from './word-count';
 export * from './zoom-fit';
 export * from './content-control-commands';

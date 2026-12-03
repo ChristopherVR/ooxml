@@ -215,6 +215,7 @@ export function editDocumentDesign(model: DocumentModel, edit: DesignEdit): Docu
 						(color) => color && resolveDrawingColor(color)?.hex.slice(1).toUpperCase(),
 					),
 					colorMapping: theme.colorMapping,
+					...(theme.fontScripts ? { fontScripts: theme.fontScripts } : {}),
 				},
 			};
 		case 'colors':

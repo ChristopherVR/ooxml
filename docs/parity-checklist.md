@@ -943,6 +943,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 
 ### Layout and rendering
 
+- [x] **P2** ASCII and high-ANSI font slots can select another script's theme face. Word uses
+      the supplemental face for the document's `w:themeFontLang`. The source tokens survive
+      editing and saving.
 - [x] **P2** A table row with omitted trailing columns retains the valid vertical merges in its
       other rows. In the Indonesian floating-table corpus document this restores Word's 13-page
       count when the theme's Times New Roman is available.

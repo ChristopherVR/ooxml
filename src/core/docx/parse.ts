@@ -31,7 +31,7 @@ import { parsePageBackground } from './page-background';
 import { parseRunStyleCatalog } from './character-styles';
 import { readLatentStyles } from './latent-styles';
 import { parseTableStyleCatalog } from './table-styles';
-import { parseTheme, parseColorSchemeMappingFromRoot } from './theme';
+import { parseTheme, parseColorSchemeMappingFromRoot, themeFontScriptsFromSettings } from './theme';
 import { readWordThemeMedia } from './theme-media';
 const STRICT_WORD_NS = 'http://purl.oclc.org/ooxml/wordprocessingml/main';
 
@@ -234,6 +234,8 @@ export async function readPackage(
 			model.theme.colorMapping = withParseWarnings(schemaWarnings, () =>
 				parseColorSchemeMappingFromRoot(settingsRoot),
 			);
+			const fontScripts = themeFontScriptsFromSettings(settingsRoot);
+			if (fontScripts.cs || fontScripts.eastAsia) model.theme.fontScripts = fontScripts;
 		}
 		model.warnings.push(
 			'Theme colors and fonts resolve for rendering through a separate layer; direct theme references are preserved and never flattened onto runs. Theme tint and shade quantization is approximate.',

@@ -48,6 +48,27 @@ export function themeCatalogOf(theme: DrawingTheme, resolveColor = themeSlotHex)
 	};
 }
 
+/** Resolves the script aliases Word uses to select the theme's supplemental typefaces. */
+export function themeFontScriptsFromSettings(
+	root: XmlElement,
+): NonNullable<ThemeCatalog['fontScripts']> {
+	const language = root.getElementsByTagNameNS(WORD_NS, 'themeFontLang')[0] as
+		| XmlElement
+		| undefined;
+	const scriptFor = (value: string | undefined) => {
+		if (!value) return undefined;
+		try {
+			const script = new Intl.Locale(value).maximize().script;
+			return script === 'Kore' ? 'Hang' : (script ?? 'Latn');
+		} catch {
+			return 'Latn';
+		}
+	};
+	const eastAsia = scriptFor(getW(language, 'eastAsia'));
+	const cs = scriptFor(getW(language, 'bidi'));
+	return { ...(eastAsia ? { eastAsia } : {}), ...(cs ? { cs } : {}) };
+}
+
 export const MAPPING_KEYS = ['bg1', 'tx1', 'bg2', 'tx2'] as const;
 export const TOKEN_TO_SLOT: Record<StWmlColorSchemeIndex, ThemeColorSlot> = {
 	dark1: 'dk1',
