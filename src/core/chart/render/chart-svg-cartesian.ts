@@ -193,7 +193,21 @@ export function cartesianAxes(
 			? (i: number): number => plot.y + plot.h - bandSize * (index(i) + 0.5) // first category at the bottom, as Excel
 			: (i: number): number => plot.x + bandSize * (index(i) + (crossesOnCategory ? 0 : 0.5)));
 	out.push(chartAreaRect(model, 'plotArea', plot));
-	out.push(axisGridlines(model, model.axes?.value, scale.ticks, value, plot, horizontal));
+	const gridModel =
+		histogram || waterfall
+			? {
+					...model,
+					appearance: {
+						...model.appearance,
+						gridlineMajor: {
+							lineColor: '#8B8B8B',
+							lineWidth: 1,
+							...model.appearance?.gridlineMajor,
+						},
+					},
+				}
+			: model;
+	out.push(axisGridlines(gridModel, model.axes?.value, scale.ticks, value, plot, horizontal));
 	if (model.axes?.category?.source.majorGridlines || model.axes?.category?.source.minorGridlines)
 		out.push(
 			axisGridlines(

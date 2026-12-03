@@ -300,6 +300,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       and page counts of all 66 Calc workbook references.
 - [x] **P2** Calc PDF draws shared worksheet borders over the cell fills with Calc's line
       widths. Automatic row heights account for single-line wrapped text and thicker borders.
+- [x] **P2** Calc PDF uses the extended chart gridline defaults for histogram and waterfall
+      charts. The second and third chart-family pages retain their extracted text match.
 - [ ] **P2** Calc PDF parity still needs additional pivot refresh and cross-tab layouts and
       closer visual agreement on worksheet cells, drawings and charts.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
