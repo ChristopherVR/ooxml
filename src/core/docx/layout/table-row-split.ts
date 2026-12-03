@@ -12,7 +12,7 @@ interface CellSplit {
 }
 
 /** Splits one cell's already-laid-out paragraph boxes at `cutHeightPx`, never mid-line. */
-function splitCellAtHeight(
+export function splitCellAtHeight(
 	boxes: LayoutParagraphBox[],
 	cutHeightPx: number,
 	paragraphCuts?: ReadonlyMap<string, number>,

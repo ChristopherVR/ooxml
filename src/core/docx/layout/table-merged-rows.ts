@@ -41,6 +41,7 @@ export class MergedRowPlan {
 		layout: (row: LayoutTableRow) => RowLayout,
 		availablePx: number,
 		freshAvailablePx?: () => number,
+		flow?: (start: LayoutTableRow, covered: LayoutTableRow[]) => boolean,
 	): void {
 		const start = this.rows[index];
 		const spans = start?.cells.map((cell) => cell.rowSpan ?? 1) ?? [];
@@ -66,6 +67,10 @@ export class MergedRowPlan {
 		// A merge whose text already fits the rows it covers changes no row, so a last row that
 		// breaks across pages leaves the first row at its natural height, as in Word.
 		const spanHeight = heights.reduce((sum, h) => sum + h, 0);
+		const crossesPage = spans.some(
+			(span, cell) => span > 1 && (natural[0]?.geometry[cell]?.contentHeightPx ?? 0) > availablePx,
+		);
+		if ((crossesPage || (grows && spanHeight > availablePx)) && flow?.(start, covered)) return;
 		if (grows && spanHeight > availablePx) {
 			// If the first row moves intact, measure the merge against its new column.
 			const first = natural[0]!;

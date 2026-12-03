@@ -823,9 +823,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       export (`tdf134676`).
 - [ ] **P2** A vertically merged cell with rotated text can force extra pages. `tdf127118` exports
       to four pages here and two pages in Word and LibreOffice.
-- [ ] **P2** Paginate a long vertically merged cell alongside its neighboring rows. Word lays out
-      those rows while the merged text continues across pages. Our export can delay the neighboring
-      rows and add a page, as in the 54-page export of Word's 53-page report (`0483b388a67b`).
+- [x] **P2** Paginate long, top-aligned merged text alongside its neighboring rows. The report
+      `0483b388a67b` exports to 53 pages, matching Word.
+- [ ] **P2** Match Word's line breaks and raster output on the 53-page report (`0483b388a67b`).
 - [x] **P2** Keep modern continuous sections with the same bottom margin on the physical
       page that owns their footnote area. The LibreOffice `tdf139336` corpus case keeps all
       ten notes and paginates on one page, as Word does (#492).
