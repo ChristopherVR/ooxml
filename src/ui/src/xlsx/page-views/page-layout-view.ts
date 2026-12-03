@@ -10,7 +10,6 @@ import {
 	pageViewCellRect,
 	pageViewHit,
 	pageViewLayout,
-	type CellRange,
 	type GridMetrics,
 	type PageViewLayout,
 	type PageViewPage,
@@ -18,7 +17,7 @@ import {
 } from 'ooxml-core/xlsx';
 import type { EditorContext } from 'ooxml-core/xlsx/ui';
 import { extendSelection, selectCell } from 'ooxml-core/xlsx/ui';
-import type { GridClipboard } from '../clipboard';
+import { createPageLayoutClipboard, pageRects } from './page-layout-clipboard';
 import { pageTable } from '../print-pages';
 import { editBand, renderBand, type BandOptions } from './page-layout-bands';
 import { PAGE_LAYOUT_CSS } from './page-layout-css';
@@ -93,26 +92,12 @@ export function createPageLayoutView(
 	};
 	const sheetIndex = () => ctx.activeSheet();
 
-	// Copy, cut and paste run through the grid's own clipboard (one code path for every view): its
-	// native events are routed from this view's root, and its marquee is painted here too.
-	let clipboard: GridClipboard | undefined;
-	let detachClipboard = () => {};
-	const bindClipboard = () => {
-		const next = (ctx.grid() as { clipboard?: GridClipboard } | undefined)?.clipboard;
-		if (next === clipboard) return;
-		detachClipboard();
-		clipboard = next;
-		if (!next) return void (detachClipboard = () => {});
-		const detachEvents = next.attach(
-			root,
-			(event) => event.target === root && !editor.editing && !bandEditing,
-		);
-		const offMarquee = next.onMarquee(() => active && !frame && paintSelection());
-		detachClipboard = () => {
-			detachEvents();
-			offMarquee();
-		};
-	};
+	const clipboard = createPageLayoutClipboard({
+		ctx,
+		root,
+		busy: () => editor.editing || bandEditing,
+		repaint: () => active && !frame && paintSelection(),
+	});
 	const bandOptions = (): BandOptions | undefined =>
 		layout && ctx.workbook()
 			? { ctx, doc, layout, sheetIndex: sheetIndex(), fileName: fileName(), date: new Date() }
@@ -251,28 +236,12 @@ export function createPageLayoutView(
 		done: () => root.focus({ preventScroll: true }),
 	});
 
-	/** The part of `range` on each page, as one rectangle per page (pages split a range). */
-	const pageRects = (range: CellRange): PageViewRect[] => {
-		const rects: PageViewRect[] = [];
-		if (!layout || !metrics) return rects;
-		for (const page of layout.pages) {
-			const rows = page.rows.filter((r) => r >= range.start.row && r <= range.end.row);
-			const cols = page.columns.filter((c) => c >= range.start.col && c <= range.end.col);
-			if (!rows.length || !cols.length) continue;
-			const a = pageViewCellRect(layout, metrics, page.number, rows[0]!, cols[0]!);
-			const b = pageViewCellRect(layout, metrics, page.number, rows.at(-1)!, cols.at(-1)!);
-			if (a && b)
-				rects.push({ x: a.x, y: a.y, width: b.x + b.width - a.x, height: b.y + b.height - a.y });
-		}
-		return rects;
-	};
-
 	function paintSelection(): void {
 		selection.replaceChildren();
 		const sel = ctx.selection.get();
 		if (!layout || !metrics || sel.sheet !== sheetIndex()) return;
 		for (const range of sel.ranges)
-			for (const rect of pageRects(range)) {
+			for (const rect of pageRects(layout, metrics, range)) {
 				const shade = el(doc, 'div', 'xpl-shade');
 				css(shade, rect);
 				selection.append(shade);
@@ -286,9 +255,9 @@ export function createPageLayoutView(
 			selection.append(box);
 		}
 		// The copy marquee (marching ants) of the grid's clipboard, on the sheet it was made on.
-		const ants = clipboard?.marquee();
-		if (ants && ants.sheet === sheetIndex())
-			for (const rect of pageRects(ants.range)) {
+		const ants = clipboard.marquee();
+		if (ants)
+			for (const rect of pageRects(layout, metrics, ants.range)) {
 				const box = el(doc, 'div', 'xpl-ants');
 				css(box, rect);
 				selection.append(box);
@@ -374,10 +343,7 @@ export function createPageLayoutView(
 	resize?.observe(root);
 	root.addEventListener('keydown', (event) => {
 		if (editor.editing || bandEditing || event.target !== root) return;
-		if (event.key === 'Escape' && clipboard?.clearMarquee()) {
-			event.preventDefault();
-			return;
-		}
+		if (clipboard.handleKey(event)) return;
 		const sel = ctx.selection.get();
 		const at = sel.active;
 		const workbook = ctx.workbook();
@@ -429,7 +395,7 @@ export function createPageLayoutView(
 			active = on;
 			root.hidden = !on;
 			if (on) {
-				bindClipboard();
+				clipboard.bind();
 				render();
 			} else {
 				editor.cancel();
@@ -438,7 +404,7 @@ export function createPageLayoutView(
 		},
 		destroy() {
 			offSelection();
-			detachClipboard();
+			clipboard.destroy();
 			resize?.disconnect();
 			offModel();
 			root.remove();

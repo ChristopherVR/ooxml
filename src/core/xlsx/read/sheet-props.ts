@@ -11,7 +11,13 @@ import type {
 	SheetViewKey,
 	SplitPane,
 } from '../model';
-import { VIEW_KEYS, VIEW_ZOOM_ATTRIBUTE, viewKeyOf } from '../view-zoom';
+import {
+	VIEW_KEYS,
+	VIEW_ZOOM_ATTRIBUTE,
+	VIEW_ZOOM_DEFAULT,
+	clampZoom,
+	viewKeyOf,
+} from '../view-zoom';
 import type { XmlElement } from '../../xml/index';
 import { readModernHash } from './password-hash';
 import { readFilterColumn } from './filter-columns';
@@ -52,11 +58,12 @@ function readViewZooms(node: XmlElement, view: SheetView): void {
 		return value ? value : undefined;
 	};
 	const shown = viewKeyOf(view.mode);
-	view.zoom = numAttr(node, 'zoomScale') || own(shown) || 100;
+	view.zoom = clampZoom(numAttr(node, 'zoomScale') || own(shown) || 100);
 	const others: NonNullable<SheetView['otherZooms']> = {};
 	for (const key of VIEW_KEYS) {
 		const value = own(key);
-		if (key !== shown && value !== undefined) others[key] = value;
+		if (key !== shown && value !== undefined)
+			others[key] = clampZoom(value, VIEW_ZOOM_DEFAULT[key]);
 	}
 	if (Object.keys(others).length) view.otherZooms = others;
 }

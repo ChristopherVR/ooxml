@@ -1,6 +1,6 @@
 import { parseAddress, type CellAddress } from '../address';
 import type { DefinedName, FreezePane, IgnoredError, SheetView, SplitPane } from '../model';
-import { switchViewMode } from '../view-zoom';
+import { applyViewState, type ViewStatePatch } from '../view-zoom';
 import { type EditContext, sheetAt } from './context';
 
 /** Freezes the top `rows` and left `cols` (both zero, or undefined, unfreezes). */
@@ -54,6 +54,20 @@ export function setSplit(
 	);
 }
 
+/**
+ * Changes the zoom or the view (Normal, Page Layout, Page Break Preview) of a sheet in place.
+ * Like Excel's Window.Zoom and Window.View this is not an undo step and leaves the workbook
+ * saved; returns true when something changed.
+ */
+export function setViewState(ctx: EditContext, s: number, patch: ViewStatePatch): boolean {
+	const sheet = sheetAt(ctx.workbook, s);
+	const next = structuredClone(sheet.view);
+	applyViewState(next, patch);
+	if (JSON.stringify(next) === JSON.stringify(sheet.view)) return false;
+	sheet.view = next;
+	return true;
+}
+
 /** Patches the sheet view (zoom, gridlines, headers, selection, ...). */
 export function setSheetView(ctx: EditContext, s: number, patch: Partial<SheetView>): void {
 	const sheet = sheetAt(ctx.workbook, s);
@@ -68,12 +82,11 @@ export function setSheetView(ctx: EditContext, s: number, patch: Partial<SheetVi
 				view.mode = sheet.view.mode;
 				view.zoom = sheet.view.zoom;
 				if (sheet.view.otherZooms) view.otherZooms = { ...sheet.view.otherZooms };
-				switchViewMode(view, patch.mode);
-				view.mode = patch.mode;
+				applyViewState(view, { mode: patch.mode });
 			}
 			for (const key of Object.keys(view) as (keyof SheetView)[])
 				if (view[key] === undefined) delete view[key];
-			if (patch.zoom !== undefined) view.zoom = Math.max(10, Math.min(400, Math.round(patch.zoom)));
+			if (patch.zoom !== undefined) applyViewState(view, { zoom: patch.zoom });
 			sheet.view = view;
 		},
 		{

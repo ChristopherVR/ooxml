@@ -42,7 +42,7 @@ it('opens Print Titles on the Sheet tab and edits the scoped name in one undo st
 	}
 });
 
-it('creates a legacy note and switches to Page Layout with undo', async () => {
+it('creates a legacy note and switches to Page Layout (a view switch is not undoable)', async () => {
 	const ctx = createTestContext();
 	const stop = installCommands(ctx);
 	try {
@@ -56,9 +56,9 @@ it('creates a legacy note and switches to Page Layout with undo', async () => {
 		expect(sheet?.comments[0]?.replies).toBeUndefined();
 		await ctx.commands.run('insert.header-footer');
 		expect(sheet?.view.mode).toBe('pageLayout');
+		// Excel does not undo a view switch; the one undo step is the note.
 		expect(ctx.session()?.undo()).toBe(true);
-		expect(sheet?.view.mode).toBeUndefined();
-		expect(ctx.session()?.undo()).toBe(true);
+		expect(sheet?.view.mode).toBe('pageLayout');
 		expect(sheet?.comments).toEqual([]);
 	} finally {
 		stop();

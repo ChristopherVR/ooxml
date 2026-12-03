@@ -196,7 +196,7 @@ export class GridView {
 		const sheet = this.sheet();
 		return (sheet && this.#zoomOverride.get(sheet)) ?? sheet?.view.zoom ?? 100;
 	}
-	/** Sets the zoom of the view shown (Normal, Page Layout or Page Break Preview), saved with the sheet. */
+	/** Sets the zoom of the view shown (Normal, Page Layout or Page Break Preview), saved with the sheet (no undo step, as in Excel). */
 	setZoom(percent: number): void {
 		const sheet = this.sheet();
 		if (!sheet) return;
@@ -204,7 +204,7 @@ export class GridView {
 		const session = this.ctx.session();
 		if (session) {
 			this.#zoomOverride.delete(sheet);
-			session.setSheetView(this.sheetIndex(), { zoom: value });
+			session.setViewState(this.sheetIndex(), { zoom: value });
 			return;
 		}
 		this.#zoomOverride.set(sheet, value);

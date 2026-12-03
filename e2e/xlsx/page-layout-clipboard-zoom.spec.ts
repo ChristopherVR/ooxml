@@ -54,16 +54,17 @@ test('Page Layout view copies, cuts, pastes and undoes like Normal view', async 
 	await page.keyboard.press('Control+Y');
 	await expect(pageCells(page).filter({ hasText: /^Alpha$/ })).toHaveCount(2);
 
-	// Escape ends the marquee; cut moves the cell when pasted.
+	// Escape ends the marquee; cut moves A1 to A6 (A1 is emptied, so two Alpha cells remain).
 	await page.keyboard.press('Escape');
 	await expect(editor(page).locator('.xpl-ants')).toHaveCount(0);
-	await page.keyboard.press('ArrowUp');
+	for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');
 	await page.keyboard.press('Control+X');
 	await expect(editor(page).locator('.xpl-ants')).toHaveCount(1);
-	await page.keyboard.press('ArrowDown');
-	await page.keyboard.press('ArrowDown');
+	for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
 	await page.keyboard.press('Control+V');
 	await expect(editor(page).locator('.xpl-ants')).toHaveCount(0);
+	await expect(pageCells(page).filter({ hasText: /^Alpha$/ })).toHaveCount(2);
+	await expect(pageCells(page).filter({ hasText: /^Beta$/ })).toHaveCount(1);
 });
 
 test('each view keeps its own zoom, the slider edits the view shown and a save keeps them', async ({

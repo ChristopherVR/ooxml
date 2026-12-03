@@ -77,6 +77,20 @@ const value = (p: Peer, ref: string, sheet = 0) => {
 const names = (p: Peer) => p.edit.workbook.sheets.map((s) => s.name);
 
 describe('bindWorkbookSession', () => {
+	it('does not write to the room, or record an undo step, for a zoom or view change', () => {
+		const a = peer();
+		const b = join(a);
+		const before = Y.encodeStateAsUpdate(a.doc).length;
+		const stateBefore = Y.encodeStateVector(a.doc);
+		for (let zoom = 110; zoom <= 200; zoom += 10) a.edit.setViewState(0, { zoom });
+		a.edit.setViewState(0, { mode: 'pageLayout' });
+		expect(Y.encodeStateAsUpdate(a.doc).length).toBe(before);
+		expect(Y.encodeStateVector(a.doc)).toEqual(stateBefore);
+		expect(a.binding.canUndo()).toBe(false);
+		sync(a, b);
+		expect(b.edit.canUndo()).toBe(false);
+	});
+
 	it('seeds an empty room and a joining peer adopts it', () => {
 		const a = peer();
 		a.edit.setCellInput(0, 0, 0, 'hello');

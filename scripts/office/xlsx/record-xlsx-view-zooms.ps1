@@ -3,6 +3,9 @@
 # ActiveWindow.Zoom). Writes one workbook per shown view (SaveCopyAs) into -OutDir and prints each
 # sheetViews element plus the zoom Excel reports for each view after reopening. The fixture
 # src/core/xlsx/__fixtures__/excel-view-zooms.xlsx is zoom-plv-current.xlsx from this script.
+# Recorded with Excel 16: a view never zoomed opens at 100% (Normal, Page Layout) and 60% (Page
+# Break Preview) after the first View switch, and Window.Zoom and Window.View changes leave
+# Workbook.Saved True and are not undoable.
 param([string]$OutDir = (Join-Path $PSScriptRoot 'view-zooms-out'))
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $OutDir | Out-Null

@@ -17,6 +17,12 @@ export const VIEW_ZOOM_ATTRIBUTE: Readonly<Record<SheetViewKey, string>> = {
 	pageBreakPreview: 'zoomScaleSheetLayoutView',
 };
 
+export const ZOOM_MIN = 10;
+export const ZOOM_MAX = 400;
+/** A zoom clamped to Excel's 10 to 400 percent; a value that is not a number is the default. */
+export const clampZoom = (value: number, fallback = 100): number =>
+	Number.isFinite(value) ? Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(value))) : fallback;
+
 export const VIEW_KEYS: readonly SheetViewKey[] = ['normal', 'pageLayout', 'pageBreakPreview'];
 
 export const viewKeyOf = (mode: SheetViewMode | undefined): SheetViewKey => mode ?? 'normal';
@@ -36,8 +42,24 @@ export function switchViewMode(view: SheetView, mode: SheetViewMode | undefined)
 	const to = viewKeyOf(mode);
 	if (from === to) return;
 	const others = { ...view.otherZooms };
-	others[from] = view.zoom;
-	view.zoom = others[to] ?? VIEW_ZOOM_DEFAULT[to];
+	others[from] = clampZoom(view.zoom);
+	view.zoom = clampZoom(others[to] ?? VIEW_ZOOM_DEFAULT[to], VIEW_ZOOM_DEFAULT[to]);
 	delete others[to];
 	if (Object.keys(others).length) view.otherZooms = others;
+}
+
+/** The part of a sheet view Excel changes without an undo step or a dirty workbook. */
+export interface ViewStatePatch {
+	zoom?: number;
+	mode?: SheetViewMode | undefined;
+}
+
+/** Applies a zoom and/or view switch to `view` in place (the view switch first, then the zoom). */
+export function applyViewState(view: SheetView, patch: ViewStatePatch): void {
+	if ('mode' in patch) {
+		switchViewMode(view, patch.mode);
+		if (patch.mode) view.mode = patch.mode;
+		else delete view.mode;
+	}
+	if (patch.zoom !== undefined) view.zoom = clampZoom(patch.zoom);
 }

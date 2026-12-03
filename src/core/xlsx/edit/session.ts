@@ -333,6 +333,11 @@ export function createEditSession(
 		createTable: (s, range, hasHeader, styleName) =>
 			tables.createTable(ctx, s, range, hasHeader, styleName),
 		setSheetView: (s, patch) => view.setSheetView(ctx, s, patch),
+		setViewState: (s, patch) => {
+			// Not a history step and not a change to the saved workbook, as in Excel; views still rebuild.
+			if (view.setViewState(ctx, s, patch))
+				emit({ kind: 'view', label: 'View', sheet: s, structural: true, viewOnly: true });
+		},
 		setIgnoredErrors: (s, list) => view.setIgnoredErrors(ctx, s, list),
 		setDefinedName: (name) => view.setDefinedName(ctx, name),
 		deleteDefinedName: (name, localSheet) => view.deleteDefinedName(ctx, name, localSheet),

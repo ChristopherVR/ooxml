@@ -208,6 +208,24 @@ describe('Page Layout view clipboard', () => {
 		expect(getCell(wb.sheets[0]!, 4, 2)).toBeUndefined();
 	});
 
+	it('copies on the Ctrl+C key press itself, where a native copy event may not fire', async () => {
+		const wb = filled();
+		const { ctx } = setup(wb);
+		setViewMode(ctx, 'pageLayout');
+		await frame();
+		const root = ctx.root.querySelector<HTMLElement>('.xpl-root')!;
+		ctx.selection.set({ ranges: [{ start: { row: 0, col: 0 }, end: { row: 0, col: 0 } }] });
+		const key = new KeyboardEvent('keydown', {
+			key: 'c',
+			ctrlKey: true,
+			bubbles: true,
+			cancelable: true,
+		});
+		root.dispatchEvent(key);
+		expect(key.defaultPrevented).toBe(true);
+		expect(ctx.root.querySelectorAll('.xpl-ants')).toHaveLength(1);
+	});
+
 	it('cuts, clears the ants on Escape and ignores events from a cell editor inside it', async () => {
 		const wb = filled();
 		const { ctx } = setup(wb);
@@ -245,8 +263,9 @@ describe('Page Layout view clipboard', () => {
 		expect(ctx.grid()!.zoom()).toBe(120);
 		setViewMode(ctx, 'pageLayout');
 		expect(ctx.grid()!.zoom()).toBe(150);
-		ctx.session()!.undo();
-		expect(ctx.grid()!.zoom()).toBe(120);
+		// Zoom and view switches are not undo steps, as in Excel.
+		expect(ctx.session()!.canUndo()).toBe(false);
+		expect(ctx.grid()!.zoom()).toBe(150);
 	});
 });
 const doc = () => document;

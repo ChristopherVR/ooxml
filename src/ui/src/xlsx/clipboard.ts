@@ -164,6 +164,7 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 		const data = event.clipboardData;
 		paste({ html: data?.getData('text/html') ?? '', text: data?.getData('text/plain') ?? '' });
 	};
+	const attached = new Set<() => void>();
 	const attach = (
 		target: EventTarget,
 		accept: (event: ClipboardEvent) => boolean = () => true,
@@ -175,11 +176,14 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 		target.addEventListener('copy', copyListener);
 		target.addEventListener('cut', copyListener);
 		target.addEventListener('paste', pasteListener);
-		return () => {
+		const detach = () => {
+			attached.delete(detach);
 			target.removeEventListener('copy', copyListener);
 			target.removeEventListener('cut', copyListener);
 			target.removeEventListener('paste', pasteListener);
 		};
+		attached.add(detach);
+		return detach;
 	};
 	const detachSink = attach(sink);
 
@@ -253,6 +257,7 @@ export function createGridClipboard(host: ClipboardHost): GridClipboard {
 		},
 		destroy() {
 			detachSink();
+			for (const detach of [...attached]) detach();
 			listeners.clear();
 		},
 	};

@@ -1,3 +1,4 @@
+import type { ViewStatePatch } from '../view-zoom';
 import type { ChartExSpace } from '../../chart/ex/model';
 import type { DocumentPropertiesPatch } from './doc-properties';
 import type { ThemePatch } from './theme';
@@ -270,6 +271,11 @@ export interface EditSession {
 	sortByColumn(sheet: number, col: number, descending?: boolean): void;
 	createTable(sheet: number, range: CellRange, hasHeader: boolean, styleName?: string): Table;
 	setSheetView(sheet: number, patch: Partial<SheetView>): void;
+	/**
+	 * Sets a sheet's zoom and/or view mode (each view keeps its own zoom). Excel does not undo these
+	 * or mark the workbook changed, so this records no history step and emits a `viewOnly` change.
+	 */
+	setViewState(sheet: number, patch: ViewStatePatch): void;
 	/** Replaces the sheet's ignored Error Checking rules (Ignore Error). */
 	setIgnoredErrors(sheet: number, list: IgnoredError[]): void;
 	setDefinedName(name: DefinedName): void;

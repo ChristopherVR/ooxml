@@ -15,7 +15,7 @@ export function setZoom(ctx: EditorContext, percent: number): void {
 	if (grid) grid.setZoom(value);
 	else {
 		const t = target(ctx);
-		if (t) t.session.setSheetView(t.sheet, { zoom: value });
+		if (t) t.session.setViewState(t.sheet, { zoom: value });
 	}
 	ctx.requestRender();
 }
@@ -67,7 +67,7 @@ const viewMode = (ctx: EditorContext) => target(ctx)?.ws.view?.mode;
 export function setViewMode(ctx: EditorContext, mode: SheetViewMode | undefined): void {
 	const t = target(ctx);
 	if (!t || t.ws.view?.mode === mode) return;
-	t.session.setSheetView(t.sheet, { mode });
+	t.session.setViewState(t.sheet, { mode });
 	ctx.requestRender();
 }
 

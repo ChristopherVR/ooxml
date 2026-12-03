@@ -671,9 +671,12 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [x] **P1** Page Layout view and Page Break Preview copy, cut, paste and undo through the same
       clipboard as Normal view (selection, marching ants, Escape), and each view keeps its own zoom
       (`zoomScaleNormal`, `zoomScalePageLayoutView`, `zoomScaleSheetLayoutView`, with Excel's
-      defaults of 100%, 100% and 60%); the slider edits the view shown and a save keeps all three
+      defaults of 100%, 100% and 60%); the slider edits the view shown and a save keeps all three (zoom and view switches are not
+      undo steps and leave the workbook unchanged, as in Excel)
       (Excel COM recording `scripts/office/xlsx/record-xlsx-view-zooms.ps1`, fixture
       `excel-view-zooms.xlsx`).
+- [ ] **P2** Only the first `sheetView` element of a sheet is read and written; extra views (New
+      Window on the same workbook) are not modelled.
 - [ ] **P2** Printing goes through the browser, so native printer metrics (the printable area and
       minimum margins of a printer driver) are not modelled; out of scope for a web editor.
 - [x] **P2** Review > New Comment (Shift+F2) edits an existing thread's root and replies in one
