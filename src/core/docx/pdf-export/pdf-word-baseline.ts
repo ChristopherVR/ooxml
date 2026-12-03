@@ -139,12 +139,7 @@ const indentColumns = (widthPx: number) => Math.floor(widthPx * ROWS_PER_PX + 0.
 type LinePosition = Partial<
 	Pick<
 		LayoutLine,
-		| 'fragments'
-		| 'centerAlignEdgesPx'
-		| 'rightAlignEdgePx'
-		| 'rightToLeft'
-		| 'textIndentPx'
-		| 'justifyAlign'
+		'fragments' | 'centerAlignEdgesPx' | 'rightAlignEdgePx' | 'rightToLeft' | 'textIndentPx'
 	>
 >;
 
@@ -257,10 +252,8 @@ export function wordPdfLineXPx(
 			line.fragments?.[0] &&
 			!line.fragments[0].tab &&
 			!line.fragments.some((part) => part.background);
-		// Justification needs its space and run advances resolved on the same device grid.
 		const leftIndented =
 			line.textIndentPx !== undefined &&
-			!line.justifyAlign &&
 			line.centerAlignEdgesPx === undefined &&
 			line.rightAlignEdgePx === undefined;
 		const column =

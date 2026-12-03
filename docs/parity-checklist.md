@@ -697,6 +697,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       probes wrap at 72 pt and 18 pt respectively, including across column boundaries.
 - [x] **P2** Place text matrices after list-number tabs relative to the paragraph column.
       The heading origins in `tdf133605` match Word.
+- [x] **P2** Round the text column and indent separately for justified PDF lines. The native
+      controls match all 770 line origins in compatibility modes 14 and 15.
 - [x] **P2** Apply Word's advance scaling to the ends of complete glyph chunks.
       Native PDF offsets in `tdf119908_smart_hyphenation` verify the rounding.
 - [x] **P2** Carry kerned glyph advances into the following words on the same PDF line.

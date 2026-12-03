@@ -60,10 +60,11 @@ it.each([
 	const xPx = indent / 15;
 	const fragment = { text: 'Case: explicit first line', xPx, widthPx: 100, runIndex: 0 };
 	const line = { fragments: [fragment], textIndentPx: xPx };
-	expect(wordPdfLineXPx(line, fragment, margin / 15 + xPx, 595.32 / 0.75) * 0.75).toBeCloseTo(
-		xPt,
-		6,
-	);
+	const justified = { ...line, justifyAlign: true };
+	for (const paragraphLine of [line, justified])
+		expect(
+			wordPdfLineXPx(paragraphLine, fragment, margin / 15 + xPx, 595.32 / 0.75) * 0.75,
+		).toBeCloseTo(xPt, 6);
 });
 
 it('uses Word’s first device column for right-aligned bidirectional text', () => {
