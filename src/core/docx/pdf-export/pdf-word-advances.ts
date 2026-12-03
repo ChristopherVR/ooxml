@@ -154,7 +154,8 @@ function changesPaint(previous: LayoutFragment, next: LayoutFragment): boolean {
 			previous.background !== next.background ||
 			previous.underline !== next.underline ||
 			previous.strike !== next.strike ||
-			previous.kerningThresholdPt !== next.kerningThresholdPt)
+			previous.kerningThresholdPt !== next.kerningThresholdPt ||
+			previous.revisionSessionId !== next.revisionSessionId)
 	);
 }
 

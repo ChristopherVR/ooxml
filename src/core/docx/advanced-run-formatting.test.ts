@@ -31,6 +31,24 @@ async function imported(properties = rPr) {
 }
 
 describe('advanced run formatting preservation', () => {
+	it('preserves explicit and inherited editing sessions when copying runs', async () => {
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${WORD_NS}"><w:body><w:p w:rsidRDefault="001100ab"><w:r><w:t>First</w:t></w:r><w:r w:rsidR="002200cd"><w:t>Second</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`,
+		);
+		const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const paragraph = expectParagraph(model.blocks[0]);
+		const sessions = ['001100AB', '002200CD'];
+		expect(paragraph.runs.map((run) => run.revisionSessionId)).toEqual(sessions);
+		const copy = createDocument();
+		copy.blocks = [paragraph];
+		const reopened = await loadDocx(await saveDocx(copy));
+		expect(
+			expectParagraph(reopened.model.blocks[0]).runs.map((run) => run.revisionSessionId),
+		).toEqual(sessions);
+	});
+
 	it('uses the default paragraph style when no explicit pStyle is present, as Word does', () => {
 		const xml = `<w:styles xmlns:w="${WORD_NS}"><w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="24"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:styleId="Normal" w:default="1"><w:rPr><w:rFonts w:ascii="Times New Roman"/><w:sz w:val="32"/><w:position w:val="6"/><w:spacing w:val="40"/><w:kern w:val="24"/></w:rPr></w:style></w:styles>`;
 		const context = {

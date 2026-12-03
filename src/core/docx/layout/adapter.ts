@@ -607,6 +607,7 @@ export function adaptDocumentModel(
 					: undefined);
 		const adapted: LayoutRun = {
 			sourceLength: reviewSourceLength(run),
+			...(run.revisionSessionId ? { revisionSessionId: run.revisionSessionId } : {}),
 			// Hidden text (`w:vanish`) takes no space when printed, as in Word by default.
 			text:
 				image || formatting.vanish
