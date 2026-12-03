@@ -3,7 +3,8 @@
 // children are in the sheet's own coordinates (`chOff`/`chExt` equal `off`/`ext`) as Excel writes
 // them, and Excel measures the group's bounds from the children's boxes, swapped about their centre
 // when a child is turned within 45 degrees of a quarter turn.
-import type { DrawingObject, ImageObject, Workbook, Worksheet } from '../model';
+import type { DrawingAnchor, DrawingObject, ImageObject, Workbook, Worksheet } from '../model';
+import { EMU_PER_PIXEL } from '../../units/constants';
 import type { ShapeNode } from '../model-shapes';
 import { anchorToPixelBox, pixelBoxToAnchor, type PixelBox } from '../layout/anchors';
 import { createGridMetrics, type GridMetrics } from '../layout/metrics';
@@ -59,7 +60,7 @@ export function groupDrawings(
 	const group: DrawingObject = {
 		kind: 'unsupported',
 		description: 'group',
-		anchor: pixelBoxToAnchor(sheet, { x, y, w, h }, metrics),
+		anchor: pixelBoxToAnchor(sheet, { x, y, w, h }, metrics, 'twoCell'),
 		shape: {
 			kind: 'group',
 			geometry: 'group',
@@ -98,15 +99,15 @@ interface Placement {
 export function placeChild(
 	group: PixelBox,
 	childFrame: ShapeNode['frame'],
+	scale: { x: number; y: number },
 	parent: { rotation: number; flipH: boolean; flipV: boolean },
 	child: ShapeNode,
 ): Placement {
-	const sx = group.w / childFrame.width;
-	const sy = group.h / childFrame.height;
-	const w = child.frame.width * sx;
-	const h = child.frame.height * sy;
-	let dx = group.x + (child.frame.x - childFrame.x) * sx + w / 2 - (group.x + group.w / 2);
-	let dy = group.y + (child.frame.y - childFrame.y) * sy + h / 2 - (group.y + group.h / 2);
+	const w = child.frame.width * scale.x;
+	const h = child.frame.height * scale.y;
+	// Offsets are from the group's centre, so a group box rounded to whole pixels cannot skew them.
+	let dx = (child.frame.x - childFrame.x) * scale.x + w / 2 - (childFrame.width * scale.x) / 2;
+	let dy = (child.frame.y - childFrame.y) * scale.y + h / 2 - (childFrame.height * scale.y) / 2;
 	if (parent.flipH) dx = -dx;
 	if (parent.flipV) dy = -dy;
 	const angle = (parent.rotation * Math.PI) / 180;
@@ -129,8 +130,9 @@ function liftedDrawing(
 	metrics: GridMetrics,
 	child: ShapeNode,
 	at: Placement,
+	like: DrawingAnchor,
 ): DrawingObject | undefined {
-	const anchor = pixelBoxToAnchor(sheet, at.box, metrics);
+	const anchor = pixelBoxToAnchor(sheet, at.box, metrics, like);
 	const { rotation, flipH, flipV } = at;
 	if (child.kind === 'picture' && child.member?.kind === 'image') {
 		const image: ImageObject = {
@@ -185,8 +187,20 @@ export function ungroupDrawing(ctx: EditContext, s: number, index: number): numb
 		flipH: !!shape.flipH,
 		flipV: !!shape.flipV,
 	};
+	// The group's own size in EMU (Excel's exact row heights) scales the children, not the pixel box.
+	const exact = shape.frame.width > 0 && shape.frame.height > 0;
+	const scale = {
+		x: (exact ? shape.frame.width / EMU_PER_PIXEL : box.w) / childFrame.width,
+		y: (exact ? shape.frame.height / EMU_PER_PIXEL : box.h) / childFrame.height,
+	};
 	const objects = children.flatMap((child) => {
-		const lifted = liftedDrawing(sheet, metrics, child, placeChild(box, childFrame, parent, child));
+		const lifted = liftedDrawing(
+			sheet,
+			metrics,
+			child,
+			placeChild(box, childFrame, scale, parent, child),
+			drawing.anchor,
+		);
 		return lifted ? [lifted] : [];
 	});
 	if (objects.length !== children.length) return [];

@@ -398,7 +398,7 @@ export function writeDrawing(
 					(member, id) =>
 						member.member ? groupMemberXml(writeOne(member.member), member, id) : '',
 				),
-				'oneCell',
+				object.shape.kind === 'group' ? undefined : 'oneCell',
 			);
 		}
 		if (object.kind === 'unsupported' && object.shape?.wordArt) {

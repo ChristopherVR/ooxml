@@ -252,3 +252,27 @@ it('reorders the children of a group and keeps the order through a save', async 
 		'graphicFrame',
 	]);
 });
+
+it('ungroups an Excel-saved nested group on 14.5 pt rows keeping circles round', async () => {
+	// excel-nested-group.xlsx: Excel's GB(GA(Rect, Oval, Pic), Text) turned 330 degrees, flipped.
+	const { readFileSync } = await import('node:fs');
+	const path = await import('node:path');
+	const bytes = readFileSync(
+		path.join(import.meta.dirname, '..', '__fixtures__', 'excel-nested-group.xlsx'),
+	);
+	const book = await loadXlsx(new Uint8Array(bytes));
+	const edit = createEditSession(book, { recalc: false });
+	expect(edit.ungroupDrawing(0, 0)).toEqual([0, 1]);
+	expect(edit.ungroupDrawing(0, 0)).toHaveLength(3);
+	const [rect, oval, pic, text] = book.sheets[0]!.drawings;
+	// Excel (COM) reports Oval 60 x 60, Rect 80 x 40, Pic 60 x 30, Text 90 x 30 points.
+	expect(boxOf(book, oval)).toMatchObject({ w: 60, h: 60 });
+	expect(boxOf(book, rect)).toMatchObject({ w: 80, h: 40 });
+	expect(boxOf(book, pic)).toMatchObject({ w: 60, h: 30 });
+	expect(boxOf(book, text)).toMatchObject({ w: 90, h: 30 });
+	expect(shapeOf(oval)).toMatchObject({ rotation: 330, flipH: true });
+	expect(shapeOf(rect)?.rotation).toBe(310);
+	// Left edges do not depend on row heights.
+	expect(boxOf(book, oval).x).toBeCloseTo(114.9, 0);
+	expect(boxOf(book, text).x).toBeCloseTo(32.1, 0);
+});
