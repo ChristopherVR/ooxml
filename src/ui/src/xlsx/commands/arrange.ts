@@ -1,4 +1,5 @@
 import {
+	nextGroupName,
 	drawingHasChart,
 	canGroupDrawings,
 	canRegroupDrawings,
@@ -137,7 +138,11 @@ export function arrangeCommands(): Command[] {
 			run: (ctx) => {
 				const t = target(ctx);
 				if (!t) return;
-				const index = t.session.groupDrawings(t.sheet, selectedDrawings(ctx), ctx.t('Group'));
+				const index = t.session.groupDrawings(
+					t.sheet,
+					selectedDrawings(ctx),
+					nextGroupName(t.ws, ctx.t('Group')),
+				);
 				if (index !== undefined) setDrawingSelection(ctx, [index]);
 			},
 		}),

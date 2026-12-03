@@ -34,6 +34,20 @@ export function canGroupDrawings(sheet: Worksheet, indices: readonly number[]): 
 	return sorted.length > 1 && sorted.every((index) => groupable(sheet.drawings[index]));
 }
 
+/** Excel numbers new groups ("Group 8"): the base name plus one more than the highest in use. */
+export function nextGroupName(sheet: Worksheet, base: string): string {
+	const stem = base.replace(/\s+\d+$/, '');
+	const escaped = stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	const pattern = new RegExp(`^${escaped} (\\d+)$`);
+	let highest = 0;
+	for (const drawing of sheet.drawings) {
+		const name = drawing.kind === 'unsupported' ? drawing.shape?.name : undefined;
+		const match = name ? pattern.exec(name) : null;
+		if (match) highest = Math.max(highest, Number(match[1]));
+	}
+	return `${stem} ${highest + 1}`;
+}
+
 export function groupDrawings(
 	ctx: EditContext,
 	s: number,
@@ -171,7 +185,16 @@ function liftedDrawing(
 	};
 }
 
-const rememberedGroups = new WeakMap<Workbook, { name: string; members: DrawingObject[] }[]>();
+/** Undo restores drawings as copies, so members are matched by what they are and where they lie. */
+const signature = (drawing: DrawingObject | undefined): string =>
+	JSON.stringify([
+		drawing?.kind,
+		drawing && 'name' in drawing ? drawing.name : undefined,
+		drawing?.kind === 'unsupported' ? drawing.shape?.name : undefined,
+		drawing?.anchor,
+	]);
+
+const rememberedGroups = new WeakMap<Workbook, { name: string; members: string[] }[]>();
 
 export function ungroupDrawing(ctx: EditContext, s: number, index: number): number[] {
 	const sheet = sheetAt(ctx.workbook, s);
@@ -207,7 +230,7 @@ export function ungroupDrawing(ctx: EditContext, s: number, index: number): numb
 	return editDrawings(ctx, s, 'Ungroup objects', () => {
 		sheet.drawings.splice(index, 1, ...objects);
 		const memory = rememberedGroups.get(ctx.workbook) ?? [];
-		memory.push({ name: shape.name ?? '', members: objects });
+		memory.push({ name: shape.name ?? '', members: objects.map(signature) });
 		rememberedGroups.set(ctx.workbook, memory.slice(-20));
 		return objects.map((_, offset) => index + offset);
 	});
@@ -215,7 +238,7 @@ export function ungroupDrawing(ctx: EditContext, s: number, index: number): numb
 
 /** The group the selected drawings were last ungrouped from, while they are still on the sheet. */
 function rememberedGroup(workbook: Workbook, sheet: Worksheet, indices: readonly number[]) {
-	const selected = unique(indices).map((index) => sheet.drawings[index]);
+	const selected = unique(indices).map((index) => signature(sheet.drawings[index]));
 	return [...(rememberedGroups.get(workbook) ?? [])]
 		.reverse()
 		.find(
@@ -233,7 +256,7 @@ export function canRegroupDrawings(
 	return !!sheet && !!rememberedGroup(workbook, sheet, indices) && canGroupDrawings(sheet, indices);
 }
 
-/** Groups the drawings ungrouped last time again, under the group's old name. */
+/** Groups the drawings ungrouped last time again; like Excel it numbers the group anew. */
 export function regroupDrawings(
 	ctx: EditContext,
 	s: number,
@@ -242,7 +265,7 @@ export function regroupDrawings(
 	const sheet = sheetAt(ctx.workbook, s);
 	const remembered = rememberedGroup(ctx.workbook, sheet, indices);
 	if (!remembered) return undefined;
-	const index = groupDrawings(ctx, s, indices, remembered.name);
+	const index = groupDrawings(ctx, s, indices, nextGroupName(sheet, remembered.name));
 	if (index !== undefined) {
 		const memory = rememberedGroups.get(ctx.workbook) ?? [];
 		rememberedGroups.set(

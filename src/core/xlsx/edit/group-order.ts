@@ -33,7 +33,13 @@ export function canReorderGroupChild(
 	direction: -1 | 1,
 ): boolean {
 	const found = siblings(drawing, path);
-	return !!found && !!found.parent.children?.[found.index + direction];
+	if (!found || !found.parent.children?.[found.index + direction]) return false;
+	// A kept group moves its XML too, so its children must pair with the model's.
+	if (isWorksheetShape(drawing) && drawing.sourceXml) {
+		const group = groupElement(drawing.sourceXml);
+		if (!group || !xmlSiblings(group, drawing.shape, path)) return false;
+	}
+	return true;
 }
 
 /** The XML of the group at `path` (without its last step) in a kept drawing, and its pairs. */

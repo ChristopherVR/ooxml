@@ -7,7 +7,12 @@ import type { ShapeNode } from '../model-shapes';
 import { loadXlsx } from '../read/index';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from '../write/index';
-import { canGroupDrawings, canRegroupDrawings, canUngroupDrawing } from './group-drawings';
+import {
+	canGroupDrawings,
+	canRegroupDrawings,
+	canUngroupDrawing,
+	nextGroupName,
+} from './group-drawings';
 import { canReorderGroupChild } from './group-order';
 import { canRotateDrawing } from './arrange-drawings';
 import { createEditSession } from './session';
@@ -258,7 +263,7 @@ it('ungroups an Excel-saved nested group on 14.5 pt rows keeping circles round',
 	const { readFileSync } = await import('node:fs');
 	const path = await import('node:path');
 	const bytes = readFileSync(
-		path.join(import.meta.dirname, '..', '__fixtures__', 'excel-nested-group.xlsx'),
+		path.join(import.meta.dirname, '..', '__fixtures__', 'drawings', 'excel-nested-group.xlsx'),
 	);
 	const book = await loadXlsx(new Uint8Array(bytes));
 	const edit = createEditSession(book, { recalc: false });
@@ -275,4 +280,28 @@ it('ungroups an Excel-saved nested group on 14.5 pt rows keeping circles round',
 	// Left edges do not depend on row heights.
 	expect(boxOf(book, oval).x).toBeCloseTo(114.9, 0);
 	expect(boxOf(book, text).x).toBeCloseTo(32.1, 0);
+});
+
+it('numbers groups (Group N) and regroups after undo and redo of Ungroup', () => {
+	const book = createWorkbook();
+	const edit = createEditSession(book, { recalc: false });
+	for (const [row, preset] of [
+		[1, 'rect'],
+		[5, 'ellipse'],
+	] as const)
+		edit.addShape(
+			0,
+			{ from: { row, col: 1, rowOffset: 0, colOffset: 0 }, ext: { cx: 900000, cy: 500000 } },
+			{ kind: 'preset', preset, name: preset },
+		);
+	const sheet = book.sheets[0]!;
+	edit.groupDrawings(0, [0, 1], nextGroupName(sheet, 'Group'));
+	expect(shapeOf(sheet.drawings[0])?.name).toBe('Group 1');
+	const lifted = edit.ungroupDrawing(0, 0);
+	expect(canRegroupDrawings(book, 0, lifted)).toBe(true);
+	edit.undo();
+	edit.redo();
+	expect(canRegroupDrawings(book, 0, lifted)).toBe(true);
+	edit.regroupDrawings(0, lifted);
+	expect(shapeOf(sheet.drawings[0])?.name).toBe('Group 1');
 });

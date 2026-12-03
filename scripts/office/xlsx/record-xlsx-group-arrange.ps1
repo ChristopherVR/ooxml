@@ -35,5 +35,13 @@ Dump $ws 'after ungroup GA'
 # regroup
 try { $ws.Shapes.Range(@('Rect','Oval','Pic')).Regroup() | Out-Null } catch { Write-Output "regroup on range failed: $($_.Exception.Message)" }
 Dump $ws 'after regroup attempt'
+# Single shape and picture: Flip on a rotated drawing negates the rotation (30 reads 330, rot=19800000 flipH=1).
+$single = $ws.Shapes.AddShape(1, 20, 200, 80, 40); $single.Name = 'FlipShape'; $single.Rotation = 30; $single.Flip(0)
+Write-Output ("FlipShape rotation={0} hflip={1}" -f $single.Rotation, $single.HorizontalFlip)
+# Pic comes out of the ungrouped nested group already flipped, so this Flip toggles it back (hflip=0, rot=330).
+$picture = $ws.Shapes.Item('Pic'); $picture.Rotation = 30; $picture.Flip(0)
+Write-Output ("Pic rotation={0} hflip={1}" -f $picture.Rotation, $picture.HorizontalFlip)
+# Excel turns or flips a selection only when every drawing in it can turn (a chart, SmartArt or form control cannot);
+# probe1-4 recorded the error for each of those kinds.
 $wb.Close($false)
 } finally { $xl.Quit(); [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl) }

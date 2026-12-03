@@ -54,13 +54,21 @@ export function createSelectionPane(ctx: EditorContext) {
 	element.className = 'xve-selection-pane';
 	close.className = 'xve-icon-button';
 
-	const childList = (items: PaneChild[], drawing: number): HTMLUListElement => {
+	const childList = (
+		items: PaneChild[],
+		drawing: number,
+		parentName: string,
+		level = 2,
+	): HTMLUListElement => {
 		const nested = doc.createElement('ul');
 		nested.className = 'xve-selection-group';
+		nested.setAttribute('role', 'group');
+		nested.setAttribute('aria-label', parentName);
 		const picked = selectedGroupChild(ctx);
 		const chosen = picked?.drawing === drawing ? picked.path.join('.') : undefined;
 		for (const item of [...items].reverse()) {
 			const li = doc.createElement('li');
+			li.setAttribute('aria-level', String(level));
 			const button = doc.createElement('button');
 			button.type = 'button';
 			button.dataset.drawingIndex = String(drawing);
@@ -74,7 +82,7 @@ export function createSelectionPane(ctx: EditorContext) {
 				}
 			});
 			li.append(button);
-			if (item.children.length) li.append(childList(item.children, drawing));
+			if (item.children.length) li.append(childList(item.children, drawing, item.name, level + 1));
 			nested.append(li);
 		}
 		return nested;
@@ -109,6 +117,7 @@ export function createSelectionPane(ctx: EditorContext) {
 		lastSignature = signature;
 		const focused = ctx.root.activeElement;
 		const active = focused instanceof HTMLButtonElement ? focused.dataset.drawingIndex : undefined;
+		const activePath = focused instanceof HTMLButtonElement ? focused.dataset.groupPath : undefined;
 		list.replaceChildren(
 			...entries
 				.map(({ name, hideable, hidden, items }, index) => {
@@ -146,16 +155,18 @@ export function createSelectionPane(ctx: EditorContext) {
 						});
 						row.append(visibility);
 					}
-					if (items.length) row.append(childList(items, index));
+					if (items.length) row.append(childList(items, index, name));
 					return row;
 				})
 				.reverse(),
 		);
 		if (active !== undefined) {
 			const kind =
-				focused instanceof HTMLButtonElement && focused.hasAttribute('data-visibility')
-					? '[data-visibility]'
-					: ':not([data-visibility])';
+				activePath !== undefined
+					? `[data-group-path="${activePath}"]`
+					: focused instanceof HTMLButtonElement && focused.hasAttribute('data-visibility')
+						? '[data-visibility]'
+						: ':not([data-visibility]):not([data-group-path])';
 			list.querySelector<HTMLElement>(`[data-drawing-index="${active}"]${kind}`)?.focus();
 		}
 	};

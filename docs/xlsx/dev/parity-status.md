@@ -148,7 +148,8 @@ Excel options, interactions or visual details in that area are implemented.
     and visibility controls. Rotation and flip follow Excel: pictures, shapes and groups turn,
     charts and any group holding a chart do not. Charts, SmartArt and kept frames can be hidden.
     The Selection Pane lists a group's items and orders them inside the group. Pictures and charts
-    inside a group are not yet drawn in PDF export, and hiding or turning form controls, slicers,
+    inside a group are not yet drawn in PDF export (reported as omitted), charts cannot be grouped
+    while the workbook is shared, a regrouped nested group loses its own effects, and hiding or turning form controls, slicers,
     ink, 3-D models and embedded objects, and hiding single group items, remain open.
     The PivotTable Analyze and Design tabs appear inside editable
     worksheet reports. Analyze reuses the grouping, field settings, filter and chart dialogs and

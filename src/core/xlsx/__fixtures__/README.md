@@ -29,3 +29,5 @@ with a picture fallback), `excel-ink.xlsx` the same InkML part placed by hand-wr
 saved again by Excel (an `xdr:contentPart` with `xdr14:` children and no fallback). Excel reports
 both as ink (`Shape.Type` 23). See `../../docx/__fixtures__/ink/generate-ink-fixtures.ps1`;
 `xlsx/edit/ink.test.ts` and `e2e/xlsx/draw-tab.spec.ts` use them.
+
+`drawings/excel-nested-group.xlsx` was saved by Excel (generator: `scripts/office/xlsx/record-xlsx-group-arrange.ps1`): a nested group of a rectangle, an oval and a picture with a text box, turned 30 degrees and flipped, on the default 14.5 pt rows. It is read only by `edit/group-mixed.test.ts`.

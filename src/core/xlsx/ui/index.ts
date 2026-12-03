@@ -1,5 +1,10 @@
 export { findErrorsInRange } from '../audit/error-check';
-export { canGroupDrawings, canRegroupDrawings, canUngroupDrawing } from '../edit/group-drawings';
+export {
+	canGroupDrawings,
+	canRegroupDrawings,
+	canUngroupDrawing,
+	nextGroupName,
+} from '../edit/group-drawings';
 export { drawingHasChart } from '../edit/group-tree';
 export { canReorderGroupChild, type GroupPath } from '../edit/group-order';
 export {

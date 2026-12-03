@@ -773,10 +773,16 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (a group holding a chart is refused like Excel's, and a flip reverses the turn), hiding charts,
       SmartArt and kept frames in the Selection Pane, and Bring Forward / Send Backward inside a
       group from the Selection Pane's group items. Saved files reopen in Excel with the same group
-      tree and geometry (`xlsx/edit/group-mixed.test.ts`, `e2e/xlsx/arrange-groups.spec.ts`).
-      Open: pictures and charts inside a group are not drawn in PDF export; hiding form controls,
-      slicers, ink, 3-D models and embedded objects, and turning the last three, are unmeasured and
-      stay disabled; group items cannot yet be hidden one by one or picked on the grid.
+      tree and geometry (`xlsx/edit/group-mixed.test.ts`, `xlsx/edit/group-charts.test.ts`, `e2e/xlsx/arrange-groups.spec.ts`).
+      Open: pictures and charts inside a group are not drawn in PDF export (the export reports
+      them as omitted); a nested group is rebuilt from the model, so its own effects, fill, locks
+      and `descr`/`hlink` are lost when it is grouped again or ungrouped; a group holding an
+      `mc:AlternateContent` child (a form control) is refused; Group and Ungroup are disabled for
+      charts while the workbook is shared (members are not shared); hiding form controls, slicers,
+      ink, 3-D models and embedded objects, and turning the last three, are unmeasured and stay
+      disabled; group items cannot yet be hidden one by one or picked on the grid; the Selection
+      Pane's group items are a labelled nested list, not an arrow-key tree; Regroup numbers the
+      group by the highest name in use, where Excel keeps counting its object ids.
 - [ ] **P1** Data: Get Data and its sources, Queries & Connections, Refresh All, Edit Links.
 - [x] **P2** Review > Notes (New, Edit, Delete, Previous, Next, Show/Hide, Show All, Convert to
       Comments), Review > Check Accessibility (inspection pane with go-to and fixes), host-provided
