@@ -1,10 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
+	advanceWordPdfColumnPx,
 	wordBaselinePx,
 	wordPdfAlignedColumnRows,
 	wordPdfLineXPx,
 	wordPdfPageBaselinePx,
 } from './pdf-word-baseline';
+import { wordPdfTextOriginPx } from './pdf-units';
+
+it('writes the next formatting session origin at its absolute printer column', () => {
+	// Word's centered Times New Roman heading begins in column 1332 and changes session after 1949 columns.
+	const points = 0.75;
+	const start = 159.864 / points;
+	const width = 595.32 / points;
+	expect(wordPdfTextOriginPx(advanceWordPdfColumnPx(start, 1949, width)) * points).toBeCloseTo(
+		393.79,
+		5,
+	);
+});
 
 it('centers and right-aligns from the rounded cell width in Word PDFs', () => {
 	// Word 16, Times New Roman 11 pt bold, a 1999-twip cell with 70-twip padding on both sides.

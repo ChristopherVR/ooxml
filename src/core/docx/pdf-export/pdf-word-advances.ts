@@ -15,6 +15,7 @@ import { isSymbolEncodedFont } from '../../text/index';
 import type { FontGlyphCluster } from '../../text/truetype/ligature-substitution';
 import { usesStandardLigatures } from '../ligatures';
 import { roundWordPdfAdvance, wordPdfPx, wordPdfTextOriginPx } from './pdf-units';
+import { advanceWordPdfColumnPx } from './pdf-word-baseline';
 
 /** 1/600 inch device rows per CSS pixel. */
 const ROWS_PER_PX = 600 / 96;
@@ -40,7 +41,7 @@ const cleanText = (text: string) => text.replace(/[\t\n\r]/g, ' ').replaceAll('\
  *   chunk's nominal right edge (`x + base[i] + base[i+1] - floor((nom + nom[i] + nom[i+1]) *
  *   (1 + 1/12800) + 0.5)`): if `>= 2` it takes 1 row off `adv[i]`; if `<= -2` it adds 1 row.
  * - At the end of a complete chunk (`chunkEnd < n`), the last glyph absorbs the remainder so the
- *   chunk ends at `round(sum(nominalRows))`, and the next chunk restarts from 0.
+ *   chunk reaches the same scaled nominal target, and the next chunk restarts from 0.
  * - The final glyph of a trailing incomplete chunk keeps `baseRows[i]`.
  */
 export function wordGlyphAdvances(
@@ -70,7 +71,7 @@ export function wordGlyphAdvances(
 				const error = x + base + baseRows[i + 1]! - target;
 				advances[i] = error >= 2 ? base - 1 : error <= -2 ? base + 1 : base;
 			} else if (chunkEnd < count) {
-				advances[i] = Math.round(chunkNominal) - x;
+				advances[i] = Math.round(chunkNominal * (1 + CHUNK_SLOPE)) - x;
 			}
 			x += advances[i]!;
 			nom += nominalRows[i]!;
@@ -84,7 +85,7 @@ export function wordGlyphAdvances(
  * Word 16's PDF `TJ` offsets (in whole thousandths of an em) for a run drawn at `drawSizePx`
  * whose target device advances are `advanceRows` (1/600 inch rows) and whose PDF `/W` advances are
  * `widthsEm` (1/1000 em). Word accumulates the drift in rows; once `|acc| >= 0.25` rows (0.03 pt)
- * and `cand = trunc(accEm + 0.5)` has `|cand| >= 2`, it writes `cand` and resets `acc = 0`.
+ * and the drift exceeds three thousandths of an em, it writes `trunc(accEm + 0.5)` and resets.
  */
 export function wordPdfTjOffsets(
 	advanceRows: readonly number[],
@@ -102,9 +103,8 @@ export function wordPdfTjOffsets(
 		let tj = 0;
 		if (Math.abs(accRows) >= TJ_THRESHOLD_ROWS) {
 			const accEm = (accRows / ROWS_PER_PX / drawSizePx) * 1000;
-			const candidate = Math.trunc(accEm + 0.5);
-			if ((accEm >= 3 || accEm < -3) && Math.abs(candidate) >= 2) {
-				tj = candidate;
+			if (Math.abs(accEm) > 3 + 1e-9) {
+				tj = Math.trunc(accEm + 0.5);
 				accRows = 0;
 			}
 		}
@@ -228,6 +228,7 @@ function planLine(
 	line: LayoutLine,
 	lineOriginXPx: number,
 	fonts: PdfFontSet,
+	pageWidthPx: number,
 ): Map<number, WordFragmentPlacement> {
 	const placements = new Map<number, WordFragmentPlacement>();
 	const fragments = line.fragments;
@@ -270,7 +271,8 @@ function planLine(
 				baselineTop = word.topPx;
 			}
 			// A paint change starts a new PDF text run at the shared device advance.
-			if (word.resetPen) penPx = wordPdfTextOriginPx(runStartXPx + penRows * ROW_PX);
+			if (word.resetPen)
+				penPx = wordPdfTextOriginPx(advanceWordPdfColumnPx(runStartXPx, penRows, pageWidthPx));
 			const startX = penPx;
 			const spacing = word.allowUniformSpacing
 				? wordPdfCharacterSpacing(advances, runWidthEm, drawPx, word.startGlyph, word.glyphCount)
@@ -388,6 +390,7 @@ function planLine(
 
 let cachedLine: LayoutLine | undefined;
 let cachedFonts: PdfFontSet | undefined;
+let cachedPageWidthPx = 0;
 let cachedPlan: Map<number, WordFragmentPlacement> | undefined;
 
 /**
@@ -399,11 +402,13 @@ export function wordFragmentPlacement(
 	fragment: LayoutFragment,
 	shiftedXPx: number,
 	fonts: PdfFontSet,
+	pageWidthPx: number,
 ): WordFragmentPlacement | undefined {
-	if (line !== cachedLine || fonts !== cachedFonts) {
+	if (line !== cachedLine || fonts !== cachedFonts || pageWidthPx !== cachedPageWidthPx) {
 		cachedLine = line;
 		cachedFonts = fonts;
-		cachedPlan = planLine(line, shiftedXPx - fragment.xPx, fonts);
+		cachedPageWidthPx = pageWidthPx;
+		cachedPlan = planLine(line, shiftedXPx - fragment.xPx, fonts, pageWidthPx);
 	}
 	return cachedPlan?.get(fragmentKey(fragment.xPx));
 }
@@ -416,9 +421,10 @@ export function applyWordPlacement(
 	shown: string,
 	options: PdfTextSpacing,
 	fonts: PdfFontSet,
+	pageWidthPx: number,
 ): number {
 	if (!line || Math.abs((options.scale ?? 100) - 100) >= 0.1) return x;
-	const placed = wordFragmentPlacement(line, fragment, x, fonts);
+	const placed = wordFragmentPlacement(line, fragment, x, fonts, pageWidthPx);
 	if (!placed || placed.adjustments.length !== (options.glyphs?.length ?? [...shown].length))
 		return x;
 	options.character = placed.characterSpacingPx;

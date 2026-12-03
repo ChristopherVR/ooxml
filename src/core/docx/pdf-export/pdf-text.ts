@@ -491,8 +491,15 @@ export class DocxPdfText {
 				options.adjustments = wordPlacement.adjustments;
 			} else {
 				x =
-					this.leaders?.applyWordPlacement(this.#line, fragment, x, shown, options, this.fonts) ??
-					x;
+					this.leaders?.applyWordPlacement(
+						this.#line,
+						fragment,
+						x,
+						shown,
+						options,
+						this.fonts,
+						(page.width * 4) / 3,
+					) ?? x;
 			}
 			// A colour glyph (COLR/CPAL) is drawn as its coloured layers, never as the base outline.
 			if (

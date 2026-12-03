@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { wordGlyphAdvances, wordPdfCharacterSpacing, wordPdfTjOffsets } from './pdf-word-advances';
 
 describe("Word's 1/600 inch glyph advances (wordGlyphAdvances, #382)", () => {
-	it('snaps complete 1,024-row chunks to round(chunkNominal) and leaves a trailing partial chunk unsnapped', () => {
+	it('snaps complete 1,024-row chunks and leaves a trailing partial chunk unsnapped', () => {
 		// Times New Roman 9 pt 'n': nominal = 37.5 rows, drawn ppem = 75 -> base = 38.
 		// floor(1024 / 37.5) = 27 glyphs per chunk -> 27 * 37.5 = 1012.5 -> snaps to 1013 rows.
 		const nominal = Array.from({ length: 40 }, () => 37.5);
@@ -12,6 +12,18 @@ describe("Word's 1/600 inch glyph advances (wordGlyphAdvances, #382)", () => {
 		expect(chunk0).toBe(1013);
 		// Trailing incomplete chunk (13 glyphs): final glyph keeps its base advance (38), not snapped.
 		expect(adv[39]).toBe(38);
+	});
+
+	it('scales the nominal target at the end of a complete chunk', () => {
+		// Word in tdf119908_smart_hyphenation places the "t" in "right" 1,021 rows from the line origin.
+		const widths = [
+			1251, 1024, 909, 682, 1024, 1024, 1024, 909, 512, 1024, 909, 797, 512, 569, 1024, 909, 512,
+			682, 569, 1024, 1024, 569,
+		];
+		const nominal = widths.map((width) => ((width / 2048) * 14 * 600) / 72);
+		const base = widths.map((width) => Math.round((width / 2048) * 117));
+		const advances = wordGlyphAdvances(nominal, base);
+		expect(advances.slice(0, 21).reduce((sum, advance) => sum + advance, 0)).toBe(1021);
 	});
 
 	it('uses the next glyph right edge (2-row rule) on mixed strings', () => {
@@ -40,6 +52,13 @@ describe("Word's 1/600 inch glyph advances (wordGlyphAdvances, #382)", () => {
 });
 
 describe("Word's PDF TJ writer (wordPdfTjOffsets, #382 & #415)", () => {
+	it('carries drift of exactly three thousandths of an em into the next glyph', () => {
+		// Liberation Serif 12 pt "Insert" from Word's export of fdo112025-insert.
+		const advances = [33, 50, 39, 44, 33, 28];
+		const widths = [333, 500, 389, 444, 333, 278];
+		expect(wordPdfTjOffsets(advances, widths, 16).offsets).toEqual([0, 0, 0, 6, 0, 0]);
+	});
+
 	it('accumulates drift until 0.25 rows, truncates (accEm + 0.5) and resets', () => {
 		// First 13 glyphs of Calibri 12 pt "Lorem ipsum d" from Word 16's glyph-positions.pdf:
 		// drawSize = 12 pt = 16 CSS px (10/1000 em per row).

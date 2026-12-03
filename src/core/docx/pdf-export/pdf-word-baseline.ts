@@ -86,6 +86,18 @@ export function wordPdfPageColumnPx(xPx: number, pageWidthPx: number): number {
 	return wordPdfAxisPx(wordPdfColumnRows(xPx), wordPdfPx(pageWidthPx));
 }
 
+/** Advances a PDF text origin in printer columns, then projects the new position onto the page. */
+export function advanceWordPdfColumnPx(
+	originXPx: number,
+	advance: number,
+	pageWidthPx: number,
+): number {
+	const box = row(pageWidthPx * ROWS_PER_PX);
+	if (box <= 1) return originXPx + advance / ROWS_PER_PX;
+	const column = row((originXPx * ROWS_PER_PX * (box - SHORT_ROWS)) / box);
+	return wordPdfAxisPx(column + advance, pageWidthPx);
+}
+
 /** Word aligns the rounded width within the rounded bounds on the 600 dpi grid. */
 export function wordPdfAlignedColumnRows(
 	alignment: NonNullable<LayoutLine['horizontalAlignment']>,
