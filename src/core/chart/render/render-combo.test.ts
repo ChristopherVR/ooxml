@@ -88,6 +88,20 @@ describe('combination charts', () => {
 		expect(svg).toMatch(/width="30.16" height="7.97" fill="#4472C4"/u);
 	});
 
+	it('measures secondary Calc ticks in the print face', () => {
+		const { chartSpace } = parseChartSpace(comboXml());
+		const svg = renderChartSpaceSvg(chartSpace, {
+			width: 480,
+			height: 300,
+			calcPrint: true,
+			measureText: (label) => label.length * 8,
+			measureLegendText: (label) => label.length * 5,
+		});
+		const tick = /<text x="([0-9.]+)" [^>]*>0\.3<\/text>/u.exec(svg);
+		expect(Number(tick?.[1])).toBeGreaterThan(440);
+		expect(tick?.[0]).toContain('textLength="15"');
+	});
+
 	it('positions an automatic Calc title using the print font ascent and advances', () => {
 		const summary = chartSummaryFromSpace(parseChartSpace(comboXml()).chartSpace);
 		const view = chartSummaryView(summary, chartThemePalette(undefined));

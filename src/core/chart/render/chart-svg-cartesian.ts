@@ -131,7 +131,7 @@ export function cartesianAxes(
 		? secondLabelsVisible
 			? calcPlot
 				? Math.max(0, ...secondLabels.map((label) => chartTextWidth(label, valueAttrs, options))) +
-					8.2
+					(combo ? 7.8 : 8.2)
 				: Math.max(...secondLabels.map((l) => textWidth(l, valueSize)), 8) + 8
 			: 4
 		: 0;
@@ -472,19 +472,27 @@ export function cartesianAxes(
 				axisGridlines(model, model.axes.secondary, second.ticks, frame.secondary, plot, false),
 			);
 		if (secondLabelsVisible)
-			second.ticks.forEach((t, i) =>
+			second.ticks.forEach((t, i) => {
+				const label = secondLabels[i] ?? '';
 				out.push(
 					text(
-						plot.x + plot.w + (combo ? 9.4 : printPlot ? valueSize * 0.92 : 4),
+						plot.x +
+							plot.w +
+							(combo ? CALC_EXTENDED_VALUE_LABEL_GAP : printPlot ? valueSize * 0.92 : 4),
 						valueLabelY(frame.secondary!(t)) + valueSize * (combo ? 0.37 : 0.3),
-						secondLabels[i] ?? '',
+						label,
 						{
 							anchor: 'start',
 							...valueAttrs,
+							...(combo &&
+								options && {
+									...calcChartPrintAdvances(label, valueAttrs, options),
+									precisePosition: true,
+								}),
 						},
 					),
-				),
-			);
+				);
+			});
 	}
 	return frame;
 }
