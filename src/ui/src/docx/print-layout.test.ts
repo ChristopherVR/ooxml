@@ -238,9 +238,9 @@ describe('renderPrintLayout', () => {
 		expect(span.style.height).toBe('72px');
 		expect(span.style.getPropertyValue('--dve-print-baseline')).toBe('60px');
 		expect(span.style.lineHeight).toBe('');
-		// Measured at the drawn size: a superscript is 65 % of the run's 72 pt.
+		// Word rounds 65% of 72 pt to the nearest half-point, which is 47 pt.
 		expect(sizes).toHaveLength(1);
-		expect(sizes[0]).toBeCloseTo(62.4, 6);
+		expect(sizes[0]).toBeCloseTo((47 * 96) / 72, 6);
 	});
 	it('draws a column separator halfway across the gap', () => {
 		const result = sampleResult();
