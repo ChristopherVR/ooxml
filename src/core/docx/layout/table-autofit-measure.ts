@@ -35,6 +35,9 @@ export function paragraphRange(paragraph: LayoutParagraph, measurer: TextMeasure
 	const { leftPx, rightPx, firstLineExtraPx } = resolveIndents(paragraph);
 	const fonts = paragraph.runs.map(fontOf);
 	const { tokens } = tokenizeParagraph(paragraph);
+	// Word sizes empty cells without paragraph indents or an automatic list label.
+	if (tokens.every((token) => paragraph.runs[token.runIndex]?.marker || token.kind === 'space'))
+		return { minPx: 0, maxPx: 0 };
 	const widthOf = (token: BreakToken): number => {
 		const run = paragraph.runs[token.runIndex];
 		if (!run) return 0;

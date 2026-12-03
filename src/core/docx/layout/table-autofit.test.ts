@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { loadDocx, type Table } from '../index';
+import { loadDocx, twips, type Table } from '../index';
 import { packProbe } from '../word-spacing-docs';
 import { layoutDocumentModel } from './layout';
 import type { TextMeasurer } from './measure';
@@ -81,6 +81,43 @@ describe('resolveTableAutofit', () => {
 		runs: [{ text, fontSizePt: 11 }],
 	});
 	const padding = { top: 0, right: 0, bottom: 0, left: 0 };
+	it.each([
+		['', false],
+		['', true],
+		['Item', true],
+	] as const)(
+		'sizes the first column containing %j with a list marker set to %s',
+		(text, numbered) => {
+			const label = {
+				text: '1\t',
+				fontSizePt: 10,
+				synthetic: true,
+				marker: { length: 1, alignment: 'left' as const },
+			};
+			const list = {
+				...paragraph('label', text),
+				indentLeftTwips: twips(500),
+				hangingTwips: twips(500),
+				runs: [...(numbered ? [label] : []), ...paragraph('text', text).runs],
+			};
+			const table: LayoutTable = {
+				kind: 'table',
+				id: 'numbered-cells',
+				autofit: { columns: 2 },
+				rows: [
+					{
+						cells: [
+							{ paragraphs: [list], preferredWidthPx: 414 / 15 },
+							{ paragraphs: [paragraph('right', 'Right cell')], preferredWidthPx: 2200 / 15 },
+						],
+					},
+				],
+			};
+			const firstWidth = resolveTableAutofit(table, 648, courier).rows[0]?.cells[0]?.widthPx ?? 0;
+			if (text) expect(firstWidth).toBeGreaterThan(414 / 15);
+			else expect(firstWidth).toBeCloseTo(414 / 15, 5);
+		},
+	);
 	const table = (texts: string[], autofit = true): LayoutTable => ({
 		kind: 'table',
 		id: 't',
