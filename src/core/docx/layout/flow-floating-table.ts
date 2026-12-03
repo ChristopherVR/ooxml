@@ -280,8 +280,14 @@ export function placeFloatingTable(
 		cursor.place(box, 0, top - cursor.page.marginTopPx - cursor.y);
 	};
 	if (fits(topPx)) {
-		if (isNegativeParagraphAnchor && (!pinned || wrappedBelowEarlierTable))
-			pinnedY?.set(table.id, { pageIndex: cursor.page.index, yPx: topPx });
+		if (
+			isNegativeParagraphAnchor &&
+			(pinned?.pageIndex !== cursor.page.index || wrappedBelowEarlierTable)
+		) {
+			const blockers = blockingTables(cursor.page, position.xPx, widthPx, false);
+			if (nonOverlappingTop(blockers, topPx, heightPx) === topPx)
+				pinnedY?.set(table.id, { pageIndex: cursor.page.index, yPx: topPx });
+		}
 		note(FLOATING_TABLE_NOTE);
 		place(position.xPx, topPx, heightPx, rows);
 		return true;

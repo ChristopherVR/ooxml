@@ -516,7 +516,11 @@ export function paintParagraph(
 							paintParagraph(inlinePainter, block, left, top, false, true);
 					text.paragraphXPx = x;
 				} else {
-					pictures.draw(page, object, left, top, {
+					const picture =
+						painter.inFloatingTable && object.chart?.shape
+							? { ...object, inFloatingTable: true as const }
+							: object;
+					pictures.draw(page, picture, left, top, {
 						centered: !!line.centerAlignEdgesPx && line.fragments.length === 1,
 						pageHeightPx: text.origin ? undefined : painter.pageHeightPx,
 					});
