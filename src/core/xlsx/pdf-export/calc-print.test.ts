@@ -186,6 +186,33 @@ it('wraps Calc cell text within the print insets', async () => {
 	expect(page.spans.map(({ text }) => text)).toEqual(['Should not', 'affect', 'other', 'sheets']);
 });
 
+it('keeps the earlier run font after flattening a paragraph break in Calc', async () => {
+	const workbook = createWorkbook();
+	const sheet = workbook.sheets[0]!;
+	sheet.columns.push({ min: 0, max: 0, width: 30 });
+	putCell(sheet, 0, 0, {
+		value: 'First\nSecond',
+		richText: [
+			{ text: 'First\n', font: { bold: true } },
+			{ text: 'Second', font: { bold: false } },
+		],
+	});
+	putCell(sheet, 1, 0, {
+		value: 'Bold Plain',
+		richText: [
+			{ text: 'Bold ', font: { bold: true } },
+			{ text: 'Plain', font: { bold: false } },
+		],
+	});
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const page = await (await openPdf(bytes)).page(0);
+	expect(page.spans.map(({ text, font }) => [text.trim(), font.bold])).toEqual([
+		['FirstSecond', true],
+		['Bold', true],
+		['Plain', false],
+	]);
+});
+
 it('prints referenced array formulas in Calc syntax without changing the workbook', async () => {
 	const workbook = createWorkbook({ sheets: ['Caption', 'Source Data'] });
 	const [caption, source] = workbook.sheets;

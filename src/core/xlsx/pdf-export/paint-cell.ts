@@ -195,6 +195,25 @@ export function calcUsesEditText(view: CellView, box: PixelBox, fonts: PdfFontSe
 	);
 }
 
+function calcSingleLineRuns(view: CellView): CellView['rich'] {
+	const runs = view.rich;
+	if (!runs || view.wrap || view.rotation || view.verticalText || view.shrink) return undefined;
+	const firstBreak = runs.findIndex(({ text }) => /[\r\n]/u.test(text));
+	if (firstBreak === -1) return runs;
+	// The single-line edit engine removes paragraph breaks before applying run fonts.
+	// Selections after the first removed break keep the font already applied to their text.
+	return [
+		...runs.slice(0, firstBreak),
+		{
+			font: runs[firstBreak]!.font,
+			text: runs
+				.slice(firstBreak)
+				.map(({ text }) => text.replace(/[\r\n]+/gu, ''))
+				.join(''),
+		},
+	];
+}
+
 export function paintCellText(
 	page: PdfVectorPage,
 	view: PdfCellView,
@@ -207,7 +226,9 @@ export function paintCellText(
 	deviceScale = 1,
 ): void {
 	if (!view.text) return;
-	const font: FontView = view.font;
+	const runs = calcProfile ? calcSingleLineRuns(view) : undefined;
+	const uniformRun = runs?.length === 1 ? runs[0] : undefined;
+	const font: FontView = uniformRun?.font ?? view.font;
 	const { x, y, w, h } = box;
 	const padding = calcProfile ? CALC_CELL_PADDING : 3;
 	const available = Math.max(0, w - 2 * padding - view.indentPx);
@@ -225,18 +246,16 @@ export function paintCellText(
 		latinLigatures: calcProfile,
 		...(calcProfile && { glyphPositionUnit: deviceUnit }),
 	};
-	const runs =
-		calcProfile && !view.wrap && !view.rotation && !view.verticalText && !view.shrink
-			? view.rich?.map(({ text, font }) => ({ text: text.replace(/[\r\n]+/gu, ''), font }))
-			: undefined;
-	const rich = runs?.map(({ text, font }) => ({
-		font,
-		layout: staticPdfText(
-			text,
-			{ ...font, size: printSize(font.sizePx), latinLigatures: calcProfile },
-			fonts,
-		),
-	}));
+	const rich = !uniformRun
+		? runs?.map(({ text, font }) => ({
+				font,
+				layout: staticPdfText(
+					text,
+					{ ...font, size: printSize(font.sizePx), latinLigatures: calcProfile },
+					fonts,
+				),
+			}))
+		: undefined;
 	const richWidth = rich?.reduce((width, { layout }) => width + layout.width, 0);
 	const measure = (text: string) =>
 		text === view.text && richWidth !== undefined
@@ -246,7 +265,7 @@ export function paintCellText(
 		const fullWidth = measure(view.text);
 		if (fullWidth > available) style.size = Math.max(1, (style.size * available) / fullWidth);
 	}
-	let source = view.verticalText ? [...view.text].join('\n') : view.text;
+	let source = uniformRun?.text ?? (view.verticalText ? [...view.text].join('\n') : view.text);
 	if (
 		view.generalValue !== undefined &&
 		!view.wrap &&

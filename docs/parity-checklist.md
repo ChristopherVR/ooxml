@@ -289,6 +289,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       corpus matches the extracted two-line table header and keeps its automatic row height.
 - [x] **P2** Calc PDF clips overflowed text using Calc's visible-width rule. All 20 pages of the
       dynamic-array workbook match the extracted reference text.
+- [x] **P2** Calc PDF applies the native font selection when flattening a paragraph break in
+      unwrapped rich text. The preserve-space workbook matches the reference text and raster.
 - [x] **P2** Calc column and combination charts use Calc's printed title, plot and axis geometry.
       The Excel features and chart-family workbooks match Calc's extracted text on all chart pages.
 - [x] **P2** Calc PDF clips overflowing cells within both print margins and repeats numeric
