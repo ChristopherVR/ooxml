@@ -50,7 +50,7 @@ function digitWidths(font: Font, family: string, fonts: PdfFontSet) {
 const CALC_DIGIT_ADVANCE = new Map([
 	['calibri', 5.663 / 11],
 	['arial narrow', 5.146 / 11],
-	['arial', 5.663 / 10],
+	['arial', 5.55 / 10],
 ]);
 
 function calcGridMetrics(
@@ -83,7 +83,9 @@ function calcGridMetrics(
 			? column(sheet.defaultColWidth)
 			: base && base > 0
 				? column(base + COLUMN_PADDING_PX / digit)
-				: column(8.5);
+				: name === 'arial'
+					? column(8 + COLUMN_PADDING_PX / digit)
+					: column(8.5);
 	// The native Calc references retain twip heights on Calc-authored files. Imported
 	// Excel heights follow Calc's integer screen-pixel compatibility layout.
 	const row = (points: number) => {

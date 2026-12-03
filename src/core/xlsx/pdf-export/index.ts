@@ -23,6 +23,7 @@ import {
 	type Worksheet,
 } from '..';
 import { calcPrintPages } from './calc-print';
+import { calcFormulaCaption } from './calc-formula-caption';
 import { fillRect, paintCellBorders, paintCellSurface, paintCellText } from './paint-cell';
 import { hiddenDrawingBounds, prepareDrawings } from './paint-drawing';
 import { paintPrintHeaders } from './paint-header';
@@ -224,11 +225,16 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 		const compactReports = calcProfile ? calcCompactReports(sheet) : [];
 		const baseViewAt = (row: number, col: number, merged = false) => {
 			const tableStyle = tableStyleAt?.(row, col);
-			return cellView(workbook, index, row, col, cf, {
+			const view = cellView(workbook, index, row, col, cf, {
 				merged,
 				calcPrint: calcProfile,
 				...(tableStyle ? { tableStyle } : {}),
 			});
+			if (calcProfile && view.text) {
+				const caption = calcFormulaCaption(workbook, sheet, row, col);
+				if (caption !== undefined) view.text = caption;
+			}
+			return view;
 		};
 		const viewAt = (row: number, col: number, merged: boolean) =>
 			merged || !pivotView ? baseViewAt(row, col, merged) : pivotView.view(row, col, baseViewAt);
@@ -311,6 +317,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 					box: PixelBox;
 					view: CellView;
 					spillRight?: number;
+					clip?: PixelBox;
 				}[] = [];
 				for (const [c, col] of printed.columns.entries()) {
 					if (refreshes?.covers(row, col)) continue;
@@ -348,11 +355,29 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 							mergedBordersAt,
 						);
 					} else paintCellBorders(page, view.borders, box, grid);
-					if (view.text) textCells.push({ c, col, view, box });
+					if (view.text) {
+						if (
+							calcProfile &&
+							merge &&
+							firstCol === 0 &&
+							printed.rows[0] === printed.range.start.row
+						) {
+							const { start, end } = merge.range;
+							const left = metrics.colLeft(start.col);
+							const top = metrics.rowTop(start.row);
+							const mergedBox = {
+								x: box.x + left - metrics.colLeft(col),
+								y: box.y + top - metrics.rowTop(row),
+								w: metrics.colLeft(end.col + 1) - left,
+								h: metrics.rowTop(end.row + 1) - top,
+							};
+							textCells.push({ c, col, view, box: mergedBox, clip: box });
+						} else textCells.push({ c, col, view, box });
+					}
 					if (view.icon || view.sparkline || view.picture)
 						omit('cell decoration', 'A cell icon, sparkline or in-cell picture was left out.');
 				}
-				for (const { c, col, view, box, spillRight: pivotSpill } of textCells) {
+				for (const { c, col, view, box, clip, spillRight: pivotSpill } of textCells) {
 					const spillBounds =
 						pivotSpill !== undefined
 							? () => ({ left: box.x, right: pivotSpill })
@@ -370,7 +395,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 										};
 									}
 								: undefined;
-					paintCellText(page, view, box, fonts, warn, spillBounds, calcProfile);
+					paintCellText(page, view, box, fonts, warn, spillBounds, calcProfile, clip);
 				}
 			}
 			refreshes?.paint(page, fonts, baseViewAt, warn, grid);

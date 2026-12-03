@@ -102,6 +102,58 @@ it('uses Calc column dimensions when deciding where to break the page', async ()
 	]);
 });
 
+it('uses the Calc reference width for explicit Arial columns and pads the implicit width', () => {
+	const workbook = createWorkbook();
+	const sheet = workbook.sheets[0]!;
+	workbook.styles[0]!.font = { name: 'Arial', size: 10 };
+	sheet.columns.push({ min: 0, max: 0, width: 20 });
+	const metrics = pdfGridMetrics(workbook, 0, sheet, staticPdfFonts({}), true);
+	expect(metrics.colWidth(0) * 0.75).toBeCloseTo(111);
+	expect(metrics.colWidth(1) * 0.75).toBeCloseTo(48.15);
+});
+
+it('prints referenced array formulas in Calc syntax without changing the workbook', async () => {
+	const workbook = createWorkbook({ sheets: ['Caption', 'Source Data'] });
+	const [caption, source] = workbook.sheets;
+	putCell(source!, 0, 0, {
+		value: 42,
+		formula: 'IF(TRUE, SUM(B1#), COUNT({TRUE;FALSE}))',
+		arrayRange: { start: { row: 0, col: 0 }, end: { row: 0, col: 0 } },
+	});
+	const value = '=IF(TRUE, SUM(B1#), COUNT({TRUE;FALSE}))';
+	putCell(caption!, 0, 0, { value, formula: "FORMULATEXT('Source Data'!A1)" });
+	caption!.columns.push({ min: 0, max: 0, width: 90 });
+	const text = async (printProfile: 'calc' | 'excel') => {
+		const { bytes } = await exportXlsxPdf(workbook, { printProfile, sheets: [0] });
+		return (await (await openPdf(bytes)).page(0)).spans.map((span) => span.text);
+	};
+	expect(await text('calc')).toEqual([
+		'{=IF(TRUE(), SUM(_xlfn.anchorarray(B1)), COUNT({TRUE;FALSE}))}',
+	]);
+	expect(await text('excel')).toEqual([value]);
+	expect(caption!.rows.get(0)?.get(0)?.value).toBe(value);
+});
+
+it('keeps a merged title centered across a Calc print column break', async () => {
+	const workbook = createWorkbook();
+	const sheet = workbook.sheets[0]!;
+	workbook.styles.push({ ...workbook.styles[0]!, alignment: { horizontal: 'center' } });
+	putCell(sheet, 0, 0, { value: 'Whole title', styleId: 1 });
+	putCell(sheet, 1, 0, { value: 'First slice' });
+	putCell(sheet, 1, 2, { value: 'Second slice' });
+	sheet.columns.push({ min: 0, max: 2, width: 16 });
+	sheet.merges.push({ start: { row: 0, col: 0 }, end: { row: 0, col: 2 } });
+	createEditSession(workbook).setPageBreak(0, 'col', 1);
+	const { bytes, report } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const pdf = await openPdf(bytes);
+	expect(report.pages).toBe(2);
+	expect((await pdf.page(0)).spans.map((span) => span.text)).toEqual(['First slice']);
+	expect((await pdf.page(1)).spans.map((span) => span.text)).toEqual([
+		'Whole title',
+		'Second slice',
+	]);
+});
+
 it('prints one header-only page when the selected sheets contain no printable data', async () => {
 	const workbook = createWorkbook({ sheets: ['Hidden', 'Visible', 'Other'] });
 	workbook.sheets[0]!.state = 'hidden';

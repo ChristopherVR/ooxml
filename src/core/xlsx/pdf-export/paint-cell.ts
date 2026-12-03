@@ -109,6 +109,7 @@ export function paintCellText(
 	warn: (message: string) => void,
 	spillBounds?: (textWidth: number) => { left: number; right: number },
 	calcProfile = false,
+	clip = box,
 ): void {
 	if (!view.text) return;
 	const font: FontView = view.font;
@@ -157,7 +158,7 @@ export function paintCellText(
 			view.indentPx,
 	);
 	page.save();
-	page.rect(spill?.left ?? x, y, spill ? spill.right - spill.left : w, h);
+	page.rect(spill?.left ?? clip.x, clip.y, spill ? spill.right - spill.left : clip.w, clip.h);
 	page.op('W n');
 	if (view.rotation) {
 		const radians = (-view.rotation * Math.PI) / 180;
@@ -183,6 +184,12 @@ export function paintCellText(
 				: view.hAlign === 'right'
 					? w - padding - view.indentPx - text.width
 					: padding + view.indentPx;
+		if (
+			!view.rotation &&
+			clip !== box &&
+			(x + left + text.width <= clip.x || x + left >= clip.x + clip.w)
+		)
+			continue;
 		const baseline = y + Math.max(1, top) + style.size * 0.92 + line * lineHeight;
 		if (!view.rotation && baseline > y + h + style.size) break;
 		if (text.missingGlyphs) warn('Some cell characters have no available font.');

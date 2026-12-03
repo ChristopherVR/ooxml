@@ -271,8 +271,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** The tabular pivot's source sheet uses Calc's reference-device column widths and
       automatic row heights. Calc chart PDFs apply the theme font substitution, and the
       waterfall fallback uses the source values for its visible axes.
+- [x] **P2** Calc PDFs use Calc's Arial column measurements, keep merged titles aligned across
+      page breaks, and show array braces and Calc's compatibility operator names in formula captions.
 - [ ] **P2** Calc PDF parity still needs additional pivot refresh and cross-tab layouts and
-      remaining chart plot and text differences.
+      remaining chart plot and text differences. Unsupported Excel spill and intersection operators
+      still produce different imported results in Calc and the headless exporter.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
       pictures, some cell decorations and some drawing effects. Excel printer-dependent
       pagination across additional printer settings, right-to-left layout, and remaining visual
