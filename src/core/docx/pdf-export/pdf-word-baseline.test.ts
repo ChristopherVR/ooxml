@@ -33,6 +33,19 @@ it('centers and right-aligns from the rounded cell width in Word PDFs', () => {
 	expect(wordPdfAlignedColumnRows({ ...bounds, kind: 'right' }, originXPx)).toBe(900);
 });
 
+it('rounds the column and its left indent separately', () => {
+	// Word 16 on A4 with a 1304-twip margin and a list hanging 360 twips from a 644-twip indent.
+	const pageWidthPx = 11906 / 15;
+	const origin = 1304 / 15;
+	for (const [indent, expected] of [
+		[284, 79.344],
+		[644, 97.344],
+	] as const) {
+		const xPx = indent / 15;
+		expect(wordPdfLineXPx({}, { xPx }, origin + xPx, pageWidthPx) * 0.75).toBeCloseTo(expected, 4);
+	}
+});
+
 describe("Word's baselines (wordBaselinePx)", () => {
 	const rows = (px: number) => Math.round((px * 600) / 96);
 	// Line top, height, ascent and optional space after in 1/600 inch rows; expected rows are Word 16's.

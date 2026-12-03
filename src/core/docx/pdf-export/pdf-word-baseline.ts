@@ -160,9 +160,9 @@ let lastShiftPx = 0;
 /**
  * `xPx` on `line` moved with the line's start, which Word writes at its whole column's place on
  * a page `pageWidthPx` wide (`wordPdfAxisPx`): an A4 line at a 1417 twip margin starts at
- * 70.824 pt, not 70.85. Word writes the start with five significant digits. The first fragment
- * sets the line's move; the rest keep their places relative to it. Tab leaders retain the
- * page's own grid (#432).
+ * 70.824 pt. For left-aligned text, Word rounds the column origin and the left indent
+ * separately before writing the start with five significant digits. The remaining fragments
+ * keep their positions relative to the first one. Tab leaders retain the page's own grid (#432).
  */
 export function wordPdfLineXPx(
 	line: Pick<LayoutLine, 'horizontalAlignment' | 'rightToLeft'>,
@@ -173,10 +173,14 @@ export function wordPdfLineXPx(
 	if (fragment.leader) return xPx;
 	if (line !== lastLine && pageWidthPx > 0) {
 		lastLine = line;
+		const lineOffset = fragment.xPx ?? 0;
+		const columnX = xPx - lineOffset;
 		const rows =
 			line.horizontalAlignment && fragment.xPx !== undefined
-				? wordPdfAlignedColumnRows(line.horizontalAlignment, xPx - fragment.xPx, line.rightToLeft)
-				: wordPdfColumnRows(xPx) + (line.rightToLeft ? 1 : 0);
+				? wordPdfAlignedColumnRows(line.horizontalAlignment, columnX, line.rightToLeft)
+				: line.rightToLeft
+					? wordPdfColumnRows(xPx) + 1
+					: wordPdfColumnRows(columnX) + wordPdfColumnRows(lineOffset);
 		lastShiftPx = wordPdfTextOriginPx(wordPdfAxisPx(rows, wordPdfPx(pageWidthPx))) - xPx;
 	}
 	return line === lastLine ? xPx + lastShiftPx : xPx;
