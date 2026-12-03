@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PdfFontSet } from '../../pdf/write/pdf-embedded-font';
 import type { LayoutLine } from '../layout/result';
+import { roundWordPdfAdvance } from './pdf-units';
 import {
 	wordFragmentPlacement,
 	wordGlyphAdvances,
@@ -222,6 +223,38 @@ it('matches native character spacing and the line-end highlight edge', () => {
 	};
 	expect((placement(0)?.characterSpacingPx ?? 0) * 0.75).toBeCloseTo(0.0235, 4);
 	expect(placement(17)?.backgroundColumns?.end).toBe(3483);
+});
+
+it('places the native adjustment before m when its device advance rounds through a half row', () => {
+	const data = readFileSync(
+		new URL('./__fixtures__/fonts/FixtureMetricSans-Regular.subset.ttf', import.meta.url),
+	);
+	const fontFamily = 'Carlito';
+	const fontSizePt = 11;
+	const fonts = new PdfFontSet([{ data, family: fontFamily }], {
+		roundWidths: roundWordPdfAdvance,
+	});
+	const text = 'Text below image';
+	const face = fonts.pick(fontFamily, false, false, text)!;
+	const fragment = {
+		text,
+		runIndex: 0,
+		xPx: 0,
+		widthPx: (face.width(text) * fontSizePt) / 0.75,
+		fontFamily,
+		fontSizePt,
+	};
+	const line: LayoutLine = {
+		yPx: 0,
+		heightPx: 16,
+		fragments: [fragment],
+		sourceStart: 0,
+		sourceEnd: text.length,
+	};
+	// In Word's tdf99135 PDF the offsets after i and m are 13 and -4.
+	expect(wordFragmentPlacement(line, fragment, 96, fonts)?.adjustments.slice(-5)).toEqual([
+		13, -4, 0, 4, 0,
+	]);
 });
 
 it('starts a standalone dash on the Word printer grid', () => {

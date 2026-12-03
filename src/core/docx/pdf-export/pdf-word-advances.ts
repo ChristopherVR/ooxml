@@ -13,6 +13,7 @@ import type { PdfFontSet } from '../../pdf/write/pdf-embedded-font';
 import type { PdfTextSpacing } from '../../pdf/write/pdf-vector';
 import { encodeWinAnsi } from '../../pdf/write/pdf-fonts';
 import { isSymbolEncodedFont } from '../../text/index';
+import { roundWordPdfAdvance } from './pdf-units';
 import {
 	wordPdfFontSizePx,
 	wordPdfTextRunColumnPx,
@@ -414,6 +415,10 @@ function planLine(
 			runStartLayoutXPx = fragment.xPx;
 		}
 		const ppem = row(sizePx * ROWS_PER_PX);
+		// Native Calibri at 11 pt rounds through a fractional printer row, including
+		// advances that fall just below a half-row boundary.
+		const roundDevice =
+			ppem === 92 && /^(Calibri|Carlito)$/i.test(font.family) ? roundWordPdfAdvance : Math.round;
 		const startGlyph = runNominal.length;
 		let inlineMatrixStarts: number[] | undefined;
 		const tagCut = fragment.tagCut;
@@ -436,7 +441,7 @@ function planLine(
 			const kern =
 				ci === chars.length - 1 ? (fragment.kernAfterPx ?? 0) / sizePx : (kerns?.[ci] ?? 0);
 			runNominal.push((w + kern) * sizePx * ROWS_PER_PX);
-			runBase.push(Math.round(w * ppem) + Math.round(kern * ppem));
+			runBase.push(roundDevice(w * ppem) + Math.round(kern * ppem));
 			runCut.push(tagCut ? tagCut.level + (ci >= chars.length - tagCut.tail ? 1 : 0) : 0);
 			runWidthEm.push(font.pdfWidth?.(char) ?? Math.round(w * 1000));
 		}
@@ -455,7 +460,7 @@ function planLine(
 				runNominal.push(spaceNominal);
 				runBase.push(
 					Math.abs(spaceNominal - naturalSpace) < 1e-3
-						? Math.round(spaceWidth * ppem)
+						? roundDevice(spaceWidth * ppem)
 						: Math.round(spaceNominal),
 				);
 				runCut.push(spaceCut);

@@ -622,6 +622,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       content limit. With the separator on page three, `tdf153136` matches Word pixel for pixel.
 - [x] **P2** Round glyph advance widths through Word's fractional PDF width grid. The native
       `/Widths` in `tdf69648` verify the changed Calibri advances.
+- [x] **P2** Apply Calibri's fractional printer advances at 11 pt. `tdf74367_MarginsZeroed`
+      and `tdf99135` match the native Word raster pixel for pixel.
 - [x] **P2** Place right-aligned bidirectional text in the native Word PDF column in `tdf69648`.
       The full page now matches the native raster pixel for pixel.
 - [ ] **P2** Match first-line placement for the remaining centered and bidirectional grouped-text
