@@ -52,3 +52,33 @@ export function scanAwarenessUpdate(
 		return { ok: false, reason: 'malformed awareness update' };
 	}
 }
+
+/** The slice of a y-protocols `Awareness` the budget reads: its clock table and live states. */
+export interface AwarenessClockLike {
+	clientID: number;
+	meta: Map<number, { clock: number; lastUpdated: number }>;
+	getStates(): Map<number, unknown>;
+}
+
+/**
+ * Scan against the awareness clock table (`meta`), not the live states: y-protocols records a
+ * clock for every id it sees, including ids whose state is null, and never deletes the entry. Dead
+ * entries (remote, no state, untouched for `maxAgeMs`) are dropped first when the table is near
+ * the budget, so honest churn does not exhaust it for the life of a session.
+ */
+export function scanAwarenessFor(
+	awareness: AwarenessClockLike,
+	update: Uint8Array,
+	limits: AwarenessLimits = {},
+	now: number = Date.now(),
+	maxAgeMs = 30_000,
+): AwarenessScan {
+	const maxPeers = limits.maxAwarenessPeers ?? DEFAULT_AWARENESS_PEERS;
+	if (awareness.meta.size > maxPeers / 2) {
+		const states = awareness.getStates();
+		for (const [id, m] of awareness.meta)
+			if (id !== awareness.clientID && !states.has(id) && now - m.lastUpdated > maxAgeMs)
+				awareness.meta.delete(id);
+	}
+	return scanAwarenessUpdate(update, awareness.meta, limits);
+}

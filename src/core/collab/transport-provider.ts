@@ -11,7 +11,7 @@ import * as encoding from 'lib0/encoding';
 import * as awarenessProtocol from 'y-protocols/awareness';
 import * as Y from 'yjs';
 import { MAX_UPDATE_BYTES, validateUpdate } from './codec';
-import { type AwarenessLimits, scanAwarenessUpdate } from './awareness-scan';
+import { type AwarenessLimits, scanAwarenessFor } from './awareness-scan';
 import { Emitter } from './emitter';
 import { UpdateRefusedError } from './refusal';
 import type {
@@ -161,7 +161,7 @@ export function createTransportProvider(
 
 	/** Presence is ephemeral: an update over budget is dropped and reported, and sync goes on. */
 	const readAwareness = (update: Uint8Array): void => {
-		const scan = scanAwarenessUpdate(update, awareness.getStates(), options);
+		const scan = scanAwarenessFor(awareness, update, options);
 		if (!scan.ok) return fail(`awareness update dropped: ${scan.reason}`);
 		awarenessProtocol.applyAwarenessUpdate(awareness, update, origin);
 	};

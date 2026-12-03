@@ -37,6 +37,8 @@ export function adaptYjsProvider(provider: YjsProviderLike): SyncProvider {
 	// A y-websocket provider applies sync messages itself; scan each update before it does. A refused
 	// update stops the sync, as it does for `transportProvider`.
 	guardProviderUpdates(provider as MessageHandlerProviderLike, {
+		onAwarenessRejected: (reason) =>
+			events.emit('error', new Error(`awareness update dropped: ${reason}`)),
 		onRejected: (error) => {
 			if (destroyed) return;
 			events.emit('error', error);

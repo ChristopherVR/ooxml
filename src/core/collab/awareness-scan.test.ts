@@ -3,7 +3,7 @@ import { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
 import { describe, expect, it } from 'vitest';
 
-import { scanAwarenessUpdate } from './awareness-scan';
+import { scanAwarenessFor, scanAwarenessUpdate } from './awareness-scan';
 import type { Transport, TransportHandlers } from './provider';
 import { createTransportProvider, MESSAGE_AWARENESS } from './transport-provider';
 
@@ -109,5 +109,38 @@ describe('transport provider awareness budget', () => {
 		deliver(frame(awarenessUpdate([{ id: 13, json: '{}' }])));
 		expect(awareness.getStates().size).toBe(3);
 		expect(errors).toHaveLength(1);
+	});
+});
+
+describe('awareness clock table budget', () => {
+	const nullStates = (from: number, n: number) =>
+		awarenessUpdate(Array.from({ length: n }, (_, i) => ({ id: from + i, json: 'null' })));
+
+	it('counts ids whose state is null, which y-protocols still records in meta', () => {
+		const awareness = new Awareness(new Y.Doc());
+		let refused = false;
+		for (let round = 0; round < 10; round++) {
+			const update = nullStates(10_000 + round * 100, 100);
+			const scan = scanAwarenessFor(awareness, update, { maxAwarenessPeers: 300 });
+			if (!scan.ok) {
+				refused = true;
+				break;
+			}
+			// What the provider does with an accepted update.
+			for (let i = 0; i < 100; i++)
+				awareness.meta.set(10_000 + round * 100 + i, { clock: 1, lastUpdated: Date.now() });
+		}
+		expect(refused).toBe(true);
+		expect(awareness.meta.size).toBeLessThanOrEqual(301);
+	});
+
+	it('prunes stale dead entries so honest churn does not exhaust the budget', () => {
+		const awareness = new Awareness(new Y.Doc());
+		for (let i = 0; i < 250; i++) awareness.meta.set(500 + i, { clock: 1, lastUpdated: 0 });
+		const update = nullStates(9000, 100);
+		const scan = scanAwarenessFor(awareness, update, { maxAwarenessPeers: 300 }, 100_000);
+		expect(scan.ok).toBe(true);
+		expect(awareness.meta.has(awareness.clientID)).toBe(true);
+		expect(awareness.meta.size).toBe(1);
 	});
 });

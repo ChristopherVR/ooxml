@@ -180,6 +180,7 @@ export async function createCollabProvider(
 	// would leave this copy without it and every later change that builds on it, so sync stops.
 	const refusals: ((error: UpdateRefusedError) => void)[] = [];
 	guardProviderUpdates(provider as MessageHandlerProviderLike, {
+		onAwarenessRejected: (reason) => console.warn(`ooxml-ui: awareness update dropped: ${reason}`),
 		onRejected: (error) => {
 			for (const cb of refusals) cb(error);
 			provider.disconnect();

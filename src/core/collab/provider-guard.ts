@@ -6,7 +6,12 @@
 // next; `adaptYjsProvider` and PowerPoint stop syncing. New code.
 import * as decoding from 'lib0/decoding';
 
-import { type AwarenessLimits, scanAwarenessUpdate } from './awareness-scan';
+import {
+	type AwarenessClockLike,
+	type AwarenessLimits,
+	scanAwarenessFor,
+	scanAwarenessUpdate,
+} from './awareness-scan';
 import { MAX_UPDATE_BYTES } from './codec';
 import { UpdateRefusedError } from './refusal';
 import { scanUpdate, type UpdateLimits } from './update-scan';
@@ -82,7 +87,7 @@ export function guardProviderUpdates(
 	return true;
 }
 
-type Owner = { awareness?: { getStates?: () => Map<number, unknown> } };
+type Owner = { awareness?: Partial<AwarenessClockLike> };
 
 /** y-websocket passes the provider (and with it its awareness) after the encoder and decoder. */
 function guardAwareness(
@@ -95,8 +100,11 @@ function guardAwareness(
 		let reason: string | undefined;
 		try {
 			const update = decoding.readVarUint8Array(decoding.clone(decoder));
-			const known = (rest[0] as Owner | undefined)?.awareness?.getStates?.() ?? new Map();
-			const scan = scanAwarenessUpdate(update, known, options);
+			const awareness = (rest[0] as Owner | undefined)?.awareness;
+			const scan =
+				awareness?.meta && awareness.getStates
+					? scanAwarenessFor(awareness as AwarenessClockLike, update, options)
+					: scanAwarenessUpdate(update, new Map(), options);
 			if (!scan.ok) reason = scan.reason;
 		} catch {
 			reason = 'malformed awareness message';
