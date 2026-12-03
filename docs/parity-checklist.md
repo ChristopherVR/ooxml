@@ -640,6 +640,13 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       The heading origins in `tdf133605` match Word.
 - [x] **P2** Apply Word's advance scaling to the ends of complete glyph chunks.
       Native PDF offsets in `tdf119908_smart_hyphenation` verify the rounding.
+- [x] **P2** Carry kerned glyph advances into the following words on the same PDF line.
+      Native Word probes cover Times New Roman, Calibri and Arial, and all four pages of
+      `tdf119908_smart_hyphenation` have fewer differing pixels.
+- [x] **P2** Keep a table cell's whole-device-column inset relative to its containing text track.
+      The second page of `tdf170477` now matches Word at 96 DPI.
+- [ ] **P2** Apply authored ligatures before assigning PDF glyph advances. The `fl` in the floating
+      table in `tdf167526` is still emitted as two separate glyphs.
 - [x] **P2** Preserve separate paragraph border groups across frame boundaries and size an empty
       frame to its paragraph mark. Word's solid frame borders include trailing paragraph spacing.
       All 23 native border probes match at 96 DPI.
@@ -972,7 +979,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Render a saved WMF preview inside an embedded OLE object without activating the
       object. The selectable equation text in `tdf138465min` now matches Word's PDF lines.
 - [ ] **P2** Rectangular metafile clips keep the embedded equation in `mathtype` selectable
-      in PDF. Font substitution and placement still differ from the Word print reference.
+      in PDF. Font substitution and the placement of the equation and the text that follows it
+      still differ from the Word print reference.
 - [ ] **P1** Canvases (`wpc`), arbitrary VML text-box outlines, legacy VML WordArt and gradient
       or picture fills are preserved; rendering remains incomplete.
       DrawingML ink (`w14:contentPart`) is drawn and edited on the Draw tab (`docx/ink.test.ts`);

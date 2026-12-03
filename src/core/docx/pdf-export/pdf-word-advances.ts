@@ -204,7 +204,7 @@ function resolveEligibleFont(
 	fragment: LayoutFragment,
 	text: string,
 	fonts: PdfFontSet,
-): { font: PdfCidFont; sizePx: number } | undefined {
+): { font: PdfCidFont; sizePx: number; chars: string[]; kerns: number[] | undefined } | undefined {
 	if (
 		fragment.contentControlTag ||
 		fragment.object ||
@@ -222,21 +222,27 @@ function resolveEligibleFont(
 	if (!fonts.prefers(family) && ascii !== undefined) return undefined;
 	const font = fonts.pick(family, bold, italic, text);
 	if (!font) return undefined;
-	if (kerningMode(fragment.kerningThresholdPt, fragment.fontSizePt) === 'normal' && font.kern) {
-		const chars = [...text];
-		for (let i = 0; i < chars.length - 1; i++)
-			if (font.kern(chars[i]!, chars[i + 1]!)) return undefined;
-	}
+	const chars = [...text];
+	const kerns =
+		kerningMode(fragment.kerningThresholdPt, fragment.fontSizePt) === 'normal' && font.kern
+			? chars.map((char, index) => {
+					const next = chars[index + 1];
+					return next === undefined ? 0 : (font.kern?.(char, next) ?? 0);
+				})
+			: undefined;
+	// Kerned ligatures need the shaped glyph sequence before this grid can place them.
+	if (fragment.ligatures && fragment.ligatures !== 'none' && kerns?.some(Boolean)) return undefined;
 	const sizePt = fragment.fontSizePt ?? DEFAULT_FONT_SIZE_PT;
 	const sizePx = (sizePt * 96) / 72;
-	const length = [...text].length;
+	const length = chars.length;
 	const spacing = fragment.characterSpacingPx ?? 0;
 	const baseSpacing = baseCharacterSpacing(fragment, length);
 	if (Math.abs(baseSpacing) > 1e-6) return undefined;
-	const natural = font.width(text) * sizePx;
+	const natural =
+		(font.width(text) + (kerns?.reduce((width, kern) => width + kern, 0) ?? 0)) * sizePx;
 	const target = fragment.widthPx - (fragment.kernAfterPx ?? 0) - spacing * length;
 	if (!(natural > 0) || Math.abs(target / natural - 1) > 1e-3) return undefined;
-	return { font, sizePx };
+	return { font, sizePx, chars, kerns };
 }
 
 function planLine(
@@ -363,7 +369,7 @@ function planLine(
 			flush();
 			continue;
 		}
-		const { font, sizePx } = resolved;
+		const { font, sizePx, chars, kerns } = resolved;
 		if (
 			runFont !== font ||
 			Math.abs(runSizePx - sizePx) > 1e-6 ||
@@ -376,14 +382,15 @@ function planLine(
 			runStartLayoutXPx = fragment.xPx;
 		}
 		const ppem = row(sizePx * ROWS_PER_PX);
-		const chars = [...text];
 		const startGlyph = runNominal.length;
 		recordGroup(fragment);
 		const tagCut = fragment.tagCut;
 		for (let ci = 0; ci < chars.length; ci++) {
 			const w = font.width(chars[ci]!);
-			runNominal.push(w * sizePx * ROWS_PER_PX);
-			runBase.push(Math.round(w * ppem));
+			const kern =
+				ci === chars.length - 1 ? (fragment.kernAfterPx ?? 0) / sizePx : (kerns?.[ci] ?? 0);
+			runNominal.push((w + kern) * sizePx * ROWS_PER_PX);
+			runBase.push(Math.round(w * ppem) + Math.round(kern * ppem));
 			runCut.push(tagCut ? tagCut.level + (ci >= chars.length - tagCut.tail ? 1 : 0) : 0);
 			runWidthEm.push(font.pdfWidth?.(chars[ci]!) ?? Math.round(w * 1000));
 		}
@@ -483,8 +490,7 @@ export function applyWordPlacement(
 	pageWidthPx: number,
 	pageHeightPx: number,
 ): number {
-	if (!line || options.kerning?.some(Boolean) || Math.abs((options.scale ?? 100) - 100) >= 0.1)
-		return x;
+	if (!line || Math.abs((options.scale ?? 100) - 100) >= 0.1) return x;
 	const placed = wordFragmentPlacement(
 		line,
 		fragment,
@@ -498,6 +504,7 @@ export function applyWordPlacement(
 	options.character = placed.characterSpacingPx;
 	options.scale = 100;
 	options.adjustments = placed.adjustments;
+	delete options.kerning;
 	delete options.word;
 	return placed.xPx;
 }

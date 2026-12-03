@@ -141,6 +141,55 @@ describe('Word PDF uniform character spacing', () => {
 	});
 });
 
+it('carries a kerned pair through the advance of the next word', () => {
+	const data = readFileSync(
+		new URL('./__fixtures__/fonts/LiberationSerif-Regular.subset.ttf', import.meta.url),
+	);
+	const family = 'Liberation Serif';
+	const fonts = new PdfFontSet([{ data, family }], {
+		pairKerning: (font) => {
+			const f = font.glyphFor(102);
+			return (left, right) => (left === f && right === f ? -37 : 0);
+		},
+	});
+	const face = fonts.pick(family, false, false, 'offence office off')!;
+	const fontSizePt = 14;
+	const sizePx = fontSizePt / 0.75;
+	let xPx = 0;
+	const fragments = ['offence', ' ', 'office', ' ', 'off'].map((text, runIndex) => {
+		const kern = text.includes('ff') ? -37 / 2048 : 0;
+		const widthPx = (face.width(text) + kern) * sizePx;
+		const fragment = {
+			text,
+			runIndex,
+			xPx,
+			widthPx,
+			fontFamily: family,
+			fontSizePt,
+			kerningThresholdPt: 1,
+		};
+		xPx += widthPx;
+		return fragment;
+	});
+	const line: LayoutLine = {
+		yPx: 0,
+		heightPx: 16,
+		fragments,
+		sourceStart: 0,
+		sourceEnd: 18,
+	};
+	const first = wordFragmentPlacement(line, fragments[0]!, 70.824 / 0.75, fonts);
+	const second = wordFragmentPlacement(
+		line,
+		fragments[2]!,
+		70.824 / 0.75 + fragments[2]!.xPx,
+		fonts,
+	);
+	// Word's native Times New Roman probe uses the same advances and one kerned ff in each word.
+	expect(first?.adjustments).toEqual([-3, 17, 0, 8, -3, 0, 0, 10]);
+	expect((second?.xPx ?? 0) * 0.75).toBeCloseTo(116.01876, 4);
+});
+
 it('starts Word PDF matrices on the device grid across editing-session boundaries', () => {
 	const data = readFileSync(
 		new URL('./__fixtures__/fonts/LiberationSerif-Regular.subset.ttf', import.meta.url),

@@ -732,8 +732,17 @@ function paintTable(
 					else paint();
 					painter.text.origin = previousOrigin;
 				} else {
+					const inset = contentX - originX;
+					// A whole-column inset keeps the device column of the containing text track.
+					const textX =
+						pageHeight &&
+						!box.floating &&
+						!painter.text.origin &&
+						Math.abs(inset - wordPdfPx(inset)) < 1e-6
+							? wordPdfBoxOriginPx(originX) + inset
+							: contentX;
 					for (const paragraph of paragraphs)
-						paintParagraph(painter, paragraph, contentX, contentY, true);
+						paintParagraph(painter, paragraph, textX, contentY, true);
 				}
 				hooks?.close();
 				if (clip) page.restore();

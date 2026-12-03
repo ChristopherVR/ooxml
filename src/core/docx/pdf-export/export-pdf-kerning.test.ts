@@ -45,18 +45,18 @@ function expectedX(kern: boolean): number[] {
 }
 
 describe('exportDocxPdf with w:kern', () => {
-	it('kerns each glyph pair, with the space too, at the nominal widths', async () => {
+	it('maintains kerned spacing across both glyph and word boundaries', async () => {
 		const { lines } = await exportKerned(true);
 		const line = lines[0]!;
 		const want = expectedX(true);
 		expect(line.x).toHaveLength(want.length);
 		const origin = line.x[0]!;
 		const errors = line.x.map((x, index) => x - origin - (want[index]! - want[0]!));
-		// Pair kerning at the nominal widths, within the 1/1000 em rounding of the offsets.
-		expect(Math.max(...errors.map(Math.abs))).toBeLessThan(0.05);
-		// The space pairs (Y and space, space and T) pull the later words left of the unkerned places.
-		const plain = expectedX(false);
-		expect(want.at(-1)! - want[0]!).toBeLessThan(plain.at(-1)! - plain[0]! - 1);
+		// Advances and kern pairs snap to 0.12 pt device columns before PDF text adjustment.
+		expect(Math.max(...errors.map(Math.abs))).toBeLessThan(0.2);
+		const plain = (await exportKerned(false)).lines[0]!;
+		// The space pairs around Y pull the following T left even across the word boundary.
+		expect(line.x[6]! - origin).toBeLessThan(plain.x[6]! - plain.x[0]! - 1);
 	});
 
 	it('matches the unkerned control when w:kern is absent', async () => {
