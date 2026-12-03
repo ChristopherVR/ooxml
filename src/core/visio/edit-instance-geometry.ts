@@ -12,6 +12,7 @@ import {
 	assertPartsFollow,
 	inchTagged,
 	storedSheetsOf,
+	assertNoCrossPageReaders,
 } from './edit-instance-checks';
 import { instanceScope, isGroupInstance } from './edit-instance-scope';
 import {
@@ -313,6 +314,7 @@ export async function applyInstanceGeometryEdit(
 	touch(sheet, [...local.keys()]);
 	for (const write of writes) touch(write.sheet, write.cell.names);
 	assertNoPageDependents(root, target.instance, changed, check, storedSheetsOf(roots, edit.pageId));
+	assertNoCrossPageReaders(roots, edit.pageId, changed, check);
 	writeInstanceResult(sheet, cell, local, writes, check);
 	return [...new Set([edit.pageId, ...followConnectors(roots, edit.pageId, edit.shapeId, check)])];
 }

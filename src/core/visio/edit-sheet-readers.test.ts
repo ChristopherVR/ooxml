@@ -215,3 +215,95 @@ describe('a stencil shape resized under a page sheet reader', () => {
 		expect(result).toMatchObject({ code: 'EDIT_UNSUPPORTED_DEPENDENCY' });
 	});
 });
+
+describe('readers on other pages', () => {
+	const read = (cellName: string) => `Pages[Page 1]!Sheet.1!${cellName}*1`;
+	const shapeReader = shape('1', len('Width', 2, read('Width')));
+	const twoPages = (first: string, second: { contents?: string; pageCells?: string }) =>
+		fixture({
+			masters: [
+				{ id: '2', shapes: stencil },
+				{ id: '3', shapes: actionMaster },
+			],
+			pages: [
+				{ id: '0', contents: `<Shapes>${first}</Shapes>` },
+				{
+					id: '1',
+					contents: `<Shapes>${second.contents ?? shape('1', len('Width', 1))}</Shapes>`,
+					...(second.pageCells ? { pageCells: second.pageCells } : {}),
+				},
+			],
+		});
+	const resizeInstance: VisioEdit = {
+		type: 'resize-shape',
+		pageId: '0',
+		shapeId: '1',
+		width: 4,
+		height: 2,
+	};
+	const refused = { code: 'EDIT_UNSUPPORTED_DEPENDENCY' };
+	it('refuses a stencil resize that a shape on another page reads', async () => {
+		const bytes = await twoPages(instanceOf(), { contents: shapeReader });
+		expect(await outcome(bytes, resizeInstance)).toMatchObject(refused);
+	});
+	it('refuses a stencil resize that a page sheet on another page reads', async () => {
+		const bytes = await twoPages(instanceOf(), { pageCells: reader(read('Width')) });
+		expect(await outcome(bytes, resizeInstance)).toMatchObject(refused);
+	});
+	it('refuses a stencil resize that a document sheet formula reads', async () => {
+		const bytes = await fixture({
+			document: document(read('Width')),
+			masters: [{ id: '2', shapes: stencil }],
+			pages: [{ id: '0', contents: `<Shapes>${instanceOf()}</Shapes>` }],
+		});
+		expect(await outcome(bytes, resizeInstance)).toMatchObject(refused);
+	});
+	it('does not refuse when the other page reads another page or another cell', async () => {
+		const other = await twoPages(instanceOf(), {
+			pageCells: reader('Pages[Page 2]!Sheet.1!Width*1'),
+		});
+		expect('saved' in (await outcome(other, resizeInstance))).toBe(true);
+		const cellOnly = await twoPages(instanceOf(), { pageCells: reader(read('PinX')) });
+		expect('saved' in (await outcome(cellOnly, resizeInstance))).toBe(true);
+	});
+	it('refuses a control drag that another page reads', async () => {
+		const bytes = await twoPages(controlShape(), { pageCells: reader(read('Controls.Row_1')) });
+		expect(await outcome(bytes, drag)).toMatchObject(refused);
+	});
+	it('refuses an action that another page reads', async () => {
+		const bytes = await twoPages(
+			`<Shape ID="1" Type="Shape" Master="3">${cell('PinX', 2)}${cell('PinY', 6)}</Shape>`,
+			{
+				pageCells: reader(read('Geometry2.NoShow')),
+			},
+		);
+		expect(
+			await outcome(bytes, { type: 'run-action', pageId: '0', shapeId: '1', row: 'Row_1' }),
+		).toMatchObject(refused);
+	});
+	it('refuses a group resize that another page reads', async () => {
+		const group = shape(
+			'9',
+			len('Width', 4) +
+				len('Height', 3) +
+				cell('PinX', 5) +
+				cell('PinY', 6) +
+				len('LocPinX', 1, 'Width*0.25') +
+				len('LocPinY', 0.75, 'Height*0.25') +
+				cell('Angle', 0) +
+				`<Shapes>${instanceOf()}</Shapes>`,
+			'Type="Group"',
+		);
+		const bytes = await twoPages(group, { pageCells: reader(read('Width')) });
+		expect(
+			await outcome(bytes, {
+				type: 'resize-shape',
+				pageId: '0',
+				shapeId: '9',
+				width: 8,
+				height: 6,
+				anchor: { x: 0, y: 0 },
+			}),
+		).toMatchObject(refused);
+	});
+});

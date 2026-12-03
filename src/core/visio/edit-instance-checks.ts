@@ -7,7 +7,58 @@ import { analyzeVisioFormula } from './formula';
 import { fail } from './package-common';
 import { attribute } from './sheet';
 import { isRelationshipsOnly } from './container-relationships';
-import { visioRecalculationContext } from './edit-recalculate-context';
+import {
+	MAX_FORMULA,
+	longFormulaReads,
+	resolveVisioPage,
+	visioRecalculationContext,
+} from './edit-recalculate-context';
+import { readPageQualifier } from './formula-page-qualifier';
+
+/**
+ * Formulas on other pages (their shapes, page sheets) and on the document sheet that read a cell
+ * this edit changes through `Pages[name]!Sheet.N!cell`. They are not recalculated by these edits,
+ * so they are refused. `changed` is keyed by shape ID, as for `assertNoPageDependents`.
+ */
+export function assertNoCrossPageReaders(
+	roots: ReadonlyMap<string, Element>,
+	pageId: string,
+	changed: ReadonlyMap<string, ReadonlySet<string>>,
+	check: () => void,
+): void {
+	const context = visioRecalculationContext(roots);
+	if (!context) return;
+	const sources: Element[] = [];
+	for (const [id, root] of roots) if (id !== pageId) sources.push(root);
+	for (const [id, sheet] of context.pageSheets) if (id !== pageId) sources.push(sheet);
+	if (context.documentSheet) sources.push(context.documentSheet);
+	const refuse = (): never =>
+		fail(
+			'EDIT_UNSUPPORTED_DEPENDENCY',
+			'A formula on another page or sheet reads this shape; it cannot be recalculated here.',
+		);
+	for (const root of sources)
+		for (const node of [root, ...Array.from(root.getElementsByTagName('*'))]) {
+			check();
+			const formula = node.getAttribute('F');
+			if (!formula || formula.length < 7) continue;
+			if (formula.length > MAX_FORMULA) {
+				const reads = longFormulaReads(formula, context.longScan);
+				for (const name of reads?.pages ?? [])
+					if (resolveVisioPage(context, name) === pageId) refuse();
+				continue;
+			}
+			const lower = formula.toLowerCase();
+			for (let at = lower.indexOf('pages'); at >= 0; at = lower.indexOf('pages', at + 5)) {
+				const qualifier = readPageQualifier(formula, at);
+				if (!qualifier || resolveVisioPage(context, qualifier.name) !== pageId) continue;
+				const read = /^sheet\.(\d+)!([A-Za-z_][\w.]*)?/i.exec(
+					formula.slice(qualifier.end, qualifier.end + 300),
+				);
+				if (read && changed.get(read[1]!)?.has((read[2] ?? '').toLowerCase())) refuse();
+			}
+		}
+}
 
 /** The page sheet of a page and the document sheet: formulas outside the page contents that read them. */
 export function storedSheetsOf(roots: ReadonlyMap<string, Element>, pageId: string): Element[] {

@@ -176,6 +176,8 @@ export function planInstanceMember(
 	check: () => void,
 	/** The page sheet and document sheet, whose formulas may read the member too. */
 	sheets: readonly Element[] = [],
+	/** Refuses what other pages read of the changed cells. */
+	crossPage: (changed: ReadonlyMap<string, ReadonlySet<string>>) => void = () => {},
 ): () => void {
 	const cell = (name: string) => inst.sheet.byName.get(name.toLowerCase());
 	const overrides = new Map<InstanceCell, number>();
@@ -224,5 +226,6 @@ export function planInstanceMember(
 	touch(inst.sheet, [...local.keys()]);
 	for (const write of writes) touch(write.sheet, write.cell.names);
 	assertNoPageDependents(root, shape, changed, check, sheets);
+	crossPage(changed);
 	return () => writeInstanceResult(inst.sheet, cell, local, writes, check, formulas);
 }
