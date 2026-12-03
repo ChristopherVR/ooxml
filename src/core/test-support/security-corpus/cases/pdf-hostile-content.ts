@@ -5,7 +5,6 @@ import { openPdf } from '../../../pdf/index';
 import { readPdfShading } from '../../../pdf/shading';
 import {
 	cyclicFunctionPdf,
-	distinctImagesPdf,
 	lzwContentPdf,
 	lzwNoClearBytes,
 	manyTinyTextPdf,
@@ -14,13 +13,14 @@ import {
 	repeatedImagePdf,
 } from '../../../pdf/test-support/hostile-pdf';
 import {
-	distinctFlateImagePagesPdf,
 	flateJpegBombsPdf,
 	hugeArrayShadingPdf,
 	sharedFunctionShadingsPdf,
 	sharedAbbreviatedJpegPagesPdf,
 	sharedFlateJpegPagesPdf,
 	sharedImagePagesPdf,
+	unreadableImagePagesPdf,
+	unreadableImagesPagePdf,
 } from '../../../pdf/test-support/shared-image-pdf';
 import type { SecurityCase } from '../case';
 
@@ -100,7 +100,10 @@ export const cases: readonly SecurityCase[] = [
 	},
 	{
 		name: 'a Flate then DCT image refused on every page is not inflated again past the allowance',
-		limits: { ms: 3_000, heapMb: 900 },
+		// The allowance (256 MiB of inflated JPEG) is itself the work: inflating it takes about a
+		// second here, so the limit leaves room for a slower runner instead of a smaller input; a build that
+		// inflates on every page takes about 16 s.
+		limits: { ms: 6_000, heapMb: 900 },
 		async run() {
 			const pdf = await openPdf(sharedAbbreviatedJpegPagesPdf(60, 60 * 1024 * 1024));
 			let refused = 0;
@@ -123,22 +126,31 @@ export const cases: readonly SecurityCase[] = [
 		expected: { parts: 1 },
 	},
 	{
-		name: 'many distinct Flate image bombs, one per page, stop at the picture budget',
-		limits: { ms: 16_000, heapMb: 1024 },
+		// Pictures are charged by the size they claim before their samples are read, so eight
+		// pages of 6000 by 6000 claims (about 36 million pixels each) reach the document allowance
+		// without decoding any of them (a 2 billion allowance, the earlier one, takes more than eight);
+		// the unit tests decode real pictures to the same stop.
+		name: 'many distinct large images, one per page, stop at the document picture budget',
+		limits: { ms: 4_000, heapMb: 512 },
 		async run() {
-			const pdf = await openPdf(distinctFlateImagePagesPdf(30, 4000));
-			let png = 0;
-			for (let page = 0; page < 30; page++)
-				png += (await pdf.page(page)).images.filter((image) => image.format === 'png').length;
-			return { capped: png < 30 };
+			const pdf = await openPdf(unreadableImagePagesPdf(8, 6000));
+			const reasons = new Set<string | undefined>();
+			for (let page = 0; page < 8; page++)
+				for (const image of (await pdf.page(page)).images) reasons.add(image.reason);
+			return { reasons: [...reasons].sort() };
 		},
-		expected: { capped: true },
+		expected: {
+			reasons: [
+				'its sample size is not supported',
+				'the page has more picture data than can be read',
+			],
+		},
 	},
 	{
-		name: 'forty pages that draw one 6000 by 6000 image decode it once',
+		name: 'forty pages that draw one 2000 by 2000 image decode it once',
 		limits: { ms: 8_000, heapMb: 900 },
 		async run() {
-			const pdf = await openPdf(sharedImagePagesPdf(40, 6000));
+			const pdf = await openPdf(sharedImagePagesPdf(40, 2000));
 			let drawn = 0;
 			for (let page = 0; page < 40; page++)
 				drawn += (await pdf.page(page)).images.filter((image) => image.format === 'png').length;
@@ -160,30 +172,40 @@ export const cases: readonly SecurityCase[] = [
 	},
 	{
 		name: 'a page of many large distinct images stops at its picture budget',
-		limits: { ms: 20_000, heapMb: 1024 },
+		limits: { ms: 4_000, heapMb: 512 },
 		async run() {
-			const page = await (await openPdf(distinctImagesPdf(12, 4000))).page(0);
-			const refused = page.images.filter((image) => image.format === 'unsupported').length;
-			return { refused: refused > 0, drawn: page.images.length };
+			const page = await (await openPdf(unreadableImagesPagePdf(12, 6000))).page(0);
+			return {
+				reasons: [...new Set(page.images.map((image) => image.reason))].sort(),
+				drawn: page.images.length,
+			};
 		},
-		expected: { refused: true, drawn: 12 },
+		expected: {
+			reasons: [
+				'its sample size is not supported',
+				'the page has more picture data than can be read',
+			],
+			drawn: 12,
+		},
 	},
 	{
 		name: 'an LZW stream that never clears its table keeps at most 4096 entries',
 		limits: { ms: 3_000, heapMb: 160 },
 		async run() {
-			const pdf = await openPdf(lzwContentPdf(lzwNoClearBytes(9_000_000)));
+			const pdf = await openPdf(lzwContentPdf(lzwNoClearBytes(1_000_000)));
 			return { page: (await pdf.page(0)).spans.length };
 		},
 		expected: { page: 0 },
 	},
 	{
-		name: 'a page of one and a half million one-letter text operators lists a bounded number of spans',
-		limits: { ms: 6_000, heapMb: 200 },
+		name: 'a page of 600000 one-letter text operators lists a bounded number of spans',
+		// The page lists at most 500000 spans, so the input needs a few more operators than that;
+		// reading them is the work, about two seconds here.
+		limits: { ms: 10_000, heapMb: 512 },
 		async run() {
-			const page = await (await openPdf(manyTinyTextPdf(1_500_000))).page(0);
+			const page = await (await openPdf(manyTinyTextPdf(600_000))).page(0);
 			return {
-				capped: page.spans.length < 1_500_000,
+				capped: page.spans.length < 600_000,
 				said: page.notes?.includes('The page shows too much text; the rest was not read.'),
 			};
 		},

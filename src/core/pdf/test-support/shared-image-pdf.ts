@@ -259,3 +259,33 @@ export function corruptImagePagesPdf(pages: number, inline = false): Uint8Array 
 		),
 	]);
 }
+
+/**
+ * An image object that claims `side` by `side` pixels at a sample size no reader supports (3 bits),
+ * with no data to speak of. The reader charges the picture work of the claimed size before it looks
+ * at the samples, so a build that charges stops at the allowance and one that does not never does,
+ * and the case does no decoding at all.
+ */
+function unreadableImage(side: number): string {
+	return `<< /Type /XObject /Subtype /Image /Width ${side} /Height ${side} /ColorSpace /DeviceGray /BitsPerComponent 3 /Length 0 >>\nstream\n\nendstream`;
+}
+
+/** `pages` pages that each draw their own unreadable `side` square image (see `unreadableImage`). */
+export function unreadableImagePagesPdf(pages: number, side: number): Uint8Array {
+	return imagePagesPdf(
+		pages,
+		Array.from({ length: pages }, () => latin1(unreadableImage(side))),
+		(k) => k,
+		1,
+	);
+}
+
+/** One page that draws `count` distinct unreadable `side` square images (see `unreadableImage`). */
+export function unreadableImagesPagePdf(count: number, side: number): Uint8Array {
+	const names = Array.from({ length: count }, (_, k) => `/I${k} ${5 + k} 0 R`).join(' ');
+	return onePagePdf(
+		Array.from({ length: count }, (_, k) => `q 100 0 0 100 0 0 cm /I${k} Do Q `).join(''),
+		`/XObject << ${names} >>`,
+		Array.from({ length: count }, () => unreadableImage(side)),
+	);
+}

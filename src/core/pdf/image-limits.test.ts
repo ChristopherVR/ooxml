@@ -124,7 +124,10 @@ describe('picture reuse and refusals', () => {
 		let png = 0;
 		let refused = 0;
 		for (let page = 0; page < 12; page++)
-			for (const image of (await pdf.page(page)).images) image.format === 'png' ? png++ : refused++;
+			for (const image of (await pdf.page(page)).images) {
+				if (image.format === 'png') png++;
+				else refused++;
+			}
 		expect(png).toBeGreaterThan(0);
 		expect(refused).toBeGreaterThan(0);
 	});
