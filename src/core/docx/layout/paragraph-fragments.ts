@@ -93,7 +93,12 @@ export function buildFragments(
  * Stretches (or squeezes) the spaces from fragment `from` on so the line fills `width`. Word
  * adjusts only the spaces after a line's last tab and leaves the text before it alone (#442).
  */
-function justify(fragments: LayoutFragment[], width: number, from: number): LayoutFragment[] {
+function justify(
+	fragments: LayoutFragment[],
+	width: number,
+	from: number,
+	natural: number,
+): LayoutFragment[] {
 	const count = fragments.length;
 	if (!count) return fragments;
 	let spaceCount = 0;
@@ -101,8 +106,6 @@ function justify(fragments: LayoutFragment[], width: number, from: number): Layo
 		if (fragments[i]!.text === ' ') spaceCount++;
 	}
 	if (!spaceCount) return fragments;
-	const last = fragments[count - 1]!;
-	const natural = last.xPx + last.widthPx;
 	// A line that was fitted by squeezing its spaces has a negative remainder.
 	const extra = (width - natural) / spaceCount;
 	if (extra === 0) return fragments;
@@ -131,10 +134,13 @@ export function alignFragments(
 ): LayoutFragment[] {
 	const count = fragments.length;
 	if (!count) return fragments;
-	const last = fragments[count - 1]!;
-	const natural = last.xPx + last.widthPx;
+	// As in Word, shape trailing ideographic spaces at their full widths beyond the aligned text.
+	let end = count;
+	while (end && fragments[end - 1]?.text === '\u3000') end--;
+	const last = fragments[end - 1];
+	const natural = last ? last.xPx + last.widthPx : 0;
 	if (effectiveAlign === 'justify' && (!skipExpansion || (squeezed && natural > width)))
-		return justify(fragments, width, afterTab);
+		return justify(fragments, width, afterTab, natural);
 	if (flushTab) {
 		const shift = Math.max(0, width - natural);
 		if (shift !== 0) {

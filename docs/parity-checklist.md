@@ -1006,6 +1006,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       compression (`w:characterSpacingControl`), `w:wordWrap`, justified CJK lines spread between
       characters, the font-dependent gap after Western text, and checks on a Word with East Asian
       editing languages enabled.
+- [x] **P2** Word keeps full-width spaces on the preceding line when they extend past the writing
+      area. Its alignment excludes the trailing space widths. This restores Word's page count
+      for the Japanese meeting notice in the browser corpus.
 - [x] **P1** Thai, Lao, Khmer and Myanmar text breaks between grapheme clusters as Word 16 does
       (never inside a cluster; U+200B always breaks) (`text/complex-breaks.ts`). Measured on an
       install without a Thai editing language; dictionary word breaking is not modelled.

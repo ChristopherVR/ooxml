@@ -752,7 +752,9 @@ function measureParagraph(
 		const countedWidthPx = lineWidthPx - lineUncountedPx + borderRoom;
 		// The tab sized the text after it to end at its stop, so that text fits when the stop does:
 		// summing its widths again would differ from the stop by floating point noise.
+		// Word lets ideographic spaces hang past the line end with their full advance.
 		const fits =
+			(token.kind === 'word' && token.text === '\u3000') ||
 			(alignedEndPx !== undefined &&
 				token.kind !== 'tab' &&
 				alignedEndPx - lineStart(lineIndex) <= limit) ||

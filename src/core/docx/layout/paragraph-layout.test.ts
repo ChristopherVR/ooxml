@@ -48,6 +48,32 @@ describe('layoutParagraph line breaking', () => {
 		expect(lineText(at(result.lines, 1).fragments)).toBe('cccc');
 	});
 
+	it('keeps full-width spaces in a blank paragraph on one line', () => {
+		const space = '\u3000';
+		const runs = [{ text: space.repeat(2) }, { text: space.repeat(6) }];
+		const result = layoutParagraph(paragraph(runs), 70, measurer, noop);
+		expect(result.lines.map((line) => lineText(line.fragments))).toEqual([space.repeat(8)]);
+		expect(at(result.lines, 0).sourceEnd).toBe(8);
+	});
+
+	it.each([
+		['left', 0],
+		['center', 20],
+		['right', 40],
+	] as const)('aligns %s before the full-width spaces that hang at a wrap', (align, xPx) => {
+		const space = '\u3000'.repeat(6);
+		const runs = [{ text: '甲乙丙' }, { text: space }, { text: '丁戊己' }];
+		const result = layoutParagraph(paragraph(runs, { align }), 70, measurer, noop);
+		expect(result.lines.map((line) => lineText(line.fragments))).toEqual([
+			'甲乙丙' + space,
+			'丁戊己',
+		]);
+		const first = at(result.lines, 0);
+		expect(at(first.fragments, 0).xPx).toBe(xPx);
+		expect(first.fragments.at(-1)).toMatchObject({ text: '\u3000', xPx: xPx + 80, widthPx: 10 });
+		expect(first.sourceEnd).toBe(9);
+	});
+
 	it('honors manual line breaks without wrapping the rest of the width', () => {
 		const result = layoutParagraph(paragraph([{ text: 'one\ntwo' }]), 200, measurer, noop);
 		expect(result.lines).toHaveLength(2);
