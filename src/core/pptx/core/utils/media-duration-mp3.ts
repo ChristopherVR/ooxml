@@ -19,7 +19,7 @@ const SAMPLE_RATE_TABLE: Record<number, number[]> = {
 	3: [44100, 48000, 32000], // MPEG 1
 };
 
-function skipId3v2(bytes: Uint8Array): number {
+export function skipId3v2(bytes: Uint8Array): number {
 	if (bytes.length < 10 || bytes[0] !== 0x49 || bytes[1] !== 0x44 || bytes[2] !== 0x33) {
 		return 0;
 	}
@@ -127,27 +127,44 @@ function readVbriFrameCount(bytes: Uint8Array, frame: FrameHeader): number | und
 	return view.getUint32(tagStart + 14, false);
 }
 
-export function estimateMp3DurationMs(bytes: Uint8Array): number | undefined {
+/** Where an MP3's first frame sits and the duration derived from it. */
+export interface Mp3Analysis {
+	durationMs: number | undefined;
+	/** Offset of the first audio frame, `undefined` when no frame was found in `bytes`. */
+	frameOffset: number | undefined;
+}
+
+/**
+ * Analyse an MP3 whose total size is `totalBytes`. `bytes` is the whole file, or only its start
+ * when the caller knows the total from the archive and wants to avoid inflating the rest: the
+ * duration reads the first frame, an optional VBR header right after it, and the total length.
+ */
+export function analyzeMp3(bytes: Uint8Array, totalBytes: number): Mp3Analysis {
 	const start = skipId3v2(bytes);
 	const frame = findFirstFrame(bytes, start);
 	if (!frame) {
-		return undefined;
+		return { durationMs: undefined, frameOffset: undefined };
 	}
+	const frameOffset = frame.offset;
 	const samplesPerFrame = frame.versionId === 3 ? 1152 : 576;
 
 	const xingFrames = readXingFrameCount(bytes, frame);
 	if (xingFrames !== undefined) {
-		return ((xingFrames * samplesPerFrame) / frame.sampleRate) * 1000;
+		return { durationMs: ((xingFrames * samplesPerFrame) / frame.sampleRate) * 1000, frameOffset };
 	}
 	const vbriFrames = readVbriFrameCount(bytes, frame);
 	if (vbriFrames !== undefined) {
-		return ((vbriFrames * samplesPerFrame) / frame.sampleRate) * 1000;
+		return { durationMs: ((vbriFrames * samplesPerFrame) / frame.sampleRate) * 1000, frameOffset };
 	}
 
 	// CBR fallback: remaining audio bytes / bitrate.
-	const audioBytes = bytes.length - frame.offset;
+	const audioBytes = totalBytes - frame.offset;
 	if (frame.bitrateKbps <= 0) {
-		return undefined;
+		return { durationMs: undefined, frameOffset };
 	}
-	return ((audioBytes * 8) / (frame.bitrateKbps * 1000)) * 1000;
+	return { durationMs: ((audioBytes * 8) / (frame.bitrateKbps * 1000)) * 1000, frameOffset };
+}
+
+export function estimateMp3DurationMs(bytes: Uint8Array): number | undefined {
+	return analyzeMp3(bytes, bytes.length).durationMs;
 }

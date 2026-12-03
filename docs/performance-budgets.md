@@ -116,6 +116,12 @@ Additional round-trip and rendering tests cover the work removed from common edi
   visits to a shared subtree and checks that a later edit changes the digest.
   `src/core/pptx/core/core/runtime/load-part-reader-runtime.test.ts` and
   `src/core/pptx/core/core/runtime/slide-fingerprint.test.ts`.
+- PowerPoint reads the duration of an MP3, or of an MP4 whose `moov` box precedes its media
+  data, from the first kilobytes of the part when the archive's central directory gives its size,
+  instead of inflating a deflated multi-megabyte part at load. Anything else reads the whole part
+  as before. The test asserts how many bytes are requested and that the duration equals the
+  whole-file one.
+  `src/core/pptx/core/utils/media-duration-prefix.test.ts`.
 - Visio reuses the edit worker, reads drawing parts with the read-only parser, and keeps the
   visible SVG when an edit changes a different page. A text-sizing test checks reads of an
   unrelated page during a real package rewrite.

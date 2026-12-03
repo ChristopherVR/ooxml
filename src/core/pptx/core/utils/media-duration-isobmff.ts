@@ -100,3 +100,50 @@ export function estimateIsoBmffDurationMs(bytes: Uint8Array): number | undefined
 	}
 	return (duration / timescale) * 1000;
 }
+
+/** Where the first `moov` box of an ISO-BMFF file ends, judged from the start of the file only. */
+export type IsoBmffMoovPlan =
+	| { status: 'found'; end: number }
+	/** The prefix ends inside a box or before the next header; this many bytes are needed. */
+	| { status: 'need'; bytes: number }
+	/** Boxes the full reader treats specially (size 0 or 1, or past the end of the file). */
+	| { status: 'unknown' };
+
+/**
+ * Walks the top-level boxes in `prefix` (the first bytes of a file of `totalBytes`) up to the first
+ * `moov`. The answer only matches {@link estimateIsoBmffDurationMs} on the whole file when every
+ * box before `moov` is a plain sized box inside the file, so anything else is `unknown` and the
+ * caller reads the whole file.
+ */
+export function planIsoBmffMoov(prefix: Uint8Array, totalBytes: number): IsoBmffMoovPlan {
+	const view = new DataView(prefix.buffer, prefix.byteOffset, prefix.byteLength);
+	let offset = 0;
+	for (;;) {
+		if (offset + 8 > totalBytes) {
+			return { status: 'unknown' };
+		}
+		if (offset + 8 > prefix.length) {
+			return { status: 'need', bytes: offset + 8 };
+		}
+		const size = view.getUint32(offset, false);
+		if (size < 2) {
+			return { status: 'unknown' };
+		}
+		const end = offset + size;
+		if (end > totalBytes) {
+			return { status: 'unknown' };
+		}
+		const isMoov =
+			prefix[offset + 4] === 0x6d && // "moov"
+			prefix[offset + 5] === 0x6f &&
+			prefix[offset + 6] === 0x6f &&
+			prefix[offset + 7] === 0x76;
+		if (isMoov) {
+			return end <= prefix.length ? { status: 'found', end } : { status: 'need', bytes: end };
+		}
+		if (end > prefix.length) {
+			return { status: 'need', bytes: end + 8 };
+		}
+		offset = end;
+	}
+}
