@@ -145,6 +145,27 @@ const omittedKinds = (report: { omitted: { kind: string }[] }) => report.omitted
 afterEach(() => vi.unstubAllGlobals());
 
 describe('exportDocxPdf graphics', () => {
+	it.each([
+		{ text: 'Paragraph rule', kind: 'populated' },
+		{ text: '', kind: 'blank' },
+	])(
+		'extends a lone bottom border under a $kind paragraph to Word’s rule ends',
+		async ({ text }) => {
+			const { model } = await docx(
+				`<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="000000"/></w:pBdr></w:pPr>${text && `<w:r><w:t>${text}</w:t></w:r>`}</w:p>`,
+			);
+			const { bytes } = await exportDocxPdf(model);
+			const page = await (await openPdf(bytes)).page(0);
+			expect(page.rules).toContainEqual(
+				expect.objectContaining({
+					filled: true,
+					x0: expect.closeTo(70.584, 3),
+					x1: expect.closeTo(541.534, 3),
+				}),
+			);
+		},
+	);
+
 	it('uses Word’s RGB precision for text, paragraph shading and borders', async () => {
 		const { model } = await docx(`<w:p><w:pPr>
 			<w:pBdr><w:top w:val="single" w:sz="8" w:color="023A3E"/></w:pBdr>

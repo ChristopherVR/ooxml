@@ -1101,6 +1101,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       other rows. In the Indonesian floating-table corpus document this restores Word's 13-page
       count when the theme's Times New Roman is available.
 
+- [x] **P2** Place isolated solid paragraph bottom rules on Word's PDF page grid, including
+      beneath empty paragraphs. The rule in `tdf164905` matches, and Word's Calibri substitution
+      for NexusSansOT makes `forum-mso-en-13192-min` pixel-exact.
 - [ ] **P3** Compound paragraph borders at `w:sz="3"`: Word 16 draws the thick band 0.24 pt
       wide where the measured rule (`floor(sz * 25 / 24)` units of 1/600 inch, #388) gives
       0.36 pt. Sizes 1, 2 and 4 to 48 follow the rule; the other compound styles, band order and
