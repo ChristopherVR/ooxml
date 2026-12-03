@@ -26,16 +26,6 @@ function insertParityBlank(
 	const marginLeftPx = previous.marginLeftPx;
 	const marginRightPx = previous.marginRightPx;
 	const { widthPx, heightPx } = section.page;
-	// Carry page geometry and section identity, never the preceding page's stories.
-	const {
-		footnotes: _footnotes,
-		footnoteSeparator: _separator,
-		footnoteHeightPx: _noteHeight,
-		footnoteColumnAreas: _noteColumnAreas,
-		footerInsetPx: _footerInset,
-		floats: _floats,
-		...geometry
-	} = previous;
 	pages.push({
 		index: pages.length,
 		sectionIndex: previous.sectionIndex,

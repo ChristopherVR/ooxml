@@ -9,7 +9,6 @@ import { zlibCompress } from '../../opc/index';
 import { pdfLiteral, usesBuiltInEncoding } from './pdf-fonts';
 import { simpleFontUnicodeCMap } from './pdf-cid-font';
 import type { PdfCidFont } from './pdf-cid-font';
-import type { GlyphCluster } from '../../text/truetype/ligature-substitution';
 import {
 	fileIdentifier,
 	infoDates,
@@ -389,13 +388,20 @@ export class PdfVectorPage {
 			.join(' ');
 	}
 	fillColor(r: number, g: number, b: number): void {
-		const color = this.paintOptions?.deviceGrayForNeutral && r === g && g === b ? `${num(r)} g` : `${this.#rgb(r, g, b)} rg`;
+		const color =
+			this.paintOptions?.deviceGrayForNeutral && r === g && g === b
+				? `${num(r)} g`
+				: `${this.#rgb(r, g, b)} rg`;
 		if (color === this.#fillColor) return;
 		this.op(color);
 		if (this.op === PdfVectorPage.prototype.op) this.#fillColor = color;
 	}
 	strokeColor(r: number, g: number, b: number): void {
-		this.op(this.paintOptions?.deviceGrayForNeutral && r === g && g === b ? `${num(r)} G` : `${this.#rgb(r, g, b)} RG`);
+		this.op(
+			this.paintOptions?.deviceGrayForNeutral && r === g && g === b
+				? `${num(r)} G`
+				: `${this.#rgb(r, g, b)} RG`,
+		);
 	}
 	lineStyle(width: number, cap: number, join: number, dash: readonly number[] = []): void {
 		this.op(`${num(width)} w ${cap} J ${join} j [${dash.map(num).join(' ')}] 0 d`);

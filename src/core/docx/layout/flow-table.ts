@@ -323,10 +323,6 @@ export function placeTable(
 		oversizedFloatingKeep: boolean,
 	) {
 		const canSplitOversized = oversizedCantSplitRow !== 'clip' && !isHeader;
-		const minimumTopBorder =
-			activeBorders && row.heightRule !== 'exact'
-				? Math.max(0, ...row.cells.map((cell) => cell.borders?.top?.widthPx ?? 0))
-				: 0;
 		let firstFragment = true;
 		const putRow = (layout: RowLayout) => {
 			fragmentRows.push(toRowBox(layout, false, firstFragment ? row : undefined));

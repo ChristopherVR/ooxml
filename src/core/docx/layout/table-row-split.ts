@@ -1,4 +1,4 @@
-import { cellContentBottom, cellLineBottom } from './table-content';
+import { cellContentBottom } from './table-content';
 import { clipTableFrames } from './table-frames';
 import type { LayoutParagraphBox } from './result';
 import type { RowLayout } from './table-layout';

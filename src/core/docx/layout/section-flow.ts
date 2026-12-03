@@ -1,5 +1,4 @@
 import { createReferenceFootnotes, type ReferenceFootnotes } from './reference-footnotes';
-import { drawingSizePage } from './float-relative-size';
 import { layoutFootnoteStory, remainingNoteBlocks } from './footnote-story';
 import { cellParagraphs } from './table-cell-layout';
 import { NO_TWIPS } from './units';

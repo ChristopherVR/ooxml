@@ -1,6 +1,6 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import type { Paragraph, ParagraphStyleCatalog } from './model';
-import { makeW, named, type XmlDocument, type XmlElement } from './xml';
+import { named, type XmlDocument, type XmlElement } from './xml';
 import { opensRange, orderRangeEnds, placeMarkers } from './inline-markers';
 import { moveMarkers, runPositions } from './inline-marker-positions';
 import { restoreAnnotations } from './inline-annotations';
