@@ -127,11 +127,13 @@ export function paintPageShape(
 	shape: PageShape,
 	x: number,
 	y: number,
+	inline = false,
 ): void {
 	const stroke = cssRgba(shape.stroke);
 	const fill = shape.kind === 'rect' ? cssRgba(shape.fill) : null;
-	const xTwips = drawingTwips(x);
-	const yTwips = drawingTwips(y);
+	const positionTwips = inline ? (px: number) => Math.round(px * 15) : drawingTwips;
+	const xTwips = positionTwips(x);
+	const yTwips = positionTwips(y);
 	const pageY = (twips: number) => Number((page.height - twips / 20).toFixed(2));
 	const width = drawingTwips(extent.widthPx);
 	const height = drawingTwips(extent.heightPx);
@@ -149,7 +151,11 @@ export function paintPageShape(
 		page.lineStyle(
 			(shape.strokeWidthPx * 3) / 4,
 			shape.lineCap === 'round' ? 1 : shape.lineCap === 'square' ? 2 : 0,
-			shape.lineJoin === 'round' ? 1 : shape.lineJoin === 'bevel' ? 2 : 0,
+			(shape.lineJoin ?? (inline ? 'round' : undefined)) === 'round'
+				? 1
+				: shape.lineJoin === 'bevel'
+					? 2
+					: 0,
 		);
 		if (shape.kind === 'rect') rect();
 		else {

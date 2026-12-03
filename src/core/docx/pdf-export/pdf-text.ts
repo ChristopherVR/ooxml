@@ -87,6 +87,8 @@ export class DocxPdfText {
 	pageHeightPx = 0;
 	/** The page x of the space text is drawn in (a text box's), where the leader grid is anchored. */
 	origin: Parameters<typeof import('../layout/leader-origin').leaderOriginPx> | undefined;
+	/** The origin for text in a flat, unrotated shape, in the same grid as the page body. */
+	pageTextOrigin: { x: number; y: number } | undefined;
 	/** The x of the paragraph being drawn, in the space text is drawn in. */
 	paragraphXPx = 0;
 	#line: LayoutLine | undefined;
@@ -144,8 +146,12 @@ export class DocxPdfText {
 		this.#line = line;
 		const font = this.#font(fragment);
 		// Word puts baselines on whole 1/600 inch steps of the space the text is drawn in.
-		const baseline = this.#wordBaseline(fragment, line, lineTop);
-		x = this.leaders?.wordPdfLineXPx(line, fragment, x, (page.width * 4) / 3) ?? x;
+		const origin = !fragment.leader ? this.pageTextOrigin : undefined;
+		const ox = origin?.x ?? 0;
+		const oy = origin?.y ?? 0;
+		const baseline = this.#wordBaseline(fragment, line, lineTop + oy) - oy;
+		x += ox;
+		x = (this.leaders?.wordPdfLineXPx(line, fragment, x, (page.width * 4) / 3) ?? x) - ox;
 		const top = fragment.topPx !== undefined ? lineTop + fragment.topPx : lineTop;
 		if (fragment.contentControlTag) paintContentControlTag(page, fragment, x, top);
 		else if (fragment.background && fragment.widthPx > 0) {

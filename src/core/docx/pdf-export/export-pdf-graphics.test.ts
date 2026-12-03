@@ -181,6 +181,22 @@ describe('exportDocxPdf graphics', () => {
 		expect(content).toContain(`${corner}${corner}72.504 719.52 12.24 0.48 re\nf*`);
 	});
 
+	it('paints an inline text box with Word page coordinates and round corner joins', async () => {
+		const { model } = await docx(`<w:p><w:r><w:drawing><wp:inline>
+			<wp:extent cx="1524000" cy="635000"/><wp:docPr id="1" name="Inline box"/>
+			<a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">
+				<wps:wsp><wps:spPr><a:prstGeom prst="rect"/><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill>
+				<a:ln w="6350"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln></wps:spPr>
+				<wps:txbx><w:txbxContent><w:p><w:r><w:t>Inline</w:t></w:r></w:p></w:txbxContent></wps:txbx>
+				<wps:bodyPr/>
+				</wps:wsp>
+			</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const { content, text } = inspect(bytes);
+		expect(content).toMatch(/0\.5 w 0 J 1 j \[\] 0 d\n72 [\d.]+ 120 50 re\nS/);
+		expect(text).toContain('Inline');
+	});
+
 	it('keeps a large opaque PNG stream compressed in PDF and ignores unused PNG metadata', async () => {
 		const picture = `<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="width:160pt;height:160pt"><v:imagedata r:id="rId5"/></v:shape></w:pict></w:r></w:p>`;
 		const png = Buffer.concat([blackPng(160, 160, true), Buffer.of(10)]);

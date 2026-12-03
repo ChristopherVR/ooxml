@@ -257,8 +257,8 @@ export class DocxPdfDrawings {
 			this.report.omitted(kind, `${chart.label} has no drawing to export (only its frame).`);
 		else if (!prepared || typeof prepared === 'string')
 			this.report.omitted(kind, prepared ?? 'The drawing was not prepared for the export.');
-		else if (pageFloat && chart.pageShape)
-			paintPageShape(page, this.text.pageHeightPx, object, chart.pageShape, x, y);
+		else if (chart.pageShape && (pageFloat || (object.textBox && !this.text.origin)))
+			paintPageShape(page, this.text.pageHeightPx, object, chart.pageShape, x, y, !pageFloat);
 		else {
 			const paintedGroup =
 				pageFloat &&
@@ -280,7 +280,7 @@ export class DocxPdfDrawings {
 				object.widthPx,
 				object.heightPx,
 			);
-		else if (object.textBoxLayout) this.#paintTextBox(page, object, x, y);
+		else if (object.textBoxLayout) this.#paintTextBox(page, object, x, y, !pageFloat);
 		else if (object.textBox)
 			this.report.omitted('textBox', 'A text box the page engine did not lay out was left out.');
 		if (object.groupTextBoxes?.length) {
@@ -359,7 +359,13 @@ export class DocxPdfDrawings {
 		page.restore();
 	}
 
-	#paintTextBox(page: PdfVectorPage, object: DocxPdfPicture, x: number, y: number): void {
+	#paintTextBox(
+		page: PdfVectorPage,
+		object: DocxPdfPicture,
+		x: number,
+		y: number,
+		alignToPage = false,
+	): void {
 		const layout = object.textBoxLayout!;
 		const { frame, rotation } = layout;
 		const length = rotation ? frame.heightPx : frame.widthPx;
@@ -384,7 +390,11 @@ export class DocxPdfDrawings {
 		if (rotation === 270) page.concat([0, -1, 1, 0, 0, length]);
 		const blocks = withTextColor(layout.blocks, object.chart?.textColor);
 		// Word's leader grid is the page's, also in a text box and along turned text (#441).
+		const parentOrigin = this.text.origin;
+		const parentTextOrigin = this.text.pageTextOrigin;
 		this.text.origin = [rotation, ox, oy, length];
+		this.text.pageTextOrigin =
+			alignToPage && !turned && !rotation && !parentOrigin ? { x: ox, y: oy } : undefined;
 		// WordArt outline, glow, reflection and shadow on the lines, as `paintWordArtEffects` paints them.
 		const style = object.textBox?.wordArt;
 		const reflection = style && wordArtReflectionGeometry(style);
@@ -405,7 +415,8 @@ export class DocxPdfDrawings {
 		if (hooks) hooks.withTransform(turned ?? mapPoint, () => hooks.textBox(paint));
 		else paint();
 		hooks?.close();
-		this.text.origin = undefined;
+		this.text.origin = parentOrigin;
+		this.text.pageTextOrigin = parentTextOrigin;
 		page.restore();
 	}
 }
