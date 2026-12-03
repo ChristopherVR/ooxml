@@ -236,13 +236,7 @@ export function pdfGridMetrics(
 				exactRows.add(row);
 			}
 		}
-		if (
-			calcProfile &&
-			!calcAuthored &&
-			savedHeight >= sheet.defaultRowHeight &&
-			!info?.customHeight &&
-			!info?.hidden
-		) {
+		if (calcProfile && !calcAuthored && !info?.customHeight && !info?.hidden) {
 			let height = sheet.defaultRowHeight;
 			for (const [col, cell] of cells) {
 				const text = printTextAt?.(row, col) ?? cell.value;

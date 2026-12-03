@@ -394,6 +394,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       printed text over its full line stack. The table-reference line-break workbook matches.
 - [x] **P2** Calc PDF uses the same multiline baseline metrics for explicit line breaks in
       unwrapped text. The escaped Unicode workbook matches the reference.
+- [x] **P2** Calc PDF remeasures imported automatic rows saved below the sheet's default height.
+      All four pages of the Strict OOXML workbook match the reference.
 - [x] **P2** Calc PDF remeasures automatic color-scale rows at the configured display DPI.
       Both pages of the color-scale workbook match the reference.
 - [x] **P2** Calc PDF uses a whole percentage for fit-to-page print scaling, keeping the largest

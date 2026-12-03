@@ -168,6 +168,24 @@ it('recomputes an automatically sized Calc row with a saved thick border flag', 
 	expect(sheet.rowInfo.get(0)?.height).toBe(15);
 });
 
+it('remeasures imported automatic rows saved below the default height', async () => {
+	const workbook = createWorkbook();
+	workbook.properties.application = 'Microsoft Excel';
+	const sheet = workbook.sheets[0]!;
+	sheet.defaultRowHeight = 15;
+	const edit = createEditSession(workbook);
+	edit.setCellValue(0, 0, 0, 'First');
+	edit.setCellValue(0, 1, 0, 'Second');
+	sheet.rowInfo.set(0, { height: 12.75 });
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const { spans } = await (await openPdf(bytes)).page(0);
+	const first = spans.find(({ text }) => text === 'First');
+	const second = spans.find(({ text }) => text === 'Second');
+	if (!first || !second) throw new Error('Expected text from both automatic rows');
+	expect(second.y - first.y).toBeCloseTo(14.995, 2);
+	expect(sheet.rowInfo.get(0)?.height).toBe(12.75);
+});
+
 it('uses display line metrics for an imported automatic wrapped row', () => {
 	const workbook = createWorkbook();
 	workbook.properties.application = 'Microsoft Excel';
