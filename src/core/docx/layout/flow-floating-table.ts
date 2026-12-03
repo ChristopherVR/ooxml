@@ -23,8 +23,8 @@ export function floatingTablePosition(
 	widthPx: number,
 	heightPx: number,
 ): { xPx: number; yPx: number } {
-	const { left, right } = frame.outerCellMarginsPx ?? { left: 0, right: 0 };
-	const { alignV, ...anchor } = frame;
+	const { alignV, outerCellMarginsPx, alignmentExtraWidthPx = 0, ...anchor } = frame;
+	const { left, right } = outerCellMarginsPx ?? { left: 0, right: 0 };
 	// With a text anchor, Word uses small offsets from the current text position for these values.
 	const vertical =
 		alignV && frame.relativeFromV === 'paragraph'
@@ -33,7 +33,12 @@ export function floatingTablePosition(
 				? { alignV }
 				: {};
 	const { xPx, yPx } = floatPosition(
-		{ ...anchor, ...vertical, widthPx: Math.max(0, widthPx - left - right), heightPx },
+		{
+			...anchor,
+			...vertical,
+			widthPx: Math.max(0, widthPx - left - right) + alignmentExtraWidthPx,
+			heightPx,
+		},
 		cursor.page,
 		cursor.column,
 		{ topPx: cursor.page.marginTopPx + cursor.y, heightPx },

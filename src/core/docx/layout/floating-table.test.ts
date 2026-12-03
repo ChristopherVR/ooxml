@@ -102,6 +102,26 @@ describe('floating tables against Word 16', () => {
 		};
 		expect(tableX(14) - tableX(15)).toBeCloseTo(shift, 3);
 	});
+
+	it.each([
+		['none', 0.375],
+		['nil', 0],
+	] as const)('aligns a mode 15 table with %s side borders like Word', async (style, shift) => {
+		const { model } = await loadDocx(
+			new Uint8Array(readFileSync(new URL('margin-center.docx', fixtures))),
+		);
+		const blocks = model.blocks.map((block) =>
+			block.type === 'table'
+				? { ...block, borders: { ...block.borders, left: { style }, right: { style } } }
+				: block,
+		);
+		const tableX = (compatibilityMode: number) => {
+			const { pages } = layoutDocumentModel({ ...model, blocks, compatibilityMode }, courier);
+			const table = pages[0]?.columns[0]?.blocks.find((block) => block.kind === 'table');
+			return pt(table?.xPx ?? NaN);
+		};
+		expect(tableX(14) - tableX(15)).toBeCloseTo(shift, 3);
+	});
 });
 
 describe('floatingFrame', () => {

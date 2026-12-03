@@ -436,6 +436,8 @@ export interface LayoutTableFloating {
 	offsetXPx: number;
 	/** Outer cell margins overhanging the horizontal anchor in compatibility modes before 15. */
 	outerCellMarginsPx?: { left: number; right: number };
+	/** Width added when aligning the frame, in addition to the actual table width. */
+	alignmentExtraWidthPx?: number;
 	/** `paragraph` is the paragraph that follows the table, where the table sits in the flow. */
 	relativeFromV: 'page' | 'margin' | 'paragraph';
 	alignV?: 'top' | 'center' | 'bottom' | 'inside' | 'outside';

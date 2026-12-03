@@ -1145,7 +1145,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P1** Floating tables (`w:tblpPr`) are positioned by their anchors, offsets and alignment and
       text wraps on both sides (`layout/flow-floating-table.ts`, checked against Word 16 in
       `__fixtures__/floating-table`). In modes before 15, cell margins overhang the horizontal
-      anchor. Tests cover the first fragment and continuation of oversized tables after a deleted
+      anchor. From mode 15, unbordered sides can add 0.75 pt to the width used for centring and
+      right alignment. Tests cover the first fragment and continuation of oversized tables after a deleted
       anchor or a keep-with-next paragraph (#623, #624). Exact wrap and anchor positions for split
       floating tables, pagination for tables containing footnotes, and floating tables in cells or
       on multi-column pages remain open. Narrow gaps stay empty.
@@ -1316,8 +1317,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       when there is room, and underneath when their horizontal spans intersect.
 - [ ] **P2** A picture that wraps into a floating table's track can change the height and position
       of its continuations, as in `floattable-footer-object.docx`.
-- [ ] **P2** Match picture origins in a centred floating table. Corpus document `e4e64aea422d`
-      places the affected pictures 0.375 pt farther right than Word does.
+- [ ] **P2** Match the vertical positions of paragraph-anchored pictures in the centred floating
+      table in corpus document `e4e64aea422d`.
 - [x] **P2** A negative-offset floating table follows an anchor that an earlier floating table has moved.
       Its pinned position still holds when its own wrapping moves the anchor. When it moves to the next
       page, the vertical offset can reach above the text margin, as Word's PDF shows.

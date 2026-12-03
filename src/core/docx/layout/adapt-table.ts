@@ -418,6 +418,14 @@ export function adaptTable(
 		};
 	});
 	resolveSharedCellBorders(rows, gridIndexes);
+	const floating = table.floating;
+	// In mode 15+ an unbordered frame reserves 1 CSS pixel for alignment. Explicit nil table
+	// edges suppress it, while painted outer edges already contribute their widths to the frame.
+	const defaultAlignmentWidth =
+		floating &&
+		profile.generation === 'modern' &&
+		(table.borders?.left?.style !== 'nil' || table.borders.right?.style !== 'nil') &&
+		rows.every((row) => !row.cells[0]?.borders?.left && !row.cells.at(-1)?.borders?.right);
 	return {
 		kind: 'table',
 		id: table.id,
@@ -442,8 +450,13 @@ export function adaptTable(
 					},
 				}
 			: {}),
-		...(table.floating && parentLayout === undefined
-			? { floating: floatingFrame(table.floating, outerCellMarginsPx) }
+		...(floating && parentLayout === undefined
+			? {
+					floating: {
+						...floatingFrame(floating, outerCellMarginsPx),
+						...(defaultAlignmentWidth ? { alignmentExtraWidthPx: 1 } : {}),
+					},
+				}
 			: {}),
 		rows,
 	};
