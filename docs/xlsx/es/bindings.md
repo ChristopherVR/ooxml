@@ -98,7 +98,7 @@ Cada adaptador expone el mismo handle: React a través de `ref`, Vue a través d
 | `load(bytes, fileName?)`        | Abre bytes `.xlsx`, `.xlsm`, `.xls` o `.csv`; rechaza si falla.                                                                                           |
 | `newWorkbook()`                 | Sustituye el libro por uno en blanco.                                                                                                                     |
 | `save()`                        | Se resuelve con un Blob `.xlsx`. No borra `dirty`.                                                                                                        |
-| `saveBytes(format?)`            | Bytes `'xlsx'` (por defecto) o `'csv'` (hoja activa).                                                                                                     |
+| `saveBytes(format?)`            | Bytes `'xlsx'` (por defecto), `'csv'` (hoja activa) u `'ods'`.                                                                                            |
 | `download(fileName?)`           | Guarda, descarga en el navegador y marca el libro como limpio.                                                                                            |
 | `markClean()`                   | Borra `dirty` después de que usted haya persistido un Blob guardado.                                                                                      |
 | `select(ref)`, `getSelection()` | Selección como referencia A1 (`'B2:D8'`).                                                                                                                 |

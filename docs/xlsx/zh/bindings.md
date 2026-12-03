@@ -90,7 +90,7 @@ const tabs = [
 | `load(bytes, fileName?)`        | 打开 `.xlsx`、`.xlsm`、`.xls` 或 `.csv` 字节；失败时拒绝（reject）。                                            |
 | `newWorkbook()`                 | 用空白工作簿替换当前工作簿。                                                                                    |
 | `save()`                        | 解析为 `.xlsx` Blob。不会清除 `dirty`。                                                                         |
-| `saveBytes(format?)`            | `'xlsx'`（默认）或 `'csv'`（当前工作表）字节。                                                                  |
+| `saveBytes(format?)`            | `'xlsx'`（默认）、`'csv'`（当前工作表）或 `'ods'` 字节。                                                        |
 | `download(fileName?)`           | 保存、在浏览器中下载，并将工作簿标记为已保存。                                                                  |
 | `markClean()`                   | 在你自行保存 Blob 后清除 `dirty`。                                                                              |
 | `select(ref)`, `getSelection()` | 以 A1 引用（`'B2:D8'`）表示的选区。                                                                             |

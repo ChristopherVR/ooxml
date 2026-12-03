@@ -93,7 +93,7 @@ Jeder Adapter stellt dasselbe Handle bereit: React über `ref`, Vue über die Te
 | `load(bytes, fileName?)`        | Öffnet `.xlsx`-, `.xlsm`-, `.xls`- oder `.csv`-Bytes; lehnt bei einem Fehler ab.                                                                                 |
 | `newWorkbook()`                 | Ersetzt die Arbeitsmappe durch eine leere.                                                                                                                       |
 | `save()`                        | Liefert einen `.xlsx`-Blob. Setzt `dirty` nicht zurück.                                                                                                          |
-| `saveBytes(format?)`            | Bytes als `'xlsx'` (Standard) oder als `'csv'` (aktives Blatt).                                                                                                  |
+| `saveBytes(format?)`            | Bytes als `'xlsx'` (Standard), `'csv'` (aktives Blatt) oder `'ods'`.                                                                                             |
 | `download(fileName?)`           | Speichert, lädt im Browser herunter und markiert die Arbeitsmappe als unverändert.                                                                               |
 | `markClean()`                   | Setzt `dirty` zurück, nachdem Sie einen gespeicherten Blob selbst abgelegt haben.                                                                                |
 | `select(ref)`, `getSelection()` | Auswahl als A1-Referenz (`'B2:D8'`).                                                                                                                             |

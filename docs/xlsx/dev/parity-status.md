@@ -130,8 +130,10 @@ Excel options, interactions or visual details in that area are implemented.
 11. File format. `.xlsb` is detected and refused (`load/detect.ts`). `.ods` and flat `.fods`
     are read and `.ods` is written through the lazy `ooxml-core/xlsx/ods` subpath (cell values,
     OpenFormula, styles, number formats, merges, sizes, hidden rows and columns, notes, names,
-    freeze panes); data validation, conditional formats, charts, images and pivots are warned
-    about and not converted. A save keeps the loaded `calcPr` and writes `fullCalcOnLoad="1"` only when a
+    freeze panes read from settings.xml, which Excel's own export does not write); data
+    validation, conditional formats, charts, images and pivots are warned about on open and
+    reported on save, not converted; sheet protection, autofilters, row and column groups,
+    whole-row formats and print settings are not written, and a save lists them. A save keeps the loaded `calcPr` and writes `fullCalcOnLoad="1"` only when a
     cached formula result may be stale (no cached value, or an edit not recalculated), so Excel
     recalculates those workbooks on open. x14 data validation is modelled and editable, including
     lists over another sheet. Excel rich-data parts and value metadata are kept byte-for-byte

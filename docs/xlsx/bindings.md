@@ -98,7 +98,7 @@ Every adapter exposes the same handle: React through `ref`, Vue through the temp
 | `load(bytes, fileName?)`        | Opens `.xlsx`, `.xlsm`, `.xls` or `.csv` bytes; rejects on failure.                                                     |
 | `newWorkbook()`                 | Replaces the workbook with a blank one.                                                                                 |
 | `save()`                        | Resolves to an `.xlsx` Blob. Does not clear `dirty`.                                                                    |
-| `saveBytes(format?)`            | `'xlsx'` (default) or `'csv'` (active sheet) bytes.                                                                     |
+| `saveBytes(format?)`            | `'xlsx'` (default), `'csv'` (active sheet) or `'ods'` bytes.                                                            |
 | `download(fileName?)`           | Saves, downloads in the browser and marks the workbook clean.                                                           |
 | `markClean()`                   | Clears `dirty` after you persisted a saved Blob yourself.                                                               |
 | `select(ref)`, `getSelection()` | Selection as an A1 reference (`'B2:D8'`).                                                                               |

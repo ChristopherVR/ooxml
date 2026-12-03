@@ -98,7 +98,7 @@ Chaque adaptateur expose la même poignée : React par `ref`, Vue par la référ
 | `load(bytes, fileName?)`        | Ouvre des octets `.xlsx`, `.xlsm`, `.xls` ou `.csv` ; rejette la promesse en cas d’échec.                                                               |
 | `newWorkbook()`                 | Remplace le classeur par un classeur vierge.                                                                                                            |
 | `save()`                        | Se résout en un Blob `.xlsx`. Ne réinitialise pas `dirty`.                                                                                              |
-| `saveBytes(format?)`            | Octets `'xlsx'` (par défaut) ou `'csv'` (feuille active).                                                                                               |
+| `saveBytes(format?)`            | Octets `'xlsx'` (par défaut), `'csv'` (feuille active) ou `'ods'`.                                                                                      |
 | `download(fileName?)`           | Enregistre, télécharge dans le navigateur et marque le classeur comme enregistré.                                                                       |
 | `markClean()`                   | Réinitialise `dirty` après que vous avez vous-même conservé un Blob enregistré.                                                                         |
 | `select(ref)`, `getSelection()` | Sélection sous forme de référence A1 (`'B2:D8'`).                                                                                                       |

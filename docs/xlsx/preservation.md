@@ -98,7 +98,7 @@ notice) and by throwing:
 - a workbook with VBA macros or external links says they are kept but not run or updated;
 - a digitally signed workbook shows its verified signature state and says saving removes the signatures;
 - a chart that cannot be edited without losing detail is marked `editBlocked` and shown and saved unchanged;
-- `.xlsb` is not opened; `.ods` is read and written with the features listed in the format table, and each dropped feature is reported; legacy `.xls` is converted to `.xlsx` on save, with a warning for each feature the binary reader cannot decode;
+- `.xlsb` is not opened; `.ods` is read and written with the features listed in the format table, and a notice names the features dropped on open (validation, conditional formats, charts, pivots) or on save; legacy `.xls` is converted to `.xlsx` on save, with a warning for each feature the binary reader cannot decode;
 - editing part of a data table is refused ("Cannot change part of a data table.").
 
 ## Known limits of the guarantee
