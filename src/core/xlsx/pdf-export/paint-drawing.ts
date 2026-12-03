@@ -1,3 +1,4 @@
+import { calcDrawingCoordinate } from '../../drawingml/print-font-size';
 import { rotateDelta } from '../../geometry/element-transform';
 import { EMU_PER_PIXEL, EMU_PER_POINT, TWIPS_PER_POINT } from '../../units/constants';
 import { calcChartPlaceholder } from '../../chart/render/chart-svg-calc-print';
@@ -45,6 +46,7 @@ export interface WorksheetDrawing {
 	/** Placement of the drawn graphic before its own transform. */
 	box: PixelBox;
 	bounds: PixelBox;
+	usesCalcAnchorGrid?: boolean;
 	paint: (page: PdfVectorPage, x: number, y: number, warn: (reason: string) => void) => void;
 }
 
@@ -187,7 +189,17 @@ export async function prepareDrawings(
 					? calcClampedAnchor(drawing.anchor, metrics)
 					: drawing.anchor;
 		const rotation = drawing.kind === 'image' ? drawing.rotation : shape?.rotation;
-		const placement = anchorToPixelBox(sheet, anchor, metrics);
+		const fallback = shape?.equationFallbackText;
+		const usesCalcAnchorGrid = calcPrint && fallback?.autoFit === true && fallback.noWrap === true;
+		// Calc resolves these fallback cell markers in logical units before adding their offsets.
+		const anchorMetrics = usesCalcAnchorGrid
+			? {
+					...metrics,
+					colLeft: (col: number) => calcDrawingCoordinate(metrics.colLeft(col)),
+					rowTop: (row: number) => calcDrawingCoordinate(metrics.rowTop(row)),
+				}
+			: metrics;
+		const placement = anchorToPixelBox(sheet, anchor, anchorMetrics);
 		if (calcPrint && drawing.kind === 'formControl' && drawing.controlType === 'groupBox') {
 			const { y, h } = placement;
 			// The saved group box starts at its frame line. Calc moves the control up
@@ -300,6 +312,7 @@ export async function prepareDrawings(
 			results.push({
 				box,
 				bounds: rotatedBounds(box, shape?.rotation),
+				usesCalcAnchorGrid,
 				paint(page, x, y, warn) {
 					page.save();
 					page.concat([1, 0, 0, 1, x, y]);

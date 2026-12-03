@@ -1,3 +1,4 @@
+import { deviceGlyphAdjustments } from './pdf-static-text';
 import type { PdfVectorPage } from './pdf-vector';
 import type { PdfFontSet } from './pdf-embedded-font';
 import { pdfTextWidth } from './pdf-fonts';
@@ -193,6 +194,7 @@ function drawRow(
 		});
 	}
 	if (!runs.length) return;
+	const deviceFontSize = number(row.getAttribute('data-pdf-device-font-size'));
 	const wordSpacing = number(row.getAttribute('word-spacing'));
 	const length =
 		spans.length === 1 &&
@@ -225,6 +227,17 @@ function drawRow(
 			run.width +
 			wordSpacing * (run.text.match(/ /g) ?? []).length +
 			distribute * [...run.text].length;
+		const adjustments =
+			deviceFontSize > 0 && run.font.kind === 'embedded'
+				? deviceGlyphAdjustments(
+						run.font.font,
+						run.text,
+						deviceFontSize,
+						'truncateFontAdvances',
+						undefined,
+						run.kerning,
+					)
+				: undefined;
 		page.save();
 		paintPdfText(page, {
 			...run,
@@ -239,6 +252,7 @@ function drawRow(
 				...(proportional && { drawSize: run.size }),
 				...(run.glyphScale !== 1 && { scale: run.glyphScale * 100 }),
 				...(run.kerning && { kerning: run.kerning }),
+				...(adjustments && { adjustments }),
 			},
 		});
 		page.restore();

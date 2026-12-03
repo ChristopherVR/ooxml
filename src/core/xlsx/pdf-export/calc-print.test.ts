@@ -1195,4 +1195,5 @@ it('prints the complete equation fallback using its authored font', async () => 
 	const { spans } = await pdf.page(0);
 	expect(spans.map(({ text }) => text)).toEqual(['"Type equation here."']);
 	expect(spans[0]?.fontSize).toBeCloseTo(10.998, 3);
+	expect(spans[0]?.x).toBeCloseTo(174.614, 3);
 });

@@ -4,7 +4,11 @@
 import { drawingPathData } from '../../drawingml/path-data';
 import { resolveDrawingOuterShadow, svgDropShadowElement } from '../../drawingml/drawing-shadow';
 import { renderWordArtSvg } from '../../drawingml/word-art-svg';
-import { calcDrawingFontSize } from '../../drawingml/print-font-size';
+import {
+	CALC_DRAWING_UNIT,
+	calcDrawingCoordinate,
+	calcDrawingFontSize,
+} from '../../drawingml/print-font-size';
 import type {
 	DrawingTextBody,
 	DrawingTextParagraph,
@@ -194,10 +198,8 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 		rect.y +
 		(anchor === 'ctr' ? (rect.h - total) / 2 : anchor === 'b' ? rect.h - total - bottom : top);
 	// Calc expands the unwrapped fallback text box to fit its authored equation line.
-	const clip =
-		ctx.calcPrint && fallback?.autoFit && fallback.noWrap
-			? undefined
-			: `${ctx.prefix}c${ctx.counter.n++}`;
+	const expandedFallback = ctx.calcPrint && fallback?.autoFit && fallback.noWrap;
+	const clip = expandedFallback ? undefined : `${ctx.prefix}c${ctx.counter.n++}`;
 	if (clip)
 		ctx.defs.push(
 			`<clipPath id="${escapeXml(clip)}"><rect x="${round(rect.x)}" y="${round(rect.y)}" width="${round(rect.w)}" height="${round(rect.h)}"/></clipPath>`,
@@ -219,11 +221,16 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 			: ctx.calcPrint
 				? calcDrawingFontSize(line.fontPx)
 				: round(line.fontPx);
+		const devicePixel = 96 / 720;
+		const grid = expandedFallback
+			? ` data-pdf-device-font-size="${(Math.round(size / devicePixel) * devicePixel) / CALC_DRAWING_UNIT}"`
+			: '';
+		const coord = expandedFallback ? calcDrawingCoordinate : round;
 		const stretch = printer
 			? ` transform="translate(${x} 0) scale(${printer.widthScale} 1) translate(${-x} 0)"`
 			: '';
 		y += line.before + line.height + line.after;
-		return `<text x="${round(x)}" y="${round(baseline)}" font-family="${escapeXml(line.family)}" font-size="${size}" fill="${escapeXml(line.color)}" text-anchor="${anchorAttr}"${stretch}${line.spacingPx ? ` letter-spacing="${round(line.spacingPx)}"` : ''}${line.kerning ? ` font-kerning="${line.kerning}"` : ''}${line.bold ? ' font-weight="bold"' : ''}${line.italic ? ' font-style="italic"' : ''}>${escapeXml(line.text)}</text>`;
+		return `<text x="${coord(x)}" y="${coord(baseline)}" font-family="${escapeXml(line.family)}" font-size="${size}" fill="${escapeXml(line.color)}" text-anchor="${anchorAttr}"${grid}${stretch}${line.spacingPx ? ` letter-spacing="${round(line.spacingPx)}"` : ''}${line.kerning ? ` font-kerning="${line.kerning}"` : ''}${line.bold ? ' font-weight="bold"' : ''}${line.italic ? ' font-style="italic"' : ''}>${escapeXml(line.text)}</text>`;
 	});
 	return clip ? `<g clip-path="url(#${escapeXml(clip)})">${spans.join('')}</g>` : spans.join('');
 }

@@ -1,3 +1,4 @@
+import { calcDrawingCoordinate } from '../../drawingml/print-font-size';
 import {
 	buildVectorPdf,
 	pdfALevel,
@@ -551,8 +552,15 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 					const { bounds, box } = drawing;
 					const left = bounds.x - sheetLeft + ox;
 					const top = bounds.y - sheetTop + oy;
-					if (left < right && top < bottom && left + bounds.w > ox && top + bounds.h > oy)
-						drawing.paint(page, box.x - sheetLeft + ox, box.y - sheetTop + oy, warn);
+					if (left < right && top < bottom && left + bounds.w > ox && top + bounds.h > oy) {
+						const anchorX = drawing.usesCalcAnchorGrid
+							? calcDrawingCoordinate(sheetLeft) + CALC_PRINT_UNIT
+							: sheetLeft;
+						const anchorY = drawing.usesCalcAnchorGrid
+							? calcDrawingCoordinate(sheetTop) + CALC_PRINT_UNIT
+							: sheetTop;
+						drawing.paint(page, box.x - anchorX + ox, box.y - anchorY + oy, warn);
+					}
 				}
 				page.restore();
 			}

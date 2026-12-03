@@ -74,7 +74,15 @@ function encodedRun(
 	const shaped = ligatures && face ? face.standardLigatures(encoded) : undefined;
 	const adjustments =
 		face && glyphPositionUnit
-			? deviceGlyphAdjustments(face, encoded, size, glyphPositionUnit, shaped, rounding)
+			? deviceGlyphAdjustments(
+					face,
+					encoded,
+					typeof rounding === 'object'
+						? rounding.deviceFontSize
+						: Math.round(size / glyphPositionUnit),
+					rounding,
+					shaped,
+				)
 			: undefined;
 	const width = face
 		? shaped
@@ -96,27 +104,29 @@ function encodedRun(
 	};
 }
 
-function deviceGlyphAdjustments(
+/** Position glyphs on a text layout grid. */
+export function deviceGlyphAdjustments(
 	face: PdfEmbeddedFont,
 	text: string,
-	size: number,
-	unit: number,
-	clusters: ReturnType<PdfEmbeddedFont['standardLigatures']>,
+	fontSize: number,
 	rounding: StaticPdfTextStyle['roundGlyphPositions'],
+	clusters?: ReturnType<PdfEmbeddedFont['standardLigatures']>,
+	kerning?: readonly number[],
 ): number[] | undefined {
-	const printerLayout = typeof rounding === 'object' ? rounding : undefined;
-	const fontSize = printerLayout?.deviceFontSize ?? Math.round(size / unit);
 	if (!fontSize) return undefined;
 	const glyphs =
 		clusters?.map(({ glyph }) => glyph) ??
 		Array.from(text, (character) => face.glyphOf(character.codePointAt(0)!));
 	let cumulative = 0;
 	let position = 0;
-	const adjustments = glyphs.slice(0, -1).map((glyph) => {
+	const adjustments = glyphs.slice(0, -1).map((glyph, index) => {
 		const width = (face.font.advance(glyph) * 1000) / face.font.unitsPerEm;
 		let deviceWidth = Math.round((width * fontSize) / 1000);
-		if (printerLayout || typeof rounding === 'string') {
-			cumulative += (rounding === 'truncateCumulative' ? Math.floor(width) : width) * fontSize;
+		if (typeof rounding === 'object' || typeof rounding === 'string') {
+			cumulative +=
+				((rounding === 'truncateCumulative' ? Math.floor(width) : width) +
+					(kerning?.[index] ?? 0)) *
+				fontSize;
 			const next = Math.floor(cumulative / 1000);
 			deviceWidth = next - position;
 			position = next;
