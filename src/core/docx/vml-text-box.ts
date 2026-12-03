@@ -6,6 +6,7 @@ import type { DrawingContext } from './drawing';
 import type { InlineImage, TextBoxContent } from './inline-model';
 import type { GroupShapeChild, ShapeSpec } from './shape-model';
 import { vmlPathPolylines } from './vml-ink';
+import { vmlAlignmentBounds } from './vml-alignment-bounds';
 import { vmlFloat, vmlLengthPx, VML_NS } from './vml-placement';
 import type { XmlElement } from './xml';
 
@@ -156,6 +157,11 @@ function vmlGroup(group: XmlElement): InlineImage | undefined {
 	}
 	if (!children.length || (!hasText && children.length !== members.length)) return undefined;
 	const floating = vmlFloat(group, group);
+	const placement = floating?.placement;
+	const outline =
+		placement?.align || placement?.alignV
+			? vmlAlignmentBounds(children, widthPx, heightPx)
+			: undefined;
 	return {
 		relId: '',
 		partName: '',
@@ -163,7 +169,13 @@ function vmlGroup(group: XmlElement): InlineImage | undefined {
 		widthPx,
 		heightPx,
 		...(floating?.anchored ? { anchored: true } : {}),
-		...(floating?.placement ? { placement: floating.placement } : {}),
+		...(placement
+			? {
+					placement: outline
+						? { ...placement, effectExtentPx: outline, alignToTwips: true }
+						: placement,
+				}
+			: {}),
 		unsupported: hasText ? 'Legacy VML text box group' : 'Legacy VML drawing group',
 		shape: { ...textFrameOnly, groupChildren: children },
 	};

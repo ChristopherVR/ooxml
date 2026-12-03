@@ -608,8 +608,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       native PDFs. The path and text placement in `tdf117028` still have small raster differences.
 - [x] **P2** Render grouped VML freeforms with literal line coordinates, even-odd fills and a
       hairline for zero-width strokes. Preserve the original VML when saving.
-- [ ] **P2** Match the grouped VML freeform's origin and path precision in Word's PDF for
-      `n820504`.
+- [x] **P2** Align grouped VML hairlines using the quantized outer joins of each closed contour.
+      The frame in `n820504` now has Word's origin and extent.
+- [ ] **P2** Match the remaining VML path coordinate precision, wide-stroke bounds, and the
+      vertical alignment tie in the A4 freeform probe.
 - [x] **P2** Resolve horizontal text origins through the printer's physical grid and round PDF
       text-matrix coordinates to Word's point precision. `tdf157628` now matches Word's raster
       at 96 DPI, and the 1134-twip margin in `tdf119908_smart_hyphenation` uses Word's device column.

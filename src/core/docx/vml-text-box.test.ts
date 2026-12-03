@@ -20,6 +20,24 @@ function minimalDocx(bodyXml: string): Uint8Array {
 }
 
 describe('VML-only text boxes in PDF export (#511)', () => {
+	it.each([
+		['top', 4.5],
+		['center', 207.75],
+	])('aligns the %s of a grouped hairline freeform by its outer joins', async (align, topPt) => {
+		const { model } = await loadDocx(
+			minimalDocx(`
+			<w:p><w:r><w:pict>
+				<v:group style="position:absolute;width:200pt;height:200pt;mso-position-horizontal:left;mso-position-horizontal-relative:page;mso-position-vertical:${align};mso-position-vertical-relative:page" coordsize="200,200">
+					<v:shape style="position:absolute;width:200;height:200" coordsize="200,200" strokeweight="0" path="m100,0l120,200,80,200,100,0xm59,30l70,30,70,40,59,40xe"/>
+				</v:group>
+			</w:pict></w:r></w:p>
+			<w:sectPr><w:pgSz w:w="15840" w:h="12240" w:orient="landscape"/></w:sectPr>`),
+		);
+		const shape = layoutDocumentModel(model, createFakeMeasurer()).pages[0]?.floats?.[0];
+		expect(shape?.yPx).toBeCloseTo(topPt / 0.75, 8);
+		expect(shape?.widthPx).toBeCloseTo(200 / 0.75, 8);
+	});
+
 	it('fits unwrapped text without changing the shape height and honors its middle anchor', async () => {
 		const { model } = await loadDocx(
 			minimalDocx(`

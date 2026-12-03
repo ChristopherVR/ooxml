@@ -1,5 +1,6 @@
 import type { LayoutFloat } from './input';
 import type { LayoutColumnBox, LayoutFloatBox, LayoutLine, LayoutPageBox } from './result';
+import { pxToTwips, twipsToPx } from './units';
 import { floatExclusion, wrapsText } from './wrap';
 
 export const FLOAT_WRAP_NOTE =
@@ -19,6 +20,7 @@ export type FloatFrame = Pick<
 	| 'offsetXPercent'
 	| 'offsetYPercent'
 	| 'effectExtentPx'
+	| 'alignToTwips'
 >;
 
 export interface Span {
@@ -175,25 +177,27 @@ export function placeInFrames(
 					? 'left'
 					: 'right'
 				: float.alignH;
+	const x = place(
+		h,
+		float.widthPx,
+		horizontalAlignment,
+		float.offsetXPx,
+		float.offsetXPercent,
+		float.effectExtentPx?.left,
+		float.effectExtentPx?.right,
+	);
+	const y = place(
+		v,
+		float.heightPx,
+		float.alignV,
+		float.offsetYPx,
+		float.offsetYPercent,
+		float.effectExtentPx?.top,
+		float.effectExtentPx?.bottom,
+	);
 	return {
-		xPx: place(
-			h,
-			float.widthPx,
-			horizontalAlignment,
-			float.offsetXPx,
-			float.offsetXPercent,
-			float.effectExtentPx?.left,
-			float.effectExtentPx?.right,
-		),
-		yPx: place(
-			v,
-			float.heightPx,
-			float.alignV,
-			float.offsetYPx,
-			float.offsetYPercent,
-			float.effectExtentPx?.top,
-			float.effectExtentPx?.bottom,
-		),
+		xPx: float.alignToTwips && horizontalAlignment ? twipsToPx(pxToTwips(x)) : x,
+		yPx: float.alignToTwips && float.alignV ? twipsToPx(pxToTwips(y)) : y,
 		originXPx: h.start,
 		originYPx: v.start,
 	};

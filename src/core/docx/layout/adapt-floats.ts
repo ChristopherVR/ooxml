@@ -82,6 +82,7 @@ export function paragraphFloats(
 				: {}),
 			...(placement?.wrapSidesPx ? { wrapSidesPx: placement.wrapSidesPx } : {}),
 			...(placement?.effectExtentPx ? { effectExtentPx: placement.effectExtentPx } : {}),
+			...(placement?.alignToTwips ? { alignToTwips: true } : {}),
 			...(placement?.wrapPolygon ? { wrapPolygon: placement.wrapPolygon } : {}),
 			...(placement?.alignV ? { alignV: placement.alignV } : {}),
 			...(placement?.offsetYPx !== undefined ? { offsetYPx: placement.offsetYPx } : {}),
