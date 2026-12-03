@@ -15,9 +15,12 @@ import { powerpointPrintPlot } from './chart-svg-powerpoint-print';
 import { pointLabels, type PointMark } from './chart-svg-labels';
 import {
 	CALC_CHART_MARGIN,
+	CALC_EXTENDED_AXIS_COLOR,
+	CALC_EXTENDED_AXIS_STROKE,
 	calcChartFontSize,
 	calcChartTickPosition,
 	calcColumnChart,
+	calcExtendedAxisTicks,
 } from './chart-svg-calc-print';
 
 export interface Frame {
@@ -72,9 +75,9 @@ export function cartesianAxes(
 		size && calcColumnChart(model, options) ? size.height * CALC_CHART_MARGIN : 0;
 	const calcBottom = options?.calcPrint
 		? waterfall
-			? -10
+			? -10.22
 			: histogram
-				? 7
+				? 6.5
 				: stock || combo
 					? 8 + (combo ? 0.065 : 0)
 					: columnMargin
@@ -82,7 +85,7 @@ export function cartesianAxes(
 						: 0
 		: 0;
 	const calcTop = histogram
-		? 3.5
+		? 3.36
 		: waterfall
 			? 6.5
 			: stock || combo
@@ -119,6 +122,7 @@ export function cartesianAxes(
 	const right = calcPlot
 		? Math.min(area.x + area.w, size.width - outerInset) -
 			secondW -
+			(histogram ? 0.5 : 0) -
 			(waterfall && categoryLabels
 				? Math.max(
 						0,
@@ -200,9 +204,14 @@ export function cartesianAxes(
 					appearance: {
 						...model.appearance,
 						gridlineMajor: {
-							lineColor: '#8B8B8B',
-							lineWidth: 1,
+							lineColor: CALC_EXTENDED_AXIS_COLOR,
+							lineWidth: (CALC_EXTENDED_AXIS_STROKE * 72) / 96,
 							...model.appearance?.gridlineMajor,
+						},
+						categoryAxis: {
+							lineColor: CALC_EXTENDED_AXIS_COLOR,
+							lineWidth: (CALC_EXTENDED_AXIS_STROKE * 72) / 96,
+							...model.appearance?.categoryAxis,
 						},
 					},
 				}
@@ -254,13 +263,23 @@ export function cartesianAxes(
 				? scale.min
 				: (source?.crossesAt ?? 0);
 	const zero = value(Math.min(Math.max(crossing, scale.min), scale.max));
+	if (histogram || waterfall)
+		out.push(calcExtendedAxisTicks(plot, scale, value, zero, crossesOnCategory ? cats - 1 : cats));
 	if (horizontal)
 		out.push(
 			axisLine(model, model.axes?.category, 'categoryAxis', zero, plot.y, zero, plot.y + plot.h),
 		);
 	else
 		out.push(
-			axisLine(model, model.axes?.category, 'categoryAxis', plot.x, zero, plot.x + plot.w, zero),
+			axisLine(
+				gridModel,
+				model.axes?.category,
+				'categoryAxis',
+				plot.x,
+				zero,
+				plot.x + plot.w,
+				zero,
+			),
 		);
 	out.push(...dateMarkup);
 	const step = Math.max(

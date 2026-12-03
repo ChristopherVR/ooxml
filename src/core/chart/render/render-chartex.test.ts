@@ -114,6 +114,17 @@ describe('waterfall painting', () => {
 });
 
 describe('histogram painting', () => {
+	it('prints major and minor tick marks along the histogram baseline in Calc', () => {
+		const summary = chartExSummary(histogramXml('<cx:binning intervalClosed="r"/>'))!.summary!;
+		const svg = renderChartSummarySvg(summary, { width: 450, height: 280, calcPrint: true });
+		const marks = [
+			...svg.matchAll(/<line x1="([\d.]+)" y1="([\d.]+)" x2="\1" y2="([\d.]+)" stroke="#8B8B8B"/gu),
+		];
+		const lengths = marks.map(([, , start, end]) => Math.round(Number(end) - Number(start)));
+		expect(lengths).toContain(11);
+		expect(lengths).toContain(9);
+	});
+
 	it('bins the observations and draws one gapless count bar per bin', () => {
 		const summary = chartExSummary(histogramXml('<cx:binning intervalClosed="r"/>'))!.summary!;
 		const view = chartSummaryView(summary, chartThemePalette(undefined));

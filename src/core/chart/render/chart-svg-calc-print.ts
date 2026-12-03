@@ -1,11 +1,14 @@
-import { rect, text } from './chart-svg-util';
+import { line, rect, text, type Rect } from './chart-svg-util';
 import type { ChartViewModel } from './chart-view';
 import { chartTextWidth, type ChartSvgOptions } from './chart-svg-text-metrics';
 import { extentOf } from '../extent';
-import { niceScale } from './chart-scale';
+import { generateMinorAxisTicks } from '../axis-ticks';
+import { niceScale, type AxisScale } from './chart-scale';
 
 export const CALC_CHART_MARGIN = 0.02;
 const CSS_PX_PER_HUNDREDTH_MM = 96 / 2540;
+export const CALC_EXTENDED_AXIS_COLOR = '#8B8B8B';
+export const CALC_EXTENDED_AXIS_STROKE = 35 * CSS_PX_PER_HUNDREDTH_MM;
 
 export function calcColumnChart(model: ChartViewModel, options?: ChartSvgOptions): boolean {
 	return (
@@ -35,6 +38,42 @@ export function calcChartTitleInset(frameHeight: number): number {
 
 export const calcChartPlaceholder = (type: ChartViewModel['type']): boolean =>
 	type === 'waterfall' || type === 'treemap' || type === 'sunburst';
+
+/** The extended chart axes use centered tick marks, including subdivisions of the value scale. */
+export function calcExtendedAxisTicks(
+	plot: Rect,
+	scale: AxisScale,
+	value: (value: number) => number,
+	zero: number,
+	categoryIntervals: number,
+): string {
+	const majorHalf = 150 * CSS_PX_PER_HUNDREDTH_MM;
+	const minorHalf = (majorHalf * 3) / 4;
+	const stroke = [CALC_EXTENDED_AXIS_COLOR, CALC_EXTENDED_AXIS_STROKE] as const;
+	const marks: string[] = [];
+	for (let i = 0; i <= categoryIntervals; i++) {
+		const x = plot.x + (i * plot.w) / categoryIntervals;
+		marks.push(line(x, zero - majorHalf, x, zero + majorHalf, ...stroke));
+		if (i < categoryIntervals) {
+			const middle = x + plot.w / (2 * categoryIntervals);
+			marks.push(line(middle, zero - minorHalf, middle, zero + minorHalf, ...stroke));
+		}
+	}
+	const valueTick = (t: number, half: number) => {
+		const y = value(t);
+		return line(plot.x - half, y, plot.x + half, y, ...stroke);
+	};
+	const minor = generateMinorAxisTicks(
+		{ min: scale.min, max: scale.max, span: scale.max - scale.min },
+		{ majorUnit: scale.majorUnit, minorUnit: scale.majorUnit / 5 },
+	);
+	return (
+		marks.join('') +
+		line(plot.x, plot.y, plot.x, plot.y + plot.h, ...stroke) +
+		scale.ticks.map((t) => valueTick(t, majorHalf)).join('') +
+		minor.map((t) => valueTick(t, minorHalf)).join('')
+	);
+}
 
 export function calcChartPlaceholderSvg(
 	width: number,

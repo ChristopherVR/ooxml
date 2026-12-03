@@ -312,6 +312,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       the measured header height when positioning the worksheet body.
 - [x] **P2** Calc PDF paints conditional data bars with Calc's imported lengths, gradients, and
       zero-axis strokes.
+- [x] **P2** Calc PDF places major and minor tick marks on histogram and waterfall axes using
+      the extended chart plot bounds and stroke widths.
 - [ ] **P2** Calc PDF parity still needs additional pivot refresh and cross-tab layouts and
       closer visual agreement on worksheet cells, drawings and charts.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
