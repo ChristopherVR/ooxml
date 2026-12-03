@@ -276,16 +276,16 @@ export class PdfFontSet {
 
 	protected rankCandidates(family: string, bold: boolean, italic: boolean): PdfEmbeddedFont[] {
 		const names = this.familyNames(family);
-		const familyRank = (font: PdfEmbeddedFont) => {
+		const rank = (font: PdfEmbeddedFont) => {
 			const index = names.indexOf(font.family.toLowerCase());
-			return index < 0 ? names.length : index;
+			const familyOrder = index < 0 ? names.length : index;
+			const stylePenalty = (font.bold === bold ? 0 : 2) + (font.italic === italic ? 0 : 1);
+			return familyOrder * 4 + stylePenalty;
 		};
-		const styleRank = (font: PdfEmbeddedFont) =>
-			(font.bold === bold ? 0 : 2) + (font.italic === italic ? 0 : 1);
 		// A symbol font "covers" Latin text with its pictures: it writes only text asked of it.
 		return this.fonts
-			.filter((font) => !font.font.symbolEncoded || familyRank(font) < names.length)
-			.sort((a, b) => familyRank(a) - familyRank(b) || styleRank(a) - styleRank(b));
+			.filter((font) => !font.font.symbolEncoded || names.includes(font.family.toLowerCase()))
+			.sort((a, b) => rank(a) - rank(b));
 	}
 	/** Whether text in `family` should be written with a supplied font when one covers it. */
 	prefers(family: string): boolean {
