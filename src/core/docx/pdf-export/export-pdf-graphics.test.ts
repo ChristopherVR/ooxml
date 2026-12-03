@@ -198,8 +198,10 @@ describe('exportDocxPdf graphics', () => {
 		const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
 			.map((side) => `<w:${side} w:val="single" w:sz="4"/>`)
 			.join('');
-		const cell = (text: string, side: 'top' | 'bottom', margin: number) =>
-			`<w:tc><w:tcPr><w:tcW w:w="2400" w:type="dxa"/><w:shd w:val="clear" w:fill="D9D9D9"/><w:tcMar><w:${side} w:w="${margin}" w:type="dxa"/></w:tcMar></w:tcPr>${para(text)}</w:tc>`;
+		const cell = (text: string, side: 'top' | 'bottom', margin: number) => {
+			const lineBreak = side === 'top' ? '<w:br/><w:t>Continued</w:t>' : '';
+			return `<w:tc><w:tcPr><w:tcW w:w="2400" w:type="dxa"/><w:shd w:val="clear" w:fill="D9D9D9"/><w:tcMar><w:${side} w:w="${margin}" w:type="dxa"/></w:tcMar></w:tcPr><w:p><w:pPr><w:spacing w:line="200" w:lineRule="exact"/></w:pPr><w:r><w:t>${text}</w:t>${lineBreak}</w:r></w:p></w:tc>`;
+		};
 		const row = (left: string, right: string) =>
 			`<w:tr><w:trPr><w:trHeight w:val="800" w:hRule="exact"/></w:trPr>${cell(left, 'top', 60)}${cell(right, 'bottom', 80)}</w:tr>`;
 		const { model } = await docx(
@@ -209,10 +211,18 @@ describe('exportDocxPdf graphics', () => {
 		);
 		model.compatibilityMode = 15;
 		const { bytes } = await exportDocxPdf(model);
+		const { content } = inspect(bytes);
 		// Word derives upright heights from the unrounded printer rows.
-		expect(inspect(bytes).content).toContain('72.024 675.94 0.48 40.584 re\nf*');
+		expect(content).toContain('72.024 675.94 0.48 40.584 re\nf*');
 		// Word leaves both uprights outside the gray fill rectangle.
-		expect(inspect(bytes).content).toMatch(/0\.851 g\n72\.504 [\d.]+ 119\.54 [\d.]+ re\nf\*/);
+		expect(content).toMatch(/0\.851 g\n72\.504 [\d.]+ 119\.54 [\d.]+ re\nf\*/);
+		// Each visual line receives a fill bounded by the cell margins. The second row's fills
+		// follow the first row's text, keeping antialiasing at adjoining horizontal rules intact.
+		const firstText = content.indexOf('(Alpha)');
+		expect(firstText).toBeGreaterThan(0);
+		const lineFill = /0\.851 g\n77\.664 [\d.]+ 109\.2 [\d.]+ re\nf\*/g;
+		expect(content.slice(0, firstText).match(lineFill)).toHaveLength(2);
+		expect(content.slice(firstText).match(lineFill)).toHaveLength(2);
 		const page = await (await openPdf(bytes)).page(0);
 		// Word 16 exports the top rail between the adjoining upright borders.
 		expect(page.rules).toContainEqual(

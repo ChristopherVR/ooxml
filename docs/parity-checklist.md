@@ -896,9 +896,12 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       column, character, paragraph, line and fixed page frames in `tdf98987`.
 - [x] **P2** Use the source edge regions when `tblLook` leaves those flags unspecified, and start
       vertical banding after the first styled column. PDF shading uses Word's color precision
-      and gray color space. `tdf138020_all_rows_tblHeader` still differs at borders and fill edges.
+      and gray color space.
 - [x] **P2** Align solid-bordered inline table shading to the interior of the device-grid rules.
       Native PDFs verify the fill extents on the two shaded pages of `tdf138020_all_rows_tblHeader`.
+- [x] **P2** Paint inherited cell shading behind each line of a solid-bordered inline table and
+      preserve the row's draw order. All pages of `tdf138020_all_rows_tblHeader` match at 96 DPI.
+- [ ] **P2** Match the remaining shading extents in borderless, merged, and rotated table cells.
 - [x] **P2** Preserve the authored tint and shade byte precision in WordprocessingML colors.
       Native gray cell shading in `tdf138020_all_rows_tblHeader` verifies the corrected channels.
 - [ ] **P2** Match the remaining chromatic tint and shade values. Byte-scale hue interpolation for

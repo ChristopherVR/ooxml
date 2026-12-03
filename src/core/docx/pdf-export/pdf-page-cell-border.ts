@@ -1,6 +1,10 @@
 import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { LayoutBorder } from '../layout/input';
-import type { LayoutCellGeometry } from '../layout/result';
+import {
+	cellVerticalOffset,
+	type LayoutCellGeometry,
+	type LayoutParagraphBox,
+} from '../layout/result';
 import { cssRgba, wordPdfColorChannel } from './pdf-css-color';
 import { inWordPdfPagePoints, wordPdfBorderPx, wordPdfPx } from './pdf-units';
 import { wordPdfBoxOriginPx, wordPdfPageColumnPx, wordPdfPageRowPt } from './pdf-word-baseline';
@@ -66,6 +70,7 @@ export function paintPageCellShading(
 		tableTop?: number;
 		rowY: number;
 		rowHeight: number;
+		paragraphs: readonly LayoutParagraphBox[];
 		firstCell: boolean;
 		lastCell: boolean;
 		lastRow: boolean;
@@ -78,18 +83,20 @@ export function paintPageCellShading(
 	const { columnX, tableX, tableTop, rowY, rowHeight, firstCell, lastCell, lastRow } = frame;
 	const { x: pageX, y: pageY } = cellPageGrid(page, pageHeight, columnX, tableTop);
 	const x = tableX + geometry.xPx;
-	const right = borders.right;
+	const leftWidth = borders.left?.widthPx ?? 0;
 	const leftStroke = lineWidth(borders.left);
-	const leftInset = firstCell ? 0 : ((borders.left?.widthPx ?? 0) - leftStroke) / 2;
-	const rightWidth = right?.widthPx ?? 0;
-	// An inline table's last fill ends at the grid edge before the outside rule's stroke inset.
-	const rightInset = lastCell && tableTop === undefined ? 0 : (rightWidth - lineWidth(right)) / 2;
-	const insideLeft = pageX(x + leftInset) + leftStroke * pt;
+	const rightWidth = borders.right?.widthPx ?? 0;
+	const inline = tableTop === undefined;
+	// Inline fills round their authored insets before the PDF writer rounds the border strokes.
+	const leftInset = firstCell ? 0 : (leftWidth - leftStroke) / 2;
+	const rightInset = lastCell && inline ? 0 : (rightWidth - lineWidth(borders.right)) / 2;
+	const insideLeft = inline ? pageX(x + leftWidth) : pageX(x + leftInset) + leftStroke * pt;
 	const insideRight = pageX(x + geometry.widthPx + rightInset - (lastCell ? rightWidth : 0));
-	const rowTop = tableTop === undefined ? wordPdfBoxOriginPx(rowY) : rowY;
-	const top = pageY(rowTop + lineWidth(borders.top));
-	const bottom = pageY(rowY + rowHeight - (lastRow ? lineWidth(borders.bottom) : 0));
-	inWordPdfPagePoints(page, pageHeight, () =>
+	const topInset = inline ? (borders.top?.widthPx ?? 0) : lineWidth(borders.top);
+	const bottomInset = inline ? (borders.bottom?.widthPx ?? 0) : lineWidth(borders.bottom);
+	const top = pageY(rowY + topInset);
+	const bottom = pageY(rowY + rowHeight - (lastRow ? bottomInset : 0));
+	inWordPdfPagePoints(page, pageHeight, () => {
 		pageCellRect(
 			page,
 			pageHeight,
@@ -98,8 +105,23 @@ export function paintPageCellShading(
 			bottom,
 			insideRight - insideLeft,
 			top - bottom,
-		),
-	);
+		);
+		if (!inline || geometry.textFrame || !frame.paragraphs.length) return;
+		// Word also paints the inherited cell background behind each in-flow line.
+		const contentX = pageX(x + geometry.paddingLeftPx);
+		const contentWidth = pageX(x + geometry.widthPx - geometry.paddingRightPx) - contentX;
+		const contentY = rowY + cellVerticalOffset(geometry, rowHeight);
+		for (const paragraph of frame.paragraphs) {
+			if (paragraph.nested || paragraph.floating) continue;
+			for (const [index, line] of paragraph.lines.entries()) {
+				const y = contentY + paragraph.yPx + line.yPx;
+				const before = index === 0 ? (paragraph.spaceBeforePx ?? 0) : 0;
+				const high = Math.min(top, pageY(y - before));
+				const low = Math.max(bottom, pageY(y + line.heightPx + (line.spaceAfterPx ?? 0)));
+				pageCellRect(page, pageHeight, shading, contentX, low, contentWidth, high - low);
+			}
+		}
+	});
 	return true;
 }
 

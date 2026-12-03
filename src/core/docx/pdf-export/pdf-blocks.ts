@@ -549,13 +549,10 @@ function cellGeometry(box: LayoutTableBox, row: TableRow, cellIndex: number) {
 	);
 }
 
-/**
- * Every cell's shading, before any row's text: a vertically merged cell draws its text down over
- * the rows it spans, and a later row's shading painted after it would cover that text.
- */
-function paintCellShading(
+function paintRowShading(
 	painter: DocxPdfPainter,
 	box: LayoutTableBox,
+	rowIndex: number,
 	columnX: number,
 	tableX: number,
 	tableY: number,
@@ -564,32 +561,32 @@ function paintCellShading(
 	const { page, hooks, pageHeightPx } = painter;
 	const alignedFrame = box.floating?.alignH !== undefined;
 	const pageCoordinates = !painter.text.origin && (alignedFrame || (!box.floating && withText));
+	const row = box.rows[rowIndex]!;
 	let started = false;
-	for (const [rowIndex, row] of box.rows.entries()) {
-		row.cells.forEach((_cell, cellIndex) => {
-			const geometry = cellGeometry(box, row, cellIndex);
-			if (!geometry.shading || !setShadingColor(page, geometry.shading)) return;
-			if (!started) hooks?.decoration();
-			started = true;
-			if (
-				pageCoordinates &&
-				pageHeightPx &&
-				paintPageCellShading(page, pageHeightPx, geometry, {
-					columnX: alignedFrame ? tableX : columnX,
-					tableX,
-					...(alignedFrame ? { tableTop: tableY } : {}),
-					rowY: tableY + row.yPx,
-					rowHeight: row.heightPx,
-					firstCell: cellIndex === 0,
-					lastCell: cellIndex === row.cells.length - 1,
-					lastRow: rowIndex === box.rows.length - 1,
-				})
-			)
-				return;
-			page.rect(tableX + geometry.xPx, tableY + row.yPx, geometry.widthPx, row.heightPx);
-			page.op('f');
-		});
-	}
+	row.cells.forEach((paragraphs, cellIndex) => {
+		const geometry = cellGeometry(box, row, cellIndex);
+		if (!geometry.shading || !setShadingColor(page, geometry.shading)) return;
+		if (!started) hooks?.decoration();
+		started = true;
+		if (
+			pageCoordinates &&
+			pageHeightPx &&
+			paintPageCellShading(page, pageHeightPx, geometry, {
+				columnX: alignedFrame ? tableX : columnX,
+				tableX,
+				...(alignedFrame ? { tableTop: tableY } : {}),
+				rowY: tableY + row.yPx,
+				rowHeight: row.heightPx,
+				paragraphs,
+				firstCell: cellIndex === 0,
+				lastCell: cellIndex === row.cells.length - 1,
+				lastRow: rowIndex === box.rows.length - 1,
+			})
+		)
+			return;
+		page.rect(tableX + geometry.xPx, tableY + row.yPx, geometry.widthPx, row.heightPx);
+		page.op('f');
+	});
 	if (started) hooks?.close();
 }
 
@@ -663,8 +660,19 @@ function paintTable(
 		? painter.pageHeightPx
 		: undefined;
 	hooks?.beginTable(box.blockId, withText, tableX, tableY, box.heightPx);
-	paintCellShading(painter, box, originX, tableX, tableY, withText);
+	const shadeRow = (rowIndex: number) =>
+		paintRowShading(painter, box, rowIndex, originX, tableX, tableY, withText);
+	const shadeInRowOrder =
+		withText &&
+		!box.floating &&
+		!painter.text.origin &&
+		box.rows.every((row) =>
+			row.geometry?.every((cell) => cell.borderInsetsReserved && (cell.mergeRows ?? 1) === 1),
+		);
+	// Merged text can cross into later rows, so paint all their backgrounds before painting text.
+	if (!shadeInRowOrder) box.rows.forEach((_, index) => shadeRow(index));
 	box.rows.forEach((row, rowIndex) => {
+		if (shadeInRowOrder) shadeRow(rowIndex);
 		const rowY = tableY + row.yPx;
 		const lastRow = rowIndex === box.rows.length - 1;
 		const topMargin =
