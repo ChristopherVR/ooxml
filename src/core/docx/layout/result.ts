@@ -101,6 +101,7 @@ export interface LayoutParagraphFloating {
 	pageOffsetX?: true;
 	hSpacePx: number;
 	vSpacePx: number;
+	wrapSideWidthPx?: number;
 	wrap: 'around' | 'notBeside' | 'none';
 	/** Total height of the frame (set on the first paragraph of a frame group for wrap exclusion). */
 	frameHeightPx?: number;

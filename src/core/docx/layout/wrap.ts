@@ -125,6 +125,9 @@ export function wrapExclusions(pages: LayoutPageBox[]): Map<number, Exclusion[]>
 						heightPx: frame.frameHeightPx + frame.vSpacePx * 2,
 						topAndBottom: frame.wrap === 'notBeside',
 						fromTextFrame: true,
+						...(frame.wrapSideWidthPx !== undefined
+							? { minSideWidthPx: frame.wrapSideWidthPx }
+							: {}),
 						...(frame.wrap === 'around' ? { bothSides: true } : {}),
 					});
 					continue;
@@ -163,6 +166,9 @@ function sameExclusionList(
 			Math.round(x.widthPx) !== Math.round(y.widthPx) ||
 			Math.round(x.heightPx) !== Math.round(y.heightPx) ||
 			x.topAndBottom !== y.topAndBottom ||
+			x.minSideWidthPx !== y.minSideWidthPx ||
+			x.fromTable !== y.fromTable ||
+			x.fromTextFrame !== y.fromTextFrame ||
 			!sameContour(x.contour, y.contour) ||
 			Boolean(x.bothSides) !== Boolean(y.bothSides)
 		)
@@ -232,18 +238,16 @@ export function lineBoxesFor(
 			const left = Math.max(0, start);
 			const right = Math.max(0, columnWidthPx - end);
 			const minSide = exclusion.minSideWidthPx ?? MIN_SIDE_WIDTH_PX;
-			const tooNarrow =
-				exclusion.minSideWidthPx !== undefined
-					? Math.max(left, right) <= minSide + 1e-6
-					: Math.max(left, right) < minSide;
+			const tooNarrow = exclusion.fromTable
+				? Math.max(left, right) <= minSide + 1e-6
+				: Math.max(left, right) + 1e-6 < minSide;
 			if (exclusion.topAndBottom || tooNarrow) {
 				gapBeforePx = Math.max(gapBeforePx, exclusion.yPx + exclusion.heightPx - top);
 				continue;
 			}
-			const bothFit =
-				exclusion.minSideWidthPx !== undefined
-					? Math.min(left, right) > minSide + 1e-6
-					: Math.min(left, right) >= minSide;
+			const bothFit = exclusion.fromTable
+				? Math.min(left, right) > minSide + 1e-6
+				: Math.min(left, right) + 1e-6 >= minSide;
 			if (exclusion.bothSides && bothFit) {
 				shared.push({ start, end });
 				continue;

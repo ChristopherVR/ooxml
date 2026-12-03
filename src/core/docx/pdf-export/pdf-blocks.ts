@@ -105,7 +105,7 @@ function deviceBorder<T extends LayoutBorder>(border: T): T {
 		: border;
 }
 
-/** An unbordered body paragraph's fill extends twelve printer columns past its indents. */
+/** The fill extends twelve printer columns past the indents, up to the text frame's edges. */
 function paintPageParagraphShading(
 	page: PdfVectorPage,
 	shading: string,
@@ -114,13 +114,16 @@ function paintPageParagraphShading(
 	x: number,
 	y: number,
 	height: number,
+	frameWidth?: number,
 ): void {
 	const origin = wordPdfBoxOriginPx(x);
 	const outset = (12 * 96) / 600;
 	const column = (offset: number) =>
 		Math.fround(wordPdfPageColumnPx(origin + wordPdfPx(offset), page.width / 0.75) * 0.75);
-	const left = column(frame.leftPx - outset);
-	const right = column(frame.leftPx + frame.widthPx + outset);
+	const leftOffset = frame.leftPx - outset;
+	const rightOffset = frame.leftPx + frame.widthPx + outset;
+	const left = column(frameWidth === undefined ? leftOffset : Math.max(0, leftOffset));
+	const right = column(frameWidth === undefined ? rightOffset : Math.min(frameWidth, rightOffset));
 	const top = Math.fround(wordPdfPageRowPt(y, pageHeightPx));
 	const bottom = Math.fround(wordPdfPageRowPt(y + height, pageHeightPx));
 	const native = (value: number) => Number(value.toPrecision(5));
@@ -303,11 +306,12 @@ export function paintParagraph(
 		hooks?.decoration();
 		const { topPx, heightPx } = paragraphFrameBounds(box.frame, box.heightPx);
 		const pageHeight = painter.pageHeightPx;
-		const onPage = pageHeight && !text.origin && !box.floating && !cellText;
+		const onPage = pageHeight && !text.origin && !cellText;
 		const lastLine = box.lines.at(-1);
 		if (onPage && box.frame.shading && !box.frame.borders) {
 			const nextFrame = next?.kind === 'paragraph' && !next.floating ? next.frame : undefined;
 			const extendsToNext =
+				!box.floating &&
 				nextFrame?.shading &&
 				!nextFrame.borders &&
 				nextFrame.leftPx === box.frame.leftPx &&
@@ -327,10 +331,12 @@ export function paintParagraph(
 				frameX,
 				paintTop,
 				bottom - paintTop,
+				box.floating ? box.widthPx : undefined,
 			);
 		} else if (
 			!(
 				onPage &&
+				!box.floating &&
 				lastLine?.fragments.some((fragment) => fragment.object || fragment.text.trim()) &&
 				paintPageParagraphBottomRule(
 					page,

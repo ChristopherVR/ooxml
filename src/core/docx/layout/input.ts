@@ -225,7 +225,7 @@ export interface LayoutHyphenation {
 
 /** A text frame (`w:framePr`) placing one or more consecutive paragraphs out of the text flow. */
 export interface LayoutTextFrame {
-	/** Explicit frame width in px; undefined auto-sizes to content width up to the column width. */
+	/** Explicit width in px; a single paragraph can auto-size within the column. */
 	widthPx?: number;
 	/** Explicit frame height in px, governed by `heightRule`. */
 	heightPx?: number;
@@ -241,6 +241,8 @@ export interface LayoutTextFrame {
 	hSpacePx: number;
 	/** Vertical distance kept between the frame and wrapped text (`w:vSpace`). */
 	vSpacePx: number;
+	/** Minimum available space (px) Word needs to wrap lines beside this frame. */
+	wrapSideWidthPx?: number;
 	/** `around` wraps beside, `notBeside` clears both sides, `none` leaves text unwrapped. */
 	wrap: 'around' | 'notBeside' | 'none';
 }

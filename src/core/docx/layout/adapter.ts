@@ -964,7 +964,7 @@ export function adaptDocumentModel(
 					}
 				: {}),
 			...(!paragraph.dropCap && resolved.frame
-				? { textFrame: adaptTextFrame(resolved.frame) }
+				? { textFrame: adaptTextFrame(resolved.frame, compatibility) }
 				: {}),
 		};
 		const coloured = withAutoTextColor(adapted, adapted.shading);

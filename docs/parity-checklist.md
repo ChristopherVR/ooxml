@@ -634,6 +634,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       probes verify the matrix origins. `tdf131963` still has smaller glyph and paint differences.
 - [x] **P2** Place page-anchored frame text on Word's horizontal printer grid. All 48 probe
       origins match, and `tdf135035` has fewer differing pixels.
+- [x] **P2** Measure text clearance beside paragraph frames in Word modes 14 and 15. The native
+      probes wrap at 72 pt and 18 pt respectively, including across column boundaries.
 - [x] **P2** Place text matrices after list-number tabs relative to the paragraph column.
       The heading origins in `tdf133605` match Word.
 - [x] **P2** Apply Word's advance scaling to the ends of complete glyph chunks.
@@ -1200,6 +1202,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `docx/layout/text-frame.test.ts`).
 - [x] **P2** Move an overlapping body table below a text frame. In `tdf164500_framePrBeforeTable`,
       the framed paragraphs and following tables match Word's extracted text lines.
+- [x] **P2** Size grouped paragraph frames without an explicit width to the column. The framed
+      shading spans both paragraphs and their trailing space with bounds matching Word's PDF in
+      `tdf164500_framePrBeforeTable`.
 - [ ] **P2** East Asian layout: kinsoku (per-language default sets measured from Word 16,
       `w:strictFirstAndLastChars`, `w:noLineBreaksBefore`/`After`), `w:autoSpaceDE`/`DN` (a quarter
       em) and hanging punctuation in justified paragraphs (`w:overflowPunct`) are applied
