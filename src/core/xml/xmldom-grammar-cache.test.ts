@@ -2,7 +2,7 @@
 import grammar from '@xmldom/xmldom/lib/grammar.js';
 import { describe, expect, it } from 'vitest';
 import { cacheXmldomGrammar, installXmldomGrammarCache } from './xmldom-grammar-cache';
-import { buildXml, parseXml } from './xml';
+import { buildXml, forEachDescendantNS, parseXml } from './xml';
 
 type Reg = (...parts: (string | RegExp)[]) => RegExp;
 
@@ -14,6 +14,14 @@ describe('xmldom grammar cache', () => {
 		expect(g.reg('^', g.QName_group)).not.toBe(a);
 		expect(a.test('w:p ')).toBe(true);
 		expect(a.test('1bad')).toBe(false);
+	});
+
+	it('keeps no state between parses (names are not remembered)', () => {
+		const q = (grammar as { QName_exact: RegExp }).QName_exact;
+		expect(q.constructor).toBe(RegExp);
+		for (const name of ['w:p', 'a', 'x:y-z.1']) expect(q.test(name)).toBe(true);
+		for (const name of ['', '1a', 'a:b:c', 'a b']) expect(q.test(name)).toBe(false);
+		expect(() => parseXml('<a:b xmlns:a="urn:a" a:1="x"/>')).toThrow(/Invalid/);
 	});
 
 	it('does not install twice or on a layout without reg', () => {
@@ -31,8 +39,7 @@ describe('xmldom grammar cache', () => {
 });
 
 describe('forEachDescendantNS', () => {
-	it('visits matching descendants in document order, not the root', async () => {
-		const { forEachDescendantNS, parseXml } = await import('./xml');
+	it('visits matching descendants in document order, not the root', () => {
 		const doc = parseXml(
 			'<r xmlns:a="urn:a" xmlns:b="urn:b"><a:x id="1"><a:x id="2"/></a:x><b:x id="3"/><a:y><a:x id="4"/></a:y></r>',
 		);
