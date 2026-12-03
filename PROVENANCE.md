@@ -5,7 +5,8 @@
 `src/core/drawingml/jpeg-wasm/runtime.mjs` embeds libjpeg-turbo 3.2.1
 from `libjpeg-turbo/libjpeg-turbo` at tag `3.2.1` and commit
 `7b4993786d856cbccabfc0ed2f923ba000e326cc`. The codec is unchanged. The local
-`encode.c` wrapper fixes the baseline JPEG settings used by the Word PDF exporter.
+`encode.c` wrapper fixes the baseline JPEG settings used by the Word PDF exporter and
+recompresses source JPEGs with the same codec.
 The generated module was linked with Emscripten 3.1.5 and the
 `@ai-ecoverse/wasm-libjpeg-turbo@3.2.1-1` static archive. Its license is appended
 to `src/core/THIRD-PARTY-LICENSES`.

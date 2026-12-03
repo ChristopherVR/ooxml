@@ -1,7 +1,17 @@
 import { zlibSync } from 'fflate';
-import { encodePrintJpeg } from '../../drawingml/jpeg-wasm/encode';
+import { encodePrintJpeg, recompressPrintJpeg } from '../../drawingml/jpeg-wasm/encode';
+import { RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
 import { pdfPictureResource } from '../../pdf/write/pdf-picture-resource';
 import type { PdfImageResource } from '../../pdf/write/pdf-vector';
+
+/** Standard Word PDF export re-encodes supported JPEGs at their original dimensions. */
+export async function wordPrintJpeg(resource: PdfImageResource): Promise<PdfImageResource> {
+	const { colorSpace, width, height, data } = resource;
+	if (colorSpace === 'DeviceCMYK' || width * height > RASTER_IMAGE_LIMITS.maxPixels)
+		return resource;
+	const jpeg = await recompressPrintJpeg(data, width, height);
+	return jpeg ? { ...resource, data: jpeg } : resource;
+}
 
 /** A color covering more than a third of the image is a candidate in the two-counter vote. */
 function hasLargeFlatColor(rgb: Uint8Array): boolean {

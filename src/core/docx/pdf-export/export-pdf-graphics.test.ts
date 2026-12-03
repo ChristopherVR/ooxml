@@ -6,6 +6,7 @@ import JSZip from 'jszip';
 import { loadDocx } from '../index';
 import { createFakeMeasurer } from '../layout/index';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { encodeJpeg } from '../../drawingml/raster-resample';
 import {
 	anchor,
 	CHART_PARTS,
@@ -157,6 +158,27 @@ describe('exportDocxPdf graphics', () => {
 		expect(report.omitted).toEqual([]);
 		const filter = flat < height / 3 ? 'DCTDecode' : 'FlateDecode';
 		expect(inspect(bytes).raw).toMatch(new RegExp(`/Width 96 /Height 80[^>]+/Filter /${filter}`));
+	});
+
+	it('recompresses standard PDF JPEG images at their original resolution', async () => {
+		const width = 32;
+		const height = 24;
+		const rgb = Uint8Array.from({ length: width * height * 3 }, (_, i) => (i * 13) % 256);
+		const jpeg = await encodeJpeg(width, height, rgb, 0.95);
+		const pictures = new DocxPdfPictures(
+			new Map([['photo', jpeg]]),
+			undefined,
+			new DocxPdfReportBuilder(),
+		);
+		await pictures.prepare([
+			{ partName: 'photo', contentType: 'image/jpeg', widthPx: 20, heightPx: 15 },
+		]);
+		const result = pictures.resource('photo');
+		expect(result).toMatchObject({ width, height, filter: 'DCTDecode' });
+		const data = Buffer.from(result!.data);
+		const qtable = data.indexOf(Uint8Array.of(0xff, 0xdb));
+		expect(qtable).toBeGreaterThan(0);
+		expect(data[qtable + 5]).toBe(8);
 	});
 
 	it('offers the source GIF bytes to the host picture decoder', async () => {

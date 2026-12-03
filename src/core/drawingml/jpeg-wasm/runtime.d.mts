@@ -4,6 +4,13 @@ export interface JpegWasmRuntime {
 	_malloc(length: number): number;
 	_free(address: number): void;
 	_encode_jpeg(address: number, width: number, height: number, outputLength: number): number;
+	_recompress_jpeg(
+		address: number,
+		length: number,
+		width: number,
+		height: number,
+		outputLength: number,
+	): number;
 }
 
 export default function initialize(): Promise<JpegWasmRuntime>;

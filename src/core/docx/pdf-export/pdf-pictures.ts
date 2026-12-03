@@ -1,6 +1,6 @@
 /**
- * Pictures for the Word PDF export: JPEG bytes go into the file as they are (no re-encoding,
- * original resolution). The standard export compresses opaque PNGs with JPEG when smaller.
+ * Pictures for the Word PDF export: the standard export recompresses supported JPEGs at their
+ * original resolution and compresses opaque PNGs with JPEG when smaller.
  * Eligible lossless PNGs keep their compressed scanlines; other non-interlaced
  * PNGs, GIF first frames and supported BMP/TIFF pictures decode into pixels. Metafiles and shapes go
  * through `pdf-drawings.ts`. Remaining pictures use the host decoder or are reported. DOM-free.
@@ -163,6 +163,9 @@ export class DocxPdfPictures {
 						);
 						resource = optimized.resource;
 						if (optimized.downsampled) this.report.downsampledPicture();
+					} else if (resource?.filter === 'DCTDecode' && resource.data === bytes) {
+						const { wordPrintJpeg } = await import('./pdf-picture-compression');
+						resource = await wordPrintJpeg(resource);
 					} else if (resource && preserveOpaquePng && picture.contentType === 'image/png') {
 						const { wordPrintPng } = await import('./pdf-picture-compression');
 						resource = await wordPrintPng(bytes, resource);

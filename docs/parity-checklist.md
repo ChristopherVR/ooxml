@@ -549,8 +549,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       non-interlaced PNGs still decode to pixels (#515).
 - [x] **P2** Encode opaque photographic PNGs with Word's baseline JPEG settings when the encoded
       stream is smaller. The embedded image pixels in `tdf130804` match Word's image.
-- [ ] **P2** Match Word's picture encoding decisions for existing JPEGs and for graphics with flat
-      colors or transparency.
+- [x] **P2** Recompress standard PDF JPEGs in the native Word profile at their original dimensions.
+      The decoded samples match the Word PDFs for the baseline and progressive probes.
+- [ ] **P2** Match Word's JPEG handling for CMYK and large images and its picture encoding decisions
+      for graphics with flat colors or transparency.
 - [x] **P2** Calculate above-single spacing for an inline picture from the font's line height.
       Verified in `tdf130804`, `tdf168567`, and `tdf99135`.
 - [ ] **P2** Match Word's below-single spacing around inline pictures.
