@@ -176,6 +176,7 @@ describe('exportDocxPdf', () => {
 		{ format: 'decimal', label: '%1.', family: 'Arial', text: 'Heading', extracted: '1. Heading' },
 		{ format: 'decimal', label: '%1.', family: 'Arial', text: 'člen', extracted: '1. ?len' },
 		{ format: 'bullet', label: 'o', family: 'Courier New', text: 'Item', extracted: 'o Item' },
+		{ format: 'bullet', label: '&#xF0B7;', family: 'Symbol', text: 'Item', extracted: '· Item' },
 	])('writes a real space after a $format list label before $text', async (item) => {
 		const { model } = await docx(
 			`<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>${item.text}</w:t></w:r></w:p>`,

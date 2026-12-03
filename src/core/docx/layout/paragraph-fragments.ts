@@ -1,4 +1,5 @@
 import { bidiVisualOrder, hasRtlCharacters, resolveBidiFragments } from '../../text/bidi';
+import { isSymbolEncodedFont } from '../../text/symbol-font-names';
 import { visibleHyphenText, type PlacedToken } from './paragraph-tokens';
 import type { LayoutFragment } from './result';
 import type { LayoutParagraph, LayoutRun } from './input';
@@ -77,7 +78,9 @@ export function buildFragments(
 			token.kind === 'tab' &&
 			run?.marker &&
 			!run.marker.widthPx &&
-			(!run.marker.bullet || /^[!-~]+$/.test(run.text.slice(0, run.marker.length)))
+			(!run.marker.bullet ||
+				isSymbolEncodedFont(run.fontFamily) ||
+				/^[!-~]+$/.test(run.text.slice(0, run.marker.length)))
 		)
 			fragment.listTab = true;
 		if (token.kind === 'object' && run?.object) {
