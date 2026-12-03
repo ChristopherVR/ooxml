@@ -383,6 +383,8 @@ export interface LayoutTableCell {
 	borders?: LayoutCellBorders;
 	/** `#rrggbb` shading fill. */
 	shading?: string;
+	/** A suppressed left border lets the fill reach the middle of its neighbor's stroke. */
+	halfShadingLeftBorder?: true;
 	verticalAlign?: 'top' | 'center' | 'bottom';
 	/** Quarter-turn for the contents of a cell with `w:textDirection`. */
 	textRotation?: 90 | 270;

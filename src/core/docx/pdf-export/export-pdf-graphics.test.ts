@@ -385,6 +385,34 @@ describe('exportDocxPdf graphics', () => {
 		},
 	);
 
+	it('paints cell shading inside the printer-grid borders, including an explicitly suppressed edge', async () => {
+		const widths = [1555, 992, 4536, 2977];
+		const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
+			.map((side) => `<w:${side} w:val="single" w:sz="4"/>`)
+			.join('');
+		const row = (shaded: boolean) =>
+			`<w:tr><w:trPr><w:trHeight w:val="416"/></w:trPr>${widths
+				.map((width, index) => {
+					const left = index === 1 ? '<w:tcBorders><w:left w:val="nil"/></w:tcBorders>' : '';
+					const fill = shaded ? '<w:shd w:val="clear" w:fill="00B050"/>' : '';
+					return `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>${left}${fill}</w:tcPr>${para('Text')}</w:tc>`;
+				})
+				.join('')}</w:tr>`;
+		const { model } = await docx(
+			para('Heading') +
+				`<w:tbl><w:tblPr><w:tblpPr w:horzAnchor="text" w:vertAnchor="text" w:tblpXSpec="center" w:tblpY="400"/>
+				<w:tblW w:w="10060" w:type="dxa"/><w:tblLayout w:type="fixed"/>
+				<w:tblBorders>${borders}</w:tblBorders></w:tblPr><w:tblGrid>${widths.map((width) => `<w:gridCol w:w="${width}"/>`).join('')}</w:tblGrid>${row(true)}${row(false)}</w:tbl>`,
+			{ pageWidthTwips: 11906, pageHeightTwips: 16838, pageMarginTwips: 1417 },
+		);
+		const { bytes } = await exportDocxPdf({ ...model, compatibilityMode: 15 }, { measurer });
+		const { content } = inspect(bytes);
+		// Word begins the second fill on the centerline of the border contributed by the first cell.
+		expect(content).toMatch(/46\.44 [\d.]+ 77\.184 [\d.]+ re\nf\*/);
+		expect(content).toMatch(/123\.98 [\d.]+ 49\.32 [\d.]+ re\nf\*/);
+		expect(content).toMatch(/173\.78 [\d.]+ 226\.37 [\d.]+ re\nf\*/);
+	});
+
 	it('paints an inline text box with Word page coordinates and round corner joins', async () => {
 		const { model } = await docx(`<w:p><w:r><w:drawing><wp:inline>
 			<wp:extent cx="1524000" cy="635000"/><wp:docPr id="1" name="Inline box"/>

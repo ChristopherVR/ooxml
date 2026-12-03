@@ -218,6 +218,7 @@ export function layoutRow(
 				: {}),
 			...(cell.borders ? { borders: cell.borders } : {}),
 			...(cell.shading ? { shading: cell.shading } : {}),
+			...(cell.halfShadingLeftBorder ? { halfShadingLeftBorder: true } : {}),
 			...(cell.verticalAlign ? { verticalAlign: cell.verticalAlign } : {}),
 			...(cell.rowSpan ? { mergeRows: cell.rowSpan } : {}),
 		});

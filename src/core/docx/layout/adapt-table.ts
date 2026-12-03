@@ -409,6 +409,7 @@ export function adaptTable(
 					padding,
 					...(borders ? { borders } : {}),
 					...(fill ? { shading: fill } : {}),
+					...(visuals.borders?.left?.style === 'nil' ? { halfShadingLeftBorder: true } : {}),
 					...(textRotation ? { textRotation } : {}),
 					// `both` (vertically justified) has no layout support yet and renders as top, as before.
 					...(cell.verticalAlign

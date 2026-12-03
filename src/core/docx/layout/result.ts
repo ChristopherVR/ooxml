@@ -191,6 +191,7 @@ export interface LayoutCellGeometry {
 	paddingRightPx: number;
 	borders?: import('./input').LayoutCellBorders;
 	shading?: string;
+	halfShadingLeftBorder?: true;
 	verticalAlign?: 'top' | 'center' | 'bottom';
 	/** Height of the cell's content (with its top and bottom padding), for vertical alignment. */
 	contentHeightPx: number;

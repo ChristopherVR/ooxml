@@ -5,6 +5,49 @@ import { cssRgba } from './pdf-css-color';
 import { floorWordPdfPx, inWordPdfPagePoints, wordPdfPx } from './pdf-units';
 import { wordPdfColumnRows, wordPdfPageBaselinePx, wordPdfPageColumnPx } from './pdf-word-baseline';
 
+const pt = 0.75;
+const wordPoint = (value: number) => Number(value.toPrecision(5));
+const bottomUp = (offsetPx: number, pageHeightPx: number) =>
+	(pageHeightPx - wordPdfPageBaselinePx(offsetPx, pageHeightPx)) * pt;
+
+/** Word writes cell fill on the page grid, between the cell's borders. */
+export function paintPageCellShading(
+	page: PdfVectorPage,
+	pageHeight: number,
+	x: number,
+	y: number,
+	height: number,
+	geometry: LayoutCellGeometry,
+	lastCell: boolean,
+	rowBottomBorder: number,
+): boolean {
+	const { borders, widthPx } = geometry;
+	if (!geometry.borderInsetsReserved) return false;
+	if (
+		borders &&
+		Object.values(borders).some((border) => border.style !== 'solid' || border.compound)
+	)
+		return false;
+	// Filled areas resolve half-column ties up, as they do for their vertical coordinates.
+	const pageX = (offset: number) => wordPdfPageColumnPx(wordPdfPx(offset), page.width / pt) * pt;
+	const leftBorder = borders?.left?.widthPx ?? 0;
+	const left = pageX(x + leftBorder * (geometry.halfShadingLeftBorder ? 0.5 : 1));
+	const right = pageX(x + widthPx - (lastCell ? (borders?.right?.widthPx ?? 0) : 0));
+	const top = bottomUp(y + (borders?.top?.widthPx ?? 0), pageHeight);
+	const bottom = bottomUp(y + height - rowBottomBorder, pageHeight);
+	if (right > left && top > bottom)
+		inWordPdfPagePoints(page, pageHeight, () => {
+			page.rect(
+				wordPoint(left),
+				wordPoint(bottom),
+				wordPoint(right - left),
+				wordPoint(top - bottom),
+			);
+			page.op('f*');
+		});
+	return true;
+}
+
 /** Word snaps page-level table borders to printer rows and columns before painting. */
 export function paintPageCellBorders(
 	page: PdfVectorPage,
@@ -36,7 +79,6 @@ export function paintPageCellBorders(
 	if (!geometry.borderInsetsReserved || !borders) return false;
 	if (Object.values(borders).some((border) => border.style !== 'solid' || border.compound))
 		return false;
-	const pt = 0.75;
 	// Floating offsets and centered frames round their origin separately from the cell grid.
 	const gridX = positionedByOffset || centeringAnchor ? tableX : columnX;
 	const gridColumn = positionedByOffset
@@ -46,13 +88,12 @@ export function paintPageCellBorders(
 			: wordPdfPx(gridX);
 	const pageX = (x: number) =>
 		wordPdfPageColumnPx(gridColumn + wordPdfPx(x - gridX), page.width / pt) * pt;
-	const pageY = (offset: number) => (pageHeight - wordPdfPageBaselinePx(offset, pageHeight)) * pt;
+	const pageY = (offset: number) => bottomUp(offset, pageHeight);
 	const x = tableX + geometry.xPx;
 	const top = pageY(rowY);
 	const bottom = pageY(rowY + rowHeight);
 	const left = pageX(x);
 	const horizontal = pageX(x + width) - left;
-	const native = (value: number) => Number(value.toPrecision(5));
 	const rect = (
 		border: LayoutBorder,
 		left: number,
@@ -63,7 +104,7 @@ export function paintPageCellBorders(
 		const color = cssRgba(border.color);
 		if (!color || color.a === 0 || !(width > 0 && height > 0)) return;
 		page.withRgbPrecision(3, () => page.fillColor(color.r, color.g, color.b));
-		page.rect(native(left), native(bottom), native(width), native(height));
+		page.rect(wordPoint(left), wordPoint(bottom), wordPoint(width), wordPoint(height));
 		page.op('f*');
 	};
 	const lineWidth = (border: LayoutBorder) => floorWordPdfPx(border.widthPx);

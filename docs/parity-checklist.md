@@ -1155,6 +1155,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       on multi-column pages remain open. Narrow gaps stay empty.
 - [x] **P2** PDF export rounds the solid borders of a centered floating table from its own
       frame origin. Word measurements cover centering against the text, margins and page.
+- [x] **P2** PDF export snaps shading inside solid table borders on Word's page grid. The Czech
+      events calendar (`3e36f285247c`) also covers fills alongside explicitly suppressed edges.
 - [x] **P1** Text frames (`w:framePr`) other than drop caps are parsed with style inheritance and
       laid out at their anchored box positions (`hAnchor`/`vAnchor`, `x`/`y`, `xAlign`/`yAlign`,
       `w`/`h`/`hRule`), grouping consecutive matching paragraphs into one frame and registering

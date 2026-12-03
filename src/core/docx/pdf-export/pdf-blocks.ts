@@ -23,7 +23,7 @@ import type { DocxPdfPictures } from './pdf-pictures';
 import { cssRgba, fillWith, type DocxPdfText } from './pdf-text';
 import { floorWordPdfPx } from './pdf-units';
 import { paintNestedCellBorder } from './pdf-nested-cell-border';
-import { paintPageCellBorders } from './pdf-page-cell-border';
+import { paintPageCellBorders, paintPageCellShading } from './pdf-page-cell-border';
 import { wordPdfLegacyCellColumnRows } from './pdf-word-baseline';
 import { hasSingleLeadingSpace } from './pdf-leading-space';
 
@@ -348,17 +348,39 @@ function paintCellShading(
 	box: LayoutTableBox,
 	tableX: number,
 	tableY: number,
+	withText: boolean,
 ): void {
 	const { page, hooks } = painter;
+	const pageGrid = withText && !painter.text.origin;
 	let started = false;
-	for (const row of box.rows) {
+	for (const [rowIndex, row] of box.rows.entries()) {
+		const bottomBorder =
+			pageGrid && rowIndex === box.rows.length - 1
+				? Math.max(0, ...(row.geometry ?? []).map((cell) => cell.borders?.bottom?.widthPx ?? 0))
+				: 0;
 		row.cells.forEach((_cell, cellIndex) => {
 			const geometry = cellGeometry(box, row, cellIndex);
 			if (!geometry.shading || !fillWith(page, geometry.shading, 'transparent')) return;
 			if (!started) hooks?.decoration();
 			started = true;
-			page.rect(tableX + geometry.xPx, tableY + row.yPx, geometry.widthPx, row.heightPx);
-			page.op('f');
+			const x = tableX + geometry.xPx;
+			const y = tableY + row.yPx;
+			const painted =
+				pageGrid &&
+				paintPageCellShading(
+					page,
+					painter.text.pageHeightPx,
+					x,
+					y,
+					row.heightPx,
+					geometry,
+					cellIndex === row.cells.length - 1,
+					bottomBorder,
+				);
+			if (!painted) {
+				page.rect(x, y, geometry.widthPx, row.heightPx);
+				page.op('f');
+			}
 		});
 	}
 	if (started) hooks?.close();
@@ -403,7 +425,7 @@ function paintTable(
 	const tableX = originX + (box.xPx ?? 0);
 	const tableY = originY + box.yPx;
 	hooks?.beginTable(box.blockId, withText, tableX, tableY, box.heightPx);
-	paintCellShading(painter, box, tableX, tableY);
+	paintCellShading(painter, box, tableX, tableY, withText);
 	box.rows.forEach((row, rowIndex) => {
 		const rowY = tableY + row.yPx;
 		const lastRow = rowIndex === box.rows.length - 1;
