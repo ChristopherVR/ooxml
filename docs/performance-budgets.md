@@ -40,18 +40,22 @@ fails when:
 - a measurement has no limit (a new entry point or screen), or a limit has no measurement (one
   was removed).
 
-### Shared areas are not in an entry's number
+### Shared areas are counted in every entry that loads them
 
-A package budget follows an entry's relative imports only. An ESM bundle that takes a shared area
-from its published entry (`import ... from 'ooxml-core/geometry'`, see
-`src/core/scripts/shared-area-entries.ts`: the geometry preset shape data and the SmartArt
-engine) imports it by name, so that area's bytes count once, in its own `package/ooxml-core/<area>`
-budget, and not again in every entry that uses it. A host that loads several products downloads the
-area once; the suite budgets measure exactly that. When you add an area to the list, check the
-suite screens that load only a small part of it (Visio, Teams): a bundler keeps every export any
-importer uses, so a flat entry shared with a big consumer can make those screens heavier, which is
-why `chart` is not on the list yet. `bun run build` fails when a bundle imports a name an entry does
-not export (`scripts/checks/check-area-entry-imports.mjs`).
+A package budget follows an entry's relative imports and its imports of the package's own entries
+(`import ... from 'ooxml-core/geometry'`), each file once, so it is what a consumer that loads only
+that entry downloads. An ESM bundle takes the geometry preset shape data and the SmartArt engine
+from their published entries instead of inlining a private copy
+(`src/core/scripts/shared-area-entries.ts`; only the `geometry` and `diagram` areas, also for the
+root entry), so a host that loads several products downloads each once, and the suite budgets
+measure exactly that. A single entry that loads one of them (`docx`, `pptx`, `xlsx`) pays for the
+whole entry of the area, which carries its own copies of the small `xml`, `opc` and `drawingml` code.
+Redirected files are the ones the area index re-exports, with `export *` or by name. When you add an
+area to the list, check the suite screens that load only a small part of it (Visio, Teams): a bundler
+keeps every export any importer uses, so a flat entry shared with a big consumer can make those
+screens heavier, which is why `chart` is not on the list yet. `bun run build` fails when a bundle
+imports a name an entry does not export, or a default import from one
+(`scripts/checks/check-area-entry-imports.mjs`).
 
 ### When CI runs them
 

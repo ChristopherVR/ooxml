@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { filesReaching, SHARED_AREAS, starExported } from './shared-area-entries';
 
-const names = (files: Set<string>) =>
-	[...files].map((file) => file.slice(file.lastIndexOf('geometry') + 'geometry/'.length));
+const names = (files: Set<string>, area = 'geometry') =>
+	[...files].map((file) => {
+		const path = file.replaceAll('\\', '/');
+		return path.slice(path.lastIndexOf(`/${area}/`) + area.length + 2);
+	});
 
 describe('shared area entries', () => {
 	it('redirects only the geometry files that reach the preset shape data', () => {
@@ -14,12 +17,21 @@ describe('shared area entries', () => {
 		expect(heavy).not.toContain('snap-guides');
 	});
 
-	it('follows export-star chains from the area index only', () => {
+	it('follows export-star and named re-export chains from the area index', () => {
 		const exported = names(starExported('geometry'));
 		expect(exported).toContain('preset-shape-evaluator');
 		expect(exported).toContain('index');
-		// `indexed` is exported by name (`export { at }`), so a deep import of it is not redirected.
-		expect(exported).not.toContain('indexed');
+		// `export { at } from './indexed'` is a named re-export of the index.
+		expect(exported).toContain('indexed');
+		// A file the index does not re-export at all is never redirected.
+		expect(exported).not.toContain('snap-guides-unlisted');
+	});
+
+	it('redirects the diagram files the PowerPoint interpreter imports deeply', () => {
+		const exported = names(starExported('diagram'), 'diagram');
+		expect(exported).toContain('engine/engine-to-result');
+		expect(exported).toContain('layout/smartart-layout-interpreter');
+		expect(exported).toContain('layout/smartart-constraint-solver');
 	});
 
 	it('keeps areas that import the redirected ones out of the list', () => {

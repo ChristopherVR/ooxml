@@ -28,8 +28,8 @@ const STAR_EXPORT = /^export\s*\*\s*from\s*['"](\.{1,2}\/[^'"]+)['"]/gm;
  * Teams and Visio screens download (about 50 KB gzipped each) to save about 270 KB on the Word and
  * Excel screens. It needs to be split into smaller entries first.
  *
- * Only a file that the area index re-exports with `export *` is redirected, since every name of
- * such a file is available from the entry. A deep import of a file the index does not re-export
+ * Only a file that the area index re-exports (`export *`, or by name with `export { } from`) is
+ * redirected. A deep import of a file the index does not re-export
  * stays inlined. `scripts/checks/check-area-entry-imports.mjs` verifies on the build output that the
  * entry exports every name imported from it this way.
  */
@@ -53,7 +53,14 @@ function moduleOf(base: string): string | undefined {
 	return undefined;
 }
 
-/** Files that `export *` chains from the area index make available by name from its entry. */
+const NAMED_EXPORT = /^export\s*\{[^}]*\}\s*from\s*['"](\.{1,2}\/[^'"]+)['"]/gm;
+
+/**
+ * Files that `export *` and `export { } from` chains from the area index make available from its
+ * entry. A named re-export makes only the listed names available, so a deep import of another name
+ * of such a file fails `scripts/checks/check-area-entry-imports.mjs`; fix it by exporting the name
+ * from the index or importing it through the index.
+ */
 export function starExported(area: string): Set<string> {
 	const found = new Set<string>();
 	const pending = [join(coreRoot, area, 'index')];
@@ -61,7 +68,8 @@ export function starExported(area: string): Set<string> {
 		const file = pending.pop() as string;
 		if (found.has(file)) continue;
 		found.add(file);
-		for (const [, from] of readFileSync(`${file}.ts`, 'utf8').matchAll(STAR_EXPORT)) {
+		const code = readFileSync(`${file}.ts`, 'utf8');
+		for (const [, from] of [...code.matchAll(STAR_EXPORT), ...code.matchAll(NAMED_EXPORT)]) {
 			const next = moduleOf(resolve(dirname(file), from ?? ''));
 			if (next) pending.push(next);
 		}
@@ -133,8 +141,12 @@ export function sharedAreaEntries(areas = SHARED_AREAS): EsbuildPlugin {
 				const target = moduleOf(resolve(args.resolveDir, args.path));
 				const area = target && areaOf(target);
 				if (!target || !area || areaOf(args.importer) === area) return undefined;
-				// The root entry re-exports the whole area, so it takes the area's own entry.
-				const wholeArea = target === join(coreRoot, area, 'index') && args.importer === rootEntry;
+				// The root entry re-exports the whole area, so it takes the area's own entry, but only
+				// for the shared areas; the others stay inlined there as one copy of xml, opc, drawingml.
+				const wholeArea =
+					files.has(area) &&
+					target === join(coreRoot, area, 'index') &&
+					args.importer === rootEntry;
 				if (!wholeArea && !files.get(area)?.has(target)) return undefined;
 				return { path: `ooxml-core/${area}`, external: true };
 			});

@@ -119,3 +119,12 @@ export {
 	foldedDescendantTexts,
 	foldedItemText,
 } from './smartart-interpreter-fold-text';
+
+// Small helpers of the constraint solver and the flow arranger that the PowerPoint interpreter
+// shares.
+export { hasReference, roleOf } from './smartart-constraint-solver';
+export {
+	algorithmParam,
+	itemNode,
+	numericParam,
+} from './smartart-layout-interpreter-flow-direction';

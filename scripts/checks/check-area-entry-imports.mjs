@@ -12,7 +12,10 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const IMPORT = /\bimport\s*\{([^}]*)\}\s*from\s*['"]ooxml-core\/([\w/-]+)['"]/g;
+const IMPORT = /\b(?:import|export)\s*\{([^}]*)\}\s*from\s*['"]ooxml-core\/([\w/-]+)['"]/g;
+/** A default import (`import x from`, `import x, { y } from`), which an entry never provides. */
+const DEFAULT_IMPORT =
+	/\bimport\s+([\w$]+)\s*(?:,\s*\{[^}]*\})?\s*from\s*['"]ooxml-core\/([\w/-]+)['"]/g;
 const FROM = /\bexport\s*\*\s*from\s*['"](\.{1,2}\/[^'"]+)['"]/g;
 const LIST = /\bexport\s*\{([^}]*)\}(?:\s*from\s*['"](\.{1,2}\/[^'"]+)['"])?/g;
 
@@ -50,7 +53,10 @@ export function missingImports(dist) {
 	const cache = new Map();
 	const missing = [];
 	for (const file of walk(dist)) {
-		for (const [, list, area] of readFileSync(file, 'utf8').matchAll(IMPORT)) {
+		const code = readFileSync(file, 'utf8');
+		for (const [, name, area] of code.matchAll(DEFAULT_IMPORT))
+			missing.push([file, `${area}: default import ${name}`]);
+		for (const [, list, area] of code.matchAll(IMPORT)) {
 			const index = join(dist, area, 'index.mjs');
 			const entry = existsSync(index) ? index : join(dist, `${area}.mjs`);
 			if (!cache.has(area)) cache.set(area, exportsOf(entry));
