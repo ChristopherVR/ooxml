@@ -11,6 +11,7 @@ import {
 	pivotFieldIsNumeric,
 	pivotFieldLayout,
 	pivotLayoutPatch,
+	pivotLayoutsEqual,
 	removePivotField,
 	removePivotItem,
 	type PivotFieldLayout,
@@ -168,5 +169,64 @@ describe('PivotTable field areas', () => {
 		edit.updatePivotTable(1, pivot().name, { pageFilter: { field: 'Region', item: 'East' } });
 		apply(ok(checkPivotField(context(), layout(), 'Units')));
 		expect(pivot().pageFilter).toEqual({ field: 'Region', item: 'East' });
+	});
+
+	it('moves a field that is already on an axis instead of refusing it', () => {
+		const { layout, ok, apply, context, pivot } = setup();
+		apply(ok(checkPivotField(context(), layout(), 'Region')));
+		const moved = ok(
+			movePivotField(
+				context(),
+				layout(),
+				{ area: 'rows', index: -1, kind: 'field', field: 'Region' },
+				'columns',
+			),
+		);
+		expect(moved.rows).toEqual(['Category']);
+		expect(moved.columns).toEqual(['Region']);
+		apply(moved);
+		expect(pivot().columnField).toBe('Region');
+	});
+
+	it('adds a field to Values twice with a numbered caption', () => {
+		const { layout, ok, apply, context, pivot } = setup();
+		const twice = ok(
+			movePivotField(
+				context(),
+				layout(),
+				{ area: 'rows', index: -1, kind: 'field', field: 'Amount' },
+				'values',
+			),
+		);
+		expect(twice.measures.map((m) => m.caption)).toEqual(['Sum of Amount', 'Sum of Amount2']);
+		apply(twice);
+		expect(pivot().additionalValues?.[0]?.caption).toBe('Sum of Amount2');
+	});
+
+	it('keeps the caption of the first value field when it is reordered', () => {
+		const { layout, ok, apply, context, pivot, edit } = setup();
+		apply(ok(checkPivotField(context(), layout(), 'Units')));
+		edit.updatePivotTable(1, pivot().name, { valueCaption: 'Total sales' });
+		expect(pivot().valueCaption).toBe('Total sales');
+		const swap = ok(
+			movePivotField(context(), layout(), pivotAreaItems(layout()).values[0]!, 'values', 1),
+		);
+		apply(swap);
+		expect(pivot().additionalValues?.[0]).toMatchObject({
+			field: 'Amount',
+			caption: 'Total sales',
+		});
+		apply(
+			ok(movePivotField(context(), layout(), pivotAreaItems(layout()).values[1]!, 'values', 0)),
+		);
+		expect(pivot().valueCaption).toBe('Total sales');
+	});
+
+	it('compares layouts so a move that changes nothing can be skipped', () => {
+		const { layout, ok, context } = setup();
+		const same = ok(
+			movePivotField(context(), layout(), pivotAreaItems(layout()).rows[0]!, 'rows', 0),
+		);
+		expect(pivotLayoutsEqual(same, layout())).toBe(true);
 	});
 });

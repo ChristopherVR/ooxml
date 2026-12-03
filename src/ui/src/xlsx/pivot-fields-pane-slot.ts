@@ -30,32 +30,39 @@ export function createPivotFieldsPaneSlot(ctx: EditorContext) {
 	let pane: ReturnType<typeof createPivotFieldsPane> | undefined;
 	let loading: Promise<void> | undefined;
 	let automatic = true;
-	let shownFor = '';
 
 	const load = () =>
-		(loading ??= import('./pivot-fields-pane').then(({ createPivotFieldsPane }) => {
-			if (!element.isConnected && !pane) return;
-			pane ??= createPivotFieldsPane(ctx, element);
-			pane.onDismiss(() => {
-				automatic = false;
-				hide(true);
-			});
-		}));
+		(loading ??= import('./pivot-fields-pane')
+			.then(({ createPivotFieldsPane }) => {
+				if (!pane && !element.isConnected) {
+					// Not mounted (yet): a later call loads again instead of reusing this result.
+					loading = undefined;
+					return;
+				}
+				pane ??= createPivotFieldsPane(ctx, element);
+				pane.onDismiss(() => {
+					automatic = false;
+					hide(true);
+				});
+			})
+			.catch((error: unknown) => {
+				loading = undefined;
+				throw error;
+			}));
 	const hide = (restoreFocus: boolean) => {
-		const wasOpen = !element.hidden;
+		if (element.hidden) return;
+		// Focus inside the pane must not fall to the page when the pane goes away.
+		const focused = element.contains(ctx.root.activeElement);
 		element.hidden = true;
-		shownFor = '';
-		pane?.reset();
-		if (!wasOpen) return;
 		ctx.requestRender();
 		if (restoreFocus) pane?.restoreFocus();
+		else if (focused) ctx.grid()?.focus();
 	};
 	const show = async (opener: Element | null) => {
 		await load();
 		const selected = selectedPivot(ctx);
 		if (!pane || !selected) return;
 		element.hidden = false;
-		shownFor = `${selected.t.sheet}:${selected.pivot.name}`;
 		if (opener) pane.focus(opener);
 		else pane.refresh();
 		ctx.requestRender();
@@ -77,14 +84,11 @@ export function createPivotFieldsPaneSlot(ctx: EditorContext) {
 		refresh() {
 			const selected = selectedPivot(ctx);
 			if (!selected) return hide(false);
-			const key = `${selected.t.sheet}:${selected.pivot.name}`;
 			if (element.hidden) {
-				if (automatic) void show(null);
-			} else if (key !== shownFor) {
-				// Another report: its layout replaces the one deferred for the previous.
-				shownFor = key;
-				pane?.reset();
-			} else pane?.refresh();
+				if (automatic) show(null).catch(() => {});
+			} else {
+				pane?.refresh();
+			}
 		},
 	};
 }

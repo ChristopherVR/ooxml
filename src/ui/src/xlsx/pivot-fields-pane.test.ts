@@ -194,4 +194,54 @@ describe('PivotTable Fields pane', () => {
 		change(checkbox(slot.element, 'Region'), true);
 		expect(pivot().secondRowField).toBeUndefined();
 	});
+
+	it('does not make an undo step for a move that changes nothing', async () => {
+		const { ctx, edit, slot, pivot, settle } = await setup();
+		ctx.select('G1');
+		await settle();
+		change(checkbox(slot.element, 'Region'), true);
+		const before = edit.undoLabel;
+		const first = slot.element.querySelector<HTMLElement>(
+			'[data-area="rows"] [role="option"][data-field="Category"]',
+		)!;
+		key(first, { key: 'ArrowUp', altKey: true });
+		key(first, { key: 'Home', altKey: true });
+		const last = slot.element.querySelector<HTMLElement>(
+			'[data-area="rows"] [role="option"][data-field="Region"]',
+		)!;
+		key(last, { key: 'ArrowDown', altKey: true });
+		expect(edit.undoLabel).toBe(before);
+		expect(pivot().rowField).toBe('Category');
+		expect(pivot().secondRowField).toBe('Region');
+	});
+
+	it('discards a deferred layout the report changed under, instead of reverting the change', async () => {
+		const { ctx, edit, slot, pivot, settle } = await setup();
+		ctx.select('G1');
+		await settle();
+		change(slot.element.querySelector<HTMLInputElement>('.xve-pivot-pane-defer input')!, true);
+		change(checkbox(slot.element, 'Region'), true);
+		expect(pivot().secondRowField).toBeUndefined();
+		// A dialog or a collaborator edits the report while the layout is deferred.
+		edit.updatePivotTable(0, pivot().name, { aggregate: 'average' });
+		slot.refresh();
+		slot.element.querySelector<HTMLButtonElement>('.xve-pivot-pane-update')!.click();
+		expect(pivot().aggregate).toBe('average');
+		expect(pivot().secondRowField).toBeUndefined();
+		expect(slot.element.querySelector('[role="status"]')?.textContent).toContain(
+			'The report changed',
+		);
+	});
+
+	it('keeps the caption of a value field and numbers a repeated one', async () => {
+		const { ctx, edit, slot, pivot, settle } = await setup();
+		ctx.select('G1');
+		await settle();
+		edit.updatePivotTable(0, pivot().name, { valueCaption: 'Total sales' });
+		change(checkbox(slot.element, 'Units'), true);
+		const first = slot.element.querySelector<HTMLElement>('[data-area="values"] [role="option"]')!;
+		key(first, { key: 'ArrowDown', altKey: true });
+		expect(pivot().additionalValues?.[0]?.caption).toBe('Total sales');
+		expect(pivot().valueField).toBe('Units');
+	});
 });

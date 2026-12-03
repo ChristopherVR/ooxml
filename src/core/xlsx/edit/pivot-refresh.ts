@@ -66,9 +66,10 @@ function rebuildPivotTable(
 		valueField,
 		aggregate,
 		valueCaption:
-			aggregate === old.aggregate && valueField === old.valueField
+			patch.valueCaption ??
+			(aggregate === old.aggregate && valueField === old.valueField
 				? old.valueCaption
-				: pivotCaption(aggregate, valueField, old),
+				: pivotCaption(aggregate, valueField, old)),
 	};
 	if (patch.valueNumberFormat !== undefined) {
 		if (typeof patch.valueNumberFormat === 'string' && patch.valueNumberFormat)

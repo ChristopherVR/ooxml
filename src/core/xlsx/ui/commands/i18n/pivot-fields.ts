@@ -22,6 +22,12 @@ export const PIVOT_FIELDS_STRINGS: Translations = {
 		'延迟布局更新',
 	],
 	Update: ['Mettre à jour', 'Aktualisieren', 'Actualizar', '更新'],
+	'The report changed, so the deferred layout was discarded.': [
+		'Le rapport a changé ; la disposition différée a été abandonnée.',
+		'Der Bericht wurde geändert; das zurückgestellte Layout wurde verworfen.',
+		'El informe cambió; se descartó el diseño aplazado.',
+		'报表已更改，因此已放弃延迟的布局。',
+	],
 	'Layout updated.': [
 		'Disposition mise à jour.',
 		'Layout aktualisiert.',

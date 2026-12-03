@@ -286,6 +286,7 @@ export type PivotTablePatch = Partial<
 		| 'repeatLabels'
 		| 'columnField'
 		| 'valueField'
+		| 'valueCaption'
 		| 'aggregate'
 		| 'valuesAxis'
 		| 'valuesPosition'

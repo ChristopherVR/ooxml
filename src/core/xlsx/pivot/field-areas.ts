@@ -165,11 +165,20 @@ export interface PivotFieldContext {
 
 const clone = (layout: PivotFieldLayout): PivotFieldLayout => structuredClone(layout);
 
-const newMeasure = (context: PivotFieldContext, field: string): PivotValueField => {
+/** A new value field; a caption already in use gets a number, as Excel's "Sum of Amount2". */
+const newMeasure = (
+	context: PivotFieldContext,
+	layout: PivotFieldLayout,
+	field: string,
+): PivotValueField => {
 	const aggregate: PivotAggregate = pivotFieldIsNumeric(context.pivot, field, context.dates)
 		? 'sum'
 		: 'count';
-	return { field, aggregate, caption: pivotCaption(aggregate, field, context.pivot) };
+	const base = pivotCaption(aggregate, field, context.pivot);
+	const used = new Set(layout.measures.map((measure) => measure.caption.toLowerCase()));
+	let caption = base;
+	for (let n = 2; used.has(caption.toLowerCase()); n++) caption = `${base}${n}`;
+	return { field, aggregate, caption };
 };
 
 function finish(layout: PivotFieldLayout): PivotFieldResult {
@@ -226,6 +235,12 @@ export function movePivotField(
 		}
 		detach(next, item as PivotAreaItem);
 	}
+	// A field dragged in from the checklist or another area leaves the axis it was on.
+	if (((item.index < 0 && item.kind === 'field') || item.kind === 'measure') && to !== 'values')
+		for (const area of ['filters', 'rows', 'columns'] as const) {
+			const at = (area === 'filters' ? [next.filter] : next[area]).indexOf(name);
+			if (at >= 0) detach(next, { area, index: at, kind: 'field', field: name, caption: name });
+		}
 	if (to === 'filters') {
 		if (next.filter && next.filter !== name) return { error: ONE_FILTER };
 		next.filter = name;
@@ -233,7 +248,7 @@ export function movePivotField(
 		next.measures.splice(
 			Math.min(Math.max(at, 0), next.measures.length),
 			0,
-			newMeasure(context, name),
+			newMeasure(context, next, name),
 		);
 	} else {
 		// Rows and Columns: the Values entry of Rows shares the positions with the fields.
@@ -270,7 +285,6 @@ export function checkPivotField(
 export function removePivotField(layout: PivotFieldLayout, name: string): PivotFieldResult {
 	const next = clone(layout);
 	const names = [name, ...derivedNames(next, name)];
-	next.dateGroups = next.dateGroups.filter((group) => group.field !== name);
 	next.rows = next.rows.filter((n) => !names.includes(n));
 	next.columns = next.columns.filter((n) => !names.includes(n));
 	if (next.filter && names.includes(next.filter)) delete next.filter;
@@ -311,6 +325,7 @@ export function pivotLayoutPatch(
 		moreColumnFields: moreColumns,
 		pageFilter: filter,
 		valueField: first?.field ?? pivot.valueField,
+		...(first ? { valueCaption: first.caption } : {}),
 		aggregate: first?.aggregate ?? pivot.aggregate,
 		valueNumberFormat: first?.numberFormat ?? null,
 		additionalValues: rest,

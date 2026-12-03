@@ -2,27 +2,20 @@
 // Rows and Values areas. Every change is a pure move on a layout (`ooxml-core/xlsx` field areas)
 // that becomes one `updatePivotTable` call, so it is one undo step and the model validates it.
 import {
-	PIVOT_AREAS,
-	checkPivotField,
-	movePivotField,
-	pivotAreaItems,
-	pivotChecklistFields,
-	pivotFieldChecked,
 	pivotFieldLayout,
 	pivotGroupableDateFields,
 	pivotLayoutPatch,
 	pivotLayoutsEqual,
-	removePivotField,
-	removePivotItem,
 	type PivotArea,
-	type PivotAreaItem,
 	type PivotFieldLayout,
 	type PivotFieldResult,
 } from 'ooxml-core/xlsx';
 import { unavailableReason, type EditorContext } from 'ooxml-core/xlsx/ui';
-import { openContextMenu } from './context-menu/menu';
-import { pivotItemMenu } from './pivot-fields-menu';
 import { selectedPivot } from './commands/pivot-availability';
+import { pivotEdit } from './commands/pivot-context';
+import { areaActions, focusArea, renderAreas } from './pivot-fields-areas';
+import { renderChecklist } from './pivot-fields-checklist';
+import type { Dragged, PaneHost, PaneState } from './pivot-fields-host';
 
 const AREA_LABEL: Record<PivotArea, string> = {
 	filters: 'Filters',
@@ -30,13 +23,13 @@ const AREA_LABEL: Record<PivotArea, string> = {
 	rows: 'Rows',
 	values: 'Values',
 };
-const DRAG = 'application/x-xve-pivot-field';
 
-type Dragged = Pick<PivotAreaItem, 'area' | 'index' | 'kind' | 'field'>;
+/** Whether the report under the cell can be edited: the predicate the PivotTable commands use. */
+const gate = pivotEdit({ id: 'pivot.fields-pane', label: 'PivotTable Fields', run: () => {} });
 
 export function createPivotFieldsPane(ctx: EditorContext, element: HTMLElement) {
 	const doc = element.ownerDocument;
-	const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string) => {
+	const make: PaneHost['make'] = (tag, className) => {
 		const node = doc.createElement(tag);
 		if (className) node.className = className;
 		return node;
@@ -51,7 +44,11 @@ export function createPivotFieldsPane(ctx: EditorContext, element: HTMLElement) 
 	note.hidden = true;
 	const search = make('input');
 	search.type = 'search';
+	// The group names the checklist; the list inside keeps its own list semantics.
+	const group = make('div', 'xve-pivot-pane-group');
+	group.setAttribute('role', 'group');
 	const list = make('ul', 'xve-pivot-pane-fields');
+	group.append(list);
 	const areas = make('div', 'xve-pivot-pane-areas');
 	const defer = make('input');
 	defer.type = 'checkbox';
@@ -65,64 +62,76 @@ export function createPivotFieldsPane(ctx: EditorContext, element: HTMLElement) 
 	const live = make('div', 'xve-pivot-pane-live');
 	live.setAttribute('role', 'status');
 	live.setAttribute('aria-live', 'polite');
-	element.append(header, note, search, list, areas, footer, live);
+	element.append(header, note, search, group, areas, footer, live);
 
-	let pending: PivotFieldLayout | undefined;
-	let dragged: Dragged | undefined;
+	/** A deferred layout is held per report with the layout it was made from. */
+	const held = new Map<string, { base: PivotFieldLayout; layout: PivotFieldLayout }>();
+	const deferred = new Set<string>();
 	let focusAt: { area: PivotArea; index: number } | undefined;
-	let signature = '';
 	let focusCheck: string | undefined;
+	let signature = '';
+	let lastSaid = '';
 	let opener: Element | null = null;
 	let onDismiss: () => void = () => {};
 
 	const say = (message: string) => {
+		// The same text again must be announced again: a trailing no-break space changes it.
+		const text = message === lastSaid ? `${message} ` : message;
+		lastSaid = text;
 		live.textContent = '';
-		live.textContent = message;
+		live.textContent = text;
 	};
-	const areaName = (area: PivotArea) => ctx.t(AREA_LABEL[area]);
 	const disabledReason = (): string | undefined => {
-		const command = ctx.commands.get('pivot.show-headers');
-		if (command && ctx.commands.isEnabled('pivot.show-headers')) return undefined;
+		if (!ctx.readOnly() && (gate.enabled?.(ctx) ?? true)) return undefined;
 		return ctx.readOnly()
 			? ctx.t('Read-only')
-			: (command && unavailableReason(ctx, command)) || ctx.t('Select an editable PivotTable.');
+			: (unavailableReason(ctx, gate) ?? ctx.t('Select an editable PivotTable.'));
 	};
 
-	const state = () => {
+	const state = (): PaneState | undefined => {
 		const selected = selectedPivot(ctx);
 		if (!selected) return undefined;
-		const layout = pending ?? pivotFieldLayout(selected.pivot);
+		const key = `${selected.t.sheet}:${selected.pivot.name}`;
+		const base = pivotFieldLayout(selected.pivot);
+		let layout = base;
+		const pending = held.get(key);
+		if (pending) {
+			// Another edit (a dialog, a collaborator) changed the report under the deferred layout.
+			if (pivotLayoutsEqual(pending.base, base)) layout = pending.layout;
+			else {
+				held.delete(key);
+				say(ctx.t('The report changed, so the deferred layout was discarded.'));
+			}
+		}
 		// Date detection reads the source cells, so only a check or move that needs it asks.
 		let dates: Set<string> | undefined;
 		const context = {
 			pivot: selected.pivot,
 			get dates() {
-				dates ??= new Set(
-					pivotGroupableDateFields(selected.t.workbook, selected.t.sheet, selected.pivot),
-				);
+				dates ??= new Set([
+					...(selected.pivot.dateFields ?? []),
+					...pivotGroupableDateFields(selected.t.workbook, selected.t.sheet, selected.pivot),
+				]);
 				return dates;
 			},
 		};
-		return { ...selected, layout, context };
+		return { ...selected, key, layout, context };
 	};
 
-	const commit = (result: PivotFieldResult, message: string, then?: Dragged) => {
-		const current = state();
-		if (!current || disabledReason()) return;
-		if ('error' in result) return say(ctx.t(result.error));
-		if (then) focusAt = { area: then.area, index: then.index };
-		if (defer.checked) {
-			pending = pivotLayoutsEqual(result.layout, pivotFieldLayout(current.pivot))
-				? undefined
-				: result.layout;
-			say(message);
-			return render(true);
-		}
+	/** The report may shrink or move; the active cell stays inside it so the pane stays open. */
+	const keepActiveCell = (name: string, sheet: number) => {
+		const pivot = ctx.workbook()?.sheets[sheet]?.pivotTables?.find((entry) => entry.name === name);
+		if (!pivot || selectedPivot(ctx)?.pivot.name === name) return;
+		const at = pivot.location.start;
+		ctx.selection.set({ active: at, anchor: at, ranges: [{ start: at, end: at }] });
+	};
+
+	const write = (current: PaneState, layout: PivotFieldLayout, message: string) => {
 		try {
 			current.t.session.updatePivotTable(
 				current.t.sheet,
 				current.pivot.name,
-				pivotLayoutPatch(current.pivot, result.layout),
+				pivotLayoutPatch(current.pivot, layout),
 			);
 		} catch (error) {
 			focusAt = undefined;
@@ -134,200 +143,47 @@ export function createPivotFieldsPane(ctx: EditorContext, element: HTMLElement) 
 		render(true);
 	};
 
-	/** The report may shrink or move; the active cell stays inside it so the pane stays open. */
-	const keepActiveCell = (name: string, sheet: number) => {
-		const pivot = ctx.workbook()?.sheets[sheet]?.pivotTables?.find((entry) => entry.name === name);
-		if (!pivot || selectedPivot(ctx)?.pivot.name === name) return;
-		const at = pivot.location.start;
-		ctx.selection.set({ active: at, anchor: at, ranges: [{ start: at, end: at }] });
-	};
-
-	const moveTo = (item: Dragged, to: PivotArea, at?: number) => {
+	const commit: PaneHost['commit'] = (result: PivotFieldResult, message, focus) => {
 		const current = state();
-		if (!current) return;
-		const name = item.kind === 'axis-values' ? ctx.t('Values') : item.field;
-		const result = movePivotField(current.context, current.layout, item, to, at);
-		const after =
-			'layout' in result
-				? pivotAreaItems(result.layout, current.pivot.calculatedField)[to].findIndex((entry) =>
-						item.kind === 'axis-values' ? entry.kind === 'axis-values' : entry.field === item.field,
-					)
-				: -1;
-		const position = after < 0 ? 0 : after;
-		const total = 'layout' in result ? pivotAreaItems(result.layout)[to].length : 0;
-		commit(
-			result,
-			ctx.t('{field} is in {area}, position {position} of {count}.', {
-				field: name,
-				area: areaName(to),
-				position: position + 1,
-				count: total,
-			}),
-			{ ...item, area: to, index: position },
-		);
-	};
-	const removeItem = (item: PivotAreaItem) => {
-		const current = state();
-		if (current)
-			commit(
-				removePivotItem(current.layout, item),
-				ctx.t('{field} removed.', { field: item.field || ctx.t('Values') }),
-			);
-	};
-	const settings = (item: PivotAreaItem) => {
-		const current = state();
-		if (!current) return;
-		if (item.kind === 'measure')
-			void import('./dialogs/pivots').then(({ openPivotTable }) =>
-				openPivotTable(ctx, {
-					kind: 'settings',
-					binding: { sheet: current.t.sheet, pivot: current.pivot, role: 'value' },
-				}),
-			);
-		else void ctx.dialogs.open('pivot-field-settings', { field: item.field });
-	};
-
-	const menuAt = (item: PivotAreaItem, x: number, y: number, restore: HTMLElement | null) => {
-		const current = state();
-		if (!current) return;
-		const items = pivotAreaItems(current.layout, current.pivot.calculatedField);
-		openContextMenu(
-			ctx,
-			pivotItemMenu(
-				current.pivot,
-				item,
-				{
-					move: (entry, to, at) => moveTo(entry, to, at),
-					remove: removeItem,
-					settings,
-					count: (area) => items[area].length,
-				},
-				!!disabledReason(),
-			),
-			x,
-			y,
-			{ restoreFocus: () => restore?.focus() },
-		);
-	};
-
-	const areaFocus = (area: PivotArea, index: number) => {
-		const options = [
-			...areas.querySelectorAll<HTMLElement>(`[data-area="${area}"] [role="option"]`),
-		];
-		const target = options[Math.min(index, options.length - 1)];
-		if (target) target.focus();
-		else areas.querySelector<HTMLElement>(`[data-area="${area}"]`)?.focus();
-	};
-
-	const optionKeydown = (event: KeyboardEvent, item: PivotAreaItem, node: HTMLElement) => {
-		const options = [
-			...(node.parentElement?.querySelectorAll<HTMLElement>('[role="option"]') ?? []),
-		];
-		const at = options.indexOf(node);
-		const key = event.key;
-		const handled = () => {
-			event.preventDefault();
-			event.stopPropagation();
-		};
-		const step =
-			key === 'ArrowUp' || key === 'ArrowLeft'
-				? -1
-				: key === 'ArrowDown' || key === 'ArrowRight'
-					? 1
-					: 0;
-		if (event.altKey && (key === 'ArrowUp' || key === 'ArrowDown')) {
-			handled();
-			if (!disabledReason()) moveTo(item, item.area, item.index + step);
-		} else if (event.altKey && (key === 'Home' || key === 'End')) {
-			handled();
-			if (!disabledReason()) moveTo(item, item.area, key === 'Home' ? 0 : options.length);
-		} else if (step) {
-			handled();
-			options[Math.min(Math.max(at + step, 0), options.length - 1)]?.focus();
-		} else if (key === 'Home' || key === 'End') {
-			handled();
-			options[key === 'Home' ? 0 : options.length - 1]?.focus();
-		} else if (key === 'Delete' && !disabledReason()) {
-			handled();
-			removeItem(item);
-		} else if (key === 'Enter' || key === 'ContextMenu' || (key === 'F10' && event.shiftKey)) {
-			handled();
-			const box = node.getBoundingClientRect();
-			menuAt(item, box.left + 8, box.bottom, node);
+		if (!current || disabledReason()) return;
+		if ('error' in result) return say(ctx.t(result.error));
+		// A move that changes nothing is no edit: no undo step, no rewritten report.
+		if (pivotLayoutsEqual(result.layout, current.layout)) return;
+		if (focus) focusAt = focus;
+		if (deferred.has(current.key)) {
+			const base = pivotFieldLayout(current.pivot);
+			if (pivotLayoutsEqual(result.layout, base)) held.delete(current.key);
+			else held.set(current.key, { base, layout: result.layout });
+			say(message);
+			return render(true);
 		}
+		write(current, result.layout, message);
 	};
 
-	const dropIndex = (listbox: HTMLElement, y: number): number => {
-		const options = [...listbox.querySelectorAll<HTMLElement>('[role="option"]')];
-		const before = options.findIndex((node) => {
-			const box = node.getBoundingClientRect();
-			return y < box.top + box.height / 2;
-		});
-		return before < 0 ? options.length : before;
+	const host: PaneHost = {
+		ctx,
+		make,
+		state,
+		reason: disabledReason,
+		areaName: (area) => ctx.t(AREA_LABEL[area]),
+		commit,
+		say,
+		dragged: undefined as Dragged | undefined,
 	};
-
-	const optionNode = (item: PivotAreaItem, total: number, locked: boolean) => {
-		const node = make('li', 'xve-pivot-pane-item');
-		node.setAttribute('role', 'option');
-		node.setAttribute('aria-selected', 'false');
-		node.tabIndex = item.index === 0 ? 0 : -1;
-		const name = item.kind === 'axis-values' ? ctx.t('Values') : item.caption;
-		node.dataset.index = String(item.index);
-		node.dataset.field = item.field;
-		node.setAttribute(
-			'aria-label',
-			ctx.t('{field}, position {position} of {count}', {
-				field: name,
-				position: item.index + 1,
-				count: total,
-			}),
-		);
-		const label = make('span', 'xve-pivot-pane-item-name');
-		label.textContent = (item.kind === 'axis-values' ? 'Σ ' : '') + name;
-		const arrow = make('span', 'xve-pivot-pane-item-menu');
-		arrow.setAttribute('aria-hidden', 'true');
-		arrow.textContent = '▾';
-		arrow.addEventListener('click', (event) => {
-			event.stopPropagation();
-			menuAt(item, event.clientX, event.clientY, node);
-		});
-		node.append(label, arrow);
-		node.title = locked ? (disabledReason() ?? '') : '';
-		node.draggable = !locked && item.kind !== 'calculated';
-		node.addEventListener('dragstart', (event) => {
-			dragged = item;
-			event.dataTransfer?.setData(DRAG, item.field);
-			if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-		});
-		node.addEventListener('dragend', () => (dragged = undefined));
-		node.addEventListener('keydown', (event) => optionKeydown(event, item, node));
-		node.addEventListener('contextmenu', (event) => {
-			event.preventDefault();
-			menuAt(item, event.clientX, event.clientY, node);
-		});
-		return node;
-	};
-
-	const drop = (area: PivotArea, listbox: HTMLElement, event: DragEvent) => {
-		event.preventDefault();
-		listbox.classList.remove('xve-pivot-pane-over');
-		const item = dragged;
-		dragged = undefined;
-		if (item && !disabledReason()) moveTo(item, area, dropIndex(listbox, event.clientY));
-	};
+	const actions = areaActions(host);
 
 	const render = (force = false) => {
 		const current = state();
 		const reason = disabledReason();
-		const labelKey = ctx.locale();
 		const next = JSON.stringify([
 			current?.layout,
 			current?.pivot.calculatedField,
 			current?.pivot.fields,
 			search.value,
 			reason,
-			labelKey,
-			!!pending,
+			ctx.locale(),
+			current && held.has(current.key),
+			current && deferred.has(current.key),
 		]);
 		if (!force && next === signature) return;
 		signature = next;
@@ -337,84 +193,19 @@ export function createPivotFieldsPane(ctx: EditorContext, element: HTMLElement) 
 		close.title = ctx.t('Close');
 		search.setAttribute('aria-label', ctx.t('Search fields'));
 		search.placeholder = ctx.t('Search');
+		group.setAttribute('aria-label', ctx.t('Choose fields to add to report'));
 		deferText.textContent = ctx.t('Defer Layout Update');
 		update.textContent = ctx.t('Update');
 		note.hidden = !reason;
 		note.textContent = reason ?? '';
 		defer.disabled = !!reason;
-		update.disabled = !!reason || !pending;
+		defer.checked = !!current && deferred.has(current.key);
+		update.disabled = !!reason || !current || !held.has(current.key);
 		list.replaceChildren();
 		areas.replaceChildren();
 		if (!current) return;
-		const { layout, pivot } = current;
-		list.setAttribute('role', 'group');
-		list.setAttribute('aria-label', ctx.t('Choose fields to add to report'));
-		const needle = search.value.trim().toLowerCase();
-		const names = pivotChecklistFields(pivot).filter((name) => name.toLowerCase().includes(needle));
-		for (const name of names) {
-			const row = make('li', 'xve-pivot-pane-field');
-			row.dataset.field = name;
-			const box = make('input');
-			box.type = 'checkbox';
-			box.checked = pivotFieldChecked(layout, name);
-			box.disabled = !!reason;
-			const text = make('span');
-			text.textContent = name;
-			const wrap = make('label');
-			wrap.append(box, text);
-			row.append(wrap);
-			row.draggable = !reason;
-			row.addEventListener('dragstart', (event) => {
-				dragged = { area: 'rows', index: -1, kind: 'field', field: name };
-				event.dataTransfer?.setData(DRAG, name);
-				if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-			});
-			row.addEventListener('dragend', () => (dragged = undefined));
-			box.addEventListener('change', () => {
-				focusCheck = name;
-				const result = box.checked
-					? checkPivotField(current.context, layout, name)
-					: removePivotField(layout, name);
-				const target = box.checked
-					? pivotAreaItems('layout' in result ? result.layout : layout, pivot.calculatedField)
-					: undefined;
-				const area = target && PIVOT_AREAS.find((a) => target[a].some((i) => i.field === name));
-				commit(
-					result,
-					box.checked
-						? ctx.t('{field} added to {area}.', { field: name, area: areaName(area ?? 'rows') })
-						: ctx.t('{field} removed.', { field: name }),
-				);
-				if (!('layout' in result)) box.checked = !box.checked;
-			});
-			list.append(row);
-		}
-		if (!names.length) {
-			const empty = make('li', 'xve-pivot-pane-empty');
-			empty.textContent = ctx.t('No fields match.');
-			list.append(empty);
-		}
-		const items = pivotAreaItems(layout, pivot.calculatedField);
-		for (const area of PIVOT_AREAS) {
-			const section = make('section', 'xve-pivot-pane-area');
-			const title = make('h3');
-			title.textContent = areaName(area);
-			const listbox = make('ul');
-			listbox.setAttribute('role', 'listbox');
-			listbox.setAttribute('aria-label', areaName(area));
-			listbox.dataset.area = area;
-			listbox.tabIndex = items[area].length ? -1 : 0;
-			listbox.append(...items[area].map((item) => optionNode(item, items[area].length, !!reason)));
-			listbox.addEventListener('dragover', (event) => {
-				if (!dragged || reason) return;
-				event.preventDefault();
-				listbox.classList.add('xve-pivot-pane-over');
-			});
-			listbox.addEventListener('dragleave', () => listbox.classList.remove('xve-pivot-pane-over'));
-			listbox.addEventListener('drop', (event) => drop(area, listbox, event));
-			section.append(title, listbox);
-			areas.append(section);
-		}
+		renderChecklist(host, list, current, search.value, reason, (name) => (focusCheck = name));
+		renderAreas(host, actions, areas, current, reason);
 		if (focusCheck) {
 			const row = [...list.children].find(
 				(node) => (node as HTMLElement).dataset.field === focusCheck,
@@ -423,28 +214,31 @@ export function createPivotFieldsPane(ctx: EditorContext, element: HTMLElement) 
 			focusCheck = undefined;
 		}
 		if (focusAt) {
-			areaFocus(focusAt.area, focusAt.index);
+			focusArea(areas, focusAt.area, focusAt.index);
 			focusAt = undefined;
 		}
 	};
 
-	search.addEventListener('input', () => render());
-	defer.addEventListener('change', () => {
-		if (!defer.checked && pending) applyPending();
-		else render(true);
-	});
 	const applyPending = () => {
 		const current = state();
-		const layout = pending;
-		if (!current || !layout) return;
-		pending = undefined;
-		commit({ layout }, ctx.t('Layout updated.'));
+		const pending = current && held.get(current.key);
+		if (!current || !pending || disabledReason()) return;
+		held.delete(current.key);
+		write(current, pending.layout, ctx.t('Layout updated.'));
 	};
+	search.addEventListener('input', () => render());
+	defer.addEventListener('change', () => {
+		const key = state()?.key;
+		if (!key) return;
+		if (defer.checked) deferred.add(key);
+		else {
+			deferred.delete(key);
+			applyPending();
+		}
+		render(true);
+	});
 	update.addEventListener('click', () => {
-		const wasDeferred = defer.checked;
-		defer.checked = false;
 		applyPending();
-		defer.checked = wasDeferred;
 		render(true);
 	});
 	close.addEventListener('click', () => onDismiss());
@@ -456,12 +250,6 @@ export function createPivotFieldsPane(ctx: EditorContext, element: HTMLElement) 
 	});
 	return {
 		refresh: () => render(),
-		/** Drops the deferred layout (the report was left or changed under it). */
-		reset() {
-			pending = undefined;
-			defer.checked = false;
-			render(true);
-		},
 		onDismiss(handler: () => void) {
 			onDismiss = handler;
 		},

@@ -47,7 +47,6 @@ export type PivotDialogMode =
 	| { kind: 'table' }
 	| {
 			kind: 'settings';
-			fieldList?: boolean;
 			binding?: { sheet: number; pivot: PivotTable; role: PivotChartButton };
 	  }
 	| { kind: 'chart'; source: string; create(at: CellAddress, options: PivotTableOptions): void };
@@ -275,13 +274,7 @@ export function openPivotTable(
 	updateRows();
 	return showDialog(ctx, {
 		name: settings ? 'pivot-settings' : chart ? 'create-pivot-chart' : 'create-pivot-table',
-		heading: settings
-			? mode.fieldList
-				? 'Field List'
-				: 'PivotTable Settings'
-			: chart
-				? 'PivotChart'
-				: 'Create PivotTable',
+		heading: settings ? 'PivotTable Settings' : chart ? 'PivotChart' : 'Create PivotTable',
 		body: [
 			field(ctx, 'Source Range:', source),
 			field(ctx, 'Destination Cell:', destination),
