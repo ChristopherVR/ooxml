@@ -13,6 +13,13 @@ import {
 } from './cell-formula';
 import { isClassifiedVisioFunction } from './formula-analyze';
 import { isNativeGlueCell } from './edit-connector-glue';
+import {
+	DOCUMENT_PAGE,
+	UnresolvedReference,
+	referenceKey,
+	visioRecalculationContext,
+	type VisioRecalculationContext,
+} from './edit-recalculate-context';
 
 const DEFAULT_SHAPE_CELLS = (
 	[
@@ -43,6 +50,8 @@ export interface VisioCellKey {
 	cell: string;
 }
 export interface VisioRecalculationOptions {
+	/** Page names and the page and document sheets that cross-page references resolve against. */
+	context?: VisioRecalculationContext;
 	pageContext?: ReadonlyMap<string, { pageNumber: number; pageCount: number }>;
 	maxCells?: number;
 	maxAffectedCells?: number;
@@ -96,10 +105,15 @@ export interface IndexedCell extends VisioCellKey {
 	opaque?: boolean;
 	/** `follow` only: the formula cannot be run here; its cached result stands in. */
 	keepCache?: boolean;
+	/** The formula reads a page or the document that cannot be resolved: every edit reports it. */
+	crossUnresolved?: boolean;
 	/** `follow` only: the cell sits on an unsafe shape but is a plain input when no edit reaches it. */
 	fixedInput?: boolean;
 	unit: VisioFormulaValue['unit'];
 }
+const cellContexts = new WeakMap<object, VisioRecalculationContext>();
+/** The context a cell index was built with. */
+export const indexContext = (cells: object) => cellContexts.get(cells);
 export const key = (cell: VisioCellKey) =>
 	`${cell.pageId}\0${cell.shapeId}\0${cell.cell.toLowerCase()}`;
 export function parseKey(id: string): [string, string, string] {
@@ -136,6 +150,8 @@ export function indexCells(
 	},
 ) {
 	const cells = new Map<string, IndexedCell>();
+	const context = options.context ?? visioRecalculationContext(roots);
+	if (context) cellContexts.set(cells, context);
 	const maxCells = bound(options.maxCells, EDIT_MAX_CELLS);
 	const add = (item: IndexedCell) => {
 		const id = key(item);
@@ -163,7 +179,7 @@ export function indexCells(
 				const from = attribute(connection, 'FromSheet');
 				if (from) connectors.add(from);
 			}
-		const sheets: { node: Element; shapeId: string; unsafe: boolean }[] = [];
+		const sheets: { node: Element; shapeId: string; unsafe: boolean; inputOnly?: boolean }[] = [];
 		const ids = new Set<string>();
 		const visit = (parent: Element, inherited: boolean, nested: boolean) => {
 			for (const container of children(parent, 'Shapes'))
@@ -205,6 +221,12 @@ export function indexCells(
 		visit(root, false, false);
 		for (const node of children(root, 'PageSheet'))
 			sheets.push({ node, shapeId: '', unsafe: false });
+		// The page sheet of a drawing sits in the pages part: its cells are inputs, never rewritten.
+		const storedSheet = context?.pageSheets.get(pageId);
+		if (storedSheet && !children(root, 'PageSheet').length)
+			sheets.push({ node: storedSheet, shapeId: '', unsafe: false, inputOnly: true });
+		if (pageId === DOCUMENT_PAGE)
+			sheets.push({ node: root, shapeId: '', unsafe: false, inputOnly: true });
 		for (const sheet of sheets) {
 			const addNode = (
 				node: Element,
@@ -227,6 +249,7 @@ export function indexCells(
 				// Native dynamic glue is re-evaluated by Visio; the editor reads and writes its caches.
 				if (
 					inspectFormulas &&
+					!sheet.inputOnly &&
 					executableCellFormula(source) &&
 					!independentTextFieldFormula(node, source!) &&
 					!inertDoubleClickFormula(cell, source!) &&
@@ -243,7 +266,7 @@ export function indexCells(
 						if (opaque) item.opaque = true;
 					};
 					try {
-						item.formula = parseVisioFormula(source!);
+						item.formula = parseVisioFormula(source!, { qualified: true });
 						// A size measured from the shape's own text reads only the cells it names; the
 						// text itself is followed after text edits (edit-text-size.ts).
 						const plain = analyzeVisioFormula(item.formula, {
@@ -285,12 +308,18 @@ export function indexCells(
 						}
 						item.dependencies = analysis.references
 							.filter((ref) => !isBooleanLiteral(ref))
-							.map((ref) => key({ pageId, shapeId: ref.shapeId ?? sheet.shapeId, cell: ref.cell }));
+							.map((ref) => referenceKey(ref, { pageId, shapeId: sheet.shapeId }, context));
 					} catch (error) {
-						unprovable(
-							`Cannot prove ShapeSheet dependency closure: ${error instanceof Error ? error.message : 'invalid formula'}`,
-							true,
-						);
+						if (error instanceof UnresolvedReference && options.follow === true && lenient) {
+							// Another page or the document that cannot be followed: the cache stands in, reported.
+							item.keepCache = true;
+							item.crossUnresolved = true;
+							item.dependencies = [];
+						} else
+							unprovable(
+								`Cannot prove ShapeSheet dependency closure: ${error instanceof Error ? error.message : 'invalid formula'}`,
+								true,
+							);
 					}
 				}
 				if (source === 'Inh') item.unsafe = true;
@@ -370,6 +399,7 @@ export function indexCells(
 				'EDIT_UNKNOWN_DEPENDENCY',
 				'Formula outside admitted ShapeSheet cells has unknown dependencies.',
 			);
+		if (pageId === DOCUMENT_PAGE) continue;
 		if (root.hasAttribute('F') && !indexedNodes.has(root)) unknownFormula();
 		forEachDescendantNS(
 			root,

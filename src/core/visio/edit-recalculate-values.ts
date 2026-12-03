@@ -8,8 +8,9 @@ import {
 	type VisioFormulaValue,
 } from './formula';
 import { VisioFormulaError } from './formula';
+import { referenceKey } from './edit-recalculate-context';
 import {
-	key,
+	indexContext,
 	bound,
 	isBooleanLiteral,
 	type IndexedCell,
@@ -27,6 +28,7 @@ export function createVisioCellEvaluator(
 ): (id: string) => VisioFormulaValue {
 	const active = new Set<string>(),
 		values = new Map<string, VisioFormulaValue>();
+	const context = options.context ?? indexContext(cells);
 	let steps = bound(options.maxSteps, 100_000);
 	const maxDepth = bound(options.maxDepth, 64);
 	const evaluate = (id: string): VisioFormulaValue => {
@@ -117,13 +119,7 @@ export function createVisioCellEvaluator(
 					(ref) =>
 						isBooleanLiteral(ref)
 							? { value: /^true$/i.test(ref.cell) ? 1 : 0, unit: 'scalar' }
-							: evaluate(
-									key({
-										pageId: item.pageId,
-										shapeId: ref.shapeId ?? item.shapeId,
-										cell: ref.cell,
-									}),
-								),
+							: evaluate(referenceKey(ref, item, context)),
 					{
 						...options.pageContext?.get(item.pageId),
 						...(options.textOf

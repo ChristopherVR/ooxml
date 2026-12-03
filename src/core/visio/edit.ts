@@ -2,6 +2,7 @@ import type { ReproducibleSaveOptions } from '../opc/reproducible';
 import { DEFAULTS, fail, VisioPackageError, type VisioPackageLimits } from './package-common';
 import { operationStep, withOperationMemory } from './memory-budget';
 import { visioXml, related } from './parts';
+import { registerVisioRecalculationContext } from './edit-recalculate-context';
 import { openEditablePackage, verifyPageRewrite, writeEditedPackage } from './edit-package';
 import { DEFAULT_XML_LIMITS } from '../xml/index';
 import { prepareVisioPackageForEditWithPackage } from './package-kind';
@@ -702,6 +703,7 @@ async function runTransaction(
 			if (hasAuthoredCff) unstampCffMasters(root, cffMasters);
 			roots.set(pageId, root);
 		}
+		await registerVisioRecalculationContext(pkg, roots);
 		for (const [pageId, root] of roots) {
 			const ids = new Set(
 				geometryCommands

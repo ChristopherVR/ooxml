@@ -7,6 +7,10 @@ export interface VisioFormulaValue {
 export interface VisioFormulaReference {
 	shapeId?: string;
 	cell: string;
+	/** `Pages[name]!`: the name (Name or NameU) of the page read. Only with `qualified`. */
+	page?: string;
+	/** `ThePage!` (or a bare `Pages[name]!cell`) reads a page sheet, `TheDoc!` the document sheet. */
+	sheet?: 'page' | 'doc';
 }
 export interface VisioFormulaLimits {
 	/** Explicit document context, required for numeric page functions. */
@@ -16,6 +20,12 @@ export interface VisioFormulaLimits {
 	maxNodes?: number;
 	maxDepth?: number;
 	maxSteps?: number;
+	/**
+	 * Accept page and document qualifiers (`Pages[name]!`, `ThePage!`, `TheDoc!`) on a reference and
+	 * report them in `page` and `sheet`. Off by default: callers that read `shapeId` as a shape of
+	 * their own page keep refusing such formulas at parse time.
+	 */
+	qualified?: boolean;
 	/**
 	 * Analysis only: treat `INDIRECT("literal address")` as a static reference to that cell instead
 	 * of a dynamic dependency. Off by default, so every edit guard keeps refusing INDIRECT.
@@ -111,6 +121,8 @@ const MEMBER_RE = /!([A-Za-z_][A-Za-z_0-9.]*)/y;
 const QUALIFIED_FN_RE = /^Sheet\.(\d+)!([A-Za-z_][A-Za-z_0-9]*)$/i;
 const SIMPLE_FN_RE = /^[A-Za-z_][A-Za-z_0-9]*$/;
 const SHEET_REF_RE = /^Sheet\.(\d+)!(.+)$/i;
+const PAGE_QUALIFIER_RE = /Pages\s*\[([^\]]*)\]\s*!\s*/iy;
+const SHEET_QUALIFIER_RE = /(ThePage|TheDoc)\s*!\s*/iy;
 
 export function parseVisioFormula(
 	source: string,
@@ -119,8 +131,9 @@ export function parseVisioFormula(
 	if (source.length > formulaLimit(limits.maxLength, 8192))
 		return formulaFailure('limit', 'Formula length limit');
 	const canCache = limits.maxNodes === undefined && limits.maxDepth === undefined;
+	const cacheKey = limits.qualified ? `\0${source}` : source;
 	if (canCache) {
-		const cached = parseCache.get(source);
+		const cached = parseCache.get(cacheKey);
 		if (cached) return cached;
 	}
 	const maxNodes = formulaLimit(limits.maxNodes, 1024),
@@ -223,6 +236,21 @@ export function parseVisioFormula(
 				if (!Number.isFinite(value)) return formulaFailure('value', 'Non-finite literal');
 				left = node({ kind: 'number', value, unit });
 			} else {
+				let page: string | undefined, sheet: 'page' | 'doc' | undefined;
+				if (limits.qualified) {
+					PAGE_QUALIFIER_RE.lastIndex = offset;
+					const pageQualifier = PAGE_QUALIFIER_RE.exec(source);
+					if (pageQualifier) {
+						page = pageQualifier[1]!.trim();
+						offset = PAGE_QUALIFIER_RE.lastIndex;
+					}
+					SHEET_QUALIFIER_RE.lastIndex = offset;
+					const sheetQualifier = SHEET_QUALIFIER_RE.exec(source);
+					if (sheetQualifier && !(page !== undefined && /^thedoc$/i.test(sheetQualifier[1]!))) {
+						sheet = /^thedoc$/i.test(sheetQualifier[1]!) ? 'doc' : 'page';
+						offset = SHEET_QUALIFIER_RE.lastIndex;
+					}
+				}
 				IDENT_RE.lastIndex = offset;
 				const identifier = IDENT_RE.exec(source);
 				if (!identifier) return formulaFailure('syntax', `Unsupported formula token at ${offset}`);
@@ -231,6 +259,8 @@ export function parseVisioFormula(
 				if (source.charCodeAt(offset) === 40) {
 					// '('
 					const ident = identifier[0];
+					if (page !== undefined || sheet)
+						return formulaFailure('syntax', 'Qualified function calls are unsupported');
 					const qualified = ident.includes('!') ? QUALIFIED_FN_RE.exec(ident) : null;
 					if (!qualified && !SIMPLE_FN_RE.test(ident))
 						return formulaFailure('syntax', 'Qualified function names are unsupported');
@@ -283,10 +313,13 @@ export function parseVisioFormula(
 				} else {
 					const ident = identifier[0];
 					const ref = ident.includes('!') ? SHEET_REF_RE.exec(ident) : null;
-					left = node({
-						kind: 'reference',
-						reference: ref ? { shapeId: ref[1]!, cell: ref[2]! } : { cell: ident },
-					});
+					const reference: VisioFormulaReference = ref
+						? { shapeId: ref[1]!, cell: ref[2]! }
+						: { cell: ident };
+					if (page !== undefined) reference.page = page;
+					if (sheet) reference.sheet = sheet;
+					else if (page !== undefined && !ref) reference.sheet = 'page';
+					left = node({ kind: 'reference', reference });
 				}
 			}
 		}
@@ -359,7 +392,7 @@ export function parseVisioFormula(
 	if (offset !== len) return formulaFailure('syntax', `Trailing formula content at ${offset}`);
 	if (canCache) {
 		if (parseCache.size >= MAX_PARSE_CACHE) parseCache.clear();
-		parseCache.set(source, ast);
+		parseCache.set(cacheKey, ast);
 	}
 	return ast;
 }

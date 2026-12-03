@@ -5,6 +5,12 @@ import { analyzeVisioFormula, visioFormulaCachedValue, type VisioFormulaValue } 
 import { plainShapeText } from './edit-recalculate-text';
 import { VisioPackageError } from './package-common';
 import {
+	DOCUMENT_PAGE,
+	crossPageReads,
+	visioRecalculationContext,
+	type VisioRecalculationContext,
+} from './edit-recalculate-context';
+import {
 	indexCells,
 	key,
 	parseKey,
@@ -28,6 +34,45 @@ function editedRoots(
 	return scoped.size < roots.size ? scoped : roots;
 }
 
+/**
+ * The pages a recalculation must index: the edited ones in full, plus every other page with a
+ * formula that names another page or the document (found by a textual scan, without parsing, so an
+ * unrelated page costs one pass over its attributes), plus the pages those formulas read, which
+ * supply their values. A page outside this set has no formula that can reach an edited cell.
+ */
+function scopedRoots(
+	roots: ReadonlyMap<string, Element>,
+	changed: readonly VisioCellKey[],
+	context: VisioRecalculationContext | undefined,
+): ReadonlyMap<string, Element> {
+	const edited = editedRoots(roots, changed);
+	const scoped = new Map(edited);
+	const scanned = new Map<string, ReturnType<typeof crossPageReads>>();
+	const scan = (id: string) => {
+		if (!scanned.has(id)) scanned.set(id, crossPageReads(roots.get(id)!));
+		return scanned.get(id);
+	};
+	if (edited !== roots)
+		for (const [id, root] of roots) if (!scoped.has(id) && scan(id)) scoped.set(id, root);
+	let document = changed.some((cell) => cell.pageId === DOCUMENT_PAGE);
+	const queue = [...scoped.keys()];
+	for (let i = 0; i < queue.length; i++) {
+		const reads = scan(queue[i]!);
+		if (!reads) continue;
+		if (reads.document) document = true;
+		for (const name of reads.pages) {
+			const id = context?.pageNames.get(name);
+			const root = id ? roots.get(id) : undefined;
+			if (id && root && !scoped.has(id)) {
+				scoped.set(id, root);
+				queue.push(id);
+			}
+		}
+	}
+	if (document && context?.documentSheet) scoped.set(DOCUMENT_PAGE, context.documentSheet);
+	return scoped.size === roots.size && edited === roots ? roots : scoped;
+}
+
 /** Compute first, write caches only after the entire affected closure succeeds. F and U remain untouched. */
 export function recalculateVisioCells(
 	roots: ReadonlyMap<string, Element>,
@@ -36,9 +81,11 @@ export function recalculateVisioCells(
 ): readonly string[] {
 	// Cells depend only on cells of their own page (every key carries its page), so the
 	// recalculation reads just the pages the edit touches; the other pages cannot be reached.
-	const cells = indexCells(editedRoots(roots, changed), {
+	const context = options.context ?? visioRecalculationContext(roots);
+	const cells = indexCells(scopedRoots(roots, changed, context), {
 		scope: 'affected',
 		follow: true,
+		...(context ? { context } : {}),
 		...options,
 	});
 	const reverse = new Map<string, string[]>();
@@ -51,7 +98,8 @@ export function recalculateVisioCells(
 	const affected = new Set(changed.map(key));
 	// A formula that may read cells it does not name is reached by every edit on its page.
 	const editedPages = new Set(changed.map((cell) => cell.pageId));
-	for (const [id, item] of cells) if (item.opaque && editedPages.has(item.pageId)) affected.add(id);
+	for (const [id, item] of cells)
+		if ((item.opaque && editedPages.has(item.pageId)) || item.crossUnresolved) affected.add(id);
 	const pending = [...affected];
 	const maxAffected = bound(options.maxAffectedCells, 10_000);
 	for (let i = 0; i < pending.length; i++) {
