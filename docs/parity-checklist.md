@@ -694,8 +694,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `tdf119908_smart_hyphenation` have fewer differing pixels.
 - [x] **P2** Keep a table cell's whole-device-column inset relative to its containing text track.
       The second page of `tdf170477` now matches Word at 96 DPI.
-- [ ] **P2** Apply authored ligatures before assigning PDF glyph advances. The `fl` in the floating
-      table in `tdf167526` is still emitted as two separate glyphs.
+- [ ] **P2** Apply ligatures before assigning PDF glyph advances. The `fl` in the floating
+      table in `tdf167526` and the `fi` inherited from Normal in `tdf104167` still use separate glyphs.
 - [x] **P2** Preserve separate paragraph border groups across frame boundaries and size an empty
       frame to its paragraph mark. Word's solid frame borders include trailing paragraph spacing.
       All 23 native border probes match at 96 DPI.
@@ -935,6 +935,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       nested cell's text raster now matches Word.
 - [x] **P2** Round Aptos glyph advances at the printer-row threshold for the document's
       compatibility mode. `floattable-in-cell` now matches Word pixel for pixel at 96 DPI.
+- [x] **P2** Apply the same compatibility-dependent glyph rounding to Calibri, Arial and
+      Times New Roman. Native controls cover sizes from 9 to 18 pt in modes 14 and 15.
+- [x] **P2** Inherit Word's Normal defaults when a DOCX style catalog omits `w:docDefaults`.
+      In `tdf104167`, both pages now use Word's 12 pt theme font and baseline.
 - [ ] **P2** Place text beside a nested floating table when the cell is wide enough, and honor
       the table's vertical offset and alignment in the enclosing cell.
 - [x] **P2** Wrap text around an authored DrawingML contour using the polygon's extent on each

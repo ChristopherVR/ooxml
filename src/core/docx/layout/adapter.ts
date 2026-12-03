@@ -1,6 +1,7 @@
 import { withAutoTextColor } from './auto-text-color';
 import { applyDocumentGrid } from './document-grid';
 import { themeRunFont } from '../default-theme';
+import { implicitNormalParagraphStyles, implicitNormalRunStyles } from '../default-styles';
 import { scriptLayoutRuns } from './script-fonts';
 import type {
 	Block,
@@ -116,22 +117,6 @@ const TEXT_BOX_NOTE =
 const EQUATION_NOTE =
 	'Equations that cannot be drawn show a marker in Print Layout instead of the typeset equation.';
 const NEXT_COLUMN_NOTE = 'A "next column" section break is laid out as a continuous section break.';
-
-// Word 16.0.20625 opens a package without styles using its current Normal template.
-const implicitParagraphStyles = {
-	docDefaults: {
-		lineSpacingTwips: twips(278),
-		lineSpacingRule: 'auto',
-		spacingAfterTwips: twips(160),
-	},
-	styles: {},
-	warnings: [],
-} satisfies NonNullable<DocumentModel['paragraphStyles']>;
-const implicitRunStyles = {
-	docDefaults: { fontSize: 12, fontFamily: 'Aptos' },
-	styles: {},
-	warnings: [],
-} satisfies NonNullable<DocumentModel['characterStyles']>;
 
 const twipsToPx = twipsToPixels;
 /** The room a horizontal line takes above and below its rule: 2.5 pt each side (measured in Word 16). */
@@ -372,9 +357,10 @@ export function adaptDocumentModel(
 		...Object.values(model.footnoteSeparators ?? {}).map((note) => note.blocks),
 	]);
 	const catalog =
-		model.paragraphStyles ?? (model.usesImplicitNormalStyle ? implicitParagraphStyles : undefined);
+		model.paragraphStyles ??
+		(model.usesImplicitNormalStyle ? implicitNormalParagraphStyles : undefined);
 	const runCatalog =
-		model.characterStyles ?? (model.usesImplicitNormalStyle ? implicitRunStyles : undefined);
+		model.characterStyles ?? (model.usesImplicitNormalStyle ? implicitNormalRunStyles : undefined);
 	const compatibility = compatibilityProfile(model);
 	const addParagraphSpacing = addsParagraphSpacing(compatibility);
 	const squeeze = squeezesJustifiedSpaces(compatibility);

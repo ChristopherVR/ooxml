@@ -17,6 +17,7 @@ import { buildXml, children, first, getW, parseXml, type XmlDocument } from './x
 import { remember, saveDocx } from './save';
 import { sourceBookmarkEnds } from './bookmarks';
 import { parseParagraphStyleCatalog } from './paragraph-styles';
+import { implicitNormalParagraphStyles, implicitNormalRunStyles } from './default-styles';
 import { parseBlocksFromContainer } from './block-parser';
 import { parseDocumentParts } from './document-parts';
 import { parseSectionPaper } from './sections';
@@ -185,6 +186,13 @@ export async function readPackage(
 			character: parseRunStyleCatalog(stylesRoot),
 			table: parseTableStyleCatalog(stylesRoot),
 		}));
+		if (contentTypesFile && zip.file('_rels/.rels') && !first(stylesRoot, 'docDefaults')) {
+			catalogs.paragraph.docDefaults = { ...implicitNormalParagraphStyles.docDefaults };
+			catalogs.character.docDefaults = {
+				...implicitNormalRunStyles.docDefaults,
+				fontTheme: { ascii: 'minor', hAnsi: 'minor' },
+			};
+		}
 		model.paragraphStyles = catalogs.paragraph;
 		model.characterStyles = catalogs.character;
 		model.tableStyles = catalogs.table;

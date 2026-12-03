@@ -122,6 +122,26 @@ describe('exportDocxPdf', () => {
 		expect(inspect(modern.bytes).content).toMatch(/\[<[\da-f]{4}> 5 <[\da-f]{12}>\] TJ/);
 	});
 
+	it('uses legacy fractional-row rounding for Calibri at 13.5 pt', async () => {
+		const data = await readFile(
+			new URL('./__fixtures__/fonts/FixtureMetricSans-Regular.subset.ttf', import.meta.url),
+		);
+		const { model } = await docx(
+			paragraph(
+				'fz',
+				'<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="27"/><w:kern w:val="3276"/>',
+			),
+		);
+		const fonts = [{ family: 'Calibri', data }];
+		model.compatibilityMode = 14;
+		const legacy = await exportDocxPdf(model, { fonts });
+		// The native controls put the next glyph 35 device columns away in mode 14, and 34 in mode 15.
+		expect(inspect(legacy.bytes).content).toContain('0.0856 Tc');
+		model.compatibilityMode = 15;
+		const modern = await exportDocxPdf(model, { fonts });
+		expect(inspect(modern.bytes).content).toContain('-0.0744 Tc');
+	});
+
 	it('wraps text using the requested font metrics when it has no font file', async () => {
 		const { model } = await docx(
 			paragraph('WWWW WWWW', '<w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="24"/>'),

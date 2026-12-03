@@ -6,6 +6,7 @@ const rel = 'http://schemas.openxmlformats.org/package/2006/relationships';
 
 /** Paragraph styles whose names differ from their ids, a heading and a character style. */
 export const STYLE_REF_STYLES = `<w:styles xmlns:w="${w}">
+<w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="20"/></w:rPr></w:rPrDefault></w:docDefaults>
 <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
 <w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/></w:style>
 <w:style w:type="paragraph" w:styleId="DocNumber"><w:name w:val="Doc Number"/></w:style>

@@ -428,10 +428,11 @@ function planLine(
 					: lineOriginXPx + fragment.xPx;
 		}
 		const ppem = row(sizePx * ROWS_PER_PX);
-		// Aptos rounds up at 0.46 of a row in modes 11–14 and at 0.5 in mode 15.
-		// Calibri at 11 pt rounds through a 1/64-row intermediate.
+		// Native Calibri, Arial, Times New Roman and Aptos round up at 0.46 of a row
+		// in legacy compatibility modes. The 11 pt Calibri and Carlito path also uses
+		// a fractional step at other compatibility settings.
 		const roundDevice =
-			compatibility === 'legacy' && /^Aptos$/i.test(font.family)
+			compatibility === 'legacy' && /^(Calibri|Arial|Times New Roman|Aptos)$/i.test(font.family)
 				? (advance: number) => Math.floor(advance + 0.54)
 				: ppem === 92 && /^(Calibri|Carlito)$/i.test(font.family)
 					? roundWordPdfAdvance
