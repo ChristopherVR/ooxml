@@ -15,6 +15,7 @@ import type {
 	LayoutBlock,
 	LayoutSection,
 	LayoutNote,
+	LayoutParagraph,
 	OversizedCantSplitRow,
 	StoryMargins,
 } from './input';
@@ -22,6 +23,14 @@ import type { LayoutColumnBox, LayoutFootnoteBox, LayoutLine, LayoutPageBox } fr
 import { lineBoxesFor, type Exclusion } from './wrap';
 import { expectDefined } from '../expect-defined';
 import { tokenPosition, type TokenPosition } from './text-breaks';
+
+/** Consecutive items in one list omit the automatic space between them. */
+function joinsAutoSpacedList(previous: LayoutParagraph, next: LayoutParagraph): boolean {
+	const id = previous.autoSpacing?.numId;
+	return Boolean(
+		id && previous.autoSpacing?.after && next.autoSpacing?.before && next.autoSpacing.numId === id,
+	);
+}
 
 /** Resumes a section part-way and observes each placed block (incremental layout). */
 export interface SectionFlowResume {
@@ -258,12 +267,19 @@ export class SectionFlow {
 	private spacingBeforeFor(index: number): number {
 		const block = this.blocks[index];
 		if (block?.kind !== 'paragraph') return 0;
+		if (
+			index === 0 &&
+			this.cursor.page.index === 0 &&
+			!this.cursor.hasPrecedingBand &&
+			block.autoSpacing?.before
+		)
+			return 0;
 		const layout = this.paragraphLayout(index);
 		const previous = index > 0 ? this.blocks[index - 1] : undefined;
 		if (index === 0 && !this.section.addParagraphSpacing)
 			return Math.max(0, layout.spacingBeforePx - (this.section.leadingSpacingAfterPx ?? 0));
 		if (previous?.kind !== 'paragraph' || previous.textFrame) return layout.spacingBeforePx;
-		if (suppressesSpacing(block, previous)) return 0;
+		if (suppressesSpacing(block, previous) || joinsAutoSpacedList(previous, block)) return 0;
 		// Unless the document sets doNotUseHTMLParagraphAutoSpacing, Word leaves the larger of the space
 		// after the first paragraph and the space before the second (measured, spacing-probe.json), not
 		// their sum: the first already took its own. It subtracts that space after even when contextual
@@ -281,7 +297,7 @@ export class SectionFlow {
 			!block.textFrame &&
 			next?.kind === 'paragraph' &&
 			!next.textFrame &&
-			suppressesSpacing(block, next)
+			(suppressesSpacing(block, next) || joinsAutoSpacedList(block, next))
 		);
 	}
 

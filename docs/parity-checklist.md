@@ -1045,6 +1045,12 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       compatibility modes.
 - [ ] **P2** Subscript and superscript baseline offsets vary by font and size. The offsets in
       `tdf121804.docx` still differ from Word.
+- [x] **P2** Body layout omits HTML automatic spacing before its first paragraph and between
+      consecutive items in the same list. The Word corpus includes one- and five-page examples
+      where keeping those spaces added an extra page.
+- [ ] **P2** Multiple line spacing around inline pictures. Word 2013+ adds leading from the
+      picture's run font on a line that contains only the picture. Mixed text and picture lines
+      and the paragraph-mark metrics used by older modes still need layout coverage.
 - [x] **P2** DrawingML outlines inherit the width, paint, dash, cap and join of their theme line
       style where the shape supplies no override. Word's RGB blending and shape color precision
       give `tdf96674.docx` the same PDF raster.

@@ -192,7 +192,22 @@ export function lineMetrics(
 		};
 	}
 	if (rule !== 'exact' && rule !== 'atLeast') {
-		const heightPx = Math.max(objectAscent + below, natural * ((spacingTwips ?? 240) / 240));
+		const multiple = (spacingTwips ?? 240) / 240;
+		const token =
+			paragraph.usePictureRunFontForLeading &&
+			multiple > 1 &&
+			placed.length === 1 &&
+			objectAscent === above
+				? placed[0]?.token
+				: undefined;
+		const run = token?.kind === 'object' ? paragraph.runs[token.runIndex] : undefined;
+		const object = run?.object;
+		let scaled = natural * multiple;
+		if (token && run && object && !object.chart && !object.rule && !object.noteSeparator) {
+			const { ascent, descent } = fontMetrics(measurer, fonts[token.runIndex] ?? fontOf(run));
+			scaled = natural + Math.min(natural, ascent + descent) * (multiple - 1);
+		}
+		const heightPx = Math.max(objectAscent + below, scaled);
 		const extraBelowPx = Math.max(0, heightPx - natural);
 		return {
 			heightPx: heightPx + lift,

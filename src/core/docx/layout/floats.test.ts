@@ -4,6 +4,7 @@ import { FLOAT_WRAP_NOTE } from './floats';
 import type { LayoutDocumentInput, LayoutFloat, LayoutParagraph } from './input';
 import type { TextMeasurer } from './measure';
 import { at } from './test-helpers';
+import { signedTwips } from '../index';
 
 const measurer: TextMeasurer = { widthOf: (text) => text.length * 10, lineHeightOf: () => 20 };
 const picture = {
@@ -82,6 +83,27 @@ describe('pictures in pagination', () => {
 		const object = line.fragments.find((fragment) => fragment.object)!;
 		expect(object).toMatchObject({ xPx: 30, widthPx: 100 });
 		expect(line.heightPx).toBe(54);
+	});
+
+	it('adds modern multiple spacing below a picture using the picture run font', () => {
+		const result = layoutDocument(
+			input([
+				{
+					kind: 'paragraph',
+					id: 'p',
+					usePictureRunFontForLeading: true,
+					lineSpacingTwips: signedTwips(360),
+					runs: [{ text: '', object: picture }],
+				},
+			]),
+			measurer,
+		);
+		const block = result.pages[0]?.columns[0]?.blocks[0];
+		expect(block?.kind === 'paragraph' && block.lines[0]).toMatchObject({
+			heightPx: 60,
+			baselinePx: 50,
+			extraBelowPx: 10,
+		});
 	});
 
 	it('positions floats from their reference frame, alignment and offsets', () => {

@@ -228,6 +228,8 @@ export interface LayoutTextFrame {
 }
 
 export interface LayoutParagraph {
+	/** Word 2013+ measures extra leading for a line containing only a picture from its run font. */
+	usePictureRunFontForLeading?: true;
 	/** The containing section's document grid, when applied to this paragraph. */
 	lineGridPitchPx?: number;
 	/** This paragraph opted out of the containing section's document grid. */
@@ -257,6 +259,8 @@ export interface LayoutParagraph {
 	firstLineTwips?: Twips;
 	hangingTwips?: Twips;
 	/** `w:contextualSpacing`: suppress spacing between paragraphs sharing `styleId`. */
+	/** HTML automatic paragraph spacing, which depends on adjacent body paragraphs. */
+	autoSpacing?: { before?: boolean; after?: boolean; numId?: string };
 	contextualSpacing?: boolean;
 	styleId?: string;
 	/** `w:pageBreakBefore`. */

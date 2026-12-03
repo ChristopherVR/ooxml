@@ -806,6 +806,7 @@ export function adaptDocumentModel(
 			kind: 'paragraph',
 			id: paragraph.id,
 			...(!squeeze ? { squeezeJustifiedSpaces: false as const } : {}),
+			...(compatibility.generation === 'modern' ? { usePictureRunFontForLeading: true } : {}),
 			...(resolved.snapToGrid === false ? { snapToGrid: false as const } : {}),
 			// Measured in Word 16: distributed paragraphs still expand lines ending in a soft break.
 			...(compatibility.doNotExpandShiftReturn && resolved.justification !== 'distribute'
@@ -866,6 +867,15 @@ export function adaptDocumentModel(
 			...(resolved.keepLines ? { keepLines: true } : {}),
 			...(resolved.widowControl === false ? { widowControl: false } : {}),
 			...(resolved.contextualSpacing ? { contextualSpacing: true } : {}),
+			...(!addParagraphSpacing && (resolved.spacingBeforeAuto || resolved.spacingAfterAuto)
+				? {
+						autoSpacing: definedProps({
+							before: resolved.spacingBeforeAuto,
+							after: resolved.spacingAfterAuto,
+							numId: label?.numId,
+						}),
+					}
+				: {}),
 			...(resolved.kinsoku === false ? { kinsoku: false as const } : {}),
 			...(resolved.autoSpaceDE === false ? { autoSpaceDE: false as const } : {}),
 			...(resolved.autoSpaceDN === false ? { autoSpaceDN: false as const } : {}),

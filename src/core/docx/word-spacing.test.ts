@@ -16,7 +16,7 @@ import { loadDocx } from './index';
 import { layoutDocumentModel } from './layout/layout';
 import type { LayoutPageBox } from './layout/result';
 import { wordProbeMeasurer } from './word-measurer';
-import { probeDocx } from './word-spacing-docs';
+import { packProbe, para, probeDocx } from './word-spacing-docs';
 
 interface Row {
 	label: string;
@@ -61,6 +61,22 @@ const configs = probe.configs.map((c) => ({
 }));
 
 describe('paragraph spacing against the Word probe', () => {
+	it('omits automatic spacing at the start of the document and within one list', async () => {
+		const auto = 'w:before="100" w:beforeAutospacing="1" w:after="100" w:afterAutospacing="1"';
+		const list = (id: number) => `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${id}"/></w:numPr>`;
+		const body = [
+			para('Start', auto),
+			para('First', auto, list(1)),
+			para('Second', auto, list(1)),
+			para('Other', auto, list(3)),
+		].join('');
+		const { model } = await loadDocx(await packProbe(body, undefined, 15, false));
+		const ours = positions(layoutDocumentModel(model, measurer).pages);
+		expect(ours.get('Start')?.y).toBe(72);
+		const gap = (a: string, b: string) => ours.get(b)!.y - ours.get(a)!.y;
+		expect(gap('Second', 'Other') - gap('First', 'Second')).toBeCloseTo(14);
+	});
+
 	it('measured the three compatibility modes with and without the option', () => {
 		expect(configs.map((c) => `${c.mode}/${c.noHtmlAutoSpacing}`)).toEqual([
 			'15/false',
