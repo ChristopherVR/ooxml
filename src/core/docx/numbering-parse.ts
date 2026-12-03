@@ -14,6 +14,7 @@ import { isStNumberFormat } from './generated/wml-simple-types';
 import { enumValue } from './parse-diagnostics';
 import { onOffElement, parseInteger, parseSignedTwips, parseTwips } from './simple-types';
 import { signedTwips, twips } from './units';
+import { parseTextScene3d } from './run-properties';
 
 const integer = (value: string | undefined, fallback: number): number =>
 	parseInteger(value) ?? fallback;
@@ -48,6 +49,8 @@ function parseMarkerFormat(rPr: XmlElement | undefined): NumberingMarkerFormat |
 	if (onOffElement(first(rPr, 'i')) === true) format.italic = true;
 	const color = getW(first(rPr, 'color'), 'val');
 	if (color && /^[0-9a-f]{6}$/i.test(color)) format.color = `#${color.toLowerCase()}`;
+	const textScene = parseTextScene3d(rPr);
+	if (textScene) format.textScene3d = textScene;
 	return Object.keys(format).length ? format : undefined;
 }
 

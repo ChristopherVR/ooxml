@@ -646,6 +646,7 @@ export function adaptDocumentModel(
 		if (scale !== 100) adapted.textScalePercent = scale;
 		if (formatting.ligatures !== undefined) adapted.ligatures = formatting.ligatures;
 		if (formatting.textShadow !== undefined) adapted.textShadow = formatting.textShadow;
+		if (formatting.textScene3d !== undefined) adapted.textScene3d = formatting.textScene3d;
 		if (formatting.caps) adapted.capsLanguage = formatting.language ?? '';
 		if (model.autoHyphenation && formatting.language) adapted.language = formatting.language;
 		if (!formatting.caps && formatting.smallCaps !== undefined)
@@ -732,6 +733,7 @@ export function adaptDocumentModel(
 				italic: marker?.italic ?? base.italic,
 				fontFamily: markerFont,
 				fontSizePt: marker?.fontSizeHalfPoints ? marker.fontSizeHalfPoints / 2 : base.fontSizePt,
+				textScene3d: marker?.textScene3d ?? base.textScene3d,
 			}),
 			...(marker?.color || base.color ? { color: marker?.color ?? base.color! } : {}),
 		};

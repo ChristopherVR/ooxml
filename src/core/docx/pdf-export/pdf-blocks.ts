@@ -337,6 +337,7 @@ export function paintParagraph(
 				line,
 				lineTop,
 				gap,
+				!!next?.text.trim() && !next.object,
 			);
 		});
 		if (cellText && line === box.lines.at(-1)) {

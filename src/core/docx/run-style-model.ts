@@ -38,6 +38,7 @@ export type RunFormatting = Pick<
 	| 'textScalePercent'
 	| 'ligatures'
 	| 'textShadow'
+	| 'textScene3d'
 	| 'kerningHalfPoints'
 	| 'positionHalfPoints'
 	| 'textBorder'

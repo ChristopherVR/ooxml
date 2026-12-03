@@ -38,6 +38,7 @@ import { paintContentControlTag } from './pdf-content-control-tag';
 import type { DocxPdfReportBuilder } from './pdf-report';
 import { smallCapsRuns } from '../caps-display';
 import { wordPdfPx } from './pdf-units';
+import { paintFlatTextScene } from './pdf-text-scenes';
 
 export { cssRgba };
 
@@ -81,6 +82,8 @@ export class DocxPdfText {
 	colour: typeof import('./pdf-colour-glyphs') | undefined;
 	/** Off while a watermark is drawn: Word draws those as outlines of the face, never emboldened. */
 	emboldenMissingBold = true;
+	/** Archival and accessible PDFs keep the underlying text for reading and selection. */
+	rasterizeTextScenes = true;
 	/** Tab leader placement and Word's baseline grid (`pdf-text-extras`), loaded with the export. */
 	leaders: typeof import('./pdf-text-extras') | undefined;
 	/** The height of the page being drawn, whose rows Word's baselines are counted on. */
@@ -139,6 +142,7 @@ export class DocxPdfText {
 		line: LayoutLine,
 		lineTop: number,
 		gapPx = 0,
+		leaderFollowedByText = false,
 	): void {
 		this.#line = line;
 		const font = this.#font(fragment);
@@ -192,6 +196,11 @@ export class DocxPdfText {
 			} else if (fragment.smallCaps && !fragment.leader)
 				this.#smallCaps(page, text, font, x, baseline, fragment, gapPx);
 			else this.#text(page, text, font, x, baseline, fragment, fragment.leader ? 0 : gapPx);
+		}
+		if (leader?.text && fragment.leader === 'dot' && leaderFollowedByText) {
+			// The space after a dot leader is selectable even if the tab's target overlaps it.
+			const space = { ...fragment, widthPx: this.measurer.widthOf(' ', font) };
+			this.#text(page, ' ', font, x + leader.widthPx, baseline, space, 0);
 		}
 		const thickness = Math.max(0.75, font.sizePx * 0.06);
 		if (fragment.underline && !fragment.leader) {
@@ -404,21 +413,12 @@ export class DocxPdfText {
 					this.#withNotdef(family, bold, italic, text))
 				: undefined;
 		if (embedded) {
-			if (embedded.family.toLowerCase() === family.toLowerCase())
-				this.report.embedded(embedded.family);
-			else this.report.substituted(family, embedded.family);
 			// Kerned text is drawn pair by pair at the nominal widths (Word applies no scaling for it).
 			const kerning = font.kerning === 'normal' ? pairAdjustments(embedded, text) : undefined;
 			const kerned = kerning ? kerning.reduce((sum, value) => sum + value, 0) / 1000 : 0;
 			const scale = fit((embedded.width(text) + kerned) * sizePx);
 			// The family has no bold face: thicken the regular one, as Word does.
 			const embolden = this.emboldenMissingBold && bold && !embedded.bold;
-			if (embolden) {
-				const pen = cssRgba(fragment.color) ?? cssRgba('#000000');
-				page.save();
-				if (pen) page.strokeColor(pen.r, pen.g, pen.b);
-				page.lineStyle(drawPx * SYNTHETIC_BOLD_EM, 0, 0);
-			}
 			const options: PdfTextSpacing = {
 				...(embolden ? { emboldened: true } : {}),
 				character: spacing,
@@ -432,6 +432,31 @@ export class DocxPdfText {
 			const shown = space ? `${text} ` : text;
 			x =
 				this.leaders?.applyWordPlacement(this.#line, fragment, x, shown, options, this.fonts) ?? x;
+			if (fragment.textScene3d && this.rasterizeTextScenes && text.trim()) {
+				if (
+					paintFlatTextScene(page, fragment.textScene3d, {
+						font: embedded,
+						size: drawPx,
+						x,
+						y,
+						text,
+						spacing: options,
+						color: fragment.color,
+						stroke: embolden ? drawPx * SYNTHETIC_BOLD_EM : 0,
+					})
+				)
+					return;
+				this.report.note('Some 3-D text effects were drawn as ordinary text.');
+			}
+			if (embedded.family.toLowerCase() === family.toLowerCase())
+				this.report.embedded(embedded.family);
+			else this.report.substituted(family, embedded.family);
+			if (embolden) {
+				const pen = cssRgba(fragment.color) ?? cssRgba('#000000');
+				page.save();
+				if (pen) page.strokeColor(pen.r, pen.g, pen.b);
+				page.lineStyle(drawPx * SYNTHETIC_BOLD_EM, 0, 0);
+			}
 			// A colour glyph (COLR/CPAL) is drawn as its coloured layers, never as the base outline.
 			if (
 				!this.colour?.drawColourText(page, embedded, sizePx, x, y, shown, options, fragment.color)
@@ -440,6 +465,8 @@ export class DocxPdfText {
 			if (embolden) page.restore();
 			return;
 		}
+		if (fragment.textScene3d && this.rasterizeTextScenes && text.trim())
+			this.report.note('Some 3-D text effects were drawn as ordinary text.');
 		let written = ascii;
 		if (written === undefined) {
 			written = '';

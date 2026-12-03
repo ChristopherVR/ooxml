@@ -17,6 +17,7 @@ function runStyleTemplate(run: LayoutRun): RunFragmentStyle {
 		style.blockContentControlTag = run.blockContentControlTag;
 	if (run.textScalePercent !== undefined) style.textScalePercent = run.textScalePercent;
 	if (run.ligatures !== undefined) style.ligatures = run.ligatures;
+	if (run.textScene3d !== undefined) style.textScene3d = run.textScene3d;
 	if (run.smallCaps !== undefined) style.smallCaps = run.smallCaps;
 	if (run.characterSpacingPx !== undefined) style.characterSpacingPx = run.characterSpacingPx;
 	if (run.kerningThresholdPt !== undefined) style.kerningThresholdPt = run.kerningThresholdPt;

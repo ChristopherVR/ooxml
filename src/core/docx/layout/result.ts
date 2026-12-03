@@ -17,6 +17,7 @@ export interface LayoutFragment {
 	blockContentControlTag?: true;
 	textScalePercent?: number;
 	ligatures?: import('../ligatures').Ligatures;
+	textScene3d?: import('../model').TextRun['textScene3d'];
 	smallCaps?: boolean;
 	characterSpacingPx?: number;
 	kerningThresholdPt?: number;

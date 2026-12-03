@@ -186,6 +186,11 @@ export interface TextRun {
 	 * a degree. Read for the line height; the source XML keeps the effect on save.
 	 */
 	textShadow?: { blurRad: number; dist: number; dir: number };
+	/** Word 2010 camera and lighting for text. The original effect XML is retained on save. */
+	textScene3d?: {
+		scene: import('../drawingml/text-3d-model').DrawingScene3D;
+		shape?: import('../drawingml/text-3d-model').DrawingText3DValues;
+	};
 	/** `w:kern` minimum font size for kerning, in half-points; zero explicitly disables it. */
 	kerningHalfPoints?: HalfPoints;
 	/** `w:position` baseline displacement, in signed half-points; positive raises, negative lowers. */

@@ -66,6 +66,28 @@ async function issueDocument(name: string) {
 }
 
 describe('exportDocxPdf', () => {
+	it('draws flat 3-D runs and numbering markers as images like Word', async () => {
+		const scene = `<w14:scene3d xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w14:camera w14:prst="orthographicFront"/><w14:lightRig w14:rig="threePt" w14:dir="t"/></w14:scene3d>`;
+		const font = '<w:rFonts w:ascii="Liberation Serif"/><w:sz w:val="22"/>';
+		const { model } = await docx(
+			paragraph('Scene', font + scene) +
+				`<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:rPr>${font}</w:rPr><w:t>Heading</w:t></w:r></w:p>`,
+			{
+				'word/numbering.xml': `<w:numbering xmlns:w="${W}"><w:abstractNum w:abstractNumId="1">
+					<w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/><w:lvlText w:val="%1"/>
+						<w:rPr>${font}${scene}</w:rPr></w:lvl></w:abstractNum>
+					<w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num></w:numbering>`,
+			},
+			`<Relationship Id="num" Type="${R}/numbering" Target="numbering.xml"/>`,
+		);
+		for (const doc of [model, (await loadDocx(await saveDocx(model))).model]) {
+			const { bytes } = await exportDocxPdf(doc, { fonts: referenceFonts() });
+			const page = await (await openPdf(bytes)).page(0, { images: true });
+			expect(page.images).toHaveLength(2);
+			expect(page.spans.map(({ text }) => text.trim()).filter(Boolean)).toEqual(['Heading']);
+		}
+	});
+
 	it('writes each line of a multiline cell in a separate PDF text object', async () => {
 		const run = paragraph(
 			'First Second',

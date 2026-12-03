@@ -42,6 +42,7 @@ const OVERRIDE_KEYS = [
 	'textScalePercent',
 	'ligatures',
 	'textShadow',
+	'textScene3d',
 	'kerningHalfPoints',
 	'positionHalfPoints',
 	'textBorder',

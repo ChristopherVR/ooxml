@@ -33,7 +33,7 @@ it('copies a leaderless tab as separation between two values on the same line', 
 	expect(page.spans.map((span) => span.text).join('')).toBe('Heading 12');
 });
 
-it('keeps the gap before a dot leader in extracted text', async () => {
+it('keeps spaces around a dot leader in extracted text', async () => {
 	const model = createDocument();
 	model.blocks = [
 		{
@@ -45,5 +45,5 @@ it('keeps the gap before a dot leader in extracted text', async () => {
 	];
 	const { bytes } = await exportDocxPdf(model);
 	const page = await (await openPdf(bytes)).page(0);
-	expect(page.spans.map((span) => span.text).join('')).toMatch(/^Subch +\.{4,}/);
+	expect(page.spans.map((span) => span.text).join('')).toMatch(/^Subch +\.{4,} +12$/u);
 });

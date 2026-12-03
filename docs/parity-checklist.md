@@ -609,9 +609,12 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P2** The native Word and LibreOffice PDFs differ on missing bookmark fields in
       `tdf164905`, equation punctuation in `tdf170171`, and tab-separated text in
       `tdf106690-cell`. The export follows the observed Word behavior for those cases.
-- [ ] **P2** Draw run-level `w14:scene3d` text effects. In `tdf164905`, Word exports the
-      affected digits in the table of contents and headings as images, while the current
-      PDF export emits them as selectable text.
+- [x] **P2** Rasterize flat front-facing `w14:scene3d` effects on runs and list markers. The third
+      page of `tdf164905` now matches Word's extracted text lines.
+- [ ] **P2** Match the raster masks of flat 3-D text to Word and render scenes with camera rotation,
+      bevel, extrusion or contour.
+- [x] **P2** Preserve the trailing space after dotted leaders before the next text. This keeps the
+      dots and page numbers separate in extracted text from `tdf164905`.
 - [x] **P2** Draw charts inside Word drawing groups in the editor, Print Layout and PDF export.
       The chart in `tdf124398_groupshapeChart` is visible and its original part survives a text edit.
 - [x] **P2** Keep authored X coordinates when scatter caches contain blanks, and draw scatter
