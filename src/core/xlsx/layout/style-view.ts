@@ -135,11 +135,15 @@ export function mergeBorder(base: Border, border: Border | undefined): Border {
 	return out;
 }
 
-export function bordersView(border: Border, theme: ThemePalette): BordersView {
+export function bordersView(border: Border, theme: ThemePalette, calcPrint = false): BordersView {
 	const out: BordersView = {};
 	const set = (key: keyof BordersView, edge: BorderEdge | undefined): void => {
 		const view = edgeView(edge, theme);
-		if (view) out[key] = view;
+		if (view) {
+			// Calc emits an undashed tenth-point stroke for an imported Excel hairline.
+			out[key] =
+				calcPrint && edge?.style === 'hair' ? { ...view, style: 'solid', widthPx: 2 / 15 } : view;
+		}
 	};
 	set('top', border.top);
 	set('right', border.right);

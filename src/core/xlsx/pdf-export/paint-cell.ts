@@ -47,7 +47,7 @@ function paintEdge(
 				? [3 * width, 2 * width]
 				: [];
 	const stroke = double ? (calcFrame ? 2 / 3 : width / 3) : width;
-	const cap = calcFrame && (double || edge.style === 'solid') ? 2 : 0;
+	const cap = calcFrame && (double || (edge.style === 'solid' && width >= 0.5)) ? 2 : 0;
 	page.lineStyle(stroke, cap, 0, dash);
 	const gap = calcFrame ? 5 / 6 : width / 3;
 	const offsetX = x === toX && double ? gap : 0;

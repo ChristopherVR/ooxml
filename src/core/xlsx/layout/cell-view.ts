@@ -75,7 +75,7 @@ export interface CellViewOptions {
 	indentPx?: number;
 	/** Prebuilt overlay index for this sheet (from `CellViewCache`), avoiding linear scans. */
 	overlay?: SheetOverlayIndex;
-	/** Calc print text conventions and the unformatted value for width-dependent General. */
+	/** Calc print conventions and the unformatted value for width-dependent General. */
 	calcPrint?: boolean;
 	/** Table formatting under direct cell fills, borders and conditional formatting. */
 	tableStyle?: DifferentialStyle;
@@ -238,7 +238,9 @@ export function cellView(
 	const view: CellView = {
 		text: conditional?.hideValue ? '' : shown.text,
 		font: fontViewResolved,
-		borders: hasBorders ? bordersView(mergeBorder(b, dxf?.border), workbook.theme) : {},
+		borders: hasBorders
+			? bordersView(mergeBorder(b, dxf?.border), workbook.theme, options.calcPrint)
+			: {},
 		hAlign,
 		vAlign: alignment?.vertical ?? 'bottom',
 		wrap,

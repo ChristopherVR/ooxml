@@ -35,6 +35,19 @@ it('overpaints Calc clipping borders until worksheet text extends beyond them', 
 	expect(await rightFrame('This text extends past the single cell')).toHaveLength(1);
 });
 
+it('renders Excel hairlines as tenth-point solid strokes in the Calc profile', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	edit.setCellValue(0, 0, 0, 'Hairline');
+	edit.setBorders(0, parseRange('A1')!, 'top', { style: 'hair', color: { rgb: 'FF0000' } });
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const page = await (await openPdf(bytes)).page(0);
+	const strokes = page.rules.filter(({ stroked }) => stroked);
+	expect(strokes).toHaveLength(1);
+	expect(strokes[0]?.lineWidth).toBeCloseTo(0.1, 4);
+	expect(strokes[0]?.dash ?? []).toEqual([]);
+});
+
 it('continues the Calc page numbers across sheets and honors an explicit restart', async () => {
 	const workbook = createWorkbook({ sheets: ['First', 'Restarts', 'Continues'] });
 	const edit = createEditSession(workbook);
