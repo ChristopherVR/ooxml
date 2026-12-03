@@ -8,8 +8,10 @@ import type {
 	SheetFormat,
 	SheetProtection,
 	SheetView,
+	SheetViewKey,
 	SplitPane,
 } from '../model';
+import { VIEW_KEYS, VIEW_ZOOM_ATTRIBUTE, viewKeyOf } from '../view-zoom';
 import type { XmlElement } from '../../xml/index';
 import { readModernHash } from './password-hash';
 import { readFilterColumn } from './filter-columns';
@@ -43,6 +45,22 @@ export const readTabColor = (
 export const readFitToPage = (sheetPr: XmlElement | undefined): boolean =>
 	boolAttr(xFirst(sheetPr, 'pageSetUpPr'), 'fitToPage') ?? false;
 
+/** `zoomScale` is the shown view's zoom; the three per-view attributes hold each view's own. */
+function readViewZooms(node: XmlElement, view: SheetView): void {
+	const own = (key: SheetViewKey): number | undefined => {
+		const value = numAttr(node, VIEW_ZOOM_ATTRIBUTE[key]);
+		return value ? value : undefined;
+	};
+	const shown = viewKeyOf(view.mode);
+	view.zoom = numAttr(node, 'zoomScale') || own(shown) || 100;
+	const others: NonNullable<SheetView['otherZooms']> = {};
+	for (const key of VIEW_KEYS) {
+		const value = own(key);
+		if (key !== shown && value !== undefined) others[key] = value;
+	}
+	if (Object.keys(others).length) view.otherZooms = others;
+}
+
 const PANES = new Set(['topLeft', 'topRight', 'bottomLeft', 'bottomRight']);
 
 /** The first `sheetView` (the one Excel shows), with frozen panes and the active selection. */
@@ -54,10 +72,10 @@ export function readSheetView(sheetViews: XmlElement | undefined): SheetView {
 	view.showHeaders = boolAttr(node, 'showRowColHeaders', true);
 	view.showZeros = boolAttr(node, 'showZeros', true);
 	view.rightToLeft = boolAttr(node, 'rightToLeft', false);
-	view.zoom = numAttr(node, 'zoomScale') || 100;
-	if (boolAttr(node, 'showFormulas')) view.showFormulas = true;
 	const mode = att(node, 'view');
 	if (mode === 'pageLayout' || mode === 'pageBreakPreview') view.mode = mode;
+	readViewZooms(node, view);
+	if (boolAttr(node, 'showFormulas')) view.showFormulas = true;
 	const pane = xFirst(node, 'pane');
 	const state = att(pane, 'state');
 	const frozen = pane && (state === 'frozen' || state === 'frozenSplit');

@@ -863,6 +863,8 @@ export type DrawingObject =
 
 /** `sheetView/@view`: absent means Normal. */
 export type SheetViewMode = 'pageLayout' | 'pageBreakPreview';
+/** A sheet view: Normal, or one of the modes. */
+export type SheetViewKey = 'normal' | SheetViewMode;
 
 export interface SheetView {
 	/** Page Layout or Page Break Preview (`view`); absent is Normal view. */
@@ -871,8 +873,14 @@ export interface SheetView {
 	showHeaders: boolean;
 	showZeros: boolean;
 	rightToLeft: boolean;
-	/** Percent. */
+	/** Percent, of the view shown now (`zoomScale`). */
 	zoom: number;
+	/**
+	 * Percent of the views not shown now (`zoomScaleNormal`, `zoomScalePageLayoutView`,
+	 * `zoomScaleSheetLayoutView`), so switching views restores each view's own zoom as Excel does.
+	 * The shown view's entry is absent: `zoom` is it.
+	 */
+	otherZooms?: Partial<Record<SheetViewKey, number>>;
 	freeze?: FreezePane;
 	/** A split window; never set together with `freeze`. */
 	split?: SplitPane;

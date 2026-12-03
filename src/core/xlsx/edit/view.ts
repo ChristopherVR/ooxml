@@ -1,5 +1,6 @@
 import { parseAddress, type CellAddress } from '../address';
 import type { DefinedName, FreezePane, IgnoredError, SheetView, SplitPane } from '../model';
+import { switchViewMode } from '../view-zoom';
 import { type EditContext, sheetAt } from './context';
 
 /** Freezes the top `rows` and left `cols` (both zero, or undefined, unfreezes). */
@@ -62,6 +63,14 @@ export function setSheetView(ctx: EditContext, s: number, patch: Partial<SheetVi
 		[{ kind: 'parts', sheet: s, parts: ['view'] }],
 		() => {
 			const view = { ...sheet.view, ...structuredClone(patch) } as SheetView;
+			// Each view keeps its own zoom: leaving one stores it, entering one restores its own.
+			if ('mode' in patch) {
+				view.mode = sheet.view.mode;
+				view.zoom = sheet.view.zoom;
+				if (sheet.view.otherZooms) view.otherZooms = { ...sheet.view.otherZooms };
+				switchViewMode(view, patch.mode);
+				view.mode = patch.mode;
+			}
 			for (const key of Object.keys(view) as (keyof SheetView)[])
 				if (view[key] === undefined) delete view[key];
 			if (patch.zoom !== undefined) view.zoom = Math.max(10, Math.min(400, Math.round(patch.zoom)));
@@ -72,7 +81,7 @@ export function setSheetView(ctx: EditContext, s: number, patch: Partial<SheetVi
 			structural:
 				'topLeft' in patch
 					? true
-					: patch.zoom !== undefined || 'freeze' in patch || 'split' in patch
+					: patch.zoom !== undefined || 'mode' in patch || 'freeze' in patch || 'split' in patch
 						? 'layout'
 						: false,
 		},

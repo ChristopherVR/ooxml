@@ -1,7 +1,8 @@
 import { elements, type XmlElement } from '../../xml/index';
 import { formatAddress, formatRange, rangeContains, type CellAddress } from '../address';
 import { usedRange } from '../cells';
-import type { ColumnInfo, Worksheet } from '../model';
+import type { ColumnInfo, SheetView, Worksheet } from '../model';
+import { VIEW_KEYS, VIEW_ZOOM_ATTRIBUTE, VIEW_ZOOM_DEFAULT, zoomOfView } from '../view-zoom';
 import { splitActivePane } from '../layout/split';
 import {
 	defaultSheetView,
@@ -142,10 +143,20 @@ export function sheetViewsXml(sheet: Worksheet, tabSelected: boolean): string {
 		showFormulas: view.showFormulas || undefined,
 		view: view.mode,
 		zoomScale: view.zoom !== 100 ? view.zoom : undefined,
-		zoomScaleNormal: view.zoom !== 100 ? view.zoom : undefined,
+		...viewZoomAttributes(view),
 		workbookViewId: 0,
 	});
 	return `<sheetViews><sheetView${attributes}${inner ? `>${inner}</sheetView>` : '/>'}</sheetViews>`;
+}
+
+/** Each view's own zoom, written only where it differs from the view's default (as Excel does). */
+function viewZoomAttributes(view: SheetView): Record<string, number | undefined> {
+	const out: Record<string, number | undefined> = {};
+	for (const key of VIEW_KEYS) {
+		const value = zoomOfView(view, key);
+		out[VIEW_ZOOM_ATTRIBUTE[key]] = value !== VIEW_ZOOM_DEFAULT[key] ? value : undefined;
+	}
+	return out;
 }
 
 export function sheetFormatXml(sheet: Worksheet): string {
