@@ -179,27 +179,34 @@ export function pdfGridMetrics(
 	if ((!wrappingStyles.size && !calcProfile) || sheet.format?.customHeight) return metrics;
 	const automaticRows: number[] = [];
 	const flattenedRows = new Set<number>();
-	// Calc remeasures the numeric cells in a color scale when the display device changes.
-	const scaledColorRanges =
-		calcProfile && calcAuthored && displayScale !== 1
-			? sheet.conditionalFormats.flatMap(({ ranges, rules }) =>
-					rules.some(({ type }) => type === 'colorScale') ? ranges : [],
-				)
-			: [];
+	// Calc remeasures wrapped text and cells covered by color scales on the display device.
+	const remeasureDisplay = calcProfile && calcAuthored && displayScale !== 1;
+	const scaledColorRanges = remeasureDisplay
+		? sheet.conditionalFormats.flatMap(({ ranges, rules }) =>
+				rules.some(({ type }) => type === 'colorScale') ? ranges : [],
+			)
+		: [];
 	const displayPixelsPerPoint = SCREEN_DPI / (displayScale * 72);
 	let rowInfo: Worksheet['rowInfo'] | undefined;
 	for (const [row, cells] of sheet.rows) {
 		const info = sheet.rowInfo.get(row);
 		const savedHeight = info?.height ?? sheet.defaultRowHeight;
-		if (scaledColorRanges.length && !info?.customHeight && !info?.hidden) {
+		if (
+			remeasureDisplay &&
+			(scaledColorRanges.length || wrappingStyles.size) &&
+			!info?.customHeight &&
+			!info?.hidden
+		) {
 			let height = savedHeight;
 			for (const [col, cell] of cells) {
-				if (
-					typeof cell.value !== 'number' ||
-					!scaledColorRanges.some((range) => rangeContains(range, { row, col }))
-				)
-					continue;
-				const style = styleAt(workbook, cell.styleId ?? info?.styleId);
+				const styleId = cell.styleId ?? info?.styleId ?? 0;
+				const wrappedText =
+					typeof cell.value === 'string' && cell.value.length > 0 && wrappingStyles.has(styleId);
+				const colorScale =
+					typeof cell.value === 'number' &&
+					scaledColorRanges.some((range) => rangeContains(range, { row, col }));
+				if (!wrappedText && !colorScale) continue;
+				const style = styleAt(workbook, styleId);
 				const own = cellFont(style.font, font);
 				const family = fontFamilyName(own, workbook.theme);
 				const face = fonts.has(family) && fonts.pick(family, !!own.bold, !!own.italic, '')?.font;

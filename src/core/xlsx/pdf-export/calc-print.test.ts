@@ -127,6 +127,25 @@ it('fits automatic Calc color-scale rows to the reference display', () => {
 	expect(highDpi.rowHeight(1) * 0.75).toBeCloseTo(11.5);
 });
 
+it('remeasures automatic wrapped Calc rows at the configured display DPI', () => {
+	const workbook = createWorkbook();
+	workbook.properties.application = 'LibreOffice 26.8';
+	workbook.styles[0]!.font = { name: 'Fixture', size: 10 };
+	workbook.styles[0]!.alignment = { wrapText: true };
+	const sheet = workbook.sheets[0]!;
+	sheet.defaultRowHeight = 11.5;
+	putCell(sheet, 0, 0, { value: 'A' });
+	putCell(sheet, 1, 0, { value: 'B' });
+	sheet.rowInfo.set(0, { height: 11.5 });
+	sheet.rowInfo.set(1, { height: 11.5, customHeight: true });
+	const fonts = staticPdfFonts({ fonts: [{ family: 'Fixture', data: syntheticTrueType() }] });
+	const standard = pdfGridMetrics(workbook, 0, sheet, fonts, true);
+	const highDpi = pdfGridMetrics(workbook, 0, sheet, fonts, true, undefined, 96 / 144);
+	expect(standard.rowHeight(0) * 0.75).toBeCloseTo(11.5);
+	expect(highDpi.rowHeight(0) * 0.75).toBeCloseTo(12);
+	expect(highDpi.rowHeight(1) * 0.75).toBeCloseTo(11.5);
+});
+
 it('fills adjacent Calc cells in one path when they share a background', async () => {
 	const workbook = createWorkbook();
 	const edit = createEditSession(workbook);
