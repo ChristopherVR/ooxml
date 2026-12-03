@@ -53,7 +53,8 @@ export const cases: readonly SecurityCase[] = [
 	},
 	{
 		name: 'a form padded with whitespace is cut off by the page byte budget',
-		limits: { ms: 6_000, heapMb: 512 },
+		// Lexes the whole 128 MiB page scan budget by design: about 2 s locally, 9 s on CI runners.
+		limits: { ms: 16_000, heapMb: 512 },
 		async run() {
 			const page = await (await openPdf(paddedFormPdf(100, 20 * 1024 * 1024))).page(0);
 			return {
