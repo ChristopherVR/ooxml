@@ -58,8 +58,9 @@ The add-in manifest fixtures are original and use reserved example domains.
 ## Shared equation editor fields (2026-11-26)
 
 Source repository: ChristopherVR/ooxml, commit `96421e1ec`.
-The LaTeX fields, validation and live preview from `src/ui/src/docx/equation-dialog.ts`,
-`equation-commands.ts` and `equation-schema.ts` now live in `src/ui/src/math/`.
+The LaTeX fields, validation and live preview from `src/ui/src/docx/equation-dialog.ts`
+now live in `src/ui/src/math/` (`equation-fields.ts`, `equation-render.ts`); `equation-commands.ts`
+and `equation-schema.ts` stay in `src/ui/src/docx/`.
 Word and Excel share the editor fields and MathML renderer. Word retains its ProseMirror
 commands and modal shell, and Excel writes the equation to a worksheet drawing.
 
@@ -264,7 +265,7 @@ Source: ChristopherVR/ooxml at `376480f82`, `src/core/scripts/build.mjs`.
 Its process-spawning helper moved to `src/core/scripts/run-build.mjs`, retaining
 the Windows command flow and adding spawn-error rejection. The full build and
 new Visio build orchestrator share it. Visio also reuses the strict declaration
-compiler and `scripts/esm-declarations.mjs`, replacing tsup's unsupported legacy
+compiler and `scripts/checks/esm-declarations.mjs`, replacing tsup's unsupported legacy
 declaration API. The fast bundle includes both public Visio entry points.
 
 ## Oblique Visio stroke projection
@@ -281,7 +282,7 @@ source caches remain intact. Two native raster captures verify the bounded
 
 Source: ChristopherVR/ooxml at `e567a4a8a`, the existing fill-gradient parser in
 `src/core/visio/saved-fill-gradient.ts`, native stop helper in
-`scripts/visio-native-gradient.ps1`, and SVG painter in
+`scripts/office/visio/visio-native-gradient.ps1`, and SVG painter in
 `src/ui/src/visio/render-fill.ts`. They now serve both fills and strokes without
 copied parsing or stop serialization. The new physical stroke span descriptor
 was moved from the in-progress UI painter into
@@ -1002,7 +1003,7 @@ as unavailable rather than treated as an expected font size.
 
 Source: ChristopherVR/ooxml, scripts/record-visio-layer-colors.ps1 at
 92b92518ac72d67630cc961882a0eb64349f4aa5. The owned native ShapeSheet gradient
-setup moved into scripts/visio-native-gradient.ps1. The layer capture retains
+setup moved into scripts/office/visio/visio-native-gradient.ps1. The layer capture retains
 its original angle, colors and transparency; the fill capture reuses the same
 helper with explicit parameters. Section 249 and stop setup are unchanged.
 A fresh native run reproduced all 21 prior layer paint records exactly.
@@ -1057,7 +1058,7 @@ saved presets share the same geometry. Native Visio 16 captures established
 the two additional edge-center presets. No DOM or renderer logic was copied.
 The existing shared radial SVG renderer, scene snapshot and validation are reused.
 
-The shared native-gradient setup in `scripts/visio-native-gradient.ps1` now
+The shared native-gradient setup in `scripts/office/visio/visio-native-gradient.ps1` now
 accepts a direction and is named Set-VisioNativeFillGradient. Both existing
 capture callers use it. Saved-gradient preservation tests also share one
 parameterized test body across linear and radial captures.

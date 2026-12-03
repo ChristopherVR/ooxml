@@ -108,7 +108,7 @@ https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize
 Line breaks are for explanation; this is an anatomy reference, not a URL to paste and run.
 The library also retains and checks the generated state and PKCE verifier. An existing personal
 Microsoft account does not eliminate the need for an authorized application. For a first API
-check without creating a registration, follow the [Graph Explorer test path](onedrive-testing.md#what-can-be-tested-without-our-own-app-registration).
+check without creating a registration, follow the [Graph Explorer test path](#testing).
 
 For a personal-account test restricted to the user's own drive, the host can deliberately allow
 edits only when the returned item belongs to that verified owned drive:
@@ -522,7 +522,136 @@ mistaken for OneDrive sharing. Standalone viewer packages retain their own colla
 
 ## Evidence and acceptance limits
 
-Use [OneDrive integration testing](onedrive-testing.md) for automated tests and real-account
+Use [Testing](#testing) below for automated tests and real-account
 acceptance. Test transports belong only in test fixtures; there is no checked-in simulation UI
 or public mock-service export. Live account acceptance requires authorized Microsoft access.
 Cloud integration does not remove any product's format fidelity limitations or prove lossless export.
+
+## Testing
+
+Automated tests use test-local Graph transports across Word, Excel, PowerPoint and Visio. Test
+fixtures never contact Microsoft, publish sharing links or stand in for live acceptance. No
+OneDrive simulation service or public mock export ships.
+
+### Automated checks
+
+From the repository root, with the CI version of Bun:
+
+```sh
+bun install --frozen-lockfile
+bun run test -- embedding/onedrive
+bun run --cwd src/core typecheck:strict
+bun run build:suite
+bun run preview:suite -- 8146
+# In a second terminal:
+bun run test:suite:onedrive
+```
+
+`test:suite:onedrive` defaults to `http://127.0.0.1:8146`; set `SUITE_URL` for another preview.
+Its network fixtures are test-only. Root `bun run verify` selects checks from the changed paths;
+add `--browser` when verifying editor wiring. The meaningful cases: file identities and MIME
+admission for all four formats; token boundaries on Graph and preauthenticated transfers; serialized
+saves; revision-only conflicts; true concurrent changes; cloud-copy recovery leaving the original
+unchanged; pending-cloud persistence; read-only restrictions; auth errors; cancellation; and sharing
+roles and scopes. Failures keep local bytes and never report a successful cloud save.
+
+### Without your own app registration
+
+Transport and host-wiring regression tests need no Microsoft credentials. They do not validate
+OAuth, tenant policy, consent, redirect URIs, deployed CORS or interoperability with Office.
+
+For manual API exploration, Microsoft Graph Explorer (Microsoft's own registration) can issue a
+short-lived token for a test account. Sign in with that account, consent to the file scopes and
+follow [Microsoft's Graph Explorer guide](https://learn.microsoft.com/en-us/graph/graph-explorer/graph-explorer-overview).
+Start with a disposable native file: resolve its sharing link with `GET /shares/{encodedLink}/driveItem`,
+inspect the drive, item and revision metadata, and download its bytes. Test conditional uploads and
+copy creation only on disposable files, and remove test permissions afterwards. Graph Explorer's
+token reflects its registration, not your consent, redirect URIs, token provider or deployed origin.
+Do not copy its client ID into production or make the application borrow another tool's token.
+
+A personal Microsoft account needs a registration configured for personal users and a delegated
+`Files.ReadWrite` token, using the `consumers` or `common` authority with your own redirect (see
+[personal Microsoft accounts](#personal-microsoft-accounts)). Use a disposable DOCX, XLSX, PPTX or
+VSDX: resolve its link, edit it in the matching suite editor, save, then reopen it from OneDrive and
+in the native Office application, checking same-item saves and conflict-copy recovery. Never put a
+login hint, session state or real authorization URL in repository docs or fixtures.
+
+### Real-service smoke check
+
+`scripts/suite/onedrive-live-check.mjs` runs the shared core client against an authorized Graph
+token. It does not sign in or bypass consent, and the token must target Microsoft Graph with the
+file scopes. Build once, then pass the token and link through process-local variables, never as
+arguments, in chat or in source (PowerShell 7):
+
+```powershell
+bun run build
+node scripts/suite/onedrive-live-check.mjs --help
+$env:OOXML_ONEDRIVE_ACCESS_TOKEN = Read-Host 'Graph access token' -MaskInput
+$env:OOXML_ONEDRIVE_SHARE_URL = Read-Host 'OneDrive sharing link' -MaskInput
+try {
+	node scripts/suite/onedrive-live-check.mjs
+} finally {
+	Remove-Item Env:\OOXML_ONEDRIVE_ACCESS_TOKEN -ErrorAction SilentlyContinue
+	Remove-Item Env:\OOXML_ONEDRIVE_SHARE_URL -ErrorAction SilentlyContinue
+}
+```
+
+The default run resolves, downloads and parses the native document without writing it.
+`--write-copy` creates a separate sibling copy, then downloads and validates that copy; the
+original is not replaced. Delete the copy when the test is complete. The script never prints
+access tokens, sharing URLs or temporary transfer URLs.
+
+### Download speed
+
+`scripts/suite/onedrive-speed-check.mjs` times one download in layers: Graph metadata, the download
+host, `client.open`, the file provider, optionally Graph `/content`, and `list()` and `recent()`.
+Set the token as above and either `OOXML_ONEDRIVE_PATH` (for example `Documents/deck.pptx`) or
+`OOXML_ONEDRIVE_SHARE_URL`, then run `node scripts/suite/onedrive-speed-check.mjs --runs=5`. Useful
+options: `--json`, `--warmup` (discard a cold first run), `--no-content`, and `--list` (prints the
+names in your root or `OOXML_ONEDRIVE_FOLDER`, to find the exact path). Tokens, links and download
+URLs are never printed. `bun run test:onedrive:speed` runs the same check with `--mock`, a local
+imitation of Graph and the download host (`--size`, `--latency`, `--bandwidth`) that gives a
+regression baseline for the library's own overhead and needs no Microsoft access. Compare medians
+over several live runs, and treat an overhead within about 10% (or a few tens of milliseconds) as noise.
+
+### Live save and merge round trip
+
+`scripts/suite/onedrive-live-roundtrip.mjs` edits and saves a `.pptx` you own through its sharing
+link, verifies the edit and the new eTag, then opens two sessions from one version, saves a
+different edit from each, and checks that the conflict merges with `mergePptxSnapshots` and keeps
+both edits. It needs a Graph Explorer token in an untracked `.env` (`GRAPH_TOKEN`; the root `.env`
+is git-ignored), and it skips without one, so it never runs in CI:
+
+```sh
+bun run build
+OOXML_ONEDRIVE_SHARE_URL='<sharing link>' node scripts/suite/onedrive-live-roundtrip.mjs --env .env
+```
+
+It keeps its edits; `--restore` uploads the original bytes at the end. The token and link are
+never printed.
+
+### Real-account acceptance
+
+Record the account type, browser, authorized application, scopes, disposable document, observed
+result and native Office reopen result. Keep tokens and capability URLs out of reports. Each
+requirement below remains open until it is run against the configured service:
+
+- **Formats:** DOCX, XLSX, PPTX and VSDX open in the right editor; a native edit saves to the same
+  drive item; the matching Office application reopens the output.
+- **Accounts and links:** personal and work or school OneDrive, and SharePoint-backed links, work
+  with the consent and write permissions of the actual registration, under tenant and cross-tenant policy.
+- **Read-only or unknown access:** restrictions apply, cloud Save is unavailable, and the original is unchanged.
+- **Same content, newer eTag:** the session refreshes its baseline and retries once, without inventing a binary merge.
+- **Independent changes to supported content:** both sets of changes combine into one saved file that the editor adopts.
+- **Overlapping or unsupported changes:** both versions are kept, and cloud-copy, latest and local recovery stay available.
+- **Cloud-copy recovery:** a separate item is created, the original remote version is unchanged, and later edits target the copy.
+- **Revoked access, expired token or wrong account:** an honest failure, with local bytes and pending state retained.
+- **Interrupted or canceled upload:** no false saved state; the latest revision is inspected before any deliberate retry.
+- **Remote change after session creation:** record the service behavior; do not claim a lock through final commit.
+- **Sharing:** view/edit and organization, users or anonymous sharing are honored or rejected by policy, with no anonymous fallback.
+- **OpenTeams:** a link keeps the original item's identity; an attachment copy is presented as independent.
+- **Reload and profile switch:** safe identity, baseline and pending state are kept; tokens and capability URLs stay out of storage.
+- **Fidelity:** representative charts, fonts, media and embeddings are checked with the export diagnostics and compared in the Microsoft application.
+
+These checks do not claim Microsoft coauthoring, merging of every Office feature, durable server
+locks or universally lossless Office round trips.

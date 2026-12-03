@@ -106,7 +106,7 @@ The most used inputs. Every binding takes the same set; the [inputs reference](h
 | `limits`                                         | Bound the work a load may do, for decks you do not trust.                                       |
 | `collaboration`, `shareDefaults`                 | Join or seed a real-time session.                                                               |
 | `storage`, `fileProviders`, `autosave`           | Save to your own storage or a cloud provider, and control recovery autosave.                    |
-| `ai`                                             | The optional assistant, from `createAiAssistant` in `pptx-angular-viewer/ai`.                   |
+| `ai`                                             | The optional assistant. Its shared core is `ooxml-ui/pptx/ai`.                                  |
 | `fitPadding`, `maxFitScale`                      | How the slide fits its viewport.                                                                |
 
 The component instance has `getContent`, navigation (`goTo`, `goNext`, `goPrev`), zoom (`setZoom`, `zoomIn`, `zoomOut`), `setMode`, `undo`, `redo`, `isDirty`, and the slide and element API (`getSlides`, `addSlide`, `deleteSlides`, `addElement`, `updateElement`, `deleteElements`, `selectElements`). See [the API](https://christophervr.github.io/ooxml/pptx/angular/api).

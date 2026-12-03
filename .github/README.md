@@ -193,7 +193,7 @@ Supported browsers are the last two major versions of Chrome, Edge, Firefox and 
 
 ## Development
 
-You need [Bun](https://bun.sh/) and Node.js 22.3 or newer. One install at the root sets up the library, the UI and every viewer.
+You need [Bun](https://bun.sh/) and Node.js 22.3 or newer (Visio's package needs 22.12 or newer). One install at the root sets up the library, the UI and every viewer.
 
 ```bash
 bun install

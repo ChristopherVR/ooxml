@@ -538,7 +538,7 @@ File > Open place, file browser, Save, conflict and read-only handling work with
 | The file opens read-only                                      | Your `canWrite` policy returned false (with the step 3 policy: the file is on someone else's drive).                                                                             |
 | Code `locked` (HTTP 423)                                      | Another application holds a lock on the file (often desktop Office with the file open). Close it there and save again.                                                           |
 | The conflict dialog appears although nobody else edited       | Something else saved the file: OneDrive version history, desktop Office AutoSave, or another tab. The dialog's **Details** list what changed in OneDrive since you opened it.    |
-| Downloads feel slow                                           | Measure with `bun run test:onedrive:speed` (see [Testing OneDrive](onedrive-testing.md)); large decks are limited by the link to OneDrive, not by parsing.                       |
+| Downloads feel slow                                           | Measure with `bun run test:onedrive:speed` (see [Testing OneDrive](onedrive-integration.md#testing)); large decks are limited by the link to OneDrive, not by parsing.           |
 
 ## Try it in the demos
 
@@ -610,7 +610,7 @@ your own account, personal OneDrive included. That is enough for development tes
    ```
 
    It reads the token from `OOXML_ONEDRIVE_ACCESS_TOKEN` and the sharing link from
-   `OOXML_ONEDRIVE_SHARE_URL`; [Testing OneDrive](onedrive-testing.md#run-the-real-service-smoke-check)
+   `OOXML_ONEDRIVE_SHARE_URL`; [Testing OneDrive](onedrive-integration.md#testing)
    shows how to set them without leaving them in your shell history. (`--help` works without the
    build.)
 

@@ -30,19 +30,19 @@ and ownership boundaries. For current priorities and open gaps, see [roadmap.md]
 
 ## Parity harnesses
 
-| Harness                           | What it proves                                                   | Where                                                     |
-| --------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------- |
-| Chart neutral parity (2026-10-08) | pptx object tree and neutral parser agree on 74 classic parts    | `pptx/__tests__/integration/chart-neutral-parity.test.ts` |
-| Chart neutral edit parity (C1)    | nine edits both ways on four charts agree                        | `chart-neutral-edit-parity.test.ts`                       |
-| Chart save parity (C3)            | 13 edits on 75 parts saved both ways                             | `chart-save-parity.test.ts`                               |
-| Chart ChartEx parity (C5)         | every committed chartex part agrees                              | `chart-ex-neutral-parity.test.ts`                         |
-| ChartEx save parity (C5)          | nine edits on 15 chartex parts                                   | `chart-ex-save-parity.test.ts`                            |
-| Excel chart save parity (C2)      | 26 edit kinds on 109 classic parts                               | `xlsx/write/chart-save-parity-*.test.ts`                  |
-| SmartArt text parity (S1)         | every text body of the committed fixtures                        | `smartart-text-neutral-parity.test.ts`                    |
-| SmartArt drawing parity (S3)      | 371 drawing parts, 3014 shapes                                   | `smartart-drawing-shape-neutral-parity.test.ts`           |
-| Choose walkers corpus (step 2)    | every walker over 353 layout definitions                         | `smartart-choose-walkers-corpus.test.ts`                  |
-| DrawingML colour and theme (3)    | 180,651 colour elements and 383 theme parts agree                | `drawingml-color-neutral-parity.test.ts`                  |
-| DrawingML theme matrices (3)      | 383 format schemes, 72,747 style refs, 366 clrMaps, theme writes | `drawingml-theme-format-scheme-parity.test.ts`            |
+| Harness                           | What it proves                                                   | Where                                                             |
+| --------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Chart neutral parity (2026-10-08) | pptx object tree and neutral parser agree on 74 classic parts    | `pptx/__tests__/integration/chart-neutral-parity.test.ts`         |
+| Chart neutral edit parity (C1)    | nine edits both ways on four charts agree                        | `chart-neutral-edit-parity.test.ts`                               |
+| Chart save parity (C3)            | 13 edits on 75 parts saved both ways                             | `chart-save-parity.test.ts`                                       |
+| Chart ChartEx parity (C5)         | every committed chartex part agrees                              | `chart-ex-neutral-parity.test.ts`                                 |
+| ChartEx save parity (C5)          | nine edits on 15 chartex parts                                   | `chart-ex-save-parity.test.ts`                                    |
+| Excel chart save parity (C2)      | 26 edit kinds on 109 classic parts                               | `xlsx/write/chart-save-parity-*.test.ts`                          |
+| SmartArt text parity (S1)         | every text body of the committed fixtures                        | `smartart-text-neutral-parity.test.ts`                            |
+| SmartArt drawing parity (S3)      | 371 drawing parts, 3014 shapes                                   | `smartart-drawing-shape-neutral-parity.test.ts`                   |
+| Choose walkers corpus (step 2)    | every walker over 353 layout definitions                         | `src/core/pptx/core/utils/smartart-choose-walkers-corpus.test.ts` |
+| DrawingML colour and theme (3)    | 180,651 colour elements and 383 theme parts agree                | `drawingml-color-neutral-parity.test.ts`                          |
+| DrawingML theme matrices (3)      | 383 format schemes, 72,747 style refs, 366 clrMaps, theme writes | `drawingml-theme-format-scheme-parity.test.ts`                    |
 
 ### 3.9 pptx strictness and the XML object model (inventory, 2026-11-16)
 

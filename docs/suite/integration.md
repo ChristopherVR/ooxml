@@ -22,7 +22,7 @@ Local profiles are organizational conveniences, not authentication or authorizat
   Connected-file Share uses explicit OneDrive link permissions. Microsoft
   authentication must be provided by the host; there is no bundled registration or simulation.
   See [OneDrive integration and package reference](onedrive-integration.md) and
-  [testing and real-account acceptance](onedrive-testing.md).
+  [testing and real-account acceptance](onedrive-integration.md#testing).
 
 - Import native DOCX, XLSX, PPTX and VSDX files into one IndexedDB library. One persistent document id maps to one live editor tab. Tabs preserve edits while switching applications. Save and Download serialize the current editor model.
 - Create blank documents, workbooks and presentations using the existing engines.

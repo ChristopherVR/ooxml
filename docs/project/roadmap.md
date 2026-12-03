@@ -6,7 +6,7 @@ packages promise (public API, semver, deprecation, and Alpha/Beta/Stable labels)
 [stability policy](stability.md).
 
 The [Office parity checklist](parity-checklist.md) tracks product and shared-layer gaps. This
-roadmap tracks upcoming performance work. The [performance budgets](performance-budgets.md)
+roadmap tracks the remaining shared-area, chart, SmartArt and UI work, and the performance follow-ups. The [performance budgets](performance-budgets.md)
 record the byte limits and tests that guard improvements.
 
 ## Done
@@ -32,8 +32,7 @@ record the byte limits and tests that guard improvements.
   the pptx object-tree writers of run effects, fills and outlines onto the shared writers; painting
   approximated effect DAG members remains open.
 - **One XML model and strict TypeScript in `pptx`:** the whole `pptx` model compiles strict; still
-  relaxed are `pptx/editor/render` (70 source errors), `pptx/automation` (15), `pptx/__tests__`, and
-  197 excluded test files. Moving `pptx` off `XmlObject` onto the shared `xml` area goes alongside
+  relaxed are `pptx/editor/render`, `pptx/automation`, `pptx/__tests__` and the listed test files. Moving `pptx` off `XmlObject` onto the shared `xml` area goes alongside
   tightening those directories. See [agnostic-core-plan.md](../shared/agnostic-core-plan.md) section 3.9 for
   the measured inventory and blockers.
 - **Write each binding's logic once:** presentation controllers, inspector field sections and the

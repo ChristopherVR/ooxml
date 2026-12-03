@@ -2,8 +2,8 @@
 
 This page says what the published packages promise, what counts as a breaking change, how things
 are deprecated, and what the Alpha, Beta and Stable labels on a product mean. It describes the
-rules the 1.0 releases of `ooxml-core`, `docx-core`, `@christophervr/xlsx-core`,
-`docx-viewer-mcp`, `xlsx-viewer-mcp` and `ooxml-mcp` are held to. Releases themselves are
+rules that the 1.0 releases of `ooxml-core`, `docx-core`, `@christophervr/xlsx-core`,
+`docx-viewer-mcp`, `xlsx-viewer-mcp` and `ooxml-mcp` set, and that every later release keeps to. Releases themselves are
 described in [releasing.md](releasing.md), tool definitions in [mcp.md](../shared/mcp.md).
 
 Stable is a statement about API and data safety. It is **not** a claim of Office parity or of

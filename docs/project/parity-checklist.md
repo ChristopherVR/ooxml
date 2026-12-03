@@ -20,8 +20,7 @@ describes; every unticked line here is a known gap in that scope.
   (`src/ui/src/xlsx/dialogs/help-dialogs.ts`), load warnings (`src/core/docx/parse-warnings.ts`,
   `data.warnings` in PowerPoint) and disabled ribbon commands with a reason.
 
-Product trackers: [Excel](../xlsx/dev/parity-status.md), Word ([roadmap](../docx/parity-roadmap.md) and
-[outstanding work](../docx/outstanding-work.md)), PowerPoint
+Product trackers: [Excel](../xlsx/dev/parity-status.md), Word ([roadmap](../docx/parity-roadmap.md)), PowerPoint
 ([limitations](../pptx/guide/limitations.md),
 [ribbon parity](../pptx/guide/ribbon-parity.md) and
 [other tabs](../pptx/guide/ribbon-parity-other-tabs.md),
@@ -54,7 +53,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       combines compatible saved snapshots.
 - [x] **P1** Fonts that are neither installed nor embedded were downloaded only in PowerPoint:
       Word, Excel and Visio now share its webfont fallback (`ooxml-core/text` `webfonts/`,
-      `ooxml-ui/fonts/webfonts.ts`), with metric-compatible stacks wherever they measure and paint
+      `src/ui/src/fonts/webfonts.ts`), with metric-compatible stacks wherever they measure and paint
       text and a bounded wait before showing a file. Off unless the host sets `googleFonts`; the
       suite turns it on from Settings > Fonts. Evidence: `docs/shared/font-loading.md`, each product's
       `webfont-runs.test.ts` and `webfonts.test.ts`.
@@ -2247,7 +2246,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       pending cloud saves separately from local checkpoints and exposes explicit sharing scopes.
       Test transports are test-local; no public mock service or simulation UI ships.
       See [integration and package reference](../suite/onedrive-integration.md) and
-      [acceptance matrix](../suite/onedrive-testing.md).
+      [acceptance matrix](../suite/onedrive-integration.md#testing).
 - [ ] **P1** Real OneDrive personal/work and SharePoint tenant acceptance, including consent,
       deployed-browser CORS, permission revocation, cross-tenant and policy-restricted links.
       The adapter requires host authentication and an item-specific permission resolver; unknown

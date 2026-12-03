@@ -240,9 +240,8 @@ enforces them. The format is load-bearing: the type sets the version bump
 **paths** a commit touches decide which packages release (tests, docs, demos
 and CI never release anything).
 
-- Scope is the package or area: `core`, `web-component`, `bindings`, `react`,
-  `vue`, `angular`, `svelte`, `solid`, `vanilla`, `demo`, `release`, `ci`,
-  `deps`, `docs`.
+- Scope is the area from the root list (`docx`, `ui`, `ci`, `deps`, `docs`, ...);
+  package names are not scopes.
 - Subject: imperative, lower-case, no trailing period, header at most 72
   characters.
 - Write multi-line messages with a real heredoc or `git commit -F <file>`;

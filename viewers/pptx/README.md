@@ -69,7 +69,7 @@ PowerPoint carries no stability label yet: it has not been assessed against the 
 
 ## Privacy and network use
 
-Decks are opened and saved on the device and never uploaded, and nothing collects telemetry. By default the viewers download fonts that are neither installed nor embedded from Google Fonts (`googleFonts: false` or a mirror turns it off); linked media wait for Enable Content (`allowExternalContent`), and collaboration and the AI assistant contact only what you configure once started. Details are in the [PowerPoint section of PRIVACY.md](../../PRIVACY.md#powerpoint-ooxml-uipptx-and-the-pptx--viewer-packages).
+Decks are opened and saved on the device and never uploaded, and nothing collects telemetry. By default the PowerPoint viewers download fonts that are neither installed nor embedded from Google Fonts (`googleFonts: false` or a mirror turns it off); linked media wait for Enable Content (`allowExternalContent`), and collaboration and the AI assistant contact only what you configure once started. Details are in the [PowerPoint section of PRIVACY.md](../../PRIVACY.md#powerpoint-ooxml-uipptx-and-the-pptx--viewer-packages).
 
 ## Samples
 

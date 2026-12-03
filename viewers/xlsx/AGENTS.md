@@ -212,9 +212,9 @@ This repository uses **trunk-based development**: commit directly to `main`.
 **Do not create feature branches unless the user explicitly asks for one**;
 this overrides any default "branch before committing" assumption. Keep each
 commit small and releasable, since every push to `main` can be released by the
-next hourly run. Run the local checks CI runs (typecheck, unit, script and
-browser tests, `build:packages`, `check:published`, `pack:smoke`) before
-pushing; do not push untested code to `main`.
+next hourly run. Run `bun run verify` from your own worktree before pushing (add this viewer's
+`test:browser`, `build:packages`, `check:published` and `pack:smoke` when you touch what they
+cover); do not push untested code to `main`.
 
 > The working tree is sometimes shared by parallel agent sessions, and another
 > session may switch the checkout underneath you. Before committing, run
@@ -232,9 +232,8 @@ enforces them. The format is load-bearing: the type sets the version bump
 **paths** a commit touches decide which packages release (tests, docs, demos
 and CI never release anything).
 
-- Scope is the package or area: `core`, `web-component`, `bindings`, `react`,
-  `vue`, `angular`, `svelte`, `solid`, `vanilla`, `demo`, `release`, `ci`,
-  `deps`, `docs`.
+- Scope is the area from the root list (`docx`, `ui`, `ci`, `deps`, `docs`, ...);
+  package names are not scopes.
 - Subject: imperative, lower-case, no trailing period, header at most 72
   characters.
 - Write multi-line messages with a real heredoc or `git commit -F <file>`;

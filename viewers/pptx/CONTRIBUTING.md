@@ -207,8 +207,8 @@ Pushes to `main` are never scoped.
 
 **Playwright does not run on pull requests from forks.** It needs a dev server
 and a browser per framework and is by far the slowest part of the pipeline, so
-it runs on the push to `main` after merge instead. A maintainer can force the
-full sweep on your PR by adding the `full-ci` label, and will do so for anything
+it runs on the push to `main` after merge instead. A maintainer can ask for the
+full sweep on your PR, and will do so for anything
 touching rendering, layout, or presentation behaviour.
 
 That means a green tick on a fork PR is not proof the e2e suite passes. Run the

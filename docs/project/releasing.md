@@ -71,7 +71,7 @@ See [CONTRIBUTING.md](../../CONTRIBUTING.md#commit-conventions). The `PR hygiene
 
 ## The release workflow
 
-`.github/workflows/release.yml` has the jobs `ci-gate`, `prepare`, `release`, `publish-plan`, `build-core`, `build-packages`, `publish`, `verify-published`, `sign-release`, `attach-release-assets` and `announce-discord`, and two ways to start (hourly schedule, manual dispatch).
+`.github/workflows/release.yml` has the jobs `ci-gate`, `prepare`, `release`, `publish-plan`, `build-core`, `build-packages`, `publish`, `verify-published`, `word-pdf-corpus`, `sign-release`, `attach-release-assets` and `announce-discord`, and two ways to start (hourly schedule, manual dispatch).
 
 **Third-party code never holds a write token.** A job that can write to the repository (`release`, `attach-release-assets`) runs only GitHub's own actions, `git`, `gh` and the dependency-free release scripts; everything else (Bun, the install, the build, git-cliff, cosign) runs in jobs whose token is read-only and hands its results over as artifacts, which the writing job treats as data. Tools run from `node_modules` at the version `bun.lock` pins, never through `bunx` or `npx` of an unlocked package. `scripts/ci/workflow-lint.mjs` (the `supply-chain policy` job of `workflow-lint.yml`, and `scripts/ci/workflow-lint.test.mjs`) fails a change that breaks either rule in any workflow.
 

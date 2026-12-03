@@ -12,7 +12,7 @@ The PowerPoint renderer, web components and browser lifecycle live in `src/ui/sr
 | `pptx-viewer-shared/i18n`   | `ooxml-ui/pptx/i18n`   |
 | `pptx-viewer-shared/ai`     | `ooxml-ui/pptx/ai`     |
 
-**Who imports it.** Only workspace code that is never published: some PowerPoint demos (`demos/pptx/demo-vanilla`, `demos/pptx/demo-host-review`) and the browser tests in `e2e/pptx`. The five framework bindings import `ooxml-ui` directly, and a published binding must not reference this package: `scripts/check-published-shared-refs.mjs` (`bun run check:published-types`) fails when a packed `.d.ts` imports from it. New code should import the `ooxml-ui` entries above; do not add implementations or dependencies here. See [the migration guide](../../../../docs/pptx/dev/shared-migration.md) for ownership and build order.
+**Who imports it.** Only workspace code that is never published: some PowerPoint demos (`demos/pptx/demo-vanilla`, `demos/pptx/demo-host-review`, `demos/pptx/demo-svelte`, `demos/pptx/demo-three-parity`) and the browser tests in `e2e/pptx`. The five framework bindings import `ooxml-ui` directly, and a published binding must not reference this package: `scripts/check-published-shared-refs.mjs` (`bun run check:published-types`) fails when a packed `.d.ts` imports from it. New code should import the `ooxml-ui` entries above; do not add implementations or dependencies here. See [the migration guide](../../../../docs/pptx/dev/shared-migration.md) for ownership and build order.
 
 ## Development
 

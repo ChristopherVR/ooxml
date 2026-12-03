@@ -147,7 +147,7 @@ resolves each family in this order:
    (`isFontFamilyInstalledLocally` in `google-webfonts.ts`); `document.fonts.check` is not used
    because Chromium answers `true` for unknown families. An installed family is never requested.
 3. **Added by the reader.** File > Options > Custom fonts registers a `.ttf`, `.otf`, `.woff` or
-   `.woff2` file for the session (`ooxml-ui/fonts/custom-fonts.ts`). It is not stored.
+   `.woff2` file for the session (`src/ui/src/fonts/custom-fonts.ts`). It is not stored.
 4. **Supplied by the host.** The `fonts` option of every binding and of the building blocks
    (live), through `createPptxHostFonts` (`render/host-fonts-controller.ts`) over the shared
    `createHostFonts`. `prepareDeckWebfonts` waits for them (at most 3 s) before it classifies
@@ -163,7 +163,7 @@ resolves each family in this order:
    (`unregisterFontBytes` and `notifyFontsChanged` on `GlyphOutlineFontCache`). A file two
    viewers on one page share leaves with the last of them (each registration is an owner), and
    when a face's last file leaves, the deck's own embedded font for it draws its outlines again. Slide image exports and vector print carry them as
-   `@font-face` rules (`hostFontFaceRules` in `ooxml-ui/fonts/host-font-css.ts`), and the PDF
+   `@font-face` rules (`hostFontFaceRules` in `src/ui/src/fonts/host-font-css.ts`), and the PDF
    export embeds the byte and local URL entries (`runPdfExport({ hostFonts })`). Vanilla also has
    `PptxViewer.setFonts`. A change or unmount removes the faces; no binding injects a
    `<style>` for them any more (`buildUserFontFaceStyles` is deprecated).
@@ -241,13 +241,13 @@ the font families its package declares from a few small parts (themes, Word's fo
 styles, Excel's style sheet, PowerPoint's presentation part, masters and first slides, Visio's face
 names; `readDeclaredFonts` in `ooxml-core/opc`, inflating only those parts) and injects an early
 stylesheet for the ones neither embedded nor installed (`prefetchWebfonts` in
-`ooxml-ui/fonts/webfonts.ts`, PowerPoint's `prefetchDeckWebfonts`, link id `<id>-prefetch`). The
+`src/ui/src/fonts/webfonts.ts`, PowerPoint's `prefetchDeckWebfonts`, link id `<id>-prefetch`). The
 CSS downloads while the parse runs, so the faces are usually ready by the time the short wait
 below begins. The browser only downloads font files for faces the page draws. The early link is
 kept for the open file and removed with the product's own link when downloads are turned off.
 
 Each PowerPoint binding calls `prepareDeckWebfonts` (`deck-webfont-readiness.ts`), and Word,
-Excel and Visio call `prepareWebfonts` (`ooxml-ui/fonts/webfonts.ts`), between parsing a file and
+Excel and Visio call `prepareWebfonts` (`src/ui/src/fonts/webfonts.ts`), between parsing a file and
 showing it. The wait is deliberately short (`WEBFONT_TIMEOUT_MS`, 150 ms, about the browser's own
 block period for `font-display: swap`): cached faces arrive inside it, and a first download on a
 slow network does not hold the document back:

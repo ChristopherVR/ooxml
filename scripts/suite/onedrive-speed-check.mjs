@@ -1,7 +1,7 @@
 /**
  * Download speed measurement for the OneDrive integration. Live mode needs a short-lived Graph
  * token in the environment; --mock measures a local imitation. Tokens, sharing links, drive paths
- * and temporary download URLs are never printed or stored (see docs/suite/onedrive-testing.md).
+ * and temporary download URLs are never printed or stored (see docs/suite/onedrive-integration.md#testing).
  */
 import {
 	SPEED_USAGE,

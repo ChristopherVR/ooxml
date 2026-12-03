@@ -41,7 +41,7 @@ notes kept out of the build (`srcExclude`).
   - [`storage-integrations.md`](suite/storage-integrations.md): custom storage integrations.
   - [`onedrive-quickstart.md`](suite/onedrive-quickstart.md): the OneDrive quick start.
   - [`onedrive-integration.md`](suite/onedrive-integration.md): the OneDrive storage and sharing reference.
-  - [`onedrive-testing.md`](suite/onedrive-testing.md): testing the OneDrive integration.
+  - [`onedrive-integration.md#testing`](suite/onedrive-integration.md#testing): testing the OneDrive integration.
   - [`office-addins-plan.md`](suite/office-addins-plan.md): Office add-ins and an Office.js-compatible runtime.
   - [`pages-design.md`](suite/pages-design.md): the GitHub Pages design system.
   - [`images/`](suite/images/): screenshots and diagrams the OneDrive guides use.

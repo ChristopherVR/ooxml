@@ -37,14 +37,14 @@ Changes to the editor chrome must reach React, Vue, Angular, Svelte and Vanilla.
 
 ## Verification
 
-Use the user's existing five frontend pages. Do not start or stop development
-servers independently. Check geometry, selected thumbnails, notes expansion and
+Verify changes in the five framework demos (React, Vue, Angular, Svelte and
+Vanilla). Start and stop development servers only through the viewer's scripts. Check geometry, selected thumbnails, notes expansion and
 theme-editor dismissal as well as package builds, types and focused regressions.
 Keep existing mobile sheets and collapsed-ribbon behavior working.
 
 ## Font fields
 
-The user prefers the Vue 4175 font-name and point-size fields. Both fields use
+The font-name and point-size fields follow the Vue layout (port 4175). Both fields use
 12px text with an 18px line height and a 16px chevron in every binding, including
 React. This is an explicit exception to the React visual baseline. Widths remain
 120px and 64px so decimal point sizes do not move adjacent controls. The existing

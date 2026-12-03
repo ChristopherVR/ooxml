@@ -50,13 +50,13 @@ All are wired into `createDefaultRegistry()` in `index.ts`.
 2. Follow the renderer contract (documented on `ElementRenderer` in
    `../types.ts`):
    - Apply the shared `getContainerStyle(element, zIndex)` map (import from
-     `pptx-viewer-shared`, apply with `applyStyleMap` from `../dom.ts`) so the
+     `ooxml-ui/pptx`, apply with `applyStyleMap` from `../dom.ts`) so the
      node is absolutely positioned in unscaled canvas px. The stage scales via
      a CSS transform; do not scale yourself.
    - Set `el.dataset.elementId = element.id` on the root node.
    - Create all DOM via `context.document`, never the global `document`.
-   - Reuse `pptx-viewer-shared` for ALL pure logic (chart view models, table
-     cell styles, ink paths, ...). Grep `packages/vue/src` for the shared
+   - Reuse `ooxml-ui/pptx` for ALL pure logic (chart view models, table
+     cell styles, ink paths, ...). Grep `packages/vue/src` (and `src/ui/src/pptx`) for the shared
      functions its equivalent component calls and call the same ones. Do not
      reimplement math/style logic here.
    - Never mutate `element` or the context.

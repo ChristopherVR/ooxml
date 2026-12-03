@@ -399,7 +399,7 @@ state. Omit the collaboration configuration or leave the room to keep future edi
 reader's File > Options > Trust Center toggle "Download fonts that are not installed or embedded",
 which is off by default (a host value locks the toggle). With
 `{ baseUrl: 'https://fonts.googleapis.com/css2' }` (or a self-hosted mirror) they send the same
-requests PowerPoint does, from the same shared code (`ooxml-core/text`, `ooxml-ui/fonts`): the
+requests PowerPoint does, from the same shared code (`ooxml-core/text`, `src/ui/src/fonts`): the
 public catalogue families (or metric-compatible clones such as Carlito for Calibri) the file
 declares (theme, styles, font table) and the device lacks, then the font files for the faces it
 draws. When downloads are enabled, choosing a new theme or font scheme in Word can cause the same
