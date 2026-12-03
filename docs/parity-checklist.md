@@ -807,8 +807,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Include Devanagari glyph fallback in browser line heights and PDF baselines when the
       requested face is available. The Hindi corpus document (`aee316e22c92`) runs to two pages
       in Print Layout and PDF, as in Word.
-- [ ] **P2** Shape Devanagari syllables and match their text clusters and printer advances in PDF.
-      Line extraction and raster differences remain on `aee316e22c92`.
+- [x] **P2** Shape Devanagari syllables in PDF while preserving each source character for selection.
+- [ ] **P2** Match Word's Devanagari printer advances and line extraction. Text and raster
+      differences remain on `aee316e22c92`.
 - [ ] **P2** The shared chart painter omits classic chart axis titles in Word Print Layout and PDF
       export (`tdf134676`).
 - [ ] **P2** A vertically merged cell with rotated text can force extra pages. `tdf127118` exports

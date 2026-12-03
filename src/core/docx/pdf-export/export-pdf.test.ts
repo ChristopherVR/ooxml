@@ -169,6 +169,14 @@ describe('exportDocxPdf', () => {
 		expect(inspect(bytes).content).toMatch(/<[\da-f]{4}> <00410042>/i);
 	});
 
+	it('reorders a pre-base Devanagari vowel while preserving the selectable text', async () => {
+		const { model } = await docx(paragraph('कि ख'));
+		const fonts = [{ family: 'Calibri', data: syntheticLigatureTrueType('devanagari') }];
+		const { bytes } = await exportDocxPdf(model, { fonts });
+		expect(await pdfLines(bytes)).toEqual([['किख']]);
+		expect(inspect(bytes).raw).toContain('/W [0 [500 700 600 300 700]]');
+	});
+
 	it('writes the measured Word PDF width for a glyph just under a half unit', async () => {
 		const data = syntheticTrueType();
 		const font = parseTrueType(data)!;

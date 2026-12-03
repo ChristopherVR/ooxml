@@ -102,9 +102,20 @@ export function syntheticTrueType(
 	return Uint8Array.from([...header, ...directory, ...body]);
 }
 
-/** The same fixture with a standard Latin ligature mapping AB to B's outline. */
-export function syntheticLigatureTrueType(): Uint8Array {
-	const source = parseTrueType(syntheticTrueType())!;
+/** Map AB or a Devanagari syllable to the second glyph's outline. */
+export function syntheticLigatureTrueType(script: 'latin' | 'devanagari' = 'latin'): Uint8Array {
+	const indic = script === 'devanagari';
+	const source = parseTrueType(
+		syntheticTrueType(
+			indic
+				? [
+						[0x915, 1],
+						[0x916, 2],
+						[0x93f, 2],
+					]
+				: [],
+		),
+	)!;
 	const tables = Array.from(
 		source.tables,
 		([tag, { offset, length }]) => [tag, source.data.subarray(offset, offset + length)] as const,
@@ -112,11 +123,11 @@ export function syntheticLigatureTrueType(): Uint8Array {
 	const gsub = Uint8Array.from([
 		...[1, 0, 10, 30, 44].flatMap(be16), // Header.
 		...be16(1),
-		...be32(0x6c61746e),
-		...[8, 4, 0, 0, 0xffff, 1, 0].flatMap(be16), // Latin script.
+		...be32(indic ? 0x64657632 : 0x6c61746e), // dev2 or latn.
+		...[8, 4, 0, 0, 0xffff, 1, 0].flatMap(be16),
 		...be16(1),
-		...be32(0x6c696761),
-		...[8, 0, 1, 0].flatMap(be16), // Standard ligatures.
+		...be32(indic ? 0x616b686e : 0x6c696761), // akhn or liga.
+		...[8, 0, 1, 0].flatMap(be16),
 		...[1, 4, 4, 0, 1, 8].flatMap(be16), // Ligature substitution lookup.
 		...[1, 8, 1, 14, 1, 1, 1, 1, 4, 2, 2, 2].flatMap(be16),
 	]);

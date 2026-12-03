@@ -7,6 +7,7 @@ pptx bundle. Licenses as declared by the versions resolved in bun.lock.
 
 jszip                  (MIT OR GPL-3.0-or-later; used under MIT)  https://github.com/Stuk/jszip
 fast-xml-parser        MIT                                        https://github.com/NaturalIntelligence/fast-xml-parser
+fontkit                MIT                                        https://github.com/foliojs/fontkit
 @xmldom/xmldom         MIT                                        https://github.com/xmldom/xmldom
 utif                   MIT                                        https://github.com/photopea/UTIF.js
 pako (via utif)        (MIT AND Zlib)                             https://github.com/nodeca/pako

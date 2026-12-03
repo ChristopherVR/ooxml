@@ -26,6 +26,7 @@ import {
 } from '../../pdf/write/pdf-fonts';
 import { isSymbolEncodedFont, visualBidiText } from '../../text/index';
 import type { FontGlyphCluster } from '../../text/truetype/ligature-substitution';
+import type { IndicShaper } from '../../text/truetype/indic-shaping';
 import { usesStandardLigatures } from '../ligatures';
 
 /** The symbol-font conversions the text writer uses, loaded with the PDF export's glyph tables. */
@@ -41,6 +42,7 @@ import { smallCapsRuns } from '../caps-display';
 import { wordPdfPx } from './pdf-units';
 import type { WordFragmentPlacement } from './pdf-word-advances';
 import type { SmallCapsPdfLine } from './pdf-word-small-caps';
+import { paintIndicText } from './pdf-indic-text';
 
 export { cssRgba };
 
@@ -94,6 +96,7 @@ export class DocxPdfText {
 	emboldenMissingBold = true;
 	/** Tab leader placement and Word's baseline grid (`pdf-text-extras`), loaded with the export. */
 	leaders: typeof import('./pdf-text-extras') | undefined;
+	shapeIndic: IndicShaper | undefined;
 	/** The height of the page being drawn, whose rows Word's baselines are counted on. */
 	pageHeightPx = 0;
 	/** The page x of the space text is drawn in (a text box's), where the leader grid is anchored. */
@@ -499,17 +502,21 @@ export class DocxPdfText {
 			if (embedded.family.toLowerCase() === family.toLowerCase())
 				this.report.embedded(embedded.family);
 			else this.report.substituted(family, embedded.family);
-			const shaped = usesStandardLigatures(fragment.ligatures)
-				? embedded.standardLigatures(text)
-				: undefined;
+			const indic = this.shapeIndic?.(embedded.font, text, font.kerning === 'normal');
+			const shaped =
+				!indic && usesStandardLigatures(fragment.ligatures)
+					? embedded.standardLigatures(text)
+					: undefined;
 			// Nominal pair adjustments also supply the fallback when the Word grid cannot be used.
 			const kerning =
-				font.kerning === 'normal' ? pairAdjustments(embedded, text, shaped) : undefined;
+				!indic && font.kerning === 'normal' ? pairAdjustments(embedded, text, shaped) : undefined;
 			const kerned = kerning ? kerning.reduce((sum, value) => sum + value, 0) / 1000 : 0;
-			const advance = shaped
-				? shaped.reduce((sum, { glyph }) => sum + embedded.font.advance(glyph), 0) /
-					embedded.font.unitsPerEm
-				: embedded.width(text);
+			const advance = indic
+				? indic.reduce((sum, glyph) => sum + glyph.xAdvance, 0) / embedded.font.unitsPerEm
+				: shaped
+					? shaped.reduce((sum, { glyph }) => sum + embedded.font.advance(glyph), 0) /
+						embedded.font.unitsPerEm
+					: embedded.width(text);
 			const scale = fit((advance + kerned) * sizePx);
 			// The family has no bold face: thicken the regular one, as Word does.
 			const embolden = this.emboldenMissingBold && bold && !embedded.bold;
@@ -529,6 +536,11 @@ export class DocxPdfText {
 				...(drawPx !== sizePx ? { drawSize: drawPx } : {}),
 				...(space ? { word: wordSpacing(scale, embedded.width(' ') * sizePx) } : {}),
 			};
+			if (indic) {
+				paintIndicText(page, embedded, sizePx, x, y, indic, options, space);
+				if (embolden) page.restore();
+				return;
+			}
 			const shown = space ? `${text} ` : text;
 			if (shaped)
 				options.glyphs = space ? [...shaped, { glyph: embedded.glyphOf(32), text: ' ' }] : shaped;

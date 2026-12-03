@@ -376,6 +376,7 @@
 		"emf-converter": "^5.0.4",
 		"fast-xml-parser": "^5.12.1",
 		"fflate": "^0.8.3",
+		"fontkit": "3.0.0",
 		"jpeg-js": "0.4.4",
 		"jszip": "^3.10.2",
 		"lib0": "^0.2.120",

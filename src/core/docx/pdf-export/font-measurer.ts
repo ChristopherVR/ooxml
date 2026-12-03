@@ -18,6 +18,7 @@ import { designTextWidthEm, isEastAsianChar, officeFontVerticalMetrics } from '.
 import type { PdfSymbolGlyph } from '../../pdf/write/pdf-embedded-font';
 import { pairKerning, type PairKerning } from '../../text/truetype/kerning';
 import { standardLatinLigatureClusters } from '../../text/truetype/ligature-substitution';
+import type { IndicShaper } from '../../text/truetype/indic-shaping';
 import { smallCapsRuns } from '../caps-display';
 import { usesStandardLigatures } from '../ligatures';
 import { DocxPdfFontFiles, type DocxPdfFontMatch, type FontFace } from './font-files';
@@ -38,6 +39,7 @@ export interface FontFileMeasurerOptions {
 	estimate?: TextMeasurer;
 	/** Lets a symbol font's file measure the Unicode equivalents of its pictures (list labels). */
 	symbolGlyph?: PdfSymbolGlyph;
+	shapeIndic?: IndicShaper;
 }
 
 /**
@@ -142,6 +144,12 @@ export function createFontFileMeasurer(
 	/** Width in em of `text` in `face`; characters the face lacks are estimated. */
 	const faceWidth = (text: string, face: FontFace, spec: LayoutFontSpec, kern: boolean) => {
 		const { font } = face;
+		const indic = options.shapeIndic?.(font, text, kern);
+		if (indic)
+			return {
+				em: indic.reduce((sum, glyph) => sum + glyph.xAdvance, 0) / font.unitsPerEm,
+				hasMissing: false,
+			};
 		const pairs = kern ? kernOf(face) : undefined;
 		const symbolGlyph = options.symbolGlyph;
 		let units = 0;

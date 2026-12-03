@@ -60,6 +60,8 @@ import type { PdfAProfile } from '../../pdf/write/pdf-archive';
 import type { PdfAttachment } from '../../pdf/write/pdf-attachments';
 import type { PdfOptimizeOptions } from '../../pdf/write/pdf-picture-resource';
 import { archiveOptions } from './pdf-archive-options';
+import { documentParagraphs } from '../cell-blocks';
+import { documentBlockLists } from '../document-paragraphs';
 
 export type {
 	DocxPdfFontMeasurement,
@@ -268,17 +270,25 @@ export async function exportDocxPdf(
 			]
 		: supplied;
 	const files = new DocxPdfFontFiles(fonts, options.fontSubstitutions);
+	const devanagari = /\p{Script=Devanagari}/u;
+	const needsShaping =
+		files.faces.length > 0 &&
+		documentBlockLists(model).some((blocks) =>
+			documentParagraphs(blocks).some(({ runs }) => runs.some(({ text }) => devanagari.test(text))),
+		);
 	// The symbol fonts' glyph tables load with the export, not with the docx entry points.
-	const [symbols, extras, { DocxPdfDrawings }] = await Promise.all([
+	const [symbols, extras, { DocxPdfDrawings }, indic] = await Promise.all([
 		import('../../text/symbol-fonts'),
 		import('./pdf-text-extras'),
 		import('./pdf-drawings'),
+		needsShaping ? import('../../text/truetype/indic-shaping') : undefined,
 	]);
+	const shapeIndic = indic?.createIndicShaper();
 	const symbolGlyph = extras.wordSymbolGlyph();
 	const fileMeasurer: FontFileMeasurer | undefined =
 		options.measurer || !files.faces.length
 			? undefined
-			: createFontFileMeasurer(files, { symbolGlyph });
+			: createFontFileMeasurer(files, { symbolGlyph, ...(shapeIndic ? { shapeIndic } : {}) });
 	const measurer = options.measurer ??
 		fileMeasurer ?? {
 			...createFakeMeasurer(),
@@ -358,6 +368,7 @@ export async function exportDocxPdf(
 		extras,
 	);
 	text.leaders = extras;
+	text.shapeIndic = shapeIndic;
 	// Colour glyphs (emoji) load only with a supplied font that has colour layers.
 	if (text.fonts.fonts.some((face) => face.font.tables.has('COLR')))
 		text.colour = await import('./pdf-colour-glyphs');
