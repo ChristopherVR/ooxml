@@ -109,23 +109,30 @@ describe('exportDocxPdf navigation and structure', () => {
 		).toBe('2:05 PMSaved');
 	});
 
-	it('prints bold errors for unresolved bookmark fields and retains locked results', async () => {
-		const simple = (instruction: string, cache: string, locked = false) =>
-			`<w:p><w:fldSimple w:instr="${instruction}"${locked ? ' w:fldLock="true"' : ''}>${run(cache)}</w:fldSimple></w:p>`;
+	it('reverses bold on unresolved bookmark fields and retains locked results', async () => {
+		const simple = (instruction: string, cache: string, locked = false, properties = '') =>
+			`<w:p>${properties}<w:fldSimple w:instr="${instruction}"${locked ? ' w:fldLock="true"' : ''}>${run(cache)}</w:fldSimple></w:p>`;
 		const { model } = await docx(
 			simple('PAGEREF Missing', '9') +
 				simple('PAGEREF Missing', '9', true) +
 				simple('REF Missing', 'Cache') +
 				simple('NOTEREF Missing', '9') +
 				heading(1, 'Target', 'Target') +
-				simple('PAGEREF target', '1'),
+				simple('PAGEREF target', '1') +
+				simple('PAGEREF Missing', '9', false, '<w:pPr><w:pStyle w:val="Bold"/></w:pPr>'),
+			{
+				'word/styles.xml': `<w:styles xmlns:w="${W}"><w:style w:type="paragraph" w:styleId="Bold"><w:rPr><w:b/></w:rPr></w:style></w:styles>`,
+			},
+			`<Relationship Id="styles" Type="${R}/styles" Target="styles.xml"/>`,
 		);
 		const { bytes } = await exportDocxPdf(model, { measurer });
 		const page = await (await openPdf(bytes)).page(0);
 		expect(page.spans.map((span) => span.text.trim()).join(' ')).toBe(
-			'Error! Bookmark not defined. 9 Error! Reference source not found. Error! Bookmark not defined. Target 1',
+			'Error! Bookmark not defined. 9 Error! Reference source not found. Error! Bookmark not defined. Target 1 Error! Bookmark not defined.',
 		);
-		expect(page.spans.find((span) => span.text.startsWith('Error!'))?.font.bold).toBe(true);
+		expect(
+			page.spans.filter((span) => span.text.startsWith('Error!')).map((span) => span.font.bold),
+		).toEqual([true, true, true, false]);
 	});
 
 	it('turns hyperlinks and cross-references into link annotations', async () => {

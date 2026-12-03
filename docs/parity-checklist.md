@@ -611,6 +611,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `tdf106690-cell`. The export follows the observed Word behavior for those cases.
 - [x] **P2** Refresh unlocked numeric `PAGEREF` fields for bookmarked body paragraphs during
       PDF export. Table of contents entries in `tdf164905` now show the current page number.
+- [x] **P2** Reverse the inherited bold weight for a broken bookmark field. In `tdf164905`,
+      the error appears in regular weight next to the bold table of contents text.
 - [ ] **P2** Resolve relative `PAGEREF` switches and locate bookmarks within paragraphs that span
       pages. Header and footer cross-references still need pagination support.
 - [x] **P2** Rasterize flat front-facing `w14:scene3d` effects on runs and list markers. The third

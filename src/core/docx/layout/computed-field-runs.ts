@@ -103,7 +103,7 @@ function patched(run: LayoutRun, patch: Patch, first: boolean): LayoutRun {
 		sourceLength,
 		...(first && result?.fontFamily ? { fontFamily: result.fontFamily } : {}),
 		...(first && result?.fontSizePt ? { fontSizePt: result.fontSizePt } : {}),
-		...(first && result?.bold ? { bold: true } : {}),
+		...(first && result?.toggleBold ? { bold: !run.bold } : {}),
 	};
 }
 

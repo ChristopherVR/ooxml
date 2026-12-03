@@ -38,8 +38,8 @@ export interface ComputedFieldResult {
 	charFormat?: boolean;
 	fontFamily?: string;
 	fontSizePt?: number;
-	/** Word prints a broken cross-reference in bold. */
-	bold?: true;
+	/** Word inverts bold on the result of a broken cross-reference. */
+	toggleBold?: true;
 }
 
 /** The computed results of one document's fields. */
@@ -119,7 +119,7 @@ export function computedFields(
 				return {
 					text:
 						name === 'REF' ? 'Error! Reference source not found.' : 'Error! Bookmark not defined.',
-					bold: true,
+					toggleBold: true,
 				};
 			}
 			if (name === 'DOCPROPERTY') {
