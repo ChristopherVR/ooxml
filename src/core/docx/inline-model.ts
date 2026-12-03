@@ -196,6 +196,8 @@ export interface PicturePlacement {
 	wrapSidesPx?: { left: number; right: number };
 	/** Clearance above a wrapping object (`distT` plus `effectExtent`). */
 	wrapTopPx?: number;
+	/** Clearance below a wrapping object (`distB` plus `effectExtent`). */
+	wrapBottomPx?: number;
 	/**
 	 * `layoutInCell="0"`: an object anchored in a table cell is positioned on the page instead of in
 	 * the cell. Word honours it only before compatibility mode 15; absent means the default, `1`.

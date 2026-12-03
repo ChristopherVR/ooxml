@@ -389,6 +389,8 @@ export function floatBox(
 		...(float.wrap ? { wrap: float.wrap } : {}),
 		...(float.wrapText ? { wrapText: float.wrapText } : {}),
 		...(float.wrapSidesPx ? { wrapSidesPx: float.wrapSidesPx } : {}),
+		...(float.wrapTopPx ? { wrapTopPx: float.wrapTopPx } : {}),
+		...(float.wrapBottomPx ? { wrapBottomPx: float.wrapBottomPx } : {}),
 		...(inCell ? { inCell: true } : {}),
 	};
 }

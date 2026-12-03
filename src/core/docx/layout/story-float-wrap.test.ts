@@ -134,18 +134,19 @@ it('keeps wrapping on pages that only exist after reflow', async () => {
 	}
 });
 
-it('turns only wrapping page floats into exclusions with side clearance', async () => {
+it('turns only wrapping page floats into exclusions with clearance on each side', async () => {
 	const model = await load('header-shape-wrap-square');
 	const { pages } = layoutDocumentModel(model, measure);
 	const picture = at(at(createPageStories(model, pages, measure)(0), 0).floats, 0);
+	const verticalClearancePx = 4.8;
 	expect(
 		floatExclusions([picture, { ...picture, inCell: true }, { ...picture, wrap: 'none' }]),
 	).toEqual([
 		{
 			xPx: picture.xPx - 12,
-			yPx: picture.yPx,
+			yPx: picture.yPx - verticalClearancePx,
 			widthPx: picture.widthPx + 24,
-			heightPx: picture.heightPx,
+			heightPx: picture.heightPx + verticalClearancePx + verticalClearancePx,
 			topAndBottom: false,
 			bothSides: true,
 		},

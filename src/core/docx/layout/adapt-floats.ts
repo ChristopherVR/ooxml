@@ -103,6 +103,7 @@ export function paragraphFloats(
 				: {}),
 			...(placement?.wrapSidesPx ? { wrapSidesPx: placement.wrapSidesPx } : {}),
 			...(placement?.wrapTopPx ? { wrapTopPx: placement.wrapTopPx } : {}),
+			...(placement?.wrapBottomPx ? { wrapBottomPx: placement.wrapBottomPx } : {}),
 			...(placement?.alignV ? { alignV: placement.alignV } : {}),
 			...(placement?.offsetYPx !== undefined
 				? { offsetYPx: anchorOffsetPx(placement.offsetYPx, placement.truncateOffsetsToTwips) }

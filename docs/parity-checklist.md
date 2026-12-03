@@ -1259,6 +1259,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       anchor text. Word uses the bottom margin in compatibility mode 15 and the paper edge in
       earlier modes. If the object would cover the anchor line, both move to the next page.
       Objects using `wrapNone` may overlap the margin and paper edge (#354, `layout/floats.test.ts`).
+- [x] **P2** Text wrapping above and below floating drawings includes the authored distances and
+      effect extents. The clearances change text flow while the drawing keeps its position and size.
 - [x] **P2** A wrapping picture anchored after a paragraph's final explicit page break
       follows the break onto the next page when the body continues. The Word PDF corpus case
       `tdf153613_anchoredAfterPgBreak3.docx` verifies the picture's page and the following text wrap.

@@ -31,16 +31,26 @@ export function wrapsText(float: Pick<LayoutFloatBox, 'wrap'>): boolean {
 export function floatExclusion(
 	float: Pick<
 		LayoutFloatBox,
-		'xPx' | 'yPx' | 'widthPx' | 'heightPx' | 'wrap' | 'wrapText' | 'wrapSidesPx'
+		| 'xPx'
+		| 'yPx'
+		| 'widthPx'
+		| 'heightPx'
+		| 'wrap'
+		| 'wrapText'
+		| 'wrapSidesPx'
+		| 'wrapTopPx'
+		| 'wrapBottomPx'
 	>,
 ): Exclusion {
 	const left = float.wrapSidesPx?.left ?? SIDE_DISTANCE_PX;
 	const right = float.wrapSidesPx?.right ?? SIDE_DISTANCE_PX;
+	const top = float.wrapTopPx ?? 0;
+	const bottom = float.wrapBottomPx ?? 0;
 	return {
 		xPx: float.xPx - left,
-		yPx: float.yPx,
+		yPx: float.yPx - top,
 		widthPx: float.widthPx + left + right,
-		heightPx: float.heightPx,
+		heightPx: float.heightPx + top + bottom,
 		topAndBottom: float.wrap === 'topAndBottom',
 		...(float.wrapText === 'bothSides' ? { bothSides: true } : {}),
 	};

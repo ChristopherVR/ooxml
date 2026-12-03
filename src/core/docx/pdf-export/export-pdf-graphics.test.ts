@@ -657,6 +657,27 @@ describe('exportDocxPdf graphics', () => {
 		expect(report.omitted).toEqual([]);
 	});
 
+	it('wraps body lines using the clearances above and below a floating shape', async () => {
+		const drawing = anchor(4, 'margin:left', 'page:104', 'topAndBottom', 1, {
+			widthPt: 468,
+			heightPt: 44,
+		})
+			.replace('distT="0" distB="0"', 'distT="76200" distB="63500"')
+			.replace(
+				'<wp:effectExtent l="0" t="0" r="0" b="0"/>',
+				'<wp:effectExtent l="0" t="0" r="0" b="25400"/>',
+			);
+		const { model } = await docx(
+			`<w:p><w:r><w:t>Anchor</w:t></w:r>${drawing}</w:p>${para('First')}`,
+		);
+		const layout = layoutDocumentModel(model, { ...measurer, lineHeightOf: () => 20 });
+		const page = layout.pages[0];
+		const first = page?.columns[0]?.blocks[1];
+		if (!page || first?.kind !== 'paragraph') throw new Error('Expected the following paragraph');
+		expect((page.marginTopPx + first.yPx + (first.lines[0]?.yPx ?? 0)) * 0.75).toBeCloseTo(155);
+		expect((page.floats?.[0]?.yPx ?? 0) * 0.75).toBeCloseTo(104);
+	});
+
 	it.each(['paragraph', 'page'])(
 		'uses the Word PDF page origin for a footer picture anchored to %s',
 		async (from) => {
