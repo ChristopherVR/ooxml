@@ -50,7 +50,7 @@ describe('text box content', () => {
 			.runs.flatMap((run) => (run.image?.shape?.preset === 'rect' ? [run.image] : []))
 			.at(0);
 		expect(red?.textBoxContent).toBeDefined();
-		expect(shapePaint(red!).chart?.textColor).toBe('#FFFFFF');
+		expect(shapePaint(red!, shapes.model.theme).chart?.textColor).toBe('#FFFFFF');
 		const { model } = await loadDocx(await letterheadFixture());
 		const [box, line] = drawings(headerParagraph(model));
 		expect(shapePaint(box!, model.theme).chart?.textColor).toBe('#000000');

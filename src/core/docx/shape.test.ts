@@ -219,7 +219,7 @@ describe('shape drawing', () => {
 		).documentElement;
 		const label = svg.getElementsByTagName('text')[0]!;
 		expect(label.textContent).toBe(text);
-		expect(label.getAttribute('fill')).toBe('#FFFFFF');
+		expect(label.getAttribute('fill')).toBe('#000000');
 		expect(label.hasAttribute('data-extra')).toBe(false);
 	});
 
