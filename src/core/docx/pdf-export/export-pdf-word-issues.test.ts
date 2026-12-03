@@ -237,8 +237,9 @@ describe('Word PDF export regressions', () => {
 		expect(center(rows[0]!)).toBeCloseTo(center(rows[6]!));
 		expect((rows[6]!.heightPx - rows[0]!.heightPx) * 0.75).toBeCloseTo(5.75);
 		const content = streams((await exportFixture('borders')).bytes);
-		expect(content).toMatch(/ 0\.64 re\nf/);
-		expect(content).toMatch(/ 2\.88 re\nf/);
+		// Native Word writes the paragraph rules in page points, with the wider rule ends.
+		expect(content).toMatch(/69\.384 [\d.]+ 456\.55 0\.48 re\nf\*/);
+		expect(content).toMatch(/69\.384 [\d.]+ 456\.55 2\.16 re\nf\*/);
 	});
 
 	it('draws each underline as a continuous font-sized rectangle', async () => {

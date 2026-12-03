@@ -46,8 +46,8 @@ export interface DocxPdfPainter {
 const borderWidth = (border: LayoutBorder | undefined) => (border ? border.widthPx : 0);
 
 /** Word writes WordprocessingML shading with three decimal places and a gray operator for neutrals. */
-function setShadingColor(page: PdfVectorPage, color: string): boolean {
-	const rgba = cssRgba(color);
+function setShadingColor(page: PdfVectorPage, color: string, fallback?: string): boolean {
+	const rgba = cssRgba(color) ?? cssRgba(fallback);
 	if (!rgba || !rgba.a) return false;
 	const component = (value: number) => Math.round(value * 1000) / 1000;
 	const r = component(rgba.r);
@@ -129,6 +129,49 @@ function paintPageParagraphShading(
 		page.rect(native(left), native(bottom), native(right - left), native(top - bottom));
 		page.op('f*');
 	});
+}
+
+/** An isolated bottom border uses the same horizontal outset as an unbordered paragraph fill. */
+function paintPageParagraphBottomRule(
+	page: PdfVectorPage,
+	frame: LayoutParagraphFrame,
+	pageHeightPx: number,
+	x: number,
+	textBottom: number,
+): boolean {
+	const borders = frame.borders;
+	const border = borders?.bottom;
+	if (
+		!border ||
+		border.style !== 'solid' ||
+		border.compound ||
+		border.shadow ||
+		borders.top ||
+		borders.left ||
+		borders.right ||
+		frame.shading
+	)
+		return false;
+
+	const thickness = wordPdfBorderPx(border.widthPx);
+	if (thickness <= 0) return true;
+	const start = wordPdfBoxOriginPx(x) + wordPdfPx(frame.leftPx);
+	const outset = (12 * 96) / 600;
+	const column = (px: number) => Math.fround(wordPdfPageColumnPx(px, page.width / 0.75) * 0.75);
+	const left = column(start - outset);
+	const right = column(start + wordPdfPx(frame.widthPx) + outset);
+	const lineTop = wordPdfBoxOriginPx(textBottom) + wordPdfBorderPx(border.spacePx);
+	const top = wordPdfPageRowPt(lineTop, pageHeightPx);
+	const bottom = wordPdfPageRowPt(lineTop + thickness, pageHeightPx);
+	const boxHeight = wordPdfPx(pageHeightPx) * 0.75;
+	const height = Math.fround(boxHeight - bottom) - Math.fround(boxHeight - top);
+	const native = (value: number) => Number(value.toPrecision(5));
+	inWordPdfPagePoints(page, pageHeightPx, () => {
+		if (!setShadingColor(page, border.color, '#000000')) return;
+		page.rect(native(left), native(bottom), native(right - left), native(height));
+		page.op('f*');
+	});
+	return true;
 }
 
 /** Shading and borders inside a box `frame.widthPx` wide and `height` tall (a CSS border box). */
@@ -260,14 +303,9 @@ export function paintParagraph(
 		hooks?.decoration();
 		const { topPx, heightPx } = paragraphFrameBounds(box.frame, box.heightPx);
 		const pageHeight = painter.pageHeightPx;
-		if (
-			pageHeight &&
-			box.frame.shading &&
-			!box.frame.borders &&
-			!text.origin &&
-			!box.floating &&
-			!cellText
-		) {
+		const onPage = pageHeight && !text.origin && !box.floating && !cellText;
+		const lastLine = box.lines.at(-1);
+		if (onPage && box.frame.shading && !box.frame.borders) {
 			const nextFrame = next?.kind === 'paragraph' && !next.floating ? next.frame : undefined;
 			const extendsToNext =
 				nextFrame?.shading &&
@@ -290,7 +328,20 @@ export function paintParagraph(
 				paintTop,
 				bottom - paintTop,
 			);
-		} else paragraphFrame(page, box.frame, frameX, y + topPx, heightPx);
+		} else if (
+			!(
+				onPage &&
+				lastLine?.fragments.some((fragment) => fragment.object || fragment.text.trim()) &&
+				paintPageParagraphBottomRule(
+					page,
+					box.frame,
+					pageHeight,
+					frameX,
+					y + lastLine.yPx + lastLine.heightPx,
+				)
+			)
+		)
+			paragraphFrame(page, box.frame, frameX, y + topPx, heightPx);
 	}
 	hooks?.beginParagraph(box, x, y);
 	text.paragraphXPx = x;

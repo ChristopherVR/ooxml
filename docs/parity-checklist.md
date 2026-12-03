@@ -595,6 +595,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       border-only rasters of all 12 native padding and page-size probes match pixel for pixel.
 - [x] **P2** Paint unbordered paragraph shading past the indents and through shared spacing.
       Native indented and spaced paragraphs verify the bounds, and page one of `tdf153136` is exact.
+- [x] **P2** Paint single bottom borders below populated paragraphs on Word's page grid.
+      Native spacing, border-width and indent probes verify the horizontal outset.
 - [x] **P2** Export Word's column separator between used section columns down to their shared
       content limit. With the separator on page three, `tdf153136` matches Word pixel for pixel.
 - [x] **P2** Round glyph advance widths through Word's fractional PDF width grid. The native
