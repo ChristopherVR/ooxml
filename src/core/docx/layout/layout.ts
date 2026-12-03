@@ -19,21 +19,10 @@ import { reviewDocumentFormatting, reviewFormattingWarnings } from '../review-do
 import { storyTextBoxLayouts } from './story-flow';
 import { createStoryMargins } from './story-margins';
 import { createStoryWrap } from './story-floats';
-import { hasParagraphCache, registerParagraphCache } from './paragraph-cache';
+import { withParagraphCache } from './paragraph-cache';
 export { storyTextBoxLayouts } from './story-flow';
 
 const EMPTY_EXCLUSIONS = new Map<number, Exclusion[]>();
-
-function passCachedMeasurer(measurer: TextMeasurer): TextMeasurer {
-	if (hasParagraphCache(measurer)) return measurer;
-	const wrapped: TextMeasurer = {
-		widthOf: (text, font) => measurer.widthOf(text, font),
-		lineHeightOf: (font) => measurer.lineHeightOf(font),
-		...(measurer.ascentOf ? { ascentOf: measurer.ascentOf.bind(measurer) } : {}),
-	};
-	registerParagraphCache(wrapped, { readOnly: true, objectOnly: true });
-	return wrapped;
-}
 
 /** Paginates an engine-native `LayoutDocumentInput` (bypasses the DocumentModel adapter). */
 export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasurer): LayoutResult {
@@ -49,7 +38,7 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 		);
 	// Share a per-call WeakMap paragraph cache across float-convergence passes so unaffected
 	// paragraphs (and table cells/footnotes) are measured once instead of up to 4 times.
-	const activeMeasurer = hasFloatsOrFrames ? passCachedMeasurer(measurer) : measurer;
+	const activeMeasurer = hasFloatsOrFrames ? withParagraphCache(measurer) : measurer;
 	const pinnedFloatingTables = new Map<string, { pageIndex: number; yPx: number }>();
 	let sectionEndPages: number[] = [];
 	let sectionNotes: string[][] = [];

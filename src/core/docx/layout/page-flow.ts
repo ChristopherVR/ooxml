@@ -2,6 +2,7 @@ import { SectionFlow } from './section-flow';
 import { FOOTNOTE_SEPARATOR_PX } from './page-cursor';
 import { balanceColumns, canBalanceBlock } from './balance-columns';
 import type { TextMeasurer } from './measure';
+import { withParagraphCache } from './paragraph-cache';
 import type { LayoutDocumentInput, LayoutSection, StoryExclusions, StoryMargins } from './input';
 import type { LayoutPageBox, LayoutResult } from './result';
 import { inFlow } from './result';
@@ -145,6 +146,8 @@ export function layoutSections(
 				}
 			: undefined;
 	let previousFlow: SectionFlow | undefined;
+	// Balancing lays a section out up to 17 times at one column width: measure each paragraph once.
+	let balanceMeasurer: TextMeasurer | undefined;
 	let canReusePrefix = Boolean(prefixReuse && prefixReuse.beforePage > 0);
 	input.sections.forEach((section, index) => {
 		const sectionNoteList: string[] = [];
@@ -222,13 +225,16 @@ export function layoutSections(
 			next.page.widthPx === section.page.widthPx &&
 			next.page.heightPx === section.page.heightPx &&
 			(!section.verticalAlign || section.verticalAlign === 'top');
+		const sectionMeasurer = wantsBalance
+			? (balanceMeasurer ??= withParagraphCache(measurer))
+			: measurer;
 		const basePages = wantsBalance ? pages.slice() : [];
 		const baseTail =
 			wantsBalance && continueAt !== undefined ? structuredClone(pages.at(-1)) : undefined;
 		let flow = new SectionFlow(
 			section,
 			pages,
-			measurer,
+			sectionMeasurer,
 			note,
 			index,
 			exclusionsFor(pages),
@@ -271,7 +277,7 @@ export function layoutSections(
 					const trial = new SectionFlow(
 						section,
 						trialPages,
-						measurer,
+						sectionMeasurer,
 						(message) => trialNotes.push(message),
 						index,
 						exclusionsFor(trialPages),

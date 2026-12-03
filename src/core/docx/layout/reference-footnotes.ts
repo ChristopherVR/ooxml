@@ -15,6 +15,8 @@ export function createReferenceFootnotes(
 ): ReferenceFootnotes {
 	const cache = new Map<string, LayoutFootnoteBox>();
 	return (paragraph, lines, includeUnanchored) => {
+		// Most paragraphs have no notes: skip collecting their fragments' references (#700).
+		if (!paragraph.footnotes?.length) return [];
 		const selected = new Set(
 			lines.flatMap((line) =>
 				line.fragments.map((fragment) => paragraph.runs[fragment.runIndex]?.footnoteReferenceId),
