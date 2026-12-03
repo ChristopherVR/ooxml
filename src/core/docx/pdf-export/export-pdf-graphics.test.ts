@@ -141,6 +141,18 @@ const omittedKinds = (report: { omitted: { kind: string }[] }) => report.omitted
 afterEach(() => vi.unstubAllGlobals());
 
 describe('exportDocxPdf graphics', () => {
+	it('uses Word’s RGB precision for text, paragraph shading and borders', async () => {
+		const { model } = await docx(`<w:p><w:pPr>
+			<w:pBdr><w:top w:val="single" w:sz="8" w:color="023A3E"/></w:pBdr>
+			<w:shd w:val="clear" w:fill="084BE8"/></w:pPr>
+			<w:r><w:rPr><w:color w:val="011D1F"/></w:rPr><w:t>Colour</w:t></w:r>
+		</w:p>`);
+		const { content } = inspect((await exportDocxPdf(model, { measurer })).bytes);
+		expect(content).toContain('0.00392 0.114 0.122 rg');
+		expect(content).toContain('0.0314 0.294 0.91 rg');
+		expect(content).toContain('0.00784 0.227 0.243 rg');
+	});
+
 	it('rounds the origin and extent of a VML text frame as Word does', async () => {
 		const style =
 			'position:absolute;margin-left:94.03pt;margin-top:116.13pt;width:456.53pt;height:204.83pt;' +

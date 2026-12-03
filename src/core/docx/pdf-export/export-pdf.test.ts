@@ -196,12 +196,12 @@ describe('exportDocxPdf', () => {
 			const { content } = inspect(bytes);
 			const colors = [...content.matchAll(/([\d.]+ [\d.]+ [\d.]+) rg\nBT[^\n]*\(Lorem \) Tj/g)];
 			expect(colors.map((match) => match[1])).toEqual([
-				'0.309804 0.505882 0.741176',
+				'0.31 0.506 0.741',
 				'0 0 0',
 				'0 0 0',
 				'0 0 0',
 			]);
-			expect(content.match(/0\.309804 0\.505882 0\.741176 rg/g)).toHaveLength(8);
+			expect(content.match(/0\.31 0\.506 0\.741 rg/g)).toHaveLength(8);
 		}
 	});
 

@@ -64,7 +64,7 @@ export function fillWith(
 ): boolean {
 	const rgba = color === undefined ? cssRgba(fallback) : (cssRgba(color) ?? cssRgba(fallback));
 	if (!rgba || rgba.a === 0) return false;
-	page.fillColor(rgba.r, rgba.g, rgba.b);
+	page.withRgbPrecision(3, () => page.fillColor(rgba.r, rgba.g, rgba.b));
 	return true;
 }
 
