@@ -21,6 +21,10 @@ const XLSX = readdirSync(DIR).filter((f) => f.endsWith('.xlsx'));
 const XLS = readdirSync(path.join(DIR, 'xls')).filter(
 	(f) => f.endsWith('.xls') && !f.includes('encrypted'),
 );
+/** Fixtures with no cells at all (a workbook that only holds connections). */
+const NO_CELLS = new Set(['excel-connections-oledb.xlsx']);
+/** Fixtures read fresh: their link caches live beside the loaded package, not in a clone. */
+const RECALCULATED = new Set(['excel-external-links.xlsx']);
 const bytes = (...parts: string[]) => new Uint8Array(readFileSync(path.join(DIR, ...parts)));
 
 /** Every stored value and formula, keyed `Sheet!A1`, spilled results excluded. */
@@ -106,11 +110,12 @@ describe.each(XLSX)('fixture %s', (name) => {
 		original = undefined;
 	});
 	it('views cells, conditional formats, charts and equations without throwing', async () => {
-		expect(viewEverything(await copy())).toBeGreaterThan(0);
+		expect(viewEverything(await copy())).toBeGreaterThanOrEqual(NO_CELLS.has(name) ? 0 : 1);
 	});
 	it('edits, saves and reloads to the same cells (and is stable on a second save)', async () => {
-		const workbook = await copy();
+		const workbook = RECALCULATED.has(name) ? await loadXlsx(bytes(name)) : await copy();
 		edit(workbook);
+		if (RECALCULATED.has(name)) createCalcEngine(workbook).recalculateAll();
 		const before = snapshot(workbook);
 		const once = await roundTrip(workbook);
 		const after = snapshot(once);
