@@ -305,6 +305,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Calc PDF includes both strokes at the right and bottom of the clipped worksheet
       frame. Compact, outline, and cached pivot reports match, including when captions spill.
 - [x] **P2** Calc PDF prints Excel hairline borders as solid tenth-point strokes.
+- [x] **P2** Calc PDF fills adjacent cells of the same colour together, removing hairline seams
+      through table headings.
 - [x] **P2** Calc PDF uses the extended chart gridline defaults for histogram and waterfall
       charts. The second and third chart-family pages retain their extracted text match.
 - [x] **P2** Calc PDF paints Light 8 and Light 9 table styles. Automatic row measurements

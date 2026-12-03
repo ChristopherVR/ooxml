@@ -62,6 +62,22 @@ it('maps explicit Excel row heights to the Calc print grid', async () => {
 	expect(second.y - first.y).toBeCloseTo(15.7323, 3);
 });
 
+it('fills adjacent Calc cells in one path when they share a background', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	edit.setCellValue(0, 0, 0, 'First');
+	edit.setCellValue(0, 0, 1, 'Second');
+	edit.applyStyle(0, [parseRange('A1:B1')!], {
+		fill: { type: 'pattern', pattern: 'solid', fgColor: { rgb: 'FF0000' } },
+	});
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const doc = await PdfDocument.open(bytes);
+	const stream = await doc.resolve(doc.pages[0]?.dict.get('Contents'));
+	if (!(stream instanceof PdfStream)) throw new Error('Expected the Calc page content');
+	const content = new TextDecoder().decode(await doc.streamBytes(stream));
+	expect(content).toMatch(/1 0 0 rg\n[^\n]+ re\n[^\n]+ re\nf/u);
+});
+
 it('continues the Calc page numbers across sheets and honors an explicit restart', async () => {
 	const workbook = createWorkbook({ sheets: ['First', 'Restarts', 'Continues'] });
 	const edit = createEditSession(workbook);

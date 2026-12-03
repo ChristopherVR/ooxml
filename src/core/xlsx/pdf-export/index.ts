@@ -24,6 +24,7 @@ import {
 } from '..';
 import { CALC_PRINT_UNIT, calcPrintingTheme, calcPrintPages } from './calc-print';
 import { calcPrintBorders } from './calc-print-borders';
+import { calcPrintFills } from './calc-print-fills';
 import { calcFormulaCaptions } from './calc-formula-caption';
 import { calcDataTablePrintValues } from './calc-data-table-print';
 import {
@@ -360,6 +361,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 				});
 			}
 			const edges = calcProfile ? calcPrintBorders(page, x.at(-1)!, y.at(-1)!) : undefined;
+			const fills = calcProfile ? calcPrintFills(page) : undefined;
 			const plainText: (() => void)[] = [];
 			const editText: (() => void)[] = [];
 			for (const [r, row] of printed.rows.entries()) {
@@ -390,13 +392,13 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 					if (projected) {
 						for (const cell of projected) {
 							edges?.extendRight(cell.box.x + cell.box.w);
-							paintCellSurface(page, cell.view, cell.box, warn, calcProfile);
+							paintCellSurface(page, cell.view, cell.box, warn, calcProfile, fills);
 							paintCellBorders(page, cell.view.borders, cell.box, grid, edges?.add);
 							if (cell.view.text) textCells.push({ c, col, ...cell });
 						}
 						continue;
 					}
-					paintCellSurface(page, view, box, warn, calcProfile);
+					paintCellSurface(page, view, box, warn, calcProfile, fills);
 					if (merge) {
 						paintMergedBorders(
 							page,
@@ -459,6 +461,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 					} else paintCellText(page, view, box, fonts, warn, spillBounds, false, clip);
 				}
 			}
+			fills?.flush();
 			edges?.flush();
 			for (const paint of plainText) paint();
 			for (const paint of editText) paint();

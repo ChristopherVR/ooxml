@@ -10,6 +10,7 @@ import type { BordersView, CellView, DataBarView, EdgeView, FontView } from '../
 import { formatGeneral } from '../numfmt/general';
 import { isEastAsianLetter } from '../../text/east-asian';
 import { CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-print';
+import type { calcPrintFills } from './calc-print-fills';
 
 export function fillRect(page: PdfVectorPage, box: PixelBox, color: string): void {
 	const ink = parseColor(color);
@@ -128,23 +129,31 @@ export function paintCellSurface(
 	box: PixelBox,
 	warn: (message: string) => void,
 	calcProfile = false,
+	fills?: ReturnType<typeof calcPrintFills>,
 ): void {
 	const { x, y, w, h } = box;
+	const background =
+		fills?.background ?? ((box: PixelBox, color: string) => fillRect(page, box, color));
 	if (view.fill) {
-		if ('background' in view.fill) fillRect(page, box, view.fill.background);
+		if ('background' in view.fill) background(box, view.fill.background);
 		else if ('pattern' in view.fill) {
-			fillRect(page, box, view.fill.bg);
+			background(box, view.fill.bg);
 			warn('Patterned cell fills use their background colour.');
 		} else warn('Gradient cell fills were left out.');
 	}
-	if (view.dataBar && calcProfile) paintCalcDataBar(page, view.dataBar, box);
-	else if (view.dataBar) {
-		const { start = 0, fraction, color } = view.dataBar;
-		fillRect(page, { x: x + w * start, y: y + 2, w: w * fraction, h: Math.max(0, h - 4) }, color);
-	}
 	const edges = view.borders;
-	if (edges.diagonalUp) paintEdge(page, edges.diagonalUp, x, y + h, x + w, y);
-	if (edges.diagonalDown) paintEdge(page, edges.diagonalDown, x, y, x + w, y + h);
+	if (!view.dataBar && !edges.diagonalUp && !edges.diagonalDown) return;
+	const decorate = () => {
+		if (view.dataBar && calcProfile) paintCalcDataBar(page, view.dataBar, box);
+		else if (view.dataBar) {
+			const { start = 0, fraction, color } = view.dataBar;
+			fillRect(page, { x: x + w * start, y: y + 2, w: w * fraction, h: Math.max(0, h - 4) }, color);
+		}
+		if (edges.diagonalUp) paintEdge(page, edges.diagonalUp, x, y + h, x + w, y);
+		if (edges.diagonalDown) paintEdge(page, edges.diagonalDown, x, y, x + w, y + h);
+	};
+	if (fills) fills.decoration(decorate);
+	else decorate();
 }
 
 function paintCalcDataBar(page: PdfVectorPage, bar: DataBarView, { x, y, w, h }: PixelBox): void {
