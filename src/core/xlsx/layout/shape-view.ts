@@ -104,10 +104,14 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 			scale: ctx.scale,
 		});
 	}
-	const left = ((body.insetsEmu?.left ?? 91440) / EMU_PER_PX) * ctx.scale;
-	const right = ((body.insetsEmu?.right ?? 91440) / EMU_PER_PX) * ctx.scale;
-	const top = ((body.insetsEmu?.top ?? 45720) / EMU_PER_PX) * ctx.scale;
-	const bottom = ((body.insetsEmu?.bottom ?? 45720) / EMU_PER_PX) * ctx.scale;
+	// Calc's drawing defaults are 2.5 mm on either side and 1.25 mm vertically.
+	const defaultHorizontal = ctx.calcPrint ? 90_000 : 91_440;
+	const defaultVertical = ctx.calcPrint ? 45_000 : 45_720;
+	const inset = (value: number) => (value / EMU_PER_PX) * ctx.scale;
+	const left = inset(body.insetsEmu?.left ?? defaultHorizontal);
+	const right = inset(body.insetsEmu?.right ?? defaultHorizontal);
+	const top = inset(body.insetsEmu?.top ?? defaultVertical);
+	const bottom = inset(body.insetsEmu?.bottom ?? defaultVertical);
 	const innerW = Math.max(1, rect.w - left - right);
 	if (node.equationParagraphs && ctx.equations) {
 		const index = ctx.equations.push({ paragraphs: node.equationParagraphs, scale: ctx.scale }) - 1;
@@ -168,7 +172,13 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 				after: index === wrapped.length - 1 ? spacing(paragraph.spaceAfter, 0) : 0,
 				spacingPx,
 				kerning:
-					info.kernPt === undefined ? undefined : info.sizePt >= info.kernPt ? 'normal' : 'none',
+					info.kernPt === undefined
+						? ctx.calcPrint
+							? 'normal'
+							: undefined
+						: info.sizePt >= info.kernPt
+							? 'normal'
+							: 'none',
 				color,
 				bold: info.bold,
 				italic: info.italic,

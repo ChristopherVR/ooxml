@@ -400,6 +400,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       from their linked values and sized from their imported ranges and page steps.
 - [x] **P2** Calc PDF draws the etched borders of group boxes with a gap sized to the caption.
       The group-box frame and caption in the shapes workbook match the reference.
+- [x] **P2** Calc PDF uses Calc's default text insets and kerning for drawing text. This also
+      applies to the plain-text fallback of an editable equation.
 - [x] **P2** Calc PDF can use the reference display DPI for default column padding and legacy
       control offsets. Native Calc replays establish the 144 DPI setting for nine references.
 - [x] **P2** Calc PDF remeasures automatic wrapped rows from Calc-authored sheets when the

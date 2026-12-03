@@ -57,6 +57,20 @@ describe('shapeSvg', () => {
 		expect(svg).toContain('A text box');
 	});
 
+	it('uses Calc drawing text insets and automatic kerning when the file omits them', () => {
+		const node: ShapeNode = {
+			kind: 'shape',
+			geometry: 'rect',
+			frame: { x: 0, y: 0, width: 0, height: 0 },
+			text: { paragraphs: [{ runs: [{ text: 'AV' }] }], text: 'AV' },
+		};
+		const calc = shapeSvg(node, 120, 80, { calcPrint: true });
+		expect(calc).toMatch(/<text x="9\.45" [^>]+font-kerning="normal"[^>]*>AV<\/text>/u);
+		const regular = shapeSvg(node, 120, 80);
+		expect(regular).toMatch(/<text x="9\.6" [^>]*>AV<\/text>/u);
+		expect(regular).not.toContain('font-kerning');
+	});
+
 	it('keeps authored DrawingML letter spacing in the shape SVG', () => {
 		const svg = shapeSvg(
 			{
