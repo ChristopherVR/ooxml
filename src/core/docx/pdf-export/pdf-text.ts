@@ -446,7 +446,7 @@ export class DocxPdfText {
 			if (embedded.family.toLowerCase() === family.toLowerCase())
 				this.report.embedded(embedded.family);
 			else this.report.substituted(family, embedded.family);
-			// Kerned text is drawn pair by pair at the nominal widths (Word applies no scaling for it).
+			// Nominal pair adjustments also supply the fallback when the Word grid cannot be used.
 			const kerning = font.kerning === 'normal' ? pairAdjustments(embedded, text) : undefined;
 			const kerned = kerning ? kerning.reduce((sum, value) => sum + value, 0) / 1000 : 0;
 			const scale = fit((embedded.width(text) + kerned) * sizePx);
