@@ -1548,7 +1548,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       swept space-after lines and 534 of 534 lines across all four Word reference documents). Word's
       PDF writer places device row/column `r` of an axis `N`
       box rows long at `floor(5 r N / (N - d) + 0.531)` 1/3000 inch units (`wordPdfPageBaselinePx`,
-      `wordPdfLineXPx`, with `d = 0.9455` rows = 4 HIMETRIC for Microsoft Print to PDF). Per-glyph
+      `wordPdfLineXPx`, with `d = 0.9455` rows = 4 HIMETRIC for Microsoft Print to PDF). Word writes
+      page-aligned text matrix coordinates at five significant digits from the PDF origin. Per-glyph
       advances (`pdf-word-advances.ts`) follow Word's 1,024-row chunking and right-edge 2-row rule:
       each glyph starts at `round(w * ppem)`, complete chunks snap their last glyph to
       `round(chunkNominal)`, interior glyphs adjust by ±1 row whenever the next glyph's right edge
@@ -1556,11 +1557,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       across 288 repeated-glyph Word 16 runs), and `wordPdfTjOffsets` writes `TJ = trunc(accEm +
       0.5)` once `|acc| >= 0.25` rows and `accEm >= 3 || accEm < -3` (`|TJ| >= 2`), resetting
       `acc = 0` (93.7% to 95.6% exact `TJ`s across `font-sizes.pdf`, `glyph-positions.pdf` and
-      `line-pitch.pdf`). In `export-pdf-word-glyphs.test.ts`: baselines are 100% exact on every
-      Print to PDF reference (0.0030 pt rms, max 0.004 pt on all 387 lines of
-      `font-sizes-print-to-pdf` and all 66 lines of `glyph-positions-print-to-pdf`, and
-      0.0029/0.0028 pt rms on `line-pitch` and `line-pitch-letter`; 100% pitch on the attached PDFs
-      too, 0.0135/0.0133 pt rms); glyph x positions are 0.035 pt rms on `font-sizes` (was 0.075, max
+      `line-pitch.pdf`). In `export-pdf-word-glyphs.test.ts`, all 534 baselines match Word's printed
+      coordinates within 0.000001 pt across `font-sizes-print-to-pdf`, `glyph-positions-print-to-pdf`,
+      `line-pitch` and `line-pitch-letter`. The attached PDFs also match line pitch, with
+      0.0135/0.0134 pt baseline rms error. Glyph x positions are 0.035 pt rms on `font-sizes` (was 0.075, max
       0.236 pt), 0.073 pt rms on `glyph-positions` (was 0.166, max 0.372 pt), 0.018 pt rms on
       `line-pitch` (was 0.077, max 0.108 pt) and 0.010 pt rms on `line-pitch-letter` (was 0.069,
       max 0.103 pt). Honest boundaries: ~2% of glyphs whose GDI hinted width at `ppem` differs by

@@ -57,10 +57,14 @@ describe("exportDocxPdf on Word's 1/600 inch grid", async () => {
 		);
 		expect(baselines.length).toBeGreaterThan(100);
 		// Word writes A4 rows from the 841.92 pt box top (0.02 pt above the 841.9 pt page's rows) in
-		// whole 1/3000 inch units, five a row with one more about every fifth of the page
-		// (`wordPdfPageBaselinePx`).
+		// whole 1/3000 inch units, five a row with one more about every fifth of the page.
+		// The emitted coordinates have five significant digits from the bottom edge.
 		const units = (y: number) => (y + 0.02) / 0.024;
-		expect(baselines.filter((y) => Math.abs(units(y) - Math.round(units(y))) > 1e-3)).toEqual([]);
+		for (const y of baselines) {
+			const bottom = 841.9 - y;
+			expect(bottom).toBeCloseTo(Number(bottom.toPrecision(5)), 5);
+			expect(Math.abs(y + 0.02 - Math.round(units(y)) * 0.024)).toBeLessThan(0.005001);
+		}
 		expect(baselines.filter((y) => Math.round(units(y)) % 5 !== 0).length).toBeGreaterThan(0);
 	});
 

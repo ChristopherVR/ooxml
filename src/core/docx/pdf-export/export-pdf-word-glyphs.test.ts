@@ -84,13 +84,11 @@ const LIMITS: Record<Name, { y: [number, number]; pitch: number; x?: [number, nu
 	'font-sizes': { y: [0.015, 0.032], pitch: 1, x: [0.038, 0.25] },
 	// Justified lines and paragraphs with space after: every line (66 of 66) matches Word's pitch (100%).
 	'glyph-positions': { y: [0.015, 0.032], pitch: 1, x: [0.076, 0.39] },
-	// Every line (387 of 387) on Word's exact row and 1/3000 inch step (only 0.004 pt PDF rounding left).
-	'font-sizes-print-to-pdf': { y: [0.004, 0.005], pitch: 1 },
-	// Every line (66 of 66) on Word's row and step, including final lines with space after.
-	'glyph-positions-print-to-pdf': { y: [0.004, 0.005], pitch: 1 },
-	// Every line on Word's row and step, and every glyph within a row of Word's x.
-	'line-pitch': { y: [0.003, 0.005], pitch: 1, x: [0.02, 0.115] },
-	'line-pitch-letter': { y: [0.003, 0.005], pitch: 1, x: [0.012, 0.11] },
+	// Match the written Word coordinates within the rounding of the export's CSS-pixel transform.
+	'font-sizes-print-to-pdf': { y: [1e-6, 1e-6], pitch: 1 },
+	'glyph-positions-print-to-pdf': { y: [1e-6, 1e-6], pitch: 1 },
+	'line-pitch': { y: [1e-6, 1e-6], pitch: 1, x: [0.02, 0.115] },
+	'line-pitch-letter': { y: [1e-6, 1e-6], pitch: 1, x: [0.012, 0.11] },
 };
 
 /** How many 1/600 inch rows the baseline steps down from the line before, on the same page. */

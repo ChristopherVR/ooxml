@@ -39,7 +39,7 @@ import type { PdfTextSpacing, PdfVectorPage } from '../../pdf/write/pdf-vector';
 import { paintContentControlTag } from './pdf-content-control-tag';
 import type { DocxPdfReportBuilder } from './pdf-report';
 import { smallCapsRuns } from '../caps-display';
-import { wordPdfPx } from './pdf-units';
+import { wordPdfPx, wordPdfTextOriginPx } from './pdf-units';
 import type { WordFragmentPlacement } from './pdf-word-advances';
 import type { SmallCapsPdfLine } from './pdf-word-small-caps';
 import { paintIndicText } from './pdf-indic-text';
@@ -181,7 +181,12 @@ export class DocxPdfText {
 		const origin = this.#lineHasLeader ? undefined : this.pageTextOrigin;
 		const ox = origin?.x ?? 0;
 		const oy = origin?.y ?? 0;
-		const baseline = this.#wordBaseline(fragment, line, lineTop + oy) - oy;
+		const gridBaseline = this.#wordBaseline(fragment, line, lineTop + oy);
+		// Word writes page-aligned text matrices in points measured from the bottom edge.
+		const baseline =
+			this.pageHeightPx > 0 && (!this.origin || origin) && !fragment.contentControlTag
+				? this.pageHeightPx - wordPdfTextOriginPx(this.pageHeightPx - gridBaseline) - oy
+				: gridBaseline - oy;
 		x += ox;
 		x =
 			(this.leaders?.wordPdfLineXPx(line, fragment, x, (page.width * 4) / 3, columnRows) ?? x) - ox;
@@ -298,9 +303,10 @@ export class DocxPdfText {
 		const thickness = Math.max(0.75, font.sizePx * 0.06);
 		if (fragment.underline && !fragment.leader) {
 			const rule = this.#underline(fragment, font);
-			this.#rule(page, fragment, x, baseline + rule.offset, rule.width);
+			this.#rule(page, fragment, x, gridBaseline - oy + rule.offset, rule.width);
 		}
-		if (fragment.strike) this.#rule(page, fragment, x, baseline - font.sizePx * 0.28, thickness);
+		if (fragment.strike)
+			this.#rule(page, fragment, x, gridBaseline - oy - font.sizePx * 0.28, thickness);
 	}
 
 	/** Whether the PDF can preserve the fragment's text, including replacement glyphs with Unicode. */

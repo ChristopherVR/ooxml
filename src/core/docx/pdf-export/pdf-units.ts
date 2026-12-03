@@ -35,7 +35,7 @@ export function wordPdfPx(px: number): number {
 	return (wordPdfPt((px * 72) / 96) * 96) / 72;
 }
 
-/** The five significant digits Word writes for a text run's horizontal origin in points. */
+/** The five significant digits Word writes for a text matrix coordinate in points. */
 export function wordPdfTextOriginPx(px: number): number {
 	return Number((px * 0.75).toPrecision(5)) / 0.75;
 }
