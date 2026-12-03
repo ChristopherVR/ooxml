@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { zlibSync } from 'fflate';
+import { DocxPdfPictures } from '../../docx/pdf-export/pdf-pictures';
+import { DocxPdfReportBuilder } from '../../docx/pdf-export/pdf-report';
 import { opaquePngStream } from '../../drawingml/png-stream';
 import { pdfPictureResource } from './pdf-picture-resource';
 import { buildVectorPdf, buildVectorPdfChunks, PdfVectorPage } from './pdf-vector';
@@ -53,9 +55,8 @@ function makePng(
 }
 
 describe('PNG passthrough and chunked PDF output (#515)', () => {
-	it('passes through large opaque palette PNGs as /Indexed /DeviceRGB with Predictor 15', () => {
-		const width = 300;
-		const height = 240; // 300 * 240 = 72KB > 64KB threshold
+	it.each([30, 300])('passes through %d-pixel-wide opaque palette PNGs as /Indexed', (width) => {
+		const height = 240;
 		const raw = new Uint8Array((width + 1) * height);
 		const palette = new Uint8Array([255, 0, 0, 0, 255, 0, 0, 0, 255]);
 		const png = makePng(width, height, 8, 3, raw, palette);
@@ -71,7 +72,32 @@ describe('PNG passthrough and chunked PDF output (#515)', () => {
 		const bytes = buildVectorPdf([page]);
 		const text = new TextDecoder('latin1').decode(bytes);
 		expect(text).toContain('/ColorSpace [/Indexed /DeviceRGB 2 <ff000000ff000000ff>]');
-		expect(text).toContain('/Predictor 15 /Colors 1 /BitsPerComponent 8 /Columns 300');
+		expect(text).toContain(`/Predictor 15 /Colors 1 /BitsPerComponent 8 /Columns ${width}`);
+	});
+
+	it('reduces dense indexed pictures in Word PDF and keeps the palette when reused larger', async () => {
+		const width = 300;
+		const height = 240;
+		const raw = new Uint8Array((width + 1) * height);
+		for (let y = 0; y < height; y++) {
+			for (let x = 2; x < width; x += 3) raw[y * (width + 1) + 1 + x] = 1;
+		}
+		const palette = new Uint8Array([255, 0, 0, 0, 255, 0]);
+		const partName = 'word/media/palette.png';
+		const media = new Map([[partName, makePng(width, height, 8, 3, raw, palette)]]);
+		const picture = { partName, contentType: 'image/png', widthPx: 48, heightPx: 38.4 };
+		const report = new DocxPdfReportBuilder();
+		const resized = new DocxPdfPictures(media, undefined, report);
+		await resized.prepare([picture]);
+		const image = resized.resource(partName);
+		expect(image).toMatchObject({ width: 100, height: 80 });
+		expect(image?.palette).toBeUndefined();
+		expect(image?.data.subarray(0, 3)).toEqual(new Uint8Array([170, 85, 0]));
+		expect(report.build(1).downsampledPictures).toBe(1);
+
+		const reused = new DocxPdfPictures(media, undefined, new DocxPdfReportBuilder());
+		await reused.prepare([picture, { ...picture, widthPx: 75, heightPx: 60 }]);
+		expect(reused.resource(partName)).toMatchObject({ width, height, palette });
 	});
 
 	it('passes through large 16-bit opaque RGB PNGs with /BitsPerComponent 16', () => {

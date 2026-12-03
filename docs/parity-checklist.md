@@ -763,6 +763,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       cached previews of linked OLE objects (#489, #490, #491).
 - [x] **P2** Word PDF export enables interpolation for JPEG pictures, as in the native export of
       the enlarged grayscale JPEGs in `tdf136613`.
+- [x] **P2** Standard Word PDF export preserves opaque indexed PNG palettes at ordinary print
+      densities and reduces 8-bit indexed PNGs to 200 pixels per inch when both axes are very
+      dense, matching the image dimensions in corpus document `51e4f98000e5`.
+- [ ] **P2** Match standard Word PDF export's resampling for true-colour, grayscale and
+      transparent pictures, and the precise density cutoff for indexed PNGs.
 - [ ] **P2** Word PDF export sometimes converts opaque PNG pictures to JPEG. In the Czech events
       calendar (`3e36f285247c` in the public corpus), Word keeps one PNG lossless and uses JPEG with
       4:2:0 chroma sampling for the other. The browser currently keeps both lossless.

@@ -1,7 +1,8 @@
 /**
  * Pictures for the Word PDF export: JPEG bytes go into the file as they are (no re-encoding,
- * original resolution). Eligible PNGs keep their compressed scanlines; other non-interlaced
- * PNGs, GIF first frames and supported BMP/TIFF pictures decode into pixels. Metafiles and shapes go
+ * original resolution). Eligible PNGs keep their compressed scanlines, subject to Word's print
+ * resolution for dense indexed pictures. Other non-interlaced PNGs, GIF first frames and supported
+ * BMP/TIFF pictures decode into pixels. Metafiles and shapes go
  * through `pdf-drawings.ts`. Remaining pictures use the host decoder or are reported. DOM-free.
  */
 import { RASTER_IMAGE_LIMITS } from '../../drawingml/index';
@@ -165,6 +166,13 @@ export class DocxPdfPictures {
 						);
 						resource = optimized.resource;
 						if (optimized.downsampled) this.report.downsampledPicture();
+					} else if (resource?.palette && resource.bitsPerComponent === 8) {
+						const { reduceIndexedPdfPicture } = await import('./pdf-picture-resolution');
+						const reduced = reduceIndexedPdfPicture(bytes, resource, drawn.width, drawn.height);
+						if (reduced) {
+							resource = reduced;
+							this.report.downsampledPicture();
+						}
 					}
 				}
 			}
