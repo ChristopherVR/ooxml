@@ -62,17 +62,26 @@ Keep fixtures, reference PDFs, candidate PDFs and accepted baselines outside the
 
 ## Interpret differences between reference apps
 
+When both references open, `referenceAgreement` measures them directly with the same page,
+text and raster checks used for the candidate. Each page with differing extracted lines can
+also identify circle-marker encoding, line order, wrapping, or a content difference. Exact line
+counts and the baseline checks still use the original extracted lines.
+
 The two apps can export different PDFs from the same bytes. On slide 17 of `TextFittingStored.pptx`,
 PowerPoint keeps the authored size and wraps each paragraph. Impress shrinks the text and puts
 each paragraph on one line. Headless export follows the saved DrawingML normal-autofit scale,
 including the implied 100% when the scale is omitted. The Impress comparison still records that
 line difference. [DrawingML normal autofit](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.drawing.normalautofit)
 
-The slide in `chart_pt_color_bg1.pptx` is black in the PowerPoint reference and white in the
-Impress reference. `bullet-indent.pptx` also has three distinct encodings of the same visible
-circle across the references and the candidate. Compare using a fixed `--fonts` profile to
-measure layout with the selected fonts. The standard PDF font fallback can still affect raster
-scores, even where the exporter has recovered text that was previously omitted.
+The slide in `chart_pt_color_bg1.pptx` maps its inherited background to the dark theme color.
+PowerPoint and the headless export render it black, and Impress renders it white. The headless
+export draws the saved doughnut slice spacing and matches PowerPoint within the corpus raster
+tolerance. The strict Impress comparison still measures the native background difference.
+
+`bullet-indent.pptx` has three distinct encodings of the same visible circle across the
+references and the candidate. The headless export uses measured advances for supported typefaces
+when it falls back to standard PDF fonts. Compare using a fixed `--fonts` profile to measure
+layout with the selected fonts and compare the glyph shapes themselves.
 
 ```powershell
 python -m unittest discover -v -s scripts/pptx-corpus

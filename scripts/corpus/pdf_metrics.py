@@ -11,13 +11,21 @@ PIXEL_TOLERANCE = 24
 MAX_RASTER_PIXELS = 20_000_000
 
 
-def text_lines(page):
-    lines = (
-        unicodedata.normalize("NFC", "".join(span["text"] for span in line["spans"])).split()
+def text_line_spans(page):
+    return (
+        line["spans"]
         for block in page.get_text("dict", sort=True, flags=fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES)["blocks"]
         if block["type"] == 0
         for line in block["lines"]
     )
+
+
+def line_words(spans):
+    return unicodedata.normalize("NFC", "".join(span["text"] for span in spans)).split()
+
+
+def text_lines(span_lines):
+    lines = map(line_words, span_lines)
     return [words for words in lines if words]
 
 
@@ -53,7 +61,7 @@ def different_pixels(left, right, *, exact=False):
     return (size[0] * size[1] - sum(mask.histogram()[: PIXEL_TOLERANCE + 1]), size[0] * size[1])
 
 
-def compare_pdfs(reference, candidate, *, max_pages=None, allow_empty=False, exact=False):
+def compare_pdfs(reference, candidate, *, max_pages=None, allow_empty=False, explain_text=None, exact=False):
     with fitz.open(reference) as reference_pdf, fitz.open(candidate) as candidate_pdf:
         if (not reference_pdf.is_pdf or not candidate_pdf.is_pdf
                 or (not allow_empty and (not reference_pdf.page_count or not candidate_pdf.page_count))):
@@ -68,16 +76,22 @@ def compare_pdfs(reference, candidate, *, max_pages=None, allow_empty=False, exa
                 and abs(reference_page.rect.height - candidate_page.rect.height) <= size_tolerance
             )
             changed, pixels = different_pixels(image(reference_page), image(candidate_page), exact=exact)
-            reference_lines, output_lines = text_lines(reference_page), text_lines(candidate_page)
+            reference_spans = list(text_line_spans(reference_page))
+            candidate_spans = list(text_line_spans(candidate_page))
+            reference_lines = text_lines(reference_spans)
+            output_lines = text_lines(candidate_spans)
             different_lines = sum(left != right for left, right in zip_longest(reference_lines, output_lines))
-            pages.append({
+            measures = {
                 "sameSize": same_size,
                 "sameLines": different_lines == 0,
                 "differentLines": different_lines,
                 "differentPixels": changed,
                 "pixels": pixels,
                 "pixelDifference": round(changed / pixels, 6),
-            })
+            }
+            if different_lines and explain_text:
+                measures["textDifference"] = explain_text(reference_spans, candidate_spans)
+            pages.append(measures)
         same_count = reference_pdf.page_count == candidate_pdf.page_count
         return {
             "referencePages": reference_pdf.page_count,

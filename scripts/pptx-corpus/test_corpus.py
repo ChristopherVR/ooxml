@@ -10,6 +10,7 @@ import fitz
 from run import HERE, checked_reference, digest, page_regressions, read_manifest
 from manifest import document_url
 from pdf_metrics import compare_pdfs
+from text_differences import explain_text_difference
 
 
 def write_pdf(path, pages, width=300):
@@ -78,3 +79,32 @@ class PowerPointCorpusTests(unittest.TestCase):
             ])
             current["reference"] = facts | {"version": "16.0.2"}
             self.assertEqual(page_regressions(prior, current), ["Reference PDF or app version changed."])
+
+    def test_text_diagnostics_leave_exact_comparison_and_missing_words_visible(self):
+        with TemporaryDirectory() as folder:
+            native = Path(folder) / "native.pdf"
+            write_pdf(native, [["Heading", "A re-", "generation"]])
+            for index, (rows, difference) in enumerate([
+                (["Heading", "A re-generation"], "hyphenatedLineWrapping"),
+                (["Heading A", "re-", "generation"], "lineWrapping"),
+                (["A re-", "generation", "Heading"], "lineOrder"),
+                (["Heading", "A re-"], "content"),
+            ]):
+                candidate = Path(folder) / f"candidate-{index}.pdf"
+                write_pdf(candidate, [rows])
+                metrics = compare_pdfs(native, candidate, explain_text=explain_text_difference)
+                self.assertFalse(metrics["sameLines"])
+                self.assertGreater(metrics["pages"][0]["differentLines"], 0)
+                self.assertEqual(metrics["pages"][0]["textDifference"], difference)
+
+    def test_private_use_circle_requires_a_known_symbol_font(self):
+        def spans(text, font):
+            return [[{"text": text, "font": font}]]
+
+        candidate = spans("\u25cf", "ZapfDingbats")
+        self.assertEqual(explain_text_difference(spans("\uf06c", "OpenSymbol"), candidate),
+                         "circleMarkerEncoding")
+        self.assertEqual(explain_text_difference(spans("\u26ab", "Wingdings"), candidate),
+                         "circleMarkerEncoding")
+        self.assertEqual(explain_text_difference(spans("\uf06c", "Custom"), candidate),
+                         "content")

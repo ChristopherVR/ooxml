@@ -1,6 +1,7 @@
 """Record reference PDFs and measure PowerPoint corpus conversion parity."""
 
 import argparse
+from collections import Counter
 import hashlib
 import json
 from pathlib import Path
@@ -16,6 +17,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / directory) for directory in ("docx-corpus", "corpus")]
 from manifest import read_manifest
 from pdf_metrics import DPI, PIXEL_TOLERANCE, compare_pdfs
+from text_differences import explain_text_difference
 
 ENGINES = ("powerpoint", "libreoffice")
 MAX_PAGES = 100
@@ -182,6 +184,7 @@ def compare(args, entries):
             row["export"] = json.loads(output.splitlines()[-1])
             if pdf_pages(candidate) != row["export"]["pages"]:
                 raise ValueError("The candidate page count differs from its export report.")
+            compared_references = []
             for engine, folder in references.items():
                 reference = folder / candidate.name
                 facts = checked_reference(reference, entry, engine)
@@ -189,12 +192,19 @@ def compare(args, entries):
                     raise ValueError(f"The {engine} reference cache uses more than one app version.")
                 measurement = {"reference": facts}
                 if "openError" not in facts:
-                    measurement["metrics"] = compare_pdfs(reference, candidate, max_pages=MAX_PAGES)
+                    measurement["metrics"] = compare_pdfs(
+                        reference, candidate, max_pages=MAX_PAGES, explain_text=explain_text_difference,
+                    )
+                    compared_references.append(reference)
                 row["comparisons"][engine] = measurement
                 if prior:
                     old = prior["results"][id_]["comparisons"][engine]
                     changes.extend({"path": entry["path"], "engine": engine, "reason": reason}
                                    for reason in page_regressions(old, measurement))
+            if len(compared_references) == 2:
+                row["referenceAgreement"] = compare_pdfs(
+                    *compared_references, max_pages=MAX_PAGES, explain_text=explain_text_difference,
+                )
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
             row["error"] = str(error)
             print(f'{entry["path"]}: {error}', file=sys.stderr, flush=True)
@@ -206,7 +216,11 @@ def compare(args, entries):
         summary[engine] = {"version": versions.get(engine), "compared": len(metrics),
                            "knownOpenRejections": len(successful) - len(metrics),
                            "samePageCount": sum(row["samePageCount"] for row in metrics),
-                           "sameLines": sum(row["sameLines"] for row in metrics)}
+                           "sameLines": sum(row["sameLines"] for row in metrics),
+                           "textDifferencePages": dict(Counter(
+                               page["textDifference"] for row in metrics for page in row["pages"]
+                               if "textDifference" in page
+                           ))}
     revision = run(["git", "-C", str(HERE.parents[1]), "rev-parse", "HEAD"], args.timeout)
     report = {"revision": revision, "profile": profile,
               "exported": len(successful), "total": len(entries), "summary": summary,
