@@ -442,12 +442,15 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 										const extent = overflowExtent(sheet, metrics, row, col, textWidth, view.hAlign);
 										const offset = box.x - metrics.colLeft(col);
 										const inTitles = firstCol >= 0 && c < firstCol;
+										const clipRight = inTitles ? x[firstCol]! : spillRight;
+										const cellRight = extent.right + offset;
 										return {
 											left: Math.max(
 												x[inTitles || firstCol < 0 ? 0 : firstCol]!,
 												extent.left + offset,
 											),
-											right: Math.min(inTitles ? x[firstCol]! : spillRight, extent.right + offset),
+											right: Math.min(clipRight, cellRight),
+											rightIsCellEdge: cellRight < clipRight,
 										};
 									}
 								: undefined;

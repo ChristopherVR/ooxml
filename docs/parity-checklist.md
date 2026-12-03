@@ -341,6 +341,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       the original text for selection and extraction.
 - [x] **P2** Calc PDF embeds glyph advances at Calc's whole-thousandth-of-an-em precision.
 - [x] **P2** Calc PDF writes worksheet text positions at the printer's thousandth-point precision.
+- [x] **P2** Calc PDF snaps centered cell text to its printer grid and accounts for the inclusive
+      clipping edge before an occupied cell. All pages of the dynamic-array workbook match.
 - [x] **P2** Calc PDF reads legacy VML form control positions and constrains their offsets to
       the anchor cells. Excel PDF keeps using the DrawingML positions.
 - [x] **P2** Calc PDF draws the print appearances of legacy checkboxes, option buttons and list

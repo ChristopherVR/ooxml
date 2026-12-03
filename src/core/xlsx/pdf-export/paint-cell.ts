@@ -231,7 +231,7 @@ export function paintCellText(
 	box: PixelBox,
 	fonts: PdfFontSet,
 	warn: (message: string) => void,
-	spillBounds?: (textWidth: number) => { left: number; right: number },
+	spillBounds?: (textWidth: number) => { left: number; right: number; rightIsCellEdge?: boolean },
 	calcProfile = false,
 	clip = box,
 	deviceScale = 1,
@@ -352,8 +352,15 @@ export function paintCellText(
 			2 * padding +
 			view.indentPx,
 	);
+	// Calc ends the inclusive spill rectangle one device unit before the next cell.
+	const clipInset = calcProfile && spill?.rightIsCellEdge ? deviceUnit : 0;
 	page.save();
-	page.rect(spill?.left ?? clip.x, clip.y, spill ? spill.right - spill.left : clip.w, clip.h);
+	page.rect(
+		spill?.left ?? clip.x,
+		clip.y,
+		spill ? Math.max(0, spill.right - spill.left - clipInset) : clip.w,
+		clip.h,
+	);
 	page.op('W n');
 	if (view.rotation) {
 		const radians = (-view.rotation * Math.PI) / 180;
@@ -397,12 +404,12 @@ export function paintCellText(
 		}
 		const text = rich ? undefined : staticPdfText(content, style, fonts);
 		const width = text?.width ?? richWidth ?? 0;
-		const left =
-			view.hAlign === 'center' || view.hAlign === 'centerContinuous'
-				? (w - width) / 2
-				: view.hAlign === 'right'
-					? w - padding - view.indentPx - width + (calcProfile ? deviceUnit : 0)
-					: padding + view.indentPx;
+		const centered = view.hAlign === 'center' || view.hAlign === 'centerContinuous';
+		const left = centered
+			? (w - width) / 2
+			: view.hAlign === 'right'
+				? w - padding - view.indentPx - width + (calcProfile ? deviceUnit : 0)
+				: padding + view.indentPx;
 		if (
 			!view.rotation &&
 			clip !== box &&
@@ -412,7 +419,7 @@ export function paintCellText(
 		const baseline = firstBaseline + line * lineHeight;
 		if (!view.rotation && baseline > y + h + style.size) break;
 		let pen =
-			calcProfile && view.hAlign === 'right'
+			calcProfile && (view.hAlign === 'right' || centered)
 				? Math.round((x + left) / deviceUnit) * deviceUnit
 				: x + left;
 		for (const run of rich ??

@@ -100,6 +100,19 @@ it('positions scaled Calc headers and footers on the zoomed twip grid', async ()
 	expect(spans.find(({ text }) => text === 'B')?.y).toBeCloseTo(733.005, 3);
 });
 
+it('aligns centered Calc cell text on the printer grid', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	edit.setCellValue(0, 0, 0, 'Centered');
+	edit.applyStyle(0, [parseRange('A1')!], { alignment: { horizontal: 'center' } });
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const { spans } = await (await openPdf(bytes)).page(0);
+	const label = spans.find(({ text }) => text === 'Centered');
+	if (!label) throw new Error('Expected centered text');
+	const deviceUnits = ((label.x - PRINT_MARGINS.left * 72) * 2540) / 72;
+	expect(deviceUnits).toBeCloseTo(Math.round(deviceUnits), 1);
+});
+
 it('continues the Calc page numbers across sheets and honors an explicit restart', async () => {
 	const workbook = createWorkbook({ sheets: ['First', 'Restarts', 'Continues'] });
 	const edit = createEditSession(workbook);
