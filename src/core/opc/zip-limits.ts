@@ -400,18 +400,18 @@ export async function openZip(
 			'maxInputBytes',
 			bytes.byteLength,
 		);
-	const repeated = findRepeatedEntryName(
-		bytes,
-		limits.maxEntries ?? DEFAULT_ZIP_LIMITS.maxEntries,
-		limits.caseSensitiveNames ?? false,
-	);
-	if (repeated !== undefined)
-		throw r.fail(`${r.label} package repeats the part name ${repeated}`, 0, 'partName');
 	let zip: JSZip;
 	try {
 		zip = await JSZip.loadAsync(bytes);
 	} catch (error) {
 		throw limits.createOpenError?.(error) ?? error;
 	}
+	const repeated = findRepeatedEntryName(
+		bytes,
+		Object.keys(zip.files),
+		limits.caseSensitiveNames ?? false,
+	);
+	if (repeated !== undefined)
+		throw r.fail(`${r.label} package repeats the part name ${repeated}`, 0, 'partName');
 	return guardZip(zip, limits);
 }

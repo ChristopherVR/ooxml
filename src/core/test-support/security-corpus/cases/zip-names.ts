@@ -1,6 +1,7 @@
 import { deflateRawSync } from 'node:zlib';
 
 import { lyingZipOf } from '../../../opc/__fixtures__/lying-zip';
+import { oddZipOf, type } from '../../../opc/__fixtures__/odd-zip';
 import { openZip } from '../../../opc/zip-limits';
 import type { SecurityCase } from '../case';
 
@@ -15,9 +16,12 @@ function zipOfNames(names: readonly string[]): Uint8Array {
 	);
 }
 
-async function outcome(names: readonly string[]): Promise<unknown> {
+async function outcome(
+	names: readonly string[],
+	bytes: Uint8Array = zipOfNames(names),
+): Promise<unknown> {
 	try {
-		await openZip(zipOfNames(names), { label: 'DOCX' });
+		await openZip(bytes, { label: 'DOCX' });
 		return 'opened';
 	} catch (error) {
 		const failure = error as { code?: string; kind?: string };
@@ -38,6 +42,70 @@ export const cases: readonly SecurityCase[] = [
 		name: 'part names that differ only by ASCII case are refused as one part',
 		limits: { ms: 5_000, heapMb: 128 },
 		run: () => outcome(['word/document.xml', 'WORD/Document.XML']),
+		expected: 'ZIP_BOMB:partName',
+	},
+	{
+		name: 'a repeated part name is still refused when data is prepended to the zip',
+		limits: { ms: 5_000, heapMb: 128 },
+		run: () =>
+			outcome(
+				[],
+				oddZipOf(
+					[
+						{ name: 'a.xml', text: 'FIRST' },
+						{ name: 'a.xml', text: 'SECOND' },
+					],
+					{ prepend: 1 },
+				),
+			),
+		expected: 'ZIP_BOMB:partName',
+	},
+	{
+		name: 'a repeated part name is still refused behind 70 KB of trailing data',
+		limits: { ms: 5_000, heapMb: 128 },
+		run: () =>
+			outcome(
+				[],
+				oddZipOf(
+					[
+						{ name: 'a.xml', text: 'FIRST' },
+						{ name: 'a.xml', text: 'SECOND' },
+					],
+					{ trailing: 70_000 },
+				),
+			),
+		expected: 'ZIP_BOMB:partName',
+	},
+	{
+		name: 'a repeated part name is still refused in a zip64 directory',
+		limits: { ms: 5_000, heapMb: 128 },
+		run: () =>
+			outcome(
+				[],
+				oddZipOf(
+					[
+						{ name: 'a.xml', text: 'FIRST' },
+						{ name: 'a.xml', text: 'SECOND' },
+					],
+					{ zip64: true },
+				),
+			),
+		expected: 'ZIP_BOMB:partName',
+	},
+	{
+		name: 'two entries named alike through a Unicode Path field are refused',
+		limits: { ms: 5_000, heapMb: 128 },
+		run: () =>
+			outcome(
+				[],
+				oddZipOf(
+					[
+						{ name: 'a.xml', text: 'FIRST' },
+						{ name: 'b.xml', text: 'SECOND', unicodePath: 'a.xml' },
+					],
+					{},
+				),
+			),
 		expected: 'ZIP_BOMB:partName',
 	},
 ];
