@@ -29,6 +29,8 @@ const CHUNK_SLOPE = 1 / 12800;
 const TJ_THRESHOLD_ROWS = 0.25;
 /** Device gaps that differ by less than roughly 0.01 pt share one PDF character spacing. */
 const TC_TOLERANCE_ROWS = 0.085;
+/** Native equal-width runs retain their base spacing when nominal advances stay near a device row. */
+const TC_BASE_DRIFT_ROWS = 1 / 6;
 const DEFAULT_FAMILY = 'Calibri';
 
 const row = (value: number) => Math.floor(value + 0.5 + 1e-9);
@@ -292,7 +294,17 @@ function planLine(
 						pageWidthPx,
 					)
 				: undefined;
-		const offsets = split?.offsets ?? wordPdfTjOffsets(advances, runWidthEm, drawPx).offsets;
+		const onlyWord = runWords.length === 1 ? runWords[0] : undefined;
+		const baseSpacing =
+			!split &&
+			onlyWord?.allowUniformSpacing &&
+			Math.abs(runBase[0]! - runNominal[0]!) < TC_BASE_DRIFT_ROWS &&
+			runNominal.every((width) => width === runNominal[0]) &&
+			runWidthEm.every((width) => width === runWidthEm[0])
+				? wordPdfCharacterSpacing(runBase, runWidthEm, drawPx, 0, runWidthEm.length)
+				: undefined;
+		const offsets =
+			split?.offsets ?? wordPdfTjOffsets(advances, runWidthEm, drawPx, baseSpacing).offsets;
 		let penPx = runStartXPx;
 		let cursor = 0;
 		for (const word of runWords) {
@@ -302,7 +314,7 @@ function planLine(
 			}
 			const startX = split?.positions[cursor] ?? penPx;
 			const spacing =
-				!split && word.allowUniformSpacing
+				!split && baseSpacing === undefined && word.allowUniformSpacing
 					? wordPdfCharacterSpacing(advances, runWidthEm, drawPx, word.startGlyph, word.glyphCount)
 					: undefined;
 			const slice = offsets.slice(word.startGlyph, word.startGlyph + word.glyphCount);
@@ -315,7 +327,7 @@ function planLine(
 			placements.set(word.key, {
 				xPx: startX,
 				adjustments: slice,
-				characterSpacingPx: split?.spacing[word.startGlyph] ?? spacing ?? 0,
+				characterSpacingPx: split?.spacing[word.startGlyph] ?? baseSpacing ?? spacing ?? 0,
 			});
 		}
 		runFont = undefined;

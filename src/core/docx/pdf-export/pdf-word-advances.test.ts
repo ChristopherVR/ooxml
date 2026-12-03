@@ -102,6 +102,43 @@ describe('Word PDF uniform character spacing', () => {
 	it('leaves varying device gaps to the TJ adjustments', () => {
 		expect(wordPdfCharacterSpacing([40, 41, 40], [532, 532, 532], 12, 0, 3)).toBeUndefined();
 	});
+
+	it('keeps base character spacing alongside occasional device-row corrections', () => {
+		const data = readFileSync(
+			new URL('./__fixtures__/fonts/LiberationSerif-Regular.subset.ttf', import.meta.url),
+		);
+		const family = 'Liberation Serif';
+		const fonts = new PdfFontSet([{ data, family }]);
+		const text = 'i'.repeat(24);
+		const face = fonts.pick(family, false, false, text)!;
+		const fragment = {
+			text,
+			runIndex: 0,
+			xPx: 0,
+			widthPx: face.width(text) * 12,
+			fontFamily: family,
+			fontSizePt: 9,
+		};
+		const line: LayoutLine = {
+			yPx: 0,
+			heightPx: 12,
+			fragments: [fragment],
+			sourceStart: 0,
+			sourceEnd: text.length,
+		};
+		const placement = wordFragmentPlacement(line, fragment, 0, fonts);
+		// Native Word's metrically equivalent Times New Roman run uses 0.018 pt Tc and three 13 TJ offsets.
+		expect(placement?.characterSpacingPx).toBeCloseTo(0.024);
+		expect(
+			placement?.adjustments
+				.map((value, index) => (value ? [index, value] : undefined))
+				.filter(Boolean),
+		).toEqual([
+			[8, 13],
+			[14, 13],
+			[20, 13],
+		]);
+	});
 });
 
 it('starts Word PDF matrices on the device grid across editing-session boundaries', () => {
