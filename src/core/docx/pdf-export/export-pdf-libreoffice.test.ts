@@ -90,8 +90,8 @@ describe('Word PDF export with LibreOffice regression fixtures', () => {
 		expect(pdf.pageCount).toBe(6);
 		const pages = await Promise.all(Array.from({ length: pdf.pageCount }, (_, i) => pdf.page(i)));
 		const body = pages.map((page) => linesOf(page).filter(({ text }) => text.trim()));
+		expect(body.map((lines) => lines.length)).toEqual([29, 28, 23, 20, 38, 18]);
 		for (const lines of body) {
-			expect(lines.length).toBeGreaterThan(15);
 			expect(lines.at(-1)?.baseline).toBeLessThan(720);
 		}
 		const text = compact(body.flatMap((lines) => lines.map((line) => line.text)).join(' '));

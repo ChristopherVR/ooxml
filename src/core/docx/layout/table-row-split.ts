@@ -22,15 +22,14 @@ function splitCellAtHeight(
 	let beforeHeightPx = 0;
 	for (const box of boxes) {
 		const cut = paragraphCuts?.get(box.blockId) ?? cutHeightPx;
-		if (
-			box.yPx + box.heightPx + (box.tableFragmentBottomPx ?? box.tableFrameInsets?.bottom ?? 0) <=
-			cut
-		) {
+		const frameBottom = box.tableFragmentBottomPx ?? box.tableFrameInsets?.bottom ?? 0;
+		const contentBottom = box.yPx + box.heightPx + frameBottom;
+		const finalLine = box.lines.at(-1);
+		// Word keeps a cell paragraph's space after with its final line when choosing a cut.
+		const afterSpacing = finalLine?.spaceAfterPx ?? 0;
+		if (contentBottom + afterSpacing <= cut) {
 			before.push(box);
-			beforeHeightPx = Math.max(
-				beforeHeightPx,
-				box.yPx + box.heightPx + (box.tableFragmentBottomPx ?? box.tableFrameInsets?.bottom ?? 0),
-			);
+			beforeHeightPx = Math.max(beforeHeightPx, contentBottom);
 			continue;
 		}
 		const beforeLines = box.lines.filter(
@@ -38,17 +37,15 @@ function splitCellAtHeight(
 				box.yPx +
 					line.yPx +
 					line.heightPx +
-					(box.tableFragmentBottomPx ?? box.tableFrameInsets?.bottom ?? 0) <=
+					(line === finalLine ? afterSpacing : 0) +
+					frameBottom <=
 				cut,
 		);
 		const afterLines = box.lines.slice(beforeLines.length);
 		if (beforeLines.length) {
 			const bottom = beforeLines.at(-1)!.yPx + beforeLines.at(-1)!.heightPx;
 			before.push({ ...box, heightPx: bottom, lines: beforeLines });
-			beforeHeightPx = Math.max(
-				beforeHeightPx,
-				box.yPx + bottom + (box.tableFragmentBottomPx ?? box.tableFrameInsets?.bottom ?? 0),
-			);
+			beforeHeightPx = Math.max(beforeHeightPx, box.yPx + bottom + frameBottom);
 		}
 		if (afterLines.length) {
 			const { spaceBeforePx, ...content } = box;
