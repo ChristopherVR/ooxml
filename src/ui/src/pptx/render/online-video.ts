@@ -105,7 +105,9 @@ export function resolveOnlineVideoEmbed(
 	}
 
 	const youtubeId = youtubeVideoId(url);
-	if (youtubeId) {
+	// An id is letters, digits, `_` and `-`; a decoded `/`, `?` or `#` from the `v` query value
+	// would otherwise pick another page of the provider's host for the iframe.
+	if (youtubeId && /^[\w-]{1,64}$/u.test(youtubeId)) {
 		return { embedUrl: `https://www.youtube.com/embed/${youtubeId}` };
 	}
 	const vimeoId = vimeoVideoId(url);
