@@ -140,6 +140,7 @@ interface PendingWord {
 	key: number;
 	startGlyph: number;
 	glyphCount: number;
+	topPx: number;
 	allowUniformSpacing: boolean;
 }
 
@@ -219,11 +220,19 @@ function planLine(
 		for (let i = 0; i < advances.length; i++) advances[i] = advances[i]! - runCut[i]!;
 		const { offsets } = wordPdfTjOffsets(advances, runWidthEm, drawPx);
 		let penPx = runStartXPx;
+		let penRows = 0;
 		let cursor = 0;
+		let baselineTop = runWords[0]!.topPx;
 		for (const word of runWords) {
 			while (cursor < word.startGlyph) {
 				penPx += (runWidthEm[cursor]! / 1000) * drawPx - (offsets[cursor]! / 1000) * drawPx;
+				penRows += advances[cursor]!;
 				cursor++;
+			}
+			// Word starts a raised or lowered run at the device position of its first glyph.
+			if (Math.abs(word.topPx - baselineTop) > 1e-6) {
+				penPx = runStartXPx + penRows * ROW_PX;
+				baselineTop = word.topPx;
 			}
 			const startX = penPx;
 			const spacing = word.allowUniformSpacing
@@ -234,6 +243,7 @@ function planLine(
 			for (let i = 0; i < word.glyphCount; i++) {
 				const idx = word.startGlyph + i;
 				penPx += (runWidthEm[idx]! / 1000) * drawPx - (offsets[idx]! / 1000) * drawPx;
+				penRows += advances[idx]!;
 			}
 			cursor = word.startGlyph + word.glyphCount;
 			placements.set(word.key, {
@@ -253,7 +263,8 @@ function planLine(
 	for (let index = 0; index < fragments.length; index++) {
 		const fragment = fragments[index]!;
 		const text = cleanText(fragment.text);
-		if (!text.trim()) {
+		const whitespace = !text.trim();
+		if (whitespace && (!runFont || fragment.text !== ' ')) {
 			flush();
 			continue;
 		}
@@ -269,6 +280,7 @@ function planLine(
 			Math.abs(fragment.xPx - runEndLayoutXPx) > 0.05
 		) {
 			flush();
+			if (whitespace) continue;
 			runFont = font;
 			runSizePx = sizePx;
 			runStartXPx = lineOriginXPx + fragment.xPx;
@@ -283,6 +295,11 @@ function planLine(
 			runBase.push(Math.round(w * ppem));
 			runCut.push(tagCut ? tagCut.level + (ci >= chars.length - tagCut.tail ? 1 : 0) : 0);
 			runWidthEm.push(Math.round(w * 1000));
+		}
+		if (whitespace) {
+			// An additional preserved space stays in the device run between two words.
+			runEndLayoutXPx = fragment.xPx + fragment.widthPx;
+			continue;
 		}
 		let glyphCount = chars.length;
 		let endLayoutX = fragment.xPx + fragment.widthPx;
@@ -312,6 +329,7 @@ function planLine(
 			key: fragmentKey(fragment.xPx),
 			startGlyph,
 			glyphCount,
+			topPx: fragment.topPx ?? 0,
 			allowUniformSpacing: !tagCut && textPieces.get(fragment.runIndex) === 1,
 		});
 		runEndLayoutXPx = endLayoutX;

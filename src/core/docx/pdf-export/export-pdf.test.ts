@@ -64,6 +64,33 @@ async function issueDocument(name: string) {
 }
 
 describe('exportDocxPdf', () => {
+	it('starts a run on the device advance when text changes baseline', async () => {
+		const { model } = await docx(`<w:p>
+			<w:r><w:rPr><w:position w:val="-1"/><w:sz w:val="22"/></w:rPr><w:t>AB</w:t></w:r>
+			<w:r><w:rPr><w:position w:val="-2"/><w:sz w:val="22"/></w:rPr><w:t>AB</w:t></w:r>
+		</w:p>`);
+		const fonts = [{ family: 'Calibri', data: syntheticTrueType() }];
+		const { bytes } = await exportDocxPdf(model, { fonts });
+		const { content } = inspect(bytes);
+		const starts = [...content.matchAll(/\b1 0 0 -1 ([\d.]+) [\d.]+ Tm/g)];
+		expect(starts).toHaveLength(2);
+		// The first two glyphs advance 55 and 64 device units at 1/600 inch each.
+		expect((Number(starts[1]?.[1]) - Number(starts[0]?.[1])) * 0.75).toBeCloseTo(14.28, 5);
+	});
+
+	it('keeps the device advances through preserved spaces on both sides of a run boundary', async () => {
+		const { model } = await docx(`<w:p>
+			<w:r><w:rPr><w:sz w:val="22"/></w:rPr><w:t xml:space="preserve">AB </w:t></w:r>
+			<w:r><w:rPr><w:sz w:val="22"/></w:rPr><w:t xml:space="preserve"> AB</w:t></w:r>
+		</w:p>`);
+		const fonts = [{ family: 'Calibri', data: syntheticTrueType() }];
+		const { bytes } = await exportDocxPdf(model, { fonts });
+		const starts = [...inspect(bytes).content.matchAll(/\b1 0 0 -1 ([\d.]+) [\d.]+ Tm/g)];
+		expect(starts).toHaveLength(2);
+		// The 1.9 em nominal advance takes a net 0.001 em device correction across the two spaces.
+		expect((Number(starts[1]?.[1]) - Number(starts[0]?.[1])) * 0.75).toBeCloseTo(20.96496, 5);
+	});
+
 	it('writes a floating rectangle’s fill and stroke at Word’s page coordinates', async () => {
 		const { model } = await docx(`<w:p><w:r><w:drawing><wp:anchor relativeHeight="1">
 			<wp:positionH relativeFrom="page"><wp:posOffset>1440180</wp:posOffset></wp:positionH>
