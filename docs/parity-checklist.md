@@ -1145,9 +1145,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P1** Floating tables (`w:tblpPr`) are positioned by their anchors, offsets and alignment and
       text wraps on both sides (`layout/flow-floating-table.ts`, checked against Word 16 in
       `__fixtures__/floating-table`). In modes before 15, cell margins overhang the horizontal
-      anchor. From mode 15, unbordered sides can add 0.75 pt to the width used for centring and
-      right alignment. Tests cover the first fragment and continuation of oversized tables after a deleted
-      anchor or a keep-with-next paragraph (#623, #624). Exact wrap and anchor positions for split
+      anchor. From mode 15, an unbordered first row can add 0.75 pt to the width used for centring
+      and right alignment. Tests cover the first fragment and continuation of oversized tables after
+      a deleted anchor or a keep-with-next paragraph (#623, #624). Exact wrap and anchor positions for split
       floating tables, pagination for tables containing footnotes, and floating tables in cells or
       on multi-column pages remain open. Narrow gaps stay empty.
 - [x] **P1** Text frames (`w:framePr`) other than drop caps are parsed with style inheritance and

@@ -104,24 +104,36 @@ describe('floating tables against Word 16', () => {
 	});
 
 	it.each([
-		['none', 0.375],
-		['nil', 0],
-	] as const)('aligns a mode 15 table with %s side borders like Word', async (style, shift) => {
-		const { model } = await loadDocx(
-			new Uint8Array(readFileSync(new URL('margin-center.docx', fixtures))),
-		);
-		const blocks = model.blocks.map((block) =>
-			block.type === 'table'
-				? { ...block, borders: { ...block.borders, left: { style }, right: { style } } }
-				: block,
-		);
-		const tableX = (compatibilityMode: number) => {
-			const { pages } = layoutDocumentModel({ ...model, blocks, compatibilityMode }, courier);
-			const table = pages[0]?.columns[0]?.blocks.find((block) => block.kind === 'table');
-			return pt(table?.xPx ?? NaN);
-		};
-		expect(tableX(14) - tableX(15)).toBeCloseTo(shift, 3);
-	});
+		['table', 'none', 0.375],
+		['table', 'nil', 0],
+		['first row', 'none', 0.375],
+	] as const)(
+		'aligns a mode 15 table with %s sides set to %s like Word',
+		async (scope, style, shift) => {
+			const { model } = await loadDocx(
+				new Uint8Array(readFileSync(new URL('margin-center.docx', fixtures))),
+			);
+			const sides = { left: { style }, right: { style } };
+			const blocks = model.blocks.map((block) => {
+				if (block.type !== 'table') return block;
+				if (scope === 'table') return { ...block, borders: { ...block.borders, ...sides } };
+				const [first, ...rest] = block.rows;
+				return {
+					...block,
+					rows: [
+						first!.map((cell) => ({ ...cell, borders: { ...cell.borders, ...sides } })),
+						...rest,
+					],
+				};
+			});
+			const tableX = (compatibilityMode: number) => {
+				const { pages } = layoutDocumentModel({ ...model, blocks, compatibilityMode }, courier);
+				const table = pages[0]?.columns[0]?.blocks.find((block) => block.kind === 'table');
+				return pt(table?.xPx ?? NaN);
+			};
+			expect(tableX(14) - tableX(15)).toBeCloseTo(shift, 3);
+		},
+	);
 });
 
 describe('floatingFrame', () => {

@@ -419,13 +419,15 @@ export function adaptTable(
 	});
 	resolveSharedCellBorders(rows, gridIndexes);
 	const floating = table.floating;
-	// In mode 15+ an unbordered frame reserves 1 CSS pixel for alignment. Explicit nil table
-	// edges suppress it, while painted outer edges already contribute their widths to the frame.
+	const firstRowCells = rows[0]?.cells;
+	// Word 15+ reserves 1 CSS pixel when the first row has no painted sides, even if later rows do.
+	// Explicit nil table sides suppress the allowance.
 	const defaultAlignmentWidth =
 		floating &&
 		profile.generation === 'modern' &&
 		(table.borders?.left?.style !== 'nil' || table.borders.right?.style !== 'nil') &&
-		rows.every((row) => !row.cells[0]?.borders?.left && !row.cells.at(-1)?.borders?.right);
+		!firstRowCells?.[0]?.borders?.left &&
+		!firstRowCells?.at(-1)?.borders?.right;
 	return {
 		kind: 'table',
 		id: table.id,
