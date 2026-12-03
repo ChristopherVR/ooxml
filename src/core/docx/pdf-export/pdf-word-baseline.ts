@@ -3,7 +3,7 @@
  * the way it writes device rows as PDF y (issue #382). Loaded with the PDF export's text extras
  * (`pdf-text-extras`), not with the eager entry. DOM-free.
  */
-import { wordPdfPx } from './pdf-units';
+import { wordPdfCoordinatePt, wordPdfPx } from './pdf-units';
 import type { LayoutLine } from '../layout/result';
 
 /** 1/600 inch device rows per CSS pixel. */
@@ -75,8 +75,7 @@ function wordPdfAxisPx(rows: number, boxPx: number): number {
 
 /** Word writes text-matrix origins to 0.001 pt below 100 pt and 0.01 pt above it. */
 function wordPdfCoordinatePx(px: number): number {
-	const pt = px * 0.75;
-	return Number(pt.toFixed(Math.abs(pt) < 100 ? 3 : 2)) / 0.75;
+	return wordPdfCoordinatePt(px * 0.75) / 0.75;
 }
 
 /** Word writes the rounded device height of a font through the page's vertical PDF scale. */

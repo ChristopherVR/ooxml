@@ -198,6 +198,7 @@ function appendShapeContent(
 	idPrefix: string,
 	shortDateFormat?: string,
 	chartMeasurer?: TextMeasurer,
+	grouped = false,
 ): boolean {
 	if (spec.groupChildren?.length) {
 		const extent = spec.groupExtent ?? { xPx: 0, yPx: 0, widthPx: w, heightPx: h };
@@ -214,8 +215,11 @@ function appendShapeContent(
 			.join(' ');
 		const group = appendSvg(parent, 'g', transform ? { transform } : {});
 		spec.groupChildren.forEach((child, index) => {
+			const x = (child.xPx - extent.xPx) * sx;
+			const y = (child.yPx - extent.yPx) * sy;
 			const childGroup = appendSvg(group, 'g', {
-				transform: `translate(${round((child.xPx - extent.xPx) * sx)} ${round((child.yPx - extent.yPx) * sy)})`,
+				transform: `translate(${round(x)} ${round(y)})`,
+				...(spec.groupExtent ? { 'data-word-translation': `translate(${x} ${y})` } : {}),
 			});
 			const width = Math.max(0.01, child.widthPx * sx);
 			const height = Math.max(0.01, child.heightPx * sy);
@@ -243,6 +247,7 @@ function appendShapeContent(
 					childPrefix,
 					shortDateFormat,
 					chartMeasurer,
+					!!spec.groupExtent,
 				);
 		});
 		return true;
@@ -304,8 +309,9 @@ function appendShapeContent(
 	const group = appendSvg(placement, 'g', hasEffects ? { filter: `url(#${filterId})` } : {});
 	const look = shapeAppearance(spec, theme);
 	for (const path of geometry.paths) {
-		appendSvg(group, 'path', {
-			d: path.d,
+		const rectangle = grouped && spec.preset === 'rect' && !customPaths && w >= 1 && h >= 1;
+		appendSvg(group, rectangle ? 'rect' : 'path', {
+			...(rectangle ? { width: w, height: h } : { d: path.d }),
 			fill: geometry.fillNone || path.fill === 'none' ? 'none' : look.fill,
 			stroke: path.stroke === false ? 'none' : look.stroke,
 			'stroke-width': look.strokeWidthPx,

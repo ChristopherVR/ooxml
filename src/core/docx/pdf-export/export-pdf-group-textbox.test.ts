@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { writeZipIncrementalSync } from '../../opc/zip-archive';
 import { openPdf } from '../../pdf/index';
 import { loadDocx } from '../index';
+import { at, expectParagraph, must } from '../test-support/access';
 import { exportDocxPdf } from './index';
 
 const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -120,6 +121,28 @@ function makeDocxBytes(grouped: boolean, fields?: { box: string; body: string })
 }
 
 describe('PDF export of a grouped text box (#565)', () => {
+	it('rounds the scaled rectangle operands in page points after applying the group transform', async () => {
+		const { model } = await loadDocx(makeDocxBytes(true));
+		const image = must(at(expectParagraph(at(model.blocks, 0)).runs, 0).image, 'group image');
+		const group = must(image.shape, 'DrawingML group');
+		const child = at(must(group.groupChildren, 'group children'), 0);
+		image.widthPx = 400;
+		image.heightPx = 200;
+		group.groupExtent = { xPx: 0, yPx: 0, widthPx: 100, heightPx: 100 };
+		Object.assign(child, { xPx: 5.0497, yPx: 4.5037, widthPx: 23.4567, heightPx: 27.777 });
+
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		const rect = must(
+			page.rules.find((rule) => rule.kind === 'rect' && rule.filled),
+			'group rectangle',
+		);
+		expect(rect.x0).toBeCloseTo(87.149, 6);
+		expect(rect.x1).toBeCloseTo(157.519, 6);
+		expect(rect.y0).toBeCloseTo(78.754, 6);
+		expect(rect.y1).toBeCloseTo(120.42, 6);
+	});
+
 	it('updates the caption sequence in the box independently of the body', async () => {
 		const caption = (label: string, switches: string) =>
 			`<w:p><w:r><w:t xml:space="preserve">${label} </w:t></w:r><w:fldSimple w:instr="SEQ Figure ${switches}"><w:r><w:t>77</w:t></w:r></w:fldSimple></w:p>`;

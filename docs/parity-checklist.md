@@ -578,7 +578,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       verify grouped shapes and footer drawings.
 - [x] **P2** Paint DrawingML outline joins from direct and theme line properties. Native rectangle
       probes verify all three join styles, inheritance, and the rectangle's round default.
-- [ ] **P2** Match the grouped contour and text coordinates in `tdf69648`.
+- [x] **P2** Emit flat grouped DrawingML rectangles in PDF page coordinates, rounding origins and
+      extents after scaling. Both outlines in `tdf69648` match at every pixel.
+- [ ] **P2** Match the text coordinates inside the grouped shapes in `tdf69648`.
 - [x] **P2** Align drawing effect bounds with Word's anchor frames. Native facing-page and
       centered picture probes verify the effect offsets.
 - [ ] **P2** Match Word's JPEG handling for CMYK and large images and its picture encoding decisions

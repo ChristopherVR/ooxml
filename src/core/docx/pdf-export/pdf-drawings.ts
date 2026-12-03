@@ -24,6 +24,11 @@ import { viewBoxMatrix } from '../../pdf/write/pdf-svg-viewbox';
 import { PdfVectorPage, type PdfImageResource } from '../../pdf/write/pdf-vector';
 import { signedTwipsFromPixels, twipsToPixels } from '../../units/index';
 import { paintBlock } from './pdf-blocks';
+import {
+	paintGroupRectangles,
+	readGroupRectangles,
+	type GroupRectangle,
+} from './pdf-group-rectangles';
 import type { DocxPdfHooks } from './pdf-hooks';
 import type { DecodedPicture, DocxPdfPicture, DocxPdfPictures } from './pdf-pictures';
 import type { DocxPdfReportBuilder } from './pdf-report';
@@ -39,6 +44,7 @@ import { wordPdfPx } from './pdf-units';
 interface PreparedSvg {
 	svg: Element;
 	images: Map<string, PdfImageResource>;
+	rectangles?: GroupRectangle[];
 }
 
 type DrawingSource = 'svg' | 'emf';
@@ -238,7 +244,11 @@ export class DocxPdfDrawings {
 				return `The drawing has content the PDF export cannot write as vectors (${error.message}).`;
 			throw error;
 		}
-		return { svg, images };
+		const rectangles =
+			source === 'svg' && svg.getAttribute('aria-label') === 'Group' && markup.includes('<rect ')
+				? readGroupRectangles(svg)
+				: undefined;
+		return { svg, images, ...(rectangles && { rectangles }) };
 	}
 
 	/** A picture embedded in the SVG as a data URL; nothing else is ever fetched. */
@@ -334,12 +344,16 @@ export class DocxPdfDrawings {
 
 	#paintSvg(
 		page: PdfVectorPage,
-		{ svg, images }: PreparedSvg,
+		{ svg, images, rectangles }: PreparedSvg,
 		object: DocxPdfPicture,
 		x: number,
 		y: number,
 		shape: boolean,
 	): void {
+		if (shape && rectangles && !this.text.origin && this.text.pageHeightPx > 0) {
+			paintGroupRectangles(page, rectangles, this.text.pageHeightPx, x, y, WORD_SHAPE_PAINT);
+			return;
+		}
 		// A shape is drawn at its SVG's own size and its outline may pass its box; a chart is
 		// stretched to its box and clipped to it, as Print Layout shows them.
 		const size = (name: 'width' | 'height', fallback: number) =>

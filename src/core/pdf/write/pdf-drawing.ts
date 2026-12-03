@@ -9,13 +9,20 @@ export interface PdfPathPaintOptions {
 	mapColorChannel?: (channel: number) => number;
 }
 
+/** A rectangle expressed in the current PDF coordinates. */
+export type PdfPathRect = { rect: [x: number, y: number, width: number, height: number] };
+
 /** Paints an already parsed path in its local space. */
 export function paintPdfPath(
 	page: PdfVectorPage,
-	segments: readonly PathSegment[],
+	geometry: readonly PathSegment[] | PdfPathRect,
 	path: Pick<PathItem, 'alpha' | 'evenOdd' | 'fill' | 'shading' | 'stroke'>,
 	options?: PdfPathPaintOptions,
 ): void {
+	const writePath = () => {
+		if ('rect' in geometry) page.rect(...geometry.rect);
+		else for (const operator of pathOperators(geometry)) page.op(operator);
+	};
 	const evenOdd = path.evenOdd ? '*' : '';
 	const opacity = (value: number) =>
 		options?.mapOpacity?.(path.alpha * value) ?? path.alpha * value;
@@ -24,7 +31,7 @@ export function paintPdfPath(
 	if (path.shading && shadingAlpha > 0) {
 		page.save();
 		if (shadingAlpha < 1) page.alpha(shadingAlpha, 1);
-		for (const operator of pathOperators(segments)) page.op(operator);
+		writePath();
 		page.op(`W${evenOdd} n`);
 		for (const matrix of path.shading.matrices) page.concat(matrix);
 		page.paintShading(path.shading.shading);
@@ -43,7 +50,7 @@ export function paintPdfPath(
 		page.strokeColor(channel(color.r), channel(color.g), channel(color.b));
 		page.lineStyle(width, cap, join, dash);
 	}
-	for (const operator of pathOperators(segments)) page.op(operator);
+	writePath();
 	page.op(fill && stroke ? `B${evenOdd}` : fill ? `f${evenOdd}` : 'S');
 }
 

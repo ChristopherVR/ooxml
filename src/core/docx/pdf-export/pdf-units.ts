@@ -18,3 +18,8 @@ export function wordPdfBorderPx(px: number): number {
 export function wordPdfPx(px: number): number {
 	return (wordPdfPt((px * 72) / 96) * 96) / 72;
 }
+
+/** Word writes drawing and text coordinates to 0.001 pt below 100 pt and 0.01 pt above it. */
+export function wordPdfCoordinatePt(pt: number): number {
+	return Number(pt.toFixed(Math.abs(pt) < 100 ? 3 : 2));
+}
