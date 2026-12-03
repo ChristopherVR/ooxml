@@ -64,14 +64,32 @@ const NO_SCRIPT_POLICY =
  * allows (after `<head>`, else `<html>`, else the doctype) so a doctype stays first.
  */
 export function withoutScriptPolicy(htmlDocument: string): string {
-	for (const anchor of [/<head(?:\s[^>]*)?>/iu, /<html(?:\s[^>]*)?>/iu, /^\s*<!doctype[^>]*>/iu]) {
-		const match = anchor.exec(htmlDocument);
-		if (match) {
-			const end = match.index + match[0].length;
-			return htmlDocument.slice(0, end) + NO_SCRIPT_POLICY + htmlDocument.slice(end);
-		}
+	const end =
+		openTagEnd(htmlDocument, 'head') ??
+		openTagEnd(htmlDocument, 'html') ??
+		/^\s*<!doctype[^>]*>/iu.exec(htmlDocument)?.[0].length;
+	return end === undefined
+		? NO_SCRIPT_POLICY + htmlDocument
+		: htmlDocument.slice(0, end) + NO_SCRIPT_POLICY + htmlDocument.slice(end);
+}
+
+/**
+ * The index just past the first `<name>` or `<name ...>` start tag (any case), in linear time. A
+ * regular expression such as `/<head(?:\s[^>]*)?>/` rescans the rest of the document from every
+ * `<head` with no `>` after it, quadratic in a document of many unclosed `<head` (CodeQL
+ * js/polynomial-redos). Here a tag that has no `>` after it ends the search: no later one has.
+ */
+function openTagEnd(html: string, name: string): number | undefined {
+	const start = new RegExp(`<${name}`, 'giu');
+	for (let match = start.exec(html); match; match = start.exec(html)) {
+		const after = match.index + match[0].length;
+		const next = html.charAt(after);
+		if (next === '>') return after + 1;
+		if (!/\s/u.test(next)) continue;
+		const close = html.indexOf('>', after);
+		return close < 0 ? undefined : close + 1;
 	}
-	return NO_SCRIPT_POLICY + htmlDocument;
+	return undefined;
 }
 
 /**
