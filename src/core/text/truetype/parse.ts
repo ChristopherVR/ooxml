@@ -31,6 +31,8 @@ export interface TrueTypeFont {
 	readonly capHeight: number | undefined;
 	/** `OS/2` `usWeightClass` (400 regular, 700 bold), when the font has an `OS/2` table. */
 	readonly weightClass: number | undefined;
+	/** The top offset above the baseline and thickness of a strikeout, in font units. */
+	readonly strikeout?: { position: number; size: number };
 	/** `OS/2` `fsType`: embedding permissions (0 = installable). */
 	readonly embeddingFlags: number;
 	/** 0 short, 1 long `loca` offsets. */
@@ -207,6 +209,9 @@ export function parseTrueType(data: Uint8Array): TrueTypeFont | undefined {
 		italicAngle: post ? i16(view, post.offset + 4) + u16(view, post.offset + 6) / 65536 : 0,
 		capHeight: os2 && os2.length >= 90 ? i16(view, os2.offset + 88) || undefined : undefined,
 		weightClass: os2 && os2.length >= 6 ? u16(view, os2.offset + 4) : undefined,
+		...(os2 && os2.length >= 30
+			? { strikeout: { position: i16(view, os2.offset + 28), size: i16(view, os2.offset + 26) } }
+			: {}),
 		embeddingFlags: os2 ? u16(view, os2.offset + 8) : 0,
 		locaFormat,
 		symbolEncoded: map.symbol,

@@ -200,6 +200,19 @@ export function wordFragmentBaselinePx(
 	pageHeightPx: number,
 ): number {
 	if (line.baselinePx === undefined || contentControlTag) return wordPdfPx(baselinePx);
+	return wordPdfPageBaselinePx(
+		wordFragmentDeviceBaselinePx(baselinePx, line, lineTop),
+		pageHeightPx,
+	);
+}
+
+/** A fragment's baseline on the printer grid, before mapping the row to PDF points. */
+export function wordFragmentDeviceBaselinePx(
+	baselinePx: number,
+	line: { heightPx: number; baselinePx?: number; extraBelowPx?: number; spaceAfterPx?: number },
+	lineTop: number,
+): number {
+	if (line.baselinePx === undefined) return wordPdfPx(baselinePx);
 	const shift = baselinePx - (lineTop + line.baselinePx);
 	const extra = line.extraBelowPx ?? 0;
 	const ruled = wordBaselinePx(
@@ -208,10 +221,7 @@ export function wordFragmentBaselinePx(
 		line.baselinePx,
 		(line.spaceAfterPx ?? 0) + extra,
 	);
-	return wordPdfPageBaselinePx(
-		Math.abs(shift) < 1e-6 ? ruled : wordPdfPx(ruled + shift),
-		pageHeightPx,
-	);
+	return Math.abs(shift) < 1e-6 ? ruled : wordPdfPx(ruled + shift);
 }
 
 let lastLine: object | undefined;

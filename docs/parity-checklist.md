@@ -539,6 +539,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       WMF and EMF drawings. Metafiles use raster replay
       for flood fills and region inversion and can fall back to raster when PDF cannot
       represent their SVG (#516, #522, #523).
+- [x] **P2** Draw authored footnote separator rules with the font's strikeout position and
+      thickness on the PDF printer grid. Legacy Word controls match the rule bounds in Calibri,
+      Arial and Times New Roman at 8 to 18 pt.
+- [ ] **P2** Match modern bottom-of-page placement for footnote separators and notes with authored
+      spacing. Mode 15 controls still place the separator and note text about 10 pt below Word.
 - [ ] **P2** Word PDF export uses the host decoder for Adam7 PNGs and remaining uncommon
       BMP and TIFF encodings (such as floating-point or multi-strip non-baseline OJPEG).
       WMF and EMF fidelity depends on the converter's replay support. EMF
@@ -1561,6 +1566,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       max 0.103 pt). Honest boundaries: ~2% of glyphs whose GDI hinted width at `ppem` differs by
       ±1 row from unhinted `round(w * ppem)` (not modelled, per no-reverse-engineering policy), and
       printer-specific `d` outside Microsoft Print to PDF.
+- [ ] **P2** Match Word's PDF coordinate scaling on wide pages saved without explicit landscape
+      orientation. Native A5 and A6 controls use a different scale from the same page sizes with
+      the landscape flag. Small glyph position differences remain in `tdf106174`.
 - [x] **P1** Save as PDF writes charts and drawing shapes as vector paths with real text (through
       the shared SVG to PDF converter), text boxes with the lines the page engine laid out,
       watermarks (text turned and half transparent, pictures washed out), page borders and line

@@ -709,6 +709,48 @@ describe('exportDocxPdf graphics', () => {
 		expect(inspect(bytes).content).toMatch(/\b192 1 re\nf/);
 	});
 
+	it('places the footnote separator at the font strikeout above the baseline', async () => {
+		const { model } = await docx(
+			'<w:p><w:r><w:t>Body</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r></w:p>',
+		);
+		const fontFamily = 'Carlito';
+		const face = { fontFamily, fontSize: 11 };
+		const data = readFileSync(
+			join(import.meta.dirname, '__fixtures__/fonts/FixtureMetricSans-Regular.subset.ttf'),
+		);
+		const { bytes } = await exportDocxPdf(
+			{
+				...model,
+				compatibilityMode: 14,
+				footnotes: [
+					{ id: '1', blocks: [{ type: 'paragraph', id: 'note', runs: [{ text: 'Note' }] }] },
+				],
+				footnoteSeparators: {
+					separator: {
+						id: '-1',
+						blocks: [
+							{
+								type: 'paragraph',
+								id: 'rule',
+								runs: [
+									{ ...face, text: '', noteSeparator: 'separator' },
+									{ ...face, text: 'Marker' },
+								],
+							},
+						],
+					},
+				},
+			},
+			{ fonts: [{ family: fontFamily, data }] },
+		);
+		const rule = (await (await openPdf(bytes)).page(0)).rules[0]!;
+		const marker = (await pdfGlyphLines(bytes)).find((line) => line.text === 'Marker')!;
+		expect(rule.x0).toBeCloseTo(72.024, 3);
+		expect(rule.x1 - rule.x0).toBeCloseTo(144.02, 2);
+		expect(rule.y1 - rule.y0).toBeCloseTo(0.72, 2);
+		expect(792 - marker.y - rule.y0).toBeCloseTo(2.76, 2);
+	});
+
 	it('paints Office Math text and fraction strokes as vectors in the run color', async () => {
 		const { model } = await docx(
 			`<w:p><m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:f><m:num><m:r><m:t>n</m:t></m:r></m:num><m:den><m:r><m:t>d</m:t></m:r></m:den></m:f></m:oMath></w:p>`,

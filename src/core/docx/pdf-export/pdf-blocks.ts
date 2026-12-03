@@ -21,6 +21,7 @@ import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { DocxPdfHooks } from './pdf-hooks';
 import type { DocxPdfPictures } from './pdf-pictures';
 import { paintPageCellBorders, paintPageCellShading } from './pdf-page-cell-border';
+import { paintNoteSeparator } from './pdf-note-separator';
 import { paintPageParagraphSideBorders } from './pdf-paragraph-side-border';
 import { paintShortDashCellBorder } from './pdf-short-dash-border';
 import { paintPageTextFrameBorders } from './pdf-text-frame-border';
@@ -482,7 +483,7 @@ export function paintParagraph(
 		line.fragments.forEach((laid, index) => {
 			if (laid.object?.noteSeparator) {
 				hooks?.decoration();
-				if (fillWith(page, laid.color ?? '#000000')) {
+				if (!paintNoteSeparator(painter, laid, line, x, lineTop) && fillWith(page, laid.color)) {
 					page.rect(x + laid.xPx, lineTop + (laid.topPx ?? 0), laid.object.widthPx, 1);
 					page.op('f');
 				}
