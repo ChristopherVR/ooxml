@@ -11,6 +11,8 @@ export interface StaticPdfFontOptions {
 	fonts?: readonly PdfFontFile[];
 	fontSubstitutions?: Readonly<Record<string, string>>;
 	pdfA?: boolean;
+	/** Truncate embedded advances to whole thousandths of an em for the Calc print device. */
+	truncateWidths?: boolean;
 }
 
 export function staticPdfFonts(
@@ -25,6 +27,7 @@ export function staticPdfFonts(
 	);
 	return new PdfFontSet(options.fonts, {
 		embedAll: options.pdfA === true,
+		truncateWidths: options.truncateWidths === true,
 		...(pairKerning && { pairKerning }),
 		substitute: (family) => substitutions.get(family.trim().toLowerCase()),
 	});

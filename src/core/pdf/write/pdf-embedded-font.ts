@@ -59,6 +59,7 @@ export class PdfEmbeddedFont implements PdfCidFont {
 		readonly symbolGlyph?: PdfSymbolGlyph,
 		readonly pairKerning?: PdfPairKerning,
 		readonly symbolUnicode?: (family: string, code: number) => number | undefined,
+		private readonly truncateWidths = false,
 	) {
 		this.family = file.family;
 		// The host's flag, or the font's own weight (a bold face the host did not flag).
@@ -72,12 +73,13 @@ export class PdfEmbeddedFont implements PdfCidFont {
 		symbolGlyph?: PdfSymbolGlyph,
 		pairKerning?: PdfPairKerning,
 		symbolUnicode?: (family: string, code: number) => number | undefined,
+		truncateWidths?: boolean,
 	): PdfEmbeddedFont | undefined {
 		const font = parseTrueType(file.data);
 		// A PDF carries a subset of the outlines: restricted, no-subsetting and bitmap-only faces
 		// may not be embedded that way.
 		if (!font || !mayEmbedFontSubset(embeddingPermission(font.embeddingFlags))) return undefined;
-		return new PdfEmbeddedFont(file, font, symbolGlyph, pairKerning, symbolUnicode);
+		return new PdfEmbeddedFont(file, font, symbolGlyph, pairKerning, symbolUnicode, truncateWidths);
 	}
 	#coversCache = new Map<string, boolean>();
 	#widthCache = new Map<string, number>();
@@ -180,7 +182,8 @@ export class PdfEmbeddedFont implements PdfCidFont {
 	build(): PdfFontParts {
 		const subset: TrueTypeSubset = subsetTrueType(this.font, this.#used);
 		const scale = 1000 / this.font.unitsPerEm;
-		const widths = subset.glyphs.map((glyph) => Math.round(this.font.advance(glyph) * scale));
+		const width = this.truncateWidths ? Math.floor : Math.round;
+		const widths = subset.glyphs.map((glyph) => width(this.font.advance(glyph) * scale));
 		const units = (value: number) => Math.round(value * scale);
 		const [x0, y0, x1, y1] = this.font.bbox;
 		const ascent = units(this.font.ascent);
@@ -225,6 +228,7 @@ export class PdfFontSet {
 			pairKerning?: PdfPairKerning;
 			/** Maps a symbol font's U+F0xx code to its Unicode equivalent in ToUnicode (#586). */
 			symbolUnicode?: (family: string, code: number) => number | undefined;
+			truncateWidths?: boolean;
 		} = {},
 	) {
 		this.embedAll = !!options.embedAll;
@@ -235,6 +239,7 @@ export class PdfFontSet {
 				options.symbolGlyph,
 				options.pairKerning,
 				options.symbolUnicode,
+				options.truncateWidths,
 			);
 			return font ? [font] : [];
 		});

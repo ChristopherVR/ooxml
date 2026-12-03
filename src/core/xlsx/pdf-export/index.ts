@@ -116,6 +116,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 		calcProfile
 			? {
 					...options,
+					truncateWidths: true,
 					fontSubstitutions: { 'Aptos Narrow': 'Arial Narrow', ...options.fontSubstitutions },
 				}
 			: options,

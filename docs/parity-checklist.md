@@ -316,6 +316,7 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       the extended chart plot bounds and stroke widths.
 - [x] **P2** Calc PDF cell text uses standard Latin ligatures from supplied fonts and preserves
       the original text for selection and extraction.
+- [x] **P2** Calc PDF embeds glyph advances at Calc's whole-thousandth-of-an-em precision.
 - [ ] **P2** Calc PDF parity still needs additional pivot refresh and cross-tab layouts and
       closer visual agreement on worksheet cells, drawings and charts.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
