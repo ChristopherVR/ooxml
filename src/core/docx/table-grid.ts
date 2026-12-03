@@ -26,6 +26,13 @@ export interface TableGrid {
 	cover: (GridCell | undefined)[][];
 }
 
+/**
+ * The most grid columns one cell may span when a document is read. Word allows 63 columns in a
+ * table; a `w:gridSpan` far past any real table would make every grid walk (layout, merges,
+ * structure edits) allocate and loop over that many columns for each row.
+ */
+export const MAX_GRID_SPAN = 1_000;
+
 export const spanOf = (cell: TableCell): number => Math.max(1, cell.gridSpan ?? 1);
 
 /**
