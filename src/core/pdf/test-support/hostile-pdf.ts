@@ -48,3 +48,29 @@ export function paddedPatternPdf(uses: number, padding: number): Uint8Array {
 		],
 	);
 }
+
+/** A page drawing one `side` by `side` 8-bit gray image (object 5) `draws` times. */
+export function repeatedImagePdf(draws: number, side: number): Uint8Array {
+	return onePagePdf('q 100 0 0 100 0 0 cm /I Do Q '.repeat(draws), '/XObject << /I 5 0 R >>', [
+		stream(
+			`/Type /XObject /Subtype /Image /Width ${side} /Height ${side} /ColorSpace /DeviceGray /BitsPerComponent 8`,
+			new Uint8Array(side * side),
+		),
+	]);
+}
+
+/** A page drawing `count` distinct images of `side` by `side` pixels (objects 5 and up). */
+export function distinctImagesPdf(count: number, side: number): Uint8Array {
+	const data = new Uint8Array(side * side);
+	const names = Array.from({ length: count }, (_, k) => `/I${k} ${5 + k} 0 R`).join(' ');
+	return onePagePdf(
+		Array.from({ length: count }, (_, k) => `q 100 0 0 100 0 0 cm /I${k} Do Q `).join(''),
+		`/XObject << ${names} >>`,
+		Array.from({ length: count }, () =>
+			stream(
+				`/Type /XObject /Subtype /Image /Width ${side} /Height ${side} /ColorSpace /DeviceGray /BitsPerComponent 8`,
+				data,
+			),
+		),
+	);
+}

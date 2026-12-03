@@ -5,6 +5,7 @@
  * marks what it cuts.
  */
 import { inlineImage, unitBox, xobjectImage } from './content-images';
+import { PAGE_IMAGE_WORK } from './images';
 import { PathBuilder, type ClipBox } from './content-paths';
 import type { PdfDocument } from './document';
 import { PdfFont } from './fonts';
@@ -87,6 +88,8 @@ function intersect(clip: ClipBox | undefined, next: ClipBox | undefined): ClipBo
 
 const MAX_RULES = 20_000;
 const MAX_PATHS = 2_000;
+/** The pictures one page lists (each draw of an image is one). */
+const MAX_IMAGES = 20_000;
 const MAX_FORM_DEPTH = 12;
 /**
  * The form XObject runs one page may make in all. Depth and cycle checks alone still let a few
@@ -125,6 +128,10 @@ export class ContentReader {
 	#formDataBytes = 0;
 	#tokens = 0;
 	#scanned = 0;
+	/** The picture work this page may still ask for (see `PAGE_IMAGE_WORK`). */
+	readonly #imageBudget = { left: PAGE_IMAGE_WORK };
+	/** Image XObjects already decoded on this page, so one drawn many times is decoded once. */
+	readonly #images = new Map<PdfStream, PdfPageImage>();
 	readonly result: ContentResult = {
 		spans: [],
 		images: [],
@@ -535,6 +542,7 @@ export class ContentReader {
 					const image = await inlineImage(this.document, lexer, resources, box, {
 						decode: this.withImages && box.width > 4 && box.height > 4,
 						fill: state.fill,
+						budget: this.#imageBudget,
 					});
 					if (image) this.#addImage(image);
 					break;
@@ -559,6 +567,10 @@ export class ContentReader {
 	}
 
 	#addImage(image: PdfPageImage): void {
+		if (this.result.images.length >= MAX_IMAGES) {
+			this.result.notes.add('The page draws too many pictures; the rest were not read.');
+			return;
+		}
 		const mark = currentMark(this.#marked);
 		if (mark.alt) image.alt = mark.alt;
 		if (mark.mcid !== undefined) this.result.marks.set(image, mark.mcid);
@@ -635,6 +647,15 @@ export class ContentReader {
 		}
 		if (!isName(subtype, 'Image') || !this.withImages) return;
 		const box = unitBox(state.ctm, this.page);
-		this.#addImage(await xobjectImage(this.document, stream, box, { fill: state.fill }));
+		// A stencil mask is painted in the current fill, so only other images are reused.
+		const mask = (await this.document.resolve(stream.dict.get('ImageMask'))) === true;
+		const kept = mask ? undefined : this.#images.get(stream);
+		if (kept) return this.#addImage({ ...kept, ...box });
+		const image = await xobjectImage(this.document, stream, box, {
+			fill: state.fill,
+			budget: this.#imageBudget,
+		});
+		if (!mask) this.#images.set(stream, { ...image });
+		this.#addImage(image);
 	}
 }

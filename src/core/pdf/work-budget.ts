@@ -16,11 +16,17 @@ export class PdfWork {
 	tokensLeft: number;
 	/** Content bytes (page streams and every form run) the document's pages may scan in all. */
 	bytesLeft: number;
+	/**
+	 * Picture work (decoded sample bytes plus three bytes for each pixel converted) the document's
+	 * pages may ask for in all. A page has a budget of its own as well (`PAGE_IMAGE_WORK`).
+	 */
+	imageLeft: number;
 	readonly expansion: ExpansionBudget;
 
 	constructor(fileBytes: number) {
 		this.tokensLeft = 2_000_000 + 100 * fileBytes;
 		this.bytesLeft = 512 * 1024 * 1024 + 500 * fileBytes;
+		this.imageLeft = 8_000_000_000 + 50_000 * fileBytes;
 		this.expansion = { left: 2_000_000 + 200 * fileBytes };
 	}
 }

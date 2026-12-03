@@ -32,6 +32,18 @@ export interface ImageSource {
 export interface ImageOptions {
 	/** The fill colour a stencil mask paints, `#rrggbb`. */
 	fill?: string;
+	/** The picture work the page may still ask for; each decoded image is charged to it. */
+	budget?: { left: number };
+}
+
+/** The picture work one page may ask for in all (about 100 million pixels). */
+export const PAGE_IMAGE_WORK = 300_000_000;
+
+/** Charges `cost` to the document and the page; false once either has nothing left. */
+function charge(document: PdfDocument, options: ImageOptions, cost: number): boolean {
+	document.work.imageLeft -= cost;
+	if (options.budget) options.budget.left -= cost;
+	return document.work.imageLeft >= 0 && (options.budget?.left ?? 0) >= 0;
 }
 
 // JBIG2 and JPEG 2000 are rare in the PDFs people open and their decoders are most of the reader,
@@ -197,6 +209,8 @@ export async function decodeImage(
 	if (!isNumber(width) || !isNumber(height) || width < 1 || height < 1)
 		return unsupported('it has no size');
 	if (width * height > MAX_PIXELS) return unsupported('it is larger than the size limit');
+	if (document.work.imageLeft < 0 || (options.budget && options.budget.left < 0))
+		return unsupported('the page has more picture data than can be read');
 	const decoded = await source.data();
 	const decode = await get('Decode');
 	if (decoded.imageFilter?.name === 'DCTDecode') {
@@ -210,6 +224,9 @@ export async function decodeImage(
 			? { ...base, format: 'jpeg', data }
 			: unsupported('it is a YCCK JPEG whose colours would need decoding');
 	}
+	// Samples cost their bytes and a conversion of every pixel (a JPEG passes through as it is).
+	if (!charge(document, options, decoded.bytes.length + width * height * 3))
+		return unsupported('the page has more picture data than can be read');
 	const jpx =
 		decoded.imageFilter?.name === 'JPXDecode'
 			? await jpxSamples(document, source, decoded.bytes, width, height)
