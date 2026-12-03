@@ -171,6 +171,15 @@ export interface ApplyModelResult {
 	newRelationships: readonly NewRelationship[];
 }
 
+/** The document's first `w:body`: the root's first element child in every real part. */
+function firstBody(doc: XmlDocument): XmlElement | undefined {
+	let node = doc.documentElement?.firstChild;
+	while (node && node.nodeType !== 1) node = node.nextSibling;
+	const first = node as XmlElement | null | undefined;
+	if (first?.localName === 'body' && first.namespaceURI === WORD_NS) return first;
+	return Array.from(doc.getElementsByTagNameNS(WORD_NS, 'body'))[0];
+}
+
 export function applyModel(
 	doc: XmlDocument,
 	model: DocumentModel,
@@ -185,7 +194,7 @@ export function applyModel(
 	headerFooterReferences: ReadonlyMap<string, string> = new Map(),
 	copies?: BlockCopies,
 ): ApplyModelResult {
-	const body = Array.from(doc.getElementsByTagNameNS(WORD_NS, 'body'))[0];
+	const body = firstBody(doc);
 	if (!body) throw new Error('DOCX document.xml has no w:body');
 	const allocator = new RelationshipAllocator(reservedRelationshipIds, docPrIds);
 	allocator.docPrIds.reserveFromDocument(doc);
