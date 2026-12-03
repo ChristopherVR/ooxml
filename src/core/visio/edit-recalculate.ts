@@ -14,13 +14,33 @@ import {
 } from './edit-recalculate-index';
 export type { VisioCellKey, VisioRecalculationOptions } from './edit-recalculate-index';
 
+/** The roots of the pages `changed` lies on, or all of them when one names an unknown page. */
+function editedRoots(
+	roots: ReadonlyMap<string, Element>,
+	changed: readonly VisioCellKey[],
+): ReadonlyMap<string, Element> {
+	const scoped = new Map<string, Element>();
+	for (const { pageId } of changed) {
+		const root = roots.get(pageId);
+		if (!root) return roots;
+		scoped.set(pageId, root);
+	}
+	return scoped.size < roots.size ? scoped : roots;
+}
+
 /** Compute first, write caches only after the entire affected closure succeeds. F and U remain untouched. */
 export function recalculateVisioCells(
 	roots: ReadonlyMap<string, Element>,
 	changed: readonly VisioCellKey[],
 	options: VisioRecalculationOptions = {},
 ): readonly string[] {
-	const cells = indexCells(roots, { scope: 'affected', follow: true, ...options });
+	// Cells depend only on cells of their own page (every key carries its page), so the
+	// recalculation reads just the pages the edit touches; the other pages cannot be reached.
+	const cells = indexCells(editedRoots(roots, changed), {
+		scope: 'affected',
+		follow: true,
+		...options,
+	});
 	const reverse = new Map<string, string[]>();
 	for (const [id, item] of cells)
 		for (const dependency of item.dependencies) {

@@ -74,6 +74,24 @@ function cells(sheet: Element): Map<string, Element> {
 	}
 	return result;
 }
+/**
+ * The descendants of `root` that are `Shape` elements of its namespace, in document order:
+ * what `getElementsByTagNameNS` returns, without building a live list per page.
+ */
+function descendantShapes(root: Element): Element[] {
+	const ns = root.namespaceURI;
+	const found: Element[] = [];
+	const walk = (parent: Element) => {
+		for (let cur = parent.firstChild; cur; cur = cur.nextSibling) {
+			if (cur.nodeType !== 1) continue;
+			const el = cur as Element;
+			if (el.localName === 'Shape' && el.namespaceURI === ns) found.push(el);
+			walk(el);
+		}
+	};
+	walk(root);
+	return found;
+}
 function hasMasterShape(root: Element): boolean {
 	const stack: Element[] = [root];
 	while (stack.length) {
@@ -120,7 +138,7 @@ export async function assertGeometryPackageScope(
 		if (!group) continue;
 		groupResizePages.add(command.pageId);
 		groupResizeShapes.add(group);
-		for (const member of Array.from(group.getElementsByTagNameNS(group.namespaceURI!, 'Shape'))) {
+		for (const member of descendantShapes(group)) {
 			check();
 			groupResizeShapes.add(member);
 			for (const cell of ['PinX', 'PinY', 'Width', 'Height', 'LocPinX', 'LocPinY'])
@@ -263,7 +281,7 @@ export async function assertGeometryPackageScope(
 		for (const command of commands) {
 			const root = roots.get(command.pageId);
 			if (!root) continue;
-			const target = Array.from(root.getElementsByTagNameNS(root.namespaceURI!, 'Shape')).find(
+			const target = descendantShapes(root).find(
 				(shape) => attribute(shape, 'ID') === command.shapeId,
 			);
 			if (target?.hasAttribute('MasterShape') && !target.hasAttribute('Master'))
@@ -384,7 +402,7 @@ export async function assertGeometryPackageScope(
 		);
 	}
 	for (const [pageId, root] of roots) {
-		const shapes = Array.from(root.getElementsByTagNameNS(root.namespaceURI!, 'Shape'));
+		const shapes = descendantShapes(root);
 		const shapeIds = new Set(shapes.map((shape) => attribute(shape, 'ID')));
 		for (const command of commands)
 			if (

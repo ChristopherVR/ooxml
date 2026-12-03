@@ -364,13 +364,17 @@ export function indexCells(
 			}
 		}
 		// Formula-bearing markup outside admitted sheet cells has no proven dependency scope.
-		for (const node of Array.from(root.getElementsByTagName('*'))) {
+		// A manual walk: a live `getElementsByTagName('*')` list costs more than the check itself.
+		const pending: Element[] = [root];
+		for (let node = pending.pop(); node; node = pending.pop()) {
 			options.check?.();
 			if (node.hasAttribute('F') && !indexedNodes.has(node))
 				fail(
 					'EDIT_UNKNOWN_DEPENDENCY',
 					'Formula outside admitted ShapeSheet cells has unknown dependencies.',
 				);
+			for (let child = node.firstChild; child; child = child.nextSibling)
+				if (child.nodeType === 1) pending.push(child as Element);
 		}
 	}
 	return cells;
