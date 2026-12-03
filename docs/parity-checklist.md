@@ -550,6 +550,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Encode opaque photographic PNGs with Word's baseline JPEG settings when the encoded
       stream is smaller. The embedded image pixels in `tdf130804` match Word's image.
 - [x] **P2** Recompress standard PDF JPEGs in the native Word profile at their original dimensions.
+- [x] **P2** Enable PDF image interpolation for JPEG pictures. The two enlarged grayscale JPEGs
+      in `tdf136613` verify the sampling against native Word output.
       The decoded samples match the Word PDFs for the baseline and progressive probes.
 - [x] **P2** Standard PDF export downsamples dense PNG and GIF picture axes at 275 ppi or higher.
       Native resolution and alpha-mask probes verify the output dimensions and 16.16 area filter.

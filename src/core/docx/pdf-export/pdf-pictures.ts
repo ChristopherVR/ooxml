@@ -180,7 +180,10 @@ export class DocxPdfPictures {
 					}
 				}
 			}
-			this.#resources.set(picture.partName, resource);
+			this.#resources.set(
+				picture.partName,
+				resource?.filter === 'DCTDecode' ? { ...resource, interpolate: true } : resource,
+			);
 		}
 	}
 

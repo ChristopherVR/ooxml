@@ -40,6 +40,8 @@ export interface PdfImageResource {
 	/** 8-bit RGB samples, a Flate stream of them, or JPEG bytes (`DCTDecode`). */
 	data: Uint8Array;
 	filter?: 'FlateDecode' | 'DCTDecode';
+	/** Smooth sampling when the image is scaled on the page. */
+	interpolate?: boolean;
 	/** A copy of the original filtered PNG datastream, with this many channels. */
 	pngPredictor?: 1 | 3;
 	/** Bits per component (8 unless 1/2/4/16 from PNG passthrough). */
@@ -610,9 +612,10 @@ export function buildVectorPdfChunks(
 					? ` /DecodeParms << /Predictor 15 /Colors ${image.pngPredictor} /BitsPerComponent ${bpc} /Columns ${image.width} >>`
 					: '';
 			const decodeArray = image.decode ? ` /Decode [${image.decode.join(' ')}]` : '';
+			const interpolate = image.interpolate ? ' /Interpolate true' : '';
 			stream(
 				id,
-				`/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace ${colorSpace} /BitsPerComponent ${bpc}${image.filter ? ` /Filter /${image.filter}` : ''}${decodeParms}${decodeArray}${mask}`,
+				`/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace ${colorSpace} /BitsPerComponent ${bpc}${image.filter ? ` /Filter /${image.filter}` : ''}${decodeParms}${decodeArray}${interpolate}${mask}`,
 				image.data,
 				!!image.filter,
 			);
