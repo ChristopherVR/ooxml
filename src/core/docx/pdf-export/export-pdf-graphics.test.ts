@@ -7,6 +7,7 @@ import { loadDocx } from '../index';
 import { createFakeMeasurer } from '../layout/index';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { encodeJpeg } from '../../drawingml/raster-resample';
+import { openPdf } from '../../pdf';
 import { buildVectorPdf, PdfVectorPage } from '../../pdf/write/pdf-vector';
 import {
 	anchor,
@@ -574,9 +575,18 @@ describe('exportDocxPdf graphics', () => {
 			header: `<w:p>${shape}<w:r><w:t>Head</w:t></w:r></w:p>`,
 		});
 		const { bytes, report } = await exportDocxPdf(model, { measurer });
-		const pdf = inspect(bytes);
-		// A 36 pt square, 36 pt from the page's top-left corner: 48 px at 48 px.
-		expect(pdf.content).toMatch(/1 0 0 1 48 48 cm\n[^Q]*0 0 1 rg\n0 0 m\n48 0 l/);
+		const page = await (await openPdf(bytes)).page(0);
+		expect(page.rules).toContainEqual(
+			expect.objectContaining({
+				kind: 'rect',
+				filled: true,
+				color: '#0000ff',
+				x0: expect.closeTo(36, 6),
+				y0: expect.closeTo(36, 6),
+				x1: expect.closeTo(72, 6),
+				y1: expect.closeTo(72, 6),
+			}),
+		);
 		expect(report.omitted).toEqual([]);
 	});
 

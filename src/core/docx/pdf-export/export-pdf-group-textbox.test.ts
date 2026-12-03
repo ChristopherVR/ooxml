@@ -154,6 +154,23 @@ describe('PDF export of a grouped text box (#565)', () => {
 		expect(rect.y1).toBeCloseTo(120.42, 6);
 	});
 
+	it('truncates standalone rectangle extents to whole twips before painting in PDF points', async () => {
+		const { model } = await loadDocx(makeDocxBytes(false));
+		const image = must(at(expectParagraph(at(model.blocks, 0)).runs, 0).image, 'text box');
+		image.widthPx = (100.346457 * 4) / 3;
+		image.heightPx = (95.244094 * 4) / 3;
+
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		const rect = must(
+			page.rules.find((rule) => rule.kind === 'rect' && rule.filled),
+			'standalone rectangle',
+		);
+		// Word's point extents for the same sizes in the tdf98987 native PDF.
+		expect(rect.x1 - rect.x0).toBeCloseTo(100.3, 6);
+		expect(rect.y1 - rect.y0).toBeCloseTo(95.2, 6);
+	});
+
 	it('updates the caption sequence in the box independently of the body', async () => {
 		const caption = (label: string, switches: string) =>
 			`<w:p><w:r><w:t xml:space="preserve">${label} </w:t></w:r><w:fldSimple w:instr="SEQ Figure ${switches}"><w:r><w:t>77</w:t></w:r></w:fldSimple></w:p>`;

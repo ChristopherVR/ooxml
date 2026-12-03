@@ -307,9 +307,11 @@ function appendShapeContent(
 	const group = appendSvg(placement, 'g', hasEffects ? { filter: `url(#${filterId})` } : {});
 	const look = shapeAppearance(spec, theme);
 	for (const path of geometry.paths) {
-		const rectangle = grouped && spec.preset === 'rect' && !customPaths && w >= 1 && h >= 1;
-		appendSvg(group, rectangle ? 'rect' : 'path', {
-			...(rectangle ? { width: w, height: h } : { d: path.d }),
+		const rectangle = spec.preset === 'rect' && !customPaths && w >= 1 && h >= 1;
+		const groupedRectangle = grouped && rectangle;
+		appendSvg(group, groupedRectangle ? 'rect' : 'path', {
+			...(groupedRectangle ? { width: w, height: h } : { d: path.d }),
+			...(rectangle && !grouped && { 'data-word-rectangle': `${w} ${h}` }),
 			fill: geometry.fillNone || path.fill === 'none' ? 'none' : look.fill,
 			stroke: path.stroke === false ? 'none' : look.stroke,
 			'stroke-width': look.strokeWidthPx,

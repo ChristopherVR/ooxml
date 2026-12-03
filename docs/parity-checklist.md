@@ -580,6 +580,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       probes verify all three join styles, inheritance, and the rectangle's round default.
 - [x] **P2** Emit flat grouped DrawingML rectangles in PDF page coordinates, rounding origins and
       extents after scaling. Both outlines in `tdf69648` match at every pixel.
+- [x] **P2** Paint unrotated standalone preset rectangles at whole-twip extents in PDF page
+      coordinates. All three rectangles in `tdf98987` match the native raster at every pixel.
 - [x] **P2** Place unrotated grouped text boxes on the PDF page's device grid. Native probes
       verify first-line baselines across page sizes, and both baselines match in `tdf69648`.
 - [x] **P2** Round glyph advance widths through Word's fractional PDF width grid. The native

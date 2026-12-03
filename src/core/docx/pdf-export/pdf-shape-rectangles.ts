@@ -8,9 +8,10 @@ import { childElements } from '../../pdf/write/pdf-svg-dom';
 import { parseColor, parseTransform, type Rgba } from '../../pdf/write/pdf-svg-style';
 import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import { signedTwipsFromPixels, twipsToPixels } from '../../units/index';
+import { wordShapeExtentPx } from '../drawing-units';
 import { wordPdfCoordinatePt } from './pdf-units';
 
-export interface GroupRectangle {
+export interface ShapeRectangle {
 	x: number;
 	y: number;
 	width: number;
@@ -28,11 +29,13 @@ const RECTANGLE_ATTRIBUTES = new Set([
 	'stroke-linejoin',
 ]);
 const GROUP_ATTRIBUTES = new Set(['transform', 'data-word-translation']);
+const RECTANGLE_PATH_ATTRIBUTES = new Set([...RECTANGLE_ATTRIBUTES, 'd', 'data-word-rectangle']);
 const PT_PER_PX = 0.75;
 
-/** Reads flat, solid rectangles emitted by the DrawingML group SVG painter. */
-export function readGroupRectangles(svg: Element): GroupRectangle[] | undefined {
-	const rectangles: GroupRectangle[] = [];
+/** Reads flat, solid preset rectangles and their group translations from the shape SVG. */
+export function readShapeRectangles(svg: Element): ShapeRectangle[] | undefined {
+	const rectangles: ShapeRectangle[] = [];
+	const standalone = svg.getAttribute('aria-label') === 'rect';
 	const stack = childElements(svg)
 		.reverse()
 		.map((element) => ({ element, x: 0, y: 0 }));
@@ -54,13 +57,17 @@ export function readGroupRectangles(svg: Element): GroupRectangle[] | undefined 
 				stack.push({ element: node, x: left, y: top });
 			continue;
 		}
-		if (
-			element.localName !== 'rect' ||
-			Array.from(element.attributes).some(({ name }) => !RECTANGLE_ATTRIBUTES.has(name))
-		)
-			return;
-		const width = Number(element.getAttribute('width'));
-		const height = Number(element.getAttribute('height'));
+		const extent = standalone ? element.getAttribute('data-word-rectangle')?.split(' ') : undefined;
+		const attributes = standalone ? RECTANGLE_PATH_ATTRIBUTES : RECTANGLE_ATTRIBUTES;
+		if (element.localName !== (standalone ? 'path' : 'rect')) return;
+		if (Array.from(element.attributes).some(({ name }) => !attributes.has(name))) return;
+		// Word evaluates standalone geometry at whole twips and group geometry at the scaled size.
+		const width = standalone
+			? wordShapeExtentPx(Number(extent?.[0]))
+			: Number(element.getAttribute('width'));
+		const height = standalone
+			? wordShapeExtentPx(Number(extent?.[1]))
+			: Number(element.getAttribute('height'));
 		const strokeWidth = Number(element.getAttribute('stroke-width'));
 		if (![x, y, width, height, strokeWidth].every(Number.isFinite) || width <= 0 || height <= 0)
 			return;
@@ -88,10 +95,10 @@ export function readGroupRectangles(svg: Element): GroupRectangle[] | undefined 
 	return rectangles.length ? rectangles : undefined;
 }
 
-/** DrawingML groups preserve each scaled extent until Word rounds the PDF rectangle operands. */
-export function paintGroupRectangles(
+/** Draw rectangles in the PDF page's point coordinates. */
+export function paintShapeRectangles(
 	page: PdfVectorPage,
-	rectangles: readonly GroupRectangle[],
+	rectangles: readonly ShapeRectangle[],
 	pageHeightPx: number,
 	x: number,
 	y: number,

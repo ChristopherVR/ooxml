@@ -25,10 +25,10 @@ import { PdfVectorPage, type PdfImageResource } from '../../pdf/write/pdf-vector
 import { signedTwipsFromPixels, twipsToPixels } from '../../units/index';
 import { paintBlock } from './pdf-blocks';
 import {
-	paintGroupRectangles,
-	readGroupRectangles,
-	type GroupRectangle,
-} from './pdf-group-rectangles';
+	paintShapeRectangles,
+	readShapeRectangles,
+	type ShapeRectangle,
+} from './pdf-shape-rectangles';
 import type { DocxPdfHooks } from './pdf-hooks';
 import type { DecodedPicture, DocxPdfPicture, DocxPdfPictures } from './pdf-pictures';
 import type { DocxPdfReportBuilder } from './pdf-report';
@@ -44,7 +44,7 @@ import { wordPdfPx } from './pdf-units';
 interface PreparedSvg {
 	svg: Element;
 	images: Map<string, PdfImageResource>;
-	rectangles?: GroupRectangle[];
+	rectangles?: ShapeRectangle[];
 }
 
 type DrawingSource = 'svg' | 'emf';
@@ -245,8 +245,10 @@ export class DocxPdfDrawings {
 			throw error;
 		}
 		const rectangles =
-			source === 'svg' && svg.getAttribute('aria-label') === 'Group' && markup.includes('<rect ')
-				? readGroupRectangles(svg)
+			source === 'svg' &&
+			(markup.includes('data-word-rectangle=') ||
+				(svg.getAttribute('aria-label') === 'Group' && markup.includes('<rect ')))
+				? readShapeRectangles(svg)
 				: undefined;
 		return { svg, images, ...(rectangles && { rectangles }) };
 	}
@@ -351,7 +353,7 @@ export class DocxPdfDrawings {
 		shape: boolean,
 	): void {
 		if (shape && rectangles && !this.text.origin && this.text.pageHeightPx > 0) {
-			paintGroupRectangles(page, rectangles, this.text.pageHeightPx, x, y, WORD_SHAPE_PAINT);
+			paintShapeRectangles(page, rectangles, this.text.pageHeightPx, x, y, WORD_SHAPE_PAINT);
 			return;
 		}
 		// A shape is drawn at its SVG's own size and its outline may pass its box; a chart is
