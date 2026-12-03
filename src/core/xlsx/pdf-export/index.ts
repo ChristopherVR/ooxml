@@ -22,7 +22,12 @@ import {
 	type Workbook,
 	type Worksheet,
 } from '..';
-import { CALC_PRINT_UNIT, calcPrintingTheme, calcPrintPages } from './calc-print';
+import {
+	CALC_PRINT_UNIT,
+	calcCenteredPrintLeft,
+	calcPrintingTheme,
+	calcPrintPages,
+} from './calc-print';
 import { calcPrintBorders } from './calc-print-borders';
 import { calcPrintFills } from './calc-print-fills';
 import { calcFormulaCaptions } from './calc-formula-caption';
@@ -321,9 +326,13 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 			const { scale } = layout;
 			const { page, headerInset } = newPage(sheet, layout, printed.number, calcFirstNumber);
 			const top = bodyTop + headerInset;
-			const dx = sheet.printOptions?.horizontalCentered
-				? Math.max(0, (layout.contentWidth - (printed.width + headings) * scale) / 2)
-				: 0;
+			let dx = 0;
+			if (sheet.printOptions?.horizontalCentered) {
+				const width = printed.width + headings;
+				dx = calcProfile
+					? calcCenteredPrintLeft(layout, width) - left
+					: Math.max(0, (layout.contentWidth - width * scale) / 2);
+			}
 			const dy = sheet.printOptions?.verticalCentered
 				? Math.max(0, (layout.contentHeight - (printed.height + headings) * scale) / 2)
 				: 0;

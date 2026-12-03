@@ -1,12 +1,25 @@
 import { DRAWING_SYSTEM_COLORS } from '../../drawingml/preset-colors';
+import { PIXELS_PER_INCH, TWIPS_PER_INCH } from '../../units/constants';
 import type { PixelBox } from '../layout/anchors';
 import type { GridMetrics } from '../layout/metrics';
-import { hasPrintContent, type PrintPage } from '../layout/print-layout';
+import { hasPrintContent, type PrintLayout, type PrintPage } from '../layout/print-layout';
 import type { ThemePalette, Workbook, Worksheet } from '../model';
 
 export const CALC_PRINT_UNIT = 96 / 2540;
 /** The Calc print device rounds the one-point cell inset up to a whole coordinate. */
 export const CALC_CELL_PADDING = 36 * CALC_PRINT_UNIT;
+
+export function calcCenteredPrintLeft(layout: PrintLayout, width: number): number {
+	const { scale, margins, paperWidth } = layout;
+	const twipsPerPixel = TWIPS_PER_INCH / PIXELS_PER_INCH;
+	// The print rectangle is inclusive, and Calc centers it in whole document twips.
+	const start = Math.trunc(Math.round(margins.left * TWIPS_PER_INCH) / scale);
+	const last = Math.round(paperWidth * twipsPerPixel) - 1;
+	const end = Math.trunc((last - Math.round(margins.right * TWIPS_PER_INCH)) / scale);
+	const widthTwips = Math.round(width * twipsPerPixel);
+	const origin = start + Math.trunc((end - start + 1 - widthTwips) / 2);
+	return Math.trunc((origin * 2540) / TWIPS_PER_INCH) * CALC_PRINT_UNIT * scale;
+}
 
 // Colours that differ from the shared DrawingML defaults in Calc's import palette.
 const CALC_SYSTEM_COLORS = new Map([

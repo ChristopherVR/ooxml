@@ -346,6 +346,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Calc PDF embeds glyph advances at Calc's whole-thousandth-of-an-em precision.
 - [x] **P2** Calc PDF positions unscaled, uncentered worksheet margins on the printer grid.
       The hidden named-ranges workbook matches the reference.
+- [x] **P2** Calc PDF centers horizontally centered worksheets in whole document twips before
+      converting to page coordinates. This aligns the columns of the scaled optimal-row-height sheet.
 - [x] **P2** Calc PDF stops horizontal frame strokes at page splits. All four pages of the
       shared date-group pivot workbook now match the reference.
 - [x] **P2** Calc PDF paints shared frame borders from top to bottom. The mixed-color

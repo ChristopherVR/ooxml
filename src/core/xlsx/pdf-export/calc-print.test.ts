@@ -267,6 +267,23 @@ it('aligns centered Calc cell text on the printer grid', async () => {
 	expect(deviceUnits).toBeCloseTo(Math.round(deviceUnits), 1);
 });
 
+it('centers the Calc worksheet on a zoomed print page in whole document twips', async () => {
+	const workbook = createWorkbook();
+	workbook.styles[0]!.font = { name: 'Calibri', size: 11 };
+	const edit = createEditSession(workbook);
+	edit.setCellValue(0, 0, 0, 'Centered sheet');
+	edit.setColumnWidth(0, [0], 93.56);
+	edit.setPageSetup(0, {
+		paperSize: 9,
+		scale: 97,
+		margins: { ...PRINT_MARGINS, left: 0.75, right: 0.5 },
+	});
+	edit.setPrintOptions(0, { horizontalCentered: true });
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const { spans } = await (await openPdf(bytes)).page(0);
+	expect(spans.find(({ text }) => text === 'Centered sheet')?.x).toBeCloseTo(55.706, 2);
+});
+
 it('measures right-aligned Calc text at its worksheet font size', async () => {
 	const workbook = createWorkbook();
 	const sheet = workbook.sheets[0]!;
