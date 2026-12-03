@@ -32,6 +32,36 @@ const column = (body: string, grouping = 'clustered', dir = 'col') =>
 	);
 const render = (xml: string) =>
 	renderChartSpaceSvg(parseChartSpace(xml).chartSpace, { width: 400, height: 300 });
+
+it('draws authored doughnut outlines and leaves unstyled print slices unoutlined', () => {
+	const outline =
+		'<c:dPt><c:idx val="1"/><c:spPr><a:ln w="19050"><a:solidFill><a:srgbClr val="123456"/></a:solidFill></a:ln></c:spPr></c:dPt>';
+	const xml = chart(
+		`<c:doughnutChart>${series(0, 'S', [12, 23, 34], outline)}</c:doughnutChart>`,
+		false,
+	).replace(C, `${C} xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"`);
+	const space = parseChartSpace(xml).chartSpace;
+	const svg = renderChartSpaceSvg(space, { width: 400, height: 300, powerpointPrint: {} });
+	const slices = [...svg.matchAll(/<path [^>]*stroke="([^"]+)"[^>]*\/>/gu)].map(
+		(match) => match[1],
+	);
+	expect(slices).toEqual(['none', '#123456', 'none']);
+});
+
+it('draws the saved first angle, hole and point-specific explosion in a doughnut', () => {
+	const settings = '<c:explosion val="50"/><c:dPt><c:idx val="1"/><c:explosion val="0"/></c:dPt>';
+	const xml = chart(
+		`<c:doughnutChart>${series(0, 'S', [1, 1], settings)}<c:firstSliceAng val="90"/><c:holeSize val="25"/></c:doughnutChart>`,
+		false,
+	);
+	const slices = [...render(xml).matchAll(/<path d="([^"]+)"/gu)].map((match) => match[1]);
+	// The exploded first slice moves downward. The second keeps the chart's center.
+	expect(slices).toEqual([
+		'M292,196 A92,92 0 0 1 108,196 L177,196 A23,23 0 0 0 223,196 Z',
+		'M108,150 A92,92 0 0 1 292,150 L223,150 A23,23 0 0 0 177,150 Z',
+	]);
+});
+
 const texts = (svg: string) =>
 	[...svg.matchAll(/<text [^>]*>([^<]*)<\/text>/gu)].map((m) => m[1] ?? '');
 /** The `y` of the first text element whose content is `content`. */

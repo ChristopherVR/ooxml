@@ -96,6 +96,7 @@ export function chartSummarySeries(
 		out.fill = fill;
 	const points: NonNullable<ChartSummarySeries['pointColors']> = {};
 	const pointFills: NonNullable<ChartSummarySeries['pointFills']> = {};
+	const pointLines: NonNullable<ChartSummarySeries['pointLines']> = {};
 	const pointExplosions: NonNullable<ChartSummarySeries['pointExplosions']> = {};
 	for (const point of source.dataPoints) {
 		const properties: ChartShapeProperties | undefined = point.spPr ?? point.marker?.spPr;
@@ -104,10 +105,12 @@ export function chartSummarySeries(
 		if (pointColor) points[point.index] = pointColor;
 		if (properties?.fill && properties.fill.kind !== 'solid')
 			pointFills[point.index] = properties.fill;
+		if (point.spPr?.line) pointLines[point.index] = point.spPr.line;
 		if (point.explosion !== undefined) pointExplosions[point.index] = point.explosion;
 	}
 	if (Object.keys(points).length) out.pointColors = points;
 	if (Object.keys(pointFills).length) out.pointFills = pointFills;
+	if (Object.keys(pointLines).length) out.pointLines = pointLines;
 	if (Object.keys(pointExplosions).length) out.pointExplosions = pointExplosions;
 	if (source.explosion !== undefined) out.explosion = source.explosion;
 	const barShape = barShapeOf(source.shape);
@@ -251,6 +254,7 @@ export function chartSummaryFromSpace(
 	if (group?.wireframe !== undefined) summary.wireframe = group.wireframe;
 	if (group?.element === 'surfaceChart') summary.surfaceContour = true;
 	if (group?.firstSliceAngle !== undefined) summary.firstSliceAngle = group.firstSliceAngle;
+	if (group?.holeSize !== undefined) summary.holeSize = group.holeSize;
 	if (chartSpace.floor || chartSpace.sideWall || chartSpace.backWall) {
 		summary.surfaces3D = {
 			...(chartSpace.floor ? { floor: chartSpace.floor } : {}),

@@ -96,6 +96,30 @@ it('keeps the doughnut legend selectable and draws the slices as vector paths', 
 	expect(slices).toHaveLength(4);
 });
 
+it('keeps series slice spacing when projecting a doughnut into PDF', async () => {
+	const data = await chartGallery();
+	const chart = data.slides[4]?.elements.find((element) => element.type === 'chart')?.chartData;
+	const series = chart?.series[0];
+	if (!chart || !series) throw new Error('Expected the gallery doughnut chart');
+	chart.firstSliceAngle = 0;
+	series.values = [1, 1, 1, 1];
+
+	const firstSliceStartX = async () => {
+		const { bytes } = await exportPptxPdf(data, { slides: [4] });
+		const page = await (await openPdf(bytes)).page(0);
+		const start = page.paths?.find(
+			({ fill, segments }) => fill && segments.some(({ op }) => op === 'C'),
+		)?.segments[0];
+		if (start?.op !== 'M') throw new Error('Expected the first doughnut slice');
+		return start.x;
+	};
+
+	series.explosion = 0;
+	const originalX = await firstSliceStartX();
+	series.explosion = 30;
+	expect(await firstSliceStartX()).toBeGreaterThan(originalX + 10);
+});
+
 it('prints solid area series from the first category to the last, with selectable labels', async () => {
 	const { bytes, report } = await exportPptxPdf(await chartGallery(), { slides: [2] });
 	expect(report.omitted).toEqual([]);

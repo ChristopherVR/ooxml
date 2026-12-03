@@ -1,12 +1,15 @@
 import { sliceLabels, type SliceMark } from './chart-svg-slice-labels';
 import { chartAxisRatio, chartAxisLabels } from './chart-view-axes';
 import { axisTickText, axisLine } from './chart-svg-axes';
-import { fit, n, text, type Rect } from './chart-svg-util';
+import { CHART_INSET_PX, fit, n, text, type Rect } from './chart-svg-util';
 import type { ChartViewModel } from './chart-view';
 import { chartAreaRect, chartStroke, chartTextAttributes } from './chart-svg-appearance';
 import { chartMarkerRadius, chartSeriesMarkerSvg } from './chart-svg-markers';
 import type { ChartMarkerSeriesView } from './chart-view-markers';
 import { hasOutsideLabels, pointLabels, type PointMark } from './chart-svg-labels';
+import { strokeAttributes } from './chart-svg-analysis';
+import { POWERPOINT_PRINT_CHART_INSET } from './chart-svg-powerpoint-print';
+import { pieSliceExplosions } from './pie-slice-explosion';
 
 const MAX_RADAR_SPOKES = 360;
 
@@ -41,35 +44,49 @@ function slicePath(
 }
 
 /** Pie (first series) and doughnut (one ring per series) charts. */
-export function pieSvg(model: ChartViewModel, area: Rect): string {
+export function pieSvg(model: ChartViewModel, area: Rect, powerpointPrint = false): string {
 	const out: string[] = [chartAreaRect(model, 'plotArea', area)];
 	const cx = area.x + area.w / 2;
 	const cy = area.y + area.h / 2;
 	// Labels outside the pie (`outEnd`, `bestFit`) need a margin around it.
 	const margin = hasOutsideLabels(model) ? Math.min(area.w, area.h) * 0.12 : 0;
-	const radius = Math.max(1, Math.min(area.w, area.h) / 2 - 4 - margin);
+	const inset = powerpointPrint ? POWERPOINT_PRINT_CHART_INSET - CHART_INSET_PX : 4;
 	const slices: SliceMark[] = [];
 	const rings = model.type === 'doughnut' ? model.series : model.series.slice(0, 1);
-	const hole = model.type === 'doughnut' ? radius * 0.5 : 0;
+	const explosions = rings.map(pieSliceExplosions);
+	const maximum = explosions.reduce((max, ring) => Math.max(max, ring.maximum), 0);
+	const radius = Math.max(1, Math.min(area.w, area.h) / 2 - inset - margin) / (1 + maximum);
+	const hole =
+		model.type === 'doughnut'
+			? (radius * Math.min(90, Math.max(1, model.holeSize ?? 50))) / 100
+			: 0;
 	const ringSize = (radius - hole) / Math.max(1, rings.length);
 	rings.forEach((s, ri) => {
 		const outer = radius - ri * ringSize;
 		const inner = model.type === 'doughnut' ? outer - ringSize : 0;
 		const total = s.values.reduce<number>((sum, v) => sum + (v !== null && v > 0 ? v : 0), 0);
 		if (total <= 0) return;
-		let angle = 0;
+		let angle = (((model.firstSliceAngle ?? 0) % 360) * Math.PI) / 180;
 		s.values.forEach((v, i) => {
 			if (v === null || v <= 0) return;
 			const sweep = (v / total) * Math.PI * 2;
+			const distance = outer * (explosions[ri]?.fractions[i] ?? 0);
+			const [sliceX, sliceY] = polar(cx, cy, distance, angle + sweep / 2);
 			const color = s.pointColors?.[i] ?? s.color;
+			const outline = s.pointStrokes?.[i] ?? s.stroke;
+			const stroke = outline
+				? strokeAttributes(outline)
+				: powerpointPrint
+					? 'stroke="none"'
+					: 'stroke="#FFFFFF" stroke-width="1"';
 			out.push(
-				`<path d="${slicePath(cx, cy, outer, inner, angle, angle + sweep)}" fill="${color}" stroke="#FFFFFF" stroke-width="1"${s.shadowFilter ? ` filter="${s.shadowFilter}"` : ''}/>`,
+				`<path d="${slicePath(sliceX, sliceY, outer, inner, angle, angle + sweep)}" fill="${color}" ${stroke}${s.shadowFilter ? ` filter="${s.shadowFilter}"` : ''}/>`,
 			);
 			slices.push({
 				series: s,
 				index: i,
-				cx,
-				cy,
+				cx: sliceX,
+				cy: sliceY,
 				outer,
 				inner,
 				start: angle,

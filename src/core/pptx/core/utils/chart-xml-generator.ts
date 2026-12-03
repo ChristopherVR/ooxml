@@ -76,6 +76,12 @@ function buildSeries(
 	if (s.marker !== undefined) {
 		applySeriesMarkerToXml(ser, s.marker, (key) => key.replace(/^.*:/u, ''));
 	}
+	if (
+		s.explosion !== undefined &&
+		(family === 'pie' || family === 'doughnut' || family === 'ofPie')
+	) {
+		ser['c:explosion'] = { '@_val': String(s.explosion) };
+	}
 	if (s.dataPoints !== undefined) {
 		applySeriesDataPointsToXml(ser, s.dataPoints, (key) => key.replace(/^.*:/u, ''), undefined, {
 			lineDrawn: isLineDrawnChartFamily(family),

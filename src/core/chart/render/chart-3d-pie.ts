@@ -8,6 +8,7 @@ import { strokeAttributes } from './chart-svg-analysis';
 import { draw, hasOutsideLabels, measure } from './chart-svg-labels';
 import { n, type Rect } from './chart-svg-util';
 import type { ChartSeriesView, ChartViewModel } from './chart-view';
+import { pieSliceExplosions } from './pie-slice-explosion';
 
 const STEP = Math.PI / 45;
 const LABEL_GAP = 4;
@@ -154,11 +155,8 @@ export function chart3DPieSvg(model: ChartViewModel, area: Rect, view: Chart3DVi
 				}
 			: area;
 	const baseGeom = chart3DPieGeometry(fitArea, view);
-	const explosions = series.values.map((_, i) =>
-		Math.max(0, Math.min(400, series.pointExplosions?.[i] ?? series.explosion ?? 0)),
-	);
-	const maxExplosion = Math.max(0, ...explosions) / 100;
-	const scale = maxExplosion > 0 ? 1 / (1 + maxExplosion) : 1;
+	const { fractions: explosions, maximum: maxExplosion } = pieSliceExplosions(series);
+	const scale = 1 / (1 + maxExplosion);
 	const g: Chart3DPieGeometry = {
 		cx: baseGeom.cx,
 		cy: baseGeom.cy,
@@ -175,7 +173,7 @@ export function chart3DPieSvg(model: ChartViewModel, area: Rect, view: Chart3DVi
 		const a1 = angle + sweep;
 		angle = a1;
 		const mid = (a0 + a1) / 2;
-		const exp = (explosions[i] ?? 0) / 100;
+		const exp = explosions[i] ?? 0;
 		const scx = g.cx + g.rx * exp * Math.cos(mid);
 		const scy = g.cy + g.ry * exp * Math.sin(mid);
 		const color = series.pointColors?.[i] ?? series.color;

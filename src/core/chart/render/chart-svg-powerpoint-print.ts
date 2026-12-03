@@ -4,6 +4,8 @@ import { chartTextAttributes } from './chart-svg-appearance';
 import { CHART_INSET_PX, type Rect } from './chart-svg-util';
 import type { ChartViewModel } from './chart-view';
 
+export const POWERPOINT_PRINT_CHART_INSET = chartPointsToPixels(11);
+
 interface PrintPlotMetrics {
 	frame: ChartFrameSize;
 	top: number;
@@ -33,7 +35,7 @@ export function powerpointPrintPlot(
 		return undefined;
 
 	// The outside inset stays fixed as the chart frame grows. Tick-label bands follow the text.
-	const inset = chartPointsToPixels(11);
+	const inset = POWERPOINT_PRINT_CHART_INSET;
 	const topReservation =
 		model.showLegend && !model.legendOverlay && model.legendPosition === 't'
 			? Math.max(16, (chartTextAttributes(model, 'legend').size ?? 10) * 1.4) + 4

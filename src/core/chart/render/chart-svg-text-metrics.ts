@@ -16,7 +16,7 @@ export interface ChartSvgOptions {
 	mapApproximationLabel?: string;
 	/** Font inherited by unstyled chart text. */
 	defaultFontFamily?: string;
-	/** Use PowerPoint's print reservations for supported automatic column chart layouts. */
+	/** Use PowerPoint's print spacing and paint defaults for supported chart layouts. */
 	powerpointPrint?: { measureText?: MeasureChartText };
 	/** Host width in CSS pixels for the painter's exact CSS font. Core never accesses a DOM. */
 	measureText?: MeasureChartText;

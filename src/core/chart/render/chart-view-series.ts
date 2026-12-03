@@ -157,6 +157,15 @@ export function seriesView<S extends ChartSummarySeries>(
 			color: 'none',
 			width: 0,
 		};
+	if (s.pointLines) {
+		const inherited = view.stroke?.width ? view.stroke : { color, width: 1 };
+		view.pointStrokes = Object.fromEntries(
+			Object.entries(s.pointLines).map(([index, line]) => [
+				index,
+				strokeOf(line, inherited, ctx.drawingColor) ?? { color: 'none', width: 0 },
+			]),
+		);
+	}
 	const shadow = resolveDrawingShadowXml(s.effectsXml, { scheme: (name) => scheme[name] });
 	if (shadow) view.shadow = shadow;
 	const resolvedGradient = ctx.gradient(s.fill);

@@ -113,6 +113,8 @@ export interface ChartSummarySeries extends ChartMarkerSummary {
 	fill?: DrawingFill;
 	/** Non-solid individual point fills; solid point overrides use pointColors. */
 	pointFills?: Record<number, DrawingFill>;
+	/** Explicit point outlines, including no-fill overrides. */
+	pointLines?: Record<number, DrawingLine>;
 	/** A bar or column picture fill stacks along the bar (`c:pictureOptions/c:pictureFormat`). */
 	pictureStack?: boolean;
 	/** `stackScale`: the value-axis units one stacked picture stands for (`c:pictureStackUnit`). */
@@ -231,6 +233,8 @@ export interface ChartSummary<S extends ChartSummarySeries = ChartSummarySeries>
 	surfaceContour?: boolean;
 	/** Pie and doughnut: angle of the first slice in degrees clockwise from 12 o'clock. */
 	firstSliceAngle?: number;
+	/** Doughnut hole diameter as a percent of the outer diameter. */
+	holeSize?: number;
 	/** Bubble: the display options of its `c:bubbleChart`. */
 	bubble?: BubbleSummaryOptions;
 	/** Treemap and sunburst: the category levels of its `cx:strDim`. */
