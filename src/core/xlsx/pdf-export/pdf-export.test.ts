@@ -372,6 +372,46 @@ it('uses the legacy form control position in a Calc PDF', async () => {
 	expect(higherDpiPosition! - defaultHigherDpiPosition!).toBeCloseTo(40 / 3, 3);
 });
 
+it('prints the Calc scroll track and moves its thumb with the linked cell', async () => {
+	const workbook = createWorkbook();
+	const sheet = workbook.sheets[0]!;
+	const from = { row: 1, col: 0, colOffset: 0, rowOffset: 0 };
+	sheet.drawings.push({
+		kind: 'formControl',
+		controlType: 'scroll',
+		shapeId: 1,
+		anchor: { from, to: { ...from, row: 2, col: 3 } },
+		horizontal: true,
+		linkedCell: '$A$1',
+		min: 0,
+		max: 100,
+		page: 10,
+		sourceXml: '',
+	});
+	const edits = createEditSession(workbook);
+	const range = async (value: number) => {
+		edits.setCellValue(0, 0, 0, value);
+		const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+		const document = await PdfDocument.open(bytes);
+		const stream = await document.resolve(document.pages[0]?.dict.get('Contents'));
+		if (!(stream instanceof PdfStream)) throw new Error('Expected painted form control');
+		const content = new TextDecoder().decode(await document.streamBytes(stream));
+		const track = /0\.047059 0\.047059 0\.047059 rg\n(\d+) 0 m\n(\d+) 0 l/u.exec(content);
+		const face = /0\.92549 0\.913725 0\.847059 rg\n(\d+) 2 m\n(\d+) 2 l/u.exec(content);
+		if (!track || !face) throw new Error('Expected a dark track with a beige thumb');
+		return {
+			start: Number(face[1]),
+			width: Number(face[2]) - Number(face[1]),
+			end: Number(track[2]),
+		};
+	};
+	const first = await range(10);
+	const last = await range(90);
+	expect(last.start).toBeGreaterThan(first.start);
+	expect(last.width).toBe(first.width);
+	expect(last.start + last.width).toBeLessThan(last.end);
+});
+
 it('uses the Calc display DPI for implicit column padding', async () => {
 	const workbook = createWorkbook();
 	createEditSession(workbook).setCellValue(0, 0, 1, 'Second column');

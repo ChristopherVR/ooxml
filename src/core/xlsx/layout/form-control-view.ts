@@ -4,6 +4,7 @@
 // `track` (a page step toward the click), `thumb` and `drop`.
 import type { FormControlObject } from '../model';
 import type { PixelBox } from './anchors';
+import { CALC_CONTROL_UNIT, calcRangeControlBody } from './calc-range-control-view';
 import { controlBounds, type ControlState } from './form-control-state';
 
 export interface FormControlViewOptions {
@@ -224,11 +225,13 @@ export function calcFormControlSvg(
 				.slice(0, rows)
 				.forEach((item, i) => label(item, 2.1 * points, 8 * points + i * row, 'Tahoma', 8));
 		}
+	} else if (control.controlType === 'spin' || control.controlType === 'scroll') {
+		body = calcRangeControlBody(control, state, box);
 	} else return undefined;
 
 	return {
 		markup: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`,
 		captions,
-		glyphPositionUnit: points / 10,
+		glyphPositionUnit: CALC_CONTROL_UNIT,
 	};
 }
