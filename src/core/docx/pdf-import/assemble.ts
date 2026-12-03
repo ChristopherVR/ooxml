@@ -20,6 +20,9 @@ export interface AssemblePage {
 	notesBottom?: number;
 }
 
+/** Points by which the later pages' text must start lower than page 1's to keep its own top. */
+const LATER_TOP_STEP = 6;
+
 function sectionFor(
 	pages: AssemblePage[],
 	area: TextArea,
@@ -36,6 +39,15 @@ function sectionFor(
 		boxes.length ? Math.min(...boxes.map((box) => box.top)) - 2 : 72,
 		page.height / 3,
 	);
+	// When the text of every later page starts lower than page 1's, Word had a different first page
+	// and a taller header on the others (#696). With no header story to carry that, the later pages
+	// keep their own top through a spacer header (`laterPagesHeader`).
+	const laterBoxes = pages.slice(1).flatMap((item) => [...item.lines, ...(item.tables ?? [])]);
+	const laterTop =
+		header || !laterBoxes.length
+			? top
+			: clamp(Math.min(...laterBoxes.map((box) => box.top)) - 2, page.height / 3);
+	const later = laterTop > top + LATER_TOP_STEP;
 	const measuredBottom = clamp(
 		boxes.length
 			? page.height -
@@ -58,9 +70,10 @@ function sectionFor(
 			left: clamp(area.left, page.width / 3),
 			right: clamp(page.width - area.right - RIGHT_MARGIN_CUSHION, page.width / 3),
 		},
-		header: header ? Math.max(12, header.distance) : 36,
+		header: header ? Math.max(12, header.distance) : later ? Math.min(36, laterTop / 2) : 36,
 		footer: footer ? Math.max(12, footer.distance) : 36,
 		start,
+		...(later ? { laterTop } : {}),
 	};
 }
 

@@ -30,5 +30,7 @@ The Word 16 exports attached to [#627](https://github.com/ChristopherVR/ooxml/is
 [#649](https://github.com/ChristopherVR/ooxml/issues/649) cover white paragraph fills, table
 cell padding, unequal columns, and a logo next to a sender block.
 
-The Word 16 export attached to [#697](https://github.com/ChristopherVR/ooxml/issues/697) covers
-list items whose bullet is drawn in another face. `../issue-fixtures-695.test.ts` reads it.
+The Word 16 exports attached to [#696](https://github.com/ChristopherVR/ooxml/issues/696) and
+[#697](https://github.com/ChristopherVR/ooxml/issues/697) cover a first page whose text starts
+higher than the later pages' and list items whose bullet is drawn in another face.
+`../issue-fixtures-695.test.ts` reads them.
