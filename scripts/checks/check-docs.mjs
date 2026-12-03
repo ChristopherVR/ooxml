@@ -139,10 +139,10 @@ function themeIds(root, docRoot) {
 	return ids;
 }
 
-/** `viewers/<p>/docs` for a file inside a viewer docs site, else null. */
+/** `docs/<p>` for a file inside a product docs site, else null. */
 export function docRootOf(file) {
-	const m = /^(viewers\/[^/]+\/docs)\//.exec(file);
-	return m ? m[1] : null;
+	const m = /^docs\/([^/]+)\//.exec(file);
+	return m && VIEWERS.includes(m[1]) ? `docs/${m[1]}` : null;
 }
 
 function isDir(p) {
@@ -168,7 +168,7 @@ export function resolveTarget(root, file, target, generated = []) {
 	let path = target;
 	const site = /^\/ooxml\/([a-z]+)\/(.*)$/.exec(path);
 	if (site && VIEWERS.includes(site[1])) {
-		base = `viewers/${site[1]}/docs`;
+		base = `docs/${site[1]}`;
 		path = `/${site[2]}`;
 	} else if (path.startsWith('/ooxml/')) return 'external';
 	else if (path.startsWith('/')) base = docRoot ?? '';
@@ -177,7 +177,7 @@ export function resolveTarget(root, file, target, generated = []) {
 		: posix.join(posix.dirname(file), path);
 	// A `.html` link in a docs site names the page its `.md` source builds.
 	const roots = [joined.replace(/\/+$/, ''), joined.replace(/\.html$/, '')];
-	if (base?.endsWith('/docs')) roots.push(posix.join(base, 'public', path.slice(1)));
+	if (base && docRootOf(`${base}/`)) roots.push(posix.join(base, 'public', path.slice(1)));
 	for (const p of roots) {
 		for (const s of ['', '.md', '.html', '/index.md', '/README.md']) {
 			if (isFile(join(root, p + s))) return p + s;
@@ -279,6 +279,10 @@ export function checkCodePaths(root, file, text, ignore = {}) {
 		.split('/')
 		.filter((p) => p && p !== '.');
 	for (let i = 1; i <= parts.length; i++) dirs.push(parts.slice(0, i).join('/'));
+	// A product docs site (`docs/<p>`) names its viewer's own folders (`packages/`, `scripts/`).
+	const site = docRootOf(file);
+	const viewer = site ? `viewers/${site.slice('docs/'.length)}` : null;
+	if (viewer) dirs.push(viewer);
 	for (const row of scanLines(text)) {
 		if (row.fenced) continue;
 		for (const m of row.raw.matchAll(/(`+)([^`\n]+?)\1/g)) {
@@ -289,7 +293,7 @@ export function checkCodePaths(root, file, text, ignore = {}) {
 			token = token.replace(/#L\d+.*$/, '').replace(/\/+$/, '');
 			const t = PATH_TOKEN.exec(token);
 			if (!t || token.includes('..') || /\.\.\./.test(m[2])) continue;
-			if (t[1].startsWith('packages/') && !file.startsWith('viewers/')) continue;
+			if (t[1].startsWith('packages/') && !file.startsWith('viewers/') && !viewer) continue;
 			// Build output, local files and a user's own project (`src/main.ts`) are not repository paths.
 			if (BUILD_OUTPUT.test(t[1]) || (/^src\/[^/]+$/.test(t[1]) && file.includes('/'))) continue;
 			if (skip.some((r) => r.test(t[1]))) continue;
@@ -538,7 +542,7 @@ function main() {
 	);
 	let files;
 	try {
-		files = execFileSync('git', ['ls-files', '*.md', 'viewers/*/docs/.vitepress/**'], {
+		files = execFileSync('git', ['ls-files', '*.md', 'docs/*/.vitepress/**'], {
 			cwd: root,
 			encoding: 'utf8',
 			maxBuffer: 1 << 28,

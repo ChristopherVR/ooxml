@@ -1,5 +1,5 @@
 # Regenerates the fixed Visio-authored reference corpus (VSDX plus Page.Export PNGs) with an owned
-# invisible Visio instance. Output defaults to viewers/visio/docs/evidence/reference-corpus.
+# invisible Visio instance. Output defaults to docs/visio/evidence/reference-corpus.
 #   reference-corpus.vsdx  six pages: basic shapes, master instances, connectors (stencil connector
 #                          glued to shapes), groups, a container, a themed page
 #   reference-flat.vsdx    three pages with no stencil masters: basic shapes, groups, glued lines

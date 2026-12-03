@@ -2,7 +2,7 @@
 
 The one visual system for everything served from `https://christophervr.github.io/ooxml/`: the
 OOXML Office suite (`site/`, `viewers/office-suite/`), the documentation hub (`site/docs/`) and the
-five product documentation sites (`viewers/<product>/docs/`). The suite and the docs are different
+five product documentation sites (`docs/<product>/`). The suite and the docs are different
 kinds of page (an application shell and reading pages), so they share tokens, components and rules
 rather than one stylesheet.
 

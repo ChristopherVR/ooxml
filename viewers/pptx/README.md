@@ -65,7 +65,7 @@ Every framework has the same shape: pass the deck's bytes, turn editing on, list
 
 ## Status and limits
 
-PowerPoint carries no stability label yet: it has not been assessed against the [stability policy](../../docs/stability.md). It does not claim PowerPoint parity or a lossless round trip: untouched parts are carried through a save, but an edited slide can still lose minor markup, some effects are approximated, and the editor covers a subset of PowerPoint. A deck that hits a known gap reports it on load (`data.warnings`). The [limitations page](https://christophervr.github.io/ooxml/pptx/guide/limitations), the [OpenXML conformance inventory](docs/architecture/openxml-conformance.md) and the PowerPoint section of the [Office parity checklist](../../docs/parity-checklist.md#powerpoint) list what is open.
+PowerPoint carries no stability label yet: it has not been assessed against the [stability policy](../../docs/stability.md). It does not claim PowerPoint parity or a lossless round trip: untouched parts are carried through a save, but an edited slide can still lose minor markup, some effects are approximated, and the editor covers a subset of PowerPoint. A deck that hits a known gap reports it on load (`data.warnings`). The [limitations page](https://christophervr.github.io/ooxml/pptx/guide/limitations), the [OpenXML conformance inventory](../../docs/pptx/architecture/openxml-conformance.md) and the PowerPoint section of the [Office parity checklist](../../docs/parity-checklist.md#powerpoint) list what is open.
 
 ## Privacy and network use
 
@@ -77,7 +77,7 @@ Sample files to try: https://christophervr.github.io/ooxml/samples/
 
 ## Documentation
 
-- [Docs site](https://christophervr.github.io/ooxml/pptx/): the [getting-started guide](https://christophervr.github.io/ooxml/pptx/guide/quick-start), one guide per framework, the [core guide](https://christophervr.github.io/ooxml/pptx/core/), the [architecture](https://christophervr.github.io/ooxml/pptx/guide/architecture) and the [user guide](https://christophervr.github.io/ooxml/pptx/user/). Its source is [`docs/`](docs/).
+- [Docs site](https://christophervr.github.io/ooxml/pptx/): the [getting-started guide](https://christophervr.github.io/ooxml/pptx/guide/quick-start), one guide per framework, the [core guide](https://christophervr.github.io/ooxml/pptx/core/), the [architecture](https://christophervr.github.io/ooxml/pptx/guide/architecture) and the [user guide](https://christophervr.github.io/ooxml/pptx/user/). Its source is [`docs/`](../../docs/pptx/).
 - [Browser support](../../docs/browser-support.md): the last two major versions of Chrome, Edge, Firefox and Safari, Safari 16.4 at least; Node.js 22.3 or newer.
 - [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) for contributors: the parity rule (a UI change lands in all five bindings), where code goes, and how the demos resolve packages. Report vulnerabilities through [SECURITY.md](SECURITY.md).
 

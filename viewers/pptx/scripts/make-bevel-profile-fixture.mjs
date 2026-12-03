@@ -3,7 +3,7 @@
  * (one per bevel depth) x 12 `a:bevelT/@prst` profiles each, a mid-grey
  * square per profile, `threePt` light rig / `dir="t"`, `orthographicFront`
  * camera, Depth=0 -- for the bevel-profile-height-map COM measurement
- * campaign (docs/guide/limitations.md "3-D shapes and scenes" row, item 1).
+ * campaign (docs/pptx/guide/limitations.md "3-D shapes and scenes" row, item 1).
  *
  * Writes the .pptx plus a sidecar JSON describing each shape's slide index,
  * profile, depth (pt), and geometry in INCHES (center x, top y, size) so the

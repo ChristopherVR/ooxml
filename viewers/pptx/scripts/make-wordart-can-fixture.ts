@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
  * Generates the WordArt `can` measurement deck used by
  * `measure-wordart-can-com.ps1` (PowerPoint COM ground truth) and
  * `measure-wordart-can-viewer.mjs` (headless viewer render + ink-mask score).
- * See docs/guide/visual-effects.md "WordArt envelope glyph-outline warping".
+ * See docs/pptx/guide/visual-effects.md "WordArt envelope glyph-outline warping".
  *
  * One WordArt text box per slide, black bold text on white, so every slide's
  * ink mask is exactly one warped caption. The sweep is

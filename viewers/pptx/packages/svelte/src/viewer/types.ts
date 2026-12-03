@@ -221,7 +221,7 @@ export interface PowerPointViewerProps extends ViewportFitOptions {
 	 */
 	ribbonDisplay?: RibbonDisplayMode;
 	/**
-	 * Framework-neutral UI customisation. See docs/guide/customization.md.
+	 * Framework-neutral UI customisation. See docs/pptx/guide/customization.md.
 	 *
 	 * Hides ribbon tabs, toolbar buttons, Options pages / sections / settings,
 	 * File tab pages and cards, context-menu entries, panels, features and

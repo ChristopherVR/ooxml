@@ -430,9 +430,9 @@ resolved, and only if nothing was edited while the upload was in flight. A faile
 edit made during it, keeps **Unsaved changes**.
 
 Word, Excel and Visio use the same client and session; only the editor wiring differs. See
-[Word](../viewers/docx/docs/onedrive.md), [Excel](../viewers/xlsx/docs/onedrive.md),
-[Visio](../viewers/visio/docs/onedrive.md) and the other
-[PowerPoint bindings](../viewers/pptx/docs/guide/onedrive.md).
+[Word](docx/onedrive.md), [Excel](xlsx/onedrive.md),
+[Visio](visio/onedrive.md) and the other
+[PowerPoint bindings](pptx/guide/onedrive.md).
 
 ## Connect the integrated Office app
 

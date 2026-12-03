@@ -12,7 +12,7 @@ For applications that need to open, edit and save Word documents in the page, wi
 
 [**Live demo**](https://christophervr.github.io/ooxml/docx/demo/) &middot; [**Docs**](https://christophervr.github.io/ooxml/docx/) &middot; [**Samples**](https://christophervr.github.io/ooxml/samples/) &middot; [**Packages**](#packages) &middot; [**Changelog**](CHANGELOG.md)
 
-[![The Word editor in use: typing a heading and a paragraph, then making the heading bold and larger and highlighting two words from the ribbon](docs/public/hero-editor.gif)](https://christophervr.github.io/ooxml/apps/word/)
+[![The Word editor in use: typing a heading and a paragraph, then making the heading bold and larger and highlighting two words from the ribbon](../../docs/docx/public/hero-editor.gif)](https://christophervr.github.io/ooxml/apps/word/)
 
 </div>
 
@@ -47,7 +47,7 @@ export function Editor() {
 }
 ```
 
-Give the editor's container a height; the editor fills it. Every framework has the same shape: the same props, the same events (in that framework's style) and the same handle (`element`, `load(bytes)`, `save()`, `download(fileName?)`, `markClean()`, `openCloudFile(file)` and `dirty`). Each package's README has its quick start, and the [bindings guide](docs/bindings.md) has every prop and event.
+Give the editor's container a height; the editor fills it. Every framework has the same shape: the same props, the same events (in that framework's style) and the same handle (`element`, `load(bytes)`, `save()`, `download(fileName?)`, `markClean()`, `openCloudFile(file)` and `dirty`). Each package's README has its quick start, and the [bindings guide](../../docs/docx/bindings.md) has every prop and event.
 
 ## Features
 
@@ -58,19 +58,19 @@ Give the editor's container a height; the editor fills it. Every framework has t
 - **Draw and equations.** Pens, highlighter, eraser, Lasso Select, Ink to Shape and Ink Replay, saved as Word ink; the Equation tab with galleries and linear format, saved as Word equations.
 - **Charts and SmartArt.** Insert and edit both through the shared Office pickers, data sheet and panes; an unedited chart or diagram keeps its parts byte for byte.
 - **File formats.** `.docx`, password-protected `.docx`, and legacy Word 97-2003 `.doc` and PDF files, which are converted to a Word document on open.
-- **Careful saving.** An unchanged document saves as its original bytes, supported edits keep the parts the model does not cover, and an edit that cannot be saved safely is refused. See the [preservation guarantee](docs/preservation.md).
+- **Careful saving.** An unchanged document saves as its original bytes, supported edits keep the parts the model does not cover, and an edit that cannot be saved safely is refused. See the [preservation guarantee](../../docs/docx/preservation.md).
 - **Host control.** Hide ribbon controls or whole tabs, add your own ribbon tabs, backstage pages and context menu commands, route Save and Open to your storage, share a document over your own collaboration transport, theme with the shared `--office-*` tokens, and switch the interface between English, French, German, Spanish and Simplified Chinese.
 
 ## Status and limits
 
-Word is **Stable** under the [stability policy](../../docs/stability.md): a semver-stable API checked against a snapshot, the [preservation guarantee](docs/preservation.md), and saved documents opened in desktop Word. Stable is not a claim of Word parity or of a lossless round trip.
+Word is **Stable** under the [stability policy](../../docs/stability.md): a semver-stable API checked against a snapshot, the [preservation guarantee](../../docs/docx/preservation.md), and saved documents opened in desktop Word. Stable is not a claim of Word parity or of a lossless round trip.
 
 - Pagination, line breaking and table AutoFit are the editor's own and approximate Word's; there is no kerning or complex-script shaping, and right-to-left runs are not reordered.
 - A legacy `.doc` is converted to `.docx` on open, without revision marks, form-field data, macros and some drawings.
 - Collaboration covers the body and comments; headers, footers and notes are incomplete.
 - Draw's Ink to Math and the Equation tab's Ink Equation need a handwriting recognizer the host supplies (`setInkMathRecognizer`); none is built in, and legacy VML ink is shown read only; inserted or edited SmartArt uses an approximate layout until Word lays it out again.
 
-The [support roadmap](docs/parity-roadmap.md), [outstanding work](docs/outstanding-work.md) and the [parity checklist](../../docs/parity-checklist.md) list every known gap.
+The [support roadmap](../../docs/docx/parity-roadmap.md), [outstanding work](../../docs/docx/outstanding-work.md) and the [parity checklist](../../docs/parity-checklist.md) list every known gap.
 
 ## Privacy and network use
 
@@ -82,7 +82,7 @@ Sample files to try: https://christophervr.github.io/ooxml/samples/
 
 ## Documentation
 
-[Getting started](docs/getting-started.md) &middot; [Architecture](docs/architecture.md) &middot; [Framework bindings](docs/bindings.md) &middot; [Framework guides](docs/frameworks/) &middot; [Building blocks](docs/building-blocks.md) &middot; [Editing text](docs/editing.md) &middot; [Theming](docs/theming.md) &middot; [Collaboration](docs/collaboration.md) &middot; [OneDrive](docs/onedrive.md) &middot; [Mail merge](../../docs/docx-mail-merge.md) &middot; [API](docs/api.md) &middot; [Preservation guarantee](docs/preservation.md) &middot; [Support roadmap](docs/parity-roadmap.md) &middot; [Demos](docs/demos.md)
+[Getting started](../../docs/docx/getting-started.md) &middot; [Architecture](../../docs/docx/architecture.md) &middot; [Framework bindings](../../docs/docx/bindings.md) &middot; [Framework guides](../../docs/docx/frameworks/) &middot; [Building blocks](../../docs/docx/building-blocks.md) &middot; [Editing text](../../docs/docx/editing.md) &middot; [Theming](../../docs/docx/theming.md) &middot; [Collaboration](../../docs/docx/collaboration.md) &middot; [OneDrive](../../docs/docx/onedrive.md) &middot; [Mail merge](../../docs/docx-mail-merge.md) &middot; [API](../../docs/docx/api.md) &middot; [Preservation guarantee](../../docs/docx/preservation.md) &middot; [Support roadmap](../../docs/docx/parity-roadmap.md) &middot; [Demos](../../docs/docx/demos.md)
 
 ## Development
 
@@ -103,7 +103,7 @@ bun run test:browser      # Playwright specs in e2e/docx against the built demo 
 bun install --cwd docs && bun run --cwd docs docs:build   # the docs site and every demo
 ```
 
-The packages are released by the repository's shared release flow; see [releasing](docs/releasing.md). Read [AGENTS.md](AGENTS.md) before changing code here: Word logic belongs in `src/core/docx` and the editor in `src/ui/src/docx`, not in this folder.
+The packages are released by the repository's shared release flow; see [releasing](../../docs/docx/releasing.md). Read [AGENTS.md](AGENTS.md) before changing code here: Word logic belongs in `src/core/docx` and the editor in `src/ui/src/docx`, not in this folder.
 
 ## License
 

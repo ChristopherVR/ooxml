@@ -143,7 +143,7 @@ describe('chartSection chart-type select', () => {
 		expect(texts(select).filter((text, index) => text === tokens[index])).toStrictEqual([]);
 	});
 
-	// docs/guide/limitations.md ChartEx row: Pareto has no `PptxChartType` of
+	// docs/pptx/guide/limitations.md ChartEx row: Pareto has no `PptxChartType` of
 	// its own (`chartType: 'histogram'` plus a `paretoLine`-layout series), so
 	// the select must resolve the displayed value through
 	// `resolveDisplayedChartType` rather than reading `chartData.chartType`

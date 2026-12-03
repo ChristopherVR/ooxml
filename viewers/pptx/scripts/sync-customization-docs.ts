@@ -1,5 +1,5 @@
 /**
- * Rewrites the generated reference section of docs/guide/customization.md
+ * Rewrites the generated reference section of docs/pptx/guide/customization.md
  * from the shared customisation catalogues, then formats it with oxfmt (the
  * same formatter the pre-commit hook runs). Run with
  * `bun run docs:customization` after adding or renaming a customisation id;
@@ -14,7 +14,7 @@ import {
 	replaceCustomizationReference,
 } from '../../../src/ui/src/pptx/render/customization/customization-reference';
 
-const docPath = resolve(import.meta.dirname, '../docs/guide/customization.md');
+const docPath = resolve(import.meta.dirname, '../../../docs/pptx/guide/customization.md');
 const before = readFileSync(docPath, 'utf8');
 const after = replaceCustomizationReference(before);
 if (normalizeReferenceMarkdown(after) === normalizeReferenceMarkdown(before)) {

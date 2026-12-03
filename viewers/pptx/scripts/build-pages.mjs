@@ -1,6 +1,6 @@
 /**
  * build-pages.mjs: build the pptx viewer's part of the GitHub Pages site into
- * `docs/.vitepress/dist`, served at https://christophervr.github.io/ooxml/pptx/.
+ * `docs/pptx/.vitepress/dist` (repository root), served at https://christophervr.github.io/ooxml/pptx/.
  *
  * Builds the VitePress documentation, then each framework demo with its asset base under
  * `/ooxml/pptx/<route>/`, and copies every demo into the docs output at that route. The root
@@ -14,7 +14,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const docs = resolve(root, 'docs');
+const docs = resolve(root, '..', '..', 'docs', 'pptx');
 const dist = resolve(docs, '.vitepress', 'dist');
 const BASE = '/ooxml/pptx';
 

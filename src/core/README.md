@@ -21,7 +21,7 @@
 - **One structure for every format.** WordprocessingML, SpreadsheetML, PresentationML and Visio share one XML model, one packaging layer, and the same units, colour, geometry, DrawingML, chart and SmartArt code.
 - **Round trips that keep what they do not understand.** Untouched parts stay byte for byte, unknown markup is kept, and an edit that would damage content the model does not cover is refused instead of silently dropped.
 - **Safe on files you did not write.** One guarded zip reader, an XML parser that refuses DTDs and entity expansion, and bounded work for formulas, charts and Visio drawings, so a crafted file is refused instead of exhausting memory.
-- **A real Excel engine.** A dependency-graph formula engine with dynamic arrays, `LET`, `LAMBDA` and more than 500 functions ([function list](https://github.com/ChristopherVR/ooxml/blob/main/viewers/xlsx/docs/functions.md)), number formats, and editing commands with undo.
+- **A real Excel engine.** A dependency-graph formula engine with dynamic arrays, `LET`, `LAMBDA` and more than 500 functions ([function list](https://github.com/ChristopherVR/ooxml/blob/main/docs/xlsx/functions.md)), number formats, and editing commands with undo.
 - **Signatures that are verified, not just detected**, in pure TypeScript in every runtime.
 
 ## Install

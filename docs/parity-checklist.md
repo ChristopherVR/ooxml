@@ -20,13 +20,13 @@ describes; every unticked line here is a known gap in that scope.
   (`src/ui/src/xlsx/dialogs/help-dialogs.ts`), load warnings (`src/core/docx/parse-warnings.ts`,
   `data.warnings` in PowerPoint) and disabled ribbon commands with a reason.
 
-Product trackers: [Excel](xlsx-parity-status.md), Word ([roadmap](../viewers/docx/docs/parity-roadmap.md) and
-[outstanding work](../viewers/docx/docs/outstanding-work.md)), PowerPoint
-([limitations](../viewers/pptx/docs/guide/limitations.md),
-[ribbon parity](../viewers/pptx/docs/guide/ribbon-parity.md) and
-[other tabs](../viewers/pptx/docs/guide/ribbon-parity-other-tabs.md),
-[OpenXML conformance](../viewers/pptx/docs/architecture/openxml-conformance.md)), and Visio
-([ledger](../viewers/visio/docs/parity.md)).
+Product trackers: [Excel](xlsx-parity-status.md), Word ([roadmap](docx/parity-roadmap.md) and
+[outstanding work](docx/outstanding-work.md)), PowerPoint
+([limitations](pptx/guide/limitations.md),
+[ribbon parity](pptx/guide/ribbon-parity.md) and
+[other tabs](pptx/guide/ribbon-parity-other-tabs.md),
+[OpenXML conformance](pptx/architecture/openxml-conformance.md)), and Visio
+([ledger](visio/parity.md)).
 Teams has its own list in [teams-parity.md](teams-parity.md).
 
 ## Shared layer and every product
@@ -582,7 +582,7 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       linguistic rule formulas use; Excel's behaviour there has not been measured.
 - [x] **P2** `INFO`, `ASC`, `DBCS`, `JIS`, `PHONETIC` and `EUROCONVERT` are implemented locally
       (`formula/functions/info.ts`, `text-east-asian.ts`, `euroconvert.ts`; unit tests in
-      `info-east-asian-euro.test.ts`; regenerated `viewers/xlsx/docs/functions.md`). `INFO("directory")`
+      `info-east-asian-euro.test.ts`; regenerated `docs/xlsx/functions.md`). `INFO("directory")`
       returns `""` and `INFO("osversion")` returns `"Web"` without disclosing host paths or OS details.
 - [x] **P2** FILTERXML evaluates XPath locally and spills selected values, with Excel's namespace,
       whitespace, direct-text and value conversion behavior. Evidence: 35 recorded Excel cases,
@@ -595,7 +595,7 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `IMAGE`, `COPILOT`, `TRANSLATE` and `DETECTLANGUAGE`) are registered with typed host-supplied
       provider interfaces on `CalcEngineOptions` (`formula/providers.ts`, `functions/cube.ts`,
       `functions/integrations.ts`, plus `createMemoryCubeProvider` in `formula/cube-memory.ts`;
-      `integrations.test.ts` and `viewers/xlsx/docs/functions.md`). Core makes zero network
+      `integrations.test.ts` and `docs/xlsx/functions.md`). Core makes zero network
       requests: when a host does not supply a provider, cached results survive initial loading and
       newly entered formulas return `#NAME?`. `TRIMRANGE` now also returns a trimmed `RefValue`
       for single-area references.

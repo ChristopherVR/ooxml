@@ -53,30 +53,35 @@
   - changed-files:
       - any-glob-to-any-file:
           - 'viewers/pptx/**'
+          - 'docs/pptx/**'
           - 'demos/pptx/**'
           - 'e2e/pptx/**'
 'viewer: docx':
   - changed-files:
       - any-glob-to-any-file:
           - 'viewers/docx/**'
+          - 'docs/docx/**'
           - 'demos/docx/**'
           - 'e2e/docx/**'
 'viewer: xlsx':
   - changed-files:
       - any-glob-to-any-file:
           - 'viewers/xlsx/**'
+          - 'docs/xlsx/**'
           - 'demos/xlsx/**'
           - 'e2e/xlsx/**'
 'viewer: visio':
   - changed-files:
       - any-glob-to-any-file:
           - 'viewers/visio/**'
+          - 'docs/visio/**'
           - 'demos/visio/**'
           - 'e2e/visio/**'
 'viewer: teams':
   - changed-files:
       - any-glob-to-any-file:
           - 'viewers/teams/**'
+          - 'docs/teams/**'
           - 'demos/teams/**'
           - 'e2e/teams/**'
 

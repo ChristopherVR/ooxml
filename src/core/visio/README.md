@@ -2,7 +2,7 @@
 
 The `visio` area owns all Visio document logic: reading VSDX packages (and the read-only legacy VSD preview) into a DOM-free typed scene, the bounded ShapeSheet formula interpreter, inheritance, geometry, themes and text, the source-backed `editVsdx` transaction, blank drawing and template creation, stencils, the shape clipboard format, the DOM-free view logic the Visio UI paints (`visio/ui`) and the Yjs mapping for collaboration (`visio/collab`).
 
-It is not a separate npm package: it ships inside `ooxml-core` and is re-exported whole by [`visio-core`](../../../viewers/visio/packages/core/README.md). The `<visio-viewer>` element is in `ooxml-ui/visio` (`src/ui/src/visio`), and the framework bindings, docs site and demos are in [`viewers/visio`](../../../viewers/visio/README.md). Visio is **Beta**: this is a supported subset, not Visio parity or a complete ShapeSheet engine, and plain-text editing and the shape clipboard are experimental. The [capability ledger](../../../viewers/visio/docs/parity.md) is the canonical list of what is admitted and the evidence behind it; the [verification record](../../../viewers/visio/docs/verification.md) holds every native Visio check.
+It is not a separate npm package: it ships inside `ooxml-core` and is re-exported whole by [`visio-core`](../../../viewers/visio/packages/core/README.md). The `<visio-viewer>` element is in `ooxml-ui/visio` (`src/ui/src/visio`), and the framework bindings, docs site and demos are in [`viewers/visio`](../../../viewers/visio/README.md). Visio is **Beta**: this is a supported subset, not Visio parity or a complete ShapeSheet engine, and plain-text editing and the shape clipboard are experimental. The [capability ledger](../../../docs/visio/parity.md) is the canonical list of what is admitted and the evidence behind it; the [verification record](../../../docs/visio/verification.md) holds every native Visio check.
 
 ## Entry points
 
@@ -165,7 +165,7 @@ Numeric ShapeSheet interpretation uses a bounded AST, never JavaScript evaluatio
 | Absolute geometry lacking dimension-dependent formulas; nonlinear geometry | Scaling cached coordinates can distort shape semantics                             | More row evaluators and explicit scaling proofs                                 |
 | Deletion referenced outside a removed set                                  | Retained formulas, Connects or metadata could dangle                               | Validated dependency-removal and connector-healing transactions                 |
 
-Affected master caches, container membership changes and general connector routing still need explicit supported recalculation before the editing scope can grow. The hash-pinned public corpus results (which drawings and shapes admit each edit, and why the rest refuse) are in `edit-geometry-corpus.test.ts`, `edit-master-move-corpus.test.ts` and the [corpus setup](../../../viewers/visio/docs/corpus.md).
+Affected master caches, container membership changes and general connector routing still need explicit supported recalculation before the editing scope can grow. The hash-pinned public corpus results (which drawings and shapes admit each edit, and why the rest refuse) are in `edit-geometry-corpus.test.ts`, `edit-master-move-corpus.test.ts` and the [corpus setup](../../../docs/visio/corpus.md).
 
 ## Bounded processing
 
@@ -214,7 +214,7 @@ Behaviour that claims Visio's output is checked against files Visio 16 saved, th
 | `record-visio-instance-text.ps1`, `record-visio-instance-geometry.ps1`, `record-visio-group-instance.ps1`, `record-visio-instance-shape.ps1` | `VISIO_NATIVE_INSTANCE_TEXT_DIR`, `VISIO_NATIVE_INSTANCE_GEOMETRY_DIR`, `VISIO_NATIVE_GROUP_INSTANCE_DIR`, `VISIO_NATIVE_INSTANCE_SHAPE_DIR` | Master-instance text, geometry, group and whole-shape edits     |
 | `record-visio-glyph-advances.ps1`, `record-visio-text-extent.ps1`                                                                            | `VISIO_NATIVE_TEXT_EXTENT`                                                                                                                   | Font advances and text-sized shapes                             |
 
-Each recording proves the captured cases, not general visual equivalence, native window behaviour or every geometry and paint combination; the [verification record](../../../viewers/visio/docs/verification.md) has the case counts and results for every family.
+Each recording proves the captured cases, not general visual equivalence, native window behaviour or every geometry and paint combination; the [verification record](../../../docs/visio/verification.md) has the case counts and results for every family.
 
 ## Development
 
@@ -228,5 +228,5 @@ The Visio viewer's own checks (`viewers/visio`, `bun run check:core` and the res
 
 ## Further reading
 
-- Viewer docs: [viewer API](../../../viewers/visio/docs/api.md), [architecture](../../../viewers/visio/docs/architecture.md), [collaboration](../../../viewers/visio/docs/collaboration.md), [capability ledger](../../../viewers/visio/docs/parity.md), [verification record](../../../viewers/visio/docs/verification.md).
+- Viewer docs: [viewer API](../../../docs/visio/api.md), [architecture](../../../docs/visio/architecture.md), [collaboration](../../../docs/visio/collaboration.md), [capability ledger](../../../docs/visio/parity.md), [verification record](../../../docs/visio/verification.md).
 - Repository docs: [connector rounding](../../../docs/visio-connector-rounding.md), [metafile conversion](../../../docs/visio-metafile-conversion.md), [legacy VSD](../../../docs/visio-legacy-vsd.md), [collaboration area](../../../docs/collab-area.md), [parity checklist](../../../docs/parity-checklist.md).

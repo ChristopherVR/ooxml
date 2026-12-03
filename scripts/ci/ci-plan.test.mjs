@@ -144,7 +144,7 @@ test('the root demos and browser tests of a viewer check that viewer', () => {
 
 test("a viewer's top-level notes and licence change nothing, its docs and scripts do", () => {
 	assert.deepEqual(plan(['viewers/docx/README.md', 'viewers/docx/LICENSE']).viewers, []);
-	assert.deepEqual(viewers(plan(['viewers/visio/docs/api.md'])), ['visio']);
+	assert.deepEqual(viewers(plan(['docs/visio/api.md'])), ['visio']);
 	assert.deepEqual(viewers(plan(['viewers/teams/scripts/build-packages.mjs'])), ['teams']);
 });
 
@@ -266,7 +266,7 @@ test('another format area adds no pptx work, whatever else reaches the viewer', 
 	// them cannot break the viewer, so they must not turn the whole pptx run on.
 	for (const reach of [
 		'src/core/xml/lite.test.ts',
-		'viewers/pptx/docs/guide/installation.md',
+		'docs/pptx/guide/installation.md',
 		'e2e/pptx/viewer-basics.spec.ts',
 		'viewers/pptx/packages/cli/src/index.ts',
 	]) {
@@ -275,10 +275,7 @@ test('another format area adds no pptx work, whatever else reaches the viewer', 
 	}
 	// A shared area next to them still reaches every leg, and so does a core file outside any area.
 	assert.equal(pptx('src/core/xlsx/model.ts', 'src/core/xml/lite.ts').tests.length, 11);
-	assert.equal(
-		pptx('viewers/pptx/docs/guide/installation.md', 'src/core/index.ts').tests.length,
-		11,
-	);
+	assert.equal(pptx('docs/pptx/guide/installation.md', 'src/core/index.ts').tests.length, 11);
 });
 
 test('changed spec files alone run just those specs, in every binding, on few shards', () => {
@@ -294,7 +291,7 @@ test('changed spec files alone run just those specs, in every binding, on few sh
 
 test('a demo runs its own binding; pptx docs run nothing', () => {
 	assert.deepEqual(pptx('demos/pptx/demo-angular/src/app.component.ts').e2e.projects, ['angular']);
-	assert.equal(pptx('viewers/pptx/docs/guide/installation.md').run, false);
+	assert.equal(pptx('docs/pptx/guide/installation.md').run, false);
 });
 
 test('suite-wide pptx files and CI configuration run the whole browser suite', () => {
@@ -353,8 +350,15 @@ test('a viewer test file, its MCP server and its docs run only what they can bre
 	const mcp = verifyOf('docx', 'viewers/docx/mcp/src/index.js');
 	assert.equal(mcp.length, 1);
 	assert.ok(mcp[0].includes('npm test'));
-	assert.deepEqual(verifyOf('docx', 'viewers/docx/docs/guide.md'), []);
-	assert.deepEqual(verifyOf('visio', 'viewers/visio/docs/site.test.mjs'), ['bun run test:docs']);
+	assert.deepEqual(verifyOf('docx', 'docs/docx/guide.md'), []);
+	assert.deepEqual(verifyOf('visio', 'docs/visio/site.test.mjs'), ['bun run test:docs']);
+});
+
+test('a product docs site under docs/ checks its viewer; the other docs folders stay inert', () => {
+	assert.deepEqual(viewers(plan(['docs/visio/.vitepress/config.ts'])), ['visio']);
+	assert.deepEqual(verifyOf('visio', 'docs/visio/theme.test.mjs'), ['bun run test:docs']);
+	for (const file of ['docs/shared/mcp.md', 'docs/project/releasing.md', 'docs/README.md'])
+		assert.deepEqual(plan([file]).viewers, [], file);
 });
 
 test('a product editor in ooxml-ui checks its own viewer; shared ui checks every viewer', () => {
@@ -420,7 +424,7 @@ test('manual runs are full unless they ask for the changes since a base', () => 
 });
 
 test('a run on the base tests the core sources the branch changed, with vitest related', () => {
-	const changed = ['src/core/xlsx/model.ts', 'viewers/docx/docs/index.md'];
+	const changed = ['src/core/xlsx/model.ts', 'docs/docx/index.md'];
 	const result = onBasePlan(plan(changed), changed);
 	assert.equal(result.test.mode, 'related');
 	assert.deepEqual(result.test.related, ['xlsx/model.ts']);
@@ -946,7 +950,7 @@ test('the accessibility gates skip core-only, test-only and docs changes', () =>
 		'src/core/docx/write.test.ts',
 		'src/core/xlsx/write/test-support/workbook.ts',
 		'src/ui/src/dialog/dialog.test.ts',
-		'viewers/docx/docs/index.md',
+		'docs/docx/index.md',
 		'docs/accessibility.md',
 		'README.md',
 	])

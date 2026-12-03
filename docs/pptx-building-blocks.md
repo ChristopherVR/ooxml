@@ -295,7 +295,7 @@ across these updates.
    every update), and add `metadata: { buildingBlocks: true }` to the binding's project in
    `viewers/pptx/playwright.config.ts`. `e2e/pptx/building-blocks.spec.ts` then runs against it
    unchanged.
-7. Docs: `viewers/pptx/docs/<binding>/building-blocks.md` (copy the vanilla page) and its sidebar
+7. Docs: `docs/pptx/<binding>/building-blocks.md` (copy the vanilla page) and its sidebar
    entry.
 
 ## Adding an action group

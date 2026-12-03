@@ -104,7 +104,7 @@ describe('applyChartTypeSelectorPatch', () => {
 		]);
 	});
 
-	it("converts a 'pareto' selection to histogram plus a cumulative-percent series (docs/guide/limitations.md ChartEx row)", () => {
+	it("converts a 'pareto' selection to histogram plus a cumulative-percent series (docs/pptx/guide/limitations.md ChartEx row)", () => {
 		// 'pareto' has no `PptxChartType` of its own; it only ever arrives here
 		// the way a `<select>`'s raw string value does in the real template.
 		const next = applyChartTypeSelectorPatch(chart(), {
@@ -141,7 +141,7 @@ describe('chart type picker option list', () => {
 // No Angular TestBed here (see media-properties-panel.component.test.ts): this
 // pins the source to the shared `resolveDisplayedChartType` the template's
 // select binds to, plus the underlying resolution.
-describe('chart type picker selected value (docs/guide/limitations.md ChartEx row)', () => {
+describe('chart type picker selected value (docs/pptx/guide/limitations.md ChartEx row)', () => {
 	it('reads the type-select value through resolveDisplayedChartType, not chartData.chartType raw', () => {
 		const source = readFileSync(path.join(__dirname, 'chart-type-selector.component.ts'), 'utf8');
 		expect(source).toMatch(/displayedType = computed<[^>]*>\(\(\) =>/);

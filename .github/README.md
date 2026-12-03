@@ -59,12 +59,12 @@ Profiles are local conveniences, not sign-in; the only cloud drive is a OneDrive
 <table>
 <tr>
 <td align="center" width="33%">
-<a href="https://christophervr.github.io/ooxml/apps/word/"><img src="../viewers/docx/docs/public/hero-editor.gif" alt="The Word editor in use: typing a heading and a paragraph, then making the heading bold and larger and highlighting two words from the ribbon"></a><br>
+<a href="https://christophervr.github.io/ooxml/apps/word/"><img src="../docs/docx/public/hero-editor.gif" alt="The Word editor in use: typing a heading and a paragraph, then making the heading bold and larger and highlighting two words from the ribbon"></a><br>
 <a href="../viewers/docx#readme"><strong>Word</strong></a><br>
 <sub>Print Layout, styles, tables, fields, comments and tracked changes.<br><a href="https://christophervr.github.io/ooxml/docx/demo/">Demo</a> &middot; <a href="https://christophervr.github.io/ooxml/docx/">Docs</a></sub>
 </td>
 <td align="center" width="33%">
-<a href="https://christophervr.github.io/ooxml/apps/excel/"><img src="../viewers/xlsx/docs/public/hero-editor.gif" alt="The Excel editor in use: selecting a range, inserting a column chart, adding a SUM formula and changing values while the chart and the total update"></a><br>
+<a href="https://christophervr.github.io/ooxml/apps/excel/"><img src="../docs/xlsx/public/hero-editor.gif" alt="The Excel editor in use: selecting a range, inserting a column chart, adding a SUM formula and changing values while the chart and the total update"></a><br>
 <a href="../viewers/xlsx#readme"><strong>Excel</strong></a><br>
 <sub>A grid with a real formula engine, charts, tables, pivots, conditional formats and slicers.<br><a href="https://christophervr.github.io/ooxml/xlsx/demo/">Demo</a> &middot; <a href="https://christophervr.github.io/ooxml/xlsx/">Docs</a></sub>
 </td>
@@ -76,12 +76,12 @@ Profiles are local conveniences, not sign-in; the only cloud drive is a OneDrive
 </tr>
 <tr>
 <td align="center" width="33%">
-<a href="https://christophervr.github.io/ooxml/apps/visio/?sample=order-to-delivery-flowchart"><img src="../viewers/visio/docs/public/hero-viewer.gif" alt="The Visio editor in use: selecting a shape in a cross-functional flowchart, zooming in, scrolling and opening another page"></a><br>
+<a href="https://christophervr.github.io/ooxml/apps/visio/?sample=order-to-delivery-flowchart"><img src="../docs/visio/public/hero-viewer.gif" alt="The Visio editor in use: selecting a shape in a cross-functional flowchart, zooming in, scrolling and opening another page"></a><br>
 <a href="../viewers/visio#readme"><strong>Visio</strong></a><br>
 <sub>A local-first diagram viewer with bounded editing, layers and shape data.<br><a href="https://christophervr.github.io/ooxml/visio/demo/">Demo</a> &middot; <a href="https://christophervr.github.io/ooxml/visio/">Docs</a></sub>
 </td>
 <td align="center" width="33%">
-<a href="https://christophervr.github.io/ooxml/apps/teams/"><img src="../viewers/teams/docs/public/hero-workspace.gif" alt="OpenTeams in use: posting two messages in a channel and reacting to one"></a><br>
+<a href="https://christophervr.github.io/ooxml/apps/teams/"><img src="../docs/teams/public/hero-workspace.gif" alt="OpenTeams in use: posting two messages in a channel and reacting to one"></a><br>
 <a href="../viewers/teams#readme"><strong>OpenTeams</strong></a><br>
 <sub>A bring-your-own-server workspace: channels, chat, calls and shared Office files.<br><a href="https://christophervr.github.io/ooxml/teams/demo/">Demo</a> &middot; <a href="https://christophervr.github.io/ooxml/teams/">Docs</a></sub>
 </td>
@@ -182,14 +182,14 @@ Supported browsers are the last two major versions of Chrome, Edge, Firefox and 
 
 ## Repository layout
 
-| Folder                                                   | What it is                                                                                                                                 |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`src/core`](../src/core#readme)                         | `ooxml-core`, the library, one area per format and shared concern.                                                                         |
-| [`src/ui`](../src/ui#readme)                             | `ooxml-ui`, the web components and product editors.                                                                                        |
-| [`mcp/`](../mcp#readme)                                  | `ooxml-mcp`, the combined MCP server.                                                                                                      |
-| [`viewers/`](../viewers)                                 | The Word, Excel, PowerPoint, Visio and OpenTeams packages: framework bindings, headless and MCP packages, docs sites and the Teams server. |
-| [`demos/`](../demos) and [`e2e/`](../e2e)                | The framework demo apps and the Playwright browser and accessibility suites.                                                               |
-| [`viewers/office-suite`](../viewers/office-suite#readme) | OOXML Office, with its shell in [`site/`](../site) and the desktop build in [`desktop/`](../desktop/README.md).                            |
+| Folder                                                   | What it is                                                                                                                     |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| [`src/core`](../src/core#readme)                         | `ooxml-core`, the library, one area per format and shared concern.                                                             |
+| [`src/ui`](../src/ui#readme)                             | `ooxml-ui`, the web components and product editors.                                                                            |
+| [`mcp/`](../mcp#readme)                                  | `ooxml-mcp`, the combined MCP server.                                                                                          |
+| [`viewers/`](../viewers)                                 | The Word, Excel, PowerPoint, Visio and OpenTeams packages: framework bindings, headless and MCP packages and the Teams server. |
+| [`demos/`](../demos) and [`e2e/`](../e2e)                | The framework demo apps and the Playwright browser and accessibility suites.                                                   |
+| [`viewers/office-suite`](../viewers/office-suite#readme) | OOXML Office, with its shell in [`site/`](../site) and the desktop build in [`desktop/`](../desktop/README.md).                |
 
 ## Development
 

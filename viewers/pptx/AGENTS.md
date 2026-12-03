@@ -222,7 +222,6 @@ packages/
   cli/              @christophervr/pptx-viewer - Installer and React compatibility re-export
 scripts/            build and check scripts, fixture generators (make-*.mjs/.ps1),
                     COM acceptance against real PowerPoint (com-acceptance*.mjs, Windows + bun only)
-docs/               VitePress documentation site (built into the shared Pages site under /ooxml/pptx/)
 playwright*.config.ts  Playwright configs; testDir is ../../e2e/pptx
 
 At the repository root:
@@ -232,6 +231,7 @@ src/core/pptx/editor/  DOM-free editing, loading and collaboration operations
 src/core/pptx/automation/schemas/  shared assistant and MCP tool schemas
 demos/pptx/demo-{react,vue,angular,vanilla,svelte}/  Vite demo apps (ports 4173/4175/4174/4176/4177)
 demos/pptx/shared/  files every demo imports (the `pptx-demos` package declares their dependencies)
+docs/pptx/          VitePress documentation site (built into the shared Pages site under /ooxml/pptx/)
 e2e/pptx/           Playwright specs (framework-neutral; `bun run e2e:contract` enforces it),
                     e2e/pptx/support (cross-binding parity harness), e2e/pptx/fixtures (decks, also the demos' public dir)
 ```

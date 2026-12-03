@@ -89,7 +89,7 @@ export type {
 } from 'ooxml-ui/pptx';
 
 // ── UI customisation (`customization` prop + imperative handle helpers) ──
-// See docs/guide/customization.md. Re-exported so a host never has to reach
+// See docs/pptx/guide/customization.md. Re-exported so a host never has to reach
 // into `pptx-viewer-shared` (internal, unpublished) for the id catalogues.
 export type {
 	ViewerCustomization,

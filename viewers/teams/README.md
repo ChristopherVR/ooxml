@@ -17,7 +17,7 @@ For teams and products that want chat and calls they host themselves, with no ho
 [**Packages**](#packages) &middot;
 [**Changelog**](CHANGELOG.md)
 
-[![OpenTeams in use: posting two messages in a channel and reacting to one](docs/public/hero-workspace.gif)](https://christophervr.github.io/ooxml/apps/teams/)
+[![OpenTeams in use: posting two messages in a channel and reacting to one](../../docs/teams/public/hero-workspace.gif)](https://christophervr.github.io/ooxml/apps/teams/)
 
 </div>
 
@@ -156,7 +156,7 @@ bun run build:pages    # the docs site and every demo, as deployed (bun install 
 Open `http://127.0.0.1:5173/?name=Ada` and, in another tab, `?name=Bob`: two people in one
 workspace. `?local=1` runs without the server, and `TEAMS_USE_DIST=1` makes the demos use the built
 packages. Cameras and microphones need `localhost` or HTTPS. Releases are automated from
-Conventional Commits ([docs/releasing.md](docs/releasing.md)); contributions follow
+Conventional Commits ([docs/teams/releasing.md](../../docs/teams/releasing.md)); contributions follow
 [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ## License

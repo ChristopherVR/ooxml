@@ -16,6 +16,8 @@
 		"test:browser": "playwright test",
 		"check:shared": "node scripts/check-shared.mjs",
 		"check:published": "node scripts/check-published-refs.mjs",
+		"docs:dev": "bun run --cwd ../../docs/docx docs:dev",
+		"docs:build": "node scripts/build-pages.mjs",
 		"fmt": "oxfmt",
 		"fmt:check": "oxfmt --check",
 		"test:scripts": "node --test 'scripts/*.test.mjs'",

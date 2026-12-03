@@ -64,7 +64,7 @@ Seven packages are published, each with its own version and tag `<npm-name>@<ver
 run by the repository root's flow (`scripts/release/release-plan.mjs`, `scripts/release/viewer-packages.mjs`,
 `.github/workflows/release.yml`; this folder's `.github/` is inert), which plans from Conventional
 Commits, writes the changelogs, tags and publishes through npm trusted publishing. This folder has
-no `release:plan` or `publish:local`. Details: `docs/releasing.md` here and the root
+no `release:plan` or `publish:local`. Details: `docs/teams/releasing.md` and the root
 `docs/releasing.md`.
 
 Never run `npm publish` by hand, never bump versions or edit `CHANGELOG.md` files by hand (the

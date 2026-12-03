@@ -39,8 +39,8 @@ export type { PptxAiAssistant } from 'ooxml-ui/pptx/ai/host';
 // secondary entry point without physically relocating ~150 source files, so
 // `pptx-angular-viewer/internals` is an alias of the same bundle rather than an
 // isolated one; as a consequence these symbols also remain importable from the
-// package root. See `docs/angular/services.md` and
-// `docs/angular/services-reference.md`.
+// package root. See `docs/pptx/angular/services.md` and
+// `docs/pptx/angular/services-reference.md`.
 export * from './internals';
 
 // ── Openable-file allow list ───────────────────────────────────────────
@@ -64,7 +64,7 @@ export type { ListConversionScope } from 'ooxml-ui/pptx';
 export { createImageElementFromFile } from 'ooxml-ui/pptx';
 
 // ── UI customisation (the `customization` input + imperative helpers) ──
-// The framework-neutral model every binding shares; see docs/guide/customization.md.
+// The framework-neutral model every binding shares; see docs/pptx/guide/customization.md.
 export type {
 	BackstageCustomization,
 	ContextMenuCustomization,

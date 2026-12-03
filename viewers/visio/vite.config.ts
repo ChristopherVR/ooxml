@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 
-// The site is VitePress (docs/); Vite builds only the playground at /demo/ and the browser-test API.
+// The site is VitePress (docs/visio/ at the repository root); Vite builds only the playground at /demo/ and the browser-test API.
 // scripts/suite/build-pages.mjs sets PAGES_OUT so the playground lands inside the documentation output.
 export default defineConfig(({ mode }) => ({
 	base: './',

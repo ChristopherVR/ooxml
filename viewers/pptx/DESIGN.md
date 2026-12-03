@@ -19,7 +19,7 @@ Changes to the editor chrome must reach React, Vue, Angular, Svelte and Vanilla.
 - Title bar: existing shared 36px metrics.
 - Ribbon: 32px primary row, 35px tabs, at least 92px content, 1px bottom border. Groups follow
   Office: large 66px tiles (32px glyph over the caption), 22-24px small rows, an 11px caption and an
-  inset hairline between groups. See `docs/guide/ribbon-parity.md`.
+  inset hairline between groups. See `docs/pptx/guide/ribbon-parity.md`.
 - Labelled controls: 6px icon-to-label spacing. Split buttons have joined inner
   edges. Font family and size fields reserve 120px and 64px, respectively, so
   selection changes never move neighboring controls.

@@ -34,10 +34,10 @@
 				"AGENTS.md",
 				"PROVENANCE.md",
 				"viewers/pptx/AGENTS.md",
-				"viewers/*/docs/research/**",
-				"viewers/*/docs/suite-provenance.md",
+				"docs/*/research/**",
+				"docs/*/suite-provenance.md",
 				"viewers/*/scripts/RELEASE-PROVENANCE.md",
-				"viewers/visio/docs/verification.md"
+				"docs/visio/verification.md"
 			]
 		},
 		{
@@ -49,12 +49,12 @@
 	],
 	"$generatedRoutesComment": "Site-absolute routes the docs build generates (framework demos copied in by the Pages build, per-package release pages written by sync-changelogs.mjs); they are not tracked files.",
 	"pathIgnore": {
-		"files": ["PROVENANCE.md", "viewers/*/docs/research/**", "viewers/*/docs/suite-provenance.md"],
+		"files": ["PROVENANCE.md", "docs/*/research/**", "docs/*/suite-provenance.md"],
 		"patterns": ["^apps/(?:word|excel|powerpoint|visio|teams)$", "^src/app/app[.]ts$"]
 	},
 	"$pathIgnoreComment": "Inline-code paths not checked: files that record history on purpose, and output folders of a build (suite-dist/apps/word).",
 	"translationScope": {
-		"viewers/pptx/docs": {
+		"docs/pptx": {
 			"fr": ["guide/**", "user/**"],
 			"es": ["guide/**", "user/**"],
 			"de": ["guide/**", "user/**"]
@@ -65,14 +65,14 @@
 		{
 			"commit": "04012f8de65eda93906f1463fb2a56d6f5e59f05",
 			"files": [
-				"viewers/pptx/docs/angular/props.md",
-				"viewers/pptx/docs/angular/collaboration.md",
-				"viewers/pptx/docs/vue/collaboration.md"
+				"docs/pptx/angular/props.md",
+				"docs/pptx/angular/collaboration.md",
+				"docs/pptx/vue/collaboration.md"
 			]
 		},
 		{
 			"commit": "180c668ab85c23e81b899a58c9b7a71073965ce6",
-			"files": ["viewers/pptx/docs/angular/props.md"]
+			"files": ["docs/pptx/angular/props.md"]
 		}
 	],
 	"$lagIgnoreCommitsComment": "Changes to an English page that its translations do not need (table re-padding, or fixes the translations already had), so they do not make the translations count as older. Like a blame ignore list: full commit hashes, each with the files it applies to."

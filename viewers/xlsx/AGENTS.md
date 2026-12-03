@@ -90,7 +90,7 @@ re-emit its events as callbacks.
   external or OLAP sources and Power Query are preserved but not shown or refreshed, the sparkline style
   gallery is missing, chart style definitions cannot be authored, surface charts show a
   labelled frame, a chart part the model cannot carry is never rewritten and is reported, and a SmartArt
-  drawn with an approximate layout is badged as such; `docs/features.md` has the full table).
+  drawn with an approximate layout is badged as such; `docs/xlsx/features.md` has the full table).
   Never claim Excel parity or lossless export.
 - Bun, TypeScript strict mode (with `exactOptionalPropertyTypes` and
   `noUncheckedIndexedAccess`, no `any`), Vitest (tests next to the code) and
@@ -160,8 +160,8 @@ first. The release flow rewrites the ranges to the versions released with them.
 ### GitHub Pages
 
 `https://christophervr.github.io/ooxml/xlsx/` is the docs site (VitePress in
-`docs/`), deployed by the repository's `.github/workflows/pages.yml` on pushes to `main` that touch
-`viewers/`, `demos/`, `e2e/`, `src/core/`, `src/ui/`, `site/` or the Pages build scripts. `scripts/suite/build-pages.mjs` also
+`docs/xlsx/` at the repository root), deployed by the repository's `.github/workflows/pages.yml` on pushes to `main` that touch
+`viewers/`, `docs/xlsx/`, `demos/`, `e2e/`, `src/core/`, `src/ui/`, `site/` or the Pages build scripts. `scripts/suite/build-pages.mjs` also
 builds the demo once per framework at `/demo/` (React), `/demo-vue/`,
 `/demo-angular/`, `/demo-vanilla/`, `/demo-svelte/` and `/demo-solid/`. The
 Office-suite launcher at `https://christophervr.github.io/ooxml/` embeds those
@@ -191,7 +191,7 @@ planner runs from the repository root (`bun run release:plan`).
 ## Releasing
 
 Releases are automated from conventional commits, through the repository's root flow (`docs/releasing.md` at the root);
-`viewers/xlsx/docs/releasing.md` points to it.
+`docs/xlsx/releasing.md` points to it.
 
 - The root `scripts/release/release-plan.mjs` (with `scripts/release/viewer-packages.mjs`) versions each published package from the commits
   since its own `<npm-name>@<version>` tag (for example

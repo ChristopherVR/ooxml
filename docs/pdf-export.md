@@ -14,7 +14,7 @@ PDF) lays the document out without the editor. Given `fonts` and no `measurer`, 
 those font files (`createFontFileMeasurer`), so line and page breaks come from the fonts it embeds;
 `report.fontMeasurement` lists how each family was measured (`supplied`, `mapping`, `substitute` or
 `estimated`). Output is deterministic for the same input, `fonts` and `now`. See the Node example
-and Word comparison in `viewers/docx/docs/api.md` (Save as PDF in Node).
+and Word comparison in `docs/docx/api.md` (Save as PDF in Node).
 
 ### PDF/A and PDF/UA
 

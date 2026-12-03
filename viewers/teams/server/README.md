@@ -264,10 +264,10 @@ and who may post where are not checked; the full list is in
 
 Run it behind a reverse proxy that terminates TLS and upgrades WebSockets (browsers refuse `ws://`
 from an `https://` page), and add a TURN server for calls across strict networks. The
-[deployment guide](https://github.com/ChristopherVR/ooxml/blob/main/viewers/teams/docs/deploy.md)
+[deployment guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams/deploy.md)
 covers TLS with a Caddy example, TURN, a Docker recipe (not yet built and tested), backup and
 restore, compaction, metrics, upgrading and a production checklist;
-[bring your own server](https://github.com/ChristopherVR/ooxml/blob/main/viewers/teams/docs/server.md)
+[bring your own server](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams/server.md)
 documents every endpoint and the three contracts.
 
 ## Privacy and network use

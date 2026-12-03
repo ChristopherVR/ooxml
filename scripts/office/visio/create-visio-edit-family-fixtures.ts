@@ -19,9 +19,7 @@ const source = process.argv[3] ?? 'reference-flat.vsdx';
 const flatDocument = source === 'reference-flat.vsdx';
 const prefix = flatDocument ? 'flat-' : '';
 const corpus = new Uint8Array(
-	await readFile(
-		resolve(import.meta.dir, '../viewers/visio/docs/evidence/reference-corpus', source),
-	),
+	await readFile(resolve(import.meta.dir, '../../../docs/visio/evidence/reference-corpus', source)),
 );
 
 const kids = (node: Element, name: string): Element[] =>

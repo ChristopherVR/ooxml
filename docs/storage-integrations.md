@@ -215,10 +215,10 @@ picker can supply a routing client/session and its own conflict and sharing UI.
 
 Each reference includes the package/framework table and the native editor methods:
 
-- [Word](../viewers/docx/docs/onedrive.md): `saveBytes()` on the element; `save()` returns a Blob on framework handles.
-- [Excel](../viewers/xlsx/docs/onedrive.md): flush the active cell and use `saveBytes('xlsx')`.
-- [PowerPoint](../viewers/pptx/docs/guide/onedrive.md): set the shared `storage` prop and observe its save error callback.
-- [Visio](../viewers/visio/docs/onedrive.md): `load` and `exportVsdx()` returning bytes with writer diagnostics.
+- [Word](docx/onedrive.md): `saveBytes()` on the element; `save()` returns a Blob on framework handles.
+- [Excel](xlsx/onedrive.md): flush the active cell and use `saveBytes('xlsx')`.
+- [PowerPoint](pptx/guide/onedrive.md): set the shared `storage` prop and observe its save error callback.
+- [Visio](visio/onedrive.md): `load` and `exportVsdx()` returning bytes with writer diagnostics.
 - [OneDrive authentication, permissions and testing](onedrive-integration.md).
 
 ## Test a host integration

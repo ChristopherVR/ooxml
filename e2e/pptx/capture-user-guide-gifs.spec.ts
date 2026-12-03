@@ -22,7 +22,7 @@ const sampleDeck = resolve(
 	fileURLToPath(new URL('../../.github/assets/pptx/sample-deck.pptx', import.meta.url)),
 );
 const outDir = resolve(
-	fileURLToPath(new URL('../../viewers/pptx/docs/public/user-guide/', import.meta.url)),
+	fileURLToPath(new URL('../../docs/pptx/public/user-guide/', import.meta.url)),
 );
 const videoTmpDir = resolve(outDir, '../_video-tmp');
 

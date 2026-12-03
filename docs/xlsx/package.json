@@ -1,0 +1,15 @@
+{
+	"name": "xlsx-viewer-docs",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"docs:build": "node ../../viewers/xlsx/scripts/build-pages.mjs",
+		"docs:dev": "vitepress dev .",
+		"docs:preview": "vitepress preview ."
+	},
+	"devDependencies": {
+		"@fontsource-variable/bricolage-grotesque": "5.3.0",
+		"@fontsource/ibm-plex-mono": "5.3.0",
+		"vitepress": "^2.0.0-alpha.21"
+	}
+}

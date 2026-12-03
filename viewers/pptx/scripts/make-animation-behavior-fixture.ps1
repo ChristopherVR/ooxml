@@ -16,7 +16,7 @@
        PowerPoint reveals it from the bottom edge up.
 
   Ground truth for both: Presentation.CreateVideo at 62.5 fps (see
-  docs/guide/limitations.md, Animation authoring).
+  docs/pptx/guide/limitations.md, Animation authoring).
 
 .NOTES
   Requires a local PowerPoint install (COM). Windows only.

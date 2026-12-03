@@ -135,7 +135,7 @@ export function createChartSection(
 		// Route an actual type change through the shared `patchChartData`, not a
 		// bare field assignment: that is what clears grouping the new type
 		// doesn't support, adapts the category/series shape, and (for `'pareto'`,
-		// which has no `PptxChartType` of its own; see docs/guide/limitations.md's
+		// which has no `PptxChartType` of its own; see docs/pptx/guide/limitations.md's
 		// ChartEx row) converts to `chartType: 'histogram'` plus a
 		// cumulative-percent series, matching React/Vue/Angular's chart-type
 		// selectors.
@@ -180,7 +180,7 @@ export function createChartSection(
 				return;
 			}
 			title.control.value = current.title ?? '';
-			// "Pareto" has no `PptxChartType` of its own (docs/guide/limitations.md's
+			// "Pareto" has no `PptxChartType` of its own (docs/pptx/guide/limitations.md's
 			// ChartEx row): it is `chartType: 'histogram'` plus a `paretoLine`-layout
 			// series, so reading `current.chartType` raw would show "Histogram" for
 			// a chart the user picked "Pareto" for.

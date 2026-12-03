@@ -1,4 +1,4 @@
-// The committed function list (viewers/xlsx/docs/functions.md) must match the registry.
+// The committed function list (docs/xlsx/functions.md) must match the registry.
 // Regenerate with `bun scripts/xlsx/function-list.ts` from src/core.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -11,7 +11,7 @@ import {
 import { FUNCTION_CATALOG } from './functions/registry';
 
 describe('supported function list', () => {
-	it('matches the committed viewers/xlsx/docs/functions.md', () => {
+	it('matches the committed docs/xlsx/functions.md', () => {
 		const committed = readFileSync(FUNCTION_LIST_PATH, 'utf8').replace(/\r\n/g, '\n');
 		expect(committed, 'run `bun scripts/xlsx/function-list.ts` in src/core').toBe(
 			buildFunctionList(),

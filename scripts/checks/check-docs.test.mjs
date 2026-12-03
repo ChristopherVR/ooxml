@@ -49,12 +49,12 @@ test('relative links and images must resolve; code spans and fences are ignored'
 
 test('VitePress absolute links resolve against the docs root, with public and index pages', () => {
 	const root = fixture({
-		'viewers/p/docs/guide/index.md': '# G\n',
-		'viewers/p/docs/guide/foo.md': '# Foo\n',
-		'viewers/p/docs/public/logo.svg': '',
+		'docs/pptx/guide/index.md': '# G\n',
+		'docs/pptx/guide/foo.md': '# Foo\n',
+		'docs/pptx/public/logo.svg': '',
 	});
 	const text = '[a](/guide/) [b](/guide/foo) [c](/guide/foo.html) [d](/logo.svg) [e](/guide/gone)';
-	const { errors } = checkLinks(root, 'viewers/p/docs/x.md', text, new Map());
+	const { errors } = checkLinks(root, 'docs/pptx/x.md', text, new Map());
 	assert.deepEqual(
 		errors.map((e) => e.message),
 		['Dead link `/guide/gone`'],
@@ -62,14 +62,11 @@ test('VitePress absolute links resolve against the docs root, with public and in
 });
 
 test('generated routes are not reported', () => {
-	const root = fixture({ 'viewers/p/docs/x.md': '' });
+	const root = fixture({ 'docs/pptx/x.md': '' });
 	const text = '[demo](/demo-react/)';
-	assert.equal(checkLinks(root, 'viewers/p/docs/x.md', text, new Map()).errors.length, 1);
+	assert.equal(checkLinks(root, 'docs/pptx/x.md', text, new Map()).errors.length, 1);
 	const generated = [/^\/demo(?:-[a-z]+)?\//];
-	assert.equal(
-		checkLinks(root, 'viewers/p/docs/x.md', text, new Map(), generated).errors.length,
-		0,
-	);
+	assert.equal(checkLinks(root, 'docs/pptx/x.md', text, new Map(), generated).errors.length, 0);
 });
 
 test('anchors follow GitHub and VitePress slugs and are warnings', () => {
@@ -93,14 +90,14 @@ test('anchors follow GitHub and VitePress slugs and are warnings', () => {
 
 test('a layout home page also owns the ids of its theme components', () => {
 	const root = fixture({
-		'viewers/x/docs/index.md': '---\nlayout: LandingHome\n---\n',
-		'viewers/x/docs/.vitepress/theme/Live.vue':
+		'docs/xlsx/index.md': '---\nlayout: LandingHome\n---\n',
+		'docs/xlsx/.vitepress/theme/Live.vue':
 			'<template><section id="live-demo"></section></template>',
-		'viewers/x/docs/demos.md': 'x',
+		'docs/xlsx/demos.md': 'x',
 	});
 	const { warnings } = checkLinks(
 		root,
-		'viewers/x/docs/demos.md',
+		'docs/xlsx/demos.md',
 		'[ok](/#live-demo) [bad](/#nope)',
 		new Map(),
 	);
@@ -150,14 +147,14 @@ test('stale terms come from rules, honour allow-lists and the intended marker', 
 			id: 'scope',
 			pattern: '@old/core',
 			message: 'old',
-			allow: ['AGENTS.md', 'viewers/*/docs/**'],
+			allow: ['AGENTS.md', 'docs/*/**'],
 		},
 		{ id: 'dash', pattern: '\\u2014', message: 'dash' },
 	];
 	const dash = String.fromCharCode(0x2014);
 	assert.equal(checkTerms('docs/a.md', 'use @old/core', rules).length, 1);
 	assert.equal(checkTerms('AGENTS.md', 'use @old/core', rules).length, 0);
-	assert.equal(checkTerms('viewers/x/docs/deep/a.md', 'use @old/core', rules).length, 0);
+	assert.equal(checkTerms('docs/xlsx/deep/a.md', 'use @old/core', rules).length, 0);
 	assert.equal(checkTerms('a.md', `a ${dash} b`, rules)[0].line, 1);
 	assert.equal(checkTerms('a.md', `a ${dash} b em-dash: intended`, rules).length, 0);
 	assert.deepEqual(globToRegExp('a/**/b.md').test('a/x/y/b.md'), true);
@@ -165,70 +162,70 @@ test('stale terms come from rules, honour allow-lists and the intended marker', 
 
 test('sidebar links must exist; English pages in no sidebar are warnings', () => {
 	const root = fixture({
-		'viewers/p/docs/index.md': '',
-		'viewers/p/docs/guide/index.md': '',
-		'viewers/p/docs/guide/in.md': '',
-		'viewers/p/docs/guide/orphan.md': '',
-		'viewers/p/docs/zh/guide/orphan.md': '',
-		'viewers/p/docs/.vitepress/config.ts': [
+		'docs/pptx/index.md': '',
+		'docs/pptx/guide/index.md': '',
+		'docs/pptx/guide/in.md': '',
+		'docs/pptx/guide/orphan.md': '',
+		'docs/pptx/zh/guide/orphan.md': '',
+		'docs/pptx/.vitepress/config.ts': [
 			"nav: [{ text: 'G', link: '/guide/' }, { text: 'Ext', link: 'https://example.com' }]",
 			"sidebar: [{ text: 'In', link: '/guide/in' }, { text: 'Gone', link: '/guide/gone' }]",
 		].join('\n'),
 	});
 	const files = [
-		'viewers/p/docs/index.md',
-		'viewers/p/docs/guide/index.md',
-		'viewers/p/docs/guide/in.md',
-		'viewers/p/docs/guide/orphan.md',
-		'viewers/p/docs/zh/guide/orphan.md',
-		'viewers/p/docs/.vitepress/config.ts',
+		'docs/pptx/index.md',
+		'docs/pptx/guide/index.md',
+		'docs/pptx/guide/in.md',
+		'docs/pptx/guide/orphan.md',
+		'docs/pptx/zh/guide/orphan.md',
+		'docs/pptx/.vitepress/config.ts',
 	];
-	const { errors, warnings } = checkSidebars(root, 'viewers/p/docs', files);
+	const { errors, warnings } = checkSidebars(root, 'docs/pptx', files);
 	assert.deepEqual(
 		errors.map((e) => e.message),
 		['Dead sidebar/nav link `/guide/gone`'],
 	);
 	assert.deepEqual(
 		warnings.map((w) => w.file),
-		['viewers/p/docs/guide/orphan.md'],
+		['docs/pptx/guide/orphan.md'],
 	);
 });
 
 test('pages a site excludes from its build are not orphans', () => {
 	const root = fixture({
-		'viewers/p/docs/index.md': '',
-		'viewers/p/docs/research/note.md': '',
-		'viewers/p/docs/guide/orphan.md': '',
-		'viewers/p/docs/.vitepress/config.ts': "srcExclude: ['**/node_modules/**', 'research/**'],",
+		'docs/pptx/index.md': '',
+		'docs/pptx/research/note.md': '',
+		'docs/pptx/guide/orphan.md': '',
+		'docs/pptx/.vitepress/config.ts': "srcExclude: ['**/node_modules/**', 'research/**'],",
 	});
 	const files = [
-		'viewers/p/docs/index.md',
-		'viewers/p/docs/research/note.md',
-		'viewers/p/docs/guide/orphan.md',
-		'viewers/p/docs/.vitepress/config.ts',
+		'docs/pptx/index.md',
+		'docs/pptx/research/note.md',
+		'docs/pptx/guide/orphan.md',
+		'docs/pptx/.vitepress/config.ts',
 	];
-	const { warnings } = checkSidebars(root, 'viewers/p/docs', files);
+	const { warnings } = checkSidebars(root, 'docs/pptx', files);
 	assert.deepEqual(
 		warnings.map((w) => w.file),
-		['viewers/p/docs/guide/orphan.md'],
+		['docs/pptx/guide/orphan.md'],
 	);
 });
 
 test('translation lag counts missing and older locale pages', () => {
 	const files = [
-		'viewers/p/docs/a.md',
-		'viewers/p/docs/b.md',
-		'viewers/p/docs/c.md',
-		'viewers/p/docs/zh/a.md',
-		'viewers/p/docs/zh/b.md',
+		'docs/pptx/a.md',
+		'docs/pptx/b.md',
+		'docs/pptx/c.md',
+		'docs/pptx/zh/a.md',
+		'docs/pptx/zh/b.md',
 	];
 	const times = new Map([
-		['viewers/p/docs/a.md', 200],
-		['viewers/p/docs/zh/a.md', 100],
-		['viewers/p/docs/b.md', 100],
-		['viewers/p/docs/zh/b.md', 200],
+		['docs/pptx/a.md', 200],
+		['docs/pptx/zh/a.md', 100],
+		['docs/pptx/b.md', 100],
+		['docs/pptx/zh/b.md', 200],
 	]);
-	const [zh] = checkTranslations('.', 'viewers/p/docs', files, times);
+	const [zh] = checkTranslations('.', 'docs/pptx', files, times);
 	assert.equal(zh.locale, 'zh');
 	assert.equal(zh.total, 3);
 	assert.deepEqual(zh.missing, ['c.md']);
@@ -249,36 +246,32 @@ test('runChecks combines the checks and the report separates errors from warning
 });
 
 test('a locale coverage scope hides missing pages outside it, and lag still counts', () => {
-	const files = [
-		'viewers/p/docs/guide/a.md',
-		'viewers/p/docs/api/b.md',
-		'viewers/p/docs/fr/guide/a.md',
-	];
+	const files = ['docs/pptx/guide/a.md', 'docs/pptx/api/b.md', 'docs/pptx/fr/guide/a.md'];
 	const times = new Map([
-		['viewers/p/docs/guide/a.md', 200],
-		['viewers/p/docs/fr/guide/a.md', 100],
+		['docs/pptx/guide/a.md', 200],
+		['docs/pptx/fr/guide/a.md', 100],
 	]);
-	const [fr] = checkTranslations('.', 'viewers/p/docs', files, times, { fr: ['guide/**'] });
+	const [fr] = checkTranslations('.', 'docs/pptx', files, times, { fr: ['guide/**'] });
 	assert.equal(fr.total, 1);
 	assert.deepEqual(fr.missing, []);
 	assert.deepEqual(fr.stale, ['guide/a.md']);
-	const [all] = checkTranslations('.', 'viewers/p/docs', files, times);
+	const [all] = checkTranslations('.', 'docs/pptx', files, times);
 	assert.deepEqual(all.missing, ['api/b.md']);
 });
 
 test('missing translations are informational; an older translation is a warning', () => {
 	const cfg = "sidebar: [{ link: '/a' }, { link: '/b' }]";
 	const root = fixture({
-		'viewers/p/docs/a.md': '',
-		'viewers/p/docs/b.md': '',
-		'viewers/p/docs/zh/a.md': '',
-		'viewers/p/docs/.vitepress/config.ts': cfg,
+		'docs/pptx/a.md': '',
+		'docs/pptx/b.md': '',
+		'docs/pptx/zh/a.md': '',
+		'docs/pptx/.vitepress/config.ts': cfg,
 	});
 	const files = [
-		'viewers/p/docs/.vitepress/config.ts',
-		'viewers/p/docs/a.md',
-		'viewers/p/docs/b.md',
-		'viewers/p/docs/zh/a.md',
+		'docs/pptx/.vitepress/config.ts',
+		'docs/pptx/a.md',
+		'docs/pptx/b.md',
+		'docs/pptx/zh/a.md',
 	];
 	const base = { root, files, config: { rules: [] } };
 	const missingOnly = runChecks({ ...base, times: new Map() });
@@ -288,12 +281,12 @@ test('missing translations are informational; an older translation is a warning'
 	const lag = runChecks({
 		...base,
 		times: new Map([
-			['viewers/p/docs/a.md', 2],
-			['viewers/p/docs/zh/a.md', 1],
+			['docs/pptx/a.md', 2],
+			['docs/pptx/zh/a.md', 1],
 		]),
 	});
 	assert.equal(lag.warnings.length, 1);
-	assert.ok(lag.warnings.some((w) => w.check === 'lag' && w.file === 'viewers/p/docs/zh/a.md'));
+	assert.ok(lag.warnings.some((w) => w.check === 'lag' && w.file === 'docs/pptx/zh/a.md'));
 });
 
 test('commits on the lag ignore list do not count for the files they name', () => {

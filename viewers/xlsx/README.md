@@ -5,7 +5,7 @@ For web applications that need to open, edit, calculate and save workbooks witho
 
 [Live demo](https://christophervr.github.io/ooxml/xlsx/demo/) · [Docs](https://christophervr.github.io/ooxml/xlsx/) · [Samples](https://christophervr.github.io/ooxml/samples/) · [Packages](#packages) · [Changelog](CHANGELOG.md)
 
-[![The Excel editor in use: selecting a range, inserting a column chart, adding a SUM formula and changing values while the chart and the total update](docs/public/hero-editor.gif)](https://christophervr.github.io/ooxml/apps/excel/)
+[![The Excel editor in use: selecting a range, inserting a column chart, adding a SUM formula and changing values while the chart and the total update](../../docs/xlsx/public/hero-editor.gif)](https://christophervr.github.io/ooxml/apps/excel/)
 
 ## Packages
 
@@ -52,13 +52,13 @@ Give `.sheet` a height in your CSS; the grid fills it. Every framework has the s
 - **Formatting:** fonts, fills, borders, number formats, merged cells, tables, outline groups, data validation and conditional formatting with colour scales, data bars and icon sets.
 - **Objects:** charts drawn from live values with Chart Design and a Format pane, SmartArt, shapes, pictures, sparklines, worksheet PivotTables, slicers, form controls linked to cells, and ink from the Draw tab.
 - **Files:** `.xlsx`, `.xlsm` (macros never run, kept on save), `.xltx`, password-protected workbooks, legacy `.xls` (read; saved as `.xlsx`) and `.csv`.
-- **Collaboration:** optional real-time co-editing between tabs or through a y-websocket compatible server you run ([collaboration](docs/collaboration.md)).
-- **Your storage:** `storage` and `fileProviders` send File > Save and Open to your backend, OneDrive or your own cloud places ([OneDrive](docs/onedrive.md)).
+- **Collaboration:** optional real-time co-editing between tabs or through a y-websocket compatible server you run ([collaboration](../../docs/xlsx/collaboration.md)).
+- **Your storage:** `storage` and `fileProviders` send File > Save and Open to your backend, OneDrive or your own cloud places ([OneDrive](../../docs/xlsx/onedrive.md)).
 - **Accessibility and languages:** F6 regions, Excel's shortcuts, a grid that reads as a table, forced-colours support; interface in English, French, German, Spanish and Simplified Chinese.
 
 ## Status and limits
 
-Excel is **Stable** under the [stability policy](../../docs/stability.md): a frozen API under semver, a [preservation guarantee](docs/preservation.md), a written feature list and native Excel save and reopen checks. It does not match Microsoft Excel feature for feature: `.xlsb` and `.ods` do not open, external links, data connections and Power Query are kept but never refreshed, PivotTables from external or OLAP sources are not editable, ink has no Ink to Math, and older OLE objects show as placeholders. See [features and limitations](docs/features.md) and the [parity checklist](../../docs/parity-checklist.md).
+Excel is **Stable** under the [stability policy](../../docs/stability.md): a frozen API under semver, a [preservation guarantee](../../docs/xlsx/preservation.md), a written feature list and native Excel save and reopen checks. It does not match Microsoft Excel feature for feature: `.xlsb` and `.ods` do not open, external links, data connections and Power Query are kept but never refreshed, PivotTables from external or OLAP sources are not editable, ink has no Ink to Math, and older OLE objects show as placeholders. See [features and limitations](../../docs/xlsx/features.md) and the [parity checklist](../../docs/parity-checklist.md).
 
 ## Privacy and network use
 
@@ -70,7 +70,7 @@ Sample files to try: https://christophervr.github.io/ooxml/samples/
 
 ## Documentation
 
-[Getting started](docs/getting-started.md) · [Architecture](docs/architecture.md) · [Framework bindings](docs/bindings.md) · [Element API](docs/api.md) · [Building blocks](docs/building-blocks.md) · [Theming](docs/theming.md) · [Localization](docs/localization.md) · [Collaboration](docs/collaboration.md) · [Features and limitations](docs/features.md) · [Functions](docs/functions.md) · [Preservation](docs/preservation.md). The published site is https://christophervr.github.io/ooxml/xlsx/, and the [ooxml repository](https://github.com/ChristopherVR/ooxml#readme) covers the other products.
+[Getting started](../../docs/xlsx/getting-started.md) · [Architecture](../../docs/xlsx/architecture.md) · [Framework bindings](../../docs/xlsx/bindings.md) · [Element API](../../docs/xlsx/api.md) · [Building blocks](../../docs/xlsx/building-blocks.md) · [Theming](../../docs/xlsx/theming.md) · [Localization](../../docs/xlsx/localization.md) · [Collaboration](../../docs/xlsx/collaboration.md) · [Features and limitations](../../docs/xlsx/features.md) · [Functions](../../docs/xlsx/functions.md) · [Preservation](../../docs/xlsx/preservation.md). The published site is https://christophervr.github.io/ooxml/xlsx/, and the [ooxml repository](https://github.com/ChristopherVR/ooxml#readme) covers the other products.
 
 ## Development
 
@@ -93,7 +93,7 @@ bun run lint && bun run fmt:check
 bun install --cwd docs && bun run --cwd docs docs:build   # docs site
 ```
 
-The demo is `demos/xlsx/demo-vanilla` and the browser specs are `e2e/xlsx`, both at the repository root. Releases are automated ([releasing](docs/releasing.md)).
+The demo is `demos/xlsx/demo-vanilla` and the browser specs are `e2e/xlsx`, both at the repository root. Releases are automated ([releasing](../../docs/xlsx/releasing.md)).
 
 ## License
 

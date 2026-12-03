@@ -1,6 +1,6 @@
 /**
  * viewer-customization.service.ts: the per-viewer owner of the shared UI
- * customisation model (`ViewerCustomization`, see docs/guide/customization.md).
+ * customisation model (`ViewerCustomization`, see docs/pptx/guide/customization.md).
  *
  * Wraps ONE `createCustomizationController` per viewer instance behind an
  * Angular signal, so every render site (ribbon gates, File > Options, the File

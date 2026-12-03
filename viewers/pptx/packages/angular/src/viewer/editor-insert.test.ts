@@ -271,7 +271,7 @@ describe('newEquationElement', () => {
 });
 
 describe('newChartElement', () => {
-	it('offers Pareto in the dropdown and inserts a valid histogram+cumulative-percent chart (docs/guide/limitations.md ChartEx row)', () => {
+	it('offers Pareto in the dropdown and inserts a valid histogram+cumulative-percent chart (docs/pptx/guide/limitations.md ChartEx row)', () => {
 		const pareto = INSERT_CHART_TYPES.find((opt) => opt.id === 'pareto');
 		expect(pareto).toBeDefined();
 		expect(pareto?.type).toBe('histogram');

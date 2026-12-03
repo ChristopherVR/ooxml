@@ -3,7 +3,7 @@
 This guide is for hosts that put an Office editor inside their own application: what to set, what
 the editor emits, and which side owns each decision. The contract is shared: the types live in
 `ooxml-core/embedding` (DOM-free) and `ooxml-ui` mounts regions and menus. Each product's own
-`api.md` (for PowerPoint, `viewers/pptx/docs/guide/customization.md`) has the exact field list; this
+`api.md` (for PowerPoint, `docs/pptx/guide/customization.md`) has the exact field list; this
 page is the map across products.
 
 ## What do you want to control?
@@ -214,7 +214,7 @@ viewer.setCustomization({ regions: { 'dialog.options': 'acme-settings' } });
 ```
 
 Mounting a React, Vue or Angular component into a region is covered in the PowerPoint guide
-(`viewers/pptx/docs/guide/customization.md`, "Mounting a framework component").
+(`docs/pptx/guide/customization.md`, "Mounting a framework component").
 
 ## Add-in ribbon tabs
 
@@ -284,7 +284,7 @@ const storage: DocumentStorage = {
   PowerPoint has no `file-command`: use `storage` for saving and `onOpenFile` for File > Open.
 
 Exports and Print still use the browser. The per-product notes are in each `api.md` and in
-`viewers/pptx/docs/guide/host-owned-storage.md`.
+`docs/pptx/guide/host-owned-storage.md`.
 
 ## Read-only and roles
 
@@ -424,8 +424,8 @@ Find / Replace and layout operations, the password protection, document properti
 embedding and digital signature state and operations, Set Up Slide Show, Custom Shows and the
 shortcut catalogue (Broadcast is reported unsupported: it needs a collaboration service), and which
 toolbar actions need UI you render; see
-`viewers/pptx/docs/react/hooks.md`). See
-`viewers/<product>/docs/building-blocks.md` (Word, Excel and Visio; PowerPoint's chrome is described in `viewers/pptx/docs/guide/customization.md`).
+`docs/pptx/react/hooks.md`). See
+`docs/<product>/building-blocks.md` (Word, Excel and Visio; PowerPoint's chrome is described in `docs/pptx/guide/customization.md`).
 
 ## Known limits
 

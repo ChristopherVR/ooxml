@@ -1,4 +1,4 @@
-// The preservation guarantee (viewers/docx/docs/preservation.md): a package edited and saved keeps
+// The preservation guarantee (docs/docx/preservation.md): a package edited and saved keeps
 // every part the model does not hold byte for byte, and the XML it does not model inside
 // document.xml. The package below carries the parts Word writes that the editor never touches.
 import { describe, expect, it } from 'vitest';

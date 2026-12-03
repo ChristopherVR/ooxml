@@ -1,4 +1,4 @@
-// Generates viewers/xlsx/docs/functions.md from the function registry:
+// Generates docs/xlsx/functions.md from the function registry:
 //   bun scripts/xlsx/function-list.ts          (from src/core) rewrites the file
 // `xlsx/formula/function-list.test.ts` fails when the committed file differs from this output.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -142,6 +142,6 @@ export function buildFunctionList(): string {
 	return `${out.join('\n')}`;
 }
 
-export const FUNCTION_LIST_PATH = fileURLToPath(root('../../../../viewers/xlsx/docs/functions.md'));
+export const FUNCTION_LIST_PATH = fileURLToPath(root('../../../../docs/xlsx/functions.md'));
 
 if (import.meta.main) writeFileSync(FUNCTION_LIST_PATH, buildFunctionList());

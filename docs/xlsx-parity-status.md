@@ -95,7 +95,7 @@ Excel options, interactions or visual details in that area are implemented.
    checked against Excel when sorting left to right.
    The criteria and sort modes were checked against the ECMA-376 semantics and unit tests, not against real
    Excel row results.
-9. Functions. 522 functions are registered (`viewers/xlsx/docs/functions.md`). The 14 external
+9. Functions. 522 functions are registered (`docs/xlsx/functions.md`). The 14 external
    integrations (`CUBEKPIMEMBER`, `CUBEMEMBER`, `CUBEMEMBERPROPERTY`, `CUBERANKEDMEMBER`,
    `CUBESET`, `CUBESETCOUNT`, `CUBEVALUE`, `WEBSERVICE`, `STOCKHISTORY`, `RTD`, `IMAGE`,
    `COPILOT`, `TRANSLATE` and `DETECTLANGUAGE`) execute through opt-in host-supplied providers on

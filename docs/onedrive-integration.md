@@ -196,7 +196,7 @@ the element and a prop of every binding): File > Open then lists "This device" a
 a chosen file loads, saves through its own storage and is read-only when `canEdit` is false.
 
 Do not feed a OneDrive sharing-page URL to a generic `src` loader. Resolve the link first.
-The Word connection is documented beside the [Word viewer](../viewers/docx/docs/onedrive.md).
+The Word connection is documented beside the [Word viewer](docx/onedrive.md).
 
 ## Excel (XLSX)
 
@@ -213,7 +213,7 @@ await session.save(await editor.saveBytes('xlsx'));
 // Call markClean() only if no edit occurred after the exported snapshot.
 ```
 
-See the [Excel integration reference](../viewers/xlsx/docs/onedrive.md). External workbook links,
+See the [Excel integration reference](xlsx/onedrive.md). External workbook links,
 Power Query, macro behavior and formula/rendering limitations are unchanged by cloud storage.
 
 ## PowerPoint (PPTX)
@@ -230,7 +230,7 @@ Pass `storage: session.storage` through the binding's existing prop/input/option
 can open the host's OneDrive link chooser. Native Save now goes through the same storage object
 as a custom host Save button. Avoid reassigning the source after each save, which would reset
 the editing session. PPT/PPTM/PPSX exports must remain separate files and must not replace the
-connected PPTX. See [PowerPoint integration](../viewers/pptx/docs/guide/onedrive.md).
+connected PPTX. See [PowerPoint integration](pptx/guide/onedrive.md).
 
 ## Visio (VSDX)
 
@@ -241,7 +241,7 @@ Visio load contract. For a custom Save button, call `await session.save((await v
 Review export diagnostics before claiming that unsupported diagram content was preserved.
 Legacy `.vsd` previews are not supported native cloud editing targets.
 
-See [Visio integration](../viewers/visio/docs/onedrive.md).
+See [Visio integration](visio/onedrive.md).
 
 ## Automatically combine concurrent edits during Save
 
@@ -419,7 +419,7 @@ OpenTeams local workspace links, OpenTeams server attachments and OneDrive links
 storage identities. Posting a OneDrive link leaves the original on OneDrive; uploading bytes to
 an OpenTeams server creates an independent attachment. The suite's connected-file Share flow uses
 the cloud item's link and does not imply synchronization of an uploaded Teams copy.
-See [OpenTeams integration](../viewers/teams/docs/onedrive.md).
+See [OpenTeams integration](teams/onedrive.md).
 
 ## Integrated Office Suite
 

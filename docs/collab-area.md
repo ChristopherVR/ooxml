@@ -135,7 +135,7 @@ The document engine behind the contract still differs per product (Excel merges 
 ## Honest limits
 
 - Validation checks structure and size, not semantics: a well-formed update from an authorised peer can still carry content the product must validate when it reads the model back. PowerPoint checks element ids, resource URLs and MIME types as it reads slides from the room (`collaboration-remote-values.ts`).
-- There is no authentication, authorisation or persistence here; `role: 'viewer'` is advisory on the client. A server must enforce permissions. `demos/pptx/demo-host-review` shows one way (signed room tickets, `openteams-server`'s `authorizeSync` hook dropping writes from read-only sockets, live access changes); its recipe is the PowerPoint guide "Review inside your application" (`viewers/pptx/docs/guide/review-workflow.md`).
+- There is no authentication, authorisation or persistence here; `role: 'viewer'` is advisory on the client. A server must enforce permissions. `demos/pptx/demo-host-review` shows one way (signed room tickets, `openteams-server`'s `authorizeSync` hook dropping writes from read-only sockets, live access changes); its recipe is the PowerPoint guide "Review inside your application" (`docs/pptx/guide/review-workflow.md`).
 - Awareness has no integrity protection; presence is sanitised for display, not trusted.
 - Asset entries are not garbage-collected when their owner is deleted.
 - PowerPoint's media map (`pptx:media`, below) holds at most 16 MiB per room (128 KiB over y-webrtc), so the first sync stays inside the transport's limit; it is not a transport for large video.

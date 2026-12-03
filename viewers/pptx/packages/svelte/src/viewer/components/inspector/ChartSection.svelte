@@ -74,7 +74,7 @@
 	const canEdit = $derived(editor.editable);
 	/**
 	 * The type shown as selected. "Pareto" has no `PptxChartType` of its own
-	 * (docs/guide/limitations.md's ChartEx row): it is `chartType: 'histogram'`
+	 * (docs/pptx/guide/limitations.md's ChartEx row): it is `chartType: 'histogram'`
 	 * plus a `paretoLine`-layout series, so reading `data.chartType` raw would
 	 * show "Histogram" for a chart the user picked "Pareto" for.
 	 */
@@ -91,7 +91,7 @@
 	 * new type doesn't support and adapts the category/series shape, exactly
 	 * like React/Vue/Angular's chart-type selectors. This is also what makes
 	 * `'pareto'` work: it has no `PptxChartType` of its own (see
-	 * docs/guide/limitations.md's ChartEx row), so only `patchChartData` knows
+	 * docs/pptx/guide/limitations.md's ChartEx row), so only `patchChartData` knows
 	 * how to convert it to `chartType: 'histogram'` plus a cumulative-percent
 	 * series.
 	 */

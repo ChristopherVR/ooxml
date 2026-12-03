@@ -272,8 +272,8 @@ suite with a longer timeout instead.
 
 ## Documentation
 
-The VitePress site in `docs/` is separate from the root Bun workspace. See
-[the documentation maintenance guide](docs/README.md) for setup, validation,
+The VitePress site lives in `docs/pptx/` at the repository root. See
+[the documentation maintenance guide](../../docs/pptx/README.md) for setup, validation,
 translation coverage, and generated release pages. Documentation changes should
 be checked against public exports and source types, then built with
 `bun run docs:build`.
@@ -417,7 +417,7 @@ bun run typecheck:fresh  # instead of typecheck when packages are not built yet
 bun run e2e          # if you touched anything user-visible
 ```
 
-Fill in the [PR template](.github/PULL_REQUEST_TEMPLATE.md) honestly. The parity
+Fill in the [PR template](../../.github/PULL_REQUEST_TEMPLATE.md) honestly. The parity
 section is the part reviewers read first: if you touched UI, tell us which
 bindings you checked, not just which ones you changed.
 
