@@ -11,6 +11,7 @@ import {
 	SELECT_OPTION_ATTRIBUTES,
 	type SelectChoice,
 } from './select-menu';
+import { fontFamilyStyle } from './font-family-style';
 import css from './select.css?raw';
 
 /** A programmatic choice; `<option>` elements satisfy the same shape. */
@@ -369,7 +370,7 @@ export class OfficeUiSelect extends OfficeElement {
 					?data-active=${this.open && index === this.active}
 					aria-selected=${String(choice.value === this.value)}
 					aria-disabled=${String(choice.disabled)}
-					style=${ifDefined(choice.fontFamily ? `font-family:${choice.fontFamily}` : undefined)}
+					style=${ifDefined(fontFamilyStyle(choice.fontFamily))}
 					>${text}${note}</div
 				>`;
 		});
