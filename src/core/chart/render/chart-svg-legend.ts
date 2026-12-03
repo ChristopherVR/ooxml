@@ -284,7 +284,15 @@ function automaticLegend(
 			? calcChartDrawingScale(frame.width, frame.height)
 			: undefined);
 	const legendTypography = legendDevice
-		? { ...attrs, ...calcChartDeviceText(legendSize, Math.round(legendSize), legendDevice) }
+		? {
+				...attrs,
+				...calcChartDeviceText(
+					legendSize,
+					Math.round(legendSize),
+					legendDevice,
+					!!(placeholder || model.type === 'histogram'),
+				),
+			}
 		: attrs;
 	// Calc reserves a fixed line length and derives the key height from the legend font.
 	// Combined charts exclude both end coordinates when painting the key.
@@ -331,7 +339,7 @@ function automaticLegend(
 		);
 		const total = widths.reduce((a, b) => a + b, 0) + entryGap * (widths.length - 1);
 		// Each column key and its following space share an edge on the drawing grid.
-		const entryInset = columnDevice ? CSS_PX_PER_HUNDREDTH_MM : 0;
+		const entryInset = columnDevice || placeholder ? CSS_PX_PER_HUNDREDTH_MM : 0;
 		let x = area.x + Math.max(0, (area.w - total) / 2) - entryInset;
 		const y =
 			(pos === 't' ? area.y + 4 : area.y + area.h - rowH + 4) +
@@ -363,10 +371,18 @@ function automaticLegend(
 				measuredKeys && !legendDevice
 					? { ...attrs, size: calcChartFontSize(size) }
 					: legendTypography;
-			const textX = x + (keyWidth + labelGap) * (legendDevice?.x ?? 1);
+			const textX = x + (keyWidth + labelGap) * (comboKeys ? 1 : (legendDevice?.x ?? 1));
 			const textY = y + (placeholder ? 7.5 : 8);
-			out.push(text(textX, textY, label, typography));
-			x += w + entryGap - entryInset;
+			const baseline =
+				comboKeys && legendDevice
+					? calcChartTickPosition(textY / legendDevice.y) * legendDevice.y
+					: textY;
+			const labelX =
+				placeholder && legendDevice
+					? calcChartTickPosition(textX / legendDevice.x) * legendDevice.x
+					: textX;
+			out.push(text(labelX, baseline, label, typography));
+			x += w + entryGap - (comboKeys ? CSS_PX_PER_HUNDREDTH_MM : entryInset);
 		});
 		return pos === 't'
 			? { x: area.x, y: area.y + rowH + 4, w: area.w, h: area.h - rowH - 4 }
@@ -425,7 +441,10 @@ function automaticLegend(
 		out.push(legendKey(e, x, y + 3, keyWidth, keyHeight));
 		out.push(
 			text(
-				x + (keyWidth + 4) * (legendDevice?.x ?? 1),
+				legendDevice && (placeholder || model.type === 'histogram')
+					? (calcChartTickPosition(x / legendDevice.x) + keyWidth + 4 - CSS_PX_PER_HUNDREDTH_MM) *
+							legendDevice.x
+					: x + (keyWidth + 4) * (legendDevice?.x ?? 1),
 				y + 11,
 				fitChartText(e.label, width - keyWidth - 8, attrs, options),
 				legendTypography,

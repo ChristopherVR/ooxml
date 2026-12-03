@@ -124,16 +124,19 @@ export function calcChartDeviceText(
 	size: number,
 	layoutSize: number,
 	scale: { x: number; y: number },
+	printerAdvances = false,
 ) {
 	const printerHeight =
 		Math.round((size * scale.y) / CALC_CHART_PRINTER_PIXEL) * CALC_CHART_PRINTER_PIXEL;
-	const fontHeight = Math.round(printerHeight / (CSS_PX_PER_HUNDREDTH_MM * scale.y));
+	const advanceHeight = printerHeight / (CSS_PX_PER_HUNDREDTH_MM * scale.y);
+	const fontHeight = Math.round(advanceHeight);
 	return {
 		size: fontHeight * CSS_PX_PER_HUNDREDTH_MM * scale.y,
 		precisePosition: true,
-		pdfDeviceFontSize: fontHeight,
+		pdfDeviceFontSize: printerAdvances ? advanceHeight : fontHeight,
 		pdfLayoutFontSize: layoutSize / CSS_PX_PER_HUNDREDTH_MM,
 		pdfWidthScale: scale.x / scale.y,
+		pdfPairPlacement: printerAdvances,
 	};
 }
 
@@ -142,10 +145,11 @@ export function calcChartDeviceLabel(
 	attrs: NonNullable<Parameters<typeof text>[3]>,
 	options: ChartSvgOptions,
 	scale: { x: number; y: number },
+	printerAdvances = false,
 ) {
 	const size = attrs.size ?? 10;
 	return {
-		...calcChartDeviceText(size, Math.round(size), scale),
+		...calcChartDeviceText(size, Math.round(size), scale, printerAdvances),
 		length: calcDrawingCoordinate(calcChartPrintAdvances(label, attrs, options).length) * scale.x,
 	};
 }

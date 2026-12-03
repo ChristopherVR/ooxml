@@ -326,15 +326,21 @@ export function cartesianAxes(
 	const valueLabelX =
 		combo && valueDevice
 			? (calcDrawingCoordinate(plot.x / valueDevice.x) - CALC_AXIS_LABEL_GAP) * valueDevice.x
-			: plot.x -
-				(columnScale
-					? (CALC_AXIS_LABEL_GAP - CSS_PX_PER_HUNDREDTH_MM * 0.75) * columnScale.x
-					: valueLabelGap * (extendedDevice?.x ?? 1));
+			: extendedDevice
+				? (calcChartTickPosition(plot.x / extendedDevice.x) - valueLabelGap) * extendedDevice.x
+				: plot.x -
+					(columnScale
+						? (CALC_AXIS_LABEL_GAP - CSS_PX_PER_HUNDREDTH_MM * 0.75) * columnScale.x
+						: valueLabelGap);
 	// The extended value labels are vertically centered on the tick on the chart drawing grid.
 	const valueBaseline = extended
 		? calcChartTickPosition(valueSize * 0.345)
 		: valueSize * (columnMargin ? 1 / 3 : calcPlot ? 0.37 : 0.3);
-	const categoryDevice = columnScale ?? extendedDevice;
+	const categoryDevice =
+		columnScale ??
+		extendedDevice ??
+		(stock && size ? calcChartDrawingScale(size.width, size.height) : undefined);
+	const categoryGrid = categoryDevice && (columnScale || stock) ? categoryDevice : undefined;
 	const categoryLabelGap = extended ? 8 : 3 - plotBottomAdjustment;
 	const columnLabelBaseline = columnScale
 		? calcHorizontalAxisBaseline(
@@ -364,8 +370,10 @@ export function cartesianAxes(
 						valueLabelX,
 						valueDevice
 							? deviceValueBaseline(t, valueDevice.y)
-							: (combo || extended ? calcChartTickPosition(valueLabelY(p)) : valueLabelY(p)) +
-									valueBaseline,
+							: extendedDevice
+								? (calcDrawingCoordinate(valueLabelY(p) / extendedDevice.y) + valueBaseline) *
+									extendedDevice.y
+								: valueLabelY(p) + valueBaseline,
 						label,
 						{
 							anchor: 'end',
@@ -373,7 +381,7 @@ export function cartesianAxes(
 							...(calcPlot && { size: calcChartFontSize(valueSize), precisePosition: true }),
 							...(extendedDevice &&
 								options &&
-								calcChartDeviceLabel(label, valueAttrs, options, extendedDevice)),
+								calcChartDeviceLabel(label, valueAttrs, options, extendedDevice, true)),
 							...(valueDevice &&
 								options && {
 									...calcChartDeviceLabel(label, valueAttrs, options, valueDevice),
@@ -440,6 +448,16 @@ export function cartesianAxes(
 					model.axes?.category?.source.tickLabelSkip,
 				)
 			: undefined;
+	const categoryBaseline =
+		(waterfall ? zero : plot.y + plot.h) +
+		(printPlot
+			? categorySize * 1.58
+			: categorySize + categoryLabelGap + (categoryDevice ? CSS_PX_PER_HUNDREDTH_MM : 0));
+	const categoryLabelBaseline =
+		columnLabelBaseline ??
+		(histogram && categoryDevice
+			? calcDrawingCoordinate(categoryBaseline / categoryDevice.y) * categoryDevice.y
+			: categoryBaseline);
 	model.categories.forEach((c, i) => {
 		const span = sparseSpans?.get(i);
 		if (dates || !categoryLabels || (sparseSpans ? span === undefined : i % step !== 0)) return;
@@ -465,16 +483,12 @@ export function cartesianAxes(
 		else
 			out.push(
 				text(
-					columnScale
-						? calcDrawingCoordinate(p / columnScale.x) * columnScale.x
+					categoryGrid
+						? calcDrawingCoordinate(p / categoryGrid.x) * categoryGrid.x
 						: categoryDevice
-							? calcChartTickPosition(p + CSS_PX_PER_HUNDREDTH_MM / 2)
+							? calcChartTickPosition(p / categoryDevice.x) * categoryDevice.x
 							: p,
-					columnLabelBaseline ??
-						(waterfall ? zero : plot.y + plot.h) +
-							(printPlot
-								? categorySize * 1.58
-								: categorySize + categoryLabelGap + (categoryDevice ? CSS_PX_PER_HUNDREDTH_MM : 0)),
+					categoryLabelBaseline,
 					label,
 					{
 						anchor: 'middle',
@@ -482,9 +496,14 @@ export function cartesianAxes(
 						...(columnMargin && { size: calcChartFontSize(categorySize), precisePosition: true }),
 						...(categoryDevice &&
 							options && {
-								...calcChartDeviceText(categorySize, Math.round(categorySize), categoryDevice),
+								...calcChartDeviceText(
+									categorySize,
+									Math.round(categorySize),
+									categoryDevice,
+									!!(extendedDevice || stock),
+								),
 								length:
-									(columnScale ? calcDrawingCoordinate : calcChartTickPosition)(
+									(categoryGrid ? calcDrawingCoordinate : calcChartTickPosition)(
 										calcChartPrintAdvances(label, categoryAttrs, options).length,
 									) * categoryDevice.x,
 							}),

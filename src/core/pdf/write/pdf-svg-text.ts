@@ -18,6 +18,7 @@ interface Run {
 	strike: boolean;
 	letterSpacing: number;
 	kerning?: number[];
+	glyphPlacements?: number[];
 	width: number;
 	glyphScale: number;
 	link: string | null;
@@ -192,6 +193,7 @@ function drawRow(
 	origin?: { x: number; y: number },
 ): void {
 	let shift = 0;
+	const pairPlacement = row.getAttribute('data-pdf-pair-placement') === 'true';
 	let total = 0;
 	let chars = 0;
 	let spaces = 0;
@@ -214,10 +216,16 @@ function drawRow(
 		const encoded = font.kind === 'embedded' ? raw : font.encoded;
 		const characters = [...encoded];
 		const face = font.kind === 'embedded' ? font.font : undefined;
-		const kerning =
+		const pairAdjustments =
 			face && inherited(span, 'font-kerning') === 'normal'
 				? characters.slice(1).map((right, i) => face.kern(characters[i]!, right) * 1000)
 				: undefined;
+		// Device advances carry the line layout. Legacy kerning still offsets the second glyph.
+		const glyphPlacements =
+			pairPlacement && face?.font.tables.has('kern') && !face.font.tables.has('GPOS')
+				? pairAdjustments?.map((value) => value / 2)
+				: undefined;
+		const kerning = glyphPlacements ? undefined : pairAdjustments;
 		const glyphWidth =
 			(font.kind === 'embedded' ? font.font.width(raw) : pdfTextWidth(encoded, font.baseFont)) *
 				size +
@@ -243,6 +251,7 @@ function drawRow(
 			strike: decoration.includes('line-through'),
 			letterSpacing,
 			...(kerning && { kerning }),
+			...(glyphPlacements && { glyphPlacements }),
 			width,
 			glyphScale,
 			link: span.getAttribute('data-pdf-text-link'),
@@ -304,6 +313,7 @@ function drawRow(
 						undefined,
 						run.kerning,
 						layoutFontSize,
+						run.glyphPlacements,
 					)
 				: undefined;
 		page.save();

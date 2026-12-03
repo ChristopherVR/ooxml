@@ -31,7 +31,8 @@ export function strokeAttributes(stroke: ChartStrokeView): string {
 	const dash = pattern
 		? ` stroke-dasharray="${pattern.map((step) => n(step * stroke.width)).join(' ')}"`
 		: '';
-	return `stroke="${esc(stroke.color)}" stroke-width="${n(stroke.width)}"${dash}`;
+	const cap = stroke.cap ? ` stroke-linecap="${stroke.cap}"` : '';
+	return `stroke="${esc(stroke.color)}" stroke-width="${n(stroke.width)}"${dash}${cap}`;
 }
 
 const segment = (x1: number, y1: number, x2: number, y2: number, stroke: string): string =>
