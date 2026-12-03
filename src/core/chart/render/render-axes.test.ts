@@ -3,6 +3,7 @@ import { parseChartSpace } from '../parse-space';
 import { chartSummaryFromSpace } from './summary-from-space';
 import { chartSummaryView } from './chart-view';
 import { chartThemePalette, renderChartSpaceSvg } from './render-space';
+import { renderChartSvg } from './chart-svg';
 import { chartAxisRatio } from './chart-view-axes';
 
 const xml = (valueOptions = '', categoryOptions = '', scaling = '', swapped = false) => {
@@ -19,6 +20,29 @@ const render = (source: string) =>
 	renderChartSpaceSvg(parseChartSpace(source).chartSpace, { width: 480, height: 300 });
 
 describe('shared native chart axes', () => {
+	it('prints column chart captions and legend keys at Calc device sizes', () => {
+		const model = chartSummaryView(
+			{
+				chartType: 'column',
+				showLegend: true,
+				legendPosition: 'b',
+				series: [{ name: 'Sales', categories: ['North', 'South'], values: [10, 20] }],
+			},
+			chartThemePalette(undefined),
+		);
+		const svg = renderChartSvg(
+			{ ...model, appearance: { legend: { fontSize: 9 }, categoryAxis: { fontSize: 9 } } },
+			480,
+			300,
+			{ calcPrint: true },
+		);
+		for (const label of ['North', 'Sales']) {
+			const caption = new RegExp(`<text [^>]*font-size="([\\d.]+)"[^>]*>${label}</text>`, 'u');
+			expect(Number(caption.exec(svg)?.[1]) * 0.75).toBeCloseTo(9.014, 3);
+		}
+		expect(svg).toMatch(/width="7\.18" height="7\.18" fill="#4472C4"/u);
+	});
+
 	it('draws only the gridlines declared on the axis, including native line styling', () => {
 		const plain = render(xml());
 		const styled = render(

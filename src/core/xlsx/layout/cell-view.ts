@@ -312,10 +312,12 @@ export function cellView(
 	}
 
 	if (cell?.richText?.length && typeof value === 'string' && !conditional?.hideValue) {
-		view.rich = cell.richText.map((run) => ({
-			text: run.text,
-			font: fontView(mergeFont(mergeFont(font, run.font), dxf?.font), workbook.theme),
-		}));
+		view.rich = cell.richText.map((run) => {
+			// Calc reads an explicit run font as a complete font initialized from workbook defaults.
+			const runFont =
+				options.calcPrint && run.font ? cellFont(run.font, baseFont) : mergeFont(font, run.font);
+			return { text: run.text, font: fontView(mergeFont(runFont, dxf?.font), workbook.theme) };
+		});
 	}
 	return view;
 }

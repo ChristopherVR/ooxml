@@ -387,6 +387,8 @@ export interface LayoutTableRow {
 	/** `w:trHeight`: a minimum (`atLeast`) or fixed (`exact`) row height. */
 	heightPx?: number;
 	heightRule?: 'atLeast' | 'exact';
+	/** Box height needed by a vertical merge, including padding and the top edge. */
+	mergedMinimumHeightPx?: number;
 	/** `w:trPr/w:tblHeader`: repeat this row at the top of every page the table continues onto. */
 	isHeader?: boolean;
 	/** Count the text of vertically merged cells in this row's height (the merge is not placed whole). */
@@ -401,6 +403,8 @@ export interface LayoutTable {
 	widthPx?: number;
 	/** `w:tblInd`: offset from the column's left edge. */
 	indentPx?: number;
+	/** Legacy left-justified tables align the first cell's text with the authored indent. */
+	alignFirstCellText?: true;
 	/** `w:jc` on the table. */
 	alignment?: 'left' | 'center' | 'right';
 	/**

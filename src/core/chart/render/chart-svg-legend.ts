@@ -17,6 +17,7 @@ import {
 	calcChartFontSize,
 	calcChartPlaceholder,
 	calcChartTickPosition,
+	calcColumnChart,
 } from './chart-svg-calc-print';
 
 const CSS_PX_PER_HUNDREDTH_MM = 96 / 2540;
@@ -267,10 +268,12 @@ function automaticLegend(
 	const rowH = Math.max(16, size * 1.4);
 	const lineKeys = options.calcPrint && entries.some(({ lineSeries }) => lineSeries);
 	const measuredLineKeys = lineKeys && model.type !== 'stock';
+	const columnKeys = calcColumnChart(model, options);
+	const measuredKeys = measuredLineKeys || columnKeys;
 	const placeholder = options.calcPrint && calcChartPlaceholder(model.type);
 	if (placeholder && size === 16) attrs.size = chartPointsToPixels(10);
 	// Calc reserves a fixed line length and derives the key height from the legend font.
-	const keyHeight = measuredLineKeys ? calcChartTickPosition(size * 0.6) : undefined;
+	const keyHeight = measuredKeys ? calcChartTickPosition(size * 0.6) : undefined;
 	const keyWidth = measuredLineKeys
 		? (entries.some(({ lineSeries }) => lineSeries?.stroke?.dash) ? 1600 : 800) *
 			CSS_PX_PER_HUNDREDTH_MM
@@ -278,24 +281,24 @@ function automaticLegend(
 			? calcChartTickPosition((attrs.size ?? 10) * 0.6)
 			: lineKeys
 				? 30
-				: 8;
+				: (keyHeight ?? 8);
 	if (printHorizontalLegend(model, area, printEntries, out, options, bounds)) {
 		const reserve = rowH + 4;
 		return { ...area, y: area.y + (pos === 't' ? reserve : 0), h: area.h - reserve };
 	}
 	if (pos === 't' || pos === 'b') {
 		const calcSpacing = options.calcPrint;
-		const usePrintFont = placeholder || lineKeys;
+		const usePrintFont = placeholder || lineKeys || columnKeys;
 		const metrics =
 			usePrintFont && options.measureLegendText
 				? { ...options, measureText: options.measureLegendText }
 				: options;
-		const labelGap = measuredLineKeys
+		const labelGap = measuredKeys
 			? Math.max(100 * CSS_PX_PER_HUNDREDTH_MM, calcChartTickPosition(size * 0.22))
 			: calcSpacing
 				? 3.8
 				: 4;
-		const entryGap = measuredLineKeys
+		const entryGap = measuredKeys
 			? Math.max(100 * CSS_PX_PER_HUNDREDTH_MM, calcChartTickPosition(size * 0.66))
 			: calcSpacing
 				? 8
@@ -335,7 +338,7 @@ function automaticLegend(
 						attrs,
 						metrics,
 					),
-					measuredLineKeys ? { ...attrs, size: calcChartFontSize(size) } : attrs,
+					measuredKeys ? { ...attrs, size: calcChartFontSize(size) } : attrs,
 				),
 			);
 			x += w + entryGap;

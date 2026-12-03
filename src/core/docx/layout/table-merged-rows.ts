@@ -19,7 +19,7 @@ export class MergedRowPlan {
 		if (minimum === undefined && !this.legacy.has(source)) return source;
 		return {
 			...source,
-			...(minimum === undefined ? {} : { heightPx: minimum, heightRule: 'atLeast' as const }),
+			...(minimum === undefined ? {} : { mergedMinimumHeightPx: minimum }),
 			...(this.legacy.has(source) ? { mergedTextInRow: true } : {}),
 		};
 	}

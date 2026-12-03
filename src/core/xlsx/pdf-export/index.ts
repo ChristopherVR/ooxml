@@ -47,6 +47,7 @@ import {
 	paintCellText,
 } from './paint-cell';
 import { hiddenDrawingBounds, prepareDrawings } from './paint-drawing';
+import { calcIconPainter } from './paint-conditional-icon';
 import { paintPrintHeaders } from './paint-header';
 import { paintMergedBorders } from './paint-merged-borders';
 import { pdfGridMetrics } from './print-metrics';
@@ -115,6 +116,7 @@ const HEADING_PIXELS = 24;
 
 /** Uses the workbook's print settings to write selectable text and vector cells without a DOM. */
 export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {}) {
+	const paintIcon = calcIconPainter();
 	const calcProfile = options.printProfile === 'calc';
 	const theme = calcProfile ? calcPrintingTheme(input.theme) : input.theme;
 	const workbook = theme === input.theme ? input : { ...input, theme };
@@ -416,6 +418,13 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 					})
 				: undefined;
 			const fills = calcProfile ? calcPrintFills(page) : undefined;
+			const paintSurface = (view: CellView, box: PixelBox) => {
+				paintCellSurface(page, view, box, warn, calcProfile, fills);
+				const icon = view.icon;
+				if (icon && fills) fills.decoration(() => paintIcon(page, icon, view.font.sizePx, box));
+				if ((!calcProfile && (icon || view.sparkline)) || view.picture)
+					omit('cell decoration', 'A cell icon, sparkline or in-cell picture was left out.');
+			};
 			const plainText: (() => void)[] = [];
 			const editText: (() => void)[] = [];
 			for (const [r, row] of printed.rows.entries()) {
@@ -446,13 +455,13 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 					if (projected) {
 						for (const cell of projected) {
 							edges?.extendRight(cell.box.x + cell.box.w);
-							paintCellSurface(page, cell.view, cell.box, warn, calcProfile, fills);
+							paintSurface(cell.view, cell.box);
 							paintCellBorders(page, cell.view.borders, cell.box, grid, edges?.add);
 							if (cell.view.text) textCells.push({ c, col, ...cell });
 						}
 						continue;
 					}
-					paintCellSurface(page, view, box, warn, calcProfile, fills);
+					paintSurface(view, box);
 					if (merge) {
 						paintMergedBorders(
 							page,
@@ -484,8 +493,6 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 							textCells.push({ c, col, view, box: mergedBox, clip: box });
 						} else textCells.push({ c, col, view, box });
 					}
-					if (view.icon || (!calcProfile && view.sparkline) || view.picture)
-						omit('cell decoration', 'A cell icon, sparkline or in-cell picture was left out.');
 				}
 				for (const { c, col, view, box, clip, spillRight: pivotSpill } of textCells) {
 					const spillBounds =

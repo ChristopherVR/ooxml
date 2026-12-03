@@ -22,6 +22,7 @@ import type { DocxPdfPictures } from './pdf-pictures';
 import { cssRgba, fillWith, type DocxPdfText } from './pdf-text';
 import { wordPdfBorderPx } from './pdf-units';
 import { paintNestedCellBorder } from './pdf-nested-cell-border';
+import { paintPageCellBorders } from './pdf-page-cell-border';
 
 export interface DocxPdfPainter {
 	page: PdfVectorPage;
@@ -378,20 +379,32 @@ function paintTable(
 			const width = geometry.widthPx;
 			const height = row.heightPx;
 			const borders = geometry.borders;
-			const resolve = (b: LayoutBorder | undefined) =>
-				b ? (b.compound ? b : deviceBorder(b)) : undefined;
-			const top = resolve(borders?.top);
-			const bottom = resolve(borders?.bottom);
-			const left = resolve(borders?.left);
-			const right = resolve(borders?.right);
 			const lastCell = cellIndex === row.cells.length - 1;
-			const drawn =
-				!withText &&
-				box.rows.length === 1 &&
-				row.cells.length === 1 &&
-				geometry.borderInsetsReserved &&
-				paintNestedCellBorder(page, painter.text.pageHeightPx, x, rowY, width, height, borders);
+			const drawn = withText
+				? !painter.text.origin &&
+					!box.floating &&
+					paintPageCellBorders(
+						page,
+						painter.text.pageHeightPx,
+						originX,
+						tableX,
+						rowY,
+						height,
+						geometry,
+						lastCell,
+						lastRow,
+					)
+				: box.rows.length === 1 &&
+					row.cells.length === 1 &&
+					geometry.borderInsetsReserved &&
+					paintNestedCellBorder(page, painter.text.pageHeightPx, x, rowY, width, height, borders);
 			if (!drawn) {
+				const resolve = (b: LayoutBorder | undefined) =>
+					b ? (b.compound ? b : deviceBorder(b)) : undefined;
+				const top = resolve(borders?.top);
+				const bottom = resolve(borders?.bottom);
+				const left = resolve(borders?.left);
+				const right = resolve(borders?.right);
 				drawTableBorder(page, top, x, rowY, width, true);
 				drawTableBorder(
 					page,

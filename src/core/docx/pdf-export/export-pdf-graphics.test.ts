@@ -86,7 +86,9 @@ async function docx(
 	options: {
 		header?: string;
 		footer?: string;
+		pageWidthTwips?: number;
 		pageHeightTwips?: number;
+		pageMarginTwips?: number;
 		sectPr?: string;
 		png?: Uint8Array;
 	} = {},
@@ -95,9 +97,10 @@ async function docx(
 	const kind = options.footer ? 'footer' : 'header';
 	const story = options[kind];
 	const storyRef = story ? `<w:${kind}Reference w:type="default" r:id="rStory"/>` : '';
+	const margin = options.pageMarginTwips ?? 1440;
 	zip.file(
 		'word/document.xml',
-		`<w:document ${NS}><w:body>${body}<w:sectPr>${storyRef}<w:pgSz w:w="12240" w:h="${options.pageHeightTwips ?? 15840}"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720"/>${options.sectPr ?? ''}</w:sectPr></w:body></w:document>`,
+		`<w:document ${NS}><w:body>${body}<w:sectPr>${storyRef}<w:pgSz w:w="${options.pageWidthTwips ?? 12240}" w:h="${options.pageHeightTwips ?? 15840}"/><w:pgMar w:top="${margin}" w:right="${margin}" w:bottom="${margin}" w:left="${margin}" w:header="720" w:footer="720"/>${options.sectPr ?? ''}</w:sectPr></w:body></w:document>`,
 	);
 	if (story) {
 		zip.file(
@@ -227,6 +230,24 @@ describe('exportDocxPdf graphics', () => {
 		const { content } = inspect(bytes);
 		const corner = '72.024 719.52 0.48 0.48 re\nf*\n';
 		expect(content).toContain(`${corner}${corner}72.504 719.52 12.24 0.48 re\nf*`);
+	});
+
+	it('snaps solid table borders to the Word PDF column grid', async () => {
+		const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
+			.map((side) => `<w:${side} w:val="single" w:sz="4"/>`)
+			.join('');
+		const cell = (text: string) =>
+			`<w:tc><w:tcPr><w:tcW w:w="2400" w:type="dxa"/></w:tcPr>${para(text)}</w:tc>`;
+		const { model } = await docx(
+			`<w:tbl><w:tblPr><w:tblW w:w="4800" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${borders}</w:tblBorders></w:tblPr>
+			<w:tblGrid><w:gridCol w:w="2400"/><w:gridCol w:w="2400"/></w:tblGrid>
+			<w:tr>${cell('Alpha')}${cell('Beta')}</w:tr></w:tbl>`,
+			{ pageWidthTwips: 11906, pageHeightTwips: 16838, pageMarginTwips: 1417 },
+		);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const { content } = inspect(bytes);
+		expect(content).toMatch(/^65\.184 [\d.]+ 0\.48 [\d.]+ re\nf\*$/m);
+		expect(content).toMatch(/^185\.21 [\d.]+ 0\.48 [\d.]+ re\nf\*$/m);
 	});
 
 	it('paints an inline text box with Word page coordinates and round corner joins', async () => {

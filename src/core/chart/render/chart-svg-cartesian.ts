@@ -9,11 +9,12 @@ import { chartAxisRatio, chartAxisLabels } from './chart-view-axes';
 import { fit, n, text, textWidth, type Rect } from './chart-svg-util';
 import { extentOf } from '../extent';
 import { categoryTotals, type ChartViewModel } from './chart-view';
-import { chartAreaRect, chartTextAttributes } from './chart-svg-appearance';
+import { chartAreaRect, chartStroke, chartTextAttributes } from './chart-svg-appearance';
 import { chartTextWidth, fitChartText, type ChartSvgOptions } from './chart-svg-text-metrics';
 import { powerpointPrintPlot } from './chart-svg-powerpoint-print';
 import { pointLabels, type PointMark } from './chart-svg-labels';
 import {
+	CALC_AXIS_LABEL_GAP,
 	CALC_CHART_MARGIN,
 	CALC_EXTENDED_AXIS_COLOR,
 	CALC_EXTENDED_AXIS_STROKE,
@@ -78,6 +79,11 @@ export function cartesianAxes(
 	const plotBottomAdjustment = adjustPlot ? 0.4 : 0;
 	const columnMargin =
 		size && calcColumnChart(model, options) ? size.height * CALC_CHART_MARGIN : 0;
+	const chartBorder = model.appearance?.chartArea?.lineColor;
+	const columnEdge =
+		columnMargin && chartBorder && chartBorder !== 'none'
+			? chartStroke(model, 'chartArea').width / 2
+			: 0;
 	const calcBottom = options?.calcPrint
 		? waterfall
 			? -10.22
@@ -128,6 +134,7 @@ export function cartesianAxes(
 	const right = calcPlot
 		? Math.min(area.x + area.w, size.width - outerInset) -
 			secondW -
+			columnEdge -
 			(histogram || stock ? 0.5 : 0) -
 			(waterfall && categoryLabels
 				? Math.max(
@@ -255,8 +262,14 @@ export function cartesianAxes(
 				? 3.7
 				: stock
 					? 3.75
-					: 4;
+					: columnMargin
+						? CALC_AXIS_LABEL_GAP
+						: 4;
 	const categoryLabelGap = extended ? 8 : 3 - plotBottomAdjustment;
+	const columnLabelBaseline =
+		calcChartTickPosition(plot.y + plot.h) +
+		calcChartTickPosition(categorySize * 0.92) +
+		CALC_AXIS_LABEL_GAP;
 	scale.ticks.forEach((t, i) => {
 		const p = value(t);
 		const label = labels[i] ?? '';
@@ -329,12 +342,18 @@ export function cartesianAxes(
 			out.push(
 				text(
 					p,
-					(waterfall ? zero : plot.y + plot.h) +
-						(printPlot ? categorySize * 1.58 : categorySize + categoryLabelGap),
+					columnMargin
+						? columnLabelBaseline
+						: (waterfall ? zero : plot.y + plot.h) +
+								(printPlot ? categorySize * 1.58 : categorySize + categoryLabelGap),
 					printPlot && printOptions
 						? fitChartText(c, bandSize * step, categoryAttrs, printOptions)
 						: fit(c, bandSize * step, categorySize),
-					{ anchor: 'middle', ...categoryAttrs },
+					{
+						anchor: 'middle',
+						...categoryAttrs,
+						...(columnMargin && { size: calcChartFontSize(categorySize), precisePosition: true }),
+					},
 				),
 			);
 	});

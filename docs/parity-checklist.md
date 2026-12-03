@@ -326,6 +326,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       cumulative glyph advances. The scaled-page workbook matches the Calc reference.
 - [x] **P2** Calc PDF paints conditional data bars with Calc's imported lengths, gradients, and
       zero-axis strokes.
+- [x] **P2** Calc PDF draws clipped colour bands for gradient data bars on the print device grid.
+      All five gradient bars in the Excel features workbook match the reference.
+- [x] **P2** Calc PDF paints conditional-format icons at the cell's lower left. The traffic
+      lights in the Excel features workbook match, and other sets use the shared icon artwork.
 - [x] **P2** Calc PDF resolves system theme colours through Calc's import palette and snaps
       dashed zero axes to the print device grid. The theme-colour data bar PDF matches.
 - [x] **P2** Calc PDF evaluates standalone x14 cell comparisons and expressions using their
@@ -339,6 +343,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       matches automatic plot and label insets more closely for stock and combination charts.
 - [x] **P2** Calc PDF measures line-chart legends with the printed font and uses physical key,
       marker and gap sizes for classic line and combination charts.
+- [x] **P2** Calc PDF uses the print grid for column chart labels, reserves the plot's right edge
+      inside the chart border, and sizes square legend keys from the legend font.
 - [x] **P2** Calc PDF automatically positions classic chart titles using the printed font's
       ascent and measures their horizontal advances separately from the axes.
 - [x] **P2** Calc PDF prints unsupported-chart captions at their physical font size and retains
@@ -346,6 +352,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       preserve spacing within these captions.
 - [x] **P2** Calc PDF cell text uses standard Latin ligatures from supplied fonts and preserves
       the original text for selection and extraction.
+- [x] **P2** Calc PDF resolves authored rich-text run fonts independently of the cell's font.
+      A regular run can follow bold text in the same cell.
 - [x] **P2** Calc PDF embeds glyph advances at Calc's whole-thousandth-of-an-em precision.
 - [x] **P2** Calc PDF rounds worksheet drawing font heights to the same printer grid as
       chart text, including equation fallback text.
@@ -1636,6 +1644,13 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P1** Headless PDF retains selectable Wingdings circle bullets and folded SmartArt bullets,
       rotates Latin text in vertical text bodies, and honors saved normal autofit and authored
       paragraph spacing. The public corpus measures remaining differences in glyphs and layout.
+- [x] **P1** Headless PDF uses measured text advances when substituting supported fonts, keeps
+      explicitly unpainted table edges, and honors slice outlines on PowerPoint print charts.
+- [x] **P1** Pie and doughnut charts draw the authored start angle, doughnut hole size, and
+      series and point slice spacing. The PowerPoint PDF for `chart_pt_color_bg1.pptx` matches
+      within the corpus raster tolerance.
+- [x] **P1** PDF export places folded SmartArt bullet labels with the resolved text anchor, insets,
+      and paragraph spacing when the DiagramML engine regenerates their drawing.
 - [x] **P1** A native mixed-deck comparison confirmed slide size, hidden-slide selection, title
       sizing, cropped picture placement, themed solid table bands and selectable chart labels (#488).
 - [x] **P1** The viewer and Node use the same vector PDF slide renderer, selection, page assembly,

@@ -228,13 +228,13 @@ export function adaptTable(
 		firstCellLeftMarginPx || lastCellRightMarginPx
 			? { left: firstCellLeftMarginPx, right: lastCellRightMarginPx }
 			: undefined;
-	const inFlowMargin =
+	const alignFirstCellText =
+		profile.generation === 'legacy' &&
 		parentLayout === undefined &&
 		!table.floating &&
-		(!table.alignment || table.alignment === 'left')
-			? firstCellLeftMarginPx
-			: 0;
-	const effectiveIndentPx = (indent ? twipsToPx(indent) : 0) - inFlowMargin;
+		(!table.alignment || table.alignment === 'left');
+	const effectiveIndentPx =
+		(indent ? twipsToPx(indent) : 0) - (alignFirstCellText ? firstCellLeftMarginPx : 0);
 	const styleByMask = new Map<number, TableStyleConditionalFormatting>();
 	const defaultParagraphStyle = {
 		styleId: contextualStyleId({}, model.paragraphStyles) ?? 'Normal',
@@ -422,6 +422,7 @@ export function adaptTable(
 		id: table.id,
 		...(grid ? { widthPx: grid.reduce((sum, width) => sum + width, 0) } : {}),
 		...(effectiveIndentPx ? { indentPx: effectiveIndentPx } : {}),
+		...(alignFirstCellText ? { alignFirstCellText: true } : {}),
 		...(table.alignment ? { alignment: table.alignment } : {}),
 		...(autofit
 			? {

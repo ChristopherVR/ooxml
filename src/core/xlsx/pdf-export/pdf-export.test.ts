@@ -77,7 +77,27 @@ it('prints a vector gradient for Calc data bars', async () => {
 	const stream = await document.resolve(document.pages[0]?.dict.get('Contents'));
 	if (!(stream instanceof PdfStream)) throw new Error('Expected an exported page content stream');
 	const content = new TextDecoder().decode(await document.streamBytes(stream));
-	expect(content.match(/\/Sh\d+ sh\b/gu)).toHaveLength(5);
+	const bars = [...content.matchAll(/W n\n((?:[\d. ]+ rg\n[\d. lm]+ h f\*\n)+)Q/gu)];
+	expect(bars).toHaveLength(5);
+	for (const [, bands] of bars) {
+		expect(bands).toMatch(/^0\.(388235|392157) 0\.556863 0\.776471 rg\n/u);
+		expect(bands).toMatch(/\n1 1 1 rg\n[^\n]+ h f\*\n$/u);
+		expect(bands?.match(/ h f\*/gu)?.length).toBeGreaterThan(100);
+	}
+});
+
+it('renders conditional traffic light icons and keeps their cell values in Calc PDFs', async () => {
+	const workbook = await loadXlsx(
+		readFileSync(new URL('../__fixtures__/excel-features.xlsx', import.meta.url)),
+	);
+	const { bytes, report } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const page = await (await openPdf(bytes)).page(0);
+	const fills = page.paths?.map(({ fill }) => fill);
+	expect(fills?.filter((fill) => fill === '#ed3d3b')).toHaveLength(2);
+	expect(fills?.filter((fill) => fill === '#ed8733')).toHaveLength(2);
+	expect(fills?.filter((fill) => fill === '#309048')).toHaveLength(1);
+	expect(page.spans.map(({ text }) => text)).toEqual(expect.arrayContaining(['3.75', '93.75']));
+	expect(report.omitted.map(({ kind }) => kind)).not.toContain('cell decoration');
 });
 
 it('uses print area, titles, manual breaks and first-page numbering in the PDF', async () => {

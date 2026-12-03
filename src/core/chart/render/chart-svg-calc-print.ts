@@ -11,6 +11,7 @@ export { calcDrawingFontSize as calcChartFontSize };
 
 export const CALC_CHART_MARGIN = 0.02;
 const CSS_PX_PER_HUNDREDTH_MM = 96 / 2540;
+export const CALC_AXIS_LABEL_GAP = 100 * CSS_PX_PER_HUNDREDTH_MM;
 export const CALC_EXTENDED_AXIS_COLOR = '#8B8B8B';
 export const CALC_EXTENDED_AXIS_STROKE = 35 * CSS_PX_PER_HUNDREDTH_MM;
 

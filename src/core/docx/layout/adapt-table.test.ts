@@ -48,6 +48,25 @@ const table: Table = {
 };
 
 describe('tables in Print Layout', () => {
+	it.each([0, 3, 30, 108])(
+		'aligns legacy bordered cell text with the indent at %i twips of padding',
+		(padding) => {
+			const table: Table = {
+				type: 'table',
+				id: 'bordered',
+				grid: [twips(2400)],
+				indentTwips: twips(60),
+				cellMargins: { left: twips(padding) },
+				borders: { top: single, bottom: single, left: single, right: single },
+				rows: [[cell('Alpha')]],
+			};
+			const { pages } = layoutDocument(adaptDocumentModel(model(table)), measurer);
+			const box = at(at(at(pages, 0).columns, 0).blocks, 0) as LayoutTableBox;
+			const geometry = at(at(box.rows, 0).geometry ?? [], 0);
+			expect((box.xPx ?? 0) + geometry.xPx + geometry.paddingLeftPx).toBeCloseTo(4, 5);
+		},
+	);
+
 	it('drops contextual spacing at a cell end with the default paragraph style', () => {
 		const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 		const styles = `<w:styles xmlns:w="${ns}">
@@ -152,6 +171,27 @@ describe('tables in Print Layout', () => {
 });
 
 describe('table rows in Print Layout', () => {
+	it('reserves the largest top and bottom cell margins around the minimum row height', () => {
+		const table: Table = {
+			type: 'table',
+			id: 'minimum-height',
+			grid: [twips(2400), twips(2400)],
+			rowProperties: [{ heightTwips: twips(800) }],
+			rows: [
+				[
+					cell('Alpha', { margins: { top: twips(60) }, verticalAlign: 'center' }),
+					cell('Beta', { margins: { bottom: twips(80) }, verticalAlign: 'center' }),
+				],
+			],
+		};
+		const { pages } = layoutDocument(adaptDocumentModel(model(table)), measurer);
+		const box = at(at(at(pages, 0).columns, 0).blocks, 0) as LayoutTableBox;
+		const row = at(box.rows, 0);
+		// Word uses 47 pt when the largest margins are 3 pt and 4 pt around the 40 pt minimum.
+		expect(row.heightPx * 0.75).toBeCloseTo(47, 5);
+		expect(row.cells.map((paragraphs) => at(paragraphs, 0).yPx)).toEqual([4, 4]);
+	});
+
 	it('applies row heights, table cell margins and repeats header rows on the next page', () => {
 		const rows = Array.from({ length: 40 }, (_, index) => [cell(`r${index}`)]);
 		const tall: Table = {

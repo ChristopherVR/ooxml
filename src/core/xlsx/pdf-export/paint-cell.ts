@@ -10,6 +10,7 @@ import type { BordersView, CellView, DataBarView, EdgeView, FontView } from '../
 import { formatGeneral } from '../numfmt/general';
 import { isEastAsianLetter } from '../../text/east-asian';
 import { CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-print';
+import { paintCalcDataBarGradient } from './paint-data-bar-gradient';
 import { paintCalcSparkline } from './paint-sparkline';
 import { paintTextDecoration } from './paint-text-decoration';
 import type { calcPrintFills } from './calc-print-fills';
@@ -177,21 +178,7 @@ function paintCalcDataBar(page: PdfVectorPage, bar: DataBarView, { x, y, w, h }:
 		h: Math.max(0, h - 2 * inset + CALC_PRINT_UNIT),
 	};
 	if (bar.gradient) {
-		const color = parseColor(bar.color);
-		if (!color) return;
-		const forward = bar.direction !== 'rightToLeft';
-		page.save();
-		page.rect(rect.x, rect.y, rect.w, rect.h);
-		page.op('W n');
-		page.paintShading({
-			kind: 'axial',
-			coords: [rect.x + (forward ? 0 : rect.w), 0, rect.x + (forward ? rect.w : 0), 0],
-			stops: [
-				{ offset: 0, ...color },
-				{ offset: 1, r: 1, g: 1, b: 1 },
-			],
-		});
-		page.restore();
+		paintCalcDataBarGradient(page, rect, bar.color, bar.direction === 'rightToLeft');
 	} else fillRect(page, rect, bar.color);
 	if (bar.axis) {
 		const ink = parseColor(bar.axis.color);

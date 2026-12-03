@@ -169,10 +169,12 @@ export function placeParagraph(
 	/** Space above the segment being placed: the paragraph's own for the first, else a carried one. */
 	let carriedPx = 0;
 	const leadPx = () => (firstSegment ? spacingBeforePx : carriedPx);
+	let collapsedPageBreak: LayoutLine | undefined;
 	const lineHeight = (line: LayoutLine, index: number) =>
-		placement.trimLeadingColumnBreak &&
-		layout.columnBreakAfterLine.has(index) &&
-		line.fragments.every((fragment) => !fragment.text && !fragment.object)
+		line === collapsedPageBreak ||
+		(placement.trimLeadingColumnBreak &&
+			layout.columnBreakAfterLine.has(index) &&
+			line.fragments.every((fragment) => !fragment.text && !fragment.object))
 			? 0
 			: line.heightPx;
 	const placedNotes = new Set<string>();
@@ -269,8 +271,27 @@ export function placeParagraph(
 			if (
 				cumulative + height + insetTop + insetBottom - overhang > budget + 1e-6 &&
 				(end > lineCursor || !cursor.atColumnTop || cursor.hasPrecedingBand)
-			)
+			) {
+				// Word can consume a leading page break at the bottom of the current page even when
+				// its empty marker cannot fit. A break in its own paragraph still takes a line.
+				if (
+					firstSegment &&
+					i === lineCursor &&
+					i + 1 < layout.lines.length &&
+					layout.pageBreakAfterLine.has(i) &&
+					line.sourceStart === line.sourceEnd &&
+					line.fragments.every((fragment) => !fragment.text && !fragment.object) &&
+					!layout.frame &&
+					!paragraph.floats?.length &&
+					!paragraph.footnotes?.length
+				) {
+					collapsedPageBreak = line;
+					spacingBeforePx = 0;
+					end = i + 1;
+					forced = 'page';
+				}
 				break;
+			}
 			cumulative += height;
 			end = i + 1;
 			if (line.needsOwnPage || layout.pageBreakAfterLine.has(i)) {
@@ -359,7 +380,8 @@ export function placeParagraph(
 			placedCount = Math.max(1, end - lineCursor);
 		}
 		const first = expectDefined(layout.lines[lineCursor], 'first line of paragraph segment');
-		const leadingGapPx = keepLeadingGap ? (first.gapBeforePx ?? 0) : 0;
+		const leadingGapPx =
+			keepLeadingGap && first !== collapsedPageBreak ? (first.gapBeforePx ?? 0) : 0;
 		const origin = first.yPx - leadingGapPx - (firstSegment ? layout.insetTopPx : 0);
 		const placedLines = layout.lines.slice(lineCursor, lineCursor + placedCount);
 		const last = expectDefined(placedLines.at(-1), 'last line of paragraph segment');
