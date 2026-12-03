@@ -9,6 +9,7 @@ import {
 import { icon, type Command, type EditorContext } from 'ooxml-core/xlsx/ui';
 import { selectedPivot } from './pivots';
 import { pivotEditing } from './pivot-availability';
+import { pivotFieldsPaneOpen, togglePivotFieldsPane } from '../pivot-fields-pane-slot';
 
 const selectedReason = 'Select an editable PivotTable.';
 export const pivotConnection = (ctx: EditorContext) => {
@@ -90,15 +91,16 @@ export function pivotAnalyzeCommands(): Command[] {
 		input('name', 'PivotTable Name'),
 		input('source', 'Change Data Source'),
 		input('move', 'Move PivotTable'),
-		pivotEdit({
+		{
 			id: 'pivot.field-list',
 			label: 'Field List',
-			run: async (ctx) => {
-				await (
-					await import('../dialogs/pivots')
-				).openPivotTable(ctx, { kind: 'settings', fieldList: true });
-			},
-		}),
+			icon: icon('table'),
+			unavailable: selectedReason,
+			enabled: (ctx) => !!selectedPivot(ctx),
+			checked: pivotFieldsPaneOpen,
+			run: (ctx, opener) =>
+				togglePivotFieldsPane(ctx, opener instanceof HTMLElement ? opener : undefined),
+		},
 		pivotEdit({
 			id: 'pivot.refresh-all',
 			label: 'Refresh All PivotTables',

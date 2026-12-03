@@ -31,7 +31,10 @@ const FUNCTION_LABELS: Record<PivotAggregate, string> = {
  * column (or the group's value when subtotals sit above), None shows no subtotal, and Custom
  * shows a row or column for each chosen function.
  */
-export function openPivotFieldSettings(ctx: EditorContext): Promise<boolean | undefined> {
+export function openPivotFieldSettings(
+	ctx: EditorContext,
+	initial?: string,
+): Promise<boolean | undefined> {
 	const t = target(ctx);
 	const pivot = t ? pivotTableAt(t.ws, t.active) : undefined;
 	if (!t || !pivot) return Promise.resolve(undefined);
@@ -40,7 +43,7 @@ export function openPivotFieldSettings(ctx: EditorContext): Promise<boolean | un
 	const chosen = select(
 		ctx,
 		names.map((name) => [name, name] as const),
-		names[0],
+		initial && names.includes(initial) ? initial : names[0],
 		true,
 	);
 	const mode = radios(

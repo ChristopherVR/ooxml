@@ -104,6 +104,7 @@
 	background: var(--chrome);
 }
 .xve-comments-pane,
+.xve-pivot-pane,
 .xve-selection-pane,
 .xve-a11y-pane {
 	flex: none;
@@ -158,6 +159,90 @@
 .xve-a11y-list li > button:not(:first-child) {
 	align-self: flex-start;
 	margin-inline-start: 4px;
+}
+.xve-pivot-pane {
+	width: 280px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.xve-pivot-pane[hidden] {
+	display: none;
+}
+.xve-pivot-pane header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+.xve-pivot-pane h2 {
+	margin: 0;
+	font-size: 14px;
+}
+.xve-pivot-pane h3 {
+	margin: 0 0 2px;
+	font-size: 12px;
+}
+.xve-pivot-pane-note {
+	margin: 0;
+	padding: 4px 6px;
+	border-left: 3px solid var(--line);
+	font-size: 12px;
+}
+.xve-pivot-pane-fields {
+	margin: 0;
+	padding: 4px;
+	max-height: 200px;
+	overflow: auto;
+	list-style: none;
+	border: 1px solid var(--line);
+}
+.xve-pivot-pane-field label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.xve-pivot-pane-areas {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px;
+}
+.xve-pivot-pane-area ul {
+	margin: 0;
+	padding: 2px;
+	min-height: 48px;
+	list-style: none;
+	border: 1px solid var(--line);
+}
+.xve-pivot-pane-over {
+	outline: 2px dashed var(--accent, currentColor);
+}
+.xve-pivot-pane-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 2px 4px;
+	cursor: grab;
+}
+.xve-pivot-pane-item:focus-visible {
+	outline: 2px solid var(--accent, currentColor);
+	outline-offset: -2px;
+}
+.xve-pivot-pane-item-menu {
+	cursor: pointer;
+}
+.xve-pivot-pane-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+.xve-pivot-pane-live {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 .xve-comments-pane header {
 	display: flex;

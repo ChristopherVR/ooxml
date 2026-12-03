@@ -48,3 +48,23 @@ export async function recommendedPivotTables(
 	return (await import('./recommend')).recommendPivots(...args);
 }
 export { MAX_SHARED_PIVOT_CHARS, pivotShareable } from './share-limit';
+export {
+	PIVOT_AREAS,
+	PIVOT_NEEDS_FIELDS,
+	checkPivotField,
+	movePivotField,
+	pivotAreaItems,
+	pivotChecklistFields,
+	pivotFieldChecked,
+	pivotFieldIsNumeric,
+	pivotFieldLayout,
+	pivotLayoutPatch,
+	pivotLayoutsEqual,
+	removePivotField,
+	removePivotItem,
+	type PivotArea,
+	type PivotAreaItem,
+	type PivotFieldContext,
+	type PivotFieldLayout,
+	type PivotFieldResult,
+} from './field-areas';

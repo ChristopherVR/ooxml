@@ -18,6 +18,7 @@ import { WHAT_IF_STRINGS } from './what-if';
 import { SPARKLINE_STRINGS } from './sparklines';
 import { PIVOT_STRINGS } from './pivots';
 import { PIVOT_CONTEXT_STRINGS } from './pivot-context';
+import { PIVOT_FIELDS_STRINGS } from './pivot-fields';
 import { PIVOT_DESIGN_STRINGS } from './pivot-design';
 import { SLICER_STRINGS } from './slicers';
 import { PRINT_LAYOUT_STRINGS } from './print-layout';
@@ -42,6 +43,7 @@ export const COMMAND_TABLES: readonly Translations[] = [
 	SPARKLINE_STRINGS,
 	PIVOT_STRINGS,
 	PIVOT_CONTEXT_STRINGS,
+	PIVOT_FIELDS_STRINGS,
 	PIVOT_DESIGN_STRINGS,
 	SLICER_STRINGS,
 	PRINT_LAYOUT_STRINGS,

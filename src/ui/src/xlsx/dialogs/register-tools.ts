@@ -57,7 +57,9 @@ export function registerToolDialogs(ctx: EditorContext): void {
 	);
 	d.register('pivot-group', (c) => openPivotGroup(c));
 	d.register('pivot-group-dates', (c) => openPivotGroupDates(c));
-	d.register('pivot-field-settings', (c) => openPivotFieldSettings(c));
+	d.register('pivot-field-settings', (c, p) =>
+		openPivotFieldSettings(c, props<{ field?: string }>(p).field),
+	);
 	d.register('insert-slicer', (c) => openInsertSlicer(c));
 	d.register('slicer-settings', (c) => openSlicerSettings(c));
 	d.register('insert-timeline', (c) => openInsertTimeline(c));

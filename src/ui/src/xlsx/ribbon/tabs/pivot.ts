@@ -99,7 +99,7 @@ export function pivotAnalyzeTab(): RibbonTab {
 				label: 'Show',
 				controls: [
 					stack(
-						button('pivot.field-list'),
+						toggle('pivot.field-list'),
 						toggle('pivot.show-drill'),
 						toggle('pivot.show-headers'),
 					),
