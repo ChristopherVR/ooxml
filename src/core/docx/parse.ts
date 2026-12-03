@@ -6,11 +6,11 @@ import { declaredEntrySize, openZip } from '../opc/zip-limits';
 import { inspectPackageSignatures } from '../opc/signature/package';
 import { resolveDocxLimits } from './package-limits';
 import { PasswordRequiredError } from '../crypto/errors';
-import { twips } from './units';
+import { twips, twipsToPixels } from './units';
 import type { ZipArchiveIndex } from '../opc/zip-archive';
 import type { ZipLimits } from '../opc/zip-limits';
 import type { Block, DocumentModel, DocxLoadOptions, LoadedDocument } from './model';
-import { parseSignedTwips, parseTwips } from './simple-types';
+import { parseTwips } from './simple-types';
 import { parseEmbeddedFonts, parseFontTable } from './font-table';
 import { relationshipsPartFor, resolvePartPath } from '../opc/index';
 import { buildXml, children, first, getW, parseXml, type XmlDocument } from './xml';
@@ -19,6 +19,7 @@ import { sourceBookmarkEnds } from './bookmarks';
 import { parseParagraphStyleCatalog } from './paragraph-styles';
 import { parseBlocksFromContainer } from './block-parser';
 import { parseDocumentParts } from './document-parts';
+import { parseSectionPaper } from './sections';
 import { parseNumberingCatalog } from './numbering-parse';
 import { parseComments } from './comments';
 import { readCommentParts } from './comment-parts';
@@ -34,11 +35,6 @@ import { parseTableStyleCatalog } from './table-styles';
 import { parseTheme, parseColorSchemeMappingFromRoot, themeFontScriptsFromSettings } from './theme';
 import { readWordThemeMedia } from './theme-media';
 const STRICT_WORD_NS = 'http://purl.oclc.org/ooxml/wordprocessingml/main';
-
-const px = (value: string | undefined, fallback: number): number => {
-	const measure = parseSignedTwips(value);
-	return measure === undefined ? fallback : measure / 15;
-};
 
 import { type DrawingContext } from './drawing';
 import {
@@ -163,17 +159,16 @@ export async function readPackage(
 		parseBlocksFromContainer(body, '', drawings, sourceXml.includes('fldChar')),
 	);
 	const section = children(body, 'sectPr').at(-1);
-	const size = first(section, 'pgSz');
-	const margins = first(section, 'pgMar');
+	const paper = parseSectionPaper(section);
 	const model: DocumentModel = {
 		blocks,
 		page: {
-			width: px(getW(size, 'w'), 816),
-			height: px(getW(size, 'h'), 1056),
-			marginTop: px(getW(margins, 'top'), 96),
-			marginRight: px(getW(margins, 'right'), 96),
-			marginBottom: px(getW(margins, 'bottom'), 96),
-			marginLeft: px(getW(margins, 'left'), 96),
+			width: twipsToPixels(paper.pageWidthTwips),
+			height: twipsToPixels(paper.pageHeightTwips),
+			marginTop: twipsToPixels(paper.marginTopTwips),
+			marginRight: twipsToPixels(paper.marginRightTwips),
+			marginBottom: twipsToPixels(paper.marginBottomTwips),
+			marginLeft: twipsToPixels(paper.marginLeftTwips),
 		},
 		warnings: warningsFor(scanned),
 	};

@@ -1176,8 +1176,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Floating drawings resolve `wp14:sizeRelH` and `wp14:sizeRelV` independently from the
       page or margins before placement and painting. Word exports of `groupshape-relsize.docx`
       and its width-only and height-only variants verify the resulting group geometry.
-- [ ] **P2** Word reads a fractional page dimension in `w:pgSz` as whole twips. Using the same
-      dimensions also requires matching the text flow in affected corpus documents.
+- [x] **P2** Read fractional page settings as whole twips in the document model and section layout.
+- [ ] **P2** Match Word's text flow in the corpus documents with fractional page settings.
 - [x] **P2** An empty next-page section marker takes over the preceding terminal manual page
       break, as in `tdf121666_lostPage.docx`.
 - [x] **P2** An inserted blank page before an odd- or even-page section break uses the sheet

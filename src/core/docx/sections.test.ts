@@ -72,6 +72,35 @@ describe('sections', () => {
 		expect(await loaded.save()).toEqual(bytes);
 	});
 
+	it('reads fractional page geometry in whole twips and preserves the source package', async () => {
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${ns}"><w:body><w:p><w:pPr><w:spacing w:before="60.5"/></w:pPr><w:r><w:t>A4</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="11905.511811" w:h="16837.795275"/><w:pgMar w:top="-120.75" w:left="1440.9" w:bottom="72pt" w:right="1.44e3" w:header="720.75"/></w:sectPr></w:body></w:document>`,
+		);
+		const bytes = await zip.generateAsync({ type: 'uint8array' });
+		const loaded = await loadDocx(bytes);
+		expect(loaded.model.sections?.[0]).toMatchObject({
+			pageWidthTwips: 11905,
+			pageHeightTwips: 16837,
+			marginTopTwips: -120,
+			marginLeftTwips: 1440,
+			marginBottomTwips: 1440,
+			marginRightTwips: 1440,
+			headerDistanceTwips: 720,
+		});
+		expect(loaded.model.page).toMatchObject({
+			width: 11905 / 15,
+			height: 16837 / 15,
+			marginTop: -8,
+		});
+		expect(loaded.model.blocks[0]).not.toHaveProperty('spacingBeforeTwips');
+		const page = layoutDocumentModel(loaded.model, createFakeMeasurer()).pages[0];
+		expect(page?.widthPx).toBeCloseTo(11905 / 15);
+		expect(page?.heightPx).toBeCloseTo(16837 / 15);
+		expect(await loaded.save()).toEqual(bytes);
+	});
+
 	it.each([
 		['', '', [100, 68 / 3, 48]],
 		['<w:rtlGutter/>', '', [28, 284 / 3, 48]],
