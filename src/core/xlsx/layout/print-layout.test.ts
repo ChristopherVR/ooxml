@@ -82,6 +82,16 @@ it('fits complete rows and columns, ignores manual breaks, and handles hidden di
 	expect(paginateWorksheet(wb, 0).pages).toEqual([]);
 });
 
+it('fits Calc pages at the largest whole percent that fits', () => {
+	const { wb, edit } = setup();
+	wb.sheets[0]!.columns = [{ min: 0, max: 3, width: 65 }];
+	edit.setPageSetup(0, { fitToWidth: 2, fitToHeight: 0 });
+	const continuous = paginateWorksheet(wb, 0);
+	const calc = paginateWorksheet(wb, 0, undefined, { wholeScalePercent: true });
+	expect(calc.scale).toBe(Math.floor(continuous.scale * 100) / 100);
+	expect(calc.pages.map((page) => page.range)).toEqual(continuous.pages.map((page) => page.range));
+});
+
 it('uses a manual break spanning an explicit print area as Excel writes it', async () => {
 	const { wb, edit } = setup();
 	edit.setPageSetup(0, { printArea: parseRange('A1:B4')! });

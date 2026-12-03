@@ -228,7 +228,9 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 				sheets: workbook.sheets.map((candidate, i) => (i === index ? projected : candidate)),
 			};
 		}
-		const layout = paginateWorksheet(printWorkbook, index, metrics);
+		const layout = paginateWorksheet(printWorkbook, index, metrics, {
+			wholeScalePercent: calcProfile,
+		});
 		const calcFirstNumber = calcProfile
 			? sheet.pageSetup?.firstPageNumber || nextCalcPage
 			: undefined;

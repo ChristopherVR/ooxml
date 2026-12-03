@@ -113,6 +113,7 @@ export function paginateWorksheet(
 	workbook: Workbook,
 	sheetIndex: number,
 	outputMetrics?: GridMetrics,
+	options: { wholeScalePercent?: boolean } = {},
 ): PrintLayout {
 	const sheet = workbook.sheets[sheetIndex];
 	if (!sheet) throw new RangeError('Invalid worksheet.');
@@ -209,6 +210,11 @@ export function paginateWorksheet(
 				else high = middle;
 			}
 		scale = low;
+		if (options.wholeScalePercent && low > 0.1 && low < 1) {
+			// The continuous search can end just below an exact whole percent.
+			const percent = Math.ceil(low * 100);
+			scale = (fits(percent / 100) ? percent : percent - 1) / 100;
+		}
 	}
 	const manualBreaks = {
 		row: sheetPageBreaks(sheet, 'row').filter((entry) => entry.manual),
