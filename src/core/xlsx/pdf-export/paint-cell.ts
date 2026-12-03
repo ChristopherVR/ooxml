@@ -115,8 +115,7 @@ export function paintCellText(
 	const font: FontView = view.font;
 	const { x, y, w, h } = box;
 	const padding = calcProfile ? CALC_CELL_PADDING : 3;
-	// Wrapped cells reserve the grid's full layout padding even with a smaller print inset.
-	const available = Math.max(0, w - 2 * (view.wrap ? 3 : padding) - view.indentPx);
+	const available = Math.max(0, w - 2 * padding - view.indentPx);
 	const style = { family: font.family, size: font.sizePx, bold: font.bold, italic: font.italic };
 	const measure = (text: string) => staticPdfText(text, style, fonts).width;
 	if (view.shrink && !view.wrap) {
@@ -143,7 +142,13 @@ export function paintCellText(
 			view.numberOverflow ??
 			'#'.repeat(Math.max(1, Math.floor(available / Math.max(1, measure('#')))));
 	const lines = view.wrap ? wrapPdfText(source, available, measure) : source.split(/\r\n|\r|\n/);
-	const lineHeight = style.size * (calcProfile && !view.verticalText && lines.length > 1 ? 1 : 1.2);
+	const calcMultiline = calcProfile && !view.verticalText && lines.length > 1;
+	const face =
+		calcMultiline && view.wrap && fonts.has(font.family)
+			? fonts.pick(font.family, font.bold, font.italic, '')?.font
+			: undefined;
+	const lineHeight =
+		style.size * (face ? (face.ascent - face.descent) / face.unitsPerEm : calcMultiline ? 1 : 1.2);
 	const textHeight = lines.length * lineHeight;
 	const top =
 		view.vAlign === 'center'
@@ -151,6 +156,8 @@ export function paintCellText(
 			: view.vAlign === 'bottom'
 				? h - textHeight - 1
 				: 1;
+	const firstBaseline =
+		y + (calcProfile && view.vAlign === 'center' ? top : Math.max(1, top)) + style.size * 0.92;
 	const ink = parseColor(font.color);
 	const spill = spillBounds?.(
 		lines.reduce((widest, line) => Math.max(widest, measure(line)), 0) +
@@ -190,7 +197,7 @@ export function paintCellText(
 			(x + left + text.width <= clip.x || x + left >= clip.x + clip.w)
 		)
 			continue;
-		const baseline = y + Math.max(1, top) + style.size * 0.92 + line * lineHeight;
+		const baseline = firstBaseline + line * lineHeight;
 		if (!view.rotation && baseline > y + h + style.size) break;
 		if (text.missingGlyphs) warn('Some cell characters have no available font.');
 		text.paint(page, x + left, baseline);

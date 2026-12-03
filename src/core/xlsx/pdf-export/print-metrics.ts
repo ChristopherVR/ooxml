@@ -59,7 +59,6 @@ function calcGridMetrics(
 	family: string,
 	fonts: PdfFontSet,
 	calcAuthored: boolean,
-	referenceWidths: boolean,
 ) {
 	const face = fonts.has(family)
 		? fonts.pick(family, !!font.bold, !!font.italic, DIGITS)
@@ -73,7 +72,7 @@ function calcGridMetrics(
 	const suppliedAdvance = name === 'calibri' ? digitAdvance(font, name, fonts) : undefined;
 	// The reference device reports the digit advance in whole twips for authored widths.
 	const explicitDigit =
-		referenceWidths && !calcAuthored && suppliedAdvance !== undefined
+		!calcAuthored && suppliedAdvance !== undefined
 			? Math.floor(suppliedAdvance * (font.size ?? 11) * 20 + 1e-7) / 15
 			: digit;
 	const column = (width: number) => Math.max(0, Math.round(width * digit * 15) / 15);
@@ -108,7 +107,7 @@ export function pdfGridMetrics(
 	sheet: Worksheet,
 	fonts: PdfFontSet,
 	calcProfile = false,
-	referenceWidths = false,
+	refreshRowHeights = false,
 ) {
 	const font = workbook.styles[0]?.font ?? {};
 	const family = fontFamilyName(font, workbook.theme).trim().toLowerCase();
@@ -134,7 +133,7 @@ export function pdfGridMetrics(
 	);
 	const createMetrics = (model: Worksheet) =>
 		calcProfile
-			? calcGridMetrics(model, font, family, fonts, calcAuthored, referenceWidths)
+			? calcGridMetrics(model, font, family, fonts, calcAuthored)
 			: createPrintGridMetrics(model, {
 					column: (width) => columnWidthToPixels(width, digits.screen) * columnScale,
 					defaultColumn: defaultColumnPixels(model.defaultColWidth, digits.screen) * columnScale,
@@ -155,7 +154,7 @@ export function pdfGridMetrics(
 		const info = sheet.rowInfo.get(row);
 		if (
 			calcProfile &&
-			referenceWidths &&
+			refreshRowHeights &&
 			!calcAuthored &&
 			info?.height !== undefined &&
 			info.height > sheet.defaultRowHeight &&

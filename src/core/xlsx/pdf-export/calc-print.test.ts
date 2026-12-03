@@ -112,6 +112,19 @@ it('uses the Calc reference width for explicit Arial columns and pads the implic
 	expect(metrics.colWidth(1) * 0.75).toBeCloseTo(48.15);
 });
 
+it('wraps Calc cell text within the print insets', async () => {
+	const workbook = createWorkbook();
+	const sheet = workbook.sheets[0]!;
+	workbook.styles[0]!.font = { name: 'Arial', size: 10 };
+	workbook.styles.push({ ...workbook.styles[0]!, alignment: { wrapText: true } });
+	sheet.columns.push({ min: 0, max: 0, width: 9.14 });
+	sheet.rowInfo.set(0, { height: 46.25, customHeight: true });
+	putCell(sheet, 0, 0, { value: 'Should not affect other sheets', styleId: 1 });
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const page = await (await openPdf(bytes)).page(0);
+	expect(page.spans.map(({ text }) => text)).toEqual(['Should not', 'affect', 'other', 'sheets']);
+});
+
 it('prints referenced array formulas in Calc syntax without changing the workbook', async () => {
 	const workbook = createWorkbook({ sheets: ['Caption', 'Source Data'] });
 	const [caption, source] = workbook.sheets;
@@ -250,7 +263,7 @@ it('matches the three Calc pages for the Excel chart families fixture', async ()
 	);
 });
 
-it('measures authored widths and saved automatic heights for a refreshed Calc report', () => {
+it('uses measured Calibri widths for Calc imports and refreshes the saved automatic heights', () => {
 	const workbook = createWorkbook();
 	const sheet = workbook.sheets[0]!;
 	const normal = workbook.styles[0]!;
@@ -262,6 +275,7 @@ it('measures authored widths and saved automatic heights for a refreshed Calc re
 	sheet.rowInfo.set(1, { height: 18.75, customHeight: true });
 	const digits = Array.from({ length: 10 }, (_, digit) => [48 + digit, 1] as const);
 	const fonts = staticPdfFonts({ fonts: [{ family: 'Calibri', data: syntheticTrueType(digits) }] });
+	expect(pdfGridMetrics(workbook, 0, sheet, fonts, true).colWidth(0)).toBe(88);
 	const metrics = pdfGridMetrics(workbook, 0, sheet, fonts, true, true);
 	expect(metrics.colWidth(0)).toBe(88);
 	expect(metrics.rowHeight(0)).toBe(20);
