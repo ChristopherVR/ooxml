@@ -83,18 +83,24 @@ function resolvedShapeFill(spec: ShapeSpec, theme?: ThemeCatalog): DrawingFill |
 	return spec.fillRef.color ? { kind: 'solid', color: spec.fillRef.color } : undefined;
 }
 
-function resolvedShapeLine(spec: ShapeSpec, theme?: ThemeCatalog): DrawingLine | undefined {
+/** The outline properties before paint decides whether the line is visible. */
+export function resolveShapeLine(spec: ShapeSpec, theme?: ThemeCatalog): DrawingLine | undefined {
 	const ref = spec.lineRef;
 	if (!ref) return spec.line;
-	const themed =
-		theme?.formatScheme && resolveThemeLineStyle(theme.formatScheme, ref.index, ref.color);
-	const fallback = ref.color ? { fill: { kind: 'solid' as const, color: ref.color } } : undefined;
+	const scheme = theme?.formatScheme;
+	const themed = scheme && resolveThemeLineStyle(scheme, ref.index, ref.color);
+	// Word's built-in theme supplies 1, 1.5 and 2 pt widths when the package omits the scheme.
+	const widthEmu = scheme ? undefined : [12700, 19050, 25400][ref.index - 1];
+	const fallback: DrawingLine = {
+		...(widthEmu !== undefined ? { widthEmu } : {}),
+		...(ref.color ? { fill: { kind: 'solid', color: ref.color } } : {}),
+	};
 	return { ...(themed ?? fallback), ...spec.line };
 }
 
 /** The paint a shape ends up with, with Word's default style behind whatever the shape sets. */
 export function shapeAppearance(spec: ShapeSpec, theme?: ThemeCatalog): ShapeAppearance {
-	const line = resolvedShapeLine(spec, theme);
+	const line = resolveShapeLine(spec, theme);
 	const strokeWidthPx = (line?.widthEmu ?? DEFAULT_SHAPE_LINE_EMU) / EMU_PER_PIXEL;
 	const dashUnits = dashPatternUnits(line?.dash);
 	const lineCap = line?.cap === 'rnd' ? 'round' : line?.cap === 'sq' ? 'square' : undefined;

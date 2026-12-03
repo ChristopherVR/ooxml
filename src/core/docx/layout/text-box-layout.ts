@@ -4,7 +4,8 @@ import { layoutSections } from './page-flow';
 import type { LayoutBlock, LayoutColumns, LayoutRun } from './input';
 import { inFlow, type LayoutBlockBox } from './result';
 import { evaluatePresetShape, lookupPresetShape } from '../../geometry/preset-shape-evaluator';
-import { shapeAppearance } from '../shape-svg';
+import { resolveShapeLine } from '../shape-svg';
+import type { ThemeCatalog } from '../theme-model';
 import type { TextMeasurer } from './measure';
 
 // Text boxes laid out by the page engine: a box's paragraphs are measured and broken into lines by
@@ -66,19 +67,15 @@ function rotationOf(vertical: string | undefined): TextBoxLayout['rotation'] {
  * the `wps:bodyPr` insets and half the outline's width, which Word 16 keeps text clear of (measured:
  * a 6 pt outline wraps a line that fits inside a box without one).
  */
-function paddingOf(box: Sized, content: TextBoxContent) {
+function paddingOf(box: Sized, content: TextBoxContent, theme: ThemeCatalog | undefined) {
 	const px = (emu: number | undefined, fallback: number) => (emu ?? fallback) / EMU_PER_PIXEL;
 	const spec = box.shape;
 	const area =
 		spec && !spec.customGeometryXml && lookupPresetShape(spec.preset)
 			? evaluatePresetShape(spec.preset, box.widthPx, box.heightPx, spec.adjustments)?.textRect
 			: undefined;
-	const look = spec && shapeAppearance(spec);
-	const half = spec?.line
-		? Math.max(0, spec.line.widthEmu ?? 0) / (2 * EMU_PER_PIXEL)
-		: look && look.stroke !== 'none'
-			? look.strokeWidthPx / 2
-			: 0;
+	const line = spec && resolveShapeLine(spec, theme);
+	const half = Math.max(0, line?.widthEmu ?? 0) / (2 * EMU_PER_PIXEL);
 	const horizontalOverflowPx = {
 		left: px(content.insetLeftEmu, DEFAULT_INSETS_EMU.left),
 		right: px(content.insetRightEmu, DEFAULT_INSETS_EMU.right),
@@ -165,12 +162,13 @@ export function layoutTextBoxChain(
 	boxes: Sized[],
 	blocks: LayoutBlock[],
 	measurer: TextMeasurer,
+	theme?: ThemeCatalog,
 ): TextBoxLayout[] {
 	const flowing = blocks.map(breaksAsLines);
 	const single = boxes.length === 1;
 	const geometry = boxes.map((box, index) => {
 		const content = box.textBoxContent ?? { blocks: [] };
-		const inset = paddingOf(box, content);
+		const inset = paddingOf(box, content, theme);
 		const rotation = rotationOf(content.vertical);
 		const frameWidth = Math.max(1, box.widthPx - inset.left - inset.right);
 		const frameHeight = Math.max(1, box.heightPx - inset.top - inset.bottom);
@@ -255,6 +253,7 @@ export function createTextBoxLayouts(
 	adapt: AdaptTextBoxBlocks,
 	measurer: TextMeasurer,
 	note: (message: string) => void = () => {},
+	theme?: ThemeCatalog,
 ): TextBoxLayouts {
 	const chains = new Map<number, Sized[]>();
 	for (const image of storyTextBoxes(story, [])) {
@@ -281,7 +280,7 @@ export function createTextBoxLayouts(
 			)
 		)
 			note(VERTICAL_TEXT_NOTE);
-		return layoutTextBoxChain(boxes, source ? adapt(source.blocks) : [], measurer);
+		return layoutTextBoxChain(boxes, source ? adapt(source.blocks) : [], measurer, theme);
 	};
 	return {
 		layout(image) {

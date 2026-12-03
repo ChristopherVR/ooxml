@@ -371,5 +371,6 @@ export function storyTextBoxLayouts(
 		(blocks) => adaptDocumentModel({ ...base, blocks }, note, options).sections[0]?.blocks ?? [],
 		measurer,
 		note,
+		model.theme,
 	);
 }

@@ -124,6 +124,37 @@ describe('text box layout by the page engine', () => {
 		expect(frame.widthPx).toBeCloseTo(shape.width * PX_PER_INCH - 2 * frame.xPx, 6);
 	});
 
+	it.each([
+		['theme', 12700, undefined, 1],
+		['built-in theme', undefined, undefined, 1.5],
+		['explicit width', 12700, 50800, 4],
+	] as const)(
+		'reserves the %s outline width for an unpainted text box',
+		async (_label, themeWidth, width, pt) => {
+			const { model } = await loadDocx(await textBoxLayoutFixture([box('Wrapped')]));
+			const spec = must(drawings(model)[0]?.shape, 'box shape');
+			spec.lineRef = { index: 2 };
+			spec.line = { fill: { kind: 'none' }, ...(width !== undefined ? { widthEmu: width } : {}) };
+			if (themeWidth !== undefined)
+				model.theme = {
+					colors: {},
+					colorMapping: {},
+					fonts: { major: {}, minor: {} },
+					formatScheme: {
+						lineStyles: [{ widthEmu: 6350 }, { widthEmu: themeWidth }],
+						fillStyles: [],
+						effectStyles: [],
+						backgroundFillStyles: [],
+					},
+				};
+			const { pages } = layoutDocumentModel(model, measurer);
+			// Word's horizontal and vertical text insets both include half the resolved stroke width.
+			const { frame } = layoutOf(pages[0]?.floats?.[0]);
+			expect(frame.xPx).toBeCloseTo(9.6 + pt / 1.5, 6);
+			expect(frame.yPx).toBeCloseTo(4.8 + pt / 1.5, 6);
+		},
+	);
+
 	it('flows the text a linked box cannot fit into the next box, at that box’s width', async () => {
 		const placed = await floats();
 		const first = layoutOf(placed.get('Linked first'));
