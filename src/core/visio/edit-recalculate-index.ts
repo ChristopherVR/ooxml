@@ -19,7 +19,6 @@ import {
 	UnresolvedReference,
 	referenceKey,
 	visioRecalculationContext,
-	type VisioRecalculationContext,
 } from './edit-recalculate-context';
 
 import {
