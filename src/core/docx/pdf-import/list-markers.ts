@@ -46,7 +46,7 @@ const STRONG = new Set([
 const WEAK = new Set([...'-\u2013\u2014']);
 const SYMBOL_FONT = /symbol|wingdings|webdings|dingbat/i;
 const NUMBER =
-	/^(\()?(\d{1,3}(?:\.\d{1,3}){0,3}|[a-zA-Z]|[ivxlcdm]{2,6}|[IVXLCDM]{2,6})([.)])?(?=\s)/;
+	/^(\()?(\d{1,3}(?:\.\d{1,3}){0,3}|[a-zA-Z]|[ivxlcdm]{2,6}|[IVXLCDM]{2,6})([.)°])?(?=\s)/;
 
 function roman(text: string): number {
 	const values: Record<string, number> = { i: 1, v: 5, x: 10, l: 50, c: 100, d: 500, m: 1000 };
@@ -73,6 +73,8 @@ function parseNumber(text: string): Parsed | undefined {
 	if (!match) return undefined;
 	const [, open = '', token = '', close = ''] = match;
 	if (open && close !== ')') return undefined;
+	// "1°", "2°" (numbers with an ordinal indicator) only follow a plain number of one or two digits.
+	if (close === '°' && !/^\d{1,2}$/.test(token)) return undefined;
 	const dotted = /^\d+(\.\d+)+$/.test(token);
 	if (!close && !dotted) return undefined;
 	const base = { prefix: open, suffix: close, depth: 1 };
