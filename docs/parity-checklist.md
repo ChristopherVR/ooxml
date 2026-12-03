@@ -757,6 +757,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Preserve the selectable space before a dotted tab leader when the first whole
       dot cell starts to the right of the preceding text. The text lines in
       `tdf154319-ToC_with_s_and_d` match Word.
+- [x] **P2** Align batches of dotted tab leaders on Word's PDF device grid. Native controls
+      cover four fonts and four sizes. `tdf154319-ToC_with_s_and_d` and `hyperlink` match
+      Word pixel for pixel at 96 DPI.
 - [x] **P2** Keep an exact-height row intact when only its text would fit before a page break.
       In `tdf129575-directAfter`, row 15 starts on the third page as it does in Word.
 - [x] **P2** Give an empty continuation page to the continuous section whose contents start

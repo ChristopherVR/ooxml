@@ -447,6 +447,18 @@ export class DocxPdfText {
 				...(space ? { word: wordSpacing(scale, embedded.width(' ') * sizePx) } : {}),
 			};
 			const shown = space ? `${text} ` : text;
+			if (fragment.leader === 'dot' && !this.origin && text[0] === '.' && this.leaders) {
+				const leader = this.leaders.dotLeaderPdfPlacement(
+					x,
+					length,
+					fragment.widthPx,
+					drawPx,
+					page.width / 0.75,
+					embedded.pdfWidth?.('.') ?? Math.round(embedded.width('.') * 1000),
+				);
+				x = leader.x;
+				Object.assign(options, leader.spacing);
+			}
 			const placement = this.leaders?.applyWordPlacement(
 				this.#line,
 				fragment,

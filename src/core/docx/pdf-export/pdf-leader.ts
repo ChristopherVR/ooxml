@@ -6,6 +6,43 @@ import { leaderOriginPx } from '../layout/leader-origin';
 import { tabLeaderRun } from '../layout/tab-leader';
 import type { LayoutFontSpec, LayoutFragment } from '../layout/index';
 import type { DocxPdfText } from './pdf-text';
+import { wordPdfTextRunColumnPx } from './pdf-word-baseline';
+
+const ROWS_PER_PX = 600 / 96;
+const LEADER_CHUNK = 32;
+
+/**
+ * Word snaps each batch of 32 leader dots back to the scaled PDF column grid.
+ * Keep one selectable text run by writing the shift between batches as a PDF text adjustment.
+ */
+export function dotLeaderPdfPlacement(
+	x: number,
+	dots: number,
+	width: number,
+	drawSize: number,
+	pageWidth: number,
+	glyphWidthEm: number,
+) {
+	const pitch = width / dots;
+	const column = (offset: number) =>
+		wordPdfTextRunColumnPx(Math.round((x + offset * pitch) * ROWS_PER_PX), pageWidth);
+	const adjustments: number[] = [];
+	const start = column(0);
+	let previous = start;
+	for (let i = LEADER_CHUNK; i < dots; i += LEADER_CHUNK) {
+		const next = column(i);
+		adjustments[i - 1] = ((previous + LEADER_CHUNK * pitch - next) * 1000) / drawSize;
+		previous = next;
+	}
+	return {
+		x: start,
+		spacing: {
+			scale: 100,
+			character: pitch - (glyphWidthEm * drawSize) / 1000,
+			adjustments,
+		},
+	};
+}
 
 /**
  * The characters of `fragment`'s leader and where they go in the space `text` draws in, from `x`,
