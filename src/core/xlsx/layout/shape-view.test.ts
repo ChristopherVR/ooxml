@@ -57,6 +57,21 @@ describe('shapeSvg', () => {
 		expect(svg).toContain('A text box');
 	});
 
+	it('keeps authored DrawingML letter spacing in the shape SVG', () => {
+		const svg = shapeSvg(
+			{
+				kind: 'shape',
+				geometry: 'rect',
+				frame: { x: 0, y: 0, width: 0, height: 0 },
+				text: { paragraphs: [{ runs: [{ text: 'AVAIL', spacingPt: 20 }] }], text: 'AVAIL' },
+			},
+			300,
+			80,
+		);
+		expect(svg).toContain('letter-spacing="26.67"');
+		expect(svg).toContain('>AVAIL</text>');
+	});
+
 	it('draws a connector as an unfilled line and a group from its children', async () => {
 		const line = await shapeByName('Line');
 		expect(shapeSvg(line.node, 210, 50, { theme: line.theme })).toContain('fill="none"');

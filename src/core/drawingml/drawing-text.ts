@@ -1,6 +1,7 @@
 // DrawingML text body reader (`a:txBody`, `dsp:txBody`, `c:txPr`) over the DOM.
 import { parseDrawingColorIn } from './drawing-color';
 import { NS, booleanAttribute, children, elements, first, type XmlElement } from './dom';
+import { drawingIntegerValue } from './text-paragraph-codec';
 import type {
 	DrawingTextBody,
 	DrawingTextParagraph,
@@ -25,6 +26,10 @@ function parseProperties(properties: XmlElement | undefined): Omit<DrawingTextRu
 	const parsed: Omit<DrawingTextRun, 'text'> = {};
 	const size = Number.parseInt(properties?.getAttribute('sz') ?? '', 10);
 	if (Number.isFinite(size)) parsed.sizePt = size / 100;
+	const spacing = drawingIntegerValue(properties?.getAttribute('spc') ?? undefined);
+	if (spacing !== undefined) parsed.spacingPt = spacing / 100;
+	const kern = drawingIntegerValue(properties?.getAttribute('kern') ?? undefined);
+	if (kern !== undefined) parsed.kernPt = kern / 100;
 	const bold = booleanAttribute(properties, 'b');
 	if (bold !== undefined) parsed.bold = bold;
 	const italic = booleanAttribute(properties, 'i');

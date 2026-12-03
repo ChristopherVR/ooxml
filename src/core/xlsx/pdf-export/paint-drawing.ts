@@ -94,6 +94,13 @@ export async function prepareDrawings(
 	const refs = createRefEvaluator(workbook, calc, { sheet: sheetIndex });
 	const results: WorksheetDrawing[] = [];
 	const controls = sheet.drawings.filter(isFormControl);
+	const printFont = (family: string) =>
+		fonts.prefers(primaryFamily(family)) ? primaryFamily(family) : family;
+	const textAscent = (family: string, bold: boolean, italic: boolean) => {
+		const name = printFont(family);
+		const face = fonts.has(name) ? fonts.pick(name, bold, italic, '')?.font : undefined;
+		return face ? face.ascent / face.unitsPerEm : undefined;
+	};
 	for (const drawing of sheet.drawings) {
 		if (drawingIsHidden(drawing)) continue;
 		if (drawing.kind === 'formControl' && drawing.printObject === false) continue;
@@ -165,7 +172,11 @@ export async function prepareDrawings(
 							}
 						: {}),
 				});
-			} else if (shape) markup = shapeSvg(shape, box.w, box.h, { theme: workbook.theme });
+			} else if (shape)
+				markup = shapeSvg(shape, box.w, box.h, {
+					theme: workbook.theme,
+					...(calcPrint && { textAscent }),
+				});
 			else if (drawing.kind === 'smartArt') {
 				const anchor = anchorToPixelBox(
 					sheet,
@@ -176,7 +187,10 @@ export async function prepareDrawings(
 			} else if (drawing.kind === 'formControl') {
 				const { state } = controlStateIn(workbook, sheetIndex, controls, drawing);
 				markup = formControlSvg(drawing, state, box.w, box.h, {
-					items: controlListItems(workbook, sheetIndex, drawing),
+					items:
+						calcPrint && drawing.controlType === 'dropdown'
+							? []
+							: controlListItems(workbook, sheetIndex, drawing),
 				});
 			}
 			const svg = markup && (await parseSvgMarkup(markup));
@@ -202,9 +216,7 @@ export async function prepareDrawings(
 						images,
 						fonts,
 						1,
-						calcPrint && chart
-							? (family) => (fonts.prefers(primaryFamily(family)) ? primaryFamily(family) : family)
-							: undefined,
+						calcPrint && (chart || shape) ? printFont : undefined,
 					);
 					page.restore();
 					for (const reason of result.omitted) omit(kind, reason);

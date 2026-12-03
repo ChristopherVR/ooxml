@@ -89,6 +89,10 @@ export interface DrawingTextRun {
 	text: string;
 	/** Font size in points. */
 	sizePt?: number;
+	/** Additional advance between characters, in points. */
+	spacingPt?: number;
+	/** Minimum font size at which pair kerning is enabled, in points. */
+	kernPt?: number;
 	bold?: boolean;
 	italic?: boolean;
 	underline?: boolean;

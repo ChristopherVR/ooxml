@@ -16,6 +16,7 @@ interface Run {
 	underline: boolean;
 	strike: boolean;
 	letterSpacing: number;
+	kerning?: number[];
 	width: number;
 	link: string | null;
 }
@@ -154,12 +155,19 @@ function drawRow(
 		const letterSpacing = number(span.getAttribute('letter-spacing'));
 		const decoration = inherited(span, 'text-decoration') ?? '';
 		const encoded = font.kind === 'embedded' ? raw : font.encoded;
+		const characters = [...encoded];
+		const face = font.kind === 'embedded' ? font.font : undefined;
+		const kerning =
+			face && inherited(span, 'font-kerning') === 'normal'
+				? characters.slice(1).map((right, i) => face.kern(characters[i]!, right) * 1000)
+				: undefined;
 		const width =
 			(font.kind === 'embedded' ? font.font.width(raw) : pdfTextWidth(encoded, font.baseFont)) *
 				size +
-			letterSpacing * [...encoded].length;
+			letterSpacing * characters.length +
+			((kerning?.reduce((sum, value) => sum + value, 0) ?? 0) * size) / 1000;
 		total += width;
-		chars += [...encoded].length;
+		chars += characters.length;
 		spaces += (encoded.match(/ /g) ?? []).length;
 		runs.push({
 			text: encoded,
@@ -171,6 +179,7 @@ function drawRow(
 			underline: decoration.includes('underline'),
 			strike: decoration.includes('line-through'),
 			letterSpacing,
+			...(kerning && { kerning }),
 			width,
 			link: span.getAttribute('data-pdf-text-link'),
 		});
@@ -200,7 +209,11 @@ function drawRow(
 			baseline,
 			width: advance,
 			decorationThickness: run.size * 0.06,
-			spacing: { word: wordSpacing, character: run.letterSpacing + distribute },
+			spacing: {
+				word: wordSpacing,
+				character: run.letterSpacing + distribute,
+				...(run.kerning && { kerning: run.kerning }),
+			},
 		});
 		page.restore();
 		if (run.link && run.alpha > 0 && advance > 0) {

@@ -29,6 +29,7 @@ interface Context {
 	equations:
 		| { paragraphs: NonNullable<ShapeNode['equationParagraphs']>; scale: number }[]
 		| undefined;
+	textAscent?: ((family: string, bold: boolean, italic: boolean) => number | undefined) | undefined;
 }
 
 const escapeXml = (text: string) =>
@@ -43,8 +44,13 @@ const POINT_PX = 96 / 72;
 const DEFAULT_FONT_PT = 11;
 
 /** Greedy wrap with an average glyph width estimate (the core has no text measurer). */
-export function wrapShapeLine(text: string, widthPx: number, fontPx: number): string[] {
-	const perLine = Math.max(1, Math.floor(widthPx / (fontPx * 0.52)));
+export function wrapShapeLine(
+	text: string,
+	widthPx: number,
+	fontPx: number,
+	spacingPx = 0,
+): string[] {
+	const perLine = Math.max(1, Math.floor(widthPx / Math.max(1, fontPx * 0.52 + spacingPx)));
 	if (text.length <= perLine) return [text];
 	const lines: string[] = [];
 	let current = '';
@@ -63,6 +69,8 @@ function paragraphText(body: DrawingTextBody, paragraph: DrawingTextParagraph) {
 	return {
 		text: paragraph.runs.map((run) => run.text).join(''),
 		sizePt: first?.sizePt ?? paragraph.defaultProperties?.sizePt ?? DEFAULT_FONT_PT,
+		spacingPt: first?.spacingPt ?? paragraph.defaultProperties?.spacingPt ?? 0,
+		kernPt: first?.kernPt ?? paragraph.defaultProperties?.kernPt,
 		bold: first?.bold ?? paragraph.defaultProperties?.bold ?? false,
 		italic: first?.italic ?? paragraph.defaultProperties?.italic ?? false,
 		typeface: first?.typeface ?? paragraph.defaultProperties?.typeface,
@@ -100,6 +108,8 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 	const lines: {
 		text: string;
 		fontPx: number;
+		spacingPx: number;
+		kerning: 'normal' | 'none' | undefined;
 		color: string;
 		bold: boolean;
 		italic: boolean;
@@ -117,6 +127,7 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 	for (const paragraph of paragraphs) {
 		const info = paragraphText(body, paragraph);
 		const fontPx = info.sizePt * POINT_PX * ctx.scale;
+		const spacingPx = info.spacingPt * POINT_PX * ctx.scale;
 		const color =
 			shapeColor(info.color, ctx.theme) ??
 			shapeColor(node.style?.font?.color, ctx.theme) ??
@@ -130,11 +141,14 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 		const wrapped =
 			node.wrapText === false
 				? authoredLines
-				: authoredLines.flatMap((line) => wrapShapeLine(line, innerW, fontPx));
+				: authoredLines.flatMap((line) => wrapShapeLine(line, innerW, fontPx, spacingPx));
 		for (const text of wrapped)
 			lines.push({
 				text,
 				fontPx,
+				spacingPx,
+				kerning:
+					info.kernPt === undefined ? undefined : info.sizePt >= info.kernPt ? 'normal' : 'none',
 				color,
 				bold: info.bold,
 				italic: info.italic,
@@ -161,9 +175,11 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 					? rect.x + left + innerW
 					: rect.x + left;
 		const anchorAttr = line.align === 'ctr' ? 'middle' : line.align === 'r' ? 'end' : 'start';
-		const baseline = y + (heights[index] ?? 0) * 0.8;
+		const ascent = ctx.textAscent?.(line.family, line.bold, line.italic);
+		const baseline =
+			y + (ascent === undefined ? (heights[index] ?? 0) * 0.8 : line.fontPx * ascent);
 		y += heights[index] ?? 0;
-		return `<text x="${round(x)}" y="${round(baseline)}" font-family="${escapeXml(line.family)}" font-size="${round(line.fontPx)}" fill="${escapeXml(line.color)}" text-anchor="${anchorAttr}"${line.bold ? ' font-weight="bold"' : ''}${line.italic ? ' font-style="italic"' : ''}>${escapeXml(line.text)}</text>`;
+		return `<text x="${round(x)}" y="${round(baseline)}" font-family="${escapeXml(line.family)}" font-size="${round(line.fontPx)}" fill="${escapeXml(line.color)}" text-anchor="${anchorAttr}"${line.spacingPx ? ` letter-spacing="${round(line.spacingPx)}"` : ''}${line.kerning ? ` font-kerning="${line.kerning}"` : ''}${line.bold ? ' font-weight="bold"' : ''}${line.italic ? ' font-style="italic"' : ''}>${escapeXml(line.text)}</text>`;
 	});
 	return `<g clip-path="url(#${escapeXml(clip)})">${spans.join('')}</g>`;
 }
@@ -309,6 +325,8 @@ export function shapeSvg(
 		scale?: number;
 		idPrefix?: string;
 		equations?: Context['equations'];
+		/** Ascent in ems for the font used by the print device. */
+		textAscent?: Context['textAscent'];
 	} = {},
 ): string {
 	const w = Math.max(1, widthPx);
@@ -321,6 +339,7 @@ export function shapeSvg(
 		counter: { n: 0 },
 		defs: [],
 		equations: options.equations,
+		textAscent: options.textAscent,
 	};
 	const body = drawNode({ ...node, rotation: node.rotation ?? 0 }, { x: 0, y: 0, w, h }, ctx);
 	const defs = ctx.defs.length ? `<defs>${ctx.defs.join('')}</defs>` : '';

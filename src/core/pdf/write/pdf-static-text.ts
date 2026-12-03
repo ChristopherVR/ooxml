@@ -1,4 +1,9 @@
-import { PdfFontSet, type PdfEmbeddedFont, type PdfFontFile } from './pdf-embedded-font';
+import {
+	PdfFontSet,
+	type PdfEmbeddedFont,
+	type PdfFontFile,
+	type PdfPairKerning,
+} from './pdf-embedded-font';
 import { encodeWinAnsi, pdfBaseFont, pdfTextWidth } from './pdf-fonts';
 import type { PdfVectorPage } from './pdf-vector';
 
@@ -8,7 +13,10 @@ export interface StaticPdfFontOptions {
 	pdfA?: boolean;
 }
 
-export function staticPdfFonts(options: StaticPdfFontOptions): PdfFontSet {
+export function staticPdfFonts(
+	options: StaticPdfFontOptions,
+	pairKerning?: PdfPairKerning,
+): PdfFontSet {
 	const substitutions = new Map(
 		Object.entries(options.fontSubstitutions ?? {}).map(([family, face]) => [
 			family.toLowerCase(),
@@ -17,6 +25,7 @@ export function staticPdfFonts(options: StaticPdfFontOptions): PdfFontSet {
 	);
 	return new PdfFontSet(options.fonts, {
 		embedAll: options.pdfA === true,
+		...(pairKerning && { pairKerning }),
 		substitute: (family) => substitutions.get(family.trim().toLowerCase()),
 	});
 }

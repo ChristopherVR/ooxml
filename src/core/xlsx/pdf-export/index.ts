@@ -41,6 +41,7 @@ import { calcPivotPrint } from './calc-pivot-print';
 import { calcCompactCells, calcCompactReports } from './calc-pivot-compact';
 import { refreshedPivotsOnPage } from './calc-pivot-paint-refresh';
 import { SourceIndex } from '../read/package';
+import { pairKerning } from '../../text/truetype/kerning';
 
 export interface XlsxPdfOptions extends StaticPdfFontOptions, PdfOptimizeOptions {
 	/** Defaults to visible worksheets. Explicit indices are zero-based. */
@@ -117,6 +118,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 					fontSubstitutions: { 'Aptos Narrow': 'Arial Narrow', ...options.fontSubstitutions },
 				}
 			: options,
+		pairKerning,
 	);
 	const pages: PdfVectorPage[] = [];
 	const sheets: XlsxPdfReport['sheets'] = [];
