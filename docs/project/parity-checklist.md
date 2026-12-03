@@ -487,7 +487,7 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Closed: the source calcPr attributes are kept (calcId included), and `fullCalcOnLoad="1"` is
       written only for a formula without a cached result or after an edit that was not
       recalculated (`Workbook.valuesStale`, set by `edit/session-calc.ts`).
-- [ ] **P1** `.xlsb` is detected and refused (`load/detect.ts`); `.ods` is not read or written.
+- [ ] **P1** `.xlsb` is detected and refused (`load/detect.ts`). `.ods` and flat `.fods` are read and `.ods` is written (`ooxml-core/xlsx/ods`, measured against Excel 16 `SaveAs` format 60); still open for `.ods`: data validation, conditional formatting, charts, images and pivot tables are reported as dropped rather than converted, rich text runs read as plain text, row and column outline groups are read but not written, and Excel itself keeps no freeze panes in its own `.ods` export.
 - [x] **P1** x14 data validation uses the shared validation model and editor. Cross-sheet lists,
       both formula operands, messages, flags, reference updates, clearing and undo survive save;
       unknown rule markup and collection settings are retained. Evidence: the Excel-authored
