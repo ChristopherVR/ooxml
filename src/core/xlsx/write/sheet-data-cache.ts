@@ -18,7 +18,10 @@ interface CachedSheetData {
 	cells: Float64Array;
 	/** The text of each string cell, in model iteration order (the `code` of a text tuple is its index). */
 	texts: string[];
-	/** Distinct texts in first-use order, with the shared string id each had when `xml` was built. */
+	/**
+	 * Distinct texts in the order the writer first uses them (rows, then columns, ascending), with
+	 * the shared string id each had when `xml` was built.
+	 */
 	unique: string[];
 	ids: number[];
 	xml: string;
@@ -46,12 +49,15 @@ function plainText(cell: Cell): string | undefined {
 		: undefined;
 }
 
-function snapshot(sheet: Worksheet): Pick<CachedSheetData, 'cells' | 'texts'> | undefined {
+function snapshot(
+	sheet: Worksheet,
+): (Pick<CachedSheetData, 'cells' | 'texts'> & { order: string[] }) | undefined {
 	let count = 0;
 	for (const row of sheet.rows.values()) count += row.size;
 	if (count < MIN_CELLS || count > MAX_CELLS) return undefined;
 	const cells = new Float64Array(count * STRIDE);
 	const texts: string[] = [];
+	const used: [row: number, col: number, text: string][] = [];
 	let offset = 0;
 	for (const [row, contents] of sheet.rows) {
 		for (const [col, cell] of contents) {
@@ -63,6 +69,7 @@ function snapshot(sheet: Worksheet): Pick<CachedSheetData, 'cells' | 'texts'> | 
 				cells[offset++] = KIND_TEXT;
 				cells[offset++] = texts.length;
 				texts.push(text);
+				used.push([row, col, text]);
 				continue;
 			}
 			const code = scalarCode(cell);
@@ -71,7 +78,10 @@ function snapshot(sheet: Worksheet): Pick<CachedSheetData, 'cells' | 'texts'> | 
 			cells[offset++] = code;
 		}
 	}
-	return { cells, texts };
+	// The writer visits rows and columns in ascending order whatever the model's map order is.
+	used.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+	const order = [...new Set(used.map((entry) => entry[2]))];
+	return { cells, texts, order };
 }
 
 function matches(sheet: Worksheet, previous: CachedSheetData): boolean {
@@ -132,15 +142,18 @@ export function reusableSheetDataXml(ctx: CellWriteContext, sheet: Worksheet): s
 		cache.delete(sheet);
 		return xml;
 	}
-	// Re-intern each distinct text (already in the table) to record the id this write assigned.
-	// Kept in id order: that is the order a fresh write interned them, whatever the map order
-	// (rows or columns inserted out of order are written sorted).
-	const seen = new Map<string, number>();
-	for (const text of captured.texts) if (!seen.has(text)) seen.set(text, ctx.strings.id(text));
-	const pairs = [...seen].sort((x, y) => x[1] - y[1]);
-	const unique = pairs.map((pair) => pair[0]);
-	const ids = pairs.map((pair) => pair[1]);
+	// Re-intern each distinct text (already in the table) to record the id this write assigned,
+	// in the order a fresh write first uses them: a replay must hand out new ids in that order.
+	const unique = captured.order;
+	const ids = unique.map((text) => ctx.strings.id(text));
 	ctx.strings.referenceCount = referencesBefore + captured.texts.length;
-	cache.set(sheet, { styleCount: ctx.styleCount, ...captured, unique, ids, xml });
+	cache.set(sheet, {
+		styleCount: ctx.styleCount,
+		cells: captured.cells,
+		texts: captured.texts,
+		unique,
+		ids,
+		xml,
+	});
 	return xml;
 }

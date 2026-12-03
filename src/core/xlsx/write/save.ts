@@ -19,9 +19,9 @@ import { writeWorksheet, type SaveContext } from './worksheet';
 import { PivotWritePlan } from '../pivot/write';
 import { SlicerWritePlan } from '../slicer/write-plan';
 
-/** Compressed parts of each workbook's last saves, so a re-save copies the sheets that did not change. */
 /** Raw part bytes one open workbook may keep for re-saves (the compressed copies add to it). */
 const MAX_MEMO_BYTES = 32 * 1024 * 1024;
+/** Compressed parts of each workbook's last saves, so a re-save copies the sheets that did not change. */
 const compressedParts = new WeakMap<Workbook, CompressedPartMemo>();
 
 /** Workbook relationships regenerated on save (everything else in the source is kept). */

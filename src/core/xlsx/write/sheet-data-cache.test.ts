@@ -115,4 +115,24 @@ describe('reusable sheet data with text cells', () => {
 		// The rejected replay interned nothing before the fresh write.
 		expect(intern.mock.calls.length).toBeGreaterThanOrEqual(ROWS * TEXT_COLS);
 	});
+
+	it('refuses a replay whose new ids would follow another order than the sheet first uses them', () => {
+		const filled = (name: string, texts: string[]): Worksheet => {
+			const sheet = createWorksheet(name, 1);
+			texts.forEach((value, c) => putCell(sheet, 0, c, { value }));
+			for (let r = 1; r <= 2_000; r++) putCell(sheet, r, 0, { value: r + 0.5 });
+			return sheet;
+		};
+		const first = filled('One', ['X', 'Y', 'Z', 'P']);
+		const second = filled('Two', ['Q', 'P']);
+		const save = (write: (ctx: CellWriteContext, sheet: Worksheet) => string) => {
+			const ctx = context();
+			const xml = [first, second].map((sheet) => write(ctx, sheet));
+			return { xml, strings: ctx.strings.xml() };
+		};
+		save(reusableSheetDataXml);
+		putCell(first, 0, 3, { value: 'Y' });
+		const cached = save(reusableSheetDataXml);
+		expect(cached).toEqual(save(sheetDataXml));
+	});
 });
