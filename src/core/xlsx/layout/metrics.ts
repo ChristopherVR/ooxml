@@ -131,7 +131,7 @@ interface PrintGridSizes {
 	defaultColumn: number;
 	defaultRow: number;
 	column: (width: number) => number;
-	row: (height: number) => number;
+	row: (height: number, row?: number) => number;
 }
 
 /** Device-specific grid dimensions in CSS pixels. */
@@ -157,7 +157,7 @@ function gridMetrics(
 	const rowOverrides: [number, number][] = [];
 	for (const [r, info] of sheet.rowInfo) {
 		if (info.hidden) rowOverrides.push([r, 0]);
-		else if (info.height !== undefined) rowOverrides.push([r, rowPx(info.height)]);
+		else if (info.height !== undefined) rowOverrides.push([r, rowPx(info.height, r)]);
 	}
 	const rows = new AxisMetrics(defaultRowPx, MAX_ROW + 1, rowOverrides);
 

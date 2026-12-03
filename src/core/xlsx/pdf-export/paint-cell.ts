@@ -153,6 +153,8 @@ export function paintCellText(
 		source =
 			view.numberOverflow ??
 			'#'.repeat(Math.max(1, Math.floor(available / Math.max(1, measure('#')))));
+	if (calcProfile && view.isError && !view.wrap && !view.rotation && measure(source) > available)
+		source = '###';
 	const lines = view.wrap ? wrapPdfText(source, available, measure) : source.split(/\r\n|\r|\n/);
 	const calcMultiline = calcProfile && !view.verticalText && lines.length > 1;
 	const face =

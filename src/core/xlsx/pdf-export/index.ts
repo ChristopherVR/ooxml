@@ -23,9 +23,14 @@ import {
 	type Worksheet,
 } from '..';
 import { calcPrintPages } from './calc-print';
-import { calcFormulaCaption } from './calc-formula-caption';
-import { CALC_MISSING_OPERATOR, calcOperatorValues } from './calc-formula-values';
+import { calcFormulaCaptions } from './calc-formula-caption';
+import {
+	CALC_MISSING_OPERATOR,
+	calcCachedIntersectionError,
+	calcOperatorValues,
+} from './calc-formula-values';
 import { getCell } from '../cells';
+import { isSpilledCell } from '../formula/spill';
 import { fillRect, paintCellBorders, paintCellSurface, paintCellText } from './paint-cell';
 import { hiddenDrawingBounds, prepareDrawings } from './paint-drawing';
 import { paintPrintHeaders } from './paint-header';
@@ -119,7 +124,8 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 	const omitted = new Map<string, XlsxPdfReport['omitted'][number]>();
 	let downsampledPictures = 0;
 	const date = options.now ?? new Date();
-	const printValues = calcProfile ? calcOperatorValues(workbook, date) : workbook;
+	const calcCaption = calcProfile ? calcFormulaCaptions(workbook, calcSource) : undefined;
+	const printValues = calcCaption ? calcOperatorValues(workbook, date, calcCaption) : workbook;
 	const calc = createCalcEngine(printValues, { now: () => date });
 	const title = options.fileName ?? workbook.properties.title ?? '';
 	const warnFor = (name: string) => (message: string) => notes.add(`${name}: ${message}`);
@@ -234,11 +240,18 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 				...(tableStyle ? { tableStyle } : {}),
 			});
 			if (calcProfile && view.text) {
+				const original = getCell(sheet, row, col);
 				const projectedValue = getCell(printValues.sheets[index]!, row, col)?.value;
 				if (projectedValue === CALC_MISSING_OPERATOR) view.text = 'Err:509';
 				else {
-					const caption = calcFormulaCaption(workbook, sheet, row, col);
+					const caption = calcCaption?.(sheet, row, col);
 					if (caption !== undefined) view.text = caption;
+					else if (calcCachedIntersectionError(original)) view.text = '#NAME?';
+					else if (
+						typeof projectedValue === 'boolean' &&
+						(original?.dynamicArray || isSpilledCell(original))
+					)
+						view.text = projectedValue ? '1' : '0';
 				}
 			}
 			return view;

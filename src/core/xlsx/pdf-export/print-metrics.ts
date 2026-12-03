@@ -59,6 +59,7 @@ function calcGridMetrics(
 	family: string,
 	fonts: PdfFontSet,
 	calcAuthored: boolean,
+	exactRows: ReadonlySet<number>,
 ) {
 	const face = fonts.has(family)
 		? fonts.pick(family, !!font.bold, !!font.italic, DIGITS)
@@ -69,7 +70,8 @@ function calcGridMetrics(
 	const measured = !font.bold && !font.italic ? CALC_DIGIT_ADVANCE.get(name) : undefined;
 	const advance = measured ?? digitAdvance(font, name, fonts) ?? 5.663 / 11;
 	const digit = (advance * (font.size ?? 11) * 96) / 72;
-	const suppliedAdvance = name === 'calibri' ? digitAdvance(font, name, fonts) : undefined;
+	const suppliedAdvance =
+		name === 'calibri' || name === 'arial narrow' ? digitAdvance(font, name, fonts) : undefined;
 	// The reference device reports the digit advance in whole twips for authored widths.
 	const explicitDigit =
 		suppliedAdvance !== undefined
@@ -87,9 +89,9 @@ function calcGridMetrics(
 					: column(8.5);
 	// The native Calc references retain twip heights on Calc-authored files. Imported
 	// Excel heights follow Calc's integer screen-pixel compatibility layout.
-	const row = (points: number) => {
+	const row = (points: number, index?: number) => {
 		if (!(points > 0)) return 0;
-		return calcAuthored
+		return calcAuthored || (index !== undefined && exactRows.has(index))
 			? Math.round(points * 20) / 15
 			: Math.max(1, Math.floor((points * 96) / 72 + 1e-7));
 	};
@@ -131,9 +133,10 @@ export function pdfGridMetrics(
 	const calcAuthored = /^LibreOffice(?:Dev)?(?:[ /]|$)/iu.test(
 		workbook.properties.application ?? '',
 	);
+	const exactRows = new Set<number>();
 	const createMetrics = (model: Worksheet) =>
 		calcProfile
-			? calcGridMetrics(model, font, family, fonts, calcAuthored)
+			? calcGridMetrics(model, font, family, fonts, calcAuthored, exactRows)
 			: createPrintGridMetrics(model, {
 					column: (width) => columnWidthToPixels(width, digits.screen) * columnScale,
 					defaultColumn: defaultColumnPixels(model.defaultColWidth, digits.screen) * columnScale,
@@ -153,6 +156,46 @@ export function pdfGridMetrics(
 	let rowInfo: Worksheet['rowInfo'] | undefined;
 	for (const [row, cells] of sheet.rows) {
 		const info = sheet.rowInfo.get(row);
+		if (
+			calcProfile &&
+			!calcAuthored &&
+			!refreshRowHeights &&
+			info?.height !== undefined &&
+			info.height > sheet.defaultRowHeight &&
+			!info.customHeight &&
+			!info.hidden &&
+			!info.thickTop &&
+			!info.thickBot
+		) {
+			let largestFont = 0;
+			for (const cell of cells.values()) {
+				if (cell.value === null || cell.value === '') continue;
+				const style = styleAt(workbook, cell.styleId ?? info.styleId);
+				if (
+					wrappingStyles.has(cell.styleId ?? info.styleId ?? 0) ||
+					style.alignment?.textRotation ||
+					cell.richText?.length ||
+					(typeof cell.value === 'string' && /[\r\n]/u.test(cell.value))
+				) {
+					largestFont = 0;
+					break;
+				}
+				const own = cellFont(style.font, font);
+				largestFont = Math.max(largestFont, own.size ?? 11);
+			}
+			if (largestFont) {
+				// Calc's standard text row uses 118% of the font height, plus the cell's
+				// two one-point insets and minus the default row margin adjustment (23 twips).
+				const height = Math.max(
+					sheet.defaultRowHeight,
+					(Math.floor(largestFont * 20 * 1.18 + 1e-7) + 17) / 20,
+				);
+				if (height !== info.height) {
+					(rowInfo ??= new Map(sheet.rowInfo)).set(row, { ...info, height });
+					exactRows.add(row);
+				}
+			}
+		}
 		if (
 			calcProfile &&
 			refreshRowHeights &&

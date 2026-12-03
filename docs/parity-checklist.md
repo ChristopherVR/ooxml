@@ -279,9 +279,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       and legend spacing, and match extracted text on the second and third chart-family pages.
 - [x] **P2** Calc PDFs use right alignment for automatic logical and error cells, flatten unwrapped
       rich lines, and propagate unsupported array-operator errors through the print workbook.
+- [x] **P2** Calc PDFs retain imported array operator captions, apply matrix result rules and
+      recalculate saved automatic heights for standard text rows using Calc's row metrics.
 - [ ] **P2** Calc PDF parity still needs additional pivot refresh and cross-tab layouts and
-      remaining chart plot and text differences. Matrix value coercion and formula caption
-      spacing still leave differences in the dynamic-array workbook.
+      remaining chart plot and text differences. One clipped formula caption still differs in
+      the dynamic-array workbook.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
       pictures, some cell decorations and some drawing effects. Excel printer-dependent
       pagination across additional printer settings, right-to-left layout, and remaining visual

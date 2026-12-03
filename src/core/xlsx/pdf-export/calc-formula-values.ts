@@ -3,10 +3,17 @@ import { forEachCell } from '../cells';
 import { FormulaError } from '../formula/ast';
 import { createCalcEngine, type CellPosition } from '../formula/engine';
 import { isSpilledCell } from '../formula/spill';
-import { tokenize } from '../formula/tokenizer';
+import { joinTokens, tokenize } from '../formula/tokenizer';
 import { MergeSweep } from '../layout/merge-sweep';
-import { cellError, type Cell, type CellError, type Workbook, type Worksheet } from '../model';
-import { calcFormulaCaption } from './calc-formula-caption';
+import {
+	cellError,
+	isCellError,
+	type Cell,
+	type CellError,
+	type Workbook,
+	type Worksheet,
+} from '../model';
+import { calcDirectFormulaCell, calcFormulaCaptions } from './calc-formula-caption';
 
 const UNKNOWN_OPERATOR = cellError('#NAME?');
 // The formula engine propagates this value through dependencies. Identity separates the
@@ -24,6 +31,32 @@ const REFERENCE_FUNCTIONS = new Set([
 	'ISBLANK',
 ]);
 
+function usesIntersection(tokens: ReturnType<typeof tokenize>): boolean {
+	return tokens.some(
+		(token) =>
+			(token.kind === 'op' && token.text === '@') ||
+			(token.kind === 'func' && /^SINGLE$/iu.test(token.text)),
+	);
+}
+
+/** Calc keeps the cached calculation for a scalar intersection and labels an imported error. */
+export function calcCachedIntersectionError(cell: Cell | undefined): boolean {
+	if (
+		!cell?.formula ||
+		cell.dynamicArray ||
+		cell.arrayRange ||
+		!isCellError(cell.value) ||
+		!/@|SINGLE/iu.test(cell.formula)
+	)
+		return false;
+	try {
+		return usesIntersection(tokenize(cell.formula));
+	} catch (error) {
+		if (!(error instanceof FormulaError)) throw error;
+		return false;
+	}
+}
+
 function importedOperatorError(cell: Cell): CellError | undefined {
 	const formula = cell.formula;
 	if (!formula || !/[@#]|ANCHORARRAY|SINGLE/iu.test(formula)) return;
@@ -38,40 +71,75 @@ function importedOperatorError(cell: Cell): CellError | undefined {
 				? CALC_MISSING_OPERATOR
 				: UNKNOWN_OPERATOR;
 		}
-		if (
-			(cell.arrayRange || cell.dynamicArray) &&
-			tokens.some(
-				(token) =>
-					(token.kind === 'op' && token.text === '@') ||
-					(token.kind === 'func' && /^SINGLE$/iu.test(token.text)),
-			)
-		)
-			return UNKNOWN_OPERATOR;
+		if ((cell.arrayRange || cell.dynamicArray) && usesIntersection(tokens)) return UNKNOWN_OPERATOR;
 	} catch (error) {
 		if (!(error instanceof FormulaError)) throw error;
 	}
 	return undefined;
 }
 
-function sheetOperatorErrors(sheet: Worksheet) {
+function matrixConcatenation(cell: Cell): string | undefined {
+	if (
+		(!cell.arrayRange && !cell.dynamicArray) ||
+		!cell.formula ||
+		!cell.formula.includes('&') ||
+		!cell.formula.includes('{')
+	)
+		return;
+	try {
+		const tokens = tokenize(cell.formula);
+		if (!tokens.some((token) => token.kind === 'op' && token.text === '&')) return;
+		let inside = false;
+		let changed = false;
+		for (const token of tokens) {
+			if (token.kind === 'lbrace') inside = true;
+			if (token.kind === 'rbrace') inside = false;
+			if (inside && token.kind === 'bool') {
+				token.text = token.value ? '1' : '0';
+				changed = true;
+			}
+		}
+		return changed ? joinTokens(tokens) : undefined;
+	} catch (error) {
+		if (!(error instanceof FormulaError)) throw error;
+		return undefined;
+	}
+}
+
+function sheetImports(workbook: Workbook, sheet: Worksheet) {
 	const values = new Map<number, CellError>();
+	const matrixChecks = new Set<number>();
+	const formulas = new Map<number, string>();
 	const missing: CellRange[] = [];
 	const unknown: CellRange[] = [];
 	forEachCell(sheet, (cell, row, col) => {
+		const key = cellKey(row, col);
 		const error = importedOperatorError(cell);
-		if (!error) return;
-		values.set(cellKey(row, col), error);
-		if (cell.arrayRange)
-			(error === CALC_MISSING_OPERATOR ? missing : unknown).push(cell.arrayRange);
+		if (error) {
+			values.set(key, error);
+			if (cell.arrayRange)
+				(error === CALC_MISSING_OPERATOR ? missing : unknown).push(cell.arrayRange);
+			return;
+		}
+		if (cell.formula && /^ISFORMULA\s*\(/iu.test(cell.formula)) {
+			try {
+				if (isSpilledCell(calcDirectFormulaCell(workbook, sheet, cell.formula)))
+					matrixChecks.add(key);
+			} catch (error) {
+				if (!(error instanceof FormulaError)) throw error;
+			}
+		}
+		const formula = matrixConcatenation(cell);
+		if (formula !== undefined) formulas.set(key, formula);
 	});
-	return { values, missing, unknown };
+	return { values, missing, unknown, matrixChecks, formulas };
 }
 
 function projectSheet(
-	workbook: Workbook,
+	captionAt: ReturnType<typeof calcFormulaCaptions>,
 	sheet: Worksheet,
 	index: number,
-	errors: ReturnType<typeof sheetOperatorErrors>,
+	errors: ReturnType<typeof sheetImports>,
 	changed: CellPosition[],
 ): Worksheet {
 	const spills = new Map<number, CellRange>();
@@ -95,9 +163,7 @@ function projectSheet(
 			const key = cellKey(row, col);
 			const copy = { ...cell };
 			const anchor = isSpilledCell(copy) ? copy.spillAnchor : undefined;
-			const caption = !sheet.view.showFormulas
-				? calcFormulaCaption(workbook, sheet, row, col)
-				: undefined;
+			const caption = sheet.view.showFormulas ? undefined : captionAt(sheet, row, col);
 			const error =
 				errors.values.get(key) ??
 				(anchor ? errors.values.get(cellKey(anchor.row, anchor.col)) : undefined) ??
@@ -107,13 +173,18 @@ function projectSheet(
 						? UNKNOWN_OPERATOR
 						: undefined);
 			if (isSpilledCell(copy)) Reflect.deleteProperty(copy, 'spillAnchor');
-			const imported = error ?? caption;
+			const imported = error ?? caption ?? (errors.matrixChecks.has(key) ? true : undefined);
 			if (imported !== undefined) {
 				copy.value = imported;
 				delete copy.formula;
 				delete copy.arrayRange;
 				changed.push({ sheet: index, row, col });
 			} else if (copy.formula !== undefined) {
+				const formula = errors.formulas.get(key);
+				if (formula !== undefined) {
+					copy.formula = formula;
+					changed.push({ sheet: index, row, col });
+				}
 				if (copy.dynamicArray)
 					copy.arrayRange ??= spills.get(key) ?? { start: { row, col }, end: { row, col } };
 				else if (!copy.arrayRange) copy.legacyFormula = true;
@@ -127,14 +198,23 @@ function projectSheet(
 }
 
 /** Recalculate dependents of operators Calc cannot import, using a private print workbook. */
-export function calcOperatorValues(workbook: Workbook, date: Date): Workbook {
-	const errors = workbook.sheets.map(sheetOperatorErrors);
-	if (errors.every(({ values }) => !values.size)) return workbook;
+export function calcOperatorValues(
+	workbook: Workbook,
+	date: Date,
+	captionAt = calcFormulaCaptions(workbook),
+): Workbook {
+	const errors = workbook.sheets.map((sheet) => sheetImports(workbook, sheet));
+	if (
+		errors.every(
+			({ values, matrixChecks, formulas }) => !values.size && !matrixChecks.size && !formulas.size,
+		)
+	)
+		return workbook;
 	const changed: CellPosition[] = [];
 	const print = {
 		...workbook,
 		sheets: workbook.sheets.map((sheet, i) =>
-			projectSheet(workbook, sheet, i, errors[i]!, changed),
+			projectSheet(captionAt, sheet, i, errors[i]!, changed),
 		),
 		warnings: [...workbook.warnings],
 		fullCalcOnLoad: false,

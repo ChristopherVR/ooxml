@@ -168,6 +168,22 @@ it('propagates Calc array import errors only in the Calc PDF', async () => {
 	expect(sheet.rows.get(0)?.get(0)).toMatchObject({ value: 42, formula: 'F1#' });
 });
 
+it('prints imported matrix results using Calc value and reference rules', async () => {
+	const workbook = createWorkbook();
+	const sheet = workbook.sheets[0]!;
+	const arrayRange = { start: { row: 0, col: 0 }, end: { row: 1, col: 0 } };
+	putCell(sheet, 0, 0, { value: 'TRUE!', formula: '{TRUE;FALSE}&"!"', arrayRange });
+	putCell(sheet, 1, 0, { value: 'FALSE!' });
+	putCell(sheet, 0, 1, { value: true, formula: '2>1', dynamicArray: true });
+	putCell(sheet, 0, 2, { value: false, formula: 'ISFORMULA(B2)' });
+	const follower = { value: false, spillAnchor: { row: 0, col: 1 } };
+	putCell(sheet, 1, 1, follower);
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const text = (await (await openPdf(bytes)).page(0)).spans.map((span) => span.text);
+	expect(text).toEqual(['1!', '1', 'TRUE', '0!', '0']);
+	expect(follower.value).toBe(false);
+});
+
 it('keeps a merged title centered across a Calc print column break', async () => {
 	const workbook = createWorkbook();
 	const sheet = workbook.sheets[0]!;
@@ -301,6 +317,18 @@ it('uses measured Calibri widths for Calc imports and refreshes the saved automa
 	expect(metrics.colWidth(0)).toBe(88);
 	expect(metrics.rowHeight(0)).toBe(20);
 	expect(metrics.rowHeight(1)).toBe(25);
+});
+
+it('recomputes a saved Calc print row without rounding a large-font height to a screen pixel', () => {
+	const workbook = createWorkbook();
+	const sheet = workbook.sheets[0]!;
+	workbook.styles.push({ ...workbook.styles[0]!, font: { name: 'Calibri', size: 20 } });
+	putCell(sheet, 0, 0, { value: 'Title', styleId: 1 });
+	sheet.rowInfo.set(0, { height: 26.25 });
+	sheet.rowInfo.set(1, { height: 26.25, customHeight: true });
+	const metrics = pdfGridMetrics(workbook, 0, sheet, staticPdfFonts({}), true);
+	expect(metrics.rowHeight(0) * 0.75).toBeCloseTo(24.45);
+	expect(metrics.rowHeight(1) * 0.75).toBeCloseTo(26.25);
 });
 
 it('prints Calc pivot totals and borders using the cached report cells', async () => {
