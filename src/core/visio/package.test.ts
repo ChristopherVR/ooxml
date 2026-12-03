@@ -187,6 +187,9 @@ describe('VisioPackage', () => {
 			['x.xml', 'x.xml'],
 			['x%20y.xml', 'x y.xml'],
 			['x/', 'x'],
+			['visio/pages/Page1.xml', 'visio/pages/page1.xml'],
+			['A/', 'a'],
+			['café.xml', 'CAF%c3%a9.xml'],
 		]) {
 			await openError(
 				archive(names.map((name) => ({ name, xml: name.endsWith('/') ? '' : '<Root/>' }))),
