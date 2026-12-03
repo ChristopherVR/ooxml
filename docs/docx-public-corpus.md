@@ -60,6 +60,18 @@ The test verifies each cached DOCX, opens it through the Word demo, and records 
 
 When `OOXML_DOCX_CORPUS_VIEWER_OUTPUT` is unset, the browser spec runs one committed fixture.
 
+For exact parity, pass `--exact --require-reference-metadata` to the browser comparison
+command and write the report to a separate file. This check requires the same page dimensions,
+extracted text lines and on-screen page count, plus identical RGB pixels at 96 DPI. It reports
+exact and raster-only match counts and exits with a failure if any document differs.
+
+For a browser comparison with the same font files Word uses, set
+`OOXML_DOCX_CORPUS_FONTS` to the local font manifest and pass `--fonts` with that manifest to
+the comparison. The browser supplies the files through the editor's `fonts` option before opening
+each document. The comparison verifies a fingerprint of the manifest and its font bytes against
+the browser results. Keep these reports separate from the release baseline, which uses the
+browser's installed fonts.
+
 ## Run the checks for each release
 
 Each successful release batch calls **Word PDF corpus** at the published commit on GitHub-hosted Windows. The job reads `documents/`, `references/` and `release-baseline.json` from the private repository named by `OOXML_DOCX_CORPUS_CACHE_REPOSITORY`. The `word-corpus-read` environment holds `OOXML_DOCX_CORPUS_READ_KEY`, a read-only deploy key for that repository.

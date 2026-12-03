@@ -34,10 +34,28 @@ def baseline_recoveries(prior, fingerprint):
     raise ValueError("The baseline uses a different corpus manifest.")
 
 
-def compare(reference, candidate):
-    result = compare_pdfs(reference, candidate)
+def compare(reference, candidate, *, exact=False):
+    result = compare_pdfs(reference, candidate, exact=exact)
     result["wordPages"] = result.pop("referencePages")
     return result
+
+
+def exact_summary(results, viewer):
+    size_matches = [
+        row for row in results if row.get("samePageCount")
+        and all(page["sameSize"] for page in row["pages"])
+    ]
+    raster_matches = [
+        row for row in size_matches if all(page["differentPixels"] == 0 for page in row["pages"])
+    ]
+    return {
+        "samePageGeometry": len(size_matches),
+        "zeroRasterDifference": len(raster_matches),
+        "exactMatches": sum(
+            row["sameLines"] and (not viewer or row["sameViewerPageCount"])
+            for row in raster_matches
+        ),
+    }
 
 
 def regressions(previous, current, tolerance, recoveries=None):
@@ -89,6 +107,16 @@ def font_digest(manifest):
     for face in faces:
         face["sha256"] = digest_file(manifest.parent / face.pop("file"))
     return hashlib.sha256(json.dumps(faces, sort_keys=True).encode()).hexdigest()
+
+
+def browser_font_digest(manifest):
+    if not manifest:
+        return None
+    content = manifest.read_bytes()
+    digest = hashlib.sha256(content)
+    for face in json.loads(content):
+        digest.update(bytes.fromhex(digest_file(manifest.parent / face["file"])))
+    return digest.hexdigest()
 
 
 def reference_digest(reference, source_digest, require_metadata):
@@ -154,21 +182,26 @@ def main():
     p.add_argument("--without-word", action="store_true", help="Validate the candidate PDF pipeline without Word references.")
     p.add_argument("--require-reference-metadata", action="store_true", help="Check each reference against its recording metadata.")
     p.add_argument("--baseline", type=Path)
+    p.add_argument("--exact", action="store_true",
+                   help="Require matching page dimensions, text lines, and every raster pixel.")
     p.add_argument("--pixel-regression", type=float, default=0.001)
     p.add_argument("--timeout", type=int, default=120)
     p.add_argument("--limit", type=int)
     args = p.parse_args()
     if args.limit is not None and args.limit < 1 or args.timeout < 1 or not 0 <= args.pixel_regression <= 1:
         p.error("Invalid document limit, timeout, or pixel tolerance.")
-    if args.viewer_layout and (args.documents or args.fonts):
-        p.error("The browser pass supplies the candidate PDFs and uses the fonts installed in the browser environment.")
-    if args.without_word and (args.baseline or args.require_reference_metadata):
-        p.error("Baseline comparisons and reference metadata require Word PDFs.")
+    if args.viewer_layout and args.documents:
+        p.error("The browser pass supplies the candidate PDFs.")
+    if args.without_word and (args.baseline or args.require_reference_metadata or args.exact):
+        p.error("Baseline comparisons, exact comparisons and reference metadata require Word PDFs.")
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=HERE, text=True).strip()
     fingerprint = hashlib.sha256(args.manifest.read_bytes()).hexdigest()
-    profile = {"version": 2, "dpi": DPI, "pixelTolerance": PIXEL_TOLERANCE, "renderer": fitz.VersionBind, "pillow": pillow_version, "fontsSha256": font_digest(args.fonts),
+    fonts_sha256 = browser_font_digest(args.fonts) if args.viewer_layout else font_digest(args.fonts)
+    profile = {"version": 2, "dpi": DPI, "pixelTolerance": PIXEL_TOLERANCE, "renderer": fitz.VersionBind, "pillow": pillow_version, "fontsSha256": fonts_sha256,
                "candidateSource": "viewer" if args.viewer_layout else "headless", "wordReferences": not args.without_word,
                "verifiedReferenceMetadata": args.require_reference_metadata}
+    if args.exact:
+        profile.update(pixelTolerance=0, rasterMode="exact")
     entries = docs(args.manifest)[:args.limit]
     prior = json.loads(args.baseline.read_text(encoding="utf-8")) if args.baseline else None
     recoveries = {}
@@ -205,6 +238,8 @@ def main():
                 facts = json.loads(candidate.with_suffix(".json").read_text(encoding="utf-8"))
                 if facts["sourceSha256"] != entry["sha256"]:
                     raise ValueError("The candidate has invalid source metadata.")
+                if args.viewer_layout and facts.get("fontsSha256") != fonts_sha256:
+                    raise ValueError("The browser export uses a different font manifest or font files.")
                 observed_error = facts.get("loadError")
             else:
                 observed_error = None
@@ -221,7 +256,7 @@ def main():
             if args.without_word:
                 result = {"outputPages": count_pdf_pages(candidate)}
             else:
-                result = compare(reference, candidate) | {"referenceSha256": reference_sha}
+                result = compare(reference, candidate, exact=args.exact) | {"referenceSha256": reference_sha}
             if args.viewer_layout:
                 pages = facts["pages"]
                 if type(pages) is not int or pages < 1:
@@ -241,6 +276,8 @@ def main():
         by_source.setdefault(result["source"], []).append(result)
     changes = regressions(prior["results"], results, args.pixel_regression, recoveries) if prior else []
     summary = summarize(list(results.values()), args.without_word, args.viewer_layout)
+    if args.exact:
+        summary.update(exact_summary(results.values(), args.viewer_layout))
     report = {
         "revision": revision,
         "manifestSha256": fingerprint,
@@ -262,12 +299,16 @@ def main():
         print(f'{report["sameViewerPdfPageCount"]} PDFs match the viewer page count.')
         if not args.without_word:
             print(f'{report["sameViewerPageCount"]} match Word\'s page count on screen.')
+    if args.exact:
+        print(f'{report["exactMatches"]}/{report["total"]} exact matches. '
+              f'{report["zeroRasterDifference"]} have identical rasters.')
     for change in changes:
         id_ = change["id"]
         name = results.get(id_, {}).get("path", id_)
         page = f' (page {change["page"]})' if "page" in change else ""
         print(f'{profile["candidateSource"]}: {name}{page}: {change["reason"]}', file=sys.stderr)
-    return int(summary["compared"] + summary["knownLoadFailures"] != len(results) or bool(changes))
+    return int(summary["compared"] + summary["knownLoadFailures"] != len(results) or bool(changes)
+               or (args.exact and summary["exactMatches"] != len(results)))
 
 
 if __name__ == "__main__":

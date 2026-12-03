@@ -1,11 +1,46 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { expect, test, type Download, type Page } from '@playwright/test';
-import { fileInput, reopenDocument } from './helpers';
+import type { DocxEditorElement } from '../../viewers/docx/packages/web-component/src';
+import { fileInput, newDocument, reopenDocument } from './helpers';
 
 const pinnedManifest = new URL('../../scripts/docx-corpus/sample.json', import.meta.url);
 const sha256 = /^[a-f0-9]{64}$/;
+
+async function corpusFonts(manifestPath: string) {
+	const manifestBytes = await readFile(manifestPath);
+	const entries: unknown = JSON.parse(manifestBytes.toString('utf8'));
+	if (!Array.isArray(entries) || !entries.length)
+		throw new Error('The corpus font manifest needs a nonempty array.');
+	const files = await Promise.all(
+		entries.map(async (entry: unknown) => {
+			if (
+				!entry ||
+				typeof entry !== 'object' ||
+				!('file' in entry) ||
+				typeof entry.file !== 'string' ||
+				!('family' in entry) ||
+				typeof entry.family !== 'string' ||
+				!entry.family.trim() ||
+				('bold' in entry && typeof entry.bold !== 'boolean') ||
+				('italic' in entry && typeof entry.italic !== 'boolean')
+			)
+				throw new Error('Each corpus font needs a family and a file.');
+			const data = await readFile(resolve(dirname(manifestPath), entry.file));
+			return {
+				family: entry.family,
+				bold: 'bold' in entry && entry.bold === true,
+				italic: 'italic' in entry && entry.italic === true,
+				sha256: createHash('sha256').update(data).digest('hex'),
+				data,
+			};
+		}),
+	);
+	const digest = createHash('sha256').update(manifestBytes);
+	for (const file of files) digest.update(Buffer.from(file.sha256, 'hex'));
+	return { files, sha256: digest.digest('hex') };
+}
 
 async function corpusOptions() {
 	const cache = process.env.OOXML_DOCX_CORPUS_CACHE;
@@ -51,7 +86,9 @@ async function corpusOptions() {
 	});
 	if (new Set(documents.map((entry) => entry.id)).size !== documents.length)
 		throw new Error('The corpus has duplicate document IDs.');
-	return { cache, output, documents: documents.slice(0, limit) };
+	const fontManifest = process.env.OOXML_DOCX_CORPUS_FONTS;
+	const fonts = fontManifest ? await corpusFonts(fontManifest) : undefined;
+	return { cache, output, documents: documents.slice(0, limit), fonts };
 }
 
 const options = await corpusOptions();
@@ -68,6 +105,7 @@ async function captureDocument(input: {
 	name: string;
 	bytes: Buffer;
 	expectedLoadError?: string | undefined;
+	fonts?: Awaited<ReturnType<typeof corpusFonts>>['files'] | undefined;
 }): Promise<Capture> {
 	const { page, baseURL, name, bytes, expectedLoadError } = input;
 	if (!baseURL) throw new Error('The corpus needs a running Word demo.');
@@ -81,6 +119,33 @@ async function captureDocument(input: {
 	page.on('pageerror', (error) => errors.push(error.message));
 	await page.clock.setFixedTime(new Date('2026-01-01T00:00:00Z'));
 	await page.goto('/?framework=vanilla');
+	const editor = page.locator('docx-editor');
+	const fonts = input.fonts;
+	if (fonts && !expectedLoadError) {
+		const fontPath = '/__word-corpus-fonts/';
+		await page.route(`${origin}${fontPath}*`, async (route) => {
+			const index = Number(new URL(route.request().url()).pathname.slice(fontPath.length));
+			const font = fonts[index];
+			if (font) await route.fulfill({ contentType: 'application/octet-stream', body: font.data });
+			else await route.fulfill({ status: 404 });
+		});
+		await newDocument(page);
+		const faces = fonts.map(({ family, bold, italic }, index) => ({
+			family,
+			bold,
+			italic,
+			path: `${fontPath}${index}`,
+		}));
+		await editor.evaluate(async (element, provided) => {
+			(element as DocxEditorElement).fonts = await Promise.all(
+				provided.map(async ({ path, ...face }) => {
+					const response = await fetch(path);
+					if (!response.ok) throw new Error(`Could not read the corpus font ${face.family}.`);
+					return { ...face, data: new Uint8Array(await response.arrayBuffer()) };
+				}),
+			);
+		}, faces);
+	}
 	if (expectedLoadError) {
 		await (
 			await fileInput(page)
@@ -94,7 +159,6 @@ async function captureDocument(input: {
 		return { kind: 'rejected', loadError: expectedLoadError };
 	}
 	await reopenDocument(page, name, bytes);
-	const editor = page.locator('docx-editor');
 	await editor.getByRole('tab', { name: 'View', exact: true }).click();
 	await editor.getByRole('button', { name: 'Print Layout', exact: true }).click();
 	const sheets = editor.locator('.dve-canvas > .dve-print-pages .dve-print-page');
@@ -128,6 +192,7 @@ if (options) {
 				name,
 				bytes,
 				expectedLoadError: entry.expectedLoadError,
+				fonts: options.fonts?.files,
 			});
 			await mkdir(options.output, { recursive: true });
 			if (captured.kind === 'exported')
@@ -138,7 +203,11 @@ if (options) {
 					: { loadError: captured.loadError };
 			await writeFile(
 				join(options.output, `${entry.id}.json`),
-				JSON.stringify({ ...facts, sourceSha256: entry.sha256 }),
+				JSON.stringify({
+					...facts,
+					sourceSha256: entry.sha256,
+					fontsSha256: options.fonts?.sha256,
+				}),
 			);
 		});
 	}

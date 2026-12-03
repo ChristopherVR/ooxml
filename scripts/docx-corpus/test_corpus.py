@@ -12,7 +12,7 @@ import fitz
 
 from compare import (
     STRICT_CASE_ID, STRICT_LOAD_ERROR, STRICT_OPEN_MANIFEST, STRICT_REJECTED_MANIFEST,
-    baseline_recoveries, compare, digest_file, regressions,
+    baseline_recoveries, browser_font_digest, compare, digest_file, regressions,
 )
 from manifest import DEFAULT_MANIFEST, document_url, read_manifest
 
@@ -56,6 +56,18 @@ class CorpusTests(unittest.TestCase):
                 "Page count moved farther from Word.", "More text lines differ from Word.",
                 "Pixel difference increased.",
             })
+
+    def test_exact_raster_counts_subtle_colour_changes(self):
+        with TemporaryDirectory() as temp:
+            reference, candidate = (Path(temp) / name for name in ("word.pdf", "candidate.pdf"))
+            write_pdf(reference, [["One"]])
+            with fitz.open(reference) as doc:
+                doc[0].draw_rect(fitz.Rect(10, 25, 13, 28), color=None, fill=(0.99, 1, 1))
+                doc.save(candidate)
+            self.assertEqual(compare(reference, candidate)["pages"][0]["differentPixels"], 0)
+            exact = compare(reference, candidate, exact=True)
+            self.assertTrue(exact["sameLines"])
+            self.assertGreater(exact["pages"][0]["differentPixels"], 0)
 
     def test_strict_fixture_adopts_its_first_measurements_without_resetting_the_baseline(self):
         self.assertEqual(digest_file(DEFAULT_MANIFEST), STRICT_OPEN_MANIFEST)
@@ -107,7 +119,30 @@ class CorpusTests(unittest.TestCase):
             self.assertTrue(data["results"][source_sha]["sameLines"])
             self.assertEqual(data["results"][source_sha]["pages"][0]["pixelDifference"], 0)
 
+            exact = subprocess.run([*cmd, "--exact"], capture_output=True, text=True)
+            self.assertEqual(exact.returncode, 0, exact.stderr)
+            self.assertEqual(json.loads(report.read_text())["exactMatches"], 1)
+
+            font_manifest = root / "fonts.json"
+            font_manifest.write_text(json.dumps([{"file": "example.ttf", "family": "Example"}]))
+            font_data = root / "example.ttf"
+            font_data.write_bytes(b"first font bytes")
+            expected_fonts = browser_font_digest(font_manifest)
+            viewer.write_text(json.dumps({"pages": 1, "sourceSha256": source_sha, "fontsSha256": expected_fonts}))
+            run_with_fonts = [*cmd, "--fonts", str(font_manifest)]
+            run = subprocess.run(run_with_fonts, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertEqual(json.loads(report.read_text())["comparison"]["fontsSha256"], expected_fonts)
+
+            font_data.write_bytes(b"other font bytes")
+            run = subprocess.run(run_with_fonts, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 1, run.stderr)
+            self.assertIn("uses a different font manifest or font files", run.stderr)
+
             viewer.write_text(json.dumps({"pages": 2, "sourceSha256": source_sha}))
+            exact = subprocess.run([*cmd, "--exact"], capture_output=True, text=True)
+            self.assertEqual(exact.returncode, 1, exact.stderr)
+            self.assertEqual(json.loads(report.read_text())["exactMatches"], 0)
             run = subprocess.run([*cmd, "--baseline", str(baseline)], capture_output=True, text=True)
             self.assertEqual(run.returncode, 1, run.stderr)
             self.assertEqual(len(json.loads(report.read_text())["regressions"]), 2)

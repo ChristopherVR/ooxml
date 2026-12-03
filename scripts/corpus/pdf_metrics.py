@@ -28,7 +28,7 @@ def image(page):
     return Image.frombytes("RGB", (raster.width, raster.height), raster.samples)
 
 
-def different_pixels(left, right):
+def different_pixels(left, right, *, exact=False):
     size = (max(left.width, right.width), max(left.height, right.height))
     if size[0] * size[1] > MAX_RASTER_PIXELS:
         raise ValueError("A comparison canvas exceeds the pixel comparison budget.")
@@ -39,6 +39,11 @@ def different_pixels(left, right):
             canvas.paste(page, (0, 0))
             expanded.append(canvas)
         left, right = expanded
+    if exact:
+        red, green, blue = ImageChops.difference(left, right).split()
+        mask = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+        pixels = size[0] * size[1]
+        return pixels - mask.histogram()[0], pixels
     mask = Image.new("L", size)
     for reference, candidate in zip(left.split(), right.split()):
         for source, target in ((reference, candidate), (candidate, reference)):
@@ -48,7 +53,7 @@ def different_pixels(left, right):
     return (size[0] * size[1] - sum(mask.histogram()[: PIXEL_TOLERANCE + 1]), size[0] * size[1])
 
 
-def compare_pdfs(reference, candidate, *, max_pages=None, allow_empty=False):
+def compare_pdfs(reference, candidate, *, max_pages=None, allow_empty=False, exact=False):
     with fitz.open(reference) as reference_pdf, fitz.open(candidate) as candidate_pdf:
         if (not reference_pdf.is_pdf or not candidate_pdf.is_pdf
                 or (not allow_empty and (not reference_pdf.page_count or not candidate_pdf.page_count))):
@@ -57,11 +62,12 @@ def compare_pdfs(reference, candidate, *, max_pages=None, allow_empty=False):
             raise ValueError(f"A PDF exceeds the {max_pages}-page comparison budget.")
         pages = []
         for reference_page, candidate_page in zip(reference_pdf, candidate_pdf):
+            size_tolerance = 0 if exact else 0.1
             same_size = (
-                abs(reference_page.rect.width - candidate_page.rect.width) <= 0.1
-                and abs(reference_page.rect.height - candidate_page.rect.height) <= 0.1
+                abs(reference_page.rect.width - candidate_page.rect.width) <= size_tolerance
+                and abs(reference_page.rect.height - candidate_page.rect.height) <= size_tolerance
             )
-            changed, pixels = different_pixels(image(reference_page), image(candidate_page))
+            changed, pixels = different_pixels(image(reference_page), image(candidate_page), exact=exact)
             reference_lines, output_lines = text_lines(reference_page), text_lines(candidate_page)
             different_lines = sum(left != right for left, right in zip_longest(reference_lines, output_lines))
             pages.append({
