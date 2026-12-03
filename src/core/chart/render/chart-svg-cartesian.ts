@@ -18,6 +18,7 @@ import {
 	CALC_CHART_MARGIN,
 	CALC_EXTENDED_AXIS_COLOR,
 	CALC_EXTENDED_AXIS_STROKE,
+	CALC_EXTENDED_VALUE_LABEL_GAP,
 	calcChartFontSize,
 	calcChartPrintAdvances,
 	calcChartTickPosition,
@@ -259,7 +260,7 @@ export function cartesianAxes(
 	const valueLabelGap = printPlot
 		? valueSize * 0.92
 		: extended
-			? 9.2
+			? CALC_EXTENDED_VALUE_LABEL_GAP
 			: combo
 				? 3.7
 				: stock
@@ -267,6 +268,10 @@ export function cartesianAxes(
 					: columnMargin
 						? CALC_AXIS_LABEL_GAP
 						: 4;
+	// The extended value labels are vertically centered on the tick on the chart drawing grid.
+	const valueBaseline = extended
+		? calcChartTickPosition(valueSize * 0.345)
+		: valueSize * (columnMargin ? 1 / 3 : calcPlot ? 0.37 : 0.3);
 	const categoryLabelGap = extended ? 8 : 3 - plotBottomAdjustment;
 	const columnLabelBaseline = calcHorizontalAxisBaseline(plot.y + plot.h, categorySize);
 	scale.ticks.forEach((t, i) => {
@@ -284,13 +289,13 @@ export function cartesianAxes(
 						plot.x - valueLabelGap,
 						(columnMargin || combo || extended
 							? calcChartTickPosition(valueLabelY(p))
-							: valueLabelY(p)) +
-							valueSize * (columnMargin || extended ? 1 / 3 : calcPlot ? 0.37 : 0.3),
+							: valueLabelY(p)) + valueBaseline,
 						label,
 						{
 							anchor: 'end',
 							...valueAttrs,
 							...(calcPlot && { size: calcChartFontSize(valueSize), precisePosition: true }),
+							...(extended && options && calcChartPrintAdvances(label, valueAttrs, options)),
 						},
 					),
 				);

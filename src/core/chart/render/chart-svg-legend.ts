@@ -16,6 +16,7 @@ import type { ChartStrokeView } from './chart-view-analysis';
 import {
 	calcChartFontSize,
 	calcChartPlaceholder,
+	calcChartPrintAdvances,
 	calcChartTickPosition,
 	calcColumnChart,
 } from './chart-svg-calc-print';
@@ -305,7 +306,11 @@ function automaticLegend(
 				: 0;
 		const widths = entries.map((e) =>
 			Math.min(
-				chartTextWidth(e.label, attrs, metrics) + keyWidth + (calcSpacing ? labelGap : 12),
+				(placeholder
+					? calcChartPrintAdvances(e.label, attrs, options).length
+					: chartTextWidth(e.label, attrs, metrics)) +
+					keyWidth +
+					(calcSpacing ? labelGap : 12),
 				area.w / 2,
 			),
 		);
@@ -328,19 +333,18 @@ function automaticLegend(
 					? rect(x, y - 1, keyWidth, keyWidth, e.color)
 					: legendKey(e, x, y + (8 - (keyHeight ?? 8)) / 2, keyWidth, keyHeight),
 			);
-			out.push(
-				text(
-					x + keyWidth + labelGap,
-					y + (placeholder ? 7.5 : 8),
-					fitChartText(
-						e.label,
-						calcSpacing ? area.w / 2 - keyWidth - labelGap : w - keyWidth - 8,
-						attrs,
-						metrics,
-					),
-					measuredKeys ? { ...attrs, size: calcChartFontSize(size) } : attrs,
-				),
+			const label = fitChartText(
+				e.label,
+				calcSpacing ? area.w / 2 - keyWidth - labelGap : w - keyWidth - 8,
+				attrs,
+				metrics,
 			);
+			const typography = placeholder
+				? { ...attrs, ...calcChartPrintAdvances(label, attrs, options) }
+				: measuredKeys
+					? { ...attrs, size: calcChartFontSize(size) }
+					: attrs;
+			out.push(text(x + keyWidth + labelGap, y + (placeholder ? 7.5 : 8), label, typography));
 			x += w + entryGap;
 		});
 		return pos === 't'

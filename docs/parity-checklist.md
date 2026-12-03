@@ -347,6 +347,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       inside the chart border, and sizes square legend keys from the legend font.
 - [x] **P2** Calc PDF aligns bubble chart axes to the print grid and uses the measured label
       advances of extended chart categories and unsupported-chart captions.
+- [x] **P2** Calc PDF uses measured advances for extended-chart value labels and fallback legends.
+      Waterfall value labels align to the printer grid and the reserved legend width follows the
+      painted font.
 - [x] **P2** Calc PDF automatically positions classic chart titles using the printed font's
       ascent and measures their horizontal advances separately from the axes.
 - [x] **P2** Calc PDF prints unsupported-chart captions at their physical font size and retains

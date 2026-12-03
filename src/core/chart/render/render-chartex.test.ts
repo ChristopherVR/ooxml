@@ -94,6 +94,18 @@ describe('waterfall painting', () => {
 		}
 	});
 
+	it('uses the measured print advances for waterfall value labels and the visible legend', () => {
+		const svg = renderChartSummarySvg(summary, {
+			width: 480,
+			height: 300,
+			calcPrint: true,
+			measureText: (label) => label.length * 6,
+			measureLegendText: (label) => label.length * 5,
+		});
+		expect(svg).toMatch(/<text [^>]*textLength="30"[^>]*>Amount<\/text>/u);
+		expect(svg).toMatch(/<text [^>]*textLength="5"[^>]*>0<\/text>/u);
+	});
+
 	it('floats each bar from the running total and colours it by role', () => {
 		const view = chartSummaryView(summary, chartThemePalette(undefined));
 		expect(view.waterfall?.steps.map((s) => [s.startValue, s.endValue, s.isSubtotal])).toEqual([
