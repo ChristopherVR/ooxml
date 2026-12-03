@@ -114,6 +114,16 @@ describe('text box layout by the page engine', () => {
 		expect(laid.at(-1)!.top).toBeGreaterThan(layout.frame.heightPx);
 	});
 
+	it('reserves half the outline width for text even when Word paints no outline', async () => {
+		const shape = box('Wrapped');
+		const outline = 6350;
+		const placed = await floats([{ ...shape, outline, transparentOutline: true }]);
+		const { frame } = layoutOf(placed.get(shape.name));
+		expect(frame.xPx).toBeCloseTo(9.6 + 1 / 3, 6);
+		expect(frame.yPx).toBeCloseTo(4.8 + 1 / 3, 6);
+		expect(frame.widthPx).toBeCloseTo(shape.width * PX_PER_INCH - 2 * frame.xPx, 6);
+	});
+
 	it('flows the text a linked box cannot fit into the next box, at that box’s width', async () => {
 		const placed = await floats();
 		const first = layoutOf(placed.get('Linked first'));

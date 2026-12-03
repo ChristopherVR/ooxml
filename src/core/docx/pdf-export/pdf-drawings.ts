@@ -280,7 +280,7 @@ export class DocxPdfDrawings {
 				object.widthPx,
 				object.heightPx,
 			);
-		else if (object.textBoxLayout) this.#paintTextBox(page, object, x, y, !pageFloat);
+		else if (object.textBoxLayout) this.#paintTextBox(page, object, x, y, true);
 		else if (object.textBox)
 			this.report.omitted('textBox', 'A text box the page engine did not lay out was left out.');
 		if (object.groupTextBoxes?.length) {

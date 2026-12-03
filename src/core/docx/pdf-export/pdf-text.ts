@@ -92,6 +92,7 @@ export class DocxPdfText {
 	/** The x of the paragraph being drawn, in the space text is drawn in. */
 	paragraphXPx = 0;
 	#line: LayoutLine | undefined;
+	#lineHasLeader = false;
 	constructor(
 		readonly fonts: PdfFontSet,
 		readonly measurer: TextMeasurer,
@@ -143,10 +144,13 @@ export class DocxPdfText {
 		gapPx = 0,
 		emptyMark = false,
 	): void {
-		this.#line = line;
+		if (this.#line !== line) {
+			this.#line = line;
+			this.#lineHasLeader = line.fragments.some(({ leader }) => Boolean(leader));
+		}
 		const font = this.#font(fragment);
 		// Word puts baselines on whole 1/600 inch steps of the space the text is drawn in.
-		const origin = !fragment.leader ? this.pageTextOrigin : undefined;
+		const origin = this.#lineHasLeader ? undefined : this.pageTextOrigin;
 		const ox = origin?.x ?? 0;
 		const oy = origin?.y ?? 0;
 		const baseline = this.#wordBaseline(fragment, line, lineTop + oy) - oy;

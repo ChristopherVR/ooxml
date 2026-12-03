@@ -72,7 +72,11 @@ function paddingOf(box: Sized, content: TextBoxContent) {
 			? evaluatePresetShape(spec.preset, box.widthPx, box.heightPx, spec.adjustments)?.textRect
 			: undefined;
 	const look = spec && shapeAppearance(spec);
-	const half = look && look.stroke !== 'none' ? look.strokeWidthPx / 2 : 0;
+	const half = spec?.line
+		? Math.max(0, spec.line.widthEmu ?? 0) / (2 * EMU_PER_PIXEL)
+		: look && look.stroke !== 'none'
+			? look.strokeWidthPx / 2
+			: 0;
 	return {
 		left: (area?.l ?? 0) + px(content.insetLeftEmu, DEFAULT_INSETS_EMU.left) + half,
 		top: (area?.t ?? 0) + px(content.insetTopEmu, DEFAULT_INSETS_EMU.top) + half,

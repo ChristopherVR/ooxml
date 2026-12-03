@@ -16,6 +16,7 @@ import {
 import type { DrawingColor, DrawingFill, DrawingLine, DrawingSvgShadow } from '../drawingml/index';
 import { evaluatePresetShape, lookupPresetShape } from '../geometry/preset-shape-evaluator';
 import { normalizeHexColor } from '../color/color-primitives';
+import { automaticTextColor } from '../color/contrast';
 import { diagramColorTheme } from './diagram-theme';
 import {
 	DEFAULT_SHAPE_FILL,
@@ -114,20 +115,13 @@ export function shapeAppearance(spec: ShapeSpec, theme?: ThemeCatalog): ShapeApp
 	};
 }
 
-const luminance = (css: string): number => {
-	const hex = /^#([0-9a-f]{6})/i.exec(css)?.[1];
-	if (!hex) return 0.5;
-	const channel = (i: number) => Number.parseInt(hex.slice(i, i + 2), 16) / 255;
-	return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
-};
-
-/** Text colour inside a shape: white on the default (and any dark) fill, black on a light one. */
+/** Word's automatic text colour on a shape's fill. */
 export const shapeTextColor = (fill: string): string =>
-	fill === 'none' || luminance(fill) > 0.6 ? '#000000' : '#FFFFFF';
+	(automaticTextColor(fill) ?? '#000000').toUpperCase();
 
 /**
  * The colour of a shape's text where its runs set none: the `wps:style` font reference colour as
- * Word draws it, or, without one, white on the default and dark fills and black on light ones.
+ * Word draws it, or the automatic text colour where the style has no font reference.
  */
 export function shapeDefaultTextColor(spec: ShapeSpec, theme?: ThemeCatalog): string {
 	const font = spec.fontColor && shapeColorCss(spec.fontColor, theme);

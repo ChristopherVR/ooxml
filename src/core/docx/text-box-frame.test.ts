@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { layoutDocumentModel, createFakeMeasurer } from './layout/index';
 import { loadDocx, type DocumentModel, type InlineImage } from './index';
-import { shapeColorCss, shapeDefaultTextColor, shapeSvg } from './shape-svg';
+import { shapeColorCss, shapeDefaultTextColor, shapeSvg, shapeTextColor } from './shape-svg';
 import { shapePaint } from './layout/shape-paint';
 import { simpleTextBoxDrawing } from './text-box-drawing';
 import { expectParagraph, must } from './test-support/access';
@@ -93,6 +93,16 @@ describe('text boxes written with txBox="1"', () => {
 });
 
 describe('shape text colour', () => {
+	it.each([
+		['#3B3B3B', '#FFFFFF'],
+		['#3C3C3C', '#000000'],
+		['#224466', '#000000'],
+		['#0000FF', '#FFFFFF'],
+		['none', '#000000'],
+	])('uses the Word automatic text color on a %s shape fill', (fill, color) => {
+		expect(shapeTextColor(fill)).toBe(color);
+	});
+
 	it('comes from the style font reference, in SVG text and over text box paragraphs alike', async () => {
 		const { model } = await loadDocx(await drawingsFixture());
 		const styled = must(

@@ -39,6 +39,8 @@ export interface FixtureBox {
 	chain?: number;
 	/** Outline width in EMU (0.75 pt when absent); 0 draws no outline. */
 	outline?: number;
+	/** An outline with an explicit width and transparent paint. */
+	transparentOutline?: boolean;
 	/** The shape's preset (`rect` when absent). */
 	preset?: string;
 }
@@ -187,7 +189,7 @@ function boxXml(box: FixtureBox): string {
 		'<a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill>' +
 		(box.outline === 0
 			? '<a:ln><a:noFill/></a:ln>'
-			: `<a:ln w="${box.outline ?? 9525}"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln>`) +
+			: `<a:ln w="${box.outline ?? 9525}">${box.transparentOutline ? '<a:noFill/>' : '<a:solidFill><a:srgbClr val="000000"/></a:solidFill>'}</a:ln>`) +
 		'</wps:spPr>' +
 		`${text}<wps:bodyPr ${attributes}><a:${box.autofit ?? 'noAutofit'}/></wps:bodyPr>` +
 		'</wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>'
