@@ -49,6 +49,7 @@ export type DocxPdfPicture = Pick<
 	| 'contentType'
 	| 'widthPx'
 	| 'heightPx'
+	| 'transform'
 	| 'pictureFill'
 	| 'shadow'
 	| 'chart'
@@ -288,6 +289,34 @@ export class DocxPdfPictures {
 			);
 			return;
 		}
+		const { rotation = 0, flipH, flipV } = picture.transform ?? {};
+		if (!rotation && !flipH && !flipV) {
+			this.#paintPicture(page, picture, x, y, resource);
+			return;
+		}
+		const cx = x + width / 2;
+		const cy = y + height / 2;
+		const angle = (rotation * Math.PI) / 180;
+		const cos = Math.cos(angle);
+		const sin = Math.sin(angle);
+		const a = flipH ? -cos : cos;
+		const b = flipH ? -sin : sin;
+		const c = flipV ? sin : -sin;
+		const d = flipV ? -cos : cos;
+		page.save();
+		page.concat([a, b, c, d, cx - a * cx - c * cy, cy - b * cx - d * cy]);
+		this.#paintPicture(page, picture, x, y, resource);
+		page.restore();
+	}
+
+	#paintPicture(
+		page: PdfVectorPage,
+		picture: DocxPdfPicture,
+		x: number,
+		y: number,
+		resource: PdfImageResource | null | undefined,
+	): void {
+		const { widthPx: width, heightPx: height } = picture;
 		const shadow = picture.shadow;
 		const color = shadow && cssRgba(shadow.color);
 		if (shadow?.extent && !shadow.blur && resource && !resource.alpha && color) {

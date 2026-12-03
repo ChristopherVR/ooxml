@@ -1262,6 +1262,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Render embedded `pic:pic` children inside WordprocessingML shape groups in the editor,
       Print Layout and PDF. The Afrikaans and Tamil vocational-training corpus documents use them
       for the connectors between text boxes.
+- [x] **P2** PDF export rotates and flips pictures about their centers, including the standalone
+      connector pictures in the vocational-training corpus documents.
 - [ ] **P2** Match Word's raster output for mixed pictures and text boxes within drawing groups.
       The vocational-training cases still differ in the placement and painting of group members.
 - [x] **P2** A table whose keep-with-next rows cannot fit together on a fresh page can start below
