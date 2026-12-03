@@ -424,13 +424,13 @@ export function paintCellText(
 		const text = rich ? undefined : staticPdfText(content, paintStyle, fonts);
 		const width = text?.width ?? richWidth ?? 0;
 		// Calc measures alignment at the unrounded font size before painting on the device grid.
-		const rightWidth =
+		const alignmentWidth =
 			calcProfile && !view.shrink && !rich ? (width * font.sizePx) / style.size : width;
 		const centered = view.hAlign === 'center' || view.hAlign === 'centerContinuous';
 		const left = centered
-			? (w - width) / 2
+			? (w - (deviceScale !== 1 && printFont ? alignmentWidth : width)) / 2
 			: view.hAlign === 'right'
-				? w - padding - view.indentPx - rightWidth + (calcProfile ? deviceUnit : 0)
+				? w - padding - view.indentPx - alignmentWidth + (calcProfile ? deviceUnit : 0)
 				: padding + view.indentPx;
 		if (
 			!view.rotation &&

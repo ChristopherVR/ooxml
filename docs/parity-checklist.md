@@ -394,6 +394,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       unwrapped equation fallback text boxes to grow when the workbook enables shape autofit.
 - [x] **P2** Calc PDF uses the embedded PNG resolution to place crop edges in physical coordinates.
       The cropped picture in the cell-anchored drawing fixture matches the reference.
+- [x] **P2** Calc PDF centers scaled cell text before rounding the font for paint. The
+      cell-anchored drawings workbook matches with the reference fonts.
 - [x] **P2** Calc PDF keeps drawing strokes past the used grid on the final slice of an implicit
       print area. The rotated displacement fixture matches the reference.
 - [x] **P2** Worksheet PDF export applies picture rotation and mirroring, and uses attached SVG
