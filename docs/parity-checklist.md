@@ -591,8 +591,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Paint solid body-table borders and corner joins on the PDF page grid. The border
       raster in `tdf133647` matches Word, and 13 fixtures have fewer differing pixels.
 - [x] **P2** Use each row's greatest top padding when splitting its vertical borders, and
-      measure outer border widths between their snapped endpoints. Native padding and page-size
-      probes confirm the joins, including half-row and half-column margin ties.
+      measure border dimensions between their snapped endpoints before formatting them. The
+      border-only rasters of all 12 native padding and page-size probes match pixel for pixel.
 - [x] **P2** Paint unbordered paragraph shading past the indents and through shared spacing.
       Native indented and spaced paragraphs verify the bounds, and page one of `tdf153136` is exact.
 - [x] **P2** Export Word's column separator between used section columns down to their shared

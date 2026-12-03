@@ -3,11 +3,7 @@ import type { LayoutBorder } from '../layout/input';
 import type { LayoutCellGeometry } from '../layout/result';
 import { cssRgba } from './pdf-css-color';
 import { inWordPdfPagePoints, wordPdfBorderPx, wordPdfPx } from './pdf-units';
-import {
-	wordPdfBoxOriginPx,
-	wordPdfPageBaselinePx,
-	wordPdfPageColumnPx,
-} from './pdf-word-baseline';
+import { wordPdfBoxOriginPx, wordPdfPageColumnPx, wordPdfPageRowPt } from './pdf-word-baseline';
 
 /** Word snaps a body table's solid border geometry to printer rows and columns before painting. */
 export function paintPageCellBorders(
@@ -39,13 +35,14 @@ export function paintPageCellBorders(
 	const column = wordPdfBoxOriginPx(columnX);
 	const pageX = (offset: number) =>
 		wordPdfPageColumnPx(column + wordPdfPx(offset - columnX), page.width / pt) * pt;
-	const pageY = (offset: number) => (pageHeight - wordPdfPageBaselinePx(offset, pageHeight)) * pt;
+	const pageY = (offset: number) => wordPdfPageRowPt(offset, pageHeight);
 	const x = tableX + geometry.xPx;
 	const rowTop = wordPdfBoxOriginPx(rowY);
 	const top = pageY(rowTop);
 	const bottom = pageY(rowY + rowHeight);
 	const left = pageX(x);
 	const horizontal = pageX(x + width) - left;
+	const boxHeight = wordPdfPx(pageHeight) * pt;
 	const native = (value: number) => Number(value.toPrecision(5));
 	const rect = (
 		border: LayoutBorder,
@@ -56,9 +53,15 @@ export function paintPageCellBorders(
 	) => {
 		const color = cssRgba(border.color);
 		if (!color || color.a === 0 || !(width > 0 && height > 0)) return;
+		// Word subtracts the single-precision edges in page-top coordinates.
+		const drawnWidth = native(Math.fround(left + width) - Math.fround(left));
+		const drawnHeight = native(
+			Math.fround(boxHeight - bottom) - Math.fround(boxHeight - (bottom + height)),
+		);
+		if (!(drawnWidth > 0 && drawnHeight > 0)) return;
 		const channel = (value: number) => Math.round(value * 1000) / 1000;
 		page.fillColor(channel(color.r), channel(color.g), channel(color.b));
-		page.rect(native(left), native(bottom), native(width), native(height));
+		page.rect(native(left), native(bottom), drawnWidth, drawnHeight);
 		page.op('f*');
 	};
 	const lineWidth = (border: LayoutBorder) => wordPdfBorderPx(border.widthPx);

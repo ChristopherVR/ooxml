@@ -185,6 +185,8 @@ describe('exportDocxPdf graphics', () => {
 		);
 		model.compatibilityMode = 15;
 		const { bytes } = await exportDocxPdf(model);
+		// Word derives upright heights from the unrounded printer rows.
+		expect(inspect(bytes).content).toContain('72.024 675.94 0.48 40.584 re\nf*');
 		const page = await (await openPdf(bytes)).page(0);
 		// Word 16 exports the top rail between the adjoining upright borders.
 		expect(page.rules).toContainEqual(
