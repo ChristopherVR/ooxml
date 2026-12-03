@@ -2,6 +2,7 @@ import { geometryChangedCells, type VisioGeometryEdit } from './edit-commands';
 import type { VisioPackage } from './package';
 import { analyzeVisioFormula, visioFormulaCachedValue } from './formula';
 import { fail } from './package-common';
+import { forEachDescendantNS } from '../xml/index';
 import { VISIO_NS, VISIO_LEGACY_NS, attribute, children } from './sheet';
 import { createVisioDependencyQuery } from './edit-recalculate';
 import {
@@ -79,17 +80,12 @@ function cells(sheet: Element): Map<string, Element> {
  * what `getElementsByTagNameNS` returns, without building a live list per page.
  */
 function descendantShapes(root: Element): Element[] {
-	const ns = root.namespaceURI;
 	const found: Element[] = [];
-	const walk = (parent: Element) => {
-		for (let cur = parent.firstChild; cur; cur = cur.nextSibling) {
-			if (cur.nodeType !== 1) continue;
-			const el = cur as Element;
-			if (el.localName === 'Shape' && el.namespaceURI === ns) found.push(el);
-			walk(el);
-		}
-	};
-	walk(root);
+	forEachDescendantNS(
+		root,
+		(el) => el.localName === 'Shape' && el.namespaceURI === root.namespaceURI,
+		(el) => found.push(el),
+	);
 	return found;
 }
 function hasMasterShape(root: Element): boolean {

@@ -2,6 +2,7 @@ import { textSizeFormula } from './edit-text-size-formula';
 import { isLocalForeignFrameShape } from './edit-foreign-frame';
 import { VISIO_NS, VISIO_LEGACY_NS, children, attribute } from './sheet';
 import { fail } from './package-common';
+import { forEachDescendantNS } from '../xml/index';
 import { EDIT_MAX_CELLS } from './memory-budget';
 import { independentTextFieldFormula } from './text-field-independent';
 import { parseVisioFormula, analyzeVisioFormula, type VisioFormulaValue } from './formula';
@@ -364,18 +365,20 @@ export function indexCells(
 			}
 		}
 		// Formula-bearing markup outside admitted sheet cells has no proven dependency scope.
-		// A manual walk: a live `getElementsByTagName('*')` list costs more than the check itself.
-		const pending: Element[] = [root];
-		for (let node = pending.pop(); node; node = pending.pop()) {
-			options.check?.();
-			if (node.hasAttribute('F') && !indexedNodes.has(node))
-				fail(
-					'EDIT_UNKNOWN_DEPENDENCY',
-					'Formula outside admitted ShapeSheet cells has unknown dependencies.',
-				);
-			for (let child = node.firstChild; child; child = child.nextSibling)
-				if (child.nodeType === 1) pending.push(child as Element);
-		}
+		const unknownFormula = () =>
+			fail(
+				'EDIT_UNKNOWN_DEPENDENCY',
+				'Formula outside admitted ShapeSheet cells has unknown dependencies.',
+			);
+		if (root.hasAttribute('F') && !indexedNodes.has(root)) unknownFormula();
+		forEachDescendantNS(
+			root,
+			(node) => {
+				options.check?.();
+				return node.hasAttribute('F') && !indexedNodes.has(node);
+			},
+			unknownFormula,
+		);
 	}
 	return cells;
 }
