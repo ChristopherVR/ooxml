@@ -3,6 +3,7 @@ import {
 	advanceWordPdfColumnPx,
 	wordBaselinePx,
 	wordPdfAlignedColumnRows,
+	wordPdfLegacyCellColumnRows,
 	wordPdfLineXPx,
 	wordPdfPageBaselinePx,
 } from './pdf-word-baseline';
@@ -44,6 +45,13 @@ it('rounds the column and its left indent separately', () => {
 		const xPx = indent / 15;
 		expect(wordPdfLineXPx({}, { xPx }, origin + xPx, pageWidthPx) * 0.75).toBeCloseTo(expected, 4);
 	}
+});
+
+it('rounds legacy centered cell ties toward the overhang on the left', () => {
+	// Word 16 at x = 243.3 pt with the same table centered inside and outside the margins.
+	const originPx = 243.3 / 0.75;
+	expect(wordPdfLegacyCellColumnRows(originPx, false)).toBe(2028);
+	expect(wordPdfLegacyCellColumnRows(originPx, true)).toBe(2027);
 });
 
 describe("Word's baselines (wordBaselinePx)", () => {

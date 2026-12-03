@@ -159,6 +159,7 @@ export class DocxPdfText {
 		lineTop: number,
 		gapPx = 0,
 		mark?: 'empty' | 'end' | 'space',
+		columnRows?: number,
 	): void {
 		const font = this.#font(fragment);
 		if (this.#line !== line) {
@@ -182,7 +183,8 @@ export class DocxPdfText {
 		const oy = origin?.y ?? 0;
 		const baseline = this.#wordBaseline(fragment, line, lineTop + oy) - oy;
 		x += ox;
-		x = (this.leaders?.wordPdfLineXPx(line, fragment, x, (page.width * 4) / 3) ?? x) - ox;
+		x =
+			(this.leaders?.wordPdfLineXPx(line, fragment, x, (page.width * 4) / 3, columnRows) ?? x) - ox;
 		if (mark === 'end') {
 			// A structural space is separate from its neighboring text and draws no ink.
 			const size = wordPdfPx(font.sizePx);

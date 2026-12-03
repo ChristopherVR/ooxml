@@ -243,6 +243,9 @@ export function placeTable(
 				? { widthPx: tableFrameWidth(table.widthPx ?? cursor.columnWidthPx, profile) }
 				: {}),
 			...(xPx ? { xPx } : {}),
+			...(!table.floating && sideOffsetXPx === undefined && table.alignment === 'center'
+				? { centered: true as const }
+				: {}),
 			yPx: 0,
 			heightPx: fragmentHeight,
 			rows: fragmentRows,

@@ -81,6 +81,13 @@ export function wordPdfColumnRows(xPx: number): number {
 	return row(position);
 }
 
+/** Word floors a legacy centered cell's text origin to twips before snapping to the printer. */
+export function wordPdfLegacyCellColumnRows(xPx: number, overhangsColumn: boolean): number {
+	const twips = Math.floor(xPx * 15 + 1e-9);
+	// Each twip is 5/12 of a printer column. An overhanging table rounds ties down.
+	return Math.floor((twips * 5 + (overhangsColumn ? 5 : 6)) / 12);
+}
+
 /** A horizontal drawing position on Word's PDF page grid. */
 export function wordPdfPageColumnPx(xPx: number, pageWidthPx: number): number {
 	return wordPdfAxisPx(wordPdfColumnRows(xPx), wordPdfPx(pageWidthPx));
@@ -169,6 +176,7 @@ export function wordPdfLineXPx(
 	fragment: { leader?: unknown; xPx?: number },
 	xPx: number,
 	pageWidthPx: number,
+	columnRows?: number,
 ): number {
 	if (fragment.leader) return xPx;
 	if (line !== lastLine && pageWidthPx > 0) {
@@ -180,7 +188,7 @@ export function wordPdfLineXPx(
 				? wordPdfAlignedColumnRows(line.horizontalAlignment, columnX, line.rightToLeft)
 				: line.rightToLeft
 					? wordPdfColumnRows(xPx) + 1
-					: wordPdfColumnRows(columnX) + wordPdfColumnRows(lineOffset);
+					: (columnRows ?? wordPdfColumnRows(columnX)) + wordPdfColumnRows(lineOffset);
 		lastShiftPx = wordPdfTextOriginPx(wordPdfAxisPx(rows, wordPdfPx(pageWidthPx))) - xPx;
 	}
 	return line === lastLine ? xPx + lastShiftPx : xPx;

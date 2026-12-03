@@ -290,6 +290,39 @@ describe('exportDocxPdf graphics', () => {
 	});
 
 	it.each([
+		[14, '327.266667'],
+		[15, '327.426667'],
+	])('places centered table text on Word’s grid in compatibility mode %i', async (mode, x) => {
+		const widths = [1413, 2551, 3119, 1719, 1429, 7];
+		const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
+			.map((side) => `<w:${side} w:val="single" w:sz="4"/>`)
+			.join('');
+		const row = (wide: boolean) =>
+			`<w:tr>${
+				wide ? '' : '<w:trPr><w:gridAfter w:val="1"/><w:wAfter w:w="7" w:type="dxa"/></w:trPr>'
+			}${widths
+				.slice(0, -1)
+				.map((width, i) => {
+					const mergesLast = wide && i === 4;
+					const span = mergesLast ? '<w:gridSpan w:val="2"/>' : '';
+					return `<w:tc><w:tcPr><w:tcW w:w="${width + (mergesLast ? 7 : 0)}" w:type="dxa"/>${span}</w:tcPr>
+					<w:p><w:pPr><w:ind w:left="40"/></w:pPr><w:r><w:t>${wide ? 'Wide' : 'Short'}${i}</w:t></w:r></w:p></w:tc>`;
+				})
+				.join('')}</w:tr>`;
+		const { model } = await docx(
+			`<w:tbl><w:tblPr><w:tblW w:w="10238" w:type="dxa"/><w:jc w:val="center"/>
+				<w:tblLayout w:type="fixed"/><w:tblBorders>${borders}</w:tblBorders>
+				<w:tblCellMar><w:left w:w="70" w:type="dxa"/><w:right w:w="70" w:type="dxa"/></w:tblCellMar></w:tblPr>
+				<w:tblGrid>${widths.map((width) => `<w:gridCol w:w="${width}"/>`).join('')}</w:tblGrid>
+				${row(true)}${row(false)}</w:tbl>`,
+			{ pageWidthTwips: 11907, pageHeightTwips: 16840, pageMarginTwips: 1418 },
+		);
+		const { bytes } = await exportDocxPdf({ ...model, compatibilityMode: mode }, { measurer });
+		const { content } = inspect(bytes);
+		expect(content.match(/1 0 0 -1 ([\d.]+) [\d.]+ Tm[^\n]*\(Short2\)/)?.[1]).toBe(x);
+	});
+
+	it.each([
 		['centered', 'margin', 'w:tblpXSpec="center"', ['242.09']],
 		['page offset', 'page', 'w:tblpX="1816"', ['90.744', '168.5', '218.09']],
 		['negative margin offset', 'margin', 'w:tblpX="-37"', ['70.104', '147.86', '197.45']],

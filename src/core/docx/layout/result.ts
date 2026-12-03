@@ -228,6 +228,8 @@ export interface LayoutTableBox {
 	blockId: string;
 	/** Offset from the column's left edge (table indent or alignment). */
 	xPx?: number;
+	/** The table is centered in its column by its laid-out frame width. */
+	centered?: true;
 	widthPx?: number;
 	yPx: number;
 	heightPx: number;

@@ -1518,6 +1518,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       text, including runs that end in a space.
 - [x] **P2** PDF export rounds the column origin and left indent separately for left-aligned
       text. Word probes verify ordinary paragraphs, list labels and continuation lines.
+- [x] **P2** Left-aligned text in a legacy centered table floors its cell origin to whole twips
+      before rounding to the printer column. Half-column ties round down when the table is wider
+      than its text column. Word probes cover compatibility modes 11, 12 and 14.
 - [x] **P2** Print Layout keeps small-cap pieces on the baseline, uses registered bold faces with
       synthetic italic when needed, and shows tracked text and change bars in All Markup.
       No Markup joins deleted paragraph marks and lays out the surviving numbering.

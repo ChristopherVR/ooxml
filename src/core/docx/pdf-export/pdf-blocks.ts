@@ -24,11 +24,13 @@ import { cssRgba, fillWith, type DocxPdfText } from './pdf-text';
 import { floorWordPdfPx } from './pdf-units';
 import { paintNestedCellBorder } from './pdf-nested-cell-border';
 import { paintPageCellBorders } from './pdf-page-cell-border';
+import { wordPdfLegacyCellColumnRows } from './pdf-word-baseline';
 
 export interface DocxPdfPainter {
 	page: PdfVectorPage;
 	text: DocxPdfText;
 	pictures: DocxPdfPictures;
+	legacyTables?: boolean;
 	/** Inline shapes use the floating table's drawing coordinates. */
 	inFloatingTable?: true;
 	/** Tags, links and markup (`pdf-hooks.ts`); absent, blocks are only painted. */
@@ -198,6 +200,7 @@ export function paintParagraph(
 	box: LayoutParagraphBox,
 	originX: number,
 	originY: number,
+	columnRows?: number,
 ): void {
 	const { page, text, pictures, hooks } = painter;
 	const x = originX + (box.xPx ?? 0);
@@ -216,7 +219,7 @@ export function paintParagraph(
 			const mark = line.emptyMark;
 			const markX = x + mark.xPx;
 			const fragment = hooks?.fragment(box, mark, markX, lineTop, line) ?? mark;
-			text.draw(page, fragment, markX, line, lineTop, 0, 'empty');
+			text.draw(page, fragment, markX, line, lineTop, 0, 'empty', columnRows);
 		}
 		if (
 			line.fragments.some(
@@ -245,7 +248,7 @@ export function paintParagraph(
 			}
 			if (laid.contentControlTag) {
 				hooks?.decoration();
-				text.draw(page, laid, x + laid.xPx, line, lineTop);
+				text.draw(page, laid, x + laid.xPx, line, lineTop, 0, undefined, columnRows);
 				return;
 			}
 			const fragment = hooks ? hooks.fragment(box, laid, x + laid.xPx, lineTop, line) : laid;
@@ -307,12 +310,13 @@ export function paintParagraph(
 				lineTop,
 				gap,
 				extraSpace ? 'space' : undefined,
+				columnRows,
 			);
 		});
 		if (line.endMark) {
 			const markX = x + line.endMark.xPx;
 			const mark = hooks?.fragment(box, line.endMark, markX, lineTop, line) ?? line.endMark;
-			text.draw(page, mark, markX, line, lineTop, 0, 'end');
+			text.draw(page, mark, markX, line, lineTop, 0, 'end', columnRows);
 		}
 	}
 	hooks?.endParagraph();
@@ -495,8 +499,18 @@ function paintTable(
 						page.rect(x, rowY, width, height);
 						page.op('W n');
 					}
+					const columnRows =
+						box.centered && painter.legacyTables
+							? wordPdfLegacyCellColumnRows(contentX, (box.xPx ?? 0) < 0)
+							: undefined;
 					for (const paragraph of paragraphs)
-						paintParagraph(cellPainter, paragraph, contentX, contentY);
+						paintParagraph(
+							cellPainter,
+							paragraph,
+							contentX,
+							contentY,
+							paragraph.xPx === undefined ? columnRows : undefined,
+						);
 					hooks?.close();
 					if (clip) page.restore();
 				}

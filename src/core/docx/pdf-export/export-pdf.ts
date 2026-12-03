@@ -14,6 +14,7 @@ import {
 	type ReviewDisplayMode,
 } from '../index';
 import { symbolBullets } from '../symbol-bullets';
+import { compatibilityProfile } from '../compatibility';
 import {
 	createFakeMeasurer,
 	createPageStories,
@@ -410,6 +411,7 @@ export async function exportDocxPdf(
 	pictures.drawings.hooks = hooks;
 	const pages: PdfVectorPage[] = [];
 	const background = cssRgba(projected.model.pageColor);
+	const legacyTables = compatibilityProfile(projected.model).generation === 'legacy';
 	for (const index of indices) {
 		signal?.throwIfAborted();
 		const page = layout.pages[index]!;
@@ -432,7 +434,7 @@ export async function exportDocxPdf(
 		const shrink = hooks.options.balloons?.frame(page);
 		if (shrink) pdf.concat(shrink.matrix);
 		paintPage(
-			{ page: pdf, text, pictures, hooks },
+			{ page: pdf, text, pictures, hooks, legacyTables },
 			page,
 			stories[index] ?? [],
 			projected.model,
