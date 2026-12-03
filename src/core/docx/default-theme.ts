@@ -57,7 +57,12 @@ export function resolveThemeFontReference(
 	const role = ref.startsWith('major') ? 'major' : 'minor';
 	const faces = theme?.fonts[role];
 	if (slot === 'eastAsia') return faces?.eastAsia;
-	if (slot === 'cs') return faces?.complexScript;
+	if (slot === 'cs') {
+		const script = theme?.fontScripts?.cs;
+		return script
+			? (faces?.scripts?.[script] ?? themeLatinFont(theme, role))
+			: faces?.complexScript;
+	}
 	const target = ref.endsWith('Bidi') ? 'cs' : ref.endsWith('EastAsia') ? 'eastAsia' : undefined;
 	if (!target) return themeLatinFont(theme, role);
 	const script = theme?.fontScripts?.[target];

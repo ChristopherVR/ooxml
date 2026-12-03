@@ -74,10 +74,7 @@ export function collectDocxWebfontRuns(model: DocumentModel): WebfontRun[] {
 				formatting.fontFamilyEastAsia ||
 				resolveThemeFontReference(theme, formatting.fontTheme?.eastAsia, 'eastAsia') ||
 				latin,
-			complexScript:
-				formatting.fontFamilyComplexScript ||
-				resolveThemeFontReference(theme, formatting.fontTheme?.cs, 'cs') ||
-				latin,
+			complexScript: complexScriptFamily(formatting, theme) || latin,
 			symbol: latin,
 		};
 		for (const piece of segmentByFontSlot(text, {

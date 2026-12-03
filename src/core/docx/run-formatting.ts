@@ -85,6 +85,13 @@ function replaceThemeFallbacks(result: RunFormatting, next: RunFormatting): void
 		}
 	}
 	if (next.fontTheme?.ascii && next.fontFamily === undefined) delete result.fontFamily;
+	if (next.fontFamilyComplexScript !== undefined && !next.fontTheme?.cs && result.fontTheme?.cs) {
+		const { cs: _cs, ...otherSlots } = result.fontTheme;
+		if (Object.keys(otherSlots).length) result.fontTheme = otherSlots;
+		else delete result.fontTheme;
+	}
+	if (next.fontTheme?.cs && next.fontFamilyComplexScript === undefined)
+		delete result.fontFamilyComplexScript;
 }
 
 type Resolver = (id: string | undefined) => RunFormatting | undefined;
@@ -179,6 +186,7 @@ function applyOverrides(result: RunFormatting, level: RunFormatting): void {
 		level.color !== undefined ||
 		level.colorTheme !== undefined ||
 		level.fontFamily !== undefined ||
+		level.fontFamilyComplexScript !== undefined ||
 		level.fontTheme !== undefined
 	) {
 		replaceThemeFallbacks(result, level);

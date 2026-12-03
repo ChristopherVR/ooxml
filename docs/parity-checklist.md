@@ -1448,6 +1448,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       supplied fonts. The PDF maps each ligature back to its source text.
 - [x] **P2** Right-to-left Word runs use the complex-script face, size, and emphasis in page
       layout and PDF export. The layout also respects right-to-left formatting inherited from a style.
+- [x] **P2** Word resolves a complex-script theme font using the document's theme language. A
+      direct complex-script font overrides an inherited theme font.
 - [ ] **P2** Word PDF still needs contextual glyph shaping and positioning for Arabic text. Native
       Word can also select the Western face for Western numbers in a right-to-left run.
 - [x] **P2** Word PDF carries the spaces for paragraph ends and manual line breaks, with the

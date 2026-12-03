@@ -75,10 +75,7 @@ export function scriptLayoutRuns(
 			formatting.fontFamilyEastAsia ||
 			resolveThemeFontReference(theme, formatting.fontTheme?.eastAsia, 'eastAsia') ||
 			latin,
-		complexScript:
-			formatting.fontFamilyComplexScript ||
-			resolveThemeFontReference(theme, formatting.fontTheme?.cs, 'cs') ||
-			latin,
+		complexScript: complexScriptFamily(formatting, theme) || latin,
 		symbol: latin,
 		hAnsi: hAnsiFont(latin, formatting, theme),
 	};

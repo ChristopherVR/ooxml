@@ -69,6 +69,48 @@ describe('run font slots', () => {
 		expect(expectParagraph(loaded.blocks[0]).runs[0]?.fontTheme).toEqual(run.fontTheme);
 		expect(loaded.theme?.fontScripts).toEqual({ cs: 'Arab', eastAsia: 'Jpan' });
 	});
+
+	it.each([
+		['ar-SA', 'Arial'],
+		['he-IL', 'Times New Roman'],
+		['en-US', 'Calibri'],
+	])(
+		'resolves a complex-script theme face for %s and keeps direct overrides',
+		async (language, face) => {
+			const zip = new JSZip();
+			const run = (text: string, fonts: string) =>
+				`<w:r><w:rPr><w:rFonts ${fonts}/><w:rtl/></w:rPr><w:t>${text}</w:t></w:r>`;
+			const body =
+				run('ا', 'w:cstheme="minorBidi"') +
+				run('ب', 'w:cstheme="minorBidi" w:cs="Tahoma"') +
+				run('ج', 'w:cs="Tahoma"');
+			zip.file(
+				'word/document.xml',
+				`<w:document xmlns:w="${WORD_NS}"><w:body><w:p>${body}</w:p><w:sectPr/></w:body></w:document>`,
+			);
+			zip.file(
+				'word/styles.xml',
+				`<w:styles xmlns:w="${WORD_NS}"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:cstheme="minorBidi"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>`,
+			);
+			zip.file(
+				'word/settings.xml',
+				`<w:settings xmlns:w="${WORD_NS}"><w:themeFontLang w:bidi="${language}"/></w:settings>`,
+			);
+			zip.file(
+				'word/theme/theme1.xml',
+				'<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:themeElements><a:fontScheme><a:minorFont><a:latin typeface="Calibri"/><a:cs typeface="Tahoma"/><a:font script="Arab" typeface="Arial"/><a:font script="Hebr" typeface="Times New Roman"/></a:minorFont></a:fontScheme></a:themeElements></a:theme>',
+			);
+			const { model } = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+			const { pages } = layoutDocumentModel(model, createFakeMeasurer());
+			const block = pages[0]?.columns[0]?.blocks[0];
+			const fragments = block?.kind === 'paragraph' ? block.lines[0]?.fragments : [];
+			expect(fragments?.map(({ text, fontFamily }) => [text, fontFamily])).toEqual([
+				['ج', 'Tahoma'],
+				['ب', face],
+				['ا', face],
+			]);
+		},
+	);
 });
 
 describe('an ASCII font alone leaves the hAnsi font inherited', () => {
