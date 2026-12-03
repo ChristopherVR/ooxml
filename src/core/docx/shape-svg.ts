@@ -231,13 +231,15 @@ function appendShapeContent(
 		});
 		return true;
 	}
-	const customPaths = spec.customGeometryXml
-		? parseCustomGeometry(
-				parseXml(spec.customGeometryXml).documentElement,
-				w * EMU_PER_PIXEL,
-				h * EMU_PER_PIXEL,
-			)
-		: undefined;
+	const customPaths =
+		spec.vmlPaths ??
+		(spec.customGeometryXml
+			? parseCustomGeometry(
+					parseXml(spec.customGeometryXml).documentElement,
+					w * EMU_PER_PIXEL,
+					h * EMU_PER_PIXEL,
+				)
+			: undefined);
 	const geometry = customPaths
 		? {
 				paths: customPaths.map((path) => ({
@@ -291,7 +293,8 @@ function appendShapeContent(
 			fill: geometry.fillNone || path.fill === 'none' ? 'none' : look.fill,
 			stroke: path.stroke === false ? 'none' : look.stroke,
 			'stroke-width': look.strokeWidthPx,
-			'stroke-linejoin': 'miter',
+			'stroke-linejoin': spec.vmlPaths ? 'round' : 'miter',
+			...(spec.vmlPaths ? { 'fill-rule': 'evenodd', 'stroke-linecap': 'round' } : {}),
 			...(look.dash ? { 'stroke-dasharray': look.dash } : {}),
 		});
 	}

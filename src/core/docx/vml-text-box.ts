@@ -1,14 +1,17 @@
-import type { DrawingFill } from '../drawingml/types';
+import type { DrawingFill, DrawingPath, DrawingPathCommand } from '../drawingml/types';
 import { parseCssColorHex, parseCssDeclarations } from '../text/html-tokens';
+import { EMU_PER_PIXEL, EMU_PER_POINT } from '../units/constants';
 import { elements, first, NS } from '../xml/index';
 import type { DrawingContext } from './drawing';
 import type { InlineImage, TextBoxContent } from './inline-model';
 import type { GroupShapeChild, ShapeSpec } from './shape-model';
+import { vmlPathPolylines } from './vml-ink';
 import { vmlFloat, vmlLengthPx, VML_NS } from './vml-placement';
 import type { XmlElement } from './xml';
 
 const OFFICE_NS = 'urn:schemas-microsoft-com:office:office';
-const PIXEL_EMU = 9525;
+// Word's exported stroke when a VML freeform requests zero width.
+const VML_HAIRLINE_EMU = 0.14 * EMU_PER_POINT;
 const PRESETS = new Map([
 	['rect', 'rect'],
 	['roundrect', 'roundRect'],
@@ -26,7 +29,11 @@ function paint(color: string | null | undefined, fallback: string, enabled: bool
 	if (!enabled || color?.toLowerCase() === 'none') return { kind: 'none' };
 	return {
 		kind: 'solid',
-		color: { kind: 'srgb', value: parseCssColorHex(color ?? '') ?? fallback, transforms: [] },
+		color: {
+			kind: 'srgb',
+			value: parseCssColorHex(color?.replace(/\s*\[\d+\]\s*$/, '') ?? '') ?? fallback,
+			transforms: [],
+		},
 	};
 }
 
@@ -34,7 +41,7 @@ function textBoxInsets(box: XmlElement): Partial<TextBoxContent> {
 	const inset = box.getAttribute('inset')?.split(',');
 	if (!inset?.length || inset.length !== 4) return {};
 	const [left, top, right, bottom] = inset.map((value) =>
-		Math.max(0, Math.round(vmlLengthPx(value) * PIXEL_EMU)),
+		Math.max(0, Math.round(vmlLengthPx(value) * EMU_PER_PIXEL)),
 	);
 	return {
 		insetLeftEmu: left!,
@@ -44,26 +51,55 @@ function textBoxInsets(box: XmlElement): Partial<TextBoxContent> {
 	};
 }
 
+function literalFreeform(shape: XmlElement): DrawingPath[] | undefined {
+	const path = first(shape, 'path', VML_NS)?.getAttribute('v') ?? shape.getAttribute('path');
+	if (!path || !/^[mtrlxe\d,+.\s-]+$/i.test(path)) return undefined;
+	const [x = 0, y = 0] = (shape.getAttribute('coordorigin') ?? '0,0')
+		.trim()
+		.split(/[\s,]+/)
+		.map(Number);
+	const [width = 0, height = 0] = (shape.getAttribute('coordsize') ?? '21600,21600')
+		.trim()
+		.split(/[\s,]+/)
+		.map(Number);
+	if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) return undefined;
+	const commands: DrawingPathCommand[] = [];
+	for (const points of vmlPathPolylines(path)) {
+		const start = points[0]!;
+		const end = points.at(-1)!;
+		const closed = start.x === end.x && start.y === end.y;
+		for (let index = 0; index < points.length - Number(closed); index++) {
+			const point = points[index]!;
+			commands.push({ op: index ? 'L' : 'M', x: point.x - x, y: point.y - y });
+		}
+		if (closed) commands.push({ op: 'Z' });
+	}
+	return commands.length ? [{ width, height, commands }] : undefined;
+}
+
 function shapeStyle(shape: XmlElement): ShapeSpec | undefined {
 	const type =
 		shape.getAttributeNS(OFFICE_NS, 'spt') ||
 		/_t(\d+)$/.exec(shape.getAttribute('type') ?? '')?.[1];
 	const preset = PRESETS.get(shape.localName) ?? PRESETS.get(type ?? '');
-	if (!preset) return undefined;
+	const vmlPaths = preset ? undefined : literalFreeform(shape);
+	if (!preset && !vmlPaths) return undefined;
 	const fill = first(shape, 'fill', VML_NS);
 	const stroke = first(shape, 'stroke', VML_NS);
+	const weight = Math.max(
+		0,
+		vmlLengthPx(shape.getAttribute('strokeweight') ?? '0.75pt') * EMU_PER_PIXEL,
+	);
 	return {
-		preset,
+		preset: preset ?? 'custom',
+		...(vmlPaths ? { vmlPaths } : {}),
 		fill: paint(
 			fill?.getAttribute('color') ?? shape.getAttribute('fillcolor'),
 			'FFFFFF',
 			!off(shape.getAttribute('filled')) && !off(fill?.getAttribute('on')),
 		),
 		line: {
-			widthEmu: Math.max(
-				0,
-				vmlLengthPx(shape.getAttribute('strokeweight') ?? '0.75pt') * PIXEL_EMU,
-			),
+			widthEmu: vmlPaths && weight === 0 ? VML_HAIRLINE_EMU : weight,
 			fill: paint(
 				stroke?.getAttribute('color') ?? shape.getAttribute('strokecolor'),
 				'000000',
@@ -79,7 +115,7 @@ const textFrameOnly: ShapeSpec = {
 	line: { fill: { kind: 'none' } },
 };
 
-function vmlGroupWithText(group: XmlElement): InlineImage | undefined {
+function vmlGroup(group: XmlElement): InlineImage | undefined {
 	const [baseX = 0, baseY = 0] = (group.getAttribute('coordorigin') ?? '').split(',').map(Number);
 	const [coordWidth, coordHeight] = (group.getAttribute('coordsize') ?? '21600,21600')
 		.split(',')
@@ -91,8 +127,11 @@ function vmlGroupWithText(group: XmlElement): InlineImage | undefined {
 	const scaleX = widthPx / coordWidth;
 	const scaleY = heightPx / coordHeight;
 	const children: GroupShapeChild[] = [];
+	const members = elements(group).filter(
+		(child) => child.namespaceURI === VML_NS && child.localName !== 'shapetype',
+	);
 	let hasText = false;
-	for (const child of elements(group).filter(isVmlShape)) {
+	for (const child of members.filter(isVmlShape)) {
 		const box = first(child, 'textbox', VML_NS);
 		const content = box && first(box, 'txbxContent', NS.w);
 		const text =
@@ -115,7 +154,7 @@ function vmlGroupWithText(group: XmlElement): InlineImage | undefined {
 			shape: { ...(shape ?? textFrameOnly), ...(text ? { text } : {}) },
 		});
 	}
-	if (!hasText) return undefined;
+	if (!children.length || (!hasText && children.length !== members.length)) return undefined;
 	const floating = vmlFloat(group, group);
 	return {
 		relId: '',
@@ -125,18 +164,18 @@ function vmlGroupWithText(group: XmlElement): InlineImage | undefined {
 		heightPx,
 		...(floating?.anchored ? { anchored: true } : {}),
 		...(floating?.placement ? { placement: floating.placement } : {}),
-		unsupported: 'Legacy VML text box group',
+		unsupported: hasText ? 'Legacy VML text box group' : 'Legacy VML drawing group',
 		shape: { ...textFrameOnly, groupChildren: children },
 	};
 }
 
-/** Read VML text-box stories through the same text and shape layout as a DrawingML box. */
+/** Read VML groups and text boxes through the same shape layout as DrawingML. */
 export function parseVmlTextBox(
 	pict: XmlElement,
 	context: DrawingContext,
 ): InlineImage | undefined {
 	const group = first(pict, 'group', VML_NS);
-	if (group) return vmlGroupWithText(group);
+	if (group) return vmlGroup(group);
 	const shape = elements(pict).find(isVmlShape);
 	if (!shape || !context.parseBlocks) return undefined;
 	const box = first(shape, 'textbox', VML_NS);

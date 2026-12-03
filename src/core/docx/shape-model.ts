@@ -2,7 +2,13 @@
 // A drawing shape (`wps:wsp` with a preset geometry): what the editor draws, edits and writes. The
 // geometry, fill and outline are the format-neutral DrawingML types, so the same readers and
 // writers serve every format.
-import type { DrawingColor, DrawingEffectList, DrawingFill, DrawingLine } from '../drawingml/index';
+import type {
+	DrawingColor,
+	DrawingEffectList,
+	DrawingFill,
+	DrawingLine,
+	DrawingPath,
+} from '../drawingml/index';
 import type { CHART_GRAPHIC_URI, CHARTEX_GRAPHIC_URI, DocxChart } from './chart';
 import type { TextBoxContent } from './inline-model';
 
@@ -29,6 +35,8 @@ export interface ShapeSpec {
 	preset: string;
 	/** Source-backed custom geometry; retained verbatim through formatting and resize edits. */
 	customGeometryXml?: string;
+	/** Literal VML freeform geometry. The original VML remains in the source document. */
+	vmlPaths?: DrawingPath[];
 	/** Child shapes when this drawing is a `wpg:wgp` group. */
 	groupChildren?: GroupShapeChild[];
 	/** The group contains only supported geometry with no child metadata to discard. */

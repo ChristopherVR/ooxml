@@ -259,6 +259,28 @@ describe('exportDocxPdf graphics', () => {
 		expect(xml).toContain('Edited');
 	});
 
+	it('paints a grouped VML freeform with an even-odd hole and preserves its source path', async () => {
+		const path = 'm0,0r80,,0,40,-80,xm20,10l60,10,60,30,20,30xe';
+		const { model, save } = await docx(
+			`<w:p><w:r><w:pict><v:group xmlns:v="urn:schemas-microsoft-com:vml" style="width:80pt;height:40pt" coordsize="80,40">
+			<v:shape style="width:80;height:40" coordsize="80,40" fillcolor="#3da7bb [3204]" stroked="f" path="${path}"/>
+			</v:group></w:pict></w:r></w:p>`,
+		);
+		const { bytes, report } = await exportDocxPdf(model, { measurer });
+		const { content } = inspect(bytes);
+		expect(report.omitted).toEqual([]);
+		expect(content).toContain('0.239 0.655 0.733 rg');
+		expect(content).toMatch(/0 0 m\n106\.666667 0 l\n106\.666667 53\.333333 l/);
+		expect(content).toMatch(/26\.666667 13\.333333 m[\s\S]+?\nf\*/);
+		const block = model.blocks[0];
+		if (block?.type !== 'paragraph') throw new Error('Expected a drawing paragraph');
+		block.runs.push({ text: 'Edited' });
+		const saved = await JSZip.loadAsync(await save());
+		const xml = await saved.file('word/document.xml')!.async('string');
+		expect(xml).toContain(`path="${path}"`);
+		expect(xml).toContain('Edited');
+	});
+
 	it('paints a native footnote separator as a rule rather than looking for a picture part', async () => {
 		const { model } = await docx(
 			'<w:p><w:r><w:t>Body</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r></w:p>',
