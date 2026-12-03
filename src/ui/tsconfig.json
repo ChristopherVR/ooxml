@@ -20,5 +20,5 @@
 	},
 	"include": ["src/**/*.ts"],
 	"exclude": ["dist", "node_modules", "src/pptx"],
-	"files": ["src/raw.d.ts"]
+	"files": ["src/raw.d.ts", "../core/text/truetype/fontkit.d.ts"]
 }
