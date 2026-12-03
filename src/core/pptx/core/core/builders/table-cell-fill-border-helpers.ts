@@ -2,6 +2,7 @@ import { themeColorRefFromColorChoice } from '../../color/theme-color-ref';
 import type { PptxTableCellStyle, StrokeDashType, XmlObject } from '../../types';
 import { extractColorChoiceXml } from '../../utils/color-xml-preservation';
 import { parseDrawingLineDash } from '../../utils/drawing-line-dash';
+import { xmlHasChild } from '../../utils/xml-access';
 
 export interface TableCellFillBorderContext {
 	emuPerPx: number;
@@ -185,7 +186,9 @@ export function applyCellBorderStyle(
 			hasStyle = true;
 		}
 
-		const color = context.parseColor(node['a:solidFill'] as XmlObject | undefined);
+		const color = xmlHasChild(node, 'a:noFill')
+			? 'transparent'
+			: context.parseColor(node['a:solidFill'] as XmlObject | undefined);
 		if (color) {
 			(style as Record<string, unknown>)[`${prefix}Color`] = color;
 			hasStyle = true;
@@ -204,11 +207,12 @@ export function applyCellBorderStyle(
 	}
 
 	// Keep legacy borderColor as first found for backward compat
-	const firstBorderColor =
-		style.borderTopColor ||
-		style.borderBottomColor ||
-		style.borderLeftColor ||
-		style.borderRightColor;
+	const firstBorderColor = [
+		style.borderTopColor,
+		style.borderBottomColor,
+		style.borderLeftColor,
+		style.borderRightColor,
+	].find((color) => color && color !== 'transparent');
 	if (firstBorderColor) {
 		style.borderColor = firstBorderColor;
 	}

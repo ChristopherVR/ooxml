@@ -14,6 +14,12 @@ const elementKeys = (node: unknown): string[] =>
 	Object.keys(node as XmlObject).filter((key) => !key.startsWith('@_'));
 
 describe('writeCellEdgeBorders', () => {
+	it('writes a transparent edge as a no-fill line', () => {
+		const tcPr: XmlObject = { 'a:lnL': { '@_w': '12700', 'a:solidFill': {} } };
+		writeCellEdgeBorders(tcPr, { borderLeftColor: 'transparent' }, EMU_PER_PX);
+		expect(tcPr['a:lnL']).toEqual({ '@_w': '12700', 'a:noFill': '' });
+	});
+
 	it('replaces a preset dash with a custom one, before the join and line ends', () => {
 		const tcPr: XmlObject = {
 			'a:lnL': {

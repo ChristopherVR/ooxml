@@ -284,6 +284,13 @@ describe('applyCellFillStyle - image fill', () => {
 // ---------------------------------------------------------------------------
 
 describe('applyCellBorderStyle', () => {
+	it('keeps an explicitly unpainted edge distinct from an inherited edge', () => {
+		const style: PptxTableCellStyle = {};
+		applyCellBorderStyle({ 'a:lnT': { 'a:noFill': '' } }, style, makeContext());
+		expect(style.borderTopColor).toBe('transparent');
+		expect(style.borderBottomColor).toBeUndefined();
+	});
+
 	it('returns false for undefined cellProperties', () => {
 		const style: PptxTableCellStyle = {};
 		expect(applyCellBorderStyle(undefined, style, makeContext())).toBeFalsy();

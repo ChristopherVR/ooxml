@@ -97,11 +97,11 @@ export function writeCellEdgeBorders(
 		}
 		if (edge.color) {
 			delete ln['a:noFill'];
+			delete ln['a:solidFill'];
 			delete ln['a:gradFill'];
 			delete ln['a:pattFill'];
-			ln['a:solidFill'] = {
-				'a:srgbClr': { '@_val': edge.color.replace('#', '') },
-			};
+			if (edge.color === 'transparent' || edge.color === 'none') ln['a:noFill'] = '';
+			else ln['a:solidFill'] = { 'a:srgbClr': { '@_val': edge.color.replace('#', '') } };
 		}
 		writeEdgeDash(ln, edge);
 		tcPr[edge.xmlKey] = reorderObjectKeys(ln, LN_CHILD_ORDER);
