@@ -79,6 +79,30 @@ it('continues the paragraph chain below the last split-table row in compatibilit
 });
 
 it.each([
+	['table-split-compat11-chain-after', 3],
+	['table-split-compat11-short-chain-after-control', 3],
+] as const)(
+	'continues a chain that fits a page below the split table in %s (#692)',
+	async (name, pageCount) => {
+		const pages = await pagesOf(name);
+		expect(pages).toHaveLength(pageCount);
+		expect(pages[1]).toEqual(
+			expect.arrayContaining([
+				// The export keeps Word's trailing paragraph space, so match the visible text.
+				expect.objectContaining({
+					text: expect.stringMatching(/^Table row 6 cell 1 ?$/u),
+					y: expect.closeTo(100.6, 0),
+				}),
+				expect.objectContaining({
+					text: expect.stringMatching(/^P45\b/u),
+					y: expect.closeTo(118.6, 0),
+				}),
+			]),
+		);
+	},
+);
+
+it.each([
 	['vmerge-space-before-page-top', 1, 114.7, 153.3],
 	['vmerge-no-space-before-control', 1, 114.7, 147.0],
 	['vmerge-space-before-mid-page-control', 0, 630.6, 669.1],
