@@ -92,7 +92,12 @@ export function plainTabStops(blocks: ParagraphBlock[], area: TextArea): void {
 					isLastSegment &&
 					Math.abs(area.right - segEnd) < tolerance &&
 					segStart - area.left > width * 0.45;
-				const position = Math.max(0, (rightAligned ? segEnd : segStart) - area.left);
+				// A right stop past the text area makes Word (compatibility mode 14) lay the rest of
+				// the paragraph on one line that runs off the page: keep it inside, as leaderTabs does.
+				const position = Math.max(
+					0,
+					(rightAligned ? Math.min(segEnd, area.right) : segStart) - area.left,
+				);
 				if (position < 2) continue;
 				if (!stops.some((stop) => Math.abs(stop.position - position) < 2)) {
 					stops.push({ position, align: rightAligned ? 'right' : 'left' });

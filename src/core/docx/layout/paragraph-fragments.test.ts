@@ -25,4 +25,12 @@ describe('alignFragments', () => {
 		expect(at(out, 2).xPx).toBe(35);
 		expect(alignFragments(line(), 45, true, 'justify')).toEqual(line());
 	});
+	it('keeps the width of the spaces that open a justified line', () => {
+		const lead = [frag(' ', 0, 5), ...line().map((f) => ({ ...f, xPx: f.xPx + 5 }))];
+		const out = alignFragments(lead, 50, false, 'justify');
+		expect(at(out, 0).widthPx).toBe(5);
+		expect(at(out, 1).xPx).toBe(5);
+		expect(at(out, 2).widthPx).toBe(25);
+		expect(at(out, 3).xPx).toBe(40);
+	});
 });

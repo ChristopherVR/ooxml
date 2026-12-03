@@ -116,6 +116,9 @@ function justify(
 ): LayoutFragment[] {
 	const count = fragments.length;
 	if (!count) return fragments;
+	// Spaces that open the line (a paragraph typed with a leading space) keep their width: Word
+	// stretches only the spaces after the line's first character.
+	if (from === 0) while (from < count && fragments[from]!.text === ' ') from++;
 	let spaceCount = 0;
 	for (let i = from; i < count; i++) {
 		if (fragments[i]!.text === ' ') spaceCount++;

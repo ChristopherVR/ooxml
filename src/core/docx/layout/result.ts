@@ -113,6 +113,11 @@ export interface LayoutLine {
 	autoHyphenated?: true;
 	/** An inline object cannot fit beside a wrap exclusion that spans the page. */
 	needsOwnPage?: true;
+	/**
+	 * The line runs on past the margin after a tab (`tabsPastMarginStayOnLine`): Word draws only the
+	 * characters that start before the page's right edge.
+	 */
+	pastMargin?: true;
 	/** First token on this line, for reflowing a split table-cell paragraph. */
 	firstToken?: number;
 	firstTokenOffset?: number;
