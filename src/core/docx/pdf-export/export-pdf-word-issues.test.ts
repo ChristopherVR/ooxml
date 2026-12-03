@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { loadDocx } from '../index';
+import { createDocument, loadDocx } from '../index';
 import { createFakeMeasurer, createPageStories, layoutDocumentModel } from '../layout/index';
 import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
 import { exportDocxPdf } from './index';
@@ -32,6 +32,31 @@ function streams(bytes: Uint8Array) {
 }
 
 describe('Word PDF export regressions', () => {
+	it('keeps line breaks when a host measures its own glyph fallback', async () => {
+		const model = createDocument();
+		model.page = { ...model.page, width: 225 };
+		model.blocks = [
+			{ type: 'paragraph', id: 'p', runs: [{ text: 'A Ω B', fontFamily: 'Host Text' }] },
+		];
+		const metrics = {
+			...createFakeMeasurer(),
+			handlesGlyphFallback: true,
+			widthOf: (text: string, { family }: { family: string }) =>
+				text.length * (family === 'Host Text' ? 6 : 160),
+		};
+		const sources = [
+			{ family: 'Host Text', data: syntheticTrueType() },
+			{ family: 'PDF Symbols', data: syntheticTrueType([[0x03a9, 1]]) },
+		];
+		const { bytes } = await exportDocxPdf(model, { fonts: sources, measurer: metrics });
+		expect((await pdfGlyphLines(bytes)).map((line) => line.text)).toEqual(['AΩB']);
+		const withPdfFallback = await exportDocxPdf(model, {
+			fonts: sources,
+			measurer: { ...metrics, handlesGlyphFallback: false },
+		});
+		expect((await pdfGlyphLines(withPdfFallback.bytes)).length).toBeGreaterThan(1);
+	});
+
 	it('measures and embeds a supplied alternate font ahead of metric substitutes', async () => {
 		const { model } = await fixture('altname-fallback');
 		const file = fonts.find((face) => face.family === 'Liberation Serif')!;

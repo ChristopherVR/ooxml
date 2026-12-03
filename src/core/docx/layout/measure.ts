@@ -12,6 +12,8 @@ export interface LayoutFontSpec {
 
 /** Injectable text measurer: a host supplies canvas or font tables, tests use the fake below. The engine never touches the DOM. */
 export interface TextMeasurer {
+	/** The host measures each glyph using its own font fallback chain. */
+	handlesGlyphFallback?: boolean;
 	/** Glyph width in CSS pixels, including the requested kerning mode, before scale/spacing. */
 	widthOf(text: string, font: LayoutFontSpec): number;
 	/** Natural single-spaced line height for `font`, in CSS pixels (ascent + descent + leading). */

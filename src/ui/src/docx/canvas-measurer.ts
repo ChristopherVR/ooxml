@@ -107,6 +107,9 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 		return metrics;
 	};
 	const measurer: TextMeasurer = {
+		get handlesGlyphFallback() {
+			return ctx() !== null;
+		},
 		widthOf(text, font) {
 			const c = ctx();
 			if (!c) return fallback.widthOf(text, font);

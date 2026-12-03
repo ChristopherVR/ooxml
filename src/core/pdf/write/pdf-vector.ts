@@ -116,6 +116,24 @@ export interface PdfTextSpacing {
 	 * `drawSize` size corrections, pair kerning and word spacing.
 	 */
 	adjustments?: readonly number[];
+	/** Standard text only: Unicode for a glyph drawn with a replacement WinAnsi byte. */
+	replacementText?: readonly { index: number; text: string }[];
+}
+
+function standardTextOperators(text: string, replacements: PdfTextSpacing['replacementText']) {
+	if (!replacements?.length) return `${pdfLiteral(text)} Tj`;
+	const operators: string[] = [];
+	let start = 0;
+	for (const replacement of replacements) {
+		const { index } = replacement;
+		if (index > start) operators.push(`${pdfLiteral(text.slice(start, index))} Tj`);
+		operators.push(
+			`/Span <</ActualText ${pdfTextString(replacement.text)}>> BDC ${pdfLiteral(text.charAt(index))} Tj EMC`,
+		);
+		start = index + 1;
+	}
+	if (start < text.length) operators.push(`${pdfLiteral(text.slice(start))} Tj`);
+	return operators.join(' ');
 }
 
 /**
@@ -322,7 +340,7 @@ export class PdfVectorPage {
 		this.op(
 			`BT /${this.font(baseFont)} ${num(size)} Tf 1 0 ${num(spacing.skew ?? 0)} -1 ${num(x)} ${num(y)} Tm ${num(
 				spacing.character ?? 0,
-			)} Tc ${num(spacing.word ?? 0)} Tw${textState(spacing)} ${pdfLiteral(text)} Tj ET${textReset(spacing)}`,
+			)} Tc ${num(spacing.word ?? 0)} Tw${textState(spacing)} ${standardTextOperators(text, spacing.replacementText)} ET${textReset(spacing)}`,
 		);
 	}
 	/**

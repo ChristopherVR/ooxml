@@ -277,7 +277,10 @@ export async function exportDocxPdf(
 			: createFontFileMeasurer(files, { symbolGlyph });
 	const measurer = options.measurer ?? fileMeasurer ?? createFakeMeasurer();
 	const report = new DocxPdfReportBuilder();
-	const glyphFallback = files.faces.length ? files.glyphFallback.bind(files) : undefined;
+	const glyphFallback =
+		files.faces.length && !measurer.handlesGlyphFallback
+			? files.glyphFallback.bind(files)
+			: undefined;
 	const hasSymbolFont = files.faces.length
 		? (family: string) => {
 				const matched = files.match(family);

@@ -415,11 +415,16 @@ export class DocxPdfText {
 			return;
 		}
 		let written = ascii;
+		const replacementText: { index: number; text: string }[] = [];
 		if (written === undefined) {
 			written = '';
 			for (const character of text) {
 				const code = encodeWinAnsi(character);
-				if (code === undefined) this.report.missing(character);
+				if (code === undefined) {
+					this.report.missing(character);
+					if (fragment.bidiDirection !== 'rtl')
+						replacementText.push({ index: written.length, text: character });
+				}
 				written += code ?? '?';
 			}
 		}
@@ -440,6 +445,7 @@ export class DocxPdfText {
 		page.text(base, drawPx, x, y, space ? `${written} ` : written, {
 			character: spacing,
 			scale,
+			...(replacementText.length ? { replacementText } : {}),
 			...(space ? { word: wordSpacing(scale, pdfTextWidth(' ', base) * drawPx) } : {}),
 		});
 	}

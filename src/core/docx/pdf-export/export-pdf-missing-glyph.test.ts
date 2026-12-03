@@ -57,6 +57,13 @@ function streamsOf(bytes: Uint8Array) {
 const paragraph = (char: string, font = 'Symbol') =>
 	`<w:p><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="32"/></w:rPr><w:sym w:font="${font}" w:char="${char}"/></w:r><w:r><w:t xml:space="preserve">  Option one</w:t></w:r></w:p>`;
 
+it('keeps the original Unicode for each missing glyph in standard-font text', async () => {
+	const pdf = await content('<w:p><w:r><w:t>INSPECŢIA</w:t></w:r></w:p>');
+	expect(pdf).toMatch(
+		/\(INSPEC\) Tj \/Span <<\/ActualText <FEFF0162>>> BDC \(\?\) Tj EMC \(IA\) Tj ET/i,
+	);
+});
+
 // A measurer that gives a missing-glyph box the advance Word's layout gives it.
 const boxAdvance = (em: number): TextMeasurer => {
 	const fake = createFakeMeasurer();

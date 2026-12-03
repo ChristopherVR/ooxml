@@ -1284,6 +1284,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       extracted text order when the blank paragraph separates text in adjacent cells.
 - [x] **P2** An empty cell-ending paragraph immediately after a nested table takes no vertical
       space. Word exports its paragraph mark as a half-point space at the end of the table.
+- [x] **P2** PDF export preserves the original Unicode for each left-to-right glyph drawn with a
+      standard-font replacement. The browser and PDF export also share the browser's fallback
+      measurements when the browser supplies them, so export keeps the displayed line breaks.
 - [x] **P1** Save as PDF writes charts and shapes without a DOM (their SVG is read with the DOM-free
       XML parser when there is no `DOMParser`), draws shadow blur as a soft-masked raster under the
       vector shapes, draws WordArt warps from bent glyph outlines of the embedded fonts (with
