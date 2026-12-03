@@ -204,6 +204,13 @@ export function placeTable(
 	let fragmentRows: LayoutTableRowBox[] = [];
 	const rotatedCells = new WeakMap<LayoutTableRowBox, NonNullable<RowLayout['rotatedCells']>>();
 	let fragmentHeight = 0;
+	const frame = table.floating;
+	// A margin-relative float starting above the body keeps the body-height row budget. Only
+	// its first fragment paints at the offset. Continuations start at the normal body margin.
+	let fragmentShift =
+		frame?.relativeFromV === 'margin' && !frame.alignV && cursor.atColumnTop
+			? Math.max(-cursor.page.marginTopPx, Math.min(0, frame.offsetYPx))
+			: 0;
 	const footnotes = resolveFootnotes
 		? new TableFootnotes(cursor, table, () => fragmentHeight, resolveFootnotes)
 		: undefined;
@@ -249,10 +256,11 @@ export function placeTable(
 			rows: fragmentRows,
 		};
 		footnotes?.holdFragment();
-		cursor.place(box, fragmentHeight);
+		cursor.place(box, Math.max(0, fragmentHeight + fragmentShift), fragmentShift);
 		footnotes?.flushed();
 		fragmentRows = [];
 		fragmentHeight = 0;
+		fragmentShift = 0;
 	}
 	// Header rows repeat only once the table's own header rows are placed: a header row that moves
 	// to the next page is drawn there once, not also as its own repeat (#324).

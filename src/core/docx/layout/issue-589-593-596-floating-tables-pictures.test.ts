@@ -370,4 +370,33 @@ describe('floating tables and header/footer picture wrapping (#589, #593-#596)',
 			if (last?.kind === 'paragraph') expect(last.yPx + (last.lines[0]?.yPx ?? 0)).toBe(followingY);
 		},
 	);
+
+	it('offsets only the first fragment above the margin without fitting extra rows there', () => {
+		const table: LayoutTable = {
+			kind: 'table',
+			id: 'tall-float',
+			widthPx: 500,
+			floating: {
+				relativeFromH: 'margin',
+				offsetXPx: 0,
+				relativeFromV: 'margin',
+				offsetYPx: -48,
+				distance: { topPx: 0, rightPx: 0, bottomPx: 0, leftPx: 0 },
+			},
+			rows: Array.from({ length: 40 }, (_, index) => ({
+				heightPx: 460 / 15,
+				heightRule: 'exact',
+				cells: [{ widthPx: 500, paragraphs: [p(`row-${index + 1}`, `Row ${index + 1}`)] }],
+			})),
+		};
+		const page = { ...PAGE, heightPx: 1056, marginTopPx: 96, marginBottomPx: 96 };
+		const { pages } = layoutDocument({ sections: [{ page, blocks: [table] }] }, measurer);
+		const fragments = pages.flatMap((page) =>
+			page.columns.flatMap((column) => column.blocks.filter((block) => block.kind === 'table')),
+		);
+		expect(fragments.map(({ yPx, rows }) => [yPx, rows.length])).toEqual([
+			[-48, 28],
+			[0, 12],
+		]);
+	});
 });
