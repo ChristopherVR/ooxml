@@ -27,6 +27,8 @@ export interface DocxPdfPainter {
 	page: PdfVectorPage;
 	text: DocxPdfText;
 	pictures: DocxPdfPictures;
+	/** Inline shapes use the floating table's drawing coordinates. */
+	inFloatingTable?: true;
 	/** Tags, links and markup (`pdf-hooks.ts`); absent, blocks are only painted. */
 	hooks?: DocxPdfHooks;
 }
@@ -244,9 +246,13 @@ export function paintParagraph(
 			const fragment = hooks ? hooks.fragment(box, laid, x + laid.xPx, lineTop, line) : laid;
 			if (fragment.object) {
 				const effectLeft = fragment.object.inlineEffectExtentPx?.left ?? 0;
+				const picture =
+					painter.inFloatingTable && fragment.object.chart?.shape
+						? { ...fragment.object, inFloatingTable: true as const }
+						: fragment.object;
 				pictures.draw(
 					page,
-					fragment.object,
+					picture,
 					x + fragment.xPx + effectLeft,
 					lineTop + (fragment.topPx ?? 0),
 				);
@@ -354,6 +360,9 @@ function paintTable(
 	withText = true,
 ): void {
 	const { page, hooks } = painter;
+	const cellPainter: DocxPdfPainter = box.floating
+		? { ...painter, inFloatingTable: true }
+		: painter;
 	const tableX = originX + (box.xPx ?? 0);
 	const tableY = originY + box.yPx;
 	hooks?.beginTable(box.blockId, withText, tableX, tableY, box.heightPx);
@@ -439,7 +448,7 @@ function paintTable(
 						page.op('W n');
 					}
 					for (const paragraph of paragraphs)
-						paintParagraph(painter, paragraph, contentX, contentY, true);
+						paintParagraph(cellPainter, paragraph, contentX, contentY, true);
 					hooks?.close();
 					if (clip) page.restore();
 				}

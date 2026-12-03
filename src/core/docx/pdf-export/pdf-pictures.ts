@@ -54,8 +54,9 @@ export type DocxPdfPicture = Pick<
 	| 'textBox'
 	| 'textBoxLayout'
 	| 'groupTextBoxes'
+	| 'inlineEffectExtentPx'
 	| 'rule'
->;
+> & { inFloatingTable?: true };
 
 /** True for the luminance effect a VML picture's washout (`gain`, `blacklevel`) becomes. */
 function isWashout(fill: DocxPdfPicture['pictureFill']): boolean {

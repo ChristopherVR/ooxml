@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { writeZipIncrementalSync } from '../../opc/zip-archive';
 import { openPdf } from '../../pdf/index';
-import { loadDocx } from '../index';
+import { loadDocx, signedTwips, twips } from '../index';
+import { expectParagraph, must } from '../test-support/access';
 import { exportDocxPdf } from './index';
 
 const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -182,4 +183,35 @@ it('exports a grouped ellipse with the page-space contours and separate stroke o
 	expect(left.y).toBeCloseTo(91.87, 3);
 	expect(upperLeft.x).toBeCloseTo(93.37, 3);
 	expect(upperLeft.y).toBeCloseTo(72, 3);
+});
+
+it('uses the floating table drawing origin for an inline group', async () => {
+	const { model } = await loadDocx(makeDocxBytes(true, true));
+	const paragraph = expectParagraph(model.blocks[0]);
+	const image = must(paragraph.runs[0]?.image, 'inline group');
+	image.anchored = false;
+	image.inlineEffectExtentPx = { left: 0.2, top: 0.4, right: 0, bottom: 0 };
+	model.blocks = [
+		{
+			type: 'table',
+			id: 'table',
+			floating: {
+				horizontalAnchor: 'page',
+				verticalAnchor: 'page',
+				xTwips: signedTwips(196),
+				yTwips: signedTwips(553),
+			},
+			widthTwips: twips(2400),
+			cellMargins: { left: twips(0), right: twips(0), top: twips(0), bottom: twips(0) },
+			rows: [[{ paragraphs: [paragraph] }]],
+		},
+	];
+	const { bytes } = await exportDocxPdf(model);
+	const page = await (await openPdf(bytes)).page(0);
+	const shape = must(
+		page.paths?.find((path) => path.fill === '#4f81bd'),
+		'group path',
+	);
+	expect(shape.x0).toBeCloseTo(9.9, 3);
+	expect(shape.y0).toBeCloseTo(27.9, 3);
 });

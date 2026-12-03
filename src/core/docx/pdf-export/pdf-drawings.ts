@@ -29,6 +29,8 @@ import type { DecodedPicture, DocxPdfPicture, DocxPdfPictures } from './pdf-pict
 import type { DocxPdfReportBuilder } from './pdf-report';
 import type { DocxPdfText } from './pdf-text';
 import { paintPageGroup, paintPageShape } from './pdf-page-shape';
+import { wordPdfColumnRows } from './pdf-word-baseline';
+import { wordPdfPx } from './pdf-units';
 import {
 	DocxPdfOutlineText,
 	paintTextGlow,
@@ -251,6 +253,13 @@ export class DocxPdfDrawings {
 	draw(page: PdfVectorPage, object: DocxPdfPicture, x: number, y: number, pageFloat = false): void {
 		const chart = object.chart;
 		if (!chart) return;
+		// Word draws inline shapes one twip toward the floating table's top-left.
+		if (object.inFloatingTable) {
+			x -= 1 / 15;
+			y -= 1 / 15;
+		}
+		const topEffect = object.inFloatingTable ? (object.inlineEffectExtentPx?.top ?? 0) : 0;
+		const textY = y + wordPdfPx(topEffect) - topEffect;
 		const kind = chart.equation ? 'equation' : chart.shape ? 'shape' : 'chart';
 		const prepared = chart.svg ? this.#svgs.get(chart.svg) : undefined;
 		if (!chart.svg)
@@ -261,7 +270,7 @@ export class DocxPdfDrawings {
 			paintPageShape(page, this.text.pageHeightPx, object, chart.pageShape, x, y, !pageFloat);
 		else {
 			const paintedGroup =
-				pageFloat &&
+				(pageFloat || !this.text.origin) &&
 				chart.groupShape &&
 				paintPageGroup(page, this.text.pageHeightPx, prepared.svg, x, y);
 			if (!paintedGroup) this.#paintSvg(page, prepared, object, x, y, !!chart.shape);
@@ -280,11 +289,14 @@ export class DocxPdfDrawings {
 				object.widthPx,
 				object.heightPx,
 			);
-		else if (object.textBoxLayout) this.#paintTextBox(page, object, x, y, true);
+		else if (object.textBoxLayout) this.#paintTextBox(page, object, x, textY, true);
 		else if (object.textBox)
 			this.report.omitted('textBox', 'A text box the page engine did not lay out was left out.');
 		if (object.groupTextBoxes?.length) {
 			const groupRot = chart.rotation;
+			const onPage = !groupRot && !this.text.origin;
+			// A group starts on its own device column before Word adds the child text offset.
+			const textX = onPage ? (wordPdfColumnRows(x) * 96) / 600 : x;
 			if (groupRot) {
 				const cx = x + object.widthPx / 2;
 				const cy = y + object.heightPx / 2;
@@ -323,7 +335,13 @@ export class DocxPdfDrawings {
 						child.heightPx,
 					);
 				} else {
-					this.#paintTextBox(page, childObj, x + child.xPx, y + child.yPx);
+					this.#paintTextBox(
+						page,
+						childObj,
+						textX + child.xPx,
+						(onPage ? textY : y) + child.yPx,
+						onPage,
+					);
 				}
 			}
 			if (groupRot) page.restore();
