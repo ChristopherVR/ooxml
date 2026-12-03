@@ -4,6 +4,7 @@ import { chartTextWidth, type ChartSvgOptions } from './chart-svg-text-metrics';
 import { extentOf } from '../extent';
 import { generateMinorAxisTicks } from '../axis-ticks';
 import { niceScale, type AxisScale } from './chart-scale';
+import { chartPointsToPixels } from './chart-appearance';
 
 export const CALC_CHART_MARGIN = 0.02;
 const CSS_PX_PER_HUNDREDTH_MM = 96 / 2540;
@@ -87,11 +88,18 @@ export function calcChartPlaceholderSvg(
 		fill: '#000000',
 	} as const;
 	const first = 'One or more chart types are unsupported in this version';
+	const second = 'of LibreOffice';
 	const messageWidth = chartTextWidth(first, attrs, options);
+	// The reference device lays out the text at 13 pixels and prints the 10-point glyphs.
+	const printAttrs = { ...attrs, size: calcChartFontSize(chartPointsToPixels(10)) };
+	const firstBaseline = height / 2 - 3;
 	return (
 		rect((width - messageWidth) / 2, height / 2 - 15, messageWidth, 30, '#FFFFFF') +
-		text(width / 2, height / 2 - 3, first, attrs) +
-		text(width / 2, height / 2 + 12, 'of LibreOffice', attrs)
+		text(width / 2, firstBaseline, first, { ...printAttrs, length: messageWidth }) +
+		text(width / 2, firstBaseline + 396 * CSS_PX_PER_HUNDREDTH_MM, second, {
+			...printAttrs,
+			length: chartTextWidth(second, attrs, options),
+		})
 	);
 }
 

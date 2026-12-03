@@ -74,6 +74,22 @@ describe('chartExSummary', () => {
 describe('waterfall painting', () => {
 	const summary = chartExSummary(waterfallXml())!.summary!;
 
+	it('prints the Calc fallback message at ten points within its measured line widths', () => {
+		const svg = renderChartSummarySvg(summary, {
+			width: 480,
+			height: 300,
+			calcPrint: true,
+			measureText: (text, font) => (font.includes('13px Liberation Serif') ? text.length * 5 : 0),
+		});
+		const spans = [...svg.matchAll(/<text ([^>]+)>(One or more [^<]+|of LibreOffice)<\/text>/gu)];
+		expect(spans).toHaveLength(2);
+		for (const [, attributes, label] of spans) {
+			const size = Number(/font-size="([^"]+)"/u.exec(attributes ?? '')?.[1]);
+			expect(size * 0.75).toBeCloseTo(10, 1);
+			expect(attributes).toContain(`textLength="${(label?.length ?? 0) * 5}"`);
+		}
+	});
+
 	it('floats each bar from the running total and colours it by role', () => {
 		const view = chartSummaryView(summary, chartThemePalette(undefined));
 		expect(view.waterfall?.steps.map((s) => [s.startValue, s.endValue, s.isSubtotal])).toEqual([
