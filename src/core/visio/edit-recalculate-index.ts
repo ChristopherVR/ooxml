@@ -61,6 +61,7 @@ export function indexCells(
 	const cells = new Map<string, IndexedCell>();
 	const context = options.context ?? visioRecalculationContext(roots);
 	if (context) cellContexts.set(cells, context);
+	const stored = options.follow === true || options.storedSheets === true;
 	const maxCells = bound(options.maxCells, EDIT_MAX_CELLS);
 	const add = (item: IndexedCell) => {
 		const id = key(item);
@@ -138,7 +139,7 @@ export function indexCells(
 			sheets.push({ node, shapeId: '', unsafe: false });
 		// The page sheet of a drawing sits in the pages part: its cells are inputs, never rewritten.
 		const storedSheet = context?.pageSheets.get(pageId);
-		if (storedSheet && !children(root, 'PageSheet').length)
+		if (storedSheet && !children(root, 'PageSheet').length && stored)
 			sheets.push({
 				node: storedSheet,
 				shapeId: '',
@@ -146,7 +147,7 @@ export function indexCells(
 				inputOnly: true,
 				stored: 'pages',
 			});
-		if (pageId === DOCUMENT_PAGE)
+		if (pageId === DOCUMENT_PAGE && stored)
 			sheets.push({
 				node: root,
 				shapeId: '',

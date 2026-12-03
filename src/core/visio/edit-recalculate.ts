@@ -28,6 +28,7 @@ export function recalculateVisioCells(
 	const reach = reachableRoots(roots, changed, context, options.check);
 	const cells = indexCells(reach.roots, {
 		scope: 'affected',
+		storedSheets: true,
 		follow: true,
 		looseFormulas: reach.loose,
 		...(context ? { context } : {}),
@@ -135,7 +136,7 @@ export function assertVisioShapesUnreferenced(
 	removed: ReadonlyMap<string, ReadonlySet<string>>,
 	options: VisioRecalculationOptions & { freeze?: boolean } = {},
 ): Element[] {
-	const cells = indexCells(roots, { scope: 'affected', ...options });
+	const cells = indexCells(roots, { scope: 'affected', storedSheets: true, ...options });
 	const frozen: Element[] = [];
 	for (const cell of cells.values()) {
 		options.check?.();
@@ -209,7 +210,7 @@ export function createVisioDependencyQuery(
 	roots: ReadonlyMap<string, Element>,
 	options: VisioRecalculationOptions = {},
 ): (source: VisioCellKey, targets: readonly VisioCellKey[]) => boolean {
-	const cells = indexCells(roots, { scope: 'affected', ...options });
+	const cells = indexCells(roots, { scope: 'affected', storedSheets: true, ...options });
 	const maxSteps = bound(options.maxSteps, 100_000);
 	let lastTargets: readonly VisioCellKey[] | undefined;
 	let lastWanted: Set<string> | undefined;

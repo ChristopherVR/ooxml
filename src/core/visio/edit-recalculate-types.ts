@@ -10,6 +10,12 @@ export interface VisioCellKey {
 export interface VisioRecalculationOptions {
 	/** Page names and the page and document sheets that cross-page references resolve against. */
 	context?: VisioRecalculationContext;
+	/**
+	 * Index the formulas of the page and document sheets too. A recalculation does (`follow`), and so
+	 * do the checks that a removed shape is unreferenced; a preflight of another edit does not, so a
+	 * sheet formula no edit reaches never refuses it.
+	 */
+	storedSheets?: boolean;
 	/** Pages indexed only to read their values: formula markup the index cannot place is ignored. */
 	looseFormulas?: ReadonlySet<string>;
 	pageContext?: ReadonlyMap<string, { pageNumber: number; pageCount: number }>;
