@@ -79,18 +79,16 @@ describe('waterfall painting', () => {
 			width: 480,
 			height: 300,
 			calcPrint: true,
-			measureText: (text, font) =>
-				font.includes('Liberation Serif') && Number.parseFloat(font.split(' ')[2] ?? '') < 13
-					? text.length * 5
-					: 0,
+			measureText: (text, font) => (font.includes('13px Liberation Serif') ? text.length * 5 : 0),
 		});
 		const spans = [...svg.matchAll(/<text ([^>]+)>(One or more [^<]+|of LibreOffice)<\/text>/gu)];
 		expect(spans).toHaveLength(2);
 		for (const [, attributes, label] of spans) {
 			const size = Number(/font-size="([^"]+)"/u.exec(attributes ?? '')?.[1]);
 			expect(size * 0.75).toBeCloseTo(10, 1);
-			expect(attributes).toContain(`textLength="${(label?.length ?? 0) * 5}"`);
-			expect(attributes).toContain('data-pdf-proportional-advances="true"');
+			const length = Number(/textLength="([^"]+)"/u.exec(attributes ?? '')?.[1]);
+			expect(Math.abs(length - (label?.length ?? 0) * 5)).toBeLessThan(1);
+			expect(attributes).toContain('data-pdf-device-font-size="354"');
 		}
 	});
 

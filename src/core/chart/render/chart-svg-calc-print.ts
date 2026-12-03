@@ -112,25 +112,35 @@ export function calcChartPlaceholderSvg(
 	const attrs = {
 		anchor: 'middle',
 		family: 'Liberation Serif, Times New Roman, serif',
-		size: calcChartTickPosition(13) + CSS_PX_PER_HUNDREDTH_MM / 2,
+		size: 13,
 		fill: '#000000',
 	} as const;
 	const first = 'One or more chart types are unsupported in this version';
 	const second = 'of LibreOffice';
-	const messageWidth = chartTextWidth(first, attrs, options);
-	// Calc measures the 13-pixel label on the chart drawing grid and prints the 10-point glyphs.
+	// The chart drawing device maps the inside of its frame back onto the worksheet.
+	const frameStroke = 27 * CSS_PX_PER_HUNDREDTH_MM;
+	const scaleX = Math.max(CSS_PX_PER_HUNDREDTH_MM, width - frameStroke) / width;
+	const scaleY = Math.max(CSS_PX_PER_HUNDREDTH_MM, height - frameStroke) / height;
+	const fontHeight = Math.round(chartPointsToPixels(10) / CSS_PX_PER_HUNDREDTH_MM) + 1;
 	const printAttrs = {
 		...attrs,
-		size: calcDrawingFontSize(chartPointsToPixels(10)),
-		proportionalPdfAdvances: true,
+		size: fontHeight * CSS_PX_PER_HUNDREDTH_MM * scaleY,
+		precisePosition: true,
+		pdfDeviceFontSize: fontHeight,
+		pdfLayoutFontSize: attrs.size / CSS_PX_PER_HUNDREDTH_MM,
+		pdfWidthScale: scaleX / scaleY,
 	};
-	const firstBaseline = height / 2 - 3;
+	const textWidth = (label: string) =>
+		calcChartTickPosition(chartTextWidth(label, attrs, options)) * scaleX;
+	const messageWidth = textWidth(first) + 3 * CSS_PX_PER_HUNDREDTH_MM;
+	const center = calcChartTickPosition(width / 2);
+	const firstBaseline = calcChartTickPosition(height / 2 - 3);
 	return (
-		rect((width - messageWidth) / 2, height / 2 - 15, messageWidth, 30, '#FFFFFF') +
-		text(width / 2, firstBaseline, first, { ...printAttrs, length: messageWidth }) +
-		text(width / 2, firstBaseline + 396 * CSS_PX_PER_HUNDREDTH_MM, second, {
+		rect(center - messageWidth / 2, height / 2 - 15, messageWidth, 30, '#FFFFFF') +
+		text(center, firstBaseline, first, { ...printAttrs, length: messageWidth }) +
+		text(center, firstBaseline + 397 * CSS_PX_PER_HUNDREDTH_MM * scaleY, second, {
 			...printAttrs,
-			length: chartTextWidth(second, attrs, options),
+			length: textWidth(second) + 2 * CSS_PX_PER_HUNDREDTH_MM,
 		})
 	);
 }

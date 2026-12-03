@@ -195,6 +195,8 @@ function drawRow(
 	}
 	if (!runs.length) return;
 	const deviceFontSize = number(row.getAttribute('data-pdf-device-font-size'));
+	const layoutFontSize = number(row.getAttribute('data-pdf-layout-font-size'), deviceFontSize);
+	const deviceScale = number(row.getAttribute('data-pdf-width-scale'), 1);
 	const wordSpacing = number(row.getAttribute('word-spacing'));
 	const length =
 		spans.length === 1 &&
@@ -236,6 +238,7 @@ function drawRow(
 						'truncateFontAdvances',
 						undefined,
 						run.kerning,
+						layoutFontSize,
 					)
 				: undefined;
 		page.save();
@@ -248,9 +251,11 @@ function drawRow(
 			decorationThickness: run.size * 0.06,
 			spacing: {
 				word: wordSpacing / run.glyphScale,
-				character: proportional ? 0 : (run.letterSpacing + distribute) / run.glyphScale,
+				character: proportional
+					? 0
+					: (run.letterSpacing + (adjustments ? 0 : distribute)) / run.glyphScale,
 				...(proportional && { drawSize: run.size }),
-				...(run.glyphScale !== 1 && { scale: run.glyphScale * 100 }),
+				...(run.glyphScale * deviceScale !== 1 && { scale: run.glyphScale * deviceScale * 100 }),
 				...(run.kerning && { kerning: run.kerning }),
 				...(adjustments && { adjustments }),
 			},
