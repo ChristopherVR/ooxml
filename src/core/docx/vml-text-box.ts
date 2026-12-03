@@ -167,6 +167,7 @@ export function parseVmlTextBox(
 			blocks: context.parseBlocks(content, `vml${id}-`),
 			...textBoxInsets(box),
 			...(vertical ? { vertical } : {}),
+			...(style.get('mso-wrap-style')?.toLowerCase() === 'none' ? { wrap: 'none' as const } : {}),
 		},
 	};
 }

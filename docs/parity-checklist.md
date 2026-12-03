@@ -1056,6 +1056,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** DrawingML outlines inherit the width, paint, dash, cap and join of their theme line
       style where the shape supplies no override. Word's RGB blending and shape color precision
       give `tdf96674.docx` the same PDF raster.
+- [x] **P2** Unwrapped VML text boxes size their width to the text and insets while keeping the
+      authored height, as in `n758883.docx`.
 - [x] **P2** PDF uses Word's whole-twip positions and extents for plain floating rectangles and
       horizontal or vertical lines, including `tdf137025.docx` and `tdf113946.docx`.
 - [x] **P2** Print Layout and PDF hide cached `SET` field results and keep the field in the
