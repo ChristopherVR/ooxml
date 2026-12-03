@@ -3,6 +3,7 @@ import { chooseSection, type CompiledSection, compileFormat } from './compile';
 import { isElapsedOnly, renderDate, renderElapsedOnly } from './date';
 import { renderFraction } from './fraction';
 import { formatGeneral } from './general';
+import { localizedBuiltin } from './locale';
 import { renderNumber } from './number';
 import type { DatePart, FormatOptions, FormattedValue, NumberFormatFill, Token } from './types';
 
@@ -56,16 +57,19 @@ function formatText(text: string, section: CompiledSection | undefined): Formatt
 function renderAbs(
 	v: number,
 	section: CompiledSection,
+	options: FormatOptions,
 	generalWidth?: number,
 ): { text: string; zero: boolean; fill?: NumberFormatFill } {
 	if (section.fraction) return renderFraction(v, section.fraction);
-	if (section.number) return renderNumber(v, section.number);
-	const general = formatGeneral(Math.abs(v), generalWidth);
+	const locale = options.locale;
+	if (section.number) return renderNumber(v, section.number, locale);
+	const plain = formatGeneral(Math.abs(v), generalWidth);
+	const general = locale ? plain.replace('.', locale.decimal) : plain;
 	let text = '';
 	for (const tok of section.tokens) {
 		text += tok.t === 'general' || tok.t === 'text' ? general : tokenSource(tok);
 	}
-	return { text, zero: general === '0' };
+	return { text, zero: plain === '0' };
 }
 
 /** `#` repeated across `width` (at least one), Excel's display for a number that does not fit. */
@@ -81,7 +85,8 @@ function fitNumber(value: number, format: string, options: FormatOptions): Forma
 		(options.measure ? options.measure(text) : text.length) <= width;
 	const first = formatNumber(value, format, options);
 	if (fits(first.text) || first.text === OVERFLOW_TEXT) return first;
-	const choice = chooseSection(compileFormat(format), value);
+	const code = options.locale ? localizedBuiltin(format, options.locale) : format;
+	const choice = chooseSection(compileFormat(code), value);
 	const general =
 		choice &&
 		!choice.section.number &&
@@ -104,7 +109,8 @@ function formatNumber(
 	generalWidth?: number,
 ): FormattedValue {
 	if (!Number.isFinite(value)) return { text: '#NUM!' };
-	const compiled = compileFormat(format);
+	const locale = options.locale;
+	const compiled = compileFormat(locale ? localizedBuiltin(format, locale) : format);
 	const choice = chooseSection(compiled, value);
 	if (!choice) return { text: OVERFLOW_TEXT };
 	const { section, abs } = choice;
@@ -114,10 +120,16 @@ function formatNumber(
 			const text = renderElapsedOnly(serial, section.tokens);
 			return result(serial < 0 ? `-${text}` : text, section);
 		}
-		const text = renderDate(serial, section.tokens, options.date1904 ?? false, options.calendar);
+		const text = renderDate(
+			serial,
+			section.tokens,
+			options.date1904 ?? false,
+			options.calendar,
+			locale,
+		);
 		return text === undefined ? { text: OVERFLOW_TEXT } : result(text, section);
 	}
-	const { text, zero, fill } = renderAbs(value, section, generalWidth);
+	const { text, zero, fill } = renderAbs(value, section, options, generalWidth);
 	const minus = value < 0 && !abs && !zero;
 	const formatted = result(minus ? `-${text}` : text, section);
 	if (options.includeFill && fill)

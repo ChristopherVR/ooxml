@@ -176,6 +176,23 @@ every selected sheet, layout approximations, and unsupported drawings. Print pag
 workbook preview's rules. A fit-to-page limit replaces manual breaks on its axis. An axis set to
 Automatic keeps its manual breaks.
 
+Two options stand in for what Excel takes from the machine rather than the file. Without them the
+export assumes en-US and Letter, as before:
+
+- `defaultPaperSize` is the paper size code (`9` for A4, `1` for Letter) for sheets that save no
+  `paperSize`, as Excel takes it from the default printer. A sheet's own paper size always wins.
+- `locale` (a BCP 47 tag such as `de-DE`) sets the header and footer dates and the locale-aware
+  parts of number formats: the decimal and group separators of `.` and `,` in a format code and of
+  General (`#,##0.00` shows `1.800,00`), the short date of built-in formats 14 and 22 (`03.12.2026`)
+  and the month and weekday names of `mmm`, `mmmm`, `ddd` and `dddd`. Quoted and escaped literals
+  and explicit date codes such as `dd/mm/yyyy` are kept. The settings come from `Intl` (CLDR), so
+  abbreviations can differ slightly from a Windows locale (`Dez.` rather than `Dez`). The workbook
+  model keeps format codes, not ids, so a declared `m/d/yyyy` format is treated as built-in 14 (the
+  writer saves it as id 14 too). Currency symbols of formats 5 to 8 and AM/PM designators are not
+  localised. `numberFormatLocale(tag)` from `ooxml-core/xlsx` resolves the same settings for
+  `formatValue` (its `locale` option) and `cellView` (`numberLocale`); `paginateWorksheet` takes
+  `defaultPaperSize`.
+
 ### PowerPoint options
 
 `slides` accepts `'all'`, an inclusive `{ from, to }` range, or an array of zero-based indices. Set

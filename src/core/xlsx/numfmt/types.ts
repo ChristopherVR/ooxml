@@ -1,3 +1,5 @@
+import type { NumberFormatLocale } from './locale';
+
 export interface NumberFormatFill {
 	index: number;
 	character: string;
@@ -29,6 +31,13 @@ export interface FormatOptions {
 	width?: number;
 	/** Measures a candidate text in the same units as `width`. */
 	measure?: (text: string) => number;
+	/**
+	 * Regional settings (from `numberFormatLocale`) for what Excel takes from the machine: the
+	 * decimal and group separators of `.` and `,` in a format code and of General, the short date
+	 * of built-in formats 14 and 22 (`m/d/yyyy`, `m/d/yyyy h:mm`) and the month and weekday names.
+	 * Quoted and escaped literals are never changed. Absent: en-US, as before.
+	 */
+	locale?: NumberFormatLocale;
 }
 
 export type {

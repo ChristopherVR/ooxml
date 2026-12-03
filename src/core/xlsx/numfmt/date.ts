@@ -1,3 +1,4 @@
+import type { NumberFormatLocale } from './locale';
 import type { FormatOptions, Token } from './types';
 
 const MS_PER_DAY = 86_400_000;
@@ -103,6 +104,16 @@ const MONTHS = [
 ];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
+/** The month and weekday names a date shows. */
+type DateNames = Pick<NumberFormatLocale, 'months' | 'monthsShort' | 'days' | 'daysShort'>;
+
+const EN_US_NAMES: DateNames = {
+	months: MONTHS,
+	monthsShort: MONTHS.map((name) => name.slice(0, 3)),
+	days: DAYS,
+	daysShort: DAYS.map((name) => name.slice(0, 3)),
+};
+
 const two = (n: number): string => String(n).padStart(2, '0');
 
 /** Seconds precision a date section needs (the longest `.0`, `.00`, `.000`). */
@@ -144,12 +155,16 @@ export function renderElapsedOnly(serial: number, tokens: readonly Token[]): str
 	return text;
 }
 
-/** Formats a non-negative serial with a date/time section; `undefined` when out of range. */
+/**
+ * Formats a non-negative serial with a date/time section; `undefined` when out of range. Month
+ * and weekday names come from `names` (en-US by default).
+ */
 export function renderDate(
 	serial: number,
 	tokens: readonly Token[],
 	date1904: boolean,
 	mode?: FormatOptions['calendar'],
+	names: DateNames = EN_US_NAMES,
 ): string | undefined {
 	if (!(serial >= 0) || serial >= MAX_DATE_SERIAL + 1) return undefined;
 	const precision = datePrecision(tokens);
@@ -185,12 +200,12 @@ export function renderDate(
 						? Math.floor(p.totalSeconds / 60)
 						: p.totalSeconds;
 			text += String(amount).padStart(tok.width, '0');
-		} else if (tok.t === 'date') text += datePart(tok.part, p, twelve ? hour12 : p.hours);
+		} else if (tok.t === 'date') text += datePart(tok.part, p, twelve ? hour12 : p.hours, names);
 	}
 	return text;
 }
 
-function datePart(part: string, p: DateParts, hour: number): string {
+function datePart(part: string, p: DateParts, hour: number, names: DateNames): string {
 	switch (part) {
 		case 'y':
 			return two(p.year % 100);
@@ -208,19 +223,19 @@ function datePart(part: string, p: DateParts, hour: number): string {
 		case 'mm':
 			return two(p.month);
 		case 'mmm':
-			return (MONTHS[p.month - 1] ?? '').slice(0, 3);
+			return names.monthsShort[p.month - 1] ?? '';
 		case 'mmmm':
-			return MONTHS[p.month - 1] ?? '';
+			return names.months[p.month - 1] ?? '';
 		case 'mmmmm':
-			return (MONTHS[p.month - 1] ?? '').charAt(0);
+			return [...(names.months[p.month - 1] ?? '')][0] ?? '';
 		case 'd':
 			return String(p.day);
 		case 'dd':
 			return two(p.day);
 		case 'ddd':
-			return (DAYS[p.weekday] ?? '').slice(0, 3);
+			return names.daysShort[p.weekday] ?? '';
 		case 'dddd':
-			return DAYS[p.weekday] ?? '';
+			return names.days[p.weekday] ?? '';
 		case 'h':
 			return String(hour);
 		case 'hh':

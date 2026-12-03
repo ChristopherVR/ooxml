@@ -113,7 +113,14 @@ export function paginateWorksheet(
 	workbook: Workbook,
 	sheetIndex: number,
 	outputMetrics?: GridMetrics,
-	options: { wholeScalePercent?: boolean } = {},
+	options: {
+		wholeScalePercent?: boolean;
+		/**
+		 * Paper size code (`9` for A4) for a sheet that saves none, as Excel takes it from the
+		 * printer and region. Defaults to 1 (Letter); a sheet's own `paperSize` always wins.
+		 */
+		defaultPaperSize?: number;
+	} = {},
 ): PrintLayout {
 	const sheet = workbook.sheets[sheetIndex];
 	if (!sheet) throw new RangeError('Invalid worksheet.');
@@ -135,8 +142,9 @@ export function paginateWorksheet(
 		warnings.push(
 			'Multiple or unsupported print areas are preserved; preview uses the worksheet used range.',
 		);
-	const paper = PRINT_PAPER_INCHES[setup.paperSize ?? 1] ?? PRINT_PAPER_INCHES[1]!;
-	if (!PRINT_PAPER_INCHES[setup.paperSize ?? 1])
+	const paperSize = setup.paperSize ?? options.defaultPaperSize ?? 1;
+	const paper = PRINT_PAPER_INCHES[paperSize] ?? PRINT_PAPER_INCHES[1]!;
+	if (!PRINT_PAPER_INCHES[paperSize])
 		warnings.push('This paper size is not supported in preview; Letter is used.');
 	const landscape = setup.orientation === 'landscape';
 	const paperWidth = paper[landscape ? 1 : 0] * 96;
