@@ -31,7 +31,8 @@ export function floatingFrame(
 		relativeFromH,
 		...(position.xAlign ? { alignH: position.xAlign } : {}),
 		offsetXPx: px(position.xTwips),
-		...(outerCellMarginsPx && (position.xTwips !== undefined || position.xAlign)
+		...(outerCellMarginsPx &&
+		(position.xAlign || (relativeFromH !== 'column' && position.xTwips !== undefined))
 			? { outerCellMarginsPx }
 			: {}),
 		relativeFromV,
