@@ -10,10 +10,10 @@ import type { VisioCellKey } from './edit-recalculate-types';
 /**
  * The pages (and the document sheet) a recalculation must index. A page or sheet joins when a
  * formula of it names one already in the set, repeated until nothing joins, so a formula that
- * cannot reach an edited cell never costs a parse. The edited pages are indexed in full; the others
- * (`loose`) only for the cells that read, so markup elsewhere on them cannot refuse the edit. Pages
- * those formulas read join as `loose` too: they supply values and are never recalculated unless they
- * themselves read the set. The scan is textual and linear: no formula is parsed.
+ * cannot reach an edited cell never costs a parse. The edited pages and the pages that read the set
+ * are indexed in full, and treated alike. Pages that are only read join as `loose`: they supply
+ * values and have no reader of the set, so markup elsewhere on them cannot refuse the edit. The scan
+ * is textual and linear: no formula is parsed.
  */
 export function reachableRoots(
 	roots: ReadonlyMap<string, Element>,
@@ -68,7 +68,6 @@ export function reachableRoots(
 			}
 	}
 	const loose = new Set<string>();
-	for (const id of scope) if (!edited.has(id)) loose.add(id);
 	for (const id of [...scope])
 		for (const target of reads.get(id) ?? [])
 			if (!scope.has(target)) {

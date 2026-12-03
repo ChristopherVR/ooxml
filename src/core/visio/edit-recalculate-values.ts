@@ -135,7 +135,15 @@ export function createVisioCellEvaluator(
 				);
 			} catch (error) {
 				// A function the evaluator does not model at run time keeps the cached result.
-				if (!options.follow || !item.node || !isUnsupportedFormula(error)) throw error;
+				if (!options.follow || !item.node || !isUnsupportedFormula(error)) {
+					// A formula the evaluator cannot read (a computed page or document read) refuses as such.
+					if (error instanceof VisioFormulaError && error.code === 'syntax')
+						fail(
+							'EDIT_UNSUPPORTED_DEPENDENCY',
+							`Affected formula cannot be evaluated: ${error.message}`,
+						);
+					throw error;
+				}
 				stale(id, item);
 				result = cachedInput(item);
 			}

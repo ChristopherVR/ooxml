@@ -46,10 +46,11 @@ export function recalculateVisioCells(
 	for (const [id, item] of cells)
 		if (
 			(item.opaque &&
-				(editedPages.has(item.pageId) ||
-					// On a page that joined as a reader: only when it may read what the edit reaches.
-					(reach.loose.has(item.pageId) &&
-						namesOtherSheet(item.node?.getAttribute('F') ?? null)))) ||
+				// A page that reads the edited set is treated like an edited page; a page that is only
+				// read is reached only by a formula that names another page or the document.
+				(!reach.loose.has(item.pageId) ||
+					editedPages.has(item.pageId) ||
+					namesOtherSheet(item.node?.getAttribute('F') ?? null))) ||
 			item.crossUnresolved
 		)
 			affected.add(id);

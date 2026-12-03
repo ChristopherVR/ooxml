@@ -107,9 +107,9 @@ export interface CrossPageReads {
 /** A longer formula cannot be parsed, so it names nothing a recalculation could follow. */
 const MAX_FORMULA = 8192;
 
-/** Whether one formula names another page or the document (a cheap test). */
+/** Whether a formula may name another page or the document; one too long to read may. */
 export const namesOtherSheet = (formula: string | null): boolean =>
-	!!formula && formula.length <= MAX_FORMULA && /pages\s*\[|thedoc\s*!/i.test(formula);
+	!!formula && (formula.length > MAX_FORMULA || /pages\s*\[|thedoc\s*!/i.test(formula));
 
 /**
  * What the formulas under `root` read outside their own page, by a linear textual scan with no

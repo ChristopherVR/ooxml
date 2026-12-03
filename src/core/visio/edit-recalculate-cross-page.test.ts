@@ -238,17 +238,14 @@ describe('which pages an edit pulls in', () => {
 		setVisioRecalculationContext(roots, createVisioRecalculationContext(pagesPart));
 		expect(() => recalculateVisioCells(roots, edit)).not.toThrow();
 	});
-	it('does not let unrelated markup on a page that reads the edited page refuse the edit', () => {
+	it('treats a page that reads the edited page like an edited page', () => {
 		const reader = `<Shape ID="1">${cell('Width', 1, 'Pages[One]!Sheet.1!Width*2')}<Foo F="NOW()"/></Shape>`;
-		const one = page(`<Shape ID="1">${cell('Width', 1)}</Shape>`);
-		const two = page(reader);
 		const roots = new Map([
-			['0', one],
-			['1', two],
+			['0', page(`<Shape ID="1">${cell('Width', 1)}</Shape>`)],
+			['1', page(reader)],
 		]);
 		setVisioRecalculationContext(roots, createVisioRecalculationContext(pagesPart));
-		expect(recalculateVisioCells(roots, edit)).toContain('1');
-		expect(widthOf(two).getAttribute('V')).toBe('2');
+		expect(() => recalculateVisioCells(roots, edit)).toThrow(/unknown dependenc/i);
 	});
 	it('scans a hostile formula in linear time', () => {
 		const one = page(`<Shape ID="1">${cell('Width', 1)}</Shape>`);
@@ -377,5 +374,75 @@ describe('readers on pages that join the recalculation', () => {
 			reference: { page: string };
 		};
 		expect(ast.reference.page).toBe('One');
+	});
+});
+
+describe('same-page cells next to a reader of an edited page', () => {
+	const edit = [{ pageId: '0', shapeId: '1', cell: 'Width' }];
+	const reads = cell('Width', 1, 'Pages[One]!Sheet.1!Width');
+	const flaggedPage = (shapes: string) => {
+		const roots = new Map([
+			['0', page(`<Shape ID="1">${cell('Width', 1)}</Shape>`)],
+			['1', page(shapes)],
+		]);
+		setVisioRecalculationContext(roots, createVisioRecalculationContext(pagesPart));
+		const diagnostics: { code: string; message: string }[] = [];
+		try {
+			recalculateVisioCells(roots, edit, { diagnostics });
+		} catch {
+			return true;
+		}
+		return diagnostics.length > 0;
+	};
+	it('recalculates a dynamic cell beside the reader', () => {
+		const roots = new Map([
+			['0', page(`<Shape ID="1">${cell('Width', 1)}</Shape>`)],
+			[
+				'1',
+				page(
+					`<Shape ID="1">${reads}</Shape><Shape ID="2">${cell('Width', 1, 'INDIRECT(&quot;Sheet.&quot;&amp;&quot;1!Width&quot;)')}</Shape>`,
+				),
+			],
+		]);
+		setVisioRecalculationContext(roots, createVisioRecalculationContext(pagesPart));
+		cellsNamed(roots.get('0')!, 'Width')[0]!.setAttribute('V', '5');
+		recalculateVisioCells(roots, edit);
+		expect(cellsNamed(roots.get('1')!, 'Width').map((node) => node.getAttribute('V'))).toEqual([
+			'5',
+			'5',
+		]);
+	});
+	it('flags an unprovable cell beside the reader', () => {
+		expect(
+			flaggedPage(
+				`<Shape ID="1">${reads}</Shape><Shape ID="2">${cell('Width', 1, 'Sheet.1!Width+0*Sheet.1!Foo!Bar')}</Shape>`,
+			),
+		).toBe(true);
+	});
+	it('flags formula markup beside the reader', () => {
+		expect(flaggedPage(`<Shape ID="1">${reads}<Foo F="Sheet.1!Width"/></Shape>`)).toBe(true);
+	});
+	it('flags a formula too long to read on a reader page', () => {
+		const long = `Sheet.1!Width${'+0'.repeat(5000)}`;
+		expect(
+			flaggedPage(`<Shape ID="1">${reads}</Shape><Shape ID="2">${cell('Width', 1, long)}</Shape>`),
+		).toBe(true);
+	});
+	it('maps a computed page read to the usual refusal code', () => {
+		const roots = new Map([
+			['0', page(`<Shape ID="1">${cell('Width', 1)}</Shape>`)],
+			[
+				'1',
+				page(
+					`<Shape ID="1">${cell('Width', 1, 'INDIRECT(&quot;TheDoc!User.&quot;&amp;&quot;X&quot;)+Pages[One]!Sheet.1!Width')}</Shape>`,
+				),
+			],
+		]);
+		setVisioRecalculationContext(roots, createVisioRecalculationContext(pagesPart));
+		try {
+			recalculateVisioCells(roots, edit);
+		} catch (error) {
+			expect((error as { code?: string }).code).not.toBe('syntax');
+		}
 	});
 });
