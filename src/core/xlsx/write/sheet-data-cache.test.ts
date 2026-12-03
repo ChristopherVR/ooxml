@@ -87,4 +87,32 @@ describe('reusable sheet data with text cells', () => {
 		const ctx = context();
 		expect(reusableSheetDataXml(ctx, sheet)).toBe(fresh(sheet).xml);
 	});
+
+	it('keeps hitting the cache when rows and cells were inserted out of order', () => {
+		const sheet = createWorksheet('S', 1);
+		for (let r = 400; r >= 0; r--)
+			for (let c = 4; c >= 0; c--) putCell(sheet, r, c, { value: `t ${(r * 7 + c) % 53} ${c}` });
+		const expected = fresh(sheet);
+		for (let save = 0; save < 3; save++) {
+			const ctx = context();
+			const intern = vi.spyOn(ctx.strings, 'id');
+			const xml = reusableSheetDataXml(ctx, sheet);
+			expect({ xml, strings: ctx.strings.xml() }).toEqual(expected);
+			// After the first save only the distinct texts are replayed.
+			if (save > 0) expect(intern.mock.calls.length).toBeLessThan(400);
+		}
+	});
+
+	it('leaves the table untouched when a replay is rejected', () => {
+		const sheet = makeSheet();
+		reusableSheetDataXml(context(), sheet);
+		const ctx = context();
+		ctx.strings.id('from an earlier sheet');
+		const intern = vi.spyOn(ctx.strings, 'id');
+		reusableSheetDataXml(ctx, sheet);
+		const expected = fresh(sheet, ['from an earlier sheet']);
+		expect(ctx.strings.xml()).toBe(expected.strings);
+		// The rejected replay interned nothing before the fresh write.
+		expect(intern.mock.calls.length).toBeGreaterThanOrEqual(ROWS * TEXT_COLS);
+	});
 });

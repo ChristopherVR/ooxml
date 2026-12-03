@@ -95,16 +95,22 @@ function matches(sheet: Worksheet, previous: CachedSheetData): boolean {
 	return offset === values.length;
 }
 
-/** Interns the cached texts as a fresh write would; false (nothing counted) when any id moved. */
+/**
+ * Interns the cached texts as a fresh write would. The table is checked first without changing it,
+ * so a mismatch (false) leaves it untouched for the fresh write.
+ */
 function replayStrings(ctx: CellWriteContext, previous: CachedSheetData): boolean {
-	const references = ctx.strings.referenceCount;
+	const strings = ctx.strings;
+	let next = strings.size;
 	for (let i = 0; i < previous.unique.length; i++) {
-		if (ctx.strings.id(previous.unique[i]!) !== previous.ids[i]) {
-			ctx.strings.referenceCount = references;
-			return false;
-		}
+		const existing = strings.peek(previous.unique[i]!);
+		if (existing === undefined) {
+			if (previous.ids[i] !== next++) return false;
+		} else if (existing !== previous.ids[i]) return false;
 	}
-	ctx.strings.referenceCount = references + previous.texts.length;
+	const references = strings.referenceCount;
+	for (const text of previous.unique) strings.id(text);
+	strings.referenceCount = references + previous.texts.length;
 	return true;
 }
 
@@ -127,15 +133,13 @@ export function reusableSheetDataXml(ctx: CellWriteContext, sheet: Worksheet): s
 		return xml;
 	}
 	// Re-intern each distinct text (already in the table) to record the id this write assigned.
-	const unique: string[] = [];
-	const ids: number[] = [];
-	const seen = new Set<string>();
-	for (const text of captured.texts) {
-		if (seen.has(text)) continue;
-		seen.add(text);
-		unique.push(text);
-		ids.push(ctx.strings.id(text));
-	}
+	// Kept in id order: that is the order a fresh write interned them, whatever the map order
+	// (rows or columns inserted out of order are written sorted).
+	const seen = new Map<string, number>();
+	for (const text of captured.texts) if (!seen.has(text)) seen.set(text, ctx.strings.id(text));
+	const pairs = [...seen].sort((x, y) => x[1] - y[1]);
+	const unique = pairs.map((pair) => pair[0]);
+	const ids = pairs.map((pair) => pair[1]);
 	ctx.strings.referenceCount = referencesBefore + captured.texts.length;
 	cache.set(sheet, { styleCount: ctx.styleCount, ...captured, unique, ids, xml });
 	return xml;

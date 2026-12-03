@@ -93,6 +93,9 @@ Additional round-trip and rendering tests cover the work removed from common edi
   use the shared read-only XML parser. SmartArt loads independent parts in parallel and reuses
   cached layout definitions.
   `src/core/opc/zip-archive.test.ts` and `src/core/diagram/diagram.test.ts`.
+- Excel saves keep, per open workbook, the serialized XML of large plain sheets (at most 100,000
+  cells each) and a compressed-part memo capped at 32 MiB of raw part bytes plus their compressed
+  copies; both are released with the workbook. `src/core/xlsx/write/sheet-data-cache.test.ts`.
 - Word loads main story XML with the read-only parser. Repeated plain-text saves reuse the
   editable tree, source ID scans, and successful checks of unchanged body blocks. Tests check
   parser and validation calls and compare warm save bytes with a fresh save.

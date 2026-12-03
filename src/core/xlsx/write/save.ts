@@ -1,6 +1,5 @@
-import { CompressedPartMemo } from '../../opc/zip-archive';
 import { pendingXPath } from '#xpath-runtime';
-import { RELATIONSHIP_TYPES } from '../../opc/index';
+import { CompressedPartMemo, RELATIONSHIP_TYPES } from '../../opc/index';
 import { DIGITAL_SIGNATURE_ORIGIN_REL_TYPE, isSignaturePart } from '../../opc/signature/index';
 import type { Workbook } from '../model';
 import { inkPartOwners } from './ink';
@@ -21,6 +20,8 @@ import { PivotWritePlan } from '../pivot/write';
 import { SlicerWritePlan } from '../slicer/write-plan';
 
 /** Compressed parts of each workbook's last saves, so a re-save copies the sheets that did not change. */
+/** Raw part bytes one open workbook may keep for re-saves (the compressed copies add to it). */
+const MAX_MEMO_BYTES = 32 * 1024 * 1024;
 const compressedParts = new WeakMap<Workbook, CompressedPartMemo>();
 
 /** Workbook relationships regenerated on save (everything else in the source is kept). */
@@ -69,7 +70,7 @@ export async function saveXlsx(workbook: Workbook): Promise<Uint8Array> {
 		: undefined;
 	const writer = new PackageWriter(source);
 	let memo = compressedParts.get(workbook);
-	if (!memo) compressedParts.set(workbook, (memo = new CompressedPartMemo()));
+	if (!memo) compressedParts.set(workbook, (memo = new CompressedPartMemo(MAX_MEMO_BYTES)));
 	writer.compressedParts = memo;
 	if (workbook.sheets.some((sheet) => sheet.drawings.some((drawing) => drawing.kind === 'ink'))) {
 		writer.inkml = await import('#inkml-runtime');
