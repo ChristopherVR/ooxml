@@ -171,6 +171,46 @@ interface FormControlPrintCaption {
 	size: number;
 }
 
+type MeasurePrintCaption = (
+	text: string,
+	family: string,
+	size: number,
+) => { width: number; ascent: number; descent: number };
+
+function calcGroupFrame(
+	width: number,
+	height: number,
+	top: number,
+	captionWidth: number | undefined,
+): string {
+	const right = width - 1;
+	const bottom = height - 1;
+	const gap = captionWidth === undefined ? undefined : Math.min(right - 1, 14 + captionWidth);
+	const lines = (paths: string[], color: string) =>
+		paths.map((d) => `<path d="${d}" fill="none" stroke="${color}"/>`).join('');
+	const topEdge = (x: number, y: number, end: number) =>
+		gap === undefined ? [`M${x} ${y}H${end}`] : [`M${x} ${y}H10`, `M${gap} ${y}H${end}`];
+	const shadow = lines(
+		[
+			...topEdge(0, top, right),
+			`M0 ${top}V${bottom}`,
+			`M0 ${bottom}H${right}`,
+			`M${right} ${bottom}V${top}`,
+		],
+		'#808080',
+	);
+	const highlight = lines(
+		[
+			...topEdge(1, top + 1, right - 1),
+			`M1 ${top + 1}V${bottom - 1}`,
+			`M0 ${height}H${width}`,
+			`M${width} ${height}V${top}`,
+		],
+		'#FFFFFF',
+	);
+	return `<g transform="scale(${CALC_CONTROL_UNIT})">${shadow}${highlight}</g>`;
+}
+
 /** The printer appearance of a legacy control in Calc, including device-positioned captions. */
 export function calcFormControlSvg(
 	control: FormControlObject,
@@ -178,6 +218,7 @@ export function calcFormControlSvg(
 	box: PixelBox,
 	displayScale: number,
 	items: readonly string[],
+	measureCaption: MeasurePrintCaption,
 ): { markup: string; captions: FormControlPrintCaption[]; glyphPositionUnit: number } | undefined {
 	const points = 96 / 72;
 	const { w, h } = box;
@@ -227,6 +268,20 @@ export function calcFormControlSvg(
 		}
 	} else if (control.controlType === 'spin' || control.controlType === 'scroll') {
 		body = calcRangeControlBody(control, state, box);
+	} else if (control.controlType === 'groupBox') {
+		const unit = CALC_CONTROL_UNIT;
+		const sizePt = control.captionFont?.sizePt ?? 8;
+		const family = control.captionFont?.family ?? 'Segoe UI';
+		const caption = control.caption;
+		let top = 0;
+		let captionWidth: number | undefined;
+		if (caption) {
+			const { width, ascent, descent } = measureCaption(caption, family, sizePt * points);
+			top = Math.floor(Math.round((ascent + descent) / unit) / 2);
+			captionWidth = Math.round(width / unit);
+			label(caption, 12 * unit, Math.round(ascent / unit) * unit, family, sizePt);
+		}
+		body = calcGroupFrame(Math.round(w / unit), Math.round(h / unit), top, captionWidth);
 	} else return undefined;
 
 	return {

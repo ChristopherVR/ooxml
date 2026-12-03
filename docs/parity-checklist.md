@@ -398,6 +398,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       control workbook matches when supplied with the reference's Segoe UI font.
 - [x] **P2** Calc PDF paints beveled spin buttons and scrollbar tracks, with thumbs positioned
       from their linked values and sized from their imported ranges and page steps.
+- [x] **P2** Calc PDF draws the etched borders of group boxes with a gap sized to the caption.
+      The group-box frame and caption in the shapes workbook match the reference.
 - [x] **P2** Calc PDF can use the reference display DPI for default column padding and legacy
       control offsets. Native Calc replays establish the 144 DPI setting for nine references.
 - [x] **P2** Calc PDF remeasures automatic wrapped rows from Calc-authored sheets when the

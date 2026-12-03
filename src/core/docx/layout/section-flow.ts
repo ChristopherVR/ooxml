@@ -465,8 +465,7 @@ export class SectionFlow {
 				index,
 				this.cursor.atContinuationTop ? 0 : spacingBeforePx,
 			);
-			// The empty paragraph that carries a new-page section boundary does not get a
-			// blank page of its own when the preceding table filled the remaining space.
+			// An empty new-page section marker cannot spill onto a page of its own.
 			if (
 				block.beforePageSectionBreak &&
 				layout.contentHeightPx + spacingBeforePx > this.cursor.remainingHeightPx() &&

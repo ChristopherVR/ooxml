@@ -541,6 +541,22 @@ it('prints the Calc scroll track and moves its thumb with the linked cell', asyn
 	expect(last.start + last.width).toBeLessThan(last.end);
 });
 
+it('prints a Calc group box with a break in its frame for the caption', async () => {
+	const workbook = await loadXlsx(
+		readFileSync(new URL('../__fixtures__/excel-shapes.xlsx', import.meta.url)),
+	);
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const page = await (await openPdf(bytes)).page(0);
+	const caption = page.spans.find(({ text }) => text === 'Group');
+	const top = page.rules.filter(
+		({ kind, color, x0, y0 }) =>
+			kind === 'line' && color === '#808080' && x0 > 424 && y0 > 280 && y0 < 286,
+	);
+	expect(caption?.x).toBeCloseTo(425.6, 1);
+	expect(caption?.y).toBeCloseTo(286.5, 1);
+	expect(top.filter(({ y0, y1 }) => y0 === y1)).toHaveLength(2);
+});
+
 it('uses the Calc display DPI for implicit column padding', async () => {
 	const workbook = createWorkbook();
 	createEditSession(workbook).setCellValue(0, 0, 1, 'Second column');

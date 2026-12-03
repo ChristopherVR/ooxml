@@ -14,8 +14,17 @@ export function paintPageCellBorders(
 	rowY: number,
 	rowHeight: number,
 	geometry: LayoutCellGeometry,
-	lastCell: boolean,
-	lastRow: boolean,
+	{
+		firstCell,
+		lastCell,
+		firstRow,
+		lastRow,
+	}: {
+		firstCell: boolean;
+		lastCell: boolean;
+		firstRow: boolean;
+		lastRow: boolean;
+	},
 ): boolean {
 	const { borders, widthPx: width } = geometry;
 	if (!geometry.borderInsetsReserved || !borders) return false;
@@ -46,6 +55,50 @@ export function paintPageCellBorders(
 		page.op('f*');
 	};
 	const lineWidth = (border: LayoutBorder) => wordPdfBorderPx(border.widthPx);
+	const rail = borders.left;
+	if (
+		rail &&
+		[borders.top, borders.right, borders.bottom].every(
+			(border) => border?.color === rail.color && border.widthPx === rail.widthPx,
+		)
+	) {
+		const strokePx = lineWidth(rail);
+		const stroke = strokePx * pt;
+		const inset = (rail.widthPx - strokePx) / 2;
+		const leftRail = firstCell ? left : pageX(x + inset);
+		const rightRail = pageX(x + width + inset - (lastCell ? rail.widthPx : 0));
+		const topBand = pageY(wordPdfPx(rowY) + strokePx + wordPdfPx(geometry.borderTopMarginPx ?? 0));
+		const bottomBand = lastRow ? pageY(rowY + rowHeight - strokePx) : bottom;
+		if (stroke > 0 && topBand >= bottomBand && rightRail > leftRail + stroke) {
+			inWordPdfPagePoints(page, pageHeight, () => {
+				const vertical = (x: number, high: number, low: number) =>
+					rect(rail, x, low, stroke, high - low);
+				const horizontal = (y: number) =>
+					rect(rail, leftRail + stroke, y, rightRail - leftRail - stroke, stroke);
+				const corner = (x: number, y: number) => rect(rail, x, y, stroke, stroke);
+				const topOfLeft = firstRow && !firstCell ? top - stroke : top;
+				vertical(leftRail, topOfLeft, topBand);
+				if (firstRow) corner(leftRail, top - stroke);
+				horizontal(top - stroke);
+				if (lastCell) {
+					vertical(rightRail, top, topBand);
+					if (firstRow) corner(rightRail, top - stroke);
+				}
+				vertical(leftRail, topBand, bottomBand);
+				if (lastCell) vertical(rightRail, topBand, bottomBand);
+				if (lastRow) {
+					corner(leftRail, bottomBand - stroke);
+					if (firstCell) corner(leftRail, bottomBand - stroke);
+					horizontal(bottomBand - stroke);
+					if (lastCell) {
+						corner(rightRail, bottomBand - stroke);
+						corner(rightRail, bottomBand - stroke);
+					}
+				}
+			});
+			return true;
+		}
+	}
 	inWordPdfPagePoints(page, pageHeight, () => {
 		if (borders.top) {
 			const stroke = lineWidth(borders.top) * pt;

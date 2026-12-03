@@ -391,8 +391,7 @@ function paintTable(
 						rowY,
 						height,
 						geometry,
-						lastCell,
-						lastRow,
+						{ firstCell: cellIndex === 0, lastCell, firstRow: rowIndex === 0, lastRow },
 					)
 				: box.rows.length === 1 &&
 					row.cells.length === 1 &&

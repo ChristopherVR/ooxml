@@ -1095,13 +1095,9 @@ export function adaptDocumentModel(
 		const sectionStart = index === 0 ? undefined : sectionBreak(section.type, reportOnce);
 		const nextSectionStart = nextSection && sectionBreak(nextSection.type, reportOnce);
 		const terminalParagraph = slice.at(markerId ? -2 : -1);
-		// An empty next-page section marker takes over the terminal manual page break.
+		// A section that starts on a new page takes over a terminal manual page break.
 		const ignoredBreak =
-			nextSectionStart === 'continuous'
-				? 'column'
-				: markerId && nextSectionStart === 'nextPage'
-					? 'page'
-					: undefined;
+			nextSectionStart === 'continuous' ? 'column' : nextSectionStart ? 'page' : undefined;
 		let ignoredBreakRun = -1;
 		if (ignoredBreak && terminalParagraph?.kind === 'paragraph') {
 			for (let runIndex = terminalParagraph.runs.length - 1; runIndex >= 0; runIndex--) {
@@ -1187,7 +1183,13 @@ export function adaptDocumentModel(
 					const runs = [...block.runs];
 					const { breakAfter: _break, ...rest } = runs[ignoredBreakRun]!;
 					runs[ignoredBreakRun] = rest;
-					return [{ ...block, runs }];
+					const emptyPageMarker =
+						ignoredBreak === 'page' &&
+						!markerId &&
+						!block.floats?.length &&
+						!block.footnotes?.length &&
+						!runs.some((run) => run.text || run.object || run.breakAfter);
+					return [{ ...block, runs, ...(emptyPageMarker ? { beforePageSectionBreak: true } : {}) }];
 				}
 				if (block.kind !== 'paragraph' || block.id !== markerId) return [block];
 				if (slice[offset - 1]?.kind !== 'table') return [];

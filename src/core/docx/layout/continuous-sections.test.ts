@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { loadDocx } from '../index';
+import { createDocument, loadDocx, sectionsOf } from '../index';
 import { createFakeMeasurer, type TextMeasurer } from './measure';
 import { layoutDocumentModel } from './layout';
 import { layoutSections } from './page-flow';
@@ -21,6 +21,38 @@ const paragraph = (id: string, lines = 1): LayoutParagraph => ({
 	kind: 'paragraph',
 	id,
 	runs: [{ text: Array.from({ length: lines }, () => 'line').join('\n') }],
+});
+
+describe('native Word page section references', () => {
+	it.each([
+		['nextPage', 2, 3],
+		['evenPage', 2, 4],
+		['oddPage', 3, 3],
+	] as const)(
+		'shares a terminal manual break with a %s section boundary',
+		(type, expected, withText) => {
+			const model = createDocument();
+			model.blocks = [
+				{ type: 'paragraph', id: 'before', runs: [{ text: 'Before section boundary' }] },
+				{ type: 'paragraph', id: 'marker', runs: [{ text: '', break: 'page' }] },
+				{ type: 'paragraph', id: 'after', runs: [{ text: 'After section boundary' }] },
+			];
+			const defaults = sectionsOf(model)[0]!;
+			model.sections = [
+				{ ...defaults, endsAtBlockId: 'marker' },
+				{ ...defaults, endsAtBlockId: 'after', type },
+			];
+			const { pages } = layoutDocumentModel(model, measurer);
+			expect(pages).toHaveLength(expected);
+			expect(pages.at(-1)?.columns[0]?.blocks[0]?.blockId).toBe('after');
+			model.blocks[1] = {
+				type: 'paragraph',
+				id: 'marker',
+				runs: [{ text: '', break: 'page' }, { text: 'Text after manual break' }],
+			};
+			expect(layoutDocumentModel(model, measurer).pages).toHaveLength(withText);
+		},
+	);
 });
 
 describe('native Word continuous section references', () => {
