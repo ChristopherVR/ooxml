@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
 import { openPdf } from '../../pdf/index';
 import { exportDocxPdf } from './export-pdf';
+import { referenceFonts } from './__fixtures__/word-reference/reference';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -65,6 +66,23 @@ async function issueDocument(name: string) {
 }
 
 describe('exportDocxPdf', () => {
+	it('writes each line of a multiline cell in a separate PDF text object', async () => {
+		const run = paragraph(
+			'First Second',
+			'<w:rFonts w:ascii="Liberation Serif"/><w:sz w:val="22"/>',
+		);
+		const { model } = await docx(`<w:tbl>
+			<w:tblPr><w:tblLayout w:type="fixed"/><w:tblW w:w="900" w:type="dxa"/></w:tblPr>
+			<w:tblGrid><w:gridCol w:w="900"/></w:tblGrid>
+			<w:tr><w:tc>${run}</w:tc></w:tr>
+		</w:tbl>`);
+		const { bytes } = await exportDocxPdf(model, { fonts: referenceFonts() });
+		const { content } = inspect(bytes);
+		expect(content.match(/\bBT\b[^]*?\bET\b/gu)).toHaveLength(2);
+		const { spans } = await (await openPdf(bytes)).page(0);
+		expect(spans.map((span) => span.text.trim()).filter(Boolean)).toEqual(['First', 'Second']);
+	});
+
 	it('exports formatted EQ overstrikes as selectable text at their authored baselines', async () => {
 		const { model } = await docx(
 			'<w:p><w:r><w:t>Before</w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r>' +

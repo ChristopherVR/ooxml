@@ -229,6 +229,8 @@ export function paintParagraph(
 	hooks?.beginParagraph(box, x, y);
 	text.paragraphXPx = x;
 	for (const line of box.lines) {
+		// Word starts a new text object on each line, including indented continuations in cells.
+		page.breakTextObject();
 		const lineTop = y + line.yPx;
 		if (line.trailingBreakMark) {
 			const { font, xPx } = line.trailingBreakMark;

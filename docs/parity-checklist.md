@@ -647,6 +647,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `shape-anchored-in-follow` move to within 0.12 pt of their native vertical positions.
 - [ ] **P2** Match header wrapping, body flow around VML shapes and shape dimensions in
       `shape-anchored-in-follow`.
+- [x] **P2** Write separate PDF text objects for each visual line. The wrapped form fields in
+      `FDO78292` now extract in the same line order as Word's fields.
 - [x] **P2** Balance double-spaced continuous columns, suppress first-paragraph automatic space
       before in running stories, and draw legacy form checkboxes at their authored size. The
       German form `05161e8497ba983257cf4e0284622fccf22804793dd68b38f89e8fa5fe75a89a` matches both

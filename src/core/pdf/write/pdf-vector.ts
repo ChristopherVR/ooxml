@@ -202,6 +202,10 @@ export class PdfVectorPage {
 	get operatorCount(): number {
 		return this.#ops.length;
 	}
+	/** Start a new PDF text object for the next visual line. */
+	breakTextObject(): void {
+		this.#canExtendText = false;
+	}
 	op(operator: string): void {
 		this.#fillColor = undefined;
 		this.#canExtendText = false;
