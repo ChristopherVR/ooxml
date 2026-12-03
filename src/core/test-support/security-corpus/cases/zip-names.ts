@@ -1,7 +1,7 @@
 import { deflateRawSync } from 'node:zlib';
 
 import { lyingZipOf } from '../../../opc/__fixtures__/lying-zip';
-import { oddZipOf, type } from '../../../opc/__fixtures__/odd-zip';
+import { oddZipOf } from '../../../opc/__fixtures__/odd-zip';
 import { openZip } from '../../../opc/zip-limits';
 import type { SecurityCase } from '../case';
 
