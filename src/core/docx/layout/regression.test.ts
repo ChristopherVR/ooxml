@@ -262,6 +262,22 @@ describe('sections and the header/footer contract', () => {
 		]);
 	});
 
+	it('reserves the opening section mark before a continuous section on the same page', () => {
+		const doc = model([
+			paragraph('opening', '', { spacingAfterTwips: twips(0) }),
+			paragraph('body', 'Body', { spacingBeforeTwips: twips(0) }),
+		]);
+		doc.sections = [section('opening', 'nextPage'), section('body', 'continuous')];
+		const { pages } = layoutDocumentModel(doc, measurer);
+		expect(pages).toHaveLength(1);
+		const blocks = at(pages, 0).columns.flatMap((column) => column.blocks);
+		const mark = at(blocks, 0);
+		const body = at(blocks, 1);
+		expect(mark.blockId).toBe('opening');
+		expect(body.blockId).toBe('body');
+		expect(body.yPx).toBeCloseTo(mark.yPx + mark.heightPx);
+	});
+
 	it('allows a continuous section to follow a terminal column break beside a float on the same page', () => {
 		const doc = model([
 			paragraph('first', 'first', {

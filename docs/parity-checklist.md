@@ -642,6 +642,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       support. Floating-table cases need more native checks.
 - [x] **P2** Reserve the physical footer for continuous section columns. With Carlito supplied,
       `shape-anchored-in-follow.docx` exports three pages and keeps the VML rectangle on page two.
+- [x] **P2** Keep the formatted opening section mark when a continuous section shares the page.
+      The opening baselines in `tdf131963` match Word, and the heading and oval in
+      `shape-anchored-in-follow` move to within 0.12 pt of their native vertical positions.
+- [ ] **P2** Match header wrapping, body flow around VML shapes and shape dimensions in
+      `shape-anchored-in-follow`.
 - [x] **P2** Balance double-spaced continuous columns, suppress first-paragraph automatic space
       before in running stories, and draw legacy form checkboxes at their authored size. The
       German form `05161e8497ba983257cf4e0284622fccf22804793dd68b38f89e8fa5fe75a89a` matches both

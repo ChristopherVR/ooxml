@@ -1227,6 +1227,9 @@ export function adaptDocumentModel(
 						? [{ ...block, terminalSectionPageBreak: 'absorb' }]
 						: [block];
 				}
+				// The first section can consist only of a formatted mark. Word keeps its line
+				// above the continuous section that shares its page.
+				if (index === 0 && slice.length === 1 && nextSectionStart === 'continuous') return [block];
 				if (slice[offset - 1]?.kind !== 'table') return [];
 				if (nextSectionStart === 'continuous') return [{ ...block, afterTableSectionBreak: true }];
 				return nextSectionStart === 'nextPage'
