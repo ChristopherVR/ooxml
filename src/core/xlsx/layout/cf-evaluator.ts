@@ -39,6 +39,8 @@ export interface ConditionalFormatOptions {
 	 * `TODAY()` through the evaluator, then to the local clock.
 	 */
 	today?: () => number;
+	/** Use Calc's imported data-bar length rules for the PDF renderer. */
+	calcPrint?: boolean;
 }
 
 const GRAPHIC_RULES = new Set(['colorScale', 'dataBar', 'iconSet']);
@@ -247,11 +249,18 @@ export function createConditionalFormatEvaluator(
 			if (result.dataBar || typeof value !== 'number') return false;
 			let appearance = barAppearances.get(entry);
 			if (!appearance) {
-				appearance = dataBarAppearance(rule, workbook);
+				appearance = dataBarAppearance(rule, workbook, options.calcPrint);
 				barAppearances.set(entry, appearance);
 			}
 			const [lo = 0, hi = 0] = thresholds(entry, [rule.min, rule.max]);
-			const geometry = dataBarGeometry(value, lo, hi, appearance);
+			const geometry = dataBarGeometry(
+				value,
+				lo,
+				hi,
+				options.calcPrint && appearance.axis === 'automatic'
+					? { ...appearance, minLength: 0, maxLength: 1 }
+					: appearance,
+			);
 			const rtl =
 				appearance.direction === 'context'
 					? Boolean(sheet.view.rightToLeft)

@@ -310,6 +310,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       anchor using the bounds of the rendered selection.
 - [x] **P2** Calc PDF uses the workbook's default font for headers and footers and accounts for
       the measured header height when positioning the worksheet body.
+- [x] **P2** Calc PDF paints conditional data bars with Calc's imported lengths, gradients, and
+      zero-axis strokes.
 - [ ] **P2** Calc PDF parity still needs additional pivot refresh and cross-tab layouts and
       closer visual agreement on worksheet cells, drawings and charts.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header

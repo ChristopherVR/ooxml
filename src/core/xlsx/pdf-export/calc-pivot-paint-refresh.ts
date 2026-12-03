@@ -91,7 +91,7 @@ export function refreshedPivotsOnPage(
 							w: x[firstCol + c + 1]! - left,
 							h: metrics.rowHeight(row),
 						};
-						paintCellSurface(page, view, box, warn);
+						paintCellSurface(page, view, box, warn, true);
 						paintCellBorders(page, view.borders, box, withGrid);
 						cells.push({ view, box });
 					}

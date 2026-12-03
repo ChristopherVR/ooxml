@@ -233,8 +233,11 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 				omit('drawing', 'The sheet has drawings but no printable cell range.');
 			continue;
 		}
-		const cf = createConditionalFormatEvaluator(printValues, index, (formula, at) =>
-			calc.evaluate(formula, at),
+		const cf = createConditionalFormatEvaluator(
+			printValues,
+			index,
+			(formula, at) => calc.evaluate(formula, at),
+			{ calcPrint: calcProfile },
 		);
 		const tableStyleAt = calcProfile ? calcTableStyles(workbook, sheet) : undefined;
 		const pivotView = calcPivots[index];
@@ -375,13 +378,13 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 					const projected = !merge && compactAt?.(row, col, view, box);
 					if (projected) {
 						for (const cell of projected) {
-							paintCellSurface(page, cell.view, cell.box, warn);
+							paintCellSurface(page, cell.view, cell.box, warn, calcProfile);
 							paintCellBorders(page, cell.view.borders, cell.box, grid, edges?.add);
 							if (cell.view.text) textCells.push({ c, col, ...cell });
 						}
 						continue;
 					}
-					paintCellSurface(page, view, box, warn);
+					paintCellSurface(page, view, box, warn, calcProfile);
 					if (merge) {
 						paintMergedBorders(
 							page,

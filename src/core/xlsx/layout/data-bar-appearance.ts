@@ -1,7 +1,7 @@
 import { NS, first, parseXml, elements } from '../../xml/index';
 import type { ConditionalRule, Workbook } from '../model';
 import { boolAttr } from '../read/xml-util';
-import { dataBarLengths } from '../conditional-extensions';
+import { dataBarBaseLengths, dataBarLengths } from '../conditional-extensions';
 import { parseColor } from '../read/style-parts';
 import { resolveColor } from './colors';
 
@@ -26,6 +26,7 @@ interface BarAppearance {
 export function dataBarAppearance(
 	rule: Extract<ConditionalRule, { type: 'dataBar' }>,
 	workbook: Workbook,
+	calcPrint = false,
 ): BarAppearance {
 	const node = rule.extensionXml
 		? first(parseXml(rule.extensionXml).documentElement, 'dataBar', NS.x14)
@@ -50,7 +51,7 @@ export function dataBarAppearance(
 		: color('negativeBorderColor', negative);
 	const direction = node?.getAttribute('direction');
 	const axis = node?.getAttribute('axisPosition');
-	const lengths = dataBarLengths(rule, node);
+	const lengths = calcPrint ? dataBarBaseLengths(rule) : dataBarLengths(rule, node);
 	const thresholds = node
 		? elements(node).filter((n) => n.localName === 'cfvo' && n.namespaceURI === NS.x14)
 		: [];
@@ -67,7 +68,7 @@ export function dataBarAppearance(
 		axisColor: color('axisColor', '#000000'),
 		autoMin: rule.min.type === 'min' && thresholds[0]?.getAttribute('type') === 'autoMin',
 		autoMax: rule.max.type === 'max' && thresholds[1]?.getAttribute('type') === 'autoMax',
-		minLength: lengths.minLength / 100,
-		maxLength: lengths.maxLength / 100,
+		minLength: (lengths.minLength ?? 10) / 100,
+		maxLength: (lengths.maxLength ?? 90) / 100,
 	};
 }

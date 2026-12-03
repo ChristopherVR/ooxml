@@ -28,6 +28,16 @@ it('reserves the measured Calc header height above the worksheet rows', async ()
 	).toBeCloseTo(2.1, 1);
 });
 
+it('prints a vector gradient for Calc data bars', async () => {
+	const bytes = readFileSync(new URL('../__fixtures__/excel-features.xlsx', import.meta.url));
+	const result = await exportXlsxPdf(await loadXlsx(bytes), { printProfile: 'calc' });
+	const document = await PdfDocument.open(result.bytes);
+	const stream = await document.resolve(document.pages[0]?.dict.get('Contents'));
+	if (!(stream instanceof PdfStream)) throw new Error('Expected an exported page content stream');
+	const content = new TextDecoder().decode(await document.streamBytes(stream));
+	expect(content.match(/\/Sh\d+ sh\b/gu)).toHaveLength(5);
+});
+
 it('uses print area, titles, manual breaks and first-page numbering in the PDF', async () => {
 	const workbook = createWorkbook();
 	const edit = createEditSession(workbook);

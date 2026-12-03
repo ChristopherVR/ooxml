@@ -6,9 +6,9 @@ import {
 	type PdfVectorPage,
 } from '../../pdf/write';
 import type { PixelBox } from '../layout/anchors';
-import type { BordersView, CellView, EdgeView, FontView } from '../layout/types';
+import type { BordersView, CellView, DataBarView, EdgeView, FontView } from '../layout/types';
 import { formatGeneral } from '../numfmt/general';
-import { CALC_CELL_PADDING } from './calc-print';
+import { CALC_CELL_PADDING, CALC_PRINT_UNIT } from './calc-print';
 
 export function fillRect(page: PdfVectorPage, box: PixelBox, color: string): void {
 	const ink = parseColor(color);
@@ -120,6 +120,7 @@ export function paintCellSurface(
 	view: CellView,
 	box: PixelBox,
 	warn: (message: string) => void,
+	calcProfile = false,
 ): void {
 	const { x, y, w, h } = box;
 	if (view.fill) {
@@ -129,13 +130,52 @@ export function paintCellSurface(
 			warn('Patterned cell fills use their background colour.');
 		} else warn('Gradient cell fills were left out.');
 	}
-	if (view.dataBar) {
+	if (view.dataBar && calcProfile) paintCalcDataBar(page, view.dataBar, box);
+	else if (view.dataBar) {
 		const { start = 0, fraction, color } = view.dataBar;
 		fillRect(page, { x: x + w * start, y: y + 2, w: w * fraction, h: Math.max(0, h - 4) }, color);
 	}
 	const edges = view.borders;
 	if (edges.diagonalUp) paintEdge(page, edges.diagonalUp, x, y + h, x + w, y);
 	if (edges.diagonalDown) paintEdge(page, edges.diagonalDown, x, y, x + w, y + h);
+}
+
+function paintCalcDataBar(page: PdfVectorPage, bar: DataBarView, { x, y, w, h }: PixelBox): void {
+	if (bar.fraction <= 0) return;
+	const inset = 7 * CALC_PRINT_UNIT;
+	const innerWidth = Math.max(0, w - 2 * inset);
+	const rect = {
+		x: x + inset + innerWidth * (bar.start ?? 0),
+		y: y + inset,
+		w: innerWidth * bar.fraction,
+		h: Math.max(0, h - 2 * inset + CALC_PRINT_UNIT),
+	};
+	if (bar.gradient) {
+		const color = parseColor(bar.color);
+		if (!color) return;
+		const forward = bar.direction !== 'rightToLeft';
+		page.save();
+		page.rect(rect.x, rect.y, rect.w, rect.h);
+		page.op('W n');
+		page.paintShading({
+			kind: 'axial',
+			coords: [rect.x + (forward ? 0 : rect.w), 0, rect.x + (forward ? rect.w : 0), 0],
+			stops: [
+				{ offset: 0, ...color },
+				{ offset: 1, r: 1, g: 1, b: 1 },
+			],
+		});
+		page.restore();
+	} else fillRect(page, rect, bar.color);
+	if (bar.axis) {
+		const ink = parseColor(bar.axis.color);
+		if (!ink) return;
+		const axis = x + inset + innerWidth * bar.axis.fraction;
+		const dash = 3 * CALC_PRINT_UNIT;
+		page.strokeColor(ink.r, ink.g, ink.b);
+		page.lineStyle(CALC_PRINT_UNIT, 0, 0, [dash, dash]);
+		page.op(`${axis} ${y} m ${axis} ${y + h} l S`);
+	}
 }
 
 export function calcUsesEditText(view: CellView, box: PixelBox, fonts: PdfFontSet): boolean {
