@@ -57,6 +57,22 @@ describe('shared series paths', () => {
 			'stroke="none" stroke-width="0"',
 		);
 	});
+	it('keeps the fill and dashed series outline on every column', () => {
+		const style = '<c:barDir val="col"/><c:grouping val="clustered"/>';
+		const svg = render(
+			fixture(
+				'barChart',
+				'<c:spPr><a:solidFill><a:srgbClr val="4472C4"/></a:solidFill><a:ln w="76200"><a:solidFill><a:srgbClr val="70AD47"/></a:solidFill><a:prstDash val="sysDot"/></a:ln></c:spPr>',
+				undefined,
+				style,
+			),
+		);
+		expect(
+			svg.match(
+				/<rect [^>]+fill="#4472C4" stroke="#70AD47" stroke-width="8" stroke-dasharray="8 8"\/>/g,
+			),
+		).toHaveLength(3);
+	});
 });
 
 describe('calendar category axis', () => {

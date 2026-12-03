@@ -646,7 +646,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       including `tdf130031`. Hidden date labels also need native plot bounds.
 - [x] **P2** Match automatic clustered-column plot margins for left and bottom axes, a single-line
       title and a bottom legend. In 25 native controls the plot edges agree within 0.11 pt.
-- [ ] **P2** Match clustered-column chart strokes, series and legend keys in `Chart_BorderLine_Style`.
+- [x] **P2** Paint the authored outline widths and dash patterns on classical bar and column
+      series. The series outlines export in `Chart_BorderLine_Style`.
+- [ ] **P2** Match exact clustered-column series geometry, outline clipping and legend keys in
+      `Chart_BorderLine_Style`.
 - [x] **P2** Evaluate rounded-rectangle outlines at the whole-twip extent measured from Word's
       native PDFs. The path and text placement in `tdf117028` still have small raster differences.
 - [x] **P2** Render grouped VML freeforms with literal line coordinates, even-odd fills and a
