@@ -214,6 +214,10 @@ export async function decodeImage(
 	const decoded = await source.data();
 	const decode = await get('Decode');
 	if (decoded.imageFilter?.name === 'DCTDecode') {
+		// The bytes stay in the page's list as they are, so they are charged to the document.
+		document.work.jpegBytesLeft -= decoded.bytes.length;
+		if (document.work.jpegBytesLeft < 0)
+			return unsupported('the document has more JPEG data than can be kept');
 		const components = jpegComponents(decoded.bytes);
 		if (components === 1 || components === 3)
 			return { ...base, format: 'jpeg', data: decoded.bytes };

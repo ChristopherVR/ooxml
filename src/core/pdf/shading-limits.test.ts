@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PdfDocument } from './document';
 import { openPdf } from './index';
 import { readPdfShading } from './shading';
+import { hugeArrayShadingPdf, sharedFunctionShadingsPdf } from './test-support/shared-image-pdf';
 import { cyclicFunctionPdf, manyStopsPdf, paddedPatternPdf } from './test-support/hostile-pdf';
 
 async function shadingOf(bytes: Uint8Array) {
@@ -42,5 +43,38 @@ describe('shading and pattern work limits', () => {
 		);
 		const spent = before - document.work.bytesLeft;
 		expect(spent).toBeLessThan(3 * 1024 * 1024);
+	});
+});
+
+describe('shading functions shared by many shadings', () => {
+	it('reads one function once however many shadings name it', async () => {
+		const document = await PdfDocument.open(sharedFunctionShadingsPdf(100));
+		const shadings = await document.dict(document.pages[0]!.resources.get('Shading'));
+		const before = document.work.tokensLeft;
+		const first = await readPdfShading(
+			document,
+			shadings?.get('S0'),
+			[1, 0, 0, 1, 0, 0],
+			[1, 0, 0, 1, 0, 0],
+		);
+		const once = before - document.work.tokensLeft;
+		for (let k = 1; k < 100; k++)
+			await readPdfShading(
+				document,
+				shadings?.get(`S${k}`),
+				[1, 0, 0, 1, 0, 0],
+				[1, 0, 0, 1, 0, 0],
+			);
+		// The other 99 shadings cost nothing more than resolving their function.
+		expect(before - document.work.tokensLeft).toBe(once);
+		expect(first?.stops.length ?? 0).toBeLessThanOrEqual(260);
+	});
+
+	it('reads at most two Domain and a component count of C0 and C1 entries', async () => {
+		const document = await PdfDocument.open(hugeArrayShadingPdf(200_000));
+		const shadings = await document.dict(document.pages[0]!.resources.get('Shading'));
+		const before = document.work.tokensLeft;
+		await readPdfShading(document, shadings?.get('S1'), [1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 0, 0]);
+		expect(before - document.work.tokensLeft).toBeLessThan(100_000);
 	});
 });

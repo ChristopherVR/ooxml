@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { openPdf } from './index';
 import { PAGE_IMAGE_WORK } from './images';
+import { flateJpegBombsPdf, sharedImagePagesPdf } from './test-support/shared-image-pdf';
 import { distinctImagesPdf, repeatedImagePdf } from './test-support/hostile-pdf';
 
 describe('picture work limits', () => {
@@ -27,5 +28,24 @@ describe('picture work limits', () => {
 	it('reads an ordinary page of a few large images in full', async () => {
 		const page = await (await openPdf(distinctImagesPdf(4, 2500))).page(0);
 		expect(page.images.map((image) => image.format)).toEqual(['png', 'png', 'png', 'png']);
+	});
+});
+
+describe('picture bytes a document keeps', () => {
+	it('refuses Flate wrapped JPEG data past the document budget', async () => {
+		const page = await (await openPdf(flateJpegBombsPdf(10, 60 * 1024 * 1024))).page(0);
+		const kinds = page.images.map((image) => image.format);
+		expect(kinds.filter((kind) => kind === 'jpeg').length).toBeLessThan(10);
+		expect(kinds.at(-1)).toBe('unsupported');
+		const kept = page.images.reduce((sum, image) => sum + (image.data?.length ?? 0), 0);
+		expect(kept).toBeLessThan(400 * 1024 * 1024);
+	});
+
+	it('decodes an image shared by the pages of a document once', async () => {
+		const pdf = await openPdf(sharedImagePagesPdf(5, 300));
+		const first = (await pdf.page(0)).images[0]!;
+		const last = (await pdf.page(4)).images[0]!;
+		expect(last.format).toBe('png');
+		expect(last.data).toBe(first.data);
 	});
 });

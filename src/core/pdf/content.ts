@@ -655,13 +655,18 @@ export class ContentReader {
 		const box = unitBox(state.ctm, this.page);
 		// A stencil mask is painted in the current fill, so only other images are reused.
 		const mask = (await this.document.resolve(stream.dict.get('ImageMask'))) === true;
-		const kept = mask ? undefined : this.#images.get(stream);
+		const kept = mask
+			? undefined
+			: (this.#images.get(stream) ?? this.document.work.images.get(stream));
 		if (kept) return this.#addImage({ ...kept, ...box });
 		const image = await xobjectImage(this.document, stream, box, {
 			fill: state.fill,
 			budget: this.#imageBudget,
 		});
-		if (!mask) this.#images.set(stream, { ...image });
+		if (!mask) {
+			this.#images.set(stream, { ...image });
+			this.document.work.keepImage(stream, { ...image });
+		}
 		this.#addImage(image);
 	}
 }
