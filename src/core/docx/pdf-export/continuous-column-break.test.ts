@@ -46,3 +46,25 @@ it.each([
 		}
 	},
 );
+
+// The issue #694 attachment: a wrapNone picture anchored in the first column paragraph, far below
+// the text, and its no-picture control. Word 16 balances both on one page (baselines from the top).
+it.each(['float-colbreak', 'nofloat-colbreak'])(
+	'balances the columns around a picture that text does not wrap in %s (#694)',
+	async (name) => {
+		const source = await readFile(
+			new URL(`./__fixtures__/continuous-column-break/${name}.docx`, import.meta.url),
+		);
+		const { model, media } = await loadDocx(new Uint8Array(source));
+		const { bytes } = await exportDocxPdf(model, {
+			...(media ? { media } : {}),
+			fonts: referenceFonts(),
+		});
+		expect((await PdfDocument.open(bytes)).pages).toHaveLength(1);
+		const lines = await pdfGlyphLines(bytes);
+		const last = lines.find((line) => line.text.includes('Rightcolumnlastline'));
+		const after = lines.find((line) => line.text.startsWith('Textafterthecolumns'));
+		expect(last?.y).toBeCloseTo(841.9 - 229.0, 0);
+		expect(after?.y).toBeCloseTo(841.9 - 266.4, 0);
+	},
+);
