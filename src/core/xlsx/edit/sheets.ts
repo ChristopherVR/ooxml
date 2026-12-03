@@ -1,3 +1,4 @@
+import { forEachChart } from '../drawing-charts';
 import type { Color, DefinedName, SheetState, Table, Workbook } from '../model';
 import { createWorksheet, nextSheetName, sheetByName, validateSheetName } from '../workbook';
 import { type EditContext, sheetAt } from './context';
@@ -250,13 +251,12 @@ export function duplicateSheet(ctx: EditContext, index: number): number {
 					renameSheetInFormula(formula, sheet.name, copy.name),
 				);
 			rewriteSheetFormulas(copy, rewrite);
-			for (const drawing of copy.drawings)
-				if (drawing.kind === 'chart') {
-					// The copy is written from the part it was copied from.
-					const from = drawing.partName ?? drawing.copiedFrom;
-					if (from !== undefined) drawing.copiedFrom = from;
-					delete drawing.partName;
-				}
+			forEachChart(copy.drawings, (drawing) => {
+				// The copy is written from the part it was copied from.
+				const from = drawing.partName ?? drawing.copiedFrom;
+				if (from !== undefined) drawing.copiedFrom = from;
+				delete drawing.partName;
+			});
 			const copiedNames = namesForCopy(workbook, index, sheet.name, copy.name);
 			for (const name of copiedNames) name.formula = rewrite(name.formula);
 			// The copy's own slicers and timelines, and a code name of its own.

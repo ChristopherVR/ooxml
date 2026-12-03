@@ -1,3 +1,4 @@
+import { mapCharts } from '../drawing-charts';
 import { RELATIONSHIP_TYPES } from '../../opc/index';
 import type { Workbook, Worksheet } from '../model';
 import {
@@ -265,9 +266,11 @@ export function writeSheetDrawing(
 			ctx.slicers?.keepsFrame(object.kind, 'name' in object ? (object.name ?? '') : ''),
 		)
 		.map((object) =>
-			object.kind === 'chart' && (!object.partName || !source?.has(object.partName))
-				? chartWithCurrentCaches(ctx.workbook, sheet, object)
-				: object,
+			mapCharts(object, (chart) =>
+				!chart.partName || !source?.has(chart.partName)
+					? chartWithCurrentCaches(ctx.workbook, sheet, chart)
+					: chart,
+			),
 		);
 	const entries: string[] = [];
 	const wrote = writeDrawing(writer, target, drawings, sourceDrawing, {

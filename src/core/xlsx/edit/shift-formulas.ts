@@ -1,3 +1,4 @@
+import { forEachChart } from '../drawing-charts';
 import type { Workbook, Worksheet } from '../model';
 import type { CellAddress } from '../address';
 import { getCell } from '../cells';
@@ -106,8 +107,7 @@ export function rewriteSheetFormulas(
 		for (const link of sheet.hyperlinks)
 			if (link.location && /![A-Za-z$]/.test(link.location))
 				link.location = safe(rewrite, link.location, name);
-		for (const drawing of sheet.drawings) {
-			if (drawing.kind !== 'chart') continue;
+		forEachChart(sheet.drawings, (drawing) => {
 			for (const series of drawing.series) {
 				if (series.nameRef) series.nameRef = safe(rewrite, series.nameRef, name);
 				if (series.categoriesRef) series.categoriesRef = safe(rewrite, series.categoriesRef, name);
@@ -115,6 +115,6 @@ export function rewriteSheetFormulas(
 			}
 			if (drawing.chartSpace)
 				rewriteChartSpaceReferences(drawing.chartSpace, (formula) => safe(rewrite, formula, name));
-		}
+		});
 	}
 }
