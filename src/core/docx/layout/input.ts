@@ -491,6 +491,8 @@ export type OversizedCantSplitRow = 'split' | 'clip';
 
 export interface LayoutDocumentInput {
 	sections: LayoutSection[];
+	/** Resolves numbering restarts for placements that use the page's displayed parity. */
+	pageNumberValues?: (pages: import('./result').LayoutPageBox[]) => readonly number[];
 	/** Expands the vertical body margins to clear the page's in-flow header and footer. */
 	storyMargins?: StoryMargins;
 	/** Resolves header and footer wrap geometry during pagination, using the previous pass for fields. */

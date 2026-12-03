@@ -551,6 +551,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       stream is smaller. The embedded image pixels in `tdf130804` match Word's image.
 - [x] **P2** Recompress standard PDF JPEGs in the native Word profile at their original dimensions.
       The decoded samples match the Word PDFs for the baseline and progressive probes.
+- [x] **P2** Place facing-page drawing anchors using the displayed page number, including
+      numbering restarts. Verified with native inside and outside anchors.
 - [ ] **P2** Match Word's JPEG handling for CMYK and large images and its picture encoding decisions
       for graphics with flat colors or transparency.
 - [x] **P2** Calculate above-single spacing for an inline picture from the font's line height.

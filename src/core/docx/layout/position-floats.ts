@@ -40,6 +40,7 @@ function anchorParagraphs(input: LayoutDocumentInput): Map<string, LayoutFloat[]
  */
 function tableFloats(
 	page: LayoutPageBox,
+	pageNumber: number,
 	originYPx: number,
 	column: LayoutColumnBox,
 	table: LayoutTableBox,
@@ -90,7 +91,13 @@ function tableFloats(
 								index,
 								placeInFrames(
 									float,
-									pageFrames(page, column, { topPx: paragraphTop, heightPx: row.heightPx }),
+									pageFrames(
+										page,
+										column,
+										{ topPx: paragraphTop, heightPx: row.heightPx },
+										undefined,
+										pageNumber,
+									),
 								),
 							),
 						);
@@ -110,6 +117,8 @@ export function positionFloats(
 	pages: LayoutPageBox[],
 	/** A header or footer starts at its own page distance. */
 	storyTopPx?: number,
+	/** The displayed page number of a header or footer's physical page. */
+	storyPageNumber?: number,
 ): boolean {
 	const floatsById = anchorParagraphs(input);
 	if (!floatsById.size) return false;
@@ -127,7 +136,9 @@ export function positionFloats(
 			}
 	const placed = new Set<string>();
 	const placedFloats = new Set<LayoutFloat>();
+	const pageNumbers = storyPageNumber === undefined ? input.pageNumberValues?.(pages) : undefined;
 	for (const page of pages) {
+		const pageNumber = storyPageNumber ?? pageNumbers?.[page.index] ?? page.index + 1;
 		const boxes: LayoutFloatBox[] = [];
 		const originYPx = storyTopPx ?? page.marginTopPx;
 		for (const column of page.columns) {
@@ -137,7 +148,7 @@ export function positionFloats(
 					?.keepWrappingFloatsAboveBottomMargin === true;
 			for (const block of column.blocks) {
 				if (block.kind === 'table') {
-					tableFloats(page, originYPx, column, block, floatsById, placed, boxes);
+					tableFloats(page, pageNumber, originYPx, column, block, floatsById, placed, boxes);
 					continue;
 				}
 				const floats = floatsById.get(block.blockId);
@@ -160,6 +171,7 @@ export function positionFloats(
 						column,
 						paragraph,
 						anchorPoint(block.lines, float.sourceOffset),
+						pageNumber,
 					);
 					const placedAt = placeBodyFloat(float, frames, keepWrappingFloatsAboveBottomMargin);
 					// An autofitted box kept with its anchor can move up to the paper edge

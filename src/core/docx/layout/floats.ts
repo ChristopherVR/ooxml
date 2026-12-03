@@ -30,6 +30,8 @@ export interface Span {
  * for a body paragraph, the cell for an object laid out in a table cell (`cell-floats.ts`).
  */
 export interface FloatFrames {
+	/** Facing-page anchors use the right side as the inside edge on even pages. */
+	insideOnRight?: true;
 	page: Span;
 	margin: Span;
 	leftMargin: Span;
@@ -53,11 +55,13 @@ function horizontalSpan(float: FloatFrame, frames: FloatFrames): Span {
 		case 'margin':
 			return frames.margin;
 		case 'leftMargin':
-		case 'insideMargin':
 			return frames.leftMargin;
 		case 'rightMargin':
-		case 'outsideMargin':
 			return frames.rightMargin;
+		case 'insideMargin':
+			return frames.insideOnRight ? frames.rightMargin : frames.leftMargin;
+		case 'outsideMargin':
+			return frames.insideOnRight ? frames.leftMargin : frames.rightMargin;
 		case 'character':
 			return frames.characterPx === undefined
 				? frames.column
@@ -106,9 +110,11 @@ export function pageFrames(
 	column: Pick<LayoutColumnBox, 'xPx' | 'widthPx'>,
 	paragraph: { topPx: number; heightPx: number; spaceBeforePx?: number },
 	anchor?: { line: Span; characterPx: number },
+	pageNumber?: number,
 ): FloatFrames {
 	const left = page.marginLeftPx;
 	return {
+		...(pageNumber !== undefined && pageNumber % 2 === 0 ? { insideOnRight: true } : {}),
 		page: { start: 0, size: page.widthPx },
 		margin: { start: left, size: page.widthPx - left - page.marginRightPx },
 		leftMargin: { start: 0, size: left },
@@ -156,8 +162,18 @@ export function placeInFrames(
 ): { xPx: number; yPx: number; originXPx: number; originYPx: number } {
 	const h = horizontalSpan(float, frames);
 	const v = verticalSpan(float, frames);
+	const horizontalAlignment =
+		float.alignH === 'inside'
+			? frames.insideOnRight
+				? 'right'
+				: 'left'
+			: float.alignH === 'outside'
+				? frames.insideOnRight
+					? 'left'
+					: 'right'
+				: float.alignH;
 	return {
-		xPx: place(h, float.widthPx, float.alignH, float.offsetXPx, float.offsetXPercent),
+		xPx: place(h, float.widthPx, horizontalAlignment, float.offsetXPx, float.offsetXPercent),
 		yPx: place(v, float.heightPx, float.alignV, float.offsetYPx, float.offsetYPercent),
 		originXPx: h.start,
 		originYPx: v.start,

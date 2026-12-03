@@ -5,7 +5,7 @@ import { FLOAT_WRAP_NOTE } from './floats';
 import { firstChangedExclusionPage, sameExclusions, wrapExclusions, type Exclusion } from './wrap';
 import { getStoryMarginsInfo, type SectionStoryMarginInfo } from './story-margins';
 import type { PageCursor } from './page-cursor';
-import type { LayoutBlock, LayoutDocumentInput, LayoutSection } from './input';
+import type { LayoutBlock, LayoutDocumentInput, LayoutFloat, LayoutSection } from './input';
 import type { TextMeasurer } from './measure';
 import type { LayoutBlockBox, LayoutPageBox, LayoutResult } from './result';
 import { deepEqual } from '../deep-equal';
@@ -113,14 +113,22 @@ function eligibleSection(section: LayoutSection): boolean {
 	return true;
 }
 
+function usesFacingPageSides({ alignH, relativeFromH }: LayoutFloat): boolean {
+	return (
+		alignH === 'inside' ||
+		alignH === 'outside' ||
+		relativeFromH === 'insideMargin' ||
+		relativeFromH === 'outsideMargin'
+	);
+}
+
 function sectionHasParitySensitiveFloat(section: LayoutSection): boolean {
 	for (let i = 0; i < section.blocks.length; i++) {
 		const block = section.blocks[i]!;
 		if (block.kind === 'paragraph') {
 			if (block.floats) {
 				for (let f = 0; f < block.floats.length; f++) {
-					const align = block.floats[f]!.alignH;
-					if (align === 'inside' || align === 'outside') return true;
+					if (usesFacingPageSides(block.floats[f]!)) return true;
 				}
 			}
 			if (block.textFrame) {
@@ -141,8 +149,7 @@ function sectionHasParitySensitiveFloat(section: LayoutSection): boolean {
 						const floats = cell.paragraphs[p]!.floats;
 						if (!floats) continue;
 						for (let f = 0; f < floats.length; f++) {
-							const align = floats[f]!.alignH;
-							if (align === 'inside' || align === 'outside') return true;
+							if (usesFacingPageSides(floats[f]!)) return true;
 						}
 					}
 				}

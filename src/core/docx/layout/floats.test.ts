@@ -139,6 +139,21 @@ describe('pictures in pagination', () => {
 		expect(first!.xPx - first!.originXPx).toBe(40);
 	});
 
+	it.each([
+		[1, [0, 700, 20, 720]],
+		[2, [700, 0, 720, 20]],
+	])('places facing-page drawings using the displayed page number %d', (number, positions) => {
+		const data = input([
+			anchoredIn('inside', { relativeFromH: 'page', alignH: 'inside' }),
+			anchoredIn('outside', { relativeFromH: 'page', alignH: 'outside' }),
+			anchoredIn('inside-margin', { relativeFromH: 'insideMargin', offsetXPx: 20 }),
+			anchoredIn('outside-margin', { relativeFromH: 'outsideMargin', offsetXPx: 20 }),
+		]);
+		data.pageNumberValues = () => [number];
+		const result = layoutDocument(data, measurer);
+		expect(result.pages[0]?.floats?.map((float) => float.xPx)).toEqual(positions);
+	});
+
 	it('keeps the painted drawing of a floating shape that has no media part', () => {
 		const chart = { svg: '<svg xmlns="http://www.w3.org/2000/svg"/>', label: 'Shape' };
 		const result = layoutDocument(

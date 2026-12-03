@@ -315,7 +315,7 @@ export function createPageStories(
 			const column = storyColumn(flow, page, y);
 			const { floats: _bodyFloats, ...pageFrame } = page;
 			const frame: LayoutPageBox = { ...pageFrame, columns: column ? [column] : [] };
-			positionFloats(flow.input, [frame], y);
+			positionFloats(flow.input, [frame], y, pageNumber);
 			placed.push({
 				kind,
 				x: page.marginLeftPx,
