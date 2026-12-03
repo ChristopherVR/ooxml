@@ -128,6 +128,7 @@ export function paintPageCellBorders(
 		const topBand = pageY(wordPdfPx(rowY) + strokePx + wordPdfPx(geometry.borderTopMarginPx ?? 0));
 		const hasBottomEdge = lastRow && borders.bottom;
 		const bottomBand = hasBottomEdge ? pageY(rowY + rowHeight - strokePx) : bottom;
+		const bottomStroke = bottomBand - bottom;
 		const previousRail =
 			previousRightCell && sameStroke(previousRightCell.borders?.right)
 				? pageX(tableX + previousRightCell.xPx + previousRightCell.widthPx + inset - rail.widthPx)
@@ -139,7 +140,7 @@ export function paintPageCellBorders(
 					rect(rail, x, low, stroke, high - low);
 				const horizontal = (y: number, from = leftRail + stroke, to = rightRail) =>
 					rect(rail, from, y, to - from, stroke);
-				const corner = (x: number, y: number) => rect(rail, x, y, stroke, stroke);
+				const corner = (x: number, y: number, height = stroke) => rect(rail, x, y, stroke, height);
 				const topOfLeft = firstRow && !firstCell ? top - stroke : top;
 				vertical(leftRail, topOfLeft, topBand);
 				if (firstRow) corner(leftRail, top - stroke);
@@ -159,15 +160,16 @@ export function paintPageCellBorders(
 				}
 				vertical(leftRail, topBand, bottomBand);
 				if (hasBottomEdge) {
-					corner(leftRail, bottomBand - stroke);
-					if (firstCell) corner(leftRail, bottomBand - stroke);
-					horizontal(bottomBand - stroke);
+					// The page projection can make the bottom band's height differ from the top rule.
+					corner(leftRail, bottom, bottomStroke);
+					if (firstCell) corner(leftRail, bottom, bottomStroke);
+					rect(rail, leftRail + stroke, bottom, rightRail - leftRail - stroke, bottomStroke);
 				}
 				if (lastCell) {
 					vertical(rightRail, topBand, bottomBand);
 					if (hasBottomEdge) {
-						corner(rightRail, bottomBand - stroke);
-						corner(rightRail, bottomBand - stroke);
+						corner(rightRail, bottom, bottomStroke);
+						corner(rightRail, bottom, bottomStroke);
 					}
 				}
 			});

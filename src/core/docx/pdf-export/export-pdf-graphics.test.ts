@@ -385,6 +385,27 @@ describe('exportDocxPdf graphics', () => {
 		},
 	);
 
+	it('projects both edges of the bottom table border to the PDF page grid', async () => {
+		const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
+			.map((side) => `<w:${side} w:val="single" w:sz="4"/>`)
+			.join('');
+		const row = `<w:tr><w:trPr><w:trHeight w:val="416"/></w:trPr>
+			<w:tc><w:tcPr><w:tcW w:w="1555" w:type="dxa"/></w:tcPr>${para('First')}</w:tc>
+			<w:tc><w:tcPr><w:tcW w:w="992" w:type="dxa"/></w:tcPr>${para('Second')}</w:tc></w:tr>`;
+		const { model } = await docx(
+			para('Heading') +
+				`<w:tbl><w:tblPr><w:tblpPr w:horzAnchor="text" w:vertAnchor="page" w:tblpXSpec="center" w:tblpY="11494"/>
+				<w:tblW w:w="2547" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${borders}</w:tblBorders></w:tblPr>
+				<w:tblGrid><w:gridCol w:w="1555"/><w:gridCol w:w="992"/></w:tblGrid>${row}${row}</w:tbl>`,
+			{ pageWidthTwips: 11906, pageHeightTwips: 16838, pageMarginTwips: 1417 },
+		);
+		const { bytes } = await exportDocxPdf({ ...model, compatibilityMode: 15 }, { measurer });
+		const { content } = inspect(bytes);
+		// Word's bottom rule is 0.504 pt high here, while its top rule is 0.48 pt.
+		expect(content).toContain('234.29 224.06 77.304 0.504 re\nf*');
+		expect(content).toContain('312.07 224.06 49.08 0.504 re\nf*');
+	});
+
 	it('paints cell shading inside the printer-grid borders, including an explicitly suppressed edge', async () => {
 		const widths = [1555, 992, 4536, 2977];
 		const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
