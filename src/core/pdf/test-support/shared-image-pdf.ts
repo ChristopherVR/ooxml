@@ -118,3 +118,79 @@ export function hugeArrayShadingPdf(length: number): Uint8Array {
 		'<< /FunctionType 2 /Domain 7 0 R /C0 7 0 R /C1 7 0 R /N 1 >>',
 	]);
 }
+
+/**
+ * A PDF of `pages` pages. Each page draws `draws` times one image chosen by `imageFor(page)`
+ * (an index into `images`, a list of complete image objects).
+ */
+function imagePagesPdf(
+	pages: number,
+	images: Uint8Array[],
+	imageFor: (page: number) => number,
+	draws: number,
+): Uint8Array {
+	const first = 5 + images.length;
+	const kids = Array.from({ length: pages }, (_, k) => `${first + k} 0 R`);
+	const content = stream('', 'q 100 0 0 100 0 0 cm /I Do Q '.repeat(draws));
+	const objects: (string | Uint8Array)[] = [
+		'<< /Type /Catalog /Pages 2 0 R >>',
+		`<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${pages} >>`,
+		content,
+		'<< >>',
+		...images,
+	];
+	for (let k = 0; k < pages; k++) {
+		objects.push(
+			`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 3 0 R /Resources << /XObject << /I ${5 + imageFor(k)} 0 R >> >> >>`,
+		);
+	}
+	return buildPdf(objects);
+}
+
+/** `pages` pages that each draw `draws` times one Flate coded JPEG that inflates to `bytes`. */
+export function sharedFlateJpegPagesPdf(pages: number, bytes: number, draws = 1): Uint8Array {
+	return imagePagesPdf(pages, [flateDctImage(jpegBomb(64, bytes))], () => 0, draws);
+}
+
+/** `pages` pages that each draw their own `side` square Flate coded gray image of zeros. */
+export function distinctFlateImagePagesPdf(pages: number, side: number): Uint8Array {
+	const body = zlibSync(new Uint8Array(side * side));
+	const image = Uint8Array.from([
+		...latin1(
+			`<< /Type /XObject /Subtype /Image /Width ${side} /Height ${side} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${body.length} >>\nstream\n`,
+		),
+		...body,
+		...latin1('\nendstream'),
+	]);
+	return imagePagesPdf(
+		pages,
+		Array.from({ length: pages }, () => image),
+		(k) => k,
+		1,
+	);
+}
+
+/**
+ * Page 0 draws `big` distinct `side` square gray images and then a 4 by 4 logo (the last image);
+ * page 1 draws only the logo.
+ */
+export function logoAfterCrowdedPagePdf(big: number, side: number): Uint8Array {
+	const gray = (w: number, h: number) =>
+		stream(
+			`/Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceGray /BitsPerComponent 8`,
+			new Uint8Array(w * h),
+		);
+	const images = [...Array.from({ length: big }, () => gray(side, side)), gray(4, 4)];
+	const names = images.map((_, k) => `/I${k} ${7 + k} 0 R`).join(' ');
+	const draw = (k: number) => `q 100 0 0 100 0 0 cm /I${k} Do Q `;
+	const logo = images.length - 1;
+	return buildPdf([
+		'<< /Type /Catalog /Pages 2 0 R >>',
+		'<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+		`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R /Resources << /XObject << ${names} >> >> >>`,
+		`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 6 0 R /Resources << /XObject << ${names} >> >> >>`,
+		stream('', images.map((_, k) => draw(k)).join('')),
+		stream('', draw(logo)),
+		...images,
+	]);
+}

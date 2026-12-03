@@ -658,7 +658,18 @@ export class ContentReader {
 		const kept = mask
 			? undefined
 			: (this.#images.get(stream) ?? this.document.work.images.get(stream));
-		if (kept) return this.#addImage({ ...kept, ...box });
+		if (kept) {
+			this.document.work.keptBytesLeft -= kept.data?.length ?? 0;
+			if (this.document.work.keptBytesLeft < 0)
+				return this.#addImage({
+					...box,
+					pixelWidth: kept.pixelWidth,
+					pixelHeight: kept.pixelHeight,
+					format: 'unsupported',
+					reason: 'the document draws more picture data than can be read',
+				});
+			return this.#addImage({ ...kept, ...box });
+		}
 		const image = await xobjectImage(this.document, stream, box, {
 			fill: state.fill,
 			budget: this.#imageBudget,

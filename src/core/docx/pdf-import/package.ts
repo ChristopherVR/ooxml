@@ -137,6 +137,7 @@ const HIGHLIGHT_NAMES: Record<string, string> = {
 
 export class Writer {
 	readonly media: { name: string; data: Uint8Array }[] = [];
+	readonly #mediaByData = new Map<Uint8Array, string>();
 	#drawing = 0;
 	readonly #bookmarks = { next: 0 };
 	constructor(readonly defaults: PackageInput['defaults']) {}
@@ -311,10 +312,18 @@ export class Writer {
 		return `<w:p><w:pPr>${style}${pageBreak}${numbering}${pBdr}${shd}${tabs}${spacing}${indent}${jc}${markProperties}${sectPr}</w:pPr>${columnBreak}${marks.start}${anchoredPics}${drawings}${floats}${extra.lead ?? ''}${this.runs(block.fragments, part, fields)}${marks.end}</w:p>`;
 	}
 
-	anchoredPictureRun(block: PictureBlock, part: Part): string {
-		const index = this.media.length + 1;
-		const name = `media/pdf-image${index}.${block.format === 'png' ? 'png' : 'jpeg'}`;
+	/** The media part of a picture; a picture drawn again shares the part of its first draw. */
+	mediaName(block: PictureBlock): string {
+		const known = this.#mediaByData.get(block.data);
+		if (known) return known;
+		const name = `media/pdf-image${this.media.length + 1}.${block.format === 'png' ? 'png' : 'jpeg'}`;
 		this.media.push({ name, data: block.data });
+		this.#mediaByData.set(block.data, name);
+		return name;
+	}
+
+	anchoredPictureRun(block: PictureBlock, part: Part): string {
+		const name = this.mediaName(block);
 		const id = part.image(name);
 		const cx = Math.max(1, Math.round(block.width * 12700));
 		const cy = Math.max(1, Math.round(block.height * 12700));
@@ -335,9 +344,7 @@ export class Writer {
 	}
 
 	picture(block: PictureBlock, part: Part, sectPr = ''): string {
-		const index = this.media.length + 1;
-		const name = `media/pdf-image${index}.${block.format === 'png' ? 'png' : 'jpeg'}`;
-		this.media.push({ name, data: block.data });
+		const name = this.mediaName(block);
 		const id = part.image(name);
 		const cx = Math.max(1, Math.round(block.width * 12700));
 		const cy = Math.max(1, Math.round(block.height * 12700));

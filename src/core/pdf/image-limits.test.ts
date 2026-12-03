@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { openPdf } from './index';
 import { PAGE_IMAGE_WORK } from './images';
-import { flateJpegBombsPdf, sharedImagePagesPdf } from './test-support/shared-image-pdf';
+import {
+	distinctFlateImagePagesPdf,
+	flateJpegBombsPdf,
+	logoAfterCrowdedPagePdf,
+	sharedFlateJpegPagesPdf,
+	sharedImagePagesPdf,
+} from './test-support/shared-image-pdf';
 import { distinctImagesPdf, repeatedImagePdf } from './test-support/hostile-pdf';
 
 describe('picture work limits', () => {
@@ -47,5 +53,53 @@ describe('picture bytes a document keeps', () => {
 		const last = (await pdf.page(4)).images[0]!;
 		expect(last.format).toBe('png');
 		expect(last.data).toBe(first.data);
+	});
+});
+
+describe('picture reuse and refusals', () => {
+	const MIB = 1024 * 1024;
+
+	it('charges every draw of a kept JPEG bomb to the document', async () => {
+		const pdf = await openPdf(sharedFlateJpegPagesPdf(1, 60 * MIB, 40));
+		const kinds = (await pdf.page(0)).images.map((image) => image.format);
+		expect(kinds.filter((kind) => kind === 'jpeg').length).toBeLessThan(40);
+		expect(kinds.at(-1)).toBe('unsupported');
+	});
+
+	it('charges a bomb shared by many pages to the document', async () => {
+		const pdf = await openPdf(sharedFlateJpegPagesPdf(30, 60 * MIB));
+		let jpegs = 0;
+		let last = '';
+		for (let page = 0; page < 30; page++) {
+			const images = (await pdf.page(page)).images;
+			jpegs += images.filter((image) => image.format === 'jpeg').length;
+			last = images.at(-1)!.format;
+		}
+		expect(jpegs).toBeLessThan(30);
+		expect(last).toBe('unsupported');
+	});
+
+	it('does not inflate a JPEG again once the document allowance is spent', async () => {
+		const pdf = await openPdf(flateJpegBombsPdf(40, 60 * MIB));
+		const images = (await pdf.page(0)).images;
+		expect(images.filter((image) => image.format === 'unsupported').length).toBeGreaterThan(30);
+	});
+
+	it('decodes a logo on a later page after an earlier page used up its own budget', async () => {
+		const pdf = await openPdf(logoAfterCrowdedPagePdf(3, 6000));
+		const first = (await pdf.page(0)).images.map((image) => image.format);
+		expect(first).toContain('unsupported');
+		expect((await pdf.page(1)).images.map((image) => image.format)).toEqual(['png']);
+	});
+
+	it('stops decoding distinct Flate pictures past the document budget', async () => {
+		// Each 5400 x 5400 gray image costs about 116 million units; the document pays 5e8 and up.
+		const pdf = await openPdf(distinctFlateImagePagesPdf(12, 5400));
+		let png = 0;
+		let refused = 0;
+		for (let page = 0; page < 12; page++)
+			for (const image of (await pdf.page(page)).images) image.format === 'png' ? png++ : refused++;
+		expect(png).toBeGreaterThan(0);
+		expect(refused).toBeGreaterThan(0);
 	});
 });

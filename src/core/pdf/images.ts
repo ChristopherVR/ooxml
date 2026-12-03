@@ -14,7 +14,7 @@ import { colorSpace, gray, type ColorSpace } from './image-color';
 import { cmykJpegForDocument } from './jpeg-cmyk';
 import type { jbig2Samples as decodeJbig2Samples } from './jbig2-pdf';
 import type { jpxSamples as decodeJpxSamples } from './jpx-image';
-import { isNumber, PdfStream, type PdfDict, type PdfValue } from './objects';
+import { isNumber, PdfName, PdfStream, type PdfDict, type PdfValue } from './objects';
 import type { PdfPageImage } from './page-content';
 
 const MAX_PIXELS = 40_000_000;
@@ -211,7 +211,19 @@ export async function decodeImage(
 	if (width * height > MAX_PIXELS) return unsupported('it is larger than the size limit');
 	if (document.work.imageLeft < 0 || (options.budget && options.budget.left < 0))
 		return unsupported('the page has more picture data than can be read');
-	const decoded = await source.data();
+	// Once the JPEG allowance is spent a JPEG is refused, so it is not even inflated.
+	const filters = await get('Filter');
+	const last = Array.isArray(filters) ? await document.resolve(filters.at(-1)) : filters;
+	if (document.work.jpegBytesLeft < 0 && last instanceof PdfName && last.name === 'DCTDecode')
+		return unsupported('the document has more JPEG data than can be kept');
+	let decoded: Decoded;
+	try {
+		decoded = await source.data();
+	} catch (error) {
+		// What a stream inflated to before it was refused was work all the same.
+		document.work.bytesLeft -= document.limits.maxStreamBytes;
+		throw error;
+	}
 	const decode = await get('Decode');
 	if (decoded.imageFilter?.name === 'DCTDecode') {
 		// The bytes stay in the page's list as they are, so they are charged to the document.

@@ -1,3 +1,5 @@
+import JSZip from 'jszip';
+import { convertPdf } from '../../../docx/pdf-import/import';
 import { PdfDocument } from '../../../pdf/document';
 import { openPdf } from '../../../pdf/index';
 import { readPdfShading } from '../../../pdf/shading';
@@ -12,9 +14,11 @@ import {
 	repeatedImagePdf,
 } from '../../../pdf/test-support/hostile-pdf';
 import {
+	distinctFlateImagePagesPdf,
 	flateJpegBombsPdf,
 	hugeArrayShadingPdf,
 	sharedFunctionShadingsPdf,
+	sharedFlateJpegPagesPdf,
 	sharedImagePagesPdf,
 } from '../../../pdf/test-support/shared-image-pdf';
 import type { SecurityCase } from '../case';
@@ -71,6 +75,49 @@ export const cases: readonly SecurityCase[] = [
 			return { capped: kept < 400 * 1024 * 1024, refused: page.images.at(-1)?.format };
 		},
 		expected: { capped: true, refused: 'unsupported' },
+	},
+	{
+		name: 'one Flate wrapped JPEG bomb shared by many pages stops at the document budget',
+		limits: { ms: 8_000, heapMb: 900 },
+		async run() {
+			const pdf = await openPdf(sharedFlateJpegPagesPdf(40, 60 * 1024 * 1024));
+			let jpegs = 0;
+			for (let page = 0; page < 40; page++)
+				jpegs += (await pdf.page(page)).images.filter((image) => image.format === 'jpeg').length;
+			return { capped: jpegs < 40 };
+		},
+		expected: { capped: true },
+	},
+	{
+		name: 'one Flate wrapped JPEG bomb drawn many times on a page stops at the document budget',
+		limits: { ms: 8_000, heapMb: 900 },
+		async run() {
+			const page = await (await openPdf(sharedFlateJpegPagesPdf(1, 60 * 1024 * 1024, 200))).page(0);
+			return { capped: page.images.filter((image) => image.format === 'jpeg').length < 200 };
+		},
+		expected: { capped: true },
+	},
+	{
+		name: 'a document writes one media part for a bomb drawn on many pages',
+		limits: { ms: 10_000, heapMb: 900 },
+		async run() {
+			const { docx } = await convertPdf(sharedFlateJpegPagesPdf(8, 20 * 1024 * 1024));
+			const zip = await JSZip.loadAsync(docx);
+			return { parts: Object.keys(zip.files).filter((name) => name.includes('pdf-image')).length };
+		},
+		expected: { parts: 1 },
+	},
+	{
+		name: 'many distinct Flate image bombs, one per page, stop at the picture budget',
+		limits: { ms: 16_000, heapMb: 1024 },
+		async run() {
+			const pdf = await openPdf(distinctFlateImagePagesPdf(30, 4000));
+			let png = 0;
+			for (let page = 0; page < 30; page++)
+				png += (await pdf.page(page)).images.filter((image) => image.format === 'png').length;
+			return { capped: png < 30 };
+		},
+		expected: { capped: true },
 	},
 	{
 		name: 'forty pages that draw one 6000 by 6000 image decode it once',

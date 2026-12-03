@@ -31,6 +31,11 @@ export class PdfWork {
 	 * Flate stream that inflates to tens of megabytes would otherwise stay in every page's list.
 	 */
 	jpegBytesLeft: number;
+	/**
+	 * Picture bytes pages may be handed again when they draw an image that is already decoded. Reuse
+	 * shares the bytes, but a consumer that writes one copy per draw pays for each.
+	 */
+	keptBytesLeft: number;
 	readonly expansion: ExpansionBudget;
 	/** Pictures already decoded, by their stream, so pages sharing an image decode it once. */
 	readonly images = new Map<object, PdfPageImage>();
@@ -39,13 +44,16 @@ export class PdfWork {
 	constructor(fileBytes: number) {
 		this.tokensLeft = 2_000_000 + 100 * fileBytes;
 		this.bytesLeft = 512 * 1024 * 1024 + 500 * fileBytes;
-		this.imageLeft = 2_000_000_000 + 1_000 * fileBytes;
+		this.imageLeft = 500_000_000 + 1_000 * fileBytes;
+		this.keptBytesLeft = 1024 * 1024 * 1024 + 64 * fileBytes;
 		this.jpegBytesLeft = 256 * 1024 * 1024 + 8 * fileBytes;
 		this.expansion = { left: 2_000_000 + 200 * fileBytes };
 	}
 
 	/** Keeps a decoded picture for the next page that draws the same stream, within a byte limit. */
 	keepImage(key: object, image: PdfPageImage): void {
+		// A refusal may only mean this page's budget ran out, so only pictures are kept.
+		if (image.format === 'unsupported') return;
 		const size = image.data?.length ?? 0;
 		if (this.#imageBytes + size > IMAGE_CACHE_BYTES) return;
 		this.#imageBytes += size;
