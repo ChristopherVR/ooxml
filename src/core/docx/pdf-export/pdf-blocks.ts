@@ -255,10 +255,50 @@ function paintRunBorders(page: PdfVectorPage, line: LayoutLine, x: number, y: nu
 }
 
 /** Paint contiguous fragments with equal backgrounds as one rectangle. */
-function paintRunBackgrounds(page: PdfVectorPage, line: LayoutLine, x: number, y: number): void {
-	let span: { color: string; left: number; right: number; top: number; height: number } | undefined;
+function paintRunBackgrounds(
+	{ page, text, pageHeightPx }: DocxPdfPainter,
+	line: LayoutLine,
+	x: number,
+	y: number,
+): void {
+	let span:
+		| {
+				color: string;
+				left: number;
+				right: number;
+				top: number;
+				height: number;
+				columns: { start: number; end: number } | undefined;
+		  }
+		| undefined;
+	const width = page.width / 0.75;
+	const columnsFor =
+		!text.origin && pageHeightPx && line.fragments.some((fragment) => fragment.background)
+			? text.leaders?.wordLineBackgroundColumns(line, text.fonts, x, width, pageHeightPx)
+			: undefined;
 	const flush = () => {
 		if (!span || !fillWith(page, span.color, 'transparent')) return;
+		const { columns, top, height } = span;
+		if (columns && pageHeightPx) {
+			const columnPt = (col: number) => wordPdfPageColumnPx((col * 96) / 600, width) * 0.75;
+			const left = columnPt(columns.start);
+			const right = columnPt(columns.end);
+			const bottom = wordPdfPageRowPt(y + top + height, pageHeightPx);
+			const high = wordPdfPageRowPt(wordPdfBoxOriginPx(y + top), pageHeightPx);
+			const pageHeight = wordPdfPx(pageHeightPx) * 0.75;
+			const bandHeight = Math.fround(pageHeight - bottom) - Math.fround(pageHeight - high);
+			const native = (value: number) => Number(value.toPrecision(5));
+			inWordPdfPagePoints(page, pageHeightPx, () => {
+				page.rect(
+					native(left),
+					native(bottom),
+					native(Math.fround(right) - Math.fround(left)),
+					native(bandHeight),
+				);
+				page.op('f*');
+			});
+			return;
+		}
 		page.rect(x + span.left, y + span.top, span.right - span.left, span.height);
 		page.op('f');
 	};
@@ -273,17 +313,22 @@ function paintRunBackgrounds(page: PdfVectorPage, line: LayoutLine, x: number, y
 		const right = left + fragment.widthPx;
 		const top = fragment.topPx ?? 0;
 		const height = fragment.boxHeightPx ?? line.heightPx;
+		const columns = columnsFor?.(fragment);
 		if (
 			span &&
 			span.color === color &&
 			top === span.top &&
 			height === span.height &&
 			Math.abs(left - span.right) < 1e-6
-		)
+		) {
+			span.columns =
+				span.columns && columns && span.columns.end === columns.start
+					? { start: span.columns.start, end: columns.end }
+					: undefined;
 			span.right = right;
-		else {
+		} else {
 			flush();
-			span = { color, left, right, top, height };
+			span = { color, left, right, top, height, columns };
 		}
 	}
 	flush();
@@ -389,7 +434,7 @@ export function paintParagraph(
 			)
 		) {
 			hooks?.decoration();
-			paintRunBackgrounds(page, line, x, lineTop);
+			paintRunBackgrounds(painter, line, x, lineTop);
 			paintRunBorders(page, line, x, lineTop);
 			text.paintUnderlines(page, line, x, lineTop);
 		}

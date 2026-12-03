@@ -141,6 +141,7 @@ export interface WordFragmentPlacement {
 	xPx: number;
 	adjustments: number[];
 	characterSpacingPx: number;
+	backgroundColumns?: { start: number; end: number };
 }
 
 interface PendingWord {
@@ -148,6 +149,7 @@ interface PendingWord {
 	startGlyph: number;
 	glyphCount: number;
 	allowUniformSpacing: boolean;
+	background?: true;
 }
 
 /** PDF matrices restart at format boundaries along a single device advance sequence. */
@@ -305,14 +307,20 @@ function planLine(
 				: undefined;
 		const offsets =
 			split?.offsets ?? wordPdfTjOffsets(advances, runWidthEm, drawPx, baseSpacing).offsets;
+		let deviceColumn =
+			pageWidthPx > 0 && runWords.some((word) => word.background)
+				? wordTextRunStartColumn(line, paragraphXPx, runStartLayoutXPx)
+				: undefined;
 		let penPx = runStartXPx;
 		let cursor = 0;
 		for (const word of runWords) {
 			while (cursor < word.startGlyph) {
 				penPx += (runWidthEm[cursor]! / 1000) * drawPx - (offsets[cursor]! / 1000) * drawPx;
+				if (deviceColumn !== undefined) deviceColumn += advances[cursor]!;
 				cursor++;
 			}
 			const startX = split?.positions[cursor] ?? penPx;
+			const startColumn = deviceColumn;
 			const spacing =
 				!split && baseSpacing === undefined && word.allowUniformSpacing
 					? wordPdfCharacterSpacing(advances, runWidthEm, drawPx, word.startGlyph, word.glyphCount)
@@ -322,12 +330,16 @@ function planLine(
 			for (let i = 0; i < word.glyphCount; i++) {
 				const idx = word.startGlyph + i;
 				penPx += (runWidthEm[idx]! / 1000) * drawPx - (offsets[idx]! / 1000) * drawPx;
+				if (deviceColumn !== undefined) deviceColumn += advances[idx]!;
 			}
 			cursor = word.startGlyph + word.glyphCount;
 			placements.set(word.key, {
 				xPx: startX,
 				adjustments: slice,
 				characterSpacingPx: split?.spacing[word.startGlyph] ?? baseSpacing ?? spacing ?? 0,
+				...(word.background && startColumn !== undefined && deviceColumn !== undefined
+					? { backgroundColumns: { start: startColumn, end: deviceColumn } }
+					: {}),
 			});
 		}
 		runFont = undefined;
@@ -405,6 +417,7 @@ function planLine(
 			startGlyph,
 			glyphCount,
 			allowUniformSpacing: !tagCut && textPieces.get(fragment.runIndex) === 1,
+			...(fragment.background && !spaced ? { background: true } : {}),
 		});
 		runEndLayoutXPx = endLayoutX;
 	}
@@ -416,6 +429,18 @@ let cachedLine: LayoutLine | undefined;
 let cachedFonts: PdfFontSet | undefined;
 let cachedPlan: Map<number, WordFragmentPlacement> | undefined;
 let cachedHeightPx: number | undefined;
+
+/** Printable background bounds use the physical glyph advances, before PDF text rounding. */
+export function wordLineBackgroundColumns(
+	line: LayoutLine,
+	fonts: PdfFontSet,
+	paragraphXPx: number,
+	pageWidthPx: number,
+	pageHeightPx: number,
+): (fragment: LayoutFragment) => WordFragmentPlacement['backgroundColumns'] {
+	const plan = planLine(line, paragraphXPx, fonts, paragraphXPx, pageWidthPx, pageHeightPx);
+	return (fragment) => plan.get(fragmentKey(fragment.xPx))?.backgroundColumns;
+}
 
 /**
  * Returns Word's continuous line-grid `xPx` and per-glyph `TJ` offsets for `fragment` on `line`,

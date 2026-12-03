@@ -659,13 +659,22 @@ export function adaptDocumentModel(
 			revision === 'moveTo'
 				? revision
 				: undefined;
-		if (sessions || formatting.language || formatting.noProof || textRevision) {
+		if (
+			sessions ||
+			formatting.language ||
+			formatting.noProof ||
+			textRevision ||
+			highlight ||
+			shading
+		) {
 			adapted.textRunProperties = [
 				sessions?.text,
 				sessions?.formatting,
 				formatting.language,
 				formatting.noProof ? '1' : '',
 				textRevision,
+				highlight,
+				shading,
 			].join('\0');
 		}
 		if (!formatting.caps && formatting.smallCaps !== undefined)

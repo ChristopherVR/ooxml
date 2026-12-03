@@ -651,6 +651,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       view. Native probes split otherwise identical text runs where the deleted text was hidden.
 - [x] **P2** Clear inherited paragraph shading with a direct automatic fill, as Word does
       in `tdf121111_fillStyleNone`.
+- [x] **P2** Paint character shading and highlights on Word's PDF device grid and retain their
+      text placement boundaries. `char_background_editing` matches every pixel at 96 DPI.
 - [x] **P2** Write Word shape paths with 8-bit opacity and three-decimal RGB channels and
       composite PDF pages in DeviceRGB. The interior fill in `tdf117028` matches Word, with
       outline geometry still differing.
