@@ -1619,6 +1619,13 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P1** Headless PDF retains selectable Wingdings circle bullets and folded SmartArt bullets,
       rotates Latin text in vertical text bodies, and honors saved normal autofit and authored
       paragraph spacing. The public corpus measures remaining differences in glyphs and layout.
+- [x] **P1** Headless PDF uses measured text advances when substituting supported fonts, keeps
+      explicitly unpainted table edges, and honors slice outlines on PowerPoint print charts.
+- [x] **P1** Pie and doughnut charts draw the authored start angle, doughnut hole size, and
+      series and point slice spacing. The PowerPoint PDF for `chart_pt_color_bg1.pptx` matches
+      within the corpus raster tolerance.
+- [x] **P1** PDF export places folded SmartArt bullet labels with the resolved text anchor, insets,
+      and paragraph spacing when the DiagramML engine regenerates their drawing.
 - [x] **P1** A native mixed-deck comparison confirmed slide size, hidden-slide selection, title
       sizing, cropped picture placement, themed solid table bands and selectable chart labels (#488).
 - [x] **P1** The viewer and Node use the same vector PDF slide renderer, selection, page assembly,
