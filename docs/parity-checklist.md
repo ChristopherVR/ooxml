@@ -1074,8 +1074,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       horizontal or vertical lines, including `tdf137025.docx` and `tdf113946.docx`.
 - [x] **P2** Print Layout and PDF hide cached `SET` field results and keep the field in the
       source, as in `105975.docx`.
-- [ ] **P2** Floating drawings with `wp14:sizeRelH` or `wp14:sizeRelV` still use their stored
-      extent in layout. Word changes the size and position of the group in `groupshape-relsize.docx`.
+- [x] **P2** Floating drawings resolve `wp14:sizeRelH` and `wp14:sizeRelV` independently from the
+      page or margins before placement and painting. Word exports of `groupshape-relsize.docx`
+      and its width-only and height-only variants verify the resulting group geometry.
 - [x] **P1** Linked text boxes (`wps:txbx/@id` and `wps:linkedTxbx`) flow on Print Layout pages:
       text one box cannot fit continues in the next box of the chain, in `seq` order, reflowed at
       that box's width; the last box keeps the rest clipped, as Word 16 draws it. Saved byte for byte

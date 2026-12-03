@@ -149,10 +149,18 @@ export interface PictureWatermarkSpec {
 	/** `v:imagedata/@o:title`, the picture's file name without extension. */
 	title?: string;
 }
+/** The height and width of a floating drawing, relative to independently chosen areas. */
+export interface DrawingRelativeSize {
+	width?: { from: Exclude<StRelFromH, 'column' | 'character'>; fraction: number };
+	height?: { from: Exclude<StRelFromV, 'paragraph' | 'line'>; fraction: number };
+}
+
 /** How a floating picture sits relative to text. */
 export interface PicturePlacement {
 	/** Unsigned relative stacking order within the same text layer. */
 	relativeHeight?: number;
+	/** Size relative to the paper or its margins (`wp14:sizeRelH` and `sizeRelV`). */
+	relativeSize?: DrawingRelativeSize;
 	wrap: 'square' | 'tight' | 'through' | 'topAndBottom' | 'none';
 	/** `behindDoc`: with `wrap: 'none'`, the picture is behind rather than in front of text. */
 	behindText?: boolean;

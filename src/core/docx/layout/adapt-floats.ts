@@ -38,12 +38,33 @@ export function paragraphFloats(
 			continue;
 		const placement = image.placement;
 		const shadow = drawingPictureShadow(image, theme);
+		let relativeSize = placement?.relativeSize;
+		const content = image.textBoxContent;
+		if (relativeSize && content?.autofit === 'shape') {
+			// Word's fit-shape-to-text mode supplies the dimension across the lines.
+			const { width, height } = relativeSize;
+			relativeSize =
+				content.vertical && content.vertical !== 'horz' ? height && { height } : width && { width };
+		}
+		const { chart } = image;
+		let paintAtSize: LayoutFloat['paintAtSize'];
+		if (relativeSize) {
+			if (image.shape)
+				paintAtSize = (widthPx, heightPx) =>
+					shapePaint({ ...image, widthPx, heightPx }, theme, textBoxes);
+			else if (chart)
+				paintAtSize = (widthPx, heightPx) => ({
+					chart: docxChartPaint(chart, widthPx, heightPx, theme, image.altText),
+				});
+		}
 		floats.push({
 			index: floats.length,
 			sourceOffset: offset,
 			...(placement?.relativeHeight !== undefined
 				? { relativeHeight: placement.relativeHeight }
 				: {}),
+			...(relativeSize ? { relativeSize } : {}),
+			...(paintAtSize ? { paintAtSize } : {}),
 			...(image.chart
 				? {
 						chart: docxChartPaint(image.chart, image.widthPx, image.heightPx, theme, image.altText),

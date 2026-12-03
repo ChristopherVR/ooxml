@@ -129,6 +129,9 @@ export interface LayoutCellFloat {
 	yPx: number;
 	originXPx: number;
 	originYPx: number;
+	widthPx: number;
+	heightPx: number;
+	paint?: import('./input').LayoutFloatPaint;
 }
 
 export interface LayoutParagraphFrame {
@@ -297,6 +300,7 @@ export interface LayoutFloatBox {
 	/** Top-left of the frame the picture's offsets are measured from (`wp:positionH/V` origin). */
 	originXPx: number;
 	originYPx: number;
+	relativeFromV?: string;
 	xPx: number;
 	yPx: number;
 	widthPx: number;
@@ -306,19 +310,11 @@ export interface LayoutFloatBox {
 	partName: string;
 	contentType: string;
 	/** A drawing shape painted as SVG (it has no media part); the print view draws it like a chart. */
-	chart?: {
-		svg?: string;
-		label: string;
-		shape?: true;
-		textColor?: string;
-		rotation?: number | undefined;
-		ink?: true;
-	};
+	chart?: NonNullable<import('./input').LayoutObject['chart']>;
 	/** The shape's text box content, drawn over its shape. */
 	textBox?: import('../inline-model').TextBoxContent;
 	textBoxLayout?: import('./text-box-layout').TextBoxLayout;
 	groupTextBoxes?: import('./shape-paint').GroupTextBoxPaint[];
-	relativeFromV?: string;
 	behindText: boolean;
 	/** `wp:wrapSquare`, `wrapTopAndBottom`… (`none` floats over or behind the text). */
 	wrap?: string;

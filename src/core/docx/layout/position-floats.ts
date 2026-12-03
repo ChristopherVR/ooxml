@@ -63,6 +63,7 @@ function tableFloats(
 								float,
 								index,
 								{
+									...local,
 									xPx: boxLeft + local.xPx,
 									yPx: boxTop + local.yPx,
 									originXPx: boxLeft + local.originXPx,

@@ -1,6 +1,6 @@
 import type { LayoutTableRow } from './input';
 import type { NestedFrameProfile } from './nested-frame-profile';
-import type { LayoutParagraphBox } from './result';
+import type { LayoutPageBox, LayoutParagraphBox } from './result';
 import type { TextMeasurer } from './measure';
 import { layoutRow, type RowLayout } from './table-layout';
 /** Native row heights include the top edge; the physical fragment also reserves its last bottom. */
@@ -12,6 +12,7 @@ export function layoutBorderedRow(
 	profile: NestedFrameProfile | undefined,
 	remaining?: LayoutParagraphBox[][],
 	physicalFragments?: boolean,
+	page?: LayoutPageBox,
 ): RowLayout {
 	const reserved =
 		profile !== undefined && (profile.leftPx > 0 || profile.rightPx > 0 || profile.bottomPx > 0);
@@ -25,6 +26,7 @@ export function layoutBorderedRow(
 		reserved,
 		profile?.leftPx,
 		physicalFragments,
+		page,
 	);
 	if (!reserved) return layout;
 	const bottom = Math.max(0, ...layout.geometry.map((cell) => cell.borders?.bottom?.widthPx ?? 0));

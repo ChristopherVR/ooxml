@@ -4,7 +4,12 @@ import type { TextMeasurer } from './measure';
 import { layoutParagraph } from './paragraph-layout';
 import { tokenPosition, type TokenPosition } from './text-breaks';
 import type { LayoutParagraph, LayoutTableRow } from './input';
-import type { LayoutCellGeometry, LayoutParagraphBox, LayoutTableBox } from './result';
+import type {
+	LayoutCellGeometry,
+	LayoutPageBox,
+	LayoutParagraphBox,
+	LayoutTableBox,
+} from './result';
 import { stackCellBlocks } from './table-cell-layout';
 import { hasCellFloats, stackFloatingCell, type CellSides } from './cell-floats';
 
@@ -101,6 +106,7 @@ export function layoutRow(
 	frameBorders = false,
 	frameLeftBorderPx?: number,
 	physicalFragments = reflowNestedFragments(row),
+	page?: LayoutPageBox,
 ): RowLayout {
 	const count = row.cells.length || 1;
 	const exactHeightPx = row.heightRule === 'exact' ? row.heightPx : undefined;
@@ -142,7 +148,11 @@ export function layoutRow(
 			padding.top,
 			starts,
 			physicalFragments,
-			{ paddingLeftPx: padding.left, paddingRightPx: padding.right + externalRight },
+			{
+				paddingLeftPx: padding.left,
+				paddingRightPx: padding.right + externalRight,
+				...(page ? { page } : {}),
+			},
 		);
 		const heightPx = content.heightPx + padding.bottom;
 		let alignContentHeightPx = heightPx;

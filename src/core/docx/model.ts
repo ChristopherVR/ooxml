@@ -23,6 +23,7 @@ import type { Paragraph } from './model-paragraph';
 export type * from './content-control-model';
 export type * from './form-field-model';
 export type {
+	DrawingRelativeSize,
 	HyperlinkInfo,
 	InlineImage,
 	PicturePlacement,
@@ -207,9 +208,9 @@ export interface DocumentModel {
 	doNotExpandShiftReturn?: boolean;
 	/** `w:compatSetting` track-bottom hyphenation rules. */
 	useWord2013TrackBottomHyphenation?: boolean;
-	allowHyphenationAtTrackBottom?: boolean;
 	/** Read-only compatibility flag. The source settings keep its original representation. */
 	adjustLineHeightInTable?: boolean;
+	allowHyphenationAtTrackBottom?: boolean;
 	/**
 	 * Document-wide kinsoku settings from settings.xml (`w:strictFirstAndLastChars`,
 	 * `w:noLineBreaksBefore`, `w:noLineBreaksAfter`); read only, settings.xml is saved as loaded.

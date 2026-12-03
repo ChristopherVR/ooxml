@@ -146,6 +146,7 @@ export function placeTable(
 			profile,
 			remaining,
 			nativeFragments.get(sourceRow) ?? false,
+			cursor.page,
 		);
 	const groupHeight = (rows: readonly RowLayout[]) =>
 		rows.reduce(

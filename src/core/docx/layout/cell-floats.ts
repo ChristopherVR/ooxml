@@ -9,11 +9,11 @@
 // - Wrapping (square, tight, through, top and bottom) takes room from the cell's text the way it
 //   does in the body, and the row grows to hold the object; in front of or behind text it does
 //   neither.
-import { anchorPoint, placeInFrames, type FloatFrames, type Span } from './floats';
+import { anchorPoint, pageFrames, placeInFrames, type FloatFrames, type Span } from './floats';
 import type { LayoutFloat, LayoutParagraph } from './input';
 import type { TextMeasurer } from './measure';
 import { layoutParagraph, type ParagraphLayoutResult } from './paragraph-layout';
-import type { LayoutCellFloat, LayoutParagraphBox } from './result';
+import type { LayoutCellFloat, LayoutPageBox, LayoutParagraphBox } from './result';
 import { offsetParagraphFrame } from './result';
 import { cellSpacingBefore } from './table-content';
 import { floatExclusion, lineBoxesFor, wrapsText, type Exclusion } from './wrap';
@@ -22,6 +22,7 @@ import { floatExclusion, lineBoxesFor, wrapsText, type Exclusion } from './wrap'
 export interface CellSides {
 	paddingLeftPx: number;
 	paddingRightPx: number;
+	page?: LayoutPageBox;
 }
 
 /** Whether a paragraph's float is laid out in its table cell rather than on the page. */
@@ -70,14 +71,19 @@ export function placeInCell(
 	paragraph: Span,
 	lines: ParagraphLayoutResult['lines'],
 	spaceBeforePx = 0,
-): { xPx: number; yPx: number; originXPx: number; originYPx: number } {
+): ReturnType<typeof placeInFrames> {
 	const frames = cellFrames(cell, paragraph, anchorPoint(lines, float.sourceOffset));
 	frames.paragraph = {
 		start: paragraph.start - spaceBeforePx,
 		size: paragraph.size + spaceBeforePx,
 	};
-	const placed = placeInFrames(float, frames);
-	const right = cell.widthPx + cell.paddingRightPx - float.widthPx;
+	// Word uses page-relative sizes even when the drawing's position comes from its cell.
+	const sizing =
+		float.relativeSize && cell.page
+			? pageFrames(cell.page, { xPx: 0, widthPx: cell.widthPx }, { topPx: 0, heightPx: 0 })
+			: undefined;
+	const placed = placeInFrames(float, frames, sizing);
+	const right = cell.widthPx + cell.paddingRightPx - placed.widthPx;
 	const wraps = wrapsText(float);
 	return {
 		...placed,
@@ -154,15 +160,14 @@ export function stackFloatingCell(
 			);
 			floats.push({
 				index: float.index ?? position,
-				xPx: placed.xPx,
+				...placed,
 				yPx: placed.yPx - top,
-				originXPx: placed.originXPx,
 				originYPx: placed.originYPx - top,
 			});
 			if (!wrapsText(float)) continue;
 			wraps = true;
-			exclusions.push(floatExclusion({ ...float, xPx: placed.xPx, yPx: placed.yPx }));
-			bottom = Math.max(bottom, placed.yPx + float.heightPx);
+			exclusions.push(floatExclusion({ ...float, ...placed }));
+			bottom = Math.max(bottom, placed.yPx + placed.heightPx);
 		}
 		if (wraps && overlaps(exclusions, top, layout.contentHeightPx)) layout = wrapped();
 		const paragraphFrame = offsetParagraphFrame(layout.frame, layout.lines[0]?.gapBeforePx);

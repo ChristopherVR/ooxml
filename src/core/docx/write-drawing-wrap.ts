@@ -1,11 +1,13 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 // Wrap Text in the XML: the wrap element of a floating drawing, and turning a kept `wp:inline`
 // into a `wp:anchor` (or back) while its extent, ids, `wp:docPr`, locks and graphic survive.
-import type { PicturePlacement } from './inline-model';
+import type { DrawingRelativeSize, PicturePlacement } from './inline-model';
 import { EMU_PER_PIXEL } from './units';
 import { isElement, makeNS, type XmlDocument, type XmlElement } from './xml';
 
 const WP_NS = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
+const WP14_NS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing';
+const MC_NS = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
 const WRAP_NAMES = ['wrapNone', 'wrapSquare', 'wrapTight', 'wrapThrough', 'wrapTopAndBottom'];
 /** CT_Anchor children before the wrap choice; everything else follows it. */
 const BEFORE_WRAP = ['simplePos', 'positionH', 'positionV', 'extent', 'effectExtent'];
@@ -94,6 +96,28 @@ function patchAnchorWrap(doc: XmlDocument, anchor: XmlElement, placement: Pictur
 	anchor.setAttribute('behindDoc', placement.wrap === 'none' && placement.behindText ? '1' : '0');
 }
 
+/** Writes the relative extent after the graphic, where Word expects the anchor extension. */
+export function appendRelativeDrawingSize(
+	doc: XmlDocument,
+	anchor: XmlElement,
+	relativeSize: DrawingRelativeSize,
+): void {
+	const axes = [
+		['H', 'Width', relativeSize.width],
+		['V', 'Height', relativeSize.height],
+	] as const;
+	for (const [axis, name, size] of axes) {
+		if (!size) continue;
+		const node = makeNS(doc, WP14_NS, `wp14:sizeRel${axis}`);
+		node.setAttribute('relativeFrom', size.from);
+		node.setAttributeNS(MC_NS, 'mc:Ignorable', 'wp14');
+		const percent = makeNS(doc, WP14_NS, `wp14:pct${name}`);
+		percent.textContent = String(Math.round(size.fraction * 100000));
+		node.appendChild(percent);
+		anchor.appendChild(node);
+	}
+}
+
 /** Moves every child and the non-anchor attributes of `from` onto `to`, then swaps them. */
 function replaceHolder(from: XmlElement, to: XmlElement, skip: readonly string[]): void {
 	for (const attribute of Array.from(from.attributes))
@@ -157,6 +181,7 @@ function inlineToAnchor(
 	);
 	replaceHolder(inline, anchor, ANCHOR_ATTRIBUTES);
 	patchAnchorWrap(doc, anchor, placement);
+	if (placement.relativeSize) appendRelativeDrawingSize(doc, anchor, placement.relativeSize);
 }
 
 /** `wp:anchor` to `wp:inline`: positions, wrapping and relative sizes go; the rest stays. */

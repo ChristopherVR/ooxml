@@ -18,6 +18,8 @@ export type FloatFrame = Pick<
 	| 'offsetYPx'
 	| 'offsetXPercent'
 	| 'offsetYPercent'
+	| 'relativeSize'
+	| 'paintAtSize'
 >;
 
 export interface Span {
@@ -30,6 +32,7 @@ export interface Span {
  * for a body paragraph, the cell for an object laid out in a table cell (`cell-floats.ts`).
  */
 export interface FloatFrames {
+	evenPage?: boolean;
 	page: Span;
 	margin: Span;
 	leftMargin: Span;
@@ -46,8 +49,8 @@ export interface FloatFrames {
 	line?: Span;
 }
 
-function horizontalSpan(float: FloatFrame, frames: FloatFrames): Span {
-	switch (float.relativeFromH) {
+function horizontalSpan(from: FloatFrame['relativeFromH'], frames: FloatFrames): Span {
+	switch (from) {
 		case 'page':
 			return frames.page;
 		case 'margin':
@@ -68,8 +71,8 @@ function horizontalSpan(float: FloatFrame, frames: FloatFrames): Span {
 	}
 }
 
-function verticalSpan(float: FloatFrame, frames: FloatFrames): Span {
-	switch (float.relativeFromV) {
+function verticalSpan(from: FloatFrame['relativeFromV'], frames: FloatFrames): Span {
+	switch (from) {
 		case 'page':
 			return frames.pageV;
 		case 'margin':
@@ -109,6 +112,7 @@ export function pageFrames(
 ): FloatFrames {
 	const left = page.marginLeftPx;
 	return {
+		evenPage: page.index % 2 === 1,
 		page: { start: 0, size: page.widthPx },
 		margin: { start: left, size: page.widthPx - left - page.marginRightPx },
 		leftMargin: { start: 0, size: left },
@@ -134,6 +138,17 @@ export function pageFrames(
 	};
 }
 
+function relativeWidthFrom(from: string, evenPage: boolean | undefined): string {
+	if (from === 'insideMargin') return evenPage ? 'rightMargin' : 'leftMargin';
+	if (from === 'outsideMargin') return evenPage ? 'leftMargin' : 'rightMargin';
+	return from;
+}
+
+function resolvedExtent(base: number, area: Span, fraction: number): number {
+	const extent = area.size * fraction;
+	return Number.isFinite(extent) && extent > 0 ? extent : base;
+}
+
 function place(
 	area: Span,
 	size: number,
@@ -150,17 +165,42 @@ function place(
 }
 
 /** A float's top-left and the origin its offsets are measured from, in its frames' space. */
-export function placeInFrames(
-	float: FloatFrame,
-	frames: FloatFrames,
-): { xPx: number; yPx: number; originXPx: number; originYPx: number } {
-	const h = horizontalSpan(float, frames);
-	const v = verticalSpan(float, frames);
+export function placeInFrames(float: FloatFrame, frames: FloatFrames, sizing = frames) {
+	const h = horizontalSpan(float.relativeFromH, frames);
+	const v = verticalSpan(float.relativeFromV, frames);
+	const width = float.relativeSize?.width;
+	const height = float.relativeSize?.height;
+	const relativeWidthPx = width
+		? resolvedExtent(
+				float.widthPx,
+				horizontalSpan(relativeWidthFrom(width.from, sizing.evenPage), sizing),
+				width.fraction,
+			)
+		: float.widthPx;
+	// Word uses the bottom margin on odd pages and the top on even pages for both vertical sides.
+	const heightFrom =
+		height?.from === 'insideMargin' || height?.from === 'outsideMargin'
+			? sizing.evenPage
+				? 'topMargin'
+				: 'bottomMargin'
+			: height?.from;
+	const relativeHeightPx = height
+		? resolvedExtent(float.heightPx, verticalSpan(heightFrom, sizing), height.fraction)
+		: float.heightPx;
+	const paint =
+		relativeWidthPx !== float.widthPx || relativeHeightPx !== float.heightPx
+			? float.paintAtSize?.(relativeWidthPx, relativeHeightPx)
+			: undefined;
+	const widthPx = paint?.widthPx ?? relativeWidthPx;
+	const heightPx = paint?.heightPx ?? relativeHeightPx;
 	return {
-		xPx: place(h, float.widthPx, float.alignH, float.offsetXPx, float.offsetXPercent),
-		yPx: place(v, float.heightPx, float.alignV, float.offsetYPx, float.offsetYPercent),
+		xPx: place(h, widthPx, float.alignH, float.offsetXPx, float.offsetXPercent),
+		yPx: place(v, heightPx, float.alignV, float.offsetYPx, float.offsetYPercent),
 		originXPx: h.start,
 		originYPx: v.start,
+		widthPx,
+		heightPx,
+		...(paint ? { paint } : {}),
 	};
 }
 
@@ -171,7 +211,7 @@ export function placeInPageFrames(
 ): ReturnType<typeof placeInFrames> {
 	const position = placeInFrames(float, frames);
 	if (
-		float.widthPx > frames.page.size &&
+		position.widthPx > frames.page.size &&
 		position.xPx > frames.page.start &&
 		(float.relativeFromH ?? 'column') === 'column' &&
 		float.contentType.startsWith('image/') &&
@@ -226,11 +266,11 @@ export function floatExceedsBottomLimit(
 	// A shape autofitted to its text can extend past its anchor page without moving the paragraph.
 	if (float.textBox?.autofit === 'shape') return false;
 	const frames = pageFrames(page, column, paragraph, anchorPoint(lines, float.sourceOffset));
-	const { yPx } = placeInFrames(float, frames);
+	const { yPx, heightPx } = placeInFrames(float, frames);
 	const limit = keepWrappingFloatsAboveBottomMargin
 		? page.heightPx - page.marginBottomPx
 		: page.heightPx;
-	return yPx + float.heightPx > limit;
+	return yPx + heightPx > limit;
 }
 
 /**
@@ -263,9 +303,11 @@ export function floatBox(
 	blockId: string,
 	float: LayoutFloat,
 	index: number,
-	position: { xPx: number; yPx: number; originXPx: number; originYPx: number },
+	position: ReturnType<typeof placeInFrames>,
 	inCell = false,
 ): LayoutFloatBox {
+	const { widthPx, heightPx } = position;
+	const drawing = position.paint ?? float;
 	return {
 		blockId,
 		index,
@@ -274,8 +316,8 @@ export function floatBox(
 		...(float.relativeFromV !== undefined ? { relativeFromV: float.relativeFromV } : {}),
 		xPx: position.xPx,
 		yPx: position.yPx,
-		widthPx: float.widthPx,
-		heightPx: float.heightPx,
+		widthPx,
+		heightPx,
 		partName: float.partName,
 		...(float.altText ? { altText: float.altText } : {}),
 		...(float.transform ? { transform: float.transform } : {}),
@@ -283,10 +325,10 @@ export function floatBox(
 		...(float.pictureFill ? { pictureFill: float.pictureFill } : {}),
 		...(float.shadow ? { shadow: float.shadow } : {}),
 		contentType: float.contentType,
-		...(float.chart ? { chart: float.chart } : {}),
-		...(float.textBox ? { textBox: float.textBox } : {}),
-		...(float.textBoxLayout ? { textBoxLayout: float.textBoxLayout } : {}),
-		...(float.groupTextBoxes ? { groupTextBoxes: float.groupTextBoxes } : {}),
+		...(drawing.chart ? { chart: drawing.chart } : {}),
+		...(drawing.textBox ? { textBox: drawing.textBox } : {}),
+		...(drawing.textBoxLayout ? { textBoxLayout: drawing.textBoxLayout } : {}),
+		...(drawing.groupTextBoxes ? { groupTextBoxes: drawing.groupTextBoxes } : {}),
 		behindText: Boolean(float.behindText),
 		...(float.wrap ? { wrap: float.wrap } : {}),
 		...(float.wrapText ? { wrapText: float.wrapText } : {}),

@@ -120,6 +120,8 @@ export function stackCellBlocks(
 				starts,
 				reserveBorders,
 				profile?.leftPx,
+				undefined,
+				sides?.page,
 			);
 			frame.rows.push({
 				yPx: y - frame.yPx,

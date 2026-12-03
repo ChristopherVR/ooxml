@@ -104,16 +104,16 @@ export interface LayoutObject {
 		svg?: string;
 		label: string;
 		shape?: true;
-		textColor?: string;
 		/** A WordprocessingML shape group; supported closed paths can use Word's page coordinates. */
 		groupShape?: true;
+		textColor?: string;
 		rotation?: number | undefined;
-		ink?: true;
 		/** Paint for an unrotated rectangle or level line that can use Word's page coordinates. */
 		pageShape?: { kind: 'line' | 'rect' } & Pick<
 			import('../shape-svg').ShapeAppearance,
 			'fill' | 'stroke' | 'strokeWidthPx' | 'lineCap' | 'lineJoin'
 		>;
+		ink?: true;
 		equation?: true;
 	};
 	/** A shape's text box content, drawn over its shape by the views that have no `textBoxLayout`. */
@@ -136,9 +136,19 @@ export interface LayoutObject {
 	};
 }
 
+/** Paint and any extent set by fitting the shape to its text. */
+export type LayoutFloatPaint = Pick<
+	LayoutObject,
+	'chart' | 'textBox' | 'textBoxLayout' | 'groupTextBoxes'
+> &
+	Partial<Pick<LayoutObject, 'widthPx' | 'heightPx'>>;
+
 /** A floating picture anchored to a paragraph (`wp:anchor`), positioned on the page. */
 export interface LayoutFloat extends LayoutObject {
 	relativeHeight?: number;
+	relativeSize?: import('../inline-model').DrawingRelativeSize;
+	/** Repaint drawings whose geometry or text must fit their resolved size. */
+	paintAtSize?: (widthPx: number, heightPx: number) => LayoutFloatPaint;
 	/** Which of the paragraph's floating pictures this is, in run order. */
 	index?: number;
 	/** `wp:positionH/@relativeFrom`: page, margin, column, leftMargin, rightMargin, character… */

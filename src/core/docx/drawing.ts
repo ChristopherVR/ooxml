@@ -30,6 +30,8 @@ import { isTextBoxShape, parseShape, shapeElement } from './shape-parse';
 import { parseGroupShape } from './group-shape';
 import { getR, isElement, type XmlElement } from './xml';
 import { isStRelFromH, isStRelFromV } from './generated/wml-simple-types';
+import { parseOoxmlPercent } from '../color/color-primitives';
+import type { DrawingRelativeSize } from './inline-model';
 import { enumValue } from './parse-diagnostics';
 import { DIAGRAM_GRAPHIC_URI, parseDiagramGraphic } from './diagram';
 import { CHART_GRAPHIC_URI, CHARTEX_GRAPHIC_URI, parseChartGraphic } from './chart';
@@ -72,8 +74,8 @@ function firstNS(
  * A child of `wp:anchor` by name, looking inside `mc:AlternateContent` when it is not a direct
  * child: the `wp14` choice Word 2010+ reads first, then the fallback.
  */
-function anchorChild(anchor: XmlElement, local: string): XmlElement | undefined {
-	const direct = firstNS(anchor, WP_NS, local);
+function anchorChild(anchor: XmlElement, local: string, ns = WP_NS): XmlElement | undefined {
+	const direct = firstNS(anchor, ns, local);
 	if (direct) return direct;
 	for (const content of Array.from(anchor.childNodes))
 		if (
@@ -83,10 +85,41 @@ function anchorChild(anchor: XmlElement, local: string): XmlElement | undefined 
 		)
 			for (const branch of ['Choice', 'Fallback']) {
 				const holder = firstNS(content, MC_NS, branch);
-				const found = holder && firstNS(holder, WP_NS, local);
+				const found = holder && firstNS(holder, ns, local);
 				if (found) return found;
 			}
 	return undefined;
+}
+
+function relativeSize(anchor: XmlElement): DrawingRelativeSize | undefined {
+	const width = anchorChild(anchor, 'sizeRelH', WP14_NS);
+	const height = anchorChild(anchor, 'sizeRelV', WP14_NS);
+	const widthFrom = width?.getAttribute('relativeFrom');
+	const heightFrom = height?.getAttribute('relativeFrom');
+	const fraction = (element: XmlElement | undefined, name: string) => {
+		const value = firstNS(element, WP14_NS, name)?.textContent?.trim();
+		const result =
+			value && /^(?:\d+|\d+(?:\.\d+)?%)$/.test(value) ? parseOoxmlPercent(value) : undefined;
+		return result !== undefined && result > 0 ? result : undefined;
+	};
+	const widthFraction = fraction(width, 'pctWidth');
+	const heightFraction = fraction(height, 'pctHeight');
+	const size: DrawingRelativeSize = {};
+	if (
+		isStRelFromH(widthFrom) &&
+		widthFrom !== 'character' &&
+		widthFrom !== 'column' &&
+		widthFraction !== undefined
+	)
+		size.width = { from: widthFrom, fraction: widthFraction };
+	if (
+		isStRelFromV(heightFrom) &&
+		heightFrom !== 'line' &&
+		heightFrom !== 'paragraph' &&
+		heightFraction !== undefined
+	)
+		size.height = { from: heightFrom, fraction: heightFraction };
+	return size.width || size.height ? size : undefined;
 }
 
 /** `wp14:pctPos*Offset` (thousandths of a percent) as a percentage. */
@@ -336,6 +369,8 @@ const WRAPS: [string, PicturePlacement['wrap']][] = [
 function parsePlacement(anchor: XmlElement): PicturePlacement {
 	const wrap = WRAPS.find(([local]) => firstNS(anchor, WP_NS, local))?.[1] ?? 'none';
 	const placement: PicturePlacement = { wrap };
+	const size = relativeSize(anchor);
+	if (size) placement.relativeSize = size;
 	const wrapElement = WRAPS.map(([local]) => firstNS(anchor, WP_NS, local)).find(Boolean);
 	const wrapText = wrapElement?.getAttribute('wrapText');
 	if (

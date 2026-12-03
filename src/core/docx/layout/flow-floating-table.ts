@@ -98,7 +98,16 @@ export function placeFloatingTable(
 	const rows: LayoutTableRowBox[] = [];
 	let heightPx = 0;
 	for (const row of table.rows) {
-		const layout = layoutBorderedRow(row, widthPx, measurer, note, profile);
+		const layout = layoutBorderedRow(
+			row,
+			widthPx,
+			measurer,
+			note,
+			profile,
+			undefined,
+			undefined,
+			cursor.page,
+		);
 		heightPx += borders.remove(rows.at(-1));
 		rows.push({
 			yPx: heightPx,

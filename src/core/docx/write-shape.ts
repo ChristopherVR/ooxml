@@ -7,7 +7,11 @@ import { WPG_NS } from './group-shape';
 import type { InlineImage } from './model';
 import { A_NS, WPS_NS } from './shape-parse';
 import { EMU_PER_PIXEL } from './units';
-import { positionElement as position, wrapElement } from './write-drawing-wrap';
+import {
+	appendRelativeDrawingSize,
+	positionElement as position,
+	wrapElement,
+} from './write-drawing-wrap';
 import { makeNS, makeW, type XmlDocument, type XmlElement } from './xml';
 
 const WP_NS = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
@@ -98,6 +102,8 @@ export function buildShapeDrawing(
 		el(doc, WP_NS, 'wp:cNvGraphicFramePr'),
 		add(el(doc, A_NS, 'a:graphic'), graphicData),
 	);
+	if (anchored && placement?.relativeSize)
+		appendRelativeDrawingSize(doc, holder, placement.relativeSize);
 	return add(drawing, holder);
 }
 
