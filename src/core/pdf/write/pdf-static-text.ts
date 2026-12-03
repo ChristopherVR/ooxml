@@ -42,8 +42,15 @@ export interface StaticPdfTextStyle {
 	latinLigatures?: boolean;
 	/** The device coordinate unit used to position glyphs in mixed-script runs. */
 	glyphPositionUnit?: number;
-	/** Apply device positioning to single-font runs, optionally truncating cumulative advances. */
-	roundGlyphPositions?: boolean | 'truncateCumulative' | 'truncateFontAdvances';
+	/**
+	 * Apply device positioning to single-font runs. A supplied font height is in layout units
+	 * and truncates cumulative advances while retaining the fractional height.
+	 */
+	roundGlyphPositions?:
+		| boolean
+		| 'truncateCumulative'
+		| 'truncateFontAdvances'
+		| { deviceFontSize: number };
 }
 
 interface StaticTextRun {
@@ -97,7 +104,8 @@ function deviceGlyphAdjustments(
 	clusters: ReturnType<PdfEmbeddedFont['standardLigatures']>,
 	rounding: StaticPdfTextStyle['roundGlyphPositions'],
 ): number[] | undefined {
-	const fontSize = Math.round(size / unit);
+	const printerLayout = typeof rounding === 'object' ? rounding : undefined;
+	const fontSize = printerLayout?.deviceFontSize ?? Math.round(size / unit);
 	if (!fontSize) return undefined;
 	const glyphs =
 		clusters?.map(({ glyph }) => glyph) ??
@@ -107,8 +115,8 @@ function deviceGlyphAdjustments(
 	const adjustments = glyphs.slice(0, -1).map((glyph) => {
 		const width = (face.font.advance(glyph) * 1000) / face.font.unitsPerEm;
 		let deviceWidth = Math.round((width * fontSize) / 1000);
-		if (typeof rounding === 'string') {
-			cumulative += (rounding === 'truncateFontAdvances' ? width : Math.floor(width)) * fontSize;
+		if (printerLayout || typeof rounding === 'string') {
+			cumulative += (rounding === 'truncateCumulative' ? Math.floor(width) : width) * fontSize;
 			const next = Math.floor(cumulative / 1000);
 			deviceWidth = next - position;
 			position = next;

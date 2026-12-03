@@ -588,6 +588,30 @@ it('positions glyphs on the print grid after an authored line break', async () =
 	expect(sequences?.[1]).toMatch(/>\s*-?\d+\s*</u);
 });
 
+it('truncates wrapped Calc glyph advances at the actual printer font height', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	edit.setColumnWidth(0, [0], 6);
+	edit.setPageSetup(0, { scale: 97 });
+	workbook.styles.push({
+		...workbook.styles[0]!,
+		font: { name: 'Test Face', size: 11 },
+		alignment: { wrapText: true },
+	});
+	putCell(workbook.sheets[0]!, 0, 0, { value: 'ABA ABA ABA', styleId: 1 });
+	const { bytes } = await exportXlsxPdf(workbook, {
+		printProfile: 'calc',
+		fonts: [{ family: 'Test Face', data: syntheticTrueType() }],
+	});
+	const { spans } = await (await openPdf(bytes)).page(0);
+	expect(spans.map(({ text }) => text)).toEqual(['ABA', 'ABA', 'ABA']);
+	const document = await PdfDocument.open(bytes);
+	const stream = await document.resolve(document.pages[0]?.dict.get('Contents'));
+	if (!(stream instanceof PdfStream)) throw new Error('Expected an exported page content stream');
+	const contents = new TextDecoder().decode(await document.streamBytes(stream));
+	expect(contents.match(/\[<0001> 1 <0002> 1 <0001>\] TJ/gu), contents).toHaveLength(3);
+});
+
 it('prints Calc multiline cells after the ordinary cell text for the page', async () => {
 	const workbook = createWorkbook();
 	const edit = createEditSession(workbook);

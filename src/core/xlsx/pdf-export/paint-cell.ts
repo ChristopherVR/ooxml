@@ -323,10 +323,18 @@ export function paintCellText(
 	}
 	const lines = view.wrap ? wrapPdfText(source, available, measure) : source.split(/\r\n|\r|\n/);
 	const calcMultiline = calcProfile && !view.verticalText && lines.length > 1;
-	// Authored paragraph breaks retain the EditEngine's precise cumulative glyph positions.
+	// Calc wraps using a whole-pixel printer font and truncates the line's cumulative advances
+	// in worksheet units. Explicit paragraph breaks use the PDF coordinate grid directly.
+	const wrapFontPixels = Math.round(style.size / printerPixel);
+	const wrapFontSize = (wrapFontPixels * printerPixel) / CALC_PRINT_UNIT;
 	const paintStyle: StaticPdfTextStyle =
-		calcMultiline && view.wrap && /[\r\n]/u.test(source)
-			? { ...style, roundGlyphPositions: 'truncateFontAdvances' }
+		calcMultiline && view.wrap
+			? {
+					...style,
+					roundGlyphPositions: /[\r\n]/u.test(source)
+						? 'truncateFontAdvances'
+						: { deviceFontSize: wrapFontSize },
+				}
 			: style;
 	const printFont =
 		calcProfile && fonts.has(font.family)
