@@ -32,6 +32,15 @@ it.each(['Normal', 'Normál'])('uses the named regular header face for %s', (sty
 	expect(unsupported).toEqual([]);
 });
 
+it('provides separate field runs for Calc print placement', () => {
+	const render = (separateFields: boolean) =>
+		renderHeaderFooterRuns('&CPage &P of &N', context, { separateFields }).sections.center.map(
+			({ text }) => text,
+		);
+	expect(render(true)).toEqual(['Page ', '3', ' of ', '4']);
+	expect(render(false)).toEqual(['Page 3 of 4']);
+});
+
 // Ground truth: Excel 16 exported "[&P+2]" as 3, 4, 5 on pages 1..3, and these colours for
 // "&K05+000", "&K05+040", "&K05-040", "&K00+000" and "&K03+000" in the Office 2023 theme
 // (E97132, F1A983, 983F10, FFFFFF, 0E2841).

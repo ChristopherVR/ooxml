@@ -352,7 +352,9 @@ it('continues the Calc page numbers across sheets and honors an explicit restart
 	const pdf = await openPdf(bytes);
 	expect(report.pages).toBe(3);
 	for (const [index, number] of [1, 5, 6].entries())
-		expect((await pdf.page(index)).spans.map(({ text }) => text)).toContain(`Page ${number}`);
+		expect((await pdf.page(index)).spans.map(({ text }) => text).join('')).toContain(
+			`Page ${number}`,
+		);
 });
 
 it('fits General values and keeps authored line breaks without adding a page', async () => {
@@ -699,7 +701,7 @@ it('prints one header-only page when the selected sheets contain no printable da
 		{ index: 2, name: 'Other', pages: 0 },
 	]);
 	const pdf = await openPdf(bytes);
-	expect((await pdf.page(0)).spans.map(({ text }) => text)).toEqual(['Visible', 'Page 1 of 1']);
+	expect((await pdf.page(0)).spans.map(({ text }) => text).join('')).toBe('VisiblePage 1 of 1');
 });
 
 it('skips leading blank pages when only a drawing occupies the print area', async () => {

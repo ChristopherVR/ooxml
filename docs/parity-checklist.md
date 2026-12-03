@@ -357,6 +357,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       shaded rows aligned across the page-view workbook.
 - [x] **P2** Calc PDF respects regular header and footer font styles saved as Normal or Normál.
       It keeps the reference-device spacing when a local fallback font supplies the glyphs.
+- [x] **P2** Calc PDF positions header and footer fields using the advances of the preceding
+      text runs. The number-locale workbook matches the reference.
 - [x] **P2** Calc PDF uses supplied fonts for localized SimSun, NSimSun and Microsoft YaHei family
       names. The whitespace-preservation workbook matches when SimSun is supplied.
 - [x] **P2** Calc PDF prints sparkline columns, win/loss bars and markers. The sparkline

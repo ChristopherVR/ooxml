@@ -181,6 +181,7 @@ export function parseHeaderFooter(value: string): ParsedHeaderFooter {
 export function renderHeaderFooterRuns(
 	value: string,
 	context: HeaderFooterContext,
+	options?: { separateFields?: boolean },
 ): { sections: Record<HeaderFooterSection, HeaderFooterRun[]>; unsupported: string[] } {
 	const parsed = parseHeaderFooter(value);
 	const date = context.date ?? new Date();
@@ -210,6 +211,7 @@ export function renderHeaderFooterRuns(
 	const render = (section: HeaderFooterSection) => {
 		const runs: HeaderFooterRun[] = [];
 		let style: HeaderFooterStyle = {};
+		let previousWasField = false;
 		for (const token of parsed.sections[section]) {
 			if (token.type === 'format') {
 				const toggle = /^&[BIUSEXY]$/.test(token.raw);
@@ -223,14 +225,18 @@ export function renderHeaderFooterRuns(
 				const text = token.type === 'text' ? token.value : field(token);
 				const previous = runs.at(-1);
 				const now = resolved(style);
+				const separate = options?.separateFields && token.type === 'field';
 				if (
 					text &&
 					previous &&
 					!previous.picture &&
+					!previousWasField &&
+					!separate &&
 					JSON.stringify(previous.style) === JSON.stringify(now)
 				)
 					previous.text += text;
 				else if (text) runs.push({ text, style: now });
+				if (text) previousWasField = !!separate;
 			}
 		}
 		return runs;

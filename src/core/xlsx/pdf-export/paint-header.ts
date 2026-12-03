@@ -98,15 +98,15 @@ export function paintPrintHeaders(
 	let bodyInset = 0;
 	for (const kind of ['header', 'footer'] as const) {
 		if (!bands[kind]) continue;
-		const { sections } = renderHeaderFooterRuns(bands[kind], {
-			...context,
-			page: number,
-			pages: Math.max(1, layout.pages.length),
-			sheet: sheet.name,
-		});
+		const { sections } = renderHeaderFooterRuns(
+			bands[kind],
+			{ ...context, page: number, pages: Math.max(1, layout.pages.length), sheet: sheet.name },
+			{ separateFields: calcProfile },
+		);
 		for (const alignment of ['left', 'center', 'right'] as const) {
 			const lines: {
 				text: ReturnType<typeof staticPdfText> | undefined;
+				advance: number;
 				color: string;
 				size: number;
 				ascent: number;
@@ -154,8 +154,15 @@ export function paintPrintHeaders(
 							text = headerFallbackInk(text, value, size, deviceUnit, metrics, ink);
 					}
 					if (text?.missingGlyphs) warn('Some header or footer characters have no available font.');
+					const advance =
+						metrics && metrics.covers(value)
+							? ([...value].reduce((sum, char) => sum + Math.floor(metrics.width(char) * 1000), 0) *
+									size) /
+								1000
+							: (text?.width ?? 0);
 					lines.at(-1)!.push({
 						text,
+						advance,
 						color: style.color ?? '#000000',
 						size,
 						ascent,
@@ -202,12 +209,13 @@ export function paintPrintHeaders(
 					const color = parseColor(run.color);
 					page.fillColor(color?.r ?? 0, color?.g ?? 0, color?.b ?? 0);
 					const y = top + metrics.ascent + run.shift;
-					run.text.paint(page, x, y);
+					const pen = calcProfile ? Math.round(x / deviceUnit) * deviceUnit : x;
+					run.text.paint(page, pen, y);
 					if (run.decoration) {
-						page.rect(x, y + run.size * 0.1, run.text.width, run.size * 0.06);
+						page.rect(pen, y + run.size * 0.1, run.text.width, run.size * 0.06);
 						page.op('f');
 					}
-					x += run.text.width;
+					x += run.advance;
 				}
 				top += metrics.height;
 			}
