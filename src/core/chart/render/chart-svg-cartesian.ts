@@ -11,7 +11,12 @@ import { extentOf } from '../extent';
 import { calcDrawingCoordinate } from '../../drawingml/print-font-size';
 import { categoryTotals, type ChartViewModel } from './chart-view';
 import { chartAreaRect, chartStroke, chartTextAttributes } from './chart-svg-appearance';
-import { chartFontMetrics, chartTextWidth, fitChartText, type ChartSvgOptions } from './chart-svg-text-metrics';
+import {
+	chartFontMetrics,
+	chartTextWidth,
+	fitChartText,
+	type ChartSvgOptions,
+} from './chart-svg-text-metrics';
 import { powerpointPrintPlot, sparsePowerpointLabelSpans } from './chart-svg-powerpoint-print';
 import { pointLabels, type PointMark } from './chart-svg-labels';
 import {
@@ -150,7 +155,7 @@ export function cartesianAxes(
 		? Math.min(area.x + area.w, size.width - outerInset) -
 			secondW -
 			columnEdge -
-			(histogram || stock ? 0.5 : 0) -
+			(histogram ? 0.5 + CSS_PX_PER_HUNDREDTH_MM : stock ? 0.5 : 0) -
 			(waterfall && categoryLabels
 				? Math.max(
 						0,
@@ -331,17 +336,19 @@ export function cartesianAxes(
 			? y - plotTopAdjustment - ((y - plot.y) / plot.h) * (plotBottomAdjustment - plotTopAdjustment)
 			: y;
 	const wordValueLabelGap = dates?.wordValueLabelGap ?? wordPlot?.valueLabelGap;
-	const valueLabelGap = wordValueLabelGap ?? (printPlot
-		? valueSize * 0.92
-		: extended
-			? CALC_EXTENDED_VALUE_LABEL_GAP
-			: combo
-				? 3.7
-				: stock
-					? 3.75
-					: columnMargin
-						? CALC_AXIS_LABEL_GAP - 2 * CSS_PX_PER_HUNDREDTH_MM
-						: 4);
+	const valueLabelGap =
+		wordValueLabelGap ??
+		(printPlot
+			? valueSize * 0.92
+			: extended
+				? CALC_EXTENDED_VALUE_LABEL_GAP
+				: combo
+					? 3.7
+					: stock
+						? 3.75
+						: columnMargin
+							? CALC_AXIS_LABEL_GAP - 2 * CSS_PX_PER_HUNDREDTH_MM
+							: 4);
 	const columnScale =
 		columnMargin && size ? calcChartDrawingScale(size.width, size.height) : undefined;
 	const extendedDevice =
@@ -365,15 +372,22 @@ export function cartesianAxes(
 	const valueLabelX =
 		combo && valueDevice
 			? (calcDrawingCoordinate(plot.x / valueDevice.x) - CALC_AXIS_LABEL_GAP) * valueDevice.x
-			: plot.x -
-				(columnScale
-					? (CALC_AXIS_LABEL_GAP - CSS_PX_PER_HUNDREDTH_MM * 0.75) * columnScale.x
-					: valueLabelGap * (extendedDevice?.x ?? 1));
+			: extendedDevice
+				? (calcChartTickPosition(plot.x / extendedDevice.x) - valueLabelGap) * extendedDevice.x
+				: plot.x -
+					(columnScale
+						? (CALC_AXIS_LABEL_GAP - CSS_PX_PER_HUNDREDTH_MM * 0.75) * columnScale.x
+						: valueLabelGap);
 	// The extended value labels are vertically centered on the tick on the chart drawing grid.
 	const valueBaseline = extended
 		? calcChartTickPosition(valueSize * 0.345)
-		: valueSize * (columnMargin ? 1 / 3 : calcPlot ? 0.37 : wordValueLabelGap !== undefined ? 0.28 : 0.3);
-	const categoryDevice = columnScale ?? extendedDevice;
+		: valueSize *
+			(columnMargin ? 1 / 3 : calcPlot ? 0.37 : wordValueLabelGap !== undefined ? 0.28 : 0.3);
+	const categoryDevice =
+		columnScale ??
+		extendedDevice ??
+		(stock && size ? calcChartDrawingScale(size.width, size.height) : undefined);
+	const categoryGrid = categoryDevice && (columnScale || stock) ? categoryDevice : undefined;
 	const categoryLabelGap = extended ? 8 : 3 - plotBottomAdjustment;
 	const columnLabelBaseline = columnScale
 		? calcHorizontalAxisBaseline(
@@ -403,8 +417,10 @@ export function cartesianAxes(
 						highValueLabels ? plot.x + plot.w + valueLabelGap : valueLabelX,
 						valueDevice
 							? deviceValueBaseline(t, valueDevice.y)
-							: (combo || extended ? calcChartTickPosition(valueLabelY(p)) : valueLabelY(p)) +
-									valueBaseline,
+							: extendedDevice
+								? (calcDrawingCoordinate(valueLabelY(p) / extendedDevice.y) + valueBaseline) *
+									extendedDevice.y
+								: valueLabelY(p) + valueBaseline,
 						label,
 						{
 							anchor: highValueLabels ? 'start' : 'end',
@@ -412,7 +428,7 @@ export function cartesianAxes(
 							...(calcPlot && { size: calcChartFontSize(valueSize), precisePosition: true }),
 							...(extendedDevice &&
 								options &&
-								calcChartDeviceLabel(label, valueAttrs, options, extendedDevice)),
+								calcChartDeviceLabel(label, valueAttrs, options, extendedDevice, true)),
 							...(valueDevice &&
 								options && {
 									...calcChartDeviceLabel(label, valueAttrs, options, valueDevice),
@@ -479,6 +495,13 @@ export function cartesianAxes(
 					model.axes?.category?.source.tickLabelSkip,
 				)
 			: undefined;
+	const categoryBaseline =
+		(waterfall ? zero : plot.y + plot.h) +
+		(printPlot
+			? categorySize * 1.58
+			: (wordPlot?.categoryLabelBaseline ??
+				categorySize + categoryLabelGap + (categoryDevice ? CSS_PX_PER_HUNDREDTH_MM : 0)));
+	const categoryLabelBaseline = columnLabelBaseline ?? categoryBaseline;
 	model.categories.forEach((c, i) => {
 		const span = sparseSpans?.get(i);
 		if (dates || !categoryLabels || (sparseSpans ? span === undefined : i % step !== 0)) return;
@@ -487,6 +510,17 @@ export function cartesianAxes(
 			printPlot && printOptions
 				? fitChartText(c, bandSize * (span ?? step), categoryAttrs, printOptions)
 				: fit(c, bandSize * step, categorySize);
+		const deviceLength =
+			categoryDevice && options
+				? (categoryGrid ? calcDrawingCoordinate : calcChartTickPosition)(
+						calcChartPrintAdvances(label, categoryAttrs, options).length,
+					)
+				: 0;
+		const histogramStart =
+			histogram && categoryDevice
+				? (calcChartTickPosition(p / categoryDevice.x) - calcChartTickPosition(deviceLength / 2)) *
+					categoryDevice.x
+				: undefined;
 		if (horizontal)
 			out.push(
 				text(
@@ -504,28 +538,27 @@ export function cartesianAxes(
 		else
 			out.push(
 				text(
-					columnScale
-						? calcDrawingCoordinate(p / columnScale.x) * columnScale.x
-						: categoryDevice
-							? calcChartTickPosition(p + CSS_PX_PER_HUNDREDTH_MM / 2)
-							: p,
-					columnLabelBaseline ??
-						(waterfall ? zero : plot.y + plot.h) +
-							(printPlot
-								? categorySize * 1.58
-								: wordPlot?.categoryLabelBaseline ?? categorySize + categoryLabelGap + (categoryDevice ? CSS_PX_PER_HUNDREDTH_MM : 0)),
+					histogramStart ??
+						(categoryGrid
+							? calcDrawingCoordinate(p / categoryGrid.x) * categoryGrid.x
+							: categoryDevice
+								? calcChartTickPosition(p / categoryDevice.x) * categoryDevice.x
+								: p),
+					categoryLabelBaseline,
 					label,
 					{
-						anchor: 'middle',
+						anchor: histogramStart === undefined ? 'middle' : 'start',
 						...categoryAttrs,
 						...(columnMargin && { size: calcChartFontSize(categorySize), precisePosition: true }),
 						...(categoryDevice &&
 							options && {
-								...calcChartDeviceText(categorySize, Math.round(categorySize), categoryDevice),
-								length:
-									(columnScale ? calcDrawingCoordinate : calcChartTickPosition)(
-										calcChartPrintAdvances(label, categoryAttrs, options).length,
-									) * categoryDevice.x,
+								...calcChartDeviceText(
+									categorySize,
+									Math.round(categorySize),
+									categoryDevice,
+									!!(extendedDevice || stock),
+								),
+								length: deviceLength * categoryDevice.x,
 							}),
 					},
 				),

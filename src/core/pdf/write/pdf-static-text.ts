@@ -113,6 +113,7 @@ export function deviceGlyphAdjustments(
 	clusters?: ReturnType<PdfEmbeddedFont['standardLigatures']>,
 	kerning?: readonly number[],
 	layoutFontSize = fontSize,
+	glyphPlacements?: readonly number[],
 ): number[] | undefined {
 	if (!fontSize) return undefined;
 	const glyphs =
@@ -128,7 +129,9 @@ export function deviceGlyphAdjustments(
 				((rounding === 'truncateCumulative' ? Math.floor(width) : width) +
 					(kerning?.[index] ?? 0)) *
 				layoutFontSize;
-			const next = Math.floor(cumulative / 1000);
+			const next = Math.floor(
+				(cumulative + (glyphPlacements?.[index] ?? 0) * layoutFontSize) / 1000,
+			);
 			deviceWidth = next - position;
 			position = next;
 		}

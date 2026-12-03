@@ -48,6 +48,8 @@ export interface WorksheetDrawing {
 	bounds: PixelBox;
 	/** Inset in the Calc drawing grid, when the cell origin is quantized. */
 	calcAnchorInset?: number;
+	/** Preserve the fractional sheet edge when rounding would clip more of a chart. */
+	calcAnchorAtClip?: boolean;
 	paint: (page: PdfVectorPage, x: number, y: number, warn: (reason: string) => void) => void;
 }
 
@@ -261,6 +263,26 @@ export async function prepareDrawings(
 		}
 		if (chart || shape || drawing.kind === 'smartArt' || drawing.kind === 'formControl') {
 			const view = chart && chartView(workbook, sheetIndex, chart, refs, calcPrint);
+			const usesChartGrid =
+				calcPrint &&
+				(view?.type === 'histogram' || view?.type === 'treemap' || view?.type === 'sunburst');
+			if (usesChartGrid) {
+				const bias = (value: number) => calcDrawingCoordinate(value) - value;
+				const dx = bias(metrics.colLeft(anchor.from.col));
+				const dy = bias(metrics.rowTop(anchor.from.row));
+				box.x = calcDrawingCoordinate(box.x + dx);
+				box.y = calcDrawingCoordinate(box.y + dy);
+				if (anchor.to) {
+					box.w = Math.max(
+						CALC_PRINT_UNIT,
+						calcDrawingCoordinate(box.w + bias(metrics.colLeft(anchor.to.col)) - dx),
+					);
+					box.h = Math.max(
+						CALC_PRINT_UNIT,
+						calcDrawingCoordinate(box.h + bias(metrics.rowTop(anchor.to.row)) - dy),
+					);
+				}
+			}
 			let markup: string | undefined;
 			let drawingNotes: string[] = [];
 			let controlDrawing: ReturnType<typeof calcFormControlSvg>;
@@ -328,7 +350,9 @@ export async function prepareDrawings(
 			results.push({
 				box,
 				bounds: rotatedBounds(box, shape?.rotation),
-				...(usesCalcAnchorGrid && { calcAnchorInset: shape?.rotation ? 0 : CALC_PRINT_UNIT }),
+				...(usesChartGrid
+					? { calcAnchorInset: 0, calcAnchorAtClip: true }
+					: usesCalcAnchorGrid && { calcAnchorInset: shape?.rotation ? 0 : CALC_PRINT_UNIT }),
 				paint(page, x, y, warn) {
 					page.save();
 					page.concat([1, 0, 0, 1, x, y]);

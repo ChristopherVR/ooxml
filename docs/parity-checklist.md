@@ -460,8 +460,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Calc PDF measures the expanded pivot's rows and columns on the print device grid
       and positions the mixed-script caption using its fallback font. Both pages of the Chinese
       compact pivot match the reference text and raster at the corpus comparator's tolerances.
-- [ ] **P2** Calc PDF parity still needs additional pivot refresh and cross-tab layouts and
-      closer visual agreement on worksheet cells, drawings and charts.
+- [x] **P2** All 66 workbooks in the pinned Calc PDF corpus match page counts, extracted text
+      and raster output at the corpus comparator's tolerances with the reference fonts. All 63
+      available Excel PDF references match page counts.
+- [ ] **P2** Extend Calc PDF coverage beyond the current corpus for pivot refresh, cross-tab
+      layouts, worksheet styling, drawings and charts.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header
       pictures, some cell decorations and some drawing effects. Excel printer-dependent
       pagination across additional printer settings, right-to-left layout, and remaining visual
