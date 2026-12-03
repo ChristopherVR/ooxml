@@ -825,6 +825,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Use the source edge regions when `tblLook` leaves those flags unspecified, and start
       vertical banding after the first styled column. PDF shading uses Word's color precision
       and gray color space. `tdf138020_all_rows_tblHeader` still differs at borders and fill edges.
+- [x] **P2** Preserve the authored tint and shade byte precision in WordprocessingML colors.
+      Native gray cell shading in `tdf138020_all_rows_tblHeader` verifies the corrected channels.
+- [ ] **P2** Match the remaining chromatic tint and shade values. Native table probes still differ
+      by individual color channels, including the tinted cells in `tdf95755`.
 - [ ] **P2** Verify generated and rotated wrap contours and the gaps between disjoint parts of a
       polygon. Remaining geometry and drawing differences in `tdf143760_ContourToWrapOff` still
       change the raster.

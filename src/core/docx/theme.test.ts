@@ -107,6 +107,13 @@ describe('theme parsing and color resolution', () => {
 		expect(resolved).toBe(applyThemeTint('#4472C4', 0.4));
 	});
 
+	it('keeps the byte precision of Word tints and printed gray shades', () => {
+		// Word's native PDF for tdf138020 uses each of these whole gray channels.
+		expect(applyThemeShade('#FFFFFF', 0xd9 / 255)).toBe('#D9D9D9');
+		expect(applyThemeShade('#FFFFFF', 0xbf / 255)).toBe('#BFBFBF');
+		expect(applyThemeTint('#000000', 0x20 / 255)).toBe('#DFDFDF');
+	});
+
 	it('parses word/theme/theme1.xml and settings.xml when loading a package, keeping direct refs unflattened', async () => {
 		const zip = new JSZip();
 		zip.file(

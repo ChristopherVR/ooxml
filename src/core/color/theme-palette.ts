@@ -116,13 +116,18 @@ export function normalizePaletteHex(value: string): string | undefined {
 
 /** `hex` with a variant applied in HSL space, as DrawingML's `lumMod` and `lumOff` do. */
 export function applyThemePaletteVariant(hex: string, variant: ThemePaletteVariant): string {
+	const { lumMod, lumOff } = themePaletteVariantLuminance(variant);
+	return applyThemeLuminance(hex, lumMod, lumOff);
+}
+
+/** Applies a theme luminance transform at the precision supplied by the caller. */
+export function applyThemeLuminance(hex: string, lumMod: number, lumOff = 0): string {
 	const rgb = hexToRgbChannels(hex);
 	if (!rgb) return hex;
 	const { h, s, l } = rgbToHsl(rgb.r, rgb.g, rgb.b);
-	const { lumMod, lumOff } = themePaletteVariantLuminance(variant);
 	// Office truncates each channel (recorded from Visio and Word: Accent 1 #4472C4, Lighter 80% is
 	// #D9E2F3, not the rounded #DAE3F3); the epsilon keeps exact values such as 204.0 whole.
-	const next = hslToRgb(h, s, l * lumMod + (lumOff ?? 0), (value) => Math.floor(value + 1e-6));
+	const next = hslToRgb(h, s, l * lumMod + lumOff, (value) => Math.floor(value + 1e-6));
 	return `#${toHex(next.r)}${toHex(next.g)}${toHex(next.b)}`.toLowerCase();
 }
 
