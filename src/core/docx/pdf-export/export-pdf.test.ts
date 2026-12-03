@@ -66,6 +66,17 @@ async function issueDocument(name: string) {
 }
 
 describe('exportDocxPdf', () => {
+	it('writes each line of a paragraph in a separate text object', async () => {
+		const { model } = await docx('<w:p><w:r><w:t>A</w:t><w:br/><w:t>B</w:t></w:r></w:p>');
+		const fonts = [{ family: 'Calibri', data: syntheticTrueType() }];
+		const { bytes } = await exportDocxPdf(model, { fonts });
+		const { content } = inspect(bytes);
+		const objects = content.match(/\bBT\b[^]*?\bET\b/g) ?? [];
+		expect(objects).toHaveLength(2);
+		expect(objects.every((object) => object.includes(' TJ'))).toBe(true);
+		expect(content).toMatch(/\bET\s+0 0 0 rg\s+BT\b/);
+	});
+
 	it('writes the measured Word PDF width for a glyph just under a half unit', async () => {
 		const data = syntheticTrueType();
 		const font = parseTrueType(data)!;

@@ -252,6 +252,11 @@ export class PdfVectorPage {
 	get operatorCount(): number {
 		return this.#ops.length;
 	}
+	/** Keep a new line in a separate text object and restate its fill for PDF text extraction. */
+	beginTextLine(): void {
+		this.#canExtendText = false;
+		this.#fillColor = undefined;
+	}
 	op(operator: string): void {
 		this.#fillColor = undefined;
 		this.#canExtendText = false;

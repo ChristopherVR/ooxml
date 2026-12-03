@@ -149,6 +149,7 @@ export class DocxPdfText {
 	): void {
 		const font = this.#font(fragment);
 		if (this.#line !== line) {
+			page.beginTextLine();
 			this.#line = line;
 			this.#lineHasLeader = line.fragments.some(({ leader }) => Boolean(leader));
 			this.#smallCapsLine = this.leaders?.planWordSmallCapsLine(
