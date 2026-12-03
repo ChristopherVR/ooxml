@@ -162,18 +162,28 @@ export function formControlSvg(
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="${round(w)}" height="${round(h)}" viewBox="0 0 ${round(w)} ${round(h)}" role="img" aria-label="${label}">${body}</svg>`;
 }
 
-/** The printer appearance of a legacy control in Calc, using its static drawing units. */
+interface FormControlPrintCaption {
+	text: string;
+	x: number;
+	y: number;
+	family: string;
+	size: number;
+}
+
+/** The printer appearance of a legacy control in Calc, including device-positioned captions. */
 export function calcFormControlSvg(
 	control: FormControlObject,
 	state: ControlState,
 	box: PixelBox,
 	displayScale: number,
 	items: readonly string[],
-): string | undefined {
+): { markup: string; captions: FormControlPrintCaption[]; glyphPositionUnit: number } | undefined {
 	const points = 96 / 72;
 	const { w, h } = box;
-	const label = (text: string, x: number, y: number, family: string, sizePt: number) =>
-		`<text x="${x}" y="${y}" font-family="${escapeXml(family)},Arial,sans-serif" font-size="${sizePt * points}" fill="${TEXT}">${escapeXml(text)}</text>`;
+	const captions: FormControlPrintCaption[] = [];
+	const label = (text: string, x: number, y: number, family: string, sizePt: number) => {
+		captions.push({ text, x, y, family: `${family},Arial,sans-serif`, size: sizePt * points });
+	};
 	let body: string;
 	if (control.controlType === 'checkbox' || control.controlType === 'radio') {
 		const radio = control.controlType === 'radio';
@@ -197,7 +207,7 @@ export function calcFormControlSvg(
 		}
 		if (control.caption) {
 			const sizePt = control.captionFont?.sizePt ?? 8;
-			body += label(
+			label(
 				control.caption,
 				8.5 * points + 4 * displayScale,
 				top + size / 2 + (sizePt * points * (radio ? 3.4 : 3.35)) / 8,
@@ -210,12 +220,15 @@ export function calcFormControlSvg(
 		if (control.controlType === 'list') {
 			const row = 9.7 * points;
 			const rows = Math.max(0, Math.floor(h / row));
-			body += items
+			items
 				.slice(0, rows)
-				.map((item, i) => label(item, 2.1 * points, 8 * points + i * row, 'Tahoma', 8))
-				.join('');
+				.forEach((item, i) => label(item, 2.1 * points, 8 * points + i * row, 'Tahoma', 8));
 		}
 	} else return undefined;
 
-	return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
+	return {
+		markup: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`,
+		captions,
+		glyphPositionUnit: points / 10,
+	};
 }

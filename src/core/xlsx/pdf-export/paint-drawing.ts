@@ -10,6 +10,7 @@ import {
 	pdfCssTextWidth,
 	pdfDataPictureResource,
 	pdfPictureResource,
+	staticPdfText,
 	type PdfFontSet,
 	type PdfImageResource,
 	type PdfOptimizeOptions,
@@ -184,6 +185,7 @@ export async function prepareDrawings(
 			const view = chart && chartView(workbook, sheetIndex, chart, refs, calcPrint);
 			let markup: string | undefined;
 			let drawingNotes: string[] = [];
+			let controlDrawing: ReturnType<typeof calcFormControlSvg>;
 			if (view?.supported) {
 				if (calcPrint && calcChartPlaceholder(view.type))
 					omit(
@@ -222,10 +224,9 @@ export async function prepareDrawings(
 			} else if (drawing.kind === 'formControl') {
 				const { state } = controlStateIn(workbook, sheetIndex, controls, drawing);
 				const items = controlListItems(workbook, sheetIndex, drawing);
-				markup =
-					(calcPrint
-						? calcFormControlSvg(drawing, state, box, calcDisplayScale, items)
-						: undefined) ?? formControlSvg(drawing, state, box.w, box.h, { items });
+				if (calcPrint)
+					controlDrawing = calcFormControlSvg(drawing, state, box, calcDisplayScale, items);
+				markup = controlDrawing?.markup ?? formControlSvg(drawing, state, box.w, box.h, { items });
 			}
 			const svg = markup && (await parseSvgMarkup(markup));
 			const kind = chart ? 'chart' : shape ? 'shape' : drawing.kind;
@@ -252,6 +253,23 @@ export async function prepareDrawings(
 						1,
 						calcPrint && (chart || shape || drawing.kind === 'smartArt') ? printFont : undefined,
 					);
+					if (controlDrawing?.captions.length) {
+						page.fillColor(0, 0, 0);
+						for (const caption of controlDrawing.captions) {
+							const text = staticPdfText(
+								caption.text,
+								{
+									family: printFont(caption.family),
+									size: caption.size,
+									glyphPositionUnit: controlDrawing.glyphPositionUnit,
+									roundGlyphPositions: true,
+								},
+								fonts,
+							);
+							if (text.missingGlyphs) warn('Some form control characters have no available font.');
+							text.paint(page, caption.x, caption.y);
+						}
+					}
 					page.restore();
 					for (const reason of result.omitted) omit(kind, reason);
 					for (const note of drawingNotes) warn(note);

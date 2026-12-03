@@ -42,6 +42,8 @@ export interface StaticPdfTextStyle {
 	latinLigatures?: boolean;
 	/** The device coordinate unit used to position glyphs in mixed-script runs. */
 	glyphPositionUnit?: number;
+	/** Apply device positioning to single-font runs as well. */
+	roundGlyphPositions?: boolean;
 }
 
 interface StaticTextRun {
@@ -176,7 +178,15 @@ export function staticPdfText(text: string, style: StaticPdfTextStyle, fonts: Pd
 			: prefers || winAnsi === undefined
 				? fonts.pick(family, bold, italic, text)
 				: undefined;
-		return encodedRun(text, face, base, size, winAnsi, style.latinLigatures);
+		return encodedRun(
+			text,
+			face,
+			base,
+			size,
+			winAnsi,
+			style.latinLigatures,
+			style.roundGlyphPositions ? style.glyphPositionUnit : undefined,
+		);
 	}
 	const measured = runs.map(({ text, face }) =>
 		encodedRun(

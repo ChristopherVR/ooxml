@@ -73,6 +73,25 @@ describe('PdfEmbeddedFont embedding permissions', () => {
 	});
 });
 
+it('rounds glyph positions in a single-font run when requested', async () => {
+	const fonts = staticPdfFonts({ fonts: [{ family: 'Test', data: syntheticTrueType() }] });
+	const page = new PdfVectorPage(100, 100);
+	staticPdfText(
+		'AB',
+		{
+			family: 'Test',
+			size: 10,
+			glyphPositionUnit: 0.23,
+			roundGlyphPositions: true,
+		},
+		fonts,
+	).paint(page, 10, 40);
+	const pdf = await openPdf(buildVectorPdf([page]));
+	const [span] = (await pdf.page(0)).spans;
+	expect(span?.text).toBe('AB');
+	expect(span?.width).toBeCloseTo(13.04, 4);
+});
+
 it('embeds a Latin ligature and the same standalone glyph with both Unicode mappings', async () => {
 	const source = parseTrueType(syntheticTrueType())!;
 	const tables = Array.from(

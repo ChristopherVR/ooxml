@@ -332,6 +332,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       the anchor cells. Excel PDF keeps using the DrawingML positions.
 - [x] **P2** Calc PDF draws the print appearances of legacy checkboxes, option buttons and list
       controls, with their caption fonts and compact list row spacing.
+- [x] **P2** Calc PDF positions control caption glyphs on the printer grid. The xml-space
+      control workbook matches when supplied with the reference's Segoe UI font.
 - [x] **P2** Calc PDF can use the reference display DPI for default column padding and legacy
       control offsets. Native Calc replays establish the 144 DPI setting for nine references.
 - [x] **P2** Calc PDF uses physical font sizes and descents for worksheet text and outlines
