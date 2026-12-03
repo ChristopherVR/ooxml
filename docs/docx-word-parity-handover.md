@@ -117,8 +117,8 @@ matches Word's page counts and text lines for all 96 fixtures. It now has
 37 pixel-exact fixtures and 229,041 differing pixels out of 114,031,669
 compared. The report is `word-main-37347e5-strict-report.json`.
 
-The Word focus suite passed all six cases after `6a6c50e55d` changed the
-test to wait for the requested view to mount.
+The full UI suite passed all 1,705 tests after `6a6c50e55d` changed the
+Word focus test to wait for the requested view to mount.
 
 The earlier lint run at `fdc944175d` reported nine errors. This follow-up
 focused on test failures.
