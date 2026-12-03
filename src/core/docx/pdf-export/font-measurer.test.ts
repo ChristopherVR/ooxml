@@ -64,6 +64,13 @@ describe('createFontFileMeasurer', () => {
 			1,
 		);
 	});
+
+	it('estimates fullwidth and halfwidth East Asian glyphs at their nominal advances', () => {
+		const estimate = createEstimatedMeasurer();
+		const font = { family: 'Uninstalled', sizePx: 20, bold: true };
+		expect(estimate.widthOf('漢Ａ𠀀', font)).toBeCloseTo(60);
+		expect(estimate.widthOf('ｶﾅ', font)).toBeCloseTo(20);
+	});
 });
 
 describe('pairKerning', () => {
