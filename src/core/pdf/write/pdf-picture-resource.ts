@@ -6,7 +6,7 @@ import type { PdfImageResource } from './pdf-vector';
 
 /** Word-style "Optimize for" PDF export settings for pictures (#503). */
 export interface PdfOptimizeOptions {
-	/** `'standard'` (default) uses the exporter's print policy. `'minimumSize'` targets the drawn resolution. */
+	/** `'standard'` (default) uses the regular export sampling; `'minimumSize'` also uses `targetPpi` and `jpegQuality`. */
 	optimizeFor?: 'standard' | 'minimumSize';
 	/** Target resolution in ppi when `optimizeFor` is `'minimumSize'` (default `150`). */
 	targetPpi?: number;

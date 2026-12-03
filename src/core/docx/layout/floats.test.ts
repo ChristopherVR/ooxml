@@ -43,6 +43,40 @@ const anchoredIn = (id: string, float: Partial<LayoutFloat>, lines = 1): LayoutP
 });
 
 describe('pictures in pagination', () => {
+	it.each([
+		[true, 254, 182],
+		[false, 140, 120],
+	])('positions a non-wrapping sibling beside its paragraph text (legacy %s)', (legacy, x, y) => {
+		const data = input([
+			{
+				kind: 'paragraph',
+				id: 'anchor',
+				runs: [{ text: '' }],
+				floats: [
+					{ ...picture, wrap: 'none', offsetXPx: 40, offsetYPx: 20 },
+					{
+						...picture,
+						wrap: 'square',
+						widthPx: 600,
+						heightPx: 60,
+						effectExtentPx: { left: 0, top: 0, right: 0, bottom: 2 },
+					},
+					{
+						...picture,
+						wrap: 'square',
+						offsetYPx: 60,
+						wrapSidesPx: { left: 12, right: 14 },
+					},
+				],
+			},
+		]);
+		if (legacy) at(data.sections, 0).nonWrappingFloatsFollowText = true;
+		const floats = at(layoutDocument(data, measurer).pages, 0).floats ?? [];
+		expect(at(floats, 0)).toMatchObject({ xPx: x, yPx: y });
+		expect(at(floats, 1)).toMatchObject({ xPx: 100, yPx: 100 });
+		expect(at(floats, 2)).toMatchObject({ xPx: 100, yPx: 160 });
+	});
+
 	it('gives a wide inline object its own page beside a page-spanning header graphic', () => {
 		const body: LayoutParagraph = {
 			kind: 'paragraph',
@@ -143,111 +177,6 @@ describe('pictures in pagination', () => {
 			heightPx: height,
 			baselinePx: 50,
 		});
-	});
-
-	it.each([
-		[14, 16],
-		[15, 32],
-	])('reserves the font line for a short standalone group in Word mode %i', (mode, height) => {
-		const result = layoutDocument(
-			input([
-				{
-					kind: 'paragraph',
-					id: 'group',
-					...(mode === 15 ? { usePictureRunFontForLeading: true } : {}),
-					emptyLineFont: { family: 'Calibri', sizePx: 16 },
-					lineSpacingTwips: signedTwips(276),
-					runs: [
-						{
-							text: '',
-							fontSizePt: 24,
-							object: {
-								...picture,
-								contentType: 'application/octet-stream',
-								heightPx: 1,
-								inlineEffectExtentPx: { bottom: 1 },
-								chart: { label: 'Group', shape: true, groupShape: true },
-							},
-						},
-					],
-				},
-			]),
-			{ ...measurer, lineHeightOf: (font) => font.sizePx },
-		);
-		const block = result.pages[0]?.columns[0]?.blocks[0];
-		if (block?.kind !== 'paragraph') throw new Error('Expected the group paragraph');
-		const line = at(block.lines, 0);
-		expect(line.heightPx).toBeCloseTo(height * 1.15);
-		expect(line.baselinePx).toBe(height);
-		expect(line.fragments[0]).toMatchObject({ topPx: height - 2, object: { heightPx: 1 } });
-	});
-
-	it.each([
-		[14, 1, 12.8, 18.4],
-		[15, 1, 28.8, 36.8],
-		[14, 30, 30, 35.6],
-		[15, 30, 30, 38],
-	])(
-		'lays out mixed text and pictures in Word mode %i with height %i',
-		(mode, pictureHeight, baseline, lineHeight) => {
-			const result = layoutDocument(
-				input([
-					{
-						kind: 'paragraph',
-						id: 'caption',
-						...(mode === 15 ? { usePictureRunFontForLeading: true } : {}),
-						emptyLineFont: { family: 'Calibri', sizePx: 40 },
-						lineSpacingTwips: signedTwips(276),
-						runs: [
-							{ text: 'Caption', fontSizePt: 12 },
-							{ text: '', fontSizePt: 24, object: { ...picture, heightPx: pictureHeight } },
-						],
-					},
-				]),
-				{ ...measurer, lineHeightOf: (font) => font.sizePx },
-			);
-			const block = result.pages[0]?.columns[0]?.blocks[0];
-			if (block?.kind !== 'paragraph') throw new Error('Expected the caption paragraph');
-			const line = at(block.lines, 0);
-			expect(line.heightPx).toBeCloseTo(lineHeight);
-			expect(line.baselinePx).toBeCloseTo(baseline);
-			expect(line.fragments[1]?.topPx).toBeCloseTo(baseline - pictureHeight);
-		},
-	);
-
-	it.each([
-		[14, 2],
-		[15, 48],
-	])('places a wide inline rectangle before wrapped text in Word mode %i', (mode, height) => {
-		const result = layoutDocument(
-			input([
-				{
-					kind: 'paragraph',
-					id: 'drawing-and-label',
-					...(mode === 15 ? { usePictureRunFontForLeading: true } : {}),
-					emptyLineFont: { family: 'Calibri', sizePx: 48 },
-					runs: [
-						{
-							text: '',
-							fontSizePt: 36,
-							object: {
-								partName: '',
-								contentType: 'application/octet-stream',
-								widthPx: 600,
-								heightPx: 2,
-								chart: { label: 'Rectangle', shape: true },
-							},
-						},
-						{ text: 'Following', fontSizePt: 36 },
-					],
-				},
-			]),
-			{ ...measurer, lineHeightOf: (font) => font.sizePx },
-		);
-		const block = result.pages[0]?.columns[0]?.blocks[0];
-		if (block?.kind !== 'paragraph') throw new Error('Expected the drawing and its label');
-		expect(block.lines.map((line) => line.heightPx)).toEqual([height, 48]);
-		expect(block.lines[1]?.fragments[0]?.text).toBe('Following');
 	});
 
 	it('reserves an inline shape’s effect bounds without resizing the shape', () => {
@@ -352,6 +281,55 @@ describe('pictures in pagination', () => {
 		expect(second).toMatchObject({ index: 1, originXPx: 0, originYPx: 100, xPx: 0, yPx: 107 });
 		// A new position is the old origin plus the offset the move produces.
 		expect(first!.xPx - first!.originXPx).toBe(40);
+	});
+
+	it.each([
+		[1, [0, 700, 20, 720]],
+		[2, [700, 0, 720, 20]],
+	])('places facing-page drawings using the displayed page number %d', (number, positions) => {
+		const data = input([
+			anchoredIn('inside', { relativeFromH: 'page', alignH: 'inside' }),
+			anchoredIn('outside', { relativeFromH: 'page', alignH: 'outside' }),
+			anchoredIn('inside-margin', { relativeFromH: 'insideMargin', offsetXPx: 20 }),
+			anchoredIn('outside-margin', { relativeFromH: 'outsideMargin', offsetXPx: 20 }),
+		]);
+		data.pageNumberValues = () => [number];
+		const result = layoutDocument(data, measurer);
+		expect(result.pages[0]?.floats?.map((float) => float.xPx)).toEqual(positions);
+	});
+
+	it('aligns a floating drawing by the outside edges of its effect bounds', () => {
+		// Native Word aligns asymmetric effect extents with the frame edges.
+		const effectExtentPx = { left: 10, top: 12, right: 3, bottom: 6 };
+		const blocks = [
+			anchoredIn('top-left', {
+				relativeFromH: 'margin',
+				alignH: 'left',
+				relativeFromV: 'margin',
+				alignV: 'top',
+				effectExtentPx,
+			}),
+			anchoredIn('bottom-right', {
+				relativeFromH: 'margin',
+				alignH: 'right',
+				relativeFromV: 'margin',
+				alignV: 'bottom',
+				effectExtentPx,
+			}),
+			anchoredIn('center', {
+				relativeFromH: 'margin',
+				alignH: 'center',
+				relativeFromV: 'margin',
+				alignV: 'center',
+				effectExtentPx,
+			}),
+		];
+		const result = layoutDocument(input(blocks), measurer);
+		expect(result.pages[0]?.floats?.map(({ xPx, yPx }) => [xPx, yPx])).toEqual([
+			[110, 112],
+			[597, 844],
+			[353.5, 478],
+		]);
 	});
 
 	it('keeps the painted drawing of a floating shape that has no media part', () => {
@@ -472,45 +450,39 @@ describe('pictures in pagination', () => {
 		expect(page1Ids).toEqual(['chart']);
 	});
 
-	it.each([
-		['topAndBottom', true, 0, 1, 600],
-		['square', true, 0, 1, 600],
-		['topAndBottom', true, 1, 2, 250],
-		['topAndBottom', false, 0, 1, 700],
-	] as const)(
-		'places a %s drawing at the page limit (mode 15: %s, top clearance: %d)',
-		(wrap, keepAboveMargin, wrapTopPx, pageCount, yPx) => {
-			const data = input([
-				{ kind: 'paragraph', id: 'filler', runs: [{ text: Array(24).fill('x').join('\n') }] },
-				anchoredIn('drawing', { widthPx: 600, heightPx: 300, offsetYPx: 150, wrap, wrapTopPx }),
-			]);
-			if (keepAboveMargin) at(data.sections, 0).keepWrappingFloatsAboveBottomMargin = true;
-			const { pages } = layoutDocument(data, measurer);
-			expect(pages).toHaveLength(pageCount);
-			const page = at(pages, pageCount - 1);
-			expect(page.floats).toEqual(
-				expect.arrayContaining([expect.objectContaining({ blockId: 'drawing', yPx })]),
-			);
-			expect(page.columns[0]?.blocks.some((block) => block.blockId === 'drawing')).toBe(true);
-		},
-	);
+	it('keeps a top-and-bottom float with its anchor when only its offset crosses the margin', () => {
+		const filler: LayoutParagraph = {
+			kind: 'paragraph',
+			id: 'filler',
+			runs: [{ text: Array(30).fill('x').join('\n') }],
+		};
+		const chart = anchoredIn('chart', { heightPx: 100, offsetYPx: 240, wrap: 'topAndBottom' });
+		const data = input([filler, chart]);
+		at(data.sections, 0).keepWrappingFloatsAboveBottomMargin = true;
+		const { pages } = layoutDocument(data, measurer);
+		expect(pages).toHaveLength(1);
+		expect(at(pages, 0).floats?.[0]).toMatchObject({ blockId: 'chart', yPx: 800 });
+	});
 
-	it('keeps an auto-fitted square-wrapped text box with its anchor near the bottom', () => {
+	it.each([
+		[100, 0],
+		[160, 1],
+	])('places an autofitted square-wrapped box %i px high on page index %i', (heightPx, page) => {
 		const filler: LayoutParagraph = {
 			kind: 'paragraph',
 			id: 'filler',
 			runs: [{ text: Array(38).fill('x').join('\n') }],
 		};
 		const box = anchoredIn('textbox', {
-			heightPx: 100,
+			heightPx,
 			wrap: 'square',
 			textBox: { blocks: [], autofit: 'shape' },
 		});
 		const data = input([filler, box]);
 		at(data.sections, 0).keepWrappingFloatsAboveBottomMargin = true;
 		const { pages } = layoutDocument(data, measurer);
-		expect(pages).toHaveLength(1);
-		expect(pages[0]?.floats?.[0]?.blockId).toBe('textbox');
+		expect(pages).toHaveLength(page + 1);
+		expect(pages[page]?.floats?.[0]?.blockId).toBe('textbox');
 	});
 
 	it('keeps a wrapping float that reaches the paper edge in legacy layout', () => {

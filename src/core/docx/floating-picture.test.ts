@@ -79,6 +79,42 @@ describe('floating pictures', () => {
 		expect(xml).toContain('<wp:posOffset>-37672</wp:posOffset>');
 	});
 
+	it('places a vertical offset from the effect bounds when horizontally aligned', async () => {
+		const picture = anchor('<wp:wrapNone/>', '<wp:align>right</wp:align>').replace(
+			'<wp:docPr',
+			'<wp:effectExtent l="0" t="63500" r="0" b="0"/><wp:docPr',
+		);
+		const loaded = await loadDocx(await fixture(`<w:p>${picture}</w:p>`));
+		const page = at(layoutDocumentModel(loaded.model, createFakeMeasurer()).pages, 0);
+		const placed = at(page.floats ?? [], 0);
+		expect(placed.yPx - placed.originYPx).toBeCloseTo(20 / 3, 8);
+	});
+
+	it('sizes the effect box as a percentage of the page and preserves the authored extents', async () => {
+		const width =
+			'<wp14:sizeRelH relativeFrom="page"><wp14:pctWidth>49999</wp14:pctWidth></wp14:sizeRelH>';
+		const height =
+			'<wp14:sizeRelV relativeFrom="page"><wp14:pctHeight>33333</wp14:pctHeight></wp14:sizeRelV>';
+		const picture = anchor('<wp:wrapNone/>', '<wp:posOffset>0</wp:posOffset>')
+			.replace(
+				'<wp:anchor ',
+				'<wp:anchor xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" ',
+			)
+			.replace('<wp:docPr', '<wp:effectExtent l="0" t="0" r="11430" b="18415"/><wp:docPr')
+			.replace('</wp:anchor>', `${width}${height}</wp:anchor>`);
+		const loaded = await loadDocx(await fixture(`<w:p>${picture}<w:r><w:t>Text</w:t></w:r></w:p>`));
+		const page = at(layoutDocumentModel(loaded.model, createFakeMeasurer()).pages, 0);
+		const placed = at(page.floats ?? [], 0);
+		expect(placed.widthPx).toBeCloseTo(6090 / 15, 8);
+		expect(placed.heightPx).toBeCloseTo(5246 / 15, 8);
+
+		at((at(loaded.model.blocks, 0) as Paragraph).runs, 1).text = 'Edited text';
+		const zip = await JSZip.loadAsync(await loaded.save(loaded.model));
+		const xml = await zip.file('word/document.xml')!.async('string');
+		expect(xml).toContain('<wp:extent cx="952500" cy="952500"/>');
+		expect(xml).toContain(`${width}${height}`);
+	});
+
 	it('keeps the anchor XML when text beside a floating picture is edited', async () => {
 		const loaded = await loadDocx(
 			await fixture(

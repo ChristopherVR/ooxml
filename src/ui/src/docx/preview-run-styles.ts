@@ -10,6 +10,7 @@ import {
 	type DocumentModel,
 	type Paragraph,
 } from 'ooxml-core/docx';
+import { runFontSizePt } from 'ooxml-core/docx/layout';
 import { DOMSerializer, Fragment } from 'prosemirror-model';
 import { runToInlineNodes } from './run-adapter';
 import { runFormattingCss, themeFontOf } from './run-styles';
@@ -93,10 +94,10 @@ export function stylePreviewRuns(
 					contents,
 					resolved.fontSize === undefined
 						? undefined
-						: resolved.fontSize *
-								(resolved.verticalAlign === 'superscript' || resolved.verticalAlign === 'subscript'
-									? 0.65
-									: 1),
+						: runFontSizePt(
+								resolved.fontSize,
+								resolved.verticalAlign === 'superscript' || resolved.verticalAlign === 'subscript',
+							),
 				);
 			const css = runFormattingCss(resolved, model.theme, run);
 			if (!css && !resolved.vanish && !projectedRun.error) {

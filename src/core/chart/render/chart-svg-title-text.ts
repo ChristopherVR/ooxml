@@ -6,7 +6,7 @@ import type { DrawingTextSpacing } from '../../drawingml/types';
 import { chartPointsToPixels } from './chart-appearance';
 import type { ChartTitleText } from './chart-title-text';
 import { wrapStyledRuns } from '../../text/wrap-styled-runs';
-import { hasManualLayoutFields, resolveManualLayoutRect } from '../manual-layout';
+import { hasManualLayoutFields, resolveManualLayoutRect, type ChartLayoutRect } from '../manual-layout';
 import { calcChartTitleInset, calcColumnChart } from './chart-svg-calc-print';
 
 function spacing(
@@ -23,17 +23,23 @@ function spacing(
 
 /** Paint title runs with shared horizontal flow and optional host font metrics. */
 export function chartRichTitleSvg(
-	model: ChartViewModel,
+	model: Pick<
+		ChartViewModel,
+		'title' | 'titleText' | 'titleLayout' | 'titleOverlay' | 'appearance'
+	>,
 	width: number,
 	options: ChartSvgOptions = {},
 	frameHeight = 400,
-): { markup: string; height: number } | undefined {
+	part: 'title' | 'axisTitle' = 'title',
+	wrapWidth = width,
+): { markup: string; height: number; bounds: ChartLayoutRect } | undefined {
 	if (!model.title) return undefined;
-	const base = chartTextAttributes(model, 'title', 14);
+	const base = chartTextAttributes(model, part, part === 'axisTitle' ? 12 : 14);
 	// Native automatic title boxes use 80% of chart width, with 8 CSS pixels of inner padding.
 	// Manual text boxes and platform-specific font layout still need separate comparisons.
-	const capacity = Math.max(1, width * 0.8 - 8);
+	const capacity = Math.max(1, Math.min(width - 8, wrapWidth * 0.8 - 8));
 	if (
+		part === 'title' &&
 		!model.titleText &&
 		!hasManualLayoutFields(model.titleLayout) &&
 		!model.titleOverlay &&
@@ -43,7 +49,7 @@ export function chartRichTitleSvg(
 		return undefined;
 	const paragraphs = model.titleText?.paragraphs ?? [
 		{
-			runs: [{ text: model.title, appearance: model.appearance?.title ?? {} }],
+			runs: [{ text: model.title, appearance: model.appearance?.[part] ?? {} }],
 		},
 	];
 	const hardLines: ChartTitleText['paragraphs'] = [];
@@ -71,11 +77,7 @@ export function chartRichTitleSvg(
 			(content, run) =>
 				chartTextWidth(
 					content,
-					chartTextAttributes(
-						{ ...model, appearance: { title: run.appearance } },
-						'title',
-						base.size,
-					),
+					chartTextAttributes({ appearance: { [part]: run.appearance } }, part, base.size),
 					options,
 				),
 			{ breakWords: true },
@@ -91,11 +93,7 @@ export function chartRichTitleSvg(
 	const metrics = lines.map((line) => {
 		const runs = line.runs.map((run) => ({
 			...run,
-			attrs: chartTextAttributes(
-				{ ...model, appearance: { title: run.appearance } },
-				'title',
-				base.size,
-			),
+			attrs: chartTextAttributes({ appearance: { [part]: run.appearance } }, part, base.size),
 		}));
 		return {
 			...line,
@@ -132,7 +130,7 @@ export function chartRichTitleSvg(
 		measured ? 4 : 0,
 	);
 	const calcInset =
-		calcColumnChart(model, options) && !hasManualLayoutFields(model.titleLayout)
+		('type' in model && calcColumnChart(model as ChartViewModel, options)) && !hasManualLayoutFields(model.titleLayout)
 			? calcChartTitleInset(frameHeight)
 			: 0;
 	let baseline =
@@ -172,7 +170,7 @@ export function chartRichTitleSvg(
 		`${spans.join('')}</text>`,
 	);
 	const markup =
-		chartAreaRect(model, 'title', {
+		chartAreaRect(model, part, {
 			x: (width - boxWidth) / 2,
 			y: 4 + calcInset,
 			w: Math.max(0, boxWidth),
@@ -189,5 +187,6 @@ export function chartRichTitleSvg(
 			? `<g data-chart-title-layout="true" transform="translate(${n(manual.x - automatic.x)} ${n(manual.y - automatic.y)})">${markup}</g>`
 			: markup,
 		height: Math.max(24, height) + calcInset,
+		bounds: automatic,
 	};
 }

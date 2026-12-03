@@ -57,30 +57,6 @@ describe('AutoFit table columns against the grids Word saved', () => {
 });
 
 it.each([
-	[15, 0, 0, 9360],
-	[15, 8, 0, 9350],
-	[15, 8, 400, 8950],
-	[12, 8, 0, 9600],
-	[12, 8, 400, 9200],
-] as const)(
-	'wraps an overwide word in an automatic table in Word mode %i with border %i and indent %i',
-	async (mode, border, indent, wordGrid) => {
-		const left = border ? `<w:left w:val="single" w:sz="${border}"/>` : '';
-		const body = `<w:tbl><w:tblPr><w:tblW w:type="auto" w:w="0"/><w:tblInd w:type="dxa" w:w="${indent}"/>
-		<w:tblBorders>${left}</w:tblBorders><w:tblCellMar><w:left w:type="dxa" w:w="120"/><w:right w:type="dxa" w:w="120"/></w:tblCellMar></w:tblPr>
-		<w:tblGrid><w:gridCol w:w="5000"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:type="dxa" w:w="5000"/></w:tcPr>
-		<w:p><w:r><w:rPr><w:sz w:val="24"/></w:rPr><w:t>${'W'.repeat(180)}</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`;
-		const { model } = await loadDocx(await packProbe(body, undefined, mode, false));
-		const table = layoutDocumentModel(model, courier).pages[0]?.columns[0]?.blocks[0];
-		if (table?.kind !== 'table') throw new Error('Expected the automatic table');
-		const row = table.rows[0]!;
-		// The layout geometry includes the half-stroke outside the grid Word saves.
-		expect(row.geometry?.[0]?.widthPx).toBeCloseTo(wordGrid / 15 + border / 12, 5);
-		expect(row.cells[0]?.[0]?.lines.length).toBeGreaterThan(1);
-	},
-);
-
-it.each([
 	['auto', 0, 13.2],
 	['dxa', 600, 30.48],
 ] as const)('measures a nested %s width within an AutoFit parent', async (type, width, wordPt) => {
@@ -162,6 +138,17 @@ describe('resolveTableAutofit', () => {
 	it('leaves fixed-layout tables untouched', () => {
 		const fixed = table(['a', 'bb'], false);
 		expect(resolveTableAutofit(fixed, 600, courier)).toBe(fixed);
+	});
+
+	it('keeps preferred widths that fit between the outer cell margins in legacy AutoFit', () => {
+		const source = table(['Left', 'Right']);
+		source.autofit!.legacyMargins = true;
+		for (const cell of source.rows[0]!.cells) {
+			cell.preferredWidthPx = 100;
+			cell.padding = { top: 0, right: 10, bottom: 0, left: 10 };
+		}
+		const resolved = resolveTableAutofit(source, 180, courier);
+		expect(resolved.rows[0]!.cells.map((cell) => cell.widthPx)).toEqual([100, 100]);
 	});
 
 	it('sizes columns to their content and keeps one object per text column width', () => {

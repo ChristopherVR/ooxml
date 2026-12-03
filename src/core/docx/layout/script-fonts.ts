@@ -5,16 +5,6 @@ import type { ThemeCatalog } from '../theme-model';
 import type { LayoutRun } from './input';
 import { DEFAULT_FONT_FAMILY } from './units';
 
-export function complexScriptFamily(
-	formatting: RunFormatting,
-	theme: ThemeCatalog | undefined,
-): string | undefined {
-	return (
-		resolveThemeFontReference(theme, formatting.fontTheme?.cs, 'cs') ||
-		formatting.fontFamilyComplexScript
-	);
-}
-
 /**
  * The font Word draws the characters of the `w:hAnsi` range with (U+0080 and above that are not
  * East Asian or complex script, private use included, ECMA-376 17.3.2.26): the run's hAnsi font,
@@ -60,7 +50,6 @@ export function scriptLayoutRuns(
 ): LayoutRun[] {
 	if (
 		formatting.forceComplexScript ||
-		formatting.rtl ||
 		!run.text ||
 		run.hidden ||
 		run.object ||
@@ -75,7 +64,10 @@ export function scriptLayoutRuns(
 			formatting.fontFamilyEastAsia ||
 			resolveThemeFontReference(theme, formatting.fontTheme?.eastAsia, 'eastAsia') ||
 			latin,
-		complexScript: complexScriptFamily(formatting, theme) || latin,
+		complexScript:
+			formatting.fontFamilyComplexScript ||
+			resolveThemeFontReference(theme, formatting.fontTheme?.cs, 'cs') ||
+			latin,
 		symbol: latin,
 		hAnsi: hAnsiFont(latin, formatting, theme),
 	};

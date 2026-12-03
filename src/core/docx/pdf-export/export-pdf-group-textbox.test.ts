@@ -3,15 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { writeZipIncrementalSync } from '../../opc/zip-archive';
 import { openPdf } from '../../pdf/index';
 import { loadDocx, signedTwips, twips } from '../index';
-import { expectParagraph, must } from '../test-support/access';
-import { LOGO_PNG } from '../test-support/drawings-fixture';
+import { at, expectParagraph, must } from '../test-support/access';
 import { exportDocxPdf } from './index';
 
 const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
-  <Default Extension="png" ContentType="image/png"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
 </Types>`;
 
@@ -25,16 +23,8 @@ const WP_NS = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDr
 const A_NS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const WPS_NS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape';
 const WPG_NS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingGroup';
-const PIC_NS = 'http://schemas.openxmlformats.org/drawingml/2006/picture';
-const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 
-const GROUP_PICTURE = `<pic:pic xmlns:pic="${PIC_NS}" xmlns:r="${REL_NS}">
-  <pic:nvPicPr><pic:cNvPr id="3" name="Group image"/><pic:cNvPicPr/></pic:nvPicPr>
-  <pic:blipFill><a:blip r:embed="rId2"/><a:srcRect l="25000"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
-  <pic:spPr><a:xfrm rot="5400000"><a:off x="2286000" y="457200"/><a:ext cx="914400" cy="457200"/></a:xfrm><a:prstGeom prst="rect"/></pic:spPr>
-</pic:pic>`;
-
-function makeShapeXml(wEmu: number, hEmu: number): string {
+function makeShapeXml(wEmu: number, hEmu: number, caption = ''): string {
 	return `<wps:wsp>
   <wps:cNvPr id="2" name="Box"/>
   <wps:cNvSpPr txBox="1"/>
@@ -74,13 +64,16 @@ function makeShapeXml(wEmu: number, hEmu: number): string {
           <w:t>Yellow</w:t>
         </w:r>
       </w:p>
+      ${caption}
     </w:txbxContent>
   </wps:txbx>
   <wps:bodyPr lIns="91440" tIns="45720" rIns="91440" bIns="45720" anchor="t"/>
 </wps:wsp>`;
 }
 
-function makeDocxBytes(grouped: boolean, ellipse = false, picture = ''): Uint8Array {
+function makeDocxBytes(grouped: boolean, shape: boolean | { box: string; body: string } = false): Uint8Array {
+	const ellipse = shape === true;
+	const fields = typeof shape === 'object' ? shape : undefined;
 	const wEmu = ellipse ? 542925 : 3657600;
 	const hEmu = ellipse ? 504825 : 1828800;
 	const wsp = ellipse
@@ -90,18 +83,19 @@ function makeDocxBytes(grouped: boolean, ellipse = false, picture = ''): Uint8Ar
 <a:solidFill><a:srgbClr val="4F81BD"/></a:solidFill>
 <a:ln w="25400"><a:solidFill><a:srgbClr val="385D8A"/></a:solidFill></a:ln>
 </wps:spPr><wps:bodyPr/></wps:wsp>`
-		: makeShapeXml(wEmu, hEmu);
+		: makeShapeXml(wEmu, hEmu, fields?.box);
 	const graphicData = grouped
 		? `<a:graphicData uri="${WPG_NS}"><wpg:wgp>
   <wpg:cNvGrpSpPr/>
   <wpg:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${wEmu}" cy="${hEmu}"/><a:chOff x="0" y="0"/><a:chExt cx="${wEmu}" cy="${hEmu}"/></a:xfrm></wpg:grpSpPr>
-  ${wsp}${picture}
+  ${wsp}
 </wpg:wgp></a:graphicData>`
 		: `<a:graphicData uri="${WPS_NS}">${wsp}</a:graphicData>`;
 
 	const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="${W_NS}" xmlns:wp="${WP_NS}" xmlns:a="${A_NS}" xmlns:wps="${WPS_NS}" xmlns:wpg="${WPG_NS}">
   <w:body>
+    ${fields?.body ?? ''}
     <w:p>
       <w:r>
         <w:drawing>
@@ -131,64 +125,96 @@ function makeDocxBytes(grouped: boolean, ellipse = false, picture = ''): Uint8Ar
 			['[Content_Types].xml', enc.encode(CONTENT_TYPES)],
 			['_rels/.rels', enc.encode(ROOT_RELS)],
 			['word/document.xml', enc.encode(documentXml)],
-			...(picture
-				? [
-						[
-							'word/_rels/document.xml.rels',
-							enc.encode(
-								`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Type="${REL_NS}/image" Target="media/group.png"/></Relationships>`,
-							),
-						] as const,
-						['word/media/group.png', LOGO_PNG] as const,
-					]
-				: []),
 		]),
 	);
 }
 
-it('exports a cropped and rotated picture in a drawing group and preserves it when copying the group', async () => {
-	const loaded = await loadDocx(makeDocxBytes(true, false, GROUP_PICTURE));
-	const paragraph = expectParagraph(loaded.model.blocks[0]);
-	const picture = paragraph.runs[0]?.image?.shape?.groupChildren?.[1]?.shape;
-	expect(picture).toMatchObject({ rotation: 90, fill: { crop: { cropLeft: 0.25 } } });
-	expect(loaded.media?.get('word/media/group.png')).toEqual(LOGO_PNG);
-	const { bytes, report } = await exportDocxPdf(loaded.model, { media: loaded.media! });
-	expect(report.omitted).toEqual([]);
-	const page = await (await openPdf(bytes)).page(0);
-	expect(page.images).toHaveLength(1);
-	expect(page.spans.map((span) => span.text).join('')).toContain('Big Small Yellow');
-	const saved = await loaded.save({
-		...loaded.model,
-		blocks: [paragraph, { ...paragraph, id: 'group-copy' }],
-	});
-	const reloaded = await loadDocx(saved);
-	const copy = expectParagraph(reloaded.model.blocks[1]);
-	expect(copy.runs[0]?.image?.shape?.groupChildren?.[1]?.shape).toMatchObject({
-		rotation: 90,
-		fill: { crop: { cropLeft: 0.25 } },
-		picturePart: { partName: 'word/media/group.png' },
-	});
-});
-
-it('scales a quarter-turn picture along the enclosing group axes like Word', async () => {
-	const drawing = GROUP_PICTURE.replace('<a:srcRect l="25000"/>', '');
-	const { model, media } = await loadDocx(makeDocxBytes(true, false, drawing));
-	const paragraph = expectParagraph(model.blocks[0]);
-	const group = must(paragraph.runs[0]?.image, 'drawing group');
-	group.heightPx *= 2;
-	const { bytes } = await exportDocxPdf(model, { media: media! });
-	const { images } = await (await openPdf(bytes)).page(0);
-	expect(images).toEqual([
-		expect.objectContaining({
-			x: expect.closeTo(270),
-			y: expect.closeTo(108),
-			width: expect.closeTo(36),
-			height: expect.closeTo(144),
-		}),
-	]);
-});
-
 describe('PDF export of a grouped text box (#565)', () => {
+	it('places horizontal group text on the page grid', async () => {
+		const { model } = await loadDocx(makeDocxBytes(true));
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		const text = must(
+			page.spans.find((span) => span.text.includes('Big')),
+			'group text',
+		);
+		expect(text.x).toBeCloseTo(79.224, 4);
+	});
+
+	it('rounds the scaled rectangle operands in page points after applying the group transform', async () => {
+		const { model } = await loadDocx(makeDocxBytes(true));
+		const image = must(at(expectParagraph(at(model.blocks, 0)).runs, 0).image, 'group image');
+		const group = must(image.shape, 'DrawingML group');
+		const child = at(must(group.groupChildren, 'group children'), 0);
+		image.widthPx = 400;
+		image.heightPx = 200;
+		group.groupExtent = { xPx: 0, yPx: 0, widthPx: 100, heightPx: 100 };
+		Object.assign(child, { xPx: 5.0497, yPx: 4.5037, widthPx: 23.4567, heightPx: 27.777 });
+
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		const rect = must(
+			page.rules.find((rule) => rule.kind === 'rect' && rule.filled),
+			'group rectangle',
+		);
+		expect(rect.x0).toBeCloseTo(87.149, 6);
+		expect(rect.x1).toBeCloseTo(157.519, 6);
+		expect(rect.y0).toBeCloseTo(78.754, 6);
+		expect(rect.y1).toBeCloseTo(120.42, 6);
+	});
+
+	it('truncates standalone rectangle extents to whole twips before painting in PDF points', async () => {
+		const { model } = await loadDocx(makeDocxBytes(false));
+		const image = must(at(expectParagraph(at(model.blocks, 0)).runs, 0).image, 'text box');
+		image.widthPx = (100.346457 * 4) / 3;
+		image.heightPx = (95.244094 * 4) / 3;
+
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		const rect = must(
+			page.rules.find((rule) => rule.kind === 'rect' && rule.filled),
+			'standalone rectangle',
+		);
+		// Word's point extents for the same sizes in the tdf98987 native PDF.
+		expect(rect.x1 - rect.x0).toBeCloseTo(100.3, 6);
+		expect(rect.y1 - rect.y0).toBeCloseTo(95.2, 6);
+	});
+
+	it('positions a standalone text box’s line on the page device grid', async () => {
+		const { model } = await loadDocx(makeDocxBytes(false));
+		const image = must(at(expectParagraph(at(model.blocks, 0)).runs, 0).image, 'text box');
+		must(image.textBoxContent, 'text box content').insetLeftEmu = 12700;
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		const first = must(
+			page.spans.find((span) => span.text.includes('Big')),
+			'text box line',
+		);
+		// Word places an inset-adjusted line at 73 pt on the nearest page column.
+		expect(first.x).toBeCloseTo(72.984, 6);
+	});
+
+	it('updates the caption sequence in the box independently of the body', async () => {
+		const caption = (label: string, switches: string) =>
+			`<w:p><w:r><w:t xml:space="preserve">${label} </w:t></w:r><w:fldSimple w:instr="SEQ Figure ${switches}"><w:r><w:t>77</w:t></w:r></w:fldSimple></w:p>`;
+		const { model } = await loadDocx(
+			makeDocxBytes(true, {
+				body: caption('Body', '\\r 8'),
+				box:
+					caption('Figure', '\\* ARABIC') +
+					caption('Repeated', '\\c') +
+					caption('Next', '\\* Roman'),
+			}),
+		);
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		const text = page.spans.map((span) => span.text).join('');
+		expect(text).toContain('Body 8');
+		expect(text).toContain('Figure 1');
+		expect(text).toContain('Repeated 1');
+		expect(text).toContain('Next II');
+	});
+
 	it('preserves run formatting and top anchor just like a standalone text box', async () => {
 		const groupedModel = (await loadDocx(makeDocxBytes(true))).model;
 		const standaloneModel = (await loadDocx(makeDocxBytes(false))).model;

@@ -1,7 +1,7 @@
 import { chartTableMetrics } from './chart-svg-data-table';
 import { chartDateAxis } from './chart-svg-date-axis';
 import { chartLineSvg } from './chart-svg-line';
-import { chartPlotRect } from './chart-svg-plot-layout';
+import { chartPlotRect, wordColumnPlot } from './chart-svg-plot-layout';
 import { hasManualLayoutFields, type ChartFrameSize } from '../manual-layout';
 import { chartMarkerRadius, chartSeriesMarkerSvg } from './chart-svg-markers';
 import { axisTickText, axisGridlines, axisLine } from './chart-svg-axes';
@@ -11,7 +11,7 @@ import { extentOf } from '../extent';
 import { calcDrawingCoordinate } from '../../drawingml/print-font-size';
 import { categoryTotals, type ChartViewModel } from './chart-view';
 import { chartAreaRect, chartStroke, chartTextAttributes } from './chart-svg-appearance';
-import { chartTextWidth, fitChartText, type ChartSvgOptions } from './chart-svg-text-metrics';
+import { chartFontMetrics, chartTextWidth, fitChartText, type ChartSvgOptions } from './chart-svg-text-metrics';
 import { powerpointPrintPlot, sparsePowerpointLabelSpans } from './chart-svg-powerpoint-print';
 import { pointLabels, type PointMark } from './chart-svg-labels';
 import {
@@ -53,6 +53,7 @@ export function cartesianAxes(
 	out: string[],
 	size?: ChartFrameSize,
 	options?: ChartSvgOptions,
+	categoryTitleReserve?: number,
 ): Frame | undefined {
 	const scale = model.valueAxis;
 	if (!scale) return undefined;
@@ -149,7 +150,7 @@ export function cartesianAxes(
 		? Math.min(area.x + area.w, size.width - outerInset) -
 			secondW -
 			columnEdge -
-			(histogram ? 0.5 + CSS_PX_PER_HUNDREDTH_MM : stock ? 0.5 : 0) -
+			(histogram || stock ? 0.5 : 0) -
 			(waterfall && categoryLabels
 				? Math.max(
 						0,
@@ -244,12 +245,44 @@ export function cartesianAxes(
 					? chartTextWidth(rightCategory, categoryAttrs, printOptions) / 2
 					: 0,
 		});
-	const plot = printPlot || chartPlotRect(model, auto, area, size);
+	const wordPlot = wordColumnPlot(
+		model,
+		size,
+		options,
+		valueLabels ? labels : undefined,
+		categoryLabels,
+		categoryTitleReserve,
+	);
+	const initialPlot = printPlot || wordPlot?.plot || chartPlotRect(model, auto, area, size);
+	const dateMarkup: string[] = [];
+	const dateLabelBounds =
+		categoryLabels && !printPlot && !hasManualLayoutFields(model.plotLayout) ? area : undefined;
+	const measureWordDatePlot =
+		options?.wordAxisTitleLayout && model.axes?.category?.source.kind === 'date' && dateLabelBounds;
+	const wordValueFont =
+		measureWordDatePlot && valueLabels ? chartFontMetrics(valueAttrs, options) : undefined;
+	const wordValueLabels =
+		measureWordDatePlot && valueLabels
+			? {
+					width: Math.max(0, ...labels.map((label) => chartTextWidth(label, valueAttrs, options))),
+					size: valueSize,
+					lineHeight: wordValueFont
+						? wordValueFont.ascent + wordValueFont.descent
+						: 1.22 * valueSize,
+				}
+			: undefined;
+	const dates = chartDateAxis(
+		model,
+		initialPlot,
+		dateMarkup,
+		dateLabelBounds,
+		options,
+		wordValueLabels,
+	);
+	const plot = dates?.plot ?? initialPlot;
 	const value = horizontal
 		? (v: number): number => plot.x + chartAxisRatio(v, scale, model.axes?.value) * plot.w
 		: (v: number): number => plot.y + plot.h - chartAxisRatio(v, scale, model.axes?.value) * plot.h;
-	const dateMarkup: string[] = [];
-	const dates = chartDateAxis(model, plot, dateMarkup);
 	const bandSize =
 		dates?.bandSize ?? (horizontal ? plot.h : plot.w) / (crossesOnCategory ? cats - 1 : cats);
 	const index = (i: number): number => (reverseCategories ? cats - 1 - i : i);
@@ -297,7 +330,8 @@ export function cartesianAxes(
 		adjustPlot
 			? y - plotTopAdjustment - ((y - plot.y) / plot.h) * (plotBottomAdjustment - plotTopAdjustment)
 			: y;
-	const valueLabelGap = printPlot
+	const wordValueLabelGap = dates?.wordValueLabelGap ?? wordPlot?.valueLabelGap;
+	const valueLabelGap = wordValueLabelGap ?? (printPlot
 		? valueSize * 0.92
 		: extended
 			? CALC_EXTENDED_VALUE_LABEL_GAP
@@ -307,7 +341,7 @@ export function cartesianAxes(
 					? 3.75
 					: columnMargin
 						? CALC_AXIS_LABEL_GAP - 2 * CSS_PX_PER_HUNDREDTH_MM
-						: 4;
+						: 4);
 	const columnScale =
 		columnMargin && size ? calcChartDrawingScale(size.width, size.height) : undefined;
 	const extendedDevice =
@@ -331,21 +365,15 @@ export function cartesianAxes(
 	const valueLabelX =
 		combo && valueDevice
 			? (calcDrawingCoordinate(plot.x / valueDevice.x) - CALC_AXIS_LABEL_GAP) * valueDevice.x
-			: extendedDevice
-				? (calcChartTickPosition(plot.x / extendedDevice.x) - valueLabelGap) * extendedDevice.x
-				: plot.x -
-					(columnScale
-						? (CALC_AXIS_LABEL_GAP - CSS_PX_PER_HUNDREDTH_MM * 0.75) * columnScale.x
-						: valueLabelGap);
+			: plot.x -
+				(columnScale
+					? (CALC_AXIS_LABEL_GAP - CSS_PX_PER_HUNDREDTH_MM * 0.75) * columnScale.x
+					: valueLabelGap * (extendedDevice?.x ?? 1));
 	// The extended value labels are vertically centered on the tick on the chart drawing grid.
 	const valueBaseline = extended
 		? calcChartTickPosition(valueSize * 0.345)
-		: valueSize * (columnMargin ? 1 / 3 : calcPlot ? 0.37 : 0.3);
-	const categoryDevice =
-		columnScale ??
-		extendedDevice ??
-		(stock && size ? calcChartDrawingScale(size.width, size.height) : undefined);
-	const categoryGrid = categoryDevice && (columnScale || stock) ? categoryDevice : undefined;
+		: valueSize * (columnMargin ? 1 / 3 : calcPlot ? 0.37 : wordValueLabelGap !== undefined ? 0.28 : 0.3);
+	const categoryDevice = columnScale ?? extendedDevice;
 	const categoryLabelGap = extended ? 8 : 3 - plotBottomAdjustment;
 	const columnLabelBaseline = columnScale
 		? calcHorizontalAxisBaseline(
@@ -375,10 +403,8 @@ export function cartesianAxes(
 						highValueLabels ? plot.x + plot.w + valueLabelGap : valueLabelX,
 						valueDevice
 							? deviceValueBaseline(t, valueDevice.y)
-							: extendedDevice
-								? (calcDrawingCoordinate(valueLabelY(p) / extendedDevice.y) + valueBaseline) *
-									extendedDevice.y
-								: valueLabelY(p) + valueBaseline,
+							: (combo || extended ? calcChartTickPosition(valueLabelY(p)) : valueLabelY(p)) +
+									valueBaseline,
 						label,
 						{
 							anchor: highValueLabels ? 'start' : 'end',
@@ -386,7 +412,7 @@ export function cartesianAxes(
 							...(calcPlot && { size: calcChartFontSize(valueSize), precisePosition: true }),
 							...(extendedDevice &&
 								options &&
-								calcChartDeviceLabel(label, valueAttrs, options, extendedDevice, true)),
+								calcChartDeviceLabel(label, valueAttrs, options, extendedDevice)),
 							...(valueDevice &&
 								options && {
 									...calcChartDeviceLabel(label, valueAttrs, options, valueDevice),
@@ -453,12 +479,6 @@ export function cartesianAxes(
 					model.axes?.category?.source.tickLabelSkip,
 				)
 			: undefined;
-	const categoryBaseline =
-		(waterfall ? zero : plot.y + plot.h) +
-		(printPlot
-			? categorySize * 1.58
-			: categorySize + categoryLabelGap + (categoryDevice ? CSS_PX_PER_HUNDREDTH_MM : 0));
-	const categoryLabelBaseline = columnLabelBaseline ?? categoryBaseline;
 	model.categories.forEach((c, i) => {
 		const span = sparseSpans?.get(i);
 		if (dates || !categoryLabels || (sparseSpans ? span === undefined : i % step !== 0)) return;
@@ -467,17 +487,6 @@ export function cartesianAxes(
 			printPlot && printOptions
 				? fitChartText(c, bandSize * (span ?? step), categoryAttrs, printOptions)
 				: fit(c, bandSize * step, categorySize);
-		const deviceLength =
-			categoryDevice && options
-				? (categoryGrid ? calcDrawingCoordinate : calcChartTickPosition)(
-						calcChartPrintAdvances(label, categoryAttrs, options).length,
-					)
-				: 0;
-		const histogramStart =
-			histogram && categoryDevice
-				? (calcChartTickPosition(p / categoryDevice.x) - calcChartTickPosition(deviceLength / 2)) *
-					categoryDevice.x
-				: undefined;
 		if (horizontal)
 			out.push(
 				text(
@@ -495,27 +504,28 @@ export function cartesianAxes(
 		else
 			out.push(
 				text(
-					histogramStart ??
-						(categoryGrid
-							? calcDrawingCoordinate(p / categoryGrid.x) * categoryGrid.x
-							: categoryDevice
-								? calcChartTickPosition(p / categoryDevice.x) * categoryDevice.x
-								: p),
-					categoryLabelBaseline,
+					columnScale
+						? calcDrawingCoordinate(p / columnScale.x) * columnScale.x
+						: categoryDevice
+							? calcChartTickPosition(p + CSS_PX_PER_HUNDREDTH_MM / 2)
+							: p,
+					columnLabelBaseline ??
+						(waterfall ? zero : plot.y + plot.h) +
+							(printPlot
+								? categorySize * 1.58
+								: wordPlot?.categoryLabelBaseline ?? categorySize + categoryLabelGap + (categoryDevice ? CSS_PX_PER_HUNDREDTH_MM : 0)),
 					label,
 					{
-						anchor: histogramStart === undefined ? 'middle' : 'start',
+						anchor: 'middle',
 						...categoryAttrs,
 						...(columnMargin && { size: calcChartFontSize(categorySize), precisePosition: true }),
 						...(categoryDevice &&
 							options && {
-								...calcChartDeviceText(
-									categorySize,
-									Math.round(categorySize),
-									categoryDevice,
-									!!(extendedDevice || stock),
-								),
-								length: deviceLength * categoryDevice.x,
+								...calcChartDeviceText(categorySize, Math.round(categorySize), categoryDevice),
+								length:
+									(columnScale ? calcDrawingCoordinate : calcChartTickPosition)(
+										calcChartPrintAdvances(label, categoryAttrs, options).length,
+									) * categoryDevice.x,
 							}),
 					},
 				),
@@ -611,15 +621,18 @@ export function linesAndAreas(model: ChartViewModel, frame: Frame, out: string[]
 			const below = stacked ? (acc[i] ?? 0) : 0;
 			const top = below + (v ?? 0);
 			if (stacked) acc[i] = top;
-			points.push([frame.band(i), frame.value(top)]);
+			const x = frame.band(i);
+			const topY = frame.value(top);
+			const bottomY = frame.value(below);
+			points.push([x, topY]);
 			marks.push({
 				series: s,
 				index: i,
 				x: frame.band(i),
-				y: frame.value(top),
+				y: area ? (topY + bottomY) / 2 : topY,
 				radius: area ? 0 : chartMarkerRadius(s, i, 2.5, frame.powerpointPrint),
 			});
-			lower.push([frame.band(i), frame.value(below)]);
+			lower.push([x, bottomY]);
 		});
 		layers.push({
 			series: s,
@@ -636,8 +649,7 @@ export function linesAndAreas(model: ChartViewModel, frame: Frame, out: string[]
 			const poly = [...points, ...[...lower].reverse()]
 				.map(([x, y]) => `${n(x)},${n(y)}`)
 				.join(' ');
-			const opacity = frame.powerpointPrint ? '' : ' fill-opacity="0.85"';
-			out.push(`<polygon points="${poly}" fill="${color}"${opacity}${filter}/>`);
+			out.push(`<polygon points="${poly}" fill="${color}"${filter}/>`);
 			continue;
 		}
 		let segment: { x: number; y: number }[] = [];

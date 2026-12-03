@@ -3,11 +3,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateSync, inflateSync } from 'node:zlib';
 import JSZip from 'jszip';
-import { encodePng } from '../../drawingml/raster-encode';
+import { loadDocx, twips } from '../index';
 import { openPdf } from '../../pdf';
-import { loadDocx } from '../index';
 import { createFakeMeasurer, createPageStories, layoutDocumentModel } from '../layout/index';
-import { afterEach, assert, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { encodeJpeg } from '../../drawingml/raster-resample';
+import { encodePng } from '../../drawingml/raster-encode';
+import { buildVectorPdf, PdfVectorPage } from '../../pdf/write/pdf-vector';
 import {
 	anchor,
 	CHART_PARTS,
@@ -18,14 +20,15 @@ import {
 import { exportDocxPdf } from './export-pdf';
 import { DocxPdfPictures } from './pdf-pictures';
 import { DocxPdfReportBuilder } from './pdf-report';
+import { pdfGlyphLines } from './__fixtures__/word-sizes/pdf-glyphs';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const NS = `xmlns:w="${W}" xmlns:r="${R}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"`;
 const FIXTURES = join(import.meta.dirname, '../__fixtures__');
 const measurer = createFakeMeasurer();
-/** An opaque black PNG. */
-function blackPng(width = 1, height = 1, badProfile = false): Uint8Array {
+/** An opaque RGB PNG, defaulting to black when no rows are supplied. */
+function rgbPng(width = 1, height = 1, badProfile = false, rows?: Uint8Array): Uint8Array {
 	const table = Array.from({ length: 256 }, (_, n) => {
 		let c = n;
 		for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
@@ -53,11 +56,11 @@ function blackPng(width = 1, height = 1, badProfile = false): Uint8Array {
 		Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
 		chunk('IHDR', header),
 		...(profile ? [profile] : []),
-		chunk('IDAT', new Uint8Array(deflateSync(new Uint8Array((width * 3 + 1) * height)))),
+		chunk('IDAT', new Uint8Array(deflateSync(rows ?? new Uint8Array((width * 3 + 1) * height)))),
 		chunk('IEND', new Uint8Array()),
 	]);
 }
-const PNG = blackPng();
+const PNG = rgbPng();
 
 /** The decoded page content of a PDF, its standard-font text and its image objects. */
 function inspect(bytes: Uint8Array) {
@@ -278,71 +281,6 @@ describe('exportDocxPdf graphics', () => {
 		);
 	});
 
-	it('joins the right border of a short row to the next row’s top rule', async () => {
-		const rule = 'w:val="single" w:sz="6" w:color="000000"';
-		const borders = ['top', 'left', 'bottom', 'right']
-			.map((side) => `<w:${side} ${rule}/>`)
-			.join('');
-		const row = (width: number, span: number, text: string) =>
-			`<w:tr><w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/><w:gridSpan w:val="${span}"/>
-				<w:tcBorders><w:top ${rule}/><w:bottom w:val="nil"/></w:tcBorders>
-				</w:tcPr>${para(text)}</w:tc></w:tr>`;
-		const { model } = await docx(
-			`<w:tbl><w:tblPr><w:tblW w:w="3600" w:type="dxa"/><w:tblLayout w:type="fixed"/>
-				<w:tblBorders>${borders}</w:tblBorders></w:tblPr>
-				<w:tblGrid><w:gridCol w:w="1200"/><w:gridCol w:w="2400"/></w:tblGrid>
-				${row(1200, 1, 'Short')}${row(3600, 2, 'Wide')}</w:tbl>`,
-		);
-		const { bytes } = await exportDocxPdf(model, { measurer });
-		const { content } = inspect(bytes);
-		const squares = [...content.matchAll(/^([\d.]+) ([\d.]+) 0\.72 0\.72 re\nf\*/gm)];
-		const shortRowRight = squares[2];
-		assert(shortRowRight);
-		const join = squares.find(
-			(square) => square[1] === shortRowRight[1] && square[2] !== shortRowRight[2],
-		);
-		assert(join);
-		expect(
-			squares.some(
-				(square) =>
-					square[2] === join[2] && Math.abs(Number(square[1]) - Number(join[1]) - 0.72) < 0.001,
-			),
-		).toBe(true);
-	});
-
-	it.each([
-		[14, '327.266667'],
-		[15, '327.426667'],
-	])('places centered table text on Word’s grid in compatibility mode %i', async (mode, x) => {
-		const widths = [1413, 2551, 3119, 1719, 1429, 7];
-		const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
-			.map((side) => `<w:${side} w:val="single" w:sz="4"/>`)
-			.join('');
-		const row = (wide: boolean) =>
-			`<w:tr>${
-				wide ? '' : '<w:trPr><w:gridAfter w:val="1"/><w:wAfter w:w="7" w:type="dxa"/></w:trPr>'
-			}${widths
-				.slice(0, -1)
-				.map((width, i) => {
-					const mergesLast = wide && i === 4;
-					const span = mergesLast ? '<w:gridSpan w:val="2"/>' : '';
-					return `<w:tc><w:tcPr><w:tcW w:w="${width + (mergesLast ? 7 : 0)}" w:type="dxa"/>${span}</w:tcPr>
-					<w:p><w:pPr><w:ind w:left="40"/></w:pPr><w:r><w:t>${wide ? 'Wide' : 'Short'}${i}</w:t></w:r></w:p></w:tc>`;
-				})
-				.join('')}</w:tr>`;
-		const { model } = await docx(
-			`<w:tbl><w:tblPr><w:tblW w:w="10238" w:type="dxa"/><w:jc w:val="center"/>
-				<w:tblLayout w:type="fixed"/><w:tblBorders>${borders}</w:tblBorders>
-				<w:tblCellMar><w:left w:w="70" w:type="dxa"/><w:right w:w="70" w:type="dxa"/></w:tblCellMar></w:tblPr>
-				<w:tblGrid>${widths.map((width) => `<w:gridCol w:w="${width}"/>`).join('')}</w:tblGrid>
-				${row(true)}${row(false)}</w:tbl>`,
-			{ pageWidthTwips: 11907, pageHeightTwips: 16840, pageMarginTwips: 1418 },
-		);
-		const { bytes } = await exportDocxPdf({ ...model, compatibilityMode: mode }, { measurer });
-		const { content } = inspect(bytes);
-		expect(content.match(/1 0 0 -1 ([\d.]+) [\d.]+ Tm[^\n]*\(Short2\)/)?.[1]).toBe(x);
-	});
-
 	it.each([
 		['centered', 'margin', 'w:tblpXSpec="center"', ['242.09']],
 		['page offset', 'page', 'w:tblpX="1816"', ['90.744', '168.5', '218.09']],
@@ -372,88 +310,6 @@ describe('exportDocxPdf graphics', () => {
 			expect(verticalEdges.map((edge) => edge[1])).toEqual(expect.arrayContaining(rails));
 		},
 	);
-
-	it.each([
-		['text', ['45.96', '123.74', '173.3', '400.15', '549.1']],
-		['margin', ['45.84', '123.62', '173.18', '400.03', '548.98']],
-		['page', ['45.84', '123.62', '173.18', '400.03', '548.98']],
-	])(
-		'rounds floating table borders from their frame centered against %s',
-		async (anchor, rails) => {
-			const widths = [1555, 992, 4536, 2977];
-			const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
-				.map((side) => `<w:${side} w:val="single" w:sz="4"/>`)
-				.join('');
-			const columns = widths.map((w) => `<w:gridCol w:w="${w}"/>`).join('');
-			const cells = widths
-				.map((w) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr>${para('Text')}</w:tc>`)
-				.join('');
-			const row = `<w:tr><w:trPr><w:trHeight w:val="416"/></w:trPr>${cells}</w:tr>`;
-			const { model } = await docx(
-				para('Heading') +
-					`<w:tbl><w:tblPr><w:tblpPr w:horzAnchor="${anchor}" w:vertAnchor="text" w:tblpXSpec="center" w:tblpY="400"/>
-				<w:tblW w:w="10060" w:type="dxa"/><w:tblLayout w:type="fixed"/>
-				<w:tblBorders>${borders}</w:tblBorders></w:tblPr><w:tblGrid>${columns}</w:tblGrid>${row}${row}</w:tbl>` +
-					para('Below'),
-				{ pageWidthTwips: 11906, pageHeightTwips: 16838, pageMarginTwips: 1417 },
-			);
-			const { bytes } = await exportDocxPdf({ ...model, compatibilityMode: 15 }, { measurer });
-			const { content } = inspect(bytes);
-			const vertical = [...content.matchAll(/^([\d.]+) [\d.]+ 0\.48 ([\d.]+) re\nf\*/gm)];
-			expect([
-				...new Set(vertical.filter((edge) => Number(edge[2]) > 8).map((edge) => edge[1])),
-			]).toEqual(rails);
-		},
-	);
-
-	it('projects both edges of the bottom table border to the PDF page grid', async () => {
-		const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
-			.map((side) => `<w:${side} w:val="single" w:sz="4"/>`)
-			.join('');
-		const row = `<w:tr><w:trPr><w:trHeight w:val="416"/></w:trPr>
-			<w:tc><w:tcPr><w:tcW w:w="1555" w:type="dxa"/></w:tcPr>${para('First')}</w:tc>
-			<w:tc><w:tcPr><w:tcW w:w="992" w:type="dxa"/></w:tcPr>${para('Second')}</w:tc></w:tr>`;
-		const { model } = await docx(
-			para('Heading') +
-				`<w:tbl><w:tblPr><w:tblpPr w:horzAnchor="text" w:vertAnchor="page" w:tblpXSpec="center" w:tblpY="11494"/>
-				<w:tblW w:w="2547" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${borders}</w:tblBorders></w:tblPr>
-				<w:tblGrid><w:gridCol w:w="1555"/><w:gridCol w:w="992"/></w:tblGrid>${row}${row}</w:tbl>`,
-			{ pageWidthTwips: 11906, pageHeightTwips: 16838, pageMarginTwips: 1417 },
-		);
-		const { bytes } = await exportDocxPdf({ ...model, compatibilityMode: 15 }, { measurer });
-		const { content } = inspect(bytes);
-		// Word's bottom rule is 0.504 pt high here, while its top rule is 0.48 pt.
-		expect(content).toContain('234.29 224.06 77.304 0.504 re\nf*');
-		expect(content).toContain('312.07 224.06 49.08 0.504 re\nf*');
-	});
-
-	it('paints cell shading inside the printer-grid borders, including an explicitly suppressed edge', async () => {
-		const widths = [1555, 992, 4536, 2977];
-		const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
-			.map((side) => `<w:${side} w:val="single" w:sz="4"/>`)
-			.join('');
-		const row = (shaded: boolean) =>
-			`<w:tr><w:trPr><w:trHeight w:val="416"/></w:trPr>${widths
-				.map((width, index) => {
-					const left = index === 1 ? '<w:tcBorders><w:left w:val="nil"/></w:tcBorders>' : '';
-					const fill = shaded ? '<w:shd w:val="clear" w:fill="00B050"/>' : '';
-					return `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>${left}${fill}</w:tcPr>${para('Text')}</w:tc>`;
-				})
-				.join('')}</w:tr>`;
-		const { model } = await docx(
-			para('Heading') +
-				`<w:tbl><w:tblPr><w:tblpPr w:horzAnchor="text" w:vertAnchor="text" w:tblpXSpec="center" w:tblpY="400"/>
-				<w:tblW w:w="10060" w:type="dxa"/><w:tblLayout w:type="fixed"/>
-				<w:tblBorders>${borders}</w:tblBorders></w:tblPr><w:tblGrid>${widths.map((width) => `<w:gridCol w:w="${width}"/>`).join('')}</w:tblGrid>${row(true)}${row(false)}</w:tbl>`,
-			{ pageWidthTwips: 11906, pageHeightTwips: 16838, pageMarginTwips: 1417 },
-		);
-		const { bytes } = await exportDocxPdf({ ...model, compatibilityMode: 15 }, { measurer });
-		const { content } = inspect(bytes);
-		// Word begins the second fill on the centerline of the border contributed by the first cell.
-		expect(content).toMatch(/46\.44 [\d.]+ 77\.184 [\d.]+ re\nf\*/);
-		expect(content).toMatch(/123\.98 [\d.]+ 49\.32 [\d.]+ re\nf\*/);
-		expect(content).toMatch(/173\.78 [\d.]+ 226\.37 [\d.]+ re\nf\*/);
-	});
 
 	it('paints an inline text box with Word page coordinates and round corner joins', async () => {
 		const { model } = await docx(`<w:p><w:r><w:drawing><wp:inline>
@@ -489,9 +345,199 @@ describe('exportDocxPdf graphics', () => {
 		expect(content.match(/0 -1 1 0 /g)).toHaveLength(1);
 	});
 
+	it.each([
+		{ text: 'Paragraph rule', kind: 'populated' },
+		{ text: '', kind: 'empty' },
+	])(
+		'extends a lone bottom border under a $kind paragraph to Word’s rule ends',
+		async ({ text }) => {
+			const { model } = await docx(
+				`<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="000000"/></w:pBdr></w:pPr>${text && `<w:r><w:t>${text}</w:t></w:r>`}</w:p>`,
+			);
+			const { bytes } = await exportDocxPdf(model);
+			const page = await (await openPdf(bytes)).page(0);
+			expect(page.rules).toContainEqual(
+				expect.objectContaining({
+					filled: true,
+					x0: expect.closeTo(70.584, 3),
+					x1: expect.closeTo(541.534, 3),
+				}),
+			);
+		},
+	);
+
+	it('puts side rules on the Word page grid and covers the spacing between paragraphs', async () => {
+		const bordered = (text: string, before: number, after: number, secondLine = '') =>
+			`<w:p><w:pPr>
+				<w:pBdr><w:left w:val="single" w:sz="4" w:space="4" w:color="0066CC"/></w:pBdr>
+				<w:spacing w:before="${before}" w:after="${after}" w:line="360" w:lineRule="exact"/>
+				<w:ind w:left="709" w:hanging="1"/>
+			</w:pPr><w:r><w:t>${text}</w:t>${secondLine && `<w:br/><w:t>${secondLine}</w:t>`}</w:r></w:p>`;
+		const { model } = await docx(
+			bordered('Paragraph 1', 0, 160, 'Second line') +
+				bordered('Paragraph 2', 300, 0) +
+				bordered('Paragraph 3', 300, 160),
+		);
+		model.compatibilityMode = 15;
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const page = await (await openPdf(bytes)).page(0);
+		expect(page.rules).toEqual(
+			[
+				[71.996, 90.02],
+				[90.02, 116.06],
+				[116.06, 141.02],
+				[141.02, 182.06],
+			].map(([y0, y1]) =>
+				expect.objectContaining({
+					filled: true,
+					x0: expect.closeTo(101.54, 2),
+					x1: expect.closeTo(102.02, 2),
+					y0: expect.closeTo(y0!, 2),
+					y1: expect.closeTo(y1!, 2),
+				}),
+			),
+		);
+	});
+
+	it('paints a top rule above an empty paragraph in a page-anchored frame', async () => {
+		const { model } = await docx(
+			para('Body') +
+				`<w:p><w:pPr>
+					<w:framePr w:w="11702" w:h="720" w:hRule="exact" w:wrap="around" w:vAnchor="page" w:hAnchor="page" w:x="622" w:y="15084"/>
+					<w:pBdr><w:top w:val="single" w:sz="4" w:space="1"/></w:pBdr>
+					<w:ind w:left="450" w:right="1080"/>
+				</w:pPr></w:p>`,
+		);
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		expect(page.rules).toContainEqual(
+			expect.objectContaining({
+				filled: true,
+				x0: expect.closeTo(52.2, 3),
+				x1: expect.closeTo(563.74, 2),
+				y0: expect.closeTo(754.32, 2),
+				y1: expect.closeTo(754.8, 2),
+			}),
+		);
+	});
+
+	it('writes the native Word RGB operands for coloured text', async () => {
+		const { model } = await docx(
+			'<w:p><w:r><w:rPr><w:color w:val="3DA7BB"/></w:rPr><w:t>Teal</w:t></w:r><w:r><w:rPr><w:color w:val="F3933D"/></w:rPr><w:t>Orange</w:t></w:r><w:r><w:rPr><w:color w:val="01000A"/></w:rPr><w:t>Navy</w:t></w:r></w:p>',
+		);
+		const { bytes } = await exportDocxPdf(model);
+		const ops = inspect(bytes).content;
+		expect(ops).toMatch(/0\.239 0\.655 0\.733 rg\nBT[^\n]+\(Teal\) Tj/);
+		expect(ops).toMatch(/0\.953 0\.576 0\.239 rg\nBT[^\n]+\(Orange\) Tj/);
+		expect(ops).toMatch(/0\.00392 0 0\.0392 rg\nBT[^\n]+\(Navy\) Tj/);
+	});
+	it('draws the column separator to the bottom of the taller used column', async () => {
+		const paragraph = (text: string, lines: number, breaksColumn = false) => {
+			const content = Array.from({ length: lines }, () => `<w:t>${text}</w:t>`).join('<w:br/>');
+			const end = breaksColumn ? '<w:br w:type="column"/>' : '';
+			return `<w:p><w:pPr><w:spacing w:after="0" w:line="360" w:lineRule="exact"/></w:pPr><w:r>${content}${end}</w:r></w:p>`;
+		};
+		const { model } = await docx(paragraph('Left', 2, true) + paragraph('Right', 6), {
+			sectPr: '<w:cols w:num="2" w:space="720" w:sep="1"/>',
+		});
+		model.compatibilityMode = 15;
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		expect(page.rules).toContainEqual(
+			expect.objectContaining({
+				filled: true,
+				color: '#000000',
+				x0: expect.closeTo(305.69, 3),
+				x1: expect.closeTo(306.41, 3),
+				y0: expect.closeTo(72, 3),
+				y1: expect.closeTo(198.02, 3),
+			}),
+		);
+	});
+
+	it('paints borderless paragraph shading past the hanging indent on the Word page grid', async () => {
+		const { model } = await docx(
+			'<w:p><w:pPr><w:ind w:left="400" w:right="360" w:hanging="210"/><w:shd w:val="clear" w:fill="FFFF00"/><w:spacing w:line="425" w:lineRule="exact"/></w:pPr><w:r><w:t>A paragraph</w:t></w:r></w:p>',
+		);
+		model.compatibilityMode = 15;
+		const { bytes } = await exportDocxPdf(model);
+		const page = await (await openPdf(bytes)).page(0);
+		expect(page.rules).toContainEqual(
+			expect.objectContaining({
+				filled: true,
+				color: '#ffff00',
+				x0: expect.closeTo(80.064, 3),
+				x1: expect.closeTo(523.534, 3),
+				y0: expect.closeTo(71.996, 3),
+				y1: expect.closeTo(93.26, 3),
+			}),
+		);
+	});
+
+	it('paints solid table corner and rail bounds on the Word device grid', async () => {
+		const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
+			.map((side) => `<w:${side} w:val="single" w:sz="4"/>`)
+			.join('');
+		const cell = (text: string, side: 'top' | 'bottom', margin: number) => {
+			const lineBreak = side === 'top' ? '<w:br/><w:t>Continued</w:t>' : '';
+			return `<w:tc><w:tcPr><w:tcW w:w="2400" w:type="dxa"/><w:shd w:val="clear" w:fill="D9D9D9"/><w:tcMar><w:${side} w:w="${margin}" w:type="dxa"/></w:tcMar></w:tcPr><w:p><w:pPr><w:spacing w:line="200" w:lineRule="exact"/></w:pPr><w:r><w:t>${text}</w:t>${lineBreak}</w:r></w:p></w:tc>`;
+		};
+		const row = (left: string, right: string) =>
+			`<w:tr><w:trPr><w:trHeight w:val="800" w:hRule="exact"/></w:trPr>${cell(left, 'top', 60)}${cell(right, 'bottom', 80)}</w:tr>`;
+		const { model } = await docx(
+			`<w:tbl><w:tblPr><w:tblW w:w="4800" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${borders}</w:tblBorders></w:tblPr>
+			<w:tblGrid><w:gridCol w:w="2400"/><w:gridCol w:w="2400"/></w:tblGrid>
+			${row('Alpha', 'Beta')}${row('Gamma', 'Delta')}</w:tbl>`,
+		);
+		model.compatibilityMode = 15;
+		const { bytes } = await exportDocxPdf(model);
+		const { content } = inspect(bytes);
+		// Word derives upright heights from the unrounded printer rows.
+		expect(content).toContain('72.024 675.94 0.48 40.584 re\nf*');
+		// Word leaves both uprights outside the gray fill rectangle.
+		expect(content).toMatch(/0\.851 g\n72\.504 [\d.]+ 119\.54 [\d.]+ re\nf\*/);
+		// Each visual line receives a fill bounded by the cell margins. The second row's fills
+		// follow the first row's text, keeping antialiasing at adjoining horizontal rules intact.
+		const firstText = content.indexOf('(Alpha)');
+		expect(firstText).toBeGreaterThan(0);
+		const lineFill = /0\.851 g\n77\.664 [\d.]+ 109\.2 [\d.]+ re\nf\*/g;
+		expect(content.slice(0, firstText).match(lineFill)).toHaveLength(2);
+		expect(content.slice(firstText).match(lineFill)).toHaveLength(2);
+		const page = await (await openPdf(bytes)).page(0);
+		// Word 16 exports the top rail between the adjoining upright borders.
+		expect(page.rules).toContainEqual(
+			expect.objectContaining({
+				filled: true,
+				x0: expect.closeTo(72.504, 3),
+				x1: expect.closeTo(192.044, 3),
+				y0: expect.closeTo(72, 3),
+				y1: expect.closeTo(72.48, 3),
+			}),
+		);
+		expect(page.rules).toContainEqual(
+			expect.objectContaining({
+				filled: true,
+				x0: expect.closeTo(72.024, 3),
+				x1: expect.closeTo(72.504, 3),
+				y0: expect.closeTo(72, 3),
+				y1: expect.closeTo(72.48, 3),
+			}),
+		);
+		// The shared rail continues through the row's 3 pt top padding.
+		expect(page.rules).toContainEqual(
+			expect.objectContaining({
+				filled: true,
+				x0: expect.closeTo(192.05, 3),
+				x1: expect.closeTo(192.53, 3),
+				y0: expect.closeTo(72.48, 3),
+				y1: expect.closeTo(75.48, 3),
+			}),
+		);
+	});
+
 	it('keeps a large opaque PNG stream compressed in PDF and ignores unused PNG metadata', async () => {
 		const picture = `<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="width:160pt;height:160pt"><v:imagedata r:id="rId5"/></v:shape></w:pict></w:r></w:p>`;
-		const png = Buffer.concat([blackPng(160, 160, true), Buffer.of(10)]);
+		const png = Buffer.concat([rgbPng(160, 160, true), Buffer.of(10)]);
 		const { model, media } = await docx(para('Body'), { header: picture, png });
 		const { bytes, report } = await exportDocxPdf(model, { measurer, media: media! });
 		const pdf = inspect(bytes);
@@ -500,6 +546,193 @@ describe('exportDocxPdf graphics', () => {
 			'/DecodeParms << /Predictor 15 /Colors 3 /BitsPerComponent 8 /Columns 160 >>',
 		);
 		expect(pdf.images[0]).toEqual(Buffer.alloc(481 * 160));
+	});
+
+	it.each([4, 48])('chooses the PDF encoding for an opaque PNG with %d flat rows', async (flat) => {
+		const width = 96;
+		const height = 80;
+		const stride = width * 3 + 1;
+		const rows = new Uint8Array(stride * height);
+		let value = 1;
+		for (let y = flat; y < height; y++) {
+			for (let x = 1; x < stride; x++) {
+				value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
+				rows[y * stride + x] = value >>> 24;
+			}
+		}
+		const png = rgbPng(width, height, false, rows);
+		const picture =
+			'<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="width:96pt;height:80pt"><v:imagedata r:id="rId5"/></v:shape></w:pict></w:r></w:p>';
+		const { model, media } = await docx(para('Body'), { header: picture, png });
+		const { bytes, report } = await exportDocxPdf(model, { measurer, media: media! });
+		expect(report.omitted).toEqual([]);
+		const filter = flat < height / 3 ? 'DCTDecode' : 'FlateDecode';
+		expect(inspect(bytes).raw).toMatch(new RegExp(`/Width 96 /Height 80[^>]+/Filter /${filter}`));
+	});
+
+	it('recompresses standard PDF JPEG images at their original resolution', async () => {
+		const width = 32;
+		const height = 24;
+		const rgb = Uint8Array.from({ length: width * height * 3 }, (_, i) => (i * 13) % 256);
+		const jpeg = await encodeJpeg(width, height, rgb, 0.95);
+		const pictures = new DocxPdfPictures(
+			new Map([['photo', jpeg]]),
+			undefined,
+			new DocxPdfReportBuilder(),
+		);
+		await pictures.prepare([
+			{ partName: 'photo', contentType: 'image/jpeg', widthPx: 20, heightPx: 15 },
+		]);
+		const result = pictures.resource('photo');
+		expect(result).toMatchObject({ width, height, filter: 'DCTDecode' });
+		const data = Buffer.from(result!.data);
+		const qtable = data.indexOf(Uint8Array.of(0xff, 0xdb));
+		expect(qtable).toBeGreaterThan(0);
+		expect(data[qtable + 5]).toBe(8);
+	});
+
+	it.each([
+		[549, 549],
+		[550, 399],
+	])(
+		'uses Word’s 275 ppi cutoff for a %s pixel wide PNG independently of its height',
+		async (sourceWidth, width) => {
+			const picture = { partName: 'bitmap', contentType: 'image/png', widthPx: 192, heightPx: 144 };
+			const pictures = new DocxPdfPictures(
+				new Map([[picture.partName, rgbPng(sourceWidth, 330)]]),
+				undefined,
+				new DocxPdfReportBuilder(),
+			);
+			await pictures.prepare([picture]);
+			expect(pictures.resource(picture.partName)).toMatchObject({ width, height: 330 });
+		},
+	);
+
+	it('area-averages the soft mask on the same 16.16 grid as Word', async () => {
+		const width = 600;
+		const height = 450;
+		const rgba = new Uint8Array(width * height * 4);
+		for (let y = 0; y < height; y += 37)
+			for (let x = 0; x < width; x += 41) rgba.set([159, 104, 49, 255], (y * width + x) * 4);
+		const picture = { partName: 'bitmap', contentType: 'image/png', widthPx: 192, heightPx: 144 };
+		const pictures = new DocxPdfPictures(
+			new Map([[picture.partName, Uint8Array.of(1)]]),
+			() => ({ width, height, rgba }),
+			new DocxPdfReportBuilder(),
+		);
+		await pictures.prepare([picture]);
+		const resource = pictures.resource(picture.partName);
+		expect(resource).toMatchObject({ width: 399, height: 299 });
+		const nativeMaskIndices = [0, 27, 54, 55, 81, 82, 109];
+		expect(nativeMaskIndices.map((index) => resource?.alpha?.data[index])).toEqual([
+			113, 113, 80, 33, 35, 78, 113,
+		]);
+		const page = new PdfVectorPage(612, 792);
+		pictures.draw(page, picture, 10, 20);
+		expect(inspect(buildVectorPdf([page])).raw).toContain('/Matte [0 0 0]');
+	});
+
+	it('truncates premultiplied PNG samples when Word keeps the source size', async () => {
+		const picture = { partName: 'bitmap', contentType: 'image/png', widthPx: 2, heightPx: 1 };
+		const alpha = Uint8Array.of(128, 0);
+		const png = encodePng(2, 1, Uint8Array.of(51, 255, 61, 255, 255, 255), alpha);
+		const pictures = new DocxPdfPictures(
+			new Map([[picture.partName, png]]),
+			undefined,
+			new DocxPdfReportBuilder(),
+		);
+		await pictures.prepare([picture]);
+		expect(pictures.resource(picture.partName)).toMatchObject({
+			width: 2,
+			height: 1,
+			data: Uint8Array.of(25, 128, 30, 0, 0, 0),
+			alpha: { data: alpha, matte: [0, 0, 0] },
+		});
+	});
+
+	it('clips a rotated inline PNG and writes its matrix in Word page points', async () => {
+		const picture = {
+			partName: 'bitmap',
+			contentType: 'image/png',
+			widthPx: 2077200 / 9525,
+			heightPx: 428400 / 9525,
+			transform: { rotation: 315 },
+			inlinePictureFrame: { sideways: false, left: 0, top: 68, right: 0, bottom: 676910 / 9525 },
+		};
+		const pictures = new DocxPdfPictures(
+			new Map([[picture.partName, rgbPng()]]),
+			undefined,
+			new DocxPdfReportBuilder(),
+		);
+		await pictures.prepare([picture]);
+		const page = new PdfVectorPage(595.32, 841.92);
+		pictures.draw(page, picture, 85.05 / 0.75, 121.85 / 0.75, {
+			centered: false,
+			pageHeightPx: 841.9 / 0.75,
+		});
+		const { content } = page;
+		expect(content).toContain('214.39 771.12 l 210.82 771.12 l');
+		expect(content).toContain('115.54 115.54 -23.829 23.829 120.89 633.53 cm');
+	});
+
+	it('crops inline bitmap samples and their mask before writing the Word page matrix', async () => {
+		const picture = {
+			partName: 'bitmap',
+			contentType: 'image/example',
+			widthPx: 163,
+			heightPx: 55,
+			pictureFill: {
+				kind: 'picture' as const,
+				crop: { cropLeft: 0.25, cropTop: 0.25, cropRight: 0.25, cropBottom: 0.25 },
+			},
+		};
+		const rgba = Uint8Array.from(
+			Array.from({ length: 16 }, (_, i) => [i, i + 16, i + 32, i + 48]).flat(),
+		);
+		const pictures = new DocxPdfPictures(
+			new Map([[picture.partName, Uint8Array.of(1)]]),
+			() => ({ width: 4, height: 4, rgba }),
+			new DocxPdfReportBuilder(),
+		);
+		await pictures.prepare([picture]);
+		const page = new PdfVectorPage(595.32, 841.92);
+		const inline = { centered: false, pageHeightPx: 841.9 / 0.75 };
+		pictures.draw(page, picture, 96, 125.987684, inline);
+		pictures.draw(page, picture, 96, 200, inline);
+		expect(page.images.size).toBe(1);
+		expect(page.images.get('Im0')).toMatchObject({
+			width: 2,
+			height: 2,
+			data: Uint8Array.of(5, 21, 37, 6, 22, 38, 9, 25, 41, 10, 26, 42),
+			alpha: { data: Uint8Array.of(53, 54, 57, 58) },
+		});
+		expect(page.content).toContain('122.3 0 0 41.25 72 706.22 cm');
+	});
+
+	it.each([
+		[150.049, 100.001, 150, 99.968],
+		[150.001, 100.049, 149.93, 100],
+	])('fits the %s by %s point bitmap to Word’s inner twip box', async (width, height, w, h) => {
+		const picture = {
+			partName: 'bitmap',
+			contentType: 'image/png',
+			widthPx: (width * 96) / 72,
+			heightPx: (height * 96) / 72,
+		};
+		const pictures = new DocxPdfPictures(
+			new Map([[picture.partName, rgbPng()]]),
+			undefined,
+			new DocxPdfReportBuilder(),
+		);
+		await pictures.prepare([picture]);
+		const page = new PdfVectorPage(612, 792);
+		pictures.draw(page, picture, 10, 20);
+		const matrix = page.content
+			.split('\n')
+			.find((line) => line.endsWith(' cm'))
+			?.split(' ');
+		expect(Number(matrix?.[0]) * (72 / 96)).toBeCloseTo(w, 5);
+		expect(-Number(matrix?.[3]) * (72 / 96)).toBeCloseTo(h, 5);
 	});
 
 	it('offers the source GIF bytes to the host picture decoder', async () => {
@@ -624,6 +857,54 @@ describe('exportDocxPdf graphics', () => {
 		expect(xml).toContain('Edited');
 	});
 
+	it('paints a locked DrawingML canvas from its nested content bounds and preserves its source', async () => {
+		const uri = 'http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas';
+		const rect =
+			'<a:sp><a:spPr><a:xfrm><a:off x="95250" y="190500"/><a:ext cx="381000" cy="285750"/></a:xfrm><a:prstGeom prst="rect"/><a:solidFill><a:srgbClr val="4F81BD"/></a:solidFill></a:spPr></a:sp>';
+		const connector =
+			'<a:cxnSp><a:spPr><a:xfrm><a:off x="476250" y="476250"/><a:ext cx="190500" cy="95250"/></a:xfrm><a:prstGeom prst="line"/><a:ln w="12700"><a:solidFill><a:srgbClr val="385D8A"/></a:solidFill></a:ln></a:spPr></a:cxnSp>';
+		const group = `<a:grpSp><a:grpSpPr><a:xfrm><a:ext cx="952500" cy="952500"/><a:chExt cx="952500" cy="952500"/></a:xfrm></a:grpSpPr>${rect}${connector}</a:grpSp>`;
+		const canvas = `<w:drawing><wp:inline><wp:extent cx="571500" cy="381000"/><wp:effectExtent l="19050" t="0" r="0" b="0"/><wp:docPr id="1" name="Canvas"/><a:graphic><a:graphicData uri="${uri}"><lc:lockedCanvas xmlns:lc="${uri}"><a:grpSpPr/>${group}</lc:lockedCanvas></a:graphicData></a:graphic></wp:inline></w:drawing>`;
+		const loaded = await docx(`<w:p><w:r>${canvas}</w:r></w:p>${para('Caption')}`);
+		const [drawing, caption] = loaded.model.blocks;
+		expect(drawing?.type === 'paragraph' && drawing.runs[0]?.image?.shape).toMatchObject({
+			lockedCanvas: true,
+			editable: false,
+			groupExtent: { xPx: 10, yPx: 20, widthPx: 60, heightPx: 40 },
+		});
+		const { bytes } = await exportDocxPdf(loaded.model);
+		const { content } = inspect(bytes);
+		expect(content).toContain('0.309804 0.505883 0.741177 rg');
+		expect(content).toContain('0.219608 0.364706 0.541177 RG');
+		if (caption?.type === 'paragraph' && caption.runs[0]) caption.runs[0].text = 'New caption';
+		const saved = await JSZip.loadAsync(await loaded.save());
+		const xml = await saved.file('word/document.xml')?.async('string');
+		expect(xml).toContain(canvas);
+		expect(xml).toContain('New caption');
+	});
+
+	it('paints a grouped VML freeform with an even-odd hole and preserves its source path', async () => {
+		const path = 'm0,0r80,,0,40,-80,xm20,10l60,10,60,30,20,30xe';
+		const { model, save } = await docx(
+			`<w:p><w:r><w:pict><v:group xmlns:v="urn:schemas-microsoft-com:vml" style="width:80pt;height:40pt" coordsize="80,40">
+			<v:shape style="width:80;height:40" coordsize="80,40" fillcolor="#3da7bb [3204]" stroked="f" path="${path}"/>
+			</v:group></w:pict></w:r></w:p>`,
+		);
+		const { bytes, report } = await exportDocxPdf(model, { measurer });
+		const { content } = inspect(bytes);
+		expect(report.omitted).toEqual([]);
+		expect(content).toContain('0.239 0.655 0.733 rg');
+		expect(content).toMatch(/0 0 m\n106\.666667 0 l\n106\.666667 53\.333333 l/);
+		expect(content).toMatch(/26\.666667 13\.333333 m[\s\S]+?\nf\*/);
+		const block = model.blocks[0];
+		if (block?.type !== 'paragraph') throw new Error('Expected a drawing paragraph');
+		block.runs.push({ text: 'Edited' });
+		const saved = await JSZip.loadAsync(await save());
+		const xml = await saved.file('word/document.xml')!.async('string');
+		expect(xml).toContain(`path="${path}"`);
+		expect(xml).toContain('Edited');
+	});
+
 	it('paints a native footnote separator as a rule rather than looking for a picture part', async () => {
 		const { model } = await docx(
 			'<w:p><w:r><w:t>Body</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r></w:p>',
@@ -647,6 +928,63 @@ describe('exportDocxPdf graphics', () => {
 		);
 		expect(report.omitted).toEqual([]);
 		expect(inspect(bytes).content).toMatch(/\b192 1 re\nf/);
+	});
+
+	it('places the footnote separator at the font strikeout above the baseline', async () => {
+		const { model } = await docx(
+			'<w:p><w:r><w:t>Body</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r></w:p>',
+		);
+		const fontFamily = 'Carlito';
+		const face = { fontFamily, fontSize: 11 };
+		const data = readFileSync(
+			join(import.meta.dirname, '__fixtures__/fonts/FixtureMetricSans-Regular.subset.ttf'),
+		);
+		const { bytes } = await exportDocxPdf(
+			{
+				...model,
+				compatibilityMode: 14,
+				footnotes: [
+					{ id: '1', blocks: [{ type: 'paragraph', id: 'note', runs: [{ text: 'Note' }] }] },
+				],
+				footnoteSeparators: {
+					separator: {
+						id: '-1',
+						blocks: [
+							{
+								type: 'paragraph',
+								id: 'rule',
+								runs: [
+									{ ...face, text: '', noteSeparator: 'separator' },
+									{ ...face, text: 'Marker' },
+								],
+							},
+						],
+					},
+				},
+			},
+			{ fonts: [{ family: fontFamily, data }] },
+		);
+		const rule = (await (await openPdf(bytes)).page(0)).rules[0]!;
+		const marker = (await pdfGlyphLines(bytes)).find((line) => line.text === 'Marker')!;
+		expect(rule.x0).toBeCloseTo(72.024, 3);
+		expect(rule.x1 - rule.x0).toBeCloseTo(144.02, 2);
+		expect(rule.y1 - rule.y0).toBeCloseTo(0.72, 2);
+		expect(792 - marker.y - rule.y0).toBeCloseTo(2.76, 2);
+	});
+
+	it('draws 11 point superscripts and subscripts at Word’s half-point size', async () => {
+		const { model } = await docx(
+			`<w:p><w:r><w:rPr><w:sz w:val="22"/></w:rPr><w:t>Body</w:t></w:r>
+				<w:r><w:rPr><w:sz w:val="22"/><w:vertAlign w:val="superscript"/></w:rPr><w:t>Up</w:t></w:r>
+				<w:r><w:rPr><w:sz w:val="22"/><w:vertAlign w:val="subscript"/></w:rPr><w:t>Down</w:t></w:r>
+			</w:p>`,
+		);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const lines = await pdfGlyphLines(bytes);
+		const sizes = Object.fromEntries(
+			lines.map((line) => [line.text, Number(line.size.toFixed(2))]),
+		);
+		expect(sizes).toEqual({ Body: 11.04, Up: 6.96, Down: 6.96 });
 	});
 
 	it('paints Office Math text and fraction strokes as vectors in the run color', async () => {
@@ -703,6 +1041,8 @@ describe('exportDocxPdf graphics', () => {
 		// Gridlines and bars are paths; the title and axis labels are text.
 		expect(pdf.content).toMatch(/ m\n[\d. ]+ l\n[SB]\n/);
 		expect(pdf.content).toMatch(/ l\nh\nf\n/);
+		expect(pdf.content).toContain('0.082 0.376 0.51 rg');
+		expect(pdf.content).toContain('0.851 G');
 		expect(pdf.text).toContain('Sales by region');
 		expect(pdf.text).toContain('North');
 		expect(omittedKinds(report)).not.toContain('chart');
@@ -820,31 +1160,19 @@ describe('exportDocxPdf graphics', () => {
 			header: `<w:p>${shape}<w:r><w:t>Head</w:t></w:r></w:p>`,
 		});
 		const { bytes, report } = await exportDocxPdf(model, { measurer });
-		const pdf = inspect(bytes);
-		// A 36 pt square, 36 pt from the page's top-left corner: 48 px at 48 px.
-		expect(pdf.content).toMatch(/1 0 0 1 48 48 cm\n[^Q]*0 0 1 rg\n0 0 m\n48 0 l/);
-		expect(report.omitted).toEqual([]);
-	});
-
-	it('wraps body lines using the clearances above and below a floating shape', async () => {
-		const drawing = anchor(4, 'margin:left', 'page:104', 'topAndBottom', 1, {
-			widthPt: 468,
-			heightPt: 44,
-		})
-			.replace('distT="0" distB="0"', 'distT="76200" distB="63500"')
-			.replace(
-				'<wp:effectExtent l="0" t="0" r="0" b="0"/>',
-				'<wp:effectExtent l="0" t="0" r="0" b="25400"/>',
-			);
-		const { model } = await docx(
-			`<w:p><w:r><w:t>Anchor</w:t></w:r>${drawing}</w:p>${para('First')}`,
+		const page = await (await openPdf(bytes)).page(0);
+		expect(page.rules).toContainEqual(
+			expect.objectContaining({
+				kind: 'rect',
+				filled: true,
+				color: '#0000ff',
+				x0: expect.closeTo(36, 6),
+				y0: expect.closeTo(36, 6),
+				x1: expect.closeTo(72, 6),
+				y1: expect.closeTo(72, 6),
+			}),
 		);
-		const layout = layoutDocumentModel(model, { ...measurer, lineHeightOf: () => 20 });
-		const page = layout.pages[0];
-		const first = page?.columns[0]?.blocks[1];
-		if (!page || first?.kind !== 'paragraph') throw new Error('Expected the following paragraph');
-		expect((page.marginTopPx + first.yPx + (first.lines[0]?.yPx ?? 0)) * 0.75).toBeCloseTo(155);
-		expect((page.floats?.[0]?.yPx ?? 0) * 0.75).toBeCloseTo(104);
+		expect(report.omitted).toEqual([]);
 	});
 
 	it.each(['paragraph', 'page'])(
@@ -881,59 +1209,30 @@ describe('exportDocxPdf graphics', () => {
 		expect(report.omitted).toEqual([]);
 	});
 
-	it.each([
-		[678180, 751781, 53.359, 59.15],
-		[851880, 832485, 67.05, 65.523],
-		[677545, 752160, 53.327, 59.2],
-	])('fits a %d × %d EMU raster within its Word print box', async (cx, cy, width, height) => {
-		const picture = anchoredPng(9, 'page:30').replace(
-			/<wp:extent[^>]*\/>/,
-			`<wp:extent cx="${cx}" cy="${cy}"/>`,
-		);
-		const { model, media } = await docx(para('Body'), { header: `<w:p>${picture}</w:p>` });
-		const { bytes } = await exportDocxPdf(model, { measurer, media: media! });
-		const { images } = await (await openPdf(bytes)).page(0, { images: true });
-		expect(images).toHaveLength(1);
-		expect(images[0]?.width).toBeCloseTo(width, 3);
-		expect(images[0]?.height).toBeCloseTo(height, 3);
+	it('writes Word’s shape fill precision and page blending space', async () => {
+		const shape =
+			'<w:p><w:r><w:drawing><wp:inline><wp:extent cx="360000" cy="360000"/><wp:docPr id="1" name="Box"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="360000" cy="360000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="0D2C40"><a:alpha val="68000"/></a:srgbClr></a:solidFill><a:ln><a:noFill/></a:ln></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+		const { model } = await docx(shape);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const pdf = inspect(bytes);
+		const match = /\/ca ([\d.]+)/u.exec(pdf.raw);
+		expect(Number(match?.[1])).toBeCloseTo(173 / 255, 5);
+		expect(pdf.content).toContain('0.051 0.173 0.251 rg');
+		expect(pdf.raw).toContain('/Group << /Type /Group /S /Transparency /CS /DeviceRGB >>');
 	});
 
-	it.each([
-		['center', 279.35],
-		['right', 486.7],
-	])('uses the whole-twip frame width to %s an inline picture', async (alignment, left) => {
-		const graphic = anchoredPng(9, 'page:30').match(/<a:graphic>[\s\S]*<\/a:graphic>/)?.[0];
-		const picture = `<w:p><w:pPr><w:jc w:val="${alignment}"/></w:pPr><w:r><w:drawing><wp:inline>
-			<wp:extent cx="677544" cy="752160"/><wp:docPr id="9" name="Picture"/>
-			${graphic}</wp:inline></w:drawing></w:r></w:p>`;
-		const { model, media } = await docx(para('Body'), { header: picture });
-		const { bytes } = await exportDocxPdf(model, { measurer, media: media! });
-		const { images } = await (await openPdf(bytes)).page(0, { images: true });
-		expect(images).toHaveLength(1);
-		expect(images[0]?.x).toBeCloseTo(left, 3);
-	});
-
-	it('keeps colour, grayscale and black-and-white uses of the same picture distinct', async () => {
-		const color = anchoredPng(9, 'page:30');
-		const grayscale = anchoredPng(10, 'page:90', '<a:grayscl/>');
-		const bilevel = anchoredPng(11, 'page:150', '<a:grayscl/><a:biLevel thresh="50200"/>');
-		const rgb = Uint8Array.of(255, 0, 0, 0, 255, 0, 52, 31, 191, 201, 191, 217, 182, 103, 224);
-		const { model, media } = await docx(para('Body'), {
-			header: `<w:p>${color}${grayscale}${bilevel}</w:p>`,
-			png: encodePng(5, 1, rgb, Uint8Array.of(255, 128, 255, 255, 255)),
-		});
-		const { bytes, report } = await exportDocxPdf(model, { measurer, media: media! });
-		const { raw, images } = inspect(bytes);
-		expect(images).toHaveLength(3);
-		expect(images.map((pixels) => [...pixels])).toEqual(
-			expect.arrayContaining([
-				[...rgb],
-				[54, 54, 54, 182, 182, 182, 46, 46, 46, 195, 195, 195, 128, 128, 128],
-				[0, 0, 0, 255, 255, 255, 0, 0, 0, 255, 255, 255, 255, 255, 255],
-			]),
-		);
-		expect(raw.match(/\/SMask \d+ 0 R/g)).toHaveLength(3);
+	it('draws a mirrored VML line as a vector and preserves its source on save', async () => {
+		const line =
+			'<v:line xmlns:v="urn:schemas-microsoft-com:vml" style="position:absolute;flip:y" from="0,20pt" to="30pt,35pt"/>';
+		const document = await docx(`<w:p><w:r><w:pict>${line}</w:pict></w:r></w:p>`);
+		const { bytes, report } = await exportDocxPdf(document.model, { measurer });
+		const { content } = inspect(bytes);
+		expect(content).toContain('1 0 0 1 0 20 cm\n1 0 0 -1 0 0 cm');
+		expect(content).toContain('0 G\n1 w 0 J 0 j [] 0 d\n0 0 m\n40 20 l\nS');
 		expect(report.omitted).toEqual([]);
+		const saved = await JSZip.loadAsync(await document.save(document.model));
+		const xml = await saved.file('word/document.xml')?.async('string');
+		expect(xml).toContain(line);
 	});
 
 	it('draws page borders and line numbers', async () => {
@@ -955,6 +1254,34 @@ describe('exportDocxPdf graphics', () => {
 			72,
 			3,
 		);
+	});
+
+	it.each([
+		[282, [39.72, 45.36, 51]],
+		[0, [35.88, 41.52, 47.16]],
+	])('places all three line-number digits on the printer grid at distance %i', async (gap, x) => {
+		const { model } = await docx(para('Line A'), {
+			sectPr: `<w:lnNumType w:countBy="1" w:start="99" w:distance="${gap}"/>`,
+		});
+		model.sections![0]!.marginLeftTwips = twips(1417);
+		model.characterStyles = {
+			docDefaults: {},
+			warnings: [],
+			styles: {
+				LineNumber: {
+					id: 'LineNumber',
+					type: 'character',
+					formatting: { fontSize: 11, fontFamily: 'Carlito' },
+				},
+			},
+		};
+		const font = readFileSync(
+			join(import.meta.dirname, '__fixtures__/fonts/FixtureMetricSans-Regular.subset.ttf'),
+		);
+		const { bytes } = await exportDocxPdf(model, { fonts: [{ family: 'Carlito', data: font }] });
+		const line = (await pdfGlyphLines(bytes)).find((line) => line.text.startsWith('100'));
+		// The first three positions are the margin label's digits in Word 16's native PDF.
+		expect(line?.x.slice(0, 3).map((position) => Number(position.toFixed(3)))).toEqual(x);
 	});
 
 	it('measures text-relative page borders to the lines inner edge, as Word does', async () => {

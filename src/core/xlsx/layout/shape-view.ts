@@ -15,7 +15,6 @@ import type {
 	DrawingTextSpacing,
 } from '../../drawingml/types';
 import { evaluatePresetShape, lookupPresetShape } from '../../geometry/preset-shape-evaluator';
-import { rotateDelta } from '../../geometry/element-transform';
 import type { ThemePalette } from '../model';
 import type { ShapeNode } from '../model-shapes';
 import { drawingSchemeColors } from '../drawing-theme';
@@ -93,35 +92,7 @@ function paragraphText(body: DrawingTextBody, paragraph: DrawingTextParagraph) {
 	};
 }
 
-function calcRotatedTextOrigin(box: Box, rotation: number): { x: number; y: number } {
-	const unit = CALC_DRAWING_UNIT;
-	const width = Math.round(box.w / unit);
-	const height = Math.round(box.h / unit);
-	const corners = [
-		{ x: 0, y: 0 },
-		rotateDelta(width, 0, -rotation),
-		rotateDelta(0, height, -rotation),
-		rotateDelta(width, height, -rotation),
-	];
-	const integer = (value: number) => Math.sign(value) * Math.round(Math.abs(value));
-	const snapCenter = (axis: 'x' | 'y') => {
-		const coords = corners.map((point) => integer(point[axis]));
-		return Math.floor((Math.min(...coords) + Math.max(...coords)) / 2);
-	};
-	const center = rotateDelta(width / 2, height / 2, -rotation);
-	// Calc first centers the inclusive text rectangle on the integer bounds of the rotated shape.
-	return {
-		x: (snapCenter('x') - center.x + width / 2 - Math.ceil(width / 2)) * unit,
-		y: (snapCenter('y') - center.y + height / 2 - Math.ceil(height / 2)) * unit,
-	};
-}
-
-function textSvg(
-	node: ShapeNode,
-	rect: Box,
-	ctx: Context,
-	rotationOrigin?: { x: number; y: number },
-): string {
+function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 	const fallback = ctx.equations ? undefined : node.equationFallbackText;
 	const body = fallback?.body ?? node.text;
 	if (!body) return '';
@@ -256,14 +227,12 @@ function textSvg(
 			expandedFallback || calcRotation
 				? ` data-pdf-device-font-size="${(Math.round(size / devicePixel) * devicePixel) / CALC_DRAWING_UNIT}"`
 				: '';
-		const coord =
-			calcRotation && !rotationOrigin
-				? (value: number) => value - CALC_DRAWING_UNIT / 2
-				: expandedFallback || rotationOrigin
-					? calcDrawingCoordinate
-					: round;
-		const textX = coord(x) + (rotationOrigin?.x ?? 0);
-		const textY = coord(baseline) + (rotationOrigin?.y ?? 0);
+		// Rotated text uses the center of the inclusive drawing grid before the page transform.
+		const coord = calcRotation
+			? (value: number) => value - CALC_DRAWING_UNIT / 2
+			: expandedFallback
+				? calcDrawingCoordinate
+				: round;
 		const rotationGrid = calcRotation
 			? ` data-pdf-rotation-grid="${CALC_DRAWING_UNIT}" data-pdf-rotation-angle="${calcRotation}"`
 			: '';
@@ -271,7 +240,7 @@ function textSvg(
 			? ` transform="translate(${x} 0) scale(${printer.widthScale} 1) translate(${-x} 0)"`
 			: '';
 		y += line.before + line.height + line.after;
-		return `<text x="${textX}" y="${textY}" font-family="${escapeXml(line.family)}" font-size="${size}" fill="${escapeXml(line.color)}" text-anchor="${anchorAttr}"${grid}${rotationGrid}${stretch}${line.spacingPx ? ` letter-spacing="${round(line.spacingPx)}"` : ''}${line.kerning ? ` font-kerning="${line.kerning}"` : ''}${line.bold ? ' font-weight="bold"' : ''}${line.italic ? ' font-style="italic"' : ''}>${escapeXml(line.text)}</text>`;
+		return `<text x="${coord(x)}" y="${coord(baseline)}" font-family="${escapeXml(line.family)}" font-size="${size}" fill="${escapeXml(line.color)}" text-anchor="${anchorAttr}"${grid}${rotationGrid}${stretch}${line.spacingPx ? ` letter-spacing="${round(line.spacingPx)}"` : ''}${line.kerning ? ` font-kerning="${line.kerning}"` : ''}${line.bold ? ' font-weight="bold"' : ''}${line.italic ? ' font-style="italic"' : ''}>${escapeXml(line.text)}</text>`;
 	});
 	return clip ? `<g clip-path="url(#${escapeXml(clip)})">${spans.join('')}</g>` : spans.join('');
 }
@@ -400,11 +369,7 @@ function drawNode(node: ShapeNode, box: Box, ctx: Context): string {
 				{ number: (n) => String(round(n)), color: escapeXml },
 			)}</filter>`,
 		);
-	const rotationOrigin =
-		ctx.calcPrint && node.rotation && node.kind === 'shape' && !node.flipH && !node.flipV
-			? calcRotatedTextOrigin(box, node.rotation)
-			: undefined;
-	const content = body + textSvg(node, rect, ctx, rotationOrigin);
+	const content = body + textSvg(node, rect, ctx);
 	return `${open}${filter ? `<g filter="url(#${escapeXml(filter)})">${content}</g>` : content}</g>`;
 }
 

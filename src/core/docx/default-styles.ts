@@ -5,6 +5,24 @@ import type { DocumentModel } from './model';
 import { parseRunStyleCatalog } from './character-styles';
 import { parseParagraphStyleCatalog } from './paragraph-styles';
 import { parseTableStyleCatalog } from './table-styles';
+import { twips } from './units';
+
+/** Word's Normal template supplies these when the package has no document defaults. */
+export const implicitNormalParagraphStyles = {
+	docDefaults: {
+		lineSpacingTwips: twips(278),
+		lineSpacingRule: 'auto',
+		spacingAfterTwips: twips(160),
+	},
+	styles: {},
+	warnings: [],
+} satisfies NonNullable<DocumentModel['paragraphStyles']>;
+
+export const implicitNormalRunStyles = {
+	docDefaults: { fontSize: 12, fontFamily: 'Aptos' },
+	styles: {},
+	warnings: [],
+} satisfies NonNullable<DocumentModel['characterStyles']>;
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 /**

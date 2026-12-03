@@ -94,6 +94,7 @@ interface LegendEntry {
 	color: string;
 	stroke?: ChartStrokeView;
 	lineSeries?: ChartSeriesView;
+	series?: ChartSeriesView;
 }
 
 const TREND_NAMES = {
@@ -210,6 +211,7 @@ function legendEntries(model: ChartViewModel, calcPrint = false): LegendEntry[] 
 				label: s.name,
 				color: s.color,
 				...(type === 'line' ? { lineSeries: s } : {}),
+				...(type === 'scatter' ? { series: s } : {}),
 			})),
 	);
 }
@@ -268,7 +270,8 @@ function automaticLegend(
 	const pos = model.legendPosition;
 	const attrs = chartTextAttributes(model, 'legend')!;
 	const size = attrs.size ?? 10;
-	const rowH = Math.max(16, size * 1.4);
+	const wordScatter = options.wordAxisTitleLayout && model.type === 'scatter' && (pos === 'l' || pos === 'r') && !hasManualLayoutFields(model.legendLayout);
+	const rowH = Math.max(16, size * (wordScatter ? 1.875 : 1.4));
 	const lineKeys = options.calcPrint && entries.some(({ lineSeries }) => lineSeries);
 	const measuredLineKeys = lineKeys && model.type !== 'stock';
 	const comboKeys = measuredLineKeys && !!model.extraGroups?.length;
@@ -284,20 +287,12 @@ function automaticLegend(
 			? calcChartDrawingScale(frame.width, frame.height)
 			: undefined);
 	const legendTypography = legendDevice
-		? {
-				...attrs,
-				...calcChartDeviceText(
-					legendSize,
-					Math.round(legendSize),
-					legendDevice,
-					!!(placeholder || model.type === 'histogram'),
-				),
-			}
+		? { ...attrs, ...calcChartDeviceText(legendSize, Math.round(legendSize), legendDevice) }
 		: attrs;
 	// Calc reserves a fixed line length and derives the key height from the legend font.
 	// Combined charts exclude both end coordinates when painting the key.
 	const keyHeight = measuredKeys ? calcChartTickPosition(size * 0.6) : undefined;
-	const keyWidth = measuredLineKeys
+	const keyWidth = wordScatter ? chartPointsToPixels(19.2) : measuredLineKeys
 		? ((entries.some(({ lineSeries }) => lineSeries?.stroke?.dash) ? 1600 : 800) -
 				(comboKeys ? 2 : 0)) *
 			CSS_PX_PER_HUNDREDTH_MM
@@ -339,7 +334,7 @@ function automaticLegend(
 		);
 		const total = widths.reduce((a, b) => a + b, 0) + entryGap * (widths.length - 1);
 		// Each column key and its following space share an edge on the drawing grid.
-		const entryInset = columnDevice || placeholder ? CSS_PX_PER_HUNDREDTH_MM : 0;
+		const entryInset = columnDevice ? CSS_PX_PER_HUNDREDTH_MM : 0;
 		let x = area.x + Math.max(0, (area.w - total) / 2) - entryInset;
 		const y =
 			(pos === 't' ? area.y + 4 : area.y + area.h - rowH + 4) +
@@ -371,26 +366,19 @@ function automaticLegend(
 				measuredKeys && !legendDevice
 					? { ...attrs, size: calcChartFontSize(size) }
 					: legendTypography;
-			const textX = x + (keyWidth + labelGap) * (comboKeys ? 1 : (legendDevice?.x ?? 1));
+			const textX = x + (keyWidth + labelGap) * (legendDevice?.x ?? 1);
 			const textY = y + (placeholder ? 7.5 : 8);
-			const baseline =
-				comboKeys && legendDevice
-					? calcChartTickPosition(textY / legendDevice.y) * legendDevice.y
-					: textY;
-			const labelX =
-				placeholder && legendDevice
-					? calcChartTickPosition(textX / legendDevice.x) * legendDevice.x
-					: textX;
-			out.push(text(labelX, baseline, label, typography));
-			x += w + entryGap - (comboKeys ? CSS_PX_PER_HUNDREDTH_MM : entryInset);
+			out.push(text(textX, textY, label, typography));
+			x += w + entryGap - entryInset;
 		});
 		return pos === 't'
 			? { x: area.x, y: area.y + rowH + 4, w: area.w, h: area.h - rowH - 4 }
 			: { x: area.x, y: area.y, w: area.w, h: area.h - rowH - 4 };
 	}
+	const labelInset = wordScatter ? keyWidth + size * 0.23 : 12;
 	const width = Math.min(
 		area.w * 0.35,
-		extentOf(entries.map((e) => chartTextWidth(e.label, attrs, options))).max + keyWidth + 14,
+		extentOf(entries.map((e) => chartTextWidth(e.label, attrs, options))).max + (wordScatter ? labelInset + chartPointsToPixels(4.2) : keyWidth + 14),
 	);
 	if (options.powerpointPrint?.measureText && !hasManualLayoutFields(model.legendLayout)) {
 		const metrics = { ...options, measureText: options.powerpointPrint.measureText };
@@ -438,14 +426,20 @@ function automaticLegend(
 	entries.forEach((e, i) => {
 		const y = y0 + i * rowH;
 		if (y + rowH > area.y + area.h + 2) return;
-		out.push(legendKey(e, x, y + 3, keyWidth, keyHeight));
+		const baseline = y + (wordScatter ? rowH - size / 3 : 11);
+		if (wordScatter && e.series) {
+			const center = baseline - size * 0.29;
+			if (e.series.showLine !== false) {
+				const stroke = e.series.stroke ?? { color: e.color, width: 2 };
+				out.push(`<line x1="${x}" x2="${x + keyWidth}" y1="${center}" y2="${center}" ${strokeAttributes(stroke)}/>`);
+			}
+			if (e.series.marker)
+				out.push(chartSeriesMarkerSvg({ color: e.color, marker: e.series.marker }, 0, x + keyWidth / 2, center));
+		} else out.push(legendKey(e, x, y + 3, keyWidth, keyHeight));
 		out.push(
 			text(
-				legendDevice && (placeholder || model.type === 'histogram')
-					? (calcChartTickPosition(x / legendDevice.x) + keyWidth + 4 - CSS_PX_PER_HUNDREDTH_MM) *
-							legendDevice.x
-					: x + (keyWidth + 4) * (legendDevice?.x ?? 1),
-				y + 11,
+				x + (wordScatter ? labelInset : (keyWidth + 4) * (legendDevice?.x ?? 1)),
+				baseline,
 				fitChartText(e.label, width - keyWidth - 8, attrs, options),
 				legendTypography,
 			),

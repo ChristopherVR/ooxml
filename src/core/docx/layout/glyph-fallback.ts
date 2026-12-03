@@ -34,6 +34,9 @@ export function runsWithGlyphFallback(
 		...style,
 		text,
 		fontFamily: family,
+		...(family === font.family
+			? {}
+			: { authoredFontFamily: run.authoredFontFamily ?? font.family }),
 		sourceLength: text.length,
 		...(family === font.family && fontFallback ? { fontFallback } : {}),
 		...(index === groups.length - 1 && breakAfter ? { breakAfter } : {}),

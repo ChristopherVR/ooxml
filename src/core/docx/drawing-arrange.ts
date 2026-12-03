@@ -176,16 +176,22 @@ export function ungroupDrawingShapes(
 	if (!shape.groupCanUngroup || !extent || shape.rotation || shape.flipH || shape.flipV) return [];
 	const sx = box.width / extent.widthPx;
 	const sy = box.height / extent.heightPx;
-	return (shape.groupChildren ?? []).map((child) => ({
-		box: {
-			x: box.x + (child.xPx - extent.xPx) * sx,
-			y: box.y + (child.yPx - extent.yPx) * sy,
-			width: child.widthPx * sx,
-			height: child.heightPx * sy,
-		},
-		shape: child.shape,
-		...(child.identity ? { identity: child.identity } : {}),
-	}));
+	return (shape.groupChildren ?? []).flatMap((child) =>
+		child.shape
+			? [
+					{
+						box: {
+							x: box.x + (child.xPx - extent.xPx) * sx,
+							y: box.y + (child.yPx - extent.yPx) * sy,
+							width: child.widthPx * sx,
+							height: child.heightPx * sy,
+						},
+						shape: child.shape,
+						...(child.identity ? { identity: child.identity } : {}),
+					},
+				]
+			: [],
+	);
 }
 
 /** Computes the next stable order of one text layer. */

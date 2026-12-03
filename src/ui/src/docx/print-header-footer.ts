@@ -10,6 +10,7 @@ import {
 	pageNumberValues,
 	headerFooterSlotForPage,
 	type LayoutPageBox,
+	type LayoutReviewOptions,
 	type TextMeasurer,
 } from 'ooxml-core/docx/layout';
 import { printPicture, renderStoryBlocks, type PictureUrl } from './print-layout';
@@ -90,9 +91,20 @@ export function createPageDecorator(
 	pictureUrl: PictureUrl | undefined,
 	reviewDisplayMode: ReviewDisplayMode,
 	measurer: TextMeasurer,
+	englishHyphenation?: LayoutReviewOptions['englishHyphenation'],
 ) {
 	const numbers = pageNumberValues(model, pages);
-	const stories = createPageStories(model, pages, measurer, { reviewDisplayMode }, undefined, now);
+	const stories = createPageStories(
+		model,
+		pages,
+		measurer,
+		{
+			reviewDisplayMode,
+			...(englishHyphenation && { englishHyphenation }),
+		},
+		undefined,
+		now,
+	);
 	return (sheet: HTMLElement, index: number) => {
 		const page = pages[index];
 		if (!page) return;

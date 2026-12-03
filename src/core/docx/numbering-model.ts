@@ -10,6 +10,7 @@ export interface NumberingMarkerFormat {
 	italic?: boolean;
 	/** `#rrggbb`; automatic colour is represented by omission. */
 	color?: string;
+	textScene3d?: import('./model-run').TextRun['textScene3d'];
 }
 /** A `w:numPicBullet` picture: the image part resolved through the numbering part's relationships. */
 export interface NumberingPictureBullet {

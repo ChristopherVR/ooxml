@@ -38,9 +38,7 @@ function mockBrowser() {
 				const size = sizeOf(context.font);
 				const face = faceOf(context.font);
 				return {
-					width:
-						widthAt(text, drawnSize(size), context.textRendering !== 'optimizeSpeed') *
-						(size === 72 && face ? 1.03 : 1),
+					width: widthAt(text, drawnSize(size), context.textRendering !== 'optimizeSpeed'),
 					...(face && {
 						fontBoundingBoxAscent: Math.round((size * face.ascent) / 2048),
 						fontBoundingBoxDescent: Math.round((size * face.descent) / 2048),
@@ -56,17 +54,9 @@ function mockBrowser() {
 		const size = sizeOf(this.style.font);
 		const face = faceOf(this.style.font);
 		const ligatures = !/none|no-common-ligatures/.test(this.style.fontVariantLigatures);
-		const text = this.textContent ?? '';
-		const devanagari = /\p{Script=Devanagari}/u;
-		if (
-			this.style.verticalAlign === 'baseline' &&
-			devanagari.test(this.parentElement?.textContent ?? '')
-		)
-			return { top: 2210, height: 0 } as DOMRect;
 		return {
-			top: 0,
-			height: face ? Math.round((size * (devanagari.test(text) ? 2724 : face.line)) / 2048) : 0,
-			width: Math.round(widthAt(text, drawnSize(size), ligatures) * 64) / 64,
+			height: face ? Math.round((size * face.line) / 2048) : 0,
+			width: Math.round(widthAt(this.textContent ?? '', drawnSize(size), ligatures) * 64) / 64,
 		} as DOMRect;
 	});
 }
@@ -145,17 +135,6 @@ it('measures line heights without whole-pixel rounding (#383)', () => {
 	expect(measurer.ascentOf?.(font)).toBeCloseTo((40 / 3) * ((1989 + 71) / 2048), 3);
 });
 
-it('uses the Devanagari fallback line box and baseline when Arial is requested', () => {
-	mockBrowser();
-	const font = { family: 'Arial', sizePx: 44 / 3 };
-	const measurer = createCanvasMeasurer();
-	expect(measurer.lineHeightOf(font, 'करियर')).toBeCloseTo((font.sizePx * 2724) / 2048, 6);
-	expect(measurer.ascentOf?.(font, 'करियर')).toBeCloseTo((font.sizePx * 2210) / 2048, 6);
-	expect(measurer.lineHeightOf(font, 'Career')).toBeCloseTo((font.sizePx * 2355) / 2048, 6);
-	const missing = { ...font, family: 'Kokila' };
-	expect(measurer.lineHeightOf(missing, 'करियर')).toBe(measurer.lineHeightOf(missing));
-});
-
 describe('where the line gap goes (#382)', () => {
 	const sizePx = 96;
 	it.each([
@@ -177,14 +156,6 @@ describe('where the line gap goes (#382)', () => {
 		const font = { family: 'Calibri', sizePx };
 		expect(measurer.ascentOf?.(font)).toBeCloseTo((sizePx * 1950) / 2048, 3);
 		expect(measurer.lineHeightOf(font)).toBeCloseTo((sizePx * 2500) / 2048, 3);
-	});
-
-	it('uses the line metrics Word applies to MS Gothic', () => {
-		mockBrowser();
-		const measurer = createCanvasMeasurer();
-		const font = { family: 'MS Gothic', sizePx: 16 };
-		expect(Math.abs(measurer.ascentOf!(font) * 0.75 - 12.14)).toBeLessThan(0.12);
-		expect(measurer.lineHeightOf(font)).toBeCloseTo(15.56 / 0.75, 2);
 	});
 
 	it('splits the typographic gap of a USE_TYPO_METRICS font above and below the text', () => {

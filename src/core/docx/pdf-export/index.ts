@@ -2,20 +2,31 @@
 // Node: `exportDocxPdf` lays the document out and writes real text and vector graphics, measuring
 // with the supplied font files (`createFontFileMeasurer`) unless a measurer is given.
 // `ooxml-ui/docx`'s `exportDocxPdf` wraps it with the canvas measurer Print Layout uses.
-export {
-	exportDocxPdf,
-	type DecodedPicture,
-	type DocxPdfBookmarks,
-	type DocxPdfConformance,
-	type DocxPdfFontMeasurement,
-	type DocxPdfMarkupBalloons,
-	type DocxPdfMedia,
-	type DocxPdfOmittedKind,
-	type DocxPdfOptions,
-	type DocxPdfPictureDecoder,
-	type DocxPdfReport,
-	type DocxPdfResult,
-	type DocxPdfUaConformance,
+import type { DocumentModel } from '../model';
+import type { DocxPdfOptions, DocxPdfResult } from './export-pdf';
+
+/** Load the writer on first use. Fonts and page marks can be used on their own. */
+export async function exportDocxPdf(
+	model: DocumentModel,
+	options?: DocxPdfOptions,
+): Promise<DocxPdfResult> {
+	const { exportDocxPdf: write } = await import('./export-pdf');
+	return write(model, options);
+}
+
+export type {
+	DecodedPicture,
+	DocxPdfBookmarks,
+	DocxPdfConformance,
+	DocxPdfFontMeasurement,
+	DocxPdfMarkupBalloons,
+	DocxPdfMedia,
+	DocxPdfOmittedKind,
+	DocxPdfOptions,
+	DocxPdfPictureDecoder,
+	DocxPdfReport,
+	DocxPdfResult,
+	DocxPdfUaConformance,
 } from './export-pdf';
 export {
 	createEstimatedMeasurer,

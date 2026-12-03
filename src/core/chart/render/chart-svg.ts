@@ -11,6 +11,7 @@ import type { ChartViewModel } from './chart-view';
 import { chartAreaRect, chartTextAttributes, chartGradientPaint } from './chart-svg-appearance';
 import { chartLegendSvg } from './chart-svg-legend';
 import { chartRichTitleSvg } from './chart-svg-title-text';
+import { chartAxisTitlesSvg } from './chart-svg-axis-titles';
 import {
 	calcChartDeviceText,
 	calcChartDrawingScale,
@@ -165,7 +166,7 @@ export function renderChartSvg(
 	if (calcPlaceholder) {
 		if (model.type === 'waterfall' && area.w > 4 && area.h > 4)
 			out.push(cartesianSvg(model, area, { width: w, height: h }, options));
-		out.push(calcChartPlaceholderSvg(w, h, options, model.type !== 'waterfall'));
+		out.push(calcChartPlaceholderSvg(w, h, options));
 	} else if (area.w > 4 && area.h > 4) {
 		if (chart3DApplies(model)) out.push(chart3DSvg(model, area));
 		else if (model.type === 'surface' && model.surfaceContour)
@@ -173,12 +174,18 @@ export function renderChartSvg(
 		else if (model.type === 'regionMap')
 			out.push(regionMapSvg(model, area, options.mapApproximationLabel));
 		else if (model.type === 'pie' || model.type === 'doughnut')
-			out.push(pieSvg(model, area, !!options.powerpointPrint));
+			out.push(pieSvg(model, area, options));
 		else if (model.type === 'funnel') out.push(funnelSvg(model, area));
 		else if (model.type === 'radar') out.push(radarSvg(model, area));
 		else if (model.type === 'treemap') out.push(treemapSvg(model, area));
 		else if (model.type === 'sunburst') out.push(sunburstSvg(model, area));
-		else out.push(cartesianSvg(model, area, { width: w, height: h }, options));
+		else {
+			const axes = chartAxisTitlesSvg(model, area, { width: w, height: h }, options);
+			out.push(
+				cartesianSvg(model, axes.plot, { width: w, height: h }, options, axes.categoryTitleReserve),
+				axes.markup,
+			);
+		}
 	}
 	if (foregroundTitle && options.calcPrint) out.push(foregroundTitle);
 	if (legend.foreground || options.calcPrint) out.push(legend.markup);

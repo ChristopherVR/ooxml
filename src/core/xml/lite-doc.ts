@@ -2,6 +2,7 @@
 // `LiteElement` trees with namespace scope tracking, inline `XmlParseLimits` and DTD/ENTITY
 // enforcement, optional source spans, and transparent `parseReadOnlyXml` fallback to `parseXml`.
 import { LiteDeclinedError, LiteDocument, LiteElement, XMLNS_NS, XML_NS } from './lite-node';
+import { normalizeXmlLineEndings } from './line-endings';
 import {
 	DEFAULT_XML_LIMITS,
 	XmlLimitError,
@@ -36,7 +37,6 @@ const ENTITIES: ReadonlyMap<string, string> = new Map([
 	['apos', "'"],
 ]);
 const REFERENCE = /&(?:(?:#x([0-9A-Fa-f]+)|#([0-9]+)|([A-Za-z]+));)?/g;
-const LINE_ENDS = /[\r\u0085\u2028\u2029]/;
 const ATTR_SPACE = /[\t\n\r]/;
 const ATTR_SPACE_G = /[\t\n\r]/g;
 const DECLARATIONS = /<!DOCTYPE|<!ENTITY/i;
@@ -44,12 +44,6 @@ const EMPTY_NS: ReadonlyMap<string, string> = new Map();
 
 export const isXmlSpace = (code: number): boolean =>
 	code === 32 || code === 9 || code === 10 || code === 13;
-
-export function normalizeXmlLineEndings(xml: string): string {
-	return LINE_ENDS.test(xml)
-		? xml.replace(/\r[\n\u0085]/g, '\n').replace(/[\r\u0085\u2028\u2029]/g, '\n')
-		: xml;
-}
 
 /** Decodes XML entity and numeric character references; returns `undefined` if malformed. */
 export function decodeXmlEntities(text: string): string | undefined {

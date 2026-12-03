@@ -13,7 +13,7 @@ import type { TextMeasurer } from './measure';
 import { DIRECT_SPAN_SUM } from './grid-sums';
 import { cellRange, TWIP_PX, type ContentRange } from './table-autofit-measure';
 import { distributeColumns, type AutofitColumn } from './table-autofit-distribute';
-import { nestedFrameProfile, tableFrameWidth } from './nested-frame-profile';
+import { nestedFrameProfile } from './nested-frame-profile';
 
 type Table = Extract<LayoutBlock, { kind: 'table' }>;
 
@@ -238,31 +238,36 @@ export function resolveTableAutofit(
 	const hit = cache.get(table);
 	if (hit && hit.availablePx === availablePx && hit.measurer === measurer) return hit.result;
 	const columns = measureColumns(table, autofit.columns, measurer, note);
-	const first = table.rows[0]?.cells[0]?.padding;
-	const last = table.rows[0]?.cells.at(-1)?.padding;
+	const firstCell = table.rows[0]?.cells[0];
+	const lastCell = table.rows[0]?.cells.at(-1);
+	const first = firstCell?.padding;
+	const last = lastCell?.padding;
 	const gridRoom = availablePx - frameOverhang(table);
-	const overhang = autofit.legacyMargins ? (first?.left ?? 0) : 0;
 	const reference = autofit.legacyMargins
 		? gridRoom + (first?.left ?? 0) + (last?.right ?? 0)
 		: gridRoom;
-	const target = {
-		availablePx: gridRoom + overhang - Math.max(0, table.indentPx ?? 0),
+	const fitsPreferredWidths =
+		autofit.legacyMargins &&
+		autofit.widthPx === undefined &&
+		autofit.widthFraction === undefined &&
+		columns.every((column) => column.preferredPx !== undefined) &&
+		columns.reduce((sum, column) => sum + Math.max(column.minPx, column.preferredPx ?? 0), 0) <=
+			reference - Math.max(0, table.indentPx ?? 0) + 1e-6;
+	const limit = fitsPreferredWidths
+		? reference
+		: gridRoom + (autofit.legacyMargins ? (first?.left ?? 0) : 0);
+	// The floating frame adds the outer half strokes back to the resulting grid width.
+	const outsideStroke = table.floating
+		? ((firstCell?.borders?.left?.widthPx ?? 0) + (lastCell?.borders?.right?.widthPx ?? 0)) / 2
+		: 0;
+	const widths = distributeColumns(columns, {
+		availablePx: limit - Math.max(0, table.indentPx ?? 0),
 		...(autofit.widthPx !== undefined
 			? { targetPx: autofit.widthPx }
 			: autofit.widthFraction !== undefined
-				? { targetPx: autofit.widthFraction * reference }
+				? { targetPx: autofit.widthFraction * Math.max(0, reference - outsideStroke) }
 				: {}),
-	};
-	let widths = distributeColumns(columns, target).map((twips) => twips * TWIP_PX);
-	if (columns.length === 1 && target.targetPx === undefined && !autofit.fitParentCell) {
-		// Word wraps even an unbreakable word inside a single-column automatic table at the margin.
-		// Modern tables fit the painted frame. Legacy tables let the cell margins overhang it.
-		const indent = (table.indentPx ?? 0) + (table.alignFirstCellText ? (first?.left ?? 0) : 0);
-		const frame = autofit.legacyMargins ? undefined : nestedFrameProfile(table, undefined, true);
-		const gridLimit = reference - Math.max(0, indent) - tableFrameWidth(0, frame);
-		if (columns[0]!.minPx > gridLimit && gridLimit > 0)
-			widths = [Math.round(gridLimit / TWIP_PX) * TWIP_PX];
-	}
+	}).map((twips) => twips * TWIP_PX);
 	// offsets[i] is the left edge of column i; offsets[widths.length] is the table width.
 	const offsets: number[] = new Array(widths.length + 1);
 	let runningOffset = 0;

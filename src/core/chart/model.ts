@@ -127,6 +127,8 @@ export interface ChartAxis {
 	minorGridlinesSpPr?: ChartShapeProperties;
 	title?: ChartTitle;
 	numberFormat?: ChartNumberFormat;
+	/** The linked cell's worksheet format, resolved for rendering. Never written as chart XML. */
+	dateAxisSourceFormat?: { id: number; code?: string };
 	/** `cross`, `in`, `out`, `none`. */
 	majorTickMark?: string;
 	minorTickMark?: string;

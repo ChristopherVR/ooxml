@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutParagraph, LayoutTable } from './input';
 import { layoutSections } from './page-flow';
+import { twips } from '../units';
 
 const measure = { widthOf: (text: string) => text.length * 5, lineHeightOf: () => 16 };
 const paragraph = (id: string, widowControl: boolean): LayoutParagraph => ({
@@ -25,14 +26,14 @@ const table = (widowControl: boolean): LayoutTable => ({
 	})),
 });
 /** Each page's rows, as the lines of their first cell. */
-function pages(widowControl: boolean, content = table(widowControl)) {
+function pages(widowControl: boolean, content = table(widowControl), trailingSpace = false) {
 	const result = layoutSections(
 		{
 			sections: [
 				{
 					page: {
 						widthPx: 200,
-						heightPx: 80,
+						heightPx: trailingSpace ? 100 : 80,
 						marginTopPx: 0,
 						marginRightPx: 0,
 						marginBottomPx: 0,
@@ -109,4 +110,9 @@ describe('table rows and widow control', () => {
 			expect(pages(enabled, source)).toEqual(expected);
 		},
 	);
+	it('keeps the final paragraph spacing with its line when a row almost fits', () => {
+		const whole = [[2], [1]];
+		expect(pages(true, table(true), true)).toEqual([[whole, whole], [whole]]);
+		expect(pages(false, table(false), true)).toEqual([[whole, whole, [[1], [1]]], [[[1], []]]]);
+	});
 });

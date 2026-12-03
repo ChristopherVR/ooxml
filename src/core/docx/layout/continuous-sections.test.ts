@@ -1,10 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { createDocument, loadDocx, sectionsOf } from '../index';
+import { createDocument, loadDocx, sectionsOf, type DocumentModel } from '../index';
 import { createFakeMeasurer, type TextMeasurer } from './measure';
 import { layoutDocumentModel } from './layout';
 import { layoutSections } from './page-flow';
 import type { LayoutPageGeometry, LayoutParagraph } from './input';
+import { twips } from '../units';
 
 const fixture = (name: string) =>
 	new URL(`./fixtures/continuous-sections/${name}`, import.meta.url);
@@ -109,6 +110,115 @@ describe('native Word continuous section references', () => {
 });
 
 describe('continuous section flow', () => {
+	it('keeps the line of an empty section between a page break and a continuous section', () => {
+		const model: DocumentModel = {
+			warnings: [],
+			page: {
+				width: page.widthPx,
+				height: page.heightPx,
+				marginLeft: 0,
+				marginRight: 0,
+				marginTop: 0,
+				marginBottom: 0,
+			},
+			blocks: [
+				{ type: 'paragraph', id: 'first', runs: [{ text: 'Page one' }] },
+				{ type: 'paragraph', id: 'mark', runs: [{ text: '' }] },
+				{ type: 'paragraph', id: 'body', runs: [{ text: 'Page two' }] },
+			],
+		};
+		const section = sectionsOf(model)[0]!;
+		model.sections = [
+			{ ...section, endsAtBlockId: 'first' },
+			{ ...section, type: 'nextPage', endsAtBlockId: 'mark' },
+			{ ...section, type: 'continuous' },
+		];
+		const { pages } = layoutDocumentModel(model, measurer);
+		expect(pages).toHaveLength(2);
+		expect(pages[1]?.columns.flatMap((column) => column.blocks)).toMatchObject([
+			{ blockId: 'mark', yPx: 0, heightPx: 20 },
+			{ blockId: 'body', yPx: 20 },
+		]);
+	});
+
+	it('justifies the last line at a legacy section break if expansion is enabled', () => {
+		const model: DocumentModel = {
+			warnings: [],
+			page: {
+				width: 200,
+				height: 100,
+				marginLeft: 0,
+				marginRight: 0,
+				marginTop: 0,
+				marginBottom: 0,
+			},
+			blocks: [
+				{ type: 'paragraph', id: 'p1', align: 'justify', runs: [{ text: 'Final words' }] },
+				{ type: 'paragraph', id: 'p2', align: 'justify', runs: [{ text: 'Next paragraph' }] },
+			],
+		};
+		const section = sectionsOf(model)[0]!;
+		model.sections = [{ ...section, endsAtBlockId: 'p1' }, section];
+		const endX = (options: Partial<DocumentModel>) => {
+			const { pages } = layoutDocumentModel({ ...model, ...options }, measurer);
+			const block = pages[0]?.columns[0]?.blocks[0];
+			const last = block?.kind === 'paragraph' && block.lines[0]?.fragments.at(-1);
+			if (!last) throw new Error('Expected section text');
+			return last.xPx + last.widthPx;
+		};
+		expect(endX({ compatibilityMode: 14 })).toBe(200);
+		expect(endX({ compatibilityMode: 15 })).toBe(55);
+		expect(endX({ compatibilityMode: 14, doNotExpandShiftReturn: true })).toBe(55);
+	});
+
+	it('balances double-spaced paragraphs before the next continuous section', () => {
+		const sheet = { ...page, heightPx: 480 };
+		const blocks = Array.from({ length: 10 }, (_, i) => ({
+			...paragraph(`field-${i + 1}`),
+			lineSpacingTwips: twips(480),
+		}));
+		const { pages } = layoutSections(
+			{
+				sections: [
+					{ page: sheet, blocks: [paragraph('before')] },
+					{ page: sheet, break: 'continuous', columns: { count: 2, gapPx: 10 }, blocks },
+					{ page: sheet, break: 'continuous', blocks: [paragraph('after')] },
+				],
+			},
+			measurer,
+		);
+		expect(pages).toHaveLength(1);
+		expect(pages[0]?.columns.map((column) => column.blocks.map((box) => box.blockId))).toEqual([
+			['before'],
+			['field-1', 'field-2', 'field-3', 'field-4', 'field-5'],
+			['field-6', 'field-7', 'field-8', 'field-9', 'field-10'],
+			['after'],
+		]);
+		expect(pages[0]?.columns[3]?.startYPx).toBe(220);
+	});
+
+	it('keeps the continued columns above the physical page footer', () => {
+		const result = layoutSections(
+			{
+				storyMargins: (pages) => {
+					const footerInsetPx = pages.length === 1 ? 40 : 0;
+					return { marginTopPx: 0, marginBottomPx: footerInsetPx, footerInsetPx };
+				},
+				sections: [
+					{ page, blocks: [paragraph('before')] },
+					{ page, break: 'continuous', blocks: [paragraph('after', 6)] },
+				],
+			},
+			measurer,
+		);
+		const continued = result.pages[0]?.columns[1]?.blocks[0];
+		expect(continued).toMatchObject({ blockId: 'after', yPx: 20, heightPx: 40 });
+		expect(result.pages[1]?.columns[0]?.blocks[0]).toMatchObject({
+			blockId: 'after',
+			heightPx: 80,
+		});
+	});
+
 	it('balances continuous body bands above the original physical page footnotes', () => {
 		const withNote = (id: string): LayoutParagraph => ({
 			...paragraph(id),

@@ -15,9 +15,9 @@ import {
 } from '../drawingml/index';
 import type { DrawingColor, DrawingFill, DrawingLine, DrawingSvgShadow } from '../drawingml/index';
 import { evaluatePresetShape, lookupPresetShape } from '../geometry/preset-shape-evaluator';
-import { imageRectFromCrop } from '../geometry/picture-crop';
 import { normalizeHexColor } from '../color/color-primitives';
 import { automaticTextColor } from '../color/contrast';
+import { appendGroupedChart } from './chart-paint';
 import { diagramColorTheme } from './diagram-theme';
 import {
 	DEFAULT_SHAPE_FILL,
@@ -33,7 +33,9 @@ import { appendSvg, createSvg, setSvgAttributes } from '../drawingml/svg-element
 import { appendShapeEffectFilter } from '../drawingml/shape-effect-filter';
 import { appendShapeReflection } from '../drawingml/shape-reflection';
 import { buildXml, parseXml, type XmlElement } from '../xml/index';
+import { wordShapeExtentPx } from './drawing-units';
 import { EMU_PER_PIXEL } from './units';
+import type { TextMeasurer } from './layout/measure';
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
@@ -63,10 +65,13 @@ export interface ShapeAppearance {
 	fill: string;
 	stroke: string;
 	strokeWidthPx: number;
+	strokeJoin: 'round' | 'bevel' | 'miter';
 	dash?: string;
-	lineJoin?: NonNullable<DrawingLine['join']>['kind'];
 	lineCap?: 'round' | 'square';
 }
+
+// Word's defaults depend on the preset, even when the shapes share the same theme line.
+const ROUND_OUTLINE_PRESETS = new Set(['rect', 'ellipse', 'rtTriangle']);
 
 /** Resolves `spPr` fill, falling back to `wps:style/a:fillRef` through the theme format scheme (#585). */
 function resolvedShapeFill(spec: ShapeSpec, theme?: ThemeCatalog): DrawingFill | undefined {
@@ -83,24 +88,18 @@ function resolvedShapeFill(spec: ShapeSpec, theme?: ThemeCatalog): DrawingFill |
 	return spec.fillRef.color ? { kind: 'solid', color: spec.fillRef.color } : undefined;
 }
 
-/** The outline properties before paint decides whether the line is visible. */
-export function resolveShapeLine(spec: ShapeSpec, theme?: ThemeCatalog): DrawingLine | undefined {
+function resolvedShapeLine(spec: ShapeSpec, theme?: ThemeCatalog): DrawingLine | undefined {
 	const ref = spec.lineRef;
 	if (!ref) return spec.line;
-	const scheme = theme?.formatScheme;
-	const themed = scheme && resolveThemeLineStyle(scheme, ref.index, ref.color);
-	// Word's built-in theme supplies 1, 1.5 and 2 pt widths when the package omits the scheme.
-	const widthEmu = scheme ? undefined : [12700, 19050, 25400][ref.index - 1];
-	const fallback: DrawingLine = {
-		...(widthEmu !== undefined ? { widthEmu } : {}),
-		...(ref.color ? { fill: { kind: 'solid', color: ref.color } } : {}),
-	};
+	const themed =
+		theme?.formatScheme && resolveThemeLineStyle(theme.formatScheme, ref.index, ref.color);
+	const fallback = ref.color ? { fill: { kind: 'solid' as const, color: ref.color } } : undefined;
 	return { ...(themed ?? fallback), ...spec.line };
 }
 
 /** The paint a shape ends up with, with Word's default style behind whatever the shape sets. */
 export function shapeAppearance(spec: ShapeSpec, theme?: ThemeCatalog): ShapeAppearance {
-	const line = resolveShapeLine(spec, theme);
+	const line = resolvedShapeLine(spec, theme);
 	const strokeWidthPx = (line?.widthEmu ?? DEFAULT_SHAPE_LINE_EMU) / EMU_PER_PIXEL;
 	const dashUnits = dashPatternUnits(line?.dash);
 	const lineCap = line?.cap === 'rnd' ? 'round' : line?.cap === 'sq' ? 'square' : undefined;
@@ -108,7 +107,7 @@ export function shapeAppearance(spec: ShapeSpec, theme?: ThemeCatalog): ShapeApp
 		fill: isLinePreset(spec.preset) ? 'none' : fillPaint(resolvedShapeFill(spec, theme), theme),
 		stroke: linePaint(line?.fill, theme),
 		strokeWidthPx,
-		...(line?.join ? { lineJoin: line.join.kind } : {}),
+		strokeJoin: spec.vmlPaths ? 'round' : line?.join?.kind ?? (ROUND_OUTLINE_PRESETS.has(spec.preset) ? 'round' : 'miter'),
 		...(lineCap ? { lineCap } : {}),
 		...(dashUnits
 			? {
@@ -181,6 +180,11 @@ const EFFECT_PAD = 200;
 
 /** The preset's geometry at its true size, or at a pixel minimum when a zero extent breaks it. */
 function presetGeometry(spec: ShapeSpec, w: number, h: number) {
+	if (spec.preset === 'roundRect') {
+		// Word takes this outline's extent in whole twips before evaluating its corner guides.
+		w = wordShapeExtentPx(w);
+		h = wordShapeExtentPx(h);
+	}
 	const exact = evaluatePresetShape(spec.preset, w, h, spec.adjustments);
 	if (!exact || (w >= 1 && h >= 1)) return exact;
 	const sound = exact.paths.every((path) => !/NaN|Infinity/.test(path.d));
@@ -197,6 +201,9 @@ function appendShapeContent(
 	theme: ThemeCatalog | undefined,
 	defs: ReturnType<typeof createSvg>,
 	idPrefix: string,
+	shortDateFormat?: string,
+	chartMeasurer?: TextMeasurer,
+	grouped = false,
 ): boolean {
 	if (spec.groupChildren?.length) {
 		const extent = spec.groupExtent ?? { xPx: 0, yPx: 0, widthPx: w, heightPx: h };
@@ -213,37 +220,52 @@ function appendShapeContent(
 			.join(' ');
 		const group = appendSvg(parent, 'g', transform ? { transform } : {});
 		spec.groupChildren.forEach((child, index) => {
-			const turnedPicture =
-				child.shape.picturePart && Math.abs(child.shape.rotation ?? 0) % 180 === 90;
-			// At a quarter turn Word scales the picture along the group's page axes.
-			const width = Math.max(0.01, child.widthPx * (turnedPicture ? sy : sx));
-			const height = Math.max(0.01, child.heightPx * (turnedPicture ? sx : sy));
-			const x =
-				(child.xPx - extent.xPx) * sx + (turnedPicture ? (child.widthPx * sx - width) / 2 : 0);
-			const y =
-				(child.yPx - extent.yPx) * sy + (turnedPicture ? (child.heightPx * sy - height) / 2 : 0);
+			const x = (child.xPx - extent.xPx) * sx;
+			const y = (child.yPx - extent.yPx) * sy;
 			const childGroup = appendSvg(group, 'g', {
 				transform: `translate(${round(x)} ${round(y)})`,
+				...(spec.groupExtent ? { 'data-word-translation': `translate(${x} ${y})` } : {}),
 			});
+			const width = Math.max(0.01, child.widthPx * sx);
+			const height = Math.max(0.01, child.heightPx * sy);
+			const childPrefix = `${idPrefix}-${index}`;
+			if (child.chart)
+				appendGroupedChart(
+					childGroup,
+					child.chart,
+					width,
+					height,
+					theme,
+					child.altText,
+					childPrefix,
+					shortDateFormat,
+					chartMeasurer,
+				);
+			else
 			appendShapeContent(
 				childGroup,
 				child.shape,
-				width,
-				height,
+					width,
+					height,
 				theme,
 				defs,
-				`${idPrefix}-${index}`,
+					childPrefix,
+					shortDateFormat,
+					chartMeasurer,
+					!!spec.groupExtent,
 			);
 		});
 		return true;
 	}
-	const customPaths = spec.customGeometryXml
+	const customPaths =
+		spec.vmlPaths ??
+		(spec.customGeometryXml
 		? parseCustomGeometry(
 				parseXml(spec.customGeometryXml).documentElement,
 				w * EMU_PER_PIXEL,
 				h * EMU_PER_PIXEL,
 			)
-		: undefined;
+			: undefined);
 	const geometry = customPaths
 		? {
 				paths: customPaths.map((path) => ({
@@ -290,55 +312,18 @@ function appendShapeContent(
 	}
 	const placement = transform ? appendSvg(parent, 'g', { transform }) : parent;
 	const group = appendSvg(placement, 'g', hasEffects ? { filter: `url(#${filterId})` } : {});
-	const picture = spec.picturePart;
-	if (picture && spec.fill?.kind === 'picture' && w > 0 && h > 0) {
-		const { crop, effects } = spec.fill;
-		const rect = imageRectFromCrop(
-			{ x: 0, y: 0, width: w, height: h },
-			{
-				cropLeft: 0,
-				cropTop: 0,
-				cropRight: 0,
-				cropBottom: 0,
-				...crop,
-			},
-		);
-		const opacity =
-			effects?.reduce(
-				(alpha, effect) => (effect.kind === 'alphaModFix' ? alpha * effect.amount : alpha),
-				1,
-			) ?? 1;
-		const clipId = `${idPrefix}-picture`;
-		const needsClip =
-			spec.preset !== 'rect' ||
-			spec.customGeometryXml ||
-			rect.x !== 0 ||
-			rect.y !== 0 ||
-			rect.width !== w ||
-			rect.height !== h;
-		if (needsClip) {
-			const clip = appendSvg(defs, 'clipPath', { id: clipId });
-			for (const path of geometry.paths)
-				if (path.fill !== 'none') appendSvg(clip, 'path', { d: path.d });
-		}
-		appendSvg(group, 'image', {
-			...rect,
-			preserveAspectRatio: 'none',
-			'data-docx-picture-part': picture.partName,
-			'data-docx-picture-type': picture.contentType,
-			...(needsClip ? { 'clip-path': `url(#${clipId})` } : {}),
-			...(opacity < 1 ? { opacity: Math.max(0, opacity) } : {}),
-		});
-	}
 	const look = shapeAppearance(spec, theme);
 	for (const path of geometry.paths) {
-		appendSvg(group, 'path', {
-			d: path.d,
-			fill: picture || geometry.fillNone || path.fill === 'none' ? 'none' : look.fill,
+		const rectangle = spec.preset === 'rect' && !customPaths && w >= 1 && h >= 1;
+		const groupedRectangle = grouped && rectangle;
+		appendSvg(group, groupedRectangle ? 'rect' : 'path', {
+			...(groupedRectangle ? { width: w, height: h } : { d: path.d }),
+			...(rectangle && !grouped && { 'data-word-rectangle': `${w} ${h}` }),
+			fill: geometry.fillNone || path.fill === 'none' ? 'none' : look.fill,
 			stroke: path.stroke === false ? 'none' : look.stroke,
 			'stroke-width': look.strokeWidthPx,
-			...(look.lineJoin ? { 'stroke-linejoin': look.lineJoin } : {}),
-			...(look.lineCap ? { 'stroke-linecap': look.lineCap } : {}),
+			'stroke-linejoin': look.strokeJoin,
+			...(spec.vmlPaths ? { 'fill-rule': 'evenodd', 'stroke-linecap': 'round' } : look.lineCap ? { 'stroke-linecap': look.lineCap } : {}),
 			...(look.dash ? { 'stroke-dasharray': look.dash } : {}),
 		});
 	}
@@ -376,6 +361,8 @@ export function shapeSvg(
 	heightPx: number,
 	theme?: ThemeCatalog,
 	idPrefix = 'shape',
+	shortDateFormat?: string,
+	chartMeasurer?: TextMeasurer,
 ): string | undefined {
 	// The drawing keeps its true extent (a line or connector may have none across it, and stays
 	// level); only the svg box is at least a pixel.
@@ -395,7 +382,8 @@ export function shapeSvg(
 				: 'Shape',
 	});
 	const defs = appendSvg(svg, 'defs');
-	if (!appendShapeContent(svg, spec, w, h, theme, defs, idPrefix)) return undefined;
+	if (!appendShapeContent(svg, spec, w, h, theme, defs, idPrefix, shortDateFormat, chartMeasurer))
+		return undefined;
 	if (!defs.childNodes.length) svg.removeChild(defs);
 	return buildXml(svg);
 }
@@ -408,6 +396,8 @@ export function drawingShapeSvg(
 	image: Pick<InlineImage, 'shape' | 'textBoxContent' | 'widthPx' | 'heightPx'>,
 	theme?: ThemeCatalog,
 	idPrefix?: string,
+	shortDateFormat?: string,
+	chartMeasurer?: TextMeasurer,
 ): string | undefined {
 	if (!image.shape) return undefined;
 	const { text: _text, ...geometry } = image.shape;
@@ -417,5 +407,7 @@ export function drawingShapeSvg(
 		image.heightPx,
 		theme,
 		idPrefix,
+		shortDateFormat,
+		chartMeasurer,
 	);
 }

@@ -37,8 +37,8 @@ export function opaquePngStream(
 	if (!channels || !bpc) return undefined;
 	const pitch = Math.ceil((info.pixelWidth * channels * bpc) / 8) + 1;
 	const size = pitch * info.pixelHeight;
-	// Word preserves opaque palettes even for small pictures.
-	if ((colorType !== 3 && size < 64 * 1024) || size > 128 * 1024 * 1024) return undefined;
+	// Small icons have little to gain from the extra validation pass.
+	if (size < 64 * 1024 || size > 128 * 1024 * 1024) return undefined;
 	const parts = pngChunks(bytes);
 	if (parts.some(({ type }) => type === 'tRNS')) return undefined;
 	let palette: Uint8Array | undefined;

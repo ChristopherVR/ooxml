@@ -1,5 +1,5 @@
 import { measuredBorderWidth } from './print-border-width';
-import { cellVerticalOffset } from 'ooxml-core/docx/layout';
+import { cellTextFrameTransform, cellVerticalOffset } from 'ooxml-core/docx/layout';
 import type {
 	LayoutBorder,
 	LayoutCellGeometry,
@@ -91,7 +91,7 @@ export function renderTable(
 			Object.assign(content.style, {
 				left: `${geometry.paddingLeftPx - (geometry.borderInsetsReserved ? measuredBorderWidth(cssBorder(borders?.left), borders?.left?.widthPx ?? 0) : 0)}px`,
 				right: `${geometry.paddingRightPx - (geometry.borderInsetsReserved && cellIndex === row.cells.length - 1 ? measuredBorderWidth(cssBorder(borders?.right), borders?.right?.widthPx ?? 0) : 0)}px`,
-				top: `${offset - (geometry.borderInsetsReserved ? measuredBorderWidth(cssBorder(borders?.top), borders?.top?.widthPx ?? 0) : 0)}px`,
+				top: `${offset - measuredBorderWidth(cssBorder(borders?.top), borders?.top?.widthPx ?? 0)}px`,
 			});
 			const rotation = geometry.textRotation;
 			if (rotation) {
@@ -104,6 +104,22 @@ export function renderTable(
 					width: `${rotation.lengthPx}px`,
 					transformOrigin: '0 0',
 					transform: `rotate(${rotation.degrees}deg)`,
+				});
+			}
+			const textFrame = geometry.textFrame;
+			if (textFrame) {
+				cell.style.overflow = 'visible';
+				rowEl.style.zIndex = '1';
+				Object.assign(content.style, {
+					left: `${-measuredBorderWidth(cssBorder(borders?.left), borders?.left?.widthPx ?? 0)}px`,
+					top: `${-measuredBorderWidth(cssBorder(borders?.top), borders?.top?.widthPx ?? 0)}px`,
+					right: 'auto',
+					bottom: 'auto',
+					width: `${textFrame.heightPx}px`,
+					height: `${textFrame.widthPx}px`,
+					overflow: 'hidden',
+					transformOrigin: '0 0',
+					transform: `matrix(${cellTextFrameTransform(textFrame).join(',')})`,
 				});
 			}
 			const nestedTables = row.cellTables?.[cellIndex] ?? [];
@@ -123,14 +139,11 @@ export function renderTable(
 					zIndex: '1',
 				});
 
-				// Ordinary content coordinates start inside the CSS borders. Reserved nested coordinates
-				// already include source border insets, so their decorative origins stay in row coordinates.
+				// The layout includes the top border in the nested table's origin.
 				if (!geometry.borderInsetsReserved) {
 					layer.style.boxSizing = 'border-box';
 					layer.style.borderLeft = cssBorder(borders?.left);
-					layer.style.borderTop = cssBorder(borders?.top);
 					layer.style.borderLeftColor = 'transparent';
-					layer.style.borderTopColor = 'transparent';
 				}
 				const origin = document.createElement('div');
 				origin.className = 'dve-print-cell-frame-origin';
@@ -150,7 +163,7 @@ export function renderTable(
 				frameLayers.push(layer);
 			}
 			for (const paragraph of paragraphs) {
-				const element = renderParagraph(paragraph, contentX);
+				const element = renderParagraph(paragraph, textFrame ? 0 : contentX);
 				if (element) content.append(element);
 			}
 			cell.append(content);

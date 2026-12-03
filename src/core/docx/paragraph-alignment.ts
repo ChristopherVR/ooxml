@@ -42,12 +42,20 @@ export function alignFromJustification(jc: StJc, rtl: boolean): ParagraphAlign |
  * authoritative while `align` still equals what it implies; once an editor changes `align` alone,
  * the stale `justification` is ignored and `align` is written.
  */
-export function paragraphJustification(paragraph: Paragraph): StJc | undefined {
+export function paragraphJustification(
+	paragraph: Paragraph,
+	direction = paragraph.direction,
+): StJc | undefined {
 	const { align, justification } = paragraph;
-	const rtl = paragraph.direction === 'rtl';
-	if (justification && alignFromJustification(justification, rtl) === align) return justification;
+	if (
+		justification &&
+		alignFromJustification(justification, paragraph.direction === 'rtl') === align
+	)
+		return justification;
 	if (align === 'justify') return 'both';
-	return align === 'left' || align === 'right' ? sideForDirection(align, rtl) : align;
+	if (direction === 'rtl' && (align === 'left' || align === 'right'))
+		return align === 'left' ? 'right' : 'left';
+	return align;
 }
 
 export interface ParsedJustification {

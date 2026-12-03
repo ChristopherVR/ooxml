@@ -63,7 +63,7 @@ it.each([false, true])(
 			blockId: 'nested',
 			xPx: 0,
 			widthPx: 82,
-			yPx: 0,
+			yPx: 4,
 			heightPx: 16,
 			rows: [{ yPx: 0, heightPx: 16, repeated: false, cells: [[]] }],
 		};
@@ -104,7 +104,8 @@ it.each([false, true])(
 		expect(origin.style.left).toBe('6px');
 		expect(origin.style.top).toBe('0px');
 		expect(layer.style.borderLeftWidth).toBe(reserved ? '' : '4px');
-		expect(layer.style.borderTopWidth).toBe(reserved ? '' : '4px');
+		expect(layer.style.borderTopWidth).toBe('');
+		expect(layer.querySelector<HTMLElement>('.dve-print-nested-table')!.style.top).toBe('4px');
 		if (!reserved) expect(layer.style.borderLeftColor).toBe('transparent');
 	},
 );

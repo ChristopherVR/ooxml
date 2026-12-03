@@ -554,11 +554,8 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 					const top = bounds.y - sheetTop + oy;
 					if (left < right && top < bottom && left + bounds.w > ox && top + bounds.h > oy) {
 						const inset = drawing.calcAnchorInset;
-						const gridLeft = calcDrawingCoordinate(sheetLeft);
 						const anchorX =
-							inset === undefined
-								? sheetLeft
-								: (drawing.calcAnchorAtClip ? Math.min(sheetLeft, gridLeft) : gridLeft) + inset;
+							inset === undefined ? sheetLeft : calcDrawingCoordinate(sheetLeft) + inset;
 						const anchorY =
 							inset === undefined ? sheetTop : calcDrawingCoordinate(sheetTop) + inset;
 						drawing.paint(page, box.x - anchorX + ox, box.y - anchorY + oy, warn);

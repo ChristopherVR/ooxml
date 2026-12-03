@@ -24,6 +24,18 @@ export const isLigatures = (value: unknown): value is Ligatures =>
 
 export const usesStandardLigatures = (value: Ligatures | undefined): boolean =>
 	value === 'all' || value?.startsWith('standard') === true;
+
+/** GSUB features selected by a Word ligature setting. */
+export function ligatureFeatureTags(value: Ligatures | undefined): string[] {
+	const selected = value?.toLowerCase() ?? '';
+	const enabled = (name: string) => selected === 'all' || selected.includes(name);
+	return [
+		...(enabled('standard') ? ['liga'] : []),
+		...(enabled('contextual') ? ['clig', 'calt'] : []),
+		...(enabled('historical') ? ['hlig'] : []),
+		...(enabled('discretional') ? ['dlig'] : []),
+	];
+}
 export const WORD_2010_NS = 'http://schemas.microsoft.com/office/word/2010/wordml';
 const MC = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
 const XMLNS = 'http://www.w3.org/2000/xmlns/';

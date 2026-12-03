@@ -75,7 +75,14 @@ export class DocxPdfFontFiles {
 	}
 
 	#resolve(family: string, fallback?: FontFallback): DocxPdfFontMatch | undefined {
-		const names = family.split(',').map(key).filter(Boolean);
+		const names = family
+			.split(',')
+			.flatMap((name) => {
+				// LibreOffice can save a localized East Asian family and its English alias together.
+				return name.includes(';') ? [name, ...name.split(';')] : [name];
+			})
+			.map(key)
+			.filter(Boolean);
 		const supplied = (name: string) => this.#byFamily.get(name)?.[0]?.family;
 		for (const name of names) {
 			const own = supplied(name);

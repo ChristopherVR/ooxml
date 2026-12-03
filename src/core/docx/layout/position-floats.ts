@@ -6,9 +6,15 @@ import {
 	pageFrames,
 	paragraphStartWraps,
 	placeInFrames,
-	placeInPageFrames,
+	placeBodyFloat,
 } from './floats';
 import { wrapsText } from './wrap';
+import {
+	placeNonWrappingSibling,
+	trackBesideWrappingSiblings,
+	type AnchoredFloat,
+} from './float-shared-anchor';
+import { drawingSizePage, sizeRelativeFloat } from './float-relative-size';
 import type { LayoutDocumentInput, LayoutFloat, LayoutParagraph } from './input';
 import {
 	cellVerticalOffset,
@@ -22,7 +28,6 @@ import {
 /** Every paragraph with floating objects, in the body and in table cells (nested ones too). */
 function anchorParagraphs(
 	input: LayoutDocumentInput,
-	bottomMarginAnchors: Set<string>,
 	flowWraps?: WeakSet<LayoutFloat>,
 ): Map<string, LayoutFloat[]> {
 	const floatsById = new Map<string, LayoutFloat[]>();
@@ -33,8 +38,6 @@ function anchorParagraphs(
 		for (const block of section.blocks)
 			if (block.kind === 'paragraph') {
 				add(block);
-				if (section.keepWrappingFloatsAboveBottomMargin && block.floats?.length)
-					bottomMarginAnchors.add(block.id);
 				if (flowWraps)
 					for (const float of paragraphStartWraps(block, section.columns) ?? [])
 						flowWraps.add(float);
@@ -51,6 +54,7 @@ function anchorParagraphs(
  */
 function tableFloats(
 	page: LayoutPageBox,
+	pageNumber: number,
 	originYPx: number,
 	column: LayoutColumnBox,
 	table: LayoutTableBox,
@@ -60,6 +64,7 @@ function tableFloats(
 ): void {
 	const left = page.marginLeftPx + column.xPx + (table.xPx ?? 0);
 	const top = originYPx + table.yPx;
+	const sizePage = drawingSizePage(page, pageNumber);
 	for (const row of table.rows)
 		row.cells.forEach((paragraphs, cellIndex) => {
 			const geometry = row.geometry?.[cellIndex];
@@ -72,7 +77,8 @@ function tableFloats(
 				placed.add(box.blockId);
 				const boxLeft = contentLeft + (box.xPx ?? 0);
 				const boxTop = rowTop + shift + box.yPx;
-				for (const [position, float] of floats.entries()) {
+				for (const [position, authored] of floats.entries()) {
+					const float = sizeRelativeFloat(authored, sizePage);
 					const index = float.index ?? position;
 					const local = box.floats?.find((item) => item.index === index);
 					if (local)
@@ -91,7 +97,10 @@ function tableFloats(
 								true,
 							),
 						);
-					else if (float.layoutInCell === false)
+					else if (float.layoutInCell === false) {
+						// Word's legacy paragraph frame inside a floating table starts at the
+						// row's offset in the story, before the page's top margin is added.
+						const paragraphTop = table.floating ? rowTop - originYPx : rowTop;
 						boxes.push(
 							floatBox(
 								box.blockId,
@@ -99,11 +108,18 @@ function tableFloats(
 								index,
 								placeInFrames(
 									float,
-									pageFrames(page, column, { topPx: rowTop, heightPx: row.heightPx }),
+									pageFrames(
+										page,
+										column,
+										{ topPx: paragraphTop, heightPx: row.heightPx },
+										undefined,
+										pageNumber,
+									),
 								),
 							),
 						);
 				}
+			}
 			}
 		});
 }
@@ -120,10 +136,11 @@ export function positionFloats(
 	storyTopPx?: number,
 	/** Pictures already accounted for by their paragraph's flow. */
 	flowedWraps?: WeakSet<LayoutFloatBox>,
+	/** The displayed page number of a header or footer's physical page. */
+	storyPageNumber?: number,
 ): boolean {
 	const flowWraps = flowedWraps && new WeakSet<LayoutFloat>();
-	const bottomMarginAnchors = new Set<string>();
-	const floatsById = anchorParagraphs(input, bottomMarginAnchors, flowWraps);
+	const floatsById = anchorParagraphs(input, flowWraps);
 	if (!floatsById.size) return false;
 	const followingSegment = new Map<LayoutParagraphBox, number>();
 	const lastSegment = new Map<string, LayoutParagraphBox>();
@@ -139,13 +156,19 @@ export function positionFloats(
 			}
 	const placed = new Set<string>();
 	const placedFloats = new Set<LayoutFloat>();
+	const pageNumbers = storyPageNumber === undefined ? input.pageNumberValues?.(pages) : undefined;
 	for (const page of pages) {
+		const pageNumber = storyPageNumber ?? pageNumbers?.[page.index] ?? page.index + 1;
+		const sizePage = drawingSizePage(page, pageNumber);
 		const boxes: LayoutFloatBox[] = [];
 		const originYPx = storyTopPx ?? page.marginTopPx;
-		for (const column of page.columns)
+		for (const column of page.columns) {
+			const section = input.sections[column.sectionIndex ?? page.sectionIndex];
+			const keepWrappingFloatsAboveBottomMargin =
+				storyTopPx === undefined && section?.keepWrappingFloatsAboveBottomMargin === true;
 			for (const block of column.blocks) {
 				if (block.kind === 'table') {
-					tableFloats(page, originYPx, column, block, floatsById, placed, boxes);
+					tableFloats(page, pageNumber, originYPx, column, block, floatsById, placed, boxes);
 					continue;
 				}
 				const floats = floatsById.get(block.blockId);
@@ -155,24 +178,28 @@ export function positionFloats(
 					heightPx: block.heightPx,
 					spaceBeforePx: block.spaceBeforePx ?? 0,
 				};
-				for (const [position, float] of floats.entries()) {
+				const siblings: AnchoredFloat[] = [];
+				for (const [position, authored] of floats.entries()) {
 					const next = followingSegment.get(block);
 					if (
-						placedFloats.has(float) ||
-						(next !== undefined && float.sourceOffset !== undefined && float.sourceOffset >= next)
+						placedFloats.has(authored) ||
+						(next !== undefined &&
+							authored.sourceOffset !== undefined &&
+							authored.sourceOffset >= next)
 					)
 						continue;
-					placedFloats.add(float);
+					placedFloats.add(authored);
+					const float = sizeRelativeFloat(authored, sizePage);
 					const frames = pageFrames(
 						page,
 						column,
 						paragraph,
 						anchorPoint(block.lines, float.sourceOffset),
+						pageNumber,
 					);
-					const placedAt =
-						storyTopPx === undefined
-							? placeInPageFrames(float, frames, bottomMarginAnchors.has(block.blockId))
-							: placeInFrames(float, frames);
+					const placedAt = storyTopPx === undefined
+						? placeBodyFloat(float, frames, keepWrappingFloatsAboveBottomMargin)
+						: placeInFrames(float, frames);
 					// An autofitted box kept with its anchor can move up to the paper edge
 					// when it would otherwise cut off its last lines.
 					if (
@@ -185,11 +212,21 @@ export function positionFloats(
 						placedAt.heightPx <= page.heightPx - page.marginTopPx
 					)
 						placedAt.yPx = Math.min(placedAt.yPx, page.heightPx - placedAt.heightPx);
-					const box = floatBox(block.blockId, float, float.index ?? position, placedAt);
-					if (flowWraps?.has(float)) flowedWraps?.add(box);
+					siblings.push({ float, frames, index: float.index ?? position, position: placedAt });
+				}
+				const firstLine = block.lines[0];
+				const track =
+					section?.nonWrappingFloatsFollowText && siblings.length > 1 && firstLine
+						? trackBesideWrappingSiblings(siblings, paragraph.topPx, firstLine.heightPx)
+						: undefined;
+				for (const sibling of siblings) {
+					const position = track ? placeNonWrappingSibling(sibling, track) : sibling.position;
+					const box = floatBox(block.blockId, sibling.float, sibling.index, position);
+					if (flowWraps?.has(sibling.float)) flowedWraps?.add(box);
 					boxes.push(box);
 				}
 			}
+		}
 		if (boxes.length)
 			page.floats = boxes.sort((a, b) => (a.relativeHeight ?? 0) - (b.relativeHeight ?? 0));
 	}

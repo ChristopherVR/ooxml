@@ -247,18 +247,6 @@ function absolute(placement: PicturePlacement | undefined): placement is Picture
  */
 let shapeSequence = 0;
 
-/** Binds images in generated shape SVG to the document's local media cache. */
-export function bindShapePictures(svg: Element, pictureUrl?: PictureSource): void {
-	if (!pictureUrl) return;
-	for (const image of svg.querySelectorAll('image[data-docx-picture-part]')) {
-		const part = image.getAttribute('data-docx-picture-part');
-		if (!part) continue;
-		const href = pictureUrl(part, image.getAttribute('data-docx-picture-type') ?? '');
-		if (href && (href.startsWith('blob:') || /^data:image\//i.test(href)))
-			image.setAttribute('href', href);
-	}
-}
-
 export function paintShape(
 	dom: HTMLElement,
 	holder: HTMLElement,
@@ -306,10 +294,7 @@ export function paintShape(
 	holder.replaceChildren();
 	if (svg) {
 		const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
-		if (parsed.localName === 'svg') {
-			bindShapePictures(parsed, pictureUrl);
-			holder.append(document.importNode(parsed, true));
-		}
+		if (parsed.localName === 'svg') holder.append(document.importNode(parsed, true));
 	} else holder.textContent = String(node.attrs.unsupported ?? 'Shape');
 	if (svg && paint.textBox)
 		holder.append(

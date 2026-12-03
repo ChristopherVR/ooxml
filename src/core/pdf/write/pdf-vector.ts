@@ -9,6 +9,7 @@ import { zlibCompress } from '../../opc/index';
 import { pdfLiteral, usesBuiltInEncoding } from './pdf-fonts';
 import { simpleFontUnicodeCMap } from './pdf-cid-font';
 import type { PdfCidFont } from './pdf-cid-font';
+import type { GlyphCluster } from '../../text/truetype/ligature-substitution';
 import {
 	fileIdentifier,
 	infoDates,
@@ -60,7 +61,7 @@ export interface PdfImageResource {
 	/** Optional PDF `/Decode` array entries (e.g. inverted CMYK `[1 0 1 0 1 0 1 0]`). */
 	decode?: readonly number[];
 	/** Optional 8-bit alpha plane of the same pixel size. */
-	alpha?: { data: Uint8Array; filter?: 'FlateDecode' };
+	alpha?: { data: Uint8Array; filter?: 'FlateDecode'; matte?: readonly number[] };
 }
 
 /** An axial (linear) or radial gradient painted with the `sh` operator in the current space. */
@@ -244,6 +245,8 @@ export class PdfVectorPage {
 		/** Page size in points. */
 		readonly width: number,
 		readonly height: number,
+		/** Selects the PDF DeviceGray space for neutral solid fills and strokes. */
+		private readonly paintOptions?: { deviceGrayForNeutral?: boolean },
 	) {
 		if (!(width > 0 && height > 0) || !Number.isFinite(width + height))
 			throw new Error('PDF page sizes must be positive and finite.');
@@ -258,6 +261,10 @@ export class PdfVectorPage {
 	beginTextLine(): void {
 		this.#canExtendText = false;
 		this.#fillColor = undefined;
+	}
+	/** Start a new PDF text object for the next visual line. */
+	breakTextObject(): void {
+		this.#canExtendText = false;
 	}
 	op(operator: string): void {
 		this.#fillColor = undefined;
@@ -382,13 +389,13 @@ export class PdfVectorPage {
 			.join(' ');
 	}
 	fillColor(r: number, g: number, b: number): void {
-		const color = `${this.#rgb(r, g, b)} rg`;
+		const color = this.paintOptions?.deviceGrayForNeutral && r === g && g === b ? `${num(r)} g` : `${this.#rgb(r, g, b)} rg`;
 		if (color === this.#fillColor) return;
 		this.op(color);
 		if (this.op === PdfVectorPage.prototype.op) this.#fillColor = color;
 	}
 	strokeColor(r: number, g: number, b: number): void {
-		this.op(`${this.#rgb(r, g, b)} RG`);
+		this.op(this.paintOptions?.deviceGrayForNeutral && r === g && g === b ? `${num(r)} G` : `${this.#rgb(r, g, b)} RG`);
 	}
 	lineStyle(width: number, cap: number, join: number, dash: readonly number[] = []): void {
 		this.op(`${num(width)} w ${cap} J ${join} j [${dash.map(num).join(' ')}] 0 d`);
@@ -452,20 +459,18 @@ export class PdfVectorPage {
 		const name = resourceName(font, this.embeddedFonts, this.#embeddedFontNames, 'E');
 		const drawSize = spacing.drawSize ?? size;
 		const word = spacing.word ? -(spacing.word * 1000) / drawSize : 0;
-		const chars = spacing.glyphs?.map((cluster) => cluster.text) ?? [...text];
+		const glyphs = spacing.glyphs;
+		const chars = glyphs?.map((cluster) => cluster.text) ?? [...text];
 		const adjustments = spacing.adjustments;
 		const corrections =
 			adjustments || drawSize === size
 				? undefined
 				: sizeCorrections(
-						chars.map((char, index) => {
-							const cluster = spacing.glyphs?.[index];
-							return (
-								(cluster && font.pdfGlyphWidth?.(cluster.glyph)) ??
-								font.pdfWidth?.(char) ??
-								Math.round(font.width(char) * 1000)
-							);
-						}),
+						chars.map((char, index) =>
+							glyphs && font.pdfGlyphWidth
+								? font.pdfGlyphWidth(glyphs[index]!.glyph)
+								: (font.pdfWidth?.(char) ?? Math.round(font.width(char) * 1000)),
+						),
 						size,
 						drawSize,
 					);
@@ -473,9 +478,8 @@ export class PdfVectorPage {
 		const parts: string[] = [];
 		let run = '';
 		chars.forEach((char, index) => {
-			const shaped = spacing.glyphs?.[index];
-			const glyph = shaped?.glyph ?? spacing.glyph;
-			run += glyph === undefined ? font.encode(char) : font.encodeGlyph!(glyph, char, !!shaped);
+			const glyph = glyphs?.[index]?.glyph ?? spacing.glyph;
+			run += glyph === undefined ? font.encode(char) : font.encodeGlyph!(glyph, char);
 			const offset = adjustments
 				? (adjustments[index] ?? 0)
 				: (corrections?.[index] ?? 0) + (kerning?.[index] ?? 0) + (char === ' ' ? word : 0);
@@ -529,6 +533,8 @@ export interface PdfVectorOptions {
 	keywords?: string;
 	/** Natural language of the document (`/Lang` in the catalog), e.g. `en-US`. */
 	language?: string;
+	/** Composite each page in the DeviceRGB color space. Ignored for PDF/A-1. */
+	deviceRgbPageGroup?: boolean;
 	/**
 	 * The logical structure (usually one `Document` element): the file becomes a tagged PDF whose
 	 * elements refer to the pages' marked content (`PdfVectorPage.beginMarked`).
@@ -677,9 +683,10 @@ export function buildVectorPdfChunks(
 			let mask = '';
 			if (image.alpha) {
 				const maskId = next++;
+				const matte = image.alpha.matte ? ` /Matte [${image.alpha.matte.map(num).join(' ')}]` : '';
 				stream(
 					maskId,
-					`/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceGray /BitsPerComponent 8${image.alpha.filter ? ` /Filter /${image.alpha.filter}` : ''}`,
+					`/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceGray /BitsPerComponent 8${matte}${image.alpha.filter ? ` /Filter /${image.alpha.filter}` : ''}`,
 					image.alpha.data,
 					!!image.alpha.filter,
 				);
@@ -774,7 +781,7 @@ export function buildVectorPdfChunks(
 			if (key !== undefined) annotationIds.set(annotation, { id, key: nextKey++ });
 		}
 		let extra = annots.length ? ` /Annots [${annots.join(' ')}]` : '';
-		if (options.pageRgbTransparencyGroup && options.pdfAPart !== 1)
+		if ((options.pageRgbTransparencyGroup || options.deviceRgbPageGroup) && options.pdfAPart !== 1)
 			extra += ' /Group << /Type /Group /S /Transparency /CS /DeviceRGB >>';
 		if (structure) {
 			extra += ' /Tabs /S';

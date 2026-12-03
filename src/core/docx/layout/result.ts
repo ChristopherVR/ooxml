@@ -6,12 +6,16 @@ export interface LayoutFragment {
 	runIndex: number;
 	revisionSessionId?: string;
 	formattingSessionId?: string;
+	textRunProperties?: string;
+	/** The source contains a nonbreaking hyphen represented by the ordinary hyphen glyph. */
+	nonBreakingHyphen?: true;
 	/** Paragraph source range represented by this fragment; generated list labels have an empty range. */
 	sourceStart?: number;
 	sourceEnd?: number;
 	bold?: boolean;
 	italic?: boolean;
 	fontFamily?: string;
+	authoredFontFamily?: string;
 	fontFallback?: import('../font-table').FontFallback;
 	fontSizePt?: number;
 	contentControlTag?: 'start' | 'end';
@@ -19,13 +23,12 @@ export interface LayoutFragment {
 	blockContentControlTag?: true;
 	textScalePercent?: number;
 	ligatures?: import('../ligatures').Ligatures;
+	textScene3d?: import('../model').TextRun['textScene3d'];
 	smallCaps?: boolean;
 	characterSpacingPx?: number;
 	kerningThresholdPt?: number;
 	/** Part of `widthPx`: the kerning pair with the first glyph of the next fragment (a space or a word). */
 	kernAfterPx?: number;
-	/** Extra width assigned to this space by line justification. */
-	justificationPx?: number;
 	/** An inline picture drawn in this fragment's box, bottom-aligned on the line. */
 	object?: import('./input').LayoutObject;
 	color?: string;
@@ -40,15 +43,16 @@ export interface LayoutFragment {
 	topPx?: number;
 	/** Height of the fragment's font box (ascent + descent), used as its CSS line height. */
 	boxHeightPx?: number;
-	/** A tab's leader fill (dots, hyphens, a line…) drawn across its width. */
+	/** This fragment advances to a tab stop. */
+	tab?: true;
+	/** Width of the text aligned at an absolute centre or right tab stop, before device rounding. */
+	positionalTab?: { alignment: 'center' | 'right'; followingPx: number };
+	/** A tab's leader fill (dots, hyphens, a lineâ€¦) drawn across its width. */
 	leader?: 'dot' | 'hyphen' | 'underscore' | 'heavy' | 'middleDot';
-	/** An authored tab without a leader, drawn as a selectable space in PDF. */
-	authoredTab?: true;
 	/** The tab separating an automatic list label from its paragraph. */
 	listTab?: true;
-	/** A tab advance, with the aligned text width for an absolute centre or right tab. */
-	tab?: true;
-	positionalTab?: { alignment: 'center' | 'right'; followingPx: number };
+	/** The preceding plain tab stop, measured from the start of the line, for leader placement. */
+	leaderPreviousStopPx?: number;
 	/** Whole 1/600 inch rows cut per glyph on an overfull tag line (`tag-line-compress.ts`, #415). */
 	tagCut?: { level: number; tail: number };
 	/** Resolved UAX #9 visual direction when bidi reordering applies to the line. */
@@ -77,6 +81,14 @@ export interface LayoutLine {
 	emptyMark?: LayoutFragment;
 	/** The space representing a manual line break or paragraph end in Word PDF. */
 	endMark?: LayoutFragment & { rtlMarkAdvancePx?: number };
+	/** Paragraph indent used for this line, when it sets the start instead of a wrap exclusion. */
+	textIndentPx?: number;
+	/** The line belongs to a justified paragraph. */
+	justifyAlign?: true;
+	/** Right alignment edge in the paragraph's local coordinates. */
+	rightAlignEdgePx?: number;
+	/** Bounds used to center the line in the paragraph's local coordinates. */
+	centerAlignEdgesPx?: { left: number; right: number; wrappedTail?: true };
 	/** Distance from the line's top to its baseline. */
 	baselinePx?: number;
 	/** Space skipped above this line to clear a picture wrapped top-and-bottom; `yPx` is below it. */
@@ -88,6 +100,8 @@ export interface LayoutLine {
 	extraBelowPx?: number;
 	/** Space after the paragraph on its final line, for Word's baseline grid (#382). */
 	spaceAfterPx?: number;
+	/** The paragraph mark on the empty line following a terminal text-wrapping break. */
+	trailingBreakMark?: { xPx: number; font: import('./measure').LayoutFontSpec };
 	/** Character range within the paragraph's concatenated run text, for hit-testing. */
 	sourceStart: number;
 	sourceEnd: number;
@@ -106,8 +120,11 @@ export interface LayoutLine {
 
 /** Wrap metadata for a framed paragraph (`w:framePr`) placed out of the text flow. */
 export interface LayoutParagraphFloating {
+	/** The frame uses an explicit horizontal offset from the page edge. */
+	pageOffsetX?: true;
 	hSpacePx: number;
 	vSpacePx: number;
+	wrapSideWidthPx?: number;
 	wrap: 'around' | 'notBeside' | 'none';
 	/** Total height of the frame (set on the first paragraph of a frame group for wrap exclusion). */
 	frameHeightPx?: number;
@@ -198,11 +215,10 @@ export interface LayoutCellGeometry {
 	paddingRightPx: number;
 	borders?: import('./input').LayoutCellBorders;
 	shading?: string;
-	halfShadingLeftBorder?: true;
 	verticalAlign?: 'top' | 'center' | 'bottom';
 	/** Height of the cell's content (with its top and bottom padding), for vertical alignment. */
 	contentHeightPx: number;
-	/** Nested frame borders are already included in source-coordinate content insets. */
+	/** Nested frame side borders are already included in source-coordinate content insets. */
 	borderInsetsReserved?: boolean;
 	/** Distance between the upper border and the content edge, before its border is added. */
 	borderTopMarginPx?: number;
@@ -217,6 +233,24 @@ export interface LayoutCellGeometry {
 		lengthPx: number;
 		cellHeightPx: number;
 	};
+	/** Rotated text uses this physical frame in cell coordinates. */
+	textFrame?: LayoutCellTextFrame;
+}
+
+export interface LayoutCellTextFrame {
+	xPx: number;
+	yPx: number;
+	widthPx: number;
+	heightPx: number;
+	rotation: 90 | 270;
+}
+
+/** Map horizontal flow coordinates into the cell's physical axes. */
+export function cellTextFrameTransform(
+	frame: LayoutCellTextFrame,
+): [number, number, number, number, number, number] {
+	const { xPx, yPx, widthPx, heightPx, rotation } = frame;
+	return rotation === 90 ? [0, 1, -1, 0, xPx + widthPx, yPx] : [0, -1, 1, 0, xPx, yPx + heightPx];
 }
 
 export interface LayoutTableRowBox {
@@ -236,8 +270,6 @@ export interface LayoutTableBox {
 	blockId: string;
 	/** Offset from the column's left edge (table indent or alignment). */
 	xPx?: number;
-	/** The table is centered in its column by its laid-out frame width. */
-	centered?: true;
 	widthPx?: number;
 	yPx: number;
 	heightPx: number;
@@ -253,8 +285,10 @@ export interface LayoutTableBox {
 		leftPx: number;
 		/** The horizontal position uses a numeric offset from its anchor. */
 		positionedByOffset?: true;
-		/** The horizontal region used to center the frame. */
-		centeringAnchor?: import('./input').LayoutTableFloating['relativeFromH'];
+		allowOverlap?: boolean;
+		alignH?: import('./input').LayoutTableFloating['alignH'];
+		paragraphFrameIndentPx?: number;
+		autoParagraphFrameX?: true;
 	};
 	/** Source outer edges repainted at each measured nested physical fragment. */
 	fragmentEdges?: {
@@ -282,6 +316,7 @@ export interface LayoutColumnBox {
 }
 
 export interface LayoutPageBox {
+	drawingSizePage?: import('./float-relative-size').DrawingSizePage;
 	index: number;
 	/** Index into the input sections this page belongs to. */
 	sectionIndex: number;
@@ -295,6 +330,8 @@ export interface LayoutPageBox {
 	marginRightPx: number;
 	marginBottomPx: number;
 	marginLeftPx: number;
+	/** Minimum bottom inset to clear this physical page's footer, including the footer distance. */
+	footerInsetPx?: number;
 	columns: LayoutColumnBox[];
 	columnSeparator?: boolean;
 	/** Floating pictures on this page, in page coordinates (CSS pixels from the sheet's top-left). */
@@ -325,6 +362,8 @@ export interface LayoutFootnoteBox {
 	sourceTokenStarts?: Record<string, number>;
 	/** Offsets within the start tokens of paragraphs continued inside an oversized word. */
 	sourceTokenOffsets?: Record<string, number>;
+	/** First unplaced source row of each continued table. */
+	sourceRowStarts?: Record<string, number>;
 	id: string;
 	/** This fragment continues the same note from an earlier page or a legacy body column. */
 	continued?: boolean;
@@ -332,6 +371,16 @@ export interface LayoutFootnoteBox {
 	yPx: number;
 	heightPx: number;
 	paragraphs: LayoutParagraphBox[];
+	/** Ordered story boxes when the note includes tables. */
+	blocks?: LayoutBlockBox[];
+}
+
+/** Keep the direct paragraphs available to callers of the paragraph-only layout API. */
+export function noteBoxes(blocks: LayoutBlockBox[]): {
+	blocks: LayoutBlockBox[];
+	paragraphs: LayoutParagraphBox[];
+} {
+	return { blocks, paragraphs: blocks.filter((block) => block.kind === 'paragraph') };
 }
 
 export interface LayoutFloatBox {
@@ -360,22 +409,20 @@ export interface LayoutFloatBox {
 	textBoxLayout?: import('./text-box-layout').TextBoxLayout;
 	groupTextBoxes?: import('./shape-paint').GroupTextBoxPaint[];
 	behindText: boolean;
-	/** `wp:wrapSquare`, `wrapTopAndBottom`… (`none` floats over or behind the text). */
+	/** `wp:wrapSquare`, `wrapTopAndBottom`â€¦ (`none` floats over or behind the text). */
 	wrap?: string;
 	/** `wrapText`: which sides of the picture text may use (bothSides, left, right, largest). */
 	wrapText?: string;
 	/** Clear space left and right of the object for wrapping text, from `distL`/`distR` and `effectExtent`. */
 	wrapSidesPx?: { left: number; right: number };
-	/** Extra space above and below the painted object when wrapping text. */
-	wrapTopPx?: number;
-	wrapBottomPx?: number;
+	wrapPolygon?: NonNullable<import('../inline-model').PicturePlacement['wrapPolygon']>;
 	/** Laid out in its table cell: the cell's text wraps around it, the page's other text does not. */
 	inCell?: true;
 }
 
 export interface LayoutResult {
 	pages: LayoutPageBox[];
-	/** Honest, human-readable notes on approximations relative to Word (see docs/parity-roadmap.md §3). */
+	/** Honest, human-readable notes on approximations relative to Word (see docs/parity-roadmap.md Â§3). */
 	approximations: string[];
 }
 

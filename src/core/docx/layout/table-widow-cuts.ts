@@ -2,6 +2,7 @@ import type { LayoutTableRow } from './input';
 import { adjustForWidowOrphan, widowControlEnabled } from './keep-rules';
 import type { RowLayout } from './table-layout';
 import { cellParagraphs } from './table-cell-layout';
+import { cellLineBottom } from './table-content';
 
 /**
  * The height a row split at `available` (bottom padding included, as `splitRowAtHeight` takes it)

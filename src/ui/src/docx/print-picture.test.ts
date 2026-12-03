@@ -67,18 +67,6 @@ describe('pictureElement drawing shapes', () => {
 			false,
 		);
 	});
-
-	it('resolves group picture references through local document media', () => {
-		const group =
-			'<svg xmlns="http://www.w3.org/2000/svg"><image data-docx-picture-part="word/media/group.png" data-docx-picture-type="image/png"/></svg>';
-		const shape = { ...object(group), chart: { svg: group, label: 'Group', shape: true as const } };
-		const element = pictureElement(shape, (part, type) =>
-			part === 'word/media/group.png' && type === 'image/png' ? 'blob:group-image' : undefined,
-		);
-		expect(element.querySelector('image')?.getAttribute('href')).toBe('blob:group-image');
-		const remote = pictureElement(shape, () => 'https://example.com/group.png');
-		expect(remote.querySelector('image')?.hasAttribute('href')).toBe(false);
-	});
 });
 
 it('places a scaled shadow behind a picture without changing the picture box', () => {

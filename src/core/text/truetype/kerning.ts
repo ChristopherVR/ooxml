@@ -5,14 +5,12 @@
  * is what the Latin, Greek and Cyrillic faces of the free Office substitutes have. DOM-free.
  */
 import type { TrueTypeFont } from './parse';
-import { coverageIndex } from './layout-coverage';
+import { coverage as coverageIndex, readU16 as u16, readU32 as u32 } from './layout-table';
 
 /** The horizontal adjustment between two glyphs, in font units (negative pulls them together). */
 export type PairKerning = (left: number, right: number) => number;
 
-const u16 = (v: DataView, o: number) => (o >= 0 && o + 2 <= v.byteLength ? v.getUint16(o) : 0);
 const i16 = (v: DataView, o: number) => (o >= 0 && o + 2 <= v.byteLength ? v.getInt16(o) : 0);
-const u32 = (v: DataView, o: number) => (o >= 0 && o + 4 <= v.byteLength ? v.getUint32(o) : 0);
 
 function classOf(view: DataView, at: number, glyph: number): number {
 	if (!at) return 0;
@@ -134,10 +132,13 @@ function kernTablePairs(view: DataView, kern: number): Map<number, number> {
 	return pairs;
 }
 
-/** The font's pair kerning, or `undefined` when it has neither a `GPOS` kern feature nor `kern`. */
-export function pairKerning(font: TrueTypeFont): PairKerning | undefined {
+/** The font's kerning, preferring OpenType positioning unless the caller requests the `kern` table. */
+export function pairKerning(
+	font: TrueTypeFont,
+	source: 'opentype' | 'kern' = 'opentype',
+): PairKerning | undefined {
 	const view = new DataView(font.data.buffer, font.data.byteOffset, font.data.byteLength);
-	const gpos = font.tables.get('GPOS');
+	const gpos = source === 'opentype' ? font.tables.get('GPOS') : undefined;
 	const subtables = gpos && gpos.length >= 10 ? gposSubtables(view, gpos.offset) : [];
 	if (subtables.length) {
 		const cache = new Map<number, number>();

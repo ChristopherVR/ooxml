@@ -14,6 +14,7 @@ import { stackCellBlocks } from './table-cell-layout';
 import { hasCellFloats, stackFloatingCell, type CellSides } from './cell-floats';
 import type { RotatedTableCell } from './rotated-table-cell-layout';
 import { fontOf } from './paragraph-tokens';
+import { sizeRelativeFloat, type DrawingSizePage } from './float-relative-size';
 
 export interface RowLayout {
 	heightPx: number;
@@ -113,7 +114,7 @@ export function layoutRow(
 	frameBorders = false,
 	frameLeftBorderPx?: number,
 	physicalFragments = reflowNestedFragments(row),
-	page?: LayoutPageBox,
+	drawingSizePage?: DrawingSizePage,
 ): RowLayout {
 	const count = row.cells.length || 1;
 	const exactHeightPx = row.heightRule === 'exact' ? row.heightPx : undefined;
@@ -160,6 +161,7 @@ export function layoutRow(
 		};
 		const leftBorder = frameBorders ? (cell.borders?.left?.widthPx ?? 0) : 0;
 		const rightBorder = frameBorders ? (cell.borders?.right?.widthPx ?? 0) : 0;
+		const top = margins.top + (cell.borders?.top?.widthPx ?? 0);
 		const padding = frameBorders
 			? {
 					top: margins.top + (rowMinHeight ? topBorder : (cell.borders?.top?.widthPx ?? 0)),
@@ -167,7 +169,7 @@ export function layoutRow(
 					left: borderedCellLeftInset(margins.left, leftBorder),
 					right: Math.max(margins.right, rightBorder / 2) - rightBorder / 2,
 				}
-			: margins;
+			: { ...margins, top };
 		const externalRight =
 			frameBorders && geometry.length === row.cells.length - 1 ? rightBorder : 0;
 		const paintWidth =
@@ -188,7 +190,12 @@ export function layoutRow(
 					{
 						paddingLeftPx: padding.left,
 						paddingRightPx: padding.right + externalRight,
-						...(page ? { page } : {}),
+						...(drawingSizePage
+							? {
+									drawingSizePage,
+									...('index' in drawingSizePage ? { page: drawingSizePage as LayoutPageBox } : {}),
+								}
+							: {}),
 					},
 				);
 		const naturalRotatedHeight =
@@ -203,7 +210,8 @@ export function layoutRow(
 			for (const paragraph of cell.paragraphs) {
 				const box = boxById.get(paragraph.id);
 				if (!box || !paragraph.floats?.length) continue;
-				for (const float of paragraph.floats) {
+				for (const authored of paragraph.floats) {
+					const float = sizeRelativeFloat(authored, drawingSizePage);
 					if (float.wrap && float.wrap !== 'none') continue;
 					if (float.relativeFromV && float.relativeFromV !== 'paragraph') continue;
 					const floatBottom = box.yPx + (float.offsetYPx ?? 0) + float.heightPx + padding.bottom;
@@ -228,7 +236,6 @@ export function layoutRow(
 				: {}),
 			...(cell.borders ? { borders: cell.borders } : {}),
 			...(cell.shading ? { shading: cell.shading } : {}),
-			...(cell.halfShadingLeftBorder ? { halfShadingLeftBorder: true } : {}),
 			...(cell.verticalAlign ? { verticalAlign: cell.verticalAlign } : {}),
 			...(cell.rowSpan ? { mergeRows: cell.rowSpan } : {}),
 		});

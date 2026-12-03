@@ -51,7 +51,7 @@ const FORMULAS = [
 ];
 
 /** A VML fraction: `19661f` is 19661/65536; a plain number is the value itself. */
-function fraction(value: string | null): number | undefined {
+export function vmlFraction(value: string | null): number | undefined {
 	const text = (value ?? '').trim();
 	if (!text) return undefined;
 	const number = Number(text.replace(/f$/i, ''));
@@ -60,8 +60,8 @@ function fraction(value: string | null): number | undefined {
 }
 
 export function isVmlPictureWashout(data: XmlElement): boolean {
-	const gain = fraction(data.getAttribute('gain'));
-	const black = fraction(data.getAttribute('blacklevel'));
+	const gain = vmlFraction(data.getAttribute('gain'));
+	const black = vmlFraction(data.getAttribute('blacklevel'));
 	return gain !== undefined && gain < 1 && black !== undefined && black > 0;
 }
 

@@ -43,6 +43,13 @@ describe('readCompatibilitySettings', () => {
 		).toEqual({ compatibilityMode: 14, doNotUseHtmlParagraphAutoSpacing: true });
 	});
 
+	it('keeps only an enabled floating-table break restriction', () => {
+		expect(readCompatibilitySettings(compat('<w:doNotBreakWrappedTables/>'))).toEqual({
+			doNotBreakWrappedTables: true,
+		});
+		expect(readCompatibilitySettings(compat('<w:doNotBreakWrappedTables w:val="0"/>'))).toEqual({});
+	});
+
 	it.each([
 		['<w:doNotExpandShiftReturn/>', true],
 		['<w:doNotExpandShiftReturn w:val="on"/>', true],

@@ -4,39 +4,53 @@ import type { ImageItem, PathItem } from './pdf-scene-model';
 import type { Rgba } from './pdf-svg-style';
 import type { PdfTextSpacing, PdfVectorPage } from './pdf-vector';
 
+export interface PdfPathPaintOptions {
+	mapOpacity?: (opacity: number) => number;
+	mapColorChannel?: (channel: number) => number;
+}
+
+/** A rectangle expressed in the current PDF coordinates. */
+export type PdfPathRect = { rect: [x: number, y: number, width: number, height: number] };
+
 /** Paints an already parsed path in its local space. */
 export function paintPdfPath(
 	page: PdfVectorPage,
-	segments: readonly PathSegment[],
+	geometry: readonly PathSegment[] | PdfPathRect,
 	path: Pick<PathItem, 'alpha' | 'evenOdd' | 'fill' | 'shading' | 'stroke'>,
+	options?: PdfPathPaintOptions,
 ): void {
+	const writePath = () => {
+		if ('rect' in geometry) page.rect(...geometry.rect);
+		else for (const operator of pathOperators(geometry)) page.op(operator);
+	};
 	const evenOdd = path.evenOdd ? '*' : '';
-	if (path.shading && path.alpha * path.shading.opacity > 0) {
+	const opacity = (value: number) =>
+		options?.mapOpacity?.(path.alpha * value) ?? path.alpha * value;
+	const channel = (value: number) => options?.mapColorChannel?.(value) ?? value;
+	const shadingAlpha = path.shading ? opacity(path.shading.opacity) : 0;
+	if (path.shading && shadingAlpha > 0) {
 		page.save();
-		const opacity = path.alpha * path.shading.opacity;
-		if (opacity < 1) page.alpha(opacity, 1);
-		for (const operator of pathOperators(segments)) page.op(operator);
+		if (shadingAlpha < 1) page.alpha(shadingAlpha, 1);
+		writePath();
 		page.op(`W${evenOdd} n`);
 		for (const matrix of path.shading.matrices) page.concat(matrix);
 		page.paintShading(path.shading.shading);
 		page.restore();
 	}
-	const fill = path.fill && path.alpha * path.fill.a > 0 ? path.fill : undefined;
-	const stroke =
-		path.stroke && path.stroke.width > 0 && path.alpha * path.stroke.color.a > 0
-			? path.stroke
-			: undefined;
+	const fillAlpha = path.fill ? opacity(path.fill.a) : 0;
+	const strokeAlpha = path.stroke ? opacity(path.stroke.color.a) : 0;
+	const fill = fillAlpha > 0 ? path.fill : undefined;
+	const stroke = path.stroke && path.stroke.width > 0 && strokeAlpha > 0 ? path.stroke : undefined;
 	if (!fill && !stroke) return;
-	const fillAlpha = fill ? path.alpha * fill.a : 1;
-	const strokeAlpha = stroke ? path.alpha * stroke.color.a : 1;
-	if (fillAlpha < 1 || strokeAlpha < 1) page.alpha(fillAlpha, strokeAlpha);
-	if (fill) page.fillColor(fill.r, fill.g, fill.b);
+	if ((fill && fillAlpha < 1) || (stroke && strokeAlpha < 1))
+		page.alpha(fill ? fillAlpha : 1, stroke ? strokeAlpha : 1);
+	if (fill) page.fillColor(channel(fill.r), channel(fill.g), channel(fill.b));
 	if (stroke) {
 		const { color, width, cap, join, dash } = stroke;
-		page.strokeColor(color.r, color.g, color.b);
+		page.strokeColor(channel(color.r), channel(color.g), channel(color.b));
 		page.lineStyle(width, cap, join, dash);
 	}
-	for (const operator of pathOperators(segments)) page.op(operator);
+	writePath();
 	page.op(fill && stroke ? `B${evenOdd}` : fill ? `f${evenOdd}` : 'S');
 }
 

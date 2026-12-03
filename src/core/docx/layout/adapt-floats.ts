@@ -1,4 +1,4 @@
-import type { Paragraph, TextRun, ThemeCatalog } from '../index';
+import type { InlineImage, Paragraph, TextRun, ThemeCatalog } from '../index';
 import { EMU_PER_PIXEL, EMU_PER_POINT, TWIPS_PER_POINT } from '../../units/constants';
 import { docxChartPaint } from '../chart-paint';
 import { inkPaint } from './ink-paint';
@@ -7,6 +7,7 @@ import { shapePaint } from './shape-paint';
 import type { LayoutFloat } from './input';
 import { reviewSourceLength } from './review-display';
 import type { TextBoxLayouts } from './text-box-layout';
+import type { TextMeasurer } from './measure';
 
 const EMU_PER_TWIP = EMU_PER_POINT / TWIPS_PER_POINT;
 
@@ -14,6 +15,33 @@ function anchorOffsetPx(offsetPx: number, truncate: boolean | undefined): number
 	if (!truncate) return offsetPx;
 	const emu = Math.round(offsetPx * EMU_PER_PIXEL);
 	return (Math.trunc(emu / EMU_PER_TWIP) * EMU_PER_TWIP) / EMU_PER_PIXEL;
+}
+
+function floatArtwork(
+	image: InlineImage,
+	theme: ThemeCatalog | undefined,
+	textBoxes: TextBoxLayouts | undefined,
+	measurer: TextMeasurer | undefined,
+	shortDateFormat: string | undefined,
+): ReturnType<NonNullable<LayoutFloat['paintAtSize']>> {
+	const shadow = drawingPictureShadow(image, theme);
+	const chart =
+		image.chart &&
+		docxChartPaint(
+			image.chart,
+			image.widthPx,
+			image.heightPx,
+			theme,
+			image.altText,
+			measurer,
+			shortDateFormat,
+		);
+	return {
+		...(shadow ? { shadow } : {}),
+		...(chart ? { chart } : {}),
+		...shapePaint(image, theme, textBoxes, undefined, shortDateFormat, measurer),
+		...inkPaint(image),
+	};
 }
 
 /**
@@ -30,6 +58,8 @@ export function paragraphFloats(
 	textBoxes?: TextBoxLayouts,
 	pageInCells = false,
 	hidden?: (run: TextRun) => boolean,
+	measurer?: TextMeasurer,
+	shortDateFormat?: string,
 ): LayoutFloat[] {
 	const floats: LayoutFloat[] = [];
 	let sourceOffset = 0;
@@ -46,7 +76,6 @@ export function paragraphFloats(
 		)
 			continue;
 		const placement = image.placement;
-		const shadow = drawingPictureShadow(image, theme);
 		let relativeSize = placement?.relativeSize;
 		const content = image.textBoxContent;
 		if (relativeSize && content?.autofit === 'shape') {
@@ -55,40 +84,27 @@ export function paragraphFloats(
 			relativeSize =
 				content.vertical && content.vertical !== 'horz' ? height && { height } : width && { width };
 		}
-		const { chart } = image;
-		let paintAtSize: LayoutFloat['paintAtSize'];
-		if (relativeSize) {
-			if (image.shape)
-				paintAtSize = (widthPx, heightPx) =>
-					shapePaint({ ...image, widthPx, heightPx }, theme, textBoxes);
-			else if (chart)
-				paintAtSize = (widthPx, heightPx) => ({
-					chart: docxChartPaint(chart, widthPx, heightPx, theme, image.altText),
-				});
-		}
+		const paintAtSize =
+			relativeSize && (image.shape || image.chart || image.effects || image.ink || image.legacyInk)
+				? (widthPx: number, heightPx: number) =>
+						floatArtwork({ ...image, widthPx, heightPx }, theme, textBoxes, measurer, shortDateFormat)
+				: undefined;
 		floats.push({
 			index: floats.length,
 			sourceOffset: offset,
 			...(placement?.relativeHeight !== undefined
 				? { relativeHeight: placement.relativeHeight }
 				: {}),
-			...(relativeSize ? { relativeSize } : {}),
-			...(paintAtSize ? { paintAtSize } : {}),
-			...(image.chart
-				? {
-						chart: docxChartPaint(image.chart, image.widthPx, image.heightPx, theme, image.altText),
-					}
-				: {}),
 			partName: image.partName,
 			...(image.altText ? { altText: image.altText } : {}),
 			...(image.transform ? { transform: image.transform } : {}),
 			...(image.pictureFill ? { pictureFill: image.pictureFill } : {}),
-			...(shadow ? { shadow } : {}),
 			contentType: image.contentType,
 			widthPx: image.widthPx,
 			heightPx: image.heightPx,
-			...shapePaint(image, theme, textBoxes),
-			...inkPaint(image),
+			...floatArtwork(image, theme, textBoxes, measurer, shortDateFormat),
+			...(relativeSize ? { relativeSize } : {}),
+			...(paintAtSize ? { paintAtSize } : {}),
 			...(placement?.relativeFrom ? { relativeFromH: placement.relativeFrom } : {}),
 			...(placement?.align ? { alignH: placement.align } : {}),
 			...(placement?.offsetXPx !== undefined
@@ -102,8 +118,13 @@ export function paragraphFloats(
 				? { offsetYPercent: placement.offsetYPercent }
 				: {}),
 			...(placement?.wrapSidesPx ? { wrapSidesPx: placement.wrapSidesPx } : {}),
-			...(placement?.wrapTopPx ? { wrapTopPx: placement.wrapTopPx } : {}),
-			...(placement?.wrapBottomPx ? { wrapBottomPx: placement.wrapBottomPx } : {}),
+			...(placement?.wrapVerticalPx ? { wrapVerticalPx: placement.wrapVerticalPx } : {}),
+			...(placement?.effectExtentPx ? { effectExtentPx: placement.effectExtentPx } : {}),
+			...(placement?.alignToTwips ? { alignToTwips: true } : {}),
+			...(placement?.truncateOffsetsToTwips && (placement.align || placement.alignV || relativeSize)
+				? { offsetFromEffectBounds: true }
+				: {}),
+			...(placement?.wrapPolygon ? { wrapPolygon: placement.wrapPolygon } : {}),
 			...(placement?.alignV ? { alignV: placement.alignV } : {}),
 			...(placement?.offsetYPx !== undefined
 				? { offsetYPx: anchorOffsetPx(placement.offsetYPx, placement.truncateOffsetsToTwips) }
@@ -122,7 +143,17 @@ export function floatsOf(
 	textBoxes?: TextBoxLayouts,
 	pageInCells = false,
 	hidden?: (run: TextRun) => boolean,
+	measurer?: TextMeasurer,
+	shortDateFormat?: string,
 ): { floats?: LayoutFloat[] } {
-	const floats = paragraphFloats(paragraph, theme, textBoxes, pageInCells, hidden);
+	const floats = paragraphFloats(
+		paragraph,
+		theme,
+		textBoxes,
+		pageInCells,
+		hidden,
+		measurer,
+		shortDateFormat,
+	);
 	return floats.length ? { floats } : {};
 }

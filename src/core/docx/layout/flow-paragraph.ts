@@ -19,8 +19,6 @@ export interface ParagraphPlacement {
 	keepSpaceBeforePageBreak?: boolean;
 	/** The last block of the document: a page break after its last line starts no page (#438). */
 	endsDocument?: true;
-	/** A floating table starts immediately after this paragraph. */
-	beforeFloatingTable?: true;
 	/** Keep notes that fit at their reference line whole as later body lines are considered. */
 	keepWholeFootnotes?: true;
 	suppressTrackBottomHyphenation?: LayoutSection['suppressTrackBottomHyphenation'];
@@ -68,19 +66,22 @@ export function placeParagraph(
 ): void {
 	const { paragraph, requiredTogetherPx, reflow } = placement;
 	const spacingAfterPx = placement.spacingAfterPx ?? placement.layout.spacingAfterPx;
+	const absorbsFinalPageBreak =
+		placement.endsDocument || paragraph.terminalSectionPageBreak === 'absorb';
 	// Compatibility modes before 15 keep the space before of a `pageBreakBefore` paragraph.
 	const dropsSpaceBefore = () =>
 		cursor.atContinuationTop && !(paragraph.pageBreakBefore && placement.keepSpaceBeforePageBreak);
 	let spacingBeforePx = dropsSpaceBefore() ? 0 : placement.spacingBeforePx;
-	// Native modes 12/14/15 retain the empty paragraph line after a terminal column break.
+	// Retain the empty paragraph line after a terminal column break in the measured modes,
+	// and after a page break carrying the mark across a legacy section boundary.
 	const trailingBreakLine = (result: ParagraphLayoutResult): ParagraphLayoutResult => {
-		const last = result.lines.at(-1);
-		if (
-			!placement.trimLeadingColumnBreak ||
-			!last ||
-			!result.columnBreakAfterLine.has(result.lines.length - 1)
-		)
-			return result;
+		const end = result.lines.length - 1;
+		const last = result.lines[end];
+		const followsColumnBreak =
+			placement.trimLeadingColumnBreak && result.columnBreakAfterLine.has(end);
+		const followsPageBreak =
+			paragraph.terminalSectionPageBreak === 'splitMark' && result.pageBreakAfterLine.has(end);
+		if (!last || (!followsColumnBreak && !followsPageBreak)) return result;
 		return {
 			...result,
 			contentHeightPx: result.contentHeightPx + last.heightPx,
@@ -267,7 +268,11 @@ export function placeParagraph(
 			// margin too: unlike the space after, they cannot run past it (#389).
 			const insetTop = firstSegment ? layout.insetTopPx : 0;
 			const insetBottom = i === layout.lines.length - 1 ? layout.insetBottomPx : 0;
-			const overhang = lineHeight(line, i) && !insetBottom ? (line.extraBelowPx ?? 0) : 0;
+			// Overhang at a trial limit can admit a line that makes the balancing trial fail.
+			const overhang =
+				line.extraBelowPx && !insetBottom && lineHeight(line, i) && cursor.allowsLineSpacingOverhang
+					? line.extraBelowPx
+					: 0;
 			if (
 				cumulative + height + insetTop + insetBottom - overhang > budget + 1e-6 &&
 				(end > lineCursor || !cursor.atColumnTop || cursor.hasPrecedingBand)
@@ -353,22 +358,21 @@ export function placeParagraph(
 		}
 		if (placedCount === 0) {
 			if (!cursor.atColumnTop || cursor.hasPrecedingBand) {
-				if (forced === 'page' || (cursor.atColumnTop && cursor.hasPrecedingBand)) {
-					cursor.newPage();
-					if (firstSegment && dropsSpaceBefore()) spacingBeforePx = 0;
-					continue;
-				}
-				// Avoid a second break on the page that the floating table starts on.
+				// An unpainted stand-alone page break can end the page even if its marker has no room.
 				if (
-					placement.beforeFloatingTable &&
 					layout.lines.length === 1 &&
 					layout.pageBreakAfterLine.has(0) &&
 					!paragraph.floats?.length &&
 					!paragraph.footnotes?.length &&
 					layout.lines[0]?.fragments.every((fragment) => !fragment.text && !fragment.object)
 				) {
-					cursor.newPage();
+					if (!absorbsFinalPageBreak) cursor.newPage();
 					return;
+				}
+				if (forced === 'page' || (cursor.atColumnTop && cursor.hasPrecedingBand)) {
+					cursor.newPage();
+					if (firstSegment && dropsSpaceBefore()) spacingBeforePx = 0;
+					continue;
 				}
 				cursor.newColumn();
 				if (firstSegment && dropsSpaceBefore()) spacingBeforePx = 0;
@@ -432,9 +436,9 @@ export function placeParagraph(
 				? placement.spacingBeforePx
 				: 0;
 		firstSegment = false;
-		// Word keeps the paragraph mark on the page of the break: nothing follows it to fill a new page.
+		// Keep the paragraph mark on this page when the break ends the document or the section.
 		if (forced === 'page') {
-			if (!(placement.endsDocument && isFinal)) cursor.newPage();
+			if (!isFinal || !absorbsFinalPageBreak) cursor.newPage();
 		} else if (forced === 'column') cursor.newColumn();
 		else if (lineCursor < layout.lines.length) cursor.newColumn();
 	}

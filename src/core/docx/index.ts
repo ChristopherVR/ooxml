@@ -29,6 +29,7 @@ export { resolveTableCellMargins } from './table-margins';
 export { resolveTableStyleFormatting } from './resolve-table';
 export { resolveRunFormatting, type RunFormattingContext } from './run-formatting';
 export { parseTheme, parseColorSchemeMapping } from './theme';
+export { themeRunFont } from './default-theme';
 export {
 	resolveThemeColorToken,
 	resolveThemeColorReference,
@@ -420,3 +421,4 @@ export {
 export { docInfoFieldResult } from './doc-property-field';
 export { inksIn, WORD_INK_GRAPHIC_URI, type DocxInk } from './ink';
 export { type LegacyVmlInk } from './vml-ink';
+export { loadWordHyphenation } from './word-hyphenation';

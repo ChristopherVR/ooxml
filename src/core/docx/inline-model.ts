@@ -64,10 +64,10 @@ export interface InlineImage {
 	/** Display size in CSS pixels (96 dpi), derived from the drawing extent in EMU (may be fractional). */
 	widthPx: number;
 	heightPx: number;
-	/** Space outside an inline shape's extent reserved by `wp:effectExtent`. */
-	inlineEffectExtentPx?: { left: number; top: number; right: number; bottom: number };
 	/** Picture rotation and flips, from its DrawingML transform. */
 	transform?: DrawingTransform;
+	/** The space reserved around an inline picture or canvas by `wp:effectExtent`. */
+	inlineEffectExtentPx?: NonNullable<PicturePlacement['effectExtentPx']>;
 	/** From `wp:docPr/@descr`. */
 	altText?: string;
 	/** A preferred `wp:docPr/@id` when promoting a group child to its own drawing. */
@@ -187,17 +187,25 @@ export interface PicturePlacement {
 	offsetXPercent?: number;
 	/** `wp14:pctPosVOffset`: the vertical offset as a percentage of the `relativeFromV` area. */
 	offsetYPercent?: number;
-	/** Word truncates DrawingML position offsets to whole twips for layout. */
+	/** Word truncates authored DrawingML offsets to whole twips during placement. */
 	truncateOffsetsToTwips?: true;
+	/** Extra bounds for alignment, from `wp:effectExtent` or a VML polygon's painted outline. */
+	effectExtentPx?: { left: number; top: number; right: number; bottom: number };
+	/** Round aligned VML freeform positions to whole twips. */
+	alignToTwips?: true;
 	/**
 	 * Clear space in CSS pixels between a wrapping object and text at its left and right: `distL` and
 	 * `distR` (1/8 in when absent) plus the `wp:effectExtent` margin on that side.
 	 */
 	wrapSidesPx?: { left: number; right: number };
-	/** Clearance above a wrapping object (`distT` plus `effectExtent`). */
-	wrapTopPx?: number;
-	/** Clearance below a wrapping object (`distB` plus `effectExtent`). */
-	wrapBottomPx?: number;
+	/** Clear space above and below a wrapping drawing, from `distT`/`distB` and `effectExtent`. */
+	wrapVerticalPx?: { top: number; bottom: number };
+	/** Authored wrap vertices as fractions of the extent, with distances from the contour. */
+	wrapPolygon?: {
+		vertices: readonly import('../geometry/element-transform').Point[];
+		leftPx: number;
+		rightPx: number;
+	};
 	/**
 	 * `layoutInCell="0"`: an object anchored in a table cell is positioned on the page instead of in
 	 * the cell. Word honours it only before compatibility mode 15; absent means the default, `1`.

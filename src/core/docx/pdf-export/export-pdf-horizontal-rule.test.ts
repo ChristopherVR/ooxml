@@ -35,14 +35,19 @@ async function exported(name: string) {
 	);
 	const baselines = (await pdfGlyphLines(bytes)).map(({ y }) => height - y);
 	const fills = [
-		...ops.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) rg\n([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re\nf/g),
-	].map((match) => ({
-		rgb: [match[1], match[2], match[3]].map(Number),
-		x: Number(match[4]) * 0.75,
-		y: Number(match[5]) * 0.75,
-		width: Number(match[6]) * 0.75,
-		height: Number(match[7]) * 0.75,
-	}));
+		...ops.matchAll(
+			/([\d.]+(?: [\d.]+ [\d.]+)?) (?:g|rg)\n([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re\nf/g,
+		),
+	].map(([, color, x, y, width, height]) => {
+		const channels = color!.split(' ').map(Number);
+		return {
+			rgb: channels.length === 1 ? [channels[0], channels[0], channels[0]] : channels,
+			x: Number(x) * 0.75,
+			y: Number(y) * 0.75,
+			width: Number(width) * 0.75,
+			height: Number(height) * 0.75,
+		};
+	});
 	return { baselines: [...new Set(baselines.map((y) => y.toFixed(2)))].map(Number), fills };
 }
 

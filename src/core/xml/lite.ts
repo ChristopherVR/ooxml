@@ -3,12 +3,8 @@
 // DOM-compatible `LiteElement` / `LiteDocument` primitives.
 import type { XmlElement } from './xml';
 import { LiteDeclinedError, LiteElement } from './lite-node';
-import {
-	decodeXmlEntities,
-	isXmlSpace,
-	matchesCloseTag,
-	normalizeXmlLineEndings,
-} from './lite-doc';
+import { decodeXmlEntities, isXmlSpace, matchesCloseTag } from './lite-doc';
+import { normalizeXmlLineEndings } from './line-endings';
 
 export {
 	LiteAttrList,

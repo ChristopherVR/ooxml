@@ -105,6 +105,21 @@ describe('parseLiteFragment', () => {
 		expect(light?.[0]?.attrs['a']).toBe('x y z\n');
 	});
 
+	it('preserves Unicode separators in XML 1.0 text and attributes', () => {
+		const separators = 'a\u0085b\u2028c\u2029d';
+		const { dom, lite: light } = both('<t a="' + separators + '">' + separators + '</t>');
+		expect(light).toEqual(dom);
+		expect(light?.[0]?.text).toBe(separators);
+		expect(light?.[0]?.attrs['a']).toBe(separators);
+	});
+
+	it('normalizes XML 1.1 external line endings but preserves paragraph separators', () => {
+		const xml = '<?xml version="1.1"?><t>a\r\u0085b\u0085c\u2028d\u2029e</t>';
+		const expected = 'a\nb\nc\nd\u2029e';
+		expect(parseLiteDocument(xml).documentElement?.textContent).toBe(expected);
+		expect(parseXml(xml).documentElement?.textContent).toBe(expected);
+	});
+
 	it('resolves element prefixes through the namespaces in scope', () => {
 		const { dom, lite: light } = both(
 			`<x:row r="2"><x:c r="A2"><x:v>1</x:v></x:c><c/></x:row>`,

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
-import { loadDocx } from '../index';
+import { loadDocx, twips, type InlineImage, type Paragraph } from '../index';
 import { createFakeMeasurer, createPageStories, layoutDocumentModel } from './index';
 import { flowStory } from './story-flow';
 import type { LayoutPageBox } from './result';
@@ -89,45 +89,6 @@ it('lets text use the full width beside a nonwrapping header float', async () =>
 	expect(overlapping.every((line) => at(line.fragments, 0).xPx === 0)).toBe(true);
 });
 
-it.each([false, true])(
-	'clears a top-and-bottom picture in the header (behind body: %s)',
-	async (behindText) => {
-		const model = await load('header-shape-wrap-square');
-		const section = at(model.sections, 0);
-		const header = section.headers?.default;
-		if (!header) throw new Error('Expected a header');
-		header.blocks = [
-			{
-				type: 'paragraph',
-				id: 'header',
-				runs: [
-					{
-						text: '',
-						image: {
-							relId: 'rId1',
-							partName: 'word/media/header.png',
-							contentType: 'image/png',
-							widthPx: 120,
-							heightPx: 170,
-							anchored: true,
-							placement: { relativeFromV: 'page', alignV: 'top', wrap: 'topAndBottom', behindText },
-						},
-					},
-					{ text: 'Header text' },
-				],
-			},
-		];
-		const { pages } = layoutDocumentModel(model, measure);
-		const story = at(createPageStories(model, pages, measure)(0), 0);
-		const picture = at(story.floats, 0);
-		const paragraph = at(story.blocks, 0);
-		if (paragraph.kind !== 'paragraph') throw new Error('Expected a header paragraph layout');
-		expect(picture.yPx).toBe(0);
-		expect(story.y + paragraph.yPx + at(paragraph.lines, 0).yPx).toBeCloseTo(picture.heightPx);
-		expect(at(pages, 0).marginTopPx).toBeCloseTo(story.y + story.heightPx);
-	},
-);
-
 it('wraps body lines around the same shape anchored in a footer', async () => {
 	const model = await load('header-shape-wrap-square');
 	const section = at(model.sections, 0);
@@ -153,6 +114,63 @@ it('wraps body lines around the same shape anchored in a footer', async () => {
 	expect(beside.every((line) => Math.abs(at(line.fragments, 0).xPx - inset) < 0.01)).toBe(true);
 });
 
+it('grows a footer upward around a drawing anchored to the bottom margin', async () => {
+	const model = await load('header-shape-wrap-square');
+	const section = at(model.sections, 0);
+	const paragraph = (id: string): Paragraph => ({
+		type: 'paragraph',
+		id,
+		runs: [{ text: id }],
+		spacingBeforeTwips: twips(0),
+		spacingAfterTwips: twips(0),
+	});
+	const drawing = (wrap: 'none' | 'square'): InlineImage => ({
+		relId: 'footer-rule',
+		partName: 'word/media/footer-rule.png',
+		contentType: 'image/png',
+		anchored: true,
+		widthPx: 720,
+		heightPx: 3,
+		placement: {
+			wrap,
+			relativeFrom: 'margin',
+			relativeFromV: 'bottomMargin',
+			offsetYPx: 30,
+			wrapVerticalPx: { top: 5, bottom: 6 },
+		},
+	});
+	model.blocks = [paragraph('body')];
+	section.endsAtBlockId = 'body';
+	section.marginBottomTwips = twips(1350);
+	section.footerDistanceTwips = twips(0);
+	delete section.headers;
+	const measurer = { widthOf: (text: string) => text.length * 8, lineHeightOf: () => 20 };
+	const place = (wrap: 'none' | 'square') => {
+		const anchor = paragraph('second');
+		anchor.runs.push({ text: '', image: drawing(wrap) });
+		section.footers = {
+			default: { blocks: [paragraph('first'), anchor, paragraph('third'), paragraph('last')] },
+		};
+		const { pages } = layoutDocumentModel(model, measurer);
+		return { page: at(pages, 0), footer: at(createPageStories(model, pages, measurer)(0), 0) };
+	};
+	const before = place('none');
+	const after = place('square');
+	const lineTops = ({ footer }: typeof after) =>
+		footer.blocks.flatMap((block) =>
+			block.kind === 'paragraph' ? block.lines.map((line) => footer.y + block.yPx + line.yPx) : [],
+		);
+	const beforeTops = lineTops(before);
+	const afterTops = lineTops(after);
+	const second = at(beforeTops, 1);
+	const growth = 39 - (second - at(beforeTops, 0));
+	expect(at(afterTops, 0)).toBeCloseTo(at(beforeTops, 0) - growth);
+	for (const index of [1, 2, 3]) expect(at(afterTops, index)).toBeCloseTo(at(beforeTops, index));
+	expect(at(after.footer.floats, 0).yPx).toBeCloseTo(second - 9);
+	expect(after.footer.heightPx).toBeCloseTo(before.footer.heightPx + growth);
+	expect(after.page.marginBottomPx).toBeCloseTo(after.footer.heightPx);
+});
+
 it('keeps wrapping on pages that only exist after reflow', async () => {
 	const model = await load('header-shape-wrap-square');
 	const run = at(model.sections, 0)
@@ -173,19 +191,18 @@ it('keeps wrapping on pages that only exist after reflow', async () => {
 	}
 });
 
-it('turns only wrapping page floats into exclusions with clearance on each side', async () => {
+it('turns only wrapping page floats into exclusions with side clearance', async () => {
 	const model = await load('header-shape-wrap-square');
 	const { pages } = layoutDocumentModel(model, measure);
 	const picture = at(at(createPageStories(model, pages, measure)(0), 0).floats, 0);
-	const verticalClearancePx = 4.8;
 	expect(
 		floatExclusions([picture, { ...picture, inCell: true }, { ...picture, wrap: 'none' }]),
 	).toEqual([
 		{
 			xPx: picture.xPx - 12,
-			yPx: picture.yPx - verticalClearancePx,
+			yPx: picture.yPx,
 			widthPx: picture.widthPx + 24,
-			heightPx: picture.heightPx + verticalClearancePx + verticalClearancePx,
+			heightPx: picture.heightPx,
 			topAndBottom: false,
 			bothSides: true,
 		},

@@ -1,6 +1,7 @@
 import type { LayoutTableRow } from './input';
 import type { RowLayout } from './table-layout';
 import { rowStartHeight } from './table-keep-next';
+import type { LayoutTableRowBox } from './result';
 
 /**
  * Heights of rows that a vertical merge spans. Word sizes every row from its own cells, then lets
@@ -38,17 +39,16 @@ export class MergedRowPlan {
 	/** Plans the rows a merge starting at `index` covers, given the room left for them. */
 	plan(
 		index: number,
-		layout: (row: LayoutTableRow) => RowLayout,
+		layout: (row: LayoutTableRow, source: LayoutTableRow) => RowLayout,
 		availablePx: number,
 		freshAvailablePx?: () => number,
-		flow?: (start: LayoutTableRow, covered: LayoutTableRow[]) => boolean,
 	): void {
 		const start = this.rows[index];
 		const spans = start?.cells.map((cell) => cell.rowSpan ?? 1) ?? [];
 		const longest = Math.max(1, ...spans);
 		if (!start || longest < 2) return;
 		const covered = this.rows.slice(index, index + longest);
-		const natural = covered.map((row) => layout(this.apply(row)));
+		const natural = covered.map((row) => layout(this.apply(row), row));
 		const heights = natural.map((item) => item.heightPx);
 		let grows = false;
 		spans.forEach((span, cell) => {
@@ -67,10 +67,6 @@ export class MergedRowPlan {
 		// A merge whose text already fits the rows it covers changes no row, so a last row that
 		// breaks across pages leaves the first row at its natural height, as in Word.
 		const spanHeight = heights.reduce((sum, h) => sum + h, 0);
-		const crossesPage = spans.some(
-			(span, cell) => span > 1 && (natural[0]?.geometry[cell]?.contentHeightPx ?? 0) > availablePx,
-		);
-		if ((crossesPage || (grows && spanHeight > availablePx)) && flow?.(start, covered)) return;
 		if (grows && spanHeight > availablePx) {
 			// If the first row moves intact, measure the merge against its new column.
 			const first = natural[0]!;
@@ -87,5 +83,36 @@ export class MergedRowPlan {
 			if (grown > 1e-6 && row.heightRule !== 'exact')
 				this.minimum.set(row, heights[at]! - (natural[at]!.borderBottomPx ?? 0));
 		});
+	}
+}
+
+/** Extend a merged cell's shading and alignment over its rows within this fragment. */
+export function alignMergedCells(rows: LayoutTableRowBox[]): void {
+	rows.forEach((row, index) => {
+		for (const geometry of row.geometry ?? []) {
+			const count = geometry.mergeRows ?? 1;
+			if (count < 2) continue;
+			const covered = rows.slice(index, index + count);
+			if (covered.length < count || covered.some((item) => item.repeated !== row.repeated))
+				continue;
+			shadeMergedContinuations(geometry, covered);
+			if (!geometry.verticalAlign || geometry.verticalAlign === 'top') continue;
+			const last = covered[count - 1]!;
+			geometry.alignmentHeightPx = last.yPx + last.heightPx - row.yPx;
+		}
+	});
+}
+
+function shadeMergedContinuations(
+	start: NonNullable<LayoutTableRowBox['geometry']>[number],
+	covered: LayoutTableRowBox[],
+): void {
+	if (!start.shading) return;
+	for (const row of covered.slice(1)) {
+		const part = row.geometry?.find(
+			(item) =>
+				Math.abs(item.xPx - start.xPx) < 0.5 && Math.abs(item.widthPx - start.widthPx) < 0.5,
+		);
+		if (part && !part.shading) part.shading = start.shading;
 	}
 }

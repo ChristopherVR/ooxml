@@ -1,5 +1,6 @@
 import type { DocumentModel } from '../index';
 import { adaptDocumentModel, type AdaptBlockCache } from './adapter';
+import { hasFramedTableRows } from './adapt-table-floating';
 import { withComputedFieldRuns } from './computed-field-runs';
 import { layoutSections } from './page-flow';
 import { FLOAT_WRAP_NOTE } from './floats';
@@ -20,20 +21,25 @@ import { storyTextBoxLayouts } from './story-flow';
 import { createStoryMargins } from './story-margins';
 import { createStoryWrap } from './story-floats';
 import { withParagraphCache } from './paragraph-cache';
+import { pageReferenceLabels, pageReferenceTargets } from './page-references';
 export { storyTextBoxLayouts } from './story-flow';
 
 const EMPTY_EXCLUSIONS = new Map<number, Exclusion[]>();
 
 /** Paginates an engine-native `LayoutDocumentInput` (bypasses the DocumentModel adapter). */
 export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasurer): LayoutResult {
+	const tables = input.sections.some((section) =>
+		section.blocks.some(
+			(block) => block.kind === 'table' && (block.floating || hasFramedTableRows(block)),
+		),
+	);
 	const hasFloatsOrFrames =
+		tables ||
 		Boolean(input.storyWrap) ||
 		input.sections.some((section) =>
 			section.blocks.some(
 				(block) =>
-					(block.kind === 'table' && Boolean(block.floating)) ||
-					(block.kind === 'paragraph' &&
-						(Boolean(block.textFrame) || Boolean(block.floats?.length))),
+					block.kind === 'paragraph' && (Boolean(block.textFrame) || Boolean(block.floats?.length)),
 			),
 		);
 	// Share a per-call WeakMap paragraph cache across float-convergence passes so unaffected
@@ -54,9 +60,6 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 	);
 	const flowedWraps = new WeakSet<LayoutFloatBox>();
 	const pictures = positionFloats(input, result.pages, undefined, flowedWraps);
-	const tables = input.sections.some((section) =>
-		section.blocks.some((block) => block.kind === 'table' && block.floating),
-	);
 	const frames = input.sections.some((section) =>
 		section.blocks.some((block) => block.kind === 'paragraph' && block.textFrame),
 	);
@@ -140,6 +143,8 @@ export function layoutDocumentModel(
 	adaptCache?: AdaptBlockCache,
 ): LayoutResult {
 	const projected = reviewDocumentFormatting(model, options.reviewDisplayMode ?? 'all');
+	const now = options.now ?? new Date();
+	options = { ...options, now, ...(measurer.ascentOf ? { chartMeasurer: measurer } : {}) };
 	const approximations = reviewFormattingWarnings(projected.diagnostics);
 	// Computed fields (DOCPROPERTY, AUTONUM, LISTNUM, SYMBOL...) show what the document gives them.
 	const note = (message: string) => approximations.push(message);
@@ -150,16 +155,31 @@ export function layoutDocumentModel(
 		options,
 		note,
 	);
-	const input = withComputedFieldRuns(
-		adaptDocumentModel(projected.model, note, options, textBoxes, adaptCache),
-		projected.model,
-	);
+	const document = projected.model;
+	const input = adaptDocumentModel(document, note, options, textBoxes, adaptCache, measurer);
 	const storyMargins = createStoryMargins(projected.model, measurer, options, note);
 	if (storyMargins) input.storyMargins = storyMargins;
 	const storyWrap = createStoryWrap(projected.model, measurer, options, note);
 	if (storyWrap) input.storyWrap = storyWrap;
 	if (options.oversizedCantSplitRow) input.oversizedCantSplitRow = options.oversizedCantSplitRow;
-	const result = layout(input, measurer);
+	const paginate = (labels?: ReadonlyMap<string, string>) =>
+		layout(withComputedFieldRuns(input, document, document.blocks, now, labels), measurer);
+	let result = paginate();
+	if (options.refreshPageReferences) {
+		const targets = pageReferenceTargets(document);
+		let previous: ReadonlyMap<string, string> = new Map();
+		// A longer page label can move its target. Repeat only when a target's displayed page changes.
+		for (let pass = 0; targets.size && pass < 3; pass++) {
+			const labels = pageReferenceLabels(document, targets, result);
+			if (
+				labels.size === previous.size &&
+				[...labels].every(([name, n]) => previous.get(name) === n)
+			)
+				break;
+			result = paginate(labels);
+			previous = labels;
+		}
+	}
 	return {
 		pages: result.pages,
 		approximations: [...new Set([...approximations, ...result.approximations])],

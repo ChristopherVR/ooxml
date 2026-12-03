@@ -3,33 +3,39 @@ import { FOOTNOTE_SEPARATOR_PX } from './page-cursor';
 import { balanceColumns, canBalanceBlock } from './balance-columns';
 import type { TextMeasurer } from './measure';
 import { withParagraphCache } from './paragraph-cache';
-import type { LayoutDocumentInput, LayoutSection, StoryExclusions } from './input';
+import type { LayoutDocumentInput, LayoutSection, StoryExclusions, StoryMargins } from './input';
 import type { LayoutPageBox, LayoutResult } from './result';
 import { inFlow } from './result';
 import type { Exclusion } from './wrap';
-import { pageNumberValues } from './page-fields';
 
 /**
- * Word inserts parity blanks for continued page numbering. A restart starts on the next sheet
- * regardless of the section break's parity. A blank counts towards the preceding section.
+ * Word starts an even-page (odd-page) section on the next even (odd) page, leaving a blank page
+ * when needed. The blank increments the preceding section's page count but uses the next sheet size.
  */
 function insertParityBlank(
 	pages: LayoutPageBox[],
 	section: LayoutSection,
 	original: LayoutSection | undefined,
-	input: LayoutDocumentInput,
-	hasNumberRestarts: boolean,
+	storyMargins?: StoryMargins,
 ): void {
 	const previous = pages.at(-1);
 	if (!previous || (section.break !== 'evenPage' && section.break !== 'oddPage')) return;
-	if (section.pageNumbering?.start !== undefined) return;
-	const previousNumber = hasNumberRestarts ? pageNumberValues(input, pages).at(-1) : undefined;
-	const nextNumber = (previousNumber ?? pages.length) + 1;
+	const nextNumber = pages.length + 1;
 	const wanted = section.break === 'evenPage' ? 0 : 1;
 	if (nextNumber % 2 === wanted) return;
 	const marginLeftPx = previous.marginLeftPx;
 	const marginRightPx = previous.marginRightPx;
 	const { widthPx, heightPx } = section.page;
+	// Carry page geometry and section identity, never the preceding page's stories.
+	const {
+		footnotes: _footnotes,
+		footnoteSeparator: _separator,
+		footnoteHeightPx: _noteHeight,
+		footnoteColumnAreas: _noteColumnAreas,
+		footerInsetPx: _footerInset,
+		floats: _floats,
+		...geometry
+	} = previous;
 	pages.push({
 		index: pages.length,
 		sectionIndex: previous.sectionIndex,
@@ -42,7 +48,7 @@ function insertParityBlank(
 		marginLeftPx,
 		columns: [{ xPx: 0, widthPx: Math.max(1, widthPx - marginLeftPx - marginRightPx), blocks: [] }],
 	});
-	if (input.storyMargins) Object.assign(pages.at(-1)!, input.storyMargins(pages));
+	if (storyMargins) Object.assign(pages.at(-1)!, storyMargins(pages));
 }
 
 /** Extends left/right borders and shading of grouped paragraphs across spacing between them (#583). */
@@ -153,9 +159,6 @@ export function layoutSections(
 	// Balancing lays a section out up to 17 times at one column width: measure each paragraph once.
 	let balanceMeasurer: TextMeasurer | undefined;
 	let canReusePrefix = Boolean(prefixReuse && prefixReuse.beforePage > 0);
-	const hasNumberRestarts = input.sections.some(
-		(section) => section.pageNumbering?.start !== undefined,
-	);
 	input.sections.forEach((section, index) => {
 		const sectionNoteList: string[] = [];
 		const note = (message: string) => {
@@ -189,7 +192,7 @@ export function layoutSections(
 			canReusePrefix = false;
 		}
 		const previous = input.sections[index - 1];
-		insertParityBlank(pages, section, previous, input, hasNumberRestarts);
+		insertParityBlank(pages, section, previous, input.storyMargins);
 		const first = pages.length;
 		const page = pages.at(-1);
 		let continueAt: number | undefined;

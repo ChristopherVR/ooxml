@@ -8,6 +8,7 @@ import {
 	parseTheme,
 	resolveThemeColorReference,
 	resolveThemeColorToken,
+	themeRunFont,
 } from './index';
 import { at, expectParagraph } from './test-support/access';
 
@@ -46,6 +47,33 @@ describe('theme parsing and color resolution', () => {
 			bg2: 'lt2',
 			tx2: 'dk2',
 		});
+	});
+
+	it('resolves and writes a cross-script theme font reference', async () => {
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${w}"><w:body><w:p><w:r><w:rPr><w:rFonts w:asciiTheme="majorBidi"/></w:rPr><w:t>Theme</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`,
+		);
+		zip.file(
+			'word/theme/theme1.xml',
+			themeXml.replace(
+				'<a:cs typeface="MajorCS"/>',
+				'<a:cs typeface=""/><a:font script="Arab" typeface="Arabic Major"/>',
+			),
+		);
+		zip.file(
+			'word/settings.xml',
+			`<w:settings xmlns:w="${w}"><w:themeFontLang w:bidi="ar-SA"/></w:settings>`,
+		);
+		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const run = at(expectParagraph(loaded.model.blocks[0]).runs, 0);
+		expect(themeRunFont(loaded.model.theme, run.fontTheme?.ascii, 'ascii')).toBe('Arabic Major');
+		run.fontTheme = { ...run.fontTheme, hAnsi: 'majorBidi' };
+		const saved = await JSZip.loadAsync(await loaded.save());
+		const xml = await saved.file('word/document.xml')?.async('string');
+		expect(xml).toContain('w:asciiTheme="majorBidi"');
+		expect(xml).toContain('w:hAnsiTheme="majorBidi"');
 	});
 
 	it('resolves theme color tokens including logical background/text aliases', () => {

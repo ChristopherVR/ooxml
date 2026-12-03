@@ -33,25 +33,6 @@ function minimalModel(
 }
 
 describe('table margins, auto-fit, noWrap, borders, banding, and cell spacing (#587, #591, #592, #597-#599, #604)', () => {
-	it('uses the outside border at the end of a row with unoccupied grid columns', () => {
-		const cell = (id: string) => ({ paragraphs: [{ type: 'paragraph' as const, id, runs: [] }] });
-		const table: Table = {
-			type: 'table',
-			id: 'unequal-rows',
-			grid: [twips(1200), twips(2400)],
-			borders: {
-				right: { style: 'single', sizeEighthPoints: eighthPoints(6), color: '#000000' },
-				insideV: { style: 'single', sizeEighthPoints: eighthPoints(4), color: '#FF0000' },
-			},
-			rows: [[cell('short')], [cell('start'), cell('end')]],
-		};
-		const adapted = adaptDocumentModel(minimalModel([table])).sections[0]!.blocks[0] as LayoutTable;
-		expect(adapted.rows.map((row) => row.cells.map((cell) => cell.borders?.right?.color))).toEqual([
-			['#000000'],
-			['#FF0000', '#000000'],
-		]);
-	});
-
 	it('#587: aligns left-aligned tables by the first cell margin in legacy documents', () => {
 		const makeTable = (): Table => ({
 			type: 'table',

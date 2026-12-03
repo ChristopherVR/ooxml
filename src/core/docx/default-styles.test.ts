@@ -41,4 +41,23 @@ describe('new document styles', () => {
 		expect(reloaded.model.paragraphStyles?.styles.Normal?.formatting.spacingAfterTwips).toBe(0);
 		expect(reloaded.model.paragraphStyles?.styles.Heading1).toBeDefined();
 	});
+
+	it('uses the implicit Normal defaults only when the style catalog omits docDefaults', async () => {
+		const source = await saveDocx(createDocument());
+		const normal = '<w:style w:type="paragraph" w:styleId="Normal" w:default="1"/>';
+		for (const defaults of ['', '<w:docDefaults/>']) {
+			const zip = await JSZip.loadAsync(source);
+			zip.file(
+				'word/styles.xml',
+				`<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${defaults}${normal}</w:styles>`,
+			);
+			const doc = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+			expect(doc.model.characterStyles?.docDefaults.fontSize).toBe(defaults ? undefined : 12);
+			const style = must(doc.model.paragraphStyles?.styles.Normal, 'Normal style');
+			style.formatting.spacingAfterTwips = twips(80);
+			const saved = await JSZip.loadAsync(await doc.save());
+			const styles = await saved.file('word/styles.xml')?.async('string');
+			expect(styles?.includes('<w:docDefaults')).toBe(Boolean(defaults));
+		}
+	});
 });

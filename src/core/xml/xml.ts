@@ -7,6 +7,7 @@ import {
 	serializeLiteElement,
 } from './lite-node';
 import { NS } from './namespaces';
+import { normalizeXmlLineEndings } from './line-endings';
 
 export type XmlDocument = Document;
 export type XmlElement = Element;
@@ -233,14 +234,8 @@ export function checkXmlLimits(xml: string, label: string, limits: XmlParseLimit
 // end-of-line handling); a document parsed from such a part is written back with its CRLF.
 const CRLF_DECLARATION = /^<\?xml[^>]*\?>\r\n/;
 const crlfDeclarations = new WeakSet<XmlNode>();
-const NON_LF_LINE_ENDS = /[\r\u0085\u2028\u2029]/;
 const xmlSerializer = new XMLSerializer();
 installXmldomGrammarCache();
-
-const normalizeLineEndingsFast = (input: string): string =>
-	NON_LF_LINE_ENDS.test(input)
-		? input.replace(/\r[\n\u0085]/g, '\n').replace(/[\r\u0085\u2028\u2029]/g, '\n')
-		: input;
 
 /** `text` without the byte order mark that may open a decoded document; it is not markup. */
 export const withoutByteOrderMark = (text: string): string =>
@@ -262,7 +257,7 @@ export function parseXml(source: string, options: ParseOptions = {}): XmlDocumen
 	try {
 		parsed = new DOMParser({
 			locator: false,
-			normalizeLineEndings: normalizeLineEndingsFast,
+			normalizeLineEndings: normalizeXmlLineEndings,
 			onError: (level, message) => {
 				if (level === 'warning') options.onWarning?.(message);
 				if (level !== 'warning' || options.warningsAsErrors) parseError = message;

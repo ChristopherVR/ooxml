@@ -1,11 +1,43 @@
 import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
-import { loadDocx } from '../index';
+import { createDocument, loadDocx, twips } from '../index';
 import { createFakeMeasurer, createPageStories, layoutDocumentModel } from './index';
+import { flowStory } from './story-flow';
 import { at } from './test-helpers';
 
 const measurer = createFakeMeasurer();
 const PT = 96 / 72;
+
+it('drops automatic spacing above the first header or footer paragraph', () => {
+	const flow = (spacingBeforeAuto: boolean) =>
+		flowStory(
+			createDocument(),
+			[
+				{
+					type: 'paragraph',
+					id: 'first',
+					runs: [{ text: 'First' }],
+					spacingBeforeTwips: twips(160),
+					spacingBeforeAuto,
+				},
+				{
+					type: 'paragraph',
+					id: 'second',
+					runs: [{ text: 'Second' }],
+					spacingBeforeAuto: true,
+				},
+			],
+			600,
+			measurer,
+			{},
+			() => {},
+		);
+	const automatic = flow(true).column?.blocks ?? [];
+	const fixed = flow(false).column?.blocks ?? [];
+	expect(at(automatic, 0).yPx).toBe(0);
+	expect(at(fixed, 0).yPx).toBeCloseTo(8 * PT, 5);
+	expect(at(automatic, 1).yPx - at(automatic, 0).heightPx).toBeCloseTo(14 * PT, 5);
+});
 
 async function open(name: string) {
 	const { model } = await loadDocx(

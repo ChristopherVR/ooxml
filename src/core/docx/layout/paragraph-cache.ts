@@ -64,7 +64,7 @@ export function withParagraphCache(measurer: TextMeasurer): TextMeasurer {
 	const wrapped: TextMeasurer = {
 		...(measurer.handlesGlyphFallback ? { handlesGlyphFallback: true } : {}),
 		widthOf: (text, font) => measurer.widthOf(text, font),
-		lineHeightOf: (font, text) => measurer.lineHeightOf(font, text),
+		lineHeightOf: (font) => measurer.lineHeightOf(font),
 		...(measurer.ascentOf ? { ascentOf: measurer.ascentOf.bind(measurer) } : {}),
 	};
 	registerParagraphCache(wrapped, { readOnly: true, objectOnly: true });

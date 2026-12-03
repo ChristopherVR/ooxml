@@ -411,11 +411,11 @@ describe('Print Layout tab leaders', () => {
 			);
 		const { element } = renderPrintLayout(result);
 		const leaders = element.querySelectorAll<HTMLElement>('.dve-print-leader');
-		const [dots, underscores] = [at(leaders, 0), at(leaders, 1)];
+		const [dots, rule] = [at(leaders, 0), at(leaders, 1)];
 		expect(dots.style.width).toBe('120px');
 		expect(dots.textContent).toMatch(/^\.{10,}$/);
-		expect(underscores.style.width).toBe('30px');
-		expect(underscores.textContent).toMatch(/^_+$/);
+		expect(rule.textContent).toBe('');
+		expect(rule.style.borderBottom).toContain('solid');
 	});
 });
 
@@ -545,7 +545,7 @@ describe('Print Layout tables', () => {
 		const paragraph = {
 			kind: 'paragraph' as const,
 			blockId: 'c',
-			yPx: 0,
+			yPx: 1,
 			heightPx: 20,
 			lines: [line],
 		};
@@ -570,7 +570,7 @@ describe('Print Layout tables', () => {
 								widthPx: 100,
 								paddingLeftPx: 7,
 								paddingRightPx: 7,
-								contentHeightPx: 20,
+								contentHeightPx: 21,
 								borders: { top: red, left: red, right: red, bottom: red },
 							},
 							{
@@ -578,7 +578,7 @@ describe('Print Layout tables', () => {
 								widthPx: 150,
 								paddingLeftPx: 7,
 								paddingRightPx: 7,
-								contentHeightPx: 20,
+								contentHeightPx: 21,
 								shading: '#ffff00',
 								verticalAlign: 'bottom',
 								borders: { top: red, left: red, right: red, bottom: red },
@@ -603,7 +603,7 @@ describe('Print Layout tables', () => {
 		expect(second.style.borderRight).toBe('1px solid rgb(255, 0, 0)');
 		expect(second.style.background).toContain('rgb(255, 255, 0)');
 		const content = second.querySelector<HTMLElement>('.dve-print-cell-content')!;
-		expect([content.style.left, content.style.top]).toEqual(['7px', '40px']);
+		expect([content.style.left, content.style.top]).toEqual(['7px', '38px']);
 	});
 });
 

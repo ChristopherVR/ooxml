@@ -16,7 +16,7 @@ import {
 	parseFrameProperties,
 	parseOutlineLevel,
 } from './paragraph-styles';
-import { parseParagraphBorders, parseShadingFill } from './table-borders';
+import { parseParagraphBorders, parseParagraphShadingFill } from './table-borders';
 
 export type DirectParagraphProperties = Omit<
 	Paragraph,
@@ -76,7 +76,7 @@ export function parseDirectParagraphProperties(
 	const borders = parseParagraphBorders(properties.get('pBdr'));
 	if (borders) paragraph.borders = borders;
 	const shadingElement = properties.get('shd');
-	const shading = parseShadingFill(shadingElement);
+	const shading = parseParagraphShadingFill(shadingElement);
 	const pattern = parsePercentageShading(shadingElement);
 	if (pattern) paragraph.percentageShading = pattern;
 	if (shading) paragraph.shadingFill = shading;

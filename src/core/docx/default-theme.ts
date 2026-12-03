@@ -3,13 +3,7 @@
 // (`OFFICE_THEME_FONTS`, drawingml), the one place to change them.
 import { OFFICE_COLORS } from '../drawingml/office-theme-colors';
 import { themeFontPair, type ThemeFontPair } from '../drawingml/office-theme-fonts';
-import type {
-	ThemeCatalog,
-	ThemeColorSlot,
-	ThemeFontReference,
-	ThemeFontRole,
-	ThemeFontScript,
-} from './theme-model';
+import { themeFontTarget, type ThemeCatalog, type ThemeColorSlot, type ThemeFontReference, type ThemeFontRole, type ThemeFontScript } from './theme-model';
 
 const SLOTS = [
 	'lt1',
@@ -56,16 +50,14 @@ export function resolveThemeFontReference(
 	if (!ref) return undefined;
 	const role = ref.startsWith('major') ? 'major' : 'minor';
 	const faces = theme?.fonts[role];
-	if (slot === 'eastAsia') return faces?.eastAsia;
-	if (slot === 'cs' && (ref === 'major' || ref === 'minor')) {
-		const script = theme?.fontScripts?.cs;
-		return script
-			? (faces?.scripts?.[script] ?? themeLatinFont(theme, role))
-			: faces?.complexScript;
-	}
-	const target = ref.endsWith('Bidi') ? 'cs' : ref.endsWith('EastAsia') ? 'eastAsia' : undefined;
-	if (!target) return themeLatinFont(theme, role);
-	const script = theme?.fontScripts?.[target];
-	if (script) return faces?.scripts?.[script] ?? themeLatinFont(theme, role);
-	return theme ? 'Times New Roman' : undefined;
+	const target = themeFontTarget(ref, slot);
+	if (target === 'latin') return themeLatinFont(theme, role);
+	const script = theme?.fontScripts?.[target === 'complexScript' ? 'cs' : target];
+	if (faces?.[target]) return faces[target];
+	if (script && faces?.scripts?.[script]) return faces.scripts[script];
+	if (slot === 'ascii' || slot === 'hAnsi')
+		return script ? themeLatinFont(theme, role) : theme ? 'Times New Roman' : undefined;
+	return undefined;
 }
+
+export { resolveThemeFontReference as themeRunFont };

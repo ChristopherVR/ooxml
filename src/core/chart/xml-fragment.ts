@@ -7,6 +7,7 @@ import {
 	NS,
 	buildXml,
 	elements,
+	parseXml,
 	serializeLiteElement,
 	type XmlElement,
 } from '../xml/index';
@@ -20,6 +21,16 @@ export const CHART_ROOT_BINDINGS: NamespaceBindings = new Map([
 	['a', NS.a],
 	['r', NS.r],
 ]);
+
+const ROOT_DECLARATIONS = [...CHART_ROOT_BINDINGS]
+	.map(([prefix, uri]) => ` xmlns:${prefix}="${uri}"`)
+	.join('');
+
+/** Parses retained XML children with the same bindings as the parent chart part. */
+export function parseChartFragment(local: string, xml: string): XmlElement {
+	return parseXml(`<c:${local}${ROOT_DECLARATIONS}>${xml}</c:${local}>`, { label: 'Chart' })
+		.documentElement;
+}
 
 const DECLARATION = / xmlns:([A-Za-z_][\w.-]*)="([^"]*)"/g;
 

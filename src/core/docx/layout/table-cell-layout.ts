@@ -8,6 +8,7 @@ import { layoutRow, stackParagraphs } from './table-layout';
 import { resolveTableAutofit } from './table-autofit';
 import type { CellSides } from './cell-floats';
 import type { TokenPosition } from './text-breaks';
+import { wordPdfBorderPx } from '../pdf-export/pdf-units';
 /** All nested source paragraphs, in OOXML story order. */
 export function cellParagraphs(cell: LayoutTableCell): LayoutParagraph[] {
 	const walk = (blocks: LayoutBlock[]): LayoutParagraph[] =>
@@ -60,7 +61,8 @@ export function stackCellBlocks(
 		y = result.heightPx;
 		pendingParagraphs = [];
 	};
-	for (const source of cell.blocks) {
+	for (let index = 0; index < cell.blocks.length; index++) {
+		const source = cell.blocks[index]!;
 		if (source.kind === 'paragraph') {
 			if (starts && !starts.has(source.id)) continue;
 			pendingParagraphs.push(source);
@@ -79,18 +81,57 @@ export function stackCellBlocks(
 			);
 		const externalRight = profile ? (profile.leftPx + profile.rightPx) / 2 : 0;
 		const paintedWidth = tableWidth + externalRight;
-		const x =
-			block.alignment === 'center'
+		const next = cell.blocks.at(index + 1);
+		const framePosition = block.floating;
+		const anchored =
+			!starts &&
+			framePosition?.relativeFromV === 'paragraph' &&
+			framePosition.relativeFromH === 'margin' &&
+			!framePosition.alignH &&
+			!framePosition.alignV &&
+			framePosition.offsetYPx >= 0 &&
+			paintedWidth + framePosition.distance.leftPx + framePosition.distance.rightPx >= width &&
+			index + 2 === cell.blocks.length &&
+			next?.kind === 'paragraph' &&
+			next.runs.every((run) => !run.text && !run.object && !run.breakAfter && !run.sourceLength) &&
+			!next.floats?.length &&
+			!next.footnotes?.length &&
+			!next.borders &&
+			!next.shading &&
+			!next.textFrame &&
+			!next.pageBreakBefore
+				? { paragraph: next, frame: framePosition }
+				: undefined;
+		const topY = y;
+		const offsetY = anchored?.frame.offsetYPx ?? 0;
+		let x = anchored
+			? anchored.frame.offsetXPx
+			: block.alignment === 'center'
 				? Math.max(0, (width - paintedWidth) / 2)
 				: block.alignment === 'right'
 					? Math.max(0, width - paintedWidth)
 					: (block.indentPx ?? 0);
+		if (
+			sides &&
+			framePosition?.relativeFromV === 'paragraph' &&
+			(framePosition.relativeFromH === 'margin' || framePosition.relativeFromH === 'column') &&
+			!framePosition.alignH &&
+			!framePosition.alignV &&
+			!block.indentPx
+		) {
+			const requested = framePosition.offsetXPx;
+			// Keep room for Word's one-pixel clearance at the right edge. Its minimum cell
+			// width gives the table's grid the full text width before applying the margins.
+			const right = Math.max(0, width - paintedWidth) + sides.paddingRightPx - 1;
+			const left = anchored ? Math.min(-sides.paddingLeftPx, requested) : -sides.paddingLeftPx;
+			x = Math.max(left, Math.min(requested < 0 ? wordPdfBorderPx(requested) : requested, right));
+		}
 		const frame: LayoutTableBox = {
 			kind: 'table',
 			blockId: block.id,
 			xPx: x,
 			widthPx: paintedWidth,
-			yPx: y,
+			yPx: topY + offsetY,
 			heightPx: 0,
 			rows: [],
 			...(edges ? { fragmentEdges: edges } : {}),
@@ -121,10 +162,10 @@ export function stackCellBlocks(
 				reserveBorders,
 				profile?.leftPx,
 				undefined,
-				sides?.page,
+				sides?.drawingSizePage,
 			);
 			frame.rows.push({
-				yPx: y - frame.yPx,
+				yPx: y - topY,
 				heightPx: layout.heightPx,
 				repeated: false,
 				cells: layout.cells,
@@ -136,7 +177,7 @@ export function stackCellBlocks(
 				for (const paragraph of paragraphs)
 					boxes.push({
 						...paragraph,
-						yPx: y + paragraph.yPx + cellVerticalOffset(geometry, layout.heightPx),
+						yPx: y + offsetY + paragraph.yPx + cellVerticalOffset(geometry, layout.heightPx),
 						xPx: x + geometry.xPx + geometry.paddingLeftPx + (paragraph.xPx ?? 0),
 						widthPx:
 							paragraph.widthPx ??
@@ -144,9 +185,7 @@ export function stackCellBlocks(
 						nested: true,
 						...(edges ? { tableFragmentBottomPx: edges.bottom[index]!.widthPx } : {}),
 						tableFrameInsets: {
-							top:
-								(paragraph.tableFrameInsets?.top ?? 0) +
-								(reserveBorders ? (geometry.borders?.top?.widthPx ?? 0) : 0),
+							top: (paragraph.tableFrameInsets?.top ?? 0) + (geometry.borders?.top?.widthPx ?? 0),
 							bottom:
 								(paragraph.tableFrameInsets?.bottom ?? 0) +
 								(reserveBorders ? (geometry.borders?.bottom?.widthPx ?? 0) : 0),
@@ -159,8 +198,15 @@ export function stackCellBlocks(
 		if (frame.rows.length) {
 			frame.rows.at(-1)!.heightPx += bottomBorder;
 			y += bottomBorder;
-			frame.heightPx = y - frame.yPx;
+			frame.heightPx = y - topY;
 			tables.push(frame);
+			if (anchored) {
+				// A float and its empty anchor share vertical space in the enclosing cell.
+				const anchor = stackParagraphs([anchored.paragraph], width, measurer, note, topY);
+				boxes.push(...anchor.boxes);
+				y = Math.max(y + offsetY + anchored.frame.distance.bottomPx, anchor.heightPx);
+				index++;
+			}
 		}
 	}
 	flushParagraphs();

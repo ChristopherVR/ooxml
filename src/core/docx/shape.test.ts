@@ -132,6 +132,8 @@ describe('new shapes', () => {
 				offsetXPx: 30,
 				relativeFromV: 'paragraph',
 				offsetYPx: 12,
+				relativeSize: { width: { from: 'margin', fraction: 0.5 } },
+				effectExtentPx: { left: 0, top: 0, right: 2, bottom: 0 },
 			},
 			shape: { ...newShape('rightArrow'), text: ['Go'] },
 		});
@@ -145,6 +147,11 @@ describe('new shapes', () => {
 			'<wp:positionV relativeFrom="paragraph"><wp:posOffset>114300</wp:posOffset>',
 		);
 		expect(xml).toContain('<wp:wrapNone/>');
+		expect(xml).toContain('<wp:effectExtent l="0" t="0" r="19050" b="0"/>');
+		expect(xml).toContain(
+			'<wp14:sizeRelH relativeFrom="margin"><wp14:pctWidth>50000</wp14:pctWidth></wp14:sizeRelH>',
+		);
+		expect(xml).toContain('mc:Ignorable="wp14"');
 		expect(xml).toContain('<a:prstGeom prst="rightArrow">');
 		expect(xml).toContain('<wps:style>');
 		expect(xml).toContain('<w:t>Go</w:t>');
@@ -155,6 +162,10 @@ describe('new shapes', () => {
 			anchored: true,
 			widthPx: 144,
 			heightPx: 72,
+			placement: {
+				relativeSize: { width: { from: 'margin', fraction: 0.5 } },
+				effectExtentPx: { left: 0, top: 0, right: 2, bottom: 0 },
+			},
 			shape: { preset: 'rightArrow', text: ['Go'], editable: true },
 		});
 	});
@@ -202,6 +213,16 @@ describe('shape palette', () => {
 });
 
 describe('shape drawing', () => {
+	it('draws a rounded rectangle at the whole-twip extent Word uses for its outline', () => {
+		const spec = newShape('roundRect');
+		const path = (width: number, height: number) =>
+			parseXml(shapeSvg(spec, width, height)!)
+				.documentElement.getElementsByTagName('path')[0]
+				?.getAttribute('d');
+		expect(path(20.05, 25.06)).toBe(path(20, 25));
+		expect(path(20.07, 25.07)).not.toBe(path(20, 25));
+	});
+
 	it('draws preset geometry with the default style, an explicit fill and text', () => {
 		const plain = shapeSvg(newShape('rect'), 100, 50)!;
 		expect(plain).toContain('fill="#4472C4"');
@@ -222,6 +243,15 @@ describe('shape drawing', () => {
 		expect(custom).toContain('>Hello world<');
 		expect(custom).toContain('fill="#000000"');
 		expect(shapeSvg(newShape('notAShape'), 10, 10)).toBeUndefined();
+	});
+
+	it.each([
+		['rect', 'round'],
+		['rtTriangle', 'round'],
+		['rightArrow', 'miter'],
+		['chevron', 'miter'],
+	])('paints the default join of %s as %s', (preset, join) => {
+		expect(shapeSvg(newShape(preset), 80, 60)).toContain(`stroke-linejoin="${join}"`);
 	});
 
 	it('serializes shape text as text and uses the default color for malformed run paint', () => {

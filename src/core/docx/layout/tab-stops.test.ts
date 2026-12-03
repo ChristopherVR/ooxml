@@ -90,7 +90,7 @@ describe('tab stops', () => {
 		expect(at(at(result.lines, 1).fragments, 0)).toMatchObject({ text: 'gh', xPx: 0 });
 	});
 
-	it('sends a positional tab to its point on the line, whatever the tab stops and indents', () => {
+	it('sends a positional tab to its point on the line, regardless of custom tab stops', () => {
 		const right = { alignment: 'right', relativeTo: 'margin' } as const;
 		const runs = (tab: LayoutRun['positionalTab'], after = 'Page') => [
 			{ text: 'Title' },

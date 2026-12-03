@@ -7,6 +7,7 @@ import type {
 	LayoutParagraph,
 	LayoutTable,
 	LayoutTableFloating,
+	LayoutTextFrame,
 } from './input';
 import type { TextMeasurer } from './measure';
 import type { LayoutTableBox } from './result';
@@ -57,6 +58,61 @@ const tables = (result: ReturnType<typeof layoutDocument>) =>
 const words = Array.from({ length: 80 }, () => 'word').join(' ');
 
 describe('floating table placement', () => {
+	it('stacks overlapping framed table rows and leaves room beside the frame for ordinary rows', () => {
+		const textFrame = (offsetXPx: number): LayoutTextFrame => ({
+			relativeFromH: 'page',
+			offsetXPx,
+			relativeFromV: 'paragraph',
+			offsetYPx: 0,
+			hSpacePx: 10,
+			vSpacePx: 0,
+			wrap: 'around',
+		});
+		const source: LayoutTable = {
+			kind: 'table',
+			id: 'framed-table',
+			widthPx: 200,
+			rows: [60, 80, undefined].map((x, index) => ({
+				cells: [
+					{
+						widthPx: 200,
+						paragraphs: [
+							paragraph(
+								`cell-${index}`,
+								'cell',
+								x === undefined ? {} : { textFrame: textFrame(x) },
+							),
+						],
+					},
+				],
+			})),
+		};
+		const [first, second, ordinary] = tables(layoutDocument(input([source]), measurer));
+		expect(first).toMatchObject({ blockId: source.id, xPx: -40, yPx: 0 });
+		expect(second).toMatchObject({ blockId: source.id, xPx: -20, yPx: 20 });
+		expect(ordinary).toMatchObject({ blockId: source.id, xPx: 171, yPx: 0 });
+		expect(ordinary?.floating).toBeUndefined();
+	});
+
+	it.each([
+		['left', 0],
+		['center', 198.5],
+		['right', 397],
+	] as const)('aligns the outside frame of a %s floating table', (alignH, xPx) => {
+		const source = floatingTable(
+			1,
+			{ floating: { ...frame, alignH } },
+			{
+				borders: {
+					left: { widthPx: 2, style: 'solid', color: '#000000' },
+					right: { widthPx: 4, style: 'solid', color: '#000000' },
+				},
+			},
+		);
+		const [table] = tables(layoutDocument(input([source]), measurer));
+		expect(table).toMatchObject({ xPx, floating: { alignH } });
+	});
+
 	it('takes no room from the flow and wraps the next paragraph beside it', () => {
 		const result = layoutDocument(input([floatingTable(3), paragraph('after', words)]), measurer);
 		const [table] = tables(result);
@@ -90,12 +146,20 @@ describe('floating table placement', () => {
 		expect(heading.lines[0]?.fragments[0]?.xPx).toBe(0);
 	});
 
-	it('lays a table taller than the page out in the flow, split across pages', () => {
-		const result = layoutDocument(input([floatingTable(60), paragraph('after')]), measurer);
-		const boxes = tables(result);
-		expect(boxes.length).toBeGreaterThan(1);
-		expect(boxes.every((box) => !box.floating)).toBe(true);
-		expect(result.approximations).toContain(FLOATING_TABLE_IN_FLOW_NOTE);
+	it('splits a row across floating fragments and wraps body text beside the continuation', () => {
+		const source = floatingTable(1);
+		source.rows[0]!.cells[0]!.paragraphs.push(paragraph('second'));
+		const before = paragraph('before', Array<string>(39).fill('filler').join('\n'));
+		const result = layoutDocument(input([before, source, paragraph('after')]), measurer);
+		const fragments = tables(result);
+		expect(fragments.map((box) => box.rows[0]?.cells[0]?.map((item) => item.blockId))).toEqual([
+			['c0'],
+			['second'],
+		]);
+		expect(fragments.every((box) => box.floating)).toBe(true);
+		expect(result.approximations).not.toContain(FLOATING_TABLE_IN_FLOW_NOTE);
+		const after = result.pages[1]!.columns[0]!.blocks.find((block) => block.blockId === 'after');
+		expect(after?.kind === 'paragraph' && after.lines[0]?.fragments[0]?.xPx).toBe(210);
 	});
 
 	it.each([
@@ -184,7 +248,39 @@ describe('floating table placement', () => {
 		expect(following!.yPx - moved!.yPx - moved!.heightPx).toBeCloseTo(16);
 	});
 
-	it('keeps tables with footnote references or vertical merges in the flow', () => {
+	it('draws the outside rule on both sides of a page split in an unruled table', () => {
+		const source = floatingTable(3);
+		const rule = { style: 'solid' as const, widthPx: 2, color: '#000000' };
+		source.rows[0]!.cells[0]!.borders = { top: rule };
+		source.rows[1]!.cells[0]!.paragraphs.push(paragraph('tail'));
+		source.rows[2]!.cells[0]!.borders = { bottom: rule };
+		const before = paragraph('before', Array<string>(37).fill('filler').join('\n'));
+		const [first, second] = tables(layoutDocument(input([before, source]), measurer));
+		expect(first?.rows.at(-1)?.geometry?.[0]?.borders?.bottom).toEqual(rule);
+		expect(second?.rows[0]?.geometry?.[0]?.borders?.top).toEqual(rule);
+		expect(second?.rows[0]?.cells[0]?.[0]).toMatchObject({ blockId: 'tail', yPx: 2 });
+	});
+
+	it.each(['exact', 'atLeast'] as const)(
+		'wraps text beside a continuation with %s single-line rows',
+		(heightRule) => {
+			const source = floatingTable(2);
+			source.rows = source.rows.map((row) => ({ ...row, heightPx: 450, heightRule }));
+			const result = layoutDocument(
+				input([paragraph('before'), source, paragraph('after')]),
+				measurer,
+			);
+			expect(result.pages).toHaveLength(2);
+			const fragments = tables(result);
+			expect(fragments.map((table) => table.rows.length)).toEqual([1, 1]);
+			expect(fragments.every((table) => table.floating)).toBe(true);
+			const after = result.pages[1]!.columns[0]!.blocks.find((block) => block.blockId === 'after');
+			expect(after?.yPx).toBe(0);
+			expect(after?.kind === 'paragraph' && after.lines[0]?.fragments[0]?.xPx).toBe(210);
+		},
+	);
+
+	it('keeps floating tables with footnote references in the flow', () => {
 		const note = { id: 'n1', paragraphs: [paragraph('n1p', 'note')] };
 		const withNote: LayoutTable = {
 			...floatingTable(1),
@@ -195,11 +291,24 @@ describe('floating table placement', () => {
 		const noted = layoutDocument(input([withNote, paragraph('after')]), measurer);
 		expect(tables(noted)[0]?.floating).toBeUndefined();
 		expect(noted.pages[0]!.footnotes?.length).toBe(1);
-		const merged = layoutDocument(
-			input([floatingTable(2, {}, { verticalMerge: 'restart' }), paragraph('after')]),
+	});
+
+	it('keeps a negative-offset table with the anchor that wraps below an earlier table', () => {
+		const result = layoutDocument(
+			input([
+				floatingTable(34, { id: 'prior', widthPx: 600 }, { widthPx: 600 }),
+				paragraph('anchor'),
+				floatingTable(10, { id: 'next', floating: { ...frame, offsetYPx: -10 } }),
+			]),
 			measurer,
 		);
-		expect(tables(merged)[0]?.floating).toBeUndefined();
+		expect(
+			result.pages.map((sheet) =>
+				sheet.columns.flatMap((column) =>
+					column.blocks.filter((block) => block.kind === 'table').map((block) => block.blockId),
+				),
+			),
+		).toEqual([['prior'], ['next']]);
 	});
 
 	it('does not count a low page-anchored table as body content for footnotes', () => {

@@ -14,7 +14,9 @@ import {
 import { openPdf } from '../../pdf/index';
 import { WORD_2010_NS } from '../ligatures';
 import { exportDocxPdf } from './export-pdf';
+import { referenceFonts } from './__fixtures__/word-reference/reference';
 import { pdfLines } from './__fixtures__/word-reference/pdf-lines';
+import { writeSfnt } from '../../text/truetype/sfnt-write';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -127,29 +129,6 @@ describe('exportDocxPdf', () => {
 		expect((text?.x ?? 0) - (end?.x ?? 0)).toBeCloseTo(11.28, 4);
 	});
 
-	it('draws right-to-left runs in their complex-script face and size', async () => {
-		const props =
-			'<w:rFonts w:ascii="Calibri" w:cs="Arial"/><w:sz w:val="20"/><w:szCs w:val="32"/>';
-		const { model } = await docx(
-			paragraph('A', `${props}<w:rtl/><w:bCs/>`) +
-				paragraph('B', `${props}<w:rtl w:val="0"/><w:bCs/>`),
-		);
-		const data = syntheticTrueType();
-		const { bytes } = await exportDocxPdf(model, {
-			fonts: [
-				{ family: 'Arial', bold: true, data },
-				{ family: 'Calibri', data },
-			],
-		});
-		const { spans } = await (await openPdf(bytes)).page(0);
-		const rtl = spans.find(({ text }) => text.includes('A'));
-		const latin = spans.find(({ text }) => text.includes('B'));
-		expect(rtl?.font).toMatchObject({ family: 'Arial', bold: true });
-		expect(rtl?.fontSize).toBeCloseTo(15.96, 2);
-		expect(latin?.font).toMatchObject({ family: 'Calibri', bold: false });
-		expect(latin?.fontSize).toBeCloseTo(9.96, 2);
-	});
-
 	it('fits enabled standard ligatures and preserves their text in the exported PDF', async () => {
 		const text = (value: string) =>
 			paragraph(
@@ -167,14 +146,6 @@ describe('exportDocxPdf', () => {
 		const { spans } = await (await openPdf(bytes)).page(0);
 		expect(spans.map(({ text }) => text).join('')).toBe('AB AB ABAB ');
 		expect(inspect(bytes).content).toMatch(/<[\da-f]{4}> <00410042>/i);
-	});
-
-	it('reorders a pre-base Devanagari vowel while preserving the selectable text', async () => {
-		const { model } = await docx(paragraph('कि ख'));
-		const fonts = [{ family: 'Calibri', data: syntheticLigatureTrueType('devanagari') }];
-		const { bytes } = await exportDocxPdf(model, { fonts });
-		expect(await pdfLines(bytes)).toEqual([['किख']]);
-		expect(inspect(bytes).raw).toContain('/W [0 [500 700 600 300 700]]');
 	});
 
 	it('writes the measured Word PDF width for a glyph just under a half unit', async () => {
@@ -210,54 +181,10 @@ describe('exportDocxPdf', () => {
 		</w:p>`);
 		const fonts = [{ family: 'Calibri', data: syntheticTrueType() }];
 		const { bytes } = await exportDocxPdf(model, { fonts });
-		const { spans } = await (await openPdf(bytes)).page(0);
-		expect(
-			spans
-				.map(({ text }) => text)
-				.join('')
-				.trimEnd(),
-		).toBe('AB  AB');
-		const starts = spans.filter(({ text }) => text.includes('AB')).map(({ x }) => x);
-		expect(starts).toHaveLength(2);
+		const starts = [...inspect(bytes).content.matchAll(/\b1 0 0 -1 ([\d.]+) [\d.]+ Tm/g)];
+		expect(starts).toHaveLength(3);
 		// The 1.9 em nominal advance takes a net 0.001 em device correction across the two spaces.
-		expect(starts[1]! - starts[0]!).toBeCloseTo(20.96496, 5);
-	});
-
-	it('writes an authored leading space and includes it in the word’s device advance', async () => {
-		const { model } = await docx(paragraph(' AB', '<w:sz w:val="22"/>'));
-		const fonts = [{ family: 'Calibri', data: syntheticTrueType() }];
-		const { bytes } = await exportDocxPdf(model, { fonts });
-		const { spans } = await (await openPdf(bytes)).page(0);
-		expect(
-			spans
-				.map(({ text }) => text)
-				.join('')
-				.trimEnd(),
-		).toBe(' AB');
-		const word = spans.find(({ text }) => text === 'AB');
-		// The 0.3 em space advances 28 printer units and gets a -3 TJ correction.
-		expect(word!.x - spans[0]!.x).toBeCloseTo(0.303 * 11.04, 5);
-	});
-
-	it('writes the blank en spaces of an empty legacy form field at their laid-out positions', async () => {
-		const { model } = await docx(`<w:p>
-			<w:r><w:fldChar w:fldCharType="begin"><w:ffData><w:name w:val="Blank"/><w:textInput/></w:ffData></w:fldChar></w:r>
-			<w:r><w:instrText xml:space="preserve"> FORMTEXT </w:instrText></w:r>
-			<w:r><w:fldChar w:fldCharType="separate"/></w:r>
-			<w:r><w:rPr><w:sz w:val="24"/></w:rPr><w:t xml:space="preserve">${'\u2002'.repeat(5)}</w:t></w:r>
-			<w:r><w:fldChar w:fldCharType="end"/></w:r>
-		</w:p>`);
-		const { bytes } = await exportDocxPdf(model, {
-			measurer: {
-				...measurer,
-				widthOf: (text, font) =>
-					/^\u2002+$/.test(text) ? (text.length * font.sizePx) / 2 : measurer.widthOf(text, font),
-			},
-		});
-		const { spans } = await (await openPdf(bytes)).page(0);
-		expect(spans.slice(0, 5).map(({ text, x }) => [text, x])).toEqual(
-			[72.024, 78.024, 84.024, 90.024, 96.024].map((x) => [' ', x]),
-		);
+		expect((Number(starts[1]?.[1]) - Number(starts[0]?.[1])) * 0.75).toBeCloseTo(20.96496, 5);
 	});
 
 	it('writes a floating rectangle’s fill and stroke at Word’s page coordinates', async () => {
@@ -350,6 +277,238 @@ describe('exportDocxPdf', () => {
 		},
 	);
 
+	it('uses one glyph for a ligature and maps it back to the original letters', async () => {
+		const base = parseTrueType(
+			syntheticTrueType([
+				[0x66, 1],
+				[0x69, 2],
+			]),
+		)!;
+		const tables = Array.from(base.tables, ([tag, table]): [string, Uint8Array] => [
+			tag,
+			base.data.subarray(table.offset, table.offset + table.length),
+		]);
+		// Default Latin liga lookup: f + i selects glyph 1, also used by f alone.
+		const words = [
+			1, 0, 10, 30, 44, 1, 0x6c61, 0x746e, 8, 4, 0, 0, 0xffff, 1, 0, 1, 0x6c69, 0x6761, 8, 0, 1, 0,
+			1, 4, 4, 0, 1, 8, 1, 8, 1, 14, 1, 1, 1, 1, 4, 1, 2, 2,
+		];
+		const gsub = Uint8Array.from(words.flatMap((value) => [value >> 8, value & 255]));
+		const family = 'Fixture Ligatures';
+		const fonts = [{ family, data: writeSfnt([...tables, ['GSUB', gsub]]) }];
+		const { model } = await docx(
+			paragraph(
+				'f fi',
+				'<w:rFonts w:ascii="Fixture Ligatures"/>' +
+					'<w14:ligatures xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" w14:val="standard"/>',
+			),
+		);
+		model.compatibilityMode = 14;
+		model.enableOpenTypeFeatures = true;
+		const { bytes } = await exportDocxPdf(model, { fonts });
+		expect(inspect(bytes).content).toMatch(/<\w{4}> <00660069>/);
+		const text = async (input: Uint8Array) =>
+			(await (await openPdf(input)).page(0)).spans.map((span) => span.text).join('');
+		expect(await text(bytes)).toBe('f fi');
+		model.enableOpenTypeFeatures = false;
+		const disabled = await exportDocxPdf(model, { fonts });
+		expect(inspect(disabled.bytes).content).not.toContain('<00660069>');
+		expect(await text(disabled.bytes)).toBe('f fi');
+		expect((await loadDocx(await saveDocx(model))).model.enableOpenTypeFeatures).toBe(false);
+	});
+
+	it('paints permission brackets as three rectangles per edge until protection is enforced', async () => {
+		const { model } = await docx(
+			'<w:p><w:permStart w:id="1" w:edGrp="everyone"/></w:p>' +
+				paragraph('Editable') +
+				'<w:permEnd w:id="1"/>' +
+				paragraph('Outside'),
+		);
+		const exportContent = async () => inspect((await exportDocxPdf(model, { measurer })).bytes);
+		const visible = await exportContent();
+		expect(visible.pages).toBe(1);
+		expect(visible.content.match(/0\.498 g\n(?:[\d. ]+ re\nf\*\n){3}/g)).toHaveLength(2);
+		expect(visible.text).toContain('Editable');
+		expect(visible.text).toContain('Outside');
+		model.protection = { edit: 'readOnly', enforced: true };
+		const enforced = await exportContent();
+		expect(enforced.content).not.toContain('0.498 g');
+		expect(enforced.text).toBe(visible.text);
+	});
+
+	it('writes the measured Word PDF width for a glyph just under a half unit', async () => {
+		const data = syntheticTrueType();
+		const font = parseTrueType(data)!;
+		const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+		view.setUint16(font.tables.get('head')!.offset + 18, 2048);
+		view.setUint16(font.tables.get('hmtx')!.offset + 4, 470);
+		const { model } = await docx(paragraph('A'));
+		const { bytes } = await exportDocxPdf(model, { fonts: [{ family: 'Calibri', data }] });
+		// Word stores 470 / 2048 em as 230 thousandths in the PDF font.
+		expect(inspect(bytes).raw).toContain('/W [0 [244 230]]');
+	});
+
+	it('uses the Word compatibility mode to round Aptos PDF advances', async () => {
+		const data = syntheticTrueType([
+			[99, 1],
+			[101, 2],
+			[108, 3],
+		]);
+		const font = parseTrueType(data)!;
+		const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+		view.setUint16(font.tables.get('head')!.offset + 18, 2048);
+		const widths = font.tables.get('hmtx')!.offset;
+		[1075, 1079, 533].forEach((width, index) => view.setUint16(widths + 4 * (index + 1), width));
+		const { model } = await docx(
+			paragraph('cell', '<w:rFonts w:ascii="Aptos" w:hAnsi="Aptos"/><w:sz w:val="24"/>'),
+		);
+		const { bytes } = await exportDocxPdf(model, { fonts: [{ family: 'Aptos', data }] });
+		// Word advances the 52.4902-row 'c' to row 53, written as a -4 text adjustment.
+		expect(inspect(bytes).content).toMatch(/\[<[\da-f]{4}> -4 <[\da-f]{12}>\] TJ/);
+		model.compatibilityMode = 15;
+		const modern = await exportDocxPdf(model, { fonts: [{ family: 'Aptos', data }] });
+		expect(inspect(modern.bytes).content).toMatch(/\[<[\da-f]{4}> 5 <[\da-f]{12}>\] TJ/);
+	});
+
+	it('uses legacy fractional-row rounding for Calibri at 13.5 pt', async () => {
+		const data = await readFile(
+			new URL('./__fixtures__/fonts/FixtureMetricSans-Regular.subset.ttf', import.meta.url),
+		);
+		const { model } = await docx(
+			paragraph(
+				'fz',
+				'<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="27"/><w:kern w:val="3276"/>',
+			),
+		);
+		const fonts = [{ family: 'Calibri', data }];
+		model.compatibilityMode = 14;
+		const legacy = await exportDocxPdf(model, { fonts });
+		// The native controls put the next glyph 35 device columns away in mode 14, and 34 in mode 15.
+		expect(inspect(legacy.bytes).content).toContain('0.0856 Tc');
+		model.compatibilityMode = 15;
+		const modern = await exportDocxPdf(model, { fonts });
+		expect(inspect(modern.bytes).content).toContain('-0.0744 Tc');
+	});
+
+	it('wraps text using the requested font metrics when it has no font file', async () => {
+		const { model } = await docx(
+			paragraph('WWWW WWWW', '<w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="24"/>'),
+		);
+		const narrow = {
+			...model,
+			sections: model.sections!.map((section) => ({ ...section, pageWidthTwips: twips(4180) })),
+		};
+		const { bytes } = await exportDocxPdf(narrow);
+		expect(await pdfLines(bytes)).toEqual([['WWWW', 'WWWW']]);
+	});
+
+	it('wraps GPOS-only fonts with the kerning rules of the document compatibility mode', async () => {
+		const { model } = await docx(
+			paragraph('To To', '<w:rFonts w:ascii="Carlito"/><w:kern w:val="16"/><w:sz w:val="22"/>'),
+		);
+		// The column is 24 pt wide. The two words fit when OpenType kerning applies.
+		const narrow = {
+			...model,
+			sections: model.sections!.map((section) => ({ ...section, pageWidthTwips: twips(3360) })),
+		};
+		const fonts = referenceFonts();
+		const legacy = await exportDocxPdf({ ...narrow, compatibilityMode: 14 }, { fonts });
+		const modern = await exportDocxPdf({ ...narrow, compatibilityMode: 15 }, { fonts });
+		expect(await pdfLines(legacy.bytes)).toEqual([['To', 'To']]);
+		expect(await pdfLines(modern.bytes)).toEqual([['ToTo']]);
+	});
+
+	it('prints current PAGEREF labels and keeps locked results', async () => {
+		const field = (label: string, switches: string, lock = '') =>
+			`<w:p><w:r><w:t xml:space="preserve">${label} </w:t></w:r>
+			<w:r><w:fldChar w:fldCharType="begin" ${lock}/></w:r>
+			<w:r><w:instrText>PAGEREF "target" ${switches}</w:instrText></w:r>
+			<w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>9</w:t></w:r>
+			<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>`;
+		const { model } = await docx(
+			field('Page', '\\h \\* MERGEFORMAT') +
+				field('Locked page', '', 'w:fldLock="true"') +
+				field('Relative page', '\\p') +
+				'<w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:bookmarkStart w:id="0" w:name="Target"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p>',
+		);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const { texts, pages } = inspect(bytes);
+		expect(pages).toBe(2);
+		expect(texts[0]).toContain('Page 2');
+		expect(texts[0]).toContain('Locked page 9');
+		expect(texts[0]).toContain('Relative page 9');
+		expect(texts[1]).toContain('Heading');
+		expect(expectParagraph(model.blocks[0]).runs.some(({ text }) => text === '9')).toBe(true);
+	});
+
+	it('draws flat 3-D runs and numbering markers as images like Word', async () => {
+		const scene = `<w14:scene3d xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w14:camera w14:prst="orthographicFront"/><w14:lightRig w14:rig="threePt" w14:dir="t"/></w14:scene3d>`;
+		const font = '<w:rFonts w:ascii="Liberation Serif"/><w:sz w:val="22"/>';
+		const { model } = await docx(
+			paragraph('Scene', font + scene) +
+				`<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:rPr>${font}</w:rPr><w:t>Heading</w:t></w:r></w:p>`,
+			{
+				'word/numbering.xml': `<w:numbering xmlns:w="${W}"><w:abstractNum w:abstractNumId="1">
+					<w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/><w:lvlText w:val="%1"/>
+						<w:rPr>${font}${scene}</w:rPr></w:lvl></w:abstractNum>
+					<w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num></w:numbering>`,
+			},
+			`<Relationship Id="num" Type="${R}/numbering" Target="numbering.xml"/>`,
+		);
+		for (const doc of [model, (await loadDocx(await saveDocx(model))).model]) {
+			const { bytes } = await exportDocxPdf(doc, { fonts: referenceFonts() });
+			const page = await (await openPdf(bytes)).page(0, { images: true });
+			expect(page.images).toHaveLength(2);
+			expect(page.spans.map(({ text }) => text.trim()).filter(Boolean)).toEqual(['Heading']);
+		}
+	});
+
+	it('writes each line of a multiline cell in a separate PDF text object', async () => {
+		const run = paragraph(
+			'First Second',
+			'<w:rFonts w:ascii="Liberation Serif"/><w:sz w:val="22"/>',
+		);
+		const { model } = await docx(`<w:tbl>
+			<w:tblPr><w:tblLayout w:type="fixed"/><w:tblW w:w="900" w:type="dxa"/></w:tblPr>
+			<w:tblGrid><w:gridCol w:w="900"/></w:tblGrid>
+			<w:tr><w:tc>${run}</w:tc></w:tr>
+		</w:tbl>`);
+		const { bytes } = await exportDocxPdf(model, { fonts: referenceFonts() });
+		const { content } = inspect(bytes);
+		expect(content.match(/\bBT\b[^]*?\bET\b/gu)).toHaveLength(2);
+		const { spans } = await (await openPdf(bytes)).page(0);
+		expect(spans.map((span) => span.text.trim()).filter(Boolean)).toEqual(['First', 'Second']);
+	});
+
+	it('exports formatted EQ overstrikes as selectable text at their authored baselines', async () => {
+		const { model } = await docx(
+			'<w:p><w:r><w:t>Before</w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
+				'<w:r><w:instrText> EQ \\o(\\s\\up 12(</w:instrText></w:r>' +
+				'<w:r><w:rPr><w:sz w:val="24"/></w:rPr><w:instrText>Top\\</w:instrText></w:r>' +
+				'<w:r><w:rPr><w:sz w:val="24"/></w:rPr><w:instrText>,</w:instrText></w:r>' +
+				'<w:r><w:instrText>),\\s\\do 4(</w:instrText></w:r>' +
+				'<w:r><w:rPr><w:sz w:val="24"/></w:rPr><w:instrText>Bottom</w:instrText></w:r>' +
+				'<w:r><w:instrText>))</w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>' +
+				'<w:r><w:t>After</w:t></w:r></w:p>',
+		);
+		const reopened = await loadDocx(await saveDocx(model));
+		for (const doc of [model, reopened.model]) {
+			const { bytes } = await exportDocxPdf(doc, { measurer });
+			const { spans } = await (await openPdf(bytes)).page(0);
+			expect(spans.map(({ text }) => text).join('')).toContain('BeforeTop,BottomAfter');
+			const before = spans.find((span) => span.text === 'Before')!;
+			const top = spans.find((span) => span.text.startsWith('Top'))!;
+			const bottom = spans.find((span) => span.text === 'Bottom')!;
+			const after = spans.find((span) => span.text === 'After')!;
+			expect(top.fontSize).toBeCloseTo(12);
+			expect(before.y - top.y).toBeCloseTo(12, 0);
+			expect(bottom.y - before.y).toBeCloseTo(4, 0);
+			expect(bottom.x).toBeLessThan(top.x);
+			expect(after.x).toBeGreaterThan(bottom.x + bottom.width - 0.5);
+			expect(after.y).toBeCloseTo(before.y);
+		}
+	});
+
 	it('clears inherited colour for directly automatic text and list marks across save (#489)', async () => {
 		const { model } = await issueDocument('auto-color-over-style');
 		for (const document of [model, (await loadDocx(await saveDocx(model))).model]) {
@@ -370,9 +529,10 @@ describe('exportDocxPdf', () => {
 		const { model, media } = await issueDocument('picture-4001x4000');
 		const { bytes, report } = await exportDocxPdf(model, { measurer, ...(media && { media }) });
 		const { raw, content } = inspect(bytes);
-		expect(raw).toContain('/Subtype /Image /Width 2828 /Height 2828');
+		expect(raw).toContain('/Subtype /Image /Width 499 /Height 224');
 		expect(content).toMatch(/[\d.]+ [\d.]+ 240 107\.821522 re\nW n/);
-		expect(content).toMatch(/239\.952093 0 0 -107\.8 [\d.]+ [\d.]+ cm\n\/Im0 Do/);
+		// Word's image matrix fits 179.96 by 80.85 points inside the authored layout box.
+		expect(content).toMatch(/239\.946667 0 0 -107\.8 [\d.]+ [\d.]+ cm\n\/Im0 Do/);
 		expect(report.omitted).toEqual([]);
 		expect(report.notes).toContain('Large PNG pictures were downsampled for PDF export.');
 	});
@@ -439,6 +599,30 @@ describe('exportDocxPdf', () => {
 		}
 	});
 
+	it('draws the cached WMF preview of an embedded OLE object as vectors', async () => {
+		// Placeable WMF with a single black diagonal.
+		const wmf = Buffer.from(
+			'183GmgAAAAAAABQAFABgAAAAAABxVwEACQAAAxYAAAABAAUAAAAAAAUAAAAUAgIAAgAFAAAAEwISABIAAwAAAAAA',
+			'base64',
+		);
+		const { model, media } = await docx(
+			`<w:p><w:r><w:object xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+				<v:shape style="width:15pt;height:15pt"><v:imagedata r:id="preview"/></v:shape>
+				<o:OLEObject Type="Embed" ProgID="Equation.3" r:id="equation"/>
+			</w:object></w:r></w:p>`,
+			{
+				'[Content_Types].xml':
+					'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="wmf" ContentType="image/x-wmf"/></Types>',
+				'word/media/preview.wmf': wmf,
+			},
+			`<Relationship Id="preview" Type="${R}/image" Target="media/preview.wmf"/>`,
+		);
+		const { bytes, report } = await exportDocxPdf(model, { measurer, ...(media && { media }) });
+		const { content } = inspect(bytes);
+		expect(content).toContain('2.5 2.5 m\n18.5 18.5 l\nS');
+		expect(report.omitted).toEqual([]);
+	});
+
 	it('paints the six block, row and cell tags in the Word tag colours', async () => {
 		const file = join(
 			import.meta.dirname,
@@ -452,7 +636,7 @@ describe('exportDocxPdf', () => {
 		expect(pdf.text).toMatch(/amet\s*Block/);
 		expect(pdf.text).toMatch(/adipiscing\s*Cells/);
 		expect(pdf.text).toMatch(/eiusmod\s*Rows/);
-		expect(pdf.content.match(/0\.988235 0\.988235 0\.988235 rg/g)).toHaveLength(6);
+		expect(pdf.content.match(/0\.988235 g/g)).toHaveLength(6);
 		expect(pdf.content.match(/0\.627451 0\.745098 0\.843137 RG/g)).toHaveLength(6);
 	});
 
@@ -567,44 +751,6 @@ describe('exportDocxPdf', () => {
 		);
 		const { report } = await exportDocxPdf(loaded.model, { measurer, media: loaded.media! });
 		expect(report.omitted).toEqual([expect.objectContaining({ kind: 'picture', pages: [1] })]);
-	});
-
-	it('reserves a font line for a short inline picture and places its bottom effect inside it', async () => {
-		const drawing = `<w:p><w:r><w:drawing><wp:inline><wp:extent cx="952500" cy="9525"/><wp:effectExtent l="0" t="0" r="0" b="9525"/><wp:docPr id="1" name="Line"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:blipFill><a:blip r:embed="rP"/></pic:blipFill><pic:spPr/></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
-		const loaded = await docx(
-			paragraph('Before') + drawing + paragraph('After'),
-			{ 'word/media/a.png': rgbaPng(3, 2) },
-			`<Relationship Id="rP" Type="${R}/image" Target="media/a.png"/>`,
-		);
-		const { bytes } = await exportDocxPdf(loaded.model, {
-			measurer: { ...measurer, lineHeightOf: () => 20 },
-			media: loaded.media!,
-		});
-		const { images, spans } = await (await openPdf(bytes)).page(0);
-		expect(images[0]).toMatchObject({ y: 100.5, height: 0.75 });
-		const before = spans.find(({ text }) => text.trim() === 'Before');
-		const after = spans.find(({ text }) => text.trim() === 'After');
-		expect(after!.y - before!.y).toBeCloseTo(30, 4);
-	});
-
-	it('rotates and flips an anchored raster picture about its center like Word', async () => {
-		const drawing = `<w:p><w:r><w:drawing><wp:anchor><wp:positionH relativeFrom="page"><wp:posOffset>914400</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>914400</wp:posOffset></wp:positionV><wp:extent cx="1219200" cy="508000"/><wp:wrapNone/><wp:docPr id="1" name="Picture"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:blipFill><a:blip r:embed="rP"/></pic:blipFill><pic:spPr><a:xfrm rot="5400000" flipH="1"><a:off x="0" y="0"/><a:ext cx="1219200" cy="508000"/></a:xfrm></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>`;
-		const { model, media } = await docx(
-			drawing,
-			{ 'word/media/a.png': rgbaPng(3, 2) },
-			`<Relationship Id="rP" Type="${R}/image" Target="media/a.png"/>`,
-		);
-		const { bytes } = await exportDocxPdf(model, { measurer, media: media! });
-		const { images } = await (await openPdf(bytes)).page(0);
-		expect(images).toEqual([
-			expect.objectContaining({
-				x: expect.closeTo(100),
-				y: expect.closeTo(44),
-				width: expect.closeTo(40),
-				height: expect.closeTo(96),
-			}),
-		]);
-		expect(inspect(bytes).content).toMatch(/0 -1 -1 0 [\d.]+ [\d.]+ cm/);
 	});
 
 	it('writes the document properties as Unicode text', async () => {

@@ -7,7 +7,7 @@ import { strokeOf, type ChartStrokeView } from './chart-view-analysis';
 import { composeDataLabelText, resolveDataLabelFlags } from '../data-label-text';
 import { formatAxisValue } from './chart-scale';
 import type { ChartSeriesView, ChartViewModel } from './chart-view';
-import type { ChartSummaryDataLabels, ChartSummarySeries, ChartThemePalette } from './summary';
+import type { ChartSummaryDataLabels, ChartSummarySeries, ChartSummaryLabelLevel, ChartThemePalette } from './summary';
 
 /** One point's label: what it says, where it sits and the colour its number format asks for. */
 export interface ChartLabelView {
@@ -15,6 +15,7 @@ export interface ChartLabelView {
 	showLeaderLines?: boolean;
 	leaderLine?: ChartStrokeView;
 	text: string;
+	textBox?: NonNullable<ChartSummaryLabelLevel['textBox']>;
 	/** `c:dLblPos` of the point, else the series, else the group; absent for the chart's default. */
 	position?: string;
 	color?: string;
@@ -85,6 +86,7 @@ function labelsOf(
 		}
 		if (!built) return;
 		const layout = point?.layout;
+		const textBox = { ...chart?.textBox, ...series?.textBox, ...point?.textBox };
 		const showLeaderLines = series?.showLeaderLines ?? chart?.showLeaderLines;
 		const leaderLine = strokeOf(
 			series?.leaderLine ?? chart?.leaderLine,
@@ -103,6 +105,7 @@ function labelsOf(
 							...(typeface === undefined ? {} : { typeface }),
 						},
 					}),
+			...(Object.keys(textBox).length ? { textBox } : {}),
 			...(layout ? { layout } : {}),
 			...(showLeaderLines !== undefined ? { showLeaderLines } : {}),
 			...(leaderLine ? { leaderLine } : {}),

@@ -107,7 +107,7 @@ export function chartGradientPaint(
 
 /** Convert native points once at the CSS-pixel painter boundary. */
 export function chartTextAttributes(
-	model: ChartViewModel,
+	model: Pick<ChartViewModel, 'appearance'>,
 	part: ChartStylePart,
 	fallbackSize = FONT_SIZE,
 ): NonNullable<Parameters<typeof text>[3]> {
@@ -144,8 +144,8 @@ export function chartStroke(
 }
 
 export function chartAreaRect(
-	model: ChartViewModel,
-	part: 'chartArea' | 'plotArea' | 'title' | 'legend',
+	model: Pick<ChartViewModel, 'appearance'>,
+	part: 'chartArea' | 'plotArea' | 'title' | 'axisTitle' | 'legend',
 	area: Rect,
 ): string {
 	if (area.w <= 0 || area.h <= 0) return '';

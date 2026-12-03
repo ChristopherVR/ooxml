@@ -309,8 +309,14 @@ export function chartSummaryView<S extends ChartSummarySeries>(
 	if (type === 'scatter' || type === 'bubble') {
 		series.forEach((s, i) => {
 			const cats = rawCategories[i] ?? [];
-			const numeric = cats.length > 0 && cats.every((c) => typeof c === 'number');
-			s.xValues = s.values.map((_, k) => (numeric ? toNumber(cats[k] ?? null) : k + 1));
+			const numeric =
+				cats.some((c) => typeof c === 'number') &&
+				cats.every((c) => typeof c === 'number' || c === '' || c === null);
+			s.xValues = s.values.map((_, k) => {
+				if (!numeric) return k + 1;
+				const x = cats[k];
+				return typeof x === 'number' ? x : null;
+			});
 		});
 		const xs = series.flatMap((s) => s.xValues ?? []).filter((x): x is number => x !== null);
 		const range = extentOf(xs);
@@ -332,6 +338,6 @@ export function chartSummaryView<S extends ChartSummarySeries>(
 	applyDataLabels(model, chart.series, extra, theme, ctx.drawingColor);
 	chartExtraAxes(model);
 	if (type === 'histogram' && chart.histogram?.pareto) paretoAxis(model);
-	applyChartAxes(model, chart, ctx.drawingColor, options.powerpointPlotHeight);
+	applyChartAxes(model, chart, theme, ctx.drawingColor, options.powerpointPlotHeight);
 	return model;
 }

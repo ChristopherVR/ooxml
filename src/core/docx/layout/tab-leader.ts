@@ -11,13 +11,7 @@ import type { LayoutFontSpec, TextMeasurer } from './measure';
 const UNITS_PER_PX = 600 / 96;
 /** A cell may overhang the text after the tab by this share of an advance, to absorb rounding. */
 const END_TOLERANCE = 0.01;
-const CHARACTERS: Record<string, string> = {
-	dot: '.',
-	hyphen: '-',
-	middleDot: '·',
-	underscore: '_',
-	heavy: '_',
-};
+const CHARACTERS: Record<string, string> = { dot: '.', hyphen: '-', middleDot: '·' };
 
 export interface TabLeaderRun {
 	text: string;
@@ -29,14 +23,14 @@ export interface TabLeaderRun {
 	advancePx: number;
 }
 
-/** The character a leader style repeats, or `undefined` for no leader. */
+/** The character a leader style repeats, `undefined` for a rule (underscore, heavy) or no leader. */
 export const leaderCharacter = (leader: string | undefined): string | undefined =>
 	leader === undefined ? undefined : CHARACTERS[leader];
 
 /**
  * The characters of a `leader` tab that is `widthPx` wide and starts `xPx` from the left edge of
  * its paragraph, whose left edge is `paragraphLeftPx` from the page's (in the space the text is
- * drawn in: a text box's own origin is added by the caller).
+ * drawn in: a text box's own origin is added by the caller). `undefined` for a rule leader.
  */
 export function tabLeaderRun(
 	measurer: Pick<TextMeasurer, 'widthOf'>,
@@ -45,6 +39,7 @@ export function tabLeaderRun(
 	font: LayoutFontSpec,
 	paragraphLeftPx: number,
 	xPx: number,
+	previousTabStopPx = 0,
 ): TabLeaderRun | undefined {
 	const character = CHARACTERS[leader];
 	if (!character) return undefined;
@@ -60,7 +55,13 @@ export function tabLeaderRun(
 	// The tab starts at the paragraph's left rounded to the grid plus the text before it, rounded,
 	// and the first cell is the first at or after it (276 lines: Calibri 8 to 24 pt and Arial 10 pt,
 	// 1405 to 1440 twip margins, 0 to 40 twip indents).
-	const start = Math.round(Math.round(left * UNITS_PER_PX) + xPx * UNITS_PER_PX);
+	// The text after a plain tab starts at that stop rounded on the same device grid.
+	const previousTabRows = previousTabStopPx * UNITS_PER_PX;
+	const start = Math.round(
+		Math.round(left * UNITS_PER_PX) +
+			Math.round(previousTabRows) +
+			(xPx * UNITS_PER_PX - previousTabRows),
+	);
 	const first = Math.ceil(start / advance);
 	const last = Math.floor(((left + xPx + widthPx) * UNITS_PER_PX) / advance + END_TOLERANCE);
 	const count = Math.max(0, last - first);

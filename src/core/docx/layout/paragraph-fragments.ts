@@ -1,4 +1,5 @@
 import { bidiVisualOrder, hasRtlCharacters, resolveBidiFragments } from '../../text/bidi';
+import { normaliseFamily } from '../../text/symbol-font-names';
 import { visibleHyphenText, type PlacedToken } from './paragraph-tokens';
 import type { LayoutFragment } from './result';
 import type { LayoutParagraph, LayoutRun } from './input';
@@ -9,9 +10,11 @@ function runStyleTemplate(run: LayoutRun): RunFragmentStyle {
 	const style: RunFragmentStyle = {};
 	if (run.revisionSessionId !== undefined) style.revisionSessionId = run.revisionSessionId;
 	if (run.formattingSessionId !== undefined) style.formattingSessionId = run.formattingSessionId;
+	if (run.textRunProperties !== undefined) style.textRunProperties = run.textRunProperties;
 	if (run.bold !== undefined) style.bold = run.bold;
 	if (run.italic !== undefined) style.italic = run.italic;
 	if (run.fontFamily !== undefined) style.fontFamily = run.fontFamily;
+	if (run.authoredFontFamily !== undefined) style.authoredFontFamily = run.authoredFontFamily;
 	if (run.fontFallback !== undefined) style.fontFallback = run.fontFallback;
 	if (run.fontSizePt !== undefined) style.fontSizePt = run.fontSizePt;
 	if (run.contentControlTag !== undefined) style.contentControlTag = run.contentControlTag;
@@ -19,6 +22,7 @@ function runStyleTemplate(run: LayoutRun): RunFragmentStyle {
 		style.blockContentControlTag = run.blockContentControlTag;
 	if (run.textScalePercent !== undefined) style.textScalePercent = run.textScalePercent;
 	if (run.ligatures !== undefined) style.ligatures = run.ligatures;
+	if (run.textScene3d !== undefined) style.textScene3d = run.textScene3d;
 	if (run.smallCaps !== undefined) style.smallCaps = run.smallCaps;
 	if (run.characterSpacingPx !== undefined) style.characterSpacingPx = run.characterSpacingPx;
 	if (run.kerningThresholdPt !== undefined) style.kerningThresholdPt = run.kerningThresholdPt;
@@ -43,6 +47,7 @@ export function buildFragments(
 	let lastRunIndex = -1;
 	let cachedStyle: RunFragmentStyle | undefined;
 	let x = 0;
+	let previousTabStop: number | undefined;
 	for (let index = 0; index < count; index++) {
 		const entry = tokensOnLine[index]!;
 		const token = entry.token;
@@ -73,14 +78,21 @@ export function buildFragments(
 					runIndex,
 				};
 		if (entry.kernAfterPx) fragment.kernAfterPx = entry.kernAfterPx;
+		if (!entry.leader && token.kind === 'tab' && run?.marker && !run.marker.widthPx) {
+			const label = run.text.slice(0, run.marker.length);
+			const embeddedSymbol =
+				/^[\uF000-\uF0FF]+$/.test(label) && normaliseFamily(run.fontFamily) === 'symbol';
+			if (!run.marker.bullet || /^[!-~]+$/.test(label) || embeddedSymbol) fragment.listTab = true;
+		}
+		if (raw.includes('\u2011')) fragment.nonBreakingHyphen = true;
 		if (token.kind === 'tab') {
 			fragment.tab = true;
 			if (entry.positionalTab) fragment.positionalTab = entry.positionalTab;
-		}
-		if (entry.leader) fragment.leader = entry.leader;
-		else if (token.kind === 'tab') {
-			if (run?.marker && !run.marker.widthPx) fragment.listTab = true;
-			else if (!run?.marker && !run?.positionalTab) fragment.authoredTab = true;
+			if (entry.leader) {
+				fragment.leader = entry.leader;
+				if (previousTabStop !== undefined) fragment.leaderPreviousStopPx = previousTabStop;
+			}
+			previousTabStop = entry.leader ? undefined : x + (entry.advancePx ?? entry.widthPx);
 		}
 		if (token.kind === 'object' && run?.object) {
 			fragment.object = run.object.rule ? { ...run.object, widthPx: entry.widthPx } : run.object;
@@ -118,7 +130,6 @@ function justify(
 		if (shift !== 0) fragment.xPx += shift;
 		if (fragment.text === ' ') {
 			fragment.widthPx += extra;
-			fragment.justificationPx = extra;
 			shift += extra;
 		}
 	}

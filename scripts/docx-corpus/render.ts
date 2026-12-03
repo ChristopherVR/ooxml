@@ -3,10 +3,11 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 import { loadDocx } from '../../src/core/docx';
 import { exportDocxPdf, type PdfFontFile } from '../../src/core/docx/pdf-export';
-const [input, output, sha256, fontManifest, clock] = process.argv.slice(2);
+const [input, output, sha256, fontManifest, clock, shortDateFormat] = process.argv.slice(2);
 if (!input || !output || !sha256 || !/^[a-f0-9]{64}$/.test(sha256))
-	throw new Error('Usage: bun render.ts INPUT.docx OUTPUT.pdf SHA256 [FONT_MANIFEST.json] [CLOCK]');
-
+	throw new Error(
+		'Usage: bun render.ts INPUT.docx OUTPUT.pdf SHA256 [FONT_MANIFEST.json] [CLOCK] [SHORT_DATE_FORMAT]',
+	);
 const now = new Date(clock || '2026-01-01T00:00:00Z');
 if (!Number.isFinite(now.getTime())) throw new Error('CLOCK must be an ISO date and time.');
 
@@ -47,6 +48,7 @@ const { bytes } = await exportDocxPdf(doc.model, {
 	fonts,
 	...(doc.media && { media: doc.media }),
 	now,
+	...(shortDateFormat ? { shortDateFormat } : {}),
 });
 await writeFile(output, bytes);
 console.log(basename(output));

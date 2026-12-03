@@ -22,6 +22,7 @@ export type {
 } from './chart-view-analysis';
 export { renderChartSvg, type ChartSvgOptions } from './chart-svg';
 export { valueTickLabelsAtCategoryHighEnd } from './chart-view-axes';
+export { chartFontSpec } from './chart-svg-text-metrics';
 export {
 	chartAccessibleName,
 	chartDataDescription,

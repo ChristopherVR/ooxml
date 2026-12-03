@@ -5,7 +5,6 @@
 import { groupElement, shapeElement } from './write-group-shape';
 import { WPG_NS } from './group-shape';
 import type { InlineImage } from './model';
-import type { RelationshipAllocator } from './relationship-allocator';
 import { A_NS, WPS_NS } from './shape-parse';
 import { EMU_PER_PIXEL } from './units';
 import {
@@ -41,11 +40,11 @@ export function buildShapeDrawing(
 	image: InlineImage,
 	identity: ShapeIdentity,
 	relativeHeight = 251658240,
-	allocator?: RelationshipAllocator,
 ): XmlElement {
 	const spec = image.shape!;
 	const drawing = makeW(doc, 'drawing');
 	const placement = image.placement;
+	const effects = placement?.effectExtentPx;
 	const anchored = Boolean(image.anchored);
 	const holder = el(doc, WP_NS, anchored ? 'wp:anchor' : 'wp:inline');
 	if (anchored) {
@@ -83,7 +82,7 @@ export function buildShapeDrawing(
 	add(
 		holder,
 		attrs(el(doc, WP_NS, 'wp:extent'), { cx: emu(image.widthPx), cy: emu(image.heightPx) }),
-		drawingEffectExtent(doc, anchored ? undefined : image.inlineEffectExtentPx),
+		drawingEffectExtent(doc, anchored ? effects : image.inlineEffectExtentPx),
 	);
 	if (anchored) add(holder, wrapElement(doc, placement ?? { wrap: 'none' }));
 	const docPr = attrs(el(doc, WP_NS, 'wp:docPr'), {
@@ -97,7 +96,7 @@ export function buildShapeDrawing(
 	});
 	add(
 		graphicData,
-		spec.groupChildren ? groupElement(doc, image, spec, allocator) : shapeElement(doc, image, spec),
+		spec.groupChildren ? groupElement(doc, image, spec) : shapeElement(doc, image, spec),
 	);
 	add(
 		holder,

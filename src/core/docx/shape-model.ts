@@ -2,20 +2,33 @@
 // A drawing shape (`wps:wsp` with a preset geometry): what the editor draws, edits and writes. The
 // geometry, fill and outline are the format-neutral DrawingML types, so the same readers and
 // writers serve every format.
-import type { DrawingColor, DrawingEffectList, DrawingFill, DrawingLine } from '../drawingml/index';
+import type {
+	DrawingColor,
+	DrawingEffectList,
+	DrawingFill,
+	DrawingLine,
+	DrawingPath,
+} from '../drawingml/index';
+import type { CHART_GRAPHIC_URI, CHARTEX_GRAPHIC_URI, DocxChart } from './chart';
 import type { TextBoxContent } from './inline-model';
 
-/** One child shape inside a WordprocessingML group (`wpg:wgp`), in group-child pixel space. */
-export interface GroupShapeChild {
+/** One child of a WordprocessingML group (`wpg:wgp`), in group-child pixel space. */
+export type GroupShapeChild = {
 	xPx: number;
 	yPx: number;
 	widthPx: number;
 	heightPx: number;
-	shape: ShapeSpec;
 	identity?: { id: string; name: string };
-	/** Rich text box paragraphs (`wps:txbx`) and `wps:bodyPr` of this child shape. */
-	textBoxContent?: TextBoxContent;
-}
+} & (
+	| { shape: ShapeSpec; textBoxContent?: TextBoxContent; chart?: never }
+	| {
+			chart: DocxChart;
+			graphicUri: typeof CHART_GRAPHIC_URI | typeof CHARTEX_GRAPHIC_URI;
+			altText?: string;
+			shape?: never;
+			textBoxContent?: never;
+	  }
+);
 
 export interface ShapeSpec {
 	/** `a:prstGeom/@prst`, e.g. `rect`, `roundRect`, `rightArrow`, `line`. */
@@ -24,12 +37,14 @@ export interface ShapeSpec {
 	legacyVml?: true;
 	/** Source-backed custom geometry; retained verbatim through formatting and resize edits. */
 	customGeometryXml?: string;
+	/** Literal VML freeform geometry. The original VML remains in the source document. */
+	vmlPaths?: DrawingPath[];
 	/** Child shapes when this drawing is a `wpg:wgp` group. */
 	groupChildren?: GroupShapeChild[];
-	/** Package image used as the fill of a grouped `pic:pic`. */
-	picturePart?: { partName: string; contentType: string; sourceXml: string };
 	/** The group contains only supported geometry with no child metadata to discard. */
 	groupCanUngroup?: boolean;
+	/** A source-backed DrawingML locked canvas, kept read-only. */
+	lockedCanvas?: true;
 	/** Group child coordinate space (`a:xfrm/a:chOff`, `a:chExt`) in CSS pixels. */
 	groupExtent?: { xPx: number; yPx: number; widthPx: number; heightPx: number };
 	/** `a:avLst` guide values by name (Word's yellow handles), in the guide's own units. */

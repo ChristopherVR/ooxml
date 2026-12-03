@@ -1,6 +1,8 @@
 import type { LayoutColumns, LayoutFloat, LayoutParagraph } from './input';
 import type { LayoutColumnBox, LayoutFloatBox, LayoutLine, LayoutPageBox } from './result';
+import { pxToTwips, twipsToPx } from './units';
 import { floatExclusion, wrapsText } from './wrap';
+import { drawingSizePage, sizeRelativeFloat } from './float-relative-size';
 
 export const FLOAT_WRAP_NOTE =
 	'Text wraps around floating pictures on their largest side, or on both sides of a square, tight or through picture whose wrapText is bothSides (all use the picture’s rectangle, not its outline); lines continuing onto a later page keep their wrapped widths.';
@@ -20,6 +22,9 @@ export type FloatFrame = Pick<
 	| 'offsetYPercent'
 	| 'relativeSize'
 	| 'paintAtSize'
+	| 'effectExtentPx'
+	| 'alignToTwips'
+	| 'offsetFromEffectBounds'
 >;
 
 export interface Span {
@@ -33,6 +38,8 @@ export interface Span {
  */
 export interface FloatFrames {
 	evenPage?: boolean;
+	/** Facing-page anchors use the right side as the inside edge on even pages. */
+	insideOnRight?: true;
 	page: Span;
 	margin: Span;
 	leftMargin: Span;
@@ -56,11 +63,13 @@ function horizontalSpan(from: FloatFrame['relativeFromH'], frames: FloatFrames):
 		case 'margin':
 			return frames.margin;
 		case 'leftMargin':
-		case 'insideMargin':
 			return frames.leftMargin;
 		case 'rightMargin':
-		case 'outsideMargin':
 			return frames.rightMargin;
+		case 'insideMargin':
+			return frames.insideOnRight ? frames.rightMargin : frames.leftMargin;
+		case 'outsideMargin':
+			return frames.insideOnRight ? frames.leftMargin : frames.rightMargin;
 		case 'character':
 			return frames.characterPx === undefined
 				? frames.column
@@ -128,10 +137,12 @@ export function pageFrames(
 	column: Pick<LayoutColumnBox, 'xPx' | 'widthPx'>,
 	paragraph: { topPx: number; heightPx: number; spaceBeforePx?: number },
 	anchor?: { line: Span; characterPx: number },
+	pageNumber?: number,
 ): FloatFrames {
 	const left = page.marginLeftPx;
 	return {
-		evenPage: page.index % 2 === 1,
+		evenPage: (pageNumber ?? page.index + 1) % 2 === 0,
+		...((pageNumber ?? page.index + 1) % 2 === 0 ? { insideOnRight: true } : {}),
 		page: { start: 0, size: page.widthPx },
 		margin: { start: left, size: page.widthPx - left - page.marginRightPx },
 		leftMargin: { start: 0, size: left },
@@ -174,11 +185,13 @@ function place(
 	align: string | undefined,
 	offset: number | undefined,
 	percent?: number,
+	before = 0,
+	after = 0,
 ): number {
-	if (align === 'center') return area.start + (area.size - size) / 2;
+	if (align === 'center') return area.start + (area.size - size - before - after) / 2 + before;
 	if (align === 'right' || align === 'bottom' || align === 'outside')
-		return area.start + area.size - size;
-	if (align) return area.start;
+		return area.start + area.size - size - after;
+	if (align) return area.start + before;
 	if (percent !== undefined) return area.start + (area.size * percent) / 100;
 	return area.start + (offset ?? 0);
 }
@@ -212,9 +225,17 @@ export function placeInFrames(float: FloatFrame, frames: FloatFrames, sizing = f
 			: undefined;
 	const widthPx = paint?.widthPx ?? relativeWidthPx;
 	const heightPx = paint?.heightPx ?? relativeHeightPx;
+	const horizontalAlignment =
+		float.alignH === 'inside' ? (frames.insideOnRight ? 'right' : 'left') :
+		float.alignH === 'outside' ? (frames.insideOnRight ? 'left' : 'right') : float.alignH;
+	const effect = float.effectExtentPx;
+	const x = place(h, widthPx, horizontalAlignment, float.offsetXPx, float.offsetXPercent, effect?.left, effect?.right) +
+		(!horizontalAlignment && float.offsetFromEffectBounds ? effect?.left ?? 0 : 0);
+	const y = place(v, heightPx, float.alignV, float.offsetYPx, float.offsetYPercent, effect?.top, effect?.bottom) +
+		(!float.alignV && float.offsetFromEffectBounds ? effect?.top ?? 0 : 0);
 	return {
-		xPx: place(h, widthPx, float.alignH, float.offsetXPx, float.offsetXPercent),
-		yPx: place(v, heightPx, float.alignV, float.offsetYPx, float.offsetYPercent),
+		xPx: float.alignToTwips && horizontalAlignment ? twipsToPx(pxToTwips(x)) : x,
+		yPx: float.alignToTwips && float.alignV ? twipsToPx(pxToTwips(y)) : y,
 		originXPx: h.start,
 		originYPx: v.start,
 		widthPx,
@@ -223,16 +244,10 @@ export function placeInFrames(float: FloatFrame, frames: FloatFrames, sizing = f
 	};
 }
 
-function wrappingBottomLimit(frames: FloatFrames, keepAboveMargin: boolean): number {
-	const area = keepAboveMargin ? frames.marginV : frames.pageV;
-	return area.start + area.size;
-}
-
-/** Places a float on the page, applying Word's constraints at the edges. */
+/** Places a float in the paper's coordinate space, including Word's oversize picture placement. */
 export function placeInPageFrames(
 	float: LayoutFloat,
 	frames: FloatFrames,
-	keepWrappingFloatsAboveBottomMargin = false,
 ): ReturnType<typeof placeInFrames> {
 	const position = placeInFrames(float, frames);
 	if (
@@ -246,14 +261,24 @@ export function placeInPageFrames(
 		// Word starts an overwide wrapping picture at the paper edge and clips its right side.
 		position.xPx = frames.page.start;
 	}
-	if (wrapsText(float) && isParagraphAnchoredV(float)) {
-		const anchorLine = frames.line ?? frames.paragraph;
-		const top =
-			wrappingBottomLimit(frames, keepWrappingFloatsAboveBottomMargin) - position.heightPx;
-		// Word shifts a wrapping object upward when there is room below the anchor line.
-		if (top >= anchorLine.start + anchorLine.size + (float.wrapTopPx ?? 0) - 1e-6)
-			position.yPx = Math.min(position.yPx, top);
-	}
+	return position;
+}
+
+/** Word can reduce a top-and-bottom float's offset when the object still fits below its anchor. */
+export function placeBodyFloat(
+	float: LayoutFloat,
+	frames: FloatFrames,
+	keepWrappingFloatsAboveBottomMargin: boolean,
+): ReturnType<typeof placeInFrames> {
+	const position = placeInPageFrames(float, frames);
+	const limit = frames.bottomMargin.start - position.heightPx;
+	if (
+		keepWrappingFloatsAboveBottomMargin &&
+		float.wrap === 'topAndBottom' &&
+		isParagraphAnchoredV(float) &&
+		position.originYPx <= limit
+	)
+		position.yPx = Math.min(position.yPx, limit);
 	return position;
 }
 
@@ -297,36 +322,40 @@ export function hasCrowdedFloatAnchor(floats: readonly LayoutFloat[], textWidth:
 
 /**
  * Only a wrapping float positioned from its paragraph or line can force its anchor to the
- * next page. An object that can shift upward without covering its anchor line stays on its page.
+ * next page. Legacy modes allow the bottom margin; beyond the paper edge this check defers
+ * the anchor because it does not model Word's upward repositioning and rewrap.
  */
 export function floatExceedsBottomLimit(
 	page: LayoutPageBox,
 	column: Pick<LayoutColumnBox, 'xPx' | 'widthPx'>,
 	paragraph: { topPx: number; heightPx: number; spaceBeforePx?: number },
 	lines: readonly LayoutLine[],
-	float: LayoutFloat,
+	authored: LayoutFloat,
 	keepWrappingFloatsAboveBottomMargin = false,
 	crowdedAnchor = false,
 ): boolean {
-	if (!wrapsText(float) || !isParagraphAnchoredV(float)) return false;
+	if (!wrapsText(authored) || !isParagraphAnchoredV(authored)) return false;
+	const float = sizeRelativeFloat(authored, drawingSizePage(page, page.index + 1));
 	const containsTable = float.textBoxLayout?.blocks.some((block) => block.kind === 'table');
 	const frames = pageFrames(page, column, paragraph, anchorPoint(lines, float.sourceOffset));
-	const { yPx, heightPx } = placeInPageFrames(float, frames, keepWrappingFloatsAboveBottomMargin);
-	const limit = wrappingBottomLimit(frames, keepWrappingFloatsAboveBottomMargin);
-	if (float.textBox?.autofit === 'shape') {
-		// Ordinary autofitted text boxes can extend past the anchor. Moving a table-bearing box
-		// that fits on a fresh page keeps its rows within the printable area.
-		if (!crowdedAnchor && !containsTable) return false;
+	const { yPx, heightPx } = placeBodyFloat(float, frames, keepWrappingFloatsAboveBottomMargin);
+	const autoFit = float.textBox?.autofit === 'shape';
+	const usesBottomMargin =
+		keepWrappingFloatsAboveBottomMargin && (!autoFit || crowdedAnchor || containsTable);
+	const limit = usesBottomMargin ? page.heightPx - page.marginBottomPx : page.heightPx;
+	if (autoFit) {
+		// Ordinary autofitted text boxes can use the bottom margin. Move the anchor when the
+		// box would pass the paper edge and there is room on a fresh page.
 		const fresh = pageFrames(
 			page,
 			column,
 			{ topPx: page.marginTopPx, heightPx: paragraph.heightPx },
 			anchorPoint(lines, float.sourceOffset),
 		);
-		const placed = placeInPageFrames(float, fresh, keepWrappingFloatsAboveBottomMargin);
+		const placed = placeInFrames(float, fresh);
 		if (placed.yPx + placed.heightPx > limit) return false;
 	}
-	return yPx + heightPx > limit + 1e-6;
+	return yPx + heightPx > limit;
 }
 
 /**
@@ -389,8 +418,7 @@ export function floatBox(
 		...(float.wrap ? { wrap: float.wrap } : {}),
 		...(float.wrapText ? { wrapText: float.wrapText } : {}),
 		...(float.wrapSidesPx ? { wrapSidesPx: float.wrapSidesPx } : {}),
-		...(float.wrapTopPx ? { wrapTopPx: float.wrapTopPx } : {}),
-		...(float.wrapBottomPx ? { wrapBottomPx: float.wrapBottomPx } : {}),
+		...(float.wrapPolygon ? { wrapPolygon: float.wrapPolygon } : {}),
 		...(inCell ? { inCell: true } : {}),
 	};
 }

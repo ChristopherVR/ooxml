@@ -10,6 +10,7 @@
  */
 import type { LayoutBlockBox } from '../layout/index';
 import { pxToTwips, twipsToPx } from '../layout/units';
+import { wrapsText } from '../layout/wrap';
 import {
 	wordArtGlowGeometry,
 	wordArtReflectionGeometry,
@@ -23,30 +24,51 @@ import { PDF_SVG_NOTES } from '../../pdf/write/pdf-svg-notes';
 import { PdfFallback } from '../../pdf/write/pdf-svg-style';
 import { viewBoxMatrix } from '../../pdf/write/pdf-svg-viewbox';
 import { PdfVectorPage, type PdfImageResource } from '../../pdf/write/pdf-vector';
+import { signedTwipsFromPixels, twipsToPixels } from '../../units/index';
 import { paintBlock } from './pdf-blocks';
+import {
+	paintShapeRectangles,
+	readShapeRectangles,
+	type ShapeRectangle,
+} from './pdf-shape-rectangles';
 import type { DocxPdfHooks } from './pdf-hooks';
 import type { DecodedPicture, DocxPdfPicture, DocxPdfPictures } from './pdf-pictures';
 import type { DocxPdfReportBuilder } from './pdf-report';
 import type { DocxPdfText } from './pdf-text';
 import { paintPageGroup, paintPageShape } from './pdf-page-shape';
 import { wordPdfColumnRows } from './pdf-word-baseline';
-import { wordPdfPx } from './pdf-units';
 import {
 	DocxPdfOutlineText,
 	paintTextGlow,
 	paintTextReflection,
 	paintTextShadow,
 } from './pdf-text-effects';
+import { wordPdfPx } from './pdf-units';
 
 interface PreparedSvg {
 	svg: Element;
 	images: Map<string, PdfImageResource>;
+	rectangles?: ShapeRectangle[];
 }
 
 type DrawingSource = 'svg' | 'emf';
 
 const DATA_URL = /^data:([\w.+-]+\/[\w.+-]+)?((?:;[\w-]+=[^;,]*)*)(;base64)?,(.*)$/s;
 const PNG_IEND = [0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82];
+/** Word writes the RGB channels of vector drawings to three decimal places. */
+const WORD_DRAWING_COLOR = {
+	mapColorChannel: (value: number) => Math.round(value * 1000) / 1000,
+};
+/** Word writes shape opacity from an 8-bit value. */
+const WORD_SHAPE_PAINT = {
+	...WORD_DRAWING_COLOR,
+	mapOpacity: (value: number) => Math.round(value * 255) / 255,
+};
+// Word rasterizes locked canvases at integer RGB. Preserve those channels in the vector fallback.
+const WORD_CANVAS_PAINT = {
+	...WORD_SHAPE_PAINT,
+	mapColorChannel: (value: number) => Math.ceil(value * 1e6) / 1e6,
+};
 const METAFILE_OPTIONS = {
 	dpiScale: 1,
 	maxWidth: 2048,
@@ -214,46 +236,30 @@ export class DocxPdfDrawings {
 	async #parse(markup: string, source: DrawingSource = 'svg'): Promise<PreparedSvg | string> {
 		const svg = await parseSvgMarkup(markup);
 		if (!svg) return 'The drawing could not be read.';
-		const images = new Map<string, PdfImageResource>();
-		for (const node of [svg, ...descendantElements(svg)]) {
+		for (const node of [svg, ...descendantElements(svg)])
 			if (node.hasAttribute('font-family'))
 				node.setAttribute('font-family', firstFamily(node.getAttribute('font-family')!));
-			const part =
-				source === 'svg' &&
-				node.localName === 'image' &&
-				node.getAttribute('data-docx-picture-part');
-			if (!part) continue;
-			const image = await this.pictures.groupResource(
-				part,
-				node.getAttribute('data-docx-picture-type') ?? '',
-			);
-			if (!image) {
-				this.report.omitted(
-					'picture',
-					'A picture inside a Word drawing group could not be decoded.',
-				);
-				node.parentNode?.removeChild(node);
-				continue;
-			}
-			const href = `docx-picture:${part}`;
-			node.setAttribute('href', href);
-			images.set(href, image);
-		}
+		const images = new Map<string, PdfImageResource>();
 		for (const href of collectSvgImages(svg)) {
-			if (images.has(href)) continue;
 			const image = await this.#dataImage(href, source);
 			if (image) images.set(href, image);
 		}
 		try {
-			// Metafile path clips can depend on raster operations the vector replay approximates.
-			// Reject those during the trial, before any of the drawing reaches a page.
+			// Complex metafile clips can depend on raster operations the vector replay approximates.
+			// Reject them before any of the drawing reaches a page.
 			drawSvgSubtree(new PdfVectorPage(10, 10), svg, images, this.text.fonts, 1, source !== 'emf');
 		} catch (error) {
 			if (error instanceof PdfFallback)
 				return `The drawing has content the PDF export cannot write as vectors (${error.message}).`;
 			throw error;
 		}
-		return { svg, images };
+		const rectangles =
+			source === 'svg' &&
+			(markup.includes('data-word-rectangle=') ||
+				(svg.getAttribute('aria-label') === 'Group' && markup.includes('<rect ')))
+				? readShapeRectangles(svg)
+				: undefined;
+		return { svg, images, ...(rectangles && { rectangles }) };
 	}
 
 	/** A picture embedded in the SVG as a data URL; nothing else is ever fetched. */
@@ -298,7 +304,7 @@ export class DocxPdfDrawings {
 		else {
 			const paintedGroup =
 				(pageFloat || !this.text.origin) &&
-				chart.groupShape &&
+				chart.groupShape && !chart.lockedCanvas &&
 				paintPageGroup(page, this.text.pageHeightPx, prepared.svg, x, y);
 			if (!paintedGroup) this.#paintSvg(page, prepared, object, x, y, !!chart.shape);
 		}
@@ -316,8 +322,14 @@ export class DocxPdfDrawings {
 				object.widthPx,
 				object.heightPx,
 			);
-		else if (object.textBoxLayout) this.#paintTextBox(page, object, x, textY, true);
-		else if (object.textBox)
+		else if (object.textBoxLayout) {
+			const pageAligned =
+				!wrapsText(object) &&
+				!!prepared &&
+				typeof prepared !== 'string' &&
+				prepared.rectangles?.length === 1;
+			this.#paintTextBox(page, object, x, textY, pageAligned);
+		} else if (object.textBox)
 			this.report.omitted('textBox', 'A text box the page engine did not lay out was left out.');
 		if (object.groupTextBoxes?.length) {
 			const groupRot = chart.rotation;
@@ -362,13 +374,7 @@ export class DocxPdfDrawings {
 						child.heightPx,
 					);
 				} else {
-					this.#paintTextBox(
-						page,
-						childObj,
-						textX + child.xPx,
-						(onPage ? textY : y) + child.yPx,
-						onPage,
-					);
+					this.#paintTextBox(page, childObj, x + child.xPx, y + child.yPx, !groupRot);
 				}
 			}
 			if (groupRot) page.restore();
@@ -377,12 +383,27 @@ export class DocxPdfDrawings {
 
 	#paintSvg(
 		page: PdfVectorPage,
-		{ svg, images }: PreparedSvg,
+		{ svg, images, rectangles }: PreparedSvg,
 		object: DocxPdfPicture,
 		x: number,
 		y: number,
 		shape: boolean,
 	): void {
+		const paint = object.chart?.lockedCanvas
+			? WORD_CANVAS_PAINT
+			: shape
+				? WORD_SHAPE_PAINT
+				: WORD_DRAWING_COLOR;
+		if (
+			shape &&
+			rectangles &&
+			!object.chart?.lockedCanvas &&
+			!this.text.origin &&
+			this.text.pageHeightPx > 0
+		) {
+			paintShapeRectangles(page, rectangles, this.text.pageHeightPx, x, y, paint);
+			return;
+		}
 		// A shape is drawn at its SVG's own size and its outline may pass its box; a chart is
 		// stretched to its box and clipped to it, as Print Layout shows them.
 		const size = (name: 'width' | 'height', fallback: number) =>
@@ -391,15 +412,24 @@ export class DocxPdfDrawings {
 		if (!shape) {
 			page.rect(x, y, object.widthPx, object.heightPx);
 			page.op('W n');
+		} else {
+			// Word places shape paths on the twip grid measured from the PDF page box.
+			const height = this.text.pageHeightPx;
+			x = twipsToPixels(signedTwipsFromPixels(x));
+			y = twipsToPixels(signedTwipsFromPixels(y)) - (wordPdfPx(height) - height);
+			if (object.chart?.lockedCanvas) {
+				page.rect(x, y, object.widthPx, object.heightPx);
+				page.op('W n');
+			}
 		}
 		page.concat([1, 0, 0, 1, x, y]);
 		page.concat(viewBoxMatrix(svg, size('width', object.widthPx), size('height', object.heightPx)));
 		const draw = () => {
-			for (const code of drawSvgSubtree(page, svg, images, this.text.fonts))
+			for (const code of drawSvgSubtree(page, svg, images, this.text.fonts, 1, true, paint))
 				this.report.note(PDF_SVG_NOTES[code]);
 		};
 		// Word writes DrawingML shape colours to three significant digits in DeviceRGB.
-		if (shape) page.withRgbPrecision(3, draw);
+		if (shape && !object.chart?.lockedCanvas) page.withRgbPrecision(3, draw);
 		else draw();
 		page.restore();
 	}
@@ -409,15 +439,20 @@ export class DocxPdfDrawings {
 		object: DocxPdfPicture,
 		x: number,
 		y: number,
-		alignToPage = false,
+		pageAligned = false,
 	): void {
 		const layout = object.textBoxLayout!;
-		const { frame, rotation, horizontalOverflowPx } = layout;
+		const { frame, rotation } = layout;
 		const length = rotation ? frame.heightPx : frame.widthPx;
 		const depth = rotation ? frame.widthPx : frame.heightPx;
 		const legacyVml = object.chart?.pageShape?.legacyVml;
 		const ox = x + (legacyVml ? twipsToPx(pxToTwips(frame.xPx)) : frame.xPx);
 		const oy = y + (legacyVml ? twipsToPx(pxToTwips(frame.yPx)) : frame.yPx);
+		const previousOrigin = this.text.origin;
+		const style = object.textBox?.wordArt;
+		// Horizontal text on the page uses its device grid even when a group scales the box.
+		const pageSpace =
+			pageAligned && !rotation && !object.chart?.rotation && !previousOrigin && !style;
 		const mapPoint = (lx: number, ly: number): [number, number] => {
 			if (rotation === 90) return [ox + depth - ly, oy + lx];
 			if (rotation === 270) return [ox + ly, oy + length - lx];
@@ -428,23 +463,16 @@ export class DocxPdfDrawings {
 		page.save();
 		// The shape's own rotation turns the box and its text about the shape's centre (#441).
 		const turned = this.#wordArt?.turnTextBox(page, object, x, y, mapPoint);
-		const overflowLeft = horizontalOverflowPx?.left ?? 0;
-		const overflowRight = horizontalOverflowPx?.right ?? 0;
-		page.rect(ox - overflowLeft, oy, frame.widthPx + overflowLeft + overflowRight, frame.heightPx);
+		page.rect(ox, oy, frame.widthPx, frame.heightPx);
 		page.op('W n');
-		page.concat([1, 0, 0, 1, ox, oy]);
+		if (!pageSpace) page.concat([1, 0, 0, 1, ox, oy]);
 		// Turned about the frame's top-left: `vert` puts the first line at the right, `vert270` left.
 		if (rotation === 90) page.concat([0, 1, -1, 0, depth, 0]);
 		if (rotation === 270) page.concat([0, -1, 1, 0, 0, length]);
 		const blocks = withTextColor(layout.blocks, object.chart?.textColor);
 		// Word's leader grid is the page's, also in a text box and along turned text (#441).
-		const parentOrigin = this.text.origin;
-		const parentTextOrigin = this.text.pageTextOrigin;
-		this.text.origin = [rotation, ox, oy, length];
-		this.text.pageTextOrigin =
-			alignToPage && !turned && !rotation && !parentOrigin ? { x: ox, y: oy } : undefined;
+		this.text.origin = pageSpace ? [undefined, 0, 0, length] : [rotation, ox, oy, length];
 		// WordArt outline, glow, reflection and shadow on the lines, as `paintWordArtEffects` paints them.
-		const style = object.textBox?.wordArt;
 		const reflection = style && wordArtReflectionGeometry(style);
 		if (reflection) paintTextReflection(page, this.text, this.pictures, blocks, reflection);
 		const glow = style && wordArtGlowGeometry(style);
@@ -458,13 +486,14 @@ export class DocxPdfDrawings {
 			: this.text;
 		const painter = { page, text, pictures: this.pictures, ...(hooks ? { hooks } : {}) };
 		const paint = () => {
-			for (const block of blocks) paintBlock(painter, block, 0, 0);
+			for (const block of blocks)
+				paintBlock(painter, block, pageSpace ? ox : 0, pageSpace ? oy : 0);
 		};
-		if (hooks) hooks.withTransform(turned ?? mapPoint, () => hooks.textBox(paint));
+		if (hooks && pageSpace) hooks.textBox(paint);
+		else if (hooks) hooks.withTransform(turned ?? mapPoint, () => hooks.textBox(paint));
 		else paint();
 		hooks?.close();
-		this.text.origin = parentOrigin;
-		this.text.pageTextOrigin = parentTextOrigin;
+		this.text.origin = previousOrigin;
 		page.restore();
 	}
 }

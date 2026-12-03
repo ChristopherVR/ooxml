@@ -18,6 +18,21 @@ function paragraph(runs: LayoutRun[], overrides: Partial<LayoutParagraph> = {}):
 }
 
 describe('layoutParagraph line breaking', () => {
+	it('clears a top-and-bottom float when the grid expands the line into its wrapping area', () => {
+		const result = layoutParagraph(
+			paragraph([{ text: 'text' }], { gridLinePitchPx: 30 }),
+			90,
+			measurer,
+			noop,
+			(top, height) => ({
+				leftInsetPx: 0,
+				rightInsetPx: 0,
+				gapBeforePx: top < 45 && top + height > 25 ? 45 - top : 0,
+			}),
+		);
+		expect(at(result.lines, 0).yPx).toBe(45);
+	});
+
 	it('breaks oversized words at complete graphemes and resumes from inside a word', () => {
 		const grapheme = 'e\u0301';
 		const text = grapheme.repeat(150);
@@ -123,6 +138,7 @@ describe('layoutParagraph alignment', () => {
 			// The paragraph mark after a terminal break takes an empty line of its own (#429).
 			'',
 		]);
+		expect(result.lines.at(-1)?.trailingBreakMark).toMatchObject({ xPx: 0 });
 		expect(
 			result.lines.flatMap((line) =>
 				line.fragments.filter((f) => f.text === ' ').map((f) => f.widthPx),
@@ -215,6 +231,28 @@ describe('layoutParagraph alignment', () => {
 		expect(at(at(result.lines, 0).fragments, 0).xPx).toBe(30); // 20 + 10
 		expect(at(at(result.lines, 1).fragments, 0).xPx).toBe(20);
 	});
+
+	it.each([
+		[{ firstLineTwips: twips(150) }, 60],
+		[{ hangingTwips: twips(150) }, 80],
+	] as const)(
+		'applies the first-line indent at the right edge of right-to-left text',
+		(lead, x) => {
+			const result = layoutParagraph(
+				paragraph([{ text: 'AB\nCD' }], {
+					direction: 'rtl',
+					indentLeftTwips: signedTwips(300),
+					indentRightTwips: signedTwips(450),
+					indentStartTwips: signedTwips(150),
+					...lead,
+				}),
+				100,
+				measurer,
+				noop,
+			);
+			expect(result.lines.map((line) => at(line.fragments, 0).xPx)).toEqual([x, 70]);
+		},
+	);
 });
 
 describe('layoutParagraph line spacing rules', () => {
@@ -268,6 +306,21 @@ describe('layoutParagraph baselines', () => {
 		widthOf: (text) => text.length * 10,
 		lineHeightOf: (font) => font.sizePx * 1.25,
 	};
+
+	it('scales both sides of the baseline when text is set below single spacing', () => {
+		const result = layoutParagraph(
+			paragraph([{ text: 'Title', fontSizePt: 24 }], {
+				lineSpacingTwips: signedTwips(216),
+				lineSpacingRule: 'auto',
+			}),
+			400,
+			sized,
+			noop,
+		);
+		const line = at(result.lines, 0);
+		expect(line.heightPx).toBe(36);
+		expect(line.baselinePx).toBeCloseTo(28.8);
+	});
 
 	it('aligns fragments of different sizes on one baseline, with extra spacing below (#360)', () => {
 		const result = layoutParagraph(
@@ -361,5 +414,31 @@ describe('layoutParagraph baselines', () => {
 		const [raised, lowered] = at(result.lines, 0).fragments;
 		expect(raised!.widthPx * 0.75).toBeCloseTo(wordSize);
 		expect(lowered!.widthPx * 0.75).toBeCloseTo(wordSize);
+	});
+
+	it('adds multiple spacing below an inline picture using the font line height', () => {
+		const picture = {
+			text: '',
+			fontSizePt: 12,
+			object: { partName: 'p', contentType: 'image/png', widthPx: 10, heightPx: 80 },
+		};
+		const spacing = { lineSpacingTwips: signedTwips(480), lineSpacingRule: 'auto' as const };
+		const pictureOnly = layoutParagraph(paragraph([picture], spacing), 400, sized, noop);
+		const withText = layoutParagraph(
+			paragraph([picture, { text: 'Label', fontSizePt: 18 }], spacing),
+			400,
+			sized,
+			noop,
+		);
+		expect(at(pictureOnly.lines, 0)).toMatchObject({
+			heightPx: 100,
+			baselinePx: 80,
+			extraBelowPx: 20,
+		});
+		expect(at(withText.lines, 0)).toMatchObject({
+			heightPx: 116,
+			baselinePx: 80,
+			extraBelowPx: 30,
+		});
 	});
 });

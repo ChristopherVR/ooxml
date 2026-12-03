@@ -22,11 +22,6 @@ describe('ooxml-core/docx/pdf-export in Node', () => {
 			'@xmldom/xmldom/lib/grammar.js',
 			'emf-converter',
 			'fflate',
-			// The optional complex-script shaper and the two font formats the PDF writer embeds.
-			'fontkit/core',
-			'fontkit/formats/TTFFont',
-			'fontkit/formats/TrueTypeCollection',
-			'fontkit/shapers/IndicShaper',
 			'jpeg-js',
 			'jszip',
 			// The SVG parser for charts and shapes when there is no DOMParser, loaded on first use.

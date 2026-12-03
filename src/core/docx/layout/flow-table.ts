@@ -1,30 +1,25 @@
 import { reflowNestedFragments } from './nested-fragment-edges';
 import { tableParagraphKeeps } from './table-paragraph-keeps';
 import { widowControlCut } from './table-widow-cuts';
-import {
-	firstRowLine,
-	keptRowsHeight,
-	rowStartHeight,
-	tableKeepNext,
-	type TableKeepNext,
-} from './table-keep-next';
+import { keptRowsHeight, tableKeepNext, type TableKeepNext } from './table-keep-next';
 import { independentNoteStories, measuredNoteReferences } from './table-note-stories';
 import { layoutBorderedRow, TableFragmentBorders } from './table-border-layout';
 import { nestedFrameProfile, tableFrameWidth } from './nested-frame-profile';
 import { cellParagraphs } from './table-cell-layout';
 import { TableFootnotes } from './table-footnotes';
 import type { ReferenceFootnotes } from './reference-footnotes';
-import type { PageCursor } from './page-cursor';
-import { MergedRowPlan } from './table-merged-rows';
-import { MergedTableStories } from './table-merged-stories';
+import { PageCursor } from './page-cursor';
+import { alignMergedCells, MergedRowPlan } from './table-merged-rows';
+import { deferRotatedCellText, layOutRotatedCellText } from './table-rotated-text';
 import { borderedCellLeftInset, splitRowAtHeight, type RowLayout } from './table-layout';
 import { resolveTableAutofit } from './table-autofit';
 import { floatingTablePosition, placeFloatingTable } from './flow-floating-table';
-import { placeSplitFloatingTable } from './flow-split-floating-table';
+import { paragraphFramedTableGroups } from './adapt-table-floating';
 import type { TextMeasurer } from './measure';
 import type { LayoutTable, LayoutTableRow, OversizedCantSplitRow } from './input';
 import type { LayoutTableBox, LayoutTableRowBox } from './result';
 import { placeRotatedTableCells } from './rotated-table-cell-layout';
+import { placeSplitFloatingTable } from './flow-split-floating-table';
 
 /** The first row and any rows that must follow it without a page break. */
 export function tableKeepStartHeight(
@@ -46,6 +41,7 @@ export function tableKeepStartHeight(
 	const rowKeeps = table.rows.map((row) => tableKeepNext(row));
 	return keptRowsHeight({ table, start: 0, first, rowKeeps, measureRow });
 }
+import { drawingSizePage } from './float-relative-size';
 
 /**
  * Places a table row by row, splitting a row across a page/column boundary
@@ -72,17 +68,22 @@ export function placeTable(
 		cursor.newPage();
 	// AutoFit columns are sized for the text column the table starts in.
 	const table = resolveTableAutofit(source, cursor.columnWidthPx, measurer, note);
-	if (
-		table.floating &&
-		placeSplitFloatingTable(
-			cursor,
-			{ ...table, floating: table.floating },
-			(trial, inFlow) =>
-				placeTable(trial, inFlow, measurer, note, undefined, oversizedCantSplitRow),
-			exclusions,
-		)
-	)
+	const framedGroups = paragraphFramedTableGroups(table);
+	if (framedGroups) {
+		for (const [index, group] of framedGroups.entries())
+			placeTable(
+				cursor,
+				group,
+				measurer,
+				note,
+				resolveFootnotes,
+				oversizedCantSplitRow,
+				index === framedGroups.length - 1 ? keeps : undefined,
+				pinnedFloatingTables,
+				exclusions,
+			);
 		return false;
+	}
 	if (
 		table.floating &&
 		placeFloatingTable(
@@ -91,6 +92,21 @@ export function placeTable(
 			measurer,
 			note,
 			pinnedFloatingTables,
+			(top, bottom) => {
+				const { floating: _floating, autofit: _autofit, ...resolved } = table;
+				return paginateFloatingRows(cursor, resolved, measurer, top, bottom);
+			},
+		)
+	)
+		return false;
+	if (
+		table.floating &&
+		placeSplitFloatingTable(
+			cursor,
+			{ ...table, floating: table.floating },
+			(trial, inFlow) =>
+				placeTable(trial, inFlow, measurer, note, undefined, oversizedCantSplitRow),
+			exclusions,
 		)
 	)
 		return false;
@@ -137,8 +153,8 @@ export function placeTable(
 			'Ordinary table border occupancy remains approximate for missing edges, non-solid or conflicting shared borders and changing row grids.',
 		);
 
-	// A normal table does not overlap a floating table on the same page: place it beside when
-	// there is room, otherwise move it below the floating table (#595).
+	// Word moves an in-flow table below an overlapping text frame. It can place the same
+	// table beside a floating table when there is enough room (#595).
 	const pageExclusions = exclusions?.(cursor.page.index);
 	if (!table.floating && pageExclusions?.length) {
 		const tableWidth = tableFrameWidth(table.widthPx ?? cursor.columnWidthPx, profile);
@@ -149,15 +165,15 @@ export function placeTable(
 			const tableRight = tableLeft + tableWidth;
 			const blocker = pageExclusions.find(
 				(ex) =>
-					ex.fromTable &&
+					(ex.fromTable || ex.fromTextFrame) &&
 					ex.yPx < tableTop + 1 &&
 					ex.yPx + ex.heightPx > tableTop + 1e-6 &&
-					ex.xPx < tableRight - 1e-6 &&
-					ex.xPx + ex.widthPx > tableLeft + 1e-6,
+					(ex.topAndBottom ||
+						(ex.xPx < tableRight - 1e-6 && ex.xPx + ex.widthPx > tableLeft + 1e-6)),
 			);
 			if (!blocker) break;
 			const rightStart = blocker.xPx + blocker.widthPx - columnLeft;
-			if (rightStart + tableWidth <= cursor.columnWidthPx + 1e-6) {
+			if (blocker.fromTable && rightStart + tableWidth <= cursor.columnWidthPx + 1e-6) {
 				sideOffsetXPx = rightStart;
 				break;
 			}
@@ -176,14 +192,14 @@ export function placeTable(
 		sourceRow = row,
 	) =>
 		layoutBorderedRow(
-			row,
+			deferRotatedCellText(row, sourceRow),
 			activeBorders ? (table.widthPx ?? width) : width,
 			m,
 			n,
 			profile,
 			remaining,
 			nativeFragments.get(sourceRow) ?? false,
-			cursor.page,
+			drawingSizePage(cursor.page, cursor.page.index + 1),
 		);
 	const groupHeight = (rows: readonly RowLayout[]) =>
 		rows.reduce(
@@ -197,7 +213,7 @@ export function placeTable(
 		if (groupHeight(group) > cursor.remainingHeightPx() + 1e-6) cursor.newColumn();
 	}
 	const fragmentBorders = new TableFragmentBorders();
-	const mergedStories = new MergedTableStories();
+	const rotatedSources = new WeakMap<LayoutTableRowBox, LayoutTableRow>();
 	let fragmentRows: LayoutTableRowBox[] = [];
 	const rotatedCells = new WeakMap<LayoutTableRowBox, NonNullable<RowLayout['rotatedCells']>>();
 	let fragmentHeight = 0;
@@ -212,7 +228,11 @@ export function placeTable(
 		? new TableFootnotes(cursor, table, () => fragmentHeight, resolveFootnotes)
 		: undefined;
 
-	const toRowBox = (layout: RowLayout, repeated: boolean): LayoutTableRowBox => {
+	const toRowBox = (
+		layout: RowLayout,
+		repeated: boolean,
+		source?: LayoutTableRow,
+	): LayoutTableRowBox => {
 		fragmentHeight += fragmentBorders.remove(fragmentRows.at(-1));
 		footnotes?.add(layout, repeated);
 		const box: LayoutTableRowBox = {
@@ -224,6 +244,7 @@ export function placeTable(
 			...(layout.cellTables ? { cellTables: layout.cellTables } : {}),
 		};
 		if (layout.rotatedCells) rotatedCells.set(box, layout.rotatedCells);
+		if (source?.cells.some((cell) => cell.textRotation)) rotatedSources.set(box, source);
 		fragmentHeight += layout.heightPx;
 		fragmentBorders.record(layout.borderBottomPx);
 		return box;
@@ -231,13 +252,9 @@ export function placeTable(
 
 	function flushFragment() {
 		fragmentHeight += fragmentBorders.restore(fragmentRows.at(-1));
-		fragmentHeight = mergedStories.finishFragment(
-			cursor.remainingHeightPx(),
-			fragmentHeight,
-			fragmentRows.at(-1),
-		);
 		alignMergedCells(fragmentRows);
 		placeRotatedTableCells(fragmentRows, rotatedCells, measurer, note);
+		layOutRotatedCellText(fragmentRows, rotatedSources, measurer, note);
 		if (!fragmentRows.length) {
 			footnotes?.holdFragment();
 			return;
@@ -250,9 +267,6 @@ export function placeTable(
 				? { widthPx: tableFrameWidth(table.widthPx ?? cursor.columnWidthPx, profile) }
 				: {}),
 			...(xPx ? { xPx } : {}),
-			...(!table.floating && sideOffsetXPx === undefined && table.alignment === 'center'
-				? { centered: true as const }
-				: {}),
 			yPx: 0,
 			heightPx: fragmentHeight,
 			rows: fragmentRows,
@@ -292,14 +306,14 @@ export function placeTable(
 			repeatedGroupMinimum.set(width, reserved + minimum);
 			if (reserved + minimum > cursor.columnHeightPx + 1e-6) return;
 		}
-		for (const header of headers) fragmentRows.push(toRowBox(header, true));
+		for (const [index, header] of headers.entries())
+			fragmentRows.push(toRowBox(header, true, headerRows[index]));
 	}
 
 	const continuedRow = (row: LayoutTableRow): LayoutTableRow =>
 		row.heightRule === 'exact' ? { ...row, heightPx: 0, heightRule: 'atLeast' } : row;
 
 	function placeRow(
-		index: number,
 		row: LayoutTableRow,
 		initial: RowLayout,
 		cantSplit: boolean,
@@ -308,19 +322,19 @@ export function placeTable(
 		followingHeight: () => number,
 		oversizedFloatingKeep: boolean,
 	) {
-		const source = table.rows[index]!;
 		const canSplitOversized = oversizedCantSplitRow !== 'clip' && !isHeader;
-		const continuation = () => mergedStories.continuation(index, continuedRow(row));
+		const minimumTopBorder =
+			activeBorders && row.heightRule !== 'exact'
+				? Math.max(0, ...row.cells.map((cell) => cell.borders?.top?.widthPx ?? 0))
+				: 0;
+		let firstFragment = true;
+		const putRow = (layout: RowLayout) => {
+			fragmentRows.push(toRowBox(layout, false, firstFragment ? row : undefined));
+			firstFragment = false;
+		};
 		let remainingRow: RowLayout | null = initial;
 		while (remainingRow) {
 			fragmentHeight += fragmentBorders.remove(fragmentRows.at(-1));
-			let unfitted = remainingRow;
-			let candidate = mergedStories.candidate(index, source, unfitted, fragmentHeight);
-			const append = (part: RowLayout) => {
-				const placed = toRowBox(part, false);
-				mergedStories.place(index, source, unfitted, placed);
-				fragmentRows.push(placed);
-			};
 			const keeps =
 				paragraphKeeps &&
 				cursor.page.columns.length === 1 &&
@@ -339,20 +353,20 @@ export function placeTable(
 				keeps &&
 				remainingRow === initial &&
 				!cursor.atColumnTop &&
-				keeps.startupMinimum(candidate) > cursor.remainingHeightPx() - fragmentHeight + 1e-6
+				keeps.startupMinimum(remainingRow) > cursor.remainingHeightPx() - fragmentHeight + 1e-6
 			) {
 				startNewFragment();
 				continue;
 			}
 			const minimum = cantSplit
-				? Math.min(candidate.heightPx, cursor.columnHeightPx)
-				: firstRowLine(candidate);
+				? Math.min(remainingRow.heightPx, cursor.columnHeightPx)
+				: firstRowLine(remainingRow);
 			if (fragmentRows.every((item) => item.repeated)) {
 				const width = cursor.columnWidthPx;
 				cursor.advancePastFootnotes(fragmentHeight + (Number.isFinite(minimum) ? minimum : 0));
 				if (width !== cursor.columnWidthPx) {
 					remainingRow = layoutRow(
-						remainingRow === initial ? row : continuation(),
+						remainingRow === initial ? row : continuedRow(row),
 						cursor.columnWidthPx,
 						measurer,
 						note,
@@ -368,29 +382,29 @@ export function placeTable(
 				}
 			}
 			if (footnotes && !keeps) {
-				const selected = footnotes.choose(candidate, cantSplit);
+				const selected = footnotes.choose(remainingRow, cantSplit);
 				if (selected) {
-					if (selected.layout === candidate) {
-						append(candidate);
+					if (selected.layout === remainingRow) {
+						putRow(remainingRow);
 						remainingRow = null;
 						continue;
 					}
 					const { before, after } = splitRowAtHeight(
-						candidate,
+						remainingRow,
 						selected.cut + 1e-6,
 						selected.cellCuts?.map((cut) => cut + 1e-6),
 						selected.paragraphCuts
 							? new Map([...selected.paragraphCuts].map(([id, cut]) => [id, cut + 1e-6]))
 							: undefined,
 					);
-					append(before);
+					putRow(before);
 					const previousWidth = cursor.columnWidthPx;
 					startNewFragment();
 					// Independent inner stories resume at different tokens; source reflow restores each
 					// cell origin and places following direct text after the longest continuation.
 					remainingRow =
 						after && (selected.paragraphCuts || previousWidth !== cursor.columnWidthPx)
-							? layoutRow(continuation(), cursor.columnWidthPx, measurer, note, after.cells, row)
+							? layoutRow(continuedRow(row), cursor.columnWidthPx, measurer, note, after.cells, row)
 							: after;
 					continue;
 				}
@@ -399,7 +413,7 @@ export function placeTable(
 					startNewFragment();
 					if (previousWidth !== cursor.columnWidthPx)
 						remainingRow = layoutRow(
-							remainingRow === initial ? row : continuation(),
+							remainingRow === initial ? row : continuedRow(row),
 							cursor.columnWidthPx,
 							measurer,
 							note,
@@ -412,12 +426,12 @@ export function placeTable(
 			const remaining = cursor.remainingHeightPx() - fragmentHeight;
 			const fresh = cursor.atColumnTop && fragmentRows.every((item) => item.repeated);
 			const nextHeight = keepNext?.trailsRow && !cantSplit ? followingHeight() : 0;
-			let cut = Math.min(remaining, candidate.heightPx);
-			if (keepNext && !cantSplit && candidate.heightPx + nextHeight > remaining + 1e-6) {
-				cut = keepNext.cut(candidate, remaining, nextHeight, fresh || oversizedFloatingKeep);
+			let cut = Math.min(remaining, remainingRow.heightPx);
+			if (keepNext && !cantSplit && remainingRow.heightPx + nextHeight > remaining + 1e-6) {
+				cut = keepNext.cut(remainingRow, remaining, nextHeight, fresh || oversizedFloatingKeep);
 			}
-			if (candidate.heightPx <= remaining && cut >= candidate.heightPx) {
-				append(candidate);
+			if (remainingRow.heightPx <= remaining && cut >= remainingRow.heightPx) {
+				putRow(remainingRow);
 				remainingRow = null;
 				continue;
 			}
@@ -438,41 +452,37 @@ export function placeTable(
 						addHeaders();
 					}
 				}
-				if (remainingRow !== unfitted) {
-					unfitted = remainingRow;
-					candidate = mergedStories.candidate(index, source, unfitted, fragmentHeight);
-				}
 				const freshRemaining = cursor.remainingHeightPx() - fragmentHeight;
-				if (candidate.heightPx > freshRemaining) {
+				if (remainingRow.heightPx > freshRemaining) {
 					if (canSplitOversized) {
 						cantSplit = false;
 						continue;
 					}
 					note('A table row marked "keep row together" is taller than an empty page/column.');
 				}
-				append(candidate);
+				putRow(remainingRow);
 				remainingRow = null;
 				continue;
 			}
-			// Word does not split a row whose minimum height, with its horizontal borders, does not fit
-			// in the space left: the whole row moves to the next page (#424).
+			// Word moves a row whole if its minimum or exact height does not fit in the space left.
 			if (
 				remainingRow === initial &&
 				!(cursor.atColumnTop && fragmentRows.every((item) => item.repeated)) &&
-				(initial.minimumHeightPx ?? 0) > remaining + 1e-6
+				(row.heightRule === 'exact' ? initial.heightPx : (initial.minimumHeightPx ?? 0)) >
+					remaining + 1e-6
 			) {
 				startNewFragment();
 				remainingRow = layoutRow(row, cursor.columnWidthPx, measurer, note);
 				continue;
 			}
 			const paragraphCuts = keeps?.cuts(
-				candidate,
+				remainingRow,
 				cut,
 				cursor.atColumnTop && fragmentRows.length === 0,
 			);
-			const widowCut = paragraphCuts ? undefined : widowControlCut(row, candidate, cut);
+			const widowCut = paragraphCuts ? undefined : widowControlCut(row, remainingRow, cut);
 			let { before, after } = splitRowAtHeight(
-				candidate,
+				remainingRow,
 				Math.max(0, Math.min(cut, widowCut ?? Infinity)),
 				undefined,
 				paragraphCuts,
@@ -485,7 +495,7 @@ export function placeTable(
 				widowCut < cut &&
 				!before.cells.some((cell) => cell.length)
 			)
-				({ before, after } = splitRowAtHeight(candidate, Math.max(0, cut)));
+				({ before, after } = splitRowAtHeight(remainingRow, Math.max(0, cut)));
 			if (
 				!before.cells.some((cell) => cell.length) &&
 				cursor.atColumnTop &&
@@ -494,13 +504,13 @@ export function placeTable(
 				note(
 					'A table row cannot fit a line in an empty page/column and was placed without splitting.',
 				);
-				append(candidate);
+				putRow(remainingRow);
 				remainingRow = null;
 				continue;
 			}
 			const previousWidth = cursor.columnWidthPx;
 			const placedPart = before.cells.some((cell) => cell.length);
-			if (placedPart) append(before);
+			if (placedPart) putRow(before);
 			startNewFragment();
 			// A row that moves whole to the next page is that row again, not a continuation: it keeps
 			// its minimum height and the space before its first paragraphs (#407).
@@ -514,7 +524,7 @@ export function placeTable(
 					? remainingRow
 					: after &&
 						  (paragraphCuts || previousWidth !== cursor.columnWidthPx || nativeFragments.get(row))
-						? layoutRow(continuation(), cursor.columnWidthPx, measurer, note, after.cells, row)
+						? layoutRow(continuedRow(row), cursor.columnWidthPx, measurer, note, after.cells, row)
 						: after;
 		}
 	}
@@ -571,8 +581,8 @@ export function placeTable(
 	for (const [index, source] of table.rows.entries()) {
 		merged.plan(
 			index,
-			(candidate) =>
-				layoutRow(candidate, cursor.columnWidthPx, measurer, () => {}, undefined, source),
+			(candidate, owner) =>
+				layoutRow(candidate, cursor.columnWidthPx, measurer, () => {}, undefined, owner),
 			cursor.remainingHeightPx() - fragmentHeight,
 			() =>
 				cursor.columnHeightPx -
@@ -581,7 +591,6 @@ export function placeTable(
 							headerRows.map((row) => layoutRow(row, cursor.columnWidthPx, measurer, () => {})),
 						)
 					: 0),
-			table.floating ? undefined : (start, covered) => mergedStories.plan(start, covered),
 		);
 		const row = merged.effective(source);
 		if (row !== source) nativeFragments.set(row, nativeFragments.get(source) ?? false);
@@ -670,54 +679,73 @@ export function placeTable(
 			note(
 				'Independent inner-cell continuation around nested note references remains approximate when an enclosing bordered row splits.',
 			);
-		placeRow(
-			index,
-			row,
-			layout,
-			cantSplit,
-			isHeader,
-			keepNext,
-			followingHeight,
-			oversizedFloatingKeep,
-		);
+		placeRow(row, layout, cantSplit, isHeader, keepNext, followingHeight, oversizedFloatingKeep);
 		if (index === headerRows.length - 1) headersPlaced = true;
 	}
 	flushFragment();
 	return followingOverflows();
 }
 
-/**
- * A vertically merged cell aligns its content across every row it covers, not in its first row.
- * The first row's geometry gets the merged height when the whole merge sits in this fragment (a
- * merge broken by a page or column boundary keeps aligning within its first row).
- */
-function alignMergedCells(rows: LayoutTableRowBox[]): void {
-	rows.forEach((row, index) => {
-		for (const geometry of row.geometry ?? []) {
-			const count = geometry.mergeRows ?? 1;
-			if (count < 2) continue;
-			const covered = rows.slice(index, index + count);
-			if (covered.length < count || covered.some((item) => item.repeated !== row.repeated))
-				continue;
-			shadeMergedContinuations(geometry, covered);
-			if (!geometry.verticalAlign || geometry.verticalAlign === 'top') continue;
-			const last = covered[count - 1]!;
-			geometry.alignmentHeightPx = last.yPx + last.heightPx - row.yPx;
-		}
-	});
+/** Plan row cuts with ordinary table pagination before placing the physical floating fragments. */
+function paginateFloatingRows(
+	cursor: PageCursor,
+	table: LayoutTable,
+	measurer: TextMeasurer,
+	topPx: number,
+	bottomPx: number,
+): (LayoutTableBox | undefined)[] | undefined {
+	const { page, columnWidthPx } = cursor;
+	const { marginTopPx, marginBottomPx } = page;
+	if (topPx < marginTopPx || bottomPx <= marginTopPx) return undefined;
+	const scratch = new PageCursor(
+		[],
+		{
+			widthPx: columnWidthPx,
+			heightPx: page.heightPx,
+			marginTopPx,
+			marginBottomPx,
+			marginLeftPx: 0,
+			marginRightPx: 0,
+		},
+		{ count: 1, gapPx: 0 },
+		0,
+		undefined,
+		{ pageIndex: 0, heightPx: bottomPx - marginTopPx },
+	);
+	scratch.advanceTo(topPx - marginTopPx);
+	placeTable(scratch, table, measurer, () => {});
+	const fragments = scratch.pages.map((item) =>
+		item.columns[0]?.blocks.find((block): block is LayoutTableBox => block.kind === 'table'),
+	);
+	const fits = fragments.every(
+		(fragment, index) =>
+			!fragment ||
+			fragment.yPx + fragment.heightPx <=
+				(index === 0 ? bottomPx : page.heightPx - marginBottomPx) - marginTopPx + 1e-6,
+	);
+	return fits ? fragments : undefined;
 }
 
-/** The shading of a merge's restart cell covers the whole merged cell, not its first row only. */
-function shadeMergedContinuations(
-	start: NonNullable<LayoutTableRowBox['geometry']>[number],
-	covered: LayoutTableRowBox[],
-): void {
-	if (!start.shading) return;
-	for (const row of covered.slice(1)) {
-		const part = row.geometry?.find(
-			(item) =>
-				Math.abs(item.xPx - start.xPx) < 0.5 && Math.abs(item.widthPx - start.widthPx) < 0.5,
-		);
-		if (part && !part.shading) part.shading = start.shading;
-	}
+function rowStartHeight(source: LayoutTableRow, row: RowLayout): number {
+	const first = firstRowLine(row);
+	return source.cantSplit || !Number.isFinite(first)
+		? row.heightPx
+		: Math.max(first, row.minimumHeightPx ?? 0);
+}
+
+function firstRowLine(row: RowLayout): number {
+	let minimum = Infinity;
+	for (const [index, cell] of row.cells.entries())
+		for (const paragraph of cell) {
+			const line = paragraph.lines[0];
+			const bottom =
+				row.borderBottomPx !== undefined
+					? (row.cellPadding?.[index]?.bottom ?? 0) + (paragraph.tableFrameInsets?.bottom ?? 0)
+					: 0;
+			minimum = Math.min(
+				minimum,
+				paragraph.yPx + (line?.yPx ?? 0) + (line?.heightPx ?? 0) + bottom,
+			);
+		}
+	return minimum;
 }

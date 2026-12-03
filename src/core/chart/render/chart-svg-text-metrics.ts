@@ -18,6 +18,10 @@ export interface ChartSvgOptions {
 	defaultFontFamily?: string;
 	/** Use PowerPoint's print spacing and paint defaults for supported chart layouts. */
 	powerpointPrint?: { measureText?: MeasureChartText };
+	/** Use Word's automatic axis-title margins. */
+	wordAxisTitleLayout?: true;
+	/** The host's localized number format for the workbook's built-in short date (ID 14). */
+	shortDateFormat?: string;
 	/** Host width in CSS pixels for the painter's exact CSS font. Core never accesses a DOM. */
 	measureText?: MeasureChartText;
 	/** Legend measurement from the print font, when the axes use separate layout metrics. */
@@ -30,6 +34,19 @@ export interface ChartSvgOptions {
 
 function cssFont(attrs: TextAttributes, options: ChartSvgOptions): string {
 	return `${attrs.italic ? 'italic' : 'normal'} ${attrs.weight ?? 'normal'} ${attrs.size ?? 10}px ${attrs.family ?? options.defaultFontFamily ?? CHART_FONT_FAMILY}`;
+}
+
+/** Read the font shorthand generated for the painter's measurement callbacks. */
+export function chartFontSpec(font: string) {
+	const match = /^(normal|italic) (normal|bold) ([0-9.]+)px (.+)$/u.exec(font);
+	return match?.[4]
+		? {
+				family: match[4],
+				sizePx: Number(match[3]),
+				bold: match[2] === 'bold',
+				italic: match[1] === 'italic',
+			}
+		: undefined;
 }
 
 export function chartFontMetrics(

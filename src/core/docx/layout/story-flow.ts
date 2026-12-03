@@ -1,7 +1,7 @@
 import type { Block, DocumentModel, HeaderFooterContent } from '../model';
 import { withComputedFieldRuns } from './computed-field-runs';
 import { adaptDocumentModel } from './adapter';
-import type { LayoutDocumentInput, LayoutTextFrame } from './input';
+import type { LayoutBlock, LayoutDocumentInput, LayoutTextFrame } from './input';
 import type { TextMeasurer } from './measure';
 import {
 	headerFooterForPage,
@@ -15,8 +15,9 @@ import { formatNoteNumber } from '../notes';
 import { pageStyleRefs } from './page-style-refs';
 import { layoutSections } from './page-flow';
 import { isParagraphAnchoredV, pageFrames, placeInFrames } from './floats';
+import { drawingSizeKey, drawingSizePage, type DrawingSizePage } from './float-relative-size';
 import { positionFloats } from './position-floats';
-import { floatExclusion, sameExclusions, wrapExclusions } from './wrap';
+import { sameExclusions, wrapExclusions } from './wrap';
 import { inFlow, type LayoutBlockBox, type LayoutFloatBox, type LayoutPageBox } from './result';
 import type { LayoutReviewOptions } from './review-display';
 import { createTextBoxLayouts, type TextBoxLayouts } from './text-box-layout';
@@ -24,9 +25,30 @@ import { refreshComputedFields } from '../computed-fields';
 import { fieldName } from '../field-runs';
 import { fieldResultSpans } from '../field-result-spans';
 import { resolveRunFormatting } from '../run-formatting';
-import { twipsToPx } from './units';
+import { NO_TWIPS, twipsToPx } from './units';
+import { textBoxGrids } from './text-box-grid';
+import { applyDocumentGrid } from './document-grid';
+import { footerWrapExclusions } from './footer-wrap';
 
 const DEFAULT_DISTANCE_PX = 48;
+
+function storyHeight(boxes: readonly LayoutBlockBox[], blocks: readonly LayoutBlock[]): number {
+	let heightPx = 0;
+	let lastBox: LayoutBlockBox | undefined;
+	for (const box of boxes) {
+		if (!inFlow(box)) continue;
+		const bottom = box.yPx + box.heightPx;
+		if (bottom >= heightPx) lastBox = box;
+		heightPx = Math.max(heightPx, bottom);
+	}
+	// Word keeps the last paragraph's space after inside the header or footer.
+	if (lastBox?.kind === 'paragraph') {
+		const block = blocks.find((candidate) => candidate.id === lastBox.blockId);
+		if (block?.kind === 'paragraph' && block.spacingAfterTwips)
+			heightPx += twipsToPx(block.spacingAfterTwips);
+	}
+	return heightPx;
+}
 
 /** Uses the body layout for story paragraphs, tables and text boxes at the page's text width. */
 export function flowStory(
@@ -36,7 +58,8 @@ export function flowStory(
 	measurer: TextMeasurer,
 	options: LayoutReviewOptions,
 	note: (message: string) => void,
-	headerTopPx?: number,
+	physicalPage?: DrawingSizePage,
+	footerDistancePx?: number,
 ) {
 	const {
 		sections: _sections,
@@ -51,11 +74,18 @@ export function flowStory(
 		note,
 		options,
 		storyTextBoxLayouts(doc, blocks, measurer, options, note),
+		undefined,
+		measurer,
 	).sections;
+	let storyBlocks = story?.blocks ?? [];
+	const first = storyBlocks[0];
+	// Automatic spacing does not offset the first paragraph from the header or footer distance.
+	if (first?.kind === 'paragraph' && first.spacingBeforeAuto)
+		storyBlocks = [{ ...first, spacingBeforeTwips: NO_TWIPS }, ...storyBlocks.slice(1)];
 	const input: LayoutDocumentInput = {
 		sections: [
 			{
-				blocks: story?.blocks ?? [],
+				blocks: storyBlocks,
 				page: {
 					widthPx,
 					heightPx: 1_000_000,
@@ -63,33 +93,30 @@ export function flowStory(
 					marginRightPx: 0,
 					marginBottomPx: 0,
 					marginLeftPx: 0,
+					...(physicalPage ? { drawingSizePage: physicalPage } : {}),
 				},
 				...(story?.addParagraphSpacing ? { addParagraphSpacing: true } : {}),
 			},
 		],
 	};
-	const computedInput = withComputedFieldRuns(input, doc);
+	const computedInput = withComputedFieldRuns(input, doc, undefined, options.now);
 	let result = layoutSections(computedInput, measurer);
 	const flowedWraps = new WeakSet<LayoutFloatBox>();
-	// A picture at the top of the paper can clear the header's own text even behind the body.
-	const headerWraps =
-		headerTopPx === undefined
-			? []
-			: (story?.blocks ?? []).flatMap((block) =>
-					block.kind === 'paragraph'
-						? (block.floats ?? [])
-								.filter(
-									(float) =>
-										float.relativeFromV === 'page' &&
-										float.alignV === 'top' &&
-										float.wrap === 'topAndBottom' &&
-										!float.relativeSize,
-								)
-								.map((float) => floatExclusion({ ...float, xPx: 0, yPx: -headerTopPx }))
-						: [],
-				);
 	// Word leaves story text over a behind-text picture with tight wrap. Its body wrapping is
 	// handled separately in story-floats.ts.
+	const storyPageBeforeWrap = result.pages[0];
+	const footerExclusions =
+		physicalPage && footerDistancePx !== undefined && storyPageBeforeWrap
+			? footerWrapExclusions(
+					computedInput,
+					storyPageBeforeWrap,
+					physicalPage,
+					footerDistancePx,
+					storyHeight(storyPageBeforeWrap.columns[0]?.blocks ?? [], storyBlocks),
+				)
+			: [];
+	// Paragraph and line anchors wrap within their stories, as do intersecting bottom-margin
+	// anchors in footers. Other page-anchored drawings can wrap the body without reflowing the story.
 	const storyFloatExclusions = () => {
 		const paragraphFloatKeys = new Set(
 			(computedInput.sections[0]?.blocks ?? []).flatMap((block) =>
@@ -102,7 +129,6 @@ export function flowStory(
 					: [],
 			),
 		);
-		if (!paragraphFloatKeys.size && !headerWraps.length) return new Map();
 		const filtered = result.pages.map((page) => ({
 			...page,
 			floats: (page.floats ?? []).filter((float) =>
@@ -110,7 +136,8 @@ export function flowStory(
 			),
 		}));
 		const exclusions = wrapExclusions(filtered, flowedWraps);
-		if (headerWraps.length) exclusions.set(0, [...headerWraps, ...(exclusions.get(0) ?? [])]);
+		if (footerExclusions.length)
+			exclusions.set(0, [...(exclusions.get(0) ?? []), ...footerExclusions]);
 		return exclusions;
 	};
 	if (positionFloats(computedInput, result.pages, 0, flowedWraps)) {
@@ -149,21 +176,15 @@ export function flowStory(
 				heightPx: Math.max(box.heightPx, next.yPx - box.yPx) - (box.frame.topPx ?? 0),
 			};
 	}
-	let heightPx = 0;
-	let lastBox: (typeof boxes)[number] | undefined;
-	for (const box of boxes) {
-		if (!inFlow(box)) continue;
-		const bottom = box.yPx + box.heightPx;
-		if (bottom >= heightPx) lastBox = box;
-		heightPx = Math.max(heightPx, bottom);
-	}
-	// Word keeps the space after the story's last paragraph inside the header or footer.
-	if (lastBox?.kind === 'paragraph') {
-		const block = story?.blocks.find((candidate) => candidate.id === lastBox.blockId);
-		if (block?.kind === 'paragraph' && block.spacingAfterTwips)
-			heightPx += twipsToPx(block.spacingAfterTwips);
-	}
-	return { input, storyPage, column, heightPx, textFrames };
+	const heightPx = storyHeight(boxes, storyBlocks);
+	return {
+		input,
+		storyPage,
+		column,
+		heightPx,
+		textFrames,
+		wrappedFooter: footerExclusions.length > 0,
+	};
 }
 
 /** Move out-of-flow text frames from the measuring page to the physical page's anchors. */
@@ -301,6 +322,7 @@ export function createPageStories(
 		if (!page) return [];
 		const section = model.sections?.[page.sectionIndex];
 		const widthPx = Math.max(1, page.widthPx - page.marginLeftPx - page.marginRightPx);
+		const sizePage = drawingSizePage(page, pageNumber);
 		const values = {
 			page: formatNoteNumber(pageNumber, section?.pageNumbering?.format ?? 'decimal'),
 			numPages: String(pages.length),
@@ -311,24 +333,35 @@ export function createPageStories(
 		for (const kind of ['header', 'footer'] as const) {
 			const content = headerFooterForPage(model, page, pageNumber, `${kind}s`);
 			if (!content) continue;
+			const source = fillFields(styleRefs.content(content, index).blocks, values, model);
 			const distance =
 				kind === 'header' ? section?.headerDistanceTwips : section?.footerDistanceTwips;
 			const distancePx = distance === undefined ? DEFAULT_DISTANCE_PX : distance / 15;
-			const headerTopPx = kind === 'header' ? distancePx : undefined;
-			const source = fillFields(styleRefs.content(content, index).blocks, values, model);
+			const footerDistancePx = kind === 'footer' ? distancePx : undefined;
+			const sizeKey = `${drawingSizeKey(sizePage)}:${footerDistancePx ?? ''}`;
 			let widths = cache.get(source);
 			if (!widths) cache.set(source, (widths = new Map()));
-			const key = `${widthPx}:${headerTopPx ?? ''}`;
-			let flow = widths.get(key);
+			let flow = widths.get(sizeKey);
 			if (!flow) {
-				flow = flowStory(model, source, widthPx, measurer, options, note, headerTopPx);
-				widths.set(key, flow);
+				flow = flowStory(
+					model,
+					source,
+					widthPx,
+					measurer,
+					{ ...options, now },
+					note,
+					sizePage,
+					footerDistancePx,
+				);
+				widths.set(sizeKey, flow);
 			}
 			const y = kind === 'header' ? distancePx : page.heightPx - distancePx - flow.heightPx;
 			const column = storyColumn(flow, page, y);
 			const { floats: _bodyFloats, ...pageFrame } = page;
 			const frame: LayoutPageBox = { ...pageFrame, columns: column ? [column] : [] };
-			positionFloats(flow.input, [frame], y);
+			if (flow.wrappedFooter)
+				frame.marginBottomPx = Math.max(sizePage.marginBottomPx, distancePx + flow.heightPx);
+			positionFloats(flow.input, [frame], y, undefined, pageNumber);
 			placed.push({
 				kind,
 				x: page.marginLeftPx,
@@ -366,9 +399,17 @@ export function storyTextBoxLayouts(
 		endnotes: _endnotes,
 		...base
 	} = model;
+	const grids = textBoxGrids(model, story);
 	return createTextBoxLayouts(
 		story,
-		(blocks) => adaptDocumentModel({ ...base, blocks }, note, options).sections[0]?.blocks ?? [],
+		(content) => {
+			const textBox = { ...base, blocks: content.blocks };
+			const input = adaptDocumentModel(textBox, note, options, undefined, undefined, measurer);
+			const computed = withComputedFieldRuns(input, textBox, undefined, options.now);
+			const blocks = computed.sections[0]?.blocks ?? [];
+			const grid = grids.get(content);
+			return grid ? blocks.map((block) => applyDocumentGrid(block, grid)) : blocks;
+		},
 		measurer,
 		note,
 		model.theme,

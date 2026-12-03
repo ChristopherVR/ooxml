@@ -23,6 +23,7 @@ import { buildXml, children, first, getW, parseXml, type XmlDocument } from './x
 import { remember, saveDocx } from './save';
 import { sourceBookmarkEnds } from './bookmarks';
 import { parseParagraphStyleCatalog } from './paragraph-styles';
+import { implicitNormalParagraphStyles, implicitNormalRunStyles } from './default-styles';
 import { parseBlocksFromContainer } from './block-parser';
 import { parseDocumentParts } from './document-parts';
 import { parseSectionPaper } from './sections';
@@ -191,6 +192,14 @@ export async function readPackage(
 			character: parseRunStyleCatalog(stylesRoot),
 			table: parseTableStyleCatalog(stylesRoot),
 		}));
+		if (contentTypesFile && zip.file('_rels/.rels') && !first(stylesRoot, 'docDefaults')) {
+			model.usesImplicitNormalStyle = true;
+			catalogs.paragraph.docDefaults = { ...implicitNormalParagraphStyles.docDefaults };
+			catalogs.character.docDefaults = {
+				...implicitNormalRunStyles.docDefaults,
+				fontTheme: { ascii: 'minor', hAnsi: 'minor' },
+			};
+		}
 		model.paragraphStyles = catalogs.paragraph;
 		model.characterStyles = catalogs.character;
 		model.tableStyles = catalogs.table;
@@ -204,6 +213,7 @@ export async function readPackage(
 		);
 	} else if (contentTypesFile && zip.file('_rels/.rels')) {
 		model.usesImplicitNormalStyle = true;
+		model.tableStyles = { styles: {}, warnings: [] };
 	}
 	const fontTablePart = documentPartPath(drawings.rels, 'fontTable', 'word/fontTable.xml');
 	const fontTable = zip.file(fontTablePart);
@@ -275,6 +285,8 @@ export async function readPackage(
 	});
 	model.sections = parts.sections;
 	if (parts.compatibilityMode !== undefined) model.compatibilityMode = parts.compatibilityMode;
+	if (parts.enableOpenTypeFeatures !== undefined)
+		model.enableOpenTypeFeatures = parts.enableOpenTypeFeatures;
 	if (parts.overrideTableStyleFontSizeAndJustification !== undefined)
 		model.overrideTableStyleFontSizeAndJustification =
 			parts.overrideTableStyleFontSizeAndJustification;
@@ -282,11 +294,15 @@ export async function readPackage(
 	if (parts.doNotExpandShiftReturn) model.doNotExpandShiftReturn = true;
 	if (parts.adjustLineHeightInTable) model.adjustLineHeightInTable = true;
 	if (parts.forgetLastTabAlignment) model.forgetLastTabAlignment = true;
+	if (parts.splitPageBreakAndParagraphMark) model.splitPageBreakAndParagraphMark = true;
+	if (parts.doNotBreakWrappedTables) model.doNotBreakWrappedTables = true;
 	if (parts.useWord2013TrackBottomHyphenation !== undefined)
 		model.useWord2013TrackBottomHyphenation = parts.useWord2013TrackBottomHyphenation;
 	if (parts.allowHyphenationAtTrackBottom !== undefined)
 		model.allowHyphenationAtTrackBottom = parts.allowHyphenationAtTrackBottom;
 	if (parts.kinsoku) model.kinsoku = parts.kinsoku;
+	if (parts.mathDisplayAlignment !== undefined)
+		model.mathDisplayAlignment = parts.mathDisplayAlignment;
 	if (parts.footnotes) model.footnotes = parts.footnotes;
 	if (parts.footnoteSeparators) model.footnoteSeparators = parts.footnoteSeparators;
 	if (parts.endnotes) model.endnotes = parts.endnotes;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { tabLeaderRun } from './tab-leader';
+import { leaderCharacter, tabLeaderRun } from './tab-leader';
 
-// A glyph 3.6 px wide (about 2.7 pt): a grid advance of 22.5 units, rounded to 23.
+// A period 3.6 px wide (about 2.7 pt): a grid advance of 22.5 units, rounded to 22.
 const measurer = { widthOf: (text: string) => text.length * 3.6 };
 const font = { family: 'Calibri', sizePx: 14.6667 };
 const UNITS = 600 / 96;
@@ -28,11 +28,16 @@ describe('tabLeaderRun (#449)', () => {
 		expect(run.xPx - 40.3).toBeLessThan(run.advancePx + 1e-6);
 	});
 
-	it.each(['underscore', 'heavy'])('puts %s leaders on the underscore grid', (style) => {
-		const run = tabLeaderRun(measurer, style, 300, font, 94.45, 40.3)!;
-		expect(run.text).toBe('_'.repeat(run.text.length));
-		expect((94.45 + run.xPx) / run.advancePx).toBeCloseTo(37, 6);
-		expect(run.xPx).toBeGreaterThanOrEqual(40.3);
-		expect(run.xPx + run.widthPx).toBeLessThanOrEqual(340.3);
+	it('starts on the shared grid after text placed by an earlier plain tab', () => {
+		const previousStop = 236.25 / UNITS;
+		const textEnd = 253.55 / UNITS;
+		const run = tabLeaderRun(measurer, 'dot', 300, font, 0, textEnd, previousStop)!;
+		expect(run.xPx * UNITS).toBeCloseTo(253, 6);
+	});
+
+	it('has no characters for a rule leader', () => {
+		expect(tabLeaderRun(measurer, 'underscore', 300, font, 0, 0)).toBeUndefined();
+		expect(leaderCharacter('heavy')).toBeUndefined();
+		expect(leaderCharacter('hyphen')).toBe('-');
 	});
 });

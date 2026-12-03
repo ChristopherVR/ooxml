@@ -1,16 +1,16 @@
 // Writes the DrawingML artwork shared by standalone shapes and WordprocessingML group members.
 import { drawingColorXml, drawingFillXml } from '../drawingml/index';
+import { CHART_GRAPHIC_URI } from './chart';
 import { WPG_NS } from './group-shape';
 import { writeDrawingTransform } from './drawing-transform';
 import type { DrawingFill } from '../drawingml/index';
 import { drawingLineXml } from '../drawingml/write-line';
-import { NS, first, parseXml } from '../xml/index';
+import { parseXml } from '../xml/index';
 import type { InlineImage } from './model';
 import type { GroupShapeChild, ShapeSpec } from './shape-model';
-import type { RelationshipAllocator } from './relationship-allocator';
 import { A_NS, W_NS, WPS_NS } from './shape-parse';
 import { EMU_PER_PIXEL } from './units';
-import { makeNS, makeW, type XmlDocument, type XmlElement } from './xml';
+import { makeNS, makeW, REL_NS, type XmlDocument, type XmlElement } from './xml';
 
 const el = (doc: XmlDocument, ns: string, name: string) => makeNS(doc, ns, name);
 const add = (parent: XmlElement, ...items: XmlElement[]) => {
@@ -173,39 +173,50 @@ export function shapeElement(
 	return wsp;
 }
 
-function groupMember(
+function groupChartElement(
 	doc: XmlDocument,
-	child: GroupShapeChild,
-	allocator?: RelationshipAllocator,
+	child: Extract<GroupShapeChild, { chart: object }>,
 ): XmlElement {
-	const { shape, xPx, yPx, widthPx, heightPx } = child;
-	if (shape.groupChildren) return groupElement(doc, child, shape, allocator, { xPx, yPx });
-	if (!shape.picturePart) return shapeElement(doc, child, shape, xPx, yPx);
-	if (!allocator)
-		throw new Error('Cannot insert a group picture without a relationship allocator.');
-	const picture = parseXml(shape.picturePart.sourceXml).documentElement;
-	const blip = first(first(picture, 'blipFill', NS.pic), 'blip', NS.a);
-	if (!blip) throw new Error('The group picture is missing its image reference.');
-	blip.removeAttributeNS(NS.r, 'link');
-	blip.setAttributeNS(NS.r, 'r:embed', allocator.addImage(shape.picturePart.partName));
-	const properties = first(first(picture, 'nvPicPr', NS.pic), 'cNvPr', NS.pic);
-	if (properties) properties.setAttribute('id', allocator.docPrIds.next());
-	return doc.importNode(picture, true);
+	const { xPx, yPx, widthPx, heightPx, chart, graphicUri } = child;
+	const properties = attrs(el(doc, WPG_NS, 'wpg:cNvPr'), {
+		id: chart.id ?? '0',
+		name: chart.name ?? 'Chart',
+		...(child.altText ? { descr: child.altText } : {}),
+	});
+	const transform = add(
+		el(doc, WPG_NS, 'wpg:xfrm'),
+		attrs(el(doc, A_NS, 'a:off'), {
+			x: String(Math.round(xPx * EMU_PER_PIXEL)),
+			y: String(Math.round(yPx * EMU_PER_PIXEL)),
+		}),
+		attrs(el(doc, A_NS, 'a:ext'), { cx: emu(widthPx), cy: emu(heightPx) }),
+	);
+	const chartRef = el(doc, graphicUri, graphicUri === CHART_GRAPHIC_URI ? 'c:chart' : 'cx:chart');
+	if (chart.relId) chartRef.setAttributeNS(REL_NS, 'r:id', chart.relId);
+	const data = add(attrs(el(doc, A_NS, 'a:graphicData'), { uri: graphicUri }), chartRef);
+	return add(
+		el(doc, WPG_NS, 'wpg:graphicFrame'),
+		properties,
+		el(doc, WPG_NS, 'wpg:cNvFrPr'),
+		transform,
+		add(el(doc, A_NS, 'a:graphic'), data),
+	);
 }
 
 export function groupElement(
 	doc: XmlDocument,
 	image: Pick<InlineImage, 'widthPx' | 'heightPx'>,
 	spec: ShapeSpec,
-	allocator?: RelationshipAllocator,
-	offset?: { xPx: number; yPx: number },
+	x = 0,
+	y = 0,
+	tag: 'wgp' | 'grpSp' = 'wgp',
 ): XmlElement {
 	const child = spec.groupExtent;
 	const xfrm = add(
 		el(doc, A_NS, 'a:xfrm'),
 		attrs(el(doc, A_NS, 'a:off'), {
-			x: String(Math.round((offset?.xPx ?? 0) * EMU_PER_PIXEL)),
-			y: String(Math.round((offset?.yPx ?? 0) * EMU_PER_PIXEL)),
+			x: String(Math.round(x * EMU_PER_PIXEL)),
+			y: String(Math.round(y * EMU_PER_PIXEL)),
 		}),
 		attrs(el(doc, A_NS, 'a:ext'), { cx: emu(image.widthPx), cy: emu(image.heightPx) }),
 		attrs(el(doc, A_NS, 'a:chOff'), {
@@ -219,9 +230,16 @@ export function groupElement(
 	);
 	writeDrawingTransform(xfrm, spec);
 	return add(
-		el(doc, WPG_NS, offset ? 'wpg:grpSp' : 'wpg:wgp'),
+		el(doc, WPG_NS, `wpg:${tag}`),
 		el(doc, WPG_NS, 'wpg:cNvGrpSpPr'),
 		add(el(doc, WPG_NS, 'wpg:grpSpPr'), xfrm),
-		...(spec.groupChildren ?? []).map((child) => groupMember(doc, child, allocator)),
+		...(spec.groupChildren ?? []).map((member) => {
+			if (member.chart) return groupChartElement(doc, member);
+			const { shape, xPx, yPx, widthPx, heightPx } = member;
+			const size = { widthPx, heightPx };
+			return shape.groupChildren
+				? groupElement(doc, size, shape, xPx, yPx, 'grpSp')
+				: shapeElement(doc, size, shape, xPx, yPx);
+		}),
 	);
 }

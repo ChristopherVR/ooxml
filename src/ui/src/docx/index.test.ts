@@ -223,6 +223,25 @@ describe('DocxEditorElement', () => {
 		editor.remove();
 	});
 
+	it('places legacy and logical indents on their right-to-left paragraph edges', () => {
+		const editor = document.createElement('docx-editor') as DocxEditorElement;
+		const model = createDocument();
+		model.blocks[0] = {
+			type: 'paragraph',
+			id: 'rtl-indent',
+			direction: 'rtl',
+			indentLeftTwips: signedTwips(300),
+			indentRightTwips: signedTwips(450),
+			indentStartTwips: signedTwips(150),
+			runs: [{ text: 'Right to left' }],
+		};
+		editor.documentModel = model;
+		document.body.append(editor);
+		const style = editor.shadowRoot?.querySelector<HTMLParagraphElement>('.ProseMirror p')?.style;
+		expect(style?.marginRight).toBe('10px');
+		expect(style?.marginLeft).toBe('30px');
+	});
+
 	it('exposes linked tab panels and reflows zoom without transform clipping', async () => {
 		const editor = document.createElement('docx-editor') as DocxEditorElement;
 		document.body.append(editor);

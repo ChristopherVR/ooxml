@@ -7,6 +7,21 @@ import type {
 } from './table-model';
 import { chainResolver, mergeDefined } from './style-inheritance';
 import { DEFAULT_TABLE_LOOK } from './table-defaults';
+import type { Table } from './model';
+
+/** Explicit `tblLook` settings win over edge membership supplied by the rows and cells. */
+export function tableLookForRow(table: Table, rowIndex: number): TableLook {
+	const look = table.look;
+	if (!look) return DEFAULT_TABLE_LOOK;
+	const row = table.rows[rowIndex];
+	return {
+		...look,
+		firstRow: look.firstRow ?? Boolean(table.rowProperties?.[0]?.conditionalEdges?.firstRow),
+		lastRow: look.lastRow ?? Boolean(table.rowProperties?.at(-1)?.conditionalEdges?.lastRow),
+		firstColumn: look.firstColumn ?? Boolean(row?.[0]?.conditionalEdges?.firstColumn),
+		lastColumn: look.lastColumn ?? Boolean(row?.at(-1)?.conditionalEdges?.lastColumn),
+	};
+}
 
 /** Bitmask encoding which conditional regions apply to a cell (at most 36 reachable states). */
 export function tableStyleRegionMask(
@@ -18,7 +33,10 @@ export function tableStyleRegionMask(
 ): number {
 	const eff = look ?? DEFAULT_TABLE_LOOK;
 	let mask = 0;
-	if (!eff.noVBand) mask |= colIndex % 2 === 0 ? 1 : 2;
+	if (!eff.noVBand && !(eff.firstColumn && colIndex === 0)) {
+		const bandColumn = eff.firstColumn ? colIndex - 1 : colIndex;
+		mask |= bandColumn % 2 === 0 ? 1 : 2;
+	}
 	// With firstRow enabled, row banding starts on the first row after the header (#599).
 	if (!eff.noHBand && !(eff.firstRow && rowIndex === 0)) {
 		const bandRow = eff.firstRow ? rowIndex - 1 : rowIndex;

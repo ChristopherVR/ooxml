@@ -2,7 +2,7 @@
 // layouts and number formats. A kept source is re-emitted while the model still reads back from it;
 // shape properties whose fill, line or effects changed are patched into that source, so geometry,
 // 3-D and other unmodelled children survive. Fills go through the shared `drawingml` writers.
-import { NS, elements, first, parseXml, type XmlElement } from '../xml/index';
+import { NS, elements, first, type XmlElement } from '../xml/index';
 import { parseDrawingTextBody } from '../drawingml/drawing-text';
 import { fillElementOf } from '../drawingml/drawing-fill';
 import { drawingFillXml, setDrawingFillXml } from '../drawingml/write-fill';
@@ -24,16 +24,7 @@ import {
 	sameValue,
 	type ChartWriteContext,
 } from './write-util';
-import { CHART_ROOT_BINDINGS, innerXml } from './xml-fragment';
-
-const ROOT_DECLARATIONS = [...CHART_ROOT_BINDINGS]
-	.map(([prefix, uri]) => ` xmlns:${prefix}="${uri}"`)
-	.join('');
-
-/** Parses kept children inside a chart-namespace wrapper declaring `c`, `a` and `r`. */
-const wrap = (local: string, xml: string): XmlElement =>
-	parseXml(`<c:${local}${ROOT_DECLARATIONS}>${xml}</c:${local}>`, { label: 'Chart' })
-		.documentElement;
+import { innerXml, parseChartFragment as wrap } from './xml-fragment';
 
 /** Every authored fill goes through the shared source-preserving DrawingML writer. */
 export function chartFillXml(fill: DrawingFill): string | undefined {

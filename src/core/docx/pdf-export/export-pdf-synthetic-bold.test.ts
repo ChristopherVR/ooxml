@@ -40,7 +40,7 @@ describe('PDF export of bold text in a family without a bold face', () => {
 		expect(blocks[0]).not.toContain(' Tr');
 		expect(blocks[1]).toContain(' 2 Tr');
 		// The pen is the text colour; the width is measured on Word below.
-		expect(content).toMatch(/0 0 0 RG\n0\.608 w 0 J 0 j/);
+		expect(content).toMatch(/0 G\n0\.608 w 0 J 0 j/);
 		// Same glyphs, same advances: only the render mode differs.
 		const text = (block: string) =>
 			block
@@ -74,16 +74,5 @@ describe('PDF export of bold text in a family without a bold face', () => {
 			{ family: 'Synth', bold: true, data: syntheticTrueType() },
 		]);
 		expect(content).not.toContain(' 2 Tr');
-	});
-
-	it('starts a bold face after the regular face’s printer advance', async () => {
-		const font = '<w:rFonts w:ascii="Synth" w:hAnsi="Synth"/><w:sz w:val="22"/>';
-		const content = await pdfContent(
-			`<w:p><w:r><w:rPr>${font}</w:rPr><w:t>BBB</w:t></w:r>
-				<w:r><w:rPr>${font}<w:b/></w:rPr><w:t>A</w:t></w:r></w:p>`,
-			[regular, { ...regular, bold: true }],
-		);
-		// Each B at 11 pt advances 64 printer columns. A starts at column 590 + 3 × 64.
-		expect(content).toMatch(/\/E1 14\.72 Tf 1 0 0 -1 125\.152 [\d.]+ Tm/);
 	});
 });

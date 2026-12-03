@@ -36,7 +36,7 @@ describe('paginated review text display', () => {
 			const current = (await load('tracked')).model;
 			const source = structuredClone(current);
 			const appearance = (result: ReturnType<typeof layoutDocumentModel>) =>
-				fragments(result).map(withoutFormattingSession);
+				fragments(result).map(({ textRunProperties: _session, ...fragment }) => fragment);
 			expect(
 				appearance(layoutDocumentModel(current, measurer, { reviewDisplayMode: 'original' })),
 			).toEqual(appearance(layoutDocumentModel(before, measurer)));
@@ -72,6 +72,24 @@ describe('paginated review text display', () => {
 			});
 		}
 		expect(model).toEqual(before);
+	});
+
+	it('keeps insertion and move boundaries in the final view for PDF text placement', () => {
+		const model = createDocument();
+		model.blocks = [
+			paragraph([
+				{ text: 'Body' },
+				{ text: 'Added', revision: { id: '1', kind: 'insert', author: 'Ada' } },
+				{ text: 'More', revision: { id: '2', kind: 'insert', author: 'Ada' } },
+				{ text: '?', revision: { id: '3', kind: 'moveTo', author: 'Ada' } },
+			]),
+		];
+		const line = fragments(layoutDocumentModel(model, measurer, { reviewDisplayMode: 'final' }));
+		expect(line.map((fragment) => fragment.text).join('')).toBe('BodyAddedMore?');
+		const groups = line.map((fragment) => fragment.textRunProperties);
+		expect(groups[0]).not.toBe(groups[1]);
+		expect(groups[1]).toBe(groups[2]);
+		expect(groups[2]).not.toBe(groups[3]);
 	});
 
 	it('suppresses hidden line/page breaks and pictures instead of consuming layout space', () => {

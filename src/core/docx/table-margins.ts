@@ -38,7 +38,7 @@ export function parseCellMargins(element: XmlElement | undefined): TableCellMarg
 const SIDES = ['top', 'right', 'bottom', 'left'] as const;
 type Margins = Record<(typeof SIDES)[number], SignedTwips>;
 
-/** Word's built-in Normal Table margins, for a model that carries no styles part at all. */
+/** Word's built-in Normal Table margins, for programmatic models without a style catalog. */
 const BUILT_IN: Margins = {
 	top: signedTwips(0),
 	right: signedTwips(108),

@@ -85,7 +85,6 @@ export function tableCellViews(
 					lastColumn: column + colspan - 1,
 					rowCount: block.rows.length,
 					columnCount,
-					lastCellInRow: columnIndex === row.length - 1,
 				},
 				tableStyles,
 				theme,

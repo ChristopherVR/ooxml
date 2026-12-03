@@ -180,7 +180,7 @@ export class DocxPdfOutlineText extends DocxPdfText {
 		base: DocxPdfText,
 		readonly outline: { color: string; width: number },
 	) {
-		super(base.fonts, base.measurer, base.report);
+		super(base.fonts, base.measurer, base.report, base.compatibility);
 		this.leaders = base.leaders;
 		this.origin = base.origin;
 	}

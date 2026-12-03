@@ -1,6 +1,6 @@
 /** The page's footnote area for the Word PDF export, placed as Print Layout places it. DOM-free. */
 import type { LayoutPageBox, LayoutParagraphBox } from '../layout/index';
-import { paintParagraph, type DocxPdfPainter } from './pdf-blocks';
+import { paintBlock, paintParagraph, type DocxPdfPainter } from './pdf-blocks';
 import { fillWith } from './pdf-text';
 
 /** Word's short separator rule: 1 px, 7 px above the notes, at most 2 inches wide. */
@@ -54,6 +54,6 @@ export function paintFootnotes(painter: DocxPdfPainter, page: LayoutPageBox): vo
 		);
 	tagger?.resume();
 	for (const note of notes)
-		for (const paragraph of note.paragraphs)
-			paintParagraph(painter, paragraph, left + (note.xPx ?? 0), top + note.yPx);
+		for (const block of note.blocks ?? note.paragraphs)
+			paintBlock(painter, block, left + (note.xPx ?? 0), top + note.yPx);
 }

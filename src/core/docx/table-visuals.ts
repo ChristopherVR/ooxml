@@ -2,7 +2,7 @@
 // Display borders and shading for table cells, shared by the editor and Print Layout.
 import { percentageShadingColor } from './percentage-shading';
 import type { Table } from './model';
-import { resolveTableStyleFormattingCached } from './resolve-table';
+import { resolveTableStyleFormattingCached, tableLookForRow } from './resolve-table';
 import type {
 	TableBorderSide,
 	TableBorders,
@@ -29,7 +29,6 @@ export interface CellPlacement {
 	lastColumn: number;
 	rowCount: number;
 	columnCount: number;
-	lastCellInRow?: boolean;
 }
 
 /**
@@ -51,7 +50,7 @@ export function resolveCellVisuals(
 			? resolveTableStyleFormattingCached(
 					table.style,
 					styles,
-					table.look,
+					tableLookForRow(table, placement.row),
 					placement.row,
 					placement.rowCount,
 					placement.column,
@@ -73,7 +72,7 @@ export function resolveCellVisuals(
 		top: placement.row === 0,
 		bottom: placement.lastRow === placement.rowCount - 1,
 		left: placement.column === 0,
-		right: placement.lastCellInRow ?? placement.lastColumn === placement.columnCount - 1,
+		right: placement.lastColumn === placement.columnCount - 1,
 	};
 	const borders = {} as Record<Side, TableBorderSide>;
 	for (const side of ['top', 'bottom', 'left', 'right'] as const) {

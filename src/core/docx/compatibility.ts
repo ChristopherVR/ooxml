@@ -12,6 +12,7 @@ export const WORD_COMPAT_URI = 'http://schemas.microsoft.com/office/word';
 export interface CompatibilitySettings {
 	/** `w:compatSetting[@w:name="compatibilityMode"]`, a positive integer. */
 	compatibilityMode?: number;
+	enableOpenTypeFeatures?: boolean;
 	overrideTableStyleFontSizeAndJustification?: boolean;
 	/** `w:compat/w:doNotUseHTMLParagraphAutoSpacing`. */
 	doNotUseHtmlParagraphAutoSpacing?: boolean;
@@ -19,6 +20,8 @@ export interface CompatibilitySettings {
 	/** `w:compat/w:adjustLineHeightInTable`: use the section line grid in table cells. */
 	adjustLineHeightInTable?: boolean;
 	forgetLastTabAlignment?: boolean;
+	splitPageBreakAndParagraphMark?: boolean;
+	doNotBreakWrappedTables?: boolean;
 	useWord2013TrackBottomHyphenation?: boolean;
 	allowHyphenationAtTrackBottom?: boolean;
 }
@@ -46,11 +49,13 @@ export function readCompatibilitySettings(compat: XmlElement | undefined): Compa
 			'val',
 		);
 	const mode = Number(value('compatibilityMode'));
+	const openType = parseOnOff(value('enableOpenTypeFeatures'));
 	const override = parseOnOff(value('overrideTableStyleFontSizeAndJustification'));
 	const trackBottomHyphenation = parseOnOff(value('useWord2013TrackBottomHyphenation'));
 	const allowBottomHyphenation = parseOnOff(value('allowHyphenationAtTrackBottom'));
 	return {
 		...(Number.isInteger(mode) && mode > 0 ? { compatibilityMode: mode } : {}),
+		...(openType === undefined ? {} : { enableOpenTypeFeatures: openType }),
 		...(override === undefined ? {} : { overrideTableStyleFontSizeAndJustification: override }),
 		...(trackBottomHyphenation === undefined
 			? {}
@@ -70,6 +75,12 @@ export function readCompatibilitySettings(compat: XmlElement | undefined): Compa
 		...(onOffElement(first(compat, 'adjustLineHeightInTable')) === true
 			? { adjustLineHeightInTable: true }
 			: {}),
+		...(onOffElement(first(compat, 'splitPgBreakAndParaMark')) === true
+			? { splitPageBreakAndParagraphMark: true }
+			: {}),
+		...(onOffElement(first(compat, 'doNotBreakWrappedTables')) === true
+			? { doNotBreakWrappedTables: true }
+			: {}),
 	};
 }
 
@@ -83,6 +94,11 @@ export function compatibilityProfile(settings: CompatibilitySettings): Compatibi
 		doNotExpandShiftReturn: settings.doNotExpandShiftReturn === true,
 		forgetLastTabAlignment: settings.forgetLastTabAlignment === true,
 	};
+}
+
+/** Word 2010's OpenType features are opt-in. Later compatibility modes enable them by default. */
+export function enablesOpenTypeFeatures(settings: CompatibilitySettings): boolean {
+	return settings.enableOpenTypeFeatures ?? (settings.compatibilityMode ?? 15) >= 15;
 }
 
 /**
@@ -103,7 +119,7 @@ export function squeezesJustifiedSpaces(profile: CompatibilityProfile): boolean 
 	return profile.generation === 'modern';
 }
 
-/** Word mode 15 fits wrapping floats to the bottom margin. Earlier modes use the paper edge. */
+/** Word mode 15 moves an anchor with its wrapping float when the float exceeds the text area. */
 export function keepsWrappingFloatsAboveBottomMargin(profile: CompatibilityProfile): boolean {
 	return profile.mode === 15;
 }

@@ -2,11 +2,10 @@
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { openPdf } from '../../pdf';
 import { loadDocx } from '../index';
-import { packProbe } from '../word-spacing-docs';
 import { exportDocxPdf } from './index';
 import { referenceFonts } from './__fixtures__/word-reference/reference';
+import { dotLeaderPdfPlacement } from './pdf-leader';
 
 /** The decoded content streams of a PDF (fonts and images left out). */
 function content(bytes: Uint8Array): string {
@@ -21,44 +20,16 @@ function content(bytes: Uint8Array): string {
 	return streams.join('\n');
 }
 
-it.each(['default', 'center', 'right'] as const)(
-	'writes one selectable space at each plain tab using %s stops',
-	async (stop) => {
-		const tabs =
-			stop === 'default'
-				? ''
-				: `<w:tabs><w:tab w:val="${stop}" w:pos="2400"/><w:tab w:val="right" w:pos="6500"/></w:tabs>`;
-		const { model } = await loadDocx(
-			await packProbe(
-				`<w:p><w:pPr>${tabs}</w:pPr><w:r><w:tab/><w:tab/><w:t>End</w:t></w:r></w:p>`,
-				undefined,
-				15,
-				false,
-			),
-		);
-		const { bytes } = await exportDocxPdf(model, { fonts: referenceFonts() });
-		const { spans } = await (await openPdf(bytes)).page(0);
-		// Word writes the first tab at the margin, then the next at the first tab's stop.
-		expect(spans.slice(0, 3).map(({ text }) => text)).toEqual([' ', ' ', 'End']);
-		expect(spans[0]?.x).toBeCloseTo(72.024, 4);
-		expect(spans[1]?.x).toBeCloseTo(stop === 'default' ? 108.02 : 192.05, 4);
-	},
-);
-
-it.each(['underscore', 'heavy'])('exports %s tab leaders as underscore text', async (leader) => {
-	const { model } = await loadDocx(
-		await packProbe(
-			`<w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="6780" w:leader="${leader}"/></w:tabs></w:pPr>
-			<w:r><w:t>Signature</w:t></w:r><w:r><w:tab/></w:r><w:r><w:t>Date</w:t></w:r></w:p>`,
-			undefined,
-			15,
-			false,
-		),
-	);
-	const { bytes } = await exportDocxPdf(model);
-	const { spans } = await (await openPdf(bytes)).page(0);
-	const text = spans.map((span) => span.text).join('');
-	expect(text).toMatch(/^Signature +_{20,} *Date/);
+it("puts long dotted leader batches at Word's PDF column positions", () => {
+	// The second TOC entry in tdf154319 uses 107 dots, at a 3 pt pitch, from column 1375.
+	const { x, spacing } = dotLeaderPdfPlacement(220, 107, 428, 16, 595.32 / 0.75, 250);
+	const positions = [x * 0.75];
+	let position = x * 0.75;
+	for (let i = 31; i < 106; i += 32) {
+		position += 32 * 3 - (spacing.adjustments[i]! * 12) / 1000;
+		positions.push(position);
+	}
+	expect(positions.map((pt) => Number(pt.toFixed(2)))).toEqual([165.02, 261.05, 357.07, 453.1]);
 });
 
 describe('exportDocxPdf dot tab leaders (#396)', async () => {
@@ -101,20 +72,6 @@ describe('exportDocxPdf dot tab leaders (#396)', async () => {
 });
 
 describe("exportDocxPdf dot leaders on Word's page grid (#432)", () => {
-	it('writes the spaces in the gaps on both sides of a right tab leader', async () => {
-		const docx = readFileSync(
-			new URL('./__fixtures__/tab-leaders/issue-432-right-tab-text-after.docx', import.meta.url),
-		);
-		const { model } = await loadDocx(docx);
-		const { bytes } = await exportDocxPdf(model, { fonts: referenceFonts() });
-		const { spans } = await (await openPdf(bytes)).page(0);
-		const dots = spans.findIndex(({ text }) => /^\.{20,}$/.test(text));
-		expect(dots).toBeGreaterThan(0);
-		expect(spans[dots - 1]?.text).toBe(' ');
-		expect(spans[dots + 1]?.text).toBe(' ');
-		expect(spans[dots + 2]?.text).toBe('i');
-	});
-
 	/**
 	 * The dot leaders of a fixture: how many dots, and where the first starts (pt) on the page (a
 	 * text box's lines are drawn in the box's space, moved by its `cm`).

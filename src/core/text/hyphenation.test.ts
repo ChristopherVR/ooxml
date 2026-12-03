@@ -6,6 +6,7 @@ import {
 	softHyphenIndices,
 	stripSoftHyphens,
 } from './hyphenation';
+import { americanEnglishHyphenation } from './hyphenation-english';
 
 function splitWord(word: string, options?: Parameters<typeof hyphenationPoints>[1]): string {
 	const points = hyphenationPoints(word, options);
@@ -20,6 +21,12 @@ function splitWord(word: string, options?: Parameters<typeof hyphenationPoints>[
 }
 
 describe('hyphenationPoints', () => {
+	it('honors dictionary break points without falling back on words it chose to leave whole', () => {
+		const options = { dictionary: americanEnglishHyphenation };
+		expect(splitWord('"nations,"', options)).toBe('"na-tions,"');
+		expect(splitWord('prohibited', options)).toBe('pro-hib-ited');
+		expect(splitWord('spouses', options)).toBe('spouses');
+	});
 	it('splits multi-syllable English words at syllable boundaries', () => {
 		expect(hyphenationPoints('internationalization').length).toBeGreaterThanOrEqual(4);
 		expect(splitWord('hyphenation')).toBe('hy-phen-a-tion');

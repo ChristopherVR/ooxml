@@ -26,6 +26,15 @@ describe('tokenizeRun', () => {
 		expect(tokens[2]).toMatchObject({ text: 'world', sourceStart: 6 });
 	});
 
+	it('keeps ideographic spaces as distinct whitespace and preserves their source offsets', () => {
+		expect(tokenizeRun('本\u3000\u3000文', 1, kinsokuSets('ja'))).toEqual([
+			{ kind: 'word', text: '本', runIndex: 1, sourceStart: 0 },
+			{ kind: 'space', text: '\u3000', runIndex: 1, sourceStart: 1 },
+			{ kind: 'space', text: '\u3000', runIndex: 1, sourceStart: 2 },
+			{ kind: 'word', text: '文', runIndex: 1, sourceStart: 3 },
+		]);
+	});
+
 	it('allows a break after a hyphen but not after a non-breaking hyphen', () => {
 		const hyphenated = tokenizeRun('well-known', 0);
 		expect(hyphenated.filter((t) => t.kind === 'word').map((t) => t.text)).toEqual([

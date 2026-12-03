@@ -23,6 +23,13 @@ export interface PageBorders {
 	display?: 'allPages' | 'firstPage' | 'notFirstPage';
 	zOrder?: 'front' | 'back';
 }
+
+/** The section's `w:docGrid`, with character pitch stored as a signed 1/4096 pt adjustment. */
+export interface SectionDocumentGrid {
+	type?: StDocGrid;
+	linePitchTwips?: Twips;
+	charSpace?: number;
+}
 /** Header/footer content, parsed with the same paragraph/table parser as the body. */
 export interface HeaderFooterContent {
 	blocks: Block[];
@@ -111,6 +118,7 @@ export interface SectionProperties {
 	lineNumberSettings?: LineNumberSettings;
 	/** `w:pgBorders`: the section's page border lines. */
 	pageBorders?: PageBorders;
+	documentGrid?: SectionDocumentGrid;
 	headers?: HeaderFooterSlots;
 	footers?: HeaderFooterSlots;
 	/** `w:sectPr/w:sectPrChange`: a tracked section-property change. */

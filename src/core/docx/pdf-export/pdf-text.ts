@@ -18,6 +18,8 @@ import {
 	type TextMeasurer,
 } from '../layout/index';
 import type { PdfEmbeddedFont, PdfFontSet } from '../../pdf/write/pdf-embedded-font';
+import type { PdfCidFont } from '../../pdf/write/pdf-cid-font';
+import type { CompatibilityGeneration } from '../compatibility';
 import {
 	PDF_SYMBOL_FONT,
 	encodeWinAnsi,
@@ -26,28 +28,24 @@ import {
 } from '../../pdf/write/pdf-fonts';
 import { isSymbolEncodedFont, visualBidiText } from '../../text/index';
 import type { FontGlyphCluster } from '../../text/truetype/ligature-substitution';
-import type { IndicShaper } from '../../text/truetype/indic-shaping';
-import { usesStandardLigatures } from '../ligatures';
 
 /** The symbol-font conversions the text writer uses, loaded with the PDF export's glyph tables. */
 export type DocxPdfSymbolTables = Pick<
 	typeof import('../../text/symbol-fonts'),
 	'symbolFontBytes' | 'symbolTextToUnicode' | 'symbolMissingGlyph'
 >;
-import { cssRgba } from './pdf-css-color';
+import { cssRgba, wordPdfColorChannel } from './pdf-css-color';
 import type { PdfTextSpacing, PdfVectorPage } from '../../pdf/write/pdf-vector';
 import { paintContentControlTag } from './pdf-content-control-tag';
 import type { DocxPdfReportBuilder } from './pdf-report';
 import { smallCapsRuns } from '../caps-display';
-import { wordPdfPx, wordPdfTextOriginPx } from './pdf-units';
+import { wordPdfPx } from './pdf-units';
 import type { WordFragmentPlacement } from './pdf-word-advances';
 import type { SmallCapsPdfLine } from './pdf-word-small-caps';
-import { paintIndicText } from './pdf-indic-text';
+import { paintFlatTextScene } from './pdf-text-scenes';
+import { pdfLigatureGlyphs } from './pdf-ligatures';
 
 export { cssRgba };
-
-/** Word writes these glyphs as ordinary PDF spaces at their laid-out positions on blank lines. */
-const PDF_BLANK_SPACES = /^[ \u00a0\u2002\u2003\u3000]+$/;
 
 const DEFAULT_FAMILY = 'Calibri';
 /** The slope Word shears a face with when the font family has no italic (measured from its PDF). */
@@ -70,7 +68,11 @@ export function fillWith(
 ): boolean {
 	const rgba = color === undefined ? cssRgba(fallback) : (cssRgba(color) ?? cssRgba(fallback));
 	if (!rgba || rgba.a === 0) return false;
-	page.withRgbPrecision(3, () => page.fillColor(rgba.r, rgba.g, rgba.b));
+	page.fillColor(
+		wordPdfColorChannel(rgba.r),
+		wordPdfColorChannel(rgba.g),
+		wordPdfColorChannel(rgba.b),
+	);
 	return true;
 }
 
@@ -94,9 +96,10 @@ export class DocxPdfText {
 	colour: typeof import('./pdf-colour-glyphs') | undefined;
 	/** Off while a watermark is drawn: Word draws those as outlines of the face, never emboldened. */
 	emboldenMissingBold = true;
+	/** Archival and accessible PDFs keep the underlying text for reading and selection. */
+	rasterizeTextScenes = true;
 	/** Tab leader placement and Word's baseline grid (`pdf-text-extras`), loaded with the export. */
 	leaders: typeof import('./pdf-text-extras') | undefined;
-	shapeIndic: IndicShaper | undefined;
 	/** The height of the page being drawn, whose rows Word's baselines are counted on. */
 	pageHeightPx = 0;
 	/** The page x of the space text is drawn in (a text box's), where the leader grid is anchored. */
@@ -107,12 +110,12 @@ export class DocxPdfText {
 	paragraphXPx = 0;
 	#line: LayoutLine | undefined;
 	#lineHasLeader = false;
-	#lineOnlySpaces = false;
 	#smallCapsLine: SmallCapsPdfLine | undefined;
 	constructor(
 		readonly fonts: PdfFontSet,
 		readonly measurer: TextMeasurer,
 		readonly report: DocxPdfReportBuilder,
+		readonly compatibility: CompatibilityGeneration,
 		readonly symbols?: DocxPdfSymbolTables,
 		/** The missing-glyph box drawing, loaded with the symbol tables. */
 		readonly boxes?: typeof import('./pdf-missing-glyph-boxes'),
@@ -121,15 +124,28 @@ export class DocxPdfText {
 	/** The font a fragment is drawn in, at its drawn size (scripts are smaller). */
 	#font(fragment: LayoutFragment): LayoutFontSpec {
 		const kerning = kerningMode(fragment.kerningThresholdPt, fragment.fontSizePt);
-		const sizePt = runFontSizePt(fragment.fontSizePt, Boolean(fragment.script));
+		const sizePt = runFontSizePt(fragment.fontSizePt, !!fragment.script);
 		return {
 			family: fragment.fontFamily ?? DEFAULT_FAMILY,
+			...(fragment.authoredFontFamily ? { authoredFamily: fragment.authoredFontFamily } : {}),
 			sizePx: (sizePt * 96) / 72,
 			...(fragment.fontFallback ? { fallback: fragment.fontFallback } : {}),
 			...(fragment.bold ? { bold: true } : {}),
 			...(fragment.italic ? { italic: true } : {}),
 			...(kerning ? { kerning } : {}),
 		};
+	}
+
+	/** The visual x offset of a source boundary inside a laid-out fragment. */
+	caretOffset(fragment: LayoutFragment, offset: number, length: number): number {
+		const index = Math.min(length, Math.max(0, offset));
+		let fraction = index / length;
+		if (index > 0 && index < length && fragment.text.length === length) {
+			const font = this.#font(fragment);
+			const width = this.measurer.widthOf(fragment.text, font);
+			if (width > 0) fraction = this.measurer.widthOf(fragment.text.slice(0, index), font) / width;
+		}
+		return fragment.widthPx * (fragment.bidiDirection === 'rtl' ? 1 - fraction : fraction);
 	}
 
 	/**
@@ -140,7 +156,7 @@ export class DocxPdfText {
 		if (fragment.contentControlTag && line.baselinePx !== undefined)
 			return lineTop + line.baselinePx - ptToPx(contentControlTagMetrics.labelRisePt);
 		if (fragment.topPx !== undefined && fragment.boxHeightPx !== undefined) {
-			const { ascent, descent } = fontMetrics(this.measurer, this.#font(fragment), fragment.text);
+			const { ascent, descent } = fontMetrics(this.measurer, this.#font(fragment));
 			return lineTop + fragment.topPx + (fragment.boxHeightPx - ascent - descent) / 2 + ascent;
 		}
 		return lineTop + (line.baselinePx ?? line.heightPx * 0.8);
@@ -158,16 +174,15 @@ export class DocxPdfText {
 		line: LayoutLine,
 		lineTop: number,
 		gapPx = 0,
-		mark?: 'empty' | 'end' | 'space',
-		columnRows?: number,
+		markOrLeader?: 'empty' | 'end' | boolean,
 	): void {
+		const mark = typeof markOrLeader === 'string' ? markOrLeader : undefined;
+		const leaderFollowedByText = markOrLeader === true;
 		const font = this.#font(fragment);
 		if (this.#line !== line) {
 			page.beginTextLine();
 			this.#line = line;
 			this.#lineHasLeader = line.fragments.some(({ leader }) => Boolean(leader));
-			this.#lineOnlySpaces =
-				!this.#lineHasLeader && line.fragments.every(({ text, object }) => !object && !text.trim());
 			this.#smallCapsLine = this.leaders?.planWordSmallCapsLine(
 				line,
 				fragment,
@@ -181,24 +196,9 @@ export class DocxPdfText {
 		const origin = this.#lineHasLeader ? undefined : this.pageTextOrigin;
 		const ox = origin?.x ?? 0;
 		const oy = origin?.y ?? 0;
-		const gridBaseline = this.#wordBaseline(fragment, line, lineTop + oy);
-		// Word writes page-aligned text matrices in points measured from the bottom edge.
-		const baseline =
-			this.pageHeightPx > 0 && (!this.origin || origin) && !fragment.contentControlTag
-				? this.pageHeightPx - wordPdfTextOriginPx(this.pageHeightPx - gridBaseline) - oy
-				: gridBaseline - oy;
-		const pageWidthPx = (page.width * 4) / 3;
-		if (fragment.authoredTab) {
-			// The selectable tab space has its own origin on the device grid.
-			if (!this.origin || origin)
-				x =
-					wordPdfTextOriginPx(this.leaders?.wordPdfPageColumnPx(x + ox, pageWidthPx) ?? x + ox) -
-					ox;
-		} else {
-			x =
-				(this.leaders?.wordPdfLineXPx(line, fragment, x + ox, pageWidthPx, columnRows) ?? x + ox) -
-				ox;
-		}
+		const baseline = this.#wordBaseline(fragment, line, lineTop + oy) - oy;
+		x += ox;
+		x = (this.leaders?.wordPdfLineXPx(line, fragment, x, (page.width * 4) / 3) ?? x) - ox;
 		if (mark === 'end') {
 			// A structural space is separate from its neighboring text and draws no ink.
 			const size = wordPdfPx(font.sizePx);
@@ -231,6 +231,12 @@ export class DocxPdfText {
 		// of successive lines share one grid, as in Word.
 		const leader = fragment.leader ? this.leaders?.leaderRun(this, fragment, font, x) : undefined;
 		if (leader) {
+			if (fragment.leader === 'dot' && leader.text && leader.xPx - x > 0.01) {
+				// Word writes a space at the tab's start, before the first whole dot cell.
+				fillWith(page, fragment.color);
+				const space = { ...fragment, widthPx: this.measurer.widthOf(' ', font) };
+				this.#text(page, ' ', font, x, baseline, space, 0);
+			}
 			x = leader.xPx;
 			fragment = { ...fragment, widthPx: leader.widthPx };
 		}
@@ -241,8 +247,15 @@ export class DocxPdfText {
 			!fragment.leader && fragment.bidiDirection === 'rtl'
 				? visualBidiText(rawText, 'rtl', fragment.bidiOverride)
 				: rawText;
-		const separateSpaces = !mark && this.#lineOnlySpaces && PDF_BLANK_SPACES.test(text);
-		if (
+		if (fragment.leader === 'underscore' || fragment.leader === 'heavy') {
+			this.#rule(
+				page,
+				fragment,
+				x,
+				baseline + font.sizePx * 0.1,
+				fragment.leader === 'heavy' ? 2 : 1,
+			);
+		} else if (
 			fragment.listTab &&
 			fragment.widthPx > 0 &&
 			fragment.bidiDirection !== 'rtl' &&
@@ -255,38 +268,13 @@ export class DocxPdfText {
 			const space = this.measurer.widthOf(' ', tabFont);
 			if (fillWith(page, fragment.color))
 				this.#text(page, ' ', tabFont, x, baseline, { ...fragment, widthPx: space }, 0);
-		} else if (leader?.text && !line.rightToLeft) {
-			fillWith(page, fragment.color);
-			const space = { ...fragment, widthPx: this.measurer.widthOf(' ', font) };
-			if (leader.leadingSpaceXPx !== undefined)
-				this.#text(page, ' ', font, leader.leadingSpaceXPx, baseline, space, 0);
-			this.#text(page, leader.text, font, x, baseline, fragment, 0);
-			if (leader.trailingSpaceXPx !== undefined)
-				this.#text(page, ' ', font, leader.trailingSpaceXPx, baseline, space, 0);
-		} else if (text.trim() || mark || separateSpaces) {
+		} else if (text.trim() || mark || (text === '\u3000' && fragment.widthPx > 0)) {
 			const tag = fragment.contentControlTag;
 			fillWith(page, tag ? contentControlTagStyle.text : fragment.color);
 			if (tag) {
 				const offset = ptToPx(contentControlTagTitleOffset(tag, !!fragment.blockContentControlTag));
 				const widthPx = this.measurer.widthOf(text, font);
 				this.#text(page, text, font, x + offset, baseline, { ...fragment, widthPx }, 0);
-			} else if (separateSpaces) {
-				const widths = [...text].map((character) => this.measurer.widthOf(character, font));
-				const naturalWidth = widths.reduce((sum, width) => sum + width, 0);
-				const spacing = fragment.characterSpacingPx ?? 0;
-				const scale = naturalWidth
-					? (fragment.widthPx - widths.length * spacing) / naturalWidth
-					: 0;
-				const space = {
-					...fragment,
-					widthPx: this.measurer.widthOf(' ', font),
-					characterSpacingPx: 0,
-				};
-				let left = x;
-				for (const width of widths) {
-					this.#text(page, ' ', font, left, baseline, space, 0);
-					left += width * scale + spacing;
-				}
 			} else if (fragment.smallCaps && !fragment.leader) {
 				const caps = this.#smallCapsLine?.get(fragment.xPx);
 				if (!caps) this.#smallCaps(page, text, font, x, baseline, fragment, gapPx);
@@ -303,21 +291,19 @@ export class DocxPdfText {
 							part,
 						);
 				}
-			} else if (mark === 'space') {
-				// Each space starts at its laid-out position, while its PDF glyph keeps its own width.
-				const widthPx = this.measurer.widthOf(' ', font);
-				if (fragment.authoredTab) page.beginTextLine();
-				this.#text(page, text, font, x, baseline, { ...fragment, widthPx }, 0);
-				if (fragment.authoredTab) page.beginTextLine();
 			} else this.#text(page, text, font, x, baseline, fragment, fragment.leader ? 0 : gapPx);
+		}
+		if (leader?.text && fragment.leader === 'dot' && leaderFollowedByText) {
+			// The space after a dot leader is selectable even if the tab's target overlaps it.
+			const space = { ...fragment, widthPx: this.measurer.widthOf(' ', font) };
+			this.#text(page, ' ', font, x + leader.widthPx, baseline, space, 0);
 		}
 		const thickness = Math.max(0.75, font.sizePx * 0.06);
 		if (fragment.underline && !fragment.leader) {
 			const rule = this.#underline(fragment, font);
-			this.#rule(page, fragment, x, gridBaseline - oy + rule.offset, rule.width);
+			this.#rule(page, fragment, x, baseline + rule.offset, rule.width);
 		}
-		if (fragment.strike)
-			this.#rule(page, fragment, x, gridBaseline - oy - font.sizePx * 0.28, thickness);
+		if (fragment.strike) this.#rule(page, fragment, x, baseline - font.sizePx * 0.28, thickness);
 	}
 
 	/** Whether the PDF can preserve the fragment's text, including replacement glyphs with Unicode. */
@@ -325,6 +311,27 @@ export class DocxPdfText {
 		if (fragment.bidiDirection !== 'rtl' || encodeWinAnsi(fragment.text) !== undefined) return true;
 		const font = this.#font(fragment);
 		return Boolean(this.fonts.pick(font.family, !!font.bold, !!font.italic, fragment.text));
+	}
+
+	/** Writes authored whitespace or a tab's blank advance as selectable spaces. */
+	drawSpace(
+		page: PdfVectorPage,
+		fragment: LayoutFragment,
+		x: number,
+		line: LayoutLine,
+		lineTop: number,
+	): void {
+		if (fragment.widthPx <= 0) return;
+		this.#line = line;
+		const baseline = this.#wordBaseline(fragment, line, lineTop);
+		x = this.leaders?.wordPdfLineXPx(line, fragment, x, (page.width * 4) / 3) ?? x;
+		const font = this.#font(fragment);
+		// Word writes one space at the left of a blank tab and moves to the stop separately.
+		// Filling the entire advance would join independent columns when the PDF is read.
+		if (fragment.tab)
+			fragment = { ...fragment, text: ' ', widthPx: this.measurer.widthOf(' ', font) };
+		fillWith(page, fragment.color);
+		this.#text(page, fragment.text, font, x, baseline, fragment, 0);
 	}
 
 	/**
@@ -464,15 +471,15 @@ export class DocxPdfText {
 		const { family, sizePx } = font;
 		text = text.replace(/[\uFE0E\uFE0F]/g, '');
 		if (!text) return;
-		// Word draws the glyphs at the size rounded to 1/600 inch, on the advances of the nominal one.
-		const drawPx = wordPdfPx(sizePx);
+		// Word draws glyphs at the PDF device size on the advances of the authored one.
+		const drawPx = this.leaders?.wordPdfFontSizePx(sizePx, this.pageHeightPx) ?? wordPdfPx(sizePx);
 		const bold = !!font.bold;
 		const italic = !!font.italic;
 		const spacing = fragment.characterSpacingPx ?? 0;
 		const length = [...text].length;
-		const fit = (natural: number) => {
+		const fit = (natural: number, glyphCount = length) => {
 			// The pair kerning with the next fragment's first glyph is part of the width, not of this text.
-			const target = fragment.widthPx - (fragment.kernAfterPx ?? 0) - spacing * length;
+			const target = fragment.widthPx - (fragment.kernAfterPx ?? 0) - spacing * glyphCount;
 			if (!(natural > 0) || !(target > 0)) return 100;
 			return Math.min(200, Math.max(50, (target / natural) * 100));
 		};
@@ -518,76 +525,119 @@ export class DocxPdfText {
 					this.#withNotdef(family, bold, italic, text))
 				: undefined;
 		if (embedded) {
-			if (embedded.family.toLowerCase() === family.toLowerCase())
-				this.report.embedded(embedded.family);
-			else this.report.substituted(family, embedded.family);
-			const indic = this.shapeIndic?.(embedded.font, text, font.kerning === 'normal');
-			const shaped =
-				!indic && usesStandardLigatures(fragment.ligatures)
-					? embedded.standardLigatures(text)
-					: undefined;
-			// Nominal pair adjustments also supply the fallback when the Word grid cannot be used.
+			// Kerned text is drawn pair by pair at the nominal widths (Word applies no scaling for it).
+			const shaped = pdfLigatureGlyphs(embedded, text, fragment.ligatures);
+			const glyphs =
+				shaped && space ? [...shaped, { glyph: embedded.glyphOf(32), text: ' ' }] : shaped;
 			const kerning =
-				!indic && font.kerning === 'normal' ? pairAdjustments(embedded, text, shaped) : undefined;
+				font.kerning !== 'normal'
+					? undefined
+					: shaped
+						? shaped.map(({ glyph }, index) => {
+								const next = shaped[index + 1];
+								return next ? embedded.kernGlyphs(glyph, next.glyph) * 1000 : 0;
+							})
+						: pairAdjustments(embedded, text);
 			const kerned = kerning ? kerning.reduce((sum, value) => sum + value, 0) / 1000 : 0;
-			const advance = indic
-				? indic.reduce((sum, glyph) => sum + glyph.xAdvance, 0) / embedded.font.unitsPerEm
-				: shaped
-					? shaped.reduce((sum, { glyph }) => sum + embedded.font.advance(glyph), 0) /
-						embedded.font.unitsPerEm
-					: embedded.width(text);
-			const scale = fit((advance + kerned) * sizePx);
+			const natural =
+				shaped?.reduce((width, cluster) => width + embedded.glyphWidth(cluster.glyph), 0) ??
+				embedded.width(text);
+			const scale = fit((natural + kerned) * sizePx, shaped?.length);
 			// The family has no bold face: thicken the regular one, as Word does.
 			const embolden = this.emboldenMissingBold && bold && !embedded.bold;
-			if (embolden) {
-				const pen = cssRgba(fragment.color) ?? cssRgba('#000000');
-				page.save();
-				if (pen) page.strokeColor(pen.r, pen.g, pen.b);
-				page.lineStyle(drawPx * SYNTHETIC_BOLD_EM, 0, 0);
-			}
 			const options: PdfTextSpacing = {
 				...(embolden ? { emboldened: true } : {}),
 				character: spacing,
 				...(kerning?.some(Boolean) ? { kerning } : {}),
+				...(glyphs ? { glyphs } : {}),
 				scale,
 				// The family has no italic face: slant the regular one, as Word does.
 				...(italic && !embedded.italic ? { skew: SYNTHETIC_ITALIC_SKEW } : {}),
 				...(drawPx !== sizePx ? { drawSize: drawPx } : {}),
 				...(space ? { word: wordSpacing(scale, embedded.width(' ') * sizePx) } : {}),
 			};
-			if (indic) {
-				paintIndicText(page, embedded, sizePx, x, y, indic, options, space);
-				if (embolden) page.restore();
-				return;
-			}
 			const shown = space ? `${text} ` : text;
-			if (shaped)
-				options.glyphs = space ? [...shaped, { glyph: embedded.glyphOf(32), text: ' ' }] : shaped;
-			if (wordPlacement) {
-				options.character = wordPlacement.characterSpacingPx;
-				options.scale = 100;
-				options.adjustments = wordPlacement.adjustments;
-			} else if (!fragment.authoredTab) {
-				x =
-					this.leaders?.applyWordPlacement(
-						this.#line,
-						fragment,
+			if (fragment.leader === 'dot' && !this.origin && text[0] === '.' && this.leaders) {
+				const leader = this.leaders.dotLeaderPdfPlacement(
+					x,
+					length,
+					fragment.widthPx,
+					drawPx,
+					page.width / 0.75,
+					embedded.pdfWidth?.('.') ?? Math.round(embedded.width('.') * 1000),
+				);
+				x = leader.x;
+				Object.assign(options, leader.spacing);
+			}
+			const placement = this.leaders?.applyWordPlacement(
+				this.#line,
+				fragment,
+				x,
+				shown,
+				options,
+				this.fonts,
+				this.paragraphXPx,
+				page.width / 0.75,
+				this.pageHeightPx,
+				this.compatibility,
+			);
+			x = placement?.xPx ?? x;
+			if (fragment.textScene3d && this.rasterizeTextScenes && text.trim()) {
+				if (
+					paintFlatTextScene(page, fragment.textScene3d, {
+						font: embedded,
+						size: drawPx,
 						x,
-						shown,
-						options,
-						this.fonts,
-						(page.width * 4) / 3,
-						this.paragraphXPx,
-					) ?? x;
+						y,
+						text,
+						spacing: options,
+						color: fragment.color,
+						stroke: embolden ? drawPx * SYNTHETIC_BOLD_EM : 0,
+					})
+				)
+					return;
+				this.report.note('Some 3-D text effects were drawn as ordinary text.');
+			}
+			if (embedded.family.toLowerCase() === family.toLowerCase())
+				this.report.embedded(embedded.family);
+			else this.report.substituted(family, embedded.family);
+			if (embolden) {
+				const pen = cssRgba(fragment.color) ?? cssRgba('#000000');
+				page.save();
+				if (pen)
+					page.strokeColor(
+						wordPdfColorChannel(pen.r),
+						wordPdfColorChannel(pen.g),
+						wordPdfColorChannel(pen.b),
+					);
+				page.lineStyle(drawPx * SYNTHETIC_BOLD_EM, 0, 0);
 			}
 			// A colour glyph (COLR/CPAL) is drawn as its coloured layers, never as the base outline.
 			if (
 				!this.colour?.drawColourText(page, embedded, sizePx, x, y, shown, options, fragment.color)
-			)
-				page.embeddedText(embedded, sizePx, x, y, shown, options);
+			) {
+				if (placement?.matrixRestarts) {
+					const chars = glyphs?.map(({ text }) => text) ?? [...shown];
+					const matrices = [
+						{ offset: 0, xPx: x, characterSpacingPx: placement.characterSpacingPx },
+						...placement.matrixRestarts,
+					];
+					for (const [index, { offset, xPx, characterSpacingPx }] of matrices.entries()) {
+						const end = matrices[index + 1]?.offset ?? chars.length;
+						page.embeddedText(embedded, sizePx, xPx, y, chars.slice(offset, end).join(''), {
+							...options,
+							character: characterSpacingPx,
+							adjustments: placement.adjustments.slice(offset, end),
+							...(glyphs ? { glyphs: glyphs.slice(offset, end) } : {}),
+						});
+					}
+				} else page.embeddedText(embedded, sizePx, x, y, shown, options);
+			}
 			if (embolden) page.restore();
 			return;
 		}
+		if (fragment.textScene3d && this.rasterizeTextScenes && text.trim())
+			this.report.note('Some 3-D text effects were drawn as ordinary text.');
 		let written = ascii;
 		const replacementText: { index: number; text: string }[] = [];
 		if (written === undefined) {

@@ -27,7 +27,7 @@ export interface DocxPdfReport {
 	pdfA?: DocxPdfConformance;
 	/** Set when PDF/UA-1 was requested: whether the file meets PDF/UA-1, and why not. */
 	pdfUa?: DocxPdfUaConformance;
-	/** Number of pictures downsampled by the PDF export's picture resolution policy. */
+	/** Number of pictures downsampled/recompressed when `optimizeFor: 'minimumSize'` was requested. */
 	downsampledPictures?: number;
 }
 

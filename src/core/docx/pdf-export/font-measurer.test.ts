@@ -30,19 +30,6 @@ describe('createFontFileMeasurer', () => {
 		expect(em('Noto Serif')).toBeCloseTo(1.362, 6);
 	});
 
-	it('keeps Word’s East Asian line metrics when a legacy face is supplied or missing', () => {
-		const spec = { family: 'MS Gothic', sizePx: px(12) };
-		const supplied = createFontFileMeasurer([
-			{ family: spec.family, data: font('FixtureMetricSans-Regular') },
-		]);
-		const estimated = createEstimatedMeasurer();
-		for (const source of [supplied, estimated]) {
-			// Word’s first baseline at 12 pt is 12.14 pt below the top margin, with a 15.56 pt pitch.
-			expect(Math.abs(source.ascentOf!(spec) - px(12.14))).toBeLessThan(px(0.12));
-			expect(source.lineHeightOf(spec)).toBeCloseTo(px(15.56), 2);
-		}
-	});
-
 	it('sums the advance widths, and kerns only where Word does', () => {
 		const spec = { family: 'Liberation Sans', sizePx: px(20) };
 		const plain = measurer.widthOf('AVATAR To', spec);
@@ -83,6 +70,31 @@ describe('createFontFileMeasurer', () => {
 		expect(measure.families.get(spec.family)).toEqual({ family: 'Calibri', source: 'substitute' });
 	});
 
+	it('resolves a semicolon-delimited East Asian font alias before its fallback', () => {
+		const family = 'ＭＳ 明朝;MS Mincho';
+		const data = font('LiberationSerif-Regular');
+		const measure = createFontFileMeasurer([{ family: 'Yu Gothic', data }]);
+		expect(measure.files.match(family)).toEqual({ family: 'Yu Gothic', source: 'substitute' });
+		expect(measure.lineHeightOf({ family, sizePx: 20 })).toBe(
+			measure.lineHeightOf({ family: 'Yu Gothic', sizePx: 20 }),
+		);
+
+		const withRequested = createFontFileMeasurer([
+			{ family: 'Yu Gothic', data },
+			{ family: 'MS Mincho', data },
+		]);
+		expect(withRequested.files.match(family)).toEqual({ family: 'MS Mincho', source: 'supplied' });
+	});
+
+	it('keeps Word’s line height and baseline when a legacy East Asian glyph uses a substitute', () => {
+		const authored = { family: 'MS Gothic', sizePx: px(10) };
+		const fallback = { ...authored, family: 'Carlito', authoredFamily: 'MS Gothic' };
+		for (const spec of [authored, fallback]) {
+			expect(measurer.lineHeightOf(spec)).toBeCloseTo((332 / 256) * spec.sizePx, 8);
+			expect(measurer.ascentOf?.(spec)).toBeCloseTo((258 / 256) * spec.sizePx, 8);
+		}
+	});
+
 	it('estimates a family with no file from the Office advance tables', () => {
 		const estimate = createEstimatedMeasurer();
 		const fresh = createFontFileMeasurer([]);
@@ -100,6 +112,13 @@ describe('createFontFileMeasurer', () => {
 		const font = { family: 'Uninstalled', sizePx: 20, bold: true };
 		expect(estimate.widthOf('漢Ａ𠀀', font)).toBeCloseTo(60);
 		expect(estimate.widthOf('ｶﾅ', font)).toBeCloseTo(20);
+	});
+
+	it('uses full and half em estimates for East Asian forms without a matching font', () => {
+		const estimate = createFontFileMeasurer([]);
+		const spec = { family: 'Uninstalled', sizePx: 20, bold: true };
+		expect(estimate.widthOf('漢Ａ𠀀￥', spec)).toBe(80);
+		expect(estimate.widthOf('ｶﾅ', spec)).toBe(20);
 	});
 });
 

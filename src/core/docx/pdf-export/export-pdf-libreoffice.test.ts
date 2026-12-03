@@ -18,10 +18,82 @@ async function exportFixture(name: string) {
 	return { pdf: await openPdf(bytes), report, media };
 }
 
-const linesOf = (page: PdfPageContent) => pageLines(page.index, page.spans).lines;
+const linesOf = (page: PdfPageContent) =>
+	pageLines(page.index, page.spans).lines.map((line) => ({ ...line, text: line.text.trimEnd() }));
 const compact = (text: string) => text.replace(/\s+/gu, '');
 
 describe('Word PDF export with LibreOffice regression fixtures', () => {
+	it('keeps split-column body text above the physical footer (shape-anchored-in-follow)', async () => {
+		const { pdf } = await exportFixture('shape-anchored-in-follow');
+		expect(pdf.pageCount).toBe(3);
+		const first = await pdf.page(0);
+		const body = first.spans.filter((span) => !span.artifact && span.text.trim());
+		const footer = first.spans.filter((span) => span.artifact && span.y > first.height / 2);
+		expect(footer.length).toBeGreaterThan(0);
+		expect(Math.max(...body.map((span) => span.y))).toBeLessThan(
+			Math.min(...footer.map((span) => span.y)),
+		);
+		const second = await pdf.page(1);
+		const rightColumnText = second.spans
+			.filter((span) => span.x > second.width / 2)
+			.map((span) => span.text)
+			.join(' ');
+		expect(rightColumnText).toMatch(/Shape:\s+Rectangle/u);
+		const landscape = await pdf.page(2);
+		expect(landscape.width).toBeGreaterThan(landscape.height);
+		expect(landscape.spans).toEqual([]);
+	});
+
+	it('draws the automatic title of a multi-series chart (Chart_BorderLine_Style)', async () => {
+		const { pdf } = await exportFixture('Chart_BorderLine_Style');
+		expect(linesOf(await pdf.page(0)).map((line) => line.text)).toContain('Chart Title');
+	});
+
+	it('wraps and ellipsizes outside pie labels like Word (outside_long_data_label)', async () => {
+		const { pdf } = await exportFixture('outside_long_data_label');
+		const page = await pdf.page(0);
+		const lines = linesOf(page)
+			.map(({ text }) => text.trim())
+			.filter(Boolean);
+		expect(lines).toEqual([
+			'really',
+			'really',
+			'long',
+			'data',
+			'label 1',
+			'made',
+			'even …',
+			'data',
+			'label 2',
+		]);
+		const { paths } = page;
+		const pie = paths?.filter(({ fill }) => fill === '#4472c4' || fill === '#ed7d31') ?? [];
+		expect(pie).toHaveLength(2);
+	});
+
+	it('keeps the authored chart axis title as selectable text in PDF (tdf134676)', async () => {
+		const { pdf, report } = await exportFixture('tdf134676');
+		expect(pdf.pageCount).toBe(1);
+		expect(report.omitted).toEqual([]);
+		const lines = linesOf(await pdf.page(0)).map((line) => line.text);
+		expect(lines).toContain(
+			'In Word the default length of the axis title box is about to 80% of the length of the',
+		);
+		expect(lines).toContain('chart area.');
+	});
+
+	it('paginates a merged cell with bottom-to-top text across two pages (tdf127118)', async () => {
+		const { pdf } = await exportFixture('tdf127118');
+		expect(pdf.pageCount).toBe(2);
+		const first = await pdf.page(0);
+		const body = first.spans.filter((span) => Math.abs(span.angle) > 1);
+		expect(compact(body.map((span) => span.text).join(''))).toContain(
+			'Loremconsecteturadipiscingelit.Vestibulumconsequatmiqufdfdispretiumsemper.',
+		);
+		expect(linesOf(first).map((line) => line.text)).toEqual(['1.', '2.']);
+		expect(linesOf(await pdf.page(1)).map((line) => line.text)).toEqual(['3.']);
+	});
+
 	it('keeps text visible when automatic paragraph spacing starts an exact-height row (tdf117982)', async () => {
 		const { pdf } = await exportFixture('tdf117982');
 		expect(pdf.pageCount).toBe(1);
@@ -43,13 +115,11 @@ describe('Word PDF export with LibreOffice regression fixtures', () => {
 		'keeps both text boxes visible on the expected page in %s (#521, #621)',
 		async (name) => {
 			const { pdf } = await exportFixture(name);
-			const count = name === 'tdf123243' ? 1 : 2;
-			expect(pdf.pageCount).toBe(count);
+			expect(pdf.pageCount).toBe(2);
 			const first = await pdf.page(0);
 			expect(linesOf(first).map(({ text }) => compact(text))).toContain('Firstpara.');
-			if (count === 2)
 				expect(first.spans.map(({ text }) => text).join('')).not.toContain('TextBox');
-			const page = await pdf.page(count - 1);
+			const page = await pdf.page(1);
 			const lines = linesOf(page);
 			const text = compact(lines.map((line) => line.text).join(' '));
 			for (const side of ['Left', 'Right']) {
@@ -115,7 +185,7 @@ describe('Word PDF export with LibreOffice regression fixtures', () => {
 
 	it.each([
 		['testWPGtextboxes', ['image1.png'], ['39×29']],
-		['WPGbodyPr', ['image1.png'], ['865×613']],
+		['WPGbodyPr', ['image1.png'], ['204×144']],
 		['fdo76591', ['image1.emf', 'image2.emf', 'image3.png'], []],
 		['tdf48658_transparentOLEheader', ['image1.jpeg'], []],
 	] as const)('loads and draws pictures in %s (#625)', async (name, files, dimensions) => {

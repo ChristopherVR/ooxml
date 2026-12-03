@@ -1,7 +1,7 @@
 import { normaliseFamily } from '../../text/symbol-font-names';
 import { fontMetrics, type LayoutFontSpec, type TextMeasurer } from './measure';
 import type { BreakToken } from './text-breaks';
-import type { LayoutObject, LayoutParagraph, LayoutRun } from './input';
+import type { LayoutParagraph, LayoutRun } from './input';
 import { DEFAULT_FONT_SIZE_PT, ptToPx, twipsToPx } from './units';
 import { fontOf, type PlacedToken } from './paragraph-tokens';
 import { contentControlTagMetrics } from './content-control-tag-metrics';
@@ -52,19 +52,13 @@ export function tokenExtent(
 			const above = Math.max(ascent, run.object.heightPx - descent);
 			return { above, below: descent, ascent: above, descent };
 		}
-		const below = Math.min(run.object.descentPx ?? 0, run.object.heightPx);
-		const above = run.object.heightPx - below;
-		const effect = run.object.inlineEffectExtentPx;
-		if (effect) {
-			// The baseline is below the bottom effect. The top effect only increases the line box.
-			return {
-				above: above + (effect.bottom ?? 0) + (forLine ? (effect.top ?? 0) : 0),
-				below,
-				ascent: above,
-				descent: below,
-			};
-		}
-		return { above, below, ascent: above, descent: below };
+		const { inlinePictureFrame: frame } = run.object;
+		const effects = frame ?? run.object.inlineEffectExtentPx;
+		const height = frame?.sideways ? run.object.widthPx : run.object.heightPx;
+		const below = Math.min(run.object.descentPx ?? 0, height);
+		const ascent = height - below;
+		const above = ascent + (effects?.bottom ?? 0) + (forLine ? (effects?.top ?? 0) : 0);
+		return { above, below, ascent, descent: below };
 	}
 	if (run?.contentControlTag) return tagExtent;
 	const font = fonts[token.runIndex] ?? fontOf({ text: '' });
@@ -73,7 +67,6 @@ export function tokenExtent(
 		forLine && run?.script
 			? { ...font, sizePx: ptToPx(run.fontSizePt ?? DEFAULT_FONT_SIZE_PT) }
 			: font,
-		token.kind === 'word' ? token.text : undefined,
 	);
 	const size = ptToPx(run?.fontSizePt ?? DEFAULT_FONT_SIZE_PT);
 	const scriptShift =
@@ -98,13 +91,9 @@ export function tokenExtent(
 /** Where Word puts the baseline of a line with exact spacing, as a share of the line height. */
 const EXACT_BASELINE_RATIO = 0.8;
 
-export function usesDrawingLineHeight(object: LayoutObject | undefined): boolean {
-	return !!(
-		object?.textBox ||
-		(object?.chart
-			? object.chart.shape && !object.chart.ink
-			: object?.contentType.startsWith('image/'))
-	);
+/** Word treats en, em and four-per-em spaces like ordinary spaces for line height. */
+export function isLineHeightSpacing(text: string): boolean {
+	return /^[ \t\n\u2002\u2003\u2005]*$/u.test(text);
 }
 
 /**
@@ -120,12 +109,15 @@ export function lineMetrics(
 	fonts: LayoutFontSpec[],
 	paragraph: LayoutParagraph,
 	measurer: TextMeasurer,
-	paragraphEnd: boolean,
 ): { heightPx: number; baselinePx: number; extraBelowPx: number; uncountedPx: number } {
-	// Spaces and tabs alone have the metrics of an empty line (#648).
+	// A run that holds only spaces or tabs does not make a line taller than its other text (#393, #602).
+	const spaceOnly = (token: BreakToken) => {
+		const text = paragraph.runs[token.runIndex]?.text;
+		if (token.kind === 'space' || token.kind === 'tab') return !text?.trim();
+		return token.kind === 'word' && !!text && isLineHeightSpacing(text);
+	};
 	const hasText = placed.some(
-		({ token }) =>
-			(token.kind === 'word' || token.kind === 'object') && !paragraph.runs[token.runIndex]?.marker,
+		({ token }) => !spaceOnly(token) && !paragraph.runs[token.runIndex]?.marker,
 	);
 	const markFont = hasText
 		? undefined
@@ -139,17 +131,14 @@ export function lineMetrics(
 	let countedAbove = above;
 	let objectAscent = 0;
 	let objectDescent = 0;
-	let drawingFontHeight = 0;
-	let hasDrawing = false;
+	let pictureFontHeight = 0;
 	let textAscent = 0;
 	let textDescent = 0;
 	let textSizePx = markFont?.sizePx ?? 0;
 	let marker: { above: number; below: number; sizePx: number; symbol: boolean } | undefined;
 	for (const { token } of placed) {
 		const run = paragraph.runs[token.runIndex];
-		// A run that holds only spaces or tabs does not make a line taller than its text (#393, #602).
-		if ((token.kind === 'space' || token.kind === 'tab') && (!hasText || !run?.text.trim()))
-			continue;
+		if (!run?.marker && (hasText || paragraph.emptyLineFont) && spaceOnly(token)) continue;
 		const metrics = run?.object?.noteSeparator
 			? fontMetrics(measurer, fonts[token.runIndex] ?? fontOf(run))
 			: undefined;
@@ -166,30 +155,27 @@ export function lineMetrics(
 		if (token.kind === 'object' && !metrics) {
 			objectAscent = Math.max(objectAscent, extent.above);
 			objectDescent = Math.max(objectDescent, extent.below);
-			if (run && usesDrawingLineHeight(run.object)) {
-				hasDrawing = true;
-				if (paragraph.usePictureRunFontForLeading || (placed.length === 1 && run.object?.textBox)) {
-					const font = fonts[token.runIndex] ?? fontOf(run);
-					drawingFontHeight = Math.max(drawingFontHeight, measurer.lineHeightOf(font));
-				}
+			const object = run?.object;
+			if (
+				run &&
+				object &&
+				(object.textBox || (!object.chart && object.contentType.startsWith('image/')))
+			) {
+				const pictureFont =
+					object.textBox || paragraph.usePictureRunFontForLeading || placed.length > 1
+						? (fonts[token.runIndex] ?? fontOf(run))
+						: (paragraph.emptyLineFont ?? fontOf({ text: '' }));
+				const { ascent, descent } = fontMetrics(measurer, pictureFont);
+				pictureFontHeight = Math.max(pictureFontHeight, ascent + descent);
 			}
 		} else {
 			textSizePx = Math.max(textSizePx, sizePx);
-			if (!run?.contentControlTagUncounted) textAscent = Math.max(textAscent, extent.above);
+			textAscent = Math.max(textAscent, extent.above);
 			textDescent = Math.max(textDescent, extent.below);
 		}
 		above = Math.max(above, extent.above);
 		below = Math.max(below, extent.below);
 		if (!run?.contentControlTagUncounted) countedAbove = Math.max(countedAbove, extent.above);
-	}
-	const textHeight = textAscent + textDescent;
-	if (hasDrawing) {
-		// Legacy modes count the paragraph mark at the end of the paragraph and the text on mixed lines.
-		if (paragraphEnd && !drawingFontHeight && !textHeight)
-			drawingFontHeight = measurer.lineHeightOf(paragraph.emptyLineFont ?? fontOf({ text: '' }));
-		const minimumAbove = drawingFontHeight - below;
-		countedAbove = Math.max(countedAbove, minimumAbove);
-		above = Math.max(above, minimumAbove);
 	}
 	countedAbove = Math.min(countedAbove, above);
 	// An oversized label or Symbol bullet adds room above the text without increasing its descent.
@@ -208,16 +194,16 @@ export function lineMetrics(
 	const natural = above + below;
 	const rule = paragraph.lineSpacingRule ?? 'auto';
 	const spacingTwips = paragraph.lineSpacingTwips;
-	const grid = paragraph.lineGridPitchPx;
-	if (grid && rule !== 'exact') {
-		// Fit the natural line in whole slots, then apply the requested spacing as a lower bound.
-		const naturalOnGrid = Math.max(1, Math.ceil(natural / grid - 1e-9)) * grid;
+	const multiple = (spacingTwips ?? 240) / 240;
+	const lineGrid = paragraph.lineGridPitchPx;
+	if (lineGrid && rule !== 'exact') {
+		const naturalOnGrid = Math.max(1, Math.ceil(natural / lineGrid - 1e-9)) * lineGrid;
 		const minimum =
 			rule === 'atLeast'
 				? spacingTwips === undefined
 					? 0
 					: twipsToPx(spacingTwips)
-				: grid * ((spacingTwips ?? 240) / 240);
+				: lineGrid * multiple;
 		const heightPx = Math.max(naturalOnGrid, minimum);
 		const baselinePx =
 			rule === 'atLeast'
@@ -230,19 +216,37 @@ export function lineMetrics(
 			uncountedPx: lift,
 		};
 	}
-	if (rule !== 'exact' && rule !== 'atLeast') {
-		const multiple = (spacingTwips ?? 240) / 240;
-		// Word adds multiple spacing from the font line. Tall drawings enlarge the natural line.
-		const leadingHeight = Math.min(natural, Math.max(drawingFontHeight, textHeight));
-		const scaled =
-			hasDrawing && leadingHeight > 0 && multiple > 1
-				? natural + leadingHeight * (multiple - 1)
-				: natural * multiple;
-		const heightPx = Math.max(objectAscent + below, scaled);
-		const extraBelowPx = Math.max(0, heightPx - natural);
+	const gridPitch = paragraph.gridLinePitchPx;
+	// Inline pictures enlarge the single-spaced box. Word bases the space added below it on
+	// the surrounding font, even when a picture occupies the entire line.
+	const spacingHeight = Math.max(pictureFontHeight, textAscent + textDescent);
+	const autoHeight = Math.max(
+		objectAscent + below,
+		pictureFontHeight && multiple > 1 && spacingHeight < natural
+			? natural + (multiple - 1) * spacingHeight
+			: natural * multiple,
+	);
+	if (gridPitch && rule !== 'exact') {
+		const requested =
+			rule === 'atLeast'
+				? Math.max(natural, spacingTwips != null ? twipsToPx(spacingTwips) : 0)
+				: autoHeight;
+		const heightPx = Math.max(1, Math.ceil(requested / gridPitch)) * gridPitch;
 		return {
 			heightPx: heightPx + lift,
-			baselinePx: heightPx - below - extraBelowPx + lift,
+			baselinePx: above + (heightPx - natural) / 2 + lift,
+			extraBelowPx: 0,
+			uncountedPx: lift,
+		};
+	}
+	if (rule !== 'exact' && rule !== 'atLeast') {
+		const heightPx = autoHeight;
+		const extraBelowPx = Math.max(0, heightPx - natural);
+		// Tightened text lines scale the descent along with the height of the line.
+		const descent = heightPx < natural && !objectAscent ? (below * heightPx) / natural : below;
+		return {
+			heightPx: heightPx + lift,
+			baselinePx: heightPx - descent - extraBelowPx + lift,
 			extraBelowPx,
 			uncountedPx: lift,
 		};

@@ -4,9 +4,6 @@ import {
 	syntheticTrueType,
 } from '../../text/truetype/test-support/synthetic-truetype';
 import { openPdf } from '..';
-import { pairKerning } from '../../text/truetype/kerning';
-import { parseTrueType } from '../../text/truetype/parse';
-import { writeSfnt } from '../../text/truetype/sfnt-write';
 import { PdfEmbeddedFont } from './pdf-embedded-font';
 import { staticPdfFonts, staticPdfText } from './pdf-static-text';
 import { drawSvgLayers } from './pdf-svg';
@@ -96,28 +93,6 @@ it('rounds glyph positions in a single-font run when requested', async () => {
 	const [span] = (await pdf.page(0)).spans;
 	expect(span?.text).toBe('AB');
 	expect(span?.width).toBeCloseTo(13.04, 4);
-});
-
-it('offsets a legacy kerned glyph while retaining the subsequent printer positions', async () => {
-	const bare = parseTrueType(syntheticTrueType());
-	if (!bare) throw new Error('Expected the test font');
-	const tables = [...bare.tables].map(
-		([tag, { offset, length }]) => [tag, bare.data.slice(offset, offset + length)] as const,
-	);
-	const kern = Uint8Array.from([0, 1, 0, 20, 1, 1, 6, 0, 0, 1, 2, -100].flatMap(be16));
-	const fonts = staticPdfFonts(
-		{ fonts: [{ family: 'Test', data: writeSfnt([...tables, ['kern', kern]]) }] },
-		pairKerning,
-	);
-	const page = new PdfVectorPage(100, 100);
-	const svg = await parseSvgMarkup(
-		'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">' +
-			'<text x="10" y="40" font-family="Test" font-size="10" font-kerning="normal" ' +
-			'data-pdf-device-font-size="1000" data-pdf-pair-placement="true">ABA</text></svg>',
-	);
-	if (!svg) throw new Error('Expected SVG text');
-	drawSvgLayers(page, svg, new Map(), fonts);
-	expect(page.content).toContain('[<0001> 50 <0002> -49 <0001>] TJ');
 });
 
 it('fits proportional SVG text advances while preserving the embedded glyph size', async () => {

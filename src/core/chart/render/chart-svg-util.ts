@@ -55,8 +55,6 @@ export function text(
 		pdfDeviceFontSize?: number;
 		pdfLayoutFontSize?: number;
 		pdfWidthScale?: number;
-		pdfPairPlacement?: boolean;
-		roundPdfOrigin?: boolean;
 	} = {},
 ): string {
 	const coord = attrs.precisePosition ? (value: number) => value.toFixed(4) : n;
@@ -71,8 +69,6 @@ export function text(
 		parts.push(`data-pdf-layout-font-size="${attrs.pdfLayoutFontSize}"`);
 	if (attrs.pdfWidthScale !== undefined)
 		parts.push(`data-pdf-width-scale="${attrs.pdfWidthScale}"`);
-	if (attrs.pdfPairPlacement) parts.push('font-kerning="normal" data-pdf-pair-placement="true"');
-	if (attrs.roundPdfOrigin) parts.push('data-pdf-round-origin="true"');
 	if (attrs.anchor && attrs.anchor !== 'start') parts.push(`text-anchor="${attrs.anchor}"`);
 	if (attrs.weight) parts.push(`font-weight="${attrs.weight}"`);
 	if (attrs.baseline) parts.push(`dominant-baseline="${attrs.baseline}"`);

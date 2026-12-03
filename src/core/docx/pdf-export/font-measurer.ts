@@ -7,20 +7,18 @@
  * then the substitution table); one that resolves to no file is estimated (`families` says
  * which). DOM-free.
  */
-import {
-	createFakeMeasurer,
-	type LayoutFontSpec,
-	type TextMeasurer,
-	wordLegacyEastAsianFontMetrics,
-} from '../layout/index';
+import { createFakeMeasurer, type LayoutFontSpec, type TextMeasurer } from '../layout/index';
 import type { PdfFontFile } from '../../pdf/write/pdf-embedded-font';
 import { designTextWidthEm, isEastAsianChar, officeFontVerticalMetrics } from '../../text/index';
-import type { PdfSymbolGlyph } from '../../pdf/write/pdf-embedded-font';
+import {
+	namedFontVerticalMetrics,
+	type VerticalMetrics,
+} from '../../text/font-metrics/vertical-metrics';
+import type { PdfPairKerning, PdfSymbolGlyph } from '../../pdf/write/pdf-embedded-font';
 import { pairKerning, type PairKerning } from '../../text/truetype/kerning';
-import { standardLatinLigatureClusters } from '../../text/truetype/ligature-substitution';
-import type { IndicShaper } from '../../text/truetype/indic-shaping';
+import { substituteLigatures } from '../../text/truetype/ligature-substitution';
+import { ligatureFeatureTags } from '../ligatures';
 import { smallCapsRuns } from '../caps-display';
-import { usesStandardLigatures } from '../ligatures';
 import { DocxPdfFontFiles, type DocxPdfFontMatch, type FontFace } from './font-files';
 
 export interface FontFileMeasurer extends TextMeasurer {
@@ -39,7 +37,19 @@ export interface FontFileMeasurerOptions {
 	estimate?: TextMeasurer;
 	/** Lets a symbol font's file measure the Unicode equivalents of its pictures (list labels). */
 	symbolGlyph?: PdfSymbolGlyph;
-	shapeIndic?: IndicShaper;
+	/** Reads the same kerning data that PDF painting will use. */
+	pairKerning?: PdfPairKerning;
+}
+
+/** Word adds 76/256 em of leading, split across the baseline, to these legacy fonts. */
+function wordEastAsianVerticalEm({
+	authoredFamily,
+	family,
+}: LayoutFontSpec): VerticalMetrics | undefined {
+	const metrics = namedFontVerticalMetrics(authoredFamily ?? family);
+	return metrics
+		? { ascent: metrics.ascent + 38 / 256, descent: metrics.descent + 38 / 256 }
+		: undefined;
 }
 
 /**
@@ -49,7 +59,7 @@ export interface FontFileMeasurerOptions {
 export function createEstimatedMeasurer(): TextMeasurer {
 	const fake = createFakeMeasurer();
 	const vertical = (font: LayoutFontSpec) =>
-		wordLegacyEastAsianFontMetrics(font.family) ?? officeFontVerticalMetrics(font.family);
+		wordEastAsianVerticalEm(font) ?? officeFontVerticalMetrics(font.family);
 	return {
 		widthOf(text, font) {
 			const em = designTextWidthEm(text.replace(/[\t\n]/g, ''), font.family, !!font.bold);
@@ -57,7 +67,7 @@ export function createEstimatedMeasurer(): TextMeasurer {
 			let width = 0;
 			for (const char of text) {
 				if (isEastAsianChar(char)) {
-					const codePoint = char.codePointAt(0)!;
+					const codePoint = char.codePointAt(0) ?? 0;
 					const halfWidth =
 						(codePoint >= 0xff61 && codePoint <= 0xffdc) ||
 						(codePoint >= 0xffe8 && codePoint <= 0xffee);
@@ -121,6 +131,7 @@ export function createFontFileMeasurer(
 	const files =
 		fonts instanceof DocxPdfFontFiles ? fonts : new DocxPdfFontFiles(fonts, options.substitutions);
 	const estimate = options.estimate ?? createEstimatedMeasurer();
+	const readKerning = options.pairKerning ?? pairKerning;
 	const families = new Map<string, DocxPdfFontMatch | undefined>();
 	const faceCache = new Map<string, FontFace | undefined>();
 	const verticalCache = new Map<FontFace, { height: number; ascent: number }>();
@@ -138,25 +149,21 @@ export function createFontFileMeasurer(
 		return resolved;
 	};
 	const kernOf = (face: FontFace) => {
-		if (!kerning.has(face)) kerning.set(face, pairKerning(face.font));
+		if (!kerning.has(face)) kerning.set(face, readKerning(face.font));
 		return kerning.get(face);
 	};
 	/** Width in em of `text` in `face`; characters the face lacks are estimated. */
 	const faceWidth = (text: string, face: FontFace, spec: LayoutFontSpec, kern: boolean) => {
 		const { font } = face;
-		const indic = options.shapeIndic?.(font, text, kern);
-		if (indic)
-			return {
-				em: indic.reduce((sum, glyph) => sum + glyph.xAdvance, 0) / font.unitsPerEm,
-				hasMissing: false,
-			};
 		const pairs = kern ? kernOf(face) : undefined;
 		const symbolGlyph = options.symbolGlyph;
+		const shaped =
+			spec.ligatures && !font.symbolEncoded
+				? substituteLigatures(font, text, ligatureFeatureTags(spec.ligatures))
+				: undefined;
 		let units = 0;
 		let previous = 0;
-		const shaped =
-			usesStandardLigatures(spec.ligatures) && standardLatinLigatureClusters(font, text);
-		if (shaped && shaped.every(({ glyph }) => glyph) && !/[\t\n\r]/.test(text)) {
+		if (shaped) {
 			for (const { glyph } of shaped) {
 				units += font.advance(glyph);
 				if (pairs && previous) units += pairs(previous, glyph);
@@ -212,7 +219,7 @@ export function createFontFileMeasurer(
 		if (!face) return estimate.widthOf(text, spec);
 		const kern = spec.kerning === 'normal';
 		if (!spec.smallCaps) {
-			const emKey = `${spec.family}\u0000${spec.fallback ?? ''}\u0000${spec.bold ? 1 : 0}${spec.italic ? 1 : 0}${kern ? 1 : 0}${usesStandardLigatures(spec.ligatures) ? 1 : 0}\u0000${text}`;
+			const emKey = `${spec.family}\u0000${spec.fallback ?? ''}\u0000${spec.bold ? 1 : 0}${spec.italic ? 1 : 0}${kern ? 1 : 0}\u0000${spec.ligatures ?? ''}\u0000${text}`;
 			const cachedEm = emWidths.get(emKey);
 			if (cachedEm !== undefined) return cachedEm * spec.sizePx;
 			const res = faceWidth(text, face, spec, kern);
@@ -228,8 +235,8 @@ export function createFontFileMeasurer(
 		return width;
 	};
 	const vertical = (spec: LayoutFontSpec) => {
-		const legacy = wordLegacyEastAsianFontMetrics(spec.family);
-		if (legacy) return { height: legacy.ascent + legacy.descent, ascent: legacy.ascent };
+		const named = wordEastAsianVerticalEm(spec);
+		if (named) return { height: named.ascent + named.descent, ascent: named.ascent };
 		const face = faceOf(spec);
 		if (!face) return undefined;
 		let cached = verticalCache.get(face);
@@ -243,7 +250,7 @@ export function createFontFileMeasurer(
 		files,
 		families,
 		widthOf(text, spec) {
-			const cacheKey = `${spec.family}\u0000${spec.fallback?.alternate ?? ''}\u0000${spec.fallback?.panose ?? ''}\u0000${spec.sizePx}\u0000${spec.bold ? 1 : 0}${spec.italic ? 1 : 0}${spec.kerning === 'normal' ? 1 : 0}${spec.smallCaps ? 1 : 0}${usesStandardLigatures(spec.ligatures) ? 1 : 0}\u0000${text}`;
+			const cacheKey = `${spec.family}\u0000${spec.fallback?.alternate ?? ''}\u0000${spec.fallback?.panose ?? ''}\u0000${spec.sizePx}\u0000${spec.bold ? 1 : 0}${spec.italic ? 1 : 0}${spec.kerning === 'normal' ? 1 : 0}${spec.smallCaps ? 1 : 0}\u0000${spec.ligatures ?? ''}\u0000${text}`;
 			let width = widths.get(cacheKey);
 			if (width === undefined) {
 				width = measure(text, spec);

@@ -20,3 +20,11 @@ export function isEmfPicture(partName: string, contentType = ''): boolean {
 		/^(?:image\/(?:x-)?emf|application\/x-emf)$/i.test(contentType) || /\.emf$/i.test(partName)
 	);
 }
+
+export function isMetafilePicture(partName: string, contentType = ''): boolean {
+	return (
+		isEmfPicture(partName, contentType) ||
+		/^(?:image\/(?:x-)?wmf|application\/x-wmf)$/i.test(contentType) ||
+		/\.wmf$/i.test(partName)
+	);
+}

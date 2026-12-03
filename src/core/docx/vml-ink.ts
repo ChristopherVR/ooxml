@@ -56,8 +56,7 @@ type Point = { x: number; y: number };
  * sub-path they are in) as polylines, in the path's own coordinates. Curves are sampled.
  */
 export function vmlPathPolylines(path: string): Point[][] {
-	// A close and end command can be adjacent ("xe"). Keep known multi-letter commands together.
-	const tokens = path.match(/wa|at|ae|al|ar|nf|ns|qb|qx|qy|[a-z]|[-+]?\d*\.?\d+|,/gi) ?? [];
+	const tokens = path.match(/nf|ns|ae|al|at|ar|wa|wr|qx|qy|qb|[a-z]|[-+]?\d*\.?\d+|,/gi) ?? [];
 	const lines: Point[][] = [];
 	let current: Point[] | undefined;
 	let at: Point = { x: 0, y: 0 };

@@ -24,7 +24,7 @@ import {
 	mergeDefined,
 } from './style-inheritance';
 import { mergeTabStops, parseTabStops } from './tab-stops';
-import { parseParagraphBorders, parseShadingFill } from './table-borders';
+import { parseParagraphBorders, parseParagraphShadingFill } from './table-borders';
 import { alignFromJustification, parseJustification } from './paragraph-alignment';
 import { definedProps } from './defined-props';
 import { twips } from './units';
@@ -123,7 +123,7 @@ export function parseFormatting(pPr: XmlElement | undefined): ParagraphFormattin
 	const borders = parseParagraphBorders(first(pPr, 'pBdr'));
 	if (borders) result.borders = borders;
 	const shadingElement = first(pPr, 'shd');
-	const shading = parseShadingFill(shadingElement);
+	const shading = parseParagraphShadingFill(shadingElement);
 	const pattern = parsePercentageShading(shadingElement);
 	if (pattern) result.percentageShading = pattern;
 	if (shading) result.shadingFill = shading;
@@ -218,6 +218,9 @@ function mergeParagraphFormatting(
 	override: ParagraphFormatting,
 ): ParagraphFormatting {
 	const merged = Object.assign({}, base, override);
+	// An explicit renderer alignment can supersede a justification read from a less specific style.
+	if (override.align !== undefined && override.justification === undefined)
+		delete merged.justification;
 	// w:firstLine and w:hanging are one property; the nearer level cancels the other (#581).
 	if (override.firstLineTwips !== undefined && override.hangingTwips === undefined)
 		delete merged.hangingTwips;
@@ -226,6 +229,10 @@ function mergeParagraphFormatting(
 	// Direct or derived w:pBdr merges side by side with inherited borders (#582).
 	if (base.borders && override.borders) merged.borders = { ...base.borders, ...override.borders };
 	if (base.frame && override.frame) merged.frame = { ...base.frame, ...override.frame };
+	if (override.shadingFill !== undefined && override.percentageShading === undefined)
+		delete merged.percentageShading;
+	if (override.percentageShading !== undefined && override.shadingFill === undefined)
+		delete merged.shadingFill;
 	const tabStops = mergeTabStops(base.tabStops, override.tabStops);
 	if (tabStops) merged.tabStops = tabStops;
 	else delete merged.tabStops;
@@ -333,8 +340,7 @@ export function resolveParagraphFormatting(
 					alignFromJustification(paragraph.justification, paragraph.direction === 'rtl')))
 	) {
 		const align = alignFromJustification(result.justification, result.direction === 'rtl');
-		if (align === undefined) delete result.align;
-		else result.align = align;
+		if (align !== undefined) result.align = align;
 	}
 	return result;
 }

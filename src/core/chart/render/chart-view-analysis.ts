@@ -15,7 +15,6 @@ export interface ChartStrokeView {
 	color: string;
 	width: number;
 	dash?: string;
-	cap?: 'butt' | 'round' | 'square';
 }
 
 export interface ChartTrendlineView {
@@ -47,15 +46,7 @@ export function strokeOf(
 	const width =
 		line?.widthEmu === undefined ? fallback.width : chartPointsToPixels(line.widthEmu / 12700);
 	const dash = line?.dash ?? fallback.dash;
-	const cap =
-		line?.cap === 'rnd'
-			? 'round'
-			: line?.cap === 'sq'
-				? 'square'
-				: line?.cap === 'flat'
-					? 'butt'
-					: fallback.cap;
-	return { color, width, ...(dash && dash !== 'solid' ? { dash } : {}), ...(cap && { cap }) };
+	return { color, width, ...(dash && dash !== 'solid' ? { dash } : {}) };
 }
 
 /** The painter's trendlines and error bars of one series, each absent when there are none. */

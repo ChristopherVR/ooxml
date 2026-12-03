@@ -9,6 +9,17 @@ export {
 
 const n = (value: number) => (Number.isFinite(value) ? String(Math.round(value * 1e6) / 1e6) : '0');
 
+/** A closed, axis-aligned clip that may have empty trailing subpaths. */
+export function isRectanglePath(segments: readonly PathSegment[]): boolean {
+	const [a, b, c, d, end, ...trailing] = segments;
+	if (a?.t !== 'M' || b?.t !== 'L' || c?.t !== 'L' || d?.t !== 'L' || end?.t !== 'Z') return false;
+	if (a.x === c.x || a.y === c.y || trailing.some(({ t }) => t !== 'M')) return false;
+	return (
+		(b.x === c.x && b.y === a.y && d.x === a.x && d.y === c.y) ||
+		(b.x === a.x && b.y === c.y && d.x === c.x && d.y === a.y)
+	);
+}
+
 /** PDF path-construction operators for the segments. */
 export function pathOperators(segments: readonly PathSegment[]): string[] {
 	return segments.map((segment) => {
