@@ -3,6 +3,17 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.9.2](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.9.2) - 2026-12-03
+
+### Bug Fixes
+
+- **ui:** Find the print policy anchor in linear time ([c87af3b](https://github.com/ChristopherVR/ooxml/commit/c87af3b44f58436b95930056b2da3941207d8de5))
+- **pptx:** Follow category orientation for on-screen value labels ([725a753](https://github.com/ChristopherVR/ooxml/commit/725a75312c5ccf5acecffb5de73b9f5550439e47))
+
+### Testing
+
+- **docx:** Ignore formatting sessions when comparing resolved revisions ([b27713a](https://github.com/ChristopherVR/ooxml/commit/b27713abd0f6c97644d07df4501b298748d3a44a))
+
 ## [2.9.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.9.1) - 2026-12-03
 
 ### Bug Fixes

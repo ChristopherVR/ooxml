@@ -3,6 +3,66 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.10.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.10.0) - 2026-12-03
+
+### Features
+
+- **email:** Import .eml and .msg messages and print them to pdf ([a1eec87](https://github.com/ChristopherVR/ooxml/commit/a1eec87b394086487998c48e341e3fcc6a824ab1))
+
+### Bug Fixes
+
+- **xlsx:** Center scaled Calc text before font rounding ([17d3db8](https://github.com/ChristopherVR/ooxml/commit/17d3db80d2557178ea2d74c3dcfec446bdc9f721))
+- **docx:** Honor widow control when oversized rows split ([b331a25](https://github.com/ChristopherVR/ooxml/commit/b331a25684a89ed2dd8cfe432b2a0f82e08f5c3d))
+- **chart:** Align Calc column and combination print geometry ([5eaf8f5](https://github.com/ChristopherVR/ooxml/commit/5eaf8f5ee625c2a30167a49df994bc41b0b60769))
+- **docx:** Place DrawingML offsets in whole twips ([d2dd13f](https://github.com/ChristopherVR/ooxml/commit/d2dd13fa2d47797f1ef25decd355bd554d42c86b))
+- **docx:** Preserve Symbol list tabs in PDF text ([f575901](https://github.com/ChristopherVR/ooxml/commit/f575901169c37e620b85474e9ddcaa7ef4276fe8))
+- **xlsx:** Align scaled Calc text to printer metrics ([3d127be](https://github.com/ChristopherVR/ooxml/commit/3d127bed608abe921d475c910d86cd3579309884))
+- **docx:** Respect formatting sessions in Word PDF text ([201b263](https://github.com/ChristopherVR/ooxml/commit/201b2637339761b9ce59dc2d61daa6898636243a))
+- **chart:** Match Calc histogram and legend bounds ([dfe45bf](https://github.com/ChristopherVR/ooxml/commit/dfe45bf0bf12367574d63e555d1ea832c4b1947a))
+- **docx:** Confine Symbol list tabs to embedded glyphs ([03e5467](https://github.com/ChristopherVR/ooxml/commit/03e5467d615f8b87ce0f1032ed659351a88db320))
+- **xlsx:** Join unequal Calc PDF cell borders ([de8c3a0](https://github.com/ChristopherVR/ooxml/commit/de8c3a0b7e6dfd8cc05df73b31aaa5bc74495f81))
+- **docx:** Align floating tables on Word border geometry ([568eabe](https://github.com/ChristopherVR/ooxml/commit/568eabe4c94a4448a76f4182d28e1b335ed849c1))
+- **chart:** Position Calc secondary axis labels ([dba1188](https://github.com/ChristopherVR/ooxml/commit/dba118878e0f2175bb1b58d97f71e3636a7a5694))
+- **docx:** Snap offset floating table borders from their origin ([c9bab11](https://github.com/ChristopherVR/ooxml/commit/c9bab117e95902db459a3929bfba899f45cefe1e))
+- **xlsx:** Position Calc zoomed worksheet text in logical units ([a4956a7](https://github.com/ChristopherVR/ooxml/commit/a4956a72f692fc3298aa83e847c40c5c592f12e5))
+- **xlsx:** Use Calc printer advances for wrapped cell text ([d51fb19](https://github.com/ChristopherVR/ooxml/commit/d51fb19ba2766276070b1efdf546c4964a0982e8))
+- **xlsx:** Align Calc equation fallback on the drawing grid ([41ed12c](https://github.com/ChristopherVR/ooxml/commit/41ed12c68d273d5b0305880b032e630ec2125717))
+- **docx:** Shape enabled standard ligatures in Word PDF export ([317894f](https://github.com/ChristopherVR/ooxml/commit/317894fc4f2b1d6b46fd805b1c013ab86ab6922f))
+- **chart:** Match Calc PDF chart placeholder typography ([22860d8](https://github.com/ChristopherVR/ooxml/commit/22860d8ec96bc368ff0dd441d30141a9e589db6f))
+- **docx:** Project Word PDF text advances onto the printer grid ([65c9d81](https://github.com/ChristopherVR/ooxml/commit/65c9d81c680b50a0b444057d8e173bf34a73c0d0))
+- **docx:** Preserve Word PDF paragraph and line break spaces ([c21eb26](https://github.com/ChristopherVR/ooxml/commit/c21eb26800adf1237da7d5d9b0ef19be7a473c06))
+- **chart:** Map Calc PDF labels onto the drawing device ([392a4f4](https://github.com/ChristopherVR/ooxml/commit/392a4f4a441aab5e58b4e0f8f5c7dad9bc58cca4))
+- **docx:** Round Word PDF line origins to five significant digits ([b61c4d2](https://github.com/ChristopherVR/ooxml/commit/b61c4d20c985db310c06738e32316f6f0bdd8640))
+- **xlsx:** Snap rotated Calc PDF glyphs to the drawing grid ([5b67e5d](https://github.com/ChristopherVR/ooxml/commit/5b67e5d6b570fb0e8b7a00f90132de4ad56c867d))
+- **docx:** Place right-to-left PDF formatting marks like Word ([e99530e](https://github.com/ChristopherVR/ooxml/commit/e99530ed5afe78cabe367f45614aa85f9729d869))
+- **chart:** Match Calc PDF column chart captions and legends ([e8eac5c](https://github.com/ChristopherVR/ooxml/commit/e8eac5cdbf724944bfd55f820468fa4a7204aabb))
+- **docx:** Interpolate JPEG pictures in Word PDF exports ([5e915b4](https://github.com/ChristopherVR/ooxml/commit/5e915b480511723ee16552608504656da57e3bb0))
+- **docx:** Retain theme tint and shade byte precision ([1ef25f6](https://github.com/ChristopherVR/ooxml/commit/1ef25f665d60a58ace32d4ba3796bf82e433bfed))
+- **chart:** Align Calc bubble and combination axes with print metrics ([aa431a7](https://github.com/ChristopherVR/ooxml/commit/aa431a7efe96b7de7a2b512a0ffa6a32284c8547))
+- **xlsx:** Preserve rotated Calc text origins before page rounding ([c58540a](https://github.com/ChristopherVR/ooxml/commit/c58540a55a49c59a8ec3f120843197c908cb768d))
+- **docx:** Evaluate if fields without a relational operator ([2540dc7](https://github.com/ChristopherVR/ooxml/commit/2540dc79fba53f455a7ff866208d5f9eb86c2e29))
+- **docx:** Keep text typed in an if field's code in its tables ([8f456f1](https://github.com/ChristopherVR/ooxml/commit/8f456f16df0f3404ed5e2820a892b6651545996d))
+- **docx:** Continue an oversized keep chain below a split table ([3d27b4c](https://github.com/ChristopherVR/ooxml/commit/3d27b4ce710bffacbd13a920109e64c0bbf82806))
+- **docx:** Take list item spacing from the item text face in pdf import ([1e9b279](https://github.com/ChristopherVR/ooxml/commit/1e9b27901eab6610976c056170e71cd8611430b4))
+- **docx:** Keep later pages' top margin when pdf page 1 starts higher ([5d9186f](https://github.com/ChristopherVR/ooxml/commit/5d9186f1a858a74293d84dabd848a8b8c9f9050c))
+- **docx:** Start pdf column regions at the columns' first lines ([2e2fa49](https://github.com/ChristopherVR/ooxml/commit/2e2fa4996e68b37388cb7079146f6f967107a36e))
+- **opc:** Leave oversized extended properties unread on open ([65098b2](https://github.com/ChristopherVR/ooxml/commit/65098b2368e7409533d1c9c54112f5227634d262))
+- **ui:** Find the print policy anchor in linear time ([c87af3b](https://github.com/ChristopherVR/ooxml/commit/c87af3b44f58436b95930056b2da3941207d8de5))
+- **docx:** Settle text boxes that push their anchor to the next page ([67e2b5d](https://github.com/ChristopherVR/ooxml/commit/67e2b5d547becc6b760700324b6b886e470647ae))
+- **docx:** Drop the unused adaptRun layout helper ([b84d3b8](https://github.com/ChristopherVR/ooxml/commit/b84d3b8769a34046bf0fb09a6a549bf033faf6e8))
+- **chart:** Place value-axis labels at the category axis end ([457b92e](https://github.com/ChristopherVR/ooxml/commit/457b92ed1f94d0fa968f75abf70c3ef14f1c9746))
+- **pptx:** Inherit character spacing from master and layout styles ([e7177cc](https://github.com/ChristopherVR/ooxml/commit/e7177cc8c2bd00e7839b9b30c3121e89424c3e60))
+- **pptx:** Follow category orientation for on-screen value labels ([725a753](https://github.com/ChristopherVR/ooxml/commit/725a75312c5ccf5acecffb5de73b9f5550439e47))
+
+### Performance
+
+- **docx:** Reuse paragraph layouts across column balancing trials ([b2890c5](https://github.com/ChristopherVR/ooxml/commit/b2890c5a2908344727c99728c3eec124c4d5126d))
+
+### Testing
+
+- **docx:** Balance columns around a wrapNone picture ([5afc79b](https://github.com/ChristopherVR/ooxml/commit/5afc79bc26629bb69ade630f9e4e5ede4efacec4))
+- **docx:** Account for PDF paragraph marks in table pagination checks ([c7bbfdf](https://github.com/ChristopherVR/ooxml/commit/c7bbfdf55a1a31a7c2735857667bb03ccb21d4c6))
+
 ## [2.9.2](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.9.2) - 2026-12-03
 
 ### Bug Fixes
