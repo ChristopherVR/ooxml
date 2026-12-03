@@ -159,9 +159,10 @@ export function tokenizeSection(src: string): Section {
 	const tokens: Token[] = [];
 	let color: string | undefined;
 	let condition: Condition | undefined;
+	let fill: Section['fill'];
 	const lit = (v: string): void => {
 		const last = tokens[tokens.length - 1];
-		if (last?.t === 'lit') last.v += v;
+		if (last?.t === 'lit' && fill?.tokenIndex !== tokens.length) last.v += v;
 		else tokens.push({ t: 'lit', v });
 	};
 	for (let i = 0; i < src.length; i++) {
@@ -179,6 +180,8 @@ export function tokenizeSection(src: string): Section {
 			lit(' ');
 			i++;
 		} else if (ch === '*') {
+			if (!fill && i + 1 < src.length)
+				fill = { tokenIndex: tokens.length, character: src.charAt(i + 1) };
 			i++;
 		} else if (ch === '[') {
 			const end = src.indexOf(']', i + 1);
@@ -228,7 +231,11 @@ export function tokenizeSection(src: string): Section {
 		}
 	}
 	const kind = classify(tokens);
-	const section: Section = { tokens: kind === 'date' ? normalizeDateTokens(tokens) : tokens, kind };
+	const section: Section = {
+		tokens: kind === 'date' ? normalizeDateTokens(tokens) : tokens,
+		kind,
+		...(kind === 'number' && fill ? { fill } : {}),
+	};
 	if (color) section.color = color;
 	if (condition) section.condition = condition;
 	return section;

@@ -24,7 +24,7 @@ function compileSection(section: CompiledSection): CompiledSection {
 	if (section.kind === 'number') {
 		const slash = fractionSlash(section.tokens);
 		if (slash >= 0) section.fraction = compileFraction(section.tokens, slash);
-		else section.number = compileNumber(section.tokens);
+		else section.number = compileNumber(section.tokens, section.fill);
 	}
 	return section;
 }

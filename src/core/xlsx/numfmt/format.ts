@@ -4,7 +4,7 @@ import { isElapsedOnly, renderDate, renderElapsedOnly } from './date';
 import { renderFraction } from './fraction';
 import { formatGeneral } from './general';
 import { renderNumber } from './number';
-import type { DatePart, FormatOptions, FormattedValue, Token } from './types';
+import type { DatePart, FormatOptions, FormattedValue, NumberFormatFill, Token } from './types';
 
 /** What Excel shows when a value does not fit its format (negative date, no matching section). */
 export const OVERFLOW_TEXT = '########';
@@ -57,7 +57,7 @@ function renderAbs(
 	v: number,
 	section: CompiledSection,
 	generalWidth?: number,
-): { text: string; zero: boolean } {
+): { text: string; zero: boolean; fill?: NumberFormatFill } {
 	if (section.fraction) return renderFraction(v, section.fraction);
 	if (section.number) return renderNumber(v, section.number);
 	const general = formatGeneral(Math.abs(v), generalWidth);
@@ -117,14 +117,17 @@ function formatNumber(
 		const text = renderDate(serial, section.tokens, options.date1904 ?? false, options.calendar);
 		return text === undefined ? { text: OVERFLOW_TEXT } : result(text, section);
 	}
-	const { text, zero } = renderAbs(value, section, generalWidth);
+	const { text, zero, fill } = renderAbs(value, section, generalWidth);
 	const minus = value < 0 && !abs && !zero;
-	return result(minus ? `-${text}` : text, section);
+	const formatted = result(minus ? `-${text}` : text, section);
+	if (options.includeFill && fill)
+		formatted.fill = { character: fill.character, index: fill.index + (minus ? 1 : 0) };
+	return formatted;
 }
 
 /**
  * Formats a cell value with an Excel number format code (`#,##0.00`, `m/d/yyyy`, `[Red]0;0`, ...).
- * Fill characters (`*x`) are dropped and padding (`_x`) becomes one space. With
+ * Callers may request fill character positions (`*x`), and padding (`_x`) becomes one space. With
  * `options.width`, numbers are fitted to the cell the way Excel does (see {@link FormatOptions}).
  */
 export function formatValue(

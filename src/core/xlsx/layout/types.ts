@@ -91,6 +91,8 @@ export interface CellView {
 	isNumber: boolean;
 	/** Unformatted General value for print layout that uses measured text widths. */
 	generalValue?: number;
+	/** Width-dependent fill of a printed number format. */
+	numberFill?: import('../numfmt/types').NumberFormatFill;
 	/** Text may spill into empty neighbours (see `overflowExtent`). */
 	overflow: boolean;
 	dataBar?: DataBarView;

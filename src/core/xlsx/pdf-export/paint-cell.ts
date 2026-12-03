@@ -180,10 +180,21 @@ export function paintCellText(
 			'#'.repeat(Math.max(1, Math.floor(available / Math.max(1, measure('#')))));
 	if (calcProfile && view.isError && !view.wrap && !view.rotation && measure(source) > available)
 		source = '###';
+	if (view.numberFill && !view.wrap && !view.rotation) {
+		const { character, index } = view.numberFill;
+		const width = measure(character);
+		const room = available - measure(source);
+		if (width > 0 && room > width) {
+			const fill = character.repeat(Math.min(4096, Math.floor(room / width)));
+			source = source.slice(0, index) + fill + source.slice(index);
+		}
+	}
 	const lines = view.wrap ? wrapPdfText(source, available, measure) : source.split(/\r\n|\r|\n/);
 	const calcMultiline = calcProfile && !view.verticalText && lines.length > 1;
 	const face =
-		calcMultiline && view.wrap && fonts.has(font.family)
+		calcProfile &&
+		((calcMultiline && view.wrap) || view.vAlign === 'center') &&
+		fonts.has(font.family)
 			? fonts.pick(font.family, font.bold, font.italic, '')?.font
 			: undefined;
 	const lineHeight =
@@ -195,7 +206,8 @@ export function paintCellText(
 			: view.vAlign === 'bottom'
 				? h - textHeight - 1
 				: 1;
-	const ascent = face && /[\r\n]/u.test(source) ? face.ascent / face.unitsPerEm : 0.92;
+	const naturalBaseline = view.vAlign === 'center' || /[\r\n]/u.test(source);
+	const ascent = face && naturalBaseline ? face.ascent / face.unitsPerEm : 0.92;
 	const firstBaseline =
 		y + (calcProfile && view.vAlign === 'center' ? top : Math.max(1, top)) + style.size * ascent;
 	const ink = parseColor(font.color);
@@ -236,7 +248,7 @@ export function paintCellText(
 				!view.wrap &&
 				!view.rotation
 			) {
-				const visible = (spill?.right ?? clip.x + clip.w) - x - padding - view.indentPx;
+				const visible = (spill?.right ?? clip.x + clip.w) - x - 2 * padding - view.indentPx;
 				const width = measure(sourceLine);
 				if (visible > 0 && visible < width) {
 					// Calc stops shaping past the clip, keeping one character at the boundary.

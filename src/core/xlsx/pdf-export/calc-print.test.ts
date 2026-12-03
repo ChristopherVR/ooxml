@@ -63,6 +63,20 @@ it('prints Calc multiline cells after the ordinary cell text for the page', asyn
 	]);
 });
 
+it('fits number-format fill to the printed cell width', async () => {
+	const workbook = createWorkbook();
+	const sheet = workbook.sheets[0]!;
+	workbook.styles.push({ ...workbook.styles[0]!, numFmt: '"$"*x0.00' });
+	sheet.columns.push({ min: 0, max: 0, width: 16 });
+	putCell(sheet, 0, 0, { value: 7.5, styleId: 1 });
+	const text = async (printProfile: 'calc' | 'excel') => {
+		const { bytes } = await exportXlsxPdf(workbook, { printProfile });
+		return (await (await openPdf(bytes)).page(0)).spans[0]?.text;
+	};
+	expect(await text('calc')).toMatch(/^\$x{2,}7\.50$/u);
+	expect(await text('excel')).toBe('$7.50');
+});
+
 it('prints early serial dates against the Calc calendar', async () => {
 	const workbook = createWorkbook();
 	const sheet = workbook.sheets[0]!;

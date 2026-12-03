@@ -12,6 +12,7 @@ import type {
 } from '../model';
 import { isCellError } from '../model';
 import { formatValue } from '../numfmt/index';
+import type { FormattedValue } from '../numfmt/types';
 import { linkedDataCard, pictureView } from '../rich-values';
 import { styleAt } from '../styles';
 import { bordersView, cellFont, fillView, fontView, mergeBorder, mergeFont } from './style-view';
@@ -87,18 +88,15 @@ function displayText(
 	workbook: Workbook,
 	sheet: Worksheet,
 	calcPrint?: boolean,
-): { text: string; color?: string } {
+): FormattedValue {
 	if (value === null || value === '') return { text: '' };
 	if (typeof value === 'number' && value === 0 && !sheet.view.showZeros) return { text: '' };
 	if (typeof value === 'boolean') return { text: value ? 'TRUE' : 'FALSE' };
 	if (isCellError(value)) return { text: value.error };
-	const formatted = formatValue(value, numFmt || style.numFmt || 'General', {
+	return formatValue(value, numFmt || style.numFmt || 'General', {
 		date1904: workbook.date1904,
-		...(calcPrint && { calendar: 'calc' }),
+		...(calcPrint && { calendar: 'calc', includeFill: true }),
 	});
-	return formatted.color
-		? { text: formatted.text, color: formatted.color }
-		: { text: formatted.text };
 }
 
 /**
@@ -236,6 +234,7 @@ export function cellView(
 		indentPx: indentable ? (alignment?.indent ?? 0) * (options.indentPx ?? INDENT_PX_PER_LEVEL) : 0,
 		rotation,
 		isNumber,
+		...(shown.fill && { numberFill: shown.fill }),
 		...(options.calcPrint &&
 		typeof value === 'number' &&
 		isNumber &&

@@ -53,6 +53,7 @@ export type SectionKind = 'number' | 'date' | 'text' | 'general';
 
 export interface Section {
 	tokens: Token[];
+	fill?: { tokenIndex: number; character: string };
 	kind: SectionKind;
 	color?: string;
 	condition?: Condition;

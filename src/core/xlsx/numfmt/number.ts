@@ -7,11 +7,12 @@ import {
 	shift,
 	toDigits,
 } from './decimal';
-import type { DigitChar, Token } from './types';
+import type { DigitChar, NumberFormatFill, Section, Token } from './types';
 
 /** A number-section token with its role resolved at compile time. */
 export type PlanToken =
 	| { r: 'lit'; v: string }
+	| { r: 'fill'; character: string }
 	| { r: 'int'; c: DigitChar; index: number }
 	| { r: 'point' }
 	| { r: 'frac'; c: DigitChar; index: number }
@@ -30,7 +31,7 @@ export interface NumberPlan {
 const isDigit = (t: Token | undefined): t is { t: 'digit'; c: DigitChar } => t?.t === 'digit';
 
 /** Resolves roles of a plain (non-fraction) number section. */
-export function compileNumber(tokens: readonly Token[]): NumberPlan {
+export function compileNumber(tokens: readonly Token[], fill?: Section['fill']): NumberPlan {
 	const expAt = tokens.findIndex((t) => t.t === 'exp');
 	const end = expAt < 0 ? tokens.length : expAt;
 	let pointAt = tokens.findIndex((t, i) => t.t === 'point' && i < end);
@@ -47,7 +48,8 @@ export function compileNumber(tokens: readonly Token[]): NumberPlan {
 		return false;
 	};
 	let seenDigit = false;
-	for (let i = 0; i < tokens.length; i++) {
+	for (let i = 0; i <= tokens.length; i++) {
+		if (fill?.tokenIndex === i) out.push({ r: 'fill', character: fill.character });
 		const tok = tokens[i];
 		if (!tok) continue;
 		if (i === expAt && tok.t === 'exp') {
@@ -166,7 +168,10 @@ function scientific(v: Digits, plan: NumberPlan): Mantissa {
 }
 
 /** Formats `|value|`; `zero` reports whether the displayed number rounded to zero. */
-export function renderNumber(value: number, plan: NumberPlan): { text: string; zero: boolean } {
+export function renderNumber(
+	value: number,
+	plan: NumberPlan,
+): { text: string; zero: boolean; fill?: NumberFormatFill } {
 	const v = shift(toDigits(value), plan.shift);
 	let rounded: Digits;
 	let exp = 0;
@@ -182,8 +187,10 @@ export function renderNumber(value: number, plan: NumberPlan): { text: string; z
 			: placeIntegers(integerPart(rounded), plan.intDigits, plan.grouping);
 	const fracs = placeFraction(fractionPart(rounded, plan.fracDigits.length), plan.fracDigits);
 	let text = '';
+	let fill: NumberFormatFill | undefined;
 	for (const tok of plan.tokens) {
-		if (tok.r === 'lit') text += tok.v;
+		if (tok.r === 'fill') fill = { index: text.length, character: tok.character };
+		else if (tok.r === 'lit') text += tok.v;
 		else if (tok.r === 'int') text += ints[tok.index] ?? '';
 		else if (tok.r === 'frac') text += fracs[tok.index] ?? '';
 		else if (tok.r === 'point') text += '.';
@@ -192,5 +199,5 @@ export function renderNumber(value: number, plan: NumberPlan): { text: string; z
 			text += `E${sign}${String(Math.abs(exp)).padStart(plan.exponent.digits, '0')}`;
 		}
 	}
-	return { text, zero: isZero(rounded) };
+	return { text, zero: isZero(rounded), ...(fill && { fill }) };
 }

@@ -1,8 +1,15 @@
+export interface NumberFormatFill {
+	index: number;
+	character: string;
+}
+
 /** The display result of formatting a value with a number format code. */
 export interface FormattedValue {
 	text: string;
 	/** `#RRGGBB` from a colour token (`[Red]`, `[Color10]`) of the section that was used. */
 	color?: string;
+	/** Where a width-aware painter can repeat a fill character. */
+	fill?: NumberFormatFill;
 }
 
 export interface FormatOptions {
@@ -10,6 +17,8 @@ export interface FormatOptions {
 	date1904?: boolean;
 	/** Calc counts days from 1899-12-30 without Excel's fictitious leap day. */
 	calendar?: 'excel' | 'calc';
+	/** Report the number format's fill position for layout. */
+	includeFill?: boolean;
 	/**
 	 * Room the cell has for a number, like a column width. Without `measure` it counts characters;
 	 * with `measure` it is in the units `measure` returns (for example CSS pixels). A General
