@@ -80,6 +80,8 @@ export interface LayoutRun {
 	kinsokuLanguage?: import('../../text/kinsoku').KinsokuLanguage;
 	/** Proofing language inherited from the Word run, for automatic hyphenation. */
 	language?: string;
+	/** Source run properties that distinguish PDF text runs with the same font metrics. */
+	textRunProperties?: string;
 	/** Bidirectional embedding (`w:dir`) and override (`w:bdo`) wrappers around this run, outermost first. */
 	bidiControls?: readonly import('../../text/bidi').BidiControl[];
 	/** Run-level RTL flag (`w:rtl`). */

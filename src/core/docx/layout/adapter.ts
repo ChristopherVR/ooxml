@@ -649,6 +649,15 @@ export function adaptDocumentModel(
 		if (formatting.textScene3d !== undefined) adapted.textScene3d = formatting.textScene3d;
 		if (formatting.caps) adapted.capsLanguage = formatting.language ?? '';
 		if (model.autoHyphenation && formatting.language) adapted.language = formatting.language;
+		const sessions = run.revisionSessions;
+		if (sessions || formatting.language || formatting.noProof) {
+			adapted.textRunProperties = [
+				sessions?.text,
+				sessions?.formatting,
+				formatting.language,
+				formatting.noProof ? '1' : '',
+			].join('\0');
+		}
 		if (!formatting.caps && formatting.smallCaps !== undefined)
 			adapted.smallCaps = formatting.smallCaps;
 		if (background !== undefined) adapted.background = background;

@@ -75,12 +75,22 @@ function textBoxContext(context: DrawingContext): DrawingContext {
 
 function parseRun(node: XmlElement, revision?: Revision): TextRun {
 	const props = first(node, 'rPr');
+	const textSession = getW(node, 'rsidR');
+	const formattingSession = getW(node, 'rsidRPr');
+	const revisionSessions =
+		textSession || formattingSession
+			? {
+					...(textSession && { text: textSession }),
+					...(formattingSession && { formatting: formattingSession }),
+				}
+			: undefined;
 	const content = runContent(node);
 	const drawing = findDrawing(content);
 	if (drawing && activeContext) {
 		const run: TextRun = {
 			text: '',
 			image: parseDrawing(drawing, textBoxContext(activeContext)),
+			...(revisionSessions && { revisionSessions }),
 			...parseDirectRunProperties(props),
 		};
 		if (props && runPropertiesHaveUnknownContent(props))
@@ -123,7 +133,11 @@ function parseRun(node: XmlElement, revision?: Revision): TextRun {
 		breakKind || noteReference || noteMark || fieldChar || fieldCode !== undefined
 			? { text: '' }
 			: runTextAndHyphens(content);
-	const run: TextRun = { ...payload, ...parseDirectRunProperties(props) };
+	const run: TextRun = {
+		...payload,
+		...parseDirectRunProperties(props),
+		...(revisionSessions && { revisionSessions }),
+	};
 	const symbol = runSymbol(content);
 	if (symbol) run.symbol = symbol;
 	else if (symbol === null) {

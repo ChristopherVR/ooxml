@@ -4,6 +4,7 @@ export interface LayoutFragment {
 	xPx: number;
 	widthPx: number;
 	runIndex: number;
+	textRunProperties?: string;
 	/** Paragraph source range represented by this fragment; generated list labels have an empty range. */
 	sourceStart?: number;
 	sourceEnd?: number;
@@ -56,8 +57,12 @@ export interface LayoutLine {
 	yPx: number;
 	heightPx: number;
 	fragments: LayoutFragment[];
+	/** Paragraph indent used for this line, when it sets the start instead of a wrap exclusion. */
+	textIndentPx?: number;
 	/** Right alignment edge in the paragraph's local coordinates. */
 	rightAlignEdgePx?: number;
+	/** Bounds used to center the line in the paragraph's local coordinates. */
+	centerAlignEdgesPx?: { left: number; right: number };
 	/** Distance from the line's top to its baseline. */
 	baselinePx?: number;
 	/** Space skipped above this line to clear a picture wrapped top-and-bottom; `yPx` is below it. */

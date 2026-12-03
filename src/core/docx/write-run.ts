@@ -316,6 +316,11 @@ export function createRun(
 	const node = run.image
 		? createImageRun(doc, run.image, base?.image, old, allocator)
 		: (old ?? makeW(doc, 'r'));
+	if (run.revisionSessions?.text) setAttribute(node, 'rsidR', run.revisionSessions.text);
+	else if (old) node.removeAttributeNS(WORD_NS, 'rsidR');
+	if (run.revisionSessions?.formatting)
+		setAttribute(node, 'rsidRPr', run.revisionSessions.formatting);
+	else if (old) node.removeAttributeNS(WORD_NS, 'rsidRPr');
 	writeRunPropertiesOf(doc, node, run, base, old);
 	if (run.image) return node;
 	return writeRunContent(doc, node, run);

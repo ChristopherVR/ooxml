@@ -2,7 +2,11 @@ import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { loadDocx } from './parse';
 import { reviewParagraphFormatting, reviewRunFormatting } from './review-formatting-display';
-import { expectParagraph, paragraphWithoutXmlBases } from './test-support/access';
+import {
+	expectParagraph,
+	paragraphWithoutXmlBases,
+	withoutRevisionSessions,
+} from './test-support/access';
 import type { TextRun } from './model';
 
 describe('review formatting display projections', () => {
@@ -46,9 +50,11 @@ describe('review formatting display projections', () => {
 			const expected = expectParagraph((await load('rejected')).model.blocks[0]);
 			const projected = current.runs.map((run) => reviewRunFormatting(run, 'original'));
 			expect(projected.every((run) => run.error === undefined)).toBe(true);
-			expect(projected.map(({ value: { restoredRunPropertiesXml: _xml, ...run } }) => run)).toEqual(
-				expected.runs,
-			);
+			expect(
+				projected
+					.map(({ value: { restoredRunPropertiesXml: _xml, ...run } }) => run)
+					.map(withoutRevisionSessions),
+			).toEqual(expected.runs.map(withoutRevisionSessions));
 			expect(current).toEqual(before);
 		});
 

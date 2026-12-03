@@ -1,5 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { wordGlyphAdvances, wordPdfCharacterSpacing, wordPdfTjOffsets } from './pdf-word-advances';
+import { PdfFontSet } from '../../pdf/write/pdf-embedded-font';
+import type { LayoutLine } from '../layout/result';
+import {
+	wordFragmentPlacement,
+	wordGlyphAdvances,
+	wordPdfCharacterSpacing,
+	wordPdfTjOffsets,
+} from './pdf-word-advances';
 
 describe("Word's 1/600 inch glyph advances (wordGlyphAdvances, #382)", () => {
 	it('snaps complete 1,024-row chunks to round(chunkNominal) and leaves a trailing partial chunk unsnapped', () => {
@@ -81,4 +89,61 @@ describe('Word PDF uniform character spacing', () => {
 	it('leaves varying device gaps to the TJ adjustments', () => {
 		expect(wordPdfCharacterSpacing([40, 41, 40], [532, 532, 532], 12, 0, 3)).toBeUndefined();
 	});
+});
+
+it('starts Word PDF matrices on the device grid across editing-session boundaries', () => {
+	const data = readFileSync(
+		new URL('./__fixtures__/fonts/LiberationSerif-Regular.subset.ttf', import.meta.url),
+	);
+	const family = 'Liberation Serif';
+	const fonts = new PdfFontSet([{ data, family }]);
+	const face = fonts.pick(family, false, false, 'Xxxx')!;
+	let xPx = 0;
+	const fragments = ['Xxxx', ' ', 'xxxx', ' ', 'xxxxx', ' ', 'xxxxxxx', ' ', 'xxxxxx'].map(
+		(text, runIndex) => {
+			const space = text === ' ';
+			const widthPx = space ? 5.495028409090909 : face.width(text) * 16;
+			const fragment = {
+				text,
+				runIndex,
+				widthPx,
+				xPx,
+				fontFamily: family,
+				fontSizePt: 12,
+				...(space && { textRunProperties: '0009411E' }),
+			};
+			xPx += widthPx;
+			return fragment;
+		},
+	);
+	const line: LayoutLine = {
+		yPx: 0,
+		heightPx: 16,
+		fragments,
+		sourceStart: 0,
+		sourceEnd: fragments.reduce((length, fragment) => length + fragment.text.length, 0),
+	};
+	const leftMarginPx = 120;
+	const pageWidthPx = 816;
+	const positions = fragments
+		.filter((fragment) => fragment.text.trim())
+		.map(
+			(fragment) =>
+				wordFragmentPlacement(
+					line,
+					fragment,
+					leftMarginPx + fragment.xPx,
+					fonts,
+					leftMarginPx,
+					pageWidthPx,
+				)!.xPx * 0.75,
+		);
+	// Word 16, Times New Roman 12 pt, 90 pt margins and a justified line with rsidR on the spaces.
+	expect(positions.map((x) => x.toFixed(3))).toEqual([
+		'90.024',
+		'120.740',
+		'148.820',
+		'182.900',
+		'229.130',
+	]);
 });

@@ -431,7 +431,16 @@ export class DocxPdfText {
 			};
 			const shown = space ? `${text} ` : text;
 			x =
-				this.leaders?.applyWordPlacement(this.#line, fragment, x, shown, options, this.fonts) ?? x;
+				this.leaders?.applyWordPlacement(
+					this.#line,
+					fragment,
+					x,
+					shown,
+					options,
+					this.fonts,
+					this.paragraphXPx,
+					page.width / 0.75,
+				) ?? x;
 			if (fragment.textScene3d && this.rasterizeTextScenes && text.trim()) {
 				if (
 					paintFlatTextScene(page, fragment.textScene3d, {

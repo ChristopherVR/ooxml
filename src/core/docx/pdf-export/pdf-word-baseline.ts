@@ -4,6 +4,7 @@
  * (`pdf-text-extras`), not with the eager entry. DOM-free.
  */
 import { wordPdfPx } from './pdf-units';
+import type { LayoutLine } from '../layout/result';
 
 /** 1/600 inch device rows per CSS pixel. */
 const ROWS_PER_PX = 600 / 96;
@@ -94,6 +95,41 @@ export function wordPdfPageBaselinePx(baselinePx: number, pageHeightPx: number):
 /** A vertical rule's device column, measured from the left edge of the PDF page. */
 export function wordPdfPageColumnPx(xPx: number, pageWidthPx: number): number {
 	return wordPdfAxisPx(row(xPx * ROWS_PER_PX), wordPdfPx(pageWidthPx));
+}
+
+const physicalColumn = (xPx: number) =>
+	row((row(xPx * HIMETRIC_PER_PX) / HIMETRIC_PER_PX) * ROWS_PER_PX);
+const indentColumns = (widthPx: number) => Math.floor(widthPx * ROWS_PER_PX + 0.5 - 1e-9);
+
+/** Word aligns the nominal line width in whole columns before positioning its text matrices. */
+export function wordTextRunStartColumn(
+	line: LayoutLine,
+	paragraphXPx: number,
+	offsetPx: number,
+): number {
+	const first = line.fragments[0];
+	const last = line.fragments.at(-1);
+	if (first && last) {
+		const center = line.centerAlignEdgesPx;
+		const right = center?.right ?? line.rightAlignEdgePx;
+		if (right !== undefined) {
+			const width = row((last.xPx + last.widthPx - first.xPx) * ROWS_PER_PX);
+			const rightEdge = row((paragraphXPx + right) * ROWS_PER_PX);
+			const freeLeft = rightEdge - width;
+			const lineStart = center
+				? Math.floor((freeLeft + row((paragraphXPx + center.left) * ROWS_PER_PX)) / 2)
+				: freeLeft;
+			return lineStart + indentColumns(offsetPx - first.xPx);
+		}
+	}
+	if (line.textIndentPx !== undefined)
+		return physicalColumn(paragraphXPx) + indentColumns(offsetPx);
+	return physicalColumn(paragraphXPx + offsetPx);
+}
+
+/** Convert a device column to the coordinate Word writes in a PDF text matrix. */
+export function wordPdfTextRunColumnPx(column: number, pageWidthPx: number): number {
+	return wordPdfCoordinatePx(wordPdfAxisPx(column, wordPdfPx(pageWidthPx)));
 }
 
 /**

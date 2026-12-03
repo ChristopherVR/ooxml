@@ -36,7 +36,12 @@ const schema = new Schema({
 const content = (paragraphs: Paragraph[]) =>
 	paragraphs.map((p) =>
 		p.runs.map(
-			({ sourceRunPropertiesXml: _source, restoredRunPropertiesXml: _restored, ...run }) => run,
+			({
+				sourceRunPropertiesXml: _source,
+				restoredRunPropertiesXml: _restored,
+				revisionSessions: _sessions,
+				...run
+			}) => run,
 		),
 	);
 

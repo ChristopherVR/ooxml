@@ -14,6 +14,7 @@ import type { PdfTextSpacing } from '../../pdf/write/pdf-vector';
 import { encodeWinAnsi } from '../../pdf/write/pdf-fonts';
 import { isSymbolEncodedFont } from '../../text/index';
 import { wordPdfPx } from './pdf-units';
+import { wordPdfTextRunColumnPx, wordTextRunStartColumn } from './pdf-word-baseline';
 
 /** 1/600 inch device rows per CSS pixel. */
 const ROWS_PER_PX = 600 / 96;
@@ -89,12 +90,13 @@ export function wordPdfTjOffsets(
 	advanceRows: readonly number[],
 	widthsEm: readonly number[],
 	drawSizePx: number,
+	characterSpacingPx = 0,
 ): { offsets: number[]; penDeltaPx: number } {
 	const offsets: number[] = [];
 	let accRows = 0;
 	let penDeltaPx = 0;
 	for (let i = 0; i < advanceRows.length; i++) {
-		const widthPx = (widthsEm[i]! / 1000) * drawSizePx;
+		const widthPx = (widthsEm[i]! / 1000) * drawSizePx + characterSpacingPx;
 		accRows += widthPx * ROWS_PER_PX - advanceRows[i]!;
 		let tj = 0;
 		if (Math.abs(accRows) >= TJ_THRESHOLD_ROWS) {
@@ -141,6 +143,45 @@ interface PendingWord {
 	startGlyph: number;
 	glyphCount: number;
 	allowUniformSpacing: boolean;
+}
+
+/** PDF matrices restart at format boundaries along a single device advance sequence. */
+function splitWordPositions(
+	advances: readonly number[],
+	baseRows: readonly number[],
+	widthsEm: readonly number[],
+	groupStarts: readonly number[],
+	drawPx: number,
+	firstColumn: number,
+	pageWidthPx: number,
+): { offsets: number[]; positions: number[]; spacing: number[] } {
+	const offsets: number[] = [];
+	const positions: number[] = [];
+	const spacing: number[] = [];
+	let deviceRows = 0;
+	for (const [index, start] of groupStarts.entries()) {
+		const end = groupStarts[index + 1] ?? advances.length;
+		const widths = widthsEm.slice(start, end);
+		const characterSpacing = widths.every((width) => width === widths[0])
+			? (wordPdfCharacterSpacing(baseRows, widthsEm, drawPx, start, end - start) ?? 0)
+			: 0;
+		const groupOffsets = wordPdfTjOffsets(
+			advances.slice(start, end),
+			widths,
+			drawPx,
+			characterSpacing,
+		).offsets;
+		let x = wordPdfTextRunColumnPx(firstColumn + deviceRows, pageWidthPx);
+		for (let i = start; i < end; i++) {
+			const offset = groupOffsets[i - start]!;
+			offsets.push(offset);
+			positions.push(x);
+			spacing.push(characterSpacing);
+			deviceRows += advances[i]!;
+			x += ((widthsEm[i]! - offset) / 1000) * drawPx + characterSpacing;
+		}
+	}
+	return { offsets, positions, spacing };
 }
 
 const fragmentKey = (xPx: number) => Math.round(xPx * 1000);
@@ -195,6 +236,8 @@ function planLine(
 	line: LayoutLine,
 	lineOriginXPx: number,
 	fonts: PdfFontSet,
+	paragraphXPx: number,
+	pageWidthPx: number,
 ): Map<number, WordFragmentPlacement> {
 	const placements = new Map<number, WordFragmentPlacement>();
 	const fragments = line.fragments;
@@ -205,19 +248,47 @@ function planLine(
 	let runFont: PdfCidFont | undefined;
 	let runSizePx = 0;
 	let runStartXPx = 0;
+	let runStartLayoutXPx = 0;
 	let runEndLayoutXPx = 0;
 	let runNominal: number[] = [];
 	let runBase: number[] = [];
 	let runCut: number[] = [];
 	let runWidthEm: number[] = [];
 	let runWords: PendingWord[] = [];
+	let groupStarts: number[] = [];
+	let previousProperties: string | undefined;
+	let groupStartsWithSpace = false;
+
+	const recordGroup = (fragment: LayoutFragment, space = false) => {
+		if (
+			!groupStarts.length ||
+			fragment.textRunProperties !== previousProperties ||
+			(groupStartsWithSpace && !space)
+		) {
+			groupStarts.push(runNominal.length);
+			previousProperties = fragment.textRunProperties;
+			groupStartsWithSpace = space;
+		}
+	};
 
 	const flush = () => {
 		if (!runWords.length) return;
 		const drawPx = wordPdfPx(runSizePx);
 		const advances = wordGlyphAdvances(runNominal, runBase);
 		for (let i = 0; i < advances.length; i++) advances[i] = advances[i]! - runCut[i]!;
-		const { offsets } = wordPdfTjOffsets(advances, runWidthEm, drawPx);
+		const split =
+			groupStarts.length > 1 && pageWidthPx > 0
+				? splitWordPositions(
+						advances,
+						runBase,
+						runWidthEm,
+						groupStarts,
+						drawPx,
+						wordTextRunStartColumn(line, paragraphXPx, runStartLayoutXPx),
+						pageWidthPx,
+					)
+				: undefined;
+		const offsets = split?.offsets ?? wordPdfTjOffsets(advances, runWidthEm, drawPx).offsets;
 		let penPx = runStartXPx;
 		let cursor = 0;
 		for (const word of runWords) {
@@ -225,10 +296,11 @@ function planLine(
 				penPx += (runWidthEm[cursor]! / 1000) * drawPx - (offsets[cursor]! / 1000) * drawPx;
 				cursor++;
 			}
-			const startX = penPx;
-			const spacing = word.allowUniformSpacing
-				? wordPdfCharacterSpacing(advances, runWidthEm, drawPx, word.startGlyph, word.glyphCount)
-				: undefined;
+			const startX = split?.positions[cursor] ?? penPx;
+			const spacing =
+				!split && word.allowUniformSpacing
+					? wordPdfCharacterSpacing(advances, runWidthEm, drawPx, word.startGlyph, word.glyphCount)
+					: undefined;
 			const slice = offsets.slice(word.startGlyph, word.startGlyph + word.glyphCount);
 			if (spacing !== undefined) slice.fill(0);
 			for (let i = 0; i < word.glyphCount; i++) {
@@ -239,7 +311,7 @@ function planLine(
 			placements.set(word.key, {
 				xPx: startX,
 				adjustments: slice,
-				characterSpacingPx: spacing ?? 0,
+				characterSpacingPx: split?.spacing[word.startGlyph] ?? spacing ?? 0,
 			});
 		}
 		runFont = undefined;
@@ -248,6 +320,7 @@ function planLine(
 		runCut = [];
 		runWidthEm = [];
 		runWords = [];
+		groupStarts = [];
 	};
 
 	for (let index = 0; index < fragments.length; index++) {
@@ -272,10 +345,12 @@ function planLine(
 			runFont = font;
 			runSizePx = sizePx;
 			runStartXPx = lineOriginXPx + fragment.xPx;
+			runStartLayoutXPx = fragment.xPx;
 		}
 		const ppem = row(sizePx * ROWS_PER_PX);
 		const chars = [...text];
 		const startGlyph = runNominal.length;
+		recordGroup(fragment);
 		const tagCut = fragment.tagCut;
 		for (let ci = 0; ci < chars.length; ci++) {
 			const w = font.width(chars[ci]!);
@@ -291,6 +366,7 @@ function planLine(
 		if (spaced && next) {
 			const gap = Math.max(0, next.xPx + next.widthPx - fragment.xPx - fragment.widthPx);
 			if (gap > 0) {
+				recordGroup(next, true);
 				const spaceCut = next.tagCut ? next.tagCut.level + next.tagCut.tail : 0;
 				const spaceNominal = (gap + spaceCut * ROW_PX) * ROWS_PER_PX;
 				const spaceWidth = font.width(' ');
@@ -333,11 +409,13 @@ export function wordFragmentPlacement(
 	fragment: LayoutFragment,
 	shiftedXPx: number,
 	fonts: PdfFontSet,
+	paragraphXPx = 0,
+	pageWidthPx = 0,
 ): WordFragmentPlacement | undefined {
 	if (line !== cachedLine || fonts !== cachedFonts) {
 		cachedLine = line;
 		cachedFonts = fonts;
-		cachedPlan = planLine(line, shiftedXPx - fragment.xPx, fonts);
+		cachedPlan = planLine(line, shiftedXPx - fragment.xPx, fonts, paragraphXPx, pageWidthPx);
 	}
 	return cachedPlan?.get(fragmentKey(fragment.xPx));
 }
@@ -350,10 +428,12 @@ export function applyWordPlacement(
 	shown: string,
 	options: PdfTextSpacing,
 	fonts: PdfFontSet,
+	paragraphXPx: number,
+	pageWidthPx: number,
 ): number {
 	if (!line || options.kerning?.some(Boolean) || Math.abs((options.scale ?? 100) - 100) >= 0.1)
 		return x;
-	const placed = wordFragmentPlacement(line, fragment, x, fonts);
+	const placed = wordFragmentPlacement(line, fragment, x, fonts, paragraphXPx, pageWidthPx);
 	if (!placed || placed.adjustments.length !== [...shown].length) return x;
 	options.character = placed.characterSpacingPx;
 	options.scale = 100;

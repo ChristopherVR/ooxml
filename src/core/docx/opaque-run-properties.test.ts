@@ -15,6 +15,32 @@ async function fixture() {
 }
 
 describe('opaque current run properties', () => {
+	it('keeps revision sessions on their original text when replacing a paragraph run', async () => {
+		const zip = new JSZip();
+		zip.file(
+			'word/document.xml',
+			`<w:document xmlns:w="${WORD_NS}"><w:body><w:p><w:r w:rsidR="01234567" w:rsidRPr="89ABCDEF"><w:t>First</w:t></w:r><w:r><w:t>Second</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`,
+		);
+		const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+		const paragraph = expectParagraph(loaded.model.blocks[0]);
+		const firstRun = paragraph.runs[0]!;
+		const sessions = { text: '01234567', formatting: '89ABCDEF' };
+		expect(firstRun.revisionSessions).toEqual(sessions);
+		paragraph.runs = [{ text: 'New' }, firstRun, paragraph.runs[1]!];
+		for (const bytes of [
+			await loaded.save(loaded.model),
+			await saveDocx(structuredClone(loaded.model)),
+		]) {
+			const reopened = await loadDocx(bytes);
+			const runs = expectParagraph(reopened.model.blocks[0]).runs;
+			expect(runs.map((run) => [run.text, run.revisionSessions])).toEqual([
+				['New', undefined],
+				['First', sessions],
+				['Second', undefined],
+			]);
+		}
+	});
+
 	it('preserves native Word outline and shadow through tracked text export', async () => {
 		const loaded = await loadDocx(
 			new Uint8Array(

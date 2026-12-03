@@ -1,6 +1,6 @@
 // Test-only: checked accessors that keep tests readable under noUncheckedIndexedAccess.
 // Each helper throws a descriptive error instead of letting `undefined` leak into assertions.
-import type { Block, Paragraph, Table } from '../model';
+import type { Block, Paragraph, Table, TextRun } from '../model';
 
 /** Returns `items[index]`, failing the test with a clear message when it is missing. */
 export function at<T>(items: Readonly<Record<number, T>> | undefined, index: number): T {
@@ -40,6 +40,11 @@ export function paragraphWithoutXmlBases(paragraph: Paragraph) {
 		...properties
 	} = paragraph;
 	return properties;
+}
+
+/** Native reference saves generate their own editing session IDs. */
+export function withoutRevisionSessions({ revisionSessions: _sessions, ...run }: TextRun) {
+	return run;
 }
 
 /** Narrows a block to a table. */
