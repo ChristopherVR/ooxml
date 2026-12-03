@@ -197,15 +197,19 @@ export function paintCellText(
 	spillBounds?: (textWidth: number) => { left: number; right: number },
 	calcProfile = false,
 	clip = box,
+	deviceScale = 1,
 ): void {
 	if (!view.text) return;
 	const font: FontView = view.font;
 	const { x, y, w, h } = box;
 	const padding = calcProfile ? CALC_CELL_PADDING : 3;
 	const available = Math.max(0, w - 2 * padding - view.indentPx);
+	const deviceUnit = CALC_PRINT_UNIT / deviceScale;
+	const printSize = (size: number) =>
+		calcProfile ? Math.round(size / deviceUnit) * deviceUnit : size;
 	const style = {
 		family: font.family,
-		size: font.sizePx,
+		size: printSize(font.sizePx),
 		bold: font.bold,
 		italic: font.italic,
 		latinLigatures: calcProfile,
@@ -216,7 +220,11 @@ export function paintCellText(
 			: undefined;
 	const rich = runs?.map(({ text, font }) => ({
 		font,
-		layout: staticPdfText(text, { ...font, size: font.sizePx, latinLigatures: calcProfile }, fonts),
+		layout: staticPdfText(
+			text,
+			{ ...font, size: printSize(font.sizePx), latinLigatures: calcProfile },
+			fonts,
+		),
 	}));
 	const richWidth = rich?.reduce((width, { layout }) => width + layout.width, 0);
 	const measure = (text: string) =>
@@ -259,12 +267,12 @@ export function paintCellText(
 	}
 	const lines = view.wrap ? wrapPdfText(source, available, measure) : source.split(/\r\n|\r|\n/);
 	const calcMultiline = calcProfile && !view.verticalText && lines.length > 1;
-	const face =
-		calcProfile &&
-		((calcMultiline && view.wrap) || view.vAlign === 'center') &&
-		fonts.has(font.family)
-			? fonts.pick(font.family, font.bold, font.italic, '')?.font
+	const printFont =
+		calcProfile && fonts.has(font.family)
+			? fonts.pick(font.family, font.bold, font.italic, '')
 			: undefined;
+	const face =
+		(calcMultiline && view.wrap) || view.vAlign === 'center' ? printFont?.font : undefined;
 	const lineHeight =
 		style.size * (face ? (face.ascent - face.descent) / face.unitsPerEm : calcMultiline ? 1 : 1.2);
 	const textHeight = lines.length * lineHeight;
@@ -276,8 +284,20 @@ export function paintCellText(
 				: 1;
 	const naturalBaseline = view.vAlign === 'center' || calcMultiline;
 	const ascent = face && naturalBaseline ? face.ascent / face.unitsPerEm : 0.92;
-	const firstBaseline =
+	let firstBaseline =
 		y + (calcProfile && view.vAlign === 'center' ? top : Math.max(1, top)) + style.size * ascent;
+	if (
+		printFont &&
+		view.vAlign === 'bottom' &&
+		!rich &&
+		!view.rotation &&
+		lines.length === 1 &&
+		h >= style.size * 1.18
+	) {
+		const metrics = printFont.font;
+		const descent = printSize((-metrics.descent * style.size) / metrics.unitsPerEm);
+		firstBaseline = y + h - CALC_CELL_PADDING - descent;
+	}
 	const ink = parseColor(font.color);
 	const spill = spillBounds?.(
 		lines.reduce((widest, line) => Math.max(widest, measure(line)), 0) +
@@ -333,7 +353,7 @@ export function paintCellText(
 			view.hAlign === 'center' || view.hAlign === 'centerContinuous'
 				? (w - width) / 2
 				: view.hAlign === 'right'
-					? w - padding - view.indentPx - width
+					? w - padding - view.indentPx - width + (calcProfile ? deviceUnit : 0)
 					: padding + view.indentPx;
 		if (
 			!view.rotation &&

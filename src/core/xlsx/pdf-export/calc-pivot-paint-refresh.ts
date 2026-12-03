@@ -64,6 +64,7 @@ export function refreshedPivotsOnPage(
 			viewAt: (row: number, col: number) => CellView,
 			warn: (message: string) => void,
 			withGrid: boolean,
+			deviceScale: number,
 		) {
 			for (const { saved, grid, layout, firstRow, firstCol } of onPage) {
 				const { start } = layout.range;
@@ -96,7 +97,7 @@ export function refreshedPivotsOnPage(
 						cells.push({ view, box });
 					}
 					for (const { view, box } of cells)
-						paintCellText(page, view, box, fonts, warn, undefined, true);
+						paintCellText(page, view, box, fonts, warn, undefined, true, box, deviceScale);
 				}
 			}
 		},

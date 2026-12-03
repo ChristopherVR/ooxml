@@ -440,14 +440,16 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 								: undefined;
 					if (calcProfile) {
 						const target = calcUsesEditText(view, box, fonts) ? editText : plainText;
-						target.push(() => paintCellText(page, view, box, fonts, warn, spillBounds, true, clip));
+						target.push(() =>
+							paintCellText(page, view, box, fonts, warn, spillBounds, true, clip, scale),
+						);
 					} else paintCellText(page, view, box, fonts, warn, spillBounds, false, clip);
 				}
 			}
 			edges?.flush();
 			for (const paint of plainText) paint();
 			for (const paint of editText) paint();
-			refreshes?.paint(page, fonts, baseViewAt, warn, grid);
+			refreshes?.paint(page, fonts, baseViewAt, warn, grid, scale);
 			const firstRow = printed.rows.findIndex((row) => row >= printed.range.start.row);
 			if (drawings.length && firstRow >= 0 && firstCol >= 0) {
 				const sheetLeft = metrics.colLeft(printed.range.start.col);

@@ -26,7 +26,7 @@ export interface PivotPrintLayout {
 }
 
 export const FRAME: EdgeView = { widthPx: 8 / 3, style: 'solid', color: '#000000' };
-const RULE: EdgeView = { ...FRAME, widthPx: 4 / 3 };
+export const RULE: EdgeView = { ...FRAME, widthPx: 4 / 3 };
 export const TOTAL = 'Total Result';
 
 export function pivotCell(

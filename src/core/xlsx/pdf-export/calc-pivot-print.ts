@@ -15,7 +15,14 @@ import { att, boolAttr, decodeEscapes, numAttr, xChildren, xFirst } from '../rea
 import { pivotSourceFormats } from './calc-pivot-formats';
 import type { PdfCellView } from './paint-cell';
 import { refreshCalcTabularPivot, type CalcPivotRefresh } from './calc-pivot-refresh';
-import { FRAME, TOTAL, pivotCell, type PivotPrintLayout, type PivotRow } from './calc-pivot-style';
+import {
+	FRAME,
+	RULE,
+	TOTAL,
+	pivotCell,
+	type PivotPrintLayout,
+	type PivotRow,
+} from './calc-pivot-style';
 
 const entries = (root: XmlElement, group: string, item: string): XmlElement[] => {
 	const parent = xFirst(root, group);
@@ -262,14 +269,22 @@ export function calcPivotPrint(workbook: Workbook, sheetIndex: number, source?: 
 		if (pivot?.singleMeasureHeader)
 			return singleMeasureCell(pivot, workbook, sheet, row, col, viewAt);
 		const view = viewAt(row, col);
-		if (
+		const filter =
 			!pivot &&
-			layouts.some(
+			layouts.find(
 				({ emptyPageFilter, range }) =>
-					emptyPageFilter && row === range.start.row - 2 && col === range.start.col + 1,
-			)
-		)
-			return { ...view, text: '(empty)' };
+					emptyPageFilter &&
+					row === range.start.row - 2 &&
+					(col === range.start.col || col === range.start.col + 1),
+			);
+		if (filter) {
+			if (col === filter.range.start.col) return { ...view, borders: {} };
+			return {
+				...view,
+				text: '(empty)',
+				borders: { top: RULE, right: RULE, bottom: RULE, left: RULE },
+			};
+		}
 		return pivot ? pivotCell(pivot, row, col, view) : view;
 	};
 	return { view, refreshes };
