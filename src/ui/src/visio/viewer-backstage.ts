@@ -30,6 +30,9 @@ import {
 import type { HostFontsOption } from '../fonts/host-fonts';
 import { registerFrameFonts } from '../fonts/frame-fonts';
 
+/** How long a print frame stays when the browser never reports afterprint. */
+const PRINT_FRAME_TIMEOUT_MS = 60_000;
+
 /** What the backstage needs from the element; every action delegates to existing APIs. */
 export interface BackstageHost {
 	root: ShadowRoot;
@@ -460,14 +463,16 @@ export class ViewerBackstage {
 		target.body.style.margin = '0';
 		target.body.append(clone);
 		const fonts = registerFrameFonts(target, this.host.fonts?.());
-		view.addEventListener(
-			'afterprint',
-			() => {
-				fonts?.dispose();
-				frame.remove();
-			},
-			{ once: true },
-		);
+		let safety: ReturnType<typeof setTimeout> | undefined;
+		const cleanup = () => {
+			clearTimeout(safety);
+			view.removeEventListener('afterprint', cleanup);
+			fonts?.dispose();
+			frame.remove();
+		};
+		view.addEventListener('afterprint', cleanup, { once: true });
+		// A browser that never fires afterprint must not leave the hidden frame behind.
+		safety = setTimeout(cleanup, PRINT_FRAME_TIMEOUT_MS);
 		const print = () => {
 			view.focus();
 			view.print();

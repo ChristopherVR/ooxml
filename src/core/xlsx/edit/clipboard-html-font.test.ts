@@ -35,6 +35,13 @@ describe('a font name in clipboard HTML', () => {
 		expect(parsed?.data[0]?.[0]?.style?.font.name).toBe('Ünï 9 Font');
 	});
 
+	it('quotes a name with a word that starts with a digit, which is not a CSS identifier', () => {
+		expect(cssFamilyName('Source Sans 3')).toBe('"Source Sans 3"');
+		expect(cssFamilyName('Ünï 9 Font')).toBe('"Ünï 9 Font"');
+		expect(cssFamilyName("Kid's Font")).toBe('"Kid\'s Font"');
+		expect(cssFamilyName('inherit')).toBe('"inherit"');
+	});
+
 	it('drops line breaks and angle brackets from a quoted name', () => {
 		expect(cssFamilyName('A\n;b</style>')).toBe('"A;b/style"');
 		expect(cssFamilyName('\n')).toBeUndefined();

@@ -4,7 +4,10 @@
  * must be a plain CSS colour. Anything else is dropped, never escaped into the rule.
  */
 
-const PLAIN_FAMILY = /^[a-z][\w -]{0,99}$/iu;
+// A plain name is single-space separated CSS identifiers: a word that starts with a digit is a
+// number token and would drop the whole declaration, so such a name is quoted instead.
+const PLAIN_FAMILY = /^-?[\p{L}_][\p{L}\p{N}_-]*(?: -?[\p{L}_][\p{L}\p{N}_-]*)*$/u;
+const CSS_WIDE = /^(?:inherit|initial|unset|revert|revert-layer|default)$/iu;
 // Quote, backslash, line breaks (which end a CSS string), angle brackets (`</style>`) and controls.
 const STRING_BREAKERS = /["\\<>\u0000-\u001f\u007f\u2028\u2029]/gu;
 
@@ -14,7 +17,9 @@ const STRING_BREAKERS = /["\\<>\u0000-\u001f\u007f\u2028\u2029]/gu;
  */
 export function quotedFontName(name: string): string | undefined {
 	const trimmed = name.trim();
-	if (PLAIN_FAMILY.test(trimmed)) return trimmed;
+	if (trimmed.length <= 100 && PLAIN_FAMILY.test(trimmed) && !CSS_WIDE.test(trimmed)) {
+		return trimmed;
+	}
 	const cleaned = trimmed.replace(STRING_BREAKERS, '');
 	return cleaned ? `"${cleaned}"` : undefined;
 }

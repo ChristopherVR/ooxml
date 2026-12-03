@@ -6,6 +6,9 @@ import type { ClipboardCells } from './types';
 export const escapeHtml = (text: string): string =>
 	text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+const PLAIN_FAMILY = /^-?[\p{L}_][\p{L}\p{N}_-]*(?: -?[\p{L}_][\p{L}\p{N}_-]*)*$/u;
+const CSS_WIDE = /^(?:inherit|initial|unset|revert|revert-layer|default)$/iu;
+
 /**
  * A font name as one CSS family: the name as it is when it is plain words, otherwise quoted with
  * nothing in it that could end the string, so a name cannot add a declaration (a `url()` that
@@ -13,8 +16,11 @@ export const escapeHtml = (text: string): string =>
  */
 export function cssFamilyName(name: string): string | undefined {
 	const trimmed = name.trim();
-	if (/^[\p{L}][\p{L}\p{N} _-]{0,99}$/u.test(trimmed)) return trimmed;
-	const cleaned = trimmed.replace(/[\x00-\x1f\x7f\p{Zl}\p{Zp}"'\\<>]/gu, '');
+	// Identifier words only: a word that starts with a digit would make the declaration invalid.
+	if (trimmed.length <= 100 && PLAIN_FAMILY.test(trimmed) && !CSS_WIDE.test(trimmed)) {
+		return trimmed;
+	}
+	const cleaned = trimmed.replace(/[\x00-\x1f\x7f\p{Zl}\p{Zp}"\\<>]/gu, '');
 	return cleaned ? `"${cleaned}"` : undefined;
 }
 
