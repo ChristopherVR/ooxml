@@ -421,7 +421,33 @@ it('centers a scaled Calc title using its unrounded font size', async () => {
 	});
 	const { spans } = await (await openPdf(bytes)).page(0);
 	expect(spans).toHaveLength(1);
-	expect(spans[0]?.x).toBeCloseTo(56.381, 3);
+	expect(spans[0]?.x).toBeCloseTo(56.387, 3);
+});
+
+it('positions scaled Calc baselines for bottom and center alignment', async () => {
+	const workbook = createWorkbook();
+	const sheet = workbook.sheets[0]!;
+	const normal = workbook.styles[0]!;
+	workbook.styles.push({ ...normal, font: { name: 'Arial', size: 11 } });
+	workbook.styles.push({ ...workbook.styles[1]!, alignment: { vertical: 'center' } });
+	sheet.rowInfo.set(0, { height: 29, customHeight: true });
+	putCell(sheet, 0, 0, { value: 'Bottom', styleId: 1 });
+	putCell(sheet, 0, 1, { value: 'Center', styleId: 2 });
+	createEditSession(workbook).setPageSetup(0, { scale: 37 });
+	const font = readFileSync(
+		new URL(
+			'../../docx/pdf-export/__fixtures__/fonts/LiberationSans-Regular.subset.ttf',
+			import.meta.url,
+		),
+	);
+	const { bytes } = await exportXlsxPdf(workbook, {
+		printProfile: 'calc',
+		fonts: [{ family: 'Arial', data: font }],
+	});
+	const { spans } = await (await openPdf(bytes)).page(0);
+	expect(spans.map(({ text }) => text)).toEqual(['Bottom', 'Center']);
+	expect(spans[0]?.y).toBeCloseTo(63.348, 3);
+	expect(spans[1]?.y).toBeCloseTo(60.647, 3);
 });
 
 it('embeds supplied fonts requested by their localized Chinese family names', async () => {

@@ -243,6 +243,13 @@ export function paintCellText(
 	const available = Math.max(0, w - 2 * padding - view.indentPx);
 	const deviceUnit = CALC_PRINT_UNIT / deviceScale;
 	const deviceSize = (size: number) => Math.round(size / deviceUnit) * deviceUnit;
+	// At scaled print sizes Calc gets ascent and descent from the 720 DPI PDF device.
+	const printerPixel = 96 / 720 / deviceScale;
+	const printerMetric = (size: number, ratio: number) => {
+		const pixels = Math.round(size / printerPixel);
+		const height = Math.round(pixels * ratio) * printerPixel;
+		return Math.round(height / CALC_PRINT_UNIT) * CALC_PRINT_UNIT;
+	};
 	// Calc writes font sizes and text positions in PDF points to three decimal places.
 	const millipoints = (72 / 96) * deviceScale * 1000;
 	const printCoordinate = (value: number) =>
@@ -324,14 +331,22 @@ export function paintCellText(
 		calcProfile && fonts.has(font.family)
 			? fonts.pick(font.family, font.bold, font.italic, '')
 			: undefined;
+	const scaledPrintFont = printFont !== undefined && deviceScale !== 1;
+	const penGrid = scaledPrintFont ? CALC_PRINT_UNIT : deviceUnit;
 	const face = calcMultiline || view.vAlign === 'center' ? printFont?.font : undefined;
 	const editMetric = (height: number) => Math.round(height / CALC_PRINT_UNIT) * CALC_PRINT_UNIT;
+	const scaledCenter = face && scaledPrintFont && view.vAlign === 'center';
+	const centerAscent = scaledCenter
+		? printerMetric(style.size, face.ascent / face.unitsPerEm)
+		: undefined;
 	const lineHeight =
-		face && calcMultiline
-			? editMetric((style.size * face.ascent) / face.unitsPerEm) +
-				editMetric((-style.size * face.descent) / face.unitsPerEm)
-			: style.size *
-				(face ? (face.ascent - face.descent) / face.unitsPerEm : calcMultiline ? 1 : 1.2);
+		centerAscent !== undefined && face
+			? centerAscent + printerMetric(style.size, -face.descent / face.unitsPerEm)
+			: face && calcMultiline
+				? editMetric((style.size * face.ascent) / face.unitsPerEm) +
+					editMetric((-style.size * face.descent) / face.unitsPerEm)
+				: style.size *
+					(face ? (face.ascent - face.descent) / face.unitsPerEm : calcMultiline ? 1 : 1.2);
 	const textHeight = lines.length * lineHeight;
 	const top =
 		view.vAlign === 'center'
@@ -342,7 +357,9 @@ export function paintCellText(
 	const naturalBaseline = view.vAlign === 'center' || calcMultiline;
 	const ascent = face && naturalBaseline ? face.ascent / face.unitsPerEm : 0.92;
 	let firstBaseline =
-		y + (calcProfile && view.vAlign === 'center' ? top : Math.max(1, top)) + style.size * ascent;
+		y +
+		(calcProfile && view.vAlign === 'center' ? top : Math.max(1, top)) +
+		(centerAscent === undefined ? style.size * ascent : centerAscent + CALC_PRINT_UNIT / 2);
 	if (
 		printFont &&
 		view.vAlign === 'bottom' &&
@@ -356,14 +373,16 @@ export function paintCellText(
 			const descentEm =
 				CALC_REFERENCE_DESCENT.get(face.family.toLowerCase()) ??
 				-face.font.descent / face.font.unitsPerEm;
-			return deviceSize(descentEm * size);
+			return deviceScale === 1 ? deviceSize(descentEm * size) : printerMetric(size, descentEm);
 		};
 		let descent = descentFor(baselineFont, style.size);
 		for (const { font } of rich ?? []) {
 			const face = fonts.has(font.family) && fonts.pick(font.family, font.bold, font.italic, '');
 			if (face) descent = Math.max(descent, descentFor(face, printSize(font.sizePx)));
 		}
-		firstBaseline = y + h - CALC_CELL_PADDING - descent - (lines.length - 1) * lineHeight;
+		// Calc converts the scaled text margin from 20 twips to 35 whole document units.
+		const bottomPad = deviceScale === 1 ? CALC_CELL_PADDING : 35 * CALC_PRINT_UNIT;
+		firstBaseline = y + h - bottomPad - descent - (lines.length - 1) * lineHeight;
 	}
 	const ink = parseColor(font.color);
 	const spill = spillBounds?.(
@@ -428,9 +447,13 @@ export function paintCellText(
 			calcProfile && !view.shrink && !rich ? (width * font.sizePx) / style.size : width;
 		const centered = view.hAlign === 'center' || view.hAlign === 'centerContinuous';
 		const left = centered
-			? (w - (deviceScale !== 1 && printFont ? alignmentWidth : width)) / 2
+			? (w - (scaledPrintFont ? alignmentWidth : width)) / 2
 			: view.hAlign === 'right'
-				? w - padding - view.indentPx - alignmentWidth + (calcProfile ? deviceUnit : 0)
+				? w -
+					padding -
+					view.indentPx -
+					(scaledPrintFont ? width : alignmentWidth) +
+					(calcProfile ? penGrid : 0)
 				: padding + view.indentPx;
 		if (
 			!view.rotation &&
@@ -442,7 +465,7 @@ export function paintCellText(
 		if (!view.rotation && baseline > y + h + style.size) break;
 		let pen =
 			calcProfile && (view.hAlign === 'right' || centered)
-				? Math.round((x + left) / deviceUnit) * deviceUnit
+				? Math.round((x + left) / penGrid) * penGrid
 				: x + left;
 		for (const run of rich ??
 			(text ? [{ font: { ...font, sizePx: style.size }, layout: text }] : [])) {
