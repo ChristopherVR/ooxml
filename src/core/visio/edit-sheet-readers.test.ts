@@ -1,0 +1,155 @@
+import JSZip from 'jszip';
+import { describe, expect, it } from 'vitest';
+import { editVsdx, type VisioEdit } from './edit';
+import { cell, fixture, section, shape } from './test-fixtures';
+
+const len = (name: string, value: number, formula = '') =>
+	`<Cell N="${name}" V="${value}" U="DL"${formula ? ` F="${formula}"` : ''}/>`;
+const reader = (formula: string) =>
+	section('User', `<Row N="W"><Cell N="Value" V="3" U="DL" F="${formula}"/></Row>`);
+const part = async (bytes: Uint8Array, name: string) =>
+	(await (await JSZip.loadAsync(bytes)).file(name)!.async('string')) as string;
+const outcome = async (bytes: Uint8Array, edit: VisioEdit) =>
+	editVsdx(bytes, [edit]).then(
+		(saved) => ({ saved }),
+		(error: { code?: string }) => ({ code: error.code }),
+	);
+
+const shapeData = (extra = '') =>
+	cell('PinX', 2) +
+	cell('PinY', 2) +
+	cell('Width', 3) +
+	cell('Height', 1) +
+	section(
+		'Property',
+		`<Row N="Cost">${cell('Value', 5)}${cell('Label', 'Cost')}${cell('Type', 2)}</Row>`,
+	) +
+	extra;
+const dataSource = (formula: string, document = '') =>
+	fixture({
+		document,
+		pages: [
+			{
+				id: '0',
+				contents: `<Shapes>${shape('1', shapeData())}</Shapes>`,
+				pageCells: reader(formula),
+			},
+		],
+	});
+const setCost: VisioEdit = {
+	type: 'set-shape-data',
+	pageId: '0',
+	shapeId: '1',
+	row: 'Cost',
+	data: { label: 'Cost', prompt: '', type: 'number', format: '', value: '9' },
+};
+
+describe('a Shape Data row read from a page or document sheet', () => {
+	it('is refused for a page sheet reader, as for a page reader', async () => {
+		const result = await outcome(await dataSource('Sheet.1!Prop.Cost*1'), setCost);
+		expect(result).toMatchObject({ code: 'UNSUPPORTED_SHAPE_DATA_EDIT' });
+	});
+	it('is refused for a document sheet reader', async () => {
+		const document = `<DocumentSheet>${section('User', `<Row N="X"><Cell N="Value" V="3" U="DL" F="Pages[Page 1]!Sheet.1!Prop.Cost*1"/></Row>`)}</DocumentSheet>`;
+		const bytes = await fixture({
+			document,
+			pages: [{ id: '0', contents: `<Shapes>${shape('1', shapeData())}</Shapes>` }],
+		});
+		expect(await outcome(bytes, setCost)).toMatchObject({ code: 'UNSUPPORTED_SHAPE_DATA_EDIT' });
+	});
+	it('does not refuse a sheet formula that reads another row', async () => {
+		const result = await outcome(await dataSource('Sheet.1!Width*1'), setCost);
+		expect('saved' in result).toBe(true);
+	});
+});
+
+const controlShape = (extra = '') =>
+	shape(
+		'1',
+		cell('PinX', 2) +
+			cell('PinY', 2) +
+			len('Width', 2) +
+			len('Height', 1) +
+			len('LocPinX', 1, 'Width*0.5') +
+			len('LocPinY', 0.5, 'Height*0.5') +
+			`<Section N="Control"><Row N="Row_1">${len('X', 0.2)}${len('Y', 1)}${cell('XCon', 0)}${cell('YCon', 1)}${cell('CanGlue', 0)}</Row></Section>` +
+			extra,
+	);
+const drag: VisioEdit = {
+	type: 'set-control',
+	pageId: '0',
+	shapeId: '1',
+	row: 'Row_1',
+	x: 0.5,
+};
+const document = (formula: string) =>
+	`<DocumentSheet>${section('User', `<Row N="X"><Cell N="Value" V="3" U="DL" F="${formula}"/></Row>`)}</DocumentSheet>`;
+
+describe('a control handle read from a page or document sheet', () => {
+	const build = (pageFormula = '', documentFormula = '') =>
+		fixture({
+			document: documentFormula ? document(documentFormula) : '',
+			pages: [
+				{
+					id: '0',
+					contents: `<Shapes>${controlShape()}</Shapes>`,
+					...(pageFormula ? { pageCells: reader(pageFormula) } : {}),
+				},
+			],
+		});
+	it('is refused for a page sheet reader', async () => {
+		expect(await outcome(await build('Sheet.1!Controls.Row_1*1'), drag)).toMatchObject({
+			code: 'EDIT_UNSUPPORTED_DEPENDENCY',
+		});
+	});
+	it('is refused for a document sheet reader', async () => {
+		expect(
+			await outcome(await build('', 'Pages[Page 1]!Sheet.1!Controls.Row_1*1'), drag),
+		).toMatchObject({ code: 'EDIT_UNSUPPORTED_DEPENDENCY' });
+	});
+	it('still saves when the sheets read something else', async () => {
+		const result = await outcome(await build('Sheet.1!Width*1'), drag);
+		expect('saved' in result).toBe(true);
+	});
+});
+
+const actionMaster = shape(
+	'6',
+	cell('PinX', 2) +
+		cell('PinY', 2) +
+		cell('Width', 2) +
+		cell('Height', 1) +
+		cell('LocPinX', 1, 'Width*0.5') +
+		cell('LocPinY', 0.5, 'Height*0.5') +
+		`<Section N="Actions"><Row N="Row_1">${cell('Menu', 'Show', 'IF(Geometry2.NoShow=1,&quot;Show&quot;,&quot;Hide&quot;)')}${cell('Action', 0, 'SETF(GetRef(Geometry2.NoShow),NOT(Geometry2.NoShow))')}${cell('Checked', 0)}${cell('Disabled', 0)}</Row></Section>` +
+		`<Section N="Geometry" IX="0">${cell('NoFill', 0)}</Section>` +
+		`<Section N="Geometry" IX="1">${cell('NoFill', 1)}${cell('NoShow', 1)}</Section>`,
+	'Type="Shape"',
+);
+describe('an action target read from a page sheet', () => {
+	const build = (formula: string) =>
+		fixture({
+			masters: [{ id: '2', shapes: actionMaster }],
+			pages: [
+				{
+					id: '0',
+					contents: `<Shapes><Shape ID="1" Type="Shape" Master="2">${cell('PinX', 2)}${cell('PinY', 6)}</Shape></Shapes>`,
+					pageCells: reader(formula),
+				},
+			],
+		});
+	const run: VisioEdit = { type: 'run-action', pageId: '0', shapeId: '1', row: 'Row_1' };
+	it('is refused when a sheet formula reads the cell the action sets', async () => {
+		expect(await outcome(await build('Sheet.1!Geometry2.NoShow*1'), run)).toMatchObject({
+			code: 'EDIT_UNSUPPORTED_DEPENDENCY',
+		});
+	});
+	it('runs when the sheet reads something else, leaving pages.xml alone', async () => {
+		const source = await build('Sheet.1!Width*1');
+		const result = await outcome(source, run);
+		if (!('saved' in result)) throw new Error(String(result.code));
+		expect(await part(result.saved.bytes, 'visio/pages/pages.xml')).toBe(
+			await part(source, 'visio/pages/pages.xml'),
+		);
+	});
+});

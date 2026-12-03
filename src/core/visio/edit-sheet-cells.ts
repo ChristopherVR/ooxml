@@ -12,6 +12,7 @@ import {
 import type { MasterTemplate } from './edit-text-instance';
 import { visioFormulaCachedValue } from './formula';
 import { fail } from './package-common';
+import { visioRecalculationContext } from './edit-recalculate-context';
 import { attribute, children } from './sheet';
 
 const format = (value: number) => String(Object.is(value, -0) ? 0 : value);
@@ -91,7 +92,12 @@ export function commitSheetCells(
 	};
 	for (const write of writes) touch(scope.owner(write.cell), write.cell.names);
 	for (const cache of caches) touch(cache.sheet, cache.cell.names);
-	assertNoPageDependents(root, sheet.instance, changed, check);
+	// The page sheet of this page and the document sheet may read the shape too.
+	const context = visioRecalculationContext(roots);
+	const stored = [context?.pageSheets.get(pageId), context?.documentSheet].filter(
+		(node): node is Element => node !== undefined,
+	);
+	assertNoPageDependents(root, sheet.instance, changed, check, stored);
 	for (const write of writes) {
 		const created = !write.cell.local;
 		const node = writeInstanceCell(scope.owner(write.cell), write.cell, format(write.value));

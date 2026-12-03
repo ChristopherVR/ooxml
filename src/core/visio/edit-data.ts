@@ -129,7 +129,7 @@ export async function editVsdxData(
 		if (!page) return false;
 		const shape = shapeDataOwner(page, shapeId);
 		const names = visioLinkedRowNames(set.columns);
-		assertShapeDataUnreferenced(roots.values(), new Set(names), check);
+		assertShapeDataUnreferenced(roots, new Set(names), check);
 		set.columns.forEach((column, index) =>
 			writePropertyRow(
 				shape,

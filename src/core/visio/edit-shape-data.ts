@@ -1,6 +1,7 @@
 import { attribute, children } from './sheet';
 import { fail } from './package-common';
 import { executableCellFormula } from './cell-formula';
+import { visioRecalculationContext } from './edit-recalculate-context';
 import {
 	VISIO_SHAPE_DATA_TYPES,
 	type VisioShapeDataEdit,
@@ -63,10 +64,17 @@ const isCalloutFieldCell = (cell: Element): boolean =>
 
 /** Refuse when a ShapeSheet formula anywhere reads one of the rows being changed. */
 export function assertShapeDataUnreferenced(
-	roots: Iterable<Element>,
+	pages: ReadonlyMap<string, Element>,
 	rows: ReadonlySet<string>,
 	check: () => void,
 ): void {
+	// The page sheets and the document sheet hold formulas too (they are kept outside the page parts).
+	const context = visioRecalculationContext(pages);
+	const roots = [
+		...pages.values(),
+		...(context?.pageSheets.values() ?? []),
+		...(context?.documentSheet ? [context.documentSheet] : []),
+	];
 	if (!rows.size) return;
 	const names = [...rows].map((name) => name.replace(/[^\w]/g, ''));
 	const pattern = new RegExp(`\\bProp\\.(?:${names.join('|')})\\b`, 'i');
@@ -210,7 +218,7 @@ export function applyShapeDataEdit(
 	const root = roots.get(edit.pageId);
 	if (!root) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
 	const shape = shapeDataOwner(root, edit.shapeId);
-	assertShapeDataUnreferenced(roots.values(), new Set([edit.row]), check);
+	assertShapeDataUnreferenced(roots, new Set([edit.row]), check);
 	if (edit.data) return writePropertyRow(shape, edit.row, edit.data);
 	if (!removePropertyRow(shape, edit.row))
 		fail('EDIT_TARGET_NOT_FOUND', 'The Shape Data row does not exist on this shape.');
