@@ -28,7 +28,8 @@ function* walk(directory) {
 export function unassignedVars(code) {
 	const found = [];
 	for (const [, name] of code.matchAll(BARE_VAR)) {
-		const escaped = name.replace(/\$/g, '\\$');
+		// Escape every regular-expression metacharacter, the backslash included, not only `$`.
+		const escaped = name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 		const assigned = new RegExp(`(^|[^\\w$.])${escaped}\\s*(=[^=>]|\\|\\|=|\\?\\?=|&&=)`, 'm');
 		if (!assigned.test(code)) found.push(name);
 	}
