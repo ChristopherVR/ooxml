@@ -87,6 +87,26 @@ describe('exportDocxPdf', () => {
 		expect(text).toContain('Text in the rectangle');
 	});
 
+	it('paints the three bands of Word’s standard 3-D page border', async () => {
+		const sides = [
+			['top', 'threeDEmboss'],
+			['left', 'threeDEmboss'],
+			['bottom', 'threeDEngrave'],
+			['right', 'threeDEngrave'],
+		].map(([side, style]) => `<w:${side} w:val="${style}" w:sz="6" w:space="24" w:color="auto"/>`);
+		const { model } = await docx(
+			paragraph('Body'),
+			{},
+			'',
+			`<w:pgBorders>${sides.join('')}</w:pgBorders>`,
+		);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const { content } = inspect(bytes);
+		expect(content).toContain('0.753 g\n26.16 767.28 559.8 0.72 re\nf*');
+		expect(content).toContain('0.376 g\n26.16 766.56 559.8 0.72 re\nf*');
+		expect(content).toContain('0 g\n26.16 765.84 559.8 0.72 re\nf*');
+	});
+
 	it.each([
 		[899794, 179999, '70.8 721.2 m\n84.95 721.2 l'],
 		[899795, 180000, '70.85 721.15 m\n85 721.15 l'],

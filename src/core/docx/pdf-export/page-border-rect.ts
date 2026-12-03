@@ -1,4 +1,5 @@
 import type { PageBorders } from '../index';
+import { beveledPageBorderBands, type PageBorderBand } from './page-border-bands';
 
 /** The page geometry the border box is measured from (pixels at 96 DPI). */
 export interface BorderPage {
@@ -13,6 +14,13 @@ export interface BorderPage {
 
 const POINT = 4 / 3;
 
+export interface PageBorderFrame {
+	leftPx: number;
+	topPx: number;
+	widthPx: number;
+	heightPx: number;
+}
+
 /**
  * The box a section's page borders are drawn inside on one page, or null when they do not show on
  * it (`w:display`). Each side sits `w:space` points from the page edge (default) or from the text
@@ -21,7 +29,7 @@ const POINT = 4 / 3;
 export function pageBorderRect(
 	page: BorderPage,
 	borders: PageBorders,
-): { leftPx: number; topPx: number; widthPx: number; heightPx: number } | null {
+): (PageBorderFrame & { bands?: PageBorderBand[] }) | null {
 	if (borders.display === 'firstPage' && page.pageInSection !== 0) return null;
 	if (borders.display === 'notFirstPage' && page.pageInSection === 0) return null;
 	const fromText = borders.offsetFrom === 'text';
@@ -35,10 +43,12 @@ export function pageBorderRect(
 	const top = Math.max(0, fromText ? page.marginTopPx - space('top') : space('top'));
 	const right = Math.max(0, fromText ? page.marginRightPx - space('right') : space('right'));
 	const bottom = Math.max(0, fromText ? page.marginBottomPx - space('bottom') : space('bottom'));
-	return {
+	const rect = {
 		leftPx: left,
 		topPx: top,
 		widthPx: Math.max(0, page.widthPx - left - right),
 		heightPx: Math.max(0, page.heightPx - top - bottom),
 	};
+	const bands = beveledPageBorderBands(borders, rect);
+	return bands ? { ...rect, bands } : rect;
 }

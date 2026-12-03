@@ -86,7 +86,7 @@ function lineNumbering(
 		lineNumberSettings: {
 			countBy: Math.max(1, parseUnsignedInteger(getW(element, 'countBy')) ?? 1),
 			start: (parseUnsignedInteger(getW(element, 'start')) ?? 0) + 1,
-			restart: restart === 'newPage' || restart === 'newSection' ? restart : 'continuous',
+			restart: restart === 'continuous' || restart === 'newSection' ? restart : 'newPage',
 			...(distance !== undefined ? { distanceTwips: distance } : {}),
 		},
 	};

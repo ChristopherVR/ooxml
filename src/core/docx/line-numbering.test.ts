@@ -15,6 +15,11 @@ const xmlOf = async (bytes: Uint8Array) =>
 	(await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string');
 
 describe('line numbering', () => {
+	it('restarts on each page when there is no explicit restart mode', async () => {
+		const { model } = await load('<w:sectPr><w:lnNumType w:countBy="1"/></w:sectPr>');
+		expect(model.sections?.[0]?.lineNumberSettings?.restart).toBe('newPage');
+	});
+
 	it('reads w:lnNumType values', async () => {
 		const loaded = await load(
 			'<w:sectPr><w:lnNumType w:countBy="5" w:start="3" w:distance="360" w:restart="newPage"/></w:sectPr>',

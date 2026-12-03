@@ -18,7 +18,7 @@ export function pageBorderBox(page: BorderPage, borders: PageBorders): HTMLEleme
 		right: cssBorderSide(borders.right),
 	};
 	const rect = pageBorderRect(page, borders);
-	if (!rect || !Object.values(css).some(Boolean)) return null;
+	if (!rect || (!rect.bands && !Object.values(css).some(Boolean))) return null;
 	const box = document.createElement('div');
 	box.className = 'dve-print-page-border';
 	box.setAttribute('aria-hidden', 'true');
@@ -32,7 +32,23 @@ export function pageBorderBox(page: BorderPage, borders: PageBorders): HTMLEleme
 		height: `${rect.heightPx}px`,
 		zIndex: borders.zOrder === 'back' ? '0' : '2',
 	});
-	for (const [side, value] of Object.entries(css))
-		if (value) box.style.setProperty(`border-${side}`, value);
+	if (rect.bands) {
+		for (const band of rect.bands) {
+			const strip = document.createElement('span');
+			const channel = Math.round(band.grey * 255);
+			Object.assign(strip.style, {
+				position: 'absolute',
+				left: `${band.leftPx - rect.leftPx}px`,
+				top: `${band.topPx - rect.topPx}px`,
+				width: `${band.widthPx}px`,
+				height: `${band.heightPx}px`,
+				backgroundColor: `rgb(${channel} ${channel} ${channel})`,
+			});
+			box.append(strip);
+		}
+	} else {
+		for (const [side, value] of Object.entries(css))
+			if (value) box.style.setProperty(`border-${side}`, value);
+	}
 	return box;
 }

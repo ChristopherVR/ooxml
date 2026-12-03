@@ -21,6 +21,7 @@ import {
 } from './page-marks';
 import { paragraphFrame, type DocxPdfPainter } from './pdf-blocks';
 import type { DocxPdfReportBuilder } from './pdf-report';
+import { inWordPdfPagePoints, wordPdfBorderPx, wordPdfPx } from './pdf-units';
 
 /** The marks of one page. */
 export interface DocxPdfPageMarks {
@@ -55,6 +56,24 @@ function paintBorders(
 ): void {
 	const rect = pageBorderRect(page, borders);
 	if (!rect) return;
+	const { bands } = rect;
+	if (bands) {
+		const pdf = painter.page;
+		const pt = 72 / 96;
+		inWordPdfPagePoints(pdf, page.heightPx, () => {
+			for (const band of bands) {
+				pdf.op(`${band.grey} g`);
+				pdf.rect(
+					band.leftPx * pt,
+					pdf.height - (band.topPx + band.heightPx) * pt,
+					band.widthPx * pt,
+					band.heightPx * pt,
+				);
+				pdf.op('f*');
+			}
+		});
+		return;
+	}
 	const side = (name: 'top' | 'left' | 'bottom' | 'right') => {
 		const resolved = layoutBorder(borders[name], model.theme);
 		if (borders[name]?.art && resolved)
@@ -121,11 +140,15 @@ function paintLineNumbers(
 			yPx: 0,
 			heightPx: mark.heightPx,
 			baselinePx: mark.baselinePx - mark.topPx,
+			...(mark.extraBelowPx !== undefined ? { extraBelowPx: mark.extraBelowPx } : {}),
+			...(mark.spaceAfterPx !== undefined ? { spaceAfterPx: mark.spaceAfterPx } : {}),
 			fragments: [fragment],
 			sourceStart: 0,
 			sourceEnd: 0,
 		};
-		painter.text.draw(painter.page, fragment, mark.rightPx - widthPx, line, mark.topPx);
+		const drawnWidth = (widthPx * wordPdfPx(spec.sizePx)) / spec.sizePx;
+		const left = wordPdfBorderPx(mark.rightPx) - wordPdfPx(drawnWidth);
+		painter.text.draw(painter.page, fragment, left, line, mark.topPx);
 	}
 }
 

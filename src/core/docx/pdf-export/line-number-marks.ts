@@ -20,6 +20,8 @@ export interface LineNumberMark {
 	heightPx: number;
 	/** The line's baseline on the page. */
 	baselinePx: number;
+	extraBelowPx?: number;
+	spaceAfterPx?: number;
 }
 
 type Page = LayoutResult['pages'][number];
@@ -54,6 +56,8 @@ export function lineNumberMarks(
 					topPx,
 					heightPx: line.heightPx,
 					baselinePx: topPx + (line.baselinePx ?? line.heightPx * 0.8),
+					...(line.extraBelowPx !== undefined ? { extraBelowPx: line.extraBelowPx } : {}),
+					...(line.spaceAfterPx !== undefined ? { spaceAfterPx: line.spaceAfterPx } : {}),
 				});
 			}
 		}
