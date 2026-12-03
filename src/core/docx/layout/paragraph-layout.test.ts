@@ -328,4 +328,30 @@ describe('layoutParagraph baselines', () => {
 		expect(two.topPx! + two.boxHeightPx! * 0.8).toBeCloseTo(baseline - 0.33 * 16);
 		expect(picture.topPx).toBeCloseTo(baseline - 30);
 	});
+
+	it('adds multiple spacing below an inline picture using the font line height', () => {
+		const picture = {
+			text: '',
+			fontSizePt: 12,
+			object: { partName: 'p', contentType: 'image/png', widthPx: 10, heightPx: 80 },
+		};
+		const spacing = { lineSpacingTwips: signedTwips(480), lineSpacingRule: 'auto' as const };
+		const pictureOnly = layoutParagraph(paragraph([picture], spacing), 400, sized, noop);
+		const withText = layoutParagraph(
+			paragraph([picture, { text: 'Label', fontSizePt: 18 }], spacing),
+			400,
+			sized,
+			noop,
+		);
+		expect(at(pictureOnly.lines, 0)).toMatchObject({
+			heightPx: 100,
+			baselinePx: 80,
+			extraBelowPx: 20,
+		});
+		expect(at(withText.lines, 0)).toMatchObject({
+			heightPx: 116,
+			baselinePx: 80,
+			extraBelowPx: 30,
+		});
+	});
 });

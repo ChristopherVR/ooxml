@@ -551,6 +551,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       stream is smaller. The embedded image pixels in `tdf130804` match Word's image.
 - [ ] **P2** Match Word's picture encoding decisions for existing JPEGs and for graphics with flat
       colors or transparency.
+- [x] **P2** Calculate above-single spacing for an inline picture from the font's line height.
+      Verified in `tdf130804`, `tdf168567`, and `tdf99135`.
+- [ ] **P2** Match Word's below-single spacing around inline pictures.
 - [x] **P2** Compare headless export with Word on a pinned public DOCX sample. The comparison
       records page count, word sequences per line, and pixel differences (#492).
 - [ ] **P1** All 96 expanded fixtures must match native Word's page counts, text lines and RGB

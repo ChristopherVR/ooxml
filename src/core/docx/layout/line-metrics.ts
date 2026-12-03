@@ -116,6 +116,9 @@ export function lineMetrics(
 	let countedAbove = above;
 	let objectAscent = 0;
 	let objectDescent = 0;
+	let pictureFontHeight = 0;
+	let textAscent = 0;
+	let textDescent = 0;
 	let textSizePx = 0;
 	let marker: { above: number; below: number; sizePx: number } | undefined;
 	// A run that holds only spaces or tabs does not make a line taller than its other text (#393, #602).
@@ -153,8 +156,14 @@ export function lineMetrics(
 		if (token.kind === 'object' && !metrics) {
 			objectAscent = Math.max(objectAscent, extent.above);
 			objectDescent = Math.max(objectDescent, extent.below);
+			const pictureFont = fonts[token.runIndex];
+			if (pictureFont && run?.object?.contentType.startsWith('image/')) {
+				pictureFontHeight = Math.max(pictureFontHeight, measurer.lineHeightOf(pictureFont));
+			}
 		} else {
 			textSizePx = Math.max(textSizePx, sizePx);
+			textAscent = Math.max(textAscent, extent.above);
+			textDescent = Math.max(textDescent, extent.below);
 		}
 		above = Math.max(above, extent.above);
 		below = Math.max(below, extent.below);
@@ -177,11 +186,21 @@ export function lineMetrics(
 	const rule = paragraph.lineSpacingRule ?? 'auto';
 	const spacingTwips = paragraph.lineSpacingTwips;
 	const gridPitch = paragraph.gridLinePitchPx;
+	const multiple = (spacingTwips ?? 240) / 240;
+	// Inline pictures enlarge the single-spaced box. Word bases the space added below it on
+	// the surrounding font, even when a picture occupies the entire line.
+	const spacingHeight = Math.max(pictureFontHeight, textAscent + textDescent);
+	const autoHeight = Math.max(
+		objectAscent + below,
+		pictureFontHeight && multiple > 1 && spacingHeight < natural
+			? natural + (multiple - 1) * spacingHeight
+			: natural * multiple,
+	);
 	if (gridPitch && rule !== 'exact') {
 		const requested =
 			rule === 'atLeast'
 				? Math.max(natural, spacingTwips != null ? twipsToPx(spacingTwips) : 0)
-				: Math.max(objectAscent + below, natural * ((spacingTwips ?? 240) / 240));
+				: autoHeight;
 		const heightPx = Math.max(1, Math.ceil(requested / gridPitch)) * gridPitch;
 		return {
 			heightPx: heightPx + lift,
@@ -191,7 +210,7 @@ export function lineMetrics(
 		};
 	}
 	if (rule !== 'exact' && rule !== 'atLeast') {
-		const heightPx = Math.max(objectAscent + below, natural * ((spacingTwips ?? 240) / 240));
+		const heightPx = autoHeight;
 		const extraBelowPx = Math.max(0, heightPx - natural);
 		return {
 			heightPx: heightPx + lift,
