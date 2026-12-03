@@ -215,11 +215,12 @@ describe('paragraph, style, border, vanish, TOC, and shape fixes (#581-#585, #58
 	});
 
 	it.each([
-		['', 2, '#4BACC6'],
-		['<a:ln w="50800"/>', 4, '#4BACC6'],
-		['<a:ln><a:solidFill><a:srgbClr val="AA0055"/></a:solidFill></a:ln>', 2, '#AA0055'],
-		['<a:ln><a:noFill/></a:ln>', 2, 'none'],
-	])('inherits the themed outline with direct properties %s', (direct, widthPt, color) => {
+		['', 2, '#4BACC6', 'bevel'],
+		['<a:ln w="50800"/>', 4, '#4BACC6', 'bevel'],
+		['<a:ln><a:solidFill><a:srgbClr val="AA0055"/></a:solidFill></a:ln>', 2, '#AA0055', 'bevel'],
+		['<a:ln><a:noFill/></a:ln>', 2, 'none', 'bevel'],
+		['<a:ln><a:miter/></a:ln>', 2, '#4BACC6', 'miter'],
+	])('inherits the themed outline with direct properties %s', (direct, widthPt, color, join) => {
 		const wsp = parseXml(
 			`<wps:wsp xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
 				<wps:spPr><a:prstGeom prst="rect"/>${direct}</wps:spPr>
@@ -228,7 +229,7 @@ describe('paragraph, style, border, vanish, TOC, and shape fixes (#581-#585, #58
 		).documentElement;
 		const formatScheme = parseThemeFormatScheme(
 			parseXml(`<a:fmtScheme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
-				<a:lnStyleLst><a:ln w="9525"/><a:ln w="25400"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst>
+				<a:lnStyleLst><a:ln w="9525"/><a:ln w="25400"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:bevel/></a:ln></a:lnStyleLst>
 			</a:fmtScheme>`).documentElement,
 		)!;
 		const appearance = shapeAppearance(parseShapeElement(wsp)!, {
@@ -239,6 +240,7 @@ describe('paragraph, style, border, vanish, TOC, and shape fixes (#581-#585, #58
 		});
 		expect(appearance.strokeWidthPx * 0.75).toBeCloseTo(widthPt, 8);
 		expect(appearance.stroke.toLowerCase()).toBe(color.toLowerCase());
+		expect(appearance.strokeJoin).toBe(join);
 	});
 
 	it('#588: joins paragraphs with hidden paragraph mark (w:pPr/w:rPr/w:vanish) and drops empty ones', () => {

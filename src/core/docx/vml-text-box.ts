@@ -101,6 +101,7 @@ function shapeStyle(shape: XmlElement): ShapeSpec | undefined {
 		),
 		line: {
 			widthEmu: vmlPaths && weight === 0 ? VML_HAIRLINE_EMU : weight,
+			join: { kind: vmlPaths ? 'round' : 'miter' },
 			fill: paint(
 				stroke?.getAttribute('color') ?? shape.getAttribute('strokecolor'),
 				'000000',

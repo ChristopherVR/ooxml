@@ -576,6 +576,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Resolve DrawingML percentage sizes from physical page geometry and effect extents.
       Native probes cover rounding and drawings anchored inside cells. `tdf69648` and `tdf164905`
       verify grouped shapes and footer drawings.
+- [x] **P2** Paint DrawingML outline joins from direct and theme line properties. Native rectangle
+      probes verify all three join styles, inheritance, and the rectangle's round default.
 - [ ] **P2** Match the grouped contour and text coordinates in `tdf69648`.
 - [x] **P2** Align drawing effect bounds with Word's anchor frames. Native facing-page and
       centered picture probes verify the effect offsets.

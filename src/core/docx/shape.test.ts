@@ -225,6 +225,15 @@ describe('shape drawing', () => {
 		expect(shapeSvg(newShape('notAShape'), 10, 10)).toBeUndefined();
 	});
 
+	it.each([
+		['rect', 'round'],
+		['rtTriangle', 'round'],
+		['rightArrow', 'miter'],
+		['chevron', 'miter'],
+	])('paints the default join of %s as %s', (preset, join) => {
+		expect(shapeSvg(newShape(preset), 80, 60)).toContain(`stroke-linejoin="${join}"`);
+	});
+
 	it('serializes shape text as text and uses the default color for malformed run paint', () => {
 		const text = 'A < B & C > D';
 		const svg = parseXml(

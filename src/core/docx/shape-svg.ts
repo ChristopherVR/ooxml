@@ -66,8 +66,12 @@ export interface ShapeAppearance {
 	fill: string;
 	stroke: string;
 	strokeWidthPx: number;
+	strokeJoin: 'round' | 'bevel' | 'miter';
 	dash?: string;
 }
+
+// Word's defaults depend on the preset, even when the shapes share the same theme line.
+const ROUND_OUTLINE_PRESETS = new Set(['rect', 'ellipse', 'rtTriangle']);
 
 /** Resolves `spPr` fill, falling back to `wps:style/a:fillRef` through the theme format scheme (#585). */
 function resolvedShapeFill(spec: ShapeSpec, theme?: ThemeCatalog): DrawingFill | undefined {
@@ -98,6 +102,9 @@ export function shapeAppearance(spec: ShapeSpec, theme?: ThemeCatalog): ShapeApp
 		fill: isLinePreset(spec.preset) ? 'none' : fillPaint(resolvedShapeFill(spec, theme), theme),
 		stroke: linePaint(line?.fill, theme),
 		strokeWidthPx,
+		strokeJoin: spec.vmlPaths
+			? 'round'
+			: (line?.join?.kind ?? (ROUND_OUTLINE_PRESETS.has(spec.preset) ? 'round' : 'miter')),
 		...(dashUnits ? { dash: capCompensatedDashArray(dashUnits, strokeWidthPx) } : {}),
 	};
 }
@@ -302,7 +309,7 @@ function appendShapeContent(
 			fill: geometry.fillNone || path.fill === 'none' ? 'none' : look.fill,
 			stroke: path.stroke === false ? 'none' : look.stroke,
 			'stroke-width': look.strokeWidthPx,
-			'stroke-linejoin': spec.vmlPaths ? 'round' : 'miter',
+			'stroke-linejoin': look.strokeJoin,
 			...(spec.vmlPaths ? { 'fill-rule': 'evenodd', 'stroke-linecap': 'round' } : {}),
 			...(look.dash ? { 'stroke-dasharray': look.dash } : {}),
 		});
