@@ -1316,8 +1316,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       when there is room, and underneath when their horizontal spans intersect.
 - [ ] **P2** A picture that wraps into a floating table's track can change the height and position
       of its continuations, as in `floattable-footer-object.docx`.
-- [ ] **P2** Match picture origins in tables nested inside a centred floating table. Corpus document
-      `e4e64aea422d` places the affected pictures 0.375 pt farther right than Word does.
+- [ ] **P2** Match picture origins in a centred floating table. Corpus document `e4e64aea422d`
+      places the affected pictures 0.375 pt farther right than Word does.
 - [x] **P2** A negative-offset floating table follows an anchor that an earlier floating table has moved.
       Its pinned position still holds when its own wrapping moves the anchor. When it moves to the next
       page, the vertical offset can reach above the text margin, as Word's PDF shows.
