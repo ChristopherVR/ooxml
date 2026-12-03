@@ -306,7 +306,13 @@ const server = Bun.serve({
 								ws.close(1009, 'update refused');
 								return;
 							}
-							Y.applyUpdate(room.doc, update, ws);
+							try {
+								Y.applyUpdate(room.doc, update, ws);
+							} catch {
+								// A corrupt update is dropped; it must not take the relay down.
+								ws.close(1007, 'update corrupt');
+								return;
+							}
 							break;
 						}
 						default:
