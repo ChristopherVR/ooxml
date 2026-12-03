@@ -128,3 +128,28 @@ export {
 	itemNode,
 	numericParam,
 } from './smartart-layout-interpreter-flow-direction';
+export { resolveConstraintDeclaredBy } from './smartart-constraint-declared-by';
+export {
+	chevronPoints,
+	colour,
+	fitFontSize,
+	flattenNodes,
+	gearPoints,
+	nodeFill,
+	nodeOpacity,
+	nodeStroke,
+	nodeTextStyle,
+	strokeFor,
+	styleShadow,
+	styleStroke,
+	truncate,
+} from './smartart-layout-style-helpers';
+export {
+	isMeaningfulAux,
+	PRIMARY_ALG,
+	STRUCTURAL_ARRANGEMENT_KINDS,
+} from './smartart-layout-interpreter-arrangement-kind';
+export {
+	detectPositionFamily,
+	hasPositionGuard,
+} from './smartart-layout-interpreter-position-family';

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { filesReaching, SHARED_AREAS, starExported } from './shared-area-entries';
+import {
+	filesReaching,
+	SHARED_AREA_IMPORTERS,
+	SHARED_AREAS,
+	starExported,
+} from './shared-area-entries';
 
 const names = (files: Set<string>, area = 'geometry') =>
 	[...files].map((file) => {
@@ -32,6 +37,13 @@ describe('shared area entries', () => {
 		expect(exported).toContain('engine/engine-to-result');
 		expect(exported).toContain('layout/smartart-layout-interpreter');
 		expect(exported).toContain('layout/smartart-constraint-solver');
+		expect(exported).toContain('layout/smartart-constraint-declared-by');
+		expect(exported).toContain('layout/smartart-layout-style-helpers');
+	});
+
+	it('redirects diagram only from pptx, so Word and Excel stay self-contained', () => {
+		expect([...(SHARED_AREA_IMPORTERS.get('diagram') ?? [])]).toEqual(['pptx']);
+		expect(SHARED_AREA_IMPORTERS.has('geometry')).toBe(false);
 	});
 
 	it('keeps areas that import the redirected ones out of the list', () => {

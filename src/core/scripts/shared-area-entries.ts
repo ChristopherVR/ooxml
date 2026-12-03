@@ -38,6 +38,17 @@ export const SHARED_AREAS: ReadonlyMap<string, RegExp | 'all'> = new Map<string,
 	['diagram', 'all'],
 ]);
 
+/**
+ * The areas whose files may import a shared area from its entry, when not every importer should.
+ * `diagram` is redirected only from `pptx`, the one large consumer of the SmartArt engine: Word,
+ * Excel and the root entry inline the small part they use, because redirecting them made every
+ * single-entry load (Node, native ESM, a dev server) pull the whole diagram entry with its own
+ * copies of xml, opc and drawingml (docx +28%, xlsx +18% gzipped).
+ */
+export const SHARED_AREA_IMPORTERS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+	['diagram', new Set(['pptx'])],
+]);
+
 /** The first path segment below the core root, or undefined outside it. */
 function areaOf(file: string): string | undefined {
 	const path = relative(coreRoot, file);
@@ -140,11 +151,15 @@ export function sharedAreaEntries(areas = SHARED_AREAS): EsbuildPlugin {
 				if (args.kind === 'entry-point') return undefined;
 				const target = moduleOf(resolve(args.resolveDir, args.path));
 				const area = target && areaOf(target);
-				if (!target || !area || areaOf(args.importer) === area) return undefined;
+				const importerArea = areaOf(args.importer);
+				if (!target || !area || importerArea === area) return undefined;
+				const allowed = SHARED_AREA_IMPORTERS.get(area);
+				if (allowed && !(importerArea && allowed.has(importerArea))) return undefined;
 				// The root entry re-exports the whole area, so it takes the area's own entry, but only
 				// for the shared areas; the others stay inlined there as one copy of xml, opc, drawingml.
 				const wholeArea =
 					files.has(area) &&
+					!allowed &&
 					target === join(coreRoot, area, 'index') &&
 					args.importer === rootEntry;
 				if (!wholeArea && !files.get(area)?.has(target)) return undefined;
