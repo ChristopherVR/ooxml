@@ -2,6 +2,9 @@
 
 The sample manifest for [issue #492](https://github.com/ChristopherVR/ooxml/issues/492) pins 384 DOCX files from four collections.
 
+The [Word and PDF parity handover](docx-word-parity-handover.md) records the latest
+measured browser and headless results and the remaining work.
+
 | Collection                                                                                                                                         | Documents | Coverage                                                                                    |
 | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------: | ------------------------------------------------------------------------------------------- |
 | [SuperDoc DOCX corpus](https://huggingface.co/datasets/superdoc-dev/docx-corpus)                                                                   |       240 | Public documents sampled across languages and document types                                |

@@ -1,6 +1,7 @@
 # Word and PDF parity handover
 
-Snapshot from 4 December 2026, measured at `26c16c5e44`.
+Snapshots from 4 December 2026. The headless and browser runs use different
+fixture sets and measure separate export paths.
 
 ## What landed
 
@@ -10,7 +11,7 @@ and anchored frame border positions and kept revision session IDs attached
 to their original runs. The anchored frame change restored a pixel-exact match
 for `tdf135035.docx`.
 
-## Native Word comparison
+## Expanded Writer corpus in the headless exporter
 
 The [expanded Writer corpus](docx-public-corpus.md#compare-with-libreoffice-writer)
 contains 96 DOCX fixtures from the pinned LibreOffice Core revision. The
@@ -53,6 +54,44 @@ The strict command writes its report and exits unsuccessfully while exact
 differences remain. For a renderer change, compare against the snapshot report
 with `--baseline` and check the raw exact counts on the affected pages.
 
+## Public corpus in the browser
+
+The last full [browser corpus run](docx-public-corpus.md#check-the-browser-viewer)
+at `672b95c080` covered 384 public DOCX fixtures, before the merge of the
+browser and headless work. Playwright opened all 384 documents, counted the
+Print Layout pages, and downloaded the PDFs. The strict comparator then checked
+the exported PDFs and page counts against the pinned Microsoft Word references.
+
+| Check                                                 | Result     |
+| ----------------------------------------------------- | ---------- |
+| Print Layout and exported PDF agree on page count     | 384 of 384 |
+| Print Layout and exported PDF match Word's page count | 351 of 384 |
+| Exported page counts and dimensions match Word        | 351 of 384 |
+| Exported text matches Word line by line               | 190 of 384 |
+| Exported rasters match Word at every pixel at 96 DPI  | 35 of 384  |
+| All strict checks pass                                | 35 of 384  |
+
+The earlier browser report at `2fbf626f26` flagged 42 documents against its
+then-current baseline. Under the strict comparison, 41 of those 42 still
+differed. `n758883.docx` passed every check. The 42 documents are a tracked
+subset of the 384-document corpus.
+
+| Fixture                        | Remaining difference at `672b95c080`                                            |
+| ------------------------------ | ------------------------------------------------------------------------------- |
+| `tdf150200.docx`               | Word exports one page. Print Layout and the browser PDF have two.               |
+| `tdf160077_layoutInCellB.docx` | Page count and text lines match. The raster differs by 61,039 pixels.           |
+| `groupshape-relsize.docx`      | Both page counts and the text lines match. The raster differs by 12,645 pixels. |
+
+The browser cache contains `word-browser-justify-space-final-exact.json`, the
+strict report for this snapshot, and `word-browser-relative-size-autofit-viewer.json`,
+the report that flagged the original 42. Use the matching browser font manifest,
+`word-browser-native-century-gothic-fonts.json`. A fresh full browser run on
+merged `main` is still due. Run the browser procedure with
+`--viewer-layout --exact --require-reference-metadata` and compare the report
+with the snapshot at the document and page level. The completion target is
+identical page counts, dimensions, text lines, and RGB pixels at 96 DPI
+against the pinned Word references.
+
 ## Failing tests
 
 The core DOCX and chart run had 57 failures, 4,913 passes, and 2 skips. The
@@ -70,3 +109,12 @@ The core failure details are in `main-26c16c5-core.log` in the private cache.
 The earlier UI log is `main-integration-ui-tests.log`. Confirm each failure
 against its fixture or a narrow control before changing a layout rule or an
 assertion. Rerun the native Word comparison for changes that affect rendering.
+
+The narrower DOCX layout and PDF export run reported the same 54 failing tests
+at published `0d7f3c2b05` and during local merge verification. Reconciliation of
+earlier layout and PDF fixes is still open where the two implementations
+overlapped. The original commits are reachable from `main`. Use the fixture
+results on merged `main` to decide which changes to carry forward. Repository
+verification still needs a passing run. Commit `fdc944175d` removed seven
+unused declarations or imports, and the lint run with those changes found nine
+remaining errors.
