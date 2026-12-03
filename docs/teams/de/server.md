@@ -15,7 +15,8 @@ kann sie nicht entschlüsseln, die Signalisierung läuft jedoch über den Server
 Erfordert Node 22.3 oder neuer.
 
 ```bash
-TEAMS_USERS_FILE=users.json TEAMS_SESSION_SECRET="$(openssl rand -hex 32)" TEAMS_ORIGINS=https://app.example.com TEAMS_DATA=/var/lib/openteams npx openteams-server
+openssl rand -hex 32 > session-secret   # einmalig; außerhalb des Repositorys aufbewahren
+TEAMS_USERS_FILE=users.json TEAMS_SESSION_SECRET="$(cat session-secret)" TEAMS_ORIGINS=https://app.example.com TEAMS_DATA=/var/lib/openteams npx openteams-server
 npx openteams-server --insecure-dev     # nur für die lokale Entwicklung: lauscht auf 127.0.0.1:8787, ohne Konten
 ```
 
@@ -97,6 +98,8 @@ Jeder Server, der diese drei Dinge tut, funktioniert mit jedem Binding.
 Awareness, Query Awareness). Ein unveränderter y-websocket-Server funktioniert. Ein Server, der pro
 Raum ein `Y.Doc` hält und es speichert, liefert Verlauf für Personen, die später beitreten.
 
+Der Referenzserver nimmt außerdem einen `authorizeSync({ room, user, url, headers })`-Hook entgegen, der einen Socket zum Schreiben, nur zum Lesen (seine Dokument-Updates werden verworfen) oder gar nicht zulässt, sowie `closeSync`, `syncPrincipals`, `isSyncRoomEmpty` und `handleUpgrade` für Hosts, die ihre eigenen Rechte und ihren Ursprung verwalten. Siehe "Per-room permissions" in der README des Servers.
+
 ### Signalisierung
 
 `ws(s)://host/<base>/<room>` leitet jede JSON-Textnachricht an die **anderen** Sockets des Raums weiter
@@ -147,4 +150,4 @@ Machen Sie sich dies klar, bevor Sie Personen darauf arbeiten lassen:
   Workspace gezählt (`TEAMS_WORKSPACE_QUOTA_MB`). Kanaldateien kann jede angemeldete Person lesen; es gibt keine
   Freigabe pro Datei, keine Versionierung und keinen Virenscan. Ein Upload überschreibt nie eine Datei: ein vergebener
   Name wird unter einem neuen gespeichert. Dateien sind auf je 25 MB begrenzt.
-- **Kein Rate Limiting** und kein Medienserver: Anrufe laufen Peer-to-Peer (Mesh).
+- **Rate Limiting gilt nur für `/auth/session`** (pro Adresse und Benutzer, im Arbeitsspeicher); Sockets und Nachrichten haben die Missbrauchsgrenzen aus der README, und es gibt keinen Medienserver: Anrufe laufen Peer-to-Peer (Mesh).

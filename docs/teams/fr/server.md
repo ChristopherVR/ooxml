@@ -18,7 +18,8 @@ passe par le serveur.
 Nécessite Node 22.3 ou ultérieur.
 
 ```bash
-TEAMS_USERS_FILE=users.json TEAMS_SESSION_SECRET="$(openssl rand -hex 32)" TEAMS_ORIGINS=https://app.example.com TEAMS_DATA=/var/lib/openteams npx openteams-server
+openssl rand -hex 32 > session-secret   # une seule fois ; à conserver hors du dépôt
+TEAMS_USERS_FILE=users.json TEAMS_SESSION_SECRET="$(cat session-secret)" TEAMS_ORIGINS=https://app.example.com TEAMS_DATA=/var/lib/openteams npx openteams-server
 npx openteams-server --insecure-dev     # développement local uniquement : écoute sur 127.0.0.1:8787, sans comptes
 ```
 
@@ -100,6 +101,8 @@ mises à jour, awareness, requête d’awareness). Un serveur y-websocket standa
 qui conserve un `Y.Doc` par salle et le persiste donne un historique à ceux qui rejoignent plus
 tard.
 
+Le serveur de référence accepte aussi un hook `authorizeSync({ room, user, url, headers })` qui admet un socket en écriture, en lecture seule (ses mises à jour du document sont ignorées) ou pas du tout, ainsi que `closeSync`, `syncPrincipals`, `isSyncRoomEmpty` et `handleUpgrade` pour les hôtes qui gèrent leurs propres droits et leur origine. Voir "Per-room permissions" dans le README du serveur.
+
 ### Signalisation
 
 `ws(s)://host/<base>/<room>` transmet chaque message texte JSON aux **autres** sockets de la salle,
@@ -137,7 +140,7 @@ quiconque peut ouvrir l’application ; pour tout usage public, émettez des ide
 durée. Le [guide de déploiement](/fr/deploy#appels-a-travers-les-nat-turn) contient un exemple
 coturn.
 
-## Ce que le serveur de référence ne fait pas
+## Ce que le serveur de référence ne fait pas {#ce-que-le-serveur-de-reference-ne-fait-pas}
 
 Soyez au clair sur ces points avant d’y faire venir des personnes :
 
@@ -155,5 +158,4 @@ Soyez au clair sur ces points avant d’y faire venir des personnes :
   comptés par espace de travail (`TEAMS_WORKSPACE_QUOTA_MB`). Les fichiers de canal sont lisibles par tout utilisateur
   connecté ; pas de partage par fichier, de versions ni d'analyse antivirus. Un envoi n'écrase jamais un fichier : un nom
   déjà pris est enregistré sous un nouveau. Les fichiers sont limités à 25 Mo chacun.
-- **Pas de limitation de débit** et pas de serveur média : les appels sont de pair à pair
-  (maillage).
+- **La limitation de débit ne couvre que `/auth/session`** (par adresse et utilisateur, en mémoire) ; les sockets et les messages ont les limites anti-abus décrites dans le README, et il n’y a pas de serveur média : les appels sont de pair à pair (maillage).

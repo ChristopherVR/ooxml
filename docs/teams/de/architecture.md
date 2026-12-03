@@ -37,7 +37,7 @@ teams.send({ text: 'hello' });
 Fehler, die ein Benutzer sehen soll, kommen über `on('notice', ...)`. Die Oberfläche greift nie direkt auf Yjs,
 `RTCPeerConnection` oder den Server zu: **Zustand hinein, Aktionen hinaus**.
 
-## `<teams-app>` {#} {#} {#} {#} {#}
+## `<teams-app>`
 
 Ein Lit-Element mit einer Vorlage und einer echten CSS-Datei (`teams-app.ts`, `teams-app.css`, in `src/ui/src/teams/app`).
 Es entscheidet, was auf dem Bildschirm zu sehen ist, und leitet die Absichten des Benutzers an Client-Aktionen weiter.

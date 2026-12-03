@@ -29,7 +29,7 @@ teams.send({ text: 'hello' });
 
 `getState()` 返回一个不可变的 `TeamsState` 快照。每个按钮都是客户端上的一个动作。用户应当看到的错误通过 `on('notice', ...)` 送达。界面从不直接接触 Yjs、`RTCPeerConnection` 或服务器：**状态输入，动作输出**。
 
-## `<teams-app>` {#} {#} {#} {#} {#}
+## `<teams-app>`
 
 这是一个 Lit 元素，拥有一个模板和一个真实的 CSS 文件（`teams-app.ts`、`teams-app.css`，位于 `src/ui/src/teams/app`）。它决定屏幕上显示什么，并把用户的操作转发为客户端动作；颜色、间距和圆角来自 `ooxml-ui` 的令牌（`var(--office-...)`）。对端发来的任何内容都以文本形式渲染（即 `textContent` 语义），而不会作为标记解析，核心也会重新校验从共享文档中读回的所有内容。
 

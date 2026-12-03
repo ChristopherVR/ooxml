@@ -15,11 +15,14 @@ Sie `--insecure-dev`, nur für die lokale Entwicklung.
 | `TEAMS_TOKEN`                                                                     | Falls gesetzt, erwarten Sockets es im Header `Sec-WebSocket-Protocol` (`?token=` nur als Ausweichlösung) und Dateianfragen als `Authorization: Bearer`.                                                                                                                       |
 | `TEAMS_ORIGINS`                                                                   | Kommagetrennte erlaubte `Origin`s für Sockets und Dateien. Leer: jede Origin, wenn ein Token gesetzt ist; ohne Token nur Loopback-Origins und Clients ohne `Origin`.                                                                                                          |
 | `TEAMS_DATA`                                                                      | Datenverzeichnis (Standard `./data`): `rooms/=<name>.bin`-Snapshots und `files/`.                                                                                                                                                                                             |
+| `TEAMS_USERS_FILE`, `TEAMS_SESSION_SECRET`                                        | Pfad zu einem JSON-Objekt aus Benutzer-ID und Zugangsdaten, oder `{ credential, role }` (aktiviert Konten); das Geheimnis, das Sitzungen signiert, mindestens 32 Zeichen (`openssl rand -hex 32`), oder ungesetzt für ein zufälliges je Prozess.                              |
+| `TEAMS_ENFORCE_AUTHORSHIP`                                                        | `0` schaltet die Autorenprüfungen für angemeldete Benutzer ab (Standard an).                                                                                                                                                                                                  |
 | `TEAMS_TRUST_PROXY`, `--trust-proxy[=N]`                                          | Schlüsselt den Auth-Ratenbegrenzer und die Verbindungsgrenze pro Adresse auf `X-Forwarded-For` (den Eintrag des N-ten vertrauenswürdigen Proxys, Standard 1). Standardmäßig aus; nur hinter einem Proxy aktivieren, der den Header setzt, sonst kann ein Client ihn fälschen. |
 | `--insecure-dev`                                                                  | Startet ohne Konten und ohne `authenticate`-Hook (Option `insecureDev`). Ohne diese Option startet der Server nur, wenn `TEAMS_USERS_FILE` gesetzt ist. Nur für die Entwicklung.                                                                                              |
 | `TEAMS_INSECURE`                                                                  | `1` (oder `--insecure`) erlaubt einen Nicht-Loopback-`HOST` ohne Token. Sonst startet der Server nicht.                                                                                                                                                                       |
 | `TEAMS_AUTH_RATE_WINDOW_MS`, `TEAMS_AUTH_RATE_PER_IP`, `TEAMS_AUTH_RATE_PER_USER` | Ratenlimit von `/auth/session`: Fenster in ms (Standard 60000), Versuche je Adresse (30) und je Benutzer-ID (10); darüber `429` mit `Retry-After`.                                                                                                                            |
 | `TEAMS_MAX_MESSAGE_CHARS`, `TEAMS_MAX_REACTIONS_PER_MESSAGE`                      | Längster Nachrichtentext (Standard 32768) und meiste Reaktionen auf eine Nachricht (200), die die Autorschaftsprüfung annimmt.                                                                                                                                                |
+| `TEAMS_ADMIN_TOKEN`                                                               | Aktiviert `POST /auth/revoke`.                                                                                                                                                                                                                                                |
 | `TEAMS_MAX_CONNECTIONS`, `TEAMS_MAX_CONNECTIONS_PER_IP`                           | Offene Sockets insgesamt (Standard 500) und je Remote-Adresse (20).                                                                                                                                                                                                           |
 | `TEAMS_MAX_ROOMS`                                                                 | Sync-Räume und Anrufräume (Standard je 1000).                                                                                                                                                                                                                                 |
 | `TEAMS_MAX_DOC_MB`                                                                | Größtes persistiertes Raumdokument in MB (Standard 64); größere Updates werden abgelehnt.                                                                                                                                                                                     |
@@ -72,7 +75,9 @@ es ist keine Authentifizierung pro Benutzer. Für echte Konten geben Sie dem Ser
   `"role": "moderator"` in der Benutzerdatei. `TEAMS_ENFORCE_AUTHORSHIP=0` schaltet das ab.
 - **Sicher per Standard.** Ohne Konten, einen `authenticate`-Hook oder `authorizeSync` startet der Server nicht;
   `--insecure-dev` ist die ausdrückliche Abweichung, die mit einer Warnung quittiert wird. Ein gemeinsames Token
-  allein ist keine Authentifizierung.
+  allein ist keine Authentifizierung. Mit nur `authorizeSync` kann sich niemand anmelden, daher bietet der Server nur die Synchronisierung an: Sitzungen, Dateien und Anruf-Signalisierung antworten mit 404.
+- **Anrufe sind an Konten gebunden.** Mit Konten spricht ein Anrufsocket nur als sein angemeldeter Benutzer, und der Anruf eines privaten Chats lässt nur dessen Mitglieder zu.
+- **Sitzungen enden rechtzeitig.** Ein offener Socket wird geschlossen, wenn seine Sitzung abläuft, und der Server lehnt ein Sitzungsgeheimnis ab, das kürzer als 32 Zeichen ist.
 - **Die Standardwerte sind lokal.** Ohne Token lehnt der Server einen Nicht-Loopback-`HOST` ab (außer mit
   `TEAMS_INSECURE=1`) und akzeptiert nur Loopback-Origins, sodass eine besuchte Website keinen Server auf
   Ihrem eigenen Rechner steuern kann. Setzen Sie für jede gemeinsame Bereitstellung `TEAMS_TOKEN` und
@@ -85,7 +90,7 @@ es ist keine Authentifizierung pro Benutzer. Für echte Konten geben Sie dem Ser
   eine Datei: ein bereits vergebener Name wird unter einem neuen gespeichert, den die Antwort in `url`
   zurückgibt.
 
-## Anrufe über NATs hinweg: TURN
+## Anrufe über NATs hinweg: TURN {#anrufe-uber-nats-hinweg-turn}
 
 Anrufe laufen Peer-to-Peer. Öffentliches STUN funktioniert in offenen Netzen; hinter symmetrischem NAT oder strikten
 Firewalls benötigen Sie ein TURN-Relay, das Medien ebenfalls nur als Chiffretext (DTLS-SRTP) transportiert. Ein minimales
@@ -131,14 +136,14 @@ USER node
 CMD ["node", "bin.mjs"]
 ```
 
-Bauen Sie es in `viewers/teams`. Es kopiert jedes Modul, das der Einstiegspunkt importiert (die `files` aus `server/package.json`); nur `index.mjs` zu kopieren scheitert mit einem fehlenden Modul. Das Rezept wurde durch Ausführen dieser Dateien mit `npm install --omit=dev` unter Node geprüft, das Image selbst wurde nicht gebaut.
+Bauen Sie es in `viewers/teams` (`docker build -t openteams-server .` mit der dort gespeicherten Datei). Es kopiert jedes Modul, das der Einstiegspunkt importiert (die `files` aus `server/package.json`). Nur `index.mjs` zu kopieren scheitert mit einem fehlenden Modul. Es installiert die vier Laufzeitabhängigkeiten. Fügen Sie `server/hash-password.mjs` hinzu, wenn `openteams-hash-password` im Image verfügbar sein soll. Das Rezept wurde durch Ausführen dieser Dateien mit `npm install --omit=dev` unter Node geprüft, das Image selbst wurde nicht gebaut.
 
-Starten Sie ihn mit eingehängter Kontendatei, gesetztem `TEAMS_SESSION_SECRET` und `TEAMS_ORIGINS`, hinter Ihrem TLS-Proxy:
+Starten Sie ihn mit eingehängter Kontendatei, gesetztem `TEAMS_SESSION_SECRET` und `TEAMS_ORIGINS`, hinter Ihrem TLS-Proxy. Erzeugen Sie das Geheimnis einmal mit `openssl rand -hex 32 > session-secret` und bewahren Sie es auf; der Server lehnt ein Geheimnis ab, das kürzer als 32 Zeichen ist:
 
 ```bash
 docker run -d --name openteams -p 127.0.0.1:8787:8787 \
   -v openteams-data:/data -v "$PWD/users.json:/config/users.json:ro" \
-  -e TEAMS_SESSION_SECRET="$(openssl rand -hex 32)" -e TEAMS_ORIGINS=https://app.example.com \
+  -e TEAMS_SESSION_SECRET="$(cat session-secret)" -e TEAMS_ORIGINS=https://app.example.com \
   openteams-server
 ```
 
@@ -155,12 +160,13 @@ Host-Verzeichnis mit `chown` auf uid 1000.
 
 Alles, was der Server speichert, liegt unter `TEAMS_DATA` (Standard `./data`):
 
-| Pfad                       | Enthält                                                                                                        |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `rooms/=<name>.bin`        | Ein Yjs-Snapshot pro Raum: alle Chats, Kanäle, Kalender und Tab-Daten.                                         |
-| `files/=<name>/`           | Hochgeladene Dateien.                                                                                          |
-| `file-meta/=<name>.json`   | Wer welche Datei hochgeladen hat (bestimmt, wer sie löschen darf). Zusammen mit `files/` sichern.              |
-| `session-revocations.json` | Widerrufsgenerationen der Sitzungen (fehlt sie, werden widerrufene Sitzungen wieder gültig, bis sie ablaufen). |
+| Pfad                         | Enthält                                                                                                                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `rooms/=<name>.bin`          | Ein Yjs-Snapshot pro Raum: alle Chats, Kanäle, Kalender und Tab-Daten.                                                                                                                     |
+| `rooms/=<name>.members.json` | Die Mitgliederliste eines privaten Chatraums, zusammen mit seinem Snapshot gespeichert, damit Ablehnungen den Raum nicht lesen müssen; wird aus dem Snapshot neu erstellt, wenn sie fehlt. |
+| `files/=<name>/`             | Hochgeladene Dateien.                                                                                                                                                                      |
+| `file-meta/=<name>.json`     | Wer welche Datei hochgeladen hat (bestimmt, wer sie löschen darf). Zusammen mit `files/` sichern.                                                                                          |
+| `session-revocations.json`   | Widerrufsgenerationen der Sitzungen (fehlt sie, werden widerrufene Sitzungen wieder gültig, bis sie ablaufen).                                                                             |
 
 Ein gespeicherter Name besteht aus `=` und dem base32-Code (Kleinbuchstaben) des genauen Raum- oder Bereichsnamens, sodass sich Namen, die sich nur in der Schreibweise unterscheiden, auf jedem Datenträger nicht vermischen. Beim ersten Start benennt ein 2.0-Server um, was eine ältere Version gespeichert hat. Sichern Sie vorher, denn ein älterer Server kann die neuen Namen nicht lesen. Ein Eintrag, der nach einer Chat-ID benannt ist, die erst 2.0 vergibt (`dm-` mit 32 Hexziffern oder eine neue `g-`-ID, in beliebiger Schreibweise), wird nicht migriert: Er wandert in einen Ordner `.quarantine` daneben, wird protokolliert und vom Server nie gelesen.
 
@@ -198,7 +204,7 @@ Sicherung fehlt, sodass eine Wiederherstellung keine Arbeit verwirft, die noch i
 - **Kontingente.** Das Limit gilt pro Workspace (`TEAMS_WORKSPACE_QUOTA_MB`, Standard 1024) und zählt die Kanaldateien
   und die Dateien seiner privaten Chats; Löschen gibt Platz frei. Dazu kommen ein Limit pro hochladender Person über alle
   Workspaces und Chats (`TEAMS_USER_QUOTA_MB`, Standard 1024) und eines für das ganze Verzeichnis (`TEAMS_FILES_QUOTA_MB`,
-  Standard 20480). Mit Konten gehen Uploads nur in einen bestehenden Workspace oder einen privaten Chat.
+  Standard 20480). Mit Konten gehen Uploads nur in einen bestehenden Workspace oder einen privaten Chat. Gespeicherte Räume haben eigene Obergrenzen (`TEAMS_ROOMS_QUOTA_MB`, `TEAMS_MAX_STORED_ROOMS`), und ein Raum, in den niemand geschrieben hat, wird nicht gespeichert.
 - **Verdichtung.** Beim Laden eines Raums und alle `TEAMS_COMPACT_INTERVAL_MIN` Minuten für jeden Raum kodiert der
   Server den Raum als einziges Yjs-Update auf einem frischen Dokument neu und schreibt es nur, wenn es kleiner ist und
   exakt denselben Zustand beschreibt. Geschrieben wird in eine temporäre Datei, auf den Datenträger geschrieben und über
@@ -230,6 +236,7 @@ startet den Server nicht mehr.
 - [ ] `TEAMS_ORIGINS` listet die genauen Origins Ihrer App.
 - [ ] `--trust-proxy` nur gesetzt, wenn der Proxy `X-Forwarded-For` setzt und Clients den Server nur über ihn erreichen können; sonst aus lassen (alle Clients teilen sich dann hinter dem Proxy einen Rate-Limit-Schlüssel, was sicher, aber grob ist).
 - [ ] Proxy-Zugriffsprotokolle zeichnen keine Query-Zeichenfolgen auf (Sockets tragen `?token=` und `?session=`), oder Sie akzeptieren das.
+- [ ] Moderator-Konten (`"role": "moderator"` in der Benutzerdatei) sind die Personen, die Sie vorgesehen haben; denken Sie daran, dass eine Rolle beim Anmelden gelesen wird.
 - [ ] `TEAMS_ADMIN_TOKEN` gesetzt, falls Sie `POST /auth/revoke` brauchen, und geheim gehalten.
 - [ ] Das Datenverzeichnis liegt auf einem dauerhaften Volume, ist nur für den Benutzer des Servers schreibbar und wird gesichert.
 - [ ] Grenzwerte geprüft (`TEAMS_MAX_*`, `TEAMS_WORKSPACE_QUOTA_MB`), und der Proxy wendet eigenes Rate-Limiting an.

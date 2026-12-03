@@ -1,6 +1,6 @@
 # 元素 API 与事件
 
-每个绑定都封装同一个 `<teams-app>` 自定义元素。绑定会转发这些属性，并以其框架的惯用方式重新发出这些事件（参见[框架指南](/frameworks/react)）。
+每个绑定都封装同一个 `<teams-app>` 自定义元素。绑定会转发这些属性，并以其框架的惯用方式重新发出这些事件（参见[框架指南](/zh/frameworks/react)）。
 
 ## 特性与属性
 
@@ -84,4 +84,4 @@ teams.send({ text: 'hello' });
 teams.on('notice', (notice) => show(notice)); // errors a user should see
 ```
 
-`getState()` 返回一个不可变的 `TeamsState`：连接 `status`、带未读计数的 `channels`、所选频道的 `messages` 和 `files`、`people`（在线状态）、`typing`、编辑器状态、搜索结果和 `call`。动作包括 `select`、`createChannel`、`send`、`startReply`、`startEdit`、`deleteMessage`、`toggleReaction`、`notifyTyping`、`setAvailability`、`search`、`openCall`、`joinCall`、`leaveCall`、`toggleMic`、`toggleCamera`、`toggleScreenShare`、`toggleHand` 和 `destroy`。各层如何配合，请参阅[架构](/architecture)。
+`getState()` 返回一个不可变的 `TeamsState`：连接 `status`、带未读计数的 `channels`、所选频道的 `messages`、`files` 和 `pinned`（置顶消息）、`people`（在线状态，包括状态消息）、你自己的 `presence`、`typing`、编辑器状态、搜索结果和 `call`。动作包括 `select`、`createChannel`、`send`、`startReply`、`startEdit`、`deleteMessage`、`toggleReaction`、`pinMessage`、`unpinMessage`、`notifyTyping`、`setAvailability(status, duration?)`、`setStatusMessage(message, duration?)`、`setIdleMinutes`、`noteActivity`、`search`、`openCall`、`joinCall`、`leaveCall`、`toggleMic`、`toggleCamera`、`toggleScreenShare`、`toggleHand` 和 `destroy`。各层如何配合，请参阅[架构](/zh/architecture)。

@@ -1,6 +1,6 @@
 # API del elemento y eventos
 
-Todos los bindings envuelven el mismo elemento personalizado `<teams-app>`. Los bindings reenvían estas propiedades y vuelven a emitir estos eventos según el idioma de su framework (consulta las [guías por framework](/frameworks/react)).
+Todos los bindings envuelven el mismo elemento personalizado `<teams-app>`. Los bindings reenvían estas propiedades y vuelven a emitir estos eventos según el idioma de su framework (consulta las [guías por framework](/es/frameworks/react)).
 
 ## Atributos y propiedades
 
@@ -85,4 +85,4 @@ teams.send({ text: 'hello' });
 teams.on('notice', (notice) => show(notice)); // errors a user should see
 ```
 
-`getState()` es un único `TeamsState` inmutable: `status` de la conexión, `channels` con contadores de no leídos, los `messages` y `files` del canal seleccionado, `people` (presencia), `typing`, el estado del compositor, los resultados de búsqueda y `call`. Las acciones incluyen `select`, `createChannel`, `send`, `startReply`, `startEdit`, `deleteMessage`, `toggleReaction`, `notifyTyping`, `setAvailability`, `search`, `openCall`, `joinCall`, `leaveCall`, `toggleMic`, `toggleCamera`, `toggleScreenShare`, `toggleHand` y `destroy`. Consulta [Arquitectura](/architecture) para ver cómo encajan las capas.
+`getState()` es un único `TeamsState` inmutable: `status` de la conexión, `channels` con contadores de no leídos, los `messages`, `files` y `pinned` del canal seleccionado, `people` (presencia, incluidos los mensajes de estado), tu propia `presence`, `typing`, el estado del compositor, los resultados de búsqueda y `call`. Las acciones incluyen `select`, `createChannel`, `send`, `startReply`, `startEdit`, `deleteMessage`, `toggleReaction`, `pinMessage`, `unpinMessage`, `notifyTyping`, `setAvailability(status, duration?)`, `setStatusMessage(message, duration?)`, `setIdleMinutes`, `noteActivity`, `search`, `openCall`, `joinCall`, `leaveCall`, `toggleMic`, `toggleCamera`, `toggleScreenShare`, `toggleHand` y `destroy`. Consulta [Arquitectura](/es/architecture) para ver cómo encajan las capas.

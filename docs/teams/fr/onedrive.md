@@ -26,7 +26,7 @@ reflète pas les dossiers du drive et ne fusionne pas les modifications des fich
 
 Utilisez le [guide d’intégration OneDrive pour Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#sharing-and-openteams)
 pour l’authentification, les références de paquets et le partage tenant compte des autorisations.
-Son [guide de test](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md) distingue
+Son [guide de test](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#testing) distingue
 les transports locaux aux tests de la validation sur un vrai compte. Aucune interface ni aucun
 service de simulation n’est fourni.
 

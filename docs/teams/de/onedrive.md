@@ -24,7 +24,7 @@ Laufwerk und führt keine Office-Dateiänderungen zusammen.
 
 Für Authentifizierung, Paketverweise und berechtigungsbewusstes Teilen nutzen Sie den
 [Leitfaden zur Office-OneDrive-Integration](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#sharing-and-openteams).
-Sein [Testleitfaden](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md) unterscheidet
+Sein [Testleitfaden](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#testing) unterscheidet
 testlokale Transporte von echten Kontoabnahmen. Eine Simulationsoberfläche oder einen Dienst dafür gibt es nicht.
 
 Die Chat- und Präsenz-Kanäle von Yjs sowie die Räume für die gemeinsame Dokumentbearbeitung sind getrennt von der

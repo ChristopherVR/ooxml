@@ -5,7 +5,7 @@ Zusammenarbeit ist das, was OpenTeams ausmacht: Jeder Kanal, jede Nachricht, jed
 ## So funktioniert es
 
 - **Das gemeinsame Dokument ist ein Yjs-CRDT.** Kanäle liegen in einer `Y.Map`, Nachrichten in je einer `Y.Map` pro Kanal und Reaktionen in einer flachen Map, geschlüsselt nach Nachricht, Emoji und Benutzer, sodass gleichzeitige Bearbeitungen und Reaktionen zusammengeführt werden, statt sich gegenseitig zu überschreiben. Die Logik liegt in `ooxml-core/teams`, aufgebaut auf dem formatneutralen Bereich `ooxml-core/collab`.
-- **Präsenz ist Yjs-Awareness**: wer online ist, wer gerade tippt und eine Verfügbarkeit, die Sie selbst setzen (verfügbar, beschäftigt, abwesend). Sie ist beratend und nicht authentifiziert, wie jede Yjs-Awareness.
+- **Präsenz ist Yjs-Awareness**: wer online ist, wer gerade tippt und einen Status, den Sie selbst setzen (verfügbar, beschäftigt, nicht stören, gleich zurück, abwesend, offline) und eine Statusnachricht. Sie ist beratend und nicht authentifiziert, wie jede Yjs-Awareness.
 - **Anrufe sind WebRTC.** Die Signalisierung läuft über Ihren Server (oder `BroadcastChannel` im lokalen Modus); Medien gehen Peer-to-Peer in einem vollständigen Mesh, daher eignen sich Anrufe für eine Handvoll Personen.
 - **Der Transport ist austauschbar.** Es gibt zwei Modi: `server` (Ihr Server spricht das y-websocket-Sync-Protokoll, leitet die Anruf-Signalisierung weiter und speichert optional Dateien) und `local` (Tabs eines Browsers teilen alles über `BroadcastChannel`).
 

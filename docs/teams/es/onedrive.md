@@ -26,7 +26,7 @@ replica carpetas de la unidad ni fusiona los cambios de los archivos de Office.
 
 Usa la [guía de integración de OneDrive de Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#sharing-and-openteams)
 para la autenticación, las referencias de paquete y el uso compartido según permisos. Su
-[guía de pruebas](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md) distingue
+[guía de pruebas](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#testing) distingue
 los transportes de prueba locales de la aceptación con cuentas reales. No se incluye ninguna interfaz
 ni servicio de simulación.
 

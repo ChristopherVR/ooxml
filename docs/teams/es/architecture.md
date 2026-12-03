@@ -39,7 +39,7 @@ teams.send({ text: 'hello' });
 cliente. Los errores que un usuario debe ver llegan mediante `on('notice', ...)`. La interfaz nunca
 toca Yjs, `RTCPeerConnection` ni el servidor directamente: **el estado entra, las acciones salen**.
 
-## `<teams-app>` {#} {#} {#} {#} {#}
+## `<teams-app>`
 
 Un elemento Lit con una plantilla y un archivo CSS real (`teams-app.ts`, `teams-app.css`, en
 `src/ui/src/teams/app`). Decide qué se muestra en pantalla y reenvía la intención del usuario a las

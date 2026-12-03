@@ -11,6 +11,7 @@ OpenTeams no es Microsoft Teams, no está afiliado a Microsoft y no afirma tener
 - un feed de actividad y notificaciones dentro de la aplicación (aviso, notificación del navegador con la pestaña abierta, sonido);
 - un calendario con reuniones, repeticiones, recordatorios y exportación `.ics`;
 - presencia: quién está en línea, quién escribe y un estado que tú fijas (disponible, ocupado, no molestar, vuelvo enseguida, ausente, sin conexión) con una hora de restablecimiento opcional, un mensaje de estado y ausencia automática por inactividad;
+- mensajes fijados en una barra en la parte superior del canal (cualquier miembro puede fijar o desfijar);
 - reuniones en un canal: audio, vídeo, pantalla compartida y levantar la mano, con una pantalla previa a la unión;
 - archivos compartidos en la conversación como enlaces, con los archivos de Word, Excel, PowerPoint y Visio reconocidos por nombre.
 
@@ -29,7 +30,7 @@ Los sitios web y los adjuntos HTML usan un sandbox sin permiso de mismo origen, 
 ## Seguridad y privacidad
 
 - **Sin cifrado de extremo a extremo.** El chat viaja como actualizaciones de Yjs a través de tu servidor, que puede leerlas y las almacena. Los archivos subidos se almacenan tal cual. El contenido multimedia de las llamadas va por DTLS-SRTP entre pares (un relé TURN no puede descifrarlo).
-- **La autorización es tarea del servidor.** Con cuentas, el servidor de referencia comprueba la autoría y el rol de moderador en cada actualización. Sin cuentas, el identificador del usuario es una declaración y el cliente realiza las comprobaciones. Un cliente hostil puede escribir lo que el servidor acepte.
+- **La autorización es tarea del servidor.** Con cuentas, el servidor de referencia comprueba la [autoría y el rol de moderador](https://github.com/ChristopherVR/ooxml/blob/main/viewers/teams/server/README.md#authorship-and-moderators) en cada actualización. Sin cuentas, el identificador del usuario es una declaración y el cliente realiza las comprobaciones. Un cliente hostil puede escribir lo que el servidor acepte.
 - **La autenticación es obligatoria por defecto.** El servidor de referencia no arranca sin cuentas, un hook `authenticate` o `authorizeSync`; `--insecure-dev` activa un modo de desarrollo abierto con una advertencia. Con cuentas firma sesiones para usuarios configurados (o tu función `authenticate`) y toma el id de usuario de la sesión, y `authorizeSync` puede decidir el acceso por sala. Un `TEAMS_TOKEN` compartido por sí solo es un único secreto almacenado en el navegador, no una autenticación por usuario, y los ids de usuario son declaraciones. No hay SSO, restablecimiento de contraseñas ni control de acceso por equipo y canal. Consulta [lo que el servidor de referencia no hace](/es/server#lo-que-el-servidor-de-referencia-no-hace). Un servidor configurado solo con `authorizeSync` ofrece sincronización sin inicio de sesión, archivos ni llamadas.
 - **La presencia es orientativa y no está autenticada**, como cualquier awareness de Yjs: un cliente puede declarar cualquier nombre.
 - Todo lo que envía un par se vuelve a validar al leerlo y se muestra como texto, nunca como marcado.
@@ -42,7 +43,7 @@ Los sitios web y los adjuntos HTML usan un sandbox sin permiso de mismo origen, 
 
 ## Modo local y las demos en vivo
 
-`mode: 'local'` usa `BroadcastChannel`, de modo que solo se ven entre sí las pestañas del mismo navegador y del mismo sitio. No se envía nada a ningún servidor, los archivos se comparten solo por nombre (no hay dónde subirlos) y el documento compartido se guarda en el `localStorage` de ese navegador. Las [demos en vivo](/demos) funcionan así porque GitHub Pages no puede alojar un servidor.
+`mode: 'local'` usa `BroadcastChannel`, de modo que solo se ven entre sí las pestañas del mismo navegador y del mismo sitio. No se envía nada a ningún servidor, los archivos se comparten solo por nombre (no hay dónde subirlos) y el documento compartido se guarda en el `localStorage` de ese navegador. Las [demos en vivo](/es/demos) funcionan así porque GitHub Pages no puede alojar un servidor.
 
 ## Llamadas entre redes
 

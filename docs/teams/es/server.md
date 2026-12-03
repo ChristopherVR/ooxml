@@ -1,6 +1,6 @@
 # Aporta tu propio servidor
 
-OpenTeams no tiene un servicio alojado. El espacio de trabajo funciona **sin servidor** (`mode: 'local'`, solo pestañas de un mismo navegador) o contra **un servidor que tú ejecutas** y que cumpla tres contratos pequeños. La implementación de referencia, `openteams-server`, cumple los tres en un único proceso de Node de unas 300 líneas; cualquier otro servidor que hable los mismos contratos funciona igual de bien.
+OpenTeams no tiene un servicio alojado. El espacio de trabajo funciona **sin servidor** (`mode: 'local'`, solo pestañas de un mismo navegador) o contra **un servidor que tú ejecutas** y que cumpla tres contratos pequeños. La implementación de referencia, `openteams-server`, cumple los tres en un único proceso de Node; cualquier otro servidor que hable los mismos contratos funciona igual de bien.
 
 ::: danger Sin cifrado de extremo a extremo
 El chat viaja como actualizaciones de Yjs a través de tu servidor, que almacena en claro el documento de la sala y todos los archivos subidos y puede leerlos. El contenido multimedia de las llamadas va cifrado entre pares (DTLS-SRTP) y un relé TURN no puede descifrarlo, pero la señalización pasa por el servidor.
@@ -11,7 +11,8 @@ El chat viaja como actualizaciones de Yjs a través de tu servidor, que almacena
 Requiere Node 22.3 o posterior.
 
 ```bash
-TEAMS_USERS_FILE=users.json TEAMS_SESSION_SECRET="$(openssl rand -hex 32)" TEAMS_ORIGINS=https://app.example.com TEAMS_DATA=/var/lib/openteams npx openteams-server
+openssl rand -hex 32 > session-secret   # una vez; guárdalo fuera del repositorio
+TEAMS_USERS_FILE=users.json TEAMS_SESSION_SECRET="$(cat session-secret)" TEAMS_ORIGINS=https://app.example.com TEAMS_DATA=/var/lib/openteams npx openteams-server
 npx openteams-server --insecure-dev     # solo para desarrollo local: escucha en 127.0.0.1:8787, sin cuentas
 ```
 
@@ -88,6 +89,8 @@ Cualquier servidor que haga estas tres cosas funciona con todos los bindings.
 
 `ws(s)://host/<base>/<room>` habla el formato de transmisión de y-websocket (sync step 1 y 2, actualizaciones, awareness, query awareness). Un servidor y-websocket estándar sirve. Un servidor que mantenga un `Y.Doc` por sala y lo persista ofrece el historial a quienes se unan más tarde.
 
+El servidor de referencia también acepta un hook `authorizeSync({ room, user, url, headers })` que admite un socket para escritura, de solo lectura (sus actualizaciones del documento se descartan) o no lo admite, y `closeSync`, `syncPrincipals`, `isSyncRoomEmpty` y `handleUpgrade` para hosts que mantienen sus propios permisos y origen. Consulta "Per-room permissions" en el README del servidor.
+
 ### Señalización
 
 `ws(s)://host/<base>/<room>` reenvía cada mensaje de texto JSON a los **demás** sockets de la sala y les envía `{ "type": "bye", "from": <id> }` cuando se cierra un socket. Un socket habla en nombre de un único id de par (el primer `from` que usa). El servidor no necesita entender los mensajes.
@@ -124,4 +127,4 @@ Ten esto claro antes de poner personas en él:
   (`TEAMS_WORKSPACE_QUOTA_MB`). Los archivos de canal los puede leer cualquier usuario con sesión; no hay compartición por
   archivo, versionado ni análisis de virus. Una subida nunca sobrescribe un archivo: un nombre ya usado se guarda con otro
   nuevo. Los archivos están limitados a 25 MB cada uno.
-- **Sin limitación de tasa** y sin servidor multimedia: las llamadas son de par a par (malla).
+- **La limitación de tasa cubre solo `/auth/session`** (por dirección y usuario, en memoria); los sockets y los mensajes tienen los límites de abuso del README, y no hay servidor multimedia: las llamadas son de par a par (malla).

@@ -1,6 +1,6 @@
 # 自带服务器
 
-OpenTeams 没有托管服务。工作空间要么**不使用服务器**运行（`mode: 'local'`，仅限同一浏览器的标签页），要么连接到**你自己运行的服务器**，该服务器需遵守三个小型约定。参考实现 `openteams-server` 在一个约 300 行的 Node 进程中完成这三项；任何遵守相同约定的其他服务器同样可用。
+OpenTeams 没有托管服务。工作空间要么**不使用服务器**运行（`mode: 'local'`，仅限同一浏览器的标签页），要么连接到**你自己运行的服务器**，该服务器需遵守三个小型约定。参考实现 `openteams-server` 在一个 Node 进程中完成这三项；任何遵守相同约定的其他服务器同样可用。
 
 ::: danger 无端到端加密
 聊天以 Yjs 更新的形式经由你的服务器传输，服务器会以明文形式存储房间文档和每一个上传的文件，并且可以读取它们。通话媒体在对等端之间加密（DTLS-SRTP），TURN 中继无法解密，但信令会经过服务器。
@@ -11,7 +11,8 @@ OpenTeams 没有托管服务。工作空间要么**不使用服务器**运行（
 需要 Node 22.3 或更高版本。
 
 ```bash
-TEAMS_USERS_FILE=users.json TEAMS_SESSION_SECRET="$(openssl rand -hex 32)" TEAMS_ORIGINS=https://app.example.com TEAMS_DATA=/var/lib/openteams npx openteams-server
+openssl rand -hex 32 > session-secret   # 只需执行一次；请保存在仓库之外
+TEAMS_USERS_FILE=users.json TEAMS_SESSION_SECRET="$(cat session-secret)" TEAMS_ORIGINS=https://app.example.com TEAMS_DATA=/var/lib/openteams npx openteams-server
 npx openteams-server --insecure-dev     # 仅用于本地开发：监听 127.0.0.1:8787，无账户
 ```
 
@@ -85,6 +86,8 @@ const config = {
 
 `ws(s)://host/<base>/<room>` 使用 y-websocket 的线路格式（同步步骤 1 和 2、更新、awareness、查询 awareness）。标准的 y-websocket 服务器即可使用。为每个房间维护一个 `Y.Doc` 并将其持久化的服务器，可以让之后加入的人看到历史记录。
 
+参考服务器还接受一个 `authorizeSync({ room, user, url, headers })` 钩子，它可以允许套接字写入、仅允许只读（其文档更新会被丢弃），或完全拒绝；另外还有 `closeSync`、`syncPrincipals`、`isSyncRoomEmpty` 和 `handleUpgrade`，供自行管理权限和来源的宿主使用。参见服务器 README 中的 "Per-room permissions"。
+
 ### 信令
 
 `ws(s)://host/<base>/<room>` 将每条 JSON 文本消息转发给房间内的**其他**套接字，并在某个套接字关闭时向它们发送 `{ "type": "bye", "from": <id> }`。一个套接字对应一个对等端 id（它使用的第一个 `from`）。服务器无需理解这些消息。
@@ -113,4 +116,4 @@ const config = {
 - **单进程，房间驻留内存。** 它不支持水平扩展。房间在其最后一个套接字关闭 30 秒后被卸载。
 - **每个房间一个快照。** 房间加载时以及按定时器（`TEAMS_COMPACT_INTERVAL_MIN`）会把它重新编码为单个紧凑更新，但历史从不修剪，活跃房间仍会增长；大小上限（`TEAMS_MAX_DOC_MB`）对其设限。
 - **简单的文件存储。** 文件按工作空间和私聊分隔（只有私聊成员能访问其文件），上传者或版主可列出和删除，并按工作空间统计（`TEAMS_WORKSPACE_QUOTA_MB`）。频道文件任何已登录用户都可读取；没有按文件共享、版本管理或病毒扫描。上传绝不会覆盖已有文件：重名文件会以新名称保存。每个文件上限 25 MB。
-- **无速率限制**，也没有媒体服务器：通话是点对点的（网状）。
+- **速率限制仅覆盖 `/auth/session`**（按地址和用户、保存在内存中）；套接字和消息的滥用限制见 README，并且没有媒体服务器：通话是点对点的（网状）。

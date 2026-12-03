@@ -1,6 +1,6 @@
 # API de l’élément et événements
 
-Toutes les intégrations enveloppent le même élément personnalisé `<teams-app>`. Elles transmettent ces propriétés et réémettent ces événements dans l’idiome de leur framework (voir les [guides par framework](/frameworks/react)).
+Toutes les intégrations enveloppent le même élément personnalisé `<teams-app>`. Elles transmettent ces propriétés et réémettent ces événements dans l’idiome de leur framework (voir les [guides par framework](/fr/frameworks/react)).
 
 ## Attributs et propriétés
 
@@ -117,4 +117,4 @@ teams.send({ text: 'hello' });
 teams.on('notice', (notice) => show(notice)); // errors a user should see
 ```
 
-`getState()` renvoie un `TeamsState` immuable : `status` de la connexion, `channels` avec compteurs de non-lus, `messages` et `files` du canal sélectionné, `people` (présence), `typing`, l’état de la zone de saisie, les résultats de recherche et `call`. Les actions comprennent `select`, `createChannel`, `send`, `startReply`, `startEdit`, `deleteMessage`, `toggleReaction`, `notifyTyping`, `setAvailability`, `search`, `openCall`, `joinCall`, `leaveCall`, `toggleMic`, `toggleCamera`, `toggleScreenShare`, `toggleHand` et `destroy`. Voir [Architecture](/architecture) pour l’articulation des couches.
+`getState()` renvoie un `TeamsState` immuable : `status` de la connexion, `channels` avec compteurs de non-lus, `messages`, `files` et `pinned` du canal sélectionné, `people` (présence, y compris les messages de statut), votre propre `presence`, `typing`, l’état de la zone de saisie, les résultats de recherche et `call`. Les actions comprennent `select`, `createChannel`, `send`, `startReply`, `startEdit`, `deleteMessage`, `toggleReaction`, `pinMessage`, `unpinMessage`, `notifyTyping`, `setAvailability(status, duration?)`, `setStatusMessage(message, duration?)`, `setIdleMinutes`, `noteActivity`, `search`, `openCall`, `joinCall`, `leaveCall`, `toggleMic`, `toggleCamera`, `toggleScreenShare`, `toggleHand` et `destroy`. Voir [Architecture](/fr/architecture) pour l’articulation des couches.

@@ -40,7 +40,7 @@ Les erreurs que l’utilisateur doit voir arrivent par `on('notice', ...)`. L’
 jamais directement à Yjs, `RTCPeerConnection` ni au serveur : **l’état en entrée, les actions en
 sortie**.
 
-## `<teams-app>` {#} {#} {#} {#} {#}
+## `<teams-app>`
 
 Un seul élément Lit, avec un seul gabarit et un vrai fichier CSS (`teams-app.ts`, `teams-app.css`,
 dans `src/ui/src/teams/app`). Il décide de ce qui est affiché et transmet les intentions de

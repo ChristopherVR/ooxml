@@ -3,7 +3,7 @@
 Seven unscoped packages are published to npm under the product name **OpenTeams** (`openteams`
 itself belongs to an unrelated project, so every name is longer). Each has its **own version
 line**, bumped only when it actually changes, and its own git tag `<npm-name>@<version>` (for
-example `openteams-server@0.4.0`).
+example `openteams-server@2.0.3`).
 
 Releases are run from the **repository root**, not from this folder. The planner
 (`scripts/release/release-plan.mjs`), the viewer package table (`scripts/release/viewer-packages.mjs`), the

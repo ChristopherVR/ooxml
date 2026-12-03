@@ -25,7 +25,7 @@ does not acquire Microsoft credentials, mirror drive folders or merge Office fil
 
 Use the [Office OneDrive integration guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#sharing-and-openteams)
 for authentication, package references and permission-aware sharing. Its
-[testing guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md) distinguishes
+[testing guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#testing) distinguishes
 test-local transports from real account acceptance. No simulation UI or service is shipped.
 
 Yjs chat/presence and document collaboration rooms are separate from Microsoft Office coauthoring.

@@ -13,6 +13,7 @@ Es implementiert:
 - einen Aktivitäts-Feed und Benachrichtigungen in der App (Hinweis, Browser-Benachrichtigung bei geöffnetem Tab, Ton);
 - einen Kalender mit Besprechungen, Wiederholungen, Erinnerungen und `.ics`-Export;
 - Präsenz: wer online ist, wer tippt, und einen Status, den Sie selbst setzen (verfügbar, beschäftigt, nicht stören, gleich zurück, abwesend, offline) mit optionaler Rücksetzzeit, eine Statusnachricht und automatisch abwesend bei Inaktivität;
+- angeheftete Nachrichten in einer Leiste oben im Kanal (jedes Mitglied kann anheften oder lösen);
 - Besprechungen in einem Kanal: Audio, Video, Bildschirmfreigabe und Handheben, mit einem Bildschirm vor dem Beitritt;
 - Dateien, die in der Unterhaltung als Links geteilt werden, wobei Word-, Excel-, PowerPoint- und Visio-Dateien
   am Namen erkannt werden.
@@ -52,7 +53,7 @@ im Client und benötigen eine Serverautorisierung, um durchsetzbar zu werden.
 - **Keine Ende-zu-Ende-Verschlüsselung.** Der Chat läuft als Yjs-Updates über Ihren Server, der sie lesen kann
   und speichert. Hochgeladene Dateien werden unverändert gespeichert. Anruf-Medien sind DTLS-SRTP zwischen den Teilnehmern (ein
   TURN-Relay kann sie nicht entschlüsseln).
-- **Autorisierung ist Aufgabe des Servers.** Mit Konten prüft der Referenzserver bei jeder Aktualisierung die Urheberschaft und Moderatorenrolle. Ohne Konten bleibt die Benutzer-ID eine Behauptung. Dann prüft nur der Client, und ein manipulierter Client kann alles schreiben, was der Server annimmt.
+- **Autorisierung ist Aufgabe des Servers.** Mit Konten prüft der Referenzserver bei jeder Aktualisierung die [Urheberschaft und Moderatorenrolle](https://github.com/ChristopherVR/ooxml/blob/main/viewers/teams/server/README.md#authorship-and-moderators). Ohne Konten bleibt die Benutzer-ID eine Behauptung. Dann prüft nur der Client, und ein manipulierter Client kann alles schreiben, was der Server annimmt.
 - **Authentifizierung ist standardmäßig Pflicht.** Der Referenzserver startet nur mit Konten, einem `authenticate`-Hook oder `authorizeSync`; `--insecure-dev` wählt einen offenen Entwicklungsmodus mit Warnung. Mit Konten signiert er Sitzungen für konfigurierte Benutzer (oder Ihre `authenticate`-Funktion) und übernimmt die Benutzer-ID aus der Sitzung; `authorizeSync` kann den Zugriff pro Raum entscheiden. Ein gemeinsames `TEAMS_TOKEN` allein ist ein Geheimnis im Browser, keine Authentifizierung pro Benutzer, und Benutzer-IDs sind Behauptungen. Es gibt kein SSO, kein Zurücksetzen von Passwörtern und keine Zugriffssteuerung für Teams und Kanäle. Siehe [was der Referenzserver nicht kann](/de/server#was-der-referenzserver-nicht-kann). Ein Server mit ausschließlich `authorizeSync` bietet nur Synchronisierung, ohne Anmeldung, Dateien oder Anrufe.
 - **Präsenz ist beratend und nicht authentifiziert**, wie jede Yjs-Awareness: Ein Client kann jeden
   Namen angeben.
@@ -71,7 +72,7 @@ im Client und benötigen eine Serverautorisierung, um durchsetzbar zu werden.
 `mode: 'local'` nutzt `BroadcastChannel`, sodass sich nur Tabs desselben Browsers auf derselben Website
 sehen. Nichts wird an einen Server gesendet, Dateien werden nur per Name geteilt (es gibt keinen Ort zum Hochladen)
 und das gemeinsame Dokument wird im `localStorage` dieses Browsers gehalten. Die
-[Live-Demos](/demos) laufen so, weil GitHub Pages keinen Server hosten kann.
+[Live-Demos](/de/demos) laufen so, weil GitHub Pages keinen Server hosten kann.
 
 ## Anrufe über Netzwerke hinweg
 

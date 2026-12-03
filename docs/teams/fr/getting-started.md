@@ -114,7 +114,7 @@ mémorisé dans ce navigateur), `config`, `uploadFile` (la destination des pièc
 `preventDefault()` dessus pour ouvrir le fichier vous-même) et changement de configuration
 (`onReady`, `onOpenFile`, `onConfigChange` en React, Solid, Svelte et JS natif ; `@ready`,
 `@open-file`, `@config-change` en Vue ; `(ready)`, `(openFile)`, `(configChange)` en Angular).
-Consultez les [guides par framework](/frameworks/react) pour chaque intégration.
+Consultez les [guides par framework](/fr/frameworks/react) pour chaque intégration.
 
 Si vous omettez `config`, l’élément propose une boîte de dialogue de paramètres (mémorisée dans ce
 navigateur) ou s’exécute en mode local.
@@ -126,7 +126,7 @@ navigateur) ou s’exécute en mode local.
 | `local`  | `{ mode: 'local', iceServers: [...] }`                          | Pas de serveur. Les onglets d’un même navigateur partagent discussions, présence et appels via `BroadcastChannel`. Les fichiers ne sont partagés que par leur nom. |
 | `server` | `{ mode: 'server', syncUrl, signalingUrl, iceServers, token? }` | Votre serveur synchronise le document partagé, relaie la signalisation des appels et (facultativement) stocke les fichiers.                                        |
 
-Le mode local est celui qu’utilisent les [démos en direct](/demos). Dès qu’il y a plus d’un
+Le mode local est celui qu’utilisent les [démos en direct](/fr/demos). Dès qu’il y a plus d’un
 navigateur, lancez un serveur :
 
 ```bash
@@ -157,7 +157,7 @@ state?.channels.map((c) => <button onClick={() => client!.select(c.id)}>{c.name}
 `state` est un instantané immuable `TeamsState` (état de la connexion, canaux avec compteurs de
 non-lus, messages et fichiers du canal sélectionné, personnes, saisie en cours, résultats de
 recherche, l’appel). Les actions comprennent `select`, `createChannel`, `send`, `startReply`,
-`startEdit`, `deleteMessage`, `toggleReaction`, `search`, `openCall`, `joinCall`, `leaveCall`,
+`startEdit`, `deleteMessage`, `toggleReaction`, `pinMessage`, `unpinMessage`, `setAvailability`, `setStatusMessage`, `search`, `openCall`, `joinCall`, `leaveCall`,
 `toggleMic`, `toggleCamera`, `toggleScreenShare` et `toggleHand`. La démo React montre les deux
 styles côte à côte.
 

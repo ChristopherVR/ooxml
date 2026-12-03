@@ -15,11 +15,14 @@ passez `--insecure-dev` pour le développement local uniquement.
 | `TEAMS_TOKEN`                                                                     | Si définie, les sockets la reçoivent dans l’en-tête `Sec-WebSocket-Protocol` (`?token=` seulement en repli) et les requêtes de fichiers via `Authorization: Bearer`.                                                                                                                          |
 | `TEAMS_ORIGINS`                                                                   | `Origin` autorisées pour les sockets et les fichiers, séparées par des virgules. Vide : toute origine si un jeton est défini ; sans jeton, seulement les origines loopback et les clients sans `Origin`.                                                                                      |
 | `TEAMS_DATA`                                                                      | Répertoire de données (`./data` par défaut) : instantanés `rooms/=<name>.bin` et `files/`.                                                                                                                                                                                                    |
+| `TEAMS_USERS_FILE`, `TEAMS_SESSION_SECRET`                                        | Chemin d’un objet JSON associant un id utilisateur à un identifiant, ou `{ credential, role }` (active les comptes) ; le secret qui signe les sessions, d’au moins 32 caractères (`openssl rand -hex 32`), ou non défini pour un secret aléatoire par processus.                              |
+| `TEAMS_ENFORCE_AUTHORSHIP`                                                        | `0` désactive les contrôles d’auteur pour les utilisateurs connectés (activés par défaut).                                                                                                                                                                                                    |
 | `TEAMS_TRUST_PROXY`, `--trust-proxy[=N]`                                          | Regroupe le limiteur de débit d’authentification et le plafond de connexions par adresse selon `X-Forwarded-For` (l’entrée du N-ième proxy de confiance, 1 par défaut). Désactivé par défaut ; ne l’activez que derrière un proxy qui définit cet en-tête, sinon un client peut le falsifier. |
 | `--insecure-dev`                                                                  | Démarre sans comptes et sans fonction `authenticate` (option `insecureDev`). Sans cette option, le serveur ne démarre que si `TEAMS_USERS_FILE` est défini. Développement uniquement.                                                                                                         |
 | `TEAMS_INSECURE`                                                                  | `1` (ou `--insecure`) autorise un `HOST` non loopback sans jeton. Sinon le serveur refuse de démarrer.                                                                                                                                                                                        |
 | `TEAMS_AUTH_RATE_WINDOW_MS`, `TEAMS_AUTH_RATE_PER_IP`, `TEAMS_AUTH_RATE_PER_USER` | Limite de débit de `/auth/session` : fenêtre en ms (60000 par défaut), tentatives par adresse (30) et par id utilisateur (10) ; au-delà, `429` avec `Retry-After`.                                                                                                                            |
 | `TEAMS_MAX_MESSAGE_CHARS`, `TEAMS_MAX_REACTIONS_PER_MESSAGE`                      | Texte de message le plus long (32768 par défaut) et nombre maximal de réactions sur un message (200) qu’accepte la vérification d’auteur.                                                                                                                                                     |
+| `TEAMS_ADMIN_TOKEN`                                                               | Active `POST /auth/revoke`.                                                                                                                                                                                                                                                                   |
 | `TEAMS_MAX_CONNECTIONS`, `TEAMS_MAX_CONNECTIONS_PER_IP`                           | Sockets ouverts au total (500 par défaut) et par adresse distante (20).                                                                                                                                                                                                                       |
 | `TEAMS_MAX_ROOMS`                                                                 | Salles de synchronisation et d’appel (1000 chacune par défaut).                                                                                                                                                                                                                               |
 | `TEAMS_MAX_DOC_MB`                                                                | Plus grand document de salle persisté, en Mo (64 par défaut) ; les mises à jour au-delà sont rejetées.                                                                                                                                                                                        |
@@ -74,7 +77,9 @@ comptes, donnez au serveur `users` (ou `TEAMS_USERS_FILE`) ou une fonction `auth
   modifier ou supprimer ses messages, ni changer les canaux et onglets qu’il n’a pas créés, sauf si le compte a
   `"role": "moderator"` dans le fichier des utilisateurs. `TEAMS_ENFORCE_AUTHORSHIP=0` la désactive.
 - **Sûr par défaut.** Sans comptes, sans fonction `authenticate` ni `authorizeSync`, le serveur refuse de démarrer ;
-  `--insecure-dev` est l’exception explicite, assortie d’un avertissement. Un jeton partagé seul n’est pas une authentification.
+  `--insecure-dev` est l’exception explicite, assortie d’un avertissement. Un jeton partagé seul n’est pas une authentification. Avec seulement `authorizeSync`, personne ne peut se connecter : le serveur ne propose donc que la synchronisation, et les sessions, les fichiers et la signalisation d’appel répondent 404.
+- **Les appels sont liés aux comptes.** Avec des comptes, un socket d’appel ne parle qu’en tant que son utilisateur connecté, et l’appel d’un chat privé n’admet que les membres de ce chat.
+- **Les sessions prennent fin à l’heure.** Un socket ouvert est fermé quand sa session expire, et le serveur refuse un secret de session de moins de 32 caractères.
 - **Les valeurs par défaut sont locales.** Sans jeton, le serveur refuse un `HOST` non loopback (sauf
   avec `TEAMS_INSECURE=1`) et n’accepte que des origines loopback, si bien qu’un site web visité ne peut
   pas piloter un serveur de votre propre machine. Définissez `TEAMS_TOKEN` et `TEAMS_ORIGINS` pour tout
@@ -87,7 +92,7 @@ comptes, donnez au serveur `users` (ou `TEAMS_USERS_FILE`) ou une fonction `auth
   a lui-même annoncés, et un signal d’appel adressé n’est remis qu’à ce pair. Un envoi n’écrase jamais
   un fichier : un nom déjà pris est enregistré sous un nouveau, renvoyé dans le champ `url` de la réponse.
 
-## Appels à travers les NAT : TURN
+## Appels à travers les NAT : TURN {#appels-a-travers-les-nat-turn}
 
 Les appels sont de pair à pair. Un STUN public fonctionne sur les réseaux ouverts ; derrière un NAT
 symétrique ou des pare-feu stricts, il faut un relais TURN, qui ne transporte lui aussi le flux
@@ -133,14 +138,14 @@ USER node
 CMD ["node", "bin.mjs"]
 ```
 
-Construisez-le depuis `viewers/teams`. Il copie chaque module que le point d’entrée importe (les `files` de `server/package.json`) ; ne copier que `index.mjs` échoue avec un module manquant. La recette a été vérifiée en exécutant ces fichiers avec `npm install --omit=dev` sous Node ; l’image elle-même n’a pas été construite.
+Construisez-le depuis `viewers/teams` (`docker build -t openteams-server .` avec le fichier enregistré à cet endroit). Il copie chaque module que le point d’entrée importe (les `files` de `server/package.json`) ; ne copier que `index.mjs` échoue avec un module manquant. Il installe les quatre dépendances d’exécution. Ajoutez `server/hash-password.mjs` si vous voulez `openteams-hash-password` dans l’image. La recette a été vérifiée en exécutant ces fichiers avec `npm install --omit=dev` sous Node ; l’image elle-même n’a pas été construite.
 
-Lancez-le avec un fichier de comptes monté, `TEAMS_SESSION_SECRET` et `TEAMS_ORIGINS` définis, derrière votre proxy TLS :
+Lancez-le avec un fichier de comptes monté, `TEAMS_SESSION_SECRET` et `TEAMS_ORIGINS` définis, derrière votre proxy TLS. Générez le secret une fois avec `openssl rand -hex 32 > session-secret` et conservez-le ; le serveur refuse un secret de moins de 32 caractères :
 
 ```bash
 docker run -d --name openteams -p 127.0.0.1:8787:8787 \
   -v openteams-data:/data -v "$PWD/users.json:/config/users.json:ro" \
-  -e TEAMS_SESSION_SECRET="$(openssl rand -hex 32)" -e TEAMS_ORIGINS=https://app.example.com \
+  -e TEAMS_SESSION_SECRET="$(cat session-secret)" -e TEAMS_ORIGINS=https://app.example.com \
   openteams-server
 ```
 
@@ -156,12 +161,13 @@ changez le propriétaire du répertoire hôte en uid 1000 avec `chown`.
 
 Tout ce que le serveur conserve se trouve sous `TEAMS_DATA` (`./data` par défaut) :
 
-| Chemin                     | Contenu                                                                                                                     |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `rooms/=<name>.bin`        | Un instantané Yjs par salle : tout le chat, les canaux, les calendriers et les données des onglets.                         |
-| `files/=<name>/`           | Les fichiers téléversés.                                                                                                    |
-| `file-meta/=<name>.json`   | Qui a envoyé chaque fichier (décide qui peut le supprimer). À sauvegarder avec `files/`.                                    |
-| `session-revocations.json` | Les générations de révocation des sessions (sans lui, les sessions révoquées redeviennent valides jusqu’à leur expiration). |
+| Chemin                       | Contenu                                                                                                                                                                                       |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rooms/=<name>.bin`          | Un instantané Yjs par salle : tout le chat, les canaux, les calendriers et les données des onglets.                                                                                           |
+| `rooms/=<name>.members.json` | La liste des membres d’une salle de chat privée, conservée avec son instantané pour que les refus n’aient pas besoin de lire la salle ; reconstruite à partir de l’instantané si elle manque. |
+| `files/=<name>/`             | Les fichiers téléversés.                                                                                                                                                                      |
+| `file-meta/=<name>.json`     | Qui a envoyé chaque fichier (décide qui peut le supprimer). À sauvegarder avec `files/`.                                                                                                      |
+| `session-revocations.json`   | Les générations de révocation des sessions (sans lui, les sessions révoquées redeviennent valides jusqu’à leur expiration).                                                                   |
 
 Un nom stocké est `=` suivi du base32 en minuscules du nom exact de la salle ou de la portée : des noms qui ne diffèrent que par la casse restent distincts sur tout disque. À son premier démarrage, un serveur 2.0 renomme ce qu'une version antérieure a stocké. Faites d'abord une sauvegarde, car un serveur antérieur ne peut pas lire les nouveaux noms. Une entrée portant un identifiant de discussion que seule la version 2.0 attribue (`dm-` et 32 chiffres hexadécimaux, ou un nouvel identifiant `g-`, quelle que soit la casse) n'est pas migrée : elle part dans un dossier `.quarantine` à côté d'elle, est journalisée et le serveur ne la lit jamais.
 
@@ -196,7 +202,7 @@ détiennent et que la sauvegarde ne contient pas, de sorte qu’une restauration
 - **Quotas.** La limite est par espace de travail (`TEAMS_WORKSPACE_QUOTA_MB`, 1024 par défaut) et compte ses fichiers de
   canal et ceux de ses chats privés ; supprimer libère de la place. S’y ajoutent une limite par personne qui envoie des
   fichiers, tous espaces et chats confondus (`TEAMS_USER_QUOTA_MB`, 1024 par défaut), et une pour tout le répertoire
-  (`TEAMS_FILES_QUOTA_MB`, 20480 par défaut). Avec des comptes, un envoi ne va que dans un espace existant ou un chat privé.
+  (`TEAMS_FILES_QUOTA_MB`, 20480 par défaut). Avec des comptes, un envoi ne va que dans un espace existant ou un chat privé. Les salles stockées ont leurs propres plafonds (`TEAMS_ROOMS_QUOTA_MB`, `TEAMS_MAX_STORED_ROOMS`), et une salle à laquelle personne n’a écrit n’est pas enregistrée.
 - **Compactage.** Au chargement d'une salle, et toutes les `TEAMS_COMPACT_INTERVAL_MIN` minutes pour chaque salle, le serveur
   ré-encode la salle en une seule mise à jour Yjs sur un document neuf et ne l'écrit que si elle est plus petite et décrit
   exactement le même état. L'écriture va dans un fichier temporaire, est forcée sur disque puis renommée par-dessus
@@ -227,6 +233,7 @@ développement local. Un `TEAMS_TOKEN` partagé seul ne démarre plus le serveur
 - [ ] `TEAMS_ORIGINS` liste les origines exactes de votre application.
 - [ ] `--trust-proxy` défini seulement si le proxy définit `X-Forwarded-For` et que les clients ne peuvent joindre le serveur qu’à travers lui ; sinon, laissez-le désactivé (tous les clients derrière le proxy partagent alors une même clé de limitation de débit, ce qui est sûr mais grossier).
 - [ ] Les journaux d’accès du proxy n’enregistrent pas les chaînes de requête (les sockets portent `?token=` et `?session=`), ou vous l’acceptez.
+- [ ] Les comptes modérateurs (`"role": "moderator"` dans le fichier des utilisateurs) sont les personnes que vous voulez ; rappelez-vous qu’un rôle est lu à la connexion.
 - [ ] `TEAMS_ADMIN_TOKEN` défini si vous avez besoin de `POST /auth/revoke`, et gardé secret.
 - [ ] Le répertoire de données est sur un volume persistant, accessible en écriture seulement à l’utilisateur du serveur, et sauvegardé.
 - [ ] Limites revues (`TEAMS_MAX_*`, `TEAMS_WORKSPACE_QUOTA_MB`) et le proxy applique sa propre limitation de débit.

@@ -106,7 +106,6 @@ export default defineConfig({
 					{ text: 'Angular demo', link: '/demo-angular/', target: '_self' },
 					{ text: 'Svelte demo', link: '/demo-svelte/', target: '_self' },
 					{ text: 'Solid demo', link: '/demo-solid/', target: '_self' },
-					{ text: 'About the demos', link: '/demos' },
 				],
 			},
 			{

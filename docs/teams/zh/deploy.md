@@ -15,11 +15,14 @@ cd server && node index.mjs          # PORT=8787 HOST=127.0.0.1 by default
 | `TEAMS_TOKEN`                                                                     | 若设置，套接字通过 `Sec-WebSocket-Protocol` 请求头携带它（`?token=` 仅作为备用），文件请求通过 `Authorization: Bearer` 携带它。                                                                         |
 | `TEAMS_ORIGINS`                                                                   | 以逗号分隔的、允许访问套接字和文件的 `Origin`。为空时：设置了令牌则允许任意来源；未设置令牌则仅允许回环来源和不发送 `Origin` 的客户端。                                                                 |
 | `TEAMS_DATA`                                                                      | 数据目录（默认 `./data`）：`rooms/=<name>.bin` 快照和 `files/`。                                                                                                                                        |
+| `TEAMS_USERS_FILE`, `TEAMS_SESSION_SECRET`                                        | JSON 对象的路径（将用户 id 映射到凭据，或映射到 `{ credential, role }`，启用账户）；用于签名会话的密钥，至少 32 个字符（`openssl rand -hex 32`），未设置则每个进程使用随机值。                          |
+| `TEAMS_ENFORCE_AUTHORSHIP`                                                        | 设为 `0` 可关闭已登录用户的作者校验（默认开启）。                                                                                                                                                       |
 | `TEAMS_TRUST_PROXY`、`--trust-proxy[=N]`                                          | 按 `X-Forwarded-For` 对认证速率限制器和每地址连接数上限进行分组（取第 N 个可信代理追加的条目，默认 1）。默认关闭；仅在前置代理会设置该请求头时启用，否则客户端可以伪造它。                              |
 | `--insecure-dev`                                                                  | 在没有账户、也没有 `authenticate` 函数的情况下启动（选项 `insecureDev`）。不加此选项时，服务器只有设置了 `TEAMS_USERS_FILE` 才会启动。仅用于开发。                                                      |
 | `TEAMS_INSECURE`                                                                  | `1`（或 `--insecure`）允许在未设置令牌时使用非回环的 `HOST`。否则服务器拒绝启动。                                                                                                                       |
 | `TEAMS_AUTH_RATE_WINDOW_MS`, `TEAMS_AUTH_RATE_PER_IP`, `TEAMS_AUTH_RATE_PER_USER` | `/auth/session` 的速率限制：时间窗口（毫秒，默认 60000）、每个地址的尝试次数（30）和每个用户 id 的尝试次数（10）；超出时返回 `429` 和 `Retry-After`。                                                   |
 | `TEAMS_MAX_MESSAGE_CHARS`, `TEAMS_MAX_REACTIONS_PER_MESSAGE`                      | 作者校验接受的最长消息文本（默认 32768）和单条消息的最多回应数（200）。                                                                                                                                 |
+| `TEAMS_ADMIN_TOKEN`                                                               | 启用 `POST /auth/revoke`。                                                                                                                                                                              |
 | `TEAMS_MAX_CONNECTIONS`, `TEAMS_MAX_CONNECTIONS_PER_IP`                           | 打开的套接字总数（默认 500）和每个远程地址的数量（20）。                                                                                                                                                |
 | `TEAMS_MAX_ROOMS`                                                                 | 同步房间数和通话房间数（默认各 1000）。                                                                                                                                                                 |
 | `TEAMS_MAX_DOC_MB`                                                                | 持久化房间文档的最大体积，单位 MB（默认 64）；超出的更新会被拒绝。                                                                                                                                      |
@@ -54,7 +57,9 @@ teams.example.com {
   ID 和角色。不要邀请你不愿把整个房间托付的人。
 - **令牌和会话通过 `Sec-WebSocket-Protocol` 请求头传输**（`openteams.session.<session>`、`openteams.token.<token>`，与裸的 `openteams` 并列），不会出现在 URL 和日志中。只有当某个值含有子协议无法携带的字符时，随附的客户端才会退回到查询字符串。请把服务器置于 TLS 之后。文件从不在 URL 中携带令牌：它们使用 `Authorization` 请求头或签名链接。
 - **对已登录用户强制校验作者身份**：除非账户在用户文件中带有 `"role": "moderator"`，否则任何人都不能以他人名义发言、编辑或删除他人的消息，也不能修改自己未创建的频道和标签页。`TEAMS_ENFORCE_AUTHORSHIP=0` 可关闭。
-- **默认需要身份验证。** 没有账户、`authenticate` 函数或 `authorizeSync` 时，服务器拒绝启动；`--insecure-dev` 是明确且带警告的例外。单独的共享令牌不算身份验证。
+- **默认需要身份验证。** 没有账户、`authenticate` 函数或 `authorizeSync` 时，服务器拒绝启动；`--insecure-dev` 是明确且带警告的例外。单独的共享令牌不算身份验证。只有 `authorizeSync` 时，没有人能登录，因此服务器只提供同步：会话、文件和通话信令都会返回 404。
+- **通话绑定到账户。** 启用账户后，通话套接字只能以其已登录用户的身份发言，私聊的通话只允许该私聊的成员加入。
+- **会话按时失效。** 打开的套接字会在其会话过期时关闭，服务器拒绝短于 32 个字符的会话密钥。
 - **默认配置仅限本机。** 未设置令牌时，服务器会拒绝非回环的 `HOST`（除非设置 `TEAMS_INSECURE=1`），并且只接受回环来源，
   因此你访问的网站无法操控你本机上的服务器。任何共享部署都应设置 `TEAMS_TOKEN` 和 `TEAMS_ORIGINS`。
 - **使用短期有效的 TURN 凭据**（见下文）；静态凭据对每个打开应用的人都可见。
@@ -104,14 +109,14 @@ USER node
 CMD ["node", "bin.mjs"]
 ```
 
-请在 `viewers/teams` 中构建。它会复制入口文件导入的每个模块（即 `server/package.json` 的 `files`）；只复制 `index.mjs` 会因缺少模块而失败。该配方是通过在 Node 上用 `npm install --omit=dev` 运行这些文件来验证的，镜像本身未构建。
+请在 `viewers/teams` 中构建（在该处保存文件后执行 `docker build -t openteams-server .`）。它会复制入口文件导入的每个模块（即 `server/package.json` 的 `files`）；只复制 `index.mjs` 会因缺少模块而失败。它还会安装四个运行时依赖。如果你希望镜像中包含 `openteams-hash-password`，请添加 `server/hash-password.mjs`。该配方是通过在 Node 上用 `npm install --omit=dev` 运行这些文件来验证的，镜像本身未构建。
 
-运行时请挂载账户文件，设置 `TEAMS_SESSION_SECRET` 和 `TEAMS_ORIGINS`，并置于你的 TLS 代理之后：
+运行时请挂载账户文件，设置 `TEAMS_SESSION_SECRET` 和 `TEAMS_ORIGINS`，并置于你的 TLS 代理之后。请用 `openssl rand -hex 32 > session-secret` 生成一次密钥并妥善保存；服务器会拒绝短于 32 个字符的密钥：
 
 ```bash
 docker run -d --name openteams -p 127.0.0.1:8787:8787 \
   -v openteams-data:/data -v "$PWD/users.json:/config/users.json:ro" \
-  -e TEAMS_SESSION_SECRET="$(openssl rand -hex 32)" -e TEAMS_ORIGINS=https://app.example.com \
+  -e TEAMS_SESSION_SECRET="$(cat session-secret)" -e TEAMS_ORIGINS=https://app.example.com \
   openteams-server
 ```
 
@@ -123,12 +128,13 @@ docker run -d --name openteams -p 127.0.0.1:8787:8787 \
 
 服务器保存的所有内容都位于 `TEAMS_DATA`（默认 `./data`）之下：
 
-| 路径                       | 内容                                                           |
-| -------------------------- | -------------------------------------------------------------- |
-| `rooms/=<name>.bin`        | 每个房间一个 Yjs 快照：所有聊天、频道、日历和标签页数据。      |
-| `files/=<name>/`           | 上传的文件。                                                   |
-| `file-meta/=<name>.json`   | 每个文件的上传者（决定谁可以删除它）。请与 `files/` 一起备份。 |
-| `session-revocations.json` | 会话吊销代数（丢失它，已吊销的会话会在过期前重新生效）。       |
+| 路径                         | 内容                                                                               |
+| ---------------------------- | ---------------------------------------------------------------------------------- |
+| `rooms/=<name>.bin`          | 每个房间一个 Yjs 快照：所有聊天、频道、日历和标签页数据。                          |
+| `rooms/=<name>.members.json` | 私聊房间的成员列表，与其快照一起保存，使拒绝判断无需读取房间；缺失时会从快照重建。 |
+| `files/=<name>/`             | 上传的文件。                                                                       |
+| `file-meta/=<name>.json`     | 每个文件的上传者（决定谁可以删除它）。请与 `files/` 一起备份。                     |
+| `session-revocations.json`   | 会话吊销代数（丢失它，已吊销的会话会在过期前重新生效）。                           |
 
 存储名称是 `=` 加上房间或范围确切名称的小写 base32 编码，因此仅大小写不同的名称在任何磁盘上都不会混淆。2.0 服务器首次启动时会重命名旧版本存储的内容。请先备份，因为旧版服务器无法读取新名称。如果条目以只有 2.0 才会签发的聊天 ID 命名（`dm-` 加 32 位十六进制数字，或新的 `g-` ID，不区分大小写），则不会迁移：它会被移到旁边的 `.quarantine` 文件夹并记录到日志，服务器永远不会读取它。
 
@@ -150,7 +156,7 @@ docker run -d --name openteams -p 127.0.0.1:8787:8787 \
 - **清理。** 上传先写入隐藏的 `.part` 文件，上传失败或中止时会将其删除。启动时服务器会删除所有遗留的 `.part` 文件（以及过期的房间临时文件），
   之后每 15 分钟删除超过一小时的 `.part` 文件。已上传但从未附加到消息的文件会保留，直到有人删除。
 - **配额。** 限额按工作空间计算（`TEAMS_WORKSPACE_QUOTA_MB`，默认 1024），统计其频道文件和私聊文件；删除会释放空间。
-  另有按上传者跨所有工作空间和聊天计算的限额（`TEAMS_USER_QUOTA_MB`，默认 1024），以及整个目录的上限（`TEAMS_FILES_QUOTA_MB`，默认 20480）。启用账户时，只能上传到已存在的工作空间或私聊。
+  另有按上传者跨所有工作空间和聊天计算的限额（`TEAMS_USER_QUOTA_MB`，默认 1024），以及整个目录的上限（`TEAMS_FILES_QUOTA_MB`，默认 20480）。启用账户时，只能上传到已存在的工作空间或私聊。已存储的房间有各自的上限（`TEAMS_ROOMS_QUOTA_MB`、`TEAMS_MAX_STORED_ROOMS`），没有人写入过的房间不会被存储。
 - **压缩。** 加载房间时，以及每隔 `TEAMS_COMPACT_INTERVAL_MIN` 分钟对每个房间，服务器会在新文档上把房间重新编码为单个 Yjs 更新，
   仅当它更小且描述完全相同的状态时才写入。写入先到临时文件，刷新到磁盘后重命名覆盖快照，因此崩溃后留下的要么是旧快照要么是新快照，
   绝不会是损坏的快照；被中断的临时文件在启动时清除。压缩前后的备份都可以恢复。
@@ -176,6 +182,7 @@ docker run -d --name openteams -p 127.0.0.1:8787:8787 \
 - [ ] `TEAMS_ORIGINS` 列出了你应用的精确来源。
 - [ ] 只有在代理会设置 `X-Forwarded-For`，且客户端只能通过它访问服务器时，才设置 `--trust-proxy`；否则保持关闭（代理后的所有客户端则共享一个限速键，安全但粗糙）。
 - [ ] 代理访问日志不记录查询字符串（套接字携带 `?token=` 和 `?session=`），或你接受这一点。
+- [ ] 版主账户（用户文件中的 `"role": "moderator"`）是你希望的人选；记住角色是在登录时读取的。
 - [ ] 如需 `POST /auth/revoke`，设置 `TEAMS_ADMIN_TOKEN` 并妥善保密。
 - [ ] 数据目录位于持久卷上，仅服务器用户可写，并且已备份。
 - [ ] 已检查限制项（`TEAMS_MAX_*`、`TEAMS_WORKSPACE_QUOTA_MB`），代理也施加自己的限速。

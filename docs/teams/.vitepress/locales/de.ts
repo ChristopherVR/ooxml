@@ -16,6 +16,7 @@ const sidebar: DefaultTheme.Sidebar = [
 		text: 'Referenz',
 		items: [
 			{ text: 'Element-API und Ereignisse', link: '/de/api' },
+			{ text: 'OneDrive-Links', link: '/de/onedrive' },
 			{ text: 'Theming', link: '/de/theming' },
 		],
 	},
@@ -46,7 +47,6 @@ const sidebar: DefaultTheme.Sidebar = [
 			{ text: 'Angular-Demo', link: '/demo-angular/', target: '_self' },
 			{ text: 'Svelte-Demo', link: '/demo-svelte/', target: '_self' },
 			{ text: 'Solid-Demo', link: '/demo-solid/', target: '_self' },
-			{ text: 'Über die Demos', link: '/de/demos' },
 		],
 	},
 	{

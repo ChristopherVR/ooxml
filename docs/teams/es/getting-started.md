@@ -99,7 +99,7 @@ O con marcado simple, tras llamar a `defineTeamsApp()` desde `openteams-vanilla-
 ```
 
 Todos los bindings aceptan las mismas props: `workspaceId` (la sala compartida: letras, dígitos, `-` y `_`), `userName`, `userId` (un id estable; por defecto usa uno recordado en este navegador), `config`, `uploadFile` (adónde van los adjuntos), `openers` (manejadores por tipo de archivo de Office), `embeds` (páginas de visor por tipo de archivo), `locale` (una etiqueta BCP 47 como `de`) y tres eventos: listo, abrir archivo (llama a `preventDefault()` sobre él para abrir el archivo por tu cuenta) y cambio de configuración (`onReady`, `onOpenFile`, `onConfigChange` en React, Solid, Svelte y vanilla; `@ready`, `@open-file`, `@config-change` en Vue; `(ready)`, `(openFile)`, `(configChange)` en Angular). Consulta las
-[guías por framework](/frameworks/react) para cada binding.
+[guías por framework](/es/frameworks/react) para cada binding.
 
 Si omites `config`, el elemento ofrece un cuadro de diálogo de ajustes (recordado en este navegador) o funciona en modo local.
 
@@ -110,7 +110,7 @@ Si omites `config`, el elemento ofrece un cuadro de diálogo de ajustes (recorda
 | `local`  | `{ mode: 'local', iceServers: [...] }`                          | Sin servidor. Las pestañas de un mismo navegador comparten chat, presencia y llamadas mediante `BroadcastChannel`. Los archivos se comparten solo por nombre. |
 | `server` | `{ mode: 'server', syncUrl, signalingUrl, iceServers, token? }` | Tu servidor sincroniza el documento compartido, retransmite la señalización de llamadas y (opcionalmente) almacena archivos.                                  |
 
-El modo local es el que usan las [demos en vivo](/demos). Para cualquier caso con más de un navegador, ejecuta un servidor:
+El modo local es el que usan las [demos en vivo](/es/demos). Para cualquier caso con más de un navegador, ejecuta un servidor:
 
 ```bash
 npx openteams-server --insecure-dev     # solo para desarrollo local: 127.0.0.1:8787
@@ -133,7 +133,7 @@ const { client, state } = useTeams({
 state?.channels.map((c) => <button onClick={() => client!.select(c.id)}>{c.name}</button>);
 ```
 
-`state` es una instantánea inmutable de `TeamsState` (estado de la conexión, canales con contadores de no leídos, los mensajes y archivos del canal seleccionado, personas, escritura, resultados de búsqueda, la llamada). Las acciones incluyen `select`, `createChannel`, `send`, `startReply`, `startEdit`, `deleteMessage`, `toggleReaction`, `search`, `openCall`, `joinCall`, `leaveCall`, `toggleMic`, `toggleCamera`, `toggleScreenShare` y `toggleHand`. La demo de React muestra ambos estilos lado a lado.
+`state` es una instantánea inmutable de `TeamsState` (estado de la conexión, canales con contadores de no leídos, los mensajes y archivos del canal seleccionado, personas, escritura, resultados de búsqueda, la llamada). Las acciones incluyen `select`, `createChannel`, `send`, `startReply`, `startEdit`, `deleteMessage`, `toggleReaction`, `pinMessage`, `unpinMessage`, `setAvailability`, `setStatusMessage`, `search`, `openCall`, `joinCall`, `leaveCall`, `toggleMic`, `toggleCamera`, `toggleScreenShare` y `toggleHand`. La demo de React muestra ambos estilos lado a lado.
 
 ## Ejecútalo desde el código fuente {#run-it-from-source}
 

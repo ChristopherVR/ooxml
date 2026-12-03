@@ -110,7 +110,7 @@ Jedes Binding nimmt dieselben Props entgegen: `workspaceId` (der gemeinsame Raum
 bereit, Datei öffnen (rufen Sie darauf `preventDefault()` auf, um die Datei selbst zu öffnen) und Konfigurationsänderung
 (`onReady`, `onOpenFile`, `onConfigChange` in React, Solid, Svelte und Vanilla; `@ready`,
 `@open-file`, `@config-change` in Vue; `(ready)`, `(openFile)`, `(configChange)` in Angular). Die
-[Framework-Anleitungen](/frameworks/react) behandeln jedes Binding.
+[Framework-Anleitungen](/de/frameworks/react) behandeln jedes Binding.
 
 Lassen Sie `config` weg, dann bietet das Element einen Einstellungsdialog an (in diesem Browser gespeichert) oder läuft
 im lokalen Modus.
@@ -122,7 +122,7 @@ im lokalen Modus.
 | `local`  | `{ mode: 'local', iceServers: [...] }`                          | Kein Server. Tabs eines Browsers teilen Chat, Präsenz und Anrufe über `BroadcastChannel`. Dateien werden nur per Name geteilt. |
 | `server` | `{ mode: 'server', syncUrl, signalingUrl, iceServers, token? }` | Ihr Server synchronisiert das gemeinsame Dokument, leitet die Anruf-Signalisierung weiter und speichert (optional) Dateien.    |
 
-Der lokale Modus ist der, den die [Live-Demos](/demos) verwenden. Sobald mehr als ein Browser beteiligt ist, betreiben Sie einen
+Der lokale Modus ist der, den die [Live-Demos](/de/demos) verwenden. Sobald mehr als ein Browser beteiligt ist, betreiben Sie einen
 Server:
 
 ```bash
@@ -151,7 +151,7 @@ state?.channels.map((c) => <button onClick={() => client!.select(c.id)}>{c.name}
 `state` ist ein unveränderlicher `TeamsState`-Schnappschuss (Verbindungsstatus, Kanäle mit ungelesenen Zählern,
 Nachrichten und Dateien des ausgewählten Kanals, Personen, Tippanzeigen, Suchergebnisse, der Anruf). Zu den Aktionen
 gehören `select`, `createChannel`, `send`, `startReply`, `startEdit`, `deleteMessage`,
-`toggleReaction`, `search`, `openCall`, `joinCall`, `leaveCall`, `toggleMic`, `toggleCamera`,
+`toggleReaction`, `pinMessage`, `unpinMessage`, `setAvailability`, `setStatusMessage`, `search`, `openCall`, `joinCall`, `leaveCall`, `toggleMic`, `toggleCamera`,
 `toggleScreenShare` und `toggleHand`. Die React-Demo zeigt beide Stile nebeneinander.
 
 ## Aus dem Quellcode starten {#run-it-from-source}

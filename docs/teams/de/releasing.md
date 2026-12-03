@@ -3,7 +3,7 @@
 Sieben Pakete ohne Scope werden unter dem Produktnamen **OpenTeams** auf npm veröffentlicht (`openteams` selbst gehört
 einem unabhängigen Projekt, daher ist jeder Name länger). Jedes hat **eine eigene Versionslinie**, die nur erhöht wird,
 wenn sich das Paket tatsächlich ändert, und einen eigenen Git-Tag `<npm-name>@<version>` (zum Beispiel
-`openteams-server@0.4.0`).
+`openteams-server@2.0.3`).
 
 Veröffentlichungen laufen aus dem **Repository-Root**, nicht aus diesem Ordner. Der Planer
 (`scripts/release/release-plan.mjs`), die Tabelle der Viewer-Pakete (`scripts/release/viewer-packages.mjs`), der Workflow

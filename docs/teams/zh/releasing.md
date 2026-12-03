@@ -1,6 +1,6 @@
 # 发布软件包
 
-共有七个无作用域的包以 **OpenTeams** 这一产品名称发布到 npm（`openteams` 本身属于一个无关的项目，因此每个名称都比较长）。每个包都有**各自的版本线**，仅在实际发生变化时才会递增版本，并拥有各自的 git 标签 `<npm-name>@<version>`（例如 `openteams-server@0.4.0`）。
+共有七个无作用域的包以 **OpenTeams** 这一产品名称发布到 npm（`openteams` 本身属于一个无关的项目，因此每个名称都比较长）。每个包都有**各自的版本线**，仅在实际发生变化时才会递增版本，并拥有各自的 git 标签 `<npm-name>@<version>`（例如 `openteams-server@2.0.3`）。
 
 发布需要在**仓库根目录**中运行，而不是在本文件夹中。规划器（`scripts/release/release-plan.mjs`）、查看器包表（`scripts/release/viewer-packages.mjs`）、工作流（`.github/workflows/release.yml`）、受信任发布以及一次性设置，均在根目录的 [`docs/project/releasing.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/releasing.md) 中说明。本文件夹没有自己的发布脚本，也没有自己的工作流（其 `.github/` 不生效），也没有 `release:plan` 或 `publish:local` 命令。
 

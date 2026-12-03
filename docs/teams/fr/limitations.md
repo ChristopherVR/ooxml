@@ -14,6 +14,7 @@ OpenTeams n’est pas Microsoft Teams, n’est pas affilié à Microsoft et ne p
 - un fil d’activité et des notifications dans l’application (message, notification du navigateur tant que l’onglet est ouvert, son) ;
 - un calendrier avec réunions, répétitions, rappels et export `.ics` ;
 - la présence : qui est en ligne, qui écrit, et un statut que vous définissez (disponible, occupé, ne pas déranger, de retour bientôt, absent, hors ligne) avec une heure de réinitialisation facultative, un message de statut et le passage automatique en absent en cas d’inactivité ;
+- messages épinglés affichés dans une barre en haut du canal (tout membre peut épingler ou désépingler) ;
 - des réunions dans un canal : audio, vidéo, partage d’écran et main levée, avec un écran de
   pré-connexion ;
 - des fichiers partagés dans la conversation sous forme de liens, les fichiers Word, Excel,
@@ -57,7 +58,7 @@ une autorisation côté serveur pour devenir applicables.
   par votre serveur, qui peut les lire et les stocke. Les fichiers envoyés sont stockés tels
   quels. Le flux média des appels est en DTLS-SRTP entre pairs (un relais TURN ne peut pas le
   déchiffrer).
-- **L’autorisation est l’affaire du serveur.** Avec des comptes, le serveur de référence vérifie l’auteur et le rôle de modérateur lors de chaque mise à jour. Sans comptes, l’identité est déclarative et les contrôles se font côté client. Un client hostile peut écrire tout ce que le serveur accepte.
+- **L’autorisation est l’affaire du serveur.** Avec des comptes, le serveur de référence vérifie [l’auteur et le rôle de modérateur](https://github.com/ChristopherVR/ooxml/blob/main/viewers/teams/server/README.md#authorship-and-moderators) lors de chaque mise à jour. Sans comptes, l’identité est déclarative et les contrôles se font côté client. Un client hostile peut écrire tout ce que le serveur accepte.
 - **L’authentification est obligatoire par défaut.** Le serveur de référence refuse de démarrer sans comptes, sans fonction `authenticate` ni `authorizeSync` ; `--insecure-dev` active un mode de développement ouvert, avec un avertissement. Avec des comptes, il signe des sessions pour des utilisateurs configurés (ou votre fonction `authenticate`) et prend l’identifiant d’utilisateur dans la session, et `authorizeSync` peut décider de l’accès par salle. Un `TEAMS_TOKEN` partagé seul est un secret unique conservé dans le navigateur, non une authentification par utilisateur, et les identifiants d’utilisateur sont des déclarations. Il n’y a ni SSO, ni réinitialisation de mot de passe, ni contrôle d’accès par équipe et par canal. Voir [ce que le serveur de référence ne fait pas](/fr/server#ce-que-le-serveur-de-reference-ne-fait-pas). Un serveur configuré uniquement avec `authorizeSync` offre la synchronisation sans connexion, fichiers ni appels.
 - **La présence est indicative et non authentifiée**, comme toute awareness Yjs : un client peut
   revendiquer n’importe quel nom.
@@ -79,7 +80,7 @@ une autorisation côté serveur pour devenir applicables.
 `mode: 'local'` utilise `BroadcastChannel`, donc seuls les onglets d’un même navigateur sur le même
 site se voient. Rien n’est envoyé à un serveur, les fichiers ne sont partagés que par leur nom (il
 n’y a nulle part où les envoyer), et le document partagé est conservé dans le `localStorage` de ce
-navigateur. Les [démos en direct](/demos) fonctionnent ainsi parce que GitHub Pages ne peut pas
+navigateur. Les [démos en direct](/fr/demos) fonctionnent ainsi parce que GitHub Pages ne peut pas
 héberger de serveur.
 
 ## Appels entre réseaux

@@ -16,6 +16,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
 		text: '参考',
 		items: [
 			{ text: '元素 API 与事件', link: '/zh/api' },
+			{ text: 'OneDrive 链接', link: '/zh/onedrive' },
 			{ text: '主题定制', link: '/zh/theming' },
 		],
 	},
@@ -46,7 +47,6 @@ const sidebar: DefaultTheme.SidebarItem[] = [
 			{ text: 'Angular 演示', link: '/demo-angular/', target: '_self' },
 			{ text: 'Svelte 演示', link: '/demo-svelte/', target: '_self' },
 			{ text: 'Solid 演示', link: '/demo-solid/', target: '_self' },
-			{ text: '关于演示', link: '/zh/demos' },
 		],
 	},
 	{

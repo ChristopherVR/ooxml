@@ -1,6 +1,6 @@
 # Element-API und Ereignisse
 
-Jedes Binding umhüllt dasselbe Custom Element `<teams-app>`. Die Bindings leiten diese Eigenschaften weiter und geben diese Ereignisse im Idiom ihres Frameworks wieder aus (siehe die [Framework-Anleitungen](/frameworks/react)).
+Jedes Binding umhüllt dasselbe Custom Element `<teams-app>`. Die Bindings leiten diese Eigenschaften weiter und geben diese Ereignisse im Idiom ihres Frameworks wieder aus (siehe die [Framework-Anleitungen](/de/frameworks/react)).
 
 ## Attribute und Eigenschaften
 
@@ -113,4 +113,4 @@ teams.send({ text: 'hello' });
 teams.on('notice', (notice) => show(notice)); // errors a user should see
 ```
 
-`getState()` ist ein unveränderlicher `TeamsState`: Verbindungs-`status`, `channels` mit Zählern für Ungelesenes, `messages` und `files` des ausgewählten Kanals, `people` (Präsenz), `typing`, der Zustand des Eingabefelds, Suchergebnisse und `call`. Zu den Aktionen gehören `select`, `createChannel`, `send`, `startReply`, `startEdit`, `deleteMessage`, `toggleReaction`, `notifyTyping`, `setAvailability`, `search`, `openCall`, `joinCall`, `leaveCall`, `toggleMic`, `toggleCamera`, `toggleScreenShare`, `toggleHand` und `destroy`. Siehe [Architektur](/architecture), wie die Schichten zusammenspielen.
+`getState()` ist ein unveränderlicher `TeamsState`: Verbindungs-`status`, `channels` mit Zählern für Ungelesenes, `messages`, `files` und `pinned` des ausgewählten Kanals (angeheftete Nachrichten), `people` (Präsenz, einschließlich Statusnachrichten), Ihre eigene `presence`, `typing`, der Zustand des Eingabefelds, Suchergebnisse und `call`. Zu den Aktionen gehören `select`, `createChannel`, `send`, `startReply`, `startEdit`, `deleteMessage`, `toggleReaction`, `pinMessage`, `unpinMessage`, `notifyTyping`, `setAvailability(status, duration?)`, `setStatusMessage(message, duration?)`, `setIdleMinutes`, `noteActivity`, `search`, `openCall`, `joinCall`, `leaveCall`, `toggleMic`, `toggleCamera`, `toggleScreenShare`, `toggleHand` und `destroy`. Siehe [Architektur](/de/architecture), wie die Schichten zusammenspielen.

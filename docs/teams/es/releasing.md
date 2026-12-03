@@ -3,7 +3,7 @@
 Siete paquetes sin ámbito se publican en npm con el nombre del producto **OpenTeams** (`openteams`
 en sí pertenece a un proyecto sin relación, por eso cada nombre es más largo). Cada uno tiene su
 **propia línea de versiones**, que solo se incrementa cuando cambia de verdad, y su propia etiqueta
-de git `<nombre-npm>@<versión>` (por ejemplo `openteams-server@0.4.0`).
+de git `<nombre-npm>@<versión>` (por ejemplo `openteams-server@2.0.3`).
 
 Las publicaciones se ejecutan desde la **raíz del repositorio**, no desde esta carpeta. El
 planificador (`scripts/release/release-plan.mjs`), la tabla de paquetes del visor (`scripts/release/viewer-packages.mjs`),

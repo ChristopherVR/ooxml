@@ -5,7 +5,7 @@ La colaboración es lo que es OpenTeams: cada canal, mensaje, reacción y señal
 ## Cómo funciona
 
 - **El documento compartido es un CRDT de Yjs.** Los canales viven en un `Y.Map`, los mensajes en un `Y.Map` por canal y las reacciones en un mapa plano indexado por mensaje, emoji y usuario, de modo que las ediciones y reacciones concurrentes se fusionan en lugar de sobrescribirse. La lógica reside en `ooxml-core/teams`, construida sobre el área `ooxml-core/collab`, neutral respecto al formato.
-- **La presencia es el awareness de Yjs**: quién está en línea, quién está escribiendo y una disponibilidad que tú fijas (disponible, ocupado, ausente). Es orientativa y no está autenticada, como cualquier awareness de Yjs.
+- **La presencia es el awareness de Yjs**: quién está en línea, quién está escribiendo y un estado que tú fijas (disponible, ocupado, no molestar, vuelvo enseguida, ausente, sin conexión) y un mensaje de estado. Es orientativa y no está autenticada, como cualquier awareness de Yjs.
 - **Las llamadas son WebRTC.** La señalización viaja por tu servidor (o por `BroadcastChannel` en modo local); el contenido multimedia va de par a par en malla completa, por lo que las llamadas sirven para un puñado de personas.
 - **El transporte es intercambiable.** Existen dos modos: `server` (tu servidor habla el protocolo de sincronización y-websocket, retransmite la señalización de llamadas y opcionalmente almacena archivos) y `local` (las pestañas de un mismo navegador lo comparten todo mediante `BroadcastChannel`).
 

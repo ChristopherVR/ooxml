@@ -249,6 +249,7 @@ longer starts the server.
 - [ ] TLS terminates in front of the server; the app uses `wss://`. The server itself listens on loopback or a private network.
 - [ ] `TEAMS_ORIGINS` lists the exact origins of your app.
 - [ ] `--trust-proxy` set only if the proxy sets `X-Forwarded-For` and clients cannot reach the server except through it; otherwise leave it off (all clients then share one rate-limit key behind the proxy, which is safe but coarse).
+- [ ] Proxy access logs do not record query strings (sockets carry `?token=` and `?session=`), or you accept that.
 - [ ] Moderator accounts (`"role": "moderator"` in the users file) are the people you intend; remember a role is read at sign-in.
 - [ ] `TEAMS_ADMIN_TOKEN` set if you need `POST /auth/revoke`, and kept secret.
 - [ ] The data directory is on a persistent volume, writable only by the server's user, and backed up.
