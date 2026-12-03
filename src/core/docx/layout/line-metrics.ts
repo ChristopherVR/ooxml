@@ -212,9 +212,11 @@ export function lineMetrics(
 	if (rule !== 'exact' && rule !== 'atLeast') {
 		const heightPx = autoHeight;
 		const extraBelowPx = Math.max(0, heightPx - natural);
+		// Tightened text lines scale the descent along with the height of the line.
+		const descent = heightPx < natural && !objectAscent ? (below * heightPx) / natural : below;
 		return {
 			heightPx: heightPx + lift,
-			baselinePx: heightPx - below - extraBelowPx + lift,
+			baselinePx: heightPx - descent - extraBelowPx + lift,
 			extraBelowPx,
 			uncountedPx: lift,
 		};

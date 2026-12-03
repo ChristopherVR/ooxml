@@ -259,6 +259,21 @@ describe('layoutParagraph baselines', () => {
 		lineHeightOf: (font) => font.sizePx * 1.25,
 	};
 
+	it('scales both sides of the baseline when text is set below single spacing', () => {
+		const result = layoutParagraph(
+			paragraph([{ text: 'Title', fontSizePt: 24 }], {
+				lineSpacingTwips: signedTwips(216),
+				lineSpacingRule: 'auto',
+			}),
+			400,
+			sized,
+			noop,
+		);
+		const line = at(result.lines, 0);
+		expect(line.heightPx).toBe(36);
+		expect(line.baselinePx).toBeCloseTo(28.8);
+	});
+
 	it('aligns fragments of different sizes on one baseline, with extra spacing below (#360)', () => {
 		const result = layoutParagraph(
 			paragraph(
