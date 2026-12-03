@@ -396,10 +396,9 @@ it('uses measured Calibri widths for Calc imports and refreshes the saved automa
 	sheet.rowInfo.set(1, { height: 18.75, customHeight: true });
 	const digits = Array.from({ length: 10 }, (_, digit) => [48 + digit, 1] as const);
 	const fonts = staticPdfFonts({ fonts: [{ family: 'Calibri', data: syntheticTrueType(digits) }] });
-	expect(pdfGridMetrics(workbook, 0, sheet, fonts, true).colWidth(0)).toBe(88);
-	const metrics = pdfGridMetrics(workbook, 0, sheet, fonts, true, true);
+	const metrics = pdfGridMetrics(workbook, 0, sheet, fonts, true);
 	expect(metrics.colWidth(0)).toBe(88);
-	expect(metrics.rowHeight(0)).toBe(20);
+	expect(metrics.rowHeight(0) * 0.75).toBeCloseTo(17.35);
 	expect(metrics.rowHeight(1)).toBe(25);
 });
 

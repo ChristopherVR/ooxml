@@ -1,6 +1,6 @@
 import { staticPdfText, type PdfFontSet } from '../../pdf/write';
 import { createPrintGridMetrics } from '../layout/metrics';
-import { fitRowHeights, lineHeightPoints } from '../layout/row-autofit';
+import { fitRowHeights } from '../layout/row-autofit';
 import { cellFont, fontFamilyName } from '../layout/style-view';
 import {
 	columnWidthToPixels,
@@ -110,7 +110,6 @@ export function pdfGridMetrics(
 	sheet: Worksheet,
 	fonts: PdfFontSet,
 	calcProfile = false,
-	refreshRowHeights = false,
 ) {
 	const font = workbook.styles[0]?.font ?? {};
 	const family = fontFamilyName(font, workbook.theme).trim().toLowerCase();
@@ -160,13 +159,10 @@ export function pdfGridMetrics(
 		if (
 			calcProfile &&
 			!calcAuthored &&
-			!refreshRowHeights &&
 			info?.height !== undefined &&
 			info.height > sheet.defaultRowHeight &&
 			!info.customHeight &&
-			!info.hidden &&
-			!info.thickTop &&
-			!info.thickBot
+			!info.hidden
 		) {
 			let height = sheet.defaultRowHeight;
 			for (const [col, cell] of cells) {
@@ -177,11 +173,7 @@ export function pdfGridMetrics(
 					typeof cell.value === 'string' && (wrapped || cell.formula === undefined)
 						? cell.value.split(/\r\n|\r|\n/u)
 						: [];
-				if (
-					style.alignment?.textRotation ||
-					cell.richText?.length ||
-					(wrapped && lines.length < 2)
-				) {
+				if (style.alignment?.textRotation || cell.richText?.length) {
 					height = 0;
 					break;
 				}
@@ -189,66 +181,42 @@ export function pdfGridMetrics(
 				const size = own.size ?? 11;
 				// Calc's standard text row uses 118% of the font height, plus the cell's
 				// two one-point insets and minus the default row margin adjustment (23 twips).
-				if (lines.length < 2) {
-					height = Math.max(height, (Math.floor(size * 20 * 1.18 + 1e-7) + 17) / 20);
-					continue;
-				}
 				const family = fontFamilyName(own, workbook.theme);
 				const bold = !!own.bold;
 				const italic = !!own.italic;
-				const merge = sheet.merges.find(({ start }) => start.row === row && start.col === col);
-				const width =
-					metrics.colLeft((merge?.end.col ?? col) + 1) -
-					metrics.colLeft(col) -
-					2 * CALC_CELL_PADDING;
-				if (
-					wrapped &&
-					lines.some(
-						(text) =>
-							staticPdfText(text, { family, size: size / 0.75, bold, italic }, fonts).width > width,
-					)
-				) {
-					height = 0;
-					break;
+				if (wrapped && lines.length) {
+					const merge = sheet.merges.find(({ start }) => start.row === row && start.col === col);
+					const width =
+						metrics.colLeft((merge?.end.col ?? col) + 1) -
+						metrics.colLeft(col) -
+						2 * CALC_CELL_PADDING;
+					if (
+						lines.some(
+							(text) =>
+								staticPdfText(text, { family, size: size / 0.75, bold, italic }, fonts).width >
+								width,
+						)
+					) {
+						height = 0;
+						break;
+					}
+				}
+				if (lines.length < 2) {
+					height = Math.max(height, (Math.floor(size * 20 * 1.18 + 1e-7) + 17) / 20);
+					continue;
 				}
 				const face = fonts.has(family) ? fonts.pick(family, bold, italic, '')?.font : undefined;
 				const lineHeight = face ? (size * (face.ascent - face.descent)) / face.unitsPerEm : size;
 				height = Math.max(height, lines.length * lineHeight + 2);
 			}
-			if (height && height !== info.height) {
+			if (
+				height &&
+				height !== info.height &&
+				(!(info.thickTop || info.thickBot) || height > sheet.defaultRowHeight)
+			) {
 				(rowInfo ??= new Map(sheet.rowInfo)).set(row, { ...info, height });
 				exactRows.add(row);
 			}
-		}
-		if (
-			calcProfile &&
-			refreshRowHeights &&
-			!calcAuthored &&
-			info?.height !== undefined &&
-			info.height > sheet.defaultRowHeight &&
-			!info.customHeight &&
-			!info.hidden &&
-			![...cells.values()].some((cell) => wrappingStyles.has(cell.styleId ?? 0))
-		) {
-			// A saved Excel autofit height is a hint. Calc uses its own font line box for it.
-			let height = sheet.defaultRowHeight;
-			let largestFont = 0;
-			for (const cell of cells.values()) {
-				if (cell.value === null || cell.value === '') continue;
-				const own = cellFont(styleAt(workbook, cell.styleId ?? info.styleId).font, font);
-				largestFont = Math.max(largestFont, own.size ?? 11);
-				const name = fontFamilyName(own, workbook.theme);
-				const face = fonts.has(name) ? fonts.pick(name, !!own.bold, !!own.italic, '') : undefined;
-				if (!face) {
-					height = info.height;
-					break;
-				}
-				const { ascent, descent, lineGap, unitsPerEm } = face.font;
-				const points = ((ascent - descent + lineGap) * (own.size ?? 11)) / unitsPerEm;
-				height = Math.max(height, Math.ceil(points / 0.75) * 0.75);
-			}
-			if (largestFont && lineHeightPoints(largestFont) === info.height && height !== info.height)
-				(rowInfo ??= new Map(sheet.rowInfo)).set(row, { ...info, height });
 		}
 		if (info?.hidden || info?.customHeight) continue;
 		if (calcProfile && info?.height !== undefined && info.height > sheet.defaultRowHeight) {

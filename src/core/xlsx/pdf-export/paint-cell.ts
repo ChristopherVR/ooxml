@@ -25,21 +25,32 @@ function paintEdge(
 	y: number,
 	toX: number,
 	toY: number,
+	calcFrame = false,
 ): void {
 	const color = parseColor(edge.color);
 	if (!color) return;
 	page.strokeColor(color.r, color.g, color.b);
-	const width = edge.widthPx;
+	const double = edge.style === 'double';
+	// Calc imports medium and thick borders at 35 and 50 twips. Its double
+	// border has two 10-twip strokes with a 15-twip gap.
+	const width =
+		calcFrame && !double && edge.widthPx === 2
+			? 7 / 3
+			: calcFrame && !double && edge.widthPx === 3
+				? 10 / 3
+				: edge.widthPx;
 	const dash =
 		edge.style === 'dotted'
 			? [width, width]
 			: edge.style === 'dashed'
 				? [3 * width, 2 * width]
 				: [];
-	const double = edge.style === 'double';
-	page.lineStyle(double ? width / 3 : width, 0, 0, dash);
-	const offsetX = x === toX && double ? width / 3 : 0;
-	const offsetY = y === toY && double ? width / 3 : 0;
+	const stroke = double ? (calcFrame ? 2 / 3 : width / 3) : width;
+	const cap = calcFrame && (double || edge.style === 'solid') ? 2 : 0;
+	page.lineStyle(stroke, cap, 0, dash);
+	const gap = calcFrame ? 5 / 6 : width / 3;
+	const offsetX = x === toX && double ? gap : 0;
+	const offsetY = y === toY && double ? gap : 0;
 	for (const side of double ? [-1, 1] : [0]) {
 		page.op(
 			`${x + side * offsetX} ${y + side * offsetY} m ${toX + side * offsetX} ${toY + side * offsetY} l S`,
@@ -68,6 +79,15 @@ function textPrefix(text: string, width: number, measure: (text: string) => numb
 	return characters.slice(0, start).join('');
 }
 
+export type CellEdgePainter = (
+	edge: EdgeView | undefined,
+	gridLines: boolean,
+	x: number,
+	y: number,
+	toX: number,
+	toY: number,
+) => void;
+
 export function paintCellEdge(
 	page: PdfVectorPage,
 	edge: EdgeView | undefined,
@@ -76,9 +96,10 @@ export function paintCellEdge(
 	y: number,
 	toX: number,
 	toY: number,
+	calcFrame = false,
 ): void {
 	const line = edge ?? (gridLines ? GRID_LINE : undefined);
-	if (line) paintEdge(page, line, x, y, toX, toY);
+	if (line) paintEdge(page, line, x, y, toX, toY, calcFrame && !!edge);
 }
 
 export function paintCellBorders(
@@ -86,11 +107,12 @@ export function paintCellBorders(
 	edges: BordersView,
 	{ x, y, w, h }: PixelBox,
 	gridLines: boolean,
+	paint: CellEdgePainter = paintCellEdge.bind(undefined, page),
 ): void {
-	paintCellEdge(page, edges.top, gridLines, x, y, x + w, y);
-	paintCellEdge(page, edges.right, gridLines, x + w, y, x + w, y + h);
-	paintCellEdge(page, edges.bottom, gridLines, x, y + h, x + w, y + h);
-	paintCellEdge(page, edges.left, gridLines, x, y, x, y + h);
+	paint(edges.top, gridLines, x, y, x + w, y);
+	paint(edges.right, gridLines, x + w, y, x + w, y + h);
+	paint(edges.bottom, gridLines, x, y + h, x + w, y + h);
+	paint(edges.left, gridLines, x, y, x, y + h);
 }
 
 export function paintCellSurface(

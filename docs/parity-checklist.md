@@ -298,6 +298,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** The Calc PDF uses the imported dependency cache when a horizontal data table is
       evaluated at the inferred print boundary. The public corpus matches the extracted text
       and page counts of all 66 Calc workbook references.
+- [x] **P2** Calc PDF draws shared worksheet borders over the cell fills with Calc's line
+      widths. Automatic row heights account for single-line wrapped text and thicker borders.
 - [ ] **P2** Calc PDF parity still needs additional pivot refresh and cross-tab layouts and
       closer visual agreement on worksheet cells, drawings and charts.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header

@@ -23,6 +23,7 @@ import {
 	type Worksheet,
 } from '..';
 import { calcPrintPages } from './calc-print';
+import { calcPrintBorders } from './calc-print-borders';
 import { calcFormulaCaptions } from './calc-formula-caption';
 import { calcDataTablePrintValues } from './calc-data-table-print';
 import {
@@ -111,13 +112,6 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 		? workbook.sheets.map((_, index) => calcPivotPrint(workbook, index, calcSource))
 		: [];
 	// The refreshed report and separately selected source sheets use the same reference device.
-	const refreshedPivotSheets = new Set<number>();
-	for (const [index, pivot] of calcPivots.entries()) {
-		for (const refresh of pivot?.refreshes ?? []) {
-			refreshedPivotSheets.add(index);
-			refreshedPivotSheets.add(refresh.sourceSheet);
-		}
-	}
 	const fonts = staticPdfFonts(
 		calcProfile
 			? {
@@ -172,14 +166,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 		const warn = warnFor(name);
 		const omit = (kind: string, reason: string) =>
 			omitted.set(`${index}\u0000${kind}\u0000${reason}`, { sheet: index, kind, reason });
-		const metrics = pdfGridMetrics(
-			workbook,
-			index,
-			sheet,
-			fonts,
-			calcProfile,
-			refreshedPivotSheets.has(index),
-		);
+		const metrics = pdfGridMetrics(workbook, index, sheet, fonts, calcProfile);
 		const drawings = await prepareDrawings(
 			workbook,
 			index,
@@ -341,6 +328,8 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 					value.paint(page, (headings - value.width) / 2, (y[r]! + y[r + 1]!) / 2 + 4);
 				});
 			}
+			const edges = calcProfile ? calcPrintBorders(page) : undefined;
+			const plainText: (() => void)[] = [];
 			const editText: (() => void)[] = [];
 			for (const [r, row] of printed.rows.entries()) {
 				const textCells: {
@@ -370,7 +359,7 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 					if (projected) {
 						for (const cell of projected) {
 							paintCellSurface(page, cell.view, cell.box, warn);
-							paintCellBorders(page, cell.view.borders, cell.box, grid);
+							paintCellBorders(page, cell.view.borders, cell.box, grid, edges?.add);
 							if (cell.view.text) textCells.push({ c, col, ...cell });
 						}
 						continue;
@@ -385,8 +374,9 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 							{ indices: printed.columns, positions: x, start: c },
 							grid,
 							mergedBordersAt,
+							edges?.add,
 						);
-					} else paintCellBorders(page, view.borders, box, grid);
+					} else paintCellBorders(page, view.borders, box, grid, edges?.add);
 					if (view.text) {
 						if (
 							calcProfile &&
@@ -427,13 +417,14 @@ export async function exportXlsxPdf(workbook: Workbook, options: XlsxPdfOptions 
 										};
 									}
 								: undefined;
-					if (calcProfile && calcUsesEditText(view, box, fonts))
-						editText.push(() =>
-							paintCellText(page, view, box, fonts, warn, spillBounds, true, clip),
-						);
-					else paintCellText(page, view, box, fonts, warn, spillBounds, calcProfile, clip);
+					if (calcProfile) {
+						const target = calcUsesEditText(view, box, fonts) ? editText : plainText;
+						target.push(() => paintCellText(page, view, box, fonts, warn, spillBounds, true, clip));
+					} else paintCellText(page, view, box, fonts, warn, spillBounds, false, clip);
 				}
 			}
+			edges?.flush();
+			for (const paint of plainText) paint();
 			for (const paint of editText) paint();
 			refreshes?.paint(page, fonts, baseViewAt, warn, grid);
 			const firstRow = printed.rows.findIndex((row) => row >= printed.range.start.row);

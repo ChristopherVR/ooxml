@@ -1,7 +1,7 @@
 import type { PdfVectorPage } from '../../pdf/write';
 import type { PrintMergeSpan } from '../layout/print-merges';
 import type { BordersView } from '../layout/types';
-import { paintCellEdge } from './paint-cell';
+import { paintCellEdge, type CellEdgePainter } from './paint-cell';
 
 interface PrintAxis {
 	indices: readonly number[];
@@ -18,6 +18,7 @@ export function paintMergedBorders(
 	columns: PrintAxis,
 	gridLines: boolean,
 	bordersAt: (row: number, col: number) => BordersView,
+	paint: CellEdgePainter = paintCellEdge.bind(undefined, page),
 ): void {
 	const { start, end } = merge.range;
 	const left = columns.positions[columns.start]!;
@@ -28,38 +29,14 @@ export function paintMergedBorders(
 		const col = columns.indices[c]!;
 		const from = columns.positions[c]!;
 		const to = columns.positions[c + 1]!;
-		paintCellEdge(page, bordersAt(start.row, col).top ?? anchor.top, gridLines, from, top, to, top);
-		paintCellEdge(
-			page,
-			bordersAt(end.row, col).bottom ?? anchor.bottom,
-			gridLines,
-			from,
-			bottom,
-			to,
-			bottom,
-		);
+		paint(bordersAt(start.row, col).top ?? anchor.top, gridLines, from, top, to, top);
+		paint(bordersAt(end.row, col).bottom ?? anchor.bottom, gridLines, from, bottom, to, bottom);
 	}
 	for (let r = rows.start; r < rows.start + merge.rowspan; r++) {
 		const row = rows.indices[r]!;
 		const from = rows.positions[r]!;
 		const to = rows.positions[r + 1]!;
-		paintCellEdge(
-			page,
-			bordersAt(row, start.col).left ?? anchor.left,
-			gridLines,
-			left,
-			from,
-			left,
-			to,
-		);
-		paintCellEdge(
-			page,
-			bordersAt(row, end.col).right ?? anchor.right,
-			gridLines,
-			right,
-			from,
-			right,
-			to,
-		);
+		paint(bordersAt(row, start.col).left ?? anchor.left, gridLines, left, from, left, to);
+		paint(bordersAt(row, end.col).right ?? anchor.right, gridLines, right, from, right, to);
 	}
 }
