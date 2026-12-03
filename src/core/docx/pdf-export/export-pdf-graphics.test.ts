@@ -162,6 +162,16 @@ describe('exportDocxPdf graphics', () => {
 				y1: expect.closeTo(72.48, 3),
 			}),
 		);
+		// The shared rail continues through the row's 3 pt top padding.
+		expect(page.rules).toContainEqual(
+			expect.objectContaining({
+				filled: true,
+				x0: expect.closeTo(192.05, 3),
+				x1: expect.closeTo(192.53, 3),
+				y0: expect.closeTo(72.48, 3),
+				y1: expect.closeTo(75.48, 3),
+			}),
+		);
 	});
 
 	it('keeps a large opaque PNG stream compressed in PDF and ignores unused PNG metadata', async () => {

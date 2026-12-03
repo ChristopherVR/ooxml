@@ -116,6 +116,12 @@ function isTwipHalfStep(px: number, steps: number): boolean {
 	);
 }
 
+/** Snap a source position to the printer grid, including physical half-row and half-column ties. */
+export function wordPdfBoxOriginPx(px: number): number {
+	const steps = px * ROWS_PER_PX;
+	return (isTwipHalfStep(px, steps) ? physicalDevicePosition(px) : row(steps)) / ROWS_PER_PX;
+}
+
 function physicalDevicePosition(px: number): number {
 	const steps = px * ROWS_PER_PX;
 	const physical = row((row(px * HIMETRIC_PER_PX) / HIMETRIC_PER_PX) * ROWS_PER_PX);

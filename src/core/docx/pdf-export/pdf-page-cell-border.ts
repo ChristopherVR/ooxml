@@ -3,7 +3,11 @@ import type { LayoutBorder } from '../layout/input';
 import type { LayoutCellGeometry } from '../layout/result';
 import { cssRgba } from './pdf-css-color';
 import { inWordPdfPagePoints, wordPdfBorderPx, wordPdfPx } from './pdf-units';
-import { wordPdfPageBaselinePx, wordPdfPageColumnPx } from './pdf-word-baseline';
+import {
+	wordPdfBoxOriginPx,
+	wordPdfPageBaselinePx,
+	wordPdfPageColumnPx,
+} from './pdf-word-baseline';
 
 /** Word snaps a body table's solid border geometry to printer rows and columns before painting. */
 export function paintPageCellBorders(
@@ -14,6 +18,7 @@ export function paintPageCellBorders(
 	rowY: number,
 	rowHeight: number,
 	geometry: LayoutCellGeometry,
+	topMargin: number,
 	{
 		firstCell,
 		lastCell,
@@ -31,12 +36,13 @@ export function paintPageCellBorders(
 	if (Object.values(borders).some((border) => border.style !== 'solid' || border.compound))
 		return false;
 	const pt = 0.75;
-	const column = wordPdfPx(columnX);
+	const column = wordPdfBoxOriginPx(columnX);
 	const pageX = (offset: number) =>
 		wordPdfPageColumnPx(column + wordPdfPx(offset - columnX), page.width / pt) * pt;
 	const pageY = (offset: number) => (pageHeight - wordPdfPageBaselinePx(offset, pageHeight)) * pt;
 	const x = tableX + geometry.xPx;
-	const top = pageY(rowY);
+	const rowTop = wordPdfBoxOriginPx(rowY);
+	const top = pageY(rowTop);
 	const bottom = pageY(rowY + rowHeight);
 	const left = pageX(x);
 	const horizontal = pageX(x + width) - left;
@@ -67,23 +73,25 @@ export function paintPageCellBorders(
 		const stroke = strokePx * pt;
 		const inset = (rail.widthPx - strokePx) / 2;
 		const leftRail = firstCell ? left : pageX(x + inset);
-		const rightRail = pageX(x + width + inset - (lastCell ? rail.widthPx : 0));
-		const topBand = pageY(wordPdfPx(rowY) + strokePx + wordPdfPx(geometry.borderTopMarginPx ?? 0));
+		const rightX = x + width + inset - (lastCell ? rail.widthPx : 0);
+		const rightRail = pageX(rightX);
+		const rightStroke = pageX(rightX + strokePx) - rightRail;
+		const topBand = pageY(rowTop + strokePx + wordPdfPx(topMargin));
 		const bottomBand = lastRow ? pageY(rowY + rowHeight - strokePx) : bottom;
 		if (stroke > 0 && topBand >= bottomBand && rightRail > leftRail + stroke) {
 			inWordPdfPagePoints(page, pageHeight, () => {
-				const vertical = (x: number, high: number, low: number) =>
-					rect(rail, x, low, stroke, high - low);
+				const vertical = (x: number, high: number, low: number, width = stroke) =>
+					rect(rail, x, low, width, high - low);
 				const horizontal = (y: number) =>
 					rect(rail, leftRail + stroke, y, rightRail - leftRail - stroke, stroke);
-				const corner = (x: number, y: number) => rect(rail, x, y, stroke, stroke);
+				const corner = (x: number, y: number, width = stroke) => rect(rail, x, y, width, stroke);
 				const topOfLeft = firstRow && !firstCell ? top - stroke : top;
 				vertical(leftRail, topOfLeft, topBand);
 				if (firstRow) corner(leftRail, top - stroke);
 				horizontal(top - stroke);
 				if (lastCell) {
-					vertical(rightRail, top, topBand);
-					if (firstRow) corner(rightRail, top - stroke);
+					vertical(rightRail, top, topBand, rightStroke);
+					if (firstRow) corner(rightRail, top - stroke, rightStroke);
 				}
 				vertical(leftRail, topBand, bottomBand);
 				if (lastRow) {
@@ -92,10 +100,10 @@ export function paintPageCellBorders(
 					horizontal(bottomBand - stroke);
 				}
 				if (lastCell) {
-					vertical(rightRail, topBand, bottomBand);
+					vertical(rightRail, topBand, bottomBand, rightStroke);
 					if (lastRow) {
-						corner(rightRail, bottomBand - stroke);
-						corner(rightRail, bottomBand - stroke);
+						corner(rightRail, bottomBand - stroke, rightStroke);
+						corner(rightRail, bottomBand - stroke, rightStroke);
 					}
 				}
 			});

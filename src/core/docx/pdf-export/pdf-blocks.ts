@@ -477,6 +477,8 @@ function paintTable(
 	box.rows.forEach((row, rowIndex) => {
 		const rowY = tableY + row.yPx;
 		const lastRow = rowIndex === box.rows.length - 1;
+		const topMargin =
+			row.geometry?.reduce((max, cell) => Math.max(max, cell.borderTopMarginPx ?? 0), 0) ?? 0;
 		hooks?.beginRow(row, rowIndex, rowY);
 		row.cells.forEach((paragraphs, cellIndex) => {
 			hooks?.beginCell(cellIndex, tableX, rowY, row.heightPx);
@@ -493,7 +495,7 @@ function paintTable(
 				withText &&
 				!painter.text.origin &&
 				!box.floating &&
-				paintPageCellBorders(page, pageHeight, originX, tableX, rowY, height, geometry, {
+				paintPageCellBorders(page, pageHeight, originX, tableX, rowY, height, geometry, topMargin, {
 					firstCell: cellIndex === 0,
 					lastCell,
 					firstRow: rowIndex === 0,
