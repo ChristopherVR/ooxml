@@ -128,6 +128,20 @@ describe('PDF import layout fidelity (#570, #571, #572, #573, #577)', () => {
 		}
 	});
 
+	it('keeps a right tab stop whose text ends just past the text area inside it', () => {
+		const area = { left: 70.8, right: 524.4 };
+		const { lines } = pageLines(0, [
+			span('Item 1', 70.8, 100, 30),
+			// Ends 2 pt past the right edge of the text area, within the right-alignment tolerance.
+			span('Page 12', 486.4, 100, 40),
+		]);
+		const blocks = buildParagraphs(lines, area, 11);
+		plainTabStops(blocks, area);
+		expect(blocks[0]!.tabs).toHaveLength(1);
+		expect(blocks[0]!.tabs![0]!.align).toBe('right');
+		expect(blocks[0]!.tabs![0]!.position).toBeCloseTo(area.right - area.left, 5);
+	});
+
 	it('detects right and center alignment in headers and footers instead of left indents (#577)', () => {
 		// Two A4 pages: ragged-right body ends at 507 pt, while header is right-aligned at 524.5 pt
 		// and footer is centred on the page (midpoint 297.65 pt).

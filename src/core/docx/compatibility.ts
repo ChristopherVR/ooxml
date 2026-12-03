@@ -103,6 +103,14 @@ export function squeezesJustifiedSpaces(profile: CompatibilityProfile): boolean 
 	return profile.generation === 'modern';
 }
 
+/**
+ * Before mode 15 a tab that reaches past the line's right limit stays on its line, and the rest of
+ * that line goes on past the margin without wrapping (Word 16, compatibility mode 14).
+ */
+export function keepsTabsPastTheMargin(profile: CompatibilityProfile): boolean {
+	return profile.generation === 'legacy';
+}
+
 /** Word mode 15 moves an anchor with its wrapping float when the float exceeds the text area. */
 export function keepsWrappingFloatsAboveBottomMargin(profile: CompatibilityProfile): boolean {
 	return profile.mode === 15;
