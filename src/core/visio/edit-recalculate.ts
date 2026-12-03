@@ -4,7 +4,7 @@ import { fail } from './package-common';
 import { analyzeVisioFormula, visioFormulaCachedValue, type VisioFormulaValue } from './formula';
 import { plainShapeText } from './edit-recalculate-text';
 import { VisioPackageError } from './package-common';
-import { visioRecalculationContext } from './edit-recalculate-context';
+import { namesOtherSheet, visioRecalculationContext } from './edit-recalculate-context';
 import { reachableRoots } from './edit-recalculate-reach';
 import {
 	indexCells,
@@ -44,7 +44,15 @@ export function recalculateVisioCells(
 	// A formula that may read cells it does not name is reached by every edit on its page.
 	const editedPages = new Set(changed.map((cell) => cell.pageId));
 	for (const [id, item] of cells)
-		if ((item.opaque && editedPages.has(item.pageId)) || item.crossUnresolved) affected.add(id);
+		if (
+			(item.opaque &&
+				(editedPages.has(item.pageId) ||
+					// On a page that joined as a reader: only when it may read what the edit reaches.
+					(reach.loose.has(item.pageId) &&
+						namesOtherSheet(item.node?.getAttribute('F') ?? null)))) ||
+			item.crossUnresolved
+		)
+			affected.add(id);
 	const pending = [...affected];
 	const maxAffected = bound(options.maxAffectedCells, 10_000);
 	for (let i = 0; i < pending.length; i++) {

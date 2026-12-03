@@ -319,3 +319,63 @@ describe('unresolved references', () => {
 		expect(diagnostics.filter((item) => item.code === 'FORMULA_STALE')).toHaveLength(1);
 	});
 });
+
+describe('readers on pages that join the recalculation', () => {
+	const edit = [{ pageId: '0', shapeId: '1', cell: 'Width' }];
+	const withReader = (reader: string) => {
+		const roots = new Map([
+			['0', page(`<Shape ID="1">${cell('Width', 1)}</Shape>`)],
+			['1', page(`<Shape ID="1">${reader}</Shape>`)],
+		]);
+		setVisioRecalculationContext(roots, createVisioRecalculationContext(pagesPart));
+		return roots;
+	};
+	/** The edit must not leave the stale cache unremarked: it is refused or reported. */
+	const flagged = (reader: string) => {
+		const diagnostics: { code: string; message: string }[] = [];
+		const roots = withReader(reader);
+		try {
+			recalculateVisioCells(roots, edit, { diagnostics });
+		} catch {
+			return true;
+		}
+		return diagnostics.length > 0;
+	};
+	it('flags a dynamic reader of an edited page', () => {
+		expect(
+			flagged(
+				cell('Width', 2, 'INDIRECT(&quot;Pages[One]!Sheet.&quot;&amp;&quot;1!Width&quot;)*2'),
+			),
+		).toBe(true);
+	});
+	it('flags a reader whose dependencies cannot be proven', () => {
+		expect(flagged(cell('Width', 2, 'Pages[One]!Sheet.1!Width*2+0*Sheet.1!Foo!Bar'))).toBe(true);
+		expect(flagged(cell('Width', 2, 'Pages[One]!ThePage!PAGENAME()'))).toBe(true);
+	});
+	it('flags formula markup outside the cells that reads an edited page', () => {
+		expect(flagged(`${cell('Width', 2)}<Foo F="Pages[One]!Sheet.1!Width"/>`)).toBe(true);
+	});
+	it('flags a page sheet formula whose reads cannot be named', () => {
+		const one = page(
+			`<Shape ID="1">${cell('Width', 1)}</Shape><Shape ID="2">${cell('Width', 1, 'ThePage!User.W')}</Shape>`,
+		);
+		const roots = new Map([['0', one]]);
+		setVisioRecalculationContext(
+			roots,
+			createVisioRecalculationContext(
+				stored(
+					section('User', user('W', 1, 'INDIRECT(&quot;Sheet.&quot;&amp;&quot;1!Width&quot;)')),
+				),
+			),
+		);
+		const diagnostics: { code: string; message: string }[] = [];
+		recalculateVisioCells(roots, edit, { diagnostics });
+		expect(messages(diagnostics).join()).toContain('User.W');
+	});
+	it('trims spaces inside the brackets of a quoted page name', () => {
+		const ast = parseVisioFormula("Pages[ 'One' ]!Sheet.1!Width", { qualified: true }) as {
+			reference: { page: string };
+		};
+		expect(ast.reference.page).toBe('One');
+	});
+});

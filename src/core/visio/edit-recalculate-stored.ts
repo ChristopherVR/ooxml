@@ -31,11 +31,14 @@ export function followStoredFormula(
 	follow: boolean | undefined,
 ): void {
 	try {
-		item.dependencies = analyzeVisioFormula(parseVisioFormula(source, { qualified: true }), {
+		const analysis = analyzeVisioFormula(parseVisioFormula(source, { qualified: true }), {
 			literalIndirect: true,
-		})
-			.references.filter((ref) => !isBooleanLiteral(ref))
+		});
+		item.dependencies = analysis.references
+			.filter((ref) => !isBooleanLiteral(ref))
 			.map((ref) => referenceKey(ref, item, context));
+		// It may read cells its text does not name.
+		if (analysis.dynamic) item.crossUnresolved = true;
 	} catch {
 		// What it reads is unknown: every edit reports it, once.
 		item.crossUnresolved = true;

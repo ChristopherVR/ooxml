@@ -15,6 +15,7 @@ export function readPageQualifier(
 	let i = start + 5;
 	while (isSpace(text.charCodeAt(i))) i++;
 	if (text.charCodeAt(i++) !== 91) return undefined;
+	while (isSpace(text.charCodeAt(i))) i++;
 	const quote = text[i] === '"' || text[i] === "'" ? text[i]! : '';
 	let name = '';
 	if (quote) {
@@ -28,6 +29,7 @@ export function readPageQualifier(
 			name += text[i++];
 		}
 		i++;
+		while (isSpace(text.charCodeAt(i))) i++;
 		if (text.charCodeAt(i++) !== 93) return undefined;
 	} else {
 		const close = text.indexOf(']', i);

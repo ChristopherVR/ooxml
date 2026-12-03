@@ -15,6 +15,7 @@ import { isClassifiedVisioFunction } from './formula-analyze';
 import { isNativeGlueCell } from './edit-connector-glue';
 import {
 	DOCUMENT_PAGE,
+	namesOtherSheet,
 	UnresolvedReference,
 	referenceKey,
 	visioRecalculationContext,
@@ -308,13 +309,19 @@ export function indexCells(
 				'EDIT_UNKNOWN_DEPENDENCY',
 				'Formula outside admitted ShapeSheet cells has unknown dependencies.',
 			);
-		if (pageId === DOCUMENT_PAGE || options.looseFormulas?.has(pageId)) continue;
-		if (root.hasAttribute('F') && !indexedNodes.has(root)) unknownFormula();
+		if (pageId === DOCUMENT_PAGE) continue;
+		// A page indexed only to read, or as a reader, may hold markup that cannot reach the edit.
+		const loose = options.looseFormulas?.has(pageId) === true;
+		const unplaced = (node: Element) =>
+			node.hasAttribute('F') &&
+			!indexedNodes.has(node) &&
+			(!loose || namesOtherSheet(node.getAttribute('F')));
+		if (unplaced(root)) unknownFormula();
 		forEachDescendantNS(
 			root,
 			(node) => {
 				options.check?.();
-				return node.hasAttribute('F') && !indexedNodes.has(node);
+				return unplaced(node);
 			},
 			unknownFormula,
 		);
