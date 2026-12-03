@@ -9,17 +9,17 @@ import { first, getW, type XmlElement } from './xml';
 
 export type ParagraphAlign = 'left' | 'center' | 'right' | 'justify';
 
-/** Maps a full `ST_Jc` value to the renderer's alignment; `start`/`end` follow the paragraph direction. */
+/** Maps a Word `ST_Jc` value to physical alignment in the paragraph's resolved direction. */
 export function alignFromJustification(jc: StJc, rtl: boolean): ParagraphAlign | undefined {
 	switch (jc) {
 		case 'left':
-		case 'center':
-		case 'right':
-			return jc;
 		case 'start':
 			return rtl ? 'right' : 'left';
+		case 'right':
 		case 'end':
 			return rtl ? 'left' : 'right';
+		case 'center':
+			return 'center';
 		case 'both':
 		case 'distribute':
 		case 'thaiDistribute':
@@ -37,14 +37,20 @@ export function alignFromJustification(jc: StJc, rtl: boolean): ParagraphAlign |
  * authoritative while `align` still equals what it implies; once an editor changes `align` alone,
  * the stale `justification` is ignored and `align` is written.
  */
-export function paragraphJustification(paragraph: Paragraph): StJc | undefined {
+export function paragraphJustification(
+	paragraph: Paragraph,
+	direction = paragraph.direction,
+): StJc | undefined {
 	const { align, justification } = paragraph;
 	if (
 		justification &&
 		alignFromJustification(justification, paragraph.direction === 'rtl') === align
 	)
 		return justification;
-	return align === undefined ? undefined : align === 'justify' ? 'both' : align;
+	if (align === 'justify') return 'both';
+	if (direction === 'rtl' && (align === 'left' || align === 'right'))
+		return align === 'left' ? 'right' : 'left';
+	return align;
 }
 
 export interface ParsedJustification {

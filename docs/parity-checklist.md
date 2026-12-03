@@ -939,6 +939,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Resolve legacy and logical paragraph indents in the direction of the text. Apply
       right-to-left first-line and hanging indents at the right edge. Native controls in modes 14
       and 15 match the text and side borders with asymmetric, mixed and negative indents.
+- [x] **P2** Resolve paragraph alignment after inheriting the writing direction. Word treats
+      legacy left and right alignment as start and end. Preserve the saved value for untouched
+      paragraphs and use the effective direction when writing an alignment edit. The paragraphs
+      in `tdf106174` now align to the same sides as Word.
 - [x] **P2** Honor legacy floating-table position for margin-anchored tables and pictures positioned
       outside a table cell. Export isolated solid vertical rules on Word's PDF device grid.
       `tdf78727` now matches every raster pixel at 96 DPI.

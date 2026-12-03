@@ -228,6 +228,7 @@ export async function applyHeaderFooterEdits(
 					contentWidthTwips,
 					null,
 					copies,
+					model.paragraphStyles,
 				);
 				built = { doc, allocator };
 				break;

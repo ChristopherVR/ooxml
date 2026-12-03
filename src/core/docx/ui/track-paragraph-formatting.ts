@@ -2,6 +2,7 @@ import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorState, Transaction } from 'prosemirror-state';
 import { AttrStep, DocAttrStep, ReplaceAroundStep, type Step } from 'prosemirror-transform';
 import { PARAGRAPH_FORMAT_KEYS } from '../restore-paragraph-format';
+import type { StyleCatalogs } from '../edit-styles';
 import { parsePropertiesSnapshot, propertiesSignature } from '../revision-properties';
 import { newParagraphProperties } from '../write-paragraph-mark';
 import { buildXml, children, parseXml, WORD_NS, type XmlElement } from '../xml';
@@ -42,12 +43,12 @@ function paragraphProperties(element: XmlElement): XmlElement {
 		for (const child of children(element, name)) element.removeChild(child);
 	return element;
 }
-function properties(node: ProseMirrorNode): XmlElement {
+function properties(node: ProseMirrorNode, catalogs: StyleCatalogs | null | undefined): XmlElement {
 	const paragraph = paragraphFromAttrs(node.attrs, String(node.attrs.id), []);
 	delete paragraph.formatRevision;
 	delete paragraph.markRevision;
 	const doc = parseXml(`<w:p xmlns:w="${WORD_NS}"/>`);
-	return paragraphProperties(newParagraphProperties(doc, paragraph));
+	return paragraphProperties(newParagraphProperties(doc, paragraph, catalogs?.paragraphStyles));
 }
 
 /** Record pure paragraph formatting through the shared writer and immutable prior snapshot. */
@@ -77,8 +78,8 @@ export function trackParagraphFormatting(
 		if (node.type.name !== 'paragraph' || !node.type.spec.attrs?.formatRevision) return;
 		const previous = oldState.doc.nodeAt(pos)!;
 		if (previous === node) return;
-		const before = properties(previous);
-		const after = properties(node);
+		const before = properties(previous, oldState.doc.attrs.styleCatalogs);
+		const after = properties(node, newState.doc.attrs.styleCatalogs);
 		if (propertiesSignature(before) === propertiesSignature(after)) return;
 		const pending = paragraphFormattingRevision(previous);
 		const priorXml = pending?.previousParagraphPropertiesXml ?? buildXml(before);

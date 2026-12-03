@@ -1,7 +1,7 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
 import { orderChildren, RPR_ORDER } from './element-order';
 import { writeLigatures } from './ligatures';
-import type { TextRun } from './model';
+import type { ParagraphStyleCatalog, TextRun } from './model';
 import {
 	children,
 	first,
@@ -312,9 +312,10 @@ export function createRun(
 	base?: TextRun,
 	old?: XmlElement,
 	allocator?: RelationshipAllocator,
+	styles?: ParagraphStyleCatalog,
 ): XmlElement {
 	const node = run.image
-		? createImageRun(doc, run.image, base?.image, old, allocator)
+		? createImageRun(doc, run.image, base?.image, old, allocator, styles)
 		: (old ?? makeW(doc, 'r'));
 	if (run.revisionSessions?.text) setAttribute(node, 'rsidR', run.revisionSessions.text);
 	else if (old) node.removeAttributeNS(WORD_NS, 'rsidR');

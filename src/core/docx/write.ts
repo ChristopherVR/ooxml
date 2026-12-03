@@ -1,5 +1,11 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
-import type { Block, DocumentModel, Paragraph, SectionProperties } from './model';
+import type {
+	Block,
+	DocumentModel,
+	Paragraph,
+	ParagraphStyleCatalog,
+	SectionProperties,
+} from './model';
 import { cloneSourceElement, copySourceBlock, type BlockCopies } from './block-copies';
 import { cellSourceBlocks } from './cell-blocks';
 import { flatBlocks } from './parse-content-control';
@@ -15,7 +21,8 @@ import { twips as twipsOf } from './units';
 import { buildCellProperties, buildRowProperties } from './table-cell-write';
 import { orderSectionProperties } from './element-order';
 import { applySectionEdits } from './write-sections';
-import { createParagraph, setAttribute, writeParagraphImpl } from './write-paragraph';
+import { setAttribute, writeParagraphImpl } from './write-paragraph';
+import type { ParagraphWriter } from './write-table-structure';
 import type { DocPrIdAllocator } from './docpr-ids';
 import { RelationshipAllocator, type NewRelationship } from './relationship-allocator';
 
@@ -23,9 +30,8 @@ const twips = (pixels: number): string => String(Math.round(pixels * 15));
 function createTable(
 	doc: XmlDocument,
 	table: Extract<Block, { type: 'table' }>,
-	allocator: RelationshipAllocator | undefined,
 	contentWidthTwips: number,
-	spans?: CommentSpans,
+	writeParagraph: ParagraphWriter,
 ): XmlElement {
 	const node = makeW(doc, 'tbl');
 	const { tblPr, tblGrid } = buildNewTableProperties(doc, table, contentWidthTwips);
@@ -56,8 +62,8 @@ function createTable(
 			for (const block of cellSourceBlocks(cell))
 				tc.appendChild(
 					block.type === 'paragraph'
-						? createParagraph(doc, block, allocator, spans)
-						: createTable(doc, block, allocator, Math.max(1, gridWidth), spans),
+						? writeParagraph(doc, block, makeW(doc, 'p'), undefined)
+						: createTable(doc, block, Math.max(1, gridWidth), writeParagraph),
 				);
 			if (!cell.paragraphs.length) tc.appendChild(makeW(doc, 'p'));
 			tr.appendChild(tc);
@@ -88,6 +94,7 @@ export function applyBlocks(
 	contentWidthTwips: number,
 	anchor: XmlElement | null = null,
 	copies?: BlockCopies,
+	styles?: ParagraphStyleCatalog,
 ): void {
 	const nextId = annotationIdAllocator(doc, blocks);
 	const spans: CommentSpans = {
@@ -101,7 +108,7 @@ export function applyBlocks(
 		paragraph: Paragraph,
 		node: XmlElement,
 		base?: Paragraph,
-	) => writeParagraphImpl(writeDoc, paragraph, node, base, allocator, spans);
+	) => writeParagraphImpl(writeDoc, paragraph, node, base, allocator, spans, styles);
 	const flat = flatBlocks(container);
 	const oldNodes = flat.map((entry) => entry.element);
 	const oldById = new Map<string, XmlElement>();
@@ -141,9 +148,12 @@ export function applyBlocks(
 		const base = bases.get(block.id) ?? copy?.base;
 		if (block.type === 'paragraph')
 			output.push(
-				old
-					? boundWriteParagraph(doc, block, old, base?.type === 'paragraph' ? base : undefined)
-					: createParagraph(doc, block, allocator, spans),
+				boundWriteParagraph(
+					doc,
+					block,
+					old ?? makeW(doc, 'p'),
+					old && base?.type === 'paragraph' ? base : undefined,
+				),
 			);
 		else
 			output.push(
@@ -157,7 +167,7 @@ export function applyBlocks(
 							false,
 							rowCopies,
 						)
-					: createTable(doc, block, allocator, contentWidthTwips, spans),
+					: createTable(doc, block, contentWidthTwips, boundWriteParagraph),
 			);
 	}
 	const nested = flat.some((entry) => entry.sdt) || blocks.some((block) => block.contentControl);
@@ -201,6 +211,7 @@ export function applyModel(
 		contentWidthTwips,
 		children(body, 'sectPr').at(-1) ?? null,
 		copies,
+		model.paragraphStyles,
 	);
 	let section = children(body, 'sectPr').at(-1);
 	if (!section) {

@@ -102,6 +102,9 @@ export async function applyNoteEdits(
 				baseSeparators?.[type]?.blocks ?? [],
 				allocator,
 				contentWidthTwips,
+				null,
+				undefined,
+				model.paragraphStyles,
 			);
 		}
 		for (const note of edited) {
@@ -123,6 +126,7 @@ export async function applyNoteEdits(
 				contentWidthTwips,
 				null,
 				copies,
+				model.paragraphStyles,
 			);
 		}
 		zip.file(part, buildXml(doc));

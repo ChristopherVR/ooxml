@@ -1,5 +1,5 @@
 // Canonical modern DOCX implementation; legacy CFB codecs live in ole2.
-import type { Paragraph } from './model';
+import type { Paragraph, ParagraphStyleCatalog } from './model';
 import { makeW, named, type XmlDocument, type XmlElement } from './xml';
 import { opensRange, orderRangeEnds, placeMarkers } from './inline-markers';
 import { moveMarkers, runPositions } from './inline-marker-positions';
@@ -27,6 +27,7 @@ export function writeParagraphImpl(
 	base: Paragraph | undefined,
 	allocator: RelationshipAllocator | undefined,
 	spans?: CommentSpans,
+	styles?: ParagraphStyleCatalog,
 ): XmlElement {
 	const continuation = spans?.next.get(paragraph.id);
 	const ranges = spans && {
@@ -41,7 +42,7 @@ export function writeParagraphImpl(
 		throw new Error(
 			`Cannot edit paragraph ${paragraph.id}: it contains inline OOXML that this editor cannot safely relocate. The original DOCX package remains unchanged.`,
 		);
-	const { pPr } = writeParagraphMark(doc, paragraph, node, base);
+	const { pPr } = writeParagraphMark(doc, paragraph, node, base, styles);
 	const { slots, markers } = layout;
 	const anew = runsToWriteAnew(paragraph, base, slots);
 	// Bookmarks, permissions and proofing marks keep their character positions (inline-markers.ts).
@@ -111,6 +112,7 @@ export function writeParagraphImpl(
 		ranges,
 		sources,
 		anew,
+		styles,
 	);
 	let anchor: XmlElement = pPr;
 	for (const bookmark of starts.filter((element) => !source.has(element))) {
@@ -127,14 +129,4 @@ export function writeParagraphImpl(
 	for (const bookmark of ends.filter((element) => !source.has(element))) node.appendChild(bookmark);
 	if (!pPr.childNodes.length) node.removeChild(pPr);
 	return node;
-}
-
-export function createParagraph(
-	doc: XmlDocument,
-	paragraph: Paragraph,
-	allocator: RelationshipAllocator | undefined,
-	spans?: CommentSpans,
-): XmlElement {
-	const node = makeW(doc, 'p');
-	return writeParagraphImpl(doc, paragraph, node, undefined, allocator, spans);
 }

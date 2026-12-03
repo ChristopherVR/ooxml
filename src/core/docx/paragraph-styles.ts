@@ -211,6 +211,9 @@ function mergeParagraphFormatting(
 	override: ParagraphFormatting,
 ): ParagraphFormatting {
 	const merged = Object.assign({}, base, override);
+	// An explicit renderer alignment can supersede a justification read from a less specific style.
+	if (override.align !== undefined && override.justification === undefined)
+		delete merged.justification;
 	// w:firstLine and w:hanging are one property; the nearer level cancels the other (#581).
 	if (override.firstLineTwips !== undefined && override.hangingTwips === undefined)
 		delete merged.hangingTwips;
@@ -315,20 +318,16 @@ export function resolveParagraphFormatting(
 	}
 	if (paragraph.tabStops !== undefined) direct.tabStops = paragraph.tabStops;
 	result = mergeParagraphFormatting(result, direct);
-	// A direct alignment without its own `w:jc` value supersedes any inherited exact value.
-	if (paragraph.align !== undefined && paragraph.justification === undefined)
-		delete result.justification;
-	// `start`/`end` follow the resolved direction, which may be inherited from a style.
+	// Legacy left/right and start/end follow the direction after style and direct overrides.
 	if (
-		(result.justification === 'start' || result.justification === 'end') &&
+		result.justification !== undefined &&
 		(paragraph.align === undefined ||
 			(paragraph.justification !== undefined &&
 				paragraph.align ===
 					alignFromJustification(paragraph.justification, paragraph.direction === 'rtl')))
 	) {
 		const align = alignFromJustification(result.justification, result.direction === 'rtl');
-		if (align === undefined) delete result.align;
-		else result.align = align;
+		if (align !== undefined) result.align = align;
 	}
 	return result;
 }

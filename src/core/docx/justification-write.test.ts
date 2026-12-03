@@ -1,17 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
-import { createDocument, loadDocx, saveDocx, type Paragraph } from './index';
+import {
+	createDocument,
+	loadDocx,
+	resolveParagraphFormatting,
+	saveDocx,
+	type Paragraph,
+} from './index';
 import { paragraphJustification } from './paragraph-alignment';
 import { at } from './test-support/access';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 
-async function packageFor(jc: string, extra = ''): Promise<Uint8Array> {
+async function packageFor(jc: string, extra = '', styles?: string): Promise<Uint8Array> {
 	const zip = new JSZip();
 	zip.file(
 		'word/document.xml',
 		`<w:document xmlns:w="${W}"><w:body><w:p><w:pPr>${extra}<w:jc w:val="${jc}"/></w:pPr><w:r><w:t>Text</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`,
 	);
+	if (styles) zip.file('word/styles.xml', `<w:styles xmlns:w="${W}">${styles}</w:styles>`);
 	return zip.generateAsync({ type: 'uint8array' });
 }
 async function documentXml(bytes: Uint8Array): Promise<string> {
@@ -65,5 +72,25 @@ describe('justification on write', () => {
 		).toBe('right');
 		expect(paragraphJustification({ ...base, align: 'justify' })).toBe('both');
 		expect(paragraphJustification({ ...base })).toBeUndefined();
+	});
+
+	it.each([
+		['explicit', '<w:bidi/>'],
+		['inherited', '<w:pStyle w:val="RTL"/>'],
+	])('preserves and edits the Word alignment with %s RTL direction', async (_name, properties) => {
+		const styles = '<w:style w:type="paragraph" w:styleId="RTL"><w:pPr><w:bidi/></w:pPr></w:style>';
+		const loaded = await loadDocx(await packageFor('left', properties, styles));
+		const paragraph = paragraphOf(loaded.model);
+		expect(resolveParagraphFormatting(paragraph, loaded.model.paragraphStyles).align).toBe('right');
+		at(paragraph.runs, 0).text = 'Edited';
+		expect(await documentXml(await loaded.save())).toContain('<w:jc w:val="left"');
+		paragraph.align = 'left';
+		delete paragraph.justification;
+		const edited = await loaded.save();
+		expect(await documentXml(edited)).toContain('<w:jc w:val="right"');
+		const { model } = await loadDocx(edited);
+		expect(resolveParagraphFormatting(paragraphOf(model), model.paragraphStyles).align).toBe(
+			'left',
+		);
 	});
 });

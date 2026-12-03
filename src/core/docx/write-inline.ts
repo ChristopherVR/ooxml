@@ -3,7 +3,7 @@
 // comment/move range markers) from the model's flat run list: hyperlink and field grouping plus
 // the revision wrappers from write-revisions.ts and range markers from write-ranges.ts.
 import { expectDefined } from './expect-defined';
-import type { HyperlinkInfo, TextRun } from './model';
+import type { HyperlinkInfo, ParagraphStyleCatalog, TextRun } from './model';
 import type { RelationshipAllocator } from './relationship-allocator';
 import {
 	rangeEdges,
@@ -55,12 +55,13 @@ function runNodes(
 	opens: RangeEdge[],
 	closes: RangeEdge[],
 	allocator?: RelationshipAllocator,
+	styles?: ParagraphStyleCatalog,
 ): { nodes: XmlElement[]; placed: PlacedRun } {
 	// Comments open outside moves and close outside them, so ranges nest.
 	const nodes = opens.flatMap((edge) => rangeStartNodes(doc, edge));
 	const node = run.equation
 		? writeEquation(doc, run, base, old)
-		: createRun(doc, run, base, old, allocator);
+		: createRun(doc, run, base, old, allocator, styles);
 	const revision = run.revision;
 	const wrapped = revision && ['insert', 'delete', 'moveFrom', 'moveTo'].includes(revision.kind);
 	let wrapper: XmlElement | undefined;
@@ -105,6 +106,7 @@ export function buildInlineContent(
 	ranges?: ParagraphRanges,
 	sources = containerSources(runs, base, slots),
 	anew: ReadonlySet<number> = new Set(),
+	styles?: ParagraphStyleCatalog,
 ): { nodes: XmlElement[]; placed: PlacedRun[]; containers: Map<XmlElement, Set<XmlElement>> } {
 	// Ranges continuing from an earlier paragraph or into a later one open or close there instead.
 	const { opens, closes } = rangeEdges(runs, ranges);
@@ -140,6 +142,7 @@ export function buildInlineContent(
 			opens.get(index) ?? [],
 			closes.get(index) ?? [],
 			allocator,
+			styles,
 		);
 	};
 	const output: XmlElement[] = [];

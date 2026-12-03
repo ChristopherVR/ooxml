@@ -2,7 +2,7 @@
 // Writes a text box's changed paragraphs and tables (`InlineImage.textBoxContent.blocks`) into
 // its `w:txbxContent` through the body's block writer, so a merged field result inside a text box
 // is saved. Only the blocks that changed are rewritten; the shape keeps its XML.
-import type { InlineImage } from './model';
+import type { InlineImage, ParagraphStyleCatalog } from './model';
 import type { RelationshipAllocator } from './relationship-allocator';
 import { applyBlocks } from './write';
 import { W_NS, WPS_NS } from './shape-parse';
@@ -35,12 +35,23 @@ export function patchTextBoxBlocks(
 	image: InlineImage,
 	base: InlineImage,
 	allocator: RelationshipAllocator | undefined,
+	styles?: ParagraphStyleCatalog,
 ): boolean {
 	const content = textBoxContainer(drawing);
 	const blocks = image.textBoxContent?.blocks;
 	const original = base.textBoxContent?.blocks;
 	if (!content || !blocks || !original) return false;
-	applyBlocks(doc, content, blocks, original, allocator, Math.round(image.widthPx * 15));
+	applyBlocks(
+		doc,
+		content,
+		blocks,
+		original,
+		allocator,
+		Math.round(image.widthPx * 15),
+		null,
+		undefined,
+		styles,
+	);
 	if (container?.localName === 'AlternateContent')
 		for (const child of Array.from(container.childNodes))
 			if (isElement(child) && child.localName === 'Fallback') container.removeChild(child);
