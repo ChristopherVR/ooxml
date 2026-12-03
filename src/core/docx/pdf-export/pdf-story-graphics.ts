@@ -11,6 +11,7 @@ import {
 	type ReviewDisplayMode,
 	type WatermarkSpec,
 } from '../index';
+import { isParagraphAnchoredV } from '../layout/floats';
 import type { PlacedStory } from '../layout/index';
 import type { DocxPdfPainter } from './pdf-blocks';
 import type { DocxPdfPicture } from './pdf-pictures';
@@ -21,6 +22,7 @@ export interface DocxPdfStoryFloat extends DocxPdfPicture {
 	xPx: number;
 	yPx: number;
 	behindText: boolean;
+	relativeFromV?: string;
 }
 
 /** A page's header and footer graphics. */
@@ -85,7 +87,15 @@ export function paintStoryFloats(
 	kind: 'header' | 'footer',
 	behindText: boolean,
 ): void {
-	for (const float of graphics?.floats ?? [])
-		if (float.kind === kind && float.behindText === behindText)
-			painter.pictures.draw(painter.page, float, float.xPx, float.yPx);
+	for (const float of graphics?.floats ?? []) {
+		if (float.kind !== kind || float.behindText !== behindText) continue;
+		// Word locates footer pictures on the PDF page box when their anchor moves with the story.
+		// The page's top-down transform uses the unrounded layout height instead.
+		const followsFooter =
+			kind === 'footer' && float.partName && !float.chart && isParagraphAnchoredV(float);
+		const y = followsFooter
+			? float.yPx + painter.text.pageHeightPx - (painter.page.height * 4) / 3
+			: float.yPx;
+		painter.pictures.draw(painter.page, float, float.xPx, y);
+	}
 }

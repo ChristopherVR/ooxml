@@ -293,3 +293,4 @@ export function floatBox(
 		...(inCell ? { inCell: true } : {}),
 	};
 }
+		...(float.relativeFromV !== undefined ? { relativeFromV: float.relativeFromV } : {}),

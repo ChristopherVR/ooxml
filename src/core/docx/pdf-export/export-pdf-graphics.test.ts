@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { deflateSync, inflateSync } from 'node:zlib';
 import JSZip from 'jszip';
 import { loadDocx } from '../index';
-import { createFakeMeasurer } from '../layout/index';
+import { createFakeMeasurer, createPageStories, layoutDocumentModel } from '../layout/index';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	anchor,
@@ -79,29 +79,38 @@ function inspect(bytes: Uint8Array) {
 	return { raw, content, text, images };
 }
 
-/** A one-section document with an optional default header (and its media). */
+/** A one-section document with an optional default header or footer (and its media). */
 async function docx(
 	body: string,
-	options: { header?: string; sectPr?: string; png?: Uint8Array } = {},
+	options: {
+		header?: string;
+		footer?: string;
+		pageHeightTwips?: number;
+		sectPr?: string;
+		png?: Uint8Array;
+	} = {},
 ) {
 	const zip = new JSZip();
-	const headerRef = options.header ? '<w:headerReference w:type="default" r:id="rH"/>' : '';
+	const kind = options.footer ? 'footer' : 'header';
+	const story = options[kind];
+	const storyRef = story ? `<w:${kind}Reference w:type="default" r:id="rStory"/>` : '';
 	zip.file(
 		'word/document.xml',
-		`<w:document ${NS}><w:body>${body}<w:sectPr>${headerRef}<w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720"/>${options.sectPr ?? ''}</w:sectPr></w:body></w:document>`,
+		`<w:document ${NS}><w:body>${body}<w:sectPr>${storyRef}<w:pgSz w:w="12240" w:h="${options.pageHeightTwips ?? 15840}"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720"/>${options.sectPr ?? ''}</w:sectPr></w:body></w:document>`,
 	);
-	if (options.header) {
+	if (story) {
 		zip.file(
 			'[Content_Types].xml',
 			'<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/></Types>',
 		);
 		zip.file(
 			'word/_rels/document.xml.rels',
-			`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rH" Type="${R}/header" Target="header1.xml"/></Relationships>`,
+			`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rStory" Type="${R}/${kind}" Target="${kind}1.xml"/></Relationships>`,
 		);
-		zip.file('word/header1.xml', `<w:hdr ${NS}>${options.header}</w:hdr>`);
+		const tag = kind === 'header' ? 'hdr' : 'ftr';
+		zip.file(`word/${kind}1.xml`, `<w:${tag} ${NS}>${story}</w:${tag}>`);
 		zip.file(
-			'word/_rels/header1.xml.rels',
+			`word/_rels/${kind}1.xml.rels`,
 			`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId5" Type="${R}/image" Target="media/image1.png"/></Relationships>`,
 		);
 		zip.file('word/media/image1.png', options.png ?? PNG);
@@ -457,6 +466,29 @@ describe('exportDocxPdf graphics', () => {
 		expect(pdf.text).toBe('one |two |three|four|1|2');
 		expect(report.omitted).toEqual([]);
 		// Word's PDF: line numbers end 0.25 in left of the text, on the line's baseline.
+	it.each(['paragraph', 'page'])(
+		'uses the Word PDF page origin for a footer picture anchored to %s',
+		async (from) => {
+			const picture = anchor(9, 'margin:0', `${from}:30`, 'none', 1).replace(
+				/<a:graphic>[\s\S]*<\/a:graphic>/,
+				'<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:blipFill><a:blip r:embed="rId5"/></pic:blipFill></pic:pic></a:graphicData></a:graphic>',
+			);
+			const { model, media } = await docx(para('Body'), {
+				footer: `<w:p>${picture}<w:r><w:t>Footer</w:t></w:r></w:p>`,
+				pageHeightTwips: 8391,
+			});
+			const { pages } = layoutDocumentModel(model, measurer);
+			const [footer] = createPageStories(model, pages, measurer)(0);
+			const { bytes } = await exportDocxPdf(model, { measurer, media: media! });
+			const { content, raw } = inspect(bytes);
+			expect(raw).toContain('/MediaBox [0 0 612 419.52]');
+			const frame = /^96 ([\d.]+) 48 48 re$/m.exec(content);
+			const topPt = Number(frame?.[1]) * 0.75 + 419.52 - 419.55;
+			const expectedTopPt = footer!.floats[0]!.yPx * 0.75;
+			expect(topPt).toBeCloseTo(expectedTopPt - (from === 'page' ? 0.03 : 0), 4);
+		},
+	);
+
 		expect(pdf.content).toMatch(/1 0 0 -1 (\d+(\.\d+)?) [\d.]+ Tm[^\n]*\(1\) Tj/);
 		const numberX = Number(/1 0 0 -1 ([\d.]+) [\d.]+ Tm[^\n]*\(1\) Tj/.exec(pdf.content)![1]);
 		expect(numberX + measurer.widthOf('1', { family: 'Calibri', sizePx: 40 / 3 })).toBeCloseTo(

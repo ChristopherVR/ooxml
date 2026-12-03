@@ -1253,6 +1253,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       watermarks (text turned and half transparent, pictures washed out), page borders and line
       numbers where Word's PDF puts them, and floating objects in headers, footers and table cells
       (#318).
+- [x] **P2** PDF pictures that move with a footer paragraph use Word's PDF page origin.
+      `footer-nowrap-object.docx` has an identical raster with the reference's Liberation Serif.
 - [x] **P2** Save as PDF draws unrotated closed paths in floating shape groups in page coordinates.
       `wpg-only.docx` matches Word's raster, including separate fills and outlines.
 - [x] **P1** Save as PDF writes charts and shapes without a DOM (their SVG is read with the DOM-free
