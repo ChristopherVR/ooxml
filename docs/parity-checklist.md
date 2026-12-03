@@ -377,6 +377,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       print area. The rotated displacement fixture matches the reference.
 - [x] **P2** Worksheet PDF export applies picture rotation and mirroring, and uses attached SVG
       artwork when it can paint it as vectors. The hidden-graphic fixture matches Calc.
+- [x] **P2** Calc PDF retains the authored size of a picture whose two-cell anchor moves without
+      resizing. The picture on the second Excel features page matches the reference.
 - [x] **P2** Calc PDF writes worksheet text positions at the printer's thousandth-point precision.
 - [x] **P2** Calc PDF snaps centered cell text to its printer grid and accounts for the inclusive
       clipping edge before an occupied cell. All pages of the dynamic-array workbook match.

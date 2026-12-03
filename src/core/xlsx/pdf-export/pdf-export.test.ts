@@ -367,6 +367,19 @@ it('keeps drawing ink past the last used Calc row', async () => {
 	expect(await bottom()).toBeLessThan(70);
 });
 
+it('keeps the authored picture size for a Calc two-cell anchor that only moves', async () => {
+	const data = readFileSync(new URL('../__fixtures__/excel-features.xlsx', import.meta.url));
+	const workbook = await loadXlsx(data);
+	const reopened = await loadXlsx(await saveXlsx(workbook));
+	for (const source of [workbook, reopened]) {
+		const { bytes } = await exportXlsxPdf(source, { printProfile: 'calc' });
+		const { images } = await (await openPdf(bytes)).page(1, { images: true });
+		expect(images).toHaveLength(1);
+		expect(images[0]?.width).toBeCloseTo(39.969, 2);
+		expect(images[0]?.height).toBeCloseTo(39.969, 2);
+	}
+});
+
 it('paints rotated worksheet SVG pictures and keeps their raster fallback available', async () => {
 	const workbook = createWorkbook();
 	const edit = createEditSession(workbook);

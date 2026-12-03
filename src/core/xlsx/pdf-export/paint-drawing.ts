@@ -36,6 +36,7 @@ import {
 } from '..';
 import { isFormControl } from '../read/form-control';
 import { calcFormControlSvg } from '../layout/form-control-view';
+import { CALC_PRINT_UNIT } from './calc-print';
 import { smartArtSvg } from './paint-smart-art';
 import { prepareWorksheetPicture } from './paint-picture';
 
@@ -70,6 +71,18 @@ function drawingIsHidden(drawing: DrawingObject) {
 	);
 }
 
+function calcPicturePlacement(
+	drawing: Extract<DrawingObject, { kind: 'image' }>,
+	box: PixelBox,
+): PixelBox {
+	if (!drawing.anchor.to || !drawing.fixedExtent) return box;
+	const { cx, cy } = drawing.resized ?? drawing.fixedExtent;
+	// The drawing rectangle uses inclusive edges in hundredths of a millimetre.
+	const size = (emu: number) =>
+		Math.max(1, Math.trunc(emu / (EMU_PER_PIXEL * CALC_PRINT_UNIT)) - 1) * CALC_PRINT_UNIT;
+	return { ...box, w: size(cx), h: size(cy) };
+}
+
 function calcControlAnchor(
 	anchor: DrawingAnchor,
 	metrics: GridMetrics,
@@ -96,7 +109,11 @@ export function hiddenDrawingBounds(sheet: Worksheet, metrics: GridMetrics): Pix
 		if (!drawingIsHidden(drawing)) continue;
 		const shape = drawing.kind === 'unsupported' ? drawing.shape : undefined;
 		const rotation = drawing.kind === 'image' ? drawing.rotation : shape?.rotation;
-		const box = shapePlacement(anchorToPixelBox(sheet, drawing.anchor, metrics), shape?.rotation);
+		const anchor = anchorToPixelBox(sheet, drawing.anchor, metrics);
+		const box =
+			drawing.kind === 'image'
+				? calcPicturePlacement(drawing, anchor)
+				: shapePlacement(anchor, shape?.rotation);
 		if (Number.isFinite(box.x + box.y + box.w + box.h) && box.w > 0 && box.h > 0)
 			bounds.push(rotatedBounds(box, rotation));
 	}
@@ -135,7 +152,11 @@ export async function prepareDrawings(
 				? calcControlAnchor(drawing.legacyAnchor, metrics, calcDisplayScale)
 				: drawing.anchor;
 		const rotation = drawing.kind === 'image' ? drawing.rotation : shape?.rotation;
-		const box = shapePlacement(anchorToPixelBox(sheet, anchor, metrics), shape?.rotation);
+		const placement = anchorToPixelBox(sheet, anchor, metrics);
+		const box =
+			calcPrint && drawing.kind === 'image'
+				? calcPicturePlacement(drawing, placement)
+				: shapePlacement(placement, shape?.rotation);
 		if (!(box.w > 0 && box.h > 0) || !Number.isFinite(box.x + box.y + box.w + box.h)) continue;
 		if (drawing.kind === 'image') {
 			const paint = await prepareWorksheetPicture(

@@ -629,6 +629,8 @@ export interface ImageObject {
 	flipH?: boolean;
 	flipV?: boolean;
 	hidden?: boolean;
+	/** Authored size in EMU when a two-cell anchor moves without resizing. */
+	fixedExtent?: { cx: number; cy: number };
 	kind: 'image';
 	anchor: DrawingAnchor;
 	/** Package part of the image (`xl/media/image1.png`). */

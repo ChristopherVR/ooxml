@@ -170,6 +170,12 @@ export function parseDrawing(
 			if ('adjustments' in geometry && geometry.adjustments)
 				image.adjustments = geometry.adjustments;
 			const transform = parseTransform(first(properties, 'xfrm', NS.a));
+			const anchorMode = att(anchorEl, 'editAs');
+			if (anchor.to && (anchorMode === 'oneCell' || anchorMode === 'absolute')) {
+				const frame = transform?.frame;
+				if (frame && frame.width > 0 && frame.height > 0)
+					image.fixedExtent = { cx: frame.width, cy: frame.height };
+			}
 			if (transform?.rotation) image.rotation = transform.rotation;
 			if (transform?.flipHorizontal) image.flipH = true;
 			if (transform?.flipVertical) image.flipV = true;
