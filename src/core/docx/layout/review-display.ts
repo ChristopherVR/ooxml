@@ -13,6 +13,8 @@ export interface LayoutReviewOptions {
 	shortDateFormat?: string;
 	/** Time of pagination, shared by the document's date and time fields. */
 	now?: Date;
+	/** Resolve unlocked page-number cross-references after paginating for PDF export. */
+	refreshPageReferences?: boolean;
 	/** A host's supplied fallback face for a grapheme that the requested font lacks. */
 	fontForGrapheme?: (grapheme: string, font: LayoutFontSpec) => string | undefined;
 	/** Whether the host has a symbol-encoded font face for `family` (e.g. Wingdings, Symbol) (#586). */

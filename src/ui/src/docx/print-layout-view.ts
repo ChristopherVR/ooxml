@@ -10,6 +10,7 @@ import {
 import {
 	createLayoutSession,
 	finalReviewStructure,
+	printBlockPages,
 	type LayoutResult,
 	type LayoutReviewOptions,
 } from 'ooxml-core/docx/layout';
@@ -21,7 +22,6 @@ import {
 	type PrintLayoutOptions,
 } from './print-layout';
 import { createPageDecorator } from './print-header-footer';
-import { printBlockPages } from './print-block-pages';
 import { suppressedLineNumberParagraphs } from './print-line-numbers';
 
 const RELAYOUT_DELAY_MS = 32;

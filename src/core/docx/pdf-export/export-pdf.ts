@@ -314,6 +314,7 @@ export async function exportDocxPdf(
 	// Deletions shown in balloons leave the text, as Word's "Show revisions in balloons" does.
 	const layout = layoutDocumentModel(projected.model, measurer, {
 		reviewDisplayMode: mode === 'all' && balloonMode === 'all' ? 'simple' : mode,
+		refreshPageReferences: true,
 		now,
 		...shortDate,
 		...(englishHyphenation && { englishHyphenation }),

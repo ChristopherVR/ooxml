@@ -609,6 +609,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P2** The native Word and LibreOffice PDFs differ on missing bookmark fields in
       `tdf164905`, equation punctuation in `tdf170171`, and tab-separated text in
       `tdf106690-cell`. The export follows the observed Word behavior for those cases.
+- [x] **P2** Refresh unlocked numeric `PAGEREF` fields for bookmarked body paragraphs during
+      PDF export. Table of contents entries in `tdf164905` now show the current page number.
+- [ ] **P2** Resolve relative `PAGEREF` switches and locate bookmarks within paragraphs that span
+      pages. Header and footer cross-references still need pagination support.
 - [x] **P2** Rasterize flat front-facing `w14:scene3d` effects on runs and list markers. The third
       page of `tdf164905` now matches Word's extracted text lines.
 - [ ] **P2** Match the raster masks of flat 3-D text to Word and render scenes with camera rotation,

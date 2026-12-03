@@ -1,6 +1,6 @@
-import type { LayoutBlockBox, LayoutResult } from 'ooxml-core/docx/layout';
+import type { LayoutBlockBox, LayoutResult } from './result';
 
-/** Source ranges locate the caret's page without requiring offscreen DOM. */
+/** Locate a paragraph's first page, or the page containing a source offset. */
 export function printBlockPages(result: LayoutResult) {
 	const ranges = new Map<string, { page: number; from: number; to: number }[]>();
 	function visit(block: LayoutBlockBox, page: number): void {
@@ -22,8 +22,9 @@ export function printBlockPages(result: LayoutResult) {
 		for (const note of page.footnotes ?? [])
 			for (const block of note.blocks ?? note.paragraphs) visit(block, index);
 	});
-	return (id: string, offset: number): number | undefined => {
+	return (id: string, offset?: number): number | undefined => {
 		const list = ranges.get(id);
+		if (offset === undefined) return list?.[0]?.page;
 		for (let index = (list?.length ?? 0) - 1; index >= 0; index--) {
 			const range = list![index]!;
 			if (offset >= range.from && offset <= range.to) return range.page;

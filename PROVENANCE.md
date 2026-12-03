@@ -3268,3 +3268,6 @@ DrawingML gradient model. The chart entry points re-export them for compatibilit
   `ChristopherVR/ooxml` (`3933a88e36`) for reuse by PDF export. The PowerPoint path re-exports it.
 - `src/core/digest/adler32.ts`: extracted from `src/core/pptx/core/utils/deflate-encode.ts` in
   `ChristopherVR/ooxml` (`db4f9c0f7e`); it accumulates sums in batches to verify large PNGs.
+- `src/core/docx/layout/print-block-pages.ts`: moved from `src/ui/src/docx/print-block-pages.ts`
+  in `ChristopherVR/ooxml` (`106cd27ed7`). The lookup can also return a paragraph's first
+  physical page for PDF cross-references.

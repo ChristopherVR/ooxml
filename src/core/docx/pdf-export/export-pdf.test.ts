@@ -66,6 +66,29 @@ async function issueDocument(name: string) {
 }
 
 describe('exportDocxPdf', () => {
+	it('prints current PAGEREF labels and keeps locked results', async () => {
+		const field = (label: string, switches: string, lock = '') =>
+			`<w:p><w:r><w:t xml:space="preserve">${label} </w:t></w:r>
+			<w:r><w:fldChar w:fldCharType="begin" ${lock}/></w:r>
+			<w:r><w:instrText>PAGEREF "target" ${switches}</w:instrText></w:r>
+			<w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>9</w:t></w:r>
+			<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>`;
+		const { model } = await docx(
+			field('Page', '\\h \\* MERGEFORMAT') +
+				field('Locked page', '', 'w:fldLock="true"') +
+				field('Relative page', '\\p') +
+				'<w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:bookmarkStart w:id="0" w:name="Target"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p>',
+		);
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const { texts, pages } = inspect(bytes);
+		expect(pages).toBe(2);
+		expect(texts[0]).toContain('Page 2');
+		expect(texts[0]).toContain('Locked page 9');
+		expect(texts[0]).toContain('Relative page 9');
+		expect(texts[1]).toContain('Heading');
+		expect(expectParagraph(model.blocks[0]).runs.some(({ text }) => text === '9')).toBe(true);
+	});
+
 	it('draws flat 3-D runs and numbering markers as images like Word', async () => {
 		const scene = `<w14:scene3d xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w14:camera w14:prst="orthographicFront"/><w14:lightRig w14:rig="threePt" w14:dir="t"/></w14:scene3d>`;
 		const font = '<w:rFonts w:ascii="Liberation Serif"/><w:sz w:val="22"/>';

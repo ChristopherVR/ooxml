@@ -14,6 +14,7 @@ import { storyTextBoxLayouts } from './story-flow';
 import { createStoryMargins } from './story-margins';
 import { createStoryWrap } from './story-floats';
 import { hasParagraphCache, registerParagraphCache } from './paragraph-cache';
+import { pageReferenceLabels, pageReferenceTargets } from './page-references';
 export { storyTextBoxLayouts } from './story-flow';
 
 const EMPTY_EXCLUSIONS = new Map<number, Exclusion[]>();
@@ -144,18 +145,31 @@ export function layoutDocumentModel(
 		options,
 		note,
 	);
-	const input = withComputedFieldRuns(
-		adaptDocumentModel(projected.model, note, options, textBoxes, adaptCache, measurer),
-		projected.model,
-		projected.model.blocks,
-		now,
-	);
+	const document = projected.model;
+	const input = adaptDocumentModel(document, note, options, textBoxes, adaptCache, measurer);
 	const storyMargins = createStoryMargins(projected.model, measurer, options, note);
 	if (storyMargins) input.storyMargins = storyMargins;
 	const storyWrap = createStoryWrap(projected.model, measurer, options, note);
 	if (storyWrap) input.storyWrap = storyWrap;
 	if (options.oversizedCantSplitRow) input.oversizedCantSplitRow = options.oversizedCantSplitRow;
-	const result = layout(input, measurer);
+	const paginate = (labels?: ReadonlyMap<string, string>) =>
+		layout(withComputedFieldRuns(input, document, document.blocks, now, labels), measurer);
+	let result = paginate();
+	if (options.refreshPageReferences) {
+		const targets = pageReferenceTargets(document);
+		let previous: ReadonlyMap<string, string> = new Map();
+		// A longer page label can move its target. Repeat only when a target's displayed page changes.
+		for (let pass = 0; targets.size && pass < 3; pass++) {
+			const labels = pageReferenceLabels(document, targets, result);
+			if (
+				labels.size === previous.size &&
+				[...labels].every(([name, n]) => previous.get(name) === n)
+			)
+				break;
+			result = paginate(labels);
+			previous = labels;
+		}
+	}
 	return {
 		pages: result.pages,
 		approximations: [...new Set([...approximations, ...result.approximations])],

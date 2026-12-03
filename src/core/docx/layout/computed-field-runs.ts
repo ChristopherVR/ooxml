@@ -167,11 +167,13 @@ export function withComputedFieldRuns(
 	model: DocumentModel,
 	bookmarkBlocks?: readonly DocumentModel['blocks'][number][],
 	now = new Date(),
+	bookmarkPages?: ReadonlyMap<string, string>,
 ): LayoutDocumentInput {
 	if (!hasAnyField(model.blocks)) return input;
 	const fields = computedFields(model, {
 		sequences: true,
 		...(bookmarkBlocks && { bookmarkBlocks }),
+		...(bookmarkPages && { bookmarkPages }),
 	});
 	const paragraphs = new Map(documentParagraphs(model.blocks).map((item) => [item.id, item]));
 	const block = (item: LayoutBlock): LayoutBlock => {

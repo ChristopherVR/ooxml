@@ -19,6 +19,7 @@ import {
 import { ifFieldResult } from './conditional-field';
 import { documentParagraphs } from './cell-blocks';
 import { fieldTokens } from './field-instruction';
+import { pageReferenceBookmark } from './page-reference-field';
 import { ZERO_DIVIDE_ERROR, formulaFieldResult } from './formula-field';
 import type { ListNumberFields } from './list-number-fields';
 import { computeListNumbering } from './numbering-format';
@@ -80,7 +81,12 @@ export const COMPUTED_FIELD_NAMES: ReadonlySet<string> = new Set([
  */
 export function computedFields(
 	model: DocumentModel,
-	options: { errors?: boolean; bookmarkBlocks?: readonly Block[]; sequences?: boolean } = {},
+	options: {
+		errors?: boolean;
+		bookmarkBlocks?: readonly Block[];
+		bookmarkPages?: ReadonlyMap<string, string>;
+		sequences?: boolean;
+	} = {},
 ): ComputedFields {
 	let properties: DocumentPropertySet | undefined;
 	let autoNumbers: Map<string, AutoNumberState> | undefined;
@@ -97,6 +103,11 @@ export function computedFields(
 				return text === undefined ? undefined : { text };
 			}
 			if (options.bookmarkBlocks && (name === 'PAGEREF' || name === 'REF' || name === 'NOTEREF')) {
+				if (name === 'PAGEREF' && options.bookmarkPages) {
+					const bookmark = pageReferenceBookmark(field.instr);
+					const text = bookmark && options.bookmarkPages.get(bookmark);
+					if (text !== undefined) return { text };
+				}
 				const target = fieldTokens(field.instr)[1];
 				if (target?.kind !== 'text' || !target.value) return undefined;
 				bookmarks ??= new Set(
