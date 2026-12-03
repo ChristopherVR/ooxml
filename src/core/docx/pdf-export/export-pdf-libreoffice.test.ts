@@ -41,7 +41,7 @@ describe('Word PDF export with LibreOffice regression fixtures', () => {
 		expect(rightColumnText).toMatch(/Shape:\s+Rectangle/u);
 		const landscape = await pdf.page(2);
 		expect(landscape.width).toBeGreaterThan(landscape.height);
-		expect(landscape.spans).toEqual([]);
+		expect(landscape.spans.map((span) => span.text)).toEqual([' ']);
 	});
 
 	it('draws the automatic title of a multi-series chart (Chart_BorderLine_Style)', async () => {

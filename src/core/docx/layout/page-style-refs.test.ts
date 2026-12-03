@@ -114,7 +114,7 @@ describe('STYLEREF in headers and footers, page by page', () => {
 	it('looks before and after a page by the pages that show the text, in a split table row', async () => {
 		const cell = (inner: string) =>
 			`<w:tc><w:tcPr><w:tcW w:w="4000" w:type="dxa"/></w:tcPr>${inner}</w:tc>`;
-		const lines = Array.from({ length: 60 }, (_, index) => paragraph(`Line ${index}`)).join('');
+		const lines = Array.from({ length: 45 }, (_, index) => paragraph(`Line ${index}`)).join('');
 		// The row runs onto the next page: its first cell ends there with the heading, while the
 		// second cell, later in reading order, is all on the first page.
 		const { pages, refs } = await layout(
@@ -125,6 +125,17 @@ describe('STYLEREF in headers and footers, page by page', () => {
 				paragraph('After'),
 		);
 		expect(pages).toHaveLength(2);
+		const rowParagraphs = pages.map((page) =>
+			page.columns
+				.flatMap((column) => column.blocks)
+				.flatMap((block) => (block.kind === 'table' ? block.rows : []))
+				.flatMap((row) => row.cells.flat())
+				.map((box) => box.lines.flatMap((line) => line.fragments.map(({ text }) => text)).join('')),
+		);
+		expect(rowParagraphs[0]).toContain('DOC-7');
+		expect(rowParagraphs[0]).not.toContain('Alpha');
+		expect(rowParagraphs[1]).toContain('Alpha');
+		expect(rowParagraphs[1]).not.toContain('DOC-7');
 		expect(each(refs, 2, 'STYLEREF 1')).toEqual(['Alpha', 'Alpha']);
 		expect(each(refs, 2, 'STYLEREF "Doc Number"')).toEqual(['DOC-7', 'DOC-7']);
 	});

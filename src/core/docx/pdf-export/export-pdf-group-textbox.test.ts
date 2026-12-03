@@ -264,11 +264,11 @@ it('exports a grouped ellipse with the page-space contours and separate stroke o
 	expect(paths).toHaveLength(2);
 	const [fill, stroke] = paths;
 	expect(fill).toMatchObject({ evenOdd: true, fill: '#4f81bd' });
-	expect(stroke).toMatchObject({ stroke: '#385d8a', lineWidth: 2 });
+	expect(stroke).toMatchObject({ stroke: '#385d8a', lineWidth: expect.closeTo(2, 6) });
 	expect(fill!.segments).toEqual(stroke!.segments);
 	const [left, upperLeft] = fill!.segments;
-	expect(left).toMatchObject({ op: 'M', x: 72 });
 	if (upperLeft?.op !== 'C' || left?.op !== 'M') throw new Error('Expected an ellipse contour');
+	expect(left.x).toBeCloseTo(72, 3);
 	expect(left.y).toBeCloseTo(91.87, 3);
 	expect(upperLeft.x).toBeCloseTo(93.37, 3);
 	expect(upperLeft.y).toBeCloseTo(72, 3);

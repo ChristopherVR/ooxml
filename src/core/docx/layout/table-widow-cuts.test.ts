@@ -27,6 +27,7 @@ const table = (widowControl: boolean): LayoutTable => ({
 });
 /** Each page's rows, as the lines of their first cell. */
 function pages(widowControl: boolean, content = table(widowControl), trailingSpace = false) {
+	if (trailingSpace) content.rows[2]!.cells[0]!.paragraphs[0]!.spacingAfterTwips = twips(120);
 	const result = layoutSections(
 		{
 			sections: [
