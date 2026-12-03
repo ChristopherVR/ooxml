@@ -38,26 +38,34 @@ export class Names {
 	}
 }
 
-const paragraphs = (text: string): string =>
-	text
-		.split('\n')
-		.map(
-			(line) =>
-				`<text:p>${esc(line)
-					.replace(/\t/g, '<text:tab/>')
-					.replace(/ {2,}/g, (run) => ` <text:s text:c="${run.length - 1}"/>`)}</text:p>`,
-		)
-		.join('');
+/** The markup of one line: tabs and runs of spaces need elements to survive. */
+const lineXml = (line: string): string =>
+	esc(line)
+		.replace(/\t/g, '<text:tab/>')
+		.replace(/ {2,}/g, (run) => ` <text:s text:c="${run.length - 1}"/>`);
 
-function dateAttr(serial: number): string | undefined {
+/**
+ * The paragraphs of a cell: one `text:p` per line. A linked cell is a single paragraph whose link
+ * spans the lines, joined by `text:line-break`, which is how Excel writes (and reads back) it.
+ */
+const paragraphs = (text: string, link?: string): string => {
+	const lines = text.split('\n');
+	if (link === undefined || text === '')
+		return lines.map((line) => `<text:p>${lineXml(line)}</text:p>`).join('');
+	const inner = lines.map(lineXml).join('<text:line-break/>');
+	return `<text:p><text:a xlink:href="${esc(link)}">${inner}</text:a></text:p>`;
+};
+
+function dateAttr(serial: number, date1904: boolean | undefined): string | undefined {
 	if (!(serial >= 1 && serial < 2958466)) return undefined;
-	return serialToDate(serial).toISOString().slice(0, 19);
+	const date = serialToDate(serial, date1904 === true);
+	return Number.isNaN(date.getTime()) ? undefined : date.toISOString().slice(0, 19);
 }
 
 function timeAttr(fraction: number): string | undefined {
-	if (!(fraction >= 0 && fraction < 1e6)) return undefined;
-	const total = Math.round(fraction * 86400);
-	return `PT${Math.floor(total / 3600)}H${String(Math.floor((total % 3600) / 60)).padStart(2, '0')}M${String(total % 60).padStart(2, '0')}S`;
+	if (!(Math.abs(fraction) < 1e6)) return undefined;
+	const total = Math.round(Math.abs(fraction) * 86400);
+	return `${fraction < 0 ? '-' : ''}PT${Math.floor(total / 3600)}H${String(Math.floor((total % 3600) / 60)).padStart(2, '0')}M${String(total % 60).padStart(2, '0')}S`;
 }
 
 function display(value: CellValue, numFmt: string, workbook: Workbook): string {
@@ -95,15 +103,14 @@ function cellXml(
 			);
 		}
 	}
-	const asText = (text: string, value?: string): void => {
+	const asText = (text: string): void => {
 		attrs.push('office:value-type="string"');
-		if (value !== undefined || formula !== undefined)
-			attrs.push(`office:string-value="${esc(value ?? text)}"`);
-		body = paragraphs(text);
+		if (formula !== undefined) attrs.push(`office:string-value="${esc(text)}"`);
+		body = paragraphs(text, link);
 	};
 	if (typeof v === 'number' && Number.isFinite(v)) {
 		const shown = display(v, numFmt, ctx.workbook);
-		const date = kind === 'date' ? dateAttr(v) : undefined;
+		const date = kind === 'date' ? dateAttr(v, ctx.workbook.date1904) : undefined;
 		const time = kind === 'time' ? timeAttr(v) : undefined;
 		if (date) attrs.push('office:value-type="date"', `office:date-value="${date}"`);
 		else if (time) attrs.push('office:value-type="time"', `office:time-value="${time}"`);
@@ -112,28 +119,27 @@ function cellXml(
 				`office:value-type="${kind === 'percent' ? 'percentage' : 'float'}"`,
 				`office:value="${v}"`,
 			);
-		body = paragraphs(shown);
+		body = paragraphs(shown, link);
 	} else if (typeof v === 'boolean') {
 		attrs.push('office:value-type="boolean"', `office:boolean-value="${v}"`);
-		body = paragraphs(v ? 'TRUE' : 'FALSE');
+		body = paragraphs(v ? 'TRUE' : 'FALSE', link);
 	} else if (typeof v === 'string') asText(v);
 	else if (isCellError(v)) {
-		attrs.push('office:value-type="error"', `office:string-value="${esc(v.error)}"`);
-		body = paragraphs(v.error);
-	}
-	if (link && body)
-		body = body.replace(
-			/^<text:p>(.*)<\/text:p>$/s,
-			`<text:p><text:a xlink:href="${esc(link)}">$1</text:a></text:p>`,
+		// ODF has no error value type: Excel and LibreOffice write a string with this extension.
+		attrs.push(
+			'office:value-type="string"',
+			`office:string-value="${esc(v.error)}"`,
+			'calcext:value-type="error"',
 		);
+		body = paragraphs(v.error, link);
+	}
 	return `<table:table-cell ${[...attrs, extra].filter(Boolean).join(' ')}>${note}${body}</table:table-cell>`.replace(
 		' >',
 		'>',
 	);
 }
 
-const noteXml = (sheet: Worksheet, row: number, col: number): string => {
-	const note = sheet.comments.find((c) => c.address.row === row && c.address.col === col);
+const noteXml = (note: Worksheet['comments'][number] | undefined): string => {
 	if (!note) return '';
 	const date =
 		note.date && /^\d{4}-\d\d-\d\dT[\d:]{8}/.test(note.date)
@@ -147,14 +153,25 @@ const noteXml = (sheet: Worksheet, row: number, col: number): string => {
 
 function linkMap(sheet: Worksheet): Map<number, string> {
 	const map = new Map<number, string>();
+	let cellCount = 0;
+	for (const row of sheet.rows.values()) cellCount += row.size;
 	for (const link of sheet.hyperlinks) {
 		const target = link.target ?? (link.location ? `#${link.location}` : undefined);
 		if (!target || /^\s*(?:javascript|vbscript|data):/i.test(target)) continue;
 		const { start, end } = link.range;
-		for (let r = start.row; r <= Math.min(end.row, start.row + 1000); r++)
-			for (let c = start.col; c <= Math.min(end.col, start.col + 1000); c++) {
-				if (sheet.rows.get(r)?.has(c)) map.set(r * (MAX_COL + 1) + c, target);
-			}
+		const area = (end.row - start.row + 1) * (end.col - start.col + 1);
+		const mark = (r: number, c: number): void => {
+			const key = r * (MAX_COL + 1) + c;
+			if (!map.has(key)) map.set(key, target);
+		};
+		if (area <= cellCount) {
+			for (let r = start.row; r <= end.row; r++)
+				for (let c = start.col; c <= end.col; c++) if (sheet.rows.get(r)?.has(c)) mark(r, c);
+		} else {
+			for (const [r, row] of sheet.rows)
+				if (r >= start.row && r <= end.row)
+					for (const c of row.keys()) if (c >= start.col && c <= end.col) mark(r, c);
+		}
 	}
 	return map;
 }
@@ -231,7 +248,17 @@ export function sheetXml(sheet: Worksheet, ctx: SheetWriteContext, local: string
 	const rowSet = new Set<number>([...sheet.rows.keys(), ...covered.keys()]);
 	for (const [r, info] of sheet.rowInfo)
 		if (info.hidden || info.height !== undefined) rowSet.add(r);
-	for (const note of sheet.comments) rowSet.add(note.address.row);
+	const notes = new Map<number, Worksheet['comments'][number]>();
+	const noteCols = new Map<number, number[]>();
+	for (const note of sheet.comments) {
+		const { row, col } = note.address;
+		const key = row * (MAX_COL + 1) + col;
+		if (!notes.has(key)) {
+			notes.set(key, note);
+			noteCols.set(row, [...(noteCols.get(row) ?? []), col]);
+		}
+		rowSet.add(row);
+	}
 	const links = linkMap(sheet);
 	const rowIndexes = [...rowSet].sort((a, b) => a - b);
 	let next = 0;
@@ -248,7 +275,7 @@ export function sheetXml(sheet: Worksheet, ctx: SheetWriteContext, local: string
 		out += `<table:table-row table:style-name="${rowStyle}"${info?.hidden ? ' table:visibility="collapse"' : ''}>`;
 		const cells = sheet.rows.get(r);
 		const colSet = new Set<number>([...(cells?.keys() ?? []), ...(covered.get(r) ?? [])]);
-		for (const n of sheet.comments) if (n.address.row === r) colSet.add(n.address.col);
+		for (const c of noteCols.get(r) ?? []) colSet.add(c);
 		let c0 = 0;
 		for (const c of [...colSet].sort((a, b) => a - b)) {
 			if (c > c0)
@@ -267,7 +294,7 @@ export function sheetXml(sheet: Worksheet, ctx: SheetWriteContext, local: string
 						? `table:number-columns-spanned="${span.cols}" table:number-rows-spanned="${span.rows}"`
 						: '',
 					links.get(r * (MAX_COL + 1) + c),
-					noteXml(sheet, r, c),
+					noteXml(notes.get(r * (MAX_COL + 1) + c)),
 					ctx,
 				);
 			}

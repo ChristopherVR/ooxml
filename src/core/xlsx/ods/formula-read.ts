@@ -2,8 +2,7 @@
 // and the function name prefixes Excel and LibreOffice write; a formula it cannot read returns
 // undefined so the caller keeps the cached value.
 import { quoteSheetName } from '../address';
-
-const FUNCTION_PREFIX = /^(?:COM\.MICROSOFT\.|ORG\.OPENOFFICE\.|ORG\.LIBREOFFICE\.|_xlfn\.)/i;
+import { excelFunctionName } from './function-names';
 
 interface Part {
 	sheet?: string;
@@ -92,6 +91,39 @@ function closeBracket(source: string, at: number): number {
 	return -1;
 }
 
+/** The number of arguments of the call whose `(` is at `open`. */
+function argumentCount(source: string, open: number): number {
+	let depth = 0;
+	let braces = 0;
+	let count = 0;
+	let any = false;
+	for (let i = open; i < source.length; i++) {
+		const ch = source[i] as string;
+		if (ch === '"') {
+			const end = source.indexOf('"', i + 1);
+			i = end < 0 ? source.length : end;
+			// A doubled quote continues the string.
+			while (source[i + 1] === '"') {
+				const next = source.indexOf('"', i + 2);
+				i = next < 0 ? source.length : next;
+			}
+			any = true;
+		} else if (ch === '[') {
+			const end = closeBracket(source, i);
+			i = end < 0 ? source.length : end;
+			any = true;
+		} else if (ch === '(') {
+			if (depth++ > 0) any = true;
+		} else if (ch === ')') {
+			if (--depth === 0) return any ? count + 1 : 0;
+		} else if (ch === '{') braces++;
+		else if (ch === '}') braces--;
+		else if (ch === ';' && depth === 1 && braces === 0) count++;
+		else if (depth >= 1 && ch !== ' ') any = true;
+	}
+	return count + 1;
+}
+
 /** The Excel formula (without `=`) of an OpenFormula expression (without `of:=`), or undefined. */
 export function openFormulaToExcel(source: string): string | undefined {
 	let out = '';
@@ -134,7 +166,11 @@ export function openFormulaToExcel(source: string): string | undefined {
 			const m = /^[A-Za-z_¡-￿][A-Za-z0-9_.¡-￿]*/.exec(source.slice(i)) as RegExpExecArray;
 			let name = m[0];
 			i += name.length;
-			if (source[i] === '(') name = name.replace(FUNCTION_PREFIX, '');
+			if (source[i] === '(') {
+				const excel = excelFunctionName(name, argumentCount(source, i));
+				if (excel === undefined) return undefined;
+				name = excel;
+			}
 			out += name.replace(/^_xlpm\./, '');
 		} else if (ch === ';') {
 			out += ',';

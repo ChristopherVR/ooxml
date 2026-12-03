@@ -14,7 +14,11 @@ export interface SheetContext {
 	styles: OdsStyleBook;
 	/** Messages for load warnings, deduplicated. */
 	warn(message: string): void;
-	budget: { cells: number };
+	/**
+	 * What is left to allocate: `cells` stored cells, `empty` of them formatting-only cells, and
+	 * `rows` row records (hidden, sized or grouped rows) for the whole workbook.
+	 */
+	budget: { cells: number; empty: number; rows: number };
 }
 
 const hiddenBy = (el: Element): boolean => {
@@ -96,6 +100,8 @@ export function readTable(table: Element, sheetId: number, ctx: SheetContext): W
 		const hidden = hiddenBy(el) || collapsed;
 		const cells: { col: number; cell: Cell }[] = [];
 		const rowLinks: { col: number; href: string }[] = [];
+		const rowNotes: Comment[] = [];
+		const rowMerges: { col: number; rows: number; cols: number }[] = [];
 		let col = 0;
 		for (const c of kids(el)) {
 			if (c.namespaceURI !== NS.table) continue;
@@ -107,7 +113,8 @@ export function readTable(table: Element, sheetId: number, ctx: SheetContext): W
 				col += run;
 				continue;
 			}
-			const read = readCell(c, row, col);
+			const read = readCell(c, row, col, ctx.workbook.date1904 === true);
+			if (read.truncated) ctx.warn('Some cell text was longer than Excel allows and was cut.');
 			const style = ctx.styles.cellStyle(attr(c, NS.table, 'style-name'));
 			let styleId = style;
 			if (read.kind === 'date' || read.kind === 'time' || read.kind === 'percentage') {
@@ -136,49 +143,78 @@ export function readTable(table: Element, sheetId: number, ctx: SheetContext): W
 				} else ctx.warn('Formatting of very long empty runs was not loaded.');
 			}
 			const note = readNote(c, row, col);
-			if (note) notes.push(note);
+			if (note) rowNotes.push(note);
 			const spanC = intAttr(c, NS.table, 'number-columns-spanned', 1);
 			const spanR = intAttr(c, NS.table, 'number-rows-spanned', 1);
-			if (spanC > 1 || spanR > 1)
-				sheet.merges.push({
-					start: { row, col },
-					end: {
-						row: Math.min(row + spanR - 1, MAX_ROW),
-						col: Math.min(col + spanC - 1, MAX_COL),
-					},
-				});
+			if (spanC > 1 || spanR > 1) rowMerges.push({ col, rows: spanR, cols: spanC });
 			col += run;
 		}
-		const last = Math.min(rep, cells.length ? rep : Math.min(rep, MAX_EMPTY_STYLED_RUN));
-		for (let r = 0; r < last; r++) {
-			const index = row + r;
-			if (cells.length && ctx.budget.cells <= 0) {
-				truncated = true;
-				break;
-			}
-			for (const { col: c, cell } of cells) {
-				if (ctx.budget.cells <= 0) {
+		// A repeated row is a run of equal rows: each gets its cells, merges, links and notes.
+		const withCells = cells.length > 0;
+		// An automatic height on a row with no cells is just the default: Excel writes it on the
+		// million trailing rows of a sheet.
+		const needsInfo =
+			hidden || size.custom || depth > 0 || (withCells && size.height !== undefined);
+		const extras = rowLinks.length > 0 || rowNotes.length > 0 || rowMerges.length > 0;
+		if (withCells || needsInfo || extras) {
+			for (let r = 0; r < rep; r++) {
+				const index = row + r;
+				if (withCells && ctx.budget.cells <= 0) {
 					truncated = true;
 					break;
 				}
-				ctx.budget.cells--;
-				putCell(sheet, index, c, r === 0 ? cell : { ...cell });
-			}
-			if (r === 0)
+				// Rows without cells cost a row record each, so a long repeat cannot run on unbounded.
+				if (!withCells) {
+					if (ctx.budget.rows <= 0) {
+						ctx.warn('Formatting of very many rows was not loaded.');
+						break;
+					}
+					ctx.budget.rows--;
+				}
+				for (const { col: c, cell } of cells) {
+					const empty = cell.value === null && cell.formula === undefined;
+					if (ctx.budget.cells <= 0) {
+						truncated = true;
+						break;
+					}
+					if (empty && ctx.budget.empty <= 0) {
+						ctx.warn('Formatting of very many empty cells was not loaded.');
+						continue;
+					}
+					ctx.budget.cells--;
+					if (empty) ctx.budget.empty--;
+					putCell(sheet, index, c, r === 0 ? cell : { ...cell });
+				}
 				for (const l of rowLinks)
 					links.push({
 						range: { start: { row: index, col: l.col }, end: { row: index, col: l.col } },
 						target: l.href,
 					});
-			const info: RowInfo = {};
-			if (size.height) info.height = size.height;
-			if (size.custom) {
-				info.customHeight = true;
-				customRows.add(index);
-			}
-			if (hidden) info.hidden = true;
-			if (depth) info.outlineLevel = Math.min(depth, 7);
-			if (hidden || size.custom || depth || size.height) {
+				for (const n of rowNotes) notes.push({ ...n, address: { row: index, col: n.address.col } });
+				for (const m of rowMerges)
+					sheet.merges.push({
+						start: { row: index, col: m.col },
+						end: {
+							row: Math.min(index + m.rows - 1, MAX_ROW),
+							col: Math.min(m.col + m.cols - 1, MAX_COL),
+						},
+					});
+				if (!needsInfo) continue;
+				if (withCells) {
+					if (ctx.budget.rows <= 0) {
+						ctx.warn('Formatting of very many rows was not loaded.');
+						continue;
+					}
+					ctx.budget.rows--;
+				}
+				const info: RowInfo = {};
+				if (size.height) info.height = size.height;
+				if (size.custom) {
+					info.customHeight = true;
+					customRows.add(index);
+				}
+				if (hidden) info.hidden = true;
+				if (depth) info.outlineLevel = Math.min(depth, 7);
 				sheet.rowInfo.set(index, info);
 				if (size.height && !size.custom && !hidden) heights.set(index, size.height);
 			}

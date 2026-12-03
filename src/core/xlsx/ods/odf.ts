@@ -30,8 +30,8 @@ export const isOdsMime = (mime: string): boolean => mime === ODS_MIME || mime ==
 export function childNodes(parent: Element | null | undefined): (string | Element)[] {
 	const out: (string | Element)[] = [];
 	const nodes = parent?.childNodes as unknown as ArrayLike<unknown> | undefined;
-	const count = nodes?.length ?? 0;
-	for (let i = 0; nodes && i < count; i++) {
+	if (!nodes) return out;
+	for (let i = 0; i < nodes.length; i++) {
 		const node = nodes[i] as string | Node;
 		if (typeof node === 'string') out.push(node);
 		else if (node.nodeType === 1) out.push(node as Element);
@@ -88,6 +88,10 @@ export const esc = (text: string): string =>
 	);
 
 /** Highest cell count a load stores; repeated cells are expanded only up to this. */
-export const MAX_ODS_CELLS = 4_000_000;
+export const MAX_ODS_CELLS = 2_000_000;
+/** Cells that hold only formatting; a hostile file can repeat them without limit. */
+export const MAX_ODS_EMPTY_CELLS = 500_000;
+/** Row records (hidden, sized or grouped rows) read per workbook. */
+export const MAX_ODS_ROW_RECORDS = 200_000;
 /** Largest run of styled but empty cells kept from one repeat. */
 export const MAX_EMPTY_STYLED_RUN = 4_096;

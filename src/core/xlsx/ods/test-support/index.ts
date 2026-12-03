@@ -1,6 +1,6 @@
 // Builders of small .ods packages for the reader tests.
 import JSZip from 'jszip';
-import { NS, ODS_MIME } from './odf';
+import { NS, ODS_MIME } from '../odf';
 
 const ROOT = `xmlns:office="${NS.office}" xmlns:table="${NS.table}" xmlns:text="${NS.text}" xmlns:style="${NS.style}" xmlns:fo="${NS.fo}" xmlns:svg="${NS.svg}" xmlns:number="${NS.number}" xmlns:xlink="${NS.xlink}" xmlns:dc="${NS.dc}" xmlns:draw="${NS.draw}" xmlns:calcext="${NS.calcext}" xmlns:config="${NS.config}" xmlns:meta="${NS.meta}"`;
 

@@ -150,6 +150,9 @@ function applyAlignment(props: Props): Alignment | undefined {
 	return Object.keys(out).length ? out : undefined;
 }
 
+const MAX_COLUMN_WIDTH = 255;
+const MAX_ROW_HEIGHT = 409;
+
 export interface OdsStyleBook {
 	/** The workbook style id of a cell style name (0, the default, when unknown). */
 	cellStyle(name: string | undefined): number;
@@ -243,7 +246,10 @@ export function createStyleBook(workbook: Workbook, roots: readonly Element[]): 
 			const { props } = flatten('table-column', name);
 			const pt = lengthToPoints(props.get('column:column-width'));
 			const hidden = pt === 0 ? true : undefined;
-			const width = pt ? pixelsToColumnWidth(Math.round((pt / 72) * 96)) : undefined;
+			// Excel columns are 0 to 255 characters wide.
+			const width = pt
+				? Math.min(MAX_COLUMN_WIDTH, pixelsToColumnWidth(Math.round((pt / 72) * 96)))
+				: undefined;
 			return { ...(width ? { width } : {}), ...(hidden ? { hidden } : {}) };
 		},
 		rowHeight(name) {
@@ -251,7 +257,8 @@ export function createStyleBook(workbook: Workbook, roots: readonly Element[]): 
 			const height = lengthToPoints(props.get('row:row-height'));
 			const custom = props.get('row:use-optimal-row-height') === 'false';
 			return {
-				...(height ? { height: Math.round(height * 100) / 100 } : {}),
+				// Excel rows are 0 to 409 points high.
+				...(height ? { height: Math.min(MAX_ROW_HEIGHT, Math.round(height * 100) / 100) } : {}),
 				...(custom ? { custom } : {}),
 			};
 		},

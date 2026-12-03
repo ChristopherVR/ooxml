@@ -10,6 +10,7 @@ import { NS, ODS_MIME, esc } from './odf';
 import { createStyleWriter, colorHex } from './styles-write';
 import { sheetXml, type SheetWriteContext } from './write-sheet';
 import { metaXml, settingsXml } from './write-extras';
+import { reportLosses } from './write-loss';
 
 const NAMESPACES = Object.entries({
 	office: NS.office,
@@ -94,19 +95,18 @@ export async function saveOds(
 		tables += sheetXml(sheet, ctx, names(workbook, index, ctx));
 	});
 	const global = names(workbook, undefined, ctx);
-	if (workbook.sheets.some((s) => s.drawings.length || s.tables.length || s.pivotTables?.length))
-		ctx.loss.add('Charts, pictures, shapes, tables and PivotTables are not saved in .ods.');
-	if (workbook.sheets.some((s) => s.conditionalFormats.length))
-		ctx.loss.add('Conditional formatting is not saved in .ods.');
-	if (workbook.sheets.some((s) => s.dataValidations.length))
-		ctx.loss.add('Data validation is not saved in .ods.');
+	reportLosses(workbook, ctx.loss);
+	// The date system: the default null date (1899-12-30) is Excel's 1900 system.
+	const calc = workbook.date1904
+		? '<table:calculation-settings table:null-date="1904-01-01"/>'
+		: '';
 	const fontFaces = [font, ...styles.fonts]
 		.map((f) => `<style:font-face style:name="${esc(f)}" svg:font-family="${esc(f)}"/>`)
 		.join('');
 	const size = normal?.font.size ?? 11;
 	const color = (normal && colorHex(workbook, normal.font.color)) ?? '#000000';
 	const defaultStyle = `<style:style style:name="Default" style:family="table-cell"><style:text-properties style:font-name="${esc(font)}" fo:font-size="${size}pt" fo:color="${color}"/></style:style>`;
-	const content = `${XML}<office:document-content ${NAMESPACES} office:version="1.3"><office:font-face-decls>${fontFaces}</office:font-face-decls><office:automatic-styles>${styles.xml.join('')}${ctx.auto.join('')}</office:automatic-styles><office:body><office:spreadsheet>${tables}${global}</office:spreadsheet></office:body></office:document-content>`;
+	const content = `${XML}<office:document-content ${NAMESPACES} office:version="1.3"><office:font-face-decls>${fontFaces}</office:font-face-decls><office:automatic-styles>${styles.xml.join('')}${ctx.auto.join('')}</office:automatic-styles><office:body><office:spreadsheet>${calc}${tables}${global}</office:spreadsheet></office:body></office:document-content>`;
 	const stylesPart = `${XML}<office:document-styles ${NAMESPACES} office:version="1.3"><office:font-face-decls>${fontFaces}</office:font-face-decls><office:styles>${defaultStyle}</office:styles><office:automatic-styles/><office:master-styles/></office:document-styles>`;
 	const manifest = `${XML}<manifest:manifest xmlns:manifest="${NS.manifest}" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="${ODS_MIME}"/>${[
 		'content.xml',
@@ -118,8 +118,8 @@ export async function saveOds(
 		.join('')}</manifest:manifest>`;
 	const zip = new JSZip();
 	const date = OFFICE_ZIP_DATE;
-	zip.file('mimetype', ODS_MIME, { compression: 'STORE', date });
-	zip.file('META-INF/manifest.xml', manifest, { date });
+	zip.file('mimetype', ODS_MIME, { compression: 'STORE', date, createFolders: false });
+	zip.file('META-INF/manifest.xml', manifest, { date, createFolders: false });
 	zip.file('content.xml', content, { date });
 	zip.file('styles.xml', stylesPart, { date });
 	zip.file('meta.xml', metaXml(workbook), { date });

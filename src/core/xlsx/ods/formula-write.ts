@@ -4,27 +4,7 @@
 // its cached value.
 import { FormulaError } from '../formula/ast';
 import { tokenize, type Token } from '../formula/tokenizer';
-
-const MICROSOFT_FUNCTIONS = new Set(
-	(
-		'CONCAT IFS MAXIFS MINIFS SWITCH TEXTJOIN XLOOKUP XMATCH FILTER SORT SORTBY UNIQUE SEQUENCE ' +
-		'RANDARRAY LET LAMBDA TEXTBEFORE TEXTAFTER TEXTSPLIT VSTACK HSTACK TAKE DROP CHOOSEROWS ' +
-		'CHOOSECOLS TOCOL TOROW WRAPROWS WRAPCOLS EXPAND ARRAYTOTEXT VALUETOTEXT BYROW BYCOL MAP ' +
-		'REDUCE SCAN MAKEARRAY IMAGE ENCODEURL CEILING FLOOR'
-	).split(' '),
-);
-
-/** Excel's newer names for functions OpenFormula knows by their older ones. */
-const OLD_NAMES: Record<string, string> = {
-	'STDEV.S': 'STDEV',
-	'STDEV.P': 'STDEVP',
-	'VAR.S': 'VAR',
-	'VAR.P': 'VARP',
-	'MODE.SNGL': 'MODE',
-	'RANK.EQ': 'RANK',
-	'PERCENTILE.INC': 'PERCENTILE',
-	'QUARTILE.INC': 'QUARTILE',
-};
+import { odfFunctionName } from './function-names';
 
 const sheetRef = (sheet: string | undefined): string =>
 	sheet === undefined
@@ -42,6 +22,29 @@ function reference(token: Token): string | undefined {
 	return b === undefined ? `[${first}]` : `[${first}:.${b}]`;
 }
 
+/** Argument counts of the call whose function token is at `at` (the `(` follows it). */
+function argumentCount(tokens: Token[], at: number): number {
+	let depth = 0;
+	let braces = 0;
+	let count = 0;
+	let any = false;
+	for (let i = at + 1; i < tokens.length; i++) {
+		const t = tokens[i] as Token;
+		if (t.kind === 'open') depth++;
+		else if (t.kind === 'close') {
+			depth--;
+			if (depth === 0) return any ? count + 1 : 0;
+		} else if (t.kind === 'lbrace') braces++;
+		else if (t.kind === 'rbrace') braces--;
+		else if (t.kind === 'comma' && depth === 1 && braces === 0) count++;
+		if (depth >= 1 && t.kind !== 'ws' && !(depth === 1 && t.kind === 'open')) any = true;
+	}
+	return count + 1;
+}
+
+const OPERAND_END = new Set(['ref', 'name', 'close']);
+const OPERAND_START = new Set(['ref', 'name', 'open']);
+
 /** The OpenFormula text (without `of:=`) of an Excel formula, or undefined. */
 export function excelToOpenFormula(formula: string): string | undefined {
 	let tokens: Token[];
@@ -53,7 +56,14 @@ export function excelToOpenFormula(formula: string): string | undefined {
 	}
 	let out = '';
 	let array = 0;
-	for (const token of tokens) {
+	// What each open parenthesis belongs to: a function call or a plain group (where `,` unites).
+	const groups: boolean[] = [];
+	let afterFunction = false;
+	// BETA.DIST(x,a,b,cumulative) gets the bounds ODFF spells out: BETADIST(x;a;b;0;1;cumulative).
+	const beta: { level: number; commas: number }[] = [];
+	let previous: Token['kind'] | undefined;
+	for (let i = 0; i < tokens.length; i++) {
+		const token = tokens[i] as Token;
 		switch (token.kind) {
 			case 'ref': {
 				const ref = reference(token);
@@ -71,12 +81,32 @@ export function excelToOpenFormula(formula: string): string | undefined {
 			case 'func': {
 				const name = String(token.value);
 				const upper = name.toUpperCase().replace(/^_XLFN\.(?:_XLWS\.)?/, '');
-				const old = OLD_NAMES[upper];
-				out += old ?? (MICROSOFT_FUNCTIONS.has(upper) ? `COM.MICROSOFT.${upper}` : name);
+				const mapped = odfFunctionName(upper, name, argumentCount(tokens, i));
+				if (!mapped) return undefined;
+				out += mapped.name;
+				afterFunction = true;
+				if (upper === 'BETA.DIST' && argumentCount(tokens, i) === 4)
+					beta.push({ level: groups.length, commas: 0 });
 				break;
 			}
+			case 'open':
+				groups.push(afterFunction);
+				afterFunction = false;
+				out += '(';
+				break;
+			case 'close':
+				groups.pop();
+				if (beta[beta.length - 1]?.level === groups.length) beta.pop();
+				out += ')';
+				break;
 			case 'comma':
-				out += ';';
+				if (array) out += ';';
+				else if (groups[groups.length - 1] === false) out += '~';
+				else {
+					const open = beta[beta.length - 1];
+					if (open?.level === groups.length - 1 && ++open.commas === 3) out += ';0;1';
+					out += ';';
+				}
 				break;
 			case 'semicolon':
 				out += array ? '|' : ';';
@@ -89,12 +119,19 @@ export function excelToOpenFormula(formula: string): string | undefined {
 				array = Math.max(0, array - 1);
 				out += '}';
 				break;
-			case 'ws':
-				out += token.text === '=' ? '' : token.text;
+			case 'ws': {
+				if (token.text === '=') break;
+				// A space between two operands is the intersection operator.
+				const after = tokens.slice(i + 1, i + 3).find((t) => t.kind !== 'ws');
+				const operator =
+					previous && after && OPERAND_END.has(previous) && OPERAND_START.has(after.kind);
+				out += operator ? '!' : token.text;
 				break;
+			}
 			default:
 				out += token.text;
 		}
+		if (token.kind !== 'ws') previous = token.kind;
 	}
 	return out;
 }

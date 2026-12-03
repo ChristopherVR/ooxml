@@ -1,10 +1,25 @@
 // Reads an OpenDocument Spreadsheet (.ods package or flat .fods) into the shared workbook model.
 import { declaredEntrySize, openZip } from '../../opc/zip-limits';
 import { decodeXmlBytes, parseReadOnlyXml } from '../../xml/index';
-import { resolveLoadLimits, zipLimitsFor, type XlsxLoadLimits } from '../read/limits';
+import {
+	WorkbookTooLargeError,
+	resolveLoadLimits,
+	zipLimitsFor,
+	type XlsxLoadLimits,
+} from '../read/limits';
 import { createWorkbook } from '../workbook';
 import type { DefinedName, Workbook } from '../model';
-import { NS, attr, child, is, isOdsMime, kids, MAX_ODS_CELLS } from './odf';
+import {
+	MAX_ODS_CELLS,
+	MAX_ODS_EMPTY_CELLS,
+	MAX_ODS_ROW_RECORDS,
+	NS,
+	attr,
+	child,
+	is,
+	isOdsMime,
+	kids,
+} from './odf';
 import { readTable, type SheetContext } from './read-sheet';
 import { createStyleBook } from './styles-read';
 import { readMeta, readSettings } from './read-extras';
@@ -62,6 +77,7 @@ function build(
 	styles: Element | undefined,
 	settings: Element | undefined,
 	meta: Element | undefined,
+	limits: Required<XlsxLoadLimits>,
 ): Workbook {
 	const workbook = createWorkbook({ sheets: ['Sheet1'] });
 	workbook.sheets = [];
@@ -75,10 +91,22 @@ function build(
 			warned.add(message);
 			workbook.warnings.push(message);
 		},
-		budget: { cells: MAX_ODS_CELLS },
+		budget: {
+			// A repeat expands to at most as many cells as the XML element limit allows for.
+			cells: Math.min(MAX_ODS_CELLS, limits.maxXmlElements),
+			empty: Math.min(MAX_ODS_EMPTY_CELLS, limits.maxXmlElements),
+			rows: Math.min(MAX_ODS_ROW_RECORDS, limits.maxXmlElements),
+		},
 	};
 	const spreadsheet = child(child(content, NS.office, 'body'), NS.office, 'spreadsheet');
 	if (!spreadsheet) throw new Error(`${LABEL} has no spreadsheet.`);
+	// The date system: `1904-01-01` is the Mac system; LibreOffice's 1899-12-30 is Excel's own.
+	const nullDate = attr(
+		child(spreadsheet, NS.table, 'calculation-settings'),
+		NS.table,
+		'null-date',
+	);
+	if (nullDate?.startsWith('1904')) workbook.date1904 = true;
 	for (const el of kids(spreadsheet)) {
 		if (!is(el, NS.table, 'table')) continue;
 		const sheet = readTable(el, workbook.sheets.length + 1, ctx);
@@ -127,6 +155,7 @@ export async function loadOds(
 		await part('styles.xml', 'document-styles'),
 		await part('settings.xml', 'document-settings'),
 		await part('meta.xml', 'document-meta'),
+		resolved,
 	);
 }
 
@@ -137,11 +166,22 @@ export function loadFlatOds(
 ): Workbook {
 	const resolved = resolveLoadLimits(limits);
 	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
-	if (bytes.length > resolved.maxPartBytes)
-		throw new Error(`Flat ${LABEL} exceeds the document size limit.`);
+	const largest = Math.min(resolved.maxInputBytes, resolved.maxPartBytes);
+	if (bytes.length > largest)
+		throw new WorkbookTooLargeError(
+			`Flat ${LABEL} exceeds the document size limit.`,
+			bytes.length > resolved.maxInputBytes ? 'maxInputBytes' : 'maxPartBytes',
+			largest,
+		);
 	const root = parsePart(bytes, 'document', 'document', resolved.maxXmlElements);
 	const mime = attr(root, NS.office, 'mimetype');
 	if (mime !== undefined && !isOdsMime(mime))
 		throw new Error('This OpenDocument file is not a spreadsheet.');
-	return build(root, root, child(root, NS.office, 'settings'), child(root, NS.office, 'meta'));
+	return build(
+		root,
+		root,
+		child(root, NS.office, 'settings'),
+		child(root, NS.office, 'meta'),
+		resolved,
+	);
 }

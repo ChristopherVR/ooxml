@@ -22,8 +22,41 @@ export const cases: readonly SecurityCase[] = [
 			);
 			let cells = 0;
 			for (const row of book.sheets[0]!.rows.values()) cells += row.size;
-			return { bounded: cells <= 4_000_001, warned: book.warnings.length > 0 };
+			return { bounded: cells <= 2_000_001, warned: book.warnings.length > 0 };
 		},
 		expected: { bounded: true, warned: true },
+	},
+	{
+		name: 'formatting-only cells repeated in an .ods stay within the empty-cell budget',
+		limits: { ms: 5000, heapMb: 512 },
+		run() {
+			// 12,000 formatted empty cells per row, repeated a hundred thousand times.
+			const styled =
+				'<table:table-cell table:style-name="s" table:number-columns-repeated="4000"/>';
+			const book = loadFlatOds(
+				flat(
+					`<table:table table:name="Bomb"><table:table-row table:number-rows-repeated="100000">${styled}${styled}${styled}</table:table-row></table:table>`,
+				),
+			);
+			let cells = 0;
+			for (const row of book.sheets[0]!.rows.values()) cells += row.size;
+			return { bounded: cells <= 500_000 };
+		},
+		expected: { bounded: true },
+	},
+	{
+		name: 'text spaces repeated in an .ods cell stop at the size of an Excel cell',
+		limits: { ms: 5000, heapMb: 256 },
+		run() {
+			const spaces = '<text:s text:c="4096"/>'.repeat(5000);
+			const book = loadFlatOds(
+				flat(
+					`<table:table table:name="T"><table:table-row><table:table-cell office:value-type="string"><text:p>${spaces}</text:p></table:table-cell></table:table-row></table:table>`,
+				),
+			);
+			const value = book.sheets[0]!.rows.get(0)?.get(0)?.value;
+			return { length: typeof value === 'string' ? value.length : -1 };
+		},
+		expected: { length: 32767 },
 	},
 ];

@@ -56,7 +56,7 @@
 		"package/ooxml-core/xlsx": 1019904,
 		"package/ooxml-core/xlsx/collab": 646144,
 		"package/ooxml-core/xlsx/load": 665600,
-		"package/ooxml-core/xlsx/ods": 61440,
+		"package/ooxml-core/xlsx/ods": 64512,
 		"package/ooxml-core/xlsx/pdf-export": 1259520,
 		"package/ooxml-core/xlsx/ui": 1117184,
 		"package/ooxml-core/xml": 16384,
