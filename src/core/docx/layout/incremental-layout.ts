@@ -1,4 +1,5 @@
 import { layoutDocument } from './layout';
+import { hasFramedTableRows } from './adapt-table-floating';
 import { SectionFlow } from './section-flow';
 import { positionFloats } from './position-floats';
 import { FLOAT_WRAP_NOTE } from './floats';
@@ -94,7 +95,7 @@ function eligibleSection(section: LayoutSection): boolean {
 			)
 				return false;
 		} else if (block.kind === 'table') {
-			if (block.floating) return false;
+			if (block.floating || hasFramedTableRows(block)) return false;
 			for (let r = 0; r < block.rows.length; r++) {
 				const row = block.rows[r]!;
 				for (let c = 0; c < row.cells.length; c++) {
@@ -141,12 +142,16 @@ function sectionHasParitySensitiveFloat(section: LayoutSection): boolean {
 				(block.floating.alignH === 'inside' || block.floating.alignH === 'outside')
 			)
 				return true;
+			const framedRows = hasFramedTableRows(block);
 			for (let r = 0; r < block.rows.length; r++) {
 				const row = block.rows[r]!;
 				for (let c = 0; c < row.cells.length; c++) {
 					const cell = row.cells[c]!;
 					for (let p = 0; p < cell.paragraphs.length; p++) {
-						const floats = cell.paragraphs[p]!.floats;
+						const paragraph = cell.paragraphs[p]!;
+						const align = paragraph.textFrame?.alignH;
+						if (framedRows && (align === 'inside' || align === 'outside')) return true;
+						const floats = paragraph.floats;
 						if (!floats) continue;
 						for (let f = 0; f < floats.length; f++) {
 							if (usesFacingPageSides(floats[f]!)) return true;
@@ -165,7 +170,7 @@ function sectionHasFloatsOrFrames(section: LayoutSection): boolean {
 		if (block.kind === 'paragraph') {
 			if (block.floats?.length || block.textFrame) return true;
 		} else if (block.kind === 'table') {
-			if (block.floating) return true;
+			if (block.floating || hasFramedTableRows(block)) return true;
 			for (let r = 0; r < block.rows.length; r++) {
 				const row = block.rows[r]!;
 				for (let c = 0; c < row.cells.length; c++) {

@@ -7,6 +7,7 @@ import type {
 	LayoutParagraph,
 	LayoutTable,
 	LayoutTableFloating,
+	LayoutTextFrame,
 } from './input';
 import type { TextMeasurer } from './measure';
 import type { LayoutTableBox } from './result';
@@ -57,6 +58,42 @@ const tables = (result: ReturnType<typeof layoutDocument>) =>
 const words = Array.from({ length: 80 }, () => 'word').join(' ');
 
 describe('floating table placement', () => {
+	it('stacks overlapping framed table rows and leaves room beside the frame for ordinary rows', () => {
+		const textFrame = (offsetXPx: number): LayoutTextFrame => ({
+			relativeFromH: 'page',
+			offsetXPx,
+			relativeFromV: 'paragraph',
+			offsetYPx: 0,
+			hSpacePx: 10,
+			vSpacePx: 0,
+			wrap: 'around',
+		});
+		const source: LayoutTable = {
+			kind: 'table',
+			id: 'framed-table',
+			widthPx: 200,
+			rows: [60, 80, undefined].map((x, index) => ({
+				cells: [
+					{
+						widthPx: 200,
+						paragraphs: [
+							paragraph(
+								`cell-${index}`,
+								'cell',
+								x === undefined ? {} : { textFrame: textFrame(x) },
+							),
+						],
+					},
+				],
+			})),
+		};
+		const [first, second, ordinary] = tables(layoutDocument(input([source]), measurer));
+		expect(first).toMatchObject({ blockId: source.id, xPx: -40, yPx: 0 });
+		expect(second).toMatchObject({ blockId: source.id, xPx: -20, yPx: 20 });
+		expect(ordinary).toMatchObject({ blockId: source.id, xPx: 171, yPx: 0 });
+		expect(ordinary?.floating).toBeUndefined();
+	});
+
 	it.each([
 		['left', 0],
 		['center', 198.5],

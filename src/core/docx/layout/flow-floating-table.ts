@@ -159,8 +159,8 @@ export function placeFloatingTable(
 	const frame = table.floating;
 	// The grid ends at the middle of the two outside rails. Align the outside of the frame.
 	const frameWidthPx = widthPx + (profile ? (profile.leftPx + profile.rightPx) / 2 : 0);
-	const computePosition = (yPx = cursor.y) =>
-		floatPosition(
+	const computePosition = (yPx = cursor.y) => {
+		const position = floatPosition(
 			{
 				widthPx: frameWidthPx,
 				heightPx,
@@ -175,6 +175,16 @@ export function placeFloatingTable(
 			cursor.column,
 			{ topPx: cursor.page.marginTopPx + yPx, heightPx },
 		);
+		const indent = frame.paragraphFrameIndentPx;
+		if (indent !== undefined) {
+			const columnLeft = cursor.page.marginLeftPx + cursor.column.xPx;
+			const left = frame.autoParagraphFrameX
+				? columnLeft - frameWidthPx - frame.distance.rightPx + indent
+				: position.xPx;
+			position.xPx = Math.max(indent, left);
+		}
+		return position;
+	};
 	let position = computePosition();
 	// A negative-offset floating table keeps its pass-0 vertical anchor when the preceding line
 	// moves below it on subsequent wrap passes (#593).
@@ -245,6 +255,10 @@ export function placeFloatingTable(
 				...frame.distance,
 				...(allowsOverlap ? {} : { allowOverlap: false }),
 				...(frame.alignH ? { alignH: frame.alignH } : {}),
+				...(frame.paragraphFrameIndentPx !== undefined && {
+					paragraphFrameIndentPx: frame.paragraphFrameIndentPx,
+				}),
+				...(frame.autoParagraphFrameX && { autoParagraphFrameX: true }),
 			},
 		};
 		cursor.place(box, 0, top - cursor.page.marginTopPx - cursor.y);

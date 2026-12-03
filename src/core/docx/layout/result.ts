@@ -255,6 +255,8 @@ export interface LayoutTableBox {
 		leftPx: number;
 		allowOverlap?: false;
 		alignH?: import('./input').LayoutTableFloating['alignH'];
+		paragraphFrameIndentPx?: number;
+		autoParagraphFrameX?: true;
 	};
 	/** Source outer edges repainted at each measured nested physical fragment. */
 	fragmentEdges?: {

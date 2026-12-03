@@ -651,7 +651,15 @@ function paintTable(
 	withText = true,
 ): void {
 	const { page, hooks } = painter;
-	const tableX = originX + (box.xPx ?? 0);
+	const left = originX + (box.xPx ?? 0);
+	const frameIndent = box.floating?.paragraphFrameIndentPx;
+	// Snap the paragraph frame's anchor before applying the table's inset.
+	const snapFrame =
+		box.floating?.autoParagraphFrameX && box.floating.leftPx > 0 ? wordPdfPx : wordPdfBorderPx;
+	const tableX =
+		frameIndent !== undefined && painter.pageHeightPx && !painter.text.origin
+			? snapFrame(left - frameIndent) + frameIndent
+			: left;
 	const tableY = originY + box.yPx;
 	const borderGridHeight = box.rows.every((row) =>
 		row.geometry?.every(({ borders }) => !borders?.top && !borders?.bottom),

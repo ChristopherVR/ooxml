@@ -1,5 +1,6 @@
 import type { DocumentModel } from '../index';
 import { adaptDocumentModel, type AdaptBlockCache } from './adapter';
+import { hasFramedTableRows } from './adapt-table-floating';
 import { withComputedFieldRuns } from './computed-field-runs';
 import { layoutSections } from './page-flow';
 import { FLOAT_WRAP_NOTE } from './floats';
@@ -32,14 +33,18 @@ function passCachedMeasurer(measurer: TextMeasurer): TextMeasurer {
 
 /** Paginates an engine-native `LayoutDocumentInput` (bypasses the DocumentModel adapter). */
 export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasurer): LayoutResult {
+	const tables = input.sections.some((section) =>
+		section.blocks.some(
+			(block) => block.kind === 'table' && (block.floating || hasFramedTableRows(block)),
+		),
+	);
 	const hasFloatsOrFrames =
+		tables ||
 		Boolean(input.storyWrap) ||
 		input.sections.some((section) =>
 			section.blocks.some(
 				(block) =>
-					(block.kind === 'table' && Boolean(block.floating)) ||
-					(block.kind === 'paragraph' &&
-						(Boolean(block.textFrame) || Boolean(block.floats?.length))),
+					block.kind === 'paragraph' && (Boolean(block.textFrame) || Boolean(block.floats?.length)),
 			),
 		);
 	// Share a per-call WeakMap paragraph cache across float-convergence passes so unaffected
@@ -59,9 +64,6 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 		pinnedFloatingTables,
 	);
 	const pictures = positionFloats(input, result.pages);
-	const tables = input.sections.some((section) =>
-		section.blocks.some((block) => block.kind === 'table' && block.floating),
-	);
 	const frames = input.sections.some((section) =>
 		section.blocks.some((block) => block.kind === 'paragraph' && block.textFrame),
 	);

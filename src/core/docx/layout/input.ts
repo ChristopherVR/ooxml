@@ -424,6 +424,10 @@ export interface LayoutTable {
 export interface LayoutTableFloating {
 	allowOverlap?: false;
 	keepWhole?: true;
+	/** For a paragraph-framed table, the left edge's offset from its authored frame origin. */
+	paragraphFrameIndentPx?: number;
+	/** A zero page-relative paragraph frame position can align beside the text column. */
+	autoParagraphFrameX?: true;
 	relativeFromH: 'page' | 'margin' | 'column';
 	alignH?: 'left' | 'center' | 'right' | 'inside' | 'outside';
 	offsetXPx: number;
