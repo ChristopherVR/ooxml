@@ -9,7 +9,7 @@
  */
 import { createFakeMeasurer, type LayoutFontSpec, type TextMeasurer } from '../layout/index';
 import type { PdfFontFile } from '../../pdf/write/pdf-embedded-font';
-import { designTextWidthEm, officeFontVerticalMetrics } from '../../text/index';
+import { designTextWidthEm, isEastAsianChar, officeFontVerticalMetrics } from '../../text/index';
 import type { PdfPairKerning, PdfSymbolGlyph } from '../../pdf/write/pdf-embedded-font';
 import { pairKerning, type PairKerning } from '../../text/truetype/kerning';
 import { smallCapsRuns } from '../caps-display';
@@ -45,7 +45,20 @@ export function createEstimatedMeasurer(): TextMeasurer {
 	return {
 		widthOf(text, font) {
 			const em = designTextWidthEm(text.replace(/[\t\n]/g, ''), font.family, !!font.bold);
-			return em === undefined ? fake.widthOf(text, font) : em * font.sizePx;
+			if (em !== undefined) return em * font.sizePx;
+			let width = 0;
+			for (const char of text) {
+				if (isEastAsianChar(char)) {
+					const codePoint = char.codePointAt(0) ?? 0;
+					const halfWidth =
+						(codePoint >= 0xff61 && codePoint <= 0xffdc) ||
+						(codePoint >= 0xffe8 && codePoint <= 0xffee);
+					width += font.sizePx * (halfWidth ? 0.5 : 1);
+				} else {
+					width += fake.widthOf(char, font);
+				}
+			}
+			return width;
 		},
 		lineHeightOf(font) {
 			const metrics = vertical(font);

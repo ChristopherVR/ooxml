@@ -550,6 +550,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Encode opaque photographic PNGs with Word's baseline JPEG settings when the encoded
       stream is smaller. The embedded image pixels in `tdf130804` match Word's image.
 - [x] **P2** Recompress standard PDF JPEGs in the native Word profile at their original dimensions.
+- [x] **P2** Use nominal full and half em advances for East Asian form glyphs when the PDF
+      font-file measurer estimates unavailable glyphs. Word's MS Gothic PDF verifies both widths.
       The decoded samples match the Word PDFs for the baseline and progressive probes.
 - [x] **P2** Place facing-page drawing anchors using the displayed page number, including
       numbering restarts. Verified with native inside and outside anchors.

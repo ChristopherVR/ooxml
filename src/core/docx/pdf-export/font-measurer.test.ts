@@ -77,6 +77,13 @@ describe('createFontFileMeasurer', () => {
 			1,
 		);
 	});
+
+	it('uses full and half em estimates for East Asian forms without a matching font', () => {
+		const estimate = createFontFileMeasurer([]);
+		const spec = { family: 'Uninstalled', sizePx: 20, bold: true };
+		expect(estimate.widthOf('漢Ａ𠀀￥', spec)).toBe(80);
+		expect(estimate.widthOf('ｶﾅ', spec)).toBe(20);
+	});
 });
 
 describe('pairKerning', () => {
