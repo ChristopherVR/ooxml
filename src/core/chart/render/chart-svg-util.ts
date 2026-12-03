@@ -51,6 +51,7 @@ export function text(
 		filter?: string;
 		precisePosition?: boolean;
 		length?: number;
+		proportionalPdfAdvances?: boolean;
 	} = {},
 ): string {
 	const coord = attrs.precisePosition ? (value: number) => value.toFixed(4) : n;
@@ -58,6 +59,7 @@ export function text(
 	parts.push(`font-size="${attrs.size ?? FONT_SIZE}"`);
 	parts.push(`fill="${esc(attrs.fill ?? TEXT_COLOR)}"`);
 	if (attrs.length !== undefined) parts.push(`textLength="${n(attrs.length)}"`);
+	if (attrs.proportionalPdfAdvances) parts.push('data-pdf-proportional-advances="true"');
 	if (attrs.anchor && attrs.anchor !== 'start') parts.push(`text-anchor="${attrs.anchor}"`);
 	if (attrs.weight) parts.push(`font-weight="${attrs.weight}"`);
 	if (attrs.baseline) parts.push(`dominant-baseline="${attrs.baseline}"`);

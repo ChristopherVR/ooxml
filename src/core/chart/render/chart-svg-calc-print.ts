@@ -91,7 +91,11 @@ export function calcChartPlaceholderSvg(
 	const second = 'of LibreOffice';
 	const messageWidth = chartTextWidth(first, attrs, options);
 	// The reference device lays out the text at 13 pixels and prints the 10-point glyphs.
-	const printAttrs = { ...attrs, size: calcChartFontSize(chartPointsToPixels(10)) };
+	const printAttrs = {
+		...attrs,
+		size: calcChartFontSize(chartPointsToPixels(10)),
+		proportionalPdfAdvances: true,
+	};
 	const firstBaseline = height / 2 - 3;
 	return (
 		rect((width - messageWidth) / 2, height / 2 - 15, messageWidth, 30, '#FFFFFF') +

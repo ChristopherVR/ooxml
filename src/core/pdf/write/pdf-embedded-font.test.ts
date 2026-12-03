@@ -5,6 +5,8 @@ import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-tr
 import { openPdf } from '..';
 import { PdfEmbeddedFont } from './pdf-embedded-font';
 import { staticPdfFonts, staticPdfText } from './pdf-static-text';
+import { drawSvgLayers } from './pdf-svg';
+import { parseSvgMarkup } from './pdf-svg-dom';
 import { buildVectorPdf, PdfVectorPage } from './pdf-vector';
 
 const be16 = (v: number) => [(v >> 8) & 255, v & 255];
@@ -90,6 +92,22 @@ it('rounds glyph positions in a single-font run when requested', async () => {
 	const [span] = (await pdf.page(0)).spans;
 	expect(span?.text).toBe('AB');
 	expect(span?.width).toBeCloseTo(13.04, 4);
+});
+
+it('fits proportional SVG text advances while preserving the embedded glyph size', async () => {
+	const fonts = staticPdfFonts({ fonts: [{ family: 'Test', data: syntheticTrueType() }] });
+	const page = new PdfVectorPage(100, 100);
+	const svg = await parseSvgMarkup(
+		'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">' +
+			'<text x="10" y="40" font-family="Test" font-size="10" textLength="11.7" ' +
+			'data-pdf-proportional-advances="true">AB</text></svg>',
+	);
+	if (!svg) throw new Error('Expected SVG text');
+	drawSvgLayers(page, svg, new Map(), fonts);
+	expect(page.content).toMatch(/\/E0 10 Tf.*\[<0001> 60 <0002> 70\] TJ/u);
+	const { spans } = await (await openPdf(buildVectorPdf([page]))).page(0);
+	expect(spans[0]?.text).toBe('AB');
+	expect(spans[0]?.fontSize).toBe(10);
 });
 
 it('embeds a Latin ligature and the same standalone glyph with both Unicode mappings', async () => {

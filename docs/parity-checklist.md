@@ -340,7 +340,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Calc PDF measures line-chart legends with the printed font and uses physical key,
       marker and gap sizes for classic line and combination charts.
 - [x] **P2** Calc PDF prints unsupported-chart captions at their physical font size and retains
-      the measured line widths that determine clipping at the page edges.
+      the measured line widths that determine clipping at the page edges. Proportional glyph advances
+      preserve spacing within these captions.
 - [x] **P2** Calc PDF cell text uses standard Latin ligatures from supplied fonts and preserves
       the original text for selection and extraction.
 - [x] **P2** Calc PDF embeds glyph advances at Calc's whole-thousandth-of-an-em precision.

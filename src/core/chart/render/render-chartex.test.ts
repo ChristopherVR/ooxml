@@ -87,6 +87,7 @@ describe('waterfall painting', () => {
 			const size = Number(/font-size="([^"]+)"/u.exec(attributes ?? '')?.[1]);
 			expect(size * 0.75).toBeCloseTo(10, 1);
 			expect(attributes).toContain(`textLength="${(label?.length ?? 0) * 5}"`);
+			expect(attributes).toContain('data-pdf-proportional-advances="true"');
 		}
 	});
 

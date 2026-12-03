@@ -200,6 +200,16 @@ function drawRow(
 		row.getAttribute('lengthAdjust') === 'spacingAndGlyphs'
 			? 0
 			: number(row.getAttribute('textLength'), 0);
+	const single = runs.length === 1 ? runs[0] : undefined;
+	const ratio = length / total;
+	const proportional =
+		ratio >= 0.01 &&
+		ratio <= 100 &&
+		single?.font.kind === 'embedded' &&
+		!single.kerning &&
+		!single.letterSpacing &&
+		!wordSpacing &&
+		row.getAttribute('data-pdf-proportional-advances') === 'true';
 	const distribute = length > 0 && chars > 0 ? (length - total) / chars : 0;
 	total += wordSpacing * spaces + distribute * chars;
 	const anchor = inherited(row, 'text-anchor');
@@ -218,13 +228,15 @@ function drawRow(
 		page.save();
 		paintPdfText(page, {
 			...run,
+			size: proportional ? run.size * ratio : run.size,
 			x,
 			baseline,
 			width: advance,
 			decorationThickness: run.size * 0.06,
 			spacing: {
 				word: wordSpacing / run.glyphScale,
-				character: (run.letterSpacing + distribute) / run.glyphScale,
+				character: proportional ? 0 : (run.letterSpacing + distribute) / run.glyphScale,
+				...(proportional && { drawSize: run.size }),
 				...(run.glyphScale !== 1 && { scale: run.glyphScale * 100 }),
 				...(run.kerning && { kerning: run.kerning }),
 			},
