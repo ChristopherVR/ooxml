@@ -110,7 +110,7 @@ function calcGridMetrics(
 			: Math.max(1, Math.floor((points * 96) / 72 + 1e-7));
 	};
 	const defaultRow = row(sheet.defaultRowHeight);
-	// Calc maps imported screen rows to whole hundredths of a millimeter when printing.
+	// Calc truncates each row and column to whole hundredths of a millimeter when printing.
 	const deviceUnits = (value: number): number =>
 		Math.floor(value / CALC_PRINT_UNIT + 1e-9) * CALC_PRINT_UNIT;
 	const metrics = createPrintGridMetrics(sheet, {
@@ -119,13 +119,9 @@ function calcGridMetrics(
 		column: (width) => Math.max(0, Math.round(width * explicitDigit * 15) / 15),
 		row,
 	});
-	const printRowHeight = (index: number) => {
-		const height = metrics.rowHeight(index);
-		return !calcAuthored || exactRows.has(index) ? deviceUnits(height) : height;
-	};
 	return {
 		...metrics,
-		printRowHeight,
+		printRowHeight: (index: number) => deviceUnits(metrics.rowHeight(index)),
 		printColWidth: (index: number) => deviceUnits(metrics.colWidth(index)),
 	};
 }

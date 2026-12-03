@@ -106,6 +106,21 @@ it('maps explicit Excel row heights to the Calc print grid', async () => {
 	}
 });
 
+it('truncates each Calc-authored row to the printer grid', async () => {
+	const workbook = createWorkbook();
+	workbook.properties.application = 'LibreOffice';
+	const edit = createEditSession(workbook);
+	edit.setRowHeight(0, [0, 1, 2], 12.75);
+	for (const [row, label] of ['First', 'Second', 'Third'].entries())
+		edit.setCellValue(0, row, 0, label);
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const { spans } = await (await openPdf(bytes)).page(0);
+	const first = spans.find(({ text }) => text === 'First');
+	const third = spans.find(({ text }) => text === 'Third');
+	if (!first || !third) throw new Error('Expected text from both Calc rows');
+	expect(third.y - first.y).toBeCloseTo((2 * 449 * 72) / 2540, 3);
+});
+
 it('recomputes an automatically sized Calc row with a saved thick border flag', () => {
 	const workbook = createWorkbook();
 	const sheet = workbook.sheets[0]!;

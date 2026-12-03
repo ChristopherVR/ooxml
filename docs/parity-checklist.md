@@ -350,6 +350,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       shared date-group pivot workbook now match the reference.
 - [x] **P2** Calc PDF paints shared frame borders from top to bottom. The mixed-color
       table-style fixture matches the reference.
+- [x] **P2** Calc PDF snaps each row of a Calc-authored sheet to the printer grid. This keeps
+      shaded rows aligned across the page-view workbook.
 - [x] **P2** Calc PDF prints sparkline columns, win/loss bars and markers. The sparkline
       workbook matches the Calc reference, including its clipped line and axis strokes.
 - [x] **P2** Calc PDF reserves the imported header line for a header picture. The body of the
