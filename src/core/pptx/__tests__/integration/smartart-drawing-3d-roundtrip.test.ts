@@ -113,8 +113,8 @@ describe('edited SmartArt drawing keeps its 3D properties on save', () => {
 		expect(drawingXml).toContain(
 			'<a:sp3d extrusionH="152250" prstMaterial="matte"><a:bevelT prst="coolSlant" w="165100"/></a:sp3d>',
 		);
-		expect(drawingXml).toContain(
-			'<a:bodyPr anchor="ctr"><a:sp3d extrusionH="28000" prstMaterial="matte"/></a:bodyPr>',
+		expect(drawingXml).toMatch(
+			/<a:bodyPr\b[^>]*\banchor="ctr"[^>]*><a:sp3d extrusionH="28000" prstMaterial="matte"\/><\/a:bodyPr>/u,
 		);
 		expect(after.smartArtData?.quickStyle?.scene3d).toStrictEqual(
 			before.smartArtData?.quickStyle?.scene3d,

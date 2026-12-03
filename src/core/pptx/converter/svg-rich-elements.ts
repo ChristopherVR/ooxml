@@ -18,14 +18,16 @@ import type {
 	ZoomPptxElement,
 } from '../core/types/elements';
 import type { PptxSmartArtDrawingShape } from '../core/types/smart-art';
+import type { TextStyle } from '../core/types/text';
 import { relayoutSmartArt } from '../core/utils';
 import {
 	POWERPOINT_SINGLE_LINE_PITCH,
 	powerPointBaseline,
 	powerPointDescent,
 } from '../core/utils/powerpoint-baseline';
+import { isParagraphSeparatorSegment } from '../core/utils/text-segment-paragraph-break';
 import { renderFunnelChartSvg } from './svg-chart-extended';
-import type { SvgTextMeasurer } from './svg-text-lines';
+import type { SvgTextMeasurer, SvgTextWidthOverride } from './svg-text-lines';
 
 function esc(value: string): string {
 	return value
@@ -188,13 +190,29 @@ function smartArtGeometry(shape: PptxSmartArtDrawingShape, fill: string, stroke:
 		.join('');
 }
 
+interface SmartArtSvgTextMetrics {
+	measureText?: SvgTextMeasurer | undefined;
+	substituteTextWidth?: SvgTextWidthOverride | undefined;
+}
+
+function fallbackAdvanceAttribute(
+	override: SvgTextWidthOverride | undefined,
+	text: string,
+	font: Parameters<SvgTextMeasurer>[1],
+): string {
+	const width = override?.(text, font);
+	return width !== undefined && Number.isFinite(width) && width > 0
+		? ` textLength="${width}" lengthAdjust="spacingAndGlyphs"`
+		: '';
+}
+
 function renderSmartArtShape(
 	shape: PptxSmartArtDrawingShape,
 	shapes: readonly PptxSmartArtDrawingShape[],
 	index: number,
 	defaultFontFamily: string,
 	gradientId: string,
-	measureText?: SvgTextMeasurer,
+	metrics: SmartArtSvgTextMetrics,
 ): string {
 	const gradient =
 		!shape.fillNone && shape.fillGradientStops?.length
@@ -222,12 +240,7 @@ function renderSmartArtShape(
 			: '';
 	const body = `<g transform="translate(${x} ${y})${flip}">${smartArtGeometry(shape, fill, stroke)}</g>`;
 	const color = shape.fontColor ?? drawingShapeLabelColor(shape, shapes, index, fill, '#000000');
-	const text = renderSmartArtLabel(
-		shape,
-		shape.fontFamily ?? defaultFontFamily,
-		color,
-		measureText,
-	);
+	const text = renderSmartArtLabel(shape, shape.fontFamily ?? defaultFontFamily, color, metrics);
 	return `<g data-smartart-shape="${esc(shape.id)}"${transform}>${gradient ? `<defs>${gradient}</defs>` : ''}${body}${text}</g>`;
 }
 
@@ -235,15 +248,22 @@ function renderSmartArtLabel(
 	shape: PptxSmartArtDrawingShape,
 	fontFamily: string,
 	color: string,
-	measureText?: SvgTextMeasurer,
+	{ measureText, substituteTextWidth }: SmartArtSvgTextMetrics,
 ): string {
 	if (!shape.text) return '';
 	const frame = drawingShapeTextFrame(shape);
-	const bullets = renderSmartArtBulletLabel(shape, frame, fontFamily, color);
+	const bullets = renderSmartArtBulletLabel(shape, frame, fontFamily, color, substituteTextWidth);
 	if (bullets !== undefined) return bullets;
 	const fontSize = shape.fontSize ?? 12;
 	const fontWeight = shape.fontWeight === undefined ? '' : ` font-weight="${shape.fontWeight}"`;
-	const fontStyle = shape.fontStyle === 'italic' ? ' font-style="italic"' : '';
+	const italic = shape.fontStyle === 'italic';
+	const fontStyle = italic ? ' font-style="italic"' : '';
+	const fontOptions = {
+		family: fontFamily,
+		size: fontSize,
+		bold: (shape.fontWeight ?? 400) >= 600,
+		italic,
+	};
 	const pitch =
 		shape.lineHeight ?? fontSize * POWERPOINT_SINGLE_LINE_PITCH * (shape.lineHeightRatio ?? 1);
 	const font = officeFontVerticalMetrics(fontFamily);
@@ -254,13 +274,7 @@ function renderSmartArtLabel(
 			? wrapStyledRuns(
 					[{ text: shape.text }],
 					frame.width,
-					(text) =>
-						measureText(text, {
-							family: fontFamily,
-							size: fontSize,
-							bold: (shape.fontWeight ?? 400) >= 600,
-							italic: shape.fontStyle === 'italic',
-						}),
+					(text) => measureText(text, fontOptions),
 					{ breakWords: true },
 				).map((line) => line.map((segment) => segment.text).join(''))
 			: shape.text.split('\n');
@@ -273,7 +287,7 @@ function renderSmartArtLabel(
 	return lines
 		.map(
 			(line, index) =>
-				`<text x="${x}" y="${top + baseline + index * pitch}" text-anchor="${anchor}" font-family="${esc(fontFamily)}" font-size="${fontSize}"${fontWeight}${fontStyle} fill="${esc(color)}">${esc(line)}</text>`,
+				`<text x="${x}" y="${top + baseline + index * pitch}" text-anchor="${anchor}" font-family="${esc(fontFamily)}" font-size="${fontSize}"${fontWeight}${fontStyle}${fallbackAdvanceAttribute(substituteTextWidth, line, fontOptions)} fill="${esc(color)}">${esc(line)}</text>`,
 		)
 		.join('');
 }
@@ -283,19 +297,28 @@ function renderSmartArtBulletLabel(
 	frame: ReturnType<typeof drawingShapeTextFrame>,
 	fontFamily: string,
 	color: string,
+	substituteTextWidth: SvgTextWidthOverride | undefined,
 ): string | undefined {
 	const segments = shape.textSegments;
 	if (!segments?.some((segment) => segment.bulletInfo?.char && !segment.bulletInfo.none))
 		return undefined;
-	const rows = [{ text: '', size: shape.fontSize ?? 12, indent: 0 }];
+	const emptyRow = (paragraphStart: boolean) => ({
+		text: '',
+		size: shape.fontSize ?? 12,
+		indent: 0,
+		paragraphStart,
+		style: undefined as TextStyle | undefined,
+	});
+	const rows = [emptyRow(true)];
 	for (const segment of segments) {
-		if (segment.isParagraphBreak || segment.isLineBreak) {
-			rows.push({ text: '', size: shape.fontSize ?? 12, indent: 0 });
+		if (isParagraphSeparatorSegment(segment) || segment.isLineBreak) {
+			rows.push(emptyRow(!segment.isLineBreak));
 			continue;
 		}
 		const row = rows[rows.length - 1]!;
 		if (!row.text) {
 			row.size = segment.style.fontSize ?? row.size;
+			row.style = segment.paragraphProperties ?? segment.style;
 			const bullet = segment.bulletInfo;
 			if (bullet?.char && !bullet.none) {
 				row.indent = (Math.max(0, (segment.paragraphLevel ?? 1) - 1) * row.size) / 2;
@@ -304,7 +327,17 @@ function renderSmartArtBulletLabel(
 		}
 		row.text += segment.text;
 	}
-	const totalHeight = rows.reduce((sum, row) => sum + row.size * POWERPOINT_SINGLE_LINE_PITCH, 0);
+	const lines = rows.map(({ size, style, ...row }, index) => ({
+		...row,
+		size,
+		pitch:
+			style?.lineSpacingExactPt === undefined
+				? size * POWERPOINT_SINGLE_LINE_PITCH * (style?.lineSpacing ?? shape.lineHeightRatio ?? 1)
+				: (style.lineSpacingExactPt * EMU_PER_POINT) / EMU_PER_PIXEL,
+		before: row.paragraphStart ? (style?.paragraphSpacingBefore ?? 0) : 0,
+		after: rows[index + 1]?.paragraphStart ? (style?.paragraphSpacingAfter ?? 0) : 0,
+	}));
+	const totalHeight = lines.reduce((sum, line) => sum + line.pitch + line.before + line.after, 0);
 	const free = frame.height - totalHeight;
 	let y =
 		frame.y +
@@ -316,17 +349,23 @@ function renderSmartArtBulletLabel(
 			? frame.width
 			: align === 'middle'
 				? frame.width / 2
-				: frame.authored
+				: frame.authored || shape.textInsetLeft !== undefined
 					? 0
 					: frame.width * 0.04);
 	const metrics = officeFontVerticalMetrics(fontFamily);
-	return rows
-		.map(({ text, size, indent }) => {
-			const pitch = size * POWERPOINT_SINGLE_LINE_PITCH;
+	return lines
+		.map(({ text, size, indent, pitch, before, after }) => {
+			y += before;
 			const baseline =
 				y + powerPointBaseline(pitch, size, metrics && powerPointDescent(size, metrics));
-			y += pitch;
-			return `<text x="${x + indent}" y="${baseline}" text-anchor="${align}" font-family="${esc(fontFamily)}" font-size="${size}" fill="${esc(color)}">${esc(text)}</text>`;
+			y += pitch + after;
+			const advance = fallbackAdvanceAttribute(substituteTextWidth, text, {
+				family: fontFamily,
+				size,
+				bold: false,
+				italic: false,
+			});
+			return `<text x="${x + indent}" y="${baseline}" text-anchor="${align}" font-family="${esc(fontFamily)}" font-size="${size}"${advance} fill="${esc(color)}">${esc(text)}</text>`;
 		})
 		.join('');
 }
@@ -335,7 +374,7 @@ export function renderSmartArtSvg(
 	element: SmartArtPptxElement,
 	defaultFontFamily: string,
 	gradientPrefix: string,
-	measureText?: SvgTextMeasurer,
+	metrics: SmartArtSvgTextMetrics = {},
 ): string | null {
 	const data = element.smartArtData;
 	if (!data) return null;
@@ -358,7 +397,7 @@ export function renderSmartArtSvg(
 				index,
 				defaultFontFamily,
 				`${gradientPrefix}-${index}`,
-				measureText,
+				metrics,
 			),
 		)
 		.join('');

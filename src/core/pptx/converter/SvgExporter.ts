@@ -20,7 +20,13 @@ import { svgBulletSegments } from './svg-bullet-markers';
 import { svgScriptSegments } from './svg-script-fonts';
 import { svgCapsSegments } from './svg-caps-text';
 import { svgSymbolSegments } from './svg-symbol-text';
-import { fitSvgText, svgTextBaselines, svgTextLines, type SvgTextMeasurer } from './svg-text-lines';
+import {
+	fitSvgText,
+	svgTextBaselines,
+	svgTextLines,
+	type SvgTextMeasurer,
+	type SvgTextWidthOverride,
+} from './svg-text-lines';
 import {
 	renderChartSvg,
 	renderContentPartSvg,
@@ -60,6 +66,8 @@ export interface SvgExportOptions {
 	defaultFontSize?: number;
 	/** Optional host font metrics. Headless exports fall back to measured font tables. */
 	measureText?: SvgTextMeasurer;
+	/** The authored advance to preserve when drawing a run with a substitute font. */
+	substituteTextWidth?: SvgTextWidthOverride;
 	/** Reflow SmartArt text in its authored frame when the host supplies the presentation fonts. */
 	wrapSmartArtLabels?: boolean;
 	/** Apply text box insets and shrink-to-fit for a physical-size export. */
@@ -111,6 +119,7 @@ function resolveDefaults(opts?: SvgExportOptions) {
 		defaultFontFamily: opts?.defaultFontFamily ?? 'Arial',
 		defaultFontSize: opts?.defaultFontSize ?? 18,
 		measureText: opts?.measureText,
+		substituteTextWidth: opts?.substituteTextWidth,
 		wrapSmartArtLabels: opts?.wrapSmartArtLabels === true,
 		physicalTextSize: opts?.physicalTextSize === true,
 		hyperlinkColor: opts?.hyperlinkColor,
@@ -521,6 +530,16 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 				}
 
 				const runText = positionedBullet && runIndex === 0 ? seg.text.trimEnd() : seg.text;
+				const advance = defaults.substituteTextWidth?.(runText, {
+					family: segStyle.fontFamily ?? fontFamily,
+					size: segStyle.fontSize ?? fontSize,
+					bold: !!segStyle.bold,
+					italic: !!segStyle.italic,
+				});
+				if (advance !== undefined && advance > 0) {
+					segAttrs.textLength = advance;
+					segAttrs.lengthAdjust = 'spacingAndGlyphs';
+				}
 				parts.push(`<tspan${attrs(segAttrs)}>${escXml(runText)}</tspan>`);
 			}
 		}
@@ -1149,7 +1168,10 @@ function renderElement(
 				el,
 				defaults.defaultFontFamily,
 				`smartart-${registerFilter(ctx, el)}`,
-				defaults.wrapSmartArtLabels ? defaults.measureText : undefined,
+				{
+					measureText: defaults.wrapSmartArtLabels ? defaults.measureText : undefined,
+					substituteTextWidth: defaults.substituteTextWidth,
+				},
 			);
 			break;
 

@@ -8,13 +8,19 @@
 import type { DiagramNode } from '../model';
 import { resolveFontTable } from '../layout/smartart-font-table';
 import type { RenderedRectNode } from '../layout/smartart-layout-types';
+import { SMARTART_LINE_SPACING_FACTOR } from '../layout/smartart-text-wrap-fit';
 import type { EngineNode } from './engine-node';
 import type { FontFitEntry } from './font-groups';
 import { resolveEngineFonts } from './font-groups';
 import { sourceIdsOf } from './move-with-merge';
 import { nodeTextFor } from './node-text';
-import type { NodeText } from './text-fit';
-import { DESCENDANT_FONT_SCALE, paragraphSizesPt, textMetricsFor } from './text-measure';
+import { nodeMarginsPt, type NodeText } from './text-fit';
+import {
+	DESCENDANT_FONT_SCALE,
+	paragraphSizesPt,
+	paragraphSpacingFactors,
+	textMetricsFor,
+} from './text-measure';
 
 /** A rendered node paired with the engine node that produced it. */
 export interface RenderedEngineNode {
@@ -85,7 +91,8 @@ export function applyEngineFonts(
 			entries.push({ node, text });
 		}
 	}
-	const sizes = resolveEngineFonts(entries, textMetricsFor(resolveFontTable(fontName)));
+	const metrics = textMetricsFor(resolveFontTable(fontName));
+	const sizes = resolveEngineFonts(entries, metrics);
 	for (const [node, twin] of twinOf) {
 		const size = sizes.get(twin);
 		if (size !== undefined) {
@@ -105,5 +112,25 @@ export function applyEngineFonts(
 			: { first: pt, secondary: Math.round(pt * DESCENDANT_FONT_SCALE) };
 		rendered.fontSize = first * PX_PER_PT;
 		rendered.descendantFontSize = hasDescendants(node) ? secondary * PX_PER_PT : undefined;
+		if (
+			node === renderedNode &&
+			node.alg.type === 'tx' &&
+			text &&
+			rendered.descendantFontSize !== undefined
+		) {
+			const margins = nodeMarginsPt(node, pt, (reference) => sizes.get(reference));
+			const anchor = node.alg.params.txAnchorVertCh ?? 't';
+			const { afterParent, afterChild } = paragraphSpacingFactors(text);
+			rendered.textVerticalAnchor = anchor === 't' || anchor === 'b' ? anchor : 'ctr';
+			rendered.foldedTextLayout = {
+				left: margins.lMarg * PX_PER_PT,
+				right: margins.rMarg * PX_PER_PT,
+				top: margins.tMarg * PX_PER_PT,
+				bottom: margins.bMarg * PX_PER_PT,
+				lineSpacing: SMARTART_LINE_SPACING_FACTOR,
+				afterParent: afterParent * metrics.lineEm * first * PX_PER_PT,
+				afterChild: afterChild * metrics.lineEm * secondary * PX_PER_PT,
+			};
+		}
 	}
 }

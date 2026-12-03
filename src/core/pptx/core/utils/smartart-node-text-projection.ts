@@ -75,11 +75,30 @@ function paragraphStyle(paragraph: PptxSmartArtTextParagraph, fallback: TextStyl
 	const rtl = parseParagraphRtl(pPr);
 	const tabStops = parseTabStops(pPr);
 	const extLst = child(paragraph.pPr, 'extLst');
-	const paragraphSpacingBefore = parseParagraphSpacingPx(child(paragraph.pPr, 'spcBef'));
-	const paragraphSpacingAfter = parseParagraphSpacingPx(child(paragraph.pPr, 'spcAft'));
+	const paragraphDefaultRunPropertiesXml = child(paragraph.pPr, 'defRPr');
+	const defaultSize =
+		parseRunPropertyAttributes(paragraphDefaultRunPropertiesXml).fontSize ?? fallback.fontSize;
+	let largestSize = 0;
+	for (const item of paragraph.items) {
+		if (item.kind === 'tab' || item.kind === 'raw') continue;
+		const run = item.kind === 'run' ? item.run : item;
+		const size =
+			run.style?.fontSize ??
+			parseRunPropertyAttributes(run.rPr as XmlObject | undefined).fontSize ??
+			defaultSize;
+		largestSize = Math.max(largestSize, size ?? 0);
+	}
+	const spacingBasis = largestSize || (paragraph.endParaStyle?.fontSize ?? defaultSize);
+	const paragraphSpacingBefore = parseParagraphSpacingPx(
+		child(paragraph.pPr, 'spcBef'),
+		spacingBasis,
+	);
+	const paragraphSpacingAfter = parseParagraphSpacingPx(
+		child(paragraph.pPr, 'spcAft'),
+		spacingBasis,
+	);
 	const lineSpacing = parseLineSpacingMultiplier(child(paragraph.pPr, 'lnSpc'));
 	const lineSpacingExactPt = parseLineSpacingExactPt(child(paragraph.pPr, 'lnSpc'));
-	const paragraphDefaultRunPropertiesXml = child(paragraph.pPr, 'defRPr');
 	return {
 		...fallback,
 		...(align ? { align } : {}),

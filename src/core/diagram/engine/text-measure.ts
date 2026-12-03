@@ -102,10 +102,16 @@ export function paragraphSizesPt(
 	return { first: firstIsBullet ? secondary : sizePt, secondary };
 }
 
+export function paragraphSpacingFactors(text: NodeText) {
+	return {
+		afterParent: (text.spaceAfterParent ?? DEFAULT_SPACE_AFTER_PARENT) / 100,
+		afterChild: (text.spaceAfterChild ?? DEFAULT_SPACE_AFTER_CHILD) / 100,
+	};
+}
+
 function paragraphsAt(text: NodeText, sizePt: number): Paragraph[] {
 	const bulletLevel = text.bulletLevel ?? DEFAULT_BULLET_LEVEL;
-	const afterParent = (text.spaceAfterParent ?? DEFAULT_SPACE_AFTER_PARENT) / 100;
-	const afterChild = (text.spaceAfterChild ?? DEFAULT_SPACE_AFTER_CHILD) / 100;
+	const { afterParent, afterChild } = paragraphSpacingFactors(text);
 	const { secondary } = paragraphSizesPt(text, sizePt);
 	const paragraph = (value: string, level: number): Paragraph => {
 		const bullet = bulletLevel > 0 && level >= bulletLevel;

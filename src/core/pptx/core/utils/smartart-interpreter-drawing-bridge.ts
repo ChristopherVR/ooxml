@@ -120,11 +120,21 @@ export function interpretedLayoutToElements(
 		// directive named. Fixed at the source: use the SAME raw px value
 		// `common.fontSize` already uses, for both the item's own text and
 		// any folded descendant's (independently-shrunk) size.
-		const fallbackStyle = { fontSize };
+		const frame = rendered.foldedTextLayout;
+		const fallbackStyle = {
+			fontSize,
+			...(frame && { lineSpacing: frame.lineSpacing, paragraphSpacingAfter: frame.afterParent }),
+		};
 		const descendantFallbackStyle =
 			rendered.descendantFontSize === undefined
 				? fallbackStyle
-				: { fontSize: rendered.descendantFontSize };
+				: {
+						fontSize: rendered.descendantFontSize,
+						...(frame && {
+							lineSpacing: frame.lineSpacing,
+							paragraphSpacingAfter: frame.afterChild,
+						}),
+					};
 		// A pre-resolved role (`foldedNodeIds` set, even to an empty array by
 		// the item-roles expansion) owns exactly that content; only a node
 		// with NO pre-resolution falls back to inferring folded descendants
@@ -162,8 +172,24 @@ export function interpretedLayoutToElements(
 			rotation: rendered.rotation,
 			...(rendered.shapeAdjustments ? { shapeAdjustments: rendered.shapeAdjustments } : {}),
 		};
-		const push = (element: PptxElement) =>
+		const push = (element: PptxElement) => {
+			if (frame && element.type === 'shape') {
+				element.textStyle = {
+					...element.textStyle,
+					vAlign:
+						rendered.textVerticalAnchor === 't'
+							? 'top'
+							: rendered.textVerticalAnchor === 'b'
+								? 'bottom'
+								: 'middle',
+					bodyInsetLeft: frame.left,
+					bodyInsetRight: frame.right,
+					bodyInsetTop: frame.top,
+					bodyInsetBottom: frame.bottom,
+				};
+			}
 			elements.push(tagSmartArtElementStyleLabel(element, rendered.styleLabel));
+		};
 
 		if (rendered.kind === 'rect') {
 			push(

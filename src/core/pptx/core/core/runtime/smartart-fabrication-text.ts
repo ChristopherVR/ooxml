@@ -3,7 +3,9 @@ import { XMLBuilder } from 'fast-xml-parser';
 import { orderedXmlKey, stripXmlOrderMarkers } from '../../geometry/custom-geometry-command-order';
 import type { PptxSmartArtDrawingShape, TextSegment, TextStyle, XmlObject } from '../../types';
 import { applyTextBodySp3d } from '../../utils/text-body-sp3d-writer';
+import { objectTextSpacing } from '../../utils/paragraph-properties-neutral';
 import { at } from '../../../../geometry/indexed';
+import { EMU_PER_PIXEL, EMU_PER_POINT } from '../../../../units/constants';
 
 const builder = new XMLBuilder({
 	ignoreAttributes: false,
@@ -77,6 +79,22 @@ function paragraphProperties(segment: TextSegment | undefined): XmlObject {
 	}
 	if (segment?.paragraphLevel) {
 		pPr['@_lvl'] = String(segment.paragraphLevel);
+	}
+	if (style.lineSpacingExactPt !== undefined) {
+		pPr['a:lnSpc'] = objectTextSpacing({ unit: 'points', value: style.lineSpacingExactPt });
+	} else if (style.lineSpacing !== undefined) {
+		pPr['a:lnSpc'] = objectTextSpacing({ unit: 'percent', value: style.lineSpacing });
+	}
+	for (const [tag, pixels] of [
+		['a:spcBef', style.paragraphSpacingBefore],
+		['a:spcAft', style.paragraphSpacingAfter],
+	] as const) {
+		if (pixels !== undefined) {
+			pPr[tag] = objectTextSpacing({
+				unit: 'points',
+				value: (pixels * EMU_PER_PIXEL) / EMU_PER_POINT,
+			});
+		}
 	}
 	const bullet = segment?.bulletInfo;
 	if (bullet?.none) {
@@ -257,7 +275,15 @@ export function drawingTextBodyXml(
 	const paragraphs = splitParagraphs(segments).map((items) =>
 		paragraphXml(items.length > 0 ? items : [{ text: '', style: fallbackStyle }], writeRun),
 	);
-	const bodyPr: XmlObject = { '@_anchor': 'ctr' };
+	const bodyPr: XmlObject = { '@_anchor': shape.textVerticalAnchor ?? 'ctr' };
+	for (const [attribute, pixels] of [
+		['@_lIns', shape.textInsetLeft],
+		['@_rIns', shape.textInsetRight],
+		['@_tIns', shape.textInsetTop],
+		['@_bIns', shape.textInsetBottom],
+	] as const) {
+		if (pixels !== undefined) bodyPr[attribute] = String(Math.round(pixels * EMU_PER_PIXEL));
+	}
 	applyTextBodySp3d(bodyPr, { text3d: shape.text3d });
 	return stripXmlOrderMarkers(
 		builder.build({

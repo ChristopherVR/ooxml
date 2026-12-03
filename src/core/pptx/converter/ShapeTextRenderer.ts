@@ -1,5 +1,6 @@
 import type { TextSegment, TextStyle } from '../core';
 import { getSubstituteFontFamily } from '../core/utils/font-substitution';
+import { isParagraphSeparatorSegment } from '../core/utils/text-segment-paragraph-break';
 import { at } from '../../geometry/indexed';
 
 /** Default font size in CSS px when none specified. */
@@ -135,7 +136,7 @@ function splitIntoParagraphs(
 ): TextParagraph[] {
 	const paragraphs: TextParagraph[] = [{ segments: [], style: bodyStyle ?? {} }];
 	for (const seg of segments) {
-		if (seg.isParagraphBreak || (seg.text === '\n' && !seg.isLineBreak)) {
+		if (isParagraphSeparatorSegment(seg)) {
 			paragraphs.push({ segments: [], style: seg.style });
 		} else if (seg.text || seg.isLineBreak) {
 			at(paragraphs, paragraphs.length - 1).segments.push(seg);

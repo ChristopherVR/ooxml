@@ -306,6 +306,18 @@ export function smartArtElementsToDrawingShapes(
 			...(shape.textSegments ? { textSegments: shape.textSegments } : {}),
 			fontSize: shape.textStyle?.fontSize,
 			fontColor: shape.textStyle?.color,
+			...(shape.textStyle?.bodyInsetTop !== undefined && {
+				textInsetTop: shape.textStyle.bodyInsetTop,
+				textInsetBottom: shape.textStyle.bodyInsetBottom,
+				textInsetLeft: shape.textStyle.bodyInsetLeft,
+				textInsetRight: shape.textStyle.bodyInsetRight,
+				textVerticalAnchor:
+					shape.textStyle.vAlign === 'top'
+						? 't'
+						: shape.textStyle.vAlign === 'bottom'
+							? 'b'
+							: 'ctr',
+			}),
 			...(shape.shapeStyle?.scene3d ? { scene3d: shape.shapeStyle.scene3d } : {}),
 			...(shape.shapeStyle?.shape3d ? { shape3d: shape.shapeStyle.shape3d } : {}),
 			...(shape.textStyle?.text3d ? { text3d: shape.textStyle.text3d } : {}),

@@ -1,4 +1,5 @@
 import type { TextSegment, TextStyle } from '../core/types/text';
+import { isParagraphSeparatorSegment } from '../core/utils/text-segment-paragraph-break';
 import {
 	POWERPOINT_SINGLE_LINE_PITCH,
 	powerPointBaseline,
@@ -17,6 +18,8 @@ export type SvgTextMeasurer = (
 	font: { family: string; size: number; bold: boolean; italic: boolean },
 ) => number;
 
+export type SvgTextWidthOverride = (...args: Parameters<SvgTextMeasurer>) => number | undefined;
+
 type SvgTextSegment = TextSegment & { paragraphIndex?: number };
 
 /** Basic horizontal wrapping for static exports. Unknown fonts use fallback metrics. */
@@ -31,13 +34,14 @@ export function svgTextLines(
 	let paragraphProperties: TextStyle | undefined;
 	return wrapStyledRuns(
 		segments.map((segment) => {
-			if (segment.isParagraphBreak) {
+			const paragraphBreak = isParagraphSeparatorSegment(segment);
+			if (paragraphBreak) {
 				paragraphIndex++;
 				paragraphProperties = undefined;
 			} else if (segment.paragraphProperties) paragraphProperties = segment.paragraphProperties;
 			return {
 				...segment,
-				text: segment.isParagraphBreak ? '\n' : segment.text,
+				text: paragraphBreak || segment.isLineBreak ? '\n' : segment.text,
 				...(paragraphProperties && { paragraphProperties }),
 				...(paragraphIndex && { paragraphIndex }),
 			};

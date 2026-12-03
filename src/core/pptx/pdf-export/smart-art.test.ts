@@ -4,7 +4,46 @@ import { expect, it } from 'vitest';
 import { openPdf } from '../../pdf';
 import { PptxHandler } from '../index';
 import { SvgExporter } from '../converter';
+import { drawingTextBodyXml } from '../core/core/runtime/smartart-fabrication-text';
+import { relayoutSmartArt } from '../core/utils/smartart-relayout';
 import { exportPptxPdf } from './index';
+
+it('keeps folded SmartArt paragraphs anchored and spaced after regenerating the drawing', async () => {
+	const source = await readFile(
+		new URL('../__tests__/fixtures/smartart-gallery/basic-block-list--hier5.pptx', import.meta.url),
+	);
+	const handler = new PptxHandler();
+	try {
+		const deck = await handler.load(new Uint8Array(source).buffer);
+		const art = deck.slides[0]?.elements.find((element) => element.type === 'smartArt');
+		const model = art?.smartArtData;
+		if (!art || !model) throw new Error('Expected the Basic Block List');
+		const renderLabels = async () => {
+			const { bytes } = await exportPptxPdf(deck);
+			return (await (await openPdf(bytes)).page(0)).spans.slice(0, 2);
+		};
+		const [cachedRoot, cachedChild] = await renderLabels();
+		model.drawingShapes = undefined;
+		const [root, child] = await renderLabels();
+		expect(root?.text).toBe('Node One');
+		expect(child?.text).toBe('•Node Two has a longer label');
+		expect(root?.y).toBeCloseTo(143.28, 1);
+		expect(root?.x).toBeCloseTo(cachedRoot?.x ?? 0, 0);
+		const cachedPitch = (cachedChild?.y ?? 0) - (cachedRoot?.y ?? 0);
+		expect(cachedPitch).toBeGreaterThan(60);
+		expect((child?.y ?? 0) - (root?.y ?? 0)).toBeCloseTo(cachedPitch, 0);
+		const panel = relayoutSmartArt(model, art.width, art.height).find((s) =>
+			s.text?.startsWith('Node One\n'),
+		);
+		if (!panel) throw new Error('Expected a regenerated folded panel');
+		const xml = drawingTextBodyXml(panel);
+		expect(xml).toContain('anchor="t" lIns="182880"');
+		expect(xml).toContain('<a:lnSpc><a:spcPct val="90000"/></a:lnSpc>');
+		expect(xml).toContain('<a:spcAft><a:spcPts val="2051"/></a:spcAft>');
+	} finally {
+		handler.dispose();
+	}
+});
 
 it('preserves cached SmartArt arrows, rounded panels, connectors and trapezoids in the PDF', async () => {
 	const source = await readFile(

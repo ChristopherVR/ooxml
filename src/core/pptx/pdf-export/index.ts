@@ -16,6 +16,7 @@ import type { PptxData, PptxElement } from '../core/types';
 import { buildFieldSubstitutionContext } from '../core/utils/field-context';
 import { flattenElementsDeep } from '../core/utils/flatten-elements';
 import { designTextWidthEm } from '../../text/font-metrics/advance-width';
+import type { SvgTextMeasurer } from '../converter/svg-text-lines';
 import { substituteFieldText } from '../core/utils/text-field-substitution';
 import type { PptxPdfImageLoader } from './pictures';
 import type { PptxPdfLayout } from './page-layout';
@@ -138,6 +139,12 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				: undefined,
 		]);
 	const fonts = staticPdfFonts(options);
+	const substituteTextWidth = (text: string, style: Parameters<SvgTextMeasurer>[1]) => {
+		if (fonts.prefers(style.family) || style.italic) return undefined;
+		const family = style.family.split(',')[0]?.trim() ?? '';
+		const em = designTextWidthEm(text, family, style.bold);
+		return em === undefined ? undefined : em * style.size;
+	};
 	const notes = new Set<string>();
 	const omitted = new Map<string, PptxPdfReport['omitted'][number]>();
 	const images = new Map<string, PdfImageResource>();
@@ -183,14 +190,9 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 					...(data.theme?.fontScheme?.minorFont?.latin && {
 						defaultFontFamily: data.theme.fontScheme.minorFont.latin,
 					}),
-					measureText: (text, style) => {
-						const family = style.family.split(',')[0]?.trim() ?? '';
-						const em =
-							!fonts.prefers(style.family) && !style.italic
-								? designTextWidthEm(text, family, style.bold)
-								: undefined;
-						return em === undefined ? staticPdfText(text, style, fonts).width : em * style.size;
-					},
+					measureText: (text, style) =>
+						substituteTextWidth(text, style) ?? staticPdfText(text, style, fonts).width,
+					substituteTextWidth,
 					wrapSmartArtLabels: !!options.fonts?.length,
 					physicalTextSize: true,
 					hyperlinkColor: data.theme?.colorScheme?.hlink ?? data.themeColorMap?.hlink,

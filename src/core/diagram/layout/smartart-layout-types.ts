@@ -60,6 +60,18 @@ export interface RenderedNodeIdentity {
 	contextNodeId?: string | undefined;
 	textAlign?: 'l' | 'ctr' | 'r' | undefined;
 	textVerticalAnchor?: 't' | 'ctr' | 'b' | undefined;
+	/** Resolved insets and paragraph spacing for a label that includes folded children. */
+	foldedTextLayout?:
+		| {
+				left: number;
+				right: number;
+				top: number;
+				bottom: number;
+				lineSpacing: number;
+				afterParent: number;
+				afterChild: number;
+		  }
+		| undefined;
 	/** The `DiagramNode.id` this shape represents. */
 	nodeId?: string | undefined;
 	/** Additional rotation in degrees from a `custAng` manual override. */
