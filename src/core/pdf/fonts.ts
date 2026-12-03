@@ -101,6 +101,9 @@ function sanitizeEmbeddedFamily(raw: string | undefined): string | undefined {
 	return cleaned;
 }
 
+/** The CIDs all the /W ranges of one font may assign a width to (each range is limited to 0x10000). */
+const MAX_EXPANDED_WIDTHS = 2_000_000;
+
 export class PdfFont {
 	readonly #widths = new Map<number, number>();
 	#defaultWidth = 500;
@@ -216,6 +219,8 @@ export class PdfFont {
 		this.#defaultWidth = isNumber(dw) ? dw : 1000;
 		const w = await document.resolve(descendant?.get('W'));
 		if (!Array.isArray(w)) return;
+		// Each range is limited to 0x10000 CIDs, but a long /W array of full ranges is not: count them.
+		let expanded = 0;
 		for (let at = 0; at < w.length;) {
 			const first = await document.resolve(w[at]);
 			const second = await document.resolve(w[at + 1]);
@@ -228,9 +233,12 @@ export class PdfFont {
 				at += 2;
 			} else {
 				const width = await document.resolve(w[at + 2]);
-				if (isNumber(second) && isNumber(width))
+				if (isNumber(second) && isNumber(width)) {
+					expanded += Math.max(0, Math.min(second - first + 1, 0x10000));
+					if (expanded > MAX_EXPANDED_WIDTHS) break;
 					for (let cid = first; cid <= second && cid - first < 0x10000; cid++)
 						this.#widths.set(cid, width);
+				}
 				at += 3;
 			}
 		}
