@@ -215,6 +215,27 @@ describe('exportDocxPdf', () => {
 		expect(starts[1]! - starts[0]!).toBeCloseTo(20.96496, 5);
 	});
 
+	it('writes the blank en spaces of an empty legacy form field at their laid-out positions', async () => {
+		const { model } = await docx(`<w:p>
+			<w:r><w:fldChar w:fldCharType="begin"><w:ffData><w:name w:val="Blank"/><w:textInput/></w:ffData></w:fldChar></w:r>
+			<w:r><w:instrText xml:space="preserve"> FORMTEXT </w:instrText></w:r>
+			<w:r><w:fldChar w:fldCharType="separate"/></w:r>
+			<w:r><w:rPr><w:sz w:val="24"/></w:rPr><w:t xml:space="preserve">${'\u2002'.repeat(5)}</w:t></w:r>
+			<w:r><w:fldChar w:fldCharType="end"/></w:r>
+		</w:p>`);
+		const { bytes } = await exportDocxPdf(model, {
+			measurer: {
+				...measurer,
+				widthOf: (text, font) =>
+					/^\u2002+$/.test(text) ? (text.length * font.sizePx) / 2 : measurer.widthOf(text, font),
+			},
+		});
+		const { spans } = await (await openPdf(bytes)).page(0);
+		expect(spans.slice(0, 5).map(({ text, x }) => [text, x])).toEqual(
+			[72.024, 78.024, 84.024, 90.024, 96.024].map((x) => [' ', x]),
+		);
+	});
+
 	it('writes a floating rectangle’s fill and stroke at Word’s page coordinates', async () => {
 		const { model } = await docx(`<w:p><w:r><w:drawing><wp:anchor relativeHeight="1">
 			<wp:positionH relativeFrom="page"><wp:posOffset>1440180</wp:posOffset></wp:positionH>

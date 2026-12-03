@@ -44,6 +44,9 @@ import type { SmallCapsPdfLine } from './pdf-word-small-caps';
 
 export { cssRgba };
 
+/** Word writes these glyphs as ordinary PDF spaces at their laid-out positions on blank lines. */
+const PDF_BLANK_SPACES = /^[ \u00a0\u2002\u2003\u3000]+$/;
+
 const DEFAULT_FAMILY = 'Calibri';
 /** The slope Word shears a face with when the font family has no italic (measured from its PDF). */
 const SYNTHETIC_ITALIC_SKEW = 1 / 3;
@@ -101,6 +104,7 @@ export class DocxPdfText {
 	paragraphXPx = 0;
 	#line: LayoutLine | undefined;
 	#lineHasLeader = false;
+	#lineOnlySpaces = false;
 	#smallCapsLine: SmallCapsPdfLine | undefined;
 	constructor(
 		readonly fonts: PdfFontSet,
@@ -158,6 +162,8 @@ export class DocxPdfText {
 			page.beginTextLine();
 			this.#line = line;
 			this.#lineHasLeader = line.fragments.some(({ leader }) => Boolean(leader));
+			this.#lineOnlySpaces =
+				!this.#lineHasLeader && line.fragments.every(({ text, object }) => !object && !text.trim());
 			this.#smallCapsLine = this.leaders?.planWordSmallCapsLine(
 				line,
 				fragment,
@@ -216,6 +222,7 @@ export class DocxPdfText {
 			!fragment.leader && fragment.bidiDirection === 'rtl'
 				? visualBidiText(rawText, 'rtl', fragment.bidiOverride)
 				: rawText;
+		const separateSpaces = !mark && this.#lineOnlySpaces && PDF_BLANK_SPACES.test(text);
 		if (
 			fragment.listTab &&
 			fragment.widthPx > 0 &&
@@ -237,13 +244,30 @@ export class DocxPdfText {
 			this.#text(page, leader.text, font, x, baseline, fragment, 0);
 			if (leader.trailingSpaceXPx !== undefined)
 				this.#text(page, ' ', font, leader.trailingSpaceXPx, baseline, space, 0);
-		} else if (text.trim() || mark) {
+		} else if (text.trim() || mark || separateSpaces) {
 			const tag = fragment.contentControlTag;
 			fillWith(page, tag ? contentControlTagStyle.text : fragment.color);
 			if (tag) {
 				const offset = ptToPx(contentControlTagTitleOffset(tag, !!fragment.blockContentControlTag));
 				const widthPx = this.measurer.widthOf(text, font);
 				this.#text(page, text, font, x + offset, baseline, { ...fragment, widthPx }, 0);
+			} else if (separateSpaces) {
+				const widths = [...text].map((character) => this.measurer.widthOf(character, font));
+				const naturalWidth = widths.reduce((sum, width) => sum + width, 0);
+				const spacing = fragment.characterSpacingPx ?? 0;
+				const scale = naturalWidth
+					? (fragment.widthPx - widths.length * spacing) / naturalWidth
+					: 0;
+				const space = {
+					...fragment,
+					widthPx: this.measurer.widthOf(' ', font),
+					characterSpacingPx: 0,
+				};
+				let left = x;
+				for (const width of widths) {
+					this.#text(page, ' ', font, left, baseline, space, 0);
+					left += width * scale + spacing;
+				}
 			} else if (fragment.smallCaps && !fragment.leader) {
 				const caps = this.#smallCapsLine?.get(fragment.xPx);
 				if (!caps) this.#smallCaps(page, text, font, x, baseline, fragment, gapPx);

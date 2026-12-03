@@ -1385,6 +1385,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       (`6accef9a6d19` in the public corpus).
 - [x] **P2** Print Layout and PDF export use underscore glyphs for both `underscore` and `heavy`
       tab leaders. Word 16 places them on the page grid and keeps them selectable in PDF.
+- [x] **P2** PDF export preserves spaces on blank lines, including the en spaces in empty legacy
+      Word text fields. Their laid-out positions keep neighboring form labels in reading order
+      (`c39cc7437c96` in the public corpus).
 - [x] **P2** Tab leaders in a text box with turned text (`w:bodyPr/@vert`): the dots sit on the
       page's grid along the line (cells of the dot advance from the page's top, or from the line's
       end when the text runs up), not on the box's own grid; measured on Word 16 PDFs of `vert`
