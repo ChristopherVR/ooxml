@@ -8,6 +8,7 @@ import { PdfStream } from '../../pdf/objects';
 import { parseRange } from '../address';
 import { createEditSession } from '../edit/session';
 import { PRINT_MARGINS } from '../layout/print-layout';
+import { pictureAnchorAt } from '../layout/anchors';
 import { loadXlsx } from '../read';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from '../write';
@@ -349,6 +350,21 @@ it('uses a drawing as a printable range and keeps a column chart selectable', as
 	expect(report.omitted).toEqual([]);
 	expect(page.spans.map((span) => span.text).join(' ')).toContain('Quarterly sales');
 	expect(page.images).toEqual([]);
+});
+
+it('keeps drawing ink past the last used Calc row', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	const anchor = pictureAnchorAt({ row: 0, col: 0 }, 120, 60);
+	edit.addShape(0, anchor, { kind: 'preset', preset: 'rightArrow', name: 'Arrow' });
+	const bottom = async () => {
+		const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+		const page = await (await openPdf(bytes)).page(0);
+		return page.paths?.find(({ fill }) => fill !== undefined)?.y1;
+	};
+	expect(await bottom()).toBeCloseTo(99, 3);
+	edit.setPageSetup(0, { printArea: parseRange('A1:C1')! });
+	expect(await bottom()).toBeLessThan(70);
 });
 
 it('paints rotated worksheet SVG pictures and keeps their raster fallback available', async () => {

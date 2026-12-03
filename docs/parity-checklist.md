@@ -350,6 +350,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       header-image fixture matches the Calc reference.
 - [x] **P2** Worksheet PDF export retains the equation fallback font. Calc print also allows
       unwrapped equation fallback text boxes to grow when the workbook enables shape autofit.
+- [x] **P2** Calc PDF keeps drawing strokes past the used grid on the final slice of an implicit
+      print area. The rotated displacement fixture matches the reference.
 - [x] **P2** Worksheet PDF export applies picture rotation and mirroring, and uses attached SVG
       artwork when it can paint it as vectors. The hidden-graphic fixture matches Calc.
 - [x] **P2** Calc PDF writes worksheet text positions at the printer's thousandth-point precision.

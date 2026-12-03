@@ -306,8 +306,8 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 		const grid = sheet.printOptions?.gridLines === true;
 		if (sheet.view.rightToLeft)
 			warn('Right-to-left worksheets print in left-to-right column order.');
-		const finalCol =
-			calcProfile && !explicitPrintArea ? printRange(printWorkbook, index)?.end.col : undefined;
+		const printEnd =
+			calcProfile && !explicitPrintArea ? printRange(printWorkbook, index)?.end : undefined;
 		for (const printed of layout.pages) {
 			const { scale } = layout;
 			const { page, headerInset } = newPage(sheet, layout, printed.number, calcFirstNumber);
@@ -337,8 +337,7 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 			const firstCol = printed.columns.findIndex((col) => col >= printed.range.start.col);
 			// Calc paints text past the used grid on the final horizontal slice of an implicit area.
 			const spillRight =
-				finalCol !== undefined &&
-				metrics.colLeft(printed.range.end.col + 1) >= metrics.colLeft(finalCol + 1)
+				printEnd && metrics.colLeft(printed.range.end.col + 1) >= metrics.colLeft(printEnd.col + 1)
 					? (layout.contentWidth - dx) / scale
 					: x.at(-1)!;
 			const merges = createPrintMergeIndex(sheet.merges, printed.rows, printed.columns);
@@ -499,8 +498,13 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 				const oy = offsets(printed.rows.slice(0, firstRow), metrics.rowHeight, headings).at(-1)!;
 				const right = x.at(-1)!;
 				const bottom = y.at(-1)!;
+				// Allow drawing ink past the used grid on the last slice of an implicit print area.
+				const clipBottom =
+					printEnd && metrics.rowTop(printed.range.end.row + 1) >= metrics.rowTop(printEnd.row + 1)
+						? Math.max(bottom, (layout.contentHeight - dy - headerInset) / scale)
+						: bottom;
 				page.save();
-				page.rect(ox, oy, right - ox, bottom - oy);
+				page.rect(ox, oy, Math.max(right, spillRight) - ox, clipBottom - oy);
 				page.op('W n');
 				for (const drawing of drawings) {
 					const { bounds, box } = drawing;
