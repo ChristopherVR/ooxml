@@ -4,6 +4,7 @@
 // See docs/collab-area.md.
 export * from './assets';
 export * from './awareness';
+export * from './awareness-scan';
 export * from './binding';
 export * from './broadcast-transport';
 export * from './codec';

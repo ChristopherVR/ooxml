@@ -11,6 +11,7 @@ import * as encoding from 'lib0/encoding';
 import * as awarenessProtocol from 'y-protocols/awareness';
 import * as Y from 'yjs';
 import { MAX_UPDATE_BYTES, validateUpdate } from './codec';
+import { type AwarenessLimits, scanAwarenessUpdate } from './awareness-scan';
 import { Emitter } from './emitter';
 import { UpdateRefusedError } from './refusal';
 import type {
@@ -28,7 +29,7 @@ const SYNC_STEP1 = 0;
 const SYNC_STEP2 = 1;
 const SYNC_UPDATE = 2;
 
-export interface TransportProviderOptions {
+export interface TransportProviderOptions extends AwarenessLimits {
 	transport: Transport;
 	/** Reject inbound messages larger than this. Default 32 MiB. */
 	maxMessageBytes?: number;
@@ -43,8 +44,9 @@ export function transportProvider(
 
 export function createTransportProvider(
 	{ doc, awareness }: ProviderContext,
-	{ transport, maxMessageBytes = MAX_UPDATE_BYTES }: TransportProviderOptions,
+	options: TransportProviderOptions,
 ): SyncProvider {
+	const { transport, maxMessageBytes = MAX_UPDATE_BYTES } = options;
 	const events = new Emitter<ProviderEvents>();
 	let status: ConnectionStatus = 'disconnected';
 	let synced = false;
@@ -157,6 +159,13 @@ export function createTransportProvider(
 		if (kind === SYNC_STEP2) setSynced(true);
 	};
 
+	/** Presence is ephemeral: an update over budget is dropped and reported, and sync goes on. */
+	const readAwareness = (update: Uint8Array): void => {
+		const scan = scanAwarenessUpdate(update, awareness.getStates(), options);
+		if (!scan.ok) return fail(`awareness update dropped: ${scan.reason}`);
+		awarenessProtocol.applyAwarenessUpdate(awareness, update, origin);
+	};
+
 	const onMessage = (data: Uint8Array): void => {
 		if (destroyed) return;
 		if (data instanceof Uint8Array && data.byteLength > maxMessageBytes)
@@ -169,12 +178,7 @@ export function createTransportProvider(
 			const decoder = decoding.createDecoder(data);
 			const type = decoding.readVarUint(decoder);
 			if (type === MESSAGE_SYNC) readSync(decoder);
-			else if (type === MESSAGE_AWARENESS)
-				awarenessProtocol.applyAwarenessUpdate(
-					awareness,
-					decoding.readVarUint8Array(decoder),
-					origin,
-				);
+			else if (type === MESSAGE_AWARENESS) readAwareness(decoding.readVarUint8Array(decoder));
 			else if (type === MESSAGE_QUERY_AWARENESS) sendAwareness([...awareness.getStates().keys()]);
 			// Other types (auth, custom) are ignored for forward compatibility.
 		} catch (cause) {
