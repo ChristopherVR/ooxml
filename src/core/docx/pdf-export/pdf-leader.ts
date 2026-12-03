@@ -24,6 +24,7 @@ export function leaderRun(
 		font,
 		text.paragraphXPx + (text.origin ? leaderOriginPx(...text.origin) : 0),
 		x - text.paragraphXPx,
+		fragment.leaderPreviousStopPx,
 	);
 	return run && { text: run.text, widthPx: run.widthPx, xPx: text.paragraphXPx + run.xPx };
 }

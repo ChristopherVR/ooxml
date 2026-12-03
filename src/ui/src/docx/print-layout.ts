@@ -95,6 +95,7 @@ function leaderElement(
 				font,
 				originXPx,
 				fragment.xPx,
+				fragment.leaderPreviousStopPx,
 			);
 		if (run) {
 			el.style.left = `${run.xPx}px`;

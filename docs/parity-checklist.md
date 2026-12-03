@@ -617,6 +617,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       PDF export. Table of contents entries in `tdf164905` now show the current page number.
 - [x] **P2** Reverse the inherited bold weight for a broken bookmark field. In `tdf164905`,
       the error appears in regular weight next to the bold table of contents text.
+- [x] **P2** Start dot leaders from the device position of a preceding plain tab in the same
+      line. All three pages of `tdf164905` now match Word's extracted text lines.
 - [ ] **P2** Resolve relative `PAGEREF` switches and locate bookmarks within paragraphs that span
       pages. Header and footer cross-references still need pagination support.
 - [x] **P2** Rasterize flat front-facing `w14:scene3d` effects on runs and list markers. The third

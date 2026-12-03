@@ -42,6 +42,7 @@ export function buildFragments(
 	let lastRunIndex = -1;
 	let cachedStyle: RunFragmentStyle | undefined;
 	let x = 0;
+	let previousTabStop: number | undefined;
 	for (let index = 0; index < count; index++) {
 		const entry = tokensOnLine[index]!;
 		const token = entry.token;
@@ -72,8 +73,14 @@ export function buildFragments(
 					runIndex,
 				};
 		if (entry.kernAfterPx) fragment.kernAfterPx = entry.kernAfterPx;
-		if (token.kind === 'tab') fragment.tab = true;
-		if (entry.leader) fragment.leader = entry.leader;
+		if (token.kind === 'tab') {
+			fragment.tab = true;
+			if (entry.leader) {
+				fragment.leader = entry.leader;
+				if (previousTabStop !== undefined) fragment.leaderPreviousStopPx = previousTabStop;
+			}
+			previousTabStop = entry.leader ? undefined : x + (entry.advancePx ?? entry.widthPx);
+		}
 		if (token.kind === 'object' && run?.object) {
 			fragment.object = run.object.rule ? { ...run.object, widthPx: entry.widthPx } : run.object;
 		}

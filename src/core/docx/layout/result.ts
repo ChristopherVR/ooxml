@@ -41,6 +41,8 @@ export interface LayoutFragment {
 	tab?: true;
 	/** A tab's leader fill (dots, hyphens, a line…) drawn across its width. */
 	leader?: 'dot' | 'hyphen' | 'underscore' | 'heavy' | 'middleDot';
+	/** The preceding plain tab stop, measured from the start of the line, for leader placement. */
+	leaderPreviousStopPx?: number;
 	/** Whole 1/600 inch rows cut per glyph on an overfull tag line (`tag-line-compress.ts`, #415). */
 	tagCut?: { level: number; tail: number };
 	/** Resolved UAX #9 visual direction when bidi reordering applies to the line. */
