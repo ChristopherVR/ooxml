@@ -624,6 +624,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `/Widths` in `tdf69648` verify the changed Calibri advances.
 - [x] **P2** Apply Calibri's fractional printer advances at 11 pt. `tdf74367_MarginsZeroed`
       and `tdf99135` match the native Word raster pixel for pixel.
+- [x] **P2** Restart PDF text matrices on Word's printer columns after a tab, and round the
+      advance chunk boundary on non-justified lines. `tdf119019` matches pixel for pixel.
+- [ ] **P2** Match Word's PDF advance chunk boundaries for stretched justified text.
+      The native `tdf119908_smart_hyphenation` pages still have small glyph-position differences.
 - [x] **P2** Place right-aligned bidirectional text in the native Word PDF column in `tdf69648`.
       The full page now matches the native raster pixel for pixel.
 - [ ] **P2** Match first-line placement for the remaining centered and bidirectional grouped-text

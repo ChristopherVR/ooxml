@@ -42,7 +42,8 @@ const cleanText = (text: string) => text.replace(/[\t\n\r]/g, ' ').replaceAll('\
  * Word 16's integer 1/600 inch glyph advances for a contiguous run of glyphs (issue #382).
  *
  * Each glyph starts with `baseRows[i]` (its advance at the drawn ppem rounded to whole rows).
- * Glyphs are grouped into maximal chunks whose `nominalRows` sum to at most 1,024 rows:
+ * Glyphs on non-justified lines are grouped into maximal chunks whose nominal right edge rounds
+ * below column 1,024. The justified path uses the unrounded limit with its stretched advances.
  * - Inside a chunk (`i < chunkEnd - 1`), Word checks the next glyph's right edge against the
  *   chunk's nominal right edge (`x + base[i] + base[i+1] - floor((nom + nom[i] + nom[i+1]) *
  *   (1 + 1/12800) + 0.5)`): if `>= 2` it takes 1 row off `adv[i]`; if `<= -2` it adds 1 row.
@@ -54,7 +55,7 @@ const cleanText = (text: string) => text.replace(/[\t\n\r]/g, ' ').replaceAll('\
 export function wordGlyphAdvances(
 	nominalRows: readonly number[],
 	baseRows: readonly number[],
-	snapFinalChunk = false,
+	options?: { snapFinalChunk?: boolean; justified?: boolean },
 ): number[] {
 	const count = nominalRows.length;
 	const advances = baseRows.slice();
@@ -63,9 +64,10 @@ export function wordGlyphAdvances(
 		let chunkNominal = 0;
 		let chunkEnd = chunkStart;
 		while (chunkEnd < count) {
-			const nextNominal = nominalRows[chunkEnd]!;
-			if (chunkEnd > chunkStart && chunkNominal + nextNominal > CHUNK_ROWS) break;
-			chunkNominal += nextNominal;
+			const edge = chunkNominal + nominalRows[chunkEnd]!;
+			const exceedsLimit = options?.justified ? edge > CHUNK_ROWS : row(edge) >= CHUNK_ROWS;
+			if (chunkEnd > chunkStart && exceedsLimit) break;
+			chunkNominal = edge;
 			chunkEnd++;
 		}
 		let x = 0;
@@ -78,7 +80,7 @@ export function wordGlyphAdvances(
 				);
 				const error = x + base + baseRows[i + 1]! - target;
 				advances[i] = error >= 2 ? base - 1 : error <= -2 ? base + 1 : base;
-			} else if (chunkEnd < count || snapFinalChunk) {
+			} else if (chunkEnd < count || options?.snapFinalChunk) {
 				advances[i] = Math.round(chunkNominal * (1 + CHUNK_SLOPE)) - x;
 			}
 			x += advances[i]!;
@@ -312,7 +314,10 @@ function planLine(
 	const flush = () => {
 		if (!runWords.length) return;
 		const drawPx = wordPdfFontSizePx(runSizePx, pageHeightPx);
-		const advances = wordGlyphAdvances(runNominal, runBase, runWords.at(-1)?.closeBackground);
+		const advances = wordGlyphAdvances(runNominal, runBase, {
+			snapFinalChunk: !!runWords.at(-1)?.closeBackground,
+			justified: !!line.justifyAlign,
+		});
 		for (let i = 0; i < advances.length; i++) advances[i] = advances[i]! - runCut[i]!;
 		const split =
 			groups.length > 1 && pageWidthPx > 0
@@ -411,8 +416,14 @@ function planLine(
 			flush();
 			runFont = font;
 			runSizePx = sizePx;
-			runStartXPx = lineOriginXPx + fragment.xPx;
 			runStartLayoutXPx = fragment.xPx;
+			runStartXPx =
+				pageWidthPx > 0 && fragments[index - 1]?.tab
+					? wordPdfTextRunColumnPx(
+							wordTextRunStartColumn(line, paragraphXPx, runStartLayoutXPx),
+							pageWidthPx,
+						)
+					: lineOriginXPx + fragment.xPx;
 		}
 		const ppem = row(sizePx * ROWS_PER_PX);
 		// Native Calibri at 11 pt rounds through a fractional printer row, including

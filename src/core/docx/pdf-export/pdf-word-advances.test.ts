@@ -257,6 +257,52 @@ it('places the native adjustment before m when its device advance rounds through
 	]);
 });
 
+it('snaps a list run after its tab and breaks the advance chunk before the rounded limit', () => {
+	const data = readFileSync(
+		new URL('./__fixtures__/fonts/FixtureMetricSans-Regular.subset.ttf', import.meta.url),
+	);
+	const fontFamily = 'Carlito';
+	const fontSizePt = 11;
+	const fonts = new PdfFontSet([{ data, family: fontFamily }], {
+		roundWidths: roundWordPdfAdvance,
+	});
+	const text = 'Nunc viverra imperdiet enim. Fusce est. Vivamus a tellus.';
+	const face = fonts.pick(fontFamily, false, false, text)!;
+	const fragment = {
+		text,
+		runIndex: 1,
+		xPx: 48,
+		widthPx: (face.width(text) * fontSizePt) / 0.75,
+		fontFamily,
+		fontSizePt,
+	};
+	const line: LayoutLine = {
+		yPx: 0,
+		heightPx: 16,
+		textIndentPx: 24,
+		sourceStart: 0,
+		sourceEnd: text.length,
+		fragments: [
+			{ text: '1.', xPx: 24, widthPx: 11.136, runIndex: 0, fontFamily, fontSizePt },
+			{ text: '', xPx: 35.136, widthPx: 12.864, runIndex: 0, tab: true },
+			fragment,
+		],
+	};
+	const paragraphX = 1417 / 15;
+	const placement = wordFragmentPlacement(
+		line,
+		fragment,
+		106.824 / 0.75,
+		fonts,
+		paragraphX,
+		595.32 / 0.75,
+		841.9 / 0.75,
+	);
+	expect((placement?.xPx ?? 0) * 0.75).toBeCloseTo(106.82, 4);
+	// Word places the 11-unit TJ adjustment between the two l glyphs in "tellus.".
+	expect(placement?.adjustments.slice(-7)).toEqual([-3, 0, 11, 0, 5, 0, 0]);
+});
+
 it('starts a standalone dash on the Word printer grid', () => {
 	const data = readFileSync(
 		new URL('./__fixtures__/fonts/FixtureMetricSans-Regular.subset.ttf', import.meta.url),
