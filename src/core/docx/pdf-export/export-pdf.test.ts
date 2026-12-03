@@ -234,7 +234,7 @@ describe('exportDocxPdf', () => {
 		{ format: 'decimal', label: '%1.', family: 'Arial', text: 'Heading', extracted: '1. Heading' },
 		{ format: 'decimal', label: '%1.', family: 'Arial', text: 'člen', extracted: '1. ?len' },
 		{ format: 'bullet', label: 'o', family: 'Courier New', text: 'Item', extracted: 'o Item' },
-		{ format: 'bullet', label: '&#xF0B7;', family: 'Symbol', text: 'Item', extracted: ' Item' },
+		{ format: 'bullet', label: '&#xF0B7;', family: 'Symbol', text: 'Item', extracted: '• Item' },
 	])('writes a real space after a $format list label before $text', async (item) => {
 		const { model } = await docx(
 			`<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>${item.text}</w:t></w:r></w:p>`,
@@ -251,7 +251,8 @@ describe('exportDocxPdf', () => {
 				? [{ family: 'Symbol', data: syntheticTrueType([[0xf0b7, 1]], 0) }]
 				: [];
 		const { bytes } = await exportDocxPdf(model, { measurer, fonts });
-		expect(inspect(bytes).texts.filter(Boolean).join('\n').trimEnd()).toBe(item.extracted);
+		const page = await (await openPdf(bytes)).page(0);
+		expect(page.spans.map((span) => span.text).join('').trimEnd()).toBe(item.extracted);
 	});
 
 	it.each([

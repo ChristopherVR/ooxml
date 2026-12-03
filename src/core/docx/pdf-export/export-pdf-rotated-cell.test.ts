@@ -27,7 +27,6 @@ it('draws bottom-to-top text in one line in a nonsplitting row with a minimum he
 	];
 	const { bytes } = await exportDocxPdf(model);
 	const page = await (await openPdf(bytes)).page(0);
-	expect(page.spans).toHaveLength(1);
-	expect(page.spans[0]?.text).toBe('AAA');
-	expect(page.spans[0]?.angle).toBeCloseTo(Math.PI / 2);
+	expect(page.spans.map((span) => span.text)).toEqual(['AAA', ' ']);
+	for (const span of page.spans) expect(span.angle).toBeCloseTo(Math.PI / 2);
 });
