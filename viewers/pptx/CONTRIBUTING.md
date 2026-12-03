@@ -4,9 +4,9 @@ Thanks for wanting to help. This document covers how to get set up, the rules
 that are load-bearing (breaking them breaks releases or ships a half-finished
 feature), and what reviewers will check on your PR.
 
-Please read the [Code of Conduct](CODE_OF_CONDUCT.md) first. Found a security
+Please read the [Code of Conduct](../../CODE_OF_CONDUCT.md) first. Found a security
 vulnerability rather than a bug? Do **not** open a public issue: see
-[SECURITY.md](SECURITY.md).
+[SECURITY.md](../../SECURITY.md).
 
 ---
 

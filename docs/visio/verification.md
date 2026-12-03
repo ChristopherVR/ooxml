@@ -1629,8 +1629,11 @@ page ID 0 shapes 3/7/8/10 restore eight formerly omitted marker ends. Independen
 analytic checks cover inward-base topology, bounded coordinates and outline,
 endpoint anchoring, SVG orientation, opacity, short lines, NoLine and unsupported
 codes. This is a source-confirmed symbol restoration with approximate dimensions;
-JSDOM checks do not establish browser pixels or native Visio fidelity. See
-[the evidence and reproduction commands](research/concave-arrow-evidence.md).
+JSDOM checks do not establish browser pixels or native Visio fidelity. The real-file regression is Apache POI
+[`test-data/diagram/60973.vsdx`](https://github.com/apache/poi/blob/732120980140d5ed64b482c470e0b625cdb1ab15/test-data/diagram/60973.vsdx)
+(SHA-256 `c61ca252ea251262f81b18fb0e461c50797bf4b148b2c01448792447ada51f03`, run with
+`VISIO_ARROW_CORPUS_DIR`): eight markers on four two-ended connectors. `e2e/visio/concave-arrows.spec.ts`
+checks Chromium rasterization of the inward-curved base.
 
 ## Open orthogonal connector slice
 
