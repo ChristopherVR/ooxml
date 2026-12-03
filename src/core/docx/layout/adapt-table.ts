@@ -156,8 +156,11 @@ export function adaptTable(
 			1,
 			...table.rows.map((row) => row.reduce((width, cell) => width + (cell.gridSpan ?? 1), 0)),
 		);
+	// Running sums of the grid, so a cell's offset and spanned width cost one lookup however many
+	// grid columns the table has (a row's work follows its cells, not its grid).
+	const gridSums = grid && gridPrefixSums(grid);
 	const gridWidth = (start: number, span: number) =>
-		grid ? grid.slice(start, start + span).reduce((sum, width) => sum + width, 0) : undefined;
+		grid && gridSums ? spanWidth(grid, gridSums, start, span) : undefined;
 	// Grid column of each cell, so vertical merges line up across rows with different spans.
 	const gridIndexes = table.rows.map((row) => {
 		let index = 0;
@@ -211,8 +214,18 @@ export function adaptTable(
 		return cached;
 	};
 	const cellAt = (rowIndex: number, gridIndex: number) => {
-		const position = gridIndexes[rowIndex]?.indexOf(gridIndex) ?? -1;
-		return position >= 0 ? table.rows[rowIndex]?.[position] : undefined;
+		const starts = gridIndexes[rowIndex];
+		if (!starts) return undefined;
+		let low = 0;
+		let high = starts.length - 1;
+		while (low <= high) {
+			const mid = (low + high) >> 1;
+			const at = starts[mid]!;
+			if (at === gridIndex) return table.rows[rowIndex]?.[mid];
+			if (at < gridIndex) low = mid + 1;
+			else high = mid - 1;
+		}
+		return undefined;
 	};
 	const rows: LayoutTableRow[] = table.rows.map((row, rowIndex) => {
 		const overrides = rowOverrides[rowIndex];
@@ -382,20 +395,53 @@ function resolveSharedCellBorders(rows: LayoutTableRow[], gridIndexes: number[][
 		const nextRow = rows[r + 1]!;
 		const upperStarts = gridIndexes[r]!;
 		const lowerStarts = gridIndexes[r + 1]!;
+		// Both rows are in grid order, so the lower cells that overlap an upper cell form a window
+		// that only moves right: the pass costs the cells of the two rows, not their product.
+		let first = 0;
 		for (let c = 0; c < row.cells.length; c++) {
 			const upper = row.cells[c]!;
 			const uStart = upperStarts[c]!;
 			const uEnd = uStart + (upper.gridSpan ?? 1);
-			for (let nc = 0; nc < nextRow.cells.length; nc++) {
+			while (
+				first < nextRow.cells.length &&
+				lowerStarts[first]! + (nextRow.cells[first]!.gridSpan ?? 1) <= uStart
+			)
+				first++;
+			for (let nc = first; nc < nextRow.cells.length; nc++) {
 				const lower = nextRow.cells[nc]!;
-				if (lower.verticalMerge === 'continue') continue;
 				const lStart = lowerStarts[nc]!;
+				if (lStart >= uEnd) break;
+				if (lower.verticalMerge === 'continue') continue;
 				const lEnd = lStart + (lower.gridSpan ?? 1);
-				if (lEnd <= uStart || lStart >= uEnd) continue;
+				if (lEnd <= uStart) continue;
 				const winner = strongerBorder(upper.borders?.bottom, lower.borders?.top);
 				setSide(upper, 'bottom', winner);
 				setSide(lower, 'top', winner);
 			}
 		}
 	}
+}
+
+/** `sums[i]` is the width of the first `i` grid columns, added left to right. */
+function gridPrefixSums(grid: readonly number[]): number[] {
+	const sums: number[] = new Array(grid.length + 1);
+	let total = 0;
+	sums[0] = 0;
+	for (let i = 0; i < grid.length; i++) sums[i + 1] = total += grid[i]!;
+	return sums;
+}
+
+/** Spans up to this many columns are summed directly, which keeps their float result exact. */
+const DIRECT_SPAN_SUM = 16;
+
+/** Width of `span` grid columns from `start`, past the grid end counting nothing. */
+function spanWidth(grid: readonly number[], sums: readonly number[], start: number, span: number) {
+	if (start === 0) return sums[Math.min(span, grid.length)]!;
+	if (span <= DIRECT_SPAN_SUM) {
+		let width = 0;
+		for (let i = start; i < start + span && i < grid.length; i++) width += grid[i]!;
+		return width;
+	}
+	const from = Math.min(start, grid.length);
+	return sums[Math.min(start + span, grid.length)]! - sums[from]!;
 }

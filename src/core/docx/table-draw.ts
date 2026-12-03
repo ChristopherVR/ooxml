@@ -208,8 +208,8 @@ export function eraseTableEdge(table: Table, edge: ErasedEdge, newId: IdFactory)
 		if (boundary <= 0 || boundary >= grid.columns) return { kind: 'outer' };
 		const height = own.lastRow - own.firstRow + 1;
 		const row = own.firstRow + Math.min(height - 1, Math.floor(along * height));
-		const a = grid.cover[row]?.[boundary - 1];
-		const b = grid.cover[row]?.[boundary];
+		const a = grid.cellAt(row, boundary - 1);
+		const b = grid.cellAt(row, boundary);
 		first = a && mergeOrigin(grid, a);
 		second = b && mergeOrigin(grid, b);
 		if (!first || !second || first === second) return { kind: 'refused' };
@@ -220,8 +220,8 @@ export function eraseTableEdge(table: Table, edge: ErasedEdge, newId: IdFactory)
 		if (boundary <= 0 || boundary >= grid.rows.length) return { kind: 'outer' };
 		const width = own.lastCol - own.firstCol + 1;
 		const column = own.firstCol + Math.min(width - 1, Math.floor(along * width));
-		const a = grid.cover[boundary - 1]?.[column];
-		const b = grid.cover[boundary]?.[column];
+		const a = grid.cellAt(boundary - 1, column);
+		const b = grid.cellAt(boundary, column);
 		first = a && mergeOrigin(grid, a);
 		second = b && mergeOrigin(grid, b);
 		if (!first || !second || first === second) return { kind: 'refused' };

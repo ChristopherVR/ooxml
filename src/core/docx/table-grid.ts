@@ -22,8 +22,11 @@ export interface TableGrid {
 	columns: number;
 	/** The cells of each row in order. */
 	rows: GridCell[][];
-	/** `cover[row][col]`: the physical cell occupying that grid position. */
-	cover: (GridCell | undefined)[][];
+	/**
+	 * The physical cell occupying a grid position. Looked up by binary search over the row's cells,
+	 * so the grid costs memory in proportion to its cells, never to rows times grid columns.
+	 */
+	cellAt(row: number, col: number): GridCell | undefined;
 }
 
 /**
@@ -44,26 +47,36 @@ export function tableGrid(table: Table): TableGrid | undefined {
 	const columns = table.grid?.length ?? sumSpans(table.rows[0]);
 	if (!columns || !table.rows.length) return undefined;
 	const rows: GridCell[][] = [];
-	const cover: (GridCell | undefined)[][] = [];
 	for (let row = 0; row < table.rows.length; row++) {
 		const cells = table.rows[row] ?? [];
 		if (!cells.length || sumSpans(cells) !== columns) return undefined;
 		const placed: GridCell[] = [];
-		const line: (GridCell | undefined)[] = new Array(columns);
 		let col = 0;
 		cells.forEach((cell, index) => {
 			const entry: GridCell = { cell, row, index, col, span: spanOf(cell) };
-			for (let k = 0; k < entry.span; k++) line[col + k] = entry;
 			col += entry.span;
 			placed.push(entry);
 		});
 		rows.push(placed);
-		cover.push(line);
 	}
-	const grid: TableGrid = { columns, rows, cover };
+	const cellAt = (row: number, col: number): GridCell | undefined => {
+		const cells = rows[row];
+		if (!cells || col < 0 || col >= columns) return undefined;
+		let low = 0;
+		let high = cells.length - 1;
+		while (low <= high) {
+			const mid = (low + high) >> 1;
+			const entry = cells[mid]!;
+			if (col < entry.col) high = mid - 1;
+			else if (col >= entry.col + entry.span) low = mid + 1;
+			else return entry;
+		}
+		return undefined;
+	};
+	const grid: TableGrid = { columns, rows, cellAt };
 	for (const entry of rows.flat())
 		if (entry.cell.verticalMerge === 'continue') {
-			const above = entry.row > 0 ? cover[entry.row - 1]?.[entry.col] : undefined;
+			const above = entry.row > 0 ? cellAt(entry.row - 1, entry.col) : undefined;
 			if (!above || above.col !== entry.col || above.span !== entry.span) return undefined;
 			if (!above.cell.verticalMerge) return undefined;
 		}
@@ -78,7 +91,7 @@ function sumSpans(cells: TableCell[] | undefined): number {
 export function mergeOrigin(grid: TableGrid, entry: GridCell): GridCell {
 	let current = entry;
 	while (current.cell.verticalMerge === 'continue' && current.row > 0) {
-		const above = grid.cover[current.row - 1]?.[current.col];
+		const above = grid.cellAt(current.row - 1, current.col);
 		if (!above) break;
 		current = above;
 	}
@@ -89,7 +102,7 @@ export function mergeOrigin(grid: TableGrid, entry: GridCell): GridCell {
 export function rowSpanOf(grid: TableGrid, entry: GridCell): number {
 	if (entry.cell.verticalMerge !== 'restart') return 1;
 	let height = 1;
-	while (grid.cover[entry.row + height]?.[entry.col]?.cell.verticalMerge === 'continue') height++;
+	while (grid.cellAt(entry.row + height, entry.col)?.cell.verticalMerge === 'continue') height++;
 	return height;
 }
 
@@ -97,7 +110,7 @@ export function rowSpanOf(grid: TableGrid, entry: GridCell): number {
 export function continuationsOf(grid: TableGrid, entry: GridCell): GridCell[] {
 	const found: GridCell[] = [];
 	for (let r = entry.row + 1; ; r++) {
-		const below = grid.cover[r]?.[entry.col];
+		const below = grid.cellAt(r, entry.col);
 		if (below?.cell.verticalMerge !== 'continue') return found;
 		found.push(below);
 	}

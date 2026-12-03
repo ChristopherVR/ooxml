@@ -45,7 +45,7 @@ export function insertRow(
 	const next = copyTable(table);
 	const added = reference.map((entry) => {
 		const cell = emptyCell(newId, entry.cell, entry.span, entry.cell.widthTwips);
-		const following = grid.cover[at]?.[entry.col];
+		const following = grid.cellAt(at, entry.col);
 		if (following?.cell.verticalMerge === 'continue' && following.span === entry.span)
 			cell.verticalMerge = 'continue';
 		return cell;
@@ -101,7 +101,7 @@ export function insertColumn(
 	const next = copyTable(table);
 	const width = widthOf(table, col);
 	for (let r = 0; r < grid.rows.length; r++) {
-		const anchor = grid.cover[r]?.[col];
+		const anchor = grid.cellAt(r, col);
 		const target = next.rows[r];
 		if (!anchor || !target) return undefined;
 		if (where === 'left' && (anchor.col !== col || anchor.span > 1)) return undefined;
