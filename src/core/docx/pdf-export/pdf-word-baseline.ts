@@ -259,7 +259,7 @@ export function wordPdfLineXPx(
 						line,
 						xPx - (fragment.xPx ?? 0),
 						fragment.xPx ?? 0,
-						!!centered && !line.rightToLeft,
+						!!centered && !line.rightToLeft && !line.centerAlignEdgesPx?.wrappedTail,
 					)
 				: exactRight
 					? row(right) - row(fromRight * ROWS_PER_PX)

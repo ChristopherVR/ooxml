@@ -69,7 +69,7 @@ export interface LayoutLine {
 	/** Right alignment edge in the paragraph's local coordinates. */
 	rightAlignEdgePx?: number;
 	/** Bounds used to center the line in the paragraph's local coordinates. */
-	centerAlignEdgesPx?: { left: number; right: number };
+	centerAlignEdgesPx?: { left: number; right: number; wrappedTail?: true };
 	/** Distance from the line's top to its baseline. */
 	baselinePx?: number;
 	/** Space skipped above this line to clear a picture wrapped top-and-bottom; `yPx` is below it. */

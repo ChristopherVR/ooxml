@@ -632,8 +632,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Place table rows with shared wrapping paragraph frames at their page or text
       origins. Native controls cover overlapping frames, side-by-side frames and ordinary rows
       wrapped beside a framed row.
-- [ ] **P2** Match the remaining centered cell text in `tdf75573_lostTable`. Page one's framed
-      rows now have the native positions, with a residual on the last centered line.
+- [x] **P2** Center the last wrapped line using its nearest device span. The centered text in
+      `tdf75573_lostTable` matches Word's raster.
+- [ ] **P2** Paint permission range brackets in PDFs when Word shows them. The two brackets in
+      `tdf75573_lostTable` account for its remaining 31 raster differences at 96 DPI.
 - [ ] **P2** Match Word's PDF advance chunk boundaries for stretched justified text.
       The native `tdf119908_smart_hyphenation` pages still have small glyph-position differences.
 - [x] **P2** Place right-aligned bidirectional text in the native Word PDF column in `tdf69648`.

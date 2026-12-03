@@ -973,7 +973,11 @@ function measureParagraph(
 		if (alignment === 'right' && end && end.xPx + end.widthPx <= width + 1e-6)
 			line.rightAlignEdgePx = startX + width;
 		if (alignment === 'center' && end && end.xPx + end.widthPx <= width + 1e-6)
-			line.centerAlignEdgesPx = { left: startX, right: startX + width };
+			line.centerAlignEdgesPx = {
+				left: startX,
+				right: startX + width,
+				...(index > 0 && index === lastIndex && { wrappedTail: true }),
+			};
 		if (alignment === 'justify') line.justifyAlign = true;
 		const indent = leftPx + (index === 0 ? firstLineExtraPx : 0);
 		if (indent !== 0 && startX === indent && alignment !== 'center' && alignment !== 'right')

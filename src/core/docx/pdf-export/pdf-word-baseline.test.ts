@@ -98,6 +98,22 @@ it('centers a PDF text line using the device columns its full span occupies', ()
 	expect(wordPdfLineXPx(line, first, origin + first.xPx, pageWidth) * 0.75).toBeCloseTo(113.18, 6);
 });
 
+it('rounds the centered tail of a wrapped paragraph to the nearest span', () => {
+	// The final word in a centered, multi-line table cell in tdf75573_lostTable.
+	const origin = 50.64 / 0.75;
+	const widthPx = 27.5 / 0.75;
+	const right = 53.2 / 0.75;
+	const fragment = { text: 'break', xPx: (right - widthPx) / 2, widthPx, runIndex: 0 };
+	const line = {
+		centerAlignEdgesPx: { left: 0, right, wrappedTail: true as const },
+		fragments: [fragment],
+	};
+	expect(wordPdfLineXPx(line, fragment, origin + fragment.xPx, 595.32 / 0.75) * 0.75).toBeCloseTo(
+		63.504,
+		6,
+	);
+});
+
 it.each([
 	[4562, 228.05],
 	[4567, 228.41],
