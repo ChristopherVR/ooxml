@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { layoutDocument } from './layout';
 import { layoutSections } from './page-flow';
 import type { LayoutDocumentInput, LayoutParagraph } from './input';
 import type { TextMeasurer } from './measure';
@@ -37,6 +38,50 @@ function pageLines(page: ReturnType<typeof layoutSections>['pages'][number]) {
 }
 
 describe('Continuous multi-column section edge cases (#566, #567)', () => {
+	it('balances the final page when a wrapping picture is on an earlier page', () => {
+		const page = {
+			widthPx: 600,
+			heightPx: 200 + 6 * LINE_PX,
+			marginTopPx: 100,
+			marginBottomPx: 100,
+			marginLeftPx: 50,
+			marginRightPx: 50,
+		};
+		const picture = {
+			partName: 'word/media/picture.png',
+			contentType: 'image/png',
+			widthPx: 12,
+			heightPx: 12,
+			relativeFromH: 'page' as const,
+			relativeFromV: 'page' as const,
+			offsetXPx: 575,
+			offsetYPx: 110,
+		};
+		const input: LayoutDocumentInput = {
+			sections: [
+				{
+					page,
+					columns: { count: 2, gapPx: 20 },
+					blocks: [
+						{ ...makeParagraph('anchor', 1), floats: [{ ...picture, wrap: 'square' }] },
+						makeParagraph('prefix', 11, { widowControl: false }),
+						makeParagraph('left', 2),
+						{ ...makeParagraph('right', 2), floats: [{ ...picture, wrap: 'none' }] },
+					],
+				},
+				{ page, break: 'continuous', blocks: [makeParagraph('tail', 1)] },
+			],
+		};
+		const result = layoutDocument(input, fixedMeasurer);
+		expect(result.pages.map((p) => p.floats?.map((item) => item.blockId))).toEqual([
+			['anchor'],
+			['right'],
+		]);
+		expect(result.pages[1]?.columns.map((col) => col.blocks.map((block) => block.blockId))).toEqual(
+			[['left'], ['right'], ['tail']],
+		);
+	});
+
 	it('applies widow/orphan control to a paragraph following a multi-column section (#566)', () => {
 		const pageHeight = 100 + 11 * LINE_PX + 100; // 11-line text area
 		const page = {

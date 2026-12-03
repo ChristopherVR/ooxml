@@ -216,16 +216,15 @@ export function layoutSections(
 				);
 			else continueAt = previousFlow.cursor.finishBand();
 		}
-		const canBalance =
+		const wantsBalance =
 			(section.columns?.count ?? 1) > 1 &&
 			next?.break === 'continuous' &&
 			next.page.widthPx === section.page.widthPx &&
 			next.page.heightPx === section.page.heightPx &&
-			(!section.verticalAlign || section.verticalAlign === 'top') &&
-			section.blocks.every(canBalanceBlock);
-		const basePages = canBalance ? pages.slice() : [];
+			(!section.verticalAlign || section.verticalAlign === 'top');
+		const basePages = wantsBalance ? pages.slice() : [];
 		const baseTail =
-			canBalance && continueAt !== undefined ? structuredClone(pages.at(-1)) : undefined;
+			wantsBalance && continueAt !== undefined ? structuredClone(pages.at(-1)) : undefined;
 		let flow = new SectionFlow(
 			section,
 			pages,
@@ -243,7 +242,16 @@ export function layoutSections(
 		);
 		flow.run();
 		const last = pages.at(-1)!;
-		if (canBalance && (!last.footnotes?.length || section.modernFootnoteSeparator)) {
+		// The trial only changes capacity on the final page. Earlier floats and breaks
+		// have already been resolved at full column height.
+		const tailBlocks = wantsBalance
+			? new Set(last.columns.flatMap((column) => column.blocks.map((block) => block.blockId)))
+			: undefined;
+		if (
+			tailBlocks &&
+			(!last.footnotes?.length || section.modernFootnoteSeparator) &&
+			section.blocks.every((block) => !tailBlocks.has(block.id) || canBalanceBlock(block))
+		) {
 			const balancedNotes = new WeakMap<SectionFlow, string[]>();
 			const balanced = balanceColumns(
 				basePages,
@@ -264,6 +272,7 @@ export function layoutSections(
 						input.storyMargins,
 						input.oversizedCantSplitRow,
 						continueAt === undefined ? undefined : footnoteArea,
+						pinnedFloatingTables && new Map(pinnedFloatingTables),
 					);
 					trial.run();
 					balancedNotes.set(trial, trialNotes);

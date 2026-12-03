@@ -197,14 +197,29 @@ describe('continuous section flow', () => {
 		).toEqual([0, 20, 40]);
 	});
 
-	it('reports the remaining table-column balancing approximation', () => {
+	it('reports the balancing approximation for a wrapping picture on the final page', () => {
 		const result = layoutSections(
 			{
 				sections: [
 					{
 						page,
 						columns: { count: 2, gapPx: 10 },
-						blocks: [{ kind: 'table', id: 'table', rows: [] }],
+						blocks: [
+							{
+								...paragraph('anchor'),
+								floats: [
+									{
+										partName: 'word/media/image.png',
+										contentType: 'image/png',
+										widthPx: 25,
+										heightPx: 25,
+										offsetXPx: 0,
+										offsetYPx: 0,
+										wrap: 'square',
+									},
+								],
+							},
+						],
 					},
 					{ page, break: 'continuous', blocks: [paragraph('after')] },
 				],
