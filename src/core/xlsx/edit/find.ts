@@ -22,7 +22,9 @@ export function queryPattern(query: FindQuery, global = false): RegExp | undefin
 		else source += escapeRegex(ch);
 	}
 	if (query.wholeCell) source = `^(?:${source})$`;
-	return new RegExp(source, `${query.matchCase ? '' : 'i'}${global ? 'g' : ''}`);
+	// Unicode mode folds case by the simple case folding Excel matches with (the Kelvin sign is k,
+	// final sigma is sigma, sharp s is not ss) and reads '?' as one whole character.
+	return new RegExp(source, `${query.matchCase ? '' : 'i'}u${global ? 'g' : ''}`);
 }
 
 const escapeRegex = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

@@ -1,7 +1,7 @@
 import type { CallContext } from '../context';
 import { weekdayOf } from '../date-serial';
 import { ERR, fail, isError, type Value } from '../values';
-import { num, scalar, spec } from './helpers';
+import { num, scalar, spec, withScalarRefs } from './helpers';
 import type { FunctionSpec } from './types';
 
 const C = 'Date & Time';
@@ -144,48 +144,66 @@ function workday(
 }
 
 export const WORKDAY_FUNCTIONS: FunctionSpec[] = [
-	spec(
-		'NETWORKDAYS',
-		C,
-		'NETWORKDAYS(start_date, end_date, [holidays])',
-		'Whole working days between two dates.',
-		2,
-		3,
-		(args, ctx) =>
-			networkDays(num(args[0]), num(args[1]), new Set([0, 6]), holidaySet(ctx, args[2]), ctx),
-		['value', 'value', 'any'],
+	withScalarRefs(
+		[0, 1],
+		spec(
+			'NETWORKDAYS',
+			C,
+			'NETWORKDAYS(start_date, end_date, [holidays])',
+			'Whole working days between two dates.',
+			2,
+			3,
+			(args, ctx) =>
+				networkDays(num(args[0]), num(args[1]), new Set([0, 6]), holidaySet(ctx, args[2]), ctx),
+			['value', 'value', 'any'],
+		),
 	),
-	spec(
-		'NETWORKDAYS.INTL',
-		C,
-		'NETWORKDAYS.INTL(start_date, end_date, [weekend], [holidays])',
-		'Working days between dates with custom weekends.',
-		2,
-		4,
-		(args, ctx) =>
-			networkDays(num(args[0]), num(args[1]), weekendDays(args[2]), holidaySet(ctx, args[3]), ctx),
-		['value', 'value', 'value', 'any'],
+	withScalarRefs(
+		[0, 1],
+		spec(
+			'NETWORKDAYS.INTL',
+			C,
+			'NETWORKDAYS.INTL(start_date, end_date, [weekend], [holidays])',
+			'Working days between dates with custom weekends.',
+			2,
+			4,
+			(args, ctx) =>
+				networkDays(
+					num(args[0]),
+					num(args[1]),
+					weekendDays(args[2]),
+					holidaySet(ctx, args[3]),
+					ctx,
+				),
+			['value', 'value', 'value', 'any'],
+		),
 	),
-	spec(
-		'WORKDAY',
-		C,
-		'WORKDAY(start_date, days, [holidays])',
-		'The date a number of working days away.',
-		2,
-		3,
-		(args, ctx) =>
-			workday(num(args[0]), num(args[1]), new Set([0, 6]), holidaySet(ctx, args[2]), ctx),
-		['value', 'value', 'any'],
+	withScalarRefs(
+		[0, 1],
+		spec(
+			'WORKDAY',
+			C,
+			'WORKDAY(start_date, days, [holidays])',
+			'The date a number of working days away.',
+			2,
+			3,
+			(args, ctx) =>
+				workday(num(args[0]), num(args[1]), new Set([0, 6]), holidaySet(ctx, args[2]), ctx),
+			['value', 'value', 'any'],
+		),
 	),
-	spec(
-		'WORKDAY.INTL',
-		C,
-		'WORKDAY.INTL(start_date, days, [weekend], [holidays])',
-		'The date a number of working days away with custom weekends.',
-		2,
-		4,
-		(args, ctx) =>
-			workday(num(args[0]), num(args[1]), weekendDays(args[2]), holidaySet(ctx, args[3]), ctx),
-		['value', 'value', 'value', 'any'],
+	withScalarRefs(
+		[0, 1],
+		spec(
+			'WORKDAY.INTL',
+			C,
+			'WORKDAY.INTL(start_date, days, [weekend], [holidays])',
+			'The date a number of working days away with custom weekends.',
+			2,
+			4,
+			(args, ctx) =>
+				workday(num(args[0]), num(args[1]), weekendDays(args[2]), holidaySet(ctx, args[3]), ctx),
+			['value', 'value', 'value', 'any'],
+		),
 	),
 ];

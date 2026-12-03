@@ -195,6 +195,12 @@ export function spec(
 	return out;
 }
 
+/** `spec` whose listed parameters reject a multi-cell reference (see FunctionSpec.scalarRefParams). */
+export const withScalarRefs = (
+	scalarRefParams: readonly number[],
+	functionSpec: FunctionSpec,
+): FunctionSpec => ({ ...functionSpec, scalarRefParams });
+
 /** `spec` with the work an array lifting it multiplies (see FunctionSpec.liftWork). */
 export const withLiftWork = (
 	liftWork: NonNullable<FunctionSpec['liftWork']>,

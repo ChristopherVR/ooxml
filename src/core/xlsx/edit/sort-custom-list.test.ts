@@ -9,6 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseRange } from '../address';
 import { getCell, putCell } from '../cells';
+import { compareText } from '../formula/text-compare';
 import type { CellValue, Workbook, Worksheet } from '../model';
 import { isCellError } from '../model';
 import { createWorkbook } from '../workbook';
@@ -162,13 +163,8 @@ describe('custom-list sort: list positions', () => {
 	});
 });
 
-// The comparator before this change (`sort-keys.ts` `compareCellValues` and `listIndex`, verbatim
-// but for the names), the reference for the seeded comparison.
-const refCollator = new Intl.Collator(undefined, { sensitivity: 'base' });
-const refCaseCollator = new Intl.Collator(undefined, {
-	sensitivity: 'variant',
-	caseFirst: 'lower',
-});
+// The comparator before the list lookup was added (`sort-keys.ts` `compareCellValues` and
+// `listIndex`, verbatim but for the names), the reference for the seeded comparison.
 function refRank(value: CellValue): number {
 	if (typeof value === 'number') return 0;
 	if (typeof value === 'string') return 1;
@@ -206,7 +202,7 @@ function refCompare(
 		if (ra !== rb) result = ra - rb;
 		else if (typeof a === 'number' && typeof b === 'number') result = a - b;
 		else if (typeof a === 'string' && typeof b === 'string')
-			result = refCollator.compare(a, b) || (caseSensitive ? refCaseCollator.compare(a, b) : 0);
+			result = compareText(a, b, caseSensitive);
 		else if (typeof a === 'boolean' && typeof b === 'boolean') result = Number(a) - Number(b);
 		else result = 0;
 	}

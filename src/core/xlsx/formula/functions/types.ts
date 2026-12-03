@@ -24,6 +24,13 @@ export interface FunctionSpec {
 	>;
 	/** Per position; the last entry repeats. Defaults to every parameter `value`. */
 	params?: readonly ParamKind[];
+	/**
+	 * Parameters (zero-based) that Excel's Analysis ToolPak heritage gives no range handling: a
+	 * multi-cell reference there makes the whole call #VALUE! (no intersection, no spill), while a
+	 * computed array (SEQUENCE, `A2#+0`, a constant) still lifts the call. Recorded in
+	 * `__fixtures__/excel-date-spill-results.json`.
+	 */
+	scalarRefParams?: readonly number[];
 	/** Recalculated on every recalculation (NOW, RAND, OFFSET, INDIRECT, ...). */
 	volatile?: boolean;
 	/** Host provider required to evaluate this function; without it the function acts as unsupported. */

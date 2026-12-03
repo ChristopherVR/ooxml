@@ -1,0 +1,26 @@
+{
+	"plain": {
+		"maxDepth": 4094,
+		"firstError": 4095,
+		"errorText": "#NUM!",
+		"okValue": "4094"
+	},
+	"tail": {
+		"maxDepth": 5459,
+		"firstError": 5460,
+		"errorText": "#NUM!",
+		"okValue": "0"
+	},
+	"accumulator": {
+		"maxDepth": 4094,
+		"firstError": 4095,
+		"errorText": "#NUM!",
+		"okValue": "4094"
+	},
+	"named": {
+		"maxDepth": 4095,
+		"firstError": 4096,
+		"errorText": "#NUM!",
+		"okValue": "1"
+	}
+}

@@ -8,6 +8,7 @@ import {
 	type FilterEvalOptions,
 } from './filter-criteria';
 import { displayText } from './display-text';
+import { compareText } from './formula/text-compare';
 import { createConditionalFormatEvaluator } from './layout/cf-evaluator';
 import { serialToDate } from './numfmt/date';
 import { isDateFormat } from './numfmt/format';
@@ -57,9 +58,8 @@ export interface FilterMenuModel {
 
 // The checklist scans the whole filter range, as Excel lists every row: the criteria it builds
 // are an inclusion list (`<filters>` lists the shown values), so a value it did not list would be
-// hidden without the user unticking it. One collator sorts the values: `localeCompare` with an
-// options object builds a collator per comparison, which is far slower on a large column.
-const valueCollator = new Intl.Collator(undefined, { sensitivity: 'base' });
+// hidden without the user unticking it. The values sort as Excel orders text (`compareText`, the
+// same order as Data > Sort), which caches what it works out per text so a large column stays fast.
 
 /** Whether a column has any criteria (its drop-down shows the funnel). */
 export const hasFilterCriteria = (column: AutoFilterColumn | undefined): boolean =>
@@ -187,7 +187,7 @@ export function filterMenuModel(
 				? -1
 				: b.number !== undefined
 					? 1
-					: valueCollator.compare(a.text, b.text),
+					: compareText(a.text, b.text),
 	);
 	const icons = [...iconMap.values()].sort((a, b) =>
 		a.iconSet === b.iconSet ? a.iconId - b.iconId : a.iconSet.localeCompare(b.iconSet),

@@ -15,15 +15,50 @@ export type TextRule = 'chars' | 'linguistic';
 export const ruleKey = (text: string, rule: TextRule): string =>
 	rule === 'chars' ? foldText(text) : textKey(text);
 
-/** Excel's order of the ASCII symbols, after the space (the Sort documentation lists it). */
-const SYMBOL_ORDER = ' !"#$%&()*,./:;?@[\\]^_`{|}~+<=>';
-/** Sorted only after every other difference: they never separate otherwise equal text. */
-const IGNORABLE = "'-";
+import { MARK_ORDER_HEX, SYMBOL_ORDER_HEX } from './text-order-tables';
+
+/** Excel's order of the symbols it was measured on (the ASCII ones among them), the space lowest. */
+const SYMBOL_INDEX = new Map(
+	SYMBOL_ORDER_HEX.split(' ').map(
+		(hex, i) => [String.fromCodePoint(parseInt(hex, 16)), i] as const,
+	),
+);
+/**
+ * Hyphens, apostrophes and dashes, in Excel's tie-break order. They have no weight of their own:
+ * they sort only after every other difference ("coop" < "co'op" < "co-op"), and among themselves
+ * in this order (measured between letters, `a-b` to `a` + dash + `b`).
+ */
+const IGNORABLE = "'＇-－−‐‑‧⁃‒–—―";
+/**
+ * Letters that sort as the Latin letter they resemble followed by a character just below "a"
+ * (measured: "o" < "ø" < "oe"), the fraction ordering those among themselves.
+ */
+const NEAR_LETTER = new Map<string, readonly [string, number]>([
+	['đ', ['d', 0.25]],
+	['ð', ['d', 0.5]],
+	['ł', ['l', 0.25]],
+	['ø', ['o', 0.25]],
+	['þ', ['t', 0.25]],
+	['ŋ', ['n', 0.5]],
+	['ƒ', ['f', 0.25]],
+	['ĸ', ['k', 0.25]],
+	['ȷ', ['j', 0.25]],
+	['ǆ', ['d', 0.75]],
+	['ǉ', ['l', 0.5]],
+	['ŉ', ['n', 0.25]],
+]);
+/** Weight of each combining mark among the others; 0 is the dotless i's. */
+const MARK_WEIGHT = new Map(
+	MARK_ORDER_HEX.split(' ').map((hex, i) => [parseInt(hex, 16), i + 1] as const),
+);
+/** The mark weight that follows a plain letter and precedes every accent (dotless i). */
+const DOTLESS = String.fromCharCode(0);
 
 const SYMBOL = 0x100;
 const DIGIT = 0x200;
 const LETTER = 0x300;
-const OTHER_SYMBOL = 0x10_0000;
+/** Symbols outside the measured table: after it, before the digits, by code point. */
+const UNLISTED_SYMBOL = SYMBOL + 0x80;
 const OTHER_LETTER = 0x20_0000;
 
 /** Primary weight of each ASCII code unit (folded), `-1` for the ignorable ones. */
@@ -35,8 +70,8 @@ for (let code = 0; code < 128; code++) {
 	else if (code >= 0x30 && code <= 0x39) ASCII_WEIGHT[code] = DIGIT + code;
 	else if (lower >= 0x61 && lower <= 0x7a) ASCII_WEIGHT[code] = LETTER + lower;
 	else {
-		const at = SYMBOL_ORDER.indexOf(ch);
-		ASCII_WEIGHT[code] = at >= 0 ? SYMBOL + at : code;
+		const at = SYMBOL_INDEX.get(ch);
+		ASCII_WEIGHT[code] = at === undefined ? code : SYMBOL + at;
 	}
 }
 
@@ -52,9 +87,16 @@ const EXPANSIONS: ReadonlyMap<string, string> = new Map([
 	['ﬄ', 'ffl'],
 	['ﬅ', 'st'],
 	['ﬆ', 'st'],
+	['ĳ', 'ij'],
 ]);
 
 const MARK = /\p{M}/u;
+/** Format characters (soft hyphen, joiners): no weight, equal to their absence. */
+const FORMAT = /\p{Cf}/u;
+/** Numbers with no digit form (fractions, Roman numerals): after the digits, before the letters. */
+const NUMERAL = /[\p{Nl}\p{No}]/u;
+const FRACTION = /[¼-¾⅐-⅟]/;
+const NUMERAL_ONLY = /\p{Nl}/u;
 const SYMBOLIC = /[\p{P}\p{S}\p{Z}\p{C}]/u;
 
 function isAllAscii(text: string): boolean {
@@ -96,7 +138,8 @@ export function foldText(text: string): string {
 function linguisticForm(text: string): string {
 	let out = '';
 	for (const ch of text.normalize('NFD')) {
-		const folded = ch.length === 1 ? foldChar(ch) : ch;
+		if (FORMAT.test(ch)) continue;
+		const folded = ch.length === 1 && ch !== 'µ' && !MARK.test(ch) ? foldChar(ch) : ch;
 		out += EXPANSIONS.get(folded) ?? folded;
 	}
 	return out;
@@ -110,30 +153,58 @@ export function textKey(text: string): string {
 	return isAllAscii(text) ? text.toLowerCase() : linguisticForm(text);
 }
 
-/** The letter a full-width form or a katakana stands for, which sorts with it. */
+/**
+ * The character a width, circled or superscript form, or a kana, stands for, which sorts with it:
+ * a variant sorts after it (full-width, superscript), a katakana after hiragana's neighbours is
+ * before the hiragana and a half-width katakana before the katakana.
+ */
 function primaryChar(ch: string): { base: string; variant: number } {
 	const code = ch.codePointAt(0) ?? 0;
-	if (code >= 0xff01 && code <= 0xff5e) return { base: foldChar(ch.normalize('NFKC')), variant: 1 };
 	if (code >= 0x30a1 && code <= 0x30f6)
 		return { base: String.fromCharCode(code - 0x60), variant: -1 };
-	return { base: ch, variant: 0 };
+	if (code < 0x80 || NUMERAL_ONLY.test(ch)) return { base: ch, variant: 0 };
+	const compat = ch.normalize('NFKC');
+	if (compat === ch || compat.length !== 1) return { base: ch, variant: 0 };
+	const kana = compat.charCodeAt(0);
+	if (kana >= 0x30a1 && kana <= 0x30f6 && code >= 0xff66 && code <= 0xff9f)
+		return { base: String.fromCharCode(kana - 0x60), variant: -2 };
+	// Full-width forms sort before the circled and superscript ones.
+	return kana < 0x80
+		? { base: foldChar(compat), variant: code >= 0xff01 && code <= 0xff5e ? 1 : 2 }
+		: { base: ch, variant: 0 };
 }
 
 function weightOf(ch: string): number {
 	const code = ch.codePointAt(0) ?? 0;
 	if (code < 0x80) return ASCII_WEIGHT[code] ?? code;
-	return (SYMBOLIC.test(ch) ? OTHER_SYMBOL : OTHER_LETTER) + code;
+	if (IGNORABLE.includes(ch)) return -1;
+	const listed = SYMBOL_INDEX.get(ch);
+	if (listed !== undefined) return SYMBOL + listed;
+	if (FRACTION.test(ch)) return DIGIT + 0x30 + 0.5;
+	if (NUMERAL.test(ch)) return DIGIT + 0x40 + code / 0x2_0000;
+	if (SYMBOLIC.test(ch)) return UNLISTED_SYMBOL + code / 0x2_0000;
+	// Kana sort after Cyrillic and before Hebrew, in the order of the hiragana block.
+	if (code >= 0x3041 && code <= 0x3096) return OTHER_LETTER + 0x530 + code - 0x3041;
+	return OTHER_LETTER + code;
 }
+
+/** The weight of a combining mark among the accents; unlisted marks come last, by code point. */
+const markChar = (ch: string): string => {
+	const code = ch.codePointAt(0) ?? 0;
+	return String.fromCharCode(MARK_WEIGHT.get(code) ?? 0x400 + (code & 0x3fff));
+};
 
 /** Each level of a linguistic comparison, most significant first. */
 interface Levels {
 	primary: number[];
 	/** The accents after each primary character. */
 	marks: string[];
-	/** Hyphens and apostrophes with their positions among the primary characters. */
+	/** Hyphens, apostrophes and dashes: their distance from the end, in primary characters, and kind. */
 	ignorable: number[];
 	/** Full-width and katakana forms by position. */
 	variant: number[];
+	/** 1 for each upper-case primary character, 0 lower (compared only by a case-sensitive sort). */
+	upper: number[];
 }
 
 /** Recent texts' levels: a sort or a binary search compares the same texts many times. */
@@ -150,23 +221,50 @@ function levels(text: string): Levels {
 }
 
 function computeLevels(text: string): Levels {
-	const out: Levels = { primary: [], marks: [], ignorable: [], variant: [] };
-	for (const ch of linguisticForm(text)) {
-		if (MARK.test(ch)) {
-			const last = out.marks.length - 1;
-			if (last >= 0) out.marks[last] += ch;
-			continue;
+	const out: Levels = { primary: [], marks: [], ignorable: [], variant: [], upper: [] };
+	const found: { at: number; kind: number }[] = [];
+	for (const raw of text.normalize('NFD')) {
+		if (FORMAT.test(raw)) continue;
+		// Final sigma sorts between the lower and the upper case sigma (measured).
+		const upper = raw === raw.toLowerCase() ? (raw === 'ς' ? 0.5 : 0) : 1;
+		// The micro sign is a symbol here, not the Greek mu it folds to.
+		const folded = raw.length === 1 && raw !== 'µ' && !MARK.test(raw) ? foldChar(raw) : raw;
+		for (const ch of EXPANSIONS.get(folded) ?? folded) {
+			if (MARK.test(ch)) {
+				const last = out.marks.length - 1;
+				if (last >= 0) out.marks[last] += markChar(ch);
+				continue;
+			}
+			if (ch === 'ı') {
+				// The dotless i is an i that sorts before every accented one.
+				out.primary.push(weightOf('i'));
+				out.marks.push(DOTLESS);
+				out.variant.push(0);
+				out.upper.push(upper);
+				continue;
+			}
+			const near = NEAR_LETTER.get(ch);
+			if (near) {
+				out.primary.push(LETTER + near[0].charCodeAt(0), LETTER + 0x60 + near[1]);
+				out.marks.push('', '');
+				out.variant.push(0, 0);
+				out.upper.push(upper, upper);
+				continue;
+			}
+			const { base, variant } = primaryChar(ch);
+			const weight = weightOf(base);
+			if (weight < 0) {
+				found.push({ at: out.primary.length, kind: IGNORABLE.indexOf(ch) });
+				continue;
+			}
+			out.primary.push(weight);
+			out.marks.push('');
+			out.variant.push(variant);
+			out.upper.push(upper);
 		}
-		const { base, variant } = primaryChar(ch);
-		const weight = weightOf(base);
-		if (weight < 0) {
-			out.ignorable.push(out.primary.length * 2 + (ch === '-' ? 1 : 0));
-			continue;
-		}
-		out.primary.push(weight);
-		out.marks.push('');
-		out.variant.push(variant);
 	}
+	// Among texts that differ only by these, the one whose mark is nearer the end comes first.
+	for (const { at, kind } of found) out.ignorable.push((out.primary.length - at) * 16 + kind);
 	return out;
 }
 
@@ -217,18 +315,24 @@ function compareAsciiPrefix(a: string, b: string): number | undefined {
 	return 0;
 }
 
-/** Excel's case-insensitive linguistic order of two texts: negative, 0 or positive. */
-export function compareText(a: string, b: string): number {
+/**
+ * Excel's linguistic order of two texts: negative, 0 or positive. Case-insensitive, as formulas
+ * and Data > Sort compare; `caseSensitive` (Sort's "Case sensitive" option) puts lower case first
+ * between texts the letters and accents of which are equal, before width forms and hyphens break
+ * the tie.
+ */
+export function compareText(a: string, b: string, caseSensitive = false): number {
 	if (a === b) return 0;
 	const prefix = compareAsciiPrefix(a, b);
 	if (prefix) return prefix;
-	if (prefix === 0 && a.toLowerCase() === b.toLowerCase()) return 0;
+	if (prefix === 0 && !caseSensitive && a.toLowerCase() === b.toLowerCase()) return 0;
 	const la = levels(a);
 	const lb = levels(b);
 	return (
 		compareLists(la.primary, lb.primary) ||
 		compareLists(la.marks, lb.marks) ||
-		compareLists(la.ignorable, lb.ignorable) ||
-		compareLists(la.variant, lb.variant)
+		(caseSensitive ? compareLists(la.upper, lb.upper) : 0) ||
+		compareLists(la.variant, lb.variant) ||
+		compareLists(la.ignorable, lb.ignorable)
 	);
 }

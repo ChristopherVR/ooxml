@@ -118,6 +118,12 @@ export function applyFunction(spec: FunctionSpec, args: Value[], ctx: CallContex
 	const fn = spec.fn;
 	if (!fn) return ERR.VALUE;
 	const lifted: Matrix[] = [];
+	const scalarRefs = spec.scalarRefParams;
+	if (scalarRefs)
+		for (const i of scalarRefs) {
+			const arg = args[i];
+			if (arg instanceof RefValue && !arg.isCell()) return ERR.VALUE;
+		}
 	for (let i = 0; i < args.length; i++) {
 		if (paramKind(spec, i) !== 'value') continue;
 		let arg = args[i] as Value;

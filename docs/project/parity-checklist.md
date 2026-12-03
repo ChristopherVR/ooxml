@@ -577,13 +577,40 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       `regex/differential.test.ts` (3,000 random patterns against the browser's matcher).
 - [ ] **P2** Engine limits Excel does not have: a formula's work budget makes MMULT of two
       arrays larger than about 1,400 by 1,400, and MDETERM or MINVERSE larger than about 840 by
-      840, `#NUM!`; a LAMBDA recursing past the JavaScript stack (about 700 levels) is `#NUM!`
-      where Excel still allows 1,000 (`excel-p4-recursion-cases.txt`). Only the calculation on
-      open has a time limit: a recalculation after an edit of a workbook with many slow formulas
-      (each within its budget) still runs to the end on the page.
-- [ ] **P2** Data Sort, the AutoFilter value list and Find still compare text with the browser's
-      accent-insensitive collation (`src/core/xlsx/edit/sort-keys.ts`, `filter-menu.ts`), not the
-      linguistic rule formulas use; Excel's behaviour there has not been measured.
+      840, `#NUM!` (left: raising them risks freezing the page, and Excel's own limit there was
+      not found). Excel's LAMBDA recursion limit was measured (4,094 levels for a plain recursion,
+      5,459 for a tail call, then `#NUM!`, not 1,000;
+      `__fixtures__/excel-lambda-recursion.json`, `record-xlsx-lambda-recursion.ps1`) and the
+      engine now stops at the same depth deterministically (`MAX_LAMBDA_DEPTH`, 4,095 nested
+      calls), but the JavaScript stack ends a recursion first, at about 700 levels (`#NUM!`):
+      reaching Excel's depth needs an evaluator that does not recurse on the JavaScript stack.
+      Only the calculation on open has a time limit: a recalculation after an edit of a workbook
+      with many slow formulas (each within its budget) still runs to the end on the page, because
+      stopping early would leave the formulas it did not reach with stale values (an interrupted
+      post-edit recalculation needs a resumable dirty queue and a visible calculating state).
+- [x] **P2** Data Sort and the AutoFilter value list order text with the one comparison formulas
+      use (`formula/text-compare.ts` `compareText`, used by `edit/sort-keys.ts`,
+      `filter-menu.ts` and the slicer item list), not the browser's collation. Measured against
+      Excel 16: Data > Sort (ascending, descending, case sensitive) and SORT() give the same order
+      on 129 texts (accents, case, hyphens and apostrophes, digits in text, symbols, full and half
+      width, kana, ligatures, ß/ss, sigma forms), and the `<` matrix of that list and of
+      lists of 700 single characters, accents, letters, dashes and hyphen positions; 0 of the
+      recorded pairs differ (`__fixtures__/excel-text-order.json`,
+      `formula/text-order-excel.test.ts`, `record-xlsx-text-order-*.ps1`, `record-xlsx-text-sort.ps1`).
+      Fixed on the way (formulas and SORT changed too): non-ASCII symbols, currency and
+      punctuation now sort as Excel's symbol block, acute before grave and the other accents in
+      Excel's mark order, hyphens, apostrophes and dashes tie-break by distance from the end,
+      the dotless i, the Latin letters with a stroke, half-width kana, kana before Hebrew,
+      width variants before hyphen ties, and case sensitivity between the accent and width
+      levels (lower first). Find was measured too (Range.Find, 136 cases: whole cell or part,
+      match case, wildcards, accents, widths, ligatures, hyphens): it matches character by
+      character with simple case folding and ignores nothing, which is what Find already did;
+      only the Kelvin sign (`K` matches `k`) differed, fixed with the `u` flag
+      (`edit/find-excel.test.ts`). 100,000 texts sort in about the time of the browser
+      collator (120 to 180 ms). Still unmeasured: the order of rarer symbols (arrows, maths,
+      shapes sort after the measured block, by code point), scripts beyond Latin, Greek, Cyrillic,
+      kana, Hebrew, Arabic, Thai, Hangul and Han, and whether the drop-down merges case variants
+      (Excel's list is not readable through COM).
 - [x] **P2** `INFO`, `ASC`, `DBCS`, `JIS`, `PHONETIC` and `EUROCONVERT` are implemented locally
       (`formula/functions/info.ts`, `text-east-asian.ts`, `euroconvert.ts`; unit tests in
       `info-east-asian-euro.test.ts`; regenerated `docs/xlsx/functions.md`). `INFO("directory")`
@@ -603,11 +630,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       requests: when a host does not supply a provider, cached results survive initial loading and
       newly entered formulas return `#NAME?`. `TRIMRANGE` now also returns a trimmed `RefValue`
       for single-area references.
-- [ ] **P2** `EDATE` (and likely `EOMONTH`) over a spill range (`EDATE(A2#, 1)`): the engine lifts
-      the call over each element and spills dates, where the samples saw Excel show 0. The cause
-      is not established (Excel's handling of ranges in these Analysis ToolPak arguments, or how
-      the saved formula is flagged as dynamic); confirm with a file Excel saves before changing
-      the lift (`xlsx/formula/functions/datetime.ts`).
+- [x] **P2** `EDATE(A2#, 1)` and the other Analysis ToolPak date functions over ranges: measured
+      with files Excel saves (`Range.Formula2` and `Range.Formula`, `HasSpill`, the saved XML,
+      `record-xlsx-date-spill.ps1`, `__fixtures__/excel-date-spill-results.json`, 56 formulas).
+      Excel gives `#VALUE!` (one cell, no spill, no implicit intersection, no `cm` flag in the
+      saved XML) when a multi-cell reference or spill reference is passed to the date (and months,
+      days, return-type, basis) arguments of EDATE, EOMONTH, WORKDAY, WORKDAY.INTL, NETWORKDAYS,
+      NETWORKDAYS.INTL, YEARFRAC and WEEKNUM, while a computed array (`SEQUENCE`, `A2#+0`, a
+      constant, `INDEX(range,{1;2;3})`) lifts the call and spills. DAY, MONTH, WEEKDAY, ISOWEEKNUM,
+      DATEDIF, DAYS, DAYS360, HOUR and the like lift references normally. The engine follows
+      this (`FunctionSpec.scalarRefParams`, `formula/date-range-args.test.ts`). Still different:
+      a multi-cell reference mixed with a computed array (`NETWORKDAYS(A2#, A2#+10)`) gives
+      `#VALUE!` for the first element and position-dependent values after it in Excel (the
+      engine gives `#VALUE!` for the call); `DATE` and `TIME` with a huge array month or hour
+      are `#NUM!` in Excel; `EDATE(TAKE(A2#,2),1)` is `#VALUE!` in Excel (TAKE returns a reference).
 
 ### Editing and behaviour
 

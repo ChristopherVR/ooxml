@@ -58,6 +58,8 @@ function scan(node: FormulaAst, native: boolean): Scan {
 			node.args.forEach((arg, i) => {
 				const s = scan(arg, inner);
 				needs ||= s.needs;
+				// A multi-cell reference there is #VALUE!, never a lifted or intersected value.
+				if (spec?.scalarRefParams?.includes(i) && arg.type === 'ref') return;
 				if (spec && !spec.lazy && paramKind(spec, i) === 'value' && s.multi) {
 					multi = true;
 					if (!inner) needs = true;

@@ -2,6 +2,7 @@
 // and case sensitivity. Colour and icon levels put the matching rows first (ascending, "On Top")
 // or last (descending, "On Bottom") and leave the rest in their order.
 import { cellFillColor, cellFontColor } from '../filter-criteria';
+import { compareText } from '../formula/text-compare';
 import type { ConditionalFormatResult } from '../layout/types';
 import type { Cell, CellValue, SortBy, Workbook } from '../model';
 import { isCellError } from '../model';
@@ -39,9 +40,6 @@ function rank(value: CellValue): number {
 	if (isCellError(value)) return 3;
 	return 4;
 }
-
-const collator = new Intl.Collator(undefined, { sensitivity: 'base' });
-const caseCollator = new Intl.Collator(undefined, { sensitivity: 'variant', caseFirst: 'lower' });
 
 const isBlank = (value: CellValue): boolean => value === null || value === '';
 
@@ -85,7 +83,8 @@ function listRank(lookup: ListLookup, value: CellValue, caseSensitive: boolean):
 
 /**
  * Compares two cell values as Excel's sort does. Blanks always sort last, whatever the direction;
- * text compares case-insensitively unless `caseSensitive` (lower case first), and values found
+ * text compares as formulas do (`compareText`, measured against Data > Sort), case-insensitively
+ * unless `caseSensitive` (lower case first), and values found
  * in a custom list come first, in list order.
  */
 export function compareCellValues(
@@ -124,7 +123,7 @@ function compareRanked(
 		if (ra !== rb) result = ra - rb;
 		else if (typeof a === 'number' && typeof b === 'number') result = a - b;
 		else if (typeof a === 'string' && typeof b === 'string')
-			result = collator.compare(a, b) || (caseSensitive ? caseCollator.compare(a, b) : 0);
+			result = compareText(a, b, caseSensitive);
 		else if (typeof a === 'boolean' && typeof b === 'boolean') result = Number(a) - Number(b);
 		else result = 0;
 	}

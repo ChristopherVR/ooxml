@@ -32,6 +32,13 @@ import {
 const MAX_NAME_DEPTH = 32;
 /** What one LAMBDA call costs of the formula's work budget (measured, in nanoseconds). */
 const LAMBDA_CALL_WORK = 500;
+/**
+ * Nested LAMBDA invocations Excel evaluates before #NUM!: 4,095 for a plain recursion, 5,460 for a
+ * tail call (measured, `__fixtures__/excel-lambda-recursion.json`). One limit for both, the lower
+ * one, so a recursion ends the same way on a host with a deeper stack than the page's.
+ */
+export const MAX_LAMBDA_DEPTH = 4095;
+let lambdaDepth = 0;
 /** Uncached defined-name evaluations one formula may start before it gives up with `#NAME?`. */
 const MAX_NAME_WORK = 100_000;
 /** Names that read the clock, a random source or RTD are not memoized (they differ per reference). */
@@ -224,7 +231,13 @@ export function invokeLambda(callee: Value, args: Value[], frame: Frame): Value 
 		// A parameter with no argument (or an empty slot) is "omitted" for ISOMITTED.
 		if (args[i] === undefined || args[i] === null) scope.set(OMITTED_PREFIX + param, true);
 	});
-	return evaluateNode(callee.body, { ...frame, scope, root: undefined });
+	if (lambdaDepth >= MAX_LAMBDA_DEPTH) return ERR.NUM;
+	lambdaDepth++;
+	try {
+		return evaluateNode(callee.body, { ...frame, scope, root: undefined });
+	} finally {
+		lambdaDepth--;
+	}
 }
 
 /** Extends a scope with one variable. */

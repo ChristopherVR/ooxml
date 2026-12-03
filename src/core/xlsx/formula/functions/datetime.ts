@@ -1,7 +1,7 @@
 import { localDateToSerial, serialSeconds, serialToYmd } from '../date-serial';
 import { parseNumberText } from '../text-number';
 import { ERR, fail, isError } from '../values';
-import { num, optNum, scalar, spec, str } from './helpers';
+import { num, optNum, scalar, spec, str, withScalarRefs } from './helpers';
 import { WORKDAY_FUNCTIONS } from './workdays';
 import type { FunctionSpec } from './types';
 
@@ -150,35 +150,44 @@ export const DATETIME_FUNCTIONS: FunctionSpec[] = [
 		2,
 		(args, ctx) => weekday(serialArg(args[0]), Math.trunc(optNum(args, 1, 1)), ctx),
 	),
-	spec(
-		'WEEKNUM',
-		C,
-		'WEEKNUM(serial_number, [return_type])',
-		'The week number of the year.',
-		1,
-		2,
-		(args, ctx) => weekNum(serialArg(args[0]), Math.trunc(optNum(args, 1, 1)), ctx),
+	withScalarRefs(
+		[0, 1],
+		spec(
+			'WEEKNUM',
+			C,
+			'WEEKNUM(serial_number, [return_type])',
+			'The week number of the year.',
+			1,
+			2,
+			(args, ctx) => weekNum(serialArg(args[0]), Math.trunc(optNum(args, 1, 1)), ctx),
+		),
 	),
 	spec('ISOWEEKNUM', C, 'ISOWEEKNUM(date)', 'The ISO week number of the year.', 1, 1, (args, ctx) =>
 		isoWeek(serialArg(args[0]), ctx),
 	),
-	spec(
-		'EDATE',
-		C,
-		'EDATE(start_date, months)',
-		'The date a number of months away.',
-		2,
-		2,
-		(args, ctx) => addMonths(num(args[0]), num(args[1]), ctx, false),
+	withScalarRefs(
+		[0, 1],
+		spec(
+			'EDATE',
+			C,
+			'EDATE(start_date, months)',
+			'The date a number of months away.',
+			2,
+			2,
+			(args, ctx) => addMonths(num(args[0]), num(args[1]), ctx, false),
+		),
 	),
-	spec(
-		'EOMONTH',
-		C,
-		'EOMONTH(start_date, months)',
-		'The last day of a month a number of months away.',
-		2,
-		2,
-		(args, ctx) => addMonths(num(args[0]), num(args[1]), ctx, true),
+	withScalarRefs(
+		[0, 1],
+		spec(
+			'EOMONTH',
+			C,
+			'EOMONTH(start_date, months)',
+			'The last day of a month a number of months away.',
+			2,
+			2,
+			(args, ctx) => addMonths(num(args[0]), num(args[1]), ctx, true),
+		),
 	),
 	spec(
 		'DATEDIF',
@@ -213,14 +222,17 @@ export const DATETIME_FUNCTIONS: FunctionSpec[] = [
 				ctx,
 			),
 	),
-	spec(
-		'YEARFRAC',
-		C,
-		'YEARFRAC(start_date, end_date, [basis])',
-		'The fraction of a year between dates.',
-		2,
-		3,
-		(args, ctx) =>
-			yearFrac(serialArg(args[0]), serialArg(args[1]), Math.trunc(optNum(args, 2, 0)), ctx),
+	withScalarRefs(
+		[0, 1, 2],
+		spec(
+			'YEARFRAC',
+			C,
+			'YEARFRAC(start_date, end_date, [basis])',
+			'The fraction of a year between dates.',
+			2,
+			3,
+			(args, ctx) =>
+				yearFrac(serialArg(args[0]), serialArg(args[1]), Math.trunc(optNum(args, 2, 0)), ctx),
+		),
 	),
 ];
