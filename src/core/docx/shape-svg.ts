@@ -207,14 +207,23 @@ function appendShapeContent(
 			.join(' ');
 		const group = appendSvg(parent, 'g', transform ? { transform } : {});
 		spec.groupChildren.forEach((child, index) => {
+			const turnedPicture =
+				child.shape.picturePart && Math.abs(child.shape.rotation ?? 0) % 180 === 90;
+			// At a quarter turn Word scales the picture along the group's page axes.
+			const width = Math.max(0.01, child.widthPx * (turnedPicture ? sy : sx));
+			const height = Math.max(0.01, child.heightPx * (turnedPicture ? sx : sy));
+			const x =
+				(child.xPx - extent.xPx) * sx + (turnedPicture ? (child.widthPx * sx - width) / 2 : 0);
+			const y =
+				(child.yPx - extent.yPx) * sy + (turnedPicture ? (child.heightPx * sy - height) / 2 : 0);
 			const childGroup = appendSvg(group, 'g', {
-				transform: `translate(${round((child.xPx - extent.xPx) * sx)} ${round((child.yPx - extent.yPx) * sy)})`,
+				transform: `translate(${round(x)} ${round(y)})`,
 			});
 			appendShapeContent(
 				childGroup,
 				child.shape,
-				Math.max(0.01, child.widthPx * sx),
-				Math.max(0.01, child.heightPx * sy),
+				width,
+				height,
 				theme,
 				defs,
 				`${idPrefix}-${index}`,

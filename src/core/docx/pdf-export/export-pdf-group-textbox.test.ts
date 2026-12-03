@@ -170,6 +170,24 @@ it('exports a cropped and rotated picture in a drawing group and preserves it wh
 	});
 });
 
+it('scales a quarter-turn picture along the enclosing group axes like Word', async () => {
+	const drawing = GROUP_PICTURE.replace('<a:srcRect l="25000"/>', '');
+	const { model, media } = await loadDocx(makeDocxBytes(true, false, drawing));
+	const paragraph = expectParagraph(model.blocks[0]);
+	const group = must(paragraph.runs[0]?.image, 'drawing group');
+	group.heightPx *= 2;
+	const { bytes } = await exportDocxPdf(model, { media: media! });
+	const { images } = await (await openPdf(bytes)).page(0);
+	expect(images).toEqual([
+		expect.objectContaining({
+			x: expect.closeTo(270),
+			y: expect.closeTo(108),
+			width: expect.closeTo(36),
+			height: expect.closeTo(144),
+		}),
+	]);
+});
+
 describe('PDF export of a grouped text box (#565)', () => {
 	it('preserves run formatting and top anchor just like a standalone text box', async () => {
 		const groupedModel = (await loadDocx(makeDocxBytes(true))).model;
