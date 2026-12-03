@@ -164,6 +164,7 @@ export class FormatDialogs {
 			}),
 			columns: createColumnsDialog({
 				...(host.columns ?? { section: () => undefined, canEdit: () => false, apply: () => {} }),
+				gutterAtTop: () => host.model()?.gutterAtTop,
 				restoreFocus: () => focusView(host.view()),
 			}),
 			multilevelList: createMultilevelListDialog(

@@ -23,6 +23,7 @@ const WRITABLE = new Set([
 	'headerDistanceTwips',
 	'footerDistanceTwips',
 	'gutterTwips',
+	'rtlGutter',
 	'columns',
 	'documentLineGrid',
 	'footnoteColumns',

@@ -83,6 +83,8 @@ export interface SectionProperties {
 	headerDistanceTwips?: Twips;
 	footerDistanceTwips?: Twips;
 	gutterTwips?: Twips;
+	/** Place a side gutter on the right (`w:rtlGutter`). */
+	rtlGutter?: boolean;
 	/** Printer-specific tray numbers from w:paperSrc. */
 	paperSource?: { first?: number; other?: number };
 	columns: SectionColumns;

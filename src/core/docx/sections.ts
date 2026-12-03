@@ -169,6 +169,7 @@ function parseOneSection(section: XmlElement, endsAtBlockId: string): RawSection
 		...(headerDistance !== undefined ? { headerDistanceTwips: headerDistance } : {}),
 		...(footerDistance !== undefined ? { footerDistanceTwips: footerDistance } : {}),
 		...(gutter !== undefined ? { gutterTwips: gutter } : {}),
+		...(onOffElement(first(section, 'rtlGutter')) === true ? { rtlGutter: true } : {}),
 		...(firstTray !== undefined || otherTray !== undefined
 			? {
 					paperSource: {

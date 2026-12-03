@@ -36,7 +36,7 @@ export function pageSetupChange(
 			if (value === 'left' || value === 'right')
 				return withSection(model, index, (part) => ({
 					...part,
-					columns: unequalColumnPreset(part, value),
+					columns: unequalColumnPreset(part, value, model.gutterAtTop),
 				}));
 			return setColumns(model, index, Math.max(1, Number(value) || 1));
 		case 'numberFormat':

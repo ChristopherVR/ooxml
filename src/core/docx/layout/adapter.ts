@@ -1051,10 +1051,11 @@ export function adaptDocumentModel(
 			reportOnce(
 				'Independent footnote column counts are preserved but ignored in measured compatibility modes 12 and 14; Print Layout attaches notes to body columns.',
 			);
-		const footnoteWidth =
-			twipsToPx(section.pageWidthTwips) -
-			twipsToPx(section.marginLeftTwips) -
-			twipsToPx(section.marginRightTwips);
+		const gutter = twipsToPx(section.gutterTwips ?? NO_TWIPS);
+		const sideGutter = model.gutterAtTop ? 0 : gutter;
+		const marginLeft = twipsToPx(section.marginLeftTwips) + (section.rtlGutter ? 0 : sideGutter);
+		const marginRight = twipsToPx(section.marginRightTwips) + (section.rtlGutter ? sideGutter : 0);
+		const footnoteWidth = twipsToPx(section.pageWidthTwips) - marginLeft - marginRight;
 		if (
 			modernFootnoteSeparator &&
 			section.footnoteColumns &&
@@ -1115,10 +1116,10 @@ export function adaptDocumentModel(
 			page: {
 				widthPx: twipsToPx(section.pageWidthTwips),
 				heightPx: twipsToPx(section.pageHeightTwips),
-				marginTopPx: twipsToPx(section.marginTopTwips),
-				marginRightPx: twipsToPx(section.marginRightTwips),
+				marginTopPx: twipsToPx(section.marginTopTwips) + (model.gutterAtTop ? gutter : 0),
+				marginRightPx: marginRight,
 				marginBottomPx: twipsToPx(section.marginBottomTwips),
-				marginLeftPx: twipsToPx(section.marginLeftTwips),
+				marginLeftPx: marginLeft,
 			},
 			...(section.columns.count > 1
 				? {

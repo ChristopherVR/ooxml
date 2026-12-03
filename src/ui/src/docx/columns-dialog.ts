@@ -22,6 +22,7 @@ import {
 
 export interface ColumnsHost {
 	section(): SectionProperties | undefined;
+	gutterAtTop?(): boolean | undefined;
 	canEdit(): boolean;
 	apply(columns: SectionColumns, footnoteColumns?: number): void;
 	restoreFocus(): void;
@@ -61,7 +62,7 @@ export function createColumnsDialog(host: ColumnsHost): FormatDialog {
 	let source: SectionProperties | undefined;
 	let draft: ColumnDraft = { widths: [], gaps: [] };
 	let controls: { width: HTMLInputElement; gap: HTMLInputElement; group: HTMLElement }[] = [];
-	const total = () => (source ? columnTextWidth(source) : 0);
+	const total = () => (source ? columnTextWidth(source, host.gutterAtTop?.()) : 0);
 	const validCount = () =>
 		count.value !== '' &&
 		Number.isInteger(Number(count.value)) &&
@@ -211,7 +212,7 @@ export function createColumnsDialog(host: ColumnsHost): FormatDialog {
 			gap.value = String((source.columns.spacingTwips ?? 720) / 1440);
 			equal.input.checked = source.columns.equalWidth;
 			separator.input.checked = Boolean(source.columns.separator);
-			draft = readColumnDraft(source);
+			draft = readColumnDraft(source, host.gutterAtTop?.());
 			renderIndividual();
 			validate();
 			setDialogOpen(element, true);

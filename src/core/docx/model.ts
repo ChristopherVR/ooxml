@@ -181,6 +181,8 @@ export interface DocumentModel {
 	mailMerge?: import('./mail-merge/settings').MailMergeSettings;
 	/** Whether `settings.xml` requests separate even-page headers/footers (`w:evenAndOddHeaders`). */
 	evenAndOddHeaders?: boolean;
+	/** Place the section gutter above the text (`w:gutterAtTop`). */
+	gutterAtTop?: boolean;
 	/** `w:autoHyphenation` in settings.xml: Word hyphenates words at line ends. */
 	autoHyphenation?: boolean;
 	/** Document default interval for tab stops. */

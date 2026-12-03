@@ -1,19 +1,20 @@
 import { twips } from '../units/units';
 import type { SectionColumns, SectionProperties } from './section-model';
 
-export const columnTextWidth = (section: SectionProperties): number =>
+export const columnTextWidth = (section: SectionProperties, gutterAtTop = false): number =>
 	section.pageWidthTwips -
 	section.marginLeftTwips -
 	section.marginRightTwips -
-	(section.gutterTwips ?? 0);
+	(gutterAtTop ? 0 : (section.gutterTwips ?? 0));
 
 /** Word's Left/Right presets reserve one third of the text width for the narrow column. */
 export function unequalColumnPreset(
 	section: SectionProperties,
 	preset: 'left' | 'right',
+	gutterAtTop = false,
 ): SectionColumns {
 	const gap = 720;
-	const available = columnTextWidth(section) - gap;
+	const available = columnTextWidth(section, gutterAtTop) - gap;
 	const narrow = Math.round(available / 3);
 	const wide = available - narrow;
 	return {
@@ -50,9 +51,9 @@ export function equalColumnDraft(total: number, count: number, gap: number): Col
 		gaps: Array.from({ length: count }, (_, i) => (i === count - 1 ? 0 : gap)),
 	};
 }
-export function readColumnDraft(section: SectionProperties): ColumnDraft {
+export function readColumnDraft(section: SectionProperties, gutterAtTop = false): ColumnDraft {
 	const fallback = equalColumnDraft(
-		columnTextWidth(section),
+		columnTextWidth(section, gutterAtTop),
 		section.columns.count,
 		section.columns.spacingTwips ?? 720,
 	);

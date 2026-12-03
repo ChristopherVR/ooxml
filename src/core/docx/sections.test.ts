@@ -73,6 +73,34 @@ describe('sections', () => {
 	});
 
 	it.each([
+		['', '', [100, 68 / 3, 48]],
+		['<w:rtlGutter/>', '', [28, 284 / 3, 48]],
+		['<w:rtlGutter/>', '<w:gutterAtTop/>', [28, 68 / 3, 120]],
+	])(
+		'places the gutter outside the Word text area (%s %s)',
+		async (rtlGutter, gutterAtTop, margins) => {
+			const zip = new JSZip();
+			zip.file(
+				'word/document.xml',
+				`<w:document xmlns:w="${ns}"><w:body><w:p><w:r><w:t>Text</w:t></w:r></w:p><w:sectPr><w:pgMar w:left="420" w:right="340" w:top="720" w:gutter="1080"/>${rtlGutter}</w:sectPr></w:body></w:document>`,
+			);
+			zip.file('word/settings.xml', `<w:settings xmlns:w="${ns}">${gutterAtTop}</w:settings>`);
+			const loaded = await loadDocx(await zip.generateAsync({ type: 'uint8array' }));
+			const page = layoutDocumentModel(loaded.model, createFakeMeasurer()).pages[0];
+			expect([page?.marginLeftPx, page?.marginRightPx, page?.marginTopPx]).toEqual(margins);
+			const section = loaded.model.sections?.[0];
+			expect(section?.rtlGutter ?? false).toBe(Boolean(rtlGutter));
+			expect(loaded.model.gutterAtTop ?? false).toBe(Boolean(gutterAtTop));
+			if (!section) throw new Error('Expected section');
+			section.rtlGutter = !section.rtlGutter;
+			loaded.model.gutterAtTop = !loaded.model.gutterAtTop;
+			const reopened = (await loadDocx(await loaded.save())).model;
+			expect(reopened.sections?.[0]?.rtlGutter ?? false).toBe(!rtlGutter);
+			expect(reopened.gutterAtTop ?? false).toBe(!gutterAtTop);
+		},
+	);
+
+	it.each([
 		['', 3],
 		['Section end', 4],
 	])('lays out a manual page break before a section marker with text %j', async (text, pages) => {

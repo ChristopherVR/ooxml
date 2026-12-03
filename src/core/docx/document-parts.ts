@@ -44,6 +44,7 @@ async function readPart(zip: JSZip, path: string): Promise<string | undefined> {
 
 interface SettingsInfo extends CompatibilitySettings {
 	evenAndOddHeaders: boolean;
+	gutterAtTop?: boolean;
 	autoHyphenation: boolean;
 	hyphenationZoneTwips?: Twips;
 	consecutiveHyphenLimit?: number;
@@ -74,6 +75,7 @@ function parseSettingsFromRoot(root: XmlElement | null | undefined): SettingsInf
 		...readCompatibilitySettings(first(root, 'compat')),
 		...(kinsoku ? { kinsoku } : {}),
 		evenAndOddHeaders: onOffElement(first(root, 'evenAndOddHeaders')) === true,
+		...(onOffElement(first(root, 'gutterAtTop')) === true ? { gutterAtTop: true } : {}),
 		autoHyphenation: onOffElement(first(root, 'autoHyphenation')) === true,
 		...(hyphenationZoneTwips !== undefined ? { hyphenationZoneTwips } : {}),
 		...(consecutiveHyphenLimit !== undefined ? { consecutiveHyphenLimit } : {}),
@@ -129,6 +131,7 @@ export interface DocumentPartsResult extends CompatibilitySettings {
 	footnoteNumFmt?: StNumberFormat;
 	endnoteNumFmt?: StNumberFormat;
 	evenAndOddHeaders?: boolean;
+	gutterAtTop?: boolean;
 	autoHyphenation?: boolean;
 	hyphenationZoneTwips?: Twips;
 	consecutiveHyphenLimit?: number;
@@ -247,6 +250,7 @@ export async function parseDocumentParts(
 		...(settings.footnoteNumFmt ? { footnoteNumFmt: settings.footnoteNumFmt } : {}),
 		...(settings.endnoteNumFmt ? { endnoteNumFmt: settings.endnoteNumFmt } : {}),
 		...(settings.evenAndOddHeaders ? { evenAndOddHeaders: true } : {}),
+		...(settings.gutterAtTop ? { gutterAtTop: true } : {}),
 		...(settings.autoHyphenation ? { autoHyphenation: true } : {}),
 		...(settings.hyphenationZoneTwips !== undefined
 			? { hyphenationZoneTwips: settings.hyphenationZoneTwips }

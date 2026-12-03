@@ -77,6 +77,15 @@ export function writeSectionProperties(
 	// stays as the source wrote it (editing a header's text leaves the page setup alone).
 	const changed = (...keys: (keyof SectionProperties)[]) =>
 		!base || keys.some((key) => JSON.stringify(section[key]) !== JSON.stringify(base[key]));
+	if (changed('rtlGutter')) {
+		if (section.rtlGutter)
+			child(doc, sectPr, 'rtlGutter', [
+				'docGrid',
+				'printerSettings',
+				'sectPrChange',
+			]).removeAttributeNS(WORD_NS, 'val');
+		else for (const element of children(sectPr, 'rtlGutter')) sectPr.removeChild(element);
+	}
 	if (changed('documentLineGrid')) {
 		const grid = section.documentLineGrid;
 		if (grid) {
