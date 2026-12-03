@@ -19,7 +19,7 @@ import {
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const TEMPLATE_HTML =
-	'<title>{{title}}</title><h1>{{titleHtml}}</h1><p>{{meta}}</p>{{hero}}<ul>{{toc}}</ul><main>{{body}}</main><meta content="{{description}}">';
+	'<title>{{title}}</title><h1>{{titleHtml}}</h1><p>{{meta}}</p>{{hero}}{{contents}}<main>{{body}}</main><meta content="{{description}}">';
 
 test('slugs follow GitHub: lower case, punctuation dropped, spaces to hyphens, repeats numbered', () => {
 	assert.equal(slug('Platform: ooxml-core'), 'platform-ooxml-core');

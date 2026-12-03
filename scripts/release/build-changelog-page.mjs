@@ -204,23 +204,23 @@ export function renderCombinedChangelogPage(
 ) {
 	const ctx = { link: (url) => url };
 	const latestDate = days[0]?.date ?? '';
-	const versionSummary = latestVersions.length
-		? `<span><strong>Latest:</strong> ${latestVersions.map((v) => `<code>${escapeHtml(v)}</code>`).join(' · ')}</span>`
+	const versions = latestVersions.length
+		? `<p class="changelog-packages"><span>Latest packages</span> ${latestVersions.map((v) => `<code>${escapeHtml(v)}</code>`).join(' ')}</p>`
 		: '';
 	const dateSummary = latestDate
-		? `<span><strong>Updated:</strong> <time datetime="${escapeHtml(latestDate)}">${escapeHtml(formatDate(latestDate))}</time></span>`
+		? `<span>Updated <time datetime="${escapeHtml(latestDate)}">${escapeHtml(formatDate(latestDate))}</time></span>`
 		: '';
 
-	const postCards = posts.length
-		? `<section class="post-section" aria-labelledby="release-highlights"><h2 id="release-highlights">Release highlights</h2><ul class="pillars">${posts
+	const highlights = posts.length
+		? `<section class="changelog-highlights" aria-labelledby="release-highlights"><h2 id="release-highlights">Release highlights</h2><ul>${posts
 				.map(
 					(p) =>
-						`<li><strong><a href="./${escapeHtml(p.name)}/">${escapeHtml(p.title)}</a></strong>${p.date ? ` - ${escapeHtml(p.date)}` : ''}${p.summary ? `<br />${escapeHtml(p.summary)}` : ''}</li>`,
+						`<li><a href="./${escapeHtml(p.name)}/"><span>${escapeHtml(p.title)}</span>${p.date ? `<span class="changelog-date">${escapeHtml(p.date)}</span>` : ''}<span class="changelog-arrow" aria-hidden="true">→</span></a></li>`,
 				)
 				.join('')}</ul></section>`
 		: '';
 
-	const filterBar = `<div class="changelog-filters" role="group" aria-label="Filter by package area"><button type="button" data-changelog-filter="all" aria-pressed="true">All packages</button>${Object.entries(
+	const filterBar = `<div class="changelog-filters" role="group" aria-label="Filter by package area" hidden><button type="button" data-changelog-filter="all" aria-pressed="true">All packages</button>${Object.entries(
 		AREA_LABELS,
 	)
 		.map(
@@ -229,13 +229,8 @@ export function renderCombinedChangelogPage(
 		)
 		.join('')}</div>`;
 
-	const tocItems = [
-		...(posts.length ? [{ id: 'release-highlights', label: 'Release highlights' }] : []),
-		...days.map((day) => ({ id: `release-${day.date}`, label: formatDate(day.date) })),
-	];
-
 	const sections = days
-		.map((day, index) => {
+		.map((day) => {
 			const id = `release-${day.date}`;
 			const postLinks = [...day.posts]
 				.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
@@ -251,44 +246,39 @@ export function renderCombinedChangelogPage(
 				.map((group) => {
 					const itemsCount = [...group.sections.values()].reduce((n, l) => n + l.length, 0);
 					const countLabel = itemsCount === 1 ? '1 change' : `${itemsCount} changes`;
-					const openAttr = index === 0 ? ' open' : '';
 					const inner = sortSections(group.sections)
 						.map(
 							([secName, items]) =>
-								`<h3>${escapeHtml(secName)}</h3><ul>${items.map((item) => `<li>${renderInline(item, ctx)}</li>`).join('')}</ul>`,
+								`<h4>${escapeHtml(secName)}</h4><ul>${items.map((item) => `<li>${renderInline(item, ctx)}</li>`).join('')}</ul>`,
 						)
 						.join('');
-					return `<details class="changes" data-area="${escapeHtml(group.area)}"${openAttr}><summary>${tile(group.area)}<span class="changes-name">${escapeHtml(AREA_LABELS[group.area] ?? group.area)}</span><span class="changes-count">${countLabel}</span><span class="changes-chevron" aria-hidden="true"></span></summary><div class="changes-body">${inner}</div></details>`;
+					return `<details class="changes" data-area="${escapeHtml(group.area)}"><summary>${tile(group.area)}<span class="changes-name">${escapeHtml(AREA_LABELS[group.area] ?? group.area)}</span><span class="changes-count">${countLabel}</span><span class="changes-chevron" aria-hidden="true"></span></summary><div class="changes-body">${inner}</div></details>`;
 				})
 				.join('\n');
-			return `<section class="post-section changelog-day" data-changelog-day aria-labelledby="${escapeHtml(id)}"><h2 id="${escapeHtml(id)}"><time datetime="${escapeHtml(day.date)}">${escapeHtml(formatDate(day.date))}</time></h2>${postLinks}${pkgChips}${areasHtml}</section>`;
+			return `<section class="changelog-day" data-changelog-day><h3 id="${escapeHtml(id)}"><time datetime="${escapeHtml(day.date)}">${escapeHtml(formatDate(day.date))}</time></h3>${postLinks}${pkgChips}${areasHtml}</section>`;
 		})
 		.join('\n');
 
-	const lede = `<div class="post-lede"><p>Combined release notes across <code>ooxml-core</code>, <code>ooxml-ui</code>, <code>ooxml-mcp</code>, and the Word, Excel, PowerPoint, Visio and OpenTeams viewers, generated directly from every package's <code>CHANGELOG.md</code>.</p>${filterBar}</div>`;
-	const body = `${lede}\n${postCards}\n${sections}`;
-	const tocHtml = tocItems
-		.map((item) => `<li><a href="#${escapeHtml(item.id)}">${escapeHtml(item.label)}</a></li>`)
-		.join('');
+	const history = days.length
+		? `<section class="changelog-history" aria-labelledby="package-history"><h2 id="package-history">Package history</h2>${versions}${filterBar}${sections}</section>`
+		: '';
 
 	const fill = {
 		title: 'Release notes',
-		titleHtml: latestVersions[0]
-			? `Release notes <span class="post-version">${escapeHtml(latestVersions[0].split('@').at(-1))}</span>`
-			: 'Release notes',
+		titleHtml: 'Release notes',
 		description:
 			'Combined release notes and changelogs across ooxml-core, ooxml-ui, ooxml-mcp, Word, Excel, PowerPoint, Visio and OpenTeams.',
-		meta: `${versionSummary}${dateSummary}`,
+		meta: dateSummary,
 		eventClass: '',
-		appearance: 'system',
-		appearanceTitle: 'Dark mode: follows your device until you choose',
-		edition: '',
-		editionAssets: '',
+		appearance: 'dark',
+		appearanceTitle: 'Dark mode: on for this page until you choose',
+		edition: ' data-edition="letter" class="changelog"',
+		editionAssets: '\n\t\t<link rel="stylesheet" href="./edition-letter.css" />',
 		heroIntro: '',
 		releaseIndex: '',
 		hero: '',
-		toc: tocHtml,
-		body,
+		contents: '',
+		body: `${highlights}\n${history}`,
 	};
 	return adaptRootTemplate(template)
 		.replace(/\s*\{\{(edition|editionAssets)\}\}/g, (match, key) => fill[key])

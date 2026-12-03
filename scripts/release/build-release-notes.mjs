@@ -420,7 +420,7 @@ export function renderReleasePage(
 			? renderEditionIndex(showcase, toc, tile)
 			: renderReleaseIndex(showcase?.sections, showcase?.version),
 		hero: show('shell') || (hero ? renderFigure(hero, true) : ''),
-		toc: tocHtml,
+		contents: `<nav class="post-toc" aria-label="On this page"><details id="post-toc" open><summary>On this page</summary><ul>${tocHtml}</ul></details></nav>`,
 		body,
 	};
 	// The two edition slots take the white space before them, so a post without an edition is
