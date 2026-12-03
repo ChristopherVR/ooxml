@@ -64,7 +64,7 @@ export function paintPrintHeaders(
 		});
 		for (const alignment of ['left', 'center', 'right'] as const) {
 			const lines: {
-				text: ReturnType<typeof staticPdfText>;
+				text: ReturnType<typeof staticPdfText> | undefined;
 				color: string;
 				size: number;
 				ascent: number;
@@ -75,7 +75,7 @@ export function paintPrintHeaders(
 			for (const run of sections[alignment]) {
 				if (run.picture) {
 					warn('A header or footer picture was left out.');
-					continue;
+					if (!calcProfile) continue;
 				}
 				const { style } = run;
 				const script = style.superscript || style.subscript;
@@ -93,22 +93,24 @@ export function paintPrintHeaders(
 				const parts = run.text.split(/\r\n|\r|\n/);
 				for (const [index, value] of parts.entries()) {
 					if (index) lines.push([]);
-					if (!value) continue;
-					const text = staticPdfText(
-						value,
-						{
-							family,
-							size,
-							bold,
-							italic,
-							...(calcProfile && {
-								glyphPositionUnit: deviceUnit,
-								roundGlyphPositions: 'truncateCumulative',
-							}),
-						},
-						fonts,
-					);
-					if (text.missingGlyphs) warn('Some header or footer characters have no available font.');
+					if (!value && !run.picture) continue;
+					const text = value
+						? staticPdfText(
+								value,
+								{
+									family,
+									size,
+									bold,
+									italic,
+									...(calcProfile && {
+										glyphPositionUnit: deviceUnit,
+										roundGlyphPositions: 'truncateCumulative',
+									}),
+								},
+								fonts,
+							)
+						: undefined;
+					if (text?.missingGlyphs) warn('Some header or footer characters have no available font.');
 					lines.at(-1)!.push({
 						text,
 						color: style.color ?? '#000000',
@@ -137,7 +139,7 @@ export function paintPrintHeaders(
 			}
 			let top = kind === 'header' ? headerTop : footerBottom - contentHeight;
 			for (const [index, line] of lines.entries()) {
-				const width = line.reduce((total, run) => total + run.text.width, 0);
+				const width = line.reduce((total, run) => total + (run.text?.width ?? 0), 0);
 				let x =
 					alignment === 'center'
 						? (left + right - width) / 2
@@ -147,6 +149,7 @@ export function paintPrintHeaders(
 				if (calcProfile) x = Math.round(x / deviceUnit) * deviceUnit;
 				const metrics = lineMetrics[index]!;
 				for (const run of line) {
+					if (!run.text) continue;
 					const color = parseColor(run.color);
 					page.fillColor(color?.r ?? 0, color?.g ?? 0, color?.b ?? 0);
 					const y = top + metrics.ascent + run.shift;

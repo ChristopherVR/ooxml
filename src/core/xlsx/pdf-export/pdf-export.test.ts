@@ -7,6 +7,7 @@ import { PdfDocument } from '../../pdf/document';
 import { PdfStream } from '../../pdf/objects';
 import { parseRange } from '../address';
 import { createEditSession } from '../edit/session';
+import { PRINT_MARGINS } from '../layout/print-layout';
 import { loadXlsx } from '../read';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from '../write';
@@ -27,6 +28,27 @@ it('reserves the measured Calc header height above the worksheet rows', async ()
 	expect(
 		withoutHeader !== undefined && withHeader !== undefined && withHeader - withoutHeader,
 	).toBeCloseTo(2.1, 1);
+});
+
+it('reserves the Calc header line for a picture on the first page', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	edit.setCellValue(0, 0, 0, 'Worksheet body');
+	const bodyBaseline = async (firstHeader: string) => {
+		edit.setPageSetup(0, {
+			differentFirst: true,
+			firstHeader,
+			margins: { ...PRINT_MARGINS, header: 0.3 },
+		});
+		const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+		const { spans } = await (await openPdf(bytes)).page(0);
+		return spans.find(({ text }) => text === 'Worksheet body')?.y;
+	};
+	const withoutHeader = await bodyBaseline('');
+	const textHeader = await bodyBaseline('&RTitle');
+	const pictureHeader = await bodyBaseline('&R&G');
+	expect(pictureHeader).toBe(textHeader);
+	expect(pictureHeader).toBeGreaterThan(withoutHeader!);
 });
 
 it('prints a vector gradient for Calc data bars', async () => {
