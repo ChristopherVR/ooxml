@@ -183,7 +183,13 @@ export async function prepareDrawings(
 					drawing.anchor,
 					createGridMetrics(sheet, { zoom: 100 }),
 				);
-				({ markup, notes: drawingNotes } = smartArtSvg(drawing, box, anchor, workbook.theme));
+				({ markup, notes: drawingNotes } = smartArtSvg(
+					drawing,
+					box,
+					anchor,
+					workbook.theme,
+					calcPrint ? textAscent : undefined,
+				));
 			} else if (drawing.kind === 'formControl') {
 				const { state } = controlStateIn(workbook, sheetIndex, controls, drawing);
 				markup = formControlSvg(drawing, state, box.w, box.h, {
@@ -216,7 +222,7 @@ export async function prepareDrawings(
 						images,
 						fonts,
 						1,
-						calcPrint && (chart || shape) ? printFont : undefined,
+						calcPrint && (chart || shape || drawing.kind === 'smartArt') ? printFont : undefined,
 					);
 					page.restore();
 					for (const reason of result.omitted) omit(kind, reason);

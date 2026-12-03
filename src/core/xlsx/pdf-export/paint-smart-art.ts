@@ -46,6 +46,7 @@ export function smartArtSvg(
 	box: PixelBox,
 	anchor: PixelBox,
 	theme: ThemePalette | undefined,
+	textAscent?: NonNullable<Parameters<typeof shapeSvg>[3]>['textAscent'],
 ): { markup?: string; notes: string[] } {
 	const extentEmu = { width: anchor.w * EMU_PER_PIXEL, height: anchor.h * EMU_PER_PIXEL };
 	const cached = object.diagram?.shapes.length ? object.diagram : undefined;
@@ -87,7 +88,11 @@ export function smartArtSvg(
 		children: diagram.shapes.map(shapeNode),
 	};
 	return {
-		markup: shapeSvg(group, box.w, box.h, { theme, scale: box.h / anchor.h }),
+		markup: shapeSvg(group, box.w, box.h, {
+			theme,
+			scale: box.h / anchor.h,
+			...(textAscent && { textAscent }),
+		}),
 		notes,
 	};
 }

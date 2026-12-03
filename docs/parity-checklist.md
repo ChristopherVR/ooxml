@@ -293,6 +293,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       The Excel features and chart-family workbooks match Calc's extracted text on all chart pages.
 - [x] **P2** Calc PDF clips overflowing cells within both print margins and repeats numeric
       format fill in the available width. The page-view and table-style workbooks match extracted text.
+- [x] **P2** Calc PDF preserves numeric logical formats on fixed-height rows and uses the
+      Calc print font substitution for text in cached SmartArt. The formats workbook matches extracted text.
 - [ ] **P2** Calc PDF parity still needs additional pivot refresh and cross-tab layouts and
       remaining chart plot and text differences.
 - [ ] **P2** Headless worksheet PDF output still approximates rich text and leaves out header

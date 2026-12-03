@@ -130,10 +130,22 @@ export function cellView(
 		sheet.view.showFormulas && cell?.formula !== undefined ? `=${cell.formula}` : undefined;
 	const numFmt =
 		dxf?.numFmt ?? (style.numFmt === 'General' ? tableStyle?.numFmt : undefined) ?? style.numFmt;
+	const next =
+		options.calcPrint && typeof value === 'boolean' ? getCell(sheet, row, col + 1) : undefined;
+	// On fixed-height rows, Calc skips measuring cells with occupied neighbours. A logical
+	// result in one of those cells still has its stored number format when print reads it.
+	const useNumericLogical =
+		options.calcPrint &&
+		typeof value === 'boolean' &&
+		(numFmt.trim().toLowerCase() !== 'general' ||
+			(sheet.rowInfo.get(row)?.customHeight &&
+				next &&
+				(next.formula !== undefined || next.value !== null)));
+	const displayValue = useNumericLogical ? Number(value) : value;
 	const shown =
 		formulaText !== undefined
 			? { text: formulaText }
-			: displayText(value, style, numFmt, workbook, sheet, options.calcPrint);
+			: displayText(displayValue, style, numFmt, workbook, sheet, options.calcPrint);
 	const fontViewResolved = fontView(font, workbook.theme);
 	if (shown.color) fontViewResolved.color = shown.color;
 
@@ -222,7 +234,7 @@ export function cellView(
 
 	const b = tableStyle?.border ? mergeBorder(tableStyle.border, style.border) : style.border;
 	const hasBorders = !!dxf?.border || !!(b.left || b.right || b.top || b.bottom || b.diagonal);
-	const isNumber = typeof value === 'number' && formulaText === undefined;
+	const isNumber = typeof displayValue === 'number' && formulaText === undefined;
 	const view: CellView = {
 		text: conditional?.hideValue ? '' : shown.text,
 		font: fontViewResolved,

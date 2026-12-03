@@ -77,6 +77,22 @@ it('fits number-format fill to the printed cell width', async () => {
 	expect(await text('excel')).toBe('$7.50');
 });
 
+it('keeps numeric logical results in occupied fixed-height Calc rows', async () => {
+	const workbook = createWorkbook();
+	const sheet = workbook.sheets[0]!;
+	sheet.rowInfo.set(0, { height: 16, customHeight: true });
+	for (const row of [0, 1]) {
+		putCell(sheet, row, 0, { value: false, formula: 'FALSE()' });
+		putCell(sheet, row, 1, { value: true, formula: 'TRUE()' });
+	}
+	const text = async (printProfile: 'calc' | 'excel') => {
+		const { bytes } = await exportXlsxPdf(workbook, { printProfile });
+		return (await (await openPdf(bytes)).page(0)).spans.map(({ text }) => text);
+	};
+	expect(await text('calc')).toEqual(['0', 'TRUE', 'FALSE', 'TRUE']);
+	expect(await text('excel')).toEqual(['FALSE', 'TRUE', 'FALSE', 'TRUE']);
+});
+
 it('prints early serial dates against the Calc calendar', async () => {
 	const workbook = createWorkbook();
 	const sheet = workbook.sheets[0]!;
