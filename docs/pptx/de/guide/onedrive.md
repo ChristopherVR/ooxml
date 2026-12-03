@@ -5,11 +5,11 @@ description: Verbinden Sie jedes PowerPoint-Viewer-Binding mit dem gemeinsamen O
 
 # OneDrive-Integration
 
-Jedes PowerPoint-Framework-Paket akzeptiert außerdem einen eigenen Speicher-Provider über die bestehende Prop `storage`. Siehe [Provider-neutrale Integration und Konfiguration](https://github.com/ChristopherVR/ooxml/blob/main/docs/storage-integrations.md) für `createStorageSession`, Überschreibungen von Authentifizierung und Transport, Merge-Handler je Format, Konfliktdialoge des Hosts und ausdrückliche Freigabeoptionen.
+Jedes PowerPoint-Framework-Paket akzeptiert außerdem einen eigenen Speicher-Provider über die bestehende Prop `storage`. Siehe [Provider-neutrale Integration und Konfiguration](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/storage-integrations.md) für `createStorageSession`, Überschreibungen von Authentifizierung und Transport, Merge-Handler je Format, Konfliktdialoge des Hosts und ausdrückliche Freigabeoptionen.
 
 PowerPoint verwendet dieselbe optionale Verbindung `ooxml-core/embedding/onedrive` wie Word, Excel und Visio. Der Host stellt die Microsoft-Authentifizierung und die geprüften Berechtigungen für Elemente bereit. Es gibt keine mitgelieferte Microsoft-App-Registrierung, keinen Simulationsdienst und keine simulierte OneDrive-Demo.
 
-Eine Schritt-für-Schritt-Einrichtung mit Screenshots (App-Registrierung, Anmeldung, ein Feld für den Freigabelink und ein vollständiges React-Beispiel) finden Sie im [Schnellstart für OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-quickstart.md). Jede Framework-Demo bietet OneDrive unter File > Open (Datei > Öffnen) an, damit Sie es mit Ihrem eigenen OneDrive ausprobieren können. Der Abschnitt „Try it in the PowerPoint demos“ (In den PowerPoint-Demos ausprobieren) des Schnellstarts erklärt die Einrichtung.
+Eine Schritt-für-Schritt-Einrichtung mit Screenshots (App-Registrierung, Anmeldung, ein Feld für den Freigabelink und ein vollständiges React-Beispiel) finden Sie im [Schnellstart für OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-quickstart.md). Jede Framework-Demo bietet OneDrive unter File > Open (Datei > Öffnen) an, damit Sie es mit Ihrem eigenen OneDrive ausprobieren können. Der Abschnitt „Try it in the PowerPoint demos“ (In den PowerPoint-Demos ausprobieren) des Schnellstarts erklärt die Einrichtung.
 
 ## File > Open: Orte mit `fileProviders` {#file-open-places-fileproviders}
 
@@ -41,7 +41,7 @@ Eine Datei, die von einem Ort geöffnet wird, lädt wie jedes andere Öffnen (de
 
 Dieselbe Prop `fileProviders` füllt außerdem einen Abschnitt **Connected services** (Verbundene Dienste) unter **File > Account** (Datei > Konto), und zwar unterhalb der Karten für Profil, Speicher und Anmeldung. Jeder Provider ist eine Zeile mit seinem Konto (Name und E-Mail) und der Schaltfläche **Connect** (Verbinden) bzw. **Disconnect** (Trennen). Diese rufen die eigenen Methoden `signIn` und `signOut` des Providers auf. Ein Provider ohne `signOut` zeigt an, dass seine Sitzung von Ihrer Organisation verwaltet wird. Die Liste folgt dem `subscribe` des Providers, daher aktualisiert eine Anmeldung über File > Open die Anzeige. Ohne `fileProviders` erscheint nichts Zusätzliches, und die bestehende Anmeldekarte `accountAuth` bleibt unverändert. Alle fünf Bindings rendern das gemeinsame Element `office-ui-connected-services` (als `pptx-ui-connected-services`) mit übersetzten Beschriftungen.
 
-Der [vollständige Integrationsleitfaden für Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md) beschreibt Authentifizierung, Sitzungsspeicher, sichere Cloud-Kopien, Rollen und Geltungsbereiche der Freigabe, Wiederherstellung bei Konflikten und die Referenz für jeden Pakettyp.
+Der [vollständige Integrationsleitfaden für Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md) beschreibt Authentifizierung, Sitzungsspeicher, sichere Cloud-Kopien, Rollen und Geltungsbereiche der Freigabe, Wiederherstellung bei Konflikten und die Referenz für jeden Pakettyp.
 
 ```ts
 import { createOneDriveClient, createOneDriveSession } from 'ooxml-core/embedding/onedrive';

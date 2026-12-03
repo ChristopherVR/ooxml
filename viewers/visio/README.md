@@ -64,7 +64,7 @@ Every framework has the same shape: the same properties, the same events and the
 
 ## Status and limits
 
-**Beta** ([stability labels](../../docs/stability.md#current-labels)). The API changes only with a changelog note.
+**Beta** ([stability labels](../../docs/project/stability.md#current-labels)). The API changes only with a changelog note.
 
 - There is no written preservation guarantee yet: saving is not guaranteed to keep everything a file contains.
 - Plain-text editing and the shape clipboard are experimental ([viewer API](../../docs/visio/api.md)).
@@ -72,7 +72,7 @@ Every framework has the same shape: the same properties, the same events and the
 - Most EMF records, EMF+, WMF and OLE objects, VDX files and legacy binary stencils are not supported.
 - Visio's connector routing and Re-Layout are partial, and native visual equivalence is not established.
 
-The [capability ledger](../../docs/visio/parity.md) separates implemented code, tested evidence and missing functionality; the [verification record](../../docs/visio/verification.md) holds the native Visio checks, and open gaps are tracked in the [parity checklist](../../docs/parity-checklist.md).
+The [capability ledger](../../docs/visio/parity.md) separates implemented code, tested evidence and missing functionality; the [verification record](../../docs/visio/verification.md) holds the native Visio checks, and open gaps are tracked in the [parity checklist](../../docs/project/parity-checklist.md).
 
 ## Privacy and network use
 

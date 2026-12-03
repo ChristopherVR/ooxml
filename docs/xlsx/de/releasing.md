@@ -1,6 +1,6 @@
 # Pakete veröffentlichen
 
-Die Excel-Pakete werden nicht über einen eigenen Ablauf veröffentlicht, sondern über den einen automatisierten Ablauf des Repositorys. Dieser Viewer ist `viewers/xlsx` im Repository [ooxml](https://github.com/ChristopherVR/ooxml), zusammen mit `ooxml-core` (`src/core`) und `ooxml-ui` (`src/ui`). Der gesamte Ablauf (wie über eine Veröffentlichung entschieden wird, die Stufe der Versionserhöhung, der stündliche Workflow, Trusted Publishing und die einmalige Einrichtung des Repositorys) ist in [docs/releasing.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/releasing.md) im Wurzelverzeichnis des Repositorys beschrieben.
+Die Excel-Pakete werden nicht über einen eigenen Ablauf veröffentlicht, sondern über den einen automatisierten Ablauf des Repositorys. Dieser Viewer ist `viewers/xlsx` im Repository [ooxml](https://github.com/ChristopherVR/ooxml), zusammen mit `ooxml-core` (`src/core`) und `ooxml-ui` (`src/ui`). Der gesamte Ablauf (wie über eine Veröffentlichung entschieden wird, die Stufe der Versionserhöhung, der stündliche Workflow, Trusted Publishing und die einmalige Einrichtung des Repositorys) ist in [docs/project/releasing.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/releasing.md) im Wurzelverzeichnis des Repositorys beschrieben.
 
 ## Was von hier veröffentlicht wird {#what-is-published-from-here}
 

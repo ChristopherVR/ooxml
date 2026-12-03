@@ -1,6 +1,6 @@
 /**
  * Site-wide look and feel for the VitePress default theme (all docs pages).
- * Neutrals and rules follow docs/pages-design.md; the one saturated colour is
+ * Neutrals and rules follow docs/suite/pages-design.md; the one saturated colour is
  * the product accent. The landing page has its own tokens in landing/landing.css.
  */
 
@@ -335,7 +335,7 @@
 	border-radius: 6px;
 }
 
-/* ---- Motion on documentation pages (docs/pages-design.md, Motion) ------- */
+/* ---- Motion on documentation pages (docs/suite/pages-design.md, Motion) ------- */
 
 @media (prefers-reduced-motion: no-preference) {
 	html {
@@ -424,7 +424,7 @@
 	}
 }
 
-/* ---- Wide screens: the sidebar carries the header (docs/pages-design.md, Docs nav) ----
+/* ---- Wide screens: the sidebar carries the header (docs/suite/pages-design.md, Docs nav) ----
    From 960px a page with a sidebar drops the top bar: the sidebar's head (DocsSidebarTop.vue)
    holds the product, the search, the shortcuts and the language, as on the documentation hub.
    Narrow screens and the landing page keep the default header. */

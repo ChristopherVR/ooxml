@@ -8,7 +8,7 @@ wenn sich das Paket tatsächlich ändert, und einen eigenen Git-Tag `<npm-name>@
 Veröffentlichungen laufen aus dem **Repository-Root**, nicht aus diesem Ordner. Der Planer
 (`scripts/release/release-plan.mjs`), die Tabelle der Viewer-Pakete (`scripts/release/viewer-packages.mjs`), der Workflow
 (`.github/workflows/release.yml`), das vertrauenswürdige Veröffentlichen und die einmalige Einrichtung sind in der
-Root-Seite [`docs/releasing.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/releasing.md) beschrieben.
+Root-Seite [`docs/project/releasing.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/releasing.md) beschrieben.
 Dieser Ordner hat keine eigenen Veröffentlichungsskripte, keinen eigenen Workflow (sein `.github/` ist inaktiv) und
 keine Befehle `release:plan` oder `publish:local`.
 

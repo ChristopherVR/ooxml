@@ -1,14 +1,14 @@
 # Fonctionnalités et limites
 
 ::: info 2026-10-26
-Mise à jour du 26/10/2026 : les contrôles partagés de format des graphiques, l’édition ChartEx et les styles, couleurs et aperçus interprétés SmartArt sont désormais implémentés. Les sections traduites ci-dessous conservent certaines anciennes limites. Consultez la [page anglaise](../features.md) pour le périmètre actuel et le [registre des preuves](https://github.com/ChristopherVR/ooxml/blob/main/docs/parity-checklist.md), qui distingue implémentation et validation native.
+Mise à jour du 26/10/2026 : les contrôles partagés de format des graphiques, l’édition ChartEx et les styles, couleurs et aperçus interprétés SmartArt sont désormais implémentés. Les sections traduites ci-dessous conservent certaines anciennes limites. Consultez la [page anglaise](../features.md) pour le périmètre actuel et le [registre des preuves](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md), qui distingue implémentation et validation native.
 :::
 
 ChartEx prend en charge, pour les classeurs locaux admis, la feuille de données partagée, les options de famille et les commandes d’axes et d’étiquettes de points, y compris les modifications structurelles et l’extension sécurisée du classeur. Le volet Format partagé prend en charge les remplissages par motif, les effets et la mise en forme 3D du texte et des formes. Les données externes non prises en charge et les sources hiérarchiques ambiguës sont refusées ; les commandes de séries et d’axes secondaires propres aux graphiques classiques sont masquées. Douze cas de navigateur Word et Excel sur six bindings et des vérifications ciblées dans Office 16 constituent une validation limitée, sans garantir la parité de mise en page native.
 
-L’éditeur est stable au sens de la [politique de stabilité](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md). Il n’atteint **pas la parité avec Microsoft Excel** : le contenu que le modèle ne couvre pas est conservé à l’enregistrement ou signalé, comme décrit dans la [garantie de préservation](/preservation). Cette page énumère ce que l’éditeur est conçu pour gérer et ce qu’il ne gère pas ; quand un classeur contient un élément non pris en charge, l’éditeur le signale (`workbook-warning`) au lieu de le masquer.
+L’éditeur est stable au sens de la [politique de stabilité](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md). Il n’atteint **pas la parité avec Microsoft Excel** : le contenu que le modèle ne couvre pas est conservé à l’enregistrement ou signalé, comme décrit dans la [garantie de préservation](/preservation). Cette page énumère ce que l’éditeur est conçu pour gérer et ce qu’il ne gère pas ; quand un classeur contient un élément non pris en charge, l’éditeur le signale (`workbook-warning`) au lieu de le masquer.
 
-L’[état actuel de la parité et ses preuves](https://github.com/ChristopherVR/ooxml/blob/main/docs/xlsx-parity-status.md)
+L’[état actuel de la parité et ses preuves](https://github.com/ChristopherVR/ooxml/blob/main/docs/xlsx/dev/parity-status.md)
 résument le travail réalisé, les comparaisons avec Excel natif et les écarts restants. Ce qui survit à une modification et à un enregistrement, et ce qui est écarté ou signalé, figure dans [Fonctionnalités prises en charge et garantie de préservation](/preservation).
 
 ::: tip Couverture des tests

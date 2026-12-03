@@ -6,7 +6,7 @@ description: Connect every PowerPoint viewer binding to shared Office OneDrive s
 # OneDrive integration
 
 Every PowerPoint framework package also accepts a custom storage provider through its
-existing `storage` prop. See [provider-neutral integration and configuration](https://github.com/ChristopherVR/ooxml/blob/main/docs/storage-integrations.md)
+existing `storage` prop. See [provider-neutral integration and configuration](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/storage-integrations.md)
 for `createStorageSession`, authentication/transport overrides, per-format merge handlers,
 host conflict dialogs and explicit sharing choices.
 
@@ -15,7 +15,7 @@ Visio. The host supplies Microsoft authentication and verified item permissions.
 bundled Microsoft app registration, simulation service or simulated OneDrive demo.
 
 For a step-by-step setup with screenshots (app registration, sign-in, a sharing-link box and a
-complete React example), start with the [OneDrive quick start](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-quickstart.md).
+complete React example), start with the [OneDrive quick start](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-quickstart.md).
 Every framework demo offers OneDrive under File > Open for trying it against your own OneDrive;
 the quick start's "Try it in the PowerPoint demos" section explains the setup.
 
@@ -65,7 +65,7 @@ provider's `subscribe`, so signing in from File > Open updates it. Without `file
 extra appears, and the existing `accountAuth` sign-in card is unchanged. All five bindings render the
 shared `office-ui-connected-services` element (as `pptx-ui-connected-services`) with translated labels.
 
-The [complete Office integration guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md)
+The [complete Office integration guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md)
 documents authentication, session storage, safe cloud copies, sharing roles/scopes, conflict
 recovery and the reference for every package type.
 

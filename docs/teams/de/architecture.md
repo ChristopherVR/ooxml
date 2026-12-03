@@ -18,7 +18,7 @@ im Root.
 | Referenzserver          | `server/` hier                                                                  | Yjs-Synchronisation, Signalisierungsweiterleitung, Dateispeicher, veröffentlicht als `openteams-server`                |
 
 Die eigene Beschreibung des Bereichs im Core finden Sie in
-[`docs/teams-area.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams-area.md).
+[`docs/teams/dev/area.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams/dev/area.md).
 
 ## Der Client: ein Zustand, einfache Aktionen {#the-client-one-state-plain-actions}
 

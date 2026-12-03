@@ -108,7 +108,7 @@ export function unmappedNotices(expected, markdown) {
 			if (!entry?.notice) problems.push(`${sample}: an entry has no notice`);
 			else if (!entry.gap || !gaps.some((gap) => gap.includes(oneLine(entry.gap))))
 				problems.push(
-					`${sample}: "${entry.notice}" quotes no open item of docs/parity-checklist.md`,
+					`${sample}: "${entry.notice}" quotes no open item of docs/project/parity-checklist.md`,
 				);
 		}
 	return problems;

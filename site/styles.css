@@ -11,7 +11,7 @@
 	--radius: 4px;
 	--radius-panel: 8px;
 	--header-h: 52px;
-	/* Motion: one easing, four durations (docs/pages-design.md). */
+	/* Motion: one easing, four durations (docs/suite/pages-design.md). */
 	--ease: cubic-bezier(0.22, 1, 0.36, 1);
 	--ease-exit: cubic-bezier(0.65, 0, 0.35, 1);
 	--press: 0.12s;

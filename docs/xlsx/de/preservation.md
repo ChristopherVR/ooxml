@@ -1,6 +1,6 @@
 # Unterstützte Funktionen und Garantie zur Erhaltung
 
-Diese Seite ist die schriftliche Liste, die [die Stabilitätsrichtlinie](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md) von einem stabilen Produkt verlangt. Sie beschreibt, was der Excel-Editor modelliert und bearbeitet, was er bei einer Bearbeitung und beim Speichern unangetastet lässt und was er verwirft oder ablehnt (mit der Meldung, die er anzeigt). [Funktionen und Einschränkungen](/de/features) beschreibt das Verhalten aus Sicht der Nutzer, und die [Funktionsliste](/functions) die Berechnungs-Engine. Hier wird nicht behauptet, dass der Editor Microsoft Excel entspricht oder dass eine gespeicherte Datei mit der Quelle identisch ist: Die Aussage ist enger, siehe unten.
+Diese Seite ist die schriftliche Liste, die [die Stabilitätsrichtlinie](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md) von einem stabilen Produkt verlangt. Sie beschreibt, was der Excel-Editor modelliert und bearbeitet, was er bei einer Bearbeitung und beim Speichern unangetastet lässt und was er verwirft oder ablehnt (mit der Meldung, die er anzeigt). [Funktionen und Einschränkungen](/de/features) beschreibt das Verhalten aus Sicht der Nutzer, und die [Funktionsliste](/functions) die Berechnungs-Engine. Hier wird nicht behauptet, dass der Editor Microsoft Excel entspricht oder dass eine gespeicherte Datei mit der Quelle identisch ist: Die Aussage ist enger, siehe unten.
 
 ## Die Garantie {#the-guarantee}
 

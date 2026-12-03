@@ -236,7 +236,7 @@ développement local. Un `TEAMS_TOKEN` partagé seul ne démarre plus le serveur
 
 ## Utiliser un autre serveur
 
-Tout ce qui respecte les contrats décrits dans `docs/teams-area.md` du cœur convient : un serveur
+Tout ce qui respecte les contrats décrits dans `docs/teams/dev/area.md` du cœur convient : un serveur
 `y-websocket` standard pour la synchronisation, n’importe quelle diffusion WebSocket pour la
 signalisation, n’importe quel stockage d’objets pour les fichiers (donnez à `<teams-app>` une
 fonction `uploadFile`, ou définissez `uploadFile` sur l’élément, et les pièces jointes y seront

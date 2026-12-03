@@ -1,7 +1,7 @@
 # OneDrive integration
 
 For a step-by-step setup (Microsoft Entra registration, sign-in and a complete example), start with
-the [OneDrive quick start](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-quickstart.md).
+the [OneDrive quick start](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-quickstart.md).
 
 ## File > Open > OneDrive
 
@@ -33,7 +33,7 @@ binding (`fileProviders` in React, Vue, Solid, Svelte, Angular and Vanilla). The
 `storage` wiring below is for hosts that build their own Open UI.
 
 The same storage contract also supports custom providers. See
-[provider-neutral storage and merge configuration](https://github.com/ChristopherVR/ooxml/blob/main/docs/storage-integrations.md)
+[provider-neutral storage and merge configuration](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/storage-integrations.md)
 for `createStorageSession`, per-format merge overrides and suite bootstrap settings.
 Use these extension points with every Excel framework package.
 
@@ -58,9 +58,9 @@ The same `storage` and `readOnly` contract reaches `@christophervr/xlsx-react-vi
 `xlsx-vanilla-viewer`, as well as the plain `ooxml-ui/xlsx` element. `@christophervr/xlsx-core`
 is the model facade, not an authentication service.
 
-See the [Office OneDrive package reference](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md#excel-xlsx)
+See the [Office OneDrive package reference](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#excel-xlsx)
 for authentication, sharing and recovery that retains both local and remote versions. The
-[testing guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-testing.md) explains
+[testing guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md) explains
 credential-free test fixtures and live account acceptance; no simulation UI or service is shipped.
 
 Register `mergeWorkbookSnapshots` from `ooxml-core/xlsx/collab` as the session's `merge` callback

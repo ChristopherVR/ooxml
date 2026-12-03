@@ -1,6 +1,6 @@
 # Publication des paquets
 
-Les paquets du visualiseur Word sont publiés par le flux propre au dépôt `ooxml`, en même temps que `ooxml-core` et `ooxml-ui`. Il n'existe aucun workflow de publication distinct dans `viewers/docx`. L'ensemble du flux (le planificateur, `release.yml` exécuté chaque heure, la publication de confiance, les journaux de modifications et la configuration initiale) est décrit dans le [guide de publication](https://github.com/ChristopherVR/ooxml/blob/main/docs/releasing.md) du dépôt. Ne lancez jamais `npm publish` ni n'envoyez de balises de publication à la main.
+Les paquets du visualiseur Word sont publiés par le flux propre au dépôt `ooxml`, en même temps que `ooxml-core` et `ooxml-ui`. Il n'existe aucun workflow de publication distinct dans `viewers/docx`. L'ensemble du flux (le planificateur, `release.yml` exécuté chaque heure, la publication de confiance, les journaux de modifications et la configuration initiale) est décrit dans le [guide de publication](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/releasing.md) du dépôt. Ne lancez jamais `npm publish` ni n'envoyez de balises de publication à la main.
 
 ## Ce que ce visualiseur publie {#what-this-viewer-publishes}
 

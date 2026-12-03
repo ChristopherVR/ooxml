@@ -1,6 +1,6 @@
 # Funciones admitidas y garantía de conservación
 
-Esta página es la lista escrita que [la política de estabilidad](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md)
+Esta página es la lista escrita que [la política de estabilidad](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md)
 exige a un producto Stable. Dice qué modela y edita el editor de Excel, qué conserva intacto a través de una edición y un guardado, y qué descarta o rechaza (con el mensaje que muestra).
 [Funciones y limitaciones](/es/features) describe el comportamiento visible para el usuario, y la
 [lista de funciones](/functions) el motor de cálculo. Nada de aquí afirma que el editor sea igual a Microsoft Excel ni que un archivo guardado sea idéntico al original: la afirmación es más acotada, como se explica a continuación.

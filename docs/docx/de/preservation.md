@@ -1,6 +1,6 @@
 # Unterstützte Funktionen und die Erhaltungsgarantie
 
-Diese Seite ist die schriftliche Funktionsliste und Erhaltungsgarantie, die die [Stabilitätsrichtlinie](../../stability.md) von einem Produkt verlangt, bevor es als stabil gilt. Sie betrifft Word (`docx-core` und den Editor). Sie beschreibt, was modelliert und bearbeitbar ist, was ein Speichern unverstanden übersteht und was abgelehnt wird, mit der jeweiligen Diagnose. Sie behauptet nicht, dass Word und dieser Editor ein Dokument gleich anordnen, und auch nicht, dass eine gespeicherte Datei dieselbe ist, die Word schreiben würde.
+Diese Seite ist die schriftliche Funktionsliste und Erhaltungsgarantie, die die [Stabilitätsrichtlinie](../../project/stability.md) von einem Produkt verlangt, bevor es als stabil gilt. Sie betrifft Word (`docx-core` und den Editor). Sie beschreibt, was modelliert und bearbeitbar ist, was ein Speichern unverstanden übersteht und was abgelehnt wird, mit der jeweiligen Diagnose. Sie behauptet nicht, dass Word und dieser Editor ein Dokument gleich anordnen, und auch nicht, dass eine gespeicherte Datei dieselbe ist, die Word schreiben würde.
 
 ## So funktioniert ein Speichervorgang {#how-a-save-works}
 

@@ -1,7 +1,7 @@
 /**
  * The pptx object-tree view of a DrawingML element (`DrawingNodeView` over fast-xml-parser
  * nodes), so the shared `drawingml` readers (gradients, effect lists, effect DAGs) read the
- * runtime's object tree exactly as they read the DOM. See docs/agnostic-core-plan.md, step 3.
+ * runtime's object tree exactly as they read the DOM. See docs/shared/agnostic-core-plan.md, step 3.
  *
  * Children match by local name whatever the prefix, as `drawingChild` does; same-name siblings
  * arrive as one array, so `elements` lists them together at the first one's place (the object

@@ -11,7 +11,7 @@
  * Needs `src/core/dist` and `src/ui/dist` (`bun run build`, `bun run --cwd src/ui build`) and
  * Playwright's Chromium; the suite is built here into a temporary directory. Every number is a
  * byte count of build output, so it is the same on any machine with the same lockfile. See
- * docs/performance-budgets.md.
+ * docs/project/performance-budgets.md.
  */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -107,7 +107,7 @@ export function writeLimits(sizes, file = BUDGETS_FILE, previous = {}) {
 			]),
 	);
 	const $comment =
-		'Gzipped byte and work limits. Written by `node scripts/perf/perf-budgets.mjs update`; read docs/performance-budgets.md before changing one.';
+		'Gzipped byte and work limits. Written by `node scripts/perf/perf-budgets.mjs update`; read docs/project/performance-budgets.md before changing one.';
 	writeFileSync(file, `${JSON.stringify({ $comment, budgets }, null, '\t')}\n`);
 }
 
@@ -135,7 +135,7 @@ async function main(command, flags) {
 		}
 		for (const line of found) console.error(process.env.GITHUB_ACTIONS ? `::error::${line}` : line);
 		console.error(
-			'Fix a regression in the code. To change a budget on purpose, run `node scripts/perf/perf-budgets.mjs update` and say why in the commit (docs/performance-budgets.md).',
+			'Fix a regression in the code. To change a budget on purpose, run `node scripts/perf/perf-budgets.mjs update` and say why in the commit (docs/project/performance-budgets.md).',
 		);
 		return 1;
 	}

@@ -6,7 +6,7 @@
 [![license](https://img.shields.io/npm/l/%40christophervr%2Fxlsx-core.svg)](https://github.com/ChristopherVR/ooxml/blob/main/viewers/xlsx/LICENSE)
 [![types](https://img.shields.io/npm/types/%40christophervr%2Fxlsx-core.svg)](https://www.npmjs.com/package/@christophervr/xlsx-core)
 
-[Documentation](https://christophervr.github.io/ooxml/xlsx/) · [Supported API](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md#the-supported-surface-of-docx-core-and-christophervrxlsx-core) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/xlsx/packages/core/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
+[Documentation](https://christophervr.github.io/ooxml/xlsx/) · [Supported API](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md#the-supported-surface-of-docx-core-and-christophervrxlsx-core) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/xlsx/packages/core/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
 
 This is the model behind the Excel editors as a DOM-free API, and a thin entry point: `@christophervr/xlsx-core` re-exports `ooxml-core/xlsx`, and `@christophervr/xlsx-core/load` re-exports `ooxml-core/xlsx/load`. The code lives in [`ooxml-core`](https://www.npmjs.com/package/ooxml-core), which installs with this package.
 
@@ -48,7 +48,7 @@ await writeFile('budget-edited.xlsx', await saveWorkbook(workbook, 'xlsx'));
 - **Host providers.** `WEBSERVICE`, `IMAGE`, the cube functions and the other integration functions run only through providers you pass in `CalcEngineOptions.providers` (`createFetchWebserviceProvider` and `createFetchImageProvider` are opt-in fetch-backed ones, with `allowedOrigins`). Without a provider, cached results are kept on load and newly entered formulas return `#NAME?` (`IMAGE` returns `#BLOCKED!`). The Excel editor passes an `IMAGE` provider only when the host gives it an `imageProvider`, and never a `WEBSERVICE` one.
 - **Load reports.** `workbook.warnings` lists what the loader could not read, and `workbook.signatures` the verified signature state of a signed package (saving removes signatures).
 
-The supported surface under semver is listed in [docs/stability.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md#the-supported-surface-of-docx-core-and-christophervrxlsx-core); every other exported name (the `layout/` view logic, the `read/` and `write/` helpers) is internal and can change in a minor release.
+The supported surface under semver is listed in [docs/project/stability.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md#the-supported-surface-of-docx-core-and-christophervrxlsx-core); every other exported name (the `layout/` view logic, the `read/` and `write/` helpers) is internal and can change in a minor release.
 
 ## Status and limits
 
@@ -59,7 +59,7 @@ Excel is **Stable**: a frozen API under semver (checked by a committed public-su
 - Parts the model does not cover are written back unchanged where their sheet still exists, and a chart the model cannot carry keeps its source bytes and is reported; anything else that cannot be kept is reported in `warnings`, not silently dropped.
 - The engine has limits Excel does not (for example very large `MMULT` arrays, or a `LAMBDA` recursing deeper than about 700 levels, return `#NUM!`).
 
-See [features and limitations](https://christophervr.github.io/ooxml/xlsx/features), the [function list](https://christophervr.github.io/ooxml/xlsx/functions) and the [parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/parity-checklist.md).
+See [features and limitations](https://christophervr.github.io/ooxml/xlsx/features), the [function list](https://christophervr.github.io/ooxml/xlsx/functions) and the [parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
 ## Privacy and network use
 
@@ -68,7 +68,7 @@ The model makes no network request when it opens, calculates, edits or saves a w
 ## Environments
 
 - **Node.js** 22.3 or newer. ESM only.
-- **Browsers and web workers:** the last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/browser-support.md)). The model needs no DOM, so it runs in a worker.
+- **Browsers and web workers:** the last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/browser-support.md)). The model needs no DOM, so it runs in a worker.
 
 ## Documentation
 

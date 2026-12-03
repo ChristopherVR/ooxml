@@ -5,7 +5,7 @@ Update Fields, chart painting and editable Print Layout pages. This page is the 
 (the original six workstreams below are historical foundations). The live list of next
 priorities, the baseline and the evidence required for Word equivalence is kept only in the
 [parity roadmap](/parity-roadmap), and the cross-product gap list in the
-[Office parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/parity-checklist.md). No full Word parity is claimed; model
+[Office parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md). No full Word parity is claimed; model
 warnings identify unsupported imported content.
 
 ## Merged workstreams

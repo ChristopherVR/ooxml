@@ -810,7 +810,7 @@ export interface SmartArtDefinitions {
  * Office's layout is not computed here. Unedited, the frame XML and every diagram part are kept
  * verbatim on save (only the anchor position is written from the model). Edited (`edited`, see
  * `edit/smart-art.ts`), the data part is rewritten and the cached drawing dropped, because Excel
- * lays an edited diagram out again (docs/agnostic-core-plan.md); inserted (`inserted`), new parts
+ * lays an edited diagram out again (docs/shared/agnostic-core-plan.md); inserted (`inserted`), new parts
  * are written.
  */
 export interface SmartArtObject {

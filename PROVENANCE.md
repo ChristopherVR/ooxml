@@ -325,7 +325,7 @@ Notices that cover the moved code: `NOTICE` (MTX decompression is the external `
 
 ## diagram area (2026-10-02)
 
-Extracted from `src/core/pptx` of this repository at `c3e0979` (itself taken from `pptx-viewer` `17d75540e`) so that Word can read SmartArt; plan in `docs/agnostic-core-plan.md`.
+Extracted from `src/core/pptx` of this repository at `c3e0979` (itself taken from `pptx-viewer` `17d75540e`) so that Word can read SmartArt; plan in `docs/shared/agnostic-core-plan.md`.
 
 | Area         | Module                                                                                                             | Source                                                                                                                                                                           | Changes                                                                                                                                                                                                                                                                                                                                                                           |
 | ------------ | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -340,7 +340,7 @@ Extracted from `src/core/pptx` of this repository at `c3e0979` (itself taken fro
 
 ## `drawingml` area (2026-10-08)
 
-Step 3 of `docs/agnostic-core-plan.md`. Moved with `git mv` inside this repository from `src/core/diagram` at `d9ef4e075`, where they were written as provisional, diagram-independent DrawingML code.
+Step 3 of `docs/shared/agnostic-core-plan.md`. Moved with `git mv` inside this repository from `src/core/diagram` at `d9ef4e075`, where they were written as provisional, diagram-independent DrawingML code.
 
 | Area        | Module                                                                                                                                                                                                                                                                                                                                                      | Source                                                                      | Changes                                                                                                                                                                                                                                                                           |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -350,7 +350,7 @@ Step 3 of `docs/agnostic-core-plan.md`. Moved with `git mv` inside this reposito
 
 ## `diagram` model and layout engine (2026-10-08)
 
-Step 2 of `docs/agnostic-core-plan.md`. Moved with `git mv` inside this repository from `src/core/pptx` at `03b6a34ac` (the pptx code itself came from `pptx-viewer` `17d75540e`).
+Step 2 of `docs/shared/agnostic-core-plan.md`. Moved with `git mv` inside this repository from `src/core/pptx` at `03b6a34ac` (the pptx code itself came from `pptx-viewer` `17d75540e`).
 
 | Area       | Module                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Source                                                                                                                                                                    | Changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -385,7 +385,7 @@ Step 2 of `docs/agnostic-core-plan.md`. Moved with `git mv` inside this reposito
 
 ## ooxml-ui package (2026-10-02)
 
-Second published package of this repository (`ooxml-ui`, now `src/ui`; it was `packages/ui` when this was written); plan in `docs/ooxml-ui-plan.md`. The elements are new `office-ui-*` implementations that reuse the contracts and some code of `pptx-viewer` (`f08abea17`, `packages/shared/src/web-components`) and of `docx-viewer` (`abf4e79`, `packages/web-component/src`). Nothing was copied from `docx-viewer` yet.
+Second published package of this repository (`ooxml-ui`, now `src/ui`; it was `packages/ui` when this was written); plan in `docs/shared/ooxml-ui-plan.md`. The elements are new `office-ui-*` implementations that reuse the contracts and some code of `pptx-viewer` (`f08abea17`, `packages/shared/src/web-components`) and of `docx-viewer` (`abf4e79`, `packages/web-component/src`). Nothing was copied from `docx-viewer` yet.
 
 | Module (`src/ui/src`)                                                                          | Source                                                                                                                                                                                               | Changes                                                                                                                                                                                                                                                                                                                     |
 | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -408,7 +408,7 @@ Second published package of this repository (`ooxml-ui`, now `src/ui`; it was `p
 
 ## `collab` area (2026-10-02)
 
-Logic that is DOM-free and useful to both products was extracted and generalised; DOM, UI, ProseMirror and product document mapping stayed in the viewers (see `docs/collab-area.md` for the full moved/stayed list). Source commits: `pptx-viewer` `f08abea17`, `docx-viewer` `abf4e79`.
+Logic that is DOM-free and useful to both products was extracted and generalised; DOM, UI, ProseMirror and product document mapping stayed in the viewers (see `docs/shared/collab.md` for the full moved/stayed list). Source commits: `pptx-viewer` `f08abea17`, `docx-viewer` `abf4e79`.
 
 | Module (`src/core/collab/`)                                                                                                                   | Source                                                                                                                                                                                                                                                                                            | Changes                                                                                                                                                                                                                                                                                                                                                            |
 | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -444,7 +444,7 @@ supported subset, not a ShapeSheet engine or general round-trip editor.
 The subsequent bounded open orthogonal rounding extension is original work in
 `geometry.ts` and `rounded-geometry.ts`, with analytic and hash-pinned external
 Apache POI corpus regressions in `orthogonal-rounding.test.ts` and
-`orthogonal-rounding-corpus.test.ts`. See `docs/visio-connector-rounding.md` for
+`orthogonal-rounding-corpus.test.ts`. See `docs/visio/dev/connector-rounding.md` for
 primary semantics, fixture provenance and the nonclamped admission boundary.
 The source evidence supports five connectors and 14 corners; native Visio
 pixel equivalence and short-segment radius allocation remain unverified.
@@ -699,7 +699,7 @@ packages/tools/src/tools (28 implementation modules), packages/tools/src/executi
 
 ## `teams` area (2026-10-04)
 
-New code, nothing moved. `src/core/teams` (model, chat, signaling, peer, call, server-config, workspace, store, view) is written for this repository on top of the `collab` area; the Lit elements in `packages/ui/src/teams` are new. The y-websocket wire format it speaks is the one documented in `src/core/collab/transport-provider.ts`. See `docs/teams-area.md`.
+New code, nothing moved. `src/core/teams` (model, chat, signaling, peer, call, server-config, workspace, store, view) is written for this repository on top of the `collab` area; the Lit elements in `packages/ui/src/teams` are new. The y-websocket wire format it speaks is the one documented in `src/core/collab/transport-provider.ts`. See `docs/teams/dev/area.md`.
 
 ## Editor logic moved out of the viewers (2026-10-05)
 
@@ -799,7 +799,7 @@ existing module until the new UI exports are published. No product palette is ch
 
 The chart-grid viewer facade was restored to its original implementation in
 the follow-up commit to remain compatible with published core versions. Both
-viewer adoption steps are tracked in `docs/pptx-shared-migration.md`.
+viewer adoption steps are tracked in `docs/pptx/dev/shared-migration.md`.
 
 ## Chart text defaults added during the renderer migration
 
@@ -816,7 +816,7 @@ Extracted the complete `viewers/pptx/packages/shared/src` implementation at
 Tool schemas moved from `viewers/pptx/packages/tools/src/schemas` into
 `src/core/pptx/automation/schemas` at the same commit.
 
-[The module inventory](docs/pptx-migration-provenance.json) records each source
+[The module inventory](docs/pptx/dev/migration-provenance.json) records each source
 and destination. Imports now use the published core/UI entry points, fixture
 references follow the moved tests, and shared palette/grid policy is reused.
 The private shared package retains compatibility exports. Angular consumes
@@ -2766,7 +2766,7 @@ Source: ChristopherVR/ooxml at `3b2ecd9a6` (an in-repo move).
 Source: ChristopherVR/ooxml at `3b2ecd9a6` (an in-repo move, plus new code).
 
 - `src/core/diagram/builtin/{catalog,data,types}.ts` are `src/core/pptx/core/utils/smartart-builtin-layouts/{catalog,data,types}.ts` moved unchanged (the generator `src/core/scripts/pptx/gen-smartart-builtin-layouts.mjs` now writes there). `diagram/builtin/layouts.ts` holds `listBuiltinSmartArtLayouts`, `findBuiltinSmartArtLayout`, `loadBuiltinSmartArtLayoutXml` and `defaultBuiltinSmartArtLayoutId` moved unchanged from that module's `index.ts`, which keeps the parse into the pptx model and re-exports them. New: `builtinLayoutIdForPreset` (Insert SmartArt preset to built-in layout). The folder is the separate `ooxml-core/diagram/builtin` entry so the main `diagram` entry does not carry the 350 KB of definitions.
-- `src/core/diagram/builtin/definitions.ts` holds two more Microsoft definitions, `colors/accent1_2` (`dgm:colorsDef`) and `quickstyle/simple1` (`dgm:styleDef`), copied byte for byte (XML declaration removed) from the parts desktop Word 365 (16.0) wrote for a SmartArt it inserted through COM (`InlineShapes.AddSmartArt`, Basic Block List). They are needed because Word lays a diagram out from the definitions in the package and does not substitute its own copy for a known `uniqueId` (a stub `colorsDef` with only the `uniqueId` produced uncoloured shapes; docs/agnostic-core-plan.md). The basis for including them is the one recorded for the layout definitions above ("Built-in SmartArt layout definitions (2026-10-07)"), with the same residual risk; if Microsoft objects, remove the file and author the definitions in the repository's own words.
+- `src/core/diagram/builtin/definitions.ts` holds two more Microsoft definitions, `colors/accent1_2` (`dgm:colorsDef`) and `quickstyle/simple1` (`dgm:styleDef`), copied byte for byte (XML declaration removed) from the parts desktop Word 365 (16.0) wrote for a SmartArt it inserted through COM (`InlineShapes.AddSmartArt`, Basic Block List). They are needed because Word lays a diagram out from the definitions in the package and does not substitute its own copy for a known `uniqueId` (a stub `colorsDef` with only the `uniqueId` produced uncoloured shapes; docs/shared/agnostic-core-plan.md). The basis for including them is the one recorded for the layout definitions above ("Built-in SmartArt layout definitions (2026-10-07)"), with the same residual risk; if Microsoft objects, remove the file and author the definitions in the repository's own words.
 - `src/core/docx/__fixtures__/smartart-word.docx` was produced by desktop Word 365 through COM (insert Basic Block List, type five node texts, save); it is Word's own output, unchanged except that the author name in `docProps/core.xml` and `app.xml` was replaced with `Author`. `e2e/docx/support/smartart-word.docx` is a copy.
 
 New code (not moved): `src/core/diagram/write/data-edit.ts` (`writeEditedDiagramData`), `src/core/docx/diagram-edit.ts`, `diagram-nodes.ts`, `diagram-save.ts`, `src/core/scripts/docx-acceptance-build.ts` and `docx-word-acceptance.ps1`.
@@ -3074,7 +3074,7 @@ The PowerPoint files keep their exports as re-exports. No font binaries were cop
 
 ## PowerPoint colour codec and theme reader on the shared DrawingML area (2026-11-16)
 
-Source: this repository, no external code. Step 3 of `docs/agnostic-core-plan.md`: the pptx colour
+Source: this repository, no external code. Step 3 of `docs/shared/agnostic-core-plan.md`: the pptx colour
 codec and theme part reader now resolve through `drawingml`.
 
 | From                                                                  | To                                             | What changed                                                                                                                                                    |
@@ -3086,7 +3086,7 @@ codec and theme part reader now resolve through `drawingml`.
 
 ## PowerPoint paragraph properties on the shared DrawingML codec (2026-11-16)
 
-Source: this repository, no external code. Step 3 of `docs/agnostic-core-plan.md`: the pptx
+Source: this repository, no external code. Step 3 of `docs/shared/agnostic-core-plan.md`: the pptx
 readers and writers of the paragraph attributes, spacing, bullet group (size, font, type and the
 follow-text markers) and tab stops run on one codec shared with the DOM text reader and writer.
 
@@ -3099,7 +3099,7 @@ follow-text markers) and tab stops run on one codec shared with the DOM text rea
 
 ## PowerPoint run effects, fills, outlines, warp and cell anchors on shared readers (2026-11-16)
 
-Source: this repository, no external code. Step 3 of `docs/agnostic-core-plan.md`.
+Source: this repository, no external code. Step 3 of `docs/shared/agnostic-core-plan.md`.
 
 | From                                                                                                                         | To                                                        | What changed                                                                                   |
 | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -3113,7 +3113,7 @@ Source: this repository, no external code. Step 3 of `docs/agnostic-core-plan.md
 
 ## PowerPoint body properties on the shared DrawingML codec (2026-11-16)
 
-Source: this repository, no external code. Step 3 of `docs/agnostic-core-plan.md`: the pptx
+Source: this repository, no external code. Step 3 of `docs/shared/agnostic-core-plan.md`: the pptx
 reader and writer of the `a:bodyPr` attributes and autofit choice run on one codec shared with
 the DOM text reader and writer.
 
@@ -3126,7 +3126,7 @@ the DOM text reader and writer.
 
 ## PowerPoint run properties on the shared DrawingML codec (2026-11-16)
 
-Source: this repository, no external code. Step 3 of `docs/agnostic-core-plan.md`: the pptx
+Source: this repository, no external code. Step 3 of `docs/shared/agnostic-core-plan.md`: the pptx
 readers and writer of the run property attributes, font slots, run `a:rtl` and underline
 follow-text markers run on one codec shared with the DOM text reader and writer.
 
@@ -3299,6 +3299,7 @@ in `ChristopherVR/ooxml` at `416cf282a6` into
 `src/core/pptx/core/utils/paragraph-spacing.ts`. The viewer and PDF exporter
 use the same cascade for paragraph values, authored element edits, and outline
 defaults (#668, #671).
+
 - `src/core/docx/layout/print-block-pages.ts`: moved from `src/ui/src/docx/print-block-pages.ts`
   in `ChristopherVR/ooxml` (`106cd27ed7`). The lookup can also return a paragraph's first
   physical page for PDF cross-references.

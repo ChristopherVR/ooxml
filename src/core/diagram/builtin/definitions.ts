@@ -2,7 +2,7 @@
 // (Colored Fill - Accent 1) and `quickstyle/simple1` (Simple Fill). Microsoft's definitions, as Word embeds them in every
 // document that uses them; see PROVENANCE.md ("Built-in SmartArt colour and style definitions").
 // A new diagram needs complete definitions: Word lays it out from the parts the package carries
-// and does not substitute its own copy for a known uniqueId (docs/agnostic-core-plan.md).
+// and does not substitute its own copy for a known uniqueId (docs/shared/agnostic-core-plan.md).
 
 export const BUILTIN_SMARTART_COLORS_ID =
 	'urn:microsoft.com/office/officeart/2005/8/colors/accent1_2';

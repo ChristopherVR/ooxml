@@ -1,5 +1,5 @@
 // The public shapes of content control templating (`fillContentControls`, `readContentControls`,
-// `flattenContentControls`): see docs/docx-content-controls.md.
+// `flattenContentControls`): see docs/docx/dev/content-controls.md.
 import type { ContentControlLock } from '../content-control-model';
 import type { HtmlMergeIssue } from '../mail-merge/html-format';
 import type { HeaderFooterSlot, MergeStory } from '../mail-merge/stories';

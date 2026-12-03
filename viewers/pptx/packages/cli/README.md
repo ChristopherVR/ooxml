@@ -79,7 +79,7 @@ Everything `pptx-react-viewer` exports from its root is re-exported here, so its
 
 ## Status and limits
 
-PowerPoint carries no stability label yet: it has not been assessed against the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md). The library inherits the React viewer's limits (see its README, the [limitations page](https://christophervr.github.io/ooxml/pptx/guide/limitations) and the [Office parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/parity-checklist.md#powerpoint)). The installer installs only into a project with a `package.json`, and scaffolds only one UI target at a time.
+PowerPoint carries no stability label yet: it has not been assessed against the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md). The library inherits the React viewer's limits (see its README, the [limitations page](https://christophervr.github.io/ooxml/pptx/guide/limitations) and the [Office parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md#powerpoint)). The installer installs only into a project with a `package.json`, and scaffolds only one UI target at a time.
 
 ## Privacy and network use
 
@@ -89,7 +89,7 @@ As a library this package is the React viewer, which renders and saves decks in 
 
 ## Browser support
 
-- The library: the last two major versions of Chrome, Edge, Firefox and Safari, Safari 16.4 at least ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/browser-support.md)), with React 18.2 or 19.
+- The library: the last two major versions of Chrome, Edge, Firefox and Safari, Safari 16.4 at least ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/browser-support.md)), with React 18.2 or 19.
 - Node.js 22.3 or newer to run the installer and to build.
 
 ## Documentation and demos

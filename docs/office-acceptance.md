@@ -2,7 +2,7 @@
 
 Our writers claim that Word, Excel, PowerPoint and Visio open what we save without repair. Unit tests cannot show that, so a set of PowerShell scripts drives the real desktop apps through COM. Hosted CI runners have no Office, so these run on a self-hosted Windows runner by `.github/workflows/office-acceptance.yml`, weekly and on demand, and never from the main CI.
 
-A Stable label for a feature (see [stability](stability.md)) requires a recent passing run of the product's acceptance scripts on this workflow.
+A Stable label for a feature (see [stability](project/stability.md)) requires a recent passing run of the product's acceptance scripts on this workflow.
 
 ## What runs
 

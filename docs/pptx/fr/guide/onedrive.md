@@ -5,11 +5,11 @@ description: Connecter chaque binding de visionneuse PowerPoint au stockage part
 
 # Intégration OneDrive
 
-Chaque package de framework PowerPoint accepte aussi un fournisseur de stockage personnalisé via sa prop `storage` existante. Voir [intégration indépendante du fournisseur et configuration](https://github.com/ChristopherVR/ooxml/blob/main/docs/storage-integrations.md) pour `createStorageSession`, les surcharges d'authentification et de transport, les gestionnaires de fusion par format, les boîtes de dialogue de conflit de l'hôte et les choix de partage explicites.
+Chaque package de framework PowerPoint accepte aussi un fournisseur de stockage personnalisé via sa prop `storage` existante. Voir [intégration indépendante du fournisseur et configuration](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/storage-integrations.md) pour `createStorageSession`, les surcharges d'authentification et de transport, les gestionnaires de fusion par format, les boîtes de dialogue de conflit de l'hôte et les choix de partage explicites.
 
 PowerPoint utilise la même connexion facultative `ooxml-core/embedding/onedrive` que Word, Excel et Visio. L'hôte fournit l'authentification Microsoft et les autorisations d'éléments vérifiées. Il n'existe ni enregistrement d'application Microsoft intégré, ni service de simulation, ni démonstration OneDrive simulée.
 
-Pour une configuration pas à pas avec captures d'écran (enregistrement de l'application, connexion, case de lien de partage et un exemple React complet), commencez par le [démarrage rapide OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-quickstart.md). Chaque démonstration de framework propose OneDrive sous Fichier > Ouvrir pour l'essayer avec votre propre OneDrive ; la section « Essayer dans les démonstrations PowerPoint » du démarrage rapide explique la configuration.
+Pour une configuration pas à pas avec captures d'écran (enregistrement de l'application, connexion, case de lien de partage et un exemple React complet), commencez par le [démarrage rapide OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-quickstart.md). Chaque démonstration de framework propose OneDrive sous Fichier > Ouvrir pour l'essayer avec votre propre OneDrive ; la section « Essayer dans les démonstrations PowerPoint » du démarrage rapide explique la configuration.
 
 ## Emplacements de Fichier > Ouvrir : `fileProviders` {#file-open-places-fileproviders}
 
@@ -41,7 +41,7 @@ Un fichier ouvert depuis un emplacement se charge comme n'importe quelle ouvertu
 
 Les mêmes `fileProviders` alimentent aussi une section **Services connectés** de **Fichier > Compte**, sous les cartes profil, stockage et connexion. Chaque fournisseur est une ligne avec son compte (nom et e-mail) et les boutons **Connecter** ou **Déconnecter**, qui appellent respectivement les méthodes `signIn` et `signOut` du fournisseur ; un fournisseur sans `signOut` indique que sa session est gérée par votre organisation. La liste suit `subscribe` du fournisseur : une connexion depuis Fichier > Ouvrir met donc la liste à jour. Sans `fileProviders`, rien de supplémentaire n'apparaît, et la carte de connexion existante `accountAuth` ne change pas. Les cinq bindings affichent l'élément partagé `office-ui-connected-services` (sous le nom `pptx-ui-connected-services`) avec des libellés traduits.
 
-Le [guide d'intégration Office complet](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md) documente l'authentification, le stockage des sessions, les copies cloud sûres, les rôles et portées de partage, la récupération après conflit et la référence de chaque type de package.
+Le [guide d'intégration Office complet](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md) documente l'authentification, le stockage des sessions, les copies cloud sûres, les rôles et portées de partage, la récupération après conflit et la référence de chaque type de package.
 
 ```ts
 import { createOneDriveClient, createOneDriveSession } from 'ooxml-core/embedding/onedrive';

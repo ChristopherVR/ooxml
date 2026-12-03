@@ -64,7 +64,7 @@ const { model, results } = await mergeFields(
 const filled = await template.save(model); // MERGEFIELD values, TableStart/TableEnd regions, HTML
 ```
 
-See [filling a template](https://github.com/ChristopherVR/ooxml/blob/main/docs/docx-mail-merge.md#filling-a-template), and [content control templates](https://github.com/ChristopherVR/ooxml/blob/main/docs/docx-content-controls.md) for templates tagged with content controls.
+See [filling a template](https://github.com/ChristopherVR/ooxml/blob/main/docs/docx/dev/mail-merge.md#filling-a-template), and [content control templates](https://github.com/ChristopherVR/ooxml/blob/main/docs/docx/dev/content-controls.md) for templates tagged with content controls.
 
 **Build a PowerPoint deck**
 
@@ -126,7 +126,7 @@ const { bytes: redline } = await compareDocuments(v1, v2, { author: 'Reviewer' }
 console.log(comparisonText(compareWorkbooks(await loadXlsx(a), await loadXlsx(b))));
 ```
 
-See [document comparison](https://github.com/ChristopherVR/ooxml/blob/main/docs/docx-compare.md) and [workbook comparison](https://github.com/ChristopherVR/ooxml/blob/main/docs/xlsx-compare.md).
+See [document comparison](https://github.com/ChristopherVR/ooxml/blob/main/docs/docx/dev/compare.md) and [workbook comparison](https://github.com/ChristopherVR/ooxml/blob/main/docs/xlsx/dev/compare.md).
 
 ## Areas
 
@@ -144,7 +144,7 @@ Every area is a subpath, so you load only what you use. The root entry groups th
 | `chart`      | `/chart`, `/chart/region-map`                                                                                                                                                  | Charts for every format: model, parser, writer, ChartEx, edits, embedded workbooks, the SVG painter and style presets.                                                                                                                                                                                                                |
 | `diagram`    | `/diagram`, `/diagram/builtin`                                                                                                                                                 | SmartArt: the part model, layout engine, node edits, part writers and the built-in definitions.                                                                                                                                                                                                                                       |
 | `pdf`        | `/pdf`, `/pdf/write`                                                                                                                                                           | A DOM-free PDF reader (`openPdf`) that never runs the file's scripts or actions; `/docx/pdf-import` turns its output into an editable, approximate Word document. `/pdf/write` is the DOM-free vector PDF writer every product's Save as PDF paints into.                                                                             |
-| `email`      | `/email`                                                                                                                                                                       | E-mail import: `parseEml` (RFC 5322 / MIME) and `parseMsg` (Outlook `.msg`, with compressed and HTML-encapsulating RTF bodies) into one message model, and `exportEmailPdf`, which prints it like Outlook's memo style. See [e-mail import](https://github.com/ChristopherVR/ooxml/blob/main/docs/email.md).                          |
+| `email`      | `/email`                                                                                                                                                                       | E-mail import: `parseEml` (RFC 5322 / MIME) and `parseMsg` (Outlook `.msg`, with compressed and HTML-encapsulating RTF bodies) into one message model, and `exportEmailPdf`, which prints it like Outlook's memo style. See [e-mail import](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/email.md).                   |
 | `crypto`     | `/crypto`                                                                                                                                                                      | ECMA-376 package encryption for every format (`decryptOoxmlPackage`, `encryptOoxmlPackage`, `isEncryptedOoxmlPackage`).                                                                                                                                                                                                               |
 | `collab`     | `/collab`                                                                                                                                                                      | Real-time collaboration on Yjs: sessions, providers, awareness, transport-neutral sync and bounded update decoding.                                                                                                                                                                                                                   |
 | `teams`      | `/teams`                                                                                                                                                                       | The OpenTeams workspace logic: channels and chat on Yjs, presence, WebRTC calls with pluggable signaling, and the `createTeamsClient` store.                                                                                                                                                                                          |
@@ -171,7 +171,7 @@ External font references are not fetched.
 
 ## Status
 
-`ooxml-core` follows the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md): its public API is the subpaths in `exports`. The formats are implemented independently from the published specifications and from files Office saves. They do not claim Office parity or lossless export of content a model does not cover, and unsupported features are reported rather than hidden. Open gaps are listed in the [parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/parity-checklist.md).
+`ooxml-core` follows the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md): its public API is the subpaths in `exports`. The formats are implemented independently from the published specifications and from files Office saves. They do not claim Office parity or lossless export of content a model does not cover, and unsupported features are reported rather than hidden. Open gaps are listed in the [parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
 ## Privacy and network use
 
@@ -187,7 +187,7 @@ In a web build, a few lazy pieces (Excel's non-English dictionaries, the XPath c
 ## Environments
 
 - Node.js 22.3 or newer, and Bun.
-- The last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/browser-support.md)).
+- The last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/browser-support.md)).
 - Every subpath ships ESM and CommonJS with TypeScript declarations.
 
 ## Documentation
@@ -196,7 +196,7 @@ In a web build, a few lazy pieces (Excel's non-English dictionaries, the XPath c
 - [`ooxml-ui`](https://www.npmjs.com/package/ooxml-ui): the browser elements and editors built on this package. Every framework package is listed in the [ooxml README](https://github.com/ChristopherVR/ooxml#packages).
 - [`ooxml-mcp`](https://www.npmjs.com/package/ooxml-mcp): the `ooxml-core/automation` tools for AI agents.
 - [`docx-core`](https://www.npmjs.com/package/docx-core) and [`@christophervr/xlsx-core`](https://www.npmjs.com/package/@christophervr/xlsx-core): re-exports of `ooxml-core/docx` and `ooxml-core/xlsx` with their own stability snapshots.
-- Contributing: [CONTRIBUTING.md](https://github.com/ChristopherVR/ooxml/blob/main/CONTRIBUTING.md), the [roadmap](https://github.com/ChristopherVR/ooxml/blob/main/docs/roadmap.md) and [PROVENANCE.md](https://github.com/ChristopherVR/ooxml/blob/main/PROVENANCE.md).
+- Contributing: [CONTRIBUTING.md](https://github.com/ChristopherVR/ooxml/blob/main/CONTRIBUTING.md), the [roadmap](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/roadmap.md) and [PROVENANCE.md](https://github.com/ChristopherVR/ooxml/blob/main/PROVENANCE.md).
 
 ## License
 

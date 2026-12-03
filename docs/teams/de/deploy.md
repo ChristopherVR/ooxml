@@ -239,7 +239,7 @@ startet den Server nicht mehr.
 
 ## Einen anderen Server verwenden
 
-Alles, was die Verträge aus `docs/teams-area.md` des Core einhält, funktioniert: ein unveränderter
+Alles, was die Verträge aus `docs/teams/dev/area.md` des Core einhält, funktioniert: ein unveränderter
 `y-websocket`-Server für die Synchronisierung, ein beliebiger WebSocket-Fan-out für die Signalisierung, ein beliebiger Objektspeicher für Dateien (geben Sie
 `<teams-app>` eine `uploadFile`-Funktion oder setzen Sie `uploadFile` am Element, und Anhänge gehen
 dorthin).

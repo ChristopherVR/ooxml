@@ -2,7 +2,7 @@
 // non-seasonal probe series (__fixtures__/ets-search-series.json, answers in ets-search-excel.json;
 // regenerate with `bun scripts/xlsx/ets-search-series.ts` and ets-search-cases.ps1).
 //
-// What the probes established (docs/xlsx-parity-status.md has the evidence): the cost is the
+// What the probes established (docs/xlsx/dev/parity-status.md has the evidence): the cost is the
 // training one-step squared error plus the hold-out forecast error from the least-squares trend
 // (functions/ets-validate.ts), minimised over a fixed lattice of (alpha, beta) pairs, and what Excel
 // reports is a function of the optimum (functions/ets-search-map.ts). These are pinned accuracy

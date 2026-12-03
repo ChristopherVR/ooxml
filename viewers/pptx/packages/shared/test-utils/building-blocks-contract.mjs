@@ -4,7 +4,7 @@
  * Angular ports). Each binding supplies a harness (see `building-blocks-contract.d.mts`) and
  * calls {@link runBuildingBlocksContract} from one test; the assertions are the same for all of
  * them, so a port that drifts from the shared session fails here. See
- * `docs/pptx-building-blocks.md` at the repository root.
+ * `docs/pptx/dev/building-blocks.md` at the repository root.
  */
 import { runShellContract } from './building-blocks-contract-shell.mjs';
 

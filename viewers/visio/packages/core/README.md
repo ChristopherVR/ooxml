@@ -88,7 +88,7 @@ Pages of up to about 10,000 shapes as Visio saves them fit the defaults; such a 
 - Plain-text editing and the shape clipboard are experimental.
 - Most EMF records, EMF+, WMF and OLE objects, VDX files and older binary Visio versions are not supported.
 
-See the [capability ledger](https://christophervr.github.io/ooxml/visio/parity) and the [parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/parity-checklist.md).
+See the [capability ledger](https://christophervr.github.io/ooxml/visio/parity) and the [parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
 ## Privacy and network use
 
@@ -97,7 +97,7 @@ The package makes no network request: it reads and writes the bytes you pass. Li
 ## Environments
 
 - Node.js 22.3 or newer.
-- Browsers and web workers: the last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/browser-support.md)). Run large reads and edits in a worker to keep a page responsive.
+- Browsers and web workers: the last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/browser-support.md)). Run large reads and edits in a worker to keep a page responsive.
 
 ## Documentation
 

@@ -1,6 +1,6 @@
 # Publication des paquets
 
-Les paquets Excel sont publiés par le flux automatisé unique du dépôt, et non par un flux qui leur serait propre. Ce viewer est `viewers/xlsx` dans le dépôt [ooxml](https://github.com/ChristopherVR/ooxml), avec `ooxml-core` (`src/core`) et `ooxml-ui` (`src/ui`). L’ensemble du processus (comment une version est décidée, le niveau d’incrémentation, le workflow horaire, la publication de confiance et la configuration unique du dépôt) est décrit dans [docs/releasing.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/releasing.md) à la racine du dépôt.
+Les paquets Excel sont publiés par le flux automatisé unique du dépôt, et non par un flux qui leur serait propre. Ce viewer est `viewers/xlsx` dans le dépôt [ooxml](https://github.com/ChristopherVR/ooxml), avec `ooxml-core` (`src/core`) et `ooxml-ui` (`src/ui`). L’ensemble du processus (comment une version est décidée, le niveau d’incrémentation, le workflow horaire, la publication de confiance et la configuration unique du dépôt) est décrit dans [docs/project/releasing.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/releasing.md) à la racine du dépôt.
 
 ## Ce qui est publié depuis ici {#what-is-published-from-here}
 

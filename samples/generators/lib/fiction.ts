@@ -3,7 +3,7 @@
  * fictitious; none stands for a real organisation, brand or individual.
  */
 
-/** Open fonts only (docs/font-loading.md): all three are served by the webfont fallback. */
+/** Open fonts only (docs/shared/font-loading.md): all three are served by the webfont fallback. */
 export const FONTS = {
 	/** Headings and display text. */
 	display: 'Rubik',

@@ -28,7 +28,7 @@ export default defineConfig({
 	lastUpdated: true,
 	// The demos are built into /demo/ and /demo-<framework>/ after VitePress runs.
 	ignoreDeadLinks: [/^\/demo/, /^\.\.?\//],
-	srcExclude: ['**/node_modules/**', 'research/**'],
+	srcExclude: ['**/node_modules/**', 'research/**', 'dev/**'],
 	markdown: { theme: { light: 'vitesse-dark', dark: 'vitesse-dark' } },
 	head: [
 		['meta', { name: 'theme-color', content: '#3955a3' }],

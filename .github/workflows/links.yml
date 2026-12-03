@@ -36,7 +36,7 @@ jobs:
             --exclude-path node_modules
             --exclude '^https://github\.com/ChristopherVR/ooxml/(compare|edit|new)/'
             --exclude '^https?://(localhost|127\.0\.0\.1)'
-            './*.md' '.github/**/*.md' 'docs/*.md' 'docs/releases/**/*.md' 'src/**/README.md' 'viewers/office-suite/README.md' 'mcp/**/*.md'
+            './*.md' '.github/**/*.md' 'docs/*.md' 'docs/suite/**/*.md' 'docs/shared/**/*.md' 'docs/project/**/*.md' 'docs/releases/**/*.md' 'docs/*/dev/**/*.md' 'src/**/README.md' 'viewers/office-suite/README.md' 'mcp/**/*.md'
           output: lychee/out.md
           fail: false
           token: ${{ github.token }}

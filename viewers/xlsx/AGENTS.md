@@ -190,7 +190,7 @@ planner runs from the repository root (`bun run release:plan`).
 
 ## Releasing
 
-Releases are automated from conventional commits, through the repository's root flow (`docs/releasing.md` at the root);
+Releases are automated from conventional commits, through the repository's root flow (`docs/project/releasing.md` at the root);
 `docs/xlsx/releasing.md` points to it.
 
 - The root `scripts/release/release-plan.mjs` (with `scripts/release/viewer-packages.mjs`) versions each published package from the commits

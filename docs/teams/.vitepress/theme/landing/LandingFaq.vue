@@ -57,7 +57,7 @@ const copy = useLandingCopy();
 </style>
 
 <style>
-/* Open and close over 320 ms (docs/pages-design.md, Motion). Browsers that can animate the
+/* Open and close over 320 ms (docs/suite/pages-design.md, Motion). Browsers that can animate the
    details content box do both directions; the rest fade the answer in on open. */
 @media (prefers-reduced-motion: no-preference) {
 	.ot-faq__item {

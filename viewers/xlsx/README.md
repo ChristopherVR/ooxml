@@ -58,7 +58,7 @@ Give `.sheet` a height in your CSS; the grid fills it. Every framework has the s
 
 ## Status and limits
 
-Excel is **Stable** under the [stability policy](../../docs/stability.md): a frozen API under semver, a [preservation guarantee](../../docs/xlsx/preservation.md), a written feature list and native Excel save and reopen checks. It does not match Microsoft Excel feature for feature: `.xlsb` and `.ods` do not open, external links, data connections and Power Query are kept but never refreshed, PivotTables from external or OLAP sources are not editable, ink has no Ink to Math, and older OLE objects show as placeholders. See [features and limitations](../../docs/xlsx/features.md) and the [parity checklist](../../docs/parity-checklist.md).
+Excel is **Stable** under the [stability policy](../../docs/project/stability.md): a frozen API under semver, a [preservation guarantee](../../docs/xlsx/preservation.md), a written feature list and native Excel save and reopen checks. It does not match Microsoft Excel feature for feature: `.xlsb` and `.ods` do not open, external links, data connections and Power Query are kept but never refreshed, PivotTables from external or OLAP sources are not editable, ink has no Ink to Math, and older OLE objects show as placeholders. See [features and limitations](../../docs/xlsx/features.md) and the [parity checklist](../../docs/project/parity-checklist.md).
 
 ## Privacy and network use
 

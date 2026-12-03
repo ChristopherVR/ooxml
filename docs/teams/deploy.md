@@ -259,7 +259,7 @@ longer starts the server.
 
 ## Using a different server
 
-Anything that honours the contracts in the core's `docs/teams-area.md` works: a stock
+Anything that honours the contracts in the core's `docs/teams/dev/area.md` works: a stock
 `y-websocket` server for sync, any WebSocket fan-out for signaling, any object store for files (give
 `<teams-app>` an `uploadFile` function, or set `uploadFile` on the element, and attachments go
 there instead).

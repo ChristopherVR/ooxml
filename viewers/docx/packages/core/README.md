@@ -62,7 +62,7 @@ await writeFile('blank.docx', await saveDocx(createDocument()));
 
 A signed document carries `model.signatures` with each signature's state (`verified`, `verified-untrusted`, `invalid` or `unsupported`); only one that verifies counts as signed.
 
-The package re-exports a whole core area, so it exports more names than it supports. The **supported** surface, covered by semver, is listed in the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md#the-supported-surface-of-docx-core-and-christophervrxlsx-core); every other exported name is internal and may change in a minor release. The [API reference](https://christophervr.github.io/ooxml/docx/api) and [model units](https://christophervr.github.io/ooxml/docx/model-units) (twips, half-points and EMUs) have the details.
+The package re-exports a whole core area, so it exports more names than it supports. The **supported** surface, covered by semver, is listed in the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md#the-supported-surface-of-docx-core-and-christophervrxlsx-core); every other exported name is internal and may change in a minor release. The [API reference](https://christophervr.github.io/ooxml/docx/api) and [model units](https://christophervr.github.io/ooxml/docx/model-units) (twips, half-points and EMUs) have the details.
 
 ## Status and limits
 
@@ -73,7 +73,7 @@ Word is **Stable**: the exported surface is checked against a committed snapshot
 - Some fields (MERGEFIELD, INCLUDETEXT, INDEX, CITATION and others) keep their cached result instead of being computed.
 - Canvases, legacy VML text boxes and WordArt are kept but not modelled for drawing, and ruby text has no model.
 
-The open gaps are in the [support roadmap](https://christophervr.github.io/ooxml/docx/parity-roadmap) and the [parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/parity-checklist.md).
+The open gaps are in the [support roadmap](https://christophervr.github.io/ooxml/docx/parity-roadmap) and the [parity checklist](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
 ## Privacy and network use
 
@@ -82,12 +82,12 @@ The open gaps are in the [support roadmap](https://christophervr.github.io/ooxml
 ## Environments
 
 - Node.js 22.3 or newer.
-- Browsers: the last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/browser-support.md)).
+- Browsers: the last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least ([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/browser-support.md)).
 - It needs no DOM, so it can also run in a Web Worker.
 
 ## Documentation
 
-- [Documentation](https://christophervr.github.io/ooxml/docx/), the [API reference](https://christophervr.github.io/ooxml/docx/api) and the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md).
+- [Documentation](https://christophervr.github.io/ooxml/docx/), the [API reference](https://christophervr.github.io/ooxml/docx/api) and the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md).
 - The Word editor for your framework, which re-exports this API: [`docx-react-viewer`](https://www.npmjs.com/package/docx-react-viewer), [`docx-vue-viewer`](https://www.npmjs.com/package/docx-vue-viewer), [`docx-angular-viewer`](https://www.npmjs.com/package/docx-angular-viewer), [`docx-svelte-viewer`](https://www.npmjs.com/package/docx-svelte-viewer), [`docx-solid-viewer`](https://www.npmjs.com/package/docx-solid-viewer) and [`docx-vanilla-viewer`](https://www.npmjs.com/package/docx-vanilla-viewer).
 - [`docx-viewer-mcp`](https://www.npmjs.com/package/docx-viewer-mcp): Word tools for AI assistants over MCP.
 - [`ooxml-core`](https://www.npmjs.com/package/ooxml-core) and the [ooxml repository](https://github.com/ChristopherVR/ooxml#readme): all the Office logic, including Excel, PowerPoint and Visio.

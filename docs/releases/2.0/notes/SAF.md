@@ -8,7 +8,7 @@
 
 ## Changed
 
-- All packages: the supported browsers are the last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least. `docs/browser-support.md` lists them with the Safari behaviours the packages handle.
+- All packages: the supported browsers are the last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least. `docs/project/browser-support.md` lists them with the Safari behaviours the packages handle.
 - PowerPoint viewers: the video export is labelled Video instead of WebM in the ribbon, the export dialog and the File page, in every locale. The file is MP4 on Safari and WebM elsewhere.
 
 ## Fixed

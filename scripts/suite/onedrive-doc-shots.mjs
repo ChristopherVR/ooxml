@@ -1,5 +1,5 @@
 /**
- * Screenshots for docs/onedrive-quickstart.md. Microsoft Graph is answered by the test-only HTTP
+ * Screenshots for docs/suite/onedrive-quickstart.md. Microsoft Graph is answered by the test-only HTTP
  * double the suite's browser check uses, so no Microsoft account is involved.
  *
  *   bun run build:suite && node scripts/suite/preview-site.mjs 8151
@@ -25,7 +25,8 @@ const { createPresentationFromOutline } = await import('../../src/core/dist/pptx
 const SUITE = process.env.SUITE_URL ?? 'http://127.0.0.1:8151';
 const REACT = process.env.REACT_URL;
 const DEMO = process.env.DEMO_URL;
-const out = (name) => fileURLToPath(new URL(`../docs/images/onedrive/${name}`, import.meta.url));
+const out = (name) =>
+	fileURLToPath(new URL(`../../docs/suite/images/onedrive/${name}`, import.meta.url));
 const link = (kind) => `https://contoso-my.sharepoint.com/:p:/g/personal/${kind}`;
 const only = process.argv[2];
 

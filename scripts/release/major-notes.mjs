@@ -84,7 +84,7 @@ function resolveItem(item, table, named) {
 }
 
 const HELP =
-	'start each bullet with the packages it affects and a colon, such as "- `ooxml-core`, PowerPoint viewers: ..." (see docs/releasing.md)';
+	'start each bullet with the packages it affects and a colon, such as "- `ooxml-core`, PowerPoint viewers: ..." (see docs/project/releasing.md)';
 
 /** The entries and problems of one fragment. `file` is the path problems name. */
 export function parseFragment(text, file, table = PACKAGES) {

@@ -1,8 +1,8 @@
 # OneDrive 集成
 
-如需逐步的设置说明（Microsoft Entra 应用注册、登录以及完整示例），请先阅读 [OneDrive 快速入门](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-quickstart.md)。
+如需逐步的设置说明（Microsoft Entra 应用注册、登录以及完整示例），请先阅读 [OneDrive 快速入门](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-quickstart.md)。
 
-对于其他服务或自定义的 OneDrive 流程，请使用相同的 `storage` 属性，并参阅 [`createStorageSession` 与提供方无关的集成指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/storage-integrations.md)。宿主可以替换身份验证、传输、合并处理程序、冲突界面和共享策略，而无需更改任何 Word 框架绑定。
+对于其他服务或自定义的 OneDrive 流程，请使用相同的 `storage` 属性，并参阅 [`createStorageSession` 与提供方无关的集成指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/storage-integrations.md)。宿主可以替换身份验证、传输、合并处理程序、冲突界面和共享策略，而无需更改任何 Word 框架绑定。
 
 所有 Word 包都使用共享的 `ooxml-core/embedding/onedrive` 连接。宿主负责解析共享链接、提供 Microsoft 身份验证并确认写入权限，然后将生成的会话连接到现有的编辑器存储契约。
 
@@ -42,7 +42,7 @@ Word 演示默认传入 `demos/onedrive` 中的 `createDemoOneDriveProvider`。�
 
 这适用于 `docx-react-viewer`、`docx-vue-viewer`、`docx-angular-viewer`、`docx-svelte-viewer`、`docx-solid-viewer` 和 `docx-vanilla-viewer`。它们各自转发相同的 `storage` 和 `readOnly` 属性/选项。`docx-core` 是模型门面，不实现 Microsoft 登录。
 
-[Office OneDrive 参考文档](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md#word-docx)包含包矩阵、身份验证设置、共享范围以及可操作的冲突恢复方法。[测试指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-testing.md)区分了测试专用的传输与真实的 Microsoft 验收测试。本项目不提供模拟界面或模拟服务。
+[Office OneDrive 参考文档](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#word-docx)包含包矩阵、身份验证设置、共享范围以及可操作的冲突恢复方法。[测试指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md)区分了测试专用的传输与真实的 Microsoft 验收测试。本项目不提供模拟界面或模拟服务。
 
 将 `ooxml-core/docx` 中的 `mergeDocxSnapshots` 注册为会话的 `merge` 回调，以便在保存时合并相互独立的文本和属性编辑。套件会自动启用此功能。结构不明确或替换内容不兼容时，会同时保留两个版本以便恢复。这并不会将 Word 协作房间连接到 Microsoft Office 共同创作。现有的[保留限制](/zh/preservation)仍然适用。
 

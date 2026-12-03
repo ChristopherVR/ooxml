@@ -1,7 +1,7 @@
 # OneDrive 集成
 
 如需分步设置（Microsoft Entra 注册、登录和完整示例），请先阅读
-[OneDrive 快速入门](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-quickstart.md)。
+[OneDrive 快速入门](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-quickstart.md)。
 
 ## 文件 > 打开 > OneDrive {#file-open-onedrive}
 
@@ -26,7 +26,7 @@ editor.fileProviders = [
 该位置会列出最近的文件和“我的文件”，支持搜索，并可打开共享链接。所选工作簿的加载方式与其他工作簿相同，通过“保存”会保存回同一项目（“另存为”则保存为副本）；只有在上传成功完成后才会被标记为已保存，上传失败则保持未保存状态。`canWrite` 拒绝的文件（其他驱动器或共享文件）会以只读方式打开。`fileProviders` 是每个框架绑定的属性（React、Vue、Solid、Svelte、Angular 和原生 JavaScript 中均为 `fileProviders`）。演示应用（`demos/xlsx`）默认传入演示用的 OneDrive 提供方；可通过 `demos/xlsx/demo-vanilla/.env.local` 中的 `VITE_ONEDRIVE_CLIENT_ID` 进行配置，或在其登录对话框中粘贴 Graph Explorer 令牌。下面较底层的 `storage` 配置适用于自行构建打开界面的宿主。
 
 同一存储契约也支持自定义提供方。有关 `createStorageSession`、按格式的合并覆盖以及套件引导设置，请参见
-[与提供方无关的存储和合并配置](https://github.com/ChristopherVR/ooxml/blob/main/docs/storage-integrations.md)。
+[与提供方无关的存储和合并配置](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/storage-integrations.md)。
 所有 Excel 框架软件包都可以使用这些扩展点。
 
 Excel 使用共享的 `ooxml-core/embedding/onedrive` 连接。请在宿主中解析共享链接，验证项目特定的权限，并将下载的 XLSX 字节交给现有编辑器：
@@ -46,8 +46,8 @@ await editor.load(opened.bytes, opened.file.name);
 `xlsx-vanilla-viewer`，以及普通的 `ooxml-ui/xlsx` 元素。`@christophervr/xlsx-core` 是模型门面，而非身份验证服务。
 
 有关身份验证、共享以及同时保留本地和远程版本的恢复方法，请参见
-[Office OneDrive 软件包参考](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md#excel-xlsx)。
-[测试指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-testing.md)说明了无需凭据的测试夹具和真实账户验收测试；本项目不提供任何模拟界面或服务。
+[Office OneDrive 软件包参考](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#excel-xlsx)。
+[测试指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md)说明了无需凭据的测试夹具和真实账户验收测试；本项目不提供任何模拟界面或服务。
 
 将 `ooxml-core/xlsx/collab` 中的 `mergeWorkbookSnapshots` 注册为会话的 `merge` 回调，即可在保存时合并受支持的独立工作簿编辑。套件会自动启用它；但重叠的单元格编辑和不受支持的更改仍需要恢复。这并不会将工作簿协作会话连接到 Microsoft Excel 的共同创作，也不会刷新外部数据，或更改[功能限制](/zh/features)。
 

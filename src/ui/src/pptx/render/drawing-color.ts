@@ -2,7 +2,7 @@
  * OOXML drawing-colour resolution for the bindings: colour-choice parsing (srgb/scrgb/sys/scheme/
  * hsl/preset), the 26 colour transforms, scheme overrides and alpha. Every reader here delegates
  * to the core object-tree adapter of the shared DrawingML resolver, so the bindings resolve a
- * colour exactly as the runtime does (docs/agnostic-core-plan.md, step 3).
+ * colour exactly as the runtime does (docs/shared/agnostic-core-plan.md, step 3).
  */
 import {
 	XmlObject,

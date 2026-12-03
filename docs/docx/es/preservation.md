@@ -1,7 +1,7 @@
 # Funciones admitidas y garantía de conservación
 
 Esta página es la lista escrita de funciones y la garantía de conservación que la
-[política de estabilidad](../../stability.md) exige a un producto antes de llamarlo Estable. Cubre
+[política de estabilidad](../../project/stability.md) exige a un producto antes de llamarlo Estable. Cubre
 Word (`docx-core` y el editor). Indica qué está modelado y es editable, qué se transporta sin comprenderse
 durante un guardado, y qué se rechaza, con el diagnóstico correspondiente. No afirma que Word y este editor
 distribuyan un documento de la misma manera, ni que un archivo guardado sea el mismo que escribiría Word.

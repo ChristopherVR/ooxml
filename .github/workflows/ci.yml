@@ -302,7 +302,7 @@ jobs:
           path: bundle-size.json
           retention-days: ${{ github.event_name == 'push' && 90 || 7 }}
 
-  # The byte budgets (docs/performance-budgets.md): every published entry point, gzipped, and what
+  # The byte budgets (docs/project/performance-budgets.md): every published entry point, gzipped, and what
   # each suite screen downloads in Chromium, against scripts/perf/perf-budgets.json. Unlike bundle-size
   # it fails the run.
   perf-budgets:

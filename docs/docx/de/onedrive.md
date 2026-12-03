@@ -1,8 +1,8 @@
 # OneDrive-Integration
 
-Eine Schritt-für-Schritt-Einrichtung (Registrierung bei Microsoft Entra, Anmeldung und ein vollständiges Beispiel) beginnt am besten mit dem [OneDrive-Schnellstart](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-quickstart.md).
+Eine Schritt-für-Schritt-Einrichtung (Registrierung bei Microsoft Entra, Anmeldung und ein vollständiges Beispiel) beginnt am besten mit dem [OneDrive-Schnellstart](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-quickstart.md).
 
-Für andere Dienste oder eigene OneDrive-Abläufe verwenden Sie dieselbe Eigenschaft `storage` mit [`createStorageSession` und dem anbieterneutralen Integrationsleitfaden](https://github.com/ChristopherVR/ooxml/blob/main/docs/storage-integrations.md). Hosts können Authentifizierung, Übertragung, Merge-Handler, Konfliktdialog und Freigaberichtlinien ersetzen, ohne ein Word-Framework-Binding zu ändern.
+Für andere Dienste oder eigene OneDrive-Abläufe verwenden Sie dieselbe Eigenschaft `storage` mit [`createStorageSession` und dem anbieterneutralen Integrationsleitfaden](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/storage-integrations.md). Hosts können Authentifizierung, Übertragung, Merge-Handler, Konfliktdialog und Freigaberichtlinien ersetzen, ohne ein Word-Framework-Binding zu ändern.
 
 Alle Word-Pakete verwenden die gemeinsame Verbindung `ooxml-core/embedding/onedrive`. Der Host löst den Freigabelink auf, stellt die Microsoft-Authentifizierung und die geprüfte Schreibberechtigung bereit und verbindet die entstandene Sitzung mit dem vorhandenen Speichervertrag des Editors.
 
@@ -42,7 +42,7 @@ Die Word-Demo übernimmt standardmäßig `createDemoOneDriveProvider` aus `demos
 
 Das gilt für `docx-react-viewer`, `docx-vue-viewer`, `docx-angular-viewer`, `docx-svelte-viewer`, `docx-solid-viewer` und `docx-vanilla-viewer`. Jedes leitet dieselben Props bzw. Optionen `storage` und `readOnly` weiter. `docx-core` ist eine Fassade des Modells und implementiert keine Microsoft-Anmeldung.
 
-Die [Referenz zu Office und OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md#word-docx) enthält die Paketübersicht, die Einrichtung der Authentifizierung, die Freigabebereiche und die umsetzbare Wiederherstellung bei Konflikten. Der [Testleitfaden](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-testing.md) trennt testlokale Übertragungen von echten Abnahmetests mit Microsoft. Es wird weder eine Simulationsoberfläche noch ein Dienst mitgeliefert.
+Die [Referenz zu Office und OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#word-docx) enthält die Paketübersicht, die Einrichtung der Authentifizierung, die Freigabebereiche und die umsetzbare Wiederherstellung bei Konflikten. Der [Testleitfaden](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md) trennt testlokale Übertragungen von echten Abnahmetests mit Microsoft. Es wird weder eine Simulationsoberfläche noch ein Dienst mitgeliefert.
 
 Registrieren Sie `mergeDocxSnapshots` aus `ooxml-core/docx` als Callback `merge` der Sitzung, um unabhängige Text- und Eigenschaftsänderungen beim Speichern zusammenzuführen. Die Suite aktiviert dies automatisch. Mehrdeutige Strukturen oder unvereinbare Ersetzungen behalten beide Fassungen zur Wiederherstellung. Dies verbindet die Word-Kollaborationsräume nicht mit der gemeinsamen Bearbeitung von Microsoft Office. Die bestehenden [Erhaltungsgrenzen](/de/preservation) gelten weiterhin.
 

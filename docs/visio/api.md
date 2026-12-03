@@ -279,7 +279,7 @@ The object is applied when its identity changes, so keep it stable. As with the
 other props, leaving it out of a partial update keeps the current value; pass
 `null` to restore the defaults. `edit: false` is a lock of its own beside `canEdit`, `readOnly` and a collaboration `viewer` role: none of them lifts another, and leaving a room keeps it. Capabilities are UI policy, not document
 protection. Replacing built-in regions (the Options dialog, the panes) is not
-offered for Visio yet. All products side by side are mapped in the [embedding guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/embedding.md).
+offered for Visio yet. All products side by side are mapped in the [embedding guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/embedding.md).
 
 ## Host-owned storage and file commands
 
@@ -495,7 +495,7 @@ reopen evidence covers specific recorded cases, described in the
 
 ## Formatting and arrangement
 
-Stable scope: the `format-text`, `format-shape` and `reorder-shape` commands on ordinary local leaf shapes and on one-shape master instances, as listed below. Native evidence: Visio 16.0 opened each recorded result without repair, read back every cached cell, recomputed the formulas and saved a copy (`evidence/native-edit-families-full-2026-10-29.json`, cases `formatting`, `arrangement`, `master-instance-format`, `master-instance-arrange`; [verification record](verification.md)). Limits: one Visio build and machine, no pixel comparison with Visio renders, groups, layers and glued connectors outside the Align and Position admission scope. Anything outside the listed scope is refused, never approximated. The shape of these commands is frozen by `src/core/visio/public-surface.test.ts` and the `VisioEdit` types under the [stability policy](../stability.md).
+Stable scope: the `format-text`, `format-shape` and `reorder-shape` commands on ordinary local leaf shapes and on one-shape master instances, as listed below. Native evidence: Visio 16.0 opened each recorded result without repair, read back every cached cell, recomputed the formulas and saved a copy (`evidence/native-edit-families-full-2026-10-29.json`, cases `formatting`, `arrangement`, `master-instance-format`, `master-instance-arrange`; [verification record](verification.md)). Limits: one Visio build and machine, no pixel comparison with Visio renders, groups, layers and glued connectors outside the Align and Position admission scope. Anything outside the listed scope is refused, never approximated. The shape of these commands is frozen by `src/core/visio/public-surface.test.ts` and the `VisioEdit` types under the [stability policy](../project/stability.md).
 
 The Home ribbon and `applyEdits()` share `format-text`, `format-shape` and
 `reorder-shape` commands. Text formatting includes saved font families, point

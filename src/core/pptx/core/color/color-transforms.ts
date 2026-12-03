@@ -4,7 +4,7 @@
  * The transforms (ECMA-376 Part 1, 20.1.2.3), the preset and system colour tables and the base
  * colour of every colour-choice kind are resolved in `drawingml` (`applyDrawingColorTransformList`,
  * `resolveDrawingColor`); this module only reads a fast-xml-parser colour node into the neutral
- * {@link DrawingColor}. See docs/agnostic-core-plan.md, step 3.
+ * {@link DrawingColor}. See docs/shared/agnostic-core-plan.md, step 3.
  *
  * The object tree groups same-name siblings into an array, so a transform written twice (two
  * `a:tint`) arrives as one array entry; it is read as its occurrences in order, and the shared

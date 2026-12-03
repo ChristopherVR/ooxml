@@ -3,7 +3,7 @@
 Los paquetes del visor de Word los publica el propio flujo del repositorio `ooxml`, junto con `ooxml-core`
 y `ooxml-ui`. No hay un flujo de publicación separado en `viewers/docx`. Todo el flujo (el planificador, el
 `release.yml` horario, la publicación de confianza, los registros de cambios y la configuración inicial única)
-se describe en la [guía de publicación](https://github.com/ChristopherVR/ooxml/blob/main/docs/releasing.md)
+se describe en la [guía de publicación](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/releasing.md)
 del repositorio. Nunca ejecute `npm publish` ni envíe etiquetas de publicación a mano.
 
 ## Lo que publica este visor {#what-this-viewer-publishes}

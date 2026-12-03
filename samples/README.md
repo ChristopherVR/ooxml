@@ -172,7 +172,7 @@ and the [MS-VSDX] open specification) where the library has no writer yet.
 - **Fictitious content.** Every company, product, place and person is invented
   (`generators/lib/fiction.ts`). No real organisation, brand, logo or person appears.
 - **Open fonts.** Rubik for headings, Noto Sans for text and Noto Serif for long-form reading.
-  All three are served by the editors' optional webfont fallback (`docs/font-loading.md`). No
+  All three are served by the editors' optional webfont fallback (`docs/shared/font-loading.md`). No
   Microsoft font is named anywhere in a sample.
 - **Generated pictures.** Every picture is drawn by the script that needs it
   (`generators/lib/art.ts`, encoded with the core's PNG encoder). Nothing is downloaded.
@@ -225,6 +225,6 @@ desktop app is built without them (`bun run build:suite:desktop`).
 ## What the editors do not show yet
 
 The samples use features on purpose that the editors only preserve, or draw differently from
-Office. Those gaps are listed in [`docs/parity-checklist.md`](../docs/parity-checklist.md); a
+Office. Those gaps are listed in [`docs/project/parity-checklist.md`](../docs/project/parity-checklist.md); a
 sample keeps the feature so the gap stays visible. `e2e/a11y/samples-expected.json` names the
 load notice each gap causes and the checklist item behind it, and that list may only shrink.

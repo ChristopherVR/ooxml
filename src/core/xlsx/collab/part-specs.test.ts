@@ -101,7 +101,7 @@ describe('hyperlinks shared with a peer', () => {
 
 describe('the update budget against real workbooks', () => {
 	it('admits the first sync of the densest sheet at less than half its budget', () => {
-		// Boolean cells are the densest content measured (see docs/collab-area.md).
+		// Boolean cells are the densest content measured (see docs/shared/collab.md).
 		const workbook = createWorkbook();
 		for (let row = 0; row < 20_000; row++)
 			for (let col = 0; col < 10; col++) putCell(workbook.sheets[0]!, row, col, { value: true });

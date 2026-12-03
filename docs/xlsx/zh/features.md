@@ -1,14 +1,14 @@
 # 功能与限制
 
 ::: info 2026-10-26
-2026-10-26 更新：共享图表高级格式控件、ChartEx 编辑以及 SmartArt 样式、颜色和解释式预览已经实现。下方译文仍保留部分较早的限制说明。当前范围与剩余限制请参阅[英文功能页](../features.md)；[交付证据](https://github.com/ChristopherVR/ooxml/blob/main/docs/parity-checklist.md)区分实现情况与原生 Office 验证。
+2026-10-26 更新：共享图表高级格式控件、ChartEx 编辑以及 SmartArt 样式、颜色和解释式预览已经实现。下方译文仍保留部分较早的限制说明。当前范围与剩余限制请参阅[英文功能页](../features.md)；[交付证据](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md)区分实现情况与原生 Office 验证。
 :::
 
 对于允许的本地工作簿，ChartEx 支持共享数据表、系列类型选项、坐标轴和数据点标签控件，包括结构编辑和安全扩展工作簿。共享格式窗格支持图案填充、效果以及文本和形状的三维格式。不支持的外部数据和存在歧义的层级来源会被拒绝；仅适用于经典图表的系列和次坐标轴控件会隐藏。跨六种绑定的十二个 Word/Excel 浏览器案例和部分 Office 16 验证仅覆盖有限路径，不代表原生布局一致。
 
-编辑器依据[稳定性策略](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md)属于稳定版。它**不等同于 Microsoft Excel**：模型未覆盖的内容在保存时会被保留或予以报告，详见[保留保证](/preservation)。本页列出编辑器能够处理和无法处理的内容；当工作簿包含不受支持的内容时，编辑器会报告出来（`workbook-warning`），而不是隐藏。
+编辑器依据[稳定性策略](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md)属于稳定版。它**不等同于 Microsoft Excel**：模型未覆盖的内容在保存时会被保留或予以报告，详见[保留保证](/preservation)。本页列出编辑器能够处理和无法处理的内容；当工作簿包含不受支持的内容时，编辑器会报告出来（`workbook-warning`），而不是隐藏。
 
-[当前的对等状态与证据](https://github.com/ChristopherVR/ooxml/blob/main/docs/xlsx-parity-status.md)总结了已实现的工作、与原生 Excel 的对比以及剩余的差距。编辑并保存后哪些内容会保留、哪些会被丢弃或报告，见[支持的功能与保留保证](/preservation)。
+[当前的对等状态与证据](https://github.com/ChristopherVR/ooxml/blob/main/docs/xlsx/dev/parity-status.md)总结了已实现的工作、与原生 Excel 的对比以及剩余的差距。编辑并保存后哪些内容会保留、哪些会被丢弃或报告，见[支持的功能与保留保证](/preservation)。
 
 ::: tip 测试覆盖范围
 `ooxml-core` 中的工作簿引擎和 `<xlsx-editor>` 组件都还很年轻。浏览器测试（`e2e/xlsx/*.spec.ts`）覆盖了打开 `.xlsx`、`.xls` 和 `.csv`、输入值和公式、重新计算、功能区格式设置、插入和删除行、工作表标签、撤销和重做、查找和替换、设置单元格格式、图表选择、保存并重新打开、只读模式、语言区域以及全部六种框架绑定。工作簿写入、数据透视表、切片器、迷你图和打印格式还会通过在 Excel 16 中打开保存的文件进行检验（[原生验收](https://github.com/ChristopherVR/ooxml/blob/main/docs/office-acceptance.md)）。下面的其余内容由单元测试覆盖。

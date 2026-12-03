@@ -1,8 +1,8 @@
 # Features and limitations
 
-The editor is Stable under the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md). It is **not Microsoft Excel parity**: content the model does not cover is kept through a save or reported, as described in the [preservation guarantee](./preservation.md). This page lists what the editor is built to handle and what it does not; when a workbook contains something unsupported, the editor reports it (`workbook-warning`) instead of hiding it.
+The editor is Stable under the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md). It is **not Microsoft Excel parity**: content the model does not cover is kept through a save or reported, as described in the [preservation guarantee](./preservation.md). This page lists what the editor is built to handle and what it does not; when a workbook contains something unsupported, the editor reports it (`workbook-warning`) instead of hiding it.
 
-The [current parity status and evidence](https://github.com/ChristopherVR/ooxml/blob/main/docs/xlsx-parity-status.md)
+The [current parity status and evidence](https://github.com/ChristopherVR/ooxml/blob/main/docs/xlsx/dev/parity-status.md)
 summarize implemented work, native Excel comparisons and the remaining gaps. What survives an edit and a save, and what is dropped or reported, is in [Supported features and preservation guarantee](./preservation.md).
 
 ::: tip Test coverage
@@ -111,7 +111,7 @@ pattern fills, effects, text and shape 3D formatting. Unsupported external data 
 hierarchy sources are refused; classic-only series and secondary-axis controls are hidden. Twelve
 Word/Excel browser cases cover six bindings, and native Office 16 checks cover selected ChartData
 and save/reopen paths. These are bounded acceptance checks, not native layout parity; see the
-[delivery ledger](https://github.com/ChristopherVR/ooxml/blob/main/docs/parity-checklist.md).
+[delivery ledger](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
 **Insert > SmartArt** opens the shared layout picker (35 layouts). The SmartArt Design tab and text
 pane support node/text/layout editing, history, Styles and Change Colors. The shared catalogue has

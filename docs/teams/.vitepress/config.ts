@@ -20,7 +20,7 @@ export default defineConfig({
 	// The demos are built into /demo/ and /demo-react/ after VitePress runs, so links to them are
 	// not pages VitePress knows about.
 	ignoreDeadLinks: [/^\/demo/],
-	srcExclude: ['**/node_modules/**', 'README.md'],
+	srcExclude: ['**/node_modules/**', 'README.md', 'dev/**'],
 	locales: {
 		root: { label: 'English', lang: 'en-US' },
 		fr,

@@ -6,7 +6,7 @@
 [![license](https://img.shields.io/npm/l/xlsx-viewer-mcp.svg)](https://github.com/ChristopherVR/ooxml/blob/main/viewers/xlsx/mcp/LICENSE)
 [![types](https://img.shields.io/npm/types/xlsx-viewer-mcp.svg)](https://www.npmjs.com/package/xlsx-viewer-mcp)
 
-[MCP guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/mcp.md) · [Documentation](https://christophervr.github.io/ooxml/xlsx/) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/xlsx/mcp/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
+[MCP guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md) · [Documentation](https://christophervr.github.io/ooxml/xlsx/) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/xlsx/mcp/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
 
 The tools (names, schemas, bounds and operations) are `xlsxTools` in `ooxml-core/automation`, the same definitions the combined [`ooxml-mcp`](https://www.npmjs.com/package/ooxml-mcp) server and the OOXML Office assistant use. This package registers them on an MCP server and ships the `xlsx-tools` stdio command.
 
@@ -63,7 +63,7 @@ Every tool takes a `filePath` (relative to the root, or absolute inside it); edi
 | `xlsx_propose_edits`     | read   | Returns the diff of a list of edits (cells, clear, format, merge, rows and columns, sheets, names) and a sealed proposal, without saving. |
 | `xlsx_apply_proposal`    | edit   | Applies an approved proposal; refused, changing nothing, if the workbook or the proposal changed in between.                              |
 
-Reads never return file bytes, and every tool reports the core's warnings. Each tool carries a schema version in `_meta.schemaVersion`. See the [MCP guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/mcp.md).
+Reads never return file bytes, and every tool reports the core's warnings. Each tool carries a schema version in `_meta.schemaVersion`. See the [MCP guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md).
 
 ## Safety and limits
 
@@ -73,15 +73,15 @@ Reads never return file bytes, and every tool reports the core's warnings. Each 
 - **Bounded work.** Files over 64 MiB are refused, workbooks are read through a guarded zip reader and calculated under a per-formula work budget, so a crafted file cannot exhaust memory or stall a call.
 - **Not all of Excel.** Only the operations above exist; anything else is refused. Saving is not lossless for features the model does not cover; see the [preservation guarantee](https://christophervr.github.io/ooxml/xlsx/preservation).
 
-The tool names, inputs and kinds are part of the Stable API under the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md).
+The tool names, inputs and kinds are part of the Stable API under the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md).
 
 ## Privacy and network use
 
-The server makes no network request of its own: it reads and writes files under its root and answers over stdio. On Windows, a path naming a network share can make the system contact that host while the path is checked, before it is refused. Because formulas that would fetch data, open links or call an AI service are refused, a workbook the tools write does not contact anything when it is later opened in a spreadsheet application. The server does not sign in to Microsoft or sync OneDrive; an application with access can fetch the bytes through `ooxml-core/embedding/onedrive` and hand the tools a local file ([OneDrive integration](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md)). Nothing collects analytics or telemetry. See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#mcp-servers-mcp-and-the-viewers-mcp-packages).
+The server makes no network request of its own: it reads and writes files under its root and answers over stdio. On Windows, a path naming a network share can make the system contact that host while the path is checked, before it is refused. Because formulas that would fetch data, open links or call an AI service are refused, a workbook the tools write does not contact anything when it is later opened in a spreadsheet application. The server does not sign in to Microsoft or sync OneDrive; an application with access can fetch the bytes through `ooxml-core/embedding/onedrive` and hand the tools a local file ([OneDrive integration](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md)). Nothing collects analytics or telemetry. See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#mcp-servers-mcp-and-the-viewers-mcp-packages).
 
 ## Documentation
 
-- The [MCP guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/mcp.md) and the [Excel documentation](https://christophervr.github.io/ooxml/xlsx/).
+- The [MCP guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md) and the [Excel documentation](https://christophervr.github.io/ooxml/xlsx/).
 - [`ooxml-mcp`](https://www.npmjs.com/package/ooxml-mcp): one server with the Word, Excel, PowerPoint and Visio tools.
 - [`@christophervr/xlsx-core`](https://www.npmjs.com/package/@christophervr/xlsx-core): the workbook model for your own headless code.
 - The Excel editor for [React](https://www.npmjs.com/package/@christophervr/xlsx-react-viewer), [Vue](https://www.npmjs.com/package/xlsx-vue-viewer), [Angular](https://www.npmjs.com/package/xlsx-angular-viewer), [Svelte](https://www.npmjs.com/package/xlsx-svelte-viewer), [Solid](https://www.npmjs.com/package/xlsx-solid-viewer) and [plain JavaScript](https://www.npmjs.com/package/xlsx-vanilla-viewer).

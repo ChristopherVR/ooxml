@@ -8,7 +8,7 @@
 #
 # At 100 pt with zero margins, TEXTWIDTH(TheText) less the advance of one space (the paragraph
 # mark) is the text's own width; compare it with the sum of the isolated advances of its code
-# points and with the browser's shaped width (see docs/font-loading.md for the result). Visio
+# points and with the browser's shaped width (see docs/shared/font-loading.md for the result). Visio
 # runs invisibly through COM: no window, no keystrokes, no screen capture. The output is JSON
 # numbers.
 param([Parameter(Mandatory = $true)][string]$Out)

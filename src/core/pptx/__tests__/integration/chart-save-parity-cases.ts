@@ -6,7 +6,7 @@ import { classicChartDecks, modelDifferences, xmlDifferences } from './chart-sav
 import { SAVE_EDITS } from './chart-save-parity-edits';
 
 /**
- * Chart save harness (docs/agnostic-core-plan.md, chart step C3). For every classic chart part of
+ * Chart save harness (docs/shared/agnostic-core-plan.md, chart step C3). For every classic chart part of
  * every committed deck, each edit of `chart-save-parity-edits.ts` is saved through PowerPoint's save
  * and through the neutral reference (`chart/edit` plus `writeChartSpace`); the saved parts are
  * compared as canonical XML and as the reloaded `PptxChartData`. Differences are grouped into
@@ -17,7 +17,7 @@ import { SAVE_EDITS } from './chart-save-parity-edits';
  * Parts per edit, and how many of them save to the same canonical XML and load back as the same
  * `PptxChartData` both ways. Recorded, so a change on either side shows up here; update the numbers
  * deliberately. On the object-tree path most differences are not the edit itself but what the
- * PowerPoint writers do to the rest of an edited part (see docs/agnostic-core-plan.md, step C3):
+ * PowerPoint writers do to the rest of an edited part (see docs/shared/agnostic-core-plan.md, step C3):
  * they renumber series `c:idx`, drop an all-default group `c:dLbls`, pin theme fonts (`+mn-lt`) and
  * resolved run and line colours, rewrite every cache from JavaScript numbers and normalise manual
  * layout numbers. The neutral model keeps the picture options of a 3-D bar series and surface band

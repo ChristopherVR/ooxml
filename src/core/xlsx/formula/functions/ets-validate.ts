@@ -1,5 +1,5 @@
 // The error Excel's FORECAST.ETS search minimises (identified from 1100 probe series, see
-// ets-search.ts and docs/xlsx-parity-status.md): the series is split into a training part and the
+// ets-search.ts and docs/xlsx/dev/parity-status.md): the series is split into a training part and the
 // hold-out of `etsHoldout` trailing points. The filter runs over the training part one step at a
 // time, then forecasts the hold-out several steps ahead without updating. The cost is the sum of
 // the squared one-step errors of the training part plus the squared multi-step forecast errors of

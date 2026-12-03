@@ -8,7 +8,7 @@ example `openteams-server@0.4.0`).
 Releases are run from the **repository root**, not from this folder. The planner
 (`scripts/release/release-plan.mjs`), the viewer package table (`scripts/release/viewer-packages.mjs`), the
 workflow (`.github/workflows/release.yml`), trusted publishing and the one-time setup are described
-in the root [`docs/releasing.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/releasing.md).
+in the root [`docs/project/releasing.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/releasing.md).
 This folder has no release scripts, no workflow of its own (its `.github/` is inert) and no
 `release:plan` or `publish:local` command.
 

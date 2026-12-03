@@ -3,7 +3,7 @@
 The Word viewer packages are released by the `ooxml` repository's own flow, together with `ooxml-core`
 and `ooxml-ui`. There is no separate release workflow in `viewers/docx`. The whole flow (the planner, the hourly `release.yml`, trusted publishing, changelogs and the
 one-time setup) is described in the repository's
-[releasing guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/releasing.md). Never run
+[releasing guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/releasing.md). Never run
 `npm publish` or push release tags by hand.
 
 ## What this viewer publishes

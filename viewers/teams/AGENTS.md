@@ -6,7 +6,7 @@ canonical: `CLAUDE.md` only imports it, so edit this file and never fork the two
 ## READ FIRST: this repository is UI, bindings and a reference server
 
 All team-workspace **logic** lives in the `teams` area of `ooxml-core` (source in the
-`ChristopherVR/ooxml` repository, `src/core/teams`, documented in its `docs/teams-area.md`): the chat
+`ChristopherVR/ooxml` repository, `src/core/teams`, documented in its `docs/teams/dev/area.md`): the chat
 CRDT, presence, calls, signaling, server configuration and the `createTeamsClient` store. The
 **visual primitives** (avatar, app rail, channel list, chat list, composer, pre-join, call grid and
 controls) live in `ooxml-ui` (`src/ui/src/teams`). This repository holds:
@@ -65,7 +65,7 @@ run by the repository root's flow (`scripts/release/release-plan.mjs`, `scripts/
 `.github/workflows/release.yml`; this folder's `.github/` is inert), which plans from Conventional
 Commits, writes the changelogs, tags and publishes through npm trusted publishing. This folder has
 no `release:plan` or `publish:local`. Details: `docs/teams/releasing.md` and the root
-`docs/releasing.md`.
+`docs/project/releasing.md`.
 
 Never run `npm publish` by hand, never bump versions or edit `CHANGELOG.md` files by hand (the
 release commit does), and never add `file:` or `link:` ranges, or a `teams-viewer` dependency, to a

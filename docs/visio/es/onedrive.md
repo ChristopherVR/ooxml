@@ -1,8 +1,8 @@
 # Integración con OneDrive
 
-Para una configuración paso a paso (registro en Microsoft Entra, inicio de sesión y un ejemplo completo), empiece por el [inicio rápido de OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-quickstart.md).
+Para una configuración paso a paso (registro en Microsoft Entra, inicio de sesión y un ejemplo completo), empiece por el [inicio rápido de OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-quickstart.md).
 
-Para otro servicio o una implementación propia de OneDrive, consulte [integraciones de almacenamiento independientes del proveedor](https://github.com/ChristopherVR/ooxml/blob/main/docs/storage-integrations.md).
+Para otro servicio o una implementación propia de OneDrive, consulte [integraciones de almacenamiento independientes del proveedor](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/storage-integrations.md).
 `createStorageSession` se conecta a la misma propiedad `storage` en todos los paquetes de Visio,
 con comprobaciones de revisión gestionadas por el anfitrión, manejadores de fusión, interfaz de conflictos y políticas de uso compartido.
 
@@ -54,7 +54,7 @@ await viewer.load(opened.bytes);
 
 Esto se aplica al elemento `ooxml-ui/visio` y a `visio-react-viewer`, `visio-vue-viewer`, `visio-angular-viewer`, `visio-svelte-viewer`, `visio-solid-viewer` y `visio-vanilla-viewer`. `visio-core` es la fachada del modelo. La conexión no añade autenticación de Microsoft a ella.
 
-Consulte la [referencia de OneDrive de Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md#visio-vsdx) para la conexión de paquetes, la autenticación, el uso compartido con control de permisos y la recuperación de conflictos que conserva ambas versiones. Consulte las [pruebas](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-testing.md) para los transportes locales de prueba y la aceptación con el servicio real. No se incluye ninguna interfaz ni servicio de simulación.
+Consulte la [referencia de OneDrive de Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#visio-vsdx) para la conexión de paquetes, la autenticación, el uso compartido con control de permisos y la recuperación de conflictos que conserva ambas versiones. Consulte las [pruebas](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md) para los transportes locales de prueba y la aceptación con el servicio real. No se incluye ninguna interfaz ni servicio de simulación.
 
 Registre `mergeDrawingSnapshots` de `ooxml-core/visio/collab` como callback `merge` de la sesión para combinar, al guardar, las ediciones independientes de formas y propiedades que se admiten. La suite lo hace automáticamente. Los cambios solapados o ambiguos siguen requiriendo recuperación. Esto no es la coautoría de Microsoft ni un bloqueo de archivo. Siguen aplicándose los [límites de Visio](/parity) existentes y los diagnósticos de exportación.
 

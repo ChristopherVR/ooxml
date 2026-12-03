@@ -4,7 +4,7 @@ import * as root from './index';
 import * as load from './load/index';
 
 // The runtime export names of the entries that `@christophervr/xlsx-core` re-exports. Adding or
-// removing an export is a visible diff here; docs/stability.md says which names are supported
+// removing an export is a visible diff here; docs/project/stability.md says which names are supported
 // API. Types are erased and are not listed.
 const names = (module: object) => `${JSON.stringify(Object.keys(module).sort(), null, '\t')}\n`;
 

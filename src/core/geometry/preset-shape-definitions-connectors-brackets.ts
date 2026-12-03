@@ -71,7 +71,7 @@ const curvedConnector2: PresetShapeGeometryDefinition = {
  * curvedConnector3 (ECMA-376 presetShapeDefinitions): two cubic beziers that
  * meet at `(x2, vc)` with a vertical tangent. `adj1` (default 50000) is the
  * x of that midpoint as a fraction of the width. Verified against
- * PowerPoint 16's own rendering (see docs/parity-checklist.md).
+ * PowerPoint 16's own rendering (see docs/project/parity-checklist.md).
  */
 const curvedConnector3: PresetShapeGeometryDefinition = {
 	name: 'curvedConnector3',

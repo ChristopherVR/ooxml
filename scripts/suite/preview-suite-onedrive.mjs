@@ -6,7 +6,7 @@
  * It bundles demos/onedrive/suite-preview.ts (an app registration through MSAL, or a pasted Graph
  * Explorer token, in the same dialog as the product demos) into a copy of suite-dist, loads it
  * before the suite entry, and serves that copy. suite-dist itself is never changed, and nothing
- * here is published: a real host supplies its own sign-in (docs/onedrive-integration.md).
+ * here is published: a real host supplies its own sign-in (docs/suite/onedrive-integration.md).
  * Register http://localhost:<port>/ as a single-page application redirect URI to use your own app
  * registration; the default port is 8123.
  */

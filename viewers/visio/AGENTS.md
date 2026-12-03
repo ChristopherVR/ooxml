@@ -234,7 +234,7 @@ registry (`site/apps.js`) when a public demo route changes. Embedded theme follo
 
 ## Releasing
 
-See `docs/visio/releasing.md` and the root `docs/releasing.md`. The root release flow
+See `docs/visio/releasing.md` and the root `docs/project/releasing.md`. The root release flow
 (`scripts/release/release-plan.mjs`, `.github/workflows/release.yml`, the Visio package table in
 `scripts/release/viewer-packages.mjs`) versions the packages from conventional commits, writes changelogs
 and publishes with npm trusted publishing. Never run `npm publish` or push release tags manually.

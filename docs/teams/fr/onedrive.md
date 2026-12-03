@@ -1,7 +1,7 @@
 # Liens OneDrive et documents Office
 
 Pour une configuration pas à pas (enregistrement dans Microsoft Entra, connexion et un exemple
-complet), commencez par le [guide de démarrage rapide OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-quickstart.md).
+complet), commencez par le [guide de démarrage rapide OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-quickstart.md).
 
 OpenTeams peut transporter un lien OneDrive vers un fichier DOCX, XLSX, PPTX ou VSDX. La suite Office
 intégrée ouvre ce fichier avec l’éditeur de documents correspondant et la connexion partagée
@@ -24,9 +24,9 @@ modification et une portée de lien. Publier ou copier l’URL d’un élément 
 locataire refuse un lien restreint. `openteams-server` n’acquiert pas d’identifiants Microsoft, ne
 reflète pas les dossiers du drive et ne fusionne pas les modifications des fichiers Office.
 
-Utilisez le [guide d’intégration OneDrive pour Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md#sharing-and-openteams)
+Utilisez le [guide d’intégration OneDrive pour Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#sharing-and-openteams)
 pour l’authentification, les références de paquets et le partage tenant compte des autorisations.
-Son [guide de test](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-testing.md) distingue
+Son [guide de test](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md) distingue
 les transports locaux aux tests de la validation sur un vrai compte. Aucune interface ni aucun
 service de simulation n’est fourni.
 

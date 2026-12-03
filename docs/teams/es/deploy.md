@@ -218,4 +218,4 @@ de desarrollo local. Un `TEAMS_TOKEN` compartido por sí solo ya no arranca el s
 
 ## Usar un servidor distinto
 
-Funciona cualquier cosa que cumpla los contratos de `docs/teams-area.md` del núcleo: un servidor `y-websocket` estándar para la sincronización, cualquier difusión por WebSocket para la señalización y cualquier almacén de objetos para los archivos (entrega a `<teams-app>` una función `uploadFile`, o define `uploadFile` en el elemento, y los adjuntos irán allí).
+Funciona cualquier cosa que cumpla los contratos de `docs/teams/dev/area.md` del núcleo: un servidor `y-websocket` estándar para la sincronización, cualquier difusión por WebSocket para la señalización y cualquier almacén de objetos para los archivos (entrega a `<teams-app>` una función `uploadFile`, o define `uploadFile` en el elemento, y los adjuntos irán allí).

@@ -1,7 +1,7 @@
 // `ooxml-core/collab`: format-neutral real-time collaboration on Yjs. Session and
 // provider lifecycle, awareness/presence, transport-neutral sync, update codecs, ordering helpers,
 // asset sync and the adapter seam products implement. No DOM, UI, ProseMirror or React.
-// See docs/collab-area.md.
+// See docs/shared/collab.md.
 export * from './assets';
 export * from './awareness';
 export * from './awareness-scan';

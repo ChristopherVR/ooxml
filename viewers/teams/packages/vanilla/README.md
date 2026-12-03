@@ -5,7 +5,7 @@
 [![npm](https://img.shields.io/npm/v/openteams-vanilla-viewer.svg)](https://www.npmjs.com/package/openteams-vanilla-viewer)
 [![license](https://img.shields.io/npm/l/openteams-vanilla-viewer.svg)](https://github.com/ChristopherVR/ooxml/blob/main/viewers/teams/LICENSE)
 [![types](https://img.shields.io/npm/types/openteams-vanilla-viewer.svg)](https://www.npmjs.com/package/openteams-vanilla-viewer)
-[![status: beta](https://img.shields.io/badge/status-beta-orange.svg)](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md)
+[![status: beta](https://img.shields.io/badge/status-beta-orange.svg)](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md)
 
 [Live demo](https://christophervr.github.io/ooxml/teams/demo/) · [Documentation](https://christophervr.github.io/ooxml/teams/) · [Vanilla JS guide](https://christophervr.github.io/ooxml/teams/frameworks/vanilla) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/teams/packages/vanilla/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
 
@@ -135,7 +135,7 @@ people wrote is never translated.
 
 ## Status and limits
 
-OpenTeams is **Beta** ([stability](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md)).
+OpenTeams is **Beta** ([stability](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md)).
 
 - No end-to-end encryption: the server stores and can read every message and file.
 - Calls are full mesh with no media server, comfortable up to about a dozen people; strict
@@ -145,8 +145,8 @@ OpenTeams is **Beta** ([stability](https://github.com/ChristopherVR/ooxml/blob/m
 - Markdown is a safe subset, not full CommonMark or GFM.
 
 See [limitations](https://christophervr.github.io/ooxml/teams/limitations),
-[teams-parity.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams-parity.md) and
-[parity-checklist.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/parity-checklist.md).
+[teams-parity.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams/dev/parity.md) and
+[parity-checklist.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md).
 
 ## Privacy and network use
 
@@ -165,7 +165,7 @@ See [PRIVACY.md](https://github.com/ChristopherVR/ooxml/blob/main/PRIVACY.md#tea
 ## Browser support
 
 The last two major versions of Chrome, Edge, Firefox and Safari, and Safari 16.4 at least
-([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/browser-support.md)).
+([browser support](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/browser-support.md)).
 Cameras and microphones need `localhost` or HTTPS. Node.js 22.3 or newer for builds and tests.
 
 ## Documentation and demos

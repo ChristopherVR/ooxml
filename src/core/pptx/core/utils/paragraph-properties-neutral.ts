@@ -1,6 +1,6 @@
 /**
  * The pptx object-tree adapter of the shared DrawingML paragraph property codec
- * (`drawingml/text-paragraph-codec.ts`, docs/agnostic-core-plan.md step 3).
+ * (`drawingml/text-paragraph-codec.ts`, docs/shared/agnostic-core-plan.md step 3).
  *
  * The rules for the paragraph attributes, spacing, the bullet group (except its colour and
  * picture) and tab stops are the codec's, the same ones the DOM reader and writer run. This module

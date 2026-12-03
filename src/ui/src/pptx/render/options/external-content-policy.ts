@@ -3,7 +3,7 @@
  * servers for pictures and media a deck links (`TargetMode="External"`, http(s))
  * instead of embedding.
  *
- * The default is Microsoft PowerPoint's (see `docs/powerpoint-external-content.md`):
+ * The default is Microsoft PowerPoint's (see `docs/shared/external-content.md`):
  * nothing is downloaded when a deck opens, and a security bar offers
  * "Enable Content" for that presentation. Enabling lasts until another
  * presentation is opened and is never stored.

@@ -71,7 +71,7 @@ test('the viewers and the pptx jobs reuse ooxml-ui from the build job, not after
 });
 
 test('a docs-only change runs nothing', () => {
-	const result = plan(['docs/releasing.md', 'AGENTS.md']);
+	const result = plan(['docs/project/releasing.md', 'AGENTS.md']);
 	assert.equal(result.full, false);
 	assert.equal(result.test.run, false);
 	assert.deepEqual(result.test.shards, []);
@@ -1009,7 +1009,7 @@ test('the byte budgets run when shipped code, the suite site or the budgets chan
 		'scripts/perf/perf-budgets.test.mjs',
 		'site/docs/index.html',
 		'viewers/docx/packages/react/src/index.ts',
-		'docs/performance-budgets.md',
+		'docs/project/performance-budgets.md',
 	])
 		assert.equal(plan([file]).budgets, false, file);
 	assert.equal(plan([], { full: true }).budgets, true);

@@ -7,7 +7,7 @@ description: 借助测试专用的传输层和经授权的 Microsoft 账户验�
 
 Word、Excel、PowerPoint 和 Visio 共用同一个 OneDrive 连接。其自动化传输层仅属于测试夹具。这里没有随产品发布的模拟界面、公开的模拟服务或 OneDrive 模拟演示，也无需配置或部署它们。
 
-有关命令、各格式的检查项和真实账户验收矩阵，请参阅 [Office 测试指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-testing.md)。[集成指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md)则记录了包和框架的配置、身份验证、共享以及冲突恢复。
+有关命令、各格式的检查项和真实账户验收矩阵，请参阅 [Office 测试指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md)。[集成指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md)则记录了包和框架的配置、身份验证、共享以及冲突恢复。
 
 自动化回归测试无需 Microsoft 凭据即可验证 Graph 请求顺序和编辑器的保存连接。它们涵盖快照与文件标识、权限限制、修订条件、保留的本地编辑、独立的云端副本以及错误处理。但它们无法证明 Microsoft 登录、同意授权、条件访问、已部署源的 CORS 或原生 PowerPoint 的保真度。
 

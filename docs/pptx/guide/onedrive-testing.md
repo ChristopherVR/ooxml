@@ -9,9 +9,9 @@ The OneDrive connection is shared by Word, Excel, PowerPoint and Visio. Its auto
 belong only to test fixtures. There is no shipped simulation UI, public mock service or OneDrive
 simulation demo to configure or deploy.
 
-Use the [Office testing guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-testing.md)
+Use the [Office testing guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md)
 for commands, per-format checks and the real-account acceptance matrix. The
-[integration guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md)
+[integration guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md)
 documents package and framework wiring, authentication, sharing and conflict recovery.
 
 Automated regression tests can verify the Graph request sequence and editor save wiring without

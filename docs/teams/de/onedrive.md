@@ -1,7 +1,7 @@
 # OneDrive-Links und Office-Dokumente
 
 Für eine Schritt-für-Schritt-Einrichtung (Registrierung in Microsoft Entra, Anmeldung und ein vollständiges Beispiel)
-beginnen Sie mit dem [Schnellstart für OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-quickstart.md).
+beginnen Sie mit dem [Schnellstart für OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-quickstart.md).
 
 OpenTeams kann einen OneDrive-Link zu einer DOCX-, XLSX-, PPTX- oder VSDX-Datei enthalten. Die integrierte Office Suite
 öffnet diese Datei im passenden Dokumenteditor und über die gemeinsame Verbindung `ooxml-core/embedding/onedrive`.
@@ -23,8 +23,8 @@ eingeschränkten Link ablehnt. `openteams-server` erwirbt keine Microsoft-Anmeld
 Laufwerk und führt keine Office-Dateiänderungen zusammen.
 
 Für Authentifizierung, Paketverweise und berechtigungsbewusstes Teilen nutzen Sie den
-[Leitfaden zur Office-OneDrive-Integration](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md#sharing-and-openteams).
-Sein [Testleitfaden](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-testing.md) unterscheidet
+[Leitfaden zur Office-OneDrive-Integration](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#sharing-and-openteams).
+Sein [Testleitfaden](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md) unterscheidet
 testlokale Transporte von echten Kontoabnahmen. Eine Simulationsoberfläche oder einen Dienst dafür gibt es nicht.
 
 Die Chat- und Präsenz-Kanäle von Yjs sowie die Räume für die gemeinsame Dokumentbearbeitung sind getrennt von der

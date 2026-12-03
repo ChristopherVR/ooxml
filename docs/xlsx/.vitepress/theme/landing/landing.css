@@ -1,7 +1,7 @@
 /**
  * Shared token system + utilities for the landing page (LandingHome layout).
  * Everything is scoped under .pv-landing so it cannot leak into docs pages.
- * Neutrals and rules follow docs/pages-design.md.
+ * Neutrals and rules follow docs/suite/pages-design.md.
  */
 
 .pv-landing {

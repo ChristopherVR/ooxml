@@ -9,7 +9,7 @@
  * object tree still supplies is what other codecs own: the gradient view (stops, CSS, angle) of
  * the gradient codec, the colour opacity reader and the `a:scene3d`/`a:sp3d` 3D settings, read
  * from the object node paired with each entry (`rawNode`, which table styles and backgrounds use).
- * See docs/agnostic-core-plan.md, step 3.
+ * See docs/shared/agnostic-core-plan.md, step 3.
  *
  * @module theme-format-scheme-view
  */

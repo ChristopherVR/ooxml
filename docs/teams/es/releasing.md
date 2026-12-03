@@ -8,7 +8,7 @@ de git `<nombre-npm>@<versión>` (por ejemplo `openteams-server@0.4.0`).
 Las publicaciones se ejecutan desde la **raíz del repositorio**, no desde esta carpeta. El
 planificador (`scripts/release/release-plan.mjs`), la tabla de paquetes del visor (`scripts/release/viewer-packages.mjs`),
 el flujo de trabajo (`.github/workflows/release.yml`), la publicación de confianza y la configuración
-inicial se describen en la [`docs/releasing.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/releasing.md)
+inicial se describen en la [`docs/project/releasing.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/releasing.md)
 de la raíz. Esta carpeta no tiene scripts de publicación, ni flujo de trabajo propio (su `.github/`
 está inactivo) ni los comandos `release:plan` o `publish:local`.
 

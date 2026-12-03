@@ -109,7 +109,7 @@ its rendering; changing its id remounts its boundary. Rerendering the same faile
 does not retry, so in-place mutation alone does not clear the failure. These boundaries
 do not catch event-handler errors, arbitrary asynchronous/timer errors, or server-render
 errors. The Vue, Svelte, Angular and vanilla viewers and building blocks take the same
-`onElementRenderError` with the same payload and retry rules (`docs/pptx-building-blocks.md`).
+`onElementRenderError` with the same payload and retry rules (`docs/pptx/dev/building-blocks.md`).
 
 ### Custom editor collaboration
 

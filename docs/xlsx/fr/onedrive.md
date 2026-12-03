@@ -1,7 +1,7 @@
 # Intégration OneDrive
 
 Pour une configuration pas à pas (inscription Microsoft Entra, connexion et exemple complet), commencez par
-le [démarrage rapide OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-quickstart.md).
+le [démarrage rapide OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-quickstart.md).
 
 ## Fichier > Ouvrir > OneDrive {#file-open-onedrive}
 
@@ -33,7 +33,7 @@ liaison de framework (`fileProviders` dans React, Vue, Solid, Svelte, Angular et
 branchement `storage` de plus bas niveau ci-dessous s’adresse aux hôtes qui construisent leur propre interface d’ouverture.
 
 Le même contrat de stockage prend aussi en charge des fournisseurs personnalisés. Consultez
-[la configuration du stockage et de la fusion indépendante des fournisseurs](https://github.com/ChristopherVR/ooxml/blob/main/docs/storage-integrations.md)
+[la configuration du stockage et de la fusion indépendante des fournisseurs](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/storage-integrations.md)
 pour `createStorageSession`, les remplacements de fusion par format et les paramètres d’amorçage de la suite.
 Utilisez ces points d’extension avec chaque paquet de framework Excel.
 
@@ -58,9 +58,9 @@ Le même contrat `storage` et `readOnly` s’applique à `@christophervr/xlsx-re
 `xlsx-vanilla-viewer`, ainsi qu’à l’élément simple `ooxml-ui/xlsx`. `@christophervr/xlsx-core`
 est une façade du modèle, et non un service d’authentification.
 
-Consultez la [référence du paquet OneDrive Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md#excel-xlsx)
+Consultez la [référence du paquet OneDrive Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#excel-xlsx)
 pour l’authentification, le partage et la récupération qui conserve à la fois les versions locale et distante. Le
-[guide de test](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-testing.md) explique les jeux de tests sans identifiants et la
+[guide de test](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md) explique les jeux de tests sans identifiants et la
 validation sur un compte réel ; aucune interface ni aucun service de simulation n’est livré.
 
 Enregistrez `mergeWorkbookSnapshots` de `ooxml-core/xlsx/collab` comme rappel `merge` de la session

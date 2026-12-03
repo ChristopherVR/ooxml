@@ -11,6 +11,8 @@ export default defineConfig({
 	description:
 		'A browser-based Word document editing foundation with one document model, one web-component editor, and adapters for React, Vue, Angular, Svelte, Solid, and vanilla JavaScript.',
 	lang: 'en-US',
+	// Engineering notes (dev/) stay in the repository and are not built as pages.
+	srcExclude: ['dev/**'],
 
 	// Deployed to https://christophervr.github.io/ooxml/docx/
 	base: '/ooxml/docx/',

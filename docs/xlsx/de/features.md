@@ -1,14 +1,14 @@
 # Funktionen und Einschränkungen
 
 ::: info 2026-10-26
-Aktualisierung vom 26.10.2026: Die gemeinsame Diagramm-Formatleiste, ChartEx-Bearbeitung sowie SmartArt-Stile, Farben und interpretierte Vorschauen sind inzwischen implementiert. Die folgenden übersetzten Abschnitte enthalten noch ältere Einschränkungen. Den aktuellen Umfang und die verbleibenden Grenzen beschreibt die [englische Funktionsseite](../features.md); die [Belegliste](https://github.com/ChristopherVR/ooxml/blob/main/docs/parity-checklist.md) trennt Implementierung und native Prüfung.
+Aktualisierung vom 26.10.2026: Die gemeinsame Diagramm-Formatleiste, ChartEx-Bearbeitung sowie SmartArt-Stile, Farben und interpretierte Vorschauen sind inzwischen implementiert. Die folgenden übersetzten Abschnitte enthalten noch ältere Einschränkungen. Den aktuellen Umfang und die verbleibenden Grenzen beschreibt die [englische Funktionsseite](../features.md); die [Belegliste](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md) trennt Implementierung und native Prüfung.
 :::
 
 ChartEx unterstützt für zulässige lokale Arbeitsmappen das gemeinsame Datenblatt, Familienoptionen sowie Achsen- und Datenpunktbeschriftungen, einschließlich struktureller Änderungen und sicherer Erweiterung der Arbeitsmappe. Der gemeinsame Formatbereich unterstützt Musterfüllungen, Effekte sowie 3D-Formatierung von Text und Formen. Nicht unterstützte externe Daten und mehrdeutige Hierarchiequellen werden abgelehnt; klassische Serien- und Sekundärachsen-Steuerungen bleiben verborgen. Zwölf Word-/Excel-Browserfälle für sechs Bindings und ausgewählte Prüfungen in Office 16 decken diese Wege begrenzt ab; sie belegen keine native Layoutparität.
 
-Der Editor ist nach der [Stabilitätsrichtlinie](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md) stabil. Er ist **kein Microsoft-Excel-Ersatz mit voller Funktionsgleichheit**: Inhalte, die das Modell nicht abdeckt, bleiben beim Speichern erhalten oder werden gemeldet, wie in der [Erhaltungsgarantie](/preservation) beschrieben. Diese Seite listet auf, was der Editor verarbeiten kann und was nicht; enthält eine Arbeitsmappe etwas Nicht-Unterstütztes, meldet der Editor es (`workbook-warning`), statt es zu verbergen.
+Der Editor ist nach der [Stabilitätsrichtlinie](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md) stabil. Er ist **kein Microsoft-Excel-Ersatz mit voller Funktionsgleichheit**: Inhalte, die das Modell nicht abdeckt, bleiben beim Speichern erhalten oder werden gemeldet, wie in der [Erhaltungsgarantie](/preservation) beschrieben. Diese Seite listet auf, was der Editor verarbeiten kann und was nicht; enthält eine Arbeitsmappe etwas Nicht-Unterstütztes, meldet der Editor es (`workbook-warning`), statt es zu verbergen.
 
-Der [aktuelle Stand der Funktionsgleichheit samt Belegen](https://github.com/ChristopherVR/ooxml/blob/main/docs/xlsx-parity-status.md)
+Der [aktuelle Stand der Funktionsgleichheit samt Belegen](https://github.com/ChristopherVR/ooxml/blob/main/docs/xlsx/dev/parity-status.md)
 fasst die umgesetzten Arbeiten, die Vergleiche mit nativem Excel und die verbleibenden Lücken zusammen. Was bei einer Bearbeitung und einem Speichern erhalten bleibt und was verworfen oder gemeldet wird, steht unter [Unterstützte Funktionen und Erhaltungsgarantie](/preservation).
 
 ::: tip Testabdeckung

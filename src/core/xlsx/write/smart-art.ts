@@ -3,7 +3,7 @@
 // anchor is rewritten) and its parts, except that its data part is rewritten by the shared
 // writer (`writeEditedDiagramData`), a new layout replaces the layout part, and the cached drawing
 // is dropped (relationship and part), because Excel ignores a stale drawing and lays the diagram
-// out again (docs/agnostic-core-plan.md, "Excel and an edited data part"). An inserted one gets a
+// out again (docs/shared/agnostic-core-plan.md, "Excel and an edited data part"). An inserted one gets a
 // `xdr:graphicFrame` with `dgm:relIds`, four new parts and their relationships, and no drawing.
 import {
 	DIAGRAM_CONTENT_TYPES,

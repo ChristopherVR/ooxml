@@ -1,6 +1,6 @@
 # Supported features and preservation guarantee
 
-This page is the written list that [the stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md)
+This page is the written list that [the stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md)
 requires of a Stable product. It says what the Excel editor models and edits, what it keeps
 untouched through an edit and a save, and what it drops or refuses (with the message it shows).
 [Features and limitations](./features.md) describes the user-facing behaviour, and the

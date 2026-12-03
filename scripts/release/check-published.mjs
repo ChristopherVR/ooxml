@@ -33,7 +33,7 @@ export function publishablePackages(root = ROOT) {
 export const findUnpublished = (packages, exists) =>
 	packages.filter((pkg) => !exists(pkg.name, pkg.version));
 
-/** The command that publishes one stranded package (documented in docs/releasing.md). */
+/** The command that publishes one stranded package (documented in docs/project/releasing.md). */
 export const recoveryCommand = (pkg) =>
 	`gh workflow run release.yml -f tag=${pkg.name}@${pkg.version}`;
 

@@ -185,4 +185,4 @@ docker run -d --name openteams -p 127.0.0.1:8787:8787 \
 
 ## 使用其他服务器
 
-任何遵守核心 `docs/teams-area.md` 中约定的服务器都可以：同步使用标准的 `y-websocket` 服务器，信令使用任意 WebSocket 扇出，文件使用任意对象存储（给 `<teams-app>` 提供一个 `uploadFile` 函数，或在元素上设置 `uploadFile`，附件就会存放到那里）。
+任何遵守核心 `docs/teams/dev/area.md` 中约定的服务器都可以：同步使用标准的 `y-websocket` 服务器，信令使用任意 WebSocket 扇出，文件使用任意对象存储（给 `<teams-app>` 提供一个 `uploadFile` 函数，或在元素上设置 `uploadFile`，附件就会存放到那里）。

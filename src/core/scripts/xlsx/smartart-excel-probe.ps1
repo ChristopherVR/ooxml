@@ -1,5 +1,5 @@
 # Probe (manual, Windows, desktop Excel): how Excel treats a SmartArt whose data part or cached
-# drawing changed behind its back. Evidence for docs/agnostic-core-plan.md ("Excel and an edited
+# drawing changed behind its back. Evidence for docs/shared/agnostic-core-plan.md ("Excel and an edited
 # data part"); the Excel counterpart of scripts/docx/smartart-word-probe.ps1.
 #
 #   pwsh -File scripts/xlsx/smartart-excel-probe.ps1 [-OutDir <folder>]

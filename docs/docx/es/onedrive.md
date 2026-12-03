@@ -1,10 +1,10 @@
 # Integración con OneDrive
 
 Para una configuración paso a paso (registro en Microsoft Entra, inicio de sesión y un ejemplo completo),
-empiece por la [guía rápida de OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-quickstart.md).
+empiece por la [guía rápida de OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-quickstart.md).
 
 Para otros servicios o flujos personalizados de OneDrive, use la misma propiedad `storage` con
-[`createStorageSession` y la guía de integración independiente del proveedor](https://github.com/ChristopherVR/ooxml/blob/main/docs/storage-integrations.md).
+[`createStorageSession` y la guía de integración independiente del proveedor](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/storage-integrations.md).
 Los anfitriones pueden sustituir la autenticación, el transporte, los gestores de fusión, la interfaz de
 conflictos y la política de compartición sin cambiar ningún binding de Word para frameworks.
 
@@ -71,9 +71,9 @@ Esto se aplica a `docx-react-viewer`, `docx-vue-viewer`, `docx-angular-viewer`, 
 `docx-solid-viewer` y `docx-vanilla-viewer`. Cada uno reenvía las mismas propiedades u opciones `storage` y
 `readOnly`. `docx-core` es una fachada del modelo y no implementa el inicio de sesión de Microsoft.
 
-La [referencia de OneDrive de Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md#word-docx)
+La [referencia de OneDrive de Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#word-docx)
 contiene la matriz de paquetes, la configuración de autenticación, los ámbitos de compartición y la
-recuperación de conflictos. La [guía de pruebas](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-testing.md)
+recuperación de conflictos. La [guía de pruebas](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md)
 separa los transportes locales de prueba de la aceptación en vivo con Microsoft. No se incluye ninguna
 interfaz ni servicio de simulación.
 

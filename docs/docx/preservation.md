@@ -1,7 +1,7 @@
 # Supported features and the preservation guarantee
 
 This page is the written feature list and preservation guarantee that the
-[stability policy](../stability.md) asks of a product before it is called Stable. It
+[stability policy](../project/stability.md) asks of a product before it is called Stable. It
 covers Word (`docx-core` and the editor). It says what is modeled and editable, what is carried
 through a save without being understood, and what is refused, and with which diagnostic. It does not
 claim that Word and this editor lay a document out alike, or that a saved file is the same as the one

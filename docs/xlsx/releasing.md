@@ -1,6 +1,6 @@
 # Releasing packages
 
-The Excel packages are released by the repository's single automated flow, not by a flow of their own. This viewer is `viewers/xlsx` in the [ooxml](https://github.com/ChristopherVR/ooxml) repository, together with `ooxml-core` (`src/core`) and `ooxml-ui` (`src/ui`). The whole process (how a release is decided, the bump level, the hourly workflow, trusted publishing and the one-time repository setup) is described in [docs/releasing.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/releasing.md) at the repository root.
+The Excel packages are released by the repository's single automated flow, not by a flow of their own. This viewer is `viewers/xlsx` in the [ooxml](https://github.com/ChristopherVR/ooxml) repository, together with `ooxml-core` (`src/core`) and `ooxml-ui` (`src/ui`). The whole process (how a release is decided, the bump level, the hourly workflow, trusted publishing and the one-time repository setup) is described in [docs/project/releasing.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/releasing.md) at the repository root.
 
 ## What is published from here
 

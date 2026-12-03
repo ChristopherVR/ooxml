@@ -1,6 +1,6 @@
 /**
  * The pptx object-tree adapter of the shared DrawingML run property codec
- * (`drawingml/text-run-codec.ts`, docs/agnostic-core-plan.md step 3).
+ * (`drawingml/text-run-codec.ts`, docs/shared/agnostic-core-plan.md step 3).
  *
  * The rules for the `a:rPr` / `a:defRPr` / `a:endParaRPr` attributes, the
  * font slots, the run `a:rtl` and the underline follow-text markers are the

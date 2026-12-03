@@ -1,6 +1,6 @@
 # 发布软件包
 
-Excel 软件包由仓库中唯一的自动化流程发布，而非由它们各自的流程发布。本查看器是 [ooxml](https://github.com/ChristopherVR/ooxml) 仓库中的 `viewers/xlsx`，与 `ooxml-core`（`src/core`）和 `ooxml-ui`（`src/ui`）位于同一仓库。整个过程（发布如何决定、版本升级级别、每小时运行的工作流、受信任发布以及一次性的仓库设置）都在仓库根目录的 [docs/releasing.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/releasing.md) 中有所描述。
+Excel 软件包由仓库中唯一的自动化流程发布，而非由它们各自的流程发布。本查看器是 [ooxml](https://github.com/ChristopherVR/ooxml) 仓库中的 `viewers/xlsx`，与 `ooxml-core`（`src/core`）和 `ooxml-ui`（`src/ui`）位于同一仓库。整个过程（发布如何决定、版本升级级别、每小时运行的工作流、受信任发布以及一次性的仓库设置）都在仓库根目录的 [docs/project/releasing.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/releasing.md) 中有所描述。
 
 ## 从此处发布的内容 {#what-is-published-from-here}
 

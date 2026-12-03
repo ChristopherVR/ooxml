@@ -2,7 +2,7 @@
 // `ooxml-core/diagram`, which Word uses too), Change Layout and Insert SmartArt, each one undoable
 // step of the edit session. An edit drops the cached drawing: Excel never paints it and lays an
 // edited diagram out again from its data and layout parts (evidence in
-// docs/agnostic-core-plan.md, "Excel and an edited data part"), so the save removes it too.
+// docs/shared/agnostic-core-plan.md, "Excel and an edited data part"), so the save removes it too.
 import {
 	applyDiagramNodeEdit,
 	createDiagramNodes,

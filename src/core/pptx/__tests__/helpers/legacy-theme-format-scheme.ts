@@ -1,6 +1,6 @@
 /**
  * The pptx theme format scheme reader, style reference resolution and theme part writer as they
- * were before they moved onto the shared DrawingML theme model (docs/agnostic-core-plan.md step 3), frozen as the
+ * were before they moved onto the shared DrawingML theme model (docs/shared/agnostic-core-plan.md step 3), frozen as the
  * reference the corpus parity harness compares the new reader with
  * (`integration/drawingml-theme-format-scheme-parity.test.ts`). Test support only: never import it
  * from shipped code.

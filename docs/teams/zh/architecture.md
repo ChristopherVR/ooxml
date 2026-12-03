@@ -13,7 +13,7 @@ OpenTeams 的拆分方式与基于 [`ooxml`](https://github.com/ChristopherVR/oo
 | 绑定           | 此处的 `packages/{react,vue,angular,svelte,solid,vanilla}`         | 生命周期适配器，加上各自的原始 hook，以 `openteams-<framework>-viewer` 形式发布 |
 | 参考服务器     | 此处的 `server/`                                                   | Yjs 同步、信令中继、文件存储，以 `openteams-server` 形式发布                    |
 
-该区域在核心中的说明见 [`docs/teams-area.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams-area.md)。
+该区域在核心中的说明见 [`docs/teams/dev/area.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams/dev/area.md)。
 
 ## 客户端：一份状态，简单的动作 {#the-client-one-state-plain-actions}
 

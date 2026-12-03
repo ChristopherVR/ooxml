@@ -1,6 +1,6 @@
 # Integración con OneDrive
 
-Para una configuración paso a paso (registro en Microsoft Entra, inicio de sesión y un ejemplo completo), empiece por la [guía de inicio rápido de OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-quickstart.md).
+Para una configuración paso a paso (registro en Microsoft Entra, inicio de sesión y un ejemplo completo), empiece por la [guía de inicio rápido de OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-quickstart.md).
 
 ## Archivo > Abrir > OneDrive {#file-open-onedrive}
 
@@ -25,7 +25,7 @@ editor.fileProviders = [
 La ubicación muestra los archivos recientes y Mis archivos, busca y abre un vínculo para compartir. Un libro elegido se carga como cualquier otro, se guarda de vuelta en el mismo elemento con Guardar (una copia con Guardar como), y se marca como limpio solo cuando la subida se resuelve; si la subida falla, sigue sin guardar. Un archivo que `canWrite` rechaza (otra unidad, un archivo compartido) se abre en solo lectura. `fileProviders` es una prop de todos los bindings de framework (`fileProviders` en React, Vue, Solid, Svelte, Angular y JavaScript puro). La aplicación de demostración (`demos/xlsx`) pasa por defecto el proveedor de OneDrive de la demo; configúrelo con `VITE_ONEDRIVE_CLIENT_ID` en `demos/xlsx/demo-vanilla/.env.local` o pegue un token de Graph Explorer en su diálogo de inicio de sesión. El cableado de `storage` de más bajo nivel que se describe a continuación es para hosts que construyen su propia interfaz de Abrir.
 
 El mismo contrato de almacenamiento también admite proveedores personalizados. Vea
-[configuración de almacenamiento y fusión independiente del proveedor](https://github.com/ChristopherVR/ooxml/blob/main/docs/storage-integrations.md)
+[configuración de almacenamiento y fusión independiente del proveedor](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/storage-integrations.md)
 para `createStorageSession`, las sustituciones de fusión por formato y la configuración de arranque de la suite.
 Use estos puntos de extensión con todos los paquetes de framework de Excel.
 
@@ -48,9 +48,9 @@ El mismo contrato de `storage` y `readOnly` llega a `@christophervr/xlsx-react-v
 `xlsx-vanilla-viewer`, así como al elemento simple `ooxml-ui/xlsx`. `@christophervr/xlsx-core`
 es la fachada del modelo, no un servicio de autenticación.
 
-Vea la [referencia del paquete de OneDrive de Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md#excel-xlsx)
+Vea la [referencia del paquete de OneDrive de Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#excel-xlsx)
 para la autenticación, el uso compartido y la recuperación que conserva tanto la versión local como la remota. La
-[guía de pruebas](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-testing.md) explica
+[guía de pruebas](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md) explica
 los accesorios de prueba sin credenciales y la aceptación con una cuenta real; no se incluye ninguna interfaz ni servicio de simulación.
 
 Registre `mergeWorkbookSnapshots` de `ooxml-core/xlsx/collab` como callback `merge` de la sesión

@@ -1,6 +1,6 @@
 # Fonctionnalités prises en charge et garantie de préservation
 
-Cette page est la liste écrite qu’exige [la politique de stabilité](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md)
+Cette page est la liste écrite qu’exige [la politique de stabilité](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md)
 pour un produit stable. Elle indique ce que l’éditeur Excel modélise et modifie, ce qu’il conserve intact lors d’une modification et d’un
 enregistrement, et ce qu’il supprime ou refuse (avec le message affiché). [Fonctionnalités et limites](/fr/features) décrit
 le comportement visible par l’utilisateur, et la [liste des fonctions](/functions) le moteur de calcul. Rien ici n’affirme que l’éditeur

@@ -11,7 +11,7 @@ import type { ChartPptxElement } from '../../core/types/elements';
 import { copyChartArchive, loadChartDeck } from './chart-save-fixture';
 
 /**
- * Adapter proof for the shared chart edit core (docs/agnostic-core-plan.md, chart step C1): the
+ * Adapter proof for the shared chart edit core (docs/shared/agnostic-core-plan.md, chart step C1): the
  * same edit made by a neutral operation (`chart/edit`, on `parseChartSpace` of the part, written
  * back with `writeChartSpace`) and by PowerPoint's operation (`builders/sdk/chart-operations`, on
  * the loaded `PptxChartData`, saved by the pptx writers) must load back, through the existing

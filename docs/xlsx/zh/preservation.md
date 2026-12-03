@@ -1,6 +1,6 @@
 # 支持的功能与保留保证
 
-本页是 [稳定性策略](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md)
+本页是 [稳定性策略](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md)
 对一个稳定版产品要求的书面清单。它说明 Excel 编辑器建模和编辑了哪些内容，在编辑和保存过程中原样保留了哪些内容，以及丢弃或拒绝了哪些内容（并附上它显示的消息）。
 [功能与限制](/zh/features)描述面向用户的行为，[函数列表](/functions)描述计算引擎。本页不声称编辑器与 Microsoft Excel 完全一致，也不声称保存的文件与源文件完全相同：下面的承诺范围更窄。
 

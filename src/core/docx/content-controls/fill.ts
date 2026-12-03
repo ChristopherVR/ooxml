@@ -1,7 +1,7 @@
 // Headless templating with content controls: a document's tagged controls filled from values
 // (plain text or HTML), repeated per item and dropped when optional and empty, locks set after,
 // and an already filled document filled again from its template. See
-// docs/docx-content-controls.md.
+// docs/docx/dev/content-controls.md.
 import { rememberBlockCopies } from '../block-copies';
 import type { ContentControl } from '../content-control-model';
 import { htmlMergeContext } from '../mail-merge/html-values';

@@ -11,7 +11,7 @@ import { classicChartDecks, type SaveDeck } from './chart-save-parity';
 
 /**
  * Old-versus-new part diff for one PowerPoint chart source adapter moving onto the neutral writer
- * (docs/agnostic-core-plan.md, chart step C3): the same model edit is saved by `PptxHandler.save`
+ * (docs/shared/agnostic-core-plan.md, chart step C3): the same model edit is saved by `PptxHandler.save`
  * twice, once through the neutral plan (the default) and once with the load-time baseline removed,
  * which is what sends a part to the object-tree writers. Both parts are reloaded and compared.
  */

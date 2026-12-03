@@ -1,10 +1,10 @@
 # OneDrive integration
 
 For a step-by-step setup (Microsoft Entra registration, sign-in and a complete example), start with
-the [OneDrive quick start](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-quickstart.md).
+the [OneDrive quick start](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-quickstart.md).
 
 For other services or custom OneDrive flows, use the same `storage` property with
-[`createStorageSession` and the provider-neutral integration guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/storage-integrations.md).
+[`createStorageSession` and the provider-neutral integration guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/storage-integrations.md).
 Hosts can replace authentication, transport, merge handlers, conflict UI and sharing policy
 without changing any Word framework binding.
 
@@ -69,9 +69,9 @@ This applies to `docx-react-viewer`, `docx-vue-viewer`, `docx-angular-viewer`, `
 `docx-solid-viewer` and `docx-vanilla-viewer`. Each forwards the same `storage` and `readOnly`
 props/options. `docx-core` is a model facade and does not implement Microsoft sign-in.
 
-The [Office OneDrive reference](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md#word-docx)
+The [Office OneDrive reference](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#word-docx)
 contains the package matrix, auth setup, sharing scopes and actionable conflict recovery. The
-[testing guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-testing.md) separates
+[testing guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md) separates
 test-local transports from live Microsoft acceptance. No simulation UI or service is shipped.
 
 Register `mergeDocxSnapshots` from `ooxml-core/docx` as the session's `merge` callback to combine

@@ -7,7 +7,7 @@
  * the suite-wide switch for that: Google Fonts (the default), a self-hosted server that answers the
  * Google Fonts CSS2 API, or no downloads at all. It is passed to each editor as its `googleFonts`
  * option (Word, Excel and Visio take it explicitly, see `editorGoogleFonts`), so it applies to
- * documents opened after it changes. See docs/font-loading.md.
+ * documents opened after it changes. See docs/shared/font-loading.md.
  */
 const key = 'ooxml-suite-fonts';
 const GOOGLE_FONTS_CSS2 = 'https://fonts.googleapis.com/css2';

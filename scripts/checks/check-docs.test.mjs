@@ -211,11 +211,12 @@ test('pages a site excludes from its build are not orphans', () => {
 	);
 });
 
-test('translation lag counts missing and older locale pages', () => {
+test('translation lag counts missing and older locale pages, not the dev notes', () => {
 	const files = [
 		'docs/pptx/a.md',
 		'docs/pptx/b.md',
 		'docs/pptx/c.md',
+		'docs/pptx/dev/notes.md',
 		'docs/pptx/zh/a.md',
 		'docs/pptx/zh/b.md',
 	];

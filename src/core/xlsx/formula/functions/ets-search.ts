@@ -1,7 +1,7 @@
 // How the smoothing parameters of FORECAST.ETS are chosen. Excel's search is undocumented. What was
 // measured against Excel 16 (about 1500 non-seasonal probe series: 491 in __fixtures__/
 // ets-search-excel.json, 484 morphing a random walk into noise, 136 spikes and steps, 392 of the
-// first rescaled, negated and reversed; docs/xlsx-parity-status.md has the detail):
+// first rescaled, negated and reversed; docs/xlsx/dev/parity-status.md has the detail):
 //   - the objective is not the one-step error of the whole series. The series is split into a
 //     training part and a hold-out (`etsHoldout` trailing points); the cost is the one-step squared
 //     error of the training part plus the squared multi-step forecast errors of the hold-out

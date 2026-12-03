@@ -69,7 +69,7 @@ export function roundedRectanglePath(
 /**
  * Open orthogonal line chains with ordered native-observed radius clamping.
  * Repeated vertices deliberately remain unsupported: Visio authors
- * use them to suppress rounding (see docs/visio-connector-rounding.md).
+ * use them to suppress rounding (see docs/visio/dev/connector-rounding.md).
  */
 export function roundedOrthogonalPath(
 	points: readonly RectanglePoint[] | undefined,

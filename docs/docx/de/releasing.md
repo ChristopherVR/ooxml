@@ -1,6 +1,6 @@
 # Pakete veröffentlichen
 
-Die Word-Viewer-Pakete werden über den eigenen Ablauf des Repositorys `ooxml` veröffentlicht, zusammen mit `ooxml-core` und `ooxml-ui`. In `viewers/docx` gibt es keinen eigenen Release-Workflow. Der gesamte Ablauf (der Planer, der stündliche Workflow `release.yml`, vertrauenswürdiges Veröffentlichen, Changelogs und die einmalige Einrichtung) ist im [Leitfaden zum Veröffentlichen](https://github.com/ChristopherVR/ooxml/blob/main/docs/releasing.md) des Repositorys beschrieben. Führen Sie niemals `npm publish` aus und pushen Sie niemals Release-Tags von Hand.
+Die Word-Viewer-Pakete werden über den eigenen Ablauf des Repositorys `ooxml` veröffentlicht, zusammen mit `ooxml-core` und `ooxml-ui`. In `viewers/docx` gibt es keinen eigenen Release-Workflow. Der gesamte Ablauf (der Planer, der stündliche Workflow `release.yml`, vertrauenswürdiges Veröffentlichen, Changelogs und die einmalige Einrichtung) ist im [Leitfaden zum Veröffentlichen](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/releasing.md) des Repositorys beschrieben. Führen Sie niemals `npm publish` aus und pushen Sie niemals Release-Tags von Hand.
 
 ## Was dieser Viewer veröffentlicht {#what-this-viewer-publishes}
 

@@ -1,6 +1,6 @@
 /**
  * The pptx object-tree adapter of the shared DrawingML body property codec
- * (`drawingml/text-body-codec.ts`, docs/agnostic-core-plan.md step 3).
+ * (`drawingml/text-body-codec.ts`, docs/shared/agnostic-core-plan.md step 3).
  *
  * The `a:bodyPr` attribute and autofit rules are the codec's, the same ones the
  * DOM reader and writer run. This module reads an object-tree node through the

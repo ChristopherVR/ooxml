@@ -1,7 +1,7 @@
 import { onBeforeUnmount, onMounted, type Ref } from 'vue';
 
 /**
- * Reveal-on-scroll for the landing page (docs/pages-design.md, Motion). Every `[data-reveal]`
+ * Reveal-on-scroll for the landing page (docs/suite/pages-design.md, Motion). Every `[data-reveal]`
  * element under `root` rises and fades in once, the first time 15% of it is visible. The hidden
  * state is only applied after mount (class `is-reveal` on the root), so the page stays readable
  * without JavaScript and under `prefers-reduced-motion: reduce`.

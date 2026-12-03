@@ -5,7 +5,7 @@
 [![npm version](https://img.shields.io/npm/v/docx-viewer-mcp.svg)](https://www.npmjs.com/package/docx-viewer-mcp)
 [![license](https://img.shields.io/npm/l/docx-viewer-mcp.svg)](https://github.com/ChristopherVR/ooxml/blob/main/viewers/docx/LICENSE)
 
-[Documentation](https://github.com/ChristopherVR/ooxml/blob/main/docs/mcp.md) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/docx/mcp/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
+[Documentation](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md) · [Changelog](https://github.com/ChristopherVR/ooxml/blob/main/viewers/docx/mcp/CHANGELOG.md) · [Report a bug](https://github.com/ChristopherVR/ooxml/issues)
 
 ## Install
 
@@ -54,7 +54,7 @@ The combined [`ooxml-mcp`](https://www.npmjs.com/package/ooxml-mcp) server calls
 | Edit   | `docx_suggest_run_text` | Proposes new text for runs as tracked changes (with an optional `author`), which the user accepts or rejects in Word.                            |
 | Edit   | `docx_fill_form_fields` | Fills form fields by id: text, a checkbox, a choice or a `YYYY-MM-DD` date. If any value is refused nothing is written, unless `partial` is set. |
 
-Every tool takes a `filePath` under the root; edit tools also take an optional `outputPath`. The tools, their schemas and their bounds are `docxTools` in `ooxml-core/automation`, shared with the Office suite's assistant and any host backend, and their schemas are versioned (see [MCP tools](https://github.com/ChristopherVR/ooxml/blob/main/docs/mcp.md) and the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/stability.md#mcp-schema-versioning)).
+Every tool takes a `filePath` under the root; edit tools also take an optional `outputPath`. The tools, their schemas and their bounds are `docxTools` in `ooxml-core/automation`, shared with the Office suite's assistant and any host backend, and their schemas are versioned (see [MCP tools](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md) and the [stability policy](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/stability.md#mcp-schema-versioning)).
 
 ## Safety and limits
 
@@ -70,7 +70,7 @@ The server makes no network request of its own: it reads and writes files under 
 
 ## Documentation
 
-- [MCP tools](https://github.com/ChristopherVR/ooxml/blob/main/docs/mcp.md): every server, tool and bound.
+- [MCP tools](https://github.com/ChristopherVR/ooxml/blob/main/docs/shared/mcp.md): every server, tool and bound.
 - [`ooxml-mcp`](https://www.npmjs.com/package/ooxml-mcp): one server with the Word, Excel, PowerPoint and Visio tools.
 - [`docx-core`](https://www.npmjs.com/package/docx-core): the Word model, for code that edits documents directly.
 - The Word editors: [`docx-react-viewer`](https://www.npmjs.com/package/docx-react-viewer), [`docx-vue-viewer`](https://www.npmjs.com/package/docx-vue-viewer), [`docx-angular-viewer`](https://www.npmjs.com/package/docx-angular-viewer), [`docx-svelte-viewer`](https://www.npmjs.com/package/docx-svelte-viewer), [`docx-solid-viewer`](https://www.npmjs.com/package/docx-solid-viewer) and [`docx-vanilla-viewer`](https://www.npmjs.com/package/docx-vanilla-viewer), in the [ooxml repository](https://github.com/ChristopherVR/ooxml#readme).

@@ -5,7 +5,7 @@
  * shape, {@link ChartParityShape}, so a chart part read by both parsers can be compared field by field.
  *
  * Only facts BOTH models carry are projected; what one model carries and the other does not is
- * listed in docs/agnostic-core-plan.md (step 5). The neutral model keeps values as written, so the
+ * listed in docs/shared/agnostic-core-plan.md (step 5). The neutral model keeps values as written, so the
  * pptx normalisations are applied on the neutral side (`chart-neutral-parity-neutral*.ts`), each one
  * named and justified where it is applied (search for "pptx normalisation"). Representation differences that are not a normalisation (an axis list
  * in a different order, a boolean the pptx model only stores when true) are marked "tolerance".

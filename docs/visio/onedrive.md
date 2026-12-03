@@ -1,10 +1,10 @@
 # OneDrive integration
 
 For a step-by-step setup (Microsoft Entra registration, sign-in and a complete example), start with
-the [OneDrive quick start](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-quickstart.md).
+the [OneDrive quick start](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-quickstart.md).
 
 For another service or a custom OneDrive implementation, see
-[provider-neutral storage integrations](https://github.com/ChristopherVR/ooxml/blob/main/docs/storage-integrations.md).
+[provider-neutral storage integrations](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/storage-integrations.md).
 `createStorageSession` connects to the same `storage` property across all Visio packages,
 with host-owned revision checks, merge handlers, conflict UI and sharing policies.
 
@@ -84,9 +84,9 @@ This applies to the `ooxml-ui/visio` element and `visio-react-viewer`, `visio-vu
 `visio-angular-viewer`, `visio-svelte-viewer`, `visio-solid-viewer` and `visio-vanilla-viewer`.
 `visio-core` is the model facade. The connection does not add Microsoft authentication to it.
 
-See the [Office OneDrive reference](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md#visio-vsdx)
+See the [Office OneDrive reference](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#visio-vsdx)
 for package wiring, auth, permission-aware sharing and conflict recovery that preserves both
-versions. See [testing](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-testing.md)
+versions. See [testing](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md)
 for test-local transports and live service acceptance. No simulation UI or service is shipped.
 
 Register `mergeDrawingSnapshots` from `ooxml-core/visio/collab` as the session's `merge` callback

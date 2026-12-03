@@ -11,7 +11,7 @@ It is not a separate npm package: it ships inside `ooxml-core` and is re-exporte
 | `ooxml-core/visio`        | `parseVsdx`, `loadVisio`, `parseLegacyVsd`, `parseVsdxPages`/`mergeVisioPages`, `editVsdx` and the `VisioEdit` union, `createVsdx`, `convertVsdxToTemplate`, `readVisioStencil`, `loadVisioStencilEditor` (lazy), the clipboard codec, formula interpreter, text measuring, themes, stencils and the metafile adapters. |
 | `ooxml-core/visio/load`   | `loadVisio` with the VSD and VSDX readers, for hosts that load the editor runtime on demand.                                                                                                                                                                                                                            |
 | `ooxml-core/visio/ui`     | DOM-free view logic every binding shares: the element contract (`propertyKeys`, `eventKeys`), customization, document history, selection, arrange, resize, draw and text-replace planners, Size & Position, formatting state, org chart, data graphics, templates.                                                      |
-| `ooxml-core/visio/collab` | The Yjs mapping of a VSDX package (pages, shapes and connects as keyed entries, other parts verbatim) and `bindDrawingSession`; see [collaboration area](../../../docs/collab-area.md).                                                                                                                                 |
+| `ooxml-core/visio/collab` | The Yjs mapping of a VSDX package (pages, shapes and connects as keyed entries, other parts verbatim) and `bindDrawingSession`; see [collaboration area](../../../docs/shared/collab.md).                                                                                                                               |
 
 ```ts
 import { parseVsdx, getVisioPageLayers } from 'ooxml-core/visio';
@@ -46,7 +46,7 @@ Files sit flat in the area, grouped by prefix (tests next to the code):
 What the scene resolves, in brief (the ledger has the full table):
 
 - Pages with background chains; groups, rotation, flips and pins; master cells, sections and rows with child inheritance and deletion; style chains and document defaults.
-- Move/line rows, relative Beziers, arcs, ellipses, literal `POLYLINE`, bounded positive-weight NURBS and cached spline sequences (with approximation diagnostics), and saved corner radius on axis-aligned rectangles and orthogonal line chains ([connector rounding evidence](../../../docs/visio-connector-rounding.md)).
+- Move/line rows, relative Beziers, arcs, ellipses, literal `POLYLINE`, bounded positive-weight NURBS and cached spline sequences (with approximation diagnostics), and saved corner radius on axis-aligned rectangles and orthogonal line chains ([connector rounding evidence](../../../docs/visio/dev/connector-rounding.md)).
 - Cached and themed colours, fills, line widths, caps and patterns, Quick Style selectors, DrawingML theme colours and variants, linear gradients with up to 32 stops, arrowheads.
 - Text runs, fonts, paragraphs, bullets, margins and text backdrops; layer membership and visibility; Shape Data and inert hyperlink metadata; embedded PNG, GIF and JPEG with validated signatures.
 
@@ -195,7 +195,7 @@ Most limits are configurable through `ParseVsdxOptions` (`limits`, `images`, `me
 
 - `inspectVisioEmfAdmission` does bounded classic-record inspection and always returns `renderingEnabled: false`; no converter runs. VSDX EMF parts get specific diagnostics through an inspection-only adapter (32 unique parts, 32 MiB, 100,000 records). EMF+, images, text, unresolved palette colours and `INSIDEFRAME` pens stay unsupported.
 - `sanitizeVisioForeignVectorTree` turns a narrow SVG tree into inert numeric paths, literal paints, matrices and a closed clipping graph; `validateVisioForeignVector` validates it again after transport. Both return deeply frozen data and reject unsafe tags, URLs, fonts, styles, accessors, cycles and amplification.
-- `convertVisioMetafile` is an experimental adapter for a trusted `emf-converter` function the host supplies, narrowed to stock-painted primitive shapes and lines (256 KiB, 512 records, 2,048 pixels; at most eight conversions and 1 MiB per document). `parseVsdx` accepts it as `metafileConverter`, for use only inside a disposable worker with a parent-owned deadline; it is off by default. Format conversion itself stays in `emf-converter`. See [bounded conversion](../../../docs/visio-metafile-conversion.md) and [legacy VSD](../../../docs/visio-legacy-vsd.md).
+- `convertVisioMetafile` is an experimental adapter for a trusted `emf-converter` function the host supplies, narrowed to stock-painted primitive shapes and lines (256 KiB, 512 records, 2,048 pixels; at most eight conversions and 1 MiB per document). `parseVsdx` accepts it as `metafileConverter`, for use only inside a disposable worker with a parent-owned deadline; it is off by default. Format conversion itself stays in `emf-converter`. See [bounded conversion](../../../docs/visio/dev/metafile-conversion.md) and [legacy VSD](../../../docs/visio/dev/legacy-vsd.md).
 
 ## Native evidence
 
@@ -229,4 +229,4 @@ The Visio viewer's own checks (`viewers/visio`, `bun run check:core` and the res
 ## Further reading
 
 - Viewer docs: [viewer API](../../../docs/visio/api.md), [architecture](../../../docs/visio/architecture.md), [collaboration](../../../docs/visio/collaboration.md), [capability ledger](../../../docs/visio/parity.md), [verification record](../../../docs/visio/verification.md).
-- Repository docs: [connector rounding](../../../docs/visio-connector-rounding.md), [metafile conversion](../../../docs/visio-metafile-conversion.md), [legacy VSD](../../../docs/visio-legacy-vsd.md), [collaboration area](../../../docs/collab-area.md), [parity checklist](../../../docs/parity-checklist.md).
+- Repository docs: [connector rounding](../../../docs/visio/dev/connector-rounding.md), [metafile conversion](../../../docs/visio/dev/metafile-conversion.md), [legacy VSD](../../../docs/visio/dev/legacy-vsd.md), [collaboration area](../../../docs/shared/collab.md), [parity checklist](../../../docs/project/parity-checklist.md).

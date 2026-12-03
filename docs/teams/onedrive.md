@@ -1,7 +1,7 @@
 # OneDrive links and Office documents
 
 For a step-by-step setup (Microsoft Entra registration, sign-in and a complete example), start with
-the [OneDrive quick start](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-quickstart.md).
+the [OneDrive quick start](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-quickstart.md).
 
 OpenTeams can carry a OneDrive link to a DOCX, XLSX, PPTX or VSDX file. The integrated Office
 Suite opens that file through the matching document editor and the shared
@@ -23,9 +23,9 @@ Posting or copying an existing item URL does not itself grant another person acc
 an anonymous link as a fallback when a tenant rejects a restricted link. `openteams-server`
 does not acquire Microsoft credentials, mirror drive folders or merge Office file changes.
 
-Use the [Office OneDrive integration guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md#sharing-and-openteams)
+Use the [Office OneDrive integration guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#sharing-and-openteams)
 for authentication, package references and permission-aware sharing. Its
-[testing guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-testing.md) distinguishes
+[testing guide](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md) distinguishes
 test-local transports from real account acceptance. No simulation UI or service is shipped.
 
 Yjs chat/presence and document collaboration rooms are separate from Microsoft Office coauthoring.

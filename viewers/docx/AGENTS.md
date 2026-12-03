@@ -206,7 +206,7 @@ touch it). The docs site builds with `bun install && bun run docs:build` (from t
 Releases are automated from conventional commits by the repository's shared flow
 (root `scripts/release/release-plan.mjs`, `scripts/release/viewer-packages.mjs` and
 `.github/workflows/release.yml`); `docs/docx/releasing.md` summarises what this
-viewer publishes and what triggers a release, and the root `docs/releasing.md`
+viewer publishes and what triggers a release, and the root `docs/project/releasing.md`
 has the whole flow. Never run `npm publish` or push release tags by hand.
 
 - Each published package is versioned from the commits since its own

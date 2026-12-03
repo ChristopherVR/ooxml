@@ -1,7 +1,7 @@
 // Format-neutral model of a DrawingML chart part (`c:chartSpace`, ECMA-376 Part 1, 21.2): series,
 // data sources, text, labels and shape properties. One model for every Office format: xlsx builds
 // its chart objects from it, docx attaches it to `w:drawing` charts, and pptx is meant to alias it
-// (docs/agnostic-core-plan.md, step 5). Values are kept as written (raw enumerations, cached point
+// (docs/shared/agnostic-core-plan.md, step 5). Values are kept as written (raw enumerations, cached point
 // text) so clients choose their own defaults; the parser reports what it does not model as issues,
 // and extension lists stay raw XML for round-trip.
 import type { DrawingFill, DrawingLine, DrawingTextBody } from '../drawingml/types';

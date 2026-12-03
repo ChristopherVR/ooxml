@@ -1,5 +1,5 @@
 # Probe (manual, Windows, desktop Word): how Word treats a SmartArt whose data part, cached drawing
-# or definitions changed behind its back. Evidence for docs/agnostic-core-plan.md ("Word and an
+# or definitions changed behind its back. Evidence for docs/shared/agnostic-core-plan.md ("Word and an
 # edited data part").
 #
 #   pwsh -File scripts/docx/smartart-word-probe.ps1 [-OutDir <folder>] [-MakeFixture]

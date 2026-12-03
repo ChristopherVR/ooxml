@@ -13,7 +13,7 @@ import { PptxHandlerRuntime } from '../../core/core/runtime/PptxHandlerRuntimeIm
 import type { PptxSmartArtDrawingShape, XmlObject } from '../../core/types';
 
 /**
- * SmartArt drawing-shape parity (docs/agnostic-core-plan.md, SmartArt step S2 / plan step 4):
+ * SmartArt drawing-shape parity (docs/shared/agnostic-core-plan.md, SmartArt step S2 / plan step 4):
  * every cached drawing part (`dsp:drawing`) of the committed pptx, docx and xlsx fixtures is read
  * by BOTH the pptx runtime's `parseDrawingShape` (object tree, `this.parseColor`) and the neutral
  * DOM reader (`parseDiagramDrawing` + `resolveDiagramDrawingShape`), and every field of the
@@ -26,7 +26,7 @@ import type { PptxSmartArtDrawingShape, XmlObject } from '../../core/types';
  *
  * A colour that repeats a transform (two `a:tint` children, as some 3D quick styles cache their
  * gradient stops) used to diverge: the pptx codec skipped the array the object tree makes of them.
- * Since the codec resolves through the shared resolver (docs/agnostic-core-plan.md step 3), both
+ * Since the codec resolves through the shared resolver (docs/shared/agnostic-core-plan.md step 3), both
  * readers apply the first of each name and every field is compared.
  */
 

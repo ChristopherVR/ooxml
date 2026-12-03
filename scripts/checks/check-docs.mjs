@@ -432,7 +432,8 @@ export function checkTranslations(root, docRoot, files, times, scope = {}) {
 		const rel = p.slice(docRoot.length + 1);
 		const first = rel.split('/')[0];
 		if (LOCALE.test(first) && rel.includes('/')) locales.add(first);
-		else if (!first.startsWith('.') && first !== 'public') english.push(rel);
+		// `dev/` holds engineering notes the site does not build (`srcExclude`); they are not translated.
+		else if (!first.startsWith('.') && first !== 'public' && first !== 'dev') english.push(rel);
 	}
 	const result = [];
 	for (const locale of [...locales].sort()) {

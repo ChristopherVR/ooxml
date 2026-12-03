@@ -61,10 +61,10 @@ test('a sample notice must quote an open item of the parity checklist', () => {
 		[],
 	);
 	assert.deepEqual(unmappedNotices(entry('Text box', 'Text boxes are drawn on pages'), checklist), [
-		'sample: "Text box" quotes no open item of docs/parity-checklist.md',
+		'sample: "Text box" quotes no open item of docs/project/parity-checklist.md',
 	]);
 	assert.deepEqual(unmappedNotices(entry('Chart'), checklist), [
-		'sample: "Chart" quotes no open item of docs/parity-checklist.md',
+		'sample: "Chart" quotes no open item of docs/project/parity-checklist.md',
 	]);
 	assert.deepEqual(unmappedNotices({ notices: { sample: [{ gap: 'Arrowhead' }] } }, checklist), [
 		'sample: an entry has no notice',

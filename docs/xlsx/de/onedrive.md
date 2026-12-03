@@ -1,6 +1,6 @@
 # OneDrive-Integration
 
-Für eine schrittweise Einrichtung (Registrierung bei Microsoft Entra, Anmeldung und ein vollständiges Beispiel) beginnen Sie mit dem [OneDrive-Schnellstart](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-quickstart.md).
+Für eine schrittweise Einrichtung (Registrierung bei Microsoft Entra, Anmeldung und ein vollständiges Beispiel) beginnen Sie mit dem [OneDrive-Schnellstart](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-quickstart.md).
 
 ## Datei > Öffnen > OneDrive {#file-open-onedrive}
 
@@ -24,7 +24,7 @@ editor.fileProviders = [
 
 Der Speicherort listet zuletzt verwendete Dateien und Meine Dateien auf, durchsucht sie und öffnet einen Freigabelink. Eine ausgewählte Arbeitsmappe wird wie jede andere geladen, wird über Speichern an dasselbe Element zurückgespeichert (über Speichern unter als Kopie) und gilt erst als unverändert, nachdem der Upload abgeschlossen ist; ein fehlgeschlagener Upload lässt sie ungespeichert. Eine Datei, die `canWrite` ablehnt (anderes Laufwerk, geteilte Datei), öffnet sich schreibgeschützt. `fileProviders` ist eine Prop jedes Framework-Bindings (`fileProviders` in React, Vue, Solid, Svelte, Angular und Vanilla). Die Demo-App (`demos/xlsx`) übergibt standardmäßig den OneDrive-Anbieter der Demo; konfigurieren Sie ihn mit `VITE_ONEDRIVE_CLIENT_ID` in `demos/xlsx/demo-vanilla/.env.local` oder fügen Sie im Anmeldedialog ein Token aus dem Graph Explorer ein. Die untergeordnete Verdrahtung über `storage` weiter unten ist für Hosts gedacht, die ihre eigene Oberfläche zum Öffnen bauen.
 
-Derselbe Speichervertrag unterstützt auch eigene Anbieter. Siehe [anbieterneutraler Speicher und Konfiguration der Zusammenführung](https://github.com/ChristopherVR/ooxml/blob/main/docs/storage-integrations.md) für `createStorageSession`, Überschreibungen der Zusammenführung je Format und die Einstellungen für den Start der Suite. Verwenden Sie diese Erweiterungspunkte mit jedem Excel-Framework-Paket.
+Derselbe Speichervertrag unterstützt auch eigene Anbieter. Siehe [anbieterneutraler Speicher und Konfiguration der Zusammenführung](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/storage-integrations.md) für `createStorageSession`, Überschreibungen der Zusammenführung je Format und die Einstellungen für den Start der Suite. Verwenden Sie diese Erweiterungspunkte mit jedem Excel-Framework-Paket.
 
 Excel nutzt die gemeinsame Verbindung `ooxml-core/embedding/onedrive`. Lösen Sie den Freigabelink im Host auf, prüfen Sie die berechtigungsspezifischen Rechte des Elements und übergeben Sie dem vorhandenen Editor die heruntergeladenen XLSX-Bytes:
 
@@ -39,7 +39,7 @@ Das Element und die Framework-Handles stellen `saveBytes('xlsx')`, `load(bytes, 
 
 Derselbe Vertrag für `storage` und `readOnly` gilt für `@christophervr/xlsx-react-viewer`, `xlsx-vue-viewer`, `xlsx-angular-viewer`, `xlsx-svelte-viewer`, `xlsx-solid-viewer` und `xlsx-vanilla-viewer` sowie für das schlichte Element `ooxml-ui/xlsx`. `@christophervr/xlsx-core` ist die Fassade des Modells und kein Authentifizierungsdienst.
 
-Zur Authentifizierung, zur Freigabe und zur Wiederherstellung, die sowohl die lokale als auch die entfernte Version behält, siehe die [Referenz des Office-OneDrive-Pakets](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md#excel-xlsx). Der [Testleitfaden](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-testing.md) erklärt Testfixtures ohne Zugangsdaten und die Abnahme mit einem Live-Konto; es wird weder eine Simulationsoberfläche noch ein Simulationsdienst ausgeliefert.
+Zur Authentifizierung, zur Freigabe und zur Wiederherstellung, die sowohl die lokale als auch die entfernte Version behält, siehe die [Referenz des Office-OneDrive-Pakets](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md#excel-xlsx). Der [Testleitfaden](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-testing.md) erklärt Testfixtures ohne Zugangsdaten und die Abnahme mit einem Live-Konto; es wird weder eine Simulationsoberfläche noch ein Simulationsdienst ausgeliefert.
 
 Registrieren Sie `mergeWorkbookSnapshots` aus `ooxml-core/xlsx/collab` als Callback `merge` der Sitzung, um unterstützte, voneinander unabhängige Änderungen an der Arbeitsmappe beim Speichern zusammenzuführen. Die Suite aktiviert dies automatisch; überlappende Zellbearbeitungen und nicht unterstützte Änderungen erfordern weiterhin eine Wiederherstellung. Dadurch werden die Sitzungen zur gemeinsamen Arbeit an Arbeitsmappen nicht mit der Mitbearbeitung in Microsoft Excel verbunden, externe Daten nicht aktualisiert und die [Funktionseinschränkungen](/de/features) nicht geändert.
 

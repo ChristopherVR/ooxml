@@ -1,6 +1,6 @@
 # Publicar los paquetes
 
-Los paquetes de Excel se publican mediante el flujo automatizado único del repositorio, no mediante un flujo propio. Este visor es `viewers/xlsx` del repositorio [ooxml](https://github.com/ChristopherVR/ooxml), junto con `ooxml-core` (`src/core`) y `ooxml-ui` (`src/ui`). Todo el proceso (cómo se decide una publicación, el nivel de incremento de versión, el flujo horario, la publicación confiable y la configuración única del repositorio) se describe en [docs/releasing.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/releasing.md) en la raíz del repositorio.
+Los paquetes de Excel se publican mediante el flujo automatizado único del repositorio, no mediante un flujo propio. Este visor es `viewers/xlsx` del repositorio [ooxml](https://github.com/ChristopherVR/ooxml), junto con `ooxml-core` (`src/core`) y `ooxml-ui` (`src/ui`). Todo el proceso (cómo se decide una publicación, el nivel de incremento de versión, el flujo horario, la publicación confiable y la configuración única del repositorio) se describe en [docs/project/releasing.md](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/releasing.md) en la raíz del repositorio.
 
 ## Qué se publica desde aquí {#what-is-published-from-here}
 

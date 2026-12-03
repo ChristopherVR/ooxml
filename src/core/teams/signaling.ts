@@ -2,7 +2,7 @@
 // them, and the pluggable `SignalingChannel` seam with an in-memory hub, a same-browser
 // BroadcastChannel mesh and a WebSocket client for a bring-your-own relay server. The relay never
 // needs to understand a message: it forwards JSON to the other sockets of the room (see
-// docs/teams-area.md for the three-rule server contract). DOM-free. New code.
+// docs/teams/dev/area.md for the three-rule server contract). DOM-free. New code.
 import { isValidId } from '../collab/validation';
 import type {
 	BroadcastChannelConstructor,

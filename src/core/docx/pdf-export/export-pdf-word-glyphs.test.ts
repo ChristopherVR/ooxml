@@ -105,7 +105,7 @@ const pitches = (lines: { page: number; y: number }[]) =>
  * baseline, the line-to-line pitch in whole 1/600 inch rows and the glyph positions. The first two
  * documents are the ones attached to issue #382; `line-pitch*.docx` were made for the baseline
  * rule (`wordBaselinePx`) and saved as PDF by Word 16. The tolerances are what the export reaches
- * today; Word's glyph advance rule is still open in `docs/parity-checklist.md`. The test fonts
+ * today; Word's glyph advance rule is still open in `docs/project/parity-checklist.md`. The test fonts
  * (Carlito, Liberation) have the advances and vertical metrics of the fonts Word used (Calibri,
  * Times New Roman, Arial).
  */

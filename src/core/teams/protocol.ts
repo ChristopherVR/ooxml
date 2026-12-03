@@ -1,7 +1,7 @@
 // The wire contract of OpenTeams in one place: the protocol version a client announces to the
 // server and the naming rules of every room. Both are pinned by tests, because a server, a
 // stored snapshot and a client from another release must keep agreeing on them (see
-// docs/teams-area.md, "Compatibility policy"). DOM-free. New code.
+// docs/teams/dev/area.md, "Compatibility policy"). DOM-free. New code.
 import { chatRoomId, directChatId } from './chats';
 import { callRoomId, chatCallRoomId } from './view';
 

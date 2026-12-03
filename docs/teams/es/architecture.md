@@ -19,7 +19,7 @@ referencia y la documentación; las demos están en `demos/teams/` y las pruebas
 | Servidor de referencia | `server/` aquí                                                          | sincronización Yjs, retransmisión de señalización, almacenamiento de archivos, publicado como `openteams-server`              |
 
 La descripción del área que hace el propio núcleo está en
-[`docs/teams-area.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams-area.md).
+[`docs/teams/dev/area.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams/dev/area.md).
 
 ## El cliente: un estado, acciones sencillas {#the-client-one-state-plain-actions}
 

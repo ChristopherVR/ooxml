@@ -1,6 +1,6 @@
 /**
  * The chart-wide gridline flag (`style.hasGridlines`) saved through the shared chart core
- * (docs/agnostic-core-plan.md, chart step C3). The flag is read off the first value axis's
+ * (docs/shared/agnostic-core-plan.md, chart step C3). The flag is read off the first value axis's
  * `c:majorGridlines`; the object-tree writers never wrote it, so a flag edited on its own was lost
  * on save. It now sets the major gridlines of that axis (`setChartAxis`), as the shared
  * inspector's Show Gridlines patch does; a flag that only mirrors an axis edit is claimed with it.

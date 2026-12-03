@@ -8,7 +8,7 @@ version**, incrémentée uniquement lorsqu’il change réellement, et son propr
 Les publications se lancent depuis la **racine du dépôt**, et non depuis ce dossier. Le planificateur
 (`scripts/release/release-plan.mjs`), la table des paquets de visionneuses (`scripts/release/viewer-packages.mjs`), le
 workflow (`.github/workflows/release.yml`), la publication de confiance et la configuration initiale
-sont décrits dans la page racine [`docs/releasing.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/releasing.md).
+sont décrits dans la page racine [`docs/project/releasing.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/releasing.md).
 Ce dossier ne contient ni script de publication, ni workflow propre (son `.github/` est inactif), ni
 commande `release:plan` ou `publish:local`.
 

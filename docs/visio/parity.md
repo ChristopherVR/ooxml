@@ -535,7 +535,7 @@ only, not by rendering. The de/es/fr/zh-CN strings are unreviewed.
 
 ## Parity wave two, 2026-10-30
 
-The target is now current Microsoft 365 Visio. Open remainders are in `docs/parity-checklist.md`.
+The target is now current Microsoft 365 Visio. Open remainders are in `docs/project/parity-checklist.md`.
 
 - **Cross-functional flowcharts.** Six swimlane edits (`create-swimlanes`, `insert-swimlane`,
   `delete-swimlane`, `resize-swimlane`, `insert-separator`, `set-swimlane-options`) on one pure
@@ -563,7 +563,7 @@ The target is now current Microsoft 365 Visio. Open remainders are in `docs/pari
 ## Parity wave, 2026-10-30
 
 Six increments landed together; the open remainder of each is in
-`docs/parity-checklist.md`.
+`docs/project/parity-checklist.md`.
 
 - **Package kinds.** `.vsdm`, `.vstx` and `.vstm` open as drawings, `.vssm` for its masters. An
   edit keeps a declared VBA project, its relationship and content type byte for byte and never
@@ -706,7 +706,7 @@ interaction equivalence remain open.
 
 PowerPoint's aspect-ratio constraint helper and its tests now live in shared core
 geometry, with compatible UI re-exports. No new Visio resize capability is claimed
-by that extraction. See `docs/parity-checklist.md` in the repository root for the
+by that extraction. See `docs/project/parity-checklist.md` in the repository root for the
 current open gaps across products.
 
 Verification: 4,209 Visio/core geometry tests passed (200 optional skips), and
@@ -1932,7 +1932,7 @@ is recorded in [verification](verification.md); it does not establish full
 Visio behavior or visual parity. (Update 2026-10-30: multi-selection resize, anchored
 resize of flat local groups and move snapping with the Alt bypass have landed; nested,
 rotated and stencil group members, aspect-modifier gestures and resize alignment hints are
-still open. See `docs/parity-checklist.md`.)
+still open. See `docs/project/parity-checklist.md`.)
 
 ## Blank drawings and pointer gestures, 2026-10-09
 

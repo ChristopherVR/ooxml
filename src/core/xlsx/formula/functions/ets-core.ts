@@ -1,6 +1,6 @@
 // Additive exponential triple smoothing (ETS "AAA": additive error, trend and seasonality) behind
 // the FORECAST.ETS family. The filter was identified against Excel 16 (see forecast-ets-excel.test.ts
-// and docs/xlsx-parity-status.md): for every point,
+// and docs/xlsx/dev/parity-status.md): for every point,
 //   forecast = level + trend + season[t mod m];  e = y - forecast
 //   level += trend + alpha*e;  trend += beta*e;  season[t mod m] += gamma*e
 // and the first forecast is exactly the first observation (`ets-init.ts`). Excel's search for alpha,

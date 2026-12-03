@@ -2,7 +2,7 @@
  * Site-wide look and feel for the VitePress default theme (all docs pages).
  * The landing page has its own token system in landing/landing.css; the rules
  * here carry the same identity (Teams accent, Bricolage Grotesque display type, IBM Plex
- * Mono for code only) onto every documentation page. Tokens follow docs/pages-design.md.
+ * Mono for code only) onto every documentation page. Tokens follow docs/suite/pages-design.md.
  */
 
 :root {
@@ -322,7 +322,7 @@
 	filter: brightness(1.9);
 }
 
-/* ---- Motion on documentation pages (docs/pages-design.md, Motion) ------- */
+/* ---- Motion on documentation pages (docs/suite/pages-design.md, Motion) ------- */
 
 @media (prefers-reduced-motion: no-preference) {
 	html {
@@ -411,7 +411,7 @@
 	}
 }
 
-/* ---- Wide screens: the sidebar carries the header (docs/pages-design.md, Docs nav) ----
+/* ---- Wide screens: the sidebar carries the header (docs/suite/pages-design.md, Docs nav) ----
    From 960px a page with a sidebar drops the top bar: the sidebar's head (DocsSidebarTop.vue)
    holds the product, the search, the shortcuts and the language, as on the documentation hub.
    Narrow screens and the landing page keep the default header. */

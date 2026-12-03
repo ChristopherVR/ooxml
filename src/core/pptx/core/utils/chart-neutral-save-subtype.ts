@@ -1,5 +1,5 @@
 /**
- * Chart group subtype settings saved through the shared chart core (docs/agnostic-core-plan.md,
+ * Chart group subtype settings saved through the shared chart core (docs/shared/agnostic-core-plan.md,
  * chart step C3): the 3-D bar shape, the 3-D gap depth, the radar style, the surface wireframe flag,
  * the pie-of-pie split options and the bubble options, mapped onto `setChartGroupSubtype`.
  *

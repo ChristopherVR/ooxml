@@ -30,4 +30,4 @@ The package readers reject ambiguous ZIP part names. The PDF reader sets tighter
 
 ## Source for this draft
 
-These notes cover commits after core 2.9.1 through the Word and PowerPoint issue fixes. The corpus work is ongoing. The comparison and parity checklist record the scope of this draft. [Commit comparison](https://github.com/ChristopherVR/ooxml/compare/ooxml-core%402.9.1...d28cc0ba2c8154dd1a4bb510d52857e6f8aed6a3) · [Open parity gaps](../../parity-checklist.md)
+These notes cover commits after core 2.9.1 through the Word and PowerPoint issue fixes. The corpus work is ongoing. The comparison and parity checklist record the scope of this draft. [Commit comparison](https://github.com/ChristopherVR/ooxml/compare/ooxml-core%402.9.1...d28cc0ba2c8154dd1a4bb510d52857e6f8aed6a3) · [Open parity gaps](../../project/parity-checklist.md)

@@ -260,7 +260,7 @@ After:
 <w:rFonts w:asciiTheme="minorHAnsi" w:eastAsiaTheme="minorHAnsi" w:hAnsiTheme="minorHAnsi" w:cstheme="minorBidi"/>
 ```
 
-Documents that came from a file keep their own settings, theme and styles. Code that reads a new document's fonts from `styles.xml` must resolve them through the theme. Tests that compare saved bytes can make saves reproducible with the shared save options, `{ now, ids: seededIdSource(seed) }` from `ooxml-core/opc` ([reproducible saves](reproducible-saves.md)); every ZIP entry is now dated 1980-01-01. To use other fonts in new files, pass `createWorkbook({ themeFonts })`, `createVsdx({ themeFonts })` or a Word theme of your own.
+Documents that came from a file keep their own settings, theme and styles. Code that reads a new document's fonts from `styles.xml` must resolve them through the theme. Tests that compare saved bytes can make saves reproducible with the shared save options, `{ now, ids: seededIdSource(seed) }` from `ooxml-core/opc` ([reproducible saves](shared/reproducible-saves.md)); every ZIP entry is now dated 1980-01-01. To use other fonts in new files, pass `createWorkbook({ themeFonts })`, `createVsdx({ themeFonts })` or a Word theme of your own.
 
 ## Visio recordsets are numbered from 1
 

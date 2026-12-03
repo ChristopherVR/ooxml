@@ -7,7 +7,7 @@ import { chartLabelsHaveEditableSources } from '../../utils/chart-label-source';
  *
  * A classic chart part (`c:chartSpace`) is read by the neutral parser (`chart/parseChartSpace`),
  * and `PptxChartData` is built from that model through the adapter in
- * `utils/chart-from-neutral*.ts` (docs/agnostic-core-plan.md, steps 5 and 6). What the neutral
+ * `utils/chart-from-neutral*.ts` (docs/shared/agnostic-core-plan.md, steps 5 and 6). What the neutral
  * model does not carry (resolved colours and fonts, complex text and effects, picture fills, c15/c16 extensions, layouts, the colour-style, chart-style, workbook and user-shape
  * parts, `c:clrMapOvr`, pivot source and formats, print settings, protection) is still read from
  * the compatibility tree by the existing object-tree readers. Ordinary classic parts share the

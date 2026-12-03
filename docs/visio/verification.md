@@ -1641,7 +1641,7 @@ because the saved radius does not fit. Repeated vertices, reversals, diagonals,
 curves and malformed coordinates are declined. No guessed short-segment clamping
 is included. Analytic, source and secondary-renderer checks do not establish
 native Microsoft Visio pixel equivalence. The companion core
-`docs/visio-connector-rounding.md` records primary semantics and fixture hashes.
+`docs/visio/dev/connector-rounding.md` records primary semantics and fixture hashes.
 
 ## Native layer paint and classic linear fills (2026-10-07)
 

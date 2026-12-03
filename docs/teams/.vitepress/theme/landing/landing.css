@@ -1,7 +1,7 @@
 /**
  * Token system and shared utilities for the landing page (LandingHome layout), adapted from
  * ChristopherVR/docx-viewer. Everything is scoped under .ot-landing so it cannot leak into docs
- * pages. The accent is the Teams purple of the shared Pages design system (docs/pages-design.md).
+ * pages. The accent is the Teams purple of the shared Pages design system (docs/suite/pages-design.md).
  */
 
 .ot-landing {
@@ -212,7 +212,7 @@
 	border-color: var(--ot-accent);
 }
 
-/* Motion (docs/pages-design.md): one easing, durations 120/200/320/650 ms */
+/* Motion (docs/suite/pages-design.md): one easing, durations 120/200/320/650 ms */
 .ot-landing {
 	--ot-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }

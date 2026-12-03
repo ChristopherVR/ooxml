@@ -1,6 +1,6 @@
 # 发布软件包
 
-Word 查看器软件包由 `ooxml` 仓库自身的流程发布，与 `ooxml-core` 和 `ooxml-ui` 一同进行。`viewers/docx` 中没有单独的发布工作流。完整流程（规划器、每小时运行的 `release.yml`、可信发布、变更日志以及一次性设置）记录在仓库的[发布指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/releasing.md)中。切勿手动运行 `npm publish` 或推送发布标签。
+Word 查看器软件包由 `ooxml` 仓库自身的流程发布，与 `ooxml-core` 和 `ooxml-ui` 一同进行。`viewers/docx` 中没有单独的发布工作流。完整流程（规划器、每小时运行的 `release.yml`、可信发布、变更日志以及一次性设置）记录在仓库的[发布指南](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/releasing.md)中。切勿手动运行 `npm publish` 或推送发布标签。
 
 ## 本查看器发布的软件包 {#what-this-viewer-publishes}
 

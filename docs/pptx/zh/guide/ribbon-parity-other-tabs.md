@@ -1,6 +1,6 @@
 # 与 PowerPoint 的功能区对等：切换、动画、幻灯片放映、录制、审阅、视图和上下文选项卡 {#ribbon-parity-with-powerpoint-transitions-animations-slide-show-record-review-view-and-contextual-tabs}
 
-2026-10-26 审核为历史快照。切换快速条是精选子集。共享图表与 SmartArt 的当前范围和验证见[交付证据](https://github.com/ChristopherVR/ooxml/blob/main/docs/parity-checklist.md)。
+2026-10-26 审核为历史快照。切换快速条是精选子集。共享图表与 SmartArt 的当前范围和验证见[交付证据](https://github.com/ChristopherVR/ooxml/blob/main/docs/project/parity-checklist.md)。
 
 本页记录了功能区与 Microsoft PowerPoint（Microsoft 365，当前外观）的对比审核，以及所做的更改。它涵盖“切换”“动画”“幻灯片放映”“录制”“审阅”和“视图”选项卡，以及上下文选项卡（图片格式、形状格式、表设计、图表设计、SmartArt 设计）。“开始”“插入”“绘图”和“设计”由另一项更改涵盖。
 

@@ -5,11 +5,11 @@ description: Conecte cada enlace del visualizador de PowerPoint al almacenamient
 
 # Integración con OneDrive
 
-Cada paquete de framework de PowerPoint también acepta un proveedor de almacenamiento personalizado mediante su prop `storage` existente. Consulte [integración independiente del proveedor y configuración](https://github.com/ChristopherVR/ooxml/blob/main/docs/storage-integrations.md) para `createStorageSession`, las anulaciones de autenticación y transporte, los manejadores de fusión por formato, los diálogos de conflicto del host y las opciones explícitas de uso compartido.
+Cada paquete de framework de PowerPoint también acepta un proveedor de almacenamiento personalizado mediante su prop `storage` existente. Consulte [integración independiente del proveedor y configuración](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/storage-integrations.md) para `createStorageSession`, las anulaciones de autenticación y transporte, los manejadores de fusión por formato, los diálogos de conflicto del host y las opciones explícitas de uso compartido.
 
 PowerPoint usa la misma conexión opcional `ooxml-core/embedding/onedrive` que Word, Excel y Visio. El host aporta la autenticación de Microsoft y los permisos verificados de cada elemento. No hay registro de aplicación de Microsoft incluido, ni servicio de simulación, ni demostración simulada de OneDrive.
 
-Para una configuración paso a paso con capturas (registro de la aplicación, inicio de sesión, un cuadro de enlace para compartir y un ejemplo completo en React), empiece por el [inicio rápido de OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-quickstart.md). Cada demostración de framework ofrece OneDrive en Archivo > Abrir para probarlo con su propio OneDrive; la sección "Probarlo en las demostraciones de PowerPoint" del inicio rápido explica la configuración.
+Para una configuración paso a paso con capturas (registro de la aplicación, inicio de sesión, un cuadro de enlace para compartir y un ejemplo completo en React), empiece por el [inicio rápido de OneDrive](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-quickstart.md). Cada demostración de framework ofrece OneDrive en Archivo > Abrir para probarlo con su propio OneDrive; la sección "Probarlo en las demostraciones de PowerPoint" del inicio rápido explica la configuración.
 
 ## Lugares de Archivo > Abrir: `fileProviders` {#file-open-places-fileproviders}
 
@@ -41,7 +41,7 @@ Un archivo abierto desde un lugar se carga como cualquier apertura (se reinicia 
 
 Los mismos `fileProviders` también rellenan una sección **Servicios conectados** en **Archivo > Cuenta**, debajo de las tarjetas de perfil, almacenamiento e inicio de sesión. Cada proveedor es una fila con su cuenta (nombre y correo) y **Conectar** o **Desconectar**, que llaman a los métodos `signIn` y `signOut` del propio proveedor; un proveedor sin `signOut` muestra que su sesión la gestiona su organización. La lista sigue el `subscribe` del proveedor, de modo que iniciar sesión desde Archivo > Abrir la actualiza. Sin `fileProviders` no aparece nada adicional, y la tarjeta de inicio de sesión existente `accountAuth` no cambia. Todos los enlaces muestran el elemento compartido `office-ui-connected-services` (como `pptx-ui-connected-services`) con etiquetas traducidas.
 
-La [guía completa de integración con Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/onedrive-integration.md) documenta la autenticación, el almacenamiento de sesión, las copias seguras en la nube, los roles y alcances de uso compartido, la recuperación de conflictos y la referencia de cada tipo de paquete.
+La [guía completa de integración con Office](https://github.com/ChristopherVR/ooxml/blob/main/docs/suite/onedrive-integration.md) documenta la autenticación, el almacenamiento de sesión, las copias seguras en la nube, los roles y alcances de uso compartido, la recuperación de conflictos y la referencia de cada tipo de paquete.
 
 ```ts
 import { createOneDriveClient, createOneDriveSession } from 'ooxml-core/embedding/onedrive';

@@ -18,7 +18,7 @@ the docs; the demos are in `demos/teams/` and the browser tests in `e2e/teams/` 
 | Reference server  | `server/` here                                                          | Yjs sync, signaling relay, file storage, published as `openteams-server`                       |
 
 The core's own description of the area is
-[`docs/teams-area.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams-area.md).
+[`docs/teams/dev/area.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams/dev/area.md).
 
 ## The client: one state, plain actions
 

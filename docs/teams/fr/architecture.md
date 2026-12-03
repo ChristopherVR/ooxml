@@ -19,7 +19,7 @@ la documentation ; les démos se trouvent dans `demos/teams/` et les tests de na
 | Serveur de référence | `server/` ici                                                      | synchronisation Yjs, relais de signalisation, stockage des fichiers, publié sous `openteams-server`                                        |
 
 La description de ce domaine par le cœur se trouve dans
-[`docs/teams-area.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams-area.md).
+[`docs/teams/dev/area.md`](https://github.com/ChristopherVR/ooxml/blob/main/docs/teams/dev/area.md).
 
 ## Le client : un seul état, des actions simples {#the-client-one-state-plain-actions}
 

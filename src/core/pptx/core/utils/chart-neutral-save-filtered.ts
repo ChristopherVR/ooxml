@@ -1,6 +1,6 @@
 /**
  * Chart Filters edits (`PptxChartData.filteredSeries`) saved through the shared chart core
- * (docs/agnostic-core-plan.md, chart step C3): a series hidden from the plot moves into its group's
+ * (docs/shared/agnostic-core-plan.md, chart step C3): a series hidden from the plot moves into its group's
  * `c15:filtered*Series` extension with its references and formatting (`filterChartSeries`), a
  * restored one moves back (`restoreChartFilteredSeries`) and a dropped entry leaves the part
  * (`removeChartFilteredSeries`). The object-tree writers rebuilt the extension from cached

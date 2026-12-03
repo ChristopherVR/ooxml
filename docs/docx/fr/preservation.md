@@ -1,6 +1,6 @@
 # Fonctionnalités prises en charge et garantie de préservation
 
-Cette page est la liste écrite des fonctionnalités et la garantie de préservation que la [politique de stabilité](../../stability.md) demande à un produit avant qu'il soit déclaré stable. Elle couvre Word (`docx-core` et l'éditeur). Elle indique ce qui est modélisé et modifiable, ce qui est conservé à travers un enregistrement sans être compris, et ce qui est refusé, avec le diagnostic correspondant. Elle ne prétend pas que Word et cet éditeur mettent un document en page de la même façon, ni qu'un fichier enregistré est identique à celui que Word écrirait.
+Cette page est la liste écrite des fonctionnalités et la garantie de préservation que la [politique de stabilité](../../project/stability.md) demande à un produit avant qu'il soit déclaré stable. Elle couvre Word (`docx-core` et l'éditeur). Elle indique ce qui est modélisé et modifiable, ce qui est conservé à travers un enregistrement sans être compris, et ce qui est refusé, avec le diagnostic correspondant. Elle ne prétend pas que Word et cet éditeur mettent un document en page de la même façon, ni qu'un fichier enregistré est identique à celui que Word écrirait.
 
 ## Fonctionnement d'un enregistrement {#how-a-save-works}
 

@@ -63,14 +63,14 @@ Give the editor's container a height; the editor fills it. Every framework has t
 
 ## Status and limits
 
-Word is **Stable** under the [stability policy](../../docs/stability.md): a semver-stable API checked against a snapshot, the [preservation guarantee](../../docs/docx/preservation.md), and saved documents opened in desktop Word. Stable is not a claim of Word parity or of a lossless round trip.
+Word is **Stable** under the [stability policy](../../docs/project/stability.md): a semver-stable API checked against a snapshot, the [preservation guarantee](../../docs/docx/preservation.md), and saved documents opened in desktop Word. Stable is not a claim of Word parity or of a lossless round trip.
 
 - Pagination, line breaking and table AutoFit are the editor's own and approximate Word's; there is no kerning or complex-script shaping, and right-to-left runs are not reordered.
 - A legacy `.doc` is converted to `.docx` on open, without revision marks, form-field data, macros and some drawings.
 - Collaboration covers the body and comments; headers, footers and notes are incomplete.
 - Draw's Ink to Math and the Equation tab's Ink Equation need a handwriting recognizer the host supplies (`setInkMathRecognizer`); none is built in, and legacy VML ink is shown read only; inserted or edited SmartArt uses an approximate layout until Word lays it out again.
 
-The [support roadmap](../../docs/docx/parity-roadmap.md), [outstanding work](../../docs/docx/outstanding-work.md) and the [parity checklist](../../docs/parity-checklist.md) list every known gap.
+The [support roadmap](../../docs/docx/parity-roadmap.md), [outstanding work](../../docs/docx/outstanding-work.md) and the [parity checklist](../../docs/project/parity-checklist.md) list every known gap.
 
 ## Privacy and network use
 
@@ -82,7 +82,7 @@ Sample files to try: https://christophervr.github.io/ooxml/samples/
 
 ## Documentation
 
-[Getting started](../../docs/docx/getting-started.md) &middot; [Architecture](../../docs/docx/architecture.md) &middot; [Framework bindings](../../docs/docx/bindings.md) &middot; [Framework guides](../../docs/docx/frameworks/) &middot; [Building blocks](../../docs/docx/building-blocks.md) &middot; [Editing text](../../docs/docx/editing.md) &middot; [Theming](../../docs/docx/theming.md) &middot; [Collaboration](../../docs/docx/collaboration.md) &middot; [OneDrive](../../docs/docx/onedrive.md) &middot; [Mail merge](../../docs/docx-mail-merge.md) &middot; [API](../../docs/docx/api.md) &middot; [Preservation guarantee](../../docs/docx/preservation.md) &middot; [Support roadmap](../../docs/docx/parity-roadmap.md) &middot; [Demos](../../docs/docx/demos.md)
+[Getting started](../../docs/docx/getting-started.md) &middot; [Architecture](../../docs/docx/architecture.md) &middot; [Framework bindings](../../docs/docx/bindings.md) &middot; [Framework guides](../../docs/docx/frameworks/) &middot; [Building blocks](../../docs/docx/building-blocks.md) &middot; [Editing text](../../docs/docx/editing.md) &middot; [Theming](../../docs/docx/theming.md) &middot; [Collaboration](../../docs/docx/collaboration.md) &middot; [OneDrive](../../docs/docx/onedrive.md) &middot; [Mail merge](../../docs/docx/dev/mail-merge.md) &middot; [API](../../docs/docx/api.md) &middot; [Preservation guarantee](../../docs/docx/preservation.md) &middot; [Support roadmap](../../docs/docx/parity-roadmap.md) &middot; [Demos](../../docs/docx/demos.md)
 
 ## Development
 
