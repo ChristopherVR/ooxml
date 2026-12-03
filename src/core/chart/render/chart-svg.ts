@@ -12,6 +12,7 @@ import { chartAreaRect, chartTextAttributes, chartGradientPaint } from './chart-
 import { chartLegendSvg } from './chart-svg-legend';
 import { chartRichTitleSvg } from './chart-svg-title-text';
 import {
+	calcChartFontSize,
 	calcChartPlaceholder,
 	calcChartPlaceholderSvg,
 	calcChartTitleInset,
@@ -81,6 +82,13 @@ export function renderChartSvg(
 				: 0;
 		if (calcExtended) attrs.weight = 'bold';
 		const size = attrs.size ?? 14;
+		const calcTitleFont =
+			options.calcPrint && !calcExtended && !calcColumnChart(model, options)
+				? chartFontMetrics(attrs, {
+						...options,
+						...(options.measurePrintFont && { measureFont: options.measurePrintFont }),
+					})
+				: undefined;
 		const label = fitChartText(model.title, w - 16, attrs, options);
 		const titleWidth = Math.min(w - 16, chartTextWidth(label, attrs, options) + 8);
 		const font = chartFontMetrics(attrs, options);
@@ -94,10 +102,22 @@ export function renderChartSvg(
 				h: font ? font.ascent + font.descent + 4 : size * 1.4 + 4,
 			}),
 		);
-		const titleMarkup = text(w / 2, 8 + size + calcInset - (calcExtended ? 2 : 0), label, {
+		// Calc places the baseline below the diagram margin and a 30% font-height inset.
+		const baseline = calcTitleFont
+			? calcChartTitleInset(h) + 4 + 0.3 * size + calcTitleFont.ascent
+			: 8 + size + calcInset - (calcExtended ? 2 : 0);
+		const printMeasure = options.measureLegendText
+			? { ...options, measureText: options.measureLegendText }
+			: options;
+		const titleMarkup = text(w / 2, baseline, label, {
 			anchor: 'middle',
 			fill: '#404040',
 			...attrs,
+			...(calcTitleFont && {
+				size: calcChartFontSize(size),
+				length: chartTextWidth(label, { ...attrs, size: Math.round(size) }, printMeasure),
+				proportionalPdfAdvances: true,
+			}),
 		});
 		if (options.calcPrint) foregroundTitle = titleMarkup;
 		else out.push(titleMarkup);

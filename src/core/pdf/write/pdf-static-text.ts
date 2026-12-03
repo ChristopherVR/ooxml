@@ -148,24 +148,36 @@ function fallbackRuns(
 	return hasFallback ? runs : undefined;
 }
 
+function cssTextStyle(font: string, resolveFamily?: (family: string) => string) {
+	const match = /^(normal|italic) (normal|bold) ([0-9.]+)px (.+)$/u.exec(font);
+	if (!match?.[4]) return undefined;
+	return {
+		family: resolveFamily?.(match[4]) ?? match[4],
+		size: Number(match[3]),
+		bold: match[2] === 'bold',
+		italic: match[1] === 'italic',
+	};
+}
+
 /** Measure SVG chart text using the PDF fonts that will paint it. */
 export function pdfCssTextWidth(
 	fonts: PdfFontSet,
 	resolveFamily?: (family: string) => string,
 ): (text: string, font: string) => number {
 	return (text, font) => {
-		const match = /^(normal|italic) (normal|bold) ([0-9.]+)px (.+)$/u.exec(font);
-		if (!match?.[4]) return NaN;
-		return staticPdfText(
-			text,
-			{
-				family: resolveFamily?.(match[4]) ?? match[4],
-				size: Number(match[3]),
-				bold: match[2] === 'bold',
-				italic: match[1] === 'italic',
-			},
-			fonts,
-		).width;
+		const style = cssTextStyle(font, resolveFamily);
+		return style ? staticPdfText(text, style, fonts).width : NaN;
+	};
+}
+
+export function pdfCssFontMetrics(fonts: PdfFontSet, resolveFamily?: (family: string) => string) {
+	return (font: string) => {
+		const style = cssTextStyle(font, resolveFamily);
+		if (!style || !fonts.has(style.family)) return undefined;
+		const face = fonts.pick(style.family, style.bold, style.italic, '')?.font;
+		if (!face) return undefined;
+		const scale = style.size / face.unitsPerEm;
+		return { ascent: face.ascent * scale, descent: -face.descent * scale };
 	};
 }
 
