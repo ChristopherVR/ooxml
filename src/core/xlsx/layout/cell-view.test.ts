@@ -237,6 +237,24 @@ describe('cellView fonts, fills and borders', () => {
 });
 
 describe('cellView decorations', () => {
+	it('uses complete fonts for authored rich runs in the Calc print profile', () => {
+		const wb = book();
+		const styleId = style(wb, { font: { name: 'Arial', bold: true, italic: true, size: 18 } });
+		putCell(wb.sheets[0]!, 0, 0, {
+			value: 'ab',
+			styleId,
+			richText: [{ text: 'a' }, { text: 'b', font: { color: { rgb: 'FF0000' } } }],
+		});
+		const fonts = cellView(wb, 0, 0, 0, undefined, { calcPrint: true }).rich?.map(
+			(run) => run.font,
+		);
+		expect(fonts).toEqual([
+			expect.objectContaining({ family: 'Arial', sizePx: 24, bold: true, italic: true }),
+			expect.objectContaining({ bold: false, italic: false, color: '#FF0000' }),
+		]);
+		expect(cellView(wb, 0, 0, 0).rich?.[1]?.font.bold).toBe(true);
+	});
+
 	it('flags comments, hyperlinks, list validations and rich text', () => {
 		const wb = book();
 		const sheet = wb.sheets[0]!;
