@@ -550,9 +550,13 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Encode opaque photographic PNGs with Word's baseline JPEG settings when the encoded
       stream is smaller. The embedded image pixels in `tdf130804` match Word's image.
 - [x] **P2** Recompress standard PDF JPEGs in the native Word profile at their original dimensions.
+      The decoded samples match the Word PDFs for the baseline and progressive probes.
+- [x] **P2** Fit uncropped PDF bitmaps proportionally inside whole-twip bounds and write inline
+      image origins on Word's point grid. Ten native exports verify the dimensions, including #490.
+- [x] **P2** Read VML picture crop edges into the shared picture fill. The cropped bitmap in
+      `tdf99135` now shows the same source region as the native Word PDF.
 - [x] **P2** Use nominal full and half em advances for East Asian form glyphs when the PDF
       font-file measurer estimates unavailable glyphs. Word's MS Gothic PDF verifies both widths.
-      The decoded samples match the Word PDFs for the baseline and progressive probes.
 - [x] **P2** Place facing-page drawing anchors using the displayed page number, including
       numbering restarts. Verified with native inside and outside anchors.
 - [x] **P2** Align drawing effect bounds with Word's anchor frames. Native facing-page and

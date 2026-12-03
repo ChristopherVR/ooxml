@@ -1,7 +1,8 @@
 import { first, makeNS } from '../xml/index';
 import { parseCssDeclarations } from '../text/html-tokens';
 import type { InlineImage, PicturePlacement } from './inline-model';
-import { isVmlPictureWashout, WASHOUT_LUMINANCE } from './picture-watermark';
+import { isVmlPictureWashout, vmlFraction, WASHOUT_LUMINANCE } from './picture-watermark';
+import type { DrawingPictureCrop } from '../drawingml/picture-crop';
 import type { XmlElement } from './xml';
 
 const WORD10_NS = 'urn:schemas-microsoft-com:office:word';
@@ -73,6 +74,16 @@ function vmlWrapPolygon(
 /** The source shape used for both loading and patching a VML picture. */
 export function vmlPictureShape(pict: XmlElement): XmlElement | undefined {
 	return first(pict, 'shape', VML_NS) ?? pict.getElementsByTagNameNS(VML_NS, 'shape')[0];
+}
+
+export function vmlPictureCrop(data: XmlElement | undefined): DrawingPictureCrop | undefined {
+	if (!data) return undefined;
+	const crop: DrawingPictureCrop = {};
+	for (const edge of ['cropLeft', 'cropTop', 'cropRight', 'cropBottom'] as const) {
+		const amount = vmlFraction(data.getAttribute(edge.toLowerCase()));
+		if (amount) crop[edge] = amount;
+	}
+	return Object.keys(crop).length ? crop : undefined;
 }
 
 /** The model fields of a resolved absolute VML picture. */

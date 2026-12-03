@@ -9,6 +9,7 @@ import { RASTER_IMAGE_LIMITS } from '../../drawingml/index';
 import { decodeGifFirstFrame } from '../../drawingml/gif-decode';
 import { inspectRasterImageStructure } from '../../drawingml/raster-image';
 import { opaquePngStream } from '../../drawingml/png-stream';
+import { TWIPS_PER_INCH } from '../../units/index';
 import type { LayoutObject } from '../layout/index';
 import { drawBlurredSilhouette } from '../../pdf/write/pdf-blur-mask';
 import { WASHOUT_LUMINANCE } from '../picture-watermark';
@@ -245,7 +246,13 @@ export class DocxPdfPictures {
 	}
 
 	/** Draws a picture into the box at (x, y), cropped as the document crops it. */
-	draw(page: PdfVectorPage, picture: DocxPdfPicture, x: number, y: number): void {
+	draw(
+		page: PdfVectorPage,
+		picture: DocxPdfPicture,
+		x: number,
+		y: number,
+		inline?: { centered: boolean; pageHeightPx: number | undefined },
+	): void {
 		const { widthPx: width, heightPx: height } = picture;
 		if (picture.rule) {
 			paintHorizontalRule(page, picture, x, y);
@@ -302,8 +309,30 @@ export class DocxPdfPictures {
 		const left = crop.cropLeft ?? 0;
 		const top = crop.cropTop ?? 0;
 		const fraction = visibleFraction(picture);
-		const fullWidth = width / fraction.x;
-		const fullHeight = height / fraction.y;
+		let fullWidth = width / fraction.x;
+		let fullHeight = height / fraction.y;
+		let bitmapX = x - left * fullWidth;
+		let bitmapBottom = y - top * fullHeight + fullHeight;
+		if (resource && fraction.x === 1 && fraction.y === 1 && left === 0 && top === 0) {
+			// Word fits the uncropped bitmap to the inner whole-twip box, keeping its aspect ratio.
+			const widthTwips = (width * TWIPS_PER_INCH) / 96;
+			const heightTwips = (height * TWIPS_PER_INCH) / 96;
+			const scale = Math.min(
+				Math.floor(widthTwips + 1e-9) / widthTwips,
+				Math.floor(heightTwips + 1e-9) / heightTwips,
+			);
+			if (scale > 0) {
+				// Word writes bitmap matrices in points with five significant digits.
+				fullWidth = Number(((width * scale * 72) / 96).toPrecision(5)) * (96 / 72);
+				fullHeight = Number(((height * scale * 72) / 96).toPrecision(5)) * (96 / 72);
+				if (inline?.centered) bitmapX += (width - fullWidth) / 2;
+				bitmapBottom = y + fullHeight;
+				if (inline?.pageHeightPx !== undefined) {
+					const bottomPt = page.height - ((y + height * scale) * 72) / 96;
+					bitmapBottom = inline.pageHeightPx - Number(bottomPt.toPrecision(5)) * (96 / 72);
+				}
+			}
+		}
 		page.save();
 		page.rect(x, y, width, height);
 		page.op('W n');
@@ -315,14 +344,7 @@ export class DocxPdfPictures {
 			return;
 		}
 		// The image fills the unit square with y up; the page space is y down.
-		page.concat([
-			fullWidth,
-			0,
-			0,
-			-fullHeight,
-			x - left * fullWidth,
-			y - top * fullHeight + fullHeight,
-		]);
+		page.concat([fullWidth, 0, 0, -fullHeight, bitmapX, bitmapBottom]);
 		const light = isWashout(picture.pictureFill) ? washedOutResource(resource) : undefined;
 		page.drawImage(light ?? resource);
 		page.restore();

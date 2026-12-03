@@ -7,6 +7,7 @@ import { loadDocx } from '../index';
 import { createFakeMeasurer } from '../layout/index';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { encodeJpeg } from '../../drawingml/raster-resample';
+import { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import {
 	anchor,
 	CHART_PARTS,
@@ -179,6 +180,32 @@ describe('exportDocxPdf graphics', () => {
 		const qtable = data.indexOf(Uint8Array.of(0xff, 0xdb));
 		expect(qtable).toBeGreaterThan(0);
 		expect(data[qtable + 5]).toBe(8);
+	});
+
+	it.each([
+		[150.049, 100.001, 150, 99.968],
+		[150.001, 100.049, 149.93, 100],
+	])('fits the %s by %s point bitmap to Word’s inner twip box', async (width, height, w, h) => {
+		const picture = {
+			partName: 'bitmap',
+			contentType: 'image/png',
+			widthPx: (width * 96) / 72,
+			heightPx: (height * 96) / 72,
+		};
+		const pictures = new DocxPdfPictures(
+			new Map([[picture.partName, rgbPng()]]),
+			undefined,
+			new DocxPdfReportBuilder(),
+		);
+		await pictures.prepare([picture]);
+		const page = new PdfVectorPage(612, 792);
+		pictures.draw(page, picture, 10, 20);
+		const matrix = page.content
+			.split('\n')
+			.find((line) => line.endsWith(' cm'))
+			?.split(' ');
+		expect(Number(matrix?.[0]) * (72 / 96)).toBeCloseTo(w, 5);
+		expect(-Number(matrix?.[3]) * (72 / 96)).toBeCloseTo(h, 5);
 	});
 
 	it('offers the source GIF bytes to the host picture decoder', async () => {

@@ -21,7 +21,7 @@ import { parseWatermarkShape } from './watermark';
 import { parsePictureWatermarkShape } from './picture-watermark';
 import { parseVmlInk } from './vml-ink';
 import { parseVmlLine } from './vml-line';
-import { vmlFloat, vmlPictureShape, VML_NS } from './vml-placement';
+import { vmlFloat, vmlPictureCrop, vmlPictureShape, VML_NS } from './vml-placement';
 import { parseVmlTextBox } from './vml-text-box';
 import { parseSignatureLineShape } from './signature-line';
 import { parseWebVideo } from './web-video';
@@ -496,7 +496,11 @@ function parseVmlPicture(node: XmlElement, context: DrawingContext): InlineImage
 	const relId = (imagedata && getR(imagedata, 'id')) || undefined;
 	const picture = relId ? resolvePicture(relId, context) : undefined;
 	const floating = picture && shape && shapeImage && vmlFloat(shape, shapeImage);
-	if (picture && floating) return { ...picture, ...floating };
+	const crop = vmlPictureCrop(imagedata ?? undefined);
+	const cropFill: Pick<InlineImage, 'pictureFill'> = crop
+		? { pictureFill: { kind: 'picture', ...floating?.pictureFill, crop } }
+		: {};
+	if (picture && floating) return { ...picture, ...floating, ...cropFill };
 	const style = shape?.getAttribute('style') ?? '';
 	const width = /width:\s*([\d.]+)pt/i.exec(style);
 	const height = /height:\s*([\d.]+)pt/i.exec(style);
@@ -504,7 +508,13 @@ function parseVmlPicture(node: XmlElement, context: DrawingContext): InlineImage
 	const heightPx = height ? Math.round(Number(height[1]) * (96 / 72)) : 0;
 	const signatureLine = parseSignatureLineShape(shape ?? undefined);
 	if (picture)
-		return { ...picture, widthPx, heightPx, ...(signatureLine ? { signatureLine } : {}) };
+		return {
+			...picture,
+			widthPx,
+			heightPx,
+			...cropFill,
+			...(signatureLine ? { signatureLine } : {}),
+		};
 	const box = parseVmlTextBox(node, context);
 	if (box) return box;
 	const line = parseVmlLine(node);

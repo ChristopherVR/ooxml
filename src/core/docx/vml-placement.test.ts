@@ -27,7 +27,7 @@ it('reads a floated VML picture with alignment, real dimensions and washout', ()
 			'mso-position-horizontal:right; mso-position-horizontal-relative:left-margin;' +
 			'mso-position-vertical:bottom; mso-position-vertical-relative:top-margin; z-index:-5',
 		'<w10:wrap type="square" side="both"/>',
-		'gain="19661f" blacklevel="22938f"',
+		'gain="19661f" blacklevel="22938f" cropleft="16384f"',
 	);
 	expect(image).toMatchObject({
 		anchored: true,
@@ -40,7 +40,7 @@ it('reads a floated VML picture with alignment, real dimensions and washout', ()
 			wrapText: 'bothSides',
 			behindText: true,
 		},
-		pictureFill: { kind: 'picture', effects: [{ kind: 'luminance' }] },
+		pictureFill: { kind: 'picture', crop: { cropLeft: 0.25 }, effects: [{ kind: 'luminance' }] },
 	});
 	expect(image.widthPx).toBeCloseTo(96);
 	expect(image.heightPx).toBeCloseTo(96);
@@ -75,6 +75,14 @@ it('keeps relative positioning inline and unresolved pictures as placeholders', 
 	expect(picture('position:relative').anchored).toBeUndefined();
 	expect(picture('position:absolute', '', '', 'missing')).toMatchObject({
 		unsupported: 'Legacy VML drawing',
+	});
+});
+
+it('reads fixed-point and decimal crop edges from an inline VML picture', () => {
+	const image = picture('width:122.25pt;height:41.25pt', '', 'croptop=".125" cropbottom="36468f"');
+	expect(image.pictureFill).toEqual({
+		kind: 'picture',
+		crop: { cropTop: 0.125, cropBottom: 36468 / 65536 },
 	});
 });
 
