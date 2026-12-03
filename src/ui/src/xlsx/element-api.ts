@@ -11,6 +11,7 @@ import {
 	openCloudFile,
 	saveBlob,
 	saveBytes,
+	saveFormat,
 	type FileChrome,
 } from './editor-files';
 import { downloadBytes, saveExtension, withExtension } from './file-commands';
@@ -148,7 +149,7 @@ export class XlsxEditorApi extends HTMLElementBase {
 	}
 
 	/** The workbook as .xlsx bytes (or the active sheet as CSV). Does not clear `dirty`. */
-	saveBytes(format: 'xlsx' | 'csv' = 'xlsx'): Promise<Uint8Array> {
+	saveBytes(format: 'xlsx' | 'csv' | 'ods' = 'xlsx'): Promise<Uint8Array> {
 		return saveBytes(this.core, format);
 	}
 
@@ -160,7 +161,7 @@ export class XlsxEditorApi extends HTMLElementBase {
 	/** Saves and downloads in the browser, then marks the workbook clean. */
 	async download(name?: string): Promise<void> {
 		const fileName = name ?? withExtension(this.core.fileName, saveExtension(this.core.fileName));
-		downloadBytes(this.ownerDocument, await this.saveBytes('xlsx'), fileName);
+		downloadBytes(this.ownerDocument, await this.saveBytes(saveFormat(fileName)), fileName);
 		this.markClean();
 	}
 

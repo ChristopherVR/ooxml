@@ -209,7 +209,7 @@ export function templateInto(core: EditorCore, id: TemplateId, chrome?: FileChro
 
 export async function saveBytes(
 	core: EditorCore,
-	format: 'xlsx' | 'csv' = 'xlsx',
+	format: 'xlsx' | 'csv' | 'ods' = 'xlsx',
 ): Promise<Uint8Array> {
 	if (!core.workbook) throw new Error('No workbook is open');
 	const grid = core.ctx.grid();
@@ -221,12 +221,29 @@ export async function saveBytes(
 		...(format === 'xlsx' && core.savePassword !== undefined
 			? { password: core.savePassword }
 			: {}),
+		...(format === 'ods'
+			? {
+					ods: {
+						onLoss: () =>
+							core.shell?.toast(
+								core.ctx.t(
+									'Saved as .ods. Features it cannot hold (for example charts, data validation or conditional formatting) were left out.',
+								),
+								'info',
+							),
+					},
+				}
+			: {}),
 	});
 }
 
+/** The format a workbook named `fileName` is saved in: .ods stays OpenDocument, the rest is .xlsx. */
+export const saveFormat = (fileName: string): 'xlsx' | 'ods' =>
+	saveExtension(fileName) === 'ods' ? 'ods' : 'xlsx';
+
 export async function saveBlob(core: EditorCore): Promise<Blob> {
 	return blobFor(
-		await saveBytes(core, 'xlsx'),
+		await saveBytes(core, saveFormat(core.fileName)),
 		withExtension(core.fileName, saveExtension(core.fileName)),
 	);
 }
@@ -258,7 +275,7 @@ async function saveDownload(
 	saving.add(core);
 	chrome?.setSaveState('saving');
 	try {
-		const bytes = await saveBytes(core, 'xlsx');
+		const bytes = await saveBytes(core, saveFormat(name));
 		core.host.addEventListener('workbook-change', changed);
 		if (storage)
 			name = await saveToStorage(storage, bytes, {
@@ -280,10 +297,13 @@ async function saveDownload(
 	if (name !== core.fileName) {
 		core.fileName = name;
 		chrome?.fileNameChanged();
-		if (source === 'xls' || source === 'csv')
+		const saved = saveFormat(name);
+		if (source === 'xls' || source === 'csv' || (source === 'ods' && saved === 'ods'))
 			core.shell?.toast(
 				core.ctx.t(
-					'Saved as an Excel Workbook (.xlsx): {name}. Some features of the original format may differ.',
+					saved === 'ods'
+						? 'Saved as an OpenDocument Spreadsheet (.ods): {name}. Some features of the original format may differ.'
+						: 'Saved as an Excel Workbook (.xlsx): {name}. Some features of the original format may differ.',
 					{ name },
 				),
 				'info',

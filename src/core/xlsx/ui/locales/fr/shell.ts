@@ -166,6 +166,7 @@ export const shell: Record<string, string> = {
 	'Excel Workbook (.xlsx)': 'Classeur Excel (.xlsx)',
 	'Excel Macro-Enabled Workbook (.xlsm)': 'Classeur Excel prenant en charge les macros (.xlsm)',
 	'Excel 97-2003 Workbook (.xls)': 'Classeur Excel 97-2003 (.xls)',
+	'OpenDocument Spreadsheet (.ods)': 'Feuille de calcul OpenDocument (.ods)',
 	'CSV (Comma delimited)': 'CSV (séparateur : virgule)',
 	'Blank workbook': 'Nouveau classeur vide',
 	'Monthly budget': 'Budget mensuel',
@@ -174,8 +175,8 @@ export const shell: Record<string, string> = {
 	'Tasks with due dates and status': 'Tâches avec échéances et état',
 	Invoice: 'Facture',
 	'Line items, tax and total due': 'Lignes, taxe et total dû',
-	'Open an Excel workbook (.xlsx, .xlsm, .xls) or a CSV file from this device.':
-		'Ouvrez un classeur Excel (.xlsx, .xlsm, .xls) ou un fichier CSV depuis cet appareil.',
+	'Open an Excel workbook (.xlsx, .xlsm, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
+		'Ouvrez un classeur Excel (.xlsx, .xlsm, .xls), une feuille de calcul OpenDocument (.ods) ou un fichier CSV depuis cet appareil.',
 	'Browse...': 'Parcourir...',
 	'Files are processed entirely in the browser.':
 		'Les fichiers sont traités entièrement dans le navigateur.',
@@ -227,6 +228,11 @@ export const shell: Record<string, string> = {
 		'Abandonner les modifications non enregistrées et ouvrir un autre classeur ?',
 	'Saved as an Excel Workbook (.xlsx): {name}. Some features of the original format may differ.':
 		"Enregistré en tant que classeur Excel (.xlsx) : {name}. Certaines fonctionnalités du format d'origine peuvent différer.",
+	'OpenDocument Spreadsheet (*.ods)': 'Feuille de calcul OpenDocument (*.ods)',
+	'Saved as an OpenDocument Spreadsheet (.ods): {name}. Some features of the original format may differ.':
+		"Enregistré en tant que feuille de calcul OpenDocument (.ods) : {name}. Certaines fonctionnalités du format d'origine peuvent différer.",
+	'Saved as .ods. Features it cannot hold (for example charts, data validation or conditional formatting) were left out.':
+		"Enregistré au format .ods. Les fonctionnalités qu'il ne peut pas contenir (par exemple graphiques, validation des données ou mise en forme conditionnelle) ont été omises.",
 	'Only the current sheet was saved as CSV.':
 		'Seule la feuille active a été enregistrée au format CSV.',
 	Budget: 'Budget',

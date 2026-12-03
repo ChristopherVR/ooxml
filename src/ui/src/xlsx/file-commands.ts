@@ -7,15 +7,17 @@ import { fileCommandDetail } from 'ooxml-core/embedding';
 import { emit, type FileCommand } from './events';
 
 export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+export const ODS_TYPE = 'application/vnd.oasis.opendocument.spreadsheet';
 const TYPES: Record<string, string> = {
 	xlsx: XLSX_TYPE,
 	xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12',
 	csv: 'text/csv;charset=utf-8',
 	xls: 'application/vnd.ms-excel',
+	ods: ODS_TYPE,
 };
 
 /** File types the Open picker accepts. */
-export const OPEN_ACCEPT = '.xlsx,.xlsm,.xltx,.xls,.csv,.tsv,.txt';
+export const OPEN_ACCEPT = '.xlsx,.xlsm,.xltx,.xls,.ods,.fods,.csv,.tsv,.txt';
 
 /** Dispatches `file-command`; false when a host canceled it. */
 export function announceFileCommand(
@@ -35,9 +37,17 @@ export function withExtension(fileName: string, extension: string): string {
 	return `${base}.${extension}`;
 }
 
-/** The extension a save writes: macro workbooks keep .xlsm, everything else (.xls, .csv) is .xlsx. */
-export function saveExtension(fileName: string): 'xlsx' | 'xlsm' {
-	return extensionOf(fileName) === 'xlsm' ? 'xlsm' : 'xlsx';
+/**
+ * The extension a save writes: macro workbooks keep .xlsm and OpenDocument spreadsheets .ods (a
+ * flat .fods is saved as .ods); everything else (.xls, .csv) is .xlsx.
+ */
+export function saveExtension(fileName: string): 'xlsx' | 'xlsm' | 'ods' {
+	const extension = extensionOf(fileName);
+	return extension === 'xlsm'
+		? 'xlsm'
+		: extension === 'ods' || extension === 'fods'
+			? 'ods'
+			: 'xlsx';
 }
 
 export function blobFor(bytes: Uint8Array, fileName: string): Blob {

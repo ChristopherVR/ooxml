@@ -166,6 +166,7 @@ export const shell: Record<string, string> = {
 	'Excel Workbook (.xlsx)': 'Libro de Excel (.xlsx)',
 	'Excel Macro-Enabled Workbook (.xlsm)': 'Libro de Excel habilitado para macros (.xlsm)',
 	'Excel 97-2003 Workbook (.xls)': 'Libro de Excel 97-2003 (.xls)',
+	'OpenDocument Spreadsheet (.ods)': 'Hoja de cálculo OpenDocument (.ods)',
 	'CSV (Comma delimited)': 'CSV (delimitado por comas)',
 	'Blank workbook': 'Libro en blanco',
 	'Monthly budget': 'Presupuesto mensual',
@@ -174,8 +175,8 @@ export const shell: Record<string, string> = {
 	'Tasks with due dates and status': 'Tareas con fechas de vencimiento y estado',
 	Invoice: 'Factura',
 	'Line items, tax and total due': 'Partidas, impuestos y total a pagar',
-	'Open an Excel workbook (.xlsx, .xlsm, .xls) or a CSV file from this device.':
-		'Abra un libro de Excel (.xlsx, .xlsm, .xls) o un archivo CSV desde este dispositivo.',
+	'Open an Excel workbook (.xlsx, .xlsm, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
+		'Abra un libro de Excel (.xlsx, .xlsm, .xls), una hoja de cálculo OpenDocument (.ods) o un archivo CSV desde este dispositivo.',
 	'Browse...': 'Examinar...',
 	'Files are processed entirely in the browser.':
 		'Los archivos se procesan íntegramente en el navegador.',
@@ -227,6 +228,11 @@ export const shell: Record<string, string> = {
 		'¿Descartar los cambios sin guardar y abrir otro libro?',
 	'Saved as an Excel Workbook (.xlsx): {name}. Some features of the original format may differ.':
 		'Guardado como libro de Excel (.xlsx): {name}. Algunas características del formato original pueden diferir.',
+	'OpenDocument Spreadsheet (*.ods)': 'Hoja de cálculo OpenDocument (*.ods)',
+	'Saved as an OpenDocument Spreadsheet (.ods): {name}. Some features of the original format may differ.':
+		'Guardado como hoja de cálculo OpenDocument (.ods): {name}. Algunas características del formato original pueden diferir.',
+	'Saved as .ods. Features it cannot hold (for example charts, data validation or conditional formatting) were left out.':
+		'Guardado como .ods. Se omitieron las características que no admite (por ejemplo, gráficos, validación de datos o formato condicional).',
 	'Only the current sheet was saved as CSV.': 'Solo se guardó la hoja actual como CSV.',
 	Budget: 'Presupuesto',
 	Category: 'Categoría',

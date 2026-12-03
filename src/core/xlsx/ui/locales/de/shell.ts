@@ -167,6 +167,7 @@ export const shell: Record<string, string> = {
 	'Excel Workbook (.xlsx)': 'Excel-Arbeitsmappe (.xlsx)',
 	'Excel Macro-Enabled Workbook (.xlsm)': 'Excel-Arbeitsmappe mit Makros (.xlsm)',
 	'Excel 97-2003 Workbook (.xls)': 'Excel 97-2003-Arbeitsmappe (.xls)',
+	'OpenDocument Spreadsheet (.ods)': 'OpenDocument-Spreadsheet (.ods)',
 	'CSV (Comma delimited)': 'CSV (Trennzeichen-getrennt)',
 	'Blank workbook': 'Leere Arbeitsmappe',
 	'Monthly budget': 'Monatsbudget',
@@ -175,8 +176,8 @@ export const shell: Record<string, string> = {
 	'Tasks with due dates and status': 'Aufgaben mit Fälligkeitsdatum und Status',
 	Invoice: 'Rechnung',
 	'Line items, tax and total due': 'Positionen, Steuer und Gesamtbetrag',
-	'Open an Excel workbook (.xlsx, .xlsm, .xls) or a CSV file from this device.':
-		'Öffnen Sie eine Excel-Arbeitsmappe (.xlsx, .xlsm, .xls) oder eine CSV-Datei von diesem Gerät.',
+	'Open an Excel workbook (.xlsx, .xlsm, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
+		'Öffnen Sie eine Excel-Arbeitsmappe (.xlsx, .xlsm, .xls), eine OpenDocument-Tabelle (.ods) oder eine CSV-Datei von diesem Gerät.',
 	'Browse...': 'Durchsuchen...',
 	'Files are processed entirely in the browser.':
 		'Dateien werden vollständig im Browser verarbeitet.',
@@ -228,6 +229,11 @@ export const shell: Record<string, string> = {
 		'Nicht gespeicherte Änderungen verwerfen und eine andere Arbeitsmappe öffnen?',
 	'Saved as an Excel Workbook (.xlsx): {name}. Some features of the original format may differ.':
 		'Als Excel-Arbeitsmappe (.xlsx) gespeichert: {name}. Einige Funktionen des ursprünglichen Formats können abweichen.',
+	'OpenDocument Spreadsheet (*.ods)': 'OpenDocument-Spreadsheet (*.ods)',
+	'Saved as an OpenDocument Spreadsheet (.ods): {name}. Some features of the original format may differ.':
+		'Als OpenDocument-Spreadsheet (.ods) gespeichert: {name}. Einige Funktionen des ursprünglichen Formats können abweichen.',
+	'Saved as .ods. Features it cannot hold (for example charts, data validation or conditional formatting) were left out.':
+		'Als .ods gespeichert. Funktionen, die dieses Format nicht enthalten kann (zum Beispiel Diagramme, Datenüberprüfung oder bedingte Formatierung), wurden weggelassen.',
 	'Only the current sheet was saved as CSV.': 'Nur das aktuelle Blatt wurde als CSV gespeichert.',
 	Budget: 'Budget',
 	Category: 'Kategorie',

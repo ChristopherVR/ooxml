@@ -51,6 +51,7 @@ const FORMAT_NAMES: Record<Workbook['format'], string> = {
 	xlsm: 'Excel Macro-Enabled Workbook (.xlsm)',
 	xls: 'Excel 97-2003 Workbook (.xls)',
 	csv: 'CSV (Comma delimited)',
+	ods: 'OpenDocument Spreadsheet (.ods)',
 	new: 'New workbook',
 };
 

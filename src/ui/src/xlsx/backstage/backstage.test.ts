@@ -92,6 +92,17 @@ describe('File backstage', () => {
 		expect(calls).toContainEqual(['file', 'exportCsv', 'Values.csv']);
 	});
 
+	it('offers OpenDocument Spreadsheet in Save As and saves with its extension', () => {
+		const { backstage, el, calls } = setup();
+		backstage.open('saveAs');
+		const format = el.querySelector<HTMLSelectElement>('select[aria-label="Format"]')!;
+		expect([...format.options].map((o) => o.value)).toEqual(['xlsx', 'ods', 'csv']);
+		el.querySelector<HTMLInputElement>('input[aria-label="File name"]')!.value = 'Sheet';
+		format.value = 'ods';
+		button(el, 'Save').click();
+		expect(calls).toContainEqual(['file', 'saveAs', 'Sheet.ods']);
+	});
+
 	it('offers Export and Options for language, theme, author and calculation', () => {
 		const { backstage, el, calls } = setup();
 		backstage.open('export');

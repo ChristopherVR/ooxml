@@ -63,26 +63,25 @@ export function renderSaveAs(page: PageContext): void {
 	name.value = host.fileName().replace(/\.[^.]+$/, '');
 	const format = doc.createElement('select');
 	const workbookExtension = saveExtension(host.fileName());
-	format.append(
-		new Option(
-			t(
-				workbookExtension === 'xlsm'
+	const label = (extension: string): string =>
+		t(
+			extension === 'ods'
+				? 'OpenDocument Spreadsheet (*.ods)'
+				: extension === 'xlsm'
 					? 'Excel Macro-Enabled Workbook (*.xlsm)'
 					: 'Excel Workbook (*.xlsx)',
-			),
-			workbookExtension,
-		),
+		);
+	// The workbook's own format first, then the other workbook format, then CSV.
+	const workbookFormats = [workbookExtension, workbookExtension === 'ods' ? 'xlsx' : 'ods'];
+	format.append(
+		...workbookFormats.map((extension) => new Option(label(extension), extension)),
 		new Option(t('CSV UTF-8 (Comma delimited) (*.csv), current sheet only'), 'csv'),
 	);
 	const save = () => {
 		const base = name.value.trim();
 		if (!base) return;
 		const csv = format.value === 'csv';
-		runFile(
-			page,
-			csv ? 'exportCsv' : 'saveAs',
-			withExtension(base, csv ? 'csv' : workbookExtension),
-		)();
+		runFile(page, csv ? 'exportCsv' : 'saveAs', withExtension(base, csv ? 'csv' : format.value))();
 	};
 	name.addEventListener('keydown', (event) => {
 		if (event.key === 'Enter') save();

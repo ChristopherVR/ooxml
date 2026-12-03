@@ -164,6 +164,7 @@ export const shell: Record<string, string> = {
 	'Excel Workbook (.xlsx)': 'Excel 工作簿 (.xlsx)',
 	'Excel Macro-Enabled Workbook (.xlsm)': 'Excel 启用宏的工作簿 (.xlsm)',
 	'Excel 97-2003 Workbook (.xls)': 'Excel 97-2003 工作簿 (.xls)',
+	'OpenDocument Spreadsheet (.ods)': 'OpenDocument 电子表格 (.ods)',
 	'CSV (Comma delimited)': 'CSV（逗号分隔）',
 	'Blank workbook': '空白工作簿',
 	'Monthly budget': '月度预算',
@@ -172,8 +173,8 @@ export const shell: Record<string, string> = {
 	'Tasks with due dates and status': '带截止日期和状态的任务',
 	Invoice: '发票',
 	'Line items, tax and total due': '明细项目、税费和应付总额',
-	'Open an Excel workbook (.xlsx, .xlsm, .xls) or a CSV file from this device.':
-		'从此设备打开 Excel 工作簿（.xlsx、.xlsm、.xls）或 CSV 文件。',
+	'Open an Excel workbook (.xlsx, .xlsm, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
+		'从此设备打开 Excel 工作簿（.xlsx、.xlsm、.xls）、OpenDocument 电子表格 (.ods) 或 CSV 文件。',
 	'Browse...': '浏览...',
 	'Files are processed entirely in the browser.': '文件完全在浏览器中处理。',
 	'Excel Workbook (*.xlsx)': 'Excel 工作簿 (*.xlsx)',
@@ -220,6 +221,11 @@ export const shell: Record<string, string> = {
 	'Discard unsaved changes and open another workbook?': '放弃未保存的更改并打开其他工作簿吗？',
 	'Saved as an Excel Workbook (.xlsx): {name}. Some features of the original format may differ.':
 		'已另存为 Excel 工作簿 (.xlsx)：{name}。原始格式的某些功能可能有所不同。',
+	'OpenDocument Spreadsheet (*.ods)': 'OpenDocument 电子表格 (*.ods)',
+	'Saved as an OpenDocument Spreadsheet (.ods): {name}. Some features of the original format may differ.':
+		'已另存为 OpenDocument 电子表格 (.ods)：{name}。原始格式的某些功能可能有所不同。',
+	'Saved as .ods. Features it cannot hold (for example charts, data validation or conditional formatting) were left out.':
+		'已保存为 .ods。该格式无法容纳的功能（例如图表、数据验证或条件格式）已被省略。',
 	'Only the current sheet was saved as CSV.': '仅当前工作表已保存为 CSV。',
 	Budget: '预算',
 	Category: '类别',

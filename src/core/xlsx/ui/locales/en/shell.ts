@@ -165,6 +165,7 @@ export const shell: Record<string, string> = {
 	'Excel Workbook (.xlsx)': 'Excel Workbook (.xlsx)',
 	'Excel Macro-Enabled Workbook (.xlsm)': 'Excel Macro-Enabled Workbook (.xlsm)',
 	'Excel 97-2003 Workbook (.xls)': 'Excel 97-2003 Workbook (.xls)',
+	'OpenDocument Spreadsheet (.ods)': 'OpenDocument Spreadsheet (.ods)',
 	'CSV (Comma delimited)': 'CSV (Comma delimited)',
 	'Blank workbook': 'Blank workbook',
 	'Monthly budget': 'Monthly budget',
@@ -173,8 +174,8 @@ export const shell: Record<string, string> = {
 	'Tasks with due dates and status': 'Tasks with due dates and status',
 	Invoice: 'Invoice',
 	'Line items, tax and total due': 'Line items, tax and total due',
-	'Open an Excel workbook (.xlsx, .xlsm, .xls) or a CSV file from this device.':
-		'Open an Excel workbook (.xlsx, .xlsm, .xls) or a CSV file from this device.',
+	'Open an Excel workbook (.xlsx, .xlsm, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.':
+		'Open an Excel workbook (.xlsx, .xlsm, .xls), an OpenDocument spreadsheet (.ods) or a CSV file from this device.',
 	'Browse...': 'Browse...',
 	'Files are processed entirely in the browser.': 'Files are processed entirely in the browser.',
 	'Excel Workbook (*.xlsx)': 'Excel Workbook (*.xlsx)',
@@ -223,6 +224,11 @@ export const shell: Record<string, string> = {
 		'Discard unsaved changes and open another workbook?',
 	'Saved as an Excel Workbook (.xlsx): {name}. Some features of the original format may differ.':
 		'Saved as an Excel Workbook (.xlsx): {name}. Some features of the original format may differ.',
+	'OpenDocument Spreadsheet (*.ods)': 'OpenDocument Spreadsheet (*.ods)',
+	'Saved as an OpenDocument Spreadsheet (.ods): {name}. Some features of the original format may differ.':
+		'Saved as an OpenDocument Spreadsheet (.ods): {name}. Some features of the original format may differ.',
+	'Saved as .ods. Features it cannot hold (for example charts, data validation or conditional formatting) were left out.':
+		'Saved as .ods. Features it cannot hold (for example charts, data validation or conditional formatting) were left out.',
 	'Only the current sheet was saved as CSV.': 'Only the current sheet was saved as CSV.',
 	Budget: 'Budget',
 	Category: 'Category',
