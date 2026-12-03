@@ -77,6 +77,14 @@
 		{
 			"commit": "c3f019334e159dd2f029239fb4d456bfe1fa6c3a",
 			"files": ["docs/pptx/react/hooks.md"]
+		},
+		{
+			"commit": "55ef0f57ffd02f5abafe475853acfd3596e2f394",
+			"files": ["docs/pptx/guide/architecture.md", "docs/pptx/guide/limitations.md"]
+		},
+		{
+			"commit": "6e6cf5c2e2c797c2d15311d69532d76b46d2be7e",
+			"files": ["docs/pptx/guide/limitations.md"]
 		}
 	],
 	"$lagIgnoreCommitsComment": "Changes to an English page that its translations do not need (table re-padding, or fixes the translations already had), so they do not make the translations count as older. Like a blame ignore list: full commit hashes, each with the files it applies to."
