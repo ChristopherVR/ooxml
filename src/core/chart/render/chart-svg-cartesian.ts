@@ -8,6 +8,7 @@ import { axisTickText, axisGridlines, axisLine } from './chart-svg-axes';
 import { chartAxisRatio, chartAxisLabels } from './chart-view-axes';
 import { fit, n, text, textWidth, type Rect } from './chart-svg-util';
 import { extentOf } from '../extent';
+import { calcDrawingCoordinate } from '../../drawingml/print-font-size';
 import { categoryTotals, type ChartViewModel } from './chart-view';
 import { chartAreaRect, chartStroke, chartTextAttributes } from './chart-svg-appearance';
 import { chartTextWidth, fitChartText, type ChartSvgOptions } from './chart-svg-text-metrics';
@@ -322,12 +323,14 @@ export function cartesianAxes(
 		? calcChartTickPosition(valueSize * 0.345)
 		: valueSize * (columnMargin ? 1 / 3 : calcPlot ? 0.37 : 0.3);
 	const categoryDevice =
-		extended && size ? calcChartDrawingScale(size.width, size.height) : undefined;
+		columnScale ?? (extended && size ? calcChartDrawingScale(size.width, size.height) : undefined);
 	const categoryLabelGap = extended ? 8 : 3 - plotBottomAdjustment;
-	const columnLabelBaseline = calcHorizontalAxisBaseline(
-		plot.y + plot.h - CSS_PX_PER_HUNDREDTH_MM,
-		categorySize,
-	);
+	const columnLabelBaseline = columnScale
+		? calcHorizontalAxisBaseline(
+				(plot.y + plot.h) / columnScale.y - CSS_PX_PER_HUNDREDTH_MM,
+				categorySize,
+			) * columnScale.y
+		: undefined;
 	scale.ticks.forEach((t, i) => {
 		const p = value(t);
 		const label = labels[i] ?? '';
@@ -459,28 +462,26 @@ export function cartesianAxes(
 		else
 			out.push(
 				text(
-					columnMargin || categoryDevice
-						? calcChartTickPosition(p + CSS_PX_PER_HUNDREDTH_MM / 2)
-						: p,
-					columnMargin
-						? columnLabelBaseline
-						: (waterfall ? zero : plot.y + plot.h) +
-								(printPlot
-									? categorySize * 1.58
-									: categorySize +
-										categoryLabelGap +
-										(categoryDevice ? CSS_PX_PER_HUNDREDTH_MM : 0)),
+					columnScale
+						? calcDrawingCoordinate(p / columnScale.x) * columnScale.x
+						: categoryDevice
+							? calcChartTickPosition(p + CSS_PX_PER_HUNDREDTH_MM / 2)
+							: p,
+					columnLabelBaseline ??
+						(waterfall ? zero : plot.y + plot.h) +
+							(printPlot
+								? categorySize * 1.58
+								: categorySize + categoryLabelGap + (categoryDevice ? CSS_PX_PER_HUNDREDTH_MM : 0)),
 					label,
 					{
 						anchor: 'middle',
 						...categoryAttrs,
 						...(columnMargin && { size: calcChartFontSize(categorySize), precisePosition: true }),
-						...(columnMargin && options && calcChartPrintAdvances(label, categoryAttrs, options)),
 						...(categoryDevice &&
 							options && {
 								...calcChartDeviceText(categorySize, Math.round(categorySize), categoryDevice),
 								length:
-									calcChartTickPosition(
+									(columnScale ? calcDrawingCoordinate : calcChartTickPosition)(
 										calcChartPrintAdvances(label, categoryAttrs, options).length,
 									) * categoryDevice.x,
 							}),

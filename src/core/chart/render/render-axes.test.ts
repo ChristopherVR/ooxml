@@ -37,8 +37,8 @@ describe('shared native chart axes', () => {
 			{ calcPrint: true },
 		);
 		for (const label of ['North', 'Sales']) {
-			const caption = new RegExp(`<text [^>]*font-size="([\\d.]+)"[^>]*>${label}</text>`, 'u');
-			expect(Number(caption.exec(svg)?.[1]) * 0.75).toBeCloseTo(9.014, 3);
+			const caption = new RegExp(`<text [^>]* font-size="([\\d.]+)"[^>]*>${label}</text>`, 'u');
+			expect(Number(caption.exec(svg)?.[1]) * 0.75).toBeCloseTo(9.012, 3);
 		}
 		expect(svg).toMatch(/width="7\.18" height="7\.18" fill="#4472C4"/u);
 	});

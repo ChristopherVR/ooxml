@@ -14,6 +14,7 @@ import { chartRichTitleSvg } from './chart-svg-title-text';
 import {
 	calcChartDeviceText,
 	calcChartDrawingScale,
+	calcChartLayoutFontSize,
 	calcChartPlaceholder,
 	calcChartPlaceholderSvg,
 	calcChartTickPosition,
@@ -119,7 +120,9 @@ export function renderChartSvg(
 			: 8 + size + calcInset - (calcExtended ? 2 : 0);
 		const titleCenter =
 			w / 2 - (calcTitleFont && printTitleLayout ? CSS_PX_PER_HUNDREDTH_MM * 2.5 : 0);
-		const drawingScale = calcExtended ? calcChartDrawingScale(w, h) : undefined;
+		const drawingScale =
+			calcExtended || calcColumnChart(model, options) ? calcChartDrawingScale(w, h) : undefined;
+		const layoutSize = calcChartLayoutFontSize(size, !!printTitleLayout);
 
 		const titleMarkup = text(
 			drawingScale ? calcChartTickPosition(titleCenter) : titleCenter,
@@ -131,10 +134,11 @@ export function renderChartSvg(
 				...attrs,
 				...(calcTitleFont && calcChartPrintAdvances(label, attrs, options, printTitleLayout)),
 				...(drawingScale && {
-					...calcChartDeviceText(size, Math.round(size), drawingScale),
+					...calcChartDeviceText(size, layoutSize, drawingScale),
 					length:
-						calcChartTickPosition(calcChartPrintAdvances(label, attrs, options).length) *
-						drawingScale.x,
+						calcChartTickPosition(
+							calcChartPrintAdvances(label, attrs, options, printTitleLayout).length,
+						) * drawingScale.x,
 				}),
 			},
 		);

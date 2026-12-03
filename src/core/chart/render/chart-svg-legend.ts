@@ -14,6 +14,8 @@ import { chartPointsToPixels } from './chart-appearance';
 import { strokeAttributes } from './chart-svg-analysis';
 import type { ChartStrokeView } from './chart-view-analysis';
 import {
+	calcChartDeviceText,
+	calcChartDrawingScale,
 	calcChartFontSize,
 	calcChartPlaceholder,
 	calcChartPrintAdvances,
@@ -31,7 +33,7 @@ export function chartLegendSvg(
 ): { plot: Rect; markup: string; foreground: boolean } {
 	const automatic: string[] = [];
 	const bounds: { box?: Rect } = {};
-	const reserved = automaticLegend(model, area, automatic, options, bounds);
+	const reserved = automaticLegend(model, area, frame, automatic, options, bounds);
 	const plot = model.legendOverlay ? area : reserved;
 	const box = bounds.box;
 	if (!box) return { plot, markup: '', foreground: false };
@@ -246,6 +248,7 @@ function legendKey(
 function automaticLegend(
 	model: ChartViewModel,
 	area: Rect,
+	frame: { width: number; height: number },
 	out: string[],
 	options: ChartSvgOptions,
 	bounds: { box?: Rect },
@@ -270,6 +273,7 @@ function automaticLegend(
 	const measuredLineKeys = lineKeys && model.type !== 'stock';
 	const comboKeys = measuredLineKeys && !!model.extraGroups?.length;
 	const columnKeys = calcColumnChart(model, options);
+	const columnDevice = columnKeys ? calcChartDrawingScale(frame.width, frame.height) : undefined;
 	const measuredKeys = measuredLineKeys || columnKeys;
 	const placeholder = options.calcPrint && calcChartPlaceholder(model.type);
 	if (placeholder && size === 16) attrs.size = chartPointsToPixels(10);
@@ -317,7 +321,9 @@ function automaticLegend(
 			),
 		);
 		const total = widths.reduce((a, b) => a + b, 0) + entryGap * (widths.length - 1);
-		let x = area.x + Math.max(0, (area.w - total) / 2);
+		// Each column key and its following space share an edge on the drawing grid.
+		const entryInset = columnDevice ? CSS_PX_PER_HUNDREDTH_MM : 0;
+		let x = area.x + Math.max(0, (area.w - total) / 2) - entryInset;
 		const y =
 			(pos === 't' ? area.y + 4 : area.y + area.h - rowH + 4) +
 			(calcSpacing ? 5.4 : 0) +
@@ -344,13 +350,17 @@ function automaticLegend(
 				attrs,
 				metrics,
 			);
-			const typography = placeholder
-				? { ...attrs, ...calcChartPrintAdvances(label, attrs, options) }
-				: measuredKeys
-					? { ...attrs, size: calcChartFontSize(size) }
-					: attrs;
-			out.push(text(x + keyWidth + labelGap, y + (placeholder ? 7.5 : 8), label, typography));
-			x += w + entryGap;
+			const typography = columnDevice
+				? { ...attrs, ...calcChartDeviceText(size, Math.round(size), columnDevice) }
+				: placeholder
+					? { ...attrs, ...calcChartPrintAdvances(label, attrs, options) }
+					: measuredKeys
+						? { ...attrs, size: calcChartFontSize(size) }
+						: attrs;
+			const textX = x + (keyWidth + labelGap) * (columnDevice?.x ?? 1);
+			const textY = y + (placeholder ? 7.5 : 8);
+			out.push(text(textX, textY, label, typography));
+			x += w + entryGap - entryInset;
 		});
 		return pos === 't'
 			? { x: area.x, y: area.y + rowH + 4, w: area.w, h: area.h - rowH - 4 }

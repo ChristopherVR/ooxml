@@ -348,7 +348,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Calc PDF measures line-chart legends with the printed font and uses physical key,
       marker and gap sizes for classic line and combination charts.
 - [x] **P2** Calc PDF uses the print grid for column chart labels, reserves the plot's right edge
-      inside the chart border, and sizes square legend keys from the legend font.
+      inside the chart border, and sizes square legend keys from the legend font. All three pages
+      of the Excel features workbook match the Calc reference text and raster.
 - [x] **P2** Calc PDF aligns bubble chart axes to the print grid and uses the measured label
       advances of extended chart categories and unsupported-chart captions.
 - [x] **P2** Calc PDF uses measured advances for extended-chart value labels and fallback legends.

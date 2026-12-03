@@ -37,6 +37,14 @@ export function calcHorizontalAxisBaseline(bottom: number, fontSize: number): nu
 	);
 }
 
+export function calcChartLayoutFontSize(size: number, titleLayout: boolean): number {
+	const screen = Math.round(size);
+	// The title's edit-engine layout is carried from the screen grid to the printer.
+	return titleLayout
+		? Math.floor(screen / CALC_CHART_PRINTER_PIXEL) * CALC_CHART_PRINTER_PIXEL
+		: screen;
+}
+
 /** Calc lays chart labels out at an integral screen font size before printing them. */
 export function calcChartPrintAdvances(
 	label: string,
@@ -45,17 +53,16 @@ export function calcChartPrintAdvances(
 	titleLayout = false,
 ) {
 	const size = attrs.size ?? 10;
-	const screen = Math.round(size);
-	// The title's edit-engine layout is carried from the screen grid to the printer.
-	const layoutSize = titleLayout
-		? Math.floor(screen / CALC_CHART_PRINTER_PIXEL) * CALC_CHART_PRINTER_PIXEL
-		: screen;
 	const measure = options.measureLegendText
 		? { ...options, measureText: options.measureLegendText }
 		: options;
 	return {
 		size: calcDrawingFontSize(size),
-		length: chartTextWidth(label, { ...attrs, size: layoutSize }, measure),
+		length: chartTextWidth(
+			label,
+			{ ...attrs, size: calcChartLayoutFontSize(size, titleLayout) },
+			measure,
+		),
 		proportionalPdfAdvances: true,
 	};
 }
