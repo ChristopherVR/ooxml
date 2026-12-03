@@ -16,9 +16,9 @@ const pdfEntries = {
 // XML parser the writer reads SVG with when there is no DOMParser stays an entry loaded on first use.
 const pdfWriteEntries = {
 	'docx/pdf-export/index': 'docx/pdf-export/index.ts',
-	'xlsx/pdf-export/index': 'xlsx/pdf-export/index.ts',
 	'pdf/write/index': 'pdf/write/index.ts',
 };
+const xlsxPdfEntry = { 'xlsx/pdf-export/index': 'xlsx/pdf-export/index.ts' };
 const coreRoot = dirname(fileURLToPath(import.meta.url));
 /** The published areas a relative import in the PDF writer resolves to, by their index file. */
 const SIBLING_ENTRIES = [
@@ -32,6 +32,22 @@ const SIBLING_ENTRIES = [
 	'xlsx',
 	'chart',
 ];
+
+const sharedPdfWriter: NonNullable<Options['esbuildPlugins']>[number] = {
+	name: 'shared-pdf-writer',
+	setup(build) {
+		build.onResolve({ filter: /^\./ }, (args) => {
+			const target = resolve(args.resolveDir, args.path);
+			const area = relative(coreRoot, target).split(sep).join('/');
+			const importer = relative(coreRoot, args.importer).split(sep).join('/');
+			if (importer.startsWith('pdf/write/')) return undefined;
+			if (area === 'pdf/write' || (area.startsWith('pdf/write/') && existsSync(`${target}.ts`)))
+				return { path: 'ooxml-core/pdf/write', external: true };
+			return undefined;
+		});
+	},
+};
+
 const siblingEntries: NonNullable<Options['esbuildPlugins']>[number] = {
 	name: 'sibling-entries',
 	setup(build) {
@@ -40,16 +56,6 @@ const siblingEntries: NonNullable<Options['esbuildPlugins']>[number] = {
 			const area = relative(coreRoot, target).split(sep).join('/');
 			const entry = area.replace(/\/index$/, '');
 			if (SIBLING_ENTRIES.includes(entry)) return { path: `ooxml-core/${entry}`, external: true };
-			// Word's Save as PDF uses the writer entry; the writer's own files stay in it.
-			const importer = relative(coreRoot, args.importer).split(sep).join('/');
-			if (area === 'pdf/write' && !importer.startsWith('pdf/write/'))
-				return { path: 'ooxml-core/pdf/write', external: true };
-			if (
-				area.startsWith('pdf/write/') &&
-				!importer.startsWith('pdf/write/') &&
-				existsSync(`${target}.ts`)
-			)
-				return { path: 'ooxml-core/pdf/write', external: true };
 			return undefined;
 		});
 	},
@@ -378,14 +384,14 @@ const configs: Options[] = [
 			options.chunkNames = 'xlsx/loader-chunks/[name]-[hash]';
 		},
 	},
-	// Share the workbook code between Excel's model and UI entries and keep
+	// Share the workbook code between Excel's model, UI and PDF entries and keep
 	// each non-English dictionary in its own dynamically imported module.
 	{
 		...shared,
-		entry: { ...xlsxEntries, ...xlsxLocaleEntries },
+		entry: { ...xlsxEntries, ...xlsxLocaleEntries, ...xlsxPdfEntry },
 		format: ['esm'],
 		splitting: true,
-		esbuildPlugins: [xlsxCommandLocales],
+		esbuildPlugins: [xlsxCommandLocales, sharedPdfWriter],
 		esbuildOptions(options) {
 			options.chunkNames = 'xlsx/chunks/[name]-[hash]';
 		},
@@ -425,18 +431,18 @@ const configs: Options[] = [
 		format: ['esm'],
 		splitting: true,
 		external: [...shared.external, 'ooxml-core/xml'],
-		esbuildPlugins: [siblingEntries],
+		esbuildPlugins: [siblingEntries, sharedPdfWriter],
 		esbuildOptions(options) {
 			options.chunkNames = 'pdf/write/chunks/[name]-[hash]';
 		},
 	},
 	{
 		...shared,
-		entry: pdfWriteEntries,
+		entry: { ...pdfWriteEntries, ...xlsxPdfEntry },
 		format: ['cjs'],
 		splitting: false,
 		external: [...shared.external, 'ooxml-core/xml'],
-		esbuildPlugins: [siblingEntries],
+		esbuildPlugins: [siblingEntries, sharedPdfWriter],
 	},
 ];
 

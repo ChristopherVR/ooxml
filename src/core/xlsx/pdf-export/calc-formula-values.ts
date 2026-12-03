@@ -1,7 +1,8 @@
 import { cellKey, type CellRange } from '../address';
 import { forEachCell } from '../cells';
 import { FormulaError } from '../formula/ast';
-import { createCalcEngine, type CellPosition } from '../formula/engine';
+import { createCalcEngine } from '..';
+import type { CellPosition } from '../formula/engine';
 import { isSpilledCell } from '../formula/spill';
 import { joinTokens, tokenize } from '../formula/tokenizer';
 import { MergeSweep } from '../layout/merge-sweep';

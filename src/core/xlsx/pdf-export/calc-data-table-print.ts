@@ -1,6 +1,6 @@
 import { parseAddress, rangeContains } from '../address';
 import { getCell } from '../cells';
-import { createCalcEngine } from '../formula/engine';
+import { createCalcEngine } from '..';
 import { printRange } from '../layout/print-layout';
 import type { Workbook, Worksheet } from '../model';
 
