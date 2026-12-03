@@ -33,7 +33,7 @@ function minimalModel(
 }
 
 describe('table margins, auto-fit, noWrap, borders, banding, and cell spacing (#587, #591, #592, #597-#599, #604)', () => {
-	it('#587: shifts left-aligned table left by first cell left margin in compatibilityMode 11-14', () => {
+	it('#587: aligns left-aligned tables by the first cell margin in legacy documents', () => {
 		const makeTable = (): Table => ({
 			type: 'table',
 			id: 't1',
@@ -50,10 +50,13 @@ describe('table margins, auto-fit, noWrap, borders, banding, and cell spacing (#
 		});
 		const mode11 = adaptDocumentModel(minimalModel([makeTable()], { compatibilityMode: 11 }));
 		const mode15 = adaptDocumentModel(minimalModel([makeTable()], { compatibilityMode: 15 }));
+		const modeUnspecified = adaptDocumentModel(minimalModel([makeTable()]));
 		const t11 = mode11.sections[0]!.blocks[0] as LayoutTable;
 		const t15 = mode15.sections[0]!.blocks[0] as LayoutTable;
+		const tUnspecified = modeUnspecified.sections[0]!.blocks[0] as LayoutTable;
 		expect(t15.indentPx).toBeCloseTo(48, 4); // 720 twips = 48 px
 		expect(t11.indentPx).toBeCloseTo(28, 4); // (720 - 300) twips = 28 px
+		expect(tUnspecified.indentPx).toBeCloseTo(28, 4);
 	});
 
 	it('#592: honors w:noWrap in AutoFit cells without a fixed preferred width', () => {

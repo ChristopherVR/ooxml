@@ -209,7 +209,7 @@ export function adaptTable(
 	// Default cell margins: the table's own, its style chain, then the default table style.
 	const tableMargins = resolveTableCellMargins(table, model.tableStyles);
 	const defaultPadding = cellPaddingPx(tableMargins);
-	// With compatibilityMode 11-14, left-aligned tables hang left by the first cell's left margin (#587).
+	// Legacy Word aligns top-level tables by the first cell's text, including when no mode was saved.
 	const firstRow = table.rows[0];
 	const legacyCellPadding = (cell: Table['rows'][number][number] | undefined) =>
 		profile.generation === 'legacy' && cell
@@ -224,7 +224,7 @@ export function adaptTable(
 			? { left: firstCellLeftMarginPx, right: lastCellRightMarginPx }
 			: undefined;
 	const inFlowMargin =
-		profile.mode !== undefined &&
+		parentLayout === undefined &&
 		!table.floating &&
 		(!table.alignment || table.alignment === 'left')
 			? firstCellLeftMarginPx
