@@ -233,13 +233,25 @@ it('prints the authored SmartArt and keeps its node labels selectable', async ()
 
 it('fits the cached SmartArt labels with the artwork on a Calc print page', async () => {
 	const bytes = readFileSync(new URL('../__fixtures__/excel-smartart.xlsx', import.meta.url));
-	const result = await exportXlsxPdf(await loadXlsx(bytes), { printProfile: 'calc' });
+	const workbook = await loadXlsx(bytes);
+	const result = await exportXlsxPdf(workbook, { printProfile: 'calc' });
 	expect(result.report.pages).toBe(1);
 	const pdf = await openPdf(result.bytes);
 	const { spans } = await pdf.page(0);
 	const plan = spans.find(({ text }) => text === 'Plan');
 	const ship = spans.find(({ text }) => text === 'Ship');
-	expect(plan && ship && ship.y - plan.y).toBeCloseTo(115.65, 1);
+	if (!plan || !ship) throw new Error('Expected the SmartArt labels on the exported page');
+	expect(ship.y - plan.y).toBeCloseTo(115.65, 1);
+
+	const drawing = workbook.sheets[0]?.drawings.find((object) => object.kind === 'smartArt');
+	const paragraph = drawing?.diagram?.shapes[0]?.text?.paragraphs[0];
+	if (!paragraph) throw new Error('Expected the cached Plan paragraph');
+	paragraph.spaceAfter = { unit: 'percent', value: 0 };
+	const trimmed = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const trimmedPage = await (await openPdf(trimmed.bytes)).page(0);
+	const trimmedPlan = trimmedPage.spans.find(({ text }) => text === 'Plan');
+	if (!trimmedPlan) throw new Error('Expected the Plan label after editing paragraph spacing');
+	expect(trimmedPlan.y - plan.y).toBeCloseTo(10.09, 1);
 });
 
 it('prints each authored border segment along the perimeter of a merged cell', async () => {

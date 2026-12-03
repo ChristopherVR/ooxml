@@ -123,7 +123,7 @@ export function smartArtSvg(
 		markup: shapeSvg(group, box.w, box.h, {
 			theme,
 			scale: contentBox ? 1 : box.h / anchor.h,
-			...(contentBox && { contentBox }),
+			...(contentBox && { contentBox, useParagraphSpacing: true }),
 			...(textAscent && { textAscent }),
 		}),
 		notes,

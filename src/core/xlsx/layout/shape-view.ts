@@ -4,7 +4,11 @@
 import { drawingPathData } from '../../drawingml/path-data';
 import { resolveDrawingOuterShadow, svgDropShadowElement } from '../../drawingml/drawing-shadow';
 import { renderWordArtSvg } from '../../drawingml/word-art-svg';
-import type { DrawingTextBody, DrawingTextParagraph } from '../../drawingml/types';
+import type {
+	DrawingTextBody,
+	DrawingTextParagraph,
+	DrawingTextSpacing,
+} from '../../drawingml/types';
 import { evaluatePresetShape, lookupPresetShape } from '../../geometry/preset-shape-evaluator';
 import type { ThemePalette } from '../model';
 import type { ShapeNode } from '../model-shapes';
@@ -30,6 +34,7 @@ interface Context {
 		| { paragraphs: NonNullable<ShapeNode['equationParagraphs']>; scale: number }[]
 		| undefined;
 	textAscent?: ((family: string, bold: boolean, italic: boolean) => number | undefined) | undefined;
+	useParagraphSpacing?: boolean;
 }
 
 const escapeXml = (text: string) =>
@@ -108,6 +113,9 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 	const lines: {
 		text: string;
 		fontPx: number;
+		height: number;
+		before: number;
+		after: number;
 		spacingPx: number;
 		kerning: 'normal' | 'none' | undefined;
 		color: string;
@@ -142,10 +150,17 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 			node.wrapText === false
 				? authoredLines
 				: authoredLines.flatMap((line) => wrapShapeLine(line, innerW, fontPx, spacingPx));
-		for (const text of wrapped)
+		const spacing = (value: DrawingTextSpacing | undefined, fallback: number) =>
+			ctx.useParagraphSpacing && value
+				? value.value * (value.unit === 'points' ? POINT_PX * ctx.scale : fontPx)
+				: fallback;
+		for (const [index, text] of wrapped.entries())
 			lines.push({
 				text,
 				fontPx,
+				height: spacing(paragraph.lineSpacing, fontPx * 1.2),
+				before: index === 0 ? spacing(paragraph.spaceBefore, 0) : 0,
+				after: index === wrapped.length - 1 ? spacing(paragraph.spaceAfter, 0) : 0,
 				spacingPx,
 				kerning:
 					info.kernPt === undefined ? undefined : info.sizePt >= info.kernPt ? 'normal' : 'none',
@@ -157,8 +172,7 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 			});
 	}
 	if (!lines.length) return '';
-	const heights = lines.map((line) => line.fontPx * 1.2);
-	const total = heights.reduce((sum, value) => sum + value, 0);
+	const total = lines.reduce((sum, line) => sum + line.height + line.before + line.after, 0);
 	const anchor = body.anchor ?? 't';
 	let y =
 		rect.y +
@@ -167,7 +181,7 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 	ctx.defs.push(
 		`<clipPath id="${escapeXml(clip)}"><rect x="${round(rect.x)}" y="${round(rect.y)}" width="${round(rect.w)}" height="${round(rect.h)}"/></clipPath>`,
 	);
-	const spans = lines.map((line, index) => {
+	const spans = lines.map((line) => {
 		const x =
 			line.align === 'ctr'
 				? rect.x + left + innerW / 2
@@ -176,9 +190,8 @@ function textSvg(node: ShapeNode, rect: Box, ctx: Context): string {
 					: rect.x + left;
 		const anchorAttr = line.align === 'ctr' ? 'middle' : line.align === 'r' ? 'end' : 'start';
 		const ascent = ctx.textAscent?.(line.family, line.bold, line.italic);
-		const baseline =
-			y + (ascent === undefined ? (heights[index] ?? 0) * 0.8 : line.fontPx * ascent);
-		y += heights[index] ?? 0;
+		const baseline = y + line.before + line.fontPx * (ascent ?? 0.96);
+		y += line.before + line.height + line.after;
 		return `<text x="${round(x)}" y="${round(baseline)}" font-family="${escapeXml(line.family)}" font-size="${round(line.fontPx)}" fill="${escapeXml(line.color)}" text-anchor="${anchorAttr}"${line.spacingPx ? ` letter-spacing="${round(line.spacingPx)}"` : ''}${line.kerning ? ` font-kerning="${line.kerning}"` : ''}${line.bold ? ' font-weight="bold"' : ''}${line.italic ? ' font-style="italic"' : ''}>${escapeXml(line.text)}</text>`;
 	});
 	return `<g clip-path="url(#${escapeXml(clip)})">${spans.join('')}</g>`;
@@ -329,6 +342,8 @@ export function shapeSvg(
 		contentBox?: Box;
 		/** Ascent in ems for the font used by the print device. */
 		textAscent?: Context['textAscent'];
+		/** Include authored line heights and paragraph spacing in the text layout. */
+		useParagraphSpacing?: boolean;
 	} = {},
 ): string {
 	const w = Math.max(1, widthPx);
@@ -342,6 +357,7 @@ export function shapeSvg(
 		defs: [],
 		equations: options.equations,
 		textAscent: options.textAscent,
+		...(options.useParagraphSpacing && { useParagraphSpacing: true }),
 	};
 	const source = options.contentBox ?? { x: 0, y: 0, w, h };
 	const artwork = drawNode(
