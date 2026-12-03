@@ -2,7 +2,13 @@ import { layoutDocument } from './layout';
 import { SectionFlow } from './section-flow';
 import { positionFloats } from './position-floats';
 import { FLOAT_WRAP_NOTE } from './floats';
-import { firstChangedExclusionPage, sameExclusions, wrapExclusions, type Exclusion } from './wrap';
+import {
+	firstChangedExclusionPage,
+	sameExclusions,
+	unionExclusions,
+	wrapExclusions,
+	type Exclusion,
+} from './wrap';
 import { getStoryMarginsInfo, type SectionStoryMarginInfo } from './story-margins';
 import type { PageCursor } from './page-cursor';
 import type { LayoutBlock, LayoutDocumentInput, LayoutSection } from './input';
@@ -332,7 +338,9 @@ function layoutGeneralSection(
 		const pictures = positionFloats(singleInput, sectionPages, undefined, flowedWraps);
 		let body = wrapExclusions(sectionPages, flowedWraps);
 		let prev = EMPTY_EXCLUSIONS;
-		for (let pass = 0; body.size && pass < 3; pass++) {
+		let passes = 3;
+		let settled = false;
+		for (let pass = 0; body.size && pass < passes; pass++) {
 			const changed = firstChangedExclusionPage(prev, body);
 			if (changed === Infinity) break;
 			const nextPass = runOnePass(body);
@@ -340,9 +348,15 @@ function layoutGeneralSection(
 			notes = nextPass.notes;
 			positionFloats(singleInput, sectionPages, undefined, flowedWraps);
 			const nextBody = wrapExclusions(sectionPages, flowedWraps);
-			if (sameExclusions(nextBody, body)) break;
+			if (settled || sameExclusions(nextBody, body)) break;
+			const alternating = sameExclusions(nextBody, prev);
 			prev = body;
-			body = nextBody;
+			if (alternating) {
+				// Alternating between two layouts: lay out once more around both (#699).
+				body = unionExclusions(body, nextBody);
+				passes = pass + 2;
+				settled = true;
+			} else body = nextBody;
 		}
 		if (pictures) notes.add(FLOAT_WRAP_NOTE);
 	}

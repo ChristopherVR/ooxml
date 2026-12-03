@@ -4,7 +4,13 @@ import { withComputedFieldRuns } from './computed-field-runs';
 import { layoutSections } from './page-flow';
 import { FLOAT_WRAP_NOTE } from './floats';
 import { positionFloats } from './position-floats';
-import { firstChangedExclusionPage, sameExclusions, wrapExclusions, type Exclusion } from './wrap';
+import {
+	firstChangedExclusionPage,
+	sameExclusions,
+	unionExclusions,
+	wrapExclusions,
+	type Exclusion,
+} from './wrap';
 import type { LayoutDocumentInput, StoryExclusions } from './input';
 import type { LayoutFloatBox, LayoutPageBox, LayoutResult } from './result';
 import type { TextMeasurer } from './measure';
@@ -72,7 +78,9 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 	let story = input.storyWrap?.(result.pages);
 	let exclusions = combinedExclusions(result.pages, body, story);
 	let prevExclusions = EMPTY_EXCLUSIONS;
-	for (let pass = 0; exclusions.size && pass < 3; pass++) {
+	let passes = 3;
+	let settled = false;
+	for (let pass = 0; exclusions.size && pass < passes; pass++) {
 		const beforePage = firstChangedExclusionPage(prevExclusions, exclusions);
 		const nextEndPages: number[] = [];
 		const nextNotes: string[][] = [];
@@ -96,10 +104,20 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 		sectionEndPages = nextEndPages;
 		sectionNotes = nextNotes;
 		positionFloats(input, result.pages, undefined, flowedWraps);
+		const laidOutBody = body;
 		body = wrapExclusions(result.pages, flowedWraps);
 		story = input.storyWrap?.(result.pages);
 		const next = combinedExclusions(result.pages, body, story);
-		if (sameExclusions(next, exclusions)) break;
+		if (settled || sameExclusions(next, exclusions)) break;
+		if (sameExclusions(next, prevExclusions)) {
+			// Alternating between two layouts: lay out once more around both (#699).
+			body = unionExclusions(laidOutBody, body);
+			passes = pass + 2;
+			settled = true;
+			prevExclusions = exclusions;
+			exclusions = combinedExclusions(result.pages, body, story);
+			continue;
+		}
 		prevExclusions = exclusions;
 		exclusions = next;
 	}
