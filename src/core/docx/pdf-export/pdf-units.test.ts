@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { wordPdfPt, wordPdfPx } from './pdf-units';
+import { roundWordPdfAdvance, wordPdfPt, wordPdfPx } from './pdf-units';
 
 describe("Word's 1/600 inch PDF grid", () => {
 	it('rounds font sizes as Word 16 writes them in Tf, ties up', () => {
@@ -30,5 +30,11 @@ describe("Word's 1/600 inch PDF grid", () => {
 		expect(wordPdfPx((11 * 96) / 72)).toBeCloseTo((11.04 * 96) / 72, 9);
 		expect(wordPdfPx(100.07)).toBeCloseTo(100.0, 9);
 		expect(wordPdfPx(100.09)).toBeCloseTo(100.16, 9);
+	});
+
+	it('rounds Calibri advances through 1/64 of a device row', () => {
+		const ppem = 92; // Word's 11.04 pt drawing size at 600 dpi.
+		expect(roundWordPdfAdvance((1635 * ppem) / 2048)).toBe(73);
+		expect(roundWordPdfAdvance((1636 * ppem) / 2048)).toBe(74); // Calibri m.
 	});
 });

@@ -13,7 +13,7 @@ import type { PdfFontSet } from '../../pdf/write/pdf-embedded-font';
 import type { PdfTextSpacing } from '../../pdf/write/pdf-vector';
 import { encodeWinAnsi } from '../../pdf/write/pdf-fonts';
 import { isSymbolEncodedFont } from '../../text/index';
-import { wordPdfPx } from './pdf-units';
+import { roundWordPdfAdvance, wordPdfPx } from './pdf-units';
 
 /** 1/600 inch device rows per CSS pixel. */
 const ROWS_PER_PX = 600 / 96;
@@ -292,7 +292,7 @@ function planLine(
 		for (let ci = 0; ci < chars.length; ci++) {
 			const w = font.width(chars[ci]!);
 			runNominal.push(w * sizePx * ROWS_PER_PX);
-			runBase.push(Math.round(w * ppem));
+			runBase.push(roundWordPdfAdvance(w * ppem));
 			runCut.push(tagCut ? tagCut.level + (ci >= chars.length - tagCut.tail ? 1 : 0) : 0);
 			runWidthEm.push(font.pdfWidth?.(chars[ci]!) ?? Math.round(w * 1000));
 		}
@@ -315,7 +315,7 @@ function planLine(
 				runNominal.push(spaceNominal);
 				runBase.push(
 					Math.abs(spaceNominal - naturalSpace) < 1e-3
-						? Math.round(spaceWidth * ppem)
+						? roundWordPdfAdvance(spaceWidth * ppem)
 						: Math.round(spaceNominal),
 				);
 				runCut.push(spaceCut);

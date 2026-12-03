@@ -35,7 +35,7 @@ export function wordPdfPx(px: number): number {
 	return (wordPdfPt((px * 72) / 96) * 96) / 72;
 }
 
-/** Word rounds 1/1000-em PDF advances through a 1/64-unit intermediate. */
-export function wordPdfFontWidth(width: number): number {
-	return Math.round(Math.round(width * 64) / 64);
+/** Word rounds font advances through 1/64 of a PDF width unit or device row. */
+export function roundWordPdfAdvance(advance: number): number {
+	return Math.round(Math.round(advance * 64) / 64);
 }
