@@ -38,6 +38,7 @@ export function wordColumnPlot(
 	options: ChartSvgOptions | undefined,
 	valueLabels: readonly string[] | undefined,
 	categoryLabels: boolean,
+	categoryTitleReserve = 0,
 ) {
 	const category = model.axes?.category;
 	const value = model.axes?.value;
@@ -49,7 +50,7 @@ export function wordColumnPlot(
 		category?.source.position !== 'b' ||
 		category.source.kind === 'date' ||
 		value?.source.position !== 'l' ||
-		category.title ||
+		hasManualLayoutFields(category.source.title?.layout) ||
 		value.title ||
 		model.titleText ||
 		model.title?.includes('\n') ||
@@ -101,7 +102,7 @@ export function wordColumnPlot(
 		x: left,
 		y: top + titleReserve,
 		w: frame.width - left - inset,
-		h: frame.height - top - titleReserve - legendReserve - categoryBand,
+		h: frame.height - top - titleReserve - legendReserve - categoryBand - categoryTitleReserve,
 	};
 	return plot.w > 0 && plot.h > 0
 		? { plot, valueLabelGap, categoryLabelBaseline: categorySize * 1.59 }

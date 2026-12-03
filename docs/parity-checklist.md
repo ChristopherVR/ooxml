@@ -810,6 +810,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Measure Word's chart titles with the document font metrics and give the automatic
       bottom axis title the same wrapping width and margin as Word. The native PDF text lines
       match in `tdf134676`.
+- [x] **P2** Reserve the measured bottom axis title in Word's automatic clustered column plot.
+      Native PDFs cover one and two lines, larger text, and overlay titles in `tdf134676` controls.
+- [ ] **P2** Match the remaining chart frame, gridline, bar, and title pixels in `tdf134676`.
 - [x] **P2** Keep a rotated, vertically merged table cell in its printed page fragment. `tdf127118`
       now exports on two pages, as in Word and LibreOffice.
 - [ ] **P2** Explicit chart axis title positioning and text rotation need further native checks.

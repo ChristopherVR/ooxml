@@ -64,13 +64,14 @@ export function cartesianSvg(
 	area: Rect,
 	size?: ChartFrameSize,
 	options?: ChartSvgOptions,
+	categoryTitleReserve?: number,
 ): string {
 	const out: string[] = [];
 	if (model.type === 'scatter' || model.type === 'bubble') {
 		scatter(model, area, out, size, options);
 		return out.join('');
 	}
-	const frame = cartesianAxes(model, area, out, size, options);
+	const frame = cartesianAxes(model, area, out, size, options, categoryTitleReserve);
 	if (!frame) return '';
 	out.push(chartDataTableSvg(model, frame.plot));
 	if (model.type === 'boxWhisker') {

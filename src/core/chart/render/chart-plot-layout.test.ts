@@ -11,14 +11,16 @@ const render = (layout: string) =>
 const manual = (target: string) =>
 	`<c:manualLayout><c:layoutTarget val="${target}"/><c:xMode val="edge"/><c:yMode val="edge"/><c:x val="0.25"/><c:y val="0.2"/><c:w val="0.5"/><c:h val="0.5"/></c:manualLayout>`;
 
-it('uses the native Word column plot insets when title and legend are absent', () => {
-	const source = xml('')
+const column = (categoryTitle = '') =>
+	xml('')
 		.replace('<c:lineChart>', '<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>')
 		.replace(
 			'</c:lineChart>',
-			'<c:axId val="1"/><c:axId val="2"/></c:barChart><c:catAx><c:axId val="1"/><c:axPos val="b"/><c:tickLblPos val="none"/><c:crossAx val="2"/></c:catAx><c:valAx><c:axId val="2"/><c:scaling><c:min val="0"/><c:max val="2"/></c:scaling><c:axPos val="l"/><c:majorGridlines/><c:tickLblPos val="none"/><c:crossAx val="1"/></c:valAx>',
+			`<c:axId val="1"/><c:axId val="2"/></c:barChart><c:catAx><c:axId val="1"/><c:axPos val="b"/>${categoryTitle}<c:tickLblPos val="none"/><c:crossAx val="2"/></c:catAx><c:valAx><c:axId val="2"/><c:scaling><c:min val="0"/><c:max val="2"/></c:scaling><c:axPos val="l"/><c:majorGridlines/><c:tickLblPos val="none"/><c:crossAx val="1"/></c:valAx>`,
 		);
-	const space = parseChartSpace(source).chartSpace;
+
+it('uses the native Word column plot insets when title and legend are absent', () => {
+	const space = parseChartSpace(column()).chartSpace;
 	for (const width of [432, 576]) {
 		const svg = renderChartSpaceSvg(space, { width, height: 336, wordAxisTitleLayout: true });
 		const top = /<line x1="([\d.]+)" y1="14\.67" x2="([\d.]+)" y2="14\.67"/.exec(svg);
@@ -26,6 +28,28 @@ it('uses the native Word column plot insets when title and legend are absent', (
 		expect(Number(top?.[1])).toBeCloseTo(11 / 0.75, 2);
 		expect(Number(top?.[2])).toBeCloseTo(width - 11 / 0.75, 2);
 	}
+});
+
+it('reserves only the measured category title and its margin in the automatic Word plot', () => {
+	const title = (overlay: boolean) =>
+		`<c:title><c:tx><c:rich xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:bodyPr/><a:p><a:r><a:t>Category axis title</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="${Number(overlay)}"/></c:title>`;
+	const gridRows = (categoryTitle: string) => {
+		const svg = renderChartSpaceSvg(parseChartSpace(column(categoryTitle)).chartSpace, {
+			width: 576,
+			height: 336,
+			wordAxisTitleLayout: true,
+			measureFont: () => ({ ascent: 12, descent: 4 }),
+		});
+		return [...svg.matchAll(/<line x1="14\.67" y1="([\d.]+)" x2="561\.33"/g)].map((match) =>
+			Number(match[1]),
+		);
+	};
+	const baseRows = gridRows('');
+	const reservedRows = gridRows(title(false));
+	expect(gridRows(title(true))).toEqual(baseRows);
+	expect(Math.min(...reservedRows)).toBeCloseTo(14.67, 2);
+	// The native plot reserves the 16 px line height plus a 9 pt band.
+	expect(Math.max(...baseRows) - Math.max(...reservedRows)).toBeCloseTo(28, 2);
 });
 
 describe('manual plot layout', () => {

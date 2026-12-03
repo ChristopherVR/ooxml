@@ -13,6 +13,7 @@ export function chartAxisTitlesSvg(
 ) {
 	const plot = { ...area };
 	const markup: string[] = [];
+	let categoryTitleReserve = 0;
 	const axes = [
 		[model.axes?.category, model.horizontal ? 'l' : 'b'],
 		[model.axes?.value, model.horizontal ? 'b' : 'l'],
@@ -60,10 +61,13 @@ export function chartAxisTitlesSvg(
 		const transform = `translate(${n(x)} ${n(y)})${rotation ? ` rotate(${rotation})` : ''}`;
 		markup.push(`<g data-chart-axis-title="${side}" transform="${transform}">${box.markup}</g>`);
 		if (axis.source.title?.overlay) continue;
+		// The Word column plot adds 6 pt to the measured title box, without its minimum paint height.
+		if (options.wordAxisTitleLayout && side === 'b' && axis === model.axes?.category)
+			categoryTitleReserve = box.bounds.height + 8;
 		if (vertical) plot.w -= band;
 		else plot.h -= band;
 		if (side === 'l') plot.x += band;
 		if (side === 't') plot.y += band;
 	}
-	return { plot, markup: markup.join('') };
+	return { plot, markup: markup.join(''), categoryTitleReserve };
 }

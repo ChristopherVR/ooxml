@@ -39,6 +39,7 @@ export function cartesianAxes(
 	out: string[],
 	size?: ChartFrameSize,
 	options?: ChartSvgOptions,
+	categoryTitleReserve?: number,
 ): Frame | undefined {
 	const scale = model.valueAxis;
 	if (!scale) return undefined;
@@ -133,6 +134,7 @@ export function cartesianAxes(
 		options,
 		valueLabels ? labels : undefined,
 		categoryLabels,
+		categoryTitleReserve,
 	);
 	const initialPlot = printPlot || wordPlot?.plot || chartPlotRect(model, auto, area, size);
 	const dateMarkup: string[] = [];
