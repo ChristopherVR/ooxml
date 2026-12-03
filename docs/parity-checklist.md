@@ -1034,6 +1034,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `__fixtures__/table-autofit`; default cell margins resolve through the table, its style chain
       and the default table style. Remaining gaps include `gridBefore`/`gridAfter`, `noWrap`,
       cell spacing, negative indents and conflicting preferred widths on merged cells.
+- [x] **P2** Missing cell margins on a resolved table style default to zero. Word probes cover
+      named and default styles, absent and unresolved styles, and fixed and AutoFit tables.
+- [x] **P2** In Print Layout and PDF export, contextual spacing compares the last paragraph
+      of a table cell with the end marker's default paragraph style. Word's row baselines
+      match in `table-style-contextual-spacing-rows.docx`.
 - [x] **P2** In AutoFit tables with an absolute preferred width and rows that omit trailing
       columns, consistent merged-cell widths can determine otherwise unsized grid columns.
 - [ ] **P1** Merged cells are read-only on Print Layout pages.

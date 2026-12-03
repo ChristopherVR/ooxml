@@ -47,22 +47,11 @@ const BUILT_IN: Margins = {
 };
 
 /**
- * What Word uses for a side no style sets, when the styles part has no table style to give it:
- * 10 twips left and right (measured: Word lays the table out so and writes them on save).
- */
-const UNSTYLED: Margins = {
-	top: signedTwips(0),
-	right: signedTwips(10),
-	bottom: signedTwips(0),
-	left: signedTwips(10),
-};
-
-/**
  * A table's default cell margins, side by side: its own `w:tblCellMar`, then its table style and
  * the styles that one is based on, then the document's default table style and its chain
- * (measured, `__fixtures__/table-autofit/style-*`). A side none of them sets takes Word's fallback
- * (`UNSTYLED`). A model without a styles part keeps Word's built-in Normal Table margins (108 twips left
- * and right), as the editor's new documents do.
+ * (measured, `__fixtures__/table-autofit/style-*`). Missing margins in a resolved table style
+ * default to zero. Word uses 10 twips horizontally when neither a named nor a default table
+ * style resolves, and 108 twips when the document has no styles part.
  */
 export function resolveTableCellMargins(
 	table: Pick<Table, 'cellMargins' | 'style'>,
@@ -72,12 +61,16 @@ export function resolveTableCellMargins(
 	const chainMargins = cachedResolver(marginResolvers, catalog.styles, () =>
 		chainResolver(catalog.styles, (style) => style.cellMargins, mergeDefined, {}),
 	);
-	const layers = [
-		table.cellMargins,
-		chainMargins(table.style || undefined),
-		chainMargins(defaultStyleId(catalog.styles)),
-	];
-	const result: Margins = { ...UNSTYLED };
+	const named = chainMargins(table.style || undefined);
+	const defaultMargins = chainMargins(defaultStyleId(catalog.styles));
+	const layers = [table.cellMargins, named, defaultMargins];
+	const horizontal = signedTwips(named || defaultMargins ? 0 : 10);
+	const result: Margins = {
+		top: signedTwips(0),
+		right: horizontal,
+		bottom: signedTwips(0),
+		left: horizontal,
+	};
 	for (const side of SIDES) {
 		const value = layers.find((layer) => layer?.[side] !== undefined)?.[side];
 		if (value !== undefined) result[side] = value;

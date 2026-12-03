@@ -50,6 +50,17 @@ describe('resolveTableCellMargins', () => {
 		});
 	});
 
+	it('uses zero for sides left unset by a resolved named or default table style', () => {
+		const named = catalog(style('Named', '<w:pPr><w:contextualSpacing/></w:pPr>'));
+		const defaults = catalog(style('Default', '', 'w:default="1"'));
+		expect(resolveTableCellMargins({ style: 'Named' }, named)).toMatchObject({ left: 0, right: 0 });
+		expect(resolveTableCellMargins({}, defaults)).toMatchObject({ left: 0, right: 0 });
+		expect(resolveTableCellMargins({ style: 'Unknown' }, named)).toMatchObject({
+			left: 10,
+			right: 10,
+		});
+	});
+
 	it('stops at a style inheritance cycle', () => {
 		const cyclic = catalog(
 			style('A', '<w:basedOn w:val="B"/>') + style('B', `<w:basedOn w:val="A"/>${mar(30, 40)}`),
