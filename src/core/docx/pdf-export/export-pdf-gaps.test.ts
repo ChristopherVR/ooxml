@@ -93,11 +93,11 @@ async function makeDocx(
 }
 
 describe('Word table borders in PDF', () => {
-	const table = (style: string) =>
+	const table = (style: string, side: 'top' | 'right' = 'top') =>
 		makeDocx(`<w:tbl><w:tblPr><w:tblW w:type="dxa" w:w="2000"/></w:tblPr>
 <w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid>
 <w:tr><w:tc><w:tcPr><w:tcW w:type="dxa" w:w="2000"/><w:tcBorders>
-<w:top w:val="${style}" w:sz="4" w:color="AB1000"/></w:tcBorders></w:tcPr>
+<w:${side} w:val="${style}" w:sz="4" w:color="AB1000"/></w:tcBorders></w:tcPr>
 <w:p/></w:tc></w:tr></w:tbl>`);
 
 	it('repeats the 2.4 pt short-dash mask and crops the last tile', async () => {
@@ -107,6 +107,22 @@ describe('Word table borders in PDF', () => {
 		expect(pdf.raw).toContain('/Subtype /Image /Width 6 /Height 1 /ColorSpace /DeviceGray');
 		expect(pdf.content.match(/2\.4 0 0 [\d.]+ [\d.]+ [\d.]+ cm\n\/Im0 Do/g)).toHaveLength(41);
 		expect(pdf.content).toContain('1.56 0 0 0.47998 170.42 719.52 cm\n/Im1 Do');
+	});
+
+	it('tiles the right edge down to the bottom of its cell', async () => {
+		const { model } = await table('dashSmallGap', 'right');
+		const { bytes } = await exportDocxPdf(model, { measurer });
+		const pdf = inspect(bytes);
+		expect(pdf.raw).toContain('/Subtype /Image /Width 1 /Height 6 /ColorSpace /DeviceGray');
+		const tiles = [...pdf.content.matchAll(/0\.48 0 0 ([\d.]+) 171\.74 ([\d.]+) cm\n\/Im\d+ Do/g)];
+		expect(tiles.slice(0, 4).map((tile) => tile.slice(1).map(Number))).toEqual([
+			[2.4, 717.6],
+			[2.4, 715.2],
+			[2.424, 712.78],
+			[2.4, 710.38],
+		]);
+		expect(tiles).toHaveLength(5);
+		expect(pdf.content).not.toMatch(/\[[\d.]+ [\d.]+\] 0 d/);
 	});
 
 	it('preserves vector strokes for ordinary dashes and for PDF/A-1', async () => {

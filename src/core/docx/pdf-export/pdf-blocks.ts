@@ -21,7 +21,7 @@ import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { DocxPdfHooks } from './pdf-hooks';
 import type { DocxPdfPictures } from './pdf-pictures';
 import { paintPageCellBorders } from './pdf-page-cell-border';
-import { paintShortDashTopBorder } from './pdf-short-dash-border';
+import { paintShortDashCellBorder } from './pdf-short-dash-border';
 import { paintPageTextFrameBorders } from './pdf-text-frame-border';
 import { cssRgba, fillWith, type DocxPdfText } from './pdf-text';
 import { inWordPdfPagePoints, wordPdfBorderPx, wordPdfPx } from './pdf-units';
@@ -677,18 +677,17 @@ function paintTable(
 				const bottom = resolve(borders?.bottom);
 				const left = resolve(borders?.left);
 				const right = resolve(borders?.right);
+				const cell = { columnX: originX, x, y: rowY, width, height };
 				if (
 					!pageCoordinates ||
 					painter.opaqueBorders ||
-					!paintShortDashTopBorder(
+					!paintShortDashCellBorder(
 						page,
+						pageHeight,
+						'top',
 						borders?.top,
 						lastCell ? borders?.right : undefined,
-						pageHeight,
-						originX,
-						x,
-						rowY,
-						width,
+						cell,
 					)
 				)
 					drawTableBorder(page, top, x, rowY, width, true);
@@ -700,7 +699,19 @@ function paintTable(
 					height,
 					borderGridHeight,
 				);
-				if (lastCell)
+				if (
+					lastCell &&
+					(!pageCoordinates ||
+						painter.opaqueBorders ||
+						!paintShortDashCellBorder(
+							page,
+							pageHeight,
+							'right',
+							borders?.right,
+							borders?.top,
+							cell,
+						))
+				)
 					drawTableVerticalBorder(
 						painter,
 						right,

@@ -838,8 +838,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       MS-OI29500 17.4.80. This also sets the height of a header's table when it pushes body text down.
 - [x] **P2** Reserve top border space in table row layout for text, nested tables and anchors.
       Native probes verify automatic, minimum and exact heights with shared and outside top edges.
-- [ ] **P2** Match the PDF short-dash border tile pattern, phase and endpoints used by Word.
-      The top edge of `tdf136613` now matches at 96 DPI. The right edge still differs.
+- [x] **P2** Match the PDF short-dash tile pattern and phase for the top and right edges in
+      `tdf136613`. Both edges match native Word at 96 DPI.
+- [ ] **P2** Match short-dash left and bottom table borders and their corners in PDF. Native
+      controls with intersecting short dashes still differ at some endpoints.
 - [ ] **P2** Footnote tables continue at whole-row boundaries. Layout within a split row
       and vertical merges spanning a note continuation need native verification.
 - [x] **P2** Absorb a final manual page break carried by the section-ending paragraph when

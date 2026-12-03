@@ -48,6 +48,8 @@ directly. Word opened `clearing-break-with-fly.docx` using Open and Repair, then
 For `mathtype.docx`, Word rendered the document through Microsoft Print to PDF after its
 fixed-format exporter returned an error. Both fallback PDFs have digest-checked sidecars
 that identify the recording mode. Compare their page geometry and text with that mode in mind.
+Include DejaVu Sans in the candidate font manifest for these references. Word uses its bold face
+in `tdf136613.docx`, and a substitute changes the line heights and the table's right border.
 
 Use a separate reference directory per renderer. Record with a fixed LibreOffice version and installed font set in an isolated environment with external networking disconnected. The recorder uses a disposable profile with very high macro security and automatic link updates disabled. Each PDF is checked before recording its source hash, PDF hash and LibreOffice version. It resumes from verified PDFs made with the same LibreOffice build. Use `--soffice` for a custom installation path and pass the console binary `soffice.com` on Windows.
 
