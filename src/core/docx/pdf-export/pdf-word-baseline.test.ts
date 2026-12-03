@@ -100,6 +100,16 @@ describe("Word's baselines (wordBaselinePx)", () => {
 		]);
 	});
 
+	it('converts a half-row top margin to the physical printer row before adding ascent', () => {
+		// The native Times New Roman 14 pt probes vary the top margin by one twip.
+		const height = 134.1552734375;
+		const ascent = 108.91927083333334;
+		expect([1133, 1134, 1135].map((twips) => baseline(twips / 2.4, height, ascent))).toEqual([
+			581, 581, 582,
+		]);
+		expect(baseline(1134 / 2.4 + height, height, ascent)).toBe(716);
+	});
+
 	it('stands a line whose height has a larger fraction on its bottom row', () => {
 		// Calibri 11 pt: 111.90 rows a line, 24.62 rows of descent under the baseline.
 		const top = 1417 / 2.4;

@@ -36,16 +36,18 @@ export function wordBaselinePx(
 	const descent = height - ascent;
 	const after = spaceAfterPx * ROWS_PER_PX;
 	let rows: number;
+	// Authored line tops on a half-row use the same physical conversion as text columns.
+	const topRow = isTwipHalfStep(topPx, top) ? physicalDevicePosition(topPx) : row(top);
 	if (after > 1e-6) {
 		const afterRows = row(after);
 		rows =
 			afterRows === 0 && height + after - Math.floor(height + after) >= 0.5
 				? row(top + height + after) - row(descent)
-				: row(top) + Math.max(row(ascent), row(height + after) - afterRows - row(descent));
+				: topRow + Math.max(row(ascent), row(height + after) - afterRows - row(descent));
 	} else {
 		rows =
 			height - Math.floor(height) < 0.5
-				? row(top) + Math.floor((Math.floor(height) + ascent - descent) / 2 + 0.5 - 1e-9)
+				? topRow + Math.floor((Math.floor(height) + ascent - descent) / 2 + 0.5 - 1e-9)
 				: row(top + height) - row(descent);
 	}
 	return rows / ROWS_PER_PX;
@@ -107,16 +109,19 @@ export function wordFrameTextOriginPx(xPx: number): number {
 	return Math.floor(xPx * ROWS_PER_PX + 0.1) / ROWS_PER_PX;
 }
 
-function physicalColumn(xPx: number): number {
-	const columns = xPx * ROWS_PER_PX;
-	const twips = xPx * 15;
-	const physical = row((row(xPx * HIMETRIC_PER_PX) / HIMETRIC_PER_PX) * ROWS_PER_PX);
-	// A twip position can fall below a nominal half-column boundary at single precision.
-	if (
-		Math.abs(twips - Math.round(twips)) < 1e-8 &&
-		Math.abs(columns - Math.floor(columns) - 0.5) < 1e-8
-	)
-		return Math.min(physical, Math.round(Math.fround(xPx) * ROWS_PER_PX));
+function isTwipHalfStep(px: number, steps: number): boolean {
+	const twips = px * 15;
+	return (
+		Math.abs(twips - Math.round(twips)) < 1e-8 && Math.abs(steps - Math.floor(steps) - 0.5) < 1e-8
+	);
+}
+
+function physicalDevicePosition(px: number): number {
+	const steps = px * ROWS_PER_PX;
+	const physical = row((row(px * HIMETRIC_PER_PX) / HIMETRIC_PER_PX) * ROWS_PER_PX);
+	// A twip position can fall below a nominal half-step boundary at single precision.
+	if (isTwipHalfStep(px, steps))
+		return Math.min(physical, Math.round(Math.fround(px) * ROWS_PER_PX));
 	return physical;
 }
 const indentColumns = (widthPx: number) => Math.floor(widthPx * ROWS_PER_PX + 0.5 - 1e-9);
@@ -156,8 +161,8 @@ export function wordTextRunStartColumn(
 		(fragment) => fragment.tab && fragment.xPx + fragment.widthPx <= offsetPx + 1e-6,
 	);
 	if (line.textIndentPx !== undefined || afterTab)
-		return physicalColumn(paragraphXPx) + indentColumns(offsetPx) + rtlShift;
-	return physicalColumn(paragraphXPx + offsetPx) + rtlShift;
+		return physicalDevicePosition(paragraphXPx) + indentColumns(offsetPx) + rtlShift;
+	return physicalDevicePosition(paragraphXPx + offsetPx) + rtlShift;
 }
 
 /** Convert a device column to the coordinate Word writes in a PDF text matrix. */
@@ -222,7 +227,7 @@ export function wordPdfLineXPx(
 			? wordTextRunStartColumn(line, xPx - (fragment.xPx ?? 0), fragment.xPx ?? 0)
 			: exactRight
 				? row(right) - row(fromRight * ROWS_PER_PX)
-				: physicalColumn(xPx);
+				: physicalDevicePosition(xPx);
 		const drawn = wordPdfAxisPx(column, wordPdfPx(pageWidthPx));
 		lastShiftPx = wordPdfCoordinatePx(drawn) - xPx;
 	}
