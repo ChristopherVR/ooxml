@@ -352,6 +352,39 @@ describe('exportDocxPdf graphics', () => {
 		},
 	);
 
+	it.each([
+		['text', ['45.96', '123.74', '173.3', '400.15', '549.1']],
+		['margin', ['45.84', '123.62', '173.18', '400.03', '548.98']],
+		['page', ['45.84', '123.62', '173.18', '400.03', '548.98']],
+	])(
+		'rounds floating table borders from their frame centered against %s',
+		async (anchor, rails) => {
+			const widths = [1555, 992, 4536, 2977];
+			const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
+				.map((side) => `<w:${side} w:val="single" w:sz="4"/>`)
+				.join('');
+			const columns = widths.map((w) => `<w:gridCol w:w="${w}"/>`).join('');
+			const cells = widths
+				.map((w) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr>${para('Text')}</w:tc>`)
+				.join('');
+			const row = `<w:tr><w:trPr><w:trHeight w:val="416"/></w:trPr>${cells}</w:tr>`;
+			const { model } = await docx(
+				para('Heading') +
+					`<w:tbl><w:tblPr><w:tblpPr w:horzAnchor="${anchor}" w:vertAnchor="text" w:tblpXSpec="center" w:tblpY="400"/>
+				<w:tblW w:w="10060" w:type="dxa"/><w:tblLayout w:type="fixed"/>
+				<w:tblBorders>${borders}</w:tblBorders></w:tblPr><w:tblGrid>${columns}</w:tblGrid>${row}${row}</w:tbl>` +
+					para('Below'),
+				{ pageWidthTwips: 11906, pageHeightTwips: 16838, pageMarginTwips: 1417 },
+			);
+			const { bytes } = await exportDocxPdf({ ...model, compatibilityMode: 15 }, { measurer });
+			const { content } = inspect(bytes);
+			const vertical = [...content.matchAll(/^([\d.]+) [\d.]+ 0\.48 ([\d.]+) re\nf\*/gm)];
+			expect([
+				...new Set(vertical.filter((edge) => Number(edge[2]) > 8).map((edge) => edge[1])),
+			]).toEqual(rails);
+		},
+	);
+
 	it('paints an inline text box with Word page coordinates and round corner joins', async () => {
 		const { model } = await docx(`<w:p><w:r><w:drawing><wp:inline>
 			<wp:extent cx="1524000" cy="635000"/><wp:docPr id="1" name="Inline box"/>

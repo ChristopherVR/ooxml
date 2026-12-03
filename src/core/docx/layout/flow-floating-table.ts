@@ -17,6 +17,16 @@ export const FLOATING_TABLE_IN_FLOW_NOTE =
 
 const paragraphAlignmentTwips = { top: -4, center: -8, bottom: -12, inside: -16, outside: -20 };
 
+export function floatingTableWrap(
+	frame: LayoutTableFloating,
+): NonNullable<LayoutTableBox['floating']> {
+	return {
+		...frame.distance,
+		...(frame.alignH ? {} : { positionedByOffset: true }),
+		...(frame.alignH === 'center' ? { centeringAnchor: frame.relativeFromH } : {}),
+	};
+}
+
 export function floatingTablePosition(
 	cursor: PageCursor,
 	frame: LayoutTableFloating,
@@ -185,10 +195,7 @@ export function placeFloatingTable(
 		yPx: 0,
 		heightPx,
 		rows,
-		floating: {
-			...frame.distance,
-			...(frame.alignH ? {} : { positionedByOffset: true }),
-		},
+		floating: floatingTableWrap(frame),
 	};
 	cursor.place(box, 0, topPx - page.marginTopPx - cursor.y);
 	return true;

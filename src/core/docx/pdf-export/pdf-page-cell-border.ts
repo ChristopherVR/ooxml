@@ -1,9 +1,9 @@
 import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
-import type { LayoutBorder } from '../layout/input';
+import type { LayoutBorder, LayoutTableFloating } from '../layout/input';
 import type { LayoutCellGeometry } from '../layout/result';
 import { cssRgba } from './pdf-css-color';
 import { floorWordPdfPx, inWordPdfPagePoints, wordPdfPx } from './pdf-units';
-import { wordPdfPageBaselinePx, wordPdfPageColumnPx } from './pdf-word-baseline';
+import { wordPdfColumnRows, wordPdfPageBaselinePx, wordPdfPageColumnPx } from './pdf-word-baseline';
 
 /** Word snaps page-level table borders to printer rows and columns before painting. */
 export function paintPageCellBorders(
@@ -20,6 +20,7 @@ export function paintPageCellBorders(
 		firstRow,
 		lastRow,
 		positionedByOffset,
+		centeringAnchor,
 		previousRightCell,
 	}: {
 		firstCell: boolean;
@@ -27,6 +28,7 @@ export function paintPageCellBorders(
 		firstRow: boolean;
 		lastRow: boolean;
 		positionedByOffset: boolean;
+		centeringAnchor: LayoutTableFloating['relativeFromH'] | undefined;
 		previousRightCell: LayoutCellGeometry | undefined;
 	},
 ): boolean {
@@ -35,9 +37,13 @@ export function paintPageCellBorders(
 	if (Object.values(borders).some((border) => border.style !== 'solid' || border.compound))
 		return false;
 	const pt = 0.75;
-	// Word floors the left edge of an offset-positioned table, then rounds local grid edges.
-	const gridX = positionedByOffset ? tableX : columnX;
-	const gridColumn = positionedByOffset ? floorWordPdfPx(gridX) : wordPdfPx(gridX);
+	// Floating offsets and centered frames round their origin separately from the cell grid.
+	const gridX = positionedByOffset || centeringAnchor ? tableX : columnX;
+	const gridColumn = positionedByOffset
+		? floorWordPdfPx(gridX)
+		: centeringAnchor && centeringAnchor !== 'column'
+			? (wordPdfColumnRows(gridX) * 96) / 600
+			: wordPdfPx(gridX);
 	const pageX = (x: number) =>
 		wordPdfPageColumnPx(gridColumn + wordPdfPx(x - gridX), page.width / pt) * pt;
 	const pageY = (offset: number) => (pageHeight - wordPdfPageBaselinePx(offset, pageHeight)) * pt;

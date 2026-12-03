@@ -434,6 +434,7 @@ function paintTable(
 							firstRow: rowIndex === 0,
 							lastRow,
 							positionedByOffset: box.floating?.positionedByOffset === true,
+							centeringAnchor: box.floating?.centeringAnchor,
 							previousRightCell,
 						},
 					)

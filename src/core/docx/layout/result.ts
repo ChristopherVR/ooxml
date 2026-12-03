@@ -245,6 +245,8 @@ export interface LayoutTableBox {
 		leftPx: number;
 		/** The horizontal position uses a numeric offset from its anchor. */
 		positionedByOffset?: true;
+		/** The horizontal region used to center the frame. */
+		centeringAnchor?: import('./input').LayoutTableFloating['relativeFromH'];
 	};
 	/** Source outer edges repainted at each measured nested physical fragment. */
 	fragmentEdges?: {

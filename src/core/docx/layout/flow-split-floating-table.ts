@@ -1,4 +1,4 @@
-import { floatingTablePosition } from './flow-floating-table';
+import { floatingTablePosition, floatingTableWrap } from './flow-floating-table';
 import { nestedFrameProfile, tableFrameWidth } from './nested-frame-profile';
 import type { LayoutTable, LayoutTableFloating } from './input';
 import { PageCursor } from './page-cursor';
@@ -86,9 +86,8 @@ export function placeSplitFloatingTable(
 					xPx: xPx - cursor.page.marginLeftPx - cursor.column.xPx,
 					widthPx: box.widthPx ?? paintedWidth,
 					floating: {
-						...frame.distance,
+						...floatingTableWrap(frame),
 						topPx: frame.distance.topPx - wrapInset,
-						...(frame.alignH ? {} : { positionedByOffset: true }),
 					},
 				},
 				0,
