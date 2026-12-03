@@ -46,9 +46,9 @@ export interface PdfFontFile {
 }
 
 export class PdfEmbeddedFont implements PdfCidFont {
-	readonly #cids = new Map<number, number>();
+	readonly #cids = new Map<number | string, number>();
 	readonly #used: number[] = [];
-	readonly #codes: number[] = [];
+	readonly #codes: (number | string)[] = [];
 	readonly family: string;
 	readonly bold: boolean;
 	readonly italic: boolean;
@@ -118,11 +118,18 @@ export class PdfEmbeddedFont implements PdfCidFont {
 	 * without the `pairKerning` reader.
 	 */
 	kern(left: string, right: string): number {
+		return this.kernGlyphs(this.#glyph(left), this.#glyph(right));
+	}
+	kernGlyphs(first: number, second: number): number {
 		if (this.#pairs === null) this.#pairs = this.pairKerning?.(this.font);
-		const first = this.#glyph(left);
-		const second = this.#glyph(right);
 		if (!this.#pairs || !first || !second) return 0;
 		return this.#pairs(first, second) / this.font.unitsPerEm;
+	}
+	pdfGlyphWidth(glyph: number): number {
+		return this.roundWidths(this.font.advance(glyph) * (1000 / this.font.unitsPerEm));
+	}
+	glyphWidth(glyph: number): number {
+		return this.font.advance(glyph) / this.font.unitsPerEm;
 	}
 	#glyph(char: string): number {
 		const code = char.codePointAt(0)!;
@@ -140,16 +147,18 @@ export class PdfEmbeddedFont implements PdfCidFont {
 		for (const char of text) out += this.encodeGlyph(this.#glyph(char), char);
 		return out;
 	}
-	/** One glyph as the hex digits of a CID, standing for `char` in the ToUnicode map. */
-	encodeGlyph(glyph: number, char: string): string {
+	/** One glyph as the hex digits of a CID, standing for `text` in the ToUnicode map. */
+	encodeGlyph(glyph: number, text: string): string {
 		// Each character drawn with glyph 0 (the missing-glyph box) has a CID of its own, as in Word's
 		// PDFs: the ToUnicode map gives the character, the subset a copy of glyph 0 there.
-		const rawCode = char === ' ' ? 32 : char.codePointAt(0)!;
+		const rawCode = text.codePointAt(0)!;
 		const code =
-			this.font.symbolEncoded && rawCode >= 0xf000 && rawCode <= 0xf0ff
-				? (this.symbolUnicode?.(this.family, rawCode) ?? rawCode)
-				: rawCode;
-		const key = glyph || -code - 1;
+			text !== String.fromCodePoint(rawCode)
+				? text
+				: this.font.symbolEncoded && rawCode >= 0xf000 && rawCode <= 0xf0ff
+					? (this.symbolUnicode?.(this.family, rawCode) ?? rawCode)
+					: rawCode;
+		const key = typeof code === 'string' ? `${glyph}:${code}` : glyph || -code - 1;
 		let cid = this.#cids.get(key);
 		if (cid === undefined) {
 			cid = this.#used.length + 1;

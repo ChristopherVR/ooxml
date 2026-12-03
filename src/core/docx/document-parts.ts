@@ -228,6 +228,9 @@ export async function parseDocumentParts(
 		...(settings.compatibilityMode !== undefined
 			? { compatibilityMode: settings.compatibilityMode }
 			: {}),
+		...(settings.enableOpenTypeFeatures !== undefined
+			? { enableOpenTypeFeatures: settings.enableOpenTypeFeatures }
+			: {}),
 		...(settings.overrideTableStyleFontSizeAndJustification === undefined
 			? {}
 			: {

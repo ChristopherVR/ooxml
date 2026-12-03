@@ -146,7 +146,7 @@ export interface DocumentModel {
 	paragraphStyles?: ParagraphStyleCatalog;
 	/** Defaults and named exceptions for built-in styles absent from the explicit catalog. */
 	latentStyles?: LatentStyles;
-	/** A DOCX package with no styles part inherits Word's Normal template for display. */
+	/** A DOCX package with no document defaults inherits Word's Normal template for display. */
 	usesImplicitNormalStyle?: true;
 	/** Display fallback metadata from the source font table, keyed by lowercase family name. */
 	fontFallbacks?: ReadonlyMap<string, import('./font-table').FontFallback>;
@@ -196,6 +196,8 @@ export interface DocumentModel {
 	footnotes?: Note[];
 	/** Saved Word layout compatibility mode; native mode15 footnotes use independent columns. */
 	compatibilityMode?: number;
+	/** Word's compatibility switch for optional OpenType features, including ligatures. */
+	enableOpenTypeFeatures?: boolean;
 	/** Use the ISO paragraph justification precedence inside tables (MS-DOCX 2.3.1). */
 	overrideTableStyleFontSizeAndJustification?: boolean;
 	/**

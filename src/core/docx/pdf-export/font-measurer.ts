@@ -16,6 +16,8 @@ import {
 } from '../../text/font-metrics/vertical-metrics';
 import type { PdfPairKerning, PdfSymbolGlyph } from '../../pdf/write/pdf-embedded-font';
 import { pairKerning, type PairKerning } from '../../text/truetype/kerning';
+import { substituteLigatures } from '../../text/truetype/ligature-substitution';
+import { ligatureFeatureTags } from '../ligatures';
 import { smallCapsRuns } from '../caps-display';
 import { DocxPdfFontFiles, type DocxPdfFontMatch, type FontFace } from './font-files';
 
@@ -155,8 +157,20 @@ export function createFontFileMeasurer(
 		const { font } = face;
 		const pairs = kern ? kernOf(face) : undefined;
 		const symbolGlyph = options.symbolGlyph;
+		const shaped =
+			spec.ligatures && !font.symbolEncoded
+				? substituteLigatures(font, text, ligatureFeatureTags(spec.ligatures))
+				: undefined;
 		let units = 0;
 		let previous = 0;
+		if (shaped) {
+			for (const { glyph } of shaped) {
+				units += font.advance(glyph);
+				if (pairs && previous) units += pairs(previous, glyph);
+				previous = glyph;
+			}
+			return { em: units / font.unitsPerEm, hasMissing: false };
+		}
 		let missing = '';
 		for (let i = 0; i < text.length; i++) {
 			let code = text.charCodeAt(i);
@@ -205,7 +219,7 @@ export function createFontFileMeasurer(
 		if (!face) return estimate.widthOf(text, spec);
 		const kern = spec.kerning === 'normal';
 		if (!spec.smallCaps) {
-			const emKey = `${spec.family}\u0000${spec.fallback ?? ''}\u0000${spec.bold ? 1 : 0}${spec.italic ? 1 : 0}${kern ? 1 : 0}\u0000${text}`;
+			const emKey = `${spec.family}\u0000${spec.fallback ?? ''}\u0000${spec.bold ? 1 : 0}${spec.italic ? 1 : 0}${kern ? 1 : 0}\u0000${spec.ligatures ?? ''}\u0000${text}`;
 			const cachedEm = emWidths.get(emKey);
 			if (cachedEm !== undefined) return cachedEm * spec.sizePx;
 			const res = faceWidth(text, face, spec, kern);
@@ -236,7 +250,7 @@ export function createFontFileMeasurer(
 		files,
 		families,
 		widthOf(text, spec) {
-			const cacheKey = `${spec.family}\u0000${spec.fallback?.alternate ?? ''}\u0000${spec.fallback?.panose ?? ''}\u0000${spec.sizePx}\u0000${spec.bold ? 1 : 0}${spec.italic ? 1 : 0}${spec.kerning === 'normal' ? 1 : 0}${spec.smallCaps ? 1 : 0}\u0000${text}`;
+			const cacheKey = `${spec.family}\u0000${spec.fallback?.alternate ?? ''}\u0000${spec.fallback?.panose ?? ''}\u0000${spec.sizePx}\u0000${spec.bold ? 1 : 0}${spec.italic ? 1 : 0}${spec.kerning === 'normal' ? 1 : 0}${spec.smallCaps ? 1 : 0}\u0000${spec.ligatures ?? ''}\u0000${text}`;
 			let width = widths.get(cacheKey);
 			if (width === undefined) {
 				width = measure(text, spec);

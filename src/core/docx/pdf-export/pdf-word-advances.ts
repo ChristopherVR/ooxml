@@ -9,12 +9,14 @@ import {
 	type LayoutLine,
 } from '../layout/index';
 import type { PdfCidFont } from '../../pdf/write/pdf-cid-font';
-import type { PdfFontSet } from '../../pdf/write/pdf-embedded-font';
+import type { PdfEmbeddedFont, PdfFontSet } from '../../pdf/write/pdf-embedded-font';
 import type { PdfTextSpacing } from '../../pdf/write/pdf-vector';
+import type { GlyphCluster } from '../../text/truetype/ligature-substitution';
 import type { CompatibilityGeneration } from '../compatibility';
 import { encodeWinAnsi } from '../../pdf/write/pdf-fonts';
 import { isSymbolEncodedFont } from '../../text/index';
 import { roundWordPdfAdvance } from './pdf-units';
+import { pdfLigatureGlyphs } from './pdf-ligatures';
 import {
 	wordPdfFontSizePx,
 	wordPdfTextRunColumnPx,
@@ -227,7 +229,15 @@ function resolveEligibleFont(
 	fragment: LayoutFragment,
 	text: string,
 	fonts: PdfFontSet,
-): { font: PdfCidFont; sizePx: number; chars: string[]; kerns: number[] | undefined } | undefined {
+):
+	| {
+			font: PdfEmbeddedFont;
+			sizePx: number;
+			chars: string[];
+			shaped: GlyphCluster[] | undefined;
+			kerns: number[] | undefined;
+	  }
+	| undefined {
 	if (
 		fragment.contentControlTag ||
 		fragment.object ||
@@ -245,16 +255,18 @@ function resolveEligibleFont(
 	if (!fonts.prefers(family) && ascii !== undefined) return undefined;
 	const font = fonts.pick(family, bold, italic, text);
 	if (!font) return undefined;
-	const chars = [...text];
+	const shaped = pdfLigatureGlyphs(font, text, fragment.ligatures);
+	const chars = shaped?.map(({ text }) => text) ?? [...text];
 	const kerns =
 		kerningMode(fragment.kerningThresholdPt, fragment.fontSizePt) === 'normal' && font.kern
 			? chars.map((char, index) => {
 					const next = chars[index + 1];
-					return next === undefined ? 0 : (font.kern?.(char, next) ?? 0);
+					if (next === undefined) return 0;
+					return shaped
+						? font.kernGlyphs(shaped[index]!.glyph, shaped[index + 1]!.glyph)
+						: font.kern(char, next);
 				})
 			: undefined;
-	// Kerned ligatures need the shaped glyph sequence before this grid can place them.
-	if (fragment.ligatures && fragment.ligatures !== 'none' && kerns?.some(Boolean)) return undefined;
 	const sizePt = fragment.fontSizePt ?? DEFAULT_FONT_SIZE_PT;
 	const sizePx = (sizePt * 96) / 72;
 	const length = chars.length;
@@ -262,10 +274,13 @@ function resolveEligibleFont(
 	const baseSpacing = baseCharacterSpacing(fragment, length);
 	if (Math.abs(baseSpacing) > 1e-6) return undefined;
 	const natural =
-		(font.width(text) + (kerns?.reduce((width, kern) => width + kern, 0) ?? 0)) * sizePx;
+		((shaped?.reduce((width, cluster) => width + font.glyphWidth(cluster.glyph), 0) ??
+			font.width(text)) +
+			(kerns?.reduce((width, kern) => width + kern, 0) ?? 0)) *
+		sizePx;
 	const target = fragment.widthPx - (fragment.kernAfterPx ?? 0) - spacing * length;
 	if (!(natural > 0) || Math.abs(target / natural - 1) > 1e-3) return undefined;
-	return { font, sizePx, chars, kerns };
+	return { font, sizePx, chars, shaped, kerns };
 }
 
 function planLine(
@@ -409,7 +424,7 @@ function planLine(
 			flush();
 			continue;
 		}
-		const { font, sizePx, chars, kerns } = resolved;
+		const { font, sizePx, chars, shaped, kerns } = resolved;
 		if (
 			runFont !== font ||
 			Math.abs(runSizePx - sizePx) > 1e-6 ||
@@ -455,13 +470,18 @@ function planLine(
 				if (ci) (inlineMatrixStarts ??= []).push(runNominal.length);
 				recordGroup(fragment, dash);
 			}
-			const w = font.width(char);
+			const glyph = shaped?.[ci]?.glyph;
+			const w = glyph === undefined ? font.width(char) : font.glyphWidth(glyph);
 			const kern =
 				ci === chars.length - 1 ? (fragment.kernAfterPx ?? 0) / sizePx : (kerns?.[ci] ?? 0);
 			runNominal.push((w + kern) * sizePx * ROWS_PER_PX);
 			runBase.push(roundDevice(w * ppem) + Math.round(kern * ppem));
 			runCut.push(tagCut ? tagCut.level + (ci >= chars.length - tagCut.tail ? 1 : 0) : 0);
-			runWidthEm.push(font.pdfWidth?.(char) ?? Math.round(w * 1000));
+			runWidthEm.push(
+				glyph === undefined
+					? (font.pdfWidth?.(char) ?? Math.round(w * 1000))
+					: font.pdfGlyphWidth(glyph),
+			);
 		}
 		let glyphCount = chars.length;
 		let endLayoutX = fragment.xPx + fragment.widthPx;
@@ -596,7 +616,8 @@ export function applyWordPlacement(
 		pageHeightPx,
 		compatibility,
 	);
-	if (!placed || placed.adjustments.length !== [...shown].length) return undefined;
+	if (!placed || placed.adjustments.length !== (options.glyphs?.length ?? [...shown].length))
+		return undefined;
 	options.character = placed.characterSpacingPx;
 	options.scale = 100;
 	options.adjustments = placed.adjustments;

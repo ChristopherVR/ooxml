@@ -7,6 +7,7 @@
 import { zlibCompress } from '../../opc/index';
 import { pdfLiteral, usesBuiltInEncoding } from './pdf-fonts';
 import type { PdfCidFont } from './pdf-cid-font';
+import type { GlyphCluster } from '../../text/truetype/ligature-substitution';
 import {
 	fileIdentifier,
 	infoDates,
@@ -92,6 +93,8 @@ export interface PdfTextSpacing {
 	scale?: number;
 	/** Embedded text only: the glyph to write for a one-character text (a colour layer). */
 	glyph?: number;
+	/** Shaped glyphs and the original Unicode text each represents. */
+	glyphs?: readonly GlyphCluster[];
 	/** Invisible text (render mode 3): selectable and searchable over a picture of it. */
 	invisible?: boolean;
 	/** Horizontal shear of the text matrix (a synthetic oblique): the glyphs lean right by this slope. */
@@ -390,13 +393,18 @@ export class PdfVectorPage {
 		const name = resourceName(font, this.embeddedFonts, this.#embeddedFontNames, 'E');
 		const drawSize = spacing.drawSize ?? size;
 		const word = spacing.word ? -(spacing.word * 1000) / drawSize : 0;
-		const chars = [...text];
+		const glyphs = spacing.glyphs;
+		const chars = glyphs?.map((cluster) => cluster.text) ?? [...text];
 		const adjustments = spacing.adjustments;
 		const corrections =
 			adjustments || drawSize === size
 				? undefined
 				: sizeCorrections(
-						chars.map((char) => font.pdfWidth?.(char) ?? Math.round(font.width(char) * 1000)),
+						chars.map((char, index) =>
+							glyphs && font.pdfGlyphWidth
+								? font.pdfGlyphWidth(glyphs[index]!.glyph)
+								: (font.pdfWidth?.(char) ?? Math.round(font.width(char) * 1000)),
+						),
 						size,
 						drawSize,
 					);
@@ -404,8 +412,8 @@ export class PdfVectorPage {
 		const parts: string[] = [];
 		let run = '';
 		chars.forEach((char, index) => {
-			run +=
-				spacing.glyph === undefined ? font.encode(char) : font.encodeGlyph!(spacing.glyph, char);
+			const glyph = glyphs?.[index]?.glyph ?? spacing.glyph;
+			run += glyph === undefined ? font.encode(char) : font.encodeGlyph!(glyph, char);
 			const offset = adjustments
 				? (adjustments[index] ?? 0)
 				: (corrections?.[index] ?? 0) + (kerning?.[index] ?? 0) + (char === ' ' ? word : 0);

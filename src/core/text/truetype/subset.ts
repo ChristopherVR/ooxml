@@ -42,10 +42,11 @@ export function subsetTrueType(font: TrueTypeFont, used: readonly number[]): Tru
 		mapped.set(glyph, glyphs.length);
 		glyphs.push(glyph);
 	};
-	// Each 0 in the list is a copy of .notdef of its own (a CID for one missing character).
+	// Each CID keeps its own slot, including repeated glyphs with different Unicode mappings.
 	for (const glyph of used) {
-		if (glyph) add(glyph);
-		else glyphs.push(0);
+		if (glyph < 0 || glyph >= font.glyphCount) continue;
+		if (!mapped.has(glyph)) mapped.set(glyph, glyphs.length);
+		glyphs.push(glyph);
 	}
 	// Close over composite components; the list grows while it is walked.
 	for (let index = 1; index < glyphs.length; index++)

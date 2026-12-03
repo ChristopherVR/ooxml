@@ -35,13 +35,16 @@ export function drawColourText(
 	color: string | undefined,
 ): boolean {
 	const of = layers(font);
-	const chars = [...text];
+	const glyphs = spacing.glyphs;
+	const chars = glyphs?.map(({ text }) => text) ?? [...text];
+	const glyph = (index: number) =>
+		glyphs?.[index]?.glyph ?? font.glyphOf(chars[index]!.codePointAt(0)!);
 	const ink = cssRgba(color) ?? cssRgba('#000000');
-	if (!of || !ink || !chars.some((char) => of(font.glyphOf(char.codePointAt(0)!)))) return false;
+	if (!of || !ink || !chars.some((_, index) => of(glyph(index)))) return false;
 	const fill = [ink.r, ink.g, ink.b] as const;
 	const scale = (spacing.scale ?? 100) / 100;
 	const advance = (char: string, index: number) =>
-		(font.width(char) * sizePx +
+		((glyphs ? font.glyphWidth(glyph(index)) : font.width(char)) * sizePx +
 			(spacing.character ?? 0) +
 			(char === ' ' ? (spacing.word ?? 0) : 0) +
 			((spacing.kerning?.[index] ?? 0) * sizePx) / 1000) *
@@ -54,10 +57,11 @@ export function drawColourText(
 			page.embeddedText(font, sizePx, segment, y, chars.slice(start, end).join(''), {
 				...spacing,
 				...(spacing.kerning ? { kerning: spacing.kerning.slice(start, end) } : {}),
+				...(glyphs ? { glyphs: glyphs.slice(start, end) } : {}),
 			});
 	};
 	chars.forEach((char, index) => {
-		const parts = of(font.glyphOf(char.codePointAt(0)!));
+		const parts = of(glyph(index));
 		if (parts) {
 			flush(index);
 			parts.forEach((layer, order) => {

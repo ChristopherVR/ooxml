@@ -12,6 +12,7 @@ export const WORD_COMPAT_URI = 'http://schemas.microsoft.com/office/word';
 export interface CompatibilitySettings {
 	/** `w:compatSetting[@w:name="compatibilityMode"]`, a positive integer. */
 	compatibilityMode?: number;
+	enableOpenTypeFeatures?: boolean;
 	overrideTableStyleFontSizeAndJustification?: boolean;
 	/** `w:compat/w:doNotUseHTMLParagraphAutoSpacing`. */
 	doNotUseHtmlParagraphAutoSpacing?: boolean;
@@ -44,11 +45,13 @@ export function readCompatibilitySettings(compat: XmlElement | undefined): Compa
 			'val',
 		);
 	const mode = Number(value('compatibilityMode'));
+	const openType = parseOnOff(value('enableOpenTypeFeatures'));
 	const override = parseOnOff(value('overrideTableStyleFontSizeAndJustification'));
 	const trackBottomHyphenation = parseOnOff(value('useWord2013TrackBottomHyphenation'));
 	const allowBottomHyphenation = parseOnOff(value('allowHyphenationAtTrackBottom'));
 	return {
 		...(Number.isInteger(mode) && mode > 0 ? { compatibilityMode: mode } : {}),
+		...(openType === undefined ? {} : { enableOpenTypeFeatures: openType }),
 		...(override === undefined ? {} : { overrideTableStyleFontSizeAndJustification: override }),
 		...(trackBottomHyphenation === undefined
 			? {}
@@ -80,6 +83,11 @@ export function compatibilityProfile(settings: CompatibilitySettings): Compatibi
 		doNotUseHtmlParagraphAutoSpacing: settings.doNotUseHtmlParagraphAutoSpacing === true,
 		doNotExpandShiftReturn: settings.doNotExpandShiftReturn === true,
 	};
+}
+
+/** Word 2010's OpenType features are opt-in. Later compatibility modes enable them by default. */
+export function enablesOpenTypeFeatures(settings: CompatibilitySettings): boolean {
+	return settings.enableOpenTypeFeatures ?? (settings.compatibilityMode ?? 15) >= 15;
 }
 
 /**

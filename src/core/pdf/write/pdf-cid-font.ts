@@ -13,12 +13,14 @@ export interface PdfCidFont {
 	width(text: string): number;
 	/** The PDF width for a glyph when the exporter specifies its own rounding. */
 	readonly pdfWidth?: (char: string) => number;
+	/** The PDF width for an explicitly selected glyph. */
+	pdfGlyphWidth?(glyph: number): number;
 	/** The pair adjustment between two characters in em units (negative pulls them together). */
 	kern?(left: string, right: string): number;
 	/** `text` as the hex digits of 2-byte CIDs (no angle brackets); marks the glyphs as used. */
 	encode(text: string): string;
-	/** One glyph as the hex digits of a CID, standing for `char` in the ToUnicode map. */
-	encodeGlyph?(glyph: number, char: string): string;
+	/** One glyph as the hex digits of a CID, standing for `text` in the ToUnicode map. */
+	encodeGlyph?(glyph: number, text: string): string;
 	/** Everything the PDF needs to write the font objects. */
 	build(): PdfFontParts;
 }
@@ -47,7 +49,7 @@ const utf16 = (code: number) => {
 };
 
 /** A ToUnicode CMap sending CID `index + 1` to `codes[index]`. */
-export function toUnicodeCMap(codes: readonly number[]): string {
+export function toUnicodeCMap(codes: readonly (number | string)[]): string {
 	const lines = [
 		'/CIDInit /ProcSet findresource begin',
 		'12 dict begin',
@@ -62,7 +64,13 @@ export function toUnicodeCMap(codes: readonly number[]): string {
 	for (let start = 0; start < codes.length; start += 100) {
 		const chunk = codes.slice(start, start + 100);
 		lines.push(`${chunk.length} beginbfchar`);
-		chunk.forEach((code, index) => lines.push(`<${hex4(start + index + 1)}> <${utf16(code)}>`));
+		chunk.forEach((code, index) => {
+			const destination =
+				typeof code === 'number'
+					? utf16(code)
+					: Array.from(code, (char) => utf16(char.codePointAt(0)!)).join('');
+			lines.push(`<${hex4(start + index + 1)}> <${destination}>`);
+		});
 		lines.push('endbfchar');
 	}
 	lines.push('endcmap', 'CMapName currentdict /CMap defineresource pop', 'end', 'end');

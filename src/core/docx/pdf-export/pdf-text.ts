@@ -40,6 +40,7 @@ import type { DocxPdfReportBuilder } from './pdf-report';
 import { smallCapsRuns } from '../caps-display';
 import { wordPdfPx } from './pdf-units';
 import { paintFlatTextScene } from './pdf-text-scenes';
+import { pdfLigatureGlyphs } from './pdf-ligatures';
 
 export { cssRgba };
 
@@ -384,9 +385,9 @@ export class DocxPdfText {
 		const italic = !!font.italic;
 		const spacing = fragment.characterSpacingPx ?? 0;
 		const length = [...text].length;
-		const fit = (natural: number) => {
+		const fit = (natural: number, glyphCount = length) => {
 			// The pair kerning with the next fragment's first glyph is part of the width, not of this text.
-			const target = fragment.widthPx - (fragment.kernAfterPx ?? 0) - spacing * length;
+			const target = fragment.widthPx - (fragment.kernAfterPx ?? 0) - spacing * glyphCount;
 			if (!(natural > 0) || !(target > 0)) return 100;
 			return Math.min(200, Math.max(50, (target / natural) * 100));
 		};
@@ -433,15 +434,30 @@ export class DocxPdfText {
 				: undefined;
 		if (embedded) {
 			// Kerned text is drawn pair by pair at the nominal widths (Word applies no scaling for it).
-			const kerning = font.kerning === 'normal' ? pairAdjustments(embedded, text) : undefined;
+			const shaped = pdfLigatureGlyphs(embedded, text, fragment.ligatures);
+			const glyphs =
+				shaped && space ? [...shaped, { glyph: embedded.glyphOf(32), text: ' ' }] : shaped;
+			const kerning =
+				font.kerning !== 'normal'
+					? undefined
+					: shaped
+						? shaped.map(({ glyph }, index) => {
+								const next = shaped[index + 1];
+								return next ? embedded.kernGlyphs(glyph, next.glyph) * 1000 : 0;
+							})
+						: pairAdjustments(embedded, text);
 			const kerned = kerning ? kerning.reduce((sum, value) => sum + value, 0) / 1000 : 0;
-			const scale = fit((embedded.width(text) + kerned) * sizePx);
+			const natural =
+				shaped?.reduce((width, cluster) => width + embedded.glyphWidth(cluster.glyph), 0) ??
+				embedded.width(text);
+			const scale = fit((natural + kerned) * sizePx, shaped?.length);
 			// The family has no bold face: thicken the regular one, as Word does.
 			const embolden = this.emboldenMissingBold && bold && !embedded.bold;
 			const options: PdfTextSpacing = {
 				...(embolden ? { emboldened: true } : {}),
 				character: spacing,
 				...(kerning?.some(Boolean) ? { kerning } : {}),
+				...(glyphs ? { glyphs } : {}),
 				scale,
 				// The family has no italic face: slant the regular one, as Word does.
 				...(italic && !embedded.italic ? { skew: SYNTHETIC_ITALIC_SKEW } : {}),
@@ -509,7 +525,7 @@ export class DocxPdfText {
 				!this.colour?.drawColourText(page, embedded, sizePx, x, y, shown, options, fragment.color)
 			) {
 				if (placement?.matrixRestarts) {
-					const chars = [...shown];
+					const chars = glyphs?.map(({ text }) => text) ?? [...shown];
 					const matrices = [
 						{ offset: 0, xPx: x, characterSpacingPx: placement.characterSpacingPx },
 						...placement.matrixRestarts,
@@ -520,6 +536,7 @@ export class DocxPdfText {
 							...options,
 							character: characterSpacingPx,
 							adjustments: placement.adjustments.slice(offset, end),
+							...(glyphs ? { glyphs: glyphs.slice(offset, end) } : {}),
 						});
 					}
 				} else page.embeddedText(embedded, sizePx, x, y, shown, options);

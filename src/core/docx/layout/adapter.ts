@@ -77,6 +77,7 @@ import {
 	addsParagraphSpacing,
 	attachesFootnotesToBodyColumns,
 	compatibilityProfile,
+	enablesOpenTypeFeatures,
 	honoursLayoutInCell,
 	keepsSpaceBeforePageBreak,
 	keepsWrappingFloatsAboveBottomMargin,
@@ -362,6 +363,7 @@ export function adaptDocumentModel(
 	const runCatalog =
 		model.characterStyles ?? (model.usesImplicitNormalStyle ? implicitNormalRunStyles : undefined);
 	const compatibility = compatibilityProfile(model);
+	const openType = enablesOpenTypeFeatures(model);
 	const addParagraphSpacing = addsParagraphSpacing(compatibility);
 	const squeeze = squeezesJustifiedSpaces(compatibility);
 	const keepSpaceBeforePageBreak = keepsSpaceBeforePageBreak(compatibility);
@@ -394,7 +396,7 @@ export function adaptDocumentModel(
 			tableStyles: model.tableStyles,
 			theme: model.theme,
 			fontFallbacks: model.fontFallbacks,
-			compatibilityKey: `${addParagraphSpacing ? 1 : 0}${squeeze ? 1 : 0}${keepSpaceBeforePageBreak ? 1 : 0}${keepWrappingFloatsAboveBottomMargin ? 1 : 0}${compatibility.doNotExpandShiftReturn ? 1 : 0}${honoursLayoutInCell(compatibility) ? 1 : 0}${model.doNotBreakWrappedTables ? 1 : 0}${model.compatibilityMode ?? ''}`,
+			compatibilityKey: `${addParagraphSpacing ? 1 : 0}${squeeze ? 1 : 0}${keepSpaceBeforePageBreak ? 1 : 0}${keepWrappingFloatsAboveBottomMargin ? 1 : 0}${compatibility.doNotExpandShiftReturn ? 1 : 0}${honoursLayoutInCell(compatibility) ? 1 : 0}${model.doNotBreakWrappedTables ? 1 : 0}${openType ? 1 : 0}${model.usesImplicitNormalStyle ? 1 : 0}${model.compatibilityMode ?? ''}`,
 			defaultTabStopTwips: model.defaultTabStopTwips,
 			formFieldShading: model.formFieldShading,
 			overrideTableStyleFontSizeAndJustification: model.overrideTableStyleFontSizeAndJustification,
@@ -439,6 +441,9 @@ export function adaptDocumentModel(
 			...(tableStyleRun && { tableStyleRun }),
 			overrideTableStyleFontSizeAndJustification: model.overrideTableStyleFontSizeAndJustification,
 		});
+		if (!openType && formatting.ligatures !== undefined) formatting.ligatures = 'none';
+		else if (openType && model.usesImplicitNormalStyle && formatting.ligatures === undefined)
+			formatting.ligatures = 'standardContextual';
 		// Word draws a symbol (`w:sym`) in its own font, whatever the run's font is.
 		const latin =
 			themeRunFont(theme, formatting.fontTheme?.ascii ?? formatting.fontTheme?.hAnsi, 'ascii') ??

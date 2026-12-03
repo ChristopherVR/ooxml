@@ -187,6 +187,7 @@ export async function readPackage(
 			table: parseTableStyleCatalog(stylesRoot),
 		}));
 		if (contentTypesFile && zip.file('_rels/.rels') && !first(stylesRoot, 'docDefaults')) {
+			model.usesImplicitNormalStyle = true;
 			catalogs.paragraph.docDefaults = { ...implicitNormalParagraphStyles.docDefaults };
 			catalogs.character.docDefaults = {
 				...implicitNormalRunStyles.docDefaults,
@@ -278,6 +279,8 @@ export async function readPackage(
 	});
 	model.sections = parts.sections;
 	if (parts.compatibilityMode !== undefined) model.compatibilityMode = parts.compatibilityMode;
+	if (parts.enableOpenTypeFeatures !== undefined)
+		model.enableOpenTypeFeatures = parts.enableOpenTypeFeatures;
 	if (parts.overrideTableStyleFontSizeAndJustification !== undefined)
 		model.overrideTableStyleFontSizeAndJustification =
 			parts.overrideTableStyleFontSizeAndJustification;

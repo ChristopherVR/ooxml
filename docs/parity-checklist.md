@@ -694,8 +694,11 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       `tdf119908_smart_hyphenation` have fewer differing pixels.
 - [x] **P2** Keep a table cell's whole-device-column inset relative to its containing text track.
       The second page of `tdf170477` now matches Word at 96 DPI.
-- [ ] **P2** Apply ligatures before assigning PDF glyph advances. The `fl` in the floating
-      table in `tdf167526` and the `fi` inherited from Normal in `tdf104167` still use separate glyphs.
+- [x] **P2** Apply direct OpenType ligature substitutions before assigning PDF glyph advances.
+      The `fl` and `ti` in `tdf167526` and the `fi` in `tdf104167` are selectable as their
+      original letters. Word controls verify the optional feature switch and Normal defaults.
+- [ ] **P2** Match the remaining advances in ligature runs and apply contextual substitutions
+      that need more than a direct ligature lookup.
 - [x] **P2** Preserve separate paragraph border groups across frame boundaries and size an empty
       frame to its paragraph mark. Word's solid frame borders include trailing paragraph spacing.
       All 23 native border probes match at 96 DPI.

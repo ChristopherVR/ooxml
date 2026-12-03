@@ -257,6 +257,7 @@ export async function applyCompatSetting(
 	zip: JSZip,
 	name:
 		| 'compatibilityMode'
+		| 'enableOpenTypeFeatures'
 		| 'overrideTableStyleFontSizeAndJustification'
 		| 'useWord2013TrackBottomHyphenation'
 		| 'allowHyphenationAtTrackBottom',

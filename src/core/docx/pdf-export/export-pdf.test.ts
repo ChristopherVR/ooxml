@@ -8,6 +8,7 @@ import { expectParagraph } from '../test-support/access';
 import { describe, expect, it } from 'vitest';
 import { parseTrueType } from '../../text/truetype/parse';
 import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
+import { writeSfnt } from '../../text/truetype/sfnt-write';
 import { openPdf } from '../../pdf/index';
 import { exportDocxPdf } from './export-pdf';
 import { referenceFonts } from './__fixtures__/word-reference/reference';
@@ -69,6 +70,46 @@ async function issueDocument(name: string) {
 }
 
 describe('exportDocxPdf', () => {
+	it('uses one glyph for a ligature and maps it back to the original letters', async () => {
+		const base = parseTrueType(
+			syntheticTrueType([
+				[0x66, 1],
+				[0x69, 2],
+			]),
+		)!;
+		const tables = Array.from(base.tables, ([tag, table]): [string, Uint8Array] => [
+			tag,
+			base.data.subarray(table.offset, table.offset + table.length),
+		]);
+		// Default Latin liga lookup: f + i selects glyph 1, also used by f alone.
+		const words = [
+			1, 0, 10, 30, 44, 1, 0x6c61, 0x746e, 8, 4, 0, 0, 0xffff, 1, 0, 1, 0x6c69, 0x6761, 8, 0, 1, 0,
+			1, 4, 4, 0, 1, 8, 1, 8, 1, 14, 1, 1, 1, 1, 4, 1, 2, 2,
+		];
+		const gsub = Uint8Array.from(words.flatMap((value) => [value >> 8, value & 255]));
+		const family = 'Fixture Ligatures';
+		const fonts = [{ family, data: writeSfnt([...tables, ['GSUB', gsub]]) }];
+		const { model } = await docx(
+			paragraph(
+				'f fi',
+				'<w:rFonts w:ascii="Fixture Ligatures"/>' +
+					'<w14:ligatures xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" w14:val="standard"/>',
+			),
+		);
+		model.compatibilityMode = 14;
+		model.enableOpenTypeFeatures = true;
+		const { bytes } = await exportDocxPdf(model, { fonts });
+		expect(inspect(bytes).content).toMatch(/<\w{4}> <00660069>/);
+		const text = async (input: Uint8Array) =>
+			(await (await openPdf(input)).page(0)).spans.map((span) => span.text).join('');
+		expect(await text(bytes)).toBe('f fi');
+		model.enableOpenTypeFeatures = false;
+		const disabled = await exportDocxPdf(model, { fonts });
+		expect(inspect(disabled.bytes).content).not.toContain('<00660069>');
+		expect(await text(disabled.bytes)).toBe('f fi');
+		expect((await loadDocx(await saveDocx(model))).model.enableOpenTypeFeatures).toBe(false);
+	});
+
 	it('paints permission brackets as three rectangles per edge until protection is enforced', async () => {
 		const { model } = await docx(
 			'<w:p><w:permStart w:id="1" w:edGrp="everyone"/></w:p>' +
