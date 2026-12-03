@@ -229,8 +229,12 @@ export function paintParagraph(
 			text.paintUnderlines(page, line, x, lineTop);
 		}
 		let wordBeforeSpaces: LayoutFragment | undefined;
+		let listTabBeforeSpaces = false;
 		line.fragments.forEach((laid, index) => {
-			if (laid.text !== ' ') wordBeforeSpaces = laid.text.trim() && !laid.object ? laid : undefined;
+			if (laid.text !== ' ') {
+				wordBeforeSpaces = laid.text.trim() && !laid.object ? laid : undefined;
+				listTabBeforeSpaces = false;
+			}
 			if (laid.object?.noteSeparator) {
 				hooks?.decoration();
 				if (fillWith(page, laid.color ?? '#000000')) {
@@ -261,7 +265,14 @@ export function paintParagraph(
 			}
 			const next = line.fragments[index + 1];
 			const { listTab, ...laidText } = fragment;
-			const writableTab = Boolean(listTab && next?.text.trim() && text.canWriteText(next));
+			let writableTab = false;
+			if (listTab) {
+				let following = index + 1;
+				while (line.fragments[following]?.text === ' ') following++;
+				const word = line.fragments[following];
+				writableTab = Boolean(word?.text.trim() && text.canWriteText(word));
+				listTabBeforeSpaces = writableTab;
+			}
 			if (!fragment.text && !fragment.leader && !writableTab && !fragment.background) return;
 			// A space fragment after a word is written with the word as its trailing space, stretched to
 			// the space's laid-out width (justified lines widen it); its own fragment then draws only
@@ -270,17 +281,18 @@ export function paintParagraph(
 			const gap = spaced
 				? Math.max(0, next.xPx + next.widthPx - fragment.xPx - fragment.widthPx)
 				: 0;
-			// The preceding word writes the first space. Keep the rest of an uninterrupted
-			// left-to-right text run together, including its authored spaces.
+			// Word writes authored spaces after a list tab. Within uninterrupted left-to-right
+			// text the preceding word writes the first space, so write the rest separately.
 			const extraSpace =
 				fragment.text === ' ' &&
-				line.fragments[index - 1]?.text === ' ' &&
-				wordBeforeSpaces &&
 				!line.rightToLeft &&
 				fragment.bidiDirection !== 'rtl' &&
-				wordBeforeSpaces.fontFamily === fragment.fontFamily &&
-				wordBeforeSpaces.fontSizePt === fragment.fontSizePt &&
-				wordBeforeSpaces.topPx === fragment.topPx;
+				(listTabBeforeSpaces ||
+					(line.fragments[index - 1]?.text === ' ' &&
+						wordBeforeSpaces &&
+						wordBeforeSpaces.fontFamily === fragment.fontFamily &&
+						wordBeforeSpaces.fontSizePt === fragment.fontSizePt &&
+						wordBeforeSpaces.topPx === fragment.topPx));
 			const { background, underline, ...ink } = laidText;
 			text.draw(
 				page,

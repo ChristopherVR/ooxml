@@ -1380,9 +1380,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       its entry, leader and page number.
 - [x] **P2** PDF exports keep consecutive authored spaces in uninterrupted left-to-right text,
       including across run boundaries at the same font, size and baseline.
-- [ ] **P2** PDF exports omit the list separator and authored spaces before the first word of
-      some bulleted paragraphs. Word writes a text space for a Wingdings bullet's tab separator
-      and writes any authored spaces separately (`6accef9a6d19` in the public corpus).
+- [x] **P2** PDF exports retain a regular list tab as a selectable space and preserve authored
+      spaces that follow it. Word 16 does this for Wingdings, Symbol and text-font bullets
+      (`6accef9a6d19` in the public corpus).
 - [x] **P2** Tab leaders in a text box with turned text (`w:bodyPr/@vert`): the dots sit on the
       page's grid along the line (cells of the dot advance from the page's top, or from the line's
       end when the text runs up), not on the box's own grid; measured on Word 16 PDFs of `vert`

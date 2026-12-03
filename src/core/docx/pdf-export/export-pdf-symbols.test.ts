@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { loadDocx } from '../index';
 import { createFakeMeasurer } from '../layout/index';
 import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
+import { openPdf } from '../../pdf/index';
 import { exportDocxPdf } from './export-pdf';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -89,12 +90,12 @@ describe('exportDocxPdf symbols', () => {
 
 const bulletLevel = (id: number, char: string, font: string) =>
 	`<w:abstractNum w:abstractNumId="${id}"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="${char}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:hint="default"/></w:rPr></w:lvl></w:abstractNum><w:num w:numId="${id + 1}"><w:abstractNumId w:val="${id}"/></w:num>`;
-const bulletDocx = (levels: [string, string][]) =>
+const bulletDocx = (levels: [string, string][], item = 'Item') =>
 	docxModel(
 		levels
 			.map(
 				(_, index) =>
-					`<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="${index + 1}"/></w:numPr></w:pPr>${text('Item')}</w:p>`,
+					`<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="${index + 1}"/></w:numPr></w:pPr>${text(item)}</w:p>`,
 			)
 			.join(''),
 		{
@@ -104,6 +105,21 @@ const bulletDocx = (levels: [string, string][]) =>
 	);
 
 describe('exportDocxPdf symbol-font bullets (issue #366)', () => {
+	it('preserves the tab and authored spaces after a Wingdings bullet', async () => {
+		const model = await bulletDocx([['\uf0fc', 'Wingdings']], '   Item');
+		const { bytes } = await exportDocxPdf(model, {
+			measurer,
+			fonts: [{ family: 'Wingdings', data: syntheticTrueType([[0xf0fc, 1]], 0) }],
+		});
+		const { spans } = await (await openPdf(bytes)).page(0);
+		expect(
+			spans
+				.map(({ text }) => text)
+				.join('')
+				.trimEnd(),
+		).toBe('✓    Item');
+	});
+
 	it('writes Symbol bullets as their own pictures, not all as a bullet', async () => {
 		// Word 16: Symbol F02D, F0B7 and F0AE are a minus sign, a bullet and a right arrow.
 		const model = await bulletDocx([

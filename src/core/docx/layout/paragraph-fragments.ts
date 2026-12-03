@@ -1,5 +1,4 @@
 import { bidiVisualOrder, hasRtlCharacters, resolveBidiFragments } from '../../text/bidi';
-import { normaliseFamily } from '../../text/symbol-font-names';
 import { visibleHyphenText, type PlacedToken } from './paragraph-tokens';
 import type { LayoutFragment } from './result';
 import type { LayoutParagraph, LayoutRun } from './input';
@@ -75,12 +74,7 @@ export function buildFragments(
 				};
 		if (entry.kernAfterPx) fragment.kernAfterPx = entry.kernAfterPx;
 		if (entry.leader) fragment.leader = entry.leader;
-		else if (token.kind === 'tab' && run?.marker && !run.marker.widthPx) {
-			const label = run.text.slice(0, run.marker.length);
-			const embeddedSymbol =
-				/^[\uF000-\uF0FF]+$/.test(label) && normaliseFamily(run.fontFamily) === 'symbol';
-			if (!run.marker.bullet || /^[!-~]+$/.test(label) || embeddedSymbol) fragment.listTab = true;
-		}
+		else if (token.kind === 'tab' && run?.marker && !run.marker.widthPx) fragment.listTab = true;
 		if (token.kind === 'object' && run?.object) {
 			fragment.object = run.object.rule ? { ...run.object, widthPx: entry.widthPx } : run.object;
 		}
