@@ -311,6 +311,8 @@ function planLine(
 	let groups: TextGroup[] = [];
 	let previousFace: PdfCidFont | undefined;
 	let previousProperties: string | undefined;
+	let previousColor: string | undefined;
+	let previousTopPx = 0;
 	let groupStartsWithSpace = false;
 	let previousDash = false;
 
@@ -326,11 +328,15 @@ function planLine(
 			face !== previousFace ||
 			previousDash !== dash ||
 			fragment.textRunProperties !== previousProperties ||
+			fragment.color !== previousColor ||
+			Math.abs((fragment.topPx ?? 0) - previousTopPx) > 1e-6 ||
 			(groupStartsWithSpace && !space)
 		) {
 			groups.push({ start: runNominal.length, background: !!fragment.background });
 			previousFace = face;
 			previousProperties = fragment.textRunProperties;
+			previousColor = fragment.color;
+			previousTopPx = fragment.topPx ?? 0;
 			groupStartsWithSpace = space;
 		}
 		previousDash = dash;
@@ -423,7 +429,8 @@ function planLine(
 	for (let index = 0; index < fragments.length; index++) {
 		const fragment = fragments[index]!;
 		const text = cleanText(fragment.text);
-		if (!text.trim()) {
+		const repeatedSpace = text === ' ' && fragments[index - 1]?.text === ' ';
+		if (!text.trim() && !repeatedSpace) {
 			flush();
 			continue;
 		}
@@ -481,7 +488,7 @@ function planLine(
 				(standaloneDash || !/\p{Nd}/u.test(chars[ci - 1] ?? ''));
 			if (ci === 0 || dash !== previousDash) {
 				if (ci) (inlineMatrixStarts ??= []).push(runNominal.length);
-				recordGroup(fragment, font, dash);
+				recordGroup(fragment, font, dash, repeatedSpace);
 			}
 			const glyph = shaped?.[ci]?.glyph;
 			const w = glyph === undefined ? font.width(char) : font.glyphWidth(glyph);
