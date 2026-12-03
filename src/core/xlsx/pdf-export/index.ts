@@ -53,7 +53,7 @@ import { SourceIndex } from '../read/package';
 import { sheetSparklineGroups } from '../read/sparklines';
 import { SheetOverlayIndex } from '../layout/sheet-overlay-index';
 import { pairKerning } from '../../text/truetype/kerning';
-import { PIXELS_PER_INCH } from '../../units/constants';
+import { PIXELS_PER_INCH, TWIPS_PER_INCH } from '../../units/constants';
 
 export interface XlsxPdfOptions extends StaticPdfFontOptions, PdfOptimizeOptions {
 	/** Defaults to visible worksheets. Explicit indices are zero-based. */
@@ -308,11 +308,19 @@ export async function exportXlsxPdf(input: Workbook, options: XlsxPdfOptions = {
 			warn('Right-to-left worksheets print in left-to-right column order.');
 		const worksheetRange = calcProfile ? printRange(printWorkbook, index) : undefined;
 		const printEnd = explicitPrintArea ? undefined : worksheetRange?.end;
+		const bodyMargin = (inches: number, centered: boolean | undefined) => {
+			const pixels = inches * PIXELS_PER_INCH;
+			if (!calcProfile || layout.scale !== 1 || centered) return pixels;
+			// Calc imports the margin in twips and truncates its unzoomed print origin.
+			const twips = Math.round(inches * TWIPS_PER_INCH);
+			return Math.floor((twips * 2540) / TWIPS_PER_INCH) * CALC_PRINT_UNIT;
+		};
+		const left = bodyMargin(layout.margins.left, sheet.printOptions?.horizontalCentered);
+		const bodyTop = bodyMargin(layout.margins.top, sheet.printOptions?.verticalCentered);
 		for (const printed of layout.pages) {
 			const { scale } = layout;
 			const { page, headerInset } = newPage(sheet, layout, printed.number, calcFirstNumber);
-			const left = layout.margins.left * 96;
-			const top = layout.margins.top * 96 + headerInset;
+			const top = bodyTop + headerInset;
 			const dx = sheet.printOptions?.horizontalCentered
 				? Math.max(0, (layout.contentWidth - (printed.width + headings) * scale) / 2)
 				: 0;

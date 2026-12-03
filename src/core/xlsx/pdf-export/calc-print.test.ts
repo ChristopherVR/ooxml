@@ -178,6 +178,16 @@ it.each([
 	expect(spans.find(({ text }) => text === 'Size 12')?.fontSize).toBeCloseTo(large, 3);
 });
 
+it('positions the Calc worksheet origin from the imported margin in whole print units', async () => {
+	const workbook = createWorkbook();
+	const edit = createEditSession(workbook);
+	edit.setCellValue(0, 0, 0, 'Cell text');
+	edit.setPageSetup(0, { margins: { ...PRINT_MARGINS, left: 0.511811024 } });
+	const { bytes } = await exportXlsxPdf(workbook, { printProfile: 'calc' });
+	const { spans } = await (await openPdf(bytes)).page(0);
+	expect(spans.find(({ text }) => text === 'Cell text')?.x).toBeCloseTo(37.814, 2);
+});
+
 it('aligns centered Calc cell text on the printer grid', async () => {
 	const workbook = createWorkbook();
 	const edit = createEditSession(workbook);
