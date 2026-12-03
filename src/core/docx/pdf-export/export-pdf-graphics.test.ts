@@ -199,7 +199,7 @@ describe('exportDocxPdf graphics', () => {
 			.map((side) => `<w:${side} w:val="single" w:sz="4"/>`)
 			.join('');
 		const cell = (text: string, side: 'top' | 'bottom', margin: number) =>
-			`<w:tc><w:tcPr><w:tcW w:w="2400" w:type="dxa"/><w:tcMar><w:${side} w:w="${margin}" w:type="dxa"/></w:tcMar></w:tcPr>${para(text)}</w:tc>`;
+			`<w:tc><w:tcPr><w:tcW w:w="2400" w:type="dxa"/><w:shd w:val="clear" w:fill="D9D9D9"/><w:tcMar><w:${side} w:w="${margin}" w:type="dxa"/></w:tcMar></w:tcPr>${para(text)}</w:tc>`;
 		const row = (left: string, right: string) =>
 			`<w:tr><w:trPr><w:trHeight w:val="800" w:hRule="exact"/></w:trPr>${cell(left, 'top', 60)}${cell(right, 'bottom', 80)}</w:tr>`;
 		const { model } = await docx(
@@ -211,6 +211,8 @@ describe('exportDocxPdf graphics', () => {
 		const { bytes } = await exportDocxPdf(model);
 		// Word derives upright heights from the unrounded printer rows.
 		expect(inspect(bytes).content).toContain('72.024 675.94 0.48 40.584 re\nf*');
+		// Word leaves both uprights outside the gray fill rectangle.
+		expect(inspect(bytes).content).toMatch(/0\.851 g\n72\.504 [\d.]+ 119\.54 [\d.]+ re\nf\*/);
 		const page = await (await openPdf(bytes)).page(0);
 		// Word 16 exports the top rail between the adjoining upright borders.
 		expect(page.rules).toContainEqual(

@@ -20,7 +20,7 @@ import {
 import type { PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { DocxPdfHooks } from './pdf-hooks';
 import type { DocxPdfPictures } from './pdf-pictures';
-import { paintFramedCellShading, paintPageCellBorders } from './pdf-page-cell-border';
+import { paintPageCellBorders, paintPageCellShading } from './pdf-page-cell-border';
 import { paintShortDashCellBorder } from './pdf-short-dash-border';
 import { paintPageTextFrameBorders } from './pdf-text-frame-border';
 import { cssRgba, fillWith, type DocxPdfText } from './pdf-text';
@@ -556,11 +556,14 @@ function cellGeometry(box: LayoutTableBox, row: TableRow, cellIndex: number) {
 function paintCellShading(
 	painter: DocxPdfPainter,
 	box: LayoutTableBox,
+	columnX: number,
 	tableX: number,
 	tableY: number,
+	withText: boolean,
 ): void {
 	const { page, hooks, pageHeightPx } = painter;
-	const alignedFrame = box.floating?.alignH && !painter.text.origin;
+	const alignedFrame = box.floating?.alignH !== undefined;
+	const pageCoordinates = !painter.text.origin && (alignedFrame || (!box.floating && withText));
 	let started = false;
 	for (const [rowIndex, row] of box.rows.entries()) {
 		row.cells.forEach((_cell, cellIndex) => {
@@ -569,11 +572,12 @@ function paintCellShading(
 			if (!started) hooks?.decoration();
 			started = true;
 			if (
-				alignedFrame &&
+				pageCoordinates &&
 				pageHeightPx &&
-				paintFramedCellShading(page, pageHeightPx, geometry, {
+				paintPageCellShading(page, pageHeightPx, geometry, {
+					columnX: alignedFrame ? tableX : columnX,
 					tableX,
-					tableY,
+					...(alignedFrame ? { tableTop: tableY } : {}),
 					rowY: tableY + row.yPx,
 					rowHeight: row.heightPx,
 					firstCell: cellIndex === 0,
@@ -659,7 +663,7 @@ function paintTable(
 		? painter.pageHeightPx
 		: undefined;
 	hooks?.beginTable(box.blockId, withText, tableX, tableY, box.heightPx);
-	paintCellShading(painter, box, tableX, tableY);
+	paintCellShading(painter, box, originX, tableX, tableY, withText);
 	box.rows.forEach((row, rowIndex) => {
 		const rowY = tableY + row.yPx;
 		const lastRow = rowIndex === box.rows.length - 1;

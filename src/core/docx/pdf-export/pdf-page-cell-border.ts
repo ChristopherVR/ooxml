@@ -55,14 +55,15 @@ function pageCellRect(
 	page.op('f*');
 }
 
-/** Word fills only the area inside the rails of a framed floating table. */
-export function paintFramedCellShading(
+/** Word fills the interior of a table cell on the same printer grid as its rules. */
+export function paintPageCellShading(
 	page: PdfVectorPage,
 	pageHeight: number,
 	geometry: LayoutCellGeometry,
 	frame: {
+		columnX: number;
 		tableX: number;
-		tableY: number;
+		tableTop?: number;
 		rowY: number;
 		rowHeight: number;
 		firstCell: boolean;
@@ -74,18 +75,19 @@ export function paintFramedCellShading(
 	if (!geometry.borderInsetsReserved || !borders || !shading) return false;
 	if (Object.values(borders).some((border) => border.style !== 'solid' || border.compound))
 		return false;
-	const { tableX, tableY, rowY, rowHeight, firstCell, lastCell, lastRow } = frame;
-	const { x: pageX, y: pageY } = cellPageGrid(page, pageHeight, tableX, tableY);
+	const { columnX, tableX, tableTop, rowY, rowHeight, firstCell, lastCell, lastRow } = frame;
+	const { x: pageX, y: pageY } = cellPageGrid(page, pageHeight, columnX, tableTop);
 	const x = tableX + geometry.xPx;
 	const right = borders.right;
 	const leftStroke = lineWidth(borders.left);
 	const leftInset = firstCell ? 0 : ((borders.left?.widthPx ?? 0) - leftStroke) / 2;
-	const rightStroke = lineWidth(right);
-	const rightInset =
-		((right?.widthPx ?? 0) - rightStroke) / 2 - (lastCell ? (right?.widthPx ?? 0) : 0);
+	const rightWidth = right?.widthPx ?? 0;
+	// An inline table's last fill ends at the grid edge before the outside rule's stroke inset.
+	const rightInset = lastCell && tableTop === undefined ? 0 : (rightWidth - lineWidth(right)) / 2;
 	const insideLeft = pageX(x + leftInset) + leftStroke * pt;
-	const insideRight = pageX(x + geometry.widthPx + rightInset);
-	const top = pageY(rowY + lineWidth(borders.top));
+	const insideRight = pageX(x + geometry.widthPx + rightInset - (lastCell ? rightWidth : 0));
+	const rowTop = tableTop === undefined ? wordPdfBoxOriginPx(rowY) : rowY;
+	const top = pageY(rowTop + lineWidth(borders.top));
 	const bottom = pageY(rowY + rowHeight - (lastRow ? lineWidth(borders.bottom) : 0));
 	inWordPdfPagePoints(page, pageHeight, () =>
 		pageCellRect(
