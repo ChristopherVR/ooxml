@@ -201,7 +201,7 @@ describe('resolveTableAutofit', () => {
 			padding,
 			preferredWidthPx: width / 15,
 			gridSpan,
-			noWrap,
+			...(noWrap ? { noWrap: true as const } : {}),
 		});
 		const source: LayoutTable = {
 			kind: 'table',
