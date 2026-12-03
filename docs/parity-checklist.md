@@ -1104,6 +1104,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Place isolated solid paragraph bottom rules on Word's PDF page grid, including
       beneath empty paragraphs. The rule in `tdf164905` matches, and Word's Calibri substitution
       for NexusSansOT makes `forum-mso-en-13192-min` pixel-exact.
+- [x] **P2** Round center and right positional tab targets and their aligned text separately.
+      All 12 native printer-column controls match pixel for pixel, and both tabbed header labels
+      in `tdf164905` start at Word's PDF coordinates.
 - [ ] **P3** Compound paragraph borders at `w:sz="3"`: Word 16 draws the thick band 0.24 pt
       wide where the measured rule (`floor(sz * 25 / 24)` units of 1/600 inch, #388) gives
       0.36 pt. Sizes 1, 2 and 4 to 48 follow the rule; the other compound styles, band order and

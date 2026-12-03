@@ -42,6 +42,9 @@ export interface LayoutFragment {
 	leader?: 'dot' | 'hyphen' | 'underscore' | 'heavy' | 'middleDot';
 	/** The tab separating an automatic list label from its paragraph. */
 	listTab?: true;
+	/** A tab advance, with the aligned text width for an absolute centre or right tab. */
+	tab?: true;
+	positionalTab?: { alignment: 'center' | 'right'; followingPx: number };
 	/** Whole 1/600 inch rows cut per glyph on an overfull tag line (`tag-line-compress.ts`, #415). */
 	tagCut?: { level: number; tail: number };
 	/** Resolved UAX #9 visual direction when bidi reordering applies to the line. */

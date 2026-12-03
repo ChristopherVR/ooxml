@@ -15,7 +15,7 @@ import { isSymbolEncodedFont } from '../../text/index';
 import type { FontGlyphCluster } from '../../text/truetype/ligature-substitution';
 import { usesStandardLigatures } from '../ligatures';
 import { roundWordPdfAdvance, wordPdfPx, wordPdfTextOriginPx } from './pdf-units';
-import { advanceWordPdfColumnPx } from './pdf-word-baseline';
+import { advanceWordPdfColumnPx, wordPdfPositionalTextXPx } from './pdf-word-baseline';
 
 /** 1/600 inch device rows per CSS pixel. */
 const ROWS_PER_PX = 600 / 96;
@@ -229,6 +229,7 @@ function planLine(
 	lineOriginXPx: number,
 	fonts: PdfFontSet,
 	pageWidthPx: number,
+	paragraphXPx: number,
 ): Map<number, WordFragmentPlacement> {
 	const placements = new Map<number, WordFragmentPlacement>();
 	const fragments = line.fragments;
@@ -323,7 +324,9 @@ function planLine(
 			if (whitespace) continue;
 			runFont = font;
 			runSizePx = sizePx;
-			runStartXPx = lineOriginXPx + fragment.xPx;
+			runStartXPx =
+				wordPdfPositionalTextXPx(line, paragraphXPx, fragment.xPx, pageWidthPx) ??
+				lineOriginXPx + fragment.xPx;
 		}
 		const ppem = row(sizePx * ROWS_PER_PX);
 		const chars = [...text];
@@ -403,12 +406,13 @@ export function wordFragmentPlacement(
 	shiftedXPx: number,
 	fonts: PdfFontSet,
 	pageWidthPx: number,
+	paragraphXPx = shiftedXPx - fragment.xPx,
 ): WordFragmentPlacement | undefined {
 	if (line !== cachedLine || fonts !== cachedFonts || pageWidthPx !== cachedPageWidthPx) {
 		cachedLine = line;
 		cachedFonts = fonts;
 		cachedPageWidthPx = pageWidthPx;
-		cachedPlan = planLine(line, shiftedXPx - fragment.xPx, fonts, pageWidthPx);
+		cachedPlan = planLine(line, shiftedXPx - fragment.xPx, fonts, pageWidthPx, paragraphXPx);
 	}
 	return cachedPlan?.get(fragmentKey(fragment.xPx));
 }
@@ -422,9 +426,10 @@ export function applyWordPlacement(
 	options: PdfTextSpacing,
 	fonts: PdfFontSet,
 	pageWidthPx: number,
+	paragraphXPx?: number,
 ): number {
 	if (!line || Math.abs((options.scale ?? 100) - 100) >= 0.1) return x;
-	const placed = wordFragmentPlacement(line, fragment, x, fonts, pageWidthPx);
+	const placed = wordFragmentPlacement(line, fragment, x, fonts, pageWidthPx, paragraphXPx);
 	if (!placed || placed.adjustments.length !== (options.glyphs?.length ?? [...shown].length))
 		return x;
 	options.character = placed.characterSpacingPx;

@@ -4,7 +4,7 @@
  * (`pdf-text-extras`), not with the eager entry. DOM-free.
  */
 import { wordPdfPx, wordPdfTextOriginPx } from './pdf-units';
-import type { LayoutLine } from '../layout/index';
+import type { LayoutFragment, LayoutLine } from '../layout/index';
 
 /** 1/600 inch device rows per CSS pixel. */
 const ROWS_PER_PX = 600 / 96;
@@ -156,6 +156,35 @@ export function wordFragmentBaselinePx(
 
 let lastLine: object | undefined;
 let lastShiftPx = 0;
+let lastTabLine: object | undefined;
+let lastTabs: LayoutFragment[] = [];
+
+/** Absolute positional tabs round their stop and the aligned span separately. */
+export function wordPdfPositionalTextXPx(
+	line: Pick<LayoutLine, 'rightToLeft'> & Partial<Pick<LayoutLine, 'fragments'>>,
+	paragraphXPx: number,
+	offsetPx: number,
+	pageWidthPx: number,
+): number | undefined {
+	if (!(pageWidthPx > 0)) return undefined;
+	if (line !== lastTabLine) {
+		lastTabLine = line;
+		lastTabs = line.fragments?.filter((fragment) => fragment.tab) ?? [];
+	}
+	for (let index = lastTabs.length - 1; index >= 0; index--) {
+		const tab = lastTabs[index]!;
+		if (tab.xPx + tab.widthPx > offsetPx + 1e-6) continue;
+		if (!tab.positionalTab) return undefined;
+		const { alignment, followingPx } = tab.positionalTab;
+		const divisor = alignment === 'center' ? 2 : 1;
+		const start = tab.xPx + tab.widthPx;
+		const stop = row((start + followingPx / divisor) * ROWS_PER_PX);
+		const shift = Math.floor(row(followingPx * ROWS_PER_PX) / divisor);
+		const columns = wordPdfColumnRows(paragraphXPx) + stop - shift + (line.rightToLeft ? 1 : 0);
+		return wordPdfTextOriginPx(wordPdfAxisPx(columns, wordPdfPx(pageWidthPx))) + offsetPx - start;
+	}
+	return undefined;
+}
 
 /**
  * `xPx` on `line` moved with the line's start, which Word writes at its whole column's place on
@@ -165,12 +194,17 @@ let lastShiftPx = 0;
  * page's own grid (#432).
  */
 export function wordPdfLineXPx(
-	line: Pick<LayoutLine, 'horizontalAlignment' | 'rightToLeft'>,
+	line: Pick<LayoutLine, 'horizontalAlignment' | 'rightToLeft'> &
+		Partial<Pick<LayoutLine, 'fragments'>>,
 	fragment: { leader?: unknown; xPx?: number },
 	xPx: number,
 	pageWidthPx: number,
 ): number {
 	if (fragment.leader) return xPx;
+	if (fragment.xPx !== undefined) {
+		const tabX = wordPdfPositionalTextXPx(line, xPx - fragment.xPx, fragment.xPx, pageWidthPx);
+		if (tabX !== undefined) return tabX;
+	}
 	if (line !== lastLine && pageWidthPx > 0) {
 		lastLine = line;
 		const rows =

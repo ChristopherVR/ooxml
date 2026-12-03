@@ -5,8 +5,31 @@ import {
 	wordPdfAlignedColumnRows,
 	wordPdfLineXPx,
 	wordPdfPageBaselinePx,
+	wordPdfPositionalTextXPx,
 } from './pdf-word-baseline';
 import { wordPdfTextOriginPx } from './pdf-units';
+
+it('rounds a centered positional tab and its aligned text span separately', () => {
+	const followingPx = 90.4296875;
+	const start = (11906 - 1417 - 1558) / 30 - followingPx / 2;
+	const line = {
+		fragments: [
+			{
+				text: '',
+				xPx: followingPx,
+				widthPx: start - followingPx,
+				runIndex: 1,
+				tab: true as const,
+				positionalTab: { alignment: 'center' as const, followingPx },
+			},
+		],
+	};
+	// The middle header label in tdf164905 starts at 260.33 pt in Word.
+	expect(wordPdfPositionalTextXPx(line, 1417 / 15, start, 595.32 / 0.75)).toBeCloseTo(
+		260.33 / 0.75,
+		6,
+	);
+});
 
 it('writes the next formatting session origin at its absolute printer column', () => {
 	// Word's centered Times New Roman heading begins in column 1332 and changes session after 1949 columns.

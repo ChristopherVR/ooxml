@@ -74,6 +74,10 @@ export function buildFragments(
 					runIndex,
 				};
 		if (entry.kernAfterPx) fragment.kernAfterPx = entry.kernAfterPx;
+		if (token.kind === 'tab') {
+			fragment.tab = true;
+			if (entry.positionalTab) fragment.positionalTab = entry.positionalTab;
+		}
 		if (entry.leader) fragment.leader = entry.leader;
 		else if (token.kind === 'tab' && run?.marker && !run.marker.widthPx) {
 			const label = run.text.slice(0, run.marker.length);
