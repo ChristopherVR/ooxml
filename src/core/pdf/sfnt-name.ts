@@ -1,10 +1,12 @@
 /**
- * Minimal reader for the OpenType/TrueType `name` table (nameID 1 family, nameID 2 subfamily).
+ * Minimal reader for OpenType/TrueType names and horizontal line metrics.
  * Supports TrueType (`0x00010000`, `true`, `typ1`), OpenType CFF (`OTTO`), and TrueType
  * Collections (`ttcf`). DOM-free and dependency-free.
  */
 
 export interface SfntNames {
+	/** The horizontal line height from `hhea`, in em. */
+	lineHeightEm?: number;
 	/** Font Family name (nameID 1, Windows GDI family, e.g. "Calibri Light", "Gill Sans MT"). */
 	family?: string;
 	/** Font Subfamily name (nameID 2, e.g. "Regular", "Bold", "Italic", "Bold Italic"). */
@@ -15,6 +17,8 @@ const TAG_TTCF = 0x74746366; // 'ttcf'
 const TAG_OTTO = 0x4f54544f; // 'OTTO'
 const TAG_TRUE = 0x74727565; // 'true'
 const TAG_TYP1 = 0x74797031; // 'typ1'
+const TAG_HEAD = 0x68656164; // 'head'
+const TAG_HHEA = 0x68686561; // 'hhea'
 const TAG_NAME = 0x6e616d65; // 'name'
 
 function decodeUtf16Be(view: DataView, offset: number, length: number): string {
@@ -69,17 +73,30 @@ export function readSfntNames(data: Uint8Array): SfntNames | undefined {
 	const numTables = view.getUint16(base + 4);
 	let nameOffset = -1;
 	let nameLength = 0;
+	let unitsPerEm = 0;
+	let lineHeight = 0;
 	for (let i = 0; i < numTables; i++) {
 		const entry = base + 12 + i * 16;
 		if (entry + 16 > data.length) return undefined;
-		if (view.getUint32(entry) === TAG_NAME) {
-			nameOffset = view.getUint32(entry + 8);
-			nameLength = view.getUint32(entry + 12);
-			break;
+		const tag = view.getUint32(entry);
+		const offset = view.getUint32(entry + 8);
+		const length = view.getUint32(entry + 12);
+		if (offset + length > data.length) continue;
+		if (tag === TAG_NAME && length >= 6) {
+			nameOffset = offset;
+			nameLength = length;
+		} else if (tag === TAG_HEAD && length >= 20) {
+			unitsPerEm = view.getUint16(offset + 18);
+		} else if (tag === TAG_HHEA && length >= 10) {
+			lineHeight =
+				view.getInt16(offset + 4) -
+				view.getInt16(offset + 6) +
+				Math.max(0, view.getInt16(offset + 8));
 		}
 	}
-	if (nameOffset < 0 || nameLength < 6 || nameOffset + nameLength > data.length) return undefined;
-
+	const em = unitsPerEm ? lineHeight / unitsPerEm : 0;
+	const metrics = em >= 0.5 && em <= 4 ? { lineHeightEm: em } : undefined;
+	if (nameOffset < 0) return metrics;
 	const count = view.getUint16(nameOffset + 2);
 	const storageOffset = view.getUint16(nameOffset + 4);
 	const storageBase = nameOffset + storageOffset;
@@ -113,8 +130,9 @@ export function readSfntNames(data: Uint8Array): SfntNames | undefined {
 
 	const family = best.get(1)?.value ?? best.get(16)?.value;
 	const subfamily = best.get(2)?.value;
-	if (!family && !subfamily) return undefined;
+	if (!family && !subfamily) return metrics;
 	return {
+		...metrics,
 		...(family ? { family } : {}),
 		...(subfamily ? { subfamily } : {}),
 	};

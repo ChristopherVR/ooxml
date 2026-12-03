@@ -12,7 +12,7 @@ import { conditionalExtensionsXml } from '../conditional-extensions';
 import { RelationshipSet } from './package-writer';
 import { relativeTarget } from './drawing';
 import { pageXml } from './page-setup';
-import { sheetDataXml } from './sheet-data';
+import { reusableSheetDataXml } from './sheet-data-cache';
 import {
 	sourceRelIds,
 	writeComments,
@@ -103,7 +103,7 @@ export function writeWorksheet(
 	blocks.set('cols', colsXml(sheet, ctx.workbook.styles.length));
 	blocks.set(
 		'sheetData',
-		sheetDataXml(
+		reusableSheetDataXml(
 			{
 				strings: ctx.strings,
 				styleCount: ctx.workbook.styles.length,

@@ -208,6 +208,8 @@ export interface DocumentModel {
 	doNotUseHtmlParagraphAutoSpacing?: boolean;
 	/** Preserve natural spacing on justified lines ending in a soft break. Read from settings.xml. */
 	doNotExpandShiftReturn?: boolean;
+	/** Omit the final aligned tab from legacy line alignment, read from settings.xml. */
+	forgetLastTabAlignment?: boolean;
 	/** `w:compatSetting` track-bottom hyphenation rules. */
 	useWord2013TrackBottomHyphenation?: boolean;
 	/** Read-only compatibility flag. The source settings keep its original representation. */

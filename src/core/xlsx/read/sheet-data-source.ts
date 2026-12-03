@@ -6,7 +6,7 @@
 // may appear anywhere, but nested namespace declarations, processing instructions in the cell data
 // or anything else the light reader declines is parsed whole, as before, so the result is the same
 // either way. The strings of the shared strings part are read the same way (`rootChildren`).
-import { liteChildElements, type LiteNamespaces, type XmlElement } from '../../xml/index';
+import { liteChildElements, NS, type LiteNamespaces, type XmlElement } from '../../xml/index';
 import { normalizeNamespaceUri } from '../../xml/strict-namespace-map';
 
 export interface SplitSheetData {
@@ -20,10 +20,10 @@ export interface SplitSheetData {
 	 */
 	rows: Iterable<XmlElement>;
 	/**
-	 * Raw inner XML of `<sheetData>` when unprefixed and free of comments/CDATA/declarations,
-	 * eligible for the zero-allocation streaming charCode scanner.
+	 * Raw rows eligible for scalar scanning, and the XML reader for a suffix starting at a row
+	 * boundary.
 	 */
-	rawData?: string;
+	plain?: { data: string; rowsFrom(offset: number): Iterable<XmlElement> };
 }
 
 const ROOT = /^\uFEFF?(?:\s*<\?[^]*?\?>)?\s*<([A-Za-z_][\w.:-]*)((?:\s[^>]*)?)>/;
@@ -184,8 +184,10 @@ export function splitSheetData(xml: string): SplitSheetData | undefined {
 	OPEN_G.lastIndex = contentStart - 1;
 	if (close < 0 || OPEN_G.test(plain)) return undefined;
 	const data = xml.slice(contentStart, close);
+	const rowsFrom = (offset: number) => liteChildElements(data.slice(offset), namespaces);
 	return {
 		xml: xml.slice(0, contentStart) + xml.slice(close),
-		rows: { [Symbol.iterator]: () => liteChildElements(data, namespaces) },
+		rows: { [Symbol.iterator]: () => rowsFrom(0) },
+		...(tagName === 'sheetData' && namespaces[''] === NS.x && { plain: { data, rowsFrom } }),
 	};
 }

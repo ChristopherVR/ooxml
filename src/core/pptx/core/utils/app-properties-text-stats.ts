@@ -36,7 +36,7 @@ export interface TextStatistics {
 	paragraphs: number;
 }
 
-const partTextStatsCache = new WeakMap<JSZip.JSZipObject, TextStatistics>();
+const partTextStatsCache = new WeakMap<object, TextStatistics>();
 
 const TEXT_BODY_OPEN = /<(p:txBody|a:txBody|dgm:t)\b[^>]*?(\/?)>/g;
 const PARAGRAPH_OPEN = /<a:p(?:\s[^>]*?)?(\/?)>/g;
@@ -155,6 +155,16 @@ export function countPartTextStatistics(xml: string): TextStatistics {
 		totals.paragraphs += lastNonEmpty + 1;
 	}
 	return totals;
+}
+
+/** Retain totals for the exact archive entry whose XML is already available during load. */
+export function rememberPartTextStatistics(entry: object, xml: string): void {
+	if (partTextStatsCache.has(entry)) return;
+	try {
+		partTextStatsCache.set(entry, countPartTextStatistics(xml));
+	} catch {
+		// App properties are derived on save. A failed count must not prevent opening the slide.
+	}
 }
 
 /**

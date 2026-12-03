@@ -1,6 +1,6 @@
 /**
  * The header's watermark for the Word PDF export, behind the page's text as Print Layout draws it
- * (`watermarkElement` in `print-header-footer.ts`): text as real, bold text centred on the page,
+ * (`watermarkElement` in `print-header-footer.ts`): text as real text centred on the page,
  * turned 45 degrees when diagonal and at half opacity (a constant-alpha graphics state) when
  * semitransparent; a picture centred on the margins, washed out as Word's Washout does. DOM-free.
  */
@@ -24,12 +24,21 @@ function paintText(
 			: watermarkSizePt(spec);
 	const targetWidthPx = (shapeSize.width * 4) / 3;
 	const targetHeightPx = (shapeSize.height * 4) / 3;
+	const fitted = spec.fitShape !== false;
 	const sizePx = Math.max(12, Math.min(220, targetHeightPx));
 	const family = spec.fontFamily ?? DEFAULT_FAMILY;
-	const font = { family, sizePx, bold: true };
+	const bold = spec.bold === true;
+	const font = { family, sizePx, bold };
 	const widthPx = Math.max(1, measurer.widthOf(spec.text, font));
+	const fonts = painter.text.fonts;
+	const embedded =
+		fitted && fonts.prefers(family) ? fonts.pick(family, bold, false, spec.text)?.font : undefined;
 	const { ascent, descent } = fontMetrics(measurer, font);
-	const heightPx = Math.max(1, ascent + descent);
+	// Word 16 fits one em to the shape height and leaves the Windows descent below the baseline.
+	const descentPx = embedded
+		? ((embedded.winDescent ?? -embedded.descent) * sizePx) / embedded.unitsPerEm
+		: descent;
+	const heightPx = fitted ? sizePx : Math.max(1, ascent + descent);
 	const scaleX = targetWidthPx / widthPx;
 	const scaleY = targetHeightPx / heightPx;
 	const pdf = painter.page;
@@ -38,7 +47,7 @@ function paintText(
 	const turn = spec.layout === 'diagonal' ? Math.SQRT1_2 : 0;
 	const keep = spec.layout === 'diagonal' ? Math.SQRT1_2 : 1;
 	// About the page's centre, a quarter of a half turn anticlockwise (CSS `rotate(-45deg)`),
-	// then stretched to fill the watermark shape (`v:textpath fitshape="t"`).
+	// then stretch along the shape's two axes.
 	pdf.concat([keep, -turn, turn, keep, page.widthPx / 2, page.heightPx / 2]);
 	pdf.concat([scaleX, 0, 0, scaleY, 0, 0]);
 	const fragment = {
@@ -48,22 +57,23 @@ function paintText(
 		runIndex: 0,
 		fontFamily: family,
 		fontSizePt: (sizePx * 72) / 96,
-		bold: true,
+		bold,
 		color: /^#[0-9a-f]{6}$/i.test(spec.color) ? spec.color : DEFAULT_COLOR,
 	};
 	const line = {
 		yPx: 0,
 		heightPx,
-		baselinePx: ascent,
+		baselinePx: fitted ? sizePx - descentPx : ascent,
 		fragments: [fragment],
 		sourceStart: 0,
 		sourceEnd: 0,
 	};
+	const emboldenMissingBold = painter.text.emboldenMissingBold;
 	painter.text.emboldenMissingBold = false;
 	try {
 		painter.text.draw(pdf, fragment, -widthPx / 2, line, -heightPx / 2);
 	} finally {
-		painter.text.emboldenMissingBold = true;
+		painter.text.emboldenMissingBold = emboldenMissingBold;
 	}
 	pdf.restore();
 }

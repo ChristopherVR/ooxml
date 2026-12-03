@@ -338,8 +338,10 @@ export function shapeText(
 		}
 	};
 	if (node && !number(cells, 'HideText', 0, report)) {
-		for (const part of Array.from(node.childNodes)) {
-			if (part.nodeType === 3 || part.nodeType === 4) {
+		for (const part of node.childNodes) {
+			if (typeof part === 'string') {
+				if (part) append(part, true);
+			} else if (part.nodeType === 3 || part.nodeType === 4) {
 				if (part.nodeValue) append(part.nodeValue, true);
 			} else if (part.nodeType === 1) {
 				const element = part as Element;

@@ -1,3 +1,4 @@
+import { children, parseXml } from 'ooxml-core/xml';
 import type { PptxElement } from 'pptx-viewer-core';
 import { describe, it, expect } from 'vitest';
 
@@ -153,13 +154,28 @@ describe('getPatternSvg', () => {
 		expect(svg).toContain(customBg);
 	});
 
-	it('generates wider diagonal patterns (wdDnDiag) with 12x12 tile', () => {
-		const svg = getPatternSvg('wdDnDiag', fg, bg);
-		expect(svg).not.toBeNull();
-		expect(svg).toContain('width="12"');
-		expect(svg).toContain('height="12"');
-		expect(svg).toContain('stroke-width="4"');
-	});
+	it.each([
+		['wdDnDiag', 3],
+		['dkDnDiag', 4],
+	] as const)(
+		'paints %s on an 8 by 8 tile with %d foreground pixels in each row',
+		(preset, coverage) => {
+			const svg = getPatternSvg(preset, fg, bg);
+			if (!svg) throw new Error('Expected the DrawingML pattern');
+			const tile = parseXml(svg).documentElement;
+			expect(tile.getAttribute('width')).toBe('8');
+			expect(tile.getAttribute('height')).toBe('8');
+			const foreground = children(tile, 'rect', 'http://www.w3.org/2000/svg').filter(
+				(rect) => rect.getAttribute('fill') === fg,
+			);
+			for (let row = 0; row < 8; row++) {
+				const cells = foreground.filter((rect) => Number(rect.getAttribute('y')) === row);
+				expect(cells.reduce((pixels, rect) => pixels + Number(rect.getAttribute('width')), 0)).toBe(
+					coverage,
+				);
+			}
+		},
+	);
 
 	it('generates dashed diagonal pattern (dashDnDiag) with stroke-dasharray', () => {
 		const svg = getPatternSvg('dashDnDiag', fg, bg);
@@ -310,12 +326,6 @@ describe('getPatternSvg', () => {
 		expect(svg).not.toBeNull();
 		// dkVert uses a 4px wide fg rect in an 8px tile
 		expect(svg).toContain('width="4"');
-	});
-
-	it('dkDnDiag uses stroke-width 3', () => {
-		const svg = getPatternSvg('dkDnDiag', fg, bg);
-		expect(svg).not.toBeNull();
-		expect(svg).toContain('stroke-width="3"');
 	});
 
 	it('dkUpDiag uses stroke-width 3', () => {

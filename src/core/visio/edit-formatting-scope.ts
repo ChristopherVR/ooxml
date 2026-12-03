@@ -30,8 +30,12 @@ export async function assertFormattingDependencies(
 	options: { textReads?: boolean } = {},
 ): Promise<void> {
 	// Formulas that cannot be followed on this page might read the formatted cells; other pages cannot.
-	for (const item of indexCells(roots, { check, scope: 'affected' }).values())
-		if (item.refusal && item.pageId === pageId)
+	for (const item of indexCells(roots, {
+		check,
+		scope: 'affected',
+		formulaPageId: pageId,
+	}).values())
+		if (item.refusal)
 			fail(
 				'EDIT_UNKNOWN_DEPENDENCY',
 				`Cannot prove ShapeSheet dependency closure: ${item.refusal}`,

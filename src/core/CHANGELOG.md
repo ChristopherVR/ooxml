@@ -3,6 +3,99 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.9.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.9.1) - 2026-12-02
+
+### Bug Fixes
+
+- **docx:** Preserve PDF pagination and embedded pictures ([77bfab0](https://github.com/ChristopherVR/ooxml/commit/77bfab0c7a54f7bf6a43b6607965d27db8ca2097))
+
+## [2.9.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.9.0) - 2026-12-02
+
+### Features
+
+- **docx:** Import rtf and opendocument text files ([b0f77b0](https://github.com/ChristopherVR/ooxml/commit/b0f77b07843bd26b1b72757e29b7c1dd801ecc81))
+- **docx:** Apply w:dir and w:bdo bidi ordering in layout and PDF ([a96a7ef](https://github.com/ChristopherVR/ooxml/commit/a96a7efaef1c9a47af544263a49929990990d40d))
+- **docx:** Render standalone and grouped VML text boxes in PDF export ([f0198ca](https://github.com/ChristopherVR/ooxml/commit/f0198ca9229b9dae95a3d1b1e02ed9688df97686))
+- **opc:** Add headless Compress Pictures and PDF Minimum Size export ([5f332fb](https://github.com/ChristopherVR/ooxml/commit/5f332fba2c1cf7fa9c69e77fb02de9b277bc6816))
+- **pptx:** Fast file thumbnails from selected slides with a ppi cap ([#537](https://github.com/ChristopherVR/ooxml/issues/537)) ([ebfffd2](https://github.com/ChristopherVR/ooxml/commit/ebfffd2f9cb5e627ffd344de21faf12aba7aa217))
+- **pptx:** Bake picture color effects, expand vector charts and enrich notes PDF export ([ed6ae86](https://github.com/ChristopherVR/ooxml/commit/ed6ae861d3a4fae7fdf36934f9fb392e5f6e5006))
+- **pptx:** Expand headless PDF shapes, gradients, tables, ChartEx and pictures ([#488](https://github.com/ChristopherVR/ooxml/issues/488)) ([25c6fc3](https://github.com/ChristopherVR/ooxml/commit/25c6fc33bd51094f434a9c2da652f6c599aa8acf))
+
+### Bug Fixes
+
+- **docx:** Map strict namespaces at the XML attribute boundary ([f513d6b](https://github.com/ChristopherVR/ooxml/commit/f513d6b94af1134b0141e10e30d73850231000cc))
+- **pptx:** Validate dimensions before writing XML attributes ([b1291a8](https://github.com/ChristopherVR/ooxml/commit/b1291a88433deef44a933e5c94530070b5cd0791))
+- **docx:** Render legacy pictures in headless pdf export ([cd5a796](https://github.com/ChristopherVR/ooxml/commit/cd5a796f1eae660e6857c099ec52e6c594d5fde7))
+- **pptx:** Improve native PDF export fidelity ([9cc4026](https://github.com/ChristopherVR/ooxml/commit/9cc40268675d7da991af441342c322b7a35a1ab0))
+- **docx:** Move hyphenated lines off the track bottom ([3828363](https://github.com/ChristopherVR/ooxml/commit/382836367e102561f177ca9d6417ee67c9eab219))
+- **docx:** Render more legacy image encodings and flood fills ([529ac41](https://github.com/ChristopherVR/ooxml/commit/529ac41d1e382feecda256a3e17fd9b27b2531b1))
+- **pptx:** Refine PDF charts, notes, and drawing fidelity ([b62f3dc](https://github.com/ChristopherVR/ooxml/commit/b62f3dc9c57b325a8a4d35a131323228c7a60edd))
+- **docx:** Render jpeg tiffs and metafile region inversion ([eb3493b](https://github.com/ChristopherVR/ooxml/commit/eb3493b29bb4e93440dbe1fd2dd42dc90e286d86))
+- **docx:** End imported nested table cells with a paragraph ([d3f76df](https://github.com/ChristopherVR/ooxml/commit/d3f76df3cc065f7c77212dc1a5667c971d39a7f4))
+- **docx:** Skip native word math settings when importing rtf ([e5524e3](https://github.com/ChristopherVR/ooxml/commit/e5524e3804f76aa75a918c26d78b7345899f4882))
+- **pptx:** Improve chart, text, and print PDF fidelity ([400fb12](https://github.com/ChristopherVR/ooxml/commit/400fb121e1ded6d0946f8a1c6110231874161234))
+- **pptx:** Resolve drawing helpers before building ([1cbb09c](https://github.com/ChristopherVR/ooxml/commit/1cbb09ce0ebdb298d6c4346213a724be27994914))
+- **docx:** Align wrapNone cell floats with vAlign and draw compound table borders ([eeb346d](https://github.com/ChristopherVR/ooxml/commit/eeb346db6294a0954b5dbf78abea3b06616b1f5b))
+- **pptx:** Paint layout backgrounds in the layout gallery ([#534](https://github.com/ChristopherVR/ooxml/issues/534)) ([a89a3a1](https://github.com/ChristopherVR/ooxml/commit/a89a3a1ce0ac132472e5af8f9b729c4897debf1c))
+- **opc:** Replace polynomial rels path regex in picture compression ([78b8c85](https://github.com/ChristopherVR/ooxml/commit/78b8c85a0d37d1c4e91bbace92c3352a096526cb))
+- **drawingml:** Support OJPEG table reconstruction, CMYK, gray+alpha and orientation in TIFF ([cba8a88](https://github.com/ChristopherVR/ooxml/commit/cba8a8872d38ad55b7e455c3fcee6da56b7e4098))
+- **xlsx:** Skip rows a table filter hides in subtotal ([#538](https://github.com/ChristopherVR/ooxml/issues/538)) ([39d5309](https://github.com/ChristopherVR/ooxml/commit/39d5309af31ca740d229667d377db8d5150cc62d))
+- **xlsx:** Turn the totals row off when its row is deleted ([#539](https://github.com/ChristopherVR/ooxml/issues/539)) ([c298187](https://github.com/ChristopherVR/ooxml/commit/c2981879bd1593e3c42acbb2aa3326341c668442))
+- **docx:** Keep two page breaks in a row apart ([#540](https://github.com/ChristopherVR/ooxml/issues/540)) ([654ec95](https://github.com/ChristopherVR/ooxml/commit/654ec95e62839d29aa4018347df77b024b0862a7))
+- **opc:** Read relationships and overrides written with close tags ([#541](https://github.com/ChristopherVR/ooxml/issues/541)) ([5c21ad8](https://github.com/ChristopherVR/ooxml/commit/5c21ad88ea559aba6766cb343d24b1f3b39b1ce5))
+- **xlsx:** Let a whole-column rule through the insert guard ([#542](https://github.com/ChristopherVR/ooxml/issues/542)) ([83a9f9b](https://github.com/ChristopherVR/ooxml/commit/83a9f9bcf395b40fa5e86cc6c8ab6511bf7d934f))
+- **pptx:** Keep a nested group intact when a scaled group is saved ([#543](https://github.com/ChristopherVR/ooxml/issues/543)) ([009eeac](https://github.com/ChristopherVR/ooxml/commit/009eeac24737673431d7d0d42b9eb74149aab1ec))
+- **opc:** Read utf-16 xml parts as utf-16 ([#544](https://github.com/ChristopherVR/ooxml/issues/544)) ([32eb3a7](https://github.com/ChristopherVR/ooxml/commit/32eb3a779b953e67e1a077cdea31c1ff3842baf8))
+- **xlsx:** Keep spill and calc errors as rich error values ([#545](https://github.com/ChristopherVR/ooxml/issues/545)) ([efb8961](https://github.com/ChristopherVR/ooxml/commit/efb89612e2b4d9548fe83567e3b7ce71609c323c))
+- **xlsx:** Charge vdb periods to the formula work budget ([#547](https://github.com/ChristopherVR/ooxml/issues/547)) ([1f64e99](https://github.com/ChristopherVR/ooxml/commit/1f64e9992ebfa5ea20028985ad429cb05e8f2567))
+- **drawingml:** Read colour names from a file by own keys only ([#548](https://github.com/ChristopherVR/ooxml/issues/548)) ([41e2b72](https://github.com/ChristopherVR/ooxml/commit/41e2b72e17ba84f45b3e3c75d283a4acfb55bca1))
+- **xlsx:** Match custom filter wildcards without backtracking ([#549](https://github.com/ChristopherVR/ooxml/issues/549)) ([195f3e6](https://github.com/ChristopherVR/ooxml/commit/195f3e6c2f11c09426f6f2adce302277b03c9333))
+- **xlsx:** Give a duplicated sheet its own slicers, charts and code name ([#551](https://github.com/ChristopherVR/ooxml/issues/551)) ([c6dcc53](https://github.com/ChristopherVR/ooxml/commit/c6dcc53d983d6dbe74b1edd8c83e55ee17a4d6e3))
+- **xlsx:** List every row and value in the autofilter checklist ([#552](https://github.com/ChristopherVR/ooxml/issues/552)) ([92250d7](https://github.com/ChristopherVR/ooxml/commit/92250d77d84ad04caecb5b5fad35740570312c03))
+- **xlsx:** Never give a new sheet the id of a deleted one ([#553](https://github.com/ChristopherVR/ooxml/issues/553)) ([7097231](https://github.com/ChristopherVR/ooxml/commit/709723196b945ebd04f41f40bcea06740012b627))
+- **pptx:** Strip mc:Fallback blocks in linear time on save ([#554](https://github.com/ChristopherVR/ooxml/issues/554)) ([ec7b59b](https://github.com/ChristopherVR/ooxml/commit/ec7b59b5ad9f0737b9c9c226e2c5df41ea967822))
+- **xlsx:** Rebase conditional formats on clear all and clear formats ([#555](https://github.com/ChristopherVR/ooxml/issues/555)) ([9ca9f21](https://github.com/ChristopherVR/ooxml/commit/9ca9f214fceeb0b211b4a95b7901047fb0a2e91a))
+- **xlsx:** Bound postfix percent and invoke chains in a formula ([#556](https://github.com/ChristopherVR/ooxml/issues/556)) ([b12a1d4](https://github.com/ChristopherVR/ooxml/commit/b12a1d468cd1e3868a9b7c641357c32938f3b369))
+- **xlsx:** Move edit ranges, cell watches, smart tags and ignored errors ([#557](https://github.com/ChristopherVR/ooxml/issues/557)) ([cb7a3c7](https://github.com/ChristopherVR/ooxml/commit/cb7a3c74d4bf25a391cb464067473148c1accbf5))
+- **xlsx:** Make short sumif and lookup ranges depend on what they read ([#558](https://github.com/ChristopherVR/ooxml/issues/558)) ([184560a](https://github.com/ChristopherVR/ooxml/commit/184560aa835f40ebea62c7e563d8508e86c7b7b2))
+- **docx:** Make tracked insertion and deletion marks not inclusive ([#559](https://github.com/ChristopherVR/ooxml/issues/559)) ([fa2d954](https://github.com/ChristopherVR/ooxml/commit/fa2d9544a0a77e8941f266e2f28ea33e9f1eb258))
+- **xlsx:** Read root namespaces as the dom parser reads them ([#561](https://github.com/ChristopherVR/ooxml/issues/561)) ([3e312dd](https://github.com/ChristopherVR/ooxml/commit/3e312dda099c35261a7e12b770c3a2a2774db15b))
+- **xlsx:** Read file-supplied names from own properties only ([#562](https://github.com/ChristopherVR/ooxml/issues/562)) ([8a2dec9](https://github.com/ChristopherVR/ooxml/commit/8a2dec9ef366aece84612d4b7141d2e5b4a70de5))
+- **docx:** Expand headless PDF TIFF, BMP, CMYK JPEG and Adam7 PNG support ([#523](https://github.com/ChristopherVR/ooxml/issues/523)) ([342a1e2](https://github.com/ChristopherVR/ooxml/commit/342a1e253fba3c3ffd2693571a641e00e3fc4fdc))
+- **docx:** Read file-supplied names from own properties only ([#563](https://github.com/ChristopherVR/ooxml/issues/563)) ([6dc62d7](https://github.com/ChristopherVR/ooxml/commit/6dc62d7657e7c87b5c2c05f54dd146ded082fc9d))
+- Resolve gradient ReDoS, cookie advisory, and CI failures ([b9e8836](https://github.com/ChristopherVR/ooxml/commit/b9e883638f7a5a3e6b6d40596faa79eb31bf9edc))
+- **docx,ui:** Preserve grouped text box formatting and vertical anchor in layout and PDF export ([0e24082](https://github.com/ChristopherVR/ooxml/commit/0e2408270ac58dd94b97cdbf18ebc742f32c438e))
+- **docx:** Respect widow control and page overflow across continuous multi-column section bands ([80f878c](https://github.com/ChristopherVR/ooxml/commit/80f878c349c9c94147d73126737d6b3cd0b84092))
+- **docx:** Improve PDF import margins, line pitch, tab stops, pictures, highlights, borders and lists ([8dfabc5](https://github.com/ChristopherVR/ooxml/commit/8dfabc55c3b9fb05048631e608e8447a66b84913))
+- **docx,pdf:** Fix PDF import page breaks, paragraph shading, font family names, and margins ([28eef42](https://github.com/ChristopherVR/ooxml/commit/28eef4229c564ff4d3d6902318634858befd16f1))
+- **docx:** Align PDF export layout, styles, tables, lists, and floats with Word ([67bfd65](https://github.com/ChristopherVR/ooxml/commit/67bfd65fd2d0b976ab7f06b4cf84a1af905f13a0))
+- **docx:** Increase PDF import right-margin cushion ([#570](https://github.com/ChristopherVR/ooxml/issues/570)) and add issue reproducer fixtures ([91b60be](https://github.com/ChristopherVR/ooxml/commit/91b60beb4c9097502b5f981ff162b75b631e8448))
+- **docx:** Keep table cell paragraphs together across pages ([f04e5dc](https://github.com/ChristopherVR/ooxml/commit/f04e5dce4788399b867522c4219a9411690bd2bc))
+- **docx:** Preserve PDF import layout and clause numbering ([de8591a](https://github.com/ChristopherVR/ooxml/commit/de8591a5d043647b5d3f0f2bba14d7d11574f91d))
+
+### Performance
+
+- **pdf:** Add palette/16-bit PNG passthrough, native zlib, chunked output, and hot-spot caching ([ec3c437](https://github.com/ChristopherVR/ooxml/commit/ec3c437228cff335c932635c6b55e1b5a201f6f1))
+- **xlsx:** Look each custom-list sort value up once per sort ([#560](https://github.com/ChristopherVR/ooxml/issues/560)) ([45ba98e](https://github.com/ChristopherVR/ooxml/commit/45ba98e5e47c56a962f9174788c55d29b633ce15))
+- **xlsx:** Count working days a week at a time ([#546](https://github.com/ChristopherVR/ooxml/issues/546)) ([f9daece](https://github.com/ChristopherVR/ooxml/commit/f9daeceba3e367dc5b12e1bf06696272d6c24689))
+- **opc,ui:** Wire incremental ZIP saves for Word, PowerPoint and Visio and decouple UI gradient imports ([96c6768](https://github.com/ChristopherVR/ooxml/commit/96c67685dd2561a255baa68797e5a535979eb904))
+
+### Documentation
+
+- Remove obsolete audits and unify guides ([7108708](https://github.com/ChristopherVR/ooxml/commit/7108708fe52d7315a30f72d5c6ea4703becdf389))
+
+### Testing
+
+- **docx:** Add newly attached closed-issue fixtures (#565-#607) ([2d51c87](https://github.com/ChristopherVR/ooxml/commit/2d51c8783fe4bf0ceba040468268bbb5ab95bbe4))
+
+### Styling
+
+- Format opc package and docx compound bands fixture ([5afab77](https://github.com/ChristopherVR/ooxml/commit/5afab776cf8604469a6d71273b42f2ccb1c0147d))
+
+### Chores
+
+- **scripts:** Group flat scripts into subdirectories and remove redundant mobile check ([75d7aea](https://github.com/ChristopherVR/ooxml/commit/75d7aea4c42b344e30b825e1678c7c37ec97e02a))
+
 ## [2.8.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-core@2.8.1) - 2026-12-01
 
 ### Bug Fixes

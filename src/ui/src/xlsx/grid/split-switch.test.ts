@@ -2,6 +2,7 @@
 import { createWorkbook, putCell } from 'ooxml-core/xlsx';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountGrid } from './index';
+import { GridView } from './grid-view';
 import { createTestContext } from './test-context';
 
 let dispose: (() => void) | undefined;
@@ -14,6 +15,64 @@ afterEach(() => {
 const frame = () => new Promise((resolve) => setTimeout(resolve, 60));
 
 describe('switching between a frozen and a split window', () => {
+	it('moves the painted planes without rebuilding an unchanged visible window', () => {
+		const wb = createWorkbook();
+		const ws = wb.sheets[0]!;
+		putCell(ws, 0, 0, { value: 'Visible' });
+		putCell(ws, 100, 0, { value: 'Later' });
+		const ctx = createTestContext(wb);
+		const container = document.createElement('div');
+		ctx.root.append(container);
+		const view = new GridView(ctx, container);
+		dispose = () => view.destroy();
+		const { cells, lines, overlay, plane } = view.quads.main;
+		const paints = [cells, lines, overlay, view.rowHeaders.scroll.layer].map((layer) =>
+			vi.spyOn(layer, 'render'),
+		);
+		try {
+			const visible = view.visible;
+			const node = cells.nodeAt(0, 0);
+			expect(node?.textContent).toContain('Visible');
+			view.scroller.scrollTop = 1;
+			view.paint();
+			expect(view.visible).toBe(visible);
+			expect(cells.nodeAt(0, 0)).toBe(node);
+			expect(plane.style.transform).toBe('translate3d(0px, -1px, 0px)');
+			expect(view.rowHeaders.scroll.layer.element.style.transform).toBe(
+				'translate3d(0px, -1px, 0px)',
+			);
+			for (const paint of paints) expect(paint).not.toHaveBeenCalled();
+
+			view.scroller.scrollTop = view.metrics.rowTop(100);
+			view.paint();
+			expect(cells.nodeAt(100, 0)?.textContent).toContain('Later');
+			for (const paint of paints) expect(paint).toHaveBeenCalledTimes(1);
+		} finally {
+			for (const paint of paints) paint.mockRestore();
+		}
+	});
+
+	it('moves a split plane on a one-pixel scroll even when its visible cells stay the same', () => {
+		const wb = createWorkbook();
+		const ws = wb.sheets[0]!;
+		putCell(ws, 0, 0, { value: 'Top left' });
+		ws.view.split = { x: 1500, y: 615 };
+		const ctx = createTestContext(wb);
+		const container = document.createElement('div');
+		ctx.root.append(container);
+		const view = new GridView(ctx, container);
+		dispose = () => view.destroy();
+		const visible = view.visible;
+		const { plane } = view.quads.corner;
+		const { headerW, headerH } = view.geometry;
+		view.view.dispatchEvent(
+			new WheelEvent('wheel', { clientX: headerW + 1, clientY: headerH + 1, deltaY: 1 }),
+		);
+		view.paint();
+		expect(view.visible).toBe(visible);
+		expect(plane.style.transform).toBe('translate3d(0px, -1px, 0px)');
+	});
+
 	it('keeps the scrolling pane where it was', async () => {
 		const wb = createWorkbook();
 		const ws = wb.sheets[0]!;

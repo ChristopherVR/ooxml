@@ -3,6 +3,16 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [3.0.2](https://github.com/ChristopherVR/ooxml/releases/tag/@christophervr/pptx-viewer@3.0.2) - 2026-12-02
+
+### Chores
+
+- **deps-dev:** Bump the development-minor-and-patch group across 1 directory with 9 updates ([586e84c](https://github.com/ChristopherVR/ooxml/commit/586e84c43ec60c5c2bc0c35e516dfd8c464e9062))
+- **deps-dev:** Merge the development dependency updates ([#498](https://github.com/ChristopherVR/ooxml/issues/498)) ([f0b6ac2](https://github.com/ChristopherVR/ooxml/commit/f0b6ac206bf1f4204f6905b50fc1c4fe09a08abf))
+- **deps-dev:** Bump the types group across 1 directory with 2 updates ([88ee234](https://github.com/ChristopherVR/ooxml/commit/88ee2341b052787ce76d6dad83d478c9d32e7f75))
+- **deps-dev:** Merge the type definition updates ([#495](https://github.com/ChristopherVR/ooxml/issues/495)) ([7267463](https://github.com/ChristopherVR/ooxml/commit/72674639d16814fc077118506200e3a28a8ac901))
+- Remove inert pptx dot-directories and move assets to root .github ([f71ee1e](https://github.com/ChristopherVR/ooxml/commit/f71ee1e5d0d4f43171b96c98577e05e6a9ab81d8))
+
 ## [3.0.1](https://github.com/ChristopherVR/ooxml/releases/tag/@christophervr/pptx-viewer@3.0.1) - 2026-11-27
 
 ### Bug Fixes

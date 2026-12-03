@@ -1,14 +1,40 @@
-import type { LayoutPageBox } from './result';
+import type { LayoutBlockBox, LayoutColumnBox, LayoutPageBox } from './result';
 import type { LayoutBlock } from './input';
 import { wrapsText } from './wrap';
+
+export interface ColumnBalance {
+	pageIndex: number;
+	heightPx: number;
+	paragraphSpacing?: true;
+}
+
+export function endingParagraphSpacing(block: LayoutBlockBox | undefined): number {
+	return block?.kind === 'paragraph' ? (block.lines.at(-1)?.spaceAfterPx ?? 0) : 0;
+}
+
+/** Word ends a balanced text band at its average filled height when every line fits above it. */
+export function balancedParagraphBottom(columns: readonly LayoutColumnBox[]): number | undefined {
+	const ends = columns.flatMap((column) => {
+		const last = column.blocks.at(-1);
+		if (!last) return [];
+		const contentBottom = last.yPx + last.heightPx;
+		return [{ contentBottom, fullBottom: contentBottom + endingParagraphSpacing(last) }];
+	});
+	if (ends.length < 2) return undefined;
+	const average = ends.reduce((sum, end) => sum + end.fullBottom, 0) / ends.length;
+	const contentBottom = Math.max(...ends.map((end) => end.contentBottom));
+	return average > contentBottom + 1e-6 ? average : Math.max(...ends.map((end) => end.fullBottom));
+}
 
 /** Only layouts whose trial flow can preserve every indivisible unit are balanced. */
 export function canBalanceBlock(block: LayoutBlock): boolean {
 	if (block.kind === 'paragraph')
+		// A column break can advance within the band. Trials that run out of columns fail the
+		// page-count check, so the break never ends up on an extra page just to balance the band.
 		return (
 			!block.floats?.some(wrapsText) &&
 			!block.textFrame &&
-			!block.runs.some((run) => run.breakAfter)
+			!block.runs.some((run) => run.breakAfter === 'page')
 		);
 	return (
 		block.rows.length > 0 &&

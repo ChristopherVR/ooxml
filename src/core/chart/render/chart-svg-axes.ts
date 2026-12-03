@@ -9,7 +9,7 @@ import { esc, line, type Rect } from './chart-svg-util';
 /** Native number formats win over the painter's compact fallback. */
 export function axisTickText(value: number, axis?: ChartAxisView, percent = false): string {
 	return (
-		formatChartNumber(value, axis?.source.numberFormat?.formatCode) ??
+		formatChartNumber(value, axis?.numberFormatCode ?? axis?.source.numberFormat?.formatCode) ??
 		formatAxisValue(value, percent)
 	);
 }

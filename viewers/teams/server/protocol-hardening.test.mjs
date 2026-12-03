@@ -79,6 +79,21 @@ function signal(ctx, room, session) {
 const hello = (from) => JSON.stringify({ type: 'hello', from, name: from, state: {} });
 
 /** A presence message carrying one state of about `bytes` bytes. */
+/** An awareness message of `count` small states, as a y-websocket client echoes a whole room. */
+function presenceEcho(count) {
+	const body = encoding.createEncoder();
+	encoding.writeVarUint(body, count);
+	for (let i = 0; i < count; i++) {
+		encoding.writeVarUint(body, 5_000_000 + i);
+		encoding.writeVarUint(body, 1);
+		encoding.writeVarString(body, '{}');
+	}
+	const encoder = encoding.createEncoder();
+	encoding.writeVarUint(encoder, 1);
+	encoding.writeVarUint8Array(encoder, encoding.toUint8Array(body));
+	return encoding.toUint8Array(encoder);
+}
+
 function presence(bytes) {
 	const awareness = new awarenessProtocol.Awareness(new Y.Doc());
 	awareness.setLocalState({ note: 'x'.repeat(bytes) });
@@ -288,6 +303,15 @@ describe('presence size', () => {
 		await joiner.ready;
 		await sleep(100);
 		assert.equal(joiner.messages.filter((m) => m[0] === 1).length, 0);
+	});
+
+	it('drops, without closing, an echo of more clients than a connection owns', async () => {
+		const ctx = await start();
+		const sender = track(syncClient(ctx.port, ctx.sessions.ann, 'acme'));
+		await sender.ready;
+		sender.ws.send(presenceEcho(300));
+		await sleep(150);
+		assert.equal(sender.closed, null);
 	});
 
 	it('caps the presence a room holds for every joiner', async () => {

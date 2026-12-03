@@ -23,7 +23,7 @@ import { readHeaderFooterImages } from './header-footer-images';
 import { parseDataXml } from './limits';
 import type { SourceIndex } from './package';
 import { readSheetData, type CellContext } from './sheet-data';
-import { splitSheetData } from './sheet-data-source';
+import { splitSheetData, type SplitSheetData } from './sheet-data-source';
 import {
 	readAutoFilter,
 	readColumns,
@@ -183,7 +183,7 @@ export function parseWorksheet(
 	const split = splitSheetData(xml);
 	if (split) {
 		try {
-			return readWorksheet(ctx, partName, name, sheetId, split.xml, split.rows);
+			return readWorksheet(ctx, partName, name, sheetId, split.xml, split);
 		} catch (error) {
 			// The light reader met markup it leaves to the XML parser part way through the rows: the
 			// part is read again whole (warnings are kept once, so none is repeated).
@@ -193,14 +193,14 @@ export function parseWorksheet(
 	return readWorksheet(ctx, partName, name, sheetId, xml);
 }
 
-/** Reads a worksheet part, its cell data from `rows` when the part was split. */
+/** Reads a worksheet part and the separated cell data when the part was split. */
 function readWorksheet(
 	ctx: SheetContext,
 	partName: string,
 	name: string,
 	sheetId: number,
 	xml: string,
-	rows?: Iterable<XmlElement>,
+	split?: SplitSheetData,
 ): Worksheet {
 	const sheet = createWorksheet(name, sheetId);
 	sheet.partName = partName;
@@ -233,7 +233,7 @@ function readWorksheet(
 	if (format.format) sheet.format = format.format;
 	sheet.columns = readColumns(byName.get('cols'), ctx.xfMap);
 	const data = byName.get('sheetData');
-	if (data) readSheetData(ctx, rows ?? elements(data), sheet);
+	if (data) readSheetData(ctx, split?.rows ?? elements(data), sheet, split?.plain);
 	const protection = readProtection(byName.get('sheetProtection'));
 	if (protection) sheet.protection = protection;
 	const autoFilter = readAutoFilter(byName.get('autoFilter'), ctx.dxfs);

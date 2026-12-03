@@ -12,7 +12,12 @@ import {
 	type LayoutResult,
 } from 'ooxml-core/docx/layout';
 import { createCanvasMeasurer } from './canvas-measurer';
-import { renderPrintLayout, type PictureUrl, type PrintLayoutHandle } from './print-layout';
+import {
+	renderPrintLayout,
+	type PictureUrl,
+	type PrintLayoutHandle,
+	type PrintLayoutOptions,
+} from './print-layout';
 import { createPageDecorator } from './print-header-footer';
 import { printBlockPages } from './print-block-pages';
 import { suppressedLineNumberParagraphs } from './print-line-numbers';
@@ -30,7 +35,9 @@ export interface PrintLayoutController {
 	setActive(active: boolean): void;
 	resolveClick(target: Element, clientX: number): { blockId: string; offset: number } | null;
 	scheduleRelayout(model: DocumentModel): void;
-	/** Lays out now, dropping a pending debounced layout (a document swap must not show stale pages). */
+	/** Clears the previous document and any pending layouts before a document swap. */
+	reset(): void;
+	/** Lays out now, dropping a pending debounced layout. */
 	relayoutNow(model: DocumentModel): void;
 	/** Measures again from scratch, as when a web font arrives (also after its stylesheet left). */
 	remeasure(): void;
@@ -114,6 +121,14 @@ export function createPrintLayoutController(
 
 	let held = false;
 	let heldModel: DocumentModel | null = null;
+	let plainPageContext:
+		| {
+				sections: DocumentModel['sections'];
+				storySettings: readonly (boolean | number | undefined)[];
+				measurer: typeof measurer;
+				mode: ReviewDisplayMode;
+		  }
+		| undefined;
 	function relayout(model: DocumentModel) {
 		if (held) {
 			heldModel = model;
@@ -140,9 +155,34 @@ export function createPrintLayoutController(
 		const pages = result.pages;
 		pageForBlock = printBlockPages(result);
 		pinnedPage = undefined;
-		handle = renderPrintLayout(result, pictureUrl, {
+		const simpleDecorations =
+			joined.size === 0 &&
+			(model.sections?.length ?? 0) <= 1 &&
+			!model.sections?.some(
+				(section) =>
+					section.headers || section.footers || section.pageBorders || section.lineNumberSettings,
+			);
+		const section = model.sections?.[0];
+		const storySettings = [
+			model.evenAndOddHeaders,
+			section?.titlePage,
+			section?.pageNumbering?.start,
+			section?.headerDistanceTwips,
+			section?.footerDistanceTwips,
+		];
+		const reusePlainPages =
+			simpleDecorations &&
+			plainPageContext?.measurer === measurer &&
+			plainPageContext.mode === mode &&
+			plainPageContext.sections === model.sections &&
+			storySettings.every((value, index) => value === plainPageContext?.storySettings[index]);
+		plainPageContext = simpleDecorations
+			? { sections: model.sections, storySettings, measurer, mode }
+			: undefined;
+		const options: PrintLayoutOptions = {
 			virtual: pages.length > 10,
 			deferInitialShow: pages.length > 10,
+			reusePlainPages,
 			model,
 			measurer,
 			readOnlyParagraphs: joined,
@@ -150,10 +190,16 @@ export function createPrintLayoutController(
 			lineNumbers: (model.sections ?? []).map((section) => section.lineNumberSettings),
 			pageBorders: (model.sections ?? []).map((section) => section.pageBorders),
 			suppressedLineNumberParagraphs: suppressedLineNumberParagraphs(model),
-		});
+		};
+		if (handle) handle.update(result, options);
+		else {
+			handle = renderPrintLayout(result, pictureUrl, options);
+			// Selection and drawing overlays stay mounted when a document is replaced.
+			element.prepend(handle.element);
+		}
 		if (model.pageColor)
 			handle.element.style.setProperty('--dve-page-color', `#${model.pageColor}`);
-		element.replaceChildren(handle.element);
+		else handle.element.style.removeProperty('--dve-page-color');
 		pageSheets = [...handle.element.querySelectorAll<HTMLElement>('.dve-print-page')];
 		version++;
 		refreshCurrentPage();
@@ -204,6 +250,25 @@ export function createPrintLayoutController(
 			}
 		},
 		remeasure: onFontsLoaded,
+		reset() {
+			if (timer) clearTimeout(timer);
+			timer = undefined;
+			pendingModel = null;
+			lastModel = null;
+			heldModel = null;
+			held = false;
+			editorPage = undefined;
+			pinnedPage = undefined;
+			result = null;
+			pageSheets = [];
+			pageForBlock = undefined;
+			currentPage = 1;
+			projectionWarnings = [];
+			plainPageContext = undefined;
+			session = createLayoutSession(measurer, { incremental: true });
+			handle?.dispose();
+			handle = null;
+		},
 		relayoutNow(model) {
 			if (timer) clearTimeout(timer);
 			timer = undefined;

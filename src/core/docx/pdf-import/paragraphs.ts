@@ -9,6 +9,9 @@ import type { ListItem } from './lists';
 import type { FloatingText } from './rotated';
 import { firstWordWidth } from './sublines';
 
+/** Allow for sub-point differences between PDF text extents and Word line fitting. */
+export const RIGHT_MARGIN_CUSHION = 1;
+
 export interface TextArea {
 	left: number;
 	right: number;
@@ -24,12 +27,16 @@ export interface ParagraphBlock {
 	align: Alignment;
 	/** Points from the text area's left edge. */
 	indentLeft: number;
+	indentRight?: number;
 	/** First line relative to the others (negative hangs). */
 	firstLine: number;
 	/** Extra space above the paragraph, in points. */
 	spaceBefore: number;
+	spaceAfter?: number;
 	/** Line spacing as a multiple of single spacing (1 for one-line paragraphs). */
 	lineSpacing: number;
+	/** Measured line spacing in points when single spacing cannot be inferred reliably. */
+	exactLineSpacing?: number;
 	size: number;
 	heading?: HeadingLevel;
 	/** The paragraph continues on the next page in the PDF. */
@@ -47,11 +54,13 @@ export interface ParagraphBlock {
 	/** Pictures anchored to the page (background images, single-page header logos). */
 	anchoredPictures?: import('./package').PictureBlock[];
 	/** Box border drawn around this paragraph (`w:pBdr`), converted from a surrounding frame (#575). */
-	border?: { color: string; sizePt: number };
+	border?: import('./lines').ParagraphFrame['border'];
 	/** Paragraph background shading (`w:shd`, `#rrggbb`), converted from a backing rectangle (#609). */
 	shading?: string;
 	/** Start this paragraph on a new page (`w:pageBreakBefore`, #608). */
 	pageBreakBefore?: boolean;
+	/** Start this paragraph in the next column. */
+	columnBreakBefore?: boolean;
 }
 
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
@@ -66,14 +75,14 @@ function elementChange(previous: Line, line: Line): boolean {
 }
 
 const TERMINAL = /[.!?:;\u2026\u00bb\u201d"')\]]\s*$/;
-/** Single spacing as a multiple of the font size, by family (the fonts' line heights). */
-function singleSpacing(line: Line): number {
-	const family = (
-		line.fragments.find((fragment) => fragment.text.trim())?.font.family ?? ''
-	).toLowerCase();
-	if (/calibri|cambria|candara|consolas|corbel|constantia/.test(family)) return 1.2236;
-	if (/arial|helvetica|times|liberation|courier/.test(family)) return 1.15;
-	return 1.17;
+/** Single spacing as a multiple of the font size, when the face's line height is known. */
+function singleSpacing(line: Line): number | undefined {
+	const font = line.fragments.find((fragment) => fragment.text.trim())?.font;
+	if (font?.lineHeightEm !== undefined) return font.lineHeightEm;
+	const family = font?.family.toLowerCase() ?? '';
+	if (/^(calibri|cambria|candara|consolas|corbel|constantia)$/.test(family)) return 1.2236;
+	if (/^(arial|helvetica|times new roman|courier new)$/.test(family)) return 1.15;
+	return undefined;
 }
 
 /** Joins a paragraph's lines into fragments, rejoining hyphenated words and adding line spaces. */
@@ -121,6 +130,7 @@ function alignment(lines: Line[], area: TextArea, pageWidth?: number): Alignment
 	const leftEdges = new Set(lines.map((line) => Math.round(line.left)));
 	if (
 		flushRight &&
+		!markerOf(lines[0]!) &&
 		(lines.length === 1 ? lines[0]!.left - area.left > width * 0.3 : leftEdges.size > 1)
 	)
 		return 'right';
@@ -151,10 +161,11 @@ export function buildParagraphs(
 			continue;
 		}
 		const spacing = line.baseline - previous.baseline;
-		const expected =
-			current.length > 1
-				? current[current.length - 1]!.baseline - current[current.length - 2]!.baseline
-				: previous.size * singleSpacing(previous) * 1.2;
+		const single = previous.size * (singleSpacing(previous) ?? 1.17);
+		const preceding = current.at(-2);
+		const expected = preceding
+			? previous.baseline - preceding.baseline
+			: single * (options.wrapped ? 1.2 : 1.1);
 		const sizeChange = Math.abs(line.size - previous.size) > 0.1 * previous.size;
 		const weightChange = line.bold !== previous.bold;
 		const shortLine =
@@ -170,8 +181,11 @@ export function buildParagraphs(
 		const centeredRun =
 			alignment([previous], area) === 'center' && alignment([line], area) === 'center';
 		const brk =
-			spacing > expected * 1.3 + 1 ||
+			spacing > Math.max(expected * 1.3 + 1, single * 1.35) ||
 			spacing < 0 ||
+			line.senderLine ||
+			previous.senderLine ||
+			previous.paragraphFrame !== line.paragraphFrame ||
 			sizeChange ||
 			weightChange ||
 			!!markerOf(line) ||
@@ -190,19 +204,29 @@ export function buildParagraphs(
 	let previousSpacing = 0;
 	for (const group of groups) {
 		const first = group[0]!;
-		const align = alignment(group, area, options.pageWidth);
+		const frame = first.paragraphFrame;
+		const textArea = frame ?? area;
+		const align = first.senderLine
+			? 'right'
+			: alignment(group, textArea, frame ? undefined : options.pageWidth);
 		const rest = group.length > 1 ? group.slice(1) : group;
 		const restLeft = Math.min(...rest.map((line) => line.left));
-		const indentLeft = align === 'left' || align === 'both' ? Math.max(0, restLeft - area.left) : 0;
+		const indentLeft =
+			align === 'left' || align === 'both'
+				? Math.max(0, restLeft - area.left)
+				: frame
+					? frame.left - area.left
+					: 0;
 		const firstLine = align === 'left' || align === 'both' ? first.left - restLeft : 0;
 		const gaps = group.slice(1).map((line, index) => line.baseline - group[index]!.baseline);
 		const meanGap = gaps.length ? gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length : 0;
 		const size = Math.max(...group.map((line) => line.size));
-		const rawSpacing = gaps.length
-			? Math.min(3, Math.max(1, meanGap / (size * singleSpacing(first))))
-			: 1;
-		const lineSpacing = Math.abs(rawSpacing - 1) < 0.015 ? 1 : Math.round(rawSpacing * 240) / 240;
-		const normal = previousSpacing || first.size * singleSpacing(first);
+		const single = singleSpacing(first);
+		const rawSpacing = meanGap && single ? meanGap / (size * single) : 1;
+		const exact = meanGap > 0 && (!single || rawSpacing < 0.985 || rawSpacing > 3);
+		const lineSpacing =
+			exact || Math.abs(rawSpacing - 1) < 0.015 ? 1 : Math.round(rawSpacing * 240) / 240;
+		const normal = previousSpacing || first.size * (single ?? 1.17);
 		const spaceBefore =
 			previousBottom === undefined ? 0 : Math.max(0, first.baseline - previousBottom - normal);
 		const block: ParagraphBlock = {
@@ -215,6 +239,12 @@ export function buildParagraphs(
 			firstLine: Math.abs(firstLine) < 2 ? 0 : firstLine,
 			spaceBefore: spaceBefore < 2 ? 0 : spaceBefore,
 			lineSpacing,
+			...(exact ? { exactLineSpacing: meanGap } : {}),
+			...(frame ? { border: frame.border, indentRight: area.right - frame.right } : {}),
+			...(first.senderLine
+				? { indentRight: Math.max(0, area.right + RIGHT_MARGIN_CUSHION - first.right) }
+				: {}),
+			...(frame?.shading ? { shading: frame.shading } : {}),
 			size,
 		};
 		// Larger or bold short lines are headings; italic display text (a pull quote) is not.
@@ -230,7 +260,7 @@ export function buildParagraphs(
 			block.heading = 1;
 		blocks.push(block);
 		previousBottom = group[group.length - 1]!.baseline;
-		previousSpacing = meanGap || first.size * singleSpacing(first) * lineSpacing;
+		previousSpacing = meanGap || first.size * (single ?? 1.17) * lineSpacing;
 	}
 	return blocks;
 }
@@ -252,8 +282,12 @@ export function continuesOnNextPage(last: ParagraphBlock, next: ParagraphBlock):
 	const end = last.lines[last.lines.length - 1]!;
 	const start = next.lines[0]!;
 	return (
+		!last.border &&
+		!next.border &&
 		!last.heading &&
 		!next.heading &&
+		!end.senderLine &&
+		!start.senderLine &&
 		last.align === next.align &&
 		Math.abs(end.size - start.size) < 0.5 &&
 		end.bold === start.bold &&

@@ -1,7 +1,9 @@
 import JSZip from 'jszip';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { editVsdx, type VisioEdit } from './edit';
+import { refreshTextSizes } from './edit-text-size';
 import { parseXml } from '../xml/index';
+import { VisioPackage } from './package';
 import { parseVsdx } from './parser';
 import { fixture, rectangle, shape } from './test-fixtures';
 
@@ -55,6 +57,31 @@ describe('shapes that size themselves from their text', () => {
 			'1',
 			len('PinX', 3) + len('PinY', 3) + cells + style() + rectangle + `<Text>${text}</Text>`,
 		);
+
+	it('reads an unrelated page only in the final validation after measuring edited text', async () => {
+		const bytes = await fixture({
+			pages: [
+				{
+					id: '0',
+					contents: `<Shapes>${box(len('Width', 1, 'GUARD(TEXTWIDTH(TheText))') + len('Height', 0.5), FOX)}</Shapes>`,
+				},
+				{ id: '1', contents: '' },
+			],
+		});
+		const read = vi.spyOn(VisioPackage.prototype, 'readXml');
+		try {
+			const result = await refreshTextSizes(
+				[{ pageId: '0', shapeId: '1' }],
+				{ bytes, changedParts: [PAGE], diagnostics: [] },
+				{},
+				Date.now() + 10_000,
+			);
+			expect(value(await page(result.bytes), '1', 'Width') * 72).toBeCloseTo(VISIO.foxWidth, 1);
+			expect(read.mock.calls.filter(([path]) => path === 'visio/pages/page2.xml')).toHaveLength(1);
+		} finally {
+			read.mockRestore();
+		}
+	});
 
 	it('gives a text box the height Visio computes when its text wraps', async () => {
 		const bytes = await fixture({

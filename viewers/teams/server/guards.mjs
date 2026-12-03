@@ -45,16 +45,23 @@ const utf8 = new TextEncoder();
  * Keep only the awareness entries a connection may speak for: ids it already owns, or ids nobody
  * owns yet (which it then claims). `owners` maps client id to the owning connection. Returns the
  * re-encoded update (null when nothing is left) and the size in bytes of each kept state, or
- * `{ oversized: true }`, claiming nothing, when one state is longer than `maxStateBytes`.
+ * `{ oversized: true }`, claiming nothing, when one state is longer than `maxStateBytes`
+ * or `{ ignored: true }` for an update that lists more than `maxEntries` clients (dropped unread, the
+ * connection stays open).
  */
 export function filterAwareness(
 	update,
 	conn,
 	owners,
-	{ maxOwned = 8, maxStateBytes = Number.POSITIVE_INFINITY } = {},
+	{ maxOwned = 8, maxStateBytes = Number.POSITIVE_INFINITY, maxEntries = 256 } = {},
 ) {
 	const decoder = decoding.createDecoder(update);
 	const count = decoding.readVarUint(decoder);
+	// A connection speaks for at most a few clients, but y-websocket clients echo every id of the
+	// room back, so a long list is not proof of abuse: drop it unread (the work of one message stays
+	// proportional to this bound, and the presence byte budget still bounds the traffic) and keep
+	// the socket open. A client's own presence travels in a message of its own.
+	if (count > maxEntries) return { ignored: true };
 	const entries = [];
 	for (let i = 0; i < count; i++) {
 		const id = decoding.readVarUint(decoder);
@@ -65,15 +72,16 @@ export function filterAwareness(
 		entries.push({ id, clock, state, bytes });
 	}
 	const kept = [];
+	let owned = 0;
+	for (const o of owners.values()) if (o === conn) owned++;
 	for (const entry of entries) {
 		const { id } = entry;
 		const owner = owners.get(id);
 		if (owner !== undefined && owner !== conn) continue;
 		if (owner === undefined) {
-			let owned = 0;
-			for (const o of owners.values()) if (o === conn) owned++;
 			if (owned >= maxOwned) continue;
 			owners.set(id, conn);
+			owned++;
 		}
 		kept.push(entry);
 	}

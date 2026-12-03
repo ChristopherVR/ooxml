@@ -51,7 +51,6 @@ export default defineConfig({
 		xlsx: 'src/xlsx/index.ts',
 		docx: 'src/docx/index.ts',
 		visio: 'src/visio/index.ts',
-		'edit-worker': 'src/visio/edit-worker.ts',
 		'parse-worker': 'src/visio/parse-worker.ts',
 		'clipboard-worker': 'src/visio/clipboard-worker.ts',
 		'stencil-worker': 'src/visio/stencil-worker.ts',

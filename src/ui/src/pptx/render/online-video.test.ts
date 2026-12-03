@@ -40,6 +40,15 @@ describe('resolveOnlineVideoEmbed', () => {
 		});
 	});
 
+	it('refuses a YouTube id that is not an id, so it cannot pick another page of the host', () => {
+		for (const v of ['..%2Faccount', 'a%3Fautoplay%3D1', 'a%23b', 'a%2Fb', '']) {
+			expect(resolveOnlineVideoEmbed(`https://www.youtube.com/watch?v=${v}`, true)).toBeUndefined();
+		}
+		expect(resolveOnlineVideoEmbed('https://www.youtube.com/watch?v=a_B-9', true)).toStrictEqual({
+			embedUrl: 'https://www.youtube.com/embed/a_B-9',
+		});
+	});
+
 	it('normalises a youtu.be short link', () => {
 		expect(resolveOnlineVideoEmbed('https://youtu.be/dQw4w9WgXcQ', true)).toStrictEqual({
 			embedUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ',

@@ -180,7 +180,7 @@ export function analyzeVisioFormula(
 	traverse(ast, limits, (node) => {
 		if (node.kind === 'reference')
 			references.set(
-				`${node.reference.shapeId ?? ''}!${node.reference.cell.toLowerCase()}`,
+				`${node.reference.page ?? ''}|${node.reference.sheet ?? ''}|${node.reference.shapeId ?? ''}!${node.reference.cell.toLowerCase()}`,
 				node.reference,
 			);
 		if (node.kind === 'call') {

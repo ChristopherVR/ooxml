@@ -25,6 +25,10 @@ export interface InlineSlot {
 	revision?: XmlElement;
 }
 
+function nodeText(node: Node | string): string | null {
+	return typeof node === 'string' ? node : node.textContent;
+}
+
 /** A run's own content is safe when it is plain text, a modeled break, or a lone picture. */
 function runIsSafe(run: XmlElement): boolean {
 	const content = Array.from(run.childNodes).filter(
@@ -47,7 +51,7 @@ function runIsSafe(run: XmlElement): boolean {
 		const type = getW(only, 'fldCharType') ?? '';
 		// Indentation between the marker's tags is not content.
 		const data = Array.from(only.childNodes).filter(
-			(node) => isElement(node) || Boolean(node.textContent?.trim()),
+			(node) => isElement(node) || nodeText(node)?.trim(),
 		);
 		if (!data.length) return ['begin', 'separate', 'end'].includes(type);
 		const [ffData] = data;
@@ -105,7 +109,8 @@ function runsOf(
 	const inContainer = { ...(container && { container }), ...(revision && { revision }) };
 	for (const child of Array.from(parent.childNodes)) {
 		if (!isElement(child)) {
-			if (child.nodeType === 3 && child.textContent?.trim()) return false;
+			if ((child.nodeType === 3 || typeof child === 'string') && nodeText(child)?.trim())
+				return false;
 			continue;
 		}
 		if (parent === paragraph && named(child, 'pPr')) continue;

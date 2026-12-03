@@ -45,6 +45,17 @@ export const DYNAMIC_ARRAY_CM = 1;
 const styleAttr = (ctx: CellWriteContext, styleId: number | undefined): number | undefined =>
 	styleId && styleId > 0 && styleId < ctx.styleCount ? styleId : undefined;
 
+/** Whether the cell can be written without separately resolving its formula or metadata. */
+export function isPlainValueCell(cell: Cell): boolean {
+	return (
+		cell.formula === undefined &&
+		!isSpilledCell(cell) &&
+		cell.cellMetadata === undefined &&
+		cell.valueMetadata === undefined &&
+		cell.inCellPicture === undefined
+	);
+}
+
 const openCellTag = (
 	r: string,
 	s: number | undefined,
@@ -73,16 +84,7 @@ function cellXml(
 ): string {
 	// Fast path for plain value cells (numbers and plain shared strings) with no formula,
 	// forced header/formula, dataTable, spill marker, or metadata.
-	if (
-		!hasHeaders &&
-		!hasFormulas &&
-		!dataTable &&
-		source.formula === undefined &&
-		!isSpilledCell(source) &&
-		source.cellMetadata === undefined &&
-		source.valueMetadata === undefined &&
-		source.inCellPicture === undefined
-	) {
+	if (!hasHeaders && !hasFormulas && !dataTable && isPlainValueCell(source)) {
 		const raw = source.value;
 		const sid = source.styleId;
 		const s = sid && sid > 0 && sid < ctx.styleCount ? sid : undefined;

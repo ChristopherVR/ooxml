@@ -1,3 +1,4 @@
+import { partNameKey } from './part-names';
 import type { ZipLimits } from './zip-limits';
 
 type ZipFailure = (code: string, message: string) => never;
@@ -124,9 +125,11 @@ export function inspectZipHeaders(
 		const directory = name.endsWith('/');
 		safeZipPath(name, directory, fail);
 		const key = decodeZipPath(name, fail).replace(/\/$/, '');
-		if (entries.has(name) || canonical.has(key))
+		// OPC part names compare ASCII case-insensitively (ECMA-376 Part 2, 6.2.3).
+		const caseKey = partNameKey(key);
+		if (entries.has(name) || canonical.has(caseKey))
 			fail('DUPLICATE_ENTRY', `Duplicate ZIP path: ${name}`);
-		canonical.add(key);
+		canonical.add(caseKey);
 		extras(offset + 46 + nameLength, extraLength, name);
 		if (size > limits.maxEntryBytes) fail('LIMIT_ENTRY', `ZIP entry is too large: ${name}`);
 		total += size;

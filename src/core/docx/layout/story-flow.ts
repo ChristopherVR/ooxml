@@ -69,6 +69,7 @@ export function flowStory(
 	};
 	const computedInput = withComputedFieldRuns(input, doc);
 	let result = layoutSections(computedInput, measurer);
+	const flowedWraps = new WeakSet<LayoutFloatBox>();
 	// Word leaves story text over a behind-text picture with tight wrap. Its body wrapping is
 	// handled separately in story-floats.ts.
 	const storyFloatExclusions = () => {
@@ -90,13 +91,13 @@ export function flowStory(
 				paragraphFloatKeys.has(`${float.blockId}:${float.index}`),
 			),
 		}));
-		return wrapExclusions(filtered);
+		return wrapExclusions(filtered, flowedWraps);
 	};
-	if (positionFloats(computedInput, result.pages, 0)) {
+	if (positionFloats(computedInput, result.pages, 0, flowedWraps)) {
 		let exclusions = storyFloatExclusions();
 		for (let pass = 0; exclusions.size && pass < 3; pass++) {
 			result = layoutSections(computedInput, measurer, exclusions);
-			positionFloats(computedInput, result.pages, 0);
+			positionFloats(computedInput, result.pages, 0, flowedWraps);
 			const next = storyFloatExclusions();
 			if (sameExclusions(next, exclusions)) break;
 			exclusions = next;

@@ -40,6 +40,59 @@ class CorpusTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             document_url(sample, rows[-1] | {"path": "../../outside.docx"})
 
+    def test_writer_regressions_are_pinned_and_extend_the_release_sample(self):
+        release = read_manifest(DEFAULT_MANIFEST)
+        sample = read_manifest(DEFAULT_MANIFEST.with_name("writer-regressions.json"))
+        rows = sample["documents"]
+        self.assertEqual(Counter(row["source"] for row in rows), {
+            "libreoffice-layout": 24, "libreoffice-ooxmlimport": 20, "libreoffice-ooxmlexport": 24,
+            "libreoffice-uiwriter": 16, "libreoffice-ww8export": 8, "libreoffice-globalfilter": 3,
+            "libreoffice-cjk": 1,
+        })
+        self.assertFalse({row["id"] for row in release["documents"]} & {row["id"] for row in rows})
+        for row in rows:
+            self.assertRegex(row["sha256"], r"^[a-f0-9]{64}$")
+            self.assertIn(f'/{sample["libreOffice"]["revision"]}/', document_url(sample, row))
+
+    def test_libreoffice_comparison_verifies_metadata_and_gates_regressions(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            id_ = "a" * 64
+            manifest = root / "sample.json"
+            manifest.write_text(json.dumps({"documents": [{"id": id_, "sha256": id_}]}))
+            references = root / "references"
+            candidates = root / "candidates"
+            references.mkdir()
+            candidates.mkdir()
+            reference = references / f"{id_}.pdf"
+            candidate = candidates / reference.name
+            write_pdf(reference, [["One"]])
+            write_pdf(candidate, [["One"]])
+            facts = {"sourceSha256": id_, "pdfSha256": digest_file(reference), "libreOfficeVersion": "LibreOffice 26.8.3.1"}
+            reference.with_suffix(".json").write_text(json.dumps(facts))
+            report = root / "report.json"
+            cmd = [sys.executable, str(DEFAULT_MANIFEST.with_name("compare.py")), str(references),
+                   str(candidates), str(report), "--manifest", str(manifest), "--reference-engine", "libreoffice"]
+
+            run = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            data = json.loads(report.read_text())
+            self.assertEqual(data["comparison"]["referenceEngine"], "libreoffice")
+            self.assertEqual(data["results"][id_]["libreOfficePages"], 1)
+            baseline = root / "baseline.json"
+            baseline.write_bytes(report.read_bytes())
+
+            candidate.unlink()
+            write_pdf(candidate, [["One"], ["Two"]])
+            run = subprocess.run([*cmd, "--baseline", str(baseline)], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 1)
+            self.assertIn("Page count moved farther from LibreOffice", run.stderr)
+
+            reference.with_suffix(".json").write_text(json.dumps(facts | {"sourceSha256": "b" * 64}))
+            run = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 1)
+            self.assertIn("LibreOffice reference metadata does not match", run.stderr)
+
     def test_gate_detects_a_worsening_existing_line_mismatch(self):
         with TemporaryDirectory() as temp:
             reference, prior, candidate = (Path(temp) / name for name in ("word.pdf", "prior.pdf", "candidate.pdf"))

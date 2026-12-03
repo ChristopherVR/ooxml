@@ -255,6 +255,8 @@ export interface LayoutParagraph {
 	squeezeJustifiedSpaces?: false;
 	/** Soft line breaks leave justified lines at their natural width. */
 	doNotExpandShiftReturn?: true;
+	/** Omit the width of the final aligned tab when centring or right-aligning a line. */
+	forgetLastTabAlignment?: true;
 	/** Mandatory paragraph after a table, outside the preceding table's column balance. */
 	afterTableSectionBreak?: boolean;
 	kind: 'paragraph';
@@ -359,7 +361,7 @@ export interface LayoutTableCell {
 	/** AutoFit input: the preferred width (`w:tcW`) in pixels, or as a fraction of the table width. */
 	preferredWidthPx?: number;
 	preferredFraction?: number;
-	/** AutoFit input: `w:noWrap` on a cell without a fixed preferred width (#592). */
+	/** AutoFit input: `w:noWrap` protects a fixed preferred width or unwrapped content. */
 	noWrap?: true;
 	/** `w:doNotUseHTMLParagraphAutoSpacing`: add paragraph after+before spacing inside the cell (#604). */
 	addParagraphSpacing?: true;
@@ -468,6 +470,8 @@ export interface LayoutSection {
 	addParagraphSpacing?: boolean;
 	/** Compatibility mode before 15: `pageBreakBefore` keeps the space before at the page top. */
 	keepSpaceBeforePageBreak?: boolean;
+	/** Move a whole keepNext paragraph with its follower instead of moving its last lines. */
+	keepNextParagraphsWhole?: true;
 	/** The last section of the document: a page break ending its last paragraph starts no page (#438). */
 	endsDocument?: true;
 	/** A terminal column break was superseded by the following continuous section boundary. */

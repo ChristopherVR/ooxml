@@ -50,6 +50,8 @@ export interface ChartSummaryLabelLevel extends DataLabelFlagLevel {
 	position?: string;
 	/** Number format code of the label. */
 	numberFormat?: string;
+	numberFormatSourceLinked?: boolean;
+	textStyle?: import('../style-definition').ChartTextProperties;
 	/** Custom label text (`c:dLbl/c:tx/c:rich`), which replaces the built label. */
 	text?: string;
 }

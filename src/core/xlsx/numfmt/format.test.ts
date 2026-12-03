@@ -24,6 +24,10 @@ describe('formatValue: numbers', () => {
 		[5551234, '[<=9999999]###-####;(###) ###-####', '555-1234'],
 		[123.456, '0.0.0', '123.4.6'],
 		[1.005, '0.00', '1.01'],
+		[999999999999999, '#,##0.00', '999,999,999,999,999.00'],
+		[9_999_999_999_999_998, '#,##0.00', '10,000,000,000,000,000.00'],
+		[-0.004, '#,##0.00', '0.00'],
+		[1234, '0.', '1234.'],
 		[2.5, '0', '3'],
 		[-2.5, '0', '-3'],
 		[-0.04, '0.0', '0.0'],
@@ -207,5 +211,14 @@ describe('dateTimeParts', () => {
 		['0.00;yyyy', 5, undefined],
 	])('%s for %s', (format, value, expected) => {
 		expect(dateTimeParts(format, value)).toEqual(expected);
+	});
+});
+
+describe('compiled format cache', () => {
+	it('compiles each format code once and reuses it for every value', async () => {
+		const { compileFormat } = await import('./compile');
+		const first = compileFormat('#,##0.00;[Red]-#,##0.00');
+		for (let i = 0; i < 100; i++) formatValue(i * 1.5, '#,##0.00;[Red]-#,##0.00');
+		expect(compileFormat('#,##0.00;[Red]-#,##0.00')).toBe(first);
 	});
 });

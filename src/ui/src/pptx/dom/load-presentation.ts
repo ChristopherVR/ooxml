@@ -164,17 +164,37 @@ export async function loadPresentation(
 	const handler = new PptxHandler();
 	const blobUrls: string[] = [];
 	const onSlideLoaded = options?.onSlideLoaded;
+	let earlyMedia:
+		| {
+				slides: readonly PptxSlide[];
+				urls: Promise<Map<string, string>>;
+		  }
+		| undefined;
 	try {
 		const parsed = await handler.load(buffer, {
 			allowExternalImages: options?.allowExternalImages,
 			maxUncompressedBytes: options?.maxUncompressedBytes,
 			limits: options?.limits,
-			onSlidesParsed: options?.onSlidesParsed,
+			onSlidesParsed: (progress) => {
+				options?.onSlidesParsed?.(progress);
+				// Embedded media can inflate while the handler finishes the rest of the deck.
+				const urls = resolveMediaUrls(handler, progress.slides, blobUrls);
+				void urls.catch(() => undefined);
+				earlyMedia = { slides: progress.slides, urls };
+			},
 			...(onSlideLoaded && { onSlideLoaded: (progress) => onSlideLoaded(handler, progress) }),
 		});
 
 		const getImageData = (path: string): Promise<string | undefined> => handler.getImageData(path);
-		const mediaDataUrls = await resolveMediaUrls(handler, parsed.slides, blobUrls);
+		if (earlyMedia && earlyMedia.slides !== parsed.slides) {
+			// Portable JSON loads a blank archive first, then replaces its slides with the imported ones.
+			await earlyMedia.urls.catch(() => undefined);
+			revokeBlobUrls(blobUrls);
+			blobUrls.length = 0;
+		}
+		const mediaDataUrls = await (earlyMedia?.slides === parsed.slides
+			? earlyMedia.urls
+			: resolveMediaUrls(handler, parsed.slides, blobUrls));
 		const imageResolvedSlides = await resolveImageUrls(handler, parsed.slides);
 		const tableCellResolvedSlides = await resolveTableCellImageUrls(
 			imageResolvedSlides,
@@ -243,6 +263,8 @@ export async function loadPresentation(
 			blobUrls,
 		};
 	} catch (error) {
+		// On a late load failure, release every URL made by media work that was already in flight.
+		await earlyMedia?.urls.catch(() => undefined);
 		revokeBlobUrls(blobUrls);
 		handler.dispose();
 		throw error;

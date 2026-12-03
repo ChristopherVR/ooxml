@@ -19,8 +19,8 @@
  */
 import { estimateAdtsDurationMs } from './media-duration-adts';
 import { estimateEbmlDurationMs } from './media-duration-ebml';
-import { estimateIsoBmffDurationMs, looksLikeIsoBmff } from './media-duration-isobmff';
-import { estimateMp3DurationMs } from './media-duration-mp3';
+import { estimateIsoBmffDurationMs, looksLikeIsoBmff } from '../../../opc/media/duration-isobmff';
+import { estimateMp3DurationMs } from '../../../opc/media/duration-mp3';
 import { estimateOggDurationMs } from './media-duration-ogg';
 import { estimateWavDurationMs } from './media-duration-wav';
 

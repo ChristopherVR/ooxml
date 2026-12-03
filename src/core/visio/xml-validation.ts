@@ -404,7 +404,7 @@ export function inspectNamespaces(root: Element, check: () => void): void {
 					fail('INVALID_XML', 'Invalid reserved XML namespace binding');
 			}
 		}
-		for (let child = element.firstChild; child; child = child.nextSibling)
+		for (const child of element.childNodes)
 			if (child.nodeType === 1) pending.push(child as Element);
 	}
 	check();

@@ -2,7 +2,9 @@ import type { ReproducibleSaveOptions } from '../opc/reproducible';
 import { DEFAULTS, fail, VisioPackageError, type VisioPackageLimits } from './package-common';
 import { operationStep, withOperationMemory } from './memory-budget';
 import { visioXml, related } from './parts';
-import { openEditablePackage, writeEditedPackage } from './edit-package';
+import { registerVisioRecalculationContext } from './edit-recalculate-context';
+import { openEditablePackage, verifyPageRewrite, writeEditedPackage } from './edit-package';
+import { DEFAULT_XML_LIMITS } from '../xml/index';
 import { prepareVisioPackageForEditWithPackage } from './package-kind';
 import type { VisioPackage } from './package';
 import { convertVsdxToTemplate } from './save-template';
@@ -506,6 +508,8 @@ async function runTransaction(
 		false,
 		preopened,
 	);
+	const metadataXmlNodes = pkg.xmlNodeCount;
+	const pagePaths = new Set(pages.values());
 	const builtIn = await changeStencilShapeToBuiltIn(
 		original,
 		pkg,
@@ -699,6 +703,7 @@ async function runTransaction(
 			if (hasAuthoredCff) unstampCffMasters(root, cffMasters);
 			roots.set(pageId, root);
 		}
+		await registerVisioRecalculationContext(pkg, roots);
 		for (const [pageId, root] of roots) {
 			const ids = new Set(
 				geometryCommands
@@ -706,8 +711,7 @@ async function runTransaction(
 					.map((command) => command.shapeId),
 			);
 			// A text box is never a container, so container lookups elsewhere do not matter.
-			if (ids.size)
-				await assertDuplicateScope(pkg, new Set(pages.values()), root, ids, check, false);
+			if (ids.size) await assertDuplicateScope(pkg, pagePaths, root, ids, check, false);
 		}
 		// Glue and routing read stencil shapes through their masters, resolved before the edits run.
 		await registerStencilShapes(roots, masterTemplate(pkg), check);
@@ -786,13 +790,7 @@ async function runTransaction(
 				(command) => !instanceCommands.has(command) && !connectorCommands.has(command),
 			);
 			if (local.length)
-				masterMovePins = await assertGeometryPackageScope(
-					pkg,
-					new Set(pages.values()),
-					local,
-					check,
-					roots,
-				);
+				masterMovePins = await assertGeometryPackageScope(pkg, pagePaths, local, check, roots);
 		};
 		try {
 			await scope();
@@ -857,31 +855,27 @@ async function runTransaction(
 				await (command.type === 'replace-plain-text'
 					? replaceScopedPlainText(
 							pkg,
-							new Set(pages.values()),
+							pagePaths,
 							roots,
 							document!,
 							command,
 							check,
 							formulaDiagnostics,
 						)
-					: replaceScopedTextRanges(pkg, new Set(pages.values()), roots, document!, command, check))
+					: replaceScopedTextRanges(pkg, pagePaths, roots, document!, command, check))
 			) {
 				dirty.set(path, root);
 				textChanged = true;
 				await noteTextSize(command, root);
 			}
 		} else if (command.type === 'insert-text-field' || command.type === 'update-text-field') {
-			if (
-				await insertVisioTextField(pkg, new Set(pages.values()), roots, document!, command, check)
-			) {
+			if (await insertVisioTextField(pkg, pagePaths, roots, document!, command, check)) {
 				dirty.set(path, root);
 				textChanged = true;
 				await noteTextSize(command, root);
 			}
 		} else if (isVisioFormatEdit(command)) {
-			if (
-				await applyFormattingEdit(pkg, new Set(pages.values()), roots, document!, command, check)
-			) {
+			if (await applyFormattingEdit(pkg, pagePaths, roots, document!, command, check)) {
 				dirty.set(path, root);
 				formatChanged = true;
 				if (command.type === 'format-text') await noteTextSize(command, root);
@@ -889,7 +883,7 @@ async function runTransaction(
 		} else if (isVisioMetadataEdit(command)) {
 			if (
 				command.type === 'set-shape-alt-text'
-					? await applyShapeAltText(pkg, new Set(pages.values()), roots, command, check)
+					? await applyShapeAltText(pkg, pagePaths, roots, command, check)
 					: applyMetadataEdit(roots, command, check)
 			) {
 				dirty.set(path, root);
@@ -973,7 +967,7 @@ async function runTransaction(
 		} else if (command.type === 'paste-shapes') {
 			for (const pageId of await pasteVisioShapes(
 				pkg,
-				new Set(pages.values()),
+				pagePaths,
 				roots,
 				document!,
 				command,
@@ -985,7 +979,7 @@ async function runTransaction(
 		} else if (command.type === 'duplicate-shapes') {
 			for (const pageId of await duplicateVisioShapes(
 				pkg,
-				new Set(pages.values()),
+				pagePaths,
 				roots,
 				document!,
 				command,
@@ -1013,7 +1007,7 @@ async function runTransaction(
 			if (command.type === 'resize-shape' && command.anchor) {
 				const target = topShape(root, command.shapeId);
 				if (attribute(target, 'Type') === 'Group' && !target?.hasAttribute('Master'))
-					await assertGeometryPackageScope(pkg, new Set(pages.values()), [command], check, roots);
+					await assertGeometryPackageScope(pkg, pagePaths, [command], check, roots);
 			}
 			const mayBlock =
 				command.type === 'move-shape' ||
@@ -1049,7 +1043,7 @@ async function runTransaction(
 	let totalBytes = [...parts.values()].reduce((sum, bytes) => sum + bytes.length, 0);
 	let nodes = 0;
 	for (const [path, root] of [...dirty]) {
-		if (![...pages.values()].includes(path)) continue;
+		if (!pagePaths.has(path)) continue;
 		const used = stampCffMasters(root, cffMasters);
 		const related = used.size
 			? await relateCffMasters(pkg, parts, path, used, cffMasters)
@@ -1082,16 +1076,24 @@ async function runTransaction(
 		fail('LIMIT_EDIT_OUTPUT', 'Saved package exceeds output limit.');
 	const bytes = dirty.size ? await writeEditedPackage(parts, maxOutput, deadline, check) : original;
 	if (dirty.size) {
-		// Re-admit the saved package and count metadata plus changed page XML together.
-		// A fresh reader gets only the remaining transaction time, never a new budget.
 		check();
-		const verified = await openEditablePackage(
-			bytes,
-			{ ...limits, maxInputBytes: maxOutput, maxRuntimeMs: Math.max(1, deadline - Date.now()) },
-			check,
-		);
-		for (const path of dirty.keys())
-			if (!path.endsWith('.rels')) await visioXml(verified.pkg, path, 'PageContents');
+		if (
+			limits.maxXmlDepth <= DEFAULT_XML_LIMITS.maxDepth &&
+			limits.maxXmlNodes <= DEFAULT_XML_LIMITS.maxNodes &&
+			verifyPageRewrite(bytes, parts, pagePaths, dirty, limits, check)
+		) {
+			if (metadataXmlNodes + nodes > limits.maxTotalXmlNodes)
+				fail('LIMIT_XML_TOTAL', 'Edited XML node total exceeds limit.');
+		} else {
+			// Re-admit structural edits within the remaining transaction time.
+			const verified = await openEditablePackage(
+				bytes,
+				{ ...limits, maxInputBytes: maxOutput, maxRuntimeMs: Math.max(1, deadline - Date.now()) },
+				check,
+			);
+			for (const path of dirty.keys())
+				if (!path.endsWith('.rels')) await visioXml(verified.pkg, path, 'PageContents');
+		}
 		check();
 	}
 	return {

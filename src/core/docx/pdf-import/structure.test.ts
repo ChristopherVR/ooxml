@@ -149,7 +149,10 @@ describe('lists (listes.pdf, exported by Word 16)', async () => {
 
 describe('columns (colonnes.pdf, exported by Word 16)', async () => {
 	const { model } = await importPdf(await fixture('colonnes.pdf'));
-	const body = paragraphs(model.blocks).map(textOf);
+	const boundaries = new Set(model.sections?.slice(0, -1).map((section) => section.endsAtBlockId));
+	const body = paragraphs(model.blocks)
+		.filter((paragraph) => !boundaries.has(paragraph.id) || textOf(paragraph).length > 0)
+		.map(textOf);
 
 	it('reads the two-column region column by column', () => {
 		const starts = body.map((text) => text.split(' ')[0]);

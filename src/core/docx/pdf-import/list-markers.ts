@@ -2,6 +2,7 @@
  * List markers at the start of a line: bullets (typed characters and symbol-font glyphs) and
  * numbers ("1.", "1)", "(a)", "iv.", "1.2"), with where the item's text starts.
  */
+import { letterLabel, romanNumeral } from '../numbering-numerals';
 import type { Line } from './lines';
 
 export type ListFormat =
@@ -22,6 +23,10 @@ export interface ListMarker {
 	value: number;
 	/** Parts of a dotted number ("1.2" has 2); 1 otherwise. */
 	depth: number;
+	/** The written number, including punctuation and any leading zeroes. */
+	label?: string;
+	/** Decimal parts, including ancestor values in a dotted marker. */
+	parts?: number[];
 	/** Characters of the line's text the marker and the space after it take. */
 	length: number;
 	/** A bullet glyph: a list item wherever it sits. Numbers and dashes need more evidence. */
@@ -55,29 +60,12 @@ function roman(text: string): number {
 	return total;
 }
 
-function toRoman(value: number): string {
-	const table: [number, string][] = [
-		[1000, 'm'],
-		[900, 'cm'],
-		[500, 'd'],
-		[400, 'cd'],
-		[100, 'c'],
-		[90, 'xc'],
-		[50, 'l'],
-		[40, 'xl'],
-		[10, 'x'],
-		[9, 'ix'],
-		[5, 'v'],
-		[4, 'iv'],
-		[1, 'i'],
-	];
-	let out = '';
-	for (const [size, letters] of table)
-		while (value >= size) {
-			out += letters;
-			value -= size;
-		}
-	return out;
+/** Formats a value using one of the formats inferred from PDF list markers. */
+export function formatMarker(format: ListFormat, value: number): string {
+	if (format === 'decimal') return String(value);
+	if (format === 'bullet') return '';
+	const upper = format.endsWith('Roman') ? romanNumeral(value) : letterLabel(value).toUpperCase();
+	return format.startsWith('upper') ? upper : upper.toLowerCase();
 }
 
 function parseNumber(text: string): Parsed | undefined {
@@ -92,6 +80,7 @@ function parseNumber(text: string): Parsed | undefined {
 		const parts = token.split('.');
 		return {
 			...base,
+			parts: parts.map(Number),
 			format: 'decimal',
 			value: Number(parts[parts.length - 1]),
 			depth: parts.length,
@@ -99,7 +88,7 @@ function parseNumber(text: string): Parsed | undefined {
 	}
 	if (token.length > 1 || token === 'i' || token === 'I') {
 		const value = roman(token);
-		if (!value || toRoman(value) !== token.toLowerCase()) return undefined;
+		if (!value || formatMarker('lowerRoman', value) !== token.toLowerCase()) return undefined;
 		return { ...base, format: token === token.toLowerCase() ? 'lowerRoman' : 'upperRoman', value };
 	}
 	const lower = token === token.toLowerCase();
@@ -168,5 +157,5 @@ export function markerOf(line: Line): ListMarker | undefined {
 	if ((char === 'o' || char === '*') && !symbolFont && gap < line.size * 0.6) return undefined;
 	// So is a dotted number without a full stop ("1.2"): otherwise "3.5 million" would start a list.
 	if (marker.depth > 1 && !marker.suffix && gap < line.size * 0.6) return undefined;
-	return { ...marker, length, strong, x: fragment.x, textX, gap };
+	return { ...marker, label: token, length, strong, x: fragment.x, textX, gap };
 }

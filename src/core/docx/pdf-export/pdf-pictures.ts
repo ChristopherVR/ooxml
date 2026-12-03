@@ -19,6 +19,7 @@ import {
 } from '../../pdf/write/pdf-picture-resource';
 import type { PdfImageResource, PdfVectorPage } from '../../pdf/write/pdf-vector';
 import type { DocxPdfDrawings } from './pdf-drawings';
+import { pictureTree } from './pdf-objects';
 import type { DocxPdfReportBuilder } from './pdf-report';
 import { cssRgba } from './pdf-text';
 import { paintHorizontalRule } from './pdf-horizontal-rule';
@@ -57,6 +58,15 @@ export type DocxPdfPicture = Pick<
 	| 'inlineEffectExtentPx'
 	| 'rule'
 > & { inFloatingTable?: true };
+
+/** Portion of the resource still visible after cropping along each axis. */
+function visibleFraction(picture: DocxPdfPicture) {
+	const crop = picture.pictureFill?.crop;
+	return {
+		x: Math.max(0.01, 1 - (crop?.cropLeft ?? 0) - (crop?.cropRight ?? 0)),
+		y: Math.max(0.01, 1 - (crop?.cropTop ?? 0) - (crop?.cropBottom ?? 0)),
+	};
+}
 
 /** True for the luminance effect a VML picture's washout (`gain`, `blacklevel`) becomes. */
 function isWashout(fill: DocxPdfPicture['pictureFill']): boolean {
@@ -113,16 +123,16 @@ export class DocxPdfPictures {
 
 	/** Loads every picture `pictures` name, so painting stays synchronous. */
 	async prepare(pictures: Iterable<DocxPdfPicture>): Promise<void> {
-		const list = Array.isArray(pictures) ? pictures : [...pictures];
-		const maxDrawn = new Map<string, { w: number; h: number }>();
-		if (this.optimize.optimizeFor === 'minimumSize') {
-			for (const picture of list) {
-				if (!picture.partName || picture.chart) continue;
-				const prev = maxDrawn.get(picture.partName);
-				const w = Math.max(prev?.w ?? 0, picture.widthPx);
-				const h = Math.max(prev?.h ?? 0, picture.heightPx);
-				maxDrawn.set(picture.partName, { w, h });
-			}
+		const list = [...pictureTree(pictures)];
+		const maxDrawn = new Map<string, { width: number; height: number }>();
+		for (const picture of list) {
+			if (!picture.partName || picture.chart) continue;
+			const prior = maxDrawn.get(picture.partName);
+			const fraction = visibleFraction(picture);
+			maxDrawn.set(picture.partName, {
+				width: Math.max(prior?.width ?? 0, picture.widthPx / fraction.x),
+				height: Math.max(prior?.height ?? 0, picture.heightPx / fraction.y),
+			});
 		}
 		for (const picture of list) {
 			if (picture.chart) {
@@ -133,7 +143,11 @@ export class DocxPdfPictures {
 			const bytes = this.#bytes(picture.partName);
 			let resource: PdfImageResource | null = null;
 			if (bytes) {
-				const metafile = await this.drawings?.prepareMetafile(picture.partName, bytes);
+				const drawn = maxDrawn.get(picture.partName) ?? {
+					width: picture.widthPx,
+					height: picture.heightPx,
+				};
+				const metafile = await this.drawings?.prepareMetafile(picture.partName, bytes, drawn);
 				if (metafile !== 'vector') {
 					const preserveOpaquePng =
 						!isWashout(picture.pictureFill) && this.optimize.optimizeFor !== 'minimumSize';
@@ -141,11 +155,10 @@ export class DocxPdfPictures {
 						(metafile && fromRgba(metafile)) ??
 						(await this.decode(bytes, picture.contentType, preserveOpaquePng));
 					if (resource && this.optimize.optimizeFor === 'minimumSize') {
-						const drawn = maxDrawn.get(picture.partName);
 						const optimized = await optimizePdfPicture(
 							resource,
-							drawn?.w ?? picture.widthPx,
-							drawn?.h ?? picture.heightPx,
+							drawn.width,
+							drawn.height,
 							this.optimize,
 						);
 						resource = optimized.resource;
@@ -288,10 +301,9 @@ export class DocxPdfPictures {
 		const crop = picture.pictureFill?.crop ?? {};
 		const left = crop.cropLeft ?? 0;
 		const top = crop.cropTop ?? 0;
-		const right = crop.cropRight ?? 0;
-		const bottom = crop.cropBottom ?? 0;
-		const fullWidth = width / Math.max(0.01, 1 - left - right);
-		const fullHeight = height / Math.max(0.01, 1 - top - bottom);
+		const fraction = visibleFraction(picture);
+		const fullWidth = width / fraction.x;
+		const fullHeight = height / fraction.y;
 		page.save();
 		page.rect(x, y, width, height);
 		page.op('W n');

@@ -24,6 +24,8 @@ import { mergeNativeSoundIntoEditorAnimations } from './animation-sound-merge';
 import { reconcileAnimationTargets } from './animation-target-reconcile';
 import { computeAnimationTimelineOrder } from './animation-timeline-anchors';
 import { attachRealMediaDurations } from './native-animation-media-duration';
+import { estimateMediaDurationFromPrefix } from '../../../opc/media/duration-prefix';
+import { readZipEntryPrefix } from '../../../opc/zip-entry-prefix';
 import { mergeNativeAfterAnimationIntoEditorAnimations } from './editor-animation-after-effect';
 import type { IPptxSlideLoaderService, PptxSlideLoaderParams } from './slide-loader-types';
 import { readCommonSlideDataName } from './slide-name';
@@ -298,17 +300,30 @@ export class PptxSlideLoaderService implements IPptxSlideLoaderService {
 			// clip length instead of PowerPoint's own authored estimate. MUST run
 			// before reconcileAnimationTargets below: it matches on the raw
 			// p:cNvPr id space that pass is about to rewrite.
-			await attachRealMediaDurations(elements, nativeAnimations, async (mediaPath) => {
-				const file = params.zip.file(mediaPath);
-				if (!file) {
-					return undefined;
-				}
-				try {
-					return await file.async('uint8array');
-				} catch {
-					return undefined;
-				}
-			});
+			await attachRealMediaDurations(
+				elements,
+				nativeAnimations,
+				async (mediaPath) => {
+					const file = params.zip.file(mediaPath);
+					if (!file) {
+						return undefined;
+					}
+					try {
+						return await file.async('uint8array');
+					} catch {
+						return undefined;
+					}
+				},
+				async (mediaPath) => {
+					// A deflated narration or video part is megabytes long and only its start says how
+					// long it plays (see opc/media/duration-prefix), so do not inflate all of it for that.
+					const size = params.mediaEntrySize?.(mediaPath);
+					const file = params.zip.file(mediaPath);
+					return size === undefined || !file
+						? null
+						: estimateMediaDurationFromPrefix(size, (count) => readZipEntryPrefix(file, count));
+				},
+			);
 
 			// Reconcile animation shape references (native cNvPr ids in
 			// `p:spTgt/@spid`) against the positional `element.id`s assigned on

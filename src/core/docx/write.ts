@@ -17,11 +17,7 @@ import { orderSectionProperties } from './element-order';
 import { applySectionEdits } from './write-sections';
 import { createParagraph, setAttribute, writeParagraphImpl } from './write-paragraph';
 import type { DocPrIdAllocator } from './docpr-ids';
-import {
-	RelationshipAllocator,
-	scanUsedRelationshipIds,
-	type NewRelationship,
-} from './relationship-allocator';
+import { RelationshipAllocator, type NewRelationship } from './relationship-allocator';
 
 const twips = (pixels: number): string => String(Math.round(pixels * 15));
 function createTable(
@@ -175,11 +171,20 @@ export interface ApplyModelResult {
 	newRelationships: readonly NewRelationship[];
 }
 
+/** The document's first `w:body`: the root's first element child in every real part. */
+function firstBody(doc: XmlDocument): XmlElement | undefined {
+	let node = doc.documentElement?.firstChild;
+	while (node && node.nodeType !== 1) node = node.nextSibling;
+	const first = node as XmlElement | null | undefined;
+	if (first?.localName === 'body' && first.namespaceURI === WORD_NS) return first;
+	return Array.from(doc.getElementsByTagNameNS(WORD_NS, 'body'))[0];
+}
+
 export function applyModel(
 	doc: XmlDocument,
 	model: DocumentModel,
 	original: Block[],
-	/** Relationship ids already declared in word/_rels/document.xml.rels (styles, numbering, ...). */
+	/** Relationship ids declared by the part's XML or its relationship part. */
 	reservedRelationshipIds: Iterable<string> = [],
 	/** The loaded document's sections, so unchanged sections stay byte-identical. */
 	baseSections: SectionProperties[] = [],
@@ -189,12 +194,9 @@ export function applyModel(
 	headerFooterReferences: ReadonlyMap<string, string> = new Map(),
 	copies?: BlockCopies,
 ): ApplyModelResult {
-	const body = Array.from(doc.getElementsByTagNameNS(WORD_NS, 'body'))[0];
+	const body = firstBody(doc);
 	if (!body) throw new Error('DOCX document.xml has no w:body');
-	const allocator = new RelationshipAllocator(
-		[...scanUsedRelationshipIds(doc), ...reservedRelationshipIds],
-		docPrIds,
-	);
+	const allocator = new RelationshipAllocator(reservedRelationshipIds, docPrIds);
 	allocator.docPrIds.reserveFromDocument(doc);
 	const contentWidthTwips = Math.round(
 		(model.page.width - model.page.marginLeft - model.page.marginRight) * 15,

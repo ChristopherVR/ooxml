@@ -58,6 +58,12 @@ import {
 	patchMediaCallDuration,
 } from './native-animation-media-duration-plain-delay';
 
+/**
+ * A media part's duration read without inflating all of it (see `opc/media/duration-prefix`):
+ * milliseconds, `undefined` when the part has none, or `null` when only its bytes can say.
+ */
+export type MediaDurationReader = (mediaPath: string) => Promise<number | undefined | null>;
+
 /** Read a media element's own bytes, given its in-archive path. `undefined` when unreadable. */
 export type MediaBytesReader = (mediaPath: string) => Promise<Uint8Array | undefined>;
 
@@ -126,6 +132,7 @@ export async function attachRealMediaDurations(
 	elements: readonly PptxElement[],
 	nativeAnimations: readonly PptxNativeAnimation[] | undefined,
 	readBytes: MediaBytesReader,
+	readDurationMs?: MediaDurationReader,
 ): Promise<void> {
 	if (!nativeAnimations || nativeAnimations.length === 0) {
 		return;
@@ -144,16 +151,27 @@ export async function attachRealMediaDurations(
 		if (!element?.mediaPath) {
 			continue;
 		}
-		let bytes: Uint8Array | undefined;
+		let quickMs: number | undefined | null = null;
 		try {
-			bytes = await readBytes(element.mediaPath);
+			quickMs = readDurationMs ? await readDurationMs(element.mediaPath) : null;
 		} catch {
-			continue;
+			quickMs = null;
 		}
-		if (!bytes) {
-			continue;
+		let realMs: number | undefined;
+		if (quickMs === null) {
+			let bytes: Uint8Array | undefined;
+			try {
+				bytes = await readBytes(element.mediaPath);
+			} catch {
+				continue;
+			}
+			if (!bytes) {
+				continue;
+			}
+			realMs = estimateMediaDurationMs(bytes);
+		} else {
+			realMs = quickMs;
 		}
-		const realMs = estimateMediaDurationMs(bytes);
 		if (realMs === undefined || !Number.isFinite(realMs) || realMs <= 0) {
 			continue;
 		}

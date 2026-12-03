@@ -13,6 +13,7 @@ it.each([
 	'calendar',
 	'oversized',
 	'locked',
+	'comment',
 ])('projects source-backed edit eligibility for %s', async (kind) => {
 	let contents = row + text;
 	if (kind === 'duplicate') contents = row + '<Text><fld IX="0">2</fld><fld IX="0">2</fld></Text>';
@@ -22,6 +23,7 @@ it.each([
 	if (kind === 'oversized')
 		contents = contents.replace('</Row>', `<Cell N="Unknown" V="${'x'.repeat(3000)}"/></Row>`);
 	if (kind === 'locked') contents += '<Cell N="LockTextEdit" V="1"/>';
+	if (kind === 'comment') contents = contents.replace('<fld', '<!--keep--><fld');
 	if (kind === 'group') contents += '<Shapes/>';
 	const local = kind === 'master' ? shape('1', '', 'Master="1"') : shape('1', contents);
 	const bytes = await fixture({

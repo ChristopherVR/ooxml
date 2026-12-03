@@ -1,4 +1,5 @@
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
+import { installXmldomGrammarCache } from './xmldom-grammar-cache';
 import {
 	LiteDocument,
 	LiteElement,
@@ -234,6 +235,7 @@ const CRLF_DECLARATION = /^<\?xml[^>]*\?>\r\n/;
 const crlfDeclarations = new WeakSet<XmlNode>();
 const NON_LF_LINE_ENDS = /[\r\u0085\u2028\u2029]/;
 const xmlSerializer = new XMLSerializer();
+installXmldomGrammarCache();
 
 const normalizeLineEndingsFast = (input: string): string =>
 	NON_LF_LINE_ENDS.test(input)
@@ -361,3 +363,25 @@ export function attr(
 /** `r:id`-style relationship attribute (`id`, `embed`, `link`...) on an element. */
 export const relAttr = (element: XmlElement | null | undefined, local: string) =>
 	attr(element, local, NS.r, 'r');
+
+/**
+ * Descendant elements of `root` (not `root` itself) in document order, like
+ * `getElementsByTagNameNS(ns, local)` but one iterative walk without the live list, which the
+ * DOM library re-walks and allocates a frame per node for. `visit` returns nothing; the matches
+ * are handed over one by one so callers need no intermediate array.
+ */
+export function forEachDescendantNS(
+	root: ParentNode,
+	matches: (element: XmlElement) => boolean,
+	visit: (element: XmlElement) => void,
+): void {
+	let node: Node | null = root.firstChild;
+	while (node) {
+		if (node.nodeType === 1 && matches(node as XmlElement)) visit(node as XmlElement);
+		if (node.firstChild) node = node.firstChild;
+		else {
+			while (node && node !== (root as Node) && !node.nextSibling) node = node.parentNode;
+			node = node && node !== (root as Node) ? node.nextSibling : null;
+		}
+	}
+}

@@ -59,6 +59,67 @@ export interface WriteZipIncrementalOptions {
 	date?: Date;
 	/** Additional part names to store uncompressed (`STORE`) beyond already-compressed media. */
 	extraStore?: ReadonlySet<string>;
+	/**
+	 * Remembers the compressed form of the text parts written through it, so a later save of the
+	 * same document copies a part that did not change instead of compressing it again.
+	 */
+	compressedParts?: CompressedPartMemo;
+}
+
+/** A compressed text part and the exact bytes and level it was made from. */
+interface MemoizedPart {
+	readonly raw: Uint8Array;
+	readonly level: number;
+	readonly crc: number;
+	readonly compressed: Uint8Array;
+}
+
+/**
+ * Bounded memory of compressed parts for repeated saves of one document. A part is reused only
+ * when its bytes and level are identical, so the saved archive is exactly what compressing again
+ * would give. Small parts are not kept (compressing them is cheap), and the oldest parts are
+ * dropped once the retained raw bytes pass the limit.
+ */
+export class CompressedPartMemo {
+	private readonly parts = new Map<string, MemoizedPart>();
+	private retained = 0;
+
+	constructor(
+		private readonly maxBytes = 64 * 1024 * 1024,
+		private readonly minPartBytes = 16 * 1024,
+	) {}
+
+	/** The compressed bytes for `raw` when this exact content was compressed before. */
+	lookup(name: string, raw: Uint8Array, crc: number, level: number): Uint8Array | undefined {
+		const part = this.parts.get(name);
+		if (!part || part.crc !== crc || part.level !== level || part.raw.byteLength !== raw.byteLength)
+			return undefined;
+		for (let i = 0; i < raw.byteLength; i++) if (part.raw[i] !== raw[i]) return undefined;
+		return part.compressed;
+	}
+
+	/** Keeps `raw` (which the caller must not modify) and its compressed form for the next save. */
+	remember(
+		name: string,
+		raw: Uint8Array,
+		crc: number,
+		level: number,
+		compressed: Uint8Array,
+	): void {
+		const previous = this.parts.get(name);
+		if (previous) {
+			this.retained -= previous.raw.byteLength;
+			this.parts.delete(name);
+		}
+		if (raw.byteLength < this.minPartBytes || raw.byteLength > this.maxBytes) return;
+		this.parts.set(name, { raw, level, crc, compressed });
+		this.retained += raw.byteLength;
+		for (const [oldest, part] of this.parts) {
+			if (this.retained <= this.maxBytes) break;
+			this.parts.delete(oldest);
+			this.retained -= part.raw.byteLength;
+		}
+	}
 }
 
 const utf8Fatal = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
@@ -552,7 +613,15 @@ export function writeZipIncrementalSync(
 			level === 0 ||
 			COMPRESSED_MEDIA.test(name) ||
 			extraStore?.has(name) === true;
-		const compressedData = store ? raw : deflateSync(raw, { level });
+		// Only bytes this function encoded are remembered; a caller's buffer could change later.
+		const memo = typeof payload === 'string' ? options.compressedParts : undefined;
+		let compressedData: Uint8Array;
+		if (store) compressedData = raw;
+		else {
+			const reused = memo?.lookup(name, raw, crc, level);
+			compressedData = reused ?? deflateSync(raw, { level });
+			if (!reused) memo?.remember(name, raw, crc, level, compressedData);
+		}
 		return {
 			nameBytes,
 			flags: hasHighBytes(nameBytes) ? 0x0800 : 0,

@@ -46,7 +46,7 @@ function cellsWithin(grid: TableGrid, rect: GridRect): GridCell[] | undefined {
 	const found = new Set<GridCell>();
 	for (let r = rect.firstRow; r <= rect.lastRow; r++)
 		for (let c = rect.firstCol; c <= rect.lastCol; c++) {
-			const entry = grid.cover[r]?.[c];
+			const entry = grid.cellAt(r, c);
 			if (!entry) return undefined;
 			found.add(entry);
 		}
@@ -55,7 +55,7 @@ function cellsWithin(grid: TableGrid, rect: GridRect): GridCell[] | undefined {
 		const origin = entry.cell.verticalMerge === 'continue' ? undefined : entry;
 		if (origin) {
 			if (origin.row + rowSpanOf(grid, origin) - 1 > rect.lastRow) return undefined;
-		} else if (!found.has(grid.cover[entry.row - 1]?.[entry.col] as GridCell)) return undefined;
+		} else if (!found.has(grid.cellAt(entry.row - 1, entry.col) as GridCell)) return undefined;
 	}
 	return [...found];
 }
@@ -69,7 +69,7 @@ export function closeRect(table: Table, rect: GridRect): GridRect | undefined {
 		let next = current;
 		for (let r = current.firstRow; r <= current.lastRow; r++)
 			for (let c = current.firstCol; c <= current.lastCol; c++) {
-				const entry = grid.cover[r]?.[c];
+				const entry = grid.cellAt(r, c);
 				if (!entry) return undefined;
 				const origin = mergeOrigin(grid, entry);
 				next = {

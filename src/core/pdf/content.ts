@@ -5,6 +5,7 @@
  * marks what it cuts.
  */
 import { inlineImage, unitBox, xobjectImage } from './content-images';
+import { PAGE_IMAGE_WORK } from './images';
 import { PathBuilder, type ClipBox } from './content-paths';
 import type { PdfDocument } from './document';
 import { PdfFont } from './fonts';
@@ -87,7 +88,25 @@ function intersect(clip: ClipBox | undefined, next: ClipBox | undefined): ClipBo
 
 const MAX_RULES = 20_000;
 const MAX_PATHS = 2_000;
+/** The text spans one page lists (a very dense page holds some tens of thousands). */
+const MAX_SPANS = 500_000;
+/** The pictures one page lists (each draw of an image is one). */
+const MAX_IMAGES = 20_000;
 const MAX_FORM_DEPTH = 12;
+/**
+ * The form XObject runs one page may make in all. Depth and cycle checks alone still let a few
+ * forms that each draw the next many times multiply (n forms of m draws run m^n times).
+ */
+const MAX_FORM_RUNS = 20_000;
+/** The most decoded form content one page keeps for reuse. */
+const MAX_FORM_CACHE_BYTES = 16 * 1024 * 1024;
+/** The content tokens one page may read in all, its forms included. */
+const MAX_PAGE_TOKENS = 5_000_000;
+/**
+ * The content bytes one page may scan in all, its forms included. Whitespace and comments cost
+ * bytes but no tokens, so the token limit alone does not bound a form padded with them.
+ */
+const MAX_PAGE_SCAN_BYTES = 128 * 1024 * 1024;
 
 export interface ContentResult {
 	spans: PdfTextSpan[];
@@ -105,6 +124,16 @@ export interface ContentResult {
 export class ContentReader {
 	readonly #fonts = new Map<PdfValue, PdfFont>();
 	readonly #marked: MarkedEntry[] = [];
+	#formRuns = 0;
+	/** Decoded form content, so a form drawn many times is inflated once. */
+	readonly #formData = new Map<PdfStream, Uint8Array>();
+	#formDataBytes = 0;
+	#tokens = 0;
+	#scanned = 0;
+	/** The picture work this page may still ask for (see `PAGE_IMAGE_WORK`). */
+	readonly #imageBudget = { left: PAGE_IMAGE_WORK };
+	/** Image XObjects already decoded on this page, so one drawn many times is decoded once. */
+	readonly #images = new Map<PdfStream, PdfPageImage>();
 	readonly result: ContentResult = {
 		spans: [],
 		images: [],
@@ -149,6 +178,16 @@ export class ContentReader {
 		/** The graphics state a form XObject inherits from the content that draws it. */
 		parent?: State,
 	): Promise<void> {
+		this.#scanned += data.length;
+		this.document.work.bytesLeft -= data.length;
+		if (this.#scanned > MAX_PAGE_SCAN_BYTES || this.document.work.bytesLeft < 0) {
+			this.result.notes.add(
+				this.#scanned > MAX_PAGE_SCAN_BYTES
+					? 'The page content is too long; the rest was not read.'
+					: 'The document is too large to read in full; the rest was not read.',
+			);
+			return;
+		}
 		const lexer = new PdfLexer(data);
 		const stack: State[] = [];
 		let state: State = parent
@@ -239,10 +278,13 @@ export class ContentReader {
 			else if (this.result.paths.length < MAX_PATHS) this.result.paths.push(painted.path);
 			else this.#leftOut('count');
 		};
-		let guard = 0;
 		for (;;) {
-			if (++guard > 5_000_000) {
-				this.result.notes.add('The page content is too long; the rest was not read.');
+			if (++this.#tokens > MAX_PAGE_TOKENS || --this.document.work.tokensLeft < 0) {
+				this.result.notes.add(
+					this.#tokens > MAX_PAGE_TOKENS
+						? 'The page content is too long; the rest was not read.'
+						: 'The document is too large to read in full; the rest was not read.',
+				);
 				break;
 			}
 			const token = lexer.object();
@@ -502,6 +544,7 @@ export class ContentReader {
 					const image = await inlineImage(this.document, lexer, resources, box, {
 						decode: this.withImages && box.width > 4 && box.height > 4,
 						fill: state.fill,
+						budget: this.#imageBudget,
 					});
 					if (image) this.#addImage(image);
 					break;
@@ -526,6 +569,10 @@ export class ContentReader {
 	}
 
 	#addImage(image: PdfPageImage): void {
+		if (this.result.images.length >= MAX_IMAGES) {
+			this.result.notes.add('The page draws too many pictures; the rest were not read.');
+			return;
+		}
 		const mark = currentMark(this.#marked);
 		if (mark.alt) image.alt = mark.alt;
 		if (mark.mcid !== undefined) this.result.marks.set(image, mark.mcid);
@@ -534,6 +581,10 @@ export class ContentReader {
 
 	#emit(text: string, start: Matrix, advance: number, state: State, size: number): void {
 		if (!text.trim() && !text.includes(' ')) return;
+		if (this.result.spans.length >= MAX_SPANS) {
+			this.result.notes.add('The page shows too much text; the rest was not read.');
+			return;
+		}
 		const text2page = multiply(start, multiply(state.ctm, this.page));
 		const trm = multiply([size * state.scale, 0, 0, size, 0, 0], text2page);
 		// The baseline at zero rise; the rise (super- and subscripts) is kept apart.
@@ -571,15 +622,26 @@ export class ContentReader {
 		const subtype = stream.dict.get('Subtype');
 		if (isName(subtype, 'Form')) {
 			if (depth >= MAX_FORM_DEPTH || forms.has(stream)) return;
+			if (++this.#formRuns > MAX_FORM_RUNS) {
+				this.result.notes.add('The page draws too many groups; the rest were not read.');
+				return;
+			}
 			const matrixValue = await this.document.resolve(stream.dict.get('Matrix'));
 			const matrix =
 				Array.isArray(matrixValue) && matrixValue.length === 6 && matrixValue.every(isNumber)
 					? (matrixValue as Matrix)
 					: ([1, 0, 0, 1, 0, 0] as Matrix);
 			const formResources = (await this.document.dict(stream.dict.get('Resources'))) ?? resources;
-			let data: Uint8Array;
+			let data = this.#formData.get(stream);
+			if (this.#scanned > MAX_PAGE_SCAN_BYTES || this.document.work.bytesLeft < 0) return;
 			try {
-				data = await this.document.streamBytes(stream);
+				if (!data) {
+					data = await this.document.streamBytes(stream);
+					if (this.#formDataBytes + data.length <= MAX_FORM_CACHE_BYTES) {
+						this.#formData.set(stream, data);
+						this.#formDataBytes += data.length;
+					}
+				}
 			} catch {
 				this.result.notes.add('A drawing group of the page could not be read.');
 				return;
@@ -591,6 +653,32 @@ export class ContentReader {
 		}
 		if (!isName(subtype, 'Image') || !this.withImages) return;
 		const box = unitBox(state.ctm, this.page);
-		this.#addImage(await xobjectImage(this.document, stream, box, { fill: state.fill }));
+		// A stencil mask is painted in the current fill, so only other images are reused.
+		const mask = (await this.document.resolve(stream.dict.get('ImageMask'))) === true;
+		const kept = mask
+			? undefined
+			: (this.#images.get(stream) ?? this.document.work.images.get(stream));
+		// A picture drawn again shares the bytes of its first draw (the Word import writes one media
+		// part for it), so only that first draw is charged, in the work below.
+		if (kept) return this.#addImage({ ...kept, ...box });
+		const image = await xobjectImage(this.document, stream, box, {
+			fill: state.fill,
+			budget: this.#imageBudget,
+		});
+		if (!mask) {
+			// Distinct kept pictures are bounded by the document, whatever the number of draws.
+			this.document.work.keptBytesLeft -= image.data?.length ?? 0;
+			if (this.document.work.keptBytesLeft < 0)
+				return this.#addImage({
+					...box,
+					pixelWidth: image.pixelWidth,
+					pixelHeight: image.pixelHeight,
+					format: 'unsupported',
+					reason: 'the document holds more picture data than can be read',
+				});
+			this.#images.set(stream, { ...image });
+			this.document.work.keepImage(stream, { ...image });
+		}
+		this.#addImage(image);
 	}
 }

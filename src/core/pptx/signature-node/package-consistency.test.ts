@@ -156,12 +156,14 @@ describe('relationships the verifier and the loader could read differently', () 
 });
 
 describe('stored items no signature covers', () => {
+	it('refuses a package holding a case variant of a signed part', async () => {
+		// OPC part names compare case-insensitively, so the zip reader refuses the ambiguous
+		// package before any signature is checked.
+		const report = await inspectSigned((zip) => void zip.file('ppt/slides/SLIDE1.xml', '<sld/>'));
+		expect(report.verificationStatus).toBe('invalid-package');
+	});
+
 	it.each<[string, Mutation, string]>([
-		[
-			'a case variant of a signed part',
-			(zip) => void zip.file('ppt/slides/SLIDE1.xml', '<sld/>'),
-			'ppt/slides/SLIDE1.xml',
-		],
 		[
 			'a percent-encoded variant of a signed part',
 			(zip) => void zip.file('ppt/slides/slide%31.xml', '<sld/>'),

@@ -54,9 +54,7 @@ function textOrigins(ops: string, pageHeight: number): Origin[] {
 			const m = line.slice(0, -3).split(' ').map(Number) as Matrix;
 			ctm = times(m, ctm);
 		} else {
-			const tm = /^BT \/\w+ [\d.]+ Tf 1 0 0 -1 (-?[\d.]+) (-?[\d.]+) Tm.*\[([^\]]*)\] TJ ET/.exec(
-				line,
-			);
+			const tm = /\/\w+ [\d.]+ Tf 1 0 0 -1 (-?[\d.]+) (-?[\d.]+) Tm.*\[([^\]]*)\] TJ/.exec(line);
 			// The body paragraph mark is outside the text box's clipped graphics state.
 			if (!tm || !stack.length) continue;
 			const [a, b, , , e, f] = times([1, 0, 0, 1, Number(tm[1]), Number(tm[2])], ctm);

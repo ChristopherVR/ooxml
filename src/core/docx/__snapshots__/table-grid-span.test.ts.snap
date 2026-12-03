@@ -1,0 +1,12 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`repeated spanning cells > keeps the autofit widths of a short merged cell repeated on several rows 1`] = `
+[
+  100,
+  100,
+  200,
+  100,
+  100,
+  100,
+]
+`;

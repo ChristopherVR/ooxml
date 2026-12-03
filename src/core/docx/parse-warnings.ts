@@ -3,7 +3,7 @@
 // building the document model. Never silently claims Word parity for anything listed here.
 import type { Block, Paragraph } from './model';
 import { hasSpecialBreak, isModeledBreak } from './breaks';
-import { textContent, WORD_NS, type XmlDocument, type XmlElement } from './xml';
+import { isElement, textContent, WORD_NS, type XmlDocument, type XmlElement } from './xml';
 
 /** WordprocessingML elements the loader looks for anywhere in `document.xml`. */
 const SCANNED = new Set([
@@ -37,17 +37,19 @@ export function indexWordElements(document: XmlDocument): WordElementIndex {
 	const root = document.documentElement;
 	if (!root) return found;
 	// Iterative, so a deep document cannot overflow the stack; children are visited in order.
-	const stack: Node[] = [root];
+	const stack: XmlElement[] = [root];
 	while (stack.length) {
-		const node = stack.pop()!;
-		if (node.nodeType !== 1) continue;
-		const element = node as XmlElement;
+		const element = stack.pop()!;
 		if (element.namespaceURI === WORD_NS && SCANNED.has(element.localName)) {
 			const list = found.get(element.localName);
 			if (list) list.push(element);
 			else found.set(element.localName, [element]);
 		}
-		for (let child = element.lastChild; child; child = child.previousSibling) stack.push(child);
+		const children = element.childNodes;
+		for (let index = children.length - 1; index >= 0; index--) {
+			const child = children[index];
+			if (child && isElement(child)) stack.push(child);
+		}
 	}
 	return found;
 }

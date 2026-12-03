@@ -1,3 +1,4 @@
+import { LiteElement } from '../xml/lite';
 import { getW, isElement, named, WORD_NS, type XmlElement } from './xml';
 
 /** A calculated pagination cache marker, not an authored break. Changed runs invalidate it. */
@@ -64,10 +65,23 @@ export function splitBreakRun(run: XmlElement): XmlElement[] {
 	let segment: XmlElement[] = [];
 	const flush = () => {
 		if (!segment.length) return;
-		const piece = run.cloneNode(false) as XmlElement;
-		if (props) piece.appendChild(props.cloneNode(true));
-		for (const child of segment) piece.appendChild(child.cloneNode(true));
-		pieces.push(piece);
+		if (run instanceof LiteElement) {
+			const part = new LiteElement(
+				run.tagName,
+				run.localName,
+				run.namespaceURI,
+				run.prefix,
+				run.attrs,
+			);
+			if (props instanceof LiteElement) part.childNodes.push(props);
+			for (const child of segment) if (child instanceof LiteElement) part.childNodes.push(child);
+			pieces.push(part.asElement());
+		} else {
+			const piece = run.cloneNode(false) as XmlElement;
+			if (props) piece.appendChild(props.cloneNode(true));
+			for (const child of segment) piece.appendChild(child.cloneNode(true));
+			pieces.push(piece);
+		}
 		segment = [];
 	};
 	for (const child of content) {

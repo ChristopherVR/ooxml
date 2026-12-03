@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Options } from 'tsup';
+import { withSharedAreaEntries } from './scripts/shared-area-entries';
 import { xlsxCjsLocaleImports, xlsxCommandLocales } from './scripts/xlsx-command-locales';
 
 const pdfEntries = {
@@ -78,6 +79,7 @@ const xlsxEntries = {
 };
 const visioEntries = {
 	'visio/index': 'visio/index.ts',
+	'visio/load/index': 'visio/load/index.ts',
 	'visio/ui/index': 'visio/ui/index.ts',
 };
 const xlsxLocaleEntries = Object.fromEntries(
@@ -158,6 +160,18 @@ const shared = {
 	// The legacy .doc and .xls loaders and the package encryption (its CFB container) inline the
 	// shared ole2 codecs (a devDependency), like the pptx bundle.
 	noExternal: [/^@christophervr\/ole2(?:\/|$)/, 'mtx-decompressor'],
+	esbuildPlugins: [
+		{
+			name: 'teams-workbook-entry',
+			setup(build) {
+				build.onResolve({ filter: /^\.\.\/xlsx\/index$/ }, (args) =>
+					args.kind === 'dynamic-import' && /[\\/]teams[\\/]files\.ts$/.test(args.importer)
+						? { path: 'ooxml-core/xlsx', external: true }
+						: undefined,
+				);
+			},
+		},
+	],
 } satisfies Options;
 
 // The PDF reader and its converters split their ESM build, so the decoders a PDF rarely needs
@@ -173,6 +187,7 @@ const {
 	'xlsx/load/index': xlsxLoad,
 	'xlsx/collab/index': xlsxCollab,
 	'visio/index': _visio,
+	'visio/load/index': _visioLoad,
 	'visio/ui/index': _visioUi,
 	'docx/index': docx,
 	'docx/embedded': docxEmbedded,
@@ -195,7 +210,7 @@ const ownChunks = (name: string, file: string, chunks: string): Options => ({
 	},
 });
 
-export default defineConfig([
+const configs: Options[] = [
 	{
 		...shared,
 		entry: {
@@ -423,4 +438,6 @@ export default defineConfig([
 		external: [...shared.external, 'ooxml-core/xml'],
 		esbuildPlugins: [siblingEntries],
 	},
-]);
+];
+
+export default defineConfig(configs.map(withSharedAreaEntries));

@@ -1,14 +1,12 @@
-// Merge fields whose code or result crosses paragraph marks, such as an IF whose branch text holds
-// several paragraphs. The paragraphs a complex field spans are joined into one run sequence with
-// a private-use character for each paragraph mark, evaluated like one paragraph, then split
-// again. Each split paragraph takes the properties of the paragraph whose mark ends it, as a
-// Word paragraph takes its formatting from its paragraph mark.
-import { cellSourceBlocks, mapStoryBlocks } from '../cell-blocks';
-import type { Block, Paragraph, TableCell, TextRun } from '../model';
+// A field can span several blocks. Join them into one run sequence with a private-use character
+// for each paragraph boundary or table, evaluate the instruction, then restore the selected
+// blocks. Each split paragraph takes its formatting from the paragraph mark that ends it.
+import { cellSourceBlocks, documentParagraphs } from '../cell-blocks';
+import type { Block, Paragraph, Table, TableCell, TextRun } from '../model';
 
 const MARK = 0xe100;
-/** At most this many paragraphs are joined; a longer field keeps its source result. */
-export const MAX_JOINED_PARAGRAPHS = 256;
+/** At most this many blocks are joined; a longer field keeps its source result. */
+const MAX_JOINED_BLOCKS = 256;
 const MARKS = /[-]/u;
 const SPLIT = /([-])/u;
 
@@ -31,86 +29,118 @@ function blockOpenAfter(block: Block, open: number): number {
 const usesMarks = (paragraph: Paragraph) =>
 	paragraph.runs.some((run) => MARKS.test(run.text) || MARKS.test(run.fieldCode ?? ''));
 
-/** One paragraph holding the runs of `group`, with a mark run at each paragraph boundary. */
-export function joinParagraphs(group: readonly Paragraph[]): Paragraph {
+/** Tables are opaque to the enclosing field. Their own fields must stay inside the table. */
+function tableHasBalancedFields(table: Table): boolean {
+	let depth = 0;
+	for (const paragraph of documentParagraphs([table])) {
+		for (const run of paragraph.runs) {
+			if (run.fieldChar === 'begin') depth++;
+			if (run.fieldChar === 'end' && --depth < 0) return false;
+		}
+	}
+	return depth === 0;
+}
+
+type BlockGroup = readonly [Paragraph, ...Block[]];
+type MapParagraph = (value: Paragraph, tableMarks?: ReadonlySet<string>) => Paragraph;
+const blockMark = (index: number) => String.fromCharCode(MARK + index);
+
+/** One paragraph holding the runs of `group`, with a mark at each block boundary or table. */
+export function joinBlocks(group: BlockGroup): Paragraph {
 	const runs: TextRun[] = [];
 	// Whether each open field is still in its code (no `separate` yet).
 	const fields: boolean[] = [];
-	group.forEach((paragraph, index) => {
-		for (const run of paragraph.runs) {
-			runs.push(run);
-			if (run.fieldChar === 'begin') fields.push(true);
-			else if (run.fieldChar === 'separate' && fields.length) fields[fields.length - 1] = false;
-			else if (run.fieldChar === 'end') fields.pop();
+	group.forEach((block, index) => {
+		if (block.type === 'paragraph') {
+			for (const run of block.runs) {
+				runs.push(run);
+				if (run.fieldChar === 'begin') fields.push(true);
+				else if (run.fieldChar === 'separate' && fields.length) fields[fields.length - 1] = false;
+				else if (run.fieldChar === 'end') fields.pop();
+			}
 		}
 		if (index === group.length - 1) return;
-		const mark = String.fromCharCode(MARK + index);
+		const mark = blockMark(index);
 		runs.push(fields.at(-1) ? { text: '', fieldCode: mark } : { text: mark });
 	});
-	return { ...group[0]!, runs };
+	return { ...group[0], runs };
 }
 
-/** Splits a joined paragraph at its remaining marks; `group` supplies each paragraph's properties. */
-export function splitParagraphs(
+/** Splits at the remaining marks and projects only the tables written to the result. */
+export function splitBlocks(
 	joined: Paragraph,
-	group: readonly Paragraph[],
+	group: BlockGroup,
 	used = new Set<string>(),
-): Paragraph[] {
-	const output: Paragraph[] = [];
+	table: (value: Table) => Table = (value) => value,
+): Block[] {
+	const output: Block[] = [];
 	let runs: TextRun[] = [];
-	const close = (owner: number) => {
-		const source = group[owner] ?? group.at(-1)!;
+	const close = (source: Paragraph) => {
 		let id = source.id;
 		for (let copy = 1; used.has(id); copy++) id = `${source.id}-merge-${copy}`;
 		used.add(id);
 		output.push({ ...source, id, runs: runs.length ? runs : [{ text: '' }] });
 		runs = [];
 	};
+	const restore = (mark: string, inCode: boolean) => {
+		if (mark.length !== 1 || !MARKS.test(mark)) return false;
+		const owner = mark.charCodeAt(0) - MARK;
+		const source = group[owner];
+		if (!source || owner === group.length - 1) return false;
+		if (source.type === 'paragraph') close(source);
+		else {
+			if (runs.length) {
+				for (let index = owner - 1; index >= 0; index--) {
+					const preceding = group[index];
+					if (preceding?.type !== 'paragraph') continue;
+					close(preceding);
+					break;
+				}
+			}
+			output.push(inCode ? source : table(source));
+		}
+		return true;
+	};
 	for (const run of joined.runs) {
 		const code = run.fieldCode;
-		if (code !== undefined && code.length === 1 && MARKS.test(code) && !run.text) {
-			close(code.charCodeAt(0) - MARK);
-			continue;
-		}
+		if (code !== undefined && !run.text && restore(code, true)) continue;
 		if (!MARKS.test(run.text)) {
 			runs.push(run);
 			continue;
 		}
 		for (const part of run.text.split(SPLIT)) {
-			if (part.length === 1 && MARKS.test(part)) close(part.charCodeAt(0) - MARK);
-			else if (part) runs.push({ ...run, text: part });
+			if (part && !restore(part, false)) runs.push({ ...run, text: part });
 		}
 	}
-	close(group.length - 1);
+	const last = group.at(-1);
+	close(last?.type === 'paragraph' ? last : group[0]);
 	return output;
 }
 
-function mapCell(cell: TableCell, paragraph: (value: Paragraph) => Paragraph): TableCell {
-	if (cell.sourceBlocks) {
-		const original = cellSourceBlocks(cell);
-		const source = mapStoryBlocks(original, paragraph);
-		if (source === original) return cell;
-		return {
-			...cell,
-			paragraphs: source.filter((item) => item.type === 'paragraph'),
-			sourceBlocks: source,
-		};
-	}
-	const paragraphs = mapMergeStory(cell.paragraphs, paragraph);
-	return paragraphs === cell.paragraphs
-		? cell
-		: { ...cell, paragraphs: paragraphs.filter((item) => item.type === 'paragraph') };
+function mapTable(table: Table, paragraph: MapParagraph): Table {
+	let changed = false;
+	const rows = table.rows.map((row) =>
+		row.map((cell): TableCell => {
+			const original = cellSourceBlocks(cell);
+			const source = mapMergeStory(original, paragraph);
+			if (source === original) return cell;
+			changed = true;
+			return {
+				...cell,
+				paragraphs: source.filter((item) => item.type === 'paragraph'),
+				...(cell.sourceBlocks && { sourceBlocks: source }),
+			};
+		}),
+	);
+	return changed ? { ...table, rows } : table;
 }
 
 /**
- * Maps a story's paragraphs in order like `mapStoryBlocks`, passing each run of paragraphs that a
- * complex field spans to `paragraph` as one joined paragraph. Fields that cross a table, are left
- * open or span too many paragraphs reach `paragraph` one paragraph at a time.
+ * Maps a story's paragraphs in order, passing the blocks a complex field spans to `paragraph`
+ * as one joined paragraph. Unclosed fields and fields beyond the join limit reach the mapper
+ * one paragraph at a time.
  */
-export function mapMergeStory(
-	blocks: readonly Block[],
-	paragraph: (value: Paragraph) => Paragraph,
-): Block[] {
+export function mapMergeStory(blocks: readonly Block[], paragraph: MapParagraph): Block[] {
 	const output: Block[] = [];
 	let changed = false;
 	let open = 0;
@@ -118,31 +148,36 @@ export function mapMergeStory(
 	for (let index = 0; index < blocks.length; index++) {
 		const block = blocks[index]!;
 		if (block.type === 'table') {
-			const rows = block.rows.map((row) => row.map((cell) => mapCell(cell, paragraph)));
-			const same = rows.every((row, r) => row.every((cell, c) => cell === block.rows[r]![c]));
-			output.push(same ? block : { ...block, rows });
-			changed ||= !same;
+			const next = mapTable(block, paragraph);
+			output.push(next);
+			changed ||= next !== block;
 			open = blockOpenAfter(block, open);
 			continue;
 		}
 		let end = index;
-		if (open === 0 && openAfter(block.runs, 0) > 0) {
-			let depth = openAfter(block.runs, 0);
-			while (depth > 0 && end + 1 < blocks.length && end - index + 1 < MAX_JOINED_PARAGRAPHS) {
+		let depth = open === 0 ? openAfter(block.runs, 0) : 0;
+		let tableMarks: Set<string> | undefined;
+		if (depth) {
+			while (depth > 0 && end + 1 < blocks.length && end - index + 1 < MAX_JOINED_BLOCKS) {
 				const next = blocks[end + 1]!;
-				if (next.type !== 'paragraph') break;
+				if (next.type === 'table') {
+					if (!tableHasBalancedFields(next)) break;
+					(tableMarks ??= new Set()).add(blockMark(end + 1 - index));
+				} else depth = openAfter(next.runs, depth);
 				end++;
-				depth = openAfter(next.runs, depth);
 			}
-			if (depth > 0) end = index;
 		}
-		const group = blocks.slice(index, end + 1) as Paragraph[];
-		if (group.length > 1 && !group.some(usesMarks)) {
-			const joined = joinParagraphs(group);
-			const projected = paragraph(joined);
+		const group: BlockGroup = [block, ...blocks.slice(index + 1, end + 1)];
+		if (
+			end > index &&
+			depth === 0 &&
+			!group.some((item) => item.type === 'paragraph' && usesMarks(item))
+		) {
+			const joined = joinBlocks(group);
+			const projected = paragraph(joined, tableMarks);
 			if (projected === joined) output.push(...group);
 			else {
-				output.push(...splitParagraphs(projected, group, used));
+				output.push(...splitBlocks(projected, group, used, (value) => mapTable(value, paragraph)));
 				changed = true;
 			}
 			index = end;

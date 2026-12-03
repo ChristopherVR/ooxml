@@ -5,7 +5,7 @@ import type { NestedTablePreview, TableCell, TableLook, TableRowProperties } fro
 import type { Paragraph, Revision, Table } from './model';
 import { children, first, getW, type XmlElement, WORD_NS } from './xml';
 import { canEditTableStructure, canRestructureTable } from './table-structure-check';
-import { tableGrid } from './table-grid';
+import { MAX_GRID_SPAN, tableGrid } from './table-grid';
 import { rowRevision } from './parse-revisions';
 import type { ContentControl } from './content-control-model';
 import { flatCellParagraphs, flatCells, flatRows } from './parse-content-control';
@@ -68,7 +68,7 @@ function parseCell(
 	};
 	if (control) result.contentControl = control;
 	const gridSpan = parseUnsignedInteger(getW(first(props, 'gridSpan'), 'val'));
-	if (gridSpan !== undefined) result.gridSpan = gridSpan;
+	if (gridSpan !== undefined) result.gridSpan = Math.min(gridSpan, MAX_GRID_SPAN);
 	const vMerge = first(props, 'vMerge');
 	if (vMerge) result.verticalMerge = getW(vMerge, 'val') === 'restart' ? 'restart' : 'continue';
 	const tcW = first(props, 'tcW');

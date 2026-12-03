@@ -8,8 +8,9 @@ import {
 	type VisioFormulaValue,
 } from './formula';
 import { VisioFormulaError } from './formula';
+import { referenceKey } from './edit-recalculate-context';
 import {
-	key,
+	indexContext,
 	bound,
 	isBooleanLiteral,
 	type IndexedCell,
@@ -27,6 +28,7 @@ export function createVisioCellEvaluator(
 ): (id: string) => VisioFormulaValue {
 	const active = new Set<string>(),
 		values = new Map<string, VisioFormulaValue>();
+	const context = options.context ?? indexContext(cells);
 	let steps = bound(options.maxSteps, 100_000);
 	const maxDepth = bound(options.maxDepth, 64);
 	const evaluate = (id: string): VisioFormulaValue => {
@@ -84,10 +86,10 @@ export function createVisioCellEvaluator(
 	const stale = (id: string, item: IndexedCell) => {
 		if (reported.has(id) || !options.affected?.has(id)) return;
 		reported.add(id);
-		options.diagnostics?.push({
-			code: 'FORMULA_STALE',
-			message: `Kept the cached value of ${item.cell} on shape ${item.shapeId || 'page'} (page ${item.pageId}): its formula cannot be evaluated here, so the value may be out of date until Visio recalculates it.`,
-		});
+		const message = `Kept the cached value of ${item.cell} on shape ${item.shapeId || 'page'} (page ${item.pageId}): its formula cannot be evaluated here, so the value may be out of date until Visio recalculates it.`;
+		// Once per transaction: the same cell met again by a later command is not reported again.
+		if (!options.diagnostics?.some((item) => item.message === message))
+			options.diagnostics?.push({ code: 'FORMULA_STALE', message });
 	};
 	const evaluateCell = (id: string, item: IndexedCell): VisioFormulaValue => {
 		let result: VisioFormulaValue;
@@ -117,13 +119,7 @@ export function createVisioCellEvaluator(
 					(ref) =>
 						isBooleanLiteral(ref)
 							? { value: /^true$/i.test(ref.cell) ? 1 : 0, unit: 'scalar' }
-							: evaluate(
-									key({
-										pageId: item.pageId,
-										shapeId: ref.shapeId ?? item.shapeId,
-										cell: ref.cell,
-									}),
-								),
+							: evaluate(referenceKey(ref, item, context)),
 					{
 						...options.pageContext?.get(item.pageId),
 						...(options.textOf
@@ -139,7 +135,15 @@ export function createVisioCellEvaluator(
 				);
 			} catch (error) {
 				// A function the evaluator does not model at run time keeps the cached result.
-				if (!options.follow || !item.node || !isUnsupportedFormula(error)) throw error;
+				if (!options.follow || !item.node || !isUnsupportedFormula(error)) {
+					// A formula the evaluator cannot read (a computed page or document read) refuses as such.
+					if (error instanceof VisioFormulaError && error.code === 'syntax')
+						fail(
+							'EDIT_UNSUPPORTED_DEPENDENCY',
+							`Affected formula cannot be evaluated: ${error.message}`,
+						);
+					throw error;
+				}
 				stale(id, item);
 				result = cachedInput(item);
 			}

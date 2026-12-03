@@ -311,6 +311,19 @@ export function createImageRun(
 		);
 		return node;
 	}
+	// A source-backed VML shape has no media part or modern anchor to patch.
+	if (
+		base?.vmlFloat &&
+		base.shape &&
+		image.shape &&
+		oldDrawing &&
+		named(oldDrawing, 'pict') &&
+		shapeArtwork(image) === shapeArtwork(base)
+	) {
+		patchVmlFloat(oldDrawing, image, base);
+		clearNonProperties(node, oldContainer);
+		return node;
+	}
 	// A drawing this model only shows as a placeholder keeps its XML while the rest of the paragraph changes.
 	if (base && oldDrawing && image.unsupported && JSON.stringify(image) === JSON.stringify(base)) {
 		clearNonProperties(node, oldContainer);

@@ -93,10 +93,12 @@ it.each(['k3-pied-de-page-haut', 'k3-pied-de-page-haut-premiere'])(
 
 it('lays out indents and one continuous box around the seven footer paragraphs (#332)', async () => {
 	const { stories } = await layout('k3-encadre-pied');
-	const boxes = at(stories(0), 0).blocks.filter((box) => box.kind === 'paragraph');
+	const footer = at(stories(0), 0);
+	const boxes = footer.blocks.filter((box) => box.kind === 'paragraph');
 	expect(boxes).toHaveLength(7);
 	const first = at(boxes, 0);
-	expect(first.frame?.leftPx).toBeGreaterThan(350);
+	// Measured at the outer left edge of the box in Word 16's PDF export.
+	expect((footer.x + (first.frame?.leftPx ?? 0)) * 0.75).toBeCloseTo(347.71, 0);
 	expect(first.frame?.borders?.top).toBeDefined();
 	expect(first.frame?.heightPx).toBeCloseTo(at(boxes, 1).yPx - first.yPx);
 	for (const box of boxes.slice(1, -1)) {
@@ -107,12 +109,14 @@ it('lays out indents and one continuous box around the seven footer paragraphs (
 	}
 	expect(at(boxes, 6).frame?.borders?.bottom).toBeDefined();
 	const simple = await layout('k2-header-footer-border');
-	const [header, footer] = simple.stories(0);
+	const [header, simpleFooter] = simple.stories(0);
 	const paragraphFrame = (box: (typeof boxes)[number] | undefined) => box?.frame?.borders;
 	expect(
 		paragraphFrame(header?.blocks.find((box) => box.kind === 'paragraph'))?.bottom,
 	).toBeDefined();
-	expect(paragraphFrame(footer?.blocks.find((box) => box.kind === 'paragraph'))?.top).toBeDefined();
+	expect(
+		paragraphFrame(simpleFooter?.blocks.find((box) => box.kind === 'paragraph'))?.top,
+	).toBeDefined();
 });
 
 it('places a header table float from the cell, matching the body control (#333)', async () => {

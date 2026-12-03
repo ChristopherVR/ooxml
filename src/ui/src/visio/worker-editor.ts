@@ -6,6 +6,7 @@ import { MAX_INPUT_BYTES } from 'ooxml-core/visio/ui';
 import type { HostFontsOption } from '../fonts/host-font-keys';
 import type { FaceAdvances, WorkerFonts } from './worker-fonts';
 export interface EditWorkerRequest {
+	kind: 'edit';
 	bytes: ArrayBuffer;
 	edits: readonly VisioEdit[];
 	/** The host's fonts, so the edit measures text with them (`worker-fonts.ts`). */
@@ -13,6 +14,7 @@ export interface EditWorkerRequest {
 }
 /** The page's answer to the worker's `{ needs }`: advances for more characters (`worker-fonts.ts`). */
 export interface EditWorkerAdvances {
+	kind: 'font-advances';
 	advances: readonly FaceAdvances[];
 }
 export interface EditTransactionResult {
@@ -35,9 +37,11 @@ export interface EditWorkerLike {
 	postMessage(message: EditWorkerRequest | EditWorkerAdvances, transfer: Transferable[]): void;
 	terminate(): void;
 }
+const EDIT_WORKER_IDLE_MS = 15_000;
+
 /**
- * An editor that runs each edit in a fresh worker. `fonts` gives the host's `fonts` option at the
- * time of an edit, which the request carries (that code loads only when there are some).
+ * An editor that keeps a successful worker briefly for another edit. Cancellation, failure,
+ * host fonts, and metafile conversion all end the worker.
  */
 export function createWorkerEditor(
 	factory?: () => EditWorkerLike,
@@ -49,9 +53,17 @@ export function createWorkerEditor(
 		(() => {
 			if (typeof Worker === 'undefined')
 				throw new Error('Editing requires browser worker support.');
-			return new Worker(new URL('./edit-worker.js', import.meta.url), { type: 'module' });
+			return new Worker(new URL('./parse-worker.js', import.meta.url), { type: 'module' });
 		});
 	let cancel: (() => void) | undefined;
+	let warm: EditWorkerLike | undefined;
+	let idle: ReturnType<typeof setTimeout> | undefined;
+	const release = (): void => {
+		clearTimeout(idle);
+		const worker = warm;
+		warm = undefined;
+		worker?.terminate();
+	};
 	const edit: CancellableEditor = (bytes, edits) => {
 		cancel?.();
 		if (bytes.byteLength > MAX_INPUT_BYTES)
@@ -64,6 +76,7 @@ export function createWorkerEditor(
 		}
 		const copy = Uint8Array.from(bytes);
 		const host = fonts?.();
+		if (host?.length) release();
 		const prepared = host?.length
 			? import('./worker-fonts').then(
 					(module) => module.workerFonts(host, commands, globalThis.document),
@@ -73,13 +86,15 @@ export function createWorkerEditor(
 		return new Promise((resolve, reject) => {
 			let worker: EditWorkerLike;
 			try {
-				worker = create();
+				clearTimeout(idle);
+				worker = warm ?? create();
+				warm = undefined;
 			} catch (error) {
 				reject(error);
 				return;
 			}
 			let settled = false;
-			const finish = (error?: Error, result?: EditTransactionResult) => {
+			const finish = (error?: Error, result?: EditTransactionResult, keepAlive = false) => {
 				if (settled) return;
 				settled = true;
 				clearTimeout(timer);
@@ -87,7 +102,10 @@ export function createWorkerEditor(
 				try {
 					worker.onmessage = null;
 					worker.onerror = null;
-					worker.terminate();
+					if (keepAlive && !host?.length) {
+						warm = worker;
+						idle = setTimeout(release, EDIT_WORKER_IDLE_MS);
+					} else worker.terminate();
 				} catch (cause) {
 					error ??= cause instanceof Error ? cause : new Error(String(cause));
 				}
@@ -115,7 +133,7 @@ export function createWorkerEditor(
 						void advances.then((found) => {
 							if (settled) return;
 							try {
-								worker.postMessage({ advances: found }, []);
+								worker.postMessage({ kind: 'font-advances', advances: found }, []);
 							} catch (cause) {
 								finish(cause instanceof Error ? cause : new Error(String(cause)));
 							}
@@ -146,7 +164,7 @@ export function createWorkerEditor(
 								note.message.length <= 4096,
 						)
 					)
-						finish(undefined, value as EditTransactionResult);
+						finish(undefined, value as EditTransactionResult, value.keepAlive === true);
 					else {
 						const error = new Error(
 							typeof value?.message === 'string' && value.message.length <= 4096
@@ -167,7 +185,7 @@ export function createWorkerEditor(
 					const transfer: Transferable[] = [copy.buffer];
 					for (const file of hostFonts?.files ?? [])
 						if ('data' in file) transfer.push(file.data.buffer);
-					const request: EditWorkerRequest = { bytes: copy.buffer, edits: commands };
+					const request: EditWorkerRequest = { kind: 'edit', bytes: copy.buffer, edits: commands };
 					if (hostFonts) request.fonts = hostFonts;
 					worker.postMessage(request, transfer);
 				} catch (cause) {
@@ -178,7 +196,10 @@ export function createWorkerEditor(
 			else post();
 		});
 	};
-	edit.cancel = () => cancel?.();
+	edit.cancel = () => {
+		cancel?.();
+		release();
+	};
 	edit.fork = () => createWorkerEditor(factory, timeoutMs, fonts);
 	return edit;
 }

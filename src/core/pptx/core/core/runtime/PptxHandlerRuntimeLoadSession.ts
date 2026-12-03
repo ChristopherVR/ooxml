@@ -548,6 +548,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			presentationData: this.presentationData,
 			parser: this.parser,
 			zip: this.zip,
+			mediaEntrySize: (path) => this.zipSaveSnapshot?.base.entries.get(path)?.uncompressedSize,
 			compatibilityService: this.compatibilityService,
 			slideMap: this.slideMap,
 			sectionBySlideId,

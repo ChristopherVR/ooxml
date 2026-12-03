@@ -14,6 +14,8 @@ import { richError, type RichValueStore } from '../rich-values';
 import { isoToSerial } from './dates';
 import { stripFuturePrefixes } from './formula-text';
 import { parseRichString, type SharedString } from './shared-strings';
+import { readFastSheetRows } from './sheet-data-fast';
+import type { SplitSheetData } from './sheet-data-source';
 import { att, boolAttr, numAttr, xFirst, xText } from './xml-util';
 
 export interface CellContext {
@@ -185,9 +187,13 @@ export function readSheetData(
 	ctx: CellContext,
 	rows: Iterable<XmlElement>,
 	sheet: Worksheet,
+	plain?: SplitSheetData['plain'],
 ): void {
 	const reader = sheetDataReader(ctx, sheet);
-	for (const rowEl of rows) reader.read(rowEl);
+	const remaining = plain
+		? plain.rowsFrom(readFastSheetRows(plain.data, ctx, reader.readPlain))
+		: rows;
+	for (const rowEl of remaining) reader.read(rowEl);
 	reader.done();
 }
 
@@ -199,6 +205,13 @@ export function sheetDataReader(ctx: CellContext, sheet: Worksheet) {
 	const masters = new Map<string, SharedMaster>();
 	const anchors: DynamicAnchor[] = [];
 	let rowIndex = -1;
+	const readPlain = (row: number, cells: Map<number, Cell>): void => {
+		rowIndex = row;
+		if (!cells.size) return;
+		const previous = sheet.rows.get(row);
+		if (previous) for (const [col, cell] of cells) previous.set(col, cell);
+		else sheet.rows.set(row, cells);
+	};
 	const read = (rowEl: XmlElement): void => {
 		if (rowEl.localName !== 'row') return;
 		const r = numAttr(rowEl, 'r');
@@ -249,7 +262,7 @@ export function sheetDataReader(ctx: CellContext, sheet: Worksheet) {
 			cells.set(colIndex, cell);
 		}
 	};
-	return { read, done: () => markSpills(sheet, anchors) };
+	return { read, readPlain, done: () => markSpills(sheet, anchors) };
 }
 
 /**

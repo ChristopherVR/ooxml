@@ -138,4 +138,70 @@ describe('attachRealMediaDurations', () => {
 			attachRealMediaDurations([], undefined, async () => undefined),
 		).resolves.toBeUndefined();
 	});
+
+	describe('with a prefix duration reader', () => {
+		function setup() {
+			const element = mediaElement('7', 'ppt/media/audio1.mp3');
+			const mediaAnim = {
+				kind: 'media',
+				mediaType: 'audio',
+				targetId: '7',
+				nodeId: 3,
+				durationMs: 999999,
+			} as PptxNativeAnimation;
+			return { element, mediaAnim };
+		}
+
+		it('uses the prefix duration and never reads the bytes', async () => {
+			const { element, mediaAnim } = setup();
+			let byteReads = 0;
+			await attachRealMediaDurations(
+				[element],
+				[mediaAnim],
+				async () => {
+					byteReads++;
+					return wavBytes(1000);
+				},
+				async (path) => (path === 'ppt/media/audio1.mp3' ? 61_500 : undefined),
+			);
+			expect(byteReads).toBe(0);
+			expect(mediaAnim.durationMs).toBe(61_500);
+			expect(element.metadata?.duration).toBeCloseTo(61.5, 3);
+		});
+
+		it('reads the bytes when the prefix reader cannot decide', async () => {
+			const { element, mediaAnim } = setup();
+			await attachRealMediaDurations(
+				[element],
+				[mediaAnim],
+				async () => wavBytes(2000),
+				async () => null,
+			);
+			expect(mediaAnim.durationMs).toBeCloseTo(2000, 0);
+		});
+
+		it('reads the bytes when the prefix reader throws', async () => {
+			const { element, mediaAnim } = setup();
+			await attachRealMediaDurations(
+				[element],
+				[mediaAnim],
+				async () => wavBytes(2000),
+				async () => {
+					throw new Error('stream failed');
+				},
+			);
+			expect(mediaAnim.durationMs).toBeCloseTo(2000, 0);
+		});
+
+		it('leaves the authored duration when the prefix reader finds none', async () => {
+			const { element, mediaAnim } = setup();
+			await attachRealMediaDurations(
+				[element],
+				[mediaAnim],
+				async () => wavBytes(2000),
+				async () => undefined,
+			);
+			expect(mediaAnim.durationMs).toBe(999999);
+		});
+	});
 });

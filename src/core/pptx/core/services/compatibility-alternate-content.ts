@@ -17,16 +17,38 @@ export function inspectAlternateContentWarnings(
 	path: string,
 	report: (warning: AlternateContentWarning) => void,
 ): void {
+	// The path of a visited node is only needed when a warning is reported, which
+	// is rare. Building a template string per key of the whole tree cost more than
+	// the walk itself, so the walk keeps the path as segments and joins them on
+	// demand.
+	walk(node, scope, slideId, path, [], report);
+}
+
+function walk(
+	node: unknown,
+	scope: 'presentation' | 'slide',
+	slideId: string | undefined,
+	basePath: string,
+	segments: string[],
+	report: (warning: AlternateContentWarning) => void,
+): void {
 	if (!node || typeof node !== 'object') {
 		return;
 	}
 	if (Array.isArray(node)) {
-		node.forEach((item, index) =>
-			inspectAlternateContentWarnings(item, scope, slideId, `${path}[${index}]`, report),
-		);
+		for (let index = 0; index < node.length; index++) {
+			const item: unknown = node[index];
+			if (!item || typeof item !== 'object') {
+				continue;
+			}
+			segments.push(`[${index}]`);
+			walk(item, scope, slideId, basePath, segments, report);
+			segments.pop();
+		}
 		return;
 	}
-	for (const [key, value] of Object.entries(node as XmlObject)) {
+	for (const key of Object.keys(node)) {
+		const value: unknown = (node as XmlObject)[key];
 		if (key === 'mc:AlternateContent') {
 			for (const block of asArray(value)) {
 				for (const choice of asArray(block?.['mc:Choice'])) {
@@ -43,12 +65,16 @@ export function inspectAlternateContentWarnings(
 						severity: block?.['mc:Fallback'] ? 'info' : 'warning',
 						scope,
 						slideId,
-						xmlPath: `${path}/mc:AlternateContent/mc:Choice`,
+						xmlPath: `${basePath}${segments.join('')}/mc:AlternateContent/mc:Choice`,
 					});
 				}
 			}
 		}
-		inspectAlternateContentWarnings(value, scope, slideId, `${path}/${key}`, report);
+		if (value && typeof value === 'object') {
+			segments.push(`/${key}`);
+			walk(value, scope, slideId, basePath, segments, report);
+			segments.pop();
+		}
 	}
 }
 

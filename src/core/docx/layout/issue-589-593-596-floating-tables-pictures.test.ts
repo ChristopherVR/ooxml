@@ -323,4 +323,50 @@ describe('floating tables and header/footer picture wrapping (#589, #593-#596)',
 		expect(result.pages[0]!.columns[0]!.blocks.some((b) => b.blockId === 'ft')).toBe(false);
 		expect(result.pages[1]!.columns[0]!.blocks.some((b) => b.blockId === 'ft')).toBe(true);
 	});
+
+	it.each([
+		{ sizes: [100], rowPages: [[100]], followingY: 90 },
+		{ sizes: [200, 205, 60], rowPages: [[200, 205], [60]], followingY: 60 },
+	])(
+		'#633: carries the negative table offset to a fresh page ($sizes)',
+		({ sizes, rowPages, followingY }) => {
+			const table: LayoutTable = {
+				kind: 'table',
+				id: 'table',
+				widthPx: 500,
+				floating: {
+					relativeFromH: 'margin',
+					offsetXPx: 0,
+					relativeFromV: 'paragraph',
+					offsetYPx: -10,
+					distance: { topPx: 0, rightPx: 0, bottomPx: 0, leftPx: 0 },
+				},
+				rows: sizes.map((heightPx, index) => ({
+					heightPx,
+					heightRule: 'exact',
+					cantSplit: true,
+					cells: [{ widthPx: 500, paragraphs: [p(`cell-${index}`, 'Cell')] }],
+				})),
+			};
+			const blocks = [
+				...Array.from({ length: 18 }, (_, index) => p(`filler-${index}`, 'Filler')),
+				table,
+				p('end', 'End'),
+			];
+			const { pages } = layoutDocument({ sections: [{ page: PAGE, blocks }] }, measurer);
+			const fragments = pages.map((page) =>
+				page.columns.flatMap((column) => column.blocks.filter((box) => box.kind === 'table')),
+			);
+			expect(fragments[0]).toEqual([]);
+			expect(fragments[1]?.[0]?.yPx).toBe(-10);
+			expect(
+				fragments
+					.slice(1)
+					.map((page) => page.flatMap((box) => box.rows.map((row) => row.heightPx))),
+			).toEqual(rowPages);
+			const last = pages.at(-1)?.columns[0]?.blocks.at(-1);
+			expect(last?.kind).toBe('paragraph');
+			if (last?.kind === 'paragraph') expect(last.yPx + (last.lines[0]?.yPx ?? 0)).toBe(followingY);
+		},
+	);
 });

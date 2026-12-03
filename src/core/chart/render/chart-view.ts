@@ -329,9 +329,9 @@ export function chartSummaryView<S extends ChartSummarySeries>(
 		chartExtraView(chart, model, ctx, total, collect);
 	if (type === 'waterfall') waterfallView(chart, model, ctx);
 	else if (!byPoint) model.valueAxis = valueAxis(model, options.wordAreaAxis);
-	applyDataLabels(model, chart.series, extra, ctx.drawingColor);
+	applyDataLabels(model, chart.series, extra, theme, ctx.drawingColor);
 	chartExtraAxes(model);
 	if (type === 'histogram' && chart.histogram?.pareto) paretoAxis(model);
-	applyChartAxes(model, chart, ctx.drawingColor);
+	applyChartAxes(model, chart, ctx.drawingColor, options.powerpointPlotHeight);
 	return model;
 }

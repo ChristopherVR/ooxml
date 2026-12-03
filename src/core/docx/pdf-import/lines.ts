@@ -14,6 +14,8 @@ export interface Fragment {
 	font: PdfFontInfo;
 	color: string;
 	script?: 'super' | 'sub';
+	/** Painted size and baseline before a combined line's superscript/subscript inference. */
+	scriptSource?: { size: number; baseline: number };
 	underline?: boolean;
 	strike?: boolean;
 	/** Background highlight/shading colour (`#rrggbb`) from a filled rect behind this run (#574). */
@@ -32,6 +34,13 @@ export interface Fragment {
 	element?: number;
 }
 
+export interface ParagraphFrame {
+	left: number;
+	right: number;
+	border: { color: string; sizePt: number; spacePt?: number };
+	shading?: string;
+}
+
 export interface Line {
 	page: number;
 	baseline: number;
@@ -44,6 +53,17 @@ export interface Line {
 	fragments: Fragment[];
 	text: string;
 	bold: boolean;
+	paragraphFrame?: ParagraphFrame;
+	/** A separate right-aligned sender line next to a header picture. */
+	senderLine?: true;
+}
+
+/** A span's trailing spaces are narrower than an average glyph. */
+export function lineInkRight({ text, width, size, x }: Fragment): number {
+	const trailing = text.length - text.trimEnd().length;
+	return (
+		x + width - Math.min((width * trailing) / Math.max(1, text.length), trailing * 0.28 * size)
+	);
 }
 
 /** Spans off the horizontal by more than this (radians) are rotated text. */
@@ -90,31 +110,24 @@ function finish(page: number, baseline: number, spans: PdfTextSpan[]): Line {
 		if (span.role !== undefined) fragment.role = span.role;
 		if (span.element !== undefined) fragment.element = span.element;
 		fragments.push(fragment);
-		if (raised || lowered) fragment.script = raised ? 'super' : 'sub';
+		if (raised || lowered) {
+			fragment.script = raised ? 'super' : 'sub';
+			fragment.scriptSource = { size: span.fontSize, baseline: span.y };
+		}
 		previous = span;
 	}
 	const size = dominantSize(fragments);
 	for (const fragment of fragments) {
-		if (fragment.script && fragment.size > size * 0.85) delete fragment.script;
+		if (fragment.script && fragment.size > size * 0.85) {
+			delete fragment.script;
+			delete fragment.scriptSource;
+		}
 		// Word draws a super- or subscript smaller itself: the run keeps the line's size.
 		else if (fragment.script) fragment.size = size;
 	}
 	const left = fragments[0]?.x ?? 0;
-	// The right edge is where the ink ends: trailing spaces (which producers draw) do not count,
-	// but a space is narrower than an average glyph so do not subtract a proportional fraction.
 	const last = [...fragments].reverse().find((fragment) => fragment.text.trim());
-	let right = left;
-	if (last) {
-		const trailing = last.text.length - last.text.trimEnd().length;
-		const trimWidth =
-			trailing > 0
-				? Math.min(
-						last.width * (trailing / Math.max(1, last.text.length)),
-						trailing * 0.28 * last.size,
-					)
-				: 0;
-		right = last.x + Math.max(0, last.width - trimWidth);
-	}
+	const right = last ? lineInkRight(last) : left;
 	const text = fragments.map((fragment) => fragment.text).join('');
 	return {
 		page,

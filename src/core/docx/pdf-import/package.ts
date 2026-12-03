@@ -137,6 +137,7 @@ const HIGHLIGHT_NAMES: Record<string, string> = {
 
 export class Writer {
 	readonly media: { name: string; data: Uint8Array }[] = [];
+	readonly #mediaByData = new Map<Uint8Array, string>();
 	#drawing = 0;
 	readonly #bookmarks = { next: 0 };
 	constructor(readonly defaults: PackageInput['defaults']) {}
@@ -239,18 +240,23 @@ export class Writer {
 	): string {
 		const jc = block.align === 'left' ? '' : el('w:jc', { 'w:val': block.align });
 		const indent =
-			block.indentLeft || block.firstLine
+			block.indentLeft || block.indentRight || block.firstLine
 				? el('w:ind', {
 						'w:left': block.indentLeft ? twips(block.indentLeft) : undefined,
+						'w:right': block.indentRight ? twips(block.indentRight) : undefined,
 						'w:firstLine': block.firstLine > 0 ? twips(block.firstLine) : undefined,
 						'w:hanging': block.firstLine < 0 ? twips(-block.firstLine) : undefined,
 					})
 				: '';
 		const spacing = el('w:spacing', {
 			'w:before': block.spaceBefore ? twips(block.spaceBefore) : undefined,
-			'w:after': 0,
-			'w:line': block.lineSpacing !== 1 ? Math.round(block.lineSpacing * 240) : undefined,
-			'w:lineRule': block.lineSpacing !== 1 ? 'auto' : undefined,
+			'w:after': block.spaceAfter ? twips(block.spaceAfter) : 0,
+			'w:line': block.exactLineSpacing
+				? twips(block.exactLineSpacing)
+				: block.lineSpacing !== 1
+					? Math.round(block.lineSpacing * 240)
+					: undefined,
+			'w:lineRule': block.exactLineSpacing ? 'exact' : block.lineSpacing !== 1 ? 'auto' : undefined,
 		});
 		const styleId = extra.style ?? (block.heading ? `Heading${block.heading}` : undefined);
 		const style = styleId ? el('w:pStyle', { 'w:val': styleId }) : '';
@@ -274,7 +280,7 @@ export class Writer {
 					const color = block.border.color.replace('#', '').toUpperCase();
 					const side = (tag: string, space: number) =>
 						el(tag, { 'w:val': 'single', 'w:sz': sz, 'w:space': space, 'w:color': color });
-					return `<w:pBdr>${side('w:top', 1)}${side('w:left', 4)}${side('w:bottom', 1)}${side('w:right', 4)}</w:pBdr>`;
+					return `<w:pBdr>${side('w:top', block.border.spacePt ?? 1)}${side('w:left', 4)}${side('w:bottom', block.border.spacePt ?? 1)}${side('w:right', 4)}</w:pBdr>`;
 				})()
 			: '';
 		const pageBreak = block.pageBreakBefore ? '<w:pageBreakBefore/>' : '';
@@ -285,6 +291,7 @@ export class Writer {
 					'w:fill': block.shading.replace('#', '').toUpperCase(),
 				})
 			: '';
+		const markProperties = block.list ? this.runProperties(block.list.mark) : '';
 		const marks = bookmarkXml(block.bookmarks, this.#bookmarks);
 		const floats = (block.floats ?? [])
 			.map((float) =>
@@ -301,13 +308,22 @@ export class Writer {
 		const anchoredPics = (block.anchoredPictures ?? [])
 			.map((pic) => this.anchoredPictureRun(pic, part))
 			.join('');
-		return `<w:p><w:pPr>${style}${pageBreak}${numbering}${pBdr}${shd}${tabs}${spacing}${indent}${jc}${sectPr}</w:pPr>${marks.start}${anchoredPics}${drawings}${floats}${extra.lead ?? ''}${this.runs(block.fragments, part, fields)}${marks.end}</w:p>`;
+		const columnBreak = block.columnBreakBefore ? '<w:r><w:br w:type="column"/></w:r>' : '';
+		return `<w:p><w:pPr>${style}${pageBreak}${numbering}${pBdr}${shd}${tabs}${spacing}${indent}${jc}${markProperties}${sectPr}</w:pPr>${columnBreak}${marks.start}${anchoredPics}${drawings}${floats}${extra.lead ?? ''}${this.runs(block.fragments, part, fields)}${marks.end}</w:p>`;
+	}
+
+	/** The media part of a picture; a picture drawn again shares the part of its first draw. */
+	mediaName(block: PictureBlock): string {
+		const known = this.#mediaByData.get(block.data);
+		if (known) return known;
+		const name = `media/pdf-image${this.media.length + 1}.${block.format === 'png' ? 'png' : 'jpeg'}`;
+		this.media.push({ name, data: block.data });
+		this.#mediaByData.set(block.data, name);
+		return name;
 	}
 
 	anchoredPictureRun(block: PictureBlock, part: Part): string {
-		const index = this.media.length + 1;
-		const name = `media/pdf-image${index}.${block.format === 'png' ? 'png' : 'jpeg'}`;
-		this.media.push({ name, data: block.data });
+		const name = this.mediaName(block);
 		const id = part.image(name);
 		const cx = Math.max(1, Math.round(block.width * 12700));
 		const cy = Math.max(1, Math.round(block.height * 12700));
@@ -328,9 +344,7 @@ export class Writer {
 	}
 
 	picture(block: PictureBlock, part: Part, sectPr = ''): string {
-		const index = this.media.length + 1;
-		const name = `media/pdf-image${index}.${block.format === 'png' ? 'png' : 'jpeg'}`;
-		this.media.push({ name, data: block.data });
+		const name = this.mediaName(block);
 		const id = part.image(name);
 		const cx = Math.max(1, Math.round(block.width * 12700));
 		const cy = Math.max(1, Math.round(block.height * 12700));
@@ -467,6 +481,16 @@ export async function writePackage(input: PackageInput): Promise<Uint8Array> {
 			const next = input.blocks[index + 1];
 			body += tableXml(writer, block, documentPart);
 			if (sectPr || !next || next.kind === 'table') body += `<w:p><w:pPr>${sectPr}</w:pPr></w:p>`;
+		} else if (
+			block.kind === 'paragraph' &&
+			block.align === 'both' &&
+			sectPr &&
+			input.sections[ending - 1]?.columns
+		) {
+			// Word stretches the last line of a justified paragraph that owns a column break.
+			// Give the continuous section boundary its own minimal paragraph.
+			body += writer.paragraph(block, documentPart);
+			body += `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="1" w:lineRule="exact"/>${sectPr}</w:pPr></w:p>`;
 		} else
 			body +=
 				block.kind === 'picture'
@@ -486,9 +510,11 @@ export async function writePackage(input: PackageInput): Promise<Uint8Array> {
 		`${XML_DECLARATION}<w:document ${ROOT_NAMESPACES}><w:body>${body || '<w:p/>'}${sectionXml(last, references)}</w:body></w:document>`,
 	);
 	zip.file('word/styles.xml', stylesXml(input));
+	// Word's version 14 justification keeps the measured line breaks in legacy Word PDFs
+	// even when version 15's justification would squeeze an additional word onto a line.
 	zip.file(
 		'word/settings.xml',
-		`${XML_DECLARATION}<w:settings ${ROOT_NAMESPACES}>${input.endnotes?.length ? `<w:endnotePr>${input.endnotePosition === 'sectEnd' ? '<w:pos w:val="sectEnd"/>' : ''}${el('w:numFmt', { 'w:val': input.endnoteFormat ?? 'decimal' })}<w:endnote w:id="-1"/><w:endnote w:id="0"/></w:endnotePr>` : ''}<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`,
+		`${XML_DECLARATION}<w:settings ${ROOT_NAMESPACES}>${input.endnotes?.length ? `<w:endnotePr>${input.endnotePosition === 'sectEnd' ? '<w:pos w:val="sectEnd"/>' : ''}${el('w:numFmt', { 'w:val': input.endnoteFormat ?? 'decimal' })}<w:endnote w:id="-1"/><w:endnote w:id="0"/></w:endnotePr>` : ''}<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="14"/></w:compat></w:settings>`,
 	);
 	zip.file('docProps/core.xml', coreXml(input.properties));
 	for (const item of writer.media) zip.file(`word/${item.name}`, item.data);

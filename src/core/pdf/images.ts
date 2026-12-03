@@ -14,6 +14,7 @@ import { colorSpace, gray, type ColorSpace } from './image-color';
 import { cmykJpegForDocument } from './jpeg-cmyk';
 import type { jbig2Samples as decodeJbig2Samples } from './jbig2-pdf';
 import type { jpxSamples as decodeJpxSamples } from './jpx-image';
+import { PdfLimitError, streamFilters } from './filters';
 import { isNumber, PdfStream, type PdfDict, type PdfValue } from './objects';
 import type { PdfPageImage } from './page-content';
 
@@ -32,6 +33,21 @@ export interface ImageSource {
 export interface ImageOptions {
 	/** The fill colour a stencil mask paints, `#rrggbb`. */
 	fill?: string;
+	/** The picture work the page may still ask for; each decoded image is charged to it. */
+	budget?: { left: number };
+}
+
+/** Work charged for each pixel: the colour conversion plus the PNG encode of the result. */
+const PIXEL_WORK = 6;
+
+/** The picture work one page may ask for in all (about 100 million pixels). */
+export const PAGE_IMAGE_WORK = 300_000_000;
+
+/** Charges `cost` to the document and the page; false once either has nothing left. */
+function charge(document: PdfDocument, options: ImageOptions, cost: number): boolean {
+	document.work.imageLeft -= cost;
+	if (options.budget) options.budget.left -= cost;
+	return document.work.imageLeft >= 0 && (options.budget?.left ?? 0) >= 0;
 }
 
 // JBIG2 and JPEG 2000 are rare in the PDFs people open and their decoders are most of the reader,
@@ -197,9 +213,27 @@ export async function decodeImage(
 	if (!isNumber(width) || !isNumber(height) || width < 1 || height < 1)
 		return unsupported('it has no size');
 	if (width * height > MAX_PIXELS) return unsupported('it is larger than the size limit');
-	const decoded = await source.data();
+	if (document.work.imageLeft < 0 || (options.budget && options.budget.left < 0))
+		return unsupported('the page has more picture data than can be read');
+	// Once the JPEG allowance is spent a JPEG is refused, so it is not even inflated.
+	// The same normalisation the decoder applies: the /F key and the abbreviations count.
+	if (document.work.jpegBytesLeft < 0 && streamFilters(source.dict).at(-1)?.name === 'DCTDecode')
+		return unsupported('the document has more JPEG data than can be kept');
+	let decoded: Decoded;
+	try {
+		decoded = await source.data();
+	} catch (error) {
+		// What a stream inflated to before the limit refused it was work all the same; a corrupt
+		// stream costs no more than the work it really did.
+		if (error instanceof PdfLimitError) document.work.bytesLeft -= document.limits.maxStreamBytes;
+		throw error;
+	}
 	const decode = await get('Decode');
 	if (decoded.imageFilter?.name === 'DCTDecode') {
+		// The bytes stay in the page's list as they are, so they are charged to the document.
+		document.work.jpegBytesLeft -= decoded.bytes.length;
+		if (document.work.jpegBytesLeft < 0)
+			return unsupported('the document has more JPEG data than can be kept');
 		const components = jpegComponents(decoded.bytes);
 		if (components === 1 || components === 3)
 			return { ...base, format: 'jpeg', data: decoded.bytes };
@@ -210,6 +244,10 @@ export async function decodeImage(
 			? { ...base, format: 'jpeg', data }
 			: unsupported('it is a YCCK JPEG whose colours would need decoding');
 	}
+	// Samples cost their bytes, then every pixel is converted and the result PNG encoded, all
+	// charged up front (a JPEG passes through as it is), so distinct bombs stop at the allowance.
+	if (!charge(document, options, decoded.bytes.length + width * height * PIXEL_WORK))
+		return unsupported('the page has more picture data than can be read');
 	const jpx =
 		decoded.imageFilter?.name === 'JPXDecode'
 			? await jpxSamples(document, source, decoded.bytes, width, height)

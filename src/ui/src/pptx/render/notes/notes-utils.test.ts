@@ -166,3 +166,33 @@ describe('buildNotesPrintHtml', () => {
 		expect(html).not.toContain('font-size:9pt');
 	});
 });
+
+describe('buildNotesPrintHtml with hostile notesStyle values', () => {
+	const style = (fontFamily: string, color: string) =>
+		buildNotesPrintHtml([makeSlide({ notes: 'x' })], (n) => `Slide ${n}`, {
+			0: { fontSize: 12, fontFamily, color },
+		});
+
+	it('keeps a font name that closes the rule inside a quoted string', () => {
+		const html = style('Evil;}body{background:url(https://tracker.test/p.gif)}/*', '#112233');
+		const css = /<style>([\s\S]*?)<\/style>/u.exec(html)?.[1] ?? '';
+		// The whole name is one quoted string, so no rule or url() is parsed out of it.
+		expect(css).toContain('font-family:"Evil;}body{background:url(https://tracker.test/p.gif)}/*"');
+		expect(css.replace(/"[^"]*"/gu, '""')).not.toMatch(/url\(|body\{background/u);
+	});
+
+	it('drops line breaks and a closing style tag from a font name', () => {
+		const html = style('A\n</style><img src=x>', '#112233');
+		expect(html.match(/<\/style>/gu)).toHaveLength(1);
+		expect(html).not.toContain('<img');
+	});
+
+	it('drops a colour that is not a plain CSS colour', () => {
+		const html = style('Calibri', 'red;}body{background:url(https://tracker.test/p.gif)}');
+		expect(html).not.toContain('tracker.test');
+		expect(html).toContain('font-family:Calibri, Arial, sans-serif');
+		expect(
+			buildNotesPrintHtml([makeSlide({ notes: 'x' })], (n) => `S${n}`, { 0: { color: '#0a1B2c' } }),
+		).toContain('color:#0a1B2c');
+	});
+});

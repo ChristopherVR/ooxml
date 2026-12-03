@@ -21,6 +21,7 @@ export function cssFontFamily(name: string): string {
 	const key = name.toLowerCase();
 	const known = Object.hasOwn(FALLBACKS, key) ? FALLBACKS[key] : undefined;
 	if (known) return known;
-	const quoted = `"${name.replace(/["\\]/g, '')}"`;
+	// A line break ends a CSS string, so it goes with the quote and the backslash.
+	const quoted = `"${name.replace(/[\x00-\x1f\x7f\p{Zl}\p{Zp}"\\<>]/gu, '')}"`;
 	return `${quoted}, "Calibri", "Carlito", "Segoe UI", sans-serif`;
 }

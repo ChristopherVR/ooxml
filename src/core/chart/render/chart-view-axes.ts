@@ -2,10 +2,11 @@ import type { ChartAxis, ChartShapeProperties } from '../model';
 import type { DrawingColor } from '../../drawingml/types';
 import { EMU_PER_PIXEL } from '../../units/constants';
 import { computeLogValueRange, withAxisBounds } from '../axis-range';
+import { axisTargetIntervals, niceAxisStep } from '../axis-nice';
 import { generateAxisTicks, generateMinorAxisTicks } from '../axis-ticks';
 import type { ChartAxisOptions, ChartAxisRange } from '../axis-range-types';
 import type { AxisScale } from './chart-scale';
-import type { ChartSummary } from './summary';
+import type { ChartSummary, ChartSummarySeries } from './summary';
 import type { ChartViewModel } from './chart-view';
 
 export interface ChartAxisPaint {
@@ -15,6 +16,7 @@ export interface ChartAxisPaint {
 }
 export interface ChartAxisView {
 	source: ChartAxis;
+	numberFormatCode?: string;
 	range: ChartAxisRange;
 	minorTicks: number[];
 	line: ChartAxisPaint;
@@ -54,6 +56,7 @@ export function applyChartAxes(
 	model: ChartViewModel,
 	chart: ChartSummary,
 	color: (value: DrawingColor | undefined) => string | undefined,
+	powerpointPlotHeight?: number,
 ): void {
 	if (!chart.axes?.length) return;
 	const axes = chart.axes;
@@ -78,7 +81,12 @@ export function applyChartAxes(
 			...(ln?.dash === undefined ? {} : { dash: ln.dash }),
 		};
 	};
-	const bind = (axis: ChartAxis, scale?: AxisScale, values?: (number | null)[]): ChartAxisView => {
+	const bind = (
+		axis: ChartAxis,
+		scale?: AxisScale,
+		values?: (number | null)[],
+		series?: readonly ChartSummarySeries[],
+	): ChartAxisView => {
 		const opts = options(axis);
 		const automatic: ChartAxisRange = opts.logScale
 			? computeLogValueRange(
@@ -93,6 +101,18 @@ export function applyChartAxes(
 				};
 		const logBase = automatic.logBase;
 		const range = withAxisBounds(automatic, opts, logBase);
+		if (
+			powerpointPlotHeight !== undefined &&
+			opts.majorUnit === undefined &&
+			!range.logScale &&
+			(opts.min !== undefined || opts.max !== undefined)
+		)
+			range.majorUnit = niceAxisStep(range.span / axisTargetIntervals(powerpointPlotHeight));
+		const format = axis.numberFormat;
+		const numberFormatCode =
+			(format?.sourceLinked
+				? series?.find((item) => item.numberFormat)?.numberFormat
+				: undefined) ?? format?.formatCode;
 		if (scale) {
 			scale.min = range.min;
 			scale.max = range.max;
@@ -100,6 +120,7 @@ export function applyChartAxes(
 		}
 		return {
 			source: axis,
+			...(numberFormatCode === undefined ? {} : { numberFormatCode }),
 			range,
 			minorTicks: generateMinorAxisTicks(range, opts),
 			line: paint(axis.spPr),
@@ -116,6 +137,12 @@ export function applyChartAxes(
 				...model.series,
 				...(model.extraGroups?.filter((g) => !g.secondary).flatMap((g) => g.series) ?? []),
 			].flatMap((s) => s.values),
+			[
+				...chart.series,
+				...(chart.extraGroups
+					?.filter((group) => !group.secondary)
+					.flatMap((group) => group.series) ?? []),
+			],
 		);
 	if (category)
 		out.category = bind(
@@ -135,6 +162,7 @@ export function applyChartAxes(
 			model.extraGroups
 				?.filter((g) => g.secondary)
 				.flatMap((g) => g.series.flatMap((s) => s.values)),
+			chart.extraGroups?.filter((group) => group.secondary).flatMap((group) => group.series),
 		);
 	model.axes = out;
 }

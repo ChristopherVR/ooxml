@@ -237,6 +237,7 @@ export async function parseDocumentParts(
 			: {}),
 		...(settings.doNotExpandShiftReturn ? { doNotExpandShiftReturn: true } : {}),
 		...(settings.adjustLineHeightInTable ? { adjustLineHeightInTable: true } : {}),
+		...(settings.forgetLastTabAlignment ? { forgetLastTabAlignment: true } : {}),
 		...(settings.useWord2013TrackBottomHyphenation !== undefined
 			? { useWord2013TrackBottomHyphenation: settings.useWord2013TrackBottomHyphenation }
 			: {}),

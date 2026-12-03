@@ -13,7 +13,7 @@ import {
 } from './drawings';
 import { attachDrawings } from './floats';
 import type { FlowItem } from './flow';
-import type { Line } from './lines';
+import type { Line, ParagraphFrame } from './lines';
 import type { SectionLayout } from './package';
 import type { ParagraphBlock } from './paragraphs';
 import type { TableBlock } from './tables';
@@ -29,7 +29,14 @@ export interface PreparedPageDrawings {
 
 /** Builds each page's drawings and moves lines enclosed inside shapes into those shapes. */
 export function prepareDrawings(
-	pages: { index: number; width: number; height: number; lines: Line[]; drawing: DrawingSource }[],
+	pages: {
+		index: number;
+		width: number;
+		height: number;
+		lines: Line[];
+		drawing: DrawingSource;
+		tables: TableBlock[];
+	}[],
 	notes: readonly { lines: readonly Line[] }[],
 	bodySize: number,
 ): Map<number, PreparedPageDrawings> {
@@ -45,8 +52,26 @@ export function prepareDrawings(
 			page.width,
 		);
 		const { drawings, pieces, overLimit } = pageDrawings(page.index, source);
-		page.lines = attachDrawingText(drawings, page.lines, page.width * page.height, page.width);
-		prepared.set(page.index, { drawings, pieces, leftOut: source.leftOut, overLimit });
+		let paragraphPieces = 0;
+		const remaining = drawings.filter((drawing) => {
+			const overlapsTable = page.tables.some(
+				(table) =>
+					table.top < drawing.y + drawing.height &&
+					table.bottom > drawing.y &&
+					table.left < drawing.x + drawing.width &&
+					table.left + table.columns.reduce((sum, width) => sum + width, 0) > drawing.x,
+			);
+			if (overlapsTable || !applyParagraphFrame(drawing, page.lines)) return true;
+			paragraphPieces += drawing.pieces.length;
+			return false;
+		});
+		page.lines = attachDrawingText(remaining, page.lines, page.width * page.height, page.width);
+		prepared.set(page.index, {
+			drawings: remaining,
+			pieces: pieces - paragraphPieces,
+			leftOut: source.leftOut,
+			overLimit,
+		});
 	}
 	return prepared;
 }
@@ -77,12 +102,20 @@ function boxBorderOf(drawing: VectorDrawing): { color: string; sizePt: number } 
 		Math.abs(py - y1) <= BORDER_BAND;
 
 	for (const piece of drawing.pieces) {
-		if (piece.textLines?.length || piece.gradient || piece.patternFill) return undefined;
+		if (
+			piece.textLines?.length ||
+			piece.gradient ||
+			piece.patternFill ||
+			(piece.fillAlpha ?? 1) < 1 ||
+			(piece.strokeAlpha ?? 1) < 1
+		)
+			return undefined;
 		const pw = piece.x1 - piece.x0;
 		const ph = piece.y1 - piece.y0;
 		const pieceColor = piece.stroke ?? piece.fill;
 		if (!pieceColor) return undefined;
-		color ??= pieceColor;
+		if (color !== undefined && color !== pieceColor) return undefined;
+		color = pieceColor;
 
 		if (!piece.fill && piece.stroke && piece.geometry.kind === 'rect') {
 			if (
@@ -146,6 +179,65 @@ function boxBorderOf(drawing: VectorDrawing): { color: string; sizePt: number } 
 	const raw = thicknesses.length ? Math.min(...thicknesses.filter((t) => t > 0)) : 1;
 	const sizePt = Number.isFinite(raw) ? Math.min(6, Math.max(0.25, raw)) : 1;
 	return { color, sizePt };
+}
+
+/** A shared Word border can contain one fill band per paragraph. */
+function applyParagraphFrame(drawing: VectorDrawing, lines: readonly Line[]): boolean {
+	const right = drawing.x + drawing.width;
+	const bottom = drawing.y + drawing.height;
+	const inside = lines.filter((line) => line.baseline >= drawing.y && line.baseline < bottom);
+	const first = inside[0];
+	const last = inside.at(-1);
+	if (
+		!first ||
+		!last ||
+		inside.length < 2 ||
+		first.top - drawing.y > 16 ||
+		bottom - last.bottom > 16 ||
+		inside.some(
+			(line) => line.paragraphFrame || line.left < drawing.x - 2 || line.right > right + 2,
+		)
+	)
+		return false;
+
+	const fills = drawing.pieces.filter(
+		(piece) =>
+			piece.geometry.kind === 'rect' &&
+			piece.fill &&
+			!/^#f{6}$/i.test(piece.fill) &&
+			!piece.stroke &&
+			!piece.gradient &&
+			!piece.patternFill &&
+			(piece.fillAlpha ?? 1) === 1 &&
+			piece.y1 - piece.y0 > BORDER_BAND &&
+			piece.x0 <= drawing.x + BORDER_BAND &&
+			piece.x1 >= right - BORDER_BAND,
+	);
+	const border = boxBorderOf({
+		...drawing,
+		pieces: drawing.pieces.filter((piece) => !fills.includes(piece)),
+	});
+	if (!border) return false;
+	const base: ParagraphFrame = {
+		left: drawing.x + 6,
+		right: right - 6,
+		border: { ...border, spacePt: 4 },
+	};
+	const bands = new Map(
+		fills.map((fill): [typeof fill, ParagraphFrame] => [
+			fill,
+			{ ...base, ...(fill.fill ? { shading: fill.fill } : {}) },
+		]),
+	);
+	const matches = inside.map((line) =>
+		fills.find((fill) => line.baseline >= fill.y0 && line.baseline < fill.y1),
+	);
+	if (fills.length && matches.some((fill) => !fill)) return false;
+	inside.forEach((line, index) => {
+		const fill = matches[index];
+		line.paragraphFrame = (fill && bands.get(fill)) ?? base;
+	});
+	return true;
 }
 
 /** Recognises a solid-filled, unstroked rectangle backing a paragraph (`w:shd`, #609). */

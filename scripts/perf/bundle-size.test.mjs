@@ -92,3 +92,33 @@ test('the comment lists changed, new and removed entry points', () => {
 	assert.ok(!compare(base, base).body.includes('| Entry point'));
 	assert.ok(body.includes('<details><summary>All entry points</summary>'));
 });
+
+test('an import of the package own entry is followed once, through the exports map', () => {
+	const directory = mkdtempSync(join(tmpdir(), 'ooxml-bundle-size-'));
+	try {
+		mkdirSync(join(directory, 'dist'));
+		writeFileSync(
+			join(directory, 'package.json'),
+			JSON.stringify({
+				name: 'pkg',
+				exports: {
+					'.': './dist/index.mjs',
+					'./shared': './dist/shared.mjs',
+					'./other': './dist/other.mjs',
+				},
+			}),
+		);
+		writeFileSync(
+			join(directory, 'dist/index.mjs'),
+			"import { s } from 'pkg/shared';\nimport * as o from 'pkg/other';\nimport 'pkg-unrelated';\n",
+		);
+		writeFileSync(join(directory, 'dist/shared.mjs'), "export { x } from 'pkg/other';");
+		writeFileSync(join(directory, 'dist/other.mjs'), 'export const x = 1;');
+		const sizes = measurePackage(directory);
+		assert.equal(sizes.pkg.files, 3, 'each file counts once');
+		assert.equal(sizes['pkg/shared'].files, 2);
+		assert.equal(sizes['pkg/other'].files, 1);
+	} finally {
+		rmSync(directory, { recursive: true, force: true });
+	}
+});

@@ -51,6 +51,12 @@ function pdfChartFormatting(
 	const { style, axes } = chart;
 	const root: ChartStyleDefinition = formatting ?? { entries: {}, sourceXml: '' };
 	const entries = { ...root.entries };
+	// Automatic chart-area paint in a presentation is transparent.
+	const area = entries.chartArea;
+	if (!area?.fill)
+		entries.chartArea = { ...area, sourceXml: area?.sourceXml ?? '', fill: { kind: 'none' } };
+	// The classic series and point labels resolve their own direct text properties.
+	delete entries.dataLabel;
 	const addText = (part: ChartStylePart, text: ChartTextProperties) => {
 		if (Object.keys(text).length)
 			entries[part] = { ...(entries[part] ?? { sourceXml: '' }), ...text };
@@ -103,7 +109,7 @@ function pdfChartFormatting(
 }
 
 function chartXmlForPdf(data: PptxChartData): XmlObject {
-	const tree = buildChartSpaceXml(data);
+	const tree = buildChartSpaceXml(data, { combinationGroups: true });
 	const chart = xmlPath(tree, 'c:chartSpace', 'c:chart');
 	if (!chart || (!data.titleRuns?.length && data.style?.hasTitle !== false)) return tree;
 
@@ -160,6 +166,23 @@ function buildChartExSummary(chartData: PptxChartData, chartType: ChartSummaryTy
 	};
 }
 
+/** The shared plot painter layers these chart families over the same category axis. */
+function supportsSeriesGroups(chart: PptxChartData): boolean {
+	if (chart.chartType !== 'combo')
+		return chart.series.every(
+			({ seriesChartType }) => !seriesChartType || seriesChartType === chart.chartType,
+		);
+	if (chart.barDirection === 'bar') return false;
+	const first = chart.series[0]?.seriesChartType ?? 'bar';
+	return (
+		['bar', 'line', 'area'].includes(first) &&
+		chart.series.every(
+			({ seriesChartType: type }) =>
+				!type || ['bar', 'line', 'area'].includes(type) || (first === 'bar' && type === 'stock'),
+		)
+	);
+}
+
 /** Uses current slide values and chart formatting without needing the source package. */
 export function renderPdfChart(
 	element: ChartPptxElement,
@@ -170,9 +193,7 @@ export function renderPdfChart(
 	if (
 		!chartData ||
 		!chartData.series.some((series) => series.values.some(Number.isFinite)) ||
-		chartData.series.some(
-			(series) => series.seriesChartType && series.seriesChartType !== chartData.chartType,
-		) ||
+		!supportsSeriesGroups(chartData) ||
 		!(width > 0 && height > 0 && Number.isFinite(width + height))
 	)
 		return undefined;
@@ -207,8 +228,13 @@ export function renderPdfChart(
 	const { chartSpace } = parseChartSpace(root);
 	const formatting = pdfChartFormatting(chartData, readChartFormatting(root));
 	const summary = chartSummaryFromSpace(chartSpace, { formatting });
-	return renderChartSvg(chartSummaryView(summary, palette), width, height, {
-		...(minorFamily && { defaultFontFamily: minorFamily }),
-		powerpointPrint: fonts ? { measureText: pdfCssTextWidth(fonts) } : {},
-	});
+	return renderChartSvg(
+		chartSummaryView(summary, palette, { powerpointPlotHeight: height }),
+		width,
+		height,
+		{
+			...(minorFamily && { defaultFontFamily: minorFamily }),
+			powerpointPrint: fonts ? { measureText: pdfCssTextWidth(fonts) } : {},
+		},
+	);
 }

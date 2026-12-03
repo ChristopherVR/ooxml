@@ -6,7 +6,7 @@ import { FLOAT_WRAP_NOTE } from './floats';
 import { positionFloats } from './position-floats';
 import { firstChangedExclusionPage, sameExclusions, wrapExclusions, type Exclusion } from './wrap';
 import type { LayoutDocumentInput, StoryExclusions } from './input';
-import type { LayoutPageBox, LayoutResult } from './result';
+import type { LayoutFloatBox, LayoutPageBox, LayoutResult } from './result';
 import type { TextMeasurer } from './measure';
 import type { LayoutReviewOptions } from './review-display';
 import { reviewDocumentFormatting, reviewFormattingWarnings } from '../review-document-formatting';
@@ -57,7 +57,8 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 		hasFloatsOrFrames ? sectionNotes : undefined,
 		pinnedFloatingTables,
 	);
-	const pictures = positionFloats(input, result.pages);
+	const flowedWraps = new WeakSet<LayoutFloatBox>();
+	const pictures = positionFloats(input, result.pages, undefined, flowedWraps);
 	const tables = input.sections.some((section) =>
 		section.blocks.some((block) => block.kind === 'table' && block.floating),
 	);
@@ -67,7 +68,7 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 	if (!pictures && !tables && !frames && !input.storyWrap) return result;
 	// Wrapped pictures and floating tables take room from the text, which can move their anchors:
 	// lay out again around them until their positions settle (usually one extra pass).
-	let body = wrapExclusions(result.pages);
+	let body = wrapExclusions(result.pages, flowedWraps);
 	let story = input.storyWrap?.(result.pages);
 	let exclusions = combinedExclusions(result.pages, body, story);
 	let prevExclusions = EMPTY_EXCLUSIONS;
@@ -94,8 +95,8 @@ export function layoutDocument(input: LayoutDocumentInput, measurer: TextMeasure
 		);
 		sectionEndPages = nextEndPages;
 		sectionNotes = nextNotes;
-		positionFloats(input, result.pages);
-		body = wrapExclusions(result.pages);
+		positionFloats(input, result.pages, undefined, flowedWraps);
+		body = wrapExclusions(result.pages, flowedWraps);
 		story = input.storyWrap?.(result.pages);
 		const next = combinedExclusions(result.pages, body, story);
 		if (sameExclusions(next, exclusions)) break;

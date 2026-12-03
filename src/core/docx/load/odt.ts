@@ -24,7 +24,11 @@ type InlineFormatting = Omit<TextRun, 'text'>;
 
 export async function loadOdt(bytes: Uint8Array, limits?: DocxLoadLimits): Promise<LoadedDocument> {
 	const { zip: zipLimits, maxDocumentPartBytes } = resolveDocxLimits(limits);
-	const zip = await openZip(bytes, { ...zipLimits, label: 'OpenDocument Text' });
+	const zip = await openZip(bytes, {
+		...zipLimits,
+		label: 'OpenDocument Text',
+		caseSensitiveNames: true,
+	});
 	const mime = zip.file('mimetype');
 	if (!mime || declaredEntrySize(mime) > 64 || !isOdfTextMime(await mime.async('string')))
 		throw new Error('Invalid OpenDocument Text mimetype.');

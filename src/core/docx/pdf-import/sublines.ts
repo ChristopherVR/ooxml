@@ -21,22 +21,23 @@ export function firstWordWidth(line: Line): number {
 }
 
 /** A line made of some of `line`'s fragments, or undefined when they hold no text. */
-export function subLine(line: Line, fragments: Fragment[]): Line | undefined {
+export function subLine(line: Line, fragments: Fragment[], preserveTabs = false): Line | undefined {
 	const kept = fragments.map((fragment) => ({
 		...fragment,
-		text: fragment.text.replace(/\t/g, ' '),
+		text: preserveTabs ? fragment.text : fragment.text.replace(/\t/g, ' '),
 	}));
 	while (kept.length && blank(kept[0]!)) kept.shift();
 	while (kept.length && blank(kept[kept.length - 1]!)) kept.pop();
 	if (!kept.length) return undefined;
 	const last = kept[kept.length - 1]!;
+	const right = inkRight(last);
 	last.text = last.text.trimEnd();
 	kept[0]!.text = kept[0]!.text.trimStart();
 	return {
 		...line,
 		fragments: kept,
 		left: kept[0]!.x,
-		right: inkRight(last),
+		right: preserveTabs ? right : inkRight(last),
 		text: kept.map((fragment) => fragment.text).join(''),
 		bold: kept.every((fragment) => fragment.font.bold || blank(fragment)),
 	};
@@ -56,8 +57,35 @@ export function inkIntervals(line: Line, join: number): [number, number][] {
 	return out;
 }
 
+/** Baselines from neighbouring columns can make an entire smaller line look like script. */
+function restorePaintedMetrics(line: Line): void {
+	const words = line.fragments.filter((fragment) => !blank(fragment));
+	const first = words[0];
+	const source = first?.scriptSource;
+	if (
+		!source ||
+		words.some(
+			(fragment) =>
+				!fragment.scriptSource ||
+				fragment.script !== first.script ||
+				Math.abs(fragment.scriptSource.size - source.size) > 0.5 ||
+				Math.abs(fragment.scriptSource.baseline - source.baseline) > 1,
+		)
+	)
+		return;
+	for (const fragment of words) {
+		fragment.size = fragment.scriptSource?.size ?? source.size;
+		delete fragment.script;
+		delete fragment.scriptSource;
+	}
+	line.size = source.size;
+	line.baseline = source.baseline;
+	line.top = source.baseline - source.size * 0.8;
+	line.bottom = source.baseline + source.size * 0.25;
+}
+
 /** Splits a line at the `cuts` (x positions, ascending): one piece (maybe undefined) per band. */
-export function splitLine(line: Line, cuts: number[]): (Line | undefined)[] {
+export function splitLine(line: Line, cuts: number[], preserveTabs = false): (Line | undefined)[] {
 	const groups: Fragment[][] = Array.from({ length: cuts.length + 1 }, () => []);
 	let band = 0;
 	for (const fragment of line.fragments) {
@@ -68,5 +96,8 @@ export function splitLine(line: Line, cuts: number[]): (Line | undefined)[] {
 		}
 		groups[band]!.push(fragment);
 	}
-	return groups.map((fragments) => subLine(line, fragments));
+	const pieces = groups.map((fragments) => subLine(line, fragments, preserveTabs));
+	if (pieces.filter(Boolean).length > 1)
+		for (const piece of pieces) if (piece) restorePaintedMetrics(piece);
+	return pieces;
 }

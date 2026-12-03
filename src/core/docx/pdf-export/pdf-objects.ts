@@ -15,6 +15,16 @@ export function* blockPictures(blocks: readonly LayoutBlockBox[]): Generator<Doc
 	}
 }
 
+/** Drawings and the pictures they contain in their own laid-out text stories. */
+export function* pictureTree(pictures: Iterable<DocxPdfPicture>): Generator<DocxPdfPicture> {
+	for (const picture of pictures) {
+		yield picture;
+		if (picture.textBoxLayout) yield* pictureTree(blockPictures(picture.textBoxLayout.blocks));
+		for (const child of picture.groupTextBoxes ?? [])
+			yield* pictureTree(blockPictures(child.layout.blocks));
+	}
+}
+
 export function* pagePictures(page: LayoutPageBox): Generator<DocxPdfPicture> {
 	for (const column of page.columns) yield* blockPictures(column.blocks);
 	for (const note of page.footnotes ?? []) yield* blockPictures(note.paragraphs);

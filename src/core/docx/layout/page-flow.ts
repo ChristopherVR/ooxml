@@ -252,6 +252,15 @@ export function layoutSections(
 			(!last.footnotes?.length || section.modernFootnoteSeparator) &&
 			section.blocks.every((block) => !tailBlocks.has(block.id) || canBalanceBlock(block))
 		) {
+			// Manual column breaks, tables and notes keep the full band extent.
+			const paragraphSpacing =
+				!section.endsWithIgnoredColumnBreak &&
+				section.blocks.every(
+					(block) =>
+						block.kind === 'paragraph' &&
+						!block.footnotes?.length &&
+						!block.runs.some((run) => run.breakAfter === 'column'),
+				);
 			const balancedNotes = new WeakMap<SectionFlow, string[]>();
 			const balanced = balanceColumns(
 				basePages,
@@ -267,7 +276,11 @@ export function layoutSections(
 						index,
 						exclusionsFor(trialPages),
 						continueAt,
-						{ pageIndex: last.index, heightPx },
+						{
+							pageIndex: last.index,
+							heightPx,
+							...(paragraphSpacing && { paragraphSpacing: true }),
+						},
 						undefined,
 						input.storyMargins,
 						input.oversizedCantSplitRow,

@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 
-import type { PptxSlide } from '../../types';
+import type { PptxSlide, XmlObject } from '../../types';
 import {
 	fingerprintSlide,
 	recordSlideFingerprints,
+	SlideFingerprintPass,
 	slideMatchesFingerprint,
 } from './slide-fingerprint';
 import { at } from '../../../test-support/access';
@@ -189,6 +190,43 @@ describe('fingerprintSlide', () => {
 });
 
 describe('slideMatchesFingerprint', () => {
+	it('reads a shared subtree once in a pass and observes in-place edits in the next pass', () => {
+		let reads = 0;
+		let name = 'Original';
+		const rawXml = {
+			get title() {
+				reads++;
+				return name;
+			},
+		};
+		const first = { ...baseSlide(), rawXml };
+		const second = { ...first, id: 'ppt/slides/slide2.xml' };
+		const baseline = new Map<string, string>();
+		recordSlideFingerprints(baseline, [first, second]);
+		expect(reads).toBe(1);
+		const pass = new SlideFingerprintPass();
+		expect(slideMatchesFingerprint(baseline, first, pass)).toBe(true);
+		expect(slideMatchesFingerprint(baseline, second, pass)).toBe(true);
+		expect(reads).toBe(2);
+		name = 'Edited';
+		pass.clear();
+		expect(slideMatchesFingerprint(baseline, first, pass)).toBe(false);
+		expect(slideMatchesFingerprint(baseline, second, pass)).toBe(false);
+		expect(reads).toBe(3);
+	});
+
+	it('keeps standalone fingerprints for cycles seen from different slides', () => {
+		const a: XmlObject = { letter: 'a' };
+		const b: XmlObject = { letter: 'b', other: a };
+		a.other = b;
+		const first = { ...baseSlide(), rawXml: a };
+		const second = { ...baseSlide(), id: 'ppt/slides/slide2.xml', rawXml: b };
+		const baseline = new Map<string, string>();
+		recordSlideFingerprints(baseline, [first, second]);
+		expect(baseline.get(first.id)).toBe(fingerprintSlide(first));
+		expect(baseline.get(second.id)).toBe(fingerprintSlide(second));
+	});
+
 	it('matches a recorded slide and rejects an edited one', () => {
 		const fingerprints = new Map<string, string>();
 		const slide = baseSlide();

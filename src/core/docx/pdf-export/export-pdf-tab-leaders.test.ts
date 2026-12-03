@@ -32,7 +32,7 @@ describe('exportDocxPdf dot tab leaders (#396)', async () => {
 	// A leader is a text object of one repeated glyph (the full stop): its start (px, under the 0.75
 	// scale), how many dots it has and its width at the drawn pitch.
 	const leaders = [
-		...ops.matchAll(/BT \/\w+ [\d.]+ Tf 1 0 0 -1 ([\d.]+) [\d.]+ Tm[^[]*\[([^\]]*)\] TJ ET/g),
+		...ops.matchAll(/\/\w+ [\d.]+ Tf 1 0 0 -1 ([\d.]+) [\d.]+ Tm[^\n[]*\[([^\]]*)\] TJ/g),
 	]
 		.map(([, x, array]) => ({
 			x: Number(x),
@@ -72,9 +72,7 @@ describe("exportDocxPdf dot leaders on Word's page grid (#432)", () => {
 		});
 		const ops = content(bytes);
 		const box = Number(/re\nW n\n1 0 0 1 ([\d.]+) [\d.]+ cm/.exec(ops)?.[1] ?? 0);
-		return [
-			...ops.matchAll(/BT \/\w+ [\d.]+ Tf 1 0 0 -1 ([\d.]+) [\d.]+ Tm[^[]*\[([^\]]*)\] TJ ET/g),
-		]
+		return [...ops.matchAll(/\/\w+ [\d.]+ Tf 1 0 0 -1 ([\d.]+) [\d.]+ Tm[^\n[]*\[([^\]]*)\] TJ/g)]
 			.map(([, x, array]) => ({
 				x: (Number(x) + box) * 0.75,
 				dots: array!.match(/<[0-9a-f]+>/g)!.flatMap((hex) => hex.slice(1, -1).match(/.{4}/g)!),
@@ -157,7 +155,7 @@ describe("exportDocxPdf dot leaders on Word's page grid (#432)", () => {
 		const top = Number(/re\nW n\n1 0 0 1 [\d.]+ ([\d.]+) cm/.exec(ops)![1]);
 		const length = Number(/0 -1 1 0 0 ([\d.]+) cm/.exec(ops)?.[1] ?? 0);
 		const leader = [
-			...ops.matchAll(/BT \/\w+ [\d.]+ Tf 1 0 0 -1 ([\d.]+) [\d.]+ Tm[^[]*\[([^\]]*)\] TJ ET/g),
+			...ops.matchAll(/\/\w+ [\d.]+ Tf 1 0 0 -1 ([\d.]+) [\d.]+ Tm[^\n[]*\[([^\]]*)\] TJ/g),
 		]
 			.map((match) => ({
 				x: Number(match[1]),
@@ -213,7 +211,7 @@ describe("exportDocxPdf dot leader spacing at Word's sizes (#440)", () => {
 		const { bytes } = await exportDocxPdf(model, { fonts, now: new Date('2026-11-28T00:00:00Z') });
 		return [
 			...content(bytes).matchAll(
-				/BT \/\w+ [\d.]+ Tf 1 0 0 -1 ([\d.]+) [\d.]+ Tm[^[]*\[([^\]]*)\] TJ ET/g,
+				/\/\w+ [\d.]+ Tf 1 0 0 -1 ([\d.]+) [\d.]+ Tm[^\n[]*\[([^\]]*)\] TJ/g,
 			),
 		]
 			.map(([, x, array]) => ({

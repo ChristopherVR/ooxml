@@ -90,6 +90,12 @@ export interface PptxSlideLoaderParams {
 	 */
 	slidePositions?: readonly number[] | undefined;
 
+	/**
+	 * The uncompressed size of a package entry from the archive's central directory, when known.
+	 * Lets the loader read a media part's duration from the start of it instead of inflating it.
+	 */
+	mediaEntrySize?: ((path: string) => number | undefined) | undefined;
+
 	/** Parsed root presentation XML object. */
 	presentationData: XmlObject;
 	/** XML parser instance for parsing raw XML strings. */

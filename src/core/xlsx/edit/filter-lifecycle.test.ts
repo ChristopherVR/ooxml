@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseRange } from '../address';
 import { getCell } from '../cells';
 import { loadXlsx } from '../read';
@@ -22,6 +22,24 @@ function setup() {
 }
 
 describe('filter row state lifecycle', () => {
+	it('sorts values and updates filtered totals without recalculating all formulas', () => {
+		const { session, sheet } = setup();
+		const full = vi.spyOn(session.calc, 'recalculateAll');
+		const rebuild = vi.spyOn(session.calc, 'invalidate');
+		try {
+			session.sort(0, parseRange('A1:B4')!, [{ col: 1, descending: true }], true);
+			expect(getCell(sheet, 1, 1)?.value).toBe(30);
+			session.filterColumn(0, 0, ['keep']);
+			expect(getCell(sheet, 5, 1)?.value).toBe(40);
+			expect(getCell(sheet, 6, 1)?.value).toBe(40);
+			expect(full).not.toHaveBeenCalled();
+			expect(rebuild).not.toHaveBeenCalled();
+		} finally {
+			full.mockRestore();
+			rebuild.mockRestore();
+		}
+	});
+
 	it.each([
 		[1, 20],
 		[2, 3],

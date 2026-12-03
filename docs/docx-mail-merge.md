@@ -118,6 +118,8 @@ own name, as `unsupported`. So is a MERGEBARCODE field, which keeps its saved re
 A kept field (`unlink: false`) holds the value as its cached result, and Word shows it on
 opening. Word's Update Field (F9) on such a document shows `«Name»`, because the document has no
 data source attached (checked with Word 16); unlink the fields when the output must survive F9.
+An IF containing a table is replaced by the selected branch as document blocks, including when
+`unlink: false`.
 Fields in headers and footers are always replaced by their values, even when fields are kept:
 Word 16 prints a MERGEFIELD kept in a header or footer of a document without mail merge settings
 (which the merged document is) as `«Name»`, not its result (#368). The result of such a field
@@ -316,8 +318,9 @@ fields in text boxes merge but do not advance the record. A complex field whose 
 spans paragraphs (an `IF` whose branch text holds paragraph marks, or a merge field whose saved
 result does) merges as one field: the paragraphs it covers are evaluated together and split
 again at the paragraph marks that remain, each taking the formatting of the paragraph whose mark
-ends it, as in Word. A field that crosses a table, never closes or spans more than 256
-paragraphs keeps its source result, and so do locked fields. A merged text box writes its new
+ends it, as in Word. An IF can hold tables in its branches, and fields inside those tables merge
+only when their branch is selected. A field that crosses between stories, never closes or spans
+more than 256 blocks keeps its source result, as do locked fields. A merged text box writes its new
 text into its `w:txbxContent` and drops its VML fallback copy rather than leave it stale;
 legacy VML-only text boxes (`w:pict` without DrawingML) are kept unmerged. Desktop Word
 compatibility remains open for the full set of regional address and greeting formats,

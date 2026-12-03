@@ -2,25 +2,27 @@ import { createReferenceFootnotes, type ReferenceFootnotes } from './reference-f
 import { cellParagraphs } from './table-cell-layout';
 import { NO_TWIPS } from './units';
 import { PageCursor } from './page-cursor';
+import { endingParagraphSpacing, type ColumnBalance } from './balance-columns';
 import type { FootnotePageArea } from './footnote-flow';
 import { placeParagraph } from './flow-paragraph';
-import { placeTable } from './flow-table';
+import { placeTable, tableKeepStartHeight } from './flow-table';
 import { placeTextFrame, sameTextFrame } from './flow-text-frame';
-import { resolveTableAutofit } from './table-autofit';
 import { layoutParagraph, type ParagraphLayoutResult } from './paragraph-layout';
-import { layoutRow, stackParagraphs } from './table-layout';
+import { stackParagraphs } from './table-layout';
 import { suppressesSpacing, widowControlEnabled } from './keep-rules';
 import type { TextMeasurer } from './measure';
 import type {
 	LayoutBlock,
 	LayoutSection,
+	LayoutTable,
 	LayoutNote,
 	LayoutParagraph,
 	OversizedCantSplitRow,
 	StoryMargins,
 } from './input';
 import type { LayoutColumnBox, LayoutFootnoteBox, LayoutLine, LayoutPageBox } from './result';
-import { lineBoxesFor, type Exclusion } from './wrap';
+import { floatExclusion, lineBoxesFor, type Exclusion } from './wrap';
+import { pageFrames, paragraphStartWraps, placeInFrames } from './floats';
 import { expectDefined } from '../expect-defined';
 import { tokenPosition, type TokenPosition } from './text-breaks';
 
@@ -51,7 +53,7 @@ export class SectionFlow {
 	private readonly note: (message: string) => void;
 	private readonly paragraphCache = new Map<string, ParagraphLayoutResult>();
 	private readonly referenceFootnotes: ReferenceFootnotes;
-	private readonly firstRowHeightCache = new Map<string, number>();
+	private readonly tableStartHeightCache = new Map<string, number>();
 	private overflowingKeepChainColumn: LayoutColumnBox | undefined;
 
 	constructor(
@@ -62,7 +64,7 @@ export class SectionFlow {
 		sectionIndex = 0,
 		private readonly exclusions?: (pageIndex: number) => readonly Exclusion[] | undefined,
 		continueAt?: number,
-		private readonly balance?: { pageIndex: number; heightPx: number },
+		private readonly balance?: ColumnBalance,
 		private readonly resume?: SectionFlowResume,
 		storyMargins?: StoryMargins,
 		private readonly oversizedCantSplitRow: OversizedCantSplitRow = 'split',
@@ -246,20 +248,12 @@ export class SectionFlow {
 		return cached;
 	}
 
-	private firstRowHeight(index: number): number {
+	private tableStartHeight(index: number, table: LayoutTable): number {
 		const key = `${index}:${this.cursor.columnWidthPx}`;
-		let cached = this.firstRowHeightCache.get(key);
+		let cached = this.tableStartHeightCache.get(key);
 		if (cached === undefined) {
-			const table = resolveTableAutofit(
-				this.blocks[index] as Extract<LayoutBlock, { kind: 'table' }>,
-				this.cursor.columnWidthPx,
-				this.measurer,
-			);
-			const [firstRow] = table.rows;
-			cached = firstRow
-				? layoutRow(firstRow, this.cursor.columnWidthPx, this.measurer, this.note).heightPx
-				: 0;
-			this.firstRowHeightCache.set(key, cached);
+			cached = tableKeepStartHeight(table, this.cursor.columnWidthPx, this.measurer, this.note);
+			this.tableStartHeightCache.set(key, cached);
 		}
 		return cached;
 	}
@@ -306,7 +300,7 @@ export class SectionFlow {
 		block: Extract<LayoutBlock, { kind: 'paragraph' }>,
 		layout: ParagraphLayoutResult,
 	): boolean {
-		if (block.keepLines) return false;
+		if (block.keepLines || (block.keepNext && this.section.keepNextParagraphsWhole)) return false;
 		const widow = widowControlEnabled(block.widowControl);
 		return layout.lines.length >= (widow ? 4 : 2);
 	}
@@ -326,7 +320,7 @@ export class SectionFlow {
 			const block = expectDefined(this.blocks[i], 'keep-chain block index');
 			// Floating tables and text frames take no room from the flow.
 			if (block.kind === 'table') {
-				total += block.floating ? 0 : this.firstRowHeight(i);
+				total += block.floating ? 0 : this.tableStartHeight(i, block);
 				break;
 			}
 			if (block.textFrame) break;
@@ -336,11 +330,15 @@ export class SectionFlow {
 			// its lines are kept together (#390).
 			const spacingAfterPx = this.spacingAfterSuppressed(i) ? 0 : layout.spacingAfterPx;
 			if (!block.keepNext) {
+				// Keep enough of the follower for widow/orphan control to leave it on this track.
+				const leadingLines = widowControlEnabled(block.widowControl) ? 2 : 1;
 				total +=
 					before +
 					(block.keepLines
 						? layout.contentHeightPx + layout.spacingAfterPx
-						: layout.insetTopPx + (layout.lines[0]?.heightPx ?? 0));
+						: this.canSplitParagraph(block, layout)
+							? this.leadingLinesHeight(layout, leadingLines)
+							: layout.contentHeightPx);
 				break;
 			}
 			// Without keepLines, a splittable multi-line keepNext paragraph breaks the unbroken
@@ -365,7 +363,7 @@ export class SectionFlow {
 		suppressHyphenOnLines?: ReadonlySet<number>,
 	): ParagraphLayoutResult {
 		const page = this.cursor.page;
-		const exclusions = this.exclusions?.(page.index);
+		let exclusions = this.exclusions?.(page.index);
 		const block = this.blocks[index] as Extract<LayoutBlock, { kind: 'paragraph' }>;
 		const width = this.cursor.columnWidthPx;
 		const plain =
@@ -380,8 +378,18 @@ export class SectionFlow {
 						suppressHyphenOnLines,
 					)
 				: this.paragraphLayout(index);
-		if (!exclusions) return plain;
 		const topPx = page.marginTopPx + this.cursor.y + spacingBeforePx;
+		const ownWraps = start ? undefined : paragraphStartWraps(block, this.section.columns);
+		if (ownWraps) {
+			// Compute from this pass's cursor, not from the preceding pass's anchored positions (#646).
+			// For wrapping, start at the spaced text top so the space before falls below the float (#642).
+			const frames = pageFrames(page, this.cursor.column, { topPx, heightPx: 0 });
+			const own = ownWraps.map((float) =>
+				floatExclusion({ ...float, ...placeInFrames(float, frames) }),
+			);
+			exclusions = exclusions ? [...exclusions, ...own] : own;
+		}
+		if (!exclusions) return plain;
 		const bottomPx = topPx + plain.contentHeightPx;
 		if (!exclusions.some((item) => item.yPx < bottomPx && item.yPx + item.heightPx > topPx))
 			return plain;
@@ -403,8 +411,12 @@ export class SectionFlow {
 		for (let index = this.resume?.startIndex ?? 0; index < this.blocks.length; index++) {
 			const block = expectDefined(this.blocks[index], 'flow block index');
 			if (block.kind === 'table') {
-				this.overflowingKeepChainColumn = undefined;
-				placeTable(
+				// Word's legacy mode releases row links when the preceding keep chain is oversized.
+				const releaseRowLinks =
+					!block.floating &&
+					this.section.keepNextParagraphsWhole === true &&
+					this.overflowingKeepChainColumn === this.cursor.column;
+				const continuesOversizedChain = placeTable(
 					this.cursor,
 					block,
 					this.measurer,
@@ -417,10 +429,18 @@ export class SectionFlow {
 						? this.referenceFootnotes
 						: undefined,
 					this.oversizedCantSplitRow,
-					() => (index + 1 < this.blocks.length ? this.requiredKeepHeight(index + 1) : 0),
+					{
+						followingHeight: () => this.requiredKeepHeight(index + 1),
+						releaseRowLinks,
+					},
 					this.pinnedFloatingTables,
 					this.exclusions,
 				);
+				const next = this.blocks[index + 1];
+				this.overflowingKeepChainColumn =
+					continuesOversizedChain && next?.kind === 'paragraph' && next.keepNext
+						? this.cursor.column
+						: undefined;
 				if (this.balance?.pageIndex === this.cursor.page.index && !this.cursor.columnContentFits)
 					this.balanceValid = false;
 				if (this.resume?.afterBlock(index, this.cursor)) return;
@@ -486,6 +506,7 @@ export class SectionFlow {
 						? spacingBeforePx + layout.contentHeightPx + layout.spacingAfterPx
 						: 0;
 			const moveOversizedKeepChain = keepNextChainPx > 0 && !leadingPageBreak;
+			const wrapsAtAnchor = Boolean(paragraphStartWraps(block, this.section.columns));
 			if (
 				requiredTogetherPx > this.cursor.columnHeightPx &&
 				requiredTogetherPx <= this.cursor.physicalColumnHeightPx
@@ -521,8 +542,11 @@ export class SectionFlow {
 					...(moveOversizedKeepChain ? { moveOversizedKeepChain: true } : {}),
 					...(keepNextAfterPx > 0 ? { keepNextAfterPx } : {}),
 					reflow: (token, before, suppress) => this.layoutAtCursor(index, before, token, suppress),
-					...(this.exclusions
-						? { hasExclusions: (pageIndex) => Boolean(this.exclusions?.(pageIndex)?.length) }
+					...(wrapsAtAnchor || this.exclusions
+						? {
+								hasExclusions: (pageIndex) =>
+									wrapsAtAnchor || Boolean(this.exclusions?.(pageIndex)?.length),
+							}
 						: {}),
 				},
 				this.note,
@@ -537,11 +561,14 @@ export class SectionFlow {
 							: undefined;
 				}
 			}
-			if (
-				this.balance?.pageIndex === this.cursor.page.index &&
-				this.cursor.usedColumnHeightPx > this.cursor.columnHeightPx
-			)
-				this.balanceValid = false;
+			if (this.balance?.pageIndex === this.cursor.page.index) {
+				// A balanced column can end with paragraph spacing outside its trial capacity.
+				const trailing = this.balance.paragraphSpacing
+					? endingParagraphSpacing(this.cursor.column.blocks.at(-1))
+					: 0;
+				if (this.cursor.usedColumnHeightPx - trailing > this.cursor.columnHeightPx + 1e-6)
+					this.balanceValid = false;
+			}
 			if (this.resume?.afterBlock(index, this.cursor)) return;
 		}
 		this.cursor.finishFootnotes();

@@ -87,36 +87,89 @@ export function percentile(sorted: readonly number[], p: number): number {
 	return a + (b - a) * (rank - lo);
 }
 
-/** Statistics over the numeric cells of a conditional format's ranges. */
+/** Which part of {@link RangeStats} a caller has just paid for (work-count hook). */
+export type StatsWork = 'scan' | 'sort' | 'counts';
+
+/**
+ * Statistics over the numeric cells of a conditional format's ranges. Each part is computed on
+ * first use: min, max and average need one pass, `sorted` (top/bottom and percentiles) a sort
+ * and `counts` (duplicate and unique values) a keyed tally, so a colour scale between min and max
+ * never sorts or builds keys.
+ */
 export interface RangeStats {
 	/** Numeric values ascending. */
-	sorted: number[];
-	min: number;
-	max: number;
-	average: number;
+	readonly sorted: number[];
+	readonly min: number;
+	readonly max: number;
+	readonly average: number;
 	/** Occurrences per {@link valueKey}. */
-	counts: Map<string, number>;
+	readonly counts: Map<string, number>;
 }
 
-export function computeStats(values: Iterable<CellValue>): RangeStats {
-	const numbers: number[] = [];
-	const counts = new Map<string, number>();
-	let sum = 0;
-	for (const value of values) {
-		const key = valueKey(value);
-		if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
-		if (typeof value === 'number' && Number.isFinite(value)) {
+export function computeStats(
+	values: readonly CellValue[],
+	onWork?: (work: StatsWork) => void,
+): RangeStats {
+	let numbers: number[] | undefined;
+	let min = 0;
+	let max = 0;
+	let average = 0;
+	let sorted: number[] | undefined;
+	let counts: Map<string, number> | undefined;
+	const scan = (): number[] => {
+		if (numbers) return numbers;
+		onWork?.('scan');
+		numbers = [];
+		let sum = 0;
+		let lo = Infinity;
+		let hi = -Infinity;
+		for (let i = 0; i < values.length; i++) {
+			const value = values[i];
+			if (typeof value !== 'number' || !Number.isFinite(value)) continue;
 			numbers.push(value);
 			sum += value;
+			if (value < lo) lo = value;
+			if (value > hi) hi = value;
 		}
-	}
-	numbers.sort((a, b) => a - b);
+		if (numbers.length) {
+			min = lo;
+			max = hi;
+			average = sum / numbers.length;
+		}
+		return numbers;
+	};
 	return {
-		sorted: numbers,
-		min: numbers[0] ?? 0,
-		max: numbers.at(-1) ?? 0,
-		average: numbers.length ? sum / numbers.length : 0,
-		counts,
+		get sorted() {
+			if (!sorted) {
+				const all = scan();
+				onWork?.('sort');
+				sorted = all.slice().sort((a, b) => a - b);
+			}
+			return sorted;
+		},
+		get min() {
+			scan();
+			return min;
+		},
+		get max() {
+			scan();
+			return max;
+		},
+		get average() {
+			scan();
+			return average;
+		},
+		get counts() {
+			if (!counts) {
+				onWork?.('counts');
+				counts = new Map<string, number>();
+				for (let i = 0; i < values.length; i++) {
+					const key = valueKey(values[i] ?? null);
+					if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+				}
+			}
+			return counts;
+		},
 	};
 }
 

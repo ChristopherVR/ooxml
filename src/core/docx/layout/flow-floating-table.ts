@@ -142,6 +142,7 @@ export function placeFloatingTable(
 		(pinned.yPx >= topPx ||
 			!overlapsEarlierTable(cursor, position.xPx, pinned.yPx, widthPx, heightPx));
 	if (reusePin) topPx = pinned.yPx;
+	let movedForFit = false;
 	// With negative w:tblpY, a floating table that does not fit in the remaining space moves
 	// whole to the next page instead of splitting on the current page (#596).
 	if (
@@ -152,10 +153,13 @@ export function placeFloatingTable(
 		cursor.newPage();
 		position = computePosition();
 		topPx = Math.max(0, position.yPx);
+		movedForFit = true;
 	}
 	const page = cursor.page;
 	const column = cursor.column;
 	if (topPx < 0 || topPx + heightPx > page.heightPx - page.marginBottomPx) {
+		// Paginated rows start at the same offset and can use the space above the margin on this page.
+		if (movedForFit && isNegativeParagraphAnchor) cursor.beginAboveMargin(topPx - page.marginTopPx);
 		note(FLOATING_TABLE_IN_FLOW_NOTE);
 		return false;
 	}

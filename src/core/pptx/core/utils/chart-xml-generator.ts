@@ -8,7 +8,10 @@ import type {
 	XmlObject,
 } from '../types';
 import { applyBubbleChartOptions } from './chart-bubble-options';
-import { applyChartDataLabelsToXml } from './chart-data-labels-serializer';
+import {
+	applyChartDataLabelsToXml,
+	buildGeneratedDataLabelOptions,
+} from './chart-data-labels-serializer';
 import { applyChartDataTable } from './chart-data-table';
 import { applySeriesDataPointsToXml } from './chart-datapoint-serializer';
 import { applySeriesErrBarsToXml } from './chart-errbars-serializer';
@@ -21,6 +24,7 @@ import { applyGeneratedChartGroupOptions } from './chart-group-options';
 import { applyGeneratedChartSpaceFormat } from './chart-space-format';
 import { applyChartUpDownBars } from './chart-up-down-bars';
 import { buildGeneratedChartAxis } from './chart-xml-axis-generator';
+import { buildComboChartPlot } from './chart-xml-combo';
 import type { ChartFamily } from './chart-xml-container-map';
 import { GENERATED_CHART_AXIS_IDS, resolveChartContainerType } from './chart-xml-container-map';
 import { buildGeneratedSeriesSpPr, isLineDrawnChartFamily } from './chart-xml-series-fill';
@@ -37,12 +41,16 @@ function points(values: string[]): XmlObject[] {
 	return values.map((v, i) => ({ '@_idx': String(i), 'c:v': v }));
 }
 
-function numLit(values: number[], formatCode = 'General'): XmlObject {
+function numLit(values: (number | undefined)[], formatCode = 'General'): XmlObject {
 	return {
 		'c:numLit': {
 			'c:formatCode': formatCode,
 			'c:ptCount': { '@_val': String(values.length) },
-			'c:pt': points(values.map(String)),
+			'c:pt': values.flatMap((value, index) =>
+				value !== undefined && Number.isFinite(value)
+					? [{ '@_idx': String(index), 'c:v': String(value) }]
+					: [],
+			),
 		},
 	};
 }
@@ -58,13 +66,14 @@ function strLit(values: string[]): XmlObject {
 
 function buildSeries(
 	family: ChartFamily,
+	containerLocal: string,
 	s: PptxChartSeries,
 	index: number,
 	categories: string[],
 	dateCategories?: PptxChartData['dateCategories'],
 ): XmlObject {
 	const ser: XmlObject = {
-		'c:idx': { '@_val': String(index) },
+		'c:idx': { '@_val': String(s.idx ?? index) },
 		'c:order': { '@_val': String(index) },
 		'c:tx': { 'c:v': s.name },
 	};
@@ -88,21 +97,26 @@ function buildSeries(
 		});
 	}
 
+	if (s.dataLabelOptions) ser['c:dLbls'] = buildGeneratedDataLabelOptions(s.dataLabelOptions);
+	const ys = s.values.map((value, i) => (s.blanks?.[i] ? undefined : value));
+	const formatCode = s.valueCacheNumberFormat ?? s.numberFormat;
 	if (family === 'scatter' || family === 'bubble') {
-		const xs = categories.map((c, i) => {
-			const n = Number.parseFloat(c);
-			return Number.isFinite(n) ? n : i + 1;
-		});
+		const xs =
+			s.xValues ??
+			categories.map((c, i) => {
+				const n = Number.parseFloat(c);
+				return Number.isFinite(n) ? n : i + 1;
+			});
 		ser['c:xVal'] = numLit(xs);
-		ser['c:yVal'] = numLit(s.values);
+		ser['c:yVal'] = numLit(ys, formatCode);
 		if (family === 'bubble') {
-			ser['c:bubbleSize'] = numLit(s.values.map(() => 1));
+			ser['c:bubbleSize'] = numLit(s.bubbleSizes ?? s.values.map(() => 1));
 		}
 	} else {
 		ser['c:cat'] = dateCategories
 			? numLit(dateCategories.values, dateCategories.formatCode)
 			: strLit(categories);
-		ser['c:val'] = numLit(s.values);
+		ser['c:val'] = numLit(ys, formatCode);
 		if (family === 'bar' && s.shape) {
 			ser['c:shape'] = { '@_val': s.shape };
 		}
@@ -110,6 +124,8 @@ function buildSeries(
 	if (s.dataLabels !== undefined) {
 		applySeriesDataLabelsToXml(ser, s.dataLabels, (key) => key.replace(/^.*:/u, ''));
 	}
+	if ((containerLocal === 'lineChart' || family === 'scatter') && s.smooth !== undefined)
+		ser['c:smooth'] = { '@_val': s.smooth ? '1' : '0' };
 	if (s.trendlines !== undefined) {
 		applySeriesTrendlinesToXml(ser, s.trendlines, (key) => key.replace(/^.*:/u, ''));
 	}
@@ -156,7 +172,7 @@ function buildChartTypeContainer(
 		container['c:radarStyle'] = { '@_val': chartData.radarStyle ?? 'marker' };
 		container['c:varyColors'] = { '@_val': '0' };
 	} else if (family === 'scatter') {
-		container['c:scatterStyle'] = { '@_val': 'lineMarker' };
+		container['c:scatterStyle'] = { '@_val': chartData.scatterStyle ?? 'lineMarker' };
 		container['c:varyColors'] = { '@_val': '0' };
 	} else if (family === 'ofPie') {
 		// A pie-of-pie / bar-of-pie needs its split type before the series.
@@ -174,7 +190,7 @@ function buildChartTypeContainer(
 	}
 
 	container['c:ser'] = chartData.series.map((s, i) =>
-		buildSeries(family, s, i, chartData.categories, chartData.dateCategories),
+		buildSeries(family, containerLocal, s, i, chartData.categories, chartData.dateCategories),
 	);
 	if (family === 'bubble' && chartData.bubbleOptions) {
 		applyBubbleChartOptions(container, chartData.bubbleOptions, (key) => key.replace(/^.*:/u, ''));
@@ -206,10 +222,6 @@ function buildPlotArea(chartData: PptxChartData, tag: string, family: ChartFamil
 	const axisIds = hasAxes ? [CAT_AX_ID, VAL_AX_ID, ...(hasSeriesAxis ? [SER_AX_ID] : [])] : [];
 	const plotArea: XmlObject = { 'c:layout': {} };
 	plotArea[tag] = buildChartTypeContainer(chartData, family, tag.replace(/^.*:/u, ''), axisIds);
-	if (chartData.style) {
-		applyChartDataLabelsToXml(plotArea, chartData.style, (key) => key.replace(/^.*:/u, ''));
-	}
-
 	if (hasAxes && SCATTER_LIKE.has(chartData.chartType)) {
 		plotArea['c:valAx'] = [
 			buildGeneratedChartAxis(
@@ -250,7 +262,6 @@ function buildPlotArea(chartData: PptxChartData, tag: string, family: ChartFamil
 			axisFormatting(chartData, 'serAx', SER_AX_ID),
 		);
 	}
-	applyChartDataTable(plotArea, chartData.dataTable, (key) => key.replace(/^.*:/u, ''));
 	return plotArea;
 }
 
@@ -258,7 +269,10 @@ function buildPlotArea(chartData: PptxChartData, tag: string, family: ChartFamil
  * Build a complete `c:chartSpace` object tree for the given chart model.
  * The result is ready to hand to the XML builder and write as a chart part.
  */
-export function buildChartSpaceXml(chartData: PptxChartData): XmlObject {
+export function buildChartSpaceXml(
+	chartData: PptxChartData,
+	options: { combinationGroups?: boolean } = {},
+): XmlObject {
 	const resolved = resolveChartContainerType(chartData.chartType);
 	const { family } = resolved;
 	const tag =
@@ -281,7 +295,14 @@ export function buildChartSpaceXml(chartData: PptxChartData): XmlObject {
 		chart['c:autoTitleDeleted'] = { '@_val': '1' };
 	}
 
-	chart['c:plotArea'] = buildPlotArea(chartData, tag, family);
+	const localName = (key: string) => key.replace(/^.*:/u, '');
+	const plotArea =
+		options.combinationGroups && chartData.chartType === 'combo'
+			? buildComboChartPlot(chartData, buildChartTypeContainer)
+			: buildPlotArea(chartData, tag, family);
+	if (chartData.style) applyChartDataLabelsToXml(plotArea, chartData.style, localName);
+	applyChartDataTable(plotArea, chartData.dataTable, localName);
+	chart['c:plotArea'] = plotArea;
 
 	if (chartData.style?.hasLegend) {
 		chart['c:legend'] = {

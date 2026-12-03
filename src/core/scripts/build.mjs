@@ -3,6 +3,7 @@
 // declaration merge needs all of them.
 import { rmSync } from 'node:fs';
 import { rewriteEsmDeclarationImports } from '../../../scripts/checks/esm-declarations.mjs';
+import { missingImports } from '../../../scripts/checks/check-area-entry-imports.mjs';
 import { runBuild as run } from './run-build.mjs';
 
 rmSync('dist', { recursive: true, force: true });
@@ -11,8 +12,18 @@ await Promise.all([
 	run('tsc', ['-p', 'tsconfig.build.json']),
 	run('tsup', ['--config', 'tsup.config.ts']),
 	run('tsup', ['--config', 'tsup.pptx.config.ts']),
-	run('tsup', ['--config', 'tsup.pptx-editor.config.ts']),
 	run('tsdown', ['--config', 'tsdown.pptx.config.ts']),
 ]);
 await run('node', ['scripts/pptx/merge-declarations.mjs']);
 rewriteEsmDeclarationImports('dist');
+// Bundles take the shared areas from their published entries (scripts/shared-area-entries.ts);
+// fail the build when one imports a name the entry does not export.
+const missing = missingImports('dist');
+if (missing.length) {
+	const lines = missing.map(([file, name]) => `  ${file}: ${name}`);
+	throw new Error(
+		['Imports of names an ooxml-core entry does not export:', ...lines].join(
+			String.fromCharCode(10),
+		),
+	);
+}

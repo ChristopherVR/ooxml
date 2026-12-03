@@ -116,7 +116,7 @@ export async function parseVsdx(
 	const diagnosticState = diagnosticCollector(maxDiagnostics);
 	const report = diagnosticState.report;
 	// One budget for the package and the model: a read inside an edit shares the edit's.
-	const pkg = await VisioPackage.open(
+	const pkg = await VisioPackage.openReadOnly(
 		input,
 		withOperationMemory(options.limits, input.byteLength, 'open'),
 	);

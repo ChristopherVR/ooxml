@@ -108,6 +108,7 @@ export interface IPptxRuntimeDependencyFactory {
 export class PptxRuntimeDependencyFactory implements IPptxRuntimeDependencyFactory {
 	public createParser(): XMLParser {
 		const parser = new XMLParser({
+			jPath: false,
 			ignoreAttributes: false,
 			attributeNamePrefix: '@_',
 			parseAttributeValue: false,

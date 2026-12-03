@@ -51,14 +51,15 @@ import {
 	storyRelationships,
 } from './package-parts';
 import { withParseWarnings } from './parse-diagnostics';
+import { picturePartNames } from './picture-part-names';
 import { imageAndBookmarkWarnings, indexWordElements, warningsFor } from './parse-warnings';
-import { documentParagraphs } from './cell-blocks';
 import { diagramWarnings, resolveDocumentDiagrams } from './diagram-document';
 import { documentDrawingBlocks, resolveDocumentCharts } from './chart';
 import { resolveDocumentInk } from './ink';
 import { readPlaceholderTexts } from './glossary';
 import { readGlossaryEntries } from './glossary-document';
 import { readPackageProperties } from './package-properties';
+import { LiteDocument, parseReadOnlyXml } from '../xml/lite';
 
 export interface PackageContext {
 	original: Uint8Array;
@@ -71,6 +72,10 @@ export interface PackageContext {
 	sourceXml: string;
 	/** The first changed save can take the loaded DOM and its serializer. */
 	sourceDocument?: { ref: WeakRef<XmlDocument>; serialize: typeof buildXml };
+	/** Package drawing ids are the same for every save made against these source bytes. */
+	sourceDrawingIds?: Promise<ReadonlySet<number>>;
+	sourceRelationshipIds?: ReadonlySet<string>;
+	sourceMaxWordId?: number;
 	base: DocumentModel;
 }
 
@@ -128,7 +133,7 @@ export async function readPackage(
 	if (declaredEntrySize(file) > limits.maxDocumentPartBytes) throw new Error(tooLarge);
 	let sourceXml = await file.async('string');
 	if (sourceXml.length > limits.maxDocumentPartBytes) throw new Error(tooLarge);
-	let document: XmlDocument = parseXml(sourceXml);
+	let document = parseReadOnlyXml(sourceXml, { label: 'DOCX' });
 	const strict = document.documentElement?.namespaceURI === STRICT_WORD_NS;
 	// Verify the original OPC bytes before remapping any Strict XML.
 	const signatures = await readSignatures(zip);
@@ -155,7 +160,7 @@ export async function readPackage(
 	};
 	const schemaWarnings: string[] = [];
 	const blocks: Block[] = withParseWarnings(schemaWarnings, () =>
-		parseBlocksFromContainer(body, '', drawings),
+		parseBlocksFromContainer(body, '', drawings, sourceXml.includes('fldChar')),
 	);
 	const section = children(body, 'sectPr').at(-1);
 	const size = first(section, 'pgSz');
@@ -275,6 +280,7 @@ export async function readPackage(
 	if (parts.doNotUseHtmlParagraphAutoSpacing) model.doNotUseHtmlParagraphAutoSpacing = true;
 	if (parts.doNotExpandShiftReturn) model.doNotExpandShiftReturn = true;
 	if (parts.adjustLineHeightInTable) model.adjustLineHeightInTable = true;
+	if (parts.forgetLastTabAlignment) model.forgetLastTabAlignment = true;
 	if (parts.useWord2013TrackBottomHyphenation !== undefined)
 		model.useWord2013TrackBottomHyphenation = parts.useWord2013TrackBottomHyphenation;
 	if (parts.allowHyphenationAtTrackBottom !== undefined)
@@ -366,17 +372,7 @@ export async function readPackage(
 	for (const warning of schemaWarnings)
 		if (!model.warnings.includes(warning)) model.warnings.push(warning);
 	// Pictures anywhere in the document: body, headers, footers, footnotes and endnotes.
-	const imagePartNames = new Set<string>();
-	for (const paragraph of documentParagraphs(pictureBlocks)) {
-		for (const run of paragraph.runs)
-			for (const part of [
-				run.image?.partName,
-				run.image?.svgPartName,
-				...Object.values(run.image?.diagram?.drawing?.pictureParts ?? {}),
-				...Object.values(run.image?.diagram?.layoutSource?.pictureParts ?? {}),
-			])
-				if (part) imagePartNames.add(part);
-	}
+	const imagePartNames = picturePartNames(pictureBlocks);
 	for (const bullet of Object.values(model.numberingCatalog?.pictureBullets ?? {}))
 		imagePartNames.add(bullet.partName);
 	const media = new Map<string, Uint8Array>();
@@ -397,7 +393,9 @@ export async function readPackage(
 		...(strict ? { strict: true } : {}),
 		zipLimits: limits.zip,
 		sourceXml,
-		sourceDocument: { ref: new WeakRef(document), serialize: buildXml },
+		...(document instanceof LiteDocument
+			? {}
+			: { sourceDocument: { ref: new WeakRef(document), serialize: buildXml } }),
 		base: structuredClone(model),
 	};
 	remember(model, context);

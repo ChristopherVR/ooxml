@@ -1,5 +1,14 @@
 import { cellParagraphs } from './table-cell-layout';
-import { anchorPoint, floatBox, pageFrames, placeInFrames, placeInPageFrames } from './floats';
+import {
+	anchorPoint,
+	floatBox,
+	isParagraphAnchoredV,
+	pageFrames,
+	paragraphStartWraps,
+	placeInFrames,
+	placeInPageFrames,
+} from './floats';
+import { wrapsText } from './wrap';
 import type { LayoutDocumentInput, LayoutFloat, LayoutParagraph } from './input';
 import {
 	cellVerticalOffset,
@@ -11,15 +20,22 @@ import {
 } from './result';
 
 /** Every paragraph with floating objects, in the body and in table cells (nested ones too). */
-function anchorParagraphs(input: LayoutDocumentInput): Map<string, LayoutFloat[]> {
+function anchorParagraphs(
+	input: LayoutDocumentInput,
+	flowWraps?: WeakSet<LayoutFloat>,
+): Map<string, LayoutFloat[]> {
 	const floatsById = new Map<string, LayoutFloat[]>();
 	const add = (paragraph: LayoutParagraph) => {
 		if (paragraph.floats?.length) floatsById.set(paragraph.id, paragraph.floats);
 	};
 	for (const section of input.sections)
 		for (const block of section.blocks)
-			if (block.kind === 'paragraph') add(block);
-			else
+			if (block.kind === 'paragraph') {
+				add(block);
+				if (flowWraps)
+					for (const float of paragraphStartWraps(block, section.columns) ?? [])
+						flowWraps.add(float);
+			} else
 				for (const row of block.rows)
 					for (const cell of row.cells) cellParagraphs(cell).forEach(add);
 	return floatsById;
@@ -99,8 +115,11 @@ export function positionFloats(
 	pages: LayoutPageBox[],
 	/** A header or footer starts at its own page distance. */
 	storyTopPx?: number,
+	/** Pictures already accounted for by their paragraph's flow. */
+	flowedWraps?: WeakSet<LayoutFloatBox>,
 ): boolean {
-	const floatsById = anchorParagraphs(input);
+	const flowWraps = flowedWraps && new WeakSet<LayoutFloat>();
+	const floatsById = anchorParagraphs(input, flowWraps);
 	if (!floatsById.size) return false;
 	const followingSegment = new Map<LayoutParagraphBox, number>();
 	const lastSegment = new Map<string, LayoutParagraphBox>();
@@ -147,9 +166,22 @@ export function positionFloats(
 						paragraph,
 						anchorPoint(block.lines, float.sourceOffset),
 					);
-					boxes.push(
-						floatBox(block.blockId, float, float.index ?? position, placeFloat(float, frames)),
-					);
+					const placedAt = placeFloat(float, frames);
+					// An autofitted box kept with its anchor can move up to the paper edge
+					// when it would otherwise cut off its last lines.
+					if (
+						storyTopPx === undefined &&
+						float.textBoxLayout &&
+						float.textBox?.autofit === 'shape' &&
+						!float.textBox.link &&
+						wrapsText(float) &&
+						isParagraphAnchoredV(float) &&
+						placedAt.heightPx <= page.heightPx - page.marginTopPx
+					)
+						placedAt.yPx = Math.min(placedAt.yPx, page.heightPx - placedAt.heightPx);
+					const box = floatBox(block.blockId, float, float.index ?? position, placedAt);
+					if (flowWraps?.has(float)) flowedWraps?.add(box);
+					boxes.push(box);
 				}
 			}
 		if (boxes.length)

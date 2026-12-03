@@ -1,4 +1,5 @@
 import { rowSpanOf, tableGrid } from '../table-grid';
+import { gridPrefixSums, spanWidth } from './grid-sums';
 import {
 	resolveCellVisuals,
 	resolveThemeColorReference,
@@ -175,6 +176,7 @@ export function adaptTable(
 		paragraph: Paragraph,
 		markLabel?: string,
 		tableStyle?: TableStyleConditionalFormatting,
+		suppressAutoBefore?: boolean,
 	) => LayoutParagraph,
 	parentLayout?: NonNullable<Table['layout']>,
 ): LayoutTable {
@@ -189,8 +191,11 @@ export function adaptTable(
 			1,
 			...table.rows.map((row) => row.reduce((width, cell) => width + (cell.gridSpan ?? 1), 0)),
 		);
+	// Running sums of the grid, so a cell's offset and spanned width cost one lookup however many
+	// grid columns the table has (a row's work follows its cells, not its grid).
+	const gridSums = grid && gridPrefixSums(grid);
 	const gridWidth = (start: number, span: number) =>
-		grid ? grid.slice(start, start + span).reduce((sum, width) => sum + width, 0) : undefined;
+		grid && gridSums ? spanWidth(grid, gridSums, start, span) : undefined;
 	// Grid column of each cell, so vertical merges line up across rows with different spans.
 	const gridIndexes = table.rows.map((row) => {
 		let index = 0;
@@ -254,16 +259,29 @@ export function adaptTable(
 		return cached;
 	};
 	const cellAt = (rowIndex: number, gridIndex: number) => {
-		const position = gridIndexes[rowIndex]?.indexOf(gridIndex) ?? -1;
-		return position >= 0 ? table.rows[rowIndex]?.[position] : undefined;
+		const starts = gridIndexes[rowIndex];
+		if (!starts) return undefined;
+		// Leftmost match: a zero-span cell shares its start with the next one, and the first wins.
+		let low = 0;
+		let high = starts.length - 1;
+		let found = -1;
+		while (low <= high) {
+			const mid = (low + high) >> 1;
+			const at = starts[mid]!;
+			if (at === gridIndex) found = mid;
+			if (at < gridIndex) low = mid + 1;
+			else high = mid - 1;
+		}
+		return found < 0 ? undefined : table.rows[rowIndex]?.[found];
 	};
 	const rows: LayoutTableRow[] = table.rows.map((row, rowIndex) => {
 		const overrides = rowOverrides[rowIndex];
+		const layout = rowLayout(table.rowProperties?.[rowIndex]);
 		const tableBorders = overrides?.borders
 			? { ...table, borders: { ...table.borders, ...overrides.borders } }
 			: table;
 		return {
-			...rowLayout(table.rowProperties?.[rowIndex]),
+			...layout,
 			...(autofit && layoutFor(rowIndex) === 'fixed' ? { fixedGrid: true as const } : {}),
 			cells: row.map((cell, cellIndex): LayoutTableCell => {
 				const start = expectDefined(gridIndexes[rowIndex]?.[cellIndex], 'table cell grid index');
@@ -315,10 +333,21 @@ export function adaptTable(
 				const entry = merges?.rows[rowIndex]?.[cellIndex];
 				const rowSpan = merges && entry ? rowSpanOf(merges, entry) : 1;
 				const blocks = cellSourceBlocks(cell);
+				const first = blocks[0];
 				const last = blocks.at(-1);
 				const nestedTableEnd = blocks.at(-2)?.type === 'table';
 				const adaptCellParagraph = (paragraph: Paragraph): LayoutParagraph => {
-					const laidOut = adaptParagraph(paragraph, undefined, tableStyle);
+					// An exact-height cell starts its first paragraph without automatic space above it.
+					const suppressAutoBefore = layout.heightRule === 'exact' && first?.id === paragraph.id;
+					const laidOut = adaptParagraph(paragraph, undefined, tableStyle, suppressAutoBefore);
+					// Word ignores explicit page-break runs inside cells. Keep their source offsets.
+					if (laidOut.runs.some((run) => run.breakAfter === 'page')) {
+						laidOut.runs = laidOut.runs.map((run) => {
+							if (run.breakAfter !== 'page') return run;
+							const { breakAfter: _ignored, ...text } = run;
+							return text;
+						});
+					}
 					const adapted = withAutoTextColor(laidOut, laidOut.shading ?? fill);
 					if (last?.id !== paragraph.id) return adapted;
 					if (cell.hideMark) return { ...adapted, hideCellEndMark: true };
@@ -373,7 +402,7 @@ export function adaptTable(
 					...(grid && xPx !== undefined ? { xPx } : {}),
 					...(cell.widthTwips ? { preferredWidthPx: twipsToPx(cell.widthTwips) } : {}),
 					...(cell.widthPercent ? { preferredFraction: cell.widthPercent } : {}),
-					...(cell.noWrap && !cell.widthTwips ? { noWrap: true as const } : {}),
+					...(cell.noWrap ? { noWrap: true as const } : {}),
 					...(addSpacing ? { addParagraphSpacing: true as const } : {}),
 					padding,
 					...(borders ? { borders } : {}),
@@ -452,16 +481,25 @@ function resolveSharedCellBorders(rows: LayoutTableRow[], gridIndexes: number[][
 		const nextRow = rows[r + 1]!;
 		const upperStarts = gridIndexes[r]!;
 		const lowerStarts = gridIndexes[r + 1]!;
+		// Both rows are in grid order, so the lower cells that overlap an upper cell form a window
+		// that only moves right: the pass costs the cells of the two rows, not their product.
+		let first = 0;
 		for (let c = 0; c < row.cells.length; c++) {
 			const upper = row.cells[c]!;
 			const uStart = upperStarts[c]!;
 			const uEnd = uStart + (upper.gridSpan ?? 1);
-			for (let nc = 0; nc < nextRow.cells.length; nc++) {
+			while (
+				first < nextRow.cells.length &&
+				lowerStarts[first]! + (nextRow.cells[first]!.gridSpan ?? 1) <= uStart
+			)
+				first++;
+			for (let nc = first; nc < nextRow.cells.length; nc++) {
 				const lower = nextRow.cells[nc]!;
-				if (lower.verticalMerge === 'continue') continue;
 				const lStart = lowerStarts[nc]!;
+				if (lStart >= uEnd) break;
+				if (lower.verticalMerge === 'continue') continue;
 				const lEnd = lStart + (lower.gridSpan ?? 1);
-				if (lEnd <= uStart || lStart >= uEnd) continue;
+				if (lEnd <= uStart) continue;
 				const winner = strongerBorder(upper.borders?.bottom, lower.borders?.top);
 				setSide(upper, 'bottom', winner);
 				setSide(lower, 'top', winner);

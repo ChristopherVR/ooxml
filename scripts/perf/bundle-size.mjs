@@ -6,7 +6,10 @@
  *
  * An entry point's size is its ESM file plus every file it imports statically (`import`/`export
  * ... from` of a relative path), each counted once: what a consumer loads for that subpath before
- * any lazy `import()`. Bare imports (dependencies) are not counted. Sizes are of the shipped files,
+ * any lazy `import()`. An import of the package's own entry (`ooxml-core/geometry`, which the
+ * build uses to share an area between bundles) is followed through the exports map and counted too,
+ * so a package's number does not drop when an area moves to its own entry. Other bare imports
+ * (dependencies) are not counted. Sizes are of the shipped files,
  * raw and gzipped; a consumer's bundler minifies further, so read the change, not the absolute.
  *
  * `compare` reads files written by CI runs, including runs of pull requests from forks, so it
@@ -29,7 +32,11 @@ function esmTarget(target) {
 }
 
 /** Files reachable from `entry` through static relative imports, the entry included. */
-export function staticClosure(entry, read = (file) => readFileSync(file, 'utf8')) {
+export function staticClosure(
+	entry,
+	read = (file) => readFileSync(file, 'utf8'),
+	own = { pattern: undefined, resolveSelf: () => undefined },
+) {
 	const seen = new Set();
 	const pending = [entry];
 	while (pending.length) {
@@ -39,6 +46,12 @@ export function staticClosure(entry, read = (file) => readFileSync(file, 'utf8')
 		for (const [, specifier] of read(file).matchAll(STATIC_IMPORT)) {
 			pending.push(resolve(dirname(file), specifier));
 		}
+		if (own.pattern) {
+			for (const [, specifier] of read(file).matchAll(own.pattern)) {
+				const target = own.resolveSelf(specifier);
+				if (target) pending.push(target);
+			}
+		}
 	}
 	return [...seen];
 }
@@ -47,6 +60,18 @@ export function staticClosure(entry, read = (file) => readFileSync(file, 'utf8')
 export function measurePackage(directory) {
 	const manifest = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));
 	const sizes = {};
+	const escaped = manifest.name.replace(/[^\w-]/g, (character) => `\\${character}`);
+	const own = {
+		pattern: new RegExp(
+			String.raw`\b(?:import|export)\s*(?:[\w*{}\s,$]*?\s*from\s*)?['"](${escaped}(?:/[\w./-]+)?)['"]`,
+			'g',
+		),
+		resolveSelf(specifier) {
+			const key = specifier === manifest.name ? '.' : `.${specifier.slice(manifest.name.length)}`;
+			const file = esmTarget(manifest.exports?.[key]);
+			return file ? resolve(directory, file) : undefined;
+		},
+	};
 	for (const [subpath, target] of Object.entries(manifest.exports ?? {})) {
 		const file = esmTarget(target);
 		if (!file || subpath.includes('*')) continue;
@@ -54,7 +79,7 @@ export function measurePackage(directory) {
 		if (!existsSync(entry)) continue;
 		let raw = 0;
 		let gzip = 0;
-		const files = staticClosure(entry);
+		const files = staticClosure(entry, undefined, own);
 		for (const path of files) {
 			const bytes = readFileSync(path);
 			raw += bytes.length;

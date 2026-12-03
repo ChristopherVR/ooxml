@@ -213,7 +213,11 @@ export function chartSummaryFromSpace(
 		),
 		...(group ? summaryMarkers(source, group, index) : {}),
 		...(group?.kind === 'scatter'
-			? { showLine: !['marker', 'none'].includes(group.scatterStyle ?? 'marker') }
+			? {
+					showLine:
+						source.spPr?.line?.fill?.kind !== 'none' &&
+						!['marker', 'none'].includes(group.scatterStyle ?? 'marker'),
+				}
 			: {}),
 	}));
 	const summary: ChartSummary = {

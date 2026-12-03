@@ -106,10 +106,12 @@ test('a reconnected editor lays out again when a font arrives', async ({ page })
 	await reconnect(page);
 	await expect.poll(() => editor(page).locator('.dve-print-page').count()).toBeGreaterThan(10);
 	const replaced = await editor(page).evaluate((element) => {
-		const pages = element.shadowRoot!.querySelector('.dve-print-pages')!;
-		const before = pages.firstElementChild;
+		const page = element.shadowRoot!.querySelector('.dve-print-page')!;
+		const before = page.querySelector('.dve-print-column');
+		if (!before) throw new Error('Expected the first print page to be mounted');
 		document.fonts.dispatchEvent(new Event('loadingdone'));
-		return pages.firstElementChild !== before;
+		const after = page.querySelector('.dve-print-column');
+		return after !== null && after !== before;
 	});
 	expect(replaced).toBe(true);
 });

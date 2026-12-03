@@ -31,7 +31,10 @@ export type ChartAppearance = Partial<Record<ChartStylePart, ChartAppearanceEntr
 export const chartPointsToPixels = (points: number): number =>
 	(points * EMU_PER_POINT) / EMU_PER_PIXEL;
 
-function typeface(entry: ChartStyleEntry, theme: ChartThemePalette): string | undefined {
+export function chartTypeface(
+	entry: Pick<ChartStyleEntry, 'typeface' | 'fontRef'>,
+	theme: ChartThemePalette,
+): string | undefined {
 	const name = entry.typeface;
 	if (name?.startsWith('+mj-')) return theme.majorFont;
 	if (name?.startsWith('+mn-')) return theme.minorFont;
@@ -84,7 +87,7 @@ export function chartAppearance(
 	for (const part of CHART_STYLE_PARTS) {
 		const entry = entries[part];
 		if (!entry) continue;
-		const family = typeface(entry, theme);
+		const family = chartTypeface(entry, theme);
 		const shadow = resolveDrawingShadowXml(entry.textEffectsXml, {
 			scheme: (name) => scheme[name],
 		});

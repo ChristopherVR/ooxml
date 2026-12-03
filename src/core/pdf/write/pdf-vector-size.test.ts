@@ -49,3 +49,36 @@ describe('drawing embedded text at another size than its advances', () => {
 		expect(page.content).toContain('[<006100610020> -200 <00610061>] TJ');
 	});
 });
+
+describe('vector text operator reuse', () => {
+	it('shares a text object and fill while keeping each run at its own position', () => {
+		const page = new PdfVectorPage(100, 100);
+		page.fillColor(0, 0, 0);
+		page.text('Helvetica', 9, 1, 10, 'a');
+		page.fillColor(0, 0, 0);
+		page.embeddedText(font, 12, 9, 20, 'b');
+		expect(page.content.match(/\bBT\b/g)).toHaveLength(1);
+		expect(page.content.match(/\brg\b/g)).toHaveLength(1);
+		expect(page.content).toContain('/F0 9 Tf 1 0 0 -1 1 10 Tm 0 Tc 0 Tw (a) Tj');
+		expect(page.content).toContain('/E0 12 Tf 1 0 0 -1 9 20 Tm 0 Tc [<0062>] TJ ET');
+	});
+
+	it('preserves the preceding text and resource ids when an atomic painter fails', () => {
+		const page = new PdfVectorPage(100, 100);
+		page.text('Helvetica', 9, 1, 10, 'a');
+		const content = page.content;
+		expect(() =>
+			page.paint(() => {
+				page.text('Courier', 9, 1, 20, 'discard');
+				page.alpha(0.5);
+				throw new Error('paint failed');
+			}),
+		).toThrow('paint failed');
+		expect(page.content).toBe(content);
+		expect(page.font('Times-Roman')).toBe('F1');
+		expect(page.font('Courier')).toBe('F2');
+		page.alpha(0.75);
+		page.alpha(0.5);
+		expect(page.alphas.get('GS1')?.fill).toBe(0.5);
+	});
+});

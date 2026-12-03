@@ -4,9 +4,10 @@
  * borderless table (wide gaps, or column-gap tabs inside a column) stays one column
  * (`borderless.ts` rebuilds it).
  */
+import { markerOf } from './list-markers';
 import type { Line } from './lines';
 import type { TextArea } from './paragraphs';
-import { inkIntervals, inkRight, splitLine } from './sublines';
+import { inkIntervals, splitLine } from './sublines';
 
 export interface SingleBand {
 	kind: 'single';
@@ -61,20 +62,34 @@ function narrow(gutter: Gap, line: Line): Gap | undefined {
 	return best && best[1] - best[0] >= MIN_GUTTER * 0.75 ? best : undefined;
 }
 
-const tabInsideColumn = (line: Line, cuts: number[]) =>
-	line.fragments.some((fragment, index) => {
-		if (!/\t\s*$/.test(fragment.text) || fragment.leader) return false;
-		const next = line.fragments.slice(index + 1).find((item) => item.text.trim());
-		const start = inkRight(fragment);
-		return !!next && !cuts.some((cut) => cut > start && cut < next.x);
-	});
-
 const straddles = (line: Line, gutter: Gap) => {
 	const ink = inkIntervals(line, 0);
 	return (
 		ink.some(([, end]) => end <= gutter[0] + 0.5) && ink.some(([start]) => start >= gutter[1] - 0.5)
 	);
 };
+
+/** Repeated internal tab stops on short lines are evidence for a table inside this band. */
+function hasTableTabs(column: Line[], right: number): boolean {
+	const stops: number[] = [];
+	for (const line of column) {
+		if (right - line.right <= Math.max(3, line.size * 0.4)) continue;
+		const marker = markerOf(line);
+		const local: number[] = [];
+		let length = 0;
+		for (const [index, fragment] of line.fragments.entries()) {
+			length += fragment.text.length;
+			if (fragment.leader || !fragment.text.endsWith('\t') || (marker && length <= marker.length))
+				continue;
+			const target = line.fragments[index + 1]?.x;
+			if (target === undefined) continue;
+			if (stops.some((stop) => Math.abs(stop - target) < 2)) return true;
+			local.push(target);
+		}
+		stops.push(...local);
+	}
+	return false;
+}
 
 function region(
 	lines: Line[],
@@ -100,11 +115,9 @@ function region(
 	);
 	if (!gutters.length || run.length < 4) return undefined;
 	const cuts = gutters.map(([a, b]) => (a + b) / 2).sort((a, b) => a - b);
-	// Column-gap tabs inside a column are table cells: a borderless table, not page columns.
-	if (run.filter((line) => tabInsideColumn(line, cuts)).length >= 2) return undefined;
 	const columns: Line[][] = cuts.map(() => []).concat([[]]);
 	for (const line of run)
-		splitLine(line, cuts).forEach((piece, index) => {
+		splitLine(line, cuts, true).forEach((piece, index) => {
 			if (piece) columns[index]!.push(piece);
 		});
 	if (columns.some((column) => column.length < 2)) return undefined;
@@ -121,8 +134,32 @@ function region(
 			.sort((a, b) => a - b);
 		return ratios[Math.floor(ratios.length / 2)]! >= 0.5;
 	});
-	if (!filled || space <= 0 || Math.min(...widths) < 6 * size || space > 0.5 * Math.min(...widths))
+	if (
+		!filled ||
+		space <= 0 ||
+		Math.min(...widths) < 6 * size ||
+		space > 0.5 * Math.min(...widths) ||
+		columns.some((column, index) => hasTableTabs(column, bounds[index]![1])) ||
+		// A narrow trailing band that ends well inside the page can be the tail of a table.
+		(Math.max(...widths) > 1.5 * Math.min(...widths) && area.right - bounds.at(-1)![1] > 1.5 * size)
+	)
 		return undefined;
+	// Full lines in a text column can have gaps wider than a tab, especially with
+	// justification. Keep real hanging-list and leader tabs and normalize the word gaps.
+	columns.forEach((column, index) => {
+		const right = bounds[index]![1];
+		for (const line of column) {
+			if (right - line.right > Math.max(3, line.size * 0.4)) continue;
+			const marker = markerOf(line);
+			let at = 0;
+			for (const fragment of line.fragments) {
+				at += fragment.text.length;
+				if (!fragment.leader && (!marker || at > marker.length))
+					fragment.text = fragment.text.replace(/\t/g, ' ');
+			}
+			line.text = line.fragments.map((fragment) => fragment.text).join('');
+		}
+	});
 	return {
 		end,
 		band: {

@@ -32,6 +32,8 @@ export interface ChartViewOptions<S extends ChartSummarySeries> {
 	pictureSource?: ChartPictureSource;
 	/** Use Word's automatic value-axis scale on standard area charts. */
 	wordAreaAxis?: boolean;
+	/** Available plot height for PowerPoint print's automatic ticks on a manually bounded axis. */
+	powerpointPlotHeight?: number;
 }
 
 const isRefError = (value: unknown): value is { readonly error: string } =>

@@ -357,11 +357,15 @@ export async function exportDocxPdf(
 		...(options.jpegQuality !== undefined ? { jpegQuality: options.jpegQuality } : {}),
 	});
 	pictures.drawings = new DocxPdfDrawings(pictures, text, report, fonts);
-	for (const index of indices) {
-		await pictures.prepare(pagePictures(layout.pages[index]!));
-		for (const story of stories[index] ?? []) await pictures.prepare(blockPictures(story.blocks));
-		if (graphics[index]) await pictures.prepare(storyGraphicPictures(graphics[index]));
+	function* selectedPictures() {
+		for (const index of indices) {
+			yield* pagePictures(layout.pages[index]!);
+			for (const story of stories[index] ?? []) yield* blockPictures(story.blocks);
+			const pageGraphics = graphics[index];
+			if (pageGraphics) yield* storyGraphicPictures(pageGraphics);
+		}
 	}
+	await pictures.prepare(selectedPictures());
 	const watermark = graphics.some((entry) => entry?.watermark || entry?.pictureWatermark)
 		? (await import('./pdf-watermark')).paintWatermark
 		: undefined;

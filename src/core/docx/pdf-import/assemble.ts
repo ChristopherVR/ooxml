@@ -6,7 +6,7 @@
 import { pageFlow, itemBottom, itemTop, type ColumnLayout, type FlowItem } from './flow';
 import type { Line } from './lines';
 import type { PictureBlock, SectionLayout } from './package';
-import { continuesOnNextPage, type TextArea } from './paragraphs';
+import { continuesOnNextPage, RIGHT_MARGIN_CUSHION, type TextArea } from './paragraphs';
 import type { RepeatedStory } from './stories';
 import { joinTables, type TableBlock } from './tables';
 
@@ -56,8 +56,7 @@ function sectionFor(
 			top,
 			bottom,
 			left: clamp(area.left, page.width / 3),
-			// Give 1 pt of right-margin cushion so sub-point metric differences never wrap the widest line (#570).
-			right: clamp(page.width - area.right - 1.0, page.width / 3),
+			right: clamp(page.width - area.right - RIGHT_MARGIN_CUSHION, page.width / 3),
 		},
 		header: header ? Math.max(12, header.distance) : 36,
 		footer: footer ? Math.max(12, footer.distance) : 36,

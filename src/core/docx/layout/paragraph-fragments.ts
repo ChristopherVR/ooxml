@@ -139,6 +139,7 @@ export function alignFragments(
 	afterTab = 0,
 	/** The text after that tab ends at the line's end (its tab could not fit it, #442). */
 	flushTab = false,
+	forgottenTabWidthPx = 0,
 ): LayoutFragment[] {
 	const count = fragments.length;
 	if (!count) return fragments;
@@ -152,16 +153,41 @@ export function alignFragments(
 		}
 		return fragments;
 	}
+	// A line already filling its space stays in place even when the setting is enabled (#634).
+	const remaining = width - natural;
+	const alignmentSpace = remaining > 1e-6 ? remaining + forgottenTabWidthPx : 0;
 	const offset =
 		effectiveAlign === 'center'
-			? Math.max(0, width - natural) / 2
+			? alignmentSpace / 2
 			: effectiveAlign === 'right'
-				? Math.max(0, width - natural)
+				? alignmentSpace
 				: 0;
 	if (offset !== 0) {
 		for (let i = 0; i < count; i++) fragments[i]!.xPx += offset;
 	}
 	return fragments;
+}
+
+/** A wrapping hole leaves two separate spaces in which to align the text. */
+export function alignSplitFragments(
+	fragments: LayoutFragment[],
+	splitAt: number,
+	leftEndPx: number,
+	rightEndPx: number,
+	align: 'center' | 'right',
+): void {
+	for (const [start, end, edge] of [
+		[0, splitAt, leftEndPx],
+		[splitAt, fragments.length, rightEndPx],
+	] as const) {
+		let lastIndex = end - 1;
+		// Spaces at the wrap point do not count toward a part's alignment.
+		while (lastIndex >= start && fragments[lastIndex]?.text === ' ') lastIndex--;
+		const last = lastIndex >= start ? fragments[lastIndex] : undefined;
+		if (!last) continue;
+		const offset = Math.max(0, edge - last.xPx - last.widthPx) / (align === 'center' ? 2 : 1);
+		for (let index = start; index < end; index++) fragments[index]!.xPx += offset;
+	}
 }
 
 /**

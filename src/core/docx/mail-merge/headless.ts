@@ -30,7 +30,10 @@ export interface MergeFieldsData {
 }
 
 export interface MergeFieldsOptions {
-	/** Replace each field by its result (Word's Ctrl+Shift+F9); by default fields are kept. */
+	/**
+	 * Replace each field by its result (Word's Ctrl+Shift+F9). By default fields are kept where
+	 * possible. An IF containing a table is replaced by the selected branch as document blocks.
+	 */
 	unlink?: boolean;
 	/** `empty` (default): an unmatched field shows nothing; `keep`: it keeps its current result. */
 	missing?: 'empty' | 'keep';

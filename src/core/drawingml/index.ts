@@ -125,3 +125,5 @@ export type { InkReplayEntry, InkReplayTiming } from './ink-replay';
 /** What `loadInkTools` resolves to. */
 export type InkTools = Awaited<ReturnType<typeof loadInkTools>>;
 export type { InkShape } from './inkml/to-shape';
+
+export { getPatternTile, type PatternTile } from './preset-pattern-tile';

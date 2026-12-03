@@ -3,6 +3,46 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.9.0](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.9.0) - 2026-12-02
+
+### Features
+
+- **docx:** Import rtf and opendocument text files ([b0f77b0](https://github.com/ChristopherVR/ooxml/commit/b0f77b07843bd26b1b72757e29b7c1dd801ecc81))
+- **docx:** Apply w:dir and w:bdo bidi ordering in layout and PDF ([a96a7ef](https://github.com/ChristopherVR/ooxml/commit/a96a7efaef1c9a47af544263a49929990990d40d))
+- **pptx:** Fast file thumbnails from selected slides with a ppi cap ([#537](https://github.com/ChristopherVR/ooxml/issues/537)) ([ebfffd2](https://github.com/ChristopherVR/ooxml/commit/ebfffd2f9cb5e627ffd344de21faf12aba7aa217))
+
+### Bug Fixes
+
+- **pptx:** Paint layout backgrounds in the layout gallery ([#534](https://github.com/ChristopherVR/ooxml/issues/534)) ([a89a3a1](https://github.com/ChristopherVR/ooxml/commit/a89a3a1ce0ac132472e5af8f9b729c4897debf1c))
+- **ui:** Decode raster data URLs locally and validate blob URLs ([aca493e](https://github.com/ChristopherVR/ooxml/commit/aca493eb083862a4991ac0f835575f99c7230632))
+- **docx:** Keep two page breaks in a row apart ([#540](https://github.com/ChristopherVR/ooxml/issues/540)) ([654ec95](https://github.com/ChristopherVR/ooxml/commit/654ec95e62839d29aa4018347df77b024b0862a7))
+- **docx:** Print the editor's pages from the draft view ([#550](https://github.com/ChristopherVR/ooxml/issues/550)) ([5583b14](https://github.com/ChristopherVR/ooxml/commit/5583b14a4d7f6ac3db9034dda3f7c4867e23662d))
+- **xlsx:** List every row and value in the autofilter checklist ([#552](https://github.com/ChristopherVR/ooxml/issues/552)) ([92250d7](https://github.com/ChristopherVR/ooxml/commit/92250d77d84ad04caecb5b5fad35740570312c03))
+- **xlsx:** Read file-supplied names from own properties only ([#562](https://github.com/ChristopherVR/ooxml/issues/562)) ([8a2dec9](https://github.com/ChristopherVR/ooxml/commit/8a2dec9ef366aece84612d4b7141d2e5b4a70de5))
+- Resolve gradient ReDoS, cookie advisory, and CI failures ([b9e8836](https://github.com/ChristopherVR/ooxml/commit/b9e883638f7a5a3e6b6d40596faa79eb31bf9edc))
+- **docx,ui:** Preserve grouped text box formatting and vertical anchor in layout and PDF export ([0e24082](https://github.com/ChristopherVR/ooxml/commit/0e2408270ac58dd94b97cdbf18ebc742f32c438e))
+
+### Performance
+
+- **opc,ui:** Wire incremental ZIP saves for Word, PowerPoint and Visio and decouple UI gradient imports ([96c6768](https://github.com/ChristopherVR/ooxml/commit/96c67685dd2561a255baa68797e5a535979eb904))
+
+### Documentation
+
+- Remove obsolete audits and unify guides ([7108708](https://github.com/ChristopherVR/ooxml/commit/7108708fe52d7315a30f72d5c6ea4703becdf389))
+
+### Testing
+
+- **ui:** Drain deferred host-font disconnect in afterEach ([b08bfc3](https://github.com/ChristopherVR/ooxml/commit/b08bfc3d1bc0028a8cd8fde33e3b6819beebec3f))
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 12 updates ([65fb26d](https://github.com/ChristopherVR/ooxml/commit/65fb26db5a45a0adb1ebbafe4b1c301b014ac308))
+- **deps:** Merge the production dependency updates ([#532](https://github.com/ChristopherVR/ooxml/issues/532)) ([70baded](https://github.com/ChristopherVR/ooxml/commit/70badeda72462d78cea78d17a3b69b5eaf74b45d))
+
+### Chores
+
+- **scripts:** Group flat scripts into subdirectories and remove redundant mobile check ([75d7aea](https://github.com/ChristopherVR/ooxml/commit/75d7aea4c42b344e30b825e1678c7c37ec97e02a))
+
 ## [2.8.1](https://github.com/ChristopherVR/ooxml/releases/tag/ooxml-ui@2.8.1) - 2026-12-01
 
 ### Bug Fixes

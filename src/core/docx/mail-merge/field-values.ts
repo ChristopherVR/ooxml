@@ -189,10 +189,12 @@ export class MergeFields {
 		cached: string;
 		allowRecordRules: boolean;
 		nestedMerge: boolean;
+		tablesInCode?: readonly string[];
 		position: string;
 		resolve: (arg: string) => string;
 	}): FieldResult | undefined {
-		const { instruction, blockId, cached, allowRecordRules, nestedMerge, resolve } = input;
+		const { instruction, blockId, cached, allowRecordRules, nestedMerge, tablesInCode, resolve } =
+			input;
 		const name = fieldName(instruction);
 		const issue = (code: FieldIssueCode, field = name) => this.issue(code, blockId, field);
 		if (UNSUPPORTED_FIELDS.has(name))
@@ -211,7 +213,12 @@ export class MergeFields {
 			);
 		const isPrompt = name === 'ASK' || name === 'FILLIN';
 		const isRef = name === 'REF';
-		if (!MERGE_FIELDS.has(name) && !isRef && !(name === 'IF' && nestedMerge)) return undefined;
+		if (
+			!MERGE_FIELDS.has(name) &&
+			!isRef &&
+			!(name === 'IF' && (nestedMerge || tablesInCode?.length))
+		)
+			return undefined;
 		const native = name === 'ADDRESSBLOCK' || name === 'GREETINGLINE';
 		const own =
 			name === 'MERGEFIELD'
@@ -312,6 +319,13 @@ export class MergeFields {
 			return answer === undefined ? undefined : result(format(answer));
 		}
 		if (name === 'IF') {
+			if (tablesInCode?.some((mark) => !field.args.slice(3, 5).some((arg) => arg.includes(mark))))
+				return this.issue(
+					'unsupported-field',
+					blockId,
+					name,
+					'an IF table is outside its result branches, so the field keeps its result',
+				);
 			const text = evaluateIfField(field, resolve);
 			return text === undefined ? issue('invalid-instruction') : result(text);
 		}

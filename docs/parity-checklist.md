@@ -731,13 +731,25 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** Open the pinned public DOCX sample through the browser viewer, measure Print Layout
       page counts, and compare PDFs downloaded through File > Export with cached Word references
       (#492).
-- [x] **P2** Pin regression fixtures from all three LibreOffice Writer collections and wire the
+- [x] **P2** Pin regression fixtures from the initial three LibreOffice Writer collections and wire the
       headless and browser comparisons into the release workflow (#492).
 - [x] **P2** Record the 384 Word reference PDFs and seed the private cache used by the
       GitHub-hosted release comparison workflow (#492).
+- [x] **P2** Add 96 distinct LibreOffice Writer fixtures and record PDFs with LibreOffice itself
+      for an independent comparison against the same ooxml exports.
+- [x] **P2** Keep the first paragraph visible in fixed-height table rows with automatic top
+      paragraph spacing, as measured against Word and LibreOffice (`tdf117982`).
+- [ ] **P2** The shared chart painter omits classic chart axis titles in Word Print Layout and PDF
+      export (`tdf134676`).
+- [ ] **P2** A vertically merged cell with rotated text can force extra pages. `tdf127118` exports
+      to four pages here and two pages in Word and LibreOffice.
 - [x] **P2** Keep modern continuous sections with the same bottom margin on the physical
       page that owns their footnote area. The LibreOffice `tdf139336` corpus case keeps all
       ten notes and paginates on one page, as Word does (#492).
+- [x] **P2** End balanced continuous text columns at their average filled height when the text
+      fits above it. The next paragraph starts at 228.5 pt in the Word 16 no-break control and
+      235.7 pt with the explicit column break. Both files export on one page
+      ([#650 fixtures](https://github.com/ChristopherVR/ooxml/issues/650)).
 - [ ] **P2** Pagination can leave an extra page when a manual break is followed by a new-page
       section boundary. A page-relative text box can open a page after a break even without
       trailing text; remaining floating anchor cases need more native comparisons (#504, #509).
@@ -820,6 +832,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       (`docx/layout/adapter.ts`, `src/ui/src/docx/list-marker-display.ts`).
 - [ ] **P1** Legacy VML text boxes and groups are preserved, but their geometry, text and
       placement are incomplete in Print Layout and PDF export (#511).
+- [x] **P1** Absolutely positioned VML rectangles and literal freeforms float in Print Layout and
+      PDF export. Text stays in the paragraph when the shape has no wrapping (#657).
+- [ ] **P2** Absolute VML freeforms with guide formulas or arcs keep their placement and source.
+      Print Layout and PDF export omit their geometry.
 - [ ] **P1** Canvases (`wpc`), arbitrary VML text-box outlines, legacy VML WordArt and gradient
       or picture fills are preserved; rendering remains incomplete.
       DrawingML ink (`w14:contentPart`) is drawn and edited on the Draw tab (`docx/ink.test.ts`);
@@ -898,9 +914,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       allow-list, fields kept or unlinked; results take Word's MERGEFORMAT, CHARFORMAT and
       default formatting, and Word 16 opens the output without repair (#361). Open: nested
       regions, image fields, HTML `rowspan` and pictures, and kept fields surviving Word's F9
-      (no data source is attached). Also open: legacy VML-only text boxes, fields that cross a
-      table, recipient lists beyond the in-memory caps (the records are still held in memory
-      once read), and locale-specific number and date results checked against Word.
+      (no data source is attached). IF branches containing complete tables merge as document
+      blocks (#675). Open: legacy VML-only text boxes, fields whose markers begin outside a table
+      and end inside it, recipient lists beyond the in-memory caps, and locale-specific number and
+      date results checked against Word.
 - [x] **P1** Find & Replace supports wildcards, whole words, prefix and suffix, ignore options,
       Special codes (`src/core/docx/find-pattern.ts`, `src/ui/src/docx/search-panel.ts`), and
       formatting search & replacement (`FindFormatCriteria`, `ReplaceFormatPatch` for font,
@@ -1045,8 +1062,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P1** Floating tables (`w:tblpPr`) are positioned by their anchors, offsets and alignment and
       text wraps on both sides (`layout/flow-floating-table.ts`, checked against Word 16 in
       `__fixtures__/floating-table`). In modes before 15, cell margins overhang the horizontal
-      anchor. Pagination for tables containing footnotes and tables in cells or on multi-column
-      pages remains open. Narrow gaps stay empty.
+      anchor. Tests cover the first fragment and continuation of oversized tables after a deleted
+      anchor or a keep-with-next paragraph (#623, #624). Exact wrap and anchor positions for split
+      floating tables, pagination for tables containing footnotes, and floating tables in cells or
+      on multi-column pages remain open. Narrow gaps stay empty.
 - [x] **P1** Text frames (`w:framePr`) other than drop caps are parsed with style inheritance and
       laid out at their anchored box positions (`hAnchor`/`vAnchor`, `x`/`y`, `xAlign`/`yAlign`,
       `w`/`h`/`hRule`), grouping consecutive matching paragraphs into one frame and registering
@@ -1081,8 +1100,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [ ] **P1** Table AutoFit (`layout/table-autofit.ts`) sizes columns from content, preferred cell
       and table widths and merged cells, matching Word 16's saved grids in
       `__fixtures__/table-autofit`; default cell margins resolve through the table, its style chain
-      and the default table style. Remaining gaps include `gridBefore`/`gridAfter`, `noWrap`,
-      cell spacing, negative indents and conflicting preferred widths on merged cells.
+      and the default table style. AutoFit preserves fixed `noWrap` cell widths when a table
+      grows past its preferred width (#654). Layout is approximate when a fixed `noWrap` cell is
+      wider than the available text area. Remaining gaps include `gridBefore`/`gridAfter`, cell
+      spacing, negative indents and conflicting preferred widths on merged cells.
 - [x] **P2** Missing cell margins on a resolved table style default to zero. Word probes cover
       named and default styles, absent and unresolved styles, and fixed and AutoFit tables.
 - [x] **P2** In Print Layout and PDF export, contextual spacing compares the last paragraph
@@ -1389,7 +1410,9 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       the shared SVG to PDF converter), text boxes with the lines the page engine laid out,
       watermarks (text turned and half transparent, pictures washed out), page borders and line
       numbers where Word's PDF puts them, and floating objects in headers, footers and table cells
-      (#318).
+      (#318). Pictures in DrawingML and VML text boxes load from their story's package parts,
+      including grouped and header text boxes (#625). EMF previews can rasterize at their drawn
+      size when vector export cannot represent their clips (#626).
 - [x] **P2** PDF pictures that move with a footer paragraph use Word's PDF page origin.
       `footer-nowrap-object.docx` has an identical raster with the reference's Liberation Serif.
 - [x] **P2** Save as PDF draws unrotated closed paths in floating shape groups in page coordinates.
@@ -1407,6 +1430,8 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
 - [x] **P2** PDF export preserves the original Unicode for each left-to-right glyph drawn with a
       standard-font replacement. The browser and PDF export also share the browser's fallback
       measurements when the browser supplies them, so export keeps the displayed line breaks.
+- [ ] **P2** Tables in autofitted wrapping text boxes move with the anchor when they fit on a
+      fresh page (#622). Tables in a text box taller than a full page still have no continuation.
 - [x] **P1** Save as PDF writes charts and shapes without a DOM (their SVG is read with the DOM-free
       XML parser when there is no `DOMParser`), draws shadow blur as a soft-masked raster under the
       vector shapes, draws WordArt warps from bent glyph outlines of the embedded fonts (with
@@ -2072,6 +2097,22 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       "keeps a file two viewers share until the last of them lets it go" in
       `src/ui/src/pptx/render/host-fonts-controller.test.ts`, and the fallback cases in
       `text-warp-outline-font-cache.test.ts`.
+
+- [x] **P2** PowerPoint PDF export scales custom geometry paths into their shape bounds and draws
+      rounded rectangles with their authored adjustment (#666, #673). Slide backgrounds and shape
+      fills use repeating DrawingML pattern tiles, and outer shadows with offset and blur draw
+      behind the shape (#669, #672). Scaled or skewed outer shadows are reported as omitted.
+      Evidence: `pptx/pdf-export/shape-issue-fixtures.test.ts` and the PowerPoint PDFs on the issues.
+- [x] **P2** PowerPoint PDF text export uses run tracking, an 18 pt last-resort size, authored line
+      and paragraph spacing, and hanging indents (#658, #667, #668, #670, #671). It draws the original
+      symbol bullet glyph when the specified font is supplied (#674). Evidence:
+      `pptx/pdf-export/text-issues.test.ts` and the PowerPoint PDFs on the issues.
+
+- [x] **P2** PowerPoint PDF chart export preserves automatic chart-area transparency, axis number
+      formats, supported bar/line/area combination groups and secondary axes, data-label formats
+      and styles, doughnut hole sizes, authored line widths, and scatter coordinates and marker-only
+      mode (#659–#665). Evidence: `pptx/pdf-export/chart-issue-attachments.test.ts` and the
+      PowerPoint PDFs on the issues.
 
 ### Ribbon
 

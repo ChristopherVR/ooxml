@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentModel } from './model';
 import { loadDocx } from './parse';
 import { docx, p } from './test-support/compare-docs';
+import { Checker } from './validate-issues';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -32,5 +33,27 @@ describe('docx load and save work', () => {
 		// The work was done: the save wrote the edit.
 		const reloaded = await loadDocx(saved);
 		expect(reloaded.model.blocks).toHaveLength(49);
+	});
+
+	it('checks the edited body blocks while reusing earlier checks of source blocks', async () => {
+		const body = Array.from({ length: 50 }, (_, index) => p(`Paragraph ${index}`)).join('');
+		const loaded = await loadDocx(await docx(body));
+		const edit = { ...loaded.model, blocks: loaded.model.blocks.slice() };
+		const run = { text: 'First edit', fontSize: 12 };
+		edit.blocks[0] = { type: 'paragraph', id: 'p0', runs: [run] };
+		const checks = vi.spyOn(Checker.prototype, 'check');
+		await loaded.save(edit);
+		const first = checks.mock.calls.length;
+		checks.mockClear();
+		run.text = 'Second edit';
+		const second = await loadDocx(await loaded.save(edit));
+		expect(second.model.blocks[0]).toMatchObject({ runs: [{ text: 'Second edit' }] });
+		expect(checks.mock.calls.length * 4).toBeLessThan(first);
+		run.fontSize = -1;
+		await expect(loaded.save(edit)).rejects.toMatchObject({
+			issues: expect.arrayContaining([
+				expect.objectContaining({ path: 'blocks[0].runs[0]', field: 'fontSize' }),
+			]),
+		});
 	});
 });

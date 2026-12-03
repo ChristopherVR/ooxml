@@ -178,11 +178,7 @@ function collect(
 	}
 	let d: string | undefined;
 	if (name === 'path') d = element.getAttribute('d') ?? '';
-	else if (name === 'rect') {
-		const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((a) => number(element.getAttribute(a)));
-		if (w! > 0 && h! > 0) d = `M ${x} ${y} h ${w} v ${h} h ${-w!} Z`;
-		else return true;
-	} else if (['circle', 'ellipse', 'line', 'polyline', 'polygon'].includes(name))
+	else if (['rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon'].includes(name))
 		d = basicShapePath(element);
 	else return false;
 	const segments = d === undefined ? [] : parsePath(d);

@@ -55,6 +55,7 @@ function usesSharedChartPainter(element: PptxElement): boolean {
 		[
 			'bar',
 			'bar3D',
+			'combo',
 			'line',
 			'line3D',
 			'area',
@@ -193,6 +194,14 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 					measureText: (text, style) =>
 						substituteTextWidth(text, style) ?? staticPdfText(text, style, fonts).width,
 					substituteTextWidth,
+					hasSymbolGlyph(family, character) {
+						const code = character.codePointAt(0);
+						if (code === undefined || !fonts.has(family)) return false;
+						const face = fonts.pick(family, false, false, character);
+						return (
+							face?.family.toLowerCase() === family.toLowerCase() && Boolean(face.glyphOf(code))
+						);
+					},
 					wrapSmartArtLabels: !!options.fonts?.length,
 					physicalTextSize: true,
 					hyperlinkColor: data.theme?.colorScheme?.hlink ?? data.themeColorMap?.hlink,
@@ -213,9 +222,9 @@ export async function exportPptxPdf(data: PptxData, options: PptxPdfOptions = {}
 				reportOmitted('slide', 'The slide SVG could not be read.', index);
 				return { items: [] };
 			}
-			if (slide.backgroundPattern)
-				notes.add('Some slide background fills use the flat fallback from the SVG renderer.');
 			for (const child of descendantElements(svg)) {
+				if (child.hasAttribute('data-unpainted-shadow'))
+					reportOmitted('shadow', 'Scaled or skewed outer shadows are unavailable.', index);
 				if (child.getAttribute('data-pptx-element') === 'chart')
 					notes.add('Charts use the static renderer’s simplified plot and axes.');
 				if (child.hasAttribute('data-flat-smartart'))

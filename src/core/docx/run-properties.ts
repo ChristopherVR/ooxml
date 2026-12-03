@@ -18,7 +18,7 @@ import {
 	parseTintShade,
 	parseUnsignedInteger,
 } from './simple-types';
-import { elements, first, getW, type XmlElement } from './xml';
+import { elements, firstWordChildren, getW, type XmlElement } from './xml';
 import { isWordUnderlineStyle } from './underline';
 import { borderSide } from './table-borders';
 import { parseLigatures, WORD_2010_NS } from './ligatures';
@@ -52,8 +52,13 @@ export function runPropertyChanged(
 export function parseDirectRunProperties(
 	props: XmlElement | undefined,
 ): RunFormatting & Pick<TextRun, 'eastAsiaLanguage' | 'bidiLanguage' | 'rtl' | 'style'> {
-	const result: ReturnType<typeof parseDirectRunProperties> = parseRunProperties(props);
-	const language = first(props, 'lang');
+	if (!props) return {};
+	const properties = firstWordChildren(props);
+	const result: ReturnType<typeof parseDirectRunProperties> = parseIndexedRunProperties(
+		props,
+		properties,
+	);
+	const language = properties.get('lang');
 	for (const [attribute, key] of [
 		['eastAsia', 'eastAsiaLanguage'],
 		['bidi', 'bidiLanguage'],
@@ -61,25 +66,31 @@ export function parseDirectRunProperties(
 		const value = getW(language, attribute);
 		if (value !== undefined) result[key] = value;
 	}
-	const rtl = onOffElement(first(props, 'rtl'));
+	const rtl = onOffElement(properties.get('rtl'));
 	if (rtl !== undefined) result.rtl = rtl;
-	const style = getW(first(props, 'rStyle'), 'val');
+	const style = getW(properties.get('rStyle'), 'val');
 	if (style) result.style = style;
 	return result;
 }
 
 /** Shared `w:rPr` -> `RunFormatting` parsing, used for direct runs, docDefaults and style catalogs. */
 export function parseRunProperties(props: XmlElement | undefined): RunFormatting {
+	return props ? parseIndexedRunProperties(props, firstWordChildren(props)) : {};
+}
+
+function parseIndexedRunProperties(
+	props: XmlElement,
+	properties: ReadonlyMap<string, XmlElement>,
+): RunFormatting {
 	const result: RunFormatting = {};
-	if (!props) return result;
-	const language = getW(first(props, 'lang'), 'val');
+	const language = getW(properties.get('lang'), 'val');
 	if (language !== undefined) result.language = language;
 	const textShadow = parseTextShadow(props);
 	if (textShadow) result.textShadow = textShadow;
 	const ligatures = parseLigatures(props);
 	if (ligatures !== undefined) result.ligatures = ligatures;
 	// Toggles are kept when explicitly off too (`w:val="0"`): that cancels a style's value.
-	const toggle = (local: string) => onOffElement(first(props, local));
+	const toggle = (local: string) => onOffElement(properties.get(local));
 	for (const [local, key] of [
 		['b', 'bold'],
 		['i', 'italic'],
@@ -96,7 +107,7 @@ export function parseRunProperties(props: XmlElement | undefined): RunFormatting
 		const value = toggle(local);
 		if (value !== undefined) result[key] = value;
 	}
-	const underline = first(props, 'u');
+	const underline = properties.get('u');
 	// `w:u` carries an underline style (`ST_Underline`) in `w:val`, not an on/off value.
 	const underlineValue = getW(underline, 'val')?.toLowerCase();
 	if (underline && /^(none|0|false|off)$/.test(underlineValue ?? '')) result.underline = false;
@@ -109,17 +120,17 @@ export function parseRunProperties(props: XmlElement | undefined): RunFormatting
 	}
 	const highlight = enumValue(
 		isStHighlightColor,
-		getW(first(props, 'highlight'), 'val'),
+		getW(properties.get('highlight'), 'val'),
 		'w:highlight',
 	);
 	if (highlight) result.highlight = highlight;
-	const verticalAlign = getW(first(props, 'vertAlign'), 'val');
+	const verticalAlign = getW(properties.get('vertAlign'), 'val');
 	if (isStVerticalAlignRun(verticalAlign)) result.verticalAlign = verticalAlign;
-	const size = parseHalfPoints(getW(first(props, 'sz'), 'val'));
+	const size = parseHalfPoints(getW(properties.get('sz'), 'val'));
 	if (size !== undefined) result.fontSize = size / 2;
-	const complexSize = parseHalfPoints(getW(first(props, 'szCs'), 'val'));
+	const complexSize = parseHalfPoints(getW(properties.get('szCs'), 'val'));
 	if (complexSize !== undefined) result.fontSizeComplexScript = complexSize / 2;
-	const fonts = first(props, 'rFonts');
+	const fonts = properties.get('rFonts');
 	const family = getW(fonts, 'ascii') ?? getW(fonts, 'hAnsi');
 	if (family) result.fontFamily = family;
 	const hAnsi = getW(fonts, 'hAnsi');
@@ -144,7 +155,7 @@ export function parseRunProperties(props: XmlElement | undefined): RunFormatting
 				: value;
 	}
 	if (Object.keys(fontTheme).length) result.fontTheme = fontTheme;
-	const color = first(props, 'color');
+	const color = properties.get('color');
 	const value = getW(color, 'val');
 	const ink = value === 'auto' ? value : parseRgbColor(value);
 	if (ink) result.color = ink;
@@ -156,23 +167,23 @@ export function parseRunProperties(props: XmlElement | undefined): RunFormatting
 		if (tint !== undefined) result.colorTheme.tint = tint;
 		if (shade !== undefined) result.colorTheme.shade = shade;
 	}
-	const spacing = parseSignedTwips(getW(first(props, 'spacing'), 'val'));
+	const spacing = parseSignedTwips(getW(properties.get('spacing'), 'val'));
 	if (spacing !== undefined) result.characterSpacingTwips = spacing;
-	const scaleElement = first(props, 'w');
+	const scaleElement = properties.get('w');
 	const scale = scaleElement ? parseTextScale(getW(scaleElement, 'val') ?? '100') : undefined;
 	if (scale !== undefined) result.textScalePercent = scale;
-	const kerning = parseHalfPoints(getW(first(props, 'kern'), 'val'));
+	const kerning = parseHalfPoints(getW(properties.get('kern'), 'val'));
 	if (kerning !== undefined) result.kerningHalfPoints = kerning;
-	const position = parseSignedHalfPoints(getW(first(props, 'position'), 'val'));
+	const position = parseSignedHalfPoints(getW(properties.get('position'), 'val'));
 	if (position !== undefined) result.positionHalfPoints = position;
-	const border = first(props, 'bdr');
+	const border = properties.get('bdr');
 	const textBorder = borderSide(border);
 	if (textBorder) {
 		const space = parseUnsignedInteger(getW(border, 'space'));
 		if (space !== undefined) textBorder.spacePoints = space;
 		result.textBorder = textBorder;
 	}
-	const shd = first(props, 'shd');
+	const shd = properties.get('shd');
 	const fill = parseRgbColor(getW(shd, 'fill'));
 	if (fill) result.shadingFill = fill;
 	const shdTheme = enumValue(isStThemeColor, getW(shd, 'themeFill'), 'w:themeFill');

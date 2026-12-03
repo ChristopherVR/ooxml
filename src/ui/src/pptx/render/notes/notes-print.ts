@@ -11,6 +11,7 @@ import type { PptxSlide, PptxTextStyleLevels } from 'ooxml-core/pptx';
 
 import { resolveNotesSegments } from './notes-editor';
 import { DEFAULT_NOTES_FONT_SIZE_PT, resolveNotesLevelStyle } from './notes-style-cascade';
+import { quotedFontName, plainCssColor } from './notes-print-css';
 import { escapeHtml, segmentsToParagraphs } from './notes-utils';
 
 const BASE_PRINT_STYLES = `
@@ -46,11 +47,13 @@ export function buildNotesPrintHtml(
 	const descriptor = resolveNotesLevelStyle(notesStyle, 0);
 	const notesFontSizePt = descriptor.fontSize ?? DEFAULT_NOTES_FONT_SIZE_PT;
 	const notesTextStyles: string[] = [`font-size:${notesFontSizePt}pt`];
-	if (descriptor.fontFamily) {
-		notesTextStyles.push(`font-family:${escapeHtml(descriptor.fontFamily)}, Arial, sans-serif`);
+	const family = descriptor.fontFamily ? quotedFontName(descriptor.fontFamily) : undefined;
+	if (family) {
+		notesTextStyles.push(`font-family:${family}, Arial, sans-serif`);
 	}
-	if (descriptor.color) {
-		notesTextStyles.push(`color:${escapeHtml(descriptor.color)}`);
+	const color = descriptor.color ? plainCssColor(descriptor.color) : undefined;
+	if (color) {
+		notesTextStyles.push(`color:${color}`);
 	}
 	if (descriptor.bold) {
 		notesTextStyles.push('font-weight:bold');

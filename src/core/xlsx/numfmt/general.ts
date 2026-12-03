@@ -42,6 +42,10 @@ function generalDigits(v: Digits, width: number): string {
  */
 export function formatGeneral(value: number, width = GENERAL_WIDTH): string {
 	if (!Number.isFinite(value)) return '#NUM!';
+	// A whole number below 1e11 fits the default width and is exact at 15 digits: no digit
+	// arithmetic needed (-0 reads as 0).
+	if (width === GENERAL_WIDTH && Number.isInteger(value) && Math.abs(value) < 1e11)
+		return value === 0 ? '0' : String(value);
 	const text = generalDigits(
 		toDigits(value),
 		Math.max(1, Math.min(GENERAL_WIDTH, Math.floor(width))),

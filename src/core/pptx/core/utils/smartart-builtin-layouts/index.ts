@@ -17,7 +17,7 @@ import { XMLParser } from 'fast-xml-parser';
 import type { PptxSmartArtData, XmlObject } from '../../types';
 import { resolveSmartArtLayoutCategory } from '../../core/runtime/smartart-layout-category';
 import { parseSmartArtLayoutDefinition } from '../smartart-layout-definition';
-import { loadBuiltinSmartArtLayoutXml } from '../../../../diagram/builtin/layouts';
+import { loadBuiltinSmartArtLayoutXml } from '../../../../diagram/builtin';
 
 // The catalogue and the raw definitions are format-neutral (`diagram/builtin`); this module adds
 // the parse into the pptx layout-definition model.
@@ -27,12 +27,12 @@ export {
 	listBuiltinSmartArtLayouts,
 	loadBuiltinSmartArtLayoutXml,
 	type BuiltinSmartArtLayoutEntry,
-} from '../../../../diagram/builtin/layouts';
+} from '../../../../diagram/builtin';
 // The full built-in colour and quick-style catalogue, loaded with the layouts.
 export {
 	findBuiltinSmartArtStyleDefinition,
 	loadBuiltinSmartArtStyleDefinitionXml,
-} from '../../../../diagram/builtin/style-definitions';
+} from '../../../../diagram/builtin';
 
 const localName = (key: string): string => key.slice(key.indexOf(':') + 1);
 

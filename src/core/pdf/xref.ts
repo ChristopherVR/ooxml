@@ -103,6 +103,23 @@ function readTable(bytes: Uint8Array, offset: number, table: XrefTable): PdfDict
 	return isDict(trailer) ? trailer : undefined;
 }
 
+/** The most indirect objects a file may have (ISO 32000-1, Annex C.2). */
+const MAX_XREF_ENTRIES = 8_388_607;
+/** Cross-reference entries a file of `size` bytes may declare: its rows compress, but not without end. */
+const xrefEntryLimit = (size: number): number => Math.min(MAX_XREF_ENTRIES, size * 8 + 65_536);
+/**
+ * A free entry of a cross-reference stream. It only shadows an older table's entry for the number
+ * (nothing reads a free entry's generation), so rows of zeros share one object instead of each
+ * allocating its own.
+ */
+const FREE_ENTRY: XrefTable['entries'] extends Map<number, infer E> ? E : never = Object.freeze({
+	type: 'offset',
+	offset: -1,
+	gen: 0,
+});
+/** The widest field of a cross-reference stream row, in bytes (a number past 2^53 is not exact). */
+const MAX_FIELD_WIDTH = 8;
+
 function readStream(bytes: Uint8Array, offset: number, table: XrefTable): PdfDict | undefined {
 	const indirect = readIndirect(bytes, offset, (value) => (isNumber(value) ? value : undefined));
 	const stream = indirect?.value;
@@ -111,6 +128,11 @@ function readStream(bytes: Uint8Array, offset: number, table: XrefTable): PdfDic
 	const widths = dict.get('W');
 	if (!Array.isArray(widths) || widths.length < 3 || !widths.every(isNumber)) return undefined;
 	const [w1, w2, w3] = widths as number[];
+	// A row of no bytes, or a width that is negative, fractional or absurd, would let a few bytes of
+	// "Index" count entries out of nothing: reject the stream like any other malformed one.
+	if (![w1, w2, w3].every((w) => Number.isInteger(w) && w! >= 0 && w! <= MAX_FIELD_WIDTH))
+		return undefined;
+	if (w1! + w2! + w3! === 0) return undefined;
 	const size = isNumber(dict.get('Size')) ? (dict.get('Size') as number) : 0;
 	const index = Array.isArray(dict.get('Index')) ? (dict.get('Index') as number[]) : [0, size];
 	const data = decodeFilters(stream.raw, dict, STREAM_LIMIT).bytes;
@@ -119,20 +141,23 @@ function readStream(bytes: Uint8Array, offset: number, table: XrefTable): PdfDic
 		for (let byte = 0; byte < width; byte++) value = value * 256 + (data[at + byte] ?? 0);
 		return value;
 	};
+	const entryLimit = xrefEntryLimit(bytes.length);
 	let at = 0;
 	const rowWidth = w1! + w2! + w3!;
 	for (let pair = 0; pair + 1 < index.length; pair += 2) {
 		const first = index[pair]!;
 		const count = index[pair + 1]!;
+		if (!Number.isInteger(first) || !Number.isInteger(count) || first < 0 || count < 0) continue;
 		for (let item = 0; item < count && at + rowWidth <= data.length; item++, at += rowWidth) {
 			const type = w1 ? field(at, w1) : 1;
 			const a = field(at + w1!, w2!);
 			const b = field(at + w1! + w2!, w3!);
 			const num = first + item;
 			if (table.entries.has(num) || num === 0) continue;
+			if (num > MAX_XREF_ENTRIES || table.entries.size >= entryLimit) break;
 			if (type === 1) table.entries.set(num, { type: 'offset', offset: a, gen: b });
 			else if (type === 2) table.entries.set(num, { type: 'compressed', stream: a, index: b });
-			else table.entries.set(num, { type: 'offset', offset: -1, gen: b });
+			else table.entries.set(num, FREE_ENTRY);
 		}
 	}
 	return dict;

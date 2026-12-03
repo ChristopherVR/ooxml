@@ -25,7 +25,7 @@ still compares against its accepted baseline.
 3. Install `python -m pip install -r scripts/docx-corpus/requirements.txt` in the comparison environment. Keep the browser and installed fonts consistent across runs.
 4. To supply TrueType fonts to the headless exporter, add `<cache>/fonts.json`. Each entry has a `file` path relative to the manifest, a `family`, and optional `bold` and `italic` flags. Use the same font files as Word where their licences permit embedding.
 
-Keep local corpus files outside the public ooxml checkout. Store the release inputs and Word reference PDFs in the approved private cache. Keep candidate PDFs in temporary run output. SuperDoc's ODC-BY licence covers its metadata. The individual public documents have separate licensing terms. LibreOffice fixture provenance is preserved in the manifest.
+Keep local corpus files outside the public ooxml checkout. Store the release inputs and Word reference PDFs in the approved private cache. Keep candidate PDFs in temporary run output. SuperDoc's ODC-BY licence covers its metadata. The individual public documents have separate licensing terms. LibreOffice fixture provenance is preserved in both manifests.
 
 ## Run the comparison
 
@@ -36,6 +36,20 @@ python scripts/docx-corpus/compare.py <cache>/references <output> <report.json> 
 The report records the commit, document and page counts, the number of documents with identical lines, and the share of pixels that differ. It groups totals by source and records metrics per document and page. Text comparison matches normalized word sequences at corresponding line positions on each page and ignores whitespace-only extraction artifacts. Raster comparison uses 96 dpi, a one-pixel neighbourhood, and a 24-level per-channel tolerance. Use `--limit 3` with the same limit on the recording command for a smoke run.
 
 Pass `--baseline <previous-report.json>` to detect new page-size mismatches, more differing lines on a page, page counts moving farther from Word, and increases of more than 0.1 percentage points in page-level pixel differences. The comparison checks the baseline's exact document set, manifest, Word PDF digests, font hashes and renderer versions. It fails for missing documents or regressions. Add `--require-reference-metadata` to verify the source and PDF digests from the Word recorder. Use `--without-word` to exercise either candidate path while the native cache is being prepared.
+
+## Compare with LibreOffice Writer
+
+[`writer-regressions.json`](../scripts/docx-corpus/writer-regressions.json) adds 96 distinct DOCX fixtures from the same pinned LibreOffice Core revision. It covers Writer layout (24), OOXML import (20), OOXML export (24), editor behaviour (16), the Word 97 filter suite (8), cross-filter behaviour (3), and CJK text (1). The pinned release sample and its private baseline still run as before. LibreOffice's intentionally malformed equation fixture is excluded from PDF comparisons because its upstream test expects the document to fail to open.
+
+Use a separate reference directory per renderer. Record with a fixed LibreOffice version and installed font set in an isolated environment with external networking disconnected. The recorder uses a disposable profile with very high macro security and automatic link updates disabled. Each PDF is checked before recording its source hash, PDF hash and LibreOffice version. It resumes from verified PDFs made with the same LibreOffice build. Use `--soffice` for a custom installation path and pass the console binary `soffice.com` on Windows.
+
+```sh
+python scripts/docx-corpus/manifest.py fetch <cache>/documents --manifest scripts/docx-corpus/writer-regressions.json
+python scripts/docx-corpus/record-libreoffice.py <cache>/documents <cache>/libreoffice-references --manifest scripts/docx-corpus/writer-regressions.json
+python scripts/docx-corpus/compare.py <cache>/libreoffice-references <output> <writer-report.json> --manifest scripts/docx-corpus/writer-regressions.json --reference-engine libreoffice --documents <cache>/documents
+```
+
+The comparison requires the LibreOffice sidecar and can use its own `--baseline`. To compare the same candidates with Word, use `-Manifest` on `record-word.ps1`, then use `compare.py` with the same `--manifest`, the Word reference directory and `--require-reference-metadata`. Omit `--documents` to reuse the candidate PDFs from the preceding run. Compare the reports per document to spot differences between the native renderers as well as gaps in ooxml. Keep font sets and versions stable when using these reports as regression baselines.
 
 ## Check the browser viewer
 
@@ -59,6 +73,7 @@ python scripts/docx-corpus/compare.py '<cache>/references' '<viewer-output>' '<v
 The test verifies each cached DOCX, opens it through the Word demo, and records the number of pages rendered in Print Layout. It downloads the candidate PDF through **File**, **Export**, and **Create PDF**. The browser blocks network requests outside the local demo and uses the installed system fonts. The report compares the downloaded PDFs with Word and tracks whether the on-screen page count agrees with Word and with the downloaded PDF. For a smoke run, set `OOXML_DOCX_CORPUS_LIMIT=3` and pass `--limit 3` to the comparison command.
 
 When `OOXML_DOCX_CORPUS_VIEWER_OUTPUT` is unset, the browser spec runs one committed fixture.
+Set `OOXML_DOCX_CORPUS_MANIFEST` to the absolute path to `writer-regressions.json` to run the expanded sample through the viewer. Use `--reference-engine libreoffice --viewer-layout` with that manifest to compare the downloaded PDFs and page counts with LibreOffice.
 
 For exact parity, pass `--exact --require-reference-metadata` to the browser comparison
 command and write the report to a separate file. This check requires the same page dimensions,
@@ -95,3 +110,5 @@ python scripts/docx-corpus/manifest.py fetch <cache>/documents --manifest <new-s
 ```
 
 The LibreOffice selection keeps named feature cases and fills each collection with a seeded sample of the remaining DOCX files. The fetch command records the downloaded SHA-256 digests. Use a new reference set and baseline when the manifest changes.
+
+Regenerate the expansion with `python scripts/docx-corpus/manifest.py select-writer-regressions --manifest <new-writer-sample.json>`, then fetch into a new cache with `--pin`. Selection excludes IDs already used by the release sample and uses its own seed.

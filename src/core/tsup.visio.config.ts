@@ -1,7 +1,11 @@
 import { defineConfig } from 'tsup';
 
 /** Fast local build for the format's consumer, independent of the PowerPoint bundle. */
-const visio = { 'visio/index': 'visio/index.ts', 'visio/ui/index': 'visio/ui/index.ts' };
+const visio = {
+	'visio/index': 'visio/index.ts',
+	'visio/load/index': 'visio/load/index.ts',
+	'visio/ui/index': 'visio/ui/index.ts',
+};
 const standalone = {
 	'visio/collab/index': 'visio/collab/index.ts',
 	'xlsx/embedded-chart': 'xlsx/ui/dialogs/embedded-chart-entry.ts',

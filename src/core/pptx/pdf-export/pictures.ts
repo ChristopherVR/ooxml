@@ -10,7 +10,6 @@ import { decodeGifFirstFrame } from '../../drawingml/gif-decode';
 import { pictureLuminanceTransfer } from '../../drawingml/picture-effects';
 import { inspectRasterImageStructure, RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
 import { safeZipPath } from '../../opc/zip-headers';
-import { blobUrlToDataUrl } from '../core/core/runtime/blob-url-to-data-url';
 import type { PptxElement, PptxImageEffects, PptxSlide } from '../core/types';
 
 export { backgroundTiles } from './background-tiles';
@@ -300,18 +299,29 @@ export function presentationPictures(
 		}
 		return ready;
 	}
+	async function background(url: string): Promise<string> {
+		try {
+			// The loader gives slide, layout and master images local object URLs.
+			const response = await fetch(url);
+			if (!response.ok) return url;
+			const blob = await response.blob();
+			if (blob.size > RASTER_IMAGE_LIMITS.maxImageBytes) return url;
+			const resource = await decodePptxPictureBytes(new Uint8Array(await blob.arrayBuffer()));
+			return resource ? register(resource) : url;
+		} catch {
+			// A revoked object URL is reported by the PDF painter as an omitted picture.
+			return url;
+		}
+	}
 	return async (slide) => {
 		let backgroundImage = slide.backgroundImage;
 		if (backgroundImage?.startsWith('blob:')) {
-			const cached = backgrounds.get(backgroundImage);
-			if (cached) backgroundImage = cached;
-			else {
-				const data = await blobUrlToDataUrl(backgroundImage, 'application/octet-stream');
-				const resource = pdfDataPictureResource(data);
-				const href = resource ? register(resource) : backgroundImage;
+			let href = backgrounds.get(backgroundImage);
+			if (href === undefined) {
+				href = await background(backgroundImage);
 				backgrounds.set(backgroundImage, href);
-				backgroundImage = href;
 			}
+			backgroundImage = href;
 		}
 		return { ...slide, backgroundImage, elements: await prepare(slide.elements) };
 	};

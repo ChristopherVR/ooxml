@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { createDocument, loadDocx } from '../index';
 import { createFakeMeasurer, createPageStories, layoutDocumentModel } from '../layout/index';
 import { syntheticTrueType } from '../../text/truetype/test-support/synthetic-truetype';
+import { openPdf } from '../../pdf/index';
+import { pageLines } from '../pdf-import/lines';
 import { exportDocxPdf } from './index';
 import { createFontFileMeasurer } from './font-measurer';
 import { referenceFonts } from './__fixtures__/word-reference/reference';
@@ -55,6 +57,26 @@ describe('Word PDF export regressions', () => {
 			measurer: { ...metrics, handlesGlyphFallback: false },
 		});
 		expect((await pdfGlyphLines(withPdfFallback.bytes)).length).toBeGreaterThan(1);
+	});
+
+	it.each([
+		['row-no-keepnext-control', 9],
+		['row-keepnext-middle-paragraph', 9],
+		['row-keepnext-from-second-paragraph', 1],
+	] as const)('splits %s after the correct cell paragraph (#613)', async (name, boundary) => {
+		const { bytes } = await exportFixture(name);
+		const pdf = await openPdf(bytes);
+		expect(pdf.pageCount).toBe(2);
+		const first = await pdf.page(0);
+		const second = await pdf.page(1);
+		const cellLines = (page: typeof first) =>
+			pageLines(page.index, page.spans).lines.flatMap(
+				(line) => /^Cell line (\d+)/.exec(line.text)?.[1] ?? [],
+			);
+		const numbered = Array.from({ length: 12 }, (_, index) => String(index + 1));
+		expect(cellLines(first)).toEqual(numbered.slice(0, boundary));
+		expect(cellLines(second)).toEqual(numbered.slice(boundary));
+		expect(second.spans.some((span) => span.text.trim() === 'P41')).toBe(true);
 	});
 
 	it('measures and embeds a supplied alternate font ahead of metric substitutes', async () => {

@@ -8,6 +8,7 @@ import type { PictureBlock } from './package';
 import {
 	buildParagraphs,
 	continuesOnNextPage,
+	RIGHT_MARGIN_CUSHION,
 	type ParagraphBlock,
 	type TextArea,
 } from './paragraphs';
@@ -51,14 +52,23 @@ function flowOf(page: number, lines: Line[], area: TextArea, bodySize: number, p
 	return items.sort((a, b) => itemTop(a) - itemTop(b));
 }
 
-function layoutOf(band: ColumnBand): ColumnLayout {
+function layoutOf(band: ColumnBand, area: TextArea): ColumnLayout {
 	const widths = band.bounds.map(([left, right]) => right - left);
 	const equal = widths.every((width) => Math.abs(width - widths[0]!) < widths[0]! * 0.05);
-	return {
-		count: band.columns.length,
-		space: band.space,
-		...(equal ? {} : { widths }),
-	};
+	const count = band.columns.length;
+	if (!equal) {
+		// Leave room for the widest line's advances without moving the next column's start.
+		const cushion = Math.min(3, band.space / 4);
+		return {
+			count,
+			space: band.space - cushion,
+			widths: widths.map((width, index) => (index < count - 1 ? width + cushion : width)),
+		};
+	}
+	// Recover the observed column starts despite small underestimates of the right ink edge.
+	const pitch = (band.bounds.at(-1)![0] - band.bounds[0]![0]) / (count - 1);
+	const space = count * pitch - (area.right - area.left + RIGHT_MARGIN_CUSHION);
+	return { count, space: space > 0 && Math.abs(space - band.space) < 6 ? space : band.space };
 }
 
 export function pageFlow(
@@ -84,7 +94,7 @@ export function pageFlow(
 		const first = items[0];
 		if (first?.kind !== 'paragraph' || bandBottom === undefined) return;
 		const line = first.lines[0]!;
-		const pitch = line.size * 1.2 * first.lineSpacing;
+		const pitch = first.exactLineSpacing ?? line.size * 1.2 * first.lineSpacing;
 		const space = itemTop(first) - bandBottom - (pitch - 1.05 * line.size);
 		first.spaceBefore = space < 2 ? 0 : space;
 	};
@@ -111,7 +121,7 @@ export function pageFlow(
 			flow.layouts.push(...items.map(() => undefined));
 			return;
 		}
-		const layout = layoutOf(band);
+		const layout = layoutOf(band, area);
 		const cuts = band.bounds.slice(1).map(([left], k) => (left + band.bounds[k]![1]) / 2);
 		let previous: FlowItem[] = [];
 		const all: FlowItem[] = [];
@@ -123,10 +133,12 @@ export function pageFlow(
 				return (k === 0 || x >= cuts[k - 1]!) && (k === cuts.length || x < cuts[k]!);
 			});
 			const items = flowOf(index, lines, { left, right }, bodySize, mine);
-			// A paragraph the column break cut goes on as one paragraph.
+			// Equal columns can share a continuous paragraph. Unequal columns keep their own flow.
 			const last = previous[previous.length - 1];
 			const first = items[0];
-			if (
+			if (layout.widths) {
+				if (k > 0 && first?.kind === 'paragraph') first.columnBreakBefore = true;
+			} else if (
 				last?.kind === 'paragraph' &&
 				first?.kind === 'paragraph' &&
 				continuesOnNextPage(last, first)
@@ -137,7 +149,16 @@ export function pageFlow(
 				last.lines.push(...first.lines);
 				items.shift();
 			}
-			if (k === 0) spaceFromAbove(items);
+			if (k === 0) {
+				spaceFromAbove(items);
+				// The gap before a column region belongs above both columns. Spacing the
+				// first paragraph alone would put the second column higher on the page.
+				const above = flow.items.at(-1);
+				if (above?.kind === 'paragraph' && first?.kind === 'paragraph' && first.spaceBefore) {
+					above.spaceAfter = first.spaceBefore;
+					first.spaceBefore = 0;
+				}
+			}
 			flow.items.push(...items);
 			flow.layouts.push(...items.map(() => layout));
 			all.push(...items);

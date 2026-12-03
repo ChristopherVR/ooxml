@@ -44,6 +44,19 @@ export const getR = (element: XmlElement | null | undefined, local: string): str
 export const makeW = (doc: XmlDocument, local: string): XmlElement =>
 	doc.createElementNS(WORD_NS, `w:${local}`);
 
+/** Index the first Word child of each name for readers that use most of a property group. */
+export function firstWordChildren(parent: XmlElement): ReadonlyMap<string, XmlElement> {
+	const found = new Map<string, XmlElement>();
+	const children = parent.childNodes;
+	for (let index = 0; index < children.length; index++) {
+		const node = children[index];
+		if (node && isElement(node) && (!node.namespaceURI || node.namespaceURI === WORD_NS)) {
+			if (!found.has(node.localName)) found.set(node.localName, node);
+		}
+	}
+	return found;
+}
+
 const XMLNS = 'http://www.w3.org/2000/xmlns/';
 
 /**

@@ -20,6 +20,7 @@ export { mergePptxSnapshots } from './merge-snapshots';
 export * from './core/utils/picture-edits';
 export * from './core/utils/picture-raster-header';
 export * from './core/utils/powerpoint-baseline';
+export { resolveParagraphSpacingProperties } from './core/utils/paragraph-spacing';
 export {
 	createPresentationFromOutline,
 	inspectPresentationText,

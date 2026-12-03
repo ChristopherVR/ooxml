@@ -1,4 +1,4 @@
-"""Compare Word reference PDFs with this checkout and optionally gate regressions."""
+"""Compare reference PDFs with this checkout and optionally gate regressions."""
 
 import argparse
 import hashlib
@@ -16,6 +16,7 @@ from manifest import DEFAULT_MANIFEST, docs
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "corpus"))
 from pdf_metrics import DPI, PIXEL_TOLERANCE, compare_pdfs
+REFERENCE_ENGINES = {"word": ("Word", "wordPages"), "libreoffice": ("LibreOffice", "libreOfficePages")}
 
 # These manifests differ only by removing the expected load error for tdf116410.
 STRICT_REJECTED_MANIFEST = "e4e12d770313bb3df3b5d7c2b4cadfa98af2786bdc4c54a9802ff14e59debb5b"
@@ -34,9 +35,9 @@ def baseline_recoveries(prior, fingerprint):
     raise ValueError("The baseline uses a different corpus manifest.")
 
 
-def compare(reference, candidate, *, exact=False):
+def compare(reference, candidate, reference_pages_key="wordPages", *, exact=False):
     result = compare_pdfs(reference, candidate, exact=exact)
-    result["wordPages"] = result.pop("referencePages")
+    result[reference_pages_key] = result.pop("referencePages")
     return result
 
 
@@ -58,7 +59,8 @@ def exact_summary(results, viewer):
     }
 
 
-def regressions(previous, current, tolerance, recoveries=None):
+def regressions(previous, current, tolerance, recoveries=None, reference_engine="word"):
+    engine, pages_key = REFERENCE_ENGINES[reference_engine]
     changes = []
     for id_, old in previous.items():
         if "error" in old:
@@ -68,7 +70,7 @@ def regressions(previous, current, tolerance, recoveries=None):
             changes.append({"id": id_, "reason": "A previously compared document is missing."})
             continue
         if new["referenceSha256"] != old["referenceSha256"]:
-            changes.append({"id": id_, "reason": "The Word reference changed."})
+            changes.append({"id": id_, "reason": f"The {engine} reference changed."})
             continue
         if (recoveries and id_ in recoveries and old.get("knownLoadError") == recoveries[id_]
                 and "knownLoadError" not in new and "outputPages" in new):
@@ -79,17 +81,17 @@ def regressions(previous, current, tolerance, recoveries=None):
             if old.get("knownLoadError") != new.get("knownLoadError"):
                 changes.append({"id": id_, "reason": "The known load error changed."})
             continue
-        if abs(new["wordPages"] - new["outputPages"]) > abs(old["wordPages"] - old["outputPages"]):
-            changes.append({"id": id_, "reason": "Page count moved farther from Word."})
-        if "viewerPages" in old and abs(new["wordPages"] - new["viewerPages"]) > abs(old["wordPages"] - old["viewerPages"]):
-            changes.append({"id": id_, "reason": "The viewer page count moved farther from Word."})
+        if abs(new[pages_key] - new["outputPages"]) > abs(old[pages_key] - old["outputPages"]):
+            changes.append({"id": id_, "reason": f"Page count moved farther from {engine}."})
+        if "viewerPages" in old and abs(new[pages_key] - new["viewerPages"]) > abs(old[pages_key] - old["viewerPages"]):
+            changes.append({"id": id_, "reason": f"The viewer page count moved farther from {engine}."})
         if old.get("sameViewerPdfPageCount") and not new["sameViewerPdfPageCount"]:
             changes.append({"id": id_, "reason": "The viewer and downloaded PDF page counts no longer agree."})
         for number, (before, after) in enumerate(zip(old["pages"], new["pages"]), 1):
             if before["sameSize"] and not after["sameSize"]:
-                changes.append({"id": id_, "page": number, "reason": "Page size differs from Word."})
+                changes.append({"id": id_, "page": number, "reason": f"Page size differs from {engine}."})
             if after["differentLines"] > before["differentLines"]:
-                changes.append({"id": id_, "page": number, "reason": "More text lines differ from Word."})
+                changes.append({"id": id_, "page": number, "reason": f"More text lines differ from {engine}."})
             if after["pixelDifference"] > before["pixelDifference"] + tolerance:
                 changes.append({"id": id_, "page": number, "reason": "Pixel difference increased."})
     return changes
@@ -119,13 +121,15 @@ def browser_font_digest(manifest):
     return digest.hexdigest()
 
 
-def reference_digest(reference, source_digest, require_metadata):
+def reference_digest(reference, source_digest, require_metadata, reference_engine="word"):
     digest = digest_file(reference)
     if require_metadata:
         facts = json.loads(reference.with_suffix(".json").read_text(encoding="utf-8-sig"))
-        if (facts["sourceSha256"] != source_digest or facts["pdfSha256"] != digest
-                or not facts["wordVersion"] or not facts["wordBuild"]):
-            raise ValueError("The Word reference metadata does not match the pinned DOCX and PDF.")
+        version_fields = ("wordVersion", "wordBuild") if reference_engine == "word" else ("libreOfficeVersion",)
+        if (facts.get("sourceSha256") != source_digest or facts.get("pdfSha256") != digest
+                or any(not isinstance(facts.get(field), str) or not facts[field].strip() for field in version_fields)):
+            engine, _ = REFERENCE_ENGINES[reference_engine]
+            raise ValueError(f"The {engine} reference metadata does not match the pinned DOCX and PDF.")
     return digest
 
 
@@ -180,6 +184,7 @@ def main():
     p.add_argument("--fonts", type=Path, help="Manifest of TTF files for candidate exports.")
     p.add_argument("--viewer-layout", action="store_true", help="Compare PDFs and Print Layout page counts from the browser pass.")
     p.add_argument("--without-word", action="store_true", help="Validate the candidate PDF pipeline without Word references.")
+    p.add_argument("--reference-engine", choices=REFERENCE_ENGINES, default="word")
     p.add_argument("--require-reference-metadata", action="store_true", help="Check each reference against its recording metadata.")
     p.add_argument("--baseline", type=Path)
     p.add_argument("--exact", action="store_true",
@@ -194,12 +199,21 @@ def main():
         p.error("The browser pass supplies the candidate PDFs.")
     if args.without_word and (args.baseline or args.require_reference_metadata or args.exact):
         p.error("Baseline comparisons, exact comparisons and reference metadata require Word PDFs.")
+    if args.reference_engine == "libreoffice":
+        if args.without_word:
+            p.error("Choose either a LibreOffice comparison or a candidate-only run.")
+        args.require_reference_metadata = True
+    engine, reference_pages_key = REFERENCE_ENGINES[args.reference_engine]
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=HERE, text=True).strip()
     fingerprint = hashlib.sha256(args.manifest.read_bytes()).hexdigest()
     fonts_sha256 = browser_font_digest(args.fonts) if args.viewer_layout else font_digest(args.fonts)
     profile = {"version": 2, "dpi": DPI, "pixelTolerance": PIXEL_TOLERANCE, "renderer": fitz.VersionBind, "pillow": pillow_version, "fontsSha256": fonts_sha256,
-               "candidateSource": "viewer" if args.viewer_layout else "headless", "wordReferences": not args.without_word,
+               "candidateSource": "viewer" if args.viewer_layout else "headless",
                "verifiedReferenceMetadata": args.require_reference_metadata}
+    if args.reference_engine == "word":
+        profile["wordReferences"] = not args.without_word
+    else:
+        profile["referenceEngine"] = args.reference_engine
     if args.exact:
         profile.update(pixelTolerance=0, rasterMode="exact")
     entries = docs(args.manifest)[:args.limit]
@@ -227,7 +241,9 @@ def main():
         candidate = args.output / f"{id_}.pdf"
         try:
             if not args.without_word:
-                reference_sha = reference_digest(reference, entry["sha256"], args.require_reference_metadata)
+                reference_sha = reference_digest(
+                    reference, entry["sha256"], args.require_reference_metadata, args.reference_engine,
+                )
             expected_error = entry.get("expectedLoadError")
             facts = {}
             if args.documents:
@@ -250,20 +266,20 @@ def main():
             if expected_error:
                 result = {"knownLoadError": expected_error}
                 if not args.without_word:
-                    result.update(referenceSha256=reference_sha, wordPages=count_pdf_pages(reference))
+                    result.update({"referenceSha256": reference_sha, reference_pages_key: count_pdf_pages(reference)})
                 results[id_] = result
                 continue
             if args.without_word:
                 result = {"outputPages": count_pdf_pages(candidate)}
             else:
-                result = compare(reference, candidate, exact=args.exact) | {"referenceSha256": reference_sha}
+                result = compare(reference, candidate, reference_pages_key, exact=args.exact) | {"referenceSha256": reference_sha}
             if args.viewer_layout:
                 pages = facts["pages"]
                 if type(pages) is not int or pages < 1:
                     raise ValueError("The viewer recorded an invalid Print Layout page count.")
                 result.update(viewerPages=pages, sameViewerPdfPageCount=pages == result["outputPages"])
                 if not args.without_word:
-                    result["sameViewerPageCount"] = pages == result["wordPages"]
+                    result["sameViewerPageCount"] = pages == result[reference_pages_key]
             results[id_] = result
         except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as error:
             results[id_] = {"error": str(error)}
@@ -274,7 +290,7 @@ def main():
         result["source"] = entry.get("source", "superdoc")
         result.update({key: entry[key] for key in ("language", "type", "path", "bug") if key in entry})
         by_source.setdefault(result["source"], []).append(result)
-    changes = regressions(prior["results"], results, args.pixel_regression, recoveries) if prior else []
+    changes = regressions(prior["results"], results, args.pixel_regression, recoveries, args.reference_engine) if prior else []
     summary = summarize(list(results.values()), args.without_word, args.viewer_layout)
     if args.exact:
         summary.update(exact_summary(results.values(), args.viewer_layout))
@@ -293,12 +309,12 @@ def main():
     print(f'Validated {report["compared"]} PDF exports and {report["knownLoadFailures"]} known load '
           f'failures across {report["total"]} documents. Exported pages: {report["outputPages"]}.')
     if not args.without_word:
-        print(f'{report["samePageCount"]} match Word\'s page count. '
+        print(f'{report["samePageCount"]} match {engine}\'s page count. '
               f'{report["sameLines"]} match line by line. {len(changes)} regressions.')
     if args.viewer_layout:
         print(f'{report["sameViewerPdfPageCount"]} PDFs match the viewer page count.')
         if not args.without_word:
-            print(f'{report["sameViewerPageCount"]} match Word\'s page count on screen.')
+            print(f'{report["sameViewerPageCount"]} match {engine}\'s page count on screen.')
     if args.exact:
         print(f'{report["exactMatches"]}/{report["total"]} exact matches. '
               f'{report["zeroRasterDifference"]} have identical rasters.')

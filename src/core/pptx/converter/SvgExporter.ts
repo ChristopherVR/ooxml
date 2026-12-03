@@ -8,8 +8,13 @@
  * @module converter/SvgExporter
  */
 
-import type { ChartPptxElement, PptxElement } from '../core/types/elements';
+import type {
+	ChartPptxElement,
+	PptxElement,
+	PptxElementWithShapeStyle,
+} from '../core/types/elements';
 import { assertWholePresentation } from '../core/core/runtime/slide-selection';
+import { DEFAULT_TEXT_FONT_SIZE } from '../core/constants';
 import { customGeometryPathsInPixels } from '../core/geometry/custom-geometry';
 import type { PptxSlide, PptxData } from '../core/types/presentation';
 import type { TextSegment, TextStyle } from '../core/types/text';
@@ -22,11 +27,13 @@ import { svgCapsSegments } from './svg-caps-text';
 import { svgSymbolSegments } from './svg-symbol-text';
 import {
 	fitSvgText,
+	svgCharacterSpacing,
 	svgTextBaselines,
 	svgTextLines,
 	type SvgTextMeasurer,
 	type SvgTextWidthOverride,
 } from './svg-text-lines';
+import { layoutSvgParagraphs } from './svg-text-paragraphs';
 import {
 	renderChartSvg,
 	renderContentPartSvg,
@@ -40,6 +47,9 @@ import { buildChartGradientDef, chartGradientMarkup } from '../../drawingml';
 import { dashPatternUnits } from '../../drawingml/dash-pattern';
 import { at } from '../../geometry/indexed';
 import { evaluatePresetShape } from '../../geometry/preset-shape-evaluator';
+import { getRoundRectRadiusPx, getShapeType } from '../core/geometry/shape-geometry';
+import { getPatternTile } from '../../drawingml/preset-pattern-tile';
+import { svgDropShadowElement } from '../../drawingml/drawing-shadow';
 import { EMU_PER_PIXEL } from '../../units/constants';
 import { isEastAsianChar } from '../../text/east-asian';
 import { isXfrmEmuUnchanged } from '../core/utils/xfrm-emu-resolution';
@@ -66,6 +76,8 @@ export interface SvgExportOptions {
 	defaultFontSize?: number;
 	/** Optional host font metrics. Headless exports fall back to measured font tables. */
 	measureText?: SvgTextMeasurer;
+	/** Whether the output can draw a bullet with the requested native symbol font. */
+	hasSymbolGlyph?: (family: string, character: string) => boolean;
 	/** The authored advance to preserve when drawing a run with a substitute font. */
 	substituteTextWidth?: SvgTextWidthOverride;
 	/** Reflow SmartArt text in its authored frame when the host supplies the presentation fonts. */
@@ -117,8 +129,10 @@ function attrs(map: Record<string, string | number | undefined>): string {
 function resolveDefaults(opts?: SvgExportOptions) {
 	return {
 		defaultFontFamily: opts?.defaultFontFamily ?? 'Arial',
-		defaultFontSize: opts?.defaultFontSize ?? 18,
+		defaultFontSize:
+			opts?.defaultFontSize ?? (opts?.physicalTextSize ? DEFAULT_TEXT_FONT_SIZE : 18),
 		measureText: opts?.measureText,
+		hasSymbolGlyph: opts?.hasSymbolGlyph,
 		substituteTextWidth: opts?.substituteTextWidth,
 		wrapSmartArtLabels: opts?.wrapSmartArtLabels === true,
 		physicalTextSize: opts?.physicalTextSize === true,
@@ -144,6 +158,7 @@ interface RenderContext {
 	filterCounter: number;
 	/** Counter for gradient def ids within a slide. */
 	gradientCounter: number;
+	patternCounter: number;
 	pictureClipCounter: number;
 }
 
@@ -155,6 +170,7 @@ function createRenderContext(slideIndex = 0): RenderContext {
 		slideIndex,
 		filterCounter: 0,
 		gradientCounter: 0,
+		patternCounter: 0,
 		pictureClipCounter: 0,
 	};
 }
@@ -181,6 +197,21 @@ function registerGradient(
 	const markup = chartGradientMarkup(def);
 	if (!markup) return undefined;
 	ctx.defs.push(markup);
+	return `url(#${id})`;
+}
+
+function registerPattern(
+	ctx: RenderContext,
+	preset: string,
+	foreground = '#000000',
+	background = '#FFFFFF',
+): string | undefined {
+	const tile = getPatternTile(preset, foreground, background);
+	if (!tile) return undefined;
+	const id = `patt_${ctx.slideIndex}_${++ctx.patternCounter}`;
+	ctx.defs.push(
+		`<pattern id="${id}" width="${tile.w}" height="${tile.h}" patternUnits="userSpaceOnUse" data-office-pattern="">${tile.inner}</pattern>`,
+	);
 	return `url(#${id})`;
 }
 
@@ -382,37 +413,50 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 					segment.fieldType ? { ...segment, text: fieldText(segment) } : segment,
 				)
 			: el.textSegments
-		: [{ text, style: style ?? {} }];
-	const wrap = (fontScale: number) =>
-		svgTextLines(
-			svgCapsSegments(
-				svgSymbolSegments(
-					svgBulletSegments(
-						svgScriptSegments(
-							fontScale === 1
-								? renderedSegments
-								: renderedSegments.map((segment) =>
-										segment.style.fontSize
-											? {
-													...segment,
-													style: { ...segment.style, fontSize: segment.style.fontSize * fontScale },
-												}
-											: segment,
-									),
-							style,
-							fontFamily,
-						),
+		: text
+				.split(/\r\n|[\r\n]/u)
+				.flatMap((value, index) => [
+					...(index ? [{ text: '\n', style: style ?? {} }] : []),
+					{ text: value, style: style ?? {} },
+				]);
+	const prepare = (segments: TextSegment[], fontScale: number) =>
+		svgCapsSegments(
+			svgSymbolSegments(
+				svgBulletSegments(
+					svgScriptSegments(
+						fontScale === 1
+							? segments
+							: segments.map((segment) =>
+									segment.style.fontSize
+										? {
+												...segment,
+												style: { ...segment.style, fontSize: segment.style.fontSize * fontScale },
+											}
+										: segment,
+								),
+						style,
+						fontFamily,
 					),
-					fontFamily,
-					defaults.defaultFontFamily,
 				),
-				baseFontSize * fontScale,
+				fontFamily,
+				defaults.defaultFontFamily,
+				defaults.hasSymbolGlyph,
 			),
-			style?.textWrap === 'none' ? Number.POSITIVE_INFINITY : Math.max(1, width - left - right),
 			baseFontSize * fontScale,
-			fontFamily,
-			defaults.measureText,
 		);
+	const physicalLines = (fontScale: number) =>
+		layoutSvgParagraphs({
+			segments: renderedSegments,
+			prepare: (segments) => prepare(segments, fontScale),
+			body: style,
+			indents: el.paragraphIndents,
+			left,
+			right: width - right,
+			fontFamily,
+			fontSize: baseFontSize * fontScale,
+			fontScale,
+			measure: defaults.measureText,
+		});
 	const fontScale = fitted
 		? (style?.autoFitFontScale ??
 			(savedNormalFit
@@ -425,11 +469,10 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 							bodyStyle: style,
 							lineSpacingReduction,
 						},
-						wrap,
+						physicalLines,
 					)))
 		: 1;
 	const fontSize = baseFontSize * fontScale;
-	const lines = wrap(fontScale);
 
 	// Determine x anchor based on alignment
 	let textAnchor = 'start';
@@ -442,118 +485,169 @@ function renderText(el: PptxElement, defaults: ReturnType<typeof resolveDefaults
 		textX = width - right;
 	}
 
-	if (lines.some((line) => line.length > 0)) {
-		const baselines = defaults.physicalTextSize
-			? svgTextBaselines(lines, {
-					boxHeight: height,
-					defaultFontSize: fontSize,
-					defaultFontFamily: fontFamily,
-					bodyStyle: style,
-					lineSpacingReduction,
-				})
-			: undefined;
-		// Render rich text with tspan per segment
-		const parts: string[] = [];
-		parts.push(
-			`<text${attrs({
-				x: textX,
-				'text-anchor': textAnchor,
-				'font-family': fontFamily,
-				'font-size': fontSize,
-				fill: color,
-			})}>`,
-		);
+	const openText = (x: number, anchor: string, y?: number) =>
+		`<text${attrs({
+			x,
+			y,
+			'text-anchor': anchor,
+			'font-family': fontFamily,
+			'font-size': fontSize,
+			fill: color,
+		})}>`;
+	const span = (seg: TextSegment, lineStart = false) => {
+		const segStyle = seg.style;
+		const segAttrs: Record<string, string | number | undefined> = {};
+		if (lineStart) {
+			segAttrs.x = textX;
+			segAttrs.dy = (segStyle.fontSize ?? fontSize) * POWERPOINT_SINGLE_LINE_PITCH;
+		}
+		segAttrs['letter-spacing'] = svgCharacterSpacing(segStyle) || undefined;
 
-		for (const [index, line] of lines.entries()) {
-			const first = line[0];
-			const paragraph = first?.style;
-			const margin =
-				first?.paragraphProperties?.paragraphMarginLeft ?? paragraph?.paragraphMarginLeft ?? 0;
-			const indent = first?.paragraphProperties?.paragraphIndent ?? paragraph?.paragraphIndent ?? 0;
-			const positionedBullet =
-				defaults.physicalTextSize &&
-				align === 'left' &&
-				indent !== 0 &&
-				!!first?.bulletInfo?.char &&
-				!first.bulletInfo.none &&
-				line.length > 1;
-			const lineX =
-				defaults.physicalTextSize && align === 'left'
-					? textX + (positionedBullet ? Math.max(0, margin + Math.min(0, indent)) : margin)
-					: textX;
-			for (const [runIndex, seg] of line.entries()) {
-				const segStyle = seg.style;
-				const segAttrs: Record<string, string | number | undefined> = {};
-
-				if (runIndex === 0) {
-					segAttrs.x = lineX;
-					if (baselines) segAttrs.y = baselines[index];
-					else segAttrs.dy = (segStyle.fontSize ?? fontSize) * POWERPOINT_SINGLE_LINE_PITCH;
-				}
-				if (runIndex === 1 && positionedBullet) {
-					segAttrs.x = textX + (margin > 0 && indent < 0 ? margin : margin + Math.abs(indent));
-				}
-
-				if (segStyle.fontFamily && segStyle.fontFamily !== fontFamily) {
-					segAttrs['font-family'] = segStyle.fontFamily;
-				}
-				if (segStyle.fontSize && segStyle.fontSize !== fontSize) {
-					segAttrs['font-size'] = segStyle.fontSize;
-				}
-				if (segStyle.color && segStyle.color !== color) {
-					segAttrs.fill = segStyle.color;
-				}
-				if (segStyle.bold) {
-					segAttrs['font-weight'] = 'bold';
-				}
-				if (segStyle.italic) {
-					segAttrs['font-style'] = 'italic';
-				}
-				if (segStyle.underline) {
-					segAttrs['text-decoration'] = 'underline';
-				}
-				if (defaults.physicalTextSize) {
-					const target = segStyle.hyperlinkTargetSlideIndex;
-					segAttrs['data-pdf-text-link'] =
-						target !== undefined
-							? `ppaction://hlinksldjump?slideIndex=${target}`
-							: segStyle.hyperlink;
-					if (
-						segAttrs['data-pdf-text-link'] &&
-						defaults.hyperlinkColor &&
-						!segStyle.authoredRunStyle?.color &&
-						!segStyle.hyperlinkExtensionXml
-					) {
-						segAttrs.fill = defaults.hyperlinkColor;
-						segAttrs['text-decoration'] = 'underline';
-					}
-				}
-
-				const runText = positionedBullet && runIndex === 0 ? seg.text.trimEnd() : seg.text;
-				const advance = defaults.substituteTextWidth?.(runText, {
-					family: segStyle.fontFamily ?? fontFamily,
-					size: segStyle.fontSize ?? fontSize,
-					bold: !!segStyle.bold,
-					italic: !!segStyle.italic,
-				});
-				if (advance !== undefined && advance > 0) {
-					segAttrs.textLength = advance;
-					segAttrs.lengthAdjust = 'spacingAndGlyphs';
-				}
-				parts.push(`<tspan${attrs(segAttrs)}>${escXml(runText)}</tspan>`);
+		if (segStyle.fontFamily && segStyle.fontFamily !== fontFamily) {
+			segAttrs['font-family'] = segStyle.fontFamily;
+		}
+		if (segStyle.fontSize && segStyle.fontSize !== fontSize) {
+			segAttrs['font-size'] = segStyle.fontSize;
+		}
+		if (segStyle.color && segStyle.color !== color) {
+			segAttrs.fill = segStyle.color;
+		}
+		if (segStyle.bold) {
+			segAttrs['font-weight'] = 'bold';
+		}
+		if (segStyle.italic) {
+			segAttrs['font-style'] = 'italic';
+		}
+		if (segStyle.underline) {
+			segAttrs['text-decoration'] = 'underline';
+		}
+		if (defaults.physicalTextSize) {
+			const target = segStyle.hyperlinkTargetSlideIndex;
+			segAttrs['data-pdf-text-link'] =
+				target !== undefined ? `ppaction://hlinksldjump?slideIndex=${target}` : segStyle.hyperlink;
+			if (
+				segAttrs['data-pdf-text-link'] &&
+				defaults.hyperlinkColor &&
+				!segStyle.authoredRunStyle?.color &&
+				!segStyle.hyperlinkExtensionXml
+			) {
+				segAttrs.fill = defaults.hyperlinkColor;
+				segAttrs['text-decoration'] = 'underline';
 			}
 		}
 
-		parts.push(`</text>`);
-		const markup = parts.join('');
-		if (!sideways) return markup;
+		const advance = defaults.substituteTextWidth?.(seg.text, {
+			family: segStyle.fontFamily ?? fontFamily,
+			size: segStyle.fontSize ?? fontSize,
+			bold: !!segStyle.bold,
+			italic: !!segStyle.italic,
+		});
+		if (advance !== undefined && advance > 0) {
+			segAttrs.textLength = advance;
+			segAttrs.lengthAdjust = 'spacingAndGlyphs';
+		}
+
+		return `<tspan${attrs(segAttrs)}>${escXml(seg.text)}</tspan>`;
+	};
+	const orient = (markup: string) => {
+		if (!sideways || !markup) return markup;
 		const transform = reverse
 			? `translate(0 ${el.height}) rotate(-90)`
 			: `translate(${el.width} 0) rotate(90)`;
 		return `<g transform="${transform}">${markup}</g>`;
+	};
+	if (defaults.physicalTextSize) {
+		const lines = physicalLines(fontScale);
+		const baselines = svgTextBaselines(lines, {
+			boxHeight: height,
+			defaultFontSize: fontSize,
+			defaultFontFamily: fontFamily,
+			bodyStyle: style,
+			lineSpacingReduction,
+		});
+		return orient(
+			lines
+				.map(({ runs, x, anchor, bullet }, index) => {
+					const baseline = baselines[index];
+					const marker = bullet
+						? openText(bullet.x, 'start', baseline) + span(bullet.run) + '</text>'
+						: '';
+					return runs.length
+						? marker +
+								openText(x, anchor, baseline) +
+								runs.map((run) => span(run)).join('') +
+								'</text>'
+						: marker;
+				})
+				.join(''),
+		);
 	}
+	const lines = svgTextLines(
+		prepare(renderedSegments, fontScale),
+		style?.textWrap === 'none' ? Number.POSITIVE_INFINITY : Math.max(1, width - left - right),
+		fontSize,
+		fontFamily,
+		defaults.measureText,
+	);
+	if (lines.every((line) => !line.length)) return '';
+	return orient(
+		openText(textX, textAnchor) +
+			lines.flatMap((line) => line.map((run, index) => span(run, index === 0))).join('') +
+			'</text>',
+	);
+}
 
-	return '';
+function renderShapeShadow(
+	body: string,
+	el: PptxElementWithShapeStyle,
+	ctx: RenderContext,
+): string {
+	const style = el.shapeStyle;
+	if (!style?.shadowColor || !body || style.shadowOpacity === 0) return body;
+	const hasFill =
+		style.fillOpacity !== 0 &&
+		style.fillMode !== 'none' &&
+		(style.fillMode === 'gradient' ||
+			style.fillMode === 'pattern' ||
+			(style.fillColor && style.fillColor !== 'none'));
+	const hasStroke =
+		style.strokeColor &&
+		style.strokeColor !== 'none' &&
+		style.strokeWidth !== 0 &&
+		style.strokeOpacity !== 0;
+	if (!hasFill && !hasStroke) return body;
+	if (
+		(style.shadowScaleX ?? 100000) !== 100000 ||
+		(style.shadowScaleY ?? 100000) !== 100000 ||
+		style.shadowSkewX ||
+		style.shadowSkewY
+	) {
+		return `<g data-unpainted-shadow="">${body}</g>`;
+	}
+	let dx = style.shadowOffsetX ?? 0;
+	let dy = style.shadowOffsetY ?? 0;
+	if (style.shadowRotateWithShape === false) {
+		const angle = ((el.rotation ?? 0) * Math.PI) / 180;
+		const x = Math.cos(angle) * dx + Math.sin(angle) * dy;
+		const y = -Math.sin(angle) * dx + Math.cos(angle) * dy;
+		dx = el.flipHorizontal ? -x : x;
+		dy = el.flipVertical ? -y : y;
+	}
+	const id = registerFilter(ctx, el);
+	const shadow = svgDropShadowElement(
+		{
+			color: style.shadowColor,
+			opacity: style.shadowOpacity ?? 1,
+			blur: style.shadowBlur ?? 0,
+			dx,
+			dy,
+		},
+		{ number: String, color: (value) => escXml(value) },
+	);
+	ctx.defs.push(
+		`<filter id="${id}" x="-100%" y="-100%" width="300%" height="300%">${shadow}</filter>`,
+	);
+	return `<g filter="url(#${id})">${body}</g>`;
 }
 
 function renderShapeBody(el: PptxElement, ctx: RenderContext): string {
@@ -572,6 +666,14 @@ function renderShapeBody(el: PptxElement, ctx: RenderContext): string {
 	let fill = fillColor;
 	if (fillMode === 'none') {
 		fill = 'none';
+	} else if (fillMode === 'pattern' && shapeStyle?.fillPatternPreset) {
+		fill =
+			registerPattern(
+				ctx,
+				shapeStyle.fillPatternPreset,
+				shapeStyle.fillColor,
+				shapeStyle.fillPatternBackgroundColor,
+			) ?? fillColor;
 	} else if (
 		fillMode === 'gradient' &&
 		(shapeStyle?.fillGradientStops?.length || shapeStyle?.fillGradient)
@@ -608,16 +710,28 @@ function renderShapeBody(el: PptxElement, ctx: RenderContext): string {
 	if ('customGeometryPaths' in el && el.customGeometryPaths?.length) {
 		return customGeometryPathsInPixels(el.customGeometryPaths, el.width, el.height)
 			.map(
-				({ d, fillMode: pathFill, stroke: hasStroke }) =>
-					`<path${attrs({ ...commonAttrs, d, fill: pathFill === 'none' ? 'none' : fill, stroke: hasStroke === false ? 'none' : strokeColor })} />`,
+				({ d, fillMode, stroke }) =>
+					`<path${attrs({
+						...commonAttrs,
+						fill: fillMode === 'none' ? 'none' : fill,
+						stroke: stroke === false ? 'none' : strokeColor,
+						'fill-rule': 'evenodd',
+						d,
+					})} />`,
 			)
 			.join('');
 	}
+	if (el.type === 'shape' && el.pathData) {
+		return `<path${attrs({ ...commonAttrs, d: el.pathData, 'fill-rule': 'evenodd' })} />`;
+	}
 
-	// Check for custom path data
-	const pathData = 'pathData' in el ? (el as { pathData?: string }).pathData : undefined;
-	if (pathData) {
-		return `<path${attrs({ ...commonAttrs, d: pathData })} />`;
+	if (getShapeType(shapeType) === 'roundRect') {
+		return `<rect${attrs({
+			...commonAttrs,
+			width: el.width,
+			height: el.height,
+			rx: getRoundRectRadiusPx(el),
+		})} />`;
 	}
 
 	switch (shapeType) {
@@ -649,17 +763,6 @@ function renderShapeBody(el: PptxElement, ctx: RenderContext): string {
 				...commonAttrs,
 				points: `${el.width / 2},0 ${el.width},${el.height / 2} ${el.width / 2},${el.height} 0,${el.height / 2}`,
 			})} />`;
-
-		case 'roundRect': {
-			const adj = 'shapeAdjustments' in el ? el.shapeAdjustments?.adj : undefined;
-			const ratio = adj !== undefined ? Math.max(0, Math.min(0.5, adj / 100_000)) : 0.1;
-			return `<rect${attrs({
-				...commonAttrs,
-				width: el.width,
-				height: el.height,
-				rx: Math.min(el.width, el.height) * ratio,
-			})} />`;
-		}
 
 		case undefined:
 		case '':
@@ -1131,11 +1234,8 @@ function renderElement(
 
 	switch (el.type) {
 		case 'text':
-			inner = renderShapeBody(el, ctx) + renderText(el, defaults);
-			break;
-
 		case 'shape':
-			inner = renderShapeBody(el, ctx) + renderText(el, defaults);
+			inner = renderShapeShadow(renderShapeBody(el, ctx), el, ctx) + renderText(el, defaults);
 			break;
 
 		case 'connector':
@@ -1234,6 +1334,12 @@ function renderBackground(
 				preserveAspectRatio: 'xMidYMid slice',
 			})} href="${escXml(slide.backgroundImage)}" />`
 		);
+	}
+
+	if (slide.backgroundPattern) {
+		const { preset, fgColor, bgColor } = slide.backgroundPattern;
+		const fill = registerPattern(ctx, preset, fgColor, bgColor);
+		if (fill) return `<rect${attrs({ width, height, fill })} />`;
 	}
 
 	const bgGradFill = slide.backgroundGradientFill;

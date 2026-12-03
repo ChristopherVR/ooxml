@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { srgbIccProfile } from './pdf-srgb-icc';
-import { pdfName } from './pdf-structure';
+import { num, pdfName } from './pdf-structure';
 import { buildVectorPdf, PdfVectorPage, type PdfStructElement } from './pdf-vector';
 
 const text = (bytes: Uint8Array) => Buffer.from(bytes).toString('latin1');
+
+it('writes coordinates with up to four fractional digits', () => {
+	expect(
+		[100, 3.125, 0.123456, -0.00001, Infinity, Number('1000000000000000128')].map(num),
+	).toEqual(['100', '3.125', '0.1235', '-0', '0', '1000000000000000128']);
+});
 
 describe('buildVectorPdf navigation and structure', () => {
 	it('writes nothing new for pages that set none', () => {

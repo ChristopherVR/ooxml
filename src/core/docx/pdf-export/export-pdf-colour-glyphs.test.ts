@@ -55,9 +55,13 @@ describe('colour glyphs', () => {
 	it('draws a colour glyph as its layers in their palette colours, not as the base outline', async () => {
 		const stream = await streamOf('☀', colourTrueType(), '<w:color w:val="00FF00"/>');
 		const ops = operators(stream);
-		// Layer 1 red, layer 2 blue, layer 3 in the text colour, then the text colour again.
-		const colours = ops.filter((op) => op.startsWith('rg')).slice(-4);
-		expect(colours).toEqual(['rg 1 0 0', 'rg 0 0 1', 'rg 0 1 0', 'rg 0 1 0']);
+		// Layer 1 red, layer 2 blue, layer 3 in the text colour.
+		let currentColor: string | undefined;
+		const colors = ops.flatMap((op) => {
+			if (op.startsWith('rg')) currentColor = op;
+			return op.startsWith('Tm') ? [currentColor] : [];
+		});
+		expect(colors).toEqual(['rg 1 0 0', 'rg 0 0 1', 'rg 0 1 0']);
 		const texts = ops.filter((op) => op.startsWith('Tm'));
 		expect(texts).toHaveLength(3);
 		// The layers sit at the glyph's origin and are distinct glyphs (layer 1 and 3 share glyph 2).

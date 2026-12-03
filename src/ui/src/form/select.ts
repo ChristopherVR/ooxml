@@ -1,6 +1,7 @@
 import { LitElement, html, type PropertyValues } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { keyed } from 'lit/directives/keyed.js';
+import { styleMap } from 'lit/directives/style-map.js';
 import { OfficeElement, controlStyles, flag } from '../base';
 import { definer, present } from '../registry';
 import {
@@ -369,7 +370,7 @@ export class OfficeUiSelect extends OfficeElement {
 					?data-active=${this.open && index === this.active}
 					aria-selected=${String(choice.value === this.value)}
 					aria-disabled=${String(choice.disabled)}
-					style=${ifDefined(choice.fontFamily ? `font-family:${choice.fontFamily}` : undefined)}
+					style=${styleMap({ 'font-family': choice.fontFamily })}
 					>${text}${note}</div
 				>`;
 		});

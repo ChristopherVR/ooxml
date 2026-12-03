@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { printHtmlDocument, printNeedsWindow } from './print-frame';
-import { printWhenLoaded } from './print-window';
+import { printWhenLoaded, withoutScriptPolicy } from './print-window';
 
 const IPAD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15';
 const DESKTOP = 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/140.0 Safari/537.36';
@@ -78,7 +78,7 @@ describe('printHtmlDocument', () => {
 			true,
 		);
 		expect(open).toHaveBeenCalledOnce();
-		expect(win.document.write).toHaveBeenCalledWith('<p>notes</p>');
+		expect(win.document.write).toHaveBeenCalledWith(withoutScriptPolicy('<p>notes</p>'));
 		expect(document.querySelector('iframe')).toBeNull();
 	});
 	it('reports a blocked popup on iOS', () => {
@@ -94,5 +94,32 @@ describe('printHtmlDocument', () => {
 		expect(frame.getAttribute('sandbox')).toBe('allow-same-origin allow-modals');
 		expect(frame.srcdoc).toBe('<p>notes</p>');
 		expect(open).not.toHaveBeenCalled();
+	});
+});
+
+describe('withoutScriptPolicy', () => {
+	const policy = (html: string) => /<meta http-equiv="Content-Security-Policy"[^>]*>/u.exec(html);
+
+	it('goes after the head of a full document, keeping the doctype first', () => {
+		const html = withoutScriptPolicy(
+			'<!DOCTYPE html><html><head><title>t</title></head><body>x</body></html>',
+		);
+		expect(html.startsWith('<!DOCTYPE html><html><head><meta ')).toBe(true);
+		expect(policy(html)?.[0]).toContain("script-src 'none'");
+		expect(html.endsWith('<title>t</title></head><body>x</body></html>')).toBe(true);
+	});
+
+	it('goes after the html element, then the doctype, when there is no head', () => {
+		expect(withoutScriptPolicy('<html lang="en"><body>x</body></html>')).toMatch(
+			/^<html lang="en"><meta [^>]*><body>/u,
+		);
+		expect(withoutScriptPolicy('<!doctype html><p>x</p>')).toMatch(
+			/^<!doctype html><meta [^>]*><p>/u,
+		);
+	});
+
+	it('goes first on a fragment, and is written to a print window', () => {
+		expect(withoutScriptPolicy('<p>n</p>')).toMatch(/^<meta [^>]*><p>n<\/p>$/u);
+		expect(policy(withoutScriptPolicy('<p>n</p>'))?.[0]).not.toContain('img-src');
 	});
 });

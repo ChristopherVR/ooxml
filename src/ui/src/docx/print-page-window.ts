@@ -6,12 +6,31 @@ export class PrintPageWindow {
 
 	constructor(
 		private readonly root: HTMLElement,
-		private readonly virtual: boolean,
+		private virtual: boolean,
 	) {}
 
 	add(sheet: HTMLElement, draw: () => () => void): void {
 		this.pages.push({ sheet, draw });
 		this.root.append(sheet);
+	}
+
+	sheet(index: number): HTMLElement | undefined {
+		return this.pages[index]?.sheet;
+	}
+
+	update(index: number, draw: () => () => void): void {
+		const page = this.pages[index];
+		if (!page) return;
+		if (this.mounted.has(index)) this.unmount(index);
+		page.draw = draw;
+	}
+
+	resize(count: number, virtual: boolean): void {
+		this.virtual = virtual;
+		for (let index = this.pages.length - 1; index >= count; index--) {
+			if (this.mounted.has(index)) this.unmount(index);
+			this.pages.pop()?.sheet.remove();
+		}
 	}
 
 	mount(index: number): void {

@@ -7,7 +7,7 @@ import { getStoryMarginsInfo, type SectionStoryMarginInfo } from './story-margin
 import type { PageCursor } from './page-cursor';
 import type { LayoutBlock, LayoutDocumentInput, LayoutSection } from './input';
 import type { TextMeasurer } from './measure';
-import type { LayoutBlockBox, LayoutPageBox, LayoutResult } from './result';
+import type { LayoutBlockBox, LayoutFloatBox, LayoutPageBox, LayoutResult } from './result';
 import { deepEqual } from '../deep-equal';
 
 /**
@@ -328,8 +328,9 @@ function layoutGeneralSection(
 	let { sectionPages, notes } = runOnePass();
 	if (hasFloats) {
 		const singleInput: LayoutDocumentInput = { sections: [section] };
-		const pictures = positionFloats(singleInput, sectionPages);
-		let body = wrapExclusions(sectionPages);
+		const flowedWraps = new WeakSet<LayoutFloatBox>();
+		const pictures = positionFloats(singleInput, sectionPages, undefined, flowedWraps);
+		let body = wrapExclusions(sectionPages, flowedWraps);
 		let prev = EMPTY_EXCLUSIONS;
 		for (let pass = 0; body.size && pass < 3; pass++) {
 			const changed = firstChangedExclusionPage(prev, body);
@@ -337,8 +338,8 @@ function layoutGeneralSection(
 			const nextPass = runOnePass(body);
 			sectionPages = nextPass.sectionPages;
 			notes = nextPass.notes;
-			positionFloats(singleInput, sectionPages);
-			const nextBody = wrapExclusions(sectionPages);
+			positionFloats(singleInput, sectionPages, undefined, flowedWraps);
+			const nextBody = wrapExclusions(sectionPages, flowedWraps);
 			if (sameExclusions(nextBody, body)) break;
 			prev = body;
 			body = nextBody;

@@ -67,7 +67,7 @@ export function ruledTables(
 	for (const grid of grids) {
 		const { xs, ys } = grid;
 		const [x0, x1, y0, y1] = [xs[0]!, xs[xs.length - 1]!, ys[0]!, ys[ys.length - 1]!];
-		const byCell = new Map<number, Line[]>();
+		const byCell = new Map<RuledGrid['cells'][number], Line[]>();
 		const kept: Line[] = [];
 		let used = false;
 		for (const line of rest) {
@@ -93,8 +93,9 @@ export function ruledTables(
 						col < item.col + item.colSpan,
 				);
 				if (!cell) continue;
-				const key = grid.cells.indexOf(cell);
-				byCell.set(key, [...(byCell.get(key) ?? []), piece]);
+				const fragments = byCell.get(cell);
+				if (fragments) fragments.push(piece);
+				else byCell.set(cell, [piece]);
 				used = true;
 			}
 		}
@@ -105,10 +106,13 @@ export function ruledTables(
 			Math.max(
 				0,
 				median(
-					[...byCell].map(
-						([key, cellLines]) =>
-							Math.min(...cellLines.map((line) => line.left)) - xs[grid.cells[key]!.col]!,
-					),
+					[...byCell].map(([cell, cellLines]) => {
+						// A right-aligned amount measures the right padding, not the empty space to its left.
+						const left = Math.min(...cellLines.map((line) => line.left)) - xs[cell.col]!;
+						const right =
+							xs[cell.col + cell.colSpan]! - Math.max(...cellLines.map((line) => line.right));
+						return Math.min(left, right);
+					}),
 					DEFAULT_PADDING,
 				),
 			),
@@ -122,7 +126,7 @@ export function ruledTables(
 			columns: xs.slice(1).map((x, index) => x - xs[index]!),
 			rows: ys.slice(1).map((y, index) => ({ height: y - ys[index]! })),
 			padding,
-			cells: grid.cells.map((cell, key) => ({
+			cells: grid.cells.map((cell) => ({
 				row: cell.row,
 				col: cell.col,
 				rowSpan: cell.rowSpan,
@@ -130,7 +134,7 @@ export function ruledTables(
 				...(cell.fill ? { fill: cell.fill } : {}),
 				borders: cell.borders,
 				blocks: cellParagraphs(
-					byCell.get(key) ?? [],
+					byCell.get(cell) ?? [],
 					xs[cell.col]! + padding,
 					xs[cell.col + cell.colSpan]! - padding,
 					bodySize,

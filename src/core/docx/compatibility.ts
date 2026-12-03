@@ -18,6 +18,7 @@ export interface CompatibilitySettings {
 	doNotExpandShiftReturn?: boolean;
 	/** `w:compat/w:adjustLineHeightInTable`: use the section line grid in table cells. */
 	adjustLineHeightInTable?: boolean;
+	forgetLastTabAlignment?: boolean;
 	useWord2013TrackBottomHyphenation?: boolean;
 	allowHyphenationAtTrackBottom?: boolean;
 }
@@ -32,6 +33,7 @@ export interface CompatibilityProfile {
 	/** Legacy `w:compat` child options. */
 	doNotUseHtmlParagraphAutoSpacing: boolean;
 	doNotExpandShiftReturn: boolean;
+	forgetLastTabAlignment: boolean;
 }
 
 /** Reads the compatibility mode and legacy options from `w:settings/w:compat`. */
@@ -59,6 +61,9 @@ export function readCompatibilitySettings(compat: XmlElement | undefined): Compa
 		...(onOffElement(first(compat, 'doNotUseHTMLParagraphAutoSpacing')) === true
 			? { doNotUseHtmlParagraphAutoSpacing: true }
 			: {}),
+		...(onOffElement(first(compat, 'forgetLastTabAlignment')) === true
+			? { forgetLastTabAlignment: true }
+			: {}),
 		...(onOffElement(first(compat, 'doNotExpandShiftReturn')) === true
 			? { doNotExpandShiftReturn: true }
 			: {}),
@@ -76,6 +81,7 @@ export function compatibilityProfile(settings: CompatibilitySettings): Compatibi
 		...(mode !== undefined ? { mode } : {}),
 		doNotUseHtmlParagraphAutoSpacing: settings.doNotUseHtmlParagraphAutoSpacing === true,
 		doNotExpandShiftReturn: settings.doNotExpandShiftReturn === true,
+		forgetLastTabAlignment: settings.forgetLastTabAlignment === true,
 	};
 }
 
@@ -85,6 +91,11 @@ export function compatibilityProfile(settings: CompatibilitySettings): Compatibi
  */
 export function addsParagraphSpacing(profile: CompatibilityProfile): boolean {
 	return profile.doNotUseHtmlParagraphAutoSpacing;
+}
+
+/** Word 2003 through 2010 can omit the last aligned tab's width when aligning the line (#634). */
+export function forgetsLastTabAlignment(profile: CompatibilityProfile): boolean {
+	return profile.generation === 'legacy' && profile.forgetLastTabAlignment;
 }
 
 /** Word's modern justification can squeeze word spaces to fit an extra word. */
@@ -104,6 +115,11 @@ export function keepsWrappingFloatsAboveBottomMargin(profile: CompatibilityProfi
  */
 export function keepsSpaceBeforePageBreak(profile: CompatibilityProfile): boolean {
 	return profile.mode !== 15;
+}
+
+/** Modes below 15 move a keepNext paragraph whole when its follower has to move (#637). */
+export function keepsKeepNextParagraphsWhole(profile: CompatibilityProfile): boolean {
+	return profile.mode !== undefined && profile.generation === 'legacy';
 }
 
 /**

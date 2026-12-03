@@ -10,6 +10,7 @@
 //   - widths are whole twips adding up to the table width.
 import type { LayoutBlock, LayoutTable, LayoutTableCell } from './input';
 import type { TextMeasurer } from './measure';
+import { DIRECT_SPAN_SUM } from './grid-sums';
 import { cellRange, TWIP_PX, type ContentRange } from './table-autofit-measure';
 import { distributeColumns, type AutofitColumn } from './table-autofit-distribute';
 import { nestedFrameProfile } from './nested-frame-profile';
@@ -132,10 +133,22 @@ function measureColumns(
 					: [],
 			),
 		);
+	// A span that repeats one already applied (same columns, same measured range and preferred
+	// width) cannot raise anything again, so tables that repeat a wide merged cell on every row
+	// pay for it once instead of once per row.
+	const applied = new Set<string>();
 	for (const { placed, range } of spans) {
+		const key = `${placed.start}:${placed.span}:${range.minPx}:${range.maxPx}:${placed.cell.preferredWidthPx}`;
+		if (placed.cell.preferredWidthPx !== undefined && !usedPreferredSpans)
+			note(AUTOFIT_SPAN_PREFERRED_NOTE);
+		// Only wide spans are deduplicated: re-spreading a short one can still move columns by a
+		// pixel, and ordinary tables keep the widths they always had.
+		if (placed.span > DIRECT_SPAN_SUM) {
+			if (applied.has(key)) continue;
+			applied.add(key);
+		}
 		const covered = columns.slice(placed.start, placed.start + placed.span);
 		const preferred = placed.cell.preferredWidthPx;
-		if (preferred !== undefined && !usedPreferredSpans) note(AUTOFIT_SPAN_PREFERRED_NOTE);
 		const maxPx = Math.max(range.maxPx, preferred ?? 0);
 		if (range.minPx > covered.reduce((sum, column) => sum + column.minPx, 0))
 			spread(
@@ -226,12 +239,14 @@ export function resolveTableAutofit(
 				? { targetPx: autofit.widthFraction * reference }
 				: {}),
 	}).map((twips) => twips * TWIP_PX);
-	const offsets: number[] = new Array(widths.length);
+	// offsets[i] is the left edge of column i; offsets[widths.length] is the table width.
+	const offsets: number[] = new Array(widths.length + 1);
 	let runningOffset = 0;
 	for (let i = 0; i < widths.length; i++) {
 		offsets[i] = runningOffset;
 		runningOffset += widths[i]!;
 	}
+	offsets[widths.length] = runningOffset;
 	const placedRows = placedCells(table);
 	const result: LayoutTable = {
 		...table,
@@ -248,8 +263,11 @@ export function resolveTableAutofit(
 					const { start, span } = placed[cellIndex]!;
 					if (start >= widths.length) return cell;
 					const end = Math.min(widths.length, start + span);
+					// Short spans are summed directly (exact); a wide one is a difference of offsets.
 					let spanWidth = 0;
-					for (let k = start; k < end; k++) spanWidth += widths[k]!;
+					if (end - start <= DIRECT_SPAN_SUM)
+						for (let k = start; k < end; k++) spanWidth += widths[k]!;
+					else spanWidth = offsets[end]! - offsets[start]!;
 					return {
 						...cell,
 						xPx: offsets[start]!,

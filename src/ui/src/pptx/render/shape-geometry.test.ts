@@ -181,6 +181,17 @@ describe('getResolvedShapeClipPath', () => {
 });
 
 describe('buildCustomGeometryClipPath', () => {
+	it('preserves a previously rendered outline after resizing and changing the geometry', () => {
+		const diagonal = 'M 0 0 L 1 1 Z';
+		const horizontal = 'M 0 0 L 1 0 Z';
+		expect(buildCustomGeometryClipPath(diagonal, 100, 100, 200, 300)).toBe("path('M 0 0 L 2 3 Z')");
+		expect(buildCustomGeometryClipPath(diagonal, 100, 100, 400, 300)).toBe("path('M 0 0 L 4 3 Z')");
+		expect(buildCustomGeometryClipPath(horizontal, 100, 100, 200, 300)).toBe(
+			"path('M 0 0 L 2 0 Z')",
+		);
+		expect(buildCustomGeometryClipPath(diagonal, 100, 100, 200, 300)).toBe("path('M 0 0 L 2 3 Z')");
+	});
+
 	it('rescales M/L/C/Q coordinates into the element pixel box', () => {
 		const clip = buildCustomGeometryClipPath(
 			'M 0 0 C 10 20 30 40 50 60 Q 5 5 10 10 Z',

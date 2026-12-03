@@ -95,10 +95,7 @@ export function createFileActions(
 			options?.onProgress?.({ phase: 'preparing', fileName: name, completed: 0, total: 1 });
 			checkFileAbort(options?.signal);
 			// SpreadsheetML creation and serialization remain in the Excel engine.
-			const [{ createWorkbook }, { saveXlsx }] = await Promise.all([
-				import('../xlsx/workbook'),
-				import('../xlsx/write/index'),
-			]);
+			const { createWorkbook, saveXlsx } = await import('../xlsx/index');
 			checkFileAbort(options?.signal);
 			const bytes = await withFileAbort(() => saveXlsx(createWorkbook()), options?.signal);
 			ready(channelId, options);

@@ -137,8 +137,8 @@ export function parseStructuredCustomGeometry(
 
 	return buildCustomGeometryPathsFromNodes(
 		pathNodes,
-		contextWidth,
-		contextHeight,
+		shapeWidth,
+		shapeHeight,
 		variables,
 		ensureArray,
 	);

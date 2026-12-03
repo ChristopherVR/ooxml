@@ -346,6 +346,10 @@ state. Omit the collaboration configuration or leave the room to keep future edi
   formatting rule. These requests send the asset URL and standard browser metadata. Drawings and
   workbooks without those features skip the requests. If the assets are unavailable offline, the
   drawing reports an unsupported preview or the formula returns an error. File contents stay local.
+- The first Visio edit in a worker loads its editing module from the application's own origin.
+  Rendering an admitted metafile after the edit can load the bundled decoder described above.
+  Both requests carry only application asset URLs and standard browser metadata. A read-only
+  viewer skips the editing module. Editing requires the local application assets to be available.
 - Selecting a local stencil file or running a Visio stencil authoring command loads its bundled
   translations, editing code and worker from the application's own origin as needed. Those
   requests carry only the application asset URLs. The Shapes pane menus are in the app bundle.
@@ -480,6 +484,10 @@ Hyperlinks and in-product help links open only when the reader follows them.
   opens it. A host's Content Security Policy decides which sites may be framed: the OOXML Office
   suite frames none, so there the tab offers "Open externally", which opens the site in a new
   browser tab.
+- **Create workbook:** choosing this command can load the Excel engine from the app's own origin.
+  The request carries only the asset URL and standard browser metadata. The app creates the file
+  locally and uses the configured storage to share it. Leave the command unused to skip the asset
+  request. If the engine is unavailable offline, the command reports the failure before sharing.
 
 ## OOXML Office suite (`viewers/office-suite`, the GitHub Pages site and the desktop app)
 

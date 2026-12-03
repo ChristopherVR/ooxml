@@ -54,6 +54,26 @@ export function openPendingPrintWindow(preparingLabel: string): Window | null {
 	return printWindow;
 }
 
+const NO_SCRIPT_POLICY =
+	"<meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'none'; object-src 'none'; base-uri 'none'\">";
+
+/**
+ * `htmlDocument` with a policy that lets no script run in it. This window is same-origin with the
+ * app (it is opened blank and written to), so a script that slipped into the print markup would
+ * run with the app's access; no print document needs one. The policy goes as early as the markup
+ * allows (after `<head>`, else `<html>`, else the doctype) so a doctype stays first.
+ */
+export function withoutScriptPolicy(htmlDocument: string): string {
+	for (const anchor of [/<head(?:\s[^>]*)?>/iu, /<html(?:\s[^>]*)?>/iu, /^\s*<!doctype[^>]*>/iu]) {
+		const match = anchor.exec(htmlDocument);
+		if (match) {
+			const end = match.index + match[0].length;
+			return htmlDocument.slice(0, end) + NO_SCRIPT_POLICY + htmlDocument.slice(end);
+		}
+	}
+	return NO_SCRIPT_POLICY + htmlDocument;
+}
+
 /**
  * Write the final print document into an already-open print window (from
  * {@link openPendingPrintWindow}, or opened directly for a path that never
@@ -61,7 +81,7 @@ export function openPendingPrintWindow(preparingLabel: string): Window | null {
  */
 export function finishPrintWindow(printWindow: Window, htmlDocument: string): void {
 	printWindow.document.open();
-	printWindow.document.write(htmlDocument);
+	printWindow.document.write(withoutScriptPolicy(htmlDocument));
 	printWindow.document.close();
 	printWindow.focus();
 	printWhenLoaded(printWindow);

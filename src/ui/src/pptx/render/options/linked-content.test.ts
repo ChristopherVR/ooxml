@@ -99,6 +99,27 @@ describe('withholdLinkedContent', () => {
 });
 
 describe('linkedContentView', () => {
+	it('skips SmartArt layout rules while still withholding an image on the cached drawing', () => {
+		let layoutRuleReads = 0;
+		const layoutDefinition = {
+			rootNode: {
+				get children() {
+					layoutRuleReads++;
+					return [];
+				},
+			},
+		};
+		const element = {
+			type: 'smartArt',
+			smartArtData: { layoutDefinition, drawingShapes: [{ fillImageUrl: WEB }] },
+		};
+		expect(hasLinkedContent(element)).toBe(true);
+		const view = linkedContentView(element, false);
+		expect(view.smartArtData.layoutDefinition).toBe(layoutDefinition);
+		expect(view.smartArtData.drawingShapes[0]?.fillImageUrl).toBeUndefined();
+		expect(layoutRuleReads).toBe(0);
+	});
+
 	it('is the model itself once allowed', () => {
 		const model = deck();
 		expect(linkedContentView(model, true)).toBe(model);

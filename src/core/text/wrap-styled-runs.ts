@@ -1,6 +1,8 @@
 export interface WrapStyledRunsOptions {
 	/** Break an oversized word at grapheme boundaries. Otherwise it overflows intact. */
 	breakWords?: boolean;
+	/** Available width of the first line when its start differs from the remaining lines. */
+	firstLineWidth?: number;
 }
 
 interface Piece<T> {
@@ -52,6 +54,7 @@ export function wrapStyledRuns<T extends { text: string }>(
 			return sum + (Number.isFinite(advance) && advance >= 0 ? advance : 0);
 		}, 0);
 	const result: T[][] = [];
+	const lineWidth = () => (result.length ? maxWidth : (options.firstLineWidth ?? maxWidth));
 	let line: Piece<T>[] = [];
 	let spaces: Piece<T>[] = [];
 	const flush = () => {
@@ -70,14 +73,14 @@ export function wrapStyledRuns<T extends { text: string }>(
 		}
 		const separator = line.length ? spaces : [];
 		const wordWidth = width(group.pieces);
-		if (line.length && width(merged(line, [...separator, ...group.pieces])) > maxWidth) flush();
+		if (line.length && width(merged(line, [...separator, ...group.pieces])) > lineWidth()) flush();
 		else line = merged(line, separator);
 		spaces = [];
-		if (options.breakWords && wordWidth > maxWidth) {
+		if (options.breakWords && wordWidth > lineWidth()) {
 			for (const piece of group.pieces) {
 				for (const { segment } of graphemes.segment(piece.text)) {
 					const next = { ...piece, text: segment };
-					if (line.length && width(merged(line, [next])) > maxWidth) flush();
+					if (line.length && width(merged(line, [next])) > lineWidth()) flush();
 					line = merged(line, [next]);
 				}
 			}

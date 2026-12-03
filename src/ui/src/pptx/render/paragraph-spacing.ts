@@ -5,7 +5,7 @@
  * Split out of `text-paragraphs` to keep the builder focused; every binding
  * reaches it through the same barrel, so the import path is unchanged.
  */
-import type { TextStyle } from 'ooxml-core/pptx';
+import { resolveParagraphSpacingProperties, type TextStyle } from 'ooxml-core/pptx';
 
 import { proportionalLineHeight, exactPitchPoints } from './text-line-height';
 
@@ -133,29 +133,15 @@ export function resolveParagraphSpacing(input: ParagraphSpacingInput): Paragraph
 		lineSpacingReduction,
 	} = input;
 	const out: ParagraphSpacing = {};
-	const inherited = bodyStyle?.inheritedParagraphSpacing?.[input.paragraphLevel ?? 0];
-	const fallback = inherited ? { ...inherited } : bodyStyle;
-	// Element-wide edits still override the parsed baseline for all paragraphs.
-	if (inherited && fallback && bodyStyle?.resolvedParagraphGeometry) {
-		for (const key of ['paragraphSpacingBefore', 'paragraphSpacingAfter'] as const) {
-			if (bodyStyle[key] !== bodyStyle.resolvedParagraphGeometry[key]) {
-				fallback[key] = bodyStyle[key];
-			}
-		}
-		if (
-			bodyStyle.lineSpacing !== bodyStyle.resolvedParagraphGeometry.lineSpacing ||
-			bodyStyle.lineSpacingExactPt !== bodyStyle.resolvedParagraphGeometry.lineSpacingExactPt
-		) {
-			fallback.lineSpacing = bodyStyle.lineSpacing;
-			fallback.lineSpacingExactPt = bodyStyle.lineSpacingExactPt;
-		}
-	}
-
-	const before = paraProps?.paragraphSpacingBefore ?? fallback?.paragraphSpacingBefore;
+	const {
+		paragraphSpacingBefore: before,
+		paragraphSpacingAfter: after,
+		lineSpacingExactPt: exactPt,
+		lineSpacing: multiplier,
+	} = resolveParagraphSpacingProperties(paraProps, bodyStyle, input.paragraphLevel);
 	const effectiveBefore =
 		typeof before === 'number' && before > 0 && (!isFirst || spaceFirstLast) ? before : 0;
 
-	const after = paraProps?.paragraphSpacingAfter ?? fallback?.paragraphSpacingAfter;
 	const effectiveAfter =
 		typeof after === 'number' && after > 0 && (!isLast || spaceFirstLast) ? after : 0;
 
@@ -166,11 +152,6 @@ export function resolveParagraphSpacing(input: ParagraphSpacingInput): Paragraph
 		out.spaceAfterPx = effectiveAfter;
 	}
 
-	const hasOwnLineSpacing =
-		paraProps?.lineSpacing !== undefined || paraProps?.lineSpacingExactPt !== undefined;
-	const lineSource = hasOwnLineSpacing ? paraProps : fallback;
-	const exactPt = lineSource?.lineSpacingExactPt;
-	const multiplier = lineSource?.lineSpacing;
 	if (typeof exactPt === 'number' && exactPt > 0) {
 		out.lineHeight = `${exactPitchPoints(exactPt) * PT_TO_PX}px`;
 		out.runLineHeight = FIXED_SPACING_RUN_LINE_HEIGHT;

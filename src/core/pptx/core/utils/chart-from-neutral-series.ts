@@ -58,9 +58,10 @@ export function seriesFromNeutral(
 	// unrendered chart still draws something.
 	const fallbackValues = values.length > 0 ? values : categories.map((_, at) => at + 1 + index);
 	// The data-label number format when written, else the value cache's (`@sourceLinked`).
+	const cacheFormat = source?.cache?.formatCode?.trim();
 	const numberFormat =
 		series.dataLabels?.numberFormat?.formatCode.trim() ||
-		(source?.kind === 'numRef' ? source.cache?.formatCode?.trim() : undefined) ||
+		(source?.kind === 'numRef' ? cacheFormat : undefined) ||
 		undefined;
 	const xValues = neutralNumbersWithBlanks(series.xValues).map((value) => value ?? Number.NaN);
 	const bubbleSizes = neutralNumbersWithBlanks(series.bubbleSizes).map((value) => value ?? 0);
@@ -85,6 +86,7 @@ export function seriesFromNeutral(
 		...(tree.lineWidth !== undefined ? { lineWidth: tree.lineWidth } : {}),
 		...(tree.lineDashStyle ? { lineDashStyle: tree.lineDashStyle } : {}),
 		...(numberFormat ? { numberFormat } : {}),
+		...(cacheFormat && cacheFormat !== numberFormat ? { valueCacheNumberFormat: cacheFormat } : {}),
 		color: tree.color,
 		...(tree.gradientFill ? { gradientFill: tree.gradientFill } : {}),
 		...(tree.lineGradientFill ? { lineGradientFill: tree.lineGradientFill } : {}),

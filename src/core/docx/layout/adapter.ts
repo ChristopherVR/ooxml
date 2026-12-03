@@ -69,8 +69,10 @@ import {
 	addsParagraphSpacing,
 	attachesFootnotesToBodyColumns,
 	compatibilityProfile,
+	forgetsLastTabAlignment,
 	honoursLayoutInCell,
 	keepsSpaceBeforePageBreak,
+	keepsKeepNextParagraphsWhole,
 	keepsWrappingFloatsAboveBottomMargin,
 	usesModernFootnoteLayout,
 	squeezesJustifiedSpaces,
@@ -106,6 +108,7 @@ const DROP_CAP_NOTE =
 	'Drop caps are laid out as an enlarged first letter (a raised cap), not as a dropped cap.';
 const TEXT_BOX_NOTE =
 	'Text boxes whose shape cannot be drawn are shown on the editing surface but not in Print Layout.';
+const VML_SHAPE_NOTE = 'A floating VML shape with unsupported geometry was left out.';
 const EQUATION_NOTE =
 	'Equations that cannot be drawn show a marker in Print Layout instead of the typeset equation.';
 const NEXT_COLUMN_NOTE = 'A "next column" section break is laid out as a continuous section break.';
@@ -370,7 +373,9 @@ export function adaptDocumentModel(
 	const compatibility = compatibilityProfile(model);
 	const addParagraphSpacing = addsParagraphSpacing(compatibility);
 	const squeeze = squeezesJustifiedSpaces(compatibility);
+	const forgetLastTab = forgetsLastTabAlignment(compatibility);
 	const keepSpaceBeforePageBreak = keepsSpaceBeforePageBreak(compatibility);
+	const keepNextParagraphsWhole = keepsKeepNextParagraphsWhole(compatibility);
 	const keepWrappingFloatsAboveBottomMargin = keepsWrappingFloatsAboveBottomMargin(compatibility);
 	// MS-DOCX treats an omitted useWord2013TrackBottomHyphenation as true.
 	const suppressTrackBottomHyphenation =
@@ -400,7 +405,7 @@ export function adaptDocumentModel(
 			tableStyles: model.tableStyles,
 			theme: model.theme,
 			fontFallbacks: model.fontFallbacks,
-			compatibilityKey: `${addParagraphSpacing ? 1 : 0}${squeeze ? 1 : 0}${keepSpaceBeforePageBreak ? 1 : 0}${keepWrappingFloatsAboveBottomMargin ? 1 : 0}${compatibility.doNotExpandShiftReturn ? 1 : 0}${honoursLayoutInCell(compatibility) ? 1 : 0}${model.compatibilityMode ?? ''}`,
+			compatibilityKey: `${addParagraphSpacing ? 1 : 0}${squeeze ? 1 : 0}${keepSpaceBeforePageBreak ? 1 : 0}${keepWrappingFloatsAboveBottomMargin ? 1 : 0}${compatibility.doNotExpandShiftReturn ? 1 : 0}${forgetLastTab ? 1 : 0}${honoursLayoutInCell(compatibility) ? 1 : 0}${model.compatibilityMode ?? ''}`,
 			defaultTabStopTwips: model.defaultTabStopTwips,
 			formFieldShading: model.formFieldShading,
 			overrideTableStyleFontSizeAndJustification: model.overrideTableStyleFontSizeAndJustification,
@@ -543,6 +548,7 @@ export function adaptDocumentModel(
 		const image = run.image;
 		// A text box is drawn through its frame; one whose geometry cannot be drawn is not.
 		if (image?.unsupported === 'Text box' && !image.shape) reportOnce(TEXT_BOX_NOTE);
+		if (image?.vmlFloat && image.unsupported === 'Legacy VML drawing') reportOnce(VML_SHAPE_NOTE);
 		const rule = image?.horizontalRule;
 		const object =
 			equation ??
@@ -744,6 +750,7 @@ export function adaptDocumentModel(
 		paragraph: Paragraph,
 		markLabel?: string,
 		tableStyle?: TableStyleConditionalFormatting,
+		suppressAutoBefore = false,
 	): LayoutParagraph {
 		const resolved =
 			catalog || tableStyle?.paragraph
@@ -803,9 +810,10 @@ export function adaptDocumentModel(
 		const taggedRuns = edges ? adaptBlockContentControlTags(runs, edges) : runs;
 		const markRun = () =>
 			adaptRun(paragraphMarkRun(paragraph), paragraph.style, undefined, tableStyleRun);
-		const mark = runs.some((run) => !run.hidden && (run.text || run.object))
-			? undefined
-			: markRun();
+		const hasText = runs.some((run) => !run.hidden && (run.object || /[^ \t\n]/.test(run.text)));
+		const hasLineBreak =
+			hasText && runs.some((run) => !run.hidden && (run.breakAfter || run.text.includes('\n')));
+		const mark = !hasText || hasLineBreak ? markRun() : undefined;
 		const legacyPictureLeading =
 			compatibility.generation !== 'modern' &&
 			(resolved.lineSpacingRule ?? 'auto') === 'auto' &&
@@ -820,6 +828,7 @@ export function adaptDocumentModel(
 			...(!squeeze ? { squeezeJustifiedSpaces: false as const } : {}),
 			...(compatibility.generation === 'modern' ? { usePictureRunFontForLeading: true } : {}),
 			...(resolved.snapToGrid === false ? { snapToGrid: false as const } : {}),
+			...(forgetLastTab ? { forgetLastTabAlignment: true } : {}),
 			// Measured in Word 16: distributed paragraphs still expand lines ending in a soft break.
 			...(compatibility.doNotExpandShiftReturn && resolved.justification !== 'distribute'
 				? { doNotExpandShiftReturn: true }
@@ -859,7 +868,10 @@ export function adaptDocumentModel(
 					resolved.align ??
 					(isDisplayEquationParagraph(paragraph) ? 'center' : undefined),
 				direction: resolved.direction,
-				spacingBeforeTwips: autoSpaced(resolved.spacingBeforeAuto, resolved.spacingBeforeTwips),
+				spacingBeforeTwips:
+					suppressAutoBefore && resolved.spacingBeforeAuto && !addParagraphSpacing
+						? twips(0)
+						: autoSpaced(resolved.spacingBeforeAuto, resolved.spacingBeforeTwips),
 				spacingAfterTwips: autoSpaced(resolved.spacingAfterAuto, resolved.spacingAfterTwips),
 				lineSpacingTwips: resolved.lineSpacingTwips,
 				lineSpacingRule: resolved.lineSpacingRule,
@@ -1026,6 +1038,7 @@ export function adaptDocumentModel(
 					...(footnoteSeparators ? { footnoteSeparators } : {}),
 					...(addParagraphSpacing ? { addParagraphSpacing: true } : {}),
 					...(keepSpaceBeforePageBreak ? { keepSpaceBeforePageBreak: true } : {}),
+					...(keepNextParagraphsWhole ? { keepNextParagraphsWhole: true as const } : {}),
 					endsDocument: true as const,
 					...(suppressTrackBottomHyphenation ? { suppressTrackBottomHyphenation } : {}),
 					...(keepWrappingFloatsAboveBottomMargin
@@ -1151,6 +1164,7 @@ export function adaptDocumentModel(
 				: {}),
 			...(addParagraphSpacing ? { addParagraphSpacing: true } : {}),
 			...(keepSpaceBeforePageBreak ? { keepSpaceBeforePageBreak: true } : {}),
+			...(keepNextParagraphsWhole ? { keepNextParagraphsWhole: true as const } : {}),
 			...(!nextSection ? { endsDocument: true as const } : {}),
 			...(ignoredBreakRun !== -1 && ignoredBreak === 'column'
 				? { endsWithIgnoredColumnBreak: true as const }

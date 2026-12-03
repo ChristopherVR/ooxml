@@ -2,6 +2,7 @@ import { geometryChangedCells, type VisioGeometryEdit } from './edit-commands';
 import type { VisioPackage } from './package';
 import { analyzeVisioFormula, visioFormulaCachedValue } from './formula';
 import { fail } from './package-common';
+import { forEachDescendantNS } from '../xml/index';
 import { VISIO_NS, VISIO_LEGACY_NS, attribute, children } from './sheet';
 import { createVisioDependencyQuery } from './edit-recalculate';
 import {
@@ -74,6 +75,19 @@ function cells(sheet: Element): Map<string, Element> {
 	}
 	return result;
 }
+/**
+ * The descendants of `root` that are `Shape` elements of its namespace, in document order:
+ * what `getElementsByTagNameNS` returns, without building a live list per page.
+ */
+function descendantShapes(root: Element): Element[] {
+	const found: Element[] = [];
+	forEachDescendantNS(
+		root,
+		(el) => el.localName === 'Shape' && el.namespaceURI === root.namespaceURI,
+		(el) => found.push(el),
+	);
+	return found;
+}
 function hasMasterShape(root: Element): boolean {
 	const stack: Element[] = [root];
 	while (stack.length) {
@@ -120,7 +134,7 @@ export async function assertGeometryPackageScope(
 		if (!group) continue;
 		groupResizePages.add(command.pageId);
 		groupResizeShapes.add(group);
-		for (const member of Array.from(group.getElementsByTagNameNS(group.namespaceURI!, 'Shape'))) {
+		for (const member of descendantShapes(group)) {
 			check();
 			groupResizeShapes.add(member);
 			for (const cell of ['PinX', 'PinY', 'Width', 'Height', 'LocPinX', 'LocPinY'])
@@ -263,7 +277,7 @@ export async function assertGeometryPackageScope(
 		for (const command of commands) {
 			const root = roots.get(command.pageId);
 			if (!root) continue;
-			const target = Array.from(root.getElementsByTagNameNS(root.namespaceURI!, 'Shape')).find(
+			const target = descendantShapes(root).find(
 				(shape) => attribute(shape, 'ID') === command.shapeId,
 			);
 			if (target?.hasAttribute('MasterShape') && !target.hasAttribute('Master'))
@@ -384,7 +398,7 @@ export async function assertGeometryPackageScope(
 		);
 	}
 	for (const [pageId, root] of roots) {
-		const shapes = Array.from(root.getElementsByTagNameNS(root.namespaceURI!, 'Shape'));
+		const shapes = descendantShapes(root);
 		const shapeIds = new Set(shapes.map((shape) => attribute(shape, 'ID')));
 		for (const command of commands)
 			if (

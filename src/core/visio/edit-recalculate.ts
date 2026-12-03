@@ -4,6 +4,8 @@ import { fail } from './package-common';
 import { analyzeVisioFormula, visioFormulaCachedValue, type VisioFormulaValue } from './formula';
 import { plainShapeText } from './edit-recalculate-text';
 import { VisioPackageError } from './package-common';
+import { namesOtherSheet, visioRecalculationContext } from './edit-recalculate-context';
+import { reachableRoots } from './edit-recalculate-reach';
 import {
 	indexCells,
 	key,
@@ -20,7 +22,17 @@ export function recalculateVisioCells(
 	changed: readonly VisioCellKey[],
 	options: VisioRecalculationOptions = {},
 ): readonly string[] {
-	const cells = indexCells(roots, { scope: 'affected', follow: true, ...options });
+	// Cells depend only on cells of their own page (every key carries its page), so the
+	// recalculation reads just the pages the edit touches; the other pages cannot be reached.
+	const context = options.context ?? visioRecalculationContext(roots);
+	const reach = reachableRoots(roots, changed, context, options.check);
+	const cells = indexCells(reach.roots, {
+		scope: 'affected',
+		follow: true,
+		looseFormulas: reach.loose,
+		...(context ? { context } : {}),
+		...options,
+	});
 	const reverse = new Map<string, string[]>();
 	for (const [id, item] of cells)
 		for (const dependency of item.dependencies) {
@@ -31,7 +43,17 @@ export function recalculateVisioCells(
 	const affected = new Set(changed.map(key));
 	// A formula that may read cells it does not name is reached by every edit on its page.
 	const editedPages = new Set(changed.map((cell) => cell.pageId));
-	for (const [id, item] of cells) if (item.opaque && editedPages.has(item.pageId)) affected.add(id);
+	for (const [id, item] of cells)
+		if (
+			(item.opaque &&
+				// A page that reads the edited set is treated like an edited page; a page that is only
+				// read is reached only by a formula that names another page or the document.
+				(!reach.loose.has(item.pageId) ||
+					editedPages.has(item.pageId) ||
+					namesOtherSheet(item.node?.getAttribute('F') ?? null))) ||
+			item.crossUnresolved
+		)
+			affected.add(id);
 	const pending = [...affected];
 	const maxAffected = bound(options.maxAffectedCells, 10_000);
 	for (let i = 0; i < pending.length; i++) {

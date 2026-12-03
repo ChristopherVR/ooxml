@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CellRange } from '../address';
 import { getValue, putCell } from '../cells';
 import type { CellValue, ConditionalRule, DifferentialStyle, Workbook } from '../model';
@@ -268,6 +268,33 @@ describe('conditional format rules', () => {
 		expect(cf.at(3, 0)?.dataBar).toMatchObject({ fraction: 0.1, color: '#638EC6', negative: true });
 	});
 
+	it('renders fixed data bars without reading other rows in the format range', () => {
+		const wb = column(
+			[25, 50, 75],
+			[
+				{
+					type: 'dataBar',
+					min: { type: 'num', value: '0' },
+					max: { type: 'formula', value: '100' },
+					color: { rgb: '638EC6' },
+					priority: 1,
+				},
+			],
+			1_048_575,
+		);
+		const rows = wb.sheets[0]!.rows;
+		const keys = vi.spyOn(rows, 'keys');
+		const get = vi.spyOn(rows, 'get');
+		try {
+			expect(evaluator(wb).at(0, 0)?.dataBar?.fraction).toBeCloseTo(0.3);
+			expect(keys).not.toHaveBeenCalled();
+			expect(get.mock.calls).toEqual([[0]]);
+		} finally {
+			keys.mockRestore();
+			get.mockRestore();
+		}
+	});
+
 	it('hides values for showValue=0 bars', () => {
 		const wb = column(
 			[5],
@@ -474,5 +501,49 @@ describe('conditional formats with the real calc engine', () => {
 		const engine = createCalcEngine(wb);
 		const cf = createConditionalFormatEvaluator(wb, 0, (f, at) => engine.evaluate(f, at));
 		expect([0, 1, 2].map((r) => cf.at(r, 0) !== undefined)).toEqual([false, true, true]);
+	});
+});
+
+describe('conditional-format statistics work counts', () => {
+	const rules = (...r: Partial<ConditionalRule>[]): ConditionalRule[] =>
+		r.map((x, i) => ({ priority: i + 1, style: RED, ...x }) as ConditionalRule);
+	const work = (wb: Workbook, cells: number[]) => {
+		const log: string[] = [];
+		const cf = createConditionalFormatEvaluator(wb, 0, tinyEvaluate(wb), {
+			translate,
+			onStatistics: (w) => log.push(w),
+		});
+		for (const r of cells) cf.at(r, 0);
+		return log;
+	};
+	const scale: Partial<ConditionalRule> = {
+		type: 'colorScale',
+		thresholds: [{ type: 'min' }, { type: 'max' }],
+		colors: [{ rgb: 'FF0000' }, { rgb: '00FF00' }],
+	} as Partial<ConditionalRule>;
+
+	it('does no work until a cell in range needs it', () => {
+		const wb = column([1, 2, 3], rules(scale), 2);
+		expect(work(wb, [])).toEqual([]);
+		expect(work(wb, [50])).toEqual([]);
+	});
+
+	it('scans a range once for min and max and never sorts or tallies', () => {
+		const wb = column([1, 5, 3, 9], rules(scale));
+		expect(work(wb, [0, 1, 2, 3, 0, 1])).toEqual(['scan']);
+	});
+
+	it('sorts once for top-N and tallies once for duplicates, however many cells ask', () => {
+		const top = { type: 'top10', rank: 2 } as Partial<ConditionalRule>;
+		const dup = { type: 'duplicateValues' } as Partial<ConditionalRule>;
+		const wb = column([4, 4, 7, 9], rules(top, dup));
+		expect(work(wb, [0, 1, 2, 3, 3, 2])).toEqual(['scan', 'sort', 'counts']);
+	});
+
+	it('recomputes only on a new evaluator, which sees the edit', () => {
+		const wb = column([1, 2, 3], rules({ type: 'aboveAverage' } as Partial<ConditionalRule>));
+		expect(evaluator(wb).at(2, 0)?.style).toBe(RED);
+		putCell(wb.sheets[0]!, 2, 0, { value: 0 });
+		expect(evaluator(wb).at(2, 0)).toBeUndefined();
 	});
 });

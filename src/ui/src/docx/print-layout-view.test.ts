@@ -46,6 +46,44 @@ describe('createPrintLayoutController', () => {
 		controller.disconnect();
 	});
 
+	it('mounts a reopened document before the existing selection layer', () => {
+		const controller = createPrintLayoutController(document.createElement('div'), () => {});
+		controller.relayoutNow(model());
+		const oldPage = controller.pageElements()[0]!;
+		const overlay = document.createElement('div');
+		controller.element.append(overlay);
+
+		controller.reset();
+		controller.relayoutNow(model());
+
+		expect(controller.element.firstElementChild).toBe(controller.pageElements()[0]?.parentElement);
+		expect(controller.element.lastElementChild).toBe(overlay);
+		expect(controller.element.contains(oldPage)).toBe(false);
+	});
+
+	it('keeps existing page shells while rendering changed pages and removing surplus pages', () => {
+		const controller = createPrintLayoutController(document.createElement('div'), () => {});
+		const original = model();
+		original.blocks = [
+			...original.blocks,
+			{ type: 'paragraph', id: 'p2', pageBreakBefore: true, runs: [{ text: 'Second sheet' }] },
+		];
+		try {
+			controller.relayoutNow(original);
+			const [first, second] = controller.pageElements();
+			expect(second?.textContent).toContain('Second sheet');
+			const updated = { ...original, blocks: model().blocks };
+			updated.blocks = [{ type: 'paragraph', id: 'p1', runs: [{ text: 'Updated first sheet' }] }];
+			controller.relayoutNow(updated);
+			expect(controller.pageElements()).toEqual([first]);
+			expect(controller.pageElements()[0]).toBe(first);
+			expect(first?.textContent).toContain('Updated first sheet');
+			expect(controller.element.contains(second!)).toBe(false);
+		} finally {
+			controller.disconnect();
+		}
+	});
+
 	it('shows revision decorations in All Markup and joins deleted marks in No Markup', () => {
 		const deleted = { kind: 'delete' as const, author: 'Author', id: '1' };
 		const inserted = { kind: 'insert' as const, author: 'Author', id: '2' };

@@ -3,6 +3,12 @@
 All notable changes to this package, newest first. Major releases are written by hand; the other
 entries are generated from [Conventional Commits](https://www.conventionalcommits.org).
 
+## [2.1.2](https://github.com/ChristopherVR/ooxml/releases/tag/visio-vanilla-viewer@2.1.2) - 2026-12-02
+
+### Chores
+
+- **scripts:** Group flat scripts into subdirectories and remove redundant mobile check ([75d7aea](https://github.com/ChristopherVR/ooxml/commit/75d7aea4c42b344e30b825e1678c7c37ec97e02a))
+
 ## [2.1.1](https://github.com/ChristopherVR/ooxml/releases/tag/visio-vanilla-viewer@2.1.1) - 2026-12-01
 
 ### Bug Fixes

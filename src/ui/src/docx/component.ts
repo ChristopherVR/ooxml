@@ -479,6 +479,7 @@ export class DocxEditorElement extends DocxEditorApi {
 		core.inserts.reset();
 		drawTab()?.resetDraw(core);
 		core.formatDialogs.closeAll();
+		core.shell.printLayout?.reset();
 		core.dirtyState.set(false);
 	}
 }

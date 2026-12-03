@@ -78,9 +78,14 @@ export interface PdfOutlineItem {
 }
 
 export const num = (value: number): string => {
+	if (Number.isSafeInteger(value)) return String(value);
 	if (!Number.isFinite(value)) return '0';
 	const text = value.toFixed(4);
-	return text.includes('.') ? text.replace(/\.?0+$/, '') || '0' : text;
+	const decimal = text.indexOf('.');
+	if (decimal === -1) return text;
+	let end = text.length;
+	while (end > decimal + 1 && text[end - 1] === '0') end--;
+	return end === text.length ? text : text.slice(0, end === decimal + 1 ? decimal : end);
 };
 
 /** A PDF text string: a literal for printable ASCII, else UTF-16BE hex with a byte order mark. */

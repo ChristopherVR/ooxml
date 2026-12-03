@@ -122,6 +122,10 @@ export interface InlineImage {
 export interface WatermarkSpec {
 	text: string;
 	fontFamily?: string;
+	/** VML text-path face weight. Omitted uses the regular face. */
+	bold?: boolean;
+	/** VML text-path fit setting. Word's standard watermark shape fits by default. */
+	fitShape?: boolean;
 	/** `#rrggbb`. */
 	color: string;
 	/** Drawn at half opacity. */

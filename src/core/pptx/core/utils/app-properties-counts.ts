@@ -40,32 +40,43 @@ export function toAppTitleEntries(titles: string[]): string[] {
 	});
 }
 
-function relationshipsOf(parsed: XmlObject): XmlObject[] {
-	const root = parsed['Relationships'] as XmlObject | undefined;
-	const raw = root?.['Relationship'];
-	if (Array.isArray(raw)) {
-		return raw as XmlObject[];
-	}
-	return raw && typeof raw === 'object' ? [raw as XmlObject] : [];
+interface AppRelationship {
+	readonly type: string;
+	readonly target: string;
 }
 
-const parsedRelsCache = new WeakMap<JSZip.JSZipObject, XmlObject[]>();
+function relationshipsOf(parsed: XmlObject): AppRelationship[] {
+	const root = parsed['Relationships'] as XmlObject | undefined;
+	const raw = root?.['Relationship'];
+	const nodes = Array.isArray(raw) ? raw : raw && typeof raw === 'object' ? [raw] : [];
+	return nodes.map((entry: XmlObject) => ({
+		type: String(entry['@_Type'] ?? ''),
+		target: String(entry['@_Target'] ?? ''),
+	}));
+}
+
+const parsedRelsCache = new WeakMap<object, { parser: object; relationships: AppRelationship[] }>();
+
+/** Keep the relationship fields the property writer uses, from an unaltered package part. */
+export function rememberAppRelationships(entry: object, parser: object, parsed: XmlObject): void {
+	parsedRelsCache.set(entry, { parser, relationships: relationshipsOf(parsed) });
+}
 
 async function readRelationships(
 	zip: JSZip,
 	parser: XMLParser,
 	path: string,
-): Promise<XmlObject[] | undefined> {
+): Promise<AppRelationship[] | undefined> {
 	const file = zip.file(path);
 	if (!file) {
 		return undefined;
 	}
 	const cached = parsedRelsCache.get(file);
-	if (cached) {
-		return cached;
+	if (cached?.parser === parser) {
+		return cached.relationships;
 	}
 	const rels = relationshipsOf(parser.parse(await file.async('string')) as XmlObject);
-	parsedRelsCache.set(file, rels);
+	parsedRelsCache.set(file, { parser, relationships: rels });
 	return rels;
 }
 
@@ -108,11 +119,10 @@ export async function listSlideParts(
 	}
 	const slideTargets: Array<{ slidePath: string; slideDir: string; relsPath: string }> = [];
 	for (const rel of presentationRels) {
-		const type = String(rel['@_Type'] ?? '');
-		if (!type.endsWith(SLIDE_REL_TYPE_SUFFIX)) {
+		if (!rel.type.endsWith(SLIDE_REL_TYPE_SUFFIX)) {
 			continue;
 		}
-		const slidePath = resolveTarget('ppt', String(rel['@_Target'] ?? ''));
+		const slidePath = resolveTarget('ppt', rel.target);
 		const slash = slidePath.lastIndexOf('/');
 		const slideDir = slidePath.slice(0, slash);
 		const relsPath = `${slideDir}/_rels/${slidePath.slice(slash + 1)}.rels`;
@@ -129,11 +139,10 @@ export async function listSlideParts(
 		const diagramDataPaths: string[] = [];
 		for (let j = 0; j < slideRels.length; j++) {
 			const rel = slideRels[j]!;
-			const relType = String(rel['@_Type'] ?? '');
-			if (notesPath === undefined && relType.endsWith(NOTES_SLIDE_REL_TYPE_SUFFIX)) {
-				notesPath = resolveTarget(slideDir, String(rel['@_Target'] ?? ''));
-			} else if (relType.endsWith(DIAGRAM_DATA_REL_TYPE_SUFFIX)) {
-				diagramDataPaths.push(resolveTarget(slideDir, String(rel['@_Target'] ?? '')));
+			if (notesPath === undefined && rel.type.endsWith(NOTES_SLIDE_REL_TYPE_SUFFIX)) {
+				notesPath = resolveTarget(slideDir, rel.target);
+			} else if (rel.type.endsWith(DIAGRAM_DATA_REL_TYPE_SUFFIX)) {
+				diagramDataPaths.push(resolveTarget(slideDir, rel.target));
 			}
 		}
 		entries[i] = {

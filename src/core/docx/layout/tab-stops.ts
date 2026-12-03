@@ -12,6 +12,8 @@ export interface TabPlacement {
 	leader?: LayoutTabStop['leader'];
 	/** The text after the tab fills the line from it, its end flush with the line's right limit. */
 	flush?: true;
+	/** An aligned custom stop whose width a legacy line may omit when aligning. */
+	forgetAlignment?: true;
 }
 
 /**
@@ -30,17 +32,19 @@ export function placeTab(
 	beforeDecimalPx: number,
 	defaultStopPx = DEFAULT_TAB_STOP_PX,
 	rightEdgePx = Infinity,
+	options?: { listSuffix?: boolean; forgetLastAlignment?: true },
 ): TabPlacement {
-	const epsilon = 0.5;
+	const reaches = (stop: number) =>
+		options?.listSuffix ? stop >= positionPx - 1e-6 : stop > positionPx + 0.5;
 	const custom = stops
 		.filter((stop) => stop.align !== 'clear' && stop.align !== 'bar')
 		.sort((a, b) => a.posPx - b.posPx)
-		.find((stop) => stop.posPx > positionPx + epsilon);
+		.find((stop) => reaches(stop.posPx));
 	// The hanging indent is a stop of its own: a custom stop past it does not take the tab (#422).
 	const hangingFirst =
 		hangingStopPx !== undefined &&
-		hangingStopPx > positionPx + epsilon &&
-		(!custom || hangingStopPx < custom.posPx - epsilon);
+		reaches(hangingStopPx) &&
+		(!custom || hangingStopPx < custom.posPx - (options?.listSuffix ? 1e-6 : 0.5));
 	if (custom && !hangingFirst) {
 		const rightAligned = custom.align === 'right' || custom.align === 'end';
 		const stopPx =
@@ -61,10 +65,11 @@ export function placeTab(
 		return {
 			widthPx: Math.max(0, distance - shift),
 			...(shift > 0 && distance >= shift ? { endPx: end - lead } : {}),
+			...(options?.forgetLastAlignment && shift > 0 ? { forgetAlignment: true } : {}),
 			...(custom.leader && custom.leader !== 'none' ? { leader: custom.leader } : {}),
 		};
 	}
-	if (hangingFirst) return { widthPx: hangingStopPx - positionPx };
+	if (hangingFirst) return { widthPx: Math.max(0, hangingStopPx - positionPx) };
 	if (defaultStopPx <= 0) return { widthPx: 0 };
 	// Guard against IEEE-754 rounding when positionPx lands on a multiple of defaultStopPx (#606).
 	const next = (Math.floor((positionPx + 1e-6) / defaultStopPx) + 1) * defaultStopPx;

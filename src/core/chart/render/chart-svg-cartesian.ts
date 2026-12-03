@@ -115,8 +115,9 @@ export function cartesianAxes(
 			? Math.max(0, ...labels.map((label) => chartTextWidth(label, valueAttrs, options))) +
 				(histogram ? 8.2 : waterfall ? 7.4 : columnMargin || combo ? 2.4 : 3.0)
 			: labelW;
+	const secondLabelsVisible = second !== undefined && chartAxisLabels(model.axes?.secondary);
 	const secondW = second
-		? valueLabels
+		? secondLabelsVisible
 			? calcPlot
 				? Math.max(0, ...secondLabels.map((label) => chartTextWidth(label, valueAttrs, options))) +
 					8.2
@@ -176,6 +177,12 @@ export function cartesianAxes(
 				? Math.max(0, ...labels.map((label) => chartTextWidth(label, valueAttrs, printOptions)))
 				: undefined,
 			categoryLabels,
+			...(secondLabelsVisible && {
+				secondaryLabelWidth: Math.max(
+					0,
+					...secondLabels.map((label) => chartTextWidth(label, valueAttrs, printOptions)),
+				),
+			}),
 			legendLabelWidth: Math.max(
 				0,
 				...model.series.map(({ name }) =>
@@ -361,11 +368,11 @@ export function cartesianAxes(
 			out.push(
 				axisGridlines(model, model.axes.secondary, second.ticks, frame.secondary, plot, false),
 			);
-		if (chartAxisLabels(model.axes?.secondary))
+		if (secondLabelsVisible)
 			second.ticks.forEach((t, i) =>
 				out.push(
 					text(
-						plot.x + plot.w + (combo ? 9.4 : 4),
+						plot.x + plot.w + (combo ? 9.4 : printPlot ? valueSize * 0.92 : 4),
 						valueLabelY(frame.secondary!(t)) + valueSize * (combo ? 0.37 : 0.3),
 						secondLabels[i] ?? '',
 						{

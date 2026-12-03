@@ -20,7 +20,7 @@ export function children(node: Element | undefined, name: string): Element[] {
 }
 export function child(node: Element | undefined, name: string): Element | undefined {
 	if (!node) return undefined;
-	for (let cur = node.firstChild; cur; cur = cur.nextSibling) {
+	for (const cur of node.childNodes) {
 		if (isVisioElement(cur) && cur.localName === name) return cur;
 	}
 	return undefined;
@@ -90,7 +90,7 @@ function addCell(cells: Cells, cell: Element): void {
 }
 export function readCells(node: Element): Cells {
 	const cells: Cells = new Map();
-	for (let cur = node.firstChild; cur; cur = cur.nextSibling) {
+	for (const cur of node.childNodes) {
 		if (isVisioElement(cur) && cur.localName === 'Cell') addCell(cells, cur);
 	}
 	return cells;
@@ -100,7 +100,7 @@ function readSection(section: Element): [string, Section] {
 	const index = metadata(attribute(section, 'IX') ?? '0', 256, 'Section index');
 	const sectionCells: Cells = new Map();
 	const rows = new Map<string, Row>();
-	for (let cur = section.firstChild; cur; cur = cur.nextSibling) {
+	for (const cur of section.childNodes) {
 		if (!isVisioElement(cur)) continue;
 		if (cur.localName === 'Cell') {
 			addCell(sectionCells, cur);
@@ -132,7 +132,7 @@ export function readSheet(node: Element | undefined): Sheet {
 	if (!node) return { cells: new Map(), sections: new Map() };
 	const cells: Cells = new Map();
 	const sections = new Map<string, Section>();
-	for (let cur = node.firstChild; cur; cur = cur.nextSibling) {
+	for (const cur of node.childNodes) {
 		if (!isVisioElement(cur)) continue;
 		if (cur.localName === 'Cell') {
 			addCell(cells, cur);
@@ -145,14 +145,14 @@ export function readSheet(node: Element | undefined): Sheet {
 }
 function readShapesFromContainer(container: Element): RawShape[] {
 	const shapes: RawShape[] = [];
-	for (let cur = container.firstChild; cur; cur = cur.nextSibling) {
+	for (const cur of container.childNodes) {
 		if (!isVisioElement(cur) || cur.localName !== 'Shape') continue;
 		const cells: Cells = new Map();
 		const sections = new Map<string, Section>();
 		let text: Element | undefined;
 		let foreignData: Element | undefined;
 		let childShapesContainer: Element | undefined;
-		for (let sCur = cur.firstChild; sCur; sCur = sCur.nextSibling) {
+		for (const sCur of cur.childNodes) {
 			if (!isVisioElement(sCur)) continue;
 			const local = sCur.localName;
 			if (local === 'Cell') {

@@ -40,6 +40,23 @@ fails when:
 - a measurement has no limit (a new entry point or screen), or a limit has no measurement (one
   was removed).
 
+### Shared areas are counted in every entry that loads them
+
+A package budget follows an entry's relative imports and its imports of the package's own entries
+(`import ... from 'ooxml-core/geometry'`), each file once, so it is what a consumer that loads only
+that entry downloads. An ESM bundle takes the geometry preset shape data and the SmartArt engine
+from their published entries instead of inlining a private copy
+(`src/core/scripts/shared-area-entries.ts`; only the `geometry` and `diagram` areas, also for the
+root entry), so a host that loads several products downloads each once, and the suite budgets
+measure exactly that. A single entry that loads one of them (`docx`, `pptx`, `xlsx`) pays for the
+whole entry of the area, which carries its own copies of the small `xml`, `opc` and `drawingml` code.
+Redirected files are the ones the area index re-exports, with `export *` or by name. When you add an
+area to the list, check the suite screens that load only a small part of it (Visio, Teams): a bundler
+keeps every export any importer uses, so a flat entry shared with a big consumer can make those
+screens heavier, which is why `chart` is not on the list yet. `bun run build` fails when a bundle
+imports a name an entry does not export, or a default import from one
+(`scripts/checks/check-area-entry-imports.mjs`).
+
 ### When CI runs them
 
 The `perf-budgets` job runs whenever the plan's `budgets` flag is set (`scripts/ci/ci-plan.mjs`):
@@ -85,6 +102,56 @@ assert the count. They run with the unit suite of their area whenever its code c
 | Excel row refit recalculates only dependents                            | `src/core/xlsx/edit/session-rows.test.ts`                     | full recalculations and rebuilds          |
 | PowerPoint rail reads scrolling once per frame and fills rows in budget | `src/ui/src/pptx/render/virtualized-list.test.ts`             | reads, window changes and fills per frame |
 | The tab strip scrolls only when its selection or tabs change            | `src/ui/src/navigation.test.ts`                               | `scrollIntoView` calls                    |
+
+Additional round-trip and rendering tests cover the work removed from common edit paths:
+
+- Word, Excel, PowerPoint, and Visio saves carry untouched compressed ZIP entries through the
+  shared OPC writer. The ZIP archive tests cover byte preservation. Chart and SmartArt readers
+  use the shared read-only XML parser. SmartArt loads independent parts in parallel and reuses
+  cached layout definitions.
+  `src/core/opc/zip-archive.test.ts` and `src/core/diagram/diagram.test.ts`.
+- Excel saves keep, per open workbook, the serialized XML of large plain sheets (at most 100,000
+  cells each) and a compressed-part memo capped at 32 MiB of raw part bytes plus their compressed
+  copies; both are released with the workbook. `src/core/xlsx/write/sheet-data-cache.test.ts`.
+- Word loads main story XML with the read-only parser. Repeated plain-text saves reuse the
+  editable tree, source ID scans, and successful checks of unchanged body blocks. Tests check
+  parser and validation calls and compare warm save bytes with a fresh save.
+  `src/core/docx/save-reproducible.test.ts` and `src/core/docx/load-work.test.ts`.
+- Word Print Layout keeps page shells across edits and reuses the contents of unchanged plain
+  pages. Loading a document drops the previous layout. Tests check shell reuse during edits,
+  reflow after font loading, and saved notes and tables after reopening.
+  `src/ui/src/docx/print-layout-view.test.ts`, `e2e/docx/editor-lifecycle.spec.ts`, and
+  `e2e/docx/table-keep-lines.spec.ts`.
+- The vector PDF writer reuses font and opacity resource IDs, shares text objects across
+  adjoining runs, and formats coordinates without regular expressions. Tests check each run's
+  position, paint color, and font after export.
+  `src/core/pdf/write/pdf-vector-size.test.ts` and `src/core/docx/pdf-export/export-pdf.test.ts`.
+- Excel reads common scalar rows directly and uses the existing XML reader for other rows. It
+  streams criteria and aggregate work, skips range statistics for fixed conditional-format
+  thresholds, and reuses cell and header nodes during pixel scrolling.
+  `src/core/xlsx/read/sheet-data-source.test.ts`, `src/core/xlsx/layout/cf.test.ts`, and
+  `src/ui/src/xlsx/grid/split-switch.test.ts`.
+- PowerPoint reuses load-time structural, relationship, and text counts on first save. Tests
+  count ZIP entry inflations and compare the saved slide XML. The fingerprint test also counts
+  visits to a shared subtree and checks that a later edit changes the digest.
+  `src/core/pptx/core/core/runtime/load-part-reader-runtime.test.ts` and
+  `src/core/pptx/core/core/runtime/slide-fingerprint.test.ts`.
+- PowerPoint reads the duration of an MP3, or of an MP4 whose `moov` box precedes its media
+  data, from the first kilobytes of the part when the archive's central directory gives its size,
+  instead of inflating a deflated multi-megabyte part at load. Anything else reads the whole part
+  as before. The test asserts how many bytes are requested and that the duration equals the
+  whole-file one. An MP4 whose `moov` box comes after the media data is deferred to the
+  whole-part read, since each prefix read restarts inflation at byte 0.
+  `src/core/pptx/core/utils/media-duration-prefix.test.ts`.
+- Visio reuses the edit worker, reads drawing parts with the read-only parser, and keeps the
+  visible SVG when an edit changes a different page. A text-sizing test checks reads of an
+  unrelated page during a real package rewrite.
+  `src/core/visio/edit-text-size.test.ts` and `src/ui/src/visio/viewer-canvas.test.ts`.
+
+The PowerPoint browser build shares chunks with its editor entry points, and the SmartArt layout
+entry uses the shared built-in catalogue. Teams loads the Excel package when it needs to open a
+workbook. Visio's parse worker loads the edit engine on demand. The package and suite route budgets
+above cover these entry points.
 
 ## Timings
 

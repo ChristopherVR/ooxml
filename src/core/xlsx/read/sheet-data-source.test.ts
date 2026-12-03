@@ -43,13 +43,17 @@ function readBothWays(xml: string, source?: SourceIndex) {
 	const domData = elements(parseXml(xml).documentElement).find(
 		(node) => node.localName === 'sheetData',
 	) as XmlElement;
-	const read = (rows: Iterable<XmlElement>) => {
+	const read = (rows: Iterable<XmlElement>, plain?: NonNullable<typeof split>['plain']) => {
 		const warnings: string[] = [];
 		const sheet = createWorksheet('S', 1);
-		readSheetData(context(warnings, source), rows, sheet);
+		readSheetData(context(warnings, source), rows, sheet, plain);
 		return { rows: sheet.rows, rowInfo: sheet.rowInfo, warnings };
 	};
-	return { split, dom: read(elements(domData)), lite: split ? read(split.rows) : undefined };
+	return {
+		split,
+		dom: read(elements(domData)),
+		lite: split ? read(split.rows, split.plain) : undefined,
+	};
 }
 
 /** The rows the light reader takes from a part, or undefined when the DOM must read it. */
@@ -87,6 +91,36 @@ describe('splitSheetData', () => {
 
 	const sheet = (root: string, data: string, prefix = '') =>
 		`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<${prefix}worksheet ${root}><${prefix}sheetData>${data}</${prefix}sheetData><${prefix}pageMargins left="0.7"/></${prefix}worksheet>`;
+	it('passes only the unrecognized suffix to the XML row reader', () => {
+		const scalarRows = [
+			'<row r="1" spans="1:2"><c r="A1"><v>-0</v></c><c r="B1" t="b"><v>1</v></c></row>',
+			'<row r="3"><c r="A3"><v>2.1e+4</v></c><c r="B3"><v>1</v></c></row>',
+		].join('');
+		const complex = [
+			'<row><c><f t="shared" si="1">10^2</f><v>100</v></c></row>',
+			'<row><c><f t="shared" si="1"/><v>100</v></c></row>',
+			'<row r="1"><c r="C1" t="inlineStr"><is><t>mixed</t></is></c></row>',
+		].join('');
+		const xml = sheet(`xmlns="${NS.x}"`, scalarRows + complex);
+		const { split, dom, lite } = readBothWays(xml);
+		expect(lite).toEqual(dom);
+		if (!split?.plain) throw new Error('Expected the scalar path');
+		const { data, rowsFrom } = split.plain;
+		const offsets: number[] = [];
+		const parsed = createWorksheet('S', 1);
+		readSheetData(context([]), split.rows, parsed, {
+			data,
+			rowsFrom(offset) {
+				offsets.push(offset);
+				return rowsFrom(offset);
+			},
+		});
+		expect(offsets).toEqual([scalarRows.length]);
+		expect(parsed.rows.get(0)?.get(0)?.value).toBe(-0);
+		expect(parsed.rows.get(0)?.get(2)?.value).toBe('mixed');
+		expect(parsed.rows.get(3)?.get(0)?.formula).toBe('10^2');
+		expect(parsed.rows.get(4)?.get(0)?.formula).toBe('10^2');
+	});
 	const CELLS = [
 		'<row r="1" spans="1:4" ht="20" customHeight="1" x14ac:dyDescent="0.25">',
 		'<c r="A1" t="inlineStr"><is><t xml:space="preserve"> a &amp; b\r\n</t></is></c>',

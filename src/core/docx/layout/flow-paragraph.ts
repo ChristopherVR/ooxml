@@ -1,6 +1,6 @@
 import type { PageCursor } from './page-cursor';
 import { adjustForWidowOrphan, widowControlEnabled } from './keep-rules';
-import { floatExceedsBottomLimit } from './floats';
+import { floatExceedsBottomLimit, hasCrowdedFloatAnchor } from './floats';
 import type { ParagraphLayoutResult } from './paragraph-layout';
 import type { LayoutParagraph, LayoutSection } from './input';
 import type { LayoutColumnBox, LayoutFootnoteBox, LayoutLine, LayoutParagraphBox } from './result';
@@ -110,9 +110,17 @@ export function placeParagraph(
 	)
 		? continuation[0]?.sourceStart
 		: undefined;
+	const floats = paragraph.floats;
+	const crowdedAnchor =
+		placement.keepWrappingFloatsAboveBottomMargin &&
+		floats &&
+		hasCrowdedFloatAnchor(
+			floats,
+			cursor.page.widthPx - cursor.page.marginLeftPx - cursor.page.marginRightPx,
+		);
 	if (
 		cursor.hasPageContent &&
-		paragraph.floats?.some(
+		floats?.some(
 			(float) =>
 				(continuationStart === undefined ||
 					float.sourceOffset === undefined ||
@@ -128,6 +136,7 @@ export function placeParagraph(
 					layout.lines,
 					float,
 					placement.keepWrappingFloatsAboveBottomMargin,
+					crowdedAnchor,
 				),
 		)
 	) {

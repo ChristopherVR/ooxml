@@ -100,9 +100,7 @@ try {
 	await worker.terminate();
 }
 
-const editName = assets.find((file) => /^edit-worker-.*\.js$/.test(file));
-assert.ok(editName, 'Production edit worker bundle must exist');
-const editWorker = startWorker(editName);
+let editWorker = startWorker(name);
 const editTimeout = setTimeout(() => {
 	editWorker.terminate();
 	throw new Error('Edit worker bundle smoke test timed out');
@@ -116,12 +114,25 @@ try {
 	await editReply();
 	const fixture = new Uint8Array(await createVsdxFixture('Source text'));
 	// Fixture's source page and local shape IDs are known fixture-owned identifiers.
-	let response = editReply();
-	editWorker.postMessage({
+	const edit = {
+		kind: 'edit',
 		bytes: fixture.buffer,
 		edits: [{ type: 'replace-plain-text', pageId: '1', shapeId: '1', text: 'Edited & <inert>' }],
-	});
-	const edited = await response;
+	};
+	let response = editReply();
+	editWorker.postMessage(edit);
+	let edited = await response;
+	if (registryRuntime && edited.ok && !edited.bytes) {
+		// Older registry runtimes read the initial message as a parse request and edit separately.
+		const editName = assets.find((file) => /^edit-worker-.*\.js$/.test(file));
+		assert.ok(editName, 'Legacy production edit worker bundle must exist');
+		await editWorker.terminate();
+		editWorker = startWorker(editName);
+		await editReply();
+		response = editReply();
+		editWorker.postMessage(edit);
+		edited = await response;
+	}
 	assert.equal(edited.ok, true, edited.message);
 	assert.equal(edited.document.pages[0].shapes[0].text.plainText, 'Edited & <inert>');
 	assert.ok(edited.bytes instanceof Uint8Array);
@@ -129,6 +140,7 @@ try {
 	assert.ok(edited.diagnostics.some((note) => note.code === 'edit-caches-not-recalculated'));
 	response = editReply();
 	editWorker.postMessage({
+		kind: 'edit',
 		bytes: edited.bytes.buffer,
 		edits: [{ type: 'replace-plain-text', pageId: '1', shapeId: '1', text: 'Edited & <inert>' }],
 	});
@@ -138,6 +150,7 @@ try {
 	assert.deepEqual(unchanged.bytes, edited.bytes);
 	response = editReply();
 	editWorker.postMessage({
+		kind: 'edit',
 		bytes: fixture.buffer,
 		edits: [{ type: 'replace-plain-text', pageId: '1', shapeId: 'missing', text: 'Rejected' }],
 	});
@@ -147,6 +160,7 @@ try {
 	response = editReply();
 	const metafile = new Uint8Array(await createMetafileFixture());
 	editWorker.postMessage({
+		kind: 'edit',
 		bytes: metafile.buffer,
 		edits: [
 			{ type: 'replace-plain-text', pageId: '1', shapeId: '1', text: 'Edited alongside EMF' },
@@ -192,6 +206,7 @@ try {
 			assert.ok(snapshot.shapes[0].xml.includes('Source text'));
 			response = editReply();
 			editWorker.postMessage({
+				kind: 'edit',
 				bytes: fixture.buffer,
 				edits: [
 					{

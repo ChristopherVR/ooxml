@@ -4,6 +4,7 @@ import {
 	buildContentTypesXml,
 	buildRelationshipsXml,
 	relationshipsPartFor,
+	CompressedPartMemo,
 	writeZipIncrementalSync,
 	type RelationshipInput,
 } from '../../opc/index';
@@ -70,6 +71,9 @@ export class PackageWriter {
 	private readonly verbatim = new Map<string, string>();
 	/** Steps that finish the zipped package (chart pictures stored through the shared allocator). */
 	private readonly finishers: ((zip: JSZip) => Promise<unknown>)[] = [];
+
+	/** Compressed parts of the earlier saves of this document, reused for the parts that did not change. */
+	compressedParts?: CompressedPartMemo;
 
 	constructor(readonly source: SourceIndex | undefined) {}
 
@@ -214,7 +218,10 @@ export class PackageWriter {
 					updates.set(name, this.parts.get(name) ?? '');
 				}
 			}
-			return writeZipIncrementalSync(base, updates, deletes, { level: 3 });
+			return writeZipIncrementalSync(base, updates, deletes, {
+				level: 3,
+				...(this.compressedParts ? { compressedParts: this.compressedParts } : {}),
+			});
 		}
 
 		updates.set('[Content_Types].xml', contentTypes);
@@ -222,7 +229,10 @@ export class PackageWriter {
 			const name = names[i]!;
 			updates.set(name, this.parts.get(name) ?? '');
 		}
-		return writeZipIncrementalSync(null, updates, undefined, { level: 3 });
+		return writeZipIncrementalSync(null, updates, undefined, {
+			level: 3,
+			...(this.compressedParts ? { compressedParts: this.compressedParts } : {}),
+		});
 	}
 
 	private async buildWithJsZip(): Promise<Uint8Array> {

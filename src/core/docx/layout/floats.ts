@@ -1,6 +1,6 @@
-import type { LayoutFloat } from './input';
+import type { LayoutColumns, LayoutFloat, LayoutParagraph } from './input';
 import type { LayoutColumnBox, LayoutFloatBox, LayoutLine, LayoutPageBox } from './result';
-import { wrapsText } from './wrap';
+import { floatExclusion, wrapsText } from './wrap';
 
 export const FLOAT_WRAP_NOTE =
 	'Text wraps around floating pictures on their largest side, or on both sides of a square, tight or through picture whose wrapText is bothSides (all use the picture’s rectangle, not its outline); lines continuing onto a later page keep their wrapped widths.';
@@ -98,6 +98,25 @@ function verticalSpan(from: FloatFrame['relativeFromV'], frames: FloatFrames): S
 export function isParagraphAnchoredV(float: Pick<FloatFrame, 'relativeFromV'>): boolean {
 	const rel = float.relativeFromV;
 	return rel === undefined || rel === 'paragraph' || rel === 'line';
+}
+
+/** A top-and-bottom object starting with its paragraph can reserve room as the paragraph flows. */
+export function paragraphStartWraps(
+	paragraph: LayoutParagraph,
+	columns: LayoutColumns | undefined,
+): LayoutFloat[] | undefined {
+	// An object reaching another column, or an out-of-flow frame, still needs page-wide wrapping.
+	if (!paragraph.floats?.length || paragraph.textFrame || (columns?.count ?? 1) > 1) return;
+	const floats = paragraph.floats.filter(
+		(float) =>
+			float.wrap === 'topAndBottom' &&
+			(float.sourceOffset ?? 0) === 0 &&
+			(!float.relativeFromV || float.relativeFromV === 'paragraph') &&
+			(float.alignV === 'top' || (!float.alignV && !float.offsetYPx && !float.offsetYPercent)) &&
+			float.relativeFromH !== 'character' &&
+			!float.textBox,
+	);
+	return floats.length ? floats : undefined;
 }
 
 /**
@@ -249,6 +268,19 @@ export function floatOrigin(
 	return { xPx: originXPx, yPx: originYPx };
 }
 
+/** Word's modern layout moves crowded mixed-layer anchors with their autofitted text boxes. */
+export function hasCrowdedFloatAnchor(floats: readonly LayoutFloat[], textWidth: number): boolean {
+	return (
+		floats.length >= 4 &&
+		floats.some((float) => float.behindText) &&
+		floats.reduce(
+			(width, float) =>
+				width + (wrapsText(float) ? floatExclusion({ ...float, xPx: 0, yPx: 0 }).widthPx : 0),
+			0,
+		) >= textWidth
+	);
+}
+
 /**
  * Only a wrapping float positioned from its paragraph or line can force its anchor to the
  * next page. Legacy modes allow the bottom margin; beyond the paper edge this check defers
@@ -261,15 +293,28 @@ export function floatExceedsBottomLimit(
 	lines: readonly LayoutLine[],
 	float: LayoutFloat,
 	keepWrappingFloatsAboveBottomMargin = false,
+	crowdedAnchor = false,
 ): boolean {
 	if (!wrapsText(float) || !isParagraphAnchoredV(float)) return false;
-	// A shape autofitted to its text can extend past its anchor page without moving the paragraph.
-	if (float.textBox?.autofit === 'shape') return false;
+	const containsTable = float.textBoxLayout?.blocks.some((block) => block.kind === 'table');
 	const frames = pageFrames(page, column, paragraph, anchorPoint(lines, float.sourceOffset));
 	const { yPx, heightPx } = placeInFrames(float, frames);
 	const limit = keepWrappingFloatsAboveBottomMargin
 		? page.heightPx - page.marginBottomPx
 		: page.heightPx;
+	if (float.textBox?.autofit === 'shape') {
+		// Ordinary autofitted text boxes can extend past the anchor. Moving a table-bearing box
+		// that fits on a fresh page keeps its rows within the printable area.
+		if (!crowdedAnchor && !containsTable) return false;
+		const fresh = pageFrames(
+			page,
+			column,
+			{ topPx: page.marginTopPx, heightPx: paragraph.heightPx },
+			anchorPoint(lines, float.sourceOffset),
+		);
+		const placed = placeInFrames(float, fresh);
+		if (placed.yPx + placed.heightPx > limit) return false;
+	}
 	return yPx + heightPx > limit;
 }
 

@@ -4,6 +4,15 @@ All notable changes to this viewer's packages, newest first. Each section names 
 released that day; the full history of each package is in its own `CHANGELOG.md`
 (`packages/<name>/`, `mcp/`, `server/`).
 
+## 2026-12-02
+
+_Releases: openteams-server@2.0.2_
+
+### Dependencies
+
+- **deps:** Bump the production-minor-and-patch group across 1 directory with 12 updates ([65fb26d](https://github.com/ChristopherVR/ooxml/commit/65fb26db5a45a0adb1ebbafe4b1c301b014ac308))
+- **deps:** Merge the production dependency updates ([#532](https://github.com/ChristopherVR/ooxml/issues/532)) ([70baded](https://github.com/ChristopherVR/ooxml/commit/70badeda72462d78cea78d17a3b69b5eaf74b45d))
+
 ## 2026-11-28
 
 _Releases: openteams-react-viewer@2.0.2, openteams-vue-viewer@2.0.2, openteams-angular-viewer@2.0.2, openteams-svelte-viewer@2.0.2, openteams-solid-viewer@2.0.2, openteams-vanilla-viewer@2.0.2_

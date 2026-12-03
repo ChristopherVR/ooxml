@@ -26,17 +26,32 @@ export async function resolveMediaUrls(
 		collectMediaElements(slide.elements, mediaElements);
 	}
 	const urls = new Map<string, string>();
+	const byPath = new Map<string, Map<string | undefined, Promise<boolean>>>();
 	await Promise.all(
 		mediaElements.map(async (mediaElement) => {
-			const resolved = await resolveMediaElementSource(mediaElement, handler);
-			if (resolved.missing || !resolved.mediaPath || !resolved.url) {
+			const path = mediaElement.mediaPath;
+			if (!path) {
 				mediaElement.mediaMissing = true;
 				return;
 			}
-			urls.set(resolved.mediaPath, resolved.url);
-			if (resolved.isBlobUrl) {
-				blobUrls.push(resolved.url);
+			const mime =
+				mediaElement.mediaType === 'audio' || mediaElement.mediaType === 'video'
+					? mediaElement.mediaMimeType || ''
+					: undefined;
+			let variants = byPath.get(path);
+			if (!variants) byPath.set(path, (variants = new Map()));
+			let pending = variants.get(mime);
+			if (!pending) {
+				pending = resolveMediaElementSource(mediaElement, handler).then((resolved) => {
+					if (resolved.url) {
+						urls.set(path, resolved.url);
+						if (resolved.isBlobUrl) blobUrls.push(resolved.url);
+					}
+					return resolved.missing;
+				});
+				variants.set(mime, pending);
 			}
+			if (await pending) mediaElement.mediaMissing = true;
 		}),
 	);
 

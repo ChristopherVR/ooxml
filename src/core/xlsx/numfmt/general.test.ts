@@ -25,3 +25,19 @@ describe('formatGeneral', () => {
 		expect(formatGeneral(value)).toBe(expected);
 	});
 });
+
+describe('formatGeneral whole-number fast path', () => {
+	it('matches the digit path for whole numbers around the width limit', () => {
+		const cases: [number, string][] = [
+			[0, '0'],
+			[-0, '0'],
+			[7, '7'],
+			[-42, '-42'],
+			[99999999999, '99999999999'],
+			[-99999999999, '-99999999999'],
+			[100000000000, '1E+11'],
+			[123456789012, '1.23457E+11'],
+		];
+		for (const [value, text] of cases) expect(formatGeneral(value)).toBe(text);
+	});
+});

@@ -65,6 +65,20 @@ export class SharedStringTable {
 		return id;
 	}
 
+	/** The id a plain text already has, without adding it or counting a reference. */
+	peek(text: string): number | undefined {
+		return this.plainIndex.get(text) ?? this.index.get(tElement(text));
+	}
+
+	/** How many cells and headers have referenced the table so far (the `count` attribute). */
+	get referenceCount(): number {
+		return this.references;
+	}
+
+	set referenceCount(count: number) {
+		this.references = count;
+	}
+
 	get size(): number {
 		return this.items.length;
 	}

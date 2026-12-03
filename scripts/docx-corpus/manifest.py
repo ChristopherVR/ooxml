@@ -63,7 +63,7 @@ def document_url(sample, row):
 
 
 def write_manifest(path, sample):
-    path.write_text(json.dumps(sample, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
+    path.write_text(json.dumps(sample, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8", newline="\n")
 
 
 def rank(value):
@@ -182,6 +182,8 @@ def main():
     fixtures = actions.add_parser("add-libreoffice")
     fixtures.add_argument("--manifest", type=Path, required=True)
     fixtures.add_argument("--count-per-collection", type=int, default=48)
+    regressions = actions.add_parser("select-writer-regressions")
+    regressions.add_argument("--manifest", type=Path, required=True)
     download = actions.add_parser("fetch")
     download.add_argument("directory", type=Path)
     download.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
@@ -201,6 +203,11 @@ def main():
         source, rows = libreoffice.select(build_opener(NoRedirect()), args.count_per_collection)
         superdoc = sample.pop("documents")
         write_manifest(args.manifest, sample | {"libreOffice": source, "documents": superdoc + rows})
+        return 0
+    if args.action == "select-writer-regressions":
+        excluded_ids = {row["id"] for row in docs(DEFAULT_MANIFEST)}
+        source, rows = libreoffice.select_regressions(build_opener(NoRedirect()), excluded_ids)
+        write_manifest(args.manifest, {"libreOffice": source, "documents": rows})
         return 0
     if args.limit is not None and args.limit < 1:
         parser.error("The download limit must be positive.")

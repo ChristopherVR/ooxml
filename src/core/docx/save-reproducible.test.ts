@@ -32,44 +32,50 @@ afterEach(() => {
 });
 
 describe('reproducible Word saves', () => {
-	it('uses the loaded DOM once across concurrent edits and preserves other markup', async () => {
-		const part = 'word/document.xml';
-		const extension = '<x:keep/>';
-		const declaration = '<?xml version="1.0"?>\r\n';
-		const zip = await JSZip.loadAsync(await save());
-		const xml = await zip.file(part)?.async('string');
-		const source =
-			declaration + xml?.replace('<w:body>', '<w:body xmlns:x="urn:test">' + extension);
-		zip.file(part, source);
-		const original = await zip.generateAsync({ type: 'uint8array' });
-		const parser = vi.spyOn(DOMParser.prototype, 'parseFromString');
-		try {
-			const loaded = await loadDocx(original);
-			const sourceParses = () => parser.mock.calls.filter(([xml]) => xml === source).length;
-			const edit = (text: string) => ({
-				...loaded.model,
-				blocks: [{ type: 'paragraph' as const, id: loaded.model.blocks[0]!.id, runs: [{ text }] }],
-			});
-			const saveEdit = (text: string) => loaded.save(edit(text), undefined, { now: NOW });
-			expect(await loaded.save()).toEqual(original);
-			expect(sourceParses()).toBe(1);
-			const [first, second] = await Promise.all([saveEdit('First'), saveEdit('Second')]);
-			expect(sourceParses()).toBe(2);
-			for (const [bytes, text] of [
-				[first, 'First'],
-				[second, 'Second'],
-			] as const) {
-				const saved = await (await JSZip.loadAsync(bytes)).file(part)?.async('string');
-				expect(saved?.startsWith(declaration)).toBe(true);
-				expect(saved).toContain(extension);
-				expect(saved).toContain(`<w:t>${text}</w:t>`);
+	it.each([false, true])(
+		'keeps saves independent and preserves markup (fallback %s)',
+		async (fallback) => {
+			const part = 'word/document.xml';
+			const extension = fallback ? '<?test fallback?><x:keep/>' : '<x:keep/>';
+			const declaration = '<?xml version="1.0"?>\r\n';
+			const zip = await JSZip.loadAsync(await save());
+			const xml = await zip.file(part)?.async('string');
+			const source =
+				declaration + xml?.replace('<w:body>', '<w:body xmlns:x="urn:test">' + extension);
+			zip.file(part, source);
+			const original = await zip.generateAsync({ type: 'uint8array' });
+			const parser = vi.spyOn(DOMParser.prototype, 'parseFromString');
+			try {
+				const loaded = await loadDocx(original);
+				const sourceParses = () => parser.mock.calls.filter(([xml]) => xml === source).length;
+				const edit = (text: string) => ({
+					...loaded.model,
+					blocks: [
+						{ type: 'paragraph' as const, id: loaded.model.blocks[0]!.id, runs: [{ text }] },
+					],
+				});
+				const saveEdit = (text: string) => loaded.save(edit(text), undefined, { now: NOW });
+				expect(await loaded.save()).toEqual(original);
+				// The read-only parser avoids allocating the editable tree until a changed save.
+				expect(sourceParses()).toBe(fallback ? 1 : 0);
+				const [first, second] = await Promise.all([saveEdit('First'), saveEdit('Second')]);
+				expect(sourceParses()).toBe(2);
+				for (const [bytes, text] of [
+					[first, 'First'],
+					[second, 'Second'],
+				] as const) {
+					const saved = await (await JSZip.loadAsync(bytes)).file(part)?.async('string');
+					expect(saved?.startsWith(declaration)).toBe(true);
+					expect(saved).toContain(extension);
+					expect(saved).toContain(`<w:t>${text}</w:t>`);
+				}
+				expect(await saveEdit('First')).toEqual(first);
+				expect(sourceParses()).toBe(2);
+			} finally {
+				parser.mockRestore();
 			}
-			expect(await saveEdit('First')).toEqual(first);
-			expect(sourceParses()).toBe(3);
-		} finally {
-			parser.mockRestore();
-		}
-	});
+		},
+	);
 
 	it('gives identical bytes for the same now and seed at different times', async () => {
 		vi.useFakeTimers({ toFake: ['Date'] });
@@ -80,6 +86,44 @@ describe('reproducible Word saves', () => {
 		expect(Buffer.from(second).equals(Buffer.from(first))).toBe(true);
 		const view = new DataView(first.buffer, first.byteOffset);
 		expect(view.getUint16(12, true)).toBe(0x21);
+	});
+
+	it('reuses a plain text body without carrying a reverted paragraph into a later save', async () => {
+		const original = model();
+		original.blocks.push({ type: 'paragraph', id: 'p2', runs: [{ text: 'Control' }] });
+		const bytes = await saveDocx(original, undefined, { now: NOW });
+		const initial = await loadDocx(bytes);
+		const modelWith = (text: string, other = 'Control'): DocumentModel => ({
+			...initial.model,
+			blocks: [text, other].map((value, index) => ({
+				type: 'paragraph',
+				id: initial.model.blocks[index]!.id,
+				runs: [{ text: value }],
+			})),
+		});
+		const part = 'word/document.xml';
+		const source = await (await JSZip.loadAsync(bytes)).file(part)?.async('string');
+		const parser = vi.spyOn(DOMParser.prototype, 'parseFromString');
+		try {
+			await initial.save(modelWith('First'), undefined, { now: NOW });
+			const second = await initial.save(modelWith('Second'), undefined, { now: NOW });
+			expect(parser.mock.calls.filter(([xml]) => source === xml)).toHaveLength(1);
+			const cold = await loadDocx(bytes);
+			expect(second).toEqual(await cold.save(modelWith('Second'), undefined, { now: NOW }));
+			const reverted = await initial.save(modelWith('Hello', 'Other edit'), undefined, {
+				now: NOW,
+			});
+			const expected = await cold.save(modelWith('Hello', 'Other edit'), undefined, { now: NOW });
+			expect(reverted).toEqual(expected);
+			expect((await loadDocx(reverted)).model.blocks[0]).toMatchObject({
+				runs: [{ text: 'Hello' }],
+			});
+			expect(await initial.save()).toEqual(bytes);
+			const reloaded = await loadDocx(second);
+			expect(reloaded.model.blocks[0]).toMatchObject({ runs: [{ text: 'Second' }] });
+		} finally {
+			parser.mockRestore();
+		}
 	});
 
 	it('draws the data store item id from the source, at random by default', async () => {

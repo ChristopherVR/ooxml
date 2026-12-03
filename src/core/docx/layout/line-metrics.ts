@@ -1,3 +1,4 @@
+import { normaliseFamily } from '../../text/symbol-font-names';
 import { fontMetrics, type LayoutFontSpec, type TextMeasurer } from './measure';
 import type { BreakToken } from './text-breaks';
 import type { LayoutParagraph, LayoutRun } from './input';
@@ -110,36 +111,30 @@ export function lineMetrics(
 	paragraph: LayoutParagraph,
 	measurer: TextMeasurer,
 ): { heightPx: number; baselinePx: number; extraBelowPx: number; uncountedPx: number } {
-	const empty = placed.length
+	// Spaces and tabs alone have the metrics of an empty line (#648).
+	const hasText = placed.some(
+		({ token }) =>
+			(token.kind === 'word' || token.kind === 'object') && !paragraph.runs[token.runIndex]?.marker,
+	);
+	const markFont = hasText
 		? undefined
-		: fontMetrics(measurer, paragraph.emptyLineFont ?? fonts[0] ?? fontOf({ text: '' }));
-	let above = empty?.ascent ?? 0;
-	let below = empty?.descent ?? 0;
+		: (paragraph.emptyLineFont ?? fonts[0] ?? fontOf({ text: '' }));
+	const mark = markFont ? fontMetrics(measurer, markFont) : undefined;
+	let above = mark?.ascent ?? 0;
+	let below = mark?.descent ?? 0;
 	// Tags Word does not count when it breaks a line (#415) keep their place above the baseline but
 	// add nothing to the paragraph's height (#427): the lift is returned as `uncountedPx`, and the
 	// paragraph takes it off its last line, not off the line that holds the tag (#434).
 	let countedAbove = above;
 	let objectAscent = 0;
 	let objectDescent = 0;
-	let textSizePx = 0;
-	let marker: { above: number; below: number; sizePx: number } | undefined;
-	// A run that holds only spaces or tabs does not make a line taller than its other text (#393, #602).
-	const spaceOnly = (token: BreakToken) =>
-		(token.kind === 'space' || token.kind === 'tab') &&
-		!paragraph.runs[token.runIndex]?.text.trim();
-	const hasText = placed.some(
-		({ token }) => !spaceOnly(token) && !paragraph.runs[token.runIndex]?.marker,
-	);
-	// An empty numbered paragraph is at least as tall as its paragraph mark's font (#603).
-	if (!empty && !hasText && paragraph.emptyLineFont) {
-		const markMetrics = fontMetrics(measurer, paragraph.emptyLineFont);
-		above = Math.max(above, markMetrics.ascent);
-		below = Math.max(below, markMetrics.descent);
-		countedAbove = Math.max(countedAbove, markMetrics.ascent);
-	}
+	let textSizePx = markFont?.sizePx ?? 0;
+	let marker: { above: number; below: number; sizePx: number; symbol: boolean } | undefined;
 	for (const { token } of placed) {
 		const run = paragraph.runs[token.runIndex];
-		if (hasText && spaceOnly(token)) continue;
+		// A run that holds only spaces or tabs does not make a line taller than its text (#393, #602).
+		if ((token.kind === 'space' || token.kind === 'tab') && (!hasText || !run?.text.trim()))
+			continue;
 		const metrics = run?.object?.noteSeparator
 			? fontMetrics(measurer, fonts[token.runIndex] ?? fontOf(run))
 			: undefined;
@@ -150,7 +145,7 @@ export function lineMetrics(
 			? ptToPx(run.fontSizePt ?? DEFAULT_FONT_SIZE_PT)
 			: (fonts[token.runIndex]?.sizePx ?? 0);
 		if (run?.marker) {
-			marker = { ...extent, sizePx };
+			marker = { ...extent, sizePx, symbol: normaliseFamily(run.fontFamily) === 'symbol' };
 			continue;
 		}
 		if (token.kind === 'object' && !metrics) {
@@ -164,12 +159,13 @@ export function lineMetrics(
 		if (!run?.contentControlTagUncounted) countedAbove = Math.max(countedAbove, extent.above);
 	}
 	countedAbove = Math.min(countedAbove, above);
-	// A list label that raises the baseline keeps the text's descent when that is deeper (#395:
-	// Word takes the larger descent of the label and the text at the same size), and an
-	// oversized label adds room above the text without increasing its descent.
+	// An oversized label or Symbol bullet adds room above the text without increasing its descent.
+	// In an empty numbered item, the paragraph mark takes the place of the text (#632).
 	if (marker && marker.above > above) {
 		const markerDescent =
-			textSizePx && marker.sizePx > textSizePx ? below : Math.max(marker.below, below);
+			marker.symbol || (textSizePx && marker.sizePx > textSizePx)
+				? below
+				: Math.max(marker.below, below);
 		below = Math.max(markerDescent, objectDescent, above + below - marker.above);
 		above = marker.above;
 		countedAbove = Math.max(countedAbove, above);

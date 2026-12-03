@@ -52,6 +52,26 @@ it('cancels and ignores late responses from an obsolete worker', async () => {
 	await next;
 	expect(first.terminate).toHaveBeenCalledOnce();
 });
+
+it('reuses a successful worker and stops it after 15 seconds idle', async () => {
+	vi.useFakeTimers();
+	const worker = fake();
+	const factory = vi.fn(() => worker);
+	const edit = createWorkerEditor(factory);
+	const first = edit(new Uint8Array([1]), [command]);
+	worker.onmessage?.({ data: { ...response(), keepAlive: true } } as MessageEvent);
+	await first;
+	expect(worker.terminate).not.toHaveBeenCalled();
+	await vi.advanceTimersByTimeAsync(14_000);
+	const second = edit(new Uint8Array([2]), [command]);
+	await vi.advanceTimersByTimeAsync(2_000);
+	expect(worker.terminate).not.toHaveBeenCalled();
+	worker.onmessage?.({ data: { ...response(), keepAlive: true } } as MessageEvent);
+	await second;
+	expect(factory).toHaveBeenCalledOnce();
+	await vi.advanceTimersByTimeAsync(15_000);
+	expect(worker.terminate).toHaveBeenCalledOnce();
+});
 it('terminates workers at the hard timeout', async () => {
 	vi.useFakeTimers();
 	const worker = fake(),

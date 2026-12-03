@@ -15,7 +15,11 @@ export function layoutBorderedRow(
 	page?: LayoutPageBox,
 ): RowLayout {
 	const reserved =
-		profile !== undefined && (profile.leftPx > 0 || profile.rightPx > 0 || profile.bottomPx > 0);
+		profile !== undefined &&
+		(profile.leftPx > 0 ||
+			profile.rightPx > 0 ||
+			profile.bottomPx > 0 ||
+			row.cells.some((cell) => cell.borders?.top || cell.borders?.bottom));
 	const layout = layoutRow(
 		row,
 		width,
@@ -35,10 +39,11 @@ export function layoutBorderedRow(
 		heightPx: layout.heightPx + bottom,
 		...(layout.minimumHeightPx ? { minimumHeightPx: layout.minimumHeightPx + bottom } : {}),
 		borderBottomPx: bottom,
-		cellPadding: row.cells.map((cell) => ({
-			top: (cell.padding?.top ?? 0) + (cell.borders?.top?.widthPx ?? 0),
-			bottom: (cell.padding?.bottom ?? 0) + (cell.borders?.bottom?.widthPx ?? 0),
-		})),
+		cellPadding:
+			layout.cellPadding?.map((padding, index) => ({
+				top: padding.top,
+				bottom: padding.bottom + (row.cells[index]?.borders?.bottom?.widthPx ?? 0),
+			})) ?? [],
 	};
 }
 
