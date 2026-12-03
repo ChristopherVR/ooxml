@@ -51,7 +51,8 @@ const value = (name, fallback) => (argv.includes(name) ? argv[argv.indexOf(name)
 const full = flag('--full');
 const browser = full || flag('--browser');
 const base = value('--base', 'origin/main');
-const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
+const git = (...args) =>
+	execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }).trim();
 
 /** Commands of a viewer's verify list that only `--browser` or `--full` runs. */
 const BROWSER = /playwright|test:browser|e2e/;
