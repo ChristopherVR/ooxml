@@ -551,6 +551,10 @@ Teams has its own list in [teams-parity.md](teams-parity.md).
       stream is smaller. The embedded image pixels in `tdf130804` match Word's image.
 - [x] **P2** Recompress standard PDF JPEGs in the native Word profile at their original dimensions.
       The decoded samples match the Word PDFs for the baseline and progressive probes.
+- [x] **P2** Standard PDF export downsamples dense PNG and GIF picture axes at 275 ppi or higher.
+      Native resolution and alpha-mask probes verify the output dimensions and 16.16 area filter.
+- [ ] **P2** Match the remaining resampled RGB values, transparent bitmap encoding decisions and
+      grouped picture extents such as the 145-pixel sample height in `WPGbodyPr`.
 - [x] **P2** Fit uncropped PDF bitmaps proportionally inside whole-twip bounds and write inline
       image origins on Word's point grid. Ten native exports verify the dimensions, including #490.
 - [x] **P2** Read VML picture crop edges into the shared picture fill. The cropped bitmap in

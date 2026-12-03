@@ -7,7 +7,7 @@ import { loadDocx } from '../index';
 import { createFakeMeasurer } from '../layout/index';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { encodeJpeg } from '../../drawingml/raster-resample';
-import { PdfVectorPage } from '../../pdf/write/pdf-vector';
+import { buildVectorPdf, PdfVectorPage } from '../../pdf/write/pdf-vector';
 import {
 	anchor,
 	CHART_PARTS,
@@ -180,6 +180,47 @@ describe('exportDocxPdf graphics', () => {
 		const qtable = data.indexOf(Uint8Array.of(0xff, 0xdb));
 		expect(qtable).toBeGreaterThan(0);
 		expect(data[qtable + 5]).toBe(8);
+	});
+
+	it.each([
+		[549, 549],
+		[550, 399],
+	])(
+		'uses Word’s 275 ppi cutoff for a %s pixel wide PNG independently of its height',
+		async (sourceWidth, width) => {
+			const picture = { partName: 'bitmap', contentType: 'image/png', widthPx: 192, heightPx: 144 };
+			const pictures = new DocxPdfPictures(
+				new Map([[picture.partName, rgbPng(sourceWidth, 330)]]),
+				undefined,
+				new DocxPdfReportBuilder(),
+			);
+			await pictures.prepare([picture]);
+			expect(pictures.resource(picture.partName)).toMatchObject({ width, height: 330 });
+		},
+	);
+
+	it('area-averages the soft mask on the same 16.16 grid as Word', async () => {
+		const width = 600;
+		const height = 450;
+		const rgba = new Uint8Array(width * height * 4);
+		for (let y = 0; y < height; y += 37)
+			for (let x = 0; x < width; x += 41) rgba.set([159, 104, 49, 255], (y * width + x) * 4);
+		const picture = { partName: 'bitmap', contentType: 'image/png', widthPx: 192, heightPx: 144 };
+		const pictures = new DocxPdfPictures(
+			new Map([[picture.partName, Uint8Array.of(1)]]),
+			() => ({ width, height, rgba }),
+			new DocxPdfReportBuilder(),
+		);
+		await pictures.prepare([picture]);
+		const resource = pictures.resource(picture.partName);
+		expect(resource).toMatchObject({ width: 399, height: 299 });
+		const nativeMaskIndices = [0, 27, 54, 55, 81, 82, 109];
+		expect(nativeMaskIndices.map((index) => resource?.alpha?.data[index])).toEqual([
+			113, 113, 80, 33, 35, 78, 113,
+		]);
+		const page = new PdfVectorPage(612, 792);
+		pictures.draw(page, picture, 10, 20);
+		expect(inspect(buildVectorPdf([page])).raw).toContain('/Matte [0 0 0]');
 	});
 
 	it.each([

@@ -185,7 +185,7 @@ describe('Word PDF export with LibreOffice regression fixtures', () => {
 
 	it.each([
 		['testWPGtextboxes', ['image1.png'], ['39×29']],
-		['WPGbodyPr', ['image1.png'], ['865×613']],
+		['WPGbodyPr', ['image1.png'], ['204×144']],
 		['fdo76591', ['image1.emf', 'image2.emf', 'image3.png'], []],
 		['tdf48658_transparentOLEheader', ['image1.jpeg'], []],
 	] as const)('loads and draws pictures in %s (#625)', async (name, files, dimensions) => {

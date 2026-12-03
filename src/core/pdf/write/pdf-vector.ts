@@ -51,7 +51,7 @@ export interface PdfImageResource {
 	/** Optional PDF `/Decode` array entries (e.g. inverted CMYK `[1 0 1 0 1 0 1 0]`). */
 	decode?: readonly number[];
 	/** Optional 8-bit alpha plane of the same pixel size. */
-	alpha?: { data: Uint8Array; filter?: 'FlateDecode' };
+	alpha?: { data: Uint8Array; filter?: 'FlateDecode'; matte?: readonly number[] };
 }
 
 /** An axial (linear) or radial gradient painted with the `sh` operator in the current space. */
@@ -584,9 +584,10 @@ export function buildVectorPdfChunks(
 			let mask = '';
 			if (image.alpha) {
 				const maskId = next++;
+				const matte = image.alpha.matte ? ` /Matte [${image.alpha.matte.map(num).join(' ')}]` : '';
 				stream(
 					maskId,
-					`/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceGray /BitsPerComponent 8${image.alpha.filter ? ` /Filter /${image.alpha.filter}` : ''}`,
+					`/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceGray /BitsPerComponent 8${matte}${image.alpha.filter ? ` /Filter /${image.alpha.filter}` : ''}`,
 					image.alpha.data,
 					!!image.alpha.filter,
 				);

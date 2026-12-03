@@ -3,6 +3,7 @@ import { encodePrintJpeg, recompressPrintJpeg } from '../../drawingml/jpeg-wasm/
 import { RASTER_IMAGE_LIMITS } from '../../drawingml/raster-image';
 import { pdfPictureResource } from '../../pdf/write/pdf-picture-resource';
 import type { PdfImageResource } from '../../pdf/write/pdf-vector';
+import { resampleWordBitmap, wordBitmapPixels, wordBitmapTwipScale } from './pdf-bitmap-resample';
 
 /** Standard Word PDF export re-encodes supported JPEGs at their original dimensions. */
 export async function wordPrintJpeg(resource: PdfImageResource): Promise<PdfImageResource> {
@@ -61,4 +62,29 @@ export async function wordPrintPng(
 	return jpeg && jpeg.length < existingSize
 		? { width: pixels.width, height: pixels.height, filter: 'DCTDecode', data: jpeg }
 		: resource;
+}
+
+/** Reduce each axis above Word's standard PDF resolution limit, then choose its encoding. */
+export async function downsampleWordPicture(
+	bytes: Uint8Array,
+	resource: PdfImageResource,
+	drawnWidth: number,
+	drawnHeight: number,
+): Promise<PdfImageResource | undefined> {
+	const scale = wordBitmapTwipScale(drawnWidth, drawnHeight) || 1;
+	const width = wordBitmapPixels(resource.width, drawnWidth * scale);
+	const height = wordBitmapPixels(resource.height, drawnHeight * scale);
+	if (width === resource.width && height === resource.height) return undefined;
+	const pixels = resource.filter ? pdfPictureResource(bytes, { allowLarge: true }) : resource;
+	if (!pixels) return undefined;
+	const resized = resampleWordBitmap(pixels, width, height);
+	if (!resized) return undefined;
+	const deflated = zlibSync(resized.data);
+	const jpeg =
+		deflated.length >= 600 && (resized.alpha || !hasLargeFlatColor(resized.data))
+			? await encodePrintJpeg(width, height, resized.data)
+			: undefined;
+	return jpeg && jpeg.length < deflated.length
+		? { ...resized, data: jpeg, filter: 'DCTDecode' }
+		: { ...resized, data: deflated, filter: 'FlateDecode' };
 }

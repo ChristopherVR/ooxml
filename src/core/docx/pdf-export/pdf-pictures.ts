@@ -1,6 +1,6 @@
 /**
- * Pictures for the Word PDF export: the standard export recompresses supported JPEGs at their
- * original resolution and compresses opaque PNGs with JPEG when smaller.
+ * Pictures for the Word PDF export: the standard export resamples dense lossless bitmaps,
+ * recompresses supported JPEGs and compresses opaque PNG photos with JPEG when smaller.
  * Eligible lossless PNGs keep their compressed scanlines; other non-interlaced
  * PNGs, GIF first frames and supported BMP/TIFF pictures decode into pixels. Metafiles and shapes go
  * through `pdf-drawings.ts`. Remaining pictures use the host decoder or are reported. DOM-free.
@@ -9,7 +9,6 @@ import { RASTER_IMAGE_LIMITS } from '../../drawingml/index';
 import { decodeGifFirstFrame } from '../../drawingml/gif-decode';
 import { inspectRasterImageStructure } from '../../drawingml/raster-image';
 import { opaquePngStream } from '../../drawingml/png-stream';
-import { TWIPS_PER_INCH } from '../../units/index';
 import type { LayoutObject } from '../layout/index';
 import { drawBlurredSilhouette } from '../../pdf/write/pdf-blur-mask';
 import { WASHOUT_LUMINANCE } from '../picture-watermark';
@@ -26,6 +25,7 @@ import type { DocxPdfReportBuilder } from './pdf-report';
 import { cssRgba } from './pdf-text';
 import { paintHorizontalRule } from './pdf-horizontal-rule';
 import { paintWashoutLayer, washedOutResource } from './pdf-washout';
+import { wordBitmapTwipScale } from './pdf-bitmap-resample';
 
 /** RGBA pixels a host decoder returns for a picture format the export cannot read itself. */
 export interface DecodedPicture {
@@ -167,9 +167,16 @@ export class DocxPdfPictures {
 					} else if (resource?.filter === 'DCTDecode' && resource.data === bytes) {
 						const { wordPrintJpeg } = await import('./pdf-picture-compression');
 						resource = await wordPrintJpeg(resource);
-					} else if (resource && preserveOpaquePng && picture.contentType === 'image/png') {
-						const { wordPrintPng } = await import('./pdf-picture-compression');
-						resource = await wordPrintPng(bytes, resource);
+					} else if (resource && !metafile && preserveOpaquePng) {
+						const { downsampleWordPicture, wordPrintPng } =
+							await import('./pdf-picture-compression');
+						const resized = await downsampleWordPicture(bytes, resource, drawn.width, drawn.height);
+						if (resized) {
+							resource = resized;
+							this.report.note('Standard PDF export downsampled pictures at 275 ppi or higher.');
+						} else if (picture.contentType === 'image/png') {
+							resource = await wordPrintPng(bytes, resource);
+						}
 					}
 				}
 			}
@@ -315,12 +322,7 @@ export class DocxPdfPictures {
 		let bitmapBottom = y - top * fullHeight + fullHeight;
 		if (resource && fraction.x === 1 && fraction.y === 1 && left === 0 && top === 0) {
 			// Word fits the uncropped bitmap to the inner whole-twip box, keeping its aspect ratio.
-			const widthTwips = (width * TWIPS_PER_INCH) / 96;
-			const heightTwips = (height * TWIPS_PER_INCH) / 96;
-			const scale = Math.min(
-				Math.floor(widthTwips + 1e-9) / widthTwips,
-				Math.floor(heightTwips + 1e-9) / heightTwips,
-			);
+			const scale = wordBitmapTwipScale(width, height);
 			if (scale > 0) {
 				// Word writes bitmap matrices in points with five significant digits.
 				fullWidth = Number(((width * scale * 72) / 96).toPrecision(5)) * (96 / 72);

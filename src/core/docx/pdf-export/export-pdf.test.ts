@@ -195,7 +195,7 @@ describe('exportDocxPdf', () => {
 		const { model, media } = await issueDocument('picture-4001x4000');
 		const { bytes, report } = await exportDocxPdf(model, { measurer, ...(media && { media }) });
 		const { raw, content } = inspect(bytes);
-		expect(raw).toContain('/Subtype /Image /Width 2828 /Height 2828');
+		expect(raw).toContain('/Subtype /Image /Width 499 /Height 224');
 		expect(content).toMatch(/[\d.]+ [\d.]+ 240 107\.821522 re\nW n/);
 		// Word's image matrix fits 179.96 by 80.85 points inside the authored layout box.
 		expect(content).toMatch(/239\.946667 0 0 -107\.8 [\d.]+ [\d.]+ cm\n\/Im0 Do/);
