@@ -1,7 +1,7 @@
 import { normaliseFamily } from '../../text/symbol-font-names';
 import { fontMetrics, type LayoutFontSpec, type TextMeasurer } from './measure';
 import type { BreakToken } from './text-breaks';
-import type { LayoutParagraph, LayoutRun } from './input';
+import type { LayoutObject, LayoutParagraph, LayoutRun } from './input';
 import { DEFAULT_FONT_SIZE_PT, ptToPx, twipsToPx } from './units';
 import { fontOf, type PlacedToken } from './paragraph-tokens';
 import { contentControlTagMetrics } from './content-control-tag-metrics';
@@ -97,6 +97,15 @@ export function tokenExtent(
 /** Where Word puts the baseline of a line with exact spacing, as a share of the line height. */
 const EXACT_BASELINE_RATIO = 0.8;
 
+export function usesDrawingLineHeight(object: LayoutObject | undefined): boolean {
+	return !!(
+		object?.textBox ||
+		(object?.chart
+			? object.chart.shape && !object.chart.ink
+			: object?.contentType.startsWith('image/'))
+	);
+}
+
 /**
  * A line's height and baseline: the tallest extent above and below the baseline over its tokens
  * (inline pictures sit on the baseline), scaled by the paragraph's line spacing. At-least
@@ -158,6 +167,23 @@ export function lineMetrics(
 		below = Math.max(below, extent.below);
 		if (!run?.contentControlTagUncounted) countedAbove = Math.max(countedAbove, extent.above);
 	}
+	const drawingToken = placed.length === 1 ? placed[0]?.token : undefined;
+	const drawing =
+		drawingToken?.kind === 'object' ? paragraph.runs[drawingToken.runIndex] : undefined;
+	const object = drawing?.object;
+	let drawingFontHeight = 0;
+	if (drawing && drawingToken && usesDrawingLineHeight(object)) {
+		const leadingFont =
+			object?.textBox || paragraph.usePictureRunFontForLeading
+				? (fonts[drawingToken.runIndex] ?? fontOf(drawing))
+				: (paragraph.emptyLineFont ?? fontOf({ text: '' }));
+		drawingFontHeight = measurer.lineHeightOf(leadingFont);
+		// Word reserves a whole font line below a standalone drawing's top. A short drawing
+		// aligns its bottom effect edge to that line's bottom.
+		const minimumAbove = drawingFontHeight - below;
+		countedAbove = Math.max(countedAbove, minimumAbove);
+		above = Math.max(above, minimumAbove);
+	}
 	countedAbove = Math.min(countedAbove, above);
 	// An oversized label or Symbol bullet adds room above the text without increasing its descent.
 	// In an empty numbered item, the paragraph mark takes the place of the text (#632).
@@ -199,24 +225,14 @@ export function lineMetrics(
 	}
 	if (rule !== 'exact' && rule !== 'atLeast') {
 		const multiple = (spacingTwips ?? 240) / 240;
-		const token =
-			multiple > 1 && placed.length === 1 && objectAscent === above ? placed[0]?.token : undefined;
-		const run = token?.kind === 'object' ? paragraph.runs[token.runIndex] : undefined;
-		const object = run?.object;
 		let scaled = natural * multiple;
 		if (
-			token &&
-			run &&
+			multiple > 1 &&
+			objectAscent === above &&
 			object &&
 			(object.textBox || (!object.chart && object.contentType.startsWith('image/')))
 		) {
-			// Word 2010 and earlier use the paragraph mark. Newer modes use the picture run.
-			const leadingFont =
-				object.textBox || paragraph.usePictureRunFontForLeading
-					? (fonts[token.runIndex] ?? fontOf(run))
-					: (paragraph.emptyLineFont ?? fontOf({ text: '' }));
-			const { ascent, descent } = fontMetrics(measurer, leadingFont);
-			scaled = natural + Math.min(natural, ascent + descent) * (multiple - 1);
+			scaled = natural + Math.min(natural, drawingFontHeight) * (multiple - 1);
 		}
 		const heightPx = Math.max(objectAscent + below, scaled);
 		const extraBelowPx = Math.max(0, heightPx - natural);

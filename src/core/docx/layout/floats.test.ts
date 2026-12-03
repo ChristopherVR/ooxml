@@ -144,6 +144,43 @@ describe('pictures in pagination', () => {
 		});
 	});
 
+	it.each([
+		[14, 16],
+		[15, 32],
+	])('reserves the font line for a short standalone group in Word mode %i', (mode, height) => {
+		const result = layoutDocument(
+			input([
+				{
+					kind: 'paragraph',
+					id: 'group',
+					...(mode === 15 ? { usePictureRunFontForLeading: true } : {}),
+					emptyLineFont: { family: 'Calibri', sizePx: 16 },
+					lineSpacingTwips: signedTwips(276),
+					runs: [
+						{
+							text: '',
+							fontSizePt: 24,
+							object: {
+								...picture,
+								contentType: 'application/octet-stream',
+								heightPx: 1,
+								inlineEffectExtentPx: { bottom: 1 },
+								chart: { label: 'Group', shape: true, groupShape: true },
+							},
+						},
+					],
+				},
+			]),
+			{ ...measurer, lineHeightOf: (font) => font.sizePx },
+		);
+		const block = result.pages[0]?.columns[0]?.blocks[0];
+		if (block?.kind !== 'paragraph') throw new Error('Expected the group paragraph');
+		const line = at(block.lines, 0);
+		expect(line.heightPx).toBeCloseTo(height * 1.15);
+		expect(line.baselinePx).toBe(height);
+		expect(line.fragments[0]).toMatchObject({ topPx: height - 2, object: { heightPx: 1 } });
+	});
+
 	it('reserves an inline shape’s effect bounds without resizing the shape', () => {
 		const result = layoutDocument(
 			input([

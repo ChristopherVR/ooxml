@@ -243,6 +243,13 @@ function unsupportedKindLabel(uri: string): string {
 	return 'Drawing object';
 }
 
+function inlineEffectInsets(inline: XmlElement | undefined) {
+	const effect = firstNS(inline, WP_NS, 'effectExtent');
+	const edge = (name: string) => emuToPx(effect?.getAttribute(name) ?? null);
+	const insets = { left: edge('l'), top: edge('t'), right: edge('r'), bottom: edge('b') };
+	return Object.values(insets).some(Boolean) ? { inlineEffectExtentPx: insets } : {};
+}
+
 /** Parses a `w:drawing` (inline or floating) element into an inline image model, or an honest placeholder. */
 function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineImage {
 	const inline = firstNS(node, WP_NS, 'inline');
@@ -271,6 +278,7 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 		const webVideo = parseWebVideo(docPr ?? undefined);
 		return {
 			...picture,
+			...inlineEffectInsets(inline),
 			...(blip?.parentNode
 				? { pictureFill: parseDrawingPictureFill(blip.parentNode as XmlElement) }
 				: {}),
@@ -340,22 +348,13 @@ function parseModernDrawing(node: XmlElement, context: DrawingContext): InlineIm
 		? textBoxContent(graphicData, context, `txbx${docPr?.getAttribute('id') ?? ''}-`)
 		: undefined;
 	const wordArt = richText && readWordArtStyle(graphicData);
-	const effectExtent =
-		isShapeGraphic || isGroupGraphic ? firstNS(inline, WP_NS, 'effectExtent') : undefined;
-	const edge = (name: string) => emuToPx(effectExtent?.getAttribute(name) ?? null);
-	const inlineEffectExtentPx = {
-		left: edge('l'),
-		top: edge('t'),
-		right: edge('r'),
-		bottom: edge('b'),
-	};
 	return {
 		relId: relId ?? '',
 		partName: '',
 		contentType: 'application/octet-stream',
 		widthPx,
 		heightPx,
-		...(Object.values(inlineEffectExtentPx).some(Boolean) ? { inlineEffectExtentPx } : {}),
+		...(isShapeGraphic || isGroupGraphic ? inlineEffectInsets(inline) : {}),
 		...definedProps({ altText, title, drawingName, anchored }),
 		unsupported: textBox ? 'Text box' : unsupportedKindLabel(uri),
 		...(diagram ? { diagram } : {}),

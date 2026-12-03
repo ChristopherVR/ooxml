@@ -516,6 +516,24 @@ describe('exportDocxPdf', () => {
 		expect(report.omitted).toEqual([expect.objectContaining({ kind: 'picture', pages: [1] })]);
 	});
 
+	it('reserves a font line for a short inline picture and places its bottom effect inside it', async () => {
+		const drawing = `<w:p><w:r><w:drawing><wp:inline><wp:extent cx="952500" cy="9525"/><wp:effectExtent l="0" t="0" r="0" b="9525"/><wp:docPr id="1" name="Line"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:blipFill><a:blip r:embed="rP"/></pic:blipFill><pic:spPr/></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+		const loaded = await docx(
+			paragraph('Before') + drawing + paragraph('After'),
+			{ 'word/media/a.png': rgbaPng(3, 2) },
+			`<Relationship Id="rP" Type="${R}/image" Target="media/a.png"/>`,
+		);
+		const { bytes } = await exportDocxPdf(loaded.model, {
+			measurer: { ...measurer, lineHeightOf: () => 20 },
+			media: loaded.media!,
+		});
+		const { images, spans } = await (await openPdf(bytes)).page(0);
+		expect(images[0]).toMatchObject({ y: 100.5, height: 0.75 });
+		const before = spans.find(({ text }) => text.trim() === 'Before');
+		const after = spans.find(({ text }) => text.trim() === 'After');
+		expect(after!.y - before!.y).toBeCloseTo(30, 4);
+	});
+
 	it('rotates and flips an anchored raster picture about its center like Word', async () => {
 		const drawing = `<w:p><w:r><w:drawing><wp:anchor><wp:positionH relativeFrom="page"><wp:posOffset>914400</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>914400</wp:posOffset></wp:positionV><wp:extent cx="1219200" cy="508000"/><wp:wrapNone/><wp:docPr id="1" name="Picture"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:blipFill><a:blip r:embed="rP"/></pic:blipFill><pic:spPr><a:xfrm rot="5400000" flipH="1"><a:off x="0" y="0"/><a:ext cx="1219200" cy="508000"/></a:xfrm></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>`;
 		const { model, media } = await docx(

@@ -30,6 +30,7 @@ import {
 import type { RelationshipAllocator } from './relationship-allocator';
 import { patchFallbackSize } from './write-fallback';
 import {
+	drawingEffectExtent,
 	patchDrawingOrder,
 	patchDrawingWrap,
 	placementPositionChanged,
@@ -125,8 +126,7 @@ function buildInlineDrawing(
 	const extent = el(doc, WP_NS, 'wp:extent');
 	extent.setAttribute('cx', cx);
 	extent.setAttribute('cy', cy);
-	const effectExtent = el(doc, WP_NS, 'wp:effectExtent');
-	for (const side of ['l', 't', 'r', 'b']) effectExtent.setAttribute(side, '0');
+	const effectExtent = drawingEffectExtent(doc, image.inlineEffectExtentPx);
 	const docPr = el(doc, WP_NS, 'wp:docPr');
 	docPr.setAttribute('id', docPrId);
 	docPr.setAttribute('name', image.drawingName ?? `Picture ${docPrId}`);

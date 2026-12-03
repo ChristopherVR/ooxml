@@ -1,6 +1,7 @@
 import { withAutoTextColor } from './auto-text-color';
 import { resolveThemeFontReference } from '../default-theme';
 import { applyLineGrid } from './line-grid';
+import { usesDrawingLineHeight } from './line-metrics';
 import { complexScriptFamily, scriptLayoutRuns } from './script-fonts';
 import type {
 	Block,
@@ -834,9 +835,7 @@ export function adaptDocumentModel(
 		const mark = !hasText || hasLineBreak ? markRun() : undefined;
 		const legacyPictureLeading =
 			compatibility.generation !== 'modern' &&
-			(resolved.lineSpacingRule ?? 'auto') === 'auto' &&
-			(resolved.lineSpacingTwips ?? 240) > 240 &&
-			runs.some((run) => run.object?.contentType.startsWith('image/') && !run.object.chart);
+			runs.some((run) => usesDrawingLineHeight(run.object));
 		// Word formats the number with the paragraph mark (`w:pPr/w:rPr`, the style, the defaults),
 		// never with the first run of the text.
 		const marker = label ? labelRun(label, mark ?? markRun()) : undefined;
