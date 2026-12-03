@@ -447,6 +447,8 @@ export class ViewerBackstage {
 		if (!paper || !doc.body) return;
 		const frame = doc.createElement('iframe');
 		frame.setAttribute('aria-hidden', 'true');
+		// The printout needs no script: the page's own window reads the frame's document and prints it.
+		frame.setAttribute('sandbox', 'allow-same-origin allow-modals');
 		frame.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden';
 		doc.body.append(frame);
 		const target = frame.contentDocument;
