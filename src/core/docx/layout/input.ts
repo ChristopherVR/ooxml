@@ -284,7 +284,7 @@ export interface LayoutParagraph {
 	styleId?: string;
 	/** `w:pageBreakBefore`. */
 	pageBreakBefore?: boolean;
-	/** Empty paragraph carrying a page section break immediately after a table. */
+	/** An empty page section marker that must never spill onto a page of its own. */
 	beforePageSectionBreak?: true;
 	/** `w:keepNext`: keep this paragraph on the same page as the block after it. */
 	keepNext?: boolean;
